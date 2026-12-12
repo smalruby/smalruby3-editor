@@ -5,7 +5,10 @@
 // 「▸ 詳しい設定」) ran out of the editor's frame and lay over the band, so the
 // toggle took the click and［アーカイブする］did nothing. Since the［説明］tab
 // scrolls in one frame (#3434) the columns are as tall as their content and the
-// band is under them.
+// band is under them. What was still left: the confirm box opens from
+// scaleY(0.5), so scrolling to the box right after it appeared stopped half
+// its height short and its buttons stayed under the bottom of the frame. The
+// detail now scrolls to the footer around the box instead.
 //
 // For each tab (［説明］with short pages and a long page,［メンバー］) this opens
 // the confirmation, checks that nothing lies over［キャンセル］and［アーカイブする］
