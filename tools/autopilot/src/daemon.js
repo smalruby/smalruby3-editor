@@ -3762,8 +3762,12 @@ function startHttp(cfg, state, log, hooks = {}) {
             // 止めた印を残す（#3500）。runner はこれを見て restart（attempt 2）せずに終わり、dispatch が
             // Blocked + 🙋 にする。印のあるあいだは stalled の復帰も起動し直さない（pruneStopRequests）。
             // running は dispatch の finally が消す（ここで消すと、Blocked にする前の tick が拾いうる）
-            if (!(state.stopRequests instanceof Set)) state.stopRequests = new Set();
-            state.stopRequests.add(issue);
+            // 印を読むのは dispatch の run だけ。割り込みの resolve-conflict（Status を動かさない）には付けない。
+            // 付けると読む run が無く、解消のあとに実作業系の AI Status へ戻った item の stalled の復帰を止め続ける
+            if (r.phase !== 'resolve-conflict') {
+                if (!(state.stopRequests instanceof Set)) state.stopRequests = new Set();
+                state.stopRequests.add(issue);
+            }
             killSession(r.session);
             log(`force-stopped #${issue}`);
             return send(200, { stopped: issue });

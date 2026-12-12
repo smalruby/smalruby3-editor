@@ -2103,7 +2103,8 @@ Addressing Comments / Running DoD）なのに worker が生存していない it
 
 `POST /stop?issue=N` は **止めるだけ**の操作。止めた Issue は、人間が再開するまで autopilot が起動しない。
 
-1. daemon が止めた印（`state.stopRequests`）を付け、worker のセッションを消す。
+1. daemon が止めた印（`state.stopRequests`）を付け、worker のセッションを消す。割り込みの resolve-conflict の
+   worker には印を付けない（読む run が無いため。resolve-conflict を止める扱いは #3506）。
 2. runner は印を見て、「結果なしでプロセスが死んだ」とみなした restart（`launch (attempt 2)`）をせずに終える。
    起動の前（restart を含む）にも印を確かめる。
 3. dispatch が `Blocked` + 🙋 にし、「人間が止めた」と Issue にコメントする（AI Status はそのまま）。
