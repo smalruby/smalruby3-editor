@@ -126,9 +126,8 @@ try {
 
 **症状**: "Lint commit messages" CI ジョブが失敗
 
-**原因**: upstream の commit message が commitlint の 100 文字制限を超えている。
-
-**対応**: ブロッカーではない。無視してよい。
+Smalruby は `commitlint.yml` を消している（ADR 0009）ので、このジョブは出ない。
+upstream を取りこんだときに `commitlint.yml` が戻っていたら、消したままにする（`phase2-conflicts.md` の「コミットのフック」）。
 
 ### 2. カバレッジ閾値エラー
 

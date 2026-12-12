@@ -306,7 +306,7 @@ test('applyEpicAutoMerge: チェック 0 件はマージせず、長いと一度
     const contexts = ef.markAutoMergeContexts({ 1: { pr: 11, prBase: 'topic/x' }, 2: { pr: 12, prBase: 'topic/x' } });
     const byPr = {
         11: facts({ statusCheckRollup: [] }),
-        12: facts({ statusCheckRollup: [{ __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'SUCCESS', name: 'commitlint' }] }),
+        12: facts({ statusCheckRollup: [{ __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'SUCCESS', name: 'Secrets, education content and rule paths' }] }),
     };
     const merged = [];
     const lines = [];
