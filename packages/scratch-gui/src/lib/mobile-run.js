@@ -1,3 +1,5 @@
+import { runGreenFlagWithChangedCode } from './run-green-flag.js';
+
 /**
  * Run the project from the ▶ of the small screen (MobileGui), as the green flag of the PC does: turn the
  * changed Ruby (or Japanese) program into blocks first, then show the full-screen stage and run (#3375).
@@ -11,23 +13,14 @@
  * @returns {Promise<boolean>} Whether the project was run. False when the program has an error: the HOC
  *   shows it (and the old blocks are not run).
  */
-const startMobileRun = async ({ intl = null, isStarted, onSetFullScreen, targetCodeToBlocks = null, vm }) => {
-    if (targetCodeToBlocks) {
-        const converter = await targetCodeToBlocks(intl);
-        if (!converter.result) return false;
-        try {
-            await converter.apply();
-        } catch (error) {
-            // apply() rolled the target's blocks back (issue #710), as for the green flag of the PC.
-            // eslint-disable-next-line no-console
-            console.error('[MobileRun] Ruby to blocks apply error:', error);
-            return false;
-        }
-    }
-    onSetFullScreen(true);
-    if (!isStarted) vm.start();
-    vm.greenFlag();
-    return true;
-};
+const startMobileRun = ({ intl = null, isStarted, onSetFullScreen, targetCodeToBlocks = null, vm }) =>
+    runGreenFlagWithChangedCode({
+        beforeRun: () => onSetFullScreen(true),
+        intl,
+        isStarted,
+        label: 'MobileRun',
+        targetCodeToBlocks,
+        vm,
+    });
 
 export { startMobileRun };
