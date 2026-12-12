@@ -1174,6 +1174,7 @@ export default {
     'gui.classroom.standard.kindScript': 'じゅぎょうの だいほん',
     'gui.classroom.standard.kindUnitPage': 'たんげんの ページ',
     'gui.classroom.standard.kindWorksheet': 'ワークシート',
+    'gui.classroom.standard.kindWorksheetTeacher': 'ワークシート（きにゅうれい）',
     'gui.classroom.standard.lessonChallenges': '{lesson}（チャレンジ {numbers}）',
     'gui.classroom.standard.lessonLine': '「{course}」の レッスン {numbers}',
     'gui.classroom.standard.listLabel': 'たんげんと じかん（チェックで まとめて つくる）',

@@ -160,6 +160,19 @@ describe('TeacherAssignmentEditor — a standard assignment (#3037)', () => {
         );
     });
 
+    test('the worksheet for the teacher has a name other than the one for the students (#3471)', () => {
+        const assignment = {
+            ...ASSIGNMENT,
+            files: [
+                { file: 'student/worksheet.pdf', kind: 'worksheet', audience: 'student' },
+                { file: 'teacher/worksheet.pdf', kind: 'worksheet', audience: 'teacher' },
+            ],
+        };
+        renderEditor(standardOf({ assignment }));
+        const links = within(screen.getByTestId('classroom-standard-materials-files')).getAllByRole('link');
+        expect(links.map((a) => a.textContent)).toEqual(['Worksheet', 'Worksheet (sample answers)']);
+    });
+
     test('the advanced settings show the id and version', () => {
         renderEditor(standardOf());
         expect(screen.getByTestId('classroom-assignment-advanced-summary')).toHaveTextContent(

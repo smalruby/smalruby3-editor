@@ -52,6 +52,12 @@ export const standardMessages = defineMessages({
         description: 'Kind of a material of a standard assignment: worksheet',
         id: 'gui.classroom.standard.kindWorksheet',
     },
+    kindWorksheetTeacher: {
+        defaultMessage: 'Worksheet (sample answers)',
+        description:
+            'Kind of a material of a standard assignment: the worksheet for the teacher, with the answers filled in (#3471)',
+        id: 'gui.classroom.standard.kindWorksheetTeacher',
+    },
     kindRubric: {
         defaultMessage: 'Rubric',
         description: 'Kind of a material of a standard assignment: rubric',
@@ -91,6 +97,25 @@ export const standardMessages = defineMessages({
         id: 'gui.classroom.standard.lessonChallenges',
     },
 });
+
+const capitalize = (text) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+
+/**
+ * 標準課題の資料の名前。目録の `kind` と `audience` から決める（課題ごとに文を書かない）。
+ * 先生用（`audience` が `student` でない）の資料に、先生用の名前（`kind<Kind>Teacher`）があればそれを使う。
+ * 生徒用と同じ種類の先生用の資料（ワークシートの記入例）を、名前で見分けられるようにする（#3471）。
+ * @param {object} intl - react-intl
+ * @param {object} file - 目録の資料（`kind`・`audience`）
+ * @returns {string} 資料の名前（知らない種類は `kind` のまま）
+ */
+export const standardFileLabel = (intl, file) => {
+    const key = `kind${capitalize(String(file.kind))}`;
+    const teacherKey = `${key}Teacher`;
+    if (file.audience !== 'student' && standardMessages[teacherKey]) {
+        return intl.formatMessage(standardMessages[teacherKey]);
+    }
+    return standardMessages[key] ? intl.formatMessage(standardMessages[key]) : file.kind;
+};
 
 /**
  * 課題のページに書く言葉。ページの中身（題・めあて）は assignment.json の漢字の文なので、先生の表示が
