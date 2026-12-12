@@ -16,6 +16,9 @@
 - 描画スクリプトは out/assignments/<単元>/ に同じ形で PDF を作る。ここではそれを写し、JSON を書く。
 - v<版>/ が既にあれば上書きしない。--replace-unreleased のときだけ、まだ develop に無い版を置き直す。
 - 最新（<単元>/ の v<版>/ 以外）は、置いた版と同じ中身に置きかえる。
+- 名前を変えた単元・時間（目録の moved）は、古い名前の置き場にある版のフォルダを、新しい名前の置き場の同じ版へ写す
+  （carry_moved_versions）。クラス管理は課題に残した id を moved でたどり、新しい名前の置き場の残した版を読むため。
+  写しは名前（id・unit・name）だけを新しくし、ほかは古い版のまま。古い名前の置き場は変えない・消さない。
 - 目録（index.json）の、その単元の項目を書きかえる（ほかの単元・upcoming・moved はそのまま）。
   時間ごとに、中身が最後に変わった単元の版（contentVersion）を書く。版のフォルダを古いほうへたどり、中身（assignment.json の
   版を除いたものと資料のファイル）が同じあいだの最も古い版にする（クラス管理が「新しい版」の知らせを出すかに使う）。
@@ -167,6 +170,86 @@ def content_versions(unit_dir, unit, version):
     return result
 
 
+MAX_MOVED_HOPS = 8
+
+
+def follow_moved(moved, time_id, current):
+    """時間の id を目録の moved でたどり、current（いまの id）の中の id を返す。たどれなければ None。
+
+    クラス管理の findStandardTime（packages/scratch-gui/src/lib/classroom-standard-assignments.js）と同じ順でたどる。
+    """
+    now = time_id
+    for _ in range(MAX_MOVED_HOPS + 1):
+        if not now:
+            return None
+        if now in current:
+            return now
+        time_move = next((m for m in moved if m.get('kind') == 'time' and m.get('from') == now), None)
+        unit_move = next((m for m in moved if m.get('kind') == 'unit' and now.startswith(f"{m.get('from')}-")), None)
+        if time_move:
+            now = time_move['to']
+        elif unit_move:
+            now = unit_move['to'] + now[len(unit_move['from']):]
+        else:
+            now = None
+    return None
+
+
+def carry_moved_versions(dest_root, unit):
+    """名前を変えた時間の古い版を、新しい名前の置き場（<単元>/v<版>/<時間>/）へ写す。
+
+    assignments/ の下の版のフォルダの時間（assignment.json の id）を moved でたどり、この単元の時間に着くものを写す。
+    写しの assignment.json は id・unit・name だけを新しくする。その版のフォルダが新しい単元に無ければ、
+    単元の資料と unit.json（name と times を新しくする）も写す。もう置いてある写しは変えない。
+    """
+    moved = read_json(os.path.join(dest_root, 'index.json'), {}).get('moved', [])
+    if not moved:
+        return
+    current = {f"{unit['name']}-{t['name']}": t['name'] for t in unit['times']}
+    skip = {'src', *SCHOOL_TYPES}
+    for old_unit in sorted(os.listdir(dest_root)):
+        old_unit_dir = os.path.join(dest_root, old_unit)
+        if old_unit in skip or not os.path.isdir(old_unit_dir):
+            continue
+        for vname in sorted(os.listdir(old_unit_dir)):
+            vdir = os.path.join(old_unit_dir, vname)
+            if not (vname.startswith('v') and VERSION_RE.match(vname[1:]) and os.path.isdir(vdir)):
+                continue
+            renamed = {}
+            for old_time in sorted(os.listdir(vdir)):
+                meta = read_json(os.path.join(vdir, old_time, 'assignment.json'), None)
+                if not meta or meta.get('id') in current:
+                    continue
+                new_id = follow_moved(moved, meta.get('id'), current)
+                if new_id:
+                    renamed[old_time] = (meta, current[new_id])
+            if not renamed:
+                continue
+            new_vdir = os.path.join(dest_root, unit['name'], vname)
+            if not os.path.exists(new_vdir):
+                carry_unit_files(vdir, new_vdir, unit['name'], renamed)
+            for old_time, (meta, new_time) in renamed.items():
+                dest = os.path.join(new_vdir, new_time)
+                if os.path.exists(dest):
+                    continue
+                shutil.copytree(os.path.join(vdir, old_time), dest)
+                meta = dict(meta, id=f"{unit['name']}-{new_time}", unit=unit['name'], name=new_time)
+                write_json(os.path.join(dest, 'assignment.json'), meta)
+                print(f'carry (renamed): {os.path.join(vdir, old_time)} -> {dest}')
+
+
+def carry_unit_files(vdir, new_vdir, unit_name, renamed):
+    """古い単元の版の、単元の資料と unit.json を、新しい単元の同じ版へ写す。"""
+    unit_json = read_json(os.path.join(vdir, 'unit.json'), None)
+    if unit_json is None:
+        return
+    for f in unit_json.get('files', []):
+        copy(os.path.join(vdir, f['file']), os.path.join(new_vdir, f['file']))
+    unit_json['name'] = unit_name
+    unit_json['times'] = [renamed[t][1] for t in unit_json.get('times', []) if t in renamed]
+    write_json(os.path.join(new_vdir, 'unit.json'), unit_json)
+
+
 def index_entry(unit, version, content=None):
     meta = unit_meta(unit, version)
     content = content or {}
@@ -255,6 +338,7 @@ def publish(dest_root, unit, version, out_dir, replace_unreleased=False):
     else:
         build(fixed, unit, version, out_dir)
     replace_latest(unit_dir, fixed)
+    carry_moved_versions(dest_root, unit)
     update_index(dest_root, unit, version)
     write_unit_pages(dest_root)
     build_pages()
