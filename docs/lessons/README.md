@@ -13,6 +13,12 @@
 このドキュメントは仕組みの全体像（データの形・記録の形・状態・レッスン表・レッスンモード・主要ファイル）をまとめる。
 ヒントの吹き出しと判定は、それぞれの実装に合わせて追記する。
 
+Ruby のコース（ルビータブのレッスン）は、R1「きょうからプログラマー（Ruby）」のレッスン 0〜4 と、R2「正多角形をかこう（Ruby）」のレッスン 1〜3 と、R3「ちほうクイズをつくろう（Ruby）」のレッスン 1〜2 と、R4「リズムをつくろう（Ruby）」のレッスン 1〜2 と、R5「キャッチゲームをつくろう（Ruby）」のレッスン 1〜2 がある（下の「コース「きょうからプログラマー（Ruby）」のチャレンジ」「コース「正多角形をかこう（Ruby）」のチャレンジ」「コース「ちほうクイズをつくろう（Ruby）」のチャレンジ」「コース「リズムをつくろう（Ruby）」のチャレンジ」「コース「キャッチゲームをつくろう（Ruby）」のチャレンジ」）。画面の案と人間と決めたことは [`design.md`](design.md) の
+「Ruby のコース（ルビータブのレッスン）」。レッスンのあいだは、ルビータブに命令一覧（チャレンジの `allowedBlocks` で絞った Ruby の命令）が出る
+（同じ節の「ルビータブの命令一覧（レッスンのあいだ）」）。
+Ruby を書きはじめた子のための手がかり（全角の「、」「。」の自動置換・`end` の無い `do` / `if` の行を指すエラー）は、
+レッスンのあいだに限らずルビータブでいつも効く（同じ節の「子ども向けのまちがいの手がかり」）。
+
 ## ユーザーストーリー
 
 - **はじめてスモウルビーを使う子**として、先生がいなくても、順番にやれば基本の操作が身につくようにしたい
@@ -52,6 +58,7 @@
 | `baseChallenges` | string[] | コースの土台のチャレンジ id（始める前にできていてほしいことを教えるチャレンジ。ほかのコースのものでもよい）。じゅんびチェック（下の「じゅんびチェック」）はこの 1 つに 1 問ずつ聞く。書いていなければ `[]` |
 | `category` | `basics` \| `sound-and-shapes` \| `apps-and-games` \| `hardware` | カテゴリ（`COURSE_CATEGORIES`。作るものの種類）。レッスン表は、言語の中でこの見出しで区切る（下の「レッスン表」）。書いていなければ `null` |
 | `audience` | `{grades: [n, m], subject}` | 対象。`grades` は学年の範囲を**通しの数**で（小 1 = 1 〜 小 6 = 6、中 1 = 7 〜 中 3 = 9、高 1 = 10 〜 高 3 = 12。はじめ ≦ おわり）、`subject` は教科（`SUBJECTS`: `general`（各教科）/ `math` / `music` / `social-studies` / `science` / `class-activities`（学級活動）/ `technology` / `informatics`）。コース名の横の「教科・学年」の印と、クラス管理の絞り込みに使う。書いていなければ `null`（印を出さない） |
+| `setup` | object | コースのどのチャレンジにも当てる setup（`lib/lessons/challenge-setup.js`）。言語の既定（ブロックはコードタブ・Ruby はルビータブと Ruby モードと version 2・日本語は日本語タブ）を上書きし、チャレンジの `setup` に上書きされる。小学生向けの Ruby のコースのふりがなモード（`{rubyMode: 'furigana'}`）に使う。書いていなければ `null` |
 | `materials` | `{id, kind, url}[]` | 関連する教材（下の「関連する教材」）。`kind` は `MATERIAL_KINDS`（`book` 書籍 / `textbook` 教科書会社のページ / `worksheet` スモウルビーのワークシート）、`url` は `https://` のリンクか `null`（リンクなし）。題名と一言は `gui.lessons.material.<id>.title` / `.note`（`defineCourse` が message descriptor にして `title` / `note` に入れる）。「できた！」で使う短い題名と短い一言は任意で `.shortTitle` / `.shortNote`（`shortTitle` / `shortNote`。無ければ `null`）。書いていなければ `[]`（出さない） |
 
 `COURSES` のコースは、どれも `category` と `audience` を持つ（`validateCourse` が確かめ、`courses.test.js` で全部のコースを見る）。
@@ -68,6 +75,11 @@
 | キャッチゲームをつくろう | アプリ・ゲーム | `{grades: [5, 6], subject: 'class-activities'}` | 学級活動・小学 5 年生〜 |
 | 自動でセンサーとモーターでうごかそう | ハードウェア | `{grades: [9, 9], subject: 'technology'}` | 技術・中学 3 年生 |
 | マイクロビットで万歩計をつくろう | ハードウェア | `{grades: [6, 6], subject: 'science'}` | 理科・小学 6 年生 |
+| きょうからプログラマー（Ruby）（言語は Ruby） | きほん | `{grades: [5, 9], subject: 'general'}` | 各教科・小学 5 年生〜 |
+| 正多角形をかこう（Ruby）（言語は Ruby） | 音と図形 | `{grades: [5, 6], subject: 'math'}` | 算数・小学 5 年生〜 |
+| ちほうクイズをつくろう（Ruby）（言語は Ruby） | アプリ・ゲーム | `{grades: [5, 6], subject: 'social-studies'}` | 社会・小学 5 年生〜 |
+| リズムをつくろう（Ruby）（言語は Ruby） | 音と図形 | `{grades: [5, 6], subject: 'music'}` | 音楽・小学 5 年生〜 |
+| キャッチゲームをつくろう（Ruby）（言語は Ruby） | アプリ・ゲーム | `{grades: [5, 6], subject: 'class-activities'}` | 学級活動・小学 5 年生〜 |
 
 カテゴリは **きほん／音と図形／アプリ・ゲーム／ハードウェア** の 4 つで、この順に見出しを並べる（`COURSE_CATEGORY_ORDER`）。
 「小学生」のような対象ではくくらない（スモウルビーが幼いと思われないように）。小学生向けであることは、クラス管理でレッスンを
@@ -178,7 +190,7 @@
 | `activityDiagram` | boolean | false | 答えのプログラム（`code` と `spriteCodes`）から描くアクティビティ図を、課題の全文とヒントの 1 ページ目に出すか。答えが無いチャレンジでは true でも出さない。描き方は下の「アクティビティ図（答えから描く）」 |
 | `partner` | object \| null | null | メッシュの練習相手の定義 `{name, buttons: [{label, set, broadcast}], replies: [{onBroadcast, set, broadcast}], watch}`（`set` = `{variable, value}` か、その配列。`watch` は任意で、パネルの「〜に届いた」に出す生徒の変数の名前の配列）。あればチャレンジ中に練習相手のパネルを出す（下の「メッシュの練習相手」）。図では相手のスイムレーンになる。無ければ自分のプログラムだけを描く |
 | `quiz` | `{question, choices, answer, explanation}` \| null | null | ふりかえりのクイズ（3 択）。「できた！」の表示の中に出す（下の「ふりかえりのクイズ」）。`question` / `choices`（3 つ）/ `explanation` は message、`answer` は正解が `choices` の何番目か（0 から）。ふつうは `challengeQuiz(id, answer)` で書く |
-| `partQuiz` | `{questions: [label, ...], offerLessonSkip?: boolean}` \| null | null | 「どこでしょう？」のクイズ（下の「どこでしょう？のクイズ」）。`offerLessonSkip: true` なら、1 回もまちがえずに全部答えたとき「できた！」で次のレッスンへ進むこともえらべる。`label` は名前の札の名前（`lib/lessons/part-names.js` の `PART_NAMES`）。クイズのあいだは画面のクリックをクイズが受け、名前の札と「ガイド」のボタンは出さない。`validatePartQuiz` が形を確かめる |
+| `partQuiz` | `{questions: [label \| {rubyLine, name}, ...], offerLessonSkip?: boolean}` \| null | null | 「どこでしょう？」のクイズ（下の「どこでしょう？のクイズ」）。`{rubyLine, name}` はルビータブの行を聞く問い（Ruby のコースの「読む」段・同じ節の「何行目でしょう？」）。`offerLessonSkip: true` なら、1 回もまちがえずに全部答えたとき「できた！」で次のレッスンへ進むこともえらべる。`label` は名前の札の名前（`lib/lessons/part-names.js` の `PART_NAMES`）。クイズのあいだは画面のクリックをクイズが受け、名前の札と「ガイド」のボタンは出さない。行を聞く問いのあいだは、聞いているプログラムのスプライト（チャレンジの `code` を入れたスプライト・`partQuizAnswerSprite`）を編集中にもどし、ほかのスプライト（ネズミなど）のプログラムが出ているあいだは行を押しても答え合わせしない（行の番号だけでは、どのスプライトの行か分からないため）。`validatePartQuiz` が形を確かめる |
 | `readinessCheck` | `{questions: [{baseChallengeId, blocks, question, choices, answer, explanation}]}` \| null | null | じゅんびチェック（下の「じゅんびチェック」）。問いはふりかえりのクイズと同じ形に、土台のチャレンジ id と問いの上に描くブロック（`blocks`。ヒントの `blocks` と同じ Ruby・locale ごとにも書ける）を足したもの。ふつうは `readinessQuestion(checkId, baseChallengeId, answer, blocks)` で書く。文言の id は `gui.lessons.challenge.<checkId>.<baseChallengeId>.question` / `.choice1`〜`3` / `.explanation`。`validateReadinessCheck` が形を確かめる |
 | `mode` | `'readDiagram'` \| null | null | チャレンジの形。null = ふつう。`'readDiagram'` = **読んで作る**（説明とアクティビティ図だけで指示する）。図を必ず出し（`activityDiagram` は true になる）、ヒントを 3 ページ（図と説明 → 試す → 答えを見る）に置き換える（`steps` は使わない）。最後の手段のページ（「正解のプログラムを確認する」）は付かない。答えは `code`。下の「読んで作るチャレンジ」 |
 | `explanation` | message \| null | null | 読んで作るチャレンジのヒントの 1 ページ目の説明。無ければ `task` を出す |
@@ -190,9 +202,10 @@
 | 項目 | 型 | 既定 | 説明 |
 |------|----|------|------|
 | `title` | message \| null | null | 吹き出しの文言 |
-| `target` | string \| null | null | 指す場所（`lib/lessons/hint-targets.js` の `HINT_TARGETS`）: `palette`（ブロックパレット）・`code-area`（スクリプトエリア）・`stage`（ステージ）・`sprite-list`（スプライトペイン）・`sounds-tab`（音タブ）・`costumes-tab`（コスチュームタブ）・`backdrop`（背景を選ぶ）・`extension-button`（拡張機能のボタン）・`green-flag`（緑の旗）・`stop-button`（停止ボタン）・`code-tab`（コードタブ）・`ruby-tab`（ルビータブ）・`task-bar`（課題バー）・`hint-button`（課題バーの「ヒント」）・`practice-partner`（メッシュの練習相手のパネル。閉じているときは小さな「練習相手」のボタン）・`role-picker`（課題バーの役のボタン。役のあるチャレンジの「役を決めよう」のページ）・`keyboard`（場所の無いもの。画面の真ん中に出す） |
-| `focus` | object \| null | null | `target` の場所の中の、**押すもの 1 つ**（`lib/lessons/hint-targets.js` の `HINT_FOCUS`）。見つかればそれを指して照らし、見つからなければ `target` の場所を指す（何も指さない・落ちる、はしない）。`{kind: 'paletteBlock', opcode, category}`（ブロックパレットのブロック。パレットの見えている範囲に無ければ、左のなかまのボタン `category` を指す）・`{kind: 'codeBlock', opcode}`（スクリプトエリアのブロック 1 つ。下につながったブロックは入れない）・`{kind: 'codeField', opcode, shadow}`（そのブロックの白いところ・▼。`shadow` は入れてある影のブロックの opcode。数は `math_number`、▼ は `motion_goto_menu` など）・`{kind: 'stageSprite'}`（ステージのいま選んでいるスプライト。DOM が無いので描画の位置から求める）・`{kind: 'costume', number}`（コスチュームタブの一覧の n 番目の絵）・`{kind: 'soundPlay'}`（音タブの再生ボタン）・`{kind: 'spriteAdd'}` / `{kind: 'backdropAdd'}`（スプライトを選ぶボタン・背景を選ぶボタン） |
+| `target` | string \| null | null | 指す場所（`lib/lessons/hint-targets.js` の `HINT_TARGETS`）: `palette`（ブロックパレット）・`code-area`（スクリプトエリア）・`stage`（ステージ）・`sprite-list`（スプライトペイン）・`sounds-tab`（音タブ）・`costumes-tab`（コスチュームタブ）・`backdrop`（背景を選ぶ）・`extension-button`（拡張機能のボタン）・`green-flag`（緑の旗）・`stop-button`（停止ボタン）・`code-tab`（コードタブ）・`ruby-tab`（ルビータブ）・`task-bar`（課題バー）・`hint-button`（課題バーの「ヒント」）・`practice-partner`（メッシュの練習相手のパネル。閉じているときは小さな「練習相手」のボタン）・`role-picker`（課題バーの役のボタン。役のあるチャレンジの「役を決めよう」のページ）・`ruby-editor`（ルビータブのエディタ）・`ruby-toolbar`（ルビータブのツールバー）・`keyboard`（場所の無いもの。画面の真ん中に出す）。ルビータブの 2 つは、周りを暗くせずに黄色の輪で指す（下の「ヒントの吹き出し」） |
+| `focus` | object \| null | null | `target` の場所の中の、**押すもの 1 つ**（`lib/lessons/hint-targets.js` の `HINT_FOCUS`）。見つかればそれを指して照らし、見つからなければ `target` の場所を指す（何も指さない・落ちる、はしない）。`{kind: 'paletteBlock', opcode, category}`（ブロックパレットのブロック。パレットの見えている範囲に無ければ、左のなかまのボタン `category` を指す）・`{kind: 'codeBlock', opcode}`（スクリプトエリアのブロック 1 つ。下につながったブロックは入れない）・`{kind: 'codeField', opcode, shadow}`（そのブロックの白いところ・▼。`shadow` は入れてある影のブロックの opcode。数は `math_number`、▼ は `motion_goto_menu` など）・`{kind: 'stageSprite'}`（ステージのいま選んでいるスプライト。DOM が無いので描画の位置から求める）・`{kind: 'costume', number}`（コスチュームタブの一覧の n 番目の絵）・`{kind: 'soundPlay'}`（音タブの再生ボタン）・`{kind: 'spriteAdd'}` / `{kind: 'backdropAdd'}`（スプライトを選ぶボタン・背景を選ぶボタン）・`{kind: 'rubyLine', line}`（ルビータブのエディタの `line` 行目〈1 から〉の文の部分。字下げのあとから行の終わりまで。見えていない行ならエディタを指す。DOM の要素ではないので `advanceOn` の `focusClicked` には使えない）・`{kind: 'rubyRun'}`（ルビータブのツールバーの ▶）・`{kind: 'rubyCommandList'}`（ルビータブのツールバーの「命令一覧」のスイッチ。スイッチは命令一覧のあるタブにだけ出る。ルビータブに命令一覧が入るまでは見つからず、`target` を指す） |
 | `blocks` | string \| `{ja, 'ja-Hira', en}` \| null | null | 吹き出しに描くブロック（Ruby。`code` と同じ変換でブロックにする）。`code` と同じく locale ごとにも書ける |
+| `ruby` | string \| `{ja, 'ja-Hira', en}` \| null | null | 吹き出しで、ブロックの絵の右に並べて見せる Ruby の文（Ruby のコース。ブロックと Ruby を見比べる）。字下げを残して 1 行ずつ出す。`blocks` が無いページでは Ruby だけを出す。`code` と同じく locale ごとにも書ける |
 | `spotlight` | boolean | false | はじめて開いたチャレンジだけ（レッスン 0 は開くたびに）、周りを暗くして `target`（`focus` が見つかればそれ）を照らす |
 | `advanceOn` | object \| null | null | そのページの操作ができたら自分で次のページへ進む（レッスンが `autoAdvanceHints` のときだけ）。1 つだけ書く: `{click: 'palette', block}`（パレットのそのブロックを押した）・`{placed: opcode}`（スクリプトエリアに置いた）・`{together: [opcode, ...]}`（1 つのスクリプトにつながった）・`{tab}`（そのタブを開いた）・`{costume: n}`（n 番目の絵になった）・`{spriteAdded: true}`・`{backdropChanged: true}`・`{field: {opcode, input, ne}}`（入れるところの値が `ne` でなくなった）・`{focusClicked: true}`（`focus` を押した）。無いページは今までどおり「進める」で進む |
 
@@ -986,6 +999,195 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 の一言。文言は `catch.locale.js`）。
 指導案は `assignments/src/es-lesson-plan/class5-catch-game.html`（下の節）。
 
+### コース「きょうからプログラマー（Ruby）」のチャレンジ
+
+Ruby のコース R1（言語は Ruby・EPIC #2806）。ブロックのコース「きょうからプログラマー」を終えた子（小学 5 年生〜）が、
+同じプログラムを Ruby（version 2）で読み・書きかえ・書く。コース id は `kyou-kara-programmer-ruby`、文言は `ruby.locale.js`
+（ja / ja-Hira / en。`lessons.locale.js` に spread する）。チャレンジ id は `ruby1-...`。
+
+- ルビータブで始める（言語の既定。Ruby の版も 2 にする）。小学生向けなので、コースの `setup` で**ふりがなモード**を既定にする
+  （Ruby の各行の上に日本語の読みが出る）。チャレンジの `setup` で上書きできる（0-1 はブロックと見比べるのでコードタブで始める）。
+- レッスン 0（`ruby1-l0`「ルビータブをたんけんしよう」・`warmup`）と、レッスン 1〜4（数えるレッスン・16 チャレンジ。うち発展が 4）。
+  レッスン 0 だけのあいだはクラス管理の課題に選べなかった（数えるチャレンジの無いコースは一覧に出さない。`assignableCourses`・
+  `lib/classroom-course-picker.js`）が、レッスン 1〜3 が入ったので選べる。
+- 関連する教材は、ブロックのコースと同じ書籍の第 1 章（`kirakira-ruby-ch1`）。題名・補足の文（「このコースで学ぶことが、
+  本の第 1 章にまとまっているよ」）・短い文言も、ブロックのコースと同じキーを使う。
+- レッスン 1〜4 は、どれも **読む → 書きかえる ×2 → 書く（発展）** の 4 チャレンジ。同じレッスンのプログラムを、読む段では答えの
+  プログラムが入った状態で読み、書きかえる段ではその数・文字・▼ に当たるところを書きかえて動かす。書く段は白紙のルビータブで
+  書く（小学生向けのコースなので発展・`advanced`。レッスンの ✓ は必須の 3 つ）。書く段のヒントは 3 段（ブロックの絵 → 穴あきの
+  Ruby（`＿＿`）→ ▶ で動かす）で、最後の手段は「正解のプログラムを確認する」。命令一覧は、書く段のチャレンジで使う命令だけ
+  （`allowedBlocks`）。作品の中の文字は ja / ja-Hira が同じひらがな、en は英語（`r1Code`）。変数とリストの名前は英字
+  （`$count`・`$talk`・`$name`）。
+- レッスン 4「おいかけっこ」は、ブロックのコースの「おいかけよう」（`blocks-l2-chase`）と「つかまえよう」（`blocks-l3-catch`）の Ruby。
+  読む・書きかえる段は「つかまえよう」の答え（ネコがネズミ `Mouse1` を追いかけ、ふれたら言う）で始め、ネズミのプログラム
+  （ずっとマウスのポインターへ行く）は `setup.spriteCodes` で入れる（いなければライブラリから足す）。ルビータブに出るのはネコの
+  プログラム。書く段は「おいかけよう」（ネコがマウスのポインターを追いかける）を白紙から書く。
+- レッスン 0 は、ブロックのコースのレッスン 0 と同じく **1 ページで 1 つの操作**を指し、できたら自分で次のページへ進む
+  （`autoAdvanceHints`）。ルビータブの中は `ruby-editor`・`ruby-toolbar` と、押すもの `rubyLine`・`rubyRun`・`rubyCommandList`
+  で指す（下の「ヒントの吹き出し」）。ブロックと見比べるページは、吹き出しにブロックの絵と Ruby（`ruby`）を並べる。
+
+| # | id | 課題 | 判定（`goal`） |
+|---|---|---|---|
+| 0-1 | `ruby1-l0-open` | ルビータブをひらこう: コードタブの「旗が押されたとき・10 歩動かす」で始め、ルビータブで同じプログラムが Ruby の文（`move(10)`）になっているのを見比べ、ルビータブのまま緑の旗で動かす | 旗のスクリプトで `motion_movesteps` が動いた ＋ `tab`（`ruby`） |
+| 0-2 | `ruby1-l0-run` | ▶ で動かそう: ツールバーの ▶（カーソルのある行のスクリプトを動かす）でネコを動かす | `trigger: {click: 'any'}`（▶ でも旗でも）で `motion_movesteps`・`motion_turnright` が動いた ＋ `tab`（`ruby`） |
+| 0-3 | `ruby1-l0-edit` | 数を書きかえよう: `turn_right(15)` の 15 をほかの数に書きかえて動かす | 15 でない `motion_turnright` が動いた ＋ `rubyEdited` |
+| 0-4 | `ruby1-l0-command-list` | 命令一覧から入れよう: ツールバーの「命令一覧」から「右に 15 度回す」を選んで `move(10)` の下に入れて動かす。パレット（命令一覧）は旗・歩動かす・度回すだけ。一覧ははじめから開いている（ブラウザが覚えた開閉）ので、ヒント 1 はスイッチを押させず（押すと閉じる）、一覧が出ていることを見せて「進める」で進む。出ていないときだけスイッチを押す | `motion_movesteps`・`motion_turnright` が動いた ＋ `rubyEdited` |
+| 1-1 | `ruby1-l1-read` | Rubyを読もう（キーとクリック）: `when_key_pressed("right arrow")`（`move(10)`）と `when_clicked`（`say("こんにちは！", 2)`）を読み、「10 歩動かす」「このスプライトが押されたとき」「「こんにちは！」と 2 秒言う」が何行目かを答える | `partQuiz`（`count: 3`） |
+| 1-2 | `ruby1-l1-edit-say` | 言うことを書きかえよう: `say` の「こんにちは！」を自分の言葉にして、ネコを押す | ネコを押したときに「こんにちは！」でない `looks_sayforsecs` が動いた ＋ `rubyEdited` |
+| 1-3 | `ruby1-l1-edit-key` | キーを書きかえよう: `"right arrow"` を `"space"` にして、そのキーで動かす | 右向き矢印キーでないキーで `motion_movesteps` が動いた ＋ `rubyEdited` |
+| 1-4 ☆ | `ruby1-l1-write` | 旗のプログラムを書こう: 白紙に `when_flag_clicked`・`move`・`say` を書く | 旗で `motion_movesteps` と `looks_say(forsecs)` が動いた ＋ `rubyEdited` |
+| 2-1 | `ruby1-l2-read` | Rubyを読もう（くり返しと、もし）: `4.times`（正方形）と `when_clicked` の `loop`・`if touching?("_mouse_")`・`else` を読み、「4 回繰り返す」「ずっと」「でなければ」が何行目かを答える | `partQuiz`（`count: 3`） |
+| 2-2 | `ruby1-l2-edit-times` | 回数と角度を書きかえよう: `3.times`・`turn_right(120)` にして三角形にする | 旗で `control_repeat` と 90 でない `motion_turnright` が動いた ＋ `rubyEdited` |
+| 2-3 | `ruby1-l2-edit-if` | もしのときの言葉を書きかえよう: `if` の下の `say` の言葉を変え、ネコを押してマウスのポインターを当てる | ネコを押したスクリプトで `sensing_touchingobject` と、もとの 2 つの言葉でない `looks_say` が動いた ＋ `rubyEdited` |
+| 2-4 ☆ | `ruby1-l2-write` | くり返しを書こう: 白紙に `10.times`（`move(10)`・`turn_right(36)`）を書く | 旗で `control_repeat`・`motion_movesteps`・`motion_turnright` が動いた ＋ `rubyEdited` |
+| 3-1 | `ruby1-l3-read` | Rubyを読もう（聞く・変数・リスト・メッセージ）: `ask`・`$talk.push(answer)`・`$count += 1`・`broadcast` / `when_receive` を読み、「聞いて待つ」「答えをリストに追加する」「メッセージを受け取ったとき」が何行目かを答える | `partQuiz`（`count: 3`） |
+| 3-2 | `ruby1-l3-edit-ask` | 聞くことを書きかえよう: `ask` の質問を変えて、ネコを押して答える | ネコを押したスクリプトで、もとの質問でない `sensing_askandwait` が動いた ＋ `rubyEdited` |
+| 3-3 | `ruby1-l3-edit-count` | 変数の変え方を書きかえよう: `$count += 1` を `+= 10` にする | ネコを押したスクリプトで、1 でない `data_changevariableby` が動いた ＋ `rubyEdited` |
+| 3-4 ☆ | `ruby1-l3-write` | 聞いて覚えるプログラムを書こう: 白紙に `ask`・`$name = answer`・`say($name, 2)` を書く | 旗で `sensing_askandwait` と `data_setvariableto` が動いた ＋ `rubyEdited` |
+| 4-1 | `ruby1-l4-read` | Rubyを読もう（おいかけっこ）: ネコの `loop` の中の `point_towards("Mouse1")`・`move(10)`・`if touching?("Mouse1")`・`say` を読み、「Mouse1 へ向ける」「もし Mouse1 にふれたなら」「「つかまえた！」と言う」が何行目かを答える | `partQuiz`（`count: 3`） |
+| 4-2 | `ruby1-l4-edit-speed` | 追いかける速さを書きかえよう: `move(10)` を `move(5)` にする | 旗で、ネズミ（マウスのポインターでない）への `motion_pointtowards` と、10 でない `motion_movesteps` が動いた ＋ `rubyEdited` |
+| 4-3 | `ruby1-l4-edit-say` | つかまえたときの言葉を書きかえよう: `say("つかまえた！")` の言葉を変えて、ネズミをつかまえる | 旗で、ネズミへの `motion_pointtowards`・スプライトへの `sensing_touchingobject`・「つかまえた！」でない `looks_say` が動いた ＋ `rubyEdited` |
+| 4-4 ☆ | `ruby1-l4-write` | 追いかけるプログラムを書こう: 白紙に `loop`（`point_towards("_mouse_")`・`move(10)`）を書く | 旗で、マウスのポインターへの `motion_pointtowards` と `motion_movesteps` が動いた ＋ `rubyEdited` |
+
+☆ は発展。読む段の問いの行は、`ruby-course.test.js` がルビータブの Ruby（ブロックから作る・version 2）と同じ行であることを確かめる。
+
+判定は結果で見る（ルビータブにいて動いた・ルビータブで書きかえて動いた）。Ruby の文の形は見ない。仕様のテストは
+`test/unit/lib/lessons/ruby-course.test.js`。
+
+### コース「正多角形をかこう（Ruby）」のチャレンジ
+
+Ruby のコース R2（言語は Ruby・EPIC #2806）。ブロックのコース「正多角形をかこう」の Ruby 版で、`pen.down`・`N.times`・
+`360 / n`・変数を学ぶ。数を変えるだけで図形が変わる、Ruby の良さを見せる。コース id は `seitakakkei-wo-kakou-ruby`、
+文言は `ruby2.locale.js`（ja / ja-Hira / en。`lessons.locale.js` に spread する）。チャレンジ id は `ruby2-...`。
+
+- カテゴリは音と図形、対象は算数・小学 5〜6 年生（ブロックのコース「正多角形をかこう」と R1 を終えた子）。
+  コースの `setup` で**ふりがなモード**と**ペン**（`extensions: ['pen']`）を既定にする（どのチャレンジもペンでかく）。
+- レッスン 0 は無い（ルビータブの使い方は R1 のレッスン 0 で覚える）。レッスン 1〜3 は R1 と同じ
+  **読む → 書きかえる ×2 → 書く（発展）** の 4 チャレンジ（12 チャレンジ。うち発展が 3）。
+- 書きかえる段は、どれも**数だけ**を書きかえて図形を変える。レッスン 1 は回る角度を直接書き、レッスン 2 は回る角度を
+  `360 / 角の数` で計算し（式の形は見ない。`45` と直接書いても通す）、レッスン 3 は角の数を変数 `$n` にして
+  `$n = 6` の 1 か所を変えるだけで図形を変える。角の数は 360 を割り切れるものだけを使う（Ruby の整数の割り算で迷わないように）。
+- 判定はブロックのコースと同じく**回る角度と回数**で見て（右に回しても左に回しても通す）、`rubyEdited` を足す。
+  答えのプログラムは左に回す（形がステージの真ん中から上にかける）。
+- 関連する教材は、ブロックのコースと同じ書籍の第 5 章（`kirakira-ruby-ch5`）。
+
+| # | id | 課題 | 判定（`goal`。きっかけはどれも旗） |
+|---|---|---|---|
+| 1-1 | `ruby2-l1-read` | Rubyを読もう（ペンとくり返し）: 正方形（`pen.clear`・`pen.down`・`4.times`・`move(100)`・`turn_left(90)`）を読み、「ペンを下ろす」「4 回繰り返す」「左に 90 度回す」が何行目かを答える | `partQuiz`（`count: 3`） |
+| 1-2 | `ruby2-l1-edit-hexagon` | 正六角形にしよう: `4.times` を `6.times`、`turn_left(90)` を `turn_left(60)` に | `control_repeat`・回す 60 度 × 6 ＋ `rubyEdited` |
+| 1-3 | `ruby2-l1-edit-size` | 大きさを変えよう: `move(100)` の数を変える | `control_repeat`・100 でない `motion_movesteps` ＋ `rubyEdited` |
+| 1-4 ☆ | `ruby2-l1-write` | 正三角形を書こう: 白紙に書く（回るのは 180 − 60 = 120 度） | `pen_penDown`・`control_repeat`・回す 120 度 × 3 ＋ `rubyEdited` |
+| 2-1 | `ruby2-l2-read` | Rubyを読もう（角度の計算）: 正六角形（`6.times`・`move(60)`・`turn_left(360 / 6)`）を読み、「全部消す」「6 回繰り返す」「左に（360 ÷ 6）度回す」が何行目かを答える | `partQuiz`（`count: 3`） |
+| 2-2 | `ruby2-l2-edit-octagon` | 正八角形にしよう: 2 か所の 6 を 8 に | `control_repeat`・回す 45 度 × 8 ＋ `rubyEdited` |
+| 2-3 | `ruby2-l2-edit-circle` | 円に近づけよう: 角の数を 36 に、`move(60)` を `move(10)` に | `control_repeat`・回す 10 度 × 36 ＋ `rubyEdited` |
+| 2-4 ☆ | `ruby2-l2-write` | 正十角形を書こう: 白紙に、角度を `360 / 10` で書く | `pen_penDown`・`control_repeat`・回す 36 度 × 10 ＋ `rubyEdited` |
+| 3-1 | `ruby2-l3-read` | Rubyを読もう（変数）: `$n = 6`・`$n.times`・`turn_left(360 / $n)` を読み、「n を 6 にする」「n 回繰り返す」「左に（360 ÷ n）度回す」が何行目かを答える | `partQuiz`（`count: 3`） |
+| 3-2 | `ruby2-l3-edit-n` | 変数だけを変えよう: `$n = 6` の 6 だけをほかの数に | 1 回の実行の中で、6 でない `data_setvariableto`・`control_repeat`・60 度でない回す ＋ `rubyEdited` |
+| 3-3 | `ruby2-l3-edit-star` | 星をかこう: `$n = 5` にして、`360 / $n` を `720 / $n` に（2 周して 5 つのとがり）。`move(60)` を `move(150)` にして大きくする（辺が 60 だと中央のネコに隠れる。判定は辺の長さによらない） | `control_repeat`・回す 144 度 × 5 ＋ `rubyEdited` |
+| 3-4 ☆ | `ruby2-l3-write` | 変数で正五角形を書こう: 白紙に `$n = 5`・`$n.times`・`360 / $n` を書く | 1 回の実行の中で `pen_penDown`・`data_setvariableto`・`control_repeat`・回す 72 度 × 5 ＋ `rubyEdited` |
+
+☆ は発展。書く段のヒントは R1 と同じ 3 段（ブロックの絵 → 穴あきの Ruby → ▶ で動かす）で、命令一覧は書く段で使う命令だけ
+（ペン・くり返す・歩動かす・回す。レッスン 2・3 は割り算、レッスン 3 は変数も）。読む段の問いの行は、`ruby-polygon-course.test.js` が
+ルビータブの Ruby（ブロックから作る・version 2）と同じ行であることを確かめる。仕様のテストは
+`test/unit/lib/lessons/ruby-polygon-course.test.js`。
+
+### コース「ちほうクイズをつくろう（Ruby）」のチャレンジ
+
+Ruby のコース R3（言語は Ruby・EPIC #2806）。ブロックのコース「ちほうクイズをつくろう」の Ruby 版で、`==`（くらべる）と
+配列（リスト）を学ぶ。コース id は `chihou-quiz-wo-tsukurou-ruby`、文言は `ruby3.locale.js`（ja / ja-Hira / en。
+`lessons.locale.js` に spread する）。チャレンジ id は `ruby3-...`。
+
+- カテゴリはアプリ・ゲーム、対象は社会・小学 5〜6 年生（ブロックのコース「ちほうクイズをつくろう」と R1 を終えた子）。
+  コースの `setup` で**ふりがなモード**を既定にする。
+- レッスン 0 は無い（ルビータブの使い方は R1 のレッスン 0 で覚える）。レッスン 1〜2 は R1 と同じ
+  **読む → 書きかえる ×2 → 書く（発展）** の 4 チャレンジ（8 チャレンジ。うち発展が 2）。
+- 答えのプログラムはブロックのコースと同じもの（レッスン 1 はブロックのコースの 1、レッスン 2 は 3）で、
+  変数とリストの名前だけを英字（`$prefectures`・`$regions`・`$number`）にする（R1 と同じ。Ruby の名前を日本語で打たなくてよい）。
+  作品の中の文字（問い・言う言葉・県と地方）は locale で変える（ブロックのコースと同じ `REGION_WORDS`）。
+- リストは `$prefectures.clear` と `$prefectures.push("鳥取")` で作り、`$regions[$number - 1]` で取り出す
+  （ルビータブに出る形と同じ。Ruby の配列は 0 番から数えるので `$number - 1`）。
+- 判定はブロックのコースと同じく**言った文字・答え・リストの中身**で見て、`rubyEdited` を足す。Ruby の文の形は見ない。
+- 関連する教材は、ブロックのコースと同じ書籍の第 3 章（`kirakira-ruby-ch3`）。
+
+| # | id | 課題 | 判定（`goal`。きっかけはどれも旗） |
+|---|---|---|---|
+| 1-1 | `ruby3-l1-read` | Rubyを読もう（== でくらべる）: 1 問のクイズ（`ask`・`if answer == "ちゅうごく"`・`else`）を読み、「聞いて待つ」「もし 答え = ちゅうごく なら」「でなければ」が何行目かを答える | `partQuiz`（`count: 3`） |
+| 1-2 | `ruby3-l1-edit-question` | 問題を変えよう: 鳥取県を宮城県に、`==` の右を「とうほく」に | 鳥取県でない問いの `sensing_askandwait` ＋ 「ちゅうごく」でない答えに「せいかい」と言った ＋ `rubyEdited` |
+| 1-3 | `ruby3-l1-edit-say` | ほめる言葉を変えよう: 「せいかい！」を好きな言葉に | 正しい答えに「せいかい！」でない言葉を言った ＋ `rubyEdited` |
+| 1-4 ☆ | `ruby3-l1-write` | クイズを書こう: 白紙に、香川県の 1 問のクイズを書く | `sensing_askandwait`・`control_if_else` ＋ 「せいかい」と言った・「せいかい」でない言葉を言った ＋ `rubyEdited` |
+| 2-1 | `ruby3-l2-read` | Rubyを読もう（リスト）: リストに入れた 3 問を順に出すプログラムを読み、「鳥取 を prefectures に追加する」「もし 答え = regions の number 番目 なら」「number を 1 ずつ変える」が何行目かを答える | `partQuiz`（`count: 3`） |
+| 2-2 | `ruby3-l2-edit-add` | 問題を 1 つふやそう: 2 つのリストに大分・きゅうしゅうを `push` し、`3.times` を `4.times` に | リスト「prefectures」「regions」が 4 つ以上 ＋ 1 回の実行の中で `control_repeat`・ちがう問い 4 つ ＋ `rubyEdited` |
+| 2-3 | `ruby3-l2-edit-item` | 問題を入れかえよう: 2 番目の宮城・とうほくを長野・ちゅうぶに | はじめのリストに無い地方の答えに「せいかい」と言った ＋ `rubyEdited` |
+| 2-4 ☆ | `ruby3-l2-write` | リストを順に言おう: 白紙に、リストに県を 3 つ入れ、`$number` を 1 ずつふやして順に言う | リスト「prefectures」が 3 つ以上 ＋ 1 回の実行の中で `control_repeat`・`data_itemoflist` × 3・ちがう言葉を 3 つ言う ＋ `rubyEdited` |
+
+☆ は発展。書く段のヒントは R1 と同じ 3 段（ブロックの絵 → 穴あきの Ruby → ▶ で動かす）で、命令一覧は書く段で使う命令だけ。
+読む段の問いの行は、`ruby-region-course.test.js` がルビータブの Ruby（ブロックから作る・version 2・ja / ja-Hira / en）と
+同じ行であることを確かめる。仕様のテストは `test/unit/lib/lessons/ruby-region-course.test.js`。
+
+### コース「リズムをつくろう（Ruby）」のチャレンジ
+
+Ruby のコース R4（言語は Ruby・EPIC #2806）。ブロックのコース「リズムをつくろう」の Ruby 版で、音楽の命令
+（`music.play_drum`・`music.rest`・`music.instrument`・`music.play_note`）とくり返しを学ぶ。コース id は `rizumu-wo-tsukurou-ruby`、
+文言は `ruby4.locale.js`（ja / ja-Hira / en。`lessons.locale.js` に spread する）。チャレンジ id は `ruby4-...`。
+
+- カテゴリは音と図形、対象は音楽・小学 5〜6 年生（ブロックのコース「リズムをつくろう」と R1 を終えた子）。
+  コースの `setup` で**ふりがなモード**と**音楽**（拡張機能）を既定にする。
+- レッスン 0 は無い。レッスン 1〜2 は R1 と同じ **読む → 書きかえる ×2 → 書く（発展）** の 4 チャレンジ（8 チャレンジ。うち発展が 2）。
+- 答えのプログラムはブロックのコースと同じもの（レッスン 1 はブロックのコースの 2「くり返して 4 小節」、レッスン 2 は 5「キーでメロディ」。
+  楽器はピアノ（1）から始める）。拍はブロックのコースと同じ Scratch の数え方（4 分音符 = 1 拍・8 分音符 = 0.5 拍）。
+- 書きかえる段は**数だけ**を書きかえて音を変える（ドラムの種類・くり返す回数・楽器・音の高さ）。`drum:`・`instrument` の数はブロックの ▼ の番号と同じ。
+- 読む段の問いは、プログラムの中で**同じ文の行がほかに無い行**だけにする（ドラムの行は 3 つ同じなので聞かない）。
+- 判定はブロックのコースと同じく**鳴らしたドラム・音符・楽器と回数**で見て、`rubyEdited` を足す。Ruby の文の形は見ない。
+- 関連する教材は、ブロックのコースと同じ書籍の第 2 章（`kirakira-ruby-ch2`）。
+
+| # | id | 課題 | 判定（`goal`） |
+|---|---|---|---|
+| 1-1 | `ruby4-l1-read` | Rubyを読もう（ドラムとくり返し）: 「タン・タン・タン・ウン」を `4.times` でくり返すプログラムを読み、「4 回繰り返す」「1 拍休む」「「4 回繰り返す」のおわりの end」が何行目かを答える | `partQuiz`（`count: 3`） |
+| 1-2 | `ruby4-l1-edit-drum` | ドラムの音を変えよう: 1 つ目の `drum: 1` を `drum: 2` に | 旗で、スネアドラム（1）でないドラムを鳴らした ＋ `rubyEdited` |
+| 1-3 | `ruby4-l1-edit-times` | くり返す回数を変えよう: `4.times` を `8.times` に | 旗で、4 回でない `control_repeat` とドラムを 1 回の実行の中で ＋ `rubyEdited` |
+| 1-4 ☆ | `ruby4-l1-write` | 「ドン・タン」を書こう: 白紙に、バスドラム（2）とスネアドラム（1）を交互に 8 回くり返す | 旗で、1 回の実行の中で `control_repeat`・バスドラム・スネアドラム ＋ `rubyEdited` |
+| 2-1 | `ruby4-l2-read` | Rubyを読もう（楽器と音符）: 旗で楽器をピアノにし、1・2・3 のキーでド・レ・ミを鳴らすプログラムを読み、「楽器を ピアノ にする」「1 キーが押されたとき」「62 の音符を 1 拍鳴らす」が何行目かを答える | `partQuiz`（`count: 3`） |
+| 2-2 | `ruby4-l2-edit-instrument` | 楽器を変えよう: `music.instrument = 1` を 3 などに | ピアノ（1）でない楽器にした ＋ `rubyEdited` |
+| 2-3 | `ruby4-l2-edit-note` | 音を変えよう: 3 のキーの `note: 64`（ミ）を `note: 67`（ソ）に | 3 のキーで、64 でない音符を鳴らした ＋ `rubyEdited` |
+| 2-4 ☆ | `ruby4-l2-write` | メロディをくり返そう: 白紙に、旗で「ド・レ・ミ」（0.5・0.5・1 拍）を 2 回くり返す | 旗で、1 回の実行の中で `control_repeat`・ちがう音符 3 つ ＋ `rubyEdited` |
+
+☆ は発展。書く段のヒントは R1 と同じ 3 段（ブロックの絵 → 穴あきの Ruby → ▶ で動かす）で、命令一覧は書く段で使う命令だけ。
+読む段の問いの行は、`ruby-rhythm-course.test.js` がルビータブの Ruby（ブロックから作る・version 2）と同じ行であることを
+確かめる。仕様のテストは `test/unit/lib/lessons/ruby-rhythm-course.test.js`。
+
+### コース「キャッチゲームをつくろう（Ruby）」のチャレンジ
+
+Ruby のコース R5（言語は Ruby・EPIC #2806）。ブロックのコース「キャッチゲームをつくろう」の Ruby 版で、イベント
+（旗・矢印キー・`until`・`if touching?`）とクローン（`create_clone`・`when_start_as_a_clone`・`delete_this_clone`）を学ぶ。
+コース id は `catch-game-wo-tsukurou-ruby`、文言は `ruby5.locale.js`（ja / ja-Hira / en。`lessons.locale.js` に spread する）。
+チャレンジ id は `ruby5-...`。
+
+- カテゴリはアプリ・ゲーム、対象は学級活動・小学 5〜6 年生（ブロックのコース「キャッチゲームをつくろう」と R1 を終えた子）。
+  コースの `setup` で**ふりがなモード**を既定にする。
+- レッスン 0 は無い。レッスン 1〜2 は R1 と同じ **読む → 書きかえる ×2 → 書く（発展）** の 4 チャレンジ（8 チャレンジ。うち発展が 2）。
+- どのチャレンジもネコを Apple と Bowl に置きかえて始め（`setup.sprites`）、ボウルに矢印キーで動くプログラムを入れておく
+  （`setup.spriteCodes`）。ルビータブに出るのはリンゴのプログラム。1-4 だけはボウルが白紙で、リンゴに 1-1 のプログラムを入れておく。
+- 答えのプログラムはブロックのコースと同じもの（レッスン 1 はブロックのコースの 3「キャッチしよう」、レッスン 2 は 5「たくさん落とそう」）。
+  得点の変数は英字の `$score`（R1・R3 と同じ）。「〜ずつ変える」の負の数はルビータブに出る形と同じ `self.y -= 5` と書く。
+- 判定はブロックのコースと同じく**動いた結果**（落ちる速さ・言った言葉・クローンを作る間・得点のふやし方）で見て、`rubyEdited` を足す。
+  Ruby の文の形は見ない。
+- 関連する教材は、ブロックのコースと同じ書籍の第 4 章（`kirakira-ruby-ch4`）。
+
+| # | id | 課題 | 判定（`goal`） |
+|---|---|---|---|
+| 1-1 | `ruby5-l1-read` | Rubyを読もう（落とすとキャッチ）: リンゴが落ちてボウルに触れたら「キャッチ！」と言うプログラムを読み、「端に触れたまで繰り返す」「y座標を -5 ずつ変える」「もし Bowl に触れたなら」が何行目かを答える | `partQuiz`（`count: 3`） |
+| 1-2 | `ruby5-l1-edit-speed` | 落ちる速さを変えよう: `self.y -= 5` を `self.y -= 10` に | 旗で、`control_repeat_until` と、-5 でない下向きの `motion_changeyby` を 1 回の実行の中で ＋ `rubyEdited` |
+| 1-3 | `ruby5-l1-edit-say` | キャッチしたときの言葉を変えよう: 「キャッチ！」を「やったね！」などに | 旗で、Bowl に触れて「キャッチ！」でない言葉を言った ＋ `rubyEdited` |
+| 1-4 ☆ | `ruby5-l1-write` | ボウルを動かそう: 白紙のボウルに、右と左の矢印キーで 10 ずつ動くプログラムを書く | 右向き矢印キーで x が増え、左向き矢印キーで x が減った ＋ `rubyEdited` |
+| 2-1 | `ruby5-l2-read` | Rubyを読もう（クローン）: 1 秒ごとにクローンを作り、クローンが落ちるプログラムを読み、「自分自身のクローンを作る」「クローンされたとき」「このクローンを削除する」が何行目かを答える | `partQuiz`（`count: 3`） |
+| 2-2 | `ruby5-l2-edit-wait` | クローンを作る間を変えよう: `sleep(1)` を `sleep(0.5)` に | 旗で、クローンを作り、1 秒でない間を待った ＋ `rubyEdited` |
+| 2-3 | `ruby5-l2-edit-score` | 得点のふやし方を変えよう: `$score += 1` を `$score += 10` に | クローンされたときのスクリプトで、1 でない数だけ変数を変えた ＋ `rubyEdited` |
+| 2-4 ☆ | `ruby5-l2-write` | クローンを書こう: 白紙のリンゴに、隠れて 3 つのクローンを作り、クローンが落ちて端で消えるプログラムを書く | 旗でクローンを 3 つ作り、クローンが下へ動いて消えた ＋ `rubyEdited` |
+
+☆ は発展。書く段のヒントは R1 と同じ 3 段（ブロックの絵 → 穴あきの Ruby → ▶ で動かす）で、命令一覧は書く段で使う命令だけ。
+読む段の問いの行は、`ruby-catch-course.test.js` がルビータブの Ruby（ブロックから作る・version 2・ja / ja-Hira / en）と
+同じ行であることを確かめる。仕様のテストは `test/unit/lib/lessons/ruby-catch-course.test.js`。
+
 ### 小学生向けのコースの標準課題（指導案）
 
 小学生向けのコース（書籍『小学生から楽しむ きらきら Ruby プログラミング』の各章への入り口）の標準課題は、
@@ -1074,12 +1276,31 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 | `readinessCheck` | じゅんびチェックの問いに `count` 問答えて進んだ（正しかったかは見ない。エディタの画面の状態） | `count` |
 | `boardCommand` | アーテックロボの拡張機能が基板に出した命令（実機でも練習用の基板でも同じ記録） | `kind`（必須。`led` / `motor` / `servo` / `servoCalibration`。配列も可）, `port`, `value`, `speed`, `whenSensor` |
 | `sensorRead` | アーテックロボの拡張機能がセンサーの値を読んだ | `port`, `sensor`, `value` |
+| `rubyEdited` | ルビータブで書きかえた Ruby をブロックに変えたあとで、スクリプトが動いた（Ruby のコース。下の「Ruby のコースの判定」） | なし |
 | `koshien` | 甲子園の練習ゲームの状態（自分のプレイヤー）。ゴールしたか・何ターンでゴールしたか・スコア・取ったアイテム・減点アイテムを取っていないか | `goal`, `goalTurn`, `score`, `items`, `itemCount`, `noPenaltyItems`, `finished`（`goal: true` か、`goalTurn` / `score` / `items` / `itemCount` / `finished` のどれかが要る。`noPenaltyItems` や `goal: false` だけでは、ゲームを始めたとたんに満たすため） |
 | `anyOf` | `options` のどれか 1 つを満たした。`options` は goal（条件の配列）の配列で、1 つの案の中は全部を満たす。作り方が何通りもあり、案ごとに条件の組がちがうときに使う（例: かたむけてネコを動かす） | `options`（必須） |
 
 `tab` と `partQuiz` は VM ではなく**エディタの画面の状態**を見る。見張り（`attachGoalMonitor`）に `getUi`（`{activeTab, partQuizSolved}` を
 返す関数。じゅんびチェックの `readinessAnswered` も入る）を渡し、`containers/lesson-goal-watcher.jsx` がタブ・クイズの答えが変わったら `refresh()` で判定を予約する。
 `tab` は「タブを開いた」ことを数えるのではなく、ほかの条件（コスチュームを変えた）を満たしたあとに**いまそのタブにいる**ことを見る。
+
+**Ruby のコースの判定**（`rubyEdited`）
+
+- Ruby のコースの `goal` は、ブロックのコースの条件（`uses`・`said` など）をそのまま使い、`{type: 'rubyEdited'}` を足す。
+  旗のボタンは Ruby をブロックに変えてから動かすので、何が動いたか・何を言ったかはブロックのコースと同じ形で見られる。
+  キーを押したときとステージ（スプライト）を押したときも同じで、Ruby に変えていない書きかえがあれば、ブロックに変えてから
+  その入力を VM に渡す（`lib/ruby-input-gate.js`。下の「書きかえた Ruby をブロックに変えたところ」）。
+  ルビータブにいることも見るなら `{type: 'tab', tab: 'ruby'}` を足す。
+- `rubyEdited` は「ルビータブで書きかえた Ruby がブロックになり、そのあとでスクリプトが動いた」。書きかえる前に動かしたものは数えない。
+  Ruby の文の形（構文木）は見ない（いろいろな書き方を認める）。日本語タブ（日本語モード）で書いたプログラムは数えない。
+  ヒントの［プログラムを入れる］で入れた Ruby も、ルビータブの Ruby が変わったので書きかえとして数える
+  （ブロックのコースと同じく、答えのプログラムを入れて動かしても「できた」と区別しない・`design.md`）。
+- 書きかえた Ruby をブロックに変えたところ（旗・タブの切りかえ・保存・キーやステージを押したときが通る
+  `lib/ruby-to-blocks-converter-hoc.jsx` と、
+  ルビータブの実行ボタンの `containers/ruby-tab.jsx` の `handleExecuteLine`）が、`emitRubyEditApplied(vm)`（`goal-monitor.js`）で
+  runtime にイベント `SMALRUBY_RUBY_EDIT_APPLIED` を出す。見張りはこれを記録し（`recordRubyEdit`）、そのあとで始まった run があれば満たす。
+  run は上限で古いものから消えるので、「書きかえたあとで動いた」は facts の `ranAfterRubyEdit` に別に覚える。
+- 「読む」段（Ruby を読んで答える）は動きでは判定できないので、問い（`readinessCheck` と同じ 3 択の問い）で「できた」にする。
 
 **`uses` の項目**
 
@@ -1292,6 +1513,7 @@ scratch-vm には「ブロックが動いた」を知らせるイベントが無
 | 誰がメッセージを送ったか | `event_broadcast` / `event_broadcastandwait` / `meshV2_broadcastWithValue`（メッシュの「といっしょに送る」）の実行を記録（メッセージ名 → ターゲット id）。受け取ったスクリプトの run に送り主を持つ |
 | 言った文字 | runtime の `SAY` イベント（`say` / `think` も。空の文字は吹き出しを消すだけなので記録しない）。言った時点の変数の値も一緒に持つ |
 | 答え | runtime の `ANSWER` イベント |
+| ルビータブの書きかえ | エディタが、書きかえた Ruby をブロックに変えたときに出す runtime のイベント `SMALRUBY_RUBY_EDIT_APPLIED`（`emitRubyEditApplied`。scratch-vm は出さない） |
 | Studuino の命令・センサーの読み | 拡張機能の runtime のイベント `STUDUINO_COMMAND_LOG`（1 件ずつ）。`STUDUINO_COMMAND_LOG_CLEAR`（緑の旗・作品の読みこみ）で「そのときのセンサーの値」を消す。この記録だけは scratch-vm の拡張機能が出す |
 | 甲子園の練習ゲームの状態 | 拡張機能の runtime のイベント `KOSHIEN_MOCK_STATE`（状態が変わるたびに全体）。見張りを始めたあとに始まったゲーム（`game: null` の状態のあとに届いたもの）のいちばん新しいものから、自分のプレイヤー（`isUser`）の `status` / `score` / `goalTurn` / `items` を `snapshot.koshien` に載せる（`readKoshienPlayer`）。`items`（取ったアイテムの記号 → 数）と `goalTurn`（ゴールしたターン）は練習ゲーム（`mock-game.js` の `snapshot()`）が出す |
 | 変数・リスト・スプライト数・コスチューム数・拡張機能 | 判定のたびに VM を読む（`takeSnapshot`）。コスチューム数は見張りを始めたときの数と比べる |
@@ -1362,6 +1584,9 @@ scratch-vm には「ブロックが動いた」を知らせるイベントが無
 | `next`（レッスンの途中） | できた！ | 丸＋「このレッスンは、あと n つ」 | 次のチャレンジへ ／ もう少し見る | 青・🎉 |
 | `otherLessons`（レッスンが全部できた・まだ全部できていないレッスンがある） | レッスン n ぜんぶできた！ | 丸（全部塗り）＋「「レッスン名」の n つ、全部できました」 | 次のレッスンへ ／ もう少し見る | オレンジ・🏆 |
 | `library`（レッスンが全部できた・後ろに残っているレッスンが無い） | レッスン n ぜんぶできた！ | 丸（全部塗り）＋「「コース名」のレッスンは、これで全部です」（コースのチャレンジが全部できたとき。前のレッスンを飛ばしているときは「「レッスン名」の n つ、全部できました」） | レッスン表へ ／ もう少し見る | オレンジ・🏆 |
+
+見出しは、語のまとまりを区切る空白の所だけで折り返す（`word-break: keep-all`。「ぜんぶでき / た！」にしない）。
+日本語の見出しの文言は、まとまりを空白で区切って書く（例「レッスン {number} はってんまで ぜんぶできた！」）。
 
 発展のあるレッスン（上の「必須と発展」）では、「レッスンが全部できた」は**必須が全部できた**ことを言う。そのときの
 `otherLessons` / `library` の場面は次のように変わる（課題クリアの場面は変えない）:
@@ -1723,7 +1948,7 @@ partner: {
 
 - **上の帯**: 紫のヘッダー（← 戻る ／ 「レッスンを選ぶ」）、その下の薄い紫の帯に**検索ボックス** ＋ 区切り ＋
   **言語のボタン**（選んでいるものはオレンジ・`aria-pressed`）。言語のボタンは**コースがある言語だけ**出す
-  （いまは「ブロック」だけ。Ruby・日本語のコースができたら自然に出る。`libraryLanguages`）。
+  （いまは「ブロック」と「Ruby」。日本語のコースができたら自然に出る。`libraryLanguages`）。
   帯は 1 行に収め、はみ出すボタンは横にスクロールする（SP）。
 - **ジャンルへのリンク（2 段目）**: 1 ページに縦に並べ、帯の 2 段目に**ジャンル（カテゴリ）へのリンク**を出す
   （色の点＋名前。押すとそのジャンルの見出しまでスクロール）。コースごとのボタンは出さない（コースが増えると 1 行に
@@ -1741,7 +1966,7 @@ partner: {
   例: ハードウェアは「マイクロビットで万歩計をつくろう」（小 6）→「自動でセンサーとモーターでうごかそう」（中 3）。
   コースの無いカテゴリの見出しは出さない（検索で隠れたときも）。
   **ジャンルの色**: ジャンルのまとまり全体に、ブロックのなかまの色を 12% 混ぜた薄い地を敷き、見出しの文字と下の線、
-  見出しの左の小さな四角もその色に寄せる（きほん＝動き・音と図形＝音・アプリ・ゲーム＝イベント・ハードウェア＝拡張。
+  見出しの左の小さな丸（上のジャンルの帯の丸と同じ形）もその色に寄せる（きほん＝動き・音と図形＝音・アプリ・ゲーム＝イベント・ハードウェア＝拡張。
   色はいまの色のモードのブロックの色で、ダークは縁の色。値と理由は `design.md` の「レッスン表」）。
   カテゴリの無いコースは、最後に見出し無しで並べる（`groupStatusesByCategory`）。クラスの課題のチャレンジだけのレッスン表は
   課題のコースだけなので、見出しで区切らない。見出しの文言は `gui.lessons.courseCategory.<category>`。
@@ -1826,6 +2051,29 @@ partner: {
   （詳しくは [`docs/welcome/README.md`](../welcome/README.md)）。
 
   ![次のチャレンジで開いたレッスン表（1300×600）](screenshots/0305-lessons-library-next-1300x600.png)
+- **チャレンジの途中で開き直す（いまやっている）**: レッスンモードでチャレンジを開いているあいだ
+  （`lessonMode.challengeId`）にメニューの「レッスン」で開くと、`currentChallengeFocus(challengeId)`（`lesson-progress.js`）で
+  そのチャレンジの言語・コース・レッスンを決め、**その言語で開き、そのコースとレッスンを開く**（`initialFoldState` の
+  `focusLessonId` に、いまのレッスンを渡す）。カードは**紫の 3px の枠＋外側に紫の薄い 3px の輪＋右下の紫の札「いまやっている」**
+  （`data-current="true"`・`lessons-library-challenge-current`。「次はこれ！」と同じ作りで色だけ紫）。開いたときは、カードを
+  **表のスクロールする領域の上から 1/3** に合わせ（`library-fold.js` の `currentCardScrollTop`。いちばん上や下で届かないときは
+  届くところまで）、紫の輪が 2 回広がる短い強調を付ける（`data-pulse`。`prefers-reduced-motion` のときは付けない）。
+  - 「次のチャレンジ」・ウェルカム・課題の「はじめる」など、ほかの開き方があるときは、そちらの言語・レッスン・スクロールが先。
+    印はいつも付ける（課題だけの表でも、いまのカードが出ていれば付く）。
+  - 「次はこれ！」と「いまやっている」が同じカードになるときは、「いまやっている」だけを出す。
+  - レッスンの外（チャレンジを開いていない）は、これまでどおりの開き方・スクロール。
+  - 値と理由は `design.md` の「いまやっているチャレンジ」。
+- **いちばん下の余白**: 表のいちばん下に、表（スクロールする領域）の高さの半分の余白を置く
+  （`lessons-library-bottom-space`。CSS の `height: 50%`）。いちばん下のチャレンジも、上から 1/3 あたりまで上げられる。
+- **お知らせ（いちばん下のカード）**: 余白の上に「お知らせ」の領域を置き、書籍・ワークシート・応援してくださる企業からの
+  メッセージなどを小さなカードで並べる（`components/lessons-library/lessons-library-announcements.jsx`。幅 180px を目安に
+  折り返す）。カードは画像（書影・サイトのスクリーンショット・ロゴ。無ければ種類のアイコン）・題・一言・だれから（任意）・
+  リンク（新しいタブで開く。`ExternalLinkIcon`）。中身は `lib/lessons/announcements.js` の `ANNOUNCEMENTS`
+  （`defineAnnouncement({id, kind, url, image})`）で、文言は `lessons.locale.js` の `gui.lessons.announcement.<id>.title` /
+  `.note` / `.from`（`.from` は任意）。種類は教材の `MATERIAL_KINDS` に `message`（企業などからのメッセージ・💬）を足した
+  `ANNOUNCEMENT_KINDS`。いまは書籍『小学生から楽しむ きらきら Ruby プログラミング』と標準課題（ワークシート）の 2 つ。
+  企業のメッセージは、データに 1 つ足して文言を入れるだけで出る。クラスの課題のチャレンジだけのレッスン表では出さない
+  （課題に集中できるように）。
 - **はじめての人向けの吹き出しは出さない**: 「レッスン」ボタンの下に吹き出しで誘うことはしない（どの端末でも）。
   レッスンに入る道は、メニューの「レッスン」（SP はドロワーの「レッスン」）と、段 2 のクラス管理との統合
   （課題にレッスンを紐付けたときだけ、クラスに参加して「はじめる」を選ぶとそのコースを開く）にする。
@@ -1864,12 +2112,15 @@ partner: {
   右に ◀ 点 ▶（教材が 1 つなら出さない。最後の次は最初に戻る）。レッスン表では長い題名と一言を 1 行で出し、長いときは省く（…）。
 - **「できた！」の画面では「…」で切らない**。幅が狭い（1300×780 で約 460px）ので、`LessonMaterials` の `compact` の形で
   **短い題名**（`gui.lessons.material.<id>.shortTitle`。例「『きらきらRuby』第2章」）と**短い一言**（`.shortNote`。例
-  「電子オルガンを作れるよ」）を出し、収まらなければ 2 行に折り返す。元の長い題名と一言は、マウスを乗せると出る（`title`）。
-  ただし `url` のある教材の題名（リンク）の上では、リンクの「新しいタブで開く」が出る（いま短い文言を持つ書籍の章は `url` が無い）。
+  「電子オルガンを作れるよ」）を出し、収まらなければ 2 行に折り返す。折り返すときは、題名と一言（「・」から後ろ）を
+  それぞれ 1 つのまとまりにして、一言をまとまりごと次の行へ送る（一言の最後の 1 文字だけが次の行に落ちないように）。
+  間の空白はまとまりの外に置く（まとまりの頭の空白は行頭として消え、題名と「・」の間が詰まるため）。
+  元の長い題名と一言は、マウスを乗せると出る（`title`）。
+  ただし `url` のある教材の題名（リンク）の上では、リンクの「新しいタブで開く」が出る（書籍の章も `url` を持つので、題名の上では「新しいタブで開く」、一言の上では元の長い題名と一言が出る）。
   短い文言は任意で、無い教材（いまはワークシートと教科書会社のページ）は長い文言のまま折り返す。`defineCourse` は ja にキーが
   あるときだけ `shortTitle` / `shortNote` を作る（無ければ `null`）。書籍の章（`kirakira-ruby-ch1`〜`ch6`）は短い文言を持つ。
-- `url` のある教材は題名がリンク（↗）で、**新しいタブ**で開く（`rel="noopener noreferrer"`）。押すと GA に `material_open` を送る
-  （下の「GA の計測」）。`url` が `null` の教材はリンクなしで題名だけ。
+- `url` のある教材は題名がリンク（外部リンクのアイコン `ExternalLinkIcon`）で、**新しいタブ**で開く（`rel="noopener noreferrer"`）。押すと GA に `material_open` を送る
+  （下の「GA の計測」）。`url` が `null` の教材はリンクなしで題名だけ。書籍の章（`kirakira-ruby-ch1`〜`ch6`）は、出版社（日経 BP）が書籍を公式に紹介しているページ（`KIRAKIRA_RUBY_URL`）へ飛ぶ。
 - 見た目は同意したモックアップ（EPIC #2773 の相談のページの「関連する教材」）の値。トークンは
   [`docs/design-system/components/carousel.md`](../design-system/components/carousel.md) の「1 行の小さなカルーセル」。
 - 部品は `components/lesson-materials/`（`LessonMaterials`）。レッスン表は `components/lessons-library/` の `CourseSection`、
@@ -1880,15 +2131,20 @@ partner: {
 
 | コース | 教材 | リンク |
 |---|---|---|
-| きょうからプログラマー | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 1 章（第 1 章の内容は、このコースで網羅している） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
+| きょうからプログラマー | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 1 章（第 1 章の内容は、このコースで網羅している） | https://bookplus.nikkei.com/atcl/catalog/20/P60510/（出版社の紹介ページ。どの章も同じ） |
+| きょうからプログラマー（Ruby） | 📖 同じ第 1 章（ブロックのコースと同じ教材） | 同上 |
 | チャットをつくろう | 🌐 開隆堂「やってみよう！プログラミング」 | https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/ |
-| チャットをつくろう | 📄 ワークシート「双方向性のあるコンテンツ」 | https://smalruby.app/assignments/#jhs-tech-d2-chat（標準課題の一覧のページのシリーズの位置） |
-| 自動でセンサーとモーターでうごかそう | 📄 ワークシート「計測・制御」 | https://smalruby.app/assignments/#jhs-tech-d3-control |
-| リズムをつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 2 章（このあと、けんばんの絵のスプライトで電子オルガンを作れる） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
-| 正多角形をかこう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 5 章（このあと、辺の数を変数にしていろいろな正多角形をかき分け、幾何学模様をかける） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
-| マイクロビットで万歩計をつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 6 章（このあと、micro:bit をふるとネコが進む「だるまさんが転んだ」を作れる） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
-| ちほうクイズをつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 3 章（このあと、なぞなぞゲームと町の紹介マップを作れる） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
-| キャッチゲームをつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 4 章（このあとシューティングゲームを作れる） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
+| チャットをつくろう | 📄 ワークシート「双方向性のあるコンテンツ」 | https://smalruby.app/assignments/chat/（標準課題の単元の URL） |
+| 自動でセンサーとモーターでうごかそう | 📄 ワークシート「計測・制御」 | https://smalruby.app/assignments/sensor-control/ |
+| リズムをつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 2 章（このあと、けんばんの絵のスプライトで電子オルガンを作れる） | https://bookplus.nikkei.com/atcl/catalog/20/P60510/（出版社の紹介ページ。どの章も同じ） |
+| リズムをつくろう（Ruby） | 📖 同じ第 2 章（ブロックのコースと同じ教材） | 同上 |
+| 正多角形をかこう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 5 章（このあと、辺の数を変数にしていろいろな正多角形をかき分け、幾何学模様をかける） | https://bookplus.nikkei.com/atcl/catalog/20/P60510/（出版社の紹介ページ。どの章も同じ） |
+| 正多角形をかこう（Ruby） | 📖 同じ第 5 章（ブロックのコースと同じ教材） | 同上 |
+| マイクロビットで万歩計をつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 6 章（このあと、micro:bit をふるとネコが進む「だるまさんが転んだ」を作れる） | https://bookplus.nikkei.com/atcl/catalog/20/P60510/（出版社の紹介ページ。どの章も同じ） |
+| ちほうクイズをつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 3 章（このあと、なぞなぞゲームと町の紹介マップを作れる） | https://bookplus.nikkei.com/atcl/catalog/20/P60510/（出版社の紹介ページ。どの章も同じ） |
+| ちほうクイズをつくろう（Ruby） | 📖 同じ第 3 章（ブロックのコースと同じ教材） | 同上 |
+| キャッチゲームをつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 4 章（このあとシューティングゲームを作れる） | https://bookplus.nikkei.com/atcl/catalog/20/P60510/（出版社の紹介ページ。どの章も同じ） |
+| キャッチゲームをつくろう（Ruby） | 📖 同じ第 4 章（ブロックのコースと同じ教材） | 同上 |
 
 書籍の各章の入口のコース（第 1〜6 章）は、それぞれその章を教材に持つ。新しいコースの教材は、そのコースの sub-issue で足す。
 
@@ -1939,6 +2195,11 @@ partner: {
 | `lessons-library-card-band` | span | カードの左の色の帯（`data-category` = なかま） |
 | `lessons-library-challenge-done` | span | カードの右上の ✓ |
 | `lessons-library-challenge-next` | span | 「次はこれ！」 |
+| `lessons-library-challenge-current` | span | 「いまやっている」（カードにも `data-current`。開いたときの強調は `data-pulse`） |
+| `lessons-library-content` | div | 表のスクロールする領域 |
+| `lessons-library-bottom-space` | div | いちばん下の余白（表の高さの半分） |
+| `lessons-library-announcements` | section | いちばん下の「お知らせ」（課題だけの表では出さない） |
+| `lessons-library-announcement` | li | お知らせのカード 1 つ（`data-announcement-id`・`data-kind`）。画像が無いときは `lessons-library-announcement-icon` |
 | `lessons-library-challenge-required` | span | カードの右の ★（クラスの課題で先生が必須にしたチャレンジ・課題に参加しているときだけ）。カードにも `data-required` |
 | `lessons-library-challenge-advanced` | span | カードの右上の ☆（発展のチャレンジ・`aria-label`「発展」）。カードにも `data-advanced`（点線の枠）。先生が ★ にしたときは出さない |
 | `lesson-assignment-band` | div | クラスの課題の帯（課題に参加しているときだけ。`data-cleared`） |
@@ -1961,6 +2222,15 @@ partner: {
   「保存しますか」の確認（取りやめると `cancelStartChallenge`）→ 新しい作品（Google Drive のファイルとの
   結び付きも切る）→ 作品ができたらチャレンジの setup を適用 → `openChallenge(id)`。
   この流れは `containers/lesson-mode.jsx` が進める（作成中 → 表示中の遷移で「できた」を検出する）。
+  - **レッスンの作品からは確認しない**: ▶ や旗で動かしただけでも作品は「変更あり」になるので、レッスンの中で
+    次のチャレンジへ移るたびに確認が出ていた。いまの作品が、最後に開いたチャレンジのために作った作品なら、
+    確認を出さない（「次のチャレンジ」「ほかのチャレンジへ」のあとにレッスン表から選ぶとき）。判定は
+    `lib/lessons/replace-confirm.js` の `startNeedsReplaceConfirm`。「レッスンの作品か」は、チャレンジを開いたときの
+    ステージの target がいまもそのままかで決める（作品を読みこむ・新しくすると target が作り直される）。
+  - 次のときは、これまでどおり確認する: レッスンの外で作っていた作品・あとから読みこんだ作品、「レッスンをおえる」の
+    あとの作品（レッスンの外の作品として扱う）、いま開いているチャレンジの始めなおし（役を変えた・同じチャレンジを
+    選んだ。「ほかのチャレンジへ」などでレッスンを閉じたあとに、最後に開いたチャレンジを選びなおしたときも含む。
+    取り組み中のプログラムが消えるため）。
 - **setup**: `lib/lessons/challenge-setup.js` の `setupForChallenge(course, challenge)` が
   `lib/lessons/apply-setup.js` の `applySetup` に渡す形を作る（レッスンだけが使う）。コースの言語から既定（ブロック = コードタブ、Ruby = Ruby タブ・Ruby
   モード、DNCL = Ruby タブ・DNCL モード）を決め、チャレンジの `setup` で上書きする。
@@ -2123,7 +2393,7 @@ partner: {
   レッスンモードを抜ける（開こうとしていたチャレンジも取り消す）。
 
 レッスン表のほかに、コンテナがマウント中は `window.smalruby.startChallenge(id)` で
-`startChallenge` を呼べる（Playwright / Selenium から使う）。URL パラメータは作らない。
+`startChallenge` を呼べる（Playwright / Selenium から使う）。URL から開く道は下の「レッスンを URL で開く」（`?lesson=`）。
 
 ### ヒントの吹き出し
 
@@ -2140,6 +2410,8 @@ partner: {
   （`lib/lessons/blocks-xml.js`。scratch-vm の `Blocks#toXML` と同じ形）にして、吹き出しの中の
   **scratch-blocks の読み取り専用ワークスペース**（`lesson-hint-blocks.jsx`。`inject` に `readOnly: true`、
   エディタより大きい 0.8 倍。吹き出しの幅より広いかたまりは、右が切れないように幅に合わせて縮める）に描く。
+  スクリプトが 2 つ以上あるときは、XML の順に左をそろえて縦に並べる（読み取り専用では Blockly の `cleanUp()` が
+  ブロックを動かさないので、自前で並べる。2 つ目からのハットは帽子の分も空ける）。
   スクリーンショットは使わない。言語・色のモードはエディタと同じ
   （Blocks コンテナが Redux に置いた ScratchBlocks を使う）。inject は main workspace を差し替えるので、
   描いたあとにエディタのワークスペースを `setMainWorkspace` で戻す。変換した XML は Ruby ごとに覚える。
@@ -2183,6 +2455,20 @@ partner: {
   （`selector_list-item_`・`sound-editor_round-button_`・`sprite-selector_add-button_` / `stage-selector_add-button_` の中の
   `action-menu_main-button_`）。パレットのブロックを指すときは、スクリプトエリアに置いたスクリプトにも吹き出しを
   かぶせない（パレットからドラッグして置いたブロックが吹き出しに隠れて押せなかった）。
+- **ブロックの絵と Ruby を並べる（`ruby`・Ruby のコース）**: ヒントに `ruby` があれば、吹き出しの中で、ブロックの絵（左）の
+  右に同じプログラムの Ruby を並べる（`lesson-hint-ruby.jsx`。命令一覧と同じ等幅の書体で、字下げを残して 1 行ずつ出す）。
+  2 つを並べるページは、吹き出しを 500px（`balloon-compare`）に広げる（広い吹き出しの 480px では絵が枠からはみ出すため）。
+  狭い画面（768px 以下）では縦に重ねる。`blocks` が無いページは Ruby だけを出す。最後の手段のページには出さない。
+- **ルビータブを指す（`ruby-editor`・`ruby-toolbar`・`rubyLine`・`rubyRun`・`rubyCommandList`）**: エディタの包みと
+  ツールバーの data-testid（`ruby-editor`・`ruby-toolbar`・`ruby-toolbar-execute`・`ruby-toolbar-command-list`）で探す。
+  エディタの行は、ルビータブが出している Monaco（`window.monaco.editor.getEditors()` のうち、`ruby-editor` の中にあるもの）の
+  `getScrolledVisiblePosition` で、行の文の部分（最初の字から行の終わりまで）の矩形を求める（ふりがなモードの行の高さも
+  Monaco が数える）。見えていない行・プログラムに無い行はエディタを指す。ルビータブの場所は、スポットライトの代わりに
+  **黄色の輪**（`outline` 3px・`#FFD500`。`hintRing`）で指し、周りを暗くしない。読む段では、指した行の前後の行と吹き出しの
+  ブロックを見比べながら読むため（`design.md` の「Ruby のコース」）。輪は `spotlight` に関係なく、場所が見えていれば出す。
+  エディタを指す吹き出しはエディタの中に、ツールバーを指す吹き出しはその下に置く。ルビータブを指す吹き出しは、命令一覧
+  （`command-list`）と「命令一覧」のスイッチにかぶせない（よける部品。命令一覧の命令を押させるページで、1300×600 では
+  500px の吹き出しが一覧を隠した）。
 - **自分で次へ進む（`autoAdvanceHints` のレッスンの `advanceOn`）**: `lib/lessons/use-hint-auto-advance.js` が、ページを
   出したときのエディタの様子（`takeHintObservation`: いまのスプライトのブロック・つながり・入れた値・絵の番号・背景・
   スプライトの数・タブ）を覚え、300ms ごとに今の様子と比べる。「ページを出したときにはできていなかったことが、
@@ -2205,8 +2491,12 @@ partner: {
   よいことがわかっていなかった）。小さくしても消えず、「もどしたくなる」ように吹き出しのヘッダーと同じ色の札にする。
   - 札の置き場所（`lib/lessons/hint-minimized.js` の `minimizedHintPosition`）: 課題バーのすぐ下で、右の端をバーの
     「ヒント」ボタンにそろえる。ステージの列（旗・止める・ステージの大きさのボタン）にかかるときはその左（コードエリアの
-    右上）へずらし、そこがパレットにかかるとき（SP の狭い画面）はパレットの右へずらす。1300×600 では
-    コードエリアの右上（タブの行の右）に出る。
+    右上）へずらし、そこがパレットにかかるとき（SP の狭い画面）はパレットの右へずらす。ルビータブ（日本語タブ）の
+    ツールバーのボタン・スイッチ（▶・命令一覧・自動置換など）を覆うときは、そのすぐ下（エディタの上の端）へ下げる。
+    SP の横向き（844×390）では課題バーのすぐ下にツールバーがあり、ヒントが指すスイッチを札が覆って押せなかったため。
+    下げた先で命令一覧（開いているとき）にかかるときは、命令一覧の右（エディタの上の端）へ横にずらす。下げ続けると
+    命令一覧の「◀」と検索の欄を覆うため。右に入らないとき・ずらすとステージの列にかかるときは「◀」と検索の欄の下へ下げる。
+    1300×600 ではコードエリアの右上（タブの行の右）に出る。
   - 小さくしたらスポットライトも消す（照らしたまま操作のじゃまをしない）。札の z-index は 460（タップで開いたままの
     課題の全文のパネル 470 より下で、全文を隠さない）。
   - 「おわり」・できたとき・レッスンを出たときは、札も残さず閉じる（今までどおり）。
@@ -2514,6 +2804,18 @@ partner: {
 - **問いの札**: コードエリアの下のほう（真ん中）に出す（パレット・タブ・旗・スプライトリストを隠さない。1300×600 で問いの文と
   結果が見える）。ヒントの 1 ページ目はこの札を指す（`HINT_TARGETS.PART_QUIZ`）。
 - クイズのチャレンジでは、名前の札（`showPartNames` のレッスンでも）と課題バーの「ガイド」を出さない（答えが見えてしまう）。
+- **何行目でしょう？**（Ruby のコースの「読む」段）: 問いを `{rubyLine, name}`（行の番号と、聞くブロックの名前の message
+  descriptor。文言は `gui.lessons.challenge.<id>.quiz<n>`）にすると、「「10 歩動かす」は何行目？ ルビータブのエディタで、その行を
+  クリックしよう」と聞き、エディタの行をクリックして答える（題は「何行目でしょう？ 1 / 3」）。行の文の外（行番号・行の終わりのうしろ・
+  ふりがなモードで行の上に出る読み）を押しても、その行にする（`lib/lessons/hint-targets.js` の `findRubyLineAtPoint`。受け皿が上に
+  重なるので、Monaco の当たり判定ではなく行の位置から求める）。まちがえたら正しい行ぜんたいを光らせる（`findRubyLineRowRect`）。
+  問いの札は右の列（スプライトの一覧）の下に、列の幅に収めて出す（`partQuizPanelPlace`）。エディタの下に出すと札が行を覆い、
+  1300×600 のふりがなモードでは答えの行がいちばん下までスクロールしても隠れたため。右の列が無い・狭い（200px 未満）ときは
+  エディタの下のほうに出す。受け皿が受けたホイールはエディタのスクロールに渡す（`scrollRubyEditorBy`。ふりがなモードでは
+  プログラムがエディタに収まらず、下のほうの行が見えないことがあるため）。まちがえたとき、正しい行が見えていないか問いの札に隠れて
+  いたら、その行をエディタの真ん中に出してから光らせる（`revealRubyLine`。タッチでスクロールできなくても答えられるように）。
+  行の番号は、ルビータブがブロックから作る Ruby（version 2）の行なので、始めのプログラムがそのとおりの行で出ることを
+  `ruby-course.test.js` が往復の変換で確かめる。
 - **レッスンを飛ばす**（`partQuiz.offerLessonSkip: true`）: 1 回もまちがえずに全部答えたら、その「できた！」に
   「1 回もまちがえずに全問正解！ …レッスン 1 へ進んでもいいよ」の行と「レッスン 1 へ進む」を足し、主ボタンを
   「続けてレッスン 0 をやる」にする（動きは「次のチャレンジへ」と同じ）。まちがえたかは Redux の
@@ -2783,6 +3085,52 @@ partner: {
 
 ![チャレンジ 9 のヒント 1（1300×600）](screenshots/0509-challenge9-hint-1300x600.png)
 
+## レッスンを URL で開く
+
+ワークシートの紙や QR から、目的のレッスン・チャレンジを直接開けるように、**変わらない URL** を持つ。
+
+```
+https://smalruby.app/?lesson=<コース id>/<レッスン id>/<チャレンジ id>
+```
+
+| 書き方 | 開くもの |
+|---|---|
+| `?lesson=kyou-kara-programmer/blocks-l1/blocks-l1-repeat` | そのチャレンジを始める（レッスン表で選んだときと同じ `startChallenge`） |
+| `?lesson=kyou-kara-programmer/blocks-l1` | レッスン表を開き、そのレッスンの最初のチャレンジを目立たせる |
+| `?lesson=kyou-kara-programmer` | レッスン表を開き、そのコースの最初のレッスン（レッスン 0 があればそれ）の最初のチャレンジを目立たせる |
+| 見つからない id・id の形でない値 | レッスン表（コースの一覧）をふつうに開く |
+
+- **区切りはクエリ（`?lesson=`）**。`?tutorial=`・`?classcode=` など、ほかの URL パラメータと同じ形にした。
+  静的な配信（S3 / CloudFront）でも、クエリはそのまま `index.html` に届く。`/` はエンコードしなくてよい（`%2F` でも読む）。
+  大文字・前後の空白と `/` は無視する。id の形（小文字の英数字と `-`、64 文字まで）でない値は id として扱わない。
+- **表示名ではなく id を使う**。名前や順番を変えても URL は変わらない。チャレンジの id はコース全体で 1 つに決まるので、
+  チャレンジは**その id だけで探す**（コースやレッスンを移しても、古い URL の前の部分が合わなくても開く）。
+  チャレンジが見つからなければレッスン、レッスンも無ければコースへ戻る。
+- **作品が変更されていれば、先に確かめる**（メニューの「新規」と同じ「置きかえますか」。`startChallenge` の流れ）。
+  ページを開いたばかりの作品は変更なしなので、ふつうは確かめずに始まる。開くのはページを開いてから 1 回だけで、
+  PC 表示とスマホ表示の切りかえでは開き直さない。URL から `?lesson=` は消さないので、再読み込みすると同じチャレンジを始めなおす。
+- **スマホ表示（幅 744px 未満）では開かない**。レッスンモードとレッスン表は PC・iPad の表示（`<GUI>`）にだけあり、
+  スマホ表示（`<MobileGui>`）には無いため。スマホで QR を読んだときは、ふつうのスマホの画面が開く。そのまま画面を横にするなどして
+  PC の表示になったときに、1 回だけ開く。
+- **クラスの課題との関係**: URL から開いたチャレンジは、レッスン表のコース全体から選んだときと同じ、**ふつうのチャレンジ**として
+  開く（`fromAssignment` を付けない）。課題のチャレンジとして開くのは、これまでどおりクラスの画面とレッスン表の課題の表から。
+- 計測と制御のコースを Studuino モードで開いたときの確かめ（「計測と制御のコースは通常モードで」）も、メニューから選んだときと同じく出る。
+- 開いたら「レッスン」を見たことにする（`markTutorialSeen`）。GA に `url_open` を送る（下の「GA の計測」）。
+  先生のログインはページを開いたあとで戻るので、開くときにまだ戻っていなくても、このブラウザに先生のログインが残っていれば
+  （`smalruby:classroomTeacher`・`?devlogin=`）先生として送らない。
+
+### id の決まり
+
+- **id は一度公開したら変えない**。公開した id は `lib/lessons/lesson-ids.js` の `PUBLISHED_LESSON_IDS` に持つ。
+  コース・レッスン・チャレンジを足したら、その id もここに足す（足し忘れると `lesson-ids.test.js` が落ちる）。
+- **構成を変えて id が無くなったとき**は、`PUBLISHED_LESSON_IDS` から消さずに、`LESSON_ID_ALIASES`（種類ごとに
+  無くなった id → 今の id）で今の id へつなぐ。行き先がまた無くなったら、その行き先もつなぐ（たどっていく）。
+  対応表は種類ごとで、チャレンジはチャレンジへ、レッスンはレッスンへつなぐ。消したチャレンジは、同じことを学ぶ近いチャレンジへつなぐ。
+- `lesson-ids.test.js` が確かめること: 公開した id がどれも今の id か対応表で開く・今の id がどれも公開した一覧にある・
+  id が種類の中で重ならない・対応表の行き先がある・すべてのチャレンジが自分の URL で開く。
+- URL を作るときは `lessonUrlFor({courseId, lessonId, challengeId})`・`lessonUrlForChallenge(challengeId)`（`lib/lessons/lesson-url.js`）。
+  QR はこの URL から作る（ワークシートの生成スクリプトで作る道は、まだ無い）。
+
 ## GA の計測
 
 GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム定義）は [`docs/analytics/README.md`](../analytics/README.md)。
@@ -2812,6 +3160,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `lesson_end` | 課題バーの「レッスンをおえる」を押した | チャレンジ id | 上の 4 つ |
 | `lesson_skip` | レッスン 0 の「どこでしょう？」を 1 回もまちがえずに答え、「できた！」の「レッスン n へ進む」を押した（飛ばした回数を見て、レッスン 0 が要らない子の割合を知る） | チャレンジ id（押したときの「どこでしょう？」） | 上の 4 つ |
 | `material_open` | レッスン表・「できた！」の関連する教材のリンクを押した（上の「関連する教材」） | 教材の id（コースのデータにあるものだけ） | `course_id`（そのコース）。ほかの 5 つは `undefined` |
+| `url_open` | `?lesson=` の URL で開いた（上の「レッスンを URL で開く」。ページを開いたときに 1 回） | `exact`（書いてあった id のまま見つかった）／`alias`（対応表でつないで見つかった）／`fallback`（チャレンジかレッスンが無く、その上を開いた）／`not_found`（どれも無く、コースの一覧を開いた）。URL の値そのものは送らない | `course_id`・`lesson_id`・`challenge_id`（開いたもの。開かなかった段は `undefined`）。ほかの 3 つは `undefined` |
 | `activity_diagram_open` | ブロックを右クリック →「アクティビティ図」でパネルを開いた（下の「アクティビティ図（ブロックを右クリックして描く）」。**レッスンモードの外でも送る**。メニューから開くたびに 1 回送る（開いたまま別のブロックで開き直したときも送る）） | `sprite`／`stage`（図にしたスクリプトがスプライトのものかステージのものか） | レッスンモードの中なら上の 4 つ（いまのチャレンジ）、外なら 4 つとも `undefined`（レッスン中かどうかは `challenge_id` があるかで見る） |
 
 - **ヒントの滞在時間**（`hint_view` の `seconds`）: ページごとに、**そのページを出してから、次のページ・前のページへ
@@ -2867,6 +3216,11 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/microbit.locale.js` | コース「マイクロビットで万歩計をつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/region.locale.js` | コース「ちほうクイズをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/catch.locale.js` | コース「キャッチゲームをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/ruby.locale.js` | Ruby のコース「きょうからプログラマー（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/ruby2.locale.js` | Ruby のコース「正多角形をかこう（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/ruby3.locale.js` | Ruby のコース「ちほうクイズをつくろう（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/ruby4.locale.js` | Ruby のコース「リズムをつくろう（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/ruby5.locale.js` | Ruby のコース「キャッチゲームをつくろう（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/images/turn-angle.svg` | 「正三角形をかこう」の課題の絵（内側の角 60 度と、ネコが回る角度 120 度） |
 | `packages/scratch-gui/src/lib/lessons/readiness.js` | じゅんびチェックの記録（`smalruby:lessonReadiness`）と、結果・「おすすめ」・「先にじゅんびチェックをする？」の決め方（純粋関数） |
 | `packages/scratch-gui/src/components/lesson-readiness-check/` | じゅんびチェックの問いのパネル（`lesson-readiness-check.jsx`）と「先にじゅんびチェックをする？」（`lesson-readiness-offer.jsx`） |
@@ -2877,14 +3231,14 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/components/lesson-task-bar/lesson-role-picker.jsx` | 課題バーの役のボタン |
 | `packages/scratch-gui/src/lib/lessons/challenge-setup.js` | チャレンジを開くときの setup（言語の既定 + チャレンジの `setup`） |
 | `packages/scratch-gui/src/components/balloon/` | 吹き出し・ツールチップの見た目の土台（`Balloon` / `BalloonHeader` / `BalloonCloseButton` / `BalloonButton` / `balloon-tokens.css`。上の「吹き出しの共通の土台」） |
-| `packages/scratch-gui/src/components/lesson-hint/` | ヒントの吹き出し（`lesson-hint-nudge.jsx` = 手が止まったときの「ヒントを見てみよう」、`lesson-hint.jsx` = 中身・置き方・スポットライト・ドラッグ・正解のプログラムの確認（枠は `balloon/`）、`lesson-hint-blocks.jsx` = 読み取り専用ワークスペースに本物のブロックを描く、`lesson-hint-minimized.jsx` = 小さくしたヒントの札） |
+| `packages/scratch-gui/src/components/lesson-hint/` | ヒントの吹き出し（`lesson-hint-nudge.jsx` = 手が止まったときの「ヒントを見てみよう」、`lesson-hint.jsx` = 中身・置き方・スポットライト・ドラッグ・正解のプログラムの確認（枠は `balloon/`）、`lesson-hint-blocks.jsx` = 読み取り専用ワークスペースに本物のブロックを描く、`lesson-hint-ruby.jsx` = ブロックの絵と並べる Ruby の文、`lesson-hint-minimized.jsx` = 小さくしたヒントの札） |
 | `packages/scratch-gui/src/lib/lessons/idle-nudge.js` / `use-idle-nudge.js` | 手が止まったら「ヒント」を光らせるかの判定（純粋関数）と、VM のイベントで変化を知る hook |
 | `packages/scratch-gui/src/lib/lessons/hint-minimized.js` | 小さくしたヒントの札の短い見出し（`shortHintHeading`）と置き場所（`minimizedHintPosition`）（純粋関数） |
 | `packages/scratch-gui/src/containers/lesson-hint.jsx` | 吹き出しのコンテナ（`getCurrentHint` を読み、`blocks` を XML にし、「プログラムを入れる」を dispatch。クラスに参加中の生徒には手順の `classroomTitle` を出す） |
 | `packages/scratch-gui/src/lib/lessons/hint-text.js` | ヒントの文言の決まり（`**…**` の強調を分ける `splitEmphasis`、クラスの中と外で文言を選ぶ `hintStepTitle` / `isSeatedStudent`） |
 | `packages/scratch-gui/src/lib/lessons/hint-advance.js` | ヒントのページを自分で次へ進めるか（`isStepAdvanced` / `canAutoAdvance`）・まちがった場所の操作か（`isWrongPlaceClick`）・エディタの様子を VM から集める（`takeHintObservation`）（純粋関数） |
 | `packages/scratch-gui/src/lib/lessons/use-hint-auto-advance.js` | 上を使う hook（押したブロック・`focus` を押したこと・300ms ごとの様子を集め、`nextHint` と一言を出す）。`containers/lesson-hint.jsx` が使う |
-| `packages/scratch-gui/src/lib/lessons/hint-targets.js` | 指す場所の名前（`HINT_TARGETS`）・押すもの 1 つ（`HINT_FOCUS`・`findHintFocusRect` / `findHintFocusElement`・`stageBoundsToRect`）・DOM の探し方・置き方・ドラッグした位置を画面に収める（`clampHintPosition`）・置いてよい範囲（`hintViewport`。SP のサイドレールの右・課題バーの下）（純粋関数） |
+| `packages/scratch-gui/src/lib/lessons/hint-targets.js` | 指す場所の名前（`HINT_TARGETS`）・押すもの 1 つ（`HINT_FOCUS`・`findHintFocusRect` / `findHintFocusElement`・`stageBoundsToRect`）・DOM の探し方・置き方・ドラッグした位置を画面に収める（`clampHintPosition`）・置いてよい範囲（`hintViewport`。SP のサイドレールの右・課題バーの下）・輪で指す場所か（`hintRing`。ルビータブ）（純粋関数） |
 | `packages/scratch-gui/src/lib/lessons/part-names.js` | 名前の札を出す部分（`PART_NAMES`）・探し方（`findPartNameRects`）・札の置き方としっぽ（`computePartNameLayout`。純粋関数）・小さな部分の札を押したときに押す部品（`clickPartNameTarget`） |
 | `packages/scratch-gui/src/components/lesson-part-names/` | 名前の札の重ね（枠と札・置き直し・6 秒で消す） |
 | `packages/scratch-gui/src/lib/lessons/part-quiz.js` | 「どこでしょう？」のクイズの判定（`isPartQuizAnswer` / `partQuizTarget` / `validatePartQuiz`。純粋関数） |
@@ -2892,6 +3246,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/read-diagram.js` | 読んで作るチャレンジ（`mode: 'readDiagram'`）のヒントの 3 ページを作る・定義に決まりを当てはめる（`readDiagramSteps`・`applyChallengeMode`。純粋関数） |
 | `packages/scratch-gui/test/unit/lib/lessons/read-diagram.test.js` | 読んで作るチャレンジの unit テスト |
 | `packages/scratch-gui/src/lib/lessons/hint-blocks.js` / `blocks-xml.js` | Ruby → ブロック → Blockly の XML |
+| `packages/scratch-gui/src/lib/command-list/ruby-commands.js` | ルビータブの命令一覧の Ruby（version 2）の命令の表（命令ごとの `opcodes`）と、レッスンのあいだにチャレンジの `allowedBlocks` で絞る `rubyLessonCommandLanguage`（純粋関数。[`design.md`](design.md) の「ルビータブの命令一覧（レッスンのあいだ）」） |
 | `packages/scratch-gui/src/lib/lessons/activity-diagram/` | アクティビティ図。`labels.js`（ブロックの文）・`model.js`（ブロック → 記号の木・練習相手のレーン）・`layout.js`（置き方）は純粋関数。`challenge-diagram.js` がチャレンジの定義から図を作り、`use-challenge-activity-diagram.js` がいまのチャレンジの図を返す hook（変換の結果を覚える）。文言は `activity-diagram.locale.js`（`src/locales/*.js` に spread） |
 | `packages/scratch-gui/src/components/lesson-activity-diagram/` | 置き方を SVG に描く部品（課題の全文・ヒントの 1 ページ目・右クリックのパネル） |
 | `packages/scratch-gui/src/lib/lessons/activity-diagram/script-diagram.js` | 右クリックしたブロックのスクリプトだけを取り出して図にする（`scriptRootId` / `scriptBlocksOf` / `scriptActivityDiagram`。純粋関数） |
@@ -2923,6 +3278,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/test/unit/lib/lessons/practice-partner.test.js` / `test/unit/containers/lesson-practice-partner.test.jsx` | 練習相手の unit テスト |
 | `packages/scratch-gui/src/lib/lessons/goal.js` | できた の判定（`goal` の形・事実の記録・判定の純粋関数・`validateGoal`） |
 | `packages/scratch-gui/src/lib/lessons/vm-execution-hook.js` | ブロックの実行をスレッドつきで取るフック（runtime の `getOpcodeFunction` を包む） |
+| `packages/scratch-gui/src/lib/ruby-input-gate.js` | ルビータブで書きかえた Ruby がまだブロックでないとき、キー・マウスを押した入力を止めて、Ruby をブロックに変えてから VM に渡す（`installRubyInputGate`。`containers/ruby-tab.jsx` がつなぐ）。変えられないときは押した入力を捨て、離した・動かした入力だけを渡す |
 | `packages/scratch-gui/src/lib/lessons/goal-monitor.js` | VM を見張って goal を判定する（`attachGoalMonitor` / `takeSnapshot`） |
 | `packages/scratch-gui/src/containers/lesson-goal-watcher.jsx` | レッスンモードのあいだ見張りをつなぎ、できたら記録して「できた！」を出す（gui.jsx に常時マウント） |
 | `packages/scratch-gui/src/components/lesson-completed-toast/` | 「できた！」の表示（`lesson-completed-quiz.jsx` = その中のふりかえりのクイズ） |
@@ -2930,12 +3286,20 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/containers/lesson-mode.jsx` | チャレンジを開く流れ（新しい作品 → setup → レッスンモード）と課題バーのマウント。`gui.jsx` のエディタ列の先頭に常時マウント |
 | `packages/scratch-gui/src/components/lesson-task-bar/` | 課題バー（1 行・40px） |
 | `packages/scratch-gui/src/components/lessons-library/` | レッスン表（モーダル） |
+| `packages/scratch-gui/src/components/lessons-library/lessons-library-announcements.jsx` | レッスン表のいちばん下の「お知らせ」のカード |
+| `packages/scratch-gui/src/lib/lessons/announcements.js` | お知らせのデータ（`ANNOUNCEMENTS`・`defineAnnouncement`・`validateAnnouncement`） |
+| `packages/scratch-gui/test/unit/lib/lessons/library-current.test.js` | いまやっているチャレンジ（`currentChallengeFocus`・`currentCardScrollTop`）とお知らせのデータの unit テスト |
 | `packages/scratch-gui/src/components/lesson-materials/` | 関連する教材の 1 行のカルーセル（レッスン表と「できた！」に置く。種類のアイコン `materialIcon`） |
 | `packages/scratch-gui/src/lib/lessons/library-filter.js` | レッスン表の検索（`filterCourseStatuses`）・出す言語（`libraryLanguages`）・ジャンルのリンク（`categoryNavItems` / `showCategoryNav` / `currentCategory`）・コースの並び（`sortCoursesByCategory`） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-filter.test.js` | 上の unit テスト |
-| `packages/scratch-gui/src/lib/lessons/library-fold.js` | レッスン表を開いたときのたたみ方（`initialFoldState`・いま進めているコース `currentCourseId`・閉じた行の丸 `lessonDots`。純粋関数） |
+| `packages/scratch-gui/src/lib/lessons/library-fold.js` | レッスン表を開いたときのたたみ方（`initialFoldState`・いま進めているコース `currentCourseId`・閉じた行の丸 `lessonDots`・いまのカードのスクロールの位置 `currentCardScrollTop`。純粋関数） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-fold.test.js` | 上の unit テスト（全部できた・いま・つぎ・後ろ、検索中、課題だけの表、`focusLessonId`、コースのたたみ） |
+| `packages/scratch-gui/src/lib/lessons/lesson-url.js` | `?lesson=` の値から開くものを決める（`resolveLessonUrl`。対応表をたどり、チャレンジ → レッスン → コースの順に探す）・開く（`openLessonUrl`）・URL を作る（`lessonUrlFor` / `lessonUrlForChallenge`）・GA の `url_open`（`lessonUrlOpenEvent`）（上の「レッスンを URL で開く」） |
+| `packages/scratch-gui/src/lib/lessons/lesson-ids.js` | 公開した id（`PUBLISHED_LESSON_IDS`）と、無くなった id → 今の id の対応表（`LESSON_ID_ALIASES`） |
+| `packages/scratch-gui/src/containers/lesson-url-opener.jsx` | 起動のときに `?lesson=` を 1 回だけ開くコンテナ（描画しない）。`gui.jsx` のマーカー `lesson mode` の中に常時マウント |
+| `packages/scratch-gui/test/unit/lib/lessons/lesson-url.test.js` / `lesson-ids.test.js` / `test/unit/containers/lesson-url-opener.test.jsx` | URL の読み方・対応表・GA のイベントの unit テストと、公開した id を変えないことのデータのテスト |
 | `packages/scratch-gui/src/lib/lessons/open-lessons-library.js` | レッスン表をいまのレッスンを見せて開く（`openLessonsLibraryAt`。「次のチャレンジ」が使う）・クラスの課題のチャレンジだけで開く（`openAssignmentLessonsLibrary`。「はじめる」「レッスンを続ける」）・メニューとドロワーの「レッスン」の開き方（`openMenuLessonsLibrary` / `menuLessonsProps` / `mergeMenuLessonsProps`。課題に参加中は課題だけ） |
+| `packages/scratch-gui/src/lib/lessons/replace-confirm.js` | チャレンジを始めるときに作品を置きかえる確認を出すか（`startNeedsReplaceConfirm`。レッスンの作品からは出さない） |
 | `packages/scratch-gui/test/unit/lib/lessons/open-lessons-library.test.js` | 上のメニューの「レッスン」の開き方の unit テスト（課題に参加中・リロードのあと・参加していない・レッスンの無い課題・先生） |
 | `packages/scratch-gui/src/lib/lessons/assignment-progress.js` | クラスの課題のレッスンの数え方（設定をそろえる・条件の数・あと n つ・課題クリア・メニューバーの印・はじめての課題クリア・レッスン表を課題のチャレンジに絞る・次にやる課題のチャレンジ・クラスへ送る分の記録）の純粋関数 |
 | `packages/scratch-gui/test/unit/lib/lessons/assignment-progress.test.js` | 上の unit テスト |
@@ -2970,6 +3334,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 
 | 種類 | キー | 説明 |
 |------|------|------|
+| URL パラメータ | `lesson` | `<コース id>/<レッスン id>/<チャレンジ id>`（後ろは省いてよい）。そのチャレンジを始める・レッスン表を開く（上の「レッスンを URL で開く」） |
 | localStorage | `smalruby:lessonProgress` | チャレンジ ID → できた日時（とコース・レッスン） |
 | localStorage | `smalruby:lessonReadiness` | じゅんびチェックの記録（コース → 土台のチャレンジ → `{correct, answeredAt, clearedAt?}`）と、「先にじゅんびチェックをする？」を聞いた日時（コース → 日時）。下の「じゅんびチェック」 |
 | localStorage | `smalruby:lessonAssignmentConsent` | 本人の確認の答え（課題 × 席 × 席に入った人（参加した時刻、無ければトークンの短いハッシュ）→ `{answer: mine\|cleared\|none, beforeIds, decidedAt}`。新しいものから 50 件） |

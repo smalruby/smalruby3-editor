@@ -18,7 +18,6 @@ const makeScratchBlocks = () => {
     const main = { id: 'main' };
     const workspace = {
         scale: 0.8,
-        cleanUp: jest.fn(),
         getTopBlocks: () => [],
         getBlocksBoundingBox: () => ({ left: 0, top: 0, right: 100, bottom: 50 }),
         translate: jest.fn(),
@@ -359,6 +358,50 @@ describe('LessonHint', () => {
         expect(pane.style.width).toBe('248px');
     });
 
+    test('the Ruby of the step is shown line by line, beside the blocks (the blocks on the left)', () => {
+        const scratchBlocks = makeScratchBlocks();
+        const { getByTestId, getAllByTestId } = renderHint({
+            scratchBlocks,
+            blocksXml: '<xml><block type="motion_movesteps"></block></xml>',
+            ruby: 'when_flag_clicked do\n  move(10)\nend\n',
+        });
+        const compare = getByTestId('lesson-hint-compare');
+        const lines = getAllByTestId('lesson-hint-ruby-line').map((el) => el.textContent);
+        // 字下げを残す。最後の改行で空の行を足さない
+        expect(lines).toEqual(['when_flag_clicked do', '  move(10)', 'end']);
+        expect(compare.firstChild).toContainElement(getByTestId('lesson-hint-blocks'));
+        expect(compare.lastChild).toContainElement(getByTestId('lesson-hint-ruby'));
+        // 2 つを並べるので、吹き出しを広げる
+        expect(getByTestId('lesson-hint')).toHaveAttribute('data-compare', 'true');
+    });
+
+    test('the Ruby is shown alone when the step has no blocks, and nothing when it has none', () => {
+        const alone = renderHint({ ruby: 'move(10)' });
+        expect(alone.getByTestId('lesson-hint-ruby').textContent).toBe('move(10)');
+        expect(alone.queryByTestId('lesson-hint-compare')).not.toBeInTheDocument();
+        expect(alone.getByTestId('lesson-hint')).toHaveAttribute('data-compare', 'false');
+        alone.unmount();
+
+        const none = renderHint({ ruby: null });
+        expect(none.queryByTestId('lesson-hint-ruby')).not.toBeInTheDocument();
+    });
+
+    test('a place of the Ruby tab is pointed at with a yellow ring instead of darkening around it', () => {
+        const editor = addTarget('', { left: 0, top: 120, right: 900, bottom: 560 });
+        editor.setAttribute('data-testid', 'ruby-editor');
+        const ringed = renderHint({ target: HINT_TARGETS.RUBY_EDITOR, spotlight: true });
+        const ring = ringed.getByTestId('lesson-hint-ring');
+        expect(ring.style.left).toBe('-4px');
+        expect(ring.style.top).toBe('116px');
+        expect(ring.style.width).toBe('908px');
+        expect(ringed.queryByTestId('lesson-hint-spotlight')).not.toBeInTheDocument();
+        ringed.unmount();
+
+        // ルビータブの外の場所は輪で指さない
+        const plain = renderHint({ target: HINT_TARGETS.PALETTE });
+        expect(plain.queryByTestId('lesson-hint-ring')).not.toBeInTheDocument();
+    });
+
     test('shows the tip for a click in the wrong place above the title', () => {
         const tip = { id: 'gui.lessons.challenge.blocks-l0-click-block.wrongPlace', defaultMessage: 'Wrong place' };
         const { getByTestId, queryByTestId, rerender } = renderHint({ tip });
@@ -453,6 +496,44 @@ describe('LessonHint', () => {
         expect(scratchBlocks.workspace.setScale).toHaveBeenCalledWith(0.4);
         expect(div.style.width).toBe('216px');
         expect(div.style.height).toBe('36px');
+    });
+
+    test('stacks the scripts vertically so that they do not overlap in the read-only workspace', () => {
+        const scratchBlocks = makeScratchBlocks();
+        // domToWorkspace は x / y の無いスクリプトを同じ位置（0, 0）に置く。
+        // 読み取り専用のワークスペースでは workspace.cleanUp() が動かさない（isMovable() が false）
+        const makeBlock = (height, shape) => {
+            const block = {
+                xy: { x: 0, y: 0 },
+                getBoundingRectangle: () => ({
+                    left: block.xy.x,
+                    top: block.xy.y,
+                    right: block.xy.x + 200,
+                    bottom: block.xy.y + height,
+                }),
+                moveBy: jest.fn((dx, dy) => {
+                    block.xy = { x: block.xy.x + dx, y: block.xy.y + dy };
+                }),
+                getSvgRoot: () => ({ getAttribute: () => shape }),
+            };
+            return block;
+        };
+        const first = makeBlock(60, 'hat');
+        const second = makeBlock(40, 'hat');
+        const third = makeBlock(30, null);
+        scratchBlocks.workspace.getTopBlocks = () => [first, second, third];
+        renderHint({
+            scratchBlocks,
+            blocksXml:
+                '<xml><block type="event_whenkeypressed"></block><block type="event_whenthisspriteclicked"></block></xml>',
+            mediaPath: './static/blocks-media/default/',
+        });
+        const rects = [first, second, third].map((block) => block.getBoundingRectangle());
+        expect(rects[0].top).toBe(0);
+        // 前のスクリプトの下から始める（ハットは帽子の分も空ける）
+        expect(rects[1].top).toBeGreaterThanOrEqual(rects[0].bottom + 16);
+        expect(rects[2].top).toBeGreaterThan(rects[1].bottom);
+        rects.forEach((rect) => expect(rect.left).toBe(0));
     });
 
     test('disposes the read-only workspace when drawing fails, and still shows the text', () => {

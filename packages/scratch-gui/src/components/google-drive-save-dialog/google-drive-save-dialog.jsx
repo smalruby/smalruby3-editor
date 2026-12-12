@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import React from 'react';
 import { defineMessages, FormattedMessage, injectIntl } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
+import { alertGoogleAuthError } from '../../lib/google-auth-error';
 import googleDriveAPI from '../../lib/google-drive-api';
 import intlShape from '../../lib/intlShape.js';
 import log from '../../lib/log';
@@ -75,7 +76,9 @@ class GoogleDriveSaveDialog extends React.Component {
             await googleDriveAPI.showFolderPicker(this.handleFolderPickerCallback, this.props.locale, title);
         } catch (error) {
             log.error('Failed to show folder picker:', error);
-            alert(this.props.intl.formatMessage(messages.folderPickerError)); // eslint-disable-line no-alert
+            if (!alertGoogleAuthError(this.props.intl, error)) {
+                alert(this.props.intl.formatMessage(messages.folderPickerError)); // eslint-disable-line no-alert
+            }
             // Reset to my-drive if folder picker fails
             this.setState({ saveLocation: 'my-drive' });
         }

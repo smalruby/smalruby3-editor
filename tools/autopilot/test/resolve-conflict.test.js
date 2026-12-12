@@ -214,7 +214,10 @@ test('dispatchResolveConflict: 解消できたら AI Status を元に戻し、St
         follow: { status: 'conflict', baseRef: 'origin/develop', files: ['package-lock.json'] },
         resolver: { ok: true, summary: 'ok' },
     });
+    f.state.directives = new Map([[7, { after: [] }], [8, { after: [] }]]);
     await dispatchResolveConflict({ issue: 7, pr: 70 }, f.cfg, f.state, () => {}, f.deps);
+    // worker が終わったら、その Issue の本文のキャッシュだけを捨てる（#3486）
+    assert.deepStrictEqual([...f.state.directives.keys()], [8]);
     assert.deepEqual(f.writes, [['AI Status', 'Resolving Conflicts'], ['AI Status', null]]);
     assert.equal(f.comments.length, 0);
     assert.equal(f.state.running.size, 0);

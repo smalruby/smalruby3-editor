@@ -5,6 +5,7 @@
  * Uses a separate tokenClient from Google Drive to keep scopes independent.
  * Classroom scopes require separate OAuth consent screen approval.
  */
+import { createGoogleAuthError } from './google-auth-error';
 import { loadAllGoogleScripts } from './google-script-loader';
 
 export const CLASSROOM_SCOPE_LIST = [
@@ -24,6 +25,20 @@ let _tokenClient = null;
 let _accessToken = null;
 let _tokenExpiresAt = 0;
 let _initPromise = null;
+// Reject of the token request in progress, for GIS error_callback.
+let _pendingReject = null;
+
+/**
+ * Reject the token request in progress when the sign-in popup never gave a
+ * response (GIS error_callback: popup_closed, popup_failed_to_open, unknown).
+ * @param {object} error - GIS error object with `type`.
+ */
+const _handleTokenClientError = (error) => {
+    const reject = _pendingReject;
+    _pendingReject = null;
+    if (!reject) return;
+    reject(createGoogleAuthError((error && error.type) || 'unknown', 'Google Classroom authentication failed'));
+};
 
 /**
  * Generate a cryptographically random state string for CSRF protection.
@@ -64,7 +79,12 @@ const _initialize = () => {
         _tokenClient = window.google.accounts.oauth2.initTokenClient({
             client_id: CLIENT_ID,
             scope: CLASSROOM_SCOPES,
+            // Do not ask again for the scopes granted to this client before:
+            // some cannot be requested together with these and Google then
+            // stops the sign-in with invalid_request (#3456).
+            include_granted_scopes: false,
             callback: '', // set dynamically in requestClassroomAccessToken
+            error_callback: _handleTokenClientError,
         });
     })();
 
@@ -80,9 +100,11 @@ const _requestToken = (prompt) =>
     new Promise((resolve, reject) => {
         const expectedState = _generateState();
 
+        _pendingReject = reject;
         _tokenClient.callback = (response) => {
+            _pendingReject = null;
             if (response.error) {
-                reject(new Error(`Google Classroom authentication failed: ${response.error}`));
+                reject(createGoogleAuthError(response.error, 'Google Classroom authentication failed'));
                 return;
             }
             if (response.state !== expectedState) {

@@ -1263,6 +1263,8 @@ export default {
         'The information we collect includes language selection, blocks usage, and some events like saving, loading, and uploading a project. We DO NOT collect any personal information.',
     'gui.telemetryOptIn.buttonTextNo': 'No, thanks',
     'gui.extensionLibrary.showAllExtensions': 'Show all extensions',
+    'gui.smalruby3.prismError.missingEndAt':
+        'The `{ KEYWORD }` on line { LINE } has no `end`.\nAfter the commands in it, write `end` with the same space on the left as the `{ KEYWORD }` line.',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument':
         '"{NAME}" is an argument, so it cannot be changed.\nCopy it to another variable and change that one (e.g. x = {NAME}).',
     'gui.smalruby3.rubyToBlocksConverter.couldNotConvertPrimitive':
@@ -1910,6 +1912,8 @@ export default {
     'gui.lessonPartQuiz.question': 'Where is the "{name}"? Click it.',
     'gui.lessonPartQuiz.correct': 'Correct!',
     'gui.lessonPartQuiz.wrong': 'Not there. Look at the glowing part and try again.',
+    'gui.lessonPartQuiz.lineTitle': 'Which line? {number} / {count}',
+    'gui.lessonPartQuiz.lineQuestion': 'Which line is "{name}"? Click the line in the Ruby tab.',
     'gui.lessonPartQuiz.done': 'All {count} correct!',
     'gui.lessonPartQuiz.part.taskBar': 'Task bar',
     'gui.lessonPartQuiz.part.hint': 'Hint',
@@ -2030,6 +2034,8 @@ export default {
     'gui.lessonsLibrary.closeCourse': 'Hide the lessons',
     'gui.lessonsLibrary.done': 'Done',
     'gui.lessonsLibrary.next': 'Next!',
+    'gui.lessonsLibrary.current': 'Doing now',
+    'gui.lessonsLibrary.announcements': 'News',
     'gui.lessonsLibrary.recommended': 'Recommended',
     'gui.lessonsLibrary.advanced': 'Advanced',
     'gui.lessonsLibrary.required': 'Required',
@@ -2535,6 +2541,12 @@ export default {
     'gui.commandList.category.lists': 'Arrays',
     'gui.commandList.category.functions': 'Functions',
     'gui.commandList.category.console': 'Display and input',
+    'gui.commandList.category.motion': 'Motion',
+    'gui.commandList.category.looks': 'Looks',
+    'gui.commandList.category.sound': 'Sound',
+    'gui.commandList.category.events': 'Events',
+    'gui.commandList.category.sensing': 'Sensing',
+    'gui.commandList.lessonNote': 'Only the commands of this challenge are shown.',
     'gui.commandList.category.koshien': 'Smalruby Koshien',
     'gui.classroom.stepBand.chooseAssignment': '③ Choose an assignment',
     'gui.classroom.classAssignments.status.todo': 'Not yet',
@@ -2564,4 +2576,10 @@ export default {
     'gui.classroom.classAssignments.todayNotice': "Today's assignment is “{name}”.",
     'gui.classroom.classAssignments.todayNoticeOpen': 'Open',
     'gui.classroom.classAssignments.open': 'Assignment list',
+    'gui.googleAuthError.adminPolicy':
+        'Your school (or organization) does not allow Smalruby to use this Google account. Please ask the administrator to allow Smalruby.',
+    'gui.googleAuthError.popupBlocked':
+        'The Google sign-in window could not be opened. Please allow pop-ups for this site and try again.',
+    'gui.googleAuthError.other':
+        'Could not sign in to Google. In your Google account, open "Third-party apps & services" ({url}), remove Smalruby\'s access, and then try again.',
 };

@@ -41,7 +41,7 @@ description: autopilot の総合サポート。初期設定（必要情報のイ
 > ホストには本番のデータ・admin の権限・`cdk deploy` の資格があるので、公開リポジトリの文を読んで動く
 > autopilot を置かない（決まりの正は `.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
 > `cli.js`（`daemon`・各フェーズ）・`autopilot-supervise`・下の `tmp/autopilot_up.sh` は、
-> `/.dockerenv` も `DEVPOD=true` も `REMOTE_CONTAINERS=true` も無ければ理由を出して止まる。外せる口は無い。
+> `/.dockerenv` も `DEVPOD_COMPOSE_PROJECT_NAME` も `REMOTE_CONTAINERS=true` も無ければ理由を出して止まる。外せる口は無い。
 > ホストで頼まれたら、起動せずに `devpod ssh` でコンテナに入ってからにするよう返す。
 
 ### A-1. 前提チェック（揃っているものはスキップ）
@@ -179,8 +179,11 @@ GUI をプレビューで確認できない:
   （decompose に任せるなら親を EPIC で enroll するだけでよい）。
 - infra の sub-issue: **`🧱 infra` ラベル**を付け、`autopilot-base:` は書かない（develop 宛て）。
   本文に「`infra/**` だけ・**後方互換な変更だけ**」「PR は `Refs #N`（prod デプロイ後に workflow が閉じる）」。
-- それ以外の sub-issue: 本文の行頭に `autopilot-after: #<infra の sub-issue>`。統合ブランチを
-  使うなら `autopilot-base:` も。
+- それ以外の sub-issue: 本文の行頭に `autopilot-after: #<infra の sub-issue>` と `autopilot-base: <topic>`
+  （topic は `tools/autopilot/bin/epic-topic ensure <EPIC>` で決める・無ければ作る）。
+- EPIC の子を手で作ったら、`tools/autopilot/bin/epic-topic check <EPIC>` で全部が topic 宛てかを確かめる
+  （🧱 infra・🚀 after-release は除かれる）。EPIC 自身の本文には `autopilot-base:` を書かない
+  （書くと分解案の承認を待たなくなる）。
 
 ---
 

@@ -8,12 +8,12 @@
  * - 上に問い（「〜しますか？」）、下に何が起きるかの説明（children）、右下に［キャンセル］と決める方。
  * - 決める方は主ボタン。取り消せない削除は赤（`confirmVariant="danger"`・R4）。
  * - 決める方にはじめからフォーカス。［キャンセル］で閉じ、閉じたら開いたボタンへフォーカスを戻す。
- *   Esc はクラス管理ごと隠す（#3220・use-escape-to-hide.js）。ダイアログはそのとき閉じる（キャンセル扱い）。
- *   送っているあいだ（`isLoading`）は `aria-busy` にし、Esc でも閉じない（隠さない）。
+ *   先生のクラス管理では、Esc は［キャンセル］と同じ（#3484・use-escape-layer.js）。
+ *   送っているあいだ（`isLoading`）は `aria-busy` にし、Esc でも閉じない。
  * - `confirmHref` を渡すと、決める方は新しいタブで開くリンクになり、外部リンクのアイコンが付く。
  * - 説明のかわりに入力欄を置いてよい（通報の理由・#3009）。そのときは `focusConfirm={false}` にして
  *   入力欄に `autoFocus` を付け、入力が足りないあいだは `confirmDisabled` で決める方を押せなくする。
- *   IME の変換中の Esc は変換を終えるだけで、ダイアログを閉じない（隠さない）。
+ *   IME の変換中の Esc は変換を終えるだけで、ダイアログを閉じない。
  */
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
@@ -21,6 +21,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import ExternalLinkIcon from '../external-link-icon/external-link-icon.jsx';
 import { BUTTON_VARIANT_STYLE_KEYS } from './classroom-button.jsx';
 import styles from './classroom-modal.css';
+import useEscapeLayer from './use-escape-layer.js';
 
 /**
  * The confirmation dialog of the classroom screens.
@@ -72,6 +73,8 @@ const ClassroomConfirmDialog = ({
         };
         // Only on open and close: the focus is not moved again while the dialog is shown.
     }, []);
+    // Escape is［キャンセル］in the teacher's class management (#3484); the focus goes back as above.
+    useEscapeLayer(true, onCancel, { opener: () => opener });
     const confirmClassName = styles[BUTTON_VARIANT_STYLE_KEYS[confirmVariant]];
     return (
         <div className={styles.confirmDialogBackdrop}>

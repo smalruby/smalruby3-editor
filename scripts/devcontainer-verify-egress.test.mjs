@@ -204,6 +204,7 @@ case "$1" in
     esac ;;
   inspect)
     case "$*" in
+      *config_files*) if [ "$last" = c-proxy ]; then echo "\${FAKE_PROXY_FILES:-/ws/.devcontainer/compose.yml,/devpod/build.yml}"; else echo /ws/.devcontainer/compose.yml,/devpod/build.yml; fi ;;
       *'"/app"'*) if [ "$last" = c-app ]; then echo "\${FAKE_SRC_PREFIX:-}$FAKE_WS"; else echo /somewhere/else; fi ;;
       *com.docker.compose.project*) echo proj ;;
       *Privileged*) echo "\${FAKE_PRIVILEGED:-false} [\${FAKE_CAPADD:-}]" ;;
@@ -215,7 +216,10 @@ case "$1" in
       *Gateway*) echo "172.30.0.1" ;;
     esac ;;
   exec)
-    shift; while [ "$1" = -i ]; do shift; done; shift
+    shift; while [ "$1" = -i ]; do shift; done
+    # プロキシの中の一覧（/etc/squid/allowlist.txt）を読む
+    if [ "$1" = c-proxy ]; then cat "$FAKE_PROXY_ALLOWLIST"; exit; fi
+    shift
     # 本物の docker exec は、ホストの環境（SSH_AUTH_SOCK など）をコンテナに渡さない
     env -u SSH_AUTH_SOCK PATH="$FAKE_INNER_PATH" HTTPS_PROXY=http://proxy:3128 VERIFY_EGRESS_AGENT_DIRS=/nonexistent "$@" ;;
 esac
@@ -231,7 +235,10 @@ const runHost = (env = {}, args = ['--no-ssh-check']) => {
         for (const [name, body] of Object.entries(GOOD)) writeExec(inner, name, body);
         writeExec(bin, 'docker', FAKE_DOCKER);
         const ws = path.join(dir, 'smalruby3-editor');
-        mkdirSync(ws);
+        mkdirSync(path.join(ws, '.devcontainer', 'proxy'), {recursive: true});
+        writeFileSync(path.join(ws, '.devcontainer', 'proxy', 'allowlist.txt'), 'api.github.com\nwww.google.com\n');
+        const proxyAllow = path.join(dir, 'proxy-allowlist.txt');
+        writeFileSync(proxyAllow, env.PROXY_ALLOWLIST ?? 'api.github.com\nwww.google.com\n');
         if (env.FAKE_DEVPOD !== undefined) writeExec(bin, 'devpod', env.FAKE_DEVPOD);
         return spawnSync(HOST, ['--workspace', ws, ...args], {
             encoding: 'utf8',
@@ -239,6 +246,7 @@ const runHost = (env = {}, args = ['--no-ssh-check']) => {
                 PATH: `${bin}:/usr/bin:/bin`,
                 FAKE_APPS: 'c-other c-app',
                 FAKE_PROXY: 'c-proxy',
+                FAKE_PROXY_ALLOWLIST: proxyAllow,
                 FAKE_WS: ws,
                 FAKE_INNER_PATH: `${inner}:/usr/bin:/bin`,
                 ...env,
@@ -283,6 +291,22 @@ test('devcontainer-verify-egress fails when no proxy container is running', () =
 
 test('devcontainer-verify-egress fails when the app container of the workspace is not found', () => {
     assert.equal(runHost({FAKE_APPS: 'c-other'}).status, 1);
+});
+
+test('devcontainer-verify-egress checks that the proxy runs the current allowlist', () => {
+    const good = runHost();
+    assert.match(good.stdout, /^ok: プロキシの許可の一覧が/m);
+    // 古いイメージのまま（足した名前が無い）
+    const stale = runHost({PROXY_ALLOWLIST: 'api.github.com\n'});
+    assert.equal(stale.status, 1);
+    assert.match(stale.stdout, /^NG: プロキシの許可の一覧が .*違う/m);
+});
+
+test('devcontainer-verify-egress fails when the proxy was made from another compose file', () => {
+    // ホスト用の clone の compose.yml で作り直したプロキシ。次の devpod up が app の `..` を取りちがえる
+    const r = runHost({FAKE_PROXY_FILES: '/host-clone/.devcontainer/compose.yml'});
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /^NG: プロキシが app と違う compose のファイル/m);
 });
 
 // 偽の devpod。呼ばれ方（SSH_AUTH_SOCK・--agent-forwarding）を記録し、FAKE_DEVPOD_OUT を返す。
@@ -353,6 +377,17 @@ test('devpod-up-checked compares the files the host Docker reads (compose, the p
     assert.match(s, /ls-tree -r --name-only origin\/develop -- \.devcontainer/);
     assert.match(s, /\bDockerfile\b/);
     assert.match(s, /\.dockerignore/);
+});
+
+test('devpod-up-checked rebuilds the proxy image from origin/develop before devpod up, without docker compose', () => {
+    const s = readFileSync(UP_CHECKED, 'utf8');
+    const build = s.indexOf('docker build');
+    const up = s.search(/\n\s*devpod up /);
+    assert.ok(build > 0 && build < up, 'the proxy image is built before devpod up');
+    assert.match(s, /git -C "\$\{HOST_CLONE\}" archive --format=tar origin\/develop:\.devcontainer\/proxy/);
+    assert.match(s, /-t "\$\{PROJECT\}-proxy"/); // compose が使うイメージの名前
+    // ホスト用の clone の compose.yml で compose を動かすと、プロジェクトがそのファイルを覚えてしまう
+    assert.doesNotMatch(s, /^[^#]*docker compose/m);
 });
 
 test('devpod-up-checked follows the new place of the personal allowlist', () => {

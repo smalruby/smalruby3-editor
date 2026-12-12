@@ -170,9 +170,27 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - OK: <どうなれば OK か>
    - 出どころ: <#sub-issue の DoD / EPIC の決定 / 見送った指摘 など>
 
+   - 問い（先生・操作性・分かる）: <round が 2 以上のときだけ。下の「ペルソナの問い」>
+   - 問い（生徒・安全性）: <…>
+
    ### R2. ...
    ```
 
+   - **round が 2 以上なら、観点ごとにペルソナの問いを 2〜4 つ付ける**（#3418。1 回目は付けない）。先に
+     `docs/personas/README.md`（先生・生徒・3 つの観点）を読み、その観点で効く問いを `release-check.js` の
+     `PERSONA_QUESTIONS` の key から選ぶ（機能性・安全性・操作性の分かる / 慣れる / 見つける × 先生 / 生徒。全部は並べない）。
+     行は手で書かずに `personaQuestionLines` で作り、`- 出どころ:` の下に置く:
+
+     ```bash
+     node -e 'const rc = require("./tools/autopilot/src/release-check");
+     const r = rc.personaQuestionLines(process.argv.slice(1)); if (!r.ok) { console.error(r.error); process.exit(1); }
+     console.log(r.lines.join("\n"));' understand-teacher safety-student
+     # → - 問い（先生・操作性・分かる）: 説明を読まずに、…
+     #   - 問い（生徒・安全性）: 作品の名前や自由な入力欄に、…
+     ```
+
+     書く前に `missingPersonaQuestions(parseReleaseCheckPoints(<本文>), N)` が `[]` になることを確かめる（問いの無い観点を残さない）。
+     確認ページは 2 回目から、観点ごとに問いを並べ、人間が機能性・安全性・操作性の 3 つで判定する（どれかが NG なら NG）。
    - 観点は「どこを開いて何をすると、どうなれば OK か」が分かる形にする。数は 5〜15 くらいにまとめる
      （同じ画面の確認は 1 つに）。人間の判断が要るもの（見送った指摘など）は観点の中で選択肢を書く。
    - **冪等**: 同じ round の観点のコメントがあれば、新しく書かずに PATCH する
@@ -257,6 +275,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - 直しは**同じ EPIC の sub-issue**にする（フォローアップの EPIC を別に作らない）。
 3. **NG ごとに sub-issue を作る**（`plan.create`。`plan.existing` は作ってあるので作らない）:
    - 題: `fix(<scope>): <観点の題> を直す`（commitlint の形・小文字始まり）
+   - 2 回目からの答えでは、`ngAspects`（NG になった観点: 機能性・安全性・操作性）を本文に書き、その観点の問い
+     （観点のコメントの `- 問い（…）:` の行）を添える。直しの worker が、どの目で NG になったかを読めるようにする。
    - 本文の行頭に `autopilot-base: <topic ブランチ>`（2. の `TOPIC`）、1 行目か末尾に `marker`（`<!-- autopilot-release-ng ... -->`）、
      観点の内容・人間のメモ・確かめ方（DoD）を書く。
    - EPIC の sub-issue にする（`bin/bot-gh api repos/$REPO/issues/<epic>/sub_issues -F sub_issue_id=<id>`）、担当は EPIC と同じ、

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<!-- Built by assignments/src/pages/build.mjs from the catalog. Do not edit by hand. -->
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>計測・制御のプログラミングによる問題解決（自動でセンサーとモーターでうごかそう）（先生用） | スモウルビー標準課題</title>
+<meta name="description" content="スモウルビーの標準課題「計測・制御のプログラミングによる問題解決（自動でセンサーとモーターでうごかそう）」の先生用のページ。時間ごとのワークシートと記入例・評価規準・生徒に配るURL。">
+<link rel="canonical" href="https://smalruby.app/assignments/sensor-control/teacher/">
+<link rel="shortcut icon" href="../../../static/favicon.ico">
+<style>
+:root{--text:#575E75;--action:#3373CC;--action-dark:#2F6ABC;--border:rgba(0,0,0,.15);--bg:#F9F9F9}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--text);font:14px/1.6 "Helvetica Neue",Helvetica,Arial,"Hiragino Kaku Gothic ProN","Noto Sans JP",Meiryo,sans-serif;overflow-wrap:anywhere}
+a{color:var(--action)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ext{display:inline-flex;white-space:nowrap}.ext::before{content:"\2060"}
+.ext svg{width:1em;height:1em;margin-left:.25em;vertical-align:-.125em}
+.head{min-height:50px;background:#855CD6;color:#fff;display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;padding:8px 20px}
+.head a{color:#fff;text-decoration:none}.head a:hover{text-decoration:underline}
+.head .back{white-space:nowrap}.head .sep{width:1px;height:22px;background:rgba(255,255,255,.45)}
+.head .crumb{font-size:15px}.head .crumb b{font-weight:700}
+main{max-width:1200px;margin:0 auto;padding:24px 48px 32px}
+h1{font-size:22px;font-weight:700;margin:0;line-height:1.3}
+h2{font-size:17px;font-weight:700;margin:24px 0 8px}
+.lbl{font-size:12px}.lead{margin:8px 0 0;max-width:52em}
+.title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px}
+.btn{display:inline-flex;align-items:center;gap:.25rem;min-height:36px;padding:0 1rem;border-radius:4px;font-weight:700;font-size:14px;white-space:nowrap;text-decoration:none}
+.btn:focus-visible,.tab:focus-visible{outline:2px solid var(--action);outline-offset:2px}
+.primary{background:var(--action);border:1px solid var(--action-dark);color:#fff}.primary:hover{background:var(--action-dark)}
+.secondary{background:#fff;border:1px solid var(--border);color:var(--action)}
+.secondary:hover,.text:hover{background:var(--bg);color:var(--action-dark)}
+.text{color:var(--action);padding:0 .625rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:.875rem;margin:16px 0}
+.card{border:1px solid var(--border);border-radius:.5rem;background:#fff;overflow:hidden;display:flex;flex-direction:column}
+.band{min-height:4rem;padding:.5rem .875rem;color:#fff;display:flex;flex-direction:column;justify-content:center}
+.band b{font-size:17px;font-weight:700;line-height:1.3}.band span{font-size:12px}
+.card.big .band{min-height:5.5rem}.card.big .band b{font-size:22px}
+.card-body{padding:.6rem .875rem;flex:1}.card-body p{margin:0 0 4px}
+.card-foot{border-top:1px solid var(--border);padding:4px 6px;display:flex;flex-wrap:wrap;gap:2px}
+.card-foot .btn{min-height:32px}
+.info{border:1px solid var(--border);border-radius:.5rem;padding:10px 16px;display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;margin:16px 0}
+.info b{font-weight:700}.info .name{color:var(--action)}
+.pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#E9F1FC;color:var(--action-dark)}
+.scroll{overflow-x:auto;border:1px solid var(--border);border-radius:.5rem}
+table{border-collapse:collapse;width:100%;background:#fff}
+th{font-size:12px;font-weight:700;text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);background:var(--bg)}
+td{padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08);vertical-align:top}
+tr:last-child td{border-bottom:0}
+.c{text-align:center}.nowrap{white-space:nowrap}.detail{display:block;font-size:12px}tr.self td{background:#F0F4FB;font-weight:700}
+td a{font-weight:700;white-space:nowrap}
+.flow{font-size:12px;margin-top:2px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--border);margin:16px 0}
+.tab{padding:8px 14px;font-weight:700;color:var(--text);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--action);border-color:var(--action)}
+.panel>h2:first-child{margin-top:0}
+.note{background:#FEF3E5;color:#7A4D1F;border-radius:4px;padding:8px 12px;font-size:13px;margin:16px 0}
+.share{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-start}
+.share .url{font:700 17px/1.4 Menlo,Consolas,monospace;margin:4px 0 8px}
+.qr{border:1px solid var(--border);border-radius:.5rem;padding:8px;background:#fff;line-height:0}
+code{font-family:Menlo,Consolas,monospace}
+.sources{font-size:12px;margin:6px 0 0;padding-left:1.2em}
+footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
+@media (max-width:620px){main{padding:16px}footer{padding:0 16px 16px}.head{padding:8px 12px}.head .sep{display:none}.card.big .band{min-height:4rem}}
+</style>
+</head>
+<body>
+<header class="head"><a class="back" href="../../../">← スモウルビーに戻る</a><span class="sep" aria-hidden="true"></span><nav class="crumb" aria-label="パンくずリスト"><a href="../../">標準課題</a> › <a href="../../jhs/">中学校</a> › <b>計測・制御のプログラミングによる問題解決（自動でセンサーとモーターでうごかそう）</b></nav></header>
+<main>
+<div class="title"><div><h1>計測・制御のプログラミングによる問題解決（自動でセンサーとモーターでうごかそう）</h1><p class="lbl" style="margin:2px 0 0">中3・技術・家庭科〈技術分野〉・D(3)・10時間・版 1.0.0</p></div><a class="btn primary" href="../../../" title="エディタを開き、設定の「クラス管理」から課題を作ります">＋ クラス管理でこの単元を課題にする</a></div>
+<p class="lead">中学校 技術・家庭科〈技術分野〉D(3) の 10 時間の単元。アーテックロボの Studuino 基板で、センサーの計測と LED・モーターの制御、ネットワーク（メッシュ）でつなぐ IoT を学び、問題の発見・構想・制作・評価・改善を一巡する。第 1〜5 時は 1 時間が 1 つの課題、問題解決の第 6〜10 時（ワークシート 8〜12 ページ）は 1 つの課題（5 時間）。</p>
+<div class="tabs" role="tablist"><a class="tab" role="tab" href="#times" aria-controls="times" aria-selected="true">時間ごとの資料</a><a class="tab" role="tab" href="#rubric" aria-controls="rubric" aria-selected="false">評価規準</a><a class="tab" role="tab" href="#share" aria-controls="share" aria-selected="false">生徒に配る</a></div>
+<section class="panel" id="times" role="tabpanel"><h2 class="vh">時間ごとの資料</h2>
+<div class="scroll"><table>
+<tr><th scope="col">時間</th><th scope="col">題</th><th scope="col">生徒用</th><th scope="col">先生用</th></tr>
+<tr data-time="sensor-control-intro"><td class="nowrap">第1時</td><td>計測・制御システムとスモウルビー</td><td><a href="../intro/student/worksheet.pdf" target="_blank" rel="noopener">ワークシート<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></td><td><a href="../intro/teacher/worksheet.pdf" target="_blank" rel="noopener">記入例<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></td></tr>
+<tr data-time="sensor-control-sensor-led"><td class="nowrap">第2時</td><td>機器をつなぎ、センサーと LED をためそう</td><td><a href="../sensor-led/student/worksheet.pdf" target="_blank" rel="noopener">ワークシート<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></td><td><a href="../sensor-led/teacher/worksheet.pdf" target="_blank" rel="noopener">記入例<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></td></tr>
+<tr data-time="sensor-control-auto-light"><td class="nowrap">第3時</td><td>自動点灯 LED ライトを作ろう</td><td><a href="../auto-light/student/worksheet.pdf" target="_blank" rel="noopener">ワークシート<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></td><td><a href="../auto-light/teacher/worksheet.pdf" target="_blank" rel="noopener">記入例<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></td></tr>
+<tr data-time="sensor-control-motor"><td class="nowrap">第4時</td><td>モーターでスイッチを動かそう</td><td><a href="../motor/student/worksheet.pdf" target="_blank" rel="noopener">ワークシート<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></td><td><a href="../motor/teacher/worksheet.pdf" target="_blank" rel="noopener">記入例<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></td></tr>
+<tr data-time="sensor-control-iot"><td class="nowrap">第5時</td><td>はなれた場所から計測・制御しよう（IoT）</td><td><a href="../iot/student/worksheet.pdf" target="_blank" rel="noopener">ワークシート<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></td><td><a href="../iot/teacher/worksheet.pdf" target="_blank" rel="noopener">記入例<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></td></tr>
+<tr data-time="sensor-control-problem-solving"><td class="nowrap">第6〜10時</td><td>問題を解決する計測・制御システムを作ろう<div class="flow">問題を見つけて課題を決めよう → システムを構想しよう → 作ろう（制作とデバッグ 1） → 作ろう（制作とデバッグ 2・発表の準備） → 発表・評価・改善とまとめ</div></td><td><a href="../problem-solving/student/worksheet.pdf" target="_blank" rel="noopener">ワークシート<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></td><td><a href="../problem-solving/teacher/worksheet.pdf" target="_blank" rel="noopener">記入例<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></td></tr>
+</table></div>
+</section>
+<section class="panel" id="rubric" role="tabpanel"><h2>評価規準</h2>
+<p>単元の評価規準と、観点ごとのルーブリックです。</p><p><a class="btn secondary" href="../teacher/rubric.pdf" target="_blank" rel="noopener">評価規準とルーブリック（PDF）<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></p>
+</section>
+<section class="panel" id="share" role="tabpanel"><h2>生徒に配る</h2>
+<div class="share"><div><p>生徒の入口（生徒用の資料だけを並べたページ）のURLです。黒板やスライドに出してください。</p>
+<p class="url"><a href="../" data-student-entrance>https://smalruby.app/assignments/sensor-control/</a></p>
+<p class="lbl">その日の時間を開かせるときは、URLの後ろに <code>#時間の名前</code> を付けます（例: <code>https://smalruby.app/assignments/sensor-control/#sensor-led</code>）。</p></div>
+<div class="qr"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 41 41" width="160" height="160" shape-rendering="crispEdges" role="img" aria-label="https://smalruby.app/assignments/sensor-control/ のQRコード"><rect width="41" height="41" fill="#fff"/><path fill="#000" d="M4 4h7v1h-7zM14 4h1v1h-1zM17 4h1v1h-1zM20 4h8v1h-8zM30 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM13 5h1v1h-1zM16 5h6v1h-6zM24 5h1v1h-1zM28 5h1v1h-1zM30 5h1v1h-1zM36 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h2v1h-2zM19 6h7v1h-7zM27 6h2v1h-2zM30 6h1v1h-1zM32 6h3v1h-3zM36 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h4v1h-4zM18 7h3v1h-3zM23 7h2v1h-2zM26 7h1v1h-1zM30 7h1v1h-1zM32 7h3v1h-3zM36 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h1v1h-1zM16 8h2v1h-2zM19 8h1v1h-1zM22 8h1v1h-1zM25 8h1v1h-1zM27 8h1v1h-1zM30 8h1v1h-1zM32 8h3v1h-3zM36 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h1v1h-1zM17 9h4v1h-4zM22 9h1v1h-1zM24 9h3v1h-3zM28 9h1v1h-1zM30 9h1v1h-1zM36 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h7v1h-7zM12 11h2v1h-2zM16 11h1v1h-1zM19 11h1v1h-1zM25 11h2v1h-2zM4 12h1v1h-1zM6 12h5v1h-5zM13 12h2v1h-2zM17 12h3v1h-3zM21 12h1v1h-1zM26 12h1v1h-1zM30 12h5v1h-5zM4 13h3v1h-3zM14 13h1v1h-1zM18 13h1v1h-1zM20 13h1v1h-1zM23 13h1v1h-1zM27 13h1v1h-1zM30 13h2v1h-2zM33 13h4v1h-4zM5 14h1v1h-1zM7 14h4v1h-4zM12 14h4v1h-4zM19 14h2v1h-2zM22 14h1v1h-1zM26 14h1v1h-1zM28 14h1v1h-1zM32 14h1v1h-1zM34 14h2v1h-2zM5 15h1v1h-1zM7 15h1v1h-1zM12 15h2v1h-2zM18 15h3v1h-3zM25 15h2v1h-2zM30 15h1v1h-1zM32 15h5v1h-5zM5 16h3v1h-3zM9 16h2v1h-2zM13 16h1v1h-1zM16 16h1v1h-1zM22 16h1v1h-1zM26 16h2v1h-2zM32 16h2v1h-2zM35 16h2v1h-2zM5 17h2v1h-2zM8 17h1v1h-1zM15 17h1v1h-1zM17 17h4v1h-4zM24 17h2v1h-2zM27 17h1v1h-1zM30 17h1v1h-1zM34 17h3v1h-3zM5 18h2v1h-2zM9 18h2v1h-2zM12 18h3v1h-3zM16 18h3v1h-3zM21 18h3v1h-3zM28 18h3v1h-3zM32 18h2v1h-2zM35 18h1v1h-1zM4 19h1v1h-1zM7 19h3v1h-3zM12 19h2v1h-2zM16 19h3v1h-3zM20 19h1v1h-1zM23 19h3v1h-3zM27 19h1v1h-1zM29 19h2v1h-2zM32 19h3v1h-3zM8 20h1v1h-1zM10 20h1v1h-1zM12 20h4v1h-4zM18 20h1v1h-1zM21 20h1v1h-1zM23 20h2v1h-2zM26 20h4v1h-4zM31 20h2v1h-2zM36 20h1v1h-1zM8 21h1v1h-1zM11 21h1v1h-1zM13 21h2v1h-2zM20 21h2v1h-2zM23 21h2v1h-2zM26 21h2v1h-2zM29 21h3v1h-3zM33 21h2v1h-2zM36 21h1v1h-1zM8 22h6v1h-6zM16 22h2v1h-2zM19 22h1v1h-1zM21 22h1v1h-1zM25 22h2v1h-2zM29 22h4v1h-4zM34 22h1v1h-1zM4 23h1v1h-1zM6 23h2v1h-2zM14 23h2v1h-2zM17 23h2v1h-2zM20 23h3v1h-3zM25 23h1v1h-1zM28 23h2v1h-2zM31 23h6v1h-6zM5 24h2v1h-2zM8 24h1v1h-1zM10 24h7v1h-7zM18 24h1v1h-1zM20 24h1v1h-1zM24 24h1v1h-1zM28 24h2v1h-2zM31 24h3v1h-3zM4 25h5v1h-5zM11 25h2v1h-2zM15 25h1v1h-1zM17 25h1v1h-1zM19 25h1v1h-1zM22 25h1v1h-1zM27 25h1v1h-1zM30 25h1v1h-1zM33 25h2v1h-2zM36 25h1v1h-1zM4 26h1v1h-1zM8 26h3v1h-3zM12 26h2v1h-2zM16 26h1v1h-1zM19 26h4v1h-4zM24 26h2v1h-2zM32 26h4v1h-4zM4 27h1v1h-1zM6 27h1v1h-1zM9 27h1v1h-1zM13 27h2v1h-2zM16 27h4v1h-4zM25 27h3v1h-3zM29 27h3v1h-3zM33 27h2v1h-2zM4 28h1v1h-1zM6 28h8v1h-8zM18 28h2v1h-2zM21 28h1v1h-1zM24 28h1v1h-1zM27 28h6v1h-6zM12 29h3v1h-3zM17 29h1v1h-1zM20 29h1v1h-1zM22 29h3v1h-3zM28 29h1v1h-1zM32 29h1v1h-1zM34 29h3v1h-3zM4 30h7v1h-7zM16 30h2v1h-2zM19 30h2v1h-2zM22 30h1v1h-1zM24 30h1v1h-1zM26 30h3v1h-3zM30 30h1v1h-1zM32 30h1v1h-1zM34 30h2v1h-2zM4 31h1v1h-1zM10 31h1v1h-1zM12 31h1v1h-1zM15 31h2v1h-2zM18 31h1v1h-1zM20 31h1v1h-1zM25 31h4v1h-4zM32 31h3v1h-3zM4 32h1v1h-1zM6 32h3v1h-3zM10 32h1v1h-1zM12 32h3v1h-3zM16 32h2v1h-2zM19 32h1v1h-1zM22 32h1v1h-1zM25 32h1v1h-1zM28 32h6v1h-6zM35 32h1v1h-1zM4 33h1v1h-1zM6 33h3v1h-3zM10 33h1v1h-1zM12 33h1v1h-1zM14 33h1v1h-1zM16 33h6v1h-6zM24 33h1v1h-1zM27 33h3v1h-3zM32 33h2v1h-2zM35 33h2v1h-2zM4 34h1v1h-1zM6 34h3v1h-3zM10 34h1v1h-1zM12 34h1v1h-1zM14 34h3v1h-3zM22 34h2v1h-2zM26 34h2v1h-2zM30 34h2v1h-2zM4 35h1v1h-1zM10 35h1v1h-1zM14 35h1v1h-1zM18 35h1v1h-1zM20 35h1v1h-1zM23 35h3v1h-3zM32 35h3v1h-3zM4 36h7v1h-7zM12 36h1v1h-1zM16 36h1v1h-1zM18 36h1v1h-1zM21 36h1v1h-1zM23 36h1v1h-1zM26 36h6v1h-6zM33 36h1v1h-1zM35 36h1v1h-1z"/></svg></div></div>
+</section>
+<div class="note">先生用の資料も公開の資料です。生徒の入口には出しません。版を固定したURL: <code>https://smalruby.app/assignments/sensor-control/v1.0.0/</code></div>
+</main>
+<footer>標準課題の資料は CC0 1.0 で公開しています。先生用の資料も公開の資料です。生徒の入口には出しません。</footer>
+<script>
+(function () {
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+    var show = function () {
+        var id = location.hash.slice(1);
+        if (!tabs.some(function (t) { return t.getAttribute('aria-controls') === id; })) id = tabs[0].getAttribute('aria-controls');
+        tabs.forEach(function (t) {
+            var on = t.getAttribute('aria-controls') === id;
+            t.setAttribute('aria-selected', on ? 'true' : 'false');
+            document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+        });
+    };
+    window.addEventListener('hashchange', show);
+    show();
+})();
+</script>
+</body>
+</html>

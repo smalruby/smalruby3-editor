@@ -1,6 +1,6 @@
 /* eslint-env jest */
 import '@testing-library/jest-dom';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
@@ -64,6 +64,17 @@ const renderLibrary = (props = {}, { locale = 'en', messages = en } = {}) => {
 };
 
 describe('LessonsLibrary', () => {
+    test('the Ruby button lists the Ruby course with its lesson 0 (#3045)', () => {
+        const { getByTestId, queryByTestId } = renderLibrary();
+        fireEvent.click(getByTestId('lessons-library-tab-ruby'));
+        expect(getByTestId('lessons-library-tab-ruby')).toHaveAttribute('aria-pressed', 'true');
+        expect(getByTestId('lessons-library-course-kyou-kara-programmer-ruby')).toBeInTheDocument();
+        expect(queryByTestId('lessons-library-course-kyou-kara-programmer')).not.toBeInTheDocument();
+        expect(getByTestId('lessons-library-course-kyou-kara-programmer-ruby')).toHaveTextContent(
+            'Explore the Ruby tab',
+        );
+    });
+
     test('shows the title, the search box and only the languages that have a course', () => {
         const { getAllByTestId, getByTestId, queryByTestId, getByText } = renderLibrary();
         expect(getByTestId('lessons-library')).toBeInTheDocument();
@@ -71,8 +82,9 @@ describe('LessonsLibrary', () => {
         expect(getByTestId('lessons-library-search').querySelector('input')).toHaveAttribute('placeholder', 'Search');
         expect(getByTestId('lessons-library-tab-blocks')).toHaveTextContent('Blocks');
         expect(getByTestId('lessons-library-tab-blocks')).toHaveAttribute('aria-pressed', 'true');
-        // Ruby・日本語のボタンは、コースができたら出す
-        expect(queryByTestId('lessons-library-tab-ruby')).not.toBeInTheDocument();
+        // Ruby・日本語のボタンは、コースができたら出す（Ruby は「きょうからプログラマー（Ruby）」がある・#3045）
+        expect(getByTestId('lessons-library-tab-ruby')).toHaveTextContent('Ruby');
+        expect(getByTestId('lessons-library-tab-ruby')).toHaveAttribute('aria-pressed', 'false');
         expect(queryByTestId('lessons-library-tab-dncl')).not.toBeInTheDocument();
         // 上の段はコースのボタンではなく、ジャンル（カテゴリ）へのリンク（#3286）。点線のコースのボタンは無い
         expect(queryByTestId('lessons-library-course-nav')).not.toBeInTheDocument();
@@ -729,5 +741,139 @@ describe('LessonsLibrary: the review section', () => {
             const { queryByTestId } = renderLibrary({ courses: [course] });
             expect(queryByTestId('lesson-materials')).not.toBeInTheDocument();
         });
+    });
+});
+
+describe('LessonsLibrary: the challenge being done (#3386)', () => {
+    const CURRENT_ID = 'ruby2-l1-edit-hexagon';
+    const current = findChallenge(CURRENT_ID);
+
+    test('opens its course and lesson and marks its card "Doing now"', () => {
+        const { getByTestId } = renderLibrary({ initialLanguage: LANGUAGES.RUBY, currentChallengeId: CURRENT_ID });
+        expect(getByTestId('lessons-library-tab-ruby')).toHaveAttribute('aria-pressed', 'true');
+        expect(getByTestId(`lessons-library-course-${current.course.id}`)).toHaveAttribute('data-expanded', 'true');
+        expect(getByTestId(`lessons-library-lesson-${current.lesson.id}`)).toHaveAttribute('data-expanded', 'true');
+        const card = getByTestId(`lessons-library-challenge-${CURRENT_ID}`);
+        expect(card).toHaveAttribute('data-current', 'true');
+        expect(card).toHaveAttribute('data-pulse', 'true');
+        expect(card.querySelector('[data-testid="lessons-library-challenge-current"]')).toHaveTextContent(
+            'Doing now',
+        );
+        // ほかのカードには付かない
+        const other = current.lesson.challenges.find((c) => c.id !== CURRENT_ID);
+        expect(getByTestId(`lessons-library-challenge-${other.id}`)).toHaveAttribute('data-current', 'false');
+    });
+
+    test('"Doing now" wins over "Next!" on the same card', () => {
+        const { getByTestId } = renderLibrary({
+            initialLanguage: LANGUAGES.RUBY,
+            currentChallengeId: CURRENT_ID,
+            nextChallengeId: CURRENT_ID,
+        });
+        const card = getByTestId(`lessons-library-challenge-${CURRENT_ID}`);
+        expect(card).toHaveAttribute('data-current', 'true');
+        expect(card).toHaveAttribute('data-next', 'false');
+        expect(card.querySelector('[data-testid="lessons-library-challenge-next"]')).toBeNull();
+    });
+
+    test('ends the short pulse after its length even if the animation never ends', () => {
+        jest.useFakeTimers();
+        try {
+            const { getByTestId } = renderLibrary({
+                initialLanguage: LANGUAGES.RUBY,
+                currentChallengeId: CURRENT_ID,
+            });
+            const card = getByTestId(`lessons-library-challenge-${CURRENT_ID}`);
+            expect(card).toHaveAttribute('data-pulse', 'true');
+            act(() => {
+                jest.advanceTimersByTime(3000);
+            });
+            // 強調は開いたときだけ（言語やレッスンを切りかえてからカードが出ても、あとから光らない）
+            expect(card).toHaveAttribute('data-pulse', 'false');
+            expect(card).toHaveAttribute('data-current', 'true');
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    test('scrolls so that the card is at one third from the top of the list', () => {
+        const rect = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+            const top = this.getAttribute('data-current') === 'true' ? 1100 : 100;
+            return { top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top };
+        });
+        const clientHeight = jest.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+        const scrollHeight = jest.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(3000);
+        try {
+            const { getByTestId } = renderLibrary({
+                initialLanguage: LANGUAGES.RUBY,
+                currentChallengeId: CURRENT_ID,
+            });
+            expect(getByTestId('lessons-library-content').scrollTop).toBe(900);
+        } finally {
+            rect.mockRestore();
+            clientHeight.mockRestore();
+            scrollHeight.mockRestore();
+        }
+    });
+
+    test('without a challenge being done, no card is marked', () => {
+        const { container } = renderLibrary();
+        expect(container.ownerDocument.querySelector('[data-current="true"]')).toBeNull();
+    });
+
+    test('adds a space at the bottom so that the last cards can come up', () => {
+        const { getByTestId } = renderLibrary();
+        expect(getByTestId('lessons-library-bottom-space')).toBeInTheDocument();
+    });
+});
+
+describe('LessonsLibrary: the announcements at the bottom (#3386)', () => {
+    test('shows the announcements as small cards with a link that opens in a new tab', () => {
+        const { getByTestId, getAllByTestId } = renderLibrary();
+        expect(getByTestId('lessons-library-announcements')).toHaveTextContent('News');
+        const cards = getAllByTestId('lessons-library-announcement');
+        expect(cards.map((c) => c.getAttribute('data-announcement-id'))).toEqual([
+            'kirakira-ruby',
+            'standard-assignments',
+        ]);
+        const link = cards[0].querySelector('a');
+        expect(link).toHaveAttribute('target', '_blank');
+        expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+        expect(link).toHaveTextContent('Kirakira Ruby Programming');
+    });
+
+    test('shows the image when there is one, the icon otherwise, and who it is from', () => {
+        const announcements = [
+            {
+                id: 'with-image',
+                kind: 'message',
+                url: null,
+                image: 'https://example.com/logo.png',
+                title: { id: 'x.title', defaultMessage: 'Company' },
+                note: { id: 'x.note', defaultMessage: 'Hello!' },
+                from: { id: 'x.from', defaultMessage: 'From the staff' },
+            },
+            {
+                id: 'no-image',
+                kind: 'book',
+                url: null,
+                image: null,
+                title: { id: 'y.title', defaultMessage: 'Book' },
+                note: { id: 'y.note', defaultMessage: 'Read it' },
+                from: null,
+            },
+        ];
+        const { getAllByTestId } = renderLibrary({ announcements });
+        const [withImage, noImage] = getAllByTestId('lessons-library-announcement');
+        expect(withImage.querySelector('img')).toHaveAttribute('src', 'https://example.com/logo.png');
+        expect(withImage).toHaveTextContent('From the staff');
+        expect(withImage.querySelector('a')).toBeNull();
+        expect(noImage.querySelector('img')).toBeNull();
+        expect(noImage.querySelector('[data-testid="lessons-library-announcement-icon"]')).toHaveTextContent('📖');
+    });
+
+    test('is not shown in the library limited to a class assignment', () => {
+        const { queryByTestId } = renderLibrary({ assignmentChallengeIds: [ALL_IDS[0]] });
+        expect(queryByTestId('lessons-library-announcements')).toBeNull();
     });
 });

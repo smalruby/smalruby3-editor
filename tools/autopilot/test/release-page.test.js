@@ -51,7 +51,7 @@ test('draftReleasePageData: いちばん新しい観点と決定待ちからペ�
     assert.equal(d.answerDoc, 'answers/round-2');
     assert.deepEqual(d.points[0], {
         id: 'R1', title: '例題を動かせる', open: 'プレビューの Ruby タブ', do: '例題を選んで実行', ok: '出力が出る',
-        source: '#12 の DoD', rest: '補足の行',
+        source: '#12 の DoD', rest: '補足の行', questions: [],
     });
     assert.equal(d.points[1].ok, '行番号が残る');
     assert.deepEqual(d.decisions.map((x) => [x.id, x.kind, x.title, x.recommendation]), [

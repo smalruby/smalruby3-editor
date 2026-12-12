@@ -46,7 +46,7 @@ const ClassroomTeacherMenu = ({ className, activeClassName, menuClassName, place
     const lastSelection = useSelector((state) => state.scratchGui.classroom.teacherLastSelection);
     const kickRequestCount = useSelector((state) => (state.scratchGui.classroom.teacherKickRequests || []).length);
     const hasUnsavedWork = useSelector((state) => !!state.scratchGui.classroom.teacherHasUnsavedWork);
-    // Escape hid class management (#3220): offer the way back to the same screen.
+    // 「← エディタに戻る」hid class management (#3220): offer the way back to the same screen.
     const canResume = useSelector(
         (state) => !!state.scratchGui.classroom.teacherModalOpened && !state.scratchGui.classroom.teacherModalVisible,
     );

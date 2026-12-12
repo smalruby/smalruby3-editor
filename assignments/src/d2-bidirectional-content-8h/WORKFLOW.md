@@ -1,4 +1,4 @@
-# ワークシートの直し方（双方向性のあるコンテンツ（jhs-tech-d2-chat））
+# ワークシートの直し方（双方向性のあるコンテンツ（chat））
 
 **`worksheet.html` が原本**。PDF は HTML から作る（PDF・PNG は git に入れない）。
 全体の決まり（公開してよいもの・版の上げ方）は [`../README.md`](../README.md)。
@@ -15,14 +15,14 @@ worksheet.html  ←── 原本（ここを手で直す）
 
 | 課題                                              | ページ    |
 | ------------------------------------------------- | --------- |
-| `jhs-tech-d2-chat-01-intro`（第 1 時）            | 0・1・2   |
-| `jhs-tech-d2-chat-02-input-output`（第 2 時）     | 3         |
-| `jhs-tech-d2-chat-03-message`（第 3 時）          | 4         |
-| `jhs-tech-d2-chat-04-mesh`（第 4 時）             | 5         |
-| `jhs-tech-d2-chat-05-find-problems`（第 5 時）    | 6         |
-| `jhs-tech-d2-chat-06-design`（第 6 時）           | 7         |
-| `jhs-tech-d2-chat-07-build-debug`（第 7 時）      | 8         |
-| `jhs-tech-d2-chat-08-evaluate-improve`（第 8 時） | 9・10・11 |
+| `chat-intro`（第 1 時）            | 0・1・2   |
+| `chat-input-output`（第 2 時）     | 3         |
+| `chat-message`（第 3 時）          | 4         |
+| `chat-mesh`（第 4 時）             | 5         |
+| `chat-find-problems`（第 5 時）    | 6         |
+| `chat-design`（第 6 時）           | 7         |
+| `chat-build-debug`（第 7 時）      | 8         |
+| `chat-evaluate-improve`（第 8 時） | 9・10・11 |
 
 評価規準とルーブリックは `rubric.html`（シリーズの `rubric.pdf`）。
 

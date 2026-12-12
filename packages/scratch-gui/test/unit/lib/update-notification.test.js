@@ -66,6 +66,18 @@ describe('update-notification', () => {
             ).toEqual({ shown: false, pending: true });
         });
 
+        test('holds the notification while a teacher is logged in', () => {
+            expect(
+                updateNotificationOnFound({
+                    shown: false,
+                    pending: false,
+                    projectChanged: false,
+                    studentInClass: false,
+                    teacherLoggedIn: true,
+                }),
+            ).toEqual({ shown: false, pending: true });
+        });
+
         test('keeps an already shown notification even with unsaved changes', () => {
             expect(
                 updateNotificationOnFound({
@@ -122,6 +134,30 @@ describe('update-notification', () => {
                     studentInClass: true,
                 }),
             ).toEqual({ shown: false, pending: true });
+        });
+
+        test('hides a shown notification when a teacher logs in, and holds it', () => {
+            expect(
+                nextUpdateNotification({
+                    shown: true,
+                    pending: false,
+                    projectChanged: false,
+                    studentInClass: false,
+                    teacherLoggedIn: true,
+                }),
+            ).toEqual({ shown: false, pending: true });
+        });
+
+        test('shows the held notification once the teacher logs out', () => {
+            expect(
+                nextUpdateNotification({
+                    shown: false,
+                    pending: true,
+                    projectChanged: false,
+                    studentInClass: false,
+                    teacherLoggedIn: false,
+                }),
+            ).toEqual({ shown: true, pending: false });
         });
 
         test('keeps a shown notification when the project gets changed', () => {

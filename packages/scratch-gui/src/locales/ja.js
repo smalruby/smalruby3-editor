@@ -1444,6 +1444,12 @@ export default {
     'gui.googleDriveSaveDialog.filenameRequired': 'ファイル名を入力してください。',
     'gui.googleDriveSaveDialog.folderPickerTitle': 'Google ドライブでフォルダを選択',
     'gui.googleDriveSaveDialog.folderPickerError': 'フォルダピッカーの表示に失敗しました。もう一度お試しください。',
+    'gui.googleAuthError.adminPolicy':
+        'このGoogleアカウントでは、学校の管理者がスモウルビーを許可していません。学校の管理者に、スモウルビーを許可してもらってください。',
+    'gui.googleAuthError.popupBlocked':
+        'Googleのログインの画面を開けませんでした。このサイトのポップアップを許可してから、もう一度ためしてください。',
+    'gui.googleAuthError.other':
+        'Googleにログインできませんでした。Googleアカウントの「サードパーティ製のアプリとサービス」（{url}）でSmalrubyへのアクセスを外してから、もう一度ためしてください。',
     'gui.urlLoader.loadError': 'プロジェクトURLの読み込みに失敗しました。',
     'gui.urlLoader.invalidUrl': '有効なScratchプロジェクトURLまたはGoogle DriveのURLを入力してください。',
     'gui.urlLoader.projectNotFound':
@@ -1711,6 +1717,8 @@ export default {
     'gui.smalruby3.prismError.expectedBlockParamPipe':
         '`|` が足りません。\n`|` を追加してブロックの引数を閉じてください。',
     'gui.smalruby3.prismError.expectedCloseParams': '`)` が足りません。\n`)` を追加して引数の定義を閉じてください。',
+    'gui.smalruby3.prismError.missingEndAt':
+        '{ LINE } 行目の `{ KEYWORD }` に合う `end` がありません。\n中の命令の後に、`{ KEYWORD }` の行と同じだけ左をあけて `end` を書きましょう。',
     'gui.smalruby3.prismError.unexpectedLocalVariableOrMethod':
         'コードが終わるべき場所に、変数やメソッドがあります。\n`end` の不足や、余分な命令がないか確認してください。',
     'gui.smalruby3.prismError.invalidBreak':
@@ -2226,6 +2234,8 @@ export default {
     'gui.lessonPartQuiz.question': '「{name}」はどこ？ クリックしよう',
     'gui.lessonPartQuiz.correct': 'せいかい！',
     'gui.lessonPartQuiz.wrong': 'ちがうよ。光っているところを見て、もう一度',
+    'gui.lessonPartQuiz.lineTitle': '何行目でしょう？ {number} / {count}',
+    'gui.lessonPartQuiz.lineQuestion': '「{name}」は何行目？ ルビータブのエディタで、その行をクリックしよう',
     'gui.lessonPartQuiz.done': '{count} 問ぜんぶ せいかい！',
     'gui.lessonPartQuiz.part.taskBar': '課題バー',
     'gui.lessonPartQuiz.part.hint': 'ヒント',
@@ -2344,6 +2354,8 @@ export default {
     'gui.lessonsLibrary.closeCourse': 'レッスンをしまう',
     'gui.lessonsLibrary.done': 'できた',
     'gui.lessonsLibrary.next': '次はこれ！',
+    'gui.lessonsLibrary.current': 'いまやっている',
+    'gui.lessonsLibrary.announcements': 'お知らせ',
     'gui.lessonsLibrary.recommended': 'おすすめ',
     'gui.lessonsLibrary.advanced': '発展',
     'gui.lessonsLibrary.required': '必須',
@@ -2895,6 +2907,12 @@ export default {
     'gui.commandList.category.lists': '配列',
     'gui.commandList.category.functions': '関数',
     'gui.commandList.category.console': '表示と入力',
+    'gui.commandList.category.motion': '動き',
+    'gui.commandList.category.looks': '見た目',
+    'gui.commandList.category.sound': '音',
+    'gui.commandList.category.events': 'イベント',
+    'gui.commandList.category.sensing': '調べる',
+    'gui.commandList.lessonNote': 'このチャレンジで使う命令だけを出しています。',
     'gui.commandList.category.koshien': 'スモウルビー甲子園',
     'gui.classroom.stepBand.chooseAssignment': '③ 課題を選ぶ',
     'gui.classroom.classAssignments.status.todo': 'まだ',

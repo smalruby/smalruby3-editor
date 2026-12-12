@@ -293,6 +293,7 @@ src/containers/*
 !src/containers/studuino-write-modal.jsx
 !src/containers/lesson-analytics.jsx
 !src/containers/lesson-progress-sync.jsx
+!src/containers/lesson-url-opener.jsx
 !src/containers/lesson-goal-watcher.jsx
 !src/containers/block-activity-diagram.jsx
 !src/containers/lesson-mode.jsx
@@ -372,6 +373,7 @@ src/lib/*
 !src/lib/classroom-stream.js
 !src/lib/classroom-teacher-session.js
 !src/lib/classroom-teacher-escape.js
+!src/lib/classroom-escape-layers.js
 !src/lib/ime-composing.js
 !src/lib/kept-state.js
 !src/lib/classroom-teacher-work.js
@@ -403,6 +405,7 @@ src/lib/*
 !src/lib/furigana-node-handlers.js
 !src/lib/image-viewer-math.js
 !src/lib/generator.js
+!src/lib/google-auth-error.js
 !src/lib/google-drive-api.js
 !src/lib/google-script-loader.js
 !src/lib/insert-class.js
@@ -419,6 +422,7 @@ src/lib/*
 !src/lib/smalruby-console.js
 !src/lib/microsoft-auth.js
 !src/lib/microbit-more-update.js
+!src/lib/mobile-run.js
 !src/lib/teacher-auth.js
 !src/lib/module-sync.js
 !src/lib/monaco-i18n-helper.js
@@ -442,6 +446,7 @@ src/lib/*
 !src/lib/stale-block-delete-guard.js
 !src/lib/storage-worker-timeout.js
 !src/lib/storage-worker-timeout-hoc.jsx
+!src/lib/ruby-input-gate.js
 !src/lib/ruby-script-preview.js
 !src/lib/genai-prompt.js
 !src/lib/genai-repair.js
@@ -540,6 +545,7 @@ test/*
 !test/helpers/
 !test/integration/
 !test/unit/
+!test/jest-sequencer.js
 
 # Level 2: test/__mocks__/*
 test/__mocks__/*
@@ -554,6 +560,7 @@ test/helpers/*
 !test/helpers/menu-xpaths.js
 !test/helpers/ruby-helper.js
 !test/helpers/smalruby-mock-state.js
+!test/helpers/teacher-escape-scope.jsx
 !test/helpers/dynamic-category-opcodes.js
 !test/helpers/lesson-goal-run.js
 !test/helpers/lesson-goal-operations.js
@@ -629,6 +636,7 @@ test/unit/*
 !test/unit/make-toolbox-xml-exact-match.test.js
 !test/unit/make-toolbox-xml-hex.test.js
 !test/unit/only-blocks-initialization.test.js
+!test/unit/jest-sequencer.test.js
 !test/unit/setup.js
 !test/unit/standard-assignments.test.js
 
@@ -637,7 +645,7 @@ test/unit/components/*
 !test/unit/components/classroom-toast.test.jsx
 !test/unit/components/classroom-session-expired-alert.test.jsx
 !test/unit/components/board-menu.test.jsx
-!test/unit/components/use-escape-to-hide.test.jsx
+!test/unit/components/use-escape-to-close.test.jsx
 !test/unit/components/action-menu.test.jsx
 !test/unit/components/ask-ai.test.jsx
 !test/unit/components/teacher-assignment-editor-starter-describe.test.jsx
@@ -778,6 +786,7 @@ test/unit/containers/*
 !test/unit/containers/lesson-analytics.test.jsx
 !test/unit/containers/dncl-code-tab-problem.test.jsx
 !test/unit/containers/lesson-progress-sync.test.jsx
+!test/unit/containers/lesson-url-opener.test.jsx
 !test/unit/containers/lesson-goal-watcher.test.jsx
 !test/unit/containers/block-activity-diagram.test.jsx
 !test/unit/containers/ruby-tab/**
@@ -898,6 +907,7 @@ test/unit/lib/*
 !test/unit/lib/classroom-submit-reminder.test.js
 !test/unit/lib/classroom-teacher-session.test.js
 !test/unit/lib/classroom-teacher-escape.test.js
+!test/unit/lib/classroom-escape-layers.test.js
 !test/unit/lib/ime-composing.test.js
 !test/unit/lib/kept-state.test.js
 !test/unit/lib/classroom-teacher-work.test.js
@@ -945,6 +955,7 @@ test/unit/lib/*
 !test/unit/lib/calculate-popup-position-regression.test.js
 !test/unit/lib/furigana-annotator-perf.test.js
 !test/unit/lib/furigana-annotator.test.js
+!test/unit/lib/google-auth-error.test.js
 !test/unit/lib/google-drive-api.test.js
 !test/unit/lib/touch-device.test.js
 !test/unit/lib/url-loader.test.js
@@ -985,6 +996,7 @@ test/unit/lib/*
 # (test/unit/lib/dncl/ already whitelisted as a directory above)
 !test/unit/lib/ruby-roundtrip-super.test.js
 !test/unit/lib/ruby-screenshot.test.js
+!test/unit/lib/ruby-input-gate.test.js
 !test/unit/lib/ruby-script-preview.test.js
 !test/unit/lib/genai-prompt.test.js
 !test/unit/lib/genai-concierge-state.test.js
@@ -1021,6 +1033,7 @@ test/unit/lib/*
 !test/unit/lib/audio-buffer-player.test.js
 !test/unit/lib/tutorial-from-url-analytics.test.js
 !test/unit/lib/tutorial-url-analytics.test.js
+!test/unit/lib/mobile-run.test.js
 !test/unit/lib/help-menu.test.js
 !test/unit/lib/update-notification.test.js
 

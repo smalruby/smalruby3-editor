@@ -207,6 +207,35 @@ if command -v gh >/dev/null 2>&1 && [[ "${GH_TOKEN}" == "$(gh auth token 2>/dev/
 fi
 export GH_TOKEN
 
+# 4) プロキシのイメージを、確かめた origin/develop の .devcontainer/proxy から作り直す。
+#    devpod は、止めた workspace を起こすとき compose の build をせず `docker compose up -d` だけを流す。
+#    compose はイメージがあれば作り直さないので、許可の一覧（allowlist.txt）を変えても古いイメージのまま
+#    動き続けた（#3459）。compose のイメージの名前（<プロジェクト>-proxy）に新しいイメージを付けておけば、
+#    devpod の `up -d` が、イメージが変わったプロキシのコンテナだけを入れかえる。
+#    - 作るのは、ホスト用の clone の origin/develop（上で共有の checkout と同じことを確かめたもの）から。
+#    - ここで docker compose を使わない。ホスト用の clone の compose.yml で compose を動かすと、
+#      プロジェクトがそのファイルを覚え、次の devpod up が app の `..` をホスト用の clone として
+#      /app にマウントしてしまう（ホストへ抜ける道になる）。
+#    - まだ compose のプロジェクトが無い（初めての起動）ときは、devpod が build するので何もしない。
+compose_project_of_workspace() {
+    local c src
+    for c in $(docker ps -aq --filter label=com.docker.compose.service=app); do
+        src=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/app"}}{{.Source}}{{end}}{{end}}' "${c}")
+        src="${src#/host_mnt}" # Docker Desktop は bind のマウント元を /host_mnt/Users/... と返す
+        if [[ "${src}" == "${WS_REAL}" || "${src}" == "${WORKSPACE}" ]]; then
+            docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "${c}"
+            return 0
+        fi
+    done
+}
+PROJECT=$(compose_project_of_workspace)
+if [[ -n "${PROJECT}" ]]; then
+    echo "devpod-up-checked: プロキシのイメージ ${PROJECT}-proxy を origin/develop から作り直す"
+    git -C "${HOST_CLONE}" archive --format=tar origin/develop:.devcontainer/proxy \
+        | docker build -q -t "${PROJECT}-proxy" - >/dev/null \
+        || fail "プロキシのイメージを作れなかった（docker build の誤りを見る）"
+fi
+
 echo "devpod-up-checked: 確かめた。devpod up ${WORKSPACE}"
 devpod up "${WORKSPACE}" --ide none ${UP_ARGS[@]+"${UP_ARGS[@]}"}
 
