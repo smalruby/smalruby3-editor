@@ -1311,10 +1311,12 @@ class Scratch3SmalrubotS1Blocks {
     /**
      * Add an entry to the command record. Never throws: the record must not stop the blocks.
      * @param {object} fact - `{kind, port, value}` and `speed` / `sensor` when they apply.
+     * @param {string} [board] - 'device' or 'practice'. By default, 'device' while the real board is connected
+     *   (the part blocks pass it: in the Studuino mode they drive the practice board even while connected).
      */
-    recordCommand(fact) {
+    recordCommand(fact, board) {
         try {
-            this.commandLog.record(this.isConnected() ? 'device' : 'practice', fact);
+            this.commandLog.record(board || (this.isConnected() ? 'device' : 'practice'), fact);
         } catch (error) {
             log.error(error);
         }
