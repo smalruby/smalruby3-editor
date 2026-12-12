@@ -42,7 +42,8 @@ describe('KoshienMockPanel (container)', () => {
         const { getByTestId } = renderPanel({ vm, targetCodeToBlocks });
         fireEvent.click(getByTestId('koshien-mock-panel-green-flag'));
         await waitFor(() => expect(targetCodeToBlocks).toHaveBeenCalled());
-        await Promise.resolve();
+        // Let every pending step of the run finish: one microtask would pass even if it ran later.
+        await new Promise((resolve) => setTimeout(resolve, 0));
         expect(apply).not.toHaveBeenCalled();
         expect(vm.start).not.toHaveBeenCalled();
         expect(vm.greenFlag).not.toHaveBeenCalled();
