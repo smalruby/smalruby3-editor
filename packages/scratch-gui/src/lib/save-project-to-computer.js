@@ -4,6 +4,7 @@
 //   - 書きこみを止めた端末（C4）は、その場でダウンロードに切りかえ、理由を 1 回だけ知らせる。以後はダウンロード。
 //   - 選ぶ画面をキャンセルしたら何も変えない（C8）。
 //   - Ctrl+S（overwrite）は、パソコンのファイルにつながっていれば上書きする（E4: つながっていなければ上と同じ）。
+//     上書きを断られたら（許可を断った・書きこみを止めた端末）、上と同じ流れにする。
 //   Ruby をブロックへ変える下ごしらえは呼ぶ側（SB3Downloader）が済ませる。決まりの正は docs/computer-file/README.md。
 import {
     canUseFileSystemAccess,
@@ -53,14 +54,21 @@ const saveProjectToComputer = async ({ vm, intl, projectFilename, getContent, do
     if (overwrite && controller && controller.hasComputerFile()) {
         const result = await controller.save({ getContent });
         if (result.written) return { via: 'overwrite', saved: true, reason: result.reason };
-        if (result.reason === 'error') tell(intl.formatMessage(computerFileMessages.saveFailed));
-        return { via: 'overwrite', saved: false, reason: result.reason };
+        // 上書きを断られた（許可を断った・端末の設定で書きこみを止めた）: 「コンピューターに保存する」と同じにする。
+        // 端末の設定なら、下の選ぶ画面か書きこみで止められ、ダウンロードに切りかえて 1 回だけ知らせる（C4）
+        if (!(result.reason === 'error' && isBlockedError(result.error))) {
+            if (result.reason === 'error') tell(intl.formatMessage(computerFileMessages.saveFailed));
+            return { via: 'overwrite', saved: false, reason: result.reason };
+        }
     }
 
     if (!canUseFileSystemAccess(win)) return downloadNow();
 
     const picked = await pickFileToSave(projectFilename, win);
-    if (picked.status === 'cancelled') return { via: 'none', saved: false, reason: 'cancelled' };
+    // キャンセルした・ほかの選ぶ画面が開いている（続けて押した）: 何も変えない
+    if (picked.status === 'cancelled' || picked.status === 'busy') {
+        return { via: 'none', saved: false, reason: picked.status };
+    }
     if (picked.status === 'blocked') {
         markWriteBlocked(win);
         tell(intl.formatMessage(computerFileMessages.writeBlocked));

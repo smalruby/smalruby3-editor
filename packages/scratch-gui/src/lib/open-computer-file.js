@@ -1,7 +1,7 @@
 // 「コンピューターから読み込む」を File System Access API で開く（#3388・#3511）。
 //   - 使える環境では showOpenFilePicker でファイルを選び、.sb3 なら開いた直後に書きこみの許可を聞く（決定ページの 8）。
 //     .sb・.sb2 はつながない（sb3 を上書きして形式を壊さない・A9）。
-//   - キャンセルしたら何もしない（A5）。止められた・失敗したら、いまの <input> の形に戻る（C4・C5）。
+//   - キャンセルしたら何もしない（A5）。ほかの選ぶ画面が開いているときも何もしない。止められた・失敗したら、いまの <input> の形に戻る（C4・C5）。
 //   - 開いたあと（置きかえの確かめ・読み込み・つなぐ）は SBFileUploaderHOC が行う。
 import {
     canUseFileSystemAccess,
@@ -24,7 +24,8 @@ const openComputerFile = ({ onPicked, onFallback, win }) => {
     if (!canUseFileSystemAccess(win)) return false;
     (async () => {
         const picked = await pickFileToOpen(win);
-        if (picked.status === 'cancelled') return;
+        // キャンセルした・ほかの選ぶ画面が開いている: 何もしない
+        if (picked.status === 'cancelled' || picked.status === 'busy') return;
         if (picked.status !== 'picked') {
             // 端末の設定で止められた: このブラウザでは以後いまの形にする
             if (picked.status === 'blocked') markWriteBlocked(win);

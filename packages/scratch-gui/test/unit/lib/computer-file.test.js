@@ -146,6 +146,33 @@ describe('computer file: pickers', () => {
     });
 });
 
+describe('computer file: one picker at a time', () => {
+    test('pickFileToOpen does not open a second picker while one is open', async () => {
+        let resolvePicker;
+        const win = makeWin({
+            showOpenFilePicker: jest.fn(
+                () =>
+                    new Promise((resolve) => {
+                        resolvePicker = resolve;
+                    }),
+            ),
+        });
+        const first = pickFileToOpen(win);
+        const second = await pickFileToSave('Project.sb3', win);
+        expect(second.status).toBe('busy');
+        const third = await pickFileToOpen(win);
+        expect(third.status).toBe('busy');
+        expect(win.showSaveFilePicker).not.toHaveBeenCalled();
+        expect(win.showOpenFilePicker).toHaveBeenCalledTimes(1);
+        const file = { name: 'A.sb3' };
+        resolvePicker([{ getFile: async () => file }]);
+        expect((await first).status).toBe('picked');
+        // 閉じたら、また開ける
+        win.showSaveFilePicker.mockImplementation(async () => ({ name: 'B.sb3' }));
+        expect((await pickFileToSave('Project.sb3', win)).status).toBe('picked');
+    });
+});
+
 describe('computer file: write permission', () => {
     test('asks for readwrite when it is not decided yet', async () => {
         const handle = {

@@ -138,24 +138,53 @@ const hasUserActivation = (w) => {
     return activation.isActive;
 };
 
+// 選ぶ画面が開いているか。Chrome は開いているあいだの 2 つめを NotAllowedError で断るので、
+// 書きこみを止めた端末（C4）と取りちがえないよう、2 つめは出さずに busy を返す
+let pickerOpen = false;
+
+/**
+ * 選ぶ画面を 1 つずつ出す。show は同じ呼び出しの中で（人の操作の続きのうちに）呼ぶ。
+ * @param {Function} show - 選ぶ画面を出す（Promise を返す）。
+ * @returns {Promise<?{value: *}>} show の結果を value に入れたもの。ほかの画面が開いていれば null。
+ */
+const showOnePicker = (show) => {
+    if (pickerOpen) return Promise.resolve(null);
+    pickerOpen = true;
+    let shown;
+    try {
+        shown = Promise.resolve(show());
+    } catch (error) {
+        shown = Promise.reject(error);
+    }
+    return shown
+        .then((value) => ({ value }))
+        .finally(() => {
+            pickerOpen = false;
+        });
+};
+
 /**
  * 開くファイルを選ぶ。
  * @param {object} [win] - window の代わり。
  * @returns {Promise<{status: string, handle: ?object, file: ?File, error: ?Error}>}
- *   status は picked（選んだ）・cancelled（キャンセル）・blocked（止められた）・failed（ほかの失敗）。
+ *   status は picked（選んだ）・cancelled（キャンセル）・busy（ほかの選ぶ画面が開いている）・blocked（止められた）・failed（ほかの失敗）。
  */
 const pickFileToOpen = async (win) => {
     const w = getWindow(win);
     try {
-        const handles = await w.showOpenFilePicker({
-            multiple: false,
-            types: [
-                {
-                    description: 'Scratch Project',
-                    accept: { 'application/x.scratch.sb3': ['.sb', '.sb2', '.sb3'] },
-                },
-            ],
-        });
+        const shown = await showOnePicker(() =>
+            w.showOpenFilePicker({
+                multiple: false,
+                types: [
+                    {
+                        description: 'Scratch Project',
+                        accept: { 'application/x.scratch.sb3': ['.sb', '.sb2', '.sb3'] },
+                    },
+                ],
+            }),
+        );
+        if (!shown) return { status: 'busy', handle: null, file: null, error: null };
+        const handles = shown.value;
         const handle = handles && handles[0];
         if (!handle) return { status: 'cancelled', handle: null, file: null, error: null };
         const file = await handle.getFile();
@@ -172,16 +201,22 @@ const pickFileToOpen = async (win) => {
  * @param {string} suggestedName - 名前の候補（作品名.sb3）。
  * @param {object} [win] - window の代わり。
  * @returns {Promise<{status: string, handle: ?object, error: ?Error}>}
- *   status は picked・cancelled・blocked（止められた）・no-activation（人の操作の続きでない）・failed。
+ *   status は picked・cancelled・busy（ほかの選ぶ画面が開いている）・blocked（止められた）・
+ *   no-activation（人の操作の続きでない）・failed。
  */
 const pickFileToSave = async (suggestedName, win) => {
     const w = getWindow(win);
+    if (pickerOpen) return { status: 'busy', handle: null, error: null };
     if (!hasUserActivation(w)) return { status: 'no-activation', handle: null, error: null };
     try {
-        const handle = await w.showSaveFilePicker({
-            suggestedName,
-            types: SB3_PICKER_TYPES,
-        });
+        const shown = await showOnePicker(() =>
+            w.showSaveFilePicker({
+                suggestedName,
+                types: SB3_PICKER_TYPES,
+            }),
+        );
+        if (!shown) return { status: 'busy', handle: null, error: null };
+        const handle = shown.value;
         if (!handle) return { status: 'cancelled', handle: null, error: null };
         return { status: 'picked', handle, error: null };
     } catch (error) {
