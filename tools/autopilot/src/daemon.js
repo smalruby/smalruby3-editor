@@ -43,6 +43,7 @@ const {
     isStuckCandidate,
     selectStalledInFlightItems,
     pruneStopRequests,
+    stopRequestsAfterRun,
     handOffAiStatusFromIntents,
     classifyInFlightRecovery,
     liveWorkerIssuesFromSessions,
@@ -1033,7 +1034,7 @@ async function detectStuck(items, cfg, state, log, deps = {}) {
  *
  * **`autopilot-after` を守る（#3500）**: この経路は tick の候補の選別を通らないので、ここでも
  * {@link unresolvedAfterFor} で依存を確かめ、解けていなければ起動しない（⏳ で待つ）。待ちは `deps.waits`
- * （issue → 未完了の番号）に書き、tick が ⏳ ラベルとモニターの表示に使う。本文を一度も取れていない
+ * （issue → 未完了の番号。本文が取れず判定できないものは null）に書き、tick が ⏳ ラベルとモニターの表示に使う。本文を一度も取れていない
  * item も起動しない（tick の選別と同じ fail-closed・#1309）。
  * **人間が止めた Issue（`state.stopRequests`・POST /stop）は起動しない（#3500）**。
  * @param {object[]} items fetch 済みの Project item 一覧（tick が渡す）
@@ -1058,15 +1059,20 @@ async function recoverStalledInFlightWorkers(items, cfg, state, log, deps = {}) 
     const afterCtx = deps.afterCtx || afterContextFor(items, new Set());
     const recovered = [];
     for (const s of stalled) {
-        // 空き容量が尽きたら停止（残りは次 tick で拾う）。dispatch は running を同期 set するので
+        // 空き容量が尽きたら起動しない（残りは次 tick で拾う）。dispatch は running を同期 set するので
         // running.size はこのループ内で増える = 実際の起動数を数えて上限を守れる。
-        if (state.running.size >= concurrency) break;
+        const full = state.running.size >= concurrency;
         const item = byIssue.get(s.issue);
         if (!ownsItem(item, cfg.assignee)) continue; // 自分がオーナーの item だけ復帰させる
         if (state.running.has(s.issue)) continue; // 既にこの daemon が所有中なら触らない
+        // 空きが無いときは、⏳ を保つ・外すための判定が要る item（⏳ 付き）だけ本文を読む（tick の候補と同じ）。
+        // 判定しないと、空きの無い tick ごとに古い待ちとして ⏳ が外れ、空いた tick で付き直す（#3500）
+        if (full && !(item.labels || []).includes(WAITING_LABEL)) continue;
         // tick の選別と同じく autopilot-after の依存が解けるまで起動しない（#3500）
         const directives = await directivesOf(s.issue);
         if (directivesBlockDispatch(directives)) {
+            // 判定できないので ⏳ も付け外ししない（null = 触らない・#1309）
+            if (deps.waits) deps.waits.set(s.issue, null);
             log(`#${s.issue}: Issue 本文を取得できないため ${s.phase} の再ディスパッチを見送り`);
             continue;
         }
@@ -1076,6 +1082,7 @@ async function recoverStalledInFlightWorkers(items, cfg, state, log, deps = {}) 
             log(`#${s.issue}: autopilot-after 待ち (未完了: ${unresolved.map((n) => `#${n}`).join(', ')}) → ${s.phase} を再ディスパッチしない`);
             continue;
         }
+        if (full) continue;
         // この daemon が直前に結果を反映した item は、worker が消えたのではなく次のフェーズへの
         // ふつうの受け渡し（例 implement → review）。ログを分け、本当の復帰と見分けられるようにする（#2582）
         const kind = classifyInFlightRecovery(item, state.handOffs);
@@ -1603,6 +1610,9 @@ async function dispatchInScope(item, cfg, state, log) {
             // 人間が POST /stop で止めたら、restart せずに終える（#3500）
             shouldStop: () => state.stopRequests instanceof Set && state.stopRequests.has(item.issue),
         });
+        // 止めが効かずに終わった run（結果を書き終えていた・失敗）の印は捨てる。残すと、次の実作業系フェーズを
+        // 待つ形になった item を stalled の復帰が拾わない（#3500）
+        if (state.stopRequests instanceof Set) state.stopRequests = stopRequestsAfterRun(state.stopRequests, item.issue, res.action);
         // worker のセッションが終わったこのタイミングで Claude 使用率を更新する（#879）。
         updateClaudeUsage(state, cfg, log);
         if (!res.ok) {
@@ -2750,6 +2760,7 @@ async function tickInScope(cfg, state, log) {
     const stalledWaitItems = openItems.filter((it) => stalledWaits.has(it.issue) && !waitingByIssue.has(it.issue));
     for (const it of stalledWaitItems) {
         const unresolved = stalledWaits.get(it.issue);
+        if (!unresolved) continue; // 本文が取れず判定できない item は ⏳ を付け外ししない（#1309）
         waitingByIssue.set(it.issue, unresolved.length > 0);
         afterWaits.set(it.issue, unresolved);
     }

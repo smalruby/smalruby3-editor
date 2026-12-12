@@ -830,6 +830,44 @@ test('#3500: POST /stop は止めた印を残してセッションを消し、ru
     }
 });
 
+test('#3500: 空きが無いときも ⏳ 付きの stalled の item は依存を判定し、⏳ の付いていない item は読まない', async () => {
+    const { WAITING_LABEL } = require('../src/phases');
+    const items = [
+        { issue: 1, itemId: 'i1', status: 'In Progress', aiStatus: 'Implementing', hitlLabel: false, labels: [WAITING_LABEL] },
+        { issue: 2, itemId: 'i2', status: 'In Progress', aiStatus: 'Implementing', hitlLabel: false, labels: [WAITING_LABEL] },
+        { issue: 3, itemId: 'i3', status: 'In Progress', aiStatus: 'Implementing', hitlLabel: false, labels: [] },
+        { issue: 9, itemId: 'i9', status: 'In Progress', aiStatus: 'Triaging', hitlLabel: true },
+    ];
+    const state = { running: new Map([[100, {}]]) };
+    const cfg = { ...makeCfg(), concurrency: 1 };
+    const dispatched = [];
+    const read = [];
+    const waits = new Map();
+    await recoverStalledInFlightWorkers(items, cfg, state, () => {}, {
+        listSessions: () => [],
+        getDirectives: async (n) => { read.push(n); return { base: null, after: n === 1 ? [9] : [], assignee: null }; },
+        dispatch: (item) => dispatched.push(item.issue),
+        waits,
+    });
+    assert.deepEqual(dispatched, [], '空きが無いので起動しない');
+    assert.deepEqual(read.sort(), [1, 2]);
+    assert.deepEqual(waits.get(1), [9], '依存が開いている → ⏳ を保つ');
+    assert.deepEqual(waits.get(2), [], '依存が済んだ → ⏳ を外す（起動は空いた tick）');
+    assert.equal(waits.has(3), false);
+});
+
+test('#3500: stalled の復帰で本文が取れない item は waits に null（⏳ を付け外ししない）', async () => {
+    const items = [{ issue: 7, itemId: 'i7', status: 'In Progress', aiStatus: 'Implementing', hitlLabel: false }];
+    const waits = new Map();
+    await recoverStalledInFlightWorkers(items, makeCfg(), { running: new Map() }, () => {}, {
+        listSessions: () => [],
+        getDirectives: async () => ({ base: null, after: [], assignee: null, unavailable: true }),
+        dispatch: () => assert.fail('起動しない'),
+        waits,
+    });
+    assert.equal(waits.get(7), null);
+});
+
 test('recoverOrphanedWorkers: 起動時ラッパは items を fetch して core へ委譲する', async () => {
     const items = [
         { issue: 10, itemId: 'i10', status: 'In Progress', aiStatus: 'Implementing', hitlLabel: false },

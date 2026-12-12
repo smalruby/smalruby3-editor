@@ -1779,6 +1779,23 @@ function pruneStopRequests(stopped, items) {
 }
 
 /**
+ * run が終わったあとの止めた印（純粋関数・#3500）。runner が `stopped` で終えたときだけ印を残す
+ * （dispatch が Blocked + 🙋 にし、{@link pruneStopRequests} が Status の移りを見て捨てる）。
+ * それ以外（`/stop` を押したときには worker が結果を書き終えていて結果を反映した・失敗した）は、止めは
+ * 効いていないので印を捨てる。残すと、反映で次の実作業系フェーズ（例 implement → Self-Reviewing）を
+ * 待つ形になった item を {@link selectStalledInFlightItems} が拾わず、🙋 も無いまま止まる。
+ * @param {Set<number>|null} stopped いまの印
+ * @param {number} issue
+ * @param {string} action runPhase の結果の action
+ * @returns {Set<number>} 残す印
+ */
+function stopRequestsAfterRun(stopped, issue, action) {
+    const out = new Set(stopped || []);
+    if (action !== 'stopped') out.delete(issue);
+    return out;
+}
+
+/**
  * 結果の反映（{@link applyResult} 等の intents）で item が「次の実作業系フェーズを待つ」形
  * （In Progress のまま・AI Status が {@link IN_FLIGHT_WORK_PHASE_BY_AI_STATUS} に載る値）に
  * なったなら、その AI Status を返す（純粋関数・#2582）。
@@ -5398,6 +5415,7 @@ module.exports = {
     liveWorkerIssuesFromSessions,
     selectStalledInFlightItems,
     pruneStopRequests,
+    stopRequestsAfterRun,
     handOffAiStatusFromIntents,
     classifyInFlightRecovery,
     PROMPT_DIR,

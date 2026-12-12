@@ -34,6 +34,7 @@ const {
     liveWorkerIssuesFromSessions,
     selectStalledInFlightItems,
     pruneStopRequests,
+    stopRequestsAfterRun,
     handOffAiStatusFromIntents,
     classifyInFlightRecovery,
     IN_FLIGHT_WORK_PHASE_BY_AI_STATUS,
@@ -1184,6 +1185,17 @@ test('#3500: pruneStopRequests は worker の居ない実作業中（In Progress
     assert.deepEqual([...kept].sort(), [1, 4]);
     assert.deepEqual([...pruneStopRequests(null, items)], []);
     assert.deepEqual([...pruneStopRequests(new Set([1]), null)], []);
+});
+
+test('#3500: stopRequestsAfterRun は stopped で終えた run の印だけを残す', () => {
+    const marks = new Set([1, 2]);
+    assert.deepEqual([...stopRequestsAfterRun(marks, 1, 'stopped')].sort(), [1, 2]);
+    // /stop を押したときには結果を書き終えていた（collect）→ 止めは効いていないので印を捨てる。
+    // 残すと Self-Reviewing へ受け渡した item を stalled の復帰が拾わず、🙋 も無いまま止まる
+    assert.deepEqual([...stopRequestsAfterRun(marks, 1, 'collect')], [2]);
+    assert.deepEqual([...stopRequestsAfterRun(marks, 2, 'fail')], [1]);
+    assert.deepEqual([...marks].sort(), [1, 2], '元の Set を書きかえない');
+    assert.deepEqual([...stopRequestsAfterRun(null, 1, 'collect')], []);
 });
 
 test('selectStalledInFlightItems: 空入力は空配列', () => {

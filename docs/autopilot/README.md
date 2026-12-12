@@ -2092,7 +2092,8 @@ Addressing Comments / Running DoD）なのに worker が生存していない it
 - **`autopilot-after` を守る（#3500）**: この経路は tick の候補の選別を通らないので、再ディスパッチの前に
   同じ判定（`unresolvedAfterFor`）で依存を確かめる。解けていなければ起動せず、`#N: autopilot-after 待ち
   (未完了: #M) → implement を再ディスパッチしない` とログに出し、⏳ waiting を付けてモニターに「先に済ませる
-  Issue」を出す。依存が済んだ tick で起動し、⏳ を外す。本文を一度も取れていない item も起動しない（#1309）。
+  Issue」を出す。依存が済んだ tick で起動し、⏳ を外す。本文を一度も取れていない item も起動しない（#1309。⏳ も
+  付け外ししない）。並列の空きが無い tick も、⏳ の付いた item は依存を判定して ⏳ を保つ・外す（起動は空いた tick）。
   例: Blocked・Implementing・🙋 の Issue から 🙋 を外して In Progress に動かしても、先行の Issue が開いて
   いるあいだは implement が始まらない。
 - **人間が止めた Issue は起動し直さない（#3500）**: `POST /stop` で止めた Issue は「止めた印」が付き、
@@ -2109,6 +2110,8 @@ Addressing Comments / Running DoD）なのに worker が生存していない it
 4. 再開は 🙋 を外す（Blocked の出口: PR があれば address-review・無ければ triage）か、Status を動かす。
    モニターの「投入」（`/inject`）でも始められる。着手した時点で印は消える。
 
+押したときに worker が結果ファイルを書き終えていたら、止めは効かずに結果を反映し、印は捨てる（残すと、
+次のフェーズへ受け渡した item を stalled の復帰が拾わず、🙋 も無いまま止まる・`stopRequestsAfterRun`）。
 Blocked にする書き込みが失敗して In Progress のまま残ったときは、印が残るので stalled の復帰も起動しない。
 印は daemon のメモリにだけあり、daemon を再起動すると消える（そのときは stalled の復帰の対象に戻る）。
 
