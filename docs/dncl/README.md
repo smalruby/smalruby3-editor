@@ -229,6 +229,7 @@
 | `dncl-problem-form.js` | **読むモードの配置**（`layoutProblemForm`: 行ごとの行番号 `(01)` と罫線の位置・種類、`problemFormText`: 行番号と罫線を文字で付けた形）。エディタの描画（`dncl-problem-form-view.js`）と「行番号と罫線つきでコピー」が使う |
 | `dncl-line-number.js` | **行番号と本文の間の区切り**（`lineNumberSeparator`）。行番号の後ろの空白のうち、どこまでが区切りでどこからが字下げかを決める。`dncl-paste-tidy.js` が使う |
 | `dncl-paste-tidy.js` | **貼り付け時の整形**（日本語モードのエディタに貼り付けた行番号付きのテキストの行番号を消し、行頭の罫線を字下げに、`//` コメントを `#` に直す。下の「貼り付け時の整形」）と、`//` のある行の変換エラーに「`//` はコメントではない」と添える `withDoubleSlashHint` |
+| `dncl-nil-placement.js` | **`不定` を書ける場所の確かめ**（`misplacedNils`）。ブロックにできるのは `==` / `!=` の片側と `不定 を返す` だけなので、ほかの場所の `不定`（`x = 不定`、`表示する(不定)`）に、その位置で書ける場所を言う誤り（id `nilPlacement`）を出す。`dnclToRuby` が使う。[甲子園の「まだ見ていない座標（不定）」](koshien.md) |
 | `dncl-block-check.js` | **ブロックにできない日本語の確かめ**（`japaneseBlockErrors`）。日本語 → Ruby → ブロックを試しに変換し（ブロックは作品に入れない）、変換器のエラーを日本語の行に移す。文字列と数のリテラルの `+`（`joinsStringAndNumber`）には id `stringPlusNumber` を付ける（`withStringPlusNumberIds`。コードタブへ行くときの変換のエラーにも使う）。下の「ブロックにできない日本語」 |
 | `dncl-string-arithmetic-hint.js` | **文字列と `-` `*` `/` の警告**（`stringArithmeticRows`）。文字列を `+` でつないだ後の `-` や、文字列に `-` `*` `/` を使う行を見つける。`ruby-tab.jsx` が警告マーカー（`gui.rubyTab.dnclStringArithmeticHint`）にして、数の計算をかっこで囲むよう表示する。下の「文字列と数の計算」 |
 | `dncl-array-index-hint.js` | **範囲外の添字の警告**（`findArrayIndexHints`）。1 から始まる添字で書いたときのように配列の範囲外を読む `X[i]` / `X[3]` を見つける。ja-notation の `parse` で読んだ構文木を見る（読めないプログラムには出さない）。`ruby-tab.jsx` が警告マーカー（`gui.rubyTab.dnclArrayIndexHint`）にして、添字が 0 から始まることと直し方を表示する。下の「配列の添字は 0 から」 |
@@ -347,6 +348,7 @@ ja-notation の誤りは `ja-notation-errors.js` が、生徒に見えている�
 | `missing-parentheses`（引数無しで呼べる表の関数を `()` 無しで書いた。`x = 乱数`） | 「「乱数()」のように「()」を付けてください」（ja-notation の文のまま。変数として読んで書いたとおりに動かないのを防ぐ。プログラムで値を入れた同じ名前の変数と、`関数` で定義した名前は対象外） |
 | `no-ja-form` | 「「case」は日本語タブでは書けません。ルビータブでは書けます。」（`unsupportedNotation`。Ruby → 日本語だけ） |
 | `stage-variable` | 「ステージの変数（$a）は日本語タブでは書けません。ルビータブでは書けます。」（`stageVariable`。Ruby → 日本語だけ） |
+| （ja-notation は読める。スモウルビーの検査）`==` / `!=` の片側と `不定 を返す` 以外の `不定` | 「「不定」は「==」か「!=」で比べるときと「不定 を返す」だけに書けます」（`nilPlacement`。`dncl-nil-placement.js`。`不定` の位置に出す） |
 | `unclosed` / `empty-block` / `block`（閉じのことば・`そうでなければ`） | 下の「閉じ忘れのエラー」の文 |
 | そのほか（読めない字句・式が要る など） | ja-notation の文のまま（「「//」が読めません」など） |
 
