@@ -33,6 +33,7 @@ const {
     isStuckCandidate,
     liveWorkerIssuesFromSessions,
     selectStalledInFlightItems,
+    pruneStopRequests,
     handOffAiStatusFromIntents,
     classifyInFlightRecovery,
     IN_FLIGHT_WORK_PHASE_BY_AI_STATUS,
@@ -1160,6 +1161,29 @@ test('classifyInFlightRecovery: 反映の記録が無い（daemon の再起動�
     assert.equal(classifyInFlightRecovery(item, null), 'stalled');
     assert.equal(classifyInFlightRecovery(item, new Map([[2552, 'Addressing Comments']])), 'stalled');
     assert.equal(classifyInFlightRecovery({ ...item, aiStatus: 'Implementing' }, new Map([[2552, 'Self-Reviewing']])), 'stalled');
+});
+
+test('#3500: selectStalledInFlightItems は人間が止めた Issue（stopped）を起動し直さない', () => {
+    const items = [
+        { issue: 3470, status: 'In Progress', aiStatus: 'Implementing' },
+        { issue: 3471, status: 'In Progress', aiStatus: 'Implementing' },
+    ];
+    assert.deepEqual(selectStalledInFlightItems(items, new Set(), new Set([3470])), [{ issue: 3471, phase: 'implement' }]);
+    // stopped を渡さなければ従来どおり
+    assert.equal(selectStalledInFlightItems(items, new Set()).length, 2);
+});
+
+test('#3500: pruneStopRequests は worker の居ない実作業中（In Progress + 実作業系）のあいだだけ印を残す', () => {
+    const items = [
+        { issue: 1, status: 'In Progress', aiStatus: 'Implementing' }, // 止めた直後 → 残す
+        { issue: 2, status: 'Blocked', aiStatus: 'Implementing' }, // dispatch が Blocked にした → 捨てる
+        { issue: 3, status: 'In Progress', aiStatus: 'Triaging' }, // 実作業系でない → 捨てる
+        { issue: 4, status: 'In Progress', aiStatus: 'Self-Reviewing' }, // 結果が出たあとに止めた → 残す
+    ];
+    const kept = pruneStopRequests(new Set([1, 2, 3, 4, 5]), items); // 5 は Project に無い → 捨てる
+    assert.deepEqual([...kept].sort(), [1, 4]);
+    assert.deepEqual([...pruneStopRequests(null, items)], []);
+    assert.deepEqual([...pruneStopRequests(new Set([1]), null)], []);
 });
 
 test('selectStalledInFlightItems: 空入力は空配列', () => {

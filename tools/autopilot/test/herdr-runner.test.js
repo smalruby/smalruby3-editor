@@ -128,6 +128,43 @@ test('runPhase(herdr): 起動時のフォルダの信頼に答えてから指示
     assert.ok(term.killed);
 });
 
+test('#3500: runPhase は人間が止めたら（shouldStop）プロセスが死んでも restart せずに stopped で終える', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap3500-'));
+    let stopped = false;
+    let launches = 0;
+    let polls = 0;
+    const term = scriptedTerm([{ screen: 'working', status: 'working' }]);
+    term.launch = () => { launches += 1; };
+    term.snapshot = () => {
+        polls += 1;
+        // 3 回目の見回りで人間が POST /stop を押し、セッションが消えた
+        if (polls >= 3) { stopped = true; return { alive: false, screen: '' }; }
+        return { alive: true, screen: 'working', status: 'working' };
+    };
+    const res = await runPhase({
+        session: 's', cwd: dir, env: {}, command: 'claude', skill: 'autopilot-implement', issue: 3470,
+        resultFile: path.join(dir, 'r.json'), terminal: term, terminalSettings: { ...SETTINGS, judge: false },
+        shouldStop: () => stopped, watchdog: { pollMs: 1, minBootMs: 0, maxRestarts: 2 },
+    });
+    assert.strictEqual(res.action, 'stopped');
+    assert.strictEqual(res.ok, false);
+    assert.strictEqual(launches, 1, 'attempt 2 で起動し直さない');
+});
+
+test('#3500: runPhase は起動の前に止めた印があれば起動しない', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap3500-'));
+    let launches = 0;
+    const term = scriptedTerm([{ screen: 'working', status: 'working' }]);
+    term.launch = () => { launches += 1; };
+    const res = await runPhase({
+        session: 's', cwd: dir, env: {}, command: 'claude', skill: 'autopilot-implement', issue: 1,
+        resultFile: path.join(dir, 'r.json'), terminal: term, terminalSettings: SETTINGS,
+        shouldStop: () => true, watchdog: { pollMs: 1, minBootMs: 0 },
+    });
+    assert.strictEqual(res.action, 'stopped');
+    assert.strictEqual(launches, 0);
+});
+
 test('runPhase(herdr): 人間の口が無いまま NG で止まったら HITL', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap2387-'));
     const frames = [{ screen: QUESTION, status: 'blocked' }];

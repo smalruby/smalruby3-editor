@@ -1730,19 +1730,50 @@ function liveWorkerIssuesFromSessions(sessionNames) {
  * 🙋 だけ付けた・#972）とみなし、worker 不在なら自動再開してよい。人間が意図的に付けた HITL は
  * 上記のゲート/resting 系 AI Status を使うので、この関数の対象にはならない。実作業系フェーズの
  * hitl 結果は {@link applyResult} が Status=Blocked にするので対象外（#1310）。
+ *
+ * **人間が止めた Issue は除く（#3500）**: `POST /stop` で止めた Issue は `stopped` に入る。止めた直後は
+ * Project が In Progress + 実作業系 AI Status のままなので、除かないと次の tick で起動し直してしまう。
  * @param {object[]} items 各 { issue, status, aiStatus }
  * @param {Set<number>} liveIssues 生存中 worker の issue 番号集合（in-memory running ∪ tmux）
+ * @param {Set<number>} [stopped] 人間が止めた issue 番号（{@link pruneStopRequests} で絞ったもの）
  * @returns {{issue:number, phase:string}[]} 再ディスパッチ対象（issue + phase）
  */
-function selectStalledInFlightItems(items, liveIssues) {
+function selectStalledInFlightItems(items, liveIssues, stopped) {
     const live = liveIssues || new Set();
+    const stop = stopped || new Set();
     const out = [];
     for (const item of items || []) {
         if (!item || item.status !== 'In Progress') continue;
         const phase = IN_FLIGHT_WORK_PHASE_BY_AI_STATUS[item.aiStatus];
         if (!phase) continue;
         if (live.has(item.issue)) continue;
+        // 人間が POST /stop で止めた Issue は、worker が居なくても起動し直さない（#3500）
+        if (stop.has(item.issue)) continue;
         out.push({ issue: item.issue, phase });
+    }
+    return out;
+}
+
+/**
+ * 人間が `POST /stop` で止めた印のうち、まだ要るものだけを残す（純粋関数・#3500）。
+ *
+ * 印が要るのは、item がまだ「worker の居ない実作業中」（In Progress + 実作業系 AI Status）のあいだだけ。
+ * この形のままだと {@link selectStalledInFlightItems} が止まった worker とみなして起動し直す。
+ * 止めた run は dispatch が Blocked + 🙋（人間ゲート）にするので、Status が動いたら印は役目を終える
+ * （そのあとは 🙋 を外す・Status を動かすという人間の操作で再開する）。Project から消えた Issue の印も捨てる。
+ * Blocked にする書き込みが失敗して In Progress のまま残ったときは、印が残って起動しない（人間が Status を
+ * 動かすか、モニターの /inject で再開する）。
+ * @param {Set<number>|null} stopped いまの印
+ * @param {object[]} items Project items（各 { issue, status, aiStatus }）
+ * @returns {Set<number>} 残す印
+ */
+function pruneStopRequests(stopped, items) {
+    const out = new Set();
+    if (!stopped || !stopped.size) return out;
+    const byIssue = new Map((items || []).filter(Boolean).map((it) => [it.issue, it]));
+    for (const issue of stopped) {
+        const item = byIssue.get(issue);
+        if (item && item.status === 'In Progress' && IN_FLIGHT_WORK_PHASE_BY_AI_STATUS[item.aiStatus]) out.add(issue);
     }
     return out;
 }
@@ -5366,6 +5397,7 @@ module.exports = {
     IN_FLIGHT_WORK_PHASE_BY_AI_STATUS,
     liveWorkerIssuesFromSessions,
     selectStalledInFlightItems,
+    pruneStopRequests,
     handOffAiStatusFromIntents,
     classifyInFlightRecovery,
     PROMPT_DIR,

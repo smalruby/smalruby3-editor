@@ -42,6 +42,7 @@ const {
     selectActionable,
     isStuckCandidate,
     selectStalledInFlightItems,
+    pruneStopRequests,
     handOffAiStatusFromIntents,
     classifyInFlightRecovery,
     liveWorkerIssuesFromSessions,
@@ -919,6 +920,21 @@ function failureBlockBody(skill, issue, reason) {
 }
 
 /**
+ * 人間が POST /stop で worker を止めたときの Blocked コメント本文（#3500）。止めた Issue は起動し直さず、
+ * 人間が 🙋 を外す（または Status を動かす）まで待つ。
+ * @param {string} skill フェーズのプロンプト名
+ * @returns {string}
+ */
+function stoppedBlockBody(skill) {
+    return (
+        `🤖 autopilot: \`${skill}\` フェーズの worker を人間が止めたため **Blocked** にしました。` +
+        '止めた Issue は autopilot が起動し直しません。\n\n' +
+        '**人間の対応**: 続けてよければ `🙋 HITL` を外すと autopilot が再開します。' +
+        '要らなければ Status を動かす（Icebox / Close など）か、そのままにしてください。'
+    );
+}
+
+/**
  * signal=error 時の Blocked コメント本文。reason は呼び出し側でサニタイズ済みであること。
  * 生ログは機密を含みうるため GitHub に全文を載せず、ローカル参照へ誘導する。
  */
@@ -1014,11 +1030,17 @@ async function detectStuck(items, cfg, state, log, deps = {}) {
  * （`cfg.concurrency - state.running.size`）の分だけ再開し、溢れた分は次 tick に委ねる（capacity が
  * 空けば `selectStalledInFlightItems` が再度拾う）。recovery が tick 冒頭で running を埋めるので、
  * この後の `selectActionable` は残り容量だけを使い、二重ディスパッチや過剰起動が起きない。
+ *
+ * **`autopilot-after` を守る（#3500）**: この経路は tick の候補の選別を通らないので、ここでも
+ * {@link unresolvedAfterFor} で依存を確かめ、解けていなければ起動しない（⏳ で待つ）。待ちは `deps.waits`
+ * （issue → 未完了の番号）に書き、tick が ⏳ ラベルとモニターの表示に使う。本文を一度も取れていない
+ * item も起動しない（tick の選別と同じ fail-closed・#1309）。
+ * **人間が止めた Issue（`state.stopRequests`・POST /stop）は起動しない（#3500）**。
  * @param {object[]} items fetch 済みの Project item 一覧（tick が渡す）
  * @param {object} cfg
  * @param {object} state daemon の可変状態
  * @param {function} log
- * @param {object} [deps] { listSessions, dispatch }（テスト用）
+ * @param {object} [deps] { listSessions, dispatch, getDirectives, afterCtx, waits, getIssueStates, token }（テスト用・tick から）
  * @returns {Promise<{issue:number, phase:string}[]>} 再ディスパッチした item
  */
 async function recoverStalledInFlightWorkers(items, cfg, state, log, deps = {}) {
@@ -1029,8 +1051,11 @@ async function recoverStalledInFlightWorkers(items, cfg, state, log, deps = {}) 
         ...state.running.keys(),
         ...liveWorkerIssuesFromSessions(listSess()),
     ]);
-    const stalled = selectStalledInFlightItems(items, live);
+    state.stopRequests = pruneStopRequests(state.stopRequests, items);
+    const stalled = selectStalledInFlightItems(items, live, state.stopRequests);
     const byIssue = new Map(items.map((it) => [it.issue, it]));
+    const directivesOf = deps.getDirectives || ((issue) => getDirectives(cfg, state, issue, log));
+    const afterCtx = deps.afterCtx || afterContextFor(items, new Set());
     const recovered = [];
     for (const s of stalled) {
         // 空き容量が尽きたら停止（残りは次 tick で拾う）。dispatch は running を同期 set するので
@@ -1039,6 +1064,18 @@ async function recoverStalledInFlightWorkers(items, cfg, state, log, deps = {}) 
         const item = byIssue.get(s.issue);
         if (!ownsItem(item, cfg.assignee)) continue; // 自分がオーナーの item だけ復帰させる
         if (state.running.has(s.issue)) continue; // 既にこの daemon が所有中なら触らない
+        // tick の選別と同じく autopilot-after の依存が解けるまで起動しない（#3500）
+        const directives = await directivesOf(s.issue);
+        if (directivesBlockDispatch(directives)) {
+            log(`#${s.issue}: Issue 本文を取得できないため ${s.phase} の再ディスパッチを見送り`);
+            continue;
+        }
+        const unresolved = await unresolvedAfterFor(s.issue, directives.after, afterCtx, cfg, log, deps);
+        if (deps.waits) deps.waits.set(s.issue, unresolved);
+        if (unresolved.length) {
+            log(`#${s.issue}: autopilot-after 待ち (未完了: ${unresolved.map((n) => `#${n}`).join(', ')}) → ${s.phase} を再ディスパッチしない`);
+            continue;
+        }
         // この daemon が直前に結果を反映した item は、worker が消えたのではなく次のフェーズへの
         // ふつうの受け渡し（例 implement → review）。ログを分け、本当の復帰と見分けられるようにする（#2582）
         const kind = classifyInFlightRecovery(item, state.handOffs);
@@ -1423,6 +1460,8 @@ async function dispatchInScope(item, cfg, state, log) {
     const session = `autopilot-${phase}-${item.issue}`;
     const startedAt = cfg.now();
     state.running.set(item.issue, { phase, session, since: startedAt });
+    // 着手は人間が再開した（🙋 を外した・/inject）か、ゲートを通った結果。前に止めた印は役目を終える（#3500）
+    if (state.stopRequests instanceof Set) state.stopRequests.delete(item.issue);
     // worker を起こしたら受け渡しの記録は役目を終える。stalled 復帰以外の経路（selectActionable 等）で
     // 起動したあとに worker が消えても、古い記録で「受け渡し」と見誤らないよう消す（#2582）
     if (state.handOffs) state.handOffs.delete(item.issue);
@@ -1561,10 +1600,20 @@ async function dispatchInScope(item, cfg, state, log) {
             readLoad: () => readResources(),
             // blocked で人間を待つときの口（モニターの「止まっている worker」・#2387）
             blocked: state.blockedHub ? state.blockedHub.channel(item.issue, phase, session) : undefined,
+            // 人間が POST /stop で止めたら、restart せずに終える（#3500）
+            shouldStop: () => state.stopRequests instanceof Set && state.stopRequests.has(item.issue),
         });
         // worker のセッションが終わったこのタイミングで Claude 使用率を更新する（#879）。
         updateClaudeUsage(state, cfg, log);
         if (!res.ok) {
+            if (res.action === 'stopped') {
+                // 人間が止めた。起動し直さず、人間が再開するまで待つ人間ゲート（Blocked + 🙋）にする（#3500）
+                log(`#${item.issue}: stopped by human -> Blocked`);
+                record('stopped', '人間が止めた（POST /stop）');
+                try { await markBlocked(item, stoppedBlockBody(meta.skill), cfg, log, {}, state); }
+                catch (e) { log(`#${item.issue}: mark stopped as Blocked failed: ${e.message}`); }
+                return;
+            }
             if (res.action === 'hitl') {
                 // 対話プロンプト（要人間判断）で worker が停止しかけた → 質問させず打ち切って HITL。
                 // auto mode でも soft_deny 等で稀にプロンプトが出うるが、worker は非対話運用なので
@@ -2233,6 +2282,27 @@ async function applyDodHandoffs(items, cfg, state, log, deps = {}) {
 }
 
 /**
+ * {@link unresolvedAfterFor} に渡す文脈を items から作る（#3500）。tick と stalled の復帰で同じものを使う。
+ * @param {object[]} items Project items（Status を引く。閉じた Issue を含めてよい）
+ * @param {Set<number>} closedSet GitHub で閉じていると分かった番号（mergeStates が書き足す）
+ * @returns {{closedSet:Set<number>, statusByIssue:object, closedOnly:Set<number>, mergeStates:function}}
+ */
+function afterContextFor(items, closedSet) {
+    const mergeStates = (states) => {
+        for (const [n, st] of Object.entries(states || {})) if (st === 'CLOSED') closedSet.add(Number(n));
+    };
+    return {
+        closedSet,
+        statusByIssue: Object.fromEntries((items || []).map((it) => [it.issue, it.status])),
+        // 🧱 infra の依存は GitHub で closed のときだけ完了（prod デプロイ成功で workflow が閉じる）。
+        // merge で Project は Close（終端）になるので selectClosedCheckIssues の定常確認からは外れる →
+        // unresolvedAfterFor のオンデマンド確認に含める。
+        closedOnly: infraIssueSet(items),
+        mergeStates,
+    };
+}
+
+/**
  * `autopilot-after` の依存のうち、まだ解けていないものを返す（判定は {@link unresolvedAfterIssues}）。
  * Project 外の依存（closedSet にも statusByIssue にも無い番号）と、Close 済みでもまだ GitHub で開いている
  * 可能性がある 🧱 infra の依存だけ、オンデマンドで state を確認して closedSet にマージする（少数・稀）。
@@ -2591,9 +2661,9 @@ async function tickInScope(cfg, state, log) {
     // 拾う判定より先に確かめる（#2540）: 閉じた Issue を stalled 復帰・selectActionable に渡すと、
     // reconcile より先に worker が起き、running に入った item を reconcile が飛ばしてしまう。
     const closedSet = new Set();
-    const mergeStates = (states) => {
-        for (const [n, s] of Object.entries(states)) if (s === 'CLOSED') closedSet.add(Number(n));
-    };
+    // autopilot-after の判定の文脈。stalled の復帰と着手の候補で同じものを使う（#3500）
+    const afterCtx = afterContextFor(items, closedSet);
+    const { mergeStates } = afterCtx;
     try {
         mergeStates(await project.getIssueStates(
             cfg.repo, selectClosedCheckIssues(items, { assignee: cfg.assignee }), await project.readToken(),
@@ -2607,7 +2677,9 @@ async function tickInScope(cfg, state, log) {
     // 対応フェーズへ再ディスパッチする（#972 のデッドエンド解消）。dispatch は running を
     // 同期的に set するので、直後の running スナップショットに含まれ selectActionable /
     // detectStuck と二重ディスパッチせず、Blocked より再開を優先できる。
-    await recoverStalledInFlightWorkers(openItems, cfg, state, log)
+    // autopilot-after を待たせた stalled の item（#3500）。下で ⏳ とモニターの表示に使う
+    const stalledWaits = new Map();
+    await recoverStalledInFlightWorkers(openItems, cfg, state, log, { afterCtx, waits: stalledWaits })
         .catch((e) => log(`stalled recovery error: ${e.message}`));
     const running = new Set(state.running.keys());
     // モニターの「答えて先へ進める」で daemon が外した 🙋 は、一覧の読み直しが遅れても外れた扱いにする（U1）
@@ -2631,11 +2703,6 @@ async function tickInScope(cfg, state, log) {
         assignee: cfg.assignee,
         statusOrder: cfg.statusOrder,
     });
-    const statusByIssue = Object.fromEntries(items.map((it) => [it.issue, it.status]));
-    // 🧱 infra の依存は GitHub で closed のときだけ完了（prod デプロイ成功で workflow が閉じる）。
-    // merge で Project は Close（終端）になるので selectClosedCheckIssues の定常確認からは外れる →
-    // 下の on-demand 確認に含める。
-    const closedOnly = infraIssueSet(items);
     // 並列の計画（EPIC #2384）: 上限は settings.scheduler ← CLI --concurrency ← モニターの一時上書き。
     // recoverStalledInFlightWorkers・モニター表示が使う cfg.concurrency も全体の上限にそろえる。
     const limits = currentSchedulerLimits(cfg, state);
@@ -2650,7 +2717,6 @@ async function tickInScope(cfg, state, log) {
     // 閉じた・Project から消えた Issue の分は捨てる（覚えを増やし続けない）
     const openIssues = new Set(openItems.map((it) => it.issue));
     const afterWaits = new Map([...(state.waitingOn instanceof Map ? state.waitingOn : [])].filter(([n]) => openIssues.has(n)));
-    const afterCtx = { closedSet, statusByIssue, closedOnly, mergeStates };
     // after が解けた候補（Project の並び）。優先度で並べ替えてから計画に渡す。
     const eligible = [];
     const directivesByIssue = new Map();
@@ -2680,15 +2746,22 @@ async function tickInScope(cfg, state, log) {
     const hitlWaitItems = selectHitlAfterWaitItems(openItems, { running, assignee: cfg.assignee })
         .filter((it) => !waitingByIssue.has(it.issue));
     await collectHitlAfterWaits(hitlWaitItems, afterCtx, waitingByIssue, afterWaits, cfg, state, log);
+    // stalled の復帰が autopilot-after で待たせた item（と、依存が解けて起動した item）も ⏳ を合わせる（#3500）
+    const stalledWaitItems = openItems.filter((it) => stalledWaits.has(it.issue) && !waitingByIssue.has(it.issue));
+    for (const it of stalledWaitItems) {
+        const unresolved = stalledWaits.get(it.issue);
+        waitingByIssue.set(it.issue, unresolved.length > 0);
+        afterWaits.set(it.issue, unresolved);
+    }
     // どちらにも入らない Status へ人間が動かした item の ⏳ は、ここで外す（#2972）。
     // 外さないと、依存が閉じても GitHub の Issue・Project の view に古い ⏳ が残る
-    const staleWaitItems = collectStaleWaits(openItems, candidates.concat(hitlWaitItems),
+    const staleWaitItems = collectStaleWaits(openItems, candidates.concat(hitlWaitItems, stalledWaitItems),
         { running, assignee: cfg.assignee }, waitingByIssue, afterWaits);
     state.waitingOn = afterWaits;
     // ⏳ waiting ラベルを依存状態へ合わせる（待ち=付与 / 解決=除去）。picked を dispatch する
     // **前**に実行するので、これから着手する item からは ⏳ が外れる（実行中は candidate に
     // 含まれないので二重には触らない）。
-    await applyAfterWaitLabels(candidates.concat(hitlWaitItems, staleWaitItems), waitingByIssue, cfg, log);
+    await applyAfterWaitLabels(candidates.concat(hitlWaitItems, stalledWaitItems, staleWaitItems), waitingByIssue, cfg, log);
     for (const item of picked) {
         // fire-and-forget（running で重複防止）
         dispatch(item, cfg, state, log);
@@ -3674,8 +3747,15 @@ function startHttp(cfg, state, log, hooks = {}) {
         if (req.method === 'POST' && url.pathname === '/stop') {
             const issue = Number(url.searchParams.get('issue'));
             const r = state.running.get(issue);
-            if (r) { killSession(r.session); state.running.delete(issue); log(`force-stopped #${issue}`); return send(200, { stopped: issue }); }
-            return send(404, { error: 'not running', issue });
+            if (!r) return send(404, { error: 'not running', issue });
+            // 止めた印を残す（#3500）。runner はこれを見て restart（attempt 2）せずに終わり、dispatch が
+            // Blocked + 🙋 にする。印のあるあいだは stalled の復帰も起動し直さない（pruneStopRequests）。
+            // running は dispatch の finally が消す（ここで消すと、Blocked にする前の tick が拾いうる）
+            if (!(state.stopRequests instanceof Set)) state.stopRequests = new Set();
+            state.stopRequests.add(issue);
+            killSession(r.session);
+            log(`force-stopped #${issue}`);
+            return send(200, { stopped: issue });
         }
         if (req.method === 'POST' && url.pathname === '/inject') {
             // 割り込み投入: 並行上限を超えてよい
