@@ -42,8 +42,10 @@ test('containerGuard: true 以外の値（false・1・空）は印とみなさ�
     }
 });
 
-test('containerGuard: DEVPOD_COMPOSE_PROJECT_NAME が空なら印とみなさない', () => {
-    assert.equal(containerGuard({ dockerenvExists: false, env: { DEVPOD_COMPOSE_PROJECT_NAME: '' } }).inside, false);
+test('containerGuard: DEVPOD_COMPOSE_PROJECT_NAME が空・空白だけなら印とみなさない', () => {
+    for (const v of ['', ' ', '\t\n']) {
+        assert.equal(containerGuard({ dockerenvExists: false, env: { DEVPOD_COMPOSE_PROJECT_NAME: v } }).inside, false, JSON.stringify(v));
+    }
 });
 
 test('containerGuard: 止めたときの理由に DEVPOD_COMPOSE_PROJECT_NAME を書く', () => {

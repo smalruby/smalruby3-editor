@@ -5301,7 +5301,7 @@ function containerGuard(input = {}) {
     // devpod は compose の形で起動したコンテナに DEVPOD=true を入れず、DEVPOD_COMPOSE_PROJECT_NAME を入れる（#3461）
     const inside =
         input.dockerenvExists === true ||
-        (typeof env.DEVPOD_COMPOSE_PROJECT_NAME === 'string' && env.DEVPOD_COMPOSE_PROJECT_NAME !== '') ||
+        (typeof env.DEVPOD_COMPOSE_PROJECT_NAME === 'string' && env.DEVPOD_COMPOSE_PROJECT_NAME.trim() !== '') ||
         env.REMOTE_CONTAINERS === 'true';
     if (inside) return { inside: true, reason: null };
     return {
