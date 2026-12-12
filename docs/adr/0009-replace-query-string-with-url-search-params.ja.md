@@ -34,7 +34,8 @@ upstream の scratch-gui は `query-string` を `5.1.1` に固定している。
   呼び出し（`queryString.parse` / `queryString.stringify`）は upstream のまま残す（`blocks.jsx` の import は、もとから Smalruby のマーカーの中）。
   `package.json` から `query-string` を外す。
 * `parseQueryString` は `query-string` 5 の `parse` と同じ形を返す（プロトタイプの無いオブジェクト・同じキーは配列・`=` の無いキーは `null`）。
-  デコードは `URLSearchParams` に任せる。`URLSearchParams` は壊れた `%xx` を例外にせず、そのまま残す。
+  デコードは `URLSearchParams` に任せる。`URLSearchParams` は壊れた `%xx` を例外にしない（`%` だけならそのまま残し、UTF-8 として正しくない並びは U+FFFD にする）。
+  `query-string` 5 は壊れた `%xx` をそのまま残していたが、呼び出し側はどれも決まった値（言語・チュートリアル・ブロックの名前）だけを使うので影響しない。
 * `stringifyQueryString` は `query-string` 5 の `stringify` と同じ出力にする（キーを並べかえ、`encodeURIComponent` に加えて `!'()*` もエスケープ）。
   `URLSearchParams#toString` は空白を `+` にするなど出力が変わるので使わない。
 * URL のパラメータを新しく足すときは、これまでどおり `src/lib/url-params.js` に足す。`url-query.js` は upstream が `query-string` で読んでいた所の置きかえ。

@@ -7,12 +7,13 @@
  * Both have a DoS advisory on malformed `%xx` escapes, and the fixed versions are ESM-only majors.
  * These helpers keep the result shape that the callers expect from `query-string@5`
  * (a repeated key becomes an array, a key without `=` becomes `null`) and decode through the
- * browser's `URLSearchParams`, which leaves malformed escapes as they are instead of throwing.
+ * browser's `URLSearchParams`, which never throws on malformed escapes (a lone `%` stays as is,
+ * and an invalid UTF-8 sequence becomes U+FFFD).
  * See docs/adr/0009-replace-query-string-with-url-search-params.ja.md.
  */
 
 /**
- * Decode one `key=value` pair with `URLSearchParams` (`+` is a space, bad escapes stay as is).
+ * Decode one `key=value` pair with `URLSearchParams` (`+` is a space, bad escapes never throw).
  * @param {string} pair A single pair without `&`.
  * @returns {Array.<string>} The decoded key and value.
  */
