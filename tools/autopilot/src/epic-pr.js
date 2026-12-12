@@ -84,7 +84,7 @@ function previewUrlForBranch(branch) {
 }
 
 /**
- * PR の題。commitlint の対象外だが、ほかの PR とそろえて小文字始まりにする（`epic:` で始まるので
+ * PR の題。形の検査は無いが、ほかの PR とそろえて小文字始まりにする（`epic:` で始まるので
  * EPIC の題そのものは変えない。`GA` / `Ruby` / `DNCL` などの頭文字を崩さないため）。
  * EPIC の題が既に `EPIC:` / `epic(scope):` で始まるときは、`epic: epic: ...` と重ねず接頭辞の大文字だけそろえる。
  * @param {string} epicTitle

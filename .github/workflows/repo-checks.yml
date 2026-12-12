@@ -1,6 +1,6 @@
 name: Repository Checks
 
-# コミットのフック（.githooks/pre-commit・commit-msg）と同じ検査を、どの PR でも走らせる。
+# コミットのフック（.githooks/pre-commit）と同じ検査を、どの PR でも走らせる。
 # フックを --no-verify で飛ばしたコミットも、ここで捕まえる。
 # ci-cd.yml の npm run lint にも同じ検査が入っているが、ci-cd.yml は paths-ignore で
 # .claude/**・docs/**・tools/**・bin/**・infra/** などだけを変えた PR では動かない。
@@ -30,6 +30,3 @@ jobs:
       # .claude/rules の paths の読み込み
       - name: Check rule paths
         run: npm run lint:rules
-      # コミットメッセージの検査（commit-msg のフック）
-      - name: Test the commit message check
-        run: node --test scripts/check-commit-msg.test.mjs

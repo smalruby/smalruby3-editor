@@ -505,7 +505,7 @@ function autoMergePlan(facts, opts = {}) {
     }
     if (ci === 'pending') return { action: 'wait', reason: 'CI の結果待ち' };
     if (ci === 'none') {
-        // commitlint はパスで絞らずどの PR にも付くので、チェックが 0 件なのは Actions が起動していないとき
+        // repo-checks（Secrets, education content and rule paths）はパスで絞らずどの PR にも付くので、チェックが 0 件なのは Actions が起動していないとき
         // （GitHub の障害など）。CI を 1 度も走らせずにマージしないよう、チェックが付くまで待つ（#2838）
         const updated = Date.parse(facts.updatedAt || '') || 0;
         const warn = opts.warnMs == null ? CI_NOT_STARTED_WARN_MS : opts.warnMs;

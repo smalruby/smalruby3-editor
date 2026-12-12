@@ -1048,7 +1048,7 @@ daemon 側の実行は `src/epic-merge.js`。
 - **topic への自動マージ**（tick ステップ `applyEpicAutoMerge`）: Review + 🙋 なしで PR の base が `topic/...` のものを、
   CI が通った・コンフリクトが無い・まだ対応していない Request changes が
   無いときにマージする（merge commit）。直後の merge-progression が Project を Close にし、GitHub の Issue を閉じる。
-  - **CI のチェックが 0 件の PR はマージしない**。commitlint はパスで絞らずどの PR にも付くので、0 件なのは
+  - **CI のチェックが 0 件の PR はマージしない**。repo-checks（`Secrets, education content and rule paths`）はパスで絞らずどの PR にも付くので、0 件なのは
     Actions が起動していない（GitHub の障害など）ときだけ。チェックが付くまで待つ（理由「CI がまだ起動していません」）。
     30 分続いたら、モニターの daemon のログに「Actions が起動していないかもしれない。GitHub の状態を見る」と
     PR ごとに 1 回出す。CI が動き出せば、ふだんどおり結果を見てマージする。develop を topic に取り込む PR も同じ。
