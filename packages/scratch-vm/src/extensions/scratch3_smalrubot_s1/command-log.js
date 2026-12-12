@@ -13,11 +13,13 @@
  * - `t`: milliseconds since the record was cleared (or made).
  * - `board`: 'device' (the real board) or 'practice' (the practice board).
  * - `kind`: 'led' | 'motor' | 'servo' | 'servoCalibration' | 'sensorRead'.
- * - `port`: 'A0' / 'A1' (led), 'M1' / 'M2' (motor), 'D10' (servo), 'A2' / 'A4' / 'A5' / 'A6' / 'A7' (sensorRead).
+ * - `port`: 'A0' / 'A1' (led), 'M1' / 'M2' (motor), 'D10' (servo), 'A2' / 'A4' / 'A5' / 'A6' / 'A7' (sensorRead)
+ *   for the normal blocks. The part blocks (studuino-parts-log.js, #3063) record the port they use as it is.
  * - `value`: 'on' / 'off' (led), 'normal' / 'reverse' / 'stop' (motor), degrees (servo, servoCalibration),
  *   the value read (sensorRead).
  * - `speed`: the speed in % (motor. 0 when stopped).
- * - `sensor`: 'touch' | 'irPhotoreflector' | 'light' | 'sound' (sensorRead).
+ * - `sensor`: 'touch' | 'irPhotoreflector' | 'light' | 'sound' (sensorRead), and 'temperature' | 'button'
+ *   (only the part blocks).
  *
  * The record keeps the latest `max` entries (older ones are dropped). Every new
  * entry is sent with the runtime event `STUDUINO_COMMAND_LOG`, and clearing it

@@ -13,6 +13,7 @@ import * as route53Targets from 'aws-cdk-lib/aws-route53-targets';
 import * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import * as path from 'path';
 import { Construct } from 'constructs';
+import { EXPIRED_TAG_KEY, EXPIRED_TAG_VALUE, parseAfterExpiryRetentionDays } from '../lambda/retention-lib';
 
 import { resolveCorsOrigins } from './cors-origins';
 import {
@@ -68,17 +69,22 @@ export class ClassroomStack extends cdk.Stack {
     // year so year-end evaluation can still read every submission; configurable via env)
     const classroomTtlDays = parseInt(process.env.CLASSROOM_TTL_DAYS || '365', 10);
 
-    // Last-resort retention (issue #1053, EPIC #1049 D7): S3 keeps submission
-    // files and DynamoDB delete-snapshots for this many days so operators can
-    // restore an expired classroom on request. Must not be shorter than the
+    // Upper bound on any object in the submissions bucket, counted from when it
+    // was written (issue #1053, EPIC #1049 D7). Must not be shorter than the
     // classroom TTL — the presigned download URLs assume the S3 object
-    // outlives the metadata.
+    // outlives the metadata. The usual end is the after-expiry rules below.
     const archiveRetentionDays = parseInt(process.env.ARCHIVE_RETENTION_DAYS || '455', 10);
     if (archiveRetentionDays < classroomTtlDays) {
       throw new Error(
         `ARCHIVE_RETENTION_DAYS (${archiveRetentionDays}) must be >= CLASSROOM_TTL_DAYS (${classroomTtlDays}).`,
       );
     }
+
+    // After expiry, delete-snapshots (ddb-archive/) and the files of expired
+    // submissions / assignments are kept this many days so operators can still
+    // restore on request, then go (issue #3280). The archiver marks the files
+    // with a tag when their row goes; the snapshots are written at that moment.
+    const afterExpiryRetentionDays = parseAfterExpiryRetentionDays(process.env.AFTER_EXPIRY_RETENTION_DAYS);
 
     // Tags
     cdk.Tags.of(this).add('Project', 'Classroom');
@@ -461,6 +467,18 @@ export class ClassroomStack extends cdk.Stack {
           // live metadata); after that, only operators can reach the files.
           expiration: cdk.Duration.days(archiveRetentionDays),
         },
+        {
+          // Delete-snapshots: written when the row goes (issue #3280).
+          prefix: 'ddb-archive/',
+          expiration: cdk.Duration.days(afterExpiryRetentionDays),
+        },
+        {
+          // Files of expired submissions / assignments: the archiver copies
+          // them onto themselves with this tag when their row goes, which
+          // restarts the clock (issue #3280).
+          tagFilters: { [EXPIRED_TAG_KEY]: EXPIRED_TAG_VALUE },
+          expiration: cdk.Duration.days(afterExpiryRetentionDays),
+        },
       ],
       cors: [
         {
@@ -645,7 +663,9 @@ export class ClassroomStack extends cdk.Stack {
       runtime: lambda.Runtime.NODEJS_22_X,
       entry: path.join(__dirname, '../lambda/archiver.ts'),
       handler: 'handler',
-      timeout: cdk.Duration.seconds(60),
+      // Marking a classroom's files copies each object (issue #3280); a
+      // restore unmarks every file of the assignment at once.
+      timeout: cdk.Duration.seconds(300),
       memorySize: 256,
       logGroup: archiverLogGroup,
       environment: {
@@ -660,6 +680,8 @@ export class ClassroomStack extends cdk.Stack {
     });
 
     this.submissionsBucket.grantPut(archiverFn);
+    // Read + list to copy files onto themselves when marking them (issue #3280).
+    this.submissionsBucket.grantRead(archiverFn);
 
     const archivedTables = [
       this.classroomsTable,
@@ -678,9 +700,14 @@ export class ClassroomStack extends cdk.Stack {
         // write failures (worth retrying).
         bisectBatchOnError: true,
         retryAttempts: 10,
-        // Only deletions carry an image worth archiving.
+        // Only deletions carry an image worth archiving. On Classrooms an
+        // INSERT is also taken: a restore writes the assignment back, and its
+        // files must lose the expired mark (issue #3280).
         filters: [
           lambda.FilterCriteria.filter({ eventName: lambda.FilterRule.isEqual('REMOVE') }),
+          ...(table === this.classroomsTable
+            ? [lambda.FilterCriteria.filter({ eventName: lambda.FilterRule.isEqual('INSERT') })]
+            : []),
         ],
       }));
     }

@@ -101,20 +101,25 @@ class StuduinoModePracticeBoard {
             runtime.on('PROJECT_START', () => {
                 this.reservations = {};
             });
-            // 作品を読みこんだら（「ファイル → 新規」も）、サーボの角度をはじめにもどす（#3159）。
-            // 読みこみの stopAll（PROJECT_STOP_ALL）は LED・ブザー・DC モーターを止めるが、サーボの角度は残すため
-            runtime.on('PROJECT_LOADED', () => this.resetServos());
+            // 作品を読みこんだら（「ファイル → 新規」も）、サーボの角度と DC モーターの速さをはじめにもどす（#3159・#3183）。
+            // 読みこみの stopAll（PROJECT_STOP_ALL）は LED・ブザー・DC モーターを止めるが、角度と速さは残すため
+            runtime.on('PROJECT_LOADED', () => this.resetForNewProject());
         }
     }
 
     /**
-     * サーボモーターの角度を、はじめの角度にもどす（変わったときだけ送る）。旗では呼ばない（角度は残す）。
+     * サーボモーターの角度と DC モーターの速さを、はじめの値にもどす（変わったときだけ送る）。
+     * 旗では呼ばない（角度と速さは残す）。
      */
-    resetServos() {
+    resetForNewProject() {
         let changed = false;
         Object.values(this.parts).forEach((state) => {
             if (state.part === 'servo_motor' && state.degree !== DEFAULT_SERVO_DEGREE) {
                 state.degree = DEFAULT_SERVO_DEGREE;
+                changed = true;
+            }
+            if (state.part === 'dc_motor' && state.speed !== DEFAULT_DC_MOTOR_SPEED) {
+                state.speed = DEFAULT_DC_MOTOR_SPEED;
                 changed = true;
             }
         });
@@ -219,6 +224,15 @@ class StuduinoModePracticeBoard {
     readButton(port, kind) {
         const state = this.partAt(port, kind);
         return state ? state.pressed : false;
+    }
+
+    /**
+     * @param {string} port - ポート名
+     * @returns {?number} いまの速さ（%）。DC モーターを割り当てていなければ null
+     */
+    dcMotorSpeedOf(port) {
+        const state = this.partAt(port, 'dc_motor');
+        return state ? state.speed : null;
     }
 
     dcMotorSpeed(port, speed) {
