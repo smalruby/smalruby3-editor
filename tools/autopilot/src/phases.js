@@ -285,6 +285,24 @@ function directivesBlockDispatch(entry) {
 }
 
 /**
+ * worker が終わったときに、本文のディレクティブのキャッシュを捨てる Issue（純粋関数・#3486）。
+ * worker は本文を書きかえうる（triage が `autopilot-after:` を足す・decompose / release-check が
+ * sub-issue の本文を書く）。キャッシュを TTL のあいだ使い続けると、書きかえる前の本文で着手を判定してしまう。
+ * worker の Issue と、結果の `createdSubIssues`（正の整数だけ）を返す。
+ * @param {number} issue worker の Issue
+ * @param {object|null} result 結果ファイルの中身（読めなかったときは null）
+ * @returns {number[]}
+ */
+function directiveIssuesToForget(issue, result) {
+    const created = Array.isArray(result && result.createdSubIssues) ? result.createdSubIssues : [];
+    const out = [issue];
+    for (const n of created.map(Number)) {
+        if (Number.isInteger(n) && n > 0 && !out.includes(n)) out.push(n);
+    }
+    return out;
+}
+
+/**
  * `autopilot-after:` の依存のうち、まだ完了していないものを返す（純粋関数）。
  * 完了 = GitHub で closed（closedSet に含まれる）または Project Status が終端
  * （{@link TERMINAL_STATUSES}）。Project にも closedSet にも見つからない依存は
@@ -5357,6 +5375,7 @@ module.exports = {
     parseAfterIssues,
     directivesOnFetchFailure,
     directivesBlockDispatch,
+    directiveIssuesToForget,
     unresolvedAfterIssues,
     isInfraItem,
     infraIssueSet,

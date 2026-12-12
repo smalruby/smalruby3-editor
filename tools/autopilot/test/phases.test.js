@@ -11,6 +11,7 @@ const {
     parseAfterIssues,
     directivesOnFetchFailure,
     directivesBlockDispatch,
+    directiveIssuesToForget,
     unresolvedAfterIssues,
     parseAssigneeDirective,
     resolveOwner,
@@ -1593,6 +1594,12 @@ test('directivesOnFetchFailure: 前回のエントリがあればその内容を
     assert.equal(directivesBlockDispatch(d), false);
     // 前回も取得失敗（unavailable）なら引き続き unavailable
     assert.equal(directivesOnFetchFailure({ ...d, unavailable: true }, 6000, 1000).unavailable, true);
+});
+
+test('directiveIssuesToForget: worker の Issue と、作った sub-issue の本文のキャッシュを捨てる（#3486）', () => {
+    assert.deepStrictEqual(directiveIssuesToForget(5, null), [5]);
+    assert.deepStrictEqual(directiveIssuesToForget(5, { signal: 'done' }), [5]);
+    assert.deepStrictEqual(directiveIssuesToForget(5, { createdSubIssues: [6, 7, 5, '8', 'x', 0] }), [5, 6, 7, 8]);
 });
 
 test('directivesBlockDispatch: 取得できたエントリは dispatch を止めない', () => {
