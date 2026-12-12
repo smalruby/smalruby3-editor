@@ -1,6 +1,11 @@
 /* eslint-env jest */
 import { act, renderHook } from '@testing-library/react';
-import { useDraftStore, useHideStore, useKeptState } from '../../../src/lib/kept-state.js';
+import {
+    useDraftStore,
+    useForgetIfMovedWhileHidden,
+    useHideStore,
+    useKeptState,
+} from '../../../src/lib/kept-state.js';
 
 describe('useKeptState (#3235)', () => {
     test('works like useState without a store', () => {
@@ -125,5 +130,76 @@ describe('useHideStore with another name while mounted (#3243)', () => {
         expect(result.current).not.toBe(first);
         expect(m.stores.has('board:g1')).toBe(false);
         expect(m.stores.get('board:g2')).toBe(result.current);
+    });
+});
+
+describe('useForgetIfMovedWhileHidden (#3258)', () => {
+    const run = (initialProps) => {
+        const forget = jest.fn();
+        const hook = renderHook(({ visible, where }) => useForgetIfMovedWhileHidden(visible, where, forget), {
+            initialProps,
+        });
+        return { forget, ...hook };
+    };
+
+    test('keeps the stores when shown again on the screen it was hidden on', () => {
+        const { forget, rerender } = run({ visible: true, where: 'board|g1' });
+        rerender({ visible: false, where: 'board|g1' });
+        rerender({ visible: true, where: 'board|g1' });
+        expect(forget).not.toHaveBeenCalled();
+    });
+
+    test('forgets the stores when the screen changed while hidden', () => {
+        const { forget, rerender } = run({ visible: true, where: 'board|g1' });
+        rerender({ visible: false, where: 'board|g1' });
+        // The login expired while hidden: the login screen comes up.
+        rerender({ visible: false, where: 'login|g1' });
+        expect(forget).not.toHaveBeenCalled();
+        rerender({ visible: true, where: 'login|g1' });
+        expect(forget).toHaveBeenCalledTimes(1);
+    });
+
+    test('compares with the screen at the hide, not a screen passed through while hidden', () => {
+        const { forget, rerender } = run({ visible: true, where: 'board|g1' });
+        rerender({ visible: false, where: 'board|g1' });
+        rerender({ visible: false, where: 'loading|g1' });
+        rerender({ visible: false, where: 'board|g1' });
+        rerender({ visible: true, where: 'board|g1' });
+        expect(forget).not.toHaveBeenCalled();
+    });
+
+    test('a move while shown is left to the screens (they forget their own stores)', () => {
+        const { forget, rerender } = run({ visible: true, where: 'board|g1' });
+        rerender({ visible: true, where: 'class-list|' });
+        expect(forget).not.toHaveBeenCalled();
+    });
+
+    test('forgets before the screens render, so they do not read the old stores', () => {
+        const order = [];
+        const memory = { stores: new Map([['board:g1', new Map([['name', 'ねこ']])]]) };
+        const forget = () => {
+            order.push('forget');
+            memory.stores.clear();
+        };
+        const { rerender } = renderHook(
+            ({ visible, where }) => {
+                useForgetIfMovedWhileHidden(visible, where, forget);
+                if (visible) order.push(memory.stores.has('board:g1') ? 'read old' : 'read none');
+            },
+            { initialProps: { visible: false, where: 'board|g1' } },
+        );
+        order.length = 0;
+        rerender({ visible: true, where: 'class-list|' });
+        expect(order).toEqual(['forget', 'read none']);
+    });
+
+    test('each hide is compared on its own', () => {
+        const { forget, rerender } = run({ visible: true, where: 'board|g1' });
+        rerender({ visible: false, where: 'board|g1' });
+        rerender({ visible: true, where: 'class-list|' });
+        expect(forget).toHaveBeenCalledTimes(1);
+        rerender({ visible: false, where: 'class-list|' });
+        rerender({ visible: true, where: 'class-list|' });
+        expect(forget).toHaveBeenCalledTimes(1);
     });
 });

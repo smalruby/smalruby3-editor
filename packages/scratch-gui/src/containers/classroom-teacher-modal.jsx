@@ -17,6 +17,7 @@ import {
     memberDraftsForClassroom,
     unsavedMemberCommentDrafts,
 } from '../lib/classroom-teacher-work.js';
+import { useForgetIfMovedWhileHidden } from '../lib/kept-state.js';
 import { getUrlParams } from '../lib/url-params.js';
 import { showAlertWithTimeout } from '../reducers/alerts.js';
 import {
@@ -570,6 +571,17 @@ const ClassroomTeacherModal = ({ visible = true }) => {
     };
     boardRowMemory.hidden = !visible;
     screenMemory.hidden = !visible;
+    // The screen hidden is left while hidden (the login expired): forget what it kept, so it
+    // does not come back the next time that screen opens (#3258).
+    const keptWhere = [
+        phase,
+        (teacher.selectedGroup && teacher.selectedGroup.groupId) || '',
+        (teacher.selectedClassroom && teacher.selectedClassroom.classroomId) || '',
+    ].join('|');
+    useForgetIfMovedWhileHidden(visible, keptWhere, () => {
+        screenMemory.stores.clear();
+        boardRowMemory.rows = null;
+    });
     if (!visible) return null;
     return (
         <ClassroomTeacherModalComponent
