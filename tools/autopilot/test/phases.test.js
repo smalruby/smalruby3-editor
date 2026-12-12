@@ -33,6 +33,8 @@ const {
     isStuckCandidate,
     liveWorkerIssuesFromSessions,
     selectStalledInFlightItems,
+    pruneStopRequests,
+    stopRequestsAfterRun,
     handOffAiStatusFromIntents,
     classifyInFlightRecovery,
     IN_FLIGHT_WORK_PHASE_BY_AI_STATUS,
@@ -1160,6 +1162,40 @@ test('classifyInFlightRecovery: 反映の記録が無い（daemon の再起動�
     assert.equal(classifyInFlightRecovery(item, null), 'stalled');
     assert.equal(classifyInFlightRecovery(item, new Map([[2552, 'Addressing Comments']])), 'stalled');
     assert.equal(classifyInFlightRecovery({ ...item, aiStatus: 'Implementing' }, new Map([[2552, 'Self-Reviewing']])), 'stalled');
+});
+
+test('#3500: selectStalledInFlightItems は人間が止めた Issue（stopped）を起動し直さない', () => {
+    const items = [
+        { issue: 3470, status: 'In Progress', aiStatus: 'Implementing' },
+        { issue: 3471, status: 'In Progress', aiStatus: 'Implementing' },
+    ];
+    assert.deepEqual(selectStalledInFlightItems(items, new Set(), new Set([3470])), [{ issue: 3471, phase: 'implement' }]);
+    // stopped を渡さなければ従来どおり
+    assert.equal(selectStalledInFlightItems(items, new Set()).length, 2);
+});
+
+test('#3500: pruneStopRequests は worker の居ない実作業中（In Progress + 実作業系）のあいだだけ印を残す', () => {
+    const items = [
+        { issue: 1, status: 'In Progress', aiStatus: 'Implementing' }, // 止めた直後 → 残す
+        { issue: 2, status: 'Blocked', aiStatus: 'Implementing' }, // dispatch が Blocked にした → 捨てる
+        { issue: 3, status: 'In Progress', aiStatus: 'Triaging' }, // 実作業系でない → 捨てる
+        { issue: 4, status: 'In Progress', aiStatus: 'Self-Reviewing' }, // 結果が出たあとに止めた → 残す
+    ];
+    const kept = pruneStopRequests(new Set([1, 2, 3, 4, 5]), items); // 5 は Project に無い → 捨てる
+    assert.deepEqual([...kept].sort(), [1, 4]);
+    assert.deepEqual([...pruneStopRequests(null, items)], []);
+    assert.deepEqual([...pruneStopRequests(new Set([1]), null)], []);
+});
+
+test('#3500: stopRequestsAfterRun は stopped で終えた run の印だけを残す', () => {
+    const marks = new Set([1, 2]);
+    assert.deepEqual([...stopRequestsAfterRun(marks, 1, 'stopped')].sort(), [1, 2]);
+    // /stop を押したときには結果を書き終えていた（collect）→ 止めは効いていないので印を捨てる。
+    // 残すと Self-Reviewing へ受け渡した item を stalled の復帰が拾わず、🙋 も無いまま止まる
+    assert.deepEqual([...stopRequestsAfterRun(marks, 1, 'collect')], [2]);
+    assert.deepEqual([...stopRequestsAfterRun(marks, 2, 'fail')], [1]);
+    assert.deepEqual([...marks].sort(), [1, 2], '元の Set を書きかえない');
+    assert.deepEqual([...stopRequestsAfterRun(null, 1, 'collect')], []);
 });
 
 test('selectStalledInFlightItems: 空入力は空配列', () => {

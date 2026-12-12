@@ -97,6 +97,16 @@ const messages = defineMessages({
         defaultMessage: 'Smalruby Koshien',
         description: 'Category of the commands of the Smalruby Koshien extension',
     },
+    categoryMusic: {
+        id: 'gui.commandList.category.music',
+        defaultMessage: 'Music',
+        description: 'Category of the commands of the Music extension (the Ruby tab, as the block palette)',
+    },
+    categoryPen: {
+        id: 'gui.commandList.category.pen',
+        defaultMessage: 'Pen',
+        description: 'Category of the commands of the Pen extension (the Ruby tab, as the block palette)',
+    },
 });
 
 /** The message of each category of COMMAND_CATEGORIES. */
@@ -113,6 +123,8 @@ const CATEGORY_MESSAGES = {
     events: messages.categoryEvents,
     sensing: messages.categorySensing,
     koshien: messages.categoryKoshien,
+    music: messages.categoryMusic,
+    pen: messages.categoryPen,
 };
 
 export { CATEGORY_MESSAGES };

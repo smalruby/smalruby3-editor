@@ -133,4 +133,14 @@ describe('StuduinoWriteModal (#2869・P3)', () => {
         });
         expect(screen.getByTestId('studuino-write-notice-0')).toHaveTextContent(text);
     });
+    test('puts the external link icon after the license links that open a new tab (#3234)', () => {
+        renderModal({ step: STEP.READY });
+        const links = within(screen.getByTestId('studuino-write-license')).getAllByRole('link');
+        expect(links).toHaveLength(2);
+        links.forEach((link) => {
+            expect(link).toHaveAttribute('target', '_blank');
+            expect(within(link).getByTestId('external-link-icon')).toBeInTheDocument();
+            expect(link).toHaveTextContent('(opens in a new tab)');
+        });
+    });
 });

@@ -83,7 +83,12 @@ const setup = async () => {
         handleTeacher401: jest.fn(),
         clearError: jest.fn(),
         showError: jest.fn(),
-        intl: { formatMessage: (m) => m.defaultMessage || m.id || String(m) },
+        intl: {
+            formatMessage: (m, values) =>
+                (m.defaultMessage || m.id || String(m)).replace(/\{(\w+)\}/g, (all, key) =>
+                    values && key in values ? String(values[key]) : all,
+                ),
+        },
         setPhase: jest.fn(),
     };
     const hook = renderHook(() => useTeacherEvaluation(deps));
@@ -227,7 +232,7 @@ describe('useGradingRubric (#2425)', () => {
         expect(tools(hook).copyClasses).toEqual([
             {
                 key: 'g2',
-                label: '技術 2026年度 / 2組',
+                label: '技術 2026 school year / 2組',
                 assignments: [{ classroomId: 'b1', assignmentName: '04_モーター' }],
             },
         ]);

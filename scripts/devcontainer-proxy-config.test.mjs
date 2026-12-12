@@ -2,7 +2,7 @@
 // devcontainer の外向きのプロキシ（.devcontainer/proxy/）の許可の一覧と設定を検査する。
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -382,4 +382,24 @@ test('post-create.sh seeds the writable Claude settings from the read-only host 
     const post = read(path.join(ROOT, '.devcontainer', 'post-create.sh'));
     assert.match(post, /if \[\[ -f "\$\{CLAUDE_SETTINGS_HOST\}" && ! -e "\$\{CLAUDE_SETTINGS\}" \]\]; then/);
     assert.match(read(EXAMPLE), /target=\/root\/\.claude\/settings\.host\.json,type=bind,readonly/);
+});
+
+test('shell scripts in .devcontainer brace a variable that is followed by a non-ASCII character', () => {
+    // macOS の bash 3.2 は、$file（ のように変数の直後に続く全角の文字のバイトを変数名の一部と読み、
+    // set -u で「unbound variable」になって止まる。${file}（ と波かっこで囲む。
+    const dir = path.join(ROOT, '.devcontainer');
+    const files = readdirSync(dir, {recursive: true})
+        .map(String)
+        .filter(name => name.endsWith('.sh'));
+    assert.ok(files.length > 0);
+    const found = [];
+    for (const name of files) {
+        read(path.join(dir, name))
+            .split('\n')
+            .forEach((line, i) => {
+                if (/^\s*#/.test(line)) return;
+                if (/\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7F]/.test(line)) found.push(`${name}:${i + 1}`);
+            });
+    }
+    assert.deepEqual(found, []);
 });

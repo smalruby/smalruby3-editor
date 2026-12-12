@@ -6,11 +6,14 @@
 //     version: 1,
 //     courses: { <courseId>: { answers: { <baseChallengeId>: { correct, answeredAt, clearedAt? } } } },
 //     offered: { <courseId>: <ISO 日時> },
+//     clearedAt?: <ISO 日時>,
 //   }
 //   - answers: じゅんびチェックの問いに、1 回めに選んだものが正しかったか（土台のチャレンジ id ごと）。チェックを
 //     やりなおすと、答えた問いから上書きする（あとで正しく答えれば「おすすめ」が消える）
 //   - clearedAt: まちがえたあとで、そのチャレンジが「できた」になった日時（「おすすめ」が消える）
 //   - offered: 「先にじゅんびチェックをする？」を聞いた日時（1 回だけ聞く）
+//   - clearedAt（いちばん外）: 記録を消した日時（本人の確認で「消す」）。答えの clearedAt とは別のもの。開いたままの
+//     別のタブの写しに残った、それより前の答えを書き戻さないために使う（mergeReadiness・#3194）
 // 判定はここの純粋関数で行い、画面（「できた！」・レッスン表のカード・課題の「おさらい」・先生の表）はこれを使う。
 import { isAssignmentChallenge } from './assignment-progress';
 import { COURSES, courseReadinessCheck, findChallenge, findCourse } from './courses';
@@ -63,7 +66,9 @@ export const loadReadiness = (storage = defaultStorage()) => {
         Object.entries(isObject(parsed.offered) ? parsed.offered : {}).forEach(([courseId, at]) => {
             if (typeof at === 'string') offered[courseId] = at;
         });
-        return { version: READINESS_VERSION, courses, offered };
+        const readiness = { version: READINESS_VERSION, courses, offered };
+        if (typeof parsed.clearedAt === 'string') readiness.clearedAt = parsed.clearedAt;
+        return readiness;
     } catch (e) {
         return emptyReadiness();
     }
@@ -87,6 +92,75 @@ export const saveReadiness = (readiness, storage = defaultStorage()) => {
 
 const answersOf = (readiness, courseId) =>
     readiness && readiness.courses && readiness.courses[courseId] ? readiness.courses[courseId].answers : {};
+
+/**
+ * 記録を消した日時より前の答えと「聞いた」印を落とす（消したあとのものは残す）。
+ * @param {object} readiness - 記録。
+ * @param {string} clearedAt - 消した日時。
+ * @returns {object} 落とした記録（相手の消した日時を写す）。
+ */
+const dropClearedRecords = (readiness, clearedAt) => {
+    const courses = {};
+    Object.entries(readiness.courses || {}).forEach(([courseId, { answers }]) => {
+        const kept = Object.entries(answers).filter(([, answer]) => answer.answeredAt >= clearedAt);
+        if (kept.length > 0) courses[courseId] = { answers: Object.fromEntries(kept) };
+    });
+    const offered = Object.fromEntries(Object.entries(readiness.offered || {}).filter(([, at]) => at >= clearedAt));
+    return { ...readiness, courses, offered, clearedAt };
+};
+
+/**
+ * 同じ問いの 2 つの答えのうち、相手のものを採るか。新しく答えたほうを採る（やりなおしの答えが正）。同じ答えなら、
+ * 「できた」で「おすすめ」を消した日時のあるほう（早いほう）を採る。
+ * @param {?object} mine - こちらの答え。
+ * @param {object} other - 相手の答え。
+ * @returns {boolean} 相手のものを採るなら true。
+ */
+const takesOtherAnswer = (mine, other) => {
+    if (!mine || other.answeredAt > mine.answeredAt) return true;
+    if (other.answeredAt < mine.answeredAt || typeof other.clearedAt !== 'string') return false;
+    return !(mine.clearedAt <= other.clearedAt);
+};
+
+/**
+ * 2 つの記録を合わせる。別のタブが先に書いた答えを、こちらの写しで上書きして消さないために使う（#3194）。
+ * 同じ問いは新しい答え（lesson-progress.js の mergeProgress と逆で、やりなおしを正にする）、「聞いた」印は早い日時を残す。
+ * 相手の記録の消した日時（clearedAt）がこちらより新しければ、別のタブで記録を消したので、こちらの写しのそれより前の
+ * 答えと印は落とす（消した前の人の記録を書き戻さない）。逆向きも同じ。
+ * @param {object} readiness - こちらの記録。
+ * @param {object} other - 合わせる記録（例: いまの localStorage）。
+ * @returns {object} 合わせた記録（other で何も変わらなければ readiness そのもの）。
+ */
+export const mergeReadiness = (readiness, other) => {
+    if (typeof other.clearedAt === 'string' && !(readiness.clearedAt >= other.clearedAt)) {
+        readiness = dropClearedRecords(readiness, other.clearedAt);
+    } else if (typeof readiness.clearedAt === 'string' && !(other.clearedAt >= readiness.clearedAt)) {
+        // 逆に、こちらが新しく消していれば、相手のそれより前の答えを取りこまない
+        other = dropClearedRecords(other, readiness.clearedAt);
+    }
+    let courses = null;
+    Object.entries(other.courses || {}).forEach(([courseId, { answers }]) => {
+        const mine = answersOf(readiness, courseId);
+        let merged = null;
+        Object.entries(answers).forEach(([id, answer]) => {
+            if (!takesOtherAnswer(mine[id], answer)) return;
+            if (!merged) merged = { ...mine };
+            merged[id] = answer;
+        });
+        if (!merged) return;
+        if (!courses) courses = { ...readiness.courses };
+        courses[courseId] = { answers: merged };
+    });
+    let offered = null;
+    Object.entries(other.offered || {}).forEach(([courseId, at]) => {
+        const mine = readiness.offered ? readiness.offered[courseId] : null;
+        if (typeof mine === 'string' && mine <= at) return;
+        if (!offered) offered = { ...readiness.offered };
+        offered[courseId] = at;
+    });
+    if (!courses && !offered) return readiness;
+    return { ...readiness, courses: courses || readiness.courses, offered: offered || readiness.offered };
+};
 
 /**
  * じゅんびチェックの問いに答えた記録を返す（元の記録は変えない）。同じ問いは新しい答えで上書きする

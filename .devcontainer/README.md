@@ -124,7 +124,7 @@ devpod delete smalruby3-editor
    https に寄せる（`/etc/gitconfig` の `url.<base>.insteadOf`。`~/.gitconfig` はホストの read-only のマウントなので）。
    apt の取得元を `https://deb.debian.org`・`https://security.debian.org` にする（プロキシは 80 番を通さない）
 5. **コミットのフック**: 共有の `core.hooksPath` を `.githooks` にする（値が違うときだけ書く）。
-   フック（`.githooks/pre-commit`・`.githooks/commit-msg`）は node だけで動くので、`npm install` を
+   フック（`.githooks/pre-commit`）は node だけで動くので、`npm install` を
    していない worktree でもコミットの検査が通る。`compose.yml` の `app` の環境に **`HUSKY=0`** を入れて
    いるのは、npm install の `prepare`（upstream の `husky install`）が `core.hooksPath` を `.husky` に
    戻さないようにするため（husky 8 は `HUSKY=0` で install を飛ばす）。upstream の `package.json` を
@@ -453,7 +453,7 @@ bin/host-test reset                               # volume を消して初めか
 | 守ること | しくみ |
 |---|---|
 | 共有の checkout では動かさない（T14） | 起動したディレクトリが docker のコンテナのマウント元か、devpod の workspace の置き場なら止まる。目印のファイルでは見分けない（共有の checkout はコンテナの中の root が書けるので、目印を置かれうる）。repo の root は git を呼ばずに探し、確かめるまで git を呼ばない。そのあとの git も `core.fsmonitor` と hooks を使わない |
-| コンテナの中では動かさない | `/.dockerenv`・`DEVPOD`・`REMOTE_CONTAINERS` があれば止まる |
+| コンテナの中では動かさない | `/.dockerenv`・`DEVPOD_COMPOSE_PROJECT_NAME`・`REMOTE_CONTAINERS` があれば止まる |
 | テストからホスト用の clone を書きかえられない | ホスト用の clone をコンテナにマウントしない。作業ツリーのファイル（git が追うものと、まだ追っていない新しいファイル）を tar で写して、volume `smalruby3-editor-host_work` に置く。`.git`・`.env`・gitignore したものは写さない |
 | コンテナと node_modules を共有しない | node_modules と npm のキャッシュは `smalruby3-editor-host_work`・`smalruby3-editor-host_npm` に置く。devpod のコンテナと `docker compose`（`smalruby3-editor_smalruby3-editor_*`）の volume は使わない |
 | 外への通信を最小にする | 外へ出るのは `npm ci`（と scratch-gui の prepare の取得）だけ。テストと lint は `--network none` で流す |

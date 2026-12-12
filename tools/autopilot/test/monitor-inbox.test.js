@@ -562,3 +562,51 @@ test('boardRows: 依存待ちの 🙋 の子は「人間の番」のチップに
     assert.strictEqual(all[0].humanN, 0);
     assert.deepStrictEqual(all.filter((r) => r.item).map((r) => r.sem.label), ['依存待ち', '依存待ち']);
 });
+
+// 閉じた EPIC の行も、処理中の子が画面に出ていなければ行全体を光らせる（#3531）
+const { boardEpicRunning } = require('../src/monitor-inbox');
+
+test('boardEpicRunning: 処理中の子が画面に出ていないときだけ true', () => {
+    assert.strictEqual(boardEpicRunning([13], []), true);
+    assert.strictEqual(boardEpicRunning([13], [11, 13]), false);
+    assert.strictEqual(boardEpicRunning([13, 16], [13]), true);
+    assert.strictEqual(boardEpicRunning([], [11]), false);
+    assert.strictEqual(boardEpicRunning(undefined, undefined), false);
+});
+
+test('boardRows: 閉じた EPIC は処理中の子があれば aiRun、開くと子だけ（#3531）', () => {
+    const items = [
+        { issue: 40, title: 'EPIC: G', kind: 'EPIC', status: 'In Progress' },
+        { issue: 41, title: 'run kid', status: 'In Progress', parent: { number: 40 } },
+        { issue: 42, title: 'other kid', status: 'Sprint Backlog', parent: { number: 40 } },
+        { issue: 43, title: 'blocked kid', status: 'Blocked', parent: { number: 40 } },
+    ];
+    const groups = [{ key: '40', epic: 40, title: 'EPIC: G', running: [{ issue: 41 }], waitingHuman: [], pendingDecisions: 0,
+        total: 2, done: 0, items: [{ issue: 41 }, { issue: 42 }] }];
+    const closed = boardRows(groups, items, { running: [41] });
+    assert.strictEqual(closed[0].aiRun, true);
+    const opened = boardRows(groups, items, { running: [41], open: ['40'] });
+    assert.strictEqual(opened[0].aiRun, false);
+    // 開いていても、文字の絞り込みで処理中の子が隠れていれば EPIC を光らせる
+    const q = boardRows(groups, items, { running: [41], query: 'other' });
+    assert.strictEqual(q[0].open, true);
+    assert.strictEqual(q[0].aiRun, true);
+    // 処理中の子が無ければ光らせない
+    assert.strictEqual(boardRows(groups.map((g) => Object.assign({}, g, { running: [] })), items, { running: [] })[0].aiRun, false);
+    // EPIC そのものだけが動いている（分解など）ときは、子ではないので光らせない
+    assert.strictEqual(boardRows(groups.map((g) => Object.assign({}, g, { running: [{ issue: 40 }] })), items, { running: [40] })[0].aiRun, false);
+    // 止まった子があるまとまり（札が stop）は、sub-issue の行と同じく光らせない
+    const g2 = [Object.assign({}, groups[0], { items: [{ issue: 41 }, { issue: 43 }] })];
+    assert.strictEqual(boardRows(g2, items, { running: [41] })[0].aiRun, false);
+});
+
+test('boardRows: 「EPIC に属さない」のまとまりも、閉じていて動いている Issue が隠れていれば aiRun（#3531）', () => {
+    const items = [
+        { issue: 51, title: 'solo run', status: 'In Progress' },
+        { issue: 52, title: 'solo idle', status: 'Sprint Backlog' },
+    ];
+    const groups = [{ key: 'solo-P2', epic: null, solo: true, title: 'EPIC に属さない · P2', running: [{ issue: 51 }], waitingHuman: [],
+        pendingDecisions: 0, total: 2, done: 0, items: [{ issue: 51 }, { issue: 52 }] }];
+    assert.strictEqual(boardRows(groups, items, { running: [51] })[0].aiRun, true);
+    assert.strictEqual(boardRows(groups, items, { running: [51], open: ['solo-P2'] })[0].aiRun, false);
+});

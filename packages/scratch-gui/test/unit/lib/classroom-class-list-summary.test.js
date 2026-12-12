@@ -1,10 +1,12 @@
 /* eslint-env jest */
 import {
     currentAssignmentFor,
+    isLessonDateUndecided,
     lessonDateKey,
     localDateKey,
     nextLessonFor,
     reviewItems,
+    undecidedLessonCountFor,
 } from '../../../src/lib/classroom-class-list-summary.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -147,5 +149,48 @@ describe('currentAssignmentFor (the stream card, #1960)', () => {
         const current = currentAssignmentFor([{ classroomId: 'm', sortDate: midnight }, c('next', 1)], NOW);
         expect(current.classroom.classroomId).toBe('m');
         expect(current.isToday).toBe(true);
+    });
+});
+
+describe('lesson dates left undecided (#3470)', () => {
+    const undecided = (id, over = {}) => ({
+        classroomId: id,
+        groupId: 'g1',
+        assignmentName: id,
+        sortDate: at(0),
+        lessonDateUndecided: true,
+        ...over,
+    });
+
+    test('an undecided assignment has no lesson date', () => {
+        expect(isLessonDateUndecided(undecided('u'))).toBe(true);
+        expect(isLessonDateUndecided({ sortDate: at(0) })).toBe(false);
+        expect(isLessonDateUndecided({ lessonDateUndecided: false })).toBe(false);
+        expect(isLessonDateUndecided(null)).toBe(false);
+        expect(lessonDateKey(undecided('u'))).toBeNull();
+    });
+
+    test('is not the next lesson nor the current assignment', () => {
+        const dated = { classroomId: 'd', groupId: 'g1', assignmentName: 'd', sortDate: at(3) };
+        expect(nextLessonFor([undecided('u'), dated], 'g1', NOW).classroom.classroomId).toBe('d');
+        expect(nextLessonFor([undecided('u')], 'g1', NOW)).toBeNull();
+        expect(currentAssignmentFor([undecided('u'), dated], NOW).classroom.classroomId).toBe('d');
+        expect(currentAssignmentFor([undecided('u')], NOW)).toBeNull();
+    });
+
+    test('counts the undecided assignments of the class (active only)', () => {
+        expect(
+            undecidedLessonCountFor(
+                [
+                    undecided('a'),
+                    undecided('b'),
+                    undecided('c', { groupId: 'g2' }),
+                    undecided('d', { status: 'archived' }),
+                    { classroomId: 'e', groupId: 'g1', sortDate: at(0) },
+                ],
+                'g1',
+            ),
+        ).toBe(2);
+        expect(undecidedLessonCountFor(null, 'g1')).toBe(0);
     });
 });

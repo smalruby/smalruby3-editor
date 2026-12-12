@@ -1,8 +1,11 @@
 // === Smalruby: This file is Smalruby-specific (Koshien practice game panel) ===
 import PropTypes from 'prop-types';
 import React from 'react';
+import { injectIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import KoshienMockPanelComponent from '../components/koshien-mock-panel/koshien-mock-panel.jsx';
+import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
+import { runGreenFlagWithChangedCode } from '../lib/run-green-flag.js';
 import { closeKoshienMockPanel, openKoshienMockPanel } from '../reducers/koshien-mock-panel';
 
 // Runtime event the koshien VM extension emits on every mock state change
@@ -60,12 +63,16 @@ class KoshienMockPanel extends React.Component {
     }
 
     // Same behavior as the stage's green flag / stop buttons (the stage may
-    // be hidden behind the panel while debugging a koshien AI).
+    // be hidden behind the panel while debugging a koshien AI): the changed
+    // Ruby (Japanese) program is turned into blocks first, and nothing runs
+    // when it has an error (the HOC shows it on the Ruby (Japanese) tab).
     handleGreenFlag() {
-        const vm = this.props.vm;
+        const { intl, targetCodeToBlocks, vm } = this.props;
         if (!vm) return;
-        vm.start();
-        vm.greenFlag();
+        runGreenFlagWithChangedCode({ intl, label: 'KoshienMockPanel', targetCodeToBlocks, vm }).catch((error) => {
+            // eslint-disable-next-line no-console
+            console.error('[KoshienMockPanel] run error:', error);
+        });
     }
 
     handleStopAll() {
@@ -88,8 +95,10 @@ class KoshienMockPanel extends React.Component {
 }
 
 KoshienMockPanel.propTypes = {
+    intl: PropTypes.object,
     onClose: PropTypes.func.isRequired,
     onOpen: PropTypes.func.isRequired,
+    targetCodeToBlocks: PropTypes.func,
     visible: PropTypes.bool.isRequired,
     vm: PropTypes.shape({
         runtime: PropTypes.object,
@@ -108,4 +117,6 @@ const mapDispatchToProps = (dispatch) => ({
     onClose: () => dispatch(closeKoshienMockPanel()),
 });
 
-export default connect(mapStateToProps, mapDispatchToProps)(KoshienMockPanel);
+export { KoshienMockPanel };
+
+export default RubyToBlocksConverterHOC(injectIntl(connect(mapStateToProps, mapDispatchToProps)(KoshienMockPanel)));

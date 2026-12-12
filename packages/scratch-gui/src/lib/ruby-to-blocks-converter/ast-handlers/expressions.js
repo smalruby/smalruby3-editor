@@ -563,6 +563,28 @@ const ExpressionHandlers = {
         // Normalize variable name to match how arguments and other locals are stored
         const normalizedVarName = this._toSnakeCaseLowercase(originalVarName);
 
+        // A parameter that gets an array is the list of the parameter in the method (issue #2665)
+        const parameterList = this._listOfParameterRead(normalizedVarName);
+        if (parameterList) {
+            const listBlock = this._createBlock('data_listcontents', 'value_variable', {
+                fields: {
+                    LIST: {
+                        name: 'LIST',
+                        id: parameterList.id,
+                        value: parameterList.name,
+                        variableType: parameterList.type,
+                    },
+                },
+            });
+            // Its index is from 0, as a read of `@a` that is a list (see `convertToListBlock`)
+            this._context.listReadBlockIds.add(listBlock.id);
+            listBlock.comment = this._createComment(
+                `@ruby:lvar:${parameterList.originalName}:${parameterList.scopeIndex}`,
+                listBlock.id,
+            );
+            return listBlock;
+        }
+
         // Look up or create local variable using normalized name
         const variable = this._lookupOrCreateVariable(normalizedVarName);
 
