@@ -26,6 +26,7 @@ import JSZip from 'jszip';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { defineMessages } from 'react-intl';
 import classroomAPI from '../lib/classroom-api.js';
+import { formatClassLabel } from '../lib/classroom-class-label.js';
 import { assignmentTextOf } from '../lib/classroom-evaluation/gradebook.js';
 import {
     applyFairnessAnswers,
@@ -486,7 +487,7 @@ const useGradingRubric = ({
     const copyClasses = useMemo(() => {
         const labelOf = (groupId, fallback) => {
             const g = (classGroups || []).find((x) => x.groupId === groupId);
-            if (g) return g.section ? `${g.name} ${g.year}年度 / ${g.section}` : `${g.name} ${g.year}年度`;
+            if (g) return formatClassLabel(g, intl);
             return fallback || groupId || '';
         };
         const map = new Map();
@@ -497,7 +498,7 @@ const useGradingRubric = ({
             map.get(key).assignments.push({ classroomId: c.classroomId, assignmentName: c.assignmentName || '' });
         }
         return [...map.values()];
-    }, [classrooms, classGroups, id]);
+    }, [classrooms, classGroups, id, intl]);
 
     /**
      * 5. Read the description and the rubric of another assignment (shown before copying).

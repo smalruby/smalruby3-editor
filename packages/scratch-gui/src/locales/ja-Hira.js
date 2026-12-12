@@ -644,6 +644,9 @@ export default {
     'gui.classroom.board.openAssignment': 'かだいをひらく',
     'gui.classroom.board.addTopic': 'ついか',
     'gui.classroom.board.empty': 'まだかだいがありません。［＋ さくせい］→「かだい」からついかしましょう。',
+    'gui.classroom.board.emptyStandardHint':
+        '📘 ひょうじゅんかだいから、たんげんぶんの かだいを まとめて つくれます。',
+    'gui.classroom.board.emptyStandardButton': '📘 ひょうじゅんかだいから つくる',
     'gui.classroom.classList.logout': 'ログアウト',
     'gui.classroom.classList.importGc': 'Google Classroom からインポート',
     'gui.classroom.classList.ungroupedHint':
@@ -1148,6 +1151,65 @@ export default {
     'gui.classroom.lessonSeat.loadError': 'すすみぐあいをよみこめませんでした。30 びょうごとによみこみなおします。',
     'gui.classroom.lessonSeat.clearedSummary': 'クリア {cleared} / さんか {joined}',
     'gui.classroom.board.lessonMark': 'レッスン',
+    'gui.classroom.board.lessonDateUndecided': 'みてい',
+    'gui.classroom.board.makeLessonDateUndecided': 'じゅぎょうびを みていに する',
+    'gui.classroom.teacherDetail.lessonDateToday': 'きょうに する',
+    'gui.classroom.teacherDetail.lessonDatePick': 'ひづけを えらぶ',
+    'gui.classroom.classList.nextLessonUndecided':
+        'つぎの じゅぎょうびは みてい（じゅぎょうびが みていの かだい {count} こ）',
+    'gui.classroom.board.currentUndecided':
+        'じゅぎょうびが きまった かだいは まだ ありません。じゅぎょうを する ひに、［じゅぎょう］で かだいを ひらいて［きょうに する］を おします。',
+    'gui.classroom.board.standardCreated':
+        '✓ {count, plural, =1 {1 こ の かだいを つくりました} other {# こ の かだいを つくりました（たんげんの じゅん）}}。{skipped, plural, =0 {} other {つくってある # こは つくっていません。}}じゅぎょうびは みていに してあります（じゅぎょうを する ひに、かだいの がめんの［きょうに する］で きめられます）。さんかコードは、それぞれの かだいの がめんに でます。',
+    'gui.classroom.board.standardMark': '📘 だい {number} じ',
+    'gui.classroom.board.standardTopicMark': '📘 ひょうじゅんかだいから',
+    'gui.classroom.standard.audienceStudent': 'せいとにも みせる',
+    'gui.classroom.standard.audienceTeacher': 'せんせいだけ',
+    'gui.classroom.standard.audienceTeacherNote': 'せいとの がめんには だしませんが、こうかいの しりょうです',
+    'gui.classroom.standard.createCount': '{count} こを つくる',
+    'gui.classroom.standard.crumb': 'ひょうじゅんかだい',
+    'gui.classroom.standard.detailFailed': 'この ひょうじゅんかだいを よみこめませんでした。',
+    'gui.classroom.standard.detailOf': '{series}・だい {number} じ',
+    'gui.classroom.assignmentText.materialLink': '{name}（{type}）',
+    'gui.classroom.standard.goal': 'めあて',
+    'gui.classroom.standard.hint':
+        'ひょうじゅんかだいは、スモウルビーが よういした じゅぎょう 1 じかんぶんずつの かだいです。つくったあと じゆうに なおせます。',
+    'gui.classroom.standard.hours': '{hours} じかん',
+    'gui.classroom.standard.hoursLabel': 'じかん',
+    'gui.classroom.standard.keptVersion': 'ひょうじゅんかだいの はん {version}',
+    'gui.classroom.standard.kindMap': 'スモウルビーの ちず',
+    'gui.classroom.standard.kindRubric': 'ひょうかきじゅん',
+    'gui.classroom.standard.kindScript': 'じゅぎょうの だいほん',
+    'gui.classroom.standard.kindUnitPage': 'たんげんの ページ',
+    'gui.classroom.standard.kindWorksheet': 'ワークシート',
+    'gui.classroom.standard.kindWorksheetTeacher': 'ワークシート（きにゅうれい）',
+    'gui.classroom.standard.lessonChallenges': '{lesson}（チャレンジ {numbers}）',
+    'gui.classroom.standard.lessonLine': '「{course}」の レッスン {numbers}',
+    'gui.classroom.standard.listLabel': 'たんげんと じかん（チェックで まとめて つくる）',
+    'gui.classroom.standard.loadFailed':
+        'ひょうじゅんかだいを よみこめませんでした。ネットワークを たしかめて、もういちど ためしてください。',
+    'gui.classroom.standard.materials': 'しりょう',
+    'gui.classroom.standard.noProject': 'なし（ワークシートだけ）',
+    'gui.classroom.standard.none': 'なし',
+    'gui.classroom.standard.project': 'さくひんの なまえ',
+    'gui.classroom.standard.projectExample': '{name}（さくひんの なまえの れい）',
+    'gui.classroom.standard.schoolAll': 'すべて',
+    'gui.classroom.standard.schoolEs': 'しょうがっこう',
+    'gui.classroom.standard.schoolJhs': 'ちゅうがっこう',
+    'gui.classroom.standard.schoolLabel': 'がっこうの しゅるい',
+    'gui.classroom.standard.seriesVersion': 'はん {version}',
+    'gui.classroom.standard.starterLabel': 'スターター',
+    'gui.classroom.standard.created': '{count, plural, =1 {✓ つくってある} other {✓ つくってある #}}',
+    'gui.classroom.standard.detailCreated':
+        '{count, plural, =1 {✓ この クラスで つくってあります。} other {✓ この クラスで つくってあります（# こ）。}}チェックして［つくる］と、もう 1 つ できます。',
+    'gui.classroom.standard.summaryChecked':
+        '{count} こ えらんでいます{skipped, plural, =0 {} other {（つくってある # こは はずしました）}}。2 こ いじょうは たんげんの なまえの トピックに いれます。',
+    'gui.classroom.standard.summaryNone': 'つくる じかんに チェックを いれてください。',
+    'gui.classroom.standard.createdConfirmTitle': 'つくってある かだいを もう 1 つ つくりますか？',
+    'gui.classroom.standard.createdConfirmBody':
+        '{count, plural, =1 {えらんだ かだいは} other {えらんだ {count} こ のうち {created} こは}}、この クラスで つくってあります（{titles}）。つくると、おなじ かだいが もう 1 つ できます。',
+    'gui.classroom.standard.createdConfirmCreate': 'つくる',
+    'gui.classroom.standard.title': 'ひょうじゅんかだいから つくる',
     'gui.classroom.board.rowLessonCleared': 'かだいクリア {cleared}',
     'gui.classroom.evaluation.lessonHead': 'レッスン（じどう）',
     'gui.classroom.lessonScoring.unusedAllRequired':
@@ -1319,6 +1381,40 @@ export default {
         'レッスンのコースがみつかりません。べつのコースか「レッスンをつかわない」をえらんでください。',
     'gui.classroom.assignmentEditor.errorLessonNoChallenges': 'レッスンのチャレンジを 1 ついじょうえらんでください。',
     'gui.classroom.assignmentEditor.advancedSummary': 'たしゃさんしょう: {peerView}・メッシュ: {mesh}',
+    'gui.classroom.assignmentEditor.standardNewVersion':
+        'ひょうじゅんかだい「{title}」に あたらしい はん {version} が でています。この かだいは じどうでは かわりません。',
+    'gui.classroom.assignmentEditor.standardShowDiff': 'ちがいを みる',
+    'gui.classroom.assignmentEditor.standardHideDiff': 'ちがいを とじる',
+    'gui.classroom.assignmentEditor.standardApply': 'あたらしい はんの ないようにする',
+    'gui.classroom.assignmentEditor.standardApplyConfirmTitle':
+        'ページ 1 の ぶんと レッスンを、はん {version} の ないように おきかえますか？',
+    'gui.classroom.assignmentEditor.standardApplyConfirmNote':
+        'ページ 1 の がぞうと ほかの ページは のこります。あたらしい はんに スターターが あれば、スターターも おきかえます。［かだいをほぞん］を おすまでは ほぞんされません。',
+    'gui.classroom.assignmentEditor.standardApplyConfirmOk': 'おきかえる',
+    'gui.classroom.assignmentEditor.standardApplyConfirmCancel': 'キャンセル',
+    'gui.classroom.assignmentEditor.standardDiffLoading': 'あたらしい はんを よみこんでいます…',
+    'gui.classroom.assignmentEditor.standardDiffFailed':
+        'あたらしい はんを よみこめませんでした。しばらくしてから ためしてください。',
+    'gui.classroom.assignmentEditor.standardDiffNone':
+        'かだいに はいる ないようは かわっていません（しりょうの なかみや、かだいに はいらない ぶぶんだけが かわっています）。',
+    'gui.classroom.assignmentEditor.standardDiffEmpty': '（なし）',
+    'gui.classroom.assignmentEditor.standardDiffTitle': 'だい',
+    'gui.classroom.assignmentEditor.standardDiffGoal': 'めあて',
+    'gui.classroom.assignmentEditor.standardDiffLessons': 'レッスン',
+    'gui.classroom.assignmentEditor.standardDiffProject': 'さくひんの なまえ',
+    'gui.classroom.assignmentEditor.standardDiffStarter': 'スターター',
+    'gui.classroom.assignmentEditor.standardDiffFiles': 'しりょう',
+    'gui.classroom.assignmentEditor.standardApplied':
+        'はん {version} の ないようを ページ 1 と レッスンに いれました。［かだいをほぞん］で ほぞんします。',
+    'gui.classroom.assignmentEditor.standardAppliedStarter':
+        'はん {version} の ないようを ページ 1・レッスン・スターターに いれました。［かだいをほぞん］で ほぞんします。',
+    'gui.classroom.assignmentEditor.standardMaterials': 'ひょうじゅんかだいの しりょう',
+    'gui.classroom.assignmentEditor.standardSummary': 'ひょうじゅんかだい: はん {version}',
+    'gui.classroom.assignmentEditor.standardSetting': 'もとにした ひょうじゅんかだい: {id} の はん {version}',
+    'gui.classroom.assignmentEditor.standardLoadFailed':
+        'ひょうじゅんかだいの あたらしい はんを よみこめませんでした。しばらくしてから ためしてください。',
+    'gui.classroom.teacherDetail.previewTeacherFiles':
+        'ひょうじゅんかだいの せんせいようの しりょう（せんせいだけ）は、せいとには でません。',
     'gui.classroom.teacherCreate.assignmentNameHint': 'にんずうとかだいめいはいつでもへんこうできます。',
     'gui.classroom.carousel.label': 'クラスかんりでできること',
     'gui.classroom.carousel.sameAsGcTitle': 'Google Classroom とおなじつかいかた',

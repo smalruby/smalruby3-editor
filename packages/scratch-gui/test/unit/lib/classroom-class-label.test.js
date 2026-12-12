@@ -1,17 +1,43 @@
+import { createIntl } from 'react-intl';
 import { formatClassLabel, formatStudentClassName } from '../../../src/lib/classroom-class-label.js';
+import en from '../../../src/locales/en.js';
+import jaHira from '../../../src/locales/ja-Hira.js';
+import ja from '../../../src/locales/ja.js';
+
+const intlOf = (locale, messages) => createIntl({ locale, messages, onError: () => {} });
+const jaIntl = intlOf('ja', ja);
+const jaHiraIntl = intlOf('ja-Hira', jaHira);
+const enIntl = intlOf('en', en);
 
 describe('formatClassLabel', () => {
     test('should format name + year, appending the section only when set', () => {
-        expect(formatClassLabel({ name: '技術', year: 2026 })).toBe('技術 2026年度');
-        expect(formatClassLabel({ name: '技術', year: 2026, section: '2年1組' })).toBe('技術 2026年度 / 2年1組');
-        expect(formatClassLabel(null)).toBe('');
+        expect(formatClassLabel({ name: '技術', year: 2026 }, jaIntl)).toBe('技術 2026年度');
+        expect(formatClassLabel({ name: '技術', year: 2026, section: '2年1組' }, jaIntl)).toBe(
+            '技術 2026年度 / 2年1組',
+        );
+        expect(formatClassLabel(null, jaIntl)).toBe('');
+    });
+
+    test('should translate the school year in hiragana and English', () => {
+        expect(formatClassLabel({ name: '技術', year: 2026, section: '2年1組' }, jaHiraIntl)).toBe(
+            '技術 2026ねんど / 2年1組',
+        );
+        expect(formatClassLabel({ name: 'Tech', year: 2026, section: 'A' }, enIntl)).toBe(
+            'Tech 2026 school year / A',
+        );
+        expect(formatClassLabel({ name: 'Tech', year: 2026 }, enIntl)).not.toMatch(/年度/);
     });
 });
 
 describe('formatStudentClassName', () => {
     test('should append the year for v2 sessions and stay unchanged for develop data', () => {
-        expect(formatStudentClassName('技術', 2026)).toBe('技術 2026年度');
-        expect(formatStudentClassName('2年1組', null)).toBe('2年1組');
-        expect(formatStudentClassName('2年1組', undefined)).toBe('2年1組');
+        expect(formatStudentClassName('技術', 2026, jaIntl)).toBe('技術 2026年度');
+        expect(formatStudentClassName('2年1組', null, jaIntl)).toBe('2年1組');
+        expect(formatStudentClassName('2年1組', undefined, jaIntl)).toBe('2年1組');
+    });
+
+    test('should translate the school year in hiragana and English', () => {
+        expect(formatStudentClassName('技術', 2026, jaHiraIntl)).toBe('技術 2026ねんど');
+        expect(formatStudentClassName('Tech', 2026, enIntl)).toBe('Tech 2026 school year');
     });
 });

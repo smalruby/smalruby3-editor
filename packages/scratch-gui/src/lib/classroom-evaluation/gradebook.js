@@ -23,17 +23,42 @@ const MAX_GROUP = 80;
 
 const sortKeyOf = (assignment) => String((assignment && (assignment.sortDate || assignment.createdAt)) || '');
 
+const isUndecided = (assignment) => !!assignment && assignment.lessonDateUndecided === true;
+
 /**
  * The columns of the gradebook: the newest assignment on the left, like Google
  * Classroom. Assignments with the same date keep their order.
- * @param {Array<object>} assignments - [{classroomId, assignmentName, sortDate?, createdAt?}]
- * @returns {Array<object>} the same assignments, newest first
+ *
+ * An assignment whose lesson date is still undecided (`lessonDateUndecided`, made from
+ * the standard assignments, #3470) has the time it was made as its sortDate, so it would
+ * sit among the dated ones without a reason the teacher can see. Those columns go to the
+ * right end (#3541), in the order of the unit's sessions (`numberOf`) and, without the
+ * catalog, in the order they were made (the standard assignments of a unit are made
+ * session by session), so the unit reads from left to right like the class's list.
+ * @param {Array<object>} assignments - [{classroomId, assignmentName, sortDate?, createdAt?, lessonDateUndecided?}]
+ * @param {object} [options] - options
+ * @param {object} [options.numberOf] - classroomId → session number of the standard assignment
+ * @returns {Array<object>} the same assignments, newest first and the undecided ones last
  */
-const gradebookColumns = (assignments) =>
-    (assignments || [])
+const gradebookColumns = (assignments, { numberOf = {} } = {}) => {
+    const number = (assignment) =>
+        Number.isInteger(numberOf[assignment.classroomId]) ? numberOf[assignment.classroomId] : Infinity;
+    const compare = (a, b) => {
+        const undecided = (isUndecided(a.assignment) ? 1 : 0) - (isUndecided(b.assignment) ? 1 : 0);
+        if (undecided !== 0) return undecided;
+        if (isUndecided(a.assignment)) {
+            const na = number(a.assignment);
+            const nb = number(b.assignment);
+            if (na !== nb) return na < nb ? -1 : 1;
+            return sortKeyOf(a.assignment).localeCompare(sortKeyOf(b.assignment)) || a.index - b.index;
+        }
+        return sortKeyOf(b.assignment).localeCompare(sortKeyOf(a.assignment)) || a.index - b.index;
+    };
+    return (assignments || [])
         .map((assignment, index) => ({ assignment, index }))
-        .sort((a, b) => sortKeyOf(b.assignment).localeCompare(sortKeyOf(a.assignment)) || a.index - b.index)
+        .sort(compare)
         .map(({ assignment }) => assignment);
+};
 
 /**
  * How many seats have each grade (the top row of the gradebook).
