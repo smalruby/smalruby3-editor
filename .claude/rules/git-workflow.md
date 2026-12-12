@@ -102,7 +102,9 @@ git branch -d <type>/<branch-name>  # if branch is merged
   `.githooks` でなければ合わせる。コンテナは `HUSKY=0` で、npm install（upstream の `prepare` の `husky install`）が
   `.husky` に戻さない。戻っても `.husky/pre-commit` は `.githooks/pre-commit` への中継なので、pre-commit の検査は抜けない。
 - `.githooks/` がまだ入っていない古いブランチでは、フックが動かない（`HUSKY=0` のコンテナでは `.husky/` のフックも飛ぶ）。
-  develop を取りこめば動く。そのあいだは CI（`npm run lint` の `lint:secrets` と commitlint）が同じ検査をする。
+  develop を取りこめば動く。そのあいだは CI が同じ検査をする。
+- CI の `repo-checks.yml` は、どの PR でも（paths で絞らず）`lint:secrets`・`lint:rules`・コミットメッセージの検査のテストを流す。
+  フックを `--no-verify` で飛ばしたコミットも、ここと `commitlint.yml` で捕まえる。
 - upstream の husky 一式（`package.json` の `prepare`・依存・`.husky/commit-msg`）は残して使っていない
   （upstream を取りこむときの扱いは `.claude/skills/upstream-merge/phase2-conflicts.md` の「コミットのフック」）。
 
