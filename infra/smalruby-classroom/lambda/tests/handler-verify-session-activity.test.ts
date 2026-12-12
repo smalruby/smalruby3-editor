@@ -134,3 +134,27 @@ describe('POST /classrooms/verify-session — lastActiveAt update (issue #1197)'
         expect(commandNames()).not.toContain('UpdateCommand');
     });
 });
+
+describe('POST /classrooms/verify-session — 席の期限を課題の期限にそろえる (issue #3280)', () => {
+    let handler: (event: unknown) => Promise<{ statusCode?: number; body?: string }>;
+
+    beforeEach(() => {
+        jest.resetModules();
+        process.env.STAGE = 'stg';
+        mockSend.mockReset();
+        handler = require('../handler').handler;
+    });
+
+    test('延ばす ttl は、課題の ttl を超えない', async () => {
+        const classroomTtl = Math.floor(Date.now() / 1000) + 5 * 24 * 60 * 60;
+        mockSend.mockImplementation(sendFor({ ...activeClassroom, ttl: classroomTtl }));
+
+        const res = await handler(makeEvent('session-token-1'));
+
+        expect(res.statusCode).toBe(200);
+        const update = mockSend.mock.calls.map((c) => c[0] as Command)
+            .find((c) => c.constructor.name === 'UpdateCommand');
+        expect((update!.input as { ExpressionAttributeValues: Record<string, unknown> })
+            .ExpressionAttributeValues[':ttl']).toBe(classroomTtl);
+    });
+});

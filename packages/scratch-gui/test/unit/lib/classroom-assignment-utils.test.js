@@ -242,6 +242,10 @@ describe('hasUnsavedAssignmentChanges (#2089 N3)', () => {
         expect(hasUnsavedAssignmentChanges({ ...base, lessonChanged: true })).toBe(true);
     });
 
+    test('another version of the standard assignment put in (#3037)', () => {
+        expect(hasUnsavedAssignmentChanges({ ...base, standardSourceChanged: true })).toBe(true);
+    });
+
     test('a signed URL that changed is not a change (only what saving sends counts)', () => {
         expect(
             hasUnsavedAssignmentChanges({ ...base, pages: [{ text: 'p', imageKey: 'k1', imageUrl: 'https://x/2' }] }),

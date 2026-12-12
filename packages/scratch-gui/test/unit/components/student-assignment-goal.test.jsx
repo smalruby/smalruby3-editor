@@ -38,10 +38,10 @@ describe('StudentAssignmentGoal', () => {
         expect(queryByTestId('g')).not.toBeInTheDocument();
     });
 
-    test('Japanese: 「チャレンジを N つクリア（★ M つはかならず）」 and the lessons', () => {
+    test('Japanese: 「チャレンジを N こクリア（★ M こはかならず）」 and the lessons', () => {
         const { getByTestId } = renderGoal(LESSON, 'ja', ja);
         expect(getByTestId('g')).toHaveTextContent('ゴール');
-        expect(getByTestId('g-count')).toHaveTextContent('チャレンジを 2 つクリア（★ 1 つはかならず）');
+        expect(getByTestId('g-count')).toHaveTextContent('チャレンジを 2 こクリア（★ 1 こはかならず）');
         expect(getByTestId('g-lessons')).toHaveTextContent('レッスン: レッスン 1「');
         expect(getByTestId('g-next')).toHaveTextContent('クリアしたら課題クリア！');
     });

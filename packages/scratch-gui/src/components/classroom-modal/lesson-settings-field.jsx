@@ -116,7 +116,7 @@ export const lessonMessages = defineMessages({
 });
 
 /**
- * The completion condition as students read it, e.g.「6 つのうち 4 つ（★ 2 つをふくむ）」.
+ * The completion condition as students read it, e.g.「6 こ のうち 4 こ（★ 2 こをふくむ）」.
  * @param {object} intl - react-intl intl object
  * @param {?object} draft - lesson draft
  * @returns {string} sentence ('' without a lesson)

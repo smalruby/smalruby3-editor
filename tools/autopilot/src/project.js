@@ -1231,6 +1231,19 @@ async function listPrReviews(repo, prNumber, token, deps = {}) {
 }
 
 /**
+ * GraphQL の CheckRun の `checkSuite.workflowRun.workflow.name` を、`gh pr view --json statusCheckRollup` と同じ
+ * `workflowName` にする（#2712）。checkSuite の無いもの（StatusContext など）はそのまま返す。
+ * @param {object} node
+ * @returns {object}
+ */
+function flattenCheckSuite(node) {
+    if (!node || !Object.prototype.hasOwnProperty.call(node, 'checkSuite')) return node;
+    const { checkSuite, ...rest } = node;
+    const wf = checkSuite && checkSuite.workflowRun && checkSuite.workflowRun.workflow;
+    return { ...rest, workflowName: (wf && wf.name) || '' };
+}
+
+/**
  * topic → develop の PR（#2473）を決めるのに要る事実を **GraphQL 1 回**で取る。EPIC の題・状態・sub-issue、
  * topic ブランチがまだあるか、topic 宛ての子の PR（open / merged）、topic → base の open な PR（本文つき）。
  * 判断は epic-pr.js の epicPrPlan。
@@ -1252,7 +1265,9 @@ async function getEpicPrFacts(repo, epic, topic, base, token, deps = {}) {
         'orderBy:{field:CREATED_AT,direction:DESC}){nodes{number state headRefName}} ' +
         'topicPrs:pullRequests(headRefName:$topic,baseRefName:$base,states:[OPEN],first:10){nodes{number body mergeable ' +
         'commits(last:1){nodes{commit{statusCheckRollup{contexts(first:50){nodes{__typename ' +
-        '... on CheckRun{name status conclusion} ... on StatusContext{context state}}}}}}}}} ' +
+        // 時刻と workflow 名は、同じ check の古い run を外すのに使う（epic-flow.js の latestChecks・#2712）
+        '... on CheckRun{name status conclusion startedAt completedAt checkSuite{workflowRun{workflow{name}}}} ' +
+        '... on StatusContext{context state createdAt}}}}}}}}} ' +
         // develop を topic に取り込む PR（#2485・epic-pr.js の topicSyncBranch）
         'syncPrs:pullRequests(headRefName:$sync,baseRefName:$topic,states:[OPEN],first:1){nodes{number}}}}';
     const out = await ghFn(
@@ -1275,7 +1290,7 @@ async function getEpicPrFacts(repo, epic, topic, base, token, deps = {}) {
             const commit = nodes(p.commits)[0];
             const rollup = commit && commit.commit && commit.commit.statusCheckRollup;
             return { number: p.number, body: p.body, mergeable: p.mergeable || null,
-                statusCheckRollup: rollup ? nodes(rollup.contexts) : [] };
+                statusCheckRollup: rollup ? nodes(rollup.contexts).map(flattenCheckSuite) : [] };
         }),
         syncPr: (nodes(r.syncPrs)[0] || {}).number || null,
     };

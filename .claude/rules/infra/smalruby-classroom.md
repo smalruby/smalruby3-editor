@@ -39,7 +39,10 @@ CDK project for the Classroom service (API Gateway + Lambda + DynamoDB + S3).
   - `ClassroomNotifications{suffix}` — お知らせ #1111（PK teacherSub / SK notificationId。**書き手は admin スタックのみ**・この Lambda は Query/UpdateItem だけ grant）
   - 上記注記のないものは TTL `ttl`・**RemovalPolicy: DESTROY**
 - **S3** `smalruby-classroom-submissions{suffix}`: 提出ファイル (project.sb3, thumbnail.png,
-  screenshots)。lifecycle 期限 = `ARCHIVE_RETENTION_DAYS`
+  screenshots) と `ddb-archive/`。lifecycle は、すべてのファイルの上限 `ARCHIVE_RETENTION_DAYS`（置いた日から）と、
+  `ddb-archive/`・タグ `classroom-retention=expired` の `AFTER_EXPIRY_RETENTION_DAYS`（既定 90。行が消えた日から）。
+  タグは archiver が行の REMOVE で付け、課題の行の INSERT（復元）で外す（`docs/classroom/architecture.md`）
+- 席と提出の行に新しく書く ttl は、課題の ttl を上限にする（`lambda/retention-lib.ts` の `ttlWithinClassroom`）
 - **認証**: Google / Microsoft ID Token（`iss` 自動判別 + JWKS 検証。bug-report と同型）。
   生徒は参加時に発行される **sessionToken** で認可
 - **Google Classroom API**: コース一覧取得、課題投稿
@@ -101,6 +104,7 @@ See `.env.stg` / `.env.prod` for stage-specific configuration. Key variables:
 - `DEV_BYPASS_TOKEN` — **stg のみ**（prod 設定時は deploy が落ちる）
 - `CORS_ALLOWED_ORIGINS` — Comma-separated allowed origins
 - `CLASSROOM_TTL_DAYS` — Auto-delete period (365 days prod, 1 day stg)。`ARCHIVE_RETENTION_DAYS`（既定 455）はこれ以上にする
+- `AFTER_EXPIRY_RETENTION_DAYS` — 行が消えたあと、控えと作品のファイルを残す日数（既定 90）
 - `CLASSROOM_CUSTOM_DOMAIN` — カスタムドメイン上書き（`false` で無効化）
 - `API_BASE_DOMAIN` — カスタムドメインの土台（既定 `api.smalruby.app`）
 - `ROUTE53_ZONE_NAME` — ALIAS と証明書の検証 CNAME を書くゾーン（既定 `smalruby.app`。古い `ROUTE53_PARENT_ZONE_NAME` / `ROUTE53_EXTRA_ZONE_NAME` はもう読まない）

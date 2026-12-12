@@ -124,7 +124,7 @@ devpod delete smalruby3-editor
    https に寄せる（`/etc/gitconfig` の `url.<base>.insteadOf`。`~/.gitconfig` はホストの read-only のマウントなので）。
    apt の取得元を `https://deb.debian.org`・`https://security.debian.org` にする（プロキシは 80 番を通さない）
 5. **コミットのフック**: 共有の `core.hooksPath` を `.githooks` にする（値が違うときだけ書く）。
-   フック（`.githooks/pre-commit`・`.githooks/commit-msg`）は node だけで動くので、`npm install` を
+   フック（`.githooks/pre-commit`）は node だけで動くので、`npm install` を
    していない worktree でもコミットの検査が通る。`compose.yml` の `app` の環境に **`HUSKY=0`** を入れて
    いるのは、npm install の `prepare`（upstream の `husky install`）が `core.hooksPath` を `.husky` に
    戻さないようにするため（husky 8 は `HUSKY=0` で install を飛ばす）。upstream の `package.json` を

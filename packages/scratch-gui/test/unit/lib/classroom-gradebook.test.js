@@ -30,6 +30,30 @@ describe('gradebookColumns: 新しい課題が左', () => {
         expect(gradebookColumns(list).map((x) => x.classroomId)).toEqual(['b', 'c', 'd', 'a', 'e']);
     });
 
+    test('授業日が未定の課題（#3541）はいちばん右。未定どうしは第何時の順、番号が無ければ作った順', () => {
+        const list = [
+            { classroomId: 'u8', sortDate: '2026-12-21T00:00:08Z', lessonDateUndecided: true },
+            { classroomId: 'past', sortDate: '2026-12-13T00:00:00Z' },
+            { classroomId: 'u5', sortDate: '2026-12-21T00:00:05Z', lessonDateUndecided: true },
+            { classroomId: 'future', sortDate: '2026-12-25T00:00:00Z' },
+            { classroomId: 'u6', sortDate: '2026-12-21T00:00:06Z', lessonDateUndecided: true },
+            { classroomId: 'mid', sortDate: '2026-12-16T00:00:00Z' },
+        ];
+        expect(gradebookColumns(list).map((x) => x.classroomId)).toEqual(['future', 'mid', 'past', 'u5', 'u6', 'u8']);
+        // 第何時の番号があれば、作った時刻よりそちらを先に見る。
+        expect(
+            gradebookColumns(list, { numberOf: { u8: 1, u5: 3 } }).map((x) => x.classroomId),
+        ).toEqual(['future', 'mid', 'past', 'u8', 'u5', 'u6']);
+    });
+
+    test('未定の課題が無ければ並びは変わらない', () => {
+        const list = [
+            { classroomId: 'a', sortDate: '2026-12-13', lessonDateUndecided: false },
+            { classroomId: 'b', sortDate: '2026-12-20' },
+        ];
+        expect(gradebookColumns(list, { numberOf: { a: 1, b: 2 } }).map((x) => x.classroomId)).toEqual(['b', 'a']);
+    });
+
     test('元の配列は変えない', () => {
         const list = [{ classroomId: 'a', createdAt: '1' }, { classroomId: 'b', createdAt: '2' }];
         gradebookColumns(list);

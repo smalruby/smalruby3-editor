@@ -722,6 +722,56 @@ test('Smalrubot S1 Blocks', (t) => {
             });
     });
 
+    t.test('part blocks: while connected, they are recorded in the command log as the real board (#3063)', (st) => {
+        const blocks = new SmalrubotS1Blocks(createRecordingRuntime());
+        connectWithRecordingWriter(blocks);
+        blocks.clearCommandLog();
+        return Promise.resolve()
+            .then(() => blocks.studuinoLed({ PORT: 'A0', STATE: 'on' }))
+            .then(() => blocks.studuinoDcMotorSpeed({ PORT: 'M2', SPEED: 80 }))
+            .then(() => blocks.studuinoDcMotorDirection({ PORT: 'M2', DIRECTION: 'normal' }))
+            .then(() => blocks.studuinoDcMotorStop({ PORT: 'M2', MODE: 'coast' }))
+            .then(() => blocks.studuinoServo({ PORT: 'D10', ANGLE: 120 }))
+            .then(() => blocks.studuinoLightSensor({ PORT: 'A6' }))
+            .then(() => blocks.studuinoTouchSensorPressed({ PORT: 'A2' }))
+            .then(() => {
+                st.same(
+                    blocks
+                        .getCommandLog()
+                        .map(({ board, kind, port, value, speed, sensor }) =>
+                            JSON.parse(JSON.stringify({ board, kind, port, value, speed, sensor })),
+                        ),
+                    [
+                        { board: 'device', kind: 'led', port: 'A0', value: 'on' },
+                        { board: 'device', kind: 'motor', port: 'M2', value: 'normal', speed: 80 },
+                        { board: 'device', kind: 'motor', port: 'M2', value: 'stop', speed: 0 },
+                        { board: 'device', kind: 'servo', port: 'D10', value: 120 },
+                        { board: 'device', kind: 'sensorRead', port: 'A6', sensor: 'light', value: 77 },
+                        // 77 is not 0 (released)
+                        { board: 'device', kind: 'sensorRead', port: 'A2', sensor: 'touch', value: 1 },
+                    ],
+                );
+                st.end();
+            });
+    });
+
+    t.test(
+        'part blocks: in the Studuino mode, they are recorded as the practice board even while connected',
+        (st) => {
+            const runtime = createRecordingRuntime();
+            runtime.extensionStorage = { smalrubotS1: { version: 1, mode: 'studuino', ports: { A3: 'led' } } };
+            const blocks = new SmalrubotS1Blocks(runtime);
+            connectWithRecordingWriter(blocks);
+            blocks.clearCommandLog();
+            blocks.studuinoLed({ PORT: 'A3', STATE: 'on' });
+            st.same(
+                blocks.getCommandLog().map(({ board, kind, port, value }) => ({ board, kind, port, value })),
+                [{ board: 'practice', kind: 'led', port: 'A3', value: 'on' }],
+            );
+            st.end();
+        },
+    );
+
     t.test('part blocks: the servo of the arm follows the angle the normal blocks sent', (st) => {
         const blocks = new SmalrubotS1Blocks(createRecordingRuntime());
         const written = connectWithRecordingWriter(blocks);
@@ -837,6 +887,52 @@ test('Smalrubot S1 Blocks', (t) => {
                 st.ok(
                     runtime.events.some(([event]) => event === PRACTICE_EVENT),
                     'the state is sent',
+                );
+                st.end();
+            });
+    });
+
+    t.test('loading a project (a new one) puts the motor speeds back to 50%, the green flag does not', (st) => {
+        const runtime = createRecordingRuntime();
+        const handlers = {};
+        runtime.on = (event, handler) => {
+            (handlers[event] = handlers[event] || []).push(handler);
+        };
+        const blocks = new SmalrubotS1Blocks(runtime);
+        const fire = (event) => (handlers[event] || []).forEach((handler) => handler());
+        // Make the real board too: it keeps its own speeds (#3183).
+        const smalrubot = blocks.smalrubot;
+        blocks.setMotorSpeed({ POSITION: 'left', SPEED: 100 });
+        blocks.setMotorSpeed({ POSITION: 'right', SPEED: 10 });
+        return blocks.practiceBoard
+            .action('forward')
+            .then(() => {
+                fire('PROJECT_START');
+                st.same(blocks.practiceBoard.dcMotorPowerRatios, { left: 100, right: 10 }, 'flag');
+                st.same(smalrubot.dcMotorPowerRatios, { left: 100, right: 10 }, 'flag (real board)');
+                return blocks.practiceBoard.stopAll();
+            })
+            .then(() => {
+                runtime.events.length = 0;
+                fire('PROJECT_LOADED');
+                st.same(blocks.practiceBoard.dcMotorPowerRatios, { left: 50, right: 50 });
+                st.same(smalrubot.dcMotorPowerRatios, { left: 50, right: 50 }, 'the real board too');
+                st.same(
+                    Object.values(blocks.getPracticeBoardState().motors).map((motor) => motor.speed),
+                    [50, 50],
+                    'the panel shows the first speed',
+                );
+                st.ok(
+                    runtime.events.some(([event]) => event === PRACTICE_EVENT),
+                    'the state is sent',
+                );
+                return blocks.practiceBoard.action('forward');
+            })
+            .then(() => {
+                st.same(
+                    Object.values(blocks.getPracticeBoardState().motors).map((motor) => motor.speed),
+                    [50, 50],
+                    'forward turns at the first speed',
                 );
                 st.end();
             });

@@ -824,12 +824,15 @@ test('#3500: POST /stop は止めた印を残してセッションを消し、ru
         const none = await httpRequestJson(port, 'POST', '/stop?issue=1');
         assert.strictEqual(none.status, 404);
         assert.equal(state.stopRequests.has(1), false);
-        // 割り込みの resolve-conflict には印を付けない（読む run が無く、残り続けるため）
+        // 割り込みの resolve-conflict には dispatch の印を付けない（読む run が無く、残り続けるため）。
+        // かわりに resolve-conflict の印（state.conflictStops）を付け、runConflictResolver が読む（#3506）
         state.running.set(5, { phase: 'resolve-conflict', session: 'autopilot-resolve-conflict-5' });
         const rc = await httpRequestJson(port, 'POST', '/stop?issue=5');
         assert.strictEqual(rc.status, 200);
         assert.deepStrictEqual(killed, ['autopilot-implement-3470', 'autopilot-resolve-conflict-5']);
         assert.equal(state.stopRequests.has(5), false);
+        assert.ok(state.conflictStops.has(5));
+        assert.equal(state.conflictStops.has(3470), false);
     } finally {
         server.close();
         runner.configureRunner({}, () => {}, { createTerminal: () => require('../src/terminal').createTmuxBackend() });

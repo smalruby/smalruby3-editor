@@ -37,7 +37,8 @@
                             "kind": "script",
                             "audience": "teacher"
                         }
-                    ]
+                    ],
+                    "contentVersion": "1.0.0"
                 }
             ]
         },
@@ -82,7 +83,8 @@
                             "kind": "worksheet",
                             "audience": "teacher"
                         }
-                    ]
+                    ],
+                    "contentVersion": "1.0.0"
                 },
                 {
                     "id": "chat-input-output",
@@ -101,7 +103,8 @@
                             "kind": "worksheet",
                             "audience": "teacher"
                         }
-                    ]
+                    ],
+                    "contentVersion": "1.0.0"
                 },
                 {
                     "id": "chat-message",
@@ -120,7 +123,8 @@
                             "kind": "worksheet",
                             "audience": "teacher"
                         }
-                    ]
+                    ],
+                    "contentVersion": "1.0.0"
                 },
                 {
                     "id": "chat-mesh",
@@ -139,7 +143,8 @@
                             "kind": "worksheet",
                             "audience": "teacher"
                         }
-                    ]
+                    ],
+                    "contentVersion": "1.0.0"
                 },
                 {
                     "id": "chat-find-problems",
@@ -158,7 +163,8 @@
                             "kind": "worksheet",
                             "audience": "teacher"
                         }
-                    ]
+                    ],
+                    "contentVersion": "1.0.0"
                 },
                 {
                     "id": "chat-design",
@@ -177,7 +183,8 @@
                             "kind": "worksheet",
                             "audience": "teacher"
                         }
-                    ]
+                    ],
+                    "contentVersion": "1.0.0"
                 },
                 {
                     "id": "chat-build-debug",
@@ -196,7 +203,8 @@
                             "kind": "worksheet",
                             "audience": "teacher"
                         }
-                    ]
+                    ],
+                    "contentVersion": "1.0.0"
                 },
                 {
                     "id": "chat-evaluate-improve",
@@ -215,7 +223,8 @@
                             "kind": "worksheet",
                             "audience": "teacher"
                         }
-                    ]
+                    ],
+                    "contentVersion": "1.0.0"
                 }
             ]
         },
@@ -260,7 +269,8 @@
                             "kind": "worksheet",
                             "audience": "teacher"
                         }
-                    ]
+                    ],
+                    "contentVersion": "1.0.0"
                 },
                 {
                     "id": "sensor-control-sensor-led",
@@ -279,7 +289,8 @@
                             "kind": "worksheet",
                             "audience": "teacher"
                         }
-                    ]
+                    ],
+                    "contentVersion": "1.0.0"
                 },
                 {
                     "id": "sensor-control-auto-light",
@@ -298,7 +309,8 @@
                             "kind": "worksheet",
                             "audience": "teacher"
                         }
-                    ]
+                    ],
+                    "contentVersion": "1.0.0"
                 },
                 {
                     "id": "sensor-control-motor",
@@ -317,7 +329,8 @@
                             "kind": "worksheet",
                             "audience": "teacher"
                         }
-                    ]
+                    ],
+                    "contentVersion": "1.0.0"
                 },
                 {
                     "id": "sensor-control-iot",
@@ -336,7 +349,8 @@
                             "kind": "worksheet",
                             "audience": "teacher"
                         }
-                    ]
+                    ],
+                    "contentVersion": "1.0.0"
                 },
                 {
                     "id": "sensor-control-problem-solving",
@@ -355,7 +369,8 @@
                             "kind": "worksheet",
                             "audience": "teacher"
                         }
-                    ]
+                    ],
+                    "contentVersion": "1.0.0"
                 }
             ]
         }
