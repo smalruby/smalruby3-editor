@@ -571,13 +571,17 @@ const ClassroomTeacherModal = ({ visible = true }) => {
     };
     boardRowMemory.hidden = !visible;
     screenMemory.hidden = !visible;
-    // The screen hidden is left while hidden (the login expired): forget what it kept, so it
-    // does not come back the next time that screen opens (#3258).
-    const keptWhere = [
-        phase,
-        (teacher.selectedGroup && teacher.selectedGroup.groupId) || '',
-        (teacher.selectedClassroom && teacher.selectedClassroom.classroomId) || '',
-    ].join('|');
+    // The screen hidden is left while hidden (logged out, another class): forget what it
+    // kept, so it does not come back the next time that screen opens (#3258). While the
+    // login expired, nothing is decided: the same teacher logging in again comes back to
+    // the screen with everything kept, another teacher starts elsewhere (#1990).
+    const keptWhere = sessionResumeRef.current
+        ? null
+        : [
+              phase,
+              (teacher.selectedGroup && teacher.selectedGroup.groupId) || '',
+              (teacher.selectedClassroom && teacher.selectedClassroom.classroomId) || '',
+          ].join('|');
     useForgetIfMovedWhileHidden(visible, keptWhere, () => {
         screenMemory.stores.clear();
         boardRowMemory.rows = null;

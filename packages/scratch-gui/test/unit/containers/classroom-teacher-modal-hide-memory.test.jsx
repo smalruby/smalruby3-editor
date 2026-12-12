@@ -101,7 +101,7 @@ describe('ClassroomTeacherModal — the kept screens after a hide (#3258)', () =
         expect(boardRowMemory.rows).not.toBeNull();
     });
 
-    test('the screen changed while hidden (the login expired): what was kept is forgotten', () => {
+    test('the screen changed while hidden (logged out): what was kept is forgotten', () => {
         const { setVisible } = renderModal();
         act(() => mockSetPhase('teacher-dashboard'));
         const { screenMemory, boardRowMemory } = keepBoardOfA();
@@ -122,5 +122,46 @@ describe('ClassroomTeacherModal — the kept screens after a hide (#3258)', () =
         mockTeacher = { ...mockTeacher, selectedGroup: { groupId: 'gB', name: 'B' } };
         setVisible(true);
         expect(screenMemory.stores.has('board:gA')).toBe(false);
+    });
+
+    // A login that looks like Google's: the container tells teachers apart by its email.
+    const tokenFor = (email) => `h.${btoa(JSON.stringify({ email }))}.s`;
+
+    // The login expired while hidden; shown again, the login screen comes up (#1990).
+    const expireWhileHidden = () => {
+        mockTeacher = { ...makeTeacher(), idToken: tokenFor('a@example.com') };
+        const { setVisible } = renderModal();
+        act(() => mockSetPhase('teacher-dashboard'));
+        const kept = { ...keepBoardOfA(), setVisible };
+        setVisible(false);
+        mockTeacher = { ...mockTeacher, idToken: null };
+        setVisible(false);
+        setVisible(true);
+        // Nothing is decided on the login screen: the same teacher may come back.
+        expect(kept.screenMemory.stores.has('board:gA')).toBe(true);
+        return kept;
+    };
+
+    // Logging in moves to the class list first; the login effect then decides (#1990).
+    const logInAs = (email) => {
+        mockTeacher = { ...mockTeacher, idToken: tokenFor(email) };
+        act(() => mockSetPhase('teacher-class-list'));
+    };
+
+    test('the login expired while hidden and the same teacher logs in again: what was kept comes back', () => {
+        const { screenMemory, boardRowMemory } = expireWhileHidden();
+        logInAs('a@example.com');
+        expect(screenMemory.stores.get('board:gA').get('name')).toBe('ねこ');
+        expect(boardRowMemory.rows).not.toBeNull();
+    });
+
+    test('the login expired while hidden and another teacher logs in: what was kept is forgotten', () => {
+        const { screenMemory, boardRowMemory, setVisible } = expireWhileHidden();
+        logInAs('b@example.com');
+        // The reset for another teacher re-renders (its setters are mocks here): the decision
+        // is made at that render, before any screen could read what was kept.
+        setVisible(true);
+        expect(screenMemory.stores.size).toBe(0);
+        expect(boardRowMemory.rows).toBeNull();
     });
 });

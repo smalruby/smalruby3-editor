@@ -202,4 +202,25 @@ describe('useForgetIfMovedWhileHidden (#3258)', () => {
         rerender({ visible: true, where: 'class-list|' });
         expect(forget).toHaveBeenCalledTimes(1);
     });
+
+    test('waits on a place not decided yet (the login expired) and decides at the next place', () => {
+        const { forget, rerender } = run({ visible: true, where: 'board|g1' });
+        rerender({ visible: false, where: 'board|g1' });
+        rerender({ visible: false, where: null });
+        rerender({ visible: true, where: null });
+        rerender({ visible: false, where: null });
+        rerender({ visible: true, where: null });
+        expect(forget).not.toHaveBeenCalled();
+        // The same teacher logged in again: back on the screen it was hidden on.
+        rerender({ visible: true, where: 'board|g1' });
+        expect(forget).not.toHaveBeenCalled();
+    });
+
+    test('forgets when the place decided after a wait is another one (another teacher)', () => {
+        const { forget, rerender } = run({ visible: true, where: 'board|g1' });
+        rerender({ visible: false, where: 'board|g1' });
+        rerender({ visible: true, where: null });
+        rerender({ visible: true, where: 'class-list||' });
+        expect(forget).toHaveBeenCalledTimes(1);
+    });
 });
