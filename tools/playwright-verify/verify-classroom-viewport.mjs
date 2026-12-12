@@ -1357,7 +1357,7 @@ const measureClassAssignments = (page) =>
             );
             // 移る先 (c2) では出席番号 07 が使用中
             await p.route('**/classrooms/c1/switch', (r) =>
-                r.fulfill({ status: 409, json: { error: 'Seat is taken', seatNumber: 7 } }),
+                r.fulfill({ status: 409, json: { error: 'Seat 7 is already taken', reason: 'seat-taken', seatNumber: 7 } }),
             );
             await p.route('**/classrooms/c1/switch/kick-request', (r) => r.fulfill({ json: { requestId: 'sk1' } }));
             await p.route('**/classrooms/c1/switch/kick-request/**', (r) => r.fulfill({ json: { seatFree: false, requestActive: true } }));
