@@ -11,7 +11,14 @@ const test = require('tap').test;
 const VirtualMachine = require('../../src/virtual-machine');
 const Blocks = require('../../src/engine/blocks');
 const Sprite = require('../../src/sprites/sprite');
-const { rubyKindOf, checkJoin, checkArithmetic } = require('../../src/extensions/koshien/ruby-type-check.js');
+const {
+    rubyKindOf,
+    checkJoin,
+    checkArithmetic,
+    checkCompare,
+    isNilListItem,
+    CHECKED_OPERATORS,
+} = require('../../src/extensions/koshien/ruby-type-check.js');
 
 // --- the type a value has in the generated Ruby ---
 
@@ -82,7 +89,6 @@ test('checkJoin: what Ruby runs is not stopped', (t) => {
     // `x.to_s` is made into "join (x) ()" with a marker: never stop it.
     t.equal(checkJoin({ STRING1: 3, STRING2: '' }), null, 'x.to_s');
     t.equal(checkJoin({ STRING1: '', STRING2: 3 }), null, 'blank text');
-    t.equal(checkJoin({ STRING1: 'x:', STRING2: null }), null, 'nil is left to its own check');
     // A variable set to 3 is 3 in Ruby: `@x + koshien.player_x` is an addition.
     t.equal(checkJoin({ STRING1: '3', STRING2: 5 }), null, 'a variable holding "3"');
     t.end();
@@ -132,8 +138,71 @@ test('checkArithmetic: text * number repeats the text in Ruby (not stopped)', (t
 
 test('checkArithmetic: unknown values are never stopped', (t) => {
     t.equal(checkArithmetic('+', { NUM1: '', NUM2: 'abc' }), null);
-    t.equal(checkArithmetic('-', { NUM1: null, NUM2: 1 }), null);
     t.equal(checkArithmetic('/', { NUM1: 'abc', NUM2: true }), null);
+    t.end();
+});
+
+// --- nil: a position not seen yet (koshien.other_player / enemy and their x / y) ---
+
+test('checkJoin: text and nil stop (TypeError)', (t) => {
+    const message = checkJoin({ STRING1: '相手は ', STRING2: null });
+    t.ok(message, 'stopped');
+    t.match(message, /つなぐ/);
+    t.match(message, /"相手は "/);
+    t.match(message, /nil/);
+    t.match(message, /まだ見ていない/);
+    t.match(message, /TypeError/);
+    t.end();
+});
+
+test('checkJoin: a number or text that looks like a number and nil stop (TypeError)', (t) => {
+    t.match(checkJoin({ STRING1: 3, STRING2: null }), /TypeError/);
+    t.match(checkJoin({ STRING1: '3', STRING2: null }), /TypeError/);
+    t.end();
+});
+
+test('checkJoin: nil on the left stops (NoMethodError)', (t) => {
+    t.match(checkJoin({ STRING1: null, STRING2: ' です' }), /NoMethodError/);
+    t.match(checkJoin({ STRING1: null, STRING2: 3 }), /NoMethodError/);
+    t.match(checkJoin({ STRING1: null, STRING2: null }), /NoMethodError/);
+    t.match(checkJoin({ STRING1: true, STRING2: null }), /NoMethodError/);
+    t.end();
+});
+
+test('checkJoin: nil with a blank side is not stopped (nil.to_s is "")', (t) => {
+    t.equal(checkJoin({ STRING1: null, STRING2: '' }), null);
+    t.equal(checkJoin({ STRING1: '', STRING2: null }), null);
+    t.end();
+});
+
+test('checkArithmetic: nil on the left stops (NoMethodError)', (t) => {
+    t.match(checkArithmetic('+', { NUM1: null, NUM2: 1 }), /NoMethodError/);
+    t.match(checkArithmetic('-', { NUM1: null, NUM2: 1 }), /NoMethodError/);
+    t.match(checkArithmetic('*', { NUM1: null, NUM2: '2' }), /NoMethodError/);
+    t.match(checkArithmetic('/', { NUM1: null, NUM2: null }), /NoMethodError/);
+    t.match(checkArithmetic('+', { NUM1: null, NUM2: '' }), /nil/);
+    t.end();
+});
+
+test('checkArithmetic: a number with nil on the right stops (TypeError)', (t) => {
+    const message = checkArithmetic('+', { NUM1: 1, NUM2: null });
+    t.match(message, /＋/);
+    t.match(message, /nil/);
+    t.match(message, /まだ見ていない/);
+    t.match(message, /TypeError/);
+    t.match(checkArithmetic('-', { NUM1: '3', NUM2: null }), /TypeError/);
+    t.end();
+});
+
+test('checkArithmetic: text with nil on the right stops', (t) => {
+    t.match(checkArithmetic('+', { NUM1: 'abc', NUM2: null }), /TypeError/);
+    t.match(checkArithmetic('*', { NUM1: 'abc', NUM2: null }), /TypeError/);
+    t.match(checkArithmetic('-', { NUM1: 'abc', NUM2: null }), /NoMethodError/);
+    t.match(checkArithmetic('/', { NUM1: 'abc', NUM2: null }), /NoMethodError/);
+    t.match(checkArithmetic('+', { NUM1: true, NUM2: null }), /NoMethodError/);
+    // A blank number field is 0 (TypeError), a blank variable "" (TypeError or
+    // NoMethodError): Ruby stops either way.
+    t.ok(checkArithmetic('-', { NUM1: '', NUM2: null }), 'a blank value and nil');
     t.end();
 });
 
@@ -232,6 +301,39 @@ const joinTextAndPlayerX = (b, parent) => {
         inputs: {
             STRING1: { name: 'STRING1', block: 'shS1', shadow: 'shS1' },
             STRING2: { name: 'STRING2', block: 'px', shadow: 'shS2' },
+        },
+        fields: {},
+        next: null,
+        parent,
+        shadow: false,
+        topLevel: false,
+    });
+    return 'join';
+};
+
+// join ("相手は ") (other player's position): not seen yet at the start.
+const joinTextAndOtherPlayer = (b, parent) => {
+    b.createBlock(textShadow('shS1', '相手は ', 'join'));
+    b.createBlock(textShadow('shS2', '', 'join'));
+    b.createBlock({
+        id: 'op',
+        opcode: 'koshien_targetCoordinate',
+        inputs: {},
+        fields: {
+            TARGET: { name: 'TARGET', value: 'other_player' },
+            COORDINATE: { name: 'COORDINATE', value: 'position' },
+        },
+        next: null,
+        parent: 'join',
+        shadow: false,
+        topLevel: false,
+    });
+    b.createBlock({
+        id: 'join',
+        opcode: 'operator_join',
+        inputs: {
+            STRING1: { name: 'STRING1', block: 'shS1', shadow: 'shS1' },
+            STRING2: { name: 'STRING2', block: 'op', shadow: 'shS2' },
         },
         fields: {},
         next: null,
@@ -342,6 +444,25 @@ test('practice game: a number field holding "5" is a number (not stopped)', asyn
     t.end();
 });
 
+test('practice game: join (text) (other player not seen yet) stops the AI', async (t) => {
+    const vm = await makeVm();
+    buildAiTarget(vm, joinTextAndOtherPlayer, { opcode: 'koshien_setMessage' });
+
+    vm.runtime.greenFlag();
+    t.equal(await drainThreads(vm), 0, 'every thread stopped');
+
+    const journal = journalOf(vm);
+    const errors = journal.filter((e) => e.kind === 'error');
+    t.equal(errors.length, 1, 'one error in the journal');
+    t.match(errors[0].text, /nil/);
+    t.match(errors[0].text, /TypeError/);
+    t.notOk(
+        journal.some((e) => e.kind === 'action' && /メッセージ/.test(e.text)),
+        'the message "相手は null" was not sent',
+    );
+    t.end();
+});
+
 test('outside the practice game, join and + behave as Scratch', async (t) => {
     const vm = await makeVm();
     const prims = vm.runtime._primitives;
@@ -382,5 +503,422 @@ test('green flag after a stop starts a clean game', async (t) => {
     vm.runtime.greenFlag();
     const first = journalOf(vm)[0];
     t.match(first.text, /ゲーム開始/, 'a new game started from a clean journal');
+    t.end();
+});
+
+// --- map values (#6) and list items out of range (#11) ---
+
+test('checkArithmetic: an item letter of the map + a number stops (TypeError)', (t) => {
+    // koshien.map("3:4") gives "a" (tea) etc.: `"a" + 1` is a TypeError.
+    t.match(checkArithmetic('+', { NUM1: 'a', NUM2: 1 }), /TypeError/);
+    t.match(checkArithmetic('-', { NUM1: 'D', NUM2: 1 }), /NoMethodError/);
+    t.end();
+});
+
+test('rubyKindOf: in a slot of "<" ">", text that looks like a number is a number', (t) => {
+    // The generator writes a compared value with nosToCode: "5" is 5.
+    t.equal(rubyKindOf('5', 'compare'), 'number');
+    t.equal(rubyKindOf(5, 'compare'), 'number');
+    t.equal(rubyKindOf('a', 'compare'), 'string');
+    t.equal(rubyKindOf('3:4', 'compare'), 'string');
+    // A blank value is left alone.
+    t.equal(rubyKindOf('', 'compare'), 'unknown');
+    t.equal(rubyKindOf(' ', 'compare'), 'unknown');
+    t.equal(rubyKindOf(null, 'compare'), 'unknown');
+    t.end();
+});
+
+test('checkCompare: text and a number stop (ArgumentError)', (t) => {
+    const lt = checkCompare('<', { OPERAND1: 'a', OPERAND2: 5 });
+    t.match(lt, /＜/);
+    t.match(lt, /"a"/);
+    t.match(lt, /ArgumentError/);
+    t.match(checkCompare('>', { OPERAND1: 3, OPERAND2: '3:4' }), /ArgumentError/);
+    t.match(checkCompare('>', { OPERAND1: 'b', OPERAND2: '5' }), /＞/);
+    t.end();
+});
+
+test('checkCompare: what Ruby runs is not stopped', (t) => {
+    // A terrain value of the map is a number: compared with a number, fine.
+    t.equal(checkCompare('<', { OPERAND1: 3, OPERAND2: 5 }), null);
+    t.equal(checkCompare('<', { OPERAND1: '3', OPERAND2: 5 }), null);
+    // String with String compares in Ruby.
+    t.equal(checkCompare('>', { OPERAND1: 'b', OPERAND2: 'a' }), null);
+    // Blank values are never stopped.
+    t.equal(checkCompare('<', { OPERAND1: '', OPERAND2: 5 }), null);
+    t.equal(checkCompare('<', { OPERAND1: 'a', OPERAND2: '' }), null);
+    t.end();
+});
+
+test('only join, + - * / and < > are checked ("=" runs in Ruby)', (t) => {
+    // `"a" == 5` is false in Ruby, not an error.
+    t.same(CHECKED_OPERATORS.map((o) => o.opcode).sort(), [
+        'operator_add',
+        'operator_divide',
+        'operator_gt',
+        'operator_join',
+        'operator_lt',
+        'operator_multiply',
+        'operator_subtract',
+    ]);
+    t.end();
+});
+
+test('isNilListItem: an item past the end is nil in Ruby', (t) => {
+    t.equal(isNilListItem(4, 3), true);
+    t.equal(isNilListItem('10', 3), true);
+    t.equal(isNilListItem(4.2, 3), true);
+    // Any number on an empty list.
+    t.equal(isNilListItem(1, 0), true);
+    t.equal(isNilListItem(0, 0), true);
+    t.end();
+});
+
+test('isNilListItem: items in range, and indexes Ruby reads otherwise, are not nil', (t) => {
+    t.equal(isNilListItem(1, 3), false);
+    t.equal(isNilListItem(3, 3), false);
+    t.equal(isNilListItem(3.5, 3), false);
+    // (0) is `list[0]` or `list[x - 1]` = `list[-1]` in Ruby: an item.
+    t.equal(isNilListItem(0, 3), false);
+    t.equal(isNilListItem(-1, 3), false);
+    // "last" / "random" / text: left alone.
+    t.equal(isNilListItem('last', 3), false);
+    t.equal(isNilListItem('random', 0), false);
+    t.equal(isNilListItem('', 0), false);
+    t.end();
+});
+
+const NIL = (...names) => new Set(names);
+
+test('checkArithmetic: nil (an item out of range) in a calculation stops', (t) => {
+    // `nil + 1`: nil has no "+".
+    const left = checkArithmetic('+', { NUM1: '', NUM2: 1 }, NIL('NUM1'));
+    t.match(left, /リストの範囲の外/);
+    t.match(left, /nil/);
+    t.match(left, /NoMethodError/);
+    // `1 + nil`: nil can't be coerced into Integer.
+    t.match(checkArithmetic('+', { NUM1: 1, NUM2: '' }, NIL('NUM2')), /TypeError/);
+    t.match(checkArithmetic('*', { NUM1: '', NUM2: '' }, NIL('NUM2')), /TypeError|NoMethodError/);
+    // `"abc" - nil`: String has no "-".
+    t.match(checkArithmetic('-', { NUM1: 'abc', NUM2: '' }, NIL('NUM2')), /NoMethodError/);
+    t.end();
+});
+
+test('checkJoin: nil (an item out of range) joined to text stops', (t) => {
+    t.match(checkJoin({ STRING1: 'x:', STRING2: '' }, NIL('STRING2')), /TypeError/);
+    t.match(checkJoin({ STRING1: '', STRING2: ':' }, NIL('STRING1')), /NoMethodError/);
+    // `x.to_s` is "join (x) ()": nil.to_s is "", fine.
+    t.equal(checkJoin({ STRING1: '', STRING2: '' }, NIL('STRING1')), null);
+    t.end();
+});
+
+test('checkCompare: nil (an item out of range) compared stops', (t) => {
+    t.match(checkCompare('<', { OPERAND1: '', OPERAND2: 5 }, NIL('OPERAND1')), /NoMethodError/);
+    t.match(checkCompare('>', { OPERAND1: 5, OPERAND2: '' }, NIL('OPERAND2')), /ArgumentError/);
+    t.end();
+});
+
+test('an empty item in range is not nil (not stopped)', (t) => {
+    // Without the mark, a blank value is left alone as before.
+    t.equal(checkArithmetic('+', { NUM1: '', NUM2: 1 }), null);
+    t.equal(checkJoin({ STRING1: 'x:', STRING2: '' }), null);
+    t.end();
+});
+
+// --- on a real Runtime: map values and list items ---
+
+// (object VALUE) OP (NUM)
+const compareObject = (opcode, object, number) => (b, parent) => {
+    b.createBlock({
+        id: 'obj',
+        opcode: 'koshien_object',
+        inputs: {},
+        fields: { OBJECT: { name: 'OBJECT', value: object } },
+        next: null,
+        parent: 'cmp',
+        shadow: false,
+        topLevel: false,
+    });
+    b.createBlock(textShadow('shO1', '', 'cmp'));
+    b.createBlock(textShadow('shO2', number, 'cmp'));
+    b.createBlock({
+        id: 'cmp',
+        opcode,
+        inputs: {
+            OPERAND1: { name: 'OPERAND1', block: 'obj', shadow: 'shO1' },
+            OPERAND2: { name: 'OPERAND2', block: 'shO2', shadow: 'shO2' },
+        },
+        fields: {},
+        next: null,
+        parent,
+        shadow: false,
+        topLevel: false,
+    });
+    return 'cmp';
+};
+
+// (item (INDEX) of [list]) + (1), with the list holding `items`.
+const LIST_ID = 'listId';
+const addListItem = (index) => (b, parent) => {
+    b.createBlock(numberShadow('shIdx', index, 'item'));
+    b.createBlock({
+        id: 'item',
+        opcode: 'data_itemoflist',
+        inputs: { INDEX: { name: 'INDEX', block: 'shIdx', shadow: 'shIdx' } },
+        fields: { LIST: { name: 'LIST', id: LIST_ID, value: 'items', variableType: 'list' } },
+        next: null,
+        parent: 'add',
+        shadow: false,
+        topLevel: false,
+    });
+    b.createBlock(numberShadow('shA1', '', 'add'));
+    b.createBlock(numberShadow('shA2', '1', 'add'));
+    b.createBlock({
+        id: 'add',
+        opcode: 'operator_add',
+        inputs: {
+            NUM1: { name: 'NUM1', block: 'item', shadow: 'shA1' },
+            NUM2: { name: 'NUM2', block: 'shA2', shadow: 'shA2' },
+        },
+        fields: {},
+        next: null,
+        parent,
+        shadow: false,
+        topLevel: false,
+    });
+    return 'add';
+};
+
+const withList = (target, items) => {
+    target.createVariable(LIST_ID, 'items', 'list');
+    target.lookupOrCreateList(LIST_ID, 'items').value = items;
+};
+
+test('practice game: (item letter) < 5 stops the AI (ArgumentError)', async (t) => {
+    const vm = await makeVm();
+    buildAiTarget(vm, compareObject('operator_lt', 'tea', '5'));
+
+    vm.runtime.greenFlag();
+    t.equal(await drainThreads(vm), 0, 'every thread stopped');
+
+    const errors = journalOf(vm).filter((e) => e.kind === 'error');
+    t.equal(errors.length, 1, 'one error in the journal');
+    t.match(errors[0].text, /ArgumentError/);
+    t.equal(vm.runtime.koshienMockState.game.turn, 1, 'the turn did not advance');
+    t.end();
+});
+
+test('practice game: (terrain number) > 2 is not stopped', async (t) => {
+    const vm = await makeVm();
+    buildAiTarget(vm, compareObject('operator_gt', 'wall', '2'));
+
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+
+    t.same(
+        journalOf(vm).filter((e) => e.kind === 'error'),
+        [],
+        'no error',
+    );
+    t.equal(vm.runtime.koshienMockState.game.turn, 2, 'the turn went on');
+    t.end();
+});
+
+test('practice game: (item past the end of the list) + 1 stops the AI (NoMethodError)', async (t) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, addListItem('3'));
+    withList(target, [5, 6]);
+
+    vm.runtime.greenFlag();
+    t.equal(await drainThreads(vm), 0, 'every thread stopped');
+
+    const errors = journalOf(vm).filter((e) => e.kind === 'error');
+    t.equal(errors.length, 1, 'one error in the journal');
+    t.match(errors[0].text, /リストの範囲の外/);
+    t.match(errors[0].text, /NoMethodError/);
+    t.end();
+});
+
+test('practice game: (item in range) + 1 and an empty item in range are not stopped', async (t) => {
+    for (const items of [
+        [5, 6],
+        ['', 6],
+    ]) {
+        const vm = await makeVm();
+        const target = buildAiTarget(vm, addListItem('1'));
+        withList(target, items);
+
+        vm.runtime.greenFlag();
+        await drainThreads(vm);
+
+        t.same(
+            journalOf(vm).filter((e) => e.kind === 'error'),
+            [],
+            `no error with ${JSON.stringify(items)}`,
+        );
+        t.equal(vm.runtime.koshienMockState.game.turn, 2, 'the turn went on');
+    }
+    t.end();
+});
+
+test('outside the practice game, an item past the end is "" as in Scratch', async (t) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, addListItem('3'));
+    withList(target, [5, 6]);
+    const prims = vm.runtime._primitives;
+    const util = { target, thread: null };
+
+    t.equal(prims.data_itemoflist({ LIST: { id: LIST_ID, name: 'items' }, INDEX: 3 }, util), '');
+    t.equal(prims.data_itemoflist({ LIST: { id: LIST_ID, name: 'items' }, INDEX: 1 }, util), 5);
+    t.same(journalOf(vm), [], 'nothing journaled');
+    t.end();
+});
+
+test('practice game: once the list is long enough, the same block is not stopped any more', async (t) => {
+    // The mark is kept on the block's arguments, which the runtime reuses:
+    // reading an item in range must take the mark off again.
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, addListItem('3'));
+    withList(target, [5, 6]);
+
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+    t.equal(journalOf(vm).filter((e) => e.kind === 'error').length, 1, 'stopped once');
+
+    target.lookupOrCreateList(LIST_ID, 'items').value = [5, 6, 7];
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+    t.same(
+        journalOf(vm).filter((e) => e.kind === 'error'),
+        [],
+        'no error in the new game',
+    );
+    t.equal(vm.runtime.koshienMockState.game.turn, 2, 'the turn went on');
+    t.end();
+});
+
+// --- comparing with nil (#3141) ---
+
+// <(position of TARGET) = ("")>, with `@ruby:nil` on the "=" block when `marked`
+// (the converter makes it from `koshien.other_player == nil`, `相手の座標() == 不定`).
+const equalsNil =
+    (target, { marked = true, right = '' } = {}) =>
+    (b, parent) => {
+        b.createBlock(textShadow('shE1', '', 'eq'));
+        b.createBlock(textShadow('shE2', right, 'eq'));
+        b.createBlock({
+            id: 'pos',
+            opcode: 'koshien_targetCoordinate',
+            inputs: {},
+            fields: {
+                TARGET: { name: 'TARGET', value: target },
+                COORDINATE: { name: 'COORDINATE', value: 'position' },
+            },
+            next: null,
+            parent: 'eq',
+            shadow: false,
+            topLevel: false,
+        });
+        b.createBlock({
+            id: 'eq',
+            opcode: 'operator_equals',
+            inputs: {
+                OPERAND1: { name: 'OPERAND1', block: 'pos', shadow: 'shE1' },
+                OPERAND2: { name: 'OPERAND2', block: 'shE2', shadow: 'shE2' },
+            },
+            fields: {},
+            next: null,
+            parent,
+            shadow: false,
+            topLevel: false,
+            comment: marked ? 'cEq' : undefined,
+        });
+        return 'eq';
+    };
+
+const runMessageOf = async (makeValue, { marked = true } = {}) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, makeValue, { opcode: 'koshien_setMessage' });
+    if (marked) {
+        target.createComment('cEq', 'eq', '@ruby:nil', 0, 0, 200, 200, false);
+    }
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+    const message = journalOf(vm).find((e) => e.kind === 'action' && /メッセージ/.test(e.text));
+    return message && message.text;
+};
+
+test('practice game: (other player) = () with @ruby:nil is true while it is not seen yet', async (t) => {
+    t.equal(await runMessageOf(equalsNil('other_player')), 'メッセージ「true」', 'nil == nil');
+    t.end();
+});
+
+test('practice game: (player) = () with @ruby:nil is false (a position is not nil)', async (t) => {
+    t.equal(await runMessageOf(equalsNil('player')), 'メッセージ「false」', '"0:0" == nil');
+    t.end();
+});
+
+test('practice game: (other player) = () without the marker is "" as in Scratch (nil == "" is false)', async (t) => {
+    t.equal(
+        await runMessageOf(equalsNil('other_player', { marked: false }), { marked: false }),
+        'メッセージ「false」',
+    );
+    t.end();
+});
+
+test('practice game: the marker is not used when the right side is not empty', async (t) => {
+    t.equal(await runMessageOf(equalsNil('player', { right: 'x' })), 'メッセージ「false」');
+    t.end();
+});
+
+// Run operator_equals the way execute() does for the "=" block `eq` of a
+// script whose top is `hat`, on the given target.
+const runEquals = (vm, target, args) => {
+    const thread = {
+        blockContainer: { _cache: { _executeCached: { hat: { _ops: [{ id: 'eq', _argValues: args }] } } } },
+        peekStack: () => 'hat',
+    };
+    return vm.runtime._primitives.operator_equals(args, { target, thread });
+};
+
+test('practice game: a clone reads @ruby:nil from the comment of its original', async (t) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, equalsNil('other_player'), { opcode: 'koshien_setMessage' });
+    target.createComment('cEq', 'eq', '@ruby:nil', 0, 0, 200, 200, false);
+    const clone = target.makeClone();
+    t.ok(clone, 'a clone was made');
+    t.same(clone.comments, {}, 'the clone has no comments of its own');
+    t.equal(runEquals(vm, clone, { OPERAND1: null, OPERAND2: '' }), true, 'nil == nil in the clone');
+    t.end();
+});
+
+test('practice game: @ruby:nil after the comment of the user is read', async (t) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, equalsNil('other_player'), { opcode: 'koshien_setMessage' });
+    target.createComment('cEq', 'eq', 'メモ @ruby:nil\n@ruby:operator:!=:1 @ruby:nil', 0, 0, 200, 200, false);
+    t.equal(runEquals(vm, target, { OPERAND1: null, OPERAND2: '' }), true, 'the marker line is read');
+    t.end();
+});
+
+test('practice game: @ruby:nil inside the text of the user is not a marker', async (t) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, equalsNil('other_player'), { opcode: 'koshien_setMessage' });
+    target.createComment('cEq', 'eq', 'メモ @ruby:nil', 0, 0, 200, 200, false);
+    t.equal(runEquals(vm, target, { OPERAND1: null, OPERAND2: '' }), false, 'the Scratch "=" (null is not "")');
+    t.end();
+});
+
+test('practice game: a comment changed after the "=" ran is read again (#3141)', async (t) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, equalsNil('other_player'), { opcode: 'koshien_setMessage' });
+    target.createComment('cEq', 'eq', '@ruby:nil', 0, 0, 200, 200, false);
+    // The same arguments object, as execute() reuses it until the blocks change.
+    const args = { OPERAND1: null, OPERAND2: '' };
+    t.equal(runEquals(vm, target, args), true, 'with the marker: nil == nil');
+    // Changing or deleting a comment does not reset the execute cache.
+    target.comments.cEq.text = 'メモ';
+    t.equal(runEquals(vm, target, args), false, 'without the marker: the Scratch "=" (null is not "")');
+    target.comments.cEq.text = '@ruby:nil';
+    t.equal(runEquals(vm, target, args), true, 'with the marker again');
     t.end();
 });

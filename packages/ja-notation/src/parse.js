@@ -9,6 +9,7 @@
 //   `かつ` / `または`, a `でない` after what it negates, 「...」 and `X を返す`.
 // The two may be mixed: a block opened with `:` ends where the indentation
 // ends, one opened without `:` ends at its closing line (or a `⎿`).
+import { NIL_WORD } from './ja-ast.js';
 import { tokenize } from './lexer.js';
 import { run } from './run.js';
 import { readSettings } from './settings.js';
@@ -575,6 +576,7 @@ class ExpressionReader {
         if (t.type === 'name' && !STOP_NAMES.has(t.text)) {
             this.pos++;
             if (t.text === '真' || t.text === '偽') return { type: 'Boolean', value: t.text === '真', ...at };
+            if (t.text === NIL_WORD) return { type: 'Nil', ...at };
             if (this.isOp('(')) {
                 this.pos++;
                 return { type: 'Call', name: t.text, args: yield this.readArguments(), ...at };

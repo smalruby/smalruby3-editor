@@ -7,7 +7,7 @@ const mapUtils = require('./map-utils');
 const { MockGame, ACT_LIMIT } = require('./mock-game');
 const { findMockMap } = require('./mock-maps');
 const { playRivalTurn } = require('./mock-rival');
-const { CHECKED_OPERATORS } = require('./ruby-type-check');
+const { CHECKED_OPERATORS, NO_NILS, isNilListItem } = require('./ruby-type-check');
 
 /**
  * Icon svg to be displayed at the left edge of each extension block, encoded as a data URI.
@@ -682,6 +682,21 @@ class MockClient extends KoshienClient {
 }
 
 /**
+ * The `@ruby:*` markers of a comment, read as the GUI reads them
+ * (scratch-gui `src/lib/ruby-markers.js`): the lines that start with
+ * `@ruby:` hold the markers, joined with `,` or spaces.
+ * @param {?string} text - the comment text.
+ * @returns {Array<string>} - the markers.
+ */
+const rubyMarkersOf = (text) =>
+    [].concat(
+        ...String(text || '')
+            .split('\n')
+            .filter((line) => line.startsWith('@ruby:'))
+            .map((line) => line.split(/,(?=@ruby:)|\s+(?=@ruby:)/)),
+    );
+
+/**
  * Scratch 3.0 blocks to make Smalruby Koshien AI.
  */
 class KoshienBlocks {
@@ -988,13 +1003,15 @@ class KoshienBlocks {
     }
 
     /**
-     * While the practice game runs, check "join" and "+ - * /" the way the
+     * While the practice game runs, check "join", "+ - * /" and "< >" the way the
      * real game runs them (as Ruby), and stop the AI where Ruby would stop.
      *
      * The operator primitives are wrapped here instead of changing the
      * upstream operators: outside the practice game the wrapper only calls
      * the original. A second instance on the same runtime re-wraps the
-     * original, so only one check runs.
+     * original, so only one check runs. ("=" with `@ruby:nil` is `a == nil`
+     * also outside the practice game: it is what the block means, see
+     * _installNilComparison.)
      */
     _installRubyTypeChecks() {
         const primitives = this.runtime && this.runtime._primitives;
@@ -1009,7 +1026,7 @@ class KoshienBlocks {
             const original = current._koshienOriginal || current;
             const checked = (args, util) => {
                 if (this._client.isPracticeRunning()) {
-                    const message = check(args);
+                    const message = check(args, this._rubyNils.get(args) || NO_NILS);
                     if (message) {
                         this._haltOnRubyError(message);
                     }
@@ -1019,6 +1036,8 @@ class KoshienBlocks {
             checked._koshienOriginal = original;
             primitives[opcode] = checked;
         });
+        this._installListItemTracking(primitives);
+        this._installNilComparison(primitives);
         // Blocks already run keep the function they looked up: forget it
         // (the sprites' scripts and the blocks clicked in the palette).
         const containers = (this.runtime.targets || []).map((target) => target.blocks);
@@ -1028,6 +1047,170 @@ class KoshienBlocks {
                 blocks.resetCache();
             }
         });
+    }
+
+    /**
+     * Mark the inputs that get an item past the end of a list.
+     *
+     * "item (n) of [list]" gives "" past the end, as an empty item does, but
+     * the real game gives nil (`list[n - 1]`), which stops at the next "join",
+     * "+ - * /" or "< >". While the practice game runs, the input of the block
+     * the item goes into is marked in this._rubyNils (keyed by that block's
+     * arguments), so its check can tell nil from "".
+     * @param {object} primitives - the runtime's block functions.
+     */
+    _installListItemTracking(primitives) {
+        // Inputs of a block (by its arguments object) holding nil in Ruby.
+        this._rubyNils = new WeakMap();
+        const current = primitives.data_itemoflist;
+        if (typeof current !== 'function') {
+            return;
+        }
+        const original = current._koshienOriginal || current;
+        const tracked = (args, util) => {
+            const value = original(args, util);
+            if (this._client.isPracticeRunning()) {
+                this._markListItem(args, util);
+            }
+            return value;
+        };
+        tracked._koshienOriginal = original;
+        primitives.data_itemoflist = tracked;
+    }
+
+    /**
+     * Run "(a) = ()" made from Ruby's `a == nil` as `a == nil` (issue #3141).
+     *
+     * There is no block for nil, so the converter makes `a == nil` an empty
+     * right side with `@ruby:nil` on the "=" block (the Japanese mode writes
+     * `相手 == 不定`). A position not seen yet is null here and nil in the real
+     * game, and Scratch's "=" tells null from "": the marked block is true when
+     * the left side is null (or an item past the end of a list), as Ruby is.
+     * Without the marker, or after the right side was changed, it is the
+     * Scratch "=". The id of the block is kept by its arguments object; the
+     * comment is read each time, because changing or deleting a comment
+     * does not reset the execute cache.
+     * @param {object} primitives - the runtime's block functions.
+     */
+    _installNilComparison(primitives) {
+        const current = primitives.operator_equals;
+        if (typeof current !== 'function') {
+            return;
+        }
+        const original = current._koshienOriginal || current;
+        const ids = new WeakMap();
+        const compared = (args, util) => {
+            if (args.OPERAND2 !== '') {
+                return original(args, util);
+            }
+            let id = ids.get(args);
+            if (typeof id === 'undefined') {
+                id = this._runningBlockId(args, util);
+                ids.set(args, id);
+            }
+            if (this._isNilComparison(id, util)) {
+                const nils = (this._rubyNils && this._rubyNils.get(args)) || NO_NILS;
+                return args.OPERAND1 === null || typeof args.OPERAND1 === 'undefined' || nils.has('OPERAND1');
+            }
+            return original(args, util);
+        };
+        compared._koshienOriginal = original;
+        primitives.operator_equals = compared;
+    }
+
+    /**
+     * Tell whether the "=" block compares with nil: `@ruby:nil` is in its
+     * comment and its right side is still the empty text the converter put
+     * there.
+     * @param {?string} id - the id of the operator_equals block.
+     * @param {object} util - the block utility.
+     * @returns {boolean} - true when it is `a == nil`.
+     */
+    _isNilComparison(id, util) {
+        const blocks = util && util.target && util.target.blocks;
+        const block = id && blocks && blocks.getBlock(id);
+        // A clone shares the blocks of its sprite but has no comments: they are on the original.
+        const sprite = util && util.target && util.target.sprite;
+        const owner = (sprite && sprite.clones && sprite.clones.find((c) => c.isOriginal)) || util.target;
+        const comment = block && block.comment && owner.comments && owner.comments[block.comment];
+        if (!comment || !rubyMarkersOf(comment.text).includes('@ruby:nil')) {
+            return false;
+        }
+        const input = block.inputs && block.inputs.OPERAND2;
+        const right = input && blocks.getBlock(input.block);
+        return !!right && right.opcode === 'text' && right.fields.TEXT.value === '';
+    }
+
+    /**
+     * Find the id of the block running with these arguments, from the
+     * thread's execute cache (the same objects execute() fills).
+     * @param {object} args - the arguments of the block.
+     * @param {object} util - the block utility.
+     * @returns {?string} - the block id, or null when it cannot be found.
+     */
+    _runningBlockId(args, util) {
+        const op = this._cachedOpOf(args, util);
+        return op && op.id ? op.id : null;
+    }
+
+    /**
+     * Find the cached op of a block by its arguments object.
+     * @param {object} args - the arguments of the block.
+     * @param {object} util - the block utility.
+     * @returns {?object} - the op, or null when it cannot be found.
+     */
+    _cachedOpOf(args, util) {
+        const thread = util && util.thread;
+        if (!thread || !thread.blockContainer || typeof thread.peekStack !== 'function') {
+            return null;
+        }
+        const cache = thread.blockContainer._cache && thread.blockContainer._cache._executeCached;
+        const cached = cache && cache[thread.peekStack()];
+        const ops = cached && cached._ops;
+        if (!Array.isArray(ops)) {
+            return null;
+        }
+        return ops.find((o) => o._argValues === args) || null;
+    }
+
+    /**
+     * Mark (or unmark) the input that "item (n) of [list]" reports to.
+     * @param {object} args - the arguments of the data_itemoflist block.
+     * @param {object} util - the block utility.
+     */
+    _markListItem(args, util) {
+        const input = this._reportedInput(args, util);
+        if (!input || !util.target || !args.LIST) {
+            return;
+        }
+        const list = util.target.lookupOrCreateList(args.LIST.id, args.LIST.name);
+        const nil = isNilListItem(args.INDEX, list.value.length);
+        let nils = this._rubyNils.get(input.parentValues);
+        if (nil) {
+            if (!nils) {
+                nils = new Set();
+                this._rubyNils.set(input.parentValues, nils);
+            }
+            nils.add(input.key);
+        } else if (nils) {
+            nils.delete(input.key);
+        }
+    }
+
+    /**
+     * Find where a reporter's value goes: the arguments object of the parent
+     * block and the input's name, from the thread's execute cache (the same
+     * objects execute() fills). null when it cannot be found.
+     * @param {object} args - the arguments of the reporter.
+     * @param {object} util - the block utility.
+     * @returns {?{parentValues: object, key: string}} - the input.
+     */
+    _reportedInput(args, util) {
+        const op = this._cachedOpOf(args, util);
+        if (!op || !op._parentValues || !op._parentKey) {
+            return null;
+        }
+        return { parentValues: op._parentValues, key: op._parentKey };
     }
 
     /**

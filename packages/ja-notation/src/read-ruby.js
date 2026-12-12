@@ -1179,6 +1179,8 @@ class RubyReader {
             case 'TrueNode':
             case 'FalseNode':
                 return { type: 'Boolean', value: type === 'TrueNode', ...where };
+            case 'NilNode':
+                return { type: 'Nil', ...where };
             case 'InstanceVariableReadNode': {
                 const name = this.options.variable ? this.options.variable(field(node, 'name')) : field(node, 'name');
                 return name ? { type: 'Name', name, ...where } : yield this.raw(node);

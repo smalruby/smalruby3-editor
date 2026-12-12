@@ -296,7 +296,7 @@
     }
   },
   "ruby-0560bfb414": {
-    "ja": "a = $b + c + 平方根(4)\nもし a > 1 and not a == 2 ならば:\n    a = nil",
+    "ja": "a = $b + c + 平方根(4)\nもし a > 1 and not a == 2 ならば:\n    a = 不定",
     "errors": [
       {
         "line": 1,
@@ -304,13 +304,6 @@
         "id": "stageVariable",
         "name": "$b",
         "message": "ステージの変数（$b）は日本語タブでは書けません。ルビータブでは書けます。"
-      },
-      {
-        "line": 3,
-        "column": 8,
-        "id": "unsupportedNotation",
-        "name": "nil",
-        "message": "「nil」は日本語タブでは書けません。ルビータブでは書けます。"
       }
     ],
     "back": {
