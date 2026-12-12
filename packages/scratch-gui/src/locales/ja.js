@@ -1514,6 +1514,12 @@ export default {
     'gui.googleDriveSaveDialog.filenameRequired': 'ファイル名を入力してください。',
     'gui.googleDriveSaveDialog.folderPickerTitle': 'Google ドライブでフォルダを選択',
     'gui.googleDriveSaveDialog.folderPickerError': 'フォルダピッカーの表示に失敗しました。もう一度お試しください。',
+    'gui.googleAuthError.adminPolicy':
+        'このGoogleアカウントでは、学校の管理者がスモウルビーを許可していません。学校の管理者に、スモウルビーを許可してもらってください。',
+    'gui.googleAuthError.popupBlocked':
+        'Googleのログインの画面を開けませんでした。このサイトのポップアップを許可してから、もう一度ためしてください。',
+    'gui.googleAuthError.other':
+        'Googleにログインできませんでした。Googleアカウントの「サードパーティ製のアプリとサービス」（{url}）でSmalrubyへのアクセスを外してから、もう一度ためしてください。',
     'gui.urlLoader.loadError': 'プロジェクトURLの読み込みに失敗しました。',
     'gui.urlLoader.invalidUrl': '有効なScratchプロジェクトURLまたはGoogle DriveのURLを入力してください。',
     'gui.urlLoader.projectNotFound':

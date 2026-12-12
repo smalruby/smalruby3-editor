@@ -152,6 +152,20 @@ const panelPlacement = (root) => {
     let topLimit = scroller ? scroller.getBoundingClientRect().top + 8 : baseRect.top;
     if (closeRow) topLimit = Math.max(topLimit, closeRow.getBoundingClientRect().bottom + 4);
     const right = save ? baseRect.right - save.getBoundingClientRect().left + 12 : 0;
+    // ［説明］scrolls in one frame under the ✕ row (#3434). The frame clips the
+    // panel (even when it does not scroll), and the columns are as tall as the
+    // content, so keep the panel in the part of the frame on the screen (it may
+    // sit lower than the columns' top when the frame is scrolled down).
+    const frame = root.closest('[data-testid="classroom-detail-two-pane"]');
+    if (frame) {
+        const frameRect = frame.getBoundingClientRect();
+        const top = Math.round(Math.max(topLimit, frameRect.top + 4) - baseRect.top);
+        return {
+            top,
+            right: Math.max(0, Math.round(right)),
+            maxHeight: Math.max(0, Math.round(frameRect.bottom - 4 - baseRect.top - top)),
+        };
+    }
     const top = Math.min(0, Math.round(topLimit - baseRect.top));
     // The panel is as tall as its content (#1770) but never taller than the
     // columns plus the part it reaches up over, so it stays above the bottom.
@@ -188,7 +202,13 @@ const LessonSettingsField = ({ autoOpen, disabled, draft, saved, onAutoOpened, o
         const place = () => setPlacement(panelPlacement(rootRef.current));
         place();
         window.addEventListener('resize', place);
-        return () => window.removeEventListener('resize', place);
+        // The panel stays in view while the one frame of［説明］scrolls (#3434).
+        const frame = rootRef.current && rootRef.current.closest('[data-testid="classroom-detail-two-pane"]');
+        if (frame) frame.addEventListener('scroll', place);
+        return () => {
+            window.removeEventListener('resize', place);
+            if (frame) frame.removeEventListener('scroll', place);
+        };
     }, [open]);
     // Same as「詳しい設定」: a click outside closes the floating panel.
     // Escape closes it the same as ✕ (#3484).
