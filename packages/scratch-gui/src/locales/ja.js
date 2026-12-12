@@ -1137,6 +1137,7 @@ export default {
     'gui.classroom.standard.kindScript': '授業の台本',
     'gui.classroom.standard.kindUnitPage': '単元のページ',
     'gui.classroom.standard.kindWorksheet': 'ワークシート',
+    'gui.classroom.standard.kindWorksheetTeacher': 'ワークシート（記入例）',
     'gui.classroom.standard.lessonChallenges': '{lesson}（チャレンジ {numbers}）',
     'gui.classroom.standard.lessonLine': '「{course}」のレッスン {numbers}',
     'gui.classroom.standard.listLabel': '単元と時間（チェックでまとめて作成）',

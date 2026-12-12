@@ -1060,6 +1060,7 @@ export default {
     'gui.classroom.standard.kindScript': 'Script of the lesson',
     'gui.classroom.standard.kindUnitPage': 'Page of the unit',
     'gui.classroom.standard.kindWorksheet': 'Worksheet',
+    'gui.classroom.standard.kindWorksheetTeacher': 'Worksheet (sample answers)',
     'gui.classroom.standard.lessonChallenges': '{lesson} (challenge {numbers})',
     'gui.classroom.standard.lessonLine': '"{course}" lesson {numbers}',
     'gui.classroom.standard.listLabel': 'Units and hours (check to create several)',

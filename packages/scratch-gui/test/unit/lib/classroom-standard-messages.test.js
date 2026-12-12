@@ -6,7 +6,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createIntl } from 'react-intl';
-import { standardLessonsText, standardTextMessages } from '../../../src/lib/classroom-standard-messages.js';
+import {
+    standardFileLabel,
+    standardLessonsText,
+    standardTextMessages,
+} from '../../../src/lib/classroom-standard-messages.js';
 import { findCourse, lessonNumberOf } from '../../../src/lib/lessons/courses.js';
 import en from '../../../src/locales/en.js';
 import jaHira from '../../../src/locales/ja-Hira.js';
@@ -150,5 +154,60 @@ describe('standardTextMessages (#3426)', () => {
     test('a teacher in kanji and in English keeps the language of the screen', () => {
         expect(standardTextMessages(intlOf('ja', ja)).materials).toBe(ja['gui.classroom.standard.materials']);
         expect(standardTextMessages(intlOf('en', en)).materials).toBe(en['gui.classroom.standard.materials']);
+    });
+});
+
+describe('standardFileLabel (#3471)', () => {
+    const studentWorksheet = { file: 'student/worksheet.pdf', kind: 'worksheet', audience: 'student' };
+    const teacherWorksheet = { file: 'teacher/worksheet.pdf', kind: 'worksheet', audience: 'teacher' };
+
+    test('the worksheet for the teacher (sample answers) has a name other than the one for the students', () => {
+        expect(standardFileLabel(jaIntl, studentWorksheet)).toBe('ワークシート');
+        expect(standardFileLabel(jaIntl, teacherWorksheet)).toBe('ワークシート（記入例）');
+        expect(standardFileLabel(intlOf('ja-Hira', jaHira), teacherWorksheet)).toBe('ワークシート（きにゅうれい）');
+        expect(standardFileLabel(intlOf('en', en), teacherWorksheet)).toBe('Worksheet (sample answers)');
+        expect(standardFileLabel(intlOf('en', en), studentWorksheet)).toBe('Worksheet');
+    });
+
+    test('a kind only for the teacher keeps its name; an unknown kind shows the kind', () => {
+        expect(standardFileLabel(jaIntl, { file: 'teacher/script.pdf', kind: 'script', audience: 'teacher' })).toBe(
+            ja['gui.classroom.standard.kindScript'],
+        );
+        expect(standardFileLabel(jaIntl, { file: 'teacher/x.pdf', kind: 'newKind', audience: 'teacher' })).toBe(
+            'newKind',
+        );
+    });
+
+    test('in the catalog, no teacher material has the name of a student material', () => {
+        const files = [];
+        const walk = (dir) => {
+            for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
+                const p = path.join(dir, d.name);
+                if (d.isDirectory() && d.name !== 'src') walk(p);
+                else if (d.name === 'assignment.json') files.push(p);
+            }
+        };
+        walk(ROOT);
+        expect(files.length).toBeGreaterThan(0);
+        const same = [];
+        for (const locale of [
+            ['ja', ja],
+            ['ja-Hira', jaHira],
+            ['en', en],
+        ]) {
+            const intl = intlOf(...locale);
+            for (const file of files) {
+                const list = JSON.parse(fs.readFileSync(file, 'utf8')).files || [];
+                const studentLabels = list
+                    .filter((f) => f.audience === 'student')
+                    .map((f) => standardFileLabel(intl, f));
+                list.filter((f) => f.audience !== 'student').forEach((f) => {
+                    if (studentLabels.includes(standardFileLabel(intl, f))) {
+                        same.push(`${locale[0]} ${path.relative(ROOT, file)}: ${f.file}`);
+                    }
+                });
+            }
+        }
+        expect(same).toEqual([]);
     });
 });
