@@ -370,6 +370,23 @@ describe('save target', () => {
         expect(maxActive).toBe(1);
     });
 
+    test('a save that comes right after a write ends joins the queue instead of jumping ahead', async () => {
+        const gate = deferred();
+        const handle = await connectA(makeHandle({ beforeWrite: () => gate.promise }));
+        const first = controller.save({ getContent: () => 'v1' });
+        let late = null;
+        // 1 本目が終わった直後（列の 2 本目が始まる前）に来た保存
+        first.then(() => {
+            late = controller.save({ getContent: () => 'v3' });
+        });
+        const second = controller.save({ getContent: () => 'v2' });
+        gate.resolve();
+        await first;
+        await Promise.all([second, late]);
+        expect(late).toBe(second);
+        expect(handle.contents).toEqual(['v1', 'v3']);
+    });
+
     test('B7: does not save while a project is loading', async () => {
         const handle = await connectA();
         store.dispatch({ type: SET_LOADING_STATE, loadingState: LoadingState.LOADING_VM_FILE_UPLOAD });

@@ -212,15 +212,17 @@ class SaveTargetController {
      * @returns {Promise<SaveResult>} 結果。
      */
     save(options) {
-        if (this.writing) {
+        // 書き終えてから列の次が始まるまでのすき間に来たものも、列に入れる（列を追い越して先に書かない）
+        if (this.writing || this.queuedPromise) {
             this.queued = options;
             if (!this.queuedPromise) {
-                this.queuedPromise = this.writing.then(() => {
+                const runQueued = () => {
                     const next = this.queued;
                     this.queued = null;
                     this.queuedPromise = null;
                     return this.save(next);
-                });
+                };
+                this.queuedPromise = this.writing.then(runQueued, runQueued);
             }
             return this.queuedPromise;
         }
