@@ -1054,6 +1054,11 @@ daemon 側の実行は `src/epic-merge.js`。
     PR ごとに 1 回出す。CI が動き出せば、ふだんどおり結果を見てマージする。develop を topic に取り込む PR も同じ。
     判断は `epic-flow.js` の `autoMergePlan` と `epic-pr.js` の `topicSyncPlan`。
   コンフリクトは resolve-conflict、CI の失敗と Request changes は Must の直しと同じ流れに回す。
+  - **同じ check の run が複数あれば、いちばん新しいものだけで判定する**。流し直しや PR の開き直しで、同じ head に
+    同じ check の run が 2 つ付くことがあり、古い失敗を数えると、通っても「CI が落ちています」のままになるため。
+    CheckRun は workflow 名 + check 名、StatusContext は context 名でまとめ、開始の時刻（無ければ終わりの時刻）で比べる。
+    待ち行列にいる流し直し（時刻が無い・gh のゼロの時刻 `0001-01-01T00:00:00Z`）は、いちばん新しいとみなして待つ
+    （判断は `epic-flow.js` の `latestChecks`。`ciStateFromRollup`・`failedCheckNames`・`epic-pr.js` の `previewStatus` が通す）。
   CI の失敗だけで直しが上限に来たとき（Must は 0）は、止めた理由を「Must が残った」とは書かず、
   「直しを 3 回しても CI が落ちたままです（`<落ちた check の名前>`）。レビューの指摘は残っていません」と書く
   （sub-issue の `<!-- autopilot-must-exhausted -->` のコメントと決定待ちの両方。判断は `fixExhaustedEscalation`・
