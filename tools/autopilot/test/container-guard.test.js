@@ -15,8 +15,14 @@ test('containerGuard: /.dockerenv があればコンテナの中', () => {
     assert.equal(r.reason, null);
 });
 
-test('containerGuard: DEVPOD=true ならコンテナの中', () => {
-    assert.equal(containerGuard({ dockerenvExists: false, env: { DEVPOD: 'true' } }).inside, true);
+test('containerGuard: DEVPOD_COMPOSE_PROJECT_NAME があればコンテナの中', () => {
+    // devpod は compose の形で起動したコンテナに DEVPOD=true を入れず、これを入れる（#3461）
+    const env = { DEVPOD_COMPOSE_PROJECT_NAME: 'default-sm-b6189' };
+    assert.equal(containerGuard({ dockerenvExists: false, env }).inside, true);
+});
+
+test('containerGuard: DEVPOD=true だけでは印とみなさない', () => {
+    assert.equal(containerGuard({ dockerenvExists: false, env: { DEVPOD: 'true' } }).inside, false);
 });
 
 test('containerGuard: REMOTE_CONTAINERS=true ならコンテナの中', () => {
@@ -32,8 +38,18 @@ test('containerGuard: どの印も無ければ外。理由を返す', () => {
 
 test('containerGuard: true 以外の値（false・1・空）は印とみなさない', () => {
     for (const v of ['false', '1', '', 'TRUE ']) {
-        assert.equal(containerGuard({ dockerenvExists: false, env: { DEVPOD: v, REMOTE_CONTAINERS: v } }).inside, false, v);
+        assert.equal(containerGuard({ dockerenvExists: false, env: { REMOTE_CONTAINERS: v } }).inside, false, v);
     }
+});
+
+test('containerGuard: DEVPOD_COMPOSE_PROJECT_NAME が空なら印とみなさない', () => {
+    assert.equal(containerGuard({ dockerenvExists: false, env: { DEVPOD_COMPOSE_PROJECT_NAME: '' } }).inside, false);
+});
+
+test('containerGuard: 止めたときの理由に DEVPOD_COMPOSE_PROJECT_NAME を書く', () => {
+    const r = containerGuard({ dockerenvExists: false, env: {} });
+    assert.match(r.reason, /DEVPOD_COMPOSE_PROJECT_NAME/);
+    assert.doesNotMatch(r.reason, /DEVPOD=true/);
 });
 
 test('containerGuard: 外せる口（環境変数）を作らない', () => {
