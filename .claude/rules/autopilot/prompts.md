@@ -70,7 +70,7 @@ review / verify などのプロンプトから **`/code-review` / `/security-rev
 ## コミット・push の規約
 
 - コミット = `bin/bot-git commit`（Bot 名義の `-c` 注入。共有 `.git/config` は不変）。
-  commitlint 準拠: **subject は小文字始まりの Conventional Commits・各行 ≤100 字**。
+  メッセージは Conventional Commits の形にそろえる（読みやすさのため。形の検査は無い・ADR 0009）。
 - push = **`bin/autopilot-push`**。変更に Bot 権限外パスが含まれると **push しない**
   （`route=refused`・終了コード 3）。worker は差分を Issue にコメントして HITL で人間に返す。
   **個人のトークンで push・PR 作成をする経路を足さない**（ラベルは CI を止めないので、書きかえた

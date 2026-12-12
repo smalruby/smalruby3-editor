@@ -9,10 +9,13 @@ import {CATEGORY_BLOCKS} from '../lib/block-utils';
 // === Smalruby: End of only blocks filter ===
 import PropTypes from 'prop-types';
 // === Smalruby: Start of only blocks filter ===
-import queryString from 'query-string';
+import queryString from '../lib/url-query';
 // === Smalruby: End of only blocks filter ===
 import React from 'react';
 import VMScratchBlocks from '../lib/blocks';
+// === Smalruby: Start of DNCL mathop menu ===
+import {setDnclMathopMenuNarrowed} from '../lib/dncl/dncl-mathop-menu';
+// === Smalruby: End of DNCL mathop menu ===
 import VM from '@smalruby/scratch-vm';
 
 import analytics from '../lib/analytics';
@@ -183,6 +186,9 @@ class Blocks extends React.Component {
         // === Smalruby: Start of VMScratchBlocks without useCatBlocks ===
         this.ScratchBlocks = VMScratchBlocks(this.props.vm);
         // === Smalruby: End of VMScratchBlocks without useCatBlocks ===
+        // === Smalruby: Start of DNCL mathop menu ===
+        setDnclMathopMenuNarrowed(this.props.dnclMode);
+        // === Smalruby: End of DNCL mathop menu ===
         // === Smalruby: Start of block display modal ===
         this.props.onSetScratchBlocks(this.ScratchBlocks);
         // === Smalruby: End of block display modal ===
@@ -362,6 +368,13 @@ class Blocks extends React.Component {
         if (this.props.anyModalVisible && !prevProps.anyModalVisible) {
             this.ScratchBlocks.hideChaff();
         }
+
+        // === Smalruby: Start of DNCL mathop menu ===
+        // The menu of "数学の関数" has only the choices the Japanese writes (#2640).
+        if (this.props.dnclMode !== prevProps.dnclMode) {
+            setDnclMathopMenuNarrowed(this.props.dnclMode);
+        }
+        // === Smalruby: End of DNCL mathop menu ===
 
         // === Smalruby: Start of toolbox filters ===
         // If selectedBlocks, tutorialAllowedBlocks, or dnclMode changed, update toolbox

@@ -135,7 +135,7 @@ const TeacherProjectionView = ({ classroom, group, lessonStatus, lessonTiles, me
     const summary = summarizeAssignmentRow({ members, studentCount });
     const cleared = tilesReady ? clearedSummary(lessonTiles).cleared : '-';
     const showSubmitted = !isLesson || submitsWork;
-    const className = group ? formatClassLabel(group) : classroom.className;
+    const className = group ? formatClassLabel(group, intl) : classroom.className;
 
     return ReactDOM.createPortal(
         <div

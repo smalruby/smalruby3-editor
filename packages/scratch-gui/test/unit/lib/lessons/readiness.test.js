@@ -11,6 +11,7 @@ import {
     loadReadiness,
     markReadinessChallengeCleared,
     markReadinessOffered,
+    mergeReadiness,
     readinessOffer,
     readinessResult,
     recommendedChallengeIds,
@@ -77,6 +78,86 @@ describe('readiness storage', () => {
         expect(loadReadiness(broken)).toEqual(emptyReadiness());
         expect(saveReadiness(emptyReadiness(), broken)).toBe(false);
         expect(saveReadiness(emptyReadiness(), null)).toBe(false);
+    });
+});
+
+// 別のタブが書いた記録・消した記録と、写しを合わせる（#3194）
+describe('mergeReadiness', () => {
+    const CLEARED = '2026-11-21T10:30:00.000Z';
+    const cleared = (at = CLEARED) => ({ ...emptyReadiness(), clearedAt: at });
+
+    test('keeps and loads back the time the record was cleared', () => {
+        const storage = memoryStorage();
+        expect(saveReadiness(cleared(), storage)).toBe(true);
+        expect(loadReadiness(storage)).toEqual(cleared());
+        storage.setItem(READINESS_STORAGE_KEY, JSON.stringify({ courses: {}, offered: {}, clearedAt: 1 }));
+        expect(loadReadiness(storage)).toEqual(emptyReadiness());
+    });
+
+    test('takes in answers another tab wrote and keeps the newer answer of the same question', () => {
+        const mine = recordReadinessAnswer(emptyReadiness(), CHAT, 'blocks-l0-where', false, AT);
+        const other = recordReadinessAnswer(
+            recordReadinessAnswer(emptyReadiness(), CHAT, 'blocks-l0-where', true, LATER),
+            CHAT,
+            'blocks-l1-count',
+            false,
+            AT,
+        );
+        const merged = mergeReadiness(mine, other);
+        expect(merged.courses[CHAT].answers).toEqual({
+            'blocks-l0-where': { correct: true, answeredAt: LATER },
+            'blocks-l1-count': { correct: false, answeredAt: AT },
+        });
+        // こちらが新しければ、こちらの答えを残す
+        expect(mergeReadiness(other, mine).courses[CHAT].answers['blocks-l0-where']).toEqual({
+            correct: true,
+            answeredAt: LATER,
+        });
+    });
+
+    test('keeps the time the challenge was cleared for the same answer', () => {
+        const wrong = recordReadinessAnswer(emptyReadiness(), CHAT, 'blocks-l0-where', false, AT);
+        const done = markReadinessChallengeCleared(wrong, 'blocks-l0-where', LATER);
+        expect(mergeReadiness(wrong, done).courses[CHAT].answers['blocks-l0-where'].clearedAt).toBe(LATER);
+        expect(mergeReadiness(done, wrong)).toBe(done);
+    });
+
+    test('keeps the earlier time the offer was made', () => {
+        const mine = markReadinessOffered(emptyReadiness(), CHAT, LATER);
+        const other = markReadinessOffered(emptyReadiness(), CHAT, AT);
+        expect(mergeReadiness(mine, other).offered).toEqual({ [CHAT]: AT });
+        expect(mergeReadiness(other, mine)).toBe(other);
+    });
+
+    test('returns the same record when the other adds nothing', () => {
+        const mine = markReadinessOffered(answered({ 'blocks-l0-where': false }), CHAT, AT);
+        expect(mergeReadiness(mine, mine)).toBe(mine);
+        expect(mergeReadiness(mine, emptyReadiness())).toBe(mine);
+    });
+
+    test('drops answers and offers made before another tab cleared the record', () => {
+        const mine = recordReadinessAnswer(
+            markReadinessOffered(answered({ 'blocks-l0-where': false, 'blocks-l1-count': false }), CHAT, AT),
+            CHAT,
+            'blocks-l1-count',
+            true,
+            LATER,
+        );
+        const merged = mergeReadiness(mine, cleared());
+        expect(merged.clearedAt).toBe(CLEARED);
+        expect(merged.courses[CHAT].answers).toEqual({ 'blocks-l1-count': { correct: true, answeredAt: LATER } });
+        expect(merged.offered).toEqual({});
+        expect(recommendedChallengeIds(merged)).toEqual([]);
+        // 合わせたあとは変わらない
+        expect(mergeReadiness(merged, cleared())).toBe(merged);
+    });
+
+    test('does not take in answers made before this tab cleared the record', () => {
+        const other = markReadinessOffered(answered({ 'blocks-l0-where': false }), CHAT, AT);
+        const mine = recordReadinessAnswer(cleared(), CHAT, 'blocks-l1-count', false, LATER);
+        const merged = mergeReadiness(mine, other);
+        expect(merged).toBe(mine);
+        expect(recommendedChallengeIds(merged)).toEqual(['blocks-l1-count']);
     });
 });
 

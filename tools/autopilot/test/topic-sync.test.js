@@ -557,3 +557,44 @@ test('applyEpicTopicSync: 人間が取り込む PR を閉じたら、競合の�
     await em.applyEpicTopicSync([], cfg, merged, quiet, { ...deps, getPrMergeFacts: async (repo, pr) => ({ number: pr, state: 'MERGED' }) });
     assert.equal(merged.topicSyncFailed, undefined);
 });
+
+test('getEpicPrFacts: CheckRun の workflow 名と時刻を gh pr view と同じ形で返す (#2712)', async () => {
+    const project = require('../src/project');
+    let query = '';
+    const gh = async (a) => {
+        query = a.find((x) => String(x).startsWith('query=')) || '';
+        return JSON.stringify({ data: { repository: {
+            issue: null, ref: null, children: { nodes: [] }, syncPrs: { nodes: [] },
+            topicPrs: { nodes: [{ number: 1, body: '', mergeable: 'MERGEABLE',
+                commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: [
+                    { __typename: 'CheckRun', name: 'gui', status: 'COMPLETED', conclusion: 'FAILURE',
+                        startedAt: '2026-11-24T00:00:00Z', completedAt: '2026-11-24T00:10:00Z',
+                        checkSuite: { workflowRun: { workflow: { name: 'CI/CD' } } } },
+                    { __typename: 'CheckRun', name: 'gui', status: 'COMPLETED', conclusion: 'SUCCESS',
+                        startedAt: '2026-11-24T01:00:00Z', completedAt: '2026-11-24T01:10:00Z',
+                        checkSuite: { workflowRun: null } },
+                    { __typename: 'StatusContext', context: 'x', state: 'SUCCESS', createdAt: '2026-11-24T00:00:00Z' },
+                ] } } } }] } }] },
+        } } });
+    };
+    const f = await project.getEpicPrFacts('o/r', 1, TOPIC, 'develop', 't', { gh });
+    assert.match(query, /startedAt completedAt checkSuite\{workflowRun\{workflow\{name\}\}\}/);
+    assert.match(query, /StatusContext\{context state createdAt\}/);
+    const rollup = f.topicPrs[0].statusCheckRollup;
+    assert.equal(rollup[0].workflowName, 'CI/CD');
+    assert.equal(rollup[0].checkSuite, undefined);
+    assert.equal(rollup[1].workflowName, '');
+    assert.deepEqual(rollup[2], { __typename: 'StatusContext', context: 'x', state: 'SUCCESS', createdAt: '2026-11-24T00:00:00Z' });
+});
+
+test('previewStatus: 同じ check の古い run を外して判定する (#2712)', () => {
+    const at = (c, t) => ({ ...c, workflowName: 'CI/CD', startedAt: t, completedAt: t });
+    const okOld = at(ok('preview-deploy'), '2026-11-24T00:00:00Z');
+    const skipNew = at({ ...ok('preview-deploy'), conclusion: 'SKIPPED' }, '2026-11-24T01:00:00Z');
+    // 新しい run が skip なら、古い成功があってもプレビューは作られていない
+    assert.equal(ep.previewStatus({ mergeable: 'MERGEABLE', statusCheckRollup: [okOld, skipNew] }, { httpStatus: 200 }).state, 'missing');
+    // 古い失敗のあとに通っていれば ready
+    const failOld = at({ ...ok('preview-deploy'), conclusion: 'FAILURE' }, '2026-11-24T00:00:00Z');
+    const okNew = at(ok('preview-deploy'), '2026-11-24T01:00:00Z');
+    assert.equal(ep.previewStatus({ mergeable: 'MERGEABLE', statusCheckRollup: [failOld, okNew] }, { httpStatus: 200 }).state, 'ready');
+});

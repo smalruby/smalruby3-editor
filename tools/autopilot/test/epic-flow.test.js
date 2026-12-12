@@ -306,7 +306,7 @@ test('applyEpicAutoMerge: チェック 0 件はマージせず、長いと一度
     const contexts = ef.markAutoMergeContexts({ 1: { pr: 11, prBase: 'topic/x' }, 2: { pr: 12, prBase: 'topic/x' } });
     const byPr = {
         11: facts({ statusCheckRollup: [] }),
-        12: facts({ statusCheckRollup: [{ __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'SUCCESS', name: 'commitlint' }] }),
+        12: facts({ statusCheckRollup: [{ __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'SUCCESS', name: 'Secrets, education content and rule paths' }] }),
     };
     const merged = [];
     const lines = [];
@@ -633,4 +633,69 @@ test('applyEpicAutoMerge: timeline が読めなければ従来どおり止める
     assert.deepEqual(done.map((d) => d.action), ['escalate']);
     assert.deepEqual(intentsBy.I1, { Status: 'Blocked', 'AI Status': null });
     assert.ok(lines.some((l) => /🙋 を外した記録の読み取りに失敗/.test(l)));
+});
+
+// 同じ head に同じ check の run が 2 つ付いたとき（流し直し・PR の開き直し）、新しいものだけで判定する（#2712）
+const run = (name, conclusion, startedAt, extra = {}) => ({ __typename: 'CheckRun', name, workflowName: 'CI/CD',
+    status: 'COMPLETED', conclusion, startedAt, completedAt: startedAt, ...extra });
+
+test('latestChecks: workflow 名 + check 名ごとに、いちばん新しいものだけを残す (#2712)', () => {
+    const oldFail = run('integration-test-gui (2)', 'FAILURE', '2026-11-24T00:00:00Z');
+    const newOk = run('integration-test-gui (2)', 'SUCCESS', '2026-11-24T01:00:00Z');
+    const lint = run('lint', 'SUCCESS', '2026-11-24T00:00:00Z');
+    assert.deepEqual(ef.latestChecks([oldFail, lint, newOk]), [lint, newOk]);
+    assert.deepEqual(ef.latestChecks([newOk, oldFail]), [newOk]);
+    // 新しいほうが落ちていれば落ちたまま
+    const newFail = run('integration-test-gui (2)', 'FAILURE', '2026-11-24T02:00:00Z');
+    assert.deepEqual(ef.latestChecks([newOk, newFail]), [newFail]);
+    // 走っている最中（completedAt が無い）の新しい run も残す
+    const running = { ...run('integration-test-gui (2)', null, '2026-11-24T03:00:00Z'), status: 'IN_PROGRESS', completedAt: null };
+    assert.deepEqual(ef.latestChecks([oldFail, running]), [running]);
+    // startedAt が無ければ completedAt で比べる
+    const a = { ...run('x', 'FAILURE', null), completedAt: '2026-11-24T00:00:00Z' };
+    const b = { ...run('x', 'SUCCESS', null), completedAt: '2026-11-24T01:00:00Z' };
+    assert.deepEqual(ef.latestChecks([b, a]), [b]);
+    // workflow が違えば同じ check 名でも別のもの
+    const other = run('integration-test-gui (2)', 'FAILURE', '2026-11-24T00:00:00Z', { workflowName: 'Other' });
+    assert.deepEqual(ef.latestChecks([other, newOk]), [other, newOk]);
+    // StatusContext は context 名ごと
+    const s1 = { __typename: 'StatusContext', context: 'ci/x', state: 'FAILURE', startedAt: '2026-11-24T00:00:00Z' };
+    const s2 = { __typename: 'StatusContext', context: 'ci/x', state: 'SUCCESS', startedAt: '2026-11-24T01:00:00Z' };
+    assert.deepEqual(ef.latestChecks([s1, s2]), [s2]);
+    // 時刻がどれにも無ければ、決めずに全部残す（従来どおり 1 つでも落ちていれば failure）
+    const n1 = { __typename: 'CheckRun', name: 'y', status: 'COMPLETED', conclusion: 'FAILURE' };
+    const n2 = { __typename: 'CheckRun', name: 'y', status: 'COMPLETED', conclusion: 'SUCCESS' };
+    assert.deepEqual(ef.latestChecks([n1, n2]), [n1, n2]);
+    assert.deepEqual(ef.latestChecks(null), []);
+    assert.deepEqual(ef.latestChecks([null, lint]), [lint]);
+});
+
+test('ciStateFromRollup / failedCheckNames: 流し直して通った古い失敗を数えない (#2712)', () => {
+    const rollup = [
+        run('integration-test-gui (2)', 'FAILURE', '2026-11-24T00:00:00Z'),
+        run('integration-test-gui (2)', 'SUCCESS', '2026-11-24T01:00:00Z'),
+        run('lint', 'SUCCESS', '2026-11-24T00:00:00Z'),
+    ];
+    assert.equal(ef.ciStateFromRollup(rollup), 'success');
+    assert.deepEqual(ef.failedCheckNames(rollup), []);
+    assert.equal(ef.autoMergePlan(facts({ statusCheckRollup: rollup }), { nowMs: Date.parse('2026-11-24T02:00:00Z') }).action, 'merge');
+    // 流し直しが走っている最中なら待つ
+    const rerunning = [rollup[0], { ...rollup[1], status: 'IN_PROGRESS', conclusion: null, completedAt: null }];
+    assert.equal(ef.ciStateFromRollup(rerunning), 'pending');
+});
+
+test('latestChecks: gh のゼロの時刻は「無い」とみなし、待ち行列にいる流し直しをいちばん新しいとする (#2712)', () => {
+    const ZERO = '0001-01-01T00:00:00Z';
+    const oldFail = run('integration-test-gui (2)', 'FAILURE', '2026-11-24T00:00:00Z');
+    // 流し直しが待ち行列にいる（gh は startedAt / completedAt をゼロの時刻で返す）
+    const queued = { ...run('integration-test-gui (2)', '', ZERO), status: 'QUEUED', completedAt: ZERO };
+    assert.deepEqual(ef.latestChecks([oldFail, queued]), [queued]);
+    assert.equal(ef.ciStateFromRollup([oldFail, queued]), 'pending');
+    assert.deepEqual(ef.failedCheckNames([oldFail, queued]), []);
+    // 走っている最中（completedAt だけゼロ）は startedAt で比べる
+    const running = { ...run('integration-test-gui (2)', '', '2026-11-24T01:00:00Z'), status: 'IN_PROGRESS', completedAt: ZERO };
+    assert.deepEqual(ef.latestChecks([running, oldFail]), [running]);
+    // 終わっていて時刻がゼロのものは、時刻のあるものに負ける
+    const doneZero = { ...run('integration-test-gui (2)', 'SUCCESS', ZERO) };
+    assert.deepEqual(ef.latestChecks([doneZero, oldFail]), [oldFail]);
 });
