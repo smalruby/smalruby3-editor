@@ -284,6 +284,7 @@ src/containers/*
 !src/containers/lesson-practice-partner.jsx
 !src/containers/studuino-practice-board.jsx
 !src/containers/save-target-sync.jsx
+!src/containers/project-save-shortcut.jsx
 !src/containers/studuino-mode-sync.jsx
 !src/containers/studuino-japanese-guard.jsx
 !src/containers/studuino-lesson-guard.jsx
@@ -428,6 +429,10 @@ src/lib/*
 !src/lib/prism-parser.js
 !src/lib/project-loader-utils.js
 !src/lib/save-target.js
+!src/lib/computer-file.js
+!src/lib/open-computer-file.js
+!src/lib/save-project-to-computer.js
+!src/lib/save-shortcut.js
 !src/lib/responsive-gui.jsx
 !src/lib/ruby-parser.js
 !src/lib/ruby-screenshot.js
@@ -958,6 +963,11 @@ test/unit/lib/*
 !test/unit/lib/project-loader-utils.test.js
 !test/unit/lib/save-target.test.js
 !test/unit/reducers/save-target-reducer.test.js
+!test/unit/lib/computer-file.test.js
+!test/unit/lib/save-project-to-computer.test.js
+!test/unit/lib/save-shortcut.test.js
+!test/unit/lib/sb-file-uploader-computer-file.test.jsx
+!test/unit/containers/project-save-shortcut.test.jsx
 !test/unit/reducers/project-state-restore.test.js
 !test/unit/lib/insert-class.test.js
 !test/unit/lib/join-code-history.test.js

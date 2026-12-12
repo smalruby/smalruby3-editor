@@ -1,0 +1,307 @@
+import EventEmitter from 'events';
+import { combineReducers, createStore } from 'redux';
+import { WRITE_BLOCKED_KEY } from '../../../src/lib/computer-file';
+import { saveProjectToComputer } from '../../../src/lib/save-project-to-computer';
+import { attachSaveTarget, detachSaveTarget } from '../../../src/lib/save-target';
+import googleDriveFileReducer, { setGoogleDriveFile } from '../../../src/reducers/google-drive-file';
+import { LoadingState } from '../../../src/reducers/project-state';
+import saveTargetReducer from '../../../src/reducers/save-target';
+
+const projectStateReducer = (state = { loadingState: LoadingState.SHOWING_WITHOUT_ID }) => state;
+
+const makeStore = () =>
+    createStore(
+        combineReducers({
+            scratchGui: combineReducers({
+                googleDriveFile: googleDriveFileReducer,
+                projectState: projectStateReducer,
+                saveTarget: saveTargetReducer,
+            }),
+        }),
+    );
+
+const makeVm = () => {
+    const vm = new EventEmitter();
+    vm.runtime = new EventEmitter();
+    return vm;
+};
+
+const domError = (name) => {
+    const error = new Error(name);
+    error.name = name;
+    return error;
+};
+
+/**
+ * FileSystemFileHandle のまね。
+ * @param {string} name - ファイルの名前。
+ * @param {object} [options] - createWritable を失敗させるなど。
+ * @returns {object} handle のまね。
+ */
+const makeHandle = (name, options = {}) => {
+    const handle = {
+        name,
+        contents: [],
+        createWritable: jest.fn(async () => {
+            if (options.createError) throw options.createError;
+            let buffered = null;
+            return {
+                write: async (data) => {
+                    buffered = data;
+                },
+                close: async () => {
+                    handle.contents.push(buffered);
+                },
+                abort: async () => {},
+            };
+        }),
+    };
+    return handle;
+};
+
+const makeStorage = () => {
+    const data = {};
+    return {
+        getItem: (key) => (key in data ? data[key] : null),
+        setItem: (key, value) => {
+            data[key] = String(value);
+        },
+    };
+};
+
+const makeWin = (overrides = {}) => {
+    const win = {
+        showOpenFilePicker: jest.fn(),
+        showSaveFilePicker: jest.fn(),
+        navigator: { webdriver: false, userActivation: { isActive: true } },
+        localStorage: makeStorage(),
+        ...overrides,
+    };
+    win.self = win;
+    win.top = win;
+    return win;
+};
+
+const intl = { formatMessage: (message) => message.id };
+const saveTargetOf = (store) => store.getState().scratchGui.saveTarget;
+
+describe('save project to computer', () => {
+    let vm;
+    let store;
+    let controller;
+    let download;
+    let notify;
+    let content;
+
+    const save = (win, extra = {}) =>
+        saveProjectToComputer({
+            vm,
+            intl,
+            projectFilename: 'Project.sb3',
+            getContent: jest.fn(async () => content),
+            download,
+            notify,
+            win,
+            ...extra,
+        });
+
+    beforeEach(() => {
+        vm = makeVm();
+        store = makeStore();
+        controller = attachSaveTarget(vm, store);
+        download = jest.fn();
+        notify = jest.fn();
+        content = 'sb3-content';
+    });
+
+    afterEach(() => {
+        detachSaveTarget(vm);
+    });
+
+    test('C6: downloads where File System Access is not available', async () => {
+        const result = await save(makeWin({ showSaveFilePicker: undefined }));
+        expect(result).toEqual({ via: 'download', saved: true });
+        expect(download).toHaveBeenCalledWith('Project.sb3', 'sb3-content');
+        expect(saveTargetOf(store).kind).toBe('none');
+    });
+
+    test('writes the project to the chosen file and connects it', async () => {
+        const handle = makeHandle('Chosen.sb3');
+        const win = makeWin({ showSaveFilePicker: jest.fn(async () => handle) });
+        const result = await save(win);
+        expect(result.saved).toBe(true);
+        expect(result.via).toBe('file');
+        expect(handle.contents).toEqual(['sb3-content']);
+        expect(download).not.toHaveBeenCalled();
+        // F4: the file keeps the name it was saved as
+        expect(saveTargetOf(store)).toMatchObject({ kind: 'computer', name: 'Chosen.sb3', dirtyCount: 0 });
+        expect(controller.writePermission).toBe('granted');
+    });
+
+    test('A12: saving to a file while connected to Google Drive switches to the file', async () => {
+        store.dispatch(setGoogleDriveFile('drive-id', 'Drive.sb3', 'folder'));
+        expect(saveTargetOf(store).kind).toBe('googleDrive');
+        const handle = makeHandle('C.sb3');
+        await save(makeWin({ showSaveFilePicker: jest.fn(async () => handle) }));
+        expect(saveTargetOf(store)).toMatchObject({ kind: 'computer', name: 'C.sb3' });
+        expect(store.getState().scratchGui.googleDriveFile.isGoogleDriveFile).toBe(false);
+    });
+
+    test('C8: cancelling the save picker changes nothing', async () => {
+        const a = makeHandle('A.sb3');
+        controller.connectSavedComputerFile(a, 'A.sb3');
+        vm.emit('PROJECT_CHANGED');
+        const win = makeWin({ showSaveFilePicker: jest.fn(async () => Promise.reject(domError('AbortError'))) });
+        const result = await save(win);
+        expect(result).toEqual({ via: 'none', saved: false, reason: 'cancelled' });
+        expect(download).not.toHaveBeenCalled();
+        expect(saveTargetOf(store)).toMatchObject({ kind: 'computer', name: 'A.sb3', dirtyCount: 1 });
+        expect(a.contents).toEqual([]);
+    });
+
+    test('C4: a blocked picker downloads now, tells once, and downloads from then on', async () => {
+        const win = makeWin({ showSaveFilePicker: jest.fn(async () => Promise.reject(domError('SecurityError'))) });
+        const first = await save(win);
+        expect(first).toEqual({ via: 'download', saved: true });
+        expect(notify).toHaveBeenCalledTimes(1);
+        expect(notify).toHaveBeenCalledWith('gui.computerFile.writeBlocked');
+        expect(win.localStorage.getItem(WRITE_BLOCKED_KEY)).toBe('1');
+
+        const second = await save(win);
+        expect(second).toEqual({ via: 'download', saved: true });
+        expect(win.showSaveFilePicker).toHaveBeenCalledTimes(1);
+        expect(notify).toHaveBeenCalledTimes(1);
+        expect(download).toHaveBeenCalledTimes(2);
+    });
+
+    test('C4: writing blocked after choosing the file downloads and keeps the previous target', async () => {
+        store.dispatch(setGoogleDriveFile('drive-id', 'Drive.sb3', 'folder'));
+        const blocked = makeHandle('C.sb3', { createError: domError('NotAllowedError') });
+        const win = makeWin({ showSaveFilePicker: jest.fn(async () => blocked) });
+        const result = await save(win);
+        expect(result).toEqual({ via: 'download', saved: true });
+        expect(notify).toHaveBeenCalledWith('gui.computerFile.writeBlocked');
+        expect(saveTargetOf(store).kind).toBe('googleDrive');
+        expect(win.localStorage.getItem(WRITE_BLOCKED_KEY)).toBe('1');
+    });
+
+    test('C7: a failed write tells it and keeps the project changed and the previous target', async () => {
+        const a = makeHandle('A.sb3');
+        controller.connectSavedComputerFile(a, 'A.sb3');
+        vm.emit('PROJECT_CHANGED');
+        const full = makeHandle('Full.sb3', { createError: domError('QuotaExceededError') });
+        const result = await save(makeWin({ showSaveFilePicker: jest.fn(async () => full) }));
+        expect(result.saved).toBe(false);
+        expect(notify).toHaveBeenCalledWith('gui.computerFile.saveFailed');
+        expect(download).not.toHaveBeenCalled();
+        expect(saveTargetOf(store)).toMatchObject({ kind: 'computer', name: 'A.sb3', dirtyCount: 1 });
+        expect(controller.hasComputerFile()).toBe(true);
+    });
+
+    test('downloads this time when the picker cannot be opened outside a user action', async () => {
+        const win = makeWin({ navigator: { userActivation: { isActive: false } } });
+        const result = await save(win);
+        expect(result).toEqual({ via: 'download', saved: true });
+        expect(win.localStorage.getItem(WRITE_BLOCKED_KEY)).toBe(null);
+    });
+
+    test('Ctrl+S overwrites the connected file without asking where to save', async () => {
+        const a = makeHandle('A.sb3');
+        controller.connectSavedComputerFile(a, 'A.sb3');
+        vm.emit('PROJECT_CHANGED');
+        const win = makeWin();
+        const result = await save(win, { overwrite: true });
+        expect(result).toMatchObject({ via: 'overwrite', saved: true });
+        expect(win.showSaveFilePicker).not.toHaveBeenCalled();
+        expect(a.contents).toEqual(['sb3-content']);
+        expect(saveTargetOf(store).dirtyCount).toBe(0);
+    });
+
+    test('E4: Ctrl+S without a connected file saves like "Save to your computer"', async () => {
+        const handle = makeHandle('Project.sb3');
+        const win = makeWin({ showSaveFilePicker: jest.fn(async () => handle) });
+        const result = await save(win, { overwrite: true });
+        expect(result.via).toBe('file');
+        expect(win.showSaveFilePicker).toHaveBeenCalledTimes(1);
+    });
+
+    test('Ctrl+S tells a failed overwrite', async () => {
+        const a = makeHandle('A.sb3', { createError: domError('NotReadableError') });
+        controller.connectSavedComputerFile(a, 'A.sb3');
+        const result = await save(makeWin(), { overwrite: true });
+        expect(result).toMatchObject({ via: 'overwrite', saved: false, reason: 'error' });
+        expect(notify).toHaveBeenCalledWith('gui.computerFile.saveFailed');
+    });
+
+    test('C4: Ctrl+S on an opened file whose writing is blocked saves like "Save to your computer"', async () => {
+        // 書きこみを止めた端末で開いたファイル: 上書きを断られたら、選ぶ画面か書きこみで止められてダウンロードにする
+        const opened = makeHandle('A.sb3', { createError: domError('NotAllowedError') });
+        controller.connectSavedComputerFile(opened, 'A.sb3');
+        vm.emit('PROJECT_CHANGED');
+        const win = makeWin({ showSaveFilePicker: jest.fn(async () => Promise.reject(domError('SecurityError'))) });
+        const result = await save(win, { overwrite: true });
+        expect(result).toEqual({ via: 'download', saved: true });
+        expect(download).toHaveBeenCalledWith('Project.sb3', 'sb3-content');
+        expect(notify).toHaveBeenCalledTimes(1);
+        expect(notify).toHaveBeenCalledWith('gui.computerFile.writeBlocked');
+        expect(win.localStorage.getItem(WRITE_BLOCKED_KEY)).toBe('1');
+
+        // 以後の Ctrl+S は、知らせずにダウンロードする
+        const second = await save(win, { overwrite: true });
+        expect(second).toEqual({ via: 'download', saved: true });
+        expect(notify).toHaveBeenCalledTimes(1);
+        expect(download).toHaveBeenCalledTimes(2);
+    });
+
+    test('Ctrl+S on an opened file whose writing was refused asks where to save', async () => {
+        // 許可を断ったファイル: 「コンピューターに保存する」と同じく選ぶ画面を出し、選んだファイルにつなぐ
+        const opened = makeHandle('A.sb3', { createError: domError('NotAllowedError') });
+        controller.connectSavedComputerFile(opened, 'A.sb3');
+        const chosen = makeHandle('C.sb3');
+        const win = makeWin({ showSaveFilePicker: jest.fn(async () => chosen) });
+        const result = await save(win, { overwrite: true });
+        expect(result).toMatchObject({ via: 'file', saved: true });
+        expect(chosen.contents).toEqual(['sb3-content']);
+        expect(notify).not.toHaveBeenCalled();
+        expect(saveTargetOf(store)).toMatchObject({ kind: 'computer', name: 'C.sb3' });
+        expect(win.localStorage.getItem(WRITE_BLOCKED_KEY)).toBe(null);
+    });
+
+    test('a second save while the picker is open does nothing and does not remember a blocked browser', async () => {
+        // Chrome は選ぶ画面が開いているあいだの 2 つめを NotAllowedError で断る。書きこみの禁止と取りちがえない
+        let choose;
+        const handle = makeHandle('C.sb3');
+        const win = makeWin({
+            showSaveFilePicker: jest.fn(() => {
+                if (choose) return Promise.reject(domError('NotAllowedError'));
+                return new Promise((resolve) => {
+                    choose = () => resolve(handle);
+                });
+            }),
+        });
+        const first = save(win);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const second = await save(win);
+        expect(second).toEqual({ via: 'none', saved: false, reason: 'busy' });
+        choose();
+        expect(await first).toMatchObject({ via: 'file', saved: true });
+        expect(win.showSaveFilePicker).toHaveBeenCalledTimes(1);
+        expect(notify).not.toHaveBeenCalled();
+        expect(download).not.toHaveBeenCalled();
+        expect(win.localStorage.getItem(WRITE_BLOCKED_KEY)).toBe(null);
+    });
+
+    test('does not connect the file when the project was replaced while choosing the content', async () => {
+        const handle = makeHandle('C.sb3');
+        const win = makeWin({ showSaveFilePicker: jest.fn(async () => handle) });
+        const result = await save(win, {
+            getContent: jest.fn(async () => {
+                vm.runtime.emit('PROJECT_LOADED');
+                return content;
+            }),
+        });
+        expect(result.saved).toBe(false);
+        expect(handle.contents).toEqual([]);
+        expect(saveTargetOf(store).kind).toBe('none');
+    });
+});
