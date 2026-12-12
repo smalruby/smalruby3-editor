@@ -188,7 +188,7 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 
 | Method | Path | 説明 |
 |--------|------|------|
-| `POST` | `/classrooms` | 課題作成。任意の `meshGroupLimit`（`6` / `0`・Issue #1255）でメッシュのグループの人数の上限を設定する（`0` = 制限なし。送らなくても `6` を必ず保存する。それ以外の値は 400）。レスポンスに `meshGroupLimit` を含む。任意の `standardSource`（下記「作るもとにした標準課題」・Issue #3035）を保存する（送らない・`null` なら保存しない。形の誤りは 400）。レスポンスに `standardSource`（無ければ `null`）を含む。任意の `lessonDateUndecided: true`（授業日が未定・下記「課題の `topic` / `sortDate`」・Issue #3481）を保存する（送らない・`false` なら保存しない。boolean でない値は 400）。未定でも `sortDate` は作成時刻を入れる。レスポンスに `lessonDateUndecided`（boolean）を含む |
+| `POST` | `/classrooms` | 課題作成。任意の `meshGroupLimit`（`6` / `0`・Issue #1255）でメッシュのグループの人数の上限を設定する（`0` = 制限なし。送らなくても `6` を必ず保存する。それ以外の値は 400）。レスポンスに `meshGroupLimit` を含む。任意の `standardSource`（下記「作るもとにした標準課題」・Issue #3035）を保存する（送らない・`null` なら保存しない。形の誤りは 400）。レスポンスに `standardSource`（無ければ `null`）を含む。任意の `lessonDateUndecided: true`（授業日が未定・下記「課題の `topic` / `sortDate`」・Issue #3481）を保存する（送らない・`false` なら保存しない。boolean でない値は 400）。未定でも `sortDate` は消さない（送らなければ作成時刻）。レスポンスに `lessonDateUndecided`（boolean）を含む |
 | `GET` | `/classrooms` | 課題一覧（既定は active のみ。`?includeArchived=1` でアーカイブ済みも返す。各要素に `status` と `meshGroupLimit`（未設定は `0` = 制限なし）、`archivedAt`（アーカイブした日時。active は `null`、日時を持たない古いアーカイブ済み課題は `updatedAt`）を含む。任意の `unreturnedCount` = 返却していない提出の数。下の「返却していない提出の数」参照）。各要素に `standardSource`（無ければ `null`）と `lessonDateUndecided`（属性の無い課題は `false`）を含む |
 | `GET` | `/classrooms/{id}` | 課題詳細（`archivedAt`（active なので常に `null`）と `meshGroupLimit` を含む。未設定は `0` = 制限なし。`standardSource`（無ければ `null`）と `lessonDateUndecided`（属性の無い課題は `false`）も含む） |
 | `PATCH` | `/classrooms/{id}` | 課題更新。`{status: 'active'}` でアーカイブ済み課題の復元も行う。任意の `meshGroupLimit`（`6` / `0`）を受け付ける（送らなければ保存済みの値を変えない。それ以外の値は 400）。レスポンスに `meshGroupLimit` と `archivedAt` を含む。archived にすると `archivedAt` を記録し、active に戻すと消す。任意の `lessonDateUndecided`（boolean・Issue #3481）: `true` で授業日を未定にし、`sortDate`（授業日）か `false` を送ると未定を外す（両方を送ったときは `true` が勝つ）。boolean でない値は 400。レスポンスに `lessonDateUndecided` を含む |
@@ -355,7 +355,7 @@ erDiagram
         string peerView "他者参照 (#1239, 任意): none / always / afterSubmit。未設定は none。duplicate で引き継ぐ"
         map lesson "レッスンの設定 (EPIC #1592, 任意): 下記「レッスンの設定」。無ければいままでの課題。assignment の外に置く。duplicate・みんなの課題の共有/取り込みで引き継ぐ"
         map standardSource "作るもとにした標準課題 (#3035, 任意): {id, version}。下記「作るもとにした標準課題」。duplicate・みんなの課題の共有/取り込みで引き継ぐ"
-        boolean lessonDateUndecided "授業日が未定 (#3481, 任意): true のときだけ保存する。sortDate は並べる鍵として作成時刻を持つ。PATCH で sortDate を送ると消える。duplicate・取り込みで写さない"
+        boolean lessonDateUndecided "授業日が未定 (#3481, 任意): true のときだけ保存する。sortDate は並べる鍵として作成時刻を持つ。PATCH で sortDate を送ると消える（lessonDateUndecided: true を一緒に送ったときは残る）。duplicate・取り込みで写さない"
         number meshGroupLimit "出席番号で作るメッシュのグループの人数の上限 (#1255, 任意): 6 / 0 (= 制限なし)。未設定 (#1255 より前の課題) は制限なしとして 0 を返す。新しく作る課題 (作成・Google Classroom 取り込み・みんなの課題の取り込み) は常に 6 を保存。duplicate は元の保存値をそのまま写す"
         string recommendedForSharingAt "共有推奨 (#1106, 任意)。書き込みは admin API のみ。先生側 API には boolean recommendedForSharing を投影"
         string recommendedForSharingBy "推奨した admin の email (内部用・先生側 API では返さない)"
