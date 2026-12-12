@@ -2104,7 +2104,7 @@ Addressing Comments / Running DoD）なのに worker が生存していない it
 `POST /stop?issue=N` は **止めるだけ**の操作。止めた Issue は、人間が再開するまで autopilot が起動しない。
 
 1. daemon が止めた印（`state.stopRequests`）を付け、worker のセッションを消す。割り込みの resolve-conflict の
-   worker には印を付けない（読む run が無いため。resolve-conflict を止める扱いは #3506）。
+   worker には、この印ではなく別の印（`state.conflictStops`）を付ける（下の「resolve-conflict を止めたとき」）。
 2. runner は印を見て、「結果なしでプロセスが死んだ」とみなした restart（`launch (attempt 2)`）をせずに終える。
    起動の前（restart を含む）にも印を確かめる。
 3. dispatch が `Blocked` + 🙋 にし、「人間が止めた」と Issue にコメントする（AI Status はそのまま）。
@@ -2115,6 +2115,13 @@ Addressing Comments / Running DoD）なのに worker が生存していない it
 次のフェーズへ受け渡した item を stalled の復帰が拾わず、🙋 も無いまま止まる・`stopRequestsAfterRun`）。
 Blocked にする書き込みが失敗して In Progress のまま残ったときは、印が残るので stalled の復帰も起動しない。
 印は daemon のメモリにだけあり、daemon を再起動すると消える（そのときは stalled の復帰の対象に戻る）。
+
+**resolve-conflict を止めたとき（#3506）**: 着手時の解消・モニターの「解消」・topic の取り込みで動いている
+resolve-conflict の worker を止めると、`runConflictResolver` が印（`state.conflictStops`）を見て restart せずに終わり、
+merge を中断（`git merge --abort`）して元に戻す。そのあとは解消できなかったときと同じく、「人間が止めた」と理由を残して
+人間へ渡す（着手時の解消は Blocked + 🙋、「解消」ボタンは Status を変えずに 🙋、topic の取り込みは EPIC にコメント）。
+印を dispatch の `state.stopRequests` と分けるのは、解消のあとに実作業系の AI Status に戻った item の stalled の復帰を
+止め続けないため。印は呼び出し側の終わり（finally）で必ず捨てる。
 
 #### 監視（Web モニタ）
 

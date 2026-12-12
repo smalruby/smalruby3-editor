@@ -333,6 +333,19 @@ test('runTopicSync: 解けなければ EPIC に理由を書いて追跡をやめ
     assert.deepEqual(state.topicSyncs, {});
 });
 
+test('#3506 runTopicSync: 止めた印を resolver に渡し、止めたら EPIC に理由を書いて印を捨てる', async () => {
+    let seen = null;
+    const { calls, deps } = syncIo({ runConflictResolver: async (q) => { seen = q.shouldStop(); return { ok: false, stopped: true, reason: '人間が止めました（POST /stop）' }; } });
+    const state = { running: new Map(), topicSyncs: { 2438: { running: true } }, conflictStops: new Set([2438]) };
+    const r = await em.runTopicSync({ epic: 2438, topic: TOPIC, base: 'develop', topicPr: 2479 }, cfg, state, quiet, deps);
+    assert.equal(seen, true);
+    assert.equal(r.ok, false);
+    assert.equal(calls.created.length, 0);
+    assert.match(calls.posts[0].body, /人間が止め/);
+    assert.equal(state.conflictStops.has(2438), false);
+    assert.equal(state.running.size, 0);
+});
+
 test('getEpicPrFacts: topic → develop の PR の mergeable と CI、取り込む PR を 1 回の GraphQL で読む', async () => {
     const project = require('../src/project');
     const args = [];
