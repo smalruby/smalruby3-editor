@@ -50,6 +50,7 @@
 ### どの形でも守る決まり
 
 - 一度使った名前（単元・時間・id）は、ほかのものに使わない。名前を変えるときは古い名前を残し、目録の `moved` で移った先を案内する。
+- 名前を変えるときは、古い名前の置き場にある版のフォルダ（`<古い単元>/v<版>/<古い時間>/`）を、新しい名前の置き場の同じ版（`<新しい単元>/v<版>/<新しい時間>/`）へも写す。写しは `id`・`unit`・`name` だけを新しい名前にする（公開スクリプトが写す。手順は `assignments/src/README.md` の「単元・時間の名前を変える」）。クラス管理は課題に残した id を `moved` でたどり、新しい名前の置き場で残した版を読むため。古い名前の置き場はそのまま残す。名前を変えても版の番号は古い名前の版の続きにする（版の番号がぶつかると写せないので、公開スクリプトが止まる）。
 - 版のフォルダ（`<単元>/v<版>/`）は、置いたら変えない・消さない。
 - 配信の仕組みを替えても、`/assignments/` の下の URL は同じにする。
 - 足すときは横に足す。英語版は `worksheet.en.pdf` のようにする。ほかの人が作った単元は、名前の頭に作った人の名前を付ける。
@@ -119,7 +120,7 @@
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `schemaVersion` | `2`                                                                                                                                                                                                                                                                                                         |
 | `license`       | `CC0-1.0`                                                                                                                                                                                                                                                                                                   |
-| `units`         | 単元の並び（学校の種類 `es` → `jhs` → `hs`、その中は `order` の順）。各単元は `name`・`version`・`title`・`schoolType`・`grade`・`subject`・`curriculum`・`order`・`hours`・`files` と、時間の並び `times`（`id`・`name`・`number`・`title`・`hours`・`files`）。値は `unit.json`・`assignment.json` と同じ |
+| `units`         | 単元の並び（学校の種類 `es` → `jhs` → `hs`、その中は `order` の順）。各単元は `name`・`version`・`title`・`schoolType`・`grade`・`subject`・`curriculum`・`order`・`hours`・`files` と、時間の並び `times`（`id`・`name`・`number`・`title`・`hours`・`files`・`contentVersion`）。`contentVersion` は、その時間の中身（版を除いた `assignment.json` と資料）が最後に変わった単元の版で、公開スクリプトが前の版と比べて書く（クラス管理は、これが課題に残した版より新しいときだけ「新しい版」を知らせる）。値は `unit.json`・`assignment.json` と同じ |
 | `upcoming`      | まだ資料の無い「準備中」の単元（`title`・`schoolType`・`grade`・`subject`・`curriculum`・`order`）。URL は作らない（`name` を持たない）。学校の種類のページが 1 行で出す。高校は資料ができるまで全部ここに書く                                                                                              |
 | `moved`         | 名前を変えたときの案内（`kind` = `unit` / `time`、`from` = 古い単元の名前・時間の id、`to` = 新しい名前・id）。古い名前は、ほかのものに使わない                                                                                                                                                             |
 
@@ -165,6 +166,10 @@ id が見つからないときは `moved` をたどる。
 `kind` は種類（`worksheet` / `rubric` / `map`（スモウルビーの地図）/ `script`（授業の台本）/ `lesson-plan`（小学校の指導案））、
 `audience` は `student` / `teacher`（`file` のフォルダと同じ）。
 
+## クラス管理から使う
+
+クラス管理の［＋ 作成 ▾］→「📘 標準課題」は、目録（`index.json`）と各時間の `assignment.json` を同じオリジンから読んで課題を作る（`packages/scratch-gui/src/lib/classroom-standard-assignments.js`。画面は `docs/classroom/ui-ux.md` の「標準課題」）。`lessons` は最初のコースだけを使い、`challenges` にあるチャレンジのレッスンはそのチャレンジだけにする。作った課題は `standardSource: {id, version}` を残し、［説明］のタブはその版の `assignment.json` から先生用の資料を出す。`index.json` の版が新しくなると、作った課題に知らせを出す（自動では変えない。先生が［新しい版の内容にする］を選んだときだけ）。そのため、**一度置いた版のディレクトリは消さない**。
+
 ## 公開のしかた
 
 - ビルドで `assignments/` をそのまま `build/assignments/`（本番は `dist/assignments/`）へコピーする
@@ -209,7 +214,7 @@ node assignments/src/unit-page.mjs assignments
 1. 原本（`assignments/src/<単元>/`）を直し、PDF を作り直す（手順は `assignments/src/README.md`）。原本には、CC0 にできない素材と、公開しない資料（期末試験・見本の作品・教科書）への参照を書かない。
 2. 単元の公開スクリプトで、新しい版を置く（`assignments/<単元>/v<新しい版>/` を作り、`assignments/<単元>/` をその版と同じ中身にし、`index.json` のその単元の項目を書きかえる。置き方は `assignments/src/publish_unit.py`）。
 3. 新しい単元・時間は、公開スクリプトの `UNIT`・`TIMES` に足す。先生向けのページ（入口・学校の種類・`<単元>/teacher/`）と、生徒向けの単元の入口（`<単元>/index.html`）は、公開スクリプトが目録から作り直す（手で直すときは `node assignments/src/pages/build.mjs` と `node assignments/src/unit-page.mjs assignments`）。準備中の単元は `index.json` の `upcoming` に足し、ページを作り直す。
-4. `packages/scratch-gui/test/unit/standard-assignments.test.js` を流す（使えない名前・id の一意・`moved`・最新と版の中身が同じか・目録と JSON がそろっているか・2 時間以上の課題の `schedule`・先生向けのページが目録とずれていないか・単元のページから全部の資料と生徒の入口にリンクしているか・レッスンの教材が単元の URL を指すか・生徒の入口が目録から作ったものか・生徒用の資料だけにリンクしているか・`#<時間>` で今日が出るか）。
+4. `packages/scratch-gui/test/unit/standard-assignments.test.js` を流す（使えない名前・id の一意・`moved`・名前を変えた時間の古い版が新しい名前の置き場にあるか・最新と版の中身が同じか・目録と JSON がそろっているか・2 時間以上の課題の `schedule`・先生向けのページが目録とずれていないか・単元のページから全部の資料と生徒の入口にリンクしているか・レッスンの教材が単元の URL を指すか・生徒の入口が目録から作ったものか・生徒用の資料だけにリンクしているか・`#<時間>` で今日が出るか）。
 
 ## 主要ファイル
 

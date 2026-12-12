@@ -1,8 +1,8 @@
-// クラスの課題の帯（#1599）。1 行の文「［課題］<課題名> 条件: 6 つ あと 5 つ（★ 5 つ）で課題クリア」（#1771）。
+// クラスの課題の帯（#1599）。1 行の文「［課題］<課題名> 条件: 6 こ あと 5 こ（★ 5 こ）で課題クリア」（#1771）。
 // 課題クリアのあとは「✓ 課題クリア」。作品も提出する課題では、提出の案内と［課題を提出する］を出す。
 // どのチャレンジができたか・必須かはカードの ✓ と ★ で分かるので、帯にはチャレンジごとの丸を出さない。
 //   - variant="full": レッスン表の上（components/lessons-library）
-//   - variant="compact": チャレンジの中の課題バーの同じ行（高さを変えない・「あと 5 つ（★ 5 つ）」だけ）
+//   - variant="compact": チャレンジの中の課題バーの同じ行（高さを変えない・「あと 5 こ（★ 5 こ）」だけ）
 //   - AssignmentReviewBand: 課題の「おさらい（課題の外）」のチャレンジの中の課題バー（「おさらい中 — 課題の数には入らない」と
 //     ［課題にもどる］・#2300）
 // 数え方は lib/lessons/assignment-progress.js（assignmentProgress の結果を `status` で受け、
@@ -125,7 +125,7 @@ const messages = defineMessages({
 });
 
 /**
- * 条件の文（「条件: 全部（6 つ）」など）。
+ * 条件の文（「条件: 全部（6 こ）」など）。
  * @param {object} intl - react-intl。
  * @param {object} status - assignmentProgress の結果。
  * @param {boolean} all - 条件が「全部」か。
@@ -191,7 +191,7 @@ AssignmentDots.propTypes = {
 };
 
 /**
- * 「あと n つで課題クリア」「★ あと n」または「✓ 課題クリア」。
+ * 「あと n こで課題クリア」「★ あと n」または「✓ 課題クリア」。
  * @param {object} props - props。
  * @param {object} props.status - assignmentProgress の結果。
  * @returns {React.ReactElement} 文。
@@ -226,8 +226,8 @@ AssignmentRemaining.propTypes = {
 };
 
 /**
- * 帯の文「あと 5 つ（★ 5 つ）で課題クリア」（short なら「あと 5 つ（★ 5 つ）」）または「✓ 課題クリア」。
- * 残っている必須が 0 なら「（★ R つ）」を出さない。
+ * 帯の文「あと 5 こ（★ 5 こ）で課題クリア」（short なら「あと 5 こ（★ 5 こ）」）または「✓ 課題クリア」。
+ * 残っている必須が 0 なら「（★ R こ）」を出さない。
  * @param {object} props - props。
  * @param {boolean} [props.short] - チャレンジの中の短い形か。
  * @param {object} props.status - assignmentProgress の結果。
@@ -402,7 +402,7 @@ LessonAssignmentBand.propTypes = {
     assignmentName: PropTypes.string,
     // 提出の案内と［課題を提出する］を出してよいか（assignment-progress.js の canSubmitAssignment）
     canSubmit: PropTypes.bool,
-    // 完了の条件が「全部」か（false なら「n つ」）
+    // 完了の条件が「全部」か（false なら「n こ」）
     completionAll: PropTypes.bool,
     // 「課題を提出する」（canSubmit で、まだ提出していないときだけ出す）
     onSubmit: PropTypes.func,

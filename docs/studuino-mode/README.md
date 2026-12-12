@@ -335,6 +335,9 @@ opcode は拡張機能 `smalrubotS1` のブロック（実行時は `smalrubotS1
 （`normal-practice-parts.js`。画面に見えている基板が動く）。Studuino モードのときは、Studuino モードの練習用の基板を動かす。
 通常モードは決まったポート（ロボットカーの配線）だけを動かし、ほかのポートへの命令は何もしない。
 
+どの基板を動かすときも、部品のブロックの命令は**命令の記録**（レッスンの「できた」の判定に使う）に、通常のブロックと同じ形で残す
+（`studuino-parts-log.js`。形と決まりは `docs/extension-smalrubot-s1/README.md` の「命令とセンサーの値の記録」）。
+
 通常の練習用の基板に写すときの決まり:
 
 - LED（A0・A1）、DC モーター（M1・M2）、アームのサーボ（D10）、センサー（A2・A4〜A7）を動かす・読む。
@@ -1173,7 +1176,7 @@ Content-Type: application/json
 - レッスンの「できた！」とヒントの吹き出しは、このパネルを避ける・指す
   （`lib/lessons/toast-placement.js` の `AVOID_SELECTOR`・`lib/lessons/hint-targets.js`）。
 - **停止**で LED・ブザーを消し、DC モーターを止める（サーボの角度は残す）。
-- **作品を読みこむ**（「ファイル → 新規」も。`PROJECT_LOADED`）と、サーボの角度をはじめ（90°）にもどす。緑の旗ではもどさない。
+- **作品を読みこむ**（「ファイル → 新規」も。`PROJECT_LOADED`）と、サーボの角度をはじめ（90°）に、DC モーターの速さをはじめ（50%）にもどす。緑の旗ではもどさない。
 - **割り当てていないポート・別の部品のポート** への命令は何もしない（書きこみでは使えないブロックになるもの）。
 - **実機（つないで動かすファームウェア）には送らない**。部品のブロックは書きこんで動かすためのもので、
   ファームウェアのコマンドとは対応しないため。
@@ -1252,11 +1255,11 @@ Studuino モードで書きこむと、パソコンから操作するための�
 
 | フォルダ | 中身 | ライセンスの表記 | 著作権者 |
 |---|---|---|---|
-| `Studuino` | 本体 | `Studuino.cpp` に GPL-2.0-or-later（ヘッダには表記なし） | Artec Corporation |
-| `MMA8653` | 加速度センサー（本体が include） | GPL-2.0-or-later | Akafugu Corporation |
+| `Studuino` | 本体 | GPL-2.0-or-later（`Studuino.cpp`・`Studuino.h`・`Bluetooth.h`・`libdefine.h`。`LICENSE.txt` を同梱） | Artec Corporation |
+| `MMA8653` | 加速度センサー（本体が include） | GPL-2.0-or-later（`LICENSE.txt` を同梱） | Akafugu Corporation |
 | `MPU6050` | ジャイロ（本体が include） | MIT | Jeff Rowberg |
-| `IRremoteForStuduino` | 赤外線リモコン受信（本体が include） | LGPL-2.1 | Ken Shirriff ほか（アーテック社が改変） |
-| `ColorSensor` | カラーセンサー（本体が include） | 表記なし | 不明 |
+| `IRremoteForStuduino` | 赤外線リモコン受信（本体が include） | LGPL-2.1（`LICENSE.txt` を同梱） | Ken Shirriff ほか（アーテック社が改変） |
+| `ColorSensor` | カラーセンサー（本体が include） | LGPL-2.1-or-later（`LICENSE.txt` を同梱） | Seeed Studio の Grove_I2C_Color_Sensor をアーテック社が改変 |
 
 ほかの 4 つ（`BusIOForStuduino`・`MSA301ForStuduino`・`Clock`・`Adafruit_CircuitPlayground`）は使わないので、コンテナに入れない。
 ボード定義（arduino-cli の FQBN・クロック・ブートローダ）は zip に無いので、人間の手元の Arduino IDE 用の設定から
@@ -1268,7 +1271,7 @@ Lambda が返す hex は、GPL のライブラリと利用者のプログラム�
 **オブジェクトコードの頒布** にあたるので、**対応するソースを入手できるようにする**。
 
 - **ライブラリのソース**: 書きこみのモーダルの「使っているライブラリとライセンス」から、使ったライブラリの版（ハッシュ）・
-  ライセンス・入手先を示す。入手先はアーテック社の公式の配布元を使う（配布元が無いときの扱いは「人間・実装で決めること」）。
+  ライセンス・入手先を示す。入手先はアーテック社の公式の配布元を使う。
 - **そのプログラムから生成した C++**: Lambda は hex と一緒に C++（`source`）を返す。画面には出さない（S9）が、
   モーダルから保存できるようにする。
 - **Lambda のコード**（構文木の検査と C++ の書き出し）: スモウルビーのリポジトリ（AGPL-3.0）で公開する。
@@ -1277,13 +1280,17 @@ Lambda が返す hex は、GPL のライブラリと利用者のプログラム�
 
 ### アーテック社への確認
 
-アーテック社への連絡は **リリースのあと**、動くものができてから「連携できた」報告として行う（人間の作業）。
-prod に出す前に回答を待つ必要は無い。
+アーテック社に確認し、次の回答を得た（使い方・商標の表記も了承済み）。
 
-- 表記の無いファイル（`Studuino.h` などのヘッダ・`ColorSensor`）のライセンスは、その報告のときに聞く。
-- サーバー（Lambda）でコンパイルして hex を返すことは、聞くのではなく報告として伝える。
-- ライブラリのソースの入手先は、アーテック社の公式の配布元
-  （<https://www.artec-kk.co.jp/studuino/ja/arduino.php>）を案内する。
+- `Studuino.h`・`Bluetooth.h`・`libdefine.h` は `Studuino.cpp` と同じく GPL-2.0-or-later。
+- `ColorSensor`（`ColorSensor.h` / `.cpp`）は、Seeed Studio の Grove_I2C_Color_Sensor ライブラリ（LGPL-2.1）を
+  アーテック社が改変したもので、LGPL-2.1-or-later。
+- アーテック社は、上の表示を各ファイルに足し、`Studuino`・`MMA8653`・`IRremoteForStuduino`・`ColorSensor` などにライセンスの全文
+  （`LICENSE.txt`）を同梱した（使わない `BusIOForStuduino` には `LICENSE`、`MSA301ForStuduino` には `license.txt` が足された）。
+  配布元の zip が差しかわったときは、`infra/smalruby-studuino-hex/container/third-party.json` の sha256 を新しい zip に合わせる
+  （合わないと、ライブラリなしでコンテナを作る。`docs/infra/smalruby-studuino-hex.md`）。
+- 公式の配布元は <https://www.artec-kk.co.jp/studuino/ja/arduino.php>。スモウルビーでは、非公開の保管場所に置いて使ってもよい。
+- サーバー（Lambda）でコンパイルして hex を返すことは、報告として伝えた。
 - ボードの設定は、スモウルビーの既存の書きこみの実装（アーテック社の技術者のサポートとコードの提供で作ったもの）を
   一次情報として決め、実機で確かめる。
 
@@ -1342,6 +1349,7 @@ prod に出す前に回答を待つ必要は無い。
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/dc-motor-speed.js` — DC モーターの速さの決まり（既定の速さ 50%・% の範囲・0〜255 への変換 `speedToPower`）。通常モードと Studuino モード、GUI の構文木と Ruby が共有する
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-mode-practice.js` — Studuino モードの練習用の基板（状態・値の範囲・予約）と、部品のブロックの実行（相手の基板に依らない `PART_HANDLERS` と、練習用の基板を動かす `PRACTICE_HANDLERS`）
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-parts-device.js` — 通常モードでつないだ実機を部品のブロックで動かす（ファームウェアのコマンドに変える・M4）
+- `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-parts-log.js` — 部品のブロックの命令を命令の記録に残す（レッスンの判定用）
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/firmware-ports.js` — ファームウェアのピンの番号と DC モーターの回し方の値（通常のブロックと部品のブロックで共有）
 - `packages/scratch-gui/src/components/studuino-practice-board/studuino-mode-practice-board.jsx` — Studuino モードの練習用の基板
 - `packages/scratch-gui/src/components/studuino-right-column/studuino-right-column.jsx` — Studuino モードの右の列（基板・下の札。VM の状態を受けて基板を描く）

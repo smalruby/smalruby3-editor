@@ -46,7 +46,8 @@ usage() {
 }
 
 # ----- どこで動いているかを確かめる -----
-if [[ -f /.dockerenv || -n "${DEVPOD:-}" || -n "${REMOTE_CONTAINERS:-}" ]]; then
+# devpod は compose の形で起動したコンテナに DEVPOD を入れず、DEVPOD_COMPOSE_PROJECT_NAME を入れる（#3461）。
+if [[ -f /.dockerenv || -n "${DEVPOD_COMPOSE_PROJECT_NAME:-}" || -n "${REMOTE_CONTAINERS:-}" ]]; then
     fail "コンテナの中では動かさない（ホスト用の clone で動かす）"
 fi
 command -v docker >/dev/null || fail "docker が無い"
@@ -149,11 +150,11 @@ trap 'rm -f "${LIST}"' EXIT
         mkdir -p .host-test
         tar -xf - --no-same-owner
         ' || fail "作業ツリーを volume に写せなかった"
-tr '\0' '\n' < "${LIST}" | sort | run_in none bash -c '
+tr '\0' '\n' < "${LIST}" | LC_ALL=C sort | run_in none bash -c '
     set -euo pipefail
     cat > .host-test/files.new
     if [[ -f .host-test/files ]]; then
-        comm -23 .host-test/files .host-test/files.new | while IFS= read -r f; do rm -f -- "${f}"; done
+        LC_ALL=C comm -23 <(LC_ALL=C sort .host-test/files) .host-test/files.new | while IFS= read -r f; do rm -f -- "${f}"; done
     fi
     mv .host-test/files.new .host-test/files
 '

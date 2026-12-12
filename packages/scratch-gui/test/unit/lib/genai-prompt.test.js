@@ -63,7 +63,7 @@ describe('splitPrompt', () => {
     test('splits into the requested parts that together keep every line', () => {
         const parts = splitPrompt(prompt, 3);
         expect(parts).toHaveLength(3);
-        expect(parts[0].startsWith('【3 つに分けた 1 つ目】')).toBe(true);
+        expect(parts[0].startsWith('【3 こに分けた 1 番目】')).toBe(true);
         expect(parts[0]).toContain('「受け取りました」とだけ');
         expect(parts[2]).toContain('これで全部です');
         for (let i = 0; i < 40; i++) {

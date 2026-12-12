@@ -1,5 +1,5 @@
 /**
- * The 「ゴール」 card of a lesson assignment: 「チャレンジを N つクリア（★ M つはかならず）」, the
+ * The 「ゴール」 card of a lesson assignment: 「チャレンジを N こクリア（★ M こはかならず）」, the
  * lessons the challenges come from and, when work is also submitted, that the student then makes
  * their own program and submits it. Sits above the start buttons of the assignment panel and the
  * joined confirmation, and in the teacher's student-view preview (assignmentGoal builds the data).

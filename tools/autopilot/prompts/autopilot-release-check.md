@@ -274,7 +274,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      次の round からは topic のプレビューになる。
    - 直しは**同じ EPIC の sub-issue**にする（フォローアップの EPIC を別に作らない）。
 3. **NG ごとに sub-issue を作る**（`plan.create`。`plan.existing` は作ってあるので作らない）:
-   - 題: `fix(<scope>): <観点の題> を直す`（commitlint の形・小文字始まり）
+   - 題: `fix(<scope>): <観点の題> を直す`（Conventional Commits の形）
    - 2 回目からの答えでは、`ngAspects`（NG になった観点: 機能性・安全性・操作性）を本文に書き、その観点の問い
      （観点のコメントの `- 問い（…）:` の行）を添える。直しの worker が、どの目で NG になったかを読めるようにする。
    - 本文の行頭に `autopilot-base: <topic ブランチ>`（2. の `TOPIC`）、1 行目か末尾に `marker`（`<!-- autopilot-release-ng ... -->`）、
