@@ -4986,13 +4986,17 @@ function requestBodyShape(raw) {
 /**
  * 失敗の記録に添える、要求の手がかり（純粋関数・#3551）。送られた body の形（値なし）・User-Agent の頭・
  * `?async=1` の有無。どこから送られた要求かを、あとから見分けるために使う。
- * @param {{body?:string, userAgent?:string, async?:boolean}} p
+ * 本文を写せなかった（上限を超えた・応答が本文を読む前に返った）のに `bodyBytes` があるときは、`(empty)` と
+ * 取りちがえないよう `(not kept, N bytes)` にする。
+ * @param {{body?:string, bodyBytes?:number, userAgent?:string, async?:boolean}} p
  * @returns {{shape:string, userAgent:string, async:boolean}}
  */
-function failureRequestInfo({ body = '', userAgent = '', async = false } = {}) {
+function failureRequestInfo({ body = '', bodyBytes = 0, userAgent = '', async = false } = {}) {
     const ua = String(userAgent || '').replace(/\s+/g, ' ').trim();
+    const text = String(body == null ? '' : body);
+    const bytes = Number(bodyBytes) > 0 ? Math.floor(Number(bodyBytes)) : 0;
     return {
-        shape: requestBodyShape(body),
+        shape: !text && bytes ? `(not kept, ${bytes} bytes)` : requestBodyShape(text),
         userAgent: ua ? shortSurface(ua, REQUEST_UA_MAX_CHARS) : '',
         async: async === true,
     };

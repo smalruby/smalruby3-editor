@@ -1519,6 +1519,7 @@ daemon の動作ログ（`tmp/autopilot-daemon.log` の `[autopilot-daemon] ...`
   あわせて、どこから何が送られたかを見分けるために、**送られた body の形**（キーの名前と値の型だけ。値は残さない。例
   `{issue:number, proceed:boolean, answers:[{id:string, key:string}]}`）・**User-Agent の頭**（60 字まで）・**`?async=1` の有無**を
   `failures[].request` に残す（`requestBodyShape`・`failureRequestInfo`。`sanitizeForSurface` を通す・#3551）。
+  本文を写せなかったとき（64KB を超えた・口が本文を読む前に応答した）は、空と取りちがえないよう `(not kept, N bytes)` にする。
   応答を返したあとに後ろで失敗した口（`POST /resolve-conflict`・`POST /current-status`）も記録する。守りで断った要求は記録しない。
   「いまはできない」の断り（tick がもう走っている・起動待ちの 503・処理中の二度押しなど。本文に `notNow: true` を付けた 409 / 503）も
   記録しない。解決する必要のない失敗だから（モニターはトーストだけを出す。分け方の正は `design-system.md` の 11 節「失敗の一覧」）。

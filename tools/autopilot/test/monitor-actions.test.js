@@ -266,6 +266,7 @@ test('peekRequestBody: 上限を超えた本文は写さない', async () => {
     assert.strictEqual(peek(), '{"issue":3}');
     req.emit('data', Buffer.alloc(REQUEST_PEEK_MAX_BYTES));
     assert.strictEqual(peek(), '');
+    assert.strictEqual(peek.bytes(), 11 + REQUEST_PEEK_MAX_BYTES);
 });
 
 test('pickJobResult: 決めた名前の短い値だけを拾い、秘密を伏せる（#2874）', () => {
@@ -538,6 +539,25 @@ test('failureRequestInfo: 形・User-Agent の頭・?async=1 の有無（#3551�
     assert.ok(long.userAgent.length <= 61, long.userAgent);
     assert.strictEqual(long.async, false);
     assert.strictEqual(failureRequestInfo({ body: '{}' }).userAgent, '');
+    // 写せなかった本文（上限を超えた・読む前に返った）を (empty) と取りちがえない
+    assert.strictEqual(failureRequestInfo({ body: '', bodyBytes: 70000 }).shape, '(not kept, 70000 bytes)');
+    assert.strictEqual(failureRequestInfo({ body: '', bodyBytes: 0 }).shape, '(empty)');
+    assert.strictEqual(failureRequestInfo({ body: '{"a":1}', bodyBytes: 7 }).shape, '{a:number}');
+});
+
+test('trackHttpAction: 上限を超えて写さなかった本文は (empty) ではなくバイト数で残す（#3551）', async () => {
+    const log = createActionLog({ now: () => 0 });
+    const route = (req, res) => {
+        req.on('data', () => {});
+        req.on('end', () => sendJson(res, 413, { error: 'too large' }));
+    };
+    const body = JSON.stringify({ issue: 1, pad: 'x'.repeat(70 * 1024) });
+    await withServer(route, log, async (base) => {
+        await fetch(`${base}/answer`, { method: 'POST', body });
+    });
+    const f = log.snapshot().failures;
+    assert.strictEqual(f.length, 1);
+    assert.strictEqual(f[0].request.shape, `(not kept, ${Buffer.byteLength(body)} bytes)`);
 });
 
 test('trackHttpAction: 失敗の記録に送られた body の形（値なし）を残す（#3551）', async () => {

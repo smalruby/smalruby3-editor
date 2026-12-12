@@ -143,7 +143,7 @@ const REQUEST_PEEK_MAX_BYTES = 64 * 1024;
  * 要求の本文を横から写す（どの Issue の操作かを失敗の記録に残すため）。各口は本文を同じ tick のうちに
  * `req.on('data')` で読み始めるので、ここで先に聞いても同じ chunk が両方に届き、口の読み取りは変わらない。
  * @param {object} req http.IncomingMessage
- * @returns {Function} () => 写した本文（上限を超えたら ''）
+ * @returns {Function} () => 写した本文（上限を超えたら ''）。`.bytes()` で受け取ったバイト数を返す（#3551）
  */
 function peekRequestBody(req) {
     const chunks = [];
@@ -154,7 +154,10 @@ function peekRequestBody(req) {
             if (size <= REQUEST_PEEK_MAX_BYTES) chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(String(c)));
         });
     }
-    return () => (size > REQUEST_PEEK_MAX_BYTES ? '' : Buffer.concat(chunks).toString('utf8'));
+    const read = () => (size > REQUEST_PEEK_MAX_BYTES ? '' : Buffer.concat(chunks).toString('utf8'));
+    // 写さなかった本文（上限を超えた・応答が読む前に返った）を「空」と取りちがえないため（#3551）
+    read.bytes = () => size;
+    return read;
 }
 
 /**
@@ -444,6 +447,7 @@ function trackHttpAction(req, res, url, actionLog, route) {
     // 失敗したときだけ使う、要求の手がかり（body の形・User-Agent の頭・?async=1。値は残さない・#3551）
     const requestInfo = () => failureRequestInfo({
         body: requestBody(),
+        bodyBytes: Math.max(requestBody.bytes(), Number(req.headers && req.headers['content-length']) || 0),
         userAgent: req.headers && req.headers['user-agent'],
         async: url.searchParams.get('async') === '1',
     });
