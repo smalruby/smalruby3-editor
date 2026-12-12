@@ -61,6 +61,37 @@ const isGoalDone = () => driver.executeScript('return window.__lessonGoalDone ==
 
 const waitForGoalDone = () => driver.wait(isGoalDone, 10000, 'goal was not satisfied');
 
+// The goals of `rubyEdited` (#3059): the goal itself, and `said` on its own monitor to know the
+// script did run, so that "not satisfied" is not only "not run yet".
+const attachRubyEditedGoals = (text) =>
+    driver.executeScript(
+        `window.__rubyEditedDone = false;
+         window.__saidDone = false;
+         window.smalruby.lessonGoal.attach([{type: 'rubyEdited'}], () => { window.__rubyEditedDone = true; });
+         window.smalruby.lessonGoal.attach([{type: 'said', text: arguments[0]}], () => { window.__saidDone = true; });`,
+        text,
+    );
+
+const isRubyEditedDone = () => driver.executeScript('return window.__rubyEditedDone === true;');
+
+const waitForSaid = () =>
+    driver.wait(
+        () => driver.executeScript('return window.__saidDone === true;'),
+        10000,
+        'the script did not run (said was not satisfied)',
+    );
+
+const clickByTestId = (testId) =>
+    driver.executeScript(`document.querySelector('[data-testid="${testId}"]').click();`);
+
+// The run button of the Ruby tab runs the script at the cursor.
+const runLineFromRubyTab = async (lineNumber) => {
+    await driver.executeScript('window.monacoEditor.setPosition({lineNumber: arguments[0], column: 1});', lineNumber);
+    await clickByTestId('ruby-toolbar-execute');
+};
+
+const SAY_PROGRAM = 'when_flag_clicked do\n  say("書きかえた")\nend\n';
+
 describe('Lesson goal monitor', () => {
     beforeAll(async () => {
         driver = await getDriver();
@@ -132,6 +163,53 @@ describe('Lesson goal monitor', () => {
         await driver.executeScript('window.smalruby.vm.greenFlag();');
         await waitForGoalDone();
         expect(await isGoalDone()).toBe(true);
+    });
+
+    describe('rubyEdited: the Ruby edited in the Ruby tab and run (#3059)', () => {
+        test('editing the Ruby and running it by the run button of the Ruby tab satisfies rubyEdited', async () => {
+            await loadUri(uri);
+            await waitForLessonGoalHook();
+            await attachRubyEditedGoals('書きかえた');
+            await rubyHelper.fillInRubyProgram(SAY_PROGRAM);
+
+            await runLineFromRubyTab(2);
+            await waitForSaid();
+            await driver.wait(isRubyEditedDone, 10000, 'rubyEdited was not satisfied');
+            expect(await isRubyEditedDone()).toBe(true);
+        });
+
+        test('running the Ruby by the run button of the Ruby tab without editing it does not satisfy rubyEdited', async () => {
+            await loadUri(uri);
+            await waitForLessonGoalHook();
+            // The blocks are made from the Ruby before the goal is attached: the Ruby tab then
+            // shows the Ruby of the blocks, not changed.
+            await putRubyProgram(SAY_PROGRAM, 'event_whenflagclicked');
+            await clickByTestId('gui-tab-ruby');
+            await driver.wait(
+                async () => (await rubyHelper.currentRubyProgram()).includes('書きかえた'),
+                10000,
+                'the Ruby tab did not show the program',
+            );
+            await driver.sleep(500);
+            await attachRubyEditedGoals('書きかえた');
+
+            await runLineFromRubyTab(2);
+            await waitForSaid();
+            await driver.sleep(500);
+            expect(await isRubyEditedDone()).toBe(false);
+        });
+
+        test('editing the Ruby and running it by the green flag on the Ruby tab satisfies rubyEdited', async () => {
+            await loadUri(uri);
+            await waitForLessonGoalHook();
+            await attachRubyEditedGoals('書きかえた');
+            await rubyHelper.fillInRubyProgram(SAY_PROGRAM);
+
+            await driver.findElement({ css: '[class*="green-flag_green-flag_"]' }).click();
+            await waitForSaid();
+            await driver.wait(isRubyEditedDone, 10000, 'rubyEdited was not satisfied');
+            expect(await isRubyEditedDone()).toBe(true);
+        });
     });
 
     test('completing the open challenge shows "You did it!" and records it', async () => {

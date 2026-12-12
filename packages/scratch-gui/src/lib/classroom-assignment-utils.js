@@ -167,6 +167,7 @@ const pageSaveKey = (page) =>
  * @param {number} state.meshGroupLimit - the chosen mesh group size
  * @param {number} state.savedMeshGroupLimit - the stored mesh group size
  * @param {boolean} [state.lessonChanged] - the lesson draft differs from the stored lesson
+ * @param {boolean} [state.standardSourceChanged] - another version of the standard assignment was put in (#3037)
  * @returns {boolean} true when leaving would lose a change
  */
 const hasUnsavedAssignmentChanges = ({
@@ -179,8 +180,9 @@ const hasUnsavedAssignmentChanges = ({
     meshGroupLimit,
     savedMeshGroupLimit,
     lessonChanged = false,
+    standardSourceChanged = false,
 }) => {
-    if (lessonChanged) return true;
+    if (lessonChanged || standardSourceChanged) return true;
     if (starterMode !== savedStarterMode) return true;
     if (normalizePeerView(peerView) !== normalizePeerView(savedPeerView)) return true;
     if (normalizeMeshGroupLimit(meshGroupLimit) !== normalizeMeshGroupLimit(savedMeshGroupLimit)) return true;

@@ -285,6 +285,24 @@ function directivesBlockDispatch(entry) {
 }
 
 /**
+ * worker が終わったときに、本文のディレクティブのキャッシュを捨てる Issue（純粋関数・#3486）。
+ * worker は本文を書きかえうる（triage が `autopilot-after:` を足す・decompose / release-check が
+ * sub-issue の本文を書く）。キャッシュを TTL のあいだ使い続けると、書きかえる前の本文で着手を判定してしまう。
+ * worker の Issue と、結果の `createdSubIssues`（正の整数だけ）を返す。
+ * @param {number} issue worker の Issue
+ * @param {object|null} result 結果ファイルの中身（読めなかったときは null）
+ * @returns {number[]}
+ */
+function directiveIssuesToForget(issue, result) {
+    const created = Array.isArray(result && result.createdSubIssues) ? result.createdSubIssues : [];
+    const out = [issue];
+    for (const n of created.map(Number)) {
+        if (Number.isInteger(n) && n > 0 && !out.includes(n)) out.push(n);
+    }
+    return out;
+}
+
+/**
  * `autopilot-after:` の依存のうち、まだ完了していないものを返す（純粋関数）。
  * 完了 = GitHub で closed（closedSet に含まれる）または Project Status が終端
  * （{@link TERMINAL_STATUSES}）。Project にも closedSet にも見つからない依存は
@@ -1712,20 +1730,68 @@ function liveWorkerIssuesFromSessions(sessionNames) {
  * 🙋 だけ付けた・#972）とみなし、worker 不在なら自動再開してよい。人間が意図的に付けた HITL は
  * 上記のゲート/resting 系 AI Status を使うので、この関数の対象にはならない。実作業系フェーズの
  * hitl 結果は {@link applyResult} が Status=Blocked にするので対象外（#1310）。
+ *
+ * **人間が止めた Issue は除く（#3500）**: `POST /stop` で止めた Issue は `stopped` に入る。止めた直後は
+ * Project が In Progress + 実作業系 AI Status のままなので、除かないと次の tick で起動し直してしまう。
  * @param {object[]} items 各 { issue, status, aiStatus }
  * @param {Set<number>} liveIssues 生存中 worker の issue 番号集合（in-memory running ∪ tmux）
+ * @param {Set<number>} [stopped] 人間が止めた issue 番号（{@link pruneStopRequests} で絞ったもの）
  * @returns {{issue:number, phase:string}[]} 再ディスパッチ対象（issue + phase）
  */
-function selectStalledInFlightItems(items, liveIssues) {
+function selectStalledInFlightItems(items, liveIssues, stopped) {
     const live = liveIssues || new Set();
+    const stop = stopped || new Set();
     const out = [];
     for (const item of items || []) {
         if (!item || item.status !== 'In Progress') continue;
         const phase = IN_FLIGHT_WORK_PHASE_BY_AI_STATUS[item.aiStatus];
         if (!phase) continue;
         if (live.has(item.issue)) continue;
+        // 人間が POST /stop で止めた Issue は、worker が居なくても起動し直さない（#3500）
+        if (stop.has(item.issue)) continue;
         out.push({ issue: item.issue, phase });
     }
+    return out;
+}
+
+/**
+ * 人間が `POST /stop` で止めた印のうち、まだ要るものだけを残す（純粋関数・#3500）。
+ *
+ * 印が要るのは、item がまだ「worker の居ない実作業中」（In Progress + 実作業系 AI Status）のあいだだけ。
+ * この形のままだと {@link selectStalledInFlightItems} が止まった worker とみなして起動し直す。
+ * 止めた run は dispatch が Blocked + 🙋（人間ゲート）にするので、Status が動いたら印は役目を終える
+ * （そのあとは 🙋 を外す・Status を動かすという人間の操作で再開する）。Project から消えた Issue の印も捨てる。
+ * Blocked にする書き込みが失敗して In Progress のまま残ったときは、印が残って起動しない（人間が Status を
+ * 動かすか、モニターの /inject で再開する）。
+ * @param {Set<number>|null} stopped いまの印
+ * @param {object[]} items Project items（各 { issue, status, aiStatus }）
+ * @returns {Set<number>} 残す印
+ */
+function pruneStopRequests(stopped, items) {
+    const out = new Set();
+    if (!stopped || !stopped.size) return out;
+    const byIssue = new Map((items || []).filter(Boolean).map((it) => [it.issue, it]));
+    for (const issue of stopped) {
+        const item = byIssue.get(issue);
+        if (item && item.status === 'In Progress' && IN_FLIGHT_WORK_PHASE_BY_AI_STATUS[item.aiStatus]) out.add(issue);
+    }
+    return out;
+}
+
+/**
+ * run が終わったあとの止めた印（純粋関数・#3500）。runner が `stopped` で終えたときだけ印を残す
+ * （dispatch が Blocked + 🙋 にし、{@link pruneStopRequests} が Status の移りを見て捨てる）。
+ * それ以外（`/stop` を押したときには worker が結果を書き終えていて結果を反映した・失敗した）は、止めは
+ * 効いていないので印を捨てる。残すと、反映で次の実作業系フェーズ（例 implement → Self-Reviewing）を
+ * 待つ形になった item を {@link selectStalledInFlightItems} が拾わず、🙋 も無いまま止まる。
+ * @param {Set<number>|null} stopped いまの印
+ * @param {number} issue
+ * @param {string} action runPhase の結果の action
+ * @returns {Set<number>} 残す印
+ */
+function stopRequestsAfterRun(stopped, issue, action) {
+    const out = new Set(stopped || []);
+    if (action !== 'stopped') out.delete(issue);
     return out;
 }
 
@@ -5298,12 +5364,16 @@ function humanWaitRows(items, opts = {}) {
  */
 function containerGuard(input = {}) {
     const env = input.env || {};
-    const inside = input.dockerenvExists === true || env.DEVPOD === 'true' || env.REMOTE_CONTAINERS === 'true';
+    // devpod は compose の形で起動したコンテナに DEVPOD=true を入れず、DEVPOD_COMPOSE_PROJECT_NAME を入れる（#3461）
+    const inside =
+        input.dockerenvExists === true ||
+        (typeof env.DEVPOD_COMPOSE_PROJECT_NAME === 'string' && env.DEVPOD_COMPOSE_PROJECT_NAME.trim() !== '') ||
+        env.REMOTE_CONTAINERS === 'true';
     if (inside) return { inside: true, reason: null };
     return {
         inside: false,
         reason: 'autopilot は devcontainer の中でだけ起動します。ここはコンテナの外（ホスト）なので起動しません' +
-            '（/.dockerenv も DEVPOD=true も REMOTE_CONTAINERS=true もありません）。' +
+            '（/.dockerenv も DEVPOD_COMPOSE_PROJECT_NAME も REMOTE_CONTAINERS=true もありません）。' +
             'devpod ssh でコンテナに入ってから起動してください（.claude/rules/host-handoff.md の「コンテナとホストの役割」）。',
     };
 }
@@ -5344,6 +5414,8 @@ module.exports = {
     IN_FLIGHT_WORK_PHASE_BY_AI_STATUS,
     liveWorkerIssuesFromSessions,
     selectStalledInFlightItems,
+    pruneStopRequests,
+    stopRequestsAfterRun,
     handOffAiStatusFromIntents,
     classifyInFlightRecovery,
     PROMPT_DIR,
@@ -5357,6 +5429,7 @@ module.exports = {
     parseAfterIssues,
     directivesOnFetchFailure,
     directivesBlockDispatch,
+    directiveIssuesToForget,
     unresolvedAfterIssues,
     isInfraItem,
     infraIssueSet,

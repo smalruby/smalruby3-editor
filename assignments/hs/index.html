@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<!-- Built by assignments/src/pages/build.mjs from the catalog. Do not edit by hand. -->
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>高校 | スモウルビー標準課題</title>
+<meta name="description" content="スモウルビーの標準課題（高校）。情報Iのプログラミングを、共通テストと同じ日本語の表記（DNCL）とRubyの両方で学びます。ブロックから文字のプログラムへ橋をかけます。">
+<link rel="canonical" href="https://smalruby.app/assignments/hs/">
+<link rel="shortcut icon" href="../../static/favicon.ico">
+<style>
+:root{--text:#575E75;--action:#3373CC;--action-dark:#2F6ABC;--border:rgba(0,0,0,.15);--bg:#F9F9F9}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--text);font:14px/1.6 "Helvetica Neue",Helvetica,Arial,"Hiragino Kaku Gothic ProN","Noto Sans JP",Meiryo,sans-serif;overflow-wrap:anywhere}
+a{color:var(--action)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ext{display:inline-flex;white-space:nowrap}.ext::before{content:"\2060"}
+.ext svg{width:1em;height:1em;margin-left:.25em;vertical-align:-.125em}
+.head{min-height:50px;background:#855CD6;color:#fff;display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;padding:8px 20px}
+.head a{color:#fff;text-decoration:none}.head a:hover{text-decoration:underline}
+.head .back{white-space:nowrap}.head .sep{width:1px;height:22px;background:rgba(255,255,255,.45)}
+.head .crumb{font-size:15px}.head .crumb b{font-weight:700}
+main{max-width:1200px;margin:0 auto;padding:24px 48px 32px}
+h1{font-size:22px;font-weight:700;margin:0;line-height:1.3}
+h2{font-size:17px;font-weight:700;margin:24px 0 8px}
+.lbl{font-size:12px}.lead{margin:8px 0 0;max-width:52em}
+.title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px}
+.btn{display:inline-flex;align-items:center;gap:.25rem;min-height:36px;padding:0 1rem;border-radius:4px;font-weight:700;font-size:14px;white-space:nowrap;text-decoration:none}
+.btn:focus-visible,.tab:focus-visible{outline:2px solid var(--action);outline-offset:2px}
+.primary{background:var(--action);border:1px solid var(--action-dark);color:#fff}.primary:hover{background:var(--action-dark)}
+.secondary{background:#fff;border:1px solid var(--border);color:var(--action)}
+.secondary:hover,.text:hover{background:var(--bg);color:var(--action-dark)}
+.text{color:var(--action);padding:0 .625rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:.875rem;margin:16px 0}
+.card{border:1px solid var(--border);border-radius:.5rem;background:#fff;overflow:hidden;display:flex;flex-direction:column}
+.band{min-height:4rem;padding:.5rem .875rem;color:#fff;display:flex;flex-direction:column;justify-content:center}
+.band b{font-size:17px;font-weight:700;line-height:1.3}.band span{font-size:12px}
+.card.big .band{min-height:5.5rem}.card.big .band b{font-size:22px}
+.card-body{padding:.6rem .875rem;flex:1}.card-body p{margin:0 0 4px}
+.card-foot{border-top:1px solid var(--border);padding:4px 6px;display:flex;flex-wrap:wrap;gap:2px}
+.card-foot .btn{min-height:32px}
+.info{border:1px solid var(--border);border-radius:.5rem;padding:10px 16px;display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;margin:16px 0}
+.info b{font-weight:700}.info .name{color:var(--action)}
+.pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#E9F1FC;color:var(--action-dark)}
+.scroll{overflow-x:auto;border:1px solid var(--border);border-radius:.5rem}
+table{border-collapse:collapse;width:100%;background:#fff}
+th{font-size:12px;font-weight:700;text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);background:var(--bg)}
+td{padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08);vertical-align:top}
+tr:last-child td{border-bottom:0}
+.c{text-align:center}.nowrap{white-space:nowrap}.detail{display:block;font-size:12px}tr.self td{background:#F0F4FB;font-weight:700}
+td a{font-weight:700;white-space:nowrap}
+.flow{font-size:12px;margin-top:2px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--border);margin:16px 0}
+.tab{padding:8px 14px;font-weight:700;color:var(--text);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--action);border-color:var(--action)}
+.panel>h2:first-child{margin-top:0}
+.note{background:#FEF3E5;color:#7A4D1F;border-radius:4px;padding:8px 12px;font-size:13px;margin:16px 0}
+.share{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-start}
+.share .url{font:700 17px/1.4 Menlo,Consolas,monospace;margin:4px 0 8px}
+.qr{border:1px solid var(--border);border-radius:.5rem;padding:8px;background:#fff;line-height:0}
+code{font-family:Menlo,Consolas,monospace}
+.sources{font-size:12px;margin:6px 0 0;padding-left:1.2em}
+footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
+@media (max-width:620px){main{padding:16px}footer{padding:0 16px 16px}.head{padding:8px 12px}.head .sep{display:none}.card.big .band{min-height:4rem}}
+</style>
+</head>
+<body>
+<header class="head"><a class="back" href="../../">← スモウルビーに戻る</a><span class="sep" aria-hidden="true"></span><nav class="crumb" aria-label="パンくずリスト"><a href="../">標準課題</a> › <b>高校</b></nav></header>
+<main>
+<div class="title"><h1>高校</h1></div>
+<p class="lead">情報Iのプログラミングを、共通テストと同じ日本語の表記（DNCL）とRubyの両方で学びます。ブロックから文字のプログラムへ橋をかけます。</p>
+<p class="lbl">高等学校学習指導要領（平成30年告示） 情報科 情報I</p>
+<p>資料のある単元は、まだありません。</p>
+<div class="info" data-upcoming><b>準備中</b><span>アルゴリズムとプログラミング（日本語の表記とRuby）（情報I 高1・情報I (3)）</span><span>ネットワークとデータ（メッシュ）（情報I 高1・情報I (4)）</span></div>
+<h2 id="others">ほかの教材との比べ</h2>
+<div class="scroll"><table>
+<tr><th scope="col">教材</th><th scope="col">対象</th><th scope="col" class="c">ブロック</th><th scope="col" class="c">文字のプログラム</th><th scope="col" class="c">日本語で書く</th><th scope="col" class="c">共通テストの表記</th><th scope="col" class="c">ネットワーク・双方向</th><th scope="col" class="c">計測・制御</th></tr>
+<tr class="self"><td>スモウルビー</td><td class="nowrap">小・中・高</td><td class="c">●</td><td class="c">●<span class="detail">Ruby</span></td><td class="c">●<span class="detail">ふりがな・日本語の表記</span></td><td class="c">●<span class="detail">DNCL</span></td><td class="c">●<span class="detail">メッシュ</span></td><td class="c">●<span class="detail">micro:bit・アーテックロボ・AkaDako</span></td></tr>
+<tr><td>プログル（みんなのコード）</td><td class="nowrap">小・中・高</td><td class="c">●<span class="detail">小学校</span></td><td class="c">●<span class="detail">Python。高校</span></td><td class="c"></td><td class="c"></td><td class="c">●<span class="detail">チャット。中学校</span></td><td class="c">●<span class="detail">micro:bit。小学校の理科</span></td></tr>
+<tr><td>ドリトル</td><td class="nowrap">小・中・高</td><td class="c"></td><td class="c">●<span class="detail">ドリトル</span></td><td class="c">●</td><td class="c">●<span class="detail">どんくり</span></td><td class="c">●<span class="detail">ネットワーク通信</span></td><td class="c">●<span class="detail">外部機器</span></td></tr>
+<tr><td>なでしこ</td><td class="nowrap">高</td><td class="c"></td><td class="c">●<span class="detail">なでしこ</span></td><td class="c">●</td><td class="c"></td><td class="c"></td><td class="c"></td></tr>
+<tr><td>ピクトグラミング</td><td class="nowrap">小・中・高</td><td class="c">●<span class="detail">Pictoch</span></td><td class="c">●<span class="detail">Python・JavaScript・Ruby</span></td><td class="c">●<span class="detail">日本語・ひらがなの命令</span></td><td class="c">●<span class="detail">PICTO</span></td><td class="c"></td><td class="c"></td></tr>
+</table></div>
+<p class="lbl">●は、その教材が扱っている（出典がある）印です。空の欄は、調べた範囲では見つからなかったもので、扱わないという意味ではありません。スモウルビーは1つの道具で、ブロックから文字のプログラム・共通テストの表記まで続けられます。ネットワークと計測・制御も同じ画面で扱えます。</p>
+<p class="lbl">調べた時点: 2026年4月。各教材の公式サイト:</p>
+<ul class="sources">
+<li>プログル（みんなのコード）: <a href="https://code.or.jp/" target="_blank" rel="noopener">https://code.or.jp/<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a>・<a href="https://proguru.jp/" target="_blank" rel="noopener">https://proguru.jp/<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a>・<a href="https://middle.proguru.jp/" target="_blank" rel="noopener">https://middle.proguru.jp/<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a>・<a href="https://high.proguru.jp/" target="_blank" rel="noopener">https://high.proguru.jp/<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></li>
+<li>ドリトル: <a href="https://dolittle.eplang.jp/" target="_blank" rel="noopener">https://dolittle.eplang.jp/<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></li>
+<li>なでしこ: <a href="https://nadesi.com/" target="_blank" rel="noopener">https://nadesi.com/<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></li>
+<li>ピクトグラミング: <a href="https://pictogramming.org/" target="_blank" rel="noopener">https://pictogramming.org/<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></li>
+</ul>
+</main>
+<footer>標準課題の資料は CC0 1.0 で公開しています。先生用の資料も公開の資料です。生徒の入口には出しません。</footer>
+</body>
+</html>

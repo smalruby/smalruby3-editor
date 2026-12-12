@@ -135,4 +135,87 @@ describe('GoogleDriveSaverHOC', () => {
         // Should have retried updateFile after re-auth
         expect(googleDriveAPI.updateFile).toHaveBeenCalledTimes(2);
     });
+    describe('Google sign-in errors (#3456)', () => {
+        let alertSpy;
+
+        const renderSaver = (googleDriveFile) => {
+            store = mockStore({
+                scratchGui: {
+                    projectState: { loadingState: 'SHOWING_WITHOUT_ID' },
+                    projectChanged: false,
+                    projectTitle: 'test-project',
+                    vm: vm,
+                    googleDriveFile,
+                },
+                locales: { locale: 'en' },
+            });
+            let capturedProps;
+            const Component = (props) => {
+                capturedProps = props;
+                return <div />;
+            };
+            const WrappedComponent = GoogleDriveSaverHOC(Component);
+            renderWithIntl(
+                <WrappedComponent
+                    store={store}
+                    saveProjectSb3={jest.fn().mockResolvedValue(new ArrayBuffer(8))}
+                    targetCodeToBlocks={jest.fn().mockResolvedValue({
+                        result: true,
+                        apply: jest.fn().mockResolvedValue(),
+                    })}
+                />,
+            );
+            return capturedProps;
+        };
+
+        const signInError = (code) => {
+            const error = new Error(`Authentication failed: ${code}`);
+            error.googleAuthError = code;
+            return error;
+        };
+
+        beforeEach(() => {
+            jest.clearAllMocks();
+            alertSpy = jest.spyOn(window, 'alert').mockImplementation(() => {});
+        });
+
+        afterEach(() => {
+            alertSpy.mockRestore();
+        });
+
+        test('points to the Google account connections page when saving a copy fails with invalid_request', async () => {
+            googleDriveAPI.uploadFile.mockRejectedValueOnce(signInError('invalid_request'));
+            const props = renderSaver({ fileId: null, fileName: null, folderId: null, isGoogleDriveFile: false });
+
+            await props.onSaveToGoogleDrive('a.sb3', null);
+
+            expect(alertSpy).toHaveBeenCalledTimes(1);
+            expect(alertSpy.mock.calls[0][0]).toContain('https://myaccount.google.com/connections');
+        });
+
+        test('stays quiet when the user did not allow access', async () => {
+            googleDriveAPI.uploadFile.mockRejectedValueOnce(signInError('access_denied'));
+            const props = renderSaver({ fileId: null, fileName: null, folderId: null, isGoogleDriveFile: false });
+
+            await props.onSaveToGoogleDrive('a.sb3', null);
+
+            expect(alertSpy).not.toHaveBeenCalled();
+        });
+
+        test('does not ask for a token again when the sign-in itself failed on save', async () => {
+            googleDriveAPI.updateFile.mockRejectedValueOnce(signInError('admin_policy_enforced'));
+            const props = renderSaver({
+                fileId: 'existing-file-id',
+                fileName: 'test.sb3',
+                folderId: null,
+                isGoogleDriveFile: true,
+            });
+
+            await props.onSaveDirectlyToGoogleDrive(true);
+
+            expect(googleDriveAPI.requestAccessToken).not.toHaveBeenCalled();
+            expect(alertSpy).toHaveBeenCalledTimes(1);
+            expect(alertSpy.mock.calls[0][0]).toMatch(/administrator/);
+        });
+    });
 });

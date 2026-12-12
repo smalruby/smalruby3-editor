@@ -1,0 +1,48 @@
+{
+    "schemaVersion": 2,
+    "id": "kyou-kara-programmer-first-step",
+    "unit": "kyou-kara-programmer",
+    "name": "first-step",
+    "version": "1.0.0",
+    "number": 1,
+    "title": "はじめの一歩（スモウルビーの地図と最初の 5 分）",
+    "goal": "スモウルビーの画面の部分の名前と、ヒントを見ながら進めるレッスンの進め方を知る。",
+    "schoolType": "es",
+    "grade": 4,
+    "subject": "教科を問わない（総合的な学習の時間・算数・理科などのプログラミング）",
+    "curriculum": [
+        {
+            "edition": "2017",
+            "item": "総則 第3の1(3)イ",
+            "title": "プログラミングを体験しながら、論理的思考力を身に付けるための学習活動"
+        }
+    ],
+    "hours": 1,
+    "starter": null,
+    "license": "CC0-1.0",
+    "lessons": [
+        {
+            "course": "kyou-kara-programmer",
+            "lessons": [
+                "blocks-l0",
+                "blocks-l1"
+            ]
+        }
+    ],
+    "submit": {
+        "project": null,
+        "worksheet": false
+    },
+    "files": [
+        {
+            "file": "student/map.pdf",
+            "kind": "map",
+            "audience": "student"
+        },
+        {
+            "file": "teacher/script.pdf",
+            "kind": "script",
+            "audience": "teacher"
+        }
+    ]
+}

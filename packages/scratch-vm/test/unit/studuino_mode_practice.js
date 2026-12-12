@@ -158,6 +158,23 @@ test('作品を読みこむ（PROJECT_LOADED）と、サーボの角度がはじ
     t.end();
 });
 
+test('作品を読みこむ（PROJECT_LOADED）と、DC モーターの速さがはじめにもどる（旗では残す・#3183）', (t) => {
+    const { runtime, board, port } = setup();
+    const initial = port('M1').speed;
+    board.dcMotorSpeed('M1', 100);
+    runtime.emit('PROJECT_START');
+    t.equal(port('M1').speed, 100, '旗では速さは残す');
+    runtime.emitted.length = 0;
+    runtime.emit('PROJECT_LOADED');
+    t.equal(port('M1').speed, initial);
+    t.equal(port('M1').speed, 50, 'はじめの速さは 50%（#3173）');
+    t.ok(
+        runtime.emitted.some(({ name }) => name === StuduinoModePracticeBoard.STATE_EVENT),
+        '変わった状態を送る',
+    );
+    t.end();
+});
+
 test('予約: 積み重ねて、動かすと全部いっしょに動いて空になる・旗で空にする', (t) => {
     const { runtime, board, port } = setup();
     const ext = { studuinoPractice: board };

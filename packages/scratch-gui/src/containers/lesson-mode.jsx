@@ -32,7 +32,9 @@ import {
     saveRememberedRole,
 } from '../lib/lessons/lesson-role';
 import { openAssignmentLessonsLibrary } from '../lib/lessons/open-lessons-library';
+import { isRubyLineQuestion, partQuizAnswerSprite } from '../lib/lessons/part-quiz';
 import { challengeOpenContext, readinessOffer, reviewReturnTarget } from '../lib/lessons/readiness';
+import { startNeedsReplaceConfirm } from '../lib/lessons/replace-confirm';
 import { challengeForRole } from '../lib/lessons/role-swap';
 import { useIdleNudge } from '../lib/lessons/use-idle-nudge';
 import { computeBoundSeat } from '../lib/mesh-v2-classroom-binding.jsx';
@@ -81,6 +83,7 @@ const LessonMode = ({
     current,
     dispatch,
     dnclMode,
+    editingTargetId = null,
     fromAssignment = false,
     fromReview = false,
     hint,
@@ -135,6 +138,12 @@ const LessonMode = ({
     //    作品ができる前に別のチャレンジに変わっても二度は頼まない（できた作品で
     //    そのチャレンジを開く）。ref は pendingChallengeId が無くなるときに消す
     const startedForRef = useRef(null);
+    // 最後にチャレンジを開いたときのステージの target とチャレンジ（#3350）。いまのステージがこれと同じなら、いまの
+    // 作品はレッスンのチャレンジのために作った作品なので、次のチャレンジへ移るときに置きかえの確認を出さない。
+    // チャレンジは、「ほかのチャレンジへ」などでレッスンを閉じたあとに同じチャレンジを選びなおしたとき、始めなおしとして
+    // 確認するのに使う（取り組み中のプログラムが消えるため）。「レッスンをおえる」で消す（そのあとはレッスンの外の作品として扱う）
+    const lessonProjectRef = useRef(null);
+    const openedChallengeId = current ? current.challenge.id : null;
     useEffect(() => {
         if (pendingChallengeId === null) {
             startedForRef.current = null;
@@ -150,8 +159,17 @@ const LessonMode = ({
             return;
         }
         startedForRef.current = pendingChallengeId;
+        const lessonProject = lessonProjectRef.current;
+        const needsConfirm = startNeedsReplaceConfirm({
+            projectChanged,
+            lessonStage: lessonProject ? lessonProject.stage : null,
+            stage: vm && vm.runtime && vm.runtime.getTargetForStage ? vm.runtime.getTargetForStage() : null,
+            restartsCurrent:
+                openedChallengeId === pendingChallengeId ||
+                Boolean(lessonProject && lessonProject.challengeId === pendingChallengeId),
+        });
         // eslint-disable-next-line no-alert
-        if (projectChanged && !window.confirm(intl.formatMessage(sharedMessages.replaceProjectWarning))) {
+        if (needsConfirm && !window.confirm(intl.formatMessage(sharedMessages.replaceProjectWarning))) {
             onCancelStart();
             return;
         }
@@ -166,7 +184,9 @@ const LessonMode = ({
         projectChanged,
         intl,
         dnclMode,
+        openedChallengeId,
         studuinoMode,
+        vm,
         onCancelStart,
         onExitDnclMode,
         onOpenStuduinoLessonGuard,
@@ -244,7 +264,12 @@ const LessonMode = ({
             })
             .then(() => {
                 // 途中で取り消された・別のチャレンジに変わったときは開かない
-                if (pendingRef.current === challengeId) onOpenChallenge(challengeId, roleInfo);
+                if (pendingRef.current !== challengeId) return;
+                // この作品はレッスンの作品（次のチャレンジへ移るときに置きかえの確認を出さない・#3350）。準備のあいだに
+                // ほかの作品に差しかわったときは、その作品をレッスンの作品として覚えない
+                const stage = stageOf();
+                lessonProjectRef.current = stage === startStage ? { stage, challengeId } : null;
+                onOpenChallenge(challengeId, roleInfo);
             });
     }, [isAnyCreatingNewState, isShowingWithoutId, pendingChallengeId, dispatch, onOpenChallenge, vm]);
 
@@ -340,6 +365,27 @@ const LessonMode = ({
     const handleMissPartQuiz = useCallback(() => {
         if (currentId) onMissPartQuiz(currentId);
     }, [currentId, onMissPartQuiz]);
+    // 行を聞く問い（Ruby のコースの「読む」段）は、チャレンジの `code` を入れたスプライト（ネコ）のプログラムの行を聞く。
+    // ほかのスプライト（ネズミ）を選んでいると、ルビータブにそのプログラムが出て、行の番号だけでは答え合わせできない。
+    // 問いのあいだはクイズの受け皿でスプライトを選び直せないので、答えのスプライトを編集中にもどす（#3316）
+    // 答えのスプライトは始め方と同じ setup（コースの setup を合わせたもの・setupForChallenge）で決める。
+    // ほかのチャレンジを準備しているあいだ（pendingChallengeId）は、作品が差しかわる途中なので切りかえない（準備の
+    // 最後に、始め方が code を入れたスプライトを編集中にする）
+    const asksRubyLine = Boolean(
+        partQuiz &&
+        partQuizSolved < partQuiz.questions.length &&
+        isRubyLineQuestion(partQuiz.questions[partQuizSolved]),
+    );
+    const answerSprite = asksRubyLine
+        ? partQuizAnswerSprite(vm, setupForChallenge(current.course, current.challenge))
+        : null;
+    const answerSpriteId = answerSprite ? answerSprite.id : null;
+    const editingAnswerSprite = !answerSpriteId || editingTargetId === answerSpriteId;
+    const preparingChallenge = Boolean(pendingChallengeId);
+    useEffect(() => {
+        if (editingAnswerSprite || preparingChallenge || !vm || typeof vm.setEditingTarget !== 'function') return;
+        vm.setEditingTarget(answerSpriteId);
+    }, [answerSpriteId, editingAnswerSprite, preparingChallenge, vm]);
 
     // 「先にじゅんびチェックをする？」（#2299）: じゅんびチェックのあるコースのレッスン 1 の最初のチャレンジを、はじめて
     // 開いたときに 1 回だけ聞く（lib/lessons/readiness.js の readinessOffer）。聞いたらすぐ覚える（閉じずにページを
@@ -424,6 +470,8 @@ const LessonMode = ({
 
     const handleEnd = useCallback(() => {
         sendLessonEvent(LESSON_EVENTS.LESSON_END, current, { fromAssignment, teacherLoggedIn });
+        // レッスンをおえたあとの作品は、レッスンの外の作品として扱う（チャレンジを始めるときに確認する・#3350）
+        lessonProjectRef.current = null;
         onEndLesson();
     }, [current, fromAssignment, onEndLesson, teacherLoggedIn]);
 
@@ -473,6 +521,7 @@ const LessonMode = ({
             {partQuiz && (
                 <LessonPartQuiz
                     key={currentId}
+                    editingAnswerSprite={editingAnswerSprite}
                     questions={partQuiz.questions}
                     solved={partQuizSolved}
                     onMiss={handleMissPartQuiz}
@@ -501,6 +550,8 @@ LessonMode.propTypes = {
     }),
     dispatch: PropTypes.func.isRequired,
     dnclMode: PropTypes.bool,
+    // 編集中のスプライトの id（reducers/targets.js）。行を聞く問いの答えのスプライトかを見る（#3316）
+    editingTargetId: PropTypes.string,
     // クラスの課題から開いたか（GA の計測で送る）
     fromAssignment: PropTypes.bool,
     // 課題の「おさらい（課題の外）」として開いたか（課題バーに「おさらい中」と「課題にもどる」・#2300）
@@ -581,6 +632,7 @@ const mapStateToProps = (state) => {
         assignmentLesson: selectStudentLesson(state),
         current: getCurrentChallenge(state),
         dnclMode: state.scratchGui.dnclMode.dnclMode,
+        editingTargetId: state.scratchGui.targets.editingTarget || null,
         fromAssignment: Boolean(state.scratchGui.lessonMode.fromAssignment),
         fromReview: Boolean(state.scratchGui.lessonMode.fromReview),
         lastAssignmentChallengeId: state.scratchGui.lessonMode.lastAssignmentChallengeId || null,

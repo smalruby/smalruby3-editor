@@ -5,6 +5,7 @@ import React from 'react';
 import { defineMessages, injectIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import analytics from '../lib/analytics';
+import { alertGoogleAuthError, googleAuthErrorKind } from '../lib/google-auth-error';
 import googleDriveAPI from '../lib/google-drive-api';
 import intlShape from '../lib/intlShape.js';
 import log from '../lib/log';
@@ -244,6 +245,19 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
                 console.error('[GoogleDriveSaver] Direct save failed:', error);
                 log.error('Failed to save project to Google Drive:', error);
 
+                // The Google sign-in itself failed: asking for a token again
+                // would fail the same way, so say what to do instead (#3456).
+                // Auto-save stays quiet and shows the auth error status.
+                if (googleAuthErrorKind(error)) {
+                    if (isUserInitiated) {
+                        this.setState({ saveDirectStatus: 'idle' });
+                        alertGoogleAuthError(this.props.intl, error);
+                    } else {
+                        this.setState({ saveDirectStatus: 'auth_error' });
+                    }
+                    return;
+                }
+
                 // Check if error is authentication related
                 const isAuthError =
                     (error && error.status === 401) ||
@@ -265,6 +279,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
                             console.error('[GoogleDriveSaver] Re-authentication or retry save failed:', reAuthError);
                             log.error('Failed to re-authenticate or save:', reAuthError);
                             this.setState({ saveDirectStatus: 'idle' });
+                            if (alertGoogleAuthError(this.props.intl, reAuthError)) return;
                             const errorMessage =
                                 reAuthError && reAuthError.message
                                     ? reAuthError.message
@@ -346,6 +361,8 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
                 console.error('[GoogleDriveSaver] Upload failed:', error);
                 log.error('Failed to upload project to Google Drive:', error);
                 this.setState({ saveStatus: 'idle' });
+
+                if (alertGoogleAuthError(this.props.intl, error)) return;
 
                 // Show error message
                 const errorMessage =

@@ -13,11 +13,12 @@ import { closeLessonsLibrary } from '../../../src/reducers/modals';
 
 const CHALLENGE_ID = 'blocks-l1-click-say';
 
-const buildStore = ({ visible, focus = null, startFocus = false }) =>
+const buildStore = ({ visible, focus = null, startFocus = false, challengeId = null }) =>
     configureStore()({
         locales: { isRtl: false },
         scratchGui: {
             lessonMode: {
+                challengeId,
                 progress: emptyProgress(),
                 libraryFocusChallengeId: focus,
                 libraryStartFocus: startFocus,
@@ -252,5 +253,37 @@ describe('LessonsLibrary container: the review outside the assignment (#2300)', 
         restricted.unmount();
         const menu = renderUnconnected({ lesson, assignmentOnly: false, readiness });
         expect(menu.queryByTestId('lessons-library-review')).toBeNull();
+    });
+});
+
+describe('LessonsLibrary container: reopened during a challenge (#3386)', () => {
+    const CURRENT_ID = 'ruby2-l1-edit-hexagon';
+
+    test('connected: opens the language of the challenge being done and marks it', () => {
+        const store = buildStore({ visible: true, challengeId: CURRENT_ID });
+        const { getByTestId } = render(
+            <Provider store={store}>
+                <IntlProvider locale="en">
+                    <ConnectedLessonsLibrary />
+                </IntlProvider>
+            </Provider>,
+        );
+        expect(getByTestId('lessons-library-tab-ruby')).toHaveAttribute('aria-pressed', 'true');
+        expect(getByTestId(`lessons-library-challenge-${CURRENT_ID}`)).toHaveAttribute('data-current', 'true');
+    });
+
+    test('outside a lesson, opens as before (blocks, no mark)', () => {
+        const { getByTestId, baseElement } = renderUnconnected({ currentChallengeId: null });
+        expect(getByTestId('lessons-library-tab-blocks')).toHaveAttribute('aria-pressed', 'true');
+        expect(baseElement.querySelector('[data-current="true"]')).toBeNull();
+    });
+
+    test('opened from "Next challenge", the lesson to show still wins, and the challenge is marked', () => {
+        const { getByTestId } = renderUnconnected({
+            focusChallengeId: CHALLENGE_ID,
+            currentChallengeId: CHALLENGE_ID,
+        });
+        expect(getByTestId('lessons-library-lesson-blocks-l1')).toHaveAttribute('data-focused', 'true');
+        expect(getByTestId(`lessons-library-challenge-${CHALLENGE_ID}`)).toHaveAttribute('data-current', 'true');
     });
 });

@@ -30,6 +30,7 @@ const {
     parseAfterIssues,
     directivesOnFetchFailure,
     directivesBlockDispatch,
+    directiveIssuesToForget,
     unresolvedAfterIssues,
     infraIssueSet,
     shouldCloseIssueOnMerge,
@@ -41,6 +42,8 @@ const {
     selectActionable,
     isStuckCandidate,
     selectStalledInFlightItems,
+    pruneStopRequests,
+    stopRequestsAfterRun,
     handOffAiStatusFromIntents,
     classifyInFlightRecovery,
     liveWorkerIssuesFromSessions,
@@ -141,8 +144,9 @@ const learnTasks = require('./learn-tasks');
 const { resolveRunOutcome, isEpicFlowBase, markAutoMergeContexts } = require('./epic-flow');
 const {
     applyEpicRunSideEffects, applyEpicHumanReleases, epicFixBaseRound, applyEpicAutoMerge, applyEpicTopicPrs, bootEpicTopicPrs,
-    topicSyncTarget, applyEpicTopicSync, runTopicSync, resolveEpicTopicConflict,
+    topicSyncTarget, applyEpicTopicSync, runTopicSync, resolveEpicTopicConflict, applyEpicTopicConflictWatch,
 } = require('./epic-merge');
+const { epicTopicBranch } = require('./release-merge');
 // EPIC ごとの進み具合と現在地（#2388）。判断は epic-summary.js / current-status.js、I/O は current-status-job.js
 const { buildStatusMaterial, groupItemsByEpic } = require('./epic-summary');
 const currentStatusJob = require('./current-status-job');
@@ -273,8 +277,10 @@ function workerCommand(cfg, phase, cwd) {
  * あれば push する。daemon は worker の申告だけを信じず、merge が完了して base を取り込み、
  * PR があればリモートも同じ commit になっていることを git で確かめる。解消できなければ
  * merge を中断して元に戻す（呼び出し側が人間へ渡す）。
- * @param {object} p { issue, cwd, baseBranch, baseRef, files, pr, cfg, log, deps }
- * @returns {Promise<{ok: boolean, summary?: string, reason?: string}>}
+ * 人間が `POST /stop` で止めたら（`p.shouldStop` が true・#3506）、restart せずに merge を中断し、
+ * `stopped: true` を付けて返す（呼び出し側が「人間が止めた」と理由を残して人間へ渡す）。
+ * @param {object} p { issue, cwd, baseBranch, baseRef, files, pr, cfg, log, deps, shouldStop }
+ * @returns {Promise<{ok: boolean, summary?: string, reason?: string, stopped?: boolean}>}
  */
 async function runConflictResolver(p) {
     const { issue, cwd, baseBranch, baseRef, files, pr, cfg, log } = p;
@@ -309,9 +315,12 @@ async function runConflictResolver(p) {
     const res = await run({
         session: `autopilot-${phase}-${issue}`, cwd, env, command, promptDir, skill: meta.skill, issue,
         resultFile, log, watchdog: cfg.watchdog,
+        // 人間が POST /stop で止めたら、restart せずに終える（#3506）
+        shouldStop: p.shouldStop,
     });
     if (!res.ok) {
         await abort();
+        if (res.action === 'stopped') return { ok: false, stopped: true, reason: CONFLICT_STOPPED_REASON };
         return { ok: false, reason: `worker が失敗・停止しました（${res.reason}）` };
     }
     const parsed = (deps.readResultFile || readResultFile)(resultFile);
@@ -349,6 +358,29 @@ async function runConflictResolver(p) {
     return { ok: true, summary };
 }
 
+const CONFLICT_STOPPED_REASON = '人間が止めました（POST /stop）。merge を中断して元に戻しました';
+
+/**
+ * resolve-conflict の worker を人間が止めたかを見る関数を返す（#3506）。印は dispatch の
+ * `state.stopRequests` と分けた `state.conflictStops`（POST /stop が付ける）。dispatch の印のまま残すと、
+ * 解消のあとに実作業系の AI Status に戻った item の stalled の復帰を止め続けるため。
+ * @param {object} state
+ * @param {number} issue
+ * @returns {function(): boolean}
+ */
+function conflictStopProbe(state, issue) {
+    return () => state.conflictStops instanceof Set && state.conflictStops.has(issue);
+}
+
+/**
+ * resolve-conflict の印を捨てる（#3506）。呼び出し側の終わり（finally）で必ず呼ぶ。
+ * @param {object} state
+ * @param {number} issue
+ */
+function forgetConflictStop(state, issue) {
+    if (state.conflictStops instanceof Set) state.conflictStops.delete(issue);
+}
+
 // In Progress + AI 作業中のまま run が無くなってから Blocked にするまでの猶予（#816）。
 // 1 回の run の最大時間（watchdog tMaxMs）より長くして、生きている run を誤って止めない。
 // 起動時は settings の watchdog から cfg.stuckMs を決める（watchdogFromSettings）ので、
@@ -366,6 +398,7 @@ const EXIT_CRASH = 1;
 
 // Issue 本文ディレクティブ（autopilot-base / autopilot-after）のキャッシュ TTL。
 // 人間が本文を編集した変更は最大この時間で反映される。tick ごとの本文 fetch を避ける。
+// worker が本文を書きかえうるので、worker が終わったらその Issue の分は捨てる（forgetDirectives・#3486）。
 const DIRECTIVE_TTL_MS = 10 * 60 * 1000;
 
 // `tools/autopilot/` 更新検知の間隔（#885）。git fetch は月に見合う頻度でよく、5 分より短くしない。
@@ -389,6 +422,9 @@ async function getDirectives(cfg, state, issue, log, deps = {}) {
     const cached = state.directives.get(issue);
     const now = cfg.now();
     if (cached && now - cached.at < (cfg.directiveTtlMs || DIRECTIVE_TTL_MS)) return cached;
+    // 取得の途中で forgetDirectives が捨てたら（worker が本文を書きかえて終わった）、取った本文は古いかもしれない。
+    // その結果はキャッシュに戻さない（#3486）
+    const forgetCount = directiveForgetCount(state, issue);
     let entry;
     try {
         const meta = await getMeta(cfg.repo, issue, deps.token || await project.readToken());
@@ -408,8 +444,37 @@ async function getDirectives(cfg, state, issue, log, deps = {}) {
         entry = directivesOnFetchFailure(cached, now, cfg.directiveTtlMs || DIRECTIVE_TTL_MS);
         log(`#${issue}: directive fetch failed (${entry.unavailable ? 'dispatch を見送り' : '前回の値を使用'}): ${e.message}`);
     }
+    if (directiveForgetCount(state, issue) !== forgetCount) return entry;
     state.directives.set(issue, entry);
     return entry;
+}
+
+/**
+ * Issue の本文のキャッシュを {@link forgetDirectives} が捨てた回数（取得の途中で捨てられたかの判定に使う）。
+ * @param {object} state daemon の state
+ * @param {number} issue Issue の番号
+ * @returns {number}
+ */
+function directiveForgetCount(state, issue) {
+    return (state.directiveForgets instanceof Map && state.directiveForgets.get(issue)) || 0;
+}
+
+/**
+ * 本文のディレクティブのキャッシュから、指定した Issue のエントリを捨てる（#3486）。
+ * 次に要るときに本文を取り直す。取り直しに失敗したら前の値に戻らず unavailable（着手しない）になるので、
+ * 書きかえる前の本文で着手を判定しない（fail-closed・#1309）。
+ * @param {object} state daemon の state
+ * @param {number[]|null} issues 捨てる Issue（{@link directiveIssuesToForget} の結果）
+ */
+function forgetDirectives(state, issues) {
+    if (!state) return;
+    // 取得の途中の結果を戻さないよう、捨てた回数を数える（getDirectives が取得の前後で比べる）。
+    // キャッシュがまだ無くても、取得の途中かもしれないので数える
+    if (!(state.directiveForgets instanceof Map)) state.directiveForgets = new Map();
+    for (const n of issues || []) {
+        state.directiveForgets.set(n, directiveForgetCount(state, n) + 1);
+        if (state.directives instanceof Map) state.directives.delete(n);
+    }
 }
 
 /**
@@ -884,6 +949,21 @@ function failureBlockBody(skill, issue, reason) {
 }
 
 /**
+ * 人間が POST /stop で worker を止めたときの Blocked コメント本文（#3500）。止めた Issue は起動し直さず、
+ * 人間が 🙋 を外す（または Status を動かす）まで待つ。
+ * @param {string} skill フェーズのプロンプト名
+ * @returns {string}
+ */
+function stoppedBlockBody(skill) {
+    return (
+        `🤖 autopilot: \`${skill}\` フェーズの worker を人間が止めたため **Blocked** にしました。` +
+        '止めた Issue は autopilot が起動し直しません。\n\n' +
+        '**人間の対応**: 続けてよければ `🙋 HITL` を外すと autopilot が再開します。' +
+        '要らなければ Status を動かす（Icebox / Close など）か、そのままにしてください。'
+    );
+}
+
+/**
  * signal=error 時の Blocked コメント本文。reason は呼び出し側でサニタイズ済みであること。
  * 生ログは機密を含みうるため GitHub に全文を載せず、ローカル参照へ誘導する。
  */
@@ -979,11 +1059,17 @@ async function detectStuck(items, cfg, state, log, deps = {}) {
  * （`cfg.concurrency - state.running.size`）の分だけ再開し、溢れた分は次 tick に委ねる（capacity が
  * 空けば `selectStalledInFlightItems` が再度拾う）。recovery が tick 冒頭で running を埋めるので、
  * この後の `selectActionable` は残り容量だけを使い、二重ディスパッチや過剰起動が起きない。
+ *
+ * **`autopilot-after` を守る（#3500）**: この経路は tick の候補の選別を通らないので、ここでも
+ * {@link unresolvedAfterFor} で依存を確かめ、解けていなければ起動しない（⏳ で待つ）。待ちは `deps.waits`
+ * （issue → 未完了の番号。本文が取れず判定できないものは null）に書き、tick が ⏳ ラベルとモニターの表示に使う。本文を一度も取れていない
+ * item も起動しない（tick の選別と同じ fail-closed・#1309）。
+ * **人間が止めた Issue（`state.stopRequests`・POST /stop）は起動しない（#3500）**。
  * @param {object[]} items fetch 済みの Project item 一覧（tick が渡す）
  * @param {object} cfg
  * @param {object} state daemon の可変状態
  * @param {function} log
- * @param {object} [deps] { listSessions, dispatch }（テスト用）
+ * @param {object} [deps] { listSessions, dispatch, getDirectives, afterCtx, waits, getIssueStates, token }（テスト用・tick から）
  * @returns {Promise<{issue:number, phase:string}[]>} 再ディスパッチした item
  */
 async function recoverStalledInFlightWorkers(items, cfg, state, log, deps = {}) {
@@ -994,16 +1080,37 @@ async function recoverStalledInFlightWorkers(items, cfg, state, log, deps = {}) 
         ...state.running.keys(),
         ...liveWorkerIssuesFromSessions(listSess()),
     ]);
-    const stalled = selectStalledInFlightItems(items, live);
+    state.stopRequests = pruneStopRequests(state.stopRequests, items);
+    const stalled = selectStalledInFlightItems(items, live, state.stopRequests);
     const byIssue = new Map(items.map((it) => [it.issue, it]));
+    const directivesOf = deps.getDirectives || ((issue) => getDirectives(cfg, state, issue, log));
+    const afterCtx = deps.afterCtx || afterContextFor(items, new Set());
     const recovered = [];
     for (const s of stalled) {
-        // 空き容量が尽きたら停止（残りは次 tick で拾う）。dispatch は running を同期 set するので
+        // 空き容量が尽きたら起動しない（残りは次 tick で拾う）。dispatch は running を同期 set するので
         // running.size はこのループ内で増える = 実際の起動数を数えて上限を守れる。
-        if (state.running.size >= concurrency) break;
+        const full = state.running.size >= concurrency;
         const item = byIssue.get(s.issue);
         if (!ownsItem(item, cfg.assignee)) continue; // 自分がオーナーの item だけ復帰させる
         if (state.running.has(s.issue)) continue; // 既にこの daemon が所有中なら触らない
+        // 空きが無いときは、⏳ を保つ・外すための判定が要る item（⏳ 付き）だけ本文を読む（tick の候補と同じ）。
+        // 判定しないと、空きの無い tick ごとに古い待ちとして ⏳ が外れ、空いた tick で付き直す（#3500）
+        if (full && !(item.labels || []).includes(WAITING_LABEL)) continue;
+        // tick の選別と同じく autopilot-after の依存が解けるまで起動しない（#3500）
+        const directives = await directivesOf(s.issue);
+        if (directivesBlockDispatch(directives)) {
+            // 判定できないので ⏳ も付け外ししない（null = 触らない・#1309）
+            if (deps.waits) deps.waits.set(s.issue, null);
+            log(`#${s.issue}: Issue 本文を取得できないため ${s.phase} の再ディスパッチを見送り`);
+            continue;
+        }
+        const unresolved = await unresolvedAfterFor(s.issue, directives.after, afterCtx, cfg, log, deps);
+        if (deps.waits) deps.waits.set(s.issue, unresolved);
+        if (unresolved.length) {
+            log(`#${s.issue}: autopilot-after 待ち (未完了: ${unresolved.map((n) => `#${n}`).join(', ')}) → ${s.phase} を再ディスパッチしない`);
+            continue;
+        }
+        if (full) continue;
         // この daemon が直前に結果を反映した item は、worker が消えたのではなく次のフェーズへの
         // ふつうの受け渡し（例 implement → review）。ログを分け、本当の復帰と見分けられるようにする（#2582）
         const kind = classifyInFlightRecovery(item, state.handOffs);
@@ -1388,6 +1495,8 @@ async function dispatchInScope(item, cfg, state, log) {
     const session = `autopilot-${phase}-${item.issue}`;
     const startedAt = cfg.now();
     state.running.set(item.issue, { phase, session, since: startedAt });
+    // 着手は人間が再開した（🙋 を外した・/inject）か、ゲートを通った結果。前に止めた印は役目を終える（#3500）
+    if (state.stopRequests instanceof Set) state.stopRequests.delete(item.issue);
     // worker を起こしたら受け渡しの記録は役目を終える。stalled 復帰以外の経路（selectActionable 等）で
     // 起動したあとに worker が消えても、古い記録で「受け渡し」と見誤らないよう消す（#2582）
     if (state.handOffs) state.handOffs.delete(item.issue);
@@ -1419,6 +1528,8 @@ async function dispatchInScope(item, cfg, state, log) {
     };
     // フェーズが Issue を閉じたか（#2540）。finally で worktree を片付けるのに使う
     let closedByRun = false;
+    // worker の結果（読めたとき）。finally で本文のキャッシュを捨てる Issue を決めるのに使う（#3486）
+    let runResult = null;
     try {
         // 外部の人の Issue・外部の人が本文を書きかえた Issue では worker を起こさない（#2901）
         // 読めなかった回（unavailable）は本文が取れないときと同じく履歴に残さない（毎 tick 積もって本物の履歴を押し出さない）
@@ -1472,7 +1583,8 @@ async function dispatchInScope(item, cfg, state, log) {
                     cwd, baseBranch, follow, pr, cfg, state, log, setAi: (v) => mark('AI Status', v),
                 });
                 if (!resolved.ok) {
-                    record('base-follow-conflict', `${follow.baseRef}: ${resolved.reason}`);
+                    // 人間が止めたときは、ほかの止めた run と同じく stopped で残す（#3506）
+                    record(resolved.stopped ? 'stopped' : 'base-follow-conflict', `${follow.baseRef}: ${resolved.reason}`);
                     const body = follow.files && follow.files.length
                         ? resolveConflictFailureBody(follow.baseRef, follow.files, sanitizeForSurface(resolved.reason))
                         : baseFollowConflictBody(meta.skill, item.issue, follow.baseRef, sanitizeForSurface(follow.detail || ''));
@@ -1524,10 +1636,23 @@ async function dispatchInScope(item, cfg, state, log) {
             readLoad: () => readResources(),
             // blocked で人間を待つときの口（モニターの「止まっている worker」・#2387）
             blocked: state.blockedHub ? state.blockedHub.channel(item.issue, phase, session) : undefined,
+            // 人間が POST /stop で止めたら、restart せずに終える（#3500）
+            shouldStop: () => state.stopRequests instanceof Set && state.stopRequests.has(item.issue),
         });
+        // 止めが効かずに終わった run（結果を書き終えていた・失敗）の印は捨てる。残すと、次の実作業系フェーズを
+        // 待つ形になった item を stalled の復帰が拾わない（#3500）
+        if (state.stopRequests instanceof Set) state.stopRequests = stopRequestsAfterRun(state.stopRequests, item.issue, res.action);
         // worker のセッションが終わったこのタイミングで Claude 使用率を更新する（#879）。
         updateClaudeUsage(state, cfg, log);
         if (!res.ok) {
+            if (res.action === 'stopped') {
+                // 人間が止めた。起動し直さず、人間が再開するまで待つ人間ゲート（Blocked + 🙋）にする（#3500）
+                log(`#${item.issue}: stopped by human -> Blocked`);
+                record('stopped', '人間が止めた（POST /stop）');
+                try { await markBlocked(item, stoppedBlockBody(meta.skill), cfg, log, {}, state); }
+                catch (e) { log(`#${item.issue}: mark stopped as Blocked failed: ${e.message}`); }
+                return;
+            }
             if (res.action === 'hitl') {
                 // 対話プロンプト（要人間判断）で worker が停止しかけた → 質問させず打ち切って HITL。
                 // auto mode でも soft_deny 等で稀にプロンプトが出うるが、worker は非対話運用なので
@@ -1549,6 +1674,7 @@ async function dispatchInScope(item, cfg, state, log) {
             await blockToHuman(`run は終了しましたが結果ファイルが不正でした: ${parsed.errors.join('; ')}`);
             return;
         }
+        runResult = parsed.result;
         // EPIC の流れ（#2385）では review の Must の数などで反映を上書きする（それ以外は applyResult のまま）
         // 人間が 🙋 を外したあとは直しの回数を数え直す（#2721）。review のときだけ PR の印を読む
         const epicFlow = isEpicFlowBase(baseBranch, DEFAULT_BASE_BRANCH);
@@ -1614,6 +1740,8 @@ async function dispatchInScope(item, cfg, state, log) {
         await blockToHuman(`dispatch が例外で停止しました: ${e.message}`);
     } finally {
         state.running.delete(item.issue);
+        // worker が書きかえたかもしれない本文を、次の tick で取り直す（triage が autopilot-after を足すなど・#3486）
+        forgetDirectives(state, directiveIssuesToForget(item.issue, runResult));
         // worker が UI 確認で起動したまま残した dev server・ブラウザを止める（#1381・#2463）
         stopWorktreeLeftovers({ issues: [item.issue], runningIssues: [...state.running.keys()] }, log);
         // ここで Close にした Issue は終端になり、reconcile（worktree を片付ける・#1362）の対象から外れる。
@@ -1624,23 +1752,42 @@ async function dispatchInScope(item, cfg, state, log) {
 
 /**
  * 着手時の base 追従がコンフリクトしたとき、本来のフェーズの前に resolve-conflict の worker を
- * 走らせる（#1348）。実行中の表示（モニタの phase と AI Status）を解消中に切り替える。
- * @returns {Promise<{ok: boolean, summary?: string, reason?: string}>}
+ * 走らせる（#1348）。実行中の表示（モニタの phase・セッション・AI Status）を解消中に切り替える。
+ * @returns {Promise<{ok: boolean, summary?: string, reason?: string, stopped?: boolean}>}
  */
 async function resolveInline(item, p) {
     const { cwd, baseBranch, follow, pr, cfg, state, log, setAi } = p;
     const running = state.running.get(item.issue);
     const prevPhase = running && running.phase;
-    if (running) running.phase = 'resolve-conflict';
+    const prevSession = running && running.session;
+    // 解消中は phase とセッションの名前も resolve-conflict のものにする。POST /stop が実際の worker の
+    // セッションを消し、モニターの画面も解消中の worker を映すように（#3506）
+    if (running) {
+        running.phase = 'resolve-conflict';
+        running.session = `autopilot-resolve-conflict-${item.issue}`;
+    }
     await setAi(PHASE_BY_COMMAND['resolve-conflict'].aiStatus);
     patchBoardCache(state, item.issue, [{ field: 'AI Status', value: PHASE_BY_COMMAND['resolve-conflict'].aiStatus }]);
     try {
         return await (p.runConflictResolver || runConflictResolver)({
             issue: item.issue, cwd, baseBranch, baseRef: follow.baseRef, files: follow.files, pr, cfg, log,
+            shouldStop: conflictStopProbe(state, item.issue),
         });
     } finally {
         if (running && prevPhase) running.phase = prevPhase;
+        if (running && prevSession) running.session = prevSession;
+        forgetConflictStop(state, item.issue);
     }
+}
+
+/**
+ * applyEpicTopicPrs が知らせた topic → develop の PR を、EPIC ごとに覚える関数を返す（#3449）。
+ * @param {object} state
+ * @param {function} log
+ * @returns {function({epic:number, topic:string, pr:number}): void}
+ */
+function rememberTopicPrOf(state, log) {
+    return ({ epic, topic, pr }) => releaseCheckHttp.rememberEpicTopicPr(state, epic, pr, topic, log);
 }
 
 /**
@@ -1663,7 +1810,7 @@ function topicSyncDeps(cfg, state, log, items) {
         }),
         // 取り込んだら、topic → develop の PR の本文（プレビューの状態）を直す
         refreshTopicPr: (epic, topic) => applyEpicTopicPrs([{ epic, base: topic }], cfg, log, {
-            defaultBase: DEFAULT_BASE_BRANCH, statuses,
+            defaultBase: DEFAULT_BASE_BRANCH, statuses, onTopicPr: rememberTopicPrOf(state, log),
         }),
     };
 }
@@ -1743,13 +1890,15 @@ async function dispatchResolveConflict(item, cfg, state, log, deps = {}) {
         await setAi(PHASE_BY_COMMAND[phase].aiStatus);
         const r = await io.runConflictResolver({
             issue: item.issue, cwd, baseBranch, baseRef: follow.baseRef, files: follow.files, pr, cfg, log,
+            shouldStop: conflictStopProbe(state, item.issue),
         });
         if (r.ok) {
             record('done', r.summary || 'コンフリクトを解消して push');
             patchMergeable('MERGEABLE');
             return;
         }
-        record('hitl', r.reason);
+        // 人間が止めたときも、理由を書いて 🙋 で人間へ渡す（Status は変えない・#3506）
+        record(r.stopped ? 'stopped' : 'hitl', r.reason);
         try {
             await io.postIssueComment(cfg.repo, item.issue,
                 resolveConflictFailureBody(follow.baseRef, follow.files, sanitizeForSurface(r.reason || '')),
@@ -1763,7 +1912,9 @@ async function dispatchResolveConflict(item, cfg, state, log, deps = {}) {
         record('exception', e.message);
     } finally {
         if (aiChanged) await setAi(prevAi);
+        forgetConflictStop(state, item.issue);
         state.running.delete(item.issue);
+        forgetDirectives(state, [item.issue]);
         io.stopLeftovers({ issues: [item.issue], runningIssues: [...state.running.keys()] }, log);
     }
 }
@@ -2182,6 +2333,27 @@ async function applyDodHandoffs(items, cfg, state, log, deps = {}) {
 }
 
 /**
+ * {@link unresolvedAfterFor} に渡す文脈を items から作る（#3500）。tick と stalled の復帰で同じものを使う。
+ * @param {object[]} items Project items（Status を引く。閉じた Issue を含めてよい）
+ * @param {Set<number>} closedSet GitHub で閉じていると分かった番号（mergeStates が書き足す）
+ * @returns {{closedSet:Set<number>, statusByIssue:object, closedOnly:Set<number>, mergeStates:function}}
+ */
+function afterContextFor(items, closedSet) {
+    const mergeStates = (states) => {
+        for (const [n, st] of Object.entries(states || {})) if (st === 'CLOSED') closedSet.add(Number(n));
+    };
+    return {
+        closedSet,
+        statusByIssue: Object.fromEntries((items || []).map((it) => [it.issue, it.status])),
+        // 🧱 infra の依存は GitHub で closed のときだけ完了（prod デプロイ成功で workflow が閉じる）。
+        // merge で Project は Close（終端）になるので selectClosedCheckIssues の定常確認からは外れる →
+        // unresolvedAfterFor のオンデマンド確認に含める。
+        closedOnly: infraIssueSet(items),
+        mergeStates,
+    };
+}
+
+/**
  * `autopilot-after` の依存のうち、まだ解けていないものを返す（判定は {@link unresolvedAfterIssues}）。
  * Project 外の依存（closedSet にも statusByIssue にも無い番号）と、Close 済みでもまだ GitHub で開いている
  * 可能性がある 🧱 infra の依存だけ、オンデマンドで state を確認して closedSet にマージする（少数・稀）。
@@ -2540,9 +2712,9 @@ async function tickInScope(cfg, state, log) {
     // 拾う判定より先に確かめる（#2540）: 閉じた Issue を stalled 復帰・selectActionable に渡すと、
     // reconcile より先に worker が起き、running に入った item を reconcile が飛ばしてしまう。
     const closedSet = new Set();
-    const mergeStates = (states) => {
-        for (const [n, s] of Object.entries(states)) if (s === 'CLOSED') closedSet.add(Number(n));
-    };
+    // autopilot-after の判定の文脈。stalled の復帰と着手の候補で同じものを使う（#3500）
+    const afterCtx = afterContextFor(items, closedSet);
+    const { mergeStates } = afterCtx;
     try {
         mergeStates(await project.getIssueStates(
             cfg.repo, selectClosedCheckIssues(items, { assignee: cfg.assignee }), await project.readToken(),
@@ -2556,7 +2728,9 @@ async function tickInScope(cfg, state, log) {
     // 対応フェーズへ再ディスパッチする（#972 のデッドエンド解消）。dispatch は running を
     // 同期的に set するので、直後の running スナップショットに含まれ selectActionable /
     // detectStuck と二重ディスパッチせず、Blocked より再開を優先できる。
-    await recoverStalledInFlightWorkers(openItems, cfg, state, log)
+    // autopilot-after を待たせた stalled の item（#3500）。下で ⏳ とモニターの表示に使う
+    const stalledWaits = new Map();
+    await recoverStalledInFlightWorkers(openItems, cfg, state, log, { afterCtx, waits: stalledWaits })
         .catch((e) => log(`stalled recovery error: ${e.message}`));
     const running = new Set(state.running.keys());
     // モニターの「答えて先へ進める」で daemon が外した 🙋 は、一覧の読み直しが遅れても外れた扱いにする（U1）
@@ -2580,11 +2754,6 @@ async function tickInScope(cfg, state, log) {
         assignee: cfg.assignee,
         statusOrder: cfg.statusOrder,
     });
-    const statusByIssue = Object.fromEntries(items.map((it) => [it.issue, it.status]));
-    // 🧱 infra の依存は GitHub で closed のときだけ完了（prod デプロイ成功で workflow が閉じる）。
-    // merge で Project は Close（終端）になるので selectClosedCheckIssues の定常確認からは外れる →
-    // 下の on-demand 確認に含める。
-    const closedOnly = infraIssueSet(items);
     // 並列の計画（EPIC #2384）: 上限は settings.scheduler ← CLI --concurrency ← モニターの一時上書き。
     // recoverStalledInFlightWorkers・モニター表示が使う cfg.concurrency も全体の上限にそろえる。
     const limits = currentSchedulerLimits(cfg, state);
@@ -2599,7 +2768,6 @@ async function tickInScope(cfg, state, log) {
     // 閉じた・Project から消えた Issue の分は捨てる（覚えを増やし続けない）
     const openIssues = new Set(openItems.map((it) => it.issue));
     const afterWaits = new Map([...(state.waitingOn instanceof Map ? state.waitingOn : [])].filter(([n]) => openIssues.has(n)));
-    const afterCtx = { closedSet, statusByIssue, closedOnly, mergeStates };
     // after が解けた候補（Project の並び）。優先度で並べ替えてから計画に渡す。
     const eligible = [];
     const directivesByIssue = new Map();
@@ -2629,15 +2797,23 @@ async function tickInScope(cfg, state, log) {
     const hitlWaitItems = selectHitlAfterWaitItems(openItems, { running, assignee: cfg.assignee })
         .filter((it) => !waitingByIssue.has(it.issue));
     await collectHitlAfterWaits(hitlWaitItems, afterCtx, waitingByIssue, afterWaits, cfg, state, log);
+    // stalled の復帰が autopilot-after で待たせた item（と、依存が解けて起動した item）も ⏳ を合わせる（#3500）
+    const stalledWaitItems = openItems.filter((it) => stalledWaits.has(it.issue) && !waitingByIssue.has(it.issue));
+    for (const it of stalledWaitItems) {
+        const unresolved = stalledWaits.get(it.issue);
+        if (!unresolved) continue; // 本文が取れず判定できない item は ⏳ を付け外ししない（#1309）
+        waitingByIssue.set(it.issue, unresolved.length > 0);
+        afterWaits.set(it.issue, unresolved);
+    }
     // どちらにも入らない Status へ人間が動かした item の ⏳ は、ここで外す（#2972）。
     // 外さないと、依存が閉じても GitHub の Issue・Project の view に古い ⏳ が残る
-    const staleWaitItems = collectStaleWaits(openItems, candidates.concat(hitlWaitItems),
+    const staleWaitItems = collectStaleWaits(openItems, candidates.concat(hitlWaitItems, stalledWaitItems),
         { running, assignee: cfg.assignee }, waitingByIssue, afterWaits);
     state.waitingOn = afterWaits;
     // ⏳ waiting ラベルを依存状態へ合わせる（待ち=付与 / 解決=除去）。picked を dispatch する
     // **前**に実行するので、これから着手する item からは ⏳ が外れる（実行中は candidate に
     // 含まれないので二重には触らない）。
-    await applyAfterWaitLabels(candidates.concat(hitlWaitItems, staleWaitItems), waitingByIssue, cfg, log);
+    await applyAfterWaitLabels(candidates.concat(hitlWaitItems, stalledWaitItems, staleWaitItems), waitingByIssue, cfg, log);
     for (const item of picked) {
         // fire-and-forget（running で重複防止）
         dispatch(item, cfg, state, log);
@@ -2660,6 +2836,7 @@ async function tickInScope(cfg, state, log) {
         defaultBase: DEFAULT_BASE_BRANCH,
         statuses: Object.fromEntries(items.map((it) => [it.issue, it.status])),
         onFacts: (f) => syncTargets.push(topicSyncTarget(f)),
+        onTopicPr: rememberTopicPrOf(state, log),
     }).catch((e) => log(`epic topic PR error: ${e.message}`));
     // topic → develop の PR が develop と競合していたら、develop を topic に取り込む（#2485）
     await applyEpicTopicSync(syncTargets, cfg, state, log, topicSyncDeps(cfg, state, log, items))
@@ -3137,6 +3314,20 @@ async function refreshBoardAndProjectTrackers(cfg, state, log, deps = {}) {
     await releaseCheckHttp.applyReleaseMergedEpics(
         state.board ? state.board.items : [], cfg, state, log, { patchBoardCache, ...(deps.releaseMerged || {}) },
     ).catch((e) => log(`release merged epics failed: ${e.message}`));
+    // リリース確認で待つ EPIC（と子を進めている途中の EPIC）の topic → develop の PR が develop と競合したら、
+    // develop を topic に取りこむ。子のマージが起きないので、tick の取りこみの確かめには入らない（#3341）。
+    // 取りこみは worker を起こすので、一時停止中は始めない
+    if (!state.paused) {
+        const boardItems = state.board ? state.board.items : [];
+        const directives = state.directives instanceof Map ? state.directives : null;
+        const baseOf = (n) => (directives && directives.get(n) ? directives.get(n).base : null);
+        await applyEpicTopicConflictWatch(boardItems, cfg, state, log, {
+            defaultBase: DEFAULT_BASE_BRANCH,
+            topicOf: (epic) => epicTopicBranch(epic, boardItems, baseOf),
+            applyTopicSync: (targets) => applyEpicTopicSync(targets, cfg, state, log, topicSyncDeps(cfg, state, log, boardItems)),
+            ...(deps.topicConflict || {}),
+        }).catch((e) => log(`epic topic conflict watch failed: ${e.message}`));
+    }
 }
 
 /**
@@ -3608,8 +3799,24 @@ function startHttp(cfg, state, log, hooks = {}) {
         if (req.method === 'POST' && url.pathname === '/stop') {
             const issue = Number(url.searchParams.get('issue'));
             const r = state.running.get(issue);
-            if (r) { killSession(r.session); state.running.delete(issue); log(`force-stopped #${issue}`); return send(200, { stopped: issue }); }
-            return send(404, { error: 'not running', issue });
+            if (!r) return send(404, { error: 'not running', issue });
+            // 止めた印を残す（#3500）。runner はこれを見て restart（attempt 2）せずに終わり、dispatch が
+            // Blocked + 🙋 にする。印のあるあいだは stalled の復帰も起動し直さない（pruneStopRequests）。
+            // running は dispatch の finally が消す（ここで消すと、Blocked にする前の tick が拾いうる）
+            // 印を読むのは dispatch の run だけ。割り込みの resolve-conflict（Status を動かさない）には付けない。
+            // 付けると読む run が無く、解消のあとに実作業系の AI Status へ戻った item の stalled の復帰を止め続ける。
+            // resolve-conflict には別の印（state.conflictStops）を付け、runConflictResolver が読み、
+            // 呼び出し側の finally が必ず捨てる（#3506）
+            if (r.phase === 'resolve-conflict') {
+                if (!(state.conflictStops instanceof Set)) state.conflictStops = new Set();
+                state.conflictStops.add(issue);
+            } else {
+                if (!(state.stopRequests instanceof Set)) state.stopRequests = new Set();
+                state.stopRequests.add(issue);
+            }
+            killSession(r.session);
+            log(`force-stopped #${issue}`);
+            return send(200, { stopped: issue });
         }
         if (req.method === 'POST' && url.pathname === '/inject') {
             // 割り込み投入: 並行上限を超えてよい
@@ -3831,6 +4038,8 @@ async function main(opts = {}) {
     state.currentStatusState = currentStatusJob.loadCurrentStatusState(cfg);
     state.releasePages = releaseCheckHttp.loadReleasePages();
     state.releaseMerges = releaseCheckHttp.loadReleaseMerges();
+    // daemon が作った topic → develop の PR（子が全部閉じたあとでもマージに気づくため・#3449）
+    state.epicTopicPrs = releaseCheckHttp.loadEpicTopicPrs();
     currentStatusJob.refreshCurrentStatusView(state);
     // プロセスレベルの安全網（#949/#953）: fire-and-forget な非同期経路のエラーを捕捉し、
     // 認証系は auto-pause で耐え、未知の非認証エラーは Node 準拠で exit（supervisor が再起動）。
@@ -3893,7 +4102,9 @@ async function main(opts = {}) {
     // 人間の一時停止中は GitHub に書かない（次の topic へのマージか、再開後の起動でそろう）
     if (!state.paused) {
         const bootSync = [];
-        bootEpicTopicPrs(cfg, log, { defaultBase: DEFAULT_BASE_BRANCH, onFacts: (f) => bootSync.push(topicSyncTarget(f)) })
+        bootEpicTopicPrs(cfg, log, {
+            defaultBase: DEFAULT_BASE_BRANCH, onFacts: (f) => bootSync.push(topicSyncTarget(f)), onTopicPr: rememberTopicPrOf(state, log),
+        })
             // 起動時に競合を見つけたものは、取り込みの追跡に載せる（次の tick で取り込む・#2485）
             .then(() => applyEpicTopicSync(bootSync, cfg, state, log, topicSyncDeps(cfg, state, log, [])))
             .catch((e) => log(`epic topic PR (boot) error: ${e.message}`));
@@ -3923,7 +4134,7 @@ module.exports = {
     cleanupIssueWorktree,
     listProcesses, stopWorktreeLeftovers, applyLeftoverSweep,
     applyDodHandoffs, applyAutoArchive, detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff,
-    markBlocked, getDirectives, populateAssigneeDirectives,
+    markBlocked, getDirectives, forgetDirectives, populateAssigneeDirectives,
     applyLabelHealing, applyAfterWaitLabels, collectHitlAfterWaits, collectStaleWaits, unresolvedAfterFor,
     applyDecomposeSubIssueSetup,
     isGateItem, collectGateContexts, checkAuthHealth, REAUTH_HINT, BOOT_REAUTH_HINT,

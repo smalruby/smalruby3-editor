@@ -12,6 +12,7 @@ import { defineMessages, useIntl } from 'react-intl';
 import {
     AUDIENCE_FILTERS,
     CATEGORY_FILTERS,
+    assignableCourses,
     courseChallengeCounts,
     courseEquipment,
     pickerCourses,
@@ -114,7 +115,7 @@ const LessonCoursePicker = ({ disabled, label, noneLabel, selectedId, unknownLab
     const handleSelect = useCallback((e) => onSelect(e.currentTarget.value), [onSelect]);
     const handleNone = useCallback(() => onSelect(null), [onSelect]);
 
-    const rows = pickerCourses(COURSES, { audience, category }, selectedId);
+    const rows = pickerCourses(assignableCourses(COURSES), { audience, category }, selectedId);
     const unknown = selectedId && !COURSES.some((c) => c.id === selectedId);
 
     const countText = (course) => {

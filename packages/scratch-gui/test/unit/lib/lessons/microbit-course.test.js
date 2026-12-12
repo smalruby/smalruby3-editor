@@ -90,7 +90,7 @@ describe('course "マイクロビットで万歩計をつくろう" (#2799)', ()
     test('introduces Chapter 6 of the book as the related material (no link until the human decides it)', () => {
         const { materials } = findCourse(COURSE_ID);
         expect(materials.map((m) => [m.id, m.kind, m.url])).toEqual([
-            ['kirakira-ruby-ch6', MATERIAL_KINDS.BOOK, null],
+            ['kirakira-ruby-ch6', MATERIAL_KINDS.BOOK, 'https://bookplus.nikkei.com/atcl/catalog/20/P60510/'],
         ]);
         expect(ja[materials[0].title.id]).toMatch(/第 6 章/);
         expect(jaHira[materials[0].title.id]).not.toMatch(/\p{Script=Han}/u);

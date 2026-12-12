@@ -66,4 +66,4 @@ import Carousel from '../carousel/carousel.jsx';
 | ◀ ▶ の押せる所 | 見た目は字の大きさのまま、押せる所だけを **44×44px** に広げる（`.arrow::after`） | iPad の授業でも押しやすく（`.claude/rules/scratch-gui/mobile-ui.md` のタッチ要素の決まり）。行の高さは変えない |
 | 点 | 6px の丸。いまは濃い青、ほかは `#DDD8EC`（`$materials-dot`）。読み上げはスライドの「2 / 3」で伝える | 上の大きなカルーセルと同じく、点は押せない |
 | アイコン | 📖 書籍・🌐 教科書会社のページ・📄 スモウルビーのワークシート（`materialIcon`） | 何のリンクかが字を読む前に分かる |
-| リンク | 題名に下線と ↗。新しいタブ（`target="_blank"`・`rel="noopener noreferrer"`） | エディタの作業を消さない |
+| リンク | 題名に下線と外部リンクのアイコン（`ExternalLinkIcon`・[ボタン](buttons.md)の「外部リンクのアイコン」）。新しいタブ（`target="_blank"`・`rel="noopener noreferrer"`） | エディタの作業を消さない |

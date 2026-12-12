@@ -484,7 +484,7 @@ Ruby タブの **Ruby モード・ふりがなモード・日本語 (DNCL) モ�
 | `genai-copy-open` | button | コピーして（相談先）を開く（開いたあとは「コピーする」） |
 | `genai-reopen` | a | （相談先）をもう一度開く（開いたあとだけ） |
 | `genai-split` | a | 「長すぎると言われた・貼れなかった」（分けてコピーする） |
-| `genai-copy-part-<n>` | button | 分けた n つ目をコピー |
+| `genai-copy-part-<n>` | button | 分けた n 番目をコピー |
 | `genai-notice` | p | コピーした / できなかったのお知らせ |
 | `genai-to-paste` | button | 答えが来たら次へ |
 | `genai-answer-toggle` | a | 調べたあとに畳んだ答えを見る / 閉じる |

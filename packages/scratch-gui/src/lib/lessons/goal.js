@@ -21,6 +21,8 @@
 //             いたセンサーの値も見る（「暗いときに LED をオンにした」。配列なら、どれか 1 つに合えばよい）。
 //             実機でも練習用の基板でも同じ記録（#2193）
 //   sensorRead  拡張機能（Studuino）がセンサーの値を読んだ（どのセンサーか・いくつだったか）
+//   rubyEdited  ルビータブで書きかえた Ruby をブロックに変えたあとで、スクリプトが動いた（ルビーのコース・#3042）。
+//             何が動いたかは uses / said などブロックのコースの条件で見る。Ruby の文の形は見ない
 //   koshien   甲子園の練習ゲームの状態（自分のプレイヤー）。ゴールしたか・何ターンでゴールしたか・スコア・取ったアイテム・
 //             減点アイテムを取っていないか（snapshot.koshien。見張りを始めてから届いた状態だけ）。手で 1 つずつ押して動かしても、
 //             プログラムで動かしても同じに判定する
@@ -44,6 +46,7 @@ export const CONDITION_TYPES = Object.freeze([
     'readinessCheck',
     'boardCommand',
     'sensorRead',
+    'rubyEdited',
     'koshien',
     'anyOf',
 ]);
@@ -56,7 +59,7 @@ const KOSHIEN_ITEMS = [...KOSHIEN_GOOD_ITEMS, ...KOSHIEN_PENALTY_ITEMS];
 /** `boardCommand` の `kind`（scratch-vm の scratch3_smalrubot_s1/command-log.js の記録の種類）。 */
 export const BOARD_COMMAND_KINDS = Object.freeze(['led', 'motor', 'servo', 'servoCalibration']);
 
-/** `tab` の条件のタブ（エディタのタブの並び。reducers/editor-tab.js の index と同じ順）。 */
+/** `tab` の条件のタブ（エディタのタブの並び。reducers/editor-tab.js の index と同じ順。`ruby` は RUBY_TAB_INDEX）。 */
 export const EDITOR_TABS = Object.freeze(['code', 'costumes', 'sounds', 'ruby']);
 
 /** `uses` の `trigger.click`: コードエリア・パレットでスクリプトを押して動かしたもの（#2134）。 */
@@ -158,6 +161,10 @@ export const createFacts = () => ({
     sensorReads: [],
     // いまの実行（緑の旗から）で、ポートごとに最後に読んだセンサーの値（`{port: {sensor, value}}`）
     latestSensors: {},
+    // ルビータブで書きかえた Ruby をブロックに変えた回数（#3042）
+    rubyEdits: 0,
+    // ブロックに変えたあとで始まったスクリプトがあったか（run は上限で古いものから消えるので、別に覚える）
+    ranAfterRubyEdit: false,
 });
 
 const upper = (value) => String(value).toUpperCase();
@@ -190,6 +197,8 @@ export const startRun = (facts, info) => {
         const sender = facts.lastBroadcast[upper(fields.BROADCAST_OPTION)];
         run.broadcaster = isUnset(sender) ? null : sender;
     }
+    run.afterRubyEdit = facts.rubyEdits > 0;
+    if (run.afterRubyEdit) facts.ranAfterRubyEdit = true;
     facts.runs.push(run);
     if (facts.runs.length > MAX_RUNS) facts.runs.shift();
     return run;
@@ -248,6 +257,15 @@ export const recordSay = (facts, say) => {
         remoteValues: Array.isArray(say.remoteValues) ? say.remoteValues : [],
     });
     if (facts.says.length > MAX_SAYS) facts.says.shift();
+};
+
+/**
+ * ルビータブで書きかえた Ruby をブロックに変えたことを記録する（#3042）。このあとで始まったスクリプトが
+ * `rubyEdited` を満たす。
+ * @param {object} facts - facts。
+ */
+export const recordRubyEdit = (facts) => {
+    facts.rubyEdits += 1;
 };
 
 /**
@@ -720,6 +738,8 @@ export const evaluateCondition = (condition, facts, snapshot) => {
             return evaluateBoardCommand(condition, facts);
         case 'sensorRead':
             return evaluateSensorRead(condition, facts);
+        case 'rubyEdited':
+            return Boolean(facts && facts.ranAfterRubyEdit);
         case 'koshien':
             return evaluateKoshien(condition, snapshot);
         case 'anyOf':

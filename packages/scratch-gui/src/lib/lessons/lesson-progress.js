@@ -387,6 +387,25 @@ export const lessonsLibraryFocus = (challengeId, progress, courses = COURSES) =>
 };
 
 /**
+ * いまやっているチャレンジ（レッスンの中で開いているもの）の言語・コース・レッスン（#3386）。メニューの「レッスン」で
+ * レッスン表を開き直したとき、その言語で開き、そのコースとレッスンを開いて、カードに「いまやっている」の印を付ける。
+ * @param {?string} challengeId - いまのチャレンジ id（レッスンの外では null）。
+ * @param {Array} [courses] - コース（テスト用）。
+ * @returns {?{language: string, courseId: string, lessonId: string, challengeId: string}} レッスンの外・知らない id は null。
+ */
+export const currentChallengeFocus = (challengeId, courses = COURSES) => {
+    if (!challengeId) return null;
+    const found = findChallenge(challengeId, courses);
+    if (!found) return null;
+    return {
+        language: found.course.language,
+        courseId: found.course.id,
+        lessonId: found.lesson.id,
+        challengeId: found.challenge.id,
+    };
+};
+
+/**
  * コースのチャレンジのうち、いちばん最近できたもの（できた日時が同じならコースの並び順で後ろのもの）。
  * @param {object} course - コース。
  * @param {object} progress - 記録。

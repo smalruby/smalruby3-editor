@@ -47,6 +47,8 @@
 
 「ターン N / 50」の右端に**緑の旗**と**停止（赤）**のボタンがある。ステージの同名ボタンと完全に同じ挙動（`vm.greenFlag()` / `vm.stopAll()`）で、パネルがステージを隠していてもゲームを開始・停止できる。未接続（ヒント表示）のときも表示される。
 
+緑の旗は、ステージの旗と同じく、ルビー（日本語）タブで書きかえたプログラムを**先にブロックへ変えてから**動かす（`src/lib/run-green-flag.js` の `runGreenFlagWithChangedCode`。コンテナは `RubyToBlocksConverterHOC` で包んである）。プログラムにまちがいがあれば動かさず、ルビー（日本語）タブでまちがいを知らせる。
+
 **緑の旗を押すと**: モックの状態がリセットされ、スクリプトエリアの「プレイヤー名を◯◯にしてゲームサーバーへ接続する」HAT ブロックが起動して、その下につながったブロックが最初から実行される（＝マップが表示され、AI が動き出す）。VM 側は `PROJECT_START` で `startHats('koshien_connectGame')` を呼ぶ（`koshien: green flag started N connect-game thread(s)` をログ出力）。副作用は実 Runtime のテスト `test/unit/koshien_green_flag_hats.js` で担保。
 
 #### 「すべて」/「じぶん」表示切替
@@ -117,7 +119,7 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 #### コンポーネント
 
 - `packages/scratch-gui/src/components/koshien-mock-panel/` — 練習ゲームパネル（canvas 盤面 + ステータス + ログ、公式スプライト画像を同梱）
-- `packages/scratch-gui/src/containers/koshien-mock-panel.jsx` — パネルの VM 連携（`KOSHIEN_MOCK_STATE` / `EXTENSION_ADDED` イベント購読、自動オープン）
+- `packages/scratch-gui/src/containers/koshien-mock-panel.jsx` — パネルの VM 連携（`KOSHIEN_MOCK_STATE` / `EXTENSION_ADDED` イベント購読、自動オープン、旗の前の Ruby → ブロック変換）
 - `packages/scratch-gui/src/components/koshien-settings-modal/` — 練習設定モーダル
 - `packages/scratch-gui/src/components/koshien-test-modal/koshien-test-modal.jsx` — テスト用モーダル
 - `packages/scratch-gui/src/lib/ruby-script-preview.js` — コード生成。`generatePreviewCode`（編集中スプライトのプレビュー用）と `generateProjectCode`（プロジェクト全体。「AIを試す」「AIを保存」が共有）
@@ -288,7 +290,7 @@ end
 ## テスト
 
 - VM 単体テスト: `packages/scratch-vm/test/unit/extension_koshien.js`（ブロック/クライアント）、`koshien_mock_game.js`（ゲームエンジン）、`koshien_map_utils.js`（ユーティリティ）、`koshien_green_flag_hats.js`（緑の旗 → 接続HAT起動を実 Runtime で検証）、`koshien_ruby_type_check.js`（本番と同じくエラーで止める書き方）
-- GUI 単体テスト: `packages/scratch-gui/test/unit/lib/koshien-mock-config.test.js`、`test/unit/components/koshien-settings-modal.test.jsx`、`test/unit/components/koshien-mock-panel.test.jsx`、`test/unit/reducers/koshien-mock-panel-reducer.test.js`
+- GUI 単体テスト: `packages/scratch-gui/test/unit/lib/koshien-mock-config.test.js`、`test/unit/components/koshien-settings-modal.test.jsx`、`test/unit/components/koshien-mock-panel.test.jsx`、`test/unit/containers/koshien-mock-panel.test.jsx`、`test/unit/reducers/koshien-mock-panel-reducer.test.js`
 - 日本語モード: `packages/scratch-gui/test/unit/lib/dncl/dncl-koshien-*.test.js`（`dncl-koshien-practice-game.test.js` は `docs/dncl/koshien.md` の例の AI が練習ゲームでゴールすることを確かめる）
 
 ## 関連ドキュメント

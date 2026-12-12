@@ -1,6 +1,6 @@
 # Google API連携機能のセットアップ手順
 
-このドキュメントでは、Smalruby3-GUIでGoogle DriveおよびGemini AI機能を有効にするために必要なGoogle Cloud Platform (GCP)の設定手順を説明します。
+このドキュメントでは、Smalruby3-GUIでGoogle Drive機能を有効にするために必要なGoogle Cloud Platform (GCP)の設定手順を説明します。
 
 ## 前提条件
 
@@ -31,12 +31,6 @@
 2. 「Google Picker API」を選択
 3. 「有効にする」をクリック
 
-### Gemini API（Generative Language API）を有効化
-
-1. 同じく「ライブラリ」画面で検索ボックスに「Generative Language API」と入力
-2. 「Generative Language API」を選択
-3. 「有効にする」をクリック
-
 ## 3. OAuth 2.0 認証情報の作成
 
 ### OAuth同意画面の設定
@@ -52,7 +46,8 @@
 6. 「スコープ」画面で「スコープを追加または削除」をクリック
 7. 以下のスコープを追加:
    - `https://www.googleapis.com/auth/drive.file` （Google Drive機能用）
-   - `https://www.googleapis.com/auth/generative-language` （Gemini AI機能用）
+   - ほかのスコープ（`generative-language` など）は足さない。`drive.file` と一緒に求められないスコープがあり、
+     足すとログインが `invalid_request` で止まる（[README の「ログインが invalid_request で止まる」](README.md#ログインが-invalid_request-で止まる)）
 8. 「更新」→「保存して次へ」をクリック
 9. テストユーザー画面で「保存して次へ」をクリック
 10. 確認画面で「ダッシュボードに戻る」をクリック
@@ -84,8 +79,6 @@
 6. 「APIの制限」で「キーを制限」を選択
 7. 「Google Picker API」を選択
 8. 「保存」をクリック
-
-**注意**: Gemini APIはAPIキーではなくOAuth 2.0のアクセストークンで認証します。APIキーの制限にGemini APIを追加する必要はありません。
 
 ## 5. 環境変数の設定
 
@@ -143,19 +136,16 @@ npm run build
 
 ## 6. 認証の仕組み
 
-### OAuth 2.0 トークンの共有
+### OAuth 2.0 トークン
 
-Google DriveとGemini AIは**同一のOAuth 2.0認証**を共有します：
-
-- Google Driveへの保存またはGeminiモーダルのAIボタンを最初に押すと認証画面が表示されます
+- Google Driveの読み込み・保存を最初に押すと認証画面が表示されます
 - 認証後はアクセストークンが1時間有効です
-- **1度認証すれば、その1時間以内はGoogle DriveとGemini AIの両方が使えます**
 - トークンが期限切れになると、次の操作時に自動的に再認証を促します
 
 ### 認証フロー
 
 ```
-ユーザーがAIボタン or Googleドライブボタンを押す
+ユーザーがGoogleドライブのメニューを押す
     ↓
 アクセストークンが有効かチェック
     ↓（期限切れの場合）
@@ -163,7 +153,7 @@ Google Identity Services のポップアップで再認証
     ↓
 新しいアクセストークンを取得
     ↓
-APIリクエスト実行（Drive保存 または Gemini呼び出し）
+APIリクエスト実行（Drive読み込み・保存）
 ```
 
 ## 7. セキュリティに関する注意事項
@@ -184,10 +174,6 @@ APIリクエスト実行（Drive保存 または Gemini呼び出し）
   - ファイルのアップロード機能に必要
   - 完全なDriveアクセスより制限されているため安全
 
-- `generative-language` (**Gemini AI機能**):
-  - Gemini APIを使ってRubyコードを生成する機能に使用
-  - スモウルビー先生（AIアシスタント）が必要とする権限
-
 **注意**: `drive.readonly`（読み取り専用）では、Google Pickerのアップロードタブが機能しません。
 
 ## 8. 動作確認
@@ -207,20 +193,6 @@ APIリクエスト実行（Drive保存 または Gemini呼び出し）
 
 5. 認証後、Google Driveのファイル選択画面が表示されることを確認
 
-### Gemini AI機能の確認
-
-1. 開発サーバーを起動し、ブラウザで `http://localhost:8601` を開く
-
-2. Rubyタブを開く
-
-3. ツールバーのAIボタン（🤖アイコン）をクリック
-
-4. 初回はGoogle認証画面が表示されることを確認
-
-5. 認証後、スモウルビー先生のチャット画面が表示されることを確認
-
-6. テストメッセージを送信し、Rubyコードが生成されることを確認
-
 ## トラブルシューティング
 
 ### "Access blocked: This app's request is invalid"
@@ -238,16 +210,10 @@ APIリクエスト実行（Drive保存 または Gemini呼び出し）
 
 - OAuth クライアントIDの「承認済みのJavaScript生成元」に `http://localhost:8601` が追加されているか確認してください
 
-### Gemini API認証エラー（401）
+### "Access blocked: Authorization Error"（エラー 400: invalid_request）
 
-- OAuth 2.0のスコープに `generative-language` が含まれているか確認してください
-- OAuth同意画面のスコープ設定を確認してください
-- アクセストークンが期限切れの場合は、AIボタンを再度クリックして再認証してください
-
-### "Generative Language API has not been used in project..."
-
-- Google Cloud ConsoleでGenerative Language APIが有効になっているか確認してください
-- APIを有効にした後、数分待ってから再試行してください
+- 以前に許可したスコープが、いまのスコープと一緒に求められない組み合わせになっている可能性があります
+- 原因と回避は [README の「ログインが invalid_request で止まる」](README.md#ログインが-invalid_request-で止まる) を参照してください
 
 ### 動的スクリプトのロードエラー
 
@@ -260,5 +226,3 @@ APIリクエスト実行（Drive保存 または Gemini呼び出し）
 - [Google Picker API Documentation](https://developers.google.com/picker/api)
 - [Google Identity Services](https://developers.google.com/identity/gsi/web/guides/overview)
 - [Google Drive API v3](https://developers.google.com/drive/api/v3/about-sdk)
-- [Gemini API Documentation](https://ai.google.dev/api/generate-content)
-- [Generative Language API](https://developers.google.com/resources/api-libraries/documentation/generativelanguage/v1beta/java/latest/)

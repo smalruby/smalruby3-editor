@@ -193,7 +193,12 @@ Issue 本文の**行頭**に書くディレクティブで挙動を制御でき�
 | `autopilot-weight: heavy\|light` | 作業の重さを明示する（上の「並列の計画と優先度」）。中身からの推測より優先する |
 | `autopilot-assignee: <login>`（`@login` も可） | 複数 assignee の Issue でオーナー（駆動する担当）を明示指定する（#938）。指定 login が Assignees に含まれていなければ無視して従来どおり辞書順先頭。指定した担当の daemon（`--assignee <login>`）だけが駆動し、他の担当の daemon は駆動しない。共同担当（非オーナー）は自分の monitor で Issue を観察できる（下記「俯瞰ボード」参照） |
 
-本文は 10 分の TTL でキャッシュする。ネット断などで本文を取得できなかったときは
+本文は 10 分の TTL でキャッシュする。ただし worker は本文を書きかえうる（triage が `autopilot-after:` を足す・
+decompose / release-check が sub-issue を作る）ので、**worker が終わったら（どのフェーズでも）その Issue と、
+結果の `createdSubIssues` のキャッシュを捨て**、次の tick で本文を取り直す（`forgetDirectives`）。
+捨てたときに取得の途中だった本文は、書きかえる前のものかもしれないので、キャッシュに戻さない。
+人間やセッションが本文を書きかえたとき（すでにある子の本文を手で直すなど）は、これまでどおり最大 10 分で反映される。
+ネット断などで本文を取得できなかったときは
 「ディレクティブが無い」とはみなさない（fail-closed）: 前回取得した値があればそれを使い、
 一度も取得できていない Issue はその tick では dispatch しない（次 tick で取り直す）。
 `autopilot-after` 待ちの Issue が動き出したり、`autopilot-base` 指定の Issue が既定 base で
@@ -552,6 +557,21 @@ GitHub は base と競合している PR では `pull_request` の workflow を�
 競合していたら develop を topic に取り込む（判断は `epic-pr.js` の `topicSyncPlan`、I/O は `epic-merge.js` の
 `applyEpicTopicSync` / `runTopicSync`）。
 
+子のマージが起きない EPIC（子が全部済んで**リリース確認**（Release Check）で待つもの・**EPIC Decomposed** のもの）は、
+これだけでは見られず、develop が進んで競合しても取りこみが始まらない。そこで、ボードを取り直したあと
+（`refreshBoardAndProjectTrackers`）に `applyEpicTopicConflictWatch` が次を行う（一時停止中はしない）。
+
+- ボードを取り直したとき（`POST /refresh`・モニターを見ているあいだの定期の追従・見ていなければ 30 分ごとのアップキープ。
+  残量が少なく低い優先の処理を止めているときはしない）に、最短 10 分の間をあけて（`shouldWatchTopicConflicts`）、
+  develop 宛ての open な PR の一覧を 1 回だけ読む（`listOpenTopicPrs`）。
+- 見る EPIC（`selectTopicConflictWatch`）ごとに、その一覧から topic → develop の PR を選ぶ（`topicPrForEpic`）。
+  選ぶ順は、daemon の目印（`<!-- autopilot-epic-pr epic=N -->`）→ 子の `autopilot-base:` から分かる topic →
+  本文の `Refs #N` → ブランチ名の末尾の `-N`。リリース確認で待つ EPIC は子が閉じていてボードに載らないので、PR の側から探す。
+- `CONFLICTING` なら、取り込む PR（`<topic>-sync-develop`）がもうあるかを 1 回だけ読み、取り込みの対象にする
+  （`topicConflictSyncTarget`）。あとは下の 1.〜6. と同じ。
+- 追跡中の EPIC は見ない。取り込みに失敗した EPIC と、人間が取り込む PR をマージせずに閉じた EPIC は、そこから 1 日は
+  自動では始め直さない（`state.topicSyncFailed`。同じ worker とコメントを繰り返さない・閉じた PR をすぐ作り直さない）。モニターの「コンフリクトを解消してもらう」で始め直せば、失敗の覚えは消える。
+
 1. 取り込むブランチ `<topic>-sync-develop`（`topicSyncBranch`。子の `topic/autopilot-<N>` と取り違えない形）を
    topic の先頭から作り、専用の worktree（`.autopilot-worktrees/issue-sync-<EPIC>`）で develop を **merge** する
    （rebase しない）。競合したら `autopilot-resolve-conflict` の worker に解かせる（子の PR の解消と同じ確かめ方）。
@@ -570,7 +590,7 @@ GitHub は base と競合している PR では `pull_request` の workflow を�
    EPIC のコメントを読むのは、メモリに印が無いときの 1 回だけ）。
 
 read は、子を topic にマージしたときに読む `getEpicPrFacts`（もとからある 1 回）に相乗りし、追加は取り込み中の
-PR の数だけ（`getPrMergeFacts`）。取り込みの追跡は daemon のメモリ（`state.topicSyncs`）に持ち、再起動したら
+PR の数だけ（`getPrMergeFacts`）と、子のマージが起きない EPIC の見張りの 10 分ごとの一覧 1 回（見る EPIC が無ければ読まない）。取り込みの追跡は daemon のメモリ（`state.topicSyncs`）に持ち、再起動したら
 起動時の `bootEpicTopicPrs` で見つけ直す。
 
 ### リリース確認（分解済み EPIC の最後の確認）
@@ -663,7 +683,13 @@ daemon とのつなぎ・HTTP は `src/release-check-http.js`、段のプロン�
    - **人間が GitHub でマージしたら**、EPIC を終わらせる: ボードを更新したあと、Release Check の EPIC ごとに
      topic（子の `autopilot-base:` のキャッシュ）→ develop の merged な PR を 1 回探し、あれば `finishEpicMerge` で
      EPIC を Status=Close・AI Status 空にし、🙋 を外して Issue を閉じる（`applyReleaseMergedEpics` / `selectMergedReleaseEpics`）。
-     覚えた PR（全部 OK の材料・下の「EPIC を閉じる」の材料）があればその PR の状態を見る（1 件につき 1 回の read）。
+     覚えた PR があればその PR の状態を見る（1 件につき 1 回の read）。覚えた PR の出どころは次の 3 つ:
+     - 全部 OK の材料（release-check の worker の結果。確認ページを使ったときだけある）
+     - 下の「EPIC を閉じる」の材料
+     - daemon が作った・直した topic → develop の PR（`applyEpicTopicPrs` が知らせた番号を EPIC ごとに
+       `~/.config/autopilot/epic-topic-prs.json` に覚える。EPIC を閉じたら忘れる）。子が全部閉じると子がボードから外れて
+       topic の名前を数えられなくなるので、確認ページを使わずに人間が PR をマージしたときは、これで気づく。
+       topic の名前を数えられるときは名前から探す（人間が PR を作り直してマージしても見落とさない）ので、これは使わない
    - `finishEpicMerge` は Issue を閉じてから Project を Close にする。閉じられなかったときは Project を動かさず、
      次のボードの更新で取り直す（閉じたあとに Project だけ失敗したら closed-reconcile がそろえる）。
    - **予備の口「EPIC を閉じる」**: topic → develop の PR は merged なのに、Release Check でない EPIC が開いたまま
@@ -694,6 +720,17 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 - **載せるもの**（上から）: EPIC の題・プレビュー・topic → develop の PR・トラッカーへのリンク（別タブ）→ 確認の観点（R1, R2 …。
   開く / する / OK / 出どころ、観点ごとに OK / NG とメモ）→ 決定待ち（EPIC の「決定待ち」まとめコメントの中身。採用しなかった
   指摘も入る。D1, D2 …。AI の推奨と、ほかの案、「推奨でよい / 別の案 / コメント」）→ 全体のコメント → 「答えを送る」。
+- **2 回目からのペルソナの問い**（#3418）: 人間は 2 回目のリリース確認を、ペルソナ（`docs/personas/README.md` の技術の先生と
+  中 2 の生徒）の目で、機能性・安全性・操作性の 3 つで見ると決めた（1 回目は今のまま、主に機能性）。
+  - round が 2 以上の観点のコメントでは、worker が観点 Rn ごとに `- 問い（先生・操作性・分かる）: …` の行を 2〜4 つ書く。
+    問いは `release-check.js` の `PERSONA_QUESTIONS`（docs/personas の「3 つの観点」の表と同じ 10 個。表を直したらここも直す）から
+    選び、行は `personaQuestionLines` で作る。書く前に `missingPersonaQuestions` で、問いの無い観点が残っていないかを確かめる。
+  - ページ（データの `personaRound`・`aspects`、観点の `questions`）は、観点ごとに問いを並べ、機能性・安全性・操作性のそれぞれを
+    「OK / NG / 当てはまらない」で判定させる。観点の OK / NG は判定から決まる（どれかが NG なら NG、全部に答えて NG が無ければ OK）。
+  - 答えの `results[]` に任意の `aspects`（`{function, safety, usability}` の値が `ok` / `ng` / `na`）が入る。
+    `normalizeReleaseReviewBody` は、知らない観点・値と、NG の観点があるのに OK の観点を断る。結果のコメントは
+    `**R1**: ❌ NG（機能性 ✅・安全性 ❌・操作性 ✅）` の形で書き、`planReleaseResult` は NG の観点を `ngAspects` に入れて
+    直しの sub-issue に書かせる。`aspects` の無い答え（1 回目・モニターのダイアログ）は今までと同じ形。
 - **答え**: ページの保存先（artifact の db）の `answers/round-N` に入る。押すまでは下書き（`status: "draft"`）で、送ると
   `status: "submitted"` になり、ページは変えられない表示になる。
 - **送ったあとの次の操作を目立たせる**（#2687。人間と同意したモックアップの形）: 答えを送っても、モニターで
@@ -995,6 +1032,13 @@ sub-issue（本文に `autopilot-base: topic/...`）は、topic へのマージ�
 develop へのマージ（EPIC の draft PR）はこれまでどおり人間。判断は `src/epic-flow.js`（純粋関数）、
 daemon 側の実行は `src/epic-merge.js`。
 
+- **EPIC の子はいつも topic 宛て**: decompose は sub-issue を作る前に `tools/autopilot/bin/epic-topic ensure <EPIC>` で
+  topic を決め（EPIC の本文の topic を継ぐ → 子の本文の topic → リモートの `topic/<scope>-<EPIC>` → 無ければ develop から作る。
+  判断は `release-check.js` の `decomposeTopicPlan`）、🧱 infra と 🚀 after-release 以外のすべての子の本文に
+  `autopilot-base: <topic>` を書く。作ったあとは `epic-topic check <EPIC>`（`childrenMissingTopicBase`）で確かめる。
+  EPIC の本文に `autopilot-base:` が無いと子が develop 宛てになり、人間が sub-issue ごとに develop へのマージを頼まれていたため。
+  セッションの AI・人間が EPIC の子を手で作ったときも、`epic-topic check` で確かめられる。
+
 - **途中の 🙋 は 3 つだけ**: ① 3 案以上に分かれる判断 ② 直しを 3 回しても Must が残る ③ エラーで続けられない
   （認証・使用量・壊れた環境）。それ以外は worker が結果ファイルの `decisions` に書いて先へ進む
   （契約は `autonomous-contract.md` §2.6）。checkpoint も 🙋 を付けずに続きを再開する。
@@ -1004,12 +1048,17 @@ daemon 側の実行は `src/epic-merge.js`。
 - **topic への自動マージ**（tick ステップ `applyEpicAutoMerge`）: Review + 🙋 なしで PR の base が `topic/...` のものを、
   CI が通った・コンフリクトが無い・まだ対応していない Request changes が
   無いときにマージする（merge commit）。直後の merge-progression が Project を Close にし、GitHub の Issue を閉じる。
-  - **CI のチェックが 0 件の PR はマージしない**。commitlint はパスで絞らずどの PR にも付くので、0 件なのは
+  - **CI のチェックが 0 件の PR はマージしない**。repo-checks（`Secrets, education content and rule paths`）はパスで絞らずどの PR にも付くので、0 件なのは
     Actions が起動していない（GitHub の障害など）ときだけ。チェックが付くまで待つ（理由「CI がまだ起動していません」）。
     30 分続いたら、モニターの daemon のログに「Actions が起動していないかもしれない。GitHub の状態を見る」と
     PR ごとに 1 回出す。CI が動き出せば、ふだんどおり結果を見てマージする。develop を topic に取り込む PR も同じ。
     判断は `epic-flow.js` の `autoMergePlan` と `epic-pr.js` の `topicSyncPlan`。
   コンフリクトは resolve-conflict、CI の失敗と Request changes は Must の直しと同じ流れに回す。
+  - **同じ check の run が複数あれば、いちばん新しいものだけで判定する**。流し直しや PR の開き直しで、同じ head に
+    同じ check の run が 2 つ付くことがあり、古い失敗を数えると、通っても「CI が落ちています」のままになるため。
+    CheckRun は workflow 名 + check 名、StatusContext は context 名でまとめ、開始の時刻（無ければ終わりの時刻）で比べる。
+    待ち行列にいる流し直し（時刻が無い・gh のゼロの時刻 `0001-01-01T00:00:00Z`）は、いちばん新しいとみなして待つ
+    （判断は `epic-flow.js` の `latestChecks`。`ciStateFromRollup`・`failedCheckNames`・`epic-pr.js` の `previewStatus` が通す）。
   CI の失敗だけで直しが上限に来たとき（Must は 0）は、止めた理由を「Must が残った」とは書かず、
   「直しを 3 回しても CI が落ちたままです（`<落ちた check の名前>`）。レビューの指摘は残っていません」と書く
   （sub-issue の `<!-- autopilot-must-exhausted -->` のコメントと決定待ちの両方。判断は `fixExhaustedEscalation`・
@@ -1381,11 +1430,18 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
     「次の動き」「時刻」「人間待ち」も選べる（ブラウザに覚える）。文の `#番号` は別のタブで開くリンク。
   - **動いている行**（#3263）: worker が動いている sub-issue の行（と EPIC に属さない Issue の行）は、淡い AI の地を塗り、
     左端の帯を青緑の線にし、その上を細い光が左から右へゆっくり流れる（`monitor-inbox.js` の `boardRowRunning`）。
-    EPIC の行は「いま」の点の脈だけ。worker が終わると元の見た目に戻る。動きを減らす設定では光を流さず、地と線だけ
+    EPIC の行は「いま」の点の脈だけ。ただし、処理中の sub-issue が画面に出ていない（EPIC を閉じている・絞り込みで隠れている）ときは、
+    EPIC の行にも同じ地・線・光を掛ける（`boardEpicRunning`・#3531）。開くと EPIC の行は点だけに戻り、子の行が光る。
+    「EPIC に属さない」のまとまりの行も同じ。
+    worker が終わると元の見た目に戻る。動きを減らす設定では光を流さず、地と線だけ
     （決まりは `design-system.md` の 3 節と 8 節）。
     人間待ちの一言は、人間が答えるところ（`waitUrl`。Spike の質問・分解案のコメントなど）を別のタブで開くリンク。
     依存の番号は `GET /board` の item の `waitingOn`（tick が `autopilot-after` から知ったまだ済んでいない Issue。⏳ の行だけ。
     追加の API は使わない）。
+
+    ![閉じた EPIC の行（処理中の子が見えないので行全体が光る）](screenshots/monitor-board-epic-closed-light.png)
+    ![EPIC を開いたところ（EPIC の行は点だけ。処理中の子の行が光る）](screenshots/monitor-board-epic-open-dark.png)
+
   - **⋯**: いつも右端に固定し、左に地の色のぼかしを付ける。
   - 欄が約 440px より狭いときは、「いま」を題名の下の 2 行目に回す（行の高さ 30px → 44px）。
 - **💤 あとでやる**（#1190）: Issues はふだん `💤 later` の Issue を隠し、チップ「💤 あとで N」で見る。
@@ -1427,10 +1483,11 @@ EPIC の無い Issue は、実際に効く優先度ごとに「EPIC に属さな
 | 動いている worker | EPIC と子のうち実行中のもの |
 | 決定待ち | `state.epicDecisions[<EPIC>]`（数・`{count}`・`{items}`）。EPIC の決定待ちのまとめコメント（`<!-- autopilot-epic-decisions count=N -->`）を書く daemon が載せる。コメントの本文から数えるときは `countEpicDecisions` |
 | 次の確認の見込み | `implement` のとき「残りの sub-issue × これまでの 1 件の時間 ÷ 並列の数」（並列は残りを超えない。1 件の時間は実行履歴を Issue ごとに足した平均。測れないときは 60 分）。`topic-review` は「いま確認できます」 |
-| 優先度 | Project の `Priority`（P0〜P3）。EPIC に無ければ子の中でいちばん高いもの |
+| 優先度 | 実際に効く優先度（item の `effectivePriority`。作業を始める順と同じで、自分の `Priority`（P0〜P3）か親から継いだ値）。EPIC の行にあればそれ、無ければ子の中でいちばん高いもの。行の左端の帯も同じ値 |
 
 並びは 優先度 → 段 → 番号。優先度の無い EPIC は作業を始める順番と同じく既定の P2 の位置に置く。同じ優先度では EPIC のまとまりが上、「EPIC に属さない · Pn」がその下
 （例: P1 の EPIC → P2 の EPIC → EPIC に属さない · P2 → P3 の EPIC）。Issues の並びが AI の作業の順番とずれないようにするため。
+親がボードに無い（閉じた）子だけのまとまりも、子が継いだ優先度の位置に並ぶ。まとまりの中の子も、実際に効く優先度 → 番号の順に並ぶ。
 ⋯ で優先度を変えた Issue は、次の再描画でその優先度のまとまりへ移る。親の EPIC は enrichment の GraphQL に `parent{number title}` を足して取る
 （追加の問い合わせは無い）。
 
@@ -1959,7 +2016,7 @@ Web モニタは daemon が立てる HTTP サーバ（既定 `:8787`）で操作
 ホストには本番のデータ・admin の権限・`cdk deploy` の資格があり、公開リポジトリの文を読んで動く
 autopilot をそこに置かない（決まりの正は `.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
 `autopilot daemon`・各フェーズの実行・`tools/autopilot/bin/autopilot-supervise`・起動スクリプト
-（`tmp/autopilot_up.sh`）は、`/.dockerenv` も `DEVPOD=true` も `REMOTE_CONTAINERS=true` も無ければ
+（`tmp/autopilot_up.sh`）は、`/.dockerenv` も `DEVPOD_COMPOSE_PROJECT_NAME`（devpod が compose の形で入れる）も `REMOTE_CONTAINERS=true` も無ければ
 理由を出して止まる（判定は `phases.js` の `containerGuard`。`autopilot container-check` で確かめられる）。
 環境変数などで外す口は作らない。
 
@@ -2045,6 +2102,39 @@ Addressing Comments / Running DoD）なのに worker が生存していない it
   Self-Reviewing）は、ふつうの受け渡しとして `#N: 受け渡し（AI Status=…）→ review を起動` とログに出し、
   `stalled in-flight worker` / `stalled recovery: N 件` には数えない（#2582）。daemon の再起動で記録が
   消えた item や、AI Status が記録と違う item は、これまでどおり stalled として復帰する。
+- **`autopilot-after` を守る（#3500）**: この経路は tick の候補の選別を通らないので、再ディスパッチの前に
+  同じ判定（`unresolvedAfterFor`）で依存を確かめる。解けていなければ起動せず、`#N: autopilot-after 待ち
+  (未完了: #M) → implement を再ディスパッチしない` とログに出し、⏳ waiting を付けてモニターに「先に済ませる
+  Issue」を出す。依存が済んだ tick で起動し、⏳ を外す。本文を一度も取れていない item も起動しない（#1309。⏳ も
+  付け外ししない）。並列の空きが無い tick も、⏳ の付いた item は依存を判定して ⏳ を保つ・外す（起動は空いた tick）。
+  例: Blocked・Implementing・🙋 の Issue から 🙋 を外して In Progress に動かしても、先行の Issue が開いて
+  いるあいだは implement が始まらない。
+- **人間が止めた Issue は起動し直さない（#3500）**: `POST /stop` で止めた Issue は「止めた印」が付き、
+  印のあるあいだ（In Progress + 実作業系 AI Status のあいだ・`pruneStopRequests`）はここで拾わない。
+
+##### worker を止める（`POST /stop`・#3500）
+
+`POST /stop?issue=N` は **止めるだけ**の操作。止めた Issue は、人間が再開するまで autopilot が起動しない。
+
+1. daemon が止めた印（`state.stopRequests`）を付け、worker のセッションを消す。割り込みの resolve-conflict の
+   worker には、この印ではなく別の印（`state.conflictStops`）を付ける（下の「resolve-conflict を止めたとき」）。
+2. runner は印を見て、「結果なしでプロセスが死んだ」とみなした restart（`launch (attempt 2)`）をせずに終える。
+   起動の前（restart を含む）にも印を確かめる。
+3. dispatch が `Blocked` + 🙋 にし、「人間が止めた」と Issue にコメントする（AI Status はそのまま）。
+4. 再開は 🙋 を外す（Blocked の出口: PR があれば address-review・無ければ triage）か、Status を動かす。
+   モニターの「投入」（`/inject`）でも始められる。着手した時点で印は消える。
+
+押したときに worker が結果ファイルを書き終えていたら、止めは効かずに結果を反映し、印は捨てる（残すと、
+次のフェーズへ受け渡した item を stalled の復帰が拾わず、🙋 も無いまま止まる・`stopRequestsAfterRun`）。
+Blocked にする書き込みが失敗して In Progress のまま残ったときは、印が残るので stalled の復帰も起動しない。
+印は daemon のメモリにだけあり、daemon を再起動すると消える（そのときは stalled の復帰の対象に戻る）。
+
+**resolve-conflict を止めたとき（#3506）**: 着手時の解消・モニターの「解消」・topic の取り込みで動いている
+resolve-conflict の worker を止めると、`runConflictResolver` が印（`state.conflictStops`）を見て restart せずに終わり、
+merge を中断（`git merge --abort`）して元に戻す。そのあとは解消できなかったときと同じく、「人間が止めた」と理由を残して
+人間へ渡す（着手時の解消は Blocked + 🙋、「解消」ボタンは Status を変えずに 🙋、topic の取り込みは EPIC にコメント）。
+印を dispatch の `state.stopRequests` と分けるのは、解消のあとに実作業系の AI Status に戻った item の stalled の復帰を
+止め続けないため。印は呼び出し側の終わり（finally）で必ず捨てる。
 
 #### 監視（Web モニタ）
 
@@ -2126,7 +2216,7 @@ HTTP API（curl からも操作可能。POST は上の合言葉のヘッダを�
 | `POST /failures/dismiss` | body `{id}`。モニターの失敗の一覧から 1 件を消す（#2875）。無い id は `{dismissed:0}`（別のタブで片づけ済み） |
 | `POST /failures/clear` | モニターの失敗の一覧をすべて消す。`{dismissed: 消した件数}` |
 | `POST /scheduler` | body `{maxTotal, maxHeavy, ...}`（`null` で上書きを外す）。並列の上限を一時的に変える（再起動で消える）。`{overrides, limits}` を返す |
-| `POST /stop?issue=<n>` | その item の worker（herdr の workspace / tmux の session）を止めて force-stop |
+| `POST /stop?issue=<n>` | その item の worker（herdr の workspace / tmux の session）を止めて force-stop。止めた Issue は Blocked + 🙋 になり、人間が再開するまで起動し直さない（#3500・「worker を止める」） |
 | `POST /inject?issue=<n>&phase=<p>` | 並行上限を超えて 1 フェーズを割り込み投入 |
 | `POST /resolve-conflict?issue=<n>` | PR の base とのコンフリクトを AI に解消させる（モニタの 🔀 解消）。Status と 🙋 は変えない。並行上限の外。実行中なら 409、OPEN の PR が無ければ 409。EPIC の topic → develop の PR は、PR に直接 push せず develop を topic に取り込む PR を作って解く（取り込み中・取り込む PR の CI 待ちなら始め直さない） |
 | `POST /current-status` | 「🧭 現在地を作る」。現在地の artifact を作り直す worker を 1 つ起動する（202）。走っている間は 409 |

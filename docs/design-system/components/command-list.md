@@ -1,6 +1,6 @@
 # 命令一覧（独自）
 
-エディタの左に出す、命令の一覧（`packages/scratch-gui/src/components/command-list/`）。はじめは日本語タブで使う（[`../../dncl/README.md`](../../dncl/README.md) の「命令一覧」）。言語に依らない部品なので、命令の表を渡せばルビータブでも同じ見た目で出る。
+エディタの左に出す、命令の一覧（`packages/scratch-gui/src/components/command-list/`）。はじめは日本語タブで使う（[`../../dncl/README.md`](../../dncl/README.md) の「命令一覧」）。言語に依らない部品なので、命令の表を渡せばルビータブでも同じ見た目で出る。ルビータブでは、レッスンのあいだだけ、チャレンジで使う命令に絞って出す（[`../../lessons/design.md`](../../lessons/design.md) の「ルビータブの命令一覧（レッスンのあいだ）」）。なかまの順と色は言語ごとに持ち、ルビータブはブロックのパレットのなかま（動き `#4C97FF`・見た目 `#9966FF`・音 `#CF63CF`・イベント `#FFBF00`・制御 `#FFAB19`・調べる `#5CB1D6`・演算 `#59C059`・変数 `#FF8C1A`・配列 `#FF661A`）を使う。
 
 値は、人間と同意したモックアップ（`https://claude.ai/artifact/PpgPFUUtJqhaZsg174YmbV`。7 つの部分すべて「良い」）のつまみで決めた。見本: [`../../dncl/screenshots/0111-command-list-1300x600.png`](../../dncl/screenshots/0111-command-list-1300x600.png)（横に並べる）・[`0112-command-list-drawer-844x390.png`](../../dncl/screenshots/0112-command-list-drawer-844x390.png)（スマホの引き出し）。
 
@@ -34,3 +34,5 @@
 | `command-list-command-<id>`  | 命令の行（`if` など。id は命令の表）         |
 | `command-list-empty`         | 合う命令が無いときの一言                     |
 | `command-list-close`         | 引き出しの閉じるボタン（引き出しのときだけ） |
+| `command-list-note`          | 一覧の下の一言（レッスンで絞ったときの「このチャレンジで使う命令だけを出しています」） |
+| `command-list-command-name`  | 命令の上の日本語の名前（ルビータブのふりがなモードのとき） |

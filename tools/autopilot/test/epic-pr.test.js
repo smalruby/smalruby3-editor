@@ -149,7 +149,9 @@ const ioDeps = (store) => ({
 test('applyEpicTopicPrs: 最初のマージで draft PR を作り、2 回目は同じ本文なら書かない', async () => {
     const store = { prs: [], created: [], updated: [], comments: [], factsCalls: [] };
     const targets = [{ issue: 2461, base: TOPIC }, { issue: 2465, base: TOPIC }];
-    const first = await em.applyEpicTopicPrs(targets, cfg, quiet, ioDeps(store));
+    const told = [];
+    const first = await em.applyEpicTopicPrs(targets, cfg, quiet, { ...ioDeps(store), onTopicPr: (x) => told.push(x) });
+    assert.deepEqual(told, [{ epic: 2438, topic: TOPIC, pr: 2480 }], '作った PR の番号を知らせる（#3449）');
     // 同じ EPIC は 1 回だけ見る
     assert.equal(store.factsCalls.length, 1);
     assert.deepEqual(store.factsCalls[0], { epic: 2438, topic: TOPIC, base: 'develop' });
@@ -157,15 +159,20 @@ test('applyEpicTopicPrs: 最初のマージで draft PR を作り、2 回目は�
     assert.equal(store.created[0].head, TOPIC);
     assert.equal(store.created[0].base, 'develop');
     assert.equal(store.created[0].title, 'epic: Classroom grading feedback');
-    const second = await em.applyEpicTopicPrs(targets, cfg, quiet, ioDeps(store));
+    const seen = [];
+    const second = await em.applyEpicTopicPrs(targets, cfg, quiet, { ...ioDeps(store), onTopicPr: (x) => seen.push(x) });
     assert.deepEqual(second, [{ epic: 2438, action: 'skip', pr: 2480 }]);
+    // 本文を直さなくても、PR の番号は知らせる（daemon が EPIC ごとに覚える・#3449）
+    assert.deepEqual(seen, [{ epic: 2438, topic: TOPIC, pr: 2480 }]);
     assert.equal(store.created.length, 1);
     assert.equal(store.updated.length, 0);
 });
 
 test('applyEpicTopicPrs: 人間の PR にはコメントを upsert し、本文は書かない', async () => {
     const store = { prs: [{ number: 2490, body: '人間' }], created: [], updated: [], comments: [], factsCalls: [] };
-    await em.applyEpicTopicPrs([{ issue: 2461, base: TOPIC }], cfg, quiet, ioDeps(store));
+    const told = [];
+    await em.applyEpicTopicPrs([{ issue: 2461, base: TOPIC }], cfg, quiet, { ...ioDeps(store), onTopicPr: (x) => told.push(x) });
+    assert.deepEqual(told, [{ epic: 2438, topic: TOPIC, pr: 2490 }]);
     assert.equal(store.created.length, 0);
     assert.equal(store.updated.length, 0);
     assert.equal(store.comments[0].pr, 2490);

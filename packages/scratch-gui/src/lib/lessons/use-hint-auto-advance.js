@@ -29,7 +29,7 @@ const isEditingField = (doc) => {
  * @param {?object} args.vm - VM。
  * @param {?{lesson: object, challenge: object}} args.current - いまのチャレンジ（getCurrentChallenge）。
  * @param {?object} args.hint - getCurrentHint の値。
- * @param {?string} args.activeTab - いまのタブ（'code' / 'costumes' / 'sounds'）。
+ * @param {?string} args.activeTab - いまのタブ（'code' / 'costumes' / 'sounds' / 'ruby'）。
  * @param {Function} args.onNext - 次のページへ進める。
  * @param {Function} args.onShow - 小さくした・閉じた吹き出しを出す（まちがった場所の一言を見せる）。
  * @returns {?object} まちがった場所の一言（message descriptor）。出していなければ null。

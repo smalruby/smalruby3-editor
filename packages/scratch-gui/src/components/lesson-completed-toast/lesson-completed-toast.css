@@ -95,6 +95,9 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
     font-weight: bold;
     line-height: 1.2;
     color: var(--accent-ink);
+    /* 日本語の見出しは、語のまとまりを区切る空白の所だけで折り返す（「ぜんぶでき / た！」にしない・#3309）。
+       1 つのまとまりが枠より長いときだけ、はみ出さないように語の途中でも折り返す */
+    word-break: keep-all;
     overflow-wrap: anywhere;
 }
 
@@ -200,7 +203,7 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
     border-style: dashed;
 }
 
-/* 必須が全部できたときの「☆ 発展の n つにも挑戦できます」／「☆ 発展の n つもできました。すごい！」 */
+/* 必須が全部できたときの「☆ 発展の n こにも挑戦できます」／「☆ 発展の n こもできました。すごい！」 */
 .advanced-line {
     margin-top: 6px;
     font-size: 14px;
