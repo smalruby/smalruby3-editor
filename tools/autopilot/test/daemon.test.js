@@ -6,7 +6,7 @@ const assert = require('node:assert');
 process.env.AUTOPILOT_STATE_DIR = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'ap-daemon-test-'));
 const {
     applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection, applyDodHandoffs, runTickOnce,
-    detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff, markBlocked, getDirectives, populateAssigneeDirectives,
+    detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff, markBlocked, getDirectives, forgetDirectives, populateAssigneeDirectives,
     applyLabelHealing, applyAfterWaitLabels, collectGateContexts, collectHitlAfterWaits, collectStaleWaits,
     applyDecomposeSubIssueSetup,
     updateClaudeUsage, boardResponse, statusResponse,
@@ -1702,6 +1702,40 @@ test('getDirectives: 取得失敗でも前回のキャッシュがあれば afte
     assert.equal(calls, 3);
     // 失敗が続いても内容は保たれる
     assert.deepEqual(state.directives.get(965).after, [964]);
+});
+
+test('forgetDirectives: 指定した Issue のキャッシュだけを捨て、ほかの Issue は残す（#3486）', () => {
+    const state = { directives: new Map([[5, { after: [] }], [6, { after: [1] }], [7, { after: [] }]]) };
+    forgetDirectives(state, [5, 7, 999]);
+    assert.deepStrictEqual([...state.directives.keys()], [6]);
+    // キャッシュがまだ無い state でも落ちない
+    forgetDirectives({}, [1]);
+    forgetDirectives({ directives: new Map() }, null);
+});
+
+test('getDirectives: worker が本文に autopilot-after を足したあと、捨てれば次の tick で ⏳ 待ちになる（#3486）', async () => {
+    const cfg = { ...makeCfg(), now: () => 0, directiveTtlMs: 10 * 60 * 1000 };
+    const state = {};
+    let body = 'triage 前の本文';
+    const deps = { token: 't', getIssueBody: () => body };
+    const d1 = await getDirectives(cfg, state, 3470, () => {}, deps);
+    assert.deepEqual(d1.after, []);
+    // triage の worker が本文に autopilot-after を書き足して終わる
+    body = 'triage 後の本文\nautopilot-after: #3481';
+    // 捨てなければ TTL のあいだ古い本文のまま（これが #3470 で起きたこと）
+    assert.deepEqual((await getDirectives(cfg, state, 3470, () => {}, deps)).after, []);
+    forgetDirectives(state, [3470]);
+    const d2 = await getDirectives(cfg, state, 3470, () => {}, deps);
+    assert.deepEqual(d2.after, [3481]);
+    // 先行が済んでいないので、着手の判定で待ちになる
+    const closedSet = new Set();
+    const ctx = { closedSet, statusByIssue: { 3481: 'In Progress' }, closedOnly: new Set(), mergeStates: () => {} };
+    const waitingByIssue = new Map();
+    const afterWaits = new Map();
+    await collectHitlAfterWaits([{ issue: 3470, status: 'Sprint Backlog', hitlLabel: true, labels: [] }],
+        ctx, waitingByIssue, afterWaits, cfg, state, () => {}, { token: 't', getIssueStates: async () => ({}) });
+    assert.deepStrictEqual([...waitingByIssue], [[3470, true]]);
+    assert.deepStrictEqual(afterWaits.get(3470), [3481]);
 });
 
 test('getDirectives: 本文の autopilot-assignee ディレクティブも解決する（#938）', async () => {
