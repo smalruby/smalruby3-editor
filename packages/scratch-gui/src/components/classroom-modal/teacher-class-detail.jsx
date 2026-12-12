@@ -268,7 +268,10 @@ const TeacherClassDetail = ({
     }, []);
 
     // The confirm box appears under the seat grid — bring it into view so the
-    // teacher notices it (review round 3).
+    // teacher notices it (review round 3). The ref is on the footer around the
+    // box: the box opens from scaleY(0.5) (.confirm-note), so scrolling to the box
+    // right after it appears stops half its height short and leaves its buttons
+    // under the bottom of the frame at 1300x600 (#3465).
     useEffect(() => {
         if (showDeleteConfirm && deleteConfirmRef.current) {
             deleteConfirmRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -1152,7 +1155,11 @@ const TeacherClassDetail = ({
                                 The action itself is in the ⋮ menu (#1303 D1).
                                 data-testids keep the historical "delete" names for E2E stability. */}
                     {(error || showDeleteConfirm) && (
-                        <div className={styles.detailFooter}>
+                        <div
+                            className={styles.detailFooter}
+                            data-testid="classroom-detail-footer"
+                            ref={deleteConfirmRef}
+                        >
                             <ErrorDisplay
                                 actionLabel={errorActionLabel}
                                 error={error}
@@ -1160,10 +1167,7 @@ const TeacherClassDetail = ({
                                 onAction={errorActionHandler}
                             />
                             {showDeleteConfirm ? (
-                                <div
-                                    className={classNames(styles.confirmNote, styles.deleteConfirmBox)}
-                                    ref={deleteConfirmRef}
-                                >
+                                <div className={classNames(styles.confirmNote, styles.deleteConfirmBox)}>
                                     <div className={styles.deleteConfirmMessage}>
                                         <FormattedMessage
                                             defaultMessage="Archive this assignment? It disappears from the board, but you can restore it anytime from the archived assignments section."

@@ -583,6 +583,29 @@ describe('TeacherClassDetail — 1 画面に収める (#1303)', () => {
         expect(onDeleteClassroom).toHaveBeenCalledWith('c1');
     });
 
+    test('アーカイブの確認は、伸びるアニメーションをしない外の枠を見せる (#3465)', () => {
+        // The confirm box opens from scaleY(0.5): scrolling to the box itself right
+        // after it appears stops half its height short, so its buttons stay under
+        // the bottom of the frame at 1300x600. Scroll to the footer around it.
+        const calls = [];
+        const original = Element.prototype.scrollIntoView;
+        Element.prototype.scrollIntoView = jest.fn(function (options) {
+            calls.push({ el: this, options });
+        });
+        try {
+            renderDescription();
+            fireEvent.click(byTestId('classroom-detail-more-menu'));
+            fireEvent.click(byTestId('classroom-delete-classroom'));
+            const footer = byTestId('classroom-detail-footer');
+            expect(footer).toBeInTheDocument();
+            expect(footer).toContainElement(byTestId('classroom-delete-confirm'));
+            expect(calls.map((c) => c.el)).toContain(footer);
+            expect(calls.find((c) => c.el === footer).options).toEqual(expect.objectContaining({ block: 'end' }));
+        } finally {
+            Element.prototype.scrollIntoView = original;
+        }
+    });
+
     test('D1: ダウンロード中は「…」の横に進み具合を出す', () => {
         renderDetail({ downloadProgress: { current: 2, total: 5 } });
         expect(byTestId('classroom-download-progress').textContent).toBe('2/5');
