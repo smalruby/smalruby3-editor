@@ -19,6 +19,7 @@
 - 名前を変えた単元・時間（目録の moved）は、古い名前の置き場にある版のフォルダを、新しい名前の置き場の同じ版へ写す
   （carry_moved_versions）。クラス管理は課題に残した id を moved でたどり、新しい名前の置き場の残した版を読むため。
   写しは名前（id・unit・name）だけを新しくし、ほかは古い版のまま。古い名前の置き場は変えない・消さない。
+  写す版が公開する版と同じか新しいとき・写す先に別の中身があるとき（版の番号がぶつかる）は、何も置く前に止まる。
 - 目録（index.json）の、その単元の項目を書きかえる（ほかの単元・upcoming・moved はそのまま）。
   時間ごとに、中身が最後に変わった単元の版（contentVersion）を書く。版のフォルダを古いほうへたどり、中身（assignment.json の
   版を除いたものと資料のファイル）が同じあいだの最も古い版にする（クラス管理が「新しい版」の知らせを出すかに使う）。
@@ -195,18 +196,21 @@ def follow_moved(moved, time_id, current):
     return None
 
 
-def carry_moved_versions(dest_root, unit):
-    """名前を変えた時間の古い版を、新しい名前の置き場（<単元>/v<版>/<時間>/）へ写す。
+def plan_moved_versions(dest_root, unit, version):
+    """名前を変えた時間の古い版のうち、新しい名前の置き場（<単元>/v<版>/<時間>/）へ写すものを並べる。
 
-    assignments/ の下の版のフォルダの時間（assignment.json の id）を moved でたどり、この単元の時間に着くものを写す。
-    写しの assignment.json は id・unit・name だけを新しくする。その版のフォルダが新しい単元に無ければ、
-    単元の資料と unit.json（name と times を新しくする）も写す。もう置いてある写しは変えない。
+    assignments/ の下の版のフォルダの時間（assignment.json の id）を moved でたどり、この単元の時間に着くものを選ぶ。
+    返すのは (古い版のフォルダ, 版のフォルダの名前, {古い時間: (assignment.json, 新しい時間)}) の一覧。
+    写せないときは、何も置く前に止まる:
+    - 写す版が、公開する版と同じか新しい（最新の版より新しい版のフォルダができ、次の公開で最新が壊れる）。
+    - 写す先にもう別の中身の時間がある（版の番号がぶつかっている。黙って飛ばすと、古い課題が別の中身を読む）。
     """
     moved = read_json(os.path.join(dest_root, 'index.json'), {}).get('moved', [])
     if not moved:
-        return
+        return []
     current = {f"{unit['name']}-{t['name']}": t['name'] for t in unit['times']}
     skip = {'src', *SCHOOL_TYPES}
+    plan = []
     for old_unit in sorted(os.listdir(dest_root)):
         old_unit_dir = os.path.join(dest_root, old_unit)
         if old_unit in skip or not os.path.isdir(old_unit_dir):
@@ -225,17 +229,41 @@ def carry_moved_versions(dest_root, unit):
                     renamed[old_time] = (meta, current[new_id])
             if not renamed:
                 continue
-            new_vdir = os.path.join(dest_root, unit['name'], vname)
-            if not os.path.exists(new_vdir):
-                carry_unit_files(vdir, new_vdir, unit['name'], renamed)
+            if version_key(vname[1:]) >= version_key(version):
+                raise SystemExit(f"cannot carry {vdir} to {unit['name']}: "
+                                 f"publish {unit['name']} with a version newer than {vname[1:]}")
             for old_time, (meta, new_time) in renamed.items():
-                dest = os.path.join(new_vdir, new_time)
-                if os.path.exists(dest):
-                    continue
-                shutil.copytree(os.path.join(vdir, old_time), dest)
-                meta = dict(meta, id=f"{unit['name']}-{new_time}", unit=unit['name'], name=new_time)
-                write_json(os.path.join(dest, 'assignment.json'), meta)
-                print(f'carry (renamed): {os.path.join(vdir, old_time)} -> {dest}')
+                dest = read_json(os.path.join(dest_root, unit['name'], vname, new_time, 'assignment.json'), None)
+                if dest is not None and without_names(dest) != without_names(meta):
+                    raise SystemExit(f"cannot carry {os.path.join(vdir, old_time)}: "
+                                     f"{unit['name']}/{vname}/{new_time} already has other contents")
+            plan.append((vdir, vname, renamed))
+    return plan
+
+
+def without_names(meta):
+    """assignment.json から名前（id・unit・name）を除いたもの。写しと古い版の中身が同じかを比べるのに使う。"""
+    return {k: v for k, v in meta.items() if k not in ('id', 'unit', 'name')}
+
+
+def carry_moved_versions(dest_root, unit, plan):
+    """plan_moved_versions で選んだ古い版を、新しい名前の置き場へ写す。
+
+    写しの assignment.json は id・unit・name だけを新しくする。その版のフォルダが新しい単元に無ければ、
+    単元の資料と unit.json（name と times を新しくする）も写す。もう置いてある写しは変えない。
+    """
+    for vdir, vname, renamed in plan:
+        new_vdir = os.path.join(dest_root, unit['name'], vname)
+        if not os.path.exists(new_vdir):
+            carry_unit_files(vdir, new_vdir, unit['name'], renamed)
+        for old_time, (meta, new_time) in renamed.items():
+            dest = os.path.join(new_vdir, new_time)
+            if os.path.exists(dest):
+                continue
+            shutil.copytree(os.path.join(vdir, old_time), dest)
+            meta = dict(meta, id=f"{unit['name']}-{new_time}", unit=unit['name'], name=new_time)
+            write_json(os.path.join(dest, 'assignment.json'), meta)
+            print(f'carry (renamed): {os.path.join(vdir, old_time)} -> {dest}')
 
 
 def carry_unit_files(vdir, new_vdir, unit_name, renamed):
@@ -328,6 +356,8 @@ def publish(dest_root, unit, version, out_dir, replace_unreleased=False):
     check_name(unit['name'])
     for t in unit['times']:
         check_name(t['name'])
+    # 名前を変えた時間の古い版を写せるかは、何も置く前に確かめる
+    carry = plan_moved_versions(dest_root, unit, version)
     unit_dir = os.path.join(dest_root, unit['name'])
     fixed = os.path.join(unit_dir, f'v{version}')
     if os.path.exists(fixed) and replace_unreleased and not is_released(fixed):
@@ -338,7 +368,7 @@ def publish(dest_root, unit, version, out_dir, replace_unreleased=False):
     else:
         build(fixed, unit, version, out_dir)
     replace_latest(unit_dir, fixed)
-    carry_moved_versions(dest_root, unit)
+    carry_moved_versions(dest_root, unit, carry)
     update_index(dest_root, unit, version)
     write_unit_pages(dest_root)
     build_pages()
