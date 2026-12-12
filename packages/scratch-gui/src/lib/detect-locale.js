@@ -4,7 +4,7 @@
  */
 
 // === Smalruby: Start of replace query-string with URLSearchParams ===
-import {parseQueryString} from './url-query';
+import queryString from './url-query';
 // === Smalruby: End of replace query-string with URLSearchParams ===
 
 // === Smalruby: Start of case-insensitive locale matching ===
@@ -39,9 +39,7 @@ const detectLocale = supportedLocales => {
     }
     // === Smalruby: End of case-insensitive locale matching ===
 
-    // === Smalruby: Start of replace query-string with URLSearchParams ===
-    const queryParams = parseQueryString(location.search);
-    // === Smalruby: End of replace query-string with URLSearchParams ===
+    const queryParams = queryString.parse(location.search);
     // Flatten potential arrays and remove falsy values
     const potentialLocales = [].concat(queryParams.locale, queryParams.lang).filter(l => l);
     if (!potentialLocales.length) {

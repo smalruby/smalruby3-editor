@@ -29,8 +29,10 @@ upstream の scratch-gui は `query-string` を `5.1.1` に固定している。
 
 **採用:** `URLSearchParams` で読む小さな関数に置きかえる
 
-* `src/lib/url-query.js`（Smalruby 固有）に `parseQueryString` と `stringifyQueryString` を置き、upstream の 5 か所（テスト 1 つを含む）は
-  import と呼び出しだけをマーカーで囲んで差しかえる。`package.json` から `query-string` を外す。
+* `src/lib/url-query.js`（Smalruby 固有）に `parseQueryString` と `stringifyQueryString` を置き、`query-string` と同じ形の default export
+  （`parse` / `stringify`）も出す。upstream の 4 か所（テスト 1 つを含む）は import の 1 行だけをマーカーで囲んで差しかえ、
+  呼び出し（`queryString.parse` / `queryString.stringify`）は upstream のまま残す（`blocks.jsx` の import は、もとから Smalruby のマーカーの中）。
+  `package.json` から `query-string` を外す。
 * `parseQueryString` は `query-string` 5 の `parse` と同じ形を返す（プロトタイプの無いオブジェクト・同じキーは配列・`=` の無いキーは `null`）。
   デコードは `URLSearchParams` に任せる。`URLSearchParams` は壊れた `%xx` を例外にせず、そのまま残す。
 * `stringifyQueryString` は `query-string` 5 の `stringify` と同じ出力にする（キーを並べかえ、`encodeURIComponent` に加えて `!'()*` もエスケープ）。
@@ -51,4 +53,4 @@ upstream の scratch-gui は `query-string` を `5.1.1` に固定している。
 
 * `+` 依存が 3 つ減る（`query-string`・`decode-uri-component`・`strict-uri-encode`）
 * `+` jest やビルドの設定を変えなくてよい
-* `-` upstream のファイル 5 つに、マーカーで囲んだ小さな差しかえが入る
+* `-` upstream のファイル 4 つに、マーカーで囲んだ import の差しかえが入る

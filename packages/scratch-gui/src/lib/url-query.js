@@ -76,4 +76,11 @@ const stringifyQueryString = (params) =>
         })
         .join('&');
 
+/**
+ * Drop-in for the `query-string` default export, so that upstream files only swap the import
+ * and keep calling `queryString.parse` / `queryString.stringify`.
+ */
+const queryString = { parse: parseQueryString, stringify: stringifyQueryString };
+
 export { parseQueryString, stringifyQueryString };
+export default queryString;

@@ -9,9 +9,7 @@ import {CATEGORY_BLOCKS} from '../lib/block-utils';
 // === Smalruby: End of only blocks filter ===
 import PropTypes from 'prop-types';
 // === Smalruby: Start of only blocks filter ===
-// === Smalruby: Start of replace query-string with URLSearchParams ===
-import {parseQueryString} from '../lib/url-query';
-// === Smalruby: End of replace query-string with URLSearchParams ===
+import queryString from '../lib/url-query';
 // === Smalruby: End of only blocks filter ===
 import React from 'react';
 import VMScratchBlocks from '../lib/blocks';
@@ -906,9 +904,7 @@ class Blocks extends React.Component {
 
             // If no Stage comment setting, check URL parameter
             if (!onlyBlocks) {
-                // === Smalruby: Start of replace query-string with URLSearchParams ===
-                const queryParams = parseQueryString(window.location.search);
-                // === Smalruby: End of replace query-string with URLSearchParams ===
+                const queryParams = queryString.parse(window.location.search);
                 onlyBlocks = queryParams.only_blocks;
             }
 

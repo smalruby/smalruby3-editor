@@ -1,7 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 // === Smalruby: Start of replace query-string with URLSearchParams ===
-import {parseQueryString} from './url-query';
+import queryString from './url-query';
 // === Smalruby: End of replace query-string with URLSearchParams ===
 import {connect} from 'react-redux';
 
@@ -18,9 +18,7 @@ const QueryParserHOC = function (WrappedComponent) {
     class QueryParserComponent extends React.Component {
         constructor (props) {
             super(props);
-            // === Smalruby: Start of replace query-string with URLSearchParams ===
-            const queryParams = parseQueryString(location.search);
-            // === Smalruby: End of replace query-string with URLSearchParams ===
+            const queryParams = queryString.parse(location.search);
             const tutorialId = detectTutorialId(queryParams);
             if (tutorialId) {
                 if (tutorialId === 'all') {

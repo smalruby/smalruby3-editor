@@ -1,4 +1,4 @@
-import { parseQueryString, stringifyQueryString } from '../../../src/lib/url-query';
+import queryString, { parseQueryString, stringifyQueryString } from '../../../src/lib/url-query';
 
 describe('parseQueryString', () => {
     test('returns an empty object for an empty or missing query', () => {
@@ -82,5 +82,12 @@ describe('stringifyQueryString', () => {
     test('round-trips through parseQueryString', () => {
         const params = { title: 'すもうるびー & co', tags: ['a', 'b'] };
         expect(parseQueryString(stringifyQueryString(params))).toEqual(params);
+    });
+});
+
+describe('default export', () => {
+    test('has the same parse and stringify as the query-string package', () => {
+        expect(queryString.parse).toBe(parseQueryString);
+        expect(queryString.stringify).toBe(stringifyQueryString);
     });
 });
