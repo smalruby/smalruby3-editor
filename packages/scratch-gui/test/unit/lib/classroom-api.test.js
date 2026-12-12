@@ -368,6 +368,13 @@ describe('ClassroomAPI.createClassroom — meshGroupLimit (#1257)', () => {
         });
     });
 
+    test('sends lessonDateUndecided only when it is true (#3470)', async () => {
+        await classroomAPI.createClassroom('tok', '技術', '課題', null, null, 'g1', { lessonDateUndecided: true });
+        expect(JSON.parse(global.fetch.mock.calls[0][1].body).lessonDateUndecided).toBe(true);
+        await classroomAPI.createClassroom('tok', '技術', '課題', null, null, 'g1', { lessonDateUndecided: false });
+        expect(JSON.parse(global.fetch.mock.calls[1][1].body)).not.toHaveProperty('lessonDateUndecided');
+    });
+
     test('omits meshGroupLimit otherwise (the server stores 6)', async () => {
         await classroomAPI.createClassroom('tok', '技術', '課題', null, null, 'g1');
         const [, opts] = global.fetch.mock.calls[0];

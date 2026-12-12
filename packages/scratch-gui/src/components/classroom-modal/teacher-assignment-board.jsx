@@ -17,10 +17,18 @@ import { useStandardIndex } from '../../containers/use-standard-source.js';
 import { DEFAULT_MESH_GROUP_LIMIT } from '../../lib/classroom-assignment-utils.js';
 import { classColorStyle } from '../../lib/classroom-class-color.js';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
-import { currentAssignmentFor, lessonDateKey } from '../../lib/classroom-class-list-summary.js';
+import {
+    currentAssignmentFor,
+    isLessonDateUndecided,
+    lessonDateKey,
+} from '../../lib/classroom-class-list-summary.js';
 import { buildAssignmentSections } from '../../lib/classroom-group-utils.js';
 import { retentionLevel } from '../../lib/classroom-retention.js';
-import { isStandardTopicSection, standardMarkNumbers } from '../../lib/classroom-standard-assignments.js';
+import {
+    isStandardTopicSection,
+    standardMarkNumbers,
+    standardTimeNumbers,
+} from '../../lib/classroom-standard-assignments.js';
 import { buildStreamEvents, retentionSummary } from '../../lib/classroom-stream.js';
 import isImeComposing from '../../lib/ime-composing.js';
 import { useHideStore, useKeptState } from '../../lib/kept-state.js';
@@ -433,15 +441,25 @@ const AssignmentRow = ({
     const handleDateChange = useCallback(
         (e) => {
             if (e.target.value) {
+                // 未定の授業日を決めたら未定を外す（#3470。サーバーも sortDate で外すが、一覧の値もそろえる）。
+                // ふつうの課題には送らない（送る中身を変えない）。
                 onUpdateAssignmentMeta(classroom.classroomId, {
                     sortDate: new Date(`${e.target.value}T00:00:00`).toISOString(),
+                    ...(isLessonDateUndecided(classroom) ? { lessonDateUndecided: false } : {}),
                 });
             }
         },
+        [onUpdateAssignmentMeta, classroom],
+    );
+
+    // 標準課題から作った課題は、授業日を未定に戻せる（#3470）。並べる鍵（sortDate）はそのまま。
+    const handleMakeUndecided = useCallback(
+        () => onUpdateAssignmentMeta(classroom.classroomId, { lessonDateUndecided: true }),
         [onUpdateAssignmentMeta, classroom.classroomId],
     );
 
     const id = classroom.classroomId;
+    const undecided = isLessonDateUndecided(classroom);
     // The lesson date in the user's time zone: a lesson stored as local midnight would be the
     // day before in UTC, so the first 10 characters of the ISO time are not used (#1960).
     const dateValue = lessonDateKey(classroom) || '';
@@ -533,6 +551,24 @@ const AssignmentRow = ({
                                 </span>
                                 {formatDateKey(intl, dateValue)}
                             </span>
+                        ) : undecided ? (
+                            <span
+                                className={styles.boardRowMeta}
+                                data-testid={`classroom-board-row-date-undecided-${id}`}
+                            >
+                                <span className={styles.boardRowMetaLabel}>
+                                    <FormattedMessage
+                                        defaultMessage="Lesson date"
+                                        description="Label of the lesson date on an assignment row"
+                                        id="gui.classroom.board.lessonDateLabel"
+                                    />
+                                </span>
+                                <FormattedMessage
+                                    defaultMessage="Undecided"
+                                    description="Lesson date of an assignment row whose lesson date is not decided yet (#3470)"
+                                    id="gui.classroom.board.lessonDateUndecided"
+                                />
+                            </span>
                         ) : null}
                     </span>
                 </button>
@@ -596,6 +632,20 @@ const AssignmentRow = ({
                                     onChange={handleDateChange}
                                 />
                             </label>
+                            {classroom.standardSource && !undecided ? (
+                                <BoardMenuItem
+                                    close={close}
+                                    disabled={isLoading}
+                                    testId={`classroom-board-date-undecide-${id}`}
+                                    onSelect={handleMakeUndecided}
+                                >
+                                    <FormattedMessage
+                                        defaultMessage="Make the lesson date undecided"
+                                        description="Item of the ⋮ menu on a row made from a standard assignment: leave its lesson date undecided again (#3470)"
+                                        id="gui.classroom.board.makeLessonDateUndecided"
+                                    />
+                                </BoardMenuItem>
+                            ) : null}
                             {/* 共有導線はボード各行（の ⋮）に一本化（#1109）。中身（説明ページ or
                                 スターター）がある課題だけ（無いと共有APIがエラーになるため）。 */}
                             {onShare && classroom.hasAssignment ? (
@@ -905,9 +955,10 @@ EmptyStandardHint.propTypes = {
  * @param {Function} props.onOpen - (classroomId) => void, opens the assignment
  * @param {?Function} props.onShowFullscreen - (classroom) => void; null hides the button
  * @param {?object} props.summary - its summary (`{data}` / `{failed}` / `{loading}`)
+ * @param {boolean} [props.hasUndecided] - some assignments have their lesson date undecided (#3470)
  * @returns {React.ReactElement} the card
  */
-const CurrentAssignmentCard = ({ current, onOpen, onShowFullscreen, summary }) => {
+const CurrentAssignmentCard = ({ current, hasUndecided, onOpen, onShowFullscreen, summary }) => {
     const intl = useIntl();
     const classroom = current ? current.classroom : null;
     const handleOpen = useCallback(() => onOpen(classroom.classroomId), [onOpen, classroom]);
@@ -925,13 +976,27 @@ const CurrentAssignmentCard = ({ current, onOpen, onShowFullscreen, summary }) =
         return (
             <section className={styles.streamCard} data-testid="classroom-board-current">
                 {title}
-                <p className={styles.streamCardMuted} data-testid="classroom-board-current-empty">
-                    <FormattedMessage
-                        defaultMessage={'No assignments yet. Create one with "+ Create" on the Classwork tab.'}
-                        description="Stream card when the class has no assignment"
-                        id="gui.classroom.board.currentEmpty"
-                    />
-                </p>
+                {hasUndecided ? (
+                    // 授業日が未定の課題しか無いとき（#3470）: 「まだ課題がありません」とは言わない。
+                    <p className={styles.streamCardMuted} data-testid="classroom-board-current-undecided">
+                        <FormattedMessage
+                            defaultMessage={
+                                'No assignment has a lesson date yet. On the day of the lesson, open the ' +
+                                'assignment on the Classwork tab and press [Set to today].'
+                            }
+                            description="Stream card when every assignment of the class has its lesson date undecided (#3470)"
+                            id="gui.classroom.board.currentUndecided"
+                        />
+                    </p>
+                ) : (
+                    <p className={styles.streamCardMuted} data-testid="classroom-board-current-empty">
+                        <FormattedMessage
+                            defaultMessage={'No assignments yet. Create one with "+ Create" on the Classwork tab.'}
+                            description="Stream card when the class has no assignment"
+                            id="gui.classroom.board.currentEmpty"
+                        />
+                    </p>
+                )}
             </section>
         );
     }
@@ -1027,6 +1092,7 @@ const CurrentAssignmentCard = ({ current, onOpen, onShowFullscreen, summary }) =
 
 CurrentAssignmentCard.propTypes = {
     current: PropTypes.shape({ classroom: PropTypes.object.isRequired, date: PropTypes.string.isRequired }),
+    hasUndecided: PropTypes.bool,
     onOpen: PropTypes.func.isRequired,
     onShowFullscreen: PropTypes.func,
     summary: PropTypes.object,
@@ -1187,10 +1253,13 @@ const TeacherAssignmentBoard = ({
     // ［⚙ クラスの設定］ at the right of the tabs opens the settings inside the class.
     const [showSettings, setShowSettings] = useKeptState(keptScreen, 'showSettings', false);
     const topics = Array.isArray(group.topics) ? group.topics : [];
-    const sections = buildAssignmentSections(classrooms, topics);
     // 「📘 第 N 時」は、課題の standardSource の id を目録で引いて決める（標準課題の課題があるときだけ読む）。
     const standardIndex = useStandardIndex((classrooms || []).some((c) => c && c.standardSource));
     const standardMarks = standardMarkNumbers(classrooms, standardIndex);
+    // 単元のトピックの中と、授業日が未定の課題は、何時間目の順に並べる（#3470）。
+    const sections = buildAssignmentSections(classrooms, topics, {
+        numberOf: standardTimeNumbers(classrooms, standardIndex),
+    });
     // Archived assignments of this class (issue #1051), newest first. Shown
     // in a collapsed section so an accidental archive is always recoverable.
     const archivedRows = (archivedClassrooms || [])
@@ -1816,6 +1885,7 @@ const TeacherAssignmentBoard = ({
                         <div className={styles.streamSide}>
                             <CurrentAssignmentCard
                                 current={current}
+                                hasUndecided={(classrooms || []).some(isLessonDateUndecided)}
                                 summary={current ? summaries[current.classroom.classroomId] : null}
                                 onOpen={onSelectClassroom}
                                 onShowFullscreen={handleProjectCurrent}
@@ -1865,10 +1935,11 @@ const TeacherAssignmentBoard = ({
                                 '✓ Created {count, plural, =1 {1 assignment} other {# assignments (in the order of the unit)}}. ' +
                                 '{skipped, plural, =0 {} =1 {1 already created was not created again. } ' +
                                 'other {# already created were not created again. }}' +
-                                'The lesson date is set to today (change it from the ⋮ on the assignment row). ' +
+                                'The lesson date is left undecided (on the day of the lesson, set it with ' +
+                                '[Set to today] on the assignment screen). ' +
                                 'The join code is shown on each assignment.'
                             }
-                            description="Success alert after creating assignments from the standard assignments (#3036), with the already created hours left out (#3432)"
+                            description="Success alert after creating assignments from the standard assignments (#3036), with the already created hours left out (#3432) and the lesson date left undecided (#3470)"
                             id="gui.classroom.board.standardCreated"
                             values={{ count: standardCreated, skipped: standardSkipped }}
                         />

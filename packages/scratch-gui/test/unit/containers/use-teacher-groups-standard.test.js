@@ -89,6 +89,18 @@ describe('useTeacherGroups handleCreateFromStandard (#3036)', () => {
         ]);
     });
 
+    test('leaves the lesson date undecided when the creation says so (#3470)', async () => {
+        const { result } = render();
+        await act(async () => {
+            await result.current.handleCreateFromStandard(group, [
+                creation('a', { lessonDateUndecided: true }),
+                creation('b'),
+            ]);
+        });
+        expect(mockCreateClassroom.mock.calls[0][6].lessonDateUndecided).toBe(true);
+        expect(mockCreateClassroom.mock.calls[1][6]).not.toHaveProperty('lessonDateUndecided');
+    });
+
     test('keeps the one whose content failed in the list, and stops there', async () => {
         mockSetAssignment.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('boom'));
         const { result, props, list } = render();

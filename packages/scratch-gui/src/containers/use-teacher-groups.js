@@ -270,6 +270,8 @@ const useTeacherGroups = ({
                             ...(creation.topic ? { topic: creation.topic } : {}),
                             sortDate: creation.sortDate,
                             standardSource: creation.standardSource,
+                            // 標準課題から作った課題の授業日は未定（#3470）。授業をする日に課題の画面で決める。
+                            ...(creation.lessonDateUndecided ? { lessonDateUndecided: true } : {}),
                         },
                     );
                     // Show it in the list right away: if filling in its content fails below, the

@@ -62,6 +62,9 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | data-testid | 要素 | 説明 |
 |------------|------|------|
 | `classroom-detail-assignment-name` | input[type=text] | 課題名（1 行・blur / Enter で保存） |
+| `classroom-detail-lesson-date-undecided` | div | 授業日が未定の課題の「授業日 未定 ［今日にする］ 日付を選ぶ [日付]」の行（左ペインの上・#3470） |
+| `classroom-detail-lesson-date-today` | button | ［今日にする］（1 回で今日を授業日にする） |
+| `classroom-detail-lesson-date-input` | input[type=date] | 「日付を選ぶ」の欄（選ぶとその日を授業日にする） |
 | `classroom-detail-assignment-name-save-hint` | div | 課題名の欄の下の「Enter か欄の外をクリックで保存」（欄にカーソルがある間だけ） |
 | `classroom-detail-assignment-name-saved` | span | 課題名の欄の横の「✓ 保存しました」（`role="status"`・保存後 2 秒ほど） |
 | `classroom-detail-assignment-name-save-error` | span | 課題名の欄の横の赤い「保存できませんでした」（`role="alert"`・保存に失敗したとき） |
@@ -418,6 +421,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-class-summary-{groupId}` | span | クラスカードの要約（課題数・生徒数） |
 | `classroom-class-band-{groupId}` | span | クラスカードの色の帯（クラス名・年度・セクション。色は `classColorFor`） |
 | `classroom-class-next-{groupId}` | span | クラスカードの次の授業日（「次の授業日 11/5「課題名」」・無いとき「次の授業日はありません」・課題が 0 件のとき「まだ課題がありません」） |
+| `classroom-class-next-undecided-{groupId}` | span | クラスカードの「次の授業日は未定（授業日が未定の課題 N 件）」（次の授業日が無く、授業日が未定の課題があるとき・#3470） |
 | `classroom-class-genai-{groupId}` | span | クラスカードの生成AI の札（「生成AI: Gemini」。使うときだけ） |
 | `classroom-class-menu-{groupId}` | button | クラスカードの ⋮（一覧は `classroom-class-menu-{groupId}-list`） |
 | `classroom-class-archive-{groupId}` | button (`role="menuitem"`) | ⋮ の「アーカイブ」（確認の小さな画面を開く） |
@@ -496,6 +500,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-current-fullscreen` | button | ［⛶ 全画面で映す］（ストリームの主ボタン。いまの課題を開き、その［⛶ 映す］画面 `classroom-projection` を出す。閉じるとストリームに戻る） |
 | `classroom-board-current-counts-{classroomId}` | span | いまの課題の「参加 N / N・提出 N」（レッスンの課題は「クリア N」）。読み込み中は「読み込み中…」、失敗は「-」 |
 | `classroom-board-current-empty` | p | 課題が無いクラスのいまの課題カードの案内 |
+| `classroom-board-current-undecided` | p | 授業日が未定の課題しか無いクラスのいまの課題カードの案内（#3470） |
 | `classroom-board-retention-card` | section | ストリームの左の「保存期限」カード。`data-urgent="true"` は 7 日以内に消える課題があるとき（赤） |
 | `classroom-board-retention-card-item-{classroomId}` | button | 7 日以内に消える課題（押すとストリームの行と同じく［授業］でその課題へ） |
 | `classroom-board-retention-card-none` | p | 「7 日以内に消える課題はありません。」（灰色） |
@@ -557,6 +562,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-row-{classroomId}` | li | 課題行 |
 | `classroom-board-row-toggle-{classroomId}` | button | 課題行本体（押すとその場で開く・`aria-expanded`。開く行は 1 つだけ） |
 | `classroom-board-row-date-{classroomId}` | span | 閉じた行の「授業日」（ラベル付き。利用者の時間帯の日付） |
+| `classroom-board-row-date-undecided-{classroomId}` | span | 閉じた行の「授業日 未定」（授業日が未定の課題・#3470） |
 | `classroom-board-row-tags-{classroomId}` | span | 行の数の札のまとまり（出す札が無い行には無い） |
 | `classroom-board-row-tag-joined-{classroomId}` / `classroom-board-row-tag-submitted-{classroomId}` / `classroom-board-row-tag-cleared-{classroomId}` | span | 「参加 N/N」「提出 N」（レッスンの課題は「クリア N」）。行を開いたか、いまの課題カードで数を読み込んだ課題だけ |
 | `classroom-board-row-tag-unreturned-{classroomId}` | span | 「返却していない N」（課題の一覧の `unreturnedCount` が 1 以上の課題） |
@@ -564,6 +570,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-row-menu-{classroomId}` | button | 課題行の ⋮（中にトピック・授業日・共有） |
 | `classroom-board-topic-{classroomId}` | select | ⋮ の「トピック」 |
 | `classroom-board-date-{classroomId}` | input | ⋮ の「授業日」（並び順キー） |
+| `classroom-board-date-undecide-{classroomId}` | button | ⋮ の「授業日を未定にする」（標準課題から作り、授業日が決まっている課題だけ・#3470） |
 | `classroom-board-row-detail-{classroomId}` | div | 開いた行の中身 |
 | `classroom-board-row-code-{classroomId}` | span | 開いた中の「参加コード」 |
 | `classroom-board-retention-{classroomId}` | span | 開いた中の灰色の保存期限（7 日より先） |

@@ -1037,8 +1037,16 @@ export default {
     'gui.classroom.lessonSeat.loadError': "Couldn't load the lesson progress. It is reloaded every 30 seconds.",
     'gui.classroom.lessonSeat.clearedSummary': 'Cleared {cleared} / Joined {joined}',
     'gui.classroom.board.lessonMark': 'Lesson',
+    'gui.classroom.board.lessonDateUndecided': 'Undecided',
+    'gui.classroom.board.makeLessonDateUndecided': 'Make the lesson date undecided',
+    'gui.classroom.teacherDetail.lessonDateToday': 'Set to today',
+    'gui.classroom.teacherDetail.lessonDatePick': 'Pick a date',
+    'gui.classroom.classList.nextLessonUndecided':
+        'Next lesson undecided ({count, plural, one {# assignment} other {# assignments}} without a lesson date)',
+    'gui.classroom.board.currentUndecided':
+        'No assignment has a lesson date yet. On the day of the lesson, open the assignment on the Classwork tab and press [Set to today].',
     'gui.classroom.board.standardCreated':
-        '✓ Created {count, plural, =1 {1 assignment} other {# assignments (in the order of the unit)}}. {skipped, plural, =0 {} =1 {1 already created was not created again. } other {# already created were not created again. }}The lesson date is set to today (change it from the ⋮ on the assignment row). The join code is shown on each assignment.',
+        '✓ Created {count, plural, =1 {1 assignment} other {# assignments (in the order of the unit)}}. {skipped, plural, =0 {} =1 {1 already created was not created again. } other {# already created were not created again. }}The lesson date is left undecided (on the day of the lesson, set it with [Set to today] on the assignment screen). The join code is shown on each assignment.',
     'gui.classroom.board.standardMark': '📘 Session {number}',
     'gui.classroom.board.standardTopicMark': '📘 From the standard assignments',
     'gui.classroom.standard.audienceStudent': 'Shown to students',

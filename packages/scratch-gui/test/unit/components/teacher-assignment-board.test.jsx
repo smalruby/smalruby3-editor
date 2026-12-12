@@ -877,6 +877,12 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
         expect(byTestId('classroom-board-current-fullscreen')).not.toBeInTheDocument();
     });
 
+    test('only undecided lesson dates: tells how to decide one, not "no assignments" (#3470)', () => {
+        renderStream({ classrooms: [classroom({ lessonDateUndecided: true, sortDate: new Date().toISOString() })] });
+        expect(byTestId('classroom-board-current-empty')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-current-undecided')).toHaveTextContent('[Set to today]');
+    });
+
     test('the deadline card is red only within 7 days; otherwise a grey line with the next one', () => {
         const { unmount } = renderStream({
             classrooms: [classroom({ assignmentName: 'ずっと先', expiresAt: new Date(Date.now() + 30 * DAY).toISOString() })],
@@ -1411,6 +1417,69 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
         await act(async () => {});
         expect(byTestId('classroom-board-standard-mark-s1')).not.toBeInTheDocument();
         expect(byTestId('classroom-board-standard-mark-s2')).not.toBeInTheDocument();
+    });
+
+    describe('lesson dates left undecided (#3470)', () => {
+        const std = (id, timeId, over = {}) =>
+            classroom({
+                classroomId: id,
+                topic: 'チャットを作ろう',
+                standardSource: { id: timeId, version: '0.1.1' },
+                ...over,
+            });
+        const group = { groupId: 'g1', name: '技術', year: 2026, topics: ['チャットを作ろう'] };
+
+        test('the row says the lesson date is undecided, below the dated ones in the order of the sessions', async () => {
+            renderBoard({
+                group,
+                classrooms: [
+                    std('s2', 'chat-input-output', {
+                        sortDate: '2026-12-12T00:00:02.000Z',
+                        lessonDateUndecided: true,
+                    }),
+                    std('s1', 'chat-intro', { sortDate: '2026-12-12T00:00:01.000Z', lessonDateUndecided: true }),
+                    classroom({ classroomId: 'c9', topic: 'チャットを作ろう', sortDate: '2026-12-01T00:00:00.000Z' }),
+                ],
+            });
+            await waitFor(() => expect(byTestId('classroom-board-standard-mark-s2')).toBeInTheDocument());
+            expect(byTestId('classroom-board-row-date-undecided-s1')).toHaveTextContent('Lesson dateUndecided');
+            expect(byTestId('classroom-board-row-date-s1')).not.toBeInTheDocument();
+            expect(byTestId('classroom-board-row-date-c9')).toBeInTheDocument();
+            const rows = [...document.querySelectorAll('[data-testid^="classroom-board-row-toggle-"]')].map((el) =>
+                el.getAttribute('data-testid').replace('classroom-board-row-toggle-', ''),
+            );
+            expect(rows).toEqual(['c9', 's1', 's2']);
+        });
+
+        test('picking a date in the ⋮ decides it; a dated one can be made undecided again', () => {
+            const onUpdateAssignmentMeta = jest.fn();
+            renderBoard({
+                group,
+                onUpdateAssignmentMeta,
+                classrooms: [
+                    std('s1', 'chat-intro', { lessonDateUndecided: true }),
+                    std('s2', 'chat-input-output', { sortDate: '2026-12-19T00:00:00.000Z' }),
+                ],
+            });
+            fireEvent.click(byTestId('classroom-board-row-menu-s1'));
+            expect(byTestId('classroom-board-date-s1').value).toBe('');
+            expect(byTestId('classroom-board-date-undecide-s1')).not.toBeInTheDocument();
+            fireEvent.change(byTestId('classroom-board-date-s1'), { target: { value: '2026-12-12' } });
+            expect(onUpdateAssignmentMeta).toHaveBeenCalledWith('s1', {
+                sortDate: new Date('2026-12-12T00:00:00').toISOString(),
+                lessonDateUndecided: false,
+            });
+            fireEvent.click(byTestId('classroom-board-row-menu-s2'));
+            fireEvent.click(byTestId('classroom-board-date-undecide-s2'));
+            expect(onUpdateAssignmentMeta).toHaveBeenCalledWith('s2', { lessonDateUndecided: true });
+        });
+
+        test('an ordinary assignment cannot be made undecided', () => {
+            renderBoard();
+            fireEvent.click(byTestId('classroom-board-row-menu-c1'));
+            expect(byTestId('classroom-board-date-c1')).toBeInTheDocument();
+            expect(byTestId('classroom-board-date-undecide-c1')).not.toBeInTheDocument();
+        });
     });
 
     describe('the empty board leads to the standard assignments (#3430)', () => {

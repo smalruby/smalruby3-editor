@@ -1139,3 +1139,36 @@ describe('TeacherClassDetail — ［⛶ 映す］ (#1961)', () => {
         expect(byTestId('classroom-projection-seat-1').dataset.seatColor).toBe('joined');
     });
 });
+
+describe('TeacherClassDetail — a lesson date left undecided (#3470)', () => {
+    test('［Set to today］ decides the lesson date in one click; a date can be picked too', () => {
+        const onUpdateAssignmentMeta = jest.fn();
+        renderDetail({
+            selectedClassroom: classroom({ lessonDateUndecided: true, standardSource: { id: 'x', version: '1' } }),
+            onUpdateAssignmentMeta,
+        });
+        expect(document.querySelector('[data-testid="classroom-detail-lesson-date-undecided"]')).toHaveTextContent(
+            'Lesson dateUndecided',
+        );
+        fireEvent.click(document.querySelector('[data-testid="classroom-detail-lesson-date-today"]'));
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+        expect(onUpdateAssignmentMeta).toHaveBeenCalledWith('c1', {
+            sortDate: new Date(`${today}T00:00:00`).toISOString(),
+            lessonDateUndecided: false,
+        });
+        fireEvent.change(document.querySelector('[data-testid="classroom-detail-lesson-date-input"]'), {
+            target: { value: '2026-12-19' },
+        });
+        expect(onUpdateAssignmentMeta).toHaveBeenLastCalledWith('c1', {
+            sortDate: new Date('2026-12-19T00:00:00').toISOString(),
+            lessonDateUndecided: false,
+        });
+    });
+
+    test('nothing is shown when the lesson date is decided', () => {
+        renderDetail({ onUpdateAssignmentMeta: jest.fn() });
+        expect(document.querySelector('[data-testid="classroom-detail-lesson-date-undecided"]')).toBeNull();
+    });
+});

@@ -45,6 +45,8 @@ class ClassroomAPI {
      * @param {string} [options.topic] - topic (the server adds it to the class)
      * @param {string} [options.sortDate] - lesson date (ISO); the server uses now when omitted
      * @param {object} [options.standardSource] - `{id, version}` of the standard assignment it comes from (#3036)
+     * @param {boolean} [options.lessonDateUndecided] - leave the lesson date undecided (#3470);
+     *     the server still keeps sortDate as the key to sort by
      * @returns {Promise<object>} Created classroom data
      */
     async createClassroom(
@@ -54,7 +56,7 @@ class ClassroomAPI {
         studentCount,
         googleClassroomCourseId,
         groupId,
-        { meshGroupLimit, topic, sortDate, standardSource } = {},
+        { meshGroupLimit, topic, sortDate, standardSource, lessonDateUndecided } = {},
     ) {
         const body = { className, assignmentName };
         // v2: omit studentCount to inherit it from the owning class (group)
@@ -73,6 +75,7 @@ class ClassroomAPI {
         if (topic) body.topic = topic;
         if (sortDate) body.sortDate = sortDate;
         if (standardSource) body.standardSource = standardSource;
+        if (lessonDateUndecided === true) body.lessonDateUndecided = true;
         return this._request('POST', '/classrooms', body, idToken);
     }
 

@@ -600,6 +600,7 @@ const ClassroomTeacherModal = ({
                         onShowPostAssignment={authProvider === 'google' ? onShowPostAssignment : null}
                         onVerifyGoogleCourseAccess={authProvider === 'google' ? onVerifyGoogleCourseAccess : null}
                         onUpdateAssignmentName={onUpdateAssignmentName}
+                        onUpdateAssignmentMeta={onUpdateAssignmentMeta}
                     />
                 </div>
             );

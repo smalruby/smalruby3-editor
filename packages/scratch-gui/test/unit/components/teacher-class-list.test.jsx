@@ -220,6 +220,20 @@ describe('TeacherClassList', () => {
         );
     });
 
+    test('says the next lesson is undecided when only undecided assignments are left (#3470)', () => {
+        renderList({
+            classrooms: [
+                { classroomId: 'c1', groupId: 'g1', assignmentName: 'A', sortDate: '2020-04-01T00:00:00.000Z' },
+                { classroomId: 'c2', groupId: 'g1', assignmentName: 'B', sortDate: new Date().toISOString(), lessonDateUndecided: true },
+                { classroomId: 'c3', groupId: 'g1', assignmentName: 'C', sortDate: new Date().toISOString(), lessonDateUndecided: true },
+            ],
+            groups: [group()],
+        });
+        expect(document.querySelector('[data-testid="classroom-class-next-undecided-g1"]')).toHaveTextContent(
+            'Next lesson undecided (2 assignments without a lesson date)',
+        );
+    });
+
     test('titles the list 「Classes」 (#1956 Q12)', () => {
         renderList();
         expect(document.querySelector('[data-testid="classroom-phase-teacher-class-list"] h2')).toHaveTextContent(
