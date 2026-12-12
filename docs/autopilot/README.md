@@ -1054,12 +1054,17 @@ daemon 側の実行は `src/epic-merge.js`。
 - **topic への自動マージ**（tick ステップ `applyEpicAutoMerge`）: Review + 🙋 なしで PR の base が `topic/...` のものを、
   CI が通った・コンフリクトが無い・まだ対応していない Request changes が
   無いときにマージする（merge commit）。直後の merge-progression が Project を Close にし、GitHub の Issue を閉じる。
-  - **CI のチェックが 0 件の PR はマージしない**。commitlint はパスで絞らずどの PR にも付くので、0 件なのは
+  - **CI のチェックが 0 件の PR はマージしない**。repo-checks（`Secrets, education content and rule paths`）はパスで絞らずどの PR にも付くので、0 件なのは
     Actions が起動していない（GitHub の障害など）ときだけ。チェックが付くまで待つ（理由「CI がまだ起動していません」）。
     30 分続いたら、モニターの daemon のログに「Actions が起動していないかもしれない。GitHub の状態を見る」と
     PR ごとに 1 回出す。CI が動き出せば、ふだんどおり結果を見てマージする。develop を topic に取り込む PR も同じ。
     判断は `epic-flow.js` の `autoMergePlan` と `epic-pr.js` の `topicSyncPlan`。
   コンフリクトは resolve-conflict、CI の失敗と Request changes は Must の直しと同じ流れに回す。
+  - **同じ check の run が複数あれば、いちばん新しいものだけで判定する**。流し直しや PR の開き直しで、同じ head に
+    同じ check の run が 2 つ付くことがあり、古い失敗を数えると、通っても「CI が落ちています」のままになるため。
+    CheckRun は workflow 名 + check 名、StatusContext は context 名でまとめ、開始の時刻（無ければ終わりの時刻）で比べる。
+    待ち行列にいる流し直し（時刻が無い・gh のゼロの時刻 `0001-01-01T00:00:00Z`）は、いちばん新しいとみなして待つ
+    （判断は `epic-flow.js` の `latestChecks`。`ciStateFromRollup`・`failedCheckNames`・`epic-pr.js` の `previewStatus` が通す）。
   CI の失敗だけで直しが上限に来たとき（Must は 0）は、止めた理由を「Must が残った」とは書かず、
   「直しを 3 回しても CI が落ちたままです（`<落ちた check の名前>`）。レビューの指摘は残っていません」と書く
   （sub-issue の `<!-- autopilot-must-exhausted -->` のコメントと決定待ちの両方。判断は `fixExhaustedEscalation`・

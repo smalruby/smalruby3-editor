@@ -3,7 +3,9 @@
  * Utility function to detect locale from the browser setting or paramenter on the URL.
  */
 
-import queryString from 'query-string';
+// === Smalruby: Start of replace query-string with URLSearchParams ===
+import queryString from './url-query';
+// === Smalruby: End of replace query-string with URLSearchParams ===
 
 // === Smalruby: Start of case-insensitive locale matching ===
 /**

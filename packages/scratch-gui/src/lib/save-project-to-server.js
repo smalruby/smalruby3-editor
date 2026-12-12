@@ -1,4 +1,6 @@
-import queryString from 'query-string';
+// === Smalruby: Start of replace query-string with URLSearchParams ===
+import queryString from './url-query';
+// === Smalruby: End of replace query-string with URLSearchParams ===
 import xhr from 'xhr';
 
 /**

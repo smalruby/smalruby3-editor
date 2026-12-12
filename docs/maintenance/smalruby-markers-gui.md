@@ -41,6 +41,10 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/lib/audio/audio-buffer-player.js` | null-safe AudioContext (issue #633) | `?tab=sounds` 直接遷移時 (user gesture 前) に `SharedAudioContext` が createBuffer を持たない空オブジェクトを返しても crash しないよう、buffer を遅延生成にする。`buffer` getter / `ensureBuffer` / `_hasAudioContext` の追加と `play` のガード。`SharedAudioContext` 自体は変更しない (autoplay policy の既知不具合回避) |
 | `src/lib/download-blob.js` | mobile-friendly download strategy (issue #833) | iOS/iPadOS Safari は anchor `download` 属性を無視するため、スクショ等の DL が無反応になる。`isAppleMobile` / `chooseDownloadStrategy` (純粋関数) / `makeFile` / `openBlobInNewTab` を追加し、モバイルでは Web Share API → 新規タブの順でフォールバック。デスクトップは anchor click のまま変更なし |
 | `src/lib/detect-locale.js` | case-insensitive locale matching | URL (`?locale=` / `?lang=`) とブラウザの言語を、大文字・小文字を区別せずに対応言語と比べ、対応言語の正しい表記で返す（`ja-hira` → `ja-Hira`）。upstream は小文字にしてから `includes` で比べるため、`ja-Hira` のような大文字を含む言語に一致しない。`findSupportedLocale` の追加と 2 か所の比較（3 ペア） |
+| `src/lib/detect-locale.js` | replace query-string with URLSearchParams | `query-string`（脆弱性のある `decode-uri-component` に依存）の代わりに、`URLSearchParams` で読む `src/lib/url-query.js`（Smalruby 固有）の default export を import する。呼び出し（`queryString.parse` / `queryString.stringify`）は upstream のまま（import の 1 ペア。`docs/adr/0009-replace-query-string-with-url-search-params.ja.md`） |
+| `src/lib/query-parser-hoc.jsx` | replace query-string with URLSearchParams | `query-string`（脆弱性のある `decode-uri-component` に依存）の代わりに、`URLSearchParams` で読む `src/lib/url-query.js`（Smalruby 固有）の default export を import する。呼び出し（`queryString.parse` / `queryString.stringify`）は upstream のまま（import の 1 ペア。`docs/adr/0009-replace-query-string-with-url-search-params.ja.md`） |
+| `src/lib/save-project-to-server.js` | replace query-string with URLSearchParams | `query-string`（脆弱性のある `decode-uri-component` に依存）の代わりに、`URLSearchParams` で読む `src/lib/url-query.js`（Smalruby 固有）の default export を import する。呼び出し（`queryString.parse` / `queryString.stringify`）は upstream のまま（import の 1 ペア。`docs/adr/0009-replace-query-string-with-url-search-params.ja.md`） |
+| `test/unit/util/tutorial-from-url.test.js` | replace query-string with URLSearchParams | `query-string`（脆弱性のある `decode-uri-component` に依存）の代わりに、`URLSearchParams` で読む `src/lib/url-query.js`（Smalruby 固有）の default export を import する。呼び出し（`queryString.parse` / `queryString.stringify`）は upstream のまま（import の 1 ペア。`docs/adr/0009-replace-query-string-with-url-search-params.ja.md`） |
 | `src/reducers/gui.ts` | Redux state registry | Smalruby reducer の import |
 | `src/reducers/gui.ts` | initial state | Smalruby 初期 state の展開 |
 | `src/reducers/gui.ts` | reducers | Smalruby reducer の登録 |
@@ -146,6 +150,8 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/lib/blocks.js` | comment icon patch | ScratchCommentIcon.fireCreateEvent をオーバーライドして create 後に block_comment_change を re-fire (Blockly v12 の create payload に text が含まれない問題のフォロー) |
 | `src/lib/blocks.js` | IME composition patch import | IME 変換ガードモジュールの import (issue #1167) |
 | `src/lib/blocks.js` | IME composition patch | `FieldInput.prototype.onHtmlInputKeyDown_` をラップし、IME 変換中の Enter / Escape でフィールドエディタが閉じないようにする (Blockly 12.4.1 のコメント「Trap Enter without IME」が未実装なため) |
+| `src/lib/blocks.js` | DNCL mathop menu import | 日本語モードの「数学の関数」のメニューを絞るモジュールの import (issue #2640) |
+| `src/lib/blocks.js` | DNCL mathop menu | `operator_mathop` の `init` をラップし、日本語モードのあいだはメニューを開いたときの選択肢を絶対値・切り下げ・切り上げ・平方根に絞る。値の検査と表示は全部の選択肢のまま (issue #2640) |
 | `src/containers/question.jsx` | IME composition guard | 「聞いて待つ」の回答欄で IME 変換確定の Enter が送信にならないようにする (issue #1167) |
 | `src/containers/prompt.jsx` | IME composition guard | 変数・リスト・ブロック作成ダイアログで IME 変換確定の Enter が OK にならないようにする (issue #1167) |
 | `src/containers/slider-prompt.jsx` | IME composition guard | スライダー範囲設定で IME 変換確定の Enter が OK にならないようにする (issue #1167) |
@@ -196,6 +202,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/blocks.jsx` | palette-toggle initial render | `componentDidMount` 末尾で `_applyPaletteVisibility` を呼び `forceUpdate()` を起動。`this.workspace` はインスタンス変数なので `inject()` 後に再レンダーが走らず、初回 `render()` で workspace=null のまま PaletteToggle がスキップされる問題への対応 (issue #695) |
 | `src/containers/blocks.jsx` | iOS flyout touch bleed fix | MobileGui (SP) で「ブロックを作る」タップ時に iOS の SVG タッチイベントが「変数を作る」にも伝播する問題の修正。`handlePromptStart` を 50ms 遅延して `externalProcedureDefCallback` が先に呼ばれた場合にキャンセル (issue #698) |
 | `src/containers/blocks.jsx` | DNCL block filtering | `shouldComponentUpdate` に `dnclMode` を追加して日本語モード切り替え時に即時再レンダリングを保証。import・`getToolboxXML` 内フィルター・`mapStateToProps` への `dnclMode` 追加も含む |
+| `src/containers/blocks.jsx` | DNCL mathop menu | import と、`componentDidMount`・`componentDidUpdate` で `dnclMode` を `setDnclMathopMenuNarrowed` に伝える (issue #2640) |
 | `src/containers/blocks.jsx` | stale block delete event guard | scratch-blocks v2 の非同期イベント配送で、ワークスペースリロードを跨いで届いた stale な delete イベントが VM のスクリプトを消す問題のガード。`attachVM` で `vm.blockListener` を `createStaleBlockDeleteGuard` でラップ (issue #710)。import も含む |
 | `src/containers/blocks.jsx` | Ruby-converted toolbox update deferral | `onWorkspaceUpdate` の fromRuby 分岐の `updateToolbox()` を `Events.disable()` 窓の外 (finally 後) へ移動。窓内では flyout 再構築の create イベントが破棄され、新規変数が `runtime.monitorBlocks` / `flyoutBlocks` に登録されずモニタチェックボックスが無反応になる問題の修正 (issue #719)。フラグ宣言部と実行部の 2 箇所 |
 | `src/containers/blocks.jsx` | extension category flyout scroll | `handleExtensionAdded` 末尾で `_pendingScrollToCategoryId` をセット。scratch-blocks v1 は追加カテゴリへ自動でフォーカスしたが v2 continuous toolbox はしないため、post-rebuild で新カテゴリへスクロールさせる (Issue #749 の v13.7.2 再整合で `setBlockStyle` 復元と共存) |
@@ -267,7 +274,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/menu-bar/menu-bar.jsx` | smalruby menu handlers / smalruby menu props / smalruby menu state / smalruby menu dispatch | 上の機能が使うハンドラーの `bindAll`・propTypes・`mapStateToProps`・`mapDispatchToProps` のまとまり |
 | `src/components/menu-bar/menu-bar.jsx` | smalruby profile icon / replace Scratch logos with Smalruby logo / about menu | ハッチのアイコン・ロゴの既定値、About メニューの項目の title を node にする |
 | `src/components/menu-bar/menu-bar.jsx` | help menu | upstream の `onOpenTipLibrary` を消したところの注記（`MenuBarHOC` が渡す） |
-| `src/containers/blocks.jsx` | only blocks filter / toolbox filters | ツールボックスのブロックを絞る（`only_blocks` のステージのコメント・URL パラメーター・ブロック表示の設定・チュートリアル）と、変わったときの再描画 |
+| `src/containers/blocks.jsx` | only blocks filter / toolbox filters | ツールボックスのブロックを絞る（`only_blocks` のステージのコメント・URL パラメーター・ブロック表示の設定・チュートリアル）と、変わったときの再描画。URL パラメーターは `query-string` の代わりに `src/lib/url-query.js` で読む |
 | `src/containers/blocks.jsx` | palette toggle / toolbox filters and palette toggle | ブロックパレットの表示・非表示（ボタン・位置・切りかえ・Redux） |
 | `src/containers/blocks.jsx` | blocks screenshot | スクリプトを画像で保存するボタン |
 | `src/containers/blocks.jsx` | block display modal / ruby tab | ScratchBlocks を Redux に渡す、Ruby タブ・日本語タブのときはコードタブで値を表示しない（`isTextTabIndex`） |

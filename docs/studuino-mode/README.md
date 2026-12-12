@@ -335,6 +335,9 @@ opcode は拡張機能 `smalrubotS1` のブロック（実行時は `smalrubotS1
 （`normal-practice-parts.js`。画面に見えている基板が動く）。Studuino モードのときは、Studuino モードの練習用の基板を動かす。
 通常モードは決まったポート（ロボットカーの配線）だけを動かし、ほかのポートへの命令は何もしない。
 
+どの基板を動かすときも、部品のブロックの命令は**命令の記録**（レッスンの「できた」の判定に使う）に、通常のブロックと同じ形で残す
+（`studuino-parts-log.js`。形と決まりは `docs/extension-smalrubot-s1/README.md` の「命令とセンサーの値の記録」）。
+
 通常の練習用の基板に写すときの決まり:
 
 - LED（A0・A1）、DC モーター（M1・M2）、アームのサーボ（D10）、センサー（A2・A4〜A7）を動かす・読む。
@@ -1173,7 +1176,7 @@ Content-Type: application/json
 - レッスンの「できた！」とヒントの吹き出しは、このパネルを避ける・指す
   （`lib/lessons/toast-placement.js` の `AVOID_SELECTOR`・`lib/lessons/hint-targets.js`）。
 - **停止**で LED・ブザーを消し、DC モーターを止める（サーボの角度は残す）。
-- **作品を読みこむ**（「ファイル → 新規」も。`PROJECT_LOADED`）と、サーボの角度をはじめ（90°）にもどす。緑の旗ではもどさない。
+- **作品を読みこむ**（「ファイル → 新規」も。`PROJECT_LOADED`）と、サーボの角度をはじめ（90°）に、DC モーターの速さをはじめ（50%）にもどす。緑の旗ではもどさない。
 - **割り当てていないポート・別の部品のポート** への命令は何もしない（書きこみでは使えないブロックになるもの）。
 - **実機（つないで動かすファームウェア）には送らない**。部品のブロックは書きこんで動かすためのもので、
   ファームウェアのコマンドとは対応しないため。
@@ -1345,6 +1348,7 @@ Lambda が返す hex は、GPL のライブラリと利用者のプログラム�
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/dc-motor-speed.js` — DC モーターの速さの決まり（既定の速さ 50%・% の範囲・0〜255 への変換 `speedToPower`）。通常モードと Studuino モード、GUI の構文木と Ruby が共有する
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-mode-practice.js` — Studuino モードの練習用の基板（状態・値の範囲・予約）と、部品のブロックの実行（相手の基板に依らない `PART_HANDLERS` と、練習用の基板を動かす `PRACTICE_HANDLERS`）
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-parts-device.js` — 通常モードでつないだ実機を部品のブロックで動かす（ファームウェアのコマンドに変える・M4）
+- `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-parts-log.js` — 部品のブロックの命令を命令の記録に残す（レッスンの判定用）
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/firmware-ports.js` — ファームウェアのピンの番号と DC モーターの回し方の値（通常のブロックと部品のブロックで共有）
 - `packages/scratch-gui/src/components/studuino-practice-board/studuino-mode-practice-board.jsx` — Studuino モードの練習用の基板
 - `packages/scratch-gui/src/components/studuino-right-column/studuino-right-column.jsx` — Studuino モードの右の列（基板・下の札。VM の状態を受けて基板を描く）

@@ -754,12 +754,16 @@ smalruby-classroom-submissions-{stage}/
 | 項目 | 有効期間 (prod) | 有効期間 (stg) |
 |------|----------------|---------------|
 | 課題（`Classrooms`） | 365日（作った日から。年度のあいだ持つ） | 1日 |
-| メンバー | 課題と同じ | 課題と同じ |
-| 提出 | 課題と同じ | 課題と同じ |
+| メンバー | 課題の期限まで（書くたびに「いまから 365 日」と課題の ttl の早いほう） | 同左 |
+| 提出 | 課題の期限まで（同上） | 同左 |
 | レッスンの進み具合 | 課題の ttl を写す | 同左 |
-| S3 ファイル | `ARCHIVE_RETENTION_DAYS`（455日。ライフサイクルルール） | 同（stg は 30日） |
+| 削除スナップショット（`ddb-archive/`） | 行が消えてから `AFTER_EXPIRY_RETENTION_DAYS`（90日） | 同左 |
+| 作品・課題のファイル | 行が消えてから `AFTER_EXPIRY_RETENTION_DAYS`（90日。archiver が印のタグを付ける） | 同左 |
+| S3 のすべてのファイルの上限 | 置いた日から `ARCHIVE_RETENTION_DAYS`（455日） | 同（stg は 30日） |
 
-ユーザーがアクセスできるのは **メタデータ（DynamoDB）が生きている TTL 期間内のみ**（presigned URL はメタデータからのみ発行される）。TTL 後〜`ARCHIVE_RETENTION_DAYS` の間は運用者のみが復元に使える（下記）。
+ユーザーがアクセスできるのは **メタデータ（DynamoDB）が生きている TTL 期間内のみ**（presigned URL はメタデータからのみ発行される）。TTL 後の約 90 日は運用者のみが復元に使える（下記）。
+
+席と提出の行は、課題の行より長く残さない。新しく書く ttl（参加・席の移動・verify-session での延長・提出）は、課題の ttl を上限にする。課題の行が消えたあとに、提出（先生のコメントを含む）や席の行だけが残らないようにするため。上限を入れる前に書いた行はそのまま残る（最後の提出・参加から 365 日。いずれ verify-session などで書きなおされれば、課題の期限にそろう）。
 
 ## 削除スナップショットと長期保持（期限切れ復元の最後の砦）
 
@@ -774,8 +778,16 @@ smalruby-classroom-submissions-{stage}/
   - `ddb-archive/lesson-progress/{classroomId}/{memberId}.json`
   - `eval-quota#` プレフィックスのカウンタ行と、Memberships の `kicked#` 区画（kick marker）はスキップ
   - 課題の採点（`grading#<classroomId>`）は `ddb-archive/classrooms/grading#<classroomId>.json` に退避される
-- イベントソースは REMOVE のみのフィルタ + `bisectBatchOnError` + 有限リトライ（不正レコード 1 件で shard が詰まらない設計。S3 書き込み失敗のみ throw して再試行）
-- S3 lifecycle は `ARCHIVE_RETENTION_DAYS`（既定 455 日、`CLASSROOM_TTL_DAYS` 以上必須 — スタックがガード）
+- イベントソースは REMOVE のみのフィルタ（`Classrooms` だけは INSERT も。下記）+ `bisectBatchOnError` + 有限リトライ（不正レコード 1 件で shard が詰まらない設計。S3 の書き込み・置き直しの失敗のみ throw して再試行）
+- **作品のファイルの印**: S3 のライフサイクルは置いた日から数えるので、そのままでは遅く出した作品ほど長く残る。そこで archiver は、行が消えたときにファイルを自分自身へコピーして置き直し（時計が戻る）、タグ `classroom-retention=expired` とメタデータ `expired-at` を付ける。タグで絞ったライフサイクルの規則が、`AFTER_EXPIRY_RETENTION_DAYS`（既定 90 日）後に消す
+  - 提出の行の REMOVE → `{classroomId}/{submissionId}/` の下
+  - 課題の行（`joinCode` を持つ行）の REMOVE → `{classroomId}/assignment/` の下（スターターと画像）
+  - 印がもう付いているファイルは置き直さない（再試行で期限を延ばさない）。差し替えで先に消えたファイルは飛ばす
+  - **復元**（`bin/restore-classroom`・admin の期限切れ復元）が課題の行を書きもどすと、`Classrooms` の INSERT を受けて `{classroomId}/` の下の印を外す（置き直して、455 日の上限の規則だけが残る）。新しく作った課題にはファイルが無いので、何も起きない
+- S3 lifecycle（`smalruby-classroom-submissions`）の規則は 3 つ。どれか早いものが効く
+  - すべてのファイル: 置いた日から `ARCHIVE_RETENTION_DAYS`（既定 455 日、`CLASSROOM_TTL_DAYS` 以上必須 — スタックがガード）。上限
+  - `ddb-archive/`: 置いた日（= 行が消えた日）から `AFTER_EXPIRY_RETENTION_DAYS`（既定 90 日）
+  - タグ `classroom-retention=expired`: 印を付けた日（= 行が消えた日）から `AFTER_EXPIRY_RETENTION_DAYS`
 - 復元手順は `docs/classroom/operations.md`（運用者向け）
 
 ## CORS
