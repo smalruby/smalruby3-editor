@@ -588,17 +588,22 @@ describe('TeacherClassDetail — 1 画面に収める (#1303)', () => {
         // after it appears stops half its height short, so its buttons stay under
         // the bottom of the frame at 1300x600. Scroll to the footer around it.
         const calls = [];
+        const original = Element.prototype.scrollIntoView;
         Element.prototype.scrollIntoView = jest.fn(function (options) {
             calls.push({ el: this, options });
         });
-        renderDescription();
-        fireEvent.click(byTestId('classroom-detail-more-menu'));
-        fireEvent.click(byTestId('classroom-delete-classroom'));
-        const footer = byTestId('classroom-detail-footer');
-        expect(footer).toBeInTheDocument();
-        expect(footer).toContainElement(byTestId('classroom-delete-confirm'));
-        expect(calls.map((c) => c.el)).toContain(footer);
-        expect(calls.find((c) => c.el === footer).options).toEqual(expect.objectContaining({ block: 'end' }));
+        try {
+            renderDescription();
+            fireEvent.click(byTestId('classroom-detail-more-menu'));
+            fireEvent.click(byTestId('classroom-delete-classroom'));
+            const footer = byTestId('classroom-detail-footer');
+            expect(footer).toBeInTheDocument();
+            expect(footer).toContainElement(byTestId('classroom-delete-confirm'));
+            expect(calls.map((c) => c.el)).toContain(footer);
+            expect(calls.find((c) => c.el === footer).options).toEqual(expect.objectContaining({ block: 'end' }));
+        } finally {
+            Element.prototype.scrollIntoView = original;
+        }
     });
 
     test('D1: ダウンロード中は「…」の横に進み具合を出す', () => {
