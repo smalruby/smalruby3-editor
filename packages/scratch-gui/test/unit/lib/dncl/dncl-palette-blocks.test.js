@@ -4,6 +4,7 @@
 // The list of the blocks is the table of docs/dncl/README.md ("関連ブロック").
 import SmalrubyConsoleExtension from '@smalruby/scratch-vm/src/extensions/smalruby_console/index.js';
 import { DNCL_ALLOWED_BLOCKS, isDnclAllowedBlock } from '../../../../src/lib/dncl/dncl-block-filter';
+import { DNCL_MATHOP_OPERATORS } from '../../../../src/lib/dncl/dncl-mathop-menu';
 import { dnclToRuby } from '../../../../src/lib/dncl/dncl-to-ruby';
 import { rubyToDncl } from '../../../../src/lib/dncl/ruby-to-dncl';
 import {
@@ -72,8 +73,24 @@ const PALETTE = {
 // the counting variable and "repeat until". The Japanese stays the same through the blocks.
 const BACK_AS_OTHER_BLOCKS = ['control_repeat'];
 
-// The choices of the "abs" menu that the Japanese writes: 切り捨て, 切り上げ, 平方根.
-const MATHOP_IN_JAPANESE = ['@a = @a.floor', '@a = @a.ceil', '@a = Math.sqrt(@a)'];
+// Every choice of the menu of operator_mathop, with the Ruby it writes. In the Japanese mode the
+// menu has only the choices the Japanese writes (DNCL_MATHOP_OPERATORS, #2640).
+const MATHOP_CHOICES = {
+    abs: '@a = @a.abs',
+    floor: '@a = @a.floor',
+    ceiling: '@a = @a.ceil',
+    sqrt: '@a = Math.sqrt(@a)',
+    sin: '@a = Math.sin(@a)',
+    cos: '@a = Math.cos(@a)',
+    tan: '@a = Math.tan(@a)',
+    asin: '@a = Math.asin(@a)',
+    acos: '@a = Math.acos(@a)',
+    atan: '@a = Math.atan(@a)',
+    ln: '@a = Math.log(@a)',
+    log: '@a = Math.log10(@a)',
+    'e ^': '@a = Math::E ** @a',
+    '10 ^': '@a = 10 ** @a',
+};
 
 // The blocks not in the palette, with the Ruby they write: the Japanese has no words for them.
 const NOT_IN_PALETTE = {
@@ -158,11 +175,15 @@ describe('the palette of the Japanese mode (#2629)', () => {
         expect(rubyToDncl(back.ruby)).toEqual(japanese);
     });
 
-    test.each(MATHOP_IN_JAPANESE)('the menu of operator_mathop: %s is written in the Japanese', async (ruby) => {
-        const blocks = await throughBlocks(ruby);
-        expect(blocks.opcodes).toContain('operator_mathop');
-        expect(rubyToDncl(blocks.ruby).errors).toEqual([]);
-    });
+    test.each(Object.entries(MATHOP_CHOICES))(
+        'the menu of operator_mathop in the Japanese mode has %s only if the Japanese writes it',
+        async (operator, ruby) => {
+            const blocks = await throughBlocks(ruby);
+            expect(blocks.opcodes).toContain('operator_mathop');
+            const written = rubyToDncl(blocks.ruby).errors.length === 0;
+            expect(written).toBe(DNCL_MATHOP_OPERATORS.includes(operator));
+        },
+    );
 
     test.each(Object.entries(NOT_IN_PALETTE))('%s is not written in the Japanese', async (opcode, ruby) => {
         const blocks = await throughBlocks(ruby);

@@ -240,6 +240,7 @@
 | `dncl-validator.js` | 日本語モードに無いことばの判定（`findUnsupportedCommands` / `isPostTestLoopLine`）と、その文言・id。ja-notation が読めない行の言いかえ（`ja-notation-errors.js`）が使う。文言と id は Ruby → 日本語の誤りにも使う |
 | `dncl-source-map.js` | DNCL 行 ↔ Ruby 行のマッピング（エラー位置表示用。詳細は下の「エラー行の対応（ソースマップ）」）|
 | `dncl-block-filter.js` | DNCL モードで使えるブロックのフィルタ |
+| `dncl-mathop-menu.js` | 日本語モードのあいだ、「数学の関数」のメニューを日本語にある選択（絶対値・切り下げ・切り上げ・平方根）に絞る |
 | `paren-utils.js` | 括弧と名前の文字の判定（`findMatchingClose` / `skipString` / `isNameChar` / `isWholeWordAt`、名前の正規表現の `NAME_PATTERN` / `NAME_CHAR_PATTERN`）。名前の文字は ja-notation の判定をそのまま使う（下の「名前に使える文字」）。`dncl-validator.js`・`dncl-paste-tidy.js`・`dncl-index-note.js` と文字列の計算の警告が使う |
 | `dncl-trailing-comment.js` | **行末の `# コメント` の切り分け**（`splitTrailingComment` / `codeOfLine`）。日本語の行の判定（貼り付けの整形、文字列の計算の警告、読めない行の言いかえ）が、行末のコメントを外してから行を見る。文字列（`"..."` / `'...'` / `「...」`）の中の `#` はコメントにしない |
 | `ruby-to-dncl.js` | Ruby → 日本語変換のエントリポイント（`rubyToDncl`）。prism で解析し、ja-notation（下の「Ruby → 日本語の変換」）で読んで標準の形で書き、誤りを `ja-notation-errors.js` で日本語モードの文言にする。prism を先に読みこんでおく（`loadPrism()`） |
@@ -607,8 +608,10 @@ flyout を開くたびに作るカテゴリコールバック（`blocks.jsx` の
 甲子園の AI の書き方の決まり・命令の一覧・例の AI は [`koshien.md`](koshien.md)。
 
 「数学の関数」（`operator_mathop`）は、はじめの選択の「絶対値」と「切り下げ」「切り上げ」「平方根」が日本語にある
-（`絶対値(…)` / `切り捨て(…)` / `切り上げ(…)` / `平方根(…)`）。`sin` などほかの選択にすると「「sin」は日本語タブでは書けない命令です。」の誤りになる
-（ブロックの選択肢を日本語モードだけ減らす仕組みが無いため、ブロックは出したままにしている）。
+（`絶対値(…)` / `切り捨て(…)` / `切り上げ(…)` / `平方根(…)`）。日本語モードのあいだは、メニューを開くとこの 4 つだけが出る
+（`dncl-mathop-menu.js`。パレットのブロックも、日本語タブで書いて作ったブロックも同じ）。メニューを絞るだけで、ブロックの値は変えない。
+ほかのタブで `sin` などにした作品は、日本語モードでも `sin` のまま読み込まれ、日本語タブに入ると「「sin」は日本語タブでは書けない命令です。」と言う
+（黙って「絶対値」に変えない）。
 
 変数・リストのブロックも、選んだ変数・リストが**ステージの変数・リスト**（`$a`）だと「ステージの変数（$a）は日本語タブでは書けません。」の
 誤りになる（[`design.md`](design.md) の「ステージの変数は書かない」）。「変数を作る」の既定は「すべてのスプライト用」（ステージの変数）で、
