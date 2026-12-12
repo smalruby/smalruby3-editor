@@ -2,6 +2,7 @@ import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
+import { isLessonDateUndecided, localDateKey } from '../../lib/classroom-class-list-summary.js';
 import { sanitizeEntryName } from '../../lib/classroom-download-utils.js';
 import {
     canVerifyGoogleShare,
@@ -132,6 +133,7 @@ const TeacherClassDetail = ({
     onCopyInviteLink,
     onShowPostAssignment,
     onUpdateAssignmentName,
+    onUpdateAssignmentMeta,
     kickRequestsBySeat,
     lessonProgress,
     onApproveKickRequest,
@@ -340,6 +342,22 @@ const TeacherClassDetail = ({
     }, [editAssignmentName, selectedClassroom, onUpdateAssignmentName, clearNameSavedTimer]);
 
     const intl = useIntl();
+
+    // 授業日が未定の課題（標準課題から作ったもの・#3470）: 授業をする日に、ここで 1 回押して今日にする。
+    // 日付は利用者の時間帯の 0 時で保存する（課題の行の ⋮ の日付の欄と同じ）。未定はサーバーでも外れる。
+    const lessonDateUndecided = isLessonDateUndecided(selectedClassroom);
+    const saveLessonDate = useCallback(
+        (dateKey) => {
+            if (!dateKey || !onUpdateAssignmentMeta) return;
+            onUpdateAssignmentMeta(selectedClassroom.classroomId, {
+                sortDate: new Date(`${dateKey}T00:00:00`).toISOString(),
+                lessonDateUndecided: false,
+            });
+        },
+        [onUpdateAssignmentMeta, selectedClassroom.classroomId],
+    );
+    const handleLessonDateToday = useCallback(() => saveLessonDate(localDateKey(Date.now())), [saveLessonDate]);
+    const handleLessonDatePick = useCallback((e) => saveLessonDate(e.target.value), [saveLessonDate]);
 
     // Retention (issue #1052/#1049): red only within 7 days (R4 — same as the
     // board rows, #1301 B4). Further out the deadline is a small grey line.
@@ -741,6 +759,53 @@ const TeacherClassDetail = ({
             >
                 {/* Left pane */}
                 <div className={styles.detailLeftPane}>
+                    {lessonDateUndecided && onUpdateAssignmentMeta ? (
+                        <div className={styles.detailLessonDate} data-testid="classroom-detail-lesson-date-undecided">
+                            <span className={styles.boardRowMeta}>
+                                <span className={styles.boardRowMetaLabel}>
+                                    <FormattedMessage
+                                        defaultMessage="Lesson date"
+                                        description="Label of the lesson date on an assignment row"
+                                        id="gui.classroom.board.lessonDateLabel"
+                                    />
+                                </span>
+                                <FormattedMessage
+                                    defaultMessage="Undecided"
+                                    description="Lesson date of an assignment row whose lesson date is not decided yet (#3470)"
+                                    id="gui.classroom.board.lessonDateUndecided"
+                                />
+                            </span>
+                            <ClassroomButton
+                                dataTestId="classroom-detail-lesson-date-today"
+                                disabled={isLoading}
+                                variant="secondary"
+                                onClick={handleLessonDateToday}
+                            >
+                                <FormattedMessage
+                                    defaultMessage="Set to today"
+                                    description="Button on the assignment screen that sets an undecided lesson date to today (#3470)"
+                                    id="gui.classroom.teacherDetail.lessonDateToday"
+                                />
+                            </ClassroomButton>
+                            <label className={styles.boardRowMeta}>
+                                <span className={styles.boardRowMetaLabel}>
+                                    <FormattedMessage
+                                        defaultMessage="Pick a date"
+                                        description="Label of the date field next to [Set to today] on the assignment screen (#3470)"
+                                        id="gui.classroom.teacherDetail.lessonDatePick"
+                                    />
+                                </span>
+                                <input
+                                    className={styles.boardRowDate}
+                                    data-testid="classroom-detail-lesson-date-input"
+                                    disabled={isLoading}
+                                    type="date"
+                                    value=""
+                                    onChange={handleLessonDatePick}
+                                />
+                            </label>
+                        </div>
+                    ) : null}
                     {/* 保存期限（#1303 D1・R4）: ふだんは灰色の小さな 1 行。
                                 残り 7 日以内のときだけ赤い警告と「全作品ダウンロード」を
                                 日付の右に出す（課題一覧の行と同じ扱い）。狭い幅では
@@ -1391,6 +1456,7 @@ TeacherClassDetail.propTypes = {
     onSelectMember: PropTypes.func.isRequired,
     onShowPostAssignment: PropTypes.func,
     onUpdateAssignmentName: PropTypes.func,
+    onUpdateAssignmentMeta: PropTypes.func,
     kickRequestsBySeat: PropTypes.object,
     // GET lesson-progress of the selected assignment (+ its classroomId), #1602
     lessonProgress: PropTypes.shape({

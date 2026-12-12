@@ -263,6 +263,32 @@ export const standardAssignmentContent = (assignment, { baseUrl, messages, cours
 export const standardTopicName = (unit) => String(unit.title || unit.name).slice(0, MAX_TOPIC_NAME_LENGTH);
 
 /**
+ * @param {?object} classroom - 課題（`standardSource`）
+ * @param {?object} index - index.json
+ * @returns {?{unit: object, time: object}} 目録の単元と時間。標準課題から作っていない・目録に無いなら null
+ */
+const standardTimeOf = (classroom, index) => {
+    const source = classroom && classroom.standardSource;
+    return source && typeof source.id === 'string' ? findStandardTime(index, source.id) : null;
+};
+
+/**
+ * 標準課題から作った課題の、単元の第何時か（#3470。単元のトピックの中を何時間目の順に並べるため）。
+ * `standardMarkNumbers` と違い、単元の時間が 1 種類でも返す。目録に無いものは入れない。
+ * @param {?Array<object>} classrooms - 課題（`classroomId` と `standardSource`）
+ * @param {?object} index - index.json
+ * @returns {{[classroomId: string]: number}} classroomId → 番号
+ */
+export const standardTimeNumbers = (classrooms, index) => {
+    const numbers = {};
+    for (const classroom of classrooms || []) {
+        const found = standardTimeOf(classroom, index);
+        if (found) numbers[classroom.classroomId] = found.time.number;
+    }
+    return numbers;
+};
+
+/**
  * 課題の行に「📘 第 N 時」の札を付けるもの（#3424）。同じクラスの中で、同じ単元から作った課題の
  * 番号が 2 種類以上あるときだけ、その単元の課題に付ける。1 時間だけの単元や、同じ時間の課題だけなら、
  * 続く時間が無いので付けない。単元と番号は、`standardSource.id` を目録（index.json）で引いて決める
@@ -275,8 +301,7 @@ export const standardTopicName = (unit) => String(unit.title || unit.name).slice
 export const standardMarkNumbers = (classrooms, index) => {
     const byUnit = new Map();
     for (const classroom of classrooms || []) {
-        const source = classroom && classroom.standardSource;
-        const found = source && typeof source.id === 'string' ? findStandardTime(index, source.id) : null;
+        const found = standardTimeOf(classroom, index);
         if (!found) continue;
         const rows = byUnit.get(found.unit.name) || [];
         rows.push({ classroomId: classroom.classroomId, number: found.time.number });
@@ -339,7 +364,11 @@ export const isStandardTopicSection = (section) =>
 export const standardTopicsFor = (ordered) =>
     ordered.map(({ unit }) => (ordered.length > 1 ? standardTopicName(unit) : null));
 
-/** まとめて作るとき、上から単元の順に並ぶように授業日（sortDate）を 1 秒ずつずらす（一覧は新しい順）。 */
+/**
+ * まとめて作るとき、並べる鍵（sortDate）を単元の順に 1 秒ずつ進める。標準課題から作った課題は授業日が
+ * 未定（`lessonDateUndecided`・#3470）で、未定の課題はトピックの中のいちばん下に sortDate の古い順
+ * （= 何時間目の順）で並ぶ（生徒の一覧はサーバーの sortClassAssignments・先生の一覧は buildAssignmentSections）。
+ */
 const SORT_DATE_STEP_MS = 1000;
 
 /**
@@ -353,7 +382,8 @@ const SORT_DATE_STEP_MS = 1000;
  * @param {Array<object>} params.courses - コース
  * @param {Function} [params.fetchFn] - fetch
  * @param {number} [params.now] - いまの時刻（ms）
- * @returns {Promise<Array<object>>} 作る順の課題: standardAssignmentContent に `topic` / `sortDate` / `number`
+ * @returns {Promise<Array<object>>} 作る順の課題: standardAssignmentContent に `topic` / `sortDate` /
+ *     `lessonDateUndecided`（いつも true）/ `number`
  */
 export const buildStandardCreations = async ({ index, ids, baseUrl, messages, courses, fetchFn = fetch, now }) => {
     const ordered = orderStandardSelection(index, ids);
@@ -367,7 +397,8 @@ export const buildStandardCreations = async ({ index, ids, baseUrl, messages, co
     return assignments.map((assignment, i) => ({
         ...standardAssignmentContent(assignment, { baseUrl, messages, courses }),
         topic: topics[i],
-        sortDate: new Date(start - i * SORT_DATE_STEP_MS).toISOString(),
+        sortDate: new Date(start + i * SORT_DATE_STEP_MS).toISOString(),
+        lessonDateUndecided: true,
         number: ordered[i].time.number,
     }));
 };

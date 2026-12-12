@@ -27,6 +27,7 @@ import {
     standardLessonSetting,
     standardMarkNumbers,
     standardPageText,
+    standardTimeNumbers,
     standardTeacherFiles,
     standardTimeBaseUrl,
     standardTopicName,
@@ -363,6 +364,20 @@ describe('topics and marks', () => {
             });
         });
 
+        test('standardTimeNumbers: the number of every assignment made from the catalog (#3470)', () => {
+            expect(
+                standardTimeNumbers(
+                    [
+                        std('a', 'kyou-kara-programmer-first-step'),
+                        std('b', 'chat-input-output'),
+                        { classroomId: 'c' },
+                    ],
+                    INDEX,
+                ),
+            ).toEqual({ a: 1, b: 2 });
+            expect(standardTimeNumbers([std('a', 'chat-intro')], null)).toEqual({});
+        });
+
         test('no marks without the catalog, or without assignments', () => {
             expect(standardMarkNumbers([std('a', 'chat-intro'), std('b', 'chat-message')], null)).toEqual({});
             expect(standardMarkNumbers(null, INDEX)).toEqual({});
@@ -405,8 +420,9 @@ describe('buildStandardCreations', () => {
         ]);
         expect(list.map((c) => c.topic)).toEqual([CHAT_UNIT.title, CHAT_UNIT.title]);
         expect(list.map((c) => c.number)).toEqual([1, 2]);
-        // 一覧は新しい順なので、1 時間めの授業日をいちばん新しくする。
-        expect(list[0].sortDate > list[1].sortDate).toBe(true);
+        // 授業日は未定（#3470）。未定の課題は sortDate の古い順に並ぶので、1 時間めをいちばん古くする。
+        expect(list.map((c) => c.lessonDateUndecided)).toEqual([true, true]);
+        expect(list[0].sortDate < list[1].sortDate).toBe(true);
     });
 
     test('one assignment goes without a topic', async () => {

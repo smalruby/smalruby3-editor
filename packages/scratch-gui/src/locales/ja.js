@@ -1114,8 +1114,15 @@ export default {
     'gui.classroom.lessonSeat.loadError': '進み具合を読み込めませんでした。30 秒ごとに読み込み直します。',
     'gui.classroom.lessonSeat.clearedSummary': 'クリア {cleared} / 参加 {joined}',
     'gui.classroom.board.lessonMark': 'レッスン',
+    'gui.classroom.board.lessonDateUndecided': '未定',
+    'gui.classroom.board.makeLessonDateUndecided': '授業日を未定にする',
+    'gui.classroom.teacherDetail.lessonDateToday': '今日にする',
+    'gui.classroom.teacherDetail.lessonDatePick': '日付を選ぶ',
+    'gui.classroom.classList.nextLessonUndecided': '次の授業日は未定（授業日が未定の課題 {count} 件）',
+    'gui.classroom.board.currentUndecided':
+        '授業日が決まった課題はまだありません。授業をする日に、［授業］で課題を開いて［今日にする］を押します。',
     'gui.classroom.board.standardCreated':
-        '✓ {count, plural, =1 {1 件の課題を作成しました} other {# 件の課題を作成しました（単元の順）}}。{skipped, plural, =0 {} other {作成済みの # 件は作っていません。}}授業日は今日にしてあります（課題の行の ⋮ で直せます）。参加コードは、それぞれの課題の画面に出ます。',
+        '✓ {count, plural, =1 {1 件の課題を作成しました} other {# 件の課題を作成しました（単元の順）}}。{skipped, plural, =0 {} other {作成済みの # 件は作っていません。}}授業日は未定にしてあります（授業をする日に、課題の画面の［今日にする］で決められます）。参加コードは、それぞれの課題の画面に出ます。',
     'gui.classroom.board.standardMark': '📘 第 {number} 時',
     'gui.classroom.board.standardTopicMark': '📘 標準課題から',
     'gui.classroom.standard.audienceStudent': '生徒にも見せる',

@@ -117,7 +117,7 @@ smalruby3-editor/
 │   │   │   ├── classroom-assignment-goal.js ← ゴールのカードの数（N・★ M・レッスン。課題の帯と同じ数え方・純粋）
 │   │   │   ├── classroom-read-wait.js ← 参加した直後に始めるボタンを待たせる秒（文字数で 2〜5 秒・純粋）
 │   │   │   ├── classroom-lesson-settings.js ← 課題のレッスンの設定の純粋ロジック（下書き ↔ API の lesson・完了の条件・採点の点）
-│   │   │   ├── classroom-standard-assignments.js ← 標準課題（assignments/）を読み、選んだものを単元の順に並べ、課題の内容（ページ・レッスン・standardSource）に変える純粋ロジック（#3036）。版の比較・違い・先生用の資料の取り出し・［新しい版の内容にする］のページ（#3037）。課題の行の「📘 第 N 時」の札を付ける課題の判断（`standardMarkNumbers`・#3424）。「学校の種類」をどれで始めるか（`initialStandardSchool`・#3431）
+│   │   │   ├── classroom-standard-assignments.js ← 標準課題（assignments/）を読み、選んだものを単元の順に並べ、課題の内容（ページ・レッスン・standardSource）に変える純粋ロジック（#3036）。版の比較・違い・先生用の資料の取り出し・［新しい版の内容にする］のページ（#3037）。課題の行の「📘 第 N 時」の札を付ける課題の判断（`standardMarkNumbers`・#3424）。単元の中を何時間目の順に並べるための番号（`standardTimeNumbers`・#3470）。「学校の種類」をどれで始めるか（`initialStandardSchool`・#3431）
 │   │   │   ├── classroom-standard-school-storage.js ← 標準課題の「学校の種類」で前に選んだものを localStorage に読み書きする（#3431）
 │   │   │   ├── classroom-standard-messages.js ← 標準課題の言葉（課題のページに書く言葉。作るときと［新しい版の内容にする］で共有）
 │   │   │   ├── classroom-course-picker.js ← コースの一覧の純粋ロジック（対象・カテゴリの絞り込み・チャレンジの数・機材）
@@ -302,7 +302,7 @@ GOOGLE_ID_TOKEN=eyJ... docker compose run --rm -w /app/infra/smalruby-classroom 
 | `classroom-modal/classroom-confirm-dialog.jsx` | クラス管理の確認のダイアログ `ClassroomConfirmDialog`（問い・説明・［キャンセル］と決める方。決める方にフォーカス・［キャンセル］で閉じる・送っている間は `aria-busy`（Esc でも閉じない。先生の画面では Esc は［キャンセル］と同じ）・`confirmHref` で新しいタブに開くリンク）。使い分けは `docs/design-system/components/confirm.md` の「クラス管理の確認」 |
 | `external-link-icon/external-link-icon.jsx` | 外部リンクのアイコン `ExternalLinkIcon`（インラインの SVG・`currentColor`・読み上げ用の「（新しいタブで開きます）」）。新しいタブで開くリンクの文字の後ろに置く。クラス管理の外（エディタのヘッダーなど）と共通の部品 |
 | `classroom-modal/teacher-review-band.jsx` | クラス一覧の上の「確認が必要な課題」`TeacherReviewBand`。課題の一覧の各課題の `unreturnedCount` を読み、返却していない提出がある課題を最大 3 件出す（提出の一覧は問い合わせない） |
-| `lib/classroom-class-list-summary.js` | クラス一覧の要約の純粋関数: 授業日 `lessonDateKey`（UTC の ISO を利用者の時間帯の日付に直す）、次の授業日 `nextLessonFor`、「確認が必要な課題」`reviewItems`（`unreturnedCount` を読む。数がそろわなければ null）、ストリームの「いまの課題」`currentAssignmentFor`（授業日が今日、無ければいちばん近い授業日） |
+| `lib/classroom-class-list-summary.js` | クラス一覧の要約の純粋関数: 授業日 `lessonDateKey`（UTC の ISO を利用者の時間帯の日付に直す）、次の授業日 `nextLessonFor`、「確認が必要な課題」`reviewItems`（`unreturnedCount` を読む。数がそろわなければ null）、ストリームの「いまの課題」`currentAssignmentFor`（授業日が今日、無ければいちばん近い授業日）。授業日が未定の課題 `isLessonDateUndecided`（`lessonDateKey` は null を返す）とその数 `undecidedLessonCountFor`（#3470） |
 | `lib/classroom-class-color.js` | クラスの色（帯の色）を先生のクラスの一覧の作成日の順（取れなければ id のハッシュ）から選ぶ純粋関数 `classColorFor` / `classColorStyle` と色の一覧 `CLASS_COLORS`（[`ui-ux.md`](ui-ux.md) の「共通: クラスの色」） |
 
 画面側で `<h2 className={styles.xxxTitle}>` やボタンのクラスを書き起こさないこと

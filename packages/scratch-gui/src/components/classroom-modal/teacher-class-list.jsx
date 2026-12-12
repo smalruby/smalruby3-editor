@@ -11,7 +11,7 @@ import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
-import { nextLessonFor } from '../../lib/classroom-class-list-summary.js';
+import { nextLessonFor, undecidedLessonCountFor } from '../../lib/classroom-class-list-summary.js';
 import {
     buildAiSettingsUpdate,
     changedAiSettings,
@@ -780,6 +780,7 @@ const TeacherClassList = ({
             groups={groups}
             isLoading={isLoading}
             nextLesson={nextLessonFor(classrooms, group.groupId, now)}
+            undecidedCount={undecidedLessonCountFor(classrooms, group.groupId)}
             onRequestArchive={handleRequestArchive}
             onRestoreGroup={handleRestoreGroup}
             onSelectGroup={onSelectGroup}

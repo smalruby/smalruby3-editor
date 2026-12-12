@@ -1151,8 +1151,16 @@ export default {
     'gui.classroom.lessonSeat.loadError': 'すすみぐあいをよみこめませんでした。30 びょうごとによみこみなおします。',
     'gui.classroom.lessonSeat.clearedSummary': 'クリア {cleared} / さんか {joined}',
     'gui.classroom.board.lessonMark': 'レッスン',
+    'gui.classroom.board.lessonDateUndecided': 'みてい',
+    'gui.classroom.board.makeLessonDateUndecided': 'じゅぎょうびを みていに する',
+    'gui.classroom.teacherDetail.lessonDateToday': 'きょうに する',
+    'gui.classroom.teacherDetail.lessonDatePick': 'ひづけを えらぶ',
+    'gui.classroom.classList.nextLessonUndecided':
+        'つぎの じゅぎょうびは みてい（じゅぎょうびが みていの かだい {count} こ）',
+    'gui.classroom.board.currentUndecided':
+        'じゅぎょうびが きまった かだいは まだ ありません。じゅぎょうを する ひに、［じゅぎょう］で かだいを ひらいて［きょうに する］を おします。',
     'gui.classroom.board.standardCreated':
-        '✓ {count, plural, =1 {1 こ の かだいを つくりました} other {# こ の かだいを つくりました（たんげんの じゅん）}}。{skipped, plural, =0 {} other {つくってある # こは つくっていません。}}じゅぎょうびは きょうに してあります（かだいの ぎょうの ⋮ で なおせます）。さんかコードは、それぞれの かだいの がめんに でます。',
+        '✓ {count, plural, =1 {1 こ の かだいを つくりました} other {# こ の かだいを つくりました（たんげんの じゅん）}}。{skipped, plural, =0 {} other {つくってある # こは つくっていません。}}じゅぎょうびは みていに してあります（じゅぎょうを する ひに、かだいの がめんの［きょうに する］で きめられます）。さんかコードは、それぞれの かだいの がめんに でます。',
     'gui.classroom.board.standardMark': '📘 だい {number} じ',
     'gui.classroom.board.standardTopicMark': '📘 ひょうじゅんかだいから',
     'gui.classroom.standard.audienceStudent': 'せいとにも みせる',

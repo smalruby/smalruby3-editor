@@ -109,31 +109,31 @@ describe('gui.classroom.board.standardCreated', () => {
 
     test('one: no "in the order of the unit"', () => {
         expect(created('ja', ja, 1)).toBe(
-            '✓ 1 件の課題を作成しました。授業日は今日にしてあります（課題の行の ⋮ で直せます）。参加コードは、それぞれの課題の画面に出ます。',
+            '✓ 1 件の課題を作成しました。授業日は未定にしてあります（授業をする日に、課題の画面の［今日にする］で決められます）。参加コードは、それぞれの課題の画面に出ます。',
         );
         expect(created('ja-Hira', jaHira, 1)).not.toContain('じゅん');
         expect(created('ja-Hira', jaHira, 1)).toContain(
-            'じゅぎょうびは きょうに してあります（かだいの ぎょうの ⋮ で なおせます）。さんかコードは、それぞれの かだいの がめんに でます。',
+            'じゅぎょうびは みていに してあります（じゅぎょうを する ひに、かだいの がめんの［きょうに する］で きめられます）。さんかコードは、それぞれの かだいの がめんに でます。',
         );
         expect(created('en', en, 1)).toBe(
-            '✓ Created 1 assignment. The lesson date is set to today (change it from the ⋮ on the assignment row). The join code is shown on each assignment.',
+            '✓ Created 1 assignment. The lesson date is left undecided (on the day of the lesson, set it with [Set to today] on the assignment screen). The join code is shown on each assignment.',
         );
     });
 
     test('two or more: in the order of the unit', () => {
         expect(created('ja', ja, 3)).toBe(
-            '✓ 3 件の課題を作成しました（単元の順）。授業日は今日にしてあります（課題の行の ⋮ で直せます）。参加コードは、それぞれの課題の画面に出ます。',
+            '✓ 3 件の課題を作成しました（単元の順）。授業日は未定にしてあります（授業をする日に、課題の画面の［今日にする］で決められます）。参加コードは、それぞれの課題の画面に出ます。',
         );
         expect(created('ja-Hira', jaHira, 3)).toContain('3 こ の かだいを つくりました（たんげんの じゅん）');
         expect(created('en', en, 3)).toContain('Created 3 assignments (in the order of the unit).');
         expect(created('en', en, 3)).toContain(
-            'The lesson date is set to today (change it from the ⋮ on the assignment row).',
+            'The lesson date is left undecided (on the day of the lesson, set it with [Set to today] on the assignment screen).',
         );
     });
 
     test('the already created times left out: how many were not created (#3432)', () => {
         expect(created('ja', ja, 3, 1)).toBe(
-            '✓ 3 件の課題を作成しました（単元の順）。作成済みの 1 件は作っていません。授業日は今日にしてあります（課題の行の ⋮ で直せます）。参加コードは、それぞれの課題の画面に出ます。',
+            '✓ 3 件の課題を作成しました（単元の順）。作成済みの 1 件は作っていません。授業日は未定にしてあります（授業をする日に、課題の画面の［今日にする］で決められます）。参加コードは、それぞれの課題の画面に出ます。',
         );
         expect(created('ja-Hira', jaHira, 3, 2)).toContain('つくってある 2 こは つくっていません。');
         expect(created('en', en, 3, 1)).toContain('1 already created was not created again.');

@@ -1,4 +1,4 @@
-import { buildSidebarSections } from '../../../src/lib/classroom-group-utils';
+import { buildAssignmentSections, buildSidebarSections } from '../../../src/lib/classroom-group-utils';
 
 describe('buildSidebarSections', () => {
     const groups = [
@@ -56,5 +56,84 @@ describe('buildSidebarSections', () => {
     test('handles empty inputs', () => {
         expect(buildSidebarSections([], [])).toEqual([]);
         expect(buildSidebarSections(null, null)).toEqual([]);
+    });
+});
+
+describe('buildAssignmentSections', () => {
+    const local = (y, m, d, s = 0) => new Date(y, m - 1, d, 9, 0, s).toISOString();
+    const ids = (section) => section.classrooms.map((c) => c.classroomId);
+
+    test('a topic of ordinary assignments: newest first (unchanged)', () => {
+        const sections = buildAssignmentSections(
+            [
+                { classroomId: 'old', topic: 't', sortDate: local(2026, 12, 1) },
+                { classroomId: 'new', topic: 't', sortDate: local(2026, 12, 8) },
+                { classroomId: 'none', sortDate: local(2026, 12, 2) },
+            ],
+            ['t'],
+        );
+        expect(sections.map((s) => s.topic)).toEqual([null, 't']);
+        expect(ids(sections[1])).toEqual(['new', 'old']);
+    });
+
+    describe('a unit topic made from the standard assignments (#3470)', () => {
+        const std = (classroomId, sortDate, over = {}) => ({
+            classroomId,
+            topic: '単元',
+            sortDate,
+            standardSource: { id: classroomId, version: '1.0.0' },
+            ...over,
+        });
+        const numberOf = { s1: 1, s2: 2, s3: 3, s4: 4 };
+
+        test('lesson dates oldest first, undecided ones at the bottom in the order of the sessions', () => {
+            const sections = buildAssignmentSections(
+                [
+                    std('s4', local(2026, 12, 12, 3), { lessonDateUndecided: true }),
+                    std('s2', local(2026, 12, 19)),
+                    std('s3', local(2026, 12, 12, 2), { lessonDateUndecided: true }),
+                    std('s1', local(2026, 12, 12)),
+                ],
+                ['単元'],
+                { numberOf },
+            );
+            expect(ids(sections[0])).toEqual(['s1', 's2', 's3', 's4']);
+        });
+
+        test('sessions on the same day go by their number (units made before #3470: newest first)', () => {
+            const sections = buildAssignmentSections(
+                [
+                    std('s1', local(2026, 12, 12, 9)),
+                    std('s2', local(2026, 12, 12, 8)),
+                    std('s3', local(2026, 12, 12, 7)),
+                ],
+                ['単元'],
+                { numberOf },
+            );
+            expect(ids(sections[0])).toEqual(['s1', 's2', 's3']);
+        });
+
+        test('without the catalog, undecided ones go by the time they were made', () => {
+            const sections = buildAssignmentSections(
+                [
+                    std('b', local(2026, 12, 12, 2), { lessonDateUndecided: true }),
+                    std('a', local(2026, 12, 12, 1), { lessonDateUndecided: true }),
+                ],
+                ['単元'],
+            );
+            expect(ids(sections[0])).toEqual(['a', 'b']);
+        });
+    });
+
+    test('an undecided assignment without a topic goes below the dated ones', () => {
+        const sections = buildAssignmentSections(
+            [
+                { classroomId: 'u', sortDate: local(2026, 12, 12), lessonDateUndecided: true, standardSource: {} },
+                { classroomId: 'old', sortDate: local(2026, 12, 1) },
+                { classroomId: 'new', sortDate: local(2026, 12, 5) },
+            ],
+            [],
+        );
+        expect(ids(sections[0])).toEqual(['new', 'old', 'u']);
     });
 });

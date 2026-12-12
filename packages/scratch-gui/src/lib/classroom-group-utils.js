@@ -6,6 +6,7 @@
  *   {kind: 'className', className, classrooms}         — legacy grouping by
  *       class-name string for classrooms not assigned to any group
  */
+import { isLessonDateUndecided, lessonDateKey } from './classroom-class-list-summary.js';
 
 /**
  * Sort lessons within a section: assignment name, then newest first.
@@ -81,22 +82,62 @@ const buildSidebarSections = (classrooms, groups) => {
  * sorted by sortDate (fallback createdAt) descending. Topics that only
  * exist on assignments (stale after a class-list edit) are appended so
  * nothing disappears from the board.
+ *
+ * Lesson dates left undecided (`lessonDateUndecided`, #3470) go to the bottom of
+ * their section, in the order of the unit's sessions (`numberOf`, then sortDate =
+ * the time they were made, oldest first). A unit topic (every assignment made from
+ * the standard assignments) goes by lesson date, oldest first, so the unit reads
+ * from the top (the human's decision on #3470); sessions on the same day go by number.
  * @param {Array<object>} classrooms - assignments of the class
  * @param {Array<string>} topics - the class's topic list (order preserved)
+ * @param {object} [options] - options
+ * @param {object} [options.numberOf] - classroomId → session number of the standard assignment
  * @returns {Array<{topic: string|null, classrooms: Array<object>}>} sections
  */
-const buildAssignmentSections = (classrooms, topics) => {
-    const sortDesc = (a, b) =>
-        String(b.sortDate || b.createdAt || '').localeCompare(String(a.sortDate || a.createdAt || ''));
+const buildAssignmentSections = (classrooms, topics, { numberOf = {} } = {}) => {
+    const keyOf = (c) => String(c.sortDate || c.createdAt || '');
+    const number = (c) => (Number.isInteger(numberOf[c.classroomId]) ? numberOf[c.classroomId] : Infinity);
+    const byNumber = (a, b) => {
+        const na = number(a);
+        const nb = number(b);
+        return na === nb ? 0 : na < nb ? -1 : 1;
+    };
+    const undecidedLast = (a, b) => (isLessonDateUndecided(a) ? 1 : 0) - (isLessonDateUndecided(b) ? 1 : 0);
+    const sortDesc = (a, b) => {
+        const u = undecidedLast(a, b);
+        if (u !== 0) return u;
+        if (isLessonDateUndecided(a)) return byNumber(a, b) || keyOf(a).localeCompare(keyOf(b));
+        return keyOf(b).localeCompare(keyOf(a));
+    };
+    const sortUnit = (a, b) => {
+        const u = undecidedLast(a, b);
+        if (u !== 0) return u;
+        if (isLessonDateUndecided(a)) return byNumber(a, b) || keyOf(a).localeCompare(keyOf(b));
+        return (
+            String(lessonDateKey(a) || '').localeCompare(String(lessonDateKey(b) || '')) ||
+            byNumber(a, b) ||
+            keyOf(a).localeCompare(keyOf(b))
+        );
+    };
+    const sorted = (topic, list) => {
+        const unit = !!topic && list.length > 0 && list.every((c) => !!c.standardSource);
+        return list.sort(unit ? sortUnit : sortDesc);
+    };
     const sections = [];
-    const untopiced = classrooms.filter((c) => !c.topic).sort(sortDesc);
+    const untopiced = sorted(
+        null,
+        classrooms.filter((c) => !c.topic),
+    );
     if (untopiced.length > 0) {
         sections.push({ topic: null, classrooms: untopiced });
     }
     for (const topic of topics || []) {
         sections.push({
             topic,
-            classrooms: classrooms.filter((c) => c.topic === topic).sort(sortDesc),
+            classrooms: sorted(
+                topic,
+                classrooms.filter((c) => c.topic === topic),
+            ),
         });
     }
     const known = new Set(topics || []);
@@ -104,7 +145,10 @@ const buildAssignmentSections = (classrooms, topics) => {
     for (const topic of strayTopics) {
         sections.push({
             topic,
-            classrooms: classrooms.filter((c) => c.topic === topic).sort(sortDesc),
+            classrooms: sorted(
+                topic,
+                classrooms.filter((c) => c.topic === topic),
+            ),
         });
     }
     return sections;
