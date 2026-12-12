@@ -74,4 +74,39 @@ const useHideStore = (memory, name) => {
     return store;
 };
 
-export { useDraftStore, useHideStore, useKeptState };
+/**
+ * Forget what was kept through a hide when the screen changed while hidden (#3258).
+ *
+ * `useHideStore` forgets a screen's store when the screen unmounts while shown. A screen
+ * that was hidden, and then left while hidden (logged out, another class chosen), never
+ * unmounts while shown, so its store would stay and come back the next time that screen
+ * opens, much later. The container remembers where it was (`where`: the phase and the
+ * class) when it was hidden, and when it is shown again somewhere else, `forget` runs
+ * before the screens render. This is decided at the show itself, so a screen that mounts
+ * a little later (a class list still loading) never loses what it should keep.
+ * A `where` of null is a place where nothing is decided yet (the login expired: the same
+ * teacher logging in again comes back to the screen with everything kept, #1990): the
+ * decision waits for the next place shown. A move while shown is left to the screens:
+ * they forget their own stores.
+ * @param {boolean} visible - the screen is shown
+ * @param {?string} where - which screen is open (the phase and what it is for), or null
+ *     while it is not decided yet
+ * @param {Function} forget - drops every store kept for a hide
+ */
+const useForgetIfMovedWhileHidden = (visible, where, forget) => {
+    // Set and read during render, like the `hidden` flags: the screens read their stores
+    // while rendering, so the forgetting must come first.
+    const hideRef = useRef({ pending: false, at: null });
+    const hide = hideRef.current;
+    if (!visible) {
+        if (!hide.pending) {
+            hide.pending = true;
+            hide.at = where;
+        }
+    } else if (hide.pending && where !== null) {
+        hide.pending = false;
+        if (hide.at !== where) forget();
+    }
+};
+
+export { useDraftStore, useForgetIfMovedWhileHidden, useHideStore, useKeptState };
