@@ -235,12 +235,14 @@ const STANDARD_DIFF_LABELS = {
  * 標準課題の新しい版の知らせ（#3037）: お知らせの色で、［違いを見る］［新しい版の内容にする］を付ける。
  * 作った課題は自動では変えず、先生が押したときだけ編集中の内容に入れる（保存は［課題を保存］）。
  * 先生が直したページ 1 の文やレッスンを上書きするので、入れる前にいつも確認のダイアログを出す（#3427）。
+ * 入れたら知らせごと消えるので、置きかわったページ 1 の文の欄へフォーカスを移す（#3475）。
  * @param {object} props - component props
  * @param {boolean} props.disabled - 保存中
  * @param {object} props.standard - useTeacherAssignment の standard
+ * @param {Function} props.onApplied - 新しい版を入れられたときに呼ぶ
  * @returns {React.ReactElement} 知らせ
  */
-const StandardVersionNotice = ({ disabled, standard }) => {
+const StandardVersionNotice = ({ disabled, standard, onApplied }) => {
     const intl = useIntl();
     const { diff, onToggleDiff: handleToggleDiff, onApplyNewVersion } = standard;
     const empty = intl.formatMessage(messages.standardDiffEmpty);
@@ -251,8 +253,13 @@ const StandardVersionNotice = ({ disabled, standard }) => {
     const handleCancelApply = useCallback(() => setConfirming(false), []);
     const handleConfirmApply = useCallback(() => {
         setConfirming(false);
-        onApplyNewVersion();
-    }, [onApplyNewVersion]);
+        // The notice goes away once the new version is in, which would drop the focus to the
+        // top of the page: move it to page 1's text, which was just replaced (#3475). When it
+        // could not be put in, the focus stays on this notice's button.
+        Promise.resolve(onApplyNewVersion()).then((applied) => {
+            if (applied) onApplied();
+        });
+    }, [onApplyNewVersion, onApplied]);
     return (
         <React.Fragment>
             <div className={styles.standardNotice} data-testid="classroom-standard-new-version" role="status">
@@ -337,6 +344,7 @@ const StandardVersionNotice = ({ disabled, standard }) => {
 
 StandardVersionNotice.propTypes = {
     disabled: PropTypes.bool,
+    onApplied: PropTypes.func.isRequired,
     standard: PropTypes.shape({
         source: PropTypes.shape({ id: PropTypes.string, version: PropTypes.string }).isRequired,
         assignment: PropTypes.object,
@@ -360,6 +368,7 @@ const AssignmentPageEditor = ({
     index,
     page,
     pageCount,
+    textRef,
     onAttachImage,
     onChangeText,
     onMove,
@@ -479,6 +488,7 @@ const AssignmentPageEditor = ({
                 />
             </div>
             <textarea
+                ref={textRef}
                 className={styles.assignmentPageTextarea}
                 data-testid={`classroom-assignment-page-text-${index}`}
                 maxLength={MAX_ASSIGNMENT_PAGE_TEXT_LENGTH}
@@ -519,6 +529,7 @@ AssignmentPageEditor.propTypes = {
         previewUrl: PropTypes.string,
     }).isRequired,
     pageCount: PropTypes.number.isRequired,
+    textRef: PropTypes.oneOfType([PropTypes.func, PropTypes.shape({ current: PropTypes.any })]),
     onAttachImage: PropTypes.func.isRequired,
     onChangeText: PropTypes.func.isRequired,
     onMove: PropTypes.func.isRequired,
@@ -568,6 +579,11 @@ const TeacherAssignmentEditor = ({
     const [showAdvanced, setShowAdvanced] = useState(false);
     const advancedRef = useRef(null);
     const advancedToggleRef = useRef(null);
+    // #3475: after the new version of the standard assignment replaced page 1's text.
+    const firstPageTextRef = useRef(null);
+    const handleStandardApplied = useCallback(() => {
+        if (firstPageTextRef.current) firstPageTextRef.current.focus();
+    }, []);
     const handleToggleAdvanced = useCallback(() => setShowAdvanced((v) => !v), []);
     // ✕ (#1770): the panel unmounts, so keep the keyboard user on the toggle.
     const handleCloseAdvanced = useCallback(() => {
@@ -719,7 +735,11 @@ const TeacherAssignmentEditor = ({
                     {/* #3037: the new version of the standard assignment, above everything it
                         would change (page 1 and the lesson). */}
                     {standard && standard.newerVersion && (
-                        <StandardVersionNotice disabled={isSaving} standard={standard} />
+                        <StandardVersionNotice
+                            disabled={isSaving}
+                            standard={standard}
+                            onApplied={handleStandardApplied}
+                        />
                     )}
                     {standard && standard.appliedVersion && changed.standard && (
                         <p
@@ -863,6 +883,7 @@ const TeacherAssignmentEditor = ({
                                 key={i}
                                 page={page}
                                 pageCount={editorPages.length}
+                                textRef={i === 0 ? firstPageTextRef : null}
                                 onAttachImage={onAttachPageImage}
                                 onChangeText={onChangePageText}
                                 onMove={onMovePage}
