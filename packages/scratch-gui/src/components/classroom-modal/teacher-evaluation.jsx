@@ -1698,7 +1698,7 @@ const TeacherEvaluation = ({
         },
         {
             label: evalGroup ? (
-                formatClassLabel(evalGroup)
+                formatClassLabel(evalGroup, intl)
             ) : (
                 <FormattedMessage
                     defaultMessage="Grading"

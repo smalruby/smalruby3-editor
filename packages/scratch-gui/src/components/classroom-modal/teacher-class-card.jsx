@@ -105,7 +105,7 @@ const ArchiveClassDialog = ({ error, errorTitle, group, isLoading, onCancel, onC
             confirmTestId="classroom-class-archive-confirm"
             isLoading={isLoading}
             testId="classroom-class-archive-dialog"
-            title={intl.formatMessage(messages.archiveConfirmTitle, { name: formatClassLabel(group) })}
+            title={intl.formatMessage(messages.archiveConfirmTitle, { name: formatClassLabel(group, intl) })}
             onCancel={onCancel}
             onConfirm={onConfirm}
         >
@@ -169,7 +169,7 @@ const ClassCard = ({
     const handleArchive = useCallback(() => onRequestArchive(group.groupId), [onRequestArchive, group.groupId]);
     const isArchived = group.status === 'archived';
     const genaiName = genaiServiceName(intl, group.genai);
-    const label = formatClassLabel(group);
+    const label = formatClassLabel(group, intl);
     const id = group.groupId;
 
     let nextLine;

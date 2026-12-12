@@ -160,7 +160,7 @@ describe('ClassroomTeacherModal — the header (#1956 Q2)', () => {
         });
         const header = byTestId('classroom-teacher-header');
         expect(header).toContainElement(byTestId('classroom-breadcrumbs'));
-        expect(byTestId('classroom-breadcrumbs').textContent).toBe('Class Management›技術 2026年度›ねこを動かそう');
+        expect(byTestId('classroom-breadcrumbs').textContent).toBe('Class Management›技術 2026 school year›ねこを動かそう');
         expect(byTestId('classroom-breadcrumb-assignment-name')).toHaveAttribute('aria-current', 'page');
         fireEvent.click(byTestId('classroom-breadcrumb-assignments'));
         expect(onBackToDashboard).toHaveBeenCalled();
