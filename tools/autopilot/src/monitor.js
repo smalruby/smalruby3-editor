@@ -440,20 +440,21 @@ ${TOKEN_META_EMPTY}
   #board td.mcell::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 14px; pointer-events: none;
                             background: linear-gradient(to right, transparent, var(--ap-surface)); }
   #board tr.kid > td.mcell::before { background: linear-gradient(to right, transparent, var(--ap-surface-2)); }
-  /* AI が動いている sub-issue の行（#3263・案 C）: 淡い AI の地・左の線・左から右へ流れる光。EPIC の行は点だけ。
+  /* AI が動いている sub-issue の行（#3263・案 C）: 淡い AI の地・左の線・左から右へ流れる光。
+     EPIC の行は点だけ。ただし処理中の子が画面に出ていない（閉じている）ときは、EPIC の行にも同じ効果を掛ける（#3531）。
      光は行（tr）の背景に流し、セルは透かす。⋯ の固定の列は下が透けないよう、同じ地を塗る */
-  #board tr.kid.ai-run { background-color: var(--ap-ai-row);
+  #board tr.ai-run { background-color: var(--ap-ai-row);
     background-image: linear-gradient(90deg, transparent 0%, color-mix(in oklab, var(--ap-ai) 18%, transparent) 50%, transparent 100%);
     background-size: 40% 100%; background-repeat: no-repeat; animation: aiSweep calc(var(--ap-motion-sweep) * 1.5) linear infinite;
     animation-delay: var(--sweep-delay, 0ms); }
-  #board tr.kid.ai-run > td { background: transparent; }
-  #board tr.kid.ai-run:hover > td { background: var(--ap-tint-1); }
-  #board tr.kid.ai-run > td.mcell { background: var(--ap-ai-row); }
-  #board tr.kid.ai-run:hover > td.mcell { background: linear-gradient(var(--ap-tint-1), var(--ap-tint-1)) var(--ap-ai-row); }
-  #board tr.kid.ai-run > td.mcell::before { background: linear-gradient(to right, transparent, var(--ap-ai-row)); }
-  #board tr.kid.ai-run td.band i { background: var(--ap-ai); }
+  #board tr.ai-run > td { background: transparent; }
+  #board tr.ai-run:hover > td { background: var(--ap-tint-1); }
+  #board tr.ai-run > td.mcell { background: var(--ap-ai-row); }
+  #board tr.ai-run:hover > td.mcell { background: linear-gradient(var(--ap-tint-1), var(--ap-tint-1)) var(--ap-ai-row); }
+  #board tr.ai-run > td.mcell::before { background: linear-gradient(to right, transparent, var(--ap-ai-row)); }
+  #board tr.ai-run td.band i { background: var(--ap-ai); }
   @keyframes aiSweep { from { background-position: -60% 0; } to { background-position: 160% 0; } }
-  @media (prefers-reduced-motion: reduce) { #board tr.kid.ai-run { animation: none; background-image: none; } }
+  @media (prefers-reduced-motion: reduce) { #board tr.ai-run { animation: none; background-image: none; } }
   /* とても狭いとき（欄が約 440px 未満）は、「いま」を題名の下の小さな 2 行目に回す（行の高さ 30px → 44px） */
   @container (max-width: 440px) {
     #board th.now, #board td.now { display: none; }
@@ -2017,7 +2018,7 @@ function epicRow(r, now) {
   const links = g.solo ? '' : boardLinks(Object.assign({ issue: g.epic, url: g.url }, e || {}));
   const prog = g.total && !g.solo;
   const now2 = nowHtml(r.sem, n);
-  return '<tr class="epic"' + (e ? ' data-issue="' + e.issue + '"' : '') + ' data-testid="board-epic" data-key="' + esc(g.key) + '">'
+  return '<tr class="epic' + (r.aiRun ? ' ai-run' : '') + '"' + (e ? ' data-issue="' + e.issue + '"' : '') + ' data-testid="board-epic" data-key="' + esc(g.key) + '">'
     + bandCell(pi && pi.priority, pi && pi.tip)
     + '<td><button type="button" class="exp" data-act="exp" data-key="' + esc(g.key) + '" aria-expanded="' + r.open + '" aria-label="sub-issue を開く">▶</button></td>'
     + '<td class="links">' + links + '</td>'
