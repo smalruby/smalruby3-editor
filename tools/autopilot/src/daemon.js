@@ -1583,7 +1583,8 @@ async function dispatchInScope(item, cfg, state, log) {
                     cwd, baseBranch, follow, pr, cfg, state, log, setAi: (v) => mark('AI Status', v),
                 });
                 if (!resolved.ok) {
-                    record('base-follow-conflict', `${follow.baseRef}: ${resolved.reason}`);
+                    // 人間が止めたときは、ほかの止めた run と同じく stopped で残す（#3506）
+                    record(resolved.stopped ? 'stopped' : 'base-follow-conflict', `${follow.baseRef}: ${resolved.reason}`);
                     const body = follow.files && follow.files.length
                         ? resolveConflictFailureBody(follow.baseRef, follow.files, sanitizeForSurface(resolved.reason))
                         : baseFollowConflictBody(meta.skill, item.issue, follow.baseRef, sanitizeForSurface(follow.detail || ''));
@@ -1751,14 +1752,20 @@ async function dispatchInScope(item, cfg, state, log) {
 
 /**
  * 着手時の base 追従がコンフリクトしたとき、本来のフェーズの前に resolve-conflict の worker を
- * 走らせる（#1348）。実行中の表示（モニタの phase と AI Status）を解消中に切り替える。
- * @returns {Promise<{ok: boolean, summary?: string, reason?: string}>}
+ * 走らせる（#1348）。実行中の表示（モニタの phase・セッション・AI Status）を解消中に切り替える。
+ * @returns {Promise<{ok: boolean, summary?: string, reason?: string, stopped?: boolean}>}
  */
 async function resolveInline(item, p) {
     const { cwd, baseBranch, follow, pr, cfg, state, log, setAi } = p;
     const running = state.running.get(item.issue);
     const prevPhase = running && running.phase;
-    if (running) running.phase = 'resolve-conflict';
+    const prevSession = running && running.session;
+    // 解消中は phase とセッションの名前も resolve-conflict のものにする。POST /stop が実際の worker の
+    // セッションを消し、モニターの画面も解消中の worker を映すように（#3506）
+    if (running) {
+        running.phase = 'resolve-conflict';
+        running.session = `autopilot-resolve-conflict-${item.issue}`;
+    }
     await setAi(PHASE_BY_COMMAND['resolve-conflict'].aiStatus);
     patchBoardCache(state, item.issue, [{ field: 'AI Status', value: PHASE_BY_COMMAND['resolve-conflict'].aiStatus }]);
     try {
@@ -1768,6 +1775,7 @@ async function resolveInline(item, p) {
         });
     } finally {
         if (running && prevPhase) running.phase = prevPhase;
+        if (running && prevSession) running.session = prevSession;
         forgetConflictStop(state, item.issue);
     }
 }

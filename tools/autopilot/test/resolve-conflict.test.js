@@ -266,14 +266,23 @@ test('resolveInline: 着手時のコンフリクトは解消中だけ phase と 
     const state = { running: new Map([[3, { phase: 'address-review', session: 's', since: 0 }]]), board: null };
     const ai = [];
     let seenPhase = null;
+    let seenSession = null;
     const r = await resolveInline({ issue: 3 }, {
         cwd: '/w', baseBranch: 'develop', follow: { baseRef: 'origin/develop', files: ['x'] }, pr: 30,
         cfg: {}, state, log: () => {}, setAi: async (v) => ai.push(v),
-        runConflictResolver: async (q) => { seenPhase = state.running.get(3).phase; assert.equal(q.pr, 30); return { ok: true, summary: 's' }; },
+        runConflictResolver: async (q) => {
+            seenPhase = state.running.get(3).phase;
+            seenSession = state.running.get(3).session;
+            assert.equal(q.pr, 30);
+            return { ok: true, summary: 's' };
+        },
     });
     assert.equal(r.ok, true);
     assert.equal(seenPhase, 'resolve-conflict');
+    // POST /stop が消すのは解消中の worker のセッション（#3506）
+    assert.equal(seenSession, 'autopilot-resolve-conflict-3');
     assert.equal(state.running.get(3).phase, 'address-review');
+    assert.equal(state.running.get(3).session, 's');
     assert.deepEqual(ai, ['Resolving Conflicts']);
 });
 
