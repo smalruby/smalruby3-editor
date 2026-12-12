@@ -25,7 +25,7 @@ const PACKAGE_RE = /^(packages\/[^/]+|infra\/[^/]+|tools\/autopilot)\//;
 const HOSTING_TEST_RE = /^scripts\/(hosting\/|precompress-assets)/;
 // コミットのフック（.githooks/）とコミットメッセージの検査（#3073）。ルートの package.json（upstream の
 // ファイル）の scripts を変えずに済むよう、ここから node --test を直接呼ぶ
-const GIT_HOOKS_TEST_RE = /^(\.githooks\/|\.husky\/|commitlint\.config\.js$|scripts\/(check-commit-msg|githooks)[.-])/;
+const GIT_HOOKS_TEST_RE = /^(\.githooks\/|\.husky\/|commitlint\.config\.m?js$|scripts\/(check-commit-msg|githooks)[.-])/;
 const GIT_HOOKS_TESTS = ['scripts/check-commit-msg.test.mjs', 'scripts/githooks.test.mjs'];
 
 /**

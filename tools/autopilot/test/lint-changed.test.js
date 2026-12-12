@@ -152,6 +152,7 @@ test('rootCommands: コミットのフックまわりを変えたときだけ、
         '.githooks/pre-commit',
         '.husky/pre-commit',
         'commitlint.config.js',
+        'commitlint.config.mjs',
         'scripts/check-commit-msg.mjs',
         'scripts/check-commit-msg.test.mjs',
         'scripts/githooks.test.mjs',

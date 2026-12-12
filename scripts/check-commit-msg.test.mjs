@@ -142,6 +142,17 @@ test('ignores from commitlint.config.js', () => {
     assert.ok(!isIgnoredMessage('feat: Bump\n\nSigned-off-by: dependabot[bot] <x@y>'));
 });
 
+test('commitlint.config.mjs (read by CI) is commitlint.config.js', async () => {
+    // wagoid/commitlint-github-action reads only ./commitlint.config.mjs
+    const mjs = (await import('../commitlint.config.mjs')).default;
+    const js = createRequire(import.meta.url)('../commitlint.config.js');
+    assert.equal(mjs, js);
+    assert.deepEqual(mjs.extends, ['@commitlint/config-conventional']);
+    const dependabot = `ci(deps): bump actions/x from 1 to 2\n\n${'a'.repeat(200)}\n\nSigned-off-by: dependabot[bot] <x@y>`;
+    assert.ok(mjs.ignores.some((f) => f(dependabot)));
+    assert.ok(mjs.ignores.some((f) => f('chore(release): v1.2.3')));
+});
+
 test('default ignores of commitlint', () => {
     for (const msg of [
         "Merge branch 'develop' into topic/x",
