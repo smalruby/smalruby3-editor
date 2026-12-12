@@ -42,7 +42,13 @@ test('どのプロンプトも PR を `Closes #$AUTOPILOT_ISSUE in:body` で引�
 test('daemon は PR ブランチのフェーズの worker に AUTOPILOT_PR を渡す（#3491）', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'daemon.js'), 'utf8');
     // 通常のフェーズの env（AUTOPILOT_STATUS を持つもの）に AUTOPILOT_PR がある
-    const m = src.match(/const env = \{\n(?:[^}]*\n)*?\s*AUTOPILOT_STATUS:[\s\S]*?\n\s*\};/);
-    assert.ok(m, '通常のフェーズの env が見つからない');
-    assert.match(m[0], /AUTOPILOT_PR: pr \? String\(pr\) : ''/);
+    // 正規表現の入れ子の繰り返しは指数的なバックトラックになる（CodeQL）ので、文字列の検索で切り出す
+    const blocks = [];
+    for (let at = src.indexOf('const env = {'); at !== -1; at = src.indexOf('const env = {', at + 1)) {
+        const end = src.indexOf('};', at);
+        if (end !== -1) blocks.push(src.slice(at, end));
+    }
+    const env = blocks.find((block) => block.includes('AUTOPILOT_STATUS:'));
+    assert.ok(env, '通常のフェーズの env が見つからない');
+    assert.ok(env.includes("AUTOPILOT_PR: pr ? String(pr) : ''"), env);
 });
