@@ -43,6 +43,11 @@ import {
   type LessonProgress,
 } from './lesson-lib';
 import {
+  StandardSourceInputError,
+  standardSourceOf,
+  validateStandardSource,
+} from './standard-source-lib';
+import {
   hasUnreturnedSubmission,
   isSeatOccupied,
   unreturnedCountOf,
@@ -50,6 +55,18 @@ import {
   unreturnedDeltaOnSubmit,
   unreturnedDeltaOnUpdate,
 } from './unreturned-count-lib';
+import {
+  SUBMISSION_STATUS_UPLOADING,
+  isCommittedSubmission,
+  latestCommittedSubmission,
+} from './submission-lib';
+import {
+  classAssignmentStatus,
+  isValidClassSeatId,
+  latestPresenceBySeat,
+  resolveTodayAssignmentId,
+  sortClassAssignments,
+} from './class-assignments-lib';
 
 // --- Configuration ---
 
@@ -85,9 +102,9 @@ const MAX_NICKNAME_LENGTH = 20;
 // 6-digit alphanumeric, excluding confusing chars (I, O, 0, 1)
 const JOIN_CODE_CHARS = 'abcdefghjklmnpqrstuvwxyz23456789';
 const JOIN_CODE_LENGTH = 6;
-// Classroom TTL from environment (default 90 days — covers a school term so
+// Classroom TTL from environment (default 365 days — covers a whole school year so
 // term-end batch evaluation can still read every submission)
-const CLASSROOM_TTL_DAYS = parseInt(process.env.CLASSROOM_TTL_DAYS || '90', 10);
+const CLASSROOM_TTL_DAYS = parseInt(process.env.CLASSROOM_TTL_DAYS || '365', 10);
 const CLASSROOM_TTL_SECONDS = CLASSROOM_TTL_DAYS * 24 * 60 * 60;
 // Session and membership TTL matches classroom TTL
 const SESSION_TTL_SECONDS = CLASSROOM_TTL_SECONDS;
@@ -845,6 +862,8 @@ async function handleCreateClassroom(identity: TeacherIdentity, body: Record<str
   }
   const sortDate = body.sortDate !== undefined ? validateSortDate(body.sortDate) : undefined;
   const meshGroupLimit = validateMeshGroupLimit(body.meshGroupLimit) ?? DEFAULT_MESH_GROUP_LIMIT;
+  // 作るもとにした標準課題 (#3035)。任意: 送られなければ（null も）保存しない。
+  const standardSource = validateStandardSource(body.standardSource) ?? null;
 
   // Auto-number duplicate assignment names within the same class. Inside a
   // class (組) the siblings are enumerated by groupId so a co-teacher's
@@ -910,6 +929,7 @@ async function handleCreateClassroom(identity: TeacherIdentity, body: Record<str
       topic,
       sortDate: sortDate || now,
       meshGroupLimit,
+      ...(standardSource ? { standardSource } : {}),
       // 返却していない提出の数 (#1972)。新しい課題は 0 から数える。
       unreturnedCount: 0,
       status: 'active',
@@ -921,7 +941,7 @@ async function handleCreateClassroom(identity: TeacherIdentity, body: Record<str
 
   return {
     statusCode: 201,
-    body: JSON.stringify({ classroomId, className, assignmentName, joinCode, studentCount, googleClassroomCourseId: googleClassroomCourseId || null, groupId: groupId || null, topic: topic || null, sortDate: sortDate || now, meshGroupLimit, status: 'active', createdAt: now, expiresAt }),
+    body: JSON.stringify({ classroomId, className, assignmentName, joinCode, studentCount, googleClassroomCourseId: googleClassroomCourseId || null, groupId: groupId || null, topic: topic || null, sortDate: sortDate || now, meshGroupLimit, standardSource, status: 'active', createdAt: now, expiresAt }),
   };
 }
 
@@ -1176,6 +1196,8 @@ function mapClassroomSummary(item: Record<string, unknown>, identity: TeacherIde
     hasAssignment: hasAssignmentContent(item),
     hasLesson: lessonSettingOf(item) !== null,
     meshGroupLimit: meshGroupLimitOf(item),
+    // 作るもとにした標準課題 (#3035)。先生の画面が先生用の資料と新しい版の知らせに使う。
+    standardSource: standardSourceOf(item),
     // 共有推奨 (#1106): 書き込みは admin スタックのみ。boolean へ投影する
     // （recommendedForSharingBy = admin email は内部情報）。
     recommendedForSharing: !!item.recommendedForSharingAt,
@@ -1221,6 +1243,23 @@ async function adjustUnreturnedCount(classroomId: string, delta: number): Promis
     if ((err as { name?: string })?.name === 'ConditionalCheckFailedException') return;
     console.error('unreturnedCount update failed (ignored):', err);
   }
+}
+
+/**
+ * 1 つの席の提出を全部読む（GSI。ふつうは 0〜2 件）。新しい GUI の提出は、確定するまで
+ * `uploading` の行と前の提出が並ぶので（#2854）、`Limit: 1` で読まない（GSI の同じキーの
+ * 並びは決まっていない）。確定した提出だけが要るときは `latestCommittedSubmission` で選ぶ。
+ * @param classroomId - 課題
+ * @param memberId - 席
+ * @returns その席の提出
+ */
+async function querySeatSubmissions(classroomId: string, memberId: string): Promise<Record<string, unknown>[]> {
+  return queryAll({
+    TableName: SUBMISSIONS_TABLE,
+    IndexName: 'classroomId-memberId-index',
+    KeyConditionExpression: 'classroomId = :cid AND memberId = :mid',
+    ExpressionAttributeValues: { ':cid': classroomId, ':mid': memberId },
+  });
 }
 
 /**
@@ -1353,6 +1392,7 @@ async function handleGetClassroom(identity: TeacherIdentity, classroomId: string
       hasAssignment: hasAssignmentContent(result.Item),
       hasLesson: lessonSettingOf(result.Item) !== null,
       meshGroupLimit: meshGroupLimitOf(result.Item),
+      standardSource: standardSourceOf(result.Item),
       recommendedForSharing: !!result.Item.recommendedForSharingAt,
       archivedAt: archivedAtOf(result.Item),
       role: result.Item.teacherSub === identity.sub ? 'owner' : 'co-teacher',
@@ -1619,6 +1659,13 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
 
   const sessionToken = generateSessionToken();
   const now = new Date().toISOString();
+  // Class seat mark (#2987): only for assignments in a class. The GUI sends
+  // back the one it kept for this class when rejoining with the same seat
+  // number; a malformed value is ignored. It never lets a join take an
+  // occupied seat — the condition below is unchanged.
+  const classSeatId = classroom.groupId && owningGroup
+    ? (isValidClassSeatId(body.classSeatId) ? body.classSeatId.toLowerCase() : crypto.randomUUID())
+    : undefined;
 
   // Atomic put with condition to prevent race condition on seat assignment.
   // We allow overwriting a row that the teacher previously kicked (kicked=true)
@@ -1639,6 +1686,7 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
         joinedAt: now,
         lastActiveAt: now,
         ttl: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
+        ...(classSeatId ? { classSeatId } : {}),
       },
       ConditionExpression: 'attribute_not_exists(memberId) OR kicked = :kicked',
       ExpressionAttributeValues: { ':kicked': true },
@@ -1654,65 +1702,89 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
   // become occupied: a submission already on it counts again (#1972).
   await adjustUnreturnedCountOnOccupancy(classroom.classroomId as string, memberId, false, true);
 
-  // Personalized recap: when the lesson belongs to a group (組), surface the
-  // returned teacher comment this seat received in the most recent prior
-  // lesson of the same group. Best-effort — joining must never fail on this.
-  // Enumerated by groupId, not by the class owner's teacherSub: a prior lesson
-  // in the same class may have been created by a class co-teacher (#1138), and
-  // that row carries their own teacherSub (#1145).
-  let previousComment: Record<string, unknown> | null = null;
-  if (classroom.groupId) {
-    try {
-      const siblings = await listAssignmentsInGroups([classroom.groupId as string]);
-      const prior = selectPriorClassrooms(
-        siblings,
-        classroom.groupId as string,
-        classroom.classroomId as string,
-      );
-      for (const priorClassroom of prior) {
-        const subResult = await docClient.send(new QueryCommand({
-          TableName: SUBMISSIONS_TABLE,
-          IndexName: 'classroomId-memberId-index',
-          KeyConditionExpression: 'classroomId = :cid AND memberId = :mid',
-          ExpressionAttributeValues: {
-            ':cid': priorClassroom.classroomId,
-            ':mid': memberId,
-          },
-          Limit: 1,
-        }));
-        const sub = subResult.Items?.[0];
-        if (sub && sub.status === 'returned' && sub.teacherComment) {
-          previousComment = {
-            assignmentName: priorClassroom.assignmentName || null,
-            teacherComment: sub.teacherComment,
-            submittedAt: sub.submittedAt || null,
-          };
-          break;
-        }
-      }
-    } catch (err) {
-      console.error('previousComment lookup failed (ignored):', err);
-    }
-  }
-
   return {
     statusCode: 200,
-    body: JSON.stringify({
-      sessionToken,
-      classroomId: classroom.classroomId,
-      // Students see the class name + school year (e.g. 技術 2026年度) —
-      // the owning class is authoritative so renames follow; pre-v2
-      // assignments fall back to their own snapshot with no year.
-      className: (owningGroup && owningGroup.name) || classroom.className,
-      classYear: owningGroup && typeof owningGroup.year === 'number' ? owningGroup.year : null,
-      assignmentName: classroom.assignmentName || null,
-      seatNumber,
-      memberId,
-      hasAssignment: hasAssignmentContent(classroom),
-      meshGroupLimit: meshGroupLimitOf(classroom),
-      ...studentAiSettingsOf(owningGroup),
-      previousComment,
-    }),
+    body: JSON.stringify(await buildJoinedResponse(classroom, owningGroup, {
+      sessionToken, seatNumber, memberId, classSeatId: classSeatId || null,
+    })),
+  };
+}
+
+/**
+ * Personalized recap: when the lesson belongs to a group (組), surface the
+ * returned teacher comment this seat received in the most recent prior
+ * lesson of the same group. Best-effort — joining must never fail on this.
+ * Enumerated by groupId, not by the class owner's teacherSub: a prior lesson
+ * in the same class may have been created by a class co-teacher (#1138), and
+ * that row carries their own teacherSub (#1145).
+ * @param classroom - the assignment the student just sat down in
+ * @param memberId - the seat
+ * @returns the recap, or null
+ */
+async function findPreviousComment(
+  classroom: Record<string, unknown>, memberId: string,
+): Promise<Record<string, unknown> | null> {
+  if (!classroom.groupId) return null;
+  try {
+    const siblings = await listAssignmentsInGroups([classroom.groupId as string]);
+    const prior = selectPriorClassrooms(
+      siblings,
+      classroom.groupId as string,
+      classroom.classroomId as string,
+    );
+    for (const priorClassroom of prior) {
+      const sub = latestCommittedSubmission(
+        await querySeatSubmissions(priorClassroom.classroomId as string, memberId),
+      );
+      if (sub && sub.status === 'returned' && sub.teacherComment) {
+        return {
+          assignmentName: priorClassroom.assignmentName || null,
+          teacherComment: sub.teacherComment,
+          submittedAt: sub.submittedAt || null,
+        };
+      }
+    }
+  } catch (err) {
+    console.error('previousComment lookup failed (ignored):', err);
+  }
+  return null;
+}
+
+/**
+ * The body of a successful join, shared by `POST /classrooms/join` and
+ * `POST /classrooms/{id}/switch` (#2987) so the GUI handles both the same way.
+ * @param classroom - the assignment joined
+ * @param owningGroup - its class, or undefined (pre-v2)
+ * @param seat - the new session and seat
+ * @param seat.sessionToken - the new session token
+ * @param seat.seatNumber - the seat number
+ * @param seat.memberId - the seat's memberId
+ * @param seat.classSeatId - the class seat mark, or null outside a class
+ * @returns the response body
+ */
+async function buildJoinedResponse(
+  classroom: Record<string, unknown>,
+  owningGroup: Record<string, unknown> | undefined,
+  seat: { sessionToken: string; seatNumber: number; memberId: string; classSeatId: string | null },
+): Promise<Record<string, unknown>> {
+  const previousComment = await findPreviousComment(classroom, seat.memberId);
+  return {
+    sessionToken: seat.sessionToken,
+    classroomId: classroom.classroomId,
+    // Students see the class name + school year (e.g. 技術 2026年度) —
+    // the owning class is authoritative so renames follow; pre-v2
+    // assignments fall back to their own snapshot with no year.
+    className: (owningGroup && owningGroup.name) || classroom.className,
+    classYear: owningGroup && typeof owningGroup.year === 'number' ? owningGroup.year : null,
+    assignmentName: classroom.assignmentName || null,
+    seatNumber: seat.seatNumber,
+    memberId: seat.memberId,
+    hasAssignment: hasAssignmentContent(classroom),
+    meshGroupLimit: meshGroupLimitOf(classroom),
+    ...studentAiSettingsOf(owningGroup),
+    previousComment,
+    // Links this student's rows across the class's assignments (#2987).
+    classSeatId: seat.classSeatId,
   };
 }
 
@@ -1793,6 +1865,8 @@ async function handleListMembers(identity: TeacherIdentity, classroomId: string)
   // Build submission map: memberId → latest submission
   const submissionMap = new Map<string, { submittedAt: string; status: string }>();
   for (const sub of (submissionsResult.Items || [])) {
+    // Not yet uploaded (#2854): the seat still shows its previous submission.
+    if (!isCommittedSubmission(sub)) continue;
     const existing = submissionMap.get(sub.memberId as string);
     if (!existing || (sub.submittedAt as string) > existing.submittedAt) {
       submissionMap.set(sub.memberId as string, {
@@ -2449,42 +2523,18 @@ async function handleCreateSubmission(
     throw new NotFoundError('This classroom is no longer active');
   }
 
-  // Single-submission model: find and clean up previous submission
-  const prevResult = await docClient.send(new QueryCommand({
-    TableName: SUBMISSIONS_TABLE,
-    IndexName: 'classroomId-memberId-index',
-    KeyConditionExpression: 'classroomId = :cid AND memberId = :mid',
-    ExpressionAttributeValues: { ':cid': classroomId, ':mid': memberId },
-    Limit: 1,
-  }));
+  // Single-submission model. A new GUI that confirms after uploading (#2854)
+  // keeps the previous submission until /complete, so a failed upload never
+  // leaves the seat with a "submitted" row whose project.sb3 is missing; only
+  // unconfirmed `uploading` leftovers go now. An older GUI (no `confirm`)
+  // replaces every row of the seat right away, as before.
+  const confirm = body.confirm === true;
+  const seatSubmissions = await querySeatSubmissions(classroomId, memberId);
   // A teacher's "hide from classmates" survives a resubmission (#1239): the
   // student must not be able to lift it by submitting again.
-  let hiddenFromPeers = false;
-  let deletedPrevious: Record<string, unknown> | null = null;
-  if (prevResult.Items && prevResult.Items.length > 0) {
-    const prev = prevResult.Items[0];
-    const prevId = prev.submissionId as string;
-    hiddenFromPeers = prev.hiddenFromPeers === true;
-    const prevScreenshots = (prev.screenshotCount as number) || 0;
-    // Delete old S3 objects (best-effort)
-    const deleteKeys = [
-      `${classroomId}/${prevId}/project.sb3`,
-      `${classroomId}/${prevId}/thumbnail.png`,
-      ...Array.from({ length: prevScreenshots }, (_, i) => `${classroomId}/${prevId}/screenshot-${i}.png`),
-    ];
-    await Promise.allSettled(
-      deleteKeys.map(key => s3Client.send(new DeleteObjectCommand({ Bucket: SUBMISSIONS_BUCKET, Key: key }))),
-    );
-    // Delete old DynamoDB record. ALL_OLD tells whether this request really
-    // removed it and what its status was, for unreturnedCount (#1972) — the
-    // GSI read above is eventually consistent and may predate a return.
-    const deleted = await docClient.send(new DeleteCommand({
-      TableName: SUBMISSIONS_TABLE,
-      Key: { classroomId, submissionId: prevId },
-      ReturnValues: 'ALL_OLD',
-    }));
-    deletedPrevious = (deleted?.Attributes as Record<string, unknown> | undefined) || null;
-  }
+  const hiddenFromPeers = latestCommittedSubmission(seatSubmissions)?.hiddenFromPeers === true;
+  const replaced = seatSubmissions.filter(item => !confirm || !isCommittedSubmission(item));
+  const deletedPrevious = await deleteSubmissions(classroomId, replaced, confirm);
 
   const submissionId = crypto.randomUUID();
   const now = new Date().toISOString();
@@ -2541,7 +2591,7 @@ async function handleCreateSubmission(
       screenshotCount,
       ...(screenshotLabels ? { screenshotLabels } : {}),
       ...(hiddenFromPeers ? { hiddenFromPeers } : {}),
-      status: 'submitted',
+      status: confirm ? SUBMISSION_STATUS_UPLOADING : 'submitted',
       submittedAt: now,
       updatedAt: now,
       ttl: Math.floor(Date.now() / 1000) + SUBMISSION_TTL_SECONDS,
@@ -2550,7 +2600,10 @@ async function handleCreateSubmission(
 
   // The submitter holds a live session, so the seat is occupied: the new
   // submission counts, minus the replaced one if it was still unreturned.
-  await adjustUnreturnedCount(classroomId, unreturnedDeltaOnSubmit(deletedPrevious));
+  // A confirmed submission counts only once /complete makes it `submitted`.
+  if (!confirm) {
+    await adjustUnreturnedCount(classroomId, unreturnedDeltaOnSubmit(deletedPrevious));
+  }
 
   return {
     statusCode: 201,
@@ -2561,8 +2614,158 @@ async function handleCreateSubmission(
       screenshotUploadUrls,
       projectName,
       submittedAt: now,
+      ...(confirm ? { status: SUBMISSION_STATUS_UPLOADING } : {}),
     }),
   };
+}
+
+/**
+ * Delete submissions of one seat: the row first, then its S3 objects
+ * (best-effort), so a failure in between never leaves a row whose files are gone.
+ * @param classroomId - assignment
+ * @param items - rows to delete
+ * @param onlyUploading - delete a row only while it is still `uploading` (its
+ *   files too). The rows come from an eventually consistent GSI read, so one
+ *   that looks `uploading` may have been confirmed meanwhile (#2854).
+ * @returns the newest committed row this request really removed (ALL_OLD), for
+ *   unreturnedCount (#1972) — the GSI read is eventually consistent and may
+ *   predate a return — or null when none was removed
+ */
+async function deleteSubmissions(
+  classroomId: string, items: Record<string, unknown>[], onlyUploading = false,
+): Promise<Record<string, unknown> | null> {
+  const removed: Record<string, unknown>[] = [];
+  for (const item of items) {
+    const prevId = item.submissionId as string;
+    let old: Record<string, unknown> | undefined;
+    try {
+      const deleted = await docClient.send(new DeleteCommand({
+        TableName: SUBMISSIONS_TABLE,
+        Key: { classroomId, submissionId: prevId },
+        ...(onlyUploading ? {
+          ConditionExpression: '#st = :uploading',
+          ExpressionAttributeNames: { '#st': 'status' },
+          ExpressionAttributeValues: { ':uploading': SUBMISSION_STATUS_UPLOADING },
+        } : {}),
+        ReturnValues: 'ALL_OLD',
+      }));
+      old = deleted?.Attributes as Record<string, unknown> | undefined;
+    } catch (err) {
+      if (!onlyUploading || (err as { name?: string })?.name !== 'ConditionalCheckFailedException') throw err;
+      continue;
+    }
+    if (old) removed.push(old);
+    const prevScreenshots = ((old || item).screenshotCount as number) || 0;
+    const deleteKeys = [
+      `${classroomId}/${prevId}/project.sb3`,
+      `${classroomId}/${prevId}/thumbnail.png`,
+      ...Array.from({ length: prevScreenshots }, (_, i) => `${classroomId}/${prevId}/screenshot-${i}.png`),
+    ];
+    await Promise.allSettled(
+      deleteKeys.map(key => s3Client.send(new DeleteObjectCommand({ Bucket: SUBMISSIONS_BUCKET, Key: key }))),
+    );
+  }
+  return latestCommittedSubmission(removed);
+}
+
+/** True when S3 reports the object as missing (HeadObject has no body, so only the status tells). */
+function isS3NotFound(err: unknown): boolean {
+  const e = err as { name?: string; $metadata?: { httpStatusCode?: number } };
+  return e?.name === 'NotFound' || e?.name === 'NoSuchKey' || e?.$metadata?.httpStatusCode === 404;
+}
+
+/**
+ * Confirm a submission once its project.sb3 is in S3 (#2854). Only then does
+ * it become `submitted` (submittedAt = now), the seat's earlier submissions
+ * (and unconfirmed `uploading` rows created before this one) are deleted, and
+ * unreturnedCount moves by the same rule as an unconfirmed create. Confirming
+ * an already confirmed submission returns it unchanged. The caller has
+ * matched the session to `classroomId`.
+ */
+async function handleCompleteSubmission(
+  classroomId: string, memberId: string, submissionId: string,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const classroomResult = await docClient.send(new GetCommand({
+    TableName: CLASSROOMS_TABLE,
+    Key: { classroomId },
+  }));
+  if (!classroomResult.Item || classroomResult.Item.status !== 'active') {
+    throw new NotFoundError('This classroom is no longer active');
+  }
+
+  const found = await docClient.send(new GetCommand({
+    TableName: SUBMISSIONS_TABLE,
+    Key: { classroomId, submissionId },
+  }));
+  const row = found.Item as Record<string, unknown> | undefined;
+  // Another seat's submission is hidden behind the same 404 as a missing one.
+  if (!row || row.memberId !== memberId) {
+    throw new NotFoundError('Submission not found');
+  }
+  const completed = (item: Record<string, unknown>): APIGatewayProxyStructuredResultV2 => ({
+    statusCode: 200,
+    body: JSON.stringify({
+      submissionId,
+      projectName: item.projectName,
+      status: item.status,
+      submittedAt: item.submittedAt,
+    }),
+  });
+  if (isCommittedSubmission(row)) return completed(row);
+
+  try {
+    await s3Client.send(new HeadObjectCommand({
+      Bucket: SUBMISSIONS_BUCKET,
+      Key: `${classroomId}/${submissionId}/project.sb3`,
+    }));
+  } catch (err) {
+    if (isS3NotFound(err)) throw new ConflictError('The project file has not been uploaded');
+    throw err;
+  }
+
+  const createdAt = String(row.submittedAt || '');
+  const seatSubmissions = await querySeatSubmissions(classroomId, memberId);
+  const earlier = seatSubmissions.filter(item =>
+    item.submissionId !== submissionId
+    && (isCommittedSubmission(item) || String(item.submittedAt || '') < createdAt));
+  // The teacher may have hidden the previous submission while this one was
+  // uploading; the hide must survive the replacement (#1239).
+  const hiddenFromPeers = row.hiddenFromPeers === true
+    || latestCommittedSubmission(earlier)?.hiddenFromPeers === true;
+
+  const now = new Date().toISOString();
+  let updated: Record<string, unknown>;
+  try {
+    const result = await docClient.send(new UpdateCommand({
+      TableName: SUBMISSIONS_TABLE,
+      Key: { classroomId, submissionId },
+      UpdateExpression: `SET #st = :st, submittedAt = :sa, updatedAt = :ua${hiddenFromPeers ? ', hiddenFromPeers = :hp' : ''}`,
+      // Only the request that moves it out of `uploading` deletes the
+      // previous submission and counts it (a double click must not count twice).
+      ConditionExpression: '#st = :uploading',
+      ExpressionAttributeNames: { '#st': 'status' },
+      ExpressionAttributeValues: {
+        ':st': 'submitted', ':sa': now, ':ua': now, ':uploading': SUBMISSION_STATUS_UPLOADING,
+        ...(hiddenFromPeers ? { ':hp': true } : {}),
+      },
+      ReturnValues: 'ALL_NEW',
+    }));
+    updated = (result?.Attributes as Record<string, unknown> | undefined) || { ...row, status: 'submitted', submittedAt: now };
+  } catch (err) {
+    if ((err as { name?: string })?.name !== 'ConditionalCheckFailedException') throw err;
+    // Confirmed by a concurrent request, or replaced by a newer submission.
+    const again = await docClient.send(new GetCommand({
+      TableName: SUBMISSIONS_TABLE,
+      Key: { classroomId, submissionId },
+    }));
+    if (again.Item && isCommittedSubmission(again.Item)) return completed(again.Item);
+    throw new NotFoundError('Submission not found');
+  }
+
+  const deletedPrevious = await deleteSubmissions(classroomId, earlier);
+  await adjustUnreturnedCount(classroomId, unreturnedDeltaOnSubmit(deletedPrevious));
+
+  return completed(updated);
 }
 
 /** True when a TTL'd row is past its expiry (DynamoDB deletes expired rows lazily). */
@@ -2577,14 +2780,7 @@ function isTtlExpired(item: Record<string, unknown>, nowSec: number): boolean {
 async function findContinuableSubmission(
   classroomId: string, memberId: string, nowSec: number,
 ): Promise<Record<string, unknown> | null> {
-  const result = await docClient.send(new QueryCommand({
-    TableName: SUBMISSIONS_TABLE,
-    IndexName: 'classroomId-memberId-index',
-    KeyConditionExpression: 'classroomId = :cid AND memberId = :mid',
-    ExpressionAttributeValues: { ':cid': classroomId, ':mid': memberId },
-    Limit: 1,
-  }));
-  const sub = result.Items?.[0];
+  const sub = latestCommittedSubmission(await querySeatSubmissions(classroomId, memberId));
   if (!sub || !sub.s3Key || isTtlExpired(sub, nowSec)) return null;
   return sub;
 }
@@ -2714,7 +2910,7 @@ async function handleListPeerSubmissions(
     KeyConditionExpression: 'classroomId = :cid',
     ExpressionAttributeValues: { ':cid': classroomId },
   });
-  const live = items.filter(item => !isTtlExpired(item, nowSec));
+  const live = items.filter(item => isCommittedSubmission(item) && !isTtlExpired(item, nowSec));
   if (peerView === 'afterSubmit' && !live.some(item => item.memberId === memberId)) {
     throw new PeerViewForbiddenError('not-submitted');
   }
@@ -2758,7 +2954,8 @@ async function handleListSubmissions(
   }));
 
   const submissions = await Promise.all(
-    (result.Items || []).map(async item => {
+    // Not yet uploaded (#2854): the teacher keeps seeing the previous submission.
+    (result.Items || []).filter(isCommittedSubmission).map(async item => {
       let thumbnailUrl: string | null = null;
       let projectUrl: string | null = null;
       if (item.thumbnailS3Key) {
@@ -2822,7 +3019,7 @@ async function handleUpdateSubmission(
     TableName: SUBMISSIONS_TABLE,
     Key: { classroomId, submissionId },
   }));
-  if (!submission.Item) {
+  if (!submission.Item || !isCommittedSubmission(submission.Item)) {
     throw new ValidationError('Submission not found');
   }
 
@@ -3293,18 +3490,8 @@ async function handleVerifySession(sessionToken: string): Promise<APIGatewayProx
   // student UI knows whether assignment content exists (panel / starter
   // reload) without an extra round-trip.
   let submission: Record<string, unknown> | null = null;
-  const [subResult, classroomResult] = await Promise.all([
-    docClient.send(new QueryCommand({
-      TableName: SUBMISSIONS_TABLE,
-      IndexName: 'classroomId-memberId-index',
-      KeyConditionExpression: 'classroomId = :cid AND memberId = :mid',
-      ExpressionAttributeValues: {
-        ':cid': session.classroomId,
-        ':mid': session.memberId,
-      },
-      ScanIndexForward: false,
-      Limit: 1,
-    })),
+  const [seatSubmissions, classroomResult] = await Promise.all([
+    querySeatSubmissions(session.classroomId, session.memberId),
     docClient.send(new GetCommand({
       TableName: CLASSROOMS_TABLE,
       Key: { classroomId: session.classroomId },
@@ -3328,14 +3515,15 @@ async function handleVerifySession(sessionToken: string): Promise<APIGatewayProx
     getOwningGroup(classroomResult.Item),
   ]);
 
-  if (subResult.Items && subResult.Items.length > 0) {
-    const item = subResult.Items[0];
+  const item = latestCommittedSubmission(seatSubmissions);
+  if (item) {
     submission = {
       status: item.status,
       submittedAt: item.submittedAt,
       teacherComment: item.teacherComment || null,
     };
   }
+  const todayAssignmentId = await readTodayAssignmentId(owningGroup);
 
   return {
     statusCode: 200,
@@ -3346,7 +3534,356 @@ async function handleVerifySession(sessionToken: string): Promise<APIGatewayProx
       // The teacher may change the limit after the student joined (#1255).
       meshGroupLimit: meshGroupLimitOf(classroomResult.Item),
       ...studentAiSettingsOf(owningGroup),
+      // 先生が決めた「今日の課題」(#2987)。問い合わせの回数は増やさない。
+      todayAssignmentId,
     }),
+  };
+}
+
+/**
+ * クラスの「今日の課題」を、まだそのクラスのアクティブな課題であるときだけ返す（#2987）。
+ * 付随的な表示なので、読めないときは null にする（fail-open）。
+ * @param group - クラス（無ければ undefined）
+ * @returns 有効な todayAssignmentId か null
+ */
+async function readTodayAssignmentId(group: Record<string, unknown> | undefined): Promise<string | null> {
+  const id = group && group.todayAssignmentId;
+  if (typeof id !== 'string' || !id) return null;
+  try {
+    const result = await docClient.send(new GetCommand({
+      TableName: CLASSROOMS_TABLE,
+      Key: { classroomId: id },
+      ProjectionExpression: 'groupId, #st, #ttl',
+      ExpressionAttributeNames: { '#st': 'status', '#ttl': 'ttl' },
+    }));
+    const valid = isLiveAssignment(result.Item, Math.floor(Date.now() / 1000))
+      && result.Item!.groupId === group!.groupId;
+    return valid ? id : null;
+  } catch (err) {
+    console.error('todayAssignmentId lookup failed (ignored):', err);
+    return null;
+  }
+}
+
+// --- クラスの課題を選ぶ (EPIC #2704 / #2987) ---
+// 生徒が 1 つの課題に参加したあと、同じクラス（学級）のほかの課題を一覧から選んで移る。
+// 課題ごとの参加コード・ClassroomMemberships の行・座席・退室依頼・提出の形は変えない。
+// 設計の正は docs/classroom/architecture.md の「クラスの課題を選ぶ」。
+
+/**
+ * 生徒に見せる・移れる課題か。アクティブで、TTL が切れていない（DynamoDB は TTL の切れた行を
+ * すぐには消さないので、消えるまでのあいだも無いものとして扱う。前回の提出物から続けると同じ）。
+ * @param item - 課題
+ * @param nowSec - いまの時刻（秒）
+ * @returns 生きている課題なら true
+ */
+function isLiveAssignment(item: Record<string, unknown> | undefined, nowSec: number): boolean {
+  return !!item && item.status === 'active' && !isTtlExpired(item, nowSec);
+}
+
+/**
+ * セッションの行（`verifySessionToken` は結果整合の GSI を読むので、行がもう別の生徒・kick の
+ * tombstone になっていることがある）が、いまもこのセッションのものか。
+ * @param row - ClassroomMemberships の行
+ * @param sessionToken - 生徒のセッション
+ * @returns このセッションの、kick されていない行なら true
+ */
+function isOwnLiveSeatRow(row: Record<string, unknown> | undefined, sessionToken: string): boolean {
+  return !!row && row.sessionToken === sessionToken && row.kicked !== true;
+}
+
+/** セッションの memberId から席番号を読む（席の形でなければ 401）。 */
+function sessionSeatNumber(memberId: string): number {
+  const n = seatNumberOfMemberId(memberId);
+  if (n < 1) throw new AuthError('Invalid session');
+  return n;
+}
+
+/**
+ * 生徒のセッションと、パスの課題が同じかを確かめ、課題（と、そのクラス）を読む。
+ * @param sessionToken - 生徒のセッション
+ * @param classroomId - パスの課題
+ * @returns セッションと課題
+ */
+async function loadStudentClassContext(sessionToken: string, classroomId: string) {
+  const session = await verifySessionToken(sessionToken);
+  if (session.classroomId !== classroomId) {
+    throw new AuthError('Session does not match this classroom');
+  }
+  const classroomResult = await docClient.send(new GetCommand({
+    TableName: CLASSROOMS_TABLE,
+    Key: { classroomId },
+  }));
+  if (!classroomResult.Item) {
+    throw new NotFoundError('Classroom not found');
+  }
+  return { session, classroom: classroomResult.Item };
+}
+
+/**
+ * 移る先の課題を読む。同じクラスのアクティブな課題でなければ 404。
+ * @param from - 移る前の課題
+ * @param toClassroomId - 移る先の classroomId
+ * @returns 移る先の課題
+ */
+async function loadSwitchTarget(
+  from: Record<string, unknown>, toClassroomId: unknown,
+): Promise<Record<string, unknown>> {
+  if (typeof toClassroomId !== 'string' || !toClassroomId) {
+    throw new ValidationError('toClassroomId is required');
+  }
+  const result = await docClient.send(new GetCommand({
+    TableName: CLASSROOMS_TABLE,
+    Key: { classroomId: toClassroomId },
+  }));
+  const target = result.Item;
+  if (!target || !isLiveAssignment(target, Math.floor(Date.now() / 1000))
+    || typeof from.groupId !== 'string' || !from.groupId
+    || target.groupId !== from.groupId) {
+    throw new NotFoundError('Assignment not found in this class');
+  }
+  return target;
+}
+
+async function handleListClassAssignments(
+  sessionToken: string, classroomId: string,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const { session, classroom } = await loadStudentClassContext(sessionToken, classroomId);
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (!isLiveAssignment(classroom, nowSec)) {
+    throw new NotFoundError('This classroom is no longer active');
+  }
+  const group = await getOwningGroup(classroom);
+  if (!group) {
+    return {
+      statusCode: 200,
+      body: JSON.stringify({
+        groupId: null, className: classroom.className || null, topics: [], todayAssignmentId: null, assignments: [],
+      }),
+    };
+  }
+  const own = await docClient.send(new GetCommand({
+    TableName: MEMBERSHIPS_TABLE,
+    Key: { classroomId, memberId: session.memberId },
+  }));
+  // GSI の遅れで別の生徒の行を読んだときは、その生徒の印を使わない。
+  const classSeatId = isOwnLiveSeatRow(own.Item, sessionToken) && typeof own.Item!.classSeatId === 'string'
+    ? own.Item!.classSeatId
+    : undefined;
+  const topics = Array.isArray(group.topics) ? (group.topics as string[]) : [];
+  const active = (await listAssignmentsInGroups([group.groupId as string]))
+    .filter(item => isLiveAssignment(item, nowSec));
+
+  const rows = await Promise.all(active.map(async (item) => {
+    const id = item.classroomId as string;
+    const [submissions, membership] = await Promise.all([
+      querySeatSubmissions(id, session.memberId),
+      id === classroomId
+        ? Promise.resolve(own.Item)
+        : docClient.send(new GetCommand({
+          TableName: MEMBERSHIPS_TABLE,
+          Key: { classroomId: id, memberId: session.memberId },
+          ProjectionExpression: 'classSeatId, kicked',
+        })).then(r => r.Item),
+    ]);
+    // 自分がいま座っている課題は、classSeatId が無くても（デプロイ前の参加）自分の行。
+    const status = id === classroomId && !latestCommittedSubmission(submissions)
+      ? 'inProgress'
+      : classAssignmentStatus({ submissions, membership, classSeatId });
+    return {
+      classroomId: id,
+      name: item.assignmentName || null,
+      topic: item.topic || null,
+      sortDate: item.sortDate || item.createdAt || null,
+      status,
+    };
+  }));
+
+  return {
+    statusCode: 200,
+    body: JSON.stringify({
+      groupId: group.groupId,
+      className: group.name || classroom.className || null,
+      topics,
+      todayAssignmentId: resolveTodayAssignmentId(group, active.map(item => item.classroomId as string)),
+      assignments: sortClassAssignments(rows, topics),
+    }),
+  };
+}
+
+async function handleSwitchClassroom(
+  sessionToken: string, classroomId: string, body: Record<string, unknown>,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const { session, classroom } = await loadStudentClassContext(sessionToken, classroomId);
+  const target = await loadSwitchTarget(classroom, body.toClassroomId);
+  const owningGroup = await getOwningGroup(target);
+  const seatNumber = validateSeatNumber(sessionSeatNumber(session.memberId), seatCountFor(target, owningGroup));
+  const memberId = session.memberId;
+
+  const own = await docClient.send(new GetCommand({
+    TableName: MEMBERSHIPS_TABLE,
+    Key: { classroomId, memberId },
+  }));
+  // verifySessionToken は結果整合の GSI を読む。席を立った・kick されたあとに別の生徒が座った行を
+  // 自分の行として読むと、その生徒の印とニックネームで移ってしまうので、行のトークンを確かめる。
+  if (!own.Item || !isOwnLiveSeatRow(own.Item, sessionToken)) {
+    throw new AuthError('Invalid or expired session token');
+  }
+  let classSeatId = isValidClassSeatId(own.Item.classSeatId) ? own.Item.classSeatId : undefined;
+  if (!classSeatId) {
+    // デプロイ前に参加した行には印が無い。ここで作って自分の行にも書き、戻ってこられるようにする。
+    classSeatId = crypto.randomUUID();
+    try {
+      await docClient.send(new UpdateCommand({
+        TableName: MEMBERSHIPS_TABLE,
+        Key: { classroomId, memberId },
+        UpdateExpression: 'SET classSeatId = :csid',
+        ConditionExpression: 'sessionToken = :st AND (attribute_not_exists(kicked) OR kicked <> :true)',
+        ExpressionAttributeValues: { ':csid': classSeatId, ':st': sessionToken, ':true': true },
+      }));
+    } catch (err: unknown) {
+      if ((err as { name?: string })?.name === 'ConditionalCheckFailedException') {
+        throw new AuthError('Invalid or expired session token');
+      }
+      throw err;
+    }
+  }
+
+  const targetId = target.classroomId as string;
+  const existing = await docClient.send(new GetCommand({
+    TableName: MEMBERSHIPS_TABLE,
+    Key: { classroomId: targetId, memberId },
+  }));
+  const reuse = existing.Item && existing.Item.kicked !== true && existing.Item.classSeatId === classSeatId;
+  const newToken = generateSessionToken();
+  const now = new Date().toISOString();
+  let old: Record<string, unknown> | undefined;
+  try {
+    const put = await docClient.send(new PutCommand({
+      TableName: MEMBERSHIPS_TABLE,
+      Item: {
+        classroomId: targetId,
+        memberId,
+        displayName: own.Item.displayName,
+        role: 'student',
+        sessionToken: newToken,
+        joinedAt: reuse && typeof existing.Item!.joinedAt === 'string' ? existing.Item!.joinedAt : now,
+        lastActiveAt: now,
+        ttl: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
+        classSeatId,
+      },
+      // join と同じ条件に「同じ印の行（自分の前の行）」を足す。
+      ConditionExpression: 'attribute_not_exists(memberId) OR kicked = :kicked OR classSeatId = :csid',
+      ExpressionAttributeValues: { ':kicked': true, ':csid': classSeatId },
+      ReturnValues: 'ALL_OLD',
+    }));
+    old = put.Attributes;
+  } catch (err: unknown) {
+    if ((err as { name?: string })?.name === 'ConditionalCheckFailedException') {
+      return {
+        statusCode: 409,
+        body: JSON.stringify({ error: `Seat ${seatNumber} is already taken`, reason: 'seat-taken', seatNumber }),
+      };
+    }
+    throw err;
+  }
+  const wasOccupied = !!old && old.kicked !== true;
+  await adjustUnreturnedCountOnOccupancy(targetId, memberId, wasOccupied, true);
+
+  return {
+    statusCode: 200,
+    body: JSON.stringify(await buildJoinedResponse(target, owningGroup, {
+      sessionToken: newToken, seatNumber, memberId, classSeatId,
+    })),
+  };
+}
+
+async function handleCreateSwitchKickRequest(
+  sourceIp: string, sessionToken: string, classroomId: string, body: Record<string, unknown>,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  // POST /classrooms/lookup/kick-request と同じ IP の上限を使う。
+  checkJoinRateLimit(sourceIp);
+  const { session, classroom } = await loadStudentClassContext(sessionToken, classroomId);
+  const target = await loadSwitchTarget(classroom, body.toClassroomId);
+  const reason = validateKickRequestReason(body.reason);
+  const seatNumber = sessionSeatNumber(session.memberId);
+  const targetId = target.classroomId as string;
+  const occupant = await docClient.send(new GetCommand({
+    TableName: MEMBERSHIPS_TABLE,
+    Key: { classroomId: targetId, memberId: session.memberId },
+  }));
+  if (!occupant.Item || occupant.Item.kicked === true) {
+    throw new NotFoundError(`Seat ${seatNumber} is not currently occupied`);
+  }
+  const requestId = crypto.randomUUID();
+  await docClient.send(new PutCommand({
+    TableName: KICK_REQUESTS_TABLE,
+    Item: {
+      classroomId: targetId,
+      requestId,
+      seatNumber,
+      reason: reason || null,
+      sourceIpHash: crypto.createHash('sha256').update(sourceIp).digest('hex').slice(0, 16),
+      createdAt: new Date().toISOString(),
+      ttl: Math.floor(Date.now() / 1000) + KICK_REQUEST_TTL_SECONDS,
+    },
+  }));
+  return {
+    statusCode: 201,
+    body: JSON.stringify({ requestId, classroomId: targetId, seatNumber }),
+  };
+}
+
+async function handleGetSwitchKickRequest(
+  sessionToken: string, classroomId: string, requestId: string, toClassroomId: unknown,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const { session, classroom } = await loadStudentClassContext(sessionToken, classroomId);
+  const target = await loadSwitchTarget(classroom, toClassroomId);
+  const targetId = target.classroomId as string;
+  const [seat, request] = await Promise.all([
+    docClient.send(new GetCommand({
+      TableName: MEMBERSHIPS_TABLE,
+      Key: { classroomId: targetId, memberId: session.memberId },
+      ProjectionExpression: 'kicked',
+    })),
+    docClient.send(new GetCommand({
+      TableName: KICK_REQUESTS_TABLE,
+      Key: { classroomId: targetId, requestId },
+      ProjectionExpression: '#ttl',
+      ExpressionAttributeNames: { '#ttl': 'ttl' },
+    })),
+  ]);
+  const nowSec = Math.floor(Date.now() / 1000);
+  const requestActive = !!request.Item
+    && !(typeof request.Item.ttl === 'number' && request.Item.ttl < nowSec);
+  return {
+    statusCode: 200,
+    body: JSON.stringify({
+      seatFree: !seat.Item || seat.Item.kicked === true,
+      requestActive,
+    }),
+  };
+}
+
+async function handleGetGroupPresence(
+  identity: TeacherIdentity, groupId: string,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  await getManageableGroup(identity, groupId);
+  // 30 秒ごとに読まれるので、直近に触れた課題 50 件まで（GET /kick-requests/pending と同じ上限）。
+  const nowSec = Math.floor(Date.now() / 1000);
+  const assignments = (await listAssignmentsInGroups([groupId]))
+    .filter(item => isLiveAssignment(item, nowSec))
+    .sort((a, b) => (assignmentRecency(a) < assignmentRecency(b) ? 1 : -1))
+    .slice(0, PENDING_KICK_MAX_ASSIGNMENTS);
+  const rows = (await Promise.all(assignments.map(item => queryAll({
+    TableName: MEMBERSHIPS_TABLE,
+    KeyConditionExpression: 'classroomId = :cid',
+    ExpressionAttributeValues: { ':cid': item.classroomId },
+    ProjectionExpression: 'classroomId, memberId, lastActiveAt, kicked',
+  })))).flat();
+  return {
+    statusCode: 200,
+    body: JSON.stringify({ seats: latestPresenceBySeat(rows, Date.now()) }),
   };
 }
 
@@ -3847,6 +4384,8 @@ function mapGroupSummary(item: Record<string, unknown>, identity?: TeacherIdenti
     coTeacherEmails: readCoTeacherEmails(item),
     genai: genaiSettingOf(item),
     rubytee: rubyteeSettingOf(item),
+    // 先生が決めた「今日の課題」(#2987)。課題が消えたかは生徒側で読むときに確かめる。
+    todayAssignmentId: typeof item.todayAssignmentId === 'string' ? item.todayAssignmentId : null,
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
   };
@@ -3906,6 +4445,27 @@ async function handleListGroups(identity: TeacherIdentity): Promise<APIGatewayPr
   return { statusCode: 200, body: JSON.stringify({ groups }) };
 }
 
+/**
+ * 「今日の課題」(#2987) は、そのクラスのアクティブな課題の classroomId か null。
+ * @param value - 送られてきた値
+ * @param groupId - クラス
+ * @returns 書く値
+ */
+async function validateTodayAssignmentId(value: unknown, groupId: string): Promise<string | null> {
+  if (value === null) return null;
+  if (typeof value !== 'string' || !value) {
+    throw new ValidationError('todayAssignmentId must be a string or null');
+  }
+  const result = await docClient.send(new GetCommand({
+    TableName: CLASSROOMS_TABLE,
+    Key: { classroomId: value },
+  }));
+  if (!isLiveAssignment(result.Item, Math.floor(Date.now() / 1000)) || result.Item!.groupId !== groupId) {
+    throw new ValidationError('todayAssignmentId must be an active assignment of this class');
+  }
+  return value;
+}
+
 async function handleUpdateGroup(identity: TeacherIdentity, groupId: string, body: Record<string, unknown>): Promise<APIGatewayProxyStructuredResultV2> {
   const group = await getManageableGroup(identity, groupId);
   // A class co-teacher works inside the class like its owner, but the
@@ -3957,6 +4517,9 @@ async function handleUpdateGroup(identity: TeacherIdentity, groupId: string, bod
   }
   if (body.rubytee !== undefined) {
     updates.rubytee = validateRubyteeSetting(body.rubytee, group);
+  }
+  if (body.todayAssignmentId !== undefined) {
+    updates.todayAssignmentId = await validateTodayAssignmentId(body.todayAssignmentId, groupId);
   }
 
   const expressionParts: string[] = [];
@@ -4332,6 +4895,8 @@ async function handleDuplicateClassroom(
       ...(hasStoredMeshGroupLimit(source) ? { meshGroupLimit: source.meshGroupLimit } : {}),
       // ...and its lesson setting (#1597). Progress is per assignment and is not copied.
       ...(lessonSettingOf(source) ? { lesson: lessonSettingOf(source) } : {}),
+      // ...and the standard assignment it was made from (#3035).
+      ...(standardSourceOf(source) ? { standardSource: standardSourceOf(source) } : {}),
       // 返却していない提出の数 (#1972)。新しい課題は 0 から数える。
       unreturnedCount: 0,
       status: 'active',
@@ -4355,6 +4920,7 @@ async function handleDuplicateClassroom(
       hasAssignment: !!assignment,
       hasLesson: lessonSettingOf(source) !== null,
       meshGroupLimit: meshGroupLimitOf(source),
+      standardSource: standardSourceOf(source),
       status: 'active',
       createdAt: now,
       expiresAt: new Date(ttl * 1000).toISOString(),
@@ -4540,6 +5106,7 @@ async function handleSetAssignment(
   const startFromPreviousInput = validateStartFromPrevious(body.startFromPrevious);
   const peerViewInput = validatePeerView(body.peerView);
   const lessonInput = validateLessonSetting(body.lesson);
+  const standardSourceInput = validateStandardSource(body.standardSource);
   const keepStarter = body.keepStarter === true;
   const newStarter = body.newStarter === true;
   if (keepStarter && newStarter) {
@@ -4618,29 +5185,40 @@ async function handleSetAssignment(
   const lessonValues = lessonInput ? { ':lesson': lessonInput } : {};
   const removeLesson = lessonInput === null ? ['lesson'] : [];
   const lesson = lessonInput === undefined ? lessonSettingOf(classroomResult.Item) : lessonInput;
+  // The standard assignment it was made from (#3035): the same rule as lesson.
+  const setStandardSource = standardSourceInput ? ', standardSource = :ss' : '';
+  const standardSourceValues = standardSourceInput ? { ':ss': standardSourceInput } : {};
+  const removeStandardSource = standardSourceInput === null ? ['standardSource'] : [];
+  const standardSource = standardSourceInput === undefined
+    ? standardSourceOf(classroomResult.Item)
+    : standardSourceInput;
+  const removes = [...removeLesson, ...removeStandardSource];
+  const setSettings = `${setStartFromPrevious}${setPeerView}${setLesson}${setStandardSource}`;
+  const settingValues = { ...startFromPreviousValues, ...peerViewValues, ...lessonValues, ...standardSourceValues };
   if (pages.length === 0 && !starterKey) {
     // An empty request clears the assignment content (the settings stay).
     await docClient.send(new UpdateCommand({
       TableName: CLASSROOMS_TABLE,
       Key: { classroomId },
       UpdateExpression:
-        `REMOVE ${['assignment', ...removeLesson].join(', ')} SET updatedAt = :now${setStartFromPrevious}${setPeerView}${setLesson}`,
-      ExpressionAttributeValues: { ':now': now, ...startFromPreviousValues, ...peerViewValues, ...lessonValues },
+        `REMOVE ${['assignment', ...removes].join(', ')} SET updatedAt = :now${setSettings}`,
+      ExpressionAttributeValues: { ':now': now, ...settingValues },
     }));
-    return { statusCode: 200, body: JSON.stringify({ assignment: null, startFromPrevious, peerView, lesson }) };
+    return {
+      statusCode: 200,
+      body: JSON.stringify({ assignment: null, startFromPrevious, peerView, lesson, standardSource }),
+    };
   }
 
   await docClient.send(new UpdateCommand({
     TableName: CLASSROOMS_TABLE,
     Key: { classroomId },
-    UpdateExpression: `SET assignment = :assignment, updatedAt = :now${setStartFromPrevious}${setPeerView}${setLesson}` +
-      (removeLesson.length ? ` REMOVE ${removeLesson.join(', ')}` : ''),
+    UpdateExpression: `SET assignment = :assignment, updatedAt = :now${setSettings}` +
+      (removes.length ? ` REMOVE ${removes.join(', ')}` : ''),
     ExpressionAttributeValues: {
       ':assignment': { pages, starterKey, updatedAt: now },
       ':now': now,
-      ...startFromPreviousValues,
-      ...peerViewValues,
-      ...lessonValues,
+      ...settingValues,
     },
   }));
 
@@ -4651,6 +5229,7 @@ async function handleSetAssignment(
       startFromPrevious,
       peerView,
       lesson,
+      standardSource,
       imageUploadUrls,
       starterUploadUrl,
     }),
@@ -4729,7 +5308,8 @@ async function handleGetAssignment(rawToken: string, classroomId: string): Promi
   }
 
   const isDevBypass = DEV_BYPASS_TOKEN !== '' && rawToken === DEV_BYPASS_TOKEN && STAGE !== 'prod';
-  if (isDevBypass || rawToken.includes('.')) {
+  const isTeacher = isDevBypass || rawToken.includes('.');
+  if (isTeacher) {
     const identity = await verifyTeacherIdToken(rawToken);
     if (!(await canManageViaGroup(classroomResult.Item, identity))) {
       throw new AuthError('Not authorized to view this classroom');
@@ -4745,8 +5325,14 @@ async function handleGetAssignment(rawToken: string, classroomId: string): Promi
   const startFromPrevious = startFromPreviousOf(classroomResult.Item);
   const peerView = peerViewOf(classroomResult.Item);
   const lesson = lessonSettingOf(classroomResult.Item);
+  // The standard assignment it was made from (#3035) is for the teacher's screen
+  // only (teacher notes and the new-version notice), so students do not get it.
+  const teacherFields = isTeacher ? { standardSource: standardSourceOf(classroomResult.Item) } : {};
   if (!hasAssignmentContent(classroomResult.Item)) {
-    return { statusCode: 200, body: JSON.stringify({ assignment: null, startFromPrevious, peerView, lesson }) };
+    return {
+      statusCode: 200,
+      body: JSON.stringify({ assignment: null, startFromPrevious, peerView, lesson, ...teacherFields }),
+    };
   }
 
   // imageKey is echoed back so the teacher editor can round-trip unchanged
@@ -4784,6 +5370,7 @@ async function handleGetAssignment(rawToken: string, classroomId: string): Promi
       startFromPrevious,
       peerView,
       lesson,
+      ...teacherFields,
     }),
   };
 }
@@ -5155,7 +5742,8 @@ function validateEvalGroups(raw: unknown): EvalGroup[] {
  *   examples; rubricAxes (1-6) are required unless rubricLevels are sent.
  * - comment: positive comment drafts.
  * - describe: a draft of the assignment description from the starter and a
- *   few submissions.
+ *   few submissions. With a starter, the submissions may be empty (#2515):
+ *   the draft is then the student-facing text of the assignment page.
  * - rubric: S/A/B/C criterion sentences from teacher-graded examples.
  * - fairness: questions about grades that look inconsistent between the
  *   examples and the other works of each group.
@@ -5210,7 +5798,11 @@ export function validateEvaluateRequest(body: Record<string, unknown>): Evaluate
   let submissions: EvalSubmission[] = [];
   let groups: EvalGroup[] = [];
   if (mode === 'grade' || mode === 'comment' || mode === 'describe') {
-    submissions = validateEvalSubmissions(body.submissions, 'submissions', EVAL_MAX_SUBMISSIONS, 1);
+    // describe may come from the assignment's 説明 tab before any work is
+    // submitted: the starter alone is then enough (#2515). A blank starter
+    // gives the model nothing to read, so it counts as no starter.
+    const minSubmissions = mode === 'describe' && starterPseudocode.trim() !== '' ? 0 : 1;
+    submissions = validateEvalSubmissions(body.submissions, 'submissions', EVAL_MAX_SUBMISSIONS, minSubmissions);
   }
   if (mode === 'rubric' || mode === 'fairness') {
     if (examples.length < 1) throw new ValidationError(`examples must have 1 to ${EVAL_MAX_EXAMPLES} entries`);
@@ -5358,6 +5950,23 @@ export function buildEvaluationPrompt(request: EvaluateRequest): { system: strin
       '出力は次の JSON のみ（説明文・コードフェンス禁止）:',
       '{"results":[{"seatNumber":1,"comment":"…"}]}',
     ];
+  } else if (request.mode === 'describe' && request.submissions.length === 0) {
+    // From the assignment's 説明 tab before any work exists (#2515): the
+    // draft is what the students read, so it follows the page's marks
+    // (docs/classroom/ui-ux.md 「課題のページの書き方」).
+    system = [
+      ...commonHeader,
+      'これから生徒に配る課題の説明を書きます。まだ作品はありません。スターター（先生が配る最初のプロジェクト）から、この課題で生徒に何を作らせるのかを読み取り、生徒に見せる課題の説明の案を書きます。',
+      '',
+      '原則:',
+      '- 読み手は中学生です。やさしい言葉で、「〜しよう」のような呼びかけの形で書いてください。',
+      '- スターターから読み取れることだけを書き、推測で細部を足さないでください。スターターにすでにある部分は「作ること」にしないでください。',
+      '- 300文字以内の日本語。1行目は短い見出し（40文字以内）にしてください。',
+      '- 書式は次のしるしだけを使えます: 行頭の「・」か「1.」で箇条書き、*ことば* で大事なところを目立たせる、空行で段落を分ける。ほかの記号（# や HTML など）は使わないでください。',
+      '',
+      '出力は次の JSON のみ（説明文・コードフェンス禁止）:',
+      '{"description":"…"}',
+    ];
   } else if (request.mode === 'describe') {
     system = [
       ...commonHeader,
@@ -5416,7 +6025,9 @@ export function buildEvaluationPrompt(request: EvaluateRequest): { system: strin
     user.push('提出作品:', ...submissionLines(request.submissions));
   } else if (request.mode === 'describe') {
     user.push(...starterLines(request.starterPseudocode));
-    user.push('生徒の作品:', ...submissionLines(request.submissions));
+    if (request.submissions.length > 0) {
+      user.push('生徒の作品:', ...submissionLines(request.submissions));
+    }
   } else if (request.mode === 'rubric') {
     if (request.rubricLevels.length > 0) {
       user.push('いまの基準（直す場合の下書き）:', ...rubricLevelLines(request.rubricLevels), '');
@@ -6510,6 +7121,7 @@ async function handleShareAssignment(
     summary,
     content: { pages, starterKey },
     ...(sourceLesson ? { lesson: sourceLesson } : {}),
+    ...(standardSourceOf(classroomResult.Item) ? { standardSource: standardSourceOf(classroomResult.Item) } : {}),
     supplementUrl,
     ...attributes,
     ...profile,
@@ -6651,6 +7263,7 @@ async function handleGetSharedAssignment(
       pages,
       starterUrl,
       lesson: lessonSettingOf(item),
+      standardSource: standardSourceOf(item),
       isMine,
     }),
   };
@@ -6744,6 +7357,8 @@ async function importSharedItem(
       meshGroupLimit: DEFAULT_MESH_GROUP_LIMIT,
       // The shared lesson setting comes along (#1597).
       ...(lessonSettingOf(item) ? { lesson: lessonSettingOf(item) } : {}),
+      // ...and the standard assignment it was made from (#3035).
+      ...(standardSourceOf(item) ? { standardSource: standardSourceOf(item) } : {}),
       // 返却していない提出の数 (#1972)。新しい課題は 0 から数える。
       unreturnedCount: 0,
       status: 'active',
@@ -6778,6 +7393,7 @@ async function importSharedItem(
       hasAssignment: !!assignment,
       hasLesson: lessonSettingOf(item) !== null,
       meshGroupLimit: DEFAULT_MESH_GROUP_LIMIT,
+      standardSource: standardSourceOf(item),
       status: 'active',
       createdAt: now,
       expiresAt: new Date(ttl * 1000).toISOString(),
@@ -6975,6 +7591,13 @@ async function handleUpdateSharedAssignment(
       updates.lesson = sourceLesson;
     } else if (lessonSettingOf(item)) {
       removes.push('lesson');
+    }
+    // ...and so does the standard assignment it was made from (#3035).
+    const sourceStandard = standardSourceOf(classroomResult.Item);
+    if (sourceStandard) {
+      updates.standardSource = sourceStandard;
+    } else if (item.standardSource !== undefined) {
+      removes.push('standardSource');
     }
   }
 
@@ -7297,6 +7920,12 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
       const groupId = event.pathParameters?.groupId || '';
       result = await handleUpdateGroupTopics(identity, groupId, body);
 
+    } else if (method === 'GET' && /^\/classroom-groups\/[^/]+\/presence$/.test(path)) {
+      // Teacher (ID token): which assignment each seat is in now (#2987).
+      const token = extractBearerToken(event.headers?.authorization);
+      const identity = await verifyTeacherIdToken(token);
+      result = await handleGetGroupPresence(identity, event.pathParameters?.groupId || '');
+
     } else if (method === 'PATCH' && /^\/classroom-groups\/[^/]+$/.test(path)) {
       const token = extractBearerToken(event.headers?.authorization);
       const identity = await verifyTeacherIdToken(token);
@@ -7478,6 +8107,44 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
       }
       result = await handleCreateSubmission(classroomId, session.memberId, body);
 
+    } else if (method === 'POST' && /^\/classrooms\/[^/]+\/submissions\/[^/]+\/complete$/.test(path)) {
+      // Student-only (session token): confirm an uploaded submission (#2854).
+      const token = extractBearerToken(event.headers?.authorization);
+      const session = await verifySessionToken(token);
+      const classroomId = event.pathParameters?.classroomId || '';
+      if (session.classroomId !== classroomId) {
+        throw new AuthError('Session does not match this classroom');
+      }
+      const submissionId = event.pathParameters?.submissionId || '';
+      result = await handleCompleteSubmission(classroomId, session.memberId, submissionId);
+
+    } else if (method === 'GET' && /^\/classrooms\/[^/]+\/class-assignments$/.test(path)) {
+      // Student-only (session token): the class's assignments to pick from (#2987).
+      const token = extractBearerToken(event.headers?.authorization);
+      result = await handleListClassAssignments(token, event.pathParameters?.classroomId || '');
+
+    } else if (method === 'POST' && /^\/classrooms\/[^/]+\/switch$/.test(path)) {
+      // Student-only (session token): move to another assignment of the class (#2987).
+      const token = extractBearerToken(event.headers?.authorization);
+      result = await handleSwitchClassroom(token, event.pathParameters?.classroomId || '', body);
+
+    } else if (method === 'POST' && /^\/classrooms\/[^/]+\/switch\/kick-request$/.test(path)) {
+      // Student-only (session token): ask the teacher to free the seat in the target (#2987).
+      const token = extractBearerToken(event.headers?.authorization);
+      result = await handleCreateSwitchKickRequest(
+        event.requestContext.http.sourceIp, token, event.pathParameters?.classroomId || '', body,
+      );
+
+    } else if (method === 'GET' && /^\/classrooms\/[^/]+\/switch\/kick-request\/[^/]+$/.test(path)) {
+      // Student-only (session token): watch that request (#2987).
+      const token = extractBearerToken(event.headers?.authorization);
+      result = await handleGetSwitchKickRequest(
+        token,
+        event.pathParameters?.classroomId || '',
+        event.pathParameters?.requestId || '',
+        event.queryStringParameters?.toClassroomId,
+      );
+
     } else if (method === 'GET' && /^\/classrooms\/[^/]+\/peer-submissions$/.test(path)) {
       // Student-only (session token): classmates' submissions for peer view (#1239).
       const token = extractBearerToken(event.headers?.authorization);
@@ -7527,7 +8194,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
   } catch (err) {
     console.error('Handler error:', err);
 
-    if (err instanceof ValidationError || err instanceof LessonInputError) {
+    if (err instanceof ValidationError || err instanceof LessonInputError || err instanceof StandardSourceInputError) {
       return { statusCode: 400, headers: corsHeaders, body: JSON.stringify({ error: err.message }) };
     }
     if (err instanceof AuthError) {

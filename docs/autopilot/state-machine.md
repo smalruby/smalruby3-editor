@@ -25,7 +25,7 @@ item の状態は次の 4 要素で決まる（Project が単一の真実）:
 
 | ラベル | 付く条件（`phases.js`） | 外れる |
 |---|---|---|
-| `⏳ waiting` | `autopilot-after` の先行 Issue が未完了（`waitingLabelAction`） | 先行 Issue の完了 |
+| `⏳ waiting` | `autopilot-after` の先行 Issue が未完了（`waitingLabelAction`）。着手の候補に加え、🙋 の Sprint Backlog・Backlog も対象（`selectHitlAfterWaitItems`） | 先行 Issue の完了。または、どちらの対象にも入らない Status（セッションで始めた In Progress・Review など）へ動いたとき（`selectStaleWaitingItems`） |
 | `🔬 spike` | AI Status=`Discussing`、または AI Status が `Triaging` / `Understanding` で 🙋 あり（`isSpikeItem`）。Blocked は understand の質問待ちだけ（triage / discuss の Blocked は run 失敗） | implement 以降・Close / Done・Icebox |
 
 人間待ち（🙋）の item の「何待ちか」（`humanWaitReason`）も同じく表示だけに使う:
@@ -67,6 +67,12 @@ item の状態は次の 4 要素で決まる（Project が単一の真実）:
 > 対象に入るが、**空き容量（`cfg.concurrency - running`）の分だけ再開**し溢れは次 tick へ回すので
 > 並行上限を跨がない。人間の判断待ち HITL（Triaging / Decomposing / Discussing / Awaiting
 > Continuation / EPIC Decomposed）は実作業系 AI Status 集合に入らないため誤って再開されない。
+>
+> **ふつうの受け渡しと止まった worker を分ける（#2582）**。implement の done で In Progress +
+> Self-Reviewing になった直後の tick も、worker が居ないので上の復帰が拾う。動き（review の起動）は
+> 同じだが、daemon は結果を反映したときの実作業系 AI Status を覚えておき（`handOffAiStatusFromIntents`）、
+> いまの AI Status と同じなら**受け渡し**、記録が無い（daemon の再起動など）か違えば **stalled** として
+> ログを分ける（`classifyInFlightRecovery`）。遷移の判定（`selectStalledInFlightItems`）は変えない。
 
 ### EPIC の流れ（PR の base が `topic/...`）
 
@@ -78,6 +84,16 @@ EPIC の sub-issue（`autopilot-base: topic/...`）では、人間は EPIC の�
   address-review を起動しない）/ あり → In Progress + Addressing Comments + 🙋 なし（#24）/
   直しが 3 回（round 4 以降）でも残る → Blocked + 🙋（#14）。
 - 自動の直しの address-review が done → In Progress + Self-Reviewing（#9）でもう一度 review。
+- 🙋 の解除はここでも Issue と PR の OR（I2）。PR の 🙋 だけを外した Review も自動マージの候補になる
+  （`selectAutoMergeCandidates` は `isGateReleased` で選ぶ）。まだ対応していない Request changes や CI の失敗は
+  #24 の直しに回る。
+- 人間が 🙋 を外したとき（Review で片方の面に 🙋 が残る解除・モニターの解除・Blocked の解除。`isHumanRelease`）は、
+  daemon が PR に数え直しの印（`<!-- autopilot-fix-reset round=N -->`・`applyEpicHumanReleases`）を書く。
+  直しの回数は印の round を 1 回目として数え直す（直せる回数は最初と同じ 3 回）ので、上限で止めたあとや CI のログ待ちのあとでも、もう一度直しに入る。
+- Review の 🙋 を Issue と PR の**両方**から外した解除は、自動マージ待ち（Review + 🙋 なし）と同じ形なので `isHumanRelease` では見分けられない。
+  そこで、自動マージの直し（#24）で直しの回数が尽きたときだけ、daemon が Issue と PR の timeline の「🙋 を外した」を読む
+  （`getHitlUnlabels`・1 回の GraphQL）。いちばん新しい数え直しの印より後に人間（書きこみの権限がある User）が外していれば、
+  外したときの round で印を書いて数え直す（`fixResetRoundFromUnlabels`）。読めなければ従来どおり止める。
 - checkpoint（#22）は 🙋 を付けずに続きを再開する（反復上限の Blocked は従来どおり）。
 - 結果の `decisions` と、daemon が止めた理由は、EPIC の Issue の「決定待ち」まとめコメントに daemon が書く。
 
@@ -105,6 +121,15 @@ Review / DoD / Blocked / Discussing などの「人間の番」は、**Issue / P
    `handled-instructions`）に残るので、二重に対応しない。どちらも無ければ何もしない。
    目印の無いふつうのコメントは指示として扱わない。
 
+**信用する書き手**（#2900）: 指示として読むのは、リポジトリへの書きこみの権限（`admin`・`maintain`・`write`）がある人の
+Request changes と、autopilot の Bot が書いた目印つきのコメントだけ（`isTrustedAuthor`）。外部の人（権限が `read` か無し）の
+レビュー・コメント・目印は、どの段も読まない（状態も変えない）。「答えたのに 🙋 が付いたまま」の知らせも、権限がある人の
+コメント・レビューだけで出す。詳しくは [`README.md`](./README.md) の「信用する書き手」。
+
+**外部の人が書いた Issue**（#2901）: どのフェーズも、worker を起こす直前に Issue を書いた人といまの本文を最後に書いた人を確かめ、
+信用する書き手でなければ worker を起こさずに **Blocked + 🙋** にする（既存の Blocked の出口と同じ。状態は増えていない）。
+書き手を読めなかった回は Status に触らず見送る。詳しくは [`README.md`](./README.md) の「外部の人が書いた Issue を任せるとき」。
+
 ゲートの解除そのもの（🙋 を外したときだけ）は変わらない。モニターの指示は「指示の入口」が増えただけで、
 状態・遷移は増えていない。
 
@@ -130,6 +155,13 @@ Issue / PR の 🙋 を外す。人間が 🙋 を外したのと同じ意味な
 モニターの「**AI に任せる**」（`POST /delegate`）も同じ流れで 🙋 を外す（覚え方も同じ）。新しい状態や遷移は無く、
 人間の H の操作（🙋 を外す。まだ分解していない EPIC は Backlog → Sprint Backlog）を daemon が代わりに行うだけ。
 外しても `phaseForItem` が null になる item（トラッカー・人間がする作業など）は受けない（`planDelegate`）。
+まだ分解していない EPIC（#5 の Kind=EPIC）は、🙋 が無くても受ける。モニターで質問に答えると 🙋 は外れるが、
+Status は Backlog のまま残るため（🙋 を条件にすると、作業机の「分解を始めてもらう」が断られて出口が塞がる）。
+Backlog の Issue（#5 の Kind=EPIC 以外）も、モニターの「AI に始めてもらう」で Sprint Backlog へ動かせる（`planDelegate` の
+`start`）。triage が「いまは進めない」と置いたもの（🙋 なし）はそのまま受け、🙋 の付いたもの（人間がする作業）は、人間が
+モニターで確かめたとき（body の `confirmHumanWork: true`）だけ受ける（ほかは 409 `human-work`）。動かした先は #7。
+作業机に出す「任せる」系の操作（`act: 'delegate'`）は、必ず `planDelegate` が受けるものだけにする
+（`test/human-action.test.js` が Status × AI Status × Kind × 🙋 × 🧭 を並べて確かめる）。
 
 ## 状態遷移表
 
@@ -141,7 +173,7 @@ Issue / PR の 🙋 を外す。人間が 🙋 を外したのと同じ意味な
 | 2 | In Progress / Triaging / **あり** | triage の質問・Icebox 提案待ち（Status は動かさない） | H: 解除 → **A: triage 再実行** / H: Status 移動 | 再トリアージ / 人間の決定 |
 | 3 | New Item・Backlog / **Discussing** / あり | 方針提案への返信待ち | H: 解除 → **A: discuss** | #4 |
 | 4 | New Item・Backlog / **Discussing** / なし(解除済み) | 人間が返信済み | **A: discuss** | 承認→ Sprint Backlog（implement へ直接ハンドオフ）/ 継続→ #3 / 見送り提案→ #3（Status は動かさない） |
-| 5 | Backlog / —（Discussing 以外） / 任意 | やると決めた（キュー前） | H: Status → Sprint Backlog | #6/#7 |
+| 5 | Backlog / —（Discussing 以外） / 任意 | やると決めた（キュー前） | H: Status → Sprint Backlog（Kind=EPIC はモニターの「分解を始めてもらう」でも。Kind=Issue はモニターの「AI に始めてもらう」でも。どちらも 🙋 の有無は問わないが、🙋 付きの Issue（人間の作業）は人間の確かめ `confirmHumanWork` が要る） | #6/#7 |
 | 6 | Sprint Backlog / — / なし（Kind=EPIC・tracking 無し） | 分解待ち EPIC | **A: decompose** | In Progress + Decomposing + HITL（#6b）/ 分解済みなら In Progress + EPIC Decomposed + 🧭 tracking |
 | 6b | In Progress / **Decomposing** / **あり** | decompose の分解案提示・承認待ち（Status は動かさない） | H: 解除 → **A: decompose 再実行**（分解案コメントの有無で phase A/B を自動判定） | sub-issue 作成 → #16 / #6 |
 | 7 | Sprint Backlog / — / なし（leaf） | 実装キュー | **A: implement**（`autopilot-after:` 未完了依存があれば待ち） | In Progress + Self-Reviewing → #9 |
@@ -153,16 +185,16 @@ Issue / PR の 🙋 を外す。人間が 🙋 を外したのと同じ意味な
 | 13 | Review・DoD / 任意 / なし(解除済み) | 差し戻し済み | **A: address-review** | 未対応の Request changes で指定された分に対応後 Review + HITL（#12）/ 未対応の Request changes が無ければ何もせず #12 |
 | 14 | Blocked / 任意 / **あり** | run 失敗・stall・実作業系フェーズの判断待ち（hitl）の人間対処待ち | H: 解除 → **A: address-review（PR あり）/ triage（PR なし）** / H: Status 移動 / H: merge → **D: merge-progression**（#17） | 再開・再ルート / Close |
 | 15 | Blocked / 任意 / なし | ラベルだけ外された Blocked | **A: address-review / triage**（#14 と同じ） | 再開・再ルート |
-| 16 | In Progress / EPIC Decomposed / —（トラッカー） | 子の実装を追跡 | **D: リリース確認に入れる**（子が全部済んだ、または残りがリリース後の作業（`🚀 after-release` か、親を `autopilot-after:` で待つ子）だけ。`releaseCheckReady` → AI Status=Release Check。🙋 の有無は問わない: 🙋 なしは #16b、分解済み EPIC の決まりどおり 🙋 を付けたままなら #16c）→ #16b / #16c / H: 子完了後に close（統合 PR の `Closes #epic` 等）→ **D: closed-reconcile** / H: Done へ移動（HITL 運用） （🙋 を外しても動かない。topic → develop の PR に書かれたレビューは #16b で受ける）| #16b / #16c / Close / Done |
+| 16 | In Progress / EPIC Decomposed / —（トラッカー） | 子の実装を追跡 | **D: リリース確認に入れる**（子が全部済んだ、または残りがリリース後の作業（`🚀 after-release` か、親を `autopilot-after:` で待つ子）だけ。`releaseCheckReady` → AI Status=Release Check。🙋 の有無は問わない: 🙋 なしは #16b、分解済み EPIC の決まりどおり 🙋 を付けたままなら #16c）→ #16b / #16c / H: 子完了後に close（統合 PR の `Closes #epic` 等）→ **D: closed-reconcile** / H: topic → develop の PR を GitHub でマージ → D: 「EPIC を閉じる」を出す → H: 押す（`POST /release-check/close`・#2544）→ Close / H: Done へ移動（HITL 運用） （🙋 を外しても動かない。topic → develop の PR に書かれたレビューは #16b で受ける）| #16b / #16c / Close / Done |
 | 16b | In Progress / **Release Check** / なし（🧭 トラッカー） | リリース確認の段（#2430） | **A: release-check**（観点をまとめるか結果を受けるかは、トラッカーの目印付きコメントと、topic → develop の PR の人間のまだ受けていないレビュー・コメントから決める・`releaseCheckMode` / `selectPrFeedback`） | 観点をまとめた → #16c / 全部 OK → #16c（develop へのマージは人間）/ NG・PR のレビューから sub-issue を作った → In Progress + EPIC Decomposed（#16。作った子が全部済むと次の round の #16b） |
-| 16c | In Progress / **Release Check** / **あり**（🧭 トラッカー） | 人間がプレビューで確かめる | H: 🙋 を外す（トラッカーの 🙋 だけ。topic → develop の PR にレビューを書いてから外してもよい。モニターの「確認の結果を書く」は結果のコメントを書いてから外す。観点のコメントがまだ無ければ、ダイアログの「AI に観点をまとめてもらう」で外す）→ **A: release-check** / H: topic → develop の PR をマージして close → **D: closed-reconcile** | #16b / Close |
+| 16c | In Progress / **Release Check** / **あり**（🧭 トラッカー） | 人間がプレビューで確かめる | H: 🙋 を外す（トラッカーの 🙋 だけ。topic → develop の PR にレビューを書いてから外してもよい。モニターの「確認の結果を書く」は結果のコメントを書いてから外す。観点のコメントがまだ無ければ、ダイアログの「AI に観点をまとめてもらう」で外す）→ **A: release-check** / H: 全部 OK のあと、モニターの「GitHub で Approve してマージする」（`POST /release-check/merge-check`。daemon は確かめるだけで、Bot はマージしない・#2544・#3259。develop は人間の Approve が必須）→ 通れば PR を開き、H: GitHub で Approve して topic → develop の PR をマージ → **D: EPIC を終わらせる**（`applyReleaseMergedEpics`。Status=Close・AI Status 空・🙋 を外して Issue を閉じる）→ Close/ H: close → **D: closed-reconcile** | #16b / Close |
 | 17 | PR 後の非終端（leaf・Status が In Progress / Blocked / Review / DoD）/ 任意 / 任意 | — | H: PR merge → **D: merge-progression**（🙋 の有無を問わない。🙋 は face sync が両面から外す） | Close（GitHub issue も close。**`🧱 infra` の Issue は閉じない**: prod デプロイ成功で `Deploy Infra` workflow が閉じる・`shouldCloseIssueOnMerge`） |
-| 18 | 任意の非終端 | — | H: Issue close → **D: closed-reconcile** | Close |
+| 18 | 任意の非終端 | — | H: Issue close → **D: closed-reconcile**。GitHub で閉じた Issue は、拾う判定（`selectActionable`・stalled 復帰）の前に外す（`excludeClosedItems`）。フェーズが Issue を閉じて done で終えたときは、daemon が GitHub の状態を見て Status=Close・AI Status 空にする（`closedRunIntents`。`nextStatus` が空でも New Item に戻らない） | Close |
 | 19 | In Progress / —（AI Status 空） / 任意 | 人間が手動で置いた作業中 | H: Status 移動（autopilot は所有しない） | 人間の決定 |
-| 20 | Icebox / Close / Done | 終端・保留 | H: Status 移動（再開は人間のみ） | — |
+| 20 | Icebox / Close / Done | 終端・保留 | H: Status 移動（再開は人間のみ）。Close / Done で GitHub でも閉じてから 7 日たった項目は、**D: 自動のアーカイブ**（`selectArchivableItems`・状態は変えず Project の一覧から外すだけ。人間が戻した項目は 30 日は外さない） | — |
 | 21 | 🧭 tracking ラベル付き（全状態） | トラッカー | #16〜#18 のみ（フェーズは #16b の release-check だけ） | — |
 | 22 | In Progress / **Awaiting Continuation** / **あり** | 協調的チェックポイント（EPIC #906）: soft-limit で worker が安全に中断し継続待ち | H: 解除 → **A: 元フェーズへ再 dispatch**（continuation ファイルの marker から復元。不明なら implement） | #10 の元フェーズへ戻る（実行中の run の扱いは #10 と同じ） |
-| 23 | Review / — / なし（PR の base が `topic/...`・EPIC の流れ） | review の Must が 0。topic への自動マージ待ち | **D: 自動マージ**（`applyEpicAutoMerge`。CI 通過・コンフリクト無し・まだ対応していない Request changes 無しでマージ → #17 で Close + Issue を閉じる）。コンフリクトは resolve-conflict、CI 失敗・Request changes は #24 へ | Close / #24 |
+| 23 | Review / — / なし（Issue と PR のどちらかの 🙋 が外れている。PR の base が `topic/...`・EPIC の流れ） | review の Must が 0。topic への自動マージ待ち | **D: 自動マージ**（`applyEpicAutoMerge`。CI 通過（チェックが 0 件なら Actions が起動していないとみなし、マージせずに待つ）・コンフリクト無し・まだ対応していない Request changes 無しでマージ → #17 で Close + Issue を閉じる）。コンフリクトは resolve-conflict、CI 失敗・Request changes は #24 へ | Close / #24 |
 | 24 | In Progress / **Addressing Comments** / なし | EPIC の流れの Must の直し（review が Must を残した・CI 失敗） | **A: address-review**（自動の直し）。worker 不在なら #11 の stalled 復帰も同じ | In Progress + Self-Reviewing（#9 → review）/ 3 回直しても Must が残れば Blocked + 🙋（#14・EPIC の決定待ちに載る） |
 
 ## 不変条件（テストで担保）

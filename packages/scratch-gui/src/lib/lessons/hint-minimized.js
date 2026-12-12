@@ -30,12 +30,16 @@ export const shortHintHeading = (text, max = MINIMIZED_HEADING_MAX) => {
  * 札を置く場所（viewport 座標の左上）。課題バーのすぐ下で、バーの「ヒント」ボタンの下に右をそろえる。
  * ステージの列（旗・止める・ステージの大きさのボタン）が下にあるときは、その左（コードエリアの右上）へずらし、
  * ステージの操作をじゃましない。そこがパレットにかかるとき（SP の狭い画面）は、パレットの右へずらす。
+ * 札がツールバーのボタン・スイッチ（`obstacles`）を覆うときは、そのすぐ下へ下げる。SP の横向きでは課題バーの
+ * すぐ下にルビータブのツールバーがあり、札がヒントの指す「命令一覧」のスイッチを覆って押せなかった（#3376）。
  * 画面の外には出さない。
  * @param {object} args - 引数。
  * @param {?{left: number, top: number, right: number, bottom: number}} args.bar - 課題バーの矩形（無ければ null）。
  * @param {?{left: number, top: number, right: number, bottom: number}} args.hintButton - バーの「ヒント」ボタンの矩形。
  * @param {?{left: number, top: number, right: number, bottom: number}} args.stage - ステージの列の矩形（見えなければ null）。
  * @param {?{left: number, top: number, right: number, bottom: number}} [args.palette] - パレットの矩形（見えなければ null）。
+ * @param {Array<{left: number, top: number, right: number, bottom: number}>} [args.obstacles] - 札で覆わない
+ *   部品の矩形（ツールバーのボタン・スイッチ）。
  * @param {{width: number, height: number}} args.chip - 札の大きさ。
  * @param {{left: number, top: number, width: number, height: number}} args.viewport - 使える画面（hintViewport）。
  * @param {number} [args.gap] - バー・ステージの列から空ける幅（px）。
@@ -47,6 +51,7 @@ export const minimizedHintPosition = ({
     hintButton,
     stage,
     palette = null,
+    obstacles = [],
     chip,
     viewport,
     gap = 6,
@@ -77,6 +82,26 @@ export const minimizedHintPosition = ({
     if (overlapsPalette && palette.right + gap <= (overlapsStage ? right : viewport.width - margin) - chip.width) {
         left = palette.right + gap;
     }
+    // 覆うボタンがあれば、その下へ下げる（下げた先で別のボタンを覆えば、また下げる。ボタンの数で止まる）
+    const coveredBottom = (chipTop) =>
+        obstacles
+            .filter(
+                (o) =>
+                    o &&
+                    o.right - o.left > 0 &&
+                    o.bottom - o.top > 0 &&
+                    o.left < left + chip.width &&
+                    o.right > left &&
+                    o.top < chipTop + chip.height &&
+                    o.bottom > chipTop,
+            )
+            .reduce((bottom, o) => Math.max(bottom, o.bottom), -Infinity);
+    let chipTop = top;
+    for (let i = 0; i <= obstacles.length; i++) {
+        const bottom = coveredBottom(chipTop);
+        if (bottom === -Infinity) break;
+        chipTop = bottom + gap;
+    }
     const maxTop = viewport.height - margin - chip.height;
-    return { left, top: Math.max(0, Math.min(top, maxTop)) };
+    return { left, top: Math.max(0, Math.min(chipTop, maxTop)) };
 };

@@ -1,6 +1,6 @@
 ---
 paths:
-  - "packages/task-herder/**/*.js"
+  - "packages/task-herder/**"
   - "packages/task-herder/package.json"
 ---
 

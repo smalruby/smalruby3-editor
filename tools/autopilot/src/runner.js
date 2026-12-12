@@ -11,8 +11,9 @@
 const { setTimeout: sleep } = require('timers/promises');
 const fs = require('fs');
 const {
-    evaluate, shouldResend, DEFAULT_WATCHDOG, DEFAULT_CLAUDE_COMMAND, phasePromptCommand,
-    shouldSignalCheckpoint, checkpointSignalMessage,
+    evaluate, planResend, acceptWindowFor, DEFAULT_WATCHDOG, DEFAULT_CLAUDE_COMMAND, phasePromptCommand,
+    shouldSignalCheckpoint, checkpointSignalMessage, workerLaunchEnv, workerLaunchCommand,
+    autopilotBotEnv,
 } = require('./phases');
 
 // claude TUI が「実行中」のときに pane に出る指標（spinner のトークンカウンタ "· ↓"、
@@ -63,7 +64,17 @@ const hasSession = (session) => getTerminal().hasSession(session);
 const listSessions = () => getTerminal().listSessions();
 const capture = (session) => getTerminal().capture(session);
 const killSession = (session) => getTerminal().killSession(session);
-const launch = (session, cwd, env, command) => getTerminal().launch(session, cwd, env, command);
+// worker を起こす経路はどれも個人のトークンを外す（#2908）
+/**
+ * worker の env に、目印を信じる Bot（daemon が Bot の設定から決めたもの）を入れる（#2911）。
+ * worker の `bin/author-permissions` とプロンプトの `node -e` が daemon と同じ Bot を信じるように。呼び出し側の値が勝つ。
+ * @param {object} [env]
+ * @returns {object}
+ */
+const workerEnvWithBot = (env) => ({ ...autopilotBotEnv(), ...(env || {}) });
+
+const launch = (session, cwd, env, command) =>
+    getTerminal().launch(session, cwd, workerLaunchEnv(workerEnvWithBot(env)), workerLaunchCommand(command));
 const sendLine = (session, text) => getTerminal().sendLine(session, text);
 
 /**
@@ -86,6 +97,8 @@ const sendLine = (session, text) => getTerminal().sendLine(session, text);
  * @param {function} [opts.judge] blocked の AI 判定（テスト用。既定 `claude -p`）
  * @param {function} [opts.now] 時計（テスト用）
  * @param {string} [opts.answersFile] モニターで人間が答えた答えのファイル（あれば起動の指示で先に読ませる）
+ * @param {function} [opts.readLoad] マシンの負荷 `{load1, cpus}` を返す（daemon の readResources。
+ *   受理を待つ時間を重さに合わせて延ばす・#2504）
  * @returns {Promise<{ok:boolean, action:string, reason:string}>}
  */
 async function runPhase(opts) {
@@ -98,6 +111,9 @@ async function runPhase(opts) {
     // handle = blocked を読んで答える / 人間を待つ（#2387）。hitl = 従来どおり打ち切って HITL。
     const handleBlocked = tset.blockedMode === 'handle';
     const now = opts.now || (() => Date.now());
+    const readLoad = () => {
+        try { return opts.readLoad ? opts.readLoad() : {}; } catch { return {}; }
+    };
 
     // 前回の結果ファイルが残っていると誤検出するので消す
     try { fs.rmSync(opts.resultFile, { force: true }); } catch { /* noop */ }
@@ -107,7 +123,8 @@ async function runPhase(opts) {
     while (true) {
         const reinforce = restarts > 0;
         log(`launch (attempt ${restarts + 1}, ${term.kind}): ${command}`);
-        term.launch(opts.session, opts.cwd, opts.env, command);
+        // 人間の個人のトークンは worker に渡さない（#2908）。端末の server が受け継いだ分も起動の行で外す。
+        term.launch(opts.session, opts.cwd, workerLaunchEnv(workerEnvWithBot(opts.env)), workerLaunchCommand(command));
 
         const startedAt = now();
         let ready = false;
@@ -182,15 +199,25 @@ async function runPhase(opts) {
                 if (busy || resultPresent || blockedNow) {
                     accepted = true;
                     log(`command accepted (#${opts.issue}, attempt ${sendAttempts})`);
-                } else if (shouldResend({
-                    sinceSendMs: t - sentAt, attempts: sendAttempts,
-                    maxAttempts: cfg.maxSendAttempts, acceptWindowMs: cfg.acceptWindowMs,
-                })) {
-                    term.sendLine(opts.session, slash);
-                    sendAttempts += 1;
-                    sentAt = t;
-                    lastChangeAt = t;
-                    log(`resend ${slash} (#${opts.issue}, attempt ${sendAttempts})`);
+                } else {
+                    // 入力欄に文が残っていれば Enter だけ、使い切ったら黙って待たずに再起動（#2504）
+                    const plan = planResend({
+                        sinceSendMs: t - sentAt, idleMs: t - lastChangeAt, attempts: sendAttempts,
+                        maxAttempts: cfg.maxSendAttempts,
+                        acceptWindowMs: acceptWindowFor(cfg.acceptWindowMs, readLoad()),
+                        screen: pane, text: slash, restarts, maxRestarts: cfg.maxRestarts,
+                    });
+                    if (plan.action === 'enter' || plan.action === 'line') {
+                        if (plan.action === 'enter') term.sendKeys(opts.session, ['enter']);
+                        else term.sendLine(opts.session, slash);
+                        sendAttempts += 1;
+                        sentAt = t;
+                        lastChangeAt = t;
+                        log(`resend (${plan.action}: ${plan.reason}) ${slash} (#${opts.issue}, attempt ${sendAttempts})`);
+                    } else if (plan.action !== 'wait') {
+                        outcome = plan;
+                        break;
+                    }
                 }
             }
 

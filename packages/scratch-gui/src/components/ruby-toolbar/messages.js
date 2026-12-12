@@ -12,11 +12,6 @@ const messages = defineMessages({
         defaultMessage: 'Run all',
         description: 'Tooltip for execute all button in DNCL mode',
     },
-    dnclLabel: {
-        id: 'gui.rubyToolbar.dnclLabel',
-        defaultMessage: 'DNCL',
-        description: 'Label for DNCL mode in mode toggle button',
-    },
     modeFurigana: {
         id: 'gui.rubyToolbar.modeFurigana',
         defaultMessage: 'Ruby with furigana',
@@ -36,16 +31,6 @@ const messages = defineMessages({
         id: 'gui.rubyToolbar.modeRuby',
         defaultMessage: 'Ruby mode',
         description: 'Tooltip for Ruby mode button',
-    },
-    modeDncl: {
-        id: 'gui.rubyToolbar.modeDncl',
-        defaultMessage: 'DNCL mode',
-        description: 'Tooltip for DNCL mode button',
-    },
-    modeDnclLockedInLesson: {
-        id: 'gui.rubyToolbar.modeDnclLockedInLesson',
-        defaultMessage: 'You cannot switch to the Japanese mode in this lesson',
-        description: 'Tooltip for the DNCL mode button while the current lesson does not allow the Japanese mode',
     },
     stopExecution: {
         id: 'gui.rubyToolbar.stopExecution',
@@ -110,17 +95,22 @@ const messages = defineMessages({
     autoCorrectOn: {
         id: 'gui.rubyToolbar.autoCorrectOn',
         defaultMessage: 'Disable auto-correct',
-        description: 'Tooltip for auto-correct toggle button when ON',
+        description: 'Tooltip for the auto-correct switch when ON',
     },
     autoCorrectOff: {
         id: 'gui.rubyToolbar.autoCorrectOff',
         defaultMessage: 'Enable auto-correct',
-        description: 'Tooltip for auto-correct toggle button when OFF',
+        description: 'Tooltip for the auto-correct switch when OFF',
     },
     moreOptions: {
         id: 'gui.rubyToolbar.moreOptions',
         defaultMessage: 'More options',
         description: 'Tooltip for three-dot menu button',
+    },
+    autoCorrectSwitch: {
+        id: 'gui.rubyToolbar.autoCorrectSwitch',
+        defaultMessage: 'Auto-correct',
+        description: 'Label of the auto-correct switch of the Ruby toolbar',
     },
     autoCorrectSettings: {
         id: 'gui.rubyToolbar.autoCorrectSettings',
@@ -136,6 +126,42 @@ const messages = defineMessages({
         id: 'gui.rubyToolbar.insertClass',
         defaultMessage: 'Insert class',
         description: 'Label for insert class menu item in More menu',
+    },
+    copyProblemForm: {
+        id: 'gui.rubyToolbar.copyProblemForm',
+        defaultMessage: 'Copy with line numbers and rules',
+        description: 'More menu item of the Japanese mode: copy the program with line numbers and rules',
+    },
+    commandList: {
+        id: 'gui.rubyToolbar.commandList',
+        defaultMessage: 'Command list',
+        description: 'Label of the switch that shows or hides the list of commands beside the editor',
+    },
+    commandListTitle: {
+        id: 'gui.rubyToolbar.commandListTitle',
+        defaultMessage: 'Show the list of commands at the left of the editor',
+        description: 'Tooltip of the switch: what is shown while it is ON',
+    },
+    rulesSwitch: {
+        id: 'gui.rubyToolbar.rulesSwitch',
+        defaultMessage: 'Line numbers and rules',
+        description:
+            'Label of the switch of the Japanese mode that shows the line numbers and the rules (the read mode)',
+    },
+    rulesSwitchTitle: {
+        id: 'gui.rubyToolbar.rulesSwitchTitle',
+        defaultMessage: 'Show the line numbers and the rules, in the form of the test questions',
+        description: 'Tooltip of the switch of the line numbers and the rules of the Japanese mode',
+    },
+    previewRubyOfJapanese: {
+        id: 'gui.rubyToolbar.previewRubyOfJapanese',
+        defaultMessage: 'Preview the program in Ruby',
+        description: 'More menu item of the Japanese mode: show the Ruby the Japanese program is converted to',
+    },
+    saveJapaneseProgram: {
+        id: 'gui.rubyToolbar.saveJapaneseProgram',
+        defaultMessage: 'Save the Japanese program (.txt)',
+        description: 'More menu item of the Japanese mode: save the Japanese program as a text file',
     },
     previewRubyScript: {
         id: 'gui.rubyToolbar.previewRubyScript',

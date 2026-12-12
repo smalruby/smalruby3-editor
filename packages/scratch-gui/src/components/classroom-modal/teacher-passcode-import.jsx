@@ -4,17 +4,21 @@
  * 取り込み。ボード（課題一覧）の「合言葉で取り込み」から開く。
  */
 import PropTypes from 'prop-types';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
+import { useHideStore, useKeptState } from '../../lib/kept-state.js';
 import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
 import { closeRowMessages } from './teacher-close-row.jsx';
 import { TeacherSubView } from './teacher-view-layout.jsx';
 
-const TeacherPasscodeImport = ({ group, isLoading, lookup, error, onLookup, onImport, onCancel }) => {
+const TeacherPasscodeImport = ({ group, isLoading, lookup, error, onLookup, onImport, onCancel, screenMemory }) => {
     const intl = useIntl();
     const backLabel = intl.formatMessage(closeRowMessages.backToAssignments);
-    const [passcode, setPasscode] = useState('');
+    // The passcode typed in comes back after a hide of class management (#3243); the lookup
+    // is kept by the container, so「取り込む」imports with the same passcode.
+    const kept = useHideStore(screenMemory, `passcode:${group.groupId}`);
+    const [passcode, setPasscode] = useKeptState(kept, 'passcode', '');
 
     const handleChange = useCallback((e) => {
         // 参加コード同型（英数字小文字）。空白を除き小文字化して扱う。
@@ -135,6 +139,8 @@ TeacherPasscodeImport.propTypes = {
     onCancel: PropTypes.func.isRequired,
     onImport: PropTypes.func.isRequired,
     onLookup: PropTypes.func.isRequired,
+    /** Kept by the container while class management is hidden (#3243, `useHideStore`). */
+    screenMemory: PropTypes.shape({ hidden: PropTypes.bool, stores: PropTypes.instanceOf(Map) }),
 };
 
 export default TeacherPasscodeImport;

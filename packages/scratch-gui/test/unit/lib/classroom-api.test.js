@@ -280,6 +280,51 @@ describe('ClassroomAPI.getContinuableSubmissions (#1201)', () => {
     });
 });
 
+describe('ClassroomAPI submissions that confirm after uploading (#2855)', () => {
+    let classroomAPI;
+
+    beforeEach(() => {
+        jest.resetModules();
+        global.fetch = jest.fn().mockResolvedValue({
+            ok: true,
+            status: 200,
+            json: jest.fn().mockResolvedValue({ submissionId: 'sub1' }),
+        });
+        classroomAPI = require('../../../src/lib/classroom-api.js').default;
+    });
+
+    afterEach(() => {
+        jest.clearAllMocks();
+    });
+
+    test('createSubmission sends confirm: true when asked', async () => {
+        await classroomAPI.createSubmission('session-token', 'c1', 'ねこ', 1, ['Stage'], { confirm: true });
+        const [url, opts] = global.fetch.mock.calls[0];
+        expect(url).toContain('/classrooms/c1/submissions');
+        expect(JSON.parse(opts.body)).toEqual({
+            projectName: 'ねこ',
+            screenshotCount: 1,
+            screenshotLabels: ['Stage'],
+            confirm: true,
+        });
+    });
+
+    test('createSubmission leaves confirm out by default', async () => {
+        await classroomAPI.createSubmission('session-token', 'c1', 'ねこ');
+        const [, opts] = global.fetch.mock.calls[0];
+        expect(JSON.parse(opts.body)).toEqual({ projectName: 'ねこ', screenshotCount: 0 });
+    });
+
+    test('completeSubmission POSTs to the complete route with the session token', async () => {
+        const data = await classroomAPI.completeSubmission('session-token', 'c1', 'sub1');
+        const [url, opts] = global.fetch.mock.calls[0];
+        expect(url).toContain('/classrooms/c1/submissions/sub1/complete');
+        expect(opts.method).toBe('POST');
+        expect(opts.headers.Authorization).toBe('Bearer session-token');
+        expect(data).toEqual({ submissionId: 'sub1' });
+    });
+});
+
 describe('ClassroomAPI.createClassroom — meshGroupLimit (#1257)', () => {
     let classroomAPI;
 

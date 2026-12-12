@@ -1,0 +1,192 @@
+/*
+ * 小学生向けの標準課題（指導案）の共通の見た目。A4 縦・複数ページ。
+ * 画面では幅を A4 にそろえて読め、印刷（render.mjs の PDF）ではページの余白を @page で取る。
+ */
+@page {
+    size: A4;
+    margin: 16mm 15mm 16mm;
+}
+:root {
+    --ink: #1f2430;
+    --muted: #5a6070;
+    --line: #c9ced8;
+    --head: #f3f0fb;
+    --accent: #855cd6;
+    --blue: #3373cc;
+    --eval: #e8590c;
+    --guide: #2f7d32;
+    --guide-bg: #eef7ee;
+}
+* {
+    box-sizing: border-box;
+}
+html,
+body {
+    margin: 0;
+    padding: 0;
+    background: #fff;
+}
+body {
+    color: var(--ink);
+    font-family: 'Noto Sans CJK JP', 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', Meiryo, sans-serif;
+    font-size: 12px;
+    line-height: 1.55;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+.plan {
+    max-width: 180mm;
+    margin: 0 auto;
+    padding: 12px 0 24px;
+}
+@media print {
+    .plan {
+        max-width: none;
+        padding: 0;
+    }
+}
+h1 {
+    margin: 0 0 2px;
+    font-size: 22px;
+    line-height: 1.3;
+}
+.subtitle {
+    margin: 0 0 10px;
+    color: var(--muted);
+}
+h2 {
+    margin: 16px 0 6px;
+    padding: 2px 0 2px 8px;
+    border-left: 5px solid var(--accent);
+    font-size: 15px;
+    break-after: avoid;
+}
+h3 {
+    margin: 10px 0 4px;
+    font-size: 13px;
+    break-after: avoid;
+}
+p {
+    margin: 4px 0;
+}
+ul,
+ol {
+    margin: 4px 0;
+    padding-left: 1.4em;
+}
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 4px 0 6px;
+}
+th,
+td {
+    border: 1px solid var(--line);
+    padding: 4px 7px;
+    vertical-align: top;
+    text-align: left;
+}
+th {
+    background: var(--head);
+    font-weight: bold;
+}
+tr {
+    break-inside: avoid;
+}
+/* 0. 見出しの表（左が項目名） */
+table.meta th {
+    width: 9em;
+    white-space: nowrap;
+}
+/* 6. 授業展開: 分 / 学習活動 / ○指導上の留意点 ☆評価 */
+table.flow col.min {
+    width: 4.2em;
+}
+table.flow col.act {
+    width: 44%;
+}
+table.flow td.min {
+    white-space: nowrap;
+    color: var(--muted);
+}
+.note::before {
+    content: '○ ';
+    color: var(--blue);
+    font-weight: bold;
+}
+.eval::before {
+    content: '☆ ';
+    color: var(--eval);
+    font-weight: bold;
+}
+.note,
+.eval {
+    margin: 2px 0;
+    padding-left: 1.2em;
+    text-indent: -1.2em;
+}
+.say {
+    margin: 3px 0;
+    padding: 2px 8px;
+    border-left: 3px solid var(--accent);
+    background: var(--head);
+    border-radius: 3px;
+}
+.say::before {
+    content: '発問  ';
+    color: var(--accent);
+    font-weight: bold;
+    font-size: 11px;
+}
+.goal {
+    margin: 4px 0;
+    padding: 6px 10px;
+    border: 2px solid var(--accent);
+    border-radius: 8px;
+    font-weight: bold;
+}
+/* 7. ルーブリック */
+table.rubric th:first-child {
+    width: 5.5em;
+    text-align: center;
+}
+.chip {
+    display: inline-block;
+    border-radius: 999px;
+    padding: 0 7px;
+    font-size: 11px;
+    font-weight: bold;
+    line-height: 1.6;
+    color: #fff;
+    background: var(--blue);
+}
+.chip.adv {
+    background: var(--eval);
+}
+/* 雛形の「書くこと」（雛形にだけ出る。見本・各コースの指導案では使わない） */
+.guide {
+    margin: 4px 0;
+    padding: 4px 10px;
+    border: 1px dashed var(--guide);
+    border-radius: 6px;
+    background: var(--guide-bg);
+    color: var(--guide);
+    font-size: 11.5px;
+}
+.guide::before {
+    content: '書くこと  ';
+    font-weight: bold;
+}
+.slot {
+    color: var(--guide);
+}
+footer {
+    margin-top: 18px;
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
+    font-size: 10.5px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}

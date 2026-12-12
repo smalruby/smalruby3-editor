@@ -24,6 +24,9 @@ import Watermark from '../../containers/watermark.jsx';
 
 import Backpack from '../../containers/backpack.jsx';
 import ExtensionsButton from '../extension-button/extension-button.jsx';
+// === Smalruby: Start of external link icon ===
+import ExternalLinkIcon from '../external-link-icon/external-link-icon.jsx';
+// === Smalruby: End of external link icon ===
 // === Smalruby: Start of DNCL mode notice ===
 import DnclModeNotice from '../dncl-mode-notice/dncl-mode-notice.jsx';
 // === Smalruby: End of DNCL mode notice ===
@@ -37,6 +40,7 @@ import Cards from '../../containers/cards.jsx';
 import LessonMode from '../../containers/lesson-mode.jsx';
 import LessonAnalytics from '../../containers/lesson-analytics.jsx';
 import LessonProgressSync from '../../containers/lesson-progress-sync.jsx';
+import LessonUrlOpener from '../../containers/lesson-url-opener.jsx';
 // === Smalruby: End of lesson mode ===
 // === Smalruby: Start of lessons library ===
 import LessonsLibrary from '../../containers/lessons-library.jsx';
@@ -79,6 +83,15 @@ import LessonGoalWatcher from '../../containers/lesson-goal-watcher.jsx';
 // === Smalruby: Start of studuino practice board ===
 import StuduinoPracticeBoard from '../../containers/studuino-practice-board.jsx';
 // === Smalruby: End of studuino practice board ===
+// === Smalruby: Start of studuino mode ===
+import StuduinoModeSync from '../../containers/studuino-mode-sync.jsx';
+import StuduinoPortSettingsModal from '../../containers/studuino-port-settings-modal.jsx';
+import StuduinoModeSwitchDialog from '../../containers/studuino-mode-switch-dialog.jsx';
+import StuduinoUnusableBlocks from '../../containers/studuino-unusable-blocks.jsx';
+import StuduinoWriteModal from '../../containers/studuino-write-modal.jsx';
+import StuduinoJapaneseGuard from '../../containers/studuino-japanese-guard.jsx';
+import StuduinoLessonGuard from '../../containers/studuino-lesson-guard.jsx';
+// === Smalruby: End of studuino mode ===
 // === Smalruby: Start of block activity diagram ===
 import BlockActivityDiagram from '../../containers/block-activity-diagram.jsx';
 // === Smalruby: End of block activity diagram ===
@@ -111,12 +124,45 @@ import costumesIcon from './icon--costumes.svg';
 import soundsIcon from './icon--sounds.svg';
 // === Smalruby: Start of ruby tab ===
 import rubyIcon from './icon--ruby.svg';
+import japaneseIcon from './icon--japanese.svg';
+import languageTabStyles from './language-tabs.css';
+import {JAPANESE_TAB_INDEX, RUBY_TAB_INDEX} from '../../reducers/editor-tab';
 // === Smalruby: End of ruby tab ===
 import DebugModal from '../debug-modal/debug-modal.jsx';
 import {setPlatform} from '../../reducers/platform.js';
 import {setTheme} from '../../reducers/settings.js';
 import {PLATFORM} from '../../lib/platform.js';
 import {ModalFocusProvider} from '../../contexts/modal-focus-context.jsx';
+
+// === Smalruby: Start of Japanese right column ===
+import JapaneseRightColumn from '../japanese-right-column/japanese-right-column.jsx';
+// === Smalruby: End of Japanese right column ===
+// === Smalruby: Start of studuino practice board in the right column ===
+import StuduinoRightColumn from '../studuino-right-column/studuino-right-column.jsx';
+// === Smalruby: End of studuino practice board in the right column ===
+// === Smalruby: Start of feedback form URL ===
+import {FEEDBACK_FORM_URL} from '../../lib/feedback-form.js';
+// === Smalruby: End of feedback form URL ===
+
+// === Smalruby: Start of Japanese tab ===
+const japaneseTabMessages = defineMessages({
+    title: {
+        id: 'gui.smalruby3.gui.japaneseTabTitle',
+        description: 'Tooltip of the Japanese tab',
+        defaultMessage: 'Write the program in Japanese (the notation of the common test)'
+    },
+    lockedInLesson: {
+        id: 'gui.smalruby3.gui.japaneseTabLockedInLesson',
+        description: 'Tooltip of the Japanese tab when the lesson does not allow Japanese',
+        defaultMessage: 'You cannot use the Japanese tab in this lesson'
+    },
+    lockedInStuduinoMode: {
+        id: 'gui.smalruby3.gui.japaneseTabLockedInStuduinoMode',
+        description: 'Tooltip of the Japanese tab in the Studuino mode (write and run), which does not use Japanese',
+        defaultMessage: 'You cannot use the Japanese tab with "Write and run"'
+    }
+});
+// === Smalruby: End of Japanese tab ===
 
 // === Smalruby: Start of about menu ===
 const aboutMenuMessages = defineMessages({
@@ -233,6 +279,9 @@ const GUIComponent = props => {
         // === Smalruby: Start of lesson mode ===
         lessonTaskBarVisible,
         // === Smalruby: End of lesson mode ===
+        // === Smalruby: Start of studuino mode extension button ===
+        studuinoMode,
+        // === Smalruby: End of studuino mode extension button ===
         cardsVisible,
         canChangeLanguage,
         canChangeColorMode,
@@ -337,6 +386,9 @@ const GUIComponent = props => {
         // === Smalruby: End of Redux action props prevention ===
         // === Smalruby: Start of ruby tab ===
         rubyTabVisible,
+        japaneseTabActive,
+        japaneseTabAvailable,
+        japaneseTabLocked,
         // === Smalruby: End of ruby tab ===
         showComingSoon,
         showNewFeatureCallouts,
@@ -605,6 +657,21 @@ const GUIComponent = props => {
                     {/* Studuino の練習用の基板のパネル（拡張機能を読みこんだときだけ。document.body への portal） */}
                     <StuduinoPracticeBoard />
                     {/* === Smalruby: End of studuino practice board === */}
+                    {/* === Smalruby: Start of studuino mode === */}
+                    {/* VM の Studuino の設定（extensionStorage）を redux へ写す（何も描かない） */}
+                    <StuduinoModeSync />
+                    {/* 日本語モードと重なったら知らせて日本語モードをやめる（#3084。何も描かない） */}
+                    <StuduinoJapaneseGuard />
+                    {/* 入出力の設定のモーダル（開いているときだけ描く） */}
+                    <StuduinoPortSettingsModal />
+                    {/* 使えないブロックの印と件数（#2214）・切り替えられないときのダイアログ */}
+                    <StuduinoUnusableBlocks />
+                    <StuduinoModeSwitchDialog />
+                    {/* 計測と制御のコース（通常モード専用）と重なりそうなときの確かめ（#3094。開いているときだけ描く） */}
+                    <StuduinoLessonGuard />
+                    {/* 書きこみのモーダル（#2219。Studuino モードの旗の右の「Studuino に書きこむ」で開く・#3097） */}
+                    <StuduinoWriteModal />
+                    {/* === Smalruby: End of studuino mode === */}
                     {/* === Smalruby: End of smalrubot firmware modal === */}
                     {/* === Smalruby: Start of welcome modal === */}
                     <WelcomeModalHOC />
@@ -689,6 +756,8 @@ const GUIComponent = props => {
                     <LessonAnalytics />
                     {/* クラスの課題へ進み具合を送る・本人の確認 */}
                     <LessonProgressSync />
+                    {/* ?lesson=<コース>/<レッスン>/<チャレンジ> で開く（描画しない） */}
+                    <LessonUrlOpener />
                     {/* === Smalruby: End of lesson mode === */}
                     {/* === Smalruby: Start of classroom teacher work bar === */}
                     {/* 先生がクラス管理から作品を開いている間の「戻る帯」（画面の幅いっぱい） */}
@@ -788,7 +857,11 @@ const GUIComponent = props => {
                                         </Tab>
                                         {/* === Smalruby: Start of ruby tab === */}
                                         <Tab
-                                            className={tabClassNames.tab}
+                                            className={classNames(tabClassNames.tab, {
+                                                [languageTabStyles.rubyTabSelected]:
+                                                    activeTabIndex === RUBY_TAB_INDEX
+                                            })}
+                                            data-testid="gui-tab-ruby"
                                             onClick={onActivateRubyTab}
                                             role="tab"
                                             tabIndex="0"
@@ -801,6 +874,35 @@ const GUIComponent = props => {
                                                 defaultMessage="Ruby"
                                                 description="Button to get to the Ruby panel"
                                                 id="gui.smalruby3.gui.rubyTab"
+                                            />
+                                        </Tab>
+                                        {/* The Japanese tab writes the program in Japanese, in the same
+                                            editor as the Ruby tab (docs/dncl/design.md 1 章). Japanese
+                                            locales only; a lesson that does not allow it locks it */}
+                                        <Tab
+                                            className={classNames(tabClassNames.tab, {
+                                                [languageTabStyles.japaneseTabSelected]: japaneseTabActive,
+                                                [languageTabStyles.japaneseTabHidden]: !japaneseTabAvailable,
+                                                [languageTabStyles.japaneseTabLocked]: japaneseTabLocked
+                                            })}
+                                            data-testid="gui-tab-japanese"
+                                            disabled={!japaneseTabAvailable || japaneseTabLocked}
+                                            role="tab"
+                                            tabIndex="0"
+                                            title={japaneseTabLocked ?
+                                                intl.formatMessage(studuinoMode ?
+                                                    japaneseTabMessages.lockedInStuduinoMode :
+                                                    japaneseTabMessages.lockedInLesson) :
+                                                intl.formatMessage(japaneseTabMessages.title)}
+                                        >
+                                            <img
+                                                draggable={false}
+                                                src={japaneseIcon}
+                                            />
+                                            <FormattedMessage
+                                                defaultMessage="Japanese"
+                                                description="Button to get to the Japanese (共通テスト用プログラム表記) panel"
+                                                id="gui.smalruby3.gui.japaneseTab"
                                             />
                                         </Tab>
                                         {/* === Smalruby: End of ruby tab === */}
@@ -818,11 +920,12 @@ const GUIComponent = props => {
                                                 description="Link to privacy policy"
                                                 id="gui.smalruby3.gui.privacyPolicy"
                                             />
+                                            <ExternalLinkIcon />
                                         </a>
                                         <span className={styles.linkSeparator}>{'|'}</span>
                                         <a
                                             className={styles.feedbackLink}
-                                            href="https://docs.google.com/forms/d/e/1FAIpQLSemSOgv8TlJXF6vmFzVm5yUdcNZVMEKBcBcsKHnbW0RFmU3sg/viewform?usp=dialog"
+                                            href={`${FEEDBACK_FORM_URL}?usp=dialog`}
                                             rel="noopener noreferrer"
                                             target="_blank"
                                             onClick={handleFeedbackClick}
@@ -832,6 +935,7 @@ const GUIComponent = props => {
                                                 description="Link to send feedback"
                                                 id="gui.smalruby3.gui.feedback"
                                             />
+                                            <ExternalLinkIcon />
                                         </a>
                                         {/* === Smalruby: Start of bug report modal === */}
                                         {isBugReportConfigured() ? (
@@ -888,14 +992,13 @@ const GUIComponent = props => {
                                         <GenaiConcierge vm={vm} />
                                         {/* === Smalruby: End of genai concierge === */}
                                     </Box>
-                                    {/* === Smalruby: Start of DNCL extension button === */}
                                     <ExtensionsButton
                                         intl={intl}
-                                        dnclMode={dnclMode}
                                         onExtensionButtonClick={onExtensionButtonClick}
-                                        onRequestExitDnclMode={onRequestExitDnclMode}
+                                        // === Smalruby: Start of studuino mode extension button ===
+                                        studuinoMode={studuinoMode}
+                                        // === Smalruby: End of studuino mode extension button ===
                                     />
-                                    {/* === Smalruby: End of DNCL extension button === */}
                                     <Box className={styles.watermark}>
                                         <Watermark />
                                     </Box>
@@ -925,8 +1028,12 @@ const GUIComponent = props => {
                                         /> : null}
                                 </TabPanel>
                                 {/* === Smalruby: Start of ruby tab === */}
+                                {/* The Japanese tab shows this panel too: RubyTab writes the program in
+                                    Japanese while the Japanese tab is active */}
                                 <TabPanel
-                                    className={tabClassNames.tabPanel}
+                                    className={classNames(tabClassNames.tabPanel, {
+                                        [tabClassNames.tabPanelSelected]: japaneseTabActive
+                                    })}
                                     role="tabpanel"
                                 >
                                     <RubyTab
@@ -935,6 +1042,10 @@ const GUIComponent = props => {
                                         onProjectTelemetryEvent={onProjectTelemetryEvent}
                                     />
                                 </TabPanel>
+                                <TabPanel
+                                    className={classNames(tabClassNames.tabPanel, languageTabStyles.japaneseTabPanel)}
+                                    role="tabpanel"
+                                />
                                 {/* === Smalruby: End of ruby tab === */}
                             </Tabs>
                             {backpackVisible && backpackConfigured ? (
@@ -970,19 +1081,34 @@ const GUIComponent = props => {
                                 username={username}
                                 onUpdateProjectThumbnail={onUpdateProjectThumbnail}
                             />
-                            <Box
-                                className={styles.targetWrapper}
-                                role="region"
-                                aria-label={intl.formatMessage(ariaMessages.targetPane)}
-                                element="section"
+                            {/* === Smalruby: Start of Japanese right column === */}
+                            <JapaneseRightColumn
+                                active={activeTabIndex === JAPANESE_TAB_INDEX}
+                                stageSize={stageSize}
                             >
-                                <TargetPane
-                                    stageSize={stageSize}
-                                    vm={vm}
-                                    onNewSpriteClick={onNewSpriteClick}
-                                    onNewBackdropClick={onNewLibraryBackdropClick}
-                                />
-                            </Box>
+                                {/* === Smalruby: End of Japanese right column === */}
+                                {/* === Smalruby: Start of studuino practice board in the right column === */}
+                                <StuduinoRightColumn stageSize={stageSize}>
+                                {/* === Smalruby: End of studuino practice board in the right column === */}
+                                <Box
+                                    className={styles.targetWrapper}
+                                    role="region"
+                                    aria-label={intl.formatMessage(ariaMessages.targetPane)}
+                                    element="section"
+                                >
+                                    <TargetPane
+                                        stageSize={stageSize}
+                                        vm={vm}
+                                        onNewSpriteClick={onNewSpriteClick}
+                                        onNewBackdropClick={onNewLibraryBackdropClick}
+                                    />
+                                </Box>
+                                {/* === Smalruby: Start of studuino practice board in the right column === */}
+                                </StuduinoRightColumn>
+                                {/* === Smalruby: End of studuino practice board in the right column === */}
+                                {/* === Smalruby: Start of Japanese right column === */}
+                            </JapaneseRightColumn>
+                            {/* === Smalruby: End of Japanese right column === */}
                         </Box>
                     </Box>
                     <DragLayer />
@@ -1021,6 +1147,9 @@ GUIComponent.propTypes = {
     // === Smalruby: Start of lesson mode ===
     lessonTaskBarVisible: PropTypes.bool,
     // === Smalruby: End of lesson mode ===
+    // === Smalruby: Start of studuino mode extension button ===
+    studuinoMode: PropTypes.bool,
+    // === Smalruby: End of studuino mode extension button ===
     blocksId: PropTypes.string,
     canChangeLanguage: PropTypes.bool,
     canChangeColorMode: PropTypes.bool,
@@ -1113,6 +1242,9 @@ GUIComponent.propTypes = {
     renderLogin: PropTypes.func,
     // === Smalruby: Start of ruby tab ===
     rubyTabVisible: PropTypes.bool,
+    japaneseTabActive: PropTypes.bool,
+    japaneseTabAvailable: PropTypes.bool,
+    japaneseTabLocked: PropTypes.bool,
     // === Smalruby: End of ruby tab ===
     setTheme: PropTypes.func.isRequired,
     showComingSoon: PropTypes.bool,

@@ -64,6 +64,7 @@ smalruby3-editor の機能ドキュメントは **ユーザーストーリー単
 | [`extension-wedo2/`](extension-wedo2/) (`defaultHidden: true`) | ⬆️ そのまま | ✅ |
 | [`extension-mesh-v2/`](extension-mesh-v2/) | 🆕 独自 | ✅ |
 | [`extension-smalrubot-s1/`](extension-smalrubot-s1/)（アーテックロボ・Studuino 基板／旧 スモウルボットS1） | 🆕 独自 | ✅ |
+| [`studuino-mode/`](studuino-mode/) — Studuino モード（プログラムを hex にして Studuino 単体で動かす。設計） | 🆕 独自 | ✏️ |
 | [`extension-koshien/`](extension-koshien/) | 🆕 独自 | ✅ |
 | [`extension-smalruby-ruby/`](extension-smalruby-ruby/) | 🆕 独自 | ✅ |
 | [`extension-tm2scratch/`](extension-tm2scratch/) | 🆕 独自 | ✅ |
@@ -97,6 +98,7 @@ smalruby3-editor の機能ドキュメントは **ユーザーストーリー単
 
 ### その他
 
+- [`personas/`](personas/) — ペルソナ（技術の先生・中 2 の生徒）と、機能を見る 3 つの観点（機能性・安全性・操作性）。設計・レビュー・リリース確認の 2 回目で使う
 - [`architecture-overview.md`](architecture-overview.md) — モノレポ全体のアーキテクチャ概要 (パッケージ・インフラ・gem の関係 1 枚図)
 - [`adr/`](adr/) — Architecture Decision Records (Smalruby 独自の ADR)
 - [`maintenance/ci-runners.md`](maintenance/ci-runners.md) — GitHub Actions の runner の版固定（`ubuntu-latest` を使わない）

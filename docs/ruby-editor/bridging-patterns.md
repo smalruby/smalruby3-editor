@@ -97,6 +97,7 @@ Scratch の変数・リストの名前で、Ruby の情報を持たせている�
 | `__lit_<番号>__1_` | 何もしないリテラルだけの行（`"Jimmy"`） | スプライトの変数・リスト | `finish.js` の `_convertBareLiteralToAssignment` |
 | `_super_<メソッド>_<番号>_` | `super` で呼ばれる、module 側の同じ名前のメソッド | 定義ブロック（手続き名） | `class-visitor.js` |
 | `_<名前>`（`_1_文字えらぶ`・`_end`。1 けたの数字は `__1`） | 数字で始まる名前・予約語の名前の定義ブロック（「1 文字えらぶ」「end」） | 定義ブロック（Ruby のメソッド名だけ。ブロックの名前には `_` を付けない） | `src/lib/ruby-method-name.js`（P20） |
+| `studuino`（ブロック付きの呼び出し） | Studuino モードのポートの設定（`studuino do ... end`） | 作品の `extensionStorage.smalrubotS1`（ブロックにしない） | `studuino-ruby/studuino-ruby.js`・`ruby-to-blocks-converter/studuino-mode.js`（P21） |
 
 生成器だけが使う、出力の途中の目印もある（Ruby には残らない）。
 
@@ -120,6 +121,7 @@ Scratch の変数・リストの名前で、Ruby の情報を持たせている�
 - **メソッドの引数**: 番号を付けない。値は引数のブロック（`argument_reporter_string_number`）で読む。
 - **変換のたびに作り直す**: スプライトにある `_x_1_` の形の変数は、変換の前に消してから作り直す（`target-applier.js`）。
 - **生成器が名前だけで判断しない理由**: `_x_1_` は利用者が作った `@_x_1_` かもしれない。フィールドに名前しか残らないブロック（`reverse!` の受け手など）では、ほかのブロックに同じ `@ruby:lvar:x:1` があるときだけローカル変数とみなす（`variables.js` の `hasLocalVariableComment`）。
+- **保存すると値の場所の注釈は外れる**: sb3 は入力の中の変数ブロック（`data_variable`）を値（primitive）として保存し、読み込むときに別の ID のブロックを作り直すので、`move(a)` の `a` に付けた `@ruby:lvar:a:1` は読み込み直すと無くなる（代入 `a = 1` は文のブロックなので注釈が残る）。生成器は、注釈の無い変数ブロックでも、名前が `_a_1_` で、ほかのブロックに `@ruby:lvar:a:1` があれば `a` を書く（`variables.js` の `localVariableNameOf`。フィールドに名前しか残らないブロックと同じ見方）。リストのブロック（`data_listcontents`。`say(a)` / `a.sort` / `a.each` の受け手）も値として保存されるので同じ見方をし、ローカルのハッシュ `h` のリスト `__hash_h_keys__1_` / `__hash_h_values__1_` は、`@ruby:lvar:h:1` があれば `h` を書く（`data-list.js` の `hashVariableOfListBlock`）。
 
 **名前と注釈**: `LOCAL_VARIABLE_PATTERN = /^_(?![A-Z])[\p{L}_][\p{L}\p{N}_]*_\d+_$/u`（変換器 `constants.js` と生成器 `variables.js` の 2 か所）、`@ruby:lvar:<名前>:<番号>`、`+=` などは `@ruby:lvar:a:1,@ruby:syntax:+=`。
 
@@ -153,6 +155,7 @@ end
 - **呼び出し側**: 値として使う呼び出しは、呼び出しのブロック（`procedures_call`）を文の前に置き、値の場所では変数 `_return_foo_` を読む。両方に `@ruby:return:foo` を付ける。
 - **同じ行で 2 回以上呼ぶとき**（`foo(1) + foo(2)`）: 先の呼び出しの値はあとの呼び出しで上書きされるので、`_return_foo_1_ = _return_foo_` のブロックで控えておき、控えを読む。最後の 1 回より前の呼び出しは `@ruby:return:foo:<番号>` になる。
 - **呼び出しのキャッシュ（生成器）**: 生成器は `@ruby:return:foo` の `procedures_call` を書くとき、出力せずに `Generator.returnCallCache_['foo']` へ `foo(3)` を入れる。あとで同じ注釈の変数ブロック（`data_variable`）を書くときにキャッシュから取り出し、変数の代わりに `foo(3)` を書く（`procedure.js` / `data.js`）。控えのブロック（`@ruby:return:foo:1`）と初期化のブロック（`:initialize`）は何も書かない。
+- **保存すると変数ブロックの注釈は外れる**: sb3 は入力の中の変数ブロック（`data_variable`）をブロックにせず値（primitive）として保存し、読み込むときに別の ID のブロックを作り直す。そのため、値の場所の `_return_foo_` に付けた `@ruby:return:foo` は読み込み直すと無くなる（呼び出しのブロックの注釈は残る）。生成器は、注釈の無い変数ブロックでも、名前が `_return_foo_` ならキャッシュの `foo` を、`_return_foo_1_` なら `foo:1` を取り出して呼び出しを書く（`data.js` の `returnCallKeyOfVariable`）。名前は Ruby の名前ではなく変数そのものの名前で見る（Ruby の名前は、ステージでは `$_return_foo_`、`even?` のような `?` / `!` は `_` に置きかわって `@_return_even__` になり、キャッシュの名前と合わない）。値の場所の変数ブロックの注釈だけに頼る橋渡しは、保存と読み込みで壊れる。
 - **`return` があるか**: 定義の中に `return` が 1 つでもあるか（値の無い `return`、`do ... end` や `if` の中の `return` も数える）は、変換の前に分析の段（`procedures.definitions` の `hasReturn`）で `def` ごとに決める。変換の途中に、それまでに作ったブロックの注釈を文字列で探して決めてはいけない（`@ruby:return:foo` を部分一致で探すと、`return` のある `foo_bar` の後に書いた `foo` まで値を返すメソッドになり、初期化のブロックと変数 `_return_foo_` が増えていた）。
 - **`nil` / シンボル / 引数なしの `return` / かっこ**: ブロックに無い値は文字列（入力の文字そのもの。文字列のブロックを別に作らない）にして、`,@ruby:nil` / `,@ruby:symbol:a` / `,@ruby:return-bare` / `,@ruby:return-paren` を `@ruby:return` に足す。
 
@@ -169,6 +172,7 @@ end
 ```
 
 - ブロック: 定義に `_return_foo_ = ""`（`:initialize`）・`_return_foo_ = n + 1`・止める。呼び出し側は `foo(1)`（`@ruby:return:foo:1`）→ `_return_foo_1_ = _return_foo_`（控え）→ `foo(2)`（`@ruby:return:foo`）→ `say(_return_foo_1_ + _return_foo_)`。Ruby に戻すと同じコードになる。
+- **`def` より前の呼び出し**（`@a = foo(3)` のあとに `def foo(n)`）: 分析の段が `def` を先に集める（`procedures.definitions`）。ほかのブロックにならない呼び出しで、同じ名前の `def` が 1 つだけ・引数が必須だけで数が合い・`super` を使わず・module の中でないとき、変換器はその表から手続きを先に用意して、呼び出しを My Block の呼び出しにする（`_declareProcedureDefinedLater`）。値として使ったときは値を返すものとして変換し、`def` まで来て値を返さないとわかったら、`def` が先のときと同じ「命令がまちがっています」にする。引数が真偽値かどうかも `def` で決まり、それより前の呼び出しを直す（自分を呼ぶ呼び出しと同じ）。Ruby に戻すと、生成器は `def` を先に書く。`move(10)` のように、ほかのブロックになる呼び出しは今までどおり（`def` のあとに書いた `move(10)` だけが My Block の呼び出し）。
 
 **できないこと**（エラーになる形）:
 
@@ -176,7 +180,7 @@ end
 - 同じ行で値を控えたあとに、メソッドがそのメソッド自身を呼ぶ形（`return fib(n - 1) + fib(n - 2)`）。中の呼び出しが控えを上書きするので、Ruby と同じ値にならない。
 - 1 行の中で値として使う `super` が 2 つ以上ある形。
 
-**テスト**: `ruby-to-blocks-converter/method-return/method-return1.test.js`〜`method-return5.test.js`、`ruby-generator/method-return.test.js`、`ruby-roundtrip/my_blocks.test.js`、`ruby-roundtrip/method-return-value-shapes.test.js`、`ruby-roundtrip/return-literal-no-orphan.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`、`ruby-roundtrip/return-call-paren-list-and-self-line.test.js`、`ruby-roundtrip/method-return-from-analysis.test.js`。
+**テスト**: `ruby-to-blocks-converter/method-return/method-return1.test.js`〜`method-return5.test.js`、`ruby-generator/method-return.test.js`、`ruby-roundtrip/my_blocks.test.js`、`ruby-roundtrip/method-return-value-shapes.test.js`、`ruby-roundtrip/return-literal-no-orphan.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`、`ruby-roundtrip/return-call-paren-list-and-self-line.test.js`、`ruby-roundtrip/call-before-def.test.js`、`ruby-roundtrip/method-return-from-analysis.test.js`。
 
 ### P3. メソッドブロックの戻り値（文字列・配列・ハッシュのメソッド）
 
@@ -220,6 +224,7 @@ say(@_ret1.length + @_ret2.length)
 - **配列リテラルの代入**: 「すべて削除」（`@ruby:array:literal:<個数>`）と「追加する」を要素の数だけ（`@ruby:array:literal:element`）。生成器は `@ruby:array:literal:<個数>` から先の個数の「追加する」をまとめて `@a = [1, 2, 3]` に戻す。
 - **添字**: Ruby は 0 から、Scratch は 1 から数える。`@a[i]` は「`i + 1` 番目」にし、足し算に `@ruby:array:index` を付ける。生成器は `+ 1` を消して `@a[i]` に戻す。文字の位置（`"abc"[i]`）も同じ。
 - **添字が `x - 1` のとき**: ブロックで作った「(k) 番目」は、生成器が `@a[@k - 1]` と書く。変換器はこの形（引く数が整数の `1`、引かれる側が数でないブロック、`@ruby:` の注釈の無い引き算）を「`k` 番目」に戻し、`+ 1` も注釈も付けない（`variable-hash-ops.js` の `indexCountedFromOne`。`adjustIndex` が呼ぶので、`[]`・`[]=`・`insert`・`delete_at`・文字の位置 `"abc"[k - 1]` のどれにも効く）。これが無いと「((k - 1) + 1) 番目」になり、ブロックが読みにくくなっていた。ローカル変数・メソッドの引数・`rand(1..@n) - 1`・入れ子（`@a[@b[@k - 1] - 1]`）も同じ。`3 - 1` は戻さない（「3 番目」にすると生成器が `@a[2]` と書き、Ruby の文字が変わる）。`@k - 1.0`・`@k - 2` も今までどおり「`+ 1` 番目」。`@a.delete_at(@a.length - 1)` も戻さない（「（a の長さ）番目を削除する」は生成器が `delete_at(-1)` と書くので、Ruby の文字が変わる。`@a[@a.length - 1]` は「（a の長さ）番目」に戻す）。`@a.index(x)` は `@ruby:array:index` の付いた引き算なので戻さず、`@a[@a.index(x) - 1]` は外側の `- 1` だけを戻す。
+- **「(リスト) の中の (x) の場所」**: ブロックは 1 から数え、見つからないと 0 を返す。Ruby の `index` は 0 から数え、見つからないと `nil` を返す。Ruby で書いた `@a.index(x)` は「(（a の中の x の場所）- 1)」にし、引き算に `@ruby:array:index` を付ける（生成器は `@a.index(x)` に戻す）。ブロックで作った「(x) の場所」だけのものは、生成器が `(@a.index(x) || -1) + 1` と書く（ブロックと同じ値）。変換器は `@a.index(x) || -1` を「（x の場所）- 1」（`@ruby:array:index:or`。見つからないときはどちらも -1）にし、それに `+ 1`（整数の `1`）を足した形を「(x) の場所」に戻す（`operators-math.js` の `isListIndexBlock`、`control-flow.js` の `_visitListIndexOr`）。ほかのリストの添字に使うと `@b[(@a.index(x) || -1) + 1 - 1]` になる（`+ 1 - 1` を消して `@b[@a.index(x) || -1]` と書くと、ブロックに戻したときに「(x) の場所」のままにならないので消さない）。見つからないときは、Scratch の「0 番目」は空だが、Ruby は `@b[-1]` で最後の項目になり、値が合わない（添字の式が 0 になるとき（`@b[@k - 1]` で `@k` が 0）と同じ）。Ruby v1（`list("$a").index(x)`）は今までどおり。
 - **`delete_at(-1)`**: 「（リストの長さ）番目を削除する」にし、`@ruby:array:delete_at:last` を付ける。添字が「リストの長さ」なので、ブロックとして動かしても最後の項目が消える。生成器は、添字が同じリストの長さのブロックなら注釈が無くても `delete_at(-1)` と書く。注釈があって添字が `1` のもの（前の変換器が作った形）も `delete_at(-1)` と書く。利用者が添字をほかの数に書きかえたら、ふつうの `delete_at` として書く。Ruby v1（`list("$a").delete_at(-1)`）も同じで、v1 の `list("$a").delete_at(list("$a").length)` も `delete_at(-1)` に戻る（意味は同じ）。
 - **変数とリストが同じ名前のとき**: Scratch では変数 `a` とリスト `a` を同時に持てるが、Ruby の `@a` は 1 つ。生成器はリストの方を `@_a_list_`（それも使われていれば `@_a_list2_` ...）と書き、変換器は `@_a_list_` をリスト `a` に読む（`_listNameOfAlias`）。
 - **ブロック付きのメソッド**（`@a.each do |x|`）: `smalrubyRuby_arrayMethodWithBlock`。リストの ID と名前を隠しフィールド `LIST_ID` / `LIST_NAME` に持たせる（→ P13）。
@@ -253,7 +258,7 @@ say(@_a_list_[0])
 
 **できないこと**: 1 つの名前を変数とリストの両方に使う形（`@a = 0` と `@a.push(1)`）はエラー（`variableAndListSameName`）。配列リテラルに直接メソッドを使う形もエラー（`arrayLiteralReceiver`）。要素は数・文字列（式展開の文字列 `"a#{@x}"` は除く）・値のブロック（`@x`、`1 + 2`、`true` など）だけで、ほかの要素（代入などの命令 `[(@a = 1)]`、シンボル・`nil`・配列・ハッシュ・`self`、値を返すメソッドの呼び出し `[foo(1)]`）はその行の「命令がまちがっています」のエラー（`wrongInstruction`）。リストに入れられないので、黙って `0` にしない。保存済みのプロジェクトの前の形（添字 `1` に `@ruby:array:delete_at:last`）は、読みこんでもブロックは直らず、動かすと 1 番目の項目が消える（Ruby に戻すと `delete_at(-1)` なので、Ruby とブロックの動きが合わない）。Ruby タブで変換し直すと「（リストの長さ）番目」になる。`-1` 以外の負の添字（`@a[-1]`、`@a.delete_at(-2)`）は「`-1 + 1` 番目」のように数えるので、往復はするが、ブロックとして動かすと Ruby と同じ項目にならない。
 
-**テスト**: `ruby-to-blocks-converter/literal-element-not-a-value.test.js`、`ruby-to-blocks-converter/variables/variables-array-global.test.js`、`variables-array-local.test.js`、`ruby-roundtrip/variables-v2-array.test.js`、`ruby-roundtrip/list-index-parens.test.js`、`ruby-roundtrip/list-as-argument.test.js`、`ruby-roundtrip/variable-and-list-same-name.test.js`、`ruby-roundtrip/variable-or-list-kind.test.js`、`ruby-roundtrip/string-letter-index.test.js`、`ruby-roundtrip/list-index-minus-one-table.test.js`、`ruby-roundtrip/list-delete-at-last-vm.test.js`、`ruby-generator/data.test.js`。
+**テスト**: `ruby-to-blocks-converter/literal-element-not-a-value.test.js`、`ruby-to-blocks-converter/variables/variables-array-global.test.js`、`variables-array-local.test.js`、`ruby-roundtrip/variables-v2-array.test.js`、`ruby-roundtrip/list-index-parens.test.js`、`ruby-roundtrip/list-as-argument.test.js`、`ruby-roundtrip/variable-and-list-same-name.test.js`、`ruby-roundtrip/variable-or-list-kind.test.js`、`ruby-roundtrip/string-letter-index.test.js`、`ruby-roundtrip/list-index-minus-one-table.test.js`、`ruby-roundtrip/list-item-number-table.test.js`、`ruby-roundtrip/list-delete-at-last-vm.test.js`、`ruby-generator/data.test.js`。
 
 ### P5. ハッシュ
 
@@ -447,10 +452,14 @@ end
 | `a != b` | `(a = b) ではない` | 2 つに `@ruby:operator:!=:<番号>` |
 | `-a` | `0 - a` | `@ruby:unary_minus` |
 | `rand(10)`（1 以上の整数） | `0 から 9 までの乱数` | `@ruby:rand:n` |
+| `rand(@n)`（変数や式。整数の数字でないもの） | `0 から ((n) - (1)) までの乱数` | `@ruby:rand:n` |
+| `rand` / `rand()` | `0 から 1.0 までの乱数` | `@ruby:rand:float` |
 | `x.empty?` | `(x の長さ) = 0`（リストならリストの長さ） | 2 つに `@ruby:method:empty?:<番号>` |
 | `x.to_s` | `x と ""` をつなぐ | `@ruby:method:to_s` |
 | `"3".to_i` | `"3"` の切り下げ | `@ruby:method:to_i` |
 | `self.direction += 15` / `-= 15` | 右に回す / 左に回す | `@ruby:operator:+=` / `@ruby:operator:-=` |
+
+**乱数の注釈の決まり**: 生成器は、注釈があり「から」が `0` のままのときだけ元の形に戻す。`@ruby:rand:n` は「まで」が整数なら `rand(まで + 1)`、「まで」が注釈の無い「(n) - (1)」なら `rand(n)`。`@ruby:rand:float` は「まで」が `1.0` のままなら `rand`（`rand()` も `rand` と書く）。それ以外に変えたら `rand(から..まで)` と書く。「0 から 1.0 までの乱数」は、VM が「1.0」の小数点を見て小数を選び、`Math.random()`（1 未満）を掛けるので、Ruby の `rand` と同じく 0 以上 1 未満になる。`rand(@n)` は、n が 0・小数・負の数のとき Kernel#rand（`rand(0)` は 0 以上 1 未満の小数、`rand(2.5)` は 0〜1、`rand(-5)` は 0〜4）とブロック（「0 から -1」「0 から 1.5」「0 から -6」）の選ぶ数が違う。n は動かすまで分からないので、ブロックにはそのまま置き、Ruby の文字は変えない（Ruby の引数が 1 以上の整数になるプログラムを前提にする）。
 
 生成器は、内側のブロックを書くときに注釈の文字列（例: `@ruby:operator:>=:1`）を値として返し、外側のブロックが両方の値がその文字列のときだけ `a >= b` と書く。利用者が片方を書きかえたら、ふつうの `or` などとして書く。
 
@@ -467,7 +476,7 @@ say(@a.empty?)
 
 - 同じコードに戻る。
 
-**テスト**: `ruby-to-blocks-converter/operators/comparison-compound.test.js`、`comparison-not-equals.test.js`、`type-conversion.test.js`、`string.test.js`、`ruby-generator/operators/operators1.test.js`、`operators2.test.js`、`ruby-roundtrip/operators.test.js`、`operator-order.test.js`、`unary-minus.test.js`、`rand-integer.test.js`。
+**テスト**: `ruby-to-blocks-converter/operators/comparison-compound.test.js`、`comparison-not-equals.test.js`、`type-conversion.test.js`、`string.test.js`、`ruby-generator/operators/operators1.test.js`、`operators2.test.js`、`ruby-roundtrip/operators.test.js`、`operator-order.test.js`、`unary-minus.test.js`、`rand-integer.test.js`、`rand-value-and-float.test.js`。
 
 ### P11. Scratch に無いメソッド（`@ruby:method`・`@ruby:argument`）
 
@@ -632,6 +641,7 @@ move(30) # うしろ
 - 変数の注釈は `@ruby:lvar` だけ（`@ruby:variable` という注釈は無い）。変数の名前と置き場所（スプライトかステージか）で種類がわかるので、インスタンス変数とグローバル変数には注釈を付けない。
 - 変換器は、コードがその名前をどう使っているか（`@a = []` や `push` ならリスト、`@a = 0` や `+= 1` なら変数）を変換の前に調べておく（分析の段 `analysis.js` の `variables.uses`）。
 - 1 つのスプライトのコードで同じ名前を `@a` と `$a` の両方に使うことはできない。
+- 右が文字列のリテラルの `+`（`@a + "さん"`）は、コードがその名前に、いつも文字列になる値（文字列のリテラル・`gets`・`answer`・`console.gets`（日本語モードの `【外部からの入力】`）・`to_s`）のほかを入れていなければ「（ ）と（ ）」（`operator_join`）にする（`analysis.js` の `isStringValueNode`）。Ruby では左が文字列のときだけ動く（数なら TypeError）ので、ほかのブロックにはならない。一度も代入しない名前（日本語モードの `表示する(namae + "…")`）もこれで変換できる（`variable-utils.js` の `_isJoinedWithStringLiteral`）。右が数や変数の `@a + 1`・`@a + @b` は今までどおりで、`gets`・`console.gets` で入れた名前どうしは足し算のまま（`_isStringOperand`）。
 
 **往復の例**:
 
@@ -649,7 +659,7 @@ $a += 1
 
 **できないこと**（エラーになる形）: 同じ名前の変数の種類を変える（`@a = 1` と `$a = 2`、`cannotChangeVariableScope`）、定数への代入（`FOO = 1`）。
 
-**テスト**: `ruby-to-blocks-converter/variables/variables-instance1.test.js`、`variables-instance2.test.js`、`variables-global1.test.js`、`variables-global2.test.js`、`variables-scope.test.js`、`variables-data-type.test.js`、`ruby-roundtrip/variables.test.js`、`ruby-roundtrip/variable-or-list-kind.test.js`、`ruby-generator/variables.test.js`。
+**テスト**: `ruby-to-blocks-converter/variables/variables-instance1.test.js`、`variables-instance2.test.js`、`variables-global1.test.js`、`variables-global2.test.js`、`variables-scope.test.js`、`variables-data-type.test.js`、`ruby-roundtrip/variables.test.js`、`ruby-roundtrip/variable-or-list-kind.test.js`、`ruby-roundtrip/string-plus-evidence.test.js`、`ruby-generator/variables.test.js`。
 
 ### P16. 多重代入
 
@@ -777,6 +787,38 @@ _1_文字えらぶ(1)
 
 **テスト**: `ruby-roundtrip/my-block-warp-and-name.test.js`、`ruby-roundtrip/my_blocks.test.js`。
 
+### P21. Studuino モードのポートの設定（`studuino do`）と部品の呼び出し
+
+**Ruby で書きたいこと**: Studuino モードの作品の、ポートにつないだ部品（入出力の設定）と、その部品を動かす・読むこと。例: `studuino do` の中の `light_sensor :A6` と、`studuino.light_sensor`・`studuino.dc_motor(:M1).speed = 80`。
+
+**Scratch での表し方**: ポートの設定はブロックではなく、作品の `extensionStorage.smalrubotS1`（`docs/studuino-mode/README.md` の「保存の形」）。部品はポートのメニューを持つ部品のブロック（`smalrubotS1_studuino*`）。
+
+- **宣言**: 生成器は、Studuino モードのときだけ、ステージのコードの先頭に `studuino do ... end` を設定から書く（`ruby-generator/smalrubot_s1.js` の `studuinoDeclaration_` を `code-finisher.js` が呼ぶ）。変換器は、変換の前（分析の段）にステージの一番外の `studuino do` を読み（`studuino-mode.js` の `_analyzeStuduino`）、ブロックは作らず、ブロックを書きこむときに設定を置きかえて Studuino モードにする（`target-applier.js` から `_applyStuduinoSettings`）。`visitCallNode` の先頭で `studuino do` を飛ばす（`_visitStuduinoDeclaration`）。注釈は使わない（設定は `extensionStorage` にあるので）。
+- **部品の呼び出し**: `studuino.<部品の内部の名前>`、同じ種類の部品が 2 つ以上なら `studuino.<部品の内部の名前>(:<ポート>)`。メソッドの名前にポートを入れない（gem で部品の種類ごとに 1 つのメソッドにするため）。生成器は、その種類の部品がちょうど 1 つつながっていて、それがブロックのポートのときだけポートを省く（`studuino-ruby.js` の `partCallCode`）。部品・メソッド・opcode・引数の表は `src/lib/studuino-ruby/studuino-ruby.js` の 1 か所にあり、生成器・変換器・ふりがなが使う。`studuino.led(:A0)` はいったん `ruby_expression`（文字は `studuino.led(:A0)`）になり、続く `.on` の変換器が部品のブロックに変える。通常モードの命令（`studuino.turn_led_on(:left)` など）とは名前が違うのでぶつからない。古い `studuino.led("left", true)`（引数 2 つ）も、引数の数で部品の呼び出しと分かれる。
+- **宣言が無いとき**: 宣言が無いコード（スプライト・宣言を消したステージ）は、いまの作品の設定を宣言とみなす。通常モードは決まったポート（`DEFAULT_PORTS`）を使う。
+
+**往復の例**:
+
+```ruby
+studuino do
+  dc_motor :M1, calibration: 90
+  dc_motor :M2
+  light_sensor :A6
+end
+
+when_flag_clicked do
+  if studuino.light_sensor < 300
+    studuino.dc_motor(:M1).forward
+  end
+end
+```
+
+- 同じコードに戻り、ポートの設定は M1・M2 = DC モーター（M1 は補正 90）・A6 = 光センサーになる。
+
+**できないこと**: `studuino do` の中に部品の宣言以外は書けない。つないでいないポートの部品・ポートに合わない部品・ポートを省いたのにその部品が 2 つ以上か 1 つもない・シンボルでないポート・知らない部品・同じポートの 2 回の宣言・範囲の外の補正値・ステージ以外や一番外でない `studuino do`・Studuino モードでの通常モードの呼び出し（`studuino.action(...)`）はエラー（P17）。`x = studuino.led(:A0)` のように部品だけを値にすると `ruby_expression` のまま残る（`studuino` だけを書いたときと同じ）。
+
+**テスト**: `ruby-roundtrip/studuino-mode.test.js`、`furigana-annotator.test.js`。
+
 ## 注釈 `@ruby:*` の一覧（仕様）
 
 「書く」はその注釈を作るところ、「読む」は使うところ。変換器・生成器は `packages/scratch-gui/src/lib/` の `ruby-to-blocks-converter/` と `ruby-generator/` のこと。
@@ -788,7 +830,7 @@ _1_文字えらぶ(1)
 | `@ruby:return-bare` | `,@ruby:return-bare`（`@ruby:return` に足す） | 変換器 `expressions.js` | 生成器 `data.js` | `return` | P2 |
 | `@ruby:return-paren` | `,@ruby:return-paren` | 変換器 `expressions.js` | 生成器 `data.js` | `return (x + 1)` | P2 |
 | `@ruby:nil` | `@ruby:nil`（`@ruby:return` に足す） | 変換器 `my-blocks.js` / `expressions.js` | 生成器 `data.js` | `return nil` | P2・P9 |
-| `@ruby:array` | `literal:<個数>` / `literal:element` / `index` / `delete_at:last`（読むだけ: `delete_at:random` / `insert:last` / `insert:random`） | 変換器 `variables.js` / `variable-list-ops.js` / `variable-hash-ops.js` / `operators.js` | 生成器 `data-list.js` / `operators.js` / `operators-math-gen.js` | `@ruby:array:literal:3` | P4 |
+| `@ruby:array` | `literal:<個数>` / `literal:element` / `index` / `index:or` / `delete_at:last`（読むだけ: `delete_at:random` / `insert:last` / `insert:random`） | 変換器 `variables.js` / `variable-list-ops.js` / `variable-hash-ops.js` / `operators.js` / `operators-math.js` | 生成器 `data-list.js` / `operators.js` / `operators-math-gen.js` | `@ruby:array:literal:3` | P4 |
 | `@ruby:list_ref` | `@ruby:list_ref:KEYS\|VALUES:<リストの ID>:<名前>` | 変換器 `smalruby-ruby.js` | VM `scratch-vm/src/extensions/smalruby_ruby/block-method-executors.js` | `@ruby:list_ref:KEYS:abc:_hash_h_keys_` | P13 |
 | `@ruby:hash` | `literal:<組の数>` / `literal:values` / `literal:key:sym\|str` / `literal:value` / `get:sym\|str` / `set:sym\|str` / `set:delete:key` / `set:push:key` / `set:push:value` / `length` / `key?[:sym\|:str]` | 変換器 `variables.js` / `variable-hash-ops.js` / `variable-list-ops.js` | 生成器 `data-list.js` | `@ruby:hash:get:sym` | P5 |
 | `@ruby:class` | `@ruby:class` / `@ruby:class:<部分>,...`（`<=親`・`name=`・属性名・`attr_accessor=a+b`・`include=M`） | 変換器 `class-visitor.js`（スプライトのコメント） | 生成器 `index.js` / `class-wrapper.js` / `code-finisher.js`、GUI `settings-menu.jsx` / `mobile-drawer.jsx` | `@ruby:class:<=//Smalruby3/Sprite,name=Cat` | P6 |
@@ -802,7 +844,7 @@ _1_文字えらぶ(1)
 | `@ruby:variable_condition` | `@ruby:variable_condition` | 変換器 `node-utils.js` | 生成器 `operators.js` | `if @f` | P9 |
 | `@ruby:operator` | `>=:<番号>` / `<=:<番号>` / `!=:<番号>` / `=~:<番号>[:receiver]` / `!~:<番号>[:receiver]` / `+=` / `-=` | 変換器 `operators.js` / `motion.js` | 生成器 `operators.js` / `motion.js` | `@ruby:operator:>=:1` | P8・P10 |
 | `@ruby:unary_minus` | `@ruby:unary_minus` | 変換器 `operators-math.js` | 生成器 `operators-math-gen.js` | `-@a` | P10 |
-| `@ruby:rand` | `@ruby:rand:n` | 変換器 `operators-math.js` | 生成器 `operators-math-gen.js` | `rand(10)` | P10 |
+| `@ruby:rand` | `@ruby:rand:n` / `@ruby:rand:float` | 変換器 `operators-math.js` | 生成器 `operators-math-gen.js` | `rand(10)` / `rand(@n)` / `rand` | P10 |
 | `@ruby:method` | `@ruby:method:<名前>`（`puts` / `print` / `p` / `gets` / `clone` / `wait` / `with_screen_refresh` / `to_s` / `to_i`）、`@ruby:method:empty?:<番号>` | 変換器 `looks.js` / `sensing.js` / `control.js` / `operators.js` / `variable-list-ops.js` | 生成器 `looks.js` / `sensing.js` / `control.js` / `operators.js` / `operators-math-gen.js` / `data-list.js`、変換器 `node-utils.js`（型の推定） | `@ruby:method:puts` | P10・P11 |
 | `@ruby:argument` | `@ruby:argument:1:type:Integer\|Float` | 変換器 `looks.js` | 生成器 `looks.js` | `puts(1)` | P11 |
 | `@ruby:syntax` | `+=` / `-=` / `*=` / `/=` / `%=` / `elsif:<番号>` / `if_modifier` / `unless` / `unless_else` / `unless_modifier` / `case:<式>:<番号>` / `while` / `wait_until` / `begin_end` / `return` | 変換器 `variables.js` / `ast-handlers/control-flow.js` / `expressions.js` | 生成器 `data.js` / `control.js` / `scrub.js`、変換器 `my-blocks.js` | `@ruby:syntax:elsif:1` | P2・P12 |
@@ -866,11 +908,12 @@ defineBlockRubyTable('Motion blocks ⇔ Ruby', [
 
 | 日本語モード | Ruby | 決めているところ |
 |---|---|---|
-| 小文字で始まる名前 `x` | `@x` | `src/lib/dncl/dncl-state.js` の `mapVarName` |
+| 小文字で始まる名前 `x` | `@x` | `src/lib/dncl/ja-notation-table.js` の `variable` |
 | 大文字で始まり、配列として使う名前 `Data` | `@_array_Data_` | 同上 |
 | 大文字で始まる、それ以外の名前 `Kosu` | `@_var_Kosu_` | 同上 |
+| 大文字で始まる関数の引数 `Data`（`関数 goukei(Data):`） | `_Data`（`def goukei(_Data)`。ブロックの引数も `_Data`） | `packages/ja-notation/src/parameter-name.js`。変換器（`_toSnakeCaseLowercase`）と生成器（`procedure.js` の `toSnakeCaseLowercase`）は、`_` と大文字で始まる引数の名前を小文字にしない（変換器はローカル変数の名前にも同じ関数を使うので、ルビータブの `_Foo = 1` も `_Foo` のまま戻る） |
 
-Ruby から日本語モードに戻すときは `src/lib/dncl/ruby-to-dncl-identifier.js` が元の名前に戻す。
+Ruby から日本語モードに戻すときは `src/lib/dncl/ja-notation-table.js` の逆向きの表（`SMALRUBY_RUBY_TO_JA` の `variable`）が元の名前に戻す。
 
 日本語モードの変換を作り直す（`ja-notation`。[`converter-roadmap.md`](converter-roadmap.md) の 2 章・4 章）ための安全網は 2 つある。
 

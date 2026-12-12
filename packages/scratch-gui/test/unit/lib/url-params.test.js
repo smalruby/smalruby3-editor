@@ -63,3 +63,28 @@ describe('removeUrlParam', () => {
         expect(removeUrlParam('https://example.test/a?x=1', 'devlogin')).toBeNull();
     });
 });
+
+describe('url-params lesson', () => {
+    afterEach(() => {
+        window.history.replaceState(null, '', '/');
+    });
+
+    test('reads the ids of the lesson with the slashes', () => {
+        window.history.replaceState(null, '', '/?lesson=kyou-kara-programmer/blocks-l1/blocks-l1-repeat');
+        const { getUrlParams } = loadFresh();
+        expect(getUrlParams().lesson).toBe('kyou-kara-programmer/blocks-l1/blocks-l1-repeat');
+    });
+
+    test('reads the encoded slashes too', () => {
+        window.history.replaceState(null, '', '/?lesson=kyou-kara-programmer%2Fblocks-l1');
+        const { getUrlParams } = loadFresh();
+        expect(getUrlParams().lesson).toBe('kyou-kara-programmer/blocks-l1');
+    });
+
+    test('is null without the parameter or with an empty value', () => {
+        window.history.replaceState(null, '', '/?tab=ruby');
+        expect(loadFresh().getUrlParams().lesson).toBeNull();
+        window.history.replaceState(null, '', '/?lesson=');
+        expect(loadFresh().getUrlParams().lesson).toBeNull();
+    });
+});

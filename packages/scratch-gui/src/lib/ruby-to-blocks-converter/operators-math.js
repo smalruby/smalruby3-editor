@@ -1,5 +1,6 @@
 // === Smalruby: This file is Smalruby-specific (arithmetic operators and math function handlers) ===
 import _ from 'lodash';
+import Primitive from './primitive';
 import { numberArg, registerSendTable } from './send-table';
 
 const Math = '::Math';
@@ -10,6 +11,41 @@ const UNARY_MINUS_COMMENT = '@ruby:unary_minus';
 
 /** Marker on "pick random (0) to (n - 1)" that came from `rand(n)` (the generator writes `rand(n)` back). */
 const RAND_N_COMMENT = '@ruby:rand:n';
+
+/** Marker on "pick random (0) to (1.0)" that came from `rand` (the generator writes `rand` back). */
+const RAND_FLOAT_COMMENT = '@ruby:rand:float';
+
+// `@a.index(x)` is "(item # of x in a) - 1" with this mark (`variable-list-ops.js`).
+const ARRAY_INDEX_COMMENT = '@ruby:array:index';
+// `@a.index(x) || -1`: the same block, -1 when the item is not in the list (issue #2125).
+const ARRAY_INDEX_OR_COMMENT = '@ruby:array:index:or';
+
+/**
+ * Whether a converted value is the integer literal `n` (not `1.0`).
+ * @param {object} converter - The converter instance.
+ * @param {*} value - The converted value.
+ * @param {number} n - The integer.
+ * @returns {boolean} True if the value is the integer n.
+ */
+const isIntegerLiteral = function (converter, value, n) {
+    if (_.isNumber(value)) return value === n;
+    return converter._isPrimitive(value) && value.type === 'int' && Number(value.value) === n;
+};
+
+/**
+ * Whether a block is "(item # of x in list) - 1" made from `@a.index(x)` with the mark `comment`.
+ * @param {object} converter - The converter instance.
+ * @param {*} block - The converted value.
+ * @param {string} comment - The whole comment of the block.
+ * @returns {boolean} True if it is.
+ */
+const isListIndexBlock = function (converter, block, comment) {
+    if (!converter._isBlock(block) || block.opcode !== 'operator_subtract' || !block.comment) return false;
+    const text = converter._context.comments[block.comment];
+    if (!text || text.text !== comment) return false;
+    const inner = block.inputs.NUM1 && converter._context.blocks[block.inputs.NUM1.block];
+    return Boolean(inner && inner.opcode === 'data_itemnumoflist');
+};
 
 /**
  * `x.round`, `x.abs`, `x.floor` and `x.ceil` map one to one onto a block (see `send-table.js`):
@@ -48,12 +84,14 @@ const OperatorsMath = {
         converter.registerOnSend('variable', '+', 1, (params) => {
             const { receiver, args } = params;
             const variable = converter.lookupVariableFromVariableBlock(receiver);
-            if (!converter._isStringVariable(variable)) return null;
 
             let rh = args[0];
             if (_.isArray(rh)) {
                 if (rh.length !== 1) return null;
                 rh = rh[0];
+            }
+            if (!converter._isStringVariable(variable) && !converter._isJoinedWithStringLiteral(variable, rh)) {
+                return null;
             }
 
             // Boolean values are not valid operands for string concatenation
@@ -85,10 +123,45 @@ const OperatorsMath = {
                 block.comment = converter._createComment(RAND_N_COMMENT, block.id);
                 return block;
             }
-            if (!converter._isBlock(args[0]) || args[0].opcode !== 'ruby_range') return null;
-            if (converter._context.rangesWithWrongEnd.has(args[0].id)) return null;
+            if (converter._isBlock(args[0]) && args[0].opcode === 'ruby_range') {
+                if (converter._context.rangesWithWrongEnd.has(args[0].id)) return null;
+                return converter._changeBlock(args[0], 'operator_random', 'value');
+            }
+            // `rand(n)` with a value (`rand(@n)`, `rand(@a.length)`) is "pick random (0) to
+            // ((n) - (1))" (issue #2049). n is known only when the code runs, so for an n of 0, a
+            // float or a negative number the block picks something else than Kernel#rand does
+            // (`rand(0)` is a float from 0 to 1, the block -1 or 0). The Ruby stays as it was.
+            if (!converter._isValueBlock(args[0]) || converter._getBlockType(args[0]) === 'value_boolean') {
+                return null;
+            }
+            const block = converter._createBlock('operator_random', 'value');
+            converter._addNumberInput(block, 'FROM', 'math_number', 0, 1);
+            const to = converter._createBlock('operator_subtract', 'value');
+            converter._addNumberInput(to, 'NUM1', 'math_number', args[0], '');
+            converter._addNumberInput(to, 'NUM2', 'math_number', 1, '');
+            converter._addNumberInput(block, 'TO', 'math_number', to, 10);
+            block.comment = converter._createComment(RAND_N_COMMENT, block.id);
+            return block;
+        });
 
-            return converter._changeBlock(args[0], 'operator_random', 'value');
+        converter.registerOnSend('self', 'rand', 0, () => {
+            // `rand` picks a float from 0 up to (not including) 1 (issue #2049). "pick random (0)
+            // to (1.0)" picks the same: the decimal point of "1.0" makes the VM pick a float, and
+            // it multiplies `Math.random()`, which is below 1.
+            const block = converter._createBlock('operator_random', 'value');
+            converter._addNumberInput(block, 'FROM', 'math_number', 0, 1);
+            converter._addNumberInput(block, 'TO', 'math_number', new Primitive('float', 1, null), 10);
+            block.comment = converter._createComment(RAND_FLOAT_COMMENT, block.id);
+            return block;
+        });
+
+        // `@a.index(x) || -1` is "(item # of x in a) - 1": both are -1 when x is not in the list.
+        converter.registerOnOr((operands) => {
+            if (!isListIndexBlock(converter, operands[0], ARRAY_INDEX_COMMENT)) return null;
+            if (!isIntegerLiteral(converter, operands[1], -1)) return null;
+            const block = operands[0];
+            block.comment = converter._createComment(ARRAY_INDEX_OR_COMMENT, block.id);
+            return block;
         });
 
         ['+', '-', '*', '/', '%'].forEach((operator) => {
@@ -117,6 +190,20 @@ const OperatorsMath = {
                 if (converter._isTrue(rh) || converter._isFalse(rh)) return null;
 
                 if (!converter._isNumberOrBlock(rh)) return null;
+
+                // `(@a.index(x) || -1) + 1` is the value of "item # of x in a" itself: the block
+                // made in the block editor is written so (issue #2125).
+                if (
+                    operator === '+' &&
+                    isListIndexBlock(converter, receiver, ARRAY_INDEX_OR_COMMENT) &&
+                    isIntegerLiteral(converter, rh, 1)
+                ) {
+                    const itemNum = converter._context.blocks[receiver.inputs.NUM1.block];
+                    delete receiver.inputs.NUM1;
+                    converter._discardBlock(receiver);
+                    itemNum.parent = null;
+                    return itemNum;
+                }
 
                 let opcode;
                 if (operator === '+') {

@@ -453,6 +453,8 @@ test('Koshien Blocks', (t) => {
         new KoshienBlocks(runtime);
         st.ok(events.includes('PROJECT_START'));
         st.ok(events.includes('PROJECT_STOP_ALL'));
+        // The Japanese tab starts the game over after making the blocks again.
+        st.ok(events.includes('KOSHIEN_RESTART_GAME'));
         st.end();
     });
 

@@ -3,6 +3,7 @@
  * レッスンの説明文（#1780）: 課題のページに入れる文と、いつ入れる・いつ聞くか。
  */
 import { MAX_ASSIGNMENT_PAGE_TEXT_LENGTH } from '../../../src/lib/classroom-assignment-utils.js';
+import { assignableCourses } from '../../../src/lib/classroom-course-picker.js';
 import {
     autoDescriptionPages,
     buildLessonDescription,
@@ -130,7 +131,8 @@ describe('buildLessonDescription', () => {
     });
 
     test('fits in one page in every locale, even with everything chosen', () => {
-        COURSES.forEach((c) => {
+        // 課題に選べるコースだけ（レッスン 0 だけのコースは選べない・#3045）
+        assignableCourses(COURSES).forEach((c) => {
             const all = c.lessons.flatMap((l) => l.challenges.map((ch) => ch.id));
             const full = {
                 ...draft,
@@ -213,11 +215,13 @@ describe('shouldAskOverwrite / overwriteDescriptionPages', () => {
 });
 
 describe('firstLessonDraft', () => {
-    test('the first lesson of the first course, all its challenges', () => {
+    test('the first lesson of the first course, all its challenges with the default marks', () => {
         const first = firstLessonDraft();
+        const challenges = COURSES[0].lessons[0].challenges;
         expect(first.courseId).toBe(COURSES[0].id);
-        expect(first.challengeIds).toEqual(COURSES[0].lessons[0].challenges.map((c) => c.id));
-        expect(first.requiredChallengeIds).toEqual([]);
+        expect(first.challengeIds).toEqual(challenges.map((c) => c.id));
+        // #2794: ★ required unless advanced, as when the course is chosen in the list
+        expect(first.requiredChallengeIds).toEqual(challenges.filter((c) => !c.advanced).map((c) => c.id));
         expect(first.completion).toEqual({ type: 'all', count: null });
         expect(first.submitWork).toBe(false);
     });

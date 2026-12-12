@@ -1,3 +1,13 @@
+---
+paths:
+  - "tools/autopilot/**"
+  - "bin/autopilot-*"
+  - "bin/bot-*"
+  - "docs/autopilot/**"
+  - ".claude/skills/autopilot/**"
+  - ".claude/skills/check-autopilot/**"
+---
+
 # autopilot — 状態機械・ラベル・単一ライターの規約
 
 状態遷移の**正準表と不変条件の解説**は `docs/autopilot/state-machine.md`。本ファイルは
@@ -52,7 +62,7 @@ Status / AI Status / ラベルの集合を変更したら、**必ず次の 3 つ
 | `⏳ waiting` | `WAITING_LABEL` | `autopilot-after` の先行 Issue 待ち | daemon が**毎 tick 状態から動的に導出**して付け外し（`waitingLabelAction`）。静的に一度付ける実装にしない |
 | `🔬 spike` | `SPIKE_LABEL` | 要件の相談・調査中（Discussing / triage・understand の質問 🙋 待ち） | daemon が**毎 tick 状態から導出**して付け外し（`isSpikeItem` → `labelActions`）。Issue 面だけ（PR は `skipSpike`）。終端に残ったものは healing が外す。人間の手動付与は扱わない（導出が正） |
 | `🧱 infra` | `INFRA_LABEL` | infra だけを変える Issue（infra-first・後方互換のみ・develop へ先行マージ） | Issue を作る側（decompose / 人間）が付ける。**daemon は読むだけ**（merge で GitHub の Issue を閉じない・`autopilot-after` の相手としては GitHub で closed まで未完了）。prod デプロイ成功で `Deploy Infra` workflow が閉じる |
-| `👥 human-review-required` | `HUMAN_REVIEW_LABEL` | Bot 権限外パスを含む PR（個人トークン経路） | プロンプトが付与。**autopilot は外さない**（外すのは人間） |
+| `👥 human-review-required` | `HUMAN_REVIEW_LABEL` | 本人以外のレビューを必須にする PR | 人間が付ける。**autopilot は付けも外しもしない**（worker は workflow のファイルを push しないので、個人トークン経路の PR はもう作らない・#2902） |
 
 ### ラベル判定は `labelActions()` が唯一の真実（二重定義しない）
 
@@ -122,7 +132,18 @@ daemon / プロンプトが GitHub に置く「機械が識別するコメント
 | `<!-- autopilot-continuation ... -->` | checkpoint の残タスク | ファイル + コメント。iteration で世代管理 |
 | `<!-- autopilot-tracker-status -->`（`TRACKER_STICKY_MARKER`） | 分解済み EPIC（トラッカー）Issue 本体の sub-issue 進捗 + Close 指示（#934） | `upsertMarkedComment` → 内部で `stickyUpsertPlan` を再利用（本文同一なら PATCH スキップ）。対象選別は `needsTrackerSticky`（トラッカー && 非終端 && sub-issue total>0） |
 | `<!-- autopilot-epic-decisions count=N -->`（`EPIC_DECISIONS_MARKER`・`epic-flow.js`） | EPIC の Issue の「決定待ち」まとめコメント（1 つ）。**書くのは daemon だけ**（worker は結果の `decisions` で渡す） | `nextEpicDecisionsBody` — 埋めた JSON と合わせて同じものは置きかえ、変わらなければ書かない（`upsertMarkedComment`） |
+| `<!-- autopilot-fix-reset round=N -->`（`FIX_RESET_MARKER`・`epic-flow.js`） | 人間が 🙋 を外した topic 宛ての PR の、Must の直しの回数の数え直し（#2721）。**書くのは daemon だけ** | `fixResetPlan` — いまの round で印があれば書かない。両方の面を外した解除は、直しが尽きたときに timeline から `fixResetRoundFromUnlabels`（印より後の人間の解除だけ・#2725）。数えるのは `roundSinceReset` |
 | `<!-- autopilot-review-findings round=N -->`（`reviewFindingsMarker`） | review フェーズの全指摘のまとめコメント（`M1` / `Q1` / `FYI1` 連番・#1248） | `findReviewFindingsComment` — 同じ round が既にあれば **PATCH**（二重投稿しない）。新 round は `nextReviewFindingsRound`、連番の継続は `nextReviewFindingNumbers` |
+| `<!-- autopilot-protected-diff -->` | implement が workflow のファイル（Bot 権限外パス）を変えたいときに、push せずに Issue へ書く差分（#2902）。**書くのは worker**、機械は読まない | プロンプト（`autopilot-implement.md` の 3.5）が書く前に同じマーカー・同じ中身のコメントを探す |
+| `<!-- autopilot-topic-sync-handoff pr=N cause=C -->`（`topicSyncHandoffMarker`・`epic-pr.js`） | develop を topic に取り込む PR を人間に渡したときの EPIC へのコメント（#3306）。**書くのは daemon だけ**（`applyEpicTopicSync`） | `shouldPostTopicSyncHandoff`（メモリの `handedOff` と理由）→ 無ければ `hasTopicSyncHandoffComment`（Bot の同じ目印があれば書かない） |
+| `<!-- autopilot-credential-rotation assignee=<担当> -->`（`credentialAlertMarker`・`credentials.js`） | 鍵と読むだけの PAT の期限が近づいたときの人間待ちの Issue の本文の 1 行目（#3355）。**書くのは daemon だけ**（組み込みのタスク `credential-expiry`） | タスクの記録の `credentialAlert` → 無ければ `pickCredentialAlertIssue`（同じ担当の目印で Bot が作った開いた Issue があれば作らない） |
+| `<!-- autopilot-untrusted-issue -->`（`UNTRUSTED_ISSUE_MARKER`） | 外部の人が書いた Issue・本文を外部の人が書きかえた Issue を、worker を起こさずに Blocked にしたときの説明（#2901）。**書くのは daemon だけ**（`checkIssueTrust`） | `hasUntrustedIssueComment` — Bot の同じ目印があれば書かない（Blocked にはする） |
+
+**目印は autopilot の Bot が書いたものだけを信じる**（#2900）。daemon はコメントを `listIssueComments`（書いた人を残し、
+`screenComments` で信用しない書き手のものを捨てる）からだけ読み、コメント・レビューの書き手の判定は `isTrustedAuthor`
+（書きこみの権限がある人 + Bot）1 つを通す。「Bot でない = 人間」で判定する新しいコードを書かない。
+Bot かどうかも login の名前だけで比べない（同じ名前の User でなりすませる）。`isAutopilotBot` / `isCiBot` を使う
+（種類が Bot であることが必須・id が分かれば id でも比べる）。書いた人の無いコメントは信じない側に倒す。
 
 新種のマーカー付きコメントを追加するときも同じ形（マーカー定数 + 判定純粋関数 +
 upsert/skip 計画を phases.js に、I/O を project.js/daemon に）にする。

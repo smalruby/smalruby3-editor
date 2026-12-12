@@ -21,17 +21,28 @@ export const HINT_TARGETS = Object.freeze({
     HINT_BUTTON: 'hint-button',
     // メッシュの練習相手のパネル（閉じているときは小さな「練習相手」のボタン）
     PRACTICE_PARTNER: 'practice-partner',
+    // アーテックロボの練習用の基板のパネル（たたんでいるときは小さな「練習用の基板」のボタン・#2170）
+    PRACTICE_BOARD: 'practice-board',
     // 課題バーの役のボタン（役のあるチャレンジの「役を決めよう」のページ）
     ROLE_PICKER: 'role-picker',
     // 「どこでしょう？」のクイズの問い（components/lesson-part-quiz/・#2134）
     PART_QUIZ: 'part-quiz',
+    // ルビータブのエディタとツールバー（Ruby のコース。行・▶・命令一覧のスイッチは `focus` で指す）
+    RUBY_EDITOR: 'ruby-editor',
+    RUBY_TOOLBAR: 'ruby-toolbar',
     KEYBOARD: 'keyboard',
 });
 
 // 吹き出しをかぶせない部品（出ているときだけ）。練習相手のパネルはボタンを押しながらヒントを読むので、
-// 吹き出しで隠さない（#1643）。コスチュームタブ・音タブの左の一覧（components/asset-panel/selector.jsx）も、
+// 吹き出しで隠さない（#1643）。練習用の基板のパネルも、スライダーを動かしながらヒントを読むので隠さない（#2170）。コスチュームタブ・音タブの左の一覧（components/asset-panel/selector.jsx）も、
 // ヒントを読みながら絵や音をえらぶので隠さない（タブの下に置くと一覧にかぶり、2 つめの絵が見えなかった・#2146）
-const AVOID_SELECTORS = ['[data-testid="lesson-practice-partner"]', '[class*="selector_wrapper_"]'];
+const AVOID_SELECTORS = [
+    '[data-testid="lesson-practice-partner"]',
+    '[data-testid="studuino-practice-board"]',
+    // Studuino モードの練習用の基板（右の列・components/studuino-practice-board/studuino-mode-practice-board.jsx）
+    '[data-testid="studuino-mode-practice-board"]',
+    '[class*="selector_wrapper_"]',
+];
 
 /** 吹き出しを置く側。`inside` は指す場所の中、`center` は画面の真ん中（矢印なし）。 */
 export const HINT_SIDES = Object.freeze({
@@ -47,6 +58,9 @@ export const HINT_SIDES = Object.freeze({
 const BLOCKS = '[class*="blocks_blocks_"]';
 // スクリプトエリアに置いてあるスクリプト（いちばん上のブロックの組）
 const CODE_SCRIPTS = `${BLOCKS} .blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas > .blocklyBlock`;
+// ルビータブの命令一覧（components/command-list/）とツールバーの「命令一覧」のスイッチ。ルビータブを指す吹き出しは
+// これにかぶせない。命令一覧の命令を押させるページで、吹き出しが一覧やスイッチを隠して押せなかった（R1 の 0-4・#3351）
+const RUBY_COMMAND_LIST_PARTS = ['[data-testid="command-list"]', '[data-testid="ruby-toolbar-command-list"]'];
 
 // DOM の探し方。selectors は候補（最初に見えたもの。`union` なら見えたもの全部を合わせた矩形）。
 // Smalruby の部品（サイドレール・拡張機能のボタン）は data-testid で探す。upstream の部品は
@@ -130,6 +144,16 @@ const TARGET_SPECS = {
         selectors: ['[data-testid="lesson-practice-partner"]', '[data-testid="lesson-practice-partner-open"]'],
         sides: [HINT_SIDES.LEFT, HINT_SIDES.BOTTOM, HINT_SIDES.INSIDE],
     },
+    [HINT_TARGETS.PRACTICE_BOARD]: {
+        // 開いたパネルを先に探し、閉じているときは開くボタンを指す（Studuino モードの基板は右の列にあり、
+        // たたむ・ひらくボタンは無い・#3103）
+        selectors: [
+            '[data-testid="studuino-practice-board"]',
+            '[data-testid="studuino-mode-practice-board"]',
+            '[data-testid="studuino-practice-board-open"]',
+        ],
+        sides: [HINT_SIDES.LEFT, HINT_SIDES.BOTTOM, HINT_SIDES.INSIDE],
+    },
     [HINT_TARGETS.ROLE_PICKER]: {
         // components/lesson-task-bar/lesson-role-picker.jsx のボタンの並び（下の「前回は…」の一言は含めない）。
         // 課題バーは吹き出しより上に描かれ、吹き出しはバーの下から置く（hintViewport）ので、下に置いてしっぽを上に向ける
@@ -139,8 +163,31 @@ const TARGET_SPECS = {
         // ボタンに届かない。このページは練習相手を使う前に読むので、パネルにかぶってもしっぽでボタンを指す
         coverAvoid: true,
     },
+    // ルビータブ（components/ruby-toolbar/・containers/ruby-tab.jsx の data-testid）。`ring` は周りを暗くせずに
+    // 黄色の輪で指す。読む段では、指した行の前後の行と吹き出しのブロックを見比べながら読むので、周りを暗くしない
+    // （docs/lessons/design.md の「Ruby のコース」）
+    [HINT_TARGETS.RUBY_EDITOR]: {
+        selectors: ['[data-testid="ruby-editor"]'],
+        // エディタは広いので、吹き出しはエディタの中に置く（ステージにかぶせない）
+        sides: [HINT_SIDES.INSIDE],
+        ring: true,
+        avoid: RUBY_COMMAND_LIST_PARTS,
+    },
+    [HINT_TARGETS.RUBY_TOOLBAR]: {
+        selectors: ['[data-testid="ruby-toolbar"]'],
+        sides: [HINT_SIDES.BOTTOM, HINT_SIDES.INSIDE],
+        ring: true,
+        avoid: RUBY_COMMAND_LIST_PARTS,
+    },
     [HINT_TARGETS.KEYBOARD]: { selectors: [], sides: [] },
 };
+
+/**
+ * 周りを暗くせずに、指すものを黄色の輪で囲む場所か（ルビータブ）。
+ * @param {?string} target - 指す場所（`HINT_TARGETS`）。
+ * @returns {boolean} 輪で指すか。
+ */
+export const hintRing = (target) => Boolean(target && TARGET_SPECS[target] && TARGET_SPECS[target].ring);
 
 /**
  * 指す場所の中の 1 つのもの（`steps[].focus` の `kind`）。場所（`target`）より細かく、押すもの 1 つを指す
@@ -154,6 +201,12 @@ const TARGET_SPECS = {
  * - `costume` {number}: コスチュームタブの左の一覧の、何番目の絵か（1 から）
  * - `soundPlay`: 音タブの再生ボタン（▶。押すと選んでいる音が鳴る）
  * - `spriteAdd` / `backdropAdd`: スプライトを選ぶボタン・背景を選ぶボタン（スプライトペインの右下の丸いボタン）
+ * - `rubyLine` {line}: ルビータブのエディタの何行目か（1 から）の、文の部分（字下げのあとから行の終わりまで）。
+ *   画面に見えていない行は null（エディタを指す）。DOM の要素ではないので、押したこと（`advanceOn` の
+ *   `focusClicked`）には使えない
+ * - `rubyRun`: ルビータブのツールバーの ▶（プログラムを動かす）
+ * - `rubyCommandList`: ルビータブのツールバーの「命令一覧」のスイッチ（スイッチが出ていないタブでは見つからず、
+ *   `target` を指す）
  */
 export const HINT_FOCUS = Object.freeze({
     PALETTE_BLOCK: 'paletteBlock',
@@ -164,6 +217,9 @@ export const HINT_FOCUS = Object.freeze({
     SOUND_PLAY: 'soundPlay',
     SPRITE_ADD: 'spriteAdd',
     BACKDROP_ADD: 'backdropAdd',
+    RUBY_LINE: 'rubyLine',
+    RUBY_RUN: 'rubyRun',
+    RUBY_COMMAND_LIST: 'rubyCommandList',
 });
 
 // opcode・なかまの id はブロックの g の class と、ツールボックスのなかまの id になる（scratch-blocks が付ける）。
@@ -182,6 +238,10 @@ const FOCUS_SIDES = {
     [HINT_FOCUS.SOUND_PLAY]: [HINT_SIDES.TOP, HINT_SIDES.RIGHT],
     [HINT_FOCUS.SPRITE_ADD]: [HINT_SIDES.LEFT, HINT_SIDES.TOP],
     [HINT_FOCUS.BACKDROP_ADD]: [HINT_SIDES.LEFT, HINT_SIDES.TOP],
+    // エディタの行は、行の下に出す（指した行とその前の行は隠さない。下の行にはかぶる）。下に収まらなければ上、右
+    [HINT_FOCUS.RUBY_LINE]: [HINT_SIDES.BOTTOM, HINT_SIDES.TOP, HINT_SIDES.RIGHT],
+    [HINT_FOCUS.RUBY_RUN]: [HINT_SIDES.BOTTOM, HINT_SIDES.RIGHT],
+    [HINT_FOCUS.RUBY_COMMAND_LIST]: [HINT_SIDES.BOTTOM, HINT_SIDES.LEFT],
 };
 
 const toRect = (r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
@@ -324,6 +384,10 @@ export const findHintFocusElement = (focus, doc) => {
             return firstVisible(doc, '[class*="sprite-selector_add-button_"] [class*="action-menu_main-button_"]');
         case HINT_FOCUS.BACKDROP_ADD:
             return firstVisible(doc, '[class*="stage-selector_add-button_"] [class*="action-menu_main-button_"]');
+        case HINT_FOCUS.RUBY_RUN:
+            return firstVisible(doc, '[data-testid="ruby-toolbar-execute"]');
+        case HINT_FOCUS.RUBY_COMMAND_LIST:
+            return firstVisible(doc, '[data-testid="ruby-toolbar-command-list"]');
         default:
             return null;
     }
@@ -375,6 +439,156 @@ const findStageSpriteRect = (doc, vm) => {
         : stageBoundsToRect(bounds, canvasRect);
 };
 
+// ルビータブのエディタ（Monaco）。containers/ruby-tab.jsx が window.monaco を出している。ほかの部品の Monaco
+// （吹き出しの中など）を使わないよう、ルビータブのエディタの包み（data-testid="ruby-editor"）の中にあるものに限る
+const findRubyEditor = (doc) => {
+    const wrapper = firstVisible(doc, '[data-testid="ruby-editor"]');
+    const win = doc.defaultView;
+    const monaco = win && win.monaco;
+    if (!wrapper || !monaco || !monaco.editor || typeof monaco.editor.getEditors !== 'function') return null;
+    return (
+        monaco.editor.getEditors().find((editor) => {
+            const node = editor && typeof editor.getDomNode === 'function' ? editor.getDomNode() : null;
+            return Boolean(node && wrapper.contains(node));
+        }) || null
+    );
+};
+
+// エディタの行の文の部分（字下げのあとから行の終わりまで）。空の行は行の頭。見えていない行は null
+const findRubyLineRect = (doc, line) => {
+    if (!Number.isInteger(line) || line < 1) return null;
+    const editor = findRubyEditor(doc);
+    const model = editor && editor.getModel();
+    if (!model || line > model.getLineCount()) return null;
+    const startColumn = model.getLineFirstNonWhitespaceColumn(line) || 1;
+    const endColumn = model.getLineMaxColumn(line);
+    const start = editor.getScrolledVisiblePosition({ lineNumber: line, column: startColumn });
+    const end = editor.getScrolledVisiblePosition({ lineNumber: line, column: endColumn });
+    if (!start || !end) return null;
+    const box = editor.getDomNode().getBoundingClientRect();
+    if (start.top < 0 || start.top + start.height > box.bottom - box.top) return null;
+    const rect = {
+        left: box.left + start.left,
+        top: box.top + start.top,
+        // 空の行でも輪が見えるよう、1 文字ぶんは幅をとる
+        right: box.left + Math.max(end.left, start.left + 8),
+        bottom: box.top + start.top + start.height,
+    };
+    return isVisibleRect(rect) ? rect : null;
+};
+
+// エディタの行の、行ぜんたい（エディタの左の端から右の端まで）。見えていない行は null。`clip` なら、エディタの上か下の
+// 端で一部が切れている行も、見えている部分を返す（押して答えるとき。切れていても、見えている所を押せばその行）
+const rubyLineRow = (editor, line, clip = false) => {
+    const model = editor.getModel();
+    if (!model || !Number.isInteger(line) || line < 1 || line > model.getLineCount()) return null;
+    const position = editor.getScrolledVisiblePosition({ lineNumber: line, column: 1 });
+    if (!position) return null;
+    const box = editor.getDomNode().getBoundingClientRect();
+    let top = box.top + position.top;
+    let bottom = top + position.height;
+    if (clip) {
+        top = Math.max(top, box.top);
+        bottom = Math.min(bottom, box.bottom);
+        if (bottom <= top) return null;
+    } else if (top < box.top || bottom > box.bottom) {
+        return null;
+    }
+    return { left: box.left, top, right: box.right, bottom };
+};
+
+// 行の受けもちの矩形。行ぜんたいに、行の上のふりがなの帯（ふりがなモードの ViewZone・行と行のあいだに入る）を足す。
+// ふりがなは、その下の行の読みなので、帯を押してもその行にする（#3046）。上の行が見えていなければ、行の上の端から
+// （1 行目は、エディタの上の端から）。`clip` は rubyLineRow と同じ
+const rubyLineHitRow = (editor, line, clip = false) => {
+    const row = rubyLineRow(editor, line, clip);
+    if (!row) return null;
+    const above = line > 1 ? rubyLineRow(editor, line - 1, clip) : null;
+    let top = row.top;
+    if (above) top = Math.min(above.bottom, row.top);
+    else if (line === 1) top = Math.min(editor.getDomNode().getBoundingClientRect().top, row.top);
+    return { ...row, top };
+};
+
+/**
+ * ルビータブのエディタの、何行目かの行ぜんたい（行の上のふりがなの帯も入れる）の矩形（viewport 座標）。
+ * 「何行目でしょう？」のクイズで、まちがえたときに正しい行を光らせる（#3046）。
+ * @param {Document} doc - 探す document。
+ * @param {number} line - 行（1 から）。
+ * @returns {?{left: number, top: number, right: number, bottom: number}} 矩形。エディタが無い・見えていない行は null。
+ */
+export const findRubyLineRowRect = (doc, line) => {
+    try {
+        const editor = doc && findRubyEditor(doc);
+        return editor ? rubyLineHitRow(editor, line) : null;
+    } catch (e) {
+        return null;
+    }
+};
+
+/**
+ * ルビータブのエディタの、点（viewport 座標）がある行。「何行目でしょう？」のクイズの答え（#3046）。クイズのあいだは
+ * 画面に透明な受け皿を重ねるので、Monaco の当たり判定（DOM を見る）は使わず、行の位置から求める。行の文の外
+ * （行番号・行の終わりのうしろ・行の上のふりがな）を押しても、その行にする（子どもが行をねらって押しやすいように）。
+ * @param {Document} doc - 探す document。
+ * @param {{x: number, y: number}} point - 点。
+ * @returns {?number} 行（1 から）。エディタの外・プログラムの下の空きは null。
+ */
+export const findRubyLineAtPoint = (doc, point) => {
+    try {
+        const editor = doc && findRubyEditor(doc);
+        const model = editor && editor.getModel();
+        if (!model) return null;
+        for (let line = 1; line <= model.getLineCount(); line++) {
+            const row = rubyLineHitRow(editor, line, true);
+            if (row && point.x >= row.left && point.x <= row.right && point.y >= row.top && point.y < row.bottom) {
+                return line;
+            }
+        }
+        return null;
+    } catch (e) {
+        return null;
+    }
+};
+
+/**
+ * ルビータブのエディタを縦にスクロールする。「何行目でしょう？」のクイズのあいだは受け皿がホイールを受けるので、
+ * その分をエディタに渡す（下のほうの行・問いの札の下に隠れた行も見られるように・#3046）。
+ * @param {Document} doc - 探す document。
+ * @param {number} deltaY - スクロールする量（px）。
+ * @returns {boolean} スクロールしたら true。エディタが無ければ false。
+ */
+export const scrollRubyEditorBy = (doc, deltaY) => {
+    try {
+        const editor = doc && findRubyEditor(doc);
+        if (!editor || !Number.isFinite(deltaY) || deltaY === 0) return false;
+        editor.setScrollTop(Math.max(0, editor.getScrollTop() + deltaY));
+        return true;
+    } catch (e) {
+        return false;
+    }
+};
+
+/**
+ * ルビータブのエディタの、何行目かをエディタの真ん中に出す（クイズでまちがえたとき、正しい行が見えていない・問いの札に
+ * 隠れているときに、光らせる前に見せる・#3046）。
+ * @param {Document} doc - 探す document。
+ * @param {number} line - 行（1 から）。
+ * @returns {boolean} 動かしたら true。エディタが無い・行が無ければ false。
+ */
+export const revealRubyLine = (doc, line) => {
+    try {
+        const editor = doc && findRubyEditor(doc);
+        const model = editor && editor.getModel();
+        if (!model || !Number.isInteger(line) || line < 1 || line > model.getLineCount()) return false;
+        // 1 = monaco.editor.ScrollType.Immediate（すぐに動かす。光らせる場所をすぐ求めるため）
+        editor.revealLineInCenter(line, 1);
+        return true;
+    } catch (e) {
+        return false;
+    }
+};
+
 /**
  * 指す 1 つのもの（`focus`）の矩形（viewport 座標）。見つからなければ null（呼ぶ側は `target` の場所を指す）。
  * @param {?object} focus - 指す 1 つのもの（`HINT_FOCUS`）。
@@ -386,6 +600,13 @@ const findStageSpriteRect = (doc, vm) => {
 export const findHintFocusRect = (focus, doc, { vm = null } = {}) => {
     if (!focus || !doc) return null;
     if (focus.kind === HINT_FOCUS.STAGE_SPRITE) return findStageSpriteRect(doc, vm);
+    if (focus.kind === HINT_FOCUS.RUBY_LINE) {
+        try {
+            return findRubyLineRect(doc, focus.line);
+        } catch (e) {
+            return null;
+        }
+    }
     const el = findHintFocusElement(focus, doc);
     if (!el) return null;
     const rect = toRect(el.getBoundingClientRect());

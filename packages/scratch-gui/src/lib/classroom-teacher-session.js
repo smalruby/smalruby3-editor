@@ -203,10 +203,13 @@ const decideTeacherRestore = ({ session, cachedToken, devlogin }) => {
  * @param {string|null} params.lastClassroomId - last opened assignment
  * @param {number} params.unreadCount - unread お知らせ
  * @param {number} [params.kickRequestCount] - pending kick requests (#1200)
+ * @param {boolean} [params.canResume] - class management is hidden and can be shown again (#3220)
  * @returns {Array<{id: string, badge: boolean, count?: number}>} menu items
  */
-const teacherMenuItems = ({ lastClassroomId, unreadCount, kickRequestCount = 0 }) => {
+const teacherMenuItems = ({ lastClassroomId, unreadCount, kickRequestCount = 0, canResume = false }) => {
     const items = [];
+    // Escape hides class management (#3220): the way back to the hidden screen comes first.
+    if (canResume) items.push({ id: 'resume', badge: false });
     // Kick requests stop the class until handled, so they come first and only
     // while there is something to handle.
     if (kickRequestCount > 0) items.push({ id: 'kick-requests', badge: true, count: kickRequestCount });

@@ -52,6 +52,7 @@ const baseProps = () => ({
     onMissPartQuiz: jest.fn(),
     onShowCompleted: jest.fn(),
     onOpenChallenge: jest.fn(),
+    onOpenStuduinoLessonGuard: jest.fn(),
     onSetRole: jest.fn(),
     onRequestNewProject: jest.fn(),
     onShowHint: jest.fn(),
@@ -271,6 +272,61 @@ describe('LessonMode container', () => {
         expect(onMissPartQuiz).toHaveBeenCalledWith('blocks-l0-where');
     });
 
+    describe('questions on lines while another sprite is in the editor (#3316)', () => {
+        const sprite = (id, name) => ({ id, isOriginal: true, isStage: false, getName: () => name });
+        const makeVm = (editing) => {
+            const cat = sprite('cat', 'Sprite1');
+            const mouse = sprite('mouse', 'Mouse1');
+            const vm = {
+                runtime: { targets: [mouse, cat] },
+                editingTarget: editing === 'mouse' ? mouse : cat,
+                setEditingTarget: jest.fn(),
+            };
+            return vm;
+        };
+        const quizProps = (vm, editingTargetId, extra = {}) => ({
+            ...baseProps(),
+            current: findChallenge('ruby1-l4-read'),
+            hint: { visible: false, index: 0, count: 1, step: {} },
+            onSolvePartQuiz: jest.fn(),
+            editingTargetId,
+            vm,
+            ...extra,
+        });
+
+        test('puts the cat (the sprite of the program asked about) back in the editor', () => {
+            const vm = makeVm('mouse');
+            renderLessonMode(quizProps(vm, 'mouse'));
+            expect(vm.setEditingTarget).toHaveBeenCalledWith('cat');
+        });
+
+        test('does not change the sprite in the editor when the cat is in it', () => {
+            const vm = makeVm('cat');
+            renderLessonMode(quizProps(vm, 'cat'));
+            expect(vm.setEditingTarget).not.toHaveBeenCalled();
+        });
+
+        test('does not count a click on a line of the mouse as an answer', () => {
+            const vm = makeVm('mouse');
+            const onMissPartQuiz = jest.fn();
+            const { getByTestId } = renderLessonMode(quizProps(vm, 'mouse', { onMissPartQuiz }));
+            fireEvent.pointerDown(getByTestId('lesson-part-quiz-catcher'), { clientX: 5, clientY: 5 });
+            expect(onMissPartQuiz).not.toHaveBeenCalled();
+        });
+
+        test('does not change the sprite while another challenge is being prepared', () => {
+            const vm = makeVm('mouse');
+            renderLessonMode(quizProps(vm, 'mouse', { pendingChallengeId: 'ruby1-l4-edit-speed' }));
+            expect(vm.setEditingTarget).not.toHaveBeenCalled();
+        });
+
+        test('does not change the sprite after all the questions are answered', () => {
+            const vm = makeVm('mouse');
+            renderLessonMode(quizProps(vm, 'mouse', { partQuizSolved: 3 }));
+            expect(vm.setEditingTarget).not.toHaveBeenCalled();
+        });
+    });
+
     test('hint button shows the hint, and hides it when it is visible', () => {
         const props = {
             ...baseProps(),
@@ -399,6 +455,36 @@ describe('LessonMode container', () => {
         await flush();
         expect(props.onRequestNewProject).toHaveBeenCalledTimes(1);
         expect(props.onOpenChallenge).toHaveBeenCalledWith('blocks-l1-quiz', null);
+    });
+
+    test('the control course in the Studuino mode asks to go back to the normal mode first (#3094)', () => {
+        const props = {
+            ...baseProps(),
+            pendingChallengeId: 'ctrl-l1-measure',
+            studuinoMode: true,
+            onOpenStuduinoLessonGuard: jest.fn(),
+        };
+        const { rerender } = renderLessonMode(props);
+        expect(props.onOpenStuduinoLessonGuard).toHaveBeenCalledWith({
+            kind: 'start',
+            courseId: 'jidou-sensor-motor',
+        });
+        expect(props.onRequestNewProject).not.toHaveBeenCalled();
+        // 通常モードにもどしたら始まる
+        rerender({ ...props, studuinoMode: false });
+        expect(props.onRequestNewProject).toHaveBeenCalledTimes(1);
+    });
+
+    test('other courses start in the Studuino mode as before (#3094)', () => {
+        const props = {
+            ...baseProps(),
+            pendingChallengeId: CHALLENGE_ID,
+            studuinoMode: true,
+            onOpenStuduinoLessonGuard: jest.fn(),
+        };
+        renderLessonMode(props);
+        expect(props.onOpenStuduinoLessonGuard).not.toHaveBeenCalled();
+        expect(props.onRequestNewProject).toHaveBeenCalledTimes(1);
     });
 
     test('waits until a project is showing before starting a new one', () => {
@@ -562,6 +648,74 @@ describe('LessonMode container', () => {
         // 作品が差しかわるとステージも変わる
         vm.runtime.getTargetForStage.mockReturnValue({ id: 'b' });
         expect(isCurrent()).toBe(false);
+    });
+
+    describe('moving on to the next challenge inside the lesson (#3350)', () => {
+        const NEXT_ID = 'blocks-l1-repeat';
+        const hint = { visible: false, index: 0, count: 0, step: null };
+        // チャレンジを開いて（ステージ stageA）、そのチャレンジのレッスンモードにいる状態にする
+        const openFirst = async () => {
+            const stageA = { id: 'a' };
+            const vm = { id: 'vm', runtime: { getTargetForStage: jest.fn(() => stageA) } };
+            const props = startedProps({ vm });
+            const utils = renderLessonMode(props);
+            finishCreating(utils.rerender, props);
+            await flush();
+            await flush();
+            expect(props.onOpenChallenge).toHaveBeenCalledWith(CHALLENGE_ID, null);
+            const opened = {
+                ...props,
+                current: findChallenge(CHALLENGE_ID),
+                hint,
+                pendingChallengeId: null,
+                isAnyCreatingNewState: false,
+                isShowingProject: true,
+                isShowingWithoutId: true,
+            };
+            utils.rerender(opened);
+            window.confirm.mockClear();
+            props.onRequestNewProject.mockClear();
+            return { ...utils, opened, vm };
+        };
+
+        test('does not ask when the changed project is the one of the previous challenge', async () => {
+            const { rerender, opened } = await openFirst();
+            rerender({ ...opened, projectChanged: true, pendingChallengeId: NEXT_ID });
+            expect(window.confirm).not.toHaveBeenCalled();
+            expect(opened.onRequestNewProject).toHaveBeenCalledTimes(1);
+        });
+
+        test('does not ask after "try another challenge" closed the lesson', async () => {
+            const { rerender, opened } = await openFirst();
+            rerender({ ...opened, current: null, projectChanged: true, pendingChallengeId: NEXT_ID });
+            expect(window.confirm).not.toHaveBeenCalled();
+        });
+
+        test('asks when choosing the same challenge again after "try another challenge" closed the lesson', async () => {
+            const { rerender, opened } = await openFirst();
+            rerender({ ...opened, current: null, projectChanged: true, pendingChallengeId: CHALLENGE_ID });
+            expect(window.confirm).toHaveBeenCalledTimes(1);
+        });
+
+        test('asks when another project replaced the one of the lesson', async () => {
+            const { rerender, opened, vm } = await openFirst();
+            vm.runtime.getTargetForStage.mockReturnValue({ id: 'b' });
+            rerender({ ...opened, current: null, projectChanged: true, pendingChallengeId: NEXT_ID });
+            expect(window.confirm).toHaveBeenCalledTimes(1);
+        });
+
+        test('asks after "End lesson" (the project is outside the lesson from then on)', async () => {
+            const { rerender, opened, getByTestId } = await openFirst();
+            fireEvent.click(getByTestId('lesson-task-bar-end'));
+            rerender({ ...opened, current: null, projectChanged: true, pendingChallengeId: NEXT_ID });
+            expect(window.confirm).toHaveBeenCalledTimes(1);
+        });
+
+        test('asks when starting the same challenge again (e.g. changing the role)', async () => {
+            const { rerender, opened } = await openFirst();
+            rerender({ ...opened, projectChanged: true, pendingChallengeId: CHALLENGE_ID });
+            expect(window.confirm).toHaveBeenCalledTimes(1);
+        });
     });
 
     test('does not open the challenge when it was cancelled during the setup', async () => {

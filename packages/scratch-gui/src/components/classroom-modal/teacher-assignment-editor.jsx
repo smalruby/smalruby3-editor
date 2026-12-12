@@ -15,10 +15,12 @@ import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import {
     MAX_ASSIGNMENT_PAGES,
     MAX_ASSIGNMENT_PAGE_TEXT_LENGTH,
+    canDescribeFromStarter,
     normalizeMeshGroupLimit,
 } from '../../lib/classroom-assignment-utils.js';
 import { effectiveScoring, lessonChanges } from '../../lib/classroom-lesson-settings.js';
 import { findCourse } from '../../lib/lessons/courses.js';
+import { AskAiButton } from '../ask-ai/ask-ai.jsx';
 import styles from './classroom-modal.css';
 import ErrorDisplay from './error-display.jsx';
 import LessonScoringField, { lessonScoringMessages } from './lesson-scoring-field.jsx';
@@ -41,6 +43,41 @@ const messages = defineMessages({
         defaultMessage: 'After submitting their own',
         description: "Assignment editor: peer view option — students see classmates' work once they submit",
         id: 'gui.classroom.assignmentEditor.peerViewAfterSubmit',
+    },
+    starterDescribe: {
+        defaultMessage: 'Draft the description from the starter',
+        description: 'Assignment editor: AI button that drafts page 1 from the starter project (#2517)',
+        id: 'gui.classroom.assignmentEditor.starterDescribe',
+    },
+    starterDescribeRunning: {
+        defaultMessage: 'Drafting the description…',
+        description: 'Assignment editor: the starter description button while the AI is working (#2517)',
+        id: 'gui.classroom.assignmentEditor.starterDescribeRunning',
+    },
+    starterDescribeNeedsStarter: {
+        defaultMessage: 'Set a starter project to use this.',
+        description: 'Assignment editor: why the starter description button cannot be pressed (#2517)',
+        id: 'gui.classroom.assignmentEditor.starterDescribeNeedsStarter',
+    },
+    starterDescribeConfirm: {
+        defaultMessage: "Replace page 1's text with the AI's draft?",
+        description: 'Assignment editor: asked before the AI draft replaces text already in page 1 (#2517)',
+        id: 'gui.classroom.assignmentEditor.starterDescribeConfirm',
+    },
+    starterDescribeReplace: {
+        defaultMessage: 'Replace',
+        description: "Assignment editor: replace page 1 with the AI's draft (#2517)",
+        id: 'gui.classroom.assignmentEditor.starterDescribeReplace',
+    },
+    starterDescribeCancel: {
+        defaultMessage: 'Cancel',
+        description: 'Assignment editor: keep page 1 as it is (#2517)',
+        id: 'gui.classroom.assignmentEditor.starterDescribeCancel',
+    },
+    starterDescribeDrafted: {
+        defaultMessage: "This is the AI's draft. Read it, fix it, and then save.",
+        description: 'Assignment editor: shown after the AI draft is put into page 1 (#2517)',
+        id: 'gui.classroom.assignmentEditor.starterDescribeDrafted',
     },
     advancedSummary: {
         defaultMessage: 'Peer view: {peerView} · Mesh: {mesh}',
@@ -241,6 +278,9 @@ const TeacherAssignmentEditor = ({
     lessonPanelAutoOpen,
     descriptionQuestion,
     onAnswerDescriptionQuestion,
+    starterDescribe,
+    onCancelDescribeFromStarter,
+    onDescribeFromStarter,
     onLessonPanelAutoOpened,
     onLessonPanelClose,
     onAddPage,
@@ -264,31 +304,21 @@ const TeacherAssignmentEditor = ({
     const advancedRef = useRef(null);
     const advancedToggleRef = useRef(null);
     const handleToggleAdvanced = useCallback(() => setShowAdvanced((v) => !v), []);
-    // ✕ (#1770) and Escape: the panel unmounts, so keep the keyboard user on the toggle.
+    // ✕ (#1770): the panel unmounts, so keep the keyboard user on the toggle.
     const handleCloseAdvanced = useCallback(() => {
         setShowAdvanced(false);
         if (advancedToggleRef.current) advancedToggleRef.current.focus();
     }, []);
-    // The open panel floats over the pages, so a click elsewhere or Escape
-    // closes it. Escape is caught in the capture phase and stopped there:
-    // otherwise the same key also reaches the modal and closes it.
+    // The open panel floats over the pages, so a click elsewhere closes it.
+    // Escape hides the whole class management with it (#3220).
     useEffect(() => {
         if (!showAdvanced) return () => {};
         const handleDown = (e) => {
             if (advancedRef.current && !advancedRef.current.contains(e.target)) setShowAdvanced(false);
         };
-        const handleKey = (e) => {
-            if (e.key !== 'Escape') return;
-            e.stopPropagation();
-            handleCloseAdvanced();
-        };
         document.addEventListener('mousedown', handleDown);
-        document.addEventListener('keydown', handleKey, true);
-        return () => {
-            document.removeEventListener('mousedown', handleDown);
-            document.removeEventListener('keydown', handleKey, true);
-        };
-    }, [showAdvanced, handleCloseAdvanced]);
+        return () => document.removeEventListener('mousedown', handleDown);
+    }, [showAdvanced]);
     const hasAdvanced = Boolean(onChangePeerView || onChangeMeshGroupLimit);
     // With many settings it is easy to lose track of which values are still
     // unsaved, so a value that differs from the saved one is coloured (in the
@@ -342,6 +372,20 @@ const TeacherAssignmentEditor = ({
 
     const handleDescriptionYes = useCallback(() => onAnswerDescriptionQuestion(true), [onAnswerDescriptionQuestion]);
     const handleDescriptionNo = useCallback(() => onAnswerDescriptionQuestion(false), [onAnswerDescriptionQuestion]);
+
+    // ［スターターから説明を作る］(#2517): the AI drafts page 1 from the starter. Nothing
+    // is saved; the teacher reads the draft and saves with［課題を保存］.
+    const describeStatus = (starterDescribe && starterDescribe.status) || 'idle';
+    const describeRunning = describeStatus === 'running';
+    const hasStarter = canDescribeFromStarter(starterMode);
+    const handleDescribeFromStarter = useCallback(
+        () => onDescribeFromStarter && onDescribeFromStarter(),
+        [onDescribeFromStarter],
+    );
+    const handleConfirmDescribeFromStarter = useCallback(
+        () => onDescribeFromStarter && onDescribeFromStarter({ confirmed: true }),
+        [onDescribeFromStarter],
+    );
 
     const handleStarterFileClick = useCallback(() => starterFileInputRef.current?.click(), []);
     const handleStarterFileChange = useCallback(
@@ -460,6 +504,55 @@ const TeacherAssignmentEditor = ({
                             </button>
                         </div>
                     )}
+                    {/* #2517: the question, the note and the failure of［スターターから説明を作る］
+                        sit above the pages (like the lesson question): the side column has no
+                        room left at 1300x600 (R6). */}
+                    {describeStatus === 'confirm' && (
+                        <div
+                            className={classNames(styles.confirmNote, styles.starterDescribeNotice)}
+                            data-testid="classroom-assignment-describe-starter-confirm"
+                            role="group"
+                        >
+                            <span className={styles.starterDescribeNoticeText}>
+                                {intl.formatMessage(messages.starterDescribeConfirm)}
+                            </span>
+                            <button
+                                autoFocus
+                                className={styles.lessonDescriptionAnswer}
+                                data-testid="classroom-assignment-describe-starter-cancel"
+                                type="button"
+                                onClick={onCancelDescribeFromStarter}
+                            >
+                                {intl.formatMessage(messages.starterDescribeCancel)}
+                            </button>
+                            <button
+                                className={styles.lessonDescriptionAnswer}
+                                data-testid="classroom-assignment-describe-starter-replace"
+                                type="button"
+                                onClick={handleConfirmDescribeFromStarter}
+                            >
+                                {intl.formatMessage(messages.starterDescribeReplace)}
+                            </button>
+                        </div>
+                    )}
+                    {describeStatus === 'drafted' && (
+                        <p
+                            className={classNames(styles.starterDescribeNotice, styles.starterDescribeDrafted)}
+                            data-testid="classroom-assignment-describe-starter-drafted"
+                            role="status"
+                        >
+                            {intl.formatMessage(messages.starterDescribeDrafted)}
+                        </p>
+                    )}
+                    {describeStatus === 'failed' && (
+                        <p
+                            className={classNames(styles.confirmNote, styles.starterDescribeNotice)}
+                            data-testid="classroom-assignment-describe-starter-error"
+                            role="alert"
+                        >
+                            {starterDescribe.message}
+                        </p>
+                    )}
                     {/* The pages are a list whose length the teacher decides (up
                     to 10), so only this frame scrolls (R6 exception). */}
                     <div className={styles.assignmentEditorPages} data-testid="classroom-assignment-pages">
@@ -560,6 +653,32 @@ const TeacherAssignmentEditor = ({
                                 onChange={handleStarterFileChange}
                             />
                         </div>
+                        {onDescribeFromStarter && (
+                            <div
+                                className={styles.assignmentStarterDescribe}
+                                data-testid="classroom-assignment-describe-starter-section"
+                            >
+                                <AskAiButton
+                                    busy={describeRunning}
+                                    className={styles.assignmentStarterDescribeButton}
+                                    disabled={!hasStarter || describeRunning || isSaving}
+                                    testId="classroom-assignment-describe-starter"
+                                    onClick={handleDescribeFromStarter}
+                                >
+                                    {intl.formatMessage(
+                                        describeRunning ? messages.starterDescribeRunning : messages.starterDescribe,
+                                    )}
+                                </AskAiButton>
+                                {!hasStarter && (
+                                    <p
+                                        className={styles.assignmentStarterDescribeLine}
+                                        data-testid="classroom-assignment-describe-starter-reason"
+                                    >
+                                        {intl.formatMessage(messages.starterDescribeNeedsStarter)}
+                                    </p>
+                                )}
+                            </div>
+                        )}
                         {hasExistingStarter && starterMode === 'none' && (
                             <p className={styles.assignmentStarterWarning}>
                                 <FormattedMessage
@@ -726,6 +845,13 @@ TeacherAssignmentEditor.propTypes = {
     // #1780: show「ページの説明をレッスンの説明で上書きしますか？」
     descriptionQuestion: PropTypes.bool,
     onAnswerDescriptionQuestion: PropTypes.func,
+    // #2517:［スターターから説明を作る］. Omit onDescribeFromStarter to hide the button.
+    starterDescribe: PropTypes.shape({
+        status: PropTypes.oneOf(['idle', 'confirm', 'running', 'drafted', 'failed']),
+        message: PropTypes.string,
+    }),
+    onCancelDescribeFromStarter: PropTypes.func,
+    onDescribeFromStarter: PropTypes.func,
     onLessonPanelAutoOpened: PropTypes.func,
     onLessonPanelClose: PropTypes.func,
     onAddPage: PropTypes.func.isRequired,

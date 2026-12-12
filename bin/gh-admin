@@ -28,7 +28,7 @@
 #   bin/gh-admin variable set AWS_DEPLOY_ROLE_ARN --body "arn:..."
 #   bin/gh-admin secret set INFRA_STG_DOTENV_SMALRUBY_ADMIN < infra/smalruby-admin/.env.stg
 #   bin/gh-admin api --method PUT repos/{owner}/{repo}/environments/stg
-#   bin/gh-admin --whoami        トークンの持ち主と対象リポジトリを表示する
+#   bin/gh-admin --whoami        トークンの持ち主・期限・対象リポジトリを表示する
 #
 # `--repo` は省略できる（既定で smalruby/smalruby3-editor を補う）。
 set -euo pipefail
@@ -70,7 +70,7 @@ gh-admin: repo 設定だけを admin トークンで操作するラッパ
 
 許可されるのは Actions の Variables / Secrets と Environments の操作だけです。
 それ以外（merge / branch protection / リポジトリ削除など）は通しません。
-通常の操作は bot トークンを使ってください: GH_TOKEN="$(bin/bot-token)" gh ...
+通常の操作は bot トークンを使ってください: bin/bot-gh ...
 EOS
     exit 2
 }
@@ -135,6 +135,11 @@ case "$1" in
         echo "token owner : ${login}"
         echo "token source: ${GH_ADMIN_TOKEN:+env GH_ADMIN_TOKEN}${GH_ADMIN_TOKEN:-${TOKEN_FILE}}"
         echo "default repo: ${REPO_DEFAULT}"
+        # 期限は応答の頭から取る（値は出さない。rate_limit は上限を消費しない）。期限の無い PAT は頭が付かない。
+        # 取れなくても --whoami を止めない（set -e / pipefail で抜けないよう || true）。
+        expires="$({ GH_TOKEN="${TOKEN}" gh api --include rate_limit 2>/dev/null || true; } \
+            | sed -n 's/^[Gg]ithub-[Aa]uthentication-[Tt]oken-[Ee]xpiration:[[:space:]]*//p' | tr -d '\r' | head -1)"
+        echo "expires     : ${expires:-不明（期限なし、または取れない）}"
         # 権限は「何が通るか」で示す（PAT の権限一覧は API から引けないため）。
         if GH_TOKEN="${TOKEN}" gh api "repos/${REPO_DEFAULT}/actions/variables" --silent 2>/dev/null; then
             echo "variables    : ok"
@@ -185,7 +190,7 @@ case "$1" in
         [[ -n "${path}" ]] || die "API パスを指定してください"
         allow_api_path "${path}" || die "このパスは gh-admin では実行できません: ${path}
   許可: repos/<owner>/<repo>/actions/{variables,secrets}...、repos/<owner>/<repo>/environments...
-  それ以外は bot トークンで実行してください: GH_TOKEN=\"\$(bin/bot-token)\" gh api ..."
+  それ以外は bot トークンで実行してください: bin/bot-gh api ..."
         exec env GH_TOKEN="${TOKEN}" gh api "$@"
         ;;
     *)

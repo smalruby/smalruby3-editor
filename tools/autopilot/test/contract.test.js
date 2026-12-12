@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const os = require('os');
 const fs = require('fs');
 const path = require('path');
-const { validateResult, readResultFile, detectToken, TOKENS } = require('../src/contract');
+const { validateResult, normalizeResult, readResultFile, detectToken, TOKENS } = require('../src/contract');
 
 test('validateResult: accepts a valid done payload', () => {
     const r = validateResult({
@@ -74,6 +74,41 @@ test('readResultFile: parses and validates a file', () => {
     fs.unlinkSync(p);
     assert.equal(r.ok, true);
     assert.equal(r.result.issue, 5);
+});
+
+test('normalizeResult: hitl without reason takes summary as the reason (#2632)', () => {
+    const obj = { issue: 2621, phase: 'review', signal: 'hitl', summary: 'Bot のトークンが取れない', hitlKind: 'environment' };
+    const n = normalizeResult(obj);
+    assert.equal(n.reason, 'Bot のトークンが取れない');
+    assert.equal(obj.reason, undefined, '入力は変えない');
+    assert.equal(validateResult(n).ok, true);
+    assert.equal(normalizeResult({ ...obj, reason: '' }).reason, 'Bot のトークンが取れない');
+    assert.equal(normalizeResult({ ...obj, reason: '  ' }).reason, 'Bot のトークンが取れない');
+});
+
+test('normalizeResult: leaves other results as they are (#2632)', () => {
+    const withReason = { issue: 1, phase: 'triage', signal: 'hitl', summary: 's', reason: 'r' };
+    assert.equal(normalizeResult(withReason), withReason);
+    const noSummary = { issue: 1, phase: 'triage', signal: 'hitl', summary: '' };
+    assert.equal(normalizeResult(noSummary), noSummary);
+    assert.equal(validateResult(normalizeResult(noSummary)).ok, false);
+    const badReason = { issue: 1, phase: 'triage', signal: 'hitl', summary: 's', reason: 3 };
+    assert.equal(normalizeResult(badReason), badReason);
+    const done = { issue: 1, phase: 'triage', signal: 'done', summary: 's', hitl: false };
+    assert.equal(normalizeResult(done), done);
+    assert.equal(normalizeResult(null), null);
+});
+
+test('readResultFile: accepts hitl without reason by using summary (#2632)', () => {
+    const p = path.join(os.tmpdir(), `autopilot-test-hitl-${process.pid}.json`);
+    fs.writeFileSync(p, JSON.stringify({
+        issue: 2621, phase: 'review', signal: 'hitl', hitlKind: 'environment',
+        summary: 'Bot のトークンが取れないため、まとめコメントを書けない',
+    }));
+    const r = readResultFile(p);
+    fs.unlinkSync(p);
+    assert.equal(r.ok, true, r.errors.join('; '));
+    assert.equal(r.result.reason, 'Bot のトークンが取れないため、まとめコメントを書けない');
 });
 
 test('readResultFile: reports missing file', () => {

@@ -1,12 +1,22 @@
-import { COURSES, defineCourse, defineLesson, LANGUAGES } from '../../../../src/lib/lessons/courses';
+import {
+    COURSE_CATEGORIES,
+    COURSES,
+    defineCourse,
+    defineLesson,
+    LANGUAGES,
+} from '../../../../src/lib/lessons/courses';
 import { emptyProgress } from '../../../../src/lib/lessons/lesson-progress';
 import {
-    COURSE_NAV_THRESHOLD,
+    CATEGORY_NAV_SPY_OFFSET,
+    categoryNavItems,
+    currentCategory,
     filterCourseStatuses,
+    groupStatusesByCategory,
     libraryLanguages,
     matchesQuery,
     normalizeQuery,
-    showCourseNav,
+    showCategoryNav,
+    sortCoursesByCategory,
 } from '../../../../src/lib/lessons/library-filter';
 
 // チャレンジの名前（テストでは id をそのまま名前にする）
@@ -76,18 +86,181 @@ describe('filterCourseStatuses', () => {
 
 describe('libraryLanguages', () => {
     test('shows only languages that have a course, in the fixed order', () => {
-        expect(libraryLanguages(COURSES)).toEqual([LANGUAGES.BLOCKS]);
+        // Ruby のコース「きょうからプログラマー（Ruby）」（#3045）があるので、ブロックと Ruby
+        expect(libraryLanguages(COURSES)).toEqual([LANGUAGES.BLOCKS, LANGUAGES.RUBY]);
+        const blocksOnly = COURSES.filter((c) => c.language === LANGUAGES.BLOCKS);
+        expect(libraryLanguages(blocksOnly)).toEqual([LANGUAGES.BLOCKS]);
         const ruby = makeCourse('r', [], LANGUAGES.RUBY);
-        expect(libraryLanguages([ruby, ...COURSES])).toEqual([LANGUAGES.BLOCKS, LANGUAGES.RUBY]);
+        expect(libraryLanguages([ruby, ...blocksOnly])).toEqual([LANGUAGES.BLOCKS, LANGUAGES.RUBY]);
     });
 });
 
-describe('showCourseNav', () => {
-    test('shows the course buttons only when there are more than 4 courses', () => {
-        expect(COURSE_NAV_THRESHOLD).toBe(4);
-        const many = (n) => Array.from({ length: n }, (_, i) => makeCourse(`c${i}`, []));
-        expect(showCourseNav(many(1))).toBe(false);
-        expect(showCourseNav(many(4))).toBe(false);
-        expect(showCourseNav(many(5))).toBe(true);
+describe('categoryNavItems / showCategoryNav (#3286)', () => {
+    const groups = (...categories) => categories.map((category) => ({ category, statuses: [] }));
+
+    test('the links are the categories shown in the table, leaving out the group without a heading', () => {
+        expect(categoryNavItems(groups('basics', 'hardware', null))).toEqual(['basics', 'hardware']);
+        expect(categoryNavItems([])).toEqual([]);
+    });
+
+    test('shows the links only when there are 2 categories or more', () => {
+        expect(showCategoryNav([])).toBe(false);
+        expect(showCategoryNav(['basics'])).toBe(false);
+        expect(showCategoryNav(['basics', 'hardware'])).toBe(true);
+    });
+});
+
+describe('currentCategory (#3286)', () => {
+    const sections = [
+        { category: 'basics', top: -500 },
+        { category: 'sound-and-shapes', top: -20 },
+        { category: 'apps-and-games', top: 300 },
+        { category: 'hardware', top: 900 },
+    ];
+
+    test('is the last category whose heading reached the top of the list', () => {
+        expect(currentCategory(sections)).toBe('sound-and-shapes');
+        expect(currentCategory(sections.map((s, i) => ({ ...s, top: i * 400 })))).toBe('basics');
+        // 見出しが上の近く（CATEGORY_NAV_SPY_OFFSET 未満）まで来たら、そのカテゴリ
+        const near = sections.map((s) => (s.category === 'apps-and-games' ? { ...s, top: 30 } : s));
+        expect(CATEGORY_NAV_SPY_OFFSET).toBe(40);
+        expect(currentCategory(near)).toBe('apps-and-games');
+    });
+
+    test('is the first category before scrolling, and the last one at the bottom of the list', () => {
+        expect(currentCategory(sections.map((s, i) => ({ ...s, top: 10 + i * 400 })))).toBe('basics');
+        expect(currentCategory(sections, { atBottom: true })).toBe('hardware');
+        expect(currentCategory([])).toBe(null);
+    });
+
+    test('keeps the chosen category at the bottom while its heading is visible', () => {
+        // 「アプリ・ゲーム」を押したが、後ろの「ハードウェア」が短く、見出しが上まで来ないままいちばん下に着いた
+        const bottom = [
+            { category: 'basics', top: -700 },
+            { category: 'sound-and-shapes', top: -300 },
+            { category: 'apps-and-games', top: 90 },
+            { category: 'hardware', top: 300 },
+        ];
+        const options = { atBottom: true, viewportHeight: 430 };
+        expect(currentCategory(bottom, { ...options, preferred: 'apps-and-games' })).toBe('apps-and-games');
+        // 選んでいなければ、最後のジャンル
+        expect(currentCategory(bottom, options)).toBe('hardware');
+        // 選んだジャンルが見えていない・見出しが上まで来たジャンルより前なら、最後のジャンル
+        const hidden = bottom.map((s) => (s.category === 'apps-and-games' ? { ...s, top: 500 } : s));
+        expect(currentCategory(hidden, { ...options, preferred: 'apps-and-games' })).toBe('hardware');
+        expect(currentCategory(bottom, { ...options, preferred: 'basics' })).toBe('hardware');
+        // いちばん下でなければ、選んだジャンルは見ない
+        expect(currentCategory(bottom, { viewportHeight: 430, preferred: 'apps-and-games' })).toBe(
+            'sound-and-shapes',
+        );
+    });
+});
+
+describe('groupStatusesByCategory (#2792)', () => {
+    const withCategory = (id, category) =>
+        defineCourse({ id, language: LANGUAGES.BLOCKS, lessons: [makeLesson(`${id}-l1`, [`${id}-a`])], category });
+    const ids = (groups) =>
+        groups.map((g) => ({ category: g.category, courses: g.statuses.map((s) => s.course.id) }));
+
+    test('puts the courses under the categories in the order of the categories, keeping the course order', () => {
+        const courses = [
+            withCategory('hw', COURSE_CATEGORIES.HARDWARE),
+            withCategory('app1', COURSE_CATEGORIES.APPS_AND_GAMES),
+            withCategory('basic', COURSE_CATEGORIES.BASICS),
+            withCategory('app2', COURSE_CATEGORIES.APPS_AND_GAMES),
+        ];
+        const statuses = filterCourseStatuses(courses, emptyProgress(), '', nameOf);
+        expect(ids(groupStatusesByCategory(statuses))).toEqual([
+            { category: 'basics', courses: ['basic'] },
+            { category: 'apps-and-games', courses: ['app1', 'app2'] },
+            { category: 'hardware', courses: ['hw'] },
+        ]);
+    });
+
+    test('leaves out the categories without a course (after the search too)', () => {
+        const courses = [
+            withCategory('basic', COURSE_CATEGORIES.BASICS),
+            withCategory('hw', COURSE_CATEGORIES.HARDWARE),
+        ];
+        const statuses = filterCourseStatuses(courses, emptyProgress(), 'hw-a', nameOf);
+        expect(ids(groupStatusesByCategory(statuses))).toEqual([{ category: 'hardware', courses: ['hw'] }]);
+        expect(groupStatusesByCategory([])).toEqual([]);
+    });
+
+    test('the courses without a category come last, in a group without a heading', () => {
+        const courses = [
+            makeCourse('plain', [makeLesson('p-l1', ['p-a'])]),
+            withCategory('basic', COURSE_CATEGORIES.BASICS),
+        ];
+        const statuses = filterCourseStatuses(courses, emptyProgress(), '', nameOf);
+        expect(ids(groupStatusesByCategory(statuses))).toEqual([
+            { category: 'basics', courses: ['basic'] },
+            { category: null, courses: ['plain'] },
+        ]);
+    });
+
+    test('the real courses: きほん, 音と図形, アプリ・ゲーム, ハードウェア, from the lower grades (#3286)', () => {
+        // レッスン表は言語のボタンで選んだ言語のコースだけを並べる（ここはブロックのコース）
+        const blocks = COURSES.filter((c) => c.language === LANGUAGES.BLOCKS);
+        const statuses = filterCourseStatuses(sortCoursesByCategory(blocks), emptyProgress(), '', nameOf);
+        expect(ids(groupStatusesByCategory(statuses))).toEqual([
+            { category: 'basics', courses: ['kyou-kara-programmer'] },
+            { category: 'sound-and-shapes', courses: ['rizumu-wo-tsukurou', 'seitakakkei-wo-kakou'] },
+            {
+                category: 'apps-and-games',
+                // 小 4 → 小 5〜6 → 中 2
+                courses: ['chihou-quiz-wo-tsukurou', 'catch-game-wo-tsukurou', 'chat-wo-tsukurou'],
+            },
+            // 小 6 → 中 3
+            { category: 'hardware', courses: ['manpokei-wo-tsukurou', 'jidou-sensor-motor'] },
+        ]);
+    });
+});
+
+describe('sortCoursesByCategory (#2792)', () => {
+    const withCategory = (id, category) =>
+        defineCourse({ id, language: LANGUAGES.BLOCKS, lessons: [makeLesson(`${id}-l1`, [`${id}-a`])], category });
+
+    test('puts the courses in the order of the category headings, keeping the order in a category', () => {
+        const courses = [
+            makeCourse('plain', [makeLesson('p-l1', ['p-a'])]),
+            withCategory('hw', COURSE_CATEGORIES.HARDWARE),
+            withCategory('app1', COURSE_CATEGORIES.APPS_AND_GAMES),
+            withCategory('basic', COURSE_CATEGORIES.BASICS),
+            withCategory('app2', COURSE_CATEGORIES.APPS_AND_GAMES),
+        ];
+        expect(sortCoursesByCategory(courses).map((c) => c.id)).toEqual(['basic', 'app1', 'app2', 'hw', 'plain']);
+        expect(courses.map((c) => c.id)).toEqual(['plain', 'hw', 'app1', 'basic', 'app2']);
+    });
+
+    test('in a category, puts the courses from the lower grade (the first grade of the audience) (#3286)', () => {
+        const withGrades = (id, category, grades) =>
+            defineCourse({
+                id,
+                language: LANGUAGES.BLOCKS,
+                lessons: [makeLesson(`${id}-l1`, [`${id}-a`])],
+                category,
+                audience: { grades, subject: 'general' },
+            });
+        const courses = [
+            withGrades('jhs2', COURSE_CATEGORIES.APPS_AND_GAMES, [8, 8]),
+            withGrades('hw9', COURSE_CATEGORIES.HARDWARE, [9, 9]),
+            withGrades('es4', COURSE_CATEGORIES.APPS_AND_GAMES, [4, 4]),
+            withGrades('es5a', COURSE_CATEGORIES.APPS_AND_GAMES, [5, 6]),
+            withGrades('hw6', COURSE_CATEGORIES.HARDWARE, [6, 6]),
+            withGrades('es5b', COURSE_CATEGORIES.APPS_AND_GAMES, [5, 5]),
+            // 対象の無いコースは、そのカテゴリの最後
+            withCategory('none', COURSE_CATEGORIES.APPS_AND_GAMES),
+        ];
+        // 同じ学年（es5a と es5b）はもとの並びのまま
+        expect(sortCoursesByCategory(courses).map((c) => c.id)).toEqual([
+            'es4',
+            'es5a',
+            'es5b',
+            'jhs2',
+            'none',
+            'hw6',
+            'hw9',
+        ]);
     });
 });

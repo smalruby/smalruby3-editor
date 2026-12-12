@@ -39,7 +39,7 @@ CDK project for the Classroom service (API Gateway + Lambda + DynamoDB + S3).
   - `ClassroomNotifications{suffix}` — お知らせ #1111（PK teacherSub / SK notificationId。**書き手は admin スタックのみ**・この Lambda は Query/UpdateItem だけ grant）
   - 上記注記のないものは TTL `ttl`・**RemovalPolicy: DESTROY**
 - **S3** `smalruby-classroom-submissions{suffix}`: 提出ファイル (project.sb3, thumbnail.png,
-  screenshots)。lifecycle 期限 = `CLASSROOM_TTL_DAYS`
+  screenshots)。lifecycle 期限 = `ARCHIVE_RETENTION_DAYS`
 - **認証**: Google / Microsoft ID Token（`iss` 自動判別 + JWKS 検証。bug-report と同型）。
   生徒は参加時に発行される **sessionToken** で認可
 - **Google Classroom API**: コース一覧取得、課題投稿
@@ -100,8 +100,11 @@ See `.env.stg` / `.env.prod` for stage-specific configuration. Key variables:
 - `GOOGLE_CLIENT_ID` / `MICROSOFT_CLIENT_ID` — ID Token 検証（bug-report と同値）
 - `DEV_BYPASS_TOKEN` — **stg のみ**（prod 設定時は deploy が落ちる）
 - `CORS_ALLOWED_ORIGINS` — Comma-separated allowed origins
-- `CLASSROOM_TTL_DAYS` — Auto-delete period (30 days prod, 1 day stg)
+- `CLASSROOM_TTL_DAYS` — Auto-delete period (365 days prod, 1 day stg)。`ARCHIVE_RETENTION_DAYS`（既定 455）はこれ以上にする
 - `CLASSROOM_CUSTOM_DOMAIN` — カスタムドメイン上書き（`false` で無効化）
+- `API_BASE_DOMAIN` — カスタムドメインの土台（既定 `api.smalruby.app`）
+- `ROUTE53_ZONE_NAME` — ALIAS と証明書の検証 CNAME を書くゾーン（既定 `smalruby.app`。古い `ROUTE53_PARENT_ZONE_NAME` / `ROUTE53_EXTRA_ZONE_NAME` はもう読まない）
+- `ROUTE53_MANAGE_VALIDATION_RECORD` — `false` で検証 CNAME をスタックで持たない（新しく立てるスタックだけ。既定: 持つ）
 - `MAX_STUDENT_COUNT`（既定 50）/ `SESSION_ACTIVE_TTL_SECONDS`（既定 3600）
 - `PRESIGNED_URL_UPLOAD_EXPIRY`（既定 900）/ `PRESIGNED_URL_DOWNLOAD_EXPIRY`（既定 3600）
 - `JOIN_RATE_LIMIT_WINDOW_SECONDS`（既定 60）/ `JOIN_RATE_LIMIT_MAX_ATTEMPTS`（既定 50）

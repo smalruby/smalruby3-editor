@@ -108,15 +108,36 @@ export const initialFoldState = (
 export const DOT_STATES = Object.freeze({ DONE: 'done', NEXT: 'next', TODO: 'todo' });
 
 /**
- * 閉じたレッスンの行に出す丸（チャレンジの数だけ。できた＝塗り・つぎ＝オレンジ・まだ＝白）。
+ * 閉じたレッスンの行に出す丸（チャレンジの数だけ。できた＝塗り・つぎ＝オレンジ・まだ＝白）。発展のチャレンジ
+ * （#2793）は `advanced`（点線の丸。カードの点線の枠とそろえる）。
  * @param {object} lessonStatus - `courseProgress` の `lessons` の 1 つ。
  * @param {?string} nextChallengeId - 「つぎ！」のチャレンジ。
- * @returns {Array<{id: string, state: string}>} 丸の並び。
+ * @returns {Array<{id: string, state: string, advanced: boolean}>} 丸の並び。
  */
 export const lessonDots = (lessonStatus, nextChallengeId = null) =>
     lessonStatus.challenges.map(({ challenge, completed }) => {
         let state = DOT_STATES.TODO;
         if (completed) state = DOT_STATES.DONE;
         else if (challenge.id === nextChallengeId) state = DOT_STATES.NEXT;
-        return { id: challenge.id, state };
+        return { id: challenge.id, state, advanced: Boolean(challenge.advanced) };
     });
+
+/**
+ * レッスン表を開き直したとき、「いまやっている」カードを合わせる高さ（スクロールする領域の上から 1/3・#3386）。
+ * いちばん上だと上のレッスンの見出しやカードが隠れ、真ん中だと下に見えるチャレンジが少なくなる（同意したモックアップの値）。
+ */
+export const CURRENT_CARD_POSITION = 1 / 3;
+
+/**
+ * 「いまやっている」カードを上から 1/3 に合わせるときのスクロールの位置。いちばん上や下で届かないときは届くところまで。
+ * @param {object} metrics - 寸法（px）。
+ * @param {number} metrics.cardTop - スクロールする領域の中身の上端から、カードの上端まで。
+ * @param {number} metrics.viewportHeight - スクロールする領域の見えている高さ。
+ * @param {number} metrics.scrollHeight - スクロールする領域の中身の高さ。
+ * @returns {number} scrollTop。
+ */
+export const currentCardScrollTop = ({ cardTop, viewportHeight, scrollHeight }) => {
+    const max = Math.max(0, scrollHeight - viewportHeight);
+    const top = Math.round(cardTop - viewportHeight * CURRENT_CARD_POSITION);
+    return Math.min(max, Math.max(0, top));
+};

@@ -22,7 +22,20 @@ Ruby エディタは、Scratch ブロックと **Ruby コードを相互変換**
 
 エディタ上部のタブで「ブロック」「コスチューム」「サウンド」「**Ruby**」を切替。Ruby タブが Smalruby 独自。
 
-### Ruby タブの 3 モード
+ルビータブで書きかえた Ruby は、次のときにブロックへ変換される: 緑の旗・タブの切りかえ・保存・ルビータブの実行ボタン・
+**キーを押したとき・ステージ（スプライト）を押したとき**。キーとステージは、書きかえたあと Ruby がまだブロックでなければ、
+押した入力をいったん止めて Ruby をブロックに変えてから VM に渡す（`lib/ruby-input-gate.js`）。そうしないと、書きかえる前の
+古いブロックの「キーが押されたとき」「このスプライトが押されたとき」が動いてしまう。変換できないときは旗と同じくエラーを見せ、
+押した入力は捨てる（離した入力は渡すので、キーが押されたままにならない）。日本語モードで日本語が Ruby にできないとき
+（`japaneseEditError`）も、旗と同じく動かさずにエラーを見せる。
+
+これらの道（旗・タブの切りかえ・保存・提出・キー・ステージ）は、どれも `lib/ruby-to-blocks-converter-hoc.jsx` の
+`targetCodeToBlocks` を通る。HOC は、走っている変換を apply が終わるまで VM ごとに覚え、そのあいだに来た呼び出しを待たせる
+（HOC は呼び出す部品ごとに別にあるが、ルビータブ・旗・保存・提出の HOC は同じ VM の状態を共有する）。
+待ったあとで Ruby が直前に apply したものと同じなら、もう一度変換しない（同じ Ruby を 2 回 apply すると、2 回目が
+ブロックを作り直し、1 回目のあとで動き出したスクリプトが止まるため）。
+
+### Ruby タブの 2 モードと日本語タブ
 
 ruby-toolbar 上部のセグメントで切替：
 
@@ -30,11 +43,12 @@ ruby-toolbar 上部のセグメントで切替：
 |---|---|---|
 | **ふりがな** | `ruby-toolbar-mode-furigana` | Ruby + ふりがな（日本語ロケール時のみ）|
 | **Ruby** | `ruby-toolbar-mode-ruby` | プレーン Ruby |
-| **日本語 (DNCL)** | `ruby-toolbar-mode-dncl` | DNCL モード（日本語プログラミング）|
+
+日本語（DNCL）はルビータブのモードではなく、ルビータブの右の **日本語タブ**（`gui-tab-japanese`）で書く。2 つのタブは同じエディタを使い、日本語タブを開くと Ruby を日本語にして見せ、ルビータブを開くと Ruby に戻す。ルビータブと日本語タブのあいだを移ると GA の `mode_switch`（`label` は `dncl` / `furigana` / `ruby`）を送る（`containers/ruby-tab.jsx`）。ルビータブのふりがな・Ruby のボタンも `mode_switch` を送る（`ruby-toolbar.jsx`）。
 
 ふりがな・DNCL は独立した機能として個別ドキュメントあり（[`docs/furigana/`](../furigana/), [`docs/dncl/`](../dncl/)）。
 
-同じコードを 3 モードで表示した比較：
+同じコードをルビータブの 2 モードと日本語タブで表示した比較：
 
 **Ruby モード**（プレーンな Ruby）
 
@@ -44,9 +58,9 @@ ruby-toolbar 上部のセグメントで切替：
 
 ![ふりがなモード](screenshots/0102-furigana-mode-1280x800.png)
 
-**日本語 (DNCL) モード**（日本語キーワードに変換）
+**日本語タブ**（日本語のことばに直して見せる。画像は行番号と罫線を出した読むモード。見た目と操作は [`docs/dncl/`](../dncl/) が正）
 
-![DNCL モード](screenshots/0103-dncl-mode-1280x800.png)
+![日本語タブ](screenshots/0103-dncl-mode-1280x800.png)
 
 ### ruby-toolbar の操作
 
@@ -56,7 +70,7 @@ ruby-toolbar 上部のセグメントで切替：
 | 元に戻す/やり直す | Monaco の undo/redo |
 | 検索 | Monaco の find |
 | キーボード (`ruby-toolbar-keyboard`) | ソフトウェアキーボードの表示/非表示（タッチデバイスのみ表示）。Monaco 組み込みの iPad キーボードウィジェットは zoom ボタンと重なるため CSS で非表示にしており、その代替 |
-| 自動置換 (`ruby-toolbar-auto-correct`) | 自動置換のオン/オフ |
+| 自動置換 (`ruby-toolbar-auto-correct`) | 自動置換のオン/オフを切りかえるスイッチ（`role="switch"`・`aria-checked`。つまみとラベル「自動置換」。形はデザインシステムの「スイッチ」）。全角の数字・英字・記号・空白を半角にする。文字列（`"…"` `'…'`。日本語タブでは `「…」` も）とコメント（`#` の後ろ。日本語タブでは設定で `//` をコメントにしたときの `//` の後ろも）の中は変えない（`puts("こんにちは！")` の `！` は全角のまま。囲みの `＂` `“` と `＃` は半角になる）。ただし `"…"` の中の `#{…}` は式なので半角にする（`"#{ｘ ＋ １}"` は `"#{x + 1}"`）。日本語の「、」「。」も、ルビータブでは記号として `,` `.` にする（`go_to([10、 20])` は `go_to([10, 20])`。日本語タブでは区切りの記号なので変えない）。文字列はその行の終わりまでと読む（打っている途中の閉じていない引用符で、下の行の文字列が変わらないように）。ヒアドキュメント（`<<~EOS` … `EOS`）の本文と `%w[…]` `%q(…)` などの `%` の書き方の中も文字列として変えない。これらは終わりの印があるので、複数の行にわたってよい（終わりの `EOS` をまだ書いていない `<<~` は、下の行をすべて本文と読む。閉じていない `%w[` はその行の終わりまで。下の行で閉じる前に引用符か `#` があるときも、閉じていないと読む）。置きかえるのは変わった文字だけなので、エディタが自動で閉じた `)` などはそのまま残り、続けて `)` を打つと半角で打ったときと同じく上書きになる（`say("a"、2)` は `say("a",2)`。全角の `）` `］` `＂` を自動で閉じた同じ記号の前で打ったときも、半角で打ち直して上書きにする）。設定で変えられるのは、半角にする文字の種類だけ |
 | その他メニュー (`ruby-toolbar-more-menu`) | Ruby スクリプト保存、クラス挿入、プレビュー、自動置換設定 |
 | スプライト切替 | エディタ対象スプライトの prev/next |
 
@@ -74,6 +88,7 @@ ruby-toolbar 上部のセグメントで切替：
 |---|---|
 | `packages/scratch-gui/src/lib/ruby-to-blocks-converter/` | Ruby AST → Scratch ブロックデータへの変換（`@ruby/prism` AST を walk）|
 | `packages/scratch-gui/src/lib/ruby-generator/` | Scratch ブロック → Ruby コード生成（拡張機能ごとに `motion.js`, `looks.js` などのジェネレータ）|
+| `packages/scratch-gui/src/lib/ruby-input-gate.js` | 書きかえた Ruby がまだブロックでないとき、キー・マウスを押した入力を止めて、変換してから VM に渡す（`installRubyInputGate`）|
 
 Scratch に無い Ruby の考え方（ローカル変数・戻り値・ハッシュ・class など）を、どのブロック・名前・注釈 `@ruby:*` で表すかは [`bridging-patterns.md`](bridging-patterns.md) にまとめてある。
 変換器の段の分け方（解析・分析・変換・仕上げ）と、1 対 1 でブロックになる呼び出しを行で書く表（`ruby-to-blocks-converter/send-table.js`）は [`converter-stages.md`](converter-stages.md)。
@@ -83,7 +98,10 @@ Scratch に無い Ruby の考え方（ローカル変数・戻り値・ハッシ
 | ファイル | 役割 |
 |---|---|
 | `packages/scratch-gui/src/lib/prism-parser.js` | `@ruby/prism` (WebAssembly) ローダ、prism インスタンスのキャッシュ |
+| `packages/scratch-gui/src/lib/prism-integer-values.js` | 構文木の整数をソースの文字列から読み直す。`@ruby/prism` は 2^31 以上の整数を 32 ビットの符号つきで読んで負にするため（上流が直るまでの回避）。2^53 を超える整数は、いちばん近い数（Scratch の数は浮動小数点数）にする |
 | `packages/scratch-gui/src/lib/ruby-parser.js` | prism-parser を高レベル API でラップ |
+| `packages/scratch-gui/src/lib/ruby-to-blocks-converter/prism-error-translator.js` | prism の文法のエラーを、日本語の手がかりの文に置きかえる |
+| `packages/scratch-gui/src/lib/ruby-to-blocks-converter/missing-end-finder.js` | `end` が足りないとき、どの行の `do` / `if` / `while` / `for` / `def` などに `end` が無いかを字下げから探す。prism はいちばん外の `do`（`when_flag_clicked do`）にエラーを付けるので、そのままだと子どもは中の `if` の `end` が抜けていることに気づけない。見つかったら、その行に「N 行目の `if` に合う `end` がありません。中の命令の後に、`if` の行と同じだけ左をあけて `end` を書きましょう。」を 1 つだけ出す（prism の `end` の不足のエラーは出さない）。見つからなければ prism のエラーをそのまま訳して出す |
 
 #### Monaco Editor 統合
 

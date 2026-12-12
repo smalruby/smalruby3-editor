@@ -30,6 +30,8 @@
     font-size: 0.875rem;
     overflow-x: auto;
     scrollbar-width: thin;
+    /* 中の幅でモーダルを広げない（はみ出す分はこの帯の中で横にスクロールする） */
+    contain: inline-size;
 }
 
 .search {
@@ -61,27 +63,71 @@
     white-space: nowrap;
 }
 
-/* コースのボタン（コースが 4 つを超えたとき）。2 段目、押すとそのコースまでスクロール */
-.course-nav {
+/*
+    ジャンル（カテゴリ）へのリンクの段（#3286・同意したモックアップの「色の点＋文字」）。2 段目、押すとそのジャンルまで
+    スクロール。点線の枠は付けない（進み具合は各コースにあるので、リンクには要らない）。4 つなので折り返して全部見せる。
+    いま見ているジャンルは白い地＋ジャンルの色の 2px の輪。色は style の --genre-color（ブロックのなかまの色）
+*/
+.category-nav {
     display: flex;
     flex-shrink: 0;
-    gap: 0.5rem;
-    padding: 0.5rem 1rem 0;
-    overflow-x: auto;
-    scrollbar-width: thin;
+    flex-wrap: wrap;
+    gap: 0.375rem 0.5rem;
+    padding: 0.5rem 1rem;
+    border-bottom: 1px solid $ui-black-transparent;
 }
 
-.course-nav-button {
+.category-nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4375rem;
+    padding: 0.375rem 0.75rem;
+    border: 0;
+    border-radius: 1rem;
     background: transparent;
-    border: 2px dashed $looks-secondary;
-    color: $looks-secondary;
+    color: $text-primary;
+    font-family: inherit;
+    font-size: 0.8125rem;
+    font-weight: bold;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.category-nav-link:hover {
+    background-color: $ui-white;
+}
+
+.category-nav-link:focus-visible {
+    outline: 2px solid $looks-secondary;
+    outline-offset: 2px;
+}
+
+.category-nav-link-current {
+    background-color: $ui-white;
+    box-shadow: inset 0 0 0 2px var(--genre-color, $looks-secondary);
+}
+
+.category-nav-dot {
+    flex-shrink: 0;
+    width: 0.6875rem;
+    height: 0.6875rem;
+    border-radius: 50%;
+    background-color: var(--genre-color, $looks-secondary);
 }
 
 .content {
+    /* 中の position:absolute の要素（外部リンクの読み上げ用の文字など）を、ここを基準に置く。
+       無いとモーダル全体が基準になり、下にはみ出してモーダル全体にもスクロールが出る */
+    position: relative;
     flex: 1;
     min-height: 0;
     overflow-y: auto;
     padding: 1rem 1rem 0.5rem;
+    /*
+        中の幅でモーダルを広げない（#3286）。モーダルの箱は横並びの flex の子で min-width: auto なので、1 行の
+        「関連する教材」などの最小の幅がそのままレッスン表の幅になり、狭い窓（800px）でカードが右にはみ出していた
+    */
+    contain: inline-size;
 }
 
 .no-match {
@@ -93,6 +139,77 @@
 
 .course + .course {
     margin-top: 2rem;
+}
+
+/*
+    カテゴリの見出し（#2792）。コースの名前より小さく目立たない区切り: 太字・小さめ・薄い文字色・字間を少し空け、
+    下に細い線（同意したモックアップの `.cat-h`）
+*/
+.category + .category {
+    margin-top: 2rem;
+}
+
+.category-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.125rem;
+    border-bottom: 1px solid $color-border;
+    color: $color-text-muted;
+    font-size: 0.85rem;
+    font-weight: bold;
+    letter-spacing: 0.06em;
+}
+
+/*
+    見出しの左の色の丸（ジャンルの色）。色の無いカテゴリでは出さない。上のジャンルの帯（`.category-nav-dot`）の
+    丸と形をそろえる（同じジャンルが同じ印で見えるように）
+*/
+.category-swatch {
+    display: none;
+    flex-shrink: 0;
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 50%;
+    background-color: var(--genre-color);
+}
+
+/*
+    ジャンルの色（#3286・同意したモックアップの「B: ジャンル全体に薄い地」・濃さ 12%）。ジャンルのまとまり全体に
+    ジャンルの色を 12% 混ぜた地を敷き、見出しの文字と下の線もジャンルの色に寄せる。color-mix が無いブラウザでは
+    地はそのまま（見出しの丸でジャンルが分かる）。間は 2rem のまま
+*/
+.category-genre {
+    padding: 0.5rem 0.75rem 0.25rem;
+    border-radius: 0.625rem;
+    background-color: color-mix(in srgb, var(--genre-color) 12%, $ui-secondary);
+}
+
+.category-genre .category-heading {
+    border-bottom-color: color-mix(in srgb, var(--genre-color) 45%, transparent);
+    color: color-mix(in srgb, var(--genre-color) 65%, #3a3f52);
+}
+
+.category-genre .category-swatch {
+    display: block;
+}
+
+/* コース名の横の「教科・学年」の小さな印（#2792）。白地の丸い枠に、薄い文字色の小さな字 */
+.course-audience {
+    padding: 0 0.6rem;
+    border: 1px solid $color-border;
+    border-radius: 1rem;
+    background-color: $ui-white;
+    color: $color-text-muted;
+    font-size: 0.75rem;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+/* 関連する教材（#2795）: コース名の下、レッスンの上に 1 行 */
+.course-materials {
+    margin-bottom: 0.75rem;
 }
 
 /* コース = 大きい見出し。右にプログレスバーと「5 / 11」 */
@@ -322,6 +439,11 @@
     background-color: $data-primary;
 }
 
+/* 発展のチャレンジ（#2793）の丸は点線（カードの点線の枠とそろえる） */
+.dot-advanced {
+    border-style: dashed;
+}
+
 .lesson-number {
     color: $text-primary-transparent;
     font-size: 0.875rem;
@@ -331,9 +453,13 @@
 /*
     チャレンジ = カード。1300×600 の授業のパソコンで 4 列、SP 縦（375px）で 2 列。
 */
+/*
+    カードは画面の幅に合わせて折り返す（#3286・同意したモックアップの値 240px）。列の数は幅で決まり、はみ出さない。
+    min() は、枠が 240px より狭いときに 1 列で枠に収めるため
+*/
 .cards {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
     gap: 0.75rem;
     margin: 0;
     padding: 0;
@@ -469,6 +595,11 @@
     right: 4.75rem;
 }
 
+/* 「いまやっている」（ふりがなの「いま やっている」も）の札の左に並べる（#3386） */
+.recommended-mark-with-current {
+    right: 6.5rem;
+}
+
 /* 印が名前にかからないよう下をあける */
 .card-recommended {
     padding-bottom: 1.125rem;
@@ -496,14 +627,7 @@
     font-size: 0.8125rem;
 }
 
-/* パソコンの幅が狭いとき・SP 横は 3 列 */
-@media (max-width: 860px) {
-    .cards {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-}
-
-/* SP 縦は 2 列。帯は詰める */
+/* SP 縦。帯とジャンルの地を詰める */
 @media (max-width: 560px) {
     .filter-bar {
         padding: 0.625rem 0.5rem;
@@ -524,9 +648,18 @@
         font-size: 1.25rem;
     }
 
+    /* SP は 150px を目安に折り返す（縦の 375px で 2 列。同意したモックアップのスマホの値） */
     .cards {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(min(9.375rem, 100%), 1fr));
         gap: 0.5rem;
+    }
+
+    .category-nav {
+        padding: 0.375rem 0.5rem;
+    }
+
+    .category-genre {
+        padding: 0.375rem 0.5rem 0.125rem;
     }
 }
 
@@ -564,4 +697,97 @@
 /* ★ と ✓ が並ぶときは、名前がそこにかからないよう右をあける */
 .card-done.card-required {
     padding-right: 3.5rem;
+}
+
+/*
+    発展のチャレンジ（#2793）。点線の枠と、右上の ☆（できたときは ✓ の左）。レッスン・コースの ✓ には数えない。
+    「次はこれ！」の太い枠や、ホバーの枠になっても点線のまま
+*/
+.card-advanced,
+.card-advanced:hover,
+.card-advanced.card-next {
+    border-style: dashed;
+}
+
+.advanced-mark {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.375rem;
+    color: $text-primary-transparent;
+    font-size: 1rem;
+    font-weight: bold;
+    line-height: 1.375rem;
+}
+
+.card-done .advanced-mark {
+    right: 2rem;
+}
+
+.card-done.card-advanced {
+    padding-right: 3.5rem;
+}
+
+/*
+    いまやっているチャレンジ（#3386）。同意したモックアップの案 A: 「次はこれ！」と同じ作り（3px の枠＋外側に薄い
+    3px の輪＋右下の札）で、色だけ紫（$looks-secondary）。オレンジの「次はこれ！」と見分けられる
+*/
+.card-current,
+.card-current:hover {
+    border: 3px solid $looks-secondary;
+    box-shadow: 0 0 0 3px $looks-transparent;
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    padding-bottom: 1.125rem;
+}
+
+.card-advanced.card-current {
+    border-style: dashed;
+}
+
+.current-mark {
+    position: absolute;
+    right: 0.375rem;
+    bottom: 0.25rem;
+    padding: 0 0.375rem;
+    border-radius: 0.25rem;
+    background-color: $looks-secondary;
+    color: $ui-white;
+    font-size: 0.6875rem;
+    font-weight: bold;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+/* 開いたときの短い強調: 紫の輪が 2 回広がる。動きを減らす設定のときは付けない */
+.card-pulse {
+    animation: current-pulse 1.2s ease-out 0.35s 2;
+}
+
+@keyframes current-pulse {
+    0% {
+        box-shadow:
+            0 0 0 3px $looks-transparent,
+            0 0 0 3px hsla(260, 60%, 60%, 0.6);
+    }
+
+    100% {
+        box-shadow:
+            0 0 0 3px $looks-transparent,
+            0 0 0 14px hsla(260, 60%, 60%, 0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .card-pulse {
+        animation: none;
+    }
+}
+
+/*
+    表のいちばん下の余白（#3386）: 表（スクロールする領域）の高さの半分。いちばん下のチャレンジも、上から 1/3 あたりまで
+    上げられる。.content は縦の flex の子で高さが決まるので、% が効く
+*/
+.bottom-space {
+    height: 50%;
 }

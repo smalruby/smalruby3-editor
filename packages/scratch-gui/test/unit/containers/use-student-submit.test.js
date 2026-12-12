@@ -8,11 +8,13 @@ import useStudentSubmit from '../../../src/containers/use-student-submit.js';
 
 const mockCreateSubmission = jest.fn();
 const mockUpload = jest.fn();
+const mockCompleteSubmission = jest.fn();
 jest.mock('../../../src/lib/classroom-api.js', () => ({
     __esModule: true,
     default: {
         createSubmission: (...args) => mockCreateSubmission(...args),
         uploadToPresignedUrl: (...args) => mockUpload(...args),
+        completeSubmission: (...args) => mockCompleteSubmission(...args),
     },
 }));
 
@@ -91,7 +93,9 @@ describe('useStudentSubmit — screenshotLabels (#1208)', () => {
             .mockResolvedValueOnce(canvas); // いぬ
         const hook = setup([target('t0', 'Stage'), target('t1', 'ねこ'), target('t2', 'いぬ')]);
         await submit(hook);
-        expect(mockCreateSubmission).toHaveBeenCalledWith('s', 'c1', 'ねこ', 2, ['Stage', 'いぬ']);
+        expect(mockCreateSubmission).toHaveBeenCalledWith('s', 'c1', 'ねこ', 2, ['Stage', 'いぬ'], {
+            confirm: true,
+        });
     });
 
     test('長すぎる名前はサーバーの上限 (100 文字) に切り詰める', async () => {
@@ -148,6 +152,9 @@ describe('useStudentSubmit — Ruby をブロックに直してから提出す�
         await submit(hook);
         expect(targetCodeToBlocks).toHaveBeenCalledWith(hookDeps.intl);
         expect(order).toEqual(['apply', 'screenshot', 'sb3']);
+        expect(mockCreateSubmission.mock.invocationCallOrder[0]).toBeGreaterThan(
+            hookDeps.vm.saveProjectSb3.mock.invocationCallOrder[0],
+        );
         expect(mockCreateSubmission).toHaveBeenCalled();
         expect(hookDeps.setPhase).toHaveBeenCalledWith('student-submit-done');
     });
@@ -317,5 +324,100 @@ describe('useStudentSubmit — 終わった課題への提出 (#1963)', () => {
                 '[File] → [Save to your computer], and tell your teacher.',
         );
         expect(hookDeps.showSessionExpiredError).not.toHaveBeenCalled();
+    });
+});
+
+// アップロードが済んでから確定する (#2855)。確定まで成功したときだけ「提出済み」にする。
+describe('useStudentSubmit — アップロードのあとで確定する (#2855)', () => {
+    const SUBMISSION = {
+        submissionId: 'sub1',
+        uploadUrl: 'u',
+        thumbnailUploadUrl: 't',
+        screenshotUploadUrls: ['s0'],
+        submittedAt: '2026-12-03T00:00:00.000Z',
+        status: 'uploading',
+    };
+    beforeEach(() => {
+        jest.useFakeTimers();
+        global.requestAnimationFrame = (cb) => cb();
+        mockCreateSubmission.mockReset();
+        mockUpload.mockReset();
+        mockRender.mockReset();
+        mockCompleteSubmission.mockReset();
+        mockCreateSubmission.mockResolvedValue(SUBMISSION);
+        mockUpload.mockResolvedValue();
+        mockRender.mockResolvedValue(canvas);
+        mockCompleteSubmission.mockResolvedValue({
+            submissionId: 'sub1',
+            status: 'submitted',
+            submittedAt: '2026-12-03T00:00:05.000Z',
+        });
+    });
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
+    const submit = async (hook) => {
+        await act(async () => {
+            const done = hook.result.current.handleConfirmSubmit();
+            for (let i = 0; i < 20; i++) {
+                jest.runAllTimers();
+                await Promise.resolve();
+            }
+            await done;
+        });
+    };
+
+    const submittedActions = () =>
+        hookDeps.dispatch.mock.calls
+            .map(([a]) => a)
+            .filter((a) => a && a.type === 'scratch-gui/classroom/SET_SUBMISSION_STATUS');
+
+    test('全部上げ終えてから確定し、確定の時刻で「提出済み」にする', async () => {
+        const hook = setup([target('t0', 'ねこ')]);
+        await submit(hook);
+        expect(mockCompleteSubmission).toHaveBeenCalledWith('s', 'c1', 'sub1');
+        const lastUpload = Math.max(...mockUpload.mock.invocationCallOrder);
+        expect(mockCompleteSubmission.mock.invocationCallOrder[0]).toBeGreaterThan(lastUpload);
+        expect(submittedActions()).toEqual([
+            expect.objectContaining({
+                submissionStatus: 'submitted',
+                lastSubmittedAt: '2026-12-03T00:00:05.000Z',
+            }),
+        ]);
+        expect(hookDeps.setPhase).toHaveBeenCalledWith('student-submit-done');
+        expect(hookDeps.showError).not.toHaveBeenCalled();
+    });
+
+    test('作品のアップロードに失敗したら確定せず、エラーにし、「提出済み」にしない', async () => {
+        mockUpload.mockRejectedValueOnce(new Error('Upload failed: 403'));
+        const hook = setup([target('t0', 'ねこ')]);
+        await submit(hook);
+        expect(mockCompleteSubmission).not.toHaveBeenCalled();
+        expect(submittedActions()).toEqual([]);
+        expect(hookDeps.setPhase).not.toHaveBeenCalledWith('student-submit-done');
+        expect(hookDeps.showError).toHaveBeenCalled();
+    });
+
+    test('確定に失敗したらエラーにし、「提出済み」にしない', async () => {
+        const err = new Error('The project file has not been uploaded');
+        err.status = 409;
+        mockCompleteSubmission.mockRejectedValue(err);
+        const hook = setup([target('t0', 'ねこ')]);
+        await submit(hook);
+        expect(submittedActions()).toEqual([]);
+        expect(hookDeps.setPhase).not.toHaveBeenCalledWith('student-submit-done');
+        expect(hookDeps.showError).toHaveBeenCalled();
+    });
+
+    test('10 MB を超えた作品では提出の記録を作らない', async () => {
+        const hook = setup([target('t0', 'ねこ')]);
+        hookDeps.vm.saveProjectSb3.mockResolvedValue({ byteLength: 10 * 1024 * 1024 + 1 });
+        await submit(hook);
+        expect(mockCreateSubmission).not.toHaveBeenCalled();
+        expect(mockUpload).not.toHaveBeenCalled();
+        expect(mockCompleteSubmission).not.toHaveBeenCalled();
+        expect(submittedActions()).toEqual([]);
+        expect(hookDeps.showError).toHaveBeenCalledWith(expect.stringContaining('10'));
     });
 });

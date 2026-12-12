@@ -1,6 +1,6 @@
 /* eslint-env jest */
 import '@testing-library/jest-dom';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import EventEmitter from 'events';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
@@ -55,6 +55,16 @@ jest.mock('../../../src/lib/lessons/courses.js', () => {
         lessons: [lesson],
         warmupLessons: [warmup],
         baseChallenges: ['drag-challenge', 'test-challenge'],
+        // 関連する教材（#2795）
+        materials: [
+            {
+                id: 'test-worksheet',
+                kind: 'worksheet',
+                url: 'https://smalruby.app/assignments/',
+                title: { id: 'test.material.title', defaultMessage: 'Worksheet' },
+                note: { id: 'test.material.note', defaultMessage: 'Look back' },
+            },
+        ],
     };
     return {
         COURSES: [course],
@@ -185,6 +195,37 @@ describe('LessonGoalWatcher', () => {
         expect(onDismiss).toHaveBeenCalledTimes(1);
     });
 
+    test('moves the toast left of the practice board, also when the board opens after the toast (#2672)', async () => {
+        const width = window.innerWidth;
+        window.innerWidth = 1300;
+        try {
+            const { getByTestId } = renderWatcher({
+                vm: makeVm(),
+                challengeId: 'test-challenge',
+                justCompletedId: 'test-challenge',
+            });
+            const toast = getByTestId('lesson-completed-toast');
+            expect(toast.style.left).toBe('');
+            // 練習用の基板は document.body の直下に portal で描かれる（ひらく・たたむで要素が入れ替わる）
+            const board = document.createElement('div');
+            board.setAttribute('data-testid', 'studuino-practice-board');
+            board.getBoundingClientRect = () => ({ left: 580, right: 804, top: 100, bottom: 400 });
+            await act(async () => {
+                document.body.appendChild(board);
+                await Promise.resolve();
+            });
+            expect(toast.style.left).not.toBe('');
+            expect(parseInt(toast.style.left, 10) + parseInt(toast.style.maxWidth, 10) / 2).toBeLessThanOrEqual(572);
+            await act(async () => {
+                board.remove();
+                await Promise.resolve();
+            });
+            expect(toast.style.left).toBe('');
+        } finally {
+            window.innerWidth = width;
+        }
+    });
+
     test('"Next challenge" dismisses the toast and opens the library at the current challenge', () => {
         const onDismiss = jest.fn();
         const onNextChallenge = jest.fn();
@@ -231,6 +272,52 @@ describe('LessonGoalWatcher', () => {
             'That was every lesson in "Starter course".',
         );
         expect(getByTestId('lesson-completed-toast-next')).toHaveAttribute('data-action', 'library');
+    });
+
+    test('the lesson done toast shows the related materials and sends material_open, but not for a teacher', () => {
+        const spy = jest.spyOn(analytics, 'event').mockImplementation(() => {});
+        const done = { version: 1, challenges: { 'test-challenge': doneRecord, 'last-challenge': doneRecord } };
+        try {
+            const student = renderWatcher({
+                vm: makeVm(),
+                challengeId: 'test-challenge',
+                justCompletedId: 'test-challenge',
+                progress: done,
+            });
+            fireEvent.click(student.getByTestId('lesson-materials-link'));
+            expect(spy).toHaveBeenCalledTimes(1);
+            expect(spy).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    category: 'lessons',
+                    action: 'material_open',
+                    label: 'test-worksheet',
+                    course_id: 'c',
+                }),
+            );
+            student.unmount();
+            const teacher = renderWatcher({
+                vm: makeVm(),
+                challengeId: 'test-challenge',
+                justCompletedId: 'test-challenge',
+                progress: done,
+                teacherLoggedIn: true,
+            });
+            fireEvent.click(teacher.getByTestId('lesson-materials-link'));
+            expect(spy).toHaveBeenCalledTimes(1);
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    test('a challenge done in the middle of the lesson has no related materials', () => {
+        const { queryByTestId } = renderWatcher({
+            vm: makeVm(),
+            challengeId: 'test-challenge',
+            justCompletedId: 'test-challenge',
+            progress: { version: 1, challenges: { 'test-challenge': doneRecord } },
+        });
+        expect(queryByTestId('lesson-completed-toast')).toBeInTheDocument();
+        expect(queryByTestId('lesson-materials')).toBeNull();
     });
 
     test('exposes window.smalruby.lessonGoal while mounted with a VM', () => {

@@ -52,6 +52,28 @@
 | 押せない | `.disabled .button`: `cursor: default` だけ | | |
 | フォーカス | `:focus::before` に `1px solid $looks-secondary` の枠（`top`〜`left` を `-1px` にして、ボタンの枠に重ねて紫に塗り替える。外に足すのではない）。`outline: none` | `$color-primary` | 一致（`::before` の枠 `1px solid rgb(133, 92, 214)`） |
 
+## スイッチ（独自。`ruby-toolbar/ruby-toolbar.css` の `.switch`）
+
+上流に無い部品。**1 つのものを表示する / しない（使う / 使わない）を、押すたびに入れ替える**ときに使う（日本語タブのツールバーの「行番号と罫線」・`ruby-toolbar-rules`、日本語タブのツールバーの「命令一覧」・`ruby-toolbar-command-list`、ルビータブと日本語タブのツールバーの「自動置換」・`ruby-toolbar-auto-correct`）。アイコンだけのボタンの地の色で ON / OFF を表すと、人間にも見分けられなかったので、1 つのことの ON / OFF はスイッチにそろえる。形は VS Code の設定のトグル（つまみが左右に動く丸いトラック）を手本にし、色は主の色にそろえた。
+
+- **切り替えボタンとの使い分け**: 2 つ以上の**並んだ選択肢から 1 つ選ぶ**（ステージの大きさ・スプライトの表示する / しない）は切り替えボタン。**1 つのことの ON / OFF だけ**で、ラベルに「何を」を書けば足りるもの（「行番号と罫線」「命令一覧」「自動置換」）はスイッチ。スイッチのラベルには「表示する」「使う」のような動詞を付けず、ON で何が見える・何が効くかの名前だけを書く（VS Code の設定と同じ）。
+- **道具・モードの切り替えには使わない**（[`README.md`](README.md) の「選ぶボタン」）。スイッチで切りかえてよいのは、見た目だけが変わるもの、または設定のように使う / 使わないを決めるもの（自動置換）で、押したあとの操作（何を押す・どこを触る）が変わらないもの。
+- **意味づけ**: `<button type="button" role="switch" aria-checked="true|false">`。ラベルはボタンの中の文字（トラックは `aria-hidden`）。ツールチップ（`title`）に、ON で何が起きるかを 1 文で書く。
+- **キーボード**: `Tab` で止まり、`Space` / `Enter` で入れ替える（`<button>` の既定）。エディタのフォーカスを動かさないときは `mousedown` を `preventDefault()` する（マウスで押してもフォーカスは動かず、キーボードでは止まれる）。
+
+| 状態 | 値 | トークン |
+|---|---|---|
+| ふつう（OFF） | 全体: 高さ 32px（ツールバーのアイコンボタンと同じ）・余白 `0 6px`・地なし。トラック: 28×16px・角丸 8px・地 `$ui-white`・枠 `1px solid $text-primary-transparent`。つまみ: 10px の丸・`$text-primary-transparent`・左。ラベル: 12px・太さ 600・`$text-primary` | `$color-surface`・`$color-text-muted`・`$color-text` |
+| ON（`aria-checked='true'`） | トラック: 地と枠 `$looks-secondary`。つまみ: `$ui-white`・右へ 12px（`transform`。0.2 秒） | `$color-primary`・`$color-surface` |
+| ホバー | 全体の地 `hsla(0, 0%, 0%, 0.05)`（ツールバーのアイコンボタンのホバーと同じ） | 直書き |
+| 押した | — | |
+| 押せない | — | |
+| フォーカス | `:focus-visible`: `outline: 2px solid $looks-secondary`・`outline-offset: 2px`（[`README.md`](README.md) の「フォーカス」） | `$color-primary` |
+| 右から左（`[dir='rtl']`） | つまみは右から始まり、ON で左へ動く | |
+| ダーク | エディタのまわりの画面にダークの見た目は無い（ブロックの色の `dark` も画面から選べない。[`../blocks.md`](../blocks.md)）。ダークを足すときは、トラックの OFF の地を画面の地に、枠とつまみを補助の文字の色にそろえ、ON は主の色のまま | |
+
+OFF のトラックの枠とつまみ（`$text-primary-transparent`）は白の上で 3.6:1 で、部品の境目に要る 3:1 を満たす。
+
 ## タグボタン（`tag-button/tag-button.css`）
 
 ライブラリの絞り込みの丸いボタン。見本: [`0504-library-filter-bar.png`](../screenshots/0504-library-filter-bar.png)。
@@ -94,6 +116,22 @@
 - 主ボタンは 1 画面に 1 つ（クラス管理の R2）。カードの下の「採点」「⚙ 設定」のような軽い操作はテキストボタンにする。
 - `variant="danger"`（採点を離れる確認の［戻る］だけ）は形だけ同じにしてあり、色は画面ごとの Issue で R4 に合わせて見直す。
 - 並べ方（副が左・主が右）は `TeacherScreen` / `TeacherSubView` の `footer` が持つ（[`../../classroom/source-code.md`](../../classroom/source-code.md)）。
+
+## 外部リンクのアイコン（`external-link-icon/external-link-icon.jsx`）
+
+スモウルビー独自。**新しいタブで開くリンク・ボタン**（`target="_blank"`、または押すと `window.open` で新しいタブを開くもの）には、文字の後ろにこのアイコンを付ける。クラス管理では、補足資料・利用規約・プライバシーポリシー・生成 AI の［試す］・Google Classroom で開く・補足資料の確認の［開く］に付いている。エディタでは、タブの右の「プライバシーポリシー」「フィードバックを送信」、不具合の報告の説明のプライバシーポリシー、ファームウェアの書きこみの「Mac App Store で開く」、日本語タブの「問題の約束」の「ほかの約束を頼む」、生成 AI のコンシェルジュの「コピーして〜を開く」（まだ開いていないとき）と「〜をもう一度開く」に付いている。
+
+| 部分 | 決まり |
+|---|---|
+| 形 | 四角から右上へ矢印が出る形。インラインの SVG（外の CDN は使わない）。線の太さは 1.6（16 の枠に対して） |
+| 大きさ | 文字にそろえる（`1em × 1em`・文字との間 0.25em） |
+| 色 | 文字の色を引き継ぐ（`currentColor`）。主ボタンの上では白、文字リンクの上では `$color-action` になる |
+| 読み上げ | 絵は `aria-hidden`。かわりに見えない文字「（新しいタブで開きます）」を添える（`gui.externalLink.newTab`） |
+| 折り返し | アイコンだけが次の行に落ちない。アイコンの直前に改行しないつなぎ（U+2060 WORD JOINER）を CSS の `::before` で置き、つなぎとアイコンを 1 つの span で包む。つなぎは DOM の文字にしないので、リンクの文字と読み上げは変わらない。親が flex（`gap` あり）でも子は 1 つのまま |
+
+- 「↗」の文字は使わない（記号だけでは外部リンクだと伝わりにくく、フォントで形も変わる）。
+- 文言に「（別タブ）」「（新しいタブ）」と書かない。アイコンと読み上げの文字で伝える。
+- 付けないもの: メニューの項目（「?」メニューの「スモウルビーについて」など。`window.open` で開く）と、upstream（Scratch）の画面のリンク（チュートリアルのカード・テレメトリー・クラウド変数の案内・micro:bit のファームウェアの案内・全画面のロゴ）。メニューは項目の形がちがい、upstream の画面は取りこみのときにぶつかるので、いまは付けない。
 
 ## 外部アカウントでログインするボタン（`sign-in-button/sign-in-button.jsx`）
 

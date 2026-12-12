@@ -12,6 +12,9 @@ description: autopilot の総合サポート。初期設定（必要情報のイ
 参照ドキュメント: `docs/autopilot/README.md`（全体）/ `docs/autopilot/state-machine.md`（状態遷移）/
 `docs/autopilot/autonomous-contract.md`（worker 契約）。
 
+> autopilot の規約（`.claude/rules/autopilot/*.md`）は paths 付きで、`tools/autopilot/` などのファイルを読むまで読み込まれない。
+> このスキルで診断・操作を始める前に、`.claude/rules/autopilot/` の 4 ファイルを Read する。
+
 ## モード判定
 
 | ユーザーの発話（例） | モード |
@@ -31,24 +34,29 @@ description: autopilot の総合サポート。初期設定（必要情報のイ
 ## A: 初期化 & 起動サポート
 
 ゴール: 必要な情報を揃え、起動スクリプト **`tmp/autopilot_up.sh`** を用意し、
-**認証が有効なら Claude が自分で daemon を起動する**（AWS SSO 再認証だけは人間 —
+**認証が有効なら Claude が自分で daemon を起動する**（Bot の鍵を置くのだけは人間 —
 末尾「起動/再起動は Claude が実行してよい」を参照）。
+
+> **ホストでは起動しない**（#2923）: autopilot は devcontainer（devpod）の中でだけ動かす。
+> ホストには本番のデータ・admin の権限・`cdk deploy` の資格があるので、公開リポジトリの文を読んで動く
+> autopilot を置かない（決まりの正は `.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
+> `cli.js`（`daemon`・各フェーズ）・`autopilot-supervise`・下の `tmp/autopilot_up.sh` は、
+> `/.dockerenv` も `DEVPOD=true` も `REMOTE_CONTAINERS=true` も無ければ理由を出して止まる。外せる口は無い。
+> ホストで頼まれたら、起動せずに `devpod ssh` でコンテナに入ってからにするよう返す。
 
 ### A-1. 前提チェック（揃っているものはスキップ）
 
 ```bash
 command -v herdr && command -v gh && command -v claude && node --version   # 実行環境
 bin/bot-token --whoami                                                    # bot 認証（最重要）
-GH_TOKEN="$(bin/bot-token)" gh project view 4 --owner smalruby --format json | head -c 200  # Project アクセス
+bin/bot-gh project view 4 --owner smalruby --format json | head -c 200  # Project アクセス
 ls ~/.config/autopilot/settings.json 2>/dev/null                          # worker settings（任意）
 ```
 
 - `bot-token` が失敗する場合、`~/.config/smalruby-bot/config`（APP_ID / INSTALLATION_ID /
-  APP_SLUG）と秘密鍵の有無を確認する。鍵は次のどちらか:
-  - ローカル `~/.config/smalruby-bot/private-key.pem`
-  - `PRIVATE_KEY_SECRET_ID`（AWS Secrets Manager。`AWS_PROFILE`/`AWS_REGION` も必要なら）
-    → この場合 `aws sts get-caller-identity` で SSO の有効性も確認し、失効していれば
-    `aws sso login --sso-session smalruby --use-device-code` を人間に依頼する
+  APP_SLUG）と秘密鍵 `~/.config/smalruby-bot/private-key.pem` の有無を確認する。
+  鍵はホストのファイルを read-only でマウントしたもので、コンテナには AWS の認証は要らない。
+  鍵が無い・鍵を替えた（古い鍵を GitHub で消した）ときは、人間がホストの `~/.config/smalruby-bot/private-key.pem` に新しい鍵を置く（手順は `docs/github-app-bot/README.md` の「鍵のローテーション」）のを人間に依頼する
 - 揃えられない項目（App の鍵の入手など）は、何をどこから入手するかを具体的に案内して中断してよい。
 
 ### A-2. 不足情報のインタビュー
@@ -75,6 +83,8 @@ AskUserQuestion で**不足しているものだけ**聞く（既定値を推奨
 # autopilot daemon 起動スクリプト（autopilot スキルが生成。人間 or Claude が実行）
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
+# devcontainer の外（ホスト）では起動しない（#2923）。外せる口は作らない。
+node tools/autopilot/bin/autopilot container-check || exit 1
 SESSION=autopilot-daemon
 # daemon も worker と同じ herdr で動かす（tmux は使わない・#2387）。worker は herdr の
 # session `autopilot` に入り、daemon が止まるときにその session を止めるので、daemon 自身は
@@ -112,11 +122,9 @@ booting を確認する:
 
 - **`booting: false`**: 稼働している。結果を報告して **D: 運用サポート** に移る。
 - **`booting: true` で `authError` なし**: 起動中（Project 情報を取得中）。数秒後にもう一度確かめる。
-- **`booting: true` で `authError` あり（AWS SSO 失効など）**: daemon はモニタだけ立てて起動待ちになっている（#1510）。
-  人間にモニタ（`http://localhost:<PORT>/`）の **「🔐 再接続（SSO ログイン）」** でコードを承認して
-  もらう（device code + ブラウザ承認 = 人間のみ。コンテナで
-  `aws sso login --sso-session smalruby --use-device-code` を実行してもよい）。承認後は daemon が
-  自分で稼働を始めるので、`/status` の `booting: false` を確認して報告する。
+- **`booting: true` で `authError` あり（Bot のトークンが取れない）**: daemon はモニタだけ立てて起動待ちになっている（#1510）。
+  `bin/bot-token --whoami` で原因を見る。鍵が無い・替えたときは、人間がホストの `~/.config/smalruby-bot/private-key.pem` に新しい鍵を置く（手順は `docs/github-app-bot/README.md` の「鍵のローテーション」）のを人間に頼む。
+  トークンが取れると daemon が自分で稼働を始める（30 秒ごとに確かめ直す）ので、`/status` の `booting: false` を確認して報告する。
 
 > 起動/再起動の条件と再起動（update autopilot）手順は末尾「起動/再起動は Claude が実行してよい」を参照。
 
@@ -128,16 +136,17 @@ booting を確認する:
 含まれていたら、その内容から **autopilot に最適化した Issue を作成して enroll まで行う**。
 
 1. **本文整形**: `enroll autopilot` の行/語は Issue 本文から**取り除く**。タイトルは
-   Conventional Commits 風（`feat(scope): ...` / `fix(scope): ...`）に整える。必要に応じて
+   Conventional Commits 風（`feat(scope): ...` / `fix(scope): ...`）に整え、`:` の後ろは**日本語**で書く
+   （`.claude/rules/communication.md`）。必要に応じて
    受け入れ条件（`## DoD` チェックリスト）を補い、ベースブランチ指定があれば行頭に
    `autopilot-base: <branch>`、依存があれば `autopilot-after: #N` を入れる。
-2. **作成 + enroll**（すべて bot 名義 `GH_TOKEN="$(bin/bot-token)"`）:
+2. **作成 + enroll**（すべて bot 名義 `bin/bot-gh`）:
    ```bash
    # 1) Issue 作成（body は Write ツールで tmp/issue-body.md に書いてから）
-   GH_TOKEN="$(bin/bot-token)" gh issue create --repo smalruby/smalruby3-editor \
+   bin/bot-gh issue create --repo smalruby/smalruby3-editor \
      --title "<title>" --body-file tmp/issue-body.md --assignee <LOGIN>
    # 2) Project #4 に追加
-   GH_TOKEN="$(bin/bot-token)" gh project item-add 4 --owner smalruby --url <issue-url>
+   bin/bot-gh project item-add 4 --owner smalruby --url <issue-url>
    # 3) フィールド設定（item-edit）: Status / Kind / Size
    #    フィールド/オプション ID は gh project field-list 4 --owner smalruby --format json で都度取得
    ```
@@ -149,7 +158,16 @@ booting を確認する:
    - **Status** = 既定 `Sprint Backlog`（即着手）。設計相談から始めたい内容なら
      `New Item`（triage → 必要ならディスカッション）を提案して確認する
    - ラベルは付けない（`🤖 autopilot` は daemon が付与する）
-4. 作成した Issue 番号・URL・設定値（Status/Kind/Size/担当）を報告する。
+4. **人間の判断が要る Issue なら、質問として出す**（#2565）: 案と AI のおすすめを本文に書くだけにしない。
+   本文だけだとモニターの「答える」に出ず、「実装を始めてもらう」（ゴーサイン）の行になり、押すと答えないまま
+   🙋 が外れて実装が始まる。🙋 を付けたうえで、案を質問の JSON（形は `docs/autopilot/autonomous-contract.md`
+   §2.3 の「worker 以外が質問を出す」）に書き、道具で出す:
+   ```bash
+   # tmp/questions-<N>.json は Write ツールで書く（選択肢・一行の説明・recommended を必ず入れる）
+   bin/autopilot-ask <N> tmp/questions-<N>.json
+   ```
+   終了コード 2 は「コメントは書けたが daemon に届かなかった」。daemon を起こしてからもう一度流す（二重には書かない）。
+5. 作成した Issue 番号・URL・設定値（Status/Kind/Size/担当）と、質問を出したかを報告する。
 
 `enroll autopilot` が**複数案件**を含むときは、1 案件 = 1 Issue に分けてから同じ手順を繰り返す。
 
@@ -161,8 +179,11 @@ GUI をプレビューで確認できない:
   （decompose に任せるなら親を EPIC で enroll するだけでよい）。
 - infra の sub-issue: **`🧱 infra` ラベル**を付け、`autopilot-base:` は書かない（develop 宛て）。
   本文に「`infra/**` だけ・**後方互換な変更だけ**」「PR は `Refs #N`（prod デプロイ後に workflow が閉じる）」。
-- それ以外の sub-issue: 本文の行頭に `autopilot-after: #<infra の sub-issue>`。統合ブランチを
-  使うなら `autopilot-base:` も。
+- それ以外の sub-issue: 本文の行頭に `autopilot-after: #<infra の sub-issue>` と `autopilot-base: <topic>`
+  （topic は `tools/autopilot/bin/epic-topic ensure <EPIC>` で決める・無ければ作る）。
+- EPIC の子を手で作ったら、`tools/autopilot/bin/epic-topic check <EPIC>` で全部が topic 宛てかを確かめる
+  （🧱 infra・🚀 after-release は除かれる）。EPIC 自身の本文には `autopilot-base:` を書かない
+  （書くと分解案の承認を待たなくなる）。
 
 ---
 
@@ -197,7 +218,7 @@ EPIC は topic をマージする直前まで AI のおすすめで進み、人�
    `<!-- autopilot-epic-decisions-data:<base64> -->` にある（`epic-flow.js` の `parseEpicDecisionsData` で読む）:
 
    ```bash
-   GH_TOKEN="$(bin/bot-token)" gh api "repos/smalruby/smalruby3-editor/issues/<EPIC>/comments" --paginate \
+   bin/bot-gh api "repos/smalruby/smalruby3-editor/issues/<EPIC>/comments" --paginate \
      --jq '.[] | select(.body | test("autopilot-epic-decisions")) | .body' | node -e '
    const { parseEpicDecisionsData } = require("./tools/autopilot/src/epic-flow.js");
    console.log(JSON.stringify(parseEpicDecisionsData(require("fs").readFileSync(0, "utf8")), null, 2));'
@@ -225,8 +246,9 @@ EPIC は topic をマージする直前まで AI のおすすめで進み、人�
    ```
 
    人間との確認で「レビューでこれを見てほしい」と分かったものは `--kind review` でためる。
-6. **学びを PR にする**: たまるとモニターの「📚 学び」にボタンが出る（PR を作る → CI のあとマージ）。
-   develop 宛ての docs だけの PR なので、CI が通れば AI がマージしてよい（`.claude/rules/topic-branches.md`）。
+6. **学びを PR にする**: たまるとモニターの「📚 学び」にボタンが出る（PR を作る → PR を開いて CI を確かめる）。
+   develop 宛ての PR は人間の Approve が必須なので、AI も Bot もマージしない。CI が通ったら、人間に GitHub で
+   Approve してマージするよう頼む（マージされたら、もう一度ボタンを押すと学びが片づく）。
    仕組みは `docs/autopilot/learnings-and-tasks.md`。
 7. 全部の問いを反映したら、topic → develop の draft PR を ready にしてよいかを人間に聞く（develop への
    マージは人間）。
@@ -242,10 +264,9 @@ EPIC は topic をマージする直前まで AI のおすすめで進み、人�
 `tmp/autopilot_up.sh` が用意されていれば、**daemon の起動・再起動・更新反映は Claude が
 自分で実行してよい**（従来「人間のみ」だったが解禁）。ただし次を守る:
 
-- **SSO が切れていても起動してよい**: daemon はモニタを立てて起動待ち（`booting: true`）になり、
-  SSO ログインが通ると自分で稼働を始める（#1510）。
-- **AWS SSO 再認証は人間のみ**: device code + ブラウザ承認は Claude が代行できない。起動待ちなら
-  モニタの「🔐 再接続（SSO ログイン）」での承認を人間に頼む。
+- **Bot のトークンが取れなくても起動してよい**: daemon はモニタを立てて起動待ち（`booting: true`）になり、
+  トークンが取れると自分で稼働を始める（#1510）。
+- **Bot の鍵を置くのは人間のみ**: 鍵はホストのファイル。鍵が無い・替えたときは、人間がホストの `~/.config/smalruby-bot/private-key.pem` に新しい鍵を置く（手順は `docs/github-app-bot/README.md` の「鍵のローテーション」）のを人間に頼む。
 - **起動**: `bash tmp/autopilot_up.sh`（tmux 未起動なら新規起動・既起動なら no-op）。
 - **再起動 / 更新反映（update autopilot）**: `curl -X POST -H "X-Autopilot-Token: $(cat /tmp/autopilot-http-token-<PORT>)" localhost:<PORT>/shutdown` →
   必要なら `/app` で `git pull origin develop` → `bash tmp/autopilot_up.sh`。走行中 worker が

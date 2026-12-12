@@ -27,6 +27,11 @@ const LESSON_EVENTS = {
     LESSON_SKIP: 'lesson_skip',
     // ブロックを右クリック →「アクティビティ図」でパネルを開いた（#1647）。レッスンの外でも送る
     ACTIVITY_DIAGRAM_OPEN: 'activity_diagram_open',
+    // レッスン表・「できた！」の関連する教材のリンクを押した（#2795）。label は教材の id、course_id はそのコース
+    MATERIAL_OPEN: 'material_open',
+    // `?lesson=<コース>/<レッスン>/<チャレンジ>` の URL で開いた（#2059）。label は URL の解け方
+    // （lesson-url.js の LESSON_URL_STATUS）、course_id などは開いたもの（見つからなければ undefined）
+    URL_OPEN: 'url_open',
 };
 
 // activity_diagram_open の label: 図にしたスクリプトがスプライトのものかステージのものか（決めた値だけ）
@@ -249,6 +254,43 @@ const sendActivityDiagramEvent = (snapshot, targetKind, send = analytics.event) 
 };
 
 /**
+ * 関連する教材のリンクを押したときのイベント（純粋関数・#2795）。label は教材の id（コースのデータにあるものだけ）、
+ * course_id はそのコース。ほかの項目は undefined。先生がログイン中のときと、コースに無い教材は null（送らない）。
+ * @param {?object} course - コース（`materials` を持つ）。
+ * @param {string} materialId - 押した教材の id。
+ * @param {object} [options] - オプション。
+ * @param {boolean} [options.teacherLoggedIn] - 先生がログイン中か。
+ * @returns {?object} イベント（analytics.event に渡す形）。
+ */
+const materialOpenEvent = (course, materialId, { teacherLoggedIn = false } = {}) => {
+    if (!course || teacherLoggedIn) return null;
+    if (!(course.materials || []).some((m) => m.id === materialId)) return null;
+    return {
+        category: LESSON_ANALYTICS_CATEGORY,
+        action: LESSON_EVENTS.MATERIAL_OPEN,
+        label: materialId,
+        ...EMPTY_PARAMS,
+        course_id: course.id,
+    };
+};
+
+/**
+ * 関連する教材のリンクを押したことを送る。計測の失敗でリンクを止めない。
+ * @param {?object} course - コース。
+ * @param {string} materialId - 押した教材の id。
+ * @param {object} [options] - materialOpenEvent のオプション。
+ * @param {Function} [send] - 送る関数（テスト用。既定は analytics.event）。
+ */
+const sendMaterialOpenEvent = (course, materialId, options = {}, send = analytics.event) => {
+    try {
+        const event = materialOpenEvent(course, materialId, options);
+        if (event) send(event);
+    } catch (_e) {
+        // 計測に失敗してもリンクは開く
+    }
+};
+
+/**
  * タブが裏にあった時間を引いた時計（ms）。hiddenSince は裏になった時刻（いま見えていれば null）。
  * @param {number} now - 今の時刻（ms）。
  * @param {number} hiddenTotal - これまでに裏にあった時間の合計（ms。いまの裏の分はふくまない）。
@@ -304,11 +346,14 @@ const resetSharedLessonAnalytics = () => {
 };
 
 export {
+    EMPTY_PARAMS as LESSON_EVENT_EMPTY_PARAMS,
     ACTIVITY_DIAGRAM_TARGETS,
     activityDiagramEvent,
     sendActivityDiagramEvent,
     LESSON_ANALYTICS_CATEGORY,
     LESSON_EVENTS,
+    materialOpenEvent,
+    sendMaterialOpenEvent,
     activeNow,
     activeTime,
     buildLessonEvent,

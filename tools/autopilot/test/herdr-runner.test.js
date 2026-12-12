@@ -237,7 +237,8 @@ test('monitor: 止まっている worker の欄を埋め込み、script が構�
     assert.ok(MONITOR_HTML.includes('data-testid="blocked-panel"'));
     const m = BLOCKED_PANEL_HTML.match(/<script data-panel="blocked">([\s\S]*)<\/script>/);
     assert.doesNotThrow(() => new Function(m[1]));
-    assert.ok(m[1].includes('/blocked/answer'));
+    // POST /blocked/answer はモニターの操作の部品（runOp）を通す（#2874）
+    assert.ok(m[1].includes("runOp({ op: 'blocked/answer'"));
 });
 
 test('hub: Issue に結びつかない worker（issue=0）は worker の名前で分けて答えられる', () => {
