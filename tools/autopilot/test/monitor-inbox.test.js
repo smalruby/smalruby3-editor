@@ -599,3 +599,14 @@ test('boardRows: 閉じた EPIC は処理中の子があれば aiRun、開くと
     const g2 = [Object.assign({}, groups[0], { items: [{ issue: 41 }, { issue: 43 }] })];
     assert.strictEqual(boardRows(g2, items, { running: [41] })[0].aiRun, false);
 });
+
+test('boardRows: 「EPIC に属さない」のまとまりも、閉じていて動いている Issue が隠れていれば aiRun（#3531）', () => {
+    const items = [
+        { issue: 51, title: 'solo run', status: 'In Progress' },
+        { issue: 52, title: 'solo idle', status: 'Sprint Backlog' },
+    ];
+    const groups = [{ key: 'solo-P2', epic: null, solo: true, title: 'EPIC に属さない · P2', running: [{ issue: 51 }], waitingHuman: [],
+        pendingDecisions: 0, total: 2, done: 0, items: [{ issue: 51 }, { issue: 52 }] }];
+    assert.strictEqual(boardRows(groups, items, { running: [51] })[0].aiRun, true);
+    assert.strictEqual(boardRows(groups, items, { running: [51], open: ['solo-P2'] })[0].aiRun, false);
+});
