@@ -608,16 +608,25 @@ test('resolveEpicTopicConflict: 追跡が無くても取り込む PR が開い�
     assert.equal(state.topicSyncs[2438].syncPr, 2490);
 });
 
+const SYNC = `${TOPIC}-sync-develop`;
+
 test('runTopicSync: 取り込む PR がもうあれば、topic との競合も解いて push だけし、PR を作り直さない（#3308）', async () => {
     const resolved = [];
+    const followed = [];
     const { calls, deps } = syncIo({
-        followBaseBranch: async (cwd, branch, say, o = {}) => ({ status: 'conflict', baseRef: `origin/${branch}`, files: ['a.js'], keep: o.keepConflict }),
+        followBaseBranch: async (cwd, branch, say, o = {}) => {
+            followed.push(branch);
+            return branch === SYNC ? { status: 'followed', baseRef: `origin/${SYNC}` }
+                : { status: 'conflict', baseRef: `origin/${branch}`, files: ['a.js'], keep: o.keepConflict };
+        },
         runConflictResolver: async (p) => { resolved.push(p.baseBranch); return { ok: true, summary: 's' }; },
     });
     const state = { running: new Map(), topicSyncs: { 2438: { running: true, syncPr: 2490 } } };
     const r = await em.runTopicSync({ epic: 2438, topic: TOPIC, base: 'develop', topicPr: 2480, syncPr: 2490 }, cfg, state, quiet, deps);
     assert.deepEqual(r, { ok: true, pr: 2490 });
     assert.deepEqual(resolved, [TOPIC, 'develop']);
+    // 人間が PR のブランチに push していても断られないよう、先に origin のブランチへ追いつかせる
+    assert.deepEqual(followed, [SYNC, TOPIC, 'develop']);
     assert.deepEqual(calls.branch, []);
     assert.deepEqual(calls.created, []);
     assert.ok(calls.exec.some((c) => c[0] === 'BG' && c.includes(`HEAD:refs/heads/${TOPIC}-sync-develop`)));
@@ -626,15 +635,36 @@ test('runTopicSync: 取り込む PR がもうあれば、topic との競合も�
 });
 
 test('runTopicSync: 取り込む PR があって解けなければ、追跡を人間に渡したまま残す（#3308）', async () => {
-    const { calls, deps } = syncIo({ runConflictResolver: async () => ({ ok: false, reason: '両側の意図が読めない' }) });
+    const resolved = [];
+    const { calls, deps } = syncIo({
+        followBaseBranch: async (cwd, branch) => (branch === SYNC || branch === TOPIC ? { status: 'current', baseRef: `origin/${branch}` }
+            : { status: 'conflict', baseRef: 'origin/develop', files: ['a.js'] }),
+        runConflictResolver: async (p) => { resolved.push(p.baseBranch); return { ok: false, reason: '両側の意図が読めない' }; },
+    });
     const state = { running: new Map(), topicSyncs: { 2438: { running: true, syncPr: 2490 } } };
     const r = await em.runTopicSync({ epic: 2438, topic: TOPIC, base: 'develop', topicPr: 2480, syncPr: 2490 }, cfg, state, quiet, deps);
     assert.equal(r.ok, false);
+    assert.deepEqual(resolved, ['develop']);
     assert.deepEqual(calls.created, []);
     assert.match(calls.posts[0].body, /取り込む PR #2490/);
     assert.ok(calls.posts[0].body.includes(ep.topicSyncHandoffMarker(2490, 'conflict')));
     assert.deepEqual(state.topicSyncs[2438],
         { topic: TOPIC, base: 'develop', topicPr: null, syncPr: 2490, handedOff: true, hitlCause: 'conflict' });
+});
+
+test('runTopicSync: 取り込む PR のブランチに追いつけなければ、解かずに人間に渡したまま残す（#3308）', async () => {
+    const resolved = [];
+    const { calls, deps } = syncIo({
+        followBaseBranch: async (cwd, branch) => ({ status: 'conflict', baseRef: `origin/${branch}`, files: ['a.js'] }),
+        runConflictResolver: async (p) => { resolved.push(p.baseBranch); return { ok: true }; },
+    });
+    const state = { running: new Map(), topicSyncs: { 2438: { running: true, syncPr: 2490 } } };
+    const r = await em.runTopicSync({ epic: 2438, topic: TOPIC, base: 'develop', topicPr: 2480, syncPr: 2490 }, cfg, state, quiet, deps);
+    assert.equal(r.ok, false);
+    assert.match(r.reason, /origin の/);
+    assert.deepEqual(resolved, []);
+    assert.ok(!calls.exec.some((c) => c[0] === 'BG'));
+    assert.equal(state.topicSyncs[2438].handedOff, true);
 });
 
 test('topicConflictButtonPlan: 解消ボタンで、追跡から何をするかを決める（#3308）', () => {

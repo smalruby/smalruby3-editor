@@ -589,7 +589,8 @@ GitHub は base と競合している PR では `pull_request` の workflow を�
    （`topicSyncHandoffMarker`）を付け、再起動で追跡を失っても、Bot の目印があれば書き直さない（`hasTopicSyncHandoffComment`。
    EPIC のコメントを読むのは、メモリに印が無いときの 1 回だけ）。
 7. 競合で人間に渡した取り込む PR は、モニターの EPIC の行の「解消」ボタンでも解ける（`topicConflictButtonPlan`）。
-   PR を作り直さず、同じブランチ `<topic>-sync-develop` で topic と develop をそれぞれ merge し、競合を
+   PR を作り直さず、同じブランチ `<topic>-sync-develop` を origin のブランチに追いつかせて（人間が push していても断られない）から
+   topic と develop をそれぞれ merge し、競合を
    `autopilot-resolve-conflict` の worker に解かせて push だけする。そのあとは 3. と同じく CI を待って daemon がマージする。
    解けなければ追跡を人間に渡したまま残す。再起動で追跡を失っていても、取り込む PR が開いていれば（ボタンのときに 1 回だけ
    読む）それを使う。取り込み中・CI 待ち・CI の失敗で人間に渡しているときは何もせず、何を待っているかをモニターに返す。

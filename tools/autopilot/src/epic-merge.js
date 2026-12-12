@@ -536,6 +536,15 @@ async function runTopicSync(t, cfg, state, log, deps = {}) {
         await exec(deps.worktreeBin, ['create', key, '--branch', sync], opts);
         const cwd = String((await exec(deps.worktreeBin, ['path', key], { encoding: 'utf8' })).stdout).trim();
         const say = (m) => log(`EPIC #${t.epic}: ${m}`);
+        // 取り込む PR がもうあるときは、手元のブランチを先に origin のブランチへ追いつかせる。worktree は手元に残った
+        // ブランチを checkout するので、人間に渡したあとで人間が PR のブランチに push していると、古いまま merge して
+        // push が断られる（#3308 のレビュー）
+        if (existing) {
+            const own = await deps.followBaseBranch(cwd, sync, say);
+            if (own.status === 'conflict' || own.status === 'skipped-dirty') {
+                return await fail(`${sync} を origin の ${sync} に追いつかせられません（${own.status}）`);
+            }
+        }
         const summaries = [];
         // merge 途中で止まった競合を resolve-conflict の worker に解かせる（merge で解く・rebase しない）
         const resolve = async (branch, f) => {
