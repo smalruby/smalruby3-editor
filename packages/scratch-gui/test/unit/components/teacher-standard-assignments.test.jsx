@@ -351,11 +351,40 @@ describe('TeacherStandardAssignments — nothing checked, and a created time che
         await waitFor(() => expect(itemCheck('chat-intro')).toBeInTheDocument());
         fireEvent.click(itemCheck('chat-intro'));
         fireEvent.click(createButton());
-        await screen.findByTestId('classroom-standard-created-confirm');
+        const dialog = await screen.findByTestId('classroom-standard-created-confirm');
+        // 作成済みの時間の題を出す（どれがもう 1 つできるのか分かるように）。
+        expect(dialog).toHaveTextContent('The chosen one is already created in this class ("Intro")');
         expect(onCreate).not.toHaveBeenCalled();
         fireEvent.click(screen.getByTestId('classroom-standard-created-confirm-create'));
         await waitFor(() => expect(onCreate).toHaveBeenCalled());
         expect(onCreate.mock.calls[0][0].map((c) => c.standardSource.id)).toEqual(['chat-intro']);
         expect(screen.queryByTestId('classroom-standard-created-confirm')).not.toBeInTheDocument();
+    });
+
+    test('the unit check does not ask when it left out the created time', async () => {
+        const onCreate = jest.fn();
+        renderWith(made, onCreate);
+        await waitFor(() => expect(itemCheck('chat-intro')).toBeInTheDocument());
+        fireEvent.click(screen.getByTestId('classroom-standard-series-check-chat'));
+        expect(itemCheck('chat-intro')).not.toBeChecked();
+        fireEvent.click(createButton());
+        await waitFor(() => expect(onCreate).toHaveBeenCalled());
+        expect(screen.queryByTestId('classroom-standard-created-confirm')).not.toBeInTheDocument();
+        expect(onCreate.mock.calls[0][0].map((c) => c.standardSource.id)).toEqual(['chat-io']);
+    });
+
+    test('the unit check asks when every time of the unit is created', async () => {
+        const onCreate = jest.fn();
+        const allMade = [
+            { classroomId: 'a', standardSource: { id: 'chat-intro', version: '1.0.0' } },
+            { classroomId: 'b', standardSource: { id: 'chat-io', version: '1.0.0' } },
+        ];
+        renderWith(allMade, onCreate);
+        await waitFor(() => expect(itemCheck('chat-intro')).toBeInTheDocument());
+        fireEvent.click(screen.getByTestId('classroom-standard-series-check-chat'));
+        fireEvent.click(createButton());
+        const dialog = await screen.findByTestId('classroom-standard-created-confirm');
+        expect(dialog).toHaveTextContent('2 of the 2 chosen');
+        expect(onCreate).not.toHaveBeenCalled();
     });
 });

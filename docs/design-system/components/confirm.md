@@ -35,7 +35,7 @@
 
 | 場面 | 形 | 部品 | 例 |
 |---|---|---|---|
-| **画面を離れる・取り消せない・外のサイトへ出る** | **確認のダイアログ**（画面の中央・後ろを灰色でおおう） | `classroom-modal/classroom-confirm-dialog.jsx` の `ClassroomConfirmDialog` | カードの ⋮ からのアーカイブ（[`0230-class-card-archive-confirm.png`](../../classroom/screenshots/0230-class-card-archive-confirm.png)）、みんなの課題の補足資料を開く、みんなの課題の通報（理由の欄を入れる） |
+| **画面を離れる・取り消せない・外のサイトへ出る** | **確認のダイアログ**（画面の中央・後ろを灰色でおおう） | `classroom-modal/classroom-confirm-dialog.jsx` の `ClassroomConfirmDialog` | カードの ⋮ からのアーカイブ（[`0230-class-card-archive-confirm.png`](../../classroom/screenshots/0230-class-card-archive-confirm.png)）、みんなの課題の補足資料を開く、みんなの課題の通報（理由の欄を入れる）、標準課題から作成で作成済みの時間を含めて作る（[`0277-board-standard-created-confirm.png`](../../classroom/screenshots/0277-board-standard-created-confirm.png)） |
 | **フォームの中で、押したボタンのすぐ近くで聞く** | **オレンジの枠**（その場に淡いオレンジの枠が開く） | `classroom-modal.css` の `.confirm-note` | クラスの設定のアーカイブ（[`0215-class-archive-confirm.png`](../../classroom/screenshots/0215-class-archive-confirm.png)）、課題詳細の ✕ の「変更を破棄しますか？」 |
 
 - **枠も動きもなく文字が置きかわる形は使わない。** 押したあとに何が起きたか分からないため（みんなの課題の補足資料で、リリース確認で人間が NG にした形）。
