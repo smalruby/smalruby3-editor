@@ -9,7 +9,7 @@ import {CATEGORY_BLOCKS} from '../lib/block-utils';
 // === Smalruby: End of only blocks filter ===
 import PropTypes from 'prop-types';
 // === Smalruby: Start of only blocks filter ===
-import queryString from 'query-string';
+import queryString from '../lib/url-query';
 // === Smalruby: End of only blocks filter ===
 import React from 'react';
 import VMScratchBlocks from '../lib/blocks';
