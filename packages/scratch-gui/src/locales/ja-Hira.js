@@ -3062,4 +3062,6 @@ export default {
     'gui.commandList.category.sensing': 'しらべる',
     'gui.commandList.lessonNote': 'このチャレンジでつかうめいれいだけをだしています。',
     'gui.commandList.category.koshien': 'スモウルビーこうしえん',
+    'gui.commandList.category.music': 'おんがく',
+    'gui.commandList.category.pen': 'ペン',
 };

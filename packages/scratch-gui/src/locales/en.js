@@ -2626,6 +2626,8 @@ export default {
     'gui.commandList.category.sensing': 'Sensing',
     'gui.commandList.lessonNote': 'Only the commands of this challenge are shown.',
     'gui.commandList.category.koshien': 'Smalruby Koshien',
+    'gui.commandList.category.music': 'Music',
+    'gui.commandList.category.pen': 'Pen',
     'gui.googleAuthError.adminPolicy':
         'Your school (or organization) does not allow Smalruby to use this Google account. Please ask the administrator to allow Smalruby.',
     'gui.googleAuthError.popupBlocked':
