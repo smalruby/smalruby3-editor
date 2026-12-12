@@ -283,6 +283,7 @@ src/containers/*
 !src/containers/lesson-hint.jsx
 !src/containers/lesson-practice-partner.jsx
 !src/containers/studuino-practice-board.jsx
+!src/containers/save-target-sync.jsx
 !src/containers/studuino-mode-sync.jsx
 !src/containers/studuino-japanese-guard.jsx
 !src/containers/studuino-lesson-guard.jsx
@@ -426,6 +427,7 @@ src/lib/*
 !src/lib/prism-integer-values.js
 !src/lib/prism-parser.js
 !src/lib/project-loader-utils.js
+!src/lib/save-target.js
 !src/lib/responsive-gui.jsx
 !src/lib/ruby-parser.js
 !src/lib/ruby-screenshot.js
@@ -528,6 +530,7 @@ src/reducers/*
 !src/reducers/mesh-v2.js
 !src/reducers/palette-visibility.js
 !src/reducers/ruby-code.js
+!src/reducers/save-target.js
 !src/reducers/smalrubot-firmware.js
 !src/reducers/smalruby-console.js
 !src/reducers/smalruby-registry.ts
@@ -953,6 +956,8 @@ test/unit/lib/*
 !test/unit/lib/url-params.test.js
 !test/unit/lib/url-loader-hoc.test.jsx
 !test/unit/lib/project-loader-utils.test.js
+!test/unit/lib/save-target.test.js
+!test/unit/reducers/save-target-reducer.test.js
 !test/unit/reducers/project-state-restore.test.js
 !test/unit/lib/insert-class.test.js
 !test/unit/lib/join-code-history.test.js

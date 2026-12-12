@@ -138,4 +138,12 @@
 
 ## 主要ファイル
 
-実装の sub-issue で足す。
+| ファイル | 役目 |
+|---|---|
+| `packages/scratch-gui/src/reducers/save-target.js` | 保存先の redux の写し（`{kind, name, generation, status, dirtyCount}`）。Google ドライブのつながり（`googleDriveFile`）の action も見て、`googleDrive` に切りかえる |
+| `packages/scratch-gui/src/lib/save-target.js` | 保存先のコントローラー（VM 1 つに 1 つ）。ファイルのつながり（handle）・世代・読み込みの番号札（`claimLoad` → `connectLoadedComputerFile`）・変更の数・書きこみの列（`save`）を持つ。`getSaveTargetController(vm)` で取り出す |
+| `packages/scratch-gui/src/containers/save-target-sync.jsx` | コントローラーを VM と store につなぐ（何も描かない。`gui.jsx` に置く） |
+| `packages/scratch-gui/src/lib/project-loader-utils.js` | 読み込みに失敗して前の作品に戻したら、保存先も前に戻す。前の作品にも戻せなかったら、パソコンのファイルも Google ドライブも外す |
+
+PROJECT_LOADED で Google ドライブのつながりも外れる。そのため、Google ドライブから読み込む側は、いまと同じく
+「読み込みが終わってから `setGoogleDriveFile`」の順を守る。
