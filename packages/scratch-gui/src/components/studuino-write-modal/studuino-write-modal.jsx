@@ -7,6 +7,7 @@ import Modal from '../../containers/modal.jsx';
 import { STUDUINO_IR_LIMITS } from '../../lib/studuino-ir/limits';
 import { isAbortable, NOTICE_KIND, progressMarks, STEP } from '../../lib/studuino-write-steps';
 import Box from '../box/box.jsx';
+import ExternalLinkIcon from '../external-link-icon/external-link-icon.jsx';
 import styles from './studuino-write-modal.css';
 
 /** ライブラリ（Studuino ライブラリ・GPL）のソースの入手先（アーテック社の公式の配布元）。 */
@@ -515,11 +516,13 @@ const StuduinoWriteModal = ({
                             library: (
                                 <a href={LIBRARY_URL} rel="noopener noreferrer" target="_blank">
                                     Artec
+                                    <ExternalLinkIcon />
                                 </a>
                             ),
                             smalruby: (
                                 <a href={SMALRUBY_SOURCE_URL} rel="noopener noreferrer" target="_blank">
                                     GitHub
+                                    <ExternalLinkIcon />
                                 </a>
                             ),
                         }}
