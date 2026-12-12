@@ -141,6 +141,7 @@ const ClassroomTeacherModal = ({
         assignmentSavedSettings,
         assignmentLessonDraft,
         assignmentSavedLesson,
+        assignmentStandard,
         assignmentHasUnsavedChanges,
         onAssignmentAddPage,
         onAssignmentRemovePage,
@@ -174,6 +175,7 @@ const ClassroomTeacherModal = ({
         onLoadAssignmentSummary,
         onCreateAssignmentInClass,
         onReuseAssignment,
+        onCreateFromStandard,
         onDetailTabChange,
         detailTab,
         detailEntry,
@@ -535,6 +537,7 @@ const ClassroomTeacherModal = ({
                             savedSettings: assignmentSavedSettings,
                             lessonDraft: assignmentLessonDraft,
                             savedLesson: assignmentSavedLesson,
+                            standard: assignmentStandard,
                             onAddPage: onAssignmentAddPage,
                             onAttachPageImage: onAssignmentAttachPageImage,
                             onChangePageText: onAssignmentChangePageText,
@@ -597,6 +600,7 @@ const ClassroomTeacherModal = ({
                         onShowPostAssignment={authProvider === 'google' ? onShowPostAssignment : null}
                         onVerifyGoogleCourseAccess={authProvider === 'google' ? onVerifyGoogleCourseAccess : null}
                         onUpdateAssignmentName={onUpdateAssignmentName}
+                        onUpdateAssignmentMeta={onUpdateAssignmentMeta}
                     />
                 </div>
             );
@@ -679,6 +683,7 @@ const ClassroomTeacherModal = ({
                         onLoadAssignmentSummary={onLoadAssignmentSummary}
                         onRestoreClassroom={onRestoreClassroom}
                         onReuseAssignment={onReuseAssignment}
+                        onCreateFromStandard={onCreateFromStandard}
                         onSelectClassroom={onSelectClassroom}
                         onShowClassList={onShowClassList}
                         onShowGrading={evaluation ? handleShowGradingFromClass : null}

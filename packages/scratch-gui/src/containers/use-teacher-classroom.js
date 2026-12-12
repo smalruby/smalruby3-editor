@@ -353,6 +353,7 @@ const useTeacherClassroom = ({
         assignmentSavedSettings: assignment.savedSettings,
         assignmentLessonDraft: assignment.lessonDraft,
         assignmentSavedLesson: assignment.savedLesson,
+        assignmentStandard: assignment.standard,
         assignmentHasUnsavedChanges: assignment.hasUnsavedChanges,
         handleAssignmentAddPage: assignment.handleAddPage,
         handleAssignmentRemovePage: assignment.handleRemovePage,
@@ -404,6 +405,7 @@ const useTeacherClassroom = ({
         handleUpdateGroupTopics: groups.handleUpdateGroupTopics,
         handleCreateAssignmentInClass,
         handleReuseAssignment: groups.handleReuseAssignment,
+        handleCreateFromStandard: groups.handleCreateFromStandard,
         handleUpdateGroup: groups.handleUpdateGroup,
 
         // Google Classroom

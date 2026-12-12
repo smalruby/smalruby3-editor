@@ -1,0 +1,390 @@
+/* eslint-env jest */
+/**
+ * 標準課題を選ぶ画面の「学校の種類」は、前に選んだものから始める（#3431）。
+ * 覚えた値が目録に無い種類なら「すべて」に戻す。
+ */
+import '@testing-library/jest-dom';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import React from 'react';
+import { IntlProvider } from 'react-intl';
+import TeacherStandardAssignments from '../../../src/components/classroom-modal/teacher-standard-assignments.jsx';
+import { STANDARD_SCHOOL_STORAGE_KEY } from '../../../src/lib/classroom-standard-school-storage.js';
+
+const BASE = 'http://localhost/assignments/';
+const INDEX = {
+    units: [
+        {
+            name: 'es-a',
+            version: '1.0.0',
+            title: 'Elementary',
+            schoolType: 'es',
+            times: [{ id: 'es-a-one', name: 'one', number: 1, title: 'ES one' }],
+        },
+        {
+            name: 'jhs-b',
+            version: '1.0.0',
+            title: 'Junior high',
+            schoolType: 'jhs',
+            times: [{ id: 'jhs-b-one', name: 'one', number: 1, title: 'JHS one' }],
+        },
+    ],
+};
+
+const fetchFn = (url) =>
+    Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve(url.endsWith('index.json') ? INDEX : { title: 'x', files: [] }),
+    });
+
+const renderScreen = () =>
+    render(
+        <IntlProvider locale="en">
+            <TeacherStandardAssignments baseUrl={BASE} fetchFn={fetchFn} onCancel={jest.fn()} onCreate={jest.fn()} />
+        </IntlProvider>,
+    );
+
+const schoolSelect = () => screen.getByTestId('classroom-standard-school');
+
+describe('TeacherStandardAssignments — the school type chosen last time (#3431)', () => {
+    beforeEach(() => window.localStorage.clear());
+
+    test('starts with all when nothing is remembered', async () => {
+        renderScreen();
+        await waitFor(() => expect(schoolSelect()).not.toBeDisabled());
+        expect(schoolSelect()).toHaveValue('all');
+    });
+
+    test('starts with the remembered school type', async () => {
+        window.localStorage.setItem(STANDARD_SCHOOL_STORAGE_KEY, 'jhs');
+        renderScreen();
+        await waitFor(() => expect(schoolSelect()).not.toBeDisabled());
+        expect(schoolSelect()).toHaveValue('jhs');
+        expect(screen.queryByText('ES one')).not.toBeInTheDocument();
+        expect(screen.getAllByText('JHS one').length).toBeGreaterThan(0);
+    });
+
+    test('back to all when the remembered type is not in the catalog', async () => {
+        window.localStorage.setItem(STANDARD_SCHOOL_STORAGE_KEY, 'hs');
+        renderScreen();
+        await waitFor(() => expect(schoolSelect()).not.toBeDisabled());
+        expect(schoolSelect()).toHaveValue('all');
+    });
+
+    test('remembers the school type the teacher chose', async () => {
+        renderScreen();
+        await waitFor(() => expect(schoolSelect()).not.toBeDisabled());
+        fireEvent.change(schoolSelect(), { target: { value: 'es' } });
+        expect(window.localStorage.getItem(STANDARD_SCHOOL_STORAGE_KEY)).toBe('es');
+    });
+});
+
+describe('TeacherStandardAssignments — the new catalog (#3442)', () => {
+    beforeEach(() => window.localStorage.clear());
+
+    test('reads assignment.json of the fixed version: <unit>/v<version>/<time>/', async () => {
+        const spy = jest.fn(fetchFn);
+        render(
+            <IntlProvider locale="en">
+                <TeacherStandardAssignments baseUrl={BASE} fetchFn={spy} onCancel={jest.fn()} onCreate={jest.fn()} />
+            </IntlProvider>,
+        );
+        await waitFor(() => expect(spy).toHaveBeenCalledWith(`${BASE}es-a/v1.0.0/one/assignment.json`));
+    });
+
+    test('a teacher-only material says it is public, only not shown to students', async () => {
+        const detail = {
+            id: 'es-a-one',
+            unit: 'es-a',
+            name: 'one',
+            version: '1.0.0',
+            title: 'ES one',
+            files: [
+                { file: 'student/map.pdf', kind: 'map', audience: 'student' },
+                { file: 'teacher/script.pdf', kind: 'script', audience: 'teacher' },
+            ],
+        };
+        const fetchDetail = (url) =>
+            Promise.resolve({ ok: true, json: () => Promise.resolve(url.endsWith('index.json') ? INDEX : detail) });
+        render(
+            <IntlProvider locale="en">
+                <TeacherStandardAssignments
+                    baseUrl={BASE}
+                    fetchFn={fetchDetail}
+                    onCancel={jest.fn()}
+                    onCreate={jest.fn()}
+                />
+            </IntlProvider>,
+        );
+        await waitFor(() => expect(screen.getByTestId('classroom-standard-detail-files')).toBeInTheDocument());
+        const links = screen.getByTestId('classroom-standard-detail-files').querySelectorAll('a');
+        expect([...links].map((a) => a.getAttribute('href'))).toEqual([
+            `${BASE}es-a/v1.0.0/one/student/map.pdf`,
+            `${BASE}es-a/v1.0.0/one/teacher/script.pdf`,
+        ]);
+        expect(screen.getAllByTestId('classroom-standard-teacher-note')).toHaveLength(1);
+        expect(screen.getByTestId('classroom-standard-teacher-note')).toHaveTextContent(
+            "Not shown on the students' screen, but a public material",
+        );
+    });
+});
+
+describe('TeacherStandardAssignments — the times already created in this class (#3432)', () => {
+    beforeEach(() => window.localStorage.clear());
+
+    const UNIT_INDEX = {
+        units: [
+            {
+                name: 'chat',
+                version: '1.0.0',
+                title: 'Chat',
+                schoolType: 'jhs',
+                times: [
+                    { id: 'chat-intro', name: 'intro', number: 1, title: 'Intro' },
+                    { id: 'chat-io', name: 'io', number: 2, title: 'Input and output' },
+                    { id: 'chat-message', name: 'message', number: 3, title: 'Message' },
+                ],
+            },
+        ],
+    };
+    const unitFetch = (url) =>
+        Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(url.endsWith('index.json') ? UNIT_INDEX : { title: 'x', files: [] }),
+        });
+    const renderWith = (classrooms, onCreate = jest.fn()) =>
+        render(
+            <IntlProvider locale="en">
+                <TeacherStandardAssignments
+                    baseUrl={BASE}
+                    classrooms={classrooms}
+                    fetchFn={unitFetch}
+                    onCancel={jest.fn()}
+                    onCreate={onCreate}
+                />
+            </IntlProvider>,
+        );
+    const made = [{ classroomId: 'a', standardSource: { id: 'chat-intro', version: '1.0.0' } }];
+    const itemCheck = (id) => screen.getByTestId(`classroom-standard-item-check-${id}`);
+    const seriesCheck = () => screen.getByTestId('classroom-standard-series-check-chat');
+
+    test('marks the created time in the list, and not the others', async () => {
+        renderWith(made);
+        await waitFor(() => expect(screen.getByTestId('classroom-standard-created-chat-intro')).toBeInTheDocument());
+        expect(screen.getByTestId('classroom-standard-created-chat-intro')).toHaveTextContent('✓ Created');
+        expect(screen.queryByTestId('classroom-standard-created-chat-io')).not.toBeInTheDocument();
+    });
+
+    test('shows the number when created twice or more', async () => {
+        renderWith([...made, { classroomId: 'b', standardSource: { id: 'chat-intro', version: '0.9.0' } }]);
+        await waitFor(() =>
+            expect(screen.getByTestId('classroom-standard-created-chat-intro')).toHaveTextContent('✓ Created 2'),
+        );
+    });
+
+    test('the detail of a created time says another one can be made', async () => {
+        renderWith(made);
+        await waitFor(() => expect(screen.getByTestId('classroom-standard-detail-created')).toBeInTheDocument());
+    });
+
+    test('checking the unit leaves out the created time, and the teacher can check it again', async () => {
+        renderWith(made);
+        await waitFor(() => expect(seriesCheck()).toBeInTheDocument());
+        fireEvent.click(seriesCheck());
+        expect(itemCheck('chat-intro')).not.toBeChecked();
+        expect(itemCheck('chat-io')).toBeChecked();
+        expect(itemCheck('chat-message')).toBeChecked();
+        expect(seriesCheck()).toBeChecked();
+        expect(screen.getByTestId('classroom-standard-summary')).toHaveTextContent(
+            '2 chosen (1 already created was left out).',
+        );
+        expect(screen.getByTestId('classroom-standard-create')).toHaveTextContent('Create 2');
+        fireEvent.click(itemCheck('chat-intro'));
+        expect(itemCheck('chat-intro')).toBeChecked();
+        expect(screen.getByTestId('classroom-standard-summary')).toHaveTextContent('3 chosen.');
+        expect(screen.getByTestId('classroom-standard-summary')).not.toHaveTextContent('left out');
+    });
+
+    test('checking the unit keeps a created time the teacher has already checked', async () => {
+        renderWith(made);
+        await waitFor(() => expect(seriesCheck()).toBeInTheDocument());
+        fireEvent.click(itemCheck('chat-intro'));
+        fireEvent.click(seriesCheck());
+        expect(itemCheck('chat-intro')).toBeChecked();
+        expect(itemCheck('chat-io')).toBeChecked();
+        expect(itemCheck('chat-message')).toBeChecked();
+        expect(screen.getByTestId('classroom-standard-summary')).toHaveTextContent('3 chosen.');
+        expect(screen.getByTestId('classroom-standard-summary')).not.toHaveTextContent('left out');
+    });
+
+    test('does not count the left out time while no time of the unit is checked', async () => {
+        const onCreate = jest.fn();
+        renderWith(made, onCreate);
+        await waitFor(() => expect(seriesCheck()).toBeInTheDocument());
+        fireEvent.click(seriesCheck());
+        fireEvent.click(itemCheck('chat-io'));
+        fireEvent.click(itemCheck('chat-message'));
+        expect(screen.getByTestId('classroom-standard-summary')).not.toHaveTextContent('left out');
+        fireEvent.click(itemCheck('chat-io'));
+        expect(screen.getByTestId('classroom-standard-summary')).toHaveTextContent(
+            '1 chosen (1 already created was left out).',
+        );
+        fireEvent.click(screen.getByTestId('classroom-standard-create'));
+        await waitFor(() => expect(onCreate).toHaveBeenCalled());
+        expect(onCreate.mock.calls[0][1]).toEqual({ skipped: 1 });
+    });
+
+    test('checking a unit whose times are all created checks every time', async () => {
+        renderWith([
+            ...made,
+            { classroomId: 'b', standardSource: { id: 'chat-io' } },
+            { classroomId: 'c', standardSource: { id: 'chat-message' } },
+        ]);
+        await waitFor(() => expect(seriesCheck()).toBeInTheDocument());
+        fireEvent.click(seriesCheck());
+        expect(itemCheck('chat-intro')).toBeChecked();
+        expect(itemCheck('chat-io')).toBeChecked();
+        expect(itemCheck('chat-message')).toBeChecked();
+    });
+
+    test('tells the board how many created times were left out', async () => {
+        const onCreate = jest.fn();
+        renderWith(made, onCreate);
+        await waitFor(() => expect(seriesCheck()).toBeInTheDocument());
+        fireEvent.click(seriesCheck());
+        fireEvent.click(screen.getByTestId('classroom-standard-create'));
+        await waitFor(() => expect(onCreate).toHaveBeenCalled());
+        expect(onCreate.mock.calls[0][0]).toHaveLength(2);
+        expect(onCreate.mock.calls[0][1]).toEqual({ skipped: 1 });
+    });
+
+    test('no marks without assignments of the class', async () => {
+        renderWith(undefined);
+        await waitFor(() => expect(seriesCheck()).toBeInTheDocument());
+        expect(screen.queryByTestId('classroom-standard-created-chat-intro')).not.toBeInTheDocument();
+        fireEvent.click(seriesCheck());
+        expect(itemCheck('chat-intro')).toBeChecked();
+    });
+});
+
+describe('TeacherStandardAssignments — nothing checked, and a created time checked (#3467)', () => {
+    beforeEach(() => window.localStorage.clear());
+
+    const UNIT_INDEX = {
+        units: [
+            {
+                name: 'chat',
+                version: '1.0.0',
+                title: 'Chat',
+                schoolType: 'jhs',
+                times: [
+                    { id: 'chat-intro', name: 'intro', number: 1, title: 'Intro' },
+                    { id: 'chat-io', name: 'io', number: 2, title: 'Input and output' },
+                ],
+            },
+        ],
+    };
+    const unitFetch = (url) =>
+        Promise.resolve({
+            ok: true,
+            json: () =>
+                Promise.resolve(
+                    url.endsWith('index.json')
+                        ? UNIT_INDEX
+                        : { id: url.includes('/intro/') ? 'chat-intro' : 'chat-io', title: 'x', files: [] },
+                ),
+        });
+    const made = [{ classroomId: 'a', standardSource: { id: 'chat-intro', version: '1.0.0' } }];
+    const renderWith = (classrooms, onCreate = jest.fn()) =>
+        render(
+            <IntlProvider locale="en">
+                <TeacherStandardAssignments
+                    baseUrl={BASE}
+                    classrooms={classrooms}
+                    fetchFn={unitFetch}
+                    onCancel={jest.fn()}
+                    onCreate={onCreate}
+                />
+            </IntlProvider>,
+        );
+    const itemCheck = (id) => screen.getByTestId(`classroom-standard-item-check-${id}`);
+    const createButton = () => screen.getByTestId('classroom-standard-create');
+
+    test('cannot create while nothing is checked, even with a time shown on the right', async () => {
+        renderWith(made);
+        await waitFor(() => expect(screen.getByTestId('classroom-standard-detail')).toBeInTheDocument());
+        expect(createButton()).toBeDisabled();
+        expect(screen.getByTestId('classroom-standard-summary')).toHaveTextContent('Check the hours to create.');
+        expect(screen.getByTestId('classroom-standard-summary')).not.toHaveTextContent('looking at');
+    });
+
+    test('creates without asking when no created time is checked', async () => {
+        const onCreate = jest.fn();
+        renderWith(made, onCreate);
+        await waitFor(() => expect(itemCheck('chat-io')).toBeInTheDocument());
+        fireEvent.click(itemCheck('chat-io'));
+        expect(createButton()).toBeEnabled();
+        fireEvent.click(createButton());
+        await waitFor(() => expect(onCreate).toHaveBeenCalled());
+        expect(screen.queryByTestId('classroom-standard-created-confirm')).not.toBeInTheDocument();
+        expect(onCreate.mock.calls[0][0].map((c) => c.standardSource.id)).toEqual(['chat-io']);
+    });
+
+    test('asks before creating when a created time is checked, and Cancel creates nothing', async () => {
+        const onCreate = jest.fn();
+        renderWith(made, onCreate);
+        await waitFor(() => expect(itemCheck('chat-intro')).toBeInTheDocument());
+        fireEvent.click(itemCheck('chat-intro'));
+        fireEvent.click(itemCheck('chat-io'));
+        fireEvent.click(createButton());
+        const dialog = await screen.findByTestId('classroom-standard-created-confirm');
+        expect(dialog).toHaveTextContent('Create another one of an assignment already created?');
+        expect(dialog).toHaveTextContent('1 of the 2 chosen');
+        fireEvent.click(screen.getByTestId('classroom-standard-created-confirm-cancel'));
+        expect(screen.queryByTestId('classroom-standard-created-confirm')).not.toBeInTheDocument();
+        expect(onCreate).not.toHaveBeenCalled();
+        expect(itemCheck('chat-intro')).toBeChecked();
+    });
+
+    test('creates them all after the teacher confirms', async () => {
+        const onCreate = jest.fn();
+        renderWith(made, onCreate);
+        await waitFor(() => expect(itemCheck('chat-intro')).toBeInTheDocument());
+        fireEvent.click(itemCheck('chat-intro'));
+        fireEvent.click(createButton());
+        const dialog = await screen.findByTestId('classroom-standard-created-confirm');
+        // 作成済みの時間の題を出す（どれがもう 1 つできるのか分かるように）。
+        expect(dialog).toHaveTextContent('The chosen one is already created in this class ("Intro")');
+        expect(onCreate).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByTestId('classroom-standard-created-confirm-create'));
+        await waitFor(() => expect(onCreate).toHaveBeenCalled());
+        expect(onCreate.mock.calls[0][0].map((c) => c.standardSource.id)).toEqual(['chat-intro']);
+        expect(screen.queryByTestId('classroom-standard-created-confirm')).not.toBeInTheDocument();
+    });
+
+    test('the unit check does not ask when it left out the created time', async () => {
+        const onCreate = jest.fn();
+        renderWith(made, onCreate);
+        await waitFor(() => expect(itemCheck('chat-intro')).toBeInTheDocument());
+        fireEvent.click(screen.getByTestId('classroom-standard-series-check-chat'));
+        expect(itemCheck('chat-intro')).not.toBeChecked();
+        fireEvent.click(createButton());
+        await waitFor(() => expect(onCreate).toHaveBeenCalled());
+        expect(screen.queryByTestId('classroom-standard-created-confirm')).not.toBeInTheDocument();
+        expect(onCreate.mock.calls[0][0].map((c) => c.standardSource.id)).toEqual(['chat-io']);
+    });
+
+    test('the unit check asks when every time of the unit is created', async () => {
+        const onCreate = jest.fn();
+        const allMade = [
+            { classroomId: 'a', standardSource: { id: 'chat-intro', version: '1.0.0' } },
+            { classroomId: 'b', standardSource: { id: 'chat-io', version: '1.0.0' } },
+        ];
+        renderWith(allMade, onCreate);
+        await waitFor(() => expect(itemCheck('chat-intro')).toBeInTheDocument());
+        fireEvent.click(screen.getByTestId('classroom-standard-series-check-chat'));
+        fireEvent.click(createButton());
+        const dialog = await screen.findByTestId('classroom-standard-created-confirm');
+        expect(dialog).toHaveTextContent('2 of the 2 chosen');
+        expect(onCreate).not.toHaveBeenCalled();
+    });
+});

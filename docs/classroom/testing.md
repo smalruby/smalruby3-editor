@@ -62,6 +62,9 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | data-testid | 要素 | 説明 |
 |------------|------|------|
 | `classroom-detail-assignment-name` | input[type=text] | 課題名（1 行・blur / Enter で保存） |
+| `classroom-detail-lesson-date-undecided` | div | 授業日が未定の課題の「授業日 未定 ［今日にする］ 日付を選ぶ [日付]」の行（左ペインの上・#3470） |
+| `classroom-detail-lesson-date-today` | button | ［今日にする］（1 回で今日を授業日にする） |
+| `classroom-detail-lesson-date-input` | input[type=date] | 「日付を選ぶ」の欄（選ぶとその日を授業日にする） |
 | `classroom-detail-assignment-name-save-hint` | div | 課題名の欄の下の「Enter か欄の外をクリックで保存」（欄にカーソルがある間だけ） |
 | `classroom-detail-assignment-name-saved` | span | 課題名の欄の横の「✓ 保存しました」（`role="status"`・保存後 2 秒ほど） |
 | `classroom-detail-assignment-name-save-error` | span | 課題名の欄の横の赤い「保存できませんでした」（`role="alert"`・保存に失敗したとき） |
@@ -391,6 +394,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-assignment-view-page` | div | 現在の課題ページ |
 | `classroom-assignment-view-text` | div | ページ本文（先生の文を見出し・マーカー・箇条書き・ラベルで出したもの） |
 | `classroom-assignment-text-heading` | p | ページ本文の 1 行目の見出し（先生の画面のプレビュー・みんなの課題の詳細でも同じ） |
+| `classroom-assignment-text-link` | a | 標準課題の資料の行のリンク（「ワークシート（PDF）」。新しいタブで開く。生徒の課題パネルと先生のプレビューだけ） |
 | `classroom-assignment-view-image` | img | ページ画像 |
 | `classroom-assignment-prev-page` / `classroom-assignment-next-page` | button | ページ送り |
 | `classroom-assignment-page-indicator` | span | ページ位置（`1 / 3`） |
@@ -417,6 +421,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-class-summary-{groupId}` | span | クラスカードの要約（課題数・生徒数） |
 | `classroom-class-band-{groupId}` | span | クラスカードの色の帯（クラス名・年度・セクション。色は `classColorFor`） |
 | `classroom-class-next-{groupId}` | span | クラスカードの次の授業日（「次の授業日 11/5「課題名」」・無いとき「次の授業日はありません」・課題が 0 件のとき「まだ課題がありません」） |
+| `classroom-class-next-undecided-{groupId}` | span | クラスカードの「次の授業日は未定（授業日が未定の課題 N 件）」（次の授業日が無く、授業日が未定の課題があるとき・#3470） |
 | `classroom-class-genai-{groupId}` | span | クラスカードの生成AI の札（「生成AI: Gemini」。使うときだけ） |
 | `classroom-class-menu-{groupId}` | button | クラスカードの ⋮（一覧は `classroom-class-menu-{groupId}-list`） |
 | `classroom-class-archive-{groupId}` | button (`role="menuitem"`) | ⋮ の「アーカイブ」（確認の小さな画面を開く） |
@@ -495,6 +500,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-current-fullscreen` | button | ［⛶ 全画面で映す］（ストリームの主ボタン。いまの課題を開き、その［⛶ 映す］画面 `classroom-projection` を出す。閉じるとストリームに戻る） |
 | `classroom-board-current-counts-{classroomId}` | span | いまの課題の「参加 N / N・提出 N」（レッスンの課題は「クリア N」）。読み込み中は「読み込み中…」、失敗は「-」 |
 | `classroom-board-current-empty` | p | 課題が無いクラスのいまの課題カードの案内 |
+| `classroom-board-current-undecided` | p | 授業日が未定の課題しか無いクラスのいまの課題カードの案内（#3470） |
 | `classroom-board-retention-card` | section | ストリームの左の「保存期限」カード。`data-urgent="true"` は 7 日以内に消える課題があるとき（赤） |
 | `classroom-board-retention-card-item-{classroomId}` | button | 7 日以内に消える課題（押すとストリームの行と同じく［授業］でその課題へ） |
 | `classroom-board-retention-card-none` | p | 「7 日以内に消える課題はありません。」（灰色） |
@@ -503,12 +509,47 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-stream-item-{type}-{classroomId}` | button | ストリームの 1 行。`{type}` は `created`（作成）/ `archived`（アーカイブ）/ `expiring`（残り 7 日以内の自動削除の予定。ほかの行と同じ灰色・赤い警告は `classroom-board-retention-card`）。押すと［授業］でその課題へ |
 | `classroom-board-stream-date-{type}-{classroomId}` | span | ストリームの行の右端の日付とラベル（「作成日」／「アーカイブした日」）。`expiring` の行には無い（日付は文中） |
 | `classroom-board-stream-empty` | p | ストリームが空のときの案内 |
+| `classroom-board-stream-empty-standard` | div | ストリームが空のときの標準課題への案内（文とボタン） |
+| `classroom-board-stream-empty-standard-open` | button | ［📘 標準課題から作る］（［授業］に移って標準課題の画面を開く） |
 | `classroom-board-create-menu` | button | ［＋ 作成 ▾］（主ボタン）。開いた一覧は `classroom-board-create-menu-list`（`role="menu"`） |
 | `classroom-board-create` | button (menuitem) | 作成メニューの「課題」（課題の作成画面へ） |
 | `classroom-board-create-lesson` | button (menuitem) | 作成メニューの「レッスン」（「課題」のすぐ下。同じ作成画面へ。作ると説明タブでレッスン欄が開き、最初のコースの最初のレッスンが選ばれる） |
+| `classroom-board-create-standard` | button (menuitem) | 作成メニューの「📘 標準課題」（「レッスン」のすぐ下・#3036）。「標準課題から作成」のサブ画面を開く |
+| `classroom-standard-view` | form | 「標準課題から作成」のサブ画面 |
+| `classroom-standard-school` | select | 学校の種類の絞り込み |
+| `classroom-standard-list` | div | 単元と時間の一覧（この枠だけスクロール） |
+| `classroom-standard-series-{seriesId}` | div | 単元 1 つ（見出しと時間の行）。`seriesId` は単元の名前（`chat` など） |
+| `classroom-standard-series-check-{seriesId}` | checkbox | 単元をまとめて選ぶ（一部だけ選ぶと indeterminate） |
+| `classroom-standard-item-{assignmentId}` | div (button) | 時間の行。押すと右に中身を出す。`assignmentId` は時間の id（`chat-message` など） |
+| `classroom-standard-item-check-{assignmentId}` | checkbox | その時間を選ぶ |
+| `classroom-standard-created-{assignmentId}` | span | 時間の行の「✓ 作成済み」の札（このクラスで作った時間だけ。2 つ以上なら数も出す。#3432） |
+| `classroom-standard-detail` | section | 右の中身 |
+| `classroom-standard-detail-created` | p | 右の中身の「✓ このクラスで作成済みです。チェックして［作成］すると、もう 1 つできます。」（作成済みの時間を見ているときだけ。#3432） |
+| `classroom-standard-detail-goal` / `-lesson` / `-files` / `-version` | dd / ul / p | 中身のめあて・レッスン・資料（「先生だけ」「生徒にも見せる」の札）・残す版 |
+| `classroom-standard-teacher-note` | span | 資料の「先生だけ」の札の横の「生徒の画面には出しませんが、公開の資料です」（#3442。「標準課題から作成」と課題の［説明］の資料の一覧） |
+| `classroom-standard-summary` | span | 下の行の説明（何件を作るか。チェックが無ければチェックを促す文） |
+| `classroom-standard-cancel` / `classroom-standard-create` | button | ［キャンセル］／主ボタン［作成］・［N 件を作成］（チェックが無ければ押せない・#3467） |
+| `classroom-standard-created-confirm` | div (dialog) | チェックした中に作成済みの時間があるときの確認のダイアログ「作成済みの課題をもう 1 つ作成しますか？」（#3467） |
+| `classroom-standard-created-confirm-cancel` / `classroom-standard-created-confirm-create` | button | 確認のダイアログの［キャンセル］（作らずに戻る）／［作成する］ |
+| `classroom-standard-error` | p | 標準課題を読み込めなかった |
+| `classroom-standard-success` | div | 作ったあとの成功のアラート（授業の一覧） |
+| `classroom-board-standard-mark-{classroomId}` | span | 課題の行の「📘 第 N 時」（標準課題から作った課題で、同じ単元の番号が 2 種類以上あるときだけ） |
+| `classroom-board-section-standard-{topic}` | span | トピックの見出しの「📘 標準課題から」（課題が全部標準課題から作ったものなら） |
+| `classroom-standard-new-version` | div | 課題の［説明］の、標準課題の新しい版の知らせ（#3037。新しい版があるときだけ） |
+| `classroom-standard-diff-toggle` / `classroom-standard-apply` | button | 知らせの［違いを見る］（開いていれば［違いを閉じる］）／［新しい版の内容にする］ |
+| `classroom-standard-apply-confirm` / `classroom-standard-apply-ok` / `classroom-standard-apply-cancel` | div / button / button | ［新しい版の内容にする］の確認のダイアログと、その［置きかえる］／［キャンセル］（#3427） |
+| `classroom-standard-diff` / `classroom-standard-diff-{key}` | dl / dd | 違いの一覧と、その 1 つ（`key` は `title` / `goal` / `lessons` / `project` / `starter` / `files`） |
+| `classroom-standard-diff-none` | p | 課題に入る部分に違いが無い |
+| `classroom-standard-applied` | p | ［新しい版の内容にする］のあと、保存するまでの一言 |
+| `classroom-standard-materials` / `classroom-standard-materials-files` | div / ul | 課題の［説明］の「📘 標準課題の資料」と、その一覧（`li` の `data-audience` が `teacher` / `student`） |
+| `classroom-assignment-standard-source` | p | 「詳しい設定」の「もとにした標準課題: {id} の版 {version}」 |
+| `classroom-assignment-advanced-summary-standard` | span | 「詳しい設定」の要約の「標準課題: 版 X」（保存していなければ `data-changed="true"`） |
+| `classroom-description-preview-teacher-files` | div | 生徒のプレビューの「先生用の資料は生徒には出ません」 |
 | `classroom-board-create-topic` | button (menuitem) | 作成メニューの「トピック」（トピックを追加の小さな画面へ） |
 | `classroom-board-more-menu` | button | 右上の ⋮（中に `classroom-board-download-class`） |
 | `classroom-board-empty` | p | ボードの空メッセージ |
+| `classroom-board-empty-standard` | div | ［授業］が空のときの標準課題への案内（文とボタン） |
+| `classroom-board-empty-standard-open` | button | ［📘 標準課題から作る］（標準課題の画面を開く） |
 | `classroom-board-section-{topic}` | div | トピックセクション（未設定は `-none`） |
 | `classroom-board-section-title-{topic}` | h3 | セクションの見出し（未設定は `-none` =「トピックなし」） |
 | `classroom-topic-menu-{topic}` | button | トピック見出しの ⋮ |
@@ -521,6 +562,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-row-{classroomId}` | li | 課題行 |
 | `classroom-board-row-toggle-{classroomId}` | button | 課題行本体（押すとその場で開く・`aria-expanded`。開く行は 1 つだけ） |
 | `classroom-board-row-date-{classroomId}` | span | 閉じた行の「授業日」（ラベル付き。利用者の時間帯の日付） |
+| `classroom-board-row-date-undecided-{classroomId}` | span | 閉じた行の「授業日 未定」（授業日が未定の課題・#3470） |
 | `classroom-board-row-tags-{classroomId}` | span | 行の数の札のまとまり（出す札が無い行には無い） |
 | `classroom-board-row-tag-joined-{classroomId}` / `classroom-board-row-tag-submitted-{classroomId}` / `classroom-board-row-tag-cleared-{classroomId}` | span | 「参加 N/N」「提出 N」（レッスンの課題は「クリア N」）。行を開いたか、いまの課題カードで数を読み込んだ課題だけ |
 | `classroom-board-row-tag-unreturned-{classroomId}` | span | 「返却していない N」（課題の一覧の `unreturnedCount` が 1 以上の課題） |
@@ -528,6 +570,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-row-menu-{classroomId}` | button | 課題行の ⋮（中にトピック・授業日・共有） |
 | `classroom-board-topic-{classroomId}` | select | ⋮ の「トピック」 |
 | `classroom-board-date-{classroomId}` | input | ⋮ の「授業日」（並び順キー） |
+| `classroom-board-date-undecide-{classroomId}` | button | ⋮ の「授業日を未定にする」（標準課題から作り、授業日が決まっている課題だけ・#3470） |
 | `classroom-board-row-detail-{classroomId}` | div | 開いた行の中身 |
 | `classroom-board-row-code-{classroomId}` | span | 開いた中の「参加コード」 |
 | `classroom-board-retention-{classroomId}` | span | 開いた中の灰色の保存期限（7 日より先） |

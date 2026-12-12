@@ -275,6 +275,7 @@ src/containers/*
 !src/containers/use-overall-grade-settings.js
 !src/containers/use-grading-rubric.js
 !src/containers/use-teacher-groups.js
+!src/containers/use-standard-source.js
 !src/containers/use-teacher-notifications.js
 !src/containers/use-teacher-submissions.js
 !src/containers/extension-library.css
@@ -346,6 +347,9 @@ src/lib/*
 !src/lib/classroom-assignment-goal.js
 !src/lib/classroom-read-wait.js
 !src/lib/classroom-lesson-settings.js
+!src/lib/classroom-standard-assignments.js
+!src/lib/classroom-standard-messages.js
+!src/lib/classroom-standard-school-storage.js
 !src/lib/classroom-course-picker.js
 !src/lib/classroom-lesson-progress.js
 !src/lib/classroom-lesson-summary.js
@@ -828,6 +832,10 @@ test/unit/containers/*
 !test/unit/containers/use-teacher-groups-topics.test.js
 !test/unit/containers/use-teacher-groups-create.test.js
 !test/unit/containers/use-teacher-groups-update.test.js
+!test/unit/containers/use-teacher-groups-standard.test.js
+!test/unit/containers/use-teacher-assignment-standard.test.js
+!test/unit/components/teacher-assignment-editor-standard.test.jsx
+!test/unit/components/teacher-standard-assignments.test.jsx
 !test/unit/containers/use-teacher-notifications.test.js
 !test/unit/containers/use-teacher-classroom-notifications.test.js
 !test/unit/containers/use-teacher-evaluation-leave.test.js
@@ -892,6 +900,7 @@ test/unit/lib/*
 !test/unit/lib/scratch-blocks-ime-patch.test.js
 !test/unit/lib/avatar-initials.test.js
 !test/unit/lib/classroom-api.test.js
+!test/unit/lib/classroom-standard-created.test.js
 !test/unit/lib/ruby-to-blocks-converter-hoc.test.jsx
 !test/unit/lib/classroom-error-messages.test.js
 !test/unit/lib/classroom-student-steps.test.js
@@ -914,6 +923,9 @@ test/unit/lib/*
 !test/unit/lib/classroom-assignment-goal.test.js
 !test/unit/lib/classroom-read-wait.test.js
 !test/unit/lib/classroom-lesson-settings.test.js
+!test/unit/lib/classroom-standard-assignments.test.js
+!test/unit/lib/classroom-standard-messages.test.js
+!test/unit/lib/classroom-standard-school-storage.test.js
 !test/unit/lib/classroom-course-picker.test.js
 !test/unit/lib/classroom-lesson-progress.test.js
 !test/unit/lib/classroom-lesson-summary.test.js

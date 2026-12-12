@@ -119,7 +119,7 @@
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `schemaVersion` | `2`                                                                                                                                                                                                                                                                                                         |
 | `license`       | `CC0-1.0`                                                                                                                                                                                                                                                                                                   |
-| `units`         | 単元の並び（学校の種類 `es` → `jhs` → `hs`、その中は `order` の順）。各単元は `name`・`version`・`title`・`schoolType`・`grade`・`subject`・`curriculum`・`order`・`hours`・`files` と、時間の並び `times`（`id`・`name`・`number`・`title`・`hours`・`files`）。値は `unit.json`・`assignment.json` と同じ |
+| `units`         | 単元の並び（学校の種類 `es` → `jhs` → `hs`、その中は `order` の順）。各単元は `name`・`version`・`title`・`schoolType`・`grade`・`subject`・`curriculum`・`order`・`hours`・`files` と、時間の並び `times`（`id`・`name`・`number`・`title`・`hours`・`files`・`contentVersion`）。`contentVersion` は、その時間の中身（版を除いた `assignment.json` と資料）が最後に変わった単元の版で、公開スクリプトが前の版と比べて書く（クラス管理は、これが課題に残した版より新しいときだけ「新しい版」を知らせる）。値は `unit.json`・`assignment.json` と同じ |
 | `upcoming`      | まだ資料の無い「準備中」の単元（`title`・`schoolType`・`grade`・`subject`・`curriculum`・`order`）。URL は作らない（`name` を持たない）。学校の種類のページが 1 行で出す。高校は資料ができるまで全部ここに書く                                                                                              |
 | `moved`         | 名前を変えたときの案内（`kind` = `unit` / `time`、`from` = 古い単元の名前・時間の id、`to` = 新しい名前・id）。古い名前は、ほかのものに使わない                                                                                                                                                             |
 
@@ -164,6 +164,10 @@ id が見つからないときは `moved` をたどる。
 `files` の 1 つは `{file, kind, audience}`。`file` は聞き手のフォルダから書いたパス（`student/worksheet.pdf`・`teacher/rubric.pdf`）、
 `kind` は種類（`worksheet` / `rubric` / `map`（スモウルビーの地図）/ `script`（授業の台本）/ `lesson-plan`（小学校の指導案））、
 `audience` は `student` / `teacher`（`file` のフォルダと同じ）。
+
+## クラス管理から使う
+
+クラス管理の［＋ 作成 ▾］→「📘 標準課題」は、目録（`index.json`）と各時間の `assignment.json` を同じオリジンから読んで課題を作る（`packages/scratch-gui/src/lib/classroom-standard-assignments.js`。画面は `docs/classroom/ui-ux.md` の「標準課題」）。`lessons` は最初のコースだけを使い、`challenges` にあるチャレンジのレッスンはそのチャレンジだけにする。作った課題は `standardSource: {id, version}` を残し、［説明］のタブはその版の `assignment.json` から先生用の資料を出す。`index.json` の版が新しくなると、作った課題に知らせを出す（自動では変えない。先生が［新しい版の内容にする］を選んだときだけ）。そのため、**一度置いた版のディレクトリは消さない**。
 
 ## 公開のしかた
 

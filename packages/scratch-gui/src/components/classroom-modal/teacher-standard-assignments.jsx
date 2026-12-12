@@ -1,0 +1,719 @@
+/**
+ * 「標準課題から作成」のサブ画面（#3036・EPIC #2086）。［＋ 作成 ▾］→「📘 標準課題」で開く。
+ *
+ * 上に「学校の種類」の絞り込み、左に単元と時間の一覧（枠の中だけスクロール・単元ごと・時間ごとのチェック）、
+ * 右に選んでいる課題の中身（めあて・時間・レッスン・提出する作品の名前の例・スターター・資料・残す版）。
+ * 下に［キャンセル］と主ボタン［作成］／［N 件を作成］を 1 つ（R2）。
+ * 同意したモックアップ: https://claude.ai/artifact/NUw2ZVRVz7QVQkLowwedRm （版 2）。
+ * このクラスで作成済みの時間には「✓ 作成済み」の札を付け、単元の見出しのチェックでは作成済みの時間を外す（#3432）。
+ * 同意したモックアップ: https://claude.ai/artifact/4H4tgZ53SB5L6aP6mFeB2g （印は緑の札・単元の見出しに数を出さない）。
+ * 何もチェックしていなければ［作成］は押せず、チェックした中に作成済みの時間があれば、作る前に確認のダイアログで
+ * 確かめる（#3467。右の枠に見えている 1 つを作る動きは、行を押して読んだだけで余計に 1 つ作ってしまうのでやめた）。
+ */
+import PropTypes from 'prop-types';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FormattedMessage, useIntl } from 'react-intl';
+import {
+    buildStandardCreations,
+    fetchStandardAssignment,
+    fetchStandardIndex,
+    filterUnitsBySchool,
+    initialStandardSchool,
+    standardAssignmentsBaseUrl,
+    standardCreatedCounts,
+    standardFilesFor,
+    standardTimesOf,
+    standardUnitPick,
+} from '../../lib/classroom-standard-assignments.js';
+import {
+    standardLessonsText,
+    standardMessages,
+    standardTextMessages,
+} from '../../lib/classroom-standard-messages.js';
+import { loadStandardSchool, saveStandardSchool } from '../../lib/classroom-standard-school-storage.js';
+import { COURSES } from '../../lib/lessons/courses.js';
+import ClassroomButton from './classroom-button.jsx';
+import ClassroomConfirmDialog from './classroom-confirm-dialog.jsx';
+import styles from './classroom-modal.css';
+import StandardFileList from './standard-file-list.jsx';
+import { closeRowMessages } from './teacher-close-row.jsx';
+import { TeacherSubView } from './teacher-view-layout.jsx';
+
+export { standardMessages, standardTextMessages };
+
+const SCHOOL_MESSAGES = { es: standardMessages.schoolEs, jhs: standardMessages.schoolJhs };
+
+/**
+ * 作成済みの時間の札（#3432）。済んだ知らせの緑（$color-success*）。2 つ以上なら数も出す。
+ * @param {object} props - component props
+ * @param {number} props.count - このクラスで作った数
+ * @param {string} props.itemId - 時間の id
+ * @returns {React.ReactElement} 札
+ */
+const CreatedTag = ({ count, itemId }) => (
+    <span className={styles.standardCreated} data-testid={`classroom-standard-created-${itemId}`}>
+        <FormattedMessage
+            defaultMessage="{count, plural, =1 {✓ Created} other {✓ Created #}}"
+            description="Tag on a standard assignment hour already created in this class (#3432)"
+            id="gui.classroom.standard.created"
+            values={{ count }}
+        />
+    </span>
+);
+
+CreatedTag.propTypes = {
+    count: PropTypes.number.isRequired,
+    itemId: PropTypes.string.isRequired,
+};
+
+const defaultBaseUrl = () =>
+    standardAssignmentsBaseUrl(typeof document === 'undefined' ? 'http://localhost/' : document.baseURI);
+
+/**
+ * 右の枠: 選んでいる課題の中身。
+ * @param {object} props - component props
+ * @param {?object} props.assignment - assignment.json（読んでいる間は null）
+ * @param {string} props.baseUrl - standardAssignmentsBaseUrl
+ * @param {number} props.createdCount - このクラスで作った数（#3432）
+ * @param {boolean} props.failed - 読めなかった
+ * @param {object} props.item - index.json の時間
+ * @param {object} props.series - index.json の単元
+ * @returns {React.ReactElement} 中身
+ */
+const StandardDetail = ({ assignment, baseUrl, createdCount, failed, item, series }) => {
+    const intl = useIntl();
+    let body;
+    if (failed) {
+        body = (
+            <p className={styles.standardMuted}>
+                <FormattedMessage
+                    defaultMessage="Could not load this standard assignment."
+                    description="The detail of a standard assignment could not be loaded"
+                    id="gui.classroom.standard.detailFailed"
+                />
+            </p>
+        );
+    } else if (assignment) {
+        // Written as on ［違いを見る］, with the narrowed challenges (#3413).
+        const lessons = standardLessonsText(intl, assignment.lessons);
+        const project = assignment.submit && assignment.submit.project;
+        const files = standardFilesFor(assignment, 'all');
+        body = (
+            <React.Fragment>
+                <dl className={styles.standardFacts}>
+                    <dt>{intl.formatMessage(standardMessages.goal)}</dt>
+                    <dd data-testid="classroom-standard-detail-goal">{assignment.goal}</dd>
+                    <dt>
+                        <FormattedMessage
+                            defaultMessage="Hours"
+                            description="Label of the number of class hours of a standard assignment"
+                            id="gui.classroom.standard.hoursLabel"
+                        />
+                    </dt>
+                    <dd>
+                        <FormattedMessage
+                            defaultMessage="{hours} h"
+                            description="Number of class hours of a standard assignment"
+                            id="gui.classroom.standard.hours"
+                            values={{ hours: assignment.hours || 1 }}
+                        />
+                    </dd>
+                    <dt>
+                        <FormattedMessage
+                            defaultMessage="Lesson"
+                            description="Create menu item: a new assignment with a lesson (the lesson panel opens)"
+                            id="gui.classroom.board.createLessonItem"
+                        />
+                    </dt>
+                    <dd data-testid="classroom-standard-detail-lesson">
+                        {lessons || (
+                            <FormattedMessage
+                                defaultMessage="None"
+                                description="A standard assignment has no lesson / no starter"
+                                id="gui.classroom.standard.none"
+                            />
+                        )}
+                    </dd>
+                    <dt>{intl.formatMessage(standardMessages.project)}</dt>
+                    <dd>
+                        {project ? (
+                            <FormattedMessage
+                                defaultMessage="{name} (an example of the name)"
+                                description="The example name of the work to submit of a standard assignment"
+                                id="gui.classroom.standard.projectExample"
+                                values={{ name: project }}
+                            />
+                        ) : (
+                            <FormattedMessage
+                                defaultMessage="None (the worksheet only)"
+                                description="A standard assignment has no work to submit"
+                                id="gui.classroom.standard.noProject"
+                            />
+                        )}
+                    </dd>
+                    <dt>
+                        <FormattedMessage
+                            defaultMessage="Starter"
+                            description="Label of the starter project of a standard assignment"
+                            id="gui.classroom.standard.starterLabel"
+                        />
+                    </dt>
+                    <dd>
+                        {assignment.starter ? (
+                            assignment.starter
+                        ) : (
+                            <FormattedMessage
+                                defaultMessage="None"
+                                description="A standard assignment has no lesson / no starter"
+                                id="gui.classroom.standard.none"
+                            />
+                        )}
+                    </dd>
+                    <dt>{intl.formatMessage(standardMessages.materials)}</dt>
+                    <dd>
+                        <StandardFileList
+                            assignment={assignment}
+                            baseUrl={baseUrl}
+                            files={files}
+                            testId="classroom-standard-detail-files"
+                        />
+                    </dd>
+                </dl>
+                <p className={styles.standardMuted} data-testid="classroom-standard-detail-version">
+                    <FormattedMessage
+                        defaultMessage="Standard assignment version {version}"
+                        description="Which version of the standard assignment the created assignment keeps (#3433: no id, no folder)"
+                        id="gui.classroom.standard.keptVersion"
+                        values={{ version: <code>{assignment.version}</code> }}
+                    />
+                </p>
+            </React.Fragment>
+        );
+    } else {
+        body = (
+            <p className={styles.standardMuted}>
+                <FormattedMessage
+                    defaultMessage="Loading…"
+                    description="Shown while the counts of an opened assignment row load"
+                    id="gui.classroom.board.rowLoading"
+                />
+            </p>
+        );
+    }
+    return (
+        <section className={styles.standardDetail} data-testid="classroom-standard-detail">
+            <span className={styles.standardMuted}>
+                <FormattedMessage
+                    defaultMessage="{series} · Session {number}"
+                    description="Which series (unit) and which session the chosen standard assignment is (#3424)"
+                    id="gui.classroom.standard.detailOf"
+                    values={{ series: series.title, number: item.number }}
+                />
+            </span>
+            <h4 className={styles.standardDetailTitle}>{item.title}</h4>
+            {createdCount > 0 ? (
+                <p className={styles.standardCreatedInfo} data-testid="classroom-standard-detail-created">
+                    <FormattedMessage
+                        defaultMessage={
+                            '{count, plural, =1 {✓ Already created in this class.} ' +
+                            'other {✓ Already created in this class (#).}} Check it and create to make another one.'
+                        }
+                        description="Detail of a standard assignment hour already created in this class (#3432)"
+                        id="gui.classroom.standard.detailCreated"
+                        values={{ count: createdCount }}
+                    />
+                </p>
+            ) : null}
+            {body}
+        </section>
+    );
+};
+
+StandardDetail.propTypes = {
+    assignment: PropTypes.object,
+    baseUrl: PropTypes.string.isRequired,
+    createdCount: PropTypes.number,
+    failed: PropTypes.bool,
+    item: PropTypes.object.isRequired,
+    series: PropTypes.object.isRequired,
+};
+
+/**
+ * 単元の行のチェック: 全部選んだら ✓、一部なら「−」（indeterminate）。
+ * @param {object} props - component props
+ * @param {boolean} props.checked - 全部選んでいる
+ * @param {boolean} props.mixed - 一部だけ選んでいる
+ * @param {Function} props.onChange - change handler
+ * @param {string} props.seriesId - 単元の名前
+ * @param {string} props.label - accessible name
+ * @returns {React.ReactElement} チェックボックス
+ */
+const SeriesCheckbox = ({ checked, mixed, onChange, seriesId, label }) => {
+    const ref = useRef(null);
+    useEffect(() => {
+        if (ref.current) ref.current.indeterminate = mixed;
+    }, [mixed]);
+    return (
+        <input
+            aria-label={label}
+            checked={checked}
+            data-series-id={seriesId}
+            data-testid={`classroom-standard-series-check-${seriesId}`}
+            ref={ref}
+            type="checkbox"
+            onChange={onChange}
+        />
+    );
+};
+
+SeriesCheckbox.propTypes = {
+    checked: PropTypes.bool.isRequired,
+    label: PropTypes.string.isRequired,
+    mixed: PropTypes.bool.isRequired,
+    onChange: PropTypes.func.isRequired,
+    seriesId: PropTypes.string.isRequired,
+};
+
+const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, onCancel, onCreate }) => {
+    const intl = useIntl();
+    const base = useMemo(() => baseUrl || defaultBaseUrl(), [baseUrl]);
+    const doFetch = fetchFn || ((url) => fetch(url));
+    const [index, setIndex] = useState(null);
+    const [indexFailed, setIndexFailed] = useState(false);
+    const [school, setSchool] = useState('all');
+    const [currentId, setCurrentId] = useState(null);
+    const [checked, setChecked] = useState([]);
+    // 単元の見出しのチェックで外した作成済みの時間（#3432。件数の文と作ったあとの知らせに出す）。
+    const [skipped, setSkipped] = useState([]);
+    const [details, setDetails] = useState({});
+    const [preparing, setPreparing] = useState(false);
+    const [prepareFailed, setPrepareFailed] = useState(false);
+    // チェックした中に作成済みの時間があるときの確認のダイアログ（#3467）。
+    const [confirming, setConfirming] = useState(false);
+
+    useEffect(() => {
+        let alive = true;
+        fetchStandardIndex(base, doFetch)
+            .then((json) => {
+                if (!alive) return;
+                setIndex(json);
+                // 前に選んだ学校の種類から始める（#3431。目録に無い種類なら「すべて」）。
+                const startSchool = initialStandardSchool(json, loadStandardSchool());
+                setSchool(startSchool);
+                const first = filterUnitsBySchool(json, startSchool).find((u) => standardTimesOf(u).length > 0);
+                if (first) setCurrentId(standardTimesOf(first)[0].id);
+            })
+            .catch(() => alive && setIndexFailed(true));
+        return () => {
+            alive = false;
+        };
+        // Once per open.
+    }, [base]);
+
+    const seriesList = filterUnitsBySchool(index, school);
+    const createdCounts = useMemo(() => standardCreatedCounts(classrooms, index), [classrooms, index]);
+    const findItem = (id) => {
+        for (const series of filterUnitsBySchool(index, 'all')) {
+            const item = standardTimesOf(series).find((t) => t.id === id);
+            if (item) return { series, item };
+        }
+        return null;
+    };
+    const current = currentId ? findItem(currentId) : null;
+
+    // 右の枠の中身は、選んだときに読む（1 度読んだものは覚えておく）。
+    useEffect(() => {
+        if (!current || details[current.item.id]) return;
+        const { item, series } = current;
+        setDetails((prev) => ({ ...prev, [item.id]: { loading: true } }));
+        fetchStandardAssignment(base, { unit: series.name, name: item.name, version: series.version }, doFetch)
+            .then((json) => setDetails((prev) => ({ ...prev, [item.id]: { data: json } })))
+            .catch(() => setDetails((prev) => ({ ...prev, [item.id]: { failed: true } })));
+    }, [currentId, index]);
+
+    // 学校の種類を変えたら、見えなくなった課題の選択と、右の枠の課題を外す（従属する入力は既定値に戻す）。
+    const handleSchoolChange = useCallback(
+        (e) => {
+            const next = e.target.value;
+            setSchool(next);
+            saveStandardSchool(next);
+            const visible = new Set(
+                filterUnitsBySchool(index, next).flatMap((u) => standardTimesOf(u).map((t) => t.id)),
+            );
+            setChecked((prev) => prev.filter((id) => visible.has(id)));
+            setSkipped((prev) => prev.filter((id) => visible.has(id)));
+            setCurrentId((prev) => {
+                if (prev && visible.has(prev)) return prev;
+                const first = filterUnitsBySchool(index, next).find((u) => standardTimesOf(u).length > 0);
+                return first ? standardTimesOf(first)[0].id : null;
+            });
+        },
+        [index],
+    );
+    const handleSelectItem = useCallback((e) => setCurrentId(e.currentTarget.dataset.itemId), []);
+    const handleItemKeyDown = useCallback((e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setCurrentId(e.currentTarget.dataset.itemId);
+        }
+    }, []);
+    const handleItemCheck = useCallback((e) => {
+        const id = e.target.dataset.itemId;
+        const on = e.target.checked;
+        setChecked((prev) => (on ? [...prev.filter((x) => x !== id), id] : prev.filter((x) => x !== id)));
+    }, []);
+    const handleSeriesCheck = useCallback(
+        (e) => {
+            const series = filterUnitsBySchool(index, 'all').find((u) => u.name === e.target.dataset.seriesId);
+            if (!series) return;
+            const ids = standardTimesOf(series).map((t) => t.id);
+            const on = e.target.checked;
+            // 作成済みの時間は外して選ぶ（#3432）。外さないと、名前に「(2)」が付いた同じ時間の課題が増える。
+            // 先生がもうチェックしている作成済みの時間は、先生が選んだものなので外さない。
+            const { pick, skipped: left } = standardUnitPick(series, createdCounts);
+            const rest = (prev) => prev.filter((x) => !ids.includes(x));
+            setChecked((prev) =>
+                on ? [...rest(prev), ...ids.filter((id) => pick.includes(id) || prev.includes(id))] : rest(prev),
+            );
+            setSkipped((prev) => (on ? [...rest(prev), ...left] : rest(prev)));
+        },
+        [index, createdCounts],
+    );
+    // チェックの欄を押しても、その行を右の枠に出す（行の押下に伝えない）。
+    const stopPropagation = useCallback((e) => e.stopPropagation(), []);
+
+    // 作るのはチェックした時間だけ（#3467。右の枠に見えている 1 つは作らない）。
+    const targetIds = checked;
+    // 外したあと、先生がチェックを入れ直したものは数えない。その単元のチェックを全部外したときも数えない
+    // （ほかの単元だけを選んでいるのに「作成済みの K 件は外しました」と出さない）。
+    const skippedCount = skipped.filter((id) => {
+        if (checked.includes(id)) return false;
+        const found = findItem(id);
+        return !!found && standardTimesOf(found.series).some((t) => checked.includes(t.id));
+    }).length;
+    const currentCreated = current ? createdCounts[current.item.id] || 0 : 0;
+    // チェックした中の作成済みの時間（#3467。作る前に確かめる）。
+    const checkedCreated = checked.filter((id) => createdCounts[id] > 0);
+    const createChecked = useCallback(async () => {
+        if (!index || targetIds.length === 0 || preparing || isLoading) return;
+        setPreparing(true);
+        setPrepareFailed(false);
+        let creations;
+        try {
+            creations = await buildStandardCreations({
+                index,
+                ids: targetIds,
+                baseUrl: base,
+                messages: standardTextMessages(intl),
+                courses: COURSES,
+                fetchFn: doFetch,
+            });
+        } catch (err) {
+            setPrepareFailed(true);
+            setPreparing(false);
+            return;
+        }
+        setPreparing(false);
+        onCreate(creations, { skipped: skippedCount });
+    }, [index, targetIds, skippedCount, preparing, isLoading, base, intl, onCreate]);
+    const handleSubmit = useCallback(
+        (e) => {
+            e.preventDefault();
+            if (!index || targetIds.length === 0 || preparing || isLoading) return;
+            if (checkedCreated.length > 0) {
+                setConfirming(true);
+                return;
+            }
+            createChecked();
+        },
+        [index, targetIds, checkedCreated, preparing, isLoading, createChecked],
+    );
+    const handleConfirmCancel = useCallback(() => setConfirming(false), []);
+    const handleConfirmCreate = useCallback(() => {
+        setConfirming(false);
+        createChecked();
+    }, [createChecked]);
+
+    const busy = isLoading || preparing;
+    const count = checked.length;
+    const footer = (
+        <>
+            <ClassroomButton dataTestId="classroom-standard-cancel" onClick={onCancel}>
+                <FormattedMessage
+                    defaultMessage="Cancel"
+                    description="Cancel button of the assignment create screen"
+                    id="gui.classroom.board.createCancel"
+                />
+            </ClassroomButton>
+            <span className={styles.standardFooterEnd}>
+                <span className={styles.standardMuted} data-testid="classroom-standard-summary">
+                    {count > 0 ? (
+                        <FormattedMessage
+                            defaultMessage={
+                                '{count} chosen{skipped, plural, =0 {} =1 { (1 already created was left out)} ' +
+                                'other { (# already created were left out)}}. ' +
+                                'Several go into the topic named after their unit.'
+                            }
+                            description="Footer of the standard assignments: how many are checked, and how many already created hours the unit check left out (#3432)"
+                            id="gui.classroom.standard.summaryChecked"
+                            values={{ count, skipped: skippedCount }}
+                        />
+                    ) : (
+                        <FormattedMessage
+                            defaultMessage="Check the hours to create."
+                            description="Footer of the standard assignments: nothing checked, so nothing can be created yet (#3467)"
+                            id="gui.classroom.standard.summaryNone"
+                        />
+                    )}
+                </span>
+                <ClassroomButton
+                    dataTestId="classroom-standard-create"
+                    disabled={busy || targetIds.length === 0}
+                    type="submit"
+                    variant="primary"
+                >
+                    {count > 0 ? (
+                        <FormattedMessage
+                            defaultMessage="Create {count}"
+                            description="Primary button of the standard assignments when several are checked"
+                            id="gui.classroom.standard.createCount"
+                            values={{ count }}
+                        />
+                    ) : (
+                        <FormattedMessage
+                            defaultMessage="Create"
+                            description="Submit button of the assignment create screen"
+                            id="gui.classroom.board.createSubmit"
+                        />
+                    )}
+                </ClassroomButton>
+            </span>
+        </>
+    );
+
+    const detail = current && details[current.item.id];
+    return (
+        <TeacherSubView
+            as="form"
+            className={styles.standardView}
+            closeLabel={intl.formatMessage(closeRowMessages.backToAssignments)}
+            footer={footer}
+            testId="classroom-standard-view"
+            title={intl.formatMessage(standardMessages.title)}
+            onClose={onCancel}
+            onSubmit={handleSubmit}
+        >
+            <div className={styles.standardFilters}>
+                <label className={styles.standardFilter} htmlFor="classroom-standard-school">
+                    <span className={styles.label}>
+                        <FormattedMessage
+                            defaultMessage="School type"
+                            description="Label of the school type filter of the standard assignments"
+                            id="gui.classroom.standard.schoolLabel"
+                        />
+                    </span>
+                    <select
+                        className={styles.input}
+                        data-testid="classroom-standard-school"
+                        disabled={!index}
+                        id="classroom-standard-school"
+                        value={school}
+                        onChange={handleSchoolChange}
+                    >
+                        <option value="all">{intl.formatMessage(standardMessages.schoolAll)}</option>
+                        <option value="es">{intl.formatMessage(standardMessages.schoolEs)}</option>
+                        <option value="jhs">{intl.formatMessage(standardMessages.schoolJhs)}</option>
+                    </select>
+                </label>
+                <span className={styles.standardMuted}>
+                    <FormattedMessage
+                        defaultMessage="Standard assignments are lessons of one class hour each, made by Smalruby. You can change the assignments after creating them."
+                        description="Explanation of the standard assignments on their create screen"
+                        id="gui.classroom.standard.hint"
+                    />
+                </span>
+            </div>
+            {indexFailed || prepareFailed ? (
+                <p className={styles.standardError} data-testid="classroom-standard-error" role="alert">
+                    <FormattedMessage
+                        defaultMessage="Could not load the standard assignments. Check the network and try again."
+                        description="The standard assignments (index.json / assignment.json) could not be loaded"
+                        id="gui.classroom.standard.loadFailed"
+                    />
+                </p>
+            ) : null}
+            {confirming ? (
+                <ClassroomConfirmDialog
+                    cancelLabel={
+                        <FormattedMessage
+                            defaultMessage="Cancel"
+                            description="Cancel button of the assignment create screen"
+                            id="gui.classroom.board.createCancel"
+                        />
+                    }
+                    cancelTestId="classroom-standard-created-confirm-cancel"
+                    confirmLabel={
+                        <FormattedMessage
+                            defaultMessage="Create"
+                            description="Button of the dialog that creates the checked standard assignments, already created ones too (#3467)"
+                            id="gui.classroom.standard.createdConfirmCreate"
+                        />
+                    }
+                    confirmTestId="classroom-standard-created-confirm-create"
+                    isLoading={busy}
+                    testId="classroom-standard-created-confirm"
+                    title={
+                        <FormattedMessage
+                            defaultMessage="Create another one of an assignment already created?"
+                            description="Title of the dialog shown when the checked standard assignments include one already created in this class (#3467)"
+                            id="gui.classroom.standard.createdConfirmTitle"
+                        />
+                    }
+                    onCancel={handleConfirmCancel}
+                    onConfirm={handleConfirmCreate}
+                >
+                    <FormattedMessage
+                        defaultMessage={
+                            '{count, plural, =1 {The chosen one is} other {{created} of the {count} chosen are}} ' +
+                            'already created in this class ({titles}). Creating makes another one of the same assignment.'
+                        }
+                        description="Body of the dialog shown when the checked standard assignments include one already created in this class (#3467)"
+                        id="gui.classroom.standard.createdConfirmBody"
+                        values={{
+                            count: checked.length,
+                            created: checkedCreated.length,
+                            titles: intl.formatList(
+                                checkedCreated.map((id) => {
+                                    const found = findItem(id);
+                                    const title = found ? found.item.title : id;
+                                    // 題に「と」などが入っていても区切りが分かるよう、かぎかっこで囲む。
+                                    return intl.locale.startsWith('ja') ? `「${title}」` : `"${title}"`;
+                                }),
+                            ),
+                        }}
+                    />
+                </ClassroomConfirmDialog>
+            ) : null}
+            <div className={styles.standardColumns}>
+                <div className={styles.standardListColumn}>
+                    <span className={styles.label}>
+                        <FormattedMessage
+                            defaultMessage="Units and hours (check to create several)"
+                            description="Label of the list of units and hours of the standard assignments"
+                            id="gui.classroom.standard.listLabel"
+                        />
+                    </span>
+                    {/* R6: 件数で長さが変わる一覧なので、この枠の中だけスクロールする。 */}
+                    <div className={styles.standardList} data-testid="classroom-standard-list">
+                        {!index && !indexFailed ? (
+                            <p className={styles.standardMuted}>
+                                <FormattedMessage
+                                    defaultMessage="Loading…"
+                                    description="Shown while the counts of an opened assignment row load"
+                                    id="gui.classroom.board.rowLoading"
+                                />
+                            </p>
+                        ) : null}
+                        {seriesList.map((series) => {
+                            const ids = standardTimesOf(series).map((t) => t.id);
+                            // 見出しのチェックで選ぶもの（作成済みを外したもの）が全部選ばれていれば ✓（#3432）。
+                            const { pick } = standardUnitPick(series, createdCounts);
+                            const all = pick.length > 0 && pick.every((id) => checked.includes(id));
+                            const some = ids.some((id) => checked.includes(id));
+                            return (
+                                <div
+                                    key={series.name}
+                                    className={styles.standardSeries}
+                                    data-testid={`classroom-standard-series-${series.name}`}
+                                >
+                                    <div className={styles.standardSeriesHeader}>
+                                        <SeriesCheckbox
+                                            checked={all}
+                                            label={series.title}
+                                            mixed={some && !all}
+                                            seriesId={series.name}
+                                            onChange={handleSeriesCheck}
+                                        />
+                                        <span className={styles.standardSeriesTitle}>{series.title}</span>
+                                        <span className={styles.standardSeriesMeta}>
+                                            {SCHOOL_MESSAGES[series.schoolType]
+                                                ? intl.formatMessage(SCHOOL_MESSAGES[series.schoolType])
+                                                : series.schoolType}
+                                            {'・'}
+                                            <FormattedMessage
+                                                defaultMessage="version {version}"
+                                                description="The version of a standard assignment series"
+                                                id="gui.classroom.standard.seriesVersion"
+                                                values={{ version: series.version }}
+                                            />
+                                        </span>
+                                    </div>
+                                    {standardTimesOf(series).map((item) => (
+                                        <div
+                                            key={item.id}
+                                            aria-pressed={item.id === currentId}
+                                            className={
+                                                item.id === currentId
+                                                    ? styles.standardItemCurrent
+                                                    : styles.standardItem
+                                            }
+                                            data-item-id={item.id}
+                                            data-testid={`classroom-standard-item-${item.id}`}
+                                            role="button"
+                                            tabIndex={0}
+                                            onClick={handleSelectItem}
+                                            onKeyDown={handleItemKeyDown}
+                                        >
+                                            <input
+                                                aria-label={item.title}
+                                                checked={checked.includes(item.id)}
+                                                data-item-id={item.id}
+                                                data-testid={`classroom-standard-item-check-${item.id}`}
+                                                type="checkbox"
+                                                onChange={handleItemCheck}
+                                                onClick={stopPropagation}
+                                            />
+                                            <span className={styles.standardItemNumber}>{`${item.number}.`}</span>
+                                            <span className={styles.standardItemTitle}>{item.title}</span>
+                                            {createdCounts[item.id] ? (
+                                                <CreatedTag count={createdCounts[item.id]} itemId={item.id} />
+                                            ) : null}
+                                        </div>
+                                    ))}
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+                {current ? (
+                    <StandardDetail
+                        assignment={detail && detail.data ? detail.data : null}
+                        baseUrl={base}
+                        createdCount={currentCreated}
+                        failed={!!(detail && detail.failed)}
+                        item={current.item}
+                        series={current.series}
+                    />
+                ) : (
+                    <span />
+                )}
+            </div>
+        </TeacherSubView>
+    );
+};
+
+TeacherStandardAssignments.propTypes = {
+    /** 標準課題の置き場（既定は同じオリジンの `assignments/`）。テスト用。 */
+    baseUrl: PropTypes.string,
+    /** このクラスの課題（授業の一覧に見えているもの）。作成済みの時間に印を付ける（#3432）。 */
+    classrooms: PropTypes.arrayOf(PropTypes.object),
+    /** fetch（テスト用）。 */
+    fetchFn: PropTypes.func,
+    isLoading: PropTypes.bool,
+    onCancel: PropTypes.func.isRequired,
+    /** (creations, {skipped}) => void。buildStandardCreations の結果と、見出しのチェックで外した作成済みの数。 */
+    onCreate: PropTypes.func.isRequired,
+};
+
+export default TeacherStandardAssignments;

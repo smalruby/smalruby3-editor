@@ -19,14 +19,17 @@ import {
     normalizeMeshGroupLimit,
 } from '../../lib/classroom-assignment-utils.js';
 import { effectiveScoring, lessonChanges } from '../../lib/classroom-lesson-settings.js';
+import { sameStandardSource, standardFilesFor } from '../../lib/classroom-standard-assignments.js';
 import { findCourse } from '../../lib/lessons/courses.js';
 import { AskAiButton } from '../ask-ai/ask-ai.jsx';
+import ClassroomConfirmDialog from './classroom-confirm-dialog.jsx';
 import styles from './classroom-modal.css';
 import ErrorDisplay from './error-display.jsx';
 import LessonScoringField, { lessonScoringMessages } from './lesson-scoring-field.jsx';
 import LessonSettingsField from './lesson-settings-field.jsx';
 import MeshGroupLimitField, { meshGroupLimitMessages } from './mesh-group-limit-field.jsx';
 import PanelCloseButton from './panel-close-button.jsx';
+import StandardFileList from './standard-file-list.jsx';
 import useEscapeLayer from './use-escape-layer.js';
 
 const messages = defineMessages({
@@ -85,7 +88,276 @@ const messages = defineMessages({
         description: 'Assignment editor: current values shown on the folded advanced settings',
         id: 'gui.classroom.assignmentEditor.advancedSummary',
     },
+    standardNewVersion: {
+        defaultMessage:
+            'A new version {version} of the standard assignment "{title}" is out. This assignment does not change by itself.',
+        description:
+            'Assignment editor: notice that the standard assignment the assignment was made from has a new version (#3037)',
+        id: 'gui.classroom.assignmentEditor.standardNewVersion',
+    },
+    standardShowDiff: {
+        defaultMessage: 'See the differences',
+        description:
+            'Assignment editor: button that shows what changed in the new version of the standard assignment',
+        id: 'gui.classroom.assignmentEditor.standardShowDiff',
+    },
+    standardHideDiff: {
+        defaultMessage: 'Hide the differences',
+        description:
+            'Assignment editor: button that hides the differences of the new version of the standard assignment',
+        id: 'gui.classroom.assignmentEditor.standardHideDiff',
+    },
+    standardApply: {
+        defaultMessage: 'Use the new version',
+        description:
+            'Assignment editor: button that puts the content of the new version of the standard assignment in the editor (not saved yet)',
+        id: 'gui.classroom.assignmentEditor.standardApply',
+    },
+    standardApplyConfirmTitle: {
+        defaultMessage: 'Replace the text of page 1 and the lesson with version {version}?',
+        description:
+            'Assignment editor: question of the dialog before the new version of the standard assignment replaces page 1 and the lesson (#3427)',
+        id: 'gui.classroom.assignmentEditor.standardApplyConfirmTitle',
+    },
+    standardApplyConfirmNote: {
+        defaultMessage:
+            'The image of page 1 and the other pages stay. When the new version has a starter, the starter is replaced too. Nothing is saved until you press [Save Assignment].',
+        description:
+            'Assignment editor: what happens, in the dialog before the new version of the standard assignment is put in (#3427)',
+        id: 'gui.classroom.assignmentEditor.standardApplyConfirmNote',
+    },
+    standardApplyConfirmOk: {
+        defaultMessage: 'Replace',
+        description:
+            'Assignment editor: button of the dialog that puts the new version of the standard assignment in (#3427)',
+        id: 'gui.classroom.assignmentEditor.standardApplyConfirmOk',
+    },
+    standardApplyConfirmCancel: {
+        defaultMessage: 'Cancel',
+        description: 'Assignment editor: button of the dialog that keeps the assignment as it is (#3427)',
+        id: 'gui.classroom.assignmentEditor.standardApplyConfirmCancel',
+    },
+    standardDiffLoading: {
+        defaultMessage: 'Loading the new version…',
+        description:
+            'Assignment editor: the new version of the standard assignment is being read for the differences',
+        id: 'gui.classroom.assignmentEditor.standardDiffLoading',
+    },
+    standardDiffFailed: {
+        defaultMessage: 'Could not load the new version. Try again later.',
+        description:
+            'Assignment editor: the new version of the standard assignment could not be read for the differences',
+        id: 'gui.classroom.assignmentEditor.standardDiffFailed',
+    },
+    standardDiffNone: {
+        defaultMessage:
+            'The content of the assignment is the same (only the materials or the wording outside it changed).',
+        description:
+            'Assignment editor: the new version of the standard assignment changes nothing the assignment holds',
+        id: 'gui.classroom.assignmentEditor.standardDiffNone',
+    },
+    standardDiffEmpty: {
+        defaultMessage: '(none)',
+        description: 'Assignment editor: an empty value in the differences of the standard assignment',
+        id: 'gui.classroom.assignmentEditor.standardDiffEmpty',
+    },
+    standardDiffTitle: {
+        defaultMessage: 'Title',
+        description: 'Assignment editor: the title in the differences of the standard assignment',
+        id: 'gui.classroom.assignmentEditor.standardDiffTitle',
+    },
+    standardDiffGoal: {
+        defaultMessage: 'Goal',
+        description: 'Assignment editor: the goal in the differences of the standard assignment',
+        id: 'gui.classroom.assignmentEditor.standardDiffGoal',
+    },
+    standardDiffLessons: {
+        defaultMessage: 'Lessons',
+        description: 'Assignment editor: the lessons in the differences of the standard assignment',
+        id: 'gui.classroom.assignmentEditor.standardDiffLessons',
+    },
+    standardDiffProject: {
+        defaultMessage: 'Name of the work',
+        description: 'Assignment editor: the name of the work in the differences of the standard assignment',
+        id: 'gui.classroom.assignmentEditor.standardDiffProject',
+    },
+    standardDiffStarter: {
+        defaultMessage: 'Starter',
+        description: 'Assignment editor: the starter in the differences of the standard assignment',
+        id: 'gui.classroom.assignmentEditor.standardDiffStarter',
+    },
+    standardDiffFiles: {
+        defaultMessage: 'Materials',
+        description: 'Assignment editor: the materials in the differences of the standard assignment',
+        id: 'gui.classroom.assignmentEditor.standardDiffFiles',
+    },
+    standardApplied: {
+        defaultMessage:
+            'The content of version {version} is in page 1 and the lesson. Save with [Save Assignment] to keep it.',
+        description:
+            'Assignment editor: note after the new version of the standard assignment was put in (not saved yet)',
+        id: 'gui.classroom.assignmentEditor.standardApplied',
+    },
+    standardAppliedStarter: {
+        defaultMessage:
+            'The content of version {version} is in page 1, the lesson and the starter. Save with [Save Assignment] to keep it.',
+        description:
+            'Assignment editor: note after the new version of the standard assignment, with its starter, was put in (not saved yet)',
+        id: 'gui.classroom.assignmentEditor.standardAppliedStarter',
+    },
+    standardMaterials: {
+        defaultMessage: 'Materials of the standard assignment',
+        description:
+            'Assignment editor: title of the materials of the standard assignment the assignment was made from',
+        id: 'gui.classroom.assignmentEditor.standardMaterials',
+    },
+    standardSummary: {
+        defaultMessage: 'Standard assignment: version {version}',
+        description: 'Assignment editor: the version of the standard assignment on the folded advanced settings',
+        id: 'gui.classroom.assignmentEditor.standardSummary',
+    },
+    standardSetting: {
+        defaultMessage: 'Standard assignment it comes from: {id} version {version}',
+        description: 'Assignment editor: the id and version of the standard assignment in the advanced settings',
+        id: 'gui.classroom.assignmentEditor.standardSetting',
+    },
 });
+
+const STANDARD_DIFF_LABELS = {
+    title: messages.standardDiffTitle,
+    goal: messages.standardDiffGoal,
+    lessons: messages.standardDiffLessons,
+    project: messages.standardDiffProject,
+    starter: messages.standardDiffStarter,
+    files: messages.standardDiffFiles,
+};
+
+/**
+ * 標準課題の新しい版の知らせ（#3037）: お知らせの色で、［違いを見る］［新しい版の内容にする］を付ける。
+ * 作った課題は自動では変えず、先生が押したときだけ編集中の内容に入れる（保存は［課題を保存］）。
+ * 先生が直したページ 1 の文やレッスンを上書きするので、入れる前にいつも確認のダイアログを出す（#3427）。
+ * 入れたら知らせごと消えるので、置きかわったページ 1 の文の欄へフォーカスを移す（#3475）。
+ * @param {object} props - component props
+ * @param {boolean} props.disabled - 保存中
+ * @param {object} props.standard - useTeacherAssignment の standard
+ * @param {Function} props.onApplied - 新しい版を入れられたときに呼ぶ
+ * @returns {React.ReactElement} 知らせ
+ */
+const StandardVersionNotice = ({ disabled, standard, onApplied }) => {
+    const intl = useIntl();
+    const { diff, onToggleDiff: handleToggleDiff, onApplyNewVersion } = standard;
+    const empty = intl.formatMessage(messages.standardDiffEmpty);
+    // Always asked (not only when the teacher changed page 1 or the lesson): a dialog that
+    // shows up only sometimes is harder to understand (#3427).
+    const [confirming, setConfirming] = useState(false);
+    const handleAskApply = useCallback(() => setConfirming(true), []);
+    const handleCancelApply = useCallback(() => setConfirming(false), []);
+    const handleConfirmApply = useCallback(() => {
+        setConfirming(false);
+        // The notice goes away once the new version is in, which would drop the focus to the
+        // top of the page: move it to page 1's text, which was just replaced (#3475). When it
+        // could not be put in, the focus stays on this notice's button.
+        Promise.resolve(onApplyNewVersion()).then((applied) => {
+            if (applied) onApplied();
+        });
+    }, [onApplyNewVersion, onApplied]);
+    return (
+        <React.Fragment>
+            <div className={styles.standardNotice} data-testid="classroom-standard-new-version" role="status">
+                <div className={styles.standardNoticeRow}>
+                    <span className={styles.standardNoticeText}>
+                        {'📘 '}
+                        {intl.formatMessage(messages.standardNewVersion, {
+                            title: standard.assignment ? standard.assignment.title : standard.source.id,
+                            version: standard.newerVersion,
+                        })}
+                    </span>
+                    {/* The differences need the kept version too: no button when it could not be read. */}
+                    {standard.assignment && (
+                        <button
+                            aria-expanded={!!diff}
+                            className={styles.standardNoticeButton}
+                            data-testid="classroom-standard-diff-toggle"
+                            disabled={disabled}
+                            type="button"
+                            onClick={handleToggleDiff}
+                        >
+                            {intl.formatMessage(diff ? messages.standardHideDiff : messages.standardShowDiff)}
+                        </button>
+                    )}
+                    <button
+                        className={styles.standardNoticeButton}
+                        data-testid="classroom-standard-apply"
+                        disabled={disabled}
+                        type="button"
+                        onClick={handleAskApply}
+                    >
+                        {intl.formatMessage(messages.standardApply)}
+                    </button>
+                </div>
+                {diff && diff.status === 'loading' && (
+                    <p className={styles.standardNoticeDetail}>{intl.formatMessage(messages.standardDiffLoading)}</p>
+                )}
+                {diff && diff.status === 'failed' && (
+                    <p className={styles.standardNoticeDetail}>{intl.formatMessage(messages.standardDiffFailed)}</p>
+                )}
+                {diff && diff.status === 'ready' && diff.items.length === 0 && (
+                    <p className={styles.standardNoticeDetail} data-testid="classroom-standard-diff-none">
+                        {intl.formatMessage(messages.standardDiffNone)}
+                    </p>
+                )}
+                {diff && diff.status === 'ready' && diff.items.length > 0 && (
+                    <dl className={styles.standardDiff} data-testid="classroom-standard-diff">
+                        {diff.items.map((item) => (
+                            <React.Fragment key={item.key}>
+                                <dt>{intl.formatMessage(STANDARD_DIFF_LABELS[item.key])}</dt>
+                                <dd data-testid={`classroom-standard-diff-${item.key}`}>
+                                    <del>{item.before || empty}</del>
+                                    {' → '}
+                                    <ins>{item.after || empty}</ins>
+                                </dd>
+                            </React.Fragment>
+                        ))}
+                    </dl>
+                )}
+            </div>
+            {/* Outside the notice: the notice is a live region (role="status"), and the dialog
+                is a modal of its own, so it is not read out again as a status (#3427). */}
+            {confirming && (
+                <ClassroomConfirmDialog
+                    cancelLabel={intl.formatMessage(messages.standardApplyConfirmCancel)}
+                    cancelTestId="classroom-standard-apply-cancel"
+                    confirmLabel={intl.formatMessage(messages.standardApplyConfirmOk)}
+                    confirmTestId="classroom-standard-apply-ok"
+                    testId="classroom-standard-apply-confirm"
+                    title={intl.formatMessage(messages.standardApplyConfirmTitle, {
+                        version: standard.newerVersion,
+                    })}
+                    onCancel={handleCancelApply}
+                    onConfirm={handleConfirmApply}
+                >
+                    <p>{intl.formatMessage(messages.standardApplyConfirmNote)}</p>
+                </ClassroomConfirmDialog>
+            )}
+        </React.Fragment>
+    );
+};
+
+StandardVersionNotice.propTypes = {
+    disabled: PropTypes.bool,
+    onApplied: PropTypes.func.isRequired,
+    standard: PropTypes.shape({
+        source: PropTypes.shape({ id: PropTypes.string, version: PropTypes.string }).isRequired,
+        assignment: PropTypes.object,
+        newerVersion: PropTypes.string,
+        diff: PropTypes.shape({
+            status: PropTypes.oneOf(['loading', 'ready', 'failed']),
+            items: PropTypes.arrayOf(PropTypes.object),
+        }),
+        onToggleDiff: PropTypes.func.isRequired,
+        onApplyNewVersion: PropTypes.func.isRequired,
+    }).isRequired,
+};
 
 const PEER_VIEW_MESSAGES = {
     none: messages.peerViewNone,
@@ -97,6 +369,7 @@ const AssignmentPageEditor = ({
     index,
     page,
     pageCount,
+    textRef,
     onAttachImage,
     onChangeText,
     onMove,
@@ -216,6 +489,7 @@ const AssignmentPageEditor = ({
                 />
             </div>
             <textarea
+                ref={textRef}
                 className={styles.assignmentPageTextarea}
                 data-testid={`classroom-assignment-page-text-${index}`}
                 maxLength={MAX_ASSIGNMENT_PAGE_TEXT_LENGTH}
@@ -256,6 +530,7 @@ AssignmentPageEditor.propTypes = {
         previewUrl: PropTypes.string,
     }).isRequired,
     pageCount: PropTypes.number.isRequired,
+    textRef: PropTypes.oneOfType([PropTypes.func, PropTypes.shape({ current: PropTypes.any })]),
     onAttachImage: PropTypes.func.isRequired,
     onChangeText: PropTypes.func.isRequired,
     onMove: PropTypes.func.isRequired,
@@ -276,6 +551,7 @@ const TeacherAssignmentEditor = ({
     meshGroupLimit,
     lessonDraft,
     savedLesson,
+    standard,
     lessonPanelAutoOpen,
     descriptionQuestion,
     onAnswerDescriptionQuestion,
@@ -304,6 +580,11 @@ const TeacherAssignmentEditor = ({
     const [showAdvanced, setShowAdvanced] = useState(false);
     const advancedRef = useRef(null);
     const advancedToggleRef = useRef(null);
+    // #3475: after the new version of the standard assignment replaced page 1's text.
+    const firstPageTextRef = useRef(null);
+    const handleStandardApplied = useCallback(() => {
+        if (firstPageTextRef.current) firstPageTextRef.current.focus();
+    }, []);
     const advancedPanelRef = useRef(null);
     // ［説明］scrolls in one frame (#3434): the panel opens upward from the
     // toggle, so bring all of it into the frame's view when the toggle is near the top.
@@ -340,9 +621,10 @@ const TeacherAssignmentEditor = ({
               peerView: (peerView || 'none') !== (savedSettings.peerView || 'none'),
               mesh: normalizeMeshGroupLimit(meshGroupLimit) !== normalizeMeshGroupLimit(savedSettings.meshGroupLimit),
               scoring: hasLessonScoring && lessonChanges(lessonDraft, savedLesson).scoring,
+              standard: !!standard && !sameStandardSource(standard.source, standard.savedSource),
           }
-        : { peerView: false, mesh: false, scoring: false };
-    const hasUnsaved = changed.peerView || changed.mesh || changed.scoring;
+        : { peerView: false, mesh: false, scoring: false, standard: false };
+    const hasUnsaved = changed.peerView || changed.mesh || changed.scoring || changed.standard;
     const lessonScoring = hasLessonScoring ? effectiveScoring(lessonDraft) : null;
     const summaryValue = (key, text) => (
         <span
@@ -459,6 +741,27 @@ const TeacherAssignmentEditor = ({
 
             <div className={styles.assignmentEditorColumns}>
                 <div className={styles.assignmentEditorMain}>
+                    {/* #3037: the new version of the standard assignment, above everything it
+                        would change (page 1 and the lesson). */}
+                    {standard && standard.newerVersion && (
+                        <StandardVersionNotice
+                            disabled={isSaving}
+                            standard={standard}
+                            onApplied={handleStandardApplied}
+                        />
+                    )}
+                    {standard && standard.appliedVersion && changed.standard && (
+                        <p
+                            className={classNames(styles.starterDescribeNotice, styles.starterDescribeDrafted)}
+                            data-testid="classroom-standard-applied"
+                            role="status"
+                        >
+                            {intl.formatMessage(
+                                standard.appliedStarter ? messages.standardAppliedStarter : messages.standardApplied,
+                                { version: standard.appliedVersion },
+                            )}
+                        </p>
+                    )}
                     {/* The lesson row sits above the pages: the side column has
                         no room left at 1300x600 (R6). */}
                     {onChangeLesson && (
@@ -565,12 +868,31 @@ const TeacherAssignmentEditor = ({
                     {/* The pages are a list whose length the teacher decides (up
                     to 10), so only this frame scrolls (R6 exception). */}
                     <div className={styles.assignmentEditorPages} data-testid="classroom-assignment-pages">
+                        {/* #3037: the materials of the standard assignment, the teacher's ones
+                            tagged「先生だけ」. They are not in the pages, so students never get them. */}
+                        {standard &&
+                            standard.assignment &&
+                            standardFilesFor(standard.assignment, 'all').length > 0 && (
+                                <div className={styles.standardMaterials} data-testid="classroom-standard-materials">
+                                    <span className={styles.standardMaterialsTitle}>
+                                        {'📘 '}
+                                        {intl.formatMessage(messages.standardMaterials)}
+                                    </span>
+                                    <StandardFileList
+                                        assignment={standard.assignment}
+                                        baseUrl={standard.baseUrl}
+                                        files={standardFilesFor(standard.assignment, 'all')}
+                                        testId="classroom-standard-materials-files"
+                                    />
+                                </div>
+                            )}
                         {editorPages.map((page, i) => (
                             <AssignmentPageEditor
                                 index={i}
                                 key={i}
                                 page={page}
                                 pageCount={editorPages.length}
+                                textRef={i === 0 ? firstPageTextRef : null}
                                 onAttachImage={onAttachPageImage}
                                 onChangeText={onChangePageText}
                                 onMove={onMovePage}
@@ -746,6 +1068,17 @@ const TeacherAssignmentEditor = ({
                                             )}
                                         </React.Fragment>
                                     )}
+                                    {standard && (
+                                        <React.Fragment>
+                                            {' · '}
+                                            {summaryValue(
+                                                'standard',
+                                                intl.formatMessage(messages.standardSummary, {
+                                                    version: standard.source.version,
+                                                }),
+                                            )}
+                                        </React.Fragment>
+                                    )}
                                 </span>
                             </button>
                             {showAdvanced && (
@@ -821,6 +1154,24 @@ const TeacherAssignmentEditor = ({
                                             />
                                         </div>
                                     )}
+                                    {/* #3037: which standard assignment and version the assignment
+                                        comes from (read only; another version comes with the notice). */}
+                                    {standard && (
+                                        <p
+                                            className={classNames(
+                                                styles.assignmentOptionHint,
+                                                settingClass('standard'),
+                                            )}
+                                            data-testid="classroom-assignment-standard-source"
+                                        >
+                                            {intl.formatMessage(messages.standardSetting, {
+                                                id: <code key="id">{standard.source.id}</code>,
+                                                // Plain text: the version folder has no page of its own
+                                                // (its materials are linked above the pages).
+                                                version: <code key="version">{standard.source.version}</code>,
+                                            })}
+                                        </p>
+                                    )}
                                 </div>
                             )}
                         </div>
@@ -850,6 +1201,19 @@ TeacherAssignmentEditor.propTypes = {
     // Lesson settings (#1598): the draft (null = no lesson) and the stored value.
     lessonDraft: PropTypes.object,
     savedLesson: PropTypes.object,
+    // #3037: the standard assignment it comes from (useTeacherAssignment's `standard`; null = none)
+    standard: PropTypes.shape({
+        source: PropTypes.shape({ id: PropTypes.string, version: PropTypes.string }).isRequired,
+        savedSource: PropTypes.shape({ id: PropTypes.string, version: PropTypes.string }),
+        assignment: PropTypes.object,
+        baseUrl: PropTypes.string,
+        newerVersion: PropTypes.string,
+        appliedVersion: PropTypes.string,
+        appliedStarter: PropTypes.bool,
+        diff: PropTypes.object,
+        onToggleDiff: PropTypes.func,
+        onApplyNewVersion: PropTypes.func,
+    }),
     // #1780: open the lesson panel by itself once (［＋ 作成 ▾］→「レッスン」)
     lessonPanelAutoOpen: PropTypes.bool,
     // #1780: show「ページの説明をレッスンの説明で上書きしますか？」

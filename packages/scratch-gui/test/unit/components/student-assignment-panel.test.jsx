@@ -301,3 +301,16 @@ describe('StudentAssignmentPanel', () => {
         expect(jest.getTimerCount()).toBe(0);
     });
 });
+
+describe('StudentAssignmentPanel standard material links (#3426)', () => {
+    test('the material line of a standard assignment is a link, without the URL text', () => {
+        const href = 'http://localhost/assignments/chat/v1.0.0/message/student/worksheet.pdf';
+        const { getByTestId } = renderPanel({
+            assignment: { pages: [{ text: `題\n資料:\n・ワークシート ${href}`, imageUrl: null }], starterUrl: null },
+        });
+        const link = getByTestId('classroom-assignment-text-link');
+        expect(link).toHaveAttribute('href', href);
+        expect(link).toHaveAttribute('target', '_blank');
+        expect(getByTestId('classroom-assignment-view-text')).not.toHaveTextContent('http');
+    });
+});

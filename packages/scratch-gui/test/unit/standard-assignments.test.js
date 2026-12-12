@@ -111,6 +111,34 @@ describe('standard assignments (assignments/)', () => {
                     title: meta.title,
                     hours: meta.hours,
                     files: meta.files,
+                    contentVersion: t.contentVersion,
+                });
+            });
+        });
+    });
+
+    // 時間の中身が最後に変わった単元の版（contentVersion）。クラス管理は、これが作った課題の版より新しいときだけ
+    // 「新しい版」の知らせを出す（単元の版が上がっても、中身の変わっていない時間には出さない）。
+    test('contentVersion of a time: a published version whose time has the same content', () => {
+        const timeContent = (unitName, version, timeName) => {
+            const dir = path.join(ROOT, unitName, `v${version}`, timeName);
+            return listFiles(dir).map((f) => {
+                if (f !== 'assignment.json') return [f, fs.readFileSync(path.join(dir, f)).toString('base64')];
+                const { version: omitted, ...meta } = readJson(unitName, `v${version}`, timeName, f); // eslint-disable-line no-unused-vars
+                return [f, meta];
+            });
+        };
+        index.units.forEach((entry) => {
+            entry.times.forEach((t) => {
+                expect({ id: t.id, contentVersion: VERSION_RE.test(t.contentVersion || '') }).toEqual({
+                    id: t.id,
+                    contentVersion: true,
+                });
+                expect(compareVersions(t.contentVersion, entry.version)).toBeLessThanOrEqual(0);
+                expect(versionDirs(entry.name)).toContain(t.contentVersion);
+                expect({ id: t.id, content: timeContent(entry.name, t.contentVersion, t.name) }).toEqual({
+                    id: t.id,
+                    content: timeContent(entry.name, entry.version, t.name),
                 });
             });
         });

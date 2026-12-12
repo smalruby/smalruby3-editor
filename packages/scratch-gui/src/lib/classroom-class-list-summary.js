@@ -3,7 +3,7 @@
  * （EPIC #1956 Q4・#1959）。
  *
  * - 次の授業日: そのクラスの課題（`sortDate` = 授業日。無ければ作成日）のうち、今日かそれより後で
- *   いちばん近いもの。
+ *   いちばん近いもの。授業日が未定の課題（`lessonDateUndecided`・#3470）は選ばない。
  * - 確認が必要な課題: 返却していない提出がある課題。数は課題の一覧の各課題の `unreturnedCount`
  *   （席ごとにいちばん新しい提出のうち、まだ返却していないものの数・#1972）を読む。提出の一覧は
  *   問い合わせない。`unreturnedCount` を返さない古い API のときは数がそろわないので null を返す。
@@ -31,7 +31,16 @@ const localDateKey = (ms, timeZone) => {
 };
 
 /**
+ * 課題の授業日が未定か（#3470）。標準課題から作った課題は授業日を未定にして作る。
+ * 未定の課題も `sortDate` には作った時刻が入っている（並べる鍵）ので、授業日として読まない。
+ * @param {object} classroom - 課題（`{lessonDateUndecided}`）
+ * @returns {boolean} 未定なら true
+ */
+const isLessonDateUndecided = (classroom) => !!classroom && classroom.lessonDateUndecided === true;
+
+/**
  * 課題の授業日（利用者の時間帯での `YYYY-MM-DD`）。授業日が無ければ作成日。どちらも無ければ null。
+ * 授業日が未定の課題（`isLessonDateUndecided`）は null（次の授業日・いまの課題に選ばない）。
  * 時刻つきの ISO（UTC）は先頭の 10 文字で切らずに、その時間帯の日付に直す（日本時間の朝の授業日が
  * 前の日にずれないように）。日付だけの文字列はそのまま使う。
  * @param {object} classroom - 課題（`{sortDate, createdAt}`）
@@ -39,6 +48,7 @@ const localDateKey = (ms, timeZone) => {
  * @returns {string|null} 日付
  */
 const lessonDateKey = (classroom, timeZone) => {
+    if (isLessonDateUndecided(classroom)) return null;
     const value = (classroom && (classroom.sortDate || classroom.createdAt)) || '';
     if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
     const ms = Date.parse(value);
@@ -73,6 +83,15 @@ const nextLessonFor = (classrooms, groupId, now) => {
     }
     return best ? { classroom: best.classroom, date: best.date } : null;
 };
+
+/**
+ * クラスの、授業日が未定の課題の数（#3470。クラスのカードで「次の授業日は未定」と出すため）。
+ * @param {Array<object>} classrooms - 先生の課題の一覧（active）
+ * @param {string} groupId - クラスの id
+ * @returns {number} 数
+ */
+const undecidedLessonCountFor = (classrooms, groupId) =>
+    (classrooms || []).filter((c) => isActive(c) && c.groupId === groupId && isLessonDateUndecided(c)).length;
 
 /**
  * 確認が必要な課題。アーカイブしていないクラスの課題のうち `unreturnedCount` が 1 以上のものを、
@@ -151,4 +170,12 @@ const currentAssignmentFor = (classrooms, now) => {
     return best ? { classroom: best.classroom, date: best.date, isToday: best.rank[0] === 0 } : null;
 };
 
-export { currentAssignmentFor, lessonDateKey, localDateKey, nextLessonFor, reviewItems };
+export {
+    currentAssignmentFor,
+    isLessonDateUndecided,
+    lessonDateKey,
+    localDateKey,
+    nextLessonFor,
+    reviewItems,
+    undecidedLessonCountFor,
+};
