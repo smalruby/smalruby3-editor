@@ -84,6 +84,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-delete-classroom` | button (menuitem) | ⋮の「課題をアーカイブ」（歴史的経緯で testid は delete のまま。soft-delete・復元可能） |
 | `classroom-delete-confirm` | button | アーカイブ確認 |
 | `classroom-delete-cancel` | button | アーカイブキャンセル |
+| `classroom-detail-footer` | div | 左の列の下の帯の枠（アーカイブの確認・エラー）。確認を出すと、この枠を見えるところまでスクロールする（中の確認の箱は伸びるアニメーションをするので、箱ではなく枠に合わせる・#3465） |
 | `classroom-download-all` | button (menuitem) | ⋮の「全作品ダウンロード」 |
 
 ### レッスンの進み具合 (先生・レッスンの課題だけ)

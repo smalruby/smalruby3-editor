@@ -46,7 +46,8 @@ usage() {
 }
 
 # ----- どこで動いているかを確かめる -----
-if [[ -f /.dockerenv || -n "${DEVPOD:-}" || -n "${REMOTE_CONTAINERS:-}" ]]; then
+# devpod は compose の形で起動したコンテナに DEVPOD を入れず、DEVPOD_COMPOSE_PROJECT_NAME を入れる（#3461）。
+if [[ -f /.dockerenv || -n "${DEVPOD_COMPOSE_PROJECT_NAME:-}" || -n "${REMOTE_CONTAINERS:-}" ]]; then
     fail "コンテナの中では動かさない（ホスト用の clone で動かす）"
 fi
 command -v docker >/dev/null || fail "docker が無い"

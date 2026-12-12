@@ -35,7 +35,7 @@ Smalruby はコミットメッセージの形にこだわりが無く（人間�
 
 **採用:** C
 
-* `.github/workflows/commitlint.yml`・`.githooks/commit-msg`・`scripts/check-commit-msg.mjs` とそのテストを消す。
+* `.github/workflows/commitlint.yml`・`.githooks/commit-msg`・`scripts/check-commit-msg.mjs` とそのテスト・`commitlint.config.mjs`（CI の commitlint に設定を読ませるために Smalruby が足したもの）を消す。
 * `commitlint.config.js` は upstream の形に戻す（Smalruby の Dependabot の除外を外す）。読むものは無いが、upstream を取りこむときにぶつからないよう残す。
 * `package.json` の `@commitlint/*`・`husky` と `.husky/commit-msg` は upstream のまま残して使わない（ADR 0005 と同じ扱い）。
 * Conventional Commits の形は、読みやすさのための決まりとして残す（`.claude/rules/git-workflow.md`）。守らなくても止めない。
