@@ -1,3 +1,4 @@
+import { CATEGORY_MESSAGES } from '../../../../src/components/command-list/messages';
 import {
     defineCommandLanguage,
     filterCommands,
@@ -99,6 +100,12 @@ describe('command-list: the Ruby commands of the extensions and the clones', () 
         expect(byId('pen-down')).toMatchObject({ category: 'pen', text: 'pen.down' });
         expect(byId('rest')).toMatchObject({ category: 'music', text: 'music.rest(1)' });
         expect(RUBY_COMMAND_CATEGORIES.find((c) => c.id === 'pen').color).toBe('#0FBD8C');
+    });
+
+    test('every category has its heading', () => {
+        for (const category of RUBY_COMMAND_CATEGORIES) {
+            expect(CATEGORY_MESSAGES[category.id]).toBeDefined();
+        }
     });
 
     test('finds them by their reading', () => {
@@ -248,15 +255,19 @@ describe('command-list: rubyLessonCommandLanguage', () => {
     test('has a command for every block of the challenges of the Ruby courses', () => {
         const opcodes = new Set(RUBY_COMMAND_LANGUAGE.commands.flatMap((c) => c.opcodes));
         const missing = [];
+        let checked = 0;
         for (const course of COURSES.filter((c) => c.language === LANGUAGES.RUBY)) {
             for (const lesson of courseLessons(course)) {
                 for (const challenge of lesson.challenges) {
                     for (const opcode of allowedBlocksToIds(challenge.allowedBlocks) || []) {
+                        checked += 1;
                         if (!opcodes.has(opcode)) missing.push(`${challenge.id}: ${opcode}`);
                     }
                 }
             }
         }
+        // Not passing for nothing, when no course or no block is found
+        expect(checked).toBeGreaterThan(0);
         expect(missing).toEqual([]);
     });
 });
