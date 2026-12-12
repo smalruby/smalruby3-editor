@@ -2898,4 +2898,6 @@ export default {
     'gui.commandList.category.sensing': '調べる',
     'gui.commandList.lessonNote': 'このチャレンジで使う命令だけを出しています。',
     'gui.commandList.category.koshien': 'スモウルビー甲子園',
+    'gui.commandList.category.music': '音楽',
+    'gui.commandList.category.pen': 'ペン',
 };

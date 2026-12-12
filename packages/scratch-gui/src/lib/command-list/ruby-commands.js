@@ -23,6 +23,10 @@ const RUBY_COMMAND_CATEGORIES = [
     { id: 'operators', color: '#59C059' },
     { id: 'variables', color: '#FF8C1A' },
     { id: 'lists', color: '#FF661A' },
+    // The extensions come after the blocks, in the order of the library of extensions,
+    // in the color the palette gives an extension of its own (`defaultExtensionColors`).
+    { id: 'music', color: '#0FBD8C' },
+    { id: 'pen', color: '#0FBD8C' },
 ];
 
 /**
@@ -58,6 +62,33 @@ const RUBY_COMMANDS = [
     command('go-to', 'motion', 'statement', 'go_to("_random_")', 'どこかの場所へ行く', 'いく ばしょ ランダム', [
         'motion_goto',
     ]),
+    command(
+        'go-to-xy',
+        'motion',
+        'statement',
+        'go_to([0, 0])',
+        'x 座標を 0、y 座標を 0 にする',
+        'いく ばしょ ざひょう',
+        ['motion_gotoxy'],
+    ),
+    command(
+        'point-towards',
+        'motion',
+        'statement',
+        'point_towards("_mouse_")',
+        'マウスのポインターへ向ける',
+        'むける ほうこう',
+        ['motion_pointtowards'],
+    ),
+    command(
+        'change-x',
+        'motion',
+        'statement',
+        'self.x += 10',
+        'x 座標を 10 ずつ変える',
+        'えっくすざひょう かえる よこ',
+        ['motion_changexby'],
+    ),
     command('change-y', 'motion', 'statement', 'self.y += 10', 'y 座標を 10 ずつ変える', 'わいざひょう かえる うえ', [
         'motion_changeyby',
     ]),
@@ -87,6 +118,8 @@ const RUBY_COMMANDS = [
     command('switch-backdrop', 'looks', 'statement', 'switch_backdrop("backdrop1")', '背景にする', 'はいけい', [
         'looks_switchbackdropto',
     ]),
+    command('show', 'looks', 'statement', 'show', '表示する', 'ひょうじ みせる', ['looks_show']),
+    command('hide', 'looks', 'statement', 'hide', '隠す', 'かくす', ['looks_hide']),
     // Sound
     command('play', 'sound', 'statement', 'play("Meow")', '音を鳴らす', 'おと ならす', ['sound_play']),
     command(
@@ -169,6 +202,33 @@ const RUBY_COMMANDS = [
     command('until', 'control', 'statement', 'until x > 0\nend', '〜まで繰り返す', 'くりかえす まで', [
         'control_repeat_until',
     ]),
+    command(
+        'when-start-as-a-clone',
+        'control',
+        'statement',
+        'when_start_as_a_clone do\nend',
+        'クローンされたとき',
+        'くろーん されたとき',
+        ['control_start_as_clone'],
+    ),
+    command(
+        'create-clone',
+        'control',
+        'statement',
+        'create_clone("_myself_")',
+        '自分のクローンを作る',
+        'くろーん つくる',
+        ['control_create_clone_of'],
+    ),
+    command(
+        'delete-this-clone',
+        'control',
+        'statement',
+        'delete_this_clone',
+        'このクローンを削除する',
+        'くろーん さくじょ けす',
+        ['control_delete_this_clone'],
+    ),
     // Sensing
     command('ask', 'sensing', 'statement', 'ask("あなたの名前は？")', '聞いて待つ', 'きく まつ しつもん', [
         'sensing_askandwait',
@@ -240,6 +300,31 @@ const RUBY_COMMANDS = [
         'りすと ふくまれる',
         ['data_listcontainsitem'],
     ),
+    // Music (the extension)
+    command(
+        'play-drum',
+        'music',
+        'statement',
+        'music.play_drum(drum: 1, beats: 1)',
+        'スネアドラムを 1 拍鳴らす',
+        'どらむ ならす はく おんがく',
+        ['music_playDrumForBeats'],
+    ),
+    command('rest', 'music', 'statement', 'music.rest(1)', '1 拍休む', 'やすむ はく おんがく', [
+        'music_restForBeats',
+    ]),
+    command(
+        'play-note',
+        'music',
+        'statement',
+        'music.play_note(note: 60, beats: 1)',
+        'ドの音を 1 拍鳴らす',
+        'おんぷ ならす はく おんがく',
+        ['music_playNoteForBeats'],
+    ),
+    // Pen (the extension)
+    command('pen-clear', 'pen', 'statement', 'pen.clear', '全部消す', 'ぺん けす ぜんぶ', ['pen_clear']),
+    command('pen-down', 'pen', 'statement', 'pen.down', 'ペンを下ろす', 'ぺん おろす', ['pen_penDown']),
 ];
 
 /**
