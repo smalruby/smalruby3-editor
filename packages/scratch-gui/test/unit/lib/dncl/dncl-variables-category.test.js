@@ -45,6 +45,12 @@ describe('getDnclVariablesCategory', () => {
         expect(ws.registerButtonCallback).toHaveBeenCalledWith('CREATE_VARIABLE', expect.any(Function));
     });
 
+    test('passes the other methods to the real workspace', () => {
+        const ws = { ...fakeWorkspace(variables), getToolbox: jest.fn(() => 'toolbox') };
+        const category = (w) => [w.getToolbox(), ...w.getVariablesOfType('').map((v) => v.name)];
+        expect(getDnclVariablesCategory(category, ws, false)).toEqual(['toolbox', 'x']);
+    });
+
     test('keeps the create buttons when the sprite has no variable (the default project)', () => {
         const ws = fakeWorkspace([variable('変数', '', false)]);
         expect(getDnclVariablesCategory(fakeGetVariablesCategory, ws, false)).toEqual([

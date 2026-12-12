@@ -9,8 +9,9 @@
  *
  * scratch-blocks' getVariablesCategory reads the variables with `getVariablesOfType` and registers the
  * create buttons with `registerButtonCallback` (the buttons call the target workspace, not this one).
- * It is given a workspace that answers only the local variables, so the blocks that use the first variable
- * (set / change / add to list ...) also pick a variable of the sprite.
+ * It is given a workspace whose `getVariablesOfType` answers only the local variables, so the blocks that
+ * use the first variable (set / change / add to list ...) also pick a variable of the sprite. Everything
+ * else goes to the real workspace, so a newer scratch-blocks that uses other methods keeps working.
  * @param {function(object): Array.<Element>} getVariablesCategory - ScratchBlocks.ScratchVariables.getVariablesCategory.
  * @param {object} workspace - The Blockly workspace of the code tab.
  * @param {boolean} isStage - Whether the stage is being edited.
@@ -18,10 +19,14 @@
  */
 const getDnclVariablesCategory = (getVariablesCategory, workspace, isStage) => {
     if (isStage) return [];
-    const spriteOnlyWorkspace = {
-        getVariablesOfType: (type) => workspace.getVariablesOfType(type).filter((variable) => variable.isLocal),
-        registerButtonCallback: (key, callback) => workspace.registerButtonCallback(key, callback),
-    };
+    const getVariablesOfType = (type) => workspace.getVariablesOfType(type).filter((variable) => variable.isLocal);
+    const spriteOnlyWorkspace = new Proxy(workspace, {
+        get: (target, property) => {
+            if (property === 'getVariablesOfType') return getVariablesOfType;
+            const value = target[property];
+            return typeof value === 'function' ? value.bind(target) : value;
+        },
+    });
     return getVariablesCategory(spriteOnlyWorkspace);
 };
 
