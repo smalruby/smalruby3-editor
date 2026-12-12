@@ -6,6 +6,7 @@ import { IntlProvider } from 'react-intl';
 import LessonSettingsField from '../../../src/components/classroom-modal/lesson-settings-field.jsx';
 import { createLessonDraft } from '../../../src/lib/classroom-lesson-settings.js';
 import ja from '../../../src/locales/ja.js';
+import TeacherEscapeScope, { pressEscape } from '../../helpers/teacher-escape-scope.jsx';
 
 const renderField = () =>
     render(
@@ -33,10 +34,28 @@ describe('LessonSettingsField ✕ (#1770)', () => {
         expect(getByTestId('classroom-lesson-toggle')).toHaveAttribute('aria-expanded', 'false');
     });
 
-    test('Escape is left to class management, which hides with the panel (#3220)', () => {
+    test('outside the teacher screen the panel does not handle Escape', () => {
         const { getByTestId } = renderField();
         fireEvent.click(getByTestId('classroom-lesson-toggle'));
         fireEvent.keyDown(document, { key: 'Escape' });
         expect(getByTestId('classroom-lesson-panel')).toBeInTheDocument();
+    });
+
+    test('in the teacher screen, Escape closes the panel like ✕ (#3484)', () => {
+        const { getByTestId, queryByTestId } = render(
+            <IntlProvider locale="ja" messages={ja}>
+                <TeacherEscapeScope>
+                    <LessonSettingsField
+                        draft={createLessonDraft('kyou-kara-programmer')}
+                        saved={null}
+                        onChange={jest.fn()}
+                    />
+                </TeacherEscapeScope>
+            </IntlProvider>,
+        );
+        fireEvent.click(getByTestId('classroom-lesson-toggle'));
+        pressEscape(fireEvent);
+        expect(queryByTestId('classroom-lesson-panel')).toBeNull();
+        expect(getByTestId('classroom-lesson-toggle')).toHaveFocus();
     });
 });

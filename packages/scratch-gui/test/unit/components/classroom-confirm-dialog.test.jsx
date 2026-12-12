@@ -2,13 +2,14 @@
 /**
  * クラス管理の確認のダイアログ（#3000）: 画面を離れる・取り消せない・外のサイトへ出るときの形。
  * 上に問い、下に説明、右下に［キャンセル］と決める方。決める方にはじめからフォーカス。
- * Esc はクラス管理ごと隠す（#3220・use-escape-to-hide.test.jsx）。ダイアログ自身は Esc を扱わない。
+ * 先生のクラス管理では、Esc は［キャンセル］と同じ（#3484）。送っているあいだは Esc でも閉じない。
  */
 import '@testing-library/jest-dom';
 import { fireEvent, render } from '@testing-library/react';
 import React, { useState } from 'react';
 import { IntlProvider } from 'react-intl';
 import ClassroomConfirmDialog from '../../../src/components/classroom-modal/classroom-confirm-dialog.jsx';
+import TeacherEscapeScope, { pressEscape } from '../../helpers/teacher-escape-scope.jsx';
 
 const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
 
@@ -57,13 +58,55 @@ describe('ClassroomConfirmDialog (#3000)', () => {
         expect(buttons.indexOf(byTestId('dlg-cancel'))).toBeLessThan(buttons.indexOf(byTestId('dlg-confirm')));
     });
 
-    test('Cancel closes the dialog; Escape is left to class management (#3220)', () => {
+    test('Cancel closes the dialog; outside the teacher screen Escape is not handled here', () => {
         const { onCancel, onOuterKeyDown } = renderDialog();
         fireEvent.click(byTestId('dlg-cancel'));
         expect(onCancel).toHaveBeenCalledTimes(1);
         fireEvent.keyDown(byTestId('dlg-confirm'), { key: 'Escape' });
         expect(onCancel).toHaveBeenCalledTimes(1);
         expect(onOuterKeyDown).toHaveBeenCalledTimes(1);
+    });
+
+    test('in the teacher screen, Escape is Cancel and the focus goes back to the opener (#3484)', () => {
+        const Opener = ({ isLoading }) => {
+            const [open, setOpen] = useState(false);
+            return (
+                <IntlProvider locale="en">
+                    <TeacherEscapeScope>
+                        <button data-testid="opener" type="button" onClick={() => setOpen(true)}>
+                            {'Remove'}
+                        </button>
+                        {open ? (
+                            <ClassroomConfirmDialog
+                                cancelLabel="Cancel"
+                                cancelTestId="dlg-cancel"
+                                confirmLabel="Remove"
+                                confirmTestId="dlg-confirm"
+                                isLoading={isLoading}
+                                testId="dlg"
+                                title="Remove?"
+                                onCancel={() => setOpen(false)}
+                                onConfirm={() => {}}
+                            />
+                        ) : null}
+                    </TeacherEscapeScope>
+                </IntlProvider>
+            );
+        };
+        const { unmount } = render(<Opener isLoading={false} />);
+        byTestId('opener').focus();
+        fireEvent.click(byTestId('opener'));
+        pressEscape(fireEvent);
+        expect(byTestId('dlg')).toBeNull();
+        expect(byTestId('opener')).toHaveFocus();
+        unmount();
+
+        // While a request is in flight (both buttons wait), Escape does not close it.
+        render(<Opener isLoading />);
+        byTestId('opener').focus();
+        fireEvent.click(byTestId('opener'));
+        pressEscape(fireEvent);
+        expect(byTestId('dlg')).not.toBeNull();
     });
 
     test('after it closes, the focus goes back to the button that opened it', () => {
@@ -102,7 +145,7 @@ describe('ClassroomConfirmDialog (#3000)', () => {
         renderDialog({ isLoading: true });
         expect(byTestId('dlg-cancel')).toBeDisabled();
         expect(byTestId('dlg-confirm')).toBeDisabled();
-        // use-escape-to-hide.js does nothing on Escape while a dialog is busy (#3220).
+        // use-escape-to-close.js does nothing on Escape while a dialog is busy (#3484).
         expect(byTestId('dlg')).toHaveAttribute('aria-busy', 'true');
     });
 

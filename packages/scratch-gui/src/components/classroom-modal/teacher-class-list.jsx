@@ -32,6 +32,7 @@ import { classTabMessages } from './teacher-class-tabs.jsx';
 import { closeRowMessages } from './teacher-close-row.jsx';
 import TeacherReviewBand from './teacher-review-band.jsx';
 import { TeacherScreen, TeacherSubView } from './teacher-view-layout.jsx';
+import useEscapeLayer from './use-escape-layer.js';
 
 /** Default school year: before April it is still the previous year's term. */
 const currentSchoolYear = () => {
@@ -547,6 +548,8 @@ const CreateClassDialog = ({ error, errorTitle, isLoading, onCancel, onCreate })
     useEffect(() => {
         if (nameRef.current) nameRef.current.focus();
     }, []);
+    // Escape is［キャンセル］(#3484); the focus goes back to［クラスを作成］.
+    useEscapeLayer(true, onCancel);
 
     const handleNameChange = useCallback((e) => setName(e.target.value), []);
     const handleYearChange = useCallback((e) => setYear(e.target.value), []);
