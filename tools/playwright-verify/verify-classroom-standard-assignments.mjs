@@ -84,6 +84,7 @@ await page.route(/\/classrooms$/, (r) => {
         groupId: body.groupId,
         topic: body.topic || null,
         sortDate: body.sortDate,
+        lessonDateUndecided: body.lessonDateUndecided === true,
         meshGroupLimit: body.meshGroupLimit,
         standardSource: body.standardSource,
         status: 'active',
@@ -91,6 +92,35 @@ await page.route(/\/classrooms$/, (r) => {
         expiresAt: iso(now + 90 * DAY),
     };
     return r.fulfill({ json: created });
+});
+const patched = [];
+// The assignment screen (#3470): GET / PATCH of one assignment.
+await page.route(/\/classrooms\/s[0-9]+$/, (r) => {
+    const id = r.request().url().split('/').pop();
+    if (r.request().method() === 'PATCH') {
+        patched.push({ id, ...r.request().postDataJSON() });
+        return r.fulfill({ json: {} });
+    }
+    const i = Number(id.slice(1)) - 1;
+    const body = posted[i] || {};
+    return r.fulfill({
+        json: {
+            classroomId: id,
+            className: body.className,
+            assignmentName: body.assignmentName,
+            joinCode: `std${String(i + 1).padStart(3, '0')}`,
+            studentCount: 30,
+            groupId: body.groupId,
+            topic: body.topic || null,
+            sortDate: body.sortDate,
+            lessonDateUndecided: body.lessonDateUndecided === true,
+            standardSource: body.standardSource,
+            status: 'active',
+            createdAt: iso(now),
+            expiresAt: iso(now + 90 * DAY),
+            archivedAt: null,
+        },
+    });
 });
 await page.route(/\/classrooms\/[a-z0-9]+\/assignment$/, (r) => {
     if (r.request().method() === 'PUT') put.push(r.request().postDataJSON());
@@ -188,6 +218,7 @@ try {
         marks: Array.from(document.querySelectorAll('[data-testid^="classroom-board-standard-mark-"]')).map((e) => e.textContent),
         topic: Array.from(document.querySelectorAll('[data-testid^="classroom-board-section-standard-"]')).map((e) => e.textContent),
         rows: Array.from(document.querySelectorAll('[data-testid^="classroom-board-row-name-"]')).map((e) => e.textContent),
+        undecided: document.querySelectorAll('[data-testid^="classroom-board-row-date-undecided-"]').length,
     }));
     const teacherOnly = put.some((p) => /script|rubric/.test(JSON.stringify(p.pages)));
     record(
@@ -196,7 +227,10 @@ try {
             put.length === count &&
             posted.every((p) => p.topic && p.standardSource && p.sortDate) &&
             new Set(posted.map((p) => p.topic)).size === 1 &&
-            posted.every((p, i) => i === 0 || p.sortDate < posted[i - 1].sortDate) &&
+            // The lesson date is left undecided (#3470); the sort key goes up in the series order.
+            posted.every((p) => p.lessonDateUndecided === true) &&
+            posted.every((p, i) => i === 0 || p.sortDate > posted[i - 1].sortDate) &&
+            after.undecided === count &&
             !teacherOnly &&
             after.marks.length === count &&
             after.topic.length === 1,
@@ -204,6 +238,36 @@ try {
             `alert=${after.alert} marks=${after.marks.join(',')} topic marks=${after.topic.join(',')}`,
     );
     await shot('standard-created', '0268-board-standard-created.png');
+
+    // The assignment screen of the first session: ［今日にする］ decides the lesson date in one click (#3470).
+    await page.locator(tid('classroom-board-row-toggle-s1')).click();
+    await page.locator(tid('classroom-board-open-s1')).click();
+    await page.waitForSelector(tid('classroom-detail-lesson-date-undecided'), { timeout: 20000 });
+    await page.waitForTimeout(500);
+    const d = await page.evaluate(() => {
+        const btn = document.querySelector('[data-testid="classroom-detail-lesson-date-today"]');
+        const se = document.scrollingElement;
+        return {
+            line: document.querySelector('[data-testid="classroom-detail-lesson-date-undecided"]').textContent,
+            bottom: Math.round(btn.getBoundingClientRect().bottom),
+            pageOk: se.scrollHeight <= se.clientHeight,
+        };
+    });
+    record(
+        'assignment screen: the undecided lesson date and［今日にする］',
+        d.bottom <= VIEWPORT.height && d.pageOk,
+        `line=${d.line} today bottom=${d.bottom}/${VIEWPORT.height} page=${d.pageOk ? 'no scroll' : 'SCROLLS'}`,
+    );
+    await shot('detail-lesson-date-undecided', '0278-detail-lesson-date-undecided.png');
+    await page.locator(tid('classroom-detail-lesson-date-today')).click();
+    await page.waitForTimeout(500);
+    const p0 = patched[patched.length - 1] || {};
+    record(
+        '［今日にする］ saves today and clears undecided',
+        p0.id === 's1' && p0.lessonDateUndecided === false && typeof p0.sortDate === 'string' &&
+            !(await page.$(tid('classroom-detail-lesson-date-undecided'))),
+        JSON.stringify(p0),
+    );
 } finally {
     await browser.close();
 }
