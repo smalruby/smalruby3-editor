@@ -1615,6 +1615,9 @@ async function dispatchInScope(item, cfg, state, log) {
             AUTOPILOT_PROJECT: String(cfg.project),
             AUTOPILOT_REPO: cfg.repo,
             AUTOPILOT_BASE_BRANCH: baseBranch,
+            // PR ブランチのフェーズの対象 PR（#3491）。worker が本文の検索で引くと、🧱 infra の PR
+            // （本文は `Refs #N`）を見つけられず、`#N` に触れた別の PR を取り違える
+            AUTOPILOT_PR: pr ? String(pr) : '',
             // address-review はゲート（Review / DoD か Blocked か）で扱う範囲が違う
             AUTOPILOT_STATUS: item.status || '',
             // EPIC の流れ（#2385）: address-review は In Progress + Addressing Comments なら Must の自動の直し
