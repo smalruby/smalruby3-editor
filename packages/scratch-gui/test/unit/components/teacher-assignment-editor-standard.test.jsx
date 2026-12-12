@@ -112,6 +112,9 @@ describe('TeacherAssignmentEditor — a standard assignment (#3037)', () => {
     test('after "Replace" the focus moves to the text of page 1 (#3475)', async () => {
         const standard = standardOf({ onApplyNewVersion: jest.fn(() => Promise.resolve(true)) });
         renderEditor(standard);
+        // As a real click: the dialog gives the focus back to this button when it closes, and
+        // page 1's text still has to take it after that.
+        screen.getByTestId('classroom-standard-apply').focus();
         fireEvent.click(screen.getByTestId('classroom-standard-apply'));
         fireEvent.click(screen.getByTestId('classroom-standard-apply-ok'));
         await waitFor(() => expect(screen.getByTestId('classroom-assignment-page-text-0')).toHaveFocus());

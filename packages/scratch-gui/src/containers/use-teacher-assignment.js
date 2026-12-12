@@ -369,9 +369,9 @@ const useTeacherAssignment = ({
      * and the kept version become those of the new version in the editor. Nothing is saved:
      * the teacher reads it and saves with［課題を保存］. A version without a starter leaves
      * the editor's starter as it is (the teacher may have put it in).
+     * @returns {Promise<boolean>} true once the new version is in the editor (the editor then
+     *     moves the focus to page 1's text, #3475), false when nothing changed
      */
-    // Resolves true once the new version is in the editor (the editor then moves the focus to
-    // page 1's text, #3475), false when nothing changed.
     const handleApplyStandardVersion = useCallback(async () => {
         if (!standardNewerVersion) return false;
         const version = standardNewerVersion;
