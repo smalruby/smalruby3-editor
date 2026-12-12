@@ -7,7 +7,8 @@
  * With `standardLinks` (the student's panel and the teacher's student-view preview), a material
  * line of a standard assignment (「・ワークシート <URL>」 on page 1) is shown as a link
  * 「ワークシート（PDF）」 that opens in a new tab, without the URL text (#3426). Only URLs of the
- * place of the standard assignments become links (standardMaterialLink).
+ * place of the standard assignments become links (standardMaterialLink): the open editor's place,
+ * production or a branch preview (#3474).
  */
 import classNames from 'classnames';
 import PropTypes from 'prop-types';

@@ -11,9 +11,12 @@
  *   - `【…】` is a coloured label
  *   - a blank line breaks paragraphs
  * Everything else is literal text: no HTML, and no links except one case: with `linkBase` (the
- * place of the standard assignments), a list item 「・<kind> <URL>」 whose URL is a student file of a
- * standard assignment with a fixed version (`<linkBase><unit>/v<x.y.z>/<time>/student/<file>`) or the
- * students' entrance of its unit (`<linkBase><unit>/#<time>`) becomes a link piece (#3426, #3442).
+ * place of the standard assignments of the open editor), a list item 「・<kind> <URL>」 whose URL is a
+ * student file of a standard assignment with a fixed version (`<place><unit>/v<x.y.z>/<time>/student/<file>`)
+ * or the students' entrance of its unit (`<place><unit>/#<time>`) becomes a link piece (#3426, #3442).
+ * The place is `linkBase`, production (`https://smalruby.app/assignments/`) or a branch preview
+ * (`https://preview.smalruby.app/<slug>/assignments/`): an assignment made on production and opened on a
+ * preview (or the other way) still shows its materials as links (#3474).
  * Teacher files (`teacher/`) never become links: the student's screen shows `student/` only.
  * Other URLs (what teachers or shared posts wrote) stay text. The result is plain
  * data that a React component renders as elements (never as HTML), and it is
@@ -39,18 +42,37 @@ const MATERIAL_PATH_RE =
     /^[a-z0-9][a-z0-9-]*\/v\d+\.\d+\.\d+\/[a-z0-9][a-z0-9-]*\/student\/([A-Za-z0-9][A-Za-z0-9_-]*(?:\.([A-Za-z0-9]+))?)$/;
 // After linkBase: `<unit>/#<time>` (the students' entrance of the unit, with the time as today).
 const UNIT_ENTRY_RE = /^[a-z0-9][a-z0-9-]*\/#[a-z0-9][a-z0-9-]*$/;
+// The places of the standard assignments besides the open editor's own (#3474): production, and a branch
+// preview `https://preview.smalruby.app/<slug>/assignments/`. The slug has the form of
+// scripts/preview-slug.mjs (lowercase a-z / 0-9 / '-', no '-' at either end, at most 63 characters).
+const PRODUCTION_PLACE = 'https://smalruby.app/assignments/';
+const PREVIEW_PLACE_RE = /^https:\/\/preview\.smalruby\.app\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\/assignments\//;
+
+/**
+ * The part of a URL after the place of the standard assignments it points to.
+ * @param {string} url - the URL written on the page
+ * @param {string} linkBase - the place of the open editor (ends with `/`)
+ * @returns {?string} the rest after the place, or null when the URL is in no place of the standard assignments
+ */
+const restAfterPlace = (url, linkBase) => {
+    if (url.startsWith(linkBase)) return url.slice(linkBase.length);
+    if (url.startsWith(PRODUCTION_PLACE)) return url.slice(PRODUCTION_PLACE.length);
+    const preview = PREVIEW_PLACE_RE.exec(url);
+    return preview ? url.slice(preview[0].length) : null;
+};
 
 /**
  * A material of a standard assignment written on page 1 (`standardPageText`): 「<kind> <URL>」.
  * @param {string} itemText - the text of a list item (without 「・」)
- * @param {?string} linkBase - the place of the standard assignments (ends with `/`)
+ * @param {?string} linkBase - the place of the standard assignments of the open editor (ends with `/`).
+ *   Without it nothing is a link.
  * @returns {?{type: 'link', text: string, href: string, fileType: ?string}} the link piece, or null
  */
 export const standardMaterialLink = (itemText, linkBase) => {
     if (!linkBase) return null;
     const match = MATERIAL_ITEM_RE.exec(String(itemText || '').trim());
-    if (!match || !match[2].startsWith(linkBase)) return null;
-    const rest = match[2].slice(linkBase.length);
+    const rest = match ? restAfterPlace(match[2], linkBase) : null;
+    if (rest === null) return null;
     if (UNIT_ENTRY_RE.test(rest)) return { type: 'link', text: match[1], href: match[2], fileType: null };
     const file = MATERIAL_PATH_RE.exec(rest);
     if (!file) return null;
