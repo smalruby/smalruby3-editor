@@ -588,6 +588,12 @@ GitHub は base と競合している PR では `pull_request` の workflow を�
    競合した など）ときだけもう 1 回書く。コメントには目印 `<!-- autopilot-topic-sync-handoff pr=<N> cause=<ci|conflict> -->`
    （`topicSyncHandoffMarker`）を付け、再起動で追跡を失っても、Bot の目印があれば書き直さない（`hasTopicSyncHandoffComment`。
    EPIC のコメントを読むのは、メモリに印が無いときの 1 回だけ）。
+7. 競合で人間に渡した取り込む PR は、モニターの EPIC の行の「解消」ボタンでも解ける（`topicConflictButtonPlan`）。
+   PR を作り直さず、同じブランチ `<topic>-sync-develop` を origin のブランチに追いつかせて（人間が push していても断られない）から
+   topic と develop をそれぞれ merge し、競合を
+   `autopilot-resolve-conflict` の worker に解かせて push だけする。そのあとは 3. と同じく CI を待って daemon がマージする。
+   解けなければ追跡を人間に渡したまま残す。再起動で追跡を失っていても、取り込む PR が開いていれば（ボタンのときに 1 回だけ
+   読む）それを使う。取り込み中・CI 待ち・CI の失敗で人間に渡しているときは何もせず、何を待っているかをモニターに返す。
 
 read は、子を topic にマージしたときに読む `getEpicPrFacts`（もとからある 1 回）に相乗りし、追加は取り込み中の
 PR の数だけ（`getPrMergeFacts`）と、子のマージが起きない EPIC の見張りの 10 分ごとの一覧 1 回（見る EPIC が無ければ読まない）。取り込みの追跡は daemon のメモリ（`state.topicSyncs`）に持ち、再起動したら
@@ -2225,7 +2231,7 @@ HTTP API（curl からも操作可能。POST は上の合言葉のヘッダを�
 | `POST /scheduler` | body `{maxTotal, maxHeavy, ...}`（`null` で上書きを外す）。並列の上限を一時的に変える（再起動で消える）。`{overrides, limits}` を返す |
 | `POST /stop?issue=<n>` | その item の worker（herdr の workspace / tmux の session）を止めて force-stop。止めた Issue は Blocked + 🙋 になり、人間が再開するまで起動し直さない（#3500・「worker を止める」） |
 | `POST /inject?issue=<n>&phase=<p>` | 並行上限を超えて 1 フェーズを割り込み投入 |
-| `POST /resolve-conflict?issue=<n>` | PR の base とのコンフリクトを AI に解消させる（モニタの 🔀 解消）。Status と 🙋 は変えない。並行上限の外。実行中なら 409、OPEN の PR が無ければ 409。EPIC の topic → develop の PR は、PR に直接 push せず develop を topic に取り込む PR を作って解く（取り込み中・取り込む PR の CI 待ちなら始め直さない） |
+| `POST /resolve-conflict?issue=<n>` | PR の base とのコンフリクトを AI に解消させる（モニタの 🔀 解消）。Status と 🙋 は変えない。並行上限の外。実行中なら 409、OPEN の PR が無ければ 409。EPIC の topic → develop の PR は、PR に直接 push せず develop を topic に取り込む PR を作って解く（取り込み中・取り込む PR の CI 待ちなら始め直さず、応答の `message` で何を待っているかを返す。競合で人間に渡した取り込む PR は、PR を作り直さずにそのブランチの競合を解いて push する） |
 | `POST /current-status` | 「🧭 現在地を作る」。現在地の artifact を作り直す worker を 1 つ起動する（202）。走っている間は 409 |
 | `POST /shutdown` | daemon プロセスを安全停止 |
 
