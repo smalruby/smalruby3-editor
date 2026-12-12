@@ -166,9 +166,9 @@ try {
     await shot('standard');
 
     // Check a whole unit: the main button says［N 件を作成］.
-    const seriesId = 'jhs-tech-d2-chat';
+    const seriesId = 'chat';
     await page.locator(tid(`classroom-standard-series-check-${seriesId}`)).check();
-    await page.locator(tid('classroom-standard-item-jhs-tech-d2-chat-03-message')).click();
+    await page.locator(tid('classroom-standard-item-chat-message')).click();
     await page.waitForSelector(tid('classroom-standard-detail-goal'), { timeout: 20000 });
     await page.waitForTimeout(300);
     m = await measure();
