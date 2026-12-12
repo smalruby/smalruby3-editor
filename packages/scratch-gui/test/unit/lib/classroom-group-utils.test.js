@@ -113,6 +113,19 @@ describe('buildAssignmentSections', () => {
             expect(ids(sections[0])).toEqual(['s1', 's2', 's3']);
         });
 
+        test('without the catalog, units made before #3470 on the same day keep the order of the sessions', () => {
+            // Before #3470 the sortDate was stepped back from session 1 (the list was newest first).
+            const sections = buildAssignmentSections(
+                [
+                    std('s3', local(2026, 12, 12, 7)),
+                    std('s1', local(2026, 12, 12, 9)),
+                    std('s2', local(2026, 12, 12, 8)),
+                ],
+                ['単元'],
+            );
+            expect(ids(sections[0])).toEqual(['s1', 's2', 's3']);
+        });
+
         test('without the catalog, undecided ones go by the time they were made', () => {
             const sections = buildAssignmentSections(
                 [

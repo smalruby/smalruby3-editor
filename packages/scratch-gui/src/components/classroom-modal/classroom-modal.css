@@ -547,7 +547,6 @@ $teacher-screen-padding-top: $space-small;
     font-size: 0.85rem;
 }
 
-/* 保存期限 + 期限警告を1行に。狭い幅では末尾ヒントを省く container query。 */
 /* 授業日が未定の課題（#3470）: 「授業日 未定 ［今日にする］ 日付を選ぶ [日付]」の 1 行。 */
 .detail-lesson-date {
     display: flex;
@@ -557,6 +556,7 @@ $teacher-screen-padding-top: $space-small;
     margin: 0.25rem 0 0.5rem;
 }
 
+/* 保存期限 + 期限警告を1行に。狭い幅では末尾ヒントを省く container query。 */
 .expires-at-text {
     container-type: inline-size;
     display: flex;

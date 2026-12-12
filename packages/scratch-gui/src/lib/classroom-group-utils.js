@@ -7,6 +7,7 @@
  *       class-name string for classrooms not assigned to any group
  */
 import { isLessonDateUndecided, lessonDateKey } from './classroom-class-list-summary.js';
+import { isStandardTopicSection } from './classroom-standard-assignments.js';
 
 /**
  * Sort lessons within a section: assignment name, then newest first.
@@ -113,16 +114,16 @@ const buildAssignmentSections = (classrooms, topics, { numberOf = {} } = {}) => 
         const u = undecidedLast(a, b);
         if (u !== 0) return u;
         if (isLessonDateUndecided(a)) return byNumber(a, b) || keyOf(a).localeCompare(keyOf(b));
+        // Without the catalog, the same day falls back to newest first: units made before
+        // #3470 have their sortDate stepped back from session 1, so this keeps them in order.
         return (
             String(lessonDateKey(a) || '').localeCompare(String(lessonDateKey(b) || '')) ||
             byNumber(a, b) ||
-            keyOf(a).localeCompare(keyOf(b))
+            keyOf(b).localeCompare(keyOf(a))
         );
     };
-    const sorted = (topic, list) => {
-        const unit = !!topic && list.length > 0 && list.every((c) => !!c.standardSource);
-        return list.sort(unit ? sortUnit : sortDesc);
-    };
+    const sorted = (topic, list) =>
+        list.sort(isStandardTopicSection({ topic, classrooms: list }) ? sortUnit : sortDesc);
     const sections = [];
     const untopiced = sorted(
         null,
