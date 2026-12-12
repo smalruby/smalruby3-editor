@@ -20,6 +20,8 @@ const BlockType = require('../../extension-support/block-type');
 const { getActiveStuduinoSettings, PORT_NAMES } = require('./studuino-settings');
 const { PART_HANDLERS } = require('./studuino-mode-practice');
 const { DEFAULT_DC_MOTOR_SPEED } = require('./dc-motor-speed');
+const { recordingPartsBoard } = require('./studuino-parts-log');
+const StuduinoPartsDevice = require('./studuino-parts-device');
 
 /** 部品の内部の名前 → 表示の名前（formatMessage の id と英語の既定）。 */
 const PART_LABELS = {
@@ -311,6 +313,27 @@ const menuInfos = (formatMessage) => {
 };
 
 /**
+ * 部品の基板を、命令の記録（command-log.js）に残すように包む（#3063・studuino-parts-log.js）。
+ * 記録の `board` は、つないだ実機なら 'device'、練習用の基板なら 'practice'。
+ * @param {object} ext - 拡張機能（`recordCommand` と `runtime` を使う）
+ * @param {object} board - 部品の基板
+ * @param {string} opcode - 部品のブロックの opcode
+ * @param {object} [util] - ブロックの util（M 秒で動かすあいだかを見る）
+ * @returns {object} 包んだ基板（記録できなければ元の基板）
+ */
+const withCommandLog = (ext, board, opcode, util) => {
+    if (typeof ext.recordCommand !== 'function') return board;
+    const logBoard = board instanceof StuduinoPartsDevice ? 'device' : 'practice';
+    return recordingPartsBoard(board, {
+        hasPart: (port, part) => getActiveStuduinoSettings(ext.runtime).ports[port] === part,
+        record: (fact) => ext.recordCommand(fact, logBoard),
+        // M 秒で動かすブロックは、はじめのフレーム（予約を取り出す）のあとの角度を「途中」として扱う
+        onTheWay:
+            opcode === 'studuinoServoMoveReservedIn' && !!(util && util.stackFrame && util.stackFrame.studuinoMove),
+    });
+};
+
+/**
  * 拡張機能のクラスに足すメソッド（ブロックの実行と動的メニュー）。
  * @param {Function} getFormatMessage - いまの文言の関数を返す関数
  * @returns {object} メソッド（`this.runtime` を使う）
@@ -336,7 +359,7 @@ const makeMethods = (getFormatMessage) => {
             const handler = PART_HANDLERS[b.opcode];
             const board = this.studuinoPartsBoard;
             if (!handler || !board) return fallback;
-            const value = handler(board, args || {}, util);
+            const value = handler(withCommandLog(this, board, b.opcode, util), args || {}, util);
             return typeof value === 'undefined' ? fallback : value;
         };
     });

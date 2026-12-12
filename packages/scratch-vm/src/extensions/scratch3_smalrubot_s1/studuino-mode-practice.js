@@ -221,6 +221,15 @@ class StuduinoModePracticeBoard {
         return state ? state.pressed : false;
     }
 
+    /**
+     * @param {string} port - ポート名
+     * @returns {?number} いまの速さ（%）。DC モーターを割り当てていなければ null
+     */
+    dcMotorSpeedOf(port) {
+        const state = this.partAt(port, 'dc_motor');
+        return state ? state.speed : null;
+    }
+
     dcMotorSpeed(port, speed) {
         this.update(this.partAt(port, 'dc_motor'), { speed: clampRound(speed, DC_MOTOR_SPEED_RANGE) });
     }

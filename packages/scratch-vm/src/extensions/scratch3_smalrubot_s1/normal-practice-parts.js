@@ -44,6 +44,16 @@ class NormalPracticeParts {
         return getActiveStuduinoSettings(this.runtime).ports[port] === part;
     }
 
+    /**
+     * @param {string} port - ポート名
+     * @returns {?number} いまの速さ（%。通常の基板の左右の速さ）。DC モーターのポートでなければ null
+     */
+    dcMotorSpeedOf(port) {
+        const position = POSITION_BY_MOTOR_PORT[port];
+        if (!position || !this.hasPart(port, 'dc_motor')) return null;
+        return this.board.getMotorSpeed(position);
+    }
+
     dcMotorSpeed(port, speed) {
         const position = POSITION_BY_MOTOR_PORT[port];
         if (!position || !this.hasPart(port, 'dc_motor')) return;
