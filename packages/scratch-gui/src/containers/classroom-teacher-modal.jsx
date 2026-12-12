@@ -242,8 +242,8 @@ const ClassroomTeacherModal = ({ visible = true }) => {
     // Leaving the grading screen (logout, the notifications, the menu bar)
     // asks first when grades not exported or comments not returned would be
     // lost (#1923 C4). The question is shown on the grading screen itself.
-    // Hiding class management (Esc,「← エディタに戻る」) does not ask: the
-    // screen stays as it was (#3220).
+    // Hiding class management (「← エディタに戻る」) does not ask: the
+    // screen stays as it was (#3220). Escape does not hide it (#3484).
     const evaluation = teacher.evaluation;
     const onEvaluation = phase === 'teacher-evaluation' && !!evaluation;
     // The grading screen waiting behind the login screen after the login expired (#1990):
@@ -414,9 +414,9 @@ const ClassroomTeacherModal = ({ visible = true }) => {
 
     // Closing keeps this container mounted (#1990): nothing on the grading screen
     // is lost, so it does not ask. Reloading the tab still asks (above).
-    // Escape hides it the same way (#3220). The screen and its fields stay; what is
-    // open over it is closed (cancelled): the menus and dialogs of the screen go
-    // with its unmount, the ones kept here are closed here.
+    // 「← エディタに戻る」hides it the same way (#3220; Escape no longer hides it, #3484).
+    // The screen and its fields stay; what is open over it is closed (cancelled): the
+    // menus and dialogs of the screen go with its unmount, the ones kept here are closed here.
     const focusMemoryRef = useRef(null);
     // The class's tab, kept while the screen is hidden (#3232).
     const boardTabMemoryRef = useRef(null);

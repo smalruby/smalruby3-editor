@@ -54,6 +54,7 @@ import TeacherGradingShapes, { ShapeDots, ShapeTags, shapeMessages, shapedCells 
 import TeacherLegacyImport from './teacher-legacy-import.jsx';
 import TeacherOverallGrade from './teacher-overall-grade.jsx';
 import { TeacherScreen } from './teacher-view-layout.jsx';
+import useEscapeLayer from './use-escape-layer.js';
 import useRevealOnExpand from './use-reveal-on-expand.js';
 
 const evalMessages = defineMessages({
@@ -317,6 +318,13 @@ const ExportMenu = ({ disabled, onExportAuditCsv, onExportEvaluationCsv }) => {
     }, [disabled]);
 
     const handleToggle = useCallback(() => setOpen((prev) => !prev), []);
+    // Escape closes the list in the teacher's class management, the focus back on the toggle (#3484).
+    const handleClose = useCallback(() => setOpen(false), []);
+    const findToggle = useCallback(
+        () => (rootRef.current ? rootRef.current.querySelector('[aria-haspopup]') : null),
+        [],
+    );
+    useEscapeLayer(open, handleClose, { opener: findToggle });
     const handleEvaluation = useCallback(() => {
         setOpen(false);
         onExportEvaluationCsv();

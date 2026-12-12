@@ -36,6 +36,7 @@ import { closeRowMessages } from './teacher-close-row.jsx';
 import TeacherPasscodeImport from './teacher-passcode-import.jsx';
 import TeacherShareStep from './teacher-share-step.jsx';
 import { TeacherScreen, TeacherSubView } from './teacher-view-layout.jsx';
+import useEscapeLayer from './use-escape-layer.js';
 import useRevealOnExpand from './use-reveal-on-expand.js';
 
 /**
@@ -51,13 +52,17 @@ import useRevealOnExpand from './use-reveal-on-expand.js';
 const TopicHeading = ({ topic, isLoading, onRename, onRemove }) => {
     const [editing, setEditing] = useState(false);
     const [name, setName] = useState(topic || '');
+    // Escape drops the change; the field's blur that follows must not save it (#3484).
+    const cancelledRef = useRef(false);
 
     const handleStartEdit = useCallback(() => {
+        cancelledRef.current = false;
         setName(topic);
         setEditing(true);
     }, [topic]);
     const handleChange = useCallback((e) => setName(e.target.value), []);
     const handleCommit = useCallback(() => {
+        if (cancelledRef.current) return;
         setEditing(false);
         const trimmed = name.trim();
         if (trimmed && trimmed !== topic) {
@@ -67,19 +72,32 @@ const TopicHeading = ({ topic, isLoading, onRename, onRemove }) => {
     const handleKeyDown = useCallback(
         (e) => {
             // The Enter that commits an IME conversion must not end the inline edit.
-            // Escape hides the whole class management (#3220), the edit with it.
+            // Escape drops the change (#3484, use-escape-layer.js).
             if (isImeComposing(e)) return;
             if (e.key === 'Enter') handleCommit();
         },
         [handleCommit],
     );
+    const handleCancelEdit = useCallback(() => {
+        cancelledRef.current = true;
+        setEditing(false);
+        setName(topic || '');
+    }, [topic]);
+    // The focus goes back to the heading's ⋮ that started the edit: the field took
+    // its place, so the ⋮ drawn again is found in the heading.
+    const headingRef = useRef(null);
+    const findMenuButton = useCallback(
+        () => (headingRef.current ? headingRef.current.querySelector('[aria-haspopup]') : null),
+        [],
+    );
+    useEscapeLayer(editing, handleCancelEdit, { opener: findMenuButton });
     const handleRemove = useCallback(() => onRemove(topic), [onRemove, topic]);
     const key = topic || 'none';
 
     if (editing) {
         // R1: the field keeps a visible label while the name is being edited.
         return (
-            <div className={styles.boardSectionHeading}>
+            <div className={styles.boardSectionHeading} ref={headingRef}>
                 <label className={styles.boardRowMetaLabel} htmlFor={`classroom-topic-rename-input-${topic}`}>
                     <FormattedMessage
                         defaultMessage="Topic"
@@ -103,7 +121,7 @@ const TopicHeading = ({ topic, isLoading, onRename, onRemove }) => {
         );
     }
     return (
-        <div className={styles.boardSectionHeading}>
+        <div className={styles.boardSectionHeading} ref={headingRef}>
             <h3 className={styles.boardSectionTitle} data-testid={`classroom-board-section-title-${key}`}>
                 {topic || (
                     <FormattedMessage
@@ -173,7 +191,8 @@ const TopicAddDialog = ({ isLoading, onAdd, onCancel }) => {
     const intl = useIntl();
     const [name, setName] = useState('');
     const handleChange = useCallback((e) => setName(e.target.value), []);
-    // Escape hides the whole class management with this dialog (#3220).
+    // Escape is［キャンセル］(#3484).
+    useEscapeLayer(true, onCancel);
     const handleSubmit = useCallback(
         (e) => {
             e.preventDefault();

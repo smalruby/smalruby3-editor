@@ -9,6 +9,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, useIntl, FormattedMessage } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
+import { createEscapeLayers } from '../../lib/classroom-escape-layers.js';
 import {
     describeFocus,
     findFocusTarget,
@@ -27,6 +28,7 @@ import TeacherClassList from '../classroom-modal/teacher-class-list.jsx';
 import TeacherClassTabs from '../classroom-modal/teacher-class-tabs.jsx';
 import TeacherEvaluation from '../classroom-modal/teacher-evaluation.jsx';
 import TeacherPostAssignment from '../classroom-modal/teacher-post-assignment.jsx';
+import { EscapeLayersContext } from '../classroom-modal/use-escape-layer.js';
 import ClassroomTutorial from '../classroom-tutorial/classroom-tutorial.jsx';
 import Spinner from '../spinner/spinner.jsx';
 import styles from './classroom-teacher-modal.css';
@@ -38,7 +40,7 @@ import TeacherLogoutConfirm from './teacher-logout-confirm.jsx';
 import TeacherNotificationsList from './teacher-notifications-list.jsx';
 import TeacherNotifications from './teacher-notifications.jsx';
 import TeacherOpenWorkConfirm from './teacher-open-work-confirm.jsx';
-import useEscapeToHide from './use-escape-to-hide.js';
+import useEscapeToClose from './use-escape-to-close.js';
 
 const messagesBreadcrumbs = defineMessages({
     assignments: {
@@ -324,7 +326,7 @@ const ClassroomTeacherModal = ({
         }, 0);
     }, []);
 
-    // Escape anywhere hides class management (#3220). Hiding remembers where the focus
+    // Hiding class management (#3220) remembers where the focus
     // was; showing it again from the teacher menu's「クラス管理に戻る」puts the focus
     // back there, or on the screen (main) when that element is gone (a dialog that
     // closed with it). A jump from the menu (navPending) goes to another screen: it
@@ -359,7 +361,10 @@ const ClassroomTeacherModal = ({
         leaveFocus(rootRef.current, document.activeElement);
         onClose();
     }, [focusMemoryRef, onClose]);
-    useEscapeToHide(rootRef, handleHide);
+    // Escape closes only the innermost part open over the screen, and does not hide
+    // class management (#3484): the parts add themselves to this list while open.
+    const [escapeLayers] = useState(createEscapeLayers);
+    useEscapeToClose(rootRef, escapeLayers);
     useEffect(() => {
         if (!rootEl || !focusMemoryRef) return;
         const memory = focusMemoryRef.current;
@@ -731,45 +736,47 @@ const ClassroomTeacherModal = ({
             id="classroomTeacherModal"
             onRequestClose={handleHide}
         >
-            <div
-                className={styles.layout}
-                data-testid="classroom-teacher-modal"
-                ref={setRoot}
-                onClickCapture={handleNavClickCapture}
-            >
-                {/* 紫のヘッダー（#1956 Q2）:「← エディタに戻る｜クラス管理 › クラス名 › 課題名」。
+            <EscapeLayersContext.Provider value={escapeLayers}>
+                <div
+                    className={styles.layout}
+                    data-testid="classroom-teacher-modal"
+                    ref={setRoot}
+                    onClickCapture={handleNavClickCapture}
+                >
+                    {/* 紫のヘッダー（#1956 Q2）:「← エディタに戻る｜クラス管理 › クラス名 › 課題名」。
                     右は通知ベル → アバターメニュー（#1111 レビュー）。共有 Modal のヘッダーは
                     隠し、この画面のヘッダーを置く（upstream の Modal を変えないため）。 */}
-                <TeacherHeader slotRef={setCrumbSlot} onBackToEditor={handleHide}>
-                    {phase !== 'teacher-login' && notificationsCenter && (
-                        <TeacherNotifications
-                            isOpen={notificationsCenter.isOpen}
-                            notifications={notificationsCenter.notifications}
-                            unreadCount={notificationsCenter.unreadCount}
-                            onMarkAllRead={notificationsCenter.handleMarkAllRead}
-                            onOpenLink={notificationsCenter.handleOpenLink}
-                            onShowAll={notificationsCenter.handleShowAll}
-                            onToggle={notificationsCenter.handleToggleNotifications}
+                    <TeacherHeader slotRef={setCrumbSlot} onBackToEditor={handleHide}>
+                        {phase !== 'teacher-login' && notificationsCenter && (
+                            <TeacherNotifications
+                                isOpen={notificationsCenter.isOpen}
+                                notifications={notificationsCenter.notifications}
+                                unreadCount={notificationsCenter.unreadCount}
+                                onMarkAllRead={notificationsCenter.handleMarkAllRead}
+                                onOpenLink={notificationsCenter.handleOpenLink}
+                                onShowAll={notificationsCenter.handleShowAll}
+                                onToggle={notificationsCenter.handleToggleNotifications}
+                            />
+                        )}
+                        {phase !== 'teacher-login' && (
+                            <TeacherAvatarMenu email={teacherEmail} onLogout={onTeacherLogout} />
+                        )}
+                    </TeacherHeader>
+                    {logoutConfirm && <TeacherLogoutConfirm onCancel={onCancelLogout} onConfirm={onConfirmLogout} />}
+                    {openWorkConfirm && !logoutConfirm && (
+                        <TeacherOpenWorkConfirm
+                            kind={openWorkConfirm}
+                            onCancel={onCancelOpenWork}
+                            onConfirm={onConfirmOpenWork}
                         />
                     )}
-                    {phase !== 'teacher-login' && (
-                        <TeacherAvatarMenu email={teacherEmail} onLogout={onTeacherLogout} />
-                    )}
-                </TeacherHeader>
-                {logoutConfirm && <TeacherLogoutConfirm onCancel={onCancelLogout} onConfirm={onConfirmLogout} />}
-                {openWorkConfirm && !logoutConfirm && (
-                    <TeacherOpenWorkConfirm
-                        kind={openWorkConfirm}
-                        onCancel={onCancelOpenWork}
-                        onConfirm={onConfirmOpenWork}
-                    />
-                )}
-                <BreadcrumbSlotContext.Provider value={crumbSlot}>
-                    <main className={styles.main} ref={mainRef} tabIndex={-1}>
-                        {renderMain()}
-                    </main>
-                </BreadcrumbSlotContext.Provider>
-            </div>
+                    <BreadcrumbSlotContext.Provider value={crumbSlot}>
+                        <main className={styles.main} ref={mainRef} tabIndex={-1}>
+                            {renderMain()}
+                        </main>
+                    </BreadcrumbSlotContext.Provider>
+                </div>
+            </EscapeLayersContext.Provider>
         </Modal>
     );
 };
