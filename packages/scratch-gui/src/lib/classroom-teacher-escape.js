@@ -1,10 +1,12 @@
 /**
- * Escape in the teacher's class management (#3220).
+ * Escape in the teacher's class management (#3484).
  *
- * Escape anywhere in class management hides it and shows the editor (the same
- * as「← エディタに戻る」). Menus, confirmations and small dialogs close with it.
- * The teacher menu's「クラス管理に戻る」shows the hidden screen again and puts
- * the focus back where it was (the screen itself when that element is gone).
+ * Escape closes only the innermost part open over the screen (a menu, a
+ * confirmation, a small dialog: classroom-escape-layers.js). With nothing open
+ * it does nothing: class management is left only with「← エディタに戻る」or
+ * ［作品を開く］. Hiding (#3220) still remembers where the focus was, and the
+ * teacher menu's「クラス管理に戻る」shows the hidden screen again and puts the
+ * focus back there (the screen itself when that element is gone).
  */
 import isImeComposing from './ime-composing.js';
 
@@ -18,14 +20,16 @@ const BUSY_DIALOG_SELECTOR = '[role="dialog"][aria-busy="true"]';
  * What an Escape keydown does in the teacher's class management.
  * @param {KeyboardEvent} event - the keydown
  * @param {?Element} root - the class management screen
+ * @param {?{top: Function}} layers - what is open over it (classroom-escape-layers.js)
  * @returns {string} 'ignore' (not Escape), 'compose' (ends an IME conversion only),
- *   'blocked' (a dialog that cannot close now), or 'hide'
+ *   'blocked' (a dialog that cannot close now), 'close' (closes the innermost
+ *   open part), or 'none' (nothing is open: class management stays)
  */
-const escapeAction = (event, root) => {
+const escapeAction = (event, root, layers) => {
     if (!event || event.key !== 'Escape') return 'ignore';
     if (isImeComposing(event)) return 'compose';
     if (root && root.querySelector(BUSY_DIALOG_SELECTOR)) return 'blocked';
-    return 'hide';
+    return layers && layers.top() ? 'close' : 'none';
 };
 
 /**

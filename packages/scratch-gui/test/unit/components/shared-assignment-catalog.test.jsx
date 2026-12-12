@@ -412,7 +412,7 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         expect(byTestId('shared-report-form')).not.toBeInTheDocument();
     });
 
-    test('Escape in the report dialog is left to class management, which hides with it (#3220)', () => {
+    test('Escape in the report dialog is left to class management (the teacher screen closes it as Cancel, #3484)', () => {
         const onModalKeyDown = jest.fn();
         render(
             // eslint-disable-next-line jsx-a11y/no-static-element-interactions
@@ -618,7 +618,7 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         expect(mine.handleSetSharedStatus).not.toHaveBeenCalled();
     });
 
-    test('Escape in the withdraw dialog is left to class management, which hides with it (#3220)', () => {
+    test('Escape in the withdraw dialog is left to class management (the teacher screen closes it as Cancel, #3484)', () => {
         const mine = sharedState({ sharedDetail: detail({ isMine: true }) });
         const onModalKeyDown = jest.fn();
         render(

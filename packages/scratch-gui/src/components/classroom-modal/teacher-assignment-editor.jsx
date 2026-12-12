@@ -27,6 +27,7 @@ import LessonScoringField, { lessonScoringMessages } from './lesson-scoring-fiel
 import LessonSettingsField from './lesson-settings-field.jsx';
 import MeshGroupLimitField, { meshGroupLimitMessages } from './mesh-group-limit-field.jsx';
 import PanelCloseButton from './panel-close-button.jsx';
+import useEscapeLayer from './use-escape-layer.js';
 
 const messages = defineMessages({
     peerViewNone: {
@@ -310,7 +311,7 @@ const TeacherAssignmentEditor = ({
         if (advancedToggleRef.current) advancedToggleRef.current.focus();
     }, []);
     // The open panel floats over the pages, so a click elsewhere closes it.
-    // Escape hides the whole class management with it (#3220).
+    // Escape closes it the same as ✕ (#3484).
     useEffect(() => {
         if (!showAdvanced) return () => {};
         const handleDown = (e) => {
@@ -319,6 +320,7 @@ const TeacherAssignmentEditor = ({
         document.addEventListener('mousedown', handleDown);
         return () => document.removeEventListener('mousedown', handleDown);
     }, [showAdvanced]);
+    useEscapeLayer(showAdvanced, handleCloseAdvanced);
     const hasAdvanced = Boolean(onChangePeerView || onChangeMeshGroupLimit);
     // With many settings it is easy to lose track of which values are still
     // unsaved, so a value that differs from the saved one is coloured (in the

@@ -7,7 +7,7 @@
  *
  * It is drawn over the whole page (portal) while the assignment detail stays mounted
  * underneath, so the detail's 30-second refresh keeps changing the seats here too.
- * ［閉じる］goes back; Escape hides the whole class management (#3220). The stream's
+ * ［閉じる］goes back; Escape does the same (#3484). The stream's
  * ［⛶ 全画面で映す］opens the same screen.
  */
 import classNames from 'classnames';
@@ -26,6 +26,7 @@ import SeatColorLegend, {
     SEAT_COLOR_MARKS,
     memberSeatColorKind,
 } from './seat-color-legend.jsx';
+import useEscapeLayer from './use-escape-layer.js';
 
 export const projectionMessages = defineMessages({
     open: {
@@ -112,8 +113,8 @@ const projectionSeats = ({ studentCount, memberMap, lessonTiles, lessonStatus = 
 
 const TeacherProjectionView = ({ classroom, group, lessonStatus, lessonTiles, members, submitsWork, onClose }) => {
     const intl = useIntl();
-    // Esc hides the whole class management, as everywhere else in it (#3220);
-    // the［閉じる］button goes back to the assignment.
+    // Esc is［閉じる］(#3484): back to the assignment, the focus on the button that opened it.
+    useEscapeLayer(true, onClose);
 
     const memberMap = React.useMemo(() => {
         const map = {};

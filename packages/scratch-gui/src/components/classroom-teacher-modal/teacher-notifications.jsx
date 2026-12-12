@@ -10,6 +10,7 @@ import PropTypes from 'prop-types';
 import React, { useCallback, useRef, useState } from 'react';
 import { defineMessages, useIntl, FormattedMessage } from 'react-intl';
 import useDismissMenu from '../classroom-modal/use-dismiss-menu.js';
+import useEscapeLayer from '../classroom-modal/use-escape-layer.js';
 import styles from './classroom-teacher-modal.css';
 
 const PANEL_PREVIEW_COUNT = 5;
@@ -93,7 +94,7 @@ const PanelMenu = ({ unreadCount, onMarkAllRead, onShowAll }) => {
     const ref = useRef(null);
     const buttonRef = useRef(null);
 
-    // 外側クリックで閉じる。Esc はクラス管理ごと隠す（#3220）。
+    // 外側クリックで閉じる。Esc でも閉じ、フォーカスを ⋮ へ戻す（#3484・use-dismiss-menu.js）。
     useDismissMenu(open, setOpen, ref);
 
     const toggle = useCallback(() => setOpen((o) => !o), []);
@@ -177,6 +178,9 @@ const TeacherNotifications = ({
 }) => {
     const intl = useIntl();
     const preview = notifications.slice(0, PANEL_PREVIEW_COUNT);
+    // Esc はパネルを閉じ、フォーカスをベルへ戻す（#3484）。⋮ のメニューが開いていれば、先にそちらを閉じる。
+    const bellRef = useRef(null);
+    useEscapeLayer(isOpen, onToggle, { opener: bellRef });
 
     return (
         <React.Fragment>
@@ -184,6 +188,7 @@ const TeacherNotifications = ({
                 aria-label={intl.formatMessage(messages.buttonLabel)}
                 className={styles.titleBarNotifications}
                 data-testid="classroom-notifications-button"
+                ref={bellRef}
                 type="button"
                 onClick={onToggle}
             >
