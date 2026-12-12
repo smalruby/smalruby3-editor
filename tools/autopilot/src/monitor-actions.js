@@ -2,7 +2,8 @@
 /**
  * monitor-actions.js — モニターの操作（POST）の失敗の記録と、時間のかかる操作を後ろで続ける仕組み（#2873・EPIC #2861）。
  *
- * - 失敗した POST（状態 400 以上）を、いつ・どの Issue・何の操作・エラーの要旨で残す。人間はあとから
+ * - 失敗した POST（状態 400 以上）を、いつ・どの Issue・何の操作・エラーの要旨と、送られた body の形（値なし）・
+ *   User-Agent の頭・`?async=1` の有無（#3551）で残す。人間はあとから
  *   `GET /board` の `actions.failures` で見られる。文は {@link sanitizeForSurface} を通して秘密を伏せる。
  * - 時間のかかる操作（答える・任せる・EPIC のマージなど）は、`?async=1` を付けて呼ばれたら 202 を先に返し、
  *   処理は後ろで続ける。済んだかどうかは `actions.jobs` に載る（ブラウザは `GET /board` を読むだけ。
@@ -24,7 +25,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { sanitizeForSurface } = require('./phases');
+const { sanitizeForSurface, failureRequestInfo, REQUEST_SHAPE_MAX_CHARS, REQUEST_UA_MAX_CHARS } = require('./phases');
 const { logLinesNear, failureEndpoint } = require('./monitor-failures');
 
 /** 残す失敗の件数（新しいものから） */
@@ -142,7 +143,7 @@ const REQUEST_PEEK_MAX_BYTES = 64 * 1024;
  * 要求の本文を横から写す（どの Issue の操作かを失敗の記録に残すため）。各口は本文を同じ tick のうちに
  * `req.on('data')` で読み始めるので、ここで先に聞いても同じ chunk が両方に届き、口の読み取りは変わらない。
  * @param {object} req http.IncomingMessage
- * @returns {Function} () => 写した本文（上限を超えたら ''）
+ * @returns {Function} () => 写した本文（上限を超えたら ''）。`.bytes()` で受け取ったバイト数を返す（#3551）
  */
 function peekRequestBody(req) {
     const chunks = [];
@@ -153,7 +154,10 @@ function peekRequestBody(req) {
             if (size <= REQUEST_PEEK_MAX_BYTES) chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(String(c)));
         });
     }
-    return () => (size > REQUEST_PEEK_MAX_BYTES ? '' : Buffer.concat(chunks).toString('utf8'));
+    const read = () => (size > REQUEST_PEEK_MAX_BYTES ? '' : Buffer.concat(chunks).toString('utf8'));
+    // 写さなかった本文（上限を超えた・応答が読む前に返った）を「空」と取りちがえないため（#3551）
+    read.bytes = () => size;
+    return read;
 }
 
 /**
@@ -206,11 +210,27 @@ function actionLogLine({ action, issue = null, status, error = '', notNow = fals
 }
 
 /**
- * 失敗の 1 件。文は秘密を伏せて切る。`logLines` は daemon のログの該当の行（daemon-log.js が伏せたもの。依頼文に使う・#2875）。
- * @param {object} p { id, atMs, action, issue, status, error, jobId, logLines }
- * @returns {{id:string, at:string, action:string, issue:number|null, status:number, error:string, jobId:(string|null), logLines:Array}}
+ * 失敗の記録の `request`（送られた body の形・User-Agent の頭・`?async=1` の有無・#3551）を読む形にそろえる。
+ * 形の合わないもの・無いもの（#3551 より前の記録）は null。読み直すときも秘密を伏せ直す。
+ * @param {*} r
+ * @returns {{shape:string, userAgent:string, async:boolean}|null}
  */
-function failureEntry({ id = null, atMs, action, issue = null, status, error, jobId = null, logLines = [] }) {
+function normalizeRequestInfo(r) {
+    if (!r || typeof r !== 'object' || typeof r.shape !== 'string') return null;
+    return {
+        shape: sanitizeForSurface(r.shape, REQUEST_SHAPE_MAX_CHARS * 2),
+        userAgent: sanitizeForSurface(String(r.userAgent || ''), REQUEST_UA_MAX_CHARS * 2),
+        async: r.async === true,
+    };
+}
+
+/**
+ * 失敗の 1 件。文は秘密を伏せて切る。`logLines` は daemon のログの該当の行（daemon-log.js が伏せたもの。依頼文に使う・#2875）。
+ * `request` は送られた要求の手がかり（body の形・User-Agent の頭・`?async=1`。値は残さない・#3551）。
+ * @param {object} p { id, atMs, action, issue, status, error, jobId, logLines, request }
+ * @returns {{id:string, at:string, action:string, issue:number|null, status:number, error:string, jobId:(string|null), logLines:Array, request:(object|null)}}
+ */
+function failureEntry({ id = null, atMs, action, issue = null, status, error, jobId = null, logLines = [], request = null }) {
     return {
         id: id === null ? 'f' + Number(atMs).toString(36) : String(id),
         at: new Date(atMs).toISOString(),
@@ -220,6 +240,7 @@ function failureEntry({ id = null, atMs, action, issue = null, status, error, jo
         error: surfaceErrorText(error),
         jobId,
         logLines: (Array.isArray(logLines) ? logLines : []).filter((l) => l && typeof l === 'object').map((l) => ({ at: String(l.at), text: sanitizeForSurface(String(l.text || ''), 600) })),
+        request: normalizeRequestInfo(request),
     };
 }
 
@@ -322,7 +343,7 @@ function createActionLog({ now = () => Date.now(), failureLimit = ACTION_FAILURE
         return id;
     }
 
-    function finishJob(id, { status, body = '', issue = null }) {
+    function finishJob(id, { status, body = '', issue = null, request = null }) {
         const job = jobs.find((j) => j.id === id);
         if (!job || job.status !== 'running') return;
         const failed = !(Number(status) < 400);
@@ -337,7 +358,7 @@ function createActionLog({ now = () => Date.now(), failureLimit = ACTION_FAILURE
             job.error = surfaceErrorText(errorTextFromBody(body));
             noteRefusal({ action: job.action, issue: job.issue, status: job.code, error: errorTextFromBody(body) });
         } else if (failed) {
-            const e = recordFailure({ action: job.action, issue: job.issue, status: job.code, error: errorTextFromBody(body), jobId: id });
+            const e = recordFailure({ action: job.action, issue: job.issue, status: job.code, error: errorTextFromBody(body), jobId: id, request });
             job.error = e.error;
         }
         // 走っているものは全部、済んだものは新しい順に上限まで
@@ -351,7 +372,10 @@ function createActionLog({ now = () => Date.now(), failureLimit = ACTION_FAILURE
     }
 
     function snapshot() {
-        return { failures: failures.map((f) => ({ ...f, logLines: f.logLines.map((l) => ({ ...l })) })), jobs: jobs.map((j) => ({ ...j })) };
+        return {
+            failures: failures.map((f) => ({ ...f, logLines: f.logLines.map((l) => ({ ...l })), request: f.request ? { ...f.request } : null })),
+            jobs: jobs.map((j) => ({ ...j })),
+        };
     }
 
     return { recordFailure, noteRefusal, dismissFailure, clearFailures, startJob, finishJob, isRunning, snapshot };
@@ -420,6 +444,13 @@ function trackHttpAction(req, res, url, actionLog, route) {
     if (!actionLog || req.method !== 'POST') return route(req, res, url);
     const action = actionNameFor(url.pathname);
     const requestBody = peekRequestBody(req);
+    // 失敗したときだけ使う、要求の手がかり（body の形・User-Agent の頭・?async=1。値は残さない・#3551）
+    const requestInfo = () => failureRequestInfo({
+        body: requestBody(),
+        bodyBytes: Math.max(requestBody.bytes(), Number(req.headers && req.headers['content-length']) || 0),
+        userAgent: req.headers && req.headers['user-agent'],
+        async: url.searchParams.get('async') === '1',
+    });
     if (wantsBackground(req.method, url)) {
         const busyIssue = issueOf(url, '');
         if (busyIssue !== null && actionLog.isRunning && actionLog.isRunning(action, busyIssue)) {
@@ -430,7 +461,9 @@ function trackHttpAction(req, res, url, actionLog, route) {
             return undefined;
         }
         const jobId = actionLog.startJob({ action, issue: issueOf(url, '') });
-        const fake = captureResponse(({ status, body }) => actionLog.finishJob(jobId, { status, body, issue: issueOf(url, body, requestBody()) }));
+        const fake = captureResponse(({ status, body }) => actionLog.finishJob(jobId, {
+            status, body, issue: issueOf(url, body, requestBody()), request: Number(status) < 400 ? null : requestInfo(),
+        }));
         res.writeHead(202, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ accepted: true, jobId, action }));
         try {
@@ -444,7 +477,7 @@ function trackHttpAction(req, res, url, actionLog, route) {
     tapResponse(res, ({ status, body }) => {
         if (status < 400) return;
         const p = { action, issue: issueOf(url, body, requestBody()), status, error: errorTextFromBody(body) };
-        if (!isNotNowRefusal(status, body)) actionLog.recordFailure(p);
+        if (!isNotNowRefusal(status, body)) actionLog.recordFailure({ ...p, request: requestInfo() });
         else if (actionLog.noteRefusal) actionLog.noteRefusal(p);
     });
     return route(req, res, url);
@@ -453,5 +486,5 @@ function trackHttpAction(req, res, url, actionLog, route) {
 module.exports = {
     ACTION_FAILURE_LIMIT, ACTION_JOB_LIMIT, ACTION_ERROR_MAX_CHARS, BACKGROUND_ACTION_PATHS, REQUEST_PEEK_MAX_BYTES, JOB_RESULT_KEYS,
     NOT_NOW_STATUSES, isNotNowRefusal, actionLogLine, actionNameFor, pickJobResult, wantsBackground, errorTextFromBody, surfaceErrorText, issueFromJson, issueOf, peekRequestBody, failureEntry, pushCapped,
-    restoreFailures, createActionLog, captureResponse, tapResponse, trackHttpAction,
+    restoreFailures, createActionLog, captureResponse, tapResponse, trackHttpAction, normalizeRequestInfo,
 };

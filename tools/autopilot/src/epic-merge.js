@@ -550,6 +550,8 @@ async function runTopicSync(t, cfg, state, log, deps = {}) {
         const resolve = async (branch, f) => {
             const r = await deps.runConflictResolver({
                 issue: t.epic, cwd, baseBranch: branch, baseRef: f.baseRef, files: f.files, pr: null, cfg, log,
+                // 人間が POST /stop で止めたら、restart せずに merge を中断して返る（#3506）
+                shouldStop: () => state.conflictStops instanceof Set && state.conflictStops.has(t.epic),
             });
             if (r.ok && r.summary) summaries.push(r.summary);
             return r;
@@ -588,6 +590,8 @@ async function runTopicSync(t, cfg, state, log, deps = {}) {
     } catch (e) {
         return await fail(e.message || String(e));
     } finally {
+        // resolve-conflict の止めた印は、取り込みの終わりで必ず捨てる（#3506）
+        if (state.conflictStops instanceof Set) state.conflictStops.delete(t.epic);
         if (state.running) state.running.delete(t.epic);
         if (deps.stopLeftovers) deps.stopLeftovers();
     }

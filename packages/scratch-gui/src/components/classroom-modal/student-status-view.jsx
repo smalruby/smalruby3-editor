@@ -181,7 +181,7 @@ const Separator = () => (
  */
 const InfoLine = ({ classroomState, showSubmission, isLoading, onRefreshStudentStatus }) => {
     const intl = useIntl();
-    const className = formatStudentClassName(classroomState.className, classroomState.classYear);
+    const className = formatStudentClassName(classroomState.className, classroomState.classYear, intl);
     return (
         <div className={partStyles.welcomeInfo} data-testid="classroom-status-info">
             <span className={partStyles.welcomeInfoText} data-testid="classroom-status-class-name" title={className}>

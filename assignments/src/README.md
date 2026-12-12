@@ -98,3 +98,15 @@ python3 assignments/src/first-step/publish.py assignments 1.0.1
 - 置き方は 3 つのスクリプトが [`publish_unit.py`](publish_unit.py) を共有しています。使えない名前（`v` で始まり数字が続く名前・`student`・`teacher`・`index`・`src`・`es`・`jhs`・`hs`）を渡すと止まります。
 - `--replace-unreleased`: その版がまだ develop に無い（PR がマージされていない）ときだけ置き直します。
 - 置いたら `packages/scratch-gui/test/unit/standard-assignments.test.js` を流します。
+
+### 単元・時間の名前を変える
+
+1. 公開のスクリプトの `UNIT`・`TIMES` の名前を変え、`assignments/index.json` の `moved` に古い名前と新しい名前を足します
+   （単元は `{"kind": "unit", "from": "<古い単元>", "to": "<新しい単元>"}`、時間は `{"kind": "time", "from": "<古い id>", "to": "<新しい id>"}`）。
+2. 古い名前の版より新しい版で公開します（単元の名前を変えても、版の番号は古い名前の版の続きにします。
+   時間をほかの単元へ移すときは、移す先の単元を、移す元の単元の古い版より新しい版で公開します）。公開のスクリプトは、古い名前の置き場にある版のフォルダ（`assignments/<古い単元>/v<版>/<古い時間>/`）を、
+   新しい名前の置き場の同じ版（`assignments/<新しい単元>/v<版>/<新しい時間>/`）へ写します（`carry_moved_versions`）。
+   写しの `assignment.json` は `id`・`unit`・`name` だけが新しい名前になり、ほかは古い版のままです。
+   クラス管理は課題に残した id を `moved` でたどって、新しい名前の置き場の残した版を読むので、この写しが無いと 404 になります。
+   写す版が公開する版と同じか新しいとき、写す先に別の中身の時間がある（版の番号がぶつかる）ときは、何も置かずに止まります。
+3. 古い名前の置き場は変えず、消しません（前から配った URL をそのまま開けるように）。

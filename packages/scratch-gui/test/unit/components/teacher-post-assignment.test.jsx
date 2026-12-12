@@ -29,7 +29,7 @@ describe('TeacherPostAssignment', () => {
     test('shows the class label in the class-detail format (name + year), no "Target:" prefix', () => {
         renderPost();
         const phase = byTestId('classroom-phase-teacher-post-assignment');
-        expect(phase.textContent).toContain('技術 2026年度');
+        expect(phase.textContent).toContain('技術 2026 school year');
         expect(phase.textContent).not.toContain('Target:');
     });
 
