@@ -64,6 +64,14 @@
 - ホストの Claude は、ホスト用の clone で起動する。指示書は共有の `notes/host-handoff/` から読む（読むだけ）。
   `RESULT.md` も同じ場所に書く。
 
+### ホスト用の clone でテストを流す
+
+- ホスト用の clone で関係するテストや lint を流すときは、**`bin/host-test`** を使う（`gui`・`vm`・`lint`・`build`）。
+  作業ツリーを写した別の volume で流し、ホスト用の clone をコンテナにマウントしない。共有の checkout とコンテナの中では止まる。
+- ホスト用の clone では `bin/dx`・`bin/setup-worktree`・`docker compose run` を使わない。どれもコンテナと同じ node_modules の
+  volume を使い、作業ツリーを書けるコンテナで動かすので、ホストへ抜ける道になる。
+- 使い方と守っていることの正は `.devcontainer/README.md` の「ホストでテストを流す（`bin/host-test`）」。
+
 ## なぜ
 
 - admin のトークンや AWS の管理者の権限は、コンテナに置かない（autopilot の worker が読めるため・脅威の洗い出しの T6・T12）。

@@ -11,42 +11,47 @@ import React from 'react';
 import { FormattedMessage } from 'react-intl';
 import ClassroomButton from '../classroom-modal/classroom-button.jsx';
 import modalStyles from '../classroom-modal/classroom-modal.css';
+import useEscapeLayer from '../classroom-modal/use-escape-layer.js';
 import styles from './classroom-teacher-modal.css';
 
-const TeacherLogoutConfirm = ({ onCancel, onConfirm }) => (
-    <div
-        className={classNames(modalStyles.confirmNote, styles.logoutConfirm)}
-        data-testid="classroom-teacher-logout-confirm-box"
-    >
-        <p
-            className={styles.logoutConfirmMessage}
-            data-testid="classroom-teacher-logout-confirm-message"
-            role="alert"
+const TeacherLogoutConfirm = ({ onCancel, onConfirm }) => {
+    // Esc は［キャンセル］と同じ（#3484）。
+    useEscapeLayer(true, onCancel);
+    return (
+        <div
+            className={classNames(modalStyles.confirmNote, styles.logoutConfirm)}
+            data-testid="classroom-teacher-logout-confirm-box"
         >
-            <FormattedMessage
-                defaultMessage="The comments you have not returned will be lost. Log out?"
-                description="Class management: question before logging out over comments typed on the members tab (#1990)"
-                id="gui.classroom.teacherLogoutConfirm.message"
-            />
-        </p>
-        <div className={modalStyles.buttonRow}>
-            <ClassroomButton autoFocus dataTestId="classroom-teacher-logout-cancel" onClick={onCancel}>
+            <p
+                className={styles.logoutConfirmMessage}
+                data-testid="classroom-teacher-logout-confirm-message"
+                role="alert"
+            >
                 <FormattedMessage
-                    defaultMessage="Stay"
-                    description="Class management: closes the logout question and keeps the comments (#1990)"
-                    id="gui.classroom.teacherLogoutConfirm.stay"
+                    defaultMessage="The comments you have not returned will be lost. Log out?"
+                    description="Class management: question before logging out over comments typed on the members tab (#1990)"
+                    id="gui.classroom.teacherLogoutConfirm.message"
                 />
-            </ClassroomButton>
-            <ClassroomButton dataTestId="classroom-teacher-logout-confirm" variant="danger" onClick={onConfirm}>
-                <FormattedMessage
-                    defaultMessage="Log out"
-                    description="Class management: logs out and drops the comments not returned (#1990)"
-                    id="gui.classroom.teacherLogoutConfirm.logout"
-                />
-            </ClassroomButton>
+            </p>
+            <div className={modalStyles.buttonRow}>
+                <ClassroomButton autoFocus dataTestId="classroom-teacher-logout-cancel" onClick={onCancel}>
+                    <FormattedMessage
+                        defaultMessage="Stay"
+                        description="Class management: closes the logout question and keeps the comments (#1990)"
+                        id="gui.classroom.teacherLogoutConfirm.stay"
+                    />
+                </ClassroomButton>
+                <ClassroomButton dataTestId="classroom-teacher-logout-confirm" variant="danger" onClick={onConfirm}>
+                    <FormattedMessage
+                        defaultMessage="Log out"
+                        description="Class management: logs out and drops the comments not returned (#1990)"
+                        id="gui.classroom.teacherLogoutConfirm.logout"
+                    />
+                </ClassroomButton>
+            </div>
         </div>
-    </div>
-);
+    );
+};
 
 TeacherLogoutConfirm.propTypes = {
     onCancel: PropTypes.func.isRequired,

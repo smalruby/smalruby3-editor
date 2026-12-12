@@ -266,7 +266,7 @@ jobs:
       matrix:
         # The jest --shard total below is strategy.job-total, which equals the shard count only
         # while `shard` is the only matrix axis. Adding another axis would skip tests silently.
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     env:
       NODE_OPTIONS: --max-old-space-size=4000
     steps:
@@ -312,6 +312,9 @@ jobs:
         id: integration-tests
         env:
           JEST_JUNIT_OUTPUT_DIR: packages/scratch-gui/test-results
+          # No colors: see the scratch-gui unit tests (a code frame of the scratch-vm dist takes
+          # about a second with colors).
+          FORCE_COLOR: '0'
         run: >-
           npm run test:integration --workspace=packages/scratch-gui -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
           --reporters=default --reporters=github-actions --reporters=jest-junit
@@ -325,6 +328,14 @@ jobs:
         with:
           name: test-output-integration-gui-shard-${{ matrix.shard }}
           path: packages/scratch-gui/test-results/*
+      # The start and end time of each test file, to balance the shards.
+      - name: Store scratch-gui Integration Test Results
+        if: always() && steps.integration-tests.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jest-results-integration-gui-shard-${{ matrix.shard }}
+          path: packages/scratch-gui/jest-results.json
+          retention-days: 14
 
   # The test jobs above are skipped on develop, so nothing would save the dist cache there. A cache
   # saved by a PR is only visible to that PR, so warm it on develop for every PR to restore.
@@ -373,6 +384,20 @@ jobs:
           EOF
       - name: Install Dependencies
         uses: ./.github/actions/install-dependencies
+      # scratch-svg-renderer / scratch-render / scratch-vm: restored from the dist cache when none of
+      # their inputs changed (the key hashes NODE_ENV and the values scratch-vm bakes in, so it is
+      # not the cache of the test jobs or of the preview). Their typedoc (playground/) is not built:
+      # nothing deploys it.
+      - name: Build dependency packages
+        env:
+          NODE_ENV: production
+          MESH_GRAPHQL_ENDPOINT: ${{ secrets.MESH_GRAPHQL_ENDPOINT }}
+          MESH_API_KEY: ${{ secrets.MESH_API_KEY }}
+          MESH_AWS_REGION: ${{ secrets.MESH_AWS_REGION }}
+          MESH_DATA_UPDATE_INTERVAL_MS: ${{ vars.MESH_DATA_UPDATE_INTERVAL_MS }}
+          MESH_EVENT_BATCH_INTERVAL_MS: ${{ vars.MESH_EVENT_BATCH_INTERVAL_MS }}
+          SCRATCH_API_PROXY_ENDPOINT: ${{ vars.SCRATCH_API_PROXY_ENDPOINT }}
+        uses: ./.github/actions/build-dependency-packages
       - name: Run Build
         env:
           NODE_ENV: production
@@ -399,7 +424,12 @@ jobs:
           # Settings > Secrets and variables > Actions > Variables.
           ADMIN_API_ENDPOINT: ${{ vars.ADMIN_API_ENDPOINT }}
           ADMIN_GOOGLE_CLIENT_ID: ${{ vars.ADMIN_GOOGLE_CLIENT_ID }}
-        run: npm run build
+        # `npm run build` of the other workspaces, in the order of package.json (the dependency
+        # packages above are left out).
+        run: >-
+          npm run build $(node -p "require('./package.json').workspaces
+          .filter(w => !['packages/scratch-svg-renderer', 'packages/scratch-render', 'packages/scratch-vm'].includes(w))
+          .map(w => '--workspace=' + w).join(' ')")
       - name: Generate version.json
         run: |
           echo '{"commitId":"${{ github.sha }}"}' > packages/scratch-gui/build/version.json
@@ -457,6 +487,10 @@ jobs:
           BUCKET: ${{ vars.SITE_BUCKET_NAME }}
         run: |
           set -euo pipefail
+          # The build has many small files (static/, chunks/), so the upload waits on requests
+          # more than on bandwidth: send more at once than the default 10. Every file is still uploaded,
+          # which keeps LastModified fresh for prune-old-assets.mjs.
+          aws configure set default.s3.max_concurrent_requests 50
           # prune <src dir> <key prefix> <prune-old-assets options...>
           # Remove what the new build no longer has, but keep the files of older builds whose
           # names change with each build (hash / Monaco version) for 14 days, since tabs opened
@@ -650,6 +684,25 @@ jobs:
       - name: Install Dependencies
         if: steps.check.outputs.enabled == 'true'
         uses: ./.github/actions/install-dependencies
+      # The preview serves packages/scratch-gui/build only, so it builds less than `npm run build`
+      # (the production check of the whole build stays in build-and-deploy):
+      # - scratch-svg-renderer / scratch-render / scratch-vm come from the dist cache. The cache key
+      #   hashes NODE_ENV and the values scratch-vm bakes in (the stg MESH_* here), so this cache is
+      #   separate from the build:dev one of the test jobs. develop runs this job too and saves it.
+      # - scratch-gui builds the app (build:dev) only: not the library (build:dist-html, unused
+      #   here) and not the typedoc of the dependencies. postbuild.mjs runs in the next step.
+      # - admin / task-herder / scratch-media-lib-scripts are not part of the gui build.
+      - name: Build dependency packages with the stg values
+        if: steps.check.outputs.enabled == 'true'
+        env:
+          NODE_ENV: production
+          MESH_GRAPHQL_ENDPOINT: ${{ secrets.MESH_GRAPHQL_ENDPOINT }}
+          MESH_API_KEY: ${{ secrets.MESH_API_KEY }}
+          MESH_AWS_REGION: ${{ secrets.MESH_AWS_REGION }}
+          MESH_DATA_UPDATE_INTERVAL_MS: ${{ vars.MESH_DATA_UPDATE_INTERVAL_MS }}
+          MESH_EVENT_BATCH_INTERVAL_MS: ${{ vars.MESH_EVENT_BATCH_INTERVAL_MS }}
+          SCRATCH_API_PROXY_ENDPOINT: ${{ vars.SCRATCH_API_PROXY_ENDPOINT }}
+        uses: ./.github/actions/build-dependency-packages
       - name: Build with the stg values
         if: steps.check.outputs.enabled == 'true'
         env:
@@ -673,7 +726,7 @@ jobs:
           GTM_ID: ''
           GTM_ENV_AUTH: ''
           COMMIT_SHA: ${{ github.sha }}
-        run: npm run build
+        run: npm run clean --workspace=packages/scratch-gui && npm run build:dev --workspace=packages/scratch-gui
       # The build uses relative paths, and postbuild.mjs makes the fetch-worker paths absolute
       # for the subdirectory.
       - name: Fix the worker paths for /<slug>/
@@ -689,14 +742,15 @@ jobs:
           role-to-assume: ${{ vars.PREVIEW_DEPLOY_ROLE_ARN }}
           aws-region: ap-northeast-1
       # Same as production (#2198, #2199): build/gui.js.br / .gz for the CloudFront Function
-      # (#2200). After postbuild.mjs, which edits gui.js.
+      # (#2200). After postbuild.mjs, which edits gui.js. brotli quality 9 instead of 11: about 3 s
+      # instead of 30 s, and about 10 % larger, which is fine for a preview.
       - name: Pre-compress the gui JS (brotli / gzip)
         if: steps.check.outputs.enabled == 'true'
         run: |
           set -euo pipefail
           node --test scripts/precompress-assets.test.mjs scripts/cache-policy.test.mjs \
             scripts/prune-old-assets.test.mjs
-          node scripts/precompress-assets.mjs packages/scratch-gui/build
+          node scripts/precompress-assets.mjs --brotli-quality 9 packages/scratch-gui/build
       - name: Upload to s3://<bucket>/<slug>/
         if: steps.check.outputs.enabled == 'true'
         env:
@@ -704,6 +758,10 @@ jobs:
           SLUG: ${{ steps.slug.outputs.slug }}
         run: |
           set -euo pipefail
+          # The build has many small files (static/, chunks/), so the upload waits on requests
+          # more than on bandwidth: send more at once than the default 10. Every file is still uploaded,
+          # which keeps LastModified fresh for prune-old-assets.mjs.
+          aws configure set default.s3.max_concurrent_requests 50
           build=packages/scratch-gui/build
           dest="s3://${BUCKET}/${SLUG}/"
           # Split the build by cache lifetime with the same rules as production

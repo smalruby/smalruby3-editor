@@ -193,7 +193,12 @@ Issue 本文の**行頭**に書くディレクティブで挙動を制御でき�
 | `autopilot-weight: heavy\|light` | 作業の重さを明示する（上の「並列の計画と優先度」）。中身からの推測より優先する |
 | `autopilot-assignee: <login>`（`@login` も可） | 複数 assignee の Issue でオーナー（駆動する担当）を明示指定する（#938）。指定 login が Assignees に含まれていなければ無視して従来どおり辞書順先頭。指定した担当の daemon（`--assignee <login>`）だけが駆動し、他の担当の daemon は駆動しない。共同担当（非オーナー）は自分の monitor で Issue を観察できる（下記「俯瞰ボード」参照） |
 
-本文は 10 分の TTL でキャッシュする。ネット断などで本文を取得できなかったときは
+本文は 10 分の TTL でキャッシュする。ただし worker は本文を書きかえうる（triage が `autopilot-after:` を足す・
+decompose / release-check が sub-issue を作る）ので、**worker が終わったら（どのフェーズでも）その Issue と、
+結果の `createdSubIssues` のキャッシュを捨て**、次の tick で本文を取り直す（`forgetDirectives`）。
+捨てたときに取得の途中だった本文は、書きかえる前のものかもしれないので、キャッシュに戻さない。
+人間やセッションが本文を書きかえたとき（すでにある子の本文を手で直すなど）は、これまでどおり最大 10 分で反映される。
+ネット断などで本文を取得できなかったときは
 「ディレクティブが無い」とはみなさない（fail-closed）: 前回取得した値があればそれを使い、
 一度も取得できていない Issue はその tick では dispatch しない（次 tick で取り直す）。
 `autopilot-after` 待ちの Issue が動き出したり、`autopilot-base` 指定の Issue が既定 base で
@@ -678,7 +683,13 @@ daemon とのつなぎ・HTTP は `src/release-check-http.js`、段のプロン�
    - **人間が GitHub でマージしたら**、EPIC を終わらせる: ボードを更新したあと、Release Check の EPIC ごとに
      topic（子の `autopilot-base:` のキャッシュ）→ develop の merged な PR を 1 回探し、あれば `finishEpicMerge` で
      EPIC を Status=Close・AI Status 空にし、🙋 を外して Issue を閉じる（`applyReleaseMergedEpics` / `selectMergedReleaseEpics`）。
-     覚えた PR（全部 OK の材料・下の「EPIC を閉じる」の材料）があればその PR の状態を見る（1 件につき 1 回の read）。
+     覚えた PR があればその PR の状態を見る（1 件につき 1 回の read）。覚えた PR の出どころは次の 3 つ:
+     - 全部 OK の材料（release-check の worker の結果。確認ページを使ったときだけある）
+     - 下の「EPIC を閉じる」の材料
+     - daemon が作った・直した topic → develop の PR（`applyEpicTopicPrs` が知らせた番号を EPIC ごとに
+       `~/.config/autopilot/epic-topic-prs.json` に覚える。EPIC を閉じたら忘れる）。子が全部閉じると子がボードから外れて
+       topic の名前を数えられなくなるので、確認ページを使わずに人間が PR をマージしたときは、これで気づく。
+       topic の名前を数えられるときは名前から探す（人間が PR を作り直してマージしても見落とさない）ので、これは使わない
    - `finishEpicMerge` は Issue を閉じてから Project を Close にする。閉じられなかったときは Project を動かさず、
      次のボードの更新で取り直す（閉じたあとに Project だけ失敗したら closed-reconcile がそろえる）。
    - **予備の口「EPIC を閉じる」**: topic → develop の PR は merged なのに、Release Check でない EPIC が開いたまま
@@ -1992,7 +2003,7 @@ Web モニタは daemon が立てる HTTP サーバ（既定 `:8787`）で操作
 ホストには本番のデータ・admin の権限・`cdk deploy` の資格があり、公開リポジトリの文を読んで動く
 autopilot をそこに置かない（決まりの正は `.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
 `autopilot daemon`・各フェーズの実行・`tools/autopilot/bin/autopilot-supervise`・起動スクリプト
-（`tmp/autopilot_up.sh`）は、`/.dockerenv` も `DEVPOD=true` も `REMOTE_CONTAINERS=true` も無ければ
+（`tmp/autopilot_up.sh`）は、`/.dockerenv` も `DEVPOD_COMPOSE_PROJECT_NAME`（devpod が compose の形で入れる）も `REMOTE_CONTAINERS=true` も無ければ
 理由を出して止まる（判定は `phases.js` の `containerGuard`。`autopilot container-check` で確かめられる）。
 環境変数などで外す口は作らない。
 
