@@ -507,3 +507,65 @@ test('trackHttpAction: 後ろで走っている同じ操作の二度押しの断
     });
     assert.deepStrictEqual(written, ['action refused (not now): POST /delegate #4 409 #4 は処理中です']);
 });
+
+const { requestBodyShape, failureRequestInfo } = require('../src/phases');
+
+test('requestBodyShape: キーの名前と値の型だけを残し、値は残さない（#3551）', () => {
+    const raw = JSON.stringify({ issue: 3465, proceed: true, answers: [{ id: 'q1', key: 'secret-value' }] });
+    const s = requestBodyShape(raw);
+    assert.strictEqual(s, '{issue:number, proceed:boolean, answers:[{id:string, key:string}]}');
+    assert.ok(!s.includes('3465') && !s.includes('secret-value'));
+    assert.strictEqual(requestBodyShape(''), '(empty)');
+    assert.strictEqual(requestBodyShape('not json'), '(not json, 8 bytes)');
+    assert.strictEqual(requestBodyShape('null'), 'null');
+    assert.strictEqual(requestBodyShape('[]'), '[]');
+    // 配列の要素の形がちがえば | で並べる（同じ形は 1 つにまとめる）
+    assert.strictEqual(requestBodyShape(JSON.stringify({ a: [{ q: 'x' }, { q: 'y' }, { id: 'z' }, 1] })), '{a:[{q:string}|{id:string}|number]}');
+    // 深すぎる・長すぎるものは切る
+    const deep = { a: { b: { c: { d: { e: { f: 1 } } } } } };
+    assert.ok(requestBodyShape(JSON.stringify(deep)).includes('…'));
+    const wide = {};
+    for (let i = 0; i < 100; i++) wide['k' + i] = i;
+    assert.ok(requestBodyShape(JSON.stringify(wide)).length <= 300);
+    // キーの名前に秘密が入っていても伏せる
+    assert.ok(!requestBodyShape(JSON.stringify({ ['ghp_' + 'a'.repeat(30)]: 1 })).includes('ghp_' + 'a'.repeat(30)));
+});
+
+test('failureRequestInfo: 形・User-Agent の頭・?async=1 の有無（#3551）', () => {
+    const info = failureRequestInfo({ body: '{"issue":1}', userAgent: 'curl/8.5.0', async: true });
+    assert.deepStrictEqual(info, { shape: '{issue:number}', userAgent: 'curl/8.5.0', async: true });
+    const long = failureRequestInfo({ body: '', userAgent: 'Mozilla/5.0 ' + 'x'.repeat(200), async: false });
+    assert.ok(long.userAgent.length <= 61, long.userAgent);
+    assert.strictEqual(long.async, false);
+    assert.strictEqual(failureRequestInfo({ body: '{}' }).userAgent, '');
+});
+
+test('trackHttpAction: 失敗の記録に送られた body の形（値なし）を残す（#3551）', async () => {
+    const log = createActionLog({ now: () => 0 });
+    const route = (req, res) => {
+        let raw = '';
+        req.on('data', (c) => { raw += c; });
+        req.on('end', () => sendJson(res, 400, { error: 'answers[0].q (string) required' }));
+    };
+    const body = JSON.stringify({ issue: 3465, proceed: true, answers: [{ id: 'q1', key: 'a' }] });
+    await withServer(route, log, async (base) => {
+        await fetch(`${base}/answer`, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'curl/8.5.0' }, body });
+        const r = await fetch(`${base}/answer?async=1`, { method: 'POST', headers: { 'user-agent': 'monitor-test' }, body });
+        assert.strictEqual(r.status, 202);
+        await new Promise((res) => setTimeout(res, 20));
+    });
+    const f = log.snapshot().failures;
+    assert.strictEqual(f.length, 2);
+    const shape = '{issue:number, proceed:boolean, answers:[{id:string, key:string}]}';
+    assert.deepStrictEqual(f[1].request, { shape, userAgent: 'curl/8.5.0', async: false });
+    assert.deepStrictEqual(f[0].request, { shape, userAgent: 'monitor-test', async: true });
+    assert.strictEqual(f[0].issue, 3465);
+});
+
+test('restoreFailures / failureEntry: request を読み直し、無いものは null（#3551）', () => {
+    const e = failureEntry({ atMs: 0, action: 'answer', status: 400, error: 'x', request: { shape: '{a:string}', userAgent: 'ua', async: true } });
+    assert.deepStrictEqual(e.request, { shape: '{a:string}', userAgent: 'ua', async: true });
+    const back = restoreFailures([JSON.parse(JSON.stringify(e)), { ...JSON.parse(JSON.stringify(e)), id: 'old', request: undefined }]);
+    assert.deepStrictEqual(back[0].request, e.request);
+    assert.strictEqual(back[1].request, null);
+});
