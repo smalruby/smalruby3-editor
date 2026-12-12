@@ -2011,7 +2011,12 @@ function epicRow(r, now) {
     eta: g.eta ? (g.eta.at <= now ? 'いま確認できます' : clockHm(g.eta.at) + ' ごろ') : null,
     status: e ? e.status : null,
   };
-  const pi = e ? prioInfo(e) : (g.priority ? { priority: g.priority, tip: '優先度 ' + g.priority } : null);
+  // 帯はまとまりを並べた優先度（g.priority）と同じ値にする。EPIC の行が既定の値なら、まとまりの値を使う（#3550）
+  const ePi = e ? prioInfo(e) : null;
+  const gm = /^\s*(P[0-3])\b/i.exec(g.priority || '');
+  const gp = gm ? gm[1].toUpperCase() : null;
+  const pi = ePi && ePi.source !== 'default' ? ePi
+    : (gp ? { priority: gp, tip: '優先度 ' + gp } : ePi);
   const title = g.solo ? '<span>EPIC に属さない' + (g.priority ? ' · ' + esc(g.priority) : '') + '</span>'
     : tipTitle('span', 'b:e:' + g.key, { issue: g.epic, title: g.title, status: [e && e.status, pi && pi.tip].filter(Boolean).join(' · ') }, shortTitle(g.title));
   const links = g.solo ? '' : boardLinks(Object.assign({ issue: g.epic, url: g.url }, e || {}));
