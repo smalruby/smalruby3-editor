@@ -683,3 +683,19 @@ test('ciStateFromRollup / failedCheckNames: 流し直して通った古い失敗
     const rerunning = [rollup[0], { ...rollup[1], status: 'IN_PROGRESS', conclusion: null, completedAt: null }];
     assert.equal(ef.ciStateFromRollup(rerunning), 'pending');
 });
+
+test('latestChecks: gh のゼロの時刻は「無い」とみなし、待ち行列にいる流し直しをいちばん新しいとする (#2712)', () => {
+    const ZERO = '0001-01-01T00:00:00Z';
+    const oldFail = run('integration-test-gui (2)', 'FAILURE', '2026-11-24T00:00:00Z');
+    // 流し直しが待ち行列にいる（gh は startedAt / completedAt をゼロの時刻で返す）
+    const queued = { ...run('integration-test-gui (2)', '', ZERO), status: 'QUEUED', completedAt: ZERO };
+    assert.deepEqual(ef.latestChecks([oldFail, queued]), [queued]);
+    assert.equal(ef.ciStateFromRollup([oldFail, queued]), 'pending');
+    assert.deepEqual(ef.failedCheckNames([oldFail, queued]), []);
+    // 走っている最中（completedAt だけゼロ）は startedAt で比べる
+    const running = { ...run('integration-test-gui (2)', '', '2026-11-24T01:00:00Z'), status: 'IN_PROGRESS', completedAt: ZERO };
+    assert.deepEqual(ef.latestChecks([running, oldFail]), [running]);
+    // 終わっていて時刻がゼロのものは、時刻のあるものに負ける
+    const doneZero = { ...run('integration-test-gui (2)', 'SUCCESS', ZERO) };
+    assert.deepEqual(ef.latestChecks([doneZero, oldFail]), [oldFail]);
+});

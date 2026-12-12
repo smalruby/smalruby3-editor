@@ -418,12 +418,21 @@ function isFailedCheck(c) {
     return String(c.status || '').toUpperCase() === 'COMPLETED' && CI_FAILURE_STATES.has(String(c.conclusion || '').toUpperCase());
 }
 
-/** check の時刻（ms）。startedAt → completedAt の順に見て、無ければ null（#2712） */
+/**
+ * check の時刻（ms）。startedAt → completedAt → createdAt（GraphQL の StatusContext）の順に見る（#2712）。
+ * gh は時刻の無いものを Go のゼロの時刻（`0001-01-01T00:00:00Z`）で返すので、1970 年より前は「無い」とみなす。
+ * 時刻の項目（startedAt）はあるが値が無い・ゼロで、まだ終わっていない CheckRun（待ち行列にいる流し直し）は、
+ * いちばん新しいとみなして Infinity を返す。それ以外で時刻が無ければ null（時刻を取っていない入力は従来どおり）。
+ * @param {object} c
+ * @returns {number|null}
+ */
 function checkTimeMs(c) {
     for (const v of [c.startedAt, c.completedAt, c.createdAt]) {
         const t = Date.parse(v || '');
-        if (Number.isFinite(t)) return t;
+        if (Number.isFinite(t) && t > 0) return t;
     }
+    if (!isStatusContext(c) && Object.prototype.hasOwnProperty.call(c, 'startedAt')
+        && String(c.status || '').toUpperCase() !== 'COMPLETED') return Infinity;
     return null;
 }
 
@@ -432,6 +441,7 @@ function checkTimeMs(c) {
  * 流し直しや PR の開き直しで、同じ head に同じ check の run が 2 つ付くことがあり、
  * `gh pr view --json statusCheckRollup` は両方を返す。古い失敗を数えると、通っても「CI が落ちている」になる。
  * - CheckRun は workflow 名 + check 名、StatusContext は context 名でまとめ、時刻がいちばん新しいものだけを残す
+ * - まだ始まっていない run（時刻が無い・ゼロの時刻）は、いちばん新しいとみなす（流し直しを待つ。{@link checkTimeMs}）
  * - まとまりの中に時刻のあるものが無ければ決めずに全部残す（従来どおり、落ちたものがあれば failure）
  * - 並びは元の順（残したものの位置）を保つ
  * @param {Array<object>} rollup

@@ -586,3 +586,15 @@ test('getEpicPrFacts: CheckRun の workflow 名と時刻を gh pr view と同じ
     assert.equal(rollup[1].workflowName, '');
     assert.deepEqual(rollup[2], { __typename: 'StatusContext', context: 'x', state: 'SUCCESS', createdAt: '2026-11-24T00:00:00Z' });
 });
+
+test('previewStatus: 同じ check の古い run を外して判定する (#2712)', () => {
+    const at = (c, t) => ({ ...c, workflowName: 'CI/CD', startedAt: t, completedAt: t });
+    const okOld = at(ok('preview-deploy'), '2026-11-24T00:00:00Z');
+    const skipNew = at({ ...ok('preview-deploy'), conclusion: 'SKIPPED' }, '2026-11-24T01:00:00Z');
+    // 新しい run が skip なら、古い成功があってもプレビューは作られていない
+    assert.equal(ep.previewStatus({ mergeable: 'MERGEABLE', statusCheckRollup: [okOld, skipNew] }, { httpStatus: 200 }).state, 'missing');
+    // 古い失敗のあとに通っていれば ready
+    const failOld = at({ ...ok('preview-deploy'), conclusion: 'FAILURE' }, '2026-11-24T00:00:00Z');
+    const okNew = at(ok('preview-deploy'), '2026-11-24T01:00:00Z');
+    assert.equal(ep.previewStatus({ mergeable: 'MERGEABLE', statusCheckRollup: [failOld, okNew] }, { httpStatus: 200 }).state, 'ready');
+});

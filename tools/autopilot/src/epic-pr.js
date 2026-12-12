@@ -14,7 +14,7 @@
 
 const crypto = require('crypto');
 const { AUTOPILOT_BRANCH_PREFIX, TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, isAutopilotBot } = require('./phases');
-const { ciStateFromRollup } = require('./epic-flow');
+const { ciStateFromRollup, latestChecks } = require('./epic-flow');
 
 /** daemon が作った topic → develop の PR の本文の目印（前方一致で探す） */
 const EPIC_PR_MARKER = '<!-- autopilot-epic-pr ';
@@ -309,7 +309,8 @@ function previewStatus(pr, opts = {}) {
     if (!pr) return { ready: false, state: 'no-pr' };
     const http = Number.isInteger(opts.httpStatus) ? opts.httpStatus : null;
     if (pr.mergeable === 'CONFLICTING') return { ready: false, state: 'conflict' };
-    const checks = Array.isArray(pr.statusCheckRollup) ? pr.statusCheckRollup.filter(Boolean) : [];
+    // 同じ check の古い run は外す（SKIPPED の判定も新しい run だけで見る・#2712）
+    const checks = latestChecks(pr.statusCheckRollup);
     if (!checks.length) return { ready: false, state: 'no-ci' };
     const preview = checks.filter((c) => PREVIEW_CHECK_RE.test(String(c.name || c.context || '')));
     if (preview.length) {
