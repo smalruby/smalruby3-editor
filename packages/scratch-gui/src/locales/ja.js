@@ -2730,25 +2730,25 @@ export default {
         '{kind, select, message {メッセージ {name} を受け取るスクリプトがありません。} costume {コスチューム {name} はありません。} backdrop {背景 {name} はありません。} sound {音 {name} はありません。} other {スプライト {name} はありません。}}{result, select, none {何もせずに続けます。} other {{value} として続けます。}}',
     'gui.dnclRuntimeWarning.aString': '文字列',
     'gui.rubyRuntimeWarning.indexOutOfRange':
-        '{expression}: 添字 {index} は範囲の外です。{kind, select, string {{name} は {length} 文字なので、} other {{name} は要素が {length} 個なので、}}{empty, select, yes {使える添字はありません。} other {添字は {first} から {last} までです。}}{operation, select, read {{kind, select, string {空の文字} other {空の値}}として続けます。} other {何もせずに続けます。}}',
+        '{expression}: 添字 {index} は範囲の外です。{kind, select, string {{name} は {length} 文字なので、} other {{name} は要素が {length} 個なので、}}{empty, select, yes {使える添字はありません。} other {添字は {first} から {last} までです。}}{stopped, select, yes {ここで止めました。} other {{operation, select, read {{kind, select, string {空の文字} other {空の値}}として続けます。} other {何もせずに続けます。}}}}',
     'gui.rubyRuntimeWarning.indexNotInteger':
-        '{expression}: 添字 {index} は{reason, select, notNumber {数ではありません。0 として読み、} other {整数ではありません。小数点より下を切り捨てて、}}添字 {used} として続けます。',
+        '{expression}: 添字 {index} は{stopped, select, yes {{reason, select, notNumber {数ではありません。} other {整数ではありません。}}ここで止めました。} other {{reason, select, notNumber {数ではありません。0 として読み、} other {整数ではありません。小数点より下を切り捨てて、}}添字 {used} として続けます。}}',
     'gui.rubyRuntimeWarning.listLimit':
-        '{expression}: 配列の要素は {limit} 個までです。{name} はもう {length} 個なので、{result, select, add {追加せずに続けます。} item {挿入せずに続けます。} other {挿入して、最後の要素を消して続けます。}}',
+        '{expression}: 配列の要素は {limit} 個までです。{name} はもう {length} 個なので、{stopped, select, yes {ここで止めました。} other {{result, select, add {追加せずに続けます。} item {挿入せずに続けます。} other {挿入して、最後の要素を消して続けます。}}}}',
     'gui.rubyRuntimeWarning.divisionByZero':
-        '{expression}: {operation, select, mod {0 で割った余りは求められません。} other {0 で割ることはできません。}}結果を {result} として続けます。',
+        '{expression}: {operation, select, mod {0 で割った余りは求められません。} other {0 で割ることはできません。}}{stopped, select, yes {ここで止めました。} other {結果を {result} として続けます。}}',
     'gui.rubyRuntimeWarning.textInCalculation':
-        '{expression}: {count, select, two {{first} と {second} は} other {{first} は}}数ではありません。0 として計算して続けます。',
+        '{expression}: {count, select, two {{first} と {second} は} other {{first} は}}数ではありません。{stopped, select, yes {ここで止めました。} other {0 として計算して続けます。}}',
     'gui.rubyRuntimeWarning.textToInteger':
-        '{expression}: {source, select, input {入力された {value} は整数として読めません。} other {{value} は数ではありません。}}0 として続けます。',
+        '{expression}: {source, select, input {入力された {value} は整数として読めません。} other {{value} は数ではありません。}}{stopped, select, yes {ここで止めました。} other {0 として続けます。}}',
     'gui.rubyRuntimeWarning.sqrtOfNegative':
-        '{expression}: 負の数 {value} の平方根は求められません。{result} として続けます。',
+        '{expression}: 負の数 {value} の平方根は求められません。{stopped, select, yes {ここで止めました。} other {{result} として続けます。}}',
     'gui.rubyRuntimeWarning.randomBelowOne':
-        '{expression}: スモウルビーでは rand(n) の n は 1 以上にします。n が {n} なので、0 から {to} までの乱数として続けます。',
+        '{expression}: スモウルビーでは rand(n) の n は 1 以上にします。n が {n} なので、{stopped, select, yes {ここで止めました。} other {0 から {to} までの乱数として続けます。}}',
     'gui.rubyRuntimeWarning.cloneLimit':
-        '{expression}: クローンは {limit} 個までです。もう {limit} 個あるので、クローンを作らずに続けます。',
+        '{expression}: クローンは {limit} 個までです。もう {limit} 個あるので、{stopped, select, yes {ここで止めました。} other {クローンを作らずに続けます。}}',
     'gui.rubyRuntimeWarning.nameNotFound':
-        '{expression}: {kind, select, message {メッセージ {name} を受け取るスクリプトがありません。} costume {コスチューム {name} はありません。} backdrop {背景 {name} はありません。} sound {音 {name} はありません。} other {スプライト {name} はありません。}}{result, select, none {何もせずに続けます。} other {{value} として続けます。}}',
+        '{expression}: {kind, select, message {メッセージ {name} を受け取るスクリプトがありません。} costume {コスチューム {name} はありません。} backdrop {背景 {name} はありません。} sound {音 {name} はありません。} other {スプライト {name} はありません。}}{stopped, select, yes {ここで止めました。} other {{result, select, none {何もせずに続けます。} other {{value} として続けます。}}}}',
     'gui.rubyRuntimeWarning.withNote': '{warning}{note}',
     'gui.rubyRuntimeWarnings.title': '実行時の警告',
     'gui.rubyRuntimeWarnings.none': '警告はありません',

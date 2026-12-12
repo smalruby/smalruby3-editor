@@ -18,68 +18,68 @@ const messages = defineMessages({
     indexOutOfRange: {
         id: 'gui.rubyRuntimeWarning.indexOutOfRange',
         defaultMessage:
-            '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length} characters,} other {{name} has {length} items,}} {empty, select, yes {so no index can be used.} other {so the index goes from {first} to {last}.}} {operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}',
+            '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length} characters,} other {{name} has {length} items,}} {empty, select, yes {so no index can be used.} other {so the index goes from {first} to {last}.}} {stopped, select, yes {It stopped here.} other {{operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}}}',
         description:
             'A warning in the console of the Ruby mode when the index of a string or an array is out of range (check C1)',
     },
     indexNotInteger: {
         id: 'gui.rubyRuntimeWarning.indexNotInteger',
         defaultMessage:
-            '{expression}: the index {index} is {reason, select, notNumber {not a number. It is read as 0, and it goes on} other {not an integer. It goes on}} with the index {used}{reason, select, notNumber {} other {, rounded down}}.',
+            '{expression}: the index {index} is {stopped, select, yes {{reason, select, notNumber {not a number.} other {not an integer.}} It stopped here.} other {{reason, select, notNumber {not a number. It is read as 0, and it goes on} other {not an integer. It goes on}} with the index {used}{reason, select, notNumber {} other {, rounded down}}.}}',
         description:
             'A warning in the console of the Ruby mode when the index of a string or an array is not an integer, such as 1.5 or "x" (check C2)',
     },
     listLimit: {
         id: 'gui.rubyRuntimeWarning.listLimit',
         defaultMessage:
-            '{expression}: an array can have up to {limit} items. {name} already has {length} items, so {result, select, add {it goes on without adding.} item {it goes on without inserting.} other {it inserts and removes the last item.}}',
+            '{expression}: an array can have up to {limit} items. {name} already has {length} items{stopped, select, yes {. It stopped here.} other {, so {result, select, add {it goes on without adding.} item {it goes on without inserting.} other {it inserts and removes the last item.}}}}',
         description:
             'A warning in the console of the Ruby mode when an item is added to or inserted into an array that already has the most items (check C8)',
     },
     divisionByZero: {
         id: 'gui.rubyRuntimeWarning.divisionByZero',
         defaultMessage:
-            '{expression}: {operation, select, mod {the remainder of dividing by 0 cannot be found.} other {it cannot divide by 0.}} It goes on with {result} as the result.',
+            '{expression}: {operation, select, mod {the remainder of dividing by 0 cannot be found.} other {it cannot divide by 0.}} {stopped, select, yes {It stopped here.} other {It goes on with {result} as the result.}}',
         description: 'A warning in the console of the Ruby mode when a program divides by 0 with / or % (check C3)',
     },
     textInCalculation: {
         id: 'gui.rubyRuntimeWarning.textInCalculation',
         defaultMessage:
-            '{expression}: {count, select, two {{first} and {second} are not numbers} other {{first} is not a number}}. It goes on, calculating with 0.',
+            '{expression}: {count, select, two {{first} and {second} are not numbers} other {{first} is not a number}}. {stopped, select, yes {It stopped here.} other {It goes on, calculating with 0.}}',
         description:
             'A warning in the console of the Ruby mode when a calculation (+, -, *, /, %) gets a string that is not a number, such as "abc" - 1 (check C4)',
     },
     textToInteger: {
         id: 'gui.rubyRuntimeWarning.textToInteger',
         defaultMessage:
-            '{expression}: {source, select, input {the answer {value} cannot be read as an integer.} other {{value} is not a number.}} It goes on with 0.',
+            '{expression}: {source, select, input {the answer {value} cannot be read as an integer.} other {{value} is not a number.}} {stopped, select, yes {It stopped here.} other {It goes on with 0.}}',
         description:
             'A warning in the console of the Ruby mode when a string that is not a number is made an integer, with .to_i or console.gets.to_i (check C5)',
     },
     sqrtOfNegative: {
         id: 'gui.rubyRuntimeWarning.sqrtOfNegative',
         defaultMessage:
-            '{expression}: the square root of the negative number {value} cannot be found. It goes on with {result}.',
+            '{expression}: the square root of the negative number {value} cannot be found. {stopped, select, yes {It stopped here.} other {It goes on with {result}.}}',
         description:
             'A warning in the console of the Ruby mode when a program takes the square root of a negative number (check C6)',
     },
     randomBelowOne: {
         id: 'gui.rubyRuntimeWarning.randomBelowOne',
         defaultMessage:
-            '{expression}: in Smalruby, the n of rand(n) must be 1 or more. As n is {n}, it goes on picking a random number from 0 to {to}.',
+            '{expression}: in Smalruby, the n of rand(n) must be 1 or more. {stopped, select, yes {n is {n}. It stopped here.} other {As n is {n}, it goes on picking a random number from 0 to {to}.}}',
         description: 'A warning in the console of the Ruby mode when the n of rand(n) is less than 1 (check C7)',
     },
     cloneLimit: {
         id: 'gui.rubyRuntimeWarning.cloneLimit',
         defaultMessage:
-            '{expression}: there can be up to {limit} clones, and there are already {limit}. It goes on without making a clone.',
+            '{expression}: there can be up to {limit} clones, and there are already {limit}. {stopped, select, yes {It stopped here.} other {It goes on without making a clone.}}',
         description:
             'A warning in the console of the Ruby mode when create_clone is called with the most clones already (check C9)',
     },
     nameNotFound: {
         id: 'gui.rubyRuntimeWarning.nameNotFound',
         defaultMessage:
-            '{expression}: {kind, select, message {no script receives the message {name}.} costume {there is no costume {name}.} backdrop {there is no backdrop {name}.} sound {there is no sound {name}.} other {there is no sprite {name}.}} {result, select, none {It goes on without doing anything.} other {It goes on with {value}.}}',
+            '{expression}: {kind, select, message {no script receives the message {name}.} costume {there is no costume {name}.} backdrop {there is no backdrop {name}.} sound {there is no sound {name}.} other {there is no sprite {name}.}} {stopped, select, yes {It stopped here.} other {{result, select, none {It goes on without doing anything.} other {It goes on with {value}.}}}}',
         description:
             'A warning in the console of the Ruby mode when a costume, a backdrop, a sound or a sprite of a name is not there, or no script receives a message (check C10)',
     },
@@ -630,16 +630,25 @@ const describeRubyViolation = (event, { target = null, stage = null, version = n
  * adds: what Smalruby did, then how Ruby does it.
  * @param {object} described - What `describeRubyViolation` gives.
  * @param {object} intl - The intl object of react-intl.
+ * @param {object} [options] - The options.
+ * @param {boolean} [options.stopped] - The stop mode (違反で停止) stopped the program at the warning:
+ *     the words say it stopped there instead of how it goes on (Issue #2945).
  * @returns {string} The words.
  */
-const rubyRuntimeWarningText = (described, intl) => {
+const rubyRuntimeWarningText = (described, intl, { stopped = false } = {}) => {
+    const stoppedValue = stopped ? 'yes' : 'no';
     let text;
     if (described.expression) {
-        text = intl.formatMessage(described.message, { ...described.values, expression: described.expression });
+        text = intl.formatMessage(described.message, {
+            ...described.values,
+            expression: described.expression,
+            stopped: stoppedValue,
+        });
     } else {
         const name = described.name || intl.formatMessage(messages.aString);
         text = intl.formatMessage(described.message, {
             ...described.values,
+            stopped: stoppedValue,
             name,
             expression: described.index === null ? name : `${name}[${described.index}]`,
         });
