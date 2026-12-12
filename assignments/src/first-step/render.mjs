@@ -1,8 +1,8 @@
 /**
  * 「はじめの一歩」の資料の PDF と、見た目を確かめる PNG を作る。
  *
- *   out/assignments/<課題 id>/map.pdf     … スモウルビーの地図（A4 横・1 枚）
- *   out/assignments/<課題 id>/script.pdf  … 最初の 5 分の台本（先生用・A4 縦・1 枚）
+ *   out/assignments/kyou-kara-programmer/first-step/student/map.pdf     … スモウルビーの地図（A4 横・1 枚）
+ *   out/assignments/kyou-kara-programmer/first-step/teacher/script.pdf  … 最初の 5 分の台本（先生用・A4 縦・1 枚）
  *   out/preview/map.png, out/preview/script.png … 見た目の確認用
  *
  * out/ は git に入れない。できた PDF は publish.py で assignments/ へ置く。
@@ -16,10 +16,11 @@ import { assertPublic } from '../check-public.mjs';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 assertPublic(DIR);
-export const ASSIGNMENT_ID = 'es-pg-kyou-kara-programmer-01-first-step';
-const OUT = `${DIR}/out/assignments/${ASSIGNMENT_ID}`;
+// out/assignments/ の下は、公開の置き場（assignments/<単元>/<時間>/）と同じ形にする
+const OUT = `${DIR}/out/assignments/kyou-kara-programmer/first-step`;
 const PREVIEW = `${DIR}/out/preview`;
-fs.mkdirSync(OUT, { recursive: true });
+fs.mkdirSync(`${OUT}/student`, { recursive: true });
+fs.mkdirSync(`${OUT}/teacher`, { recursive: true });
 fs.mkdirSync(PREVIEW, { recursive: true });
 
 // 紙面上の大きさに対して残す画素の倍率（3 ≒ 288dpi）。写真は 2 倍で撮ってあるので、地図ではほぼそのまま
@@ -45,8 +46,8 @@ const downscaleImages = (page) =>
     }, SCALE);
 
 const PAGES = [
-    { html: 'map.html', pdf: 'map.pdf', png: 'map.png', width: 1123, height: 794, landscape: true },
-    { html: 'script.html', pdf: 'script.pdf', png: 'script.png', width: 794, height: 1123, landscape: false },
+    { html: 'map.html', pdf: 'student/map.pdf', png: 'map.png', width: 1123, height: 794, landscape: true },
+    { html: 'script.html', pdf: 'teacher/script.pdf', png: 'script.png', width: 794, height: 1123, landscape: false },
 ];
 
 const b = await chromium.launch({

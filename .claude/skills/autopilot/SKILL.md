@@ -41,7 +41,7 @@ description: autopilot の総合サポート。初期設定（必要情報のイ
 > ホストには本番のデータ・admin の権限・`cdk deploy` の資格があるので、公開リポジトリの文を読んで動く
 > autopilot を置かない（決まりの正は `.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
 > `cli.js`（`daemon`・各フェーズ）・`autopilot-supervise`・下の `tmp/autopilot_up.sh` は、
-> `/.dockerenv` も `DEVPOD=true` も `REMOTE_CONTAINERS=true` も無ければ理由を出して止まる。外せる口は無い。
+> `/.dockerenv` も `DEVPOD_COMPOSE_PROJECT_NAME` も `REMOTE_CONTAINERS=true` も無ければ理由を出して止まる。外せる口は無い。
 > ホストで頼まれたら、起動せずに `devpod ssh` でコンテナに入ってからにするよう返す。
 
 ### A-1. 前提チェック（揃っているものはスキップ）

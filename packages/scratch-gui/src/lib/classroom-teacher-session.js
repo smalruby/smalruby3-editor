@@ -208,7 +208,7 @@ const decideTeacherRestore = ({ session, cachedToken, devlogin }) => {
  */
 const teacherMenuItems = ({ lastClassroomId, unreadCount, kickRequestCount = 0, canResume = false }) => {
     const items = [];
-    // Escape hides class management (#3220): the way back to the hidden screen comes first.
+    // 「← エディタに戻る」hides class management (#3220): the way back to the hidden screen comes first.
     if (canResume) items.push({ id: 'resume', badge: false });
     // Kick requests stop the class until handled, so they come first and only
     // while there is something to handle.

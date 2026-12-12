@@ -30,6 +30,7 @@ const {
     parseAfterIssues,
     directivesOnFetchFailure,
     directivesBlockDispatch,
+    directiveIssuesToForget,
     unresolvedAfterIssues,
     infraIssueSet,
     shouldCloseIssueOnMerge,
@@ -367,6 +368,7 @@ const EXIT_CRASH = 1;
 
 // Issue 本文ディレクティブ（autopilot-base / autopilot-after）のキャッシュ TTL。
 // 人間が本文を編集した変更は最大この時間で反映される。tick ごとの本文 fetch を避ける。
+// worker が本文を書きかえうるので、worker が終わったらその Issue の分は捨てる（forgetDirectives・#3486）。
 const DIRECTIVE_TTL_MS = 10 * 60 * 1000;
 
 // `tools/autopilot/` 更新検知の間隔（#885）。git fetch は月に見合う頻度でよく、5 分より短くしない。
@@ -390,6 +392,9 @@ async function getDirectives(cfg, state, issue, log, deps = {}) {
     const cached = state.directives.get(issue);
     const now = cfg.now();
     if (cached && now - cached.at < (cfg.directiveTtlMs || DIRECTIVE_TTL_MS)) return cached;
+    // 取得の途中で forgetDirectives が捨てたら（worker が本文を書きかえて終わった）、取った本文は古いかもしれない。
+    // その結果はキャッシュに戻さない（#3486）
+    const forgetCount = directiveForgetCount(state, issue);
     let entry;
     try {
         const meta = await getMeta(cfg.repo, issue, deps.token || await project.readToken());
@@ -409,8 +414,37 @@ async function getDirectives(cfg, state, issue, log, deps = {}) {
         entry = directivesOnFetchFailure(cached, now, cfg.directiveTtlMs || DIRECTIVE_TTL_MS);
         log(`#${issue}: directive fetch failed (${entry.unavailable ? 'dispatch を見送り' : '前回の値を使用'}): ${e.message}`);
     }
+    if (directiveForgetCount(state, issue) !== forgetCount) return entry;
     state.directives.set(issue, entry);
     return entry;
+}
+
+/**
+ * Issue の本文のキャッシュを {@link forgetDirectives} が捨てた回数（取得の途中で捨てられたかの判定に使う）。
+ * @param {object} state daemon の state
+ * @param {number} issue Issue の番号
+ * @returns {number}
+ */
+function directiveForgetCount(state, issue) {
+    return (state.directiveForgets instanceof Map && state.directiveForgets.get(issue)) || 0;
+}
+
+/**
+ * 本文のディレクティブのキャッシュから、指定した Issue のエントリを捨てる（#3486）。
+ * 次に要るときに本文を取り直す。取り直しに失敗したら前の値に戻らず unavailable（着手しない）になるので、
+ * 書きかえる前の本文で着手を判定しない（fail-closed・#1309）。
+ * @param {object} state daemon の state
+ * @param {number[]|null} issues 捨てる Issue（{@link directiveIssuesToForget} の結果）
+ */
+function forgetDirectives(state, issues) {
+    if (!state) return;
+    // 取得の途中の結果を戻さないよう、捨てた回数を数える（getDirectives が取得の前後で比べる）。
+    // キャッシュがまだ無くても、取得の途中かもしれないので数える
+    if (!(state.directiveForgets instanceof Map)) state.directiveForgets = new Map();
+    for (const n of issues || []) {
+        state.directiveForgets.set(n, directiveForgetCount(state, n) + 1);
+        if (state.directives instanceof Map) state.directives.delete(n);
+    }
 }
 
 /**
@@ -1420,6 +1454,8 @@ async function dispatchInScope(item, cfg, state, log) {
     };
     // フェーズが Issue を閉じたか（#2540）。finally で worktree を片付けるのに使う
     let closedByRun = false;
+    // worker の結果（読めたとき）。finally で本文のキャッシュを捨てる Issue を決めるのに使う（#3486）
+    let runResult = null;
     try {
         // 外部の人の Issue・外部の人が本文を書きかえた Issue では worker を起こさない（#2901）
         // 読めなかった回（unavailable）は本文が取れないときと同じく履歴に残さない（毎 tick 積もって本物の履歴を押し出さない）
@@ -1550,6 +1586,7 @@ async function dispatchInScope(item, cfg, state, log) {
             await blockToHuman(`run は終了しましたが結果ファイルが不正でした: ${parsed.errors.join('; ')}`);
             return;
         }
+        runResult = parsed.result;
         // EPIC の流れ（#2385）では review の Must の数などで反映を上書きする（それ以外は applyResult のまま）
         // 人間が 🙋 を外したあとは直しの回数を数え直す（#2721）。review のときだけ PR の印を読む
         const epicFlow = isEpicFlowBase(baseBranch, DEFAULT_BASE_BRANCH);
@@ -1615,6 +1652,8 @@ async function dispatchInScope(item, cfg, state, log) {
         await blockToHuman(`dispatch が例外で停止しました: ${e.message}`);
     } finally {
         state.running.delete(item.issue);
+        // worker が書きかえたかもしれない本文を、次の tick で取り直す（triage が autopilot-after を足すなど・#3486）
+        forgetDirectives(state, directiveIssuesToForget(item.issue, runResult));
         // worker が UI 確認で起動したまま残した dev server・ブラウザを止める（#1381・#2463）
         stopWorktreeLeftovers({ issues: [item.issue], runningIssues: [...state.running.keys()] }, log);
         // ここで Close にした Issue は終端になり、reconcile（worktree を片付ける・#1362）の対象から外れる。
@@ -1645,6 +1684,16 @@ async function resolveInline(item, p) {
 }
 
 /**
+ * applyEpicTopicPrs が知らせた topic → develop の PR を、EPIC ごとに覚える関数を返す（#3449）。
+ * @param {object} state
+ * @param {function} log
+ * @returns {function({epic:number, topic:string, pr:number}): void}
+ */
+function rememberTopicPrOf(state, log) {
+    return ({ epic, topic, pr }) => releaseCheckHttp.rememberEpicTopicPr(state, epic, pr, topic, log);
+}
+
+/**
  * develop を topic に取り込む（#2485）ときの I/O のつなぎ。判断は epic-pr.js の topicSyncPlan、
  * 実行は epic-merge.js の applyEpicTopicSync / runTopicSync。
  * @param {object[]} items tick の item（本文を直すときの Status）
@@ -1664,7 +1713,7 @@ function topicSyncDeps(cfg, state, log, items) {
         }),
         // 取り込んだら、topic → develop の PR の本文（プレビューの状態）を直す
         refreshTopicPr: (epic, topic) => applyEpicTopicPrs([{ epic, base: topic }], cfg, log, {
-            defaultBase: DEFAULT_BASE_BRANCH, statuses,
+            defaultBase: DEFAULT_BASE_BRANCH, statuses, onTopicPr: rememberTopicPrOf(state, log),
         }),
     };
 }
@@ -1765,6 +1814,7 @@ async function dispatchResolveConflict(item, cfg, state, log, deps = {}) {
     } finally {
         if (aiChanged) await setAi(prevAi);
         state.running.delete(item.issue);
+        forgetDirectives(state, [item.issue]);
         io.stopLeftovers({ issues: [item.issue], runningIssues: [...state.running.keys()] }, log);
     }
 }
@@ -2661,6 +2711,7 @@ async function tickInScope(cfg, state, log) {
         defaultBase: DEFAULT_BASE_BRANCH,
         statuses: Object.fromEntries(items.map((it) => [it.issue, it.status])),
         onFacts: (f) => syncTargets.push(topicSyncTarget(f)),
+        onTopicPr: rememberTopicPrOf(state, log),
     }).catch((e) => log(`epic topic PR error: ${e.message}`));
     // topic → develop の PR が develop と競合していたら、develop を topic に取り込む（#2485）
     await applyEpicTopicSync(syncTargets, cfg, state, log, topicSyncDeps(cfg, state, log, items))
@@ -3846,6 +3897,8 @@ async function main(opts = {}) {
     state.currentStatusState = currentStatusJob.loadCurrentStatusState(cfg);
     state.releasePages = releaseCheckHttp.loadReleasePages();
     state.releaseMerges = releaseCheckHttp.loadReleaseMerges();
+    // daemon が作った topic → develop の PR（子が全部閉じたあとでもマージに気づくため・#3449）
+    state.epicTopicPrs = releaseCheckHttp.loadEpicTopicPrs();
     currentStatusJob.refreshCurrentStatusView(state);
     // プロセスレベルの安全網（#949/#953）: fire-and-forget な非同期経路のエラーを捕捉し、
     // 認証系は auto-pause で耐え、未知の非認証エラーは Node 準拠で exit（supervisor が再起動）。
@@ -3908,7 +3961,9 @@ async function main(opts = {}) {
     // 人間の一時停止中は GitHub に書かない（次の topic へのマージか、再開後の起動でそろう）
     if (!state.paused) {
         const bootSync = [];
-        bootEpicTopicPrs(cfg, log, { defaultBase: DEFAULT_BASE_BRANCH, onFacts: (f) => bootSync.push(topicSyncTarget(f)) })
+        bootEpicTopicPrs(cfg, log, {
+            defaultBase: DEFAULT_BASE_BRANCH, onFacts: (f) => bootSync.push(topicSyncTarget(f)), onTopicPr: rememberTopicPrOf(state, log),
+        })
             // 起動時に競合を見つけたものは、取り込みの追跡に載せる（次の tick で取り込む・#2485）
             .then(() => applyEpicTopicSync(bootSync, cfg, state, log, topicSyncDeps(cfg, state, log, [])))
             .catch((e) => log(`epic topic PR (boot) error: ${e.message}`));
@@ -3938,7 +3993,7 @@ module.exports = {
     cleanupIssueWorktree,
     listProcesses, stopWorktreeLeftovers, applyLeftoverSweep,
     applyDodHandoffs, applyAutoArchive, detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff,
-    markBlocked, getDirectives, populateAssigneeDirectives,
+    markBlocked, getDirectives, forgetDirectives, populateAssigneeDirectives,
     applyLabelHealing, applyAfterWaitLabels, collectHitlAfterWaits, collectStaleWaits, unresolvedAfterFor,
     applyDecomposeSubIssueSetup,
     isGateItem, collectGateContexts, checkAuthHealth, REAUTH_HINT, BOOT_REAUTH_HINT,
