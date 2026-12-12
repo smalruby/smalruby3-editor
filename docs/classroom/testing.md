@@ -341,7 +341,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-lesson-scoring-each` | span | 1 つの点（「必須 1 つ 35 点・必須でない 1 つ 7.5 点」） |
 | `classroom-lesson-settings` | div | 「レッスン」欄（左の列・ページの枠の上） |
 | `classroom-lesson-toggle` | button | レッスン欄の開閉（`aria-expanded`） |
-| `classroom-lesson-summary` | span | 閉じたレッスン欄のいまの値（「コース: きょうからプログラマー・6 つ（★ 2）・条件: 全部・提出: しない」か「レッスンを使わない」） |
+| `classroom-lesson-summary` | span | 閉じたレッスン欄のいまの値（「コース: きょうからプログラマー・6 こ（★ 2）・条件: 全部・提出: しない」か「レッスンを使わない」） |
 | `classroom-lesson-summary-{course\|challenges\|completion\|submit}` | span | 要約の各値。保存した値から変えたものは `data-changed="true"`（オレンジ色） |
 | `classroom-lesson-unsaved` | span | 「保存していません」（レッスンの設定を変えたときだけ） |
 | `classroom-lesson-unknown-course` | p | このスモウルビーに無いコースの警告（みんなの課題のコピーなど） |
@@ -362,9 +362,9 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-lesson-lesson-{lessonId}` | input (checkbox) | レッスン（チェックで中のチャレンジが全部入る。一部だけなら indeterminate） |
 | `classroom-lesson-challenge-{challengeId}` | input (checkbox) | チャレンジ |
 | `classroom-lesson-required-{challengeId}` | button | 必須と発展の印。「★ 必須（A）」（`aria-pressed="true"`）/「☆ 発展（S）」。押すと切りかわる（名前は「1-2 …を必須にする」。選んだチャレンジだけ押せる） |
-| `classroom-lesson-completion-all` / `-count` | input (radio) | 完了の条件「全部」/「n つ（必須をふくむ）」 |
+| `classroom-lesson-completion-all` / `-count` | input (radio) | 完了の条件「全部」/「n こ（必須をふくむ）」 |
 | `classroom-lesson-completion-count-value` | input (number) | 「n つ」の n（必須の数（最低 1）〜選んだ数。名前は「完了の条件の数」。打っている途中は直さず、欄を出る・Enter のときに範囲へ収める） |
-| `classroom-lesson-sentence` | span | 生徒に出る文（「6 つのうち 4 つ（★ 2 つをふくむ）」） |
+| `classroom-lesson-sentence` | span | 生徒に出る文（「6 こ のうち 4 こ（★ 2 こをふくむ）」） |
 | `classroom-lesson-submit-no` / `-yes` | input (radio) | 「提出しない（レッスンだけ）」（既定）/「最後に作品も提出する」 |
 | `classroom-lesson-dropped-notice` | p | 保存したチャレンジを外したときの注意（送られた進み具合は残るが数えない） |
 | `classroom-assignment-save` | button | 課題を保存（「説明」タブのときだけ、課題詳細の「✕ ＋ 課題名」の行の右端） |

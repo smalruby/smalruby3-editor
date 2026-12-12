@@ -79,7 +79,7 @@ describe('LessonCompletedToast', () => {
         test('uses the Japanese strings', () => {
             const { getByTestId } = renderToast({}, { locale: 'ja', messages: ja });
             expect(getByTestId('lesson-completed-toast-title')).toHaveTextContent('できた！');
-            expect(getByTestId('lesson-completed-toast-remaining')).toHaveTextContent('このレッスンは、あと 2 つ');
+            expect(getByTestId('lesson-completed-toast-remaining')).toHaveTextContent('このレッスンは、あと 2 こ');
             expect(getByTestId('lesson-completed-toast-next')).toHaveTextContent('次のチャレンジへ');
             expect(getByTestId('lesson-completed-toast-close')).toHaveTextContent('もう少し見る');
         });
@@ -112,14 +112,14 @@ describe('LessonCompletedToast', () => {
             const { getByTestId } = renderToast(props, { locale: 'ja', messages: ja });
             expect(getByTestId('lesson-completed-toast-title')).toHaveTextContent('レッスン 2 ぜんぶできた！');
             expect(getByTestId('lesson-completed-toast-detail')).toHaveTextContent(
-                '「うごかしてみよう」の 4 つ、全部できました',
+                '「うごかしてみよう」の 4 こ、全部できました',
             );
             expect(getByTestId('lesson-completed-toast-next')).toHaveTextContent('次のレッスンへ');
         });
 
         test('uses the hiragana strings', () => {
             const { getByTestId } = renderToast(props, { locale: 'ja-Hira', messages: jaHira });
-            expect(getByTestId('lesson-completed-toast-detail')).toHaveTextContent('の 4 つ、ぜんぶできました');
+            expect(getByTestId('lesson-completed-toast-detail')).toHaveTextContent('の 4 こ、ぜんぶできました');
             expect(getByTestId('lesson-completed-toast-next')).toHaveTextContent('つぎのレッスンへ');
         });
     });
@@ -141,14 +141,14 @@ describe('LessonCompletedToast', () => {
             const { getByTestId } = renderToast(props, { locale: 'ja', messages: ja });
             expect(getByTestId('lesson-completed-toast-title')).toHaveTextContent('レッスン 5 クリア！');
             expect(getByTestId('lesson-completed-toast-detail')).toHaveTextContent(
-                '「うごかしてみよう」は 2 つできました。このレッスンはこれでクリア',
+                '「うごかしてみよう」は 2 こできました。このレッスンはこれでクリア',
             );
         });
 
         test('uses the hiragana strings', () => {
             const { getByTestId } = renderToast(props, { locale: 'ja-Hira', messages: jaHira });
             expect(getByTestId('lesson-completed-toast-detail')).toHaveTextContent(
-                'は 2 つ できました。この レッスンは これで クリア',
+                'は 2 こ できました。この レッスンは これで クリア',
             );
         });
     });
@@ -493,7 +493,7 @@ describe('LessonCompletedToast: required and advanced challenges (#2793)', () =>
     test('uses the Japanese and the hiragana strings', () => {
         const props = { action: 'otherLessons', challengeId: 'r3', challenges: five(['r1', 'r2', 'r3']) };
         const { getByTestId, unmount } = renderToast(props, { locale: 'ja', messages: ja });
-        expect(getByTestId('lesson-completed-toast-advanced')).toHaveTextContent('☆ 発展の 2 つにも挑戦できます');
+        expect(getByTestId('lesson-completed-toast-advanced')).toHaveTextContent('☆ 発展の 2 こにも挑戦できます');
         unmount();
         const hira = renderToast(
             { ...props, action: 'library', challenges: five(['r1', 'r2', 'r3', 'a1', 'a2']) },
@@ -503,7 +503,7 @@ describe('LessonCompletedToast: required and advanced challenges (#2793)', () =>
             'レッスン 1 はってんまで ぜんぶできた！',
         );
         expect(hira.getByTestId('lesson-completed-toast-advanced')).toHaveTextContent(
-            '☆ はってんの 2 つも できました。すごい！',
+            '☆ はってんの 2 こも できました。すごい！',
         );
     });
 

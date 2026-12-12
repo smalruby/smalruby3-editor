@@ -998,6 +998,7 @@ test/unit/lib/*
 !test/unit/lib/genai-code-adapter.test.js
 !test/unit/lib/genai-ruby-adapter.test.js
 !test/unit/lib/genai-line-diff.test.js
+!test/unit/lib/japanese-counter.test.js
 !test/unit/lib/genai-dncl-prompt.test.js
 !test/unit/lib/genai-dncl-answer.test.js
 !test/unit/lib/genai-ruby-prompt.test.js

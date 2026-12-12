@@ -115,7 +115,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 レッスンごとに `checkCount` までを数える（バーがいっぱいになるのと ✓ をそろえる）。
 
 クラス管理の課題で絞ったレッスン表（「はじめる」で開いたとき・`restrictCourseStatus`）は、`checkCount` を使わず、**課題のチャレンジが
-全部**で数える（テーマを選ぶレッスンでも同じ。課題の残りは課題の帯が「あと n つ」で出し、先生は課題の「n つできたら」でテーマの数を決める）。
+全部**で数える（テーマを選ぶレッスンでも同じ。課題の残りは課題の帯が「あと n こ」で出し、先生は課題の「n こできたら」でテーマの数を決める）。
 
 #### 必須と発展
 
@@ -716,7 +716,7 @@ design.md の「中 2 のコース」。コースの ✓ もこれで数える�
 | 項目 | 例 |
 |------|----|
 | 紐付けるレッスン | 「チャットをつくろう」のレッスン 3・4・5（レッスン 1・2 の復習も入れるなら 1〜5） |
-| クリアの条件（「n つできたら」） | レッスン 3・4 の 8 つ＋テーマ 1 つ = **9 つ**（テーマは生徒が選ぶので、テーマを必須にしない） |
+| クリアの条件（「n こできたら」） | レッスン 3・4 の 8 つ＋テーマ 1 つ = **9 つ**（テーマは生徒が選ぶので、テーマを必須にしない） |
 | 作品の提出もする | ON |
 | 課題の説明 | ワークシート 7〜8 ページ（設計・計画、制作・デバッグ）を書きながら作ることなど、学校ごとのこと |
 
@@ -2203,9 +2203,9 @@ partner: {
 | `lessons-library-challenge-required` | span | カードの右の ★（クラスの課題で先生が必須にしたチャレンジ・課題に参加しているときだけ）。カードにも `data-required` |
 | `lessons-library-challenge-advanced` | span | カードの右上の ☆（発展のチャレンジ・`aria-label`「発展」）。カードにも `data-advanced`（点線の枠）。先生が ★ にしたときは出さない |
 | `lesson-assignment-band` | div | クラスの課題の帯（課題に参加しているときだけ。`data-cleared`） |
-| `lesson-assignment-band-name` / `lesson-assignment-band-condition` | span | 帯の課題名・条件（「条件: 全部（6 つ）」） |
+| `lesson-assignment-band-name` / `lesson-assignment-band-condition` | span | 帯の課題名・条件（「条件: 全部（6 こ）」） |
 | `lesson-assignment-dot` | span | クラスの画面の進み具合の丸 1 つ（`data-challenge-id` / `data-completed` / `data-required`）。課題の帯には出さない |
-| `lesson-assignment-remaining` | span | 帯の文「あと N つ（★ R つ）で課題クリア」（小さな帯は「あと N つ（★ R つ）」。`data-count` = N・`data-required` = R）。クラスの画面では「あと n つで課題クリア」 |
+| `lesson-assignment-remaining` | span | 帯の文「あと N こ（★ R こ）で課題クリア」（小さな帯は「あと N こ（★ R こ）」。`data-count` = N・`data-required` = R）。クラスの画面では「あと n こで課題クリア」 |
 | `lesson-assignment-required-remaining` | span | クラスの画面の進み具合の「★ あと n」 |
 | `lesson-assignment-cleared` | span | 「✓ 課題クリア」 |
 | `lesson-assignment-band-submit-guide` / `lesson-assignment-band-submit` | span / button | 作品も提出する課題で課題クリアのあと（または、この版に無いチャレンジがあるとき）の案内と「課題を提出する」。はじめて提出するまで |
