@@ -202,20 +202,27 @@ async function applyFileMark(key: string, action: FilesPlan['action'], stampedAt
   const { [EXPIRED_AT_METADATA]: marked, ...metadata } = head.Metadata || {};
   if ((action === 'mark') === (marked !== undefined)) return false;
 
-  await s3Client.send(new CopyObjectCommand({
-    Bucket: ARCHIVE_BUCKET,
-    Key: key,
-    CopySource: copySourceOf(key),
-    MetadataDirective: 'REPLACE',
-    ...(head.ContentType ? { ContentType: head.ContentType } : {}),
-    ...(head.CacheControl ? { CacheControl: head.CacheControl } : {}),
-    ...(head.ContentDisposition ? { ContentDisposition: head.ContentDisposition } : {}),
-    ...(head.ContentEncoding ? { ContentEncoding: head.ContentEncoding } : {}),
-    Metadata: action === 'mark' ? { ...metadata, [EXPIRED_AT_METADATA]: stampedAt } : metadata,
-    // REPLACE without Tagging drops the tag (unmark).
-    TaggingDirective: 'REPLACE',
-    ...(action === 'mark' ? { Tagging: `${EXPIRED_TAG_KEY}=${EXPIRED_TAG_VALUE}` } : {}),
-  }));
+  try {
+    await s3Client.send(new CopyObjectCommand({
+      Bucket: ARCHIVE_BUCKET,
+      Key: key,
+      CopySource: copySourceOf(key),
+      MetadataDirective: 'REPLACE',
+      ...(head.ContentType ? { ContentType: head.ContentType } : {}),
+      ...(head.CacheControl ? { CacheControl: head.CacheControl } : {}),
+      ...(head.ContentDisposition ? { ContentDisposition: head.ContentDisposition } : {}),
+      ...(head.ContentEncoding ? { ContentEncoding: head.ContentEncoding } : {}),
+      Metadata: action === 'mark' ? { ...metadata, [EXPIRED_AT_METADATA]: stampedAt } : metadata,
+      // REPLACE without Tagging drops the tag (unmark).
+      TaggingDirective: 'REPLACE',
+      ...(action === 'mark' ? { Tagging: `${EXPIRED_TAG_KEY}=${EXPIRED_TAG_VALUE}` } : {}),
+    }));
+  } catch (err) {
+    // Deleted between the HEAD and the copy (a resubmission removes the old
+    // files right after its row): nothing left to mark, so do not fail the batch.
+    if (isNotFound(err)) return false;
+    throw err;
+  }
   return true;
 }
 

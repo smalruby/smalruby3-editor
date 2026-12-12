@@ -356,6 +356,19 @@ describe('handler — 期限切れの印 (issue #3280)', () => {
     expect(copies().map(c => c.Key)).toEqual(['c1/sub-1/a', 'c1/sub-1/b']);
   });
 
+  test('調べたあと、置き直す前に消えたファイルは飛ばす（バッチを失敗にしない）', async () => {
+    mockS3Send.mockImplementation(async (command: { constructor: { name: string }; input: Record<string, unknown> }) => {
+      if (command.constructor.name === 'CopyObjectCommand') {
+        const err = new Error('NoSuchKey') as Error & { $metadata?: { httpStatusCode: number } };
+        err.name = 'NoSuchKey';
+        err.$metadata = { httpStatusCode: 404 };
+        throw err;
+      }
+      return s3With({ 'c1/sub-1/project.sb3': { Metadata: {} } })(command);
+    });
+    await expect(handler({ Records: [submissionRemove] } as never)).resolves.toBeUndefined();
+  });
+
   test('置き直しに失敗したら投げて、ストリームに再試行させる', async () => {
     mockS3Send.mockImplementation(async (command: { constructor: { name: string }; input: Record<string, unknown> }) => {
       if (command.constructor.name === 'CopyObjectCommand') throw new Error('boom');
