@@ -60,6 +60,21 @@ describe('Ruby Roundtrip: an array to a parameter (#2665)', () => {
         ],
         ['the whole list in the method', ['def f(a)', '  say(a)', '  a.push(3)', 'end', '', '@b = [1, 2]', 'f(@b)']],
         ['a call before the def', ['@b = [1, 2]', 'f(@b)', '', 'def f(a)', '  say(a[0])', 'end']],
+        [
+            'a call in the condition of elsif',
+            [
+                'def f(a)',
+                '  return a.length',
+                'end',
+                '',
+                '@b = [1, 2]',
+                'if f(@b) > 2',
+                '  @r = 1',
+                'elsif f(@b) > 1',
+                '  @r = 2',
+                'end',
+            ],
+        ],
     ])('%s', async (_name, lines) => {
         const code = lines.join('\n');
         const expected = code.startsWith('@b = [1, 2]\nf(@b)\n')
@@ -95,6 +110,14 @@ describe('Ruby Roundtrip: an array to a parameter (#2665)', () => {
         const result = await converter.targetCodeToBlocks(target, code);
         expect(result).toBe(false);
         expect(converter.errors[0].row).toBe(6);
+    });
+
+    test('an array literal to an array parameter asks for a variable that holds an array', async () => {
+        const code = ['def f(a)', '  say(a[0])', 'end', '', '@b = [1, 2]', 'f(@b)', 'f([1, 2])'].join('\n');
+        const result = await converter.targetCodeToBlocks(target, code);
+        expect(result).toBe(false);
+        expect(converter.errors[0].row).toBe(6);
+        expect(converter.errors[0].text).toMatch(/variable that holds an array/);
     });
 });
 

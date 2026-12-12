@@ -13,7 +13,8 @@ const messages = defineMessages({
         id: 'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockArgumentType',
     },
     listArgumentNotArray: {
-        defaultMessage: 'Argument #{INDEX} of "{NAME}" gets an array in another call.\nPass an array to it here too.',
+        defaultMessage:
+            'Argument #{INDEX} of "{NAME}" gets an array in another call.\nPass a variable that holds an array here too.',
         description:
             'Error message when a parameter that gets an array in a call gets something else in another call',
         id: 'gui.smalruby3.rubyToBlocksConverter.listArgumentNotArray',

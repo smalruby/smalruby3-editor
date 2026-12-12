@@ -1611,7 +1611,7 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.beginLoopBodyNeverEnds':
         '「{ SOURCE }」はブロックにできません。begin と end のあいだのめいれいが、あとになにもつづけられないめいれい（loop do ... end・return・stop など）でおわっていて、じょうけんがたしかめられることがないためです。\nbegin ... end と end のあとのじょうけんをけして、めいれいだけをかいてください。',
     'gui.smalruby3.rubyToBlocksConverter.listArgumentNotArray':
-        '「{NAME}」の{INDEX}ばんめのひきすうには、ほかのよびだしではいれつをわたしています。\nここでもはいれつをわたしてください。',
+        '「{NAME}」の{INDEX}ばんめのひきすうには、ほかのよびだしではいれつをわたしています。\nここでも、はいれつをいれたへんすうをわたしてください。',
     'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockArgumentType':
         'ブロックていぎ「{NAME}」のひきすう#{INDEX}のかたがまちがっています。\nすうち、もじれつ、またはブーリアンのあたいをつかってください。',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument':

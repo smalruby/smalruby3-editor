@@ -174,6 +174,8 @@ export default function (Generator) {
     // A block in `else` before the `if` of `elsif` that calls a method of its condition: the call
     // and the block that keeps its value for a later call of the same method (issue #1615).
     const isElsifConditionCall = function (block) {
+        // The copy of an array into the list of a parameter before the call (issue #2665)
+        if (Generator.findRubyMarker(block, '@ruby:list_arg:')) return true;
         const comment = Generator.getRubyMarkerText(block);
         if (block.opcode === 'procedures_call') {
             return /^(?:@ruby:super(?::forwarding)?,)?@ruby:return:\S+$/.test(comment);
