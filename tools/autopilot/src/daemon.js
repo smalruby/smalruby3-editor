@@ -392,6 +392,9 @@ async function getDirectives(cfg, state, issue, log, deps = {}) {
     const cached = state.directives.get(issue);
     const now = cfg.now();
     if (cached && now - cached.at < (cfg.directiveTtlMs || DIRECTIVE_TTL_MS)) return cached;
+    // 取得の途中で forgetDirectives が捨てたら（worker が本文を書きかえて終わった）、取った本文は古いかもしれない。
+    // その結果はキャッシュに戻さない（#3486）
+    const forgetCount = directiveForgetCount(state, issue);
     let entry;
     try {
         const meta = await getMeta(cfg.repo, issue, deps.token || await project.readToken());
@@ -411,8 +414,19 @@ async function getDirectives(cfg, state, issue, log, deps = {}) {
         entry = directivesOnFetchFailure(cached, now, cfg.directiveTtlMs || DIRECTIVE_TTL_MS);
         log(`#${issue}: directive fetch failed (${entry.unavailable ? 'dispatch を見送り' : '前回の値を使用'}): ${e.message}`);
     }
+    if (directiveForgetCount(state, issue) !== forgetCount) return entry;
     state.directives.set(issue, entry);
     return entry;
+}
+
+/**
+ * Issue の本文のキャッシュを {@link forgetDirectives} が捨てた回数（取得の途中で捨てられたかの判定に使う）。
+ * @param {object} state daemon の state
+ * @param {number} issue Issue の番号
+ * @returns {number}
+ */
+function directiveForgetCount(state, issue) {
+    return (state.directiveForgets instanceof Map && state.directiveForgets.get(issue)) || 0;
 }
 
 /**
@@ -423,8 +437,14 @@ async function getDirectives(cfg, state, issue, log, deps = {}) {
  * @param {number[]|null} issues 捨てる Issue（{@link directiveIssuesToForget} の結果）
  */
 function forgetDirectives(state, issues) {
-    if (!(state && state.directives instanceof Map)) return;
-    for (const n of issues || []) state.directives.delete(n);
+    if (!state) return;
+    // 取得の途中の結果を戻さないよう、捨てた回数を数える（getDirectives が取得の前後で比べる）。
+    // キャッシュがまだ無くても、取得の途中かもしれないので数える
+    if (!(state.directiveForgets instanceof Map)) state.directiveForgets = new Map();
+    for (const n of issues || []) {
+        state.directiveForgets.set(n, directiveForgetCount(state, n) + 1);
+        if (state.directives instanceof Map) state.directives.delete(n);
+    }
 }
 
 /**

@@ -1738,6 +1738,34 @@ test('getDirectives: worker が本文に autopilot-after を足したあと、�
     assert.deepStrictEqual(afterWaits.get(3470), [3481]);
 });
 
+test('getDirectives: 取得の途中で forgetDirectives が捨てたら、取った本文をキャッシュに戻さない（#3486）', async () => {
+    const cfg = { ...makeCfg(), now: () => 0, directiveTtlMs: 10 * 60 * 1000 };
+    const state = {};
+    let body = '書きかえる前の本文';
+    let release;
+    const gate = new Promise((r) => { release = r; });
+    let calls = 0;
+    const deps = {
+        token: 't',
+        getIssueBody: async () => {
+            calls += 1;
+            const seen = body;
+            if (calls === 1) await gate; // 1 回目の取得は、worker が終わるまで返らない
+            return seen;
+        },
+    };
+    const pending = getDirectives(cfg, state, 3470, () => {}, deps);
+    // 取得の途中で worker が本文を書きかえて終わる
+    body = '書きかえた本文\nautopilot-after: #3481';
+    forgetDirectives(state, [3470]);
+    release();
+    assert.deepEqual((await pending).after, []);
+    assert.equal(state.directives.has(3470), false);
+    // 次は本文を取り直す
+    assert.deepEqual((await getDirectives(cfg, state, 3470, () => {}, deps)).after, [3481]);
+    assert.equal(calls, 2);
+});
+
 test('getDirectives: 本文の autopilot-assignee ディレクティブも解決する（#938）', async () => {
     const cfg = { ...makeCfg(), now: () => 0, directiveTtlMs: 1000 };
     const state = {};
