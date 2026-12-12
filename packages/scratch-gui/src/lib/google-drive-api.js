@@ -6,6 +6,7 @@
  * - Google Identity Services for OAuth 2.0 authentication
  * - Google Picker API for file selection UI
  */
+import { createGoogleAuthError } from './google-auth-error';
 import { loadAllGoogleScripts } from './google-script-loader';
 
 // OAuth 2.0 scopes
@@ -24,6 +25,28 @@ const CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
 const API_KEY = process.env.GOOGLE_API_KEY;
 
 /**
+ * The Cloud project number, which is the digits at the head of the OAuth
+ * client ID (a public value). The Picker needs it as the app ID so that a file
+ * picked there (for example a .sb3 made outside Smalruby) becomes readable
+ * with the drive.file scope.
+ * @returns {?string} Project number, or null when the client ID has none.
+ */
+const getAppId = () => {
+    const match = /^(\d+)-/.exec(CLIENT_ID || '');
+    return match ? match[1] : null;
+};
+
+/**
+ * Add the app ID to a Picker builder when it is known.
+ * @param {object} builder - google.picker.PickerBuilder.
+ * @returns {object} The same builder.
+ */
+const withAppId = (builder) => {
+    const appId = getAppId();
+    return appId ? builder.setAppId(appId) : builder;
+};
+
+/**
  * GoogleDriveAPI class
  * Manages authentication and file operations with Google Drive
  */
@@ -33,6 +56,20 @@ class GoogleDriveAPI {
         this.tokenClient = null;
         this.accessToken = null;
         this.pickerCallback = null;
+        this.pendingTokenReject = null;
+    }
+
+    /**
+     * Reject the token request in progress when the sign-in popup never gave a
+     * response (GIS error_callback: popup_closed, popup_failed_to_open, unknown).
+     * Without this the request would wait forever.
+     * @param {object} error - GIS error object with `type`.
+     */
+    _handleTokenClientError(error) {
+        const reject = this.pendingTokenReject;
+        this.pendingTokenReject = null;
+        if (!reject) return;
+        reject(createGoogleAuthError((error && error.type) || 'unknown', 'Authentication failed'));
     }
 
     /**
@@ -98,7 +135,14 @@ class GoogleDriveAPI {
             this.tokenClient = window.google.accounts.oauth2.initTokenClient({
                 client_id: CLIENT_ID,
                 scope: SCOPES,
+                // GIS asks again for every scope the account granted to this
+                // client before (include_granted_scopes defaults to true).
+                // Accounts that granted generative-language.peruserquota in
+                // 2026-02..03 then get invalid_request, because Google does not
+                // allow it together with drive.file (#3456).
+                include_granted_scopes: false,
                 callback: '', // Will be set dynamically when requesting access
+                error_callback: (error) => this._handleTokenClientError(error),
             });
 
             this.isInitialized = true;
@@ -123,9 +167,11 @@ class GoogleDriveAPI {
             // Generate a random state value for CSRF protection
             const expectedState = this._generateState();
 
+            this.pendingTokenReject = reject;
             this.tokenClient.callback = (response) => {
+                this.pendingTokenReject = null;
                 if (response.error) {
-                    reject(new Error(`Authentication failed: ${response.error}`));
+                    reject(createGoogleAuthError(response.error, 'Authentication failed'));
                     return;
                 }
                 // Validate state to guard against CSRF attacks
@@ -168,7 +214,7 @@ class GoogleDriveAPI {
                 .setQuery('.sb3')
                 .setParent('root'); // Start from root folder for hierarchical navigation
 
-            const picker = new window.google.picker.PickerBuilder()
+            const picker = withAppId(new window.google.picker.PickerBuilder())
                 .addView(docsView)
                 .addView(new window.google.picker.DocsUploadView().setIncludeFolders(true))
                 .setOAuthToken(token)
@@ -332,7 +378,7 @@ class GoogleDriveAPI {
                 .setSelectFolderEnabled(true)
                 .setParent('root'); // Start from root folder for hierarchical navigation
 
-            const picker = new window.google.picker.PickerBuilder()
+            const picker = withAppId(new window.google.picker.PickerBuilder())
                 .addView(docsView)
                 .setOAuthToken(token)
                 .setDeveloperKey(API_KEY)

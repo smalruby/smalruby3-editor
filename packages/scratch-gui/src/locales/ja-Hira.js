@@ -1557,6 +1557,12 @@ export default {
     'gui.googleDriveSaveDialog.folderPickerTitle': 'Google ドライブでフォルダをせんたく',
     'gui.googleDriveSaveDialog.folderPickerError':
         'フォルダピッカーのひょうじにしっぱいしました。もういちどおためしください。',
+    'gui.googleAuthError.adminPolicy':
+        'このGoogleアカウントでは、がっこうのかんりしゃがスモウルビーをきょかしていません。がっこうのかんりしゃに、スモウルビーをきょかしてもらってください。',
+    'gui.googleAuthError.popupBlocked':
+        'Googleのログインのがめんをひらけませんでした。このサイトのポップアップをきょかしてから、もういちどためしてください。',
+    'gui.googleAuthError.other':
+        'Googleにログインできませんでした。Googleアカウントの「サードパーティせいのアプリとサービス」（{url}）でSmalrubyへのアクセスをはずしてから、もういちどためしてください。',
     'gui.urlLoader.loadError': 'プロジェクトURLのよみこみにしっぱいしました。',
     'gui.urlLoader.invalidUrl': 'ゆうこうなScratchプロジェクトURLまたはGoogle DriveのURLをにゅうりょくしてください。',
     'gui.urlLoader.projectNotFound':

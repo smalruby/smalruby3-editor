@@ -585,6 +585,13 @@ const TeacherAssignmentEditor = ({
     const handleStandardApplied = useCallback(() => {
         if (firstPageTextRef.current) firstPageTextRef.current.focus();
     }, []);
+    const advancedPanelRef = useRef(null);
+    // ［説明］scrolls in one frame (#3434): the panel opens upward from the
+    // toggle, so bring all of it into the frame's view when the toggle is near the top.
+    useEffect(() => {
+        const panel = advancedPanelRef.current;
+        if (showAdvanced && panel && panel.scrollIntoView) panel.scrollIntoView({ block: 'nearest' });
+    }, [showAdvanced]);
     const handleToggleAdvanced = useCallback(() => setShowAdvanced((v) => !v), []);
     // ✕ (#1770): the panel unmounts, so keep the keyboard user on the toggle.
     const handleCloseAdvanced = useCallback(() => {
@@ -1078,6 +1085,7 @@ const TeacherAssignmentEditor = ({
                                 <div
                                     className={styles.assignmentAdvancedPanel}
                                     data-testid="classroom-assignment-advanced-panel"
+                                    ref={advancedPanelRef}
                                 >
                                     <PanelCloseButton
                                         testId="classroom-assignment-advanced-close"
