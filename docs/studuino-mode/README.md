@@ -1252,10 +1252,10 @@ Studuino モードで書きこむと、パソコンから操作するための�
 
 | フォルダ | 中身 | ライセンスの表記 | 著作権者 |
 |---|---|---|---|
-| `Studuino` | 本体 | GPL-2.0-or-later（`Studuino.cpp`・`Studuino.h`・`Bluetooth.h`・`libdefine.h`） | Artec Corporation |
-| `MMA8653` | 加速度センサー（本体が include） | GPL-2.0-or-later | Akafugu Corporation |
+| `Studuino` | 本体 | GPL-2.0-or-later（`Studuino.cpp`・`Studuino.h`・`Bluetooth.h`・`libdefine.h`。`LICENSE.txt` を同梱） | Artec Corporation |
+| `MMA8653` | 加速度センサー（本体が include） | GPL-2.0-or-later（`LICENSE.txt` を同梱） | Akafugu Corporation |
 | `MPU6050` | ジャイロ（本体が include） | MIT | Jeff Rowberg |
-| `IRremoteForStuduino` | 赤外線リモコン受信（本体が include） | LGPL-2.1 | Ken Shirriff ほか（アーテック社が改変） |
+| `IRremoteForStuduino` | 赤外線リモコン受信（本体が include） | LGPL-2.1（`LICENSE.txt` を同梱） | Ken Shirriff ほか（アーテック社が改変） |
 | `ColorSensor` | カラーセンサー（本体が include） | LGPL-2.1-or-later（`LICENSE.txt` を同梱） | Seeed Studio の Grove_I2C_Color_Sensor をアーテック社が改変 |
 
 ほかの 4 つ（`BusIOForStuduino`・`MSA301ForStuduino`・`Clock`・`Adafruit_CircuitPlayground`）は使わないので、コンテナに入れない。
@@ -1282,7 +1282,8 @@ Lambda が返す hex は、GPL のライブラリと利用者のプログラム�
 - `Studuino.h`・`Bluetooth.h`・`libdefine.h` は `Studuino.cpp` と同じく GPL-2.0-or-later。
 - `ColorSensor`（`ColorSensor.h` / `.cpp`）は、Seeed Studio の Grove_I2C_Color_Sensor ライブラリ（LGPL-2.1）を
   アーテック社が改変したもので、LGPL-2.1-or-later。
-- アーテック社は、上の表示を各ファイルに足し、`ColorSensor` にライセンスの全文（`LICENSE.txt`）を同梱した。
+- アーテック社は、上の表示を各ファイルに足し、`Studuino`・`MMA8653`・`IRremoteForStuduino`・`ColorSensor` などにライセンスの全文
+  （`LICENSE.txt`）を同梱した（使わない `BusIOForStuduino`・`MSA301ForStuduino` にも足された）。
   配布元の zip が差しかわったときは、`infra/smalruby-studuino-hex/container/third-party.json` の sha256 を新しい zip に合わせる
   （合わないと、ライブラリなしでコンテナを作る。`docs/infra/smalruby-studuino-hex.md`）。
 - 公式の配布元は <https://www.artec-kk.co.jp/studuino/ja/arduino.php>。スモウルビーでは、非公開の保管場所に置いて使ってもよい。
