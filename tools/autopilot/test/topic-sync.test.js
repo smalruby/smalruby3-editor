@@ -378,6 +378,7 @@ test('resolveEpicTopicConflict: モニターの解消ボタンを、develop を 
         readToken: 'r',
         getFacts: async (repo, n) => { reads.push(n); return { number: n, state: 'OPEN', headRefName: TOPIC, baseRefName: 'develop', mergeable: 'CONFLICTING' }; },
         startSync: (t) => { started.push(t); },
+        findOpenPr: async () => null,
     };
     const t = await em.resolveEpicTopicConflict(epic, cfg, state, quiet, deps);
     assert.deepEqual(t, { epic: 2438, topic: TOPIC, base: 'develop', topicPr: 2480 });
@@ -385,11 +386,15 @@ test('resolveEpicTopicConflict: モニターの解消ボタンを、develop を 
     assert.deepEqual(started, [t]);
     assert.equal(state.topicSyncs[2438].running, true);
     // 走っているあいだにもう一度押しても二重に始めない
-    assert.deepEqual(await em.resolveEpicTopicConflict(epic, cfg, state, quiet, deps), { ...t, already: true });
+    const again = await em.resolveEpicTopicConflict(epic, cfg, state, quiet, deps);
+    assert.equal(again.already, true);
+    assert.match(again.message, /取り込んでいます/);
     assert.equal(started.length, 1);
     // 取り込む PR を作って CI 待ちのあいだ（topic → develop の PR はまだ CONFLICTING）に押しても、始め直さない
     state.topicSyncs[2438] = { topic: TOPIC, base: 'develop', topicPr: null, syncPr: 2490 };
-    assert.deepEqual(await em.resolveEpicTopicConflict(epic, cfg, state, quiet, deps), { ...t, already: true });
+    const waiting = await em.resolveEpicTopicConflict(epic, cfg, state, quiet, deps);
+    assert.equal(waiting.already, true);
+    assert.match(waiting.message, /取り込む PR #2490/);
     assert.equal(started.length, 1);
     assert.equal(state.topicSyncs[2438].syncPr, 2490);
     // EPIC でない・PR が無い ときは null（呼び出し側が従来の resolve-conflict に回す）。EPIC でなければ read もしない
@@ -519,7 +524,7 @@ test('resolveEpicTopicConflict: モニターのボタンで始めたら、失敗
     const started = [];
     const item = { issue: 2806, kind: 'EPIC', tracker: true, prs: [{ number: 2900, state: 'OPEN', mergeable: 'CONFLICTING' }] };
     const t = await em.resolveEpicTopicConflict(item, cfg, state, quiet, {
-        readToken: 'r', startSync: (x) => started.push(x),
+        readToken: 'r', startSync: (x) => started.push(x), findOpenPr: async () => null,
         getFacts: async () => ({ number: 2900, state: 'OPEN', mergeable: 'CONFLICTING', headRefName: 'topic/a-2806', baseRefName: 'develop' }),
     });
     assert.equal(t.epic, 2806);
@@ -556,4 +561,92 @@ test('applyEpicTopicSync: 人間が取り込む PR を閉じたら、競合の�
     const merged = { running: new Map(), topicSyncs: { 2438: { topic: TOPIC, base: 'develop', topicPr: null, syncPr: 2484 } } };
     await em.applyEpicTopicSync([], cfg, merged, quiet, { ...deps, getPrMergeFacts: async (repo, pr) => ({ number: pr, state: 'MERGED' }) });
     assert.equal(merged.topicSyncFailed, undefined);
+});
+
+const conflictEpic = { issue: 2438, kind: 'EPIC', tracker: true, prs: [{ number: 2480, state: 'OPEN', mergeable: 'CONFLICTING' }] };
+const conflictFacts = async (repo, n) => ({ number: n, state: 'OPEN', headRefName: TOPIC, baseRefName: 'develop', mergeable: 'CONFLICTING' });
+
+test('resolveEpicTopicConflict: 競合で人間に渡した取り込む PR は、ボタンで同じ PR のブランチを解き直す（#3308）', async () => {
+    const started = [];
+    const state = { running: new Map(), topicSyncs: {
+        2438: { topic: TOPIC, base: 'develop', topicPr: null, syncPr: 2490, handedOff: true, hitlCause: 'conflict' },
+    } };
+    const t = await em.resolveEpicTopicConflict(conflictEpic, cfg, state, quiet, {
+        readToken: 'r', getFacts: conflictFacts, startSync: (x) => started.push(x),
+        findOpenPr: async () => { throw new Error('追跡があれば探さない'); },
+    });
+    assert.equal(t.already, undefined);
+    assert.deepEqual(started, [{ epic: 2438, topic: TOPIC, base: 'develop', topicPr: 2480, syncPr: 2490 }]);
+    // 取り込む PR の追跡は残したまま（running の間は tick が触らない）
+    assert.equal(state.topicSyncs[2438].running, true);
+    assert.equal(state.topicSyncs[2438].syncPr, 2490);
+});
+
+test('resolveEpicTopicConflict: CI で人間に渡した取り込む PR は解き直さず、何を待っているかを返す（#3308）', async () => {
+    const started = [];
+    const state = { running: new Map(), topicSyncs: {
+        2438: { topic: TOPIC, base: 'develop', topicPr: null, syncPr: 2490, handedOff: true, hitlCause: 'ci' },
+    } };
+    const t = await em.resolveEpicTopicConflict(conflictEpic, cfg, state, quiet, {
+        readToken: 'r', getFacts: conflictFacts, startSync: (x) => started.push(x), findOpenPr: async () => null,
+    });
+    assert.equal(t.already, true);
+    assert.match(t.message, /取り込む PR #2490 を人間に渡しています/);
+    assert.equal(started.length, 0);
+});
+
+test('resolveEpicTopicConflict: 追跡が無くても取り込む PR が開いていれば、作り直さずにそのブランチを解く（#3308）', async () => {
+    const started = [];
+    const found = [];
+    const state = { running: new Map() };
+    await em.resolveEpicTopicConflict(conflictEpic, cfg, state, quiet, {
+        readToken: 'r', getFacts: conflictFacts, startSync: (x) => started.push(x),
+        findOpenPr: async (repo, head, base) => { found.push({ head, base }); return { number: 2490, mergeable: 'CONFLICTING' }; },
+    });
+    assert.deepEqual(found, [{ head: `${TOPIC}-sync-develop`, base: TOPIC }]);
+    assert.equal(started[0].syncPr, 2490);
+    assert.equal(state.topicSyncs[2438].syncPr, 2490);
+});
+
+test('runTopicSync: 取り込む PR がもうあれば、topic との競合も解いて push だけし、PR を作り直さない（#3308）', async () => {
+    const resolved = [];
+    const { calls, deps } = syncIo({
+        followBaseBranch: async (cwd, branch, say, o = {}) => ({ status: 'conflict', baseRef: `origin/${branch}`, files: ['a.js'], keep: o.keepConflict }),
+        runConflictResolver: async (p) => { resolved.push(p.baseBranch); return { ok: true, summary: 's' }; },
+    });
+    const state = { running: new Map(), topicSyncs: { 2438: { running: true, syncPr: 2490 } } };
+    const r = await em.runTopicSync({ epic: 2438, topic: TOPIC, base: 'develop', topicPr: 2480, syncPr: 2490 }, cfg, state, quiet, deps);
+    assert.deepEqual(r, { ok: true, pr: 2490 });
+    assert.deepEqual(resolved, [TOPIC, 'develop']);
+    assert.deepEqual(calls.branch, []);
+    assert.deepEqual(calls.created, []);
+    assert.ok(calls.exec.some((c) => c[0] === 'BG' && c.includes(`HEAD:refs/heads/${TOPIC}-sync-develop`)));
+    // CI を待って tick がマージする（人間に渡した印は外す）
+    assert.deepEqual(state.topicSyncs[2438], { topic: TOPIC, base: 'develop', topicPr: null, syncPr: 2490 });
+});
+
+test('runTopicSync: 取り込む PR があって解けなければ、追跡を人間に渡したまま残す（#3308）', async () => {
+    const { calls, deps } = syncIo({ runConflictResolver: async () => ({ ok: false, reason: '両側の意図が読めない' }) });
+    const state = { running: new Map(), topicSyncs: { 2438: { running: true, syncPr: 2490 } } };
+    const r = await em.runTopicSync({ epic: 2438, topic: TOPIC, base: 'develop', topicPr: 2480, syncPr: 2490 }, cfg, state, quiet, deps);
+    assert.equal(r.ok, false);
+    assert.deepEqual(calls.created, []);
+    assert.match(calls.posts[0].body, /取り込む PR #2490/);
+    assert.ok(calls.posts[0].body.includes(ep.topicSyncHandoffMarker(2490, 'conflict')));
+    assert.deepEqual(state.topicSyncs[2438],
+        { topic: TOPIC, base: 'develop', topicPr: null, syncPr: 2490, handedOff: true, hitlCause: 'conflict' });
+});
+
+test('topicConflictButtonPlan: 解消ボタンで、追跡から何をするかを決める（#3308）', () => {
+    assert.deepEqual(ep.topicConflictButtonPlan(null), { action: 'start' });
+    assert.deepEqual(ep.topicConflictButtonPlan({ topic: TOPIC, syncPr: null }), { action: 'start' });
+    assert.equal(ep.topicConflictButtonPlan({ topic: TOPIC, running: true, syncPr: 2490 }).action, 'already');
+    assert.deepEqual(ep.topicConflictButtonPlan({ syncPr: 2490, handedOff: true, hitlCause: 'conflict' }),
+        { action: 'resolve-existing', syncPr: 2490 });
+    const ci = ep.topicConflictButtonPlan({ syncPr: 2490, handedOff: true, hitlCause: 'ci' });
+    assert.equal(ci.action, 'already');
+    assert.match(ci.message, /人間に渡しています/);
+    const waiting = ep.topicConflictButtonPlan({ topic: TOPIC, syncPr: 2490 });
+    assert.equal(waiting.action, 'already');
+    assert.match(waiting.message, /CI を待っています/);
 });
