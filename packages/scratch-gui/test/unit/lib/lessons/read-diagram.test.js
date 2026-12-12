@@ -108,7 +108,15 @@ describe('read-diagram (読んで作るチャレンジ)', () => {
         expect(challenge.mode).toBeNull();
         expect(challenge.explanation).toBeNull();
         expect(challenge.steps).toEqual([
-            { title: TASK, target: null, focus: null, blocks: null, spotlight: false, advanceOn: null },
+            {
+                title: TASK,
+                target: null,
+                focus: null,
+                blocks: null,
+                ruby: null,
+                spotlight: false,
+                advanceOn: null,
+            },
         ]);
     });
 

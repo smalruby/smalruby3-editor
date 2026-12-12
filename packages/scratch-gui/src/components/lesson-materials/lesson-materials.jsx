@@ -6,6 +6,7 @@ import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useState } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
+import ExternalLinkIcon from '../external-link-icon/external-link-icon.jsx';
 import styles from './lesson-materials.css';
 
 const messages = defineMessages({
@@ -118,15 +119,17 @@ const LessonMaterials = ({ materials, onOpen = null, className = null, compact =
                             data-testid="lesson-materials-link"
                         >
                             <span data-testid="lesson-materials-title">{shownTitle}</span>
-                            <span aria-hidden="true">{' ↗'}</span>
+                            <ExternalLinkIcon />
                         </a>
                     ) : (
                         <span className={styles.title} data-testid="lesson-materials-title">
                             {shownTitle}
                         </span>
                     )}
+                    {/* 区切りの空白は一言のまとまりの外に置く。compact で一言を inline-block にしたとき、
+                        まとまりの頭の空白は行頭として消えるので、題名と「・」の間が詰まる（#3309） */}{' '}
                     <span className={styles.note} data-testid="lesson-materials-note">
-                        {` ・ ${shownNote}`}
+                        {`・ ${shownNote}`}
                     </span>
                 </span>
             </div>

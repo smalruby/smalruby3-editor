@@ -238,7 +238,8 @@ const RubyToolbar = (props) => {
     );
 
     return (
-        <div className={styles.toolbar}>
+        // The data-testid is where the hint of a lesson points at (lib/lessons/hint-targets.js RUBY_TOOLBAR)
+        <div className={styles.toolbar} data-testid="ruby-toolbar">
             {/* Run Part */}
             <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
                 <button

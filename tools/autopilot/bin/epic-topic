@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+'use strict';
+// EPIC の子を集める topic ブランチを決めて（無ければ develop から作って）、子が topic 宛てかを確かめる。
+// decompose が sub-issue を作る前と後に使う。以前は EPIC の本文に `autopilot-base:` があるときだけ子へ書き写していたので、
+// 無い EPIC の子が develop 宛てになり、sub-issue ごとに人間へ develop へのマージを頼むことになった。
+//   tools/autopilot/bin/epic-topic ensure <EPIC> [--repo owner/name]
+//     出力（1 行の JSON）: {"topic":"topic/...","action":"inherit|existing|remote|create","created":true|false}
+//   tools/autopilot/bin/epic-topic check <EPIC> [--topic topic/...] [--repo owner/name]
+//     出力（1 行の JSON）: {"topic":"topic/...","missing":[番号...]}。missing があれば終了コード 2
+// gh は Bot のトークンで読む（worker には個人のトークンが無い・#2908）。push は bin/bot-git。
+const { execFileSync } = require('child_process');
+const path = require('path');
+const { decomposeTopicPlan, childrenMissingTopicBase } = require('../src/release-check');
+const { parseBaseBranch } = require('../src/phases');
+
+const ROOT = path.resolve(__dirname, '..', '..', '..');
+const BOT_GH = path.join(ROOT, 'bin', 'bot-gh');
+const BOT_GIT = path.join(ROOT, 'bin', 'bot-git');
+
+function arg(name) {
+    const i = process.argv.indexOf(name);
+    return i >= 0 ? process.argv[i + 1] : null;
+}
+
+function ghJson(args) {
+    return JSON.parse(execFileSync(BOT_GH, args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }));
+}
+
+/** EPIC の sub-issue（番号・本文・ラベル・状態） */
+function subIssues(repo, epic) {
+    const pages = ghJson(['api', '--paginate', '--slurp', `repos/${repo}/issues/${epic}/sub_issues?per_page=100`]);
+    return pages.flat().map((s) => ({ number: s.number, body: s.body || '', labels: s.labels || [], state: s.state,
+        subIssues: (s.sub_issues_summary && s.sub_issues_summary.total) || 0 }));
+}
+
+/** リモートの topic/* ブランチ */
+function remoteTopicBranches() {
+    const out = execFileSync('git', ['ls-remote', '--heads', 'origin', 'topic/*'], { cwd: ROOT, encoding: 'utf8' });
+    return out.split('\n').map((l) => l.split('\t')[1]).filter(Boolean);
+}
+
+function createTopic(topic, from) {
+    execFileSync('git', ['fetch', '-q', 'origin', from], { cwd: ROOT, stdio: 'inherit' });
+    execFileSync(BOT_GIT, ['push', 'origin', `refs/remotes/origin/${from}:refs/heads/${topic}`], { cwd: ROOT, stdio: 'inherit' });
+    // push が黙って失敗していないかをリモートで確かめる
+    if (!remoteTopicBranches().some((b) => b === `refs/heads/${topic}`)) {
+        throw new Error(`${topic} をリモートに作れませんでした`);
+    }
+}
+
+function ensure(repo, epic) {
+    const issue = ghJson(['api', `repos/${repo}/issues/${epic}`]);
+    const children = subIssues(repo, epic);
+    const plan = decomposeTopicPlan({
+        epic, title: issue.title, epicBody: issue.body || '',
+        existingBodies: children.map((c) => c.body), remoteBranches: remoteTopicBranches(),
+    });
+    if (plan.action === 'create') createTopic(plan.topic, plan.from);
+    return { topic: plan.topic, action: plan.action, created: plan.action === 'create' };
+}
+
+function check(repo, epic, topicArg) {
+    const children = subIssues(repo, epic);
+    let topic = topicArg;
+    if (!topic) {
+        const issue = ghJson(['api', `repos/${repo}/issues/${epic}`]);
+        topic = decomposeTopicPlan({
+            epic, title: issue.title, epicBody: issue.body || '',
+            existingBodies: children.map((c) => c.body), remoteBranches: remoteTopicBranches(),
+        }).topic;
+    }
+    const missing = childrenMissingTopicBase({ topic, children });
+    const wrong = missing.map((n) => {
+        const c = children.find((x) => x.number === n);
+        return { number: n, base: parseBaseBranch(c.body) || null };
+    });
+    return { topic, missing, wrong };
+}
+
+function main() {
+    const [cmd, epicArg] = process.argv.slice(2);
+    const epic = Number(epicArg);
+    const repo = arg('--repo') || process.env.AUTOPILOT_REPO || 'smalruby/smalruby3-editor';
+    if (!['ensure', 'check'].includes(cmd) || !Number.isInteger(epic) || epic <= 0) {
+        process.stderr.write('使い方: epic-topic ensure <EPIC> | epic-topic check <EPIC> [--topic topic/...]\n');
+        process.exit(64);
+    }
+    if (cmd === 'ensure') {
+        process.stdout.write(`${JSON.stringify(ensure(repo, epic))}\n`);
+        return;
+    }
+    const out = check(repo, epic, arg('--topic'));
+    process.stdout.write(`${JSON.stringify(out)}\n`);
+    if (out.missing.length) process.exit(2);
+}
+
+try {
+    main();
+} catch (e) {
+    process.stderr.write(`epic-topic: ${e.message}\n`);
+    process.exit(1);
+}

@@ -63,9 +63,11 @@ import { shapeOf } from '../lib/classroom-evaluation/shape-tags.js';
 import { diffFromStarter } from '../lib/classroom-evaluation/starter-diff.js';
 import { isSameLessonScoring } from '../lib/classroom-lesson-settings.js';
 import { lessonScoresBySeat } from '../lib/classroom-lesson-summary.js';
+import { standardTimeNumbers } from '../lib/classroom-standard-assignments.js';
 import { findCourse } from '../lib/lessons/courses.js';
 import translateError from './classroom-error-utils.js';
 import useGradingRubric from './use-grading-rubric.js';
+import { useStandardIndex } from './use-standard-source.js';
 
 const evaluationMessages = defineMessages({
     lessonRemoved: {
@@ -165,7 +167,9 @@ const useTeacherEvaluation = ({
     openSubmission,
 }) => {
     const [evalGroup, setEvalGroup] = useState(null);
-    // Every assignment of the class, the newest first (the gradebook's columns).
+    // 目録（index.json）: 授業日が未定の課題の列を第何時の順に並べるのに使う（#3541）。
+    const standardIndex = useStandardIndex((classrooms || []).some((c) => c && c.standardSource));
+    // Every assignment of the class, the newest first and the undecided ones last (the gradebook's columns).
     const [evalLessons, setEvalLessons] = useState([]);
     // 'book' (the gradebook) | 'assignment' (one assignment's grading) | 'overall' (#2426)
     const [view, setView] = useState('book');
@@ -382,16 +386,18 @@ const useTeacherEvaluation = ({
     const handleShowEvaluation = useCallback(
         (group) => {
             clearError();
+            const groupClassrooms = (classrooms || []).filter((c) => c.groupId === group.groupId);
+            // 授業日が未定の課題はいちばん右に、第何時の順に並べる（#3541。目録が読めるまでは作った順）。
             const lessons = gradebookColumns(
-                (classrooms || [])
-                    .filter((c) => c.groupId === group.groupId)
-                    .map((c) => ({
-                        classroomId: c.classroomId,
-                        assignmentName: c.assignmentName || '',
-                        hasLesson: !!c.hasLesson,
-                        sortDate: c.sortDate || null,
-                        createdAt: c.createdAt || null,
-                    })),
+                groupClassrooms.map((c) => ({
+                    classroomId: c.classroomId,
+                    assignmentName: c.assignmentName || '',
+                    hasLesson: !!c.hasLesson,
+                    sortDate: c.sortDate || null,
+                    createdAt: c.createdAt || null,
+                    lessonDateUndecided: c.lessonDateUndecided === true,
+                })),
+                { numberOf: standardTimeNumbers(groupClassrooms, standardIndex) },
             );
             flushAllSaves();
             shownGroupRef.current = group.groupId;
@@ -448,7 +454,7 @@ const useTeacherEvaluation = ({
                 if (unauthorized) handleTeacher401();
             });
         },
-        [classrooms, clearError, setPhase, stopRuns, startRun, flushAllSaves, handleTeacher401],
+        [classrooms, standardIndex, clearError, setPhase, stopRuns, startRun, flushAllSaves, handleTeacher401],
     );
 
     const handleBackFromEvaluation = useCallback(() => {

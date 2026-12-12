@@ -51,6 +51,8 @@ paths:
 | `src/api-ledger-io.js` | 記録の I/O（gh を走らせて追記・`withApiScope` の文脈・`/api-usage` の読み取り）。`project.js` の `gh()` と daemon から呼ぶ | 判断を書かない（api-ledger.js へ）。記録の失敗で gh の呼び出しを止めない |
 | `src/usage.js` / `src/version.js` / `src/pw-check.js` | usage ファイル読取 / 稼働バージョン・更新検知 / headless UI 確認ヘルパー | — |
 | `src/learnings.js` / `src/tasks.js` | 学び（M6/R1）・タスク（E1）の判断の**純粋関数** | phases.js と同じ（I/O・時計・乱数なし） |
+| `src/credentials.js` | Bot の鍵と読むだけの PAT の期限の見張りの判断の**純粋関数**（応答の頭・日付の読み取り・知らせの段・Issue の文・`credentialAlertPlan`・#3355） | phases.js と同じ（I/O・時計・乱数なし）。トークンや鍵の中身を入力にしない |
+| `src/credentials-io.js` | 期限の事実を集める I/O（応答の頭・`rotated-at`・鍵のファイルの更新日時）と `bin/credential-expiry` の本体 | 判断を書かない（credentials.js へ）。`.pem` の中身・トークンの値を読まない・出さない。PAT の頭は `gh` の `exactToken` で読む（Bot へ切りかえない） |
 | `src/learn-tasks.js` | 学び・タスクの I/O（`tmp/` の置き場・Issue に結びつかない worker・`/learnings*` `/tasks*`）。daemon からは tick と startHttp の 2 か所でだけ呼ぶ | 判断を書かない（learnings.js / tasks.js へ）。GitHub は project.js 経由 |
 
 **新しい判断ロジックを追加する手順**: ① phases.js に純粋関数として書く → ② `test/` に

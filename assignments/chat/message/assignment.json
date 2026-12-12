@@ -1,0 +1,53 @@
+{
+    "schemaVersion": 2,
+    "id": "chat-message",
+    "unit": "chat",
+    "name": "message",
+    "version": "1.0.0",
+    "number": 3,
+    "title": "メッセージで 2 人がやりとりする",
+    "goal": "メッセージを使って、2 つのスプライトがやりとりするプログラムを作る。",
+    "schoolType": "jhs",
+    "grade": 2,
+    "subject": "技術・家庭科〈技術分野〉",
+    "curriculum": [
+        {
+            "edition": "2017",
+            "item": "D(2)",
+            "title": "双方向性のあるコンテンツのプログラミングによる問題解決"
+        }
+    ],
+    "hours": 1,
+    "starter": null,
+    "license": "CC0-1.0",
+    "worksheetPages": [
+        4
+    ],
+    "lessons": [
+        {
+            "course": "chat-wo-tsukurou",
+            "lessons": [
+                "chat-l3"
+            ],
+            "challenges": [
+                "chat-l3-local-message"
+            ]
+        }
+    ],
+    "submit": {
+        "project": "03_メッセージ",
+        "worksheet": false
+    },
+    "files": [
+        {
+            "file": "student/worksheet.pdf",
+            "kind": "worksheet",
+            "audience": "student"
+        },
+        {
+            "file": "teacher/worksheet.pdf",
+            "kind": "worksheet",
+            "audience": "teacher"
+        }
+    ]
+}

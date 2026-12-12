@@ -84,15 +84,24 @@ class StuduinoPracticeBoard {
     }
 
     /**
-     * A project was read in (also "File > New"): put the servo back to its first angle and calibration, and
-     * read the port settings again. Loading a project stops all (PROJECT_STOP_ALL), which turns off the LEDs
-     * and stops the motors, but stopAll keeps the servo's angle, as the real board does. The green flag
-     * (PROJECT_START) keeps it too (#3159).
+     * A project was read in (also "File > New"): put the servo back to its first angle and calibration, put the
+     * motor speeds back to the first speed, and read the port settings again. Loading a project stops all
+     * (PROJECT_STOP_ALL), which turns off the LEDs and stops the motors, but stopAll keeps the servo's angle and
+     * the speeds, as the real board does. The green flag (PROJECT_START) keeps them too (#3159, #3183).
      */
     resetForNewProject() {
-        const servoChanged = this.servo.degree !== DEFAULT_ARM_DEGREE || this.servo.calibration !== 0;
+        let changed = this.servo.degree !== DEFAULT_ARM_DEGREE || this.servo.calibration !== 0;
         this.servo = { degree: DEFAULT_ARM_DEGREE, calibration: 0 };
-        if (!this.syncLayout() && servoChanged) {
+        MOTOR_POSITIONS.forEach((position) => {
+            this.dcMotorPowerRatios[position] = DEFAULT_DC_MOTOR_POWER_RATIO;
+        });
+        Object.values(this.motors).forEach((motor) => {
+            if (motor.speed !== DEFAULT_DC_MOTOR_POWER_RATIO) {
+                motor.speed = DEFAULT_DC_MOTOR_POWER_RATIO;
+                changed = true;
+            }
+        });
+        if (!this.syncLayout() && changed) {
             this.emitState();
         }
     }

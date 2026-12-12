@@ -6,6 +6,8 @@
 import EventEmitter from 'events';
 import {
     attachGoalMonitor,
+    emitRubyEditApplied,
+    RUBY_EDIT_APPLIED_EVENT,
     KOSHIEN_MOCK_STATE_EVENT,
     readKoshienPlayer,
     takeCostumeCounts,
@@ -612,6 +614,40 @@ describe('attachGoalMonitor and the Studuino command record (#2193)', () => {
         expect(onSatisfied).toHaveBeenCalledTimes(1);
         expect(runtime.listenerCount('STUDUINO_COMMAND_LOG')).toBe(0);
         detach();
+    });
+});
+
+// ルビーのコース（#3042）: ルビータブで書きかえた Ruby がブロックになったら、エディタが runtime に知らせる
+describe('attachGoalMonitor and the Ruby edited in the Ruby tab (#3042)', () => {
+    let runtime;
+    let vm;
+    let cat;
+    beforeEach(() => {
+        cat = makeTarget({ id: 'cat', blocks: { flag: { opcode: 'event_whenflagclicked', fields: {} } } });
+        vm = makeVm([makeTarget({ id: 'stage', isStage: true }), cat]);
+        runtime = vm.runtime;
+        runtime._primitives.looks_say = jest.fn();
+    });
+
+    test('a script run after the Ruby edit was applied satisfies rubyEdited', () => {
+        const onSatisfied = jest.fn();
+        const detach = attachGoalMonitor(vm, [{ type: 'rubyEdited' }], onSatisfied);
+        exec(runtime, hatThread(cat, 'flag'), 'looks_say', { MESSAGE: 'a' });
+        runtime.emit('BEFORE_STEP');
+        expect(onSatisfied).not.toHaveBeenCalled();
+        emitRubyEditApplied(vm);
+        runtime.emit('BEFORE_STEP');
+        expect(onSatisfied).not.toHaveBeenCalled();
+        exec(runtime, hatThread(cat, 'flag'), 'looks_say', { MESSAGE: 'a' });
+        runtime.emit('BEFORE_STEP');
+        expect(onSatisfied).toHaveBeenCalledTimes(1);
+        expect(runtime.listenerCount(RUBY_EDIT_APPLIED_EVENT)).toBe(0);
+        detach();
+    });
+
+    test('emitRubyEditApplied does nothing without a VM', () => {
+        expect(() => emitRubyEditApplied(null)).not.toThrow();
+        expect(() => emitRubyEditApplied({})).not.toThrow();
     });
 });
 

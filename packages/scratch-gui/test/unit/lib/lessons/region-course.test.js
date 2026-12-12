@@ -92,7 +92,7 @@ describe('course "ちほうクイズをつくろう" (#2797)', () => {
     test('introduces Chapter 3 of the book as the related material (no link until the human decides it)', () => {
         const { materials } = findCourse(COURSE_ID);
         expect(materials.map((m) => [m.id, m.kind, m.url])).toEqual([
-            ['kirakira-ruby-ch3', MATERIAL_KINDS.BOOK, null],
+            ['kirakira-ruby-ch3', MATERIAL_KINDS.BOOK, 'https://bookplus.nikkei.com/atcl/catalog/20/P60510/'],
         ]);
         expect(ja[materials[0].title.id]).toMatch(/第 3 章/);
         expect(jaHira[materials[0].note.id]).not.toMatch(/\p{Script=Han}/u);

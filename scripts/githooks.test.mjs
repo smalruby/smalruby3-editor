@@ -1,8 +1,8 @@
 // node --test scripts/githooks.test.mjs
 //
 // The commit hooks in .githooks/ run with node only (#3073): a repository without husky and
-// without node_modules can commit, a bad message or a staged DEV_BYPASS_TOKEN value stops the
-// commit, and a missing node stops it with the reason.
+// without node_modules can commit, any commit message is accepted (the form is not checked, #3523),
+// a staged DEV_BYPASS_TOKEN value stops the commit, and a missing node stops it with the reason.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -17,11 +17,8 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 // (it has its own tests); the others are the real scripts.
 const COPIED = [
     '.githooks/pre-commit',
-    '.githooks/commit-msg',
     '.githooks/_require-node.sh',
     '.husky/pre-commit',
-    'commitlint.config.js',
-    'scripts/check-commit-msg.mjs',
     'scripts/check-dev-bypass-token.mjs',
     'scripts/check-education-content.mjs',
 ];
@@ -71,11 +68,10 @@ test('a good message commits without husky or node_modules', (t) => {
     assert.equal(r.status, 0, r.output);
 });
 
-test('a bad message stops the commit', (t) => {
+test('the form of the commit message is not checked', (t) => {
     const dir = makeRepo(t);
-    const r = commit(dir, 'Add the hooks');
-    assert.notEqual(r.status, 0);
-    assert.match(r.output, /type-empty/);
+    const r = commit(dir, 'Add the hooks.');
+    assert.equal(r.status, 0, r.output);
 });
 
 test('a staged DEV_BYPASS_TOKEN value stops the commit', (t) => {
@@ -106,7 +102,7 @@ test('.husky/pre-commit forwards to .githooks/pre-commit without husky.sh', (t) 
     const dir = makeRepo(t, '.husky');
     writeFileSync(join(dir, 'leak.env'), `DEV_BYPASS_${'TOKEN'}=${'z9'.repeat(10)}\n`);
     execFileSync('git', ['add', 'leak.env'], { cwd: dir });
-    // .husky/commit-msg (upstream) needs husky.sh, so skip only the commit-msg hook here
+    // .husky/commit-msg (upstream, unused) needs husky.sh; the pre-commit stops the commit first
     const r = spawnSync('git', ['-c', 'core.hooksPath=.husky', 'commit', '-q', '-m', 'feat: x'], {
         cwd: dir,
         encoding: 'utf8',

@@ -1,6 +1,6 @@
 /**
  * 「プログラムを入れる」の code（locale ごと。Issue #1488）を、その locale の新しい作品に入れて
- * 本物の VM で動かし、チャレンジの操作をしたら goal を満たすかを確かめる。このファイルはブロックのレッスン以外（chat-* など）のチャレンジ。
+ * 本物の VM で動かし、チャレンジの操作をしたら goal を満たすかを確かめる。このファイルは、ほかの per-locale のファイルが受け持たないチャレンジ（chat-* など）。
  *
  * courses.test.js は code が変換できることと、goal がセリフの文字を許すことを別々に見ている。
  * ここでは両方をつなげて、ja / ja-Hira / en の code のセリフ・変数名・リスト名・メッセージ名が、
@@ -13,6 +13,10 @@
 import { OPERATIONS } from '../../../helpers/lesson-goal-operations';
 import { LOCALES, WAIT_FOR_GOAL_MS, prepareRun, quitVm, until } from '../../../helpers/lesson-goal-run';
 
+// The operations that the other challenge-goals-per-locale-*.test.js files run. This file runs the rest,
+// so a new kind of operation is still run somewhere until it gets its own file.
+const RUN_BY_OTHER_FILES = ['blocks-', 'catch-', 'mbit-', 'polygon-', 'region-', 'rhythm-'];
+
 describe('the code of every locale satisfies the goal when run in a new project of that locale', () => {
     let vm;
 
@@ -23,7 +27,7 @@ describe('the code of every locale satisfies the goal when run in a new project 
 
     const cases = [];
     Object.keys(OPERATIONS)
-        .filter((id) => !id.startsWith('blocks-'))
+        .filter((id) => !RUN_BY_OTHER_FILES.some((prefix) => id.startsWith(prefix)))
         .forEach((id) => LOCALES.forEach((locale) => cases.push([id, locale])));
 
     test.each(cases)(

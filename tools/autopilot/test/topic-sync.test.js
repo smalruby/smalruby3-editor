@@ -333,6 +333,19 @@ test('runTopicSync: 解けなければ EPIC に理由を書いて追跡をやめ
     assert.deepEqual(state.topicSyncs, {});
 });
 
+test('#3506 runTopicSync: 止めた印を resolver に渡し、止めたら EPIC に理由を書いて印を捨てる', async () => {
+    let seen = null;
+    const { calls, deps } = syncIo({ runConflictResolver: async (q) => { seen = q.shouldStop(); return { ok: false, stopped: true, reason: '人間が止めました（POST /stop）' }; } });
+    const state = { running: new Map(), topicSyncs: { 2438: { running: true } }, conflictStops: new Set([2438]) };
+    const r = await em.runTopicSync({ epic: 2438, topic: TOPIC, base: 'develop', topicPr: 2479 }, cfg, state, quiet, deps);
+    assert.equal(seen, true);
+    assert.equal(r.ok, false);
+    assert.equal(calls.created.length, 0);
+    assert.match(calls.posts[0].body, /人間が止め/);
+    assert.equal(state.conflictStops.has(2438), false);
+    assert.equal(state.running.size, 0);
+});
+
 test('getEpicPrFacts: topic → develop の PR の mergeable と CI、取り込む PR を 1 回の GraphQL で読む', async () => {
     const project = require('../src/project');
     const args = [];
@@ -397,4 +410,204 @@ test('resolveEpicTopicConflict: モニターの解消ボタンを、develop を 
     assert.equal(await em.resolveEpicTopicConflict({ issue: 9, prs: epic.prs }, cfg, {}, quiet, deps), null);
     assert.equal(await em.resolveEpicTopicConflict({ ...epic, prs: [] }, cfg, {}, quiet, deps), null);
     assert.deepEqual(reads, []);
+});
+
+// --- リリース確認で待っている EPIC の topic が develop と競合したら取りこむ（#3341） ---
+
+const watchItem = (issue, extra = {}) => ({ issue, itemId: `I${issue}`, kind: 'EPIC', tracker: true, status: 'In Progress',
+    aiStatus: 'Release Check', ...extra });
+const NOW = Date.parse('2026-12-10T00:00:00Z');
+const openPr = (number, headRefName, mergeable, body = '') => ({ number, headRefName, mergeable, body });
+
+test('shouldWatchTopicConflicts: 前に読んでから間隔を過ぎたときだけ読む', () => {
+    assert.equal(ep.shouldWatchTopicConflicts({ now: NOW, lastAt: null }), true);
+    assert.equal(ep.shouldWatchTopicConflicts({ now: NOW, lastAt: NOW - 60 * 1000 }), false);
+    assert.equal(ep.shouldWatchTopicConflicts({ now: NOW, lastAt: NOW - 10 * 60 * 1000 }), true);
+});
+
+test('selectTopicConflictWatch: Release Check・EPIC Decomposed の EPIC だけを選ぶ', () => {
+    const items = [
+        watchItem(2806),
+        watchItem(2859, { aiStatus: 'EPIC Decomposed' }),
+        watchItem(2086, { status: 'Close' }), // 終端
+        { issue: 2087, kind: 'Issue', status: 'In Progress', aiStatus: 'Implementing' },
+        watchItem(2088, { aiStatus: 'Implementing' }),
+    ];
+    assert.deepEqual(ep.selectTopicConflictWatch(items, { now: NOW }), [2806, 2859]);
+});
+
+test('selectTopicConflictWatch: 追跡中・取りこみに失敗してから 1 日以内の EPIC は選ばない', () => {
+    const items = [watchItem(2806), watchItem(2859), watchItem(2086)];
+    assert.deepEqual(ep.selectTopicConflictWatch(items, {
+        now: NOW, tracked: { 2806: { topic: 'topic/a-2806' } }, failed: { 2859: NOW - 60 * 60 * 1000, 2086: NOW - 25 * 60 * 60 * 1000 },
+    }), [2086]);
+});
+
+test('topicPrForEpic: 目印・子の topic・Refs・ブランチ名の順で EPIC の PR を選ぶ', () => {
+    const child = openPr(1, 'topic/autopilot-3000', 'MERGEABLE', 'Refs #2806');
+    const marked = openPr(2, 'topic/marked', 'CONFLICTING', `${ep.epicPrMarker(2806)}\nRefs #2806`);
+    const other = openPr(3, 'topic/other', 'CONFLICTING', `${ep.epicPrMarker(9999)}\nRefs #2806`);
+    const human = openPr(4, 'topic/human', 'CONFLICTING', 'EPIC です。Refs #2859');
+    const named = openPr(5, 'topic/studuino-2086', 'MERGEABLE', '');
+    const prs = [child, other, human, named, marked];
+    assert.deepEqual(ep.topicPrForEpic(2806, prs), { number: 2, topic: 'topic/marked', mergeable: 'CONFLICTING' });
+    assert.equal(ep.topicPrForEpic(2859, prs).number, 4);
+    assert.equal(ep.topicPrForEpic(2086, prs).number, 5);
+    assert.equal(ep.topicPrForEpic(2086, prs, 'topic/human').number, 4);
+    // 子の head（topic/autopilot-<N>）と、ほかの EPIC の目印を持つ PR は選ばない
+    assert.equal(ep.topicPrForEpic(3000, [child]), null);
+    assert.equal(ep.topicPrForEpic(2806, [child, other]), null);
+    // #2806 と #28060 を取り違えない
+    assert.equal(ep.topicPrForEpic(2806, [openPr(6, 'topic/x', 'CONFLICTING', 'Refs #28060')]), null);
+});
+
+test('topicConflictSyncTarget: 競合しているときだけ取りこみの対象にする', () => {
+    const base = { epic: 2806, topic: 'topic/a-2806', base: 'develop' };
+    assert.equal(ep.topicConflictSyncTarget({ ...base, topicPr: null }), null);
+    assert.equal(ep.topicConflictSyncTarget({ ...base, topicPr: { number: 2900, mergeable: 'MERGEABLE' } }), null);
+    assert.equal(ep.topicConflictSyncTarget({ ...base, topicPr: { number: 2900, mergeable: 'UNKNOWN' } }), null);
+    assert.deepEqual(ep.topicConflictSyncTarget({ ...base, topicPr: { number: 2900, mergeable: 'CONFLICTING' } }),
+        { epic: 2806, topic: 'topic/a-2806', base: 'develop', topicPr: { number: 2900, mergeable: 'CONFLICTING' }, syncPr: null });
+    // もう取りこむ PR があれば、新しく作らずにそれを見る
+    assert.equal(ep.topicConflictSyncTarget({ ...base, topicPr: { number: 2900, mergeable: 'CONFLICTING' }, syncPr: 3337 }).syncPr, 3337);
+});
+
+test('applyEpicTopicConflictWatch: リリース確認で待つ EPIC の topic → develop の PR が競合したら取りこみを始める', async () => {
+    const state = { running: new Map() };
+    const reads = [];
+    const synced = [];
+    const deps = {
+        readToken: 'r', now: () => NOW,
+        listOpenTopicPrs: async (repo, base) => {
+            reads.push(`list>${base}`);
+            return [openPr(2900, 'topic/a-2806', 'CONFLICTING', 'Refs #2806'), openPr(2901, 'topic/b-2859', 'MERGEABLE', 'Refs #2859')];
+        },
+        findOpenPr: async (repo, head, base) => { reads.push(`${head}>${base}`); return null; },
+        applyTopicSync: async (targets) => { synced.push(...targets); return targets.map((t) => ({ epic: t.epic, action: 'resolve' })); },
+    };
+    const items = [watchItem(2806), watchItem(2859, { aiStatus: 'EPIC Decomposed' })];
+    const done = await em.applyEpicTopicConflictWatch(items, cfg, state, quiet, deps);
+    assert.deepEqual(done.map((d) => d.epic), [2806]);
+    assert.deepEqual(synced, [{ epic: 2806, topic: 'topic/a-2806', base: 'develop',
+        topicPr: { number: 2900, mergeable: 'CONFLICTING' }, syncPr: null }]);
+    // 一覧 1 回と、競合していた EPIC の取りこむ PR の確かめだけ
+    assert.deepEqual(reads, ['list>develop', 'topic/a-2806-sync-develop>topic/a-2806']);
+    // 直後にもう一度呼んでも読まない（間隔）
+    reads.length = 0;
+    await em.applyEpicTopicConflictWatch(items, cfg, state, quiet, deps);
+    assert.deepEqual(reads, []);
+});
+
+test('applyEpicTopicConflictWatch: 見る EPIC が無ければ読まない・もう取りこむ PR があればそれを見る', async () => {
+    const reads = [];
+    const synced = [];
+    const deps = {
+        readToken: 'r', now: () => NOW,
+        listOpenTopicPrs: async () => { reads.push('list'); return [openPr(2900, 'topic/a-2806', 'CONFLICTING', 'Refs #2806')]; },
+        findOpenPr: async () => ({ number: 3337, mergeable: 'MERGEABLE' }),
+        applyTopicSync: async (targets) => { synced.push(...targets); return []; },
+    };
+    await em.applyEpicTopicConflictWatch([watchItem(2806, { aiStatus: 'Implementing' })], cfg, { running: new Map() }, quiet, deps);
+    assert.deepEqual(reads, []);
+    await em.applyEpicTopicConflictWatch([watchItem(2806)], cfg, { running: new Map() }, quiet, deps);
+    assert.equal(synced[0].syncPr, 3337);
+});
+
+test('runTopicSync: 取りこみに失敗したら覚え、しばらく自動では始め直さない（#3341）', async () => {
+    const state = { running: new Map() };
+    const deps = {
+        token: 'b', execFileP: async () => { throw new Error('boom'); },
+        createBranch: async () => {}, postIssueComment: async () => {},
+    };
+    await em.runTopicSync({ epic: 2806, topic: 'topic/a-2806', base: 'develop', topicPr: 2900 }, cfg, state, quiet, deps);
+    const failedAt = state.topicSyncFailed[2806];
+    assert.equal(failedAt, cfg.now());
+    assert.deepEqual(ep.selectTopicConflictWatch([watchItem(2806)], { now: failedAt + 60 * 60 * 1000, failed: state.topicSyncFailed }), []);
+    assert.deepEqual(ep.selectTopicConflictWatch([watchItem(2806)], { now: failedAt + 25 * 60 * 60 * 1000, failed: state.topicSyncFailed }),
+        [2806]);
+});
+
+test('resolveEpicTopicConflict: モニターのボタンで始めたら、失敗の覚えを消す（#3341）', async () => {
+    const state = { running: new Map(), topicSyncFailed: { 2806: NOW } };
+    const started = [];
+    const item = { issue: 2806, kind: 'EPIC', tracker: true, prs: [{ number: 2900, state: 'OPEN', mergeable: 'CONFLICTING' }] };
+    const t = await em.resolveEpicTopicConflict(item, cfg, state, quiet, {
+        readToken: 'r', startSync: (x) => started.push(x),
+        getFacts: async () => ({ number: 2900, state: 'OPEN', mergeable: 'CONFLICTING', headRefName: 'topic/a-2806', baseRefName: 'develop' }),
+    });
+    assert.equal(t.epic, 2806);
+    assert.equal(started.length, 1);
+    assert.equal(state.topicSyncFailed[2806], undefined);
+});
+
+test('applyEpicTopicSync: tick と競合の見張りが同時に見ても、取り込みを二重に始めない（#3341）', async () => {
+    const state = { running: new Map(), topicSyncs: {
+        2438: { topic: TOPIC, base: 'develop', topicPr: { number: 2479, mergeable: 'UNKNOWN' }, syncPr: null, polled: true },
+    } };
+    const started = [];
+    const deps = {
+        token: 'b', readToken: 'r', hasCapacity: () => true,
+        startSync: (t) => started.push(t),
+        // 読んでいるあいだに、もう 1 つの呼び出しが進む
+        getPrMergeFacts: async (repo, pr) => { await new Promise((r) => setImmediate(r)); return { number: pr, mergeable: 'CONFLICTING' }; },
+    };
+    await Promise.all([em.applyEpicTopicSync([], cfg, state, quiet, deps), em.applyEpicTopicSync([], cfg, state, quiet, deps)]);
+    assert.equal(started.length, 1);
+    assert.equal(state.topicSyncs[2438].running, true);
+});
+
+test('applyEpicTopicSync: 人間が取り込む PR を閉じたら、競合の見張りはしばらく作り直さない（#3341）', async () => {
+    const state = { running: new Map(), topicSyncs: {
+        2438: { topic: TOPIC, base: 'develop', topicPr: { number: 2479, mergeable: 'CONFLICTING' }, syncPr: 2484 },
+    } };
+    const deps = { token: 'b', readToken: 'r', getPrMergeFacts: async (repo, pr) => ({ number: pr, state: 'CLOSED' }) };
+    assert.deepEqual((await em.applyEpicTopicSync([], cfg, state, quiet, deps)).map((d) => d.action), ['none']);
+    assert.deepEqual(state.topicSyncs, {});
+    assert.equal(state.topicSyncFailed[2438], cfg.now());
+    assert.deepEqual(ep.selectTopicConflictWatch([watchItem(2438)], { now: cfg.now(), failed: state.topicSyncFailed }), []);
+    // マージされたときは覚えない
+    const merged = { running: new Map(), topicSyncs: { 2438: { topic: TOPIC, base: 'develop', topicPr: null, syncPr: 2484 } } };
+    await em.applyEpicTopicSync([], cfg, merged, quiet, { ...deps, getPrMergeFacts: async (repo, pr) => ({ number: pr, state: 'MERGED' }) });
+    assert.equal(merged.topicSyncFailed, undefined);
+});
+
+test('getEpicPrFacts: CheckRun の workflow 名と時刻を gh pr view と同じ形で返す (#2712)', async () => {
+    const project = require('../src/project');
+    let query = '';
+    const gh = async (a) => {
+        query = a.find((x) => String(x).startsWith('query=')) || '';
+        return JSON.stringify({ data: { repository: {
+            issue: null, ref: null, children: { nodes: [] }, syncPrs: { nodes: [] },
+            topicPrs: { nodes: [{ number: 1, body: '', mergeable: 'MERGEABLE',
+                commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: [
+                    { __typename: 'CheckRun', name: 'gui', status: 'COMPLETED', conclusion: 'FAILURE',
+                        startedAt: '2026-11-24T00:00:00Z', completedAt: '2026-11-24T00:10:00Z',
+                        checkSuite: { workflowRun: { workflow: { name: 'CI/CD' } } } },
+                    { __typename: 'CheckRun', name: 'gui', status: 'COMPLETED', conclusion: 'SUCCESS',
+                        startedAt: '2026-11-24T01:00:00Z', completedAt: '2026-11-24T01:10:00Z',
+                        checkSuite: { workflowRun: null } },
+                    { __typename: 'StatusContext', context: 'x', state: 'SUCCESS', createdAt: '2026-11-24T00:00:00Z' },
+                ] } } } }] } }] },
+        } } });
+    };
+    const f = await project.getEpicPrFacts('o/r', 1, TOPIC, 'develop', 't', { gh });
+    assert.match(query, /startedAt completedAt checkSuite\{workflowRun\{workflow\{name\}\}\}/);
+    assert.match(query, /StatusContext\{context state createdAt\}/);
+    const rollup = f.topicPrs[0].statusCheckRollup;
+    assert.equal(rollup[0].workflowName, 'CI/CD');
+    assert.equal(rollup[0].checkSuite, undefined);
+    assert.equal(rollup[1].workflowName, '');
+    assert.deepEqual(rollup[2], { __typename: 'StatusContext', context: 'x', state: 'SUCCESS', createdAt: '2026-11-24T00:00:00Z' });
+});
+
+test('previewStatus: 同じ check の古い run を外して判定する (#2712)', () => {
+    const at = (c, t) => ({ ...c, workflowName: 'CI/CD', startedAt: t, completedAt: t });
+    const okOld = at(ok('preview-deploy'), '2026-11-24T00:00:00Z');
+    const skipNew = at({ ...ok('preview-deploy'), conclusion: 'SKIPPED' }, '2026-11-24T01:00:00Z');
+    // 新しい run が skip なら、古い成功があってもプレビューは作られていない
+    assert.equal(ep.previewStatus({ mergeable: 'MERGEABLE', statusCheckRollup: [okOld, skipNew] }, { httpStatus: 200 }).state, 'missing');
+    // 古い失敗のあとに通っていれば ready
+    const failOld = at({ ...ok('preview-deploy'), conclusion: 'FAILURE' }, '2026-11-24T00:00:00Z');
+    const okNew = at(ok('preview-deploy'), '2026-11-24T01:00:00Z');
+    assert.equal(ep.previewStatus({ mergeable: 'MERGEABLE', statusCheckRollup: [failOld, okNew] }, { httpStatus: 200 }).state, 'ready');
 });

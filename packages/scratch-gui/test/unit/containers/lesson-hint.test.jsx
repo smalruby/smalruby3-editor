@@ -375,6 +375,25 @@ describe('LessonHint container', () => {
         );
     });
 
+    test('shows the Ruby of the step (steps[].ruby) of the UI locale beside the blocks', async () => {
+        const base = hintFor(1);
+        const ruby = { en: 'say("Hello!")\n', ja: 'say("こんにちは！")\n' };
+        const hint = { ...base, step: { ...base.step, ruby } };
+        const en = renderContainer({ ...baseProps(), hint }, 'en');
+        await flush();
+        expect(en.getByTestId('lesson-hint-ruby')).toHaveTextContent('say("Hello!")');
+        expect(en.getByTestId('lesson-hint-compare')).toBeInTheDocument();
+        en.unmount();
+        const ja = renderContainer({ ...baseProps(), hint }, 'ja');
+        await flush();
+        expect(ja.getByTestId('lesson-hint-ruby')).toHaveTextContent('say("こんにちは！")');
+        ja.unmount();
+        // ruby の無いステップ（ブロックのコース）は出さない
+        const blocksOnly = renderContainer({ ...baseProps(), hint: base }, 'en');
+        await flush();
+        expect(blocksOnly.queryByTestId('lesson-hint-ruby')).not.toBeInTheDocument();
+    });
+
     test('a challenge with codeTarget "stage" selects the stage and inserts the code there', async () => {
         const stage = { id: 'stage-id', isStage: true };
         const vm = {

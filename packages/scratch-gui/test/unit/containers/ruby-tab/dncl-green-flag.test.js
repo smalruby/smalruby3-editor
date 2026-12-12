@@ -1,6 +1,7 @@
 // The green flag runs the Japanese program in the Japanese mode, on any tab (Issues #2552, #2858).
 import {
     japaneseGreenFlagRun,
+    japaneseRunToKeep,
     japaneseScriptsToRun,
     japaneseScriptsToStart,
 } from '../../../../src/containers/ruby-tab/dncl-green-flag';
@@ -73,5 +74,20 @@ describe('japaneseScriptsToStart', () => {
         const runtime = makeRuntime();
         runtime.threads = [{ topBlock: 'a', status: 4 }];
         expect(japaneseScriptsToStart(blocks, runtime)).toEqual(['a']);
+    });
+});
+
+// Issue #3068: leaving the Japanese tab while another way converts the same Ruby gives the
+// converter that made no blocks. Keeping it broke the runtime warnings of the next green flag.
+describe('japaneseRunToKeep', () => {
+    const run = (converter) => ({ targetId: 'sprite1', converter, code: 'x', sourceMap: null, japanese: '' });
+
+    test('keeps the run of the converter that made the blocks', () => {
+        const kept = run({ result: true, apply: () => Promise.resolve(), getLineForBlockId: () => 1 });
+        expect(japaneseRunToKeep(kept)).toBe(kept);
+    });
+
+    test('keeps nothing when the HOC gave the converter that made no blocks', () => {
+        expect(japaneseRunToKeep(run({ result: true, errors: [], apply: () => Promise.resolve() }))).toBe(null);
     });
 });

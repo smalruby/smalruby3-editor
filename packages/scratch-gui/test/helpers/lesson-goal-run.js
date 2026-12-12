@@ -18,6 +18,29 @@ if (typeof performance.mark !== 'function') performance.mark = () => {};
 if (typeof performance.measure !== 'function') performance.measure = () => {};
 
 // 新しい作品のネコの音の名前（scratch-l10n の gui.defaultProject.meow。ja-Hira は訳が無く Meow）
+// The VM here has no storage and is made again for every locale and challenge, so it warns for every costume and
+// sound of the project and for every extension it loads again (thousands of lines in one test file). Jest formats
+// each console call with its stack trace in the parent process, and on CI that kept the workers waiting for
+// minutes after the file had passed. Drop only these known warnings; any other log of the VM is still shown.
+const EXPECTED_VM_WARNINGS = [
+    /^No storage module present; cannot load /,
+    /^Central dispatch replacing existing service provider for /,
+];
+// eslint-disable-next-line no-console
+const consoleLog = console.log;
+// eslint-disable-next-line no-console
+console.log = (...args) => {
+    if (
+        args[0] === 'vm' &&
+        args[1] === 'warn' &&
+        typeof args[2] === 'string' &&
+        EXPECTED_VM_WARNINGS.some((pattern) => pattern.test(args[2]))
+    ) {
+        return;
+    }
+    consoleLog(...args);
+};
+
 const CAT_SOUND = { ja: 'ニャー', 'ja-Hira': 'Meow', en: 'Meow' };
 export const LOCALES = Object.keys(CAT_SOUND);
 

@@ -11,7 +11,7 @@ import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
-import { nextLessonFor } from '../../lib/classroom-class-list-summary.js';
+import { nextLessonFor, undecidedLessonCountFor } from '../../lib/classroom-class-list-summary.js';
 import {
     buildAiSettingsUpdate,
     changedAiSettings,
@@ -32,6 +32,7 @@ import { classTabMessages } from './teacher-class-tabs.jsx';
 import { closeRowMessages } from './teacher-close-row.jsx';
 import TeacherReviewBand from './teacher-review-band.jsx';
 import { TeacherScreen, TeacherSubView } from './teacher-view-layout.jsx';
+import useEscapeLayer from './use-escape-layer.js';
 
 /** Default school year: before April it is still the previous year's term. */
 const currentSchoolYear = () => {
@@ -547,6 +548,8 @@ const CreateClassDialog = ({ error, errorTitle, isLoading, onCancel, onCreate })
     useEffect(() => {
         if (nameRef.current) nameRef.current.focus();
     }, []);
+    // Escape is［キャンセル］(#3484); the focus goes back to［クラスを作成］.
+    useEscapeLayer(true, onCancel);
 
     const handleNameChange = useCallback((e) => setName(e.target.value), []);
     const handleYearChange = useCallback((e) => setYear(e.target.value), []);
@@ -741,7 +744,7 @@ const TeacherClassList = ({
                 breadcrumbs={[
                     classListCrumb,
                     {
-                        label: formatClassLabel(settingsGroup),
+                        label: formatClassLabel(settingsGroup, intl),
                         onClick: handleOpenSettingsGroup,
                         testId: 'classroom-breadcrumb-assignments',
                     },
@@ -777,6 +780,7 @@ const TeacherClassList = ({
             groups={groups}
             isLoading={isLoading}
             nextLesson={nextLessonFor(classrooms, group.groupId, now)}
+            undecidedCount={undecidedLessonCountFor(classrooms, group.groupId)}
             onRequestArchive={handleRequestArchive}
             onRestoreGroup={handleRestoreGroup}
             onSelectGroup={onSelectGroup}

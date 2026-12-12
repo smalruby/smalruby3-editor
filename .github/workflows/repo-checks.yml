@@ -1,0 +1,32 @@
+name: Repository Checks
+
+# コミットのフック（.githooks/pre-commit）と同じ検査を、どの PR でも走らせる。
+# フックを --no-verify で飛ばしたコミットも、ここで捕まえる。
+# ci-cd.yml の npm run lint にも同じ検査が入っているが、ci-cd.yml は paths-ignore で
+# .claude/**・docs/**・tools/**・bin/**・infra/** などだけを変えた PR では動かない。
+# そのため、ここでは paths / paths-ignore を付けない。
+# どの検査も node の標準の機能だけで動くので、npm ci はしない。
+on: [pull_request]
+
+concurrency:
+  group: "${{ github.workflow }} @ ${{ github.event.pull_request.head.label || github.head_ref || github.sha }}"
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Secrets, education content and rule paths
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+      # DEV_BYPASS_TOKEN の値・試験と採点の教材
+      - name: Check secrets and education content
+        run: npm run lint:secrets
+      # .claude/rules の paths の読み込み
+      - name: Check rule paths
+        run: npm run lint:rules

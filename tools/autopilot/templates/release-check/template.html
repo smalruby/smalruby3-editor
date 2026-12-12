@@ -6,7 +6,7 @@
 <title>リリース確認</title>
 <style>
 /* SPDX-License-Identifier: MIT — autopilot のリリース確認ページ（tools/autopilot/templates/release-check・#2474）。
-   並び: 残りの帯（上に固定）→ EPIC の題とリンク → 確認の観点（OK / NG・メモ）→ 決定待ちを 3 つの群
+   並び: 残りの帯（上に固定）→ EPIC の題とリンク → 確認の観点（OK / NG・メモ。2 回目からはペルソナの問いと、機能性・安全性・操作性の判定・#3418）→ 決定待ちを 3 つの群
    （先に答えてほしい = カード / できれば見てほしい = 1 行 / おまかせでよい = 1 行・閉じておく）→ 全体のコメント → 答えを送る。
    送ったあとの送る欄は 3 段の手順（送った → モニターで AI に渡す → AI が sub-issue を作る）。AI に渡すまでは注意の色、
    AI が受け取った（db の答えに receivedAt がある）ら緑にする（#2687。モックアップで同意した形）。
@@ -127,6 +127,12 @@ a.go { display: inline-flex; align-items: center; gap: var(--ap-space-2); text-d
 .row .more { grid-column: 1 / -1; display: grid; gap: 6px; font-size: var(--ap-font-sm); }
 details.fold > summary { cursor: pointer; color: var(--ap-human); font-size: var(--ap-font-sm); padding: var(--ap-space-2) 0; }
 footer { font-size: var(--ap-font-xs); color: var(--ap-muted); border-top: 1px solid var(--ap-line); padding-top: var(--ap-space-4); }
+/* 2 回目からのペルソナの問いと、観点ごとの 3 つの観点の判定（#3418・docs/personas/README.md） */
+.qs { margin: 0; padding-left: 1.2em; display: grid; gap: var(--ap-space-2); font-size: var(--ap-font-md); }
+.qs .who { font-weight: 700; color: var(--ap-human); }
+.aspect { display: grid; grid-template-columns: 5em 1fr; gap: var(--ap-space-3); align-items: center; }
+.aspect .name { font-weight: 700; font-size: var(--ap-font-md); }
+@media (max-width: 520px) { .aspect { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { dl { grid-template-columns: 1fr; } dt { margin-top: var(--ap-space-2); } .row { grid-template-columns: auto 1fr; } .row .acts { grid-column: 1 / -1; } .next { margin-left: 0; } }
 </style>
 </head>
@@ -182,6 +188,7 @@ function payload(status) {
     .map((p) => ({ id: p.id, verdict: ans.results[p.id].verdict, note: ans.results[p.id].note || '' }));
   const decs = decisions().filter((x) => choiceOf(x))
     .map((x) => { const a = ans.decisions[x.id]; return { id: x.id, title: x.title || '', choice: a.choice, alternative: a.choice === 'alternative' ? (a.alternative || '') : '', note: a.note || '' }; });
+  for (const r of results) { const as = ans.results[r.id].aspects; if (as && Object.keys(as).length) r.aspects = Object.assign({}, as); }
   return { schema: 1, round: d.round, status, results, decisions: decs, comment: ans.comment || '', updatedAt: Date.now() };
 }
 // 送れるか: 観点と「先に答えてほしい」に全部答えてあり、別の案は案かメモ・コメントはメモがある。ほかの決定待ちは答えなくてよい（推奨のまま扱う）
@@ -297,10 +304,57 @@ function renderPoint(p) {
   }
   if (dl.childNodes.length) c.append(dl);
   if (p.rest) c.append(el('div', 'rest', p.rest));
+  renderQuestions(p, c);
+  if (personaRound()) return renderPersonaPoint(p, a, c);
   const set = (v) => { ans.results[p.id] = Object.assign({}, ans.results[p.id], { verdict: a.verdict === v ? null : v }); open.delete(p.id); scheduleSave(); render(); };
   const seg = el('div', 'seg');
   seg.append(segButton('✅ OK', 'ok', a.verdict === 'ok', () => set('ok')), segButton('❌ NG', 'ng', a.verdict === 'ng', () => set('ng')));
   c.append(seg, noteBox(a.note, 'メモ（NG なら、どうなったか）', (v) => { ans.results[p.id] = Object.assign({}, ans.results[p.id], { note: v }); }));
+  if (a.verdict) c.append(button('たたむ', 'linkish', null, () => toggle(p.id)));
+  return c;
+}
+// 2 回目から: ペルソナの問いを見せ、機能性・安全性・操作性ごとに判定する。OK / NG は判定から決める（どれかが NG なら NG、
+// 全部に答えて NG が無ければ OK）。release-check.js の normalizeReleaseReviewBody が同じ決まりで確かめる（#3418）
+function personaRound() { return Boolean(DATA && DATA.personaRound && Array.isArray(DATA.aspects) && DATA.aspects.length); }
+function verdictFromAspects(as) {
+  const vals = DATA.aspects.map((x) => as[x.key]);
+  if (vals.includes('ng')) return 'ng';
+  return vals.every(Boolean) ? 'ok' : null;
+}
+// 3 つの観点の全部に答えたか。答えきるまでは、先に NG を押してもカードを畳まない（残りの観点とメモを続けて書ける）
+function aspectsComplete(as) {
+  return DATA.aspects.every((x) => Boolean(as[x.key]));
+}
+// ペルソナの問い。1 回目のページに問いの行があっても消えないよう、どの round でも出す（判定は 2 回目からだけ）
+function renderQuestions(p, c) {
+  const qs = Array.isArray(p.questions) ? p.questions : [];
+  if (!qs.length) return;
+  c.append(el('p', 'small muted', 'ペルソナの問い（docs/personas の 3 つの観点から）'));
+  const ul = el('ul', 'qs');
+  for (const q of qs) {
+    const li = el('li'); li.append(el('span', 'who', (q.who === 'teacher' ? '先生' : '生徒') + '・' + (q.label || '')), document.createTextNode(' ' + (q.text || '')));
+    ul.append(li);
+  }
+  c.append(ul);
+}
+function renderPersonaPoint(p, a, c) {
+  const as = a.aspects || {};
+  const setAspect = (k, v) => {
+    const next = Object.assign({}, as); if (next[k] === v) delete next[k]; else next[k] = v;
+    ans.results[p.id] = Object.assign({}, ans.results[p.id], { aspects: next, verdict: verdictFromAspects(next) });
+    if (aspectsComplete(next)) open.delete(p.id); else open.add(p.id);
+    scheduleSave(); render();
+  };
+  for (const x of DATA.aspects) {
+    const row = el('div', 'aspect'); row.dataset.testid = 'release-page-aspect'; row.dataset.aspect = x.key;
+    const seg = el('div', 'seg');
+    seg.append(segButton('✅ OK', 'ok', as[x.key] === 'ok', () => setAspect(x.key, 'ok')),
+      segButton('❌ NG', 'ng', as[x.key] === 'ng', () => setAspect(x.key, 'ng')),
+      segButton('— 当てはまらない', 'pick', as[x.key] === 'na', () => setAspect(x.key, 'na')));
+    row.append(el('span', 'name', x.label || x.key), seg);
+    c.append(row);
+  }
+  c.append(noteBox(a.note, 'メモ（NG なら、どの観点で、どうなったか）', (v) => { ans.results[p.id] = Object.assign({}, ans.results[p.id], { note: v }); }));
   if (a.verdict) c.append(button('たたむ', 'linkish', null, () => toggle(p.id)));
   return c;
 }
@@ -462,7 +516,9 @@ function render() {
   const pts = el('section', 'section'); pts.id = 'sec-points';
   const ph = el('div', 'ghead'); ph.style.setProperty('--g', 'var(--ap-human)');
   ph.append(el('h2', null, '確認の観点'), el('span', 'count', s.pt.n + ' 件・のこり ' + (s.pt.n - s.pt.done)));
-  ph.append(el('p', 'why', 'プレビューで触って OK / NG を選びます。必ず答えてください。答えたものは 1 行にたたみます。'));
+  ph.append(el('p', 'why', personaRound()
+    ? 'プレビューで触り、ペルソナ（先生・生徒）の目で、観点ごとに機能性・安全性・操作性の 3 つを判定します。どれかが NG なら NG、全部に答えて NG が無ければ OK になります。答えたものは 1 行にたたみます。'
+    : 'プレビューで触って OK / NG を選びます。必ず答えてください。答えたものは 1 行にたたみます。'));
   pts.append(ph);
   if (!points().length) pts.append(el('p', 'muted', '観点はありません。'));
   for (const p of points()) pts.append(renderPoint(p));
@@ -513,7 +569,7 @@ function applyDoc(v) {
   if (v.status === 'submitted') submitted = v;
   // 下書きは、開いたときだけ読み込む（打っている最中の文字を上書きしない）
   if (!dirty) {
-    ans.results = {}; for (const r of v.results || []) if (r && r.id) ans.results[r.id] = { verdict: r.verdict, note: r.note || '' };
+    ans.results = {}; for (const r of v.results || []) if (r && r.id) ans.results[r.id] = { verdict: r.verdict, note: r.note || '', aspects: r.aspects && typeof r.aspects === 'object' ? Object.assign({}, r.aspects) : undefined };
     ans.decisions = {}; for (const x of v.decisions || []) if (x && x.id) ans.decisions[x.id] = { choice: x.choice, alternative: x.alternative || '', note: x.note || '' };
     ans.comment = typeof v.comment === 'string' ? v.comment : '';
   }

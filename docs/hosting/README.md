@@ -324,7 +324,7 @@ CloudFront は **1,000〜10,000,000 バイトのファイルしか自動で圧�
 
 | 置くもの | 中身 | ヘッダ |
 |---|---|---|
-| `gui.<hash>.js.br`（プレビューは `gui.js.br`） | brotli quality 11（ウィンドウ 24 ビット） | `Content-Type: text/javascript`、`Content-Encoding: br`、`Cache-Control` は元と同じ |
+| `gui.<hash>.js.br`（プレビューは `gui.js.br`） | brotli quality 11（ウィンドウ 24 ビット）。プレビューは quality 9（約 30 秒が約 3 秒になり、大きさは 1 割ほど増える） | `Content-Type: text/javascript`、`Content-Encoding: br`、`Cache-Control` は元と同じ |
 | `gui.<hash>.js.gz`（プレビューは `gui.js.gz`） | gzip -9 | `Content-Type: text/javascript`、`Content-Encoding: gzip`、`Cache-Control` は元と同じ |
 
 - 圧縮は `scripts/precompress-assets.mjs`（node の `zlib` だけ。依存なし）。解いて元と同じになることを確かめてから書く。テストは `scripts/precompress-assets.test.mjs`（CI の同じ段で流す）。

@@ -978,8 +978,76 @@ describe('the readiness check of the chat course (#2299)', () => {
         let state = reducer(open(), markReadinessOffered('chat-wo-tsukurou', AT));
         expect(state.readiness.offered).toEqual({ 'chat-wo-tsukurou': AT });
         expect(reducer(state, markReadinessOffered('chat-wo-tsukurou', AT))).toBe(state);
-        state = reducer(state, clearProgress());
-        expect(state.readiness).toEqual(emptyReadiness());
-        expect(stored()).toEqual(emptyReadiness());
+        state = reducer(state, clearProgress('2026-11-21T10:30:00.000Z'));
+        // 消した日時を残す（別のタブの写しに残った記録を戻さないため・#3194）
+        const cleared = { ...emptyReadiness(), clearedAt: '2026-11-21T10:30:00.000Z' };
+        expect(state.readiness).toEqual(cleared);
+        expect(stored()).toEqual(cleared);
+    });
+
+    // 別のタブで記録を消したあと、開いたままのタブで答えても、前の人の記録を戻さない（#3194）
+    describe('after another tab cleared the record (#3194)', () => {
+        const CLEARED = '2026-11-21T10:30:00.000Z';
+        const LATER = '2026-11-21T11:00:00.000Z';
+        // 前の人が 1 問めでまちがえ、「先にじゅんびチェックをする？」も聞いたタブ
+        const before = () =>
+            reducer(reducer(open(), markReadinessOffered('chat-wo-tsukurou', AT)), answerReadiness(CHECK, 0, 2, AT));
+        const clearInAnotherTab = () => reducer(lessonModeInitialState, clearProgress(CLEARED));
+
+        test('answering a question does not write back the answers before the clear', () => {
+            let state = reducer(before(), nextReadiness(CHECK));
+            clearInAnotherTab();
+            // 2 問め（聞いて答えよう・正解は 1）でまちがえる
+            state = reducer(state, answerReadiness(CHECK, 1, 0, LATER));
+            const answers = { 'blocks-l1-ask-answer': { correct: false, answeredAt: LATER } };
+            expect(stored().courses['chat-wo-tsukurou'].answers).toEqual(answers);
+            expect(stored().offered).toEqual({});
+            expect(stored().clearedAt).toBe(CLEARED);
+            expect(state.readiness.courses['chat-wo-tsukurou'].answers).toEqual(answers);
+            expect(recommendedChallengeIds(state.readiness)).toEqual(['blocks-l1-ask-answer']);
+        });
+
+        test('marking the offer does not write back the answers before the clear', () => {
+            const state = before();
+            clearInAnotherTab();
+            // 写しでは聞いたことになっているが、消したので、もう一度聞いた印を付ける
+            const offered = reducer(state, markReadinessOffered('chat-wo-tsukurou', LATER));
+            expect(stored()).toEqual({
+                ...emptyReadiness(),
+                clearedAt: CLEARED,
+                offered: { 'chat-wo-tsukurou': LATER },
+            });
+            expect(offered.readiness).toEqual(stored());
+        });
+
+        test('clearing a challenge does not write back the answers before the clear', () => {
+            const state = before();
+            clearInAnotherTab();
+            const done = reducer(state, markChallengeCompleted('blocks-l0-where', LATER));
+            expect(stored()).toEqual({ ...emptyReadiness(), clearedAt: CLEARED });
+            expect(done.readiness).toEqual(stored());
+            expect(recommendedChallengeIds(done.readiness)).toEqual([]);
+        });
+
+        test('reloadProgress drops the answers another tab cleared', () => {
+            const state = before();
+            clearInAnotherTab();
+            const reloaded = reducer(state, reloadProgress());
+            expect(reloaded.readiness).toEqual({ ...emptyReadiness(), clearedAt: CLEARED });
+            expect(reducer(reloaded, reloadProgress())).toBe(reloaded);
+        });
+    });
+
+    test('answering a question keeps the answers another tab wrote', () => {
+        const state = open();
+        // 別のタブが 2 問めに答えた
+        reducer(
+            reducer(reducer(open(), answerReadiness(CHECK, 0, 0, AT)), nextReadiness(CHECK)),
+            answerReadiness(CHECK, 1, 0, AT),
+        );
+        reducer(state, answerReadiness(CHECK, 0, 2, '2026-11-21T11:00:00.000Z'));
+        const answers = stored().courses['chat-wo-tsukurou'].answers;
+        expect(answers['blocks-l0-where']).toEqual({ correct: false, answeredAt: '2026-11-21T11:00:00.000Z' });
+        expect(answers['blocks-l1-ask-answer']).toEqual({ correct: false, answeredAt: AT });
     });
 });

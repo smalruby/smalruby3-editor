@@ -4,6 +4,7 @@
  */
 import {
     AUDIENCE_FILTERS,
+    assignableCourses,
     courseChallengeCounts,
     courseEquipment,
     filterCourses,
@@ -150,5 +151,19 @@ describe('courseEquipment', () => {
         expect(byId['jidou-sensor-motor']).toEqual(['studuino']);
         expect(byId['kyou-kara-programmer']).toEqual([]);
         expect(byId['chat-wo-tsukurou']).toEqual([]);
+    });
+});
+
+describe('assignableCourses (#3045)', () => {
+    test('lists only the courses with a challenge counted in the course (lesson 0 is not given in a class)', () => {
+        const warmupOnly = { ...course('warmup', [5, 9], 'basics'), warmupLessons: [{ challenges: [{ id: 'w' }] }] };
+        const counted = course('counted', [5, 9], 'basics', [{ challenges: [{ id: 'a' }] }]);
+        expect(assignableCourses([warmupOnly, counted])).toEqual([counted]);
+    });
+
+    test('the Ruby course is listed once it has lessons 1-3 (#3046)', () => {
+        const ids = assignableCourses(COURSES).map((c) => c.id);
+        expect(ids).toContain('kyou-kara-programmer');
+        expect(ids).toContain('kyou-kara-programmer-ruby');
     });
 });

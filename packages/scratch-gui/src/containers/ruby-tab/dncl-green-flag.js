@@ -49,6 +49,19 @@ const japaneseScriptsToStart = (blocks, runtime) =>
         );
     });
 
+/**
+ * What the green flag on the other tabs keeps of the blocks made when the Japanese tab is left, to
+ * find the lines of the runtime warnings (Issue #2858). When another way (the green flag, a key, the
+ * stage) made the blocks of the same Ruby meanwhile, the HOC gives a converter that made no blocks
+ * and has no lines (Issue #3068). The blocks are new then, so nothing is kept: the warnings are
+ * told without a line number, as when nothing was made from the Japanese.
+ * @param {object} run - The run to keep (`startRun` of the runtime warnings).
+ * @param {object} run.converter - The converter the HOC gave.
+ * @returns {?object} The run, or null when the converter cannot find the line of a block.
+ */
+const japaneseRunToKeep = (run) =>
+    run.converter && typeof run.converter.getLineForBlockId === 'function' ? run : null;
+
 // The opcode of the koshien connect HAT, the one hat the Japanese can write (docs/dncl/koshien.md).
 const KOSHIEN_CONNECT_GAME = 'koshien_connectGame';
 
@@ -71,4 +84,10 @@ const koshienGameToRestart = (blocks, runtime) =>
                 ),
         );
 
-export { japaneseGreenFlagRun, japaneseScriptsToRun, japaneseScriptsToStart, koshienGameToRestart };
+export {
+    japaneseGreenFlagRun,
+    japaneseRunToKeep,
+    japaneseScriptsToRun,
+    japaneseScriptsToStart,
+    koshienGameToRestart,
+};

@@ -3,6 +3,7 @@
  * レッスンの説明文（#1780）: 課題のページに入れる文と、いつ入れる・いつ聞くか。
  */
 import { MAX_ASSIGNMENT_PAGE_TEXT_LENGTH } from '../../../src/lib/classroom-assignment-utils.js';
+import { assignableCourses } from '../../../src/lib/classroom-course-picker.js';
 import {
     autoDescriptionPages,
     buildLessonDescription,
@@ -130,7 +131,8 @@ describe('buildLessonDescription', () => {
     });
 
     test('fits in one page in every locale, even with everything chosen', () => {
-        COURSES.forEach((c) => {
+        // 課題に選べるコースだけ（レッスン 0 だけのコースは選べない・#3045）
+        assignableCourses(COURSES).forEach((c) => {
             const all = c.lessons.flatMap((l) => l.challenges.map((ch) => ch.id));
             const full = {
                 ...draft,

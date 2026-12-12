@@ -180,3 +180,88 @@ describe('Ruby tab projectChanged on edit', () => {
         );
     });
 });
+
+// The mocks above are shared: the Ruby tab mounted with a VM whose keys and clicks go through the gate.
+describe('Ruby tab converts the edited Ruby before a key or a click (Issue #3043)', () => {
+    const mockStore = configureStore();
+    const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    const renderWith = ({ modified }) => {
+        const posted = [];
+        const vm = {
+            runtime: { targets: [], on: jest.fn(), removeListener: jest.fn() },
+            on: jest.fn(),
+            off: jest.fn(),
+            addListener: jest.fn(),
+            removeListener: jest.fn(),
+            postIOData: (device, data) => posted.push([device, data]),
+        };
+        const apply = jest.fn(() => Promise.resolve());
+        const targetCodeToBlocks = jest.fn(() => Promise.resolve({ result: true, errors: [], apply }));
+        const store = mockStore({
+            scratchGui: {
+                config: legacyConfig,
+                projectChanged: false,
+                editorTab: { activeTabIndex: 3 },
+                targets: { editingTarget: 'target-1' },
+                rubyCode: {
+                    target: { id: 'target-1', isStage: false },
+                    code: 'when_key_pressed("space") do\n  move(20)\nend',
+                    modified,
+                    errors: [],
+                    markers: [],
+                    fontSize: 16,
+                },
+                settings: { rubyVersion: '2' },
+                vm,
+                projectTitle: 'Test Project',
+                menus: {},
+                alerts: { alertsList: [] },
+                tutorialOnboarding: { rubyTabUsed: true },
+                koshienFile: { aiSaveStatus: null },
+                dnclMode: { dnclMode: false, exitDnclModeExternallyRequested: false },
+                lessonMode: lessonModeInitialState,
+            },
+            locales: { locale: 'en' },
+        });
+        const view = render(
+            <Provider store={store}>
+                <IntlProvider locale="en">
+                    <ConnectedRubyTab targetCodeToBlocks={targetCodeToBlocks} vm={vm} />
+                </IntlProvider>
+            </Provider>,
+        );
+        const press = (device, data) => vm.postIOData(device, data);
+        return { vm, posted, apply, targetCodeToBlocks, view, press };
+    };
+
+    test('a key press applies the edited Ruby before it reaches the VM', async () => {
+        const { posted, apply, targetCodeToBlocks, press } = renderWith({ modified: true });
+
+        press('keyboard', { key: ' ', isDown: true });
+        expect(posted).toEqual([]);
+
+        await flushPromises();
+        expect(targetCodeToBlocks).toHaveBeenCalledTimes(1);
+        expect(apply).toHaveBeenCalledTimes(1);
+        expect(posted).toEqual([['keyboard', { key: ' ', isDown: true }]]);
+    });
+
+    test('a click on the stage passes as it is when the Ruby has no change', () => {
+        const { posted, targetCodeToBlocks, press } = renderWith({ modified: false });
+
+        press('mouse', { isDown: true, x: 1, y: 2 });
+
+        expect(targetCodeToBlocks).not.toHaveBeenCalled();
+        expect(posted).toEqual([['mouse', { isDown: true, x: 1, y: 2 }]]);
+    });
+
+    test('unmounting gives the VM its own postIOData back', () => {
+        const { vm, view } = renderWith({ modified: true });
+        const gated = vm.postIOData;
+
+        view.unmount();
+
+        expect(vm.postIOData).not.toBe(gated);
+    });
+});

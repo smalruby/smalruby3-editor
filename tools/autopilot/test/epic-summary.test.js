@@ -176,3 +176,51 @@ test('renderEpicGroupsHtml: ボタン・リンク・最終更新・エスケー�
     const standalone = new Function(`return (${renderEpicGroupsHtml.toString()})`)();
     assert.equal(standalone(groups, null, 0), renderEpicGroupsHtml(groups, null, 0));
 });
+
+test('groupItemsByEpic: 親から継いだ優先度だけの子のまとまりは、その優先度の位置に並ぶ（#3550）', () => {
+    const inh = (p, from) => ({ priority: p, source: 'inherited', from });
+    const items = [
+        { issue: 1, title: 'EPIC P2', kind: 'EPIC', status: 'In Progress', priority: 'P2', subIssues: { total: 1, completed: 0 } },
+        // 親 #2817 はボードに無い。子は P1 を継いでいる
+        { issue: 3063, title: 'p1 を継ぐ', status: 'Ready', parent: { number: 2817, title: '閉じた親' }, effectivePriority: inh('P1', 2817) },
+        // 親 #2113 はボードに無い。子は P3 を継いでいる
+        { issue: 3505, title: 'p3 を継ぐ', status: 'Ready', parent: { number: 2113, title: '閉じた親 2' }, effectivePriority: inh('P3', 2113) },
+        { issue: 70, title: 's P2', status: 'Ready', priority: 'P2', effectivePriority: { priority: 'P2', source: 'own', from: null } },
+    ];
+    const groups = groupItemsByEpic(items);
+    assert.deepEqual(groups.map((g) => g.key), ['2817', '1', 'solo-P2', '2113']);
+    assert.equal(groups.find((g) => g.key === '2817').priority, 'P1');
+    assert.equal(groups.find((g) => g.key === '2113').priority, 'P3');
+});
+
+test('groupItemsByEpic: EPIC の行の優先度（継いだものも）があればそれを使う。既定の値は使わない（#3550）', () => {
+    const items = [
+        { issue: 1, title: 'EPIC 継ぐ', kind: 'EPIC', status: 'In Progress', subIssues: { total: 1, completed: 0 },
+            effectivePriority: { priority: 'P0', source: 'inherited', from: 9 } },
+        { issue: 2, title: 'EPIC 既定', kind: 'EPIC', status: 'In Progress', subIssues: { total: 1, completed: 0 },
+            effectivePriority: { priority: 'P2', source: 'default', from: null } },
+    ];
+    const groups = groupItemsByEpic(items);
+    assert.equal(groups.find((g) => g.key === '1').priority, 'P0');
+    assert.equal(groups.find((g) => g.key === '2').priority, null);
+});
+
+test('groupItemsByEpic: まとまりの中の子は、実際に効く優先度の順に並ぶ（#3550）', () => {
+    const items = [
+        { issue: 1, title: 'EPIC', kind: 'EPIC', status: 'In Progress', priority: 'P2', subIssues: { total: 4, completed: 0 } },
+        { issue: 11, title: '既定', status: 'Ready', parent: { number: 1 }, effectivePriority: { priority: 'P2', source: 'inherited', from: 1 } },
+        { issue: 12, title: 'P3', status: 'Ready', parent: { number: 1 }, priority: 'P3' },
+        { issue: 13, title: 'P0 高', status: 'Ready', parent: { number: 1 }, priority: 'P0 高' },
+        { issue: 14, title: 'P1 を継ぐ', status: 'Ready', parent: { number: 1 }, effectivePriority: { priority: 'P1', source: 'inherited', from: 5 } },
+    ];
+    const g = groupItemsByEpic(items).find((x) => x.key === '1');
+    assert.deepEqual(g.items.map((i) => i.issue), [13, 14, 11, 12]);
+});
+
+test('priorityList: 継いだ優先度でも並べる（#3550）', () => {
+    const items = [
+        { issue: 1, status: 'Ready', priority: 'P2' },
+        { issue: 2, status: 'Ready', effectivePriority: { priority: 'P1', source: 'inherited', from: 9 } },
+    ];
+    assert.deepEqual(priorityList(items).map((p) => p.issue), [2, 1]);
+});

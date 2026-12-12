@@ -69,7 +69,7 @@ const LessonGoalWatcher = ({
     const onCompletedRef = useRef(onCompleted);
     onCompletedRef.current = onCompleted;
 
-    // エディタの画面の状態（goal の `tab` / `partQuiz` が見る・#2134）。見張りは ref から読み、変わったら判定を予約する
+    // エディタの画面の状態（goal の `tab` / `partQuiz` が見る・#2134。ルビータブは `ruby`・#3042）。見張りは ref から読み、変わったら判定を予約する
     const uiRef = useRef({});
     uiRef.current = { activeTab: tabName(activeTabIndex), partQuizSolved, readinessAnswered };
     const monitorRef = useRef(null);
