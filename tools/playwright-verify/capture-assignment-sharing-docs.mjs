@@ -382,17 +382,37 @@ try {
     await record('0107-detail-recommended-suggestion', 'shared-detail-recommended-note-action');
     markRecommended = false;
 
-    // 0108・0109: ほかの先生の全体公開の投稿の詳細（なるべく 0103 と同じ投稿）。
-    const reportable = others.filter((t) => !mineIds.has(t.replace('shared-catalog-open-', '')));
-    if (reportable.length === 0) throw new Error('no public post by another teacher on stg to report');
-    const otherTestId = reportable[0];
-    supplementFor = otherTestId.replace('shared-catalog-open-', '');
-    await page.click(tid('shared-detail-close'));
-    await page.waitForSelector(tid('shared-catalog-tab-mine'), { timeout: 20000 });
-    await page.click(tid('shared-catalog-tab-all')).catch(() => {});
-    await page.waitForSelector(tid(otherTestId), { timeout: 20000 });
-    await page.click(tid(otherTestId));
-    await page.waitForSelector(tid('shared-detail-url'), { timeout: 20000 });
+    // 0108・0109: ほかの先生の全体公開の投稿の詳細（なるべく 0103 と同じ投稿）。自分の投稿の一覧は
+    // 最初のページ（30 件）しか読まず、取り下げた試しの投稿が実行のたびに増えるので、開いた詳細の
+    // isMine でも確かめ、自分の投稿なら次の投稿を開く。
+    let reportableOpened = false;
+    for (const testId of others) {
+        const sharedId = testId.replace('shared-catalog-open-', '');
+        if (mineIds.has(sharedId)) continue;
+        supplementFor = sharedId;
+        await page.click(tid('shared-detail-close'));
+        await page.waitForSelector(tid('shared-catalog-tab-mine'), { timeout: 20000 });
+        await page.click(tid('shared-catalog-tab-all')).catch(() => {});
+        await page.waitForSelector(tid(testId), { timeout: 20000 });
+        const [detail] = await Promise.all([
+            page.waitForResponse(
+                (r) =>
+                    r.request().method() === 'GET' &&
+                    new URL(r.url()).pathname.endsWith(`/shared-assignments/${sharedId}`),
+                { timeout: 20000 },
+            ),
+            page.click(tid(testId)),
+        ]);
+        await page.waitForSelector(tid('shared-detail-url'), { timeout: 20000 });
+        const json = await detail.json().catch(() => ({}));
+        if (!json.isMine) {
+            reportableOpened = true;
+            break;
+        }
+        mineIds.add(sharedId);
+        log('0108: skipped own post', sharedId);
+    }
+    if (!reportableOpened) throw new Error('no public post by another teacher on stg to report');
 
     // 0108: 補足資料のリンクを押したときの確認のダイアログ。
     await page.click(tid('shared-detail-url'));
@@ -418,13 +438,15 @@ try {
             await record('0110-unlist-confirm', 'shared-unlist-confirm');
         },
         onDone: async () => {
+            // もう取り下げたので、0111 の撮影で止まっても片付けで取り下げ直さない
+            // （取り下げた投稿の⋮には「取り下げる」が無く、片付けが空振りする）。
+            posted = false;
             // 取り下げると［自分の投稿］の一覧に戻る。
             await page.waitForSelector(tid('shared-catalog-tab-mine'), { timeout: 20000 });
             await page.mouse.move(WIDTH - 10, 10);
             await record('0111-unlist-done', null);
         },
     });
-    posted = false;
     ok = true;
 } catch (e) {
     log('ERROR:', e.message);
