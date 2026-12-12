@@ -336,6 +336,17 @@ Google の同意画面はスコープごとにチェックボックスを出す�
 経っているため、ブラウザがポップアップを開かないことがある）。ただし OAuth の state 不一致
 （CSRF の疑い）はこの扱いに含めず、そのままエラーにする。
 
+最初の同意（1 回目のログイン）で Google のログインが失敗したときは、エラーの `googleAuthError` に
+Google のエラーのコードが入る。クラス管理の画面（`classroom-error-utils.js` の `translateError`）は、
+これを `src/lib/google-auth-error.js` で見分け、Google ドライブと同じ知らせの文（`gui.googleAuthError.*`）を出す。
+
+| コード | 画面 |
+|---|---|
+| `popup_closed`（ポップアップを閉じた）・`access_denied`（許可しなかった） | 何も出さない（先生が自分で選んだため） |
+| `admin_policy_enforced` | 学校（組織）の管理者に許可を頼むよう伝える |
+| `popup_failed_to_open` | ポップアップを許可してやり直すよう伝える |
+| そのほか（`invalid_request` など） | Google アカウントの「サードパーティ製のアプリとサービス」でスモウルビーのアクセスを外してやり直すよう伝える |
+
 ## データモデル
 
 ### Classrooms テーブル
