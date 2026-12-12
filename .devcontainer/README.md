@@ -388,17 +388,23 @@ claude mcp list                                         # playwright が ✓ con
 ### ホストで headful に見たい場合 (opt-in・committed 設定は変えない)
 
 headful はホスト固有なので committed `.mcp.json` には入れない。ホストで
-**HTTP server mode の Playwright MCP** を起動し、コンテナ側は **local scope** で
-上書きする（local が project scope より優先されるので `.mcp.json` は変更不要）:
+**HTTP server mode の Playwright MCP** を起動し、コンテナの Claude は **local scope** の
+`playwright-host`（`http://localhost:8931/mcp`）で使う。名前は committed `.mcp.json` の headless の
+`playwright` とぶつけない（ツールは `mcp__playwright-host__*`）。
+
+local scope の登録はコンテナの中の `~/.claude.json` に入り、作り直すと消える。そのため
+**`post-create.sh` がコンテナを作るたびに自動で登録する**（すでにあれば何もしない。`claude` が無い・失敗しても
+post-create は止めずに理由を出す）。人間がするのは、使うときにホストでスクリプトを起動することだけ:
 
 ```bash
 # ホスト側 (iTerm2)・ホスト用の clone で。サーバーとトンネルを 1 つのターミナルで起動する
 # （使うあいだは開いたままにし、終わったら Ctrl-C で両方を止める）:
 tools/host-playwright-mcp.sh
 #   worktree の workspace なら: WORKSPACE=smalruby3-editor-<feature> tools/host-playwright-mcp.sh
-# コンテナ側で一度だけ local scope を張る:
-claude mcp add --scope local --transport http playwright http://localhost:8931/mcp
-# /mcp で Reconnect
+# コンテナ側: 登録は post-create.sh が済ませている。claude mcp list に playwright-host が出る。
+# 出ないとき（古いコンテナ・登録の失敗）だけ、手で張る:
+#   claude mcp add --scope local --transport http playwright-host http://localhost:8931/mcp
+# Claude の /mcp で playwright-host を Reconnect
 ```
 
 **人間が使うときだけ立てる**。サーバーはホストの `127.0.0.1` だけで待ち受け、コンテナからは SSH のリバースフォワードで届く。
@@ -415,8 +421,8 @@ devpod のサービスを起動しない）でトンネルを張り、切れた�
   `curl -s -m 5 localhost:8931/mcp` は `connection refused`（終了コード 7）で失敗する。
 - ホストへの別の道（`host.docker.internal`・`app` のネットワークのゲートウェイの 8931 番）に届かないことは、
   起動のたびに `bin/devcontainer-verify-egress` が確かめる（届けば NG で止まる。下記「起動のあとの確認」）。
-- スクリプトを止めたまま、local scope の `playwright` を残していると、Claude Code の `/mcp` で接続できない表示になる
-  （届かないのが正しい）。使い終わったら `claude mcp remove --scope local playwright` で消してよい。
+- スクリプトを止めているあいだ、Claude Code の `/mcp` では `playwright-host` が接続できない表示になる
+  （届かないのが正しい。登録は残してよい）。
 
 `--allowed-hosts` はポート込みカンマ区切り 1 引数・`--output-dir` は共有の checkout の `tmp/` など、
 ハマりどころは `tools/host-playwright-mcp.sh` の先頭コメントに集約してある。
