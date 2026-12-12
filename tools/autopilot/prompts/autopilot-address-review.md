@@ -73,7 +73,11 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
 新規ブランチではなく **既存 PR のブランチ**で作業する（daemon が `--pr` で worktree を用意する）:
 
 ```bash
-PR=$(bin/bot-gh pr list --repo "$AUTOPILOT_REPO" --search "Closes #$AUTOPILOT_ISSUE in:body" --state open --json number -q '.[0].number')
+PR="${AUTOPILOT_PR:-}"   # daemon が渡す対象 PR（#3491）
+# 無ければ worktree の head ブランチ（topic/autopilot-<N>）で引く。本文の `Closes #N` で検索しない
+# （🧱 infra の PR は本文が `Refs #N` で見つからず、`#N` に触れた別の PR を取り違える）
+[ -n "$PR" ] || PR=$(bin/bot-gh pr list --repo "$AUTOPILOT_REPO" --head "$(git branch --show-current)" \
+  --state open --json number -q '.[0].number')
 bin/autopilot-worktree create "$AUTOPILOT_ISSUE" --pr "$PR"
 ```
 

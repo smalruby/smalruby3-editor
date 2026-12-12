@@ -54,7 +54,11 @@ DoD を満たせないときは `nextStatus:"In Progress"`・`nextAiStatus:"Addr
 ### 1. 対象 PR と DoD を特定
 
 ```bash
-PR=$(bin/bot-gh pr list --repo "$AUTOPILOT_REPO" --search "Closes #$AUTOPILOT_ISSUE in:body" --state open --json number -q '.[0].number')
+PR="${AUTOPILOT_PR:-}"   # daemon が渡す対象 PR（#3491）
+# 無ければ worktree の head ブランチ（topic/autopilot-<N>）で引く。本文の `Closes #N` で検索しない
+# （🧱 infra の PR は本文が `Refs #N` で見つからず、`#N` に触れた別の PR を取り違える）
+[ -n "$PR" ] || PR=$(bin/bot-gh pr list --repo "$AUTOPILOT_REPO" --head "$(git branch --show-current)" \
+  --state open --json number -q '.[0].number')
 bin/bot-gh pr view "$PR" --repo "$AUTOPILOT_REPO" --json body,statusCheckRollup
 ```
 

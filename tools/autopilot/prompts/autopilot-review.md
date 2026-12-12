@@ -58,8 +58,11 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
 ### 1. 対象 PR を特定
 
 ```bash
-PR=$(bin/bot-gh pr list --repo "${AUTOPILOT_REPO:-smalruby/smalruby3-editor}" \
-  --search "Closes #$AUTOPILOT_ISSUE in:body" --state open --json number -q '.[0].number')
+PR="${AUTOPILOT_PR:-}"   # daemon が渡す対象 PR（#3491）
+# 無ければ worktree の head ブランチ（topic/autopilot-<N>）で引く。本文の `Closes #N` で検索しない
+# （🧱 infra の PR は本文が `Refs #N` で見つからず、`#N` に触れた別の PR を取り違える）
+[ -n "$PR" ] || PR=$(bin/bot-gh pr list --repo "${AUTOPILOT_REPO:-smalruby/smalruby3-editor}" --head "$(git branch --show-current)" \
+  --state open --json number -q '.[0].number')
 ```
 
 ### 2. 変更が touch する領域の `.claude/rules/<area>/` を読む
