@@ -1252,11 +1252,11 @@ Studuino モードで書きこむと、パソコンから操作するための�
 
 | フォルダ | 中身 | ライセンスの表記 | 著作権者 |
 |---|---|---|---|
-| `Studuino` | 本体 | `Studuino.cpp` に GPL-2.0-or-later（ヘッダには表記なし） | Artec Corporation |
+| `Studuino` | 本体 | GPL-2.0-or-later（`Studuino.cpp`・`Studuino.h`・`Bluetooth.h`・`libdefine.h`） | Artec Corporation |
 | `MMA8653` | 加速度センサー（本体が include） | GPL-2.0-or-later | Akafugu Corporation |
 | `MPU6050` | ジャイロ（本体が include） | MIT | Jeff Rowberg |
 | `IRremoteForStuduino` | 赤外線リモコン受信（本体が include） | LGPL-2.1 | Ken Shirriff ほか（アーテック社が改変） |
-| `ColorSensor` | カラーセンサー（本体が include） | 表記なし | 不明 |
+| `ColorSensor` | カラーセンサー（本体が include） | LGPL-2.1-or-later（`LICENSE.txt` を同梱） | Seeed Studio の Grove_I2C_Color_Sensor をアーテック社が改変 |
 
 ほかの 4 つ（`BusIOForStuduino`・`MSA301ForStuduino`・`Clock`・`Adafruit_CircuitPlayground`）は使わないので、コンテナに入れない。
 ボード定義（arduino-cli の FQBN・クロック・ブートローダ）は zip に無いので、人間の手元の Arduino IDE 用の設定から
@@ -1268,7 +1268,7 @@ Lambda が返す hex は、GPL のライブラリと利用者のプログラム�
 **オブジェクトコードの頒布** にあたるので、**対応するソースを入手できるようにする**。
 
 - **ライブラリのソース**: 書きこみのモーダルの「使っているライブラリとライセンス」から、使ったライブラリの版（ハッシュ）・
-  ライセンス・入手先を示す。入手先はアーテック社の公式の配布元を使う（配布元が無いときの扱いは「人間・実装で決めること」）。
+  ライセンス・入手先を示す。入手先はアーテック社の公式の配布元を使う。
 - **そのプログラムから生成した C++**: Lambda は hex と一緒に C++（`source`）を返す。画面には出さない（S9）が、
   モーダルから保存できるようにする。
 - **Lambda のコード**（構文木の検査と C++ の書き出し）: スモウルビーのリポジトリ（AGPL-3.0）で公開する。
@@ -1277,13 +1277,16 @@ Lambda が返す hex は、GPL のライブラリと利用者のプログラム�
 
 ### アーテック社への確認
 
-アーテック社への連絡は **リリースのあと**、動くものができてから「連携できた」報告として行う（人間の作業）。
-prod に出す前に回答を待つ必要は無い。
+アーテック社に確認し、次の回答を得た（使い方・商標の表記も了承済み）。
 
-- 表記の無いファイル（`Studuino.h` などのヘッダ・`ColorSensor`）のライセンスは、その報告のときに聞く。
-- サーバー（Lambda）でコンパイルして hex を返すことは、聞くのではなく報告として伝える。
-- ライブラリのソースの入手先は、アーテック社の公式の配布元
-  （<https://www.artec-kk.co.jp/studuino/ja/arduino.php>）を案内する。
+- `Studuino.h`・`Bluetooth.h`・`libdefine.h` は `Studuino.cpp` と同じく GPL-2.0-or-later。
+- `ColorSensor`（`ColorSensor.h` / `.cpp`）は、Seeed Studio の Grove_I2C_Color_Sensor ライブラリ（LGPL-2.1）を
+  アーテック社が改変したもので、LGPL-2.1-or-later。
+- アーテック社は、上の表示を各ファイルに足し、`ColorSensor` にライセンスの全文（`LICENSE.txt`）を同梱した。
+  配布元の zip が差しかわったときは、`infra/smalruby-studuino-hex/container/third-party.json` の sha256 を新しい zip に合わせる
+  （合わないと、ライブラリなしでコンテナを作る。`docs/infra/smalruby-studuino-hex.md`）。
+- 公式の配布元は <https://www.artec-kk.co.jp/studuino/ja/arduino.php>。スモウルビーでは、非公開の保管場所に置いて使ってもよい。
+- サーバー（Lambda）でコンパイルして hex を返すことは、報告として伝えた。
 - ボードの設定は、スモウルビーの既存の書きこみの実装（アーテック社の技術者のサポートとコードの提供で作ったもの）を
   一次情報として決め、実機で確かめる。
 
