@@ -3,7 +3,9 @@
  * Utility function to detect locale from the browser setting or paramenter on the URL.
  */
 
-import queryString from 'query-string';
+// === Smalruby: Start of replace query-string with URLSearchParams ===
+import {parseQueryString} from './url-query';
+// === Smalruby: End of replace query-string with URLSearchParams ===
 
 // === Smalruby: Start of case-insensitive locale matching ===
 /**
@@ -37,7 +39,9 @@ const detectLocale = supportedLocales => {
     }
     // === Smalruby: End of case-insensitive locale matching ===
 
-    const queryParams = queryString.parse(location.search);
+    // === Smalruby: Start of replace query-string with URLSearchParams ===
+    const queryParams = parseQueryString(location.search);
+    // === Smalruby: End of replace query-string with URLSearchParams ===
     // Flatten potential arrays and remove falsy values
     const potentialLocales = [].concat(queryParams.locale, queryParams.lang).filter(l => l);
     if (!potentialLocales.length) {

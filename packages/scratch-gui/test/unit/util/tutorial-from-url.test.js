@@ -8,40 +8,42 @@ jest.mock('../../../src/lib/libraries/decks/index.jsx', () => ({
     noUrlIdSandwich: {}
 }));
 
-import queryString from 'query-string';
+// === Smalruby: Start of replace query-string with URLSearchParams ===
+import {parseQueryString} from '../../../src/lib/url-query';
+// === Smalruby: End of replace query-string with URLSearchParams ===
 import {detectTutorialId} from '../../../src/lib/tutorial-from-url.js';
 
 test('returns the tutorial ID if the urlId matches', () => {
-    const queryParams = queryString.parse('?tutorial=one');
+    const queryParams = parseQueryString('?tutorial=one');
     expect(detectTutorialId(queryParams)).toBe('foo');
 });
 
 test('returns null if no matching urlId', () => {
-    const queryParams = queryString.parse('?tutorial=10');
+    const queryParams = parseQueryString('?tutorial=10');
     expect(detectTutorialId(queryParams)).toBe(null);
 });
 
 test('returns null if empty template', () => {
-    const queryParams = queryString.parse('?tutorial=');
+    const queryParams = parseQueryString('?tutorial=');
     expect(detectTutorialId(queryParams)).toBe(null);
 });
 
 test('returns null if no query param', () => {
-    const queryParams = queryString.parse('');
+    const queryParams = parseQueryString('');
     expect(detectTutorialId(queryParams)).toBe(null);
 });
 
 test('returns null if unrecognized template', () => {
-    const queryParams = queryString.parse('?tutorial=asdf');
+    const queryParams = parseQueryString('?tutorial=asdf');
     expect(detectTutorialId(queryParams)).toBe(null);
 });
 
 test('takes the first of multiple', () => {
-    const queryParams = queryString.parse('?tutorial=one&tutorial=two');
+    const queryParams = parseQueryString('?tutorial=one&tutorial=two');
     expect(detectTutorialId(queryParams)).toBe('foo');
 });
 
 test('returns all for the tutorial library shortcut', () => {
-    const queryParams = queryString.parse('?tutorial=all');
+    const queryParams = parseQueryString('?tutorial=all');
     expect(detectTutorialId(queryParams)).toBe('all');
 });
