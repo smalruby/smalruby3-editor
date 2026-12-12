@@ -6,10 +6,10 @@
 //
 // KEEP IN SYNC: this file copies the error rules of `@commitlint/config-conventional`, the parser
 // preset and the default ignores of commitlint. CI runs wagoid/commitlint-github-action v6.2.1, which
-// bundles commitlint 19.1.0 (config-conventional 19.1.0, with `header-trim`) and looks for
-// `./commitlint.config.mjs`; there is none, so CI uses plain config-conventional and does not read
-// `commitlint.config.js`. The root node_modules has commitlint 17.8.1 (an upstream dependency).
-// This file reads the `ignores` of `commitlint.config.js` (an upstream file) itself. When the action
+// bundles commitlint 19.1.0 (config-conventional 19.1.0, with `header-trim`) and reads only
+// `./commitlint.config.mjs`, which re-exports `commitlint.config.js` (an upstream file), so CI and
+// this file use the same `ignores`. The root node_modules has commitlint 17.8.1 (an upstream
+// dependency). This file reads the `ignores` of `commitlint.config.js` itself. When the action
 // version, the commitlint version, `commitlint.config.js` (`extends` / `rules`) or `.husky/commit-msg`
 // changes, change this file to match (see the commit hooks section of
 // .claude/skills/upstream-merge/phase2-conflicts.md). scripts/check-commit-msg.test.mjs compares

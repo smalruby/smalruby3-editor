@@ -215,6 +215,7 @@ upstream の husky 一式は、取りこむたびにぶつからないよう**�
 | `.husky/commit-msg`・`.husky/.gitattributes` | ある | upstream のまま受け入れる（使っていない） |
 | `.husky/pre-commit` | 無い | **Smalruby の中継**（`.githooks/pre-commit` を呼ぶだけ）。`core.hooksPath` が `.husky` に戻っても pre-commit の検査が抜けないようにしている。upstream が同じ名前で足したら、中継を残して upstream の中身を `.githooks/pre-commit` へ移すかを考える |
 | `commitlint.config.js` | ある | upstream の行はそのまま。Smalruby の Dependabot の除外は、`// === Smalruby: Start of Dependabot commit ignore ===` / `End` のマーカーの中で `ignores` に `push` している |
+| `commitlint.config.mjs` | 無い | **Smalruby だけ**。CI の commitlint の action は `.mjs` しか読まないので、`commitlint.config.js` を読んでそのまま export する。決まりは `.js` にだけ書く |
 | `AGENTS.md` | ある | upstream の行はそのまま。husky に触れた upstream の文の後ろに、`<!-- === Smalruby: Start of commit hooks without husky === -->` / `End` のマーカーで囲んだ注記を足している |
 | `.githooks/*`・`scripts/check-commit-msg.mjs`・`scripts/githooks.test.mjs` | 無い | Smalruby だけ |
 
