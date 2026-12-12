@@ -1476,10 +1476,11 @@ EPIC の無い Issue は、実際に効く優先度ごとに「EPIC に属さな
 | 動いている worker | EPIC と子のうち実行中のもの |
 | 決定待ち | `state.epicDecisions[<EPIC>]`（数・`{count}`・`{items}`）。EPIC の決定待ちのまとめコメント（`<!-- autopilot-epic-decisions count=N -->`）を書く daemon が載せる。コメントの本文から数えるときは `countEpicDecisions` |
 | 次の確認の見込み | `implement` のとき「残りの sub-issue × これまでの 1 件の時間 ÷ 並列の数」（並列は残りを超えない。1 件の時間は実行履歴を Issue ごとに足した平均。測れないときは 60 分）。`topic-review` は「いま確認できます」 |
-| 優先度 | Project の `Priority`（P0〜P3）。EPIC に無ければ子の中でいちばん高いもの |
+| 優先度 | 実際に効く優先度（item の `effectivePriority`。作業を始める順と同じで、自分の `Priority`（P0〜P3）か親から継いだ値）。EPIC の行にあればそれ、無ければ子の中でいちばん高いもの。行の左端の帯も同じ値 |
 
 並びは 優先度 → 段 → 番号。優先度の無い EPIC は作業を始める順番と同じく既定の P2 の位置に置く。同じ優先度では EPIC のまとまりが上、「EPIC に属さない · Pn」がその下
 （例: P1 の EPIC → P2 の EPIC → EPIC に属さない · P2 → P3 の EPIC）。Issues の並びが AI の作業の順番とずれないようにするため。
+親がボードに無い（閉じた）子だけのまとまりも、子が継いだ優先度の位置に並ぶ。まとまりの中の子も、実際に効く優先度 → 番号の順に並ぶ。
 ⋯ で優先度を変えた Issue は、次の再描画でその優先度のまとまりへ移る。親の EPIC は enrichment の GraphQL に `parent{number title}` を足して取る
 （追加の問い合わせは無い）。
 
