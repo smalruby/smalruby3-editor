@@ -42,6 +42,12 @@ describe('Prompt: the default scope of a new variable', () => {
         expect(onOk).toHaveBeenCalledWith('', { scope: 'local', isCloud: false });
     });
 
+    test('keeps a new broadcast message global in the Japanese mode (no scope options)', () => {
+        const onOk = renderPrompt({ defaultLocal: true, showVariableOptions: false });
+        fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+        expect(onOk).toHaveBeenCalledWith('', { scope: 'global', isCloud: false });
+    });
+
     test('can still choose "For all sprites" in the Japanese mode', () => {
         const onOk = renderPrompt({ defaultLocal: true });
         fireEvent.click(screen.getByRole('radio', { name: 'For all sprites' }));

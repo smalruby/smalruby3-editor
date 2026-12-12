@@ -147,7 +147,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/lib/blocks.js` | IME composition patch import | IME 変換ガードモジュールの import (issue #1167) |
 | `src/lib/blocks.js` | IME composition patch | `FieldInput.prototype.onHtmlInputKeyDown_` をラップし、IME 変換中の Enter / Escape でフィールドエディタが閉じないようにする (Blockly 12.4.1 のコメント「Trap Enter without IME」が未実装なため) |
 | `src/containers/question.jsx` | IME composition guard | 「聞いて待つ」の回答欄で IME 変換確定の Enter が送信にならないようにする (issue #1167) |
-| `src/containers/prompt.jsx` | default local scope in Japanese mode | prop `defaultLocal` が真のとき、「変数を作る」「リストを作る」の既定を「このスプライトのみ」にする（日本語モードはステージの変数を書けない。`docs/dncl/README.md` の「関連ブロック」・issue #2641）。state の初期値と propTypes の 2 箇所 |
+| `src/containers/prompt.jsx` | default local scope in Japanese mode | prop `defaultLocal` が真で範囲の選択肢を出すとき、「変数を作る」「リストを作る」の既定を「このスプライトのみ」にする（メッセージは全体のまま。日本語モードはステージの変数を書けない。`docs/dncl/README.md` の「関連ブロック」・issue #2641）。state の初期値と propTypes の 2 箇所 |
 | `src/containers/prompt.jsx` | IME composition guard | 変数・リスト・ブロック作成ダイアログで IME 変換確定の Enter が OK にならないようにする (issue #1167) |
 | `src/containers/slider-prompt.jsx` | IME composition guard | スライダー範囲設定で IME 変換確定の Enter が OK にならないようにする (issue #1167) |
 | `src/containers/list-monitor.jsx` | IME composition guard | ステージ上のリスト編集で IME 変換確定の Enter が新規項目挿入にならないようにする (issue #1167) |
