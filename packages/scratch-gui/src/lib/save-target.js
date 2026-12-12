@@ -45,6 +45,8 @@ class SaveTargetController {
         this.getState = store.getState;
         this.generation = getSaveTarget(this.getState()).generation;
         this.handle = null;
+        // 開いたファイルへの書きこみの許可（granted・denied・prompt）。自動保存（#3512）が見る
+        this.writePermission = null;
         this.latestTicket = null;
         this.ticketSeq = 0;
         // 変更の数は増えるだけ。書き終えた時点の数を savedChangeCount に覚え、差を「変更あり」の数にする
@@ -79,6 +81,7 @@ class SaveTargetController {
     handleProjectLoaded() {
         this.generation += 1;
         this.handle = null;
+        this.writePermission = null;
         this.changeCount = 0;
         this.savedChangeCount = 0;
         // 名乗った読み込みは、名乗ったあとに出た最初の PROJECT_LOADED の世代を自分のものにする
@@ -124,13 +127,14 @@ class SaveTargetController {
      * @param {object} ticket - claimLoad の番号札。
      * @param {object} handle - FileSystemFileHandle。
      * @param {string} name - ファイルの名前。
+     * @param {string} [writePermission] - 開いた直後に聞いた書きこみの許可（granted・denied・prompt）。
      * @returns {boolean} つないだか。
      */
-    connectLoadedComputerFile(ticket, handle, name) {
+    connectLoadedComputerFile(ticket, handle, name, writePermission) {
         if (!ticket || ticket !== this.latestTicket) return false;
         this.latestTicket = null;
         if (ticket.loadedGeneration === null || ticket.loadedGeneration !== this.generation) return false;
-        this.setComputerFile(handle, name);
+        this.setComputerFile(handle, name, writePermission || null);
         return true;
     }
 
@@ -140,14 +144,24 @@ class SaveTargetController {
      * @param {string} name - ファイルの名前。
      */
     connectSavedComputerFile(handle, name) {
-        this.setComputerFile(handle, name);
+        // 保存の画面で選んだファイルは、書きこみの許可がある
+        this.setComputerFile(handle, name, 'granted');
     }
 
-    setComputerFile(handle, name) {
+    /**
+     * いまパソコンのファイルにつながっているか。
+     * @returns {boolean} つながっていれば true。
+     */
+    hasComputerFile() {
+        return Boolean(this.handle) && getSaveTarget(this.getState()).kind === SAVE_TARGET_COMPUTER;
+    }
+
+    setComputerFile(handle, name, writePermission = null) {
         // 2 つに同時につながらない
         const googleDriveFile = this.getState().scratchGui.googleDriveFile;
         if (googleDriveFile && googleDriveFile.isGoogleDriveFile) this.dispatch(clearGoogleDriveFile());
         this.handle = handle;
+        this.writePermission = writePermission;
         this.dispatch(connectComputerSaveTarget(name, this.dirtyCount()));
     }
 
@@ -156,6 +170,7 @@ class SaveTargetController {
      */
     disconnect() {
         this.handle = null;
+        this.writePermission = null;
         if (getSaveTarget(this.getState()).kind === SAVE_TARGET_COMPUTER) this.dispatch(disconnectSaveTarget());
     }
 
@@ -180,6 +195,7 @@ class SaveTargetController {
             kind: target.kind,
             name: target.name,
             handle: this.handle,
+            writePermission: this.writePermission,
             googleDriveFile: googleDriveFile && googleDriveFile.isGoogleDriveFile ? { ...googleDriveFile } : null,
             dirtyCount: this.dirtyCount(),
         };
@@ -195,7 +211,7 @@ class SaveTargetController {
         this.changeCount = snap.dirtyCount;
         this.savedChangeCount = 0;
         if (snap.kind === SAVE_TARGET_COMPUTER && snap.handle) {
-            this.setComputerFile(snap.handle, snap.name);
+            this.setComputerFile(snap.handle, snap.name, snap.writePermission || null);
         } else if (snap.kind === SAVE_TARGET_GOOGLE_DRIVE && snap.googleDriveFile) {
             const f = snap.googleDriveFile;
             this.handle = null;

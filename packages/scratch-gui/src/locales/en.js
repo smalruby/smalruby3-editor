@@ -2,6 +2,9 @@ import { en as activityDiagramMessages } from '../lib/lessons/activity-diagram/a
 import { en as lessonsMessages } from '../lib/lessons/lessons.locale.js';
 
 export default {
+    'gui.computerFile.writeBlocked':
+        'This computer does not allow saving directly to files, so the project will be downloaded instead. From now on, "Save to your computer" downloads the project in this browser.',
+    'gui.computerFile.saveFailed': 'Could not save the project to the file. Your project has not been saved yet.',
     'gui.sharedMessages.meshV1AutoMigrated':
         'The legacy Mesh service has ended. The blocks in this project have been automatically replaced with the new Mesh blocks. Please verify that it works as expected.',
     'gui.sharedMessages.meshV1BackpackAutoMigrated':

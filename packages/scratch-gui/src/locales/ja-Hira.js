@@ -2,6 +2,9 @@ import { jaHira as activityDiagramMessages } from '../lib/lessons/activity-diagr
 import { jaHira as lessonsMessages } from '../lib/lessons/lessons.locale.js';
 
 export default {
+    'gui.computerFile.writeBlocked':
+        'このコンピューターでは、ファイルにちょくせつほぞんできないため、ダウンロードでほぞんします。このブラウザでは、これからも「コンピューターにほぞんする」でダウンロードします。',
+    'gui.computerFile.saveFailed': 'ファイルにほぞんできませんでした。さくひんはまだほぞんされていません。',
     'gui.modal.reload': 'さいよみこみ',
     'gui.modal.stop': 'ちゅうし',
     'gui.confirmationPrompt.confirm': 'はい',

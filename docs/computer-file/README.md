@@ -23,6 +23,21 @@
 
 「使える環境」は、機種の名前ではなく、ブラウザに `showOpenFilePicker`・`showSaveFilePicker` があり、トップの窓で動いていることで決める
 （Windows・Mac の Chrome・Edge、Chromebook）。Safari・Firefox・iPad・iPhone・Android は、いまの形のまま。
+自動操作のブラウザ（`navigator.webdriver`。Selenium・Playwright）は、ネイティブの選ぶ画面を操作できないので、いまの形（`<input>` とダウンロード）にする。
+書きこみを止めた端末で断られたら、このブラウザでは以後いまの形にする（localStorage の `smalruby:computerFile:writeBlocked`）。
+upstream のファイルを変える理由は [ADR 0009](../adr/0009-open-and-save-computer-files-with-file-system-access.ja.md)。
+
+## 開く・保存する・Ctrl+S の流れ
+
+- **コンピューターから読み込む**: 選ぶ画面で 1 つ選ぶ → `.sb3` なら、すぐに書きこみの許可を聞く（答えは保存先のコントローラーの
+  `writePermission` に残し、自動保存が見る）→ 置きかえの確かめ・Studuino のレッスンの確かめ（upstream のまま）→ 読み込みを名乗って読み込む →
+  読み込めたらそのファイルにつなぐ。`.sb`・`.sb2` は開くがつながない。選ぶ画面をキャンセルしたら何も変えない。
+- **コンピューターに保存する**: Ruby をブロックへ変える → 保存先と名前を選ぶ画面（名前の候補は「作品名.sb3」）→ そのファイルにつないで書く。
+  書けなかったら前の保存先に戻し、「変更あり」のまま知らせる。選ぶ画面をキャンセルしたら何も変えない。
+  選ぶ画面か書きこみが端末の設定で止められたら（`SecurityError`・`NotAllowedError`）、その場でダウンロードにし、理由を 1 回だけ知らせる。
+- **Ctrl+S / ⌘S**: window で先に（capture で）受けるので、Ruby タブ・入力欄・モーダルの中でも働き、ブラウザの「ページを保存」を出さない。
+  パソコンのファイルにつながっていれば上書き、Google ドライブにつながっていれば Google ドライブの直ちに保存、
+  どちらでもなければ「コンピューターに保存する」と同じ。押し続けても 1 回だけ保存する。
 
 ## 作りの手がかり（調べたこと）
 
@@ -143,6 +158,11 @@
 | `packages/scratch-gui/src/reducers/save-target.js` | 保存先の redux の写し（`{kind, name, generation, status, dirtyCount}`）。Google ドライブのつながり（`googleDriveFile`）の action も見て、`googleDrive` に切りかえる |
 | `packages/scratch-gui/src/lib/save-target.js` | 保存先のコントローラー（VM 1 つに 1 つ）。ファイルのつながり（handle）・世代・読み込みの番号札（`claimLoad` → `connectLoadedComputerFile`）・変更の数・書きこみの列（`save`）を持つ。`getSaveTargetController(vm)` で取り出す |
 | `packages/scratch-gui/src/containers/save-target-sync.jsx` | コントローラーを VM と store につなぐ（何も描かない。`gui.jsx` に置く） |
+| `packages/scratch-gui/src/lib/computer-file.js` | 使える環境か（`canUseFileSystemAccess`）・`.sb3` か・開く／保存する選ぶ画面・書きこみの許可・書きこみを止めた端末の記録 |
+| `packages/scratch-gui/src/lib/open-computer-file.js` | 「コンピューターから読み込む」の選ぶ画面と許可。開いたあとは `sb-file-uploader-hoc.jsx`（upstream）が続ける |
+| `packages/scratch-gui/src/lib/save-project-to-computer.js` | 「コンピューターに保存する」と Ctrl+S の保存の流れ（選ぶ画面・つなぐ・上書き・ダウンロードへの切りかえ）。`sb3-downloader.jsx`（upstream）が呼ぶ |
+| `packages/scratch-gui/src/lib/save-shortcut.js` | Ctrl+S / ⌘S のキーの判定と、どこへ保存するかの決まり |
+| `packages/scratch-gui/src/containers/project-save-shortcut.jsx` | Ctrl+S / ⌘S を受ける（何も描かない。`menu-bar.jsx` に置く） |
 | `packages/scratch-gui/src/lib/project-loader-utils.js` | 読み込みに失敗して前の作品に戻したら、保存先も前に戻す。前の作品にも戻せなかったら、パソコンのファイルも Google ドライブも外す |
 
 PROJECT_LOADED で Google ドライブのつながりも外れる。そのため、Google ドライブから読み込む側は、いまと同じく

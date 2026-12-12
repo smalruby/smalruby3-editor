@@ -37,6 +37,9 @@ import MenuBarHOC from '../../containers/menu-bar-hoc.jsx';
 // === Smalruby: Start of google drive ===
 import GoogleDriveLoaderHOC from '../../containers/google-drive-loader-hoc.jsx';
 import GoogleDriveSaverHOC from '../../containers/google-drive-saver-hoc.jsx';
+// === Smalruby: Start of save shortcut ===
+import ProjectSaveShortcut from '../../containers/project-save-shortcut.jsx';
+// === Smalruby: End of save shortcut ===
 import GoogleDriveSaveDialog from '../google-drive-save-dialog/google-drive-save-dialog.jsx';
 // === Smalruby: End of google drive ===
 import SettingsMenu from './settings-menu.jsx';
@@ -571,13 +574,17 @@ class MenuBar extends React.Component {
             // === Smalruby: End of menu auto close ===
         };
     }
-    handleKeyPress (event) {
-        const modifier = bowser.mac ? event.metaKey : event.ctrlKey;
-        if (modifier && event.key === 's') {
-            this.props.onClickSave();
-            event.preventDefault();
-        }
-    }
+    // === Smalruby: Start of save shortcut ===
+    // Ctrl+S / Cmd+S is handled by ProjectSaveShortcut (saves to the connected file, Google Drive,
+    // or like "Save to your computer"). It calls onClickSave when the upstream server save is available.
+    // Upstream:
+    //     const modifier = bowser.mac ? event.metaKey : event.ctrlKey;
+    //     if (modifier && event.key === 's') {
+    //         this.props.onClickSave();
+    //         event.preventDefault();
+    //     }
+    handleKeyPress () {}
+    // === Smalruby: End of save shortcut ===
     getSaveToComputerHandler (downloadProjectCallback) {
         return () => {
         // === Smalruby: Start of menu auto close ===
@@ -953,6 +960,17 @@ class MenuBar extends React.Component {
                 role={this.props.ariaRole}
                 element="header"
             >
+                {/* === Smalruby: Start of save shortcut === */}
+                <SB3Downloader>{(_, downloadProject) => (
+                    <ProjectSaveShortcut
+                        canSave={this.props.canSave}
+                        isMac={Boolean(bowser.mac)}
+                        onClickSave={this.props.onClickSave}
+                        onSaveDirectlyToGoogleDrive={this.props.onSaveDirectlyToGoogleDrive}
+                        onSaveToComputer={downloadProject}
+                    />
+                )}</SB3Downloader>
+                {/* === Smalruby: End of save shortcut === */}
                 <div className={styles.mainMenu}>
                     <div className={styles.fileGroup}>
                         {/* === Smalruby: Start of version update notification UI === */}

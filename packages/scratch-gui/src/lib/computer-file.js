@@ -1,0 +1,227 @@
+// パソコンのファイルを File System Access API で開く・保存する（#3388・#3511）。
+//   - 「使える環境」は機種の名前ではなく、ブラウザに showOpenFilePicker・showSaveFilePicker があり、
+//     トップの窓で動いていることで決める（iframe の中はダウンロード・C5）。
+//   - 書きこみを止めた端末（学校の管理の Chromebook など・C4）では、断られたらこのブラウザでは以後ダウンロードにし、
+//     理由は 1 回だけ知らせる（localStorage に覚える）。
+//   - 自動操作のブラウザ（navigator.webdriver）では、ネイティブの画面を操作できないので、いまの形（<input> とダウンロード）のまま。
+//   - 決まりの正は docs/computer-file/README.md。
+import { defineMessages } from 'react-intl';
+
+const WRITE_BLOCKED_KEY = 'smalruby:computerFile:writeBlocked';
+
+const SB3_PICKER_TYPES = [
+    {
+        description: 'Scratch 3 Project',
+        accept: { 'application/x.scratch.sb3': ['.sb3'] },
+    },
+];
+
+const messages = defineMessages({
+    writeBlocked: {
+        id: 'gui.computerFile.writeBlocked',
+        defaultMessage:
+            'This computer does not allow saving directly to files, so the project will be downloaded instead. From now on, "Save to your computer" downloads the project in this browser.',
+        description: 'Shown once when the browser or the school settings do not allow writing to a file',
+    },
+    saveFailed: {
+        id: 'gui.computerFile.saveFailed',
+        defaultMessage: 'Could not save the project to the file. Your project has not been saved yet.',
+        description: 'Shown when writing the project to the chosen file failed',
+    },
+});
+
+/**
+ * 使う窓（テストで差しかえる）。
+ * @param {object} [win] - window の代わり。
+ * @returns {?object} 窓。
+ */
+const getWindow = (win) => {
+    if (win) return win;
+    return typeof window === 'undefined' ? null : window;
+};
+
+/**
+ * localStorage を安全に読む。
+ * @param {object} win - 窓。
+ * @param {string} key - キー。
+ * @returns {?string} 値。
+ */
+const readStorage = (win, key) => {
+    try {
+        return win.localStorage ? win.localStorage.getItem(key) : null;
+    } catch (_e) {
+        return null;
+    }
+};
+
+/**
+ * このブラウザでは書きこみが止められていると覚えたか。
+ * @param {object} [win] - window の代わり。
+ * @returns {boolean} 覚えていれば true。
+ */
+const isWriteBlocked = (win) => {
+    const w = getWindow(win);
+    return Boolean(w) && readStorage(w, WRITE_BLOCKED_KEY) === '1';
+};
+
+/**
+ * このブラウザでは書きこみが止められていると覚える（C4）。
+ * @param {object} [win] - window の代わり。
+ */
+const markWriteBlocked = (win) => {
+    const w = getWindow(win);
+    try {
+        if (w && w.localStorage) w.localStorage.setItem(WRITE_BLOCKED_KEY, '1');
+    } catch (_e) {
+        // 覚えられなくても、今回はダウンロードにする
+    }
+};
+
+/**
+ * トップの窓で動いているか（別のサイトの iframe の中では使えない・C5）。
+ * @param {object} w - 窓。
+ * @returns {boolean} トップなら true。
+ */
+const isTopWindow = (w) => {
+    try {
+        return w.self === w.top;
+    } catch (_e) {
+        // 別のオリジンの親を読めないときは iframe の中
+        return false;
+    }
+};
+
+/**
+ * File System Access API でファイルを開く・保存するか。
+ * @param {object} [win] - window の代わり。
+ * @returns {boolean} 使えるなら true。
+ */
+const canUseFileSystemAccess = (win) => {
+    const w = getWindow(win);
+    if (!w) return false;
+    if (typeof w.showOpenFilePicker !== 'function' || typeof w.showSaveFilePicker !== 'function') return false;
+    if (!isTopWindow(w)) return false;
+    if (w.navigator && w.navigator.webdriver) return false;
+    return !isWriteBlocked(w);
+};
+
+/**
+ * ファイルの名前が .sb3 か（.sb・.sb2 のファイルに sb3 を上書きして形式を壊さない・A9）。
+ * @param {string} name - ファイルの名前。
+ * @returns {boolean} .sb3 なら true。
+ */
+const isSb3FileName = (name) => typeof name === 'string' && /\.sb3$/i.test(name);
+
+/**
+ * 選ぶ画面をキャンセルしたか。
+ * @param {Error} error - エラー。
+ * @returns {boolean} キャンセルなら true。
+ */
+const isAbortError = (error) => Boolean(error) && error.name === 'AbortError';
+
+/**
+ * 端末の設定などで、ファイルへの書きこみ・選ぶ画面が止められたか。
+ * @param {Error} error - エラー。
+ * @returns {boolean} 止められたなら true。
+ */
+const isBlockedError = (error) =>
+    Boolean(error) && (error.name === 'SecurityError' || error.name === 'NotAllowedError');
+
+/**
+ * 人の操作の続きか（選ぶ画面は人の操作の続きでないと出せない）。分からないブラウザでは続きとみなす。
+ * @param {object} w - 窓。
+ * @returns {boolean} 続きなら true。
+ */
+const hasUserActivation = (w) => {
+    const activation = w && w.navigator && w.navigator.userActivation;
+    if (!activation || typeof activation.isActive !== 'boolean') return true;
+    return activation.isActive;
+};
+
+/**
+ * 開くファイルを選ぶ。
+ * @param {object} [win] - window の代わり。
+ * @returns {Promise<{status: string, handle: ?object, file: ?File, error: ?Error}>}
+ *   status は picked（選んだ）・cancelled（キャンセル）・blocked（止められた）・failed（ほかの失敗）。
+ */
+const pickFileToOpen = async (win) => {
+    const w = getWindow(win);
+    try {
+        const handles = await w.showOpenFilePicker({
+            multiple: false,
+            types: [
+                {
+                    description: 'Scratch Project',
+                    accept: { 'application/x.scratch.sb3': ['.sb', '.sb2', '.sb3'] },
+                },
+            ],
+        });
+        const handle = handles && handles[0];
+        if (!handle) return { status: 'cancelled', handle: null, file: null, error: null };
+        const file = await handle.getFile();
+        return { status: 'picked', handle, file, error: null };
+    } catch (error) {
+        if (isAbortError(error)) return { status: 'cancelled', handle: null, file: null, error };
+        if (isBlockedError(error)) return { status: 'blocked', handle: null, file: null, error };
+        return { status: 'failed', handle: null, file: null, error };
+    }
+};
+
+/**
+ * 保存するファイルを選ぶ。
+ * @param {string} suggestedName - 名前の候補（作品名.sb3）。
+ * @param {object} [win] - window の代わり。
+ * @returns {Promise<{status: string, handle: ?object, error: ?Error}>}
+ *   status は picked・cancelled・blocked（止められた）・no-activation（人の操作の続きでない）・failed。
+ */
+const pickFileToSave = async (suggestedName, win) => {
+    const w = getWindow(win);
+    if (!hasUserActivation(w)) return { status: 'no-activation', handle: null, error: null };
+    try {
+        const handle = await w.showSaveFilePicker({
+            suggestedName,
+            types: SB3_PICKER_TYPES,
+        });
+        if (!handle) return { status: 'cancelled', handle: null, error: null };
+        return { status: 'picked', handle, error: null };
+    } catch (error) {
+        if (isAbortError(error)) return { status: 'cancelled', handle: null, error };
+        if (isBlockedError(error)) return { status: 'blocked', handle: null, error };
+        return { status: 'failed', handle: null, error };
+    }
+};
+
+/**
+ * 開いたファイルへの書きこみの許可を聞く（開いた直後・決定ページの 8）。
+ * @param {object} handle - FileSystemFileHandle。
+ * @returns {Promise<string>} granted・denied・prompt（聞けなかった）。
+ */
+const requestWritePermission = async (handle) => {
+    if (!handle) return 'denied';
+    const options = { mode: 'readwrite' };
+    try {
+        if (typeof handle.queryPermission === 'function') {
+            const current = await handle.queryPermission(options);
+            if (current === 'granted' || current === 'denied') return current;
+        }
+        if (typeof handle.requestPermission !== 'function') return 'prompt';
+        return await handle.requestPermission(options);
+    } catch (_e) {
+        // 人の操作の続きでなくなったなど、許可の画面を出せなかった
+        return 'prompt';
+    }
+};
+
+export {
+    canUseFileSystemAccess,
+    hasUserActivation,
+    isBlockedError,
+    isSb3FileName,
+    isWriteBlocked,
+    markWriteBlocked,
+    messages as computerFileMessages,
+    pickFileToOpen,
+    pickFileToSave,
+    requestWritePermission,
+    WRITE_BLOCKED_KEY,
+};

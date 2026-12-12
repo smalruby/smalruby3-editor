@@ -2,6 +2,9 @@ import { ja as activityDiagramMessages } from '../lib/lessons/activity-diagram/a
 import { ja as lessonsMessages } from '../lib/lessons/lessons.locale.js';
 
 export default {
+    'gui.computerFile.writeBlocked':
+        'このコンピューターでは、ファイルに直接保存できないため、ダウンロードで保存します。このブラウザでは、これからも「コンピューターに保存する」でダウンロードします。',
+    'gui.computerFile.saveFailed': 'ファイルに保存できませんでした。作品はまだ保存されていません。',
     'gui.modal.reload': '再読み込み',
     'gui.modal.stop': '中止',
     'gui.confirmationPrompt.confirm': 'はい',
