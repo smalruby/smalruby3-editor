@@ -418,6 +418,44 @@ function isFailedCheck(c) {
     return String(c.status || '').toUpperCase() === 'COMPLETED' && CI_FAILURE_STATES.has(String(c.conclusion || '').toUpperCase());
 }
 
+/** check の時刻（ms）。startedAt → completedAt の順に見て、無ければ null（#2712） */
+function checkTimeMs(c) {
+    for (const v of [c.startedAt, c.completedAt, c.createdAt]) {
+        const t = Date.parse(v || '');
+        if (Number.isFinite(t)) return t;
+    }
+    return null;
+}
+
+/**
+ * statusCheckRollup から、同じ check の古い run を外す（#2712）。
+ * 流し直しや PR の開き直しで、同じ head に同じ check の run が 2 つ付くことがあり、
+ * `gh pr view --json statusCheckRollup` は両方を返す。古い失敗を数えると、通っても「CI が落ちている」になる。
+ * - CheckRun は workflow 名 + check 名、StatusContext は context 名でまとめ、時刻がいちばん新しいものだけを残す
+ * - まとまりの中に時刻のあるものが無ければ決めずに全部残す（従来どおり、落ちたものがあれば failure）
+ * - 並びは元の順（残したものの位置）を保つ
+ * @param {Array<object>} rollup
+ * @returns {Array<object>}
+ */
+function latestChecks(rollup) {
+    const list = Array.isArray(rollup) ? rollup.filter(Boolean) : [];
+    const keyOf = (c) => (isStatusContext(c)
+        ? `S\u0000${c.context || ''}`
+        : `C\u0000${c.workflowName || ''}\u0000${c.name || ''}`);
+    const best = new Map(); // key → {index, time}
+    list.forEach((c, i) => {
+        const t = checkTimeMs(c);
+        if (t === null) return;
+        const k = keyOf(c);
+        const cur = best.get(k);
+        if (!cur || t >= cur.time) best.set(k, { index: i, time: t });
+    });
+    return list.filter((c, i) => {
+        const b = best.get(keyOf(c));
+        return !b || b.index === i;
+    });
+}
+
 /**
  * statusCheckRollup から、落ちた check の名前を出す（重複なし・#2720）。
  * CheckRun は `name`、StatusContext は `context`。名前が無いものは `(名前なし)`。
@@ -426,7 +464,7 @@ function isFailedCheck(c) {
  * @returns {string[]}
  */
 function failedCheckNames(rollup) {
-    const list = Array.isArray(rollup) ? rollup.filter(Boolean) : [];
+    const list = latestChecks(rollup);
     const names = [];
     for (const c of list) {
         if (!isFailedCheck(c)) continue;
@@ -454,11 +492,12 @@ function fixExhaustedEscalation(plan, round) {
  * statusCheckRollup（`gh pr view --json statusCheckRollup`）から CI の状態をまとめる。
  * - CheckRun: status が COMPLETED でなければ pending、conclusion が失敗系なら failure
  * - StatusContext: state が PENDING / EXPECTED なら pending、FAILURE / ERROR なら failure
+ * - 同じ check の run が複数あれば、いちばん新しいものだけで判定する（{@link latestChecks}・#2712）
  * @param {Array<object>} rollup
  * @returns {'success'|'pending'|'failure'|'none'}
  */
 function ciStateFromRollup(rollup) {
-    const list = Array.isArray(rollup) ? rollup.filter(Boolean) : [];
+    const list = latestChecks(rollup);
     if (!list.length) return 'none';
     let pending = false;
     for (const c of list) {
@@ -669,6 +708,6 @@ module.exports = {
     isEpicFlowBase, altBranchName, mustFixPlan, resolveRunOutcome,
     normalizeDecision, decisionsFromResult, daemonDecision, decisionKey, mergeDecisionEntries,
     parseEpicDecisionsData, findEpicDecisionsComment, renderEpicDecisionsComment, nextEpicDecisionsBody,
-    mustExhaustedBody, failedCheckNames, fixExhaustedEscalation, ciStateFromRollup, autoMergePlan, selectAutoMergeCandidates, markAutoMergeContexts,
+    mustExhaustedBody, failedCheckNames, fixExhaustedEscalation, latestChecks, ciStateFromRollup, autoMergePlan, selectAutoMergeCandidates, markAutoMergeContexts,
     isHumanRelease, selectHumanReleases, fixResetRound, renderFixResetComment, fixResetPlan, roundSinceReset, fixResetRoundFromUnlabels,
 };
