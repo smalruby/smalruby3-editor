@@ -20,6 +20,7 @@ import {
     loadReadiness,
     markReadinessChallengeCleared,
     markReadinessOffered,
+    mergeReadiness,
     recordReadinessAnswer,
     saveReadiness,
 } from '../lib/lessons/readiness';
@@ -192,6 +193,13 @@ const hintCount = (state) => {
     return found ? hintPageCount(found.challenge) : 0;
 };
 
+/**
+ * じゅんびチェックの記録の写しを、localStorage の最新と合わせる（別のタブが書いた答え・消した記録を取りこむ・#3194）。
+ * @param {object} state - lesson-mode の state。
+ * @returns {object} 合わせた記録（変わらなければ state.readiness そのもの）。
+ */
+const latestReadiness = (state) => mergeReadiness(state.readiness || emptyReadiness(), loadReadiness());
+
 const reducer = function (state, action) {
     if (typeof state === 'undefined') state = initialState;
     switch (action.type) {
@@ -278,8 +286,9 @@ const reducer = function (state, action) {
             }
             const question = check.questions[index];
             const correct = action.choice === question.answer;
+            // 別のタブが書いた答え・消した記録を写しで上書きしないよう、localStorage の最新と合わせてから足す（#3194）
             const readiness = recordReadinessAnswer(
-                state.readiness || emptyReadiness(),
+                latestReadiness(state),
                 found.course.id,
                 question.baseChallengeId,
                 correct,
@@ -294,10 +303,10 @@ const reducer = function (state, action) {
             return { ...state, readinessAnswered: (state.readinessAnswered || 0) + 1, readinessChoice: null };
         }
         case MARK_READINESS_OFFERED: {
-            const readiness = markReadinessOffered(state.readiness || emptyReadiness(), action.courseId, action.at);
-            if (readiness === state.readiness) return state;
-            saveReadiness(readiness);
-            return { ...state, readiness };
+            const latest = latestReadiness(state);
+            const readiness = markReadinessOffered(latest, action.courseId, action.at);
+            if (readiness !== latest) saveReadiness(readiness);
+            return readiness === state.readiness ? state : { ...state, readiness };
         }
         case SOLVE_PART_QUIZ: {
             // ちがうチャレンジ（開きなおした後に届いたもの）の答えは数えない
@@ -354,12 +363,9 @@ const reducer = function (state, action) {
                 saveProgress(progress);
             }
             // じゅんびチェックで「おすすめ」にしたチャレンジができたら、「おすすめ」を消す（#2299）
-            const readiness = markReadinessChallengeCleared(
-                state.readiness || emptyReadiness(),
-                action.challengeId,
-                action.completedAt,
-            );
-            if (readiness !== state.readiness) saveReadiness(readiness);
+            const latestRecord = latestReadiness(state);
+            const readiness = markReadinessChallengeCleared(latestRecord, action.challengeId, action.completedAt);
+            if (readiness !== latestRecord) saveReadiness(readiness);
             // もう一度できたときも「できた！」は出す（記録は最初の日時のまま）
             const justCompletedId = findChallenge(action.challengeId) ? action.challengeId : state.justCompletedId;
             // いま開いているチャレンジができたら、ヒントの吹き出しを閉じる（#1528）。できたあとは
@@ -432,12 +438,12 @@ const reducer = function (state, action) {
                 : { ...state, libraryAssignmentOnly: Boolean(action.assignmentOnly) };
         case CLEAR_PROGRESS: {
             // 本人の確認で「ちがう」→「消す」（#1600）。端末のレッスンの記録だけを空にする。じゅんびチェックの記録も
-            // 同じ人のものなので消す（ほかの人の「おすすめ」を残さない）
+            // 同じ人のものなので消す（ほかの人の「おすすめ」を残さない）。じゅんびチェックの記録にも消した日時を残す（#3194）
             // 消した日時を残す。開いたままの別のタブが、写しに残った記録を書き戻さないように
             // する（lesson-progress.js の mergeProgress・#2980）
             const progress = { ...emptyProgress(), clearedAt: action.clearedAt };
             saveProgress(progress);
-            const readiness = emptyReadiness();
+            const readiness = { ...emptyReadiness(), clearedAt: action.clearedAt };
             saveReadiness(readiness);
             return {
                 ...state,
@@ -453,7 +459,10 @@ const reducer = function (state, action) {
         case RELOAD_PROGRESS: {
             // 別のタブが書いた分を写しに取り込む（レッスン表を開くときなど）。localStorage は書かない
             const progress = mergeProgress(state.progress, loadProgress());
-            return progress === state.progress ? state : { ...state, progress };
+            const readiness = latestReadiness(state);
+            return progress === state.progress && readiness === state.readiness
+                ? state
+                : { ...state, progress, readiness };
         }
         default:
             return state;
