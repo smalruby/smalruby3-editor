@@ -518,11 +518,13 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-standard-item-check-{assignmentId}` | checkbox | その時間を選ぶ |
 | `classroom-standard-created-{assignmentId}` | span | 時間の行の「✓ 作成済み」の札（このクラスで作った時間だけ。2 つ以上なら数も出す。#3432） |
 | `classroom-standard-detail` | section | 右の中身 |
-| `classroom-standard-detail-created` | p | 右の中身の「✓ このクラスで作成済みです。［作成］すると、もう 1 つできます。」（作成済みの時間を見ているときだけ。#3432） |
+| `classroom-standard-detail-created` | p | 右の中身の「✓ このクラスで作成済みです。チェックして［作成］すると、もう 1 つできます。」（作成済みの時間を見ているときだけ。#3432） |
 | `classroom-standard-detail-goal` / `-lesson` / `-files` / `-version` | dd / ul / p | 中身のめあて・レッスン・資料（「先生だけ」「生徒にも見せる」の札）・残す版 |
 | `classroom-standard-teacher-note` | span | 資料の「先生だけ」の札の横の「生徒の画面には出しませんが、公開の資料です」（#3442。「標準課題から作成」と課題の［説明］の資料の一覧） |
-| `classroom-standard-summary` | span | 下の行の説明（何件を作るか） |
-| `classroom-standard-cancel` / `classroom-standard-create` | button | ［キャンセル］／主ボタン［作成］・［N 件を作成］ |
+| `classroom-standard-summary` | span | 下の行の説明（何件を作るか。チェックが無ければチェックを促す文） |
+| `classroom-standard-cancel` / `classroom-standard-create` | button | ［キャンセル］／主ボタン［作成］・［N 件を作成］（チェックが無ければ押せない・#3467） |
+| `classroom-standard-created-confirm` | div (dialog) | チェックした中に作成済みの時間があるときの確認のダイアログ「作成済みの課題をもう 1 つ作成しますか？」（#3467） |
+| `classroom-standard-created-confirm-cancel` / `classroom-standard-created-confirm-create` | button | 確認のダイアログの［キャンセル］（作らずに戻る）／［作成する］ |
 | `classroom-standard-error` | p | 標準課題を読み込めなかった |
 | `classroom-standard-success` | div | 作ったあとの成功のアラート（授業の一覧） |
 | `classroom-board-standard-mark-{classroomId}` | span | 課題の行の「📘 第 N 時」（標準課題から作った課題で、同じ単元の番号が 2 種類以上あるときだけ） |

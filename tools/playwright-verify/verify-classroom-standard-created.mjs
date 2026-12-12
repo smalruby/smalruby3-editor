@@ -4,7 +4,8 @@
 // リポジトリの assignments/ を /assignments/ に出す）。
 //
 // 第 1 時（chat-intro）を作ってあるクラスで、札・右の枠の知らせ・見出しのチェックで外れること・
-// 件数の文・主ボタンの下端（R6）・作ったあとの知らせを確かめる。DOCS_SHOTS=1 で docs の画像も撮る。
+// 件数の文・主ボタンの下端（R6）・作ったあとの知らせを確かめる。何もチェックしないと作れないこと、
+// 作成済みにチェックを入れると作る前に確認のダイアログが出ること（#3467）も確かめる。DOCS_SHOTS=1 で docs の画像も撮る。
 //
 //   node verify-classroom-standard-created.mjs
 //   DOCS_SHOTS=1 node verify-classroom-standard-created.mjs
@@ -137,6 +138,23 @@ try {
     const info = await text('classroom-standard-detail-created');
     record('the detail says it is created', !!info, `info=${info} summary=${await text('classroom-standard-summary')}`);
     await shot('detail');
+
+    // #3467: nothing checked → the main button cannot be pressed (the shown one is not created).
+    const noneDisabled = await page.$eval(tid('classroom-standard-create'), (el) => el.disabled);
+    record('nothing checked: the main button is disabled', noneDisabled, `summary=${await text('classroom-standard-summary')}`);
+    // #3467: a created hour checked → the confirm dialog asks first; Cancel creates nothing.
+    await page.locator(tid('classroom-standard-item-check-chat-intro')).check();
+    await page.locator(tid('classroom-standard-create')).click();
+    await page.waitForSelector(tid('classroom-standard-created-confirm'), { timeout: 5000 });
+    await page.waitForTimeout(300);
+    const confirmText = await text('classroom-standard-created-confirm');
+    record('a created hour checked: the dialog asks before creating', !!confirmText, `dialog=${confirmText}`);
+    await shot('created-confirm', '0277-board-standard-created-confirm.png');
+    await page.locator(tid('classroom-standard-created-confirm-cancel')).click();
+    await page.waitForTimeout(300);
+    const dialogGone = !(await page.$(tid('classroom-standard-created-confirm')));
+    record('Cancel closes the dialog and creates nothing', dialogGone && posted.length === 0, `POST=${posted.length}`);
+    await page.locator(tid('classroom-standard-item-check-chat-intro')).uncheck();
 
     await page.locator(tid('classroom-standard-series-check-chat')).check();
     await page.waitForTimeout(300);

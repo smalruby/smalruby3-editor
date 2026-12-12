@@ -1340,6 +1340,9 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
         openCreateMenu();
         fireEvent.click(byTestId('classroom-board-create-standard'));
         await waitFor(() => expect(byTestId('classroom-standard-detail-goal')).toHaveTextContent('めあての文'));
+        // 何もチェックしていなければ作れない（#3467）。1 つにチェックを入れて作る。
+        expect(byTestId('classroom-standard-create')).toBeDisabled();
+        fireEvent.click(byTestId('classroom-standard-item-check-chat-intro'));
         await act(async () => {
             fireEvent.click(byTestId('classroom-standard-create'));
         });
