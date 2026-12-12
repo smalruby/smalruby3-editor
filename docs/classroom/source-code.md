@@ -192,6 +192,7 @@ CDK スタック定義。以下のリソースを作成:
 | `handleListPeerSubmissions()` | 他者参照: 同じ課題の提出済みクラスメイトの席番号・提出日時・画像 URL・スプライト名だけを返す（`.sb3`・ニックネーム・コメントは返さない。`peerView` で 403 `peer-view-off` / `not-submitted`）#1239 |
 | `validatePeerView()` / `peerViewOf()` | 課題設定「他者参照」（`none` / `always` / `afterSubmit`）の検証（未送信は undefined）と読み出し（未設定は `none`）#1239 |
 | `validateMeshGroupLimit()` / `meshGroupLimitOf()` | 課題のメッシュのグループの人数の上限（`6` / `0` = 制限なし）の検証（未送信は undefined・不正値は `ValidationError`）と読み出し（未設定は `0` = 制限なし。応答は常に `6` か `0`）#1255 |
+| `validateLessonDateUndecided()` / `lessonDateUndecidedOf()` | 課題の授業日が未定（`lessonDateUndecided`）の検証（boolean・未送信と `null` は undefined・不正値は `ValidationError`）と読み出し（属性の無い課題は `false`。`lessonDateUndecidedOf` は `class-assignments-lib.ts`）#3481 |
 | `validateGenaiSetting()` / `genaiSettingOf()` | クラスの生成AI設定 `genai` の検証（保存済みの値に部分更新を重ね、service / https URL / 有効化条件を検証）と読み出し（未設定は無効）#1275 |
 | `validateRubyteeSetting()` / `rubyteeSettingOf()` | クラスのルビティー設定 `rubytee`（`enabled` / `confirmed`）の検証（保存済みの値に部分更新を重ねる）と読み出し（未設定は無効・`confirmed` の無い既存の設定は `false`）#1275 #1411 |
 | `studentAiSettingsOf()` | 生徒向け応答に載せるクラスの AI 設定（`confirmed` を除く）#1275 |
