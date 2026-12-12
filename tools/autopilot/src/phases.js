@@ -5316,12 +5316,16 @@ function humanWaitRows(items, opts = {}) {
  */
 function containerGuard(input = {}) {
     const env = input.env || {};
-    const inside = input.dockerenvExists === true || env.DEVPOD === 'true' || env.REMOTE_CONTAINERS === 'true';
+    // devpod は compose の形で起動したコンテナに DEVPOD=true を入れず、DEVPOD_COMPOSE_PROJECT_NAME を入れる（#3461）
+    const inside =
+        input.dockerenvExists === true ||
+        (typeof env.DEVPOD_COMPOSE_PROJECT_NAME === 'string' && env.DEVPOD_COMPOSE_PROJECT_NAME.trim() !== '') ||
+        env.REMOTE_CONTAINERS === 'true';
     if (inside) return { inside: true, reason: null };
     return {
         inside: false,
         reason: 'autopilot は devcontainer の中でだけ起動します。ここはコンテナの外（ホスト）なので起動しません' +
-            '（/.dockerenv も DEVPOD=true も REMOTE_CONTAINERS=true もありません）。' +
+            '（/.dockerenv も DEVPOD_COMPOSE_PROJECT_NAME も REMOTE_CONTAINERS=true もありません）。' +
             'devpod ssh でコンテナに入ってから起動してください（.claude/rules/host-handoff.md の「コンテナとホストの役割」）。',
     };
 }

@@ -2003,7 +2003,7 @@ Web モニタは daemon が立てる HTTP サーバ（既定 `:8787`）で操作
 ホストには本番のデータ・admin の権限・`cdk deploy` の資格があり、公開リポジトリの文を読んで動く
 autopilot をそこに置かない（決まりの正は `.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
 `autopilot daemon`・各フェーズの実行・`tools/autopilot/bin/autopilot-supervise`・起動スクリプト
-（`tmp/autopilot_up.sh`）は、`/.dockerenv` も `DEVPOD=true` も `REMOTE_CONTAINERS=true` も無ければ
+（`tmp/autopilot_up.sh`）は、`/.dockerenv` も `DEVPOD_COMPOSE_PROJECT_NAME`（devpod が compose の形で入れる）も `REMOTE_CONTAINERS=true` も無ければ
 理由を出して止まる（判定は `phases.js` の `containerGuard`。`autopilot container-check` で確かめられる）。
 環境変数などで外す口は作らない。
 
