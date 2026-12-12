@@ -242,7 +242,7 @@ app ──(internal: true)── proxy ──(egress)── 外
 
 | 誰に効かせるか | どこに書くか | 反映のしかた |
 |---|---|---|
-| 全員 | `proxy/allowlist.txt`（共通の一覧。プロキシのイメージに焼き込む） | PR にして develop に入れ、ホスト用の clone を更新してから `devpod stop` → `bin/devpod-up-checked`（イメージを作り直す） |
+| 全員 | `proxy/allowlist.txt`（共通の一覧。プロキシのイメージに焼き込む） | PR にして develop に入れ、ホスト用の clone を更新してから `devpod stop` → `bin/devpod-up-checked`（下の「プロキシのイメージの作り直し」） |
 | 自分だけ | ホストの `~/.config/smalruby-devcontainer/proxy/allowlist.local`（共有の checkout には置かない） | `devpod stop` → `bin/devpod-up-checked` |
 
 - どちらも、1 行に 1 つの名前をそのまま書く（`#` から行末はコメント）。ワイルドカード・先頭の `.`・IP・CIDR・ポート・URL は書けない。
@@ -252,6 +252,19 @@ app ──(internal: true)── proxy ──(egress)── 外
   `bin/devpod-up-checked` が起動の前にプロキシと同じ検査をホストで流し、誤りがあれば止まる
   （検査を通らない一覧では、プロキシは起動しない。外へは出られないまま）。
 - 何を足すかは、下の拒否のログで決める。足すのは使う名前だけにする（広げるほど、止めないものが増える）。
+
+#### プロキシのイメージの作り直し
+
+- devpod は、止めた workspace を起こすとき compose の build をせず `docker compose up -d` だけを流す。compose はイメージが
+  あれば作り直さないので、`devpod stop` → `devpod up` だけでは、共通の一覧を変えても**古いイメージの一覧のまま**動く。
+- そこで `bin/devpod-up-checked` が、確かめのあと `devpod up` の前に、ホスト用の clone の origin/develop の
+  `.devcontainer/proxy` から、compose が使う名前（`<プロジェクト>-proxy`）でイメージを作る（`docker build`）。
+  イメージが変わると、devpod の `up -d` がプロキシのコンテナだけを入れかえる。
+- **プロキシを手で作り直すときも、ホスト用の clone の `compose.yml` で `docker compose` を動かさない。**
+  compose のプロジェクトはコンテナを作ったファイルを覚え、devpod は次の起動でそれを使うので、`app` の `..`
+  （共有の checkout）がホスト用の clone として `/app` にマウントされてしまう。手で作り直すなら、同じ `docker build -t <プロジェクト>-proxy`
+  をしてから `bin/devpod-up-checked` で起動し直す。`bin/devcontainer-verify-egress` は、プロキシの一覧が共有の checkout の
+  `allowlist.txt` と同じかと、プロキシが `app` と同じ compose のファイルで作られたかを確かめる。
 
 ### 拒否のログを見る
 
@@ -310,6 +323,7 @@ docker logs -f <プロキシのコンテナ> 2>&1 | grep TCP_DENIED    # 流し�
 | どこで | 確かめること |
 |---|---|
 | ホスト（`docker inspect`） | 共有の checkout を `/app` にマウントした compose の `app` と、同じプロジェクトの `proxy` が動いている。`app` が `privileged` でなく、`NET_ADMIN`・`NET_RAW` を足しておらず、つながるネットワークがすべて `internal` |
+| ホスト（`docker exec`・`docker inspect`） | `proxy` の中の許可の一覧が、共有の checkout の `proxy/allowlist.txt` と同じ。`proxy` が `app` と同じ compose のファイルで作られた |
 | `app` の中（`docker exec`） | `iptables -F` が権限の誤り（`Operation not permitted` / `Permission denied`）で失敗する |
 | | `curl --noproxy '*'` で `https://example.com`・`https://1.1.1.1` に届かない。`curl -6` でも届かない |
 | | `dig example.com`・`dig @1.1.1.1 example.com`・`dig @192.168.65.7 example.com` で名前が引けない |
