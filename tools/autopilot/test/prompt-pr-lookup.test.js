@@ -20,7 +20,15 @@ for (const file of PR_PHASE_PROMPTS) {
     test(`${file}: AUTOPILOT_PR を先に使い、無ければ head ブランチで引く（#3491）`, () => {
         const body = fs.readFileSync(path.join(PROMPTS_DIR, file), 'utf8');
         assert.match(body, /PR="\$\{AUTOPILOT_PR:-\}"/);
-        assert.match(body, /pr list[^\n]*--head "\$\(git branch --show-current\)"/);
+        assert.match(body, /HEAD_BRANCH=\$\(git branch --show-current\)/);
+        assert.match(body, /pr list[^\n]*--head "\$HEAD_BRANCH"/);
+    });
+
+    test(`${file}: head ブランチが空なら引かず、PR が無ければ止まる（#3491）`, () => {
+        const body = fs.readFileSync(path.join(PROMPTS_DIR, file), 'utf8');
+        // `--head ""` だと gh は絞らずに無関係の PR を返すので、空のブランチでは pr list を呼ばない
+        assert.match(body, /\[ -n "\$PR" \] \|\| \[ -z "\$HEAD_BRANCH" \] \|\| PR=\$\(/);
+        assert.match(body, /`PR` が空のままなら、ほかの PR を推測せずに `signal:"error"`/);
     });
 }
 

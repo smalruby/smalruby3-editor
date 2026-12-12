@@ -345,7 +345,7 @@ PR の base が `topic/...` の Issue（EPIC の sub-issue）では、daemon が
 | `AUTOPILOT_PROJECT` | Project 番号（参照のみ。書き込みは daemon） |
 | `AUTOPILOT_REPO` | `smalruby/smalruby3-editor` |
 | `AUTOPILOT_BASE_BRANCH` | PR 先・worktree 分岐元のベースブランチ（既定 `develop`）。Issue 本文の `autopilot-base:` ディレクティブや「ベースブランチ」宣言があれば daemon が渡す（EPIC サブ Issue を親 epic ブランチに積む用）。implement は `bin/bot-gh pr create --base` にこれを使う |
-| `AUTOPILOT_PR` | PR ブランチで作業するフェーズ（review / address-review / verify・resolve-conflict）の対象 PR の番号（無ければ空）。プロンプトはこれを先に使い、空なら worktree の head ブランチ（`topic/autopilot-<N>`）で `pr list --head` して引く。本文の `Closes #N` で検索しない（🧱 infra の PR は `Refs #N` なので見つからず、`#N` に触れた別の PR を取り違える・#3491） |
+| `AUTOPILOT_PR` | PR ブランチで作業するフェーズ（review / address-review / verify・resolve-conflict）の対象 PR の番号（無ければ空）。プロンプトはこれを先に使い、空なら worktree の head ブランチ（`topic/autopilot-<N>`）で `pr list --head` して引く（ブランチが空なら引かない）。それでも見つからなければ別の PR を推測せずに `error` で止まる。本文の `Closes #N` で検索しない（🧱 infra の PR は `Refs #N` なので見つからず、`#N` に触れた別の PR を取り違える・#3491） |
 | `AUTOPILOT_STATUS` | dispatch 時点の Project Status（例 `Review` / `DoD` / `Blocked`）。address-review が「Request changes 対応」か「Blocked からの再開」かを分けるのに使う |
 | `AUTOPILOT_AI_STATUS` | dispatch 時点の AI Status。address-review は `In Progress` + `Addressing Comments` のとき「Must の自動の直し」（EPIC の流れ） |
 | `AUTOPILOT_EPIC_FLOW` | base が `topic/...` のとき `1`（それ以外は空）。§2.6 の EPIC の流れ |

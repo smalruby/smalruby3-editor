@@ -56,11 +56,15 @@ DoD を満たせないときは `nextStatus:"In Progress"`・`nextAiStatus:"Addr
 ```bash
 PR="${AUTOPILOT_PR:-}"   # daemon が渡す対象 PR（#3491）
 # 無ければ worktree の head ブランチ（topic/autopilot-<N>）で引く。本文の `Closes #N` で検索しない
-# （🧱 infra の PR は本文が `Refs #N` で見つからず、`#N` に触れた別の PR を取り違える）
-[ -n "$PR" ] || PR=$(bin/bot-gh pr list --repo "$AUTOPILOT_REPO" --head "$(git branch --show-current)" \
+# （🧱 infra の PR は本文が `Refs #N` で見つからず、`#N` に触れた別の PR を取り違える）。
+# ブランチが空（detached HEAD）なら引かない（`--head ""` だと gh は絞らずに無関係の PR を返す）
+HEAD_BRANCH=$(git branch --show-current)
+[ -n "$PR" ] || [ -z "$HEAD_BRANCH" ] || PR=$(bin/bot-gh pr list --repo "$AUTOPILOT_REPO" --head "$HEAD_BRANCH" \
   --state open --json number -q '.[0].number')
 bin/bot-gh pr view "$PR" --repo "$AUTOPILOT_REPO" --json body,statusCheckRollup
 ```
+
+`PR` が空のままなら、ほかの PR を推測せずに `signal:"error"`（`AUTOPILOT_ERROR`）で止まり、`summary` に「対象の PR が見つからない」と書く（#3491）。
 
 PR 本文/Issue の **Definition of Done** の各項目を読む。
 
