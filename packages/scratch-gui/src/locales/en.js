@@ -2532,4 +2532,10 @@ export default {
     'gui.commandList.category.sensing': 'Sensing',
     'gui.commandList.lessonNote': 'Only the commands of this challenge are shown.',
     'gui.commandList.category.koshien': 'Smalruby Koshien',
+    'gui.googleAuthError.adminPolicy':
+        'Your school (or organization) does not allow Smalruby to use this Google account. Please ask the administrator to allow Smalruby.',
+    'gui.googleAuthError.popupBlocked':
+        'The Google sign-in window could not be opened. Please allow pop-ups for this site and try again.',
+    'gui.googleAuthError.other':
+        'Could not sign in to Google. In your Google account, open "Third-party apps & services" ({url}), remove Smalruby\'s access, and then try again.',
 };

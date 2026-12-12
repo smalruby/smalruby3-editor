@@ -402,6 +402,7 @@ src/lib/*
 !src/lib/furigana-node-handlers.js
 !src/lib/image-viewer-math.js
 !src/lib/generator.js
+!src/lib/google-auth-error.js
 !src/lib/google-drive-api.js
 !src/lib/google-script-loader.js
 !src/lib/insert-class.js
@@ -945,6 +946,7 @@ test/unit/lib/*
 !test/unit/lib/calculate-popup-position-regression.test.js
 !test/unit/lib/furigana-annotator-perf.test.js
 !test/unit/lib/furigana-annotator.test.js
+!test/unit/lib/google-auth-error.test.js
 !test/unit/lib/google-drive-api.test.js
 !test/unit/lib/touch-device.test.js
 !test/unit/lib/url-loader.test.js
