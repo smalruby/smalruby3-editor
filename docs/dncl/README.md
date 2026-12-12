@@ -240,6 +240,7 @@
 | `dncl-validator.js` | 日本語モードに無いことばの判定（`findUnsupportedCommands` / `isPostTestLoopLine`）と、その文言・id。ja-notation が読めない行の言いかえ（`ja-notation-errors.js`）が使う。文言と id は Ruby → 日本語の誤りにも使う |
 | `dncl-source-map.js` | DNCL 行 ↔ Ruby 行のマッピング（エラー位置表示用。詳細は下の「エラー行の対応（ソースマップ）」）|
 | `dncl-block-filter.js` | DNCL モードで使えるブロックのフィルタ |
+| `dncl-variables-category.js` | 日本語モードの「変数」のカテゴリ（`getDnclVariablesCategory`）。ステージの変数・リストを出さず、スプライトの変数・リストだけにする（下の「関連ブロック」） |
 | `paren-utils.js` | 括弧と名前の文字の判定（`findMatchingClose` / `skipString` / `isNameChar` / `isWholeWordAt`、名前の正規表現の `NAME_PATTERN` / `NAME_CHAR_PATTERN`）。名前の文字は ja-notation の判定をそのまま使う（下の「名前に使える文字」）。`dncl-validator.js`・`dncl-paste-tidy.js`・`dncl-index-note.js` と文字列の計算の警告が使う |
 | `dncl-trailing-comment.js` | **行末の `# コメント` の切り分け**（`splitTrailingComment` / `codeOfLine`）。日本語の行の判定（貼り付けの整形、文字列の計算の警告、読めない行の言いかえ）が、行末のコメントを外してから行を見る。文字列（`"..."` / `'...'` / `「...」`）の中の `#` はコメントにしない |
 | `ruby-to-dncl.js` | Ruby → 日本語変換のエントリポイント（`rubyToDncl`）。prism で解析し、ja-notation（下の「Ruby → 日本語の変換」）で読んで標準の形で書き、誤りを `ja-notation-errors.js` で日本語モードの文言にする。prism を先に読みこんでおく（`loadPrism()`） |
@@ -611,8 +612,15 @@ flyout を開くたびに作るカテゴリコールバック（`blocks.jsx` の
 （ブロックの選択肢を日本語モードだけ減らす仕組みが無いため、ブロックは出したままにしている）。
 
 変数・リストのブロックも、選んだ変数・リストが**ステージの変数・リスト**（`$a`）だと「ステージの変数（$a）は日本語タブでは書けません。」の
-誤りになる（[`design.md`](design.md) の「ステージの変数は書かない」）。「変数を作る」の既定は「すべてのスプライト用」（ステージの変数）で、
-既定の作品の「変数」もステージの変数なので、日本語モードのパレットでもステージの変数が選ばれていることがある（まだ直していない）。
+誤りになる（[`design.md`](design.md) の「ステージの変数は書かない」）。そのため日本語モードでは:
+
+- 「変数」のカテゴリに、**ステージの変数・リストを出さない**（`dncl-variables-category.js`。`blocks.jsx` の `getVariablesCategory`）。
+  「〜を 0 にする」などの最初の変数を選ぶブロックも、スプライトの変数・リストを選ぶ。既定の作品の「変数」はステージの変数なので出ない。
+  スプライトに変数が無いときは「変数を作る」「リストを作る」のボタンだけを出す。
+- ステージを編集しているときは、変数・リストはどれもステージの変数なので、「変数」のカテゴリには何も出さない（ボタンも出さない）。
+- 「変数を作る」「リストを作る」の画面の既定を「このスプライトのみ」にする（`prompt.jsx` の `defaultLocal`）。「すべてのスプライト用」も選べる
+  （選んで作ったステージの変数は、パレットには出ない）。
+- ブロックの変数の選択（▼）には、upstream と同じくステージの変数も並ぶ（選ぶと日本語タブで上の誤りになる）。
 
 テスト: `packages/scratch-gui/test/unit/lib/dncl/dncl-palette-blocks.test.js`（パレットのブロックがこの表と同じであること、
 1 つずつブロックから日本語にして誤りが無く、日本語から同じブロックに戻ること、出さないブロックが日本語にならないこと）。
@@ -904,6 +912,7 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
   - `dncl-loop-jump.test.js` — 繰り返しの中の `break` / `next`（後置の `if` / `unless` 付き・1 行だけ・`redo` / `retry`）がその行のエラーで止まり、`@break` のような Ruby にならないこと。同じ名前の変数は往復できること
   - `dncl-no-ja-form.test.js` — 日本語に無い書き方（`case` / `when`・ハッシュ・シンボル・後置の `unless` / `if`・三項演算子）が Ruby → 日本語でその場所の誤り（`unsupportedNotation`）になり、日本語モードにある Ruby は誤りにならないこと
   - `dncl-stage-variable.test.js` — ステージの変数・リスト（`$a`）が Ruby → 日本語でその名前の位置の誤り（`stageVariable`）になり、スプライトの変数（`@a`）は日本語になること
+  - `dncl-variables-category.test.js` — 日本語モードの「変数」のカテゴリにスプライトの変数・リストだけが出て、ステージを編集しているときは何も出ないこと（「変数を作る」の既定は `test/unit/containers/prompt-default-scope.test.jsx`）
   - `dncl-long-program.test.js` — 項が数千ある式・数千重ねたかっこ・深いブロックが日本語 → Ruby で変換でき、1000 項の Ruby が日本語になること（ライブラリの `packages/ja-notation/test/deep.test.js` も）
   - `dncl-unsupported-command.test.js` — 日本語モードに無い命令（引数あり・なし・変数と同じ名前・式や条件の中・`xxx do` と `|x|`）がその行のエラーで止まり、定義した関数の呼び出しや組み込み関数は往復できること（DNCL → Ruby と Ruby → DNCL の両方）
   - `dncl-do-block.test.js` — 日本語にしない `xxx do ... end` が `を実行する` で閉じ、外側の `〜の間` / `もし` / `関数` の閉じのことばがずれないこと（入れ子・`until x do`・後判定の中・文字列やコメントの中の `do`）

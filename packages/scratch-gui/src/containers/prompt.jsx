@@ -17,7 +17,10 @@ class Prompt extends React.Component {
         ]);
         this.state = {
             inputValue: '',
-            globalSelected: true,
+            // === Smalruby: Start of default local scope in Japanese mode ===
+            // The Japanese mode cannot write stage variables, so it makes sprite variables by default (#2641)
+            globalSelected: !props.defaultLocal,
+            // === Smalruby: End of default local scope in Japanese mode ===
             cloudSelected: false,
             canAddCloudVariable: (props.vm && props.vm.runtime.canAddCloudVariable()) || false
         };
@@ -86,6 +89,9 @@ class Prompt extends React.Component {
 }
 
 Prompt.propTypes = {
+    // === Smalruby: Start of default local scope in Japanese mode ===
+    defaultLocal: PropTypes.bool,
+    // === Smalruby: End of default local scope in Japanese mode ===
     defaultValue: PropTypes.string,
     isStage: PropTypes.bool.isRequired,
     showListMessage: PropTypes.bool.isRequired,
