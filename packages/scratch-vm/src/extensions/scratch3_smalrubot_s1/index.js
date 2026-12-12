@@ -578,12 +578,19 @@ class SmalrubotS1 extends Smalrubot {
     constructor(runtime) {
         super(runtime);
 
+        this.resetMotorSpeeds();
+
+        this.resetSensorValues();
+    }
+
+    /**
+     * Put the motor speeds back to the first speed (a project read in, #3183).
+     */
+    resetMotorSpeeds() {
         this.dcMotorPowerRatios = {
             left: DEFAULT_DC_MOTOR_POWER_RATIO,
             right: DEFAULT_DC_MOTOR_POWER_RATIO,
         };
-
-        this.resetSensorValues();
     }
 
     resetSensorValues() {
@@ -1255,6 +1262,13 @@ class Scratch3SmalrubotS1Blocks {
         // A project read in replaces the settings without the event (the extension stays loaded). The menus are
         // made again by the new editing target, so only the connected board is left to get ready.
         this.runtime.on('PROJECT_LOADED', () => this.initPortsIfChanged());
+        // The speeds are a setting of the project: a project read in starts at the first speed on the real board
+        // too, as on the practice board (#3183).
+        this.runtime.on('PROJECT_LOADED', () => {
+            if (this._smalrubot) {
+                this._smalrubot.resetMotorSpeeds();
+            }
+        });
     }
 
     /**

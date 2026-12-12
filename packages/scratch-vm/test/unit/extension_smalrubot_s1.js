@@ -842,6 +842,52 @@ test('Smalrubot S1 Blocks', (t) => {
             });
     });
 
+    t.test('loading a project (a new one) puts the motor speeds back to 50%, the green flag does not', (st) => {
+        const runtime = createRecordingRuntime();
+        const handlers = {};
+        runtime.on = (event, handler) => {
+            (handlers[event] = handlers[event] || []).push(handler);
+        };
+        const blocks = new SmalrubotS1Blocks(runtime);
+        const fire = (event) => (handlers[event] || []).forEach((handler) => handler());
+        // Make the real board too: it keeps its own speeds (#3183).
+        const smalrubot = blocks.smalrubot;
+        blocks.setMotorSpeed({ POSITION: 'left', SPEED: 100 });
+        blocks.setMotorSpeed({ POSITION: 'right', SPEED: 10 });
+        return blocks.practiceBoard
+            .action('forward')
+            .then(() => {
+                fire('PROJECT_START');
+                st.same(blocks.practiceBoard.dcMotorPowerRatios, { left: 100, right: 10 }, 'flag');
+                st.same(smalrubot.dcMotorPowerRatios, { left: 100, right: 10 }, 'flag (real board)');
+                return blocks.practiceBoard.stopAll();
+            })
+            .then(() => {
+                runtime.events.length = 0;
+                fire('PROJECT_LOADED');
+                st.same(blocks.practiceBoard.dcMotorPowerRatios, { left: 50, right: 50 });
+                st.same(smalrubot.dcMotorPowerRatios, { left: 50, right: 50 }, 'the real board too');
+                st.same(
+                    Object.values(blocks.getPracticeBoardState().motors).map((motor) => motor.speed),
+                    [50, 50],
+                    'the panel shows the first speed',
+                );
+                st.ok(
+                    runtime.events.some(([event]) => event === PRACTICE_EVENT),
+                    'the state is sent',
+                );
+                return blocks.practiceBoard.action('forward');
+            })
+            .then(() => {
+                st.same(
+                    Object.values(blocks.getPracticeBoardState().motors).map((motor) => motor.speed),
+                    [50, 50],
+                    'forward turns at the first speed',
+                );
+                st.end();
+            });
+    });
+
     t.test('practice board: LEDs turn on and off', (st) => {
         const runtime = createRecordingRuntime();
         const blocks = new SmalrubotS1Blocks(runtime);
