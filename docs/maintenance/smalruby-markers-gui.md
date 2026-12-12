@@ -88,7 +88,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/gui/gui.jsx` | lesson goal watcher | レッスンモードのあいだ VM を見張り、チャレンジの「できた」を判定して記録・「できた！」を出す常時マウントのコンテナ（`containers/lesson-goal-watcher.jsx`）の import と配置 |
 | `src/components/gui/gui.jsx` | block activity diagram | ブロックを右クリック →「アクティビティ図」の項目をブロックのメニューに足し、そのスクリプトの図をパネルに描く常時マウントのコンテナ（`containers/block-activity-diagram.jsx`）の import と配置 |
 | `src/components/gui/gui.jsx` | studuino practice board | Studuino の拡張機能を読みこんだときだけ出す練習用の基板のパネル（`containers/studuino-practice-board.jsx`。document.body への portal。通常モードだけ。Studuino モードの基板は右の列）の import と配置。MobileGui には置かない |
-| `src/components/gui/gui.jsx` | save target | 保存先（パソコンのファイル・Google ドライブ）を VM につなぐ常時マウントのコンテナ（`containers/save-target-sync.jsx`。何も描かない。作品が差しかわったら保存先を外す・`docs/computer-file/README.md`）の import と配置。MobileGui も中でこの GUI を描くので、スマホでも働く |
+| `src/components/gui/gui.jsx` | save target | 保存先（パソコンのファイル・Google ドライブ）を VM につなぐ常時マウントのコンテナ（`containers/save-target-sync.jsx`。何も描かない。作品が差しかわったら保存先を外す・`docs/computer-file/README.md`）と、つながったパソコンのファイルへの自動保存（`containers/computer-file-auto-save.jsx`。何も描かない）の import と配置。MobileGui も中でこの GUI を描くので、スマホでも働く |
 | `src/components/gui/gui.jsx` | studuino mode | VM の Studuino の設定（extensionStorage）を redux（`studuinoMode`）へ写す常時マウントのコンテナ（`containers/studuino-mode-sync.jsx`。何も描かない）と入出力の設定のモーダル（`containers/studuino-port-settings-modal.jsx`。開いているときだけ描く）、使えないブロックの印と件数（`containers/studuino-unusable-blocks.jsx`）、切り替えられないときのダイアログ（`containers/studuino-mode-switch-dialog.jsx`）、書きこみのモーダル（`containers/studuino-write-modal.jsx`）の import と配置。MobileGui には置かない |
 | `src/components/gui/gui.jsx` | welcome modal | 初回訪問者向けウェルカムモーダル HOC の import と配置、`onShowWelcomeModal` prop |
 | `src/containers/gui.jsx` | welcome modal | `onShowWelcomeModal` を Redux `openWelcomeModal()` にマップ |
@@ -261,6 +261,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/menu-bar/menu-bar.jsx` | google drive / google drive save status / google drive and scratch url loading | Google ドライブの読み込み・保存（HOC・保存ダイアログ・保存中の表示・「直接保存」）と「Scratch から読み込む」のメニュー項目 |
 | `src/components/menu-bar/menu-bar.jsx` | koshien menu | スモウルビー甲子園のメニュー（AI の保存・テスト・練習パネル・設定・応募）と保存の状態の表示 |
 | `src/components/menu-bar/menu-bar.jsx` | save shortcut | Ctrl+S / ⌘S を `containers/project-save-shortcut.jsx` に任せる（つながったファイルへの上書き・Google ドライブの直ちに保存・「コンピューターに保存する」と同じ。upstream のサーバーへの保存が使えるときは `onClickSave`）。import・`SB3Downloader` で包んだ配置・upstream の `handleKeyPress` の中身を空にして注記（`docs/computer-file/README.md`・ADR 0009） |
+| `src/components/menu-bar/menu-bar.jsx` | computer file save status | メニューバーの右の、パソコンのファイルの「直ちに保存」と「保存中」「保存されました」（`containers/computer-file-save-status.jsx`。Google ドライブと同じボタン。押すと `SB3Downloader` の `downloadProject({overwrite: true})`）の import と配置（`docs/computer-file/README.md`） |
 | `src/components/menu-bar/menu-bar.jsx` | mesh v2 menu / extension menus | メッシュ・スモウルボット・甲子園などの拡張のメニューの開閉（Redux）と、メッシュの状態の表示・ドメインの同期 |
 | `src/components/menu-bar/menu-bar.jsx` | extension load tracking | 拡張の読み込み・接続のイベントを見てメニューバーを描きなおす（`extensionLoadCounter`） |
 | `src/components/menu-bar/menu-bar.jsx` | menu toggle / menu auto close | ファイル・編集・設定のメニューを押すたびに開閉する（`toggle*Menu`）。メニューは項目を押すと閉じるので、upstream の `onRequestClose*()` の呼び出しを消したところに注記 |

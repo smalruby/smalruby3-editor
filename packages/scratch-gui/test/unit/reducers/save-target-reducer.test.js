@@ -5,6 +5,7 @@ import reducer, {
     saveTargetInitialState,
     saveTargetProjectLoaded,
     setSaveTargetDirtyCount,
+    setSaveTargetProblem,
     setSaveTargetStatus,
 } from '../../../src/reducers/save-target';
 
@@ -16,6 +17,7 @@ describe('save-target reducer', () => {
             generation: 0,
             status: 'idle',
             dirtyCount: 0,
+            problem: null,
         });
     });
 
@@ -58,5 +60,17 @@ describe('save-target reducer', () => {
     test('clearing Google Drive does not drop a computer file', () => {
         const computer = reducer(saveTargetInitialState, connectComputerSaveTarget('a.sb3'));
         expect(reducer(computer, clearGoogleDriveFile())).toBe(computer);
+    });
+
+    test('#3512: the problem that stopped autosave is kept until the target changes', () => {
+        const connected = reducer(saveTargetInitialState, connectComputerSaveTarget('a.sb3'));
+        const stopped = reducer(connected, setSaveTargetProblem('conflict'));
+        expect(stopped.problem).toBe('conflict');
+        expect(reducer(stopped, setSaveTargetStatus('saving')).problem).toBe('conflict');
+        expect(reducer(stopped, setSaveTargetProblem(null)).problem).toBeNull();
+        expect(reducer(stopped, connectComputerSaveTarget('b.sb3')).problem).toBeNull();
+        expect(reducer(stopped, disconnectSaveTarget()).problem).toBeNull();
+        expect(reducer(stopped, saveTargetProjectLoaded(2)).problem).toBeNull();
+        expect(reducer(stopped, setGoogleDriveFile('id1', 'drive.sb3', null)).problem).toBeNull();
     });
 });

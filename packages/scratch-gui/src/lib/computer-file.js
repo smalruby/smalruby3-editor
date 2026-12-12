@@ -28,6 +28,41 @@ const messages = defineMessages({
         defaultMessage: 'Could not save the project to the file. Your project has not been saved yet.',
         description: 'Shown when writing the project to the chosen file failed',
     },
+    overwriteConflict: {
+        id: 'gui.computerFile.overwriteConflict',
+        defaultMessage:
+            'The file was changed somewhere else (in another tab or app). Do you want to overwrite it with this project?',
+        description: 'Asked before saving over a file that was changed after it was opened or saved here',
+    },
+    autoSaveConflict: {
+        id: 'gui.computerFile.autoSaveConflict',
+        defaultMessage:
+            'The file was changed somewhere else (in another tab or app), so automatic saving has stopped. To overwrite the file, click "Save directly". To keep both, use "Save to your computer".',
+        description:
+            'Shown once when automatic saving to a computer file stopped because the file was changed elsewhere',
+    },
+    autoSaveMissing: {
+        id: 'gui.computerFile.autoSaveMissing',
+        defaultMessage:
+            'The file was not found (it may have been moved, renamed or deleted), so automatic saving has stopped. Use "Save to your computer" to save the project.',
+        description: 'Shown once when automatic saving to a computer file stopped because the file is gone',
+    },
+    autoSaveFailed: {
+        id: 'gui.computerFile.autoSaveFailed',
+        defaultMessage:
+            'Could not save the project to the file, so automatic saving has stopped. Your project has not been saved yet. Click "Save directly" to try again, or use "Save to your computer".',
+        description: 'Shown once when automatic saving to a computer file failed (read-only file, disk full)',
+    },
+    needsPermission: {
+        id: 'gui.computerFile.needsPermission',
+        defaultMessage: 'Click to allow saving to the file and save the project.',
+        description: 'Tooltip of the Save directly button when the browser has not allowed writing to the file',
+    },
+    autoSaveStopped: {
+        id: 'gui.computerFile.autoSaveStopped',
+        defaultMessage: 'Automatic saving has stopped. Click to save the project now.',
+        description: 'Tooltip of the Save directly button after automatic saving to a computer file stopped',
+    },
 });
 
 /**

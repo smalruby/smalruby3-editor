@@ -80,7 +80,7 @@ const domError = (name) => {
  */
 const makeHandle = (name, text, permission = 'granted') => ({
     name,
-    getFile: jest.fn(async () => new File([text], name)),
+    getFile: jest.fn(async () => new File([text], name, { lastModified: 1234 })),
     queryPermission: jest.fn(async () => 'prompt'),
     requestPermission: jest.fn(async () => permission),
     createWritable: jest.fn(),
@@ -156,6 +156,8 @@ describe('SBFileUploaderHOC with File System Access (#3511)', () => {
         expect(saveTarget()).toMatchObject({ kind: 'computer', name: 'B.sb3', dirtyCount: 0 });
         expect(controller.handle).toBe(b);
         expect(controller.writePermission).toBe('granted');
+        // #3512: autosave compares the time of the file before writing
+        expect(controller.lastModified).toBe(1234);
         expect(store.getState().scratchGui.projectTitle).toBe('B');
         // the <input> is not used
         expect(document.querySelector('input[type=file]')).toBe(null);

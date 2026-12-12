@@ -5,6 +5,16 @@ export default {
     'gui.computerFile.writeBlocked':
         'This computer does not allow saving directly to files, so the project will be downloaded instead. From now on, "Save to your computer" downloads the project in this browser.',
     'gui.computerFile.saveFailed': 'Could not save the project to the file. Your project has not been saved yet.',
+    'gui.computerFile.overwriteConflict':
+        'The file was changed somewhere else (in another tab or app). Do you want to overwrite it with this project?',
+    'gui.computerFile.autoSaveConflict':
+        'The file was changed somewhere else (in another tab or app), so automatic saving has stopped. To overwrite the file, click "Save directly". To keep both, use "Save to your computer".',
+    'gui.computerFile.autoSaveMissing':
+        'The file was not found (it may have been moved, renamed or deleted), so automatic saving has stopped. Use "Save to your computer" to save the project.',
+    'gui.computerFile.autoSaveFailed':
+        'Could not save the project to the file, so automatic saving has stopped. Your project has not been saved yet. Click "Save directly" to try again, or use "Save to your computer".',
+    'gui.computerFile.needsPermission': 'Click to allow saving to the file and save the project.',
+    'gui.computerFile.autoSaveStopped': 'Automatic saving has stopped. Click to save the project now.',
     'gui.sharedMessages.meshV1AutoMigrated':
         'The legacy Mesh service has ended. The blocks in this project have been automatically replaced with the new Mesh blocks. Please verify that it works as expected.',
     'gui.sharedMessages.meshV1BackpackAutoMigrated':

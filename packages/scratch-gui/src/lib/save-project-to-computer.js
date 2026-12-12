@@ -4,7 +4,8 @@
 //   - 書きこみを止めた端末（C4）は、その場でダウンロードに切りかえ、理由を 1 回だけ知らせる。以後はダウンロード。
 //   - 選ぶ画面をキャンセルしたら何も変えない（C8）。
 //   - Ctrl+S（overwrite）は、パソコンのファイルにつながっていれば上書きする（E4: つながっていなければ上と同じ）。
-//     上書きを断られたら（許可を断った・書きこみを止めた端末）、上と同じ流れにする。
+//     上書きを断られたら（許可を断った・書きこみを止めた端末）・ファイルが見つからなければ、上と同じ流れにする。
+//     ほかのタブ・アプリがファイルを変えていたら、上書きするかを聞く（#3512・B5）。
 //   Ruby をブロックへ変える下ごしらえは呼ぶ側（SB3Downloader）が済ませる。決まりの正は docs/computer-file/README.md。
 import {
     canUseFileSystemAccess,
@@ -33,16 +34,32 @@ import { getSaveTargetController } from './save-target';
  * @param {Function} options.download - (filename, content) でダウンロードする。
  * @param {boolean} [options.overwrite] - つながったファイルがあれば上書きする（Ctrl+S）。
  * @param {Function} [options.notify] - 知らせを出す（既定は window.alert）。
+ * @param {Function} [options.ask] - はい・いいえを聞く（既定は window.confirm）。
  * @param {object} [options.win] - window の代わり（テスト用）。
  * @returns {Promise<ComputerSaveResult>} 結果。
  */
-const saveProjectToComputer = async ({ vm, intl, projectFilename, getContent, download, overwrite, notify, win }) => {
+const saveProjectToComputer = async ({
+    vm,
+    intl,
+    projectFilename,
+    getContent,
+    download,
+    overwrite,
+    notify,
+    ask,
+    win,
+}) => {
     const tell =
         notify ||
         ((message) => {
             // eslint-disable-next-line no-alert
             if (typeof window !== 'undefined') window.alert(message);
         });
+    const confirmNow =
+        ask ||
+        ((message) =>
+            // eslint-disable-next-line no-alert
+            typeof window !== 'undefined' && window.confirm(message));
     const controller = getSaveTargetController(vm);
 
     const downloadNow = async () => {
@@ -52,11 +69,19 @@ const saveProjectToComputer = async ({ vm, intl, projectFilename, getContent, do
     };
 
     if (overwrite && controller && controller.hasComputerFile()) {
-        const result = await controller.save({ getContent });
+        let result = await controller.save({ getContent });
+        // ほかのタブ・アプリがファイルを変えた: 上書きするかを聞く（B5）
+        if (result.reason === 'conflict') {
+            if (!confirmNow(intl.formatMessage(computerFileMessages.overwriteConflict))) {
+                return { via: 'overwrite', saved: false, reason: 'conflict' };
+            }
+            result = await controller.save({ getContent, force: true });
+        }
         if (result.written) return { via: 'overwrite', saved: true, reason: result.reason };
+        // ファイルが見つからない（消した・名前を変えた・B6）: 下の「コンピューターに保存する」と同じにする
         // 上書きを断られた（許可を断った・端末の設定で書きこみを止めた）: 「コンピューターに保存する」と同じにする。
         // 端末の設定なら、下の選ぶ画面か書きこみで止められ、ダウンロードに切りかえて 1 回だけ知らせる（C4）
-        if (!(result.reason === 'error' && isBlockedError(result.error))) {
+        if (result.reason !== 'missing' && !(result.reason === 'error' && isBlockedError(result.error))) {
             if (result.reason === 'error') tell(intl.formatMessage(computerFileMessages.saveFailed));
             return { via: 'overwrite', saved: false, reason: result.reason };
         }

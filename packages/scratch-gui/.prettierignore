@@ -285,6 +285,8 @@ src/containers/*
 !src/containers/studuino-practice-board.jsx
 !src/containers/save-target-sync.jsx
 !src/containers/project-save-shortcut.jsx
+!src/containers/computer-file-auto-save.jsx
+!src/containers/computer-file-save-status.jsx
 !src/containers/studuino-mode-sync.jsx
 !src/containers/studuino-japanese-guard.jsx
 !src/containers/studuino-lesson-guard.jsx
@@ -433,6 +435,7 @@ src/lib/*
 !src/lib/open-computer-file.js
 !src/lib/save-project-to-computer.js
 !src/lib/save-shortcut.js
+!src/lib/computer-file-autosave.js
 !src/lib/responsive-gui.jsx
 !src/lib/ruby-parser.js
 !src/lib/ruby-screenshot.js
@@ -968,6 +971,9 @@ test/unit/lib/*
 !test/unit/lib/save-shortcut.test.js
 !test/unit/lib/sb-file-uploader-computer-file.test.jsx
 !test/unit/containers/project-save-shortcut.test.jsx
+!test/unit/containers/computer-file-auto-save.test.jsx
+!test/unit/containers/computer-file-save-status.test.jsx
+!test/unit/lib/computer-file-autosave.test.js
 !test/unit/reducers/project-state-restore.test.js
 !test/unit/lib/insert-class.test.js
 !test/unit/lib/join-code-history.test.js
