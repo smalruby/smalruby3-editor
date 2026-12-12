@@ -48,6 +48,8 @@ const installDnclMathopMenu = (ScratchBlocks) => {
      */
     const narrowingInit = function () {
         init.call(this);
+        // genai-block-diff.js calls the init with a stand-in that has no fields.
+        if (typeof this.getField !== 'function') return;
         const field = this.getField('OPERATOR');
         if (!field) return;
         const getOptions = field.getOptions;

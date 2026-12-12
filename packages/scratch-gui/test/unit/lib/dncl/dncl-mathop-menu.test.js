@@ -126,6 +126,15 @@ describe('installDnclMathopMenu (#2640)', () => {
         expect(makeBlock().getField('OPERATOR').getOptions(false)).toHaveLength(4);
     });
 
+    // genai-block-diff.js reads the JSON of a definition by calling its init with a stand-in.
+    test('the init works with a stand-in that has no fields', () => {
+        const { ScratchBlocks } = makeScratchBlocks();
+        installDnclMathopMenu(ScratchBlocks);
+        const probe = {};
+        expect(() => ScratchBlocks.Blocks.operator_mathop.init.call(probe)).not.toThrow();
+        expect(probe.field.getOptions()).toEqual(OPTIONS);
+    });
+
     test('does nothing when the block is not defined', () => {
         expect(() => installDnclMathopMenu({ Blocks: {} })).not.toThrow();
     });
