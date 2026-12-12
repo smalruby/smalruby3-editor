@@ -438,9 +438,9 @@ const reducer = function (state, action) {
                 : { ...state, libraryAssignmentOnly: Boolean(action.assignmentOnly) };
         case CLEAR_PROGRESS: {
             // 本人の確認で「ちがう」→「消す」（#1600）。端末のレッスンの記録だけを空にする。じゅんびチェックの記録も
-            // 同じ人のものなので消す（ほかの人の「おすすめ」を残さない）。じゅんびチェックの記録にも消した日時を残す（#3194）
-            // 消した日時を残す。開いたままの別のタブが、写しに残った記録を書き戻さないように
-            // する（lesson-progress.js の mergeProgress・#2980）
+            // 同じ人のものなので消す（ほかの人の「おすすめ」を残さない）
+            // どちらにも消した日時を残す。開いたままの別のタブが、写しに残った記録を書き戻さないように
+            // する（lesson-progress.js の mergeProgress・#2980、readiness.js の mergeReadiness・#3194）
             const progress = { ...emptyProgress(), clearedAt: action.clearedAt };
             saveProgress(progress);
             const readiness = { ...emptyReadiness(), clearedAt: action.clearedAt };
