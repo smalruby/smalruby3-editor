@@ -574,6 +574,9 @@ test('installProcessSafetyNet: 認証系は auto-pause で耐え、非認証は 
 
 // === ストール worker の自動復帰: recoverStalledInFlightWorkers（#953 起動時 → #995 定常 tick） ===
 
+/** autopilot-after の無い本文（stalled の復帰が読む・#3500） */
+const NO_AFTER = async () => ({ base: null, after: [], assignee: null });
+
 test('recoverStalledInFlightWorkers: worker 不在の in-flight を再ディスパッチ、生存中は触らない', async () => {
     const items = [
         // stalled（Implementing だが worker セッション無し）→ 再ディスパッチ
@@ -589,6 +592,7 @@ test('recoverStalledInFlightWorkers: worker 不在の in-flight を再ディス�
     const state = { running: new Map() };
     const recovered = await recoverStalledInFlightWorkers(items, makeCfg(), state, () => {}, {
         listSessions: () => ['autopilot-address-review-20', 'other-session'],
+        getDirectives: NO_AFTER,
         dispatch: (item) => dispatched.push({ issue: item.issue, phase: item.phase }),
     });
     assert.deepEqual(recovered, [
@@ -611,6 +615,7 @@ test('#2582: implement の結果で Self-Reviewing になった直後の review 
     const state = { running: new Map(), handOffs: new Map([[2552, 'Self-Reviewing']]) };
     const recovered = await recoverStalledInFlightWorkers(items, makeCfg(), state, (m) => logs.push(m), {
         listSessions: () => [],
+        getDirectives: NO_AFTER,
         dispatch: (item) => dispatched.push({ issue: item.issue, phase: item.phase }),
     });
     assert.deepEqual(dispatched, [{ issue: 2552, phase: 'review' }]);
@@ -631,6 +636,7 @@ test('#2582: daemon の再起動などで worker がいない In Progress（反�
     const state = { running: new Map(), handOffs: new Map([[2556, 'Self-Reviewing']]) };
     const recovered = await recoverStalledInFlightWorkers(items, makeCfg(), state, (m) => logs.push(m), {
         listSessions: () => [],
+        getDirectives: NO_AFTER,
         dispatch: (item) => dispatched.push({ issue: item.issue, phase: item.phase }),
     });
     assert.deepEqual(dispatched, [{ issue: 2555, phase: 'review' }, { issue: 2556, phase: 'implement' }]);
@@ -657,6 +663,7 @@ test('#972 回帰: In Progress + Addressing Comments + 🙋 HITL + worker 不在
     const dispatched = [];
     const recovered = await recoverStalledInFlightWorkers(items, makeCfg(), { running: new Map() }, () => {}, {
         listSessions: () => [], // worker 不在
+        getDirectives: NO_AFTER,
         dispatch: (item) => dispatched.push({ issue: item.issue, phase: item.phase }),
     });
     assert.deepEqual(recovered, [{ issue: 973, phase: 'address-review', kind: 'stalled' }]);
@@ -673,6 +680,7 @@ test('recoverStalledInFlightWorkers: in-memory running の item は再開しな�
     const state = { running: new Map([[50, { phase: 'implement' }]]) };
     const recovered = await recoverStalledInFlightWorkers(items, makeCfg(), state, () => {}, {
         listSessions: () => [], // tmux では見えない
+        getDirectives: NO_AFTER,
         dispatch: (item) => dispatched.push(item.issue),
     });
     assert.deepEqual(recovered, []);
@@ -691,6 +699,7 @@ test('recoverStalledInFlightWorkers: 並行上限を尊重し、溢れた分は�
     const cfg = { ...makeCfg(), concurrency: 2 };
     const recovered = await recoverStalledInFlightWorkers(items, cfg, state, () => {}, {
         listSessions: () => [],
+        getDirectives: NO_AFTER,
         // 本物の dispatch と同じく running を同期 set する double（capacity カウントの前提）
         dispatch: (item) => { dispatched.push(item.issue); state.running.set(item.issue, {}); },
     });
@@ -708,6 +717,7 @@ test('recoverStalledInFlightWorkers: 既に capacity 一杯なら 1 件も再開
     const cfg = { ...makeCfg(), concurrency: 2 };
     const recovered = await recoverStalledInFlightWorkers(items, cfg, state, () => {}, {
         listSessions: () => [],
+        getDirectives: NO_AFTER,
         dispatch: (item) => { dispatched.push(item.issue); state.running.set(item.issue, {}); },
     });
     assert.deepEqual(recovered, []);
@@ -723,9 +733,145 @@ test('recoverStalledInFlightWorkers: enroll フィルタ（自分がオーナー
     const cfg = { ...makeCfg(), assignee: 'alice' };
     await recoverStalledInFlightWorkers(items, cfg, { running: new Map() }, () => {}, {
         listSessions: () => [],
+        getDirectives: NO_AFTER,
         dispatch: (item) => dispatched.push(item.issue),
     });
     assert.deepEqual(dispatched, [11]); // bob の 12 は復帰しない
+});
+
+// === #3500: stalled の復帰でも autopilot-after を守る・/stop のあとに起動し直さない ===
+
+test('#3500: stalled の復帰は autopilot-after が解けていなければ起動せず、待ちを waits に書く', async () => {
+    // 手順: Blocked・Implementing・🙋 の #3470 から 🙋 を外し、Status を In Progress にした（先行の #3481 は開いたまま）
+    const items = [
+        { issue: 3470, itemId: 'i3470', status: 'In Progress', aiStatus: 'Implementing', hitlLabel: false },
+        { issue: 3481, itemId: 'i3481', status: 'In Progress', aiStatus: 'Triaging', hitlLabel: true },
+    ];
+    const dispatched = [];
+    const logs = [];
+    const waits = new Map();
+    const recovered = await recoverStalledInFlightWorkers(items, makeCfg(), { running: new Map() }, (m) => logs.push(m), {
+        listSessions: () => [],
+        getDirectives: async (n) => ({ base: null, after: n === 3470 ? [3481] : [], assignee: null }),
+        getIssueStates: async () => { throw new Error('Project にある依存は問い合わせない'); },
+        dispatch: (item) => dispatched.push(item.issue),
+        waits,
+    });
+    assert.deepEqual(dispatched, []);
+    assert.deepEqual(recovered, []);
+    assert.deepEqual(waits.get(3470), [3481]);
+    assert.ok(logs.some((m) => /#3470: autopilot-after 待ち.*#3481/.test(m)), logs.join(' / '));
+});
+
+test('#3500: stalled の復帰は依存が済んでいれば起動し、waits に空を書く（⏳ を外す）', async () => {
+    const items = [
+        { issue: 3470, itemId: 'i3470', status: 'In Progress', aiStatus: 'Implementing', hitlLabel: false },
+        { issue: 3481, itemId: 'i3481', status: 'Close', aiStatus: null, hitlLabel: false },
+    ];
+    const dispatched = [];
+    const waits = new Map();
+    await recoverStalledInFlightWorkers(items, makeCfg(), { running: new Map() }, () => {}, {
+        listSessions: () => [],
+        getDirectives: async () => ({ base: null, after: [3481], assignee: null }),
+        dispatch: (item) => dispatched.push({ issue: item.issue, phase: item.phase }),
+        waits,
+    });
+    assert.deepEqual(dispatched, [{ issue: 3470, phase: 'implement' }]);
+    assert.deepEqual(waits.get(3470), []);
+});
+
+test('#3500: stalled の復帰は本文を一度も取れていない item を起動しない（fail-closed）', async () => {
+    const items = [{ issue: 7, itemId: 'i7', status: 'In Progress', aiStatus: 'Implementing', hitlLabel: false }];
+    const dispatched = [];
+    await recoverStalledInFlightWorkers(items, makeCfg(), { running: new Map() }, () => {}, {
+        listSessions: () => [],
+        getDirectives: async () => ({ base: null, after: [], assignee: null, unavailable: true }),
+        dispatch: (item) => dispatched.push(item.issue),
+    });
+    assert.deepEqual(dispatched, []);
+});
+
+test('#3500: POST /stop で止めた Issue は、次の tick の stalled の復帰で起動し直さない', async () => {
+    const items = [{ issue: 3470, itemId: 'i3470', status: 'In Progress', aiStatus: 'Implementing', hitlLabel: false }];
+    const dispatched = [];
+    const state = { running: new Map(), stopRequests: new Set([3470]) };
+    await recoverStalledInFlightWorkers(items, makeCfg(), state, () => {}, {
+        listSessions: () => [], getDirectives: NO_AFTER, dispatch: (item) => dispatched.push(item.issue),
+    });
+    assert.deepEqual(dispatched, []);
+    assert.ok(state.stopRequests.has(3470), 'In Progress のあいだは印を残す');
+    // dispatch が Blocked にしたら印は役目を終える
+    await recoverStalledInFlightWorkers([{ ...items[0], status: 'Blocked' }], makeCfg(), state, () => {}, {
+        listSessions: () => [], getDirectives: NO_AFTER, dispatch: (item) => dispatched.push(item.issue),
+    });
+    assert.equal(state.stopRequests.has(3470), false);
+    assert.deepEqual(dispatched, []);
+});
+
+test('#3500: POST /stop は止めた印を残してセッションを消し、running は dispatch に任せる', async () => {
+    const runner = require('../src/runner');
+    const killed = [];
+    runner.configureRunner({}, () => {}, { createTerminal: () => ({ kind: 'fake', killSession: (s) => killed.push(s) }) });
+    const cfg = { ...makeCfg(), port: 0, assignee: null, concurrency: 1, now: () => 1 };
+    const state = { paused: false, running: new Map([[3470, { phase: 'implement', session: 'autopilot-implement-3470' }]]) };
+    const { server, port } = await startTestHttp(cfg, state);
+    try {
+        const r = await httpRequestJson(port, 'POST', '/stop?issue=3470');
+        assert.strictEqual(r.status, 200);
+        assert.deepStrictEqual(killed, ['autopilot-implement-3470']);
+        assert.ok(state.stopRequests.has(3470));
+        assert.ok(state.running.has(3470), 'running は dispatch の finally が消す');
+        const none = await httpRequestJson(port, 'POST', '/stop?issue=1');
+        assert.strictEqual(none.status, 404);
+        assert.equal(state.stopRequests.has(1), false);
+        // 割り込みの resolve-conflict には印を付けない（読む run が無く、残り続けるため）
+        state.running.set(5, { phase: 'resolve-conflict', session: 'autopilot-resolve-conflict-5' });
+        const rc = await httpRequestJson(port, 'POST', '/stop?issue=5');
+        assert.strictEqual(rc.status, 200);
+        assert.deepStrictEqual(killed, ['autopilot-implement-3470', 'autopilot-resolve-conflict-5']);
+        assert.equal(state.stopRequests.has(5), false);
+    } finally {
+        server.close();
+        runner.configureRunner({}, () => {}, { createTerminal: () => require('../src/terminal').createTmuxBackend() });
+    }
+});
+
+test('#3500: 空きが無いときも ⏳ 付きの stalled の item は依存を判定し、⏳ の付いていない item は読まない', async () => {
+    const { WAITING_LABEL } = require('../src/phases');
+    const items = [
+        { issue: 1, itemId: 'i1', status: 'In Progress', aiStatus: 'Implementing', hitlLabel: false, labels: [WAITING_LABEL] },
+        { issue: 2, itemId: 'i2', status: 'In Progress', aiStatus: 'Implementing', hitlLabel: false, labels: [WAITING_LABEL] },
+        { issue: 3, itemId: 'i3', status: 'In Progress', aiStatus: 'Implementing', hitlLabel: false, labels: [] },
+        { issue: 9, itemId: 'i9', status: 'In Progress', aiStatus: 'Triaging', hitlLabel: true },
+    ];
+    const state = { running: new Map([[100, {}]]) };
+    const cfg = { ...makeCfg(), concurrency: 1 };
+    const dispatched = [];
+    const read = [];
+    const waits = new Map();
+    await recoverStalledInFlightWorkers(items, cfg, state, () => {}, {
+        listSessions: () => [],
+        getDirectives: async (n) => { read.push(n); return { base: null, after: n === 1 ? [9] : [], assignee: null }; },
+        dispatch: (item) => dispatched.push(item.issue),
+        waits,
+    });
+    assert.deepEqual(dispatched, [], '空きが無いので起動しない');
+    assert.deepEqual(read.sort(), [1, 2]);
+    assert.deepEqual(waits.get(1), [9], '依存が開いている → ⏳ を保つ');
+    assert.deepEqual(waits.get(2), [], '依存が済んだ → ⏳ を外す（起動は空いた tick）');
+    assert.equal(waits.has(3), false);
+});
+
+test('#3500: stalled の復帰で本文が取れない item は waits に null（⏳ を付け外ししない）', async () => {
+    const items = [{ issue: 7, itemId: 'i7', status: 'In Progress', aiStatus: 'Implementing', hitlLabel: false }];
+    const waits = new Map();
+    await recoverStalledInFlightWorkers(items, makeCfg(), { running: new Map() }, () => {}, {
+        listSessions: () => [],
+        getDirectives: async () => ({ base: null, after: [], assignee: null, unavailable: true }),
+        dispatch: () => assert.fail('起動しない'),
+        waits,
+    });
+    assert.equal(waits.get(7), null);
 });
 
 test('recoverOrphanedWorkers: 起動時ラッパは items を fetch して core へ委譲する', async () => {
@@ -735,6 +881,7 @@ test('recoverOrphanedWorkers: 起動時ラッパは items を fetch して core 
     const dispatched = [];
     const recovered = await recoverOrphanedWorkers(makeCfg(), { running: new Map() }, () => {}, {
         listSessions: () => [],
+        getDirectives: NO_AFTER,
         listItems: async () => items,
         readToken: async () => 't',
         dispatch: (item) => dispatched.push({ issue: item.issue, phase: item.phase }),
