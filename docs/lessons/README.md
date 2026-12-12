@@ -2363,6 +2363,12 @@ partner: {
 | `screenshots/0520-challenge5-if-hint2-1300x600.png` | チャレンジ 5 のヒント 2（旗のブロックとつないだ「ずっと」） |
 | `screenshots/0521-challenge5-if-hint3-1300x600.png` | チャレンジ 5 のヒント 3（空の穴の「もし <  > なら でなければ」） |
 | `screenshots/0522-challenge6-ask-answer-hint4-1300x600.png` | チャレンジ 6 のヒント 4（「タイマーをリセット」の下に「なまえは？と聞いて待つ」） |
+| `screenshots/1101-lm-l1-make-ruby-page-1300x600.png` | ことばを予想する AI 1-1 のヒント「Ruby で読む」のページ |
+| `screenshots/1102-lm-l1-look-monitors-1300x600.png` | ことばを予想する AI 1-3 の始め（旗のあとの「まえ」「つぎ」のモニター） |
+| `screenshots/1103-lm-l2-pairs-monitors-1300x600.png` | ことばを予想する AI 2-2 の「できた！」（1 文めの組の「まえ」「つぎ」のモニターとクイズ） |
+| `screenshots/1104-lm-l3-pick-hint1-1300x600.png` | ことばを予想する AI 3-2 の始め（自動で開いたヒント 1。c キーのスクリプトは入れてある） |
+| `screenshots/1105-lm-l4-two-hint1-1300x600.png` | ことばを予想する AI 4-1 の始め（自動で開いたヒント 1。「学習する」はもう「文脈を作る」を呼ぶ） |
+| `screenshots/1106-lm-l5-measure-hint1-1300x600.png` | ことばを予想する AI 5-1 の始め（自動で開いたヒント 1。t キーのスクリプトは入れてある） |
 
 ### チャレンジ 9〜11 のメモ
 
@@ -2389,12 +2395,6 @@ partner: {
 | `screenshots/0509-challenge9-hint-1300x600.png` | チャレンジ 9「なかまに合図しよう」のヒント 1（スプライトリストを照らす） |
 | `screenshots/0510-challenge10-hint-1300x600.png` | チャレンジ 10「しゃべらせよう」のヒント 1（拡張機能のボタンを照らす） |
 | `screenshots/0511-challenge11-hint-1300x600.png` | チャレンジ 11「メッセージをためよう」のヒント 1（「リストを作る」） |
-| `screenshots/1101-lm-l1-make-ruby-page-1300x600.png` | ことばを予想する AI 1-1 のヒント「Ruby で読む」のページ |
-| `screenshots/1102-lm-l1-look-monitors-1300x600.png` | ことばを予想する AI 1-3 の始め（旗のあとの「まえ」「つぎ」のモニター） |
-| `screenshots/1103-lm-l2-pairs-monitors-1300x600.png` | ことばを予想する AI 2-2 の「できた！」（1 文めの組の「まえ」「つぎ」のモニターとクイズ） |
-| `screenshots/1104-lm-l3-pick-hint1-1300x600.png` | ことばを予想する AI 3-2 の始め（自動で開いたヒント 1。c キーのスクリプトは入れてある） |
-| `screenshots/1105-lm-l4-two-hint1-1300x600.png` | ことばを予想する AI 4-1 の始め（自動で開いたヒント 1。「学習する」はもう「文脈を作る」を呼ぶ） |
-| `screenshots/1106-lm-l5-measure-hint1-1300x600.png` | ことばを予想する AI 5-1 の始め（自動で開いたヒント 1。t キーのスクリプトは入れてある） |
 
 ![チャレンジ 9 のヒント 1（1300×600）](screenshots/0509-challenge9-hint-1300x600.png)
 
