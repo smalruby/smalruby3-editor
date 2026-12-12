@@ -453,7 +453,7 @@ bin/host-test reset                               # volume を消して初めか
 | 守ること | しくみ |
 |---|---|
 | 共有の checkout では動かさない（T14） | 起動したディレクトリが docker のコンテナのマウント元か、devpod の workspace の置き場なら止まる。目印のファイルでは見分けない（共有の checkout はコンテナの中の root が書けるので、目印を置かれうる）。repo の root は git を呼ばずに探し、確かめるまで git を呼ばない。そのあとの git も `core.fsmonitor` と hooks を使わない |
-| コンテナの中では動かさない | `/.dockerenv`・`DEVPOD`・`REMOTE_CONTAINERS` があれば止まる |
+| コンテナの中では動かさない | `/.dockerenv`・`DEVPOD_COMPOSE_PROJECT_NAME`・`REMOTE_CONTAINERS` があれば止まる |
 | テストからホスト用の clone を書きかえられない | ホスト用の clone をコンテナにマウントしない。作業ツリーのファイル（git が追うものと、まだ追っていない新しいファイル）を tar で写して、volume `smalruby3-editor-host_work` に置く。`.git`・`.env`・gitignore したものは写さない |
 | コンテナと node_modules を共有しない | node_modules と npm のキャッシュは `smalruby3-editor-host_work`・`smalruby3-editor-host_npm` に置く。devpod のコンテナと `docker compose`（`smalruby3-editor_smalruby3-editor_*`）の volume は使わない |
 | 外への通信を最小にする | 外へ出るのは `npm ci`（と scratch-gui の prepare の取得）だけ。テストと lint は `--network none` で流す |
