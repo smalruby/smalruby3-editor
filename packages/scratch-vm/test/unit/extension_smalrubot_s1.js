@@ -764,7 +764,10 @@ test('Smalrubot S1 Blocks', (t) => {
             connectWithRecordingWriter(blocks);
             blocks.clearCommandLog();
             blocks.studuinoLed({ PORT: 'A3', STATE: 'on' });
-            st.match(blocks.getCommandLog(), [{ board: 'practice', kind: 'led', port: 'A3', value: 'on' }]);
+            st.same(
+                blocks.getCommandLog().map(({ board, kind, port, value }) => ({ board, kind, port, value })),
+                [{ board: 'practice', kind: 'led', port: 'A3', value: 'on' }],
+            );
             st.end();
         },
     );

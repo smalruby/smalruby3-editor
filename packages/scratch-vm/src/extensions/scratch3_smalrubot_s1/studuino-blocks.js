@@ -324,12 +324,15 @@ const menuInfos = (formatMessage) => {
 const withCommandLog = (ext, board, opcode, util) => {
     if (typeof ext.recordCommand !== 'function') return board;
     const logBoard = board instanceof StuduinoPartsDevice ? 'device' : 'practice';
+    // M 秒で動かすブロックは、はじめのフレーム（予約を取り出す）のあと、時間が終わるまでの角度を「途中」として扱う。
+    // 最後のフレームは、通常のブロックの「M 秒でアームを曲げる」と同じく、角度が変わらなくても残す。
+    // 時計は先へしか進まないので、ハンドラーが最後のフレームとみなしたときは、ここでも必ず「途中」ではない。
+    const move =
+        opcode === 'studuinoServoMoveReservedIn' && util && util.stackFrame ? util.stackFrame.studuinoMove : null;
     return recordingPartsBoard(board, {
         hasPart: (port, part) => getActiveStuduinoSettings(ext.runtime).ports[port] === part,
         record: (fact) => ext.recordCommand(fact, logBoard),
-        // M 秒で動かすブロックは、はじめのフレーム（予約を取り出す）のあとの角度を「途中」として扱う
-        onTheWay:
-            opcode === 'studuinoServoMoveReservedIn' && !!(util && util.stackFrame && util.stackFrame.studuinoMove),
+        onTheWay: move ? () => move.timer.timeElapsed() / 1000 / move.duration < 1 : false,
     });
 };
 

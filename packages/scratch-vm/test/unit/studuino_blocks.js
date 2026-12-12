@@ -463,3 +463,26 @@ test('命令の記録: M 秒で動かすあいだは、角度が変わったと�
     );
     t.end();
 });
+
+test('命令の記録: M 秒で動かす最後の角度は、変わらなくても残す（通常のブロックと同じ・#3063）', (t) => {
+    const runtime = createRuntime();
+    const ext = new SmalrubotS1Blocks(runtime);
+    setStuduinoSettings(runtime, { mode: 'studuino', ports: { D9: 'servo_motor' } });
+    ext.studuinoServo({ PORT: 'D9', ANGLE: 10 });
+    // いまと同じ角度へ M 秒で動かす
+    ext.studuinoServoReserve({ PORT: 'D9', ANGLE: 10 });
+    let elapsed = 0;
+    const util = { stackFrame: {}, yield: () => {} };
+    ext.studuinoServoMoveReservedIn({ SECS: 1 }, util);
+    util.stackFrame.studuinoMove.timer = { timeElapsed: () => elapsed };
+    [500, 1000].forEach((ms) => {
+        elapsed = ms;
+        ext.studuinoServoMoveReservedIn({ SECS: 1 }, util);
+    });
+    t.same(
+        logOf(ext).map((entry) => entry.value),
+        [10, 10],
+        '10（はじめ）・10（終わり）。途中の 10 のままのフレームは残さない',
+    );
+    t.end();
+});

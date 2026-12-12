@@ -13,7 +13,7 @@
  *   通常のブロックと同じ %）、止めるはブレーキ・惰性のどちらも `{value: 'stop', speed: 0}`。速さを変えるだけの
  *   ブロックは、通常のブロック（「DC モーターの速度を (%) にする」）と同じく残さない。
  * - サーボモーター: `{kind: 'servo', value: 角度}`（0〜180 の整数）。M 秒で動かすあいだの角度は、通常のブロックの
- *   「M 秒でアームを曲げる」と同じく、角度が変わったときだけ残す。
+ *   「M 秒でアームを曲げる」と同じく、角度が変わったときだけ残す（最後の角度はいつも残す）。
  * - センサー: `{kind: 'sensorRead', sensor, value}`。タッチセンサーとボタンは、通常のブロックと同じく
  *   0 = 押した・1 = 押していない。
  * - ブザーは残さない（記録の種類に無い）。
@@ -54,7 +54,8 @@ const afterResult = (result, fn) => {
  * @param {object} options - 設定
  * @param {function(string, string): boolean} options.hasPart - そのポートにその部品を割り当てているか
  * @param {function(object): void} options.record - 記録に渡す関数（`{kind, port, value, ...}`）
- * @param {boolean} [options.onTheWay] - M 秒で動かすあいだか（サーボモーターは角度が変わったときだけ残す）
+ * @param {boolean|function(): boolean} [options.onTheWay] - M 秒で動かすあいだか（サーボモーターは角度が変わった
+ *   ときだけ残す）。関数なら、サーボモーターを動かすときに呼んで決める（最後のフレームは偽を返す）
  * @returns {object} 包んだ基板
  */
 const recordingPartsBoard = (board, { hasPart, record, onTheWay = false }) => {
@@ -93,7 +94,8 @@ const recordingPartsBoard = (board, { hasPart, record, onTheWay = false }) => {
             const result = board.servo(port, angle);
             if (assigned) {
                 const value = clampRound(angle, SERVO_RANGE);
-                if (!onTheWay || before !== value) record({ kind: 'servo', port, value });
+                const isOnTheWay = typeof onTheWay === 'function' ? onTheWay() : onTheWay;
+                if (!isOnTheWay || before !== value) record({ kind: 'servo', port, value });
             }
             return result;
         },
