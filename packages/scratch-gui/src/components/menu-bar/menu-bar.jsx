@@ -40,6 +40,9 @@ import GoogleDriveSaverHOC from '../../containers/google-drive-saver-hoc.jsx';
 // === Smalruby: Start of save shortcut ===
 import ProjectSaveShortcut from '../../containers/project-save-shortcut.jsx';
 // === Smalruby: End of save shortcut ===
+// === Smalruby: Start of computer file save status ===
+import ComputerFileSaveStatus from '../../containers/computer-file-save-status.jsx';
+// === Smalruby: End of computer file save status ===
 import GoogleDriveSaveDialog from '../google-drive-save-dialog/google-drive-save-dialog.jsx';
 // === Smalruby: End of google drive ===
 import SettingsMenu from './settings-menu.jsx';
@@ -1743,6 +1746,12 @@ class MenuBar extends React.Component {
                         </div>
                     )}
                     {/* === Smalruby: End of google drive save status === */}
+                    {/* === Smalruby: Start of computer file save status === */}
+                    {/* "Save directly" for the opened or saved computer file, like Google Drive (#3512) */}
+                    <SB3Downloader>{(_, downloadProject) => (
+                        <ComputerFileSaveStatus onSaveNow={downloadProject} />
+                    )}</SB3Downloader>
+                    {/* === Smalruby: End of computer file save status === */}
                     {/* === Smalruby: Start of koshien menu === */}
                     {this.props.aiSaveStatus === 'saving' && (
                         <div className={styles.saveStatus}>

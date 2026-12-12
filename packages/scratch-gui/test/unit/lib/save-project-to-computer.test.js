@@ -267,6 +267,57 @@ describe('save project to computer', () => {
         expect(win.localStorage.getItem(WRITE_BLOCKED_KEY)).toBe(null);
     });
 
+    describe('#3512: the connected file was changed elsewhere', () => {
+        /**
+         * 更新時刻を返す handle をつなぐ。
+         * @param {object} [options] - missing でファイルが見つからない。
+         * @returns {object} handle。
+         */
+        const connectTimed = (options = {}) => {
+            const a = makeHandle('A.sb3');
+            a.lastModified = 100;
+            a.getFile = jest.fn(async () => {
+                if (options.missing) throw domError('NotFoundError');
+                return { lastModified: a.lastModified };
+            });
+            controller.connectSavedComputerFile(a, 'A.sb3');
+            controller.lastModified = 100;
+            vm.emit('PROJECT_CHANGED');
+            return a;
+        };
+
+        test('B5: asks before overwriting, and overwrites when the person agrees', async () => {
+            const a = connectTimed();
+            a.lastModified = 150;
+            const ask = jest.fn(() => true);
+            const result = await save(makeWin(), { overwrite: true, ask });
+            expect(ask).toHaveBeenCalledWith('gui.computerFile.overwriteConflict');
+            expect(result).toMatchObject({ via: 'overwrite', saved: true });
+            expect(a.contents).toEqual(['sb3-content']);
+            expect(saveTargetOf(store).problem).toBeNull();
+        });
+
+        test('B5: keeps the file and the changes when the person does not agree', async () => {
+            const a = connectTimed();
+            a.lastModified = 150;
+            const result = await save(makeWin(), { overwrite: true, ask: () => false });
+            expect(result).toMatchObject({ via: 'overwrite', saved: false, reason: 'conflict' });
+            expect(a.contents).toEqual([]);
+            expect(saveTargetOf(store)).toMatchObject({ dirtyCount: 1, problem: 'conflict' });
+        });
+
+        test('B6: a file that is gone asks where to save', async () => {
+            const a = connectTimed({ missing: true });
+            const chosen = makeHandle('C.sb3');
+            const win = makeWin({ showSaveFilePicker: jest.fn(async () => chosen) });
+            const result = await save(win, { overwrite: true });
+            expect(result).toMatchObject({ via: 'file', saved: true });
+            expect(a.createWritable).not.toHaveBeenCalled();
+            expect(chosen.contents).toEqual(['sb3-content']);
+            expect(saveTargetOf(store)).toMatchObject({ name: 'C.sb3', problem: null });
+        });
+    });
+
     test('a second save while the picker is open does nothing and does not remember a blocked browser', async () => {
         // Chrome は選ぶ画面が開いているあいだの 2 つめを NotAllowedError で断る。書きこみの禁止と取りちがえない
         let choose;

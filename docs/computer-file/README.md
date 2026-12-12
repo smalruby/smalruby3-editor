@@ -43,6 +43,25 @@ upstream のファイルを変える理由は [ADR 0009](../adr/0009-open-and-sa
 - 選ぶ画面は 1 つずつ出す。開いているあいだに続けて押したものは何もしない（Chrome は 2 つめを `NotAllowedError` で断るので、
   書きこみを止めた端末と取りちがえないため）。
 
+## 直ちに保存・自動保存の流れ
+
+- **直ちに保存**: メニューバーの右（Google ドライブの「直ちに保存」と同じ場所・同じボタン）。パソコンのファイルにつながっていて、
+  変更があるか自動保存を止めているときだけ出す。押すと Ctrl+S と同じ上書き（Ruby をブロックへ変えてから書く）。
+  書いているあいだは「保存中...」、書き終えて 3 秒は「保存されました。」を出す（Google ドライブと同じ）。
+- **自動保存**: 変更が止まってから 30 秒で上書きする。タブが隠れたときは待たずに上書きする。待ちを始めたときの世代を覚え、
+  作品が差しかわっていたら書かない。Ruby タブ・日本語タブの編集も変更として数える（VM は PROJECT_CHANGED を出さないので、
+  `rubyCode` が modified のまま変わったら数える）。書く前に Ruby をブロックへ変え、誤りがあれば画面を出さずに見送り「変更あり」を残す（F2）。
+  書き終えて変更が無ければ、ページを閉じるときの確かめを出さない（`projectChanged` を戻す）。
+- **書く前の確かめ**: 開いた・書いたときのファイルの更新時刻を覚え、書く前に比べる。違えば書かない（競合・B5）。
+  ファイルが見つからなければ書かない（B6）。自動保存では、許可の画面を出せないので、許可（`queryPermission`）が無ければ書かない（C1・C3）。
+- **自動保存を止めた理由**（redux の `saveTarget.problem`）: `permission`（許可が無い）・`conflict`（ほかで変わった）・
+  `missing`（見つからない）・`failed`（書けなかった。読み取り専用・容量の不足）。止めているあいだは自動保存せず、
+  「直ちに保存」を注意の色で出し、理由をボタンの説明に出す。`conflict`・`missing`・`failed` は止めたときに 1 回だけ知らせる
+  （`permission` は知らせない）。押して書けたら外れ、また自動保存する。つなぎなおす・作品が差しかわるときも外れる。
+- **直ちに保存・Ctrl+S で止まったとき**: ほかで変わっていたら「上書きしますか」と聞き、はいなら上書きする。
+  ファイルが見つからなければ「コンピューターに保存する」と同じ（保存先を選ぶ画面）にする。
+- 開いたファイルは、開いた直後に許可を聞き、許可されたら自動保存を始める（変更があれば書く。開いただけでは書かない）。
+
 ## 作りの手がかり（調べたこと）
 
 - VM の `PROJECT_LOADED` は `vm.loadProject()` の Promise の中（`runtime.handleProjectLoaded()`）で出る。
@@ -70,7 +89,7 @@ upstream のファイルを変える理由は [ADR 0009](../adr/0009-open-and-sa
   次の自動保存で書く。
 - **書きこみは 1 本ずつ**: 保存の途中で次の保存が来たら、終わってから最後の 1 回だけ書く。
 - **ファイルのつながり（FileSystemFileHandle）は redux に入れない**（直列化できない）。モジュールの中に世代と一緒に持ち、redux には
-  `{kind, name, generation, status}` だけを置く。
+  `{kind, name, generation, status, dirtyCount, problem}` だけを置く。
 
 ## 受け入れのパターン（敵対的な評価）
 
@@ -159,7 +178,7 @@ upstream のファイルを変える理由は [ADR 0009](../adr/0009-open-and-sa
 
 | ファイル | 役目 |
 |---|---|
-| `packages/scratch-gui/src/reducers/save-target.js` | 保存先の redux の写し（`{kind, name, generation, status, dirtyCount}`）。Google ドライブのつながり（`googleDriveFile`）の action も見て、`googleDrive` に切りかえる |
+| `packages/scratch-gui/src/reducers/save-target.js` | 保存先の redux の写し（`{kind, name, generation, status, dirtyCount, problem}`）。Google ドライブのつながり（`googleDriveFile`）の action も見て、`googleDrive` に切りかえる |
 | `packages/scratch-gui/src/lib/save-target.js` | 保存先のコントローラー（VM 1 つに 1 つ）。ファイルのつながり（handle）・世代・読み込みの番号札（`claimLoad` → `connectLoadedComputerFile`）・変更の数・書きこみの列（`save`）を持つ。`getSaveTargetController(vm)` で取り出す |
 | `packages/scratch-gui/src/containers/save-target-sync.jsx` | コントローラーを VM と store につなぐ（何も描かない。`gui.jsx` に置く） |
 | `packages/scratch-gui/src/lib/computer-file.js` | 使える環境か（`canUseFileSystemAccess`）・`.sb3` か・開く／保存する選ぶ画面・書きこみの許可・書きこみを止めた端末の記録 |
@@ -167,6 +186,9 @@ upstream のファイルを変える理由は [ADR 0009](../adr/0009-open-and-sa
 | `packages/scratch-gui/src/lib/save-project-to-computer.js` | 「コンピューターに保存する」と Ctrl+S の保存の流れ（選ぶ画面・つなぐ・上書き・ダウンロードへの切りかえ）。`sb3-downloader.jsx`（upstream）が呼ぶ |
 | `packages/scratch-gui/src/lib/save-shortcut.js` | Ctrl+S / ⌘S のキーの判定と、どこへ保存するかの決まり |
 | `packages/scratch-gui/src/containers/project-save-shortcut.jsx` | Ctrl+S / ⌘S を受ける（何も描かない。`menu-bar.jsx` に置く） |
+| `packages/scratch-gui/src/lib/computer-file-autosave.js` | 自動保存の時機（変更が止まってから 30 秒・タブが隠れたとき）と、止めたときの知らせ |
+| `packages/scratch-gui/src/containers/computer-file-auto-save.jsx` | 自動保存をつなぐ（Ruby を画面を出さずにブロックへ変えてから書く。何も描かない。`gui.jsx` に置く） |
+| `packages/scratch-gui/src/containers/computer-file-save-status.jsx` | メニューバーの右の「直ちに保存」・「保存中」「保存されました」（`menu-bar.jsx` に置く） |
 | `packages/scratch-gui/src/lib/project-loader-utils.js` | 読み込みに失敗して前の作品に戻したら、保存先も前に戻す。前の作品にも戻せなかったら、パソコンのファイルも Google ドライブも外す |
 
 PROJECT_LOADED で Google ドライブのつながりも外れる。そのため、Google ドライブから読み込む側は、いまと同じく

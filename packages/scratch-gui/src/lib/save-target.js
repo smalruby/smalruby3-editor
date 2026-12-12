@@ -4,13 +4,20 @@
 //   - VM の PROJECT_LOADED のたびに保存先を外し（Google ドライブのつながりも外す）、世代を 1 つ進める。
 //     つなぐのは、読み込みを始めた側が前もって名乗った（claimLoad）ときだけ。名乗らない読み込みは none のまま（安全側）。
 //   - 書きこみは 1 本ずつ。始めたときと世代が違えば書かない。保存中に編集されたら「変更あり」を残す。
+//   - 自動保存（#3512）のために、書く前にファイルの更新時刻を比べ（ほかのタブ・アプリが変えていたら書かない）、
+//     自動保存では許可を確かめる。止めた理由（problem）は redux に写し、「直ちに保存」で書けたら外す。
 //   - 決まりの正は docs/computer-file/README.md の「保存先（save target）の決まり」と「受け入れのパターン」。
 import { clearGoogleDriveFile, setGoogleDriveFile } from '../reducers/google-drive-file';
+import { setProjectUnchanged } from '../reducers/project-changed';
 import { getIsShowingProject } from '../reducers/project-state';
 import {
     connectComputerSaveTarget,
     disconnectSaveTarget,
     getSaveTarget,
+    SAVE_PROBLEM_CONFLICT,
+    SAVE_PROBLEM_FAILED,
+    SAVE_PROBLEM_MISSING,
+    SAVE_PROBLEM_PERMISSION,
     SAVE_STATUS_ERROR,
     SAVE_STATUS_IDLE,
     SAVE_STATUS_SAVING,
@@ -18,6 +25,7 @@ import {
     SAVE_TARGET_GOOGLE_DRIVE,
     saveTargetProjectLoaded,
     setSaveTargetDirtyCount,
+    setSaveTargetProblem,
     setSaveTargetStatus,
 } from '../reducers/save-target';
 
@@ -28,7 +36,7 @@ const controllers = new WeakMap();
  * @typedef {object} SaveResult
  * @property {boolean} written - ファイルに書いたか。
  * @property {boolean} [clean] - 書き終えたとき、保存中の編集が無かったか。
- * @property {string} [reason] - 書かなかった理由（no-target / stale / loading / error）。
+ * @property {string} [reason] - 書かなかった理由（no-target / stale / loading / error / conflict / missing / permission）。
  * @property {Error} [error] - 失敗したときのエラー。
  */
 
@@ -47,6 +55,11 @@ class SaveTargetController {
         this.handle = null;
         // 開いたファイルへの書きこみの許可（granted・denied・prompt）。自動保存（#3512）が見る
         this.writePermission = null;
+        // ファイルの更新時刻（最後に読んだ・書いたとき）。書く前に比べて、ほかで変わっていたら書かない（B5・B6）
+        this.lastModified = null;
+        this.changeListeners = new Set();
+        this.lastRubyCode = null;
+        this.unsubscribeStore = null;
         this.latestTicket = null;
         this.ticketSeq = 0;
         // 変更の数は増えるだけ。書き終えた時点の数を savedChangeCount に覚え、差を「変更あり」の数にする
@@ -57,6 +70,7 @@ class SaveTargetController {
         this.queuedPromise = null;
         this.handleProjectLoaded = this.handleProjectLoaded.bind(this);
         this.handleProjectChanged = this.handleProjectChanged.bind(this);
+        this.handleStoreChange = this.handleStoreChange.bind(this);
     }
 
     attach() {
@@ -64,11 +78,18 @@ class SaveTargetController {
         this.attached = true;
         if (this.vm.runtime) this.vm.runtime.on('PROJECT_LOADED', this.handleProjectLoaded);
         if (typeof this.vm.on === 'function') this.vm.on('PROJECT_CHANGED', this.handleProjectChanged);
+        if (typeof this.store.subscribe === 'function') {
+            const rubyCode = this.getState().scratchGui.rubyCode;
+            this.lastRubyCode = rubyCode ? rubyCode.code : null;
+            this.unsubscribeStore = this.store.subscribe(this.handleStoreChange);
+        }
     }
 
     detach() {
         if (!this.attached) return;
         this.attached = false;
+        if (this.unsubscribeStore) this.unsubscribeStore();
+        this.unsubscribeStore = null;
         if (this.vm.runtime) this.vm.runtime.removeListener('PROJECT_LOADED', this.handleProjectLoaded);
         if (typeof this.vm.removeListener === 'function') {
             this.vm.removeListener('PROJECT_CHANGED', this.handleProjectChanged);
@@ -82,6 +103,7 @@ class SaveTargetController {
         this.generation += 1;
         this.handle = null;
         this.writePermission = null;
+        this.lastModified = null;
         this.changeCount = 0;
         this.savedChangeCount = 0;
         // 名乗った読み込みは、名乗ったあとに出た最初の PROJECT_LOADED の世代を自分のものにする
@@ -98,8 +120,50 @@ class SaveTargetController {
     handleProjectChanged() {
         const projectState = this.getState().scratchGui.projectState;
         if (projectState && !getIsShowingProject(projectState.loadingState)) return;
+        this.noteChange();
+    }
+
+    /**
+     * Ruby タブ・日本語タブで書いた（rubyCode が modified のまま変わった）。VM は PROJECT_CHANGED を出さないので、
+     * ここで変更として数える（F1: 自動保存の待ちを始める）。ブロックから作りなおした Ruby は数えない。
+     */
+    handleStoreChange() {
+        const state = this.getState();
+        const rubyCode = state.scratchGui.rubyCode;
+        if (!rubyCode || rubyCode.code === this.lastRubyCode) return;
+        this.lastRubyCode = rubyCode.code;
+        if (!rubyCode.modified) return;
+        const projectState = state.scratchGui.projectState;
+        if (projectState && !getIsShowingProject(projectState.loadingState)) return;
+        this.noteChange();
+    }
+
+    noteChange() {
         this.changeCount += 1;
         this.dispatch(setSaveTargetDirtyCount(this.dirtyCount()));
+        this.changeListeners.forEach((listener) => listener());
+    }
+
+    /**
+     * 作品が変わるたびに呼ぶ関数を足す（自動保存の待ち・#3512）。
+     * @param {Function} listener - 変わったときに呼ぶ。
+     * @returns {Function} 外す関数。
+     */
+    addChangeListener(listener) {
+        this.changeListeners.add(listener);
+        return () => this.changeListeners.delete(listener);
+    }
+
+    /**
+     * 自動保存を止めた理由（止めていなければ null）。
+     * @returns {?string} permission / conflict / missing / failed。
+     */
+    problem() {
+        return getSaveTarget(this.getState()).problem || null;
+    }
+
+    setProblem(problem) {
+        if (this.problem() !== (problem || null)) this.dispatch(setSaveTargetProblem(problem));
     }
 
     /**
@@ -128,13 +192,14 @@ class SaveTargetController {
      * @param {object} handle - FileSystemFileHandle。
      * @param {string} name - ファイルの名前。
      * @param {string} [writePermission] - 開いた直後に聞いた書きこみの許可（granted・denied・prompt）。
+     * @param {number} [lastModified] - 開いたファイルの更新時刻（ほかで変わったかを比べる・B5）。
      * @returns {boolean} つないだか。
      */
-    connectLoadedComputerFile(ticket, handle, name, writePermission) {
+    connectLoadedComputerFile(ticket, handle, name, writePermission, lastModified) {
         if (!ticket || ticket !== this.latestTicket) return false;
         this.latestTicket = null;
         if (ticket.loadedGeneration === null || ticket.loadedGeneration !== this.generation) return false;
-        this.setComputerFile(handle, name, writePermission || null);
+        this.setComputerFile(handle, name, writePermission || null, lastModified);
         return true;
     }
 
@@ -156,12 +221,13 @@ class SaveTargetController {
         return Boolean(this.handle) && getSaveTarget(this.getState()).kind === SAVE_TARGET_COMPUTER;
     }
 
-    setComputerFile(handle, name, writePermission = null) {
+    setComputerFile(handle, name, writePermission = null, lastModified = null) {
         // 2 つに同時につながらない
         const googleDriveFile = this.getState().scratchGui.googleDriveFile;
         if (googleDriveFile && googleDriveFile.isGoogleDriveFile) this.dispatch(clearGoogleDriveFile());
         this.handle = handle;
         this.writePermission = writePermission;
+        this.lastModified = typeof lastModified === 'number' ? lastModified : null;
         this.dispatch(connectComputerSaveTarget(name, this.dirtyCount()));
     }
 
@@ -171,6 +237,7 @@ class SaveTargetController {
     disconnect() {
         this.handle = null;
         this.writePermission = null;
+        this.lastModified = null;
         if (getSaveTarget(this.getState()).kind === SAVE_TARGET_COMPUTER) this.dispatch(disconnectSaveTarget());
     }
 
@@ -196,6 +263,7 @@ class SaveTargetController {
             name: target.name,
             handle: this.handle,
             writePermission: this.writePermission,
+            lastModified: this.lastModified,
             googleDriveFile: googleDriveFile && googleDriveFile.isGoogleDriveFile ? { ...googleDriveFile } : null,
             dirtyCount: this.dirtyCount(),
         };
@@ -211,7 +279,7 @@ class SaveTargetController {
         this.changeCount = snap.dirtyCount;
         this.savedChangeCount = 0;
         if (snap.kind === SAVE_TARGET_COMPUTER && snap.handle) {
-            this.setComputerFile(snap.handle, snap.name, snap.writePermission || null);
+            this.setComputerFile(snap.handle, snap.name, snap.writePermission || null, snap.lastModified);
         } else if (snap.kind === SAVE_TARGET_GOOGLE_DRIVE && snap.googleDriveFile) {
             const f = snap.googleDriveFile;
             this.handle = null;
@@ -225,6 +293,8 @@ class SaveTargetController {
      * @param {object} options - 保存のしかた。
      * @param {Function} options.getContent - 書く中身（Blob など）を返す。Promise でもよい。
      * @param {number} [options.generation] - 保存を決めたときの世代（自動保存の待ちを始めたときなど）。違えば書かない。
+     * @param {boolean} [options.autosave] - 自動保存。許可が無ければ聞かずに書かない（許可の画面は人の操作の続きでしか出せない）。
+     * @param {boolean} [options.force] - ほかで変わっていても上書きする（人が上書きを選んだとき）。
      * @returns {Promise<SaveResult>} 結果。
      */
     save(options) {
@@ -249,7 +319,7 @@ class SaveTargetController {
         return this.writing;
     }
 
-    async write({ getContent, generation }) {
+    async write({ getContent, generation, autosave, force }) {
         const gen = this.generation;
         if (typeof generation === 'number' && generation !== gen) return { written: false, reason: 'stale' };
         const state = this.getState();
@@ -260,10 +330,30 @@ class SaveTargetController {
         if (projectState && !getIsShowingProject(projectState.loadingState))
             return { written: false, reason: 'loading' };
         const handle = this.handle;
+        const isCurrent = () => this.generation === gen && this.handle === handle;
+        if (autosave) {
+            // 自動保存は許可の画面を出せない: 許可が無ければ書かず、「直ちに保存」（押すと聞く）を出す（C1・C3）
+            const permission = await queryWritePermission(handle, this.writePermission);
+            if (!isCurrent()) return { written: false, reason: 'stale' };
+            if (permission !== 'granted') {
+                this.writePermission = permission === 'denied' ? 'denied' : 'prompt';
+                this.setProblem(SAVE_PROBLEM_PERMISSION);
+                return { written: false, reason: 'permission' };
+            }
+        }
         const startChangeCount = this.changeCount;
         this.dispatch(setSaveTargetStatus(SAVE_STATUS_SAVING));
         let writable = null;
         try {
+            if (!force && this.lastModified !== null) {
+                const changed = await this.checkChangedElsewhere(handle);
+                if (!isCurrent()) return { written: false, reason: 'stale' };
+                if (changed) {
+                    this.setProblem(changed === 'missing' ? SAVE_PROBLEM_MISSING : SAVE_PROBLEM_CONFLICT);
+                    this.dispatch(setSaveTargetStatus(SAVE_STATUS_IDLE));
+                    return { written: false, reason: changed };
+                }
+            }
             const content = await getContent();
             if (this.generation !== gen) return { written: false, reason: 'stale' };
             writable = await handle.createWritable();
@@ -275,18 +365,80 @@ class SaveTargetController {
             await writable.close();
         } catch (error) {
             if (writable) await abortWritable(writable);
-            if (this.generation === gen) this.dispatch(setSaveTargetStatus(SAVE_STATUS_ERROR));
+            if (this.generation === gen) {
+                this.dispatch(setSaveTargetStatus(SAVE_STATUS_ERROR));
+                // 黙って何度も失敗しないよう、自動保存を止める（B9・C7）
+                this.setProblem(SAVE_PROBLEM_FAILED);
+            }
             return { written: false, reason: 'error', error };
         }
         // 書いているあいだに作品が差しかわった: 前の作品の中身で前のファイルに書き終えただけ。いまの state にはさわらない
+        if (this.generation !== gen) return { written: true, clean: false, reason: 'stale' };
+        if (this.handle === handle) {
+            // 書けたので許可がある。次に比べるため、書いたあとの更新時刻を覚える
+            this.writePermission = 'granted';
+            this.lastModified = await readLastModified(handle);
+        }
         if (this.generation !== gen) return { written: true, clean: false, reason: 'stale' };
         this.savedChangeCount = startChangeCount;
         const clean = this.dirtyCount() === 0;
         this.dispatch(setSaveTargetDirtyCount(this.dirtyCount()));
         this.dispatch(setSaveTargetStatus(SAVE_STATUS_IDLE));
+        this.setProblem(null);
+        // 書いたあとに変更が無ければ、ページを閉じるときの確かめを出さない（B8）
+        if (clean) this.dispatch(setProjectUnchanged());
         return { written: true, clean };
     }
+
+    /**
+     * ファイルがほかのタブ・アプリで変わったか（B5・B6）。
+     * @param {object} handle - FileSystemFileHandle。
+     * @returns {Promise<?string>} conflict（更新時刻が違う）・missing（見つからない）・null（変わっていない）。
+     */
+    async checkChangedElsewhere(handle) {
+        if (typeof handle.getFile !== 'function') return null;
+        let file;
+        try {
+            file = await handle.getFile();
+        } catch (error) {
+            if (error && error.name === 'NotFoundError') return 'missing';
+            throw error;
+        }
+        return file && file.lastModified !== this.lastModified ? 'conflict' : null;
+    }
 }
+
+/**
+ * いまの書きこみの許可を、許可の画面を出さずに確かめる（自動保存用）。
+ * @param {object} handle - FileSystemFileHandle。
+ * @param {?string} known - 開いたときに聞いた許可。
+ * @returns {Promise<string>} granted・denied・prompt。
+ */
+const queryWritePermission = async (handle, known) => {
+    if (typeof handle.queryPermission !== 'function') {
+        return known === 'denied' || known === 'prompt' ? known : 'granted';
+    }
+    try {
+        return await handle.queryPermission({ mode: 'readwrite' });
+    } catch (_e) {
+        return 'prompt';
+    }
+};
+
+/**
+ * ファイルの更新時刻を読む。読めなければ null（次は比べない）。
+ * @param {object} handle - FileSystemFileHandle。
+ * @returns {Promise<?number>} 更新時刻。
+ */
+const readLastModified = async (handle) => {
+    if (typeof handle.getFile !== 'function') return null;
+    try {
+        const file = await handle.getFile();
+        return file && typeof file.lastModified === 'number' ? file.lastModified : null;
+    } catch (_e) {
+        return null;
+    }
+};
 
 /**
  * 書きかけを捨てる（できるときだけ）。

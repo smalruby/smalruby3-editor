@@ -4,10 +4,14 @@ import { combineReducers, createStore } from 'redux';
 import { loadProjectWithChecks } from '../../../src/lib/project-loader-utils';
 import { attachSaveTarget, detachSaveTarget, getSaveTargetController } from '../../../src/lib/save-target';
 import googleDriveFileReducer, { setGoogleDriveFile } from '../../../src/reducers/google-drive-file';
+import projectChangedReducer, { setProjectChanged } from '../../../src/reducers/project-changed';
 import { LoadingState } from '../../../src/reducers/project-state';
 import saveTargetReducer from '../../../src/reducers/save-target';
 
 const SET_LOADING_STATE = 'test/SET_LOADING_STATE';
+const SET_RUBY = 'test/SET_RUBY';
+const rubyCodeReducer = (state = { code: '', modified: false }, action) =>
+    action.type === SET_RUBY ? { code: action.code, modified: action.modified } : state;
 const projectStateReducer = (state = { loadingState: LoadingState.SHOWING_WITHOUT_ID }, action) =>
     action.type === SET_LOADING_STATE ? { loadingState: action.loadingState } : state;
 
@@ -16,7 +20,9 @@ const makeStore = () =>
         combineReducers({
             scratchGui: combineReducers({
                 googleDriveFile: googleDriveFileReducer,
+                projectChanged: projectChangedReducer,
                 projectState: projectStateReducer,
+                rubyCode: rubyCodeReducer,
                 saveTarget: saveTargetReducer,
             }),
         }),
@@ -49,6 +55,16 @@ const makeHandle = (options = {}) => {
         name: options.name || 'a.sb3',
         contents: [],
         aborted: 0,
+        // ファイルの更新時刻。書くたびに進む（ほかのタブ・アプリが書いたときもテストで進める）
+        lastModified: typeof options.lastModified === 'number' ? options.lastModified : 100,
+        getFile: jest.fn(async () => {
+            if (handle.missing) {
+                const error = new Error('not found');
+                error.name = 'NotFoundError';
+                throw error;
+            }
+            return { lastModified: handle.lastModified };
+        }),
         createWritable: jest.fn(async () => {
             if (options.beforeCreate) await options.beforeCreate();
             let buffered = null;
@@ -59,6 +75,7 @@ const makeHandle = (options = {}) => {
                 },
                 close: async () => {
                     handle.contents.push(buffered);
+                    handle.lastModified += 1;
                 },
                 abort: async () => {
                     handle.aborted += 1;
@@ -464,6 +481,157 @@ describe('save target', () => {
             expect(store.getState().scratchGui.googleDriveFile.isGoogleDriveFile).toBe(false);
             await controller.save({ getContent: () => 'empty' });
             expect(handle.contents).toEqual([]);
+        });
+    });
+
+    describe('#3512: autosave and conflicts', () => {
+        /**
+         * 開いたファイルの更新時刻を覚えてつなぐ。
+         * @param {object} handle - handle。
+         * @param {string} [writePermission] - 開いた直後の許可。
+         */
+        const openWithTime = async (handle, writePermission = 'granted') => {
+            const ticket = controller.claimLoad();
+            await vm.loadProject('A');
+            controller.connectLoadedComputerFile(ticket, handle, handle.name, writePermission, handle.lastModified);
+        };
+
+        test('B5: a file changed in another tab is not overwritten and autosave stops', async () => {
+            const handle = makeHandle({ lastModified: 100 });
+            await openWithTime(handle);
+            vm.emit('PROJECT_CHANGED');
+            handle.lastModified = 150; // 別のタブが保存した
+            const result = await controller.save({ getContent: () => 'mine', autosave: true });
+            expect(result).toMatchObject({ written: false, reason: 'conflict' });
+            expect(handle.contents).toEqual([]);
+            expect(saveTargetOf(store)).toMatchObject({ problem: 'conflict', dirtyCount: 1, status: 'idle' });
+        });
+
+        test('B5: a forced save (the person chose to overwrite) writes and clears the problem', async () => {
+            const handle = makeHandle({ lastModified: 100 });
+            await openWithTime(handle);
+            vm.emit('PROJECT_CHANGED');
+            handle.lastModified = 150;
+            await controller.save({ getContent: () => 'mine', autosave: true });
+            const result = await controller.save({ getContent: () => 'mine', force: true });
+            expect(result).toMatchObject({ written: true, clean: true });
+            expect(handle.contents).toEqual(['mine']);
+            expect(saveTargetOf(store).problem).toBeNull();
+        });
+
+        test('our own writes do not look like a conflict', async () => {
+            const handle = makeHandle({ lastModified: 100 });
+            await openWithTime(handle);
+            await controller.save({ getContent: () => 'v1', autosave: true });
+            const result = await controller.save({ getContent: () => 'v2', autosave: true });
+            expect(result).toMatchObject({ written: true });
+            expect(handle.contents).toEqual(['v1', 'v2']);
+        });
+
+        test('B6: a deleted or renamed file stops autosave as missing', async () => {
+            const handle = makeHandle({ lastModified: 100 });
+            await openWithTime(handle);
+            handle.missing = true;
+            const result = await controller.save({ getContent: () => 'mine', autosave: true });
+            expect(result).toMatchObject({ written: false, reason: 'missing' });
+            expect(handle.createWritable).not.toHaveBeenCalled();
+            expect(saveTargetOf(store).problem).toBe('missing');
+        });
+
+        test('C1/C3: autosave does not write without the write permission', async () => {
+            const handle = makeHandle();
+            handle.queryPermission = jest.fn(async () => 'prompt');
+            await openWithTime(handle, 'prompt');
+            const result = await controller.save({ getContent: () => 'x', autosave: true });
+            expect(result).toMatchObject({ written: false, reason: 'permission' });
+            expect(handle.createWritable).not.toHaveBeenCalled();
+            expect(saveTargetOf(store).problem).toBe('permission');
+        });
+
+        test('C3: autosave asks the browser again before each write (the permission was revoked)', async () => {
+            const handle = makeHandle();
+            handle.queryPermission = jest.fn(async () => 'granted');
+            await openWithTime(handle);
+            await controller.save({ getContent: () => 'v1', autosave: true });
+            handle.queryPermission.mockImplementation(async () => 'prompt');
+            const result = await controller.save({ getContent: () => 'v2', autosave: true });
+            expect(result.reason).toBe('permission');
+            expect(handle.contents).toEqual(['v1']);
+        });
+
+        test('C1: a save by the person (not autosave) goes on and lets the browser ask', async () => {
+            const handle = makeHandle();
+            handle.queryPermission = jest.fn(async () => 'prompt');
+            await openWithTime(handle, 'prompt');
+            await controller.save({ getContent: () => 'x', autosave: true });
+            const result = await controller.save({ getContent: () => 'x' });
+            expect(result.written).toBe(true);
+            expect(controller.writePermission).toBe('granted');
+            expect(saveTargetOf(store).problem).toBeNull();
+        });
+
+        test('C7/B9: a failed write stops autosave until a save works', async () => {
+            const handle = makeHandle();
+            await openWithTime(handle);
+            const readOnly = new Error('read only');
+            readOnly.name = 'NoModificationAllowedError';
+            handle.createWritable.mockImplementationOnce(() => Promise.reject(readOnly));
+            const result = await controller.save({ getContent: () => 'x', autosave: true });
+            expect(result).toMatchObject({ written: false, reason: 'error' });
+            expect(saveTargetOf(store)).toMatchObject({ status: 'error', problem: 'failed' });
+            await controller.save({ getContent: () => 'x' });
+            expect(saveTargetOf(store)).toMatchObject({ status: 'idle', problem: null });
+        });
+
+        test('B8: a clean write marks the project unchanged (no leave-page question)', async () => {
+            const handle = makeHandle();
+            await openWithTime(handle);
+            store.dispatch(setProjectChanged());
+            vm.emit('PROJECT_CHANGED');
+            await controller.save({ getContent: () => 'x', autosave: true });
+            expect(store.getState().scratchGui.projectChanged).toBe(false);
+        });
+
+        test('B8: an edit during the write keeps the project changed', async () => {
+            const handle = makeHandle({
+                beforeWrite: async () => {
+                    vm.emit('PROJECT_CHANGED');
+                },
+            });
+            await openWithTime(handle);
+            store.dispatch(setProjectChanged());
+            await controller.save({ getContent: () => 'x', autosave: true });
+            expect(store.getState().scratchGui.projectChanged).toBe(true);
+        });
+
+        test('F1: edits in the Ruby tab are counted as changes and tell the listeners', async () => {
+            await openWithTime(makeHandle());
+            const listener = jest.fn();
+            const remove = controller.addChangeListener(listener);
+            store.dispatch({ type: SET_RUBY, code: 'move(10)', modified: true });
+            expect(saveTargetOf(store).dirtyCount).toBe(1);
+            expect(listener).toHaveBeenCalledTimes(1);
+            // ブロックから作りなおした Ruby（modified でない）は変更ではない
+            store.dispatch({ type: SET_RUBY, code: 'move(20)', modified: false });
+            expect(saveTargetOf(store).dirtyCount).toBe(1);
+            vm.emit('PROJECT_CHANGED');
+            expect(listener).toHaveBeenCalledTimes(2);
+            remove();
+            vm.emit('PROJECT_CHANGED');
+            expect(listener).toHaveBeenCalledTimes(2);
+        });
+
+        test('a failed load keeps the time of the file (no false conflict after restore)', async () => {
+            const handle = makeHandle({ lastModified: 100 });
+            await openWithTime(handle);
+            const intl = { formatMessage: (m) => (m && m.defaultMessage) || '' };
+            vm.loadProject
+                .mockImplementationOnce(() => Promise.reject(new Error('broken')))
+                .mockImplementationOnce(() => Promise.resolve().then(() => vm.runtime.emit('PROJECT_LOADED')));
+            await expect(loadProjectWithChecks(vm, intl, 'broken')).rejects.toBeTruthy();
+            handle.lastModified = 120; // ほかで変わった
+            const result = await controller.save({ getContent: () => 'x', autosave: true });
+            expect(result.reason).toBe('conflict');
         });
     });
 });

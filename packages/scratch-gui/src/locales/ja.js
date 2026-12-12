@@ -5,6 +5,16 @@ export default {
     'gui.computerFile.writeBlocked':
         'このコンピューターでは、ファイルに直接保存できないため、ダウンロードで保存します。このブラウザでは、これからも「コンピューターに保存する」でダウンロードします。',
     'gui.computerFile.saveFailed': 'ファイルに保存できませんでした。作品はまだ保存されていません。',
+    'gui.computerFile.overwriteConflict':
+        'ファイルが、ほかの場所（別のタブやアプリ）で変更されています。この作品で上書きしますか？',
+    'gui.computerFile.autoSaveConflict':
+        'ファイルが、ほかの場所（別のタブやアプリ）で変更されたため、自動保存を止めました。上書きするときは「直ちに保存」を、両方を残すときは「コンピューターに保存する」を使ってください。',
+    'gui.computerFile.autoSaveMissing':
+        'ファイルが見つからない（移動した・名前を変えた・消した）ため、自動保存を止めました。「コンピューターに保存する」で作品を保存してください。',
+    'gui.computerFile.autoSaveFailed':
+        'ファイルに保存できなかったため、自動保存を止めました。作品はまだ保存されていません。「直ちに保存」でもう一度保存するか、「コンピューターに保存する」を使ってください。',
+    'gui.computerFile.needsPermission': '押すと、ファイルに保存してよいかを聞いてから保存します。',
+    'gui.computerFile.autoSaveStopped': '自動保存を止めています。押すと、いま保存します。',
     'gui.modal.reload': '再読み込み',
     'gui.modal.stop': '中止',
     'gui.confirmationPrompt.confirm': 'はい',

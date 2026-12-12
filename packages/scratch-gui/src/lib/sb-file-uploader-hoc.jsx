@@ -229,6 +229,8 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                 // only when this load is the one that replaced it (docs/computer-file/README.md)
                 const fileHandle = this.fileHandle;
                 const fileWritePermission = this.fileWritePermission;
+                // The time of the opened file: autosave does not write when it changed elsewhere (#3512)
+                const fileLastModified = this.fileToUpload && this.fileToUpload.lastModified;
                 const saveTarget = fileHandle ? getSaveTargetController(this.props.vm) : null;
                 const loadTicket = saveTarget ? saveTarget.claimLoad() : null;
                 // === Smalruby: End of open computer file ===
@@ -249,7 +251,7 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                         // === Smalruby: Start of open computer file ===
                         if (loadTicket) {
                             saveTarget.connectLoadedComputerFile(
-                                loadTicket, fileHandle, filename, fileWritePermission);
+                                loadTicket, fileHandle, filename, fileWritePermission, fileLastModified);
                         }
                         // === Smalruby: End of open computer file ===
                         loadingSuccess = true;
