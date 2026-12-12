@@ -7,6 +7,8 @@
  * 同意したモックアップ: https://claude.ai/artifact/NUw2ZVRVz7QVQkLowwedRm （版 2）。
  * このクラスで作成済みの時間には「✓ 作成済み」の札を付け、単元の見出しのチェックでは作成済みの時間を外す（#3432）。
  * 同意したモックアップ: https://claude.ai/artifact/4H4tgZ53SB5L6aP6mFeB2g （印は緑の札・単元の見出しに数を出さない）。
+ * 何もチェックしていなければ［作成］は押せず、チェックした中に作成済みの時間があれば、作る前に確認のダイアログで
+ * 確かめる（#3467。右の枠に見えている 1 つを作る動きは、行を押して読んだだけで余計に 1 つ作ってしまうのでやめた）。
  */
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -31,6 +33,7 @@ import {
 import { loadStandardSchool, saveStandardSchool } from '../../lib/classroom-standard-school-storage.js';
 import { COURSES } from '../../lib/lessons/courses.js';
 import ClassroomButton from './classroom-button.jsx';
+import ClassroomConfirmDialog from './classroom-confirm-dialog.jsx';
 import styles from './classroom-modal.css';
 import StandardFileList from './standard-file-list.jsx';
 import { closeRowMessages } from './teacher-close-row.jsx';
@@ -213,7 +216,7 @@ const StandardDetail = ({ assignment, baseUrl, createdCount, failed, item, serie
                     <FormattedMessage
                         defaultMessage={
                             '{count, plural, =1 {✓ Already created in this class.} ' +
-                            'other {✓ Already created in this class (#).}} Creating it again makes another one.'
+                            'other {✓ Already created in this class (#).}} Check it and create to make another one.'
                         }
                         description="Detail of a standard assignment hour already created in this class (#3432)"
                         id="gui.classroom.standard.detailCreated"
@@ -285,6 +288,8 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
     const [details, setDetails] = useState({});
     const [preparing, setPreparing] = useState(false);
     const [prepareFailed, setPrepareFailed] = useState(false);
+    // チェックした中に作成済みの時間があるときの確認のダイアログ（#3467）。
+    const [confirming, setConfirming] = useState(false);
 
     useEffect(() => {
         let alive = true;
@@ -378,7 +383,8 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
     // チェックの欄を押しても、その行を右の枠に出す（行の押下に伝えない）。
     const stopPropagation = useCallback((e) => e.stopPropagation(), []);
 
-    const targetIds = checked.length > 0 ? checked : current ? [current.item.id] : [];
+    // 作るのはチェックした時間だけ（#3467。右の枠に見えている 1 つは作らない）。
+    const targetIds = checked;
     // 外したあと、先生がチェックを入れ直したものは数えない。その単元のチェックを全部外したときも数えない
     // （ほかの単元だけを選んでいるのに「作成済みの K 件は外しました」と出さない）。
     const skippedCount = skipped.filter((id) => {
@@ -387,32 +393,47 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
         return !!found && standardTimesOf(found.series).some((t) => checked.includes(t.id));
     }).length;
     const currentCreated = current ? createdCounts[current.item.id] || 0 : 0;
+    // チェックした中の作成済みの時間（#3467。作る前に確かめる）。
+    const checkedCreated = checked.filter((id) => createdCounts[id] > 0);
+    const createChecked = useCallback(async () => {
+        if (!index || targetIds.length === 0 || preparing || isLoading) return;
+        setPreparing(true);
+        setPrepareFailed(false);
+        let creations;
+        try {
+            creations = await buildStandardCreations({
+                index,
+                ids: targetIds,
+                baseUrl: base,
+                messages: standardTextMessages(intl),
+                courses: COURSES,
+                fetchFn: doFetch,
+            });
+        } catch (err) {
+            setPrepareFailed(true);
+            setPreparing(false);
+            return;
+        }
+        setPreparing(false);
+        onCreate(creations, { skipped: skippedCount });
+    }, [index, targetIds, skippedCount, preparing, isLoading, base, intl, onCreate]);
     const handleSubmit = useCallback(
-        async (e) => {
+        (e) => {
             e.preventDefault();
             if (!index || targetIds.length === 0 || preparing || isLoading) return;
-            setPreparing(true);
-            setPrepareFailed(false);
-            let creations;
-            try {
-                creations = await buildStandardCreations({
-                    index,
-                    ids: targetIds,
-                    baseUrl: base,
-                    messages: standardTextMessages(intl),
-                    courses: COURSES,
-                    fetchFn: doFetch,
-                });
-            } catch (err) {
-                setPrepareFailed(true);
-                setPreparing(false);
+            if (checkedCreated.length > 0) {
+                setConfirming(true);
                 return;
             }
-            setPreparing(false);
-            onCreate(creations, { skipped: checked.length > 0 ? skippedCount : 0 });
+            createChecked();
         },
-        [index, targetIds, checked, skippedCount, preparing, isLoading, base, intl, onCreate],
+        [index, targetIds, checkedCreated, preparing, isLoading, createChecked],
     );
+    const handleConfirmCancel = useCallback(() => setConfirming(false), []);
+    const handleConfirmCreate = useCallback(() => {
+        setConfirming(false);
+        createChecked();
+    }, [createChecked]);
 
     const busy = isLoading || preparing;
     const count = checked.length;
@@ -438,17 +459,11 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
                             id="gui.classroom.standard.summaryChecked"
                             values={{ count, skipped: skippedCount }}
                         />
-                    ) : currentCreated > 0 ? (
-                        <FormattedMessage
-                            defaultMessage="Creates the one you are looking at (already created; this makes another one)."
-                            description="Footer of the standard assignments: nothing checked, the shown one is already created in this class (#3432)"
-                            id="gui.classroom.standard.summaryOneCreated"
-                        />
                     ) : (
                         <FormattedMessage
-                            defaultMessage="Creates the one you are looking at."
-                            description="Footer of the standard assignments: nothing checked, the shown one is created"
-                            id="gui.classroom.standard.summaryOne"
+                            defaultMessage="Check the hours to create."
+                            description="Footer of the standard assignments: nothing checked, so nothing can be created yet (#3467)"
+                            id="gui.classroom.standard.summaryNone"
                         />
                     )}
                 </span>
@@ -527,6 +542,58 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
                         id="gui.classroom.standard.loadFailed"
                     />
                 </p>
+            ) : null}
+            {confirming ? (
+                <ClassroomConfirmDialog
+                    cancelLabel={
+                        <FormattedMessage
+                            defaultMessage="Cancel"
+                            description="Cancel button of the assignment create screen"
+                            id="gui.classroom.board.createCancel"
+                        />
+                    }
+                    cancelTestId="classroom-standard-created-confirm-cancel"
+                    confirmLabel={
+                        <FormattedMessage
+                            defaultMessage="Create"
+                            description="Button of the dialog that creates the checked standard assignments, already created ones too (#3467)"
+                            id="gui.classroom.standard.createdConfirmCreate"
+                        />
+                    }
+                    confirmTestId="classroom-standard-created-confirm-create"
+                    isLoading={busy}
+                    testId="classroom-standard-created-confirm"
+                    title={
+                        <FormattedMessage
+                            defaultMessage="Create another one of an assignment already created?"
+                            description="Title of the dialog shown when the checked standard assignments include one already created in this class (#3467)"
+                            id="gui.classroom.standard.createdConfirmTitle"
+                        />
+                    }
+                    onCancel={handleConfirmCancel}
+                    onConfirm={handleConfirmCreate}
+                >
+                    <FormattedMessage
+                        defaultMessage={
+                            '{count, plural, =1 {The chosen one is} other {{created} of the {count} chosen are}} ' +
+                            'already created in this class ({titles}). Creating makes another one of the same assignment.'
+                        }
+                        description="Body of the dialog shown when the checked standard assignments include one already created in this class (#3467)"
+                        id="gui.classroom.standard.createdConfirmBody"
+                        values={{
+                            count: checked.length,
+                            created: checkedCreated.length,
+                            titles: intl.formatList(
+                                checkedCreated.map((id) => {
+                                    const found = findItem(id);
+                                    const title = found ? found.item.title : id;
+                                    // 題に「と」などが入っていても区切りが分かるよう、かぎかっこで囲む。
+                                    return intl.locale.startsWith('ja') ? `「${title}」` : `"${title}"`;
+                                }),
+                            ),
+                        }}
+                    />
+                </ClassroomConfirmDialog>
             ) : null}
             <div className={styles.standardColumns}>
                 <div className={styles.standardListColumn}>

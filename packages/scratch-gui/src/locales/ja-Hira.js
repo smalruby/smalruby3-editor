@@ -1192,12 +1192,14 @@ export default {
     'gui.classroom.standard.starterLabel': 'スターター',
     'gui.classroom.standard.created': '{count, plural, =1 {✓ つくってある} other {✓ つくってある #}}',
     'gui.classroom.standard.detailCreated':
-        '{count, plural, =1 {✓ この クラスで つくってあります。} other {✓ この クラスで つくってあります（# こ）。}}［つくる］と、もう 1 つ できます。',
+        '{count, plural, =1 {✓ この クラスで つくってあります。} other {✓ この クラスで つくってあります（# こ）。}}チェックして［つくる］と、もう 1 つ できます。',
     'gui.classroom.standard.summaryChecked':
         '{count} こ えらんでいます{skipped, plural, =0 {} other {（つくってある # こは はずしました）}}。2 こ いじょうは たんげんの なまえの トピックに いれます。',
-    'gui.classroom.standard.summaryOne': 'みている 1 つを つくります。',
-    'gui.classroom.standard.summaryOneCreated':
-        'みている 1 つを つくります（つくってあるので、もう 1 つ できます）。',
+    'gui.classroom.standard.summaryNone': 'つくる じかんに チェックを いれてください。',
+    'gui.classroom.standard.createdConfirmTitle': 'つくってある かだいを もう 1 つ つくりますか？',
+    'gui.classroom.standard.createdConfirmBody':
+        '{count, plural, =1 {えらんだ かだいは} other {えらんだ {count} こ のうち {created} こは}}、この クラスで つくってあります（{titles}）。つくると、おなじ かだいが もう 1 つ できます。',
+    'gui.classroom.standard.createdConfirmCreate': 'つくる',
     'gui.classroom.standard.title': 'ひょうじゅんかだいから つくる',
     'gui.classroom.board.rowLessonCleared': 'かだいクリア {cleared}',
     'gui.classroom.evaluation.lessonHead': 'レッスン（じどう）',

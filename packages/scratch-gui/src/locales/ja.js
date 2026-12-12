@@ -1155,11 +1155,14 @@ export default {
     'gui.classroom.standard.starterLabel': 'スターター',
     'gui.classroom.standard.created': '{count, plural, =1 {✓ 作成済み} other {✓ 作成済み #}}',
     'gui.classroom.standard.detailCreated':
-        '{count, plural, =1 {✓ このクラスで作成済みです。} other {✓ このクラスで作成済みです（# 件）。}}［作成］すると、もう 1 つできます。',
+        '{count, plural, =1 {✓ このクラスで作成済みです。} other {✓ このクラスで作成済みです（# 件）。}}チェックして［作成］すると、もう 1 つできます。',
     'gui.classroom.standard.summaryChecked':
         '{count} 件を選んでいます{skipped, plural, =0 {} other {（作成済みの # 件は外しました）}}。2 件以上は単元の名前のトピックに入れます。',
-    'gui.classroom.standard.summaryOne': '見ている 1 つを作成します。',
-    'gui.classroom.standard.summaryOneCreated': '見ている 1 つを作成します（作成済みなので、もう 1 つできます）。',
+    'gui.classroom.standard.summaryNone': '作成する時間にチェックを入れてください。',
+    'gui.classroom.standard.createdConfirmTitle': '作成済みの課題をもう 1 つ作成しますか？',
+    'gui.classroom.standard.createdConfirmBody':
+        '{count, plural, =1 {選んだ課題は} other {選んだ {count} 件のうち {created} 件は}}、このクラスで作成済みです（{titles}）。作成すると、同じ課題がもう 1 つできます。',
+    'gui.classroom.standard.createdConfirmCreate': '作成する',
     'gui.classroom.standard.title': '標準課題から作成',
     'gui.classroom.board.rowLessonCleared': '課題クリア {cleared}',
     'gui.classroom.evaluation.lessonHead': 'レッスン（自動）',

@@ -1077,12 +1077,14 @@ export default {
     'gui.classroom.standard.starterLabel': 'Starter',
     'gui.classroom.standard.created': '{count, plural, =1 {✓ Created} other {✓ Created #}}',
     'gui.classroom.standard.detailCreated':
-        '{count, plural, =1 {✓ Already created in this class.} other {✓ Already created in this class (#).}} Creating it again makes another one.',
+        '{count, plural, =1 {✓ Already created in this class.} other {✓ Already created in this class (#).}} Check it and create to make another one.',
     'gui.classroom.standard.summaryChecked':
         '{count} chosen{skipped, plural, =0 {} =1 { (1 already created was left out)} other { (# already created were left out)}}. Several go into the topic named after their unit.',
-    'gui.classroom.standard.summaryOne': 'Creates the one you are looking at.',
-    'gui.classroom.standard.summaryOneCreated':
-        'Creates the one you are looking at (already created; this makes another one).',
+    'gui.classroom.standard.summaryNone': 'Check the hours to create.',
+    'gui.classroom.standard.createdConfirmTitle': 'Create another one of an assignment already created?',
+    'gui.classroom.standard.createdConfirmBody':
+        '{count, plural, =1 {The chosen one is} other {{created} of the {count} chosen are}} already created in this class ({titles}). Creating makes another one of the same assignment.',
+    'gui.classroom.standard.createdConfirmCreate': 'Create',
     'gui.classroom.standard.title': 'Create from a standard assignment',
     'gui.classroom.board.rowLessonCleared': 'Cleared {cleared}',
     'gui.classroom.evaluation.lessonHead': 'Lesson (auto)',
