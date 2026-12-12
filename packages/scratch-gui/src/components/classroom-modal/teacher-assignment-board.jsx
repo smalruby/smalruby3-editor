@@ -1395,7 +1395,7 @@ const TeacherAssignmentBoard = ({
         );
     const groupLabelFor = (groupId) => {
         const g = (allGroups || []).find((x) => x.groupId === groupId);
-        return g ? formatClassLabel(g) : '';
+        return g ? formatClassLabel(g, intl) : '';
     };
 
     const handleOpenTopicDialog = useCallback(() => setShowTopicDialog(true), []);
@@ -1647,7 +1647,7 @@ const TeacherAssignmentBoard = ({
         testId: 'classroom-breadcrumb-class-list',
     };
     const classCrumbLink = {
-        label: formatClassLabel(group),
+        label: formatClassLabel(group, intl),
         onClick: showSettings ? handleCloseSettings : handleBoardHome,
         testId: 'classroom-breadcrumb-assignments',
     };
@@ -1683,7 +1683,7 @@ const TeacherAssignmentBoard = ({
             breadcrumbs={
                 subView
                     ? [topCrumb, classCrumbLink, { label: intl.formatMessage(subViewMessages[subView]) }]
-                    : [topCrumb, { label: formatClassLabel(group) }]
+                    : [topCrumb, { label: formatClassLabel(group, intl) }]
             }
             className={styles.boardScreen}
             testId="classroom-board"
@@ -2133,7 +2133,7 @@ const TeacherAssignmentBoard = ({
                             </option>
                             {reuseGroups.map((g) => (
                                 <option key={g.groupId} value={g.groupId}>
-                                    {formatClassLabel(g)}
+                                    {formatClassLabel(g, intl)}
                                 </option>
                             ))}
                         </select>

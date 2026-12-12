@@ -249,7 +249,7 @@ const ClassroomTeacherModal = ({
     // パンくずでボードへ戻る crumb はクラス名（ボードは［ストリーム］［授業］のタブを持つ
     // クラスの画面）。クラスに属さない古い課題だけ従来の「課題一覧」。
     const classCrumbLabel = selectedGroup
-        ? formatClassLabel(selectedGroup)
+        ? formatClassLabel(selectedGroup, intl)
         : intl.formatMessage(messagesBreadcrumbs.assignments);
     // The assignment's own name in the header path (#1956 Q12:「課題詳細」→ 課題名).
     const assignmentCrumbLabel = selectedClassroom

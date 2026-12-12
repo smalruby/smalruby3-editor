@@ -392,17 +392,17 @@ describe('TeacherAssignmentBoard — Stream / Classwork tabs (#1301, B5)', () =>
     test('the header path says the class; a sub view links back to the class (#1956 Q2)', () => {
         const crumbs = () => byTestId('classroom-breadcrumbs').textContent;
         renderStream();
-        expect(crumbs()).toBe('Class Management›技術 2026年度');
+        expect(crumbs()).toBe('Class Management›技術 2026 school year');
         expect(byTestId('classroom-breadcrumb-assignments')).not.toBeInTheDocument();
 
         fireEvent.click(byTestId('classroom-board-tab-classwork'));
-        expect(crumbs()).toBe('Class Management›技術 2026年度');
+        expect(crumbs()).toBe('Class Management›技術 2026 school year');
 
         clickCreateItem('classroom-board-create');
-        expect(crumbs()).toBe('Class Management›技術 2026年度›Create an assignment');
+        expect(crumbs()).toBe('Class Management›技術 2026 school year›Create an assignment');
         fireEvent.click(byTestId('classroom-breadcrumb-assignments'));
         expect(byTestId('classroom-board-tab-classwork')).toHaveAttribute('aria-selected', 'true');
-        expect(crumbs()).toBe('Class Management›技術 2026年度');
+        expect(crumbs()).toBe('Class Management›技術 2026 school year');
     });
 
     test('「クラス管理」 in the path goes back to the class list', () => {
@@ -429,7 +429,7 @@ describe('TeacherAssignmentBoard — Stream / Classwork tabs (#1301, B5)', () =>
         fireEvent.click(byTestId('classroom-board-class-settings'));
         expect(byTestId('classroom-board-settings-view')).toBeInTheDocument();
         expect(byTestId('classroom-breadcrumbs').textContent).toBe(
-            'Class Management›技術 2026年度›Class settings',
+            'Class Management›技術 2026 school year›Class settings',
         );
         fireEvent.click(byTestId('classroom-class-settings-cancel'));
         expect(byTestId('classroom-board-settings-view')).not.toBeInTheDocument();

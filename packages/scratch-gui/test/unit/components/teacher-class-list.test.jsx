@@ -216,7 +216,7 @@ describe('TeacherClassList', () => {
         // The full label stays readable when the name is cut with「…」.
         expect(document.querySelector('[data-testid="classroom-class-open-g1"]')).toHaveAttribute(
             'title',
-            '技術 2026年度 / 2年1組',
+            '技術 2026 school year / 2年1組',
         );
     });
 

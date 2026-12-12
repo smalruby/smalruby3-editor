@@ -744,7 +744,7 @@ const TeacherClassList = ({
                 breadcrumbs={[
                     classListCrumb,
                     {
-                        label: formatClassLabel(settingsGroup),
+                        label: formatClassLabel(settingsGroup, intl),
                         onClick: handleOpenSettingsGroup,
                         testId: 'classroom-breadcrumb-assignments',
                     },

@@ -11,7 +11,7 @@ import PropTypes from 'prop-types';
 import React, { useCallback } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { classColorStyle } from '../../lib/classroom-class-color.js';
-import { formatClassLabel } from '../../lib/classroom-class-label.js';
+import { formatClassLabel, formatSchoolYear } from '../../lib/classroom-class-label.js';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
 import ClassroomButton from './classroom-button.jsx';
 import ClassroomConfirmDialog from './classroom-confirm-dialog.jsx';
@@ -59,14 +59,7 @@ const genaiServiceName = (intl, genai) => {
  * @returns {string} the line
  */
 const yearSectionLine = (intl, group) => {
-    const year = intl.formatMessage(
-        {
-            defaultMessage: '{year} school year',
-            description: 'School year label of a class',
-            id: 'gui.classroom.classList.yearLabel',
-        },
-        { year: group.year },
-    );
+    const year = formatSchoolYear(intl, group.year);
     return group.section ? `${year}・${group.section}` : year;
 };
 
@@ -105,7 +98,7 @@ const ArchiveClassDialog = ({ error, errorTitle, group, isLoading, onCancel, onC
             confirmTestId="classroom-class-archive-confirm"
             isLoading={isLoading}
             testId="classroom-class-archive-dialog"
-            title={intl.formatMessage(messages.archiveConfirmTitle, { name: formatClassLabel(group) })}
+            title={intl.formatMessage(messages.archiveConfirmTitle, { name: formatClassLabel(group, intl) })}
             onCancel={onCancel}
             onConfirm={onConfirm}
         >
@@ -169,7 +162,7 @@ const ClassCard = ({
     const handleArchive = useCallback(() => onRequestArchive(group.groupId), [onRequestArchive, group.groupId]);
     const isArchived = group.status === 'archived';
     const genaiName = genaiServiceName(intl, group.genai);
-    const label = formatClassLabel(group);
+    const label = formatClassLabel(group, intl);
     const id = group.groupId;
 
     let nextLine;
