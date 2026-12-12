@@ -95,6 +95,7 @@ Scratch の変数・リストの名前で、Ruby の情報を持たせている�
 | `_<名前>_list_`（`_<名前>_list2_` ...）（Ruby では `@_a_list_`） | 同じ名前の変数のとなりにあるリスト `a` | リスト | 生成器 `variables.js` の `rubyBaseNameOfVariable`、変換器 `variable-utils.js` の `_listNameOfAlias` |
 | `_symbols_`（ステージ） | 使われたシンボル | ステージのリスト | `variable-utils.js` の `_symbolToBlock` |
 | `__lit_<番号>__1_` | 何もしないリテラルだけの行（`"Jimmy"`） | スプライトの変数・リスト | `finish.js` の `_convertBareLiteralToAssignment` |
+| `_<引数>_<番号>_`（リスト） | 配列を受け取るメソッドの引数（`def goukei(data)` の `data`） | スプライトのリスト | `variable-utils.js` の `_listOfParameter`（P22） |
 | `_super_<メソッド>_<番号>_` | `super` で呼ばれる、module 側の同じ名前のメソッド | 定義ブロック（手続き名） | `class-visitor.js` |
 | `_<名前>`（`_1_文字えらぶ`・`_end`。1 けたの数字は `__1`） | 数字で始まる名前・予約語の名前の定義ブロック（「1 文字えらぶ」「end」） | 定義ブロック（Ruby のメソッド名だけ。ブロックの名前には `_` を付けない） | `src/lib/ruby-method-name.js`（P20） |
 | `studuino`（ブロック付きの呼び出し） | Studuino モードのポートの設定（`studuino do ... end`） | 作品の `extensionStorage.smalrubotS1`（ブロックにしない） | `studuino-ruby/studuino-ruby.js`・`ruby-to-blocks-converter/studuino-mode.js`（P21） |
@@ -819,6 +820,42 @@ end
 
 **テスト**: `ruby-roundtrip/studuino-mode.test.js`、`furigana-annotator.test.js`。
 
+### P22. 配列を受け取るメソッドの引数
+
+**Ruby で書きたいこと**: 配列を引数に渡し、メソッドの中で配列として使う（`goukei(@a)` と `def goukei(data)` の中の `data[i]`・`data.length`）。日本語モードの `関数 goukei(data):` と `goukei(Data)` も同じ。
+
+**Scratch での表し方**: 「ブロックを作る」の引数は数・文字列だけで、リストを渡せない。リストを値として渡すと中身をつないだ文字列（`"10 20 30"`）になり、メソッドの中の `data[i]` が「何文字目」になっていた。そこで、配列を受け取る引数は、**メソッドのローカルのリスト**（P1 の `_data_<番号>_`）にする。
+
+- **どの引数か**: 呼び出しのどれかが、その位置にリスト（リストとして使う `@a` / `$a`、または配列を受け取る引数）を渡していれば、その引数は配列を受け取る。分析の段が呼び出しの引数を集め（`procedures.callArguments`）、変換器が決める（`analyze-stage.js` の `_listParameterIndexes`。引数から引数へ渡す `goukei(data)` も、くり返し広げて決める）。
+- **定義側**: 引数の名前は定義のブロックにそのまま残る。メソッドの中で引数を読むところは、リスト `_data_<番号>_` を読むブロック（`@ruby:lvar:data:<番号>`）にする（`variable-utils.js` の `_listOfParameter` / `_listOfParameterRead`）。添字・長さ・追加などはローカルのリストと同じ。
+- **呼び出し側**: 呼び出しの前に、渡す配列をリストへ写す 2 つのブロックを置く。「(リスト) のすべてを削除する」と「(配列の長さ) 回繰り返す: (配列) の ((リストの長さ) + 1) 番目を (リスト) に追加する」。数える変数が要らない形。2 つとも `@ruby:list_arg:<メソッド>:<引数>` を付け、生成器は何も書かない（`data-list.js` / `control.js`）。呼び出しの引数の場所には、いままでどおり配列（リストの中身）を置くので、生成器は `goukei(@a)` と書く。
+- メソッドの中から同じ引数をそのまま渡す（自分を呼ぶ `goukei(data)`）ときは写さない（同じリストなので）。
+
+**名前と注釈**: リストは P1 のローカルの名前 `_<引数>_<番号>_`。注釈は `@ruby:lvar:<引数>:<番号>`（読むところ）と `@ruby:list_arg:<メソッド>:<引数>`（写すブロック）。
+
+**往復の例**:
+
+```ruby
+def goukei(data)
+  @s = 0
+  @i = 0
+  while @i <= data.length - 1
+    @s = @s + data[@i]
+    @i += 1
+  end
+  return @s
+end
+
+@a = [10, 20, 30]
+@r = goukei(@a)
+```
+
+- 同じコードに戻る。ブロックで動かすと `@r` は 60 になる。
+
+**できないこと**: 配列を受け取る引数に、ほかの呼び出しで数や文字列を渡す形（`f(@b)` と `f(3)`）は、その行のエラー（`listArgumentNotArray`）。写して渡すので、メソッドの中で配列を変えても（`data.push(1)`）呼び出し元の配列は変わらない（Ruby は同じ配列を変える）。
+
+**テスト**: `ruby-roundtrip/list-argument.test.js`（往復・ブロックの形・エラー・VM で動かした値・日本語タブのプログラム）。
+
 ## 注釈 `@ruby:*` の一覧（仕様）
 
 「書く」はその注釈を作るところ、「読む」は使うところ。変換器・生成器は `packages/scratch-gui/src/lib/` の `ruby-to-blocks-converter/` と `ruby-generator/` のこと。
@@ -830,6 +867,7 @@ end
 | `@ruby:return-bare` | `,@ruby:return-bare`（`@ruby:return` に足す） | 変換器 `expressions.js` | 生成器 `data.js` | `return` | P2 |
 | `@ruby:return-paren` | `,@ruby:return-paren` | 変換器 `expressions.js` | 生成器 `data.js` | `return (x + 1)` | P2 |
 | `@ruby:nil` | `@ruby:nil`（`@ruby:return` に足す） | 変換器 `my-blocks.js` / `expressions.js` | 生成器 `data.js` | `return nil` | P2・P9 |
+| `@ruby:list_arg` | `@ruby:list_arg:<メソッド>:<引数>` | 変換器 `my-blocks.js` | 生成器 `data-list.js` / `control.js`（何も書かない） | `@ruby:list_arg:goukei:data` | P22 |
 | `@ruby:array` | `literal:<個数>` / `literal:element` / `index` / `index:or` / `delete_at:last`（読むだけ: `delete_at:random` / `insert:last` / `insert:random`） | 変換器 `variables.js` / `variable-list-ops.js` / `variable-hash-ops.js` / `operators.js` / `operators-math.js` | 生成器 `data-list.js` / `operators.js` / `operators-math-gen.js` | `@ruby:array:literal:3` | P4 |
 | `@ruby:list_ref` | `@ruby:list_ref:KEYS\|VALUES:<リストの ID>:<名前>` | 変換器 `smalruby-ruby.js` | VM `scratch-vm/src/extensions/smalruby_ruby/block-method-executors.js` | `@ruby:list_ref:KEYS:abc:_hash_h_keys_` | P13 |
 | `@ruby:hash` | `literal:<組の数>` / `literal:values` / `literal:key:sym\|str` / `literal:value` / `get:sym\|str` / `set:sym\|str` / `set:delete:key` / `set:push:key` / `set:push:value` / `length` / `key?[:sym\|:str]` | 変換器 `variables.js` / `variable-hash-ops.js` / `variable-list-ops.js` | 生成器 `data-list.js` | `@ruby:hash:get:sym` | P5 |

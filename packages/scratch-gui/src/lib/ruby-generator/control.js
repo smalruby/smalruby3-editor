@@ -31,6 +31,10 @@ export default function (Generator) {
     };
 
     Generator.control_repeat = function (block) {
+        // === Smalruby: Start of list argument copy ===
+        // The copy of an array into the list of a parameter before a call (issue #2665) is the argument of the call
+        if (Generator.findRubyMarker(block, '@ruby:list_arg:')) return '';
+        // === Smalruby: End of list argument copy ===
         const times = Generator.valueToCode(block, 'TIMES', Generator.ORDER_RECEIVER) || 0;
         const branch = Generator.statementToCode(block, 'SUBSTACK') || '';
         const wait = hasWaitComment(block) ? `${Generator.INDENT}wait\n` : '';
