@@ -103,7 +103,7 @@ const isHideButton = (el) => !!(el && el.closest && el.closest(HIDE_BUTTON_SELEC
 /**
  * The element whose place is remembered when class management is hidden (#3281).
  *
- * Escape hides it with the focus where the teacher was working. Pressing
+ * The place is where the teacher was working. Pressing
  * 「← エディタに戻る」moves the focus to that button first, so the place to come
  * back to is the element focused before it (kept by a focusin listener). It is
  * null when that element is gone (a dialog that closed) or not in the screen.
