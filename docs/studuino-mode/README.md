@@ -1283,7 +1283,7 @@ Lambda が返す hex は、GPL のライブラリと利用者のプログラム�
 - `ColorSensor`（`ColorSensor.h` / `.cpp`）は、Seeed Studio の Grove_I2C_Color_Sensor ライブラリ（LGPL-2.1）を
   アーテック社が改変したもので、LGPL-2.1-or-later。
 - アーテック社は、上の表示を各ファイルに足し、`Studuino`・`MMA8653`・`IRremoteForStuduino`・`ColorSensor` などにライセンスの全文
-  （`LICENSE.txt`）を同梱した（使わない `BusIOForStuduino`・`MSA301ForStuduino` にも足された）。
+  （`LICENSE.txt`）を同梱した（使わない `BusIOForStuduino` には `LICENSE`、`MSA301ForStuduino` には `license.txt` が足された）。
   配布元の zip が差しかわったときは、`infra/smalruby-studuino-hex/container/third-party.json` の sha256 を新しい zip に合わせる
   （合わないと、ライブラリなしでコンテナを作る。`docs/infra/smalruby-studuino-hex.md`）。
 - 公式の配布元は <https://www.artec-kk.co.jp/studuino/ja/arduino.php>。スモウルビーでは、非公開の保管場所に置いて使ってもよい。
