@@ -73,6 +73,12 @@ item の状態は次の 4 要素で決まる（Project が単一の真実）:
 > 同じだが、daemon は結果を反映したときの実作業系 AI Status を覚えておき（`handOffAiStatusFromIntents`）、
 > いまの AI Status と同じなら**受け渡し**、記録が無い（daemon の再起動など）か違えば **stalled** として
 > ログを分ける（`classifyInFlightRecovery`）。遷移の判定（`selectStalledInFlightItems`）は変えない。
+>
+> **stalled 復帰も `autopilot-after` と人間の停止を守る（#3500）**。この経路は tick の候補の選別を通らないので、
+> 再ディスパッチの前に `unresolvedAfterFor` で依存を確かめ、解けていなければ起動せずに ⏳ で待つ（出口は
+> 依存が閉じたあとの tick の stalled 復帰）。`POST /stop` で人間が止めた Issue は止めた印が付き、runner は
+> restart せず、dispatch が **Blocked + 🙋**（#14 と同じ人間ゲート）にする。印のあるあいだ（In Progress +
+> 実作業系 AI Status のあいだ・`pruneStopRequests`）は `selectStalledInFlightItems` が除く。
 
 ### EPIC の流れ（PR の base が `topic/...`）
 
@@ -179,8 +185,8 @@ Backlog の Issue（#5 の Kind=EPIC 以外）も、モニターの「AI に始�
 | 7 | Sprint Backlog / — / なし（leaf） | 実装キュー | **A: implement**（`autopilot-after:` 未完了依存があれば待ち） | In Progress + Self-Reviewing → #9 |
 | 8 | Sprint Backlog / — / **あり** | 人間が明示的に一時停止 | H: ラベル解除 | #7 |
 | 9 | In Progress / Self-Reviewing / なし | implement 完了直後 | **A: review**（自動） | Review + HITL（#12） |
-| 10 | In Progress / Implementing 等 / 任意（run あり） | worker 実行中 | run 完了（結果ファイル） | 結果の nextStatus へ（実作業系フェーズが nextStatus / nextAiStatus なしの hitl で終えたら **Blocked + HITL**（#14）。In Progress のままだと #11 の stalled 復帰が人間の返事を待たず起動し直すため・#1310） |
-| 11 | In Progress / 実作業系 AI Status / **任意**（run なし） | worker 消失（異常終了・daemon 再起動・Blocked マーキング失敗の残渣 #972） | **D: stalled 復帰**（毎 tick・worker 不在なら対応フェーズへ再 dispatch。🙋 HITL 残渣も含む・#995）。非 HITL でなお動かない深いケースは **D: stuck 検知**（run の上限 + 5 分。既定 65 分）| 対応フェーズへ再開（Implementing/Creating PR→implement, Self-Reviewing→review, Addressing Comments→address-review, Running DoD→verify, Understanding→understand）/ deeper fallback は Blocked + HITL（#14） |
+| 10 | In Progress / Implementing 等 / 任意（run あり） | worker 実行中 | run 完了（結果ファイル）/ H: `POST /stop`（人間が止める・#3500） | 結果の nextStatus へ（実作業系フェーズが nextStatus / nextAiStatus なしの hitl で終えたら **Blocked + HITL**（#14）。In Progress のままだと #11 の stalled 復帰が人間の返事を待たず起動し直すため・#1310）。`POST /stop` は restart せずに **Blocked + HITL**（#14・#3500） |
+| 11 | In Progress / 実作業系 AI Status / **任意**（run なし） | worker 消失（異常終了・daemon 再起動・Blocked マーキング失敗の残渣 #972） | **D: stalled 復帰**（毎 tick・worker 不在なら対応フェーズへ再 dispatch。🙋 HITL 残渣も含む・#995。`autopilot-after` が解けていなければ ⏳ で待ち、人間が `POST /stop` で止めた Issue は除く・#3500）。非 HITL でなお動かない深いケースは **D: stuck 検知**（run の上限 + 5 分。既定 65 分）| 対応フェーズへ再開（Implementing/Creating PR→implement, Self-Reviewing→review, Addressing Comments→address-review, Running DoD→verify, Understanding→understand）/ deeper fallback は Blocked + HITL（#14） |
 | 12 | Review・DoD / 任意 / **あり** | 人間レビュー / headful 検証待ち | H: merge → **D: merge-progression** / H: 解除 → **A: address-review**（コメント・レビュー送信だけでは動かない） | Close / #13 |
 | 13 | Review・DoD / 任意 / なし(解除済み) | 差し戻し済み | **A: address-review** | 未対応の Request changes で指定された分に対応後 Review + HITL（#12）/ 未対応の Request changes が無ければ何もせず #12 |
 | 14 | Blocked / 任意 / **あり** | run 失敗・stall・実作業系フェーズの判断待ち（hitl）の人間対処待ち | H: 解除 → **A: address-review（PR あり）/ triage（PR なし）** / H: Status 移動 / H: merge → **D: merge-progression**（#17） | 再開・再ルート / Close |

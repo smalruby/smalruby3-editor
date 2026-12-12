@@ -2089,6 +2089,32 @@ Addressing Comments / Running DoD）なのに worker が生存していない it
   Self-Reviewing）は、ふつうの受け渡しとして `#N: 受け渡し（AI Status=…）→ review を起動` とログに出し、
   `stalled in-flight worker` / `stalled recovery: N 件` には数えない（#2582）。daemon の再起動で記録が
   消えた item や、AI Status が記録と違う item は、これまでどおり stalled として復帰する。
+- **`autopilot-after` を守る（#3500）**: この経路は tick の候補の選別を通らないので、再ディスパッチの前に
+  同じ判定（`unresolvedAfterFor`）で依存を確かめる。解けていなければ起動せず、`#N: autopilot-after 待ち
+  (未完了: #M) → implement を再ディスパッチしない` とログに出し、⏳ waiting を付けてモニターに「先に済ませる
+  Issue」を出す。依存が済んだ tick で起動し、⏳ を外す。本文を一度も取れていない item も起動しない（#1309。⏳ も
+  付け外ししない）。並列の空きが無い tick も、⏳ の付いた item は依存を判定して ⏳ を保つ・外す（起動は空いた tick）。
+  例: Blocked・Implementing・🙋 の Issue から 🙋 を外して In Progress に動かしても、先行の Issue が開いて
+  いるあいだは implement が始まらない。
+- **人間が止めた Issue は起動し直さない（#3500）**: `POST /stop` で止めた Issue は「止めた印」が付き、
+  印のあるあいだ（In Progress + 実作業系 AI Status のあいだ・`pruneStopRequests`）はここで拾わない。
+
+##### worker を止める（`POST /stop`・#3500）
+
+`POST /stop?issue=N` は **止めるだけ**の操作。止めた Issue は、人間が再開するまで autopilot が起動しない。
+
+1. daemon が止めた印（`state.stopRequests`）を付け、worker のセッションを消す。割り込みの resolve-conflict の
+   worker には印を付けない（読む run が無いため。resolve-conflict を止める扱いは #3506）。
+2. runner は印を見て、「結果なしでプロセスが死んだ」とみなした restart（`launch (attempt 2)`）をせずに終える。
+   起動の前（restart を含む）にも印を確かめる。
+3. dispatch が `Blocked` + 🙋 にし、「人間が止めた」と Issue にコメントする（AI Status はそのまま）。
+4. 再開は 🙋 を外す（Blocked の出口: PR があれば address-review・無ければ triage）か、Status を動かす。
+   モニターの「投入」（`/inject`）でも始められる。着手した時点で印は消える。
+
+押したときに worker が結果ファイルを書き終えていたら、止めは効かずに結果を反映し、印は捨てる（残すと、
+次のフェーズへ受け渡した item を stalled の復帰が拾わず、🙋 も無いまま止まる・`stopRequestsAfterRun`）。
+Blocked にする書き込みが失敗して In Progress のまま残ったときは、印が残るので stalled の復帰も起動しない。
+印は daemon のメモリにだけあり、daemon を再起動すると消える（そのときは stalled の復帰の対象に戻る）。
 
 #### 監視（Web モニタ）
 
@@ -2170,7 +2196,7 @@ HTTP API（curl からも操作可能。POST は上の合言葉のヘッダを�
 | `POST /failures/dismiss` | body `{id}`。モニターの失敗の一覧から 1 件を消す（#2875）。無い id は `{dismissed:0}`（別のタブで片づけ済み） |
 | `POST /failures/clear` | モニターの失敗の一覧をすべて消す。`{dismissed: 消した件数}` |
 | `POST /scheduler` | body `{maxTotal, maxHeavy, ...}`（`null` で上書きを外す）。並列の上限を一時的に変える（再起動で消える）。`{overrides, limits}` を返す |
-| `POST /stop?issue=<n>` | その item の worker（herdr の workspace / tmux の session）を止めて force-stop |
+| `POST /stop?issue=<n>` | その item の worker（herdr の workspace / tmux の session）を止めて force-stop。止めた Issue は Blocked + 🙋 になり、人間が再開するまで起動し直さない（#3500・「worker を止める」） |
 | `POST /inject?issue=<n>&phase=<p>` | 並行上限を超えて 1 フェーズを割り込み投入 |
 | `POST /resolve-conflict?issue=<n>` | PR の base とのコンフリクトを AI に解消させる（モニタの 🔀 解消）。Status と 🙋 は変えない。並行上限の外。実行中なら 409、OPEN の PR が無ければ 409。EPIC の topic → develop の PR は、PR に直接 push せず develop を topic に取り込む PR を作って解く（取り込み中・取り込む PR の CI 待ちなら始め直さない） |
 | `POST /current-status` | 「🧭 現在地を作る」。現在地の artifact を作り直す worker を 1 つ起動する（202）。走っている間は 409 |

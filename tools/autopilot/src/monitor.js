@@ -2103,7 +2103,7 @@ function renderBoard(d) {
 }
 // ---- 実行履歴（横の欄） ----
 function renderHistory(d) {
-  const OUTCOME = { done: '✅ done', hitl: '🙋 hitl', error: '❌ error', failed: '💥 failed', 'invalid-result': '⚠️ invalid', exception: '💥 exception' };
+  const OUTCOME = { done: '✅ done', hitl: '🙋 hitl', error: '❌ error', failed: '💥 failed', 'invalid-result': '⚠️ invalid', exception: '💥 exception', stopped: '⏹ stopped' };
   const rows = (d.history || []).map((h) =>
     '<tr><td class="muted">' + new Date(h.endedAt).toLocaleString('ja-JP', { hour12: false }) + '</td>'
     + '<td>' + ilink(h.issue) + '</td>'
