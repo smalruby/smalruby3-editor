@@ -1531,6 +1531,19 @@ test('checkNilCoordinate: "map at" nil and the center of "objects within range" 
     t.end();
 });
 
+test('checkNilCoordinate: "map at ... from [map]" nil stops (TypeError) (#3645)', (t) => {
+    const mapFrom = checkNilCoordinate('mapFrom', { POSITION: null, MAP: 'm' });
+    t.match(mapFrom, /保存したマップ情報: 座標にnil/);
+    t.match(mapFrom, /TypeError/);
+    t.match(
+        checkNilCoordinate('mapFrom', { POSITION: '', MAP: 'm' }, new Set(['POSITION'])),
+        /リストの範囲の外の項目/,
+    );
+    t.equal(checkNilCoordinate('mapFrom', { POSITION: '2:5', MAP: 'm' }), null, 'a position');
+    t.equal(checkNilCoordinate('mapFrom', { POSITION: '', MAP: 'm' }), null, 'empty');
+    t.end();
+});
+
 test('checkNilCoordinate: the advice is for the mode the run was started from', (t) => {
     t.match(checkNilCoordinate('map', { POSITION: null }, NO_NILS, 'ruby'), /if koshien.other_player != nil/);
     t.match(checkNilCoordinate('map', { POSITION: null }, NO_NILS, 'japanese'), /不定 かを確かめて/);
@@ -1556,7 +1569,7 @@ test('checkNilCoordinate: an input left empty (the player or the goal) and posit
 test('checkNilCoordinate: the start of "shortest path" and the other blocks do not stop on nil', (t) => {
     // The real game does not stop on these (the start gives another route: #3632).
     t.equal(checkNilCoordinate('calcRoute', { SRC: null, DST: '3:4' }), null, 'the start');
-    ['moveTo', 'getMapArea', 'setItem', 'mapFrom', 'positionOf'].forEach((opcode) => {
+    ['moveTo', 'getMapArea', 'setItem', 'positionOf'].forEach((opcode) => {
         t.equal(checkNilCoordinate(opcode, { POSITION: null }), null, opcode);
     });
     t.end();
@@ -1679,6 +1692,22 @@ const mapAtNil = (b, parent) => {
     return 'map';
 };
 
+// (map at (other player's position) from [m])
+const mapFromNil = (b, parent) => {
+    b.createBlock(textShadow('shPos', '', 'mapFrom'));
+    b.createBlock({
+        id: 'mapFrom',
+        opcode: 'koshien_mapFrom',
+        inputs: { POSITION: { name: 'POSITION', block: otherPlayer(b, 'nilPos', 'mapFrom'), shadow: 'shPos' } },
+        fields: { MAP: { name: 'MAP', value: 'm' } },
+        next: null,
+        parent,
+        shadow: false,
+        topLevel: false,
+    });
+    return 'mapFrom';
+};
+
 const routeOf = (target) => target.lookupOrCreateList(ROUTE_ID, 'route').value;
 
 test('practice game: shortest path to a position not seen yet stops the AI (NoMethodError)', async (t) => {
@@ -1760,6 +1789,22 @@ test('practice game: map at a position not seen yet stops the AI (TypeError)', a
     const errors = journalOf(vm).filter((e) => e.kind === 'error');
     t.equal(errors.length, 1, 'one error in the journal');
     t.match(errors[0].text, /マップ情報: 座標にnil/);
+    t.match(errors[0].text, /TypeError/);
+    t.equal(vm.runtime.koshienMockState.game.turn, 1, 'the turn did not advance');
+    t.end();
+});
+
+test('practice game: map at a position not seen yet from a saved map stops the AI (TypeError) (#3645)', async (t) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, mapFromNil);
+    withMapVariable(target, '0a,00');
+
+    vm.runtime.greenFlag();
+    t.equal(await drainThreads(vm), 0, 'every thread stopped');
+
+    const errors = journalOf(vm).filter((e) => e.kind === 'error');
+    t.equal(errors.length, 1, 'one error in the journal');
+    t.match(errors[0].text, /保存したマップ情報: 座標にnil/);
     t.match(errors[0].text, /TypeError/);
     t.equal(vm.runtime.koshienMockState.game.turn, 1, 'the turn did not advance');
     t.end();

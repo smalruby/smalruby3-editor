@@ -1292,8 +1292,8 @@ class KoshienBlocks {
     /**
      * While the practice game runs, stop the AI when a coordinate the real
      * game stops on is nil (a position not seen yet, or an item past the end
-     * of a list): the end of "shortest path", "map at" and the center of
-     * "objects within range". See checkNilCoordinate.
+     * of a list): the end of "shortest path", "map at", "map at ... from [map]"
+     * and the center of "objects within range". See checkNilCoordinate.
      * @param {string} opcode - the koshien block.
      * @param {object} args - the block's arguments.
      * @returns {boolean} - true when the AI was stopped.
@@ -1900,6 +1900,7 @@ class KoshienBlocks {
      * @returns {number} - map information.
      */
     mapFrom(args, util) {
+        this._haltOnNilCoordinate('mapFrom', args);
         const mapString = this._readVariableByName(util, args.MAP);
         const value = this._client.mapFrom(args.POSITION, mapString);
         this._markMapItem(value, args, util);
