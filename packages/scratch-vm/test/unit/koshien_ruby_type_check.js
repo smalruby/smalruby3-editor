@@ -1785,3 +1785,71 @@ test('nil to moving, looking around and the items does not stop the AI; outside 
     t.notOk(vm.runtime.koshienMockState.halted, 'still playing');
     t.end();
 });
+
+// shortest path (end = item (INDEX) of [items]) into the list "route".
+const calcRouteToListItem = (index) => (b, id, parent) => {
+    b.createBlock(textShadow('shSrc', '', id));
+    b.createBlock(textShadow('shDst', '', id));
+    b.createBlock(numberShadow('shIdx', index, 'item'));
+    b.createBlock({
+        id: 'item',
+        opcode: 'data_itemoflist',
+        inputs: { INDEX: { name: 'INDEX', block: 'shIdx', shadow: 'shIdx' } },
+        fields: { LIST: { name: 'LIST', id: LIST_ID, value: 'items', variableType: 'list' } },
+        next: null,
+        parent: id,
+        shadow: false,
+        topLevel: false,
+    });
+    b.createBlock({
+        id,
+        opcode: 'koshien_calcRoute',
+        inputs: {
+            SRC: { name: 'SRC', block: 'shSrc', shadow: 'shSrc' },
+            DST: { name: 'DST', block: 'item', shadow: 'shDst' },
+        },
+        fields: {
+            EXCEPT_CELLS: { name: 'EXCEPT_CELLS', value: ' ' },
+            RESULT: { name: 'RESULT', value: 'route' },
+        },
+        next: 'turn',
+        parent,
+        shadow: false,
+        topLevel: false,
+    });
+};
+
+test('practice game: shortest path to an item past the end of a list stops the AI (NoMethodError)', async (t) => {
+    const vm = await makeVm();
+    const target = buildCommandTarget(vm, calcRouteToListItem('3'));
+    withList(target, ['3:4', '5:6']);
+
+    vm.runtime.greenFlag();
+    t.equal(await drainThreads(vm), 0, 'every thread stopped');
+
+    const errors = journalOf(vm).filter((e) => e.kind === 'error');
+    t.equal(errors.length, 1, 'one error in the journal');
+    t.match(errors[0].text, /最短経路: 終点の座標にリストの範囲の外の項目（Ruby では nil）は使えません/);
+    t.match(errors[0].text, /NoMethodError/);
+    t.same(routeOf(target), ['untouched'], 'the route was not calculated');
+    t.equal(vm.runtime.koshienMockState.game.turn, 1, 'the turn did not advance');
+    t.end();
+});
+
+test('practice game: shortest path to an item of a list is not stopped', async (t) => {
+    const vm = await makeVm();
+    const target = buildCommandTarget(vm, calcRouteToListItem('2'));
+    withList(target, ['3:4', '5:6']);
+
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+
+    t.same(
+        journalOf(vm).filter((e) => e.kind === 'error'),
+        [],
+        'no error',
+    );
+    t.notSame(routeOf(target), ['untouched'], 'the route was calculated');
+    t.equal(vm.runtime.koshienMockState.game.turn, 2, 'the turn went on');
+    t.end();
+});
