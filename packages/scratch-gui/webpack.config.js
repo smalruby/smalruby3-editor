@@ -397,11 +397,17 @@ const buildConfig = baseConfig.clone()
             // === Smalruby: Start of school pages ===
             // Publish the repository's school/ at smalruby.app/school/ (the pages for schools).
             // school/src/ holds the build script and is not published.
+            // The OAuth client ids of this build go into the setup page (school/src/client-ids.cjs).
             {
                 from: '**/*',
                 context: path.resolve(__dirname, '../../school'),
                 to: 'school',
-                globOptions: { ignore: ['**/README.md', 'src/**'] }
+                globOptions: { ignore: ['**/README.md', 'src/**'] },
+                transform: (content, absoluteFrom) => (
+                    absoluteFrom.endsWith('.html') ?
+                        require('../../school/src/client-ids.cjs').injectClientIds(content.toString(), process.env) :
+                        content
+                )
             }
             // === Smalruby: End of school pages ===
         ]
