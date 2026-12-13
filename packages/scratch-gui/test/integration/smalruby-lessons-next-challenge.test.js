@@ -97,15 +97,22 @@ describe('Lessons: "Next challenge" on the completed toast', () => {
         expect(await (await driver.findElement({ css: byTestId('lesson-completed-toast-title') })).getText()).toBe(
             'You did it!',
         );
-        // Lesson 1 has 4 challenges and only the first one is done
+        // Lesson 1 has 4 required challenges and only the first one is done. The dots also show
+        // the advanced "fix the bug" challenge (5th), which "N more" does not count
         expect(
             await (await driver.findElement({ css: byTestId('lesson-completed-toast-remaining') })).getText(),
         ).toBe('3 more in this lesson');
         const dots = await driver.executeScript(
             `return Array.from(document.querySelectorAll('[data-testid="lesson-completed-toast-dot"]'))
-                .map((d) => d.dataset.completed + '/' + d.dataset.current);`,
+                .map((d) => d.dataset.completed + '/' + d.dataset.current + '/' + d.dataset.advanced);`,
         );
-        expect(dots).toEqual(['true/true', 'false/false', 'false/false', 'false/false']);
+        expect(dots).toEqual([
+            'true/true/false',
+            'false/false/false',
+            'false/false/false',
+            'false/false/false',
+            'false/false/true',
+        ]);
         expect(await (await driver.findElement({ css: byTestId('lesson-completed-toast-close') })).getText()).toBe(
             'Keep looking',
         );
