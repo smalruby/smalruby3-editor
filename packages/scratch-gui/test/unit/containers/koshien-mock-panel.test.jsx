@@ -25,7 +25,7 @@ describe('KoshienMockPanel (container)', () => {
     beforeEach(() => jest.useFakeTimers());
     afterEach(() => jest.useRealTimers());
 
-    test('renders nothing (the floating panel is not opened)', () => {
+    test('renders nothing (there is no floating panel: the game is in the right column)', () => {
         const { container } = renderContainer({ vm: makeVm() });
         expect(container).toBeEmptyDOMElement();
     });

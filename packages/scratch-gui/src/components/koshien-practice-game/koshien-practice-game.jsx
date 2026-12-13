@@ -117,10 +117,10 @@ const useSize = (ref) => {
 /**
  * The practice game of the Smalruby Koshien in the right column (docs/design-system/code-tab.md
  * 「甲子園の練習ゲームの右の列」, #3640): from the top, the board (as wide as the column, 1:1), the turn and
- * the scores, and the journal, which takes the rest of the height and scrolls. What is drawn is the same as
- * the practice game panel (the sprites, the colors of both players, the veil on the cells not explored yet,
- * the all / mine switch, the rule errors in red). At the bottom, the link to the list of the differences
- * between the practice game and the real match (#3632).
+ * the scores, and the journal, which takes the rest of the height and scrolls. What is drawn is the board of
+ * components/koshien-mock-panel/ as the removed floating panel drew it (the sprites, the colors of both
+ * players, the veil on the cells not explored yet, the all / mine switch, the rule errors in red). At the
+ * bottom, the link to the list of the differences between the practice game and the real match (#3632).
  * @param {object} props - The props.
  * @param {?object} props.snapshot - The latest mock state of the VM (or null).
  * @returns {React.ReactElement} The practice game.

@@ -367,7 +367,7 @@ class MenuBar extends React.Component {
             'handleExtensionAdded',
             'handleClickKoshienEntryForm',
             'handleClickKoshienSettings',
-            'handleClickKoshienMockPanel',
+            'handleClickKoshienPracticeGame',
             'handleMeshV2MenuClick',
             'handleChooseStuduinoMode', // === Smalruby: studuino mode menu ===
             'handleOpenStuduinoPortSettings', // === Smalruby: studuino mode menu ===
@@ -614,9 +614,9 @@ class MenuBar extends React.Component {
         this.props.onRequestCloseKoshien();
         this.props.onOpenKoshienSettingsModal();
     }
-    handleClickKoshienMockPanel () {
+    handleClickKoshienPracticeGame () {
         this.props.onRequestCloseKoshien();
-        this.props.onOpenKoshienMockPanel();
+        this.props.onShowKoshienGame();
     }
     // === Smalruby: End of koshien menu ===
     // === Smalruby: Start of welcome tooltip ===
@@ -1604,7 +1604,7 @@ class MenuBar extends React.Component {
                                             hides the console, as the button next to `>_` does (#3640) */}
                                         {this.props.koshienGameAvailable ? (
                                             <MenuItem
-                                                onClick={this.handleClickKoshienMockPanel}
+                                                onClick={this.handleClickKoshienPracticeGame}
                                             >
                                                 <span data-testid="menu-bar-koshien-practice-game">
                                                     <FormattedMessage
@@ -2063,7 +2063,7 @@ MenuBar.propTypes = {
     // === Smalruby: Start of koshien menu ===
     onOpenKoshienTestModal: PropTypes.func,
     onOpenKoshienSettingsModal: PropTypes.func,
-    onOpenKoshienMockPanel: PropTypes.func,
+    onShowKoshienGame: PropTypes.func,
     koshienGameAvailable: PropTypes.bool,
     // === Smalruby: End of koshien menu ===
     onProjectTelemetryEvent: PropTypes.func,
@@ -2290,7 +2290,7 @@ const mapDispatchToProps = (dispatch, ownProps) => ({
     onClickSaveAsCopy: () => dispatch(saveProjectAsCopy()),
     // === Smalruby: Start of smalruby menu dispatch ===
     onExtensionLoaded: () => dispatch(incrementExtensionLoad()),
-    onOpenKoshienMockPanel: () => dispatch(showKoshienGame()),
+    onShowKoshienGame: () => dispatch(showKoshienGame()),
     onSetMeshV2Domain: domain => dispatch(setMeshV2Domain(domain)),
     onSetAiSaveStatus: status => dispatch(setAiSaveStatus(status)),
     onClearAiSaveStatus: () => dispatch(clearAiSaveStatus()),
