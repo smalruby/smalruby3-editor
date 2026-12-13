@@ -392,8 +392,18 @@ const buildConfig = baseConfig.clone()
                 context: path.resolve(__dirname, '../../assignments'),
                 to: 'assignments',
                 globOptions: { ignore: ['**/README.md', 'src/**'] }
-            }
+            },
             // === Smalruby: End of standard assignments ===
+            // === Smalruby: Start of school pages ===
+            // Publish the repository's school/ at smalruby.app/school/ (the pages for schools).
+            // school/src/ holds the build script and is not published.
+            {
+                from: '**/*',
+                context: path.resolve(__dirname, '../../school'),
+                to: 'school',
+                globOptions: { ignore: ['**/README.md', 'src/**'] }
+            }
+            // === Smalruby: End of school pages ===
         ]
     }));
 
