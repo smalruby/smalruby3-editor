@@ -30,6 +30,12 @@
  * any join, arithmetic, "<" ">" or "change by" with nil stops (but nil.to_s
  * is "").
  *
+ * A cell of the map holding an item is its letter ("a"), a String: it stops
+ * in a calculation or a comparison with a number. The caller passes the names
+ * of the inputs that got such a value straight from the map ("mapItems"), so
+ * the message can say that it is an item of the map. An item letter whose
+ * source is not known (through a variable) is told as a map value only maybe.
+ *
  * Each message ends with how to fix it in the mode the run was started from
  * (EditorMode: the blocks, the Ruby tab or the Japanese tab). The blocks are
  * the main way to make the AI, so a message without a mode is for the blocks.
@@ -67,7 +73,7 @@ const ADVICE = {
         japanese: '数は 文字列( ) で文字にしてからつないでください（例: "x:" + 文字列(x)）',
     },
     arithmetic: {
-        blocks: '「＋」「−」「×」「÷」のブロックには、数だけを入れてください（文字の入った変数やマップの値のアイテムの文字は使えません）',
+        blocks: '「＋」「−」「×」「÷」のブロックには、数だけを入れてください（文字の入った変数は使えません）',
         ruby: '計算には数を使ってください（数に見える文字を数にするには .to_i）',
         japanese: '計算には数を使ってください（数に見える文字を数にするには 整数( )）',
     },
@@ -82,6 +88,12 @@ const ADVICE = {
         ruby: '.length で項目の数を確かめてから、項目を取り出してください（例: @list[i] は i < @list.length のときだけ使う）',
         japanese:
             '要素数( ) で項目の数を確かめてから、項目を取り出してください（例: リスト[i] は i < 要素数(リスト) のときだけ使う）',
+    },
+    mapItem: {
+        blocks: 'アイテムかどうかを「（ ）＝（ ）」のブロックで先に確かめ（例: （座標 (2:5) のマップ情報）＝（a））、アイテムでないときだけ数として使ってください',
+        ruby: 'アイテムかどうかを == で先に確かめ、アイテムでないときだけ数として使ってください（例: if koshien.map("2:5") == "a"）',
+        japanese:
+            'アイテムかどうかを == で先に確かめ、アイテムでないときだけ数として使ってください（例: もし マップ情報("2:5") == "a" ならば）',
     },
     nil: {
         blocks: 'まだ見ていない座標には値がありません。相手や妨害キャラクターを見つけたあとで使ってください',
@@ -213,6 +225,66 @@ const isNilListItem = (index, length) => {
 };
 
 /**
+ * The letters of the items in a cell of the map: a-e (points) and A-D (minus
+ * points, D also a bomb).
+ * @type {RegExp}
+ */
+const ITEM_LETTER = /^[a-eA-D]$/;
+
+/**
+ * Tell whether a value is the letter of an item, as a cell of the map gives it.
+ * @param {*} value - the value.
+ * @returns {boolean} - true for "a" to "e" and "A" to "D".
+ */
+const isItemLetter = (value) => typeof value === 'string' && ITEM_LETTER.test(value);
+
+/**
+ * What a message says about a map value that is an item, by whether it is
+ * sure to come from the map.
+ * @type {{sure: string, maybe: string}}
+ */
+const MAP_ITEM_NOTE = {
+    sure: 'マップの値がアイテムのときは、数として使えません',
+    maybe: 'マップの値なら、アイテムのときは数として使えません',
+};
+
+/**
+ * Describe the two sides of a calculation or a comparison that stops, and
+ * tell how sure it is that the text in it is an item of the map.
+ * @param {Array<{key: string, value: *, kind: string}>} sides - the left and
+ *   the right side, with the names of their inputs and their RubyKind.
+ * @param {Set<string>} mapItems - the inputs holding an item straight from the map.
+ * @returns {{pair: string, mapItem: ?string}} - e.g. pair: 文字（"x:"）と数（3）;
+ *   mapItem: 'sure' / 'maybe', or null when no side is an item letter.
+ */
+const describePair = (sides, mapItems) => {
+    let mapItem = null;
+    const words = sides.map(({ key, value, kind }) => {
+        if (kind !== RubyKind.STRING || !isItemLetter(value)) {
+            return describe(value, kind);
+        }
+        if (mapItems.has(key)) {
+            mapItem = 'sure';
+            return `マップの値のアイテム（${show(value, kind)}）`;
+        }
+        mapItem = mapItem || 'maybe';
+        return describe(value, kind);
+    });
+    return { pair: `${words[0]}と${words[1]}`, mapItem };
+};
+
+/**
+ * The advice for a calculation or a comparison that stops: for an item of the
+ * map, how to tell an item first; otherwise the advice of its kind.
+ * @param {?string} mapItem - 'sure' / 'maybe' / null (see describePair).
+ * @param {string} key - the key of ADVICE otherwise.
+ * @param {string} mode - the mode the run was started from.
+ * @returns {string} - the advice.
+ */
+const adviceForPair = (mapItem, key, mode) =>
+    mapItem ? `${MAP_ITEM_NOTE[mapItem]}。${adviceFor('mapItem', mode)}` : adviceFor(key, mode);
+
+/**
  * Describe nil for a message.
  * @type {string}
  */
@@ -336,9 +408,10 @@ const ARITHMETIC = {
  * @param {*} args.NUM2 - the right value.
  * @param {Set<string>} [nils] - the inputs holding an item past the end of a list.
  * @param {string} [mode] - the mode the run was started from (EditorMode).
+ * @param {Set<string>} [mapItems] - the inputs holding an item straight from the map.
  * @returns {?string} - the message when Ruby stops here, or null.
  */
-const checkArithmetic = (op, args, nils = NO_NILS, mode = EditorMode.BLOCKS) => {
+const checkArithmetic = (op, args, nils = NO_NILS, mode = EditorMode.BLOCKS, mapItems = NO_NILS) => {
     const left = args.NUM1;
     const right = args.NUM2;
     const lk = rubyKindOf(left, 'number');
@@ -372,7 +445,6 @@ const checkArithmetic = (op, args, nils = NO_NILS, mode = EditorMode.BLOCKS) => 
         return null;
     }
     const { mark, verb } = ARITHMETIC[op];
-    const pair = `${describe(left, lk)}と${describe(right, rk)}`;
     let error = null;
     if (lk === RubyKind.STRING) {
         if (op === '-' || op === '/') {
@@ -389,7 +461,18 @@ const checkArithmetic = (op, args, nils = NO_NILS, mode = EditorMode.BLOCKS) => 
     if (!error) {
         return null;
     }
-    return `${mark}: ${pair}は${verb}（本番の Ruby では ${error} で止まります）。${adviceFor('arithmetic', mode)}`;
+    const { pair, mapItem } = describePair(
+        [
+            { key: 'NUM1', value: left, kind: lk },
+            { key: 'NUM2', value: right, kind: rk },
+        ],
+        mapItems,
+    );
+    return `${mark}: ${pair}は${verb}（本番の Ruby では ${error} で止まります）。${adviceForPair(
+        mapItem,
+        'arithmetic',
+        mode,
+    )}`;
 };
 
 /**
@@ -414,9 +497,10 @@ const COMPARISON = {
  * @param {*} args.OPERAND2 - the right value.
  * @param {Set<string>} [nils] - the inputs holding an item past the end of a list.
  * @param {string} [mode] - the mode the run was started from (EditorMode).
+ * @param {Set<string>} [mapItems] - the inputs holding an item straight from the map.
  * @returns {?string} - the message when Ruby stops here, or null.
  */
-const checkCompare = (op, args, nils = NO_NILS, mode = EditorMode.BLOCKS) => {
+const checkCompare = (op, args, nils = NO_NILS, mode = EditorMode.BLOCKS, mapItems = NO_NILS) => {
     const mark = COMPARISON[op];
     if (nils.has('OPERAND1') || nils.has('OPERAND2')) {
         const error = nils.has('OPERAND1') ? 'NoMethodError' : 'ArgumentError';
@@ -440,9 +524,16 @@ const checkCompare = (op, args, nils = NO_NILS, mode = EditorMode.BLOCKS) => {
     if (!mixed) {
         return null;
     }
+    const { pair, mapItem } = describePair(
+        [
+            { key: 'OPERAND1', value: left, kind: lk },
+            { key: 'OPERAND2', value: right, kind: rk },
+        ],
+        mapItems,
+    );
     return (
-        `${mark}: ${describe(left, lk)}と${describe(right, rk)}は比べられません` +
-        `（本番の Ruby では ArgumentError で止まります）。${adviceFor('compare', mode)}`
+        `${mark}: ${pair}は比べられません` +
+        `（本番の Ruby では ArgumentError で止まります）。${adviceForPair(mapItem, 'compare', mode)}`
     );
 };
 
@@ -497,24 +588,31 @@ const variableValueOf = (args, util) => {
 /**
  * The Scratch blocks checked while the practice game runs, with their checks.
  * Each check takes the block's arguments, the names of the inputs holding an
- * item past the end of a list, the mode the run was started from and the
- * block utility. A command (`command: true`) does not run when it stops, as
- * the real game stops before it.
+ * item past the end of a list, the mode the run was started from, the
+ * names of the inputs holding an item straight from the map and the block
+ * utility. A command (`command: true`) does not run when it stops, as the real
+ * game stops before it.
  * @type {Array<{opcode: string, command: (boolean|undefined),
- *   check: function(object, Set<string>, string, object): ?string}>}
+ *   check: function(object, Set<string>, string, Set<string>, object): ?string}>}
  */
 const CHECKED_OPERATORS = [
-    { opcode: 'operator_join', check: checkJoin },
-    { opcode: 'operator_add', check: (args, nils, mode) => checkArithmetic('+', args, nils, mode) },
-    { opcode: 'operator_subtract', check: (args, nils, mode) => checkArithmetic('-', args, nils, mode) },
-    { opcode: 'operator_multiply', check: (args, nils, mode) => checkArithmetic('*', args, nils, mode) },
-    { opcode: 'operator_divide', check: (args, nils, mode) => checkArithmetic('/', args, nils, mode) },
-    { opcode: 'operator_lt', check: (args, nils, mode) => checkCompare('<', args, nils, mode) },
-    { opcode: 'operator_gt', check: (args, nils, mode) => checkCompare('>', args, nils, mode) },
+    { opcode: 'operator_join', check: (args, nils, mode) => checkJoin(args, nils, mode) },
+    { opcode: 'operator_add', check: (args, nils, mode, items) => checkArithmetic('+', args, nils, mode, items) },
+    {
+        opcode: 'operator_subtract',
+        check: (args, nils, mode, items) => checkArithmetic('-', args, nils, mode, items),
+    },
+    {
+        opcode: 'operator_multiply',
+        check: (args, nils, mode, items) => checkArithmetic('*', args, nils, mode, items),
+    },
+    { opcode: 'operator_divide', check: (args, nils, mode, items) => checkArithmetic('/', args, nils, mode, items) },
+    { opcode: 'operator_lt', check: (args, nils, mode, items) => checkCompare('<', args, nils, mode, items) },
+    { opcode: 'operator_gt', check: (args, nils, mode, items) => checkCompare('>', args, nils, mode, items) },
     {
         opcode: 'data_changevariableby',
         command: true,
-        check: (args, nils, mode, util) => checkChangeVariable(variableValueOf(args, util), args, nils, mode),
+        check: (args, nils, mode, items, util) => checkChangeVariable(variableValueOf(args, util), args, nils, mode),
     },
 ];
 
@@ -528,6 +626,7 @@ module.exports = {
     checkCompare,
     checkChangeVariable,
     isNilListItem,
+    isItemLetter,
     CHECKED_OPERATORS,
     NO_NILS,
 };
