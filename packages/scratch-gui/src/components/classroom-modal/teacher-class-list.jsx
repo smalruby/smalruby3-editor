@@ -21,6 +21,7 @@ import {
     missingAiConfirmation,
 } from '../../lib/classroom-genai-settings.js';
 import { useHideStore, useKeptState } from '../../lib/kept-state.js';
+import { LoadingStatus, LoadingWhole } from '../loading/loading.jsx';
 import ClassAiSettings from './class-ai-settings.jsx';
 import ClassAiStudentPreview from './class-ai-student-preview.jsx';
 import ClassroomButton from './classroom-button.jsx';
@@ -77,6 +78,16 @@ const fieldMessages = defineMessages({
         defaultMessage: 'e.g. 40',
         description: 'Example shown in the empty class student count field',
         id: 'gui.classroom.classForm.countPlaceholder',
+    },
+});
+
+// 「読み込み中…」: 見出しの横（操作の待ち）と、クラスがまだ届いていないときの全体の形（#3572）。
+const loadingMessages = defineMessages({
+    list: {
+        defaultMessage: 'Loading…',
+        description:
+            'Shown next to the create button while the class list is busy, and under the ring while the class list has not arrived yet',
+        id: 'gui.classroom.classList.loading',
     },
 });
 
@@ -641,9 +652,11 @@ CreateClassDialog.propTypes = {
 
 const TeacherClassList = ({
     classrooms,
+    classroomsLoaded = true,
     error,
     errorTitle,
     groups,
+    groupsLoaded = true,
     isLoading,
     onCreateClassWithAssignment,
     onOpenUngrouped,
@@ -781,6 +794,7 @@ const TeacherClassList = ({
         <ClassCard
             key={group.groupId}
             assignmentCount={countFor(group.groupId)}
+            assignmentsLoading={!classroomsLoaded}
             group={group}
             groups={groups}
             isLoading={isLoading}
@@ -812,17 +826,13 @@ const TeacherClassList = ({
                         id="gui.classroom.classList.title"
                     />
                 </h2>
-                {isLoading ? (
+                {isLoading && groupsLoaded ? (
                     <span
                         className={styles.classListLoading}
                         data-testid="classroom-class-list-loading"
                         role="status"
                     >
-                        <FormattedMessage
-                            defaultMessage="Loading…"
-                            description="Shown next to the create button while the class list is busy"
-                            id="gui.classroom.classList.loading"
-                        />
+                        <FormattedMessage {...loadingMessages.list} />
                     </span>
                 ) : null}
                 <span className={styles.classListHeadingSpacer} />
@@ -905,7 +915,7 @@ const TeacherClassList = ({
                             {archivedGroups.map(renderCard)}
                         </ul>
                     </div>
-                ) : (
+                ) : groupsLoaded ? (
                     <React.Fragment>
                         {activeGroups.length === 0 ? (
                             <p className={styles.classListEmpty} data-testid="classroom-class-list-empty">
@@ -951,7 +961,22 @@ const TeacherClassList = ({
                                 {activeGroups.map(renderCard)}
                             </ul>
                         ) : null}
+                        {activeGroups.length > 0 && !classroomsLoaded ? (
+                            <LoadingStatus testId="classroom-class-list-assignments-loading">
+                                <FormattedMessage
+                                    defaultMessage="Loading assignments…"
+                                    description="Said to screen readers while the class cards wait for their assignments (#3572)"
+                                    id="gui.classroom.classList.loadingAssignments"
+                                />
+                            </LoadingStatus>
+                        ) : null}
                     </React.Fragment>
+                ) : (
+                    // クラスがまだ 1 つも届いていない: 「まだクラスがありません」と出さずに全体の形（#3572）。
+                    <LoadingWhole
+                        label={<FormattedMessage {...loadingMessages.list} />}
+                        testId="classroom-class-list-loading-whole"
+                    />
                 )}
             </div>
             {showCreateForm ? (
@@ -979,9 +1004,13 @@ const TeacherClassList = ({
 
 TeacherClassList.propTypes = {
     classrooms: PropTypes.arrayOf(PropTypes.object).isRequired,
+    /** The assignment list has arrived (#3572). Until then the cards show the loading shape, not 0. */
+    classroomsLoaded: PropTypes.bool,
     error: PropTypes.string,
     errorTitle: PropTypes.string,
     groups: PropTypes.arrayOf(PropTypes.object).isRequired,
+    /** The class list has arrived (#3572). Until then the whole loading shape, not 「まだクラスがありません」. */
+    groupsLoaded: PropTypes.bool,
     isLoading: PropTypes.bool,
     onCreateClassWithAssignment: PropTypes.func.isRequired,
     onOpenUngrouped: PropTypes.func.isRequired,
