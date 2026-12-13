@@ -119,7 +119,7 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 #### コンポーネント
 
 - `packages/scratch-gui/src/components/koshien-mock-panel/` — 練習ゲームパネル（canvas 盤面 + ステータス + ログ、公式スプライト画像を同梱）
-- `packages/scratch-gui/src/containers/koshien-mock-panel.jsx` — パネルの VM 連携（`KOSHIEN_MOCK_STATE` / `EXTENSION_ADDED` イベント購読、自動オープン、旗の前の Ruby → ブロック変換）
+- `packages/scratch-gui/src/containers/koshien-mock-panel.jsx` — パネルの VM 連携（`KOSHIEN_MOCK_STATE` / `EXTENSION_ADDED` イベント購読、自動オープン、旗の前の Ruby → ブロック変換、いまのタブから編集のモードを返す `runtime.getKoshienEditorMode`）
 - `packages/scratch-gui/src/components/koshien-settings-modal/` — 練習設定モーダル
 - `packages/scratch-gui/src/components/koshien-test-modal/koshien-test-modal.jsx` — テスト用モーダル
 - `packages/scratch-gui/src/lib/ruby-script-preview.js` — コード生成。`generatePreviewCode`（編集中スプライトのプレビュー用）と `generateProjectCode`（プロジェクト全体。「AIを試す」「AIを保存」が共有）
@@ -209,6 +209,20 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 | 「(まだ見ていない座標) と (何か) をつなぐ」 | `koshien.enemy + " です"` | `NoMethodError` |
 | (数) ＋ − × ÷ (まだ見ていない座標) | `1 + koshien.other_player_x` | `TypeError` |
 | (まだ見ていない座標) ＋ − × ÷ (何か) | `koshien.enemy_x - 1` | `NoMethodError` |
+
+エラーの行は「どの命令で・何が・本番の Ruby の何のエラーで止まるか」のあとに、**実行を始めたときのモード**（ブロック・Ruby・日本語モード）での直し方を出す。値は、文字を引用符付き（`"x:"`）、数を引用符なし（`1`）で出す（数の欄の `"1"` は Ruby では数なので、`1` と出す）。
+
+| 止まった書き方 | ブロック | Ruby | 日本語モード |
+|---|---|---|---|
+| 文字と数をつなぐ | 「（ ）と（ ）」で文字と数をつなぐと本番で止まるので、数はつながずにそのまま使う | `.to_s` で文字にしてからつなぐ | `文字列( )` で文字にしてからつなぐ |
+| 計算に文字を使う | 「＋」「−」「×」「÷」には数だけを入れる | 計算には数を使う（`.to_i`） | 計算には数を使う（`整数( )`） |
+| 文字と数を比べる | 数は数と、文字は文字と比べる（文字と同じかは「＝」） | 同じ（`.to_i`・`==`） | 同じ（`整数( )`・`==`） |
+| リストの範囲の外の項目 | 「（リスト）の長さ」で項目の数を確かめる | `.length` で確かめる | `要素数( )` で確かめる |
+| まだ見ていない座標 | 見つけたあとで使う | `nil` かを確かめる | `不定` かを確かめる |
+
+- ブロックでは、「（x:）と（（x 座標）と（ ））」のように入れ子にしても、Ruby では `"x:" + (koshien.player_x + "")` になって本番で止まる。ブロックだけでは数を文字にできないので、ブロックの案内は「つながずに使う」にしている。
+- モードは、GUI の練習パネル（`containers/koshien-mock-panel.jsx`）が `runtime.getKoshienEditorMode` で返す（コード・Ruby・日本語のタブ。コスチューム・音のタブはその前のコードのモード）。拡張機能は緑の旗（`PROJECT_START`）のときのモードを覚え、実行中にタブを変えても同じ案内を出す。緑の旗を使わずにブロックを押したときは、そのときのモードを使う。GUI が無いとき（モードが分からないとき）はブロックの案内を出す。
+- 本番の Ruby のエラーの名前（`TypeError` など）は、どのモードでも添える。
 
 型は、Ruby の生成が出す型にそろえる。**本番で止まらない書き方は止めない**:
 

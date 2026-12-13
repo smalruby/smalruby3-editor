@@ -7,7 +7,7 @@ const mapUtils = require('./map-utils');
 const { MockGame, ACT_LIMIT } = require('./mock-game');
 const { findMockMap } = require('./mock-maps');
 const { playRivalTurn } = require('./mock-rival');
-const { CHECKED_OPERATORS, NO_NILS, isNilListItem } = require('./ruby-type-check');
+const { CHECKED_OPERATORS, NO_NILS, editorModeOf, isNilListItem } = require('./ruby-type-check');
 
 /**
  * Icon svg to be displayed at the left edge of each extension block, encoded as a data URI.
@@ -1026,7 +1026,7 @@ class KoshienBlocks {
             const original = current._koshienOriginal || current;
             const checked = (args, util) => {
                 if (this._client.isPracticeRunning()) {
-                    const message = check(args, this._rubyNils.get(args) || NO_NILS);
+                    const message = check(args, this._rubyNils.get(args) || NO_NILS, this._runMode());
                     if (message) {
                         this._haltOnRubyError(message);
                     }
@@ -1214,6 +1214,26 @@ class KoshienBlocks {
     }
 
     /**
+     * The mode (blocks, Ruby or Japanese) the GUI is editing in now, from
+     * runtime.getKoshienEditorMode (set by the GUI). The blocks without it.
+     * @returns {string} - one of EditorMode.
+     */
+    _currentEditorMode() {
+        const getMode = this.runtime && this.runtime.getKoshienEditorMode;
+        return editorModeOf(typeof getMode === 'function' ? getMode() : null);
+    }
+
+    /**
+     * The mode the run was started from: the error messages tell how to fix
+     * it in that mode, even after the student moved to another tab. A block
+     * clicked without the green flag uses the mode of now.
+     * @returns {string} - one of EditorMode.
+     */
+    _runMode() {
+        return this._startedMode || this._currentEditorMode();
+    }
+
+    /**
      * Journal the error and stop every script, as the real game stops the AI.
      * @param {string} message - what went wrong and where.
      */
@@ -1229,6 +1249,7 @@ class KoshienBlocks {
      * Stop: start over cleanly, unless the AI was just stopped by an error.
      */
     _handleProjectStop() {
+        this._startedMode = null;
         if (this._client && typeof this._client.isHalted === 'function' && this._client.isHalted()) {
             return;
         }
@@ -1244,6 +1265,7 @@ class KoshienBlocks {
      * the client already connected, report false and retire their thread.
      */
     _handleProjectStart() {
+        this._startedMode = this._currentEditorMode();
         this._resetMockWorld();
         if (this.runtime && typeof this.runtime.startHats === 'function') {
             const threads = this.runtime.startHats(`${EXTENSION_ID}_connectGame`) || [];
