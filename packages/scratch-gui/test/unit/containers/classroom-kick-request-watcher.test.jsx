@@ -126,6 +126,17 @@ describe('ClassroomKickRequestWatcher (#1198)', () => {
             expect(loadPendingKickRequest().answer).toBeUndefined();
         });
 
+        test('does not open the modal when the saved request is gone meanwhile', async () => {
+            saveSwitchRequest();
+            mockGetSwitchKickRequest.mockResolvedValue({ seatFree: false, requestActive: false });
+            const store = renderWatcher({ classroom: joined });
+            clearPendingKickRequest();
+            await tick();
+            expect(mockGetSwitchKickRequest).toHaveBeenCalled();
+            expect(opened(store)).toBe(0);
+            expect(loadPendingKickRequest()).toBeNull();
+        });
+
         test('does not watch without a session', async () => {
             saveSwitchRequest();
             const store = renderWatcher({ classroom: { sessionToken: null } });

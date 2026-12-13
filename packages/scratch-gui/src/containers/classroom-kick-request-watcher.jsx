@@ -47,9 +47,11 @@ const ClassroomKickRequestWatcher = () => {
 
     const handleSwitchResult = useCallback(
         (outcome) => {
-            if (pending) answerPendingKickRequest(pending.requestId, outcome);
+            const kept = !!pending && answerPendingKickRequest(pending.requestId, outcome);
             setPending(null);
-            dispatch(openClassroomModal());
+            // The request saved here expired (1h) or was cleared in another tab: the reopened modal
+            // would have nothing to show, so do not open it.
+            if (kept) dispatch(openClassroomModal());
         },
         [dispatch, pending],
     );

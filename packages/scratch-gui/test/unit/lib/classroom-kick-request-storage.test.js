@@ -114,7 +114,7 @@ describe('the answer seen while the classroom modal is closed (#3580)', () => {
             savePendingKickRequest: save,
         } = require('../../../src/lib/classroom-kick-request-storage.js');
         save({ requestId: 'r1', toClassroomId: 'c2', toName: 'めいろ', seatNumber: 3 });
-        answer('r1', 'approved');
+        expect(answer('r1', 'approved')).toBe(true);
         expect(load()).toMatchObject({ requestId: 'r1', toClassroomId: 'c2', answer: 'approved' });
         answer('r1', 'rejected');
         expect(load().answer).toBe('rejected');
@@ -127,8 +127,8 @@ describe('the answer seen while the classroom modal is closed (#3580)', () => {
             savePendingKickRequest: save,
         } = require('../../../src/lib/classroom-kick-request-storage.js');
         save({ requestId: 'r1', toClassroomId: 'c2', seatNumber: 3 });
-        answer('r2', 'approved');
-        answer('r1', 'waiting');
+        expect(answer('r2', 'approved')).toBe(false);
+        expect(answer('r1', 'waiting')).toBe(false);
         expect(load().answer).toBeUndefined();
     });
 });

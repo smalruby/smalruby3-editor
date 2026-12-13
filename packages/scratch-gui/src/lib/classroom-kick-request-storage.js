@@ -81,12 +81,14 @@ const savePendingKickRequest = (request) => {
  * answered: a request cleared or replaced meanwhile is left alone.
  * @param {string} requestId - the request that was answered
  * @param {string} answer - `approved` or `rejected`
+ * @returns {boolean} whether the answer was kept (false: no such request is saved any more).
  */
 const answerPendingKickRequest = (requestId, answer) => {
-    if (!KICK_REQUEST_ANSWERS.includes(answer)) return;
+    if (!KICK_REQUEST_ANSWERS.includes(answer)) return false;
     const pending = loadPendingKickRequest();
-    if (!pending || pending.requestId !== requestId) return;
+    if (!pending || pending.requestId !== requestId) return false;
     savePendingKickRequest({ ...pending, answer });
+    return true;
 };
 
 const clearPendingKickRequest = () => {

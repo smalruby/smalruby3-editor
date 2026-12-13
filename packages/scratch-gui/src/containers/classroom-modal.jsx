@@ -672,8 +672,9 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     }, [classroomState.sessionToken]);
 
     // The teacher's answer to the request to move (EPIC #2704, #3580). Approved: move, but ask
-    // first when the work changed since (the same confirmation as before moving, so the open
-    // work is never closed without asking). Rejected: stay, and show the 1-line notice on the
+    // first when the work has unsaved changes (the same confirmation as before moving, so the open
+    // work is never closed without asking; asked again even if it was asked before the request,
+    // since the student may have gone on working while waiting). Rejected: stay, and show the 1-line notice on the
     // list (the notice lives there).
     const applySwitchKickAnswerRef = useRef(null);
     applySwitchKickAnswerRef.current = (pending, outcome) => {
@@ -716,12 +717,6 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         classroomId: classroomState.classroomId,
         onResult: handleSwitchKickResult,
     });
-
-    // The answer seen by the watcher while the modal was closed: act on it once the modal opens.
-    useEffect(() => {
-        if (!switchKickPending || !switchKickPending.answer || !classroomState.sessionToken) return;
-        applySwitchKickAnswerRef.current(switchKickPending, switchKickPending.answer);
-    }, [switchKickPending, classroomState.sessionToken]);
 
     // --- Confirm join ---
 
@@ -974,6 +969,15 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             refreshStudentStatus();
         }
     }, [phase]); // Only on phase change
+
+    // The answer seen by the watcher while the modal was closed (#3580): act on it once the modal
+    // opens, after the status check of the welcome back screen. That check reads the submissions to
+    // continue from with the current session; moving in the middle of it could let the old
+    // assignment's answer land on the start screen of the assignment moved to.
+    useEffect(() => {
+        if (!switchKickPending || !switchKickPending.answer || !classroomState.sessionToken || statusChecking) return;
+        applySwitchKickAnswerRef.current(switchKickPending, switchKickPending.answer);
+    }, [switchKickPending, classroomState.sessionToken, statusChecking]);
 
     // 「課題を提出する」 on the lesson screens (#1599): go straight to the submit
     // confirmation once the status view (the joined student's start) is up.

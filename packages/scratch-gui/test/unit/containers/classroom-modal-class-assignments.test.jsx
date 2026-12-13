@@ -280,6 +280,28 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
             expect(mockHandleJoined).toHaveBeenCalledWith('tok2', 'a2', false, { overwriteConfirmed: false });
         });
 
+        test('approved: waits for the status check of the welcome back screen before moving', async () => {
+            let answerVerify;
+            mockApi.verifySession.mockImplementation(
+                () =>
+                    new Promise((resolve) => {
+                        answerVerify = resolve;
+                    }),
+            );
+            mockApi.switchClassroom.mockResolvedValue(moved);
+            saveAnswered('approved');
+            renderModal();
+            await settle();
+            expect(mockApi.verifySession).toHaveBeenCalledWith('tok1');
+            expect(mockApi.switchClassroom).not.toHaveBeenCalled();
+            await act(async () => {
+                answerVerify({ valid: true, todayAssignmentId: null });
+            });
+            await settle();
+            expect(mockApi.switchClassroom).toHaveBeenCalledWith('tok1', 'a1', 'a2');
+            expect(mockProps.phase).toBe('student-joined');
+        });
+
         test('approved with changed work: asks the same as before moving, without closing the work', async () => {
             saveAnswered('approved');
             renderModal({ projectChanged: true });
