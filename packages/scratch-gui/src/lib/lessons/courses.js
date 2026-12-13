@@ -7278,9 +7278,10 @@ const h2PrintInIf = (value) => ({
 });
 // 冒頭の説明文（日本語モードの「添字が 1 から始まる問題」。Ruby にすると添字を 1 ずらす）
 const H2_NOTE = '# すべての配列の添字は 1 から始まる。\n';
-// 5 人の小テストの点数（10 点満点）。合計 30・平均 6・最大 9・最小 4（2 番目と 4 番目の 2 人）
-const H2_TENSU = '@_array_Tensu_ = [7, 4, 9, 4, 6]\n';
-const H2_TENSU_JA = 'Tensu = [7, 4, 9, 4, 6]\n';
+// 5 人の小テストの点数（10 点満点）。合計 30・平均 6・最大 9・最小 4（2 番目と 5 番目の 2 人）。後ろの人の添字（5）を
+// 最小の値（4）とちがう数にして、添字ではなく値を表示したときに 1-4 ができたにならないようにする
+const H2_TENSU = '@_array_Tensu_ = [7, 4, 9, 6, 4]\n';
+const H2_TENSU_JA = 'Tensu = [7, 4, 9, 6, 4]\n';
 const H2_SUM_LOOP = (body) => `@goukei = 0\n@i = 1\nwhile @i <= @_array_Tensu_.length\n  ${body}\n  @i += 1\nend\n`;
 const H2_SUM_LOOP_JA = (body) =>
     `goukei = 0\ni を 1 から 要素数(Tensu) まで 1 ずつ増やしながら繰り返す:\n    ${body}\n`;
@@ -7379,7 +7380,7 @@ const info1H2Lesson1 = defineLesson({
             quiz: challengeQuiz('info1-h2-l1-min', 0),
             code: h2Extreme('saisho', '<'),
         },
-        // 1-4 最小の値の添字（発展）: 同じ最小の 4 点が 2 人。前の人の番号 2 を表示するプログラムを、後ろの人の番号 4 を
+        // 1-4 最小の値の添字（発展）: 同じ最小の 4 点が 2 人。前の人の番号 2 を表示するプログラムを、後ろの人の番号 5 を
         // 表示するように書きかえた（`<` を `<=` に）
         {
             id: 'info1-h2-l1-min-index',
@@ -7393,7 +7394,7 @@ const info1H2Lesson1 = defineLesson({
                 H2_RUN,
             ]),
             debug: debugTips('info1-h2-l1-min-index', 2),
-            goal: [h2PrintInIf(4)],
+            goal: [h2PrintInIf(5)],
             quiz: challengeQuiz('info1-h2-l1-min-index', 1),
             code: h2MinIndex('<='),
         },

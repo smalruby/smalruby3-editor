@@ -22,7 +22,7 @@ export const ja = {
     [`${SUM}task`]:
         '配列 Tensu には、5 人の小テストの点数が入っているよ。\n(05) の行を書きかえて、点数を 1 つずつ goukei に足し、合計を表示しよう',
     [`${SUM}step1`]:
-        '(01) の説明文で、添字は 1 から始まる。Tensu[1] が 1 人目の 7 点、Tensu[5] が 5 人目の 6 点だよ。いまは (05) の行で 1 つずつ表示している。',
+        '(01) の説明文で、添字は 1 から始まる。Tensu[1] が 1 人目の 7 点、Tensu[5] が 5 人目の 4 点だよ。いまは (05) の行で 1 つずつ表示している。',
     [`${SUM}step2`]:
         '(05) の行を goukei = goukei + Tensu[i] に書きかえよう。くり返すたびに、i 番目の点数が goukei に足されるよ。',
     [`${SUM}step3`]: '▶ を押して動かそう。合計の 30 が表示されたらできた。',
@@ -69,11 +69,11 @@ export const ja = {
 
     [`${IDX}name`]: '最小の値の添字',
     [`${IDX}task`]:
-        'いちばん低い 4 点は 2 人目と 4 人目の 2 人。いまのプログラムは、前の人の番号（添字）2 を表示するよ。\n後ろの人の番号 4 を表示するように書きかえよう',
+        'いちばん低い 4 点は 2 人目と 5 人目の 2 人。いまのプログラムは、前の人の番号（添字）2 を表示するよ。\n後ろの人の番号 5 を表示するように書きかえよう',
     [`${IDX}step1`]:
-        'saisho には、値ではなく添字（何人目か）を入れている。(05) の < は「より小さい」ので、同じ 4 点の 4 人目では入れかわらないよ。',
+        'saisho には、値ではなく添字（何人目か）を入れている。(05) の < は「より小さい」ので、同じ 4 点の 5 人目では入れかわらないよ。',
     [`${IDX}step2`]: '(05) の < を <= にすると、同じ値のときも入れかわって、後ろの人の添字になるよ。',
-    [`${IDX}step3`]: '▶ を押して動かそう。4 が表示されたらできた。',
+    [`${IDX}step3`]: '▶ を押して動かそう。5 が表示されたらできた。',
     [`${IDX}debug1`]: '(05) の記号が <= になっているか見よう（= を < の右に書く）。',
     [`${IDX}debug2`]: '(06) が saisho = i になっているか見よう。Tensu[i] を入れると、添字ではなく値になる。',
     [`${IDX}quiz.question`]:
@@ -112,7 +112,7 @@ export const jaHira = {
     [`${SUM}task`]:
         'はいれつ Tensu には、5 にんの しょうテストの てんすうが はいっているよ。\n(05) の ぎょうを かきかえて、てんすうを 1 つずつ goukei に たし、ごうけいを ひょうじしよう',
     [`${SUM}step1`]:
-        '(01) の せつめいぶんで、そえじは 1 から はじまる。Tensu[1] が 1 にんめの 7 てん、Tensu[5] が 5 にんめの 6 てんだよ。いまは (05) の ぎょうで 1 つずつ ひょうじしている。',
+        '(01) の せつめいぶんで、そえじは 1 から はじまる。Tensu[1] が 1 にんめの 7 てん、Tensu[5] が 5 にんめの 4 てんだよ。いまは (05) の ぎょうで 1 つずつ ひょうじしている。',
     [`${SUM}step2`]:
         '(05) の ぎょうを goukei = goukei + Tensu[i] に かきかえよう。くりかえす たびに、i ばんめの てんすうが goukei に たされるよ。',
     [`${SUM}step3`]: '▶ を おして うごかそう。ごうけいの 30 が ひょうじされたら できた。',
@@ -161,12 +161,12 @@ export const jaHira = {
 
     [`${IDX}name`]: 'さいしょうの あたいの そえじ',
     [`${IDX}task`]:
-        'いちばん ひくい 4 てんは 2 にんめと 4 にんめの 2 にん。いまの プログラムは、まえの ひとの ばんごう（そえじ）2 を ひょうじするよ。\nうしろの ひとの ばんごう 4 を ひょうじするように かきかえよう',
+        'いちばん ひくい 4 てんは 2 にんめと 5 にんめの 2 にん。いまの プログラムは、まえの ひとの ばんごう（そえじ）2 を ひょうじするよ。\nうしろの ひとの ばんごう 5 を ひょうじするように かきかえよう',
     [`${IDX}step1`]:
-        'saisho には、あたいでは なく そえじ（なんにんめか）を いれている。(05) の < は「より ちいさい」なので、おなじ 4 てんの 4 にんめでは いれかわらないよ。',
+        'saisho には、あたいでは なく そえじ（なんにんめか）を いれている。(05) の < は「より ちいさい」なので、おなじ 4 てんの 5 にんめでは いれかわらないよ。',
     [`${IDX}step2`]:
         '(05) の < を <= に すると、おなじ あたいの ときも いれかわって、うしろの ひとの そえじに なるよ。',
-    [`${IDX}step3`]: '▶ を おして うごかそう。4 が ひょうじされたら できた。',
+    [`${IDX}step3`]: '▶ を おして うごかそう。5 が ひょうじされたら できた。',
     [`${IDX}debug1`]: '(05) の きごうが <= に なっているか みよう（= を < の みぎに かく）。',
     [`${IDX}debug2`]:
         '(06) が saisho = i に なっているか みよう。Tensu[i] を いれると、そえじでは なく あたいに なる。',
@@ -207,7 +207,7 @@ export const en = {
     [`${SUM}task`]:
         'The array Tensu holds the quiz scores of 5 students.\nRewrite line (05) to add each score to goukei, and show the sum',
     [`${SUM}step1`]:
-        'The note in line (01) says indexes start at 1. Tensu[1] is the 1st student (7 points) and Tensu[5] is the 5th (6 points). Now line (05) shows them one by one.',
+        'The note in line (01) says indexes start at 1. Tensu[1] is the 1st student (7 points) and Tensu[5] is the 5th (4 points). Now line (05) shows them one by one.',
     [`${SUM}step2`]:
         'Rewrite line (05) as goukei = goukei + Tensu[i]. Each time the loop runs, the i-th score is added to goukei.',
     [`${SUM}step3`]: 'Press ▶ to run it. When it shows the sum, 30, you have done it.',
@@ -255,12 +255,12 @@ export const en = {
 
     [`${IDX}name`]: 'The Index of the Minimum',
     [`${IDX}task`]:
-        'Two students, the 2nd and the 4th, have the lowest score, 4. This program shows the index of the earlier one, 2.\nRewrite it to show the index of the later one, 4',
+        'Two students, the 2nd and the 5th, have the lowest score, 4. This program shows the index of the earlier one, 2.\nRewrite it to show the index of the later one, 5',
     [`${IDX}step1`]:
-        'saisho holds the index (which student), not the value. < in line (05) means "smaller than", so the 4th student, who has the same 4 points, does not replace it.',
+        'saisho holds the index (which student), not the value. < in line (05) means "smaller than", so the 5th student, who has the same 4 points, does not replace it.',
     [`${IDX}step2`]:
         'Change < in line (05) to <=. Then it also replaces on the same value, and ends with the index of the later student.',
-    [`${IDX}step3`]: 'Press ▶ to run it. When it shows 4, you have done it.',
+    [`${IDX}step3`]: 'Press ▶ to run it. When it shows 5, you have done it.',
     [`${IDX}debug1`]: 'Check that the sign in line (05) is <= (write = to the right of <).',
     [`${IDX}debug2`]: 'Check that line (06) is saisho = i. With Tensu[i], it holds the value, not the index.',
     [`${IDX}quiz.question`]:

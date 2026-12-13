@@ -105,7 +105,7 @@ describe('情報Ⅰ H2 "配列で合計・平均・最大・最小" (#3681)', ()
                 });
         });
         expect(rubyToDncl(challenge('info1-h2-l1-sum').code).dncl).toBe(
-            `${NOTE}\nTensu = [7, 4, 9, 4, 6]\ngoukei = 0\n` +
+            `${NOTE}\nTensu = [7, 4, 9, 6, 4]\ngoukei = 0\n` +
                 'i を 1 から 要素数(Tensu) まで 1 ずつ増やしながら繰り返す:\n    goukei = goukei + Tensu[i]\n表示する(goukei)\n',
         );
         expect(rubyToDncl(challenge('info1-h2-l1-previous').code).dncl).toContain(
@@ -141,7 +141,7 @@ describe('情報Ⅰ H2 "配列で合計・平均・最大・最小" (#3681)', ()
 describe('H2 goals', () => {
     test('1-1 sum: printed the sum 30 (not the scores one by one)', () => {
         expect(evaluate('info1-h2-l1-sum', [print(30)])).toBe(true);
-        expect(evaluate('info1-h2-l1-sum', [print(7), print(4), print(9), print(4), print(6), print(0)])).toBe(false);
+        expect(evaluate('info1-h2-l1-sum', [print(7), print(4), print(9), print(6), print(4), print(0)])).toBe(false);
     });
 
     test('1-2 average: printed the average 6 (not the sum)', () => {
@@ -156,9 +156,11 @@ describe('H2 goals', () => {
         expect(evaluate('info1-h2-l1-min', [print(4)])).toBe(false);
     });
 
-    test('1-4 min index: printed the later index 4 (not the earlier 2)', () => {
-        expect(evaluate('info1-h2-l1-min-index', [['control_if'], print(4)])).toBe(true);
+    test('1-4 min index: printed the later index 5 (not the earlier 2, nor the minimum value 4)', () => {
+        expect(evaluate('info1-h2-l1-min-index', [['control_if'], print(5)])).toBe(true);
         expect(evaluate('info1-h2-l1-min-index', [['control_if'], print(2)])).toBe(false);
+        // 添字ではなく値を表示した（saisho = Tensu[i] や 表示する(Tensu[saisho])）ときは、できたにならない
+        expect(evaluate('info1-h2-l1-min-index', [['control_if'], print(4)])).toBe(false);
     });
 
     test('1-5 previous: printed the count 3 with もし (not the changes)', () => {
@@ -222,7 +224,12 @@ const run = async (vm, ruby) => {
     RuntimeChecks.of(vm.runtime).setEnabled(true);
     vm.start();
     vm.greenFlag();
-    await sleep(500);
+    // スクリプトが終わるまで待つ（決まった時間だけ待つと、混んだ CI では短すぎることがある・#3677 と同じ）
+    const deadline = Date.now() + 15000;
+    while (vm.runtime.threads.length > 0 && Date.now() < deadline) {
+        await sleep(20);
+    }
+    expect(vm.runtime.threads).toEqual([]);
     RuntimeChecks.of(vm.runtime).setEnabled(false);
     return { sprite, violations };
 };
@@ -245,7 +252,7 @@ describe('the answers give the values the goals wait for, in the real VM (#3681)
         ['info1-h2-l1-sum', 'goukei', 30, 0],
         ['info1-h2-l1-average', 'heikin', 6, null],
         ['info1-h2-l1-min', 'saisho', 4, null],
-        ['info1-h2-l1-min-index', 'saisho', 4, 2],
+        ['info1-h2-l1-min-index', 'saisho', 5, 2],
         ['info1-h2-l1-previous', 'kaisu', 3, null],
     ])(
         '%s: %s is %d',
@@ -263,6 +270,17 @@ describe('the answers give the values the goals wait for, in the real VM (#3681)
         },
         20000,
     );
+
+    test('1-4: holding the value (saisho = Tensu[i]) instead of the index does not give the index 5', async () => {
+        const wrong = challenge('info1-h2-l1-min-index').setup.code.replace(
+            '@saisho = @i\n',
+            '@saisho = @_array_Tensu_[@i - 1]\n',
+        );
+        expect(wrong).not.toBe(challenge('info1-h2-l1-min-index').setup.code);
+        const { sprite, violations } = await run(vm, wrong);
+        expect(valueOf(sprite, 'saisho')).toBe(4);
+        expect(violations).toEqual([]);
+    }, 20000);
 
     test('the maximum of the starting program of 1-3 is 9', async () => {
         const { sprite, violations } = await run(vm, challenge('info1-h2-l1-min').setup.code);
