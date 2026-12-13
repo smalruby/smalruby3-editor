@@ -30,7 +30,8 @@ export const HINT_TARGETS = Object.freeze({
     // ルビータブのエディタとツールバー（Ruby のコース。行・▶・命令一覧のスイッチは `focus` で指す）
     RUBY_EDITOR: 'ruby-editor',
     RUBY_TOOLBAR: 'ruby-toolbar',
-    // 「生成AI に相談」（containers/genai-concierge.jsx）。開いたパネルを先に探し、閉じているときは「AI に相談」の顔を指す。
+    // 「生成AI に相談」（containers/genai-concierge.jsx）。開いたパネルを先に探し、閉じているときは顔と「AI に相談」の
+    // 吹き出しの行（genai-face-row）を指す。
     // 顔は生成AI を使うクラスの生徒にだけ出るので、出ていなければ指す場所が無い（画面の真ん中に出す・#3703）
     GENAI: 'genai',
     KEYBOARD: 'keyboard',
