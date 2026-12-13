@@ -7563,6 +7563,8 @@ const H1_DOUBLING =
     'console.puts(@kaisu.to_s + " " + @x.to_s)\n';
 // ヒントの 3 ページ（文言はチャレンジごと）: トレースは 表を書く → 予想する → 動かして照らし合わせる、
 // 直すは 動かして予想とちがうところを見る → 表で行を見つける → 直して動かす
+// カードの色は、できあがりのプログラムでいちばん多いブロックの種類（card-color.test.js）。日本語のプログラムは代入と
+// 計算が多いので、変数か演算になる（「もし」は比べる演算と変数が同じ数なので、main の演算で決める）
 const h1Steps = (id) =>
     withTitles(id, [{ target: HINT_TARGETS.RUBY_EDITOR }, { target: HINT_TARGETS.RUBY_EDITOR }, H1_RUN]);
 const info1H1Lesson1 = defineLesson({
@@ -7596,7 +7598,7 @@ const info1H1Lesson1 = defineLesson({
         // 1-3 もし（トレース → 書きかえる）: 75 点で通る枝を表で追い、点数を 60 より小さくして C になることを予想して確かめる
         {
             id: 'h1-l1-branch',
-            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL },
+            card: { category: CATEGORIES.OPERATORS, main: CATEGORIES.OPERATORS },
             task: challengeMessage('h1-l1-branch', 'task'),
             setup: { code: H1_BRANCH },
             steps: h1Steps('h1-l1-branch'),
@@ -7609,7 +7611,7 @@ const info1H1Lesson1 = defineLesson({
         {
             id: 'h1-l1-branch-order',
             advanced: true,
-            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL },
+            card: { category: CATEGORIES.OPERATORS, main: CATEGORIES.OPERATORS },
             task: challengeMessage('h1-l1-branch-order', 'task'),
             setup: { code: H1_BRANCH_ORDER_BUG },
             steps: h1Steps('h1-l1-branch-order'),
@@ -7627,7 +7629,7 @@ const info1H1Lesson2 = defineLesson({
         // 2-1 数える繰り返し（トレース）: 1 から 5 までの合計を、i と goukei の表で 1 回ずつ追う
         {
             id: 'h1-l2-sum-trace',
-            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL },
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.CONTROL },
             task: challengeMessage('h1-l2-sum-trace', 'task'),
             setup: { code: H1_SUM },
             steps: h1Steps('h1-l2-sum-trace'),
@@ -7639,7 +7641,7 @@ const info1H1Lesson2 = defineLesson({
         // 2-2 初期化の場所（直す）: goukei = 0 をくり返しの中に書くと、くり返すたびに 0 にもどる
         {
             id: 'h1-l2-init-fix',
-            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.VARIABLES },
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.VARIABLES },
             task: challengeMessage('h1-l2-init-fix', 'task'),
             setup: { code: H1_SUM_INIT_BUG },
             steps: h1Steps('h1-l2-init-fix'),
@@ -7652,7 +7654,7 @@ const info1H1Lesson2 = defineLesson({
         // i の初期化と増分を自分で置く
         {
             id: 'h1-l2-while-rewrite',
-            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL },
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.CONTROL },
             task: challengeMessage('h1-l2-while-rewrite', 'task'),
             setup: { code: H1_SUM },
             steps: withTitles('h1-l2-while-rewrite', [
@@ -7670,7 +7672,7 @@ const info1H1Lesson2 = defineLesson({
         {
             id: 'h1-l2-doubling',
             advanced: true,
-            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.VARIABLES },
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.VARIABLES },
             task: challengeMessage('h1-l2-doubling', 'task'),
             steps: withTitles('h1-l2-doubling', [
                 { target: HINT_TARGETS.RUBY_EDITOR },
