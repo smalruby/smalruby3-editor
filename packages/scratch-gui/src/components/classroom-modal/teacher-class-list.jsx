@@ -81,6 +81,16 @@ const fieldMessages = defineMessages({
     },
 });
 
+// 「読み込み中…」: 見出しの横（操作の待ち）と、クラスがまだ届いていないときの全体の形（#3572）。
+const loadingMessages = defineMessages({
+    list: {
+        defaultMessage: 'Loading…',
+        description:
+            'Shown next to the create button while the class list is busy, and under the ring while the class list has not arrived yet',
+        id: 'gui.classroom.classList.loading',
+    },
+});
+
 /**
  * The class's basic fields: name, section, school year and student count.
  * @param {object} props - component props
@@ -817,11 +827,7 @@ const TeacherClassList = ({
                         data-testid="classroom-class-list-loading"
                         role="status"
                     >
-                        <FormattedMessage
-                            defaultMessage="Loading…"
-                            description="Shown next to the create button while the class list is busy"
-                            id="gui.classroom.classList.loading"
-                        />
+                        <FormattedMessage {...loadingMessages.list} />
                     </span>
                 ) : null}
                 <span className={styles.classListHeadingSpacer} />
@@ -963,13 +969,7 @@ const TeacherClassList = ({
                 ) : (
                     // クラスがまだ 1 つも届いていない: 「まだクラスがありません」と出さずに全体の形（#3572）。
                     <LoadingWhole
-                        label={
-                            <FormattedMessage
-                                defaultMessage="Loading…"
-                                description="Shown next to the create button while the class list is busy"
-                                id="gui.classroom.classList.loading"
-                            />
-                        }
+                        label={<FormattedMessage {...loadingMessages.list} />}
                         testId="classroom-class-list-loading-whole"
                     />
                 )}
