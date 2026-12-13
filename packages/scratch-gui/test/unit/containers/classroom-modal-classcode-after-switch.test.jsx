@@ -171,6 +171,9 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
         expect(mockLeaveClassroom).toHaveBeenCalledWith('tok-b', 'c-b');
         expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
         expect(mockProps.phase).toBe('student-join');
+        // 参加の画面に lookup の失敗を出す（黙って参加の画面に戻さない）。
+        expect(mockProps.error).toBeTruthy();
+        expect(mockProps.errorTitle).toBeTruthy();
         expect(mockVerifySession).not.toHaveBeenCalled();
     });
 });
