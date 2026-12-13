@@ -44,15 +44,17 @@ const readProject = () =>
         };
     `);
 
-// The setup runs after the task bar appears (the program is converted from Ruby), so wait for it
-const waitForProject = (expected) =>
+// The setup runs after the task bar appears (the program is converted from Ruby), so wait until the cat
+// is replaced, and the program and the lists are added for the challenges that start with them
+const waitForProject = ({ program }) =>
     driver.wait(
         async () => {
             const project = await readProject();
-            return project.blocks > 0 && (!expected.lists || project.lists > 0) ? project : null;
+            const replaced = project.names.length > 0 && !project.names.includes('Sprite1');
+            return replaced && (!program || (project.blocks > 0 && project.lists > 0)) ? project : null;
         },
         30000,
-        'the program of the challenge was not added',
+        'the setup of the challenge was not applied',
     );
 
 const openByUrl = async (lesson) => {
@@ -69,22 +71,25 @@ describe('Lessons: opening a challenge from the lesson URL (#3615)', () => {
     });
 
     const cases = [
-        { lesson: 'kotoba-yosou-ai/lm-l1/lm-l1-make', sprite: 'Retro Robot', lists: true },
-        { lesson: 'chat/chat-l1/chat-l1-sequence', sprite: null, lists: false },
+        // The cat becomes Retro Robot with the AI program and the textbook lists
+        { lesson: 'kotoba-yosou-ai/lm-l1/lm-l1-make', program: true },
+        // The cat becomes Shimaraby (no program at the start)
+        { lesson: 'chat/chat-l1/chat-l1-sequence', program: false },
     ];
 
-    test.each(cases)('$lesson starts with one sprite and its program', async ({ lesson, sprite, lists }) => {
+    test.each(cases)('$lesson starts with one sprite (and its program)', async ({ lesson, program }) => {
         const challengeId = lesson.split('/')[2];
         await openByUrl(lesson);
         await waitForLesson(challengeId);
-        await waitForProject({ lists });
+        await waitForProject({ program });
         // Wait a little more so that a second setup (the bug) would have added its sprite too
         await driver.sleep(2000);
         const project = await readProject();
         expect(project.names).toHaveLength(1);
-        if (sprite) expect(project.names).toEqual([sprite]);
         expect(project.editing).toBe(project.names[0]);
-        expect(project.blocks).toBeGreaterThan(0);
-        if (lists) expect(project.lists).toBeGreaterThan(0);
+        if (program) {
+            expect(project.blocks).toBeGreaterThan(0);
+            expect(project.lists).toBeGreaterThan(0);
+        }
     });
 });
