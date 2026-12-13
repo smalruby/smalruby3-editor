@@ -6188,8 +6188,10 @@ $seat-tile-min: 36px;
     white-space: nowrap;
 }
 
-/* ［授業］の一覧の下の凡例（R5）。 */
+/* ［授業］の一覧の下の凡例（R5）。一覧の枠（.board-list）の外に置き、枠がスクロールしても
+   縮まずに見えたままにする（R6・#3582）。 */
 .board-legend {
+    flex: 0 0 auto;
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem 1.25rem;

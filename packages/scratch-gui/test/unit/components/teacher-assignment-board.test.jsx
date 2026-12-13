@@ -1257,6 +1257,18 @@ describe("TeacherAssignmentBoard — today's assignment and［いまの様子］
         expect(byTestId('classroom-board-legend').textContent).toContain('📌');
     });
 
+    test('the legend sits below the scrolling list frame so it stays visible (#3582)', () => {
+        const many = Array.from({ length: 7 }, (_, i) =>
+            classroom({ classroomId: `c${i}`, assignmentName: `課題${i}`, sortDate: `2026-12-0${i + 1}` }),
+        );
+        renderBoard({ classrooms: many, onUpdateGroup: jest.fn() });
+        const list = byTestId('classroom-board-list');
+        const legend = byTestId('classroom-board-legend');
+        expect(legend).not.toBeNull();
+        expect(list.contains(legend)).toBe(false);
+        expect(list.nextElementSibling).toBe(legend);
+    });
+
     test("📌 on today's assignment unsets it", async () => {
         const onUpdateGroup = jest.fn().mockResolvedValue(true);
         renderBoard({

@@ -2335,70 +2335,142 @@ const TeacherAssignmentBoard = ({
                 />
             ) : (
                 // R6: only this list frame scrolls (its length follows the number of
-                // assignments); the tabs and［＋ 作成 ▾］stay visible above it.
-                <div className={styles.boardList} data-testid="classroom-board-list">
-                    {/* No assignment yet (#3430): a class with only topics has empty topic sections,
+                // assignments); the tabs and［＋ 作成 ▾］stay visible above it, and the
+                // legend stays visible below it, outside the frame (#3582).
+                <>
+                    <div className={styles.boardList} data-testid="classroom-board-list">
+                        {/* No assignment yet (#3430): a class with only topics has empty topic sections,
                         and is still empty. */}
-                    {classrooms.length === 0 ? (
-                        <div className={styles.boardEmptyBox}>
-                            <p className={styles.boardEmpty} data-testid="classroom-board-empty">
-                                <FormattedMessage
-                                    defaultMessage={
-                                        'No assignments yet. Choose "+ Create" → "Assignment" to add one.'
-                                    }
-                                    description="Empty state of the assignment board"
-                                    id="gui.classroom.board.empty"
-                                />
-                            </p>
-                            {onCreateFromStandard ? (
-                                <EmptyStandardHint
-                                    isLoading={isLoading}
-                                    testId="classroom-board-empty-standard"
-                                    onOpen={handleOpenStandard}
-                                />
-                            ) : null}
-                        </div>
-                    ) : null}
-                    {sections.map((section) => (
-                        <div
-                            key={section.topic || '__none__'}
-                            className={styles.boardSection}
-                            data-testid={`classroom-board-section-${section.topic || 'none'}`}
-                        >
-                            <TopicHeading
-                                isLoading={isLoading}
-                                standard={isStandardTopicSection(section)}
-                                topic={section.topic}
-                                onRemove={handleRemoveTopic}
-                                onRename={handleRenameTopic}
-                            />
-                            <ul className={styles.boardRows}>
-                                {section.classrooms.map((classroom) => (
-                                    <AssignmentRow
-                                        key={classroom.classroomId}
-                                        classroom={classroom}
-                                        downloadingId={downloadingId}
-                                        downloadProgress={downloadProgress}
-                                        isLoading={isLoading}
-                                        isOpen={openId === classroom.classroomId}
-                                        isToday={pinnedId === classroom.classroomId}
-                                        nowCount={nowCounts[classroom.classroomId] || 0}
-                                        summary={summaries[classroom.classroomId]}
-                                        topics={topics}
-                                        onDownloadAssignment={handleDownloadAssignment}
-                                        onSelectClassroom={onSelectClassroom}
-                                        onShare={shared ? shared.handleOpenShareFor : null}
-                                        onToggle={handleToggleRow}
-                                        onTogglePin={onUpdateGroup ? handleTogglePin : null}
-                                        onUpdateAssignmentMeta={onUpdateAssignmentMeta}
-                                        standardNumber={standardMarks[classroom.classroomId]}
+                        {classrooms.length === 0 ? (
+                            <div className={styles.boardEmptyBox}>
+                                <p className={styles.boardEmpty} data-testid="classroom-board-empty">
+                                    <FormattedMessage
+                                        defaultMessage={
+                                            'No assignments yet. Choose "+ Create" → "Assignment" to add one.'
+                                        }
+                                        description="Empty state of the assignment board"
+                                        id="gui.classroom.board.empty"
                                     />
-                                ))}
-                            </ul>
-                        </div>
-                    ))}
+                                </p>
+                                {onCreateFromStandard ? (
+                                    <EmptyStandardHint
+                                        isLoading={isLoading}
+                                        testId="classroom-board-empty-standard"
+                                        onOpen={handleOpenStandard}
+                                    />
+                                ) : null}
+                            </div>
+                        ) : null}
+                        {sections.map((section) => (
+                            <div
+                                key={section.topic || '__none__'}
+                                className={styles.boardSection}
+                                data-testid={`classroom-board-section-${section.topic || 'none'}`}
+                            >
+                                <TopicHeading
+                                    isLoading={isLoading}
+                                    standard={isStandardTopicSection(section)}
+                                    topic={section.topic}
+                                    onRemove={handleRemoveTopic}
+                                    onRename={handleRenameTopic}
+                                />
+                                <ul className={styles.boardRows}>
+                                    {section.classrooms.map((classroom) => (
+                                        <AssignmentRow
+                                            key={classroom.classroomId}
+                                            classroom={classroom}
+                                            downloadingId={downloadingId}
+                                            downloadProgress={downloadProgress}
+                                            isLoading={isLoading}
+                                            isOpen={openId === classroom.classroomId}
+                                            isToday={pinnedId === classroom.classroomId}
+                                            nowCount={nowCounts[classroom.classroomId] || 0}
+                                            summary={summaries[classroom.classroomId]}
+                                            topics={topics}
+                                            onDownloadAssignment={handleDownloadAssignment}
+                                            onSelectClassroom={onSelectClassroom}
+                                            onShare={shared ? shared.handleOpenShareFor : null}
+                                            onToggle={handleToggleRow}
+                                            onTogglePin={onUpdateGroup ? handleTogglePin : null}
+                                            onUpdateAssignmentMeta={onUpdateAssignmentMeta}
+                                            standardNumber={standardMarks[classroom.classroomId]}
+                                        />
+                                    ))}
+                                </ul>
+                            </div>
+                        ))}
+                        {archivedRows.length > 0 ? (
+                            <div className={styles.boardSection} data-testid="classroom-board-archived-section">
+                                <button
+                                    className={styles.archivedToggle}
+                                    data-testid="classroom-board-archived-toggle"
+                                    type="button"
+                                    onClick={handleToggleArchived}
+                                >
+                                    {showArchived ? '▼ ' : '▶ '}
+                                    {intl.formatMessage(
+                                        {
+                                            defaultMessage: 'Archived assignments ({count})',
+                                            description: 'Toggle of the archived assignments section on the board',
+                                            id: 'gui.classroom.board.archivedToggle',
+                                        },
+                                        { count: archivedRows.length },
+                                    )}
+                                </button>
+                                {showArchived ? (
+                                    <ul className={styles.boardRows} data-testid="classroom-board-archived-list">
+                                        {archivedRows.map((classroom) => (
+                                            <li
+                                                key={classroom.classroomId}
+                                                className={styles.boardRow}
+                                                data-testid={`classroom-board-archived-row-${classroom.classroomId}`}
+                                            >
+                                                <span className={styles.boardRowMain}>
+                                                    <span className={styles.boardRowName}>
+                                                        {classroom.assignmentName || classroom.className}
+                                                    </span>
+                                                    <span className={styles.boardRowCode}>
+                                                        {classroom.expiresAt
+                                                            ? intl.formatMessage(
+                                                                  {
+                                                                      defaultMessage: 'Kept until {date}',
+                                                                      description:
+                                                                          'Retention deadline shown on an archived assignment row',
+                                                                      id: 'gui.classroom.board.archivedExpires',
+                                                                  },
+                                                                  {
+                                                                      date: new Date(
+                                                                          classroom.expiresAt,
+                                                                      ).toLocaleDateString(),
+                                                                  },
+                                                              )
+                                                            : null}
+                                                    </span>
+                                                </span>
+                                                <button
+                                                    className={styles.reuseRowCopy}
+                                                    data-classroom-id={classroom.classroomId}
+                                                    data-testid={`classroom-board-restore-${classroom.classroomId}`}
+                                                    disabled={isLoading}
+                                                    type="button"
+                                                    onClick={handleRestore}
+                                                >
+                                                    <FormattedMessage
+                                                        defaultMessage="Restore"
+                                                        description="Button that restores an archived assignment"
+                                                        id="gui.classroom.board.restore"
+                                                    />
+                                                </button>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                ) : null}
+                            </div>
+                        ) : null}
+                    </div>
                     {sections.length > 0 && (onUpdateGroup || onLoadGroupPresence) ? (
-                        // R5: 📌 と「いま N 人」の意味を一覧の下に書く（#2989）。
+                        // R5: 📌 と「いま N 人」の意味を一覧の下に書く（#2989）。枠の外に置き、
+                        // 一覧がスクロールしても見えたままにする（#3582）。
                         <p className={styles.boardLegend} data-testid="classroom-board-legend">
                             {onUpdateGroup ? (
                                 <span>
@@ -2412,75 +2484,7 @@ const TeacherAssignmentBoard = ({
                             ) : null}
                         </p>
                     ) : null}
-                    {archivedRows.length > 0 ? (
-                        <div className={styles.boardSection} data-testid="classroom-board-archived-section">
-                            <button
-                                className={styles.archivedToggle}
-                                data-testid="classroom-board-archived-toggle"
-                                type="button"
-                                onClick={handleToggleArchived}
-                            >
-                                {showArchived ? '▼ ' : '▶ '}
-                                {intl.formatMessage(
-                                    {
-                                        defaultMessage: 'Archived assignments ({count})',
-                                        description: 'Toggle of the archived assignments section on the board',
-                                        id: 'gui.classroom.board.archivedToggle',
-                                    },
-                                    { count: archivedRows.length },
-                                )}
-                            </button>
-                            {showArchived ? (
-                                <ul className={styles.boardRows} data-testid="classroom-board-archived-list">
-                                    {archivedRows.map((classroom) => (
-                                        <li
-                                            key={classroom.classroomId}
-                                            className={styles.boardRow}
-                                            data-testid={`classroom-board-archived-row-${classroom.classroomId}`}
-                                        >
-                                            <span className={styles.boardRowMain}>
-                                                <span className={styles.boardRowName}>
-                                                    {classroom.assignmentName || classroom.className}
-                                                </span>
-                                                <span className={styles.boardRowCode}>
-                                                    {classroom.expiresAt
-                                                        ? intl.formatMessage(
-                                                              {
-                                                                  defaultMessage: 'Kept until {date}',
-                                                                  description:
-                                                                      'Retention deadline shown on an archived assignment row',
-                                                                  id: 'gui.classroom.board.archivedExpires',
-                                                              },
-                                                              {
-                                                                  date: new Date(
-                                                                      classroom.expiresAt,
-                                                                  ).toLocaleDateString(),
-                                                              },
-                                                          )
-                                                        : null}
-                                                </span>
-                                            </span>
-                                            <button
-                                                className={styles.reuseRowCopy}
-                                                data-classroom-id={classroom.classroomId}
-                                                data-testid={`classroom-board-restore-${classroom.classroomId}`}
-                                                disabled={isLoading}
-                                                type="button"
-                                                onClick={handleRestore}
-                                            >
-                                                <FormattedMessage
-                                                    defaultMessage="Restore"
-                                                    description="Button that restores an archived assignment"
-                                                    id="gui.classroom.board.restore"
-                                                />
-                                            </button>
-                                        </li>
-                                    ))}
-                                </ul>
-                            ) : null}
-                        </div>
-                    ) : null}
-                </div>
+                </>
             )}
         </TeacherScreen>
     );

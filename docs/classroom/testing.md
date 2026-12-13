@@ -582,7 +582,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-row-tag-now-{classroomId}` | span | 「いま N 人」（青。その課題をいま開いている席の数。1 人以上のときだけ） |
 | `classroom-board-pin-{classroomId}` | button | 行の左の 📌（`aria-pressed`。押すと今日の課題にする・もう一度押すと外す。決めた行は「今日」が付く） |
 | `classroom-board-pin-toast` | div | 📌 のあとのトースト「今日の課題を「〜」にしました」/「今日の課題を外しました」 |
-| `classroom-board-legend` | p | ［授業］の一覧の下の凡例（📌 と「いま N 人」の意味） |
+| `classroom-board-legend` | p | ［授業］の一覧の枠（`classroom-board-list`）の外、すぐ下の凡例（📌 と「いま N 人」の意味。一覧がスクロールしても見えたまま） |
 | `classroom-board-now` | div | ［いまの様子］のタブの中身 |
 | `classroom-board-now-grid` | ul | 座席の格子（この枠の中だけスクロール） |
 | `classroom-board-now-seat-{seatNumber}` | button / li | 席。開いている課題があれば button（押すとその課題のメンバータブでその席を開く）、無ければ「—」の li |
