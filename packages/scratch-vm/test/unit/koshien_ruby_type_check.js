@@ -402,6 +402,30 @@ test('practice game: join (text) (player x) stops the AI and keeps the error in 
         'the blocks after the error did not run',
     );
     t.equal(vm.runtime.koshienMockState.game.turn, 1, 'the turn did not advance');
+    t.equal(vm.runtime.koshienMockState.halted, true, 'the panel is told the AI was stopped by an error');
+    t.end();
+});
+
+test('practice game: a new game after the error stop is not marked stopped until it stops again', async (t) => {
+    const vm = await makeVm();
+    buildAiTarget(vm, joinTextAndPlayerX);
+
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+    t.equal(vm.runtime.koshienMockState.halted, true, 'stopped by the error');
+
+    const states = [];
+    const onState = (snapshot) => states.push(snapshot);
+    vm.runtime.on('KOSHIEN_MOCK_STATE', onState);
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+    vm.runtime.removeListener('KOSHIEN_MOCK_STATE', onState);
+
+    t.ok(
+        states.some((snapshot) => snapshot.connected && snapshot.halted === false),
+        'the new game was shown as playing before the error',
+    );
+    t.equal(vm.runtime.koshienMockState.halted, true, 'and stopped by the same error again');
     t.end();
 });
 
