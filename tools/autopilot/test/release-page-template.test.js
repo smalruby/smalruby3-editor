@@ -98,7 +98,12 @@ async function openPage(data, db) {
         setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout: (id) => { if (id) timers[id - 1] = null; },
     };
     const html = rp.renderReleasePageHtml(TPL, data);
-    const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+    // テンプレートのスクリプトは 1 つだけ。正規表現で HTML を切らず、目印の位置で取り出す
+    const open = '<script>';
+    const from = html.indexOf(open);
+    const to = html.indexOf('</script>', from);
+    assert.ok(from >= 0 && to > from, 'template has one <script> block');
+    const script = html.slice(from + open.length, to);
     vm.runInNewContext(script, ctx);
     await tick(); await tick();
     const page = {
