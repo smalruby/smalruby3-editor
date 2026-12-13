@@ -81,7 +81,12 @@ const run = async (vm, japanese) => {
     RuntimeChecks.of(vm.runtime).setEnabled(true);
     vm.start();
     vm.greenFlag();
-    await sleep(500);
+    // Wait until the script ends (a fixed wait can be too short on a busy CI).
+    const deadline = Date.now() + 15000;
+    while (vm.runtime.threads.length > 0 && Date.now() < deadline) {
+        await sleep(20);
+    }
+    expect(vm.runtime.threads).toEqual([]);
     RuntimeChecks.of(vm.runtime).setEnabled(false);
     return { sprite, violations };
 };
