@@ -170,7 +170,7 @@ import {
     findExecutableLine,
 } from './ruby-tab/execution-highlighter';
 import FuriganaRenderer from './ruby-tab/furigana-renderer';
-import { closeMarkerNavigation } from './ruby-tab/marker-navigation';
+import { closeMarkerNavigation, isConvertedToBlocks } from './ruby-tab/marker-navigation';
 import QuickFixProvider from './ruby-tab/quick-fix-provider';
 import styles from './ruby-tab/ruby-tab.css';
 import { showBubble, dismissBubble, removeBubble } from './ruby-tab/visual-report-bubble';
@@ -471,11 +471,13 @@ const RubyTab = (props) => {
 
     // --- Helper functions ---
 
-    const clearErrors = () => {
+    // `focusEditor: false` leaves the focus where it is: the errors cleared after a save or a run
+    // started outside the editor (Issue #3662).
+    const clearErrors = ({ focusEditor = true } = {}) => {
         if (editorRef.current && monacoRef.current) {
             monacoRef.current.editor.setModelMarkers(editorRef.current.getModel(), 'smalruby', []);
             // The Japanese mode keeps the focus where it is, so the run button shows the read mode (Issue #2553).
-            closeMarkerNavigation(editorRef.current, { focusEditor: !dnclModeRef.current });
+            closeMarkerNavigation(editorRef.current, { focusEditor: focusEditor && !dnclModeRef.current });
         }
         if (rubyCode.errors.length > 0) {
             updateRubyCodeErrorsState([]);
@@ -2416,6 +2418,13 @@ const RubyTab = (props) => {
         // Code change (not modified) → clear errors
         if (rubyCode.code !== prev.rubyCode.code && !rubyCode.modified) {
             clearErrors();
+        }
+
+        // The edited code was made into blocks outside the tab (the autosave to a computer file, the
+        // save now, Ctrl+S): its errors are out of date (Issue #3662). The flows of this tab clear
+        // them on their own; clearing again changes nothing.
+        if (isConvertedToBlocks(prev.rubyCode, rubyCode)) {
+            clearErrors({ focusEditor: false });
         }
 
         // Error display
