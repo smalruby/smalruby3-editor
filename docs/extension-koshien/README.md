@@ -177,7 +177,7 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 | `locateObjects` | `koshien.locate_objects(result:, cent:, sq_size:, objects:)` | - | 自分のマップの正方形範囲から指定の値（例 `"ABCD"`）のマスを探してリストに保存 |
 | `targetCoordinate` | `koshien.player` / `koshien.goal` / `koshien.other_player` / `koshien.enemy`（`_x`/`_y` 付きも） | - | 座標を返す。自分とゴールは常に分かる。相手は**最後にマップ取得の窓に入った時点**の位置。妨害キャラは最後にマップ取得した時点の位置。まだ見ていないときは本番が `nil`、練習ゲームが `null` を返す（つなぐ・計算に使うと止まる。下の「本番と同じくエラーで止める書き方」）。まだ見ていないかは Ruby で `koshien.other_player == nil`、日本語で `相手の座標() == 不定` と確かめる（「(…) = ()」に `@ruby:nil` の付いたブロックになり、練習ゲームでも同じに動く）。`== ""` では確かめられない |
 | `turnOver` | `koshien.turn_over` | - | **ターンを終了する**。移動・設置が確定し、相手 AI と妨害キャラが動き、アイテム取得・採点が行われて次のターンへ。行動回数と移動権が回復する |
-| `position` / `positionOf` | `koshien.position(x, y)` / `koshien.position_of_x(pos)` 等 | - | `"x:y"` 文字列と数値の相互変換（ゲームには影響しない） |
+| `position` / `positionOf` | `koshien.position(x, y)` / `koshien.position_of_x(pos)` 等 | - | `"x:y"` 文字列と数値の相互変換（ゲームには影響しない）。まだ見ていない座標（`nil`）の x / y は、本番と同じく `nil`（練習ゲームは `null`）を返す（計算・比べると止まる。下の「本番と同じくエラーで止める書き方」） |
 | `object` | `koshien.object("goal")` 等 | - | 名前→マップ値の変換（空間=0, 壁=1, 蔵=2, ゴール=3, 水たまり=4, 壊せる壁=5, お茶="a" など） |
 | `setMessage` | `koshien.set_message(msg)` | なし | メッセージを設定する（行動回数を消費しない） |
 
@@ -209,7 +209,7 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 | 「(まだ見ていない座標) と (何か) をつなぐ」 | `koshien.enemy + " です"` | `NoMethodError` |
 | (数) ＋ − × ÷ (まだ見ていない座標) | `1 + koshien.other_player_x` | `TypeError` |
 | (まだ見ていない座標) ＋ − × ÷ (何か) | `koshien.enemy_x - 1` | `NoMethodError` |
-| (まだ見ていない座標) ＜ ＞ (何か) 例: 相手の座標の x 座標 ＜ 3 | `koshien.other_player_x < 3` | `NoMethodError` |
+| (まだ見ていない座標) ＜ ＞ (何か) 例: 相手の座標の x 座標 ＜ 3、(相手の座標) の (x座標) ＜ 3（日本語モードの `X座標(相手の座標()) < 3`） | `koshien.other_player_x < 3`、`koshien.position_of_x(koshien.other_player) < 3` | `NoMethodError` |
 | (何か) ＜ ＞ (まだ見ていない座標) 例: 3 ＜ 相手の座標の x 座標 | `3 < koshien.other_player_x` | `ArgumentError` |
 | まだ見ていない座標の入った変数を「(1) ずつ変える」 | `@x += 1`（`nil + 1`） | `NoMethodError` |
 | 変数を「(まだ見ていない座標) ずつ変える」 | `@x += koshien.other_player_x` | `TypeError` |

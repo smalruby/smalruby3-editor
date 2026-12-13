@@ -1973,10 +1973,13 @@ class KoshienBlocks {
      * @param {object} args - the block's arguments.
      * @param {string} args.POSITION - position.
      * @param {string} args.COORDINATE - coordinate.
-     * @returns {number} - position of x or y
+     * @returns {?number} - position of x or y; null when the position is not seen yet (null),
+     *   as `koshien.position_of_x(nil)` is nil in the game server. Using it in a calculation
+     *   or a comparison then stops the AI (ruby-type-check.js).
      */
     positionOf(args) {
-        const position = args.POSITION.split(':');
+        if (args.POSITION === null) return null;
+        const position = String(args.POSITION).split(':');
         return Number(args.COORDINATE === 'x' ? position[0] : position[1]);
     }
 

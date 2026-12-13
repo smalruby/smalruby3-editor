@@ -1183,6 +1183,66 @@ test('practice game: 3 < (other player x not seen yet) stops the AI (ArgumentErr
     t.end();
 });
 
+// ((position of other player) of (x)) < (NUM): `X座標(相手の座標()) ＜ 3` (#3653).
+const compareXOfOtherPlayerPosition = (opcode, number) => (b, parent) => {
+    b.createBlock({
+        id: 'opp',
+        opcode: 'koshien_targetCoordinate',
+        inputs: {},
+        fields: {
+            TARGET: { name: 'TARGET', value: 'other_player' },
+            COORDINATE: { name: 'COORDINATE', value: 'position' },
+        },
+        next: null,
+        parent: 'pof',
+        shadow: false,
+        topLevel: false,
+    });
+    b.createBlock(textShadow('shPos', '0:0', 'pof'));
+    b.createBlock({
+        id: 'pof',
+        opcode: 'koshien_positionOf',
+        inputs: { POSITION: { name: 'POSITION', block: 'opp', shadow: 'shPos' } },
+        fields: { COORDINATE: { name: 'COORDINATE', value: 'x' } },
+        next: null,
+        parent: 'cmp',
+        shadow: false,
+        topLevel: false,
+    });
+    b.createBlock(textShadow('shC1', '', 'cmp'));
+    b.createBlock(textShadow('shC2', number, 'cmp'));
+    b.createBlock({
+        id: 'cmp',
+        opcode,
+        inputs: {
+            OPERAND1: { name: 'OPERAND1', block: 'pof', shadow: 'shC1' },
+            OPERAND2: { name: 'OPERAND2', block: 'shC2', shadow: 'shC2' },
+        },
+        fields: {},
+        next: null,
+        parent,
+        shadow: false,
+        topLevel: false,
+    });
+    return 'cmp';
+};
+
+test('practice game: (x of (other player not seen yet)) < 3 stops the AI instead of hanging (#3653)', async (t) => {
+    const vm = await makeVm();
+    buildAiTarget(vm, compareXOfOtherPlayerPosition('operator_lt', '3'));
+
+    vm.runtime.greenFlag();
+    t.equal(await drainThreads(vm), 0, 'every thread stopped');
+
+    const errors = journalOf(vm).filter((e) => e.kind === 'error');
+    t.equal(errors.length, 1, 'one error in the journal');
+    t.match(errors[0].text, /nil/);
+    t.match(errors[0].text, /NoMethodError/);
+    t.equal(vm.runtime.koshienMockState.game.turn, 1, 'the turn did not advance');
+    t.equal(vm.runtime.koshienMockState.halted, true, 'the panel is told the AI was stopped by an error');
+    t.end();
+});
+
 test('practice game: (player x) < 3 is not stopped (a position seen is not nil)', async (t) => {
     const vm = await makeVm();
     buildAiTarget(vm, compareOtherPlayerX('operator_lt', '3', { target: 'player' }));
