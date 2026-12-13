@@ -6,6 +6,11 @@
  *   (no classroomId to release). Just lookup + seat select.
  * - `same_class`: the URL classcode matches the existing session — drop the
  *   student straight into student-status (no leave, no re-pick).
+ * - `maybe_same_class`: the session moved to another assignment with the same
+ *   seat (`switch`), so it holds no join code (#3603). Whether the URL is for
+ *   the assignment the student is in now is known only from the lookup's
+ *   classroomId: the same one goes back like `same_class`, another one goes on
+ *   like `switch_class` (the descriptor carries what `switch_class` needs).
  * - `switch_class`: the existing session is for a different classroom. The
  *   container should call leaveClassroom() on the server (best effort) before
  *   clearing the local session and starting the new join flow. Without the
@@ -35,7 +40,7 @@ const decideClasscodeAction = (currentSession, code) => {
         return { type: 'fresh_join', code };
     }
     return {
-        type: 'switch_class',
+        type: joinCode ? 'switch_class' : 'maybe_same_class',
         leaveSessionToken: sessionToken,
         leaveClassroomId: classroomId,
         code,
@@ -61,7 +66,9 @@ const decideClasscodeAction = (currentSession, code) => {
 const decideTeacherSelectionSync = (currentSession, teacherJoinCode) => {
     if (!teacherJoinCode) return { type: 'none' };
     const action = decideClasscodeAction(currentSession, teacherJoinCode);
-    if (action.type === 'switch_class') {
+    // A session that moved to another assignment has no join code to compare with, so it
+    // is left as before (the teacher's selection is followed).
+    if (action.type === 'switch_class' || action.type === 'maybe_same_class') {
         return {
             type: 'leave',
             leaveSessionToken: action.leaveSessionToken,
