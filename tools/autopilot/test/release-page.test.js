@@ -49,6 +49,7 @@ test('draftReleasePageData: いちばん新しい観点と決定待ちからペ�
     assert.equal(d.trackerUrl, 'https://github.com/o/r/issues/10');
     assert.equal(d.checkUrl, 'https://github.com/o/r/issues/10#issuecomment-3');
     assert.equal(d.answerDoc, 'answers/round-2');
+    assert.equal(d.shotsDoc, 'shots/round-2');
     assert.deepEqual(d.points[0], {
         id: 'R1', title: '例題を動かせる', open: 'プレビューの Ruby タブ', do: '例題を選んで実行', ok: '出力が出る',
         source: '#12 の DoD', rest: '補足の行', questions: [],
@@ -85,7 +86,7 @@ test('draftReleasePageData: 観点の本文で聞いている決定待ちは先�
 
 test('draftReleasePageData: 観点も決定待ちも無ければ空で作る', () => {
     const d = rp.draftReleasePageData({ epic: 10, comments: [] });
-    assert.deepEqual([d.round, d.points, d.decisions, d.answerDoc], [null, [], [], null]);
+    assert.deepEqual([d.round, d.points, d.decisions, d.answerDoc, d.shotsDoc], [null, [], [], null, null]);
 });
 
 test('renderReleasePageHtml: テンプレートに埋め込み、テンプレートの JS がデータを読める', () => {
@@ -170,4 +171,38 @@ test('answerToReviewBody: AI が受け取った時刻（receivedAt）があっ�
     const want = { issue: 10, round: 2 };
     assert.deepEqual(rp.answerToReviewBody({ ...doc, receivedAt: '2026-12-01T09:42:00Z' }, want), rp.answerToReviewBody(doc, want));
     assert.equal(rc.normalizeReleaseReviewBody(rp.answerToReviewBody({ ...doc, receivedAt: 'x' }, want)).ok, true);
+});
+
+test('normalizeReleaseShots: 観点ごとの画面と AI の見立てを決まった形にする', () => {
+    const r = rp.normalizeReleaseShots({
+        round: 3, points: { R1: { shots: [{ asset: 'abc_123-x', caption: '保存したあと' }], aiNote: '先生なら迷わない' }, R2: {} },
+        updatedAt: 5,
+    }, 3);
+    assert.deepEqual(r, {
+        ok: true,
+        doc: { schema: 1, round: 3, updatedAt: 5, points: {
+            R1: { shots: [{ asset: 'abc_123-x', caption: '保存したあと' }], aiNote: '先生なら迷わない' },
+            R2: { shots: [], aiNote: '' },
+        } },
+    });
+});
+
+test('normalizeReleaseShots: round・観点の id・asset の id・枚数・長さの違いを断る', () => {
+    const ok = { shots: [{ asset: 'a1' }] };
+    assert.equal(rp.normalizeReleaseShots({ round: 2, points: { R1: ok } }, 3).error, 'round-mismatch');
+    assert.equal(rp.normalizeReleaseShots({ round: 3, points: { D1: ok } }, 3).error, 'bad-point:D1');
+    assert.equal(rp.normalizeReleaseShots({ round: 3, points: { R1: { shots: [{ asset: '../x' }] } } }, 3).error, 'bad-asset:R1');
+    assert.equal(rp.normalizeReleaseShots({ round: 3, points: { R1: { shots: [{ asset: 'a" onerror="x' }] } } }, 3).error, 'bad-asset:R1');
+    const many = Array.from({ length: rp.SHOT_MAX_PER_POINT + 1 }, (_, i) => ({ asset: `a${i}` }));
+    assert.equal(rp.normalizeReleaseShots({ round: 3, points: { R1: { shots: many } } }, 3).error, 'too-many:R1');
+    assert.equal(rp.normalizeReleaseShots({ round: 3, points: { R1: { shots: [{ asset: 'a', caption: 'x'.repeat(201) }] } } }, 3).error, 'caption-too-long:R1');
+    assert.equal(rp.normalizeReleaseShots({ round: 3 }, 3).error, 'no-points');
+});
+
+test('テンプレートの SHOT_ID_RE は release-page.js と同じ', () => {
+    const tpl = fs.readFileSync(path.join(__dirname, '..', 'templates', 'release-check', 'template.html'), 'utf8');
+    const m = tpl.match(/const SHOT_ID_RE = (\/.+?\/);/);
+    assert.ok(m, 'テンプレートに SHOT_ID_RE がある');
+    assert.equal(m[1], String(rp.SHOT_ID_RE));
+    assert.match(tpl, new RegExp(`const SHOT_MAX_PER_POINT = ${rp.SHOT_MAX_PER_POINT};`));
 });

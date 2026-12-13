@@ -280,6 +280,7 @@ src/containers/*
 !src/containers/use-overall-grade-settings.js
 !src/containers/use-grading-rubric.js
 !src/containers/use-teacher-groups.js
+!src/containers/use-standard-source.js
 !src/containers/use-teacher-notifications.js
 !src/containers/use-teacher-submissions.js
 !src/containers/extension-library.css
@@ -357,6 +358,9 @@ src/lib/*
 !src/lib/classroom-assignment-goal.js
 !src/lib/classroom-read-wait.js
 !src/lib/classroom-lesson-settings.js
+!src/lib/classroom-standard-assignments.js
+!src/lib/classroom-standard-messages.js
+!src/lib/classroom-standard-school-storage.js
 !src/lib/classroom-course-picker.js
 !src/lib/classroom-lesson-progress.js
 !src/lib/classroom-lesson-summary.js
@@ -381,6 +385,7 @@ src/lib/*
 !src/lib/classroom-stream.js
 !src/lib/classroom-teacher-session.js
 !src/lib/classroom-teacher-escape.js
+!src/lib/classroom-escape-layers.js
 !src/lib/ime-composing.js
 !src/lib/kept-state.js
 !src/lib/classroom-teacher-work.js
@@ -412,6 +417,7 @@ src/lib/*
 !src/lib/furigana-node-handlers.js
 !src/lib/image-viewer-math.js
 !src/lib/generator.js
+!src/lib/google-auth-error.js
 !src/lib/google-drive-api.js
 !src/lib/google-script-loader.js
 !src/lib/insert-class.js
@@ -429,6 +435,7 @@ src/lib/*
 !src/lib/microsoft-auth.js
 !src/lib/microbit-more-update.js
 !src/lib/mobile-run.js
+!src/lib/run-green-flag.js
 !src/lib/teacher-auth.js
 !src/lib/module-sync.js
 !src/lib/monaco-i18n-helper.js
@@ -478,6 +485,7 @@ src/lib/*
 !src/lib/version-checker.js
 !src/lib/update-notification.js
 !src/lib/tutorial-url-analytics.js
+!src/lib/url-query.js
 !src/lib/help-menu.js
 
 # Level 3: src/lib/settings/*
@@ -552,6 +560,7 @@ test/*
 !test/helpers/
 !test/integration/
 !test/unit/
+!test/jest-sequencer.js
 
 # Level 2: test/__mocks__/*
 test/__mocks__/*
@@ -566,6 +575,7 @@ test/helpers/*
 !test/helpers/menu-xpaths.js
 !test/helpers/ruby-helper.js
 !test/helpers/smalruby-mock-state.js
+!test/helpers/teacher-escape-scope.jsx
 !test/helpers/dynamic-category-opcodes.js
 !test/helpers/lesson-goal-run.js
 !test/helpers/lesson-goal-operations.js
@@ -643,6 +653,7 @@ test/unit/*
 !test/unit/make-toolbox-xml-exact-match.test.js
 !test/unit/make-toolbox-xml-hex.test.js
 !test/unit/only-blocks-initialization.test.js
+!test/unit/jest-sequencer.test.js
 !test/unit/setup.js
 !test/unit/standard-assignments.test.js
 
@@ -651,7 +662,7 @@ test/unit/components/*
 !test/unit/components/classroom-toast.test.jsx
 !test/unit/components/classroom-session-expired-alert.test.jsx
 !test/unit/components/board-menu.test.jsx
-!test/unit/components/use-escape-to-hide.test.jsx
+!test/unit/components/use-escape-to-close.test.jsx
 !test/unit/components/action-menu.test.jsx
 !test/unit/components/runtime-warning-badge.test.jsx
 !test/unit/components/ask-ai.test.jsx
@@ -794,6 +805,7 @@ test/unit/containers/*
 !test/unit/containers/lesson-analytics.test.jsx
 !test/unit/containers/stage-runtime-warning-badges.test.jsx
 !test/unit/containers/dncl-code-tab-problem.test.jsx
+!test/unit/containers/prompt-default-scope.test.jsx
 !test/unit/containers/lesson-progress-sync.test.jsx
 !test/unit/containers/lesson-url-opener.test.jsx
 !test/unit/containers/lesson-goal-watcher.test.jsx
@@ -841,6 +853,10 @@ test/unit/containers/*
 !test/unit/containers/use-teacher-groups-topics.test.js
 !test/unit/containers/use-teacher-groups-create.test.js
 !test/unit/containers/use-teacher-groups-update.test.js
+!test/unit/containers/use-teacher-groups-standard.test.js
+!test/unit/containers/use-teacher-assignment-standard.test.js
+!test/unit/components/teacher-assignment-editor-standard.test.jsx
+!test/unit/components/teacher-standard-assignments.test.jsx
 !test/unit/containers/use-teacher-notifications.test.js
 !test/unit/containers/use-teacher-classroom-notifications.test.js
 !test/unit/containers/use-teacher-evaluation-leave.test.js
@@ -853,6 +869,7 @@ test/unit/containers/*
 !test/unit/containers/use-before-unload-while.test.js
 !test/unit/containers/classroom-teacher-modal-leave.test.jsx
 !test/unit/containers/classroom-teacher-modal-host.test.jsx
+!test/unit/containers/classroom-teacher-modal-hide-memory.test.jsx
 !test/unit/containers/classroom-teacher-work-bar.test.jsx
 !test/unit/containers/google-drive-saver-hoc.test.jsx
 !test/unit/containers/google-drive-state-management.test.jsx
@@ -861,6 +878,7 @@ test/unit/containers/*
 !test/unit/containers/stage-header.test.jsx
 !test/unit/containers/mesh-status-popup.test.jsx
 !test/unit/containers/mesh-practice-partner.test.jsx
+!test/unit/containers/koshien-mock-panel.test.jsx
 
 # Level 3: test/unit/helpers/* — Smalruby-only (whole directory via `/**`)
 
@@ -889,6 +907,7 @@ test/unit/lib/*
 !test/unit/lib/ruby-to-blocks-converter/**
 # Individual Smalruby files
 !test/unit/lib/analytics.test.js
+!test/unit/lib/url-query.test.js
 !test/unit/lib/feedback-form.test.js
 !test/unit/lib/smalruby-console.test.js
 !test/unit/lib/ruby-runtime-warning-details.test.js
@@ -911,6 +930,7 @@ test/unit/lib/*
 !test/unit/lib/scratch-blocks-ime-patch.test.js
 !test/unit/lib/avatar-initials.test.js
 !test/unit/lib/classroom-api.test.js
+!test/unit/lib/classroom-standard-created.test.js
 !test/unit/lib/ruby-to-blocks-converter-hoc.test.jsx
 !test/unit/lib/classroom-error-messages.test.js
 !test/unit/lib/classroom-student-steps.test.js
@@ -919,6 +939,7 @@ test/unit/lib/*
 !test/unit/lib/classroom-submit-reminder.test.js
 !test/unit/lib/classroom-teacher-session.test.js
 !test/unit/lib/classroom-teacher-escape.test.js
+!test/unit/lib/classroom-escape-layers.test.js
 !test/unit/lib/ime-composing.test.js
 !test/unit/lib/kept-state.test.js
 !test/unit/lib/classroom-teacher-work.test.js
@@ -932,6 +953,9 @@ test/unit/lib/*
 !test/unit/lib/classroom-assignment-goal.test.js
 !test/unit/lib/classroom-read-wait.test.js
 !test/unit/lib/classroom-lesson-settings.test.js
+!test/unit/lib/classroom-standard-assignments.test.js
+!test/unit/lib/classroom-standard-messages.test.js
+!test/unit/lib/classroom-standard-school-storage.test.js
 !test/unit/lib/classroom-course-picker.test.js
 !test/unit/lib/classroom-lesson-progress.test.js
 !test/unit/lib/classroom-lesson-summary.test.js
@@ -964,6 +988,7 @@ test/unit/lib/*
 !test/unit/lib/calculate-popup-position-regression.test.js
 !test/unit/lib/furigana-annotator-perf.test.js
 !test/unit/lib/furigana-annotator.test.js
+!test/unit/lib/google-auth-error.test.js
 !test/unit/lib/google-drive-api.test.js
 !test/unit/lib/touch-device.test.js
 !test/unit/lib/url-loader.test.js
@@ -1015,6 +1040,7 @@ test/unit/lib/*
 !test/unit/lib/genai-code-adapter.test.js
 !test/unit/lib/genai-ruby-adapter.test.js
 !test/unit/lib/genai-line-diff.test.js
+!test/unit/lib/japanese-counter.test.js
 !test/unit/lib/genai-dncl-prompt.test.js
 !test/unit/lib/genai-dncl-answer.test.js
 !test/unit/lib/genai-ruby-prompt.test.js
@@ -1042,6 +1068,7 @@ test/unit/lib/*
 !test/unit/lib/tutorial-from-url-analytics.test.js
 !test/unit/lib/tutorial-url-analytics.test.js
 !test/unit/lib/mobile-run.test.js
+!test/unit/lib/run-green-flag.test.js
 !test/unit/lib/help-menu.test.js
 !test/unit/lib/update-notification.test.js
 

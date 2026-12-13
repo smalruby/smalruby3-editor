@@ -220,11 +220,19 @@ describe('GET /classrooms/{id}/class-assignments', () => {
     expect(res.body.topics).toEqual(['A', 'B']);
     expect(res.body.todayAssignmentId).toBe('c3');
     expect(res.body.assignments).toEqual([
-      { classroomId: 'c1', name: '課題 c1', topic: 'A', sortDate: '2026-10-01', status: 'inProgress' },
-      { classroomId: 'c2', name: '課題 c2', topic: 'A', sortDate: '2026-10-08', status: 'returned' },
-      { classroomId: 'c3', name: '課題 c3', topic: 'B', sortDate: '2026-11-01', status: 'todo' },
+      { classroomId: 'c1', name: '課題 c1', topic: 'A', sortDate: '2026-10-01', lessonDateUndecided: false, status: 'inProgress' },
+      { classroomId: 'c2', name: '課題 c2', topic: 'A', sortDate: '2026-10-08', lessonDateUndecided: false, status: 'returned' },
+      { classroomId: 'c3', name: '課題 c3', topic: 'B', sortDate: '2026-11-01', lessonDateUndecided: false, status: 'todo' },
     ]);
     expect(JSON.stringify(res.body)).not.toContain('abc23');
+  });
+
+  test('授業日が未定の課題は lessonDateUndecided: true で、トピックのいちばん下に並ぶ（#3481）', async () => {
+    tables.Classrooms.find(c => c.classroomId === 'c1')!.lessonDateUndecided = true;
+    const res = await list();
+    expect(res.body.assignments.map((a: Row) => [a.classroomId, a.lessonDateUndecided])).toEqual([
+      ['c2', false], ['c1', true], ['c3', false],
+    ]);
   });
 
   test('TTL が切れてまだ消えていない課題は出さず、今日の課題にもしない', async () => {

@@ -1,5 +1,5 @@
-import queryString from 'query-string';
 import { initializeBlockSelectionFromOnlyBlocks } from '../lib/block-utils';
+import { parseQueryString } from '../lib/url-query';
 
 const SET_SELECTED_BLOCKS = 'scratch-gui/block-display/SET_SELECTED_BLOCKS';
 const SET_MODAL_VISIBLE = 'scratch-gui/block-display/SET_MODAL_VISIBLE';
@@ -8,7 +8,7 @@ const SET_SCRATCH_BLOCKS = 'scratch-gui/block-display/SET_SCRATCH_BLOCKS';
 // Initialize selectedBlocks based on only_blocks parameter if present
 const getInitialSelectedBlocks = () => {
     // Parse URL parameters
-    const urlParams = typeof window === 'undefined' ? {} : queryString.parse(window.location.search);
+    const urlParams = typeof window === 'undefined' ? {} : parseQueryString(window.location.search);
 
     const onlyBlocks = urlParams.only_blocks;
 

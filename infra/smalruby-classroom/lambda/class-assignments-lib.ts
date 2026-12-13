@@ -55,14 +55,28 @@ export function classAssignmentStatus(args: {
 }
 
 /**
+ * 課題の授業日が未定か（#3481）。属性の無い古い課題は false。
+ * 未定の課題も `sortDate` には作った時刻が入っている（並べる鍵として残す）。
+ * @param item - Classrooms の item（または応答の行）
+ * @returns `lessonDateUndecided` が true のときだけ true
+ */
+export function lessonDateUndecidedOf(item: Record<string, unknown> | null | undefined): boolean {
+  return !!item && item.lessonDateUndecided === true;
+}
+
+/**
  * 生徒の一覧の並び。トピックなしが先頭、トピックはクラスの `topics` の順
  * （`topics` に無いトピックは最後）、トピックの中は授業日（`sortDate`）の古い順。
+ * 授業日が未定の課題（`lessonDateUndecided: true`）はトピックの中のいちばん下で、
+ * 未定どうしは `sortDate`（作った時刻 = 何時間目の順）で並べる（#3481）。
  * 標準課題から作った単元を上から順に進めるため。
- * @param rows - 課題（`topic` / `sortDate` / `classroomId` を持つ）
+ * @param rows - 課題（`topic` / `sortDate` / `classroomId` / `lessonDateUndecided` を持つ）
  * @param topics - クラスのトピックの順
  * @returns 並べた新しい配列
  */
-export function sortClassAssignments<T extends { classroomId?: unknown; topic?: unknown; sortDate?: unknown }>(
+export function sortClassAssignments<T extends {
+  classroomId?: unknown; topic?: unknown; sortDate?: unknown; lessonDateUndecided?: unknown;
+}>(
   rows: T[],
   topics: string[],
 ): T[] {
@@ -75,6 +89,9 @@ export function sortClassAssignments<T extends { classroomId?: unknown; topic?: 
     const ra = rank(a.topic);
     const rb = rank(b.topic);
     if (ra !== rb) return ra - rb;
+    const ua = lessonDateUndecidedOf(a) ? 1 : 0;
+    const ub = lessonDateUndecidedOf(b) ? 1 : 0;
+    if (ua !== ub) return ua - ub;
     const da = String(a.sortDate || '');
     const db = String(b.sortDate || '');
     if (da !== db) return da < db ? -1 : 1;

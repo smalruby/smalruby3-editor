@@ -46,7 +46,7 @@ const TeacherPostAssignment = ({
     }, []);
 
     // 課題詳細と同じ表記（例: 技術 2026年度）。group が無ければ従来の className。
-    const targetLabel = group ? formatClassLabel(group) : selectedClassroom?.className;
+    const targetLabel = group ? formatClassLabel(group, intl) : selectedClassroom?.className;
 
     return (
         <div className={styles.postAssignmentContainer} data-testid="classroom-phase-teacher-post-assignment">

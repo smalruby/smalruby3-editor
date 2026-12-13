@@ -20,7 +20,7 @@ paths:
 - classroom → `smoke-teacher-dashboard.mjs` / `verify-co-teacher.mjs`
 - iPad キーボード → `verify-issue-727-ipad-keyboard.mjs`
 
-**コンテナ（devpod）は画面が無いので headless で実行**（`HEADLESS=false CHANNEL=chrome` はホスト側で目視するとき）。`xvfb-run` は使わない。Playwright MCP でホスト Chrome を直接操作する方法は memory `reference_host_playwright_mcp.md` 参照。
+**コンテナ（devpod）は画面が無いので headless で実行**（`HEADLESS=false CHANNEL=chrome` はホスト側で目視するとき）。`xvfb-run` は使わない。Playwright MCP でホストの Chrome を直接操作するとき（リリース確認で人間が見守るなど）は、コンテナの Claude の `playwright-host`（`mcp__playwright-host__*`）を使う。登録はコンテナを作るたびに `.devcontainer/post-create.sh` が自動で行うので、手で `claude mcp add` しなくてよい。人間がホスト用の clone で `tools/host-playwright-mcp.sh` を起動しているあいだだけつながる（コンテナで `curl -s -o /dev/null -w '%{http_code}' localhost:8931/mcp` が `400`）。手順の正は `.devcontainer/README.md` の「ホストで headful に見たい場合」。
 
 ## data-testid Convention
 

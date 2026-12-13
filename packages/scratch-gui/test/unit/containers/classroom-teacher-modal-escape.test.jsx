@@ -1,6 +1,7 @@
 /* eslint-env jest */
 /**
- * Escape hides the teacher's class management (#3220). Hiding closes what is open
+ * Hiding the teacher's class management (「← エディタに戻る」・#3220; Escape no
+ * longer hides it, #3484) closes what is open
  * over the screen and kept in the container (the notifications panel, the
  * logout / open-a-work confirmations, the grading screen's leave question),
  * keeps the screen, and remembers the focus for「クラス管理に戻る」.
@@ -90,7 +91,7 @@ const renderModal = () => {
     return store;
 };
 
-describe('ClassroomTeacherModal — hiding with Escape (#3220)', () => {
+describe('ClassroomTeacherModal — hiding (#3220)', () => {
     beforeEach(() => {
         mockTeacher = makeTeacher();
         mockComponentProps = null;

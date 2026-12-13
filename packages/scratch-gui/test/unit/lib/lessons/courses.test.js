@@ -2928,14 +2928,10 @@ describe('related materials (#2795)', () => {
                 MATERIAL_KINDS.TEXTBOOK,
                 'https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/',
             ],
-            ['worksheet-d2-chat', MATERIAL_KINDS.WORKSHEET, 'https://smalruby.app/assignments/#jhs-tech-d2-chat'],
+            ['worksheet-d2-chat', MATERIAL_KINDS.WORKSHEET, 'https://smalruby.app/assignments/chat/'],
         ]);
         expect(materialsOf('jidou-sensor-motor')).toEqual([
-            [
-                'worksheet-d3-control',
-                MATERIAL_KINDS.WORKSHEET,
-                'https://smalruby.app/assignments/#jhs-tech-d3-control',
-            ],
+            ['worksheet-d3-control', MATERIAL_KINDS.WORKSHEET, 'https://smalruby.app/assignments/sensor-control/'],
         ]);
         expect(materialsOf('catch-game-wo-tsukurou')).toEqual([
             ['kirakira-ruby-ch4', MATERIAL_KINDS.BOOK, 'https://bookplus.nikkei.com/atcl/catalog/20/P60510/'],

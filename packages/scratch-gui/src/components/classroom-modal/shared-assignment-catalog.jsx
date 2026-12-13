@@ -241,7 +241,7 @@ CatalogCard.propTypes = {
  * 通報 (A7): opened from ⋮. It is the classroom confirm dialog (#3000) with the reason field in
  * its body (#3009): the label with "(required, up to 200 characters)" beside it, and an example as
  * the placeholder (R1). The field has the focus; Cancel closes it like the other dialogs, and
- * Escape hides the whole class management with it (#3220). A failed send is shown in the dialog
+ * Escape is［キャンセル］in the teacher's class management (#3484). A failed send is shown in the dialog
  * above its buttons, and the reason stays so it can be sent again (#3277).
  */
 const SharedReportDialog = ({ error, isLoading, onCancel, onSend }) => {

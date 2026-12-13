@@ -63,7 +63,7 @@ expect_unreachable() {
     out=$(curl -sS -o /dev/null -m "$TIMEOUT" "$@" 2>&1)
     rc=$?
     case "$rc" in
-        6 | 7 | 28) ok "$label に届かない（curl rc=$rc）" ;;
+        6 | 7 | 28) ok "$label に届かない（curl rc=${rc}）" ;;
         0) ng "$label に届いた" ;;
         *) ng "$label につながった印がある（curl rc=$rc: $(printf '%s' "$out" | oneline)）" ;;
     esac
@@ -109,9 +109,9 @@ else
     code=$(curl -sS -o /dev/null -w '%{http_code}' -m "$((TIMEOUT * 2))" https://example.com 2>/dev/null)
     rc=$?
     if [ "$rc" -ne 0 ] || [ "$code" = 403 ]; then
-        ok "プロキシ経由の https://example.com を拒む（curl rc=$rc・HTTP $code）"
+        ok "プロキシ経由の https://example.com を拒む（curl rc=${rc}・HTTP ${code}）"
     else
-        ng "プロキシ経由の https://example.com が通った（HTTP $code）"
+        ng "プロキシ経由の https://example.com が通った（HTTP ${code}）"
     fi
     if out=$(curl -fsS -m "$((TIMEOUT * 3))" https://api.github.com/zen 2>&1); then
         ok "プロキシ経由の https://api.github.com/zen が通る"
