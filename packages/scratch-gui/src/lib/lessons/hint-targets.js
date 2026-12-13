@@ -17,6 +17,8 @@ export const HINT_TARGETS = Object.freeze({
     STOP_BUTTON: 'stop-button',
     CODE_TAB: 'code-tab',
     RUBY_TAB: 'ruby-tab',
+    // 日本語タブ（日本語のコースのレッスン 0 で、ひらくタブを指す）
+    JAPANESE_TAB: 'japanese-tab',
     TASK_BAR: 'task-bar',
     HINT_BUTTON: 'hint-button',
     // メッシュの練習相手のパネル（閉じているときは小さな「練習相手」のボタン）
@@ -126,6 +128,11 @@ const TARGET_SPECS = {
     [HINT_TARGETS.RUBY_TAB]: {
         // ルビータブは Smalruby が足した 4 つめのタブ（gui.jsx の「Start of ruby tab」）。SP はサイドレールのボタン
         selectors: ['[data-testid="mobile-side-rail-ruby"]', '[class*="gui_tab_"]:nth-child(4)'],
+        sides: [HINT_SIDES.BOTTOM, HINT_SIDES.RIGHT],
+    },
+    [HINT_TARGETS.JAPANESE_TAB]: {
+        // 日本語タブはルビータブの右（gui.jsx の data-testid）。SP はサイドレールのボタン
+        selectors: ['[data-testid="mobile-side-rail-japanese"]', '[data-testid="gui-tab-japanese"]'],
         sides: [HINT_SIDES.BOTTOM, HINT_SIDES.RIGHT],
     },
     [HINT_TARGETS.TASK_BAR]: {
