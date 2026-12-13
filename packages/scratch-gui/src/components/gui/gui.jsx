@@ -140,6 +140,9 @@ import JapaneseRightColumn from '../japanese-right-column/japanese-right-column.
 // === Smalruby: Start of studuino practice board in the right column ===
 import StuduinoRightColumn from '../studuino-right-column/studuino-right-column.jsx';
 // === Smalruby: End of studuino practice board in the right column ===
+// === Smalruby: Start of koshien practice game in the right column ===
+import KoshienRightColumn from '../koshien-right-column/koshien-right-column.jsx';
+// === Smalruby: End of koshien practice game in the right column ===
 // === Smalruby: Start of feedback form URL ===
 import {FEEDBACK_FORM_URL} from '../../lib/feedback-form.js';
 // === Smalruby: End of feedback form URL ===
@@ -1090,6 +1093,9 @@ const GUIComponent = props => {
                                 {/* === Smalruby: Start of studuino practice board in the right column === */}
                                 <StuduinoRightColumn stageSize={stageSize}>
                                 {/* === Smalruby: End of studuino practice board in the right column === */}
+                                {/* === Smalruby: Start of koshien practice game in the right column === */}
+                                <KoshienRightColumn stageSize={stageSize}>
+                                {/* === Smalruby: End of koshien practice game in the right column === */}
                                 <Box
                                     className={styles.targetWrapper}
                                     role="region"
@@ -1103,6 +1109,9 @@ const GUIComponent = props => {
                                         onNewBackdropClick={onNewLibraryBackdropClick}
                                     />
                                 </Box>
+                                {/* === Smalruby: Start of koshien practice game in the right column === */}
+                                </KoshienRightColumn>
+                                {/* === Smalruby: End of koshien practice game in the right column === */}
                                 {/* === Smalruby: Start of studuino practice board in the right column === */}
                                 </StuduinoRightColumn>
                                 {/* === Smalruby: End of studuino practice board in the right column === */}

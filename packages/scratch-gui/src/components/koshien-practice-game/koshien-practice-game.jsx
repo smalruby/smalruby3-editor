@@ -1,0 +1,368 @@
+import PropTypes from 'prop-types';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { defineMessages, useIntl } from 'react-intl';
+import {
+    drawGame,
+    getSprites,
+    ITEM_TIPS,
+    messages as panelMessages,
+    TERRAIN_MESSAGES,
+} from '../koshien-mock-panel/koshien-mock-panel.jsx';
+import styles from './koshien-practice-game.css';
+
+const messages = defineMessages({
+    title: {
+        id: 'gui.koshienPracticeGame.title',
+        defaultMessage: 'Practice game',
+        description: 'Heading of the practice game of the Smalruby Koshien in the right column',
+    },
+    notStarted: {
+        id: 'gui.koshienPracticeGame.notStarted',
+        defaultMessage: 'Not started',
+        description: 'State of the practice game in its heading: the AI has not connected to a game yet',
+    },
+    playing: {
+        id: 'gui.koshienPracticeGame.playing',
+        defaultMessage: 'Playing',
+        description: 'State of the practice game in its heading: the game is going on',
+    },
+    goal: {
+        id: 'gui.koshienPracticeGame.goal',
+        defaultMessage: 'Goal!',
+        description: 'State of the practice game in its heading: the AI reached the goal',
+    },
+    stopped: {
+        id: 'gui.koshienPracticeGame.stopped',
+        defaultMessage: 'Stopped',
+        description: 'State of the practice game in its heading: the game is over without the goal',
+    },
+    howToStart: {
+        id: 'gui.koshienPracticeGame.howToStart',
+        defaultMessage:
+            'Press the green flag to start the practice game. (It starts from the "connect to the game server" block.)',
+        description: 'Shown in place of the board of the practice game before the AI connects to a game',
+    },
+});
+
+// the board before the first measure (the middle stage)
+const DEFAULT_WIDTH = 360;
+// the padding of the body on its left and right (0.5rem × 2) and the borders
+const BODY_PADDING = 18;
+const TIP_DELAY_MS = 300;
+
+/**
+ * The state of the game for the small label in the heading.
+ * @param {?object} game - The game of the snapshot.
+ * @returns {string} One of notStarted, playing, goal, stopped.
+ */
+const gameStateOf = (game) => {
+    if (!game) return 'notStarted';
+    if (!game.over) return 'playing';
+    const me = game.pawns.find((pawn) => pawn.isUser);
+    return me && me.status === 'completed' ? 'goal' : 'stopped';
+};
+
+/**
+ * Follows the width of an element.
+ * @param {object} ref - The ref of the element.
+ * @returns {number} The width in pixels.
+ */
+const useWidth = (ref) => {
+    const [width, setWidth] = useState(DEFAULT_WIDTH);
+    useEffect(() => {
+        const el = ref.current;
+        if (!el) return () => {};
+        const measure = () => {
+            if (el.clientWidth > 0) setWidth(el.clientWidth);
+        };
+        measure();
+        if (typeof ResizeObserver === 'undefined') return () => {};
+        const observer = new ResizeObserver(measure);
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [ref]);
+    return width;
+};
+
+/**
+ * The practice game of the Smalruby Koshien in the right column (docs/design-system/code-tab.md
+ * 「甲子園の練習ゲームの右の列」, #3640): from the top, the board (as wide as the column, 1:1), the turn and
+ * the scores, and the journal, which takes the rest of the height and scrolls. What is drawn is the same as
+ * the practice game panel (the sprites, the colors of both players, the veil on the cells not explored yet,
+ * the all / mine switch, the rule errors in red).
+ * @param {object} props - The props.
+ * @param {?object} props.snapshot - The latest mock state of the VM (or null).
+ * @returns {React.ReactElement} The practice game.
+ */
+const KoshienPracticeGame = ({ snapshot = null }) => {
+    const intl = useIntl();
+    const [view, setView] = useState('all');
+    const [tipCell, setTipCell] = useState(null);
+    const bodyRef = useRef(null);
+    const canvasRef = useRef(null);
+    const journalRef = useRef(null);
+    const hoverCellRef = useRef(null);
+    const tipTimerRef = useRef(null);
+    const width = useWidth(bodyRef);
+
+    const game = snapshot && snapshot.game;
+    const cells = game ? game.rows.length : 17;
+    const tile = Math.max(4, Math.floor((width - BODY_PADDING) / cells));
+    const boardSize = cells * tile;
+
+    const handleViewAll = useCallback(() => setView('all'), []);
+    const handleViewMine = useCallback(() => setView('mine'), []);
+    const scheduleTip = useCallback((next) => {
+        clearTimeout(tipTimerRef.current);
+        tipTimerRef.current = setTimeout(() => setTipCell(next), TIP_DELAY_MS);
+    }, []);
+    const handleBoardMouseMove = useCallback(
+        (e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const x = Math.floor((e.clientX - rect.left) / tile);
+            const y = Math.floor((e.clientY - rect.top) / tile);
+            const prev = hoverCellRef.current;
+            if (prev && prev.x === x && prev.y === y) return;
+            hoverCellRef.current = { x, y };
+            scheduleTip({ x, y });
+        },
+        [scheduleTip, tile],
+    );
+    const handleBoardMouseLeave = useCallback(() => {
+        hoverCellRef.current = null;
+        scheduleTip(null);
+    }, [scheduleTip]);
+    useEffect(() => () => clearTimeout(tipTimerRef.current), []);
+
+    useEffect(() => {
+        if (!game) return;
+        const canvas = canvasRef.current;
+        const sprites = getSprites();
+        drawGame(canvas, snapshot, sprites, view, tile);
+        // Redraw once more when the sprites finish loading the first time.
+        Object.values(sprites)
+            .filter((img) => img && !img.complete)
+            .forEach((img) => {
+                img.addEventListener('load', () => drawGame(canvas, snapshot, sprites, view, tile), { once: true });
+            });
+    }, [snapshot, game, view, tile]);
+
+    useEffect(() => {
+        // Keep the newest entry in view while the game runs; after the game, let the journal be read.
+        if (game && game.over) return;
+        const el = journalRef.current;
+        if (el) el.scrollTop = el.scrollHeight;
+    }, [snapshot, game]);
+
+    const me = game && game.pawns.find((pawn) => pawn.isUser);
+    const rival = game && game.pawns.find((pawn) => !pawn.isUser);
+    const state = gameStateOf(game);
+
+    let tip = null;
+    if (
+        tipCell &&
+        game &&
+        tipCell.y >= 0 &&
+        tipCell.y < cells &&
+        tipCell.x >= 0 &&
+        tipCell.x < game.rows[tipCell.y].length
+    ) {
+        const { x, y } = tipCell;
+        let cell;
+        if (view === 'mine') {
+            cell = Array.isArray(snapshot.myMap) && snapshot.myMap[y] ? snapshot.myMap[y][x] : -1;
+        } else {
+            const ch = game.rows[y][x];
+            cell = /[0-9]/.test(ch) ? Number(ch) : ch;
+        }
+        const item = ITEM_TIPS[cell];
+        const mapName = item
+            ? intl.formatMessage(panelMessages.tipItem)
+            : intl.formatMessage(panelMessages[TERRAIN_MESSAGES[String(cell)]] || panelMessages.terrainUnknown);
+        const who = [];
+        const rivalAt = view === 'mine' ? snapshot.myRival : rival && [rival.x, rival.y];
+        if (rivalAt && rivalAt[0] === x && rivalAt[1] === y) who.push(intl.formatMessage(panelMessages.tipRivalHere));
+        const fiend = view === 'mine' ? snapshot.myFiend : game.fiend;
+        if (fiend && fiend.state !== 'done' && fiend.x === x && fiend.y === y) {
+            who.push(intl.formatMessage(panelMessages.tipFiendHere));
+        }
+        const style = { top: `${Math.max(2, Math.min(y * tile - 8, boardSize - 92))}px` };
+        if (x < cells / 2) {
+            style.left = `${(x + 1) * tile + 6}px`;
+        } else {
+            style.right = `${boardSize - x * tile + 6}px`;
+        }
+        const points = item && (item.points > 0 ? `+${item.points}` : item.points);
+        tip = {
+            style,
+            lines: [
+                `${intl.formatMessage(panelMessages.tipCoordinate)} ${x}:${y}`,
+                `${intl.formatMessage(panelMessages.tipMap)} ${cell} (${mapName})`,
+                `${intl.formatMessage(panelMessages.tipItem)} ${
+                    item
+                        ? `${cell} ${intl.formatMessage(panelMessages[item.message])} ${points}`
+                        : intl.formatMessage(panelMessages.tipNone)
+                }`,
+                who.length > 0 ? who.join('・') : '-',
+            ],
+        };
+    }
+    const statusLabel = (status) => {
+        if (status === 'completed') return intl.formatMessage(panelMessages.statusCompleted);
+        if (status === 'timeup') return intl.formatMessage(panelMessages.statusTimeup);
+        return intl.formatMessage(panelMessages.statusPlaying);
+    };
+
+    return (
+        <section
+            aria-labelledby="koshien-practice-game-title"
+            className={styles.panel}
+            data-testid="koshien-practice-game"
+        >
+            <div className={styles.header}>
+                <h2 className={styles.title} id="koshien-practice-game-title">
+                    {intl.formatMessage(messages.title)}
+                </h2>
+                <span className={styles.state} data-state={state} data-testid="koshien-practice-game-state">
+                    {intl.formatMessage(messages[state])}
+                </span>
+            </div>
+            <div className={styles.body} ref={bodyRef}>
+                {game ? (
+                    <React.Fragment>
+                        <div
+                            className={styles.boardWrap}
+                            style={{ width: `${boardSize}px`, height: `${boardSize}px` }}
+                        >
+                            <canvas
+                                className={styles.board}
+                                data-testid="koshien-practice-game-canvas"
+                                height={boardSize}
+                                ref={canvasRef}
+                                style={{ width: `${boardSize}px`, height: `${boardSize}px` }}
+                                width={boardSize}
+                                onMouseLeave={handleBoardMouseLeave}
+                                onMouseMove={handleBoardMouseMove}
+                            />
+                            {tip ? (
+                                <div
+                                    className={styles.cellTip}
+                                    data-testid="koshien-practice-game-tip"
+                                    style={tip.style}
+                                >
+                                    {tip.lines.map((line, i) => (
+                                        <div key={i}>{line}</div>
+                                    ))}
+                                </div>
+                            ) : null}
+                        </div>
+                        <div className={styles.scoreRow}>
+                            <span data-testid="koshien-practice-game-turn">
+                                {`${intl.formatMessage(panelMessages.turn)} ${game.turn} / 50`}
+                            </span>
+                            <span className={styles.viewRow}>
+                                <button
+                                    aria-pressed={view === 'all'}
+                                    className={view === 'all' ? styles.viewButtonActive : styles.viewButton}
+                                    data-testid="koshien-practice-game-view-all"
+                                    type="button"
+                                    onClick={handleViewAll}
+                                >
+                                    {intl.formatMessage(panelMessages.viewAll)}
+                                </button>
+                                <button
+                                    aria-pressed={view === 'mine'}
+                                    className={view === 'mine' ? styles.viewButtonActive : styles.viewButton}
+                                    data-testid="koshien-practice-game-view-mine"
+                                    type="button"
+                                    onClick={handleViewMine}
+                                >
+                                    {intl.formatMessage(panelMessages.viewMine)}
+                                </button>
+                            </span>
+                        </div>
+                        <div className={styles.pawns}>
+                            {me ? (
+                                <div className={styles.pawnMe} data-testid="koshien-practice-game-me">
+                                    <div className={styles.pawnName}>
+                                        {`${intl.formatMessage(panelMessages.you)}: ${me.name} (player${me.side})`}
+                                        <span className={styles.pawnStatus}>{` ${statusLabel(me.status)}`}</span>
+                                    </div>
+                                    <div>
+                                        {`${intl.formatMessage(panelMessages.score)} ${me.score} / (${me.x}:${me.y})`}
+                                    </div>
+                                    <div>
+                                        {`${intl.formatMessage(panelMessages.actionsLeft)} ${Math.max(
+                                            0,
+                                            me.actionsLimit - me.actionsUsed,
+                                        )} ・ ${intl.formatMessage(panelMessages.dynamite)} ${me.dynamiteLeft} ・ ${intl.formatMessage(
+                                            panelMessages.bomb,
+                                        )} ${me.bombLeft}`}
+                                        {me.inWater ? (
+                                            <span className={styles.inWater}>
+                                                {` ${intl.formatMessage(panelMessages.inWater)}`}
+                                            </span>
+                                        ) : null}
+                                    </div>
+                                </div>
+                            ) : null}
+                            {rival ? (
+                                <div className={styles.pawnRival} data-testid="koshien-practice-game-rival">
+                                    <div className={styles.pawnName}>
+                                        {`${intl.formatMessage(panelMessages.rival)}: player${rival.side} (${snapshot.strategy})`}
+                                        <span className={styles.pawnStatus}>{` ${statusLabel(rival.status)}`}</span>
+                                    </div>
+                                    <div>
+                                        {`${intl.formatMessage(panelMessages.score)} ${rival.score} / (${rival.x}:${rival.y})`}
+                                    </div>
+                                </div>
+                            ) : null}
+                        </div>
+                        <div className={styles.journalTitle}>{intl.formatMessage(panelMessages.journal)}</div>
+                        <div className={styles.journal} data-testid="koshien-practice-game-journal" ref={journalRef}>
+                            {(snapshot.journal || []).map((entry, i) => (
+                                <div
+                                    className={
+                                        entry.kind === 'error'
+                                            ? styles.journalError
+                                            : entry.kind === 'event'
+                                              ? styles.journalEvent
+                                              : styles.journalAction
+                                    }
+                                    key={i}
+                                >
+                                    {`T${entry.turn} ${entry.text}`}
+                                </div>
+                            ))}
+                        </div>
+                    </React.Fragment>
+                ) : (
+                    <p className={styles.howToStart} data-testid="koshien-practice-game-not-started">
+                        {intl.formatMessage(messages.howToStart)}
+                    </p>
+                )}
+            </div>
+        </section>
+    );
+};
+
+KoshienPracticeGame.propTypes = {
+    snapshot: PropTypes.shape({
+        connected: PropTypes.bool,
+        strategy: PropTypes.string,
+        game: PropTypes.object,
+        myMap: PropTypes.array,
+        myRival: PropTypes.array,
+        myFiend: PropTypes.object,
+        journal: PropTypes.arrayOf(
+            PropTypes.shape({
+                turn: PropTypes.number,
+                kind: PropTypes.string,
+                text: PropTypes.string,
+            }),
+        ),
+    }),
+};
+
+export { gameStateOf };
+export default KoshienPracticeGame;

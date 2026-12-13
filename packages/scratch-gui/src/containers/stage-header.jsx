@@ -21,10 +21,11 @@ const isStudentJoined = classroom =>
 // === Smalruby: End of classroom submission thumbnail ===
 // === Smalruby: Start of right column top ===
 import {isStuduinoBoardInColumn} from '../reducers/studuino-mode.js';
+import {isKoshienGameInColumn} from '../reducers/koshien-mock-panel.js';
 
 /**
- * Whether the practice board of the Studuino mode or the console fills the right column under the
- * header (the stage is hidden behind them: containers/stage.jsx). The header is then as high as the
+ * Whether the practice board of the Studuino mode, the practice game of the Smalruby Koshien (#3640) or the
+ * console fills the right column under the header (the stage is hidden behind them: containers/stage.jsx). The header is then as high as the
  * tabs on the left, so that the column starts at the top of the script area (#3197).
  * @param {object} state - The redux state.
  * @returns {boolean} True when the board or the console is in the column.
@@ -33,7 +34,8 @@ const isRightColumnInUse = state => {
     const gui = state.scratchGui;
     const mode = gui.mode || {};
     if (mode.isFullScreen || mode.isPlayerOnly) return false;
-    return isStuduinoBoardInColumn(state) || !!(gui.smalrubyConsole && gui.smalrubyConsole.visible);
+    return isStuduinoBoardInColumn(state) || isKoshienGameInColumn(state) ||
+        !!(gui.smalrubyConsole && gui.smalrubyConsole.visible);
 };
 // === Smalruby: End of right column top ===
 

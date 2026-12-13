@@ -10,6 +10,9 @@ const TOGGLE = 'scratch-gui/smalruby-console/TOGGLE';
 const ADD_LINE = 'scratch-gui/smalruby-console/ADD_LINE';
 const CLEAR = 'scratch-gui/smalruby-console/CLEAR';
 const ADD_WARNING = 'scratch-gui/smalruby-console/ADD_WARNING';
+// the practice game of the Smalruby Koshien comes first (reducers/koshien-mock-panel.js `showKoshienGame`):
+// its button and menu hide the console (as the `>_` button does)
+const SHOW_KOSHIEN_GAME = 'scratch-gui/koshien-mock-panel/SHOW_GAME';
 
 /** The most lines the console keeps: the oldest go first. */
 const MAX_CONSOLE_LINES = 1000;
@@ -73,6 +76,9 @@ const reducer = function (state, action) {
             if (lines.length > MAX_CONSOLE_LINES) lines.splice(0, lines.length - MAX_CONSOLE_LINES);
             return { ...state, lines, unread: state.visible ? 0 : state.unread + 1 };
         }
+        case SHOW_KOSHIEN_GAME:
+            if (!state.visible) return state;
+            return { ...state, visible: false, hiddenByUser: true };
         case CLEAR:
             if (state.lines.length === 0 && state.unread === 0) return state;
             return { ...state, lines: [], unread: 0 };
