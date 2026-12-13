@@ -177,7 +177,7 @@ Google Classroom への課題の配信）は、管理コンソールで許可さ
 | `school/src/gtm.cjs` | ページの `<head>` の先頭の GTM の置き場（`<!--__SMALRUBY_GTM__-->`）を、ビルドの `GTM_ID`（`GTM_ENV_AUTH`）の GTM のスニペットに置きかえる。webpack のコピー（マーカー `school pages`）が呼ぶ。`GTM_ID` は develop のビルドにだけあるので、ブランチのプレビューと dev server のページには GTM が入らない（エディタと同じ） |
 | `school/src/capture-mesh-images.mjs` | メッシュのページの画像（`school/mesh/images/`）を、dev server のエディタから headless で撮る。ブロックは VM で作業場に並べて 1 つずつ撮るので、エディタと同じ色になる。撮り直したら `build.mjs` でページを作り直す（画像の大きさを読む） |
 | `school/mesh/images/*.png` | ブロック（センサーの値・といっしょに送る・メッセージの値・イベントの送る / 送って待つ / 受け取ったとき）と、メッシュの接続の画面（ドメインの欄）。2 倍の大きさで撮り、半分の大きさで出す |
-| `packages/scratch-gui/test/unit/school-pages.test.js` | ページが原本から作られていること・節・入り口・宛先・画像・`helpLink` を確かめる |
+| `packages/scratch-gui/test/unit/school-pages.test.js` | ページが原本から作られていること・節・入り口・宛先・画像・`helpLink`・GA のイベント（`gaEvent` とページのリンクの印）・GTM とクライアント ID の差しこみを確かめる |
 
 ### 導入のページの中身と、選んだ機能で変わる決まり
 
