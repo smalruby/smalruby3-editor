@@ -3,24 +3,19 @@
 //   - 書く前に Ruby をブロックへ変える（ダウンロードと同じ下ごしらえ・F1）。変えられないときは画面を出さずに見送る（F2）。
 //     変えると Ruby の「変更あり」が消え、Ruby タブを離れるときの変換とモジュールの同期が走らなくなるので、
 //     Ruby タブと同じくここでモジュールを同期する（v2）。
-//   - 自動保存が止まったら（競合・ファイルが無い・書きこみの失敗）、1 回だけ知らせる。
+//   - 自動保存が止まったら（競合・ファイルが無い・書きこみの失敗）、1 回だけ画面の上の注意のアラートで知らせる（#3665）。
 import PropTypes from 'prop-types';
 import { useEffect, useRef } from 'react';
 import { injectIntl } from 'react-intl';
 import { connect, useStore } from 'react-redux';
-import { computerFileMessages } from '../lib/computer-file';
 import { ComputerFileAutoSaver } from '../lib/computer-file-autosave';
+import { COMPUTER_FILE_ALERT_IDS } from '../lib/computer-file-prompts';
 import intlShape from '../lib/intlShape.js';
 import log from '../lib/log';
 import { syncModules } from '../lib/module-sync';
 import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
 import { attachSaveTarget } from '../lib/save-target';
-
-const STOPPED_MESSAGES = {
-    conflict: computerFileMessages.autoSaveConflict,
-    missing: computerFileMessages.autoSaveMissing,
-    error: computerFileMessages.autoSaveFailed,
-};
+import { showStandardAlert } from '../reducers/alerts';
 
 const ComputerFileAutoSave = ({ intl, targetCodeToBlocks, vm }) => {
     const store = useStore();
@@ -56,10 +51,10 @@ const ComputerFileAutoSave = ({ intl, targetCodeToBlocks, vm }) => {
             }
             return controller.save({ getContent: () => vm.saveProjectSb3(), generation, autosave: true });
         };
+        // conflict・missing・error。アラートは閉じるボタンで閉じる（読む前に消えないよう、時間では消さない）
         const notify = (reason) => {
-            const message = STOPPED_MESSAGES[reason];
-            // eslint-disable-next-line no-alert
-            if (message && typeof window !== 'undefined') window.alert(latest.current.intl.formatMessage(message));
+            const alertId = COMPUTER_FILE_ALERT_IDS[reason];
+            if (alertId) store.dispatch(showStandardAlert(alertId));
         };
         const saver = new ComputerFileAutoSaver({ controller, save, notify });
         saver.start();

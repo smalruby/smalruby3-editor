@@ -15,6 +15,9 @@ export default {
         'Could not save the project to the file, so automatic saving has stopped. Your project has not been saved yet. Click "Save directly" to try again, or use "Save to your computer".',
     'gui.computerFile.needsPermission': 'Click to allow saving to the file and save the project.',
     'gui.computerFile.autoSaveStopped': 'Automatic saving has stopped. Click to save the project now.',
+    'gui.computerFile.overwriteTitle': 'Overwrite the file',
+    'gui.computerFile.overwriteButton': 'Overwrite',
+    'gui.computerFile.overwriteCancel': 'Cancel',
     'gui.sharedMessages.meshV1AutoMigrated':
         'The legacy Mesh service has ended. The blocks in this project have been automatically replaced with the new Mesh blocks. Please verify that it works as expected.',
     'gui.sharedMessages.meshV1BackpackAutoMigrated':

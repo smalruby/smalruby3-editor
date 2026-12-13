@@ -55,7 +55,6 @@ class SB3Downloader extends React.Component {
             // Upstream: saveProjectSb3().then(content => { onSaveFinished(); downloadBlob(...) })
             saveProjectToComputer({
                 vm: this.props.vm,
-                intl: this.props.intl,
                 projectFilename: this.props.projectFilename,
                 getContent: this.props.saveProjectSb3,
                 download: downloadBlob,

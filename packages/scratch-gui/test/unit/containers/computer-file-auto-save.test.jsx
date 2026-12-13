@@ -7,6 +7,7 @@ import { combineReducers, createStore } from 'redux';
 import ComputerFileAutoSave from '../../../src/containers/computer-file-auto-save.jsx';
 import { AUTO_SAVE_DELAY_MS } from '../../../src/lib/computer-file-autosave';
 import { detachSaveTarget, getSaveTargetController } from '../../../src/lib/save-target';
+import alertsReducer from '../../../src/reducers/alerts';
 import googleDriveFileReducer from '../../../src/reducers/google-drive-file';
 import projectChangedReducer from '../../../src/reducers/project-changed';
 import { LoadingState } from '../../../src/reducers/project-state';
@@ -40,6 +41,7 @@ const makeStore = (vm) =>
     createStore(
         combineReducers({
             scratchGui: combineReducers({
+                alerts: alertsReducer,
                 dnclMode: (state = { dnclMode: false, japaneseEditError: false }) => state,
                 googleDriveFile: googleDriveFileReducer,
                 projectChanged: projectChangedReducer,
@@ -53,6 +55,8 @@ const makeStore = (vm) =>
             }),
         }),
     );
+
+const shownAlertIds = (store) => store.getState().scratchGui.alerts.alertsList.map((a) => a.alertId);
 
 const makeHandle = () => {
     const handle = {
@@ -169,6 +173,7 @@ describe('ComputerFileAutoSave', () => {
         expect(handle.createWritable).not.toHaveBeenCalled();
         expect(vm.setEditingTarget).not.toHaveBeenCalled();
         expect(window.alert).not.toHaveBeenCalled();
+        expect(shownAlertIds(store)).toEqual([]);
         expect(store.getState().scratchGui.saveTarget).toMatchObject({ dirtyCount: 1, problem: null });
     });
 
@@ -180,12 +185,31 @@ describe('ComputerFileAutoSave', () => {
         });
         await waitDelay();
         expect(handle.contents).toEqual([]);
-        expect(window.alert).toHaveBeenCalledTimes(1);
+        // デザインシステムの注意のアラートで知らせる。ブラウザの alert は使わない（#3665）
+        expect(window.alert).not.toHaveBeenCalled();
+        expect(shownAlertIds(store)).toEqual(['computerFileAutoSaveConflict']);
+        const [shown] = store.getState().scratchGui.alerts.alertsList;
+        expect(shown).toMatchObject({ level: 'warn', closeButton: true });
         act(() => {
             vm.emit('PROJECT_CHANGED');
         });
         await waitDelay();
-        expect(window.alert).toHaveBeenCalledTimes(1);
+        expect(shownAlertIds(store)).toEqual(['computerFileAutoSaveConflict']);
         expect(store.getState().scratchGui.saveTarget.problem).toBe('conflict');
+    });
+
+    test('#3665: a write that fails stops the automatic saving and tells with the warning alert', async () => {
+        targetCodeToBlocks.mockResolvedValue({ result: true, errors: [], apply: jest.fn(async () => {}) });
+        handle.createWritable.mockImplementation(async () => {
+            const error = new Error('disk full');
+            error.name = 'QuotaExceededError';
+            throw error;
+        });
+        act(() => {
+            vm.emit('PROJECT_CHANGED');
+        });
+        await waitDelay();
+        expect(window.alert).not.toHaveBeenCalled();
+        expect(shownAlertIds(store)).toEqual(['computerFileAutoSaveFailed']);
     });
 });
