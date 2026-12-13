@@ -55,7 +55,7 @@ ul.settings{padding-left:1.2em;max-width:60em}ul.settings li{margin:0 0 8px}
 button.btn{font-family:inherit;cursor:pointer}
 .copied{font-size:12px;font-weight:700;color:#0A8562;margin:0;padding:0 10px}.copied:empty{display:none}
 .mail pre{margin:0;padding:12px 14px;font:13px/1.6 Menlo,Consolas,"Noto Sans JP",monospace;white-space:pre-wrap;max-height:360px;overflow:auto}
-@media print{.mail-btns,.copied{display:none}.mail pre{max-height:none}.chip input:not(:checked)+span{display:none}.head{-webkit-print-color-adjust:exact;print-color-adjust:exact}.toc{display:none}.cards{display:block}.card{break-inside:avoid;margin:0 0 8px}}
+@media print{button,a.btn,.mail-btns,.copied,.entry,.card-foot{display:none}.mail pre{max-height:none}.chip input:not(:checked)+span{display:none}.head{-webkit-print-color-adjust:exact;print-color-adjust:exact}.toc{display:none}.cards{display:block}.card{break-inside:avoid;margin:0 0 8px}}
 `;
 
 const page = ({ depth, title, description, canonical, crumbs, body, script = '' }) => {
