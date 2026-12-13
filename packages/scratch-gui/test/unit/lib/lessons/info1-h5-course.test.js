@@ -133,23 +133,32 @@ describe('H5 goals', () => {
 
     test('1-2 count: counted 600 throws or more in one run and printed the counts', () => {
         const counted = (n) =>
-            evaluate('info1-h5-l1-count', [['operator_random', {}, n], ['data_replaceitemoflist', {}, n], [PRINT, {}, 6]]);
+            evaluate('info1-h5-l1-count', [
+                ['operator_random', {}, n],
+                ['data_replaceitemoflist', {}, n],
+                [PRINT, {}, 6],
+            ]);
         expect(counted(600)).toBe(true);
         expect(counted(1000)).toBe(true);
         expect(counted(60)).toBe(false);
     });
 
     test('1-3 queue: changed kuru to 4 or more and ran the simulation', () => {
-        const ran = [['operator_random', {}, 100], print(3)];
+        const ran = [['control_repeat_until', {}, 60], ['operator_random', {}, 100], print(3)];
         expect(evaluate('info1-h5-l1-queue', ran, { variables: [variable('kuru', 4)] })).toBe(true);
         expect(evaluate('info1-h5-l1-queue', ran, { variables: [variable('kuru', 3)] })).toBe(false);
         expect(evaluate('info1-h5-l1-queue', [], { variables: [variable('kuru', 4)] })).toBe(false);
+        // くり返し（60 分）が動かずに表示しただけでは通さない
+        expect(evaluate('info1-h5-l1-queue', [print(3)], { variables: [variable('kuru', 4)] })).toBe(false);
     });
 
     test('1-4 compare: printed the result of 5 settings in one run', () => {
-        expect(evaluate('info1-h5-l1-compare', [['operator_random', {}, 600], [PRINT, { TEXT: '1: 0' }, 5]])).toBe(
-            true,
-        );
+        const loop = ['control_repeat_until', {}, 300];
+        expect(
+            evaluate('info1-h5-l1-compare', [loop, ['operator_random', {}, 600], [PRINT, { TEXT: '1: 0' }, 5]]),
+        ).toBe(true);
+        // 「表示する」を 5 行書くだけでは通さない
+        expect(evaluate('info1-h5-l1-compare', [[PRINT, { TEXT: '1: 0' }, 5]])).toBe(false);
         expect(evaluate('info1-h5-l1-compare', [['operator_random', {}, 120], print(2)])).toBe(false);
     });
 });

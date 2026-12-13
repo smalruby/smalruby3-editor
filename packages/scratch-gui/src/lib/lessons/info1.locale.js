@@ -128,7 +128,8 @@ export const ja = {
     [`${C}info1-h5-l1-dice.name`]: 'サイコロをふろう',
     [`${C}info1-h5-l1-dice.task`]: '乱数(6) は 0 から 5 までの整数の乱数だよ。1 から 6 の目が出るサイコロにしよう',
     [`${C}info1-h5-l1-dice.step1`]: '乱数(6) のうしろに + 1 を書こう。0〜5 に 1 を足すと、1〜6 になるよ。',
-    [`${C}info1-h5-l1-dice.step2`]: 'ツールバーの ▶ を何回か押して、1 から 6 の目が出るか見よう。押すたびに変わるよ。',
+    [`${C}info1-h5-l1-dice.step2`]:
+        'ツールバーの ▶ を何回か押して、1 から 6 の目が出るか見よう。押すたびに変わるよ。',
     [`${C}info1-h5-l1-dice.debug1`]: '+ 1 は 乱数(6) の ( ) の外に書くよ。乱数(6 + 1) にすると 0〜6 になるよ。',
     [`${C}info1-h5-l1-dice.debug2`]: '書きかえたあと、▶ か緑の旗を押して動かしたか見よう。',
     [`${C}info1-h5-l1-dice.quiz.question`]: '乱数(10) + 1 で出る数の範囲は？',
@@ -147,7 +148,8 @@ export const ja = {
         'ツールバーの ▶ を押そう。60 回のときより、どの目の度数も 100 に近くなって、そろってくるよ。',
     [`${C}info1-h5-l1-count.debug1`]: '(01) の行が kaisuu = 600 になっているか見よう。',
     [`${C}info1-h5-l1-count.debug2`]: '60 回のときと 600 回のときを何回か動かして、度数のばらつきを比べよう。',
-    [`${C}info1-h5-l1-count.quiz.question`]: 'サイコロをふる回数をもっとふやすと、それぞれの目の度数の割合はどうなる？',
+    [`${C}info1-h5-l1-count.quiz.question`]:
+        'サイコロをふる回数をもっとふやすと、それぞれの目の度数の割合はどうなる？',
     [`${C}info1-h5-l1-count.quiz.choice1`]: 'どれか 1 つの目だけが多くなる',
     [`${C}info1-h5-l1-count.quiz.choice2`]: 'どの目も 6 分の 1 に近づく',
     [`${C}info1-h5-l1-count.quiz.choice3`]: '毎回まったく同じ度数になる',
@@ -164,8 +166,7 @@ export const ja = {
         'ツールバーの ▶ を何回か押して、kuru = 3 のときと最大を比べよう。乱数なので、押すたびに結果が変わるよ。',
     [`${C}info1-h5-l1-queue.debug1`]: '(01) の行が kuru = 4 になっているか見よう。',
     [`${C}info1-h5-l1-queue.debug2`]: '1 回の結果だけで決めず、何回か動かして比べよう。',
-    [`${C}info1-h5-l1-queue.quiz.question`]:
-        '来る確率が、会計の済む確率と同じか大きいと、待つ人数はどうなりやすい？',
+    [`${C}info1-h5-l1-queue.quiz.question`]: '来る確率が、会計の済む確率と同じか大きいと、待つ人数はどうなりやすい？',
     [`${C}info1-h5-l1-queue.quiz.choice1`]: '時間がたつにつれて、ふえていきやすい',
     [`${C}info1-h5-l1-queue.quiz.choice2`]: 'いつも 0 人のまま',
     [`${C}info1-h5-l1-queue.quiz.choice3`]: '毎分きっかり 1 人ずつへる',
@@ -183,7 +184,8 @@ export const ja = {
         'matsu = 0 と saidai = 0 を kuru のくり返しの中に書いたか見よう。外にあると、前の kuru の値が残るよ。',
     [`${C}info1-h5-l1-compare.debug2`]:
         '表示する(kuru, ": ", saidai) は、60 分のくり返しの外で、kuru のくり返しの中に書くよ。',
-    [`${C}info1-h5-l1-compare.quiz.question`]: '乱数を使うシミュレーションで、1 つの設定の結果を確かめるときによいのは？',
+    [`${C}info1-h5-l1-compare.quiz.question`]:
+        '乱数を使うシミュレーションで、1 つの設定の結果を確かめるときによいのは？',
     [`${C}info1-h5-l1-compare.quiz.choice1`]: '1 回だけ動かして決める',
     [`${C}info1-h5-l1-compare.quiz.choice2`]: '何回も動かして、結果の傾向を見る',
     [`${C}info1-h5-l1-compare.quiz.choice3`]: '乱数をやめて、いつも同じ数にする',
@@ -500,8 +502,7 @@ export const en = {
     'gui.lessons.lesson.info1-h5-l1.name': 'Simulate with random numbers',
 
     [`${C}info1-h5-l1-dice.name`]: 'Roll a die',
-    [`${C}info1-h5-l1-dice.task`]:
-        '乱数(6) is a random integer from 0 to 5. Make it a die that shows 1 to 6',
+    [`${C}info1-h5-l1-dice.task`]: '乱数(6) is a random integer from 0 to 5. Make it a die that shows 1 to 6',
     [`${C}info1-h5-l1-dice.step1`]: 'Write + 1 after 乱数(6). Adding 1 to 0-5 makes 1-6.',
     [`${C}info1-h5-l1-dice.step2`]:
         'Press ▶ on the toolbar a few times and see that it shows 1 to 6. It changes each time.',
@@ -522,7 +523,8 @@ export const en = {
     [`${C}info1-h5-l1-count.step3`]:
         'Press ▶ on the toolbar. Compared with 60 times, every frequency gets closer to 100 and they even out.',
     [`${C}info1-h5-l1-count.debug1`]: 'Check that line (01) is kaisuu = 600.',
-    [`${C}info1-h5-l1-count.debug2`]: 'Run 60 times and 600 times a few times each and compare how the frequencies vary.',
+    [`${C}info1-h5-l1-count.debug2`]:
+        'Run 60 times and 600 times a few times each and compare how the frequencies vary.',
     [`${C}info1-h5-l1-count.quiz.question`]:
         'If you roll the die many more times, what happens to the share of each face?',
     [`${C}info1-h5-l1-count.quiz.choice1`]: 'Only one face becomes frequent',

@@ -7731,8 +7731,8 @@ const h5CountCode = (kaisuu) =>
     '  @me = rand(6)\n  @_array_Kaisu_[@me] = @_array_Kaisu_[@me] + 1\n  @i += 1\nend\n' +
     '@k = 0\nwhile @k <= 5\n  console.puts((@k + 1).to_s + "の目: " + @_array_Kaisu_[@k].to_s)\n  @k += 1\nend\n';
 // 待ち行列: 1 分ごとに、10 分の kuru の確率で 1 人来て、並んでいれば 10 分の deru の確率で 1 人の会計が済む。60 分のあいだの
-// 待つ人数（matsu）の最大（saidai）を表示する。1 分の中の処理（来る → 済む → 最大を更新）を `indent` だけ字下げして返す
-const h5QueueMinute = (indent) =>
+// 待つ人数（matsu）の最大（saidai）を表示する。1 分の中の処理（来る → 済む → 最大を更新）を `pad` だけ字下げして返す
+const h5QueueMinute = (pad) =>
     [
         'while @fun <= 60',
         '  if rand(10) < @kuru',
@@ -7747,7 +7747,7 @@ const h5QueueMinute = (indent) =>
         '  @fun += 1',
         'end',
     ]
-        .map((line) => `${indent}${line}\n`)
+        .map((line) => `${pad}${line}\n`)
         .join('');
 const h5QueueCode = (kuru) =>
     `@kuru = ${kuru}\n@deru = 4\n@matsu = 0\n@saidai = 0\n@fun = 1\n${h5QueueMinute('')}console.puts(@saidai)\n`;
@@ -7761,7 +7761,7 @@ const H5_COUNT_JA =
     'kaisuu = 600\nKaisu = [0, 0, 0, 0, 0, 0]\ni を 1 から kaisuu まで 1 ずつ増やしながら繰り返す:\n' +
     '    me = 乱数(6)\n    Kaisu[me] = Kaisu[me] + 1\nk を 0 から 5 まで 1 ずつ増やしながら繰り返す:\n' +
     '    表示する(k + 1, "の目: ", Kaisu[k])\n';
-const h5QueueMinuteJa = (indent) =>
+const h5QueueMinuteJa = (pad) =>
     [
         'fun を 1 から 60 まで 1 ずつ増やしながら繰り返す:',
         '    もし 乱数(10) < kuru ならば:',
@@ -7771,7 +7771,7 @@ const h5QueueMinuteJa = (indent) =>
         '    もし matsu > saidai ならば:',
         '        saidai = matsu',
     ]
-        .map((line) => `${indent}${line}\n`)
+        .map((line) => `${pad}${line}\n`)
         .join('');
 const H5_QUEUE_JA = `kuru = 4\nderu = 4\nmatsu = 0\nsaidai = 0\n${h5QueueMinuteJa('')}表示する(saidai)\n`;
 const H5_COMPARE_JA =
@@ -7843,12 +7843,18 @@ const info1H5Lesson1 = defineLesson({
             debug: debugTips('info1-h5-l1-queue', 2),
             goal: [
                 { type: 'variable', name: 'kuru', target: 'sprite', value: { gte: 4 } },
-                { type: 'uses', trigger: H0_CLICK, together: true, blocks: ['operator_random', H0_PRINT] },
+                {
+                    type: 'uses',
+                    trigger: H0_CLICK,
+                    together: true,
+                    blocks: ['control_repeat_until', 'operator_random', H0_PRINT],
+                },
             ],
             quiz: challengeQuiz('info1-h5-l1-queue', 0),
             code: h5QueueCode(4),
         },
         // 1-4 値を変えて比べよう（発展）: kuru を 1 から 5 まで変えるくり返しで包み、1 回の実行で 5 つの結果を表示した
+        // （「表示する」を 5 行書くだけでは、くり返しと乱数が動かないので通さない）
         {
             id: 'info1-h5-l1-compare',
             advanced: true,
@@ -7865,7 +7871,7 @@ const info1H5Lesson1 = defineLesson({
                     type: 'uses',
                     trigger: H0_CLICK,
                     together: true,
-                    blocks: ['operator_random', { opcode: H0_PRINT, count: 5 }],
+                    blocks: ['control_repeat_until', 'operator_random', { opcode: H0_PRINT, count: 5 }],
                 },
             ],
             quiz: challengeQuiz('info1-h5-l1-compare', 1),
