@@ -178,7 +178,7 @@ describe('Smalruby Lessons: finishing the course', () => {
         await driver.executeScript(`window.localStorage.removeItem(${JSON.stringify(PROGRESS_KEY)})`);
 
         // 13 個とも、レッスン表から開ける（課題バーの「何個め / レッスンの数」と課題の 1 行）
-        expect(COURSE.lessons.map((l) => l.challenges.length)).toEqual([4, 4, 5]);
+        expect(COURSE.lessons.map((l) => l.challenges.length)).toEqual([5, 4, 5]);
         // （やめると、開いたときのレッスン表にもどる）
         await openLibrary();
         for (const lesson of COURSE.lessons) {

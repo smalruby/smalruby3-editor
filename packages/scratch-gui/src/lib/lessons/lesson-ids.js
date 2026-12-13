@@ -133,6 +133,8 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'rhythm-l1-ending',
         'rhythm-l1-together',
         'rhythm-l1-melody',
+        'blocks-l1-fix-arrow',
+        'rhythm-l1-fix',
         'polygon-l1-triangle',
         'polygon-l1-repeat',
         'polygon-l1-heptagon',

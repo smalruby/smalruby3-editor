@@ -84,6 +84,11 @@ export const OPERATIONS = {
         await click();
     },
     'blocks-l1-repeat': async ({ press }) => press('1'),
+    // まちがいをなおそう（#3704）: 2 と同じく上と下の矢印キーを押す
+    'blocks-l1-fix-arrow': async ({ press }) => {
+        await press('ArrowUp');
+        await press('ArrowDown');
+    },
     'blocks-l1-if': async ({ vm, touch }) => {
         vm.greenFlag();
         await sleep(150);
@@ -320,6 +325,7 @@ export const OPERATIONS = {
     'rhythm-l1-beat': async ({ vm, stage }) => rhythmFlag(vm, stage),
     'rhythm-l1-repeat': async ({ vm, stage }) => rhythmFlag(vm, stage),
     'rhythm-l1-ending': async ({ vm, stage }) => rhythmFlag(vm, stage),
+    'rhythm-l1-fix': async ({ vm, stage }) => rhythmFlag(vm, stage),
     'rhythm-l1-together': async ({ vm, stage }) => rhythmFlag(vm, stage),
     // 旗で楽器をえらんでから、1・2・3 のキーでド・レ・ミ
     'rhythm-l1-melody': async ({ vm, stage, press }) => {
