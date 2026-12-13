@@ -93,8 +93,11 @@ test('smalruby-jp.sh keeps the other settings and adds nothing twice', () => {
 test('the template, post-create.sh and README tell how to use /smalruby.jp', () => {
     const example = readFileSync(EXAMPLE, 'utf8');
     assert.match(example, /^\s*\/\/ ,"source=\$\{localEnv:HOME\}\/smalruby\.github\.com,target=\/smalruby\.jp,type=bind"$/m);
-    assert.match(readFileSync(POST_CREATE, 'utf8'), /\.devcontainer\/smalruby-jp\.sh/);
+    // 失敗しても post-create 全体を止めない（後ろのコミットのフックの設定まで進める）
+    assert.match(readFileSync(POST_CREATE, 'utf8'), /\.devcontainer\/smalruby-jp\.sh \\\n\s*\|\| echo /);
     const readme = readFileSync(README, 'utf8');
     assert.match(readme, /\/smalruby\.jp/);
     assert.match(readme, /bot-git -C \/smalruby\.jp push/);
+    // Bot が master へ直接 push してサイトを書きかえられないよう、App を入れる前にルールセットを張る
+    assert.match(readme, /App を入れる前に.*`master` にルールセットを張る/);
 });

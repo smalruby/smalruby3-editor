@@ -551,8 +551,8 @@ autopilot の daemon は古い値のままなので、新しいウィンドウ�
 
 ### smalruby.jp のソースを扱う（`/smalruby.jp`）
 
-smalruby.jp（NPO のサイト・LP）のソースは、公開の `smalruby/smalruby.github.com` にある（EPIC #2814 で、ソースはこのリポジトリのまま
-にすると決めた）。公開リポジトリなので、コンテナ（autopilot の worker を含む）に入れてよい（private の education とは違う）。
+smalruby.jp（NPO のサイト・LP）のソースは、公開の `smalruby/smalruby.github.com` にあり、そこに置いたままにする
+（smalruby3-editor には移さない）。公開リポジトリなので、コンテナ（autopilot の worker を含む）に入れてよい（private の education とは違う）。
 
 **人間がホストですること（一度だけ）**
 
@@ -564,10 +564,16 @@ smalruby.jp（NPO のサイト・LP）のソースは、公開の `smalruby/smal
    ```jsonc
    ,"source=${localEnv:HOME}/smalruby.github.com,target=/smalruby.jp,type=bind"
    ```
-3. GitHub App（`smalruby3-editor-bot`）を smalruby.github.com にも入れる（Organization の設定 → GitHub Apps →
+3. **App を入れる前に**、smalruby.github.com の `master` にルールセットを張る（リポジトリの Settings → Rules → Rulesets）。
+   対象は `master`、「Require a pull request before merging」で Approve を 1 つ必須にし、Bypass list に
+   `smalruby3-editor-bot` を入れない（smalruby3-editor の develop と同じ形・脅威の洗い出しの T13）。
+   smalruby.jp は GitHub Pages で `master` からそのまま公開されるので、張らないと、乗っ取られたコンテナが
+   Bot で `master` へ直接 push して、すぐにサイトを書きかえられる。
+4. GitHub App（`smalruby3-editor-bot`）を smalruby.github.com にも入れる（Organization の設定 → GitHub Apps →
    `smalruby3-editor-bot` → Repository access に `smalruby.github.com` を足す）。入れないと、Bot で push・PR を出せない。
    同じ installation に足せば、`~/.config/smalruby-bot/config` の `INSTALLATION_ID` は変えなくてよい。
-4. コンテナを作り直す（`devpod stop` → `bin/devpod-up-checked`。マウントを足したので、作り直しが要る）。
+   PR のマージは、人間が GitHub で Approve して行う（Bot はマージしない）。
+5. コンテナを作り直す（`devpod stop` → `bin/devpod-up-checked`。マウントを足したので、作り直しが要る）。
 
 **コンテナの中で**
 

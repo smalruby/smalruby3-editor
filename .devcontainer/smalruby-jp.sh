@@ -25,7 +25,9 @@ if [[ ! -d "${SMALRUBY_JP_DIR}" ]]; then
     exit 0
 fi
 
-if ! git config --system --get-all safe.directory 2>/dev/null | grep -qxF "${SMALRUBY_JP_DIR}"; then
+# 一覧を先に受けてから探す (pipefail の下で grep -q が先に終わると、git が SIGPIPE で落ちて二重に足すため)。
+safe_dirs="$(git config --system --get-all safe.directory 2>/dev/null || true)"
+if ! grep -qxF "${SMALRUBY_JP_DIR}" <<< "${safe_dirs}"; then
     git config --system --add safe.directory "${SMALRUBY_JP_DIR}"
     echo "smalruby-jp: git safe.directory += ${SMALRUBY_JP_DIR}"
 fi

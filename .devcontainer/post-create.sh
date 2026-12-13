@@ -136,7 +136,9 @@ done
 
 # ----- smalruby.jp のソース (/smalruby.jp) -----
 # devcontainer.json の個人のマウントで /smalruby.jp を足したときだけ、git と Claude Code で扱えるようにする。
-/app/.devcontainer/smalruby-jp.sh
+# 失敗しても post-create 全体は止めない (下のコミットのフックの設定まで進める)。
+/app/.devcontainer/smalruby-jp.sh \
+    || echo "post-create: smalruby-jp.sh failed (skipped; run .devcontainer/smalruby-jp.sh by hand)"
 
 # ----- git / worktree セットアップ -----
 GIT_COMMON_DIR=$(git rev-parse --git-common-dir 2>/dev/null || echo "")
