@@ -35,7 +35,9 @@
 
 ### 右の列の練習ゲーム（koshien-right-column・koshien-practice-game）
 
-![右の列の練習ゲーム](screenshots/0107-right-column-practice-game-1280x800.png)
+![右の列の練習ゲーム（対戦中）](screenshots/0107-right-column-practice-game-1280x800.png)
+
+対戦中の右の列（ステージ「中」。下の「サンプルAI」を緑の旗で動かし、10 ターン進めたところ）。上から、見出しと札「対戦中」・盤面・ターンと「すべて / じぶん」・自分と相手の点数・ログ・「練習ゲームと本番の違いを見る」。
 
 決まりの正は `docs/design-system/code-tab.md` の「甲子園の練習ゲームの右の列」（同意したモックアップ: https://claude.ai/artifact/2RCNL9vu4LGV6YwZ2pFogk）。
 
