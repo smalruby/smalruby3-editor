@@ -3,12 +3,12 @@
 // 「甲子園の練習ゲームの右の列」.
 import { JAPANESE_TAB_INDEX } from '../../../src/reducers/editor-tab';
 import reducer, {
-    closeKoshienMockPanel,
+    showKoshienStage,
     isKoshienColumnActive,
     isKoshienGameAvailable,
     isKoshienGameInColumn,
     koshienMockPanelInitialState,
-    openKoshienMockPanel,
+    hideKoshienStage,
     setKoshienLoaded,
     showKoshienGame,
 } from '../../../src/reducers/koshien-mock-panel';
@@ -33,21 +33,21 @@ describe('koshien-mock-panel reducer', () => {
         expect(koshienMockPanelInitialState).toEqual({ loaded: false, stageShown: false });
     });
 
-    test('the strip shows the stage, the button (open) brings the game back', () => {
-        const stage = reducer(koshienMockPanelInitialState, closeKoshienMockPanel());
+    test('the strip shows the stage, hiding it brings the game back', () => {
+        const stage = reducer(koshienMockPanelInitialState, showKoshienStage());
         expect(stage.stageShown).toBe(true);
-        expect(reducer(stage, openKoshienMockPanel()).stageShown).toBe(false);
+        expect(reducer(stage, hideKoshienStage()).stageShown).toBe(false);
         expect(reducer(stage, showKoshienGame()).stageShown).toBe(false);
     });
 
     test('the `>_` button brings the game back (the game comes first)', () => {
-        const stage = reducer(koshienMockPanelInitialState, closeKoshienMockPanel());
+        const stage = reducer(koshienMockPanelInitialState, showKoshienStage());
         expect(reducer(stage, toggleSmalrubyConsole()).stageShown).toBe(false);
     });
 
     test('loading the extension again shows the game first', () => {
         let state = reducer(koshienMockPanelInitialState, setKoshienLoaded(true));
-        state = reducer(state, closeKoshienMockPanel());
+        state = reducer(state, showKoshienStage());
         state = reducer(state, setKoshienLoaded(false));
         expect(state).toEqual({ loaded: false, stageShown: false });
         // the same value keeps the state as it is

@@ -1,8 +1,8 @@
-// === Smalruby: This file is Smalruby-specific (Koshien practice game panel) ===
+// === Smalruby: This file is Smalruby-specific (Koshien practice game in the right column) ===
 import PropTypes from 'prop-types';
 import React from 'react';
 import { connect } from 'react-redux';
-import { openKoshienMockPanel, setKoshienLoaded } from '../reducers/koshien-mock-panel';
+import { hideKoshienStage, setKoshienLoaded } from '../reducers/koshien-mock-panel';
 
 // Runtime event the koshien VM extension emits on every mock state change
 // (KoshienBlocks.MOCK_STATE_EVENT). The latest snapshot is also kept on
@@ -118,7 +118,7 @@ const mapStateToProps = (state) => ({
 
 const mapDispatchToProps = (dispatch) => ({
     onSetLoaded: (loaded) => dispatch(setKoshienLoaded(loaded)),
-    onShowGame: () => dispatch(openKoshienMockPanel()),
+    onShowGame: () => dispatch(hideKoshienStage()),
 });
 
 export { KoshienMockPanel };

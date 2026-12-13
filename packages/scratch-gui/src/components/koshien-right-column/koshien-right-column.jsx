@@ -4,7 +4,7 @@ import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import { STAGE_DISPLAY_SIZES } from '../../lib/layout-constants.js';
 import { getStageDimensions } from '../../lib/screen-utils.js';
-import { closeKoshienMockPanel, isKoshienGameInColumn } from '../../reducers/koshien-mock-panel.js';
+import { showKoshienStage, isKoshienGameInColumn } from '../../reducers/koshien-mock-panel.js';
 import stripStyles from '../japanese-right-column/japanese-right-column.css';
 import KoshienPracticeGame from '../koshien-practice-game/koshien-practice-game.jsx';
 import styles from '../studuino-right-column/studuino-right-column.css';
@@ -143,7 +143,7 @@ const mapStateToProps = (state) => {
 };
 
 const mapDispatchToProps = (dispatch) => ({
-    onShowStage: () => dispatch(closeKoshienMockPanel()),
+    onShowStage: () => dispatch(showKoshienStage()),
 });
 
 export { KoshienRightColumn };

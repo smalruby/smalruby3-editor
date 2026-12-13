@@ -676,7 +676,6 @@ test/unit/components/*
 !test/unit/components/smalrubot-firmware-modal.test.jsx
 !test/unit/components/genai-copy-step.test.jsx
 !test/unit/components/bug-report-modal-date.test.jsx
-!test/unit/components/koshien-mock-panel.test.jsx
 !test/unit/components/koshien-settings-modal.test.jsx
 !test/unit/components/lesson-settings-field-close.test.jsx
 !test/unit/components/lesson-course-picker.test.jsx

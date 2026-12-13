@@ -48,29 +48,16 @@
 - **緑の旗**: ステージを見ているときに押すと、練習ゲームを出してから動かす（`PROJECT_START`）。`connectGame` で新しくつないだときも練習ゲームを出す。
 - **メニュー**: 「スモウルビー甲子園 > 練習ゲームを出す」で練習ゲームを出す。練習ゲームを出せないところ（日本語タブ・Studuino モード）では、この項目を出さない（押すとコンソールを隠してしまうため）。
 - **タブ**: コード・コスチューム・音・ルビーのどのタブでも練習ゲームを出し、出し入れの状態はそのまま。日本語タブ（右の列はいつもコンソール）・Studuino モード・全画面・プレーヤーでは、いつもの右の列。
-- 拡張機能を入れたとき・`connectGame` のときに浮かぶパネルは開かない（浮かぶパネルの部品 `koshien-mock-panel/` のコードは、描画の関数を右の列の練習ゲームが使っている。パネルそのものは次の作業で消す）。
+- **全画面・プレーヤー**: いつものステージを出す（練習ゲームは出さない）。
+- 以前の、動かす・小さくする・閉じるができる浮かぶパネルはなくした（コードエリアとステージの上に重なり、ブロックやステージを隠したため）。盤面・ターン数・点数・ログの見え方は、右の列の練習ゲームがそのまま引き継いでいる。盤面のスプライトは公式ビューアの画像を許可を得て同梱。
 
-### 練習ゲームパネル（koshien-mock-panel・画面には出さない）
+#### 緑の旗
 
-![練習ゲームパネル](screenshots/0102-practice-game-panel-1280x800.png)
-
-以前の、移動・最小化・閉じるができる浮かぶパネル。いまは画面に出さない（右の列の練習ゲームに置きかえた）。盤面・ターン数・スコア・ログの見え方は、右の列の練習ゲームがそのまま引き継いでいる。
-
-- 盤面のスプライトは公式ビューアの画像を許可を得て同梱
-
-#### 緑の旗・停止ボタン
-
-右の列の練習ゲームには旗・止めるのボタンを置かない（ステージの見出しの旗・止めるが、練習ゲームを出していても見える）。以下は画面に出さないパネルのもの。
-
-「ターン N / 50」の右端に**緑の旗**と**停止（赤）**のボタンがある。ステージの同名ボタンと完全に同じ挙動（`vm.greenFlag()` / `vm.stopAll()`）で、パネルがステージを隠していてもゲームを開始・停止できる。未接続（ヒント表示）のときも表示される。
-
-緑の旗は、ステージの旗と同じく、ルビー（日本語）タブで書きかえたプログラムを**先にブロックへ変えてから**動かす（`src/lib/run-green-flag.js` の `runGreenFlagWithChangedCode`。コンテナは `RubyToBlocksConverterHOC` で包んである）。プログラムにまちがいがあれば動かさず、ルビー（日本語）タブでまちがいを知らせる。
+右の列の練習ゲームには旗・止めるのボタンを置かない（ステージの見出しの旗・止めるが、練習ゲームを出していても見える）。
 
 **緑の旗を押すと**: モックの状態がリセットされ、スクリプトエリアの「プレイヤー名を◯◯にしてゲームサーバーへ接続する」HAT ブロックが起動して、その下につながったブロックが最初から実行される（＝マップが表示され、AI が動き出す）。VM 側は `PROJECT_START` で `startHats('koshien_connectGame')` を呼ぶ（`koshien: green flag started N connect-game thread(s)` をログ出力）。副作用は実 Runtime のテスト `test/unit/koshien_green_flag_hats.js` で担保。
 
 #### 「すべて」/「じぶん」表示切替
-
-![じぶん表示](screenshots/0104-practice-panel-my-view-1280x800.png)
 
 盤面は 2 つの表示をボタンで切り替えられる:
 
@@ -80,15 +67,11 @@
   ゴールは接続時に教えられるので金枠で表示、相手は最後に視界に入った位置にだけ表示。
   「すべて」と見比べることで「探索していないから差分が出ている」ことを確認できる
 
-#### ログの拡大
+#### ログ
 
-![ログ拡大](screenshots/0105-practice-panel-log-expanded-1280x800.png)
-
-「ログ」ラベル右端の「🔲 拡大」ボタンで、じぶん/あいてペインを隠してログを縦に広げられる（表示切替・ターン・緑の旗/停止ボタンは残る）。「🔳通常」で元に戻る。長い実行ログを追いながらデバッグするときに使う。
+対戦中は、いちばん新しい行が見えるようにログを下までスクロールする。ゲームが終わったら自動ではスクロールしないので、上へ戻って全体を読める。
 
 #### マスのツールチップ
-
-![ツールチップ](screenshots/0106-practice-panel-tooltip-1280x800.png)
 
 盤面のマスにマウスを 300ms 置くと、そのマスの情報が吹き出しで表示される（マウスを動かしても 300ms は残る）:
 
@@ -135,7 +118,7 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 
 #### コンポーネント
 
-- `packages/scratch-gui/src/components/koshien-mock-panel/` — 練習ゲームパネル（画面には出さない）。盤面の描画（`drawGame`・マスの大きさを渡せる）と公式スプライト画像を、右の列の練習ゲームが使う
+- `packages/scratch-gui/src/components/koshien-mock-panel/` — 練習ゲームの盤面の描画（`drawGame`・マスの大きさを渡せる）・公式スプライト画像・盤面とマスの文言。右の列の練習ゲームが使う（部品は描かない）
 - `packages/scratch-gui/src/components/koshien-practice-game/` — 右の列の練習ゲーム（見出し・盤面・点数・ログを縦に）
 - `packages/scratch-gui/src/components/koshien-right-column/` — 右の列を練習ゲームにし、スプライトと背景の一覧を下の札の後ろに隠す
 - `packages/scratch-gui/src/components/koshien-practice-game-button/` — 旗・止める・`>_` の右の練習ゲームのボタン
@@ -297,7 +280,7 @@ end
 ## テスト
 
 - VM 単体テスト: `packages/scratch-vm/test/unit/extension_koshien.js`（ブロック/クライアント）、`koshien_mock_game.js`（ゲームエンジン）、`koshien_map_utils.js`（ユーティリティ）、`koshien_green_flag_hats.js`（緑の旗 → 接続HAT起動を実 Runtime で検証）、`koshien_ruby_type_check.js`（本番と同じくエラーで止める書き方）
-- GUI 単体テスト: `packages/scratch-gui/test/unit/lib/koshien-mock-config.test.js`、`test/unit/components/koshien-settings-modal.test.jsx`、`test/unit/components/koshien-mock-panel.test.jsx`、`test/unit/containers/koshien-mock-panel.test.jsx`、`test/unit/reducers/koshien-mock-panel-reducer.test.js`、`test/unit/components/koshien-right-column.test.jsx`
+- GUI 単体テスト: `packages/scratch-gui/test/unit/lib/koshien-mock-config.test.js`、`test/unit/components/koshien-settings-modal.test.jsx`、`test/unit/containers/koshien-mock-panel.test.jsx`、`test/unit/reducers/koshien-mock-panel-reducer.test.js`、`test/unit/components/koshien-right-column.test.jsx`
 - GUI integration テスト: `packages/scratch-gui/test/integration/koshien-right-column.test.js`（拡張機能を入れる → 右の列が練習ゲーム、`>_` → コンソール → 閉じると練習ゲーム、札 → ステージ → ボタンで戻る、ステージで旗 → 練習ゲーム）
 - 日本語モード: `packages/scratch-gui/test/unit/lib/dncl/dncl-koshien-*.test.js`（`dncl-koshien-practice-game.test.js` は `docs/dncl/koshien.md` の例の AI が練習ゲームでゴールすることを確かめる）
 
