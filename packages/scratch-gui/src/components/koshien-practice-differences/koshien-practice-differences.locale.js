@@ -65,10 +65,10 @@ export const en = {
     [`${P}item.textTimesNumber.text`]: '"abc × 3" is 0 in the blocks and `"abcabcabc"` in the real match.',
     [`${P}item.joinNumberVariables.title`]: '"join" variables with 3 in them',
     [`${P}item.joinNumberVariables.text`]:
-        'Joining two variables with 3 in them gives `"33"` in the blocks and `6` by addition in the real ' + 'match.',
+        'Joining two variables with 3 in them gives `"33"` in the blocks and `6` by addition in the real match.',
     [`${P}item.outsideCoordinate.title`]: 'The coordinate text "-1:0"',
     [`${P}item.outsideCoordinate.text`]:
-        'A coordinate outside the map written as text (such as `"-1:0"`) reaches the real match as ' + '`[0, nil]`.',
+        'A coordinate outside the map written as text (such as `"-1:0"`) reaches the real match as `[0, nil]`.',
 };
 
 export const ja = {

@@ -11,7 +11,6 @@ import {
 import KoshienPracticeDifferencesModal, {
     descriptorOf as differencesDescriptorOf,
 } from '../koshien-practice-differences/koshien-practice-differences-modal.jsx';
-import differencesStyles from '../koshien-practice-differences/koshien-practice-differences.css';
 import styles from './koshien-practice-game.css';
 
 const messages = defineMessages({
@@ -392,9 +391,9 @@ const KoshienPracticeGame = ({ snapshot = null }) => {
                     </p>
                 )}
             </div>
-            <div className={differencesStyles.footer}>
+            <div className={styles.differencesFooter}>
                 <button
-                    className={differencesStyles.openLink}
+                    className={styles.differencesLink}
                     data-testid="koshien-practice-game-differences"
                     type="button"
                     onClick={handleOpenDifferences}
