@@ -1,6 +1,7 @@
 import EventEmitter from 'events';
 import { combineReducers, createStore } from 'redux';
 import { WRITE_BLOCKED_KEY } from '../../../src/lib/computer-file';
+import { setComputerFilePromptHost } from '../../../src/lib/computer-file-prompts';
 import { saveProjectToComputer } from '../../../src/lib/save-project-to-computer';
 import { attachSaveTarget, detachSaveTarget } from '../../../src/lib/save-target';
 import googleDriveFileReducer, { setGoogleDriveFile } from '../../../src/reducers/google-drive-file';
@@ -82,7 +83,6 @@ const makeWin = (overrides = {}) => {
     return win;
 };
 
-const intl = { formatMessage: (message) => message.id };
 const saveTargetOf = (store) => store.getState().scratchGui.saveTarget;
 
 describe('save project to computer', () => {
@@ -96,7 +96,6 @@ describe('save project to computer', () => {
     const save = (win, extra = {}) =>
         saveProjectToComputer({
             vm,
-            intl,
             projectFilename: 'Project.sb3',
             getContent: jest.fn(async () => content),
             download,
@@ -116,6 +115,23 @@ describe('save project to computer', () => {
 
     afterEach(() => {
         detachSaveTarget(vm);
+    });
+
+    test('C4 (#3665): tells through the alert on the screen, not window.alert', async () => {
+        window.alert = jest.fn();
+        const hostNotify = jest.fn();
+        const unregister = setComputerFilePromptHost({ notify: hostNotify, ask: jest.fn() });
+        try {
+            const win = makeWin({
+                showSaveFilePicker: jest.fn(async () => Promise.reject(domError('SecurityError'))),
+            });
+            const result = await save(win, { notify: undefined });
+            expect(result).toEqual({ via: 'download', saved: true });
+            expect(hostNotify).toHaveBeenCalledWith('writeBlocked');
+            expect(window.alert).not.toHaveBeenCalled();
+        } finally {
+            unregister();
+        }
     });
 
     test('C6: downloads where File System Access is not available', async () => {
@@ -164,7 +180,7 @@ describe('save project to computer', () => {
         const first = await save(win);
         expect(first).toEqual({ via: 'download', saved: true });
         expect(notify).toHaveBeenCalledTimes(1);
-        expect(notify).toHaveBeenCalledWith('gui.computerFile.writeBlocked');
+        expect(notify).toHaveBeenCalledWith('writeBlocked');
         expect(win.localStorage.getItem(WRITE_BLOCKED_KEY)).toBe('1');
 
         const second = await save(win);
@@ -180,7 +196,7 @@ describe('save project to computer', () => {
         const win = makeWin({ showSaveFilePicker: jest.fn(async () => blocked) });
         const result = await save(win);
         expect(result).toEqual({ via: 'download', saved: true });
-        expect(notify).toHaveBeenCalledWith('gui.computerFile.writeBlocked');
+        expect(notify).toHaveBeenCalledWith('writeBlocked');
         expect(saveTargetOf(store).kind).toBe('googleDrive');
         expect(win.localStorage.getItem(WRITE_BLOCKED_KEY)).toBe('1');
     });
@@ -192,7 +208,7 @@ describe('save project to computer', () => {
         const full = makeHandle('Full.sb3', { createError: domError('QuotaExceededError') });
         const result = await save(makeWin({ showSaveFilePicker: jest.fn(async () => full) }));
         expect(result.saved).toBe(false);
-        expect(notify).toHaveBeenCalledWith('gui.computerFile.saveFailed');
+        expect(notify).toHaveBeenCalledWith('saveFailed');
         expect(download).not.toHaveBeenCalled();
         expect(saveTargetOf(store)).toMatchObject({ kind: 'computer', name: 'A.sb3', dirtyCount: 1 });
         expect(controller.hasComputerFile()).toBe(true);
@@ -230,7 +246,7 @@ describe('save project to computer', () => {
         controller.connectSavedComputerFile(a, 'A.sb3');
         const result = await save(makeWin(), { overwrite: true });
         expect(result).toMatchObject({ via: 'overwrite', saved: false, reason: 'error' });
-        expect(notify).toHaveBeenCalledWith('gui.computerFile.saveFailed');
+        expect(notify).toHaveBeenCalledWith('saveFailed');
     });
 
     test('C4: Ctrl+S on an opened file whose writing is blocked saves like "Save to your computer"', async () => {
@@ -243,7 +259,7 @@ describe('save project to computer', () => {
         expect(result).toEqual({ via: 'download', saved: true });
         expect(download).toHaveBeenCalledWith('Project.sb3', 'sb3-content');
         expect(notify).toHaveBeenCalledTimes(1);
-        expect(notify).toHaveBeenCalledWith('gui.computerFile.writeBlocked');
+        expect(notify).toHaveBeenCalledWith('writeBlocked');
         expect(win.localStorage.getItem(WRITE_BLOCKED_KEY)).toBe('1');
 
         // 以後の Ctrl+S は、知らせずにダウンロードする
@@ -333,9 +349,10 @@ describe('save project to computer', () => {
         test('B5: asks before overwriting, and overwrites when the person agrees', async () => {
             const a = connectTimed();
             a.lastModified = 150;
-            const ask = jest.fn(() => true);
+            // 問いはデザインシステムの確認のダイアログで、答えは Promise で返る（#3665）
+            const ask = jest.fn(async () => true);
             const result = await save(makeWin(), { overwrite: true, ask });
-            expect(ask).toHaveBeenCalledWith('gui.computerFile.overwriteConflict');
+            expect(ask).toHaveBeenCalledWith('overwriteConflict');
             expect(result).toMatchObject({ via: 'overwrite', saved: true });
             expect(a.contents).toEqual(['sb3-content']);
             expect(saveTargetOf(store).problem).toBeNull();
@@ -344,10 +361,36 @@ describe('save project to computer', () => {
         test('B5: keeps the file and the changes when the person does not agree', async () => {
             const a = connectTimed();
             a.lastModified = 150;
-            const result = await save(makeWin(), { overwrite: true, ask: () => false });
+            const result = await save(makeWin(), { overwrite: true, ask: async () => false });
             expect(result).toMatchObject({ via: 'overwrite', saved: false, reason: 'conflict' });
             expect(a.contents).toEqual([]);
             expect(saveTargetOf(store)).toMatchObject({ dirtyCount: 1, problem: 'conflict' });
+        });
+
+        test('B5 (#3665): asks through the dialog on the screen, not window.confirm', async () => {
+            const a = connectTimed();
+            a.lastModified = 150;
+            window.confirm = jest.fn(() => true);
+            const ask = jest.fn(async () => true);
+            const unregister = setComputerFilePromptHost({ notify: jest.fn(), ask });
+            try {
+                const result = await save(makeWin(), { overwrite: true });
+                expect(ask).toHaveBeenCalledWith('overwriteConflict');
+                expect(window.confirm).not.toHaveBeenCalled();
+                expect(result).toMatchObject({ via: 'overwrite', saved: true });
+            } finally {
+                unregister();
+            }
+        });
+
+        test('B5 (#3665): without the dialog on the screen, does not overwrite', async () => {
+            const a = connectTimed();
+            a.lastModified = 150;
+            window.confirm = jest.fn(() => true);
+            const result = await save(makeWin(), { overwrite: true });
+            expect(window.confirm).not.toHaveBeenCalled();
+            expect(result).toMatchObject({ via: 'overwrite', saved: false, reason: 'conflict' });
+            expect(a.contents).toEqual([]);
         });
 
         test('B6: a file that is gone asks where to save', async () => {

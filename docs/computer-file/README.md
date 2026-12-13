@@ -43,6 +43,30 @@ upstream のファイルを変える理由は [ADR 0009](../adr/0009-open-and-sa
 - 選ぶ画面は 1 つずつ出す。開いているあいだに続けて押したものは何もしない（Chrome は 2 つめを `NotAllowedError` で断るので、
   書きこみを止めた端末と取りちがえないため）。
 
+## 知らせと問いの出し方
+
+ブラウザの `alert`・`confirm`（「〜の内容」という見出しの黒い箱）は使わず、デザインシステムの部品で出す。
+
+- **知らせ**（自動保存を止めた: `conflict`・`missing`・`failed`、書きこみを止めた端末でダウンロードに切りかえた、ファイルに書けなかった）は、
+  画面の上の**注意のアラート**（`lib/alerts/index.jsx` の `computerFile*`。[`../design-system/components/alerts.md`](../design-system/components/alerts.md) の `.warn`）。
+  読む前に消えないよう、時間では消さずに閉じるボタンで閉じる。新しい知らせは前の知らせと置きかえる（重ねない）。
+- **上書きしますか**（直ちに保存・Ctrl+S で、ほかで変わっていたとき）は、**確認のダイアログ**
+  （`components/computer-file-overwrite-dialog/`。[`../design-system/components/confirm.md`](../design-system/components/confirm.md) の「独自の画面で使うとき」の、
+  共有の `Modal` + 主ボタン・副ボタン）。左に［キャンセル］、右に［上書きする］（主ボタン）。開いたら［上書きする］にフォーカスし、
+  Esc・閉じるボタンは［キャンセル］と同じ。閉じたら、開いたときのボタン（「直ちに保存」など）へフォーカスを戻す。
+- 保存の流れ（`lib/save-project-to-computer.js`）は画面を持たないので、`lib/computer-file-prompts.js` を通して、`gui.jsx` に置いた受け手
+  （`containers/computer-file-prompts.jsx`）に頼む。受け手がいないときは何も出さず、上書きもしない。
+
+| 知らせ | アラートの id | `data-testid` |
+|---|---|---|
+| ほかで変わったので自動保存を止めた | `computerFileAutoSaveConflict` | `computer-file-alert-auto-save-conflict` |
+| 見つからないので自動保存を止めた | `computerFileAutoSaveMissing` | `computer-file-alert-auto-save-missing` |
+| 書けなかったので自動保存を止めた | `computerFileAutoSaveFailed` | `computer-file-alert-auto-save-failed` |
+| 書きこみを止めた端末なのでダウンロードにした | `computerFileWriteBlocked` | `computer-file-alert-write-blocked` |
+| ファイルに書けなかった | `computerFileSaveFailed` | `computer-file-alert-save-failed` |
+
+確認のダイアログの `data-testid` は `computer-file-overwrite-dialog`（本文）・`-cancel`・`-overwrite`。
+
 ## 直ちに保存・自動保存の流れ
 
 - **直ちに保存**: メニューバーの右（Google ドライブの「直ちに保存」と同じ場所・同じボタン）。パソコンのファイルにつながっていて、
@@ -64,7 +88,7 @@ upstream のファイルを変える理由は [ADR 0009](../adr/0009-open-and-sa
   `missing`（見つからない）・`failed`（書けなかった。読み取り専用・容量の不足）。止めているあいだは自動保存せず、
   「直ちに保存」を注意の色で出し、理由をボタンの説明に出す。`conflict`・`missing`・`failed` は止めたときに 1 回だけ知らせる
   （`permission` は知らせない）。押して書けたら外れ、また自動保存する。つなぎなおす・作品が差しかわるときも外れる。
-- **直ちに保存・Ctrl+S で止まったとき**: ほかで変わっていたら「上書きしますか」と聞き、はいなら上書きする。
+- **直ちに保存・Ctrl+S で止まったとき**: ほかで変わっていたら、確認のダイアログで「上書きしますか」と聞き、［上書きする］なら上書きする。
   ファイルが見つからなければ「コンピューターに保存する」と同じ（保存先を選ぶ画面）にする。
 - 開いたファイルは、開いた直後に許可を聞かない。すでに許可があれば自動保存を始める（変更があれば書く。開いただけでは書かない）。
   許可が無ければ、変えたときの自動保存で「直ちに保存」を注意の色で出し（`permission`）、押して許可されたら上書きして、以後は自動保存する。
@@ -195,6 +219,9 @@ upstream のファイルを変える理由は [ADR 0009](../adr/0009-open-and-sa
 | `packages/scratch-gui/src/containers/project-save-shortcut.jsx` | Ctrl+S / ⌘S を受ける（何も描かない。`menu-bar.jsx` に置く） |
 | `packages/scratch-gui/src/lib/computer-file-autosave.js` | 自動保存の時機（変更が止まってから 30 秒・タブが隠れたとき）と、止めたときの知らせ |
 | `packages/scratch-gui/src/containers/computer-file-auto-save.jsx` | 自動保存をつなぐ（Ruby を画面を出さずにブロックへ変えてから書く。何も描かない。`gui.jsx` に置く） |
+| `packages/scratch-gui/src/lib/computer-file-prompts.js` | 知らせと問いを画面の受け手に渡す（知らせの種類 → アラートの id。受け手がいなければ何も出さず、上書きもしない） |
+| `packages/scratch-gui/src/containers/computer-file-prompts.jsx` | 知らせ（注意のアラート）と上書きの問い（確認のダイアログ）の受け手。`gui.jsx` に置く |
+| `packages/scratch-gui/src/components/computer-file-overwrite-dialog/` | 上書きしますか の確認のダイアログ |
 | `packages/scratch-gui/src/containers/computer-file-save-status.jsx` | メニューバーの右の「直ちに保存」・「保存中」「保存されました」（`menu-bar.jsx` に置く） |
 | `packages/scratch-gui/src/lib/project-loader-utils.js` | 読み込みに失敗して前の作品に戻したら、保存先も前に戻す。前の作品にも戻せなかったら、パソコンのファイルも Google ドライブも外す |
 

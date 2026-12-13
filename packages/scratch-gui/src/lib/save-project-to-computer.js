@@ -2,19 +2,15 @@
 //   - 使える環境では保存先と名前を選ぶ画面（showSaveFilePicker）を出し、保存したファイルにつなぐ（A12・F4）。
 //   - 使えない環境（Safari・Firefox・iPad・iframe など・C5・C6）は、いまのダウンロード。
 //   - 書きこみを止めた端末（C4）は、その場でダウンロードに切りかえ、理由を 1 回だけ知らせる。以後はダウンロード。
+//   - 知らせは画面の上の注意のアラート、上書きの問いは確認のダイアログで出す（lib/computer-file-prompts.js・#3665）。
 //   - 選ぶ画面をキャンセルしたら何も変えない（C8）。
 //   - Ctrl+S（overwrite）は、パソコンのファイルにつながっていれば上書きする（E4: つながっていなければ上と同じ）。
 //     許可が無ければ書く前に聞く（#3657）。上書きを断られたら（許可を断った・書きこみを止めた端末）・
 //     ファイルが見つからなければ、上と同じ流れにする。
 //     ほかのタブ・アプリがファイルを変えていたら、上書きするかを聞く（#3512・B5）。
 //   Ruby をブロックへ変える下ごしらえは呼ぶ側（SB3Downloader）が済ませる。決まりの正は docs/computer-file/README.md。
-import {
-    canUseFileSystemAccess,
-    computerFileMessages,
-    isBlockedError,
-    markWriteBlocked,
-    pickFileToSave,
-} from './computer-file';
+import { canUseFileSystemAccess, isBlockedError, markWriteBlocked, pickFileToSave } from './computer-file';
+import { askComputerFile, notifyComputerFile } from './computer-file-prompts';
 import { getSaveTargetController } from './save-target';
 
 /**
@@ -29,38 +25,18 @@ import { getSaveTargetController } from './save-target';
  * 作品をパソコンに保存する。
  * @param {object} options - 保存のしかた。
  * @param {object} options.vm - VM。
- * @param {object} options.intl - 知らせの文を作る intl。
  * @param {string} options.projectFilename - 名前の候補（作品名.sb3）。
  * @param {Function} options.getContent - 書く中身（Blob）を返す。Promise でもよい。
  * @param {Function} options.download - (filename, content) でダウンロードする。
  * @param {boolean} [options.overwrite] - つながったファイルがあれば上書きする（Ctrl+S）。
- * @param {Function} [options.notify] - 知らせを出す（既定は window.alert）。
- * @param {Function} [options.ask] - はい・いいえを聞く（既定は window.confirm）。
+ * @param {Function} [options.notify] - (kind) で知らせを出す（既定は画面の上のアラート。kind は writeBlocked・saveFailed）。
+ * @param {Function} [options.ask] - (kind) ではい・いいえを聞き、答えの Promise を返す（既定は確認のダイアログ）。
  * @param {object} [options.win] - window の代わり（テスト用）。
  * @returns {Promise<ComputerSaveResult>} 結果。
  */
-const saveProjectToComputer = async ({
-    vm,
-    intl,
-    projectFilename,
-    getContent,
-    download,
-    overwrite,
-    notify,
-    ask,
-    win,
-}) => {
-    const tell =
-        notify ||
-        ((message) => {
-            // eslint-disable-next-line no-alert
-            if (typeof window !== 'undefined') window.alert(message);
-        });
-    const confirmNow =
-        ask ||
-        ((message) =>
-            // eslint-disable-next-line no-alert
-            typeof window !== 'undefined' && window.confirm(message));
+const saveProjectToComputer = async ({ vm, projectFilename, getContent, download, overwrite, notify, ask, win }) => {
+    const tell = notify || notifyComputerFile;
+    const confirmNow = ask || askComputerFile;
     const controller = getSaveTargetController(vm);
 
     const downloadNow = async () => {
@@ -73,7 +49,7 @@ const saveProjectToComputer = async ({
         let result = await controller.save({ getContent });
         // ほかのタブ・アプリがファイルを変えた: 上書きするかを聞く（B5）
         if (result.reason === 'conflict') {
-            if (!confirmNow(intl.formatMessage(computerFileMessages.overwriteConflict))) {
+            if (!(await confirmNow('overwriteConflict'))) {
                 return { via: 'overwrite', saved: false, reason: 'conflict' };
             }
             result = await controller.save({ getContent, force: true });
@@ -87,7 +63,7 @@ const saveProjectToComputer = async ({
             result.reason === 'permission' ||
             (result.reason === 'error' && isBlockedError(result.error));
         if (!goesToPicker) {
-            if (result.reason === 'error') tell(intl.formatMessage(computerFileMessages.saveFailed));
+            if (result.reason === 'error') tell('saveFailed');
             return { via: 'overwrite', saved: false, reason: result.reason };
         }
     }
@@ -101,7 +77,7 @@ const saveProjectToComputer = async ({
     }
     if (picked.status === 'blocked') {
         markWriteBlocked(win);
-        tell(intl.formatMessage(computerFileMessages.writeBlocked));
+        tell('writeBlocked');
         return downloadNow();
     }
     // 人の操作の続きでなくなった・ほかの失敗: 今回だけダウンロードにする（以後も画面を試す）
@@ -129,10 +105,10 @@ const saveProjectToComputer = async ({
     }
     if (result.reason === 'error' && isBlockedError(result.error)) {
         markWriteBlocked(win);
-        tell(intl.formatMessage(computerFileMessages.writeBlocked));
+        tell('writeBlocked');
         return downloadNow();
     }
-    tell(intl.formatMessage(computerFileMessages.saveFailed));
+    tell('saveFailed');
     return { via: 'file', saved: false, reason: result.reason };
 };
 

@@ -86,6 +86,7 @@ import StuduinoPracticeBoard from '../../containers/studuino-practice-board.jsx'
 // === Smalruby: Start of save target ===
 import SaveTargetSync from '../../containers/save-target-sync.jsx';
 import ComputerFileAutoSave from '../../containers/computer-file-auto-save.jsx';
+import ComputerFilePrompts from '../../containers/computer-file-prompts.jsx';
 // === Smalruby: End of save target ===
 // === Smalruby: Start of studuino mode ===
 import StuduinoModeSync from '../../containers/studuino-mode-sync.jsx';
@@ -666,6 +667,8 @@ const GUIComponent = props => {
                     <SaveTargetSync />
                     {/* つながったパソコンのファイルへ自動保存する（#3512。何も描かない） */}
                     <ComputerFileAutoSave />
+                    {/* パソコンのファイルの保存の知らせ（アラート）と上書きの問い（確認のダイアログ・#3665） */}
+                    <ComputerFilePrompts />
                     {/* === Smalruby: End of save target === */}
                     {/* === Smalruby: Start of studuino mode === */}
                     {/* VM の Studuino の設定（extensionStorage）を redux へ写す（何も描かない） */}
