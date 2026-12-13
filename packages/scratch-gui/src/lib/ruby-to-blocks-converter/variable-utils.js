@@ -753,6 +753,29 @@ const VariableUtils = {
     },
 
     /**
+     * Whether `x + y` is the string `+` although nothing tells that `x` is a String: `y` is a variable
+     * that holds a String where it is converted, and the code does not use `x` as a list or a hash.
+     * In Ruby `x + y` with `y` a String runs only when `x` is a String (a number or an array raises a
+     * TypeError), so the join is the only block it can be, even when the code also sets `x` to a value
+     * of unknown type (an item of a list, `x + y` itself). The AI of the lessons that predicts words
+     * makes a sentence from what was entered: `@文 = answer` and then `@文 = @文 + @文字` (issue #3614).
+     * A name of a known type (a number) stays as before, and so does `y` of unknown type: after
+     * `a = gets; b = gets`, `a + b` stays the number `+` (see `_isStringOperand`).
+     * @param {object} variable - The variable in the converter's stores.
+     * @param {object} operand - The right-hand side of `+` (a value or a block).
+     * @returns {boolean} true if `+` on the variable joins strings.
+     */
+    _isJoinedWithStringVariable(variable, operand) {
+        if (!variable || variable.dataType || !this._isBlock(operand) || !this.isVariableBlock(operand)) {
+            return false;
+        }
+        const right = this.lookupVariableFromVariableBlock(operand);
+        if (!right || right.dataType !== 'string') return false;
+        const use = this._variableUsesOf(variable);
+        return !use || (!use.list && !use.hash);
+    },
+
+    /**
      * Whether `x + operand` is the string `+` when `x` is a String only by `_isUsedOnlyAsString`
      * (issue #1659). The operand must be clearly a String: a string literal, a block of a String
      * (`to_s`, `join`) or a variable the converter has seen holding a String. After `a = gets`,
