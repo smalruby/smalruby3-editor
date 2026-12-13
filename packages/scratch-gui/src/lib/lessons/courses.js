@@ -7552,12 +7552,20 @@ const h4CallAndPrint = (value) => ({
         },
     ]),
 });
-// テストを 3 つ（`もし` を 3 回）動かして、関数を呼び、通ったテストの数 3 を表示した
-const H4_ALL_TESTS_PASS = {
+// テストを 3 つ（`もし` を 3 回）動かして、関数を呼び、通ったテストの数 3 を表示した。`passed` は、テストの比較（`==`）で
+// 関数の値と期待する値がそろったことを見る条件（始めのプログラムにテストが 3 つある 1-4・1-5 で、関数を直さずにテストの
+// 期待する値を書きかえる・表示する値に 1 を足す、ではできたにならないようにする）
+const h4AllTestsPass = (passed = []) => ({
     type: 'uses',
     trigger: H4_CLICK,
-    blocks: [{ opcode: 'control_if', count: 3 }, 'procedures_call', h4Print(3)],
-};
+    blocks: [{ opcode: 'control_if', count: 3 }, 'procedures_call', ...passed, h4Print(3)],
+});
+// テストの比較 `関数(…) == 期待する値` で、両方が value になった（そのテストが通った）のを count 回以上
+const h4TestPassed = (value, count = 1) => ({
+    opcode: 'operator_equals',
+    args: { OPERAND1: value, OPERAND2: value },
+    ...(count > 1 ? { count } : {}),
+});
 // 冒頭の説明文（共通テストと同じ。H2 とそろえる。配列を使う 1-3 のほかは添字を使わない）
 const H4_NOTE = '# すべての配列の添字は 1 から始まる。\n';
 // 問題文の関数「大きいほう(a, b) は、a と b のうち大きいほうの値を返す」
@@ -7665,7 +7673,7 @@ const info1H4Lesson1 = defineLesson({
                 H4_RUN,
             ]),
             debug: debugTips('info1-h4-l1-test', 2),
-            goal: [H4_ALL_TESTS_PASS],
+            goal: [h4AllTestsPass()],
             quiz: challengeQuiz('info1-h4-l1-test', 1),
             code: H4_TEST_CODE,
         },
@@ -7705,7 +7713,8 @@ const info1H4Lesson1 = defineLesson({
                 H4_RUN,
             ]),
             debug: debugTips('info1-h4-l1-boundary', 2),
-            goal: [H4_ALL_TESTS_PASS],
+            // 10 人のテスト（料金(10) == 4000）が通った
+            goal: [h4AllTestsPass([h4TestPassed(4000)])],
             quiz: challengeQuiz('info1-h4-l1-boundary', 1),
             code: H4_FEE_CODE,
         },
@@ -7722,7 +7731,8 @@ const info1H4Lesson1 = defineLesson({
                 H4_RUN,
             ]),
             debug: debugTips('info1-h4-l1-combine', 2),
-            goal: [H4_ALL_TESTS_PASS],
+            // 期待する値がどれも 3 のテストが 3 つとも通った
+            goal: [h4AllTestsPass([h4TestPassed(3, 3)])],
             quiz: challengeQuiz('info1-h4-l1-combine', 2),
             code: H4_BIGGEST_CODE,
         },

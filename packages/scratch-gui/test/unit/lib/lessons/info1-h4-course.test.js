@@ -284,7 +284,7 @@ describe('the answers pass the goals and the starting programs do not, in the re
         expect(satisfied).toBe(false);
     }, 30000);
 
-    test('1-2: changing the expected value of a test instead of adding one is not done', async () => {
+    test('1-2: showing 3 without adding a test (表示する(ok + 1)) is not done', async () => {
         const c = challenge('info1-h4-l1-test');
         // テストを足さずに表示する値だけ 3 にしても、もし が 3 回動かないのでできたにならない
         const wrong = c.setup.code.replace('console.puts(@ok)', 'console.puts(@ok + 1)');
@@ -293,6 +293,34 @@ describe('the answers pass the goals and the starting programs do not, in the re
         expect(printed).toEqual(['3']);
         expect(satisfied).toBe(false);
     }, 30000);
+
+    // 1-4・1-5 は始めのプログラムにテストが 3 つあるので、関数を直さずにテストのほうを変えても 3 を表示できてしまう。
+    // テストの比較（==）で、関数の値と期待する値がそろったことを見るので、できたにならない
+    test.each([
+        [
+            'info1-h4-l1-boundary',
+            'changing the expected value of the failing test',
+            ['料金(10) == 4000', '料金(10) == 5000'],
+        ],
+        ['info1-h4-l1-boundary', 'showing ok + 1', ['console.puts(@ok)', 'console.puts(@ok + 1)']],
+        [
+            'info1-h4-l1-combine',
+            'changing the expected value of the failing test',
+            ['いちばん大きい(1, 2, 3) == 3', 'いちばん大きい(1, 2, 3) == 2'],
+        ],
+        ['info1-h4-l1-combine', 'showing ok + 1', ['console.puts(@ok)', 'console.puts(@ok + 1)']],
+    ])(
+        '%s: %s instead of fixing the function is not done',
+        async (id, _how, [from, to]) => {
+            const c = challenge(id);
+            const wrong = c.setup.code.replace(from, to);
+            expect(wrong).not.toBe(c.setup.code);
+            const { printed, satisfied } = await runAndJudge(vm, c, wrong);
+            expect(printed).toEqual(['3']);
+            expect(satisfied).toBe(false);
+        },
+        30000,
+    );
 });
 
 describe('the lessons library shows H4 only with the Japanese tab', () => {

@@ -47,7 +47,8 @@ export const ja = {
     [`${TEST}debug2`]: '表示する(ok) が、テストのあと（いちばん下）にあるか見よう。',
     [`${TEST}quiz.question`]: 'テストに、2 つの値が同じとき（5 と 5）を入れるのはなぜ？',
     [`${TEST}quiz.choice1`]: 'テストの数が多いほど、プログラムが速くなるから',
-    [`${TEST}quiz.choice2`]: '「より大きい」と「以上」のちがいのような、境目の誤りを見つけるため',
+    [`${TEST}quiz.choice2`]:
+        '大きい・小さいが入れかわる境目（同じ値のとき）でも、期待どおりの値を返すかを確かめるため',
     [`${TEST}quiz.choice3`]: '同じ値をくらべると、ok が 2 ふえるから',
     [`${TEST}quiz.explanation`]:
         'まちがいは、条件が変わる境目に出やすい。大きい・小さい・同じ、のように場合を分けてテストすると、どの場合も期待どおりかを確かめられる。',
@@ -139,7 +140,8 @@ export const jaHira = {
     [`${TEST}debug2`]: '表示する(ok) が、テストの あと（いちばん した）に あるか みよう。',
     [`${TEST}quiz.question`]: 'テストに、2 つの あたいが おなじ とき（5 と 5）を いれるのは なぜ？',
     [`${TEST}quiz.choice1`]: 'テストの かずが おおいほど、プログラムが はやく なるから',
-    [`${TEST}quiz.choice2`]: '「より おおきい」と「いじょう」の ちがいのような、さかいめの あやまりを みつけるため',
+    [`${TEST}quiz.choice2`]:
+        'おおきい・ちいさいが いれかわる さかいめ（おなじ あたいの とき）でも、きたいどおりの あたいを かえすかを たしかめるため',
     [`${TEST}quiz.choice3`]: 'おなじ あたいを くらべると、ok が 2 ふえるから',
     [`${TEST}quiz.explanation`]:
         'まちがいは、じょうけんが かわる さかいめに でやすい。おおきい・ちいさい・おなじ、のように ばあいを わけて テストすると、どの ばあいも きたいどおりかを たしかめられる。',
@@ -235,7 +237,7 @@ export const en = {
     [`${TEST}quiz.question`]: 'Why do we add a test where the two values are the same (5 and 5)?',
     [`${TEST}quiz.choice1`]: 'More tests make the program run faster',
     [`${TEST}quiz.choice2`]:
-        'To find mistakes at the boundary, like the difference between "greater than" and "greater than or equal to"',
+        'To check that it returns the expected value even at the boundary where bigger and smaller switch (equal values)',
     [`${TEST}quiz.choice3`]: 'Comparing the same values adds 2 to ok',
     [`${TEST}quiz.explanation`]:
         'Mistakes tend to appear where the condition changes. Testing separate cases (bigger, smaller, the same) checks that every case gives the expected value.',
