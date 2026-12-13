@@ -7853,8 +7853,9 @@ const info1H5Lesson1 = defineLesson({
             quiz: challengeQuiz('info1-h5-l1-queue', 0),
             code: h5QueueCode(4),
         },
-        // 1-4 値を変えて比べよう（発展）: kuru を 1 から 5 まで変えるくり返しで包み、1 回の実行で 5 つの結果を表示した
-        // （「表示する」を 5 行書くだけでは、くり返しと乱数が動かないので通さない）
+        // 1-4 値を変えて比べよう（発展）: kuru を 1 から 5 まで変えるくり返しで包み、1 回の実行で 5 つの結果を表示した。
+        // もとのプログラムにも 60 分のくり返しと乱数があるので、それが動いたことだけでは「表示する」を 5 行書いただけでも通る。
+        // 60 分のまねは 1 回で乱数を 60〜120 回使うので、5 回まねた（乱数が 300 回以上動いた）ことを見る
         {
             id: 'info1-h5-l1-compare',
             advanced: true,
@@ -7871,7 +7872,11 @@ const info1H5Lesson1 = defineLesson({
                     type: 'uses',
                     trigger: H0_CLICK,
                     together: true,
-                    blocks: ['control_repeat_until', 'operator_random', { opcode: H0_PRINT, count: 5 }],
+                    blocks: [
+                        'control_repeat_until',
+                        { opcode: 'operator_random', count: 300 },
+                        { opcode: H0_PRINT, count: 5 },
+                    ],
                 },
             ],
             quiz: challengeQuiz('info1-h5-l1-compare', 1),

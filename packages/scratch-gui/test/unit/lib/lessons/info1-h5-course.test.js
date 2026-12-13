@@ -159,6 +159,14 @@ describe('H5 goals', () => {
         ).toBe(true);
         // 「表示する」を 5 行書くだけでは通さない
         expect(evaluate('info1-h5-l1-compare', [[PRINT, { TEXT: '1: 0' }, 5]])).toBe(false);
+        // もとの 60 分のまね（くり返しと乱数 60〜120 回）を 1 回動かして、「表示する(saidai)」を 5 行書いただけでも通さない
+        expect(
+            evaluate('info1-h5-l1-compare', [
+                ['control_repeat_until', {}, 61],
+                ['operator_random', {}, 120],
+                [PRINT, { TEXT: 3 }, 5],
+            ]),
+        ).toBe(false);
         expect(evaluate('info1-h5-l1-compare', [['operator_random', {}, 120], print(2)])).toBe(false);
     });
 });
