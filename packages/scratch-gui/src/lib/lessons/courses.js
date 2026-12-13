@@ -5428,7 +5428,14 @@ const sortLesson1 = defineLesson({
                     type: 'uses',
                     trigger: SORT_FLAG,
                     together: true,
-                    blocks: ['control_repeat_until', 'control_if_else', 'operator_lt', 'data_itemoflist'],
+                    // 回数をふやすブロックも見る（ふやし忘れると回数が 1 のままで「3 回以内」に入ってしまう）
+                    blocks: [
+                        'control_repeat_until',
+                        'control_if_else',
+                        'operator_lt',
+                        'data_itemoflist',
+                        'data_changevariableby',
+                    ],
                 },
                 sortSaidCount(SORT_SORTED[SORT_SORTED.length - 1], { lte: 3 }),
             ],

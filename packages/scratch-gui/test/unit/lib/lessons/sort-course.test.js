@@ -180,13 +180,21 @@ describe('the goals of the course "ならべかえ・さがす" (#3700)', () => 
     });
 
     test('5 まん中から: finds 8 in 3 looks or fewer (one by one takes 5)', () => {
-        const ops = [['control_repeat_until'], ['control_if_else'], ['operator_lt'], ['data_itemoflist']];
-        const search = (count) => {
+        const ops = [
+            ['control_repeat_until'],
+            ['control_if_else'],
+            ['operator_lt'],
+            ['data_itemoflist'],
+            ['data_changevariableby'],
+        ];
+        const search = (count, runOps = ops) => {
             const facts = createFacts();
-            flagRun(facts, { ops, answer: '8', variables: { 回数: count } });
+            flagRun(facts, { ops: runOps, answer: '8', variables: { 回数: count } });
             return evaluate('sort-l1-binary', facts);
         };
         expect(search(3)).toBe(true);
         expect(search(5)).toBe(false);
+        // forgetting to count up keeps the count at 1, which must not pass as "3 looks or fewer"
+        expect(search(1, ops.slice(0, -1))).toBe(false);
     });
 });

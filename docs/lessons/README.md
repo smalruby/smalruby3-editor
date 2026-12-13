@@ -993,7 +993,7 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 | 2 | `sort-l1-search` | ひとつずつさがそう: 1 番目から順に 7 をさがし、何番目にあったかを言う（線形探索。クイズ: どうさがした？） | 1 回の実行で `control_repeat_until`・`data_itemoflist`・`data_changevariableby` ＋ 言ったときの「番号」が 3 |
 | 3 | `sort-l1-count` | なおそう: 何回でみつかる？ めくった回数が 1 少ないプログラムを、予想・実行・図と照らし合わせて直す（クイズ: 5 枚なら最大で何回？） | 答えが 7 のとき「回数」3 で言った ＋ 答えが 1 のとき「回数」4 で言った |
 | 4（発展） | `sort-l1-sort` | ならべかえよう: となりどうしをくらべて入れかえ、小さい順にする（バブルソート） | リスト「カード」が 5 つ以上で小さい順（`ascending`） ＋ 1 回の実行で `control_repeat`・`operator_gt`・`data_replaceitemoflist` × 2 |
-| 5（発展） | `sort-l1-binary` | まん中からさがそう: 並んだカードのまん中を見て半分ずつしぼる（二分探索。1 枚ずつなら 5 回の 8 を 3 回以内で） | 1 回の実行で `control_repeat_until`・`control_if_else`・`operator_lt`・`data_itemoflist` ＋ 答えが 8 のとき「回数」3 以下で言った |
+| 5（発展） | `sort-l1-binary` | まん中からさがそう: 並んだカードのまん中を見て半分ずつしぼる（二分探索。1 枚ずつなら 5 回の 8 を 3 回以内で） | 1 回の実行で `control_repeat_until`・`control_if_else`・`operator_lt`・`data_itemoflist`・`data_changevariableby` ＋ 答えが 8 のとき「回数」3 以下で言った |
 
 ### コース「ちほうクイズをつくろう」のチャレンジ
 
