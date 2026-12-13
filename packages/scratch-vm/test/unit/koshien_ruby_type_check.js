@@ -18,6 +18,7 @@ const {
     checkCompare,
     isNilListItem,
     CHECKED_OPERATORS,
+    NO_NILS,
 } = require('../../src/extensions/koshien/ruby-type-check.js');
 
 // --- the type a value has in the generated Ruby ---
@@ -920,5 +921,108 @@ test('practice game: a comment changed after the "=" ran is read again (#3141)',
     t.equal(runEquals(vm, target, args), false, 'without the marker: the Scratch "=" (null is not "")');
     target.comments.cEq.text = '@ruby:nil';
     t.equal(runEquals(vm, target, args), true, 'with the marker again');
+    t.end();
+});
+
+// --- the advice follows the mode the run was started from (blocks / Ruby / Japanese) ---
+
+test('messages: a number is shown without quotes, text with quotes', (t) => {
+    // "1" in a number slot is 1 in Ruby: no quotes around it.
+    const add = checkArithmetic('+', { NUM1: 'abc', NUM2: '1' });
+    t.match(add, /文字（"abc"）/);
+    t.match(add, /数（1）/);
+    t.notMatch(add, /"1"/);
+    const lt = checkCompare('<', { OPERAND1: 'a', OPERAND2: '5' });
+    t.match(lt, /数（5）/);
+    t.notMatch(lt, /"5"/);
+    t.end();
+});
+
+test('messages: the advice is for blocks by default and in the blocks mode', (t) => {
+    const join = checkJoin({ STRING1: 'x:', STRING2: 3 });
+    t.equal(checkJoin({ STRING1: 'x:', STRING2: 3 }, NO_NILS, 'blocks'), join);
+    t.match(join, /（ ）と（ ）/, 'names the join block');
+    t.notMatch(join, /\.to_s/);
+    t.match(join, /TypeError/, 'the Ruby error is still told');
+    t.end();
+});
+
+test('messages: each check gives the advice of the mode', (t) => {
+    const cases = [
+        (mode) => checkJoin({ STRING1: 'x:', STRING2: 3 }, NO_NILS, mode),
+        (mode) => checkArithmetic('+', { NUM1: 'abc', NUM2: 1 }, NO_NILS, mode),
+        (mode) => checkCompare('<', { OPERAND1: 'a', OPERAND2: 5 }, NO_NILS, mode),
+        (mode) => checkArithmetic('+', { NUM1: 1, NUM2: '' }, new Set(['NUM2']), mode),
+        (mode) => checkJoin({ STRING1: 'x:', STRING2: '' }, new Set(['STRING2']), mode),
+        (mode) => checkCompare('<', { OPERAND1: '', OPERAND2: 1 }, new Set(['OPERAND1']), mode),
+        (mode) => checkJoin({ STRING1: '相手は ', STRING2: null }, NO_NILS, mode),
+        (mode) => checkArithmetic('-', { NUM1: null, NUM2: 1 }, NO_NILS, mode),
+    ];
+    cases.forEach((check, i) => {
+        const blocks = check('blocks');
+        const ruby = check('ruby');
+        const japanese = check('japanese');
+        t.ok(blocks && ruby && japanese, `case ${i} stops`);
+        t.not(blocks, ruby, `case ${i}: blocks and Ruby differ`);
+        t.not(ruby, japanese, `case ${i}: Ruby and Japanese differ`);
+        t.not(blocks, japanese, `case ${i}: blocks and Japanese differ`);
+        [blocks, ruby, japanese].forEach((m) => t.match(m, /本番の Ruby では \S+/, `case ${i}: the Ruby error`));
+    });
+    t.end();
+});
+
+test('messages: the Ruby and Japanese advice use their own words', (t) => {
+    t.match(checkJoin({ STRING1: 'x:', STRING2: 3 }, NO_NILS, 'ruby'), /\.to_s/);
+    t.match(checkJoin({ STRING1: 'x:', STRING2: 3 }, NO_NILS, 'japanese'), /文字列\(/);
+    t.match(checkArithmetic('+', { NUM1: 1, NUM2: '' }, new Set(['NUM2']), 'ruby'), /\.length/);
+    t.match(checkArithmetic('+', { NUM1: 1, NUM2: '' }, new Set(['NUM2']), 'japanese'), /要素数\(/);
+    t.match(checkArithmetic('+', { NUM1: 1, NUM2: '' }, new Set(['NUM2']), 'blocks'), /の長さ/);
+    t.match(checkJoin({ STRING1: '相手は ', STRING2: null }, NO_NILS, 'ruby'), /nil/);
+    t.match(checkJoin({ STRING1: '相手は ', STRING2: null }, NO_NILS, 'japanese'), /不定/);
+    t.end();
+});
+
+test('messages: the examples use the names and indexes of the mode', (t) => {
+    // The Japanese of koshien is 相手の座標(), and the indexes start at 0 in the
+    // Ruby and (by default) in the Japanese: an item i is there when i < length.
+    t.match(checkJoin({ STRING1: '相手は ', STRING2: null }, NO_NILS, 'japanese'), /相手の座標\(\) != 不定/);
+    t.match(checkArithmetic('+', { NUM1: 1, NUM2: '' }, new Set(['NUM2']), 'ruby'), /i < @list\.length/);
+    t.match(checkArithmetic('+', { NUM1: 1, NUM2: '' }, new Set(['NUM2']), 'japanese'), /i < 要素数\(リスト\)/);
+    t.notMatch(checkJoin({ STRING1: 'x:', STRING2: 3 }, NO_NILS, 'blocks'), /本番では止まります/);
+    t.end();
+});
+
+test('messages: an unknown mode is the blocks mode', (t) => {
+    t.equal(
+        checkJoin({ STRING1: 'x:', STRING2: 3 }, NO_NILS, 'sounds'),
+        checkJoin({ STRING1: 'x:', STRING2: 3 }, NO_NILS, 'blocks'),
+    );
+    t.end();
+});
+
+test('practice game: the advice follows the mode the run was started from', async (t) => {
+    const vm = await makeVm();
+    let mode = 'ruby';
+    vm.runtime.getKoshienEditorMode = () => mode;
+    buildAiTarget(vm, joinTextAndPlayerX);
+
+    vm.runtime.greenFlag();
+    // Moving to another tab while it runs does not change the advice.
+    mode = 'blocks';
+    t.equal(await drainThreads(vm), 0, 'every thread stopped');
+    const errors = journalOf(vm).filter((e) => e.kind === 'error');
+    t.equal(errors.length, 1, 'one error in the journal');
+    t.match(errors[0].text, /\.to_s/, 'the Ruby advice');
+    t.end();
+});
+
+test('practice game: without the mode from the GUI, the advice is for blocks', async (t) => {
+    const vm = await makeVm();
+    buildAiTarget(vm, joinTextAndPlayerX);
+
+    vm.runtime.greenFlag();
+    t.equal(await drainThreads(vm), 0, 'every thread stopped');
+    const errors = journalOf(vm).filter((e) => e.kind === 'error');
+    t.match(errors[0].text, /（ ）と（ ）/, 'the blocks advice');
     t.end();
 });

@@ -28,7 +28,74 @@
  * (koshien.other_player / koshien.enemy and their x / y), and the practice
  * game gives null. nil has no + - * /, and no String or number takes nil, so
  * any join or arithmetic with nil stops (but nil.to_s is "").
+ *
+ * Each message ends with how to fix it in the mode the run was started from
+ * (EditorMode: the blocks, the Ruby tab or the Japanese tab). The blocks are
+ * the main way to make the AI, so a message without a mode is for the blocks.
  */
+
+/**
+ * The modes a run can be started from.
+ * @type {{BLOCKS: string, RUBY: string, JAPANESE: string}}
+ */
+const EditorMode = {
+    BLOCKS: 'blocks',
+    RUBY: 'ruby',
+    JAPANESE: 'japanese',
+};
+
+/**
+ * Make any value one of EditorMode (the blocks when it is not known).
+ * @param {*} mode - the mode.
+ * @returns {string} - one of EditorMode.
+ */
+const editorModeOf = (mode) => (mode === EditorMode.RUBY || mode === EditorMode.JAPANESE ? mode : EditorMode.BLOCKS);
+
+/**
+ * How to fix each kind of stop, in each mode.
+ *
+ * In the blocks, "(x:) と ((x) と ())" is still `"x:" + (x + "")` in Ruby and
+ * stops: a number cannot be made text with the blocks alone, so the advice
+ * for the blocks is to use the number without joining it.
+ * @type {object<string, object<string, string>>}
+ */
+const ADVICE = {
+    join: {
+        blocks: '「（ ）と（ ）」のブロックでは数を文字にできないので、数は文字とつながずに、そのまま使ってください',
+        ruby: '数は .to_s で文字にしてからつないでください（例: "x:" + koshien.player_x.to_s）',
+        japanese: '数は 文字列( ) で文字にしてからつないでください（例: "x:" + 文字列(x)）',
+    },
+    arithmetic: {
+        blocks: '「＋」「−」「×」「÷」のブロックには、数だけを入れてください（文字の入った変数やマップの値のアイテムの文字は使えません）',
+        ruby: '計算には数を使ってください（数に見える文字を数にするには .to_i）',
+        japanese: '計算には数を使ってください（数に見える文字を数にするには 整数( )）',
+    },
+    compare: {
+        blocks: '「＜」「＞」のブロックでは、数は数と、文字は文字と比べてください（文字と同じかは「＝」のブロックで確かめます）',
+        ruby: '数は数と、文字は文字と比べてください（数に見える文字を数にするには .to_i。文字と同じかは == で確かめます）',
+        japanese:
+            '数は数と、文字は文字と比べてください（数に見える文字を数にするには 整数( )。文字と同じかは == で確かめます）',
+    },
+    nilItem: {
+        blocks: '「（リスト）の長さ」のブロックで項目の数を確かめてから、項目を取り出してください',
+        ruby: '.length で項目の数を確かめてから、項目を取り出してください（例: @list[i] は i < @list.length のときだけ使う）',
+        japanese:
+            '要素数( ) で項目の数を確かめてから、項目を取り出してください（例: リスト[i] は i < 要素数(リスト) のときだけ使う）',
+    },
+    nil: {
+        blocks: 'まだ見ていない座標には値がありません。相手や妨害キャラクターを見つけたあとで使ってください',
+        ruby: 'nil かを確かめてから使ってください（例: if koshien.other_player != nil）',
+        japanese: '不定 かを確かめてから使ってください（例: もし 相手の座標() != 不定 ならば）',
+    },
+};
+
+/**
+ * The advice for a kind of stop in a mode.
+ * @param {string} key - a key of ADVICE.
+ * @param {*} mode - the mode the run was started from.
+ * @returns {string} - the advice.
+ */
+const adviceFor = (key, mode) => ADVICE[key][editorModeOf(mode)];
 
 /**
  * The kinds of values the checks tell apart.
@@ -91,9 +158,16 @@ const rubyKindOf = (value, slot) => {
 /**
  * Show a value in a message the way Ruby writes it.
  * @param {*} value - the value.
+ * @param {string} [kind] - its RubyKind: text that is a number in Ruby ("1" in
+ *   a number slot) is shown as a number, without quotes.
  * @returns {string} - "x:" for text, 3 for a number.
  */
-const show = (value) => (typeof value === 'string' ? JSON.stringify(value) : String(value));
+const show = (value, kind) => {
+    if (typeof value !== 'string') {
+        return String(value);
+    }
+    return kind === RubyKind.NUMBER ? value.trim() : JSON.stringify(value);
+};
 
 /**
  * Describe a value with its kind, e.g. 文字（"x:"）/ 数（3）.
@@ -101,19 +175,13 @@ const show = (value) => (typeof value === 'string' ? JSON.stringify(value) : Str
  * @param {string} kind - its RubyKind.
  * @returns {string} - the description.
  */
-const describe = (value, kind) => `${kind === RubyKind.STRING ? '文字' : '数'}（${show(value)}）`;
+const describe = (value, kind) => `${kind === RubyKind.STRING ? '文字' : '数'}（${show(value, kind)}）`;
 
 /**
  * How an item past the end of a list is called in the messages.
  * @type {string}
  */
 const NIL_ITEM = 'リストの範囲の外の項目（Ruby では nil）';
-
-/**
- * What to do about an item past the end of a list, said after each message.
- * @type {string}
- */
-const NIL_ITEM_HINT = 'リストの長さを確かめてから項目を取り出してください';
 
 /**
  * Tell whether "item (index) of [list]" is nil in the generated Ruby, where it
@@ -148,12 +216,6 @@ const isNilListItem = (index, length) => {
  * @type {string}
  */
 const NIL_DESCRIPTION = 'nil（まだ見ていない座標など、値の無いもの）';
-
-/**
- * The advice for a stop caused by nil.
- * @type {string}
- */
-const NIL_ADVICE = 'まだ見ていないかを確かめてから使ってください';
 
 /**
  * Tell which error Ruby raises for `left op right` when one side is nil.
@@ -208,9 +270,10 @@ const stopsWith = (error) => (error ? `${error} で止まります` : 'エラー
  * @param {*} args.STRING1 - the left value.
  * @param {*} args.STRING2 - the right value.
  * @param {Set<string>} [nils] - the inputs holding an item past the end of a list.
+ * @param {string} [mode] - the mode the run was started from (EditorMode).
  * @returns {?string} - the message when Ruby stops here, or null.
  */
-const checkJoin = (args, nils = NO_NILS) => {
+const checkJoin = (args, nils = NO_NILS, mode = EditorMode.BLOCKS) => {
     const left = args.STRING1;
     const right = args.STRING2;
     // `x.to_s` is made into "join (x) ()" with a marker the runtime cannot see:
@@ -221,7 +284,10 @@ const checkJoin = (args, nils = NO_NILS) => {
         // nil.to_s is "": only nil joined to something else stops.
         if ((leftNil && right !== '') || (rightNil && left !== '')) {
             const error = leftNil ? 'NoMethodError' : 'TypeError';
-            return `つなぐ: ${NIL_ITEM}はつなげません（本番の Ruby では ${error} で止まります）。${NIL_ITEM_HINT}`;
+            return `つなぐ: ${NIL_ITEM}はつなげません（本番の Ruby では ${error} で止まります）。${adviceFor(
+                'nilItem',
+                mode,
+            )}`;
         }
         return null;
     }
@@ -232,7 +298,7 @@ const checkJoin = (args, nils = NO_NILS) => {
         const error = nilErrorOf('+', left, lk === RubyKind.UNKNOWN ? RubyKind.NUMBER : lk);
         return (
             `つなぐ: ${describeAny(left, lk)}に${describeAny(right, rk)}はつなげません` +
-            `（本番の Ruby では ${stopsWith(error)}）。${NIL_ADVICE}`
+            `（本番の Ruby では ${stopsWith(error)}）。${adviceFor('nil', mode)}`
         );
     }
     const mixed =
@@ -240,7 +306,7 @@ const checkJoin = (args, nils = NO_NILS) => {
     if (mixed) {
         return (
             `つなぐ: ${describe(left, lk)}に${describe(right, rk)}はつなげません` +
-            '（本番の Ruby では TypeError で止まります）。数は文字にしてからつないでください（Ruby では .to_s）'
+            `（本番の Ruby では TypeError で止まります）。${adviceFor('join', mode)}`
         );
     }
     return null;
@@ -268,9 +334,10 @@ const ARITHMETIC = {
  * @param {*} args.NUM1 - the left value.
  * @param {*} args.NUM2 - the right value.
  * @param {Set<string>} [nils] - the inputs holding an item past the end of a list.
+ * @param {string} [mode] - the mode the run was started from (EditorMode).
  * @returns {?string} - the message when Ruby stops here, or null.
  */
-const checkArithmetic = (op, args, nils = NO_NILS) => {
+const checkArithmetic = (op, args, nils = NO_NILS, mode = EditorMode.BLOCKS) => {
     const left = args.NUM1;
     const right = args.NUM2;
     const lk = rubyKindOf(left, 'number');
@@ -283,9 +350,10 @@ const checkArithmetic = (op, args, nils = NO_NILS) => {
         } else if (lk === RubyKind.UNKNOWN && (op === '-' || op === '/')) {
             error = 'TypeError か NoMethodError';
         }
-        return `${ARITHMETIC[op].mark}: ${NIL_ITEM}は計算に使えません（本番の Ruby では ${error} で止まります）。${
-            NIL_ITEM_HINT
-        }`;
+        return `${ARITHMETIC[op].mark}: ${NIL_ITEM}は計算に使えません（本番の Ruby では ${error} で止まります）。${adviceFor(
+            'nilItem',
+            mode,
+        )}`;
     }
     const rk = rubyKindOf(right, 'number');
     if (left === null || right === null) {
@@ -293,7 +361,7 @@ const checkArithmetic = (op, args, nils = NO_NILS) => {
         const error = nilErrorOf(op, left, lk);
         return (
             `${mark}: ${describeAny(left, lk)}と${describeAny(right, rk)}は${verb}` +
-            `（本番の Ruby では ${stopsWith(error)}）。${NIL_ADVICE}`
+            `（本番の Ruby では ${stopsWith(error)}）。${adviceFor('nil', mode)}`
         );
     }
     if (lk === RubyKind.UNKNOWN || rk === RubyKind.UNKNOWN) {
@@ -320,7 +388,7 @@ const checkArithmetic = (op, args, nils = NO_NILS) => {
     if (!error) {
         return null;
     }
-    return `${mark}: ${pair}は${verb}（本番の Ruby では ${error} で止まります）。計算には数を使ってください`;
+    return `${mark}: ${pair}は${verb}（本番の Ruby では ${error} で止まります）。${adviceFor('arithmetic', mode)}`;
 };
 
 /**
@@ -344,13 +412,14 @@ const COMPARISON = {
  * @param {*} args.OPERAND1 - the left value.
  * @param {*} args.OPERAND2 - the right value.
  * @param {Set<string>} [nils] - the inputs holding an item past the end of a list.
+ * @param {string} [mode] - the mode the run was started from (EditorMode).
  * @returns {?string} - the message when Ruby stops here, or null.
  */
-const checkCompare = (op, args, nils = NO_NILS) => {
+const checkCompare = (op, args, nils = NO_NILS, mode = EditorMode.BLOCKS) => {
     const mark = COMPARISON[op];
     if (nils.has('OPERAND1') || nils.has('OPERAND2')) {
         const error = nils.has('OPERAND1') ? 'NoMethodError' : 'ArgumentError';
-        return `${mark}: ${NIL_ITEM}は比べられません（本番の Ruby では ${error} で止まります）。${NIL_ITEM_HINT}`;
+        return `${mark}: ${NIL_ITEM}は比べられません（本番の Ruby では ${error} で止まります）。${adviceFor('nilItem', mode)}`;
     }
     const left = args.OPERAND1;
     const right = args.OPERAND2;
@@ -363,27 +432,29 @@ const checkCompare = (op, args, nils = NO_NILS) => {
     }
     return (
         `${mark}: ${describe(left, lk)}と${describe(right, rk)}は比べられません` +
-        '（本番の Ruby では ArgumentError で止まります）。数は数と、文字は文字と比べてください'
+        `（本番の Ruby では ArgumentError で止まります）。${adviceFor('compare', mode)}`
     );
 };
 
 /**
  * The Scratch blocks checked while the practice game runs, with their checks.
- * Each check takes the block's arguments and the names of the inputs holding
- * an item past the end of a list.
- * @type {Array<{opcode: string, check: function(object, Set<string>): ?string}>}
+ * Each check takes the block's arguments, the names of the inputs holding an
+ * item past the end of a list and the mode the run was started from.
+ * @type {Array<{opcode: string, check: function(object, Set<string>, string): ?string}>}
  */
 const CHECKED_OPERATORS = [
     { opcode: 'operator_join', check: checkJoin },
-    { opcode: 'operator_add', check: (args, nils) => checkArithmetic('+', args, nils) },
-    { opcode: 'operator_subtract', check: (args, nils) => checkArithmetic('-', args, nils) },
-    { opcode: 'operator_multiply', check: (args, nils) => checkArithmetic('*', args, nils) },
-    { opcode: 'operator_divide', check: (args, nils) => checkArithmetic('/', args, nils) },
-    { opcode: 'operator_lt', check: (args, nils) => checkCompare('<', args, nils) },
-    { opcode: 'operator_gt', check: (args, nils) => checkCompare('>', args, nils) },
+    { opcode: 'operator_add', check: (args, nils, mode) => checkArithmetic('+', args, nils, mode) },
+    { opcode: 'operator_subtract', check: (args, nils, mode) => checkArithmetic('-', args, nils, mode) },
+    { opcode: 'operator_multiply', check: (args, nils, mode) => checkArithmetic('*', args, nils, mode) },
+    { opcode: 'operator_divide', check: (args, nils, mode) => checkArithmetic('/', args, nils, mode) },
+    { opcode: 'operator_lt', check: (args, nils, mode) => checkCompare('<', args, nils, mode) },
+    { opcode: 'operator_gt', check: (args, nils, mode) => checkCompare('>', args, nils, mode) },
 ];
 
 module.exports = {
+    EditorMode,
+    editorModeOf,
     RubyKind,
     rubyKindOf,
     checkJoin,
