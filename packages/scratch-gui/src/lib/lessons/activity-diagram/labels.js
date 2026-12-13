@@ -1,7 +1,9 @@
 // アクティビティ図の箱に書く文（ブロックの文）を、VM 形式のブロック（Ruby → ブロック変換の出力
 // `converter.blocks`）から作る純粋関数。文言は `format(id, values)` で引く（GUI では intl.formatMessage、
 // テストでは locale の表）。対応していないブロックは `blockName(opcode)`（scratch-blocks の Msg の
-// テンプレート「%1 歩動かす」など）に穴の値を入れ、それも無ければ opcode を書く。
+// テンプレート「%1 歩動かす」など）に穴の値を入れる。拡張機能のブロックは Msg に無いので、VM が読みこんだ拡張機能の
+// ブロックの JSON（`extensionBlock(opcode)`・extension-blocks.js）から文を作る。どれも無ければ opcode を書く。
+import { dropdownText, extensionBlockText } from './extension-blocks';
 
 const P = 'gui.lessons.activityDiagram.';
 
@@ -77,9 +79,17 @@ const firstFieldValue = (block) => {
  *   scratch-blocks の Msg に無いため）。null を返せばテンプレートを使う。
  * @param {?function(object): boolean} [options.isHat] - opcode では帽子と分からないブロック（拡張機能の
  *   「〜とき」など）を帽子として扱うか（右クリックで描く図では、上につながらないブロックを帽子とみなす）。
+ * @param {?function(string): ?{json: object, hat: boolean}} [options.extensionBlock] - 拡張機能のブロックの JSON
+ *   （`extensionBlocksOf` の戻り値）。あれば Msg のテンプレートより先に使い、`hat` のブロックは帽子として扱う。
  * @returns {object} `{hat, statement, value, condition}`。どれも `(blocks, id)` を受ける。
  */
-export const createBlockLabeler = ({ format, blockName = null, blockText = null, isHat = null }) => {
+export const createBlockLabeler = ({
+    format,
+    blockName = null,
+    blockText = null,
+    isHat = null,
+    extensionBlock = null,
+}) => {
     const f = (key, values) => format(`${P}${key}`, values);
     const empty = () => f('empty');
     const literal = (text) => f('literal', { text });
@@ -132,7 +142,13 @@ export const createBlockLabeler = ({ format, blockName = null, blockText = null,
             default:
                 break;
         }
-        if (block.shadow) return menuValue(opcode, String(firstFieldValue(block)));
+        if (block.shadow) {
+            const extension = extensionBlock ? extensionBlock(opcode) : null;
+            const raw = String(firstFieldValue(block));
+            // 拡張機能の ▼ のメニュー（`<拡張機能>_menu_<名前>`）は、項目の文（いまの言語）で書く
+            const text = extension ? dropdownText((extension.json.args0 || [])[0], raw) : null;
+            return text === null ? menuValue(opcode, raw) : text;
+        }
         return generic(blocks, block);
     };
 
@@ -185,6 +201,15 @@ export const createBlockLabeler = ({ format, blockName = null, blockText = null,
     const generic = (blocks, block) => {
         const text = blockText ? blockText(block) : null;
         if (text) return text;
+        const extension = extensionBlock ? extensionBlock(block.opcode) : null;
+        if (extension) {
+            return extensionBlockText(extension.json, (arg) => {
+                if (arg.type === 'input_value') return inputValue(blocks, block, arg.name);
+                const raw = fieldValue(block, arg.name);
+                if (arg.type === 'field_dropdown') return dropdownText(arg, raw) || raw;
+                return raw;
+            });
+        }
         const template = blockName ? blockName(block.opcode) : null;
         if (!template) return block.opcode;
         const args = [
@@ -207,7 +232,9 @@ export const createBlockLabeler = ({ format, blockName = null, blockText = null,
     // 帽子のブロックの文。帽子でなければ null
     const hat = (blocks, id) => {
         const block = blocks[id];
-        if (!block || !(isHatOpcode(block.opcode) || (isHat && isHat(block)))) return null;
+        if (!block) return null;
+        const extension = extensionBlock ? extensionBlock(block.opcode) : null;
+        if (!(isHatOpcode(block.opcode) || (isHat && isHat(block)) || (extension && extension.hat))) return null;
         switch (block.opcode) {
             case 'event_whenflagclicked':
                 return f('hat.flag');

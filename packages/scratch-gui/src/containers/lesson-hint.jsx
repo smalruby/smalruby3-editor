@@ -80,6 +80,7 @@ const LessonHintContainer = ({
     const activityDiagram = useChallengeActivityDiagram(current ? current.challenge : null, {
         rubyVersion,
         scratchBlocks,
+        vm,
     });
     const blocks = hint && hint.visible && hint.step ? localizeCode(hint.step.blocks, intl.locale) : null;
     // 変換した XML は Ruby ごとに覚える（もどる・進めるで同じブロックを変換し直さない）。

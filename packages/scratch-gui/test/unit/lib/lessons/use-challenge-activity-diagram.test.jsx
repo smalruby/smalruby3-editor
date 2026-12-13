@@ -5,6 +5,7 @@
  * 変換（RubyToBlocksConverter）は差し替えて、呼ばれた回数と答えを決める。
  */
 import { act, renderHook, waitFor } from '@testing-library/react';
+import EventEmitter from 'events';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { ja as jaDiagram } from '../../../../src/lib/lessons/activity-diagram/activity-diagram.locale';
@@ -58,7 +59,7 @@ const finish = async (call, blocks) => {
 const challengeOf = (id, code, activityDiagram = true) => defineChallenge({ id, activityDiagram, code });
 
 const renderDiagramHook = (initial) =>
-    renderHook(({ challenge, locale, rubyVersion }) => useChallengeActivityDiagram(challenge, { rubyVersion }), {
+    renderHook(({ challenge, rubyVersion, vm }) => useChallengeActivityDiagram(challenge, { rubyVersion, vm }), {
         initialProps: initial,
         wrapper: ({ children, locale = initial.locale }) => (
             <IntlProvider locale={locale} messages={jaDiagram}>
@@ -171,5 +172,45 @@ describe('useChallengeActivityDiagram', () => {
         expect(calls[1].code).toContain('シマネコ');
         await finish(calls[1], sayBlocks('シマネコ'));
         await waitFor(() => expect(labelsOf(result.current).join(' ')).toContain('シマネコ'));
+    });
+
+    test('writes the extension blocks with the text of the loaded extension, and draws again when it loads (#3610)', async () => {
+        // VM の代わり: 拡張機能の情報（runtime._blockInfo）と、読みこんだ合図（EXTENSION_ADDED）だけを持つ
+        const vm = new EventEmitter();
+        vm.runtime = { _blockInfo: [] };
+        const blocks = {
+            hat: {
+                id: 'hat',
+                opcode: 'event_whenflagclicked',
+                topLevel: true,
+                shadow: false,
+                next: 'turn',
+                inputs: {},
+            },
+            turn: { id: 'turn', opcode: 'koshien_turnOver', topLevel: false, shadow: false, next: null, inputs: {} },
+        };
+        const a = challengeOf('a', 'koshien.turn_over\n');
+        const { result } = renderDiagramHook({ challenge: a, locale: 'ja', rubyVersion: '2', vm });
+        await finish(calls[0], blocks);
+        await waitFor(() => expect(result.current).not.toBeNull());
+        expect(labelsOf(result.current)).toContain('koshien_turnOver');
+
+        // 拡張機能を読みこんだら、その文で描き直す
+        await act(async () => {
+            vm.runtime._blockInfo.push({
+                id: 'koshien',
+                blocks: [
+                    {
+                        info: { blockType: 'command' },
+                        json: { type: 'koshien_turnOver', message0: 'ターンを終了する' },
+                    },
+                ],
+                menus: [],
+            });
+            vm.emit('EXTENSION_ADDED', vm.runtime._blockInfo[0]);
+        });
+        await waitFor(() => expect(calls).toHaveLength(2));
+        await finish(calls[1], blocks);
+        await waitFor(() => expect(labelsOf(result.current)).toContain('ターンを終了する'));
     });
 });

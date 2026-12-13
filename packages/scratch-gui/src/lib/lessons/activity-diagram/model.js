@@ -175,7 +175,7 @@ export const scriptsOf = (blocks, labeler) => {
  * @param {object} input - もとのデータ。
  * @param {Array<object>} input.lanes - `[{id, label, targets: [{name, blocks}]}]`。blocks の代わりに
  *   `scripts`（作り済みのスクリプト。練習相手のレーン）を持ってもよい。
- * @param {object} options - 文の作り方（`createBlockLabeler` と同じ `format` / `blockName`）。
+ * @param {object} options - 文の作り方（`createBlockLabeler` と同じ `format` / `blockName` / `extensionBlock`）。
  * @returns {object} モデル（上の形）。
  */
 export const buildActivityModel = ({ lanes }, options) => {

@@ -56,6 +56,7 @@ export const activityDiagramLanes = (challenge, locale) => {
  * @param {function(object): Promise<?object>} options.toBlocks - source（`activityDiagramLanes` の要素）→
  *   VM 形式のブロック（失敗は null）。
  * @param {?function(string): ?string} [options.blockName] - 対応していないブロックの名前のテンプレート。
+ * @param {?function(string): ?object} [options.extensionBlock] - 拡張機能のブロックの JSON（`extensionBlocksOf`）。
  * @param {?string} [options.codeName] - `code` を入れる相手の名前（スプライトが 2 つ以上のとき見出しに書く）。
  *   無ければ、ステージのプログラムなら「ステージ」、始めるときにネコを置きかえたチャレンジなら `setup.sprites` の
  *   1 つめ、ほかは「ネコ」（`spriteCodes` の残りのスプライト）。
@@ -63,7 +64,7 @@ export const activityDiagramLanes = (challenge, locale) => {
  */
 export const challengeActivityDiagram = async (
     challenge,
-    { locale, format, toBlocks, blockName = null, codeName = null },
+    { locale, format, toBlocks, blockName = null, extensionBlock = null, codeName = null },
 ) => {
     if (!showsActivityDiagram(challenge)) return null;
     // 訳のあるキャラクター（シマラビ・シマネコ）は locale の名前で書く
@@ -95,7 +96,7 @@ export const challengeActivityDiagram = async (
         }
         lanes.push({ id: lane.id, label: partner ? ownLabel : null, targets });
     }
-    const model = buildActivityModel({ lanes }, { format, blockName });
+    const model = buildActivityModel({ lanes }, { format, blockName, extensionBlock });
     if (partner) model.lanes.push(partner);
     // 答えにスクリプトが無い（コメントだけなど）ときは、空の枠を出さない
     if (countScripts(model) === 0) return null;
