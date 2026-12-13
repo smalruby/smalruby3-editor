@@ -29,7 +29,7 @@ import {
     setSaveTargetProblem,
     setSaveTargetStatus,
 } from '../reducers/save-target';
-import { requestWritePermission } from './computer-file';
+import { checkWritePermission, requestWritePermission } from './computer-file';
 
 const controllers = new WeakMap();
 
@@ -193,7 +193,7 @@ class SaveTargetController {
      * @param {object} ticket - claimLoad の番号札。
      * @param {object} handle - FileSystemFileHandle。
      * @param {string} name - ファイルの名前。
-     * @param {string} [writePermission] - 開いた直後に聞いた書きこみの許可（granted・denied・prompt）。
+     * @param {string} [writePermission] - 開いたときに、聞かずに確かめた書きこみの許可（granted・denied・prompt・#3657）。
      * @param {number} [lastModified] - 開いたファイルの更新時刻（ほかで変わったかを比べる・B5）。
      * @returns {boolean} つないだか。
      */
@@ -423,19 +423,16 @@ class SaveTargetController {
 
 /**
  * いまの書きこみの許可を、許可の画面を出さずに確かめる（自動保存用）。
+ * queryPermission の無いブラウザでは、覚えている許可（known）で決める。
  * @param {object} handle - FileSystemFileHandle。
- * @param {?string} known - 開いたときに聞いた許可。
+ * @param {?string} known - 覚えている許可（開いたときに確かめた・前に書けた・断られた）。
  * @returns {Promise<string>} granted・denied・prompt。
  */
-const queryWritePermission = async (handle, known) => {
+const queryWritePermission = (handle, known) => {
     if (typeof handle.queryPermission !== 'function') {
-        return known === 'denied' || known === 'prompt' ? known : 'granted';
+        return Promise.resolve(known === 'denied' || known === 'prompt' ? known : 'granted');
     }
-    try {
-        return await handle.queryPermission({ mode: 'readwrite' });
-    } catch (_e) {
-        return 'prompt';
-    }
+    return checkWritePermission(handle);
 };
 
 /**

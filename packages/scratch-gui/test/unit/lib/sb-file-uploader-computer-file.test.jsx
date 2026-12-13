@@ -166,7 +166,7 @@ describe('SBFileUploaderHOC with File System Access (#3511)', () => {
         expect(document.querySelector('input[type=file]')).toBe(null);
     });
 
-    test('C1: a file already allowed to be written is opened with the permission and is saved automatically', async () => {
+    test('C1: a file already allowed to be written is opened with the permission without asking', async () => {
         const b = makeHandle('B.sb3', GOOD, 'granted');
         window.showOpenFilePicker.mockResolvedValue([b]);
         await open();
