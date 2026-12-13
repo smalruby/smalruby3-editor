@@ -5109,7 +5109,7 @@ const rhythmLesson1 = defineLesson({
             quiz: challengeQuiz('rhythm-l1-fix', 1),
             code: RHYTHM_FOUR,
         },
-        // 4（発展）2 つの楽器をいっしょに: 旗のスクリプトを 2 本にして、バスドラムとハイハットを同時に鳴らす
+        // 5（発展）2 つの楽器をいっしょに: 旗のスクリプトを 2 本にして、バスドラムとハイハットを同時に鳴らす
         {
             id: 'rhythm-l1-together',
             advanced: true,
@@ -5136,7 +5136,7 @@ const rhythmLesson1 = defineLesson({
             ],
             code: RHYTHM_TWO_DRUMS,
         },
-        // 5（発展）キーでメロディ: 1・2・3 のキーでド・レ・ミを、えらんだ楽器で鳴らす
+        // 6（発展）キーでメロディ: 1・2・3 のキーでド・レ・ミを、えらんだ楽器で鳴らす
         {
             id: 'rhythm-l1-melody',
             advanced: true,

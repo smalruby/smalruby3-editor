@@ -2486,11 +2486,12 @@ describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => 
     const course = findCourse('kyou-kara-programmer');
     const lesson0 = findLesson('blocks-l0');
 
-    test('is the warmup lesson at the start of the course, outside the 13 of the course', () => {
+    test('is the warmup lesson at the start of the course, outside the count of the course', () => {
         expect(lesson0.warmup).toBe(true);
         expect(course.warmupLessons).toEqual([lesson0]);
         expect(courseLessons(course).map((l) => l.id)).toEqual(['blocks-l0', 'blocks-l1', 'blocks-l2', 'blocks-l3']);
-        // コースの数（課題・進みぐあい・クラスの画面の n / 13）は変えない
+        // レッスン 0 はコースの数（課題・進みぐあい・クラスの画面の n / 13・チャレンジの数）に入れない。
+        // チャレンジの数の 14 は、必須 13 と発展の「まちがいをなおそう」（#3704）
         expect(course.lessons).not.toContain(lesson0);
         expect(courseSize(course)).toEqual({ lessonCount: 3, challengeCount: 14 });
         expect(lessonNumberOf(course, lesson0)).toBe(0);
