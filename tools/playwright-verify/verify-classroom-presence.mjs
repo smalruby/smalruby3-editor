@@ -163,7 +163,11 @@ try {
             ?.className.toLowerCase()
             .includes('selected'),
     }));
-    record('a seat opens its detail on the members tab', /03|3/.test(detail.seat || ''), `seat=${detail.seat} selected=${detail.selected}`);
+    record(
+        'a seat opens its detail on the members tab',
+        /(^|\D)0?3(\D|$)/.test(detail.seat || ''),
+        `seat=${detail.seat} selected=${detail.selected}`,
+    );
     await shot('seat-detail', '0248-board-now-seat-detail.png');
 } catch (e) {
     record('run', false, e.message);
