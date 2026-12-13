@@ -59,6 +59,8 @@ test('planReleaseVerifyBlockedPost: 同じ round・同じ理由の Bot のコメ
         { round: 1, state: 'failed' }).action, 'post');
     assert.equal(rc.planReleaseVerifyBlockedPost([{ id: 5, user: bot, body: marker }],
         { round: 2, state: 'conflict' }).action, 'post');
+    // 取り直したらプレビューができていた: 書かない（🙋 で返さずに確かめへ進む）
+    assert.deepEqual(rc.planReleaseVerifyBlockedPost([], { round: 1, state: 'ready' }), { action: 'ready' });
     // 人間が目印を写したコメントは信じない
     assert.equal(rc.planReleaseVerifyBlockedPost([{ id: 6, user: human, body: marker }],
         { round: 1, state: 'conflict' }).action, 'post');

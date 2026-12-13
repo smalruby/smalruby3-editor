@@ -527,12 +527,14 @@ function renderReleaseVerifyBlockedComment({ round, state, text, pr = null, sync
 
 /**
  * 理由のコメントを書くかの計画（純粋関数・#3599）。同じ round・同じ理由の autopilot の Bot のコメントがあれば書かない
- * （何度 🙋 で返しても重ねない）。目印は Bot が書いたものだけを信じる（#2900）。
+ * （何度 🙋 で返しても重ねない）。目印は Bot が書いたものだけを信じる（#2900）。取り直したプレビューができていた
+ * （state が `ready`）ときは書かない（`ready`。🙋 で返さずに確かめへ進む）。
  * @param {Array<{id?:(number|string), body?:string, user?:object}>} comments トラッカーの会話コメント
  * @param {{round:number, state:string}} p
- * @returns {{action:'post'}|{action:'skip', id:(number|string|undefined)}}
+ * @returns {{action:'post'}|{action:'ready'}|{action:'skip', id:(number|string|undefined)}}
  */
 function planReleaseVerifyBlockedPost(comments, { round, state }) {
+    if (state === 'ready') return { action: 'ready' };
     const marker = releaseVerifyBlockedMarker({ round, state });
     const found = (comments || []).find((c) => isAutopilotMarkerComment(c) && String(c.body || '').includes(marker));
     return found ? { action: 'skip', id: found.id } : { action: 'post' };

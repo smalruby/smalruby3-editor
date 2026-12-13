@@ -267,9 +267,12 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 
    ```bash
    tools/autopilot/bin/preview-status --pr "$PR" --repo "$REPO" > tmp/preview-status-$N.json
-   tools/autopilot/bin/release-verify-blocked --issue "$N" --round <N> --preview tmp/preview-status-$N.json \
+   tools/autopilot/bin/release-verify-blocked --issue "$N" --round <この観点の round の番号> --preview tmp/preview-status-$N.json \
      --pr "$PR" --repo "$REPO" [--waited-minutes 20]
    ```
+
+   - `--issue` は EPIC（トラッカー）の番号、`--round` は確かめようとした観点の round（1 か 2）。
+   - 出力が `"action":"ready"` なら、取り直したときにプレビューができていた。コメントは書かれないので、🙋 で返さずに 3 へ進む。
 
    - 理由（`preview-status` の text）・topic → develop の PR・競合なら develop を取りこむ PR（あれば番号）・人間がすれば
      先へ進むこと（取りこむ PR を直す・CI を直す / 待つ・🙋 を外す）を、目印 `<!-- autopilot-release-verify-blocked round=N state=S -->`

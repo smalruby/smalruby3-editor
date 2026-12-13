@@ -6,7 +6,8 @@
 //   tools/autopilot/bin/preview-status --pr <PR> --repo <repo> > tmp/preview-status-<N>.json
 //   tools/autopilot/bin/release-verify-blocked --issue <EPIC> --round <N> --preview tmp/preview-status-<N>.json \
 //     [--pr <topic → develop の PR>] [--waited-minutes <待った分>] [--repo owner/name] [--dry-run]
-// 出力（1 行の JSON）: {"action":"post"|"skip","id":<コメントの id か null>,"state":"...","syncPr":<番号か null>}
+// 出力（1 行の JSON）: {"action":"post"|"skip"|"ready","id":<コメントの id か null>,"state":"...","syncPr":<番号か null>}
+//   "ready" は取り直したプレビューができていたとき（書かない。🙋 で返さずに確かめへ進む）。
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -48,7 +49,7 @@ function main() {
 
     const comments = JSON.parse(gh(['api', `repos/${repo}/issues/${issue}/comments`, '--paginate', '--slurp'])).flat();
     const plan = planReleaseVerifyBlockedPost(comments, { round, state });
-    if (plan.action === 'skip' || process.argv.includes('--dry-run')) {
+    if (plan.action !== 'post' || process.argv.includes('--dry-run')) {
         process.stdout.write(`${JSON.stringify({ action: plan.action, id: plan.id ?? null, state, syncPr })}\n`);
         return;
     }
