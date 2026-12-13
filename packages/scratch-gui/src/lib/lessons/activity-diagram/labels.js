@@ -39,6 +39,14 @@ const OBJECT_MESSAGES = {
     _edge_: 'edge',
 };
 
+// 「(…) の (絶対値)」の ▼ の値 → 文言（言語で変わるものだけ）
+const MATHOP_MESSAGES = {
+    abs: 'mathop.abs',
+    floor: 'mathop.floor',
+    ceiling: 'mathop.ceiling',
+    sqrt: 'mathop.sqrt',
+};
+
 // 記号で書く演算（どの locale でも同じ）
 // アーテックロボの LED・DC モーターの ▼（左・右）が指すポート
 const STUDUINO_LED_PORTS = Object.freeze({ left: 'A0', right: 'A1' });
@@ -129,6 +137,11 @@ export const createBlockLabeler = ({
                 return f('join', { a: input('STRING1'), b: input('STRING2') });
             case 'operator_random':
                 return f('random', { from: input('FROM'), to: input('TO') });
+            // opcode と scratch-blocks の Msg の名前が違うので、Msg のテンプレートでは引けない（#3620）
+            case 'operator_mathop':
+                return f('mathop', { num: grouped(input('NUM')), op: mathopName(fieldValue(block, 'OPERATOR')) });
+            case 'operator_letter_of':
+                return f('letterOf', { letter: grouped(input('LETTER')), string: grouped(input('STRING')) });
             case 'meshV2_getSensorValue':
                 return f('sensorValue', { name: input('NAME') });
             case 'smalrubotS1_getSensorValue':
@@ -192,6 +205,15 @@ export const createBlockLabeler = ({
         const key = `${P}studuino.${kind}.${raw}`;
         const text = format(key);
         return text && text !== key ? text : raw;
+    };
+
+    // 式（「x - y」など空白を含む値）を、どこまでが穴の中かが分かるように ( ) で囲む
+    const grouped = (text) => (/\s/.test(text) ? `(${text})` : text);
+
+    // 「(…) の (絶対値)」の ▼ の値の名前（sin・log など、どの言語でも同じものはそのまま）
+    const mathopName = (raw) => {
+        const key = MATHOP_MESSAGES[raw];
+        return key ? f(key) : raw;
     };
 
     const keyName = (raw) => (KEY_MESSAGES[raw] ? f(KEY_MESSAGES[raw]) : raw);

@@ -123,6 +123,53 @@ describe('the activity diagram of the koshien courses (#3610)', () => {
         }
     });
 
+    test('lesson 7 writes operator_mathop with the names on the palette (#3620)', async () => {
+        const { challenge } = findChallenge('koshien-l7-nearest');
+        const expected = { ja: 'の絶対値', 'ja-Hira': 'のぜったいち', en: 'abs of ' };
+        for (const one of LOCALES) {
+            const texts = textsOf(await diagramOf(challenge, one));
+            expect(texts).toContain(expected[one.locale]);
+            expect(texts).not.toMatch(/operator_/);
+        }
+    });
+
+    test('lesson 3-2 writes operator_letter_of with the names on the palette (#3620)', async () => {
+        const { challenge } = findChallenge('koshien-l3-split');
+        const expected = { ja: /の1番目の文字/, 'ja-Hira': /の1ばんめのもじ/, en: /letter 1 of / };
+        for (const one of LOCALES) {
+            const texts = textsOf(await diagramOf(challenge, one));
+            expect(texts).toMatch(expected[one.locale]);
+            expect(texts).not.toMatch(/operator_/);
+        }
+    });
+
+    // eslint-disable-next-line global-require
+    const ScratchBlocks = require('scratch-blocks');
+
+    test('no diagram of the 2 koshien courses has an opcode of a usual block, in any locale (#3620)', async () => {
+        for (const one of LOCALES) {
+            // GUI と同じく、対応していないブロックは scratch-blocks の Msg（opcode を大文字にした名前）で引く
+            ScratchBlocks.ScratchMsgs.setLocale(one.locale);
+            const msg = ScratchBlocks.Msg;
+            const blockName = (opcode) => msg[opcode.toUpperCase()] || null;
+            for (const challenge of koshienChallenges()) {
+                const diagram = await challengeActivityDiagram(challenge, {
+                    locale: one.locale,
+                    format: one.format,
+                    toBlocks,
+                    blockName,
+                    extensionBlock: extensionBlocks[one.locale].lookup,
+                });
+                expect({ id: challenge.id, locale: one.locale, texts: textsOf(diagram) }).toEqual({
+                    id: challenge.id,
+                    locale: one.locale,
+                    texts: expect.not.stringMatching(/\b(operator|data|sensing|looks|motion|control|event)_[a-z]/),
+                });
+            }
+        }
+        ScratchBlocks.ScratchMsgs.setLocale('en');
+    });
+
     test('without the extension blocks, the diagram falls back to the opcode as before', async () => {
         const { challenge } = findChallenge('koshien-l1-walk');
         const diagram = await challengeActivityDiagram(challenge, {
