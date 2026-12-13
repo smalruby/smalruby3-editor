@@ -5753,7 +5753,7 @@ const aiLesson1 = defineLesson({
         // 1 AI に相談して歩かせよう: 相談のしかた（書く → コピーして送る → 貼る → 予想を書いて入れる → 確かめる）を覚える
         {
             id: 'ai-l1-walk',
-            card: { category: CATEGORIES.MOTION, main: CATEGORIES.CONTROL },
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
             task: challengeMessage('ai-l1-walk', 'task'),
             steps: withTitles('ai-l1-walk', [
                 { target: HINT_TARGETS.GENAI, spotlight: true },
@@ -5771,7 +5771,7 @@ const aiLesson1 = defineLesson({
         // 2 予想してから確かめよう: 入れる前に、何度まわるかを数で予想する（15 × 24 = 360 度）
         {
             id: 'ai-l1-greet',
-            card: { category: CATEGORIES.LOOKS, main: CATEGORIES.MOTION },
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
             task: challengeMessage('ai-l1-greet', 'task'),
             steps: withTitles('ai-l1-greet', [
                 { target: HINT_TARGETS.GENAI, spotlight: true },
@@ -5843,7 +5843,7 @@ const aiLesson1 = defineLesson({
         {
             id: 'ai-l1-touch',
             advanced: true,
-            card: { category: CATEGORIES.LOOKS, main: CATEGORIES.CONTROL },
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL },
             task: challengeMessage('ai-l1-touch', 'task'),
             steps: withTitles('ai-l1-touch', [
                 { target: HINT_TARGETS.GENAI, spotlight: true },
