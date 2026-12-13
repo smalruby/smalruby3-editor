@@ -5,8 +5,8 @@
 import { JAPANESE_TAB_INDEX } from './editor-tab';
 import { isStuduinoMode } from './studuino-mode';
 
-const OPEN_KOSHIEN_MOCK_PANEL = 'scratch-gui/koshien-mock-panel/OPEN';
-const CLOSE_KOSHIEN_MOCK_PANEL = 'scratch-gui/koshien-mock-panel/CLOSE';
+const HIDE_KOSHIEN_STAGE = 'scratch-gui/koshien-mock-panel/HIDE_STAGE';
+const SHOW_KOSHIEN_STAGE = 'scratch-gui/koshien-mock-panel/SHOW_STAGE';
 const SET_KOSHIEN_LOADED = 'scratch-gui/koshien-mock-panel/SET_LOADED';
 // the button next to `>_` and the menu: the game in place of the console too (reducers/smalruby-console.js)
 const SHOW_KOSHIEN_GAME = 'scratch-gui/koshien-mock-panel/SHOW_GAME';
@@ -23,11 +23,11 @@ const initialState = {
 const reducer = function (state, action) {
     if (typeof state === 'undefined') state = initialState;
     switch (action.type) {
-        case OPEN_KOSHIEN_MOCK_PANEL:
+        case HIDE_KOSHIEN_STAGE:
         case SHOW_KOSHIEN_GAME:
             if (!state.stageShown) return state;
             return { ...state, stageShown: false };
-        case CLOSE_KOSHIEN_MOCK_PANEL:
+        case SHOW_KOSHIEN_STAGE:
             if (state.stageShown) return state;
             return { ...state, stageShown: true };
         case CONSOLE_TOGGLE:
@@ -48,8 +48,8 @@ const reducer = function (state, action) {
  * Shows the practice game in the right column (in place of the stage and the sprites).
  * @returns {object} action
  */
-const openKoshienMockPanel = function () {
-    return { type: OPEN_KOSHIEN_MOCK_PANEL };
+const hideKoshienStage = function () {
+    return { type: HIDE_KOSHIEN_STAGE };
 };
 
 /**
@@ -65,8 +65,8 @@ const showKoshienGame = function () {
  * Shows the stage and the sprites in place of the practice game.
  * @returns {object} action
  */
-const closeKoshienMockPanel = function () {
-    return { type: CLOSE_KOSHIEN_MOCK_PANEL };
+const showKoshienStage = function () {
+    return { type: SHOW_KOSHIEN_STAGE };
 };
 
 /**
@@ -125,8 +125,8 @@ const isKoshienGameInColumn = (state) => isKoshienColumnActive(state) && !panelS
 export {
     reducer as default,
     initialState as koshienMockPanelInitialState,
-    openKoshienMockPanel,
-    closeKoshienMockPanel,
+    hideKoshienStage,
+    showKoshienStage,
     setKoshienLoaded,
     showKoshienGame,
     SHOW_KOSHIEN_GAME,

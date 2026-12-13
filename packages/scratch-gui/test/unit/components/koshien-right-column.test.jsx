@@ -187,6 +187,67 @@ describe('KoshienPracticeGame', () => {
         expect(boardTileSize({ width: 362, height: 0, rest: 0 }, 17)).toBe(20);
         expect(boardTileSize({ width: 362, height: 100, rest: 135 }, 17)).toBe(4);
     });
+
+    // moved from the floating panel (removed in #3641)
+    test('hovering a cell shows its tip after a beat and hides it after leaving', () => {
+        jest.useFakeTimers();
+        try {
+            renderWithIntl(<KoshienPracticeGame snapshot={fakeSnapshot()} />);
+            const canvas = screen.getByTestId('koshien-practice-game-canvas');
+            const tile = canvas.width / 3;
+            // jsdom rects sit at 0,0: the middle of the cell (1,1)
+            fireEvent.mouseMove(canvas, { clientX: tile * 1.5, clientY: tile * 1.5 });
+            expect(screen.queryByTestId('koshien-practice-game-tip')).not.toBeInTheDocument();
+            act(() => jest.advanceTimersByTime(350));
+            expect(screen.getByTestId('koshien-practice-game-tip')).toHaveTextContent('1:1');
+            fireEvent.mouseLeave(canvas);
+            expect(screen.getByTestId('koshien-practice-game-tip')).toBeInTheDocument();
+            act(() => jest.advanceTimersByTime(350));
+            expect(screen.queryByTestId('koshien-practice-game-tip')).not.toBeInTheDocument();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    test('stops scrolling the journal to the end once the game is over', () => {
+        const tree = (snapshot) => (
+            <IntlProvider locale="en">
+                <KoshienPracticeGame snapshot={snapshot} />
+            </IntlProvider>
+        );
+        const { rerender } = render(tree(fakeSnapshot()));
+        const journal = screen.getByTestId('koshien-practice-game-journal');
+        let scrollWrites = 0;
+        Object.defineProperty(journal, 'scrollTop', {
+            configurable: true,
+            get: () => 0,
+            set: () => {
+                scrollWrites += 1;
+            },
+        });
+        Object.defineProperty(journal, 'scrollHeight', { configurable: true, get: () => 999 });
+
+        rerender(tree(fakeSnapshot()));
+        expect(scrollWrites).toBeGreaterThan(0);
+
+        scrollWrites = 0;
+        rerender(tree(fakeSnapshot({ over: true })));
+        expect(scrollWrites).toBe(0);
+
+        rerender(tree(fakeSnapshot()));
+        expect(scrollWrites).toBeGreaterThan(0);
+    });
+});
+
+describe('the floating practice game panel (removed in #3641)', () => {
+    test('is gone: the board module keeps only what the right column draws with', () => {
+        const board = require('../../../src/components/koshien-mock-panel/koshien-mock-panel.jsx');
+        expect(board.default).toBeUndefined();
+        expect(typeof board.drawGame).toBe('function');
+        expect(board.messages.close).toBeUndefined();
+        expect(board.messages.shrink).toBeUndefined();
+        expect(board.messages.title).toBeUndefined();
+    });
 });
 
 describe('KoshienPracticeGameButton', () => {
