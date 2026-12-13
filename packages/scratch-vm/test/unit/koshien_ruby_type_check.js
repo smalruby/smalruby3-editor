@@ -11,12 +11,15 @@ const test = require('tap').test;
 const VirtualMachine = require('../../src/virtual-machine');
 const Blocks = require('../../src/engine/blocks');
 const Sprite = require('../../src/sprites/sprite');
+const dispatch = require('../../src/dispatch/central-dispatch');
+const KoshienBlocks = require('../../src/extensions/koshien/index.js');
 const {
     rubyKindOf,
     checkJoin,
     checkArithmetic,
     checkCompare,
     isNilListItem,
+    isItemLetter,
     CHECKED_OPERATORS,
     NO_NILS,
 } = require('../../src/extensions/koshien/ruby-type-check.js');
@@ -1048,5 +1051,202 @@ test('practice game: without the mode from the GUI, the advice is for blocks', a
     t.equal(await drainThreads(vm), 0, 'every thread stopped');
     const errors = journalOf(vm).filter((e) => e.kind === 'error');
     t.match(errors[0].text, /（ ）と（ ）/, 'the blocks advice');
+    t.end();
+});
+
+// --- a map value that is an item (#3624) ---
+
+test('isItemLetter: the letters of the items are a-e and A-D', (t) => {
+    ['a', 'b', 'c', 'd', 'e', 'A', 'B', 'C', 'D'].forEach((v) => t.ok(isItemLetter(v), v));
+    ['f', 'E', 'ab', '', ' a', 1, null, '3'].forEach((v) => t.notOk(isItemLetter(v), String(v)));
+    t.end();
+});
+
+test('checkArithmetic: a map value that is an item says it cannot be used as a number', (t) => {
+    const mapItems = new Set(['NUM1']);
+    const message = checkArithmetic('+', { NUM1: 'a', NUM2: 1 }, NO_NILS, 'blocks', mapItems);
+    t.match(message, /TypeError/);
+    t.match(message, /マップの値のアイテム（"a"）と数（1）は足せません/);
+    t.match(message, /マップの値がアイテムのときは、数として使えません/);
+    t.match(message, /アイテムかどうか/);
+    t.match(message, /（ ）＝（ ）/, 'the blocks advice');
+    t.end();
+});
+
+test('checkArithmetic: a map item on the right is told too', (t) => {
+    const mapItems = new Set(['NUM2']);
+    const message = checkArithmetic('-', { NUM1: 3, NUM2: 'D' }, NO_NILS, 'ruby', mapItems);
+    t.match(message, /数（3）とマップの値のアイテム（"D"）は引けません/);
+    t.match(message, /マップの値がアイテムのときは、数として使えません/);
+    t.match(message, /koshien\.map\("2:5"\) == "a"/, 'the Ruby advice');
+    t.end();
+});
+
+test('checkCompare: a map value that is an item says it cannot be used as a number', (t) => {
+    const mapItems = new Set(['OPERAND1']);
+    const message = checkCompare('<', { OPERAND1: 'e', OPERAND2: '5' }, NO_NILS, 'japanese', mapItems);
+    t.match(message, /ArgumentError/);
+    t.match(message, /マップの値のアイテム（"e"）と数（5）は比べられません/);
+    t.match(message, /マップの値がアイテムのときは、数として使えません/);
+    t.match(message, /マップ情報\("2:5"\) == "a"/, 'the Japanese advice');
+    t.end();
+});
+
+test('an item letter not known to be a map value is told as a map value only maybe', (t) => {
+    // Through a variable, where the value came from is not known.
+    const message = checkArithmetic('+', { NUM1: 'a', NUM2: 1 });
+    t.match(message, /文字（"a"）と数（1）は足せません/);
+    t.match(message, /マップの値なら、アイテムのときは数として使えません/);
+    t.match(message, /アイテムかどうか/);
+    t.match(checkCompare('>', { OPERAND1: 'b', OPERAND2: 2 }), /マップの値なら/);
+    t.end();
+});
+
+test('text that is not an item letter keeps the advice for text', (t) => {
+    const message = checkArithmetic('+', { NUM1: 'abc', NUM2: 1 });
+    t.notMatch(message, /マップの値/);
+    t.match(message, /数だけを入れてください/);
+    t.notMatch(checkCompare('<', { OPERAND1: 'abc', OPERAND2: 5 }), /マップの値/);
+    t.end();
+});
+
+test('what Ruby runs with a map item is not stopped', (t) => {
+    const mapItems = new Set(['NUM1']);
+    // "a" * 2 is "aa" in Ruby.
+    t.equal(checkArithmetic('*', { NUM1: 'a', NUM2: 2 }, NO_NILS, 'blocks', mapItems), null);
+    t.equal(checkCompare('<', { OPERAND1: 'a', OPERAND2: 'b' }, NO_NILS, 'blocks', new Set(['OPERAND1'])), null);
+    t.end();
+});
+
+// (map at (POSITION) from [m]) OP (NUM), with the variable m holding a map string.
+const MAP_VAR_ID = 'mapVarId';
+const mapFromOp = (opcode, position, number) => (b, parent) => {
+    const [in1, in2] = opcode === 'operator_add' ? ['NUM1', 'NUM2'] : ['OPERAND1', 'OPERAND2'];
+    const shadow = opcode === 'operator_add' ? numberShadow : textShadow;
+    b.createBlock(textShadow('shPos', position, 'mapFrom'));
+    b.createBlock({
+        id: 'mapFrom',
+        opcode: 'koshien_mapFrom',
+        inputs: { POSITION: { name: 'POSITION', block: 'shPos', shadow: 'shPos' } },
+        fields: { MAP: { name: 'MAP', value: 'm' } },
+        next: null,
+        parent: 'op',
+        shadow: false,
+        topLevel: false,
+    });
+    b.createBlock(shadow('shM1', '', 'op'));
+    b.createBlock(shadow('shM2', number, 'op'));
+    b.createBlock({
+        id: 'op',
+        opcode,
+        inputs: {
+            [in1]: { name: in1, block: 'mapFrom', shadow: 'shM1' },
+            [in2]: { name: in2, block: 'shM2', shadow: 'shM2' },
+        },
+        fields: {},
+        next: null,
+        parent,
+        shadow: false,
+        topLevel: false,
+    });
+    return 'op';
+};
+
+const withMapVariable = (target, mapString) => {
+    target.createVariable(MAP_VAR_ID, 'm', '');
+    target.lookupOrCreateVariable(MAP_VAR_ID, 'm').value = mapString;
+};
+
+test('practice game: (map value that is an item) + 1 tells the item', async (t) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, mapFromOp('operator_add', '1:0', '1'));
+    withMapVariable(target, '0a,00');
+
+    vm.runtime.greenFlag();
+    t.equal(await drainThreads(vm), 0, 'every thread stopped');
+    const errors = journalOf(vm).filter((e) => e.kind === 'error');
+    t.equal(errors.length, 1, 'one error in the journal');
+    t.match(errors[0].text, /TypeError/);
+    t.match(errors[0].text, /マップの値のアイテム（"a"）/);
+    t.match(errors[0].text, /マップの値がアイテムのときは、数として使えません/);
+    t.end();
+});
+
+test('practice game: (map value that is an item) < 5 tells the item', async (t) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, mapFromOp('operator_lt', '1:0', '5'));
+    withMapVariable(target, '0a,00');
+
+    vm.runtime.greenFlag();
+    t.equal(await drainThreads(vm), 0, 'every thread stopped');
+    const errors = journalOf(vm).filter((e) => e.kind === 'error');
+    t.equal(errors.length, 1, 'one error in the journal');
+    t.match(errors[0].text, /ArgumentError/);
+    t.match(errors[0].text, /マップの値がアイテムのときは、数として使えません/);
+    t.end();
+});
+
+test('practice game: (map value that is a number) + 1 is not stopped', async (t) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, mapFromOp('operator_add', '0:0', '1'));
+    withMapVariable(target, '0a,00');
+
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+    t.same(
+        journalOf(vm).filter((e) => e.kind === 'error'),
+        [],
+        'no error',
+    );
+    t.end();
+});
+
+// (map at (POSITION)) + (1): the cell comes from the game's own map.
+const mapAdd = (b, parent) => {
+    b.createBlock(textShadow('shPos', '2:5', 'map'));
+    b.createBlock({
+        id: 'map',
+        opcode: 'koshien_map',
+        inputs: { POSITION: { name: 'POSITION', block: 'shPos', shadow: 'shPos' } },
+        fields: {},
+        next: null,
+        parent: 'op',
+        shadow: false,
+        topLevel: false,
+    });
+    b.createBlock(numberShadow('shM1', '', 'op'));
+    b.createBlock(numberShadow('shM2', '1', 'op'));
+    b.createBlock({
+        id: 'op',
+        opcode: 'operator_add',
+        inputs: {
+            NUM1: { name: 'NUM1', block: 'map', shadow: 'shM1' },
+            NUM2: { name: 'NUM2', block: 'shM2', shadow: 'shM2' },
+        },
+        fields: {},
+        next: null,
+        parent,
+        shadow: false,
+        topLevel: false,
+    });
+    return 'op';
+};
+
+test('practice game: (map at (2:5) that is an item) + 1 tells the item', async (t) => {
+    const vm = await makeVm();
+    const koshien = Object.values(dispatch.services).find(
+        (s) => s instanceof KoshienBlocks && s.runtime === vm.runtime,
+    );
+    t.ok(koshien, 'the extension');
+    // The cell 2:5 holds the item "a" (the map is not revealed in this test).
+    koshien._client.map = () => 'a';
+    buildAiTarget(vm, mapAdd);
+
+    vm.runtime.greenFlag();
+    t.equal(await drainThreads(vm), 0, 'every thread stopped');
+    const errors = journalOf(vm).filter((e) => e.kind === 'error');
+    t.equal(errors.length, 1, 'one error in the journal');
+    t.match(errors[0].text, /マップの値のアイテム（"a"）と数（1）は足せません/);
+    t.match(errors[0].text, /マップの値がアイテムのときは、数として使えません/);
     t.end();
 });

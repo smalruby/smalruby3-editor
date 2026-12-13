@@ -7,7 +7,7 @@ const mapUtils = require('./map-utils');
 const { MockGame, ACT_LIMIT } = require('./mock-game');
 const { findMockMap } = require('./mock-maps');
 const { playRivalTurn } = require('./mock-rival');
-const { CHECKED_OPERATORS, NO_NILS, editorModeOf, isNilListItem } = require('./ruby-type-check');
+const { CHECKED_OPERATORS, NO_NILS, editorModeOf, isItemLetter, isNilListItem } = require('./ruby-type-check');
 
 /**
  * Icon svg to be displayed at the left edge of each extension block, encoded as a data URI.
@@ -1021,6 +1021,9 @@ class KoshienBlocks {
      * _installNilComparison.)
      */
     _installRubyTypeChecks() {
+        // Inputs of a block (by its arguments object) holding an item straight
+        // from the map (see _markMapItem).
+        this._rubyMapItems = new WeakMap();
         const primitives = this.runtime && this.runtime._primitives;
         if (!primitives) {
             return;
@@ -1033,7 +1036,12 @@ class KoshienBlocks {
             const original = current._koshienOriginal || current;
             const checked = (args, util) => {
                 if (this._client.isPracticeRunning()) {
-                    const message = check(args, this._rubyNils.get(args) || NO_NILS, this._runMode());
+                    const message = check(
+                        args,
+                        this._rubyNils.get(args) || NO_NILS,
+                        this._runMode(),
+                        this._rubyMapItems.get(args) || NO_NILS,
+                    );
                     if (message) {
                         this._haltOnRubyError(message);
                     }
@@ -1191,16 +1199,45 @@ class KoshienBlocks {
             return;
         }
         const list = util.target.lookupOrCreateList(args.LIST.id, args.LIST.name);
-        const nil = isNilListItem(args.INDEX, list.value.length);
-        let nils = this._rubyNils.get(input.parentValues);
-        if (nil) {
-            if (!nils) {
-                nils = new Set();
-                this._rubyNils.set(input.parentValues, nils);
+        this._markInput(this._rubyNils, input, isNilListItem(args.INDEX, list.value.length));
+    }
+
+    /**
+     * Mark (or unmark) the input that "map at (position)" or "map at
+     * (position) from [map]" reports to, when the cell is an item ("a"):
+     * the error messages can then say that the value is an item of the map.
+     * Only while the practice game runs.
+     * @param {(number|string)} value - the value the block reports.
+     * @param {object} args - the arguments of the block.
+     * @param {object} util - the block utility.
+     */
+    _markMapItem(value, args, util) {
+        if (!this._rubyMapItems || !this._client.isPracticeRunning()) {
+            return;
+        }
+        const input = this._reportedInput(args, util);
+        if (input) {
+            this._markInput(this._rubyMapItems, input, isItemLetter(value));
+        }
+    }
+
+    /**
+     * Add or remove the name of an input in a store of marks.
+     * @param {WeakMap<object, Set<string>>} store - the marks, by the
+     *   arguments object of the block.
+     * @param {{parentValues: object, key: string}} input - the input.
+     * @param {boolean} on - true to mark it, false to unmark it.
+     */
+    _markInput(store, input, on) {
+        let keys = store.get(input.parentValues);
+        if (on) {
+            if (!keys) {
+                keys = new Set();
+                store.set(input.parentValues, keys);
             }
-            nils.add(input.key);
-        } else if (nils) {
-            nils.delete(input.key);
+            keys.add(input.key);
+        } else if (keys) {
+            keys.delete(input.key);
         }
     }
 
@@ -1756,10 +1793,13 @@ class KoshienBlocks {
      * map at position
      * @param {object} args - the block's arguments.
      * @param {string} args.POSITION - position.
+     * @param {object} util - the block utility.
      * @returns {number} - map information.
      */
-    map(args) {
-        return this._client.map(args.POSITION);
+    map(args, util) {
+        const value = this._client.map(args.POSITION);
+        this._markMapItem(value, args, util);
+        return value;
     }
 
     /**
@@ -1823,7 +1863,9 @@ class KoshienBlocks {
      */
     mapFrom(args, util) {
         const mapString = this._readVariableByName(util, args.MAP);
-        return this._client.mapFrom(args.POSITION, mapString);
+        const value = this._client.mapFrom(args.POSITION, mapString);
+        this._markMapItem(value, args, util);
+        return value;
     }
 
     /**
