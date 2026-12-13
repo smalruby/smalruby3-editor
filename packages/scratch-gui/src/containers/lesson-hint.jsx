@@ -82,6 +82,8 @@ const LessonHintContainer = ({
         scratchBlocks,
     });
     const blocks = hint && hint.visible && hint.step ? localizeCode(hint.step.blocks, intl.locale) : null;
+    // 絵の前提の Ruby（描かずに変数の型だけを伝える。「ことばを予想する AI」3-3 の「(文) と (文字)」・#3633）
+    const given = blocks && hint.step.given ? localizeCode(hint.step.given, intl.locale) : null;
     // 変換した XML は Ruby ごとに覚える（もどる・進めるで同じブロックを変換し直さない）。
     // 変換の結果は Ruby のバージョンでも変わるので、キーに含める
     const cacheRef = useRef(new Map());
@@ -95,7 +97,7 @@ const LessonHintContainer = ({
 
     useEffect(() => {
         if (!blocks) return () => {};
-        const cacheKey = `${rubyVersion}\n${blocks}`;
+        const cacheKey = `${rubyVersion}\n${given || ''}\n${blocks}`;
         const cached = cacheRef.current.get(cacheKey);
         if (cached) {
             setRendered({ blocks, xml: cached.xml, error: cached.error });
@@ -103,7 +105,7 @@ const LessonHintContainer = ({
         }
         let cancelled = false;
         const target = vm && vm.editingTarget ? vm.editingTarget : null;
-        rubyToBlocksXml(vm, target, blocks, intl, { version: rubyVersion })
+        rubyToBlocksXml(vm, target, blocks, intl, { version: rubyVersion, ...(given ? { given } : {}) })
             .then(({ xml, errors }) => {
                 if (errors.length > 0) {
                     // eslint-disable-next-line no-console
@@ -123,7 +125,7 @@ const LessonHintContainer = ({
         return () => {
             cancelled = true;
         };
-    }, [blocks, intl, rubyVersion, vm]);
+    }, [blocks, given, intl, rubyVersion, vm]);
 
     const insertChallengeCode = useCallback(async () => {
         if (!current || !current.challenge.code) return;
