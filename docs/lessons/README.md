@@ -74,6 +74,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | ちほうクイズをつくろう | アプリ・ゲーム | `{grades: [4, 4], subject: 'social-studies'}` | 社会・小学 4 年生 |
 | キャッチゲームをつくろう | アプリ・ゲーム | `{grades: [5, 6], subject: 'class-activities'}` | 学級活動・小学 5 年生〜 |
 | AI に相談してつくろう | きほん | `{grades: [6, 6], subject: 'general'}` | 各教科・小学 6 年生 |
+| AI に見分けさせよう | きほん | `{grades: [5, 6], subject: 'general'}` | 各教科・小学 5 年生〜 |
 | 自動でセンサーとモーターでうごかそう | ハードウェア | `{grades: [9, 9], subject: 'technology'}` | 技術・中学 3 年生 |
 | マイクロビットで万歩計をつくろう | ハードウェア | `{grades: [6, 6], subject: 'science'}` | 理科・小学 6 年生 |
 | センサーでロボットを動かそう | ハードウェア | `{grades: [4, 6], subject: 'general'}` | 各教科・小学 4 年生〜 |
@@ -126,7 +127,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 早く終わった子が取り組むもの。チャレンジの `advanced: true` が発展で、書いていなければ必須（いまのコース
 「チャットをつくろう」「自動でセンサーとモーターでうごかそう」は印が無いので、全部が必須のまま。「きょうからプログラマー」は、あとから足した
 「まちがいをなおそう」（下の「「まちがいをなおそう」のチャレンジ」）だけが発展）。
-「正多角形をかこう」「ちほうクイズをつくろう」「マイクロビットで万歩計をつくろう」「キャッチゲームをつくろう」「センサーでロボットを動かそう」「ならべかえ・さがす」「AI に相談してつくろう」は 1〜3 が必須、4〜5 が発展。
+「正多角形をかこう」「ちほうクイズをつくろう」「マイクロビットで万歩計をつくろう」「キャッチゲームをつくろう」「センサーでロボットを動かそう」「ならべかえ・さがす」「AI に相談してつくろう」「AI に見分けさせよう」は 1〜3 が必須、4〜5 が発展。
 「リズムをつくろう」は 1〜3 が必須、4〜6 が発展（4 は「まちがいをなおそう」）。
 これはレッスンのデータの既定で、クラス管理の課題では先生が変えられる（先生が ★ にしたチャレンジは、レッスン表で ★ を出し ☆ を出さない）。
 クラス管理の課題でコースを選ぶと、全部のチャレンジがこの既定の印つきで入る（発展は「☆ 発展（S）」、ほかは「★ 必須（A）」。
@@ -1094,6 +1095,30 @@ AI と作るときの進め方を学ぶため）、対象は各教科・小学 6
 
 本物の VM のテスト（`challenge-goals-per-locale-ai.test.js`）は、レンダラーが無いので 3 の右の端を x 座標で決める（x > 190。
 `test/helpers/lesson-goal-operations.js`）。
+
+### コース「AI に見分けさせよう」のチャレンジ
+
+小学校の情報の領域のコース（小学 5〜6 年・カテゴリはきほん。EPIC #3698 の B3）。次の学習指導要領の案の小 5「画像判定 AI」に当たり、
+中学 3 年の AI の認識・高校の H8 につながる。コース id は `ai-ni-miwakesaseyou`、文言は `tm.locale.js`（ja / ja-Hira / en。
+`lessons.locale.js` に spread する）。レッスンは 1 つ（`tm-l1`「グーとパーを見分けよう」）で、チャレンジ id は `tm-l1-...`。
+
+- **道具は TM2Scratch とカメラ**（[`docs/extension-tm2scratch/`](../extension-tm2scratch/README.md)）。学習は Teachable Machine
+  （別のサイト）で子どもがして、できたモデルの URL を「画像分類モデルURL」に入れる。拡張機能は 1 で子どもが足し、2〜5 は始めるときに読み込む。
+- **クラスの名前**は ja・ja-Hira が「グー」「パー」「なし」、en が `rock`・`paper`・`nothing`（判定はどの名前でも通す）。
+- **柱は「予想 → 実行 → 照らし合わせ → 直す」**。3「なおそう」は、手をかくしたら何と言うかを予想して確かめ（2 種類しか知らないので、
+  どちらかを言ってしまう）、Teachable Machine に「なし」のクラス（手の無い写真）を足して学習し直して直す。**直すのはプログラムではなく学習のデータ**。
+- **判定**はブロックの記録と言ったことで見る（AI が何を見分けたかは見られない）。モデルの URL は Teachable Machine のモデルの形
+  （`https://teachablemachine.withgoogle.com/models/<id>/`）なら通す。答えのプログラム（［プログラムを入れる］）の URL は拡張機能の見本の
+  モデルなので、子どもは自分のモデルの URL に入れかえる。
+- 本物の VM のテスト（`challenge-goals-per-locale-tm.test.js`）は、カメラとモデルを使わず、見分けた結果を返すブロックの関数を差しかえて動かす。
+
+| # | id | 課題 | 判定（`goal`） |
+|---|---|---|---|
+| 1 | `tm-l1-teach` | AI に 2 種類を教えよう: Teachable Machine でグーとパーを学習させ、旗でモデルの URL を入れて、見分けたもの（画像ラベル）をずっと言う（クイズ: どうやって見分けられるようになった？） | 拡張機能 `tm2scratch` ＋ 旗の 1 回の実行で、Teachable Machine のモデルの URL を入れた・`control_forever`・`tm2scratch_getImageLabel`・言う |
+| 2 | `tm-l1-say` | 見分けたら話そう: グーを受け取ったら「グーだね！」、パーなら「パーだね！」と言う（クイズ: スクリプトが動くのはいつ？） | 旗でモデルの URL を入れた ＋ 「画像ラベル [ ] を受け取ったとき」のスクリプトで、グーを含む文とパーを含む文を言った |
+| 3 | `tm-l1-fix` | なおそう: 手がないときは？ 予想して確かめ、「なし」のクラスを足して学習し直し、なしなら「手を見せてね」と言う（クイズ: どう直した？） | 旗でモデルの URL を入れた ＋ 「受け取ったとき」のスクリプトで「見せて」（みせて・show）を含む文を言った |
+| 4（発展） | `tm-l1-confidence` | どれくらい自信がある？: グーの確度（0〜1）をずっと言い、手をゆっくり開くと数がどう変わるか予想して確かめる | 旗の 1 回の実行で、モデルの URL・`control_forever`・`tm2scratch_imageLabelConfidence`・言う |
+| 5（発展） | `tm-l1-unsure` | 自信がないときは「わからない」: 見分けたものの確度が 0.9 より大きいときだけ名前を言い、そうでなければ「わからない」 | 旗の 1 回の実行で、モデルの URL・`control_forever`・`control_if_else`・確度・比べる（`>` か `<`） ＋ 旗のスクリプトで「わからない」（Not sure）を言った |
 
 ### コース「きょうからプログラマー（Ruby）」のチャレンジ
 
@@ -3336,6 +3361,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/region.locale.js` | コース「ちほうクイズをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/catch.locale.js` | コース「キャッチゲームをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/ai.locale.js` | コース「AI に相談してつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/tm.locale.js` | コース「AI に見分けさせよう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/ruby.locale.js` | Ruby のコース「きょうからプログラマー（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/ruby2.locale.js` | Ruby のコース「正多角形をかこう（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/ruby3.locale.js` | Ruby のコース「ちほうクイズをつくろう（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |

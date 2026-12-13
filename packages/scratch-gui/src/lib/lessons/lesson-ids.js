@@ -29,6 +29,7 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'catch-game-wo-tsukurou-ruby',
         'sensor-robot-wo-ugokasou',
         'narabekae-sagasu',
+        'ai-ni-miwakesaseyou',
         'ai-ni-soudan-shite-tsukurou',
     ]),
     lessons: Object.freeze([
@@ -69,6 +70,7 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'ruby5-l2',
         'sensor-l1',
         'sort-l1',
+        'tm-l1',
         'ai-l1',
     ]),
     challenges: Object.freeze([
@@ -227,6 +229,11 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'sort-l1-count',
         'sort-l1-sort',
         'sort-l1-binary',
+        'tm-l1-teach',
+        'tm-l1-say',
+        'tm-l1-fix',
+        'tm-l1-confidence',
+        'tm-l1-unsure',
         'ai-l1-walk',
         'ai-l1-greet',
         'ai-l1-fix',
