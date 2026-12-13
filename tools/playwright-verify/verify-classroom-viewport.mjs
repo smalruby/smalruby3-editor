@@ -1347,7 +1347,8 @@ const measureClassAssignments = (page) =>
 // 2. おかえりなさいのお知らせ → 課題の一覧 → 移る前の確認 → 移る先への退室依頼 → 依頼中の案内
 {
     const { ctx, page } = await studentPage({
-        storage: { 'smalruby:classroom': session({ groupId: 'g1' }) },
+        // クラスに属する課題なので、参加したときにクラスの年度も入る（見出しに「2026年度」が付く・#3583）
+        storage: { 'smalruby:classroom': session({ groupId: 'g1', classYear: 2026 }) },
         routes: async (p) => {
             await routeWelcomeBack(null)(p);
             await routeClassAssignments(p);
