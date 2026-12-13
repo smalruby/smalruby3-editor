@@ -22,8 +22,7 @@ const waitForLesson = (challengeId) =>
             driver.executeScript(
                 'const s = window.smalruby;' +
                     'return Boolean(s && s.vm && document.querySelector(\'[data-testid="lesson-task-bar"]\')) &&' +
-                    ' s.vm.runtime.getTargetForStage() !== null && arguments[0];',
-                challengeId,
+                    ' s.vm.runtime.getTargetForStage() !== null;',
             ),
         30000,
         `the lesson ${challengeId} did not start`,

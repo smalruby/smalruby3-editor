@@ -517,6 +517,26 @@ describe('LessonMode container', () => {
         expect(props.onRequestNewProject).toHaveBeenCalledTimes(1);
     });
 
+    // 確かめで止まったとき（始めていない）に、ちょうど終わった作品の読みこみへ setup を当てない（#3615）
+    test('does not apply the setup to the project that just loaded while the Studuino guard stops the start', async () => {
+        const props = {
+            ...baseProps(),
+            pendingChallengeId: 'ctrl-l1-measure',
+            studuinoMode: true,
+            onOpenStuduinoLessonGuard: jest.fn(),
+            isAnyCreatingNewState: true,
+            isShowingProject: false,
+            isShowingWithoutId: false,
+        };
+        const { rerender } = renderLessonMode(props);
+        rerender({ ...props, isAnyCreatingNewState: false, isShowingProject: true, isShowingWithoutId: true });
+        await flush();
+        expect(props.onOpenStuduinoLessonGuard).toHaveBeenCalledTimes(1);
+        expect(props.onRequestNewProject).not.toHaveBeenCalled();
+        expect(applySetup).not.toHaveBeenCalled();
+        expect(props.onOpenChallenge).not.toHaveBeenCalled();
+    });
+
     test('other courses start in the Studuino mode as before (#3094)', () => {
         const props = {
             ...baseProps(),

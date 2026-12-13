@@ -139,7 +139,7 @@ const LessonMode = ({
     //    そのチャレンジを開く）。ref は pendingChallengeId が無くなるときに消す
     const startedForRef = useRef(null);
     // 作品の作成中（新しい作品・既定の作品の読みこみ）を見たか。2. はこれが「作成中 → 表示中」に変わったときに
-    // setup を当てる。1. で新しい作品を頼むときに消し、頼んだあとの作成だけを数える。起動のとき（`?lesson=` の
+    // setup を当てる。1. で新しい作品を頼む前に消し、頼んだあとの作成だけを数える。起動のとき（`?lesson=` の
     // URL）は既定の作品の読みこみ中に開くチャレンジが決まるので、消さないとその読みこみの終わりにも setup を当て、
     // 頼んだ新しい作品とあわせて 2 回当たる（スプライトが 2 体になる・#3615）
     const wasCreatingRef = useRef(isAnyCreatingNewState);
@@ -155,6 +155,10 @@ const LessonMode = ({
             return;
         }
         if (!isShowingProject || startedForRef.current !== null) return;
+        // いま表示中で、まだ新しい作品を頼んでいない。ちょうど終わった作成中（起動のときの既定の作品の読みこみなど）は
+        // 頼んだ作品ではないので、2. で setup を当てないよう消す（1. と 2. は同じ描画で続けて走り、1. が先）。
+        // 確かめ（Studuino・置きかえ）で止まるときも当てない
+        wasCreatingRef.current = false;
         // 計測と制御のコースは通常モード専用（#3094）。Studuino モードのままなら、先に通常モードへもどすよう促す。
         // もどせばここをもう一度通って始まり、やめれば確かめのダイアログ（containers/studuino-lesson-guard.jsx）が
         // 始めるのを取り消す
@@ -182,8 +186,6 @@ const LessonMode = ({
         // 絞り込みが重なり、チャレンジで使うブロックが出てこない（#1735）。レッスンに入ると決まって
         // から（作品の置きかえを断ったときは変えない）、ふりがなモードに戻す
         if (dnclMode) onExitDnclMode();
-        // 1. と 2. は同じ描画で続けて走る（1. が先）。ここで消すので、いま終わった読みこみ（頼んでいないもの）では 2. は当てない
-        wasCreatingRef.current = false;
         onRequestNewProject();
     }, [
         pendingChallengeId,
