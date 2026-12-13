@@ -1,0 +1,160 @@
+# 学校で導入するときの設定
+
+> **🆕 Smalruby 独自** — upstream に存在しない、Smalruby のために新規追加された機能
+
+学校がスモウルビー（`https://smalruby.app`）を使うときに、学校の管理者（情報担当の先生・管理業者）に伝える設定の一覧。
+smalruby.app の「学校で導入する」ページの**元になる表**で、ページの文はここから作る。
+
+- 宛先は、記憶や推測ではなく**コードと infra から洗い出した**。それぞれの行に根拠（コードの場所）を書く。
+- 機能ごとに「**必須**」（エディタを開いて作品を作るのに要る）と「**使うときだけ**」（その機能を使う学校だけが要る）に分ける。
+- 「要確認」と書いたものは、AI がコードからは確かめきれなかったもの。下の「人間に確かめてほしいこと」に並べる。
+- 洗い出しのやり方は、いちばん下の「洗い出しのやり方（表を直すとき）」。宛先を足す・変えるときは、この表も直す。
+
+## 1. ネットワーク（通信を許可する宛先）
+
+### 共通のこと
+
+- 外への通信は、**どれも TCP の 443 番**（HTTPS、または WebSocket の `wss://`）。80 番や、ほかのポートは使わない
+  （例外は「Scratch Link」の行。パソコンの中の通信だけで、外へは出ない）。
+- WebSocket（`wss://`）は、HTTPS と同じ 443 番の上で `Upgrade` する通信。フィルタやプロキシが WebSocket を通さないと、
+  メッシュはつながるが遅い方式（2 秒ごとに問い合わせる方式）に切りかわる（`docs/mesh-v2/README.md` の「通信モード」）。
+- 宛先は、ワイルドカード（`*.smalruby.app` など）で許可できるなら、それがいちばん漏れが少ない。名前を 1 つずつ書くときは、下の表をすべて入れる。
+- 下の「`*.s3.ap-northeast-1.amazonaws.com`」の 3 つは、Amazon S3 の名前。ここへ直接アップロード・ダウンロードする（API のサーバーを通さない）。
+
+### 必須（エディタを使うのに要る）
+
+| 宛先 | プロトコル | 何に使うか | 根拠 |
+|---|---|---|---|
+| `smalruby.app` | HTTPS | エディタそのもの（HTML・JS・Monaco・Ruby の解析器・スモウルビーのスプライトの画像・拡張機能の素材）。同じ場所から配る | `docs/hosting/README.md`（代替ドメインは `smalruby.app` だけ）、`packages/scratch-gui/src/lib/legacy-storage.ts`（`static/smalruby-assets/`） |
+| `api.smalruby.app` | HTTPS | 共通の API。メッシュのドメインの決定（`/mesh-domain`）、翻訳・音声合成・Google ドライブの URL の読み込みの中継（`/cors-proxy`）、Scratch の作品の URL での読み込み（`/scratch-api-proxy`）、Studuino の書きこみ（`/studuino`） | `docs/infra/smalruby-api.md`、`packages/scratch-gui/webpack.config.js`（`SCRATCH_API_PROXY_ENDPOINT` の既定値）、`packages/scratch-vm/src/util/cors-proxy-url.js` |
+| `assets.scratch.mit.edu` | HTTPS | Scratch のライブラリ（コスチューム・背景・音・スプライト）を作品に入れるとき、その画像と音を取る | `packages/scratch-gui/src/lib/project-fetcher-hoc.jsx`（`assetHost`）、`packages/scratch-gui/src/lib/legacy-storage.ts`（`getAssetGetConfig`） |
+| `cdn.assets.scratch.mit.edu` | HTTPS | Scratch のライブラリの一覧に出る小さな画像 | `packages/scratch-gui/src/components/library/library.jsx`（`assetServiceUri`） |
+
+### 使うときだけ（機能ごと）
+
+| 機能 | 宛先 | プロトコル | 何に使うか | 根拠 |
+|---|---|---|---|---|
+| メッシュ | `api.smalruby.app`（必須に含む） | HTTPS | 学校のネットワークから同じドメイン（合言葉の範囲）を決める | `docs/infra/smalruby-api.md`（`GET /mesh-domain`） |
+| メッシュ | `graphql.api.smalruby.app` | HTTPS・**WebSocket（wss）** | メッシュの通信（GraphQL と、`wss://graphql.api.smalruby.app/graphql/realtime` の購読） | `docs/infra/README.md`（mesh-v2 のカスタムドメイン）、`packages/scratch-vm/src/extensions/scratch3_mesh_v2/network-filter.js`（`/graphql/realtime`）、`packages/scratch-gui/src/components/connection-modal/mesh-v2-network-filtered-step.jsx` |
+| Google ドライブに保存・読み込み | `accounts.google.com` | HTTPS | Google のログイン（Google Identity Services） | `packages/scratch-gui/src/lib/google-script-loader.js`（`accounts.google.com/gsi/client`） |
+| Google ドライブに保存・読み込み | `apis.google.com` | HTTPS | Google の API の読み込み（`gapi`） | `packages/scratch-gui/src/lib/google-script-loader.js`（`apis.google.com/js/api.js`） |
+| Google ドライブに保存・読み込み | `www.googleapis.com` | HTTPS | Drive API（ファイルの保存・読み込み） | `packages/scratch-gui/src/lib/google-drive-api.js`（`drive/v3`） |
+| Google ドライブに保存・読み込み | `docs.google.com`（要確認） | HTTPS | ファイルを選ぶ画面（Google Picker） | `packages/scratch-gui/src/lib/google-drive-api.js`（`gapi.load('client:picker')`）。Picker の画面の名前はコードに無い |
+| Google ドライブに保存・読み込み | `content.googleapis.com`・`*.gstatic.com`（要確認） | HTTPS | `gapi` とログインのボタンが裏で読むもの | Google のライブラリの中の動き。コードに名前は無い |
+| クラス管理（先生・生徒） | `classroom.api.smalruby.app` | HTTPS | クラス管理の API（クラス・課題・提出・返却） | `docs/infra/README.md`、`docs/classroom/architecture.md`（prod のドメイン） |
+| クラス管理（先生・生徒） | `smalruby-classroom-submissions.s3.ap-northeast-1.amazonaws.com` | HTTPS | 提出した作品・画面の画像のアップロードと、先生の画面でのダウンロード。先生が付けた課題の最初の作品の置き場（S3 の署名付き URL） | `infra/smalruby-classroom/lib/classroom-stack.ts`（`smalruby-classroom-submissions`）、`infra/smalruby-classroom/lambda/handler.ts`（`getSignedUrl`）、`packages/scratch-gui/src/lib/classroom-api.js` |
+| クラス管理（みんなの課題） | `smalruby-shared-assignments.s3.ap-northeast-1.amazonaws.com` | HTTPS | 先生どうしで共有する課題の画像と、課題の最初の作品（S3 の署名付き URL） | `infra/smalruby-classroom/lib/classroom-stack.ts`（`smalruby-shared-assignments`）、`.devcontainer/proxy/allowlist.txt`（stg の同じ形の名前） |
+| クラス管理（先生の Google ログイン） | `accounts.google.com` | HTTPS | 先生のログイン | `packages/scratch-gui/src/lib/teacher-auth.js`（`google.accounts.id`） |
+| クラス管理（先生の Microsoft ログイン） | `login.microsoftonline.com` | HTTPS | 先生のログイン（ポップアップ） | `packages/scratch-gui/src/lib/microsoft-auth.js`（`authority`）、`docs/classroom/microsoft-authentication.md` |
+| クラス管理（Google Classroom に課題を出す） | `accounts.google.com` | HTTPS | Classroom の許可を先生から取る。Classroom への書きこみはスモウルビーのサーバーが行うので、学校から `classroom.googleapis.com` への通信は要らない | `packages/scratch-gui/src/lib/google-classroom-auth.js`、`infra/smalruby-classroom/lambda/handler.ts`（`classroom.googleapis.com` はサーバー側） |
+| ルビティー（AI に相談） | `rubytee.api.smalruby.app` | HTTPS | AI の相談の中継 | `docs/infra/README.md`（rubytee-relay のカスタムドメイン） |
+| プログラムの不具合の報告 | `bug-report.api.smalruby.app` | HTTPS | 報告の受け付け | `infra/smalruby-bug-report/lib/smalruby-bug-report-stack.ts`（`bug-report.<API_BASE_DOMAIN>`） |
+| プログラムの不具合の報告 | `smalruby-bug-report.s3.ap-northeast-1.amazonaws.com` | HTTPS | 報告に付ける作品・画像のアップロード（S3 の署名付き URL） | `infra/smalruby-bug-report/lib/smalruby-bug-report-stack.ts`（`smalruby-bug-report`）、`packages/scratch-gui/src/lib/bug-report-api.js` |
+| 翻訳・音声合成の拡張機能 | `api.smalruby.app`（必須に含む） | HTTPS | Scratch の翻訳・音声合成のサービスへの中継。学校から `*.scratch.mit.edu` のサービスへ直接は通信しない | `packages/scratch-vm/src/extensions/scratch3_translate/index.js`・`scratch3_text2speech/index.js`（Smalruby のマーカー）、`docs/extension-translate/README.md` |
+| Scratch の作品を URL で読みこむ | `api.smalruby.app`（必須に含む）・`projects.scratch.mit.edu`・`assets.scratch.mit.edu` | HTTPS | 作品の情報は中継で取り、作品の本体と素材は Scratch から直接取る | `packages/scratch-gui/src/lib/url-loader-hoc.jsx`、`packages/scratch-gui/src/lib/project-fetcher-hoc.jsx`（`projectHost`） |
+| Studuino モードの書きこみ | `api.smalruby.app`（必須に含む。`/studuino`） | HTTPS | プログラムを hex に変える | `docs/infra/smalruby-studuino-hex.md`（`https://api.smalruby.app/studuino`） |
+| 顔認識の拡張機能 | `cdn.jsdelivr.net` | HTTPS | 顔認識のモデル。ふつうは `smalruby.app` から読み、読めなかったときだけここから読む | `packages/scratch-vm/src/extensions/scratch3_face_sensing/index.js`（`fallbackConfig`） |
+| Teachable Machine（tm2scratch） | `teachablemachine.withgoogle.com`・`storage.googleapis.com`（要確認） | HTTPS | 先生・生徒が作ったモデルの読み込み | `packages/scratch-vm/src/extensions/scratch3_tm2scratch/index.js`（`metadata.json`・`model.json`） |
+| スモウルビー甲子園 | `smalruby-koshien-web.netlab.jp` | HTTPS | 甲子園のテストのページ（別のタブで開く） | `packages/scratch-gui/src/lib/koshien-test-url.js` |
+| 学校の生成 AI に相談（クラス管理の設定） | `gemini.google.com`・`chatgpt.com`・または先生が決めた URL | HTTPS | 生徒が別のタブで開く。先生が「使わない」にすれば要らない | `docs/classroom/ui-ux.md`（学校の生成 AI に相談） |
+| チュートリアル（「?」メニュー） | `fast.wistia.com`（ほかの `*.wistia.com`・`*.wistia.net` は要確認） | HTTPS | チュートリアルのカードの動画（Wistia の動画の再生と、その API） | `packages/scratch-gui/src/components/cards/cards.jsx`（`VideoStep`）、`docs/tutorial/README.md` |
+| 導入の問い合わせ・意見 | `docs.google.com` | HTTPS | Google フォームを開く | `packages/scratch-gui/src/lib/feedback-form.js` |
+| 利用の計測 | `www.googletagmanager.com`・`www.google-analytics.com`・`*.google-analytics.com`（要確認） | HTTPS | 使われ方の計測（Google Tag Manager・GA4）。止めてもエディタは動く | `packages/scratch-gui/src/playground/index.ejs`、`docs/analytics/README.md` |
+| micro:bit（標準）・EV3・BOOST・WeDo 2.0・Go Direct（Scratch Link を使うもの） | `127.0.0.1:20111`（ws）・`device-manager.scratch.mit.edu:20110`（wss。名前は `127.0.0.1` を指す） | WebSocket（パソコンの中だけ） | パソコンに入れた Scratch Link との通信。外へは出ないが、プロキシの設定で `127.0.0.1` と `device-manager.scratch.mit.edu` を**プロキシを通さない**（例外）にし、DNS でこの名前が引けるようにする | `packages/scratch-vm/src/util/scratch-link-websocket.js` |
+
+### 要らないもの（学校からは通信しない）
+
+- `classroom.googleapis.com`（Google Classroom API）: スモウルビーのサーバーが呼ぶ。
+- `synthesis-service.scratch.mit.edu`・`translate-service.scratch.mit.edu`: `api.smalruby.app` が中継する。
+- `*.appsync-api.ap-northeast-1.amazonaws.com`: メッシュは `graphql.api.smalruby.app` だけを使う
+  （`mesh-client.js` にある AppSync の名前は、ビルドに値が無いときの予備）。
+- `speech.scratch.mit.edu`（音声認識）: 拡張機能の一覧に出していないので使わない（`docs/extension-speech2text/README.md`）。
+
+## 2. Google の管理コンソール（Google Workspace for Education）
+
+学校の Google アカウントでログインする機能（Google ドライブへの保存・読み込み、クラス管理の先生の Google ログイン、
+Google Classroom への課題の配信）は、管理コンソールで許可されていないと `admin_policy_enforced` のエラーになる
+（エディタは「学校の管理者に、スモウルビーを許可してもらってください」と出す。`packages/scratch-gui/src/lib/google-auth-error.js`、
+`docs/google-drive/README.md`）。
+
+スモウルビーが求める権限（OAuth のスコープ）:
+
+| 機能 | スコープ | 根拠 |
+|---|---|---|
+| Google ドライブに保存・読み込み | `https://www.googleapis.com/auth/drive.file`（スモウルビーで作った・開いたファイルだけ） | `packages/scratch-gui/src/lib/google-drive-api.js` |
+| クラス管理の先生の Google ログイン | ログインだけ（Google でログイン。ID トークン） | `packages/scratch-gui/src/lib/teacher-auth.js` |
+| Google Classroom に課題を出す（先生） | `classroom.courses.readonly`・`classroom.rosters.readonly`・`classroom.coursework.students` | `packages/scratch-gui/src/lib/google-classroom-auth.js`（`CLASSROOM_SCOPE_LIST`） |
+
+設定（名前と場所は **要確認**。Google の管理者向けのヘルプで確かめてからページに書く）:
+
+| 設定 | 場所（管理コンソール） | 要るとき | 公式のヘルプ（名前） |
+|---|---|---|---|
+| スモウルビーの OAuth のクライアントを「信頼できる」（または「制限付き」で必要なスコープを許可）にする | セキュリティ > アクセスとデータ管理 > API の制御 > アプリのアクセス制御 > サードパーティ製アプリのアクセスを管理 | Google のログインを使う機能のどれか。特に **18 歳未満に指定したユーザー（生徒）** は、管理者が設定していないサードパーティのアプリにログインできない | 「Google Workspace のデータにアクセスできるサードパーティ製アプリと内部アプリを管理する」・「18 歳未満のユーザーに対するサードパーティ製アプリへのアクセスを管理する」（Google Workspace for Education） |
+| Drive SDK（Drive API）を使えるようにする | アプリ > Google Workspace > ドライブとドキュメント > 機能とアプリケーション > Drive SDK | Google ドライブに保存・読み込み | 「Drive SDK の使用を許可する」 |
+| Classroom API を使えるようにする | アプリ > Google Workspace > Classroom > データアクセス > Classroom API | Google Classroom に課題を出す（先生だけ） | 「Classroom API へのアクセスを管理する」 |
+
+- OAuth のクライアント ID は、学校の管理者が「信頼できる」に入れるときに要る。値はリポジトリに書かず（GitHub の secrets の
+  `GOOGLE_CLIENT_ID`）、ページには人間が値を確かめて載せる。
+- Google ドライブとクラス管理の Google Classroom 連携は、同じクライアント ID で、スコープを別々に求める
+  （`packages/scratch-gui/src/lib/google-classroom-auth.js` の冒頭のコメント）。
+
+## 3. Chromebook・Chrome のポリシー
+
+| 機能 | ブラウザの機能 | Chrome のポリシー（名前は Chrome Enterprise のポリシー一覧のもの） | 根拠 |
+|---|---|---|---|
+| クラス管理・Google ドライブのログイン | ポップアップ（Microsoft のログインはポップアップで開く。Google のログインもポップアップを開く） | `PopupsAllowedForUrls` に `https://smalruby.app` を入れる（ポップアップを止めているとき） | `packages/scratch-gui/src/lib/microsoft-auth.js`（`loginPopup`）、`packages/scratch-gui/src/locales/ja.js`（`gui.googleAuthError.popupBlocked`） |
+| micro:bit More（Bluetooth でつなぐ） | Web Bluetooth | `DefaultWebBluetoothGuardSetting`（止めていないこと） | `packages/scratch-vm/src/extensions/microbitMore/ble-web.js` |
+| micro:bit More（USB ケーブルでつなぐ）・スモウルボット S1・Studuino モード・G2S（アカダコ） | Web Serial | `DefaultSerialGuardSetting`・`SerialAskForUrls` | `packages/scratch-vm/src/extensions/microbitMore/serial-web.js`、`packages/scratch-gui/src/lib/smalrubot-firmware-flasher.js`、`packages/scratch-vm/src/extensions/scratch3_g2s/akadako-board.js`、`docs/studuino-mode/README.md` |
+| micro:bit・micro:bit More のプログラムの書きこみ（更新） | WebUSB | `DefaultWebUsbGuardSetting`・`WebUsbAskForUrls` | `packages/scratch-gui/src/lib/microbit-update.js`・`microbit-more-update.js`（`navigator.usb`） |
+| ビデオモーション・顔認識・Teachable Machine（画像） | カメラ | `VideoCaptureAllowed`・`VideoCaptureAllowedUrls` | `packages/scratch-gui/src/lib/video/camera.js`、`packages/scratch-vm/src/extensions/scratch3_tm2scratch/index.js` |
+| 音の録音・Teachable Machine（音） | マイク | `AudioCaptureAllowed`・`AudioCaptureAllowedUrls` | `packages/scratch-gui/src/lib/audio/audio-recorder.js`、`packages/scratch-vm/src/extensions/scratch3_tm2scratch/index.js` |
+| Ruby タブ・日本語タブの右クリックのメニューの「貼り付け」 | クリップボードの読み取り | `DefaultClipboardSetting`・`ClipboardAllowedForUrls`（止めているとき。キーボードの Ctrl+V は止めても使える） | `packages/scratch-gui/src/containers/ruby-tab/editor-setup.js`（`navigator.clipboard.readText`） |
+| micro:bit（標準）・EV3・BOOST・WeDo 2.0・Go Direct | Scratch Link（パソコンに入れるアプリ） | Chromebook では使えない（Scratch Link は Windows・macOS のアプリ。要確認）。Chromebook では micro:bit More を使う | `packages/scratch-vm/src/util/scratch-link-websocket.js` |
+
+- 管理コンソールでの場所は、デバイス > Chrome > 設定 > ユーザーとブラウザ（**要確認**）。どのポリシーも、既定では「使うたびに聞く」なので、
+  学校が止めていなければ設定は要らない。止めている学校だけが、`https://smalruby.app` を許可の一覧に入れる。
+
+## 4. Microsoft のアカウント（クラス管理の先生のログイン）
+
+- スモウルビーは、Microsoft のログインで **`openid`・`profile`** だけを求める（`packages/scratch-gui/src/lib/microsoft-auth.js`）。
+  権限は「サインインとプロフィールの読み取り」だけ。メール・ファイル・予定表などには触らない。
+- 機関は `common`（学校・職場のアカウントと個人のアカウントのどちらでも入れる）。
+- 学校の Microsoft Entra ID で「ユーザーがアプリに同意できない」設定になっているときは、管理者がスモウルビーに**管理者の同意**を与える。
+  場所（**要確認**）: Microsoft Entra 管理センター > エンタープライズ アプリケーション > 同意とアクセス許可 > ユーザーの同意設定、
+  または アプリケーションの「アクセス許可」で「管理者の同意を与えます」。公式のヘルプ（名前）: 「エンド ユーザーがアプリケーションに同意する方法を構成する」・「アプリケーションへのテナント全体の管理者の同意を付与する」。
+- アプリケーション（クライアント）ID は、GitHub の secrets の `MICROSOFT_CLIENT_ID`。ページには人間が値を確かめて載せる。
+
+## 人間に確かめてほしいこと
+
+AI がコードからは確かめきれなかったもの。ページに書く前に、人間が確かめる。
+
+1. **本番の API の名前**: 本番のビルドの値（`MESH_GRAPHQL_ENDPOINT`・`RUBYTEE_RELAY_ENDPOINT`・`CLASSROOM_API_ENDPOINT`・
+   `BUG_REPORT_API_ENDPOINT`）は GitHub の secrets にあり、AI は読めない。stg のビルド（ブランチのプレビュー）では、どれも
+   `stg.<サービス>.api.smalruby.app` のカスタムドメインになっていることを確かめた。本番も `<サービス>.api.smalruby.app`
+   （`graphql`・`rubytee`・`classroom`・`bug-report`）で、`*.execute-api.amazonaws.com` を使っていないか。
+   `STUDUINO_COMPILE_ENDPOINT`（repo の Variables）が `https://api.smalruby.app/studuino` か。
+2. **Scratch のライブラリの素材を「必須」に入れてよいか**: ライブラリからコスチューム・背景・音を足すと `assets.scratch.mit.edu`・
+   `cdn.assets.scratch.mit.edu` へ通信する。ふつうの授業で使うので必須にしたが、学校のフィルタで Scratch を止めている学校があるか。
+3. **ライブラリの中の動きで決まる宛先**: `content.googleapis.com`・`*.gstatic.com`（ログインのボタン）・`docs.google.com`（Picker の画面）・
+   Teachable Machine のモデルの置き場（`storage.googleapis.com`）・チュートリアルの動画（`fast.wistia.com` のほかの Wistia の名前）は、
+   Google・Wistia のライブラリの中の動きで、コードに名前が無い。実際の通信（ブラウザの開発者ツールのネットワーク）で確かめる。
+4. **Google の管理コンソールの設定の名前と場所**: 上の表の場所・ヘルプの名前は、AI の知識で書いた。いまの管理コンソールの表記と合っているか。
+   特に、18 歳未満のユーザーの設定で、スモウルビーを「信頼できる」にするのか「制限付き」でよいのか。
+5. **Microsoft Entra ID の設定の名前と場所**と、管理者の同意が実際に要る学校があるか（`openid`・`profile` だけなら、多くの学校では要らないはず）。
+6. **Chrome のポリシー**: 管理コンソールでの場所と、Scratch Link が Chromebook で使えないこと。
+7. **計測の宛先**（GTM・GA4）を表に載せるか。載せないなら、止めても動くことだけ書く。
+8. **`smalruby.app` 以外の入り口**: 学校が `www.smalruby.app` や `smalruby.jp` で開くことは無いか（いまの配信の代替ドメインは `smalruby.app` だけ）。
+
+## 洗い出しのやり方（表を直すとき）
+
+宛先を足す・変えたときは、次で洗い出しなおして、表と見比べる。
+
+1. ビルドに埋め込む API の場所: `packages/scratch-gui/webpack.config.js` の `DefinePlugin`（`*_ENDPOINT`）と、
+   `.github/workflows/ci-cd.yml` の `build-and-deploy`、`.env.example`。
+2. API のカスタムドメイン: `docs/infra/README.md` の「プロジェクト一覧」と、`infra/*/lib/*-stack.ts` の `defaultCustomDomain`。
+3. S3 へ直接の通信: `infra/*/lambda` の `getSignedUrl` と、`infra/*/lib/*-stack.ts` の `bucketName`。名前は
+   `<バケット>.s3.ap-northeast-1.amazonaws.com`。
+4. コードに書かれた外の宛先: `packages/scratch-gui/src`・`packages/scratch-vm/src` の `https://`・`wss://`
+   （リンク・ヘルプ・説明の URL は除く。`fetch`・`WebSocket`・`<script>`・`assetHost` などで実際に通信するものだけ）。
+5. 実際のビルド: ブランチのプレビュー（`https://preview.smalruby.app/<slug>/gui.js`）の中の `https://`・`wss://` を数えて、漏れが無いかを見る。
+6. ブラウザの機能: `navigator.bluetooth`・`navigator.serial`・`navigator.usb`・`getUserMedia` の使用箇所。
