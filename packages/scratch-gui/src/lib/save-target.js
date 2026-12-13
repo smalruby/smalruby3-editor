@@ -5,7 +5,8 @@
 //     つなぐのは、読み込みを始めた側が前もって名乗った（claimLoad）ときだけ。名乗らない読み込みは none のまま（安全側）。
 //   - 書きこみは 1 本ずつ。始めたときと世代が違えば書かない。保存中に編集されたら「変更あり」を残す。
 //   - 自動保存（#3512）のために、書く前にファイルの更新時刻を比べ（ほかのタブ・アプリが変えていたら書かない）、
-//     自動保存では許可を確かめる。止めた理由（problem）は redux に写し、「直ちに保存」で書けたら外す。
+//     自動保存では許可を確かめ、人が押した保存では許可が無ければ書く前に聞く（#3657）。
+//     止めた理由（problem）は redux に写し、「直ちに保存」で書けたら外す。
 //   - 決まりの正は docs/computer-file/README.md の「保存先（save target）の決まり」と「受け入れのパターン」。
 import { clearGoogleDriveFile, setGoogleDriveFile } from '../reducers/google-drive-file';
 import { setProjectUnchanged } from '../reducers/project-changed';
@@ -28,6 +29,7 @@ import {
     setSaveTargetProblem,
     setSaveTargetStatus,
 } from '../reducers/save-target';
+import { requestWritePermission } from './computer-file';
 
 const controllers = new WeakMap();
 
@@ -340,6 +342,17 @@ class SaveTargetController {
                 this.setProblem(SAVE_PROBLEM_PERMISSION);
                 return { written: false, reason: 'permission' };
             }
+        } else if (typeof handle.requestPermission === 'function') {
+            // 人が押した保存（「直ちに保存」・Ctrl+S）: 許可が無ければ、書く前に聞く（#3657・C1）。
+            // 中身を作る前に聞く（人の操作の続きのうちに許可の画面を出すため）。断られたら書かない（C2）
+            const permission = await requestWritePermission(handle);
+            if (!isCurrent()) return { written: false, reason: 'stale' };
+            if (permission !== 'granted') {
+                this.writePermission = permission === 'denied' ? 'denied' : 'prompt';
+                this.setProblem(SAVE_PROBLEM_PERMISSION);
+                return { written: false, reason: 'permission' };
+            }
+            this.writePermission = 'granted';
         }
         const startChangeCount = this.changeCount;
         this.dispatch(setSaveTargetStatus(SAVE_STATUS_SAVING));

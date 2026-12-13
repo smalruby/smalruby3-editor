@@ -1,5 +1,6 @@
 import {
     canUseFileSystemAccess,
+    checkWritePermission,
     isSb3FileName,
     isWriteBlocked,
     markWriteBlocked,
@@ -203,5 +204,29 @@ describe('computer file: write permission', () => {
             requestPermission: jest.fn(async () => Promise.reject(domError('SecurityError'))),
         };
         expect(await requestWritePermission(handle)).toBe('prompt');
+    });
+});
+
+describe('computer file: checking the write permission without asking (#3657)', () => {
+    test('tells the current permission and never shows the permission dialog', async () => {
+        const handle = {
+            queryPermission: jest.fn(async () => 'prompt'),
+            requestPermission: jest.fn(async () => 'granted'),
+        };
+        expect(await checkWritePermission(handle)).toBe('prompt');
+        expect(handle.queryPermission).toHaveBeenCalledWith({ mode: 'readwrite' });
+        expect(handle.requestPermission).not.toHaveBeenCalled();
+    });
+
+    test('tells granted and denied as they are', async () => {
+        expect(await checkWritePermission({ queryPermission: async () => 'granted' })).toBe('granted');
+        expect(await checkWritePermission({ queryPermission: async () => 'denied' })).toBe('denied');
+    });
+
+    test('tells prompt when the browser cannot tell', async () => {
+        expect(await checkWritePermission({})).toBe('prompt');
+        expect(
+            await checkWritePermission({ queryPermission: async () => Promise.reject(domError('SecurityError')) }),
+        ).toBe('prompt');
     });
 });

@@ -570,6 +570,56 @@ describe('save target', () => {
             expect(saveTargetOf(store).problem).toBeNull();
         });
 
+        test('#3657: a save by the person asks for the permission before writing, then autosave goes on', async () => {
+            const handle = makeHandle();
+            let state = 'prompt';
+            handle.queryPermission = jest.fn(async () => state);
+            handle.requestPermission = jest.fn(async () => {
+                state = 'granted';
+                return state;
+            });
+            await openWithTime(handle, 'prompt');
+            vm.emit('PROJECT_CHANGED');
+            const auto = await controller.save({ getContent: () => 'x', autosave: true });
+            expect(auto.reason).toBe('permission');
+            expect(handle.requestPermission).not.toHaveBeenCalled();
+            const getContent = jest.fn(() => 'v1');
+            const result = await controller.save({ getContent });
+            expect(handle.requestPermission).toHaveBeenCalledWith({ mode: 'readwrite' });
+            expect(result).toMatchObject({ written: true });
+            expect(handle.contents).toEqual(['v1']);
+            expect(saveTargetOf(store).problem).toBeNull();
+            vm.emit('PROJECT_CHANGED');
+            const next = await controller.save({ getContent: () => 'v2', autosave: true });
+            expect(next.written).toBe(true);
+            expect(handle.requestPermission).toHaveBeenCalledTimes(1);
+        });
+
+        test('#3657: a save by the person does not ask again when the permission is already granted', async () => {
+            const handle = makeHandle();
+            handle.queryPermission = jest.fn(async () => 'granted');
+            handle.requestPermission = jest.fn(async () => 'granted');
+            await openWithTime(handle, 'granted');
+            const result = await controller.save({ getContent: () => 'x' });
+            expect(result.written).toBe(true);
+            expect(handle.requestPermission).not.toHaveBeenCalled();
+        });
+
+        test('C2: a refused permission does not write and keeps the permission problem', async () => {
+            const handle = makeHandle();
+            handle.queryPermission = jest.fn(async () => 'prompt');
+            handle.requestPermission = jest.fn(async () => 'denied');
+            await openWithTime(handle, 'prompt');
+            vm.emit('PROJECT_CHANGED');
+            const getContent = jest.fn(() => 'x');
+            const result = await controller.save({ getContent });
+            expect(result).toMatchObject({ written: false, reason: 'permission' });
+            expect(getContent).not.toHaveBeenCalled();
+            expect(handle.createWritable).not.toHaveBeenCalled();
+            expect(controller.writePermission).toBe('denied');
+            expect(saveTargetOf(store)).toMatchObject({ problem: 'permission', dirtyCount: 1 });
+        });
+
         test('C7/B9: a failed write stops autosave until a save works', async () => {
             const handle = makeHandle();
             await openWithTime(handle);
