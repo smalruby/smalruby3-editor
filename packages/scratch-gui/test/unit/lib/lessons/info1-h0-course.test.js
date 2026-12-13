@@ -82,6 +82,9 @@ describe('情報Ⅰ H0 "日本語タブをたんけんしよう" (#3679)', () =>
         ]);
         course.baseChallenges.forEach((id) => expect(findChallenge(id).course.language).toBe(LANGUAGES.BLOCKS));
         expect(check.readinessCheck.questions.map((q) => q.baseChallengeId)).toEqual(course.baseChallenges);
+        // じゅんびチェックもコースの既定の日本語タブで開くので、日本語タブに鍵をかけない（ルビータブへはじかれない）
+        expect(course.warmupLessons[0].allowDnclMode).toBe(true);
+        expect(setupForChallenge(course, check).tab).toBe('japanese');
     });
 
     test('lesson 1 has 3 required and 2 advanced challenges, allows the Japanese tab, and every challenge has a quiz', () => {
@@ -162,8 +165,10 @@ describe('H0 goals', () => {
 
     test('1-5 loop: printed up to 10', () => {
         const upTo = (n) => Array.from({ length: n }, (_, i) => print(i + 1));
-        expect(evaluate('info1-h0-l1-loop', upTo(10))).toBe(true);
-        expect(evaluate('info1-h0-l1-loop', upTo(5))).toBe(false);
+        expect(evaluate('info1-h0-l1-loop', [['control_repeat_until'], ...upTo(10)])).toBe(true);
+        expect(evaluate('info1-h0-l1-loop', [['control_repeat_until'], ...upTo(5)])).toBe(false);
+        // くり返しを使わずに 表示する(10) を書いただけでは通さない
+        expect(evaluate('info1-h0-l1-loop', [print(10)])).toBe(false);
     });
 });
 
