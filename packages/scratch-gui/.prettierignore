@@ -251,7 +251,9 @@ src/containers/*
 !src/containers/classroom-kick-request-watcher.jsx
 !src/containers/classroom-mesh-connect-prompt.jsx
 !src/containers/classroom-submit-reminder.jsx
+!src/containers/use-document-visible.js
 !src/containers/use-kick-request-polling.js
+!src/containers/use-switch-kick-request-polling.js
 !src/containers/classroom-teacher-modal.jsx
 !src/containers/classroom-teacher-modal-host.jsx
 !src/containers/classroom-teacher-work-bar.jsx
