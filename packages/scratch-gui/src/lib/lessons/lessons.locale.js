@@ -2,6 +2,7 @@
 // Kept next to the course data (like the tutorial category modules, #932) and
 // spread into src/locales/{en,ja,ja-Hira}.js. Keys: `gui.lessons.<course|lesson|challenge>.<field>`.
 // The strings of the course "チャットをつくろう" are in chat.locale.js (spread at the end of each locale).
+import { en as aiEn, ja as aiJa, jaHira as aiJaHira } from './ai.locale';
 import { en as catchEn, ja as catchJa, jaHira as catchJaHira } from './catch.locale';
 import { en as chatEn, ja as chatJa, jaHira as chatJaHira } from './chat.locale';
 import { en as controlEn, ja as controlJa, jaHira as controlJaHira } from './control.locale';
@@ -467,6 +468,7 @@ export const ja = {
     ...catchJa,
     ...sensorJa,
     ...sortJa,
+    ...aiJa,
     ...rubyJa,
     ...ruby2Ja,
     ...ruby3Ja,
@@ -946,6 +948,7 @@ export const jaHira = {
     ...catchJaHira,
     ...sensorJaHira,
     ...sortJaHira,
+    ...aiJaHira,
     ...rubyJaHira,
     ...ruby2JaHira,
     ...ruby3JaHira,
@@ -1412,6 +1415,7 @@ export const en = {
     ...catchEn,
     ...sensorEn,
     ...sortEn,
+    ...aiEn,
     ...rubyEn,
     ...ruby2En,
     ...ruby3En,

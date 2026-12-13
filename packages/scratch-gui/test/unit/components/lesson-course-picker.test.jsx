@@ -73,6 +73,8 @@ describe('コースの一覧（#2794）', () => {
             // 小 6 の「ならべかえ・さがす」（#3700）
             'narabekae-sagasu',
             'catch-game-wo-tsukurou',
+            // 小学校の B5「AI に相談してつくろう」（小学 6 年・#3703）
+            'ai-ni-soudan-shite-tsukurou',
             // Ruby のコース R1（小学 5 年生〜中学 3 年生・レッスン 1〜3 が入って課題に選べる・#3046）
             'kyou-kara-programmer-ruby',
             // Ruby のコース R2（算数・小学 5〜6 年生・#3048）
