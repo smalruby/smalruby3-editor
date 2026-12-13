@@ -1,6 +1,7 @@
 // Capture the frames of the README demo (type Ruby -> switch to blocks -> run).
 // Usage: node docs/github-presence/tools/capture-demo.cjs <out-dir> [en|ja] [base-url]
 // See docs/github-presence/README.md for the whole procedure.
+const fs = require('fs');
 const {chromium} = require('playwright');
 
 const [outDir, lang = 'en', baseUrl = 'https://preview.smalruby.app/develop/'] = process.argv.slice(2);
@@ -8,6 +9,11 @@ const TEXT = {
     en: {codeTab: 'Code', rubyTab: 'Ruby', hello: 'Hello, Ruby!', locale: 'en-US'},
     ja: {codeTab: 'コード', rubyTab: 'ルビー', hello: 'こんにちは、Ruby!', locale: 'ja-JP'}
 }[lang];
+if (!outDir || !TEXT) {
+    console.error('Usage: node capture-demo.cjs <out-dir> [en|ja] [base-url]');
+    process.exit(2);
+}
+fs.mkdirSync(outDir, {recursive: true});
 const W = 1280;
 const H = 800;
 const CODE = [
