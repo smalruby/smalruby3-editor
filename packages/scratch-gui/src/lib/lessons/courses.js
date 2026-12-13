@@ -6865,7 +6865,8 @@ const guideLesson1 = defineLesson({
             steps: withTitles('guide-l1-signal', [
                 { target: HINT_TARGETS.SPRITE_LIST, spotlight: true },
                 { target: HINT_TARGETS.PALETTE, blocks: GUIDE_NEXT_SEND },
-                { target: HINT_TARGETS.SPRITE_LIST, blocks: GUIDE_TOWN_PAGE },
+                // 文言が「つなげよう」と言うので、つなぐ相手といっしょの 1 つのかたまりだけを描く
+                { target: HINT_TARGETS.SPRITE_LIST, blocks: guideLocalized((w) => guideOnReceive(w.next, 'hide')) },
                 { target: HINT_TARGETS.SPRITE_LIST, blocks: GUIDE_PARK_PAGE },
                 { target: HINT_TARGETS.STAGE },
             ]),
