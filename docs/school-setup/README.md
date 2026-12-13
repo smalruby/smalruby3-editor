@@ -142,7 +142,8 @@ Google Classroom への課題の配信）は、管理コンソールで許可さ
 
 ### 新しく足す形
 
-標準課題のページにない形は、次の 2 つだけ。どちらも既存のボタンの寸法（高さ 36px・角丸 4px・太字）と色から作る。
+導入のページで、標準課題のページにない形は次の 2 つだけ。どちらも既存のボタンの寸法（高さ 36px・角丸 4px・太字）と色から作る。
+メッシュのページは、これとは別に、導入のページへの入り口の帯・節の目次・ブロックの絵・接続の画面の絵・宛先の表を足す（どれもモックアップにある形。`school/src/build.mjs` の `SCHOOL_STYLE`）。
 
 - **使う機能のチェックの札**: 選んでいないときは枠だけ、選んだときは地 `#E9F1FC`・枠 `#2F6ABC`。「エディター」は必須なので外せない。
 - **メールの本文の枠**: 上の帯に件名と「本文をコピー」（primary）・「メールを開く」（secondary）、下に等幅の本文。
@@ -156,6 +157,32 @@ Google Classroom への課題の配信）は、管理コンソールで許可さ
 - メッセージの「(メッセージ1 ▾) を送る」「を送って待つ」「を受け取ったとき」は、**イベントのブロック**（地 `#FFBF00`・ドロップダウン `#E6AC00`・縁 `#CC9900`）。
   メッシュにつなぐと、いつもの「送る」がほかのスモウルビーにも届く。
 - 色の正は `docs/design-system/blocks.md`。実装では、いまの画面で撮ったブロックの画像を使う（手で描いた絵にしない）。
+
+## ページの置き場とビルド
+
+ページの原本はリポジトリ直下の `school/` に置き、エディタのビルド（webpack の CopyWebpackPlugin。マーカー `school pages`）が
+`smalruby.app/school/` へそのままコピーする（`school/src/` と `README.md` は出さない）。標準課題の `assignments/` と同じ形。
+
+| URL | ファイル | 中身 |
+|---|---|---|
+| `/school/` | `school/index.html`（後の Issue で作る） | 学校で導入する |
+| `/school/mesh/` | `school/mesh/index.html` | メッシュの説明。エディタのメッシュの拡張機能の「ヘルプ」（`helpLink`）が開く |
+
+### 主要ファイル
+
+| ファイル | 役割 |
+|---|---|
+| `school/src/build.mjs` | ページを作る。`node school/src/build.mjs` で書き出し、`--check` でディスクのページが原本とずれていないかを見る。CSS と部品（`STYLE`・`esc`・`extLink`）は標準課題の `assignments/src/pages/build.mjs` から読み、足りない形（入り口の帯・目次・ブロックの絵・宛先の表）だけを足す |
+| `school/src/capture-mesh-images.mjs` | メッシュのページの画像（`school/mesh/images/`）を、dev server のエディタから headless で撮る。ブロックは VM で作業場に並べて 1 つずつ撮るので、エディタと同じ色になる。撮り直したら `build.mjs` でページを作り直す（画像の大きさを読む） |
+| `school/mesh/images/*.png` | ブロック（センサーの値・といっしょに送る・メッセージの値・イベントの送る / 送って待つ / 受け取ったとき）と、メッシュの接続の画面（ドメインの欄）。2 倍の大きさで撮り、半分の大きさで出す |
+| `packages/scratch-gui/test/unit/school-pages.test.js` | ページが原本から作られていること・節・入り口・宛先・画像・`helpLink` を確かめる |
+
+### 直すとき
+
+- ページの文は `school/src/build.mjs` を直し、`node school/src/build.mjs` で作り直す（`school/mesh/index.html` を手で直さない）。
+- メッシュの画面やブロックが変わったら、dev server を立てて `node school/src/capture-mesh-images.mjs` で撮り直す。
+- メッシュの仕組み（更新の間隔・ドメイン・つながっていられる時間・宛先）が変わったら、ページの文も直す。仕組みの正は `docs/mesh-v2/` と `docs/extension-mesh-v2/`。
+- スマホの幅（390px）で横にはみ出さないこと（宛先の表だけは、表の中で横にスクロールする）と、印刷で崩れないことを確かめる。
 
 ## 人間に確かめてほしいこと
 
