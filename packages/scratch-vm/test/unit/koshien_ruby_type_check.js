@@ -11,6 +11,8 @@ const test = require('tap').test;
 const VirtualMachine = require('../../src/virtual-machine');
 const Blocks = require('../../src/engine/blocks');
 const Sprite = require('../../src/sprites/sprite');
+const dispatch = require('../../src/dispatch/central-dispatch');
+const KoshienBlocks = require('../../src/extensions/koshien/index.js');
 const {
     rubyKindOf,
     checkJoin,
@@ -1172,5 +1174,55 @@ test('practice game: (map value that is a number) + 1 is not stopped', async (t)
         [],
         'no error',
     );
+    t.end();
+});
+
+// (map at (POSITION)) + (1): the cell comes from the game's own map.
+const mapAdd = (b, parent) => {
+    b.createBlock(textShadow('shPos', '2:5', 'map'));
+    b.createBlock({
+        id: 'map',
+        opcode: 'koshien_map',
+        inputs: { POSITION: { name: 'POSITION', block: 'shPos', shadow: 'shPos' } },
+        fields: {},
+        next: null,
+        parent: 'op',
+        shadow: false,
+        topLevel: false,
+    });
+    b.createBlock(numberShadow('shM1', '', 'op'));
+    b.createBlock(numberShadow('shM2', '1', 'op'));
+    b.createBlock({
+        id: 'op',
+        opcode: 'operator_add',
+        inputs: {
+            NUM1: { name: 'NUM1', block: 'map', shadow: 'shM1' },
+            NUM2: { name: 'NUM2', block: 'shM2', shadow: 'shM2' },
+        },
+        fields: {},
+        next: null,
+        parent,
+        shadow: false,
+        topLevel: false,
+    });
+    return 'op';
+};
+
+test('practice game: (map at (2:5) that is an item) + 1 tells the item', async (t) => {
+    const vm = await makeVm();
+    const koshien = Object.values(dispatch.services).find(
+        (s) => s instanceof KoshienBlocks && s.runtime === vm.runtime,
+    );
+    t.ok(koshien, 'the extension');
+    // The cell 2:5 holds the item "a" (the map is not revealed in this test).
+    koshien._client.map = () => 'a';
+    buildAiTarget(vm, mapAdd);
+
+    vm.runtime.greenFlag();
+    t.equal(await drainThreads(vm), 0, 'every thread stopped');
+    const errors = journalOf(vm).filter((e) => e.kind === 'error');
+    t.equal(errors.length, 1, 'one error in the journal');
+    t.match(errors[0].text, /マップの値のアイテム（"a"）と数（1）は足せません/);
+    t.match(errors[0].text, /マップの値がアイテムのときは、数として使えません/);
     t.end();
 });
