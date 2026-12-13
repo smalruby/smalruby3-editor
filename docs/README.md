@@ -6,6 +6,14 @@ smalruby3-editor の機能ドキュメントは **ユーザーストーリー単
 
 体系の設計経緯と運用方針は **Issue [#610](https://github.com/smalruby/smalruby3-editor/issues/610)** および **`.claude/rules/documentation.md`** を参照。
 
+## 先生と学習者向けのページ
+
+スモウルビーを使う先生と学習者に向けて書いたページ。ほかのページ（開発者向け）より、やさしい言葉で書いている。
+
+- [ブロックと Ruby の対応](ruby-editor/blocks-and-ruby.ja.md) — ブロックと Ruby の行き来のしかたと、よく使うブロックの Ruby の書き方
+- [アーテックロボの使い方](extension-smalrubot-s1/guide.ja.md) — Studuino を準備して、ブロックや Ruby で動かす
+- [Smalruby 言語仕様](smalruby-language-spec.ja.md) / [拡張機能](smalruby-language-spec-extensions.ja.md) — 使える Ruby の書き方と、すべての命令の一覧
+
 ## 機能ドキュメント一覧
 
 > 凡例:

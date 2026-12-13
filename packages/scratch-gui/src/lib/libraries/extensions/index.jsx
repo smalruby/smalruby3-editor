@@ -533,7 +533,7 @@ export default [
                 id="gui.smalruby3.extension.smalrubotS1.connectingMessage"
             />
         ),
-        helpLink: 'https://github.com/smalruby/smalruby3-gui/wiki/SmalrubotS1',
+        helpLink: 'https://github.com/smalruby/smalruby3-editor/blob/develop/docs/extension-smalrubot-s1/guide.ja.md',
         collaborator: 'Artec Co., Ltd.'
     },
     koshien,

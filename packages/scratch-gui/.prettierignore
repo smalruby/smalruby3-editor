@@ -1030,6 +1030,7 @@ test/unit/lib/*
 !test/unit/lib/screen-utils.test.js
 !test/unit/lib/stale-block-delete-guard.test.js
 !test/unit/lib/smalrubot-firmware-flasher.test.js
+!test/unit/lib/smalrubot-s1-help-link.test.jsx
 !test/unit/lib/studuino-mode.test.js
 !test/unit/lib/studuino-lesson-guard.test.js
 !test/unit/lib/studuino-load-guard.test.js
