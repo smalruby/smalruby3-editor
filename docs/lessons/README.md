@@ -112,12 +112,12 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | `checkCount` | number | レッスンの ✓（「全部できた」）に要る、**必須のチャレンジ**のできた数。**書いていなければ必須のチャレンジの数**（全部。発展は数えない）。書いても必須の数を超えない。テーマを選んでやるレッスン（「チャットをつくろう」のレッスン 5）だけ `1` |
 
 `checkCount` を書いたレッスンは、その数だけできれば ✓ がつく。まだ残りのチャレンジがあるときの「できた！」は、
-見出しを「レッスン n クリア！」、2 行目を「「レッスン名」は n つできました。このレッスンはこれでクリア」にする（「ぜんぶ」とは言わない）。
+見出しを「レッスン n クリア！」、2 行目を「「レッスン名」は n こできました。このレッスンはこれでクリア」にする（「ぜんぶ」とは言わない）。
 コースの ✓ はチャレンジのあるレッスンが全部 ✓ のとき（チャレンジが 0 のレッスンは外す）、レッスン表のコースの進み具合（数とバー）は
 レッスンごとに `checkCount` までを数える（バーがいっぱいになるのと ✓ をそろえる）。
 
 クラス管理の課題で絞ったレッスン表（「はじめる」で開いたとき・`restrictCourseStatus`）は、`checkCount` を使わず、**課題のチャレンジが
-全部**で数える（テーマを選ぶレッスンでも同じ。課題の残りは課題の帯が「あと n つ」で出し、先生は課題の「n つできたら」でテーマの数を決める）。
+全部**で数える（テーマを選ぶレッスンでも同じ。課題の残りは課題の帯が「あと n こ」で出し、先生は課題の「n こできたら」でテーマの数を決める）。
 
 #### 必須と発展
 
@@ -135,7 +135,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | どこ | 必須 | 発展 |
 |---|---|---|
 | レッスン・コースの ✓、レッスン表の「n / m」とバー | 数える | 数えない |
-| 「できた！」の「このレッスンは、あと n つ」 | 数える | 数えない |
+| 「できた！」の「このレッスンは、あと n こ」 | 数える | 数えない |
 | 「できた！」の場面（`completedAction`） | 全部できたらレッスンの場面（次のレッスンへ／レッスン表へ） | 残っていても先へ進める |
 | 「次はこれ！」（`lessonsLibraryFocus`） | 残っていれば先に選ぶ | 必須が全部できたら選ぶ |
 | レッスン表のカード | ふつう | 右上に **☆**・**点線の枠**（`data-advanced="true"`・「次はこれ！」やホバーでも点線のまま） |
@@ -719,7 +719,7 @@ design.md の「中 2 のコース」。コースの ✓ もこれで数える�
 | 項目 | 例 |
 |------|----|
 | 紐付けるレッスン | 「チャットをつくろう」のレッスン 3・4・5（レッスン 1・2 の復習も入れるなら 1〜5） |
-| クリアの条件（「n つできたら」） | レッスン 3・4 の 8 つ＋テーマ 1 つ = **9 つ**（テーマは生徒が選ぶので、テーマを必須にしない） |
+| クリアの条件（「n こできたら」） | レッスン 3・4 の 8 つ＋テーマ 1 つ = **9 つ**（テーマは生徒が選ぶので、テーマを必須にしない） |
 | 作品の提出もする | ON |
 | 課題の説明 | ワークシート 7〜8 ページ（設計・計画、制作・デバッグ）を書きながら作ることなど、学校ごとのこと |
 
@@ -1448,7 +1448,7 @@ RegExp で両方を許す（例: `/^(正解です|せいかいです|correct)$/i
 **`boardCommand` / `sensorRead` の項目**（Studuino の命令とセンサーの値の記録。形は `docs/extension-smalrubot-s1/README.md` の「命令とセンサーの値の記録」）
 
 - 実機（`board: 'device'`）か練習用の基板（`'practice'`）かは見ない。どちらでも同じ事実で「できた」にする。
-- `port`（`A0` / `M1` / `D10` / `A6` ...）と `sensor`（`touch` / `irPhotoreflector` / `light` / `sound`）は、文字列か配列（どれか 1 つに合えばよい）。
+- `port`（`A0` / `M1` / `D10` / `A6` ...）と `sensor`（`touch` / `irPhotoreflector` / `light` / `sound`。部品のブロックでは `temperature` / `button` も）は、文字列か配列（どれか 1 つに合えばよい）。
   `value` と `speed` は matcher。LED の `value` は `on` / `off`、モーターは `normal` / `reverse` / `stop`、サーボは角度。
 - `whenSensor: {port, sensor, value}`: 命令を出したときに、**最後に読んでいたセンサーの値**（ポートごと）のどれかが合った。
   `port` も `sensor` も書かなければ、どのセンサーでもよい（手元に無いセンサーの代わりに、ほかのセンサーで試してもよいため）。
@@ -1633,9 +1633,9 @@ scratch-vm には「ブロックが動いた」を知らせるイベントが無
 | `lesson-completed-toast-title` | div | 「できた！」／「レッスン n ぜんぶできた！」／「レッスン n クリア！」／「レッスン n 発展まで ぜんぶできた！」 |
 | `lesson-completed-toast-dots` | span | レッスンの中のできた数の丸 |
 | `lesson-completed-toast-dot` | span | 丸 1 つ（`data-completed` = できたか、`data-current` = いまできたものか、`data-advanced` = 発展か（点線の丸）） |
-| `lesson-completed-toast-remaining` | span | 「このレッスンは、あと n つ」（レッスンの途中だけ。必須だけを数える） |
-| `lesson-completed-toast-advanced` | div | 発展の行（発展のあるレッスンの必須が全部できたときだけ・課題クリアでは出さない）。`data-all-done` が `false` なら「☆ 発展の n つにも挑戦できます」、`true` なら「☆ 発展の n つもできました。すごい！」 |
-| `lesson-completed-toast-detail` | span | 2 行目「「レッスン名」の n つ、全部できました」／「「コース名」のレッスンは、これで全部です」（レッスンのチャレンジが全部できたときだけ） |
+| `lesson-completed-toast-remaining` | span | 「このレッスンは、あと n こ」（レッスンの途中だけ。必須だけを数える） |
+| `lesson-completed-toast-advanced` | div | 発展の行（発展のあるレッスンの必須が全部できたときだけ・課題クリアでは出さない）。`data-all-done` が `false` なら「☆ 発展の n こにも挑戦できます」、`true` なら「☆ 発展の n こもできました。すごい！」 |
+| `lesson-completed-toast-detail` | span | 2 行目「「レッスン名」の n こ、全部できました」／「「コース名」のレッスンは、これで全部です」（レッスンのチャレンジが全部できたときだけ） |
 | `lesson-completed-toast-next` | button | 「次のチャレンジへ」／「次のレッスンへ」／「レッスン表へ」。`data-action` が `next` / `otherLessons` / `library`（`COMPLETED_ACTIONS`） |
 | `lesson-completed-toast-close` | button | 「もう少し見る」（閉じるだけ） |
 | `lesson-completed-toast-submit` | button | 「課題を提出する」（クラスの課題がはじめて課題クリアになり、作品も提出する課題のときだけ。主ボタン） |
@@ -1662,9 +1662,9 @@ scratch-vm には「ブロックが動いた」を知らせるイベントが無
 
 | 場面（`completedAction`） | タイトル | 2 行目 | ボタン | 色・アイコン |
 |---|---|---|---|---|
-| `next`（レッスンの途中） | できた！ | 丸＋「このレッスンは、あと n つ」 | 次のチャレンジへ ／ もう少し見る | 青・🎉 |
-| `otherLessons`（レッスンが全部できた・まだ全部できていないレッスンがある） | レッスン n ぜんぶできた！ | 丸（全部塗り）＋「「レッスン名」の n つ、全部できました」 | 次のレッスンへ ／ もう少し見る | オレンジ・🏆 |
-| `library`（レッスンが全部できた・後ろに残っているレッスンが無い） | レッスン n ぜんぶできた！ | 丸（全部塗り）＋「「コース名」のレッスンは、これで全部です」（コースのチャレンジが全部できたとき。前のレッスンを飛ばしているときは「「レッスン名」の n つ、全部できました」） | レッスン表へ ／ もう少し見る | オレンジ・🏆 |
+| `next`（レッスンの途中） | できた！ | 丸＋「このレッスンは、あと n こ」 | 次のチャレンジへ ／ もう少し見る | 青・🎉 |
+| `otherLessons`（レッスンが全部できた・まだ全部できていないレッスンがある） | レッスン n ぜんぶできた！ | 丸（全部塗り）＋「「レッスン名」の n こ、全部できました」 | 次のレッスンへ ／ もう少し見る | オレンジ・🏆 |
+| `library`（レッスンが全部できた・後ろに残っているレッスンが無い） | レッスン n ぜんぶできた！ | 丸（全部塗り）＋「「コース名」のレッスンは、これで全部です」（コースのチャレンジが全部できたとき。前のレッスンを飛ばしているときは「「レッスン名」の n こ、全部できました」） | レッスン表へ ／ もう少し見る | オレンジ・🏆 |
 
 見出しは、語のまとまりを区切る空白の所だけで折り返す（`word-break: keep-all`。「ぜんぶでき / た！」にしない）。
 日本語の見出しの文言は、まとまりを空白で区切って書く（例「レッスン {number} はってんまで ぜんぶできた！」）。
@@ -1674,8 +1674,8 @@ scratch-vm には「ブロックが動いた」を知らせるイベントが無
 
 | 発展 | タイトル | 2 行目 | 3 行目（`lesson-completed-toast-advanced`） |
 |---|---|---|---|
-| 残っている | レッスン n クリア！（「ぜんぶ」と言わない） | 「「レッスン名」は 3 つできました。このレッスンはこれでクリア」（コースが全部できたときは「これで全部です」） | ☆ 発展の n つにも挑戦できます |
-| 全部できた | レッスン n 発展まで ぜんぶできた！ | 「「レッスン名」の 3 つ、全部できました」（同上） | ☆ 発展の n つもできました。すごい！ |
+| 残っている | レッスン n クリア！（「ぜんぶ」と言わない） | 「「レッスン名」は 3 こできました。このレッスンはこれでクリア」（コースが全部できたときは「これで全部です」） | ☆ 発展の n こにも挑戦できます |
+| 全部できた | レッスン n 発展まで ぜんぶできた！ | 「「レッスン名」の 3 こ、全部できました」（同上） | ☆ 発展の n こもできました。すごい！ |
 
 丸はレッスンのチャレンジの並び順で、できたもの = 塗り、いまできたもの = 塗り＋外側の輪。数（レッスン番号・
 レッスン名・コース名・できたかどうか）は `containers/lesson-goal-watcher.jsx` が `findChallenge` と記録
@@ -2215,9 +2215,9 @@ partner: {
 | きょうからプログラマー | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 1 章（第 1 章の内容は、このコースで網羅している） | https://bookplus.nikkei.com/atcl/catalog/20/P60510/（出版社の紹介ページ。どの章も同じ） |
 | きょうからプログラマー（Ruby） | 📖 同じ第 1 章（ブロックのコースと同じ教材） | 同上 |
 | チャットをつくろう | 🌐 開隆堂「やってみよう！プログラミング」 | https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/ |
-| チャットをつくろう | 📄 ワークシート「双方向性のあるコンテンツ」 | https://smalruby.app/assignments/#jhs-tech-d2-chat（標準課題の一覧のページのシリーズの位置） |
-| 自動でセンサーとモーターでうごかそう | 📄 ワークシート「計測・制御」 | https://smalruby.app/assignments/#jhs-tech-d3-control |
-| スモウルビー甲子園にちょうせん | 📄 ワークシート「スモウルビー甲子園にちょうせん」（高校 2 時間の特別授業。命令の一覧・座標の方眼・作戦シート・練習マップ集） | https://smalruby.app/assignments/#hs-pg-koshien-ni-chousen |
+| チャットをつくろう | 📄 ワークシート「双方向性のあるコンテンツ」 | https://smalruby.app/assignments/chat/（標準課題の単元の URL） |
+| 自動でセンサーとモーターでうごかそう | 📄 ワークシート「計測・制御」 | https://smalruby.app/assignments/sensor-control/ |
+| スモウルビー甲子園にちょうせん | 📄 ワークシート「スモウルビー甲子園にちょうせん」（高校 2 時間の特別授業。命令の一覧・座標の方眼・作戦シート・練習マップ集） | https://smalruby.app/assignments/koshien/ |
 | スモウルビー甲子園にちょうせん（Ruby） | 📄 同じワークシート（ブロックのコースと同じ教材） | 同上 |
 | リズムをつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 2 章（このあと、けんばんの絵のスプライトで電子オルガンを作れる） | https://bookplus.nikkei.com/atcl/catalog/20/P60510/（出版社の紹介ページ。どの章も同じ） |
 | リズムをつくろう（Ruby） | 📖 同じ第 2 章（ブロックのコースと同じ教材） | 同上 |
@@ -2286,9 +2286,9 @@ partner: {
 | `lessons-library-challenge-required` | span | カードの右の ★（クラスの課題で先生が必須にしたチャレンジ・課題に参加しているときだけ）。カードにも `data-required` |
 | `lessons-library-challenge-advanced` | span | カードの右上の ☆（発展のチャレンジ・`aria-label`「発展」）。カードにも `data-advanced`（点線の枠）。先生が ★ にしたときは出さない |
 | `lesson-assignment-band` | div | クラスの課題の帯（課題に参加しているときだけ。`data-cleared`） |
-| `lesson-assignment-band-name` / `lesson-assignment-band-condition` | span | 帯の課題名・条件（「条件: 全部（6 つ）」） |
+| `lesson-assignment-band-name` / `lesson-assignment-band-condition` | span | 帯の課題名・条件（「条件: 全部（6 こ）」） |
 | `lesson-assignment-dot` | span | クラスの画面の進み具合の丸 1 つ（`data-challenge-id` / `data-completed` / `data-required`）。課題の帯には出さない |
-| `lesson-assignment-remaining` | span | 帯の文「あと N つ（★ R つ）で課題クリア」（小さな帯は「あと N つ（★ R つ）」。`data-count` = N・`data-required` = R）。クラスの画面では「あと n つで課題クリア」 |
+| `lesson-assignment-remaining` | span | 帯の文「あと N こ（★ R こ）で課題クリア」（小さな帯は「あと N こ（★ R こ）」。`data-count` = N・`data-required` = R）。クラスの画面では「あと n こで課題クリア」 |
 | `lesson-assignment-required-remaining` | span | クラスの画面の進み具合の「★ あと n」 |
 | `lesson-assignment-cleared` | span | 「✓ 課題クリア」 |
 | `lesson-assignment-band-submit-guide` / `lesson-assignment-band-submit` | span / button | 作品も提出する課題で課題クリアのあと（または、この版に無いチャレンジがあるとき）の案内と「課題を提出する」。はじめて提出するまで |
@@ -2476,7 +2476,7 @@ partner: {
   レッスンモードを抜ける（開こうとしていたチャレンジも取り消す）。
 
 レッスン表のほかに、コンテナがマウント中は `window.smalruby.startChallenge(id)` で
-`startChallenge` を呼べる（Playwright / Selenium から使う）。URL パラメータは作らない。
+`startChallenge` を呼べる（Playwright / Selenium から使う）。URL から開く道は下の「レッスンを URL で開く」（`?lesson=`）。
 
 ### ヒントの吹き出し
 
@@ -2577,6 +2577,8 @@ partner: {
     右上）へずらし、そこがパレットにかかるとき（SP の狭い画面）はパレットの右へずらす。ルビータブ（日本語タブ）の
     ツールバーのボタン・スイッチ（▶・命令一覧・自動置換など）を覆うときは、そのすぐ下（エディタの上の端）へ下げる。
     SP の横向き（844×390）では課題バーのすぐ下にツールバーがあり、ヒントが指すスイッチを札が覆って押せなかったため。
+    下げた先で命令一覧（開いているとき）にかかるときは、命令一覧の右（エディタの上の端）へ横にずらす。下げ続けると
+    命令一覧の「◀」と検索の欄を覆うため。右に入らないとき・ずらすとステージの列にかかるときは「◀」と検索の欄の下へ下げる。
     1300×600 ではコードエリアの右上（タブの行の右）に出る。
   - 小さくしたらスポットライトも消す（照らしたまま操作のじゃまをしない）。札の z-index は 460（タップで開いたままの
     課題の全文のパネル 470 より下で、全文を隠さない）。
@@ -2935,7 +2937,11 @@ partner: {
   チェックを「おさらい」として開く（課題に入っていれば課題から）。
   「じゅんびチェックをする」でチェックを始め、「このまま始める」で閉じる。聞いたらすぐ覚える（`markReadinessOffered`）。
 - **記録**: localStorage の `smalruby:lessonReadiness`（`lib/lessons/readiness.js`。読み書きの失敗では落ちない）。
-  本人の確認で「消す」（`clearProgress`）を選ぶと、レッスンの記録といっしょに消す。
+  本人の確認で「消す」（`clearProgress`）を選ぶと、レッスンの記録といっしょに消し、消した日時（いちばん外の `clearedAt`。
+  答えの `clearedAt` とは別）を書く。画面の記録（Redux）は localStorage の写しで、答える・「聞いた」印を付ける・チャレンジが
+  「できた」になる・レッスン表を開くときに、localStorage の最新と合わせる（`mergeReadiness`）。同じ問いは新しい答え、「聞いた」印は
+  早い日時を残し、相手の `clearedAt` がこちらより新しければ、写しのそれより前の答えと印を落とす（開いたままの別のタブが、
+  消した前の人の「おすすめ」を書き戻さないため）。
 - **クラスへ送る結果**: クラスのレッスンの課題では、進み具合といっしょに結果（`readiness: {checkedAt, missing}`）を送る
   （`readinessPayloadOf`・`lib/lessons/lesson-progress-sync.js`）。先生の「進み具合」の表に小さく出すだけで、できた数・課題クリア・
   得点・CSV には使わない（[`docs/classroom/ui-ux.md` の「先生: 「進み具合」タブ」](../classroom/ui-ux.md#先生-進み具合タブ)）。
@@ -3101,7 +3107,7 @@ partner: {
 | `screenshots/0308-lessons-library-categories-1300x600.png` | カテゴリの見出し（きほん・音と図形・アプリ・ゲーム・ハードウェア）とジャンルの色の地、コース名の横の教科・学年の印（コースはたたんである）。上の段はジャンルへのリンク |
 | `screenshots/0310-lessons-library-genre-nav-1300x600.png` | ジャンルのリンクで「ハードウェア」を押したところ。ハードウェアの見出しまでスクロールし、リンクに白い地と緑の輪の印が付く。万歩計（小 6）が先 |
 | `screenshots/0311-lessons-library-800x600.png` | 800×600 の狭い窓。チャレンジのカードが 3 列に折り返し、はみ出さない |
-| `screenshots/0101-completed-toast-1300x600.png` | 「できた！」（レッスンの途中。丸と「あと n つ」・次のチャレンジへ・もう少し見る） |
+| `screenshots/0101-completed-toast-1300x600.png` | 「できた！」（レッスンの途中。丸と「あと n こ」・次のチャレンジへ・もう少し見る） |
 | `screenshots/0102-completed-toast-last-1300x600.png` | 最後のレッスン（レッスン 3）のチャレンジが全部できたときの「レッスン 3 ぜんぶできた！」（コース名の行・レッスン表へ） |
 | `screenshots/0103-completed-toast-lesson-1300x600.png` | レッスン 1 のチャレンジが全部できたときの「レッスン 1 ぜんぶできた！」（レッスン名の行・次のレッスンへ） |
 | `screenshots/0104-completed-toast-quiz-1300x600.png` | ふりかえりのクイズのある「できた！」（選ぶ前）。撮影のため、チャレンジ 3 に見本のクイズを足して撮った（いまのコースのチャレンジはクイズを持たない） |
@@ -3166,6 +3172,52 @@ partner: {
 
 ![チャレンジ 9 のヒント 1（1300×600）](screenshots/0509-challenge9-hint-1300x600.png)
 
+## レッスンを URL で開く
+
+ワークシートの紙や QR から、目的のレッスン・チャレンジを直接開けるように、**変わらない URL** を持つ。
+
+```
+https://smalruby.app/?lesson=<コース id>/<レッスン id>/<チャレンジ id>
+```
+
+| 書き方 | 開くもの |
+|---|---|
+| `?lesson=kyou-kara-programmer/blocks-l1/blocks-l1-repeat` | そのチャレンジを始める（レッスン表で選んだときと同じ `startChallenge`） |
+| `?lesson=kyou-kara-programmer/blocks-l1` | レッスン表を開き、そのレッスンの最初のチャレンジを目立たせる |
+| `?lesson=kyou-kara-programmer` | レッスン表を開き、そのコースの最初のレッスン（レッスン 0 があればそれ）の最初のチャレンジを目立たせる |
+| 見つからない id・id の形でない値 | レッスン表（コースの一覧）をふつうに開く |
+
+- **区切りはクエリ（`?lesson=`）**。`?tutorial=`・`?classcode=` など、ほかの URL パラメータと同じ形にした。
+  静的な配信（S3 / CloudFront）でも、クエリはそのまま `index.html` に届く。`/` はエンコードしなくてよい（`%2F` でも読む）。
+  大文字・前後の空白と `/` は無視する。id の形（小文字の英数字と `-`、64 文字まで）でない値は id として扱わない。
+- **表示名ではなく id を使う**。名前や順番を変えても URL は変わらない。チャレンジの id はコース全体で 1 つに決まるので、
+  チャレンジは**その id だけで探す**（コースやレッスンを移しても、古い URL の前の部分が合わなくても開く）。
+  チャレンジが見つからなければレッスン、レッスンも無ければコースへ戻る。
+- **作品が変更されていれば、先に確かめる**（メニューの「新規」と同じ「置きかえますか」。`startChallenge` の流れ）。
+  ページを開いたばかりの作品は変更なしなので、ふつうは確かめずに始まる。開くのはページを開いてから 1 回だけで、
+  PC 表示とスマホ表示の切りかえでは開き直さない。URL から `?lesson=` は消さないので、再読み込みすると同じチャレンジを始めなおす。
+- **スマホ表示（幅 744px 未満）では開かない**。レッスンモードとレッスン表は PC・iPad の表示（`<GUI>`）にだけあり、
+  スマホ表示（`<MobileGui>`）には無いため。スマホで QR を読んだときは、ふつうのスマホの画面が開く。そのまま画面を横にするなどして
+  PC の表示になったときに、1 回だけ開く。
+- **クラスの課題との関係**: URL から開いたチャレンジは、レッスン表のコース全体から選んだときと同じ、**ふつうのチャレンジ**として
+  開く（`fromAssignment` を付けない）。課題のチャレンジとして開くのは、これまでどおりクラスの画面とレッスン表の課題の表から。
+- 計測と制御のコースを Studuino モードで開いたときの確かめ（「計測と制御のコースは通常モードで」）も、メニューから選んだときと同じく出る。
+- 開いたら「レッスン」を見たことにする（`markTutorialSeen`）。GA に `url_open` を送る（下の「GA の計測」）。
+  先生のログインはページを開いたあとで戻るので、開くときにまだ戻っていなくても、このブラウザに先生のログインが残っていれば
+  （`smalruby:classroomTeacher`・`?devlogin=`）先生として送らない。
+
+### id の決まり
+
+- **id は一度公開したら変えない**。公開した id は `lib/lessons/lesson-ids.js` の `PUBLISHED_LESSON_IDS` に持つ。
+  コース・レッスン・チャレンジを足したら、その id もここに足す（足し忘れると `lesson-ids.test.js` が落ちる）。
+- **構成を変えて id が無くなったとき**は、`PUBLISHED_LESSON_IDS` から消さずに、`LESSON_ID_ALIASES`（種類ごとに
+  無くなった id → 今の id）で今の id へつなぐ。行き先がまた無くなったら、その行き先もつなぐ（たどっていく）。
+  対応表は種類ごとで、チャレンジはチャレンジへ、レッスンはレッスンへつなぐ。消したチャレンジは、同じことを学ぶ近いチャレンジへつなぐ。
+- `lesson-ids.test.js` が確かめること: 公開した id がどれも今の id か対応表で開く・今の id がどれも公開した一覧にある・
+  id が種類の中で重ならない・対応表の行き先がある・すべてのチャレンジが自分の URL で開く。
+- URL を作るときは `lessonUrlFor({courseId, lessonId, challengeId})`・`lessonUrlForChallenge(challengeId)`（`lib/lessons/lesson-url.js`）。
+  QR はこの URL から作る（ワークシートの生成スクリプトで作る道は、まだ無い）。
+
 ## GA の計測
 
 GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム定義）は [`docs/analytics/README.md`](../analytics/README.md)。
@@ -3195,6 +3247,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `lesson_end` | 課題バーの「レッスンをおえる」を押した | チャレンジ id | 上の 4 つ |
 | `lesson_skip` | レッスン 0 の「どこでしょう？」を 1 回もまちがえずに答え、「できた！」の「レッスン n へ進む」を押した（飛ばした回数を見て、レッスン 0 が要らない子の割合を知る） | チャレンジ id（押したときの「どこでしょう？」） | 上の 4 つ |
 | `material_open` | レッスン表・「できた！」の関連する教材のリンクを押した（上の「関連する教材」） | 教材の id（コースのデータにあるものだけ） | `course_id`（そのコース）。ほかの 5 つは `undefined` |
+| `url_open` | `?lesson=` の URL で開いた（上の「レッスンを URL で開く」。ページを開いたときに 1 回） | `exact`（書いてあった id のまま見つかった）／`alias`（対応表でつないで見つかった）／`fallback`（チャレンジかレッスンが無く、その上を開いた）／`not_found`（どれも無く、コースの一覧を開いた）。URL の値そのものは送らない | `course_id`・`lesson_id`・`challenge_id`（開いたもの。開かなかった段は `undefined`）。ほかの 3 つは `undefined` |
 | `activity_diagram_open` | ブロックを右クリック →「アクティビティ図」でパネルを開いた（下の「アクティビティ図（ブロックを右クリックして描く）」。**レッスンモードの外でも送る**。メニューから開くたびに 1 回送る（開いたまま別のブロックで開き直したときも送る）） | `sprite`／`stage`（図にしたスクリプトがスプライトのものかステージのものか） | レッスンモードの中なら上の 4 つ（いまのチャレンジ）、外なら 4 つとも `undefined`（レッスン中かどうかは `challenge_id` があるかで見る） |
 
 - **ヒントの滞在時間**（`hint_view` の `seconds`）: ページごとに、**そのページを出してから、次のページ・前のページへ
@@ -3330,14 +3383,18 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/test/unit/lib/lessons/library-filter.test.js` | 上の unit テスト |
 | `packages/scratch-gui/src/lib/lessons/library-fold.js` | レッスン表を開いたときのたたみ方（`initialFoldState`・いま進めているコース `currentCourseId`・閉じた行の丸 `lessonDots`・いまのカードのスクロールの位置 `currentCardScrollTop`。純粋関数） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-fold.test.js` | 上の unit テスト（全部できた・いま・つぎ・後ろ、検索中、課題だけの表、`focusLessonId`、コースのたたみ） |
+| `packages/scratch-gui/src/lib/lessons/lesson-url.js` | `?lesson=` の値から開くものを決める（`resolveLessonUrl`。対応表をたどり、チャレンジ → レッスン → コースの順に探す）・開く（`openLessonUrl`）・URL を作る（`lessonUrlFor` / `lessonUrlForChallenge`）・GA の `url_open`（`lessonUrlOpenEvent`）（上の「レッスンを URL で開く」） |
+| `packages/scratch-gui/src/lib/lessons/lesson-ids.js` | 公開した id（`PUBLISHED_LESSON_IDS`）と、無くなった id → 今の id の対応表（`LESSON_ID_ALIASES`） |
+| `packages/scratch-gui/src/containers/lesson-url-opener.jsx` | 起動のときに `?lesson=` を 1 回だけ開くコンテナ（描画しない）。`gui.jsx` のマーカー `lesson mode` の中に常時マウント |
+| `packages/scratch-gui/test/unit/lib/lessons/lesson-url.test.js` / `lesson-ids.test.js` / `test/unit/containers/lesson-url-opener.test.jsx` | URL の読み方・対応表・GA のイベントの unit テストと、公開した id を変えないことのデータのテスト |
 | `packages/scratch-gui/src/lib/lessons/open-lessons-library.js` | レッスン表をいまのレッスンを見せて開く（`openLessonsLibraryAt`。「次のチャレンジ」が使う）・クラスの課題のチャレンジだけで開く（`openAssignmentLessonsLibrary`。「はじめる」「レッスンを続ける」）・メニューとドロワーの「レッスン」の開き方（`openMenuLessonsLibrary` / `menuLessonsProps` / `mergeMenuLessonsProps`。課題に参加中は課題だけ） |
 | `packages/scratch-gui/src/lib/lessons/replace-confirm.js` | チャレンジを始めるときに作品を置きかえる確認を出すか（`startNeedsReplaceConfirm`。レッスンの作品からは出さない） |
 | `packages/scratch-gui/test/unit/lib/lessons/open-lessons-library.test.js` | 上のメニューの「レッスン」の開き方の unit テスト（課題に参加中・リロードのあと・参加していない・レッスンの無い課題・先生） |
-| `packages/scratch-gui/src/lib/lessons/assignment-progress.js` | クラスの課題のレッスンの数え方（設定をそろえる・条件の数・あと n つ・課題クリア・メニューバーの印・はじめての課題クリア・レッスン表を課題のチャレンジに絞る・次にやる課題のチャレンジ・クラスへ送る分の記録）の純粋関数 |
+| `packages/scratch-gui/src/lib/lessons/assignment-progress.js` | クラスの課題のレッスンの数え方（設定をそろえる・条件の数・あと n こ・課題クリア・メニューバーの印・はじめての課題クリア・レッスン表を課題のチャレンジに絞る・次にやる課題のチャレンジ・クラスへ送る分の記録）の純粋関数 |
 | `packages/scratch-gui/test/unit/lib/lessons/assignment-progress.test.js` | 上の unit テスト |
 | `packages/scratch-gui/src/components/lesson-assignment-band/` | クラスの課題の帯（レッスン表の上の 1 行の文・課題バーの小さな帯・クラスの画面の丸と数） |
 | `packages/scratch-gui/src/components/classroom-modal/classroom-menu-status.jsx` | メニューバーの課題の横の印（提出状態、レッスンの課題では ○ / 2/4 / ✓） |
-| `packages/scratch-gui/test/integration/smalruby-lessons-next-challenge.test.js` | 「できた！」の「次のチャレンジ」→ レッスン表のいまのレッスン・「次はこれ！」→ 選ぶと開く。3 つの場面のタイトル・丸・「あと n つ」・2 行目・ボタンの文言（Selenium） |
+| `packages/scratch-gui/test/integration/smalruby-lessons-next-challenge.test.js` | 「できた！」の「次のチャレンジ」→ レッスン表のいまのレッスン・「次はこれ！」→ 選ぶと開く。3 つの場面のタイトル・丸・「あと n こ」・2 行目・ボタンの文言（Selenium） |
 | `packages/scratch-gui/src/containers/lessons-library.jsx` | レッスン表のコンテナ（開くたびに記録を取り込む・チャレンジを押したら `startChallenge` + 閉じる）。`gui.jsx` に常時マウント（Smalruby マーカー `lessons library`） |
 | `packages/scratch-gui/src/reducers/modals.js` | `lessonsLibrary` モーダルの開閉（Smalruby マーカー `lessons library`） |
 | `packages/scratch-gui/src/components/mobile-drawer/mobile-drawer.jsx` | SP のドロワーの「レッスン」 |
@@ -3366,8 +3423,9 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 
 | 種類 | キー | 説明 |
 |------|------|------|
+| URL パラメータ | `lesson` | `<コース id>/<レッスン id>/<チャレンジ id>`（後ろは省いてよい）。そのチャレンジを始める・レッスン表を開く（上の「レッスンを URL で開く」） |
 | localStorage | `smalruby:lessonProgress` | チャレンジ ID → できた日時（とコース・レッスン） |
-| localStorage | `smalruby:lessonReadiness` | じゅんびチェックの記録（コース → 土台のチャレンジ → `{correct, answeredAt, clearedAt?}`）と、「先にじゅんびチェックをする？」を聞いた日時（コース → 日時）。下の「じゅんびチェック」 |
+| localStorage | `smalruby:lessonReadiness` | じゅんびチェックの記録（コース → 土台のチャレンジ → `{correct, answeredAt, clearedAt?}`）と、「先にじゅんびチェックをする？」を聞いた日時（コース → 日時）、記録を消した日時（`clearedAt?`）。下の「じゅんびチェック」 |
 | localStorage | `smalruby:lessonAssignmentConsent` | 本人の確認の答え（課題 × 席 × 席に入った人（参加した時刻、無ければトークンの短いハッシュ）→ `{answer: mine\|cleared\|none, beforeIds, decidedAt}`。新しいものから 50 件） |
 | localStorage | `smalruby:lessonRole` | ペアのチャレンジで生徒が前回**選んだ**役と、そのときの出席番号のペアの印（`{role: 'shimaraby'\|'shimacat', pair: '3-7'\|null}`）。既定の役・出席番号で決まった役は書かない |
 | localStorage | `smalruby:lessonSpotlightSeen` | チャレンジ ID → はじめて開いた日時（ヒントのスポットライトを 2 回目から出さないため） |

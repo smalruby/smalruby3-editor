@@ -1,8 +1,8 @@
 /* eslint-env jest */
 /**
  * Hiding class management with「← エディタに戻る」remembers where the focus was
- * before the button (#3281), the same as hiding with Escape (#3220): showing it
- * again puts the focus back on the row's ▼.
+ * before the button (#3281): showing it again puts the focus back on the row's ▼.
+ * Escape does not hide it (#3484): it closes only what is open over the screen.
  */
 import '@testing-library/jest-dom';
 import { act, fireEvent, render } from '@testing-library/react';
@@ -96,12 +96,31 @@ describe('ClassroomTeacherModal — the focus after「← エディタに戻る�
         expect(document.activeElement.tagName).toBe('MAIN');
     });
 
-    test('Escape still remembers the focused element', () => {
+    test('Escape with nothing open does not hide class management (#3484)', () => {
         const focusMemoryRef = { current: null };
-        renderModal(focusMemoryRef);
+        const onClose = jest.fn();
+        renderModal(focusMemoryRef, onClose);
         act(() => rowToggles()[0].focus());
         fireEvent.keyDown(window, { key: 'Escape' });
-        expect(focusMemoryRef.current).toEqual({ testId: 'row-toggle', index: 0 });
+        expect(onClose).not.toHaveBeenCalled();
+        expect(focusMemoryRef.current).toBeNull();
+        expect(document.activeElement).toBe(rowToggles()[0]);
+    });
+
+    test('Escape closes the open avatar menu only, and the focus goes back to the avatar (#3484)', () => {
+        const onClose = jest.fn();
+        renderModal({ current: null }, onClose);
+        const avatar = () => document.querySelector('[data-testid="classroom-avatar-button"]');
+        const popup = () => document.querySelector('[data-testid="classroom-avatar-popup"]');
+        fireEvent.click(avatar());
+        act(() => document.querySelector('[data-testid="classroom-teacher-logout"]').focus());
+        fireEvent.keyDown(document.activeElement, { key: 'Escape', keyCode: 27 });
+        expect(popup()).toBeNull();
+        expect(document.activeElement).toBe(avatar());
+        expect(onClose).not.toHaveBeenCalled();
+        // Nothing is open any more: the next Escape does nothing.
+        fireEvent.keyDown(document.activeElement, { key: 'Escape', keyCode: 27 });
+        expect(onClose).not.toHaveBeenCalled();
     });
 
     test('nothing is remembered when nothing was focused before the button', () => {

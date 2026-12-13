@@ -55,23 +55,24 @@ test('boardRowRunning: AI の色で、実際に worker が走っている行だ�
     assert.ok(INBOX_CLIENT_FNS.includes(boardRowRunning));
 });
 
-test('MONITOR_HTML: 動いている sub-issue の行に ai-run を付け、EPIC の行には付けない（#3263）', () => {
+test('MONITOR_HTML: 動いている sub-issue の行に ai-run を付け、EPIC の行は子が見えないときだけ（#3263・#3531）', () => {
     assert.match(HTML_3263, /'<tr class="kid' \+ \(boardRowRunning\(sem\.key, r\) \? ' ai-run' : ''\)/);
-    assert.doesNotMatch(HTML_3263, /<tr class="epic[^"]*ai-run/);
+    // EPIC の行は boardRows の aiRun（処理中の子が画面に出ていない）のときだけ
+    assert.match(HTML_3263, /'<tr class="epic' \+ \(r\.aiRun \? ' ai-run' : ''\) \+ '"'/);
 });
 
 test('MONITOR_HTML: 動いている行は淡い AI の地・左の線・流れる光（トークンだけ・#3263）', () => {
     assert.match(HTML_3263, /--ap-ai-row:color-mix\(in oklab, var\(--ap-ai-wash\) 30%, var\(--ap-surface-2\)\);/);
     assert.match(HTML_3263, /--ap-motion-sweep:3s;/);
-    assert.match(HTML_3263, /#board tr\.kid\.ai-run \{ background-color: var\(--ap-ai-row\);[^}]*color-mix\(in oklab, var\(--ap-ai\) 18%, transparent\)[^}]*background-size: 40% 100%;[^}]*animation: aiSweep calc\(var\(--ap-motion-sweep\) \* 1\.5\) linear infinite;/);
-    assert.match(HTML_3263, /#board tr\.kid\.ai-run td\.band i \{ background: var\(--ap-ai\); \}/);
+    assert.match(HTML_3263, /#board tr\.ai-run \{ background-color: var\(--ap-ai-row\);[^}]*color-mix\(in oklab, var\(--ap-ai\) 18%, transparent\)[^}]*background-size: 40% 100%;[^}]*animation: aiSweep calc\(var\(--ap-motion-sweep\) \* 1\.5\) linear infinite;/);
+    assert.match(HTML_3263, /#board tr\.ai-run td\.band i \{ background: var\(--ap-ai\); \}/);
     // ⋯ の固定の列とそのぼかしも同じ地。乗せたときの色も崩さない
-    assert.match(HTML_3263, /#board tr\.kid\.ai-run > td\.mcell \{ background: var\(--ap-ai-row\); \}/);
-    assert.match(HTML_3263, /#board tr\.kid\.ai-run > td\.mcell::before \{ background: linear-gradient\(to right, transparent, var\(--ap-ai-row\)\); \}/);
-    assert.match(HTML_3263, /#board tr\.kid\.ai-run:hover > td \{ background: var\(--ap-tint-1\); \}/);
-    assert.match(HTML_3263, /#board tr\.kid\.ai-run:hover > td\.mcell \{ background: linear-gradient\(var\(--ap-tint-1\), var\(--ap-tint-1\)\) var\(--ap-ai-row\); \}/);
+    assert.match(HTML_3263, /#board tr\.ai-run > td\.mcell \{ background: var\(--ap-ai-row\); \}/);
+    assert.match(HTML_3263, /#board tr\.ai-run > td\.mcell::before \{ background: linear-gradient\(to right, transparent, var\(--ap-ai-row\)\); \}/);
+    assert.match(HTML_3263, /#board tr\.ai-run:hover > td \{ background: var\(--ap-tint-1\); \}/);
+    assert.match(HTML_3263, /#board tr\.ai-run:hover > td\.mcell \{ background: linear-gradient\(var\(--ap-tint-1\), var\(--ap-tint-1\)\) var\(--ap-ai-row\); \}/);
     // 動きを減らす設定では光を流さず、地と線だけ
-    assert.match(HTML_3263, /@media \(prefers-reduced-motion: reduce\) \{ #board tr\.kid\.ai-run \{ animation: none; background-image: none; \} \}/);
+    assert.match(HTML_3263, /@media \(prefers-reduced-motion: reduce\) \{ #board tr\.ai-run \{ animation: none; background-image: none; \} \}/);
 });
 
 // 描き直し（5 秒ごと）で光が左端へ跳ばないよう、時計で位相を決める（#3263 のレビュー）

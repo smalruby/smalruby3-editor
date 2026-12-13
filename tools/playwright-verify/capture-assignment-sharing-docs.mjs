@@ -1,5 +1,5 @@
-// みんなの課題（assignment-sharing）の docs のスクリーンショット 0101〜0109 を 1300×600 で撮り、
-// 各画面の R6（`.claude/rules/scratch-gui/classroom-ui.md`）を測る（#3016・#3226）。
+// みんなの課題（assignment-sharing）の docs のスクリーンショット 0101〜0111 を 1300×600 で撮り、
+// 各画面の R6（`.claude/rules/scratch-gui/classroom-ui.md`）を測る（#3016・#3226・#3221）。
 //
 //   0101 課題を共有のフォーム（全体公開を選んだ直後）  ［共有する］の下端
 //   0102 みんなの課題の一覧                            一覧（shared-catalog-list）が枠の中でスクロールするか
@@ -10,6 +10,8 @@
 //   0107 推薦を受けた自分の限定公開の詳細（提案の帯）  ［みんなの課題に公開する］の下端
 //   0108 補足資料のリンクを押したときの確認のダイアログ ［開く］の下端
 //   0109 通報のダイアログ                              ［通報を送る］の下端
+//   0110 取り下げの確認のダイアログ                    ［取り下げる］の下端
+//   0111 取り下げたあとの自分の投稿の一覧と左下のトースト
 //
 // どの画面でも、スクロールできる要素（overflow-y が auto / scroll）の scrollHeight / clientHeight と、
 // ページ（documentElement）の scrollHeight / clientHeight を出す。
@@ -19,12 +21,14 @@
 // 全体公開の共有はしない（限定公開で共有して、撮ったら取り下げる）。0102〜0104 は、stg に
 // もとからある全体公開の投稿を使う。推薦は Admin の操作が要るので、0105 だけは自分の投稿の一覧の
 // 応答で、このスクリプトが作った投稿に recommended を付けて見せる（ほかの値は stg のまま）。0107 も
-// 同じで、自分の投稿の詳細の応答に recommended を付ける。0108・0109 は 0103 と同じ全体公開の投稿の詳細で、
-// 補足資料が無い投稿なら詳細の応答に補足資料の URL を足して見せる。通報は送らずにキャンセルする。
+// 同じで、自分の投稿の詳細の応答に recommended を付ける。0108・0109 は、ほかの先生の全体公開の投稿
+// （なるべく 0103 と同じ）の詳細で、補足資料が無い投稿なら詳細の応答に補足資料の URL を足して見せる。
+// 通報は送らずにキャンセルする。0110・0111 は、このスクリプトが作った限定公開の投稿を実際に取り下げて撮る
+// （片付けを兼ねる）。
 // 最後に、作ったクラス（頭が `共有スクショ-`。前に失敗した実行で残ったものも）をアーカイブする。
 //
 //   BASE_URL=https://preview.smalruby.app/<slug> node capture-assignment-sharing-docs.mjs
-//   BASE_URL=... DOCS_SHOTS=1 node capture-assignment-sharing-docs.mjs   # docs の 9 枚を上書きする
+//   BASE_URL=... DOCS_SHOTS=1 node capture-assignment-sharing-docs.mjs   # docs の 11 枚を上書きする
 //
 // Env: BASE_URL / DOCS_SHOTS / HEADLESS / CHANNEL / LOCALE (default ja-JP)
 import { chromium } from 'playwright';
@@ -102,6 +106,19 @@ await page.route(/\/shared-assignments\/[^/?]+$/, async (route) => {
     } catch (e) {
         log('could not change the detail:', e.message.split('\n')[0]);
         return route.continue();
+    }
+});
+
+// 自分の投稿の id（自分の投稿の一覧の応答から集める）。stg には、同じ先生のアカウントで前に
+// 共有した全体公開の投稿もあり、自分の投稿の⋮には「通報」が無いので、0108・0109 では除く。
+const mineIds = new Set();
+page.on('response', async (response) => {
+    if (!/\/shared-assignments\?.*mine=1/.test(response.url())) return;
+    try {
+        const json = await response.json();
+        for (const item of json.items || []) if (item.sharedId) mineIds.add(item.sharedId);
+    } catch {
+        // 一覧が読めなくても撮影は続ける（0108・0109 の選び方が甘くなるだけ）。
     }
 });
 
@@ -192,6 +209,27 @@ const openCatalog = async () => {
     await page.click(tid('classroom-board-shared-catalog'));
     await page.waitForSelector(tid('shared-catalog'), { timeout: 20000 });
     await sleep(2000);
+};
+
+const openMineTab = async () => {
+    if (await page.$(tid('shared-detail-close'))) await page.click(tid('shared-detail-close'));
+    if (!(await page.$(tid('shared-catalog')))) await openCatalog();
+    await page.click(tid('shared-catalog-tab-mine'));
+    await sleep(1500);
+};
+
+// 自分の投稿を⋮ →「取り下げる」で取り下げる。確認のダイアログ（#3214）で［取り下げる］を押す。
+// onDialog / onDone は、ダイアログが出たとき・トーストが出たときに呼ぶ（0110・0111 の撮影）。
+const unlistMine = async ({ onDialog, onDone } = {}) => {
+    await openMineTab();
+    await openMine();
+    await page.click(tid('shared-detail-more-menu'));
+    await page.click(tid('shared-detail-unlist'));
+    await page.waitForSelector(tid('shared-unlist-dialog'), { timeout: 10000 });
+    if (onDialog) await onDialog();
+    await page.click(tid('shared-unlist-confirm'));
+    await page.waitForSelector(tid('shared-status-done'), { timeout: 30000 });
+    if (onDone) await onDone();
 };
 
 const openMine = async () => {
@@ -344,15 +382,37 @@ try {
     await record('0107-detail-recommended-suggestion', 'shared-detail-recommended-note-action');
     markRecommended = false;
 
-    // 0108・0109: 0103 と同じ全体公開の投稿の詳細。
-    const otherId = others[0].replace('shared-catalog-open-', '');
-    supplementFor = otherId;
-    await page.click(tid('shared-detail-close'));
-    await page.waitForSelector(tid('shared-catalog-tab-mine'), { timeout: 20000 });
-    await page.click(tid('shared-catalog-tab-all')).catch(() => {});
-    await page.waitForSelector(tid(others[0]), { timeout: 20000 });
-    await page.click(tid(others[0]));
-    await page.waitForSelector(tid('shared-detail-url'), { timeout: 20000 });
+    // 0108・0109: ほかの先生の全体公開の投稿の詳細（なるべく 0103 と同じ投稿）。自分の投稿の一覧は
+    // 最初のページ（30 件）しか読まず、取り下げた試しの投稿が実行のたびに増えるので、開いた詳細の
+    // isMine でも確かめ、自分の投稿なら次の投稿を開く。
+    let reportableOpened = false;
+    for (const testId of others) {
+        const sharedId = testId.replace('shared-catalog-open-', '');
+        if (mineIds.has(sharedId)) continue;
+        supplementFor = sharedId;
+        await page.click(tid('shared-detail-close'));
+        await page.waitForSelector(tid('shared-catalog-tab-mine'), { timeout: 20000 });
+        await page.click(tid('shared-catalog-tab-all')).catch(() => {});
+        await page.waitForSelector(tid(testId), { timeout: 20000 });
+        const [detail] = await Promise.all([
+            page.waitForResponse(
+                (r) =>
+                    r.request().method() === 'GET' &&
+                    new URL(r.url()).pathname.endsWith(`/shared-assignments/${sharedId}`),
+                { timeout: 20000 },
+            ),
+            page.click(tid(testId)),
+        ]);
+        await page.waitForSelector(tid('shared-detail-url'), { timeout: 20000 });
+        const json = await detail.json().catch(() => ({}));
+        if (!json.isMine) {
+            reportableOpened = true;
+            break;
+        }
+        mineIds.add(sharedId);
+        log('0108: skipped own post', sharedId);
+    }
+    if (!reportableOpened) throw new Error('no public post by another teacher on stg to report');
 
     // 0108: 補足資料のリンクを押したときの確認のダイアログ。
     await page.click(tid('shared-detail-url'));
@@ -370,6 +430,23 @@ try {
     await page.click(tid('shared-report-cancel'));
     await sleep(500);
     supplementFor = null;
+
+    // 0110・0111: 自分の限定公開の投稿を取り下げる（確認のダイアログと、そのあとのトースト）。
+    await unlistMine({
+        onDialog: async () => {
+            await page.mouse.move(WIDTH - 10, 10);
+            await record('0110-unlist-confirm', 'shared-unlist-confirm');
+        },
+        onDone: async () => {
+            // もう取り下げたので、0111 の撮影で止まっても片付けで取り下げ直さない
+            // （取り下げた投稿の⋮には「取り下げる」が無く、片付けが空振りする）。
+            posted = false;
+            // 取り下げると［自分の投稿］の一覧に戻る。
+            await page.waitForSelector(tid('shared-catalog-tab-mine'), { timeout: 20000 });
+            await page.mouse.move(WIDTH - 10, 10);
+            await record('0111-unlist-done', null);
+        },
+    });
     ok = true;
 } catch (e) {
     log('ERROR:', e.message);
@@ -380,17 +457,15 @@ try {
         try {
             // 開いている詳細がほかの人の投稿（0108・0109）のこともあるので、いつも自分の投稿を開き直す。
             // 確認のダイアログは後ろを背景でおおうので、0108・0109 の途中で止まったときは先に閉じる。
-            for (const cancel of ['shared-detail-url-cancel', 'shared-report-cancel', 'shared-form-cancel']) {
+            for (const cancel of [
+                'shared-detail-url-cancel',
+                'shared-report-cancel',
+                'shared-form-cancel',
+                'shared-unlist-cancel',
+            ]) {
                 if (await page.$(tid(cancel))) await page.click(tid(cancel));
             }
-            if (await page.$(tid('shared-detail-close'))) await page.click(tid('shared-detail-close'));
-            if (!(await page.$(tid('shared-catalog')))) await openCatalog();
-            await page.click(tid('shared-catalog-tab-mine'));
-            await sleep(1500);
-            await openMine();
-            await page.click(tid('shared-detail-more-menu'));
-            await page.click(tid('shared-detail-unlist'));
-            await sleep(1500);
+            await unlistMine();
             log('cleanup: unlisted the limited post');
         } catch (e) {
             log('cleanup: could not unlist the limited post:', e.message);

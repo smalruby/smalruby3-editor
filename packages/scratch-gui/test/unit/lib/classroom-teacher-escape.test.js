@@ -20,9 +20,17 @@ afterEach(() => {
     document.body.innerHTML = '';
 });
 
-describe('escapeAction (#3220)', () => {
-    test('Escape hides class management', () => {
-        expect(escapeAction({ key: 'Escape', keyCode: 27 }, makeRoot('<button>x</button>'))).toBe('hide');
+const someOpen = { top: () => ({ order: 1, close: () => {} }) };
+const noneOpen = { top: () => null };
+
+describe('escapeAction (#3484)', () => {
+    test('Escape closes the innermost open part', () => {
+        expect(escapeAction({ key: 'Escape', keyCode: 27 }, makeRoot('<button>x</button>'), someOpen)).toBe('close');
+    });
+
+    test('Escape with nothing open does nothing (class management is not hidden)', () => {
+        expect(escapeAction({ key: 'Escape', keyCode: 27 }, makeRoot('<button>x</button>'), noneOpen)).toBe('none');
+        expect(escapeAction({ key: 'Escape', keyCode: 27 }, null, null)).toBe('none');
     });
 
     test('other keys are ignored', () => {
@@ -36,9 +44,9 @@ describe('escapeAction (#3220)', () => {
 
     test('a dialog waiting for a request cannot be closed', () => {
         const root = makeRoot('<div role="dialog" aria-busy="true"></div>');
-        expect(escapeAction({ key: 'Escape', keyCode: 27 }, root)).toBe('blocked');
+        expect(escapeAction({ key: 'Escape', keyCode: 27 }, root, someOpen)).toBe('blocked');
         root.firstChild.setAttribute('aria-busy', 'false');
-        expect(escapeAction({ key: 'Escape', keyCode: 27 }, root)).toBe('hide');
+        expect(escapeAction({ key: 'Escape', keyCode: 27 }, root, someOpen)).toBe('close');
     });
 });
 

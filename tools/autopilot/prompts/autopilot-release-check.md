@@ -15,6 +15,10 @@ pane に signal トークンを出す。
 対象は環境変数 `AUTOPILOT_ISSUE` の **分解済み EPIC（🧭 トラッカー）**。子の sub-issue が全部済んだ（または残りが
 `🚀 after-release` だけ）ので、daemon が AI Status を **Release Check** にした。このフェーズは
 topic → develop の前の、人間のプレビューでの確認を準備し、確認の結果を受ける（`.claude/rules/topic-branches.md`）。
+**round 1・2 は AI の回**（`release-check.js` の `AI_RELEASE_ROUNDS`。人間の決め・2026-12-13）: このフェーズが観点をまとめ、
+自分でプレビューを確かめ（1.5）、結果を受けて直しの sub-issue を作るまでを、人間を待たずに行う。round 1 は主に機能性、
+round 2 はペルソナの目で、1 回目の観点と 1 回目の直しを確かめ直す。**round 3 から**は観点をまとめて 🙋 で人間に渡し、
+人間がセッションの AI（スキル `release-check`）と一緒に、画面を見ながら確かめる。
 結果は、**確認ページ**（claude.ai の artifact・#2474）と、モニターの「確認の結果を書く」（確認ページが開けないときの予備）と、
 topic → develop の PR に人間が直接書いたレビュー・コメントから受ける。
 
@@ -70,6 +74,10 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 
 ### 0.5 確認ページで送られた答えを読む（`AUTOPILOT_ARTIFACT_URL` が空でないとき）
 
+いちばん新しい観点の round が AI の回（round 1・2。`isAiReleaseRound`）なら、この 0.5 を飛ばす（人間の答えを待たない回。
+人間が先にページで送っていても、モニターの結果と同じく 0. の node が result の段にする）。ただし人間がページで送った答えを読みたいので、
+ページの db に `status: "submitted"` の答えがあるかだけは 2. で読み、あれば 3. と 5. を行ってよい。
+
 人間は確認ページで答えを送ったあと、モニターの行の「答えを AI に渡す」（⋯ の「確認ページの答えを AI に渡す」・トラッカーの 🙋 を外す・
 スキル `release-check` ではセッションの AI が `POST /delegate`）で
 このフェーズを起こす。ページの答えはページの保存先（artifact の db）にあり、**読めるのは Claude の ArtifactData だけ**
@@ -118,6 +126,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 上の node の出力（0.5 のあと）で段を決める:
 
 - `{"mode":"collect","round":N}` → **1. 観点をまとめる**
+- `{"mode":"verify","round":N}` → **1.5 AI が確かめる**（round 1・2 は AI の回。人間を待たずに確かめて結果を書き、続けて 2. を行う）
 - `{"mode":"result","round":N}` → **2. 結果を受ける**（その round のモニターか確認ページの結果。PR のまだ受けていないレビュー・コメントも一緒に受ける）
 - `{"mode":"result","round":N,"prOnly":true}` → **2. 結果を受ける**（PR のレビュー・コメントだけ。`review` は null。
   `round` は、受けたあとに続ける観点の round）
@@ -152,6 +161,10 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      見送った指摘・人間の判断が要るもの
    - 関係する docs の方針（例: 日本語モードなら `docs/dncl/policy.md`）
    - 前の round があれば、その NG から作った sub-issue（本文の `<!-- autopilot-release-ng`）が直したもの
+   - **round が 2 以上なら、前の round の観点を全部引き継ぐ**（OK だったものも含め、もう一度確かめる）。そのうえで、直しの
+     sub-issue ごとに「直ったか」の観点を足す（同じ画面なら、引き継いだ観点に OK の条件を足してよい）。2 回目はセッションの AI が
+     ペルソナの目で全部を確かめ直し、3 回目からは人間が画面を見て判定するので、観点が前の round と抜けなく続くようにする
+     （進め方は `.claude/skills/release-check/SKILL.md` の「回ごとの進め方」）。
 4. **観点のコメント**をトラッカーに書く。形（`release-check.js` の `parseReleaseCheckPoints` / `releasePreviewUrl` が読む）:
 
    ```markdown
@@ -170,9 +183,28 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - OK: <どうなれば OK か>
    - 出どころ: <#sub-issue の DoD / EPIC の決定 / 見送った指摘 など>
 
+   - 問い（先生・操作性・分かる）: <round が 2 以上のときだけ。下の「ペルソナの問い」>
+   - 問い（生徒・安全性）: <…>
+
    ### R2. ...
    ```
 
+   - **round が 2 以上なら、観点ごとにペルソナの問いを 2〜4 つ付ける**（#3418。1 回目は付けない）。先に
+     `docs/personas/README.md`（先生・生徒・3 つの観点）を読み、その観点で効く問いを `release-check.js` の
+     `PERSONA_QUESTIONS` の key から選ぶ（機能性・安全性・操作性の分かる / 慣れる / 見つける × 先生 / 生徒。全部は並べない）。
+     行は手で書かずに `personaQuestionLines` で作り、`- 出どころ:` の下に置く:
+
+     ```bash
+     node -e 'const rc = require("./tools/autopilot/src/release-check");
+     const r = rc.personaQuestionLines(process.argv.slice(1)); if (!r.ok) { console.error(r.error); process.exit(1); }
+     console.log(r.lines.join("\n"));' understand-teacher safety-student
+     # → - 問い（先生・操作性・分かる）: 説明を読まずに、…
+     #   - 問い（生徒・安全性）: 作品の名前や自由な入力欄に、…
+     ```
+
+     書く前に `missingPersonaQuestions(parseReleaseCheckPoints(<本文>), N)` が `[]` になることを確かめる（問いの無い観点を残さない）。
+     確認ページは 2 回目から、観点ごとに問いを並べ、機能性・安全性・操作性の 3 つで判定する（どれかが NG なら NG。
+     2 回目はセッションの AI が、3 回目からは人間が、AI の撮った画面を見て判定する）。
    - 観点は「どこを開いて何をすると、どうなれば OK か」が分かる形にする。数は 5〜15 くらいにまとめる
      （同じ画面の確認は 1 つに）。人間の判断が要るもの（見送った指摘など）は観点の中で選択肢を書く。
    - **冪等**: 同じ round の観点のコメントがあれば、新しく書かずに PATCH する
@@ -197,12 +229,16 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - **Artifact ツール**で `tmp/release-page-$N.html` を publish する:
      - `AUTOPILOT_ARTIFACT_URL` が空でなければ、**必ず `url` にその値を渡して同じ artifact を更新する**（新しい URL を作らない。
        断られたら `action:"read"` で読んでから同じ内容で publish し直す）。`capabilities` は渡さない（前の宣言を引き継ぐ）。
-     - 空なら新しく作る: `capabilities: {"db": {}}`、`icon: "check"`、`description` は「EPIC #N のリリース確認（観点と決定待ち）」。
+     - 空なら新しく作る: `capabilities: {"db": {}, "assets": {}}`（assets は、3 回目からセッションの AI が観点ごとの
+       画面を上げるため。ページは db の `shots/round-N` を読んで観点のカードに並べる）、`icon: "check"`、`description` は「EPIC #N のリリース確認（観点と決定待ち）」。
      - テンプレートは artifact の決まり（タイトル・色のトークン・ダークモード・スマホの幅）を満たしてある。Artifact ツールが
        design / capabilities の skill を読むよう求めたら従ってよいが、**テンプレートの形は変えない**。
      - 初めて作ったときは、ArtifactData の `list`（`collection: "answers"`）を 1 回流して保存先が読めることを確かめる（空でよい）。
    - 観点のコメントの `**確認ページ**:` の行に URL を入れる（初回は publish のあとで PATCH する）。
-6. 結果（🙋 で人間に渡す。AI Status は Release Check のまま）:
+6. 結果（AI Status は Release Check のまま）。
+   - **AI の回（round 1・2）**: 🙋 を付けずに返す（`"hitl":false`）。daemon がすぐ次の release-check を起こし、1.5 で確かめる。
+     `summary` は「リリース確認 round N の観点をまとめた（AI が確かめる）」。
+   - **round 3 から**: 🙋 で人間に渡す（下の形）。`summary` に「人間の確認（round N）」と書く。
 
    ```json
    {"issue":N,"phase":"release-check","signal":"done","hitl":true,"nextAiStatus":"Release Check",
@@ -213,6 +249,49 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - `artifactUrl` は publish の結果に出た URL（更新でも書く）。daemon が覚えて、次の round の `AUTOPILOT_ARTIFACT_URL` と
      モニターの「確認ページを開く」に使う。ページを作れなかったときは `artifactUrl` を省き、トラッカーに理由を 1 行書く
      （人間はモニターの「確認の結果を書く」で送れる）。
+
+## 1.5 AI が確かめる（verify・round 1・2）
+
+観点のコメント（round N）の観点 Rn を、AI がプレビューで全部確かめ、確認ページの答えと同じ形の結果を書く。人間は待たない。
+**round 3 からはこの段に来ない**（`releaseCheckMode` が verify を返さない）。人間の確認を AI が代わりに書かない。
+
+1. **観点が古くないかを見る**: 観点のコメントを書いた（直した）あとに EPIC の子が足されていたら（PR のレビューだけを受けた直しが済んで
+   戻ってきた）、先に **1. 観点をまとめる**で同じ round の観点を書き直し（PATCH）、それを確かめる。
+2. **プレビューを確かめる**: `tools/autopilot/bin/preview-status --pr "$PR" --repo "$REPO"` が `ready:true` になるまで、この run の中で
+   待つ（60 秒ごとに見て、20 分まで。`state` が `building` / `missing` のときだけ待つ）。`conflict` / `failed` / `no-ci` のときと、
+   20 分待ってもできないときは、確かめずに 🙋 で人間に返す
+   （`{"signal":"hitl","hitlKind":"environment","reason":"プレビューが無い（<text>）","nextAiStatus":"Release Check"}`。
+   🙋 を外すと、この段からやり直す。`hitl:false` で返すと、daemon が tick ごとに worker を起こしてしまう）。
+   topic も PR も無い EPIC（子が develop へ直接入った）の round 1 は、ローカルの dev server で確かめてよい
+   （手順は `autopilot-verify.md` の「dev server の起動と停止」。起動したものは必ず止める）。
+3. **確かめる**: 観点ごとに「開く・する・OK」のとおりに画面を動かし、OK の条件に当たる値（文言・状態・数）を DOM から読んで判定する。
+   - 道具は **headless の Playwright だけ**（Playwright MCP・ホストの Chrome は使わない）。1 つの画面なら
+     `tools/autopilot/bin/pw-check`、操作が続くなら `tmp/release-check-verify-$N.js` に Playwright のスクリプトを書いて `node` で流す
+     （`require('playwright')` は monorepo の node_modules から解ける。1 つのブラウザで通し、終わったら閉じる）。
+   - ログインが要るなら `?devlogin=<DEV_BYPASS_TOKEN>`（値は `.env` から読むだけ。手順と守ることは `autopilot-verify.md` の 3-B と同じ。
+     **値を出力・コメント・結果ファイル・スクリプトのコミットに出さない**。スクリプトは env で受ける）。
+   - 生徒の画面が要るなら、別の browser context で参加コードから入る。stg に作ったクラス・課題は、確認用の名前（`RC<N> …`）にする。
+   - 実機・音・ログイン（Microsoft / Google）など、headless で確かめられない観点は **判定しない**（`results` に入れず、
+     下の `comment` に「round 3 で人間に見てほしい: Rn（理由）」と書く）。
+   - **round 2**: 観点ごとのペルソナの問い（`- 問い（…）:` の行）に沿って、機能性・安全性・操作性を `ok` / `ng` / `na` で決め、
+     `aspects` に入れる（どれかが `ng` なら `verdict` は `ng`）。AI のなりきりは実際の先生・生徒の代わりではないので、迷うものは NG にせず
+     `note` に「人間に見てほしい」と書いて round 3 に回す。
+   - 画面を大きく変える直し（見た目・流れを変える）が要りそうなものは NG にせず、`note` に案を書き、`comment` に「round 3 で人間に聞く」と書く
+     （直しの sub-issue は作らない。人間の判断が要るため・`.claude/rules/ui-mockup-first.md`）。
+4. **結果を書く**: 確認ページの答えと同じ形のファイルを作り、AI の結果としてトラッカーに書く:
+
+   ```bash
+   cat > tmp/release-check-ai-answer-$N.json <<'EOF2'
+   {"schema":1,"round":N,"status":"submitted","results":[{"id":"R1","verdict":"ok","note":"<見た値・確かめ方>"}],
+    "decisions":[],"comment":"<判定しなかった観点・round 3 で人間に見てほしいこと>"}
+   EOF2
+   node "$AUTOPILOT_RELEASE_PAGE_ANSWER" --issue "$N" --answer "tmp/release-check-ai-answer-$N.json" --source ai
+   ```
+
+   - `--source ai` は AI の回だけ受ける（round 3 からは断る）。コメントは「AI（autopilot）がプレビューで確かめた」と書かれ、人間の名前は付かない。
+   - 決定待ち（D1 など）には答えない（`decisions` は空）。人間の判断は round 3 で受ける。
+   - `note` に秘密の値・トークン入りの URL・pw-check の出力をそのまま書かない。
+5. 続けて **2. 結果を受ける**（同じ round）を行う。
 
 ## 2. 結果を受ける（result）
 
@@ -256,7 +335,9 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      次の round からは topic のプレビューになる。
    - 直しは**同じ EPIC の sub-issue**にする（フォローアップの EPIC を別に作らない）。
 3. **NG ごとに sub-issue を作る**（`plan.create`。`plan.existing` は作ってあるので作らない）:
-   - 題: `fix(<scope>): <観点の題> を直す`（commitlint の形・小文字始まり）
+   - 題: `fix(<scope>): <観点の題> を直す`（Conventional Commits の形）
+   - 2 回目からの答えでは、`ngAspects`（NG になった観点: 機能性・安全性・操作性）を本文に書き、その観点の問い
+     （観点のコメントの `- 問い（…）:` の行）を添える。直しの worker が、どの目で NG になったかを読めるようにする。
    - 本文の行頭に `autopilot-base: <topic ブランチ>`（2. の `TOPIC`）、1 行目か末尾に `marker`（`<!-- autopilot-release-ng ... -->`）、
      観点の内容・人間のメモ・確かめ方（DoD）を書く。
    - EPIC の sub-issue にする（`bin/bot-gh api repos/$REPO/issues/<epic>/sub_issues -F sub_issue_id=<id>`）、担当は EPIC と同じ、
@@ -280,7 +361,9 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 5. 結果を受けたことをトラッカーに書く（`<!-- autopilot-release-result round=N -->` で始め、作った sub-issue の一覧（決定待ちから作ったものも）か
    「全部 OK」、受けた PR のレビュー・コメントの一覧）。同じ round のものがあれば PATCH する。PATCH するときは、前に
    書いた `autopilot-release-pr-seen` の行を消さずに残し、新しい ref を足す。
-   - **全部 OK のとき**は、1 行目の目印を `releaseResultMarker(round, {allOk: true, pr, head})` で作る
+   - **AI の回（round 1・2）で全部 OK のとき**は、`allOk` を付けない目印（`releaseResultMarker(round)`）にする（人間はまだ確かめていない。
+     付けるとモニターに「GitHub で Approve してマージする」が出る）。
+   - **round 3 から全部 OK のとき**は、1 行目の目印を `releaseResultMarker(round, {allOk: true, pr, head})` で作る
      （`<!-- autopilot-release-result round=N allOk=1 pr=<PR> head=<SHA> -->`）。`head` は topic → develop の PR の
      いまの head の SHA（`bin/bot-gh pr view "$PR" --repo "$REPO" --json headRefOid -q .headRefOid`）。
      モニターの「GitHub で Approve してマージする」は、この SHA と PR の head が同じときだけ PR を開く（確かめた中身と違うものを
@@ -292,7 +375,10 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 6. 結果:
    - **NG・PR のレビューから sub-issue を作った** → 子を待つ（済んだら daemon が次の round のリリース確認に入れる）:
      `{"signal":"done","hitl":false,"nextAiStatus":"EPIC Decomposed","createdSubIssues":[<番号>...], ...}`
-   - **全部 OK**（作るものが無い）→ topic → develop の PR の本文を更新する（入っている sub-issue・確認の結果・プレビュー）。
+   - **AI の回（round 1・2）で全部 OK**（作るものが無い）→ マージの案内をしない。続けて **1. 観点をまとめる**（次の round。
+     `releaseCheckMode` は `collect`・round N+1）を行い、その結果を返す（round 2 なら AI の回なので 🙋 なし、round 3 なら 🙋 で人間に渡す）。
+     round 3 の観点のコメントの冒頭に、AI の回で判定しなかった観点・人間に見てほしいこと（AI の結果の `comment` と `note`）をまとめて書く。
+   - **round 3 から全部 OK**（作るものが無い）→ topic → develop の PR の本文を更新する（入っている sub-issue・確認の結果・プレビュー）。
      ただし本文の 1 行目が `<!-- autopilot-epic-pr ` で始まる PR（daemon が作った PR）の本文は daemon だけが書くので、
      本文は変えず、確認の結果を PR のコメントに書く。
      draft は外さない・マージしない。トラッカーに「develop へのマージは、モニターの『GitHub で Approve してマージする』で確かめてから、

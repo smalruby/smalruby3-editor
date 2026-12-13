@@ -4,6 +4,7 @@ import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import TeacherClassDetail from '../../../src/components/classroom-modal/teacher-class-detail.jsx';
+import TeacherEscapeScope, { pressEscape } from '../../helpers/teacher-escape-scope.jsx';
 
 const classroom = (over = {}) => ({
     classroomId: 'c1',
@@ -41,6 +42,16 @@ const renderDetail = (props) =>
     render(
         <IntlProvider locale="en">
             <TeacherClassDetail {...defaultProps()} {...props} />
+        </IntlProvider>,
+    );
+
+// Inside the teacher's class management, where Escape closes the innermost open part (#3484).
+const renderDetailInTeacher = (props) =>
+    render(
+        <IntlProvider locale="en">
+            <TeacherEscapeScope>
+                <TeacherClassDetail {...defaultProps()} {...props} />
+            </TeacherEscapeScope>
         </IntlProvider>,
     );
 
@@ -572,6 +583,29 @@ describe('TeacherClassDetail — 1 画面に収める (#1303)', () => {
         expect(onDeleteClassroom).toHaveBeenCalledWith('c1');
     });
 
+    test('アーカイブの確認は、伸びるアニメーションをしない外の枠を見せる (#3465)', () => {
+        // The confirm box opens from scaleY(0.5): scrolling to the box itself right
+        // after it appears stops half its height short, so its buttons stay under
+        // the bottom of the frame at 1300x600. Scroll to the footer around it.
+        const calls = [];
+        const original = Element.prototype.scrollIntoView;
+        Element.prototype.scrollIntoView = jest.fn(function (options) {
+            calls.push({ el: this, options });
+        });
+        try {
+            renderDescription();
+            fireEvent.click(byTestId('classroom-detail-more-menu'));
+            fireEvent.click(byTestId('classroom-delete-classroom'));
+            const footer = byTestId('classroom-detail-footer');
+            expect(footer).toBeInTheDocument();
+            expect(footer).toContainElement(byTestId('classroom-delete-confirm'));
+            expect(calls.map((c) => c.el)).toContain(footer);
+            expect(calls.find((c) => c.el === footer).options).toEqual(expect.objectContaining({ block: 'end' }));
+        } finally {
+            Element.prototype.scrollIntoView = original;
+        }
+    });
+
     test('D1: ダウンロード中は「…」の横に進み具合を出す', () => {
         renderDetail({ downloadProgress: { current: 2, total: 5 } });
         expect(byTestId('classroom-download-progress').textContent).toBe('2/5');
@@ -760,11 +794,12 @@ describe('TeacherClassDetail — 1 画面に収める (#1303)', () => {
         );
     });
 
-    test('E2: 開いた詳しい設定は Escape を扱わない（クラス管理ごと隠す・#3220）', () => {
-        renderDescription();
+    test('E2: 開いた詳しい設定は、クラス管理の中では Esc で閉じ、フォーカスを開いたボタンへ戻す（#3484）', () => {
+        renderDetailInTeacher({ assignmentEditor: editor(), detailEntry: { tab: 'description', seq: 1 } });
         openAdvanced();
-        fireEvent.keyDown(document, { key: 'Escape' });
-        expect(byTestId('classroom-assignment-advanced-panel')).toBeInTheDocument();
+        pressEscape(fireEvent);
+        expect(byTestId('classroom-assignment-advanced-panel')).not.toBeInTheDocument();
+        expect(byTestId('classroom-assignment-advanced-toggle')).toHaveFocus();
     });
 
     test('E2: 保存した値と同じなら「保存していません」も色も出さない', () => {
@@ -803,6 +838,15 @@ describe('TeacherClassDetail — 1 画面に収める (#1303)', () => {
         renderDescription({ editorPages: [{ text: '', imageUrl: 'https://example.com/a.png' }] });
         expect(byTestId('classroom-description-preview-empty')).not.toBeInTheDocument();
         expect(byTestId('classroom-description-preview-body')).toBeInTheDocument();
+    });
+
+    test('#3426: プレビューも生徒の画面と同じく、標準課題の資料の行をリンクにして URL の文字を出さない', () => {
+        const href = 'http://localhost/assignments/chat/v1.0.0/message/student/worksheet.pdf';
+        renderDescription({ editorPages: [{ text: `題\n資料:\n・ワークシート ${href}` }] });
+        const link = byTestId('classroom-assignment-text-link');
+        expect(link).toHaveAttribute('href', href);
+        expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+        expect(byTestId('classroom-description-preview-text')).not.toHaveTextContent('http');
     });
 });
 
@@ -1032,12 +1076,18 @@ describe('TeacherClassDetail — ［⛶ 映す］ (#1961)', () => {
         expect(screen.textContent).not.toContain('えおか');
     });
 
-    test('［閉じる］goes back to the assignment; Esc is left to class management (#3220)', () => {
+    test('Esc closes the projector screen only, and the focus goes back to［⛶ 映す］(#3484)', () => {
+        renderDetailInTeacher();
+        act(() => byTestId('classroom-detail-project').focus());
+        fireEvent.click(byTestId('classroom-detail-project'));
+        pressEscape(fireEvent);
+        expect(byTestId('classroom-projection')).toBeNull();
+        expect(byTestId('classroom-detail-project')).toHaveFocus();
+    });
+
+    test('［閉じる］goes back to the assignment', () => {
         renderDetail();
         fireEvent.click(byTestId('classroom-detail-project'));
-        // Esc hides the whole class management (use-escape-to-hide.js), not only the projector screen.
-        fireEvent.keyDown(document, { key: 'Escape' });
-        expect(byTestId('classroom-projection')).not.toBeNull();
         fireEvent.click(byTestId('classroom-projection-close'));
         expect(byTestId('classroom-projection')).toBeNull();
         fireEvent.click(byTestId('classroom-detail-expand-code'));
@@ -1110,5 +1160,38 @@ describe('TeacherClassDetail — ［⛶ 映す］ (#1961)', () => {
             </IntlProvider>,
         );
         expect(byTestId('classroom-projection-seat-1').dataset.seatColor).toBe('joined');
+    });
+});
+
+describe('TeacherClassDetail — a lesson date left undecided (#3470)', () => {
+    test('［Set to today］ decides the lesson date in one click; a date can be picked too', () => {
+        const onUpdateAssignmentMeta = jest.fn();
+        renderDetail({
+            selectedClassroom: classroom({ lessonDateUndecided: true, standardSource: { id: 'x', version: '1' } }),
+            onUpdateAssignmentMeta,
+        });
+        expect(document.querySelector('[data-testid="classroom-detail-lesson-date-undecided"]')).toHaveTextContent(
+            'Lesson dateUndecided',
+        );
+        fireEvent.click(document.querySelector('[data-testid="classroom-detail-lesson-date-today"]'));
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+        expect(onUpdateAssignmentMeta).toHaveBeenCalledWith('c1', {
+            sortDate: new Date(`${today}T00:00:00`).toISOString(),
+            lessonDateUndecided: false,
+        });
+        fireEvent.change(document.querySelector('[data-testid="classroom-detail-lesson-date-input"]'), {
+            target: { value: '2026-12-19' },
+        });
+        expect(onUpdateAssignmentMeta).toHaveBeenLastCalledWith('c1', {
+            sortDate: new Date('2026-12-19T00:00:00').toISOString(),
+            lessonDateUndecided: false,
+        });
+    });
+
+    test('nothing is shown when the lesson date is decided', () => {
+        renderDetail({ onUpdateAssignmentMeta: jest.fn() });
+        expect(document.querySelector('[data-testid="classroom-detail-lesson-date-undecided"]')).toBeNull();
     });
 });

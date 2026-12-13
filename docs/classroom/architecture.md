@@ -188,10 +188,10 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 
 | Method | Path | 説明 |
 |--------|------|------|
-| `POST` | `/classrooms` | 課題作成。任意の `meshGroupLimit`（`6` / `0`・Issue #1255）でメッシュのグループの人数の上限を設定する（`0` = 制限なし。送らなくても `6` を必ず保存する。それ以外の値は 400）。レスポンスに `meshGroupLimit` を含む。任意の `standardSource`（下記「作るもとにした標準課題」・Issue #3035）を保存する（送らない・`null` なら保存しない。形の誤りは 400）。レスポンスに `standardSource`（無ければ `null`）を含む |
-| `GET` | `/classrooms` | 課題一覧（既定は active のみ。`?includeArchived=1` でアーカイブ済みも返す。各要素に `status` と `meshGroupLimit`（未設定は `0` = 制限なし）、`archivedAt`（アーカイブした日時。active は `null`、日時を持たない古いアーカイブ済み課題は `updatedAt`）を含む。任意の `unreturnedCount` = 返却していない提出の数。下の「返却していない提出の数」参照）。各要素に `standardSource`（無ければ `null`）を含む |
-| `GET` | `/classrooms/{id}` | 課題詳細（`archivedAt`（active なので常に `null`）と `meshGroupLimit` を含む。未設定は `0` = 制限なし。`standardSource`（無ければ `null`）も含む） |
-| `PATCH` | `/classrooms/{id}` | 課題更新。`{status: 'active'}` でアーカイブ済み課題の復元も行う。任意の `meshGroupLimit`（`6` / `0`）を受け付ける（送らなければ保存済みの値を変えない。それ以外の値は 400）。レスポンスに `meshGroupLimit` と `archivedAt` を含む。archived にすると `archivedAt` を記録し、active に戻すと消す |
+| `POST` | `/classrooms` | 課題作成。任意の `meshGroupLimit`（`6` / `0`・Issue #1255）でメッシュのグループの人数の上限を設定する（`0` = 制限なし。送らなくても `6` を必ず保存する。それ以外の値は 400）。レスポンスに `meshGroupLimit` を含む。任意の `standardSource`（下記「作るもとにした標準課題」・Issue #3035）を保存する（送らない・`null` なら保存しない。形の誤りは 400）。レスポンスに `standardSource`（無ければ `null`）を含む。任意の `lessonDateUndecided: true`（授業日が未定・下記「課題の `topic` / `sortDate`」・Issue #3481）を保存する（送らない・`false` なら保存しない。boolean でない値は 400）。未定でも `sortDate` は消さない（送らなければ作成時刻）。レスポンスに `lessonDateUndecided`（boolean）を含む |
+| `GET` | `/classrooms` | 課題一覧（既定は active のみ。`?includeArchived=1` でアーカイブ済みも返す。各要素に `status` と `meshGroupLimit`（未設定は `0` = 制限なし）、`archivedAt`（アーカイブした日時。active は `null`、日時を持たない古いアーカイブ済み課題は `updatedAt`）を含む。任意の `unreturnedCount` = 返却していない提出の数。下の「返却していない提出の数」参照）。各要素に `standardSource`（無ければ `null`）と `lessonDateUndecided`（属性の無い課題は `false`）を含む |
+| `GET` | `/classrooms/{id}` | 課題詳細（`archivedAt`（active なので常に `null`）と `meshGroupLimit` を含む。未設定は `0` = 制限なし。`standardSource`（無ければ `null`）と `lessonDateUndecided`（属性の無い課題は `false`）も含む） |
+| `PATCH` | `/classrooms/{id}` | 課題更新。`{status: 'active'}` でアーカイブ済み課題の復元も行う。任意の `meshGroupLimit`（`6` / `0`）を受け付ける（送らなければ保存済みの値を変えない。それ以外の値は 400）。レスポンスに `meshGroupLimit` と `archivedAt` を含む。archived にすると `archivedAt` を記録し、active に戻すと消す。任意の `lessonDateUndecided`（boolean・Issue #3481）: `true` で授業日を未定にし、`sortDate`（授業日）か `false` を送ると未定を外す（両方を送ったときは `true` が勝つ）。boolean でない値は 400。レスポンスに `lessonDateUndecided` を含む |
 | `DELETE` | `/classrooms/{id}` | 課題削除 (アーカイブ)。`archivedAt` を記録する。soft-delete でメンバー・提出メタ・S3 は保持され、PATCH で復元可能。生徒の遮断は status ガード（join / lookup / verify-session / 提出がすべて非 active を拒否） |
 | `GET` | `/classrooms/{id}/co-teachers` | 共同管理者一覧 (`{ownerSub, coTeacherEmails}`) |
 | `POST` | `/classrooms/{id}/co-teachers` | 共同管理者を email で招待 (`{email}`)。冪等・最大10・email 形式検証 |
@@ -212,7 +212,7 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | `POST` | `/classroom-groups/migrate` | v1→v2 冪等 bulk migration（未所属課題のクラス自動作成・割当 + フィールド引き上げ） |
 | `PATCH` | `/classroom-groups/{groupId}/topics` | トピックの add / remove / rename（rename・remove は課題へ一括追従） |
 | `GET` | `/classroom-groups/{groupId}/presence` | ［いまの様子］。クラスのアクティブな課題（直近に触れた 50 件まで）の参加の行から、席番号ごとに `lastActiveAt` が 1 時間以内でいちばん新しい課題 `{seats: [{seatNumber, classroomId, lastActiveAt}]}`。ニックネームは返さない。クラスの所有者と共同管理者だけ（[クラスの課題を選ぶ](#クラスの課題を選ぶ設計epic-2704)） |
-| `POST` | `/classrooms/{id}/duplicate` | 課題（1 授業）の複製。課題コンテンツの S3 オブジェクトもコピー。`groupId` / `className` / `assignmentName` を上書き可。メンバー・提出は複製しない。課題の採点は基準（`rubric`）だけをコピーする（`grades` と `confirmedAt` はコピーしない）。`meshGroupLimit` は元の保存値をそのまま写し（未設定なら未設定のまま）、レスポンスにも含む。`standardSource` も写し、レスポンスに含む（無ければ `null`） |
+| `POST` | `/classrooms/{id}/duplicate` | 課題（1 授業）の複製。課題コンテンツの S3 オブジェクトもコピー。`groupId` / `className` / `assignmentName` を上書き可。メンバー・提出は複製しない。課題の採点は基準（`rubric`）だけをコピーする（`grades` と `confirmedAt` はコピーしない）。`meshGroupLimit` は元の保存値をそのまま写し（未設定なら未設定のまま）、レスポンスにも含む。`standardSource` も写し、レスポンスに含む（無ければ `null`）。`lessonDateUndecided` は写さず（複製した課題は今日の授業日）、レスポンスは `false`（みんなの課題の取り込みも同じ） |
 | `GET` | `/classrooms/{id}/lesson-progress` | レッスンの進み具合（EPIC #1592）。`{lesson, progress: [{memberId, seatNumber, challenges, current, readiness, updatedAt}]}` を席番号順に返す（`lesson` は課題の設定・無ければ `null`。TTL 切れの行と、いま別の生徒が座っている席の前の人の行は除く）。**`challenges` には今の `lesson.challengeIds` に無い ID も含まれる**（サーバーは課題の設定を変える前の記録も残す）ので、できた数・完了の条件・得点は `lesson.challengeIds` で絞って数えること。`current.review: true`（おさらい）と `readiness`（じゅんびチェックの結果・無ければ `null`）は表示のためのもので、できた数・完了の条件・得点には使わない。形は下記「ClassroomLessonProgress テーブル」 |
 | `POST` | `/classrooms/{id}/evaluate` | AI 評価支援。静的解析結果（シグナル + 擬似コード）を Anthropic API にリレーする。`mode` は `grade`（S/A/B/C 案 + 根拠 + needsReview）/ `comment`（生徒向けポジティブコメント下書き）/ `describe`（課題の説明の案）/ `rubric`（S/A/B/C の基準の文）/ `fairness`（評価がずれていそうなところの質問）。入出力は下記「AI 評価支援（evaluate）」。1リクエスト最大10提出（API GW の30秒制限対策、クライアントがチャンク分割）。先生ごとにレート制限（既定 60回/時）と日次上限（全モードをまとめて数える）。成功した応答には `quota`（下記）も付く |
 | `GET` | `/teacher/evaluation-quota` | 自分（先生）の今日の AI 評価の使用量 `{quota: {used, limit, resetsAt}}`。数を読むだけで増やさない（まだ使っていない日は `used: 0`） |
@@ -259,7 +259,7 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | `GET` | `/classrooms/{id}/assignment` | Session Token または 先生 ID Token | 課題コンテンツ取得（ページ + 画像/スターターのダウンロード URL）。`startFromPrevious`（未設定は false）と `peerView`（未設定は `none`）も返す（`assignment: null` のときも）。lookup / join / verify-session は `hasAssignment` フラグを返す。`lesson`（レッスンの設定・無ければ `null`）も返す（ページもスターターも無いレッスンだけの課題でも返す）。課題一覧・課題詳細・複製（duplicate）とみんなの課題の取り込みのレスポンスは `hasLesson` を返す。**先生 ID Token のときだけ** `standardSource`（無ければ `null`）も返す（Session Token の生徒には項目ごと返さない） |
 | `GET` | `/classrooms/{id}/continuable-submissions` | Session Token | 続きに使える提出物（Issue #1201）。`{current, previous, startFromPrevious}` を返す（`startFromPrevious` は課題の設定・Issue #1202。GUI は読まない）。`current` = この課題での自分の席の提出物、`previous` = 同じクラスのこの課題より前に作られた課題（最大3回分遡る）での同じ席番号の提出物。各要素は `{classroomId, assignmentName, projectName, submittedAt, projectUrl}`（`projectUrl` は project.sb3 の Presigned GET URL）か `null`。TTL 切れの提出物・課題、project.sb3 の無い記録は返さない。パスの課題とセッションの課題が違えば 401、課題が非 active なら 404 |
 | `PUT` | `/classrooms/{id}/lesson-progress` | Session Token | レッスンの進み具合を送る（EPIC #1592）。その席・その課題の 1 件をまとめて送る: `{challenges?: {<challengeId>: {completedAt, before?}}, current?: {challengeId, openedAt, review?} \| null, readiness?: {checkedAt, missing: [<challengeId>]} \| null}`。サーバーはマージする — 課題の対象外のチャレンジは捨てる・保存済みの「できた」は消さず、時刻も `before` も変えない（あとから来た記録で上書きしない）・`current` は送ったときだけ変える（`null` で外す。対象外のチャレンジは無視。ただし `review: true`（課題の外のチャレンジをおさらいしている）なら対象外でも `review: true` を付けて保つ。対象のチャレンジには `review` を付けない。対象外のチャレンジの「できた」は `review` でも捨てる）・`readiness`（コースのじゅんびチェックの結果。`missing` はまだできていない基本のチャレンジの ID・20 件まで・重複不可）は送ったときだけ変える（`null` で外す。課題の対象かどうかは見ない）・未来の日時は今に丸める。どちらも任意で、送らない古い画面は今までどおり。変わらない送信は書き込まない（はじめてでも中身が空なら行を作らない。`{}` を送ると今の記録を返し、まだ無ければ空の記録 `{challenges: {}, current: null, readiness: null, updatedAt: null}` を返す）。席に別の生徒が座ったあと（kick・退出のあと別の人が参加）は、前の人の行に重ねずに作り直す。レスポンスはマージ後の 1 件（`GET` の `progress` の要素と同じ形）。ID の形の違い・日時でない値・101 件以上は 400。席ごとに 1 分 20 回まで（超えると 400）。レッスンの無い課題は 400、非 active・TTL 切れは 404、パスの課題とセッションの課題が違えば 401。同じ席の同時送信は `version` で楽観ロックし、読み直して最大 3 回試す（だめなら 409） |
-| `GET` | `/classrooms/{id}/class-assignments` | Session Token | 同じクラスのアクティブな課題の一覧 `{groupId, className, topics, todayAssignmentId, assignments: [{classroomId, name, topic, sortDate, status}]}`。`status` は `todo` / `inProgress` / `submitted` / `returned`。並びはトピック順・授業日の古い順。参加コード・メンバー・提出の中身は返さない。クラスに属さない課題は `{groupId: null, assignments: []}`、非 active は 404（[クラスの課題を選ぶ](#クラスの課題を選ぶ設計epic-2704)） |
+| `GET` | `/classrooms/{id}/class-assignments` | Session Token | 同じクラスのアクティブな課題の一覧 `{groupId, className, topics, todayAssignmentId, assignments: [{classroomId, name, topic, sortDate, lessonDateUndecided, status}]}`。`status` は `todo` / `inProgress` / `submitted` / `returned`。並びはトピック順・授業日の古い順で、授業日が未定（`lessonDateUndecided: true`）の課題はトピックの中のいちばん下、未定どうしは `sortDate`（作った時刻）の順。参加コード・メンバー・提出の中身は返さない。クラスに属さない課題は `{groupId: null, assignments: []}`、非 active は 404（[クラスの課題を選ぶ](#クラスの課題を選ぶ設計epic-2704)） |
 | `POST` | `/classrooms/{id}/switch` | Session Token | `{toClassroomId}`。同じクラスのアクティブな課題へ同じ席番号・ニックネームで移り、`join` と同じ形の応答（新しい `sessionToken`）を返す。ほかの生徒が座っていれば 409 `{reason: 'seat-taken', seatNumber}`。別のクラス・非 active・無い課題は 404。移る前の行・提出は変えない（[クラスの課題を選ぶ](#クラスの課題を選ぶ設計epic-2704)） |
 | `POST` | `/classrooms/{id}/switch/kick-request` | Session Token | `{toClassroomId, reason?}`。移る先の同じ席番号を空けてもらう依頼（`lookup/kick-request` と同じ記録）。`{requestId, classroomId, seatNumber}`（[クラスの課題を選ぶ](#クラスの課題を選ぶ設計epic-2704)） |
 | `GET` | `/classrooms/{id}/switch/kick-request/{requestId}?toClassroomId=` | Session Token | 上の依頼の見張り `{seatFree, requestActive}`（[クラスの課題を選ぶ](#クラスの課題を選ぶ設計epic-2704)） |
@@ -336,6 +336,17 @@ Google の同意画面はスコープごとにチェックボックスを出す�
 経っているため、ブラウザがポップアップを開かないことがある）。ただし OAuth の state 不一致
 （CSRF の疑い）はこの扱いに含めず、そのままエラーにする。
 
+最初の同意（1 回目のログイン）で Google のログインが失敗したときは、エラーの `googleAuthError` に
+Google のエラーのコードが入る。クラス管理の画面（`classroom-error-utils.js` の `translateError`）は、
+これを `src/lib/google-auth-error.js` で見分け、Google ドライブと同じ知らせの文（`gui.googleAuthError.*`）を出す。
+
+| コード | 画面 |
+|---|---|
+| `popup_closed`（ポップアップを閉じた）・`access_denied`（許可しなかった） | 何も出さない（先生が自分で選んだため） |
+| `admin_policy_enforced` | 学校（組織）の管理者に許可を頼むよう伝える |
+| `popup_failed_to_open` | ポップアップを許可してやり直すよう伝える |
+| そのほか（`invalid_request` など） | Google アカウントの「サードパーティ製のアプリとサービス」でスモウルビーのアクセスを外してやり直すよう伝える |
+
 ## データモデル
 
 ### Classrooms テーブル
@@ -355,6 +366,7 @@ erDiagram
         string peerView "他者参照 (#1239, 任意): none / always / afterSubmit。未設定は none。duplicate で引き継ぐ"
         map lesson "レッスンの設定 (EPIC #1592, 任意): 下記「レッスンの設定」。無ければいままでの課題。assignment の外に置く。duplicate・みんなの課題の共有/取り込みで引き継ぐ"
         map standardSource "作るもとにした標準課題 (#3035, 任意): {id, version}。下記「作るもとにした標準課題」。duplicate・みんなの課題の共有/取り込みで引き継ぐ"
+        boolean lessonDateUndecided "授業日が未定 (#3481, 任意): true のときだけ保存する。sortDate は並べる鍵として作成時刻を持つ。PATCH で sortDate を送ると消える（lessonDateUndecided: true を一緒に送ったときは残る）。duplicate・取り込みで写さない"
         number meshGroupLimit "出席番号で作るメッシュのグループの人数の上限 (#1255, 任意): 6 / 0 (= 制限なし)。未設定 (#1255 より前の課題) は制限なしとして 0 を返す。新しく作る課題 (作成・Google Classroom 取り込み・みんなの課題の取り込み) は常に 6 を保存。duplicate は元の保存値をそのまま写す"
         string recommendedForSharingAt "共有推奨 (#1106, 任意)。書き込みは admin API のみ。先生側 API には boolean recommendedForSharing を投影"
         string recommendedForSharingBy "推奨した admin の email (内部用・先生側 API では返さない)"
@@ -677,7 +689,7 @@ erDiagram
 - **クラス単位の列挙は必ず `groupId` 起点**（トピック追従・人数の波及・前回コメント再掲・同名課題のオートナンバリング）。クラスのオーナーの `teacherSub` で引くと、共同管理者が作った課題を取りこぼす。例外は **クラスに属さない（v1 の）課題**を扱う `POST /classroom-groups/migrate` で、そこは引く手がかりが呼び出し元の `teacherSub` しか無い
 - **トピック**（`PATCH /classroom-groups/{groupId}/topics`、body `{action: add|remove|rename, name, to?}`）: クラスの `topics` 配列を管理。**rename / remove はクラス内の課題の `topic` へ一括追従**（rename は付け替え、remove は解除）。追従は `groupId` で課題を引くので、共同管理者が作った課題（`teacherSub` がクラスのオーナーと異なる）も取り残さない。課題の作成・更新で新しいトピック名を使うとクラスの一覧へ自動追加される
 - **AI 評価の日次上限**: 先生ごとに `EVAL_DAILY_LIMIT`（既定 200 呼び出し/日。35 人のクラスの全員の採点 1 回 ≈ 4 呼び出しなので、クラスが 4〜6 つの先生が採点・コメント・基準づくりを何度かやり直しても足りる）を DynamoDB のアトミックカウンタ（`Classrooms` テーブルの予約キー `eval-quota#<teacherSub>#<日付>`、TTL 2 日）で永続的に強制。インスタンス内メモリの時間窓（`EVAL_RATE_LIMIT_*`）は高速な一次ゲートとして併用
-- **課題の `topic` / `sortDate`**: `topic` はクラスのトピックへの文字列参照。`sortDate` は並び順キー（既定=作成日・意味なし・生徒非表示・自由変更可）で、課題管理画面はトピックごと・sortDate 降順に表示する
+- **課題の `topic` / `sortDate`**: `topic` はクラスのトピックへの文字列参照。`sortDate` は並び順キー（既定=作成日・意味なし・生徒非表示・自由変更可）で、課題管理画面はトピックごと・sortDate 降順に表示する。`sortDate` は「並べる鍵」と「授業日」を兼ねるので、授業日を未定にするときは `sortDate` を消さずに任意の `lessonDateUndecided: true` を付ける（#3481。標準課題から作った課題の授業日を未定にするため・#3470）。属性の無い課題は授業日が決まっているものとして扱う
 
 ### AI 評価支援（evaluate）
 
@@ -753,12 +765,16 @@ smalruby-classroom-submissions-{stage}/
 | 項目 | 有効期間 (prod) | 有効期間 (stg) |
 |------|----------------|---------------|
 | 課題（`Classrooms`） | 365日（作った日から。年度のあいだ持つ） | 1日 |
-| メンバー | 課題と同じ | 課題と同じ |
-| 提出 | 課題と同じ | 課題と同じ |
+| メンバー | 課題の期限まで（書くたびに「いまから 365 日」と課題の ttl の早いほう） | 同左 |
+| 提出 | 課題の期限まで（同上） | 同左 |
 | レッスンの進み具合 | 課題の ttl を写す | 同左 |
-| S3 ファイル | `ARCHIVE_RETENTION_DAYS`（455日。ライフサイクルルール） | 同（stg は 30日） |
+| 削除スナップショット（`ddb-archive/`） | 行が消えてから `AFTER_EXPIRY_RETENTION_DAYS`（90日） | 同左 |
+| 作品・課題のファイル | 行が消えてから `AFTER_EXPIRY_RETENTION_DAYS`（90日。archiver が印のタグを付ける） | 同左 |
+| S3 のすべてのファイルの上限 | 置いた日から `ARCHIVE_RETENTION_DAYS`（455日） | 同（stg は 30日） |
 
-ユーザーがアクセスできるのは **メタデータ（DynamoDB）が生きている TTL 期間内のみ**（presigned URL はメタデータからのみ発行される）。TTL 後〜`ARCHIVE_RETENTION_DAYS` の間は運用者のみが復元に使える（下記）。
+ユーザーがアクセスできるのは **メタデータ（DynamoDB）が生きている TTL 期間内のみ**（presigned URL はメタデータからのみ発行される）。TTL 後の約 90 日は運用者のみが復元に使える（下記）。
+
+席と提出の行は、課題の行より長く残さない。新しく書く ttl（参加・席の移動・verify-session での延長・提出）は、課題の ttl を上限にする。課題の行が消えたあとに、提出（先生のコメントを含む）や席の行だけが残らないようにするため。上限を入れる前に書いた行はそのまま残る（最後の提出・参加から 365 日。いずれ verify-session などで書きなおされれば、課題の期限にそろう）。
 
 ## 削除スナップショットと長期保持（期限切れ復元の最後の砦）
 
@@ -773,8 +789,16 @@ smalruby-classroom-submissions-{stage}/
   - `ddb-archive/lesson-progress/{classroomId}/{memberId}.json`
   - `eval-quota#` プレフィックスのカウンタ行と、Memberships の `kicked#` 区画（kick marker）はスキップ
   - 課題の採点（`grading#<classroomId>`）は `ddb-archive/classrooms/grading#<classroomId>.json` に退避される
-- イベントソースは REMOVE のみのフィルタ + `bisectBatchOnError` + 有限リトライ（不正レコード 1 件で shard が詰まらない設計。S3 書き込み失敗のみ throw して再試行）
-- S3 lifecycle は `ARCHIVE_RETENTION_DAYS`（既定 455 日、`CLASSROOM_TTL_DAYS` 以上必須 — スタックがガード）
+- イベントソースは REMOVE のみのフィルタ（`Classrooms` だけは INSERT も。下記）+ `bisectBatchOnError` + 有限リトライ（不正レコード 1 件で shard が詰まらない設計。S3 の書き込み・置き直しの失敗のみ throw して再試行）
+- **作品のファイルの印**: S3 のライフサイクルは置いた日から数えるので、そのままでは遅く出した作品ほど長く残る。そこで archiver は、行が消えたときにファイルを自分自身へコピーして置き直し（時計が戻る）、タグ `classroom-retention=expired` とメタデータ `expired-at` を付ける。タグで絞ったライフサイクルの規則が、`AFTER_EXPIRY_RETENTION_DAYS`（既定 90 日）後に消す
+  - 提出の行の REMOVE → `{classroomId}/{submissionId}/` の下
+  - 課題の行（`joinCode` を持つ行）の REMOVE → `{classroomId}/assignment/` の下（スターターと画像）
+  - 印がもう付いているファイルは置き直さない（再試行で期限を延ばさない）。差し替えで先に消えたファイルは飛ばす
+  - **復元**（`bin/restore-classroom`・admin の期限切れ復元）が課題の行を書きもどすと、`Classrooms` の INSERT を受けて `{classroomId}/` の下の印を外す（置き直して、455 日の上限の規則だけが残る）。新しく作った課題にはファイルが無いので、何も起きない
+- S3 lifecycle（`smalruby-classroom-submissions`）の規則は 3 つ。どれか早いものが効く
+  - すべてのファイル: 置いた日から `ARCHIVE_RETENTION_DAYS`（既定 455 日、`CLASSROOM_TTL_DAYS` 以上必須 — スタックがガード）。上限
+  - `ddb-archive/`: 置いた日（= 行が消えた日）から `AFTER_EXPIRY_RETENTION_DAYS`（既定 90 日）
+  - タグ `classroom-retention=expired`: 印を付けた日（= 行が消えた日）から `AFTER_EXPIRY_RETENTION_DAYS`
 - 復元手順は `docs/classroom/operations.md`（運用者向け）
 
 ## CORS

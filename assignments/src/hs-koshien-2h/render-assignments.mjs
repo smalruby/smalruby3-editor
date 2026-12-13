@@ -1,11 +1,11 @@
 /**
  * worksheet.html から「スモウルビー標準課題」用の時間ごとの PDF を作る。
  *
- *   out/assignments/<課題 id>/worksheet.pdf          … 生徒用（その時間のページだけ）
- *   out/assignments/<課題 id>/worksheet-teacher.pdf  … 先生用（答え・指導メモ入り）
+ *   out/assignments/koshien/<時間>/student/worksheet.pdf  … 生徒用（その時間のページだけ）
+ *   out/assignments/koshien/<時間>/teacher/worksheet.pdf  … 先生用（答え・指導メモ入り）
  *
- * 出力先の out/ は git に入れない。できた PDF は publish-assignments.py で
- * `assignments/<id>/` と `assignments/<id>/<version>/` へ置く。
+ * out/assignments/ の下は、公開の置き場（assignments/<単元>/）と同じ形にする。出力先の out/ は git に入れない。
+ * できた PDF は publish-assignments.py で `assignments/<単元>/v<版>/` と `assignments/<単元>/`（最新）へ置く。
  *
  * 画像を足したときのために、紙面の画像が大きければ
  * 印刷に要る解像度（紙面での大きさ × SCALE）まで縮めてから PDF にする。原本の HTML と画像は変えない。
@@ -20,12 +20,13 @@ import { fileURLToPath } from 'url';
 import { assertPublic } from '../check-public.mjs';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
-const OUT = `${DIR}/out/assignments`;
+const UNIT = 'koshien';
+const OUT = `${DIR}/out/assignments/${UNIT}`;
 
 // 時間 → ワークシートのページ（0〜3 の通し番号）。1 時間目 = チートシート・座標の方眼、2 時間目 = 作戦シート・練習マップ集
 const HOURS = [
-    { id: 'hs-pg-koshien-ni-chousen-01-search-goal', pages: [0, 1] },
-    { id: 'hs-pg-koshien-ni-chousen-02-strategy', pages: [2, 3] },
+    { name: 'search-goal', pages: [0, 1] },
+    { name: 'strategy', pages: [2, 3] },
 ];
 const SHEETS = 4;
 
@@ -86,7 +87,8 @@ try {
         const n = await p.locator('.sheet').count();
         if (n !== SHEETS) throw new Error(`expected ${SHEETS} sheets, got ${n}`);
         for (const h of HOURS) {
-            fs.mkdirSync(`${OUT}/${h.id}`, { recursive: true });
+            const dir = `${OUT}/${h.name}/${teacher ? 'teacher' : 'student'}`;
+            fs.mkdirSync(dir, { recursive: true });
             await p.evaluate((pages) => {
                 document.querySelectorAll('.sheet').forEach((s, i) => {
                     s.style.display = pages.includes(i) ? '' : 'none';
@@ -94,7 +96,7 @@ try {
                     s.style.pageBreakAfter = i === pages[pages.length - 1] ? 'auto' : '';
                 });
             }, h.pages);
-            const file = `${OUT}/${h.id}/${teacher ? 'worksheet-teacher' : 'worksheet'}.pdf`;
+            const file = `${dir}/worksheet.pdf`;
             await p.pdf({ path: file, format: 'A4', printBackground: true });
             console.log(`${file}  ${(fs.statSync(file).size / 1024).toFixed(0)} KB`);
         }
