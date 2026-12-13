@@ -39,7 +39,9 @@ describe('school pages (school/src/build.mjs)', () => {
             expect(html).toContain('<header class="head">');
             expect(html).toContain('background:#855CD6');
             // パンくずは「学校で導入する › メッシュ」
-            expect(html).toMatch(/<a href="\.\.\/">学校で導入する<\/a> › <b>メッシュ<\/b>/);
+            expect(html).toMatch(
+                /<a data-ga="to_setup" data-ga-from="crumb" href="\.\.\/">学校で導入する<\/a> › <b>メッシュ<\/b>/,
+            );
             expect(html).toContain('<link rel="canonical" href="https://smalruby.app/school/mesh/">');
             expect(html).toContain('<meta name="viewport" content="width=device-width, initial-scale=1.0">');
         });
@@ -197,6 +199,103 @@ describe('school pages (school/src/build.mjs)', () => {
         test('the mailto URL holds the subject and the body', () => {
             const url = callBuild(`b.mailtoUrl('件名', 'a b\\nc')`);
             expect(url).toBe('mailto:?subject=%E4%BB%B6%E5%90%8D&body=a%20b%0Ac');
+        });
+    });
+
+    describe('the GA events (gaEvent, category school_setup)', () => {
+        const KEYS = ['event', 'action', 'school_page', 'depth', 'feature', 'checked', 'features', 'from', 'result'];
+
+        test('always has every item of the category, unused items are left out of the values', () => {
+            const ev = callBuild(`b.gaEvent('open', {school_page: 'mesh'})`);
+            // JSON に undefined は残らないので、値のある項目だけが返る
+            expect(ev).toEqual({ event: 'school_setup', action: 'open', school_page: 'mesh' });
+            const keys = callBuild(`Object.keys(b.gaEvent('open', {school_page: 'mesh'}))`);
+            expect(keys).toEqual(KEYS);
+        });
+
+        test('sends the picked feature and whether it is checked', () => {
+            expect(
+                callBuild(`b.gaEvent('feature', {school_page: 'setup', feature: 'drive', checked: false})`),
+            ).toEqual({
+                event: 'school_setup',
+                action: 'feature',
+                school_page: 'setup',
+                feature: 'drive',
+                checked: false,
+            });
+        });
+
+        test('sends the picked features of the mail in a fixed order, without the editor', () => {
+            const ev = callBuild(
+                `b.gaEvent('copy', {school_page: 'setup', features: ['classroom', 'base', 'mesh'], result: 'ok'})`,
+            );
+            expect(ev.features).toBe('mesh-classroom');
+            expect(ev.result).toBe('ok');
+            expect(callBuild(`b.gaEvent('mailto', {school_page: 'setup', features: ['base']})`).features).toBe(
+                'base',
+            );
+        });
+
+        test('sends the scroll depth and where the link to the setup page was', () => {
+            expect(callBuild(`b.gaEvent('scroll', {school_page: 'setup', depth: 50})`).depth).toBe(50);
+            expect(callBuild(`b.gaEvent('to_setup', {school_page: 'mesh', from: 'entry'})`).from).toBe('entry');
+        });
+
+        test('passes only the decided values (nothing that could tell the school)', () => {
+            expect(callBuild(`b.gaEvent('copy', {features: ['mesh', 'my school']})`).features).toBe('mesh');
+            const ev = callBuild(
+                `b.gaEvent('scroll', {school_page: 'x', depth: 33, feature: 'x', checked: 'yes', from: 'x', result: 'x', mail: 'a'})`,
+            );
+            expect(ev).toEqual({ event: 'school_setup', action: 'scroll' });
+            expect(callBuild(`b.gaEvent('unknown', {})`)).toBeNull();
+        });
+
+        test('the pages send the events', () => {
+            const setup = readPage('index.html');
+            const mesh = readPage('mesh', 'index.html');
+            [setup, mesh].forEach((html) => {
+                expect(html).toContain('window.dataLayer.push(');
+                expect(html).toContain("track('open')");
+            });
+            expect(setup).toContain('"school_page":"setup"');
+            expect(mesh).toContain('"school_page":"mesh"');
+            // 問い合わせのリンク・メッシュのページから導入のページへのリンク
+            expect(setup).toMatch(/<a data-ga="ask" [^>]*href="https:\/\/docs\.google\.com\/forms\//);
+            expect(mesh).toContain('<a class="btn primary" data-ga="to_setup" data-ga-from="entry" href="../">');
+            expect(mesh).toContain('<a data-ga="to_setup" data-ga-from="network" href="../">');
+            expect(mesh).toContain('<a data-ga="to_setup" data-ga-from="crumb" href="../">');
+        });
+    });
+
+    describe('putting GTM in at the build (school/src/gtm.cjs)', () => {
+        // eslint-disable-next-line global-require
+        const { injectGtm, PLACEHOLDER } = require('../../../../school/src/gtm.cjs');
+
+        test('the pages hold the place of GTM at the top of the head', () => {
+            [readPage('index.html'), readPage('mesh', 'index.html')].forEach((html) =>
+                expect(html).toContain(`<head>\n${PLACEHOLDER}\n`),
+            );
+        });
+
+        test('puts the GTM snippet of the build in', () => {
+            const out = injectGtm(`<head>${PLACEHOLDER}</head>`, { GTM_ID: 'GTM-ABC123' });
+            expect(out).toContain("'dataLayer','GTM-ABC123'");
+            expect(out).toContain('https://www.googletagmanager.com/gtm.js?id=');
+            expect(out).not.toContain(PLACEHOLDER);
+        });
+
+        test('adds the env and auth of the build', () => {
+            const out = injectGtm(PLACEHOLDER, {
+                GTM_ID: 'GTM-ABC123',
+                GTM_ENV_AUTH: '&gtm_auth=x1&gtm_preview=env-2',
+            });
+            expect(out).toContain("+'&gtm_auth=x1&gtm_preview=env-2'");
+        });
+
+        test('leaves nothing when the build has no GTM or a strange value', () => {
+            expect(injectGtm(`[${PLACEHOLDER}]`, {})).toBe('[]');
+            expect(injectGtm(`[${PLACEHOLDER}]`, { GTM_ID: "GTM-1');alert(1)//" })).toBe('[]');
+            expect(injectGtm(`[${PLACEHOLDER}]`, { GTM_ID: 'GTM-1', GTM_ENV_AUTH: "'</script>" })).toBe('[]');
         });
     });
 

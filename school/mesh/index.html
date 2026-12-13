@@ -2,6 +2,7 @@
 <!-- Built by school/src/build.mjs. Do not edit by hand. -->
 <html lang="ja">
 <head>
+<!--__SMALRUBY_GTM__-->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>メッシュ | スモウルビー</title>
@@ -96,11 +97,11 @@ button.btn{font-family:inherit;cursor:pointer}
 </style>
 </head>
 <body>
-<header class="head"><a class="back" href="../../">← スモウルビーに戻る</a><span class="sep" aria-hidden="true"></span><nav class="crumb" aria-label="パンくずリスト"><a href="../">学校で導入する</a> › <b>メッシュ</b></nav></header>
+<header class="head"><a class="back" href="../../">← スモウルビーに戻る</a><span class="sep" aria-hidden="true"></span><nav class="crumb" aria-label="パンくずリスト"><a data-ga="to_setup" data-ga-from="crumb" href="../">学校で導入する</a> › <b>メッシュ</b></nav></header>
 <main>
 <div class="title"><h1>メッシュ</h1></div>
 <p class="lead">インターネットを通じて、いくつものスモウルビーのあいだで、変数の値やメッセージをやりとりできます。同じ教室の友だちとも、離れた場所の友だちとも、つながるプログラムを作れます。エディターの左下の「拡張機能を選ぶ」から「メッシュ」を入れて使います。</p>
-<div class="entry"><span><b>学校で使うときの設定</b><br><span class="lbl">通信の許可・Google の管理コンソールなど、管理者に伝える内容をまとめています。</span></span><a class="btn primary" href="../">詳しくはこちら</a></div>
+<div class="entry"><span><b>学校で使うときの設定</b><br><span class="lbl">通信の許可・Google の管理コンソールなど、管理者に伝える内容をまとめています。</span></span><a class="btn primary" data-ga="to_setup" data-ga-from="entry" href="../">詳しくはこちら</a></div>
 <nav class="toc" aria-label="このページの節"><a href="#m-sensor">センサーの値</a><a href="#m-msg">メッセージを送る</a><a href="#m-sec">1 秒ごとの更新</a><a href="#m-domain">ドメインの設定</a><a href="#m-lesson">授業で使う</a><a href="#m-net">通信の要件</a><a href="#m-tech">技術</a></nav>
 
 <section>
@@ -148,7 +149,7 @@ button.btn{font-family:inherit;cursor:pointer}
 <tr><td><code>graphql.api.smalruby.app</code></td><td class="nowrap">HTTPS・WebSocket（wss）</td><td class="nowrap">443</td><td>メッシュの通信</td></tr>
 <tr><td><code>api.smalruby.app</code></td><td class="nowrap">HTTPS</td><td class="nowrap">443</td><td>学校のネットワークから、つながる範囲（ドメイン）を決める</td></tr>
 </table></div>
-<p class="lbl">エディターそのもの（<code>smalruby.app</code>）など、メッシュのほかに要る設定は「<a href="../">学校で導入する</a>」にまとめています。</p>
+<p class="lbl">エディターそのもの（<code>smalruby.app</code>）など、メッシュのほかに要る設定は「<a data-ga="to_setup" data-ga-from="network" href="../">学校で導入する</a>」にまとめています。</p>
 </section>
 
 <section>
@@ -157,5 +158,65 @@ button.btn{font-family:inherit;cursor:pointer}
 </section>
 </main>
 <footer>このページの内容は、スモウルビーのいまの作りに合わせて更新します。</footer>
+<script>
+(function () {
+var GA_DATA = {"category":"school_setup","actions":["open","scroll","feature","copy","mailto","ask","to_setup"],"pages":["setup","mesh"],"depths":[25,50,75,100],"features":["base","mesh","drive","classroom","rubytee","device","camera","other"],"froms":["entry","network","crumb"],"results":["ok","error"]};
+var gaEvent = (action, fields, data = GA_DATA) => {
+    if (data.actions.indexOf(action) === -1) return null;
+    const f = fields || {};
+    const pick = (list, value) => (list.indexOf(value) !== -1 ? value : undefined);
+    // The picked features in the order of the page, without the editor (it is always picked)
+    const picked = Array.isArray(f.features)
+        ? data.features.filter((id) => id !== 'base' && f.features.indexOf(id) !== -1)
+        : null;
+    return {
+        event: data.category,
+        action,
+        school_page: pick(data.pages, f.school_page),
+        depth: pick(data.depths, f.depth),
+        feature: pick(data.features, f.feature),
+        checked: typeof f.checked === 'boolean' ? f.checked : undefined,
+        features: picked ? picked.join('-') || 'base' : undefined,
+        from: pick(data.froms, f.from),
+        result: pick(data.results, f.result),
+    };
+};
+var FIXED = {"school_page":"mesh"};
+var track = function (action, fields) {
+    try {
+        var f = Object.assign({}, fields || {}, FIXED);
+        var ev = gaEvent(action, f, GA_DATA);
+        if (!ev) return;
+        window.dataLayer = window.dataLayer || [];
+        window.dataLayer.push(ev);
+    } catch (e) {
+        // A failure of the measurement must not stop the page
+    }
+};
+window.smalrubySchoolTrack = track;
+track('open');
+var sent = {};
+var depth = function () {
+    var doc = document.documentElement;
+    var seen = ((window.scrollY + window.innerHeight) / Math.max(doc.scrollHeight, 1)) * 100;
+    GA_DATA.depths.forEach(function (d) {
+        if (sent[d] || seen < d - 1) return;
+        sent[d] = true;
+        track('scroll', { depth: d });
+    });
+};
+var waiting = false;
+window.addEventListener('scroll', function () {
+    if (waiting) return;
+    waiting = true;
+    window.requestAnimationFrame(function () { waiting = false; depth(); });
+}, { passive: true });
+window.addEventListener('load', depth);
+document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest && e.target.closest('[data-ga]');
+    if (a) track(a.dataset.ga, { from: a.dataset.gaFrom });
+});
+})();
+</script>
 </body>
 </html>
