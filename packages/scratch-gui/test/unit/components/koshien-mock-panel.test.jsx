@@ -196,6 +196,36 @@ describe('KoshienMockPanel', () => {
         expect(scrollWrites).toBeGreaterThan(0);
     });
 
+    test('shows the player as stopped by an error after the AI was halted', () => {
+        const { getByTestId, rerender } = renderPanel({ snapshot: fakeSnapshot() });
+        expect(getByTestId('koshien-mock-panel-me')).toHaveTextContent('playing');
+
+        const halted = fakeSnapshot();
+        halted.halted = true;
+        rerender(
+            <IntlProvider locale="en">
+                <KoshienMockPanel
+                    onClose={jest.fn()}
+                    onGreenFlag={jest.fn()}
+                    onStopAll={jest.fn()}
+                    snapshot={halted}
+                />
+            </IntlProvider>,
+        );
+        expect(getByTestId('koshien-mock-panel-me')).toHaveTextContent('stopped by an error');
+        expect(getByTestId('koshien-mock-panel-me')).not.toHaveTextContent('playing');
+        // Only the user's AI was stopped; the rival keeps its own status.
+        expect(getByTestId('koshien-mock-panel-rival')).toHaveTextContent('playing');
+    });
+
+    test('a halted AI that already reached the goal keeps its status', () => {
+        const snapshot = fakeSnapshot();
+        snapshot.halted = true;
+        snapshot.game.pawns[0].status = 'completed';
+        const { getByTestId } = renderPanel({ snapshot });
+        expect(getByTestId('koshien-mock-panel-me')).toHaveTextContent('GOAL!');
+    });
+
     test('the all / my-AI view switch renders and toggles without crashing', () => {
         const { getByTestId } = renderPanel({ snapshot: fakeSnapshot() });
         expect(getByTestId('koshien-mock-panel-view-all')).toHaveAttribute('aria-pressed', 'true');
