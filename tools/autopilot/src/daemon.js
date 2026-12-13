@@ -1615,6 +1615,9 @@ async function dispatchInScope(item, cfg, state, log) {
             AUTOPILOT_PROJECT: String(cfg.project),
             AUTOPILOT_REPO: cfg.repo,
             AUTOPILOT_BASE_BRANCH: baseBranch,
+            // PR ブランチのフェーズの対象 PR（#3491）。worker が本文の検索で引くと、🧱 infra の PR
+            // （本文は `Refs #N`）を見つけられず、`#N` に触れた別の PR を取り違える
+            AUTOPILOT_PR: pr ? String(pr) : '',
             // address-review はゲート（Review / DoD か Blocked か）で扱う範囲が違う
             AUTOPILOT_STATUS: item.status || '',
             // EPIC の流れ（#2385）: address-review は In Progress + Addressing Comments なら Must の自動の直し
@@ -3836,16 +3839,19 @@ function startHttp(cfg, state, log, hooks = {}) {
             const it = state.board && Array.isArray(state.board.items) ? state.board.items.find((x) => x && x.issue === issue) : null;
             if (it && prConflictState(it.prs) === null) return send(409, { error: 'no open PR', issue });
             // EPIC の topic → develop の PR は、develop を topic に取り込む PR を作って解く（#2536）。それ以外は従来どおり
+            // 取り込みが走っている・取り込む PR を待っているときは、何を待っているかを応答で返す（モニターが見せる・#3308）
+            log(`resolve-conflict requested #${issue}`);
             resolveEpicTopicConflict(it, cfg, state, log, { startSync: topicSyncDeps(cfg, state, log, state.board && state.board.items).startSync })
                 .then((t) => {
                     if (!t) dispatch({ issue, phase: 'resolve-conflict', itemId: it && it.itemId }, cfg, state, log);
+                    send(202, { resolving: issue, ...(t && t.already ? { already: true, message: t.message || '' } : {}) });
                 })
                 .catch((e) => {
                     log(`#${issue}: resolve-conflict error: ${sanitizeForSurface(e.message || '')}`);
                     recordActionFailure(state, { action: 'resolve-conflict', issue, status: 500, error: e.message });
+                    send(202, { resolving: issue });
                 });
-            log(`resolve-conflict requested #${issue}`);
-            return send(202, { resolving: issue });
+            return;
         }
         if (req.method === 'POST' && url.pathname === '/shutdown') {
             // 安全停止: pkill -f は自己 kill するため使わず、この HTTP か PID ファイルで止める

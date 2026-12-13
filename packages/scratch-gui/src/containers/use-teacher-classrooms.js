@@ -606,6 +606,9 @@ const useTeacherClassrooms = ({
             try {
                 await classroomAPI.updateClassroom(idToken, selectedClassroom.classroomId, { studentCount });
                 setSelectedClassroom((prev) => ({ ...prev, studentCount }));
+                // The board's rows show the seats of the list, so it follows too (#3584).
+                const changedId = selectedClassroom.classroomId;
+                setClassrooms((prev) => prev.map((c) => (c.classroomId === changedId ? { ...c, studentCount } : c)));
                 // Refresh to reflect new seat grid
                 const detail = await classroomAPI.getClassroom(idToken, selectedClassroom.classroomId);
                 const memberList = await classroomAPI.listMembers(idToken, selectedClassroom.classroomId);

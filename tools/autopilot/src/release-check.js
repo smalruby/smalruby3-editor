@@ -23,7 +23,7 @@
 
 // AFTER_RELEASE_LABEL は人間待ちの理由（phases.js の humanWaitReason）でも使うので phases.js に置く
 const {
-    TRACKING_LABEL, TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, AFTER_RELEASE_LABEL, INFRA_LABEL, extractPreviewUrl, isTrustedAuthor, isAutopilotMarkerComment,
+    TRACKING_LABEL, HITL_LABEL, TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, AFTER_RELEASE_LABEL, INFRA_LABEL, extractPreviewUrl, isTrustedAuthor, isAutopilotMarkerComment,
     permissionOf, parseBaseBranch, toMs,
 } = require('./phases');
 const { previewStatusText, issueFromHeadBranch } = require('./epic-pr');
@@ -41,6 +41,12 @@ const PERSONA_ASPECTS = [
 const PERSONA_VERDICTS = ['ok', 'ng', 'na'];
 /** ペルソナの問いを付ける最初の round（1 回目は AI が通しで主に機能性を見る・人間の決め 2026-12-10） */
 const PERSONA_MIN_ROUND = 2;
+/**
+ * autopilot が人間を待たずに確かめる round の数（人間の決め・2026-12-13）。round 1 は AI が通しで主に機能性を、
+ * round 2 は AI がペルソナの目で 1 回目の観点と直しを確かめ直す。round 3 から人間が確かめる
+ * （.claude/skills/release-check/SKILL.md の「回ごとの進め方」）。
+ */
+const AI_RELEASE_ROUNDS = 2;
 /** 観点 1 つに付ける問いの数（docs/personas/README.md の「2〜4 つ」） */
 const PERSONA_MIN_QUESTIONS = 2;
 const PERSONA_MAX_QUESTIONS = 4;
@@ -94,7 +100,8 @@ const MAX_DECISION_ALT = 500;
  */
 const DECISION_CHOICES = ['recommended', 'alternative', 'comment'];
 /** 結果を送ったところ。monitor = モニターのダイアログ、page = 確認ページ（artifact） */
-const REVIEW_SOURCES = ['monitor', 'page'];
+// ai: autopilot の worker が AI の回（{@link AI_RELEASE_ROUNDS}）で自分で確かめた結果
+const REVIEW_SOURCES = ['monitor', 'page', 'ai'];
 
 /** @param {number} round @returns {string} */
 function releaseCheckMarker(round) { return `<!-- autopilot-release-check round=${round} -->`; }
@@ -244,11 +251,17 @@ function releaseCheckReady(tracker, boardItems, opts = {}) {
  * リリース確認に入れるトラッカーを選び、書く意図を添える（純粋関数）。書くのは daemon（単一ライター）。
  * @param {object[]} boardItems
  * @param {{afterOf?:function(number):(number[]|null|undefined)}} [opts] {@link releaseCheckReady} と同じ
- * @returns {Array<{item:object, intents:Array<{field:string, value:string}>}>}
+ * @returns {Array<{item:object, intents:Array<{field:string, value:string}>, releaseHitl:boolean}>} releaseHitl は 🙋 を外すか
  */
 function selectReleaseCheckEntries(boardItems, opts = {}) {
     return (boardItems || []).filter((it) => it && it.itemId && releaseCheckReady(it, boardItems, opts))
-        .map((item) => ({ item, intents: [{ field: 'AI Status', value: RELEASE_CHECK_AI_STATUS }] }));
+        .map((item) => ({
+            item,
+            intents: [{ field: 'AI Status', value: RELEASE_CHECK_AI_STATUS }],
+            // 分解済みの EPIC は 🙋 を付けたまま子を待つ。round 1・2 は autopilot が人間を待たずに確かめるので、
+            // 入れるときに 🙋 を外して release-check を起こす（人間の決め・2026-12-13。外すのは daemon）
+            releaseHitl: Boolean(item.hitlLabel || item.hitl || (Array.isArray(item.labels) && item.labels.includes(HITL_LABEL))),
+        }));
 }
 
 /**
@@ -257,6 +270,8 @@ function selectReleaseCheckEntries(boardItems, opts = {}) {
  * - いちばん新しい round の結果（review）があり、まだ受けていない（result が無い）→ result
  * - いちばん新しい round の結果をもう受けた → collect（次の round。NG の sub-issue が済んで戻ってきた）
  * - 観点はあるが結果が無い（人間が結果を書かずに 🙋 を外した）→ collect（同じ round を書き直す）
+ * - AI の回（{@link AI_RELEASE_ROUNDS} まで）で、観点はあるが結果が無い → verify（worker がプレビューで確かめて、結果を書く）。
+ *   人間がモニターや確認ページで先に結果を書いていれば、上の result になる
  * - topic → develop の PR にまだ受けていない人間のレビュー・コメントがある（#2459）→ result（`prOnly`）。
  *   まだ受けていないモニターの結果があれば、その round で両方を受ける（`prOnly` は付かない）
  *
@@ -265,7 +280,7 @@ function selectReleaseCheckEntries(boardItems, opts = {}) {
  * モニターの結果をあとで書いても「もう受けた」と読まれて取りこぼす（受けた ref は sub-issue の本文と seen の目印に残る）。
  * @param {Array<{body?:string, user?:object}>} comments トラッカーの会話コメント
  * @param {{pendingPrFeedback?:number}} [opts] {@link selectPrFeedback} が選んだ数
- * @returns {{mode:'collect'|'result', round:number, prOnly?:boolean}}
+ * @returns {{mode:'collect'|'verify'|'result', round:number, prOnly?:boolean}}
  */
 function releaseCheckMode(comments, opts = {}) {
     const check = maxRound(roundsOf(comments, CHECK_RE));
@@ -276,6 +291,7 @@ function releaseCheckMode(comments, opts = {}) {
     if (check === 0) round = 1;
     else if (result >= check) round = check + 1;
     if (opts.pendingPrFeedback > 0) return { mode: 'result', round, prOnly: true };
+    if (check > 0 && round === check && isAiReleaseRound(check)) return { mode: 'verify', round };
     return { mode: 'collect', round };
 }
 
@@ -338,6 +354,13 @@ function parseReleaseCheckPoints(body) {
  * @returns {boolean}
  */
 function isPersonaRound(round) { return Number.isInteger(round) && round >= PERSONA_MIN_ROUND; }
+
+/**
+ * autopilot が人間を待たずに確かめる round か（純粋関数）。
+ * @param {number} round
+ * @returns {boolean}
+ */
+function isAiReleaseRound(round) { return Number.isInteger(round) && round >= 1 && round <= AI_RELEASE_ROUNDS; }
 
 /**
  * 選んだ問いを観点の本文の行にする（純粋関数・#3418）。worker は観点ごとに {@link PERSONA_QUESTIONS} の key を 2〜4 つ選んで渡す。
@@ -562,12 +585,13 @@ function renderReleaseReviewComment({ round, results, comment, login, decisions,
     const ds = decisions || [];
     const data = { round, results: results || [], comment: comment || '' };
     if (ds.length) data.decisions = ds;
-    if (source === 'page') data.source = 'page';
-    const from = source === 'page' ? '📄 確認ページから' : '🖥️ モニターから';
+    if (source === 'page' || source === 'ai') data.source = source;
+    const from = source === 'page' ? '📄 確認ページから' : source === 'ai' ? '🤖' : '🖥️ モニターから';
     const lines = [
         releaseReviewMarker(round),
         `<!-- autopilot-release-review-data ${encodeData(data)} -->`,
-        `${from} ${who} のリリース確認の結果（round ${round}・autopilot が代わりに投稿しています）`,
+        source === 'ai' ? `${from} AI（autopilot）がプレビューで確かめたリリース確認の結果（round ${round}・人間はまだ見ていません）`
+            : `${from} ${who} のリリース確認の結果（round ${round}・autopilot が代わりに投稿しています）`,
         '',
         `OK **${ok}** / NG **${ng}**` + (ds.length ? ` ・決定待ち **${ds.length}**（推奨でよい ${ds.filter((x) => x.choice === 'recommended').length}）` : ''),
         '',
@@ -848,8 +872,10 @@ module.exports = {
     PERSONA_ASPECTS,
     PERSONA_VERDICTS,
     PERSONA_MIN_ROUND,
+    AI_RELEASE_ROUNDS,
     PERSONA_QUESTIONS,
     isPersonaRound,
+    isAiReleaseRound,
     personaQuestionLines,
     parsePersonaQuestions,
     missingPersonaQuestions,

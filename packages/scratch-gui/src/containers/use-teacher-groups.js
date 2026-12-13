@@ -127,7 +127,12 @@ const useTeacherGroups = ({
             setIsLoading(true);
             try {
                 await classroomAPI.updateGroup(idToken, groupId, updates);
+                // The server writes a new class size down to the class's assignments, so the
+                // assignment list (each row's seats) is read again too (#3584).
+                const reloadAssignments =
+                    updates && 'studentCount' in updates && loadClassrooms ? loadClassrooms() : null;
                 const loaded = await loadGroups();
+                if (reloadAssignments) await reloadAssignments;
                 // The opened class follows what was saved (its name in the header, the
                 // assignment views, the share step), like handleUpdateGroupTopics (#1958).
                 const fresh = loaded.find((g) => g.groupId === groupId);
@@ -146,7 +151,7 @@ const useTeacherGroups = ({
                 setIsLoading(false);
             }
         },
-        [idToken, loadGroups, clearError, showError, intl, setIsLoading, handleTeacher401],
+        [idToken, loadGroups, loadClassrooms, clearError, showError, intl, setIsLoading, handleTeacher401],
     );
 
     /**

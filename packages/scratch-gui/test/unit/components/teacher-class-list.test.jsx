@@ -491,6 +491,46 @@ describe('TeacherClassList', () => {
         // The form stays open (only the warning was dismissed).
         expect(document.querySelector('[data-testid="classroom-class-settings-g1"]')).toBeInTheDocument();
     });
+
+    // #3585: the warning was worded from the live field, so raising the count back while it
+    // showed read "Reduce the class to 8 students? Seats 9–8 ...". It now closes on any edit.
+    test('editing the count while the decrease warning shows closes the warning', () => {
+        const onUpdateGroup = jest.fn();
+        const message = () =>
+            document.querySelector('[data-testid="classroom-class-settings-decrease-confirm-message"]');
+        renderList({ groups: [group({ studentCount: 8 })], onUpdateGroup });
+        fireEvent.click(document.querySelector('[data-testid="classroom-class-settings-open-g1"]'));
+        const count = document.querySelector('[data-testid="classroom-class-settings-count"]');
+        fireEvent.change(count, { target: { value: '1' } });
+        fireEvent.click(document.querySelector('[data-testid="classroom-class-settings-save"]'));
+        expect(message()).toBeInTheDocument();
+
+        fireEvent.change(count, { target: { value: '8' } });
+        expect(message()).not.toBeInTheDocument();
+        expect(onUpdateGroup).not.toHaveBeenCalled();
+        // Back to the original count: saving needs no warning.
+        fireEvent.click(document.querySelector('[data-testid="classroom-class-settings-save"]'));
+        expect(message()).not.toBeInTheDocument();
+        expect(onUpdateGroup).toHaveBeenCalledWith('g1', expect.objectContaining({ studentCount: 8 }));
+    });
+
+    test('a different decrease made while the warning shows asks again with the new numbers', () => {
+        const onUpdateGroup = jest.fn();
+        const message = () =>
+            document.querySelector('[data-testid="classroom-class-settings-decrease-confirm-message"]');
+        renderList({ groups: [group({ studentCount: 8 })], onUpdateGroup });
+        fireEvent.click(document.querySelector('[data-testid="classroom-class-settings-open-g1"]'));
+        const count = document.querySelector('[data-testid="classroom-class-settings-count"]');
+        fireEvent.change(count, { target: { value: '1' } });
+        fireEvent.click(document.querySelector('[data-testid="classroom-class-settings-save"]'));
+        fireEvent.change(count, { target: { value: '5' } });
+        expect(message()).not.toBeInTheDocument();
+
+        fireEvent.click(document.querySelector('[data-testid="classroom-class-settings-save"]'));
+        expect(onUpdateGroup).not.toHaveBeenCalled();
+        expect(message()).toHaveTextContent(/\b5\b/);
+        expect(message()).toHaveTextContent(/6.8/);
+    });
 });
 
 describe('TeacherClassList — archived classes section (issue #1051)', () => {
