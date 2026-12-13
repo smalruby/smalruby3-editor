@@ -825,6 +825,8 @@ describe('required and advanced challenges (#2793)', () => {
         'ai-ni-soudan-shite-tsukurou',
         // 小学校の B3「AI に見分けさせよう」（#3701）
         'ai-ni-miwakesaseyou',
+        // 小学校の B4「ガイドブックをつくろう」（#3702）
+        'guidebook-wo-tsukurou',
     ];
 
     test('only the new courses have advanced challenges (the others stay all required)', () => {

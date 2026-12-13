@@ -6,6 +6,7 @@ import { en as aiEn, ja as aiJa, jaHira as aiJaHira } from './ai.locale';
 import { en as catchEn, ja as catchJa, jaHira as catchJaHira } from './catch.locale';
 import { en as chatEn, ja as chatJa, jaHira as chatJaHira } from './chat.locale';
 import { en as controlEn, ja as controlJa, jaHira as controlJaHira } from './control.locale';
+import { en as guideEn, ja as guideJa, jaHira as guideJaHira } from './guide.locale';
 import { en as microbitEn, ja as microbitJa, jaHira as microbitJaHira } from './microbit.locale';
 import { en as polygonEn, ja as polygonJa, jaHira as polygonJaHira } from './polygon.locale';
 import { en as regionEn, ja as regionJa, jaHira as regionJaHira } from './region.locale';
@@ -491,6 +492,7 @@ export const ja = {
     ...sensorJa,
     ...sortJa,
     ...tmJa,
+    ...guideJa,
     ...aiJa,
     ...rubyJa,
     ...ruby2Ja,
@@ -994,6 +996,7 @@ export const jaHira = {
     ...sensorJaHira,
     ...sortJaHira,
     ...tmJaHira,
+    ...guideJaHira,
     ...aiJaHira,
     ...rubyJaHira,
     ...ruby2JaHira,
@@ -1484,6 +1487,7 @@ export const en = {
     ...sensorEn,
     ...sortEn,
     ...tmEn,
+    ...guideEn,
     ...aiEn,
     ...rubyEn,
     ...ruby2En,
