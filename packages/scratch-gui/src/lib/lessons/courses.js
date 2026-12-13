@@ -7785,7 +7785,8 @@ const info1H5Lesson1 = defineLesson({
     // 日本語タブで書くレッスン（setup で日本語モードにするので、日本語タブを使ってよい）
     allowDnclMode: true,
     challenges: [
-        // 1-1 サイコロをふろう: 乱数(6) は 0〜5。+ 1 して 1〜6 の目にし、1〜6 のどれかを表示した（+ が動いた）
+        // 1-1 サイコロをふろう: 乱数(6) は 0〜5。+ 1 して 1〜6 の目にし、1〜6 のどれかを表示した（+ が動いた）。
+        // 乱数の範囲（0〜5）も見る。乱数(6 + 1)（debug1 のまちがい・0〜6）は + が動き、1〜6 を表示した回に通ってしまうため
         {
             id: 'info1-h5-l1-dice',
             card: { category: CATEGORIES.OPERATORS, main: CATEGORIES.OPERATORS },
@@ -7801,7 +7802,11 @@ const info1H5Lesson1 = defineLesson({
                     type: 'uses',
                     trigger: H0_CLICK,
                     together: true,
-                    blocks: ['operator_random', 'operator_add', h0Print({ gte: 1, lte: 6 })],
+                    blocks: [
+                        { opcode: 'operator_random', args: { FROM: 0, TO: 5 } },
+                        'operator_add',
+                        h0Print({ gte: 1, lte: 6 }),
+                    ],
                 },
             ],
             quiz: challengeQuiz('info1-h5-l1-dice', 2),

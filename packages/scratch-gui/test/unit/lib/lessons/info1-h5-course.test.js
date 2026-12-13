@@ -123,12 +123,18 @@ describe('情報Ⅰ H5 "乱数でシミュレーションしよう" (#3684)', ()
 
 describe('H5 goals', () => {
     test('1-1 dice: printed a number from 1 to 6 made with 乱数 + 1', () => {
-        const dice = (n) => evaluate('info1-h5-l1-dice', [['operator_random'], ['operator_add'], print(n)]);
+        // 乱数(6) は「0 から 5 までの乱数」のブロック（引数は数の入力欄の文字）
+        const random6 = ['operator_random', { FROM: '0', TO: '5' }];
+        const dice = (n) => evaluate('info1-h5-l1-dice', [random6, ['operator_add'], print(n)]);
         expect(dice(1)).toBe(true);
         expect(dice(6)).toBe(true);
         expect(dice(7)).toBe(false);
         // 書きかえる前の 乱数(6)（0〜5）だけでは、+ 1 が動いていない
-        expect(evaluate('info1-h5-l1-dice', [['operator_random'], print(3)])).toBe(false);
+        expect(evaluate('info1-h5-l1-dice', [random6, print(3)])).toBe(false);
+        // 乱数(6 + 1)（0〜6）は + が動いて 1〜6 を表示することもあるが、乱数の範囲が 0〜6 なので通さない
+        expect(
+            evaluate('info1-h5-l1-dice', [['operator_random', { FROM: '0', TO: 6 }], ['operator_add'], print(3)]),
+        ).toBe(false);
     });
 
     test('1-2 count: counted 600 throws or more in one run and printed the counts', () => {
