@@ -33,7 +33,7 @@ autopilot が正しく拾える「人間のレビュー待ち」の形に戻す�
 | 段 | Status / AI Status / 🙋 | 何が起きるか |
 |---|---|---|
 | worker が動いている | In Progress / Implementing など / — | #10。`POST /stop` で止められる |
-| 止めた直後 | **Blocked** / 元の AI Status / **あり** | #14。daemon が付ける。止めた印（`stopRequests`）があるので stalled の復帰（#11）は起こさない |
+| 止めた直後 | **Blocked** / 元の AI Status / **あり** | #14。daemon が付ける。止めた印（`stopRequests`）があるので stalled の復帰（#11）は起こさない（resolve-conflict を止めたときは Status・AI Status はそのままで 🙋 だけ） |
 | セッションの作業中 | **In Progress / 空 / なし** | #19。autopilot は持ち主にならない（`phaseForItem` は null、stuck 検知も対象外）。PR は daemon が Draft にする |
 | 人間のレビュー待ち | **Review / 空 / あり（Issue と PR の両方）** | #12。daemon が PR を Ready にし sticky を更新する。🙋 を外すと address-review（develop 宛て）か自動マージ（topic 宛て・#23） |
 
@@ -46,12 +46,13 @@ N=<issue>
 curl -s localhost:8787/board | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8"));
 console.log("running:", JSON.stringify(d.running));
 const it=(d.items||[]).find(x=>x.issue==='"$N"'); console.log(it?`#${it.issue} ${it.status} ai=${it.aiStatus||"-"} hitl=${it.hitl}`:"not on board");'
-bin/bot-gh pr list --repo smalruby/smalruby3-editor --state all --search "$N" \
+bin/bot-gh pr list --repo smalruby/smalruby3-editor --state all --head "topic/autopilot-$N" \
   --json number,headRefName,baseRefName,isDraft,state,url
 ```
 
 - `running` に `{issue: N, phase}` があれば worker が動いている。無ければ 3 は飛ばす（4 へ）。
-- worker の PR は head が `topic/autopilot-<N>`。base（develop か `topic/...`）を覚えておく（8 で使う）。
+- worker の PR は head が `topic/autopilot-<N>`（`--search "$N"` で探さない。`#N` に触れた別の PR を取り違える）。
+  base（develop か `topic/...`）を覚えておく（8 で使う）。
 
 ### 2. 止める前に確かめる【AI】
 
@@ -71,6 +72,8 @@ curl -s -X POST -H "X-Autopilot-Token: $(cat /tmp/autopilot-http-token-8787)" "l
 - `{"stopped": N}` が返れば、daemon が worker を止め、restart せずに **Blocked + 🙋** にして理由をコメントする（#3500）。
 - `404 not running` は、もう走っていない（終わった・別の phase へ移った）。1 から見直す。
 - 次へ進む前に、`/board` で **Status=Blocked・hitl=true** になったことを確かめる（下の「止めた印」の理由）。
+- phase が `resolve-conflict`（コンフリクトの解消）のときは、Blocked にならない。daemon は merge を中断して元に戻し、
+  **Status と AI Status はそのまま**で 🙋 だけを付ける（#3506）。このときは `hitl=true` になったことだけを確かめて 4 へ進む。
 
 ### 4. セッションの作業の形にする【AI】
 
@@ -88,9 +91,10 @@ const p = require("./tools/autopilot/src/project.js");
   const ctx = { projectId: proj.id, fields: await p.getFields(owner, num, token) };
   const itemId = await p.findItemId(owner, num, issue, token);
   if (!itemId) throw new Error("not in project");
+  // 順番が大事: AI Status を先に空にしてから Status を In Progress にする（下の「順番に注意」）
   console.log(await p.applyIntents(ctx, itemId, [
-    { field: "Status", value: "In Progress" },
     { field: "AI Status", value: null },
+    { field: "Status", value: "In Progress" },
   ], token));
 })().catch((e) => { console.error(e.message); process.exit(1); });'
 bin/bot-gh issue edit "$N" --repo smalruby/smalruby3-editor --remove-label "🙋 HITL"
@@ -100,8 +104,12 @@ bin/bot-gh pr edit <PR> --repo smalruby/smalruby3-editor --remove-label "🙋 HI
 - **止めた印（`stopRequests`）**: daemon のメモリにあり、item が「In Progress + 実作業系の AI Status」でなくなった次の tick で
   捨てられる（`pruneStopRequests`）。3 のあと Blocked になるのを待ってから 4 をすれば、印はもう消えている。
   Blocked を待たずに 4 をした場合も、AI Status が空なので次の tick で消える。
-- **順番に注意**: Status を In Progress にする前に 🙋 だけを外すと、Blocked の解除として address-review / 元のフェーズが
-  起動する（#14）。**Status を先に変えてから 🙋 を外す**。
+- **順番に注意**（書きこみの隙間に tick が来ても worker が起きないように）:
+  1. **AI Status を先に空にする**。daemon の Blocked は Status だけを書き、AI Status は実作業系（Implementing など）のまま残る。
+     Status を先に In Progress にすると、AI Status を空にするまでの隙間で「In Progress + 実作業系 + worker なし」になり、
+     stalled の復帰（#11）が worker を起動し直す（stalled の復帰は 🙋 を見ない。止めた印は Blocked になった時点で消えている）。
+  2. **Status を In Progress にしてから 🙋 を外す**。Blocked のまま 🙋 だけを外すと、Blocked の解除として
+     address-review / 元のフェーズが起動する（#14）。
 - In Progress のあいだ、daemon は PR を Draft にし、PR の 🙋 を Issue に合わせる（PR 面の同期）。
 
 ### 5. 引き継いで実装する【AI】
@@ -145,15 +153,19 @@ daemon が正しく拾う形（`docs/autopilot/state-machine.md` の #12・#23�
 | `topic/...`（EPIC の sub-issue） | 同じ（Review・空・🙋 両方） | daemon の**自動マージ**（#23。CI 通過・コンフリクト無し・未対応の Request changes 無し）。AI が手でマージしない |
 
 ```bash
-# Status=Review・AI Status=空（4 の node の intents を次に替える）
-#   [{ field: "Status", value: "Review" }, { field: "AI Status", value: null }]
+# 1. 先に 🙋 を Issue → PR の順に付ける（In Progress・AI Status 空のまま。#19 なので何も起きない）
 bin/bot-gh issue edit "$N" --repo smalruby/smalruby3-editor --add-label "🙋 HITL"
 bin/bot-gh pr edit <PR> --repo smalruby/smalruby3-editor --add-label "🙋 HITL"
+# 2. そのあと Status=Review・AI Status=空（4 の node の intents を次に替える）
+#   [{ field: "AI Status", value: null }, { field: "Status", value: "Review" }]
 ```
 
-- **🙋 は Issue → PR の順に両方へ付ける**。Review の 🙋 は人間の解除の印を兼ねるので、daemon の定期の同期は
-  PR に付け直さない（`hitlLabelAction`）。Issue に無いまま PR にだけ付けると、daemon が PR の 🙋 を外す。
-- **Status を先に Review にしてから 🙋 を付ける**。In Progress のまま 🙋 を付けても先へは進まないが、順を守ると迷わない。
+- **🙋 を付けてから Status を Review にする**。逆の順だと、Review にしてから 🙋 を付けるまでの隙間に tick が来たとき
+  「Review・🙋 なし」（人間が解除した形）と読まれ、develop 宛ては address-review が起動し（#13）、topic 宛ては
+  CI が通っていれば **topic へ自動でマージされる**（#23。人間の OK を待たずに入る）。
+- **🙋 は Issue → PR の順に両方へ付ける**。🙋 の正は Issue で、PR はその写し。In Progress のあいだの同期は PR を Issue に
+  合わせるので、Issue に無いまま PR にだけ付けると daemon が PR の 🙋 を外す。Review になったあとは、🙋 は人間の解除の印を
+  兼ねるので、daemon の定期の同期は外れた 🙋 を付け直さない（`hitlLabelAction`）。
 - **AI Status は空でよい**。review の worker が返す形（`nextAiStatus: null`）と同じで、Review の出口は AI Status を見ない。
   daemon の review をもう一度走らせたいときだけ、In Progress + **Self-Reviewing**・🙋 なしにする（#9。daemon が review を起こし、
   その結果で Review へ進む）。このときは止めた印が消えていること（3 のあと Blocked を一度通ったこと）を確かめる。

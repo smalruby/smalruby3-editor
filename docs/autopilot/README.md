@@ -403,6 +403,8 @@ worker では進めにくい Issue（headful の Playwright と人間のログ�
 セッションで「#<N> を引き取って」と頼む（スキル `.claude/skills/takeover-worker/SKILL.md`）。セッションの AI が
 `POST /stop` で worker を止め（Blocked + 🙋）、In Progress・AI Status 空・🙋 なし（state-machine の #19）にして実装・
 敵対的レビュー・直しを済ませ、最後に **Review・AI Status 空・🙋（Issue と PR の両方）**（#12）に戻す。
+書きこみの隙間に tick が来ても worker が起きないよう、順番を守る（引き取るときは AI Status を空にしてから In Progress、
+戻すときは 🙋 を付けてから Review。理由はスキルに書いてある）。
 人間が 🙋 を外したあとは、develop 宛ては address-review、topic 宛ては daemon の自動マージ（#23）で、ふつうの流れに戻る。
 
 ### モニターで答える（質問・選択肢・推奨）
