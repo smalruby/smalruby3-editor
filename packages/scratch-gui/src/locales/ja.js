@@ -1078,6 +1078,7 @@ export default {
     'gui.classroom.lessonCourses.challengesAdvanced': '{total} チャレンジ（必須 {required}・発展 {advanced}）',
     'gui.classroom.lessonCourses.equipment.microbit': 'micro:bit が要る',
     'gui.classroom.lessonCourses.equipment.studuino': 'Studuino が要る',
+    'gui.classroom.lessonCourses.equipment.akadako': 'Akadako が要る',
     'gui.classroom.lessonCourses.empty': '合うコースがありません。「すべて」を選ぶと全部のコースが出ます。',
     'gui.classroom.lessonSettings.course': 'コース',
     'gui.classroom.lessonSettings.challengesHint':

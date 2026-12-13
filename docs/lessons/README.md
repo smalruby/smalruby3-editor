@@ -75,6 +75,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | キャッチゲームをつくろう | アプリ・ゲーム | `{grades: [5, 6], subject: 'class-activities'}` | 学級活動・小学 5 年生〜 |
 | 自動でセンサーとモーターでうごかそう | ハードウェア | `{grades: [9, 9], subject: 'technology'}` | 技術・中学 3 年生 |
 | マイクロビットで万歩計をつくろう | ハードウェア | `{grades: [6, 6], subject: 'science'}` | 理科・小学 6 年生 |
+| センサーでロボットを動かそう | ハードウェア | `{grades: [4, 6], subject: 'general'}` | 各教科・小学 4 年生〜 |
 | きょうからプログラマー（Ruby）（言語は Ruby） | きほん | `{grades: [5, 9], subject: 'general'}` | 各教科・小学 5 年生〜 |
 | 正多角形をかこう（Ruby）（言語は Ruby） | 音と図形 | `{grades: [5, 6], subject: 'math'}` | 算数・小学 5 年生〜 |
 | ちほうクイズをつくろう（Ruby）（言語は Ruby） | アプリ・ゲーム | `{grades: [5, 6], subject: 'social-studies'}` | 社会・小学 5 年生〜 |
@@ -122,7 +123,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 新しいコースは 1 コース 5 チャレンジで、**3 つが必須（ルーブリックの A）、2 つが発展（できたら S）**。発展は、授業中に
 早く終わった子が取り組むもの。チャレンジの `advanced: true` が発展で、書いていなければ必須（いまのコース
 「きょうからプログラマー」「チャットをつくろう」「自動でセンサーとモーターでうごかそう」は印が無いので、全部が必須のまま）。
-「リズムをつくろう」「正多角形をかこう」「ちほうクイズをつくろう」「マイクロビットで万歩計をつくろう」「キャッチゲームをつくろう」は 1〜3 が必須、4〜5 が発展。
+「リズムをつくろう」「正多角形をかこう」「ちほうクイズをつくろう」「マイクロビットで万歩計をつくろう」「キャッチゲームをつくろう」「センサーでロボットを動かそう」は 1〜3 が必須、4〜5 が発展。
 これはレッスンのデータの既定で、クラス管理の課題では先生が変えられる（先生が ★ にしたチャレンジは、レッスン表で ★ を出し ☆ を出さない）。
 クラス管理の課題でコースを選ぶと、全部のチャレンジがこの既定の印つきで入る（発展は「☆ 発展（S）」、ほかは「★ 必須（A）」。
 `defaultLessonDraft`・`lib/classroom-lesson-settings.js`）。［＋ 作成 ▾］→「レッスン」で
@@ -936,6 +937,37 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 （関連する教材の紹介の 1 文。コースの `materials` の `kirakira-ruby-ch6`）。指導案は `assignments/src/es-lesson-plan/science6-microbit.html`。
 本物の VM の確かめ（`challenge-goals-per-locale-microbit.test.js`）は、micro:bit をつながないので、ハット・センサー・表示の
 ブロックの関数を差しかえて動かす（`test/helpers/lesson-goal-operations.js`）。実機での確かめは人間が行う。
+
+### コース「センサーでロボットを動かそう」のチャレンジ
+
+小学校の情報の領域のコース（小学 4〜6 年・カテゴリはハードウェア）。次の学習指導要領の案の小 4「センサやスイッチで動く機器」・
+小 5「センサーの値で条件分岐」に当たり、中 3 の「自動でセンサーとモーターでうごかそう」のじゅんびになる。コース id は
+`sensor-robot-wo-ugokasou`、文言は `sensor.locale.js`（ja / ja-Hira / en。`lessons.locale.js` に spread する）。レッスンは 1 つ
+（`sensor-l1`「センサーで LED を光らせよう」）で、チャレンジ id は `sensor-l1-...`。
+
+- **道具は Akadako**（拡張機能 `g2s`。Ruby は `akadako.`。[`docs/extension-g2s/`](../extension-g2s/README.md)）。使うのは内蔵の部品
+  （A ボタン・光センサー「光アナログ(内蔵)の明るさ」・人感センサー「人感(内蔵)の値」・カラー LED「内蔵」）。チャレンジを開くと
+  拡張機能を読み込み（setup の `extensions: ['g2s']`）、つなぐのは児童（1 の最初のヒント）。課題の「コースの一覧」には「Akadako が要る」と出る
+  （`classroom-course-picker.js` の `EQUIPMENT_BY_EXTENSION`）。
+- **カラー LED**は、色を決めたあと「カラー LED を光らせる」で光る（拡張機能のつくり）。消すのは「カラー LED [内蔵] を消す」。
+- **柱は「予想 → 実行 → 照らし合わせ → 直す」**。2 は明るさを言わせて、おおったときの値を予想してから調べ、さかい目を決める。
+  3「なおそう」は、1 回しか調べない（「ずっと」が無い）プログラムから始め（`setup.code`）、アクティビティ図（`activityDiagram: true`）の
+  もどる線が無いことと照らし合わせて直す。
+- **判定**は、旗の 1 回の実行の中で「ずっと」・センサーのブロック・LED をつける・消すが動いたこと（`together`）。「ずっと」が無いと、
+  つけるも消すも 1 回の実行で動くのは動かしているあいだにようすが変わったときだけなので、3 のはじめのプログラムは通らない。
+  さかい目の 30・60 は答えの値で、教室の明るさで変わるので、値そのものは見ない。
+- **micro:bit でも作れる**: ボタン・明るさ・LED は micro:bit More のブロック（`isButtonPressed`・`getLightLevel`・表示する・
+  `displayClear`）で作っても「できた」になる（1・2）。人感センサーは micro:bit に無い。
+- 本物の VM の確かめ（`challenge-goals-per-locale-sensor.test.js`）は、Akadako をつながないので、センサーとカラー LED のブロックの
+  関数を差しかえて動かす（`test/helpers/lesson-goal-operations.js` の `sensorRun`）。実機での確かめは人間が行う。
+
+| # | id | 課題 | 判定（`goal`。きっかけはどれも旗・1 回の実行の中で） |
+|---|---|---|---|
+| 1 | `sensor-l1-button` | ボタンで LED をつけよう: A ボタンを押しているあいだだけ赤く光らせる（入力 → 出力。クイズ: ボタンの役目は？） | `control_forever`・`control_if_else`・ボタン・LED をつける・消す |
+| 2 | `sensor-l1-night-light` | 暗くなったらつけよう: 明るさを調べてさかい目を決め、暗いときだけ白く光らせる（入力 → 判断 → 出力。クイズ: 判断していたのは？） | `control_forever`・`control_if_else`・明るさ・`<` か `>`・LED をつける・消す |
+| 3 | `sensor-l1-fix` | なおそう: 人が来たら青く光るはずのライト（1 回しか調べない）を、予想・実行・図と照らし合わせて直す（クイズ: 光らなかったわけは？） | `control_forever`・もし・人感センサー・LED をつける・消す |
+| 4（発展） | `sensor-l1-colors` | 明るさで色を変えよう: とても暗いと白、少し暗いと黄色、明るいと消す（「もし」を 2 つ） | `control_forever`・`control_if_else` × 2・明るさ・比べる・LED をつける・消す ＋ 2 つのちがう色でつけた |
+| 5（発展） | `sensor-l1-and` | 暗くて人が来たときだけつけよう（「〜かつ〜」） | `control_forever`・`control_if_else`・`operator_and`・明るさ・人感センサー・LED をつける・消す |
 
 ### コース「ちほうクイズをつくろう」のチャレンジ
 
@@ -3218,6 +3250,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/rhythm.locale.js` | コース「リズムをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/polygon.locale.js` | コース「正多角形をかこう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/microbit.locale.js` | コース「マイクロビットで万歩計をつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/sensor.locale.js` | コース「センサーでロボットを動かそう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/region.locale.js` | コース「ちほうクイズをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/catch.locale.js` | コース「キャッチゲームをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/ruby.locale.js` | Ruby のコース「きょうからプログラマー（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
