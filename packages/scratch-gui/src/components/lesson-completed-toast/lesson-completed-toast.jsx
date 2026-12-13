@@ -177,13 +177,13 @@ const BUTTON_MESSAGES = {
 /**
  * 「できた！」の表示（#1589）。場面は 3 つ（`action` で決まる）。クラスの課題の条件をはじめて満たしたときは、
  * それより優先して「課題クリア！」（#1599。作品も提出する課題では案内と「課題を提出する」）:
- *   - next: チャレンジができた（レッスンの途中）。「できた！」＋レッスンの中のできた数の丸＋「あと n つ」（青）
+ *   - next: チャレンジができた（レッスンの途中）。「できた！」＋レッスンの中のできた数の丸＋「あと n こ」（青）
  *   - otherLessons: レッスンのチャレンジが全部できた。「レッスン n ぜんぶできた！」＋レッスン名の行（オレンジ・🏆）
  *   - library: 全部できて、後ろに残っているレッスンが無い。2 行目はコース名の行（コースが全部できたとき。
  *     前のレッスンを飛ばしているときはレッスン名の行）（オレンジ・🏆）
- * 発展のチャレンジ（`advanced`・#2793）はレッスンの ✓ に数えない（「あと n つ」も必須だけ）。必須が全部できたら
- * レッスンの場面にし、発展が残っていれば「☆ 発展の n つにも挑戦できます」、発展もできたらタイトルを「発展まで
- * ぜんぶできた！」にして「☆ 発展の n つもできました。すごい！」を出す（課題クリアのときは出さない）。
+ * 発展のチャレンジ（`advanced`・#2793）はレッスンの ✓ に数えない（「あと n こ」も必須だけ）。必須が全部できたら
+ * レッスンの場面にし、発展が残っていれば「☆ 発展の n こにも挑戦できます」、発展もできたらタイトルを「発展まで
+ * ぜんぶできた！」にして「☆ 発展の n こもできました。すごい！」を出す（課題クリアのときは出さない）。
  * チャレンジの名前は出さない（課題バーに出ている）。「もう少し見る」は閉じるだけ。
  * レッスンを飛ばせるとき（`skipLesson`。「どこでしょう？」を 1 回もまちがえずに全部答えた・lesson-progress.js の
  * lessonSkipOffer）は、「できた！」の場面だけ、そのことを書いた行と「レッスン n へ進む」を足し、主ボタンを
@@ -253,7 +253,7 @@ const LessonCompletedToast = ({
     const lessonDone = assignmentCleared || action !== COMPLETED_ACTIONS.NEXT;
     const dots = assignmentCleared ? assignmentChallenges : challenges;
     const total = dots.length;
-    // 「あと n つ」と「全部できた」は必須だけで数える（印の無いレッスンは全部が必須）
+    // 「あと n こ」と「全部できた」は必須だけで数える（印の無いレッスンは全部が必須）
     const required = challenges.filter((c) => !c.advanced);
     const remaining = required.filter((c) => !c.completed).length;
     const advanced = challenges.filter((c) => c.advanced);
@@ -504,7 +504,7 @@ LessonCompletedToast.propTypes = {
     onSubmitAssignment: PropTypes.func,
     challengeId: PropTypes.string,
     // レッスンのチャレンジ（丸の数と塗り。いまできた `challengeId` は強調。`advanced` は発展で、点線の丸・
-    // 「あと n つ」と「全部できた」に数えない）
+    // 「あと n こ」と「全部できた」に数えない）
     challenges: PropTypes.arrayOf(
         PropTypes.shape({
             id: PropTypes.string.isRequired,

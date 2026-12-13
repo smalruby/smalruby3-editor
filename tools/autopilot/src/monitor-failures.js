@@ -104,7 +104,7 @@ function mergeFailures(remote, local, dismissed) {
 
 /**
  * 「AI に調べてもらう」の依頼文。人間が autopilot とは別の Claude Code のセッションに貼る。
- * 入れるもの: 操作（人間の言葉と口の名前）・Issue（番号と題名）・時刻（JST）・エラー・daemon のログの該当の行・
+ * 入れるもの: 操作（人間の言葉と口の名前）・Issue（番号と題名）・時刻（JST）・エラー・送った body の形と送り手（#3551）・daemon のログの該当の行・
  * 調べるところ・`.claude/rules/autopilot/` に従って直すこと。最後に秘密を伏せる。
  * @param {object} f 失敗の 1 件（`actions.failures` か {@link localFailureEntry}）
  * @param {object} [ctx] { labels: 操作の名前 → 人間の言葉, title: Issue の題名 }
@@ -125,6 +125,12 @@ function failureRequestText(f, ctx) {
     lines.push('- 時刻: ' + failureClockJst(f.at));
     if (f.status) lines.push('- 応答: HTTP ' + f.status);
     lines.push('- エラー: ' + (f.error || '（エラーの文はありません）'));
+    // 送られた要求の手がかり（#3551）。値は残していないので、形と送り手から送り元を探してもらう
+    const req = f.request && typeof f.request === 'object' ? f.request : null;
+    if (req) {
+        lines.push('- 送った body の形（値は残していません）: `' + String(req.shape || '') + '`');
+        lines.push('- 送り手: User-Agent ' + (req.userAgent ? '`' + String(req.userAgent) + '`' : '（なし）') + '・?async=1 ' + (req.async ? 'あり' : 'なし'));
+    }
     lines.push('');
     const log = Array.isArray(f.logLines) ? f.logLines : [];
     if (f.local) {

@@ -419,6 +419,54 @@ function isFailedCheck(c) {
 }
 
 /**
+ * check の時刻（ms）。startedAt → completedAt → createdAt（GraphQL の StatusContext）の順に見る（#2712）。
+ * gh は時刻の無いものを Go のゼロの時刻（`0001-01-01T00:00:00Z`）で返すので、1970 年より前は「無い」とみなす。
+ * 時刻の項目（startedAt）はあるが値が無い・ゼロで、まだ終わっていない CheckRun（待ち行列にいる流し直し）は、
+ * いちばん新しいとみなして Infinity を返す。それ以外で時刻が無ければ null（時刻を取っていない入力は従来どおり）。
+ * @param {object} c
+ * @returns {number|null}
+ */
+function checkTimeMs(c) {
+    for (const v of [c.startedAt, c.completedAt, c.createdAt]) {
+        const t = Date.parse(v || '');
+        if (Number.isFinite(t) && t > 0) return t;
+    }
+    if (!isStatusContext(c) && Object.prototype.hasOwnProperty.call(c, 'startedAt')
+        && String(c.status || '').toUpperCase() !== 'COMPLETED') return Infinity;
+    return null;
+}
+
+/**
+ * statusCheckRollup から、同じ check の古い run を外す（#2712）。
+ * 流し直しや PR の開き直しで、同じ head に同じ check の run が 2 つ付くことがあり、
+ * `gh pr view --json statusCheckRollup` は両方を返す。古い失敗を数えると、通っても「CI が落ちている」になる。
+ * - CheckRun は workflow 名 + check 名、StatusContext は context 名でまとめ、時刻がいちばん新しいものだけを残す
+ * - まだ始まっていない run（時刻が無い・ゼロの時刻）は、いちばん新しいとみなす（流し直しを待つ。{@link checkTimeMs}）
+ * - まとまりの中に時刻のあるものが無ければ決めずに全部残す（従来どおり、落ちたものがあれば failure）
+ * - 並びは元の順（残したものの位置）を保つ
+ * @param {Array<object>} rollup
+ * @returns {Array<object>}
+ */
+function latestChecks(rollup) {
+    const list = Array.isArray(rollup) ? rollup.filter(Boolean) : [];
+    const keyOf = (c) => (isStatusContext(c)
+        ? `S\u0000${c.context || ''}`
+        : `C\u0000${c.workflowName || ''}\u0000${c.name || ''}`);
+    const best = new Map(); // key → {index, time}
+    list.forEach((c, i) => {
+        const t = checkTimeMs(c);
+        if (t === null) return;
+        const k = keyOf(c);
+        const cur = best.get(k);
+        if (!cur || t >= cur.time) best.set(k, { index: i, time: t });
+    });
+    return list.filter((c, i) => {
+        const b = best.get(keyOf(c));
+        return !b || b.index === i;
+    });
+}
+
+/**
  * statusCheckRollup から、落ちた check の名前を出す（重複なし・#2720）。
  * CheckRun は `name`、StatusContext は `context`。名前が無いものは `(名前なし)`。
  * コメントでバッククォートに入れるので、名前の中のバッククォートは `'` にする。
@@ -426,7 +474,7 @@ function isFailedCheck(c) {
  * @returns {string[]}
  */
 function failedCheckNames(rollup) {
-    const list = Array.isArray(rollup) ? rollup.filter(Boolean) : [];
+    const list = latestChecks(rollup);
     const names = [];
     for (const c of list) {
         if (!isFailedCheck(c)) continue;
@@ -454,11 +502,12 @@ function fixExhaustedEscalation(plan, round) {
  * statusCheckRollup（`gh pr view --json statusCheckRollup`）から CI の状態をまとめる。
  * - CheckRun: status が COMPLETED でなければ pending、conclusion が失敗系なら failure
  * - StatusContext: state が PENDING / EXPECTED なら pending、FAILURE / ERROR なら failure
+ * - 同じ check の run が複数あれば、いちばん新しいものだけで判定する（{@link latestChecks}・#2712）
  * @param {Array<object>} rollup
  * @returns {'success'|'pending'|'failure'|'none'}
  */
 function ciStateFromRollup(rollup) {
-    const list = Array.isArray(rollup) ? rollup.filter(Boolean) : [];
+    const list = latestChecks(rollup);
     if (!list.length) return 'none';
     let pending = false;
     for (const c of list) {
@@ -505,7 +554,7 @@ function autoMergePlan(facts, opts = {}) {
     }
     if (ci === 'pending') return { action: 'wait', reason: 'CI の結果待ち' };
     if (ci === 'none') {
-        // commitlint はパスで絞らずどの PR にも付くので、チェックが 0 件なのは Actions が起動していないとき
+        // repo-checks（Secrets, education content and rule paths）はパスで絞らずどの PR にも付くので、チェックが 0 件なのは Actions が起動していないとき
         // （GitHub の障害など）。CI を 1 度も走らせずにマージしないよう、チェックが付くまで待つ（#2838）
         const updated = Date.parse(facts.updatedAt || '') || 0;
         const warn = opts.warnMs == null ? CI_NOT_STARTED_WARN_MS : opts.warnMs;
@@ -669,6 +718,6 @@ module.exports = {
     isEpicFlowBase, altBranchName, mustFixPlan, resolveRunOutcome,
     normalizeDecision, decisionsFromResult, daemonDecision, decisionKey, mergeDecisionEntries,
     parseEpicDecisionsData, findEpicDecisionsComment, renderEpicDecisionsComment, nextEpicDecisionsBody,
-    mustExhaustedBody, failedCheckNames, fixExhaustedEscalation, ciStateFromRollup, autoMergePlan, selectAutoMergeCandidates, markAutoMergeContexts,
+    mustExhaustedBody, failedCheckNames, fixExhaustedEscalation, latestChecks, ciStateFromRollup, autoMergePlan, selectAutoMergeCandidates, markAutoMergeContexts,
     isHumanRelease, selectHumanReleases, fixResetRound, renderFixResetComment, fixResetPlan, roundSinceReset, fixResetRoundFromUnlabels,
 };

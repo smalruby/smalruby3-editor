@@ -61,7 +61,7 @@ cd packages/scratch-gui && npm exec jest test/unit/specific-file.test.js
 実行方法を選ぶ前に、**まず今いる場所を判定する**。次のワンライナーで分岐できる:
 
 ```bash
-if [ -f /.dockerenv ] || [ -n "$DEVPOD" ]; then
+if [ -f /.dockerenv ] || [ -n "$DEVPOD_COMPOSE_PROJECT_NAME" ]; then
   echo "INSIDE container → npm コマンドは直接実行（docker compose / bin/dx を付けない）"
   # 例: npm run lint
   #     cd packages/scratch-vm && npm exec tap -- test/unit/specific-file.js --disable-coverage
@@ -77,13 +77,13 @@ fi
 | シグナル | コンテナ内 | ホスト | 備考 |
 |---|---|---|---|
 | `[ -f /.dockerenv ]` | 存在する | 無い | 最も確実な普遍マーカー |
-| `$DEVPOD` | `true` | 未設定 | devpod が注入。最も明確 |
-| `$REMOTE_CONTAINERS` | `true` | 未設定 | devcontainer が設定 |
+| `$DEVPOD_COMPOSE_PROJECT_NAME` | compose のプロジェクトの名前（例: `default-sm-xxxxx`） | 未設定 | devpod が compose の形で入れる。`$DEVPOD` は入らない（空）ので見分けに使わない |
+| `$REMOTE_CONTAINERS` | `true` | 未設定 | VS Code の Dev Containers で開いたときだけ入る。devpod では空 |
 | `pwd` | `/app` 配下 | `/Users/.../smalruby3-editor` | cd で変わるので補助のみ |
 | `command -v docker` | **無い** | あり | ⚠️ **「docker が無い＝テスト不可」ではない**。docker が無いのは「コンテナ内にいる」証拠であり、npm を直接実行すればよい |
 
 > ⚠️ **よくある誤認（再発防止）**: コンテナ内では `docker` コマンドが無い。これを見て
-> 「環境が壊れている / テストを実行できない」と早合点しないこと。`/.dockerenv` か `$DEVPOD`
+> 「環境が壊れている / テストを実行できない」と早合点しないこと。`/.dockerenv` か `$DEVPOD_COMPOSE_PROJECT_NAME`
 > があれば**コンテナ内**であり、`npm run lint` 等を**ラッパー無しで直接実行できる**。
 
 > **読み替え規約**: 本ドキュメント（および `.claude/rules/`）の例で `docker compose run --rm app <CMD>`

@@ -29,9 +29,8 @@ import { en as lessonsEn, ja as lessonsJa, jaHira as lessonsJaHira } from './les
 const LESSON_MESSAGES = { ja: lessonsJa, 'ja-Hira': lessonsJaHira, en: lessonsEn };
 
 // One template per language. Each line is a function so plural forms (en)
-// and optional lines stay readable. Students read this, so counts use 「こ」
-// (「11 こ」reads better than「11 つ」for 10 and more); the teacher's UI keeps
-// 「つ」.
+// and optional lines stay readable. Counts use 「こ」 (「11 こ」reads better
+// than「11 つ」for 10 and more), the same as the rest of the UI.
 const TEXT = {
     ja: {
         intro: (course) => `「${course}」のレッスンにチャレンジしよう！`,

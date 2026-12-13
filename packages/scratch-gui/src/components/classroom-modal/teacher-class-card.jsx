@@ -11,7 +11,7 @@ import PropTypes from 'prop-types';
 import React, { useCallback } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { classColorStyle } from '../../lib/classroom-class-color.js';
-import { formatClassLabel } from '../../lib/classroom-class-label.js';
+import { formatClassLabel, formatSchoolYear } from '../../lib/classroom-class-label.js';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
 import ClassroomButton from './classroom-button.jsx';
 import ClassroomConfirmDialog from './classroom-confirm-dialog.jsx';
@@ -59,14 +59,7 @@ const genaiServiceName = (intl, genai) => {
  * @returns {string} the line
  */
 const yearSectionLine = (intl, group) => {
-    const year = intl.formatMessage(
-        {
-            defaultMessage: '{year} school year',
-            description: 'School year label of a class',
-            id: 'gui.classroom.classList.yearLabel',
-        },
-        { year: group.year },
-    );
+    const year = formatSchoolYear(intl, group.year);
     return group.section ? `${year}・${group.section}` : year;
 };
 
@@ -105,7 +98,7 @@ const ArchiveClassDialog = ({ error, errorTitle, group, isLoading, onCancel, onC
             confirmTestId="classroom-class-archive-confirm"
             isLoading={isLoading}
             testId="classroom-class-archive-dialog"
-            title={intl.formatMessage(messages.archiveConfirmTitle, { name: formatClassLabel(group) })}
+            title={intl.formatMessage(messages.archiveConfirmTitle, { name: formatClassLabel(group, intl) })}
             onCancel={onCancel}
             onConfirm={onConfirm}
         >
@@ -140,6 +133,7 @@ ArchiveClassDialog.propTypes = {
  * @param {Array<object>} props.groups - every class of the teacher (for the color)
  * @param {boolean} props.isLoading - whether a request is in flight
  * @param {?{classroom: object, date: string}} props.nextLesson - the next lesson of the class
+ * @param {number} [props.undecidedCount] - assignments of the class whose lesson date is undecided (#3470)
  * @param {Function} props.onRequestArchive - asks to archive the class (opens the confirmation)
  * @param {Function} props.onRestoreGroup - restores an archived class
  * @param {Function} props.onSelectGroup - opens the class
@@ -158,6 +152,7 @@ const ClassCard = ({
     onSelectGroup,
     onShowEvaluation,
     onShowSettings,
+    undecidedCount = 0,
 }) => {
     const intl = useIntl();
     const handleOpen = useCallback(() => onSelectGroup(group), [onSelectGroup, group]);
@@ -167,7 +162,7 @@ const ClassCard = ({
     const handleArchive = useCallback(() => onRequestArchive(group.groupId), [onRequestArchive, group.groupId]);
     const isArchived = group.status === 'archived';
     const genaiName = genaiServiceName(intl, group.genai);
-    const label = formatClassLabel(group);
+    const label = formatClassLabel(group, intl);
     const id = group.groupId;
 
     let nextLine;
@@ -194,6 +189,18 @@ const ClassCard = ({
                     name,
                 }}
             />
+        );
+    } else if (undecidedCount > 0) {
+        // 標準課題から作って授業日をまだ決めていない課題だけが残っているとき（#3470）。
+        nextLine = (
+            <span data-testid={`classroom-class-next-undecided-${group.groupId}`}>
+                <FormattedMessage
+                    defaultMessage="Next lesson undecided ({count, plural, one {# assignment} other {# assignments}} without a lesson date)"
+                    description="Class card line when no lesson date is ahead but some assignments have their lesson date undecided (#3470)"
+                    id="gui.classroom.classList.nextLessonUndecided"
+                    values={{ count: undecidedCount }}
+                />
+            </span>
         );
     } else {
         nextLine = (
@@ -385,6 +392,7 @@ ClassCard.propTypes = {
     onSelectGroup: PropTypes.func.isRequired,
     onShowEvaluation: PropTypes.func,
     onShowSettings: PropTypes.func.isRequired,
+    undecidedCount: PropTypes.number,
 };
 
 export { ArchiveClassDialog, yearSectionLine };

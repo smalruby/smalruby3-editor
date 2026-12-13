@@ -229,6 +229,53 @@ const VariableUtils = {
         return this._context.broadcastMsgs[keys[0]];
     },
 
+    /**
+     * The list of a parameter that gets an array (issue #2665, `_listParameterIndexes`): a local list
+     * of the method (`_data_2_`, read with `@ruby:lvar:data:2`). The method reads it where it reads the
+     * parameter, and a call copies the array into it before calling.
+     * @param {string} name - The name of the method.
+     * @param {number} index - The index of the parameter.
+     * @returns {?object} The list in the converter's stores, or null when no `def` has the parameter.
+     */
+    _listOfParameter(name, index) {
+        const analysis = this._context.analysis;
+        const definition = analysis && analysis.procedures.definitions.find((d) => d.name === name && !d.onSelf);
+        if (!definition || index >= definition.requireds.length) return null;
+        const originalName = this._toSnakeCaseLowercase(definition.requireds[index]);
+        const scopeIndex = this._scopeIndexOfDef(definition.node);
+        const transformedName = `_${originalName}_${scopeIndex}_`;
+        let list = this._context.lists[transformedName];
+        if (!list) {
+            list = {
+                id: Blockly.utils.idGenerator.genUid(),
+                name: transformedName,
+                originalName,
+                scope: 'local',
+                scopeIndex,
+                type: Variable.LIST_TYPE,
+                isArgument: false,
+                dataType: null,
+            };
+            this._context.store.setVariable('lists', transformedName, list);
+        }
+        return list;
+    },
+
+    /**
+     * The list of the parameter that a read of a local in a method is, when the parameter gets an
+     * array (issue #2665).
+     * @param {string} name - The normalized name of the local.
+     * @returns {?object} The list, or null.
+     */
+    _listOfParameterRead(name) {
+        if (!this._context.currentProcedureName) return null;
+        const procedure = this._lookupProcedure(this._context.currentProcedureName);
+        if (!procedure || !procedure.listArguments) return null;
+        return Object.prototype.hasOwnProperty.call(procedure.listArguments, name)
+            ? procedure.listArguments[name]
+            : null;
+    },
+
     _lookupProcedure(name) {
         name = name.toString();
         return this._context.procedures[name];

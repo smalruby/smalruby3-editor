@@ -346,3 +346,143 @@ test('つないだ実機: 速さは通常のブロックと共有し、向きを
             t.end();
         });
 });
+
+/**
+ * 命令の記録の項目から、seq と t を除いたもの（比べやすくする）。
+ * @param {object} ext - 拡張機能
+ * @returns {Array<object>} 記録
+ */
+const logOf = (ext) =>
+    ext.getCommandLog().map((entry) => {
+        const copy = { ...entry };
+        delete copy.seq;
+        delete copy.t;
+        return copy;
+    });
+
+test('命令の記録: 通常モードのブラウザでは、部品のブロックも通常のブロックと同じ形で残す（#3063）', (t) => {
+    const runtime = createRuntime();
+    const ext = new SmalrubotS1Blocks(runtime);
+    ext.studuinoLed({ PORT: 'A0', STATE: 'on' });
+    ext.studuinoLed({ PORT: 'A1', STATE: 'off' });
+    // 速さを変えるだけのブロックは、通常のブロックと同じく残さない
+    ext.studuinoDcMotorSpeed({ PORT: 'M1', SPEED: 80 });
+    ext.studuinoDcMotorDirection({ PORT: 'M1', DIRECTION: 'reverse' });
+    // 速さを決めていない M2 は既定の速さ（%）
+    ext.studuinoDcMotorDirection({ PORT: 'M2', DIRECTION: 'normal' });
+    ext.studuinoDcMotorStop({ PORT: 'M1', MODE: 'brake' });
+    ext.studuinoDcMotorStop({ PORT: 'M2', MODE: 'coast' });
+    ext.studuinoServo({ PORT: 'D10', ANGLE: 45.4 });
+    ext.setPracticeSensorValue('A6', 512);
+    t.equal(ext.studuinoLightSensor({ PORT: 'A6' }), 512);
+    ext.setPracticeSensorValue('A2', 0);
+    t.equal(ext.studuinoTouchSensorPressed({ PORT: 'A2' }), true);
+    ext.setPracticeSensorValue('A2', 1);
+    t.equal(ext.studuinoTouchSensorPressed({ PORT: 'A2' }), false);
+    t.same(logOf(ext), [
+        { board: 'practice', kind: 'led', port: 'A0', value: 'on' },
+        { board: 'practice', kind: 'led', port: 'A1', value: 'off' },
+        { board: 'practice', kind: 'motor', port: 'M1', value: 'reverse', speed: 80 },
+        { board: 'practice', kind: 'motor', port: 'M2', value: 'normal', speed: 50 },
+        { board: 'practice', kind: 'motor', port: 'M1', value: 'stop', speed: 0 },
+        { board: 'practice', kind: 'motor', port: 'M2', value: 'stop', speed: 0 },
+        { board: 'practice', kind: 'servo', port: 'D10', value: 45 },
+        { board: 'practice', kind: 'sensorRead', port: 'A6', sensor: 'light', value: 512 },
+        // タッチセンサーは通常のブロックと同じく 0 = 押した
+        { board: 'practice', kind: 'sensorRead', port: 'A2', sensor: 'touch', value: 0 },
+        { board: 'practice', kind: 'sensorRead', port: 'A2', sensor: 'touch', value: 1 },
+    ]);
+    t.end();
+});
+
+test('命令の記録: 割り当てていないポート・知らない値・ブザーは残さない（#3063）', (t) => {
+    const runtime = createRuntime();
+    const ext = new SmalrubotS1Blocks(runtime);
+    ext.studuinoLed({ PORT: 'A3', STATE: 'on' });
+    ext.studuinoLed({ PORT: 'A6', STATE: 'on' }); // A6 は光センサー
+    ext.studuinoLed({ PORT: 'A0', STATE: 'blink' });
+    ext.studuinoDcMotorDirection({ PORT: 'M1', DIRECTION: 'sideways' });
+    ext.studuinoDcMotorStop({ PORT: 'M1', MODE: 'jump' });
+    ext.studuinoServo({ PORT: 'D9', ANGLE: 10 });
+    ext.studuinoBuzzerOn({ PORT: 'A3', PITCH: 440 });
+    ext.studuinoTemperatureSensor({ PORT: 'A3' });
+    t.same(logOf(ext), []);
+    t.end();
+});
+
+test('命令の記録: Studuino モードでは、ほかのポートの部品と、予約したサーボモーターも残す（#3063）', (t) => {
+    const runtime = createRuntime();
+    const ext = new SmalrubotS1Blocks(runtime);
+    setStuduinoSettings(runtime, {
+        mode: 'studuino',
+        ports: {
+            D9: 'servo_motor',
+            D10: 'servo_motor',
+            A3: 'led',
+            A4: 'temperature_sensor',
+            A2: 'push_switch',
+        },
+    });
+    ext.studuinoLed({ PORT: 'A3', STATE: 'on' });
+    ext.studuinoServoReserve({ PORT: 'D9', ANGLE: 30 });
+    ext.studuinoServoReserve({ PORT: 'D10', ANGLE: 120 });
+    ext.studuinoServoMoveReserved({});
+    ext.setStuduinoPracticeInput('A4', 300);
+    t.equal(ext.studuinoTemperatureSensor({ PORT: 'A4' }), 300);
+    ext.setStuduinoPracticeInput('A2', true);
+    t.equal(ext.studuinoButtonPressed({ PORT: 'A2' }), true);
+    t.same(logOf(ext), [
+        { board: 'practice', kind: 'led', port: 'A3', value: 'on' },
+        { board: 'practice', kind: 'servo', port: 'D9', value: 30 },
+        { board: 'practice', kind: 'servo', port: 'D10', value: 120 },
+        { board: 'practice', kind: 'sensorRead', port: 'A4', sensor: 'temperature', value: 300 },
+        { board: 'practice', kind: 'sensorRead', port: 'A2', sensor: 'button', value: 0 },
+    ]);
+    t.end();
+});
+
+test('命令の記録: M 秒で動かすあいだは、角度が変わったときだけ残す（#3063）', (t) => {
+    const runtime = createRuntime();
+    const ext = new SmalrubotS1Blocks(runtime);
+    setStuduinoSettings(runtime, { mode: 'studuino', ports: { D9: 'servo_motor' } });
+    ext.studuinoServo({ PORT: 'D9', ANGLE: 0 });
+    ext.studuinoServoReserve({ PORT: 'D9', ANGLE: 10 });
+    let elapsed = 0;
+    const util = { stackFrame: {}, yield: () => {} };
+    ext.studuinoServoMoveReservedIn({ SECS: 1 }, util);
+    // 時計を差しかえて、いくつかのフレームを動かす
+    util.stackFrame.studuinoMove.timer = { timeElapsed: () => elapsed };
+    [10, 20, 500, 520, 1000].forEach((ms) => {
+        elapsed = ms;
+        ext.studuinoServoMoveReservedIn({ SECS: 1 }, util);
+    });
+    t.same(
+        logOf(ext).map((entry) => entry.value),
+        [0, 5, 10],
+        '0（はじめ）・5（途中）・10（終わり）。0 のまま・5 のままのフレームは残さない',
+    );
+    t.end();
+});
+
+test('命令の記録: M 秒で動かす最後の角度は、変わらなくても残す（通常のブロックと同じ・#3063）', (t) => {
+    const runtime = createRuntime();
+    const ext = new SmalrubotS1Blocks(runtime);
+    setStuduinoSettings(runtime, { mode: 'studuino', ports: { D9: 'servo_motor' } });
+    ext.studuinoServo({ PORT: 'D9', ANGLE: 10 });
+    // いまと同じ角度へ M 秒で動かす
+    ext.studuinoServoReserve({ PORT: 'D9', ANGLE: 10 });
+    let elapsed = 0;
+    const util = { stackFrame: {}, yield: () => {} };
+    ext.studuinoServoMoveReservedIn({ SECS: 1 }, util);
+    util.stackFrame.studuinoMove.timer = { timeElapsed: () => elapsed };
+    [500, 1000].forEach((ms) => {
+        elapsed = ms;
+        ext.studuinoServoMoveReservedIn({ SECS: 1 }, util);
+    });
+    t.same(
+        logOf(ext).map((entry) => entry.value),
+        [10, 10],
+        '10（はじめ）・10（終わり）。途中の 10 のままのフレームは残さない',
+    );
+    t.end();
+});

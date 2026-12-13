@@ -34,7 +34,7 @@ check_list() {
     # ホストに控えが無いまま bind mount すると、Docker は空のディレクトリを作って渡す。
     # ファイルでなければ、分かる言葉で止める（閉じる側に倒す）。
     if [ ! -f "$file" ] || [ ! -r "$file" ]; then
-        log "読めるファイルでない: $file（ディレクトリなら、ホストに控えのファイルが無いまま渡している）"
+        log "読めるファイルでない: ${file}（ディレクトリなら、ホストに控えのファイルが無いまま渡している）"
         return 1
     fi
     bad=0
@@ -87,9 +87,9 @@ check_list "$COMMON_LIST" || { log "共通の一覧に誤りがあるので起�
 mkdir -p "$RUN_DIR"
 LOCAL_OUT="$RUN_DIR/allowlist.local.txt"
 if [ -e "$LOCAL_LIST" ]; then
-    check_list "$LOCAL_LIST" || { log "個人の追加（$LOCAL_LIST）に誤りがあるので起動しない"; exit 1; }
+    check_list "$LOCAL_LIST" || { log "個人の追加（${LOCAL_LIST}）に誤りがあるので起動しない"; exit 1; }
     list_names "$LOCAL_LIST" > "$LOCAL_OUT"
-    log "個人の追加: $(wc -l < "$LOCAL_OUT") 件（$LOCAL_LIST）"
+    log "個人の追加: $(wc -l < "$LOCAL_OUT") 件（${LOCAL_LIST}）"
 else
     : > "$LOCAL_OUT"
     log "個人の追加: なし"

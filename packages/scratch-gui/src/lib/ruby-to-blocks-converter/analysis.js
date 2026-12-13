@@ -494,6 +494,33 @@ const definitionCollector = (lineOf) => {
     const definitions = [];
     const ofNode = new Map();
     const open = [];
+    // The arguments of the calls of methods, by the name of the method (`callArguments`): which
+    // parameter may get an array (issue #2665, `_listParameterIndexes`).
+    const callArguments = Object.create(null);
+    const collectCallArguments = (node, current) => {
+        const receiverType = nodeTypeName(node.receiver);
+        if (node.receiver && receiverType !== 'SelfNode') return;
+        const args = node.arguments_ ? node.arguments_.arguments_ : [];
+        if (args.length === 0 || node.block) return;
+        const name = String(node.name);
+        if (!callArguments[name]) callArguments[name] = [];
+        callArguments[name].push({
+            node,
+            args: args.map((arg) => {
+                const argType = nodeTypeName(arg);
+                if (argType === 'InstanceVariableReadNode' || argType === 'GlobalVariableReadNode') {
+                    return { rubyName: String(arg.name) };
+                }
+                // A parameter of the method that the call is in (`goukei(data)` in `def heikin(data)`)
+                if (argType === 'LocalVariableReadNode' && current && current.requireds.includes(String(arg.name))) {
+                    return {
+                        parameter: { method: current.name, index: current.requireds.indexOf(String(arg.name)) },
+                    };
+                }
+                return { other: true };
+            }),
+        });
+    };
     const enter = (node, type) => {
         if (type === 'DefNode') {
             const params = node.parameters;
@@ -515,6 +542,7 @@ const definitionCollector = (lineOf) => {
             return;
         }
         const current = open[open.length - 1];
+        if (type === 'CallNode') collectCallArguments(node, current);
         if (!current) return;
         if (type === 'ReturnNode') {
             // Any `return` (a bare one too) sets `_return_<name>_`, so the method returns a value and
@@ -528,7 +556,7 @@ const definitionCollector = (lineOf) => {
     const leave = (node, type) => {
         if (type === 'DefNode') open.pop();
     };
-    return { enter, leave, finish: () => ({ definitions, ofNode: readOnlyMap(ofNode) }) };
+    return { enter, leave, finish: () => ({ definitions, ofNode: readOnlyMap(ofNode), callArguments }) };
 };
 
 /**
@@ -604,8 +632,9 @@ const classCollector = (lineOf) => {
  *   block of the script) and `splitNames` (locals that are separate in each block of the script).
  * - `procedures`: `valueCallCounts[name]` (calls whose value is used),
  *   `definitions` (the methods made with `def`: the parameters, whether a `return` is in the body
- *   (`hasReturn`) and whether one returns a value (`returnsValue`)) and `ofNode` (a DefNode -> its
- *   entry).
+ *   (`hasReturn`) and whether one returns a value (`returnsValue`)), `ofNode` (a DefNode -> its
+ *   entry) and `callArguments[name]` (the calls of a method and what each argument is: an instance or
+ *   a global variable, a parameter of the method that the call is in, or something else).
  * - `classes`: `classes` and `modules`, with what is directly in their bodies and their
  *   `structure` (`class-analysis.js`), and `ofNode` (a ClassNode / ModuleNode -> its entry).
  * - `symbols`: every symbol that the code writes (`:name`), the candidates of `$_symbols_`.

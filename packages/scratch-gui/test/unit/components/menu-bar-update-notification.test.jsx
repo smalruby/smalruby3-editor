@@ -79,7 +79,7 @@ const findUpdate = () => {
     });
 };
 
-describe('MenuBar version update notification while a student is in a class', () => {
+describe('MenuBar version update notification in a class or while a teacher is logged in', () => {
     beforeEach(() => {
         onUpdateAvailable = null;
     });
@@ -113,9 +113,25 @@ describe('MenuBar version update notification while a student is in a class', ()
         expect(queryByText(UPDATE_TEXT)).toBeTruthy();
     });
 
-    test('shows the notification while a teacher is logged in, even in a class', () => {
+    test('does not show the notification while a teacher is logged in, even in a class', () => {
         const { queryByText } = render(ui(buildStore({ classroom: { ...joined, teacherLoggedIn: true } })));
         findUpdate();
+        expect(queryByText(UPDATE_TEXT)).toBeFalsy();
+    });
+
+    test('does not show the notification while a teacher is logged in, outside a class', () => {
+        const { queryByText } = render(ui(buildStore({ classroom: { teacherLoggedIn: true } })));
+        findUpdate();
+        expect(queryByText(UPDATE_TEXT)).toBeFalsy();
+    });
+
+    test('hides a shown notification when a teacher logs in, and shows it after the logout', () => {
+        const { queryByText, rerender } = render(ui(buildStore()));
+        findUpdate();
+        expect(queryByText(UPDATE_TEXT)).toBeTruthy();
+        rerender(ui(buildStore({ classroom: { teacherLoggedIn: true } })));
+        expect(queryByText(UPDATE_TEXT)).toBeFalsy();
+        rerender(ui(buildStore()));
         expect(queryByText(UPDATE_TEXT)).toBeTruthy();
     });
 });

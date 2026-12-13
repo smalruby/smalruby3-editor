@@ -25,7 +25,7 @@ const renderBand = (props, { locale = 'en', messages = en } = {}) =>
     );
 
 describe('LessonAssignmentBand', () => {
-    test('one sentence: name, condition and「あと N つ（★ R つ）で課題クリア」, no circles (#1771)', () => {
+    test('one sentence: name, condition and「あと N こ（★ R こ）で課題クリア」, no circles (#1771)', () => {
         const l = lesson({ completion: { type: 'count', count: 3 } });
         const { getByTestId, queryAllByTestId } = renderBand(
             {
@@ -36,11 +36,11 @@ describe('LessonAssignmentBand', () => {
             { locale: 'ja', messages: ja },
         );
         expect(getByTestId('lesson-assignment-band-name')).toHaveTextContent('第1回');
-        expect(getByTestId('lesson-assignment-band-condition')).toHaveTextContent('条件: 3 つ（★ をふくむ）');
+        expect(getByTestId('lesson-assignment-band-condition')).toHaveTextContent('条件: 3 こ（★ をふくむ）');
         expect(queryAllByTestId('lesson-assignment-dot')).toHaveLength(0);
-        expect(getByTestId('lesson-assignment-remaining')).toHaveTextContent('あと 2 つ（★ 1 つ）で課題クリア');
+        expect(getByTestId('lesson-assignment-remaining')).toHaveTextContent('あと 2 こ（★ 1 こ）で課題クリア');
         expect(getByTestId('lesson-assignment-band')).toHaveTextContent(
-            '課題第1回条件: 3 つ（★ をふくむ）あと 2 つ（★ 1 つ）で課題クリア',
+            '課題第1回条件: 3 こ（★ をふくむ）あと 2 こ（★ 1 こ）で課題クリア',
         );
     });
 
@@ -50,7 +50,7 @@ describe('LessonAssignmentBand', () => {
             { status: assignmentProgress(l, progressOf('blocks-l1-arrow-move')) },
             { locale: 'ja', messages: ja },
         );
-        expect(getByTestId('lesson-assignment-remaining')).toHaveTextContent(/^あと 2 つで課題クリア$/);
+        expect(getByTestId('lesson-assignment-remaining')).toHaveTextContent(/^あと 2 こで課題クリア$/);
     });
 
     test('English wording', () => {
@@ -102,13 +102,13 @@ describe('LessonAssignmentBand', () => {
         expect(queryByTestId('lesson-assignment-band-submit')).toBeNull();
     });
 
-    test('compact: only「あと N つ（★ R つ）」, no circles, in one line', () => {
+    test('compact: only「あと N こ（★ R こ）」, no circles, in one line', () => {
         const { getByTestId, queryByTestId, queryAllByTestId, rerender } = renderBand(
             { status: assignmentProgress(lesson(), progressOf('blocks-l1-key-sound')), variant: 'compact' },
             { locale: 'ja', messages: ja },
         );
         expect(getByTestId('lesson-task-bar-assignment')).toBeInTheDocument();
-        expect(getByTestId('lesson-assignment-remaining')).toHaveTextContent(/^あと 3 つ（★ 1 つ）$/);
+        expect(getByTestId('lesson-assignment-remaining')).toHaveTextContent(/^あと 3 こ（★ 1 こ）$/);
         expect(queryAllByTestId('lesson-assignment-dot')).toHaveLength(0);
         expect(queryByTestId('lesson-assignment-band-condition')).toBeNull();
         rerender(
@@ -119,7 +119,7 @@ describe('LessonAssignmentBand', () => {
                 />
             </IntlProvider>,
         );
-        expect(getByTestId('lesson-assignment-remaining')).toHaveTextContent(/^あと 2 つ$/);
+        expect(getByTestId('lesson-assignment-remaining')).toHaveTextContent(/^あと 2 こ$/);
     });
 
     test('after the first submission the guidance and the button are hidden (like the class screen)', () => {
@@ -140,7 +140,7 @@ describe('LessonAssignmentBand', () => {
             { status: assignmentProgress(l, progressOf()) },
             { locale: 'ja', messages: ja },
         );
-        expect(getByTestId('lesson-assignment-remaining')).toHaveTextContent('あと 1 つで課題クリア');
+        expect(getByTestId('lesson-assignment-remaining')).toHaveTextContent('あと 1 こで課題クリア');
         expect(getByTestId('lesson-assignment-band-unknown')).toHaveTextContent('ページを読み込み直してね');
     });
 });
