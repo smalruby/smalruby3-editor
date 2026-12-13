@@ -109,6 +109,8 @@ describe('LessonsLibrary', () => {
             'seitakakkei-wo-kakou',
             'chihou-quiz-wo-tsukurou',
             'catch-game-wo-tsukurou',
+            // 小学 6 年（#3702）
+            'guidebook-wo-tsukurou',
             'chat-wo-tsukurou',
             'sensor-robot-wo-ugokasou',
             'manpokei-wo-tsukurou',

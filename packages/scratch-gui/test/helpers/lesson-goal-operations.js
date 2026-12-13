@@ -521,4 +521,30 @@ export const OPERATIONS = {
         touch(true);
         await sleep(150);
     },
+    // コース「ガイドブックをつくろう」（#3702）。code（建物の答え）は作品のネコ（Sprite1）に入り、木・矢印・ボタン・
+    // 足した場所は spriteCodes のスプライトに入る。旗ではじめのページにしてから、矢印を押してページを進める
+    'guide-l1-intro': async ({ clickSprite }) => clickSprite('Sprite1'),
+    'guide-l1-signal': async ({ vm, clickSprite }) => {
+        vm.greenFlag();
+        await sleep(100);
+        await clickSprite('Arrow1');
+    },
+    'guide-l1-fix': async ({ vm, clickSprite }) => {
+        vm.greenFlag();
+        await sleep(100);
+        await clickSprite('Arrow1');
+        await clickSprite('Tree1');
+    },
+    'guide-l1-back': async ({ vm, clickSprite }) => {
+        vm.greenFlag();
+        await sleep(100);
+        await clickSprite('Arrow1');
+        await clickSprite('Button2');
+    },
+    'guide-l1-more': async ({ vm, clickSprite }) => {
+        vm.greenFlag();
+        await sleep(100);
+        await clickSprite('Arrow1');
+        await clickSprite('Bananas');
+    },
 };

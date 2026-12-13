@@ -30,6 +30,7 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'sensor-robot-wo-ugokasou',
         'narabekae-sagasu',
         'ai-ni-miwakesaseyou',
+        'guidebook-wo-tsukurou',
         'ai-ni-soudan-shite-tsukurou',
     ]),
     lessons: Object.freeze([
@@ -71,6 +72,7 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'sensor-l1',
         'sort-l1',
         'tm-l1',
+        'guide-l1',
         'ai-l1',
     ]),
     challenges: Object.freeze([
@@ -232,6 +234,11 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'tm-l1-fix',
         'tm-l1-confidence',
         'tm-l1-unsure',
+        'guide-l1-intro',
+        'guide-l1-signal',
+        'guide-l1-fix',
+        'guide-l1-back',
+        'guide-l1-more',
         'ai-l1-walk',
         'ai-l1-greet',
         'ai-l1-fix',

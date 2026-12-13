@@ -6645,6 +6645,264 @@ const aiLesson1 = defineLesson({
     ],
 });
 
+// コース「ガイドブックをつくろう」（小学 6 年・#3702。小学校の情報の領域の EPIC #3698 の B4）。次の学習指導要領の案の
+// 小 6「特定の動作に反応して複数のプログラム」に当たり、中 2「チャットをつくろう」（合図・メッセージ）につながる。
+// 町のガイドブックを作る: 場所（スプライト）を押したら紹介する → 矢印を押したら合図「つぎへ」を送り、建物と木が
+// それぞれ受け取って、ページ（見えている場所）を切りかえる → 友達に使ってもらって、見つかったまちがいを直す
+// （「予想 → 実行 → 照らし合わせ → 直す」の柱）。発展は、もどるボタン（2 つめの合図）と、場所をふやす。
+// どのチャレンジも新しい作品で、ネコをライブラリの Buildings（町）・Tree1（公園）・Arrow1（つぎへのボタン）に置きかえて
+// 始める。判定は動いた結果（押したスクリプトで言った・合図を受け取ったスクリプトで隠した／出した）で見る
+const GUIDE_TOWN = 'Buildings';
+const GUIDE_PARK = 'Tree1';
+const GUIDE_NEXT_BUTTON = 'Arrow1';
+const GUIDE_BACK_BUTTON = 'Button2';
+const GUIDE_SHOP = 'Bananas';
+const GUIDE_SPRITES = Object.freeze([GUIDE_TOWN, GUIDE_PARK, GUIDE_NEXT_BUTTON]);
+// 言語ごとの言葉（紹介の文・合図の名前）。nextTypo は 3 の友達が見つけるまちがい（木が待つ合図の名前がちがう）
+const GUIDE_WORDS = Object.freeze({
+    ja: Object.freeze({
+        town: ['ここは 駅前の 町だよ', 'お店が たくさん あるよ'],
+        park: ['ここは 公園だよ', '大きな 木が あるよ'],
+        shop: ['ここは くだもの屋さんだよ', 'あまい バナナが あるよ'],
+        next: 'つぎへ',
+        nextTypo: 'つぎ',
+        back: 'もどる',
+    }),
+    'ja-Hira': Object.freeze({
+        town: ['ここは えきまえの まちだよ', 'おみせが たくさん あるよ'],
+        park: ['ここは こうえんだよ', 'おおきな きが あるよ'],
+        shop: ['ここは くだものやさんだよ', 'あまい バナナが あるよ'],
+        next: 'つぎへ',
+        nextTypo: 'つぎ',
+        back: 'もどる',
+    }),
+    en: Object.freeze({
+        town: ['This is the town by the station', 'There are many shops'],
+        park: ['This is the park', 'There is a big tree'],
+        shop: ['This is the fruit shop', 'We have sweet bananas'],
+        next: 'next',
+        nextTypo: 'nxt',
+        back: 'back',
+    }),
+});
+const guideLocalized = (make) =>
+    Object.fromEntries(Object.entries(GUIDE_WORDS).map(([locale, words]) => [locale, make(words)]));
+const guideNames = (key) => [...new Set(Object.values(GUIDE_WORDS).map((words) => words[key]))];
+const GUIDE_CLICK = Object.freeze({ hat: 'event_whenthisspriteclicked' });
+// 合図を受け取ったとき（ほかのスプライトが送った合図。名前はどの locale のものでも通す）
+const guideReceived = (key) => ({
+    hat: 'event_whenbroadcastreceived',
+    message: guideNames(key),
+    target: 'sprite',
+    sentBy: 'other',
+});
+const GUIDE_SEND = { opcode: ['event_broadcast', 'event_broadcastandwait'] };
+const GUIDE_SAY = ['looks_sayforsecs', 'looks_say'];
+const GUIDE_PARK_TEXT = /(公園|こうえん|park)/i;
+// 5 で足した場所の紹介（町と公園の紹介の文ではない文）
+const GUIDE_NEW_PLACE_TEXT =
+    /^(?![\s\S]*(駅前|えきまえ|station|お店が|おみせが|shops|公園|こうえん|park|大きな 木|おおきな き|big tree))[\s\S]*\S/i;
+const guideSayLines = (lines) => lines.map((text) => `  say("${text}", 2)\n`).join('');
+const guideIntro = (lines) => `when_clicked do\n${guideSayLines(lines)}end\n`;
+const guideOnFlag = (action) => `when_flag_clicked do\n  ${action}\nend\n`;
+const guideOnReceive = (name, action) => `when_receive("${name}") do\n  ${action}\nend\n`;
+const guideSend = (name) => `when_clicked do\n  broadcast("${name}")\nend\n`;
+const guideJoin = (...scripts) => scripts.join('\n');
+// 1 の答え（建物）: 押したら町の紹介を 2 つ言う
+const GUIDE_TOWN_INTRO = guideLocalized((w) => guideIntro(w.town));
+// 2 の答え: 矢印を押したら「つぎへ」を送る。建物は旗で出て「つぎへ」で隠れ、木は旗で隠れて「つぎへ」で出る
+const GUIDE_TOWN_PAGE = guideLocalized((w) =>
+    guideJoin(guideIntro(w.town), guideOnFlag('show'), guideOnReceive(w.next, 'hide')),
+);
+const GUIDE_PARK_PAGE = guideLocalized((w) => guideJoin(guideOnFlag('hide'), guideOnReceive(w.next, 'show')));
+const GUIDE_NEXT_SEND = guideLocalized((w) => guideSend(w.next));
+// 3 の始め（友達に使ってもらう前のガイドブック）: 木の紹介が旗のスクリプトに入っていて、木の待つ合図の名前がちがう
+const GUIDE_PARK_BUGGY = guideLocalized((w) =>
+    guideJoin(
+        guideOnFlag('hide'),
+        guideOnReceive(w.nextTypo, 'show'),
+        `when_flag_clicked do\n${guideSayLines(w.park)}end\n`,
+    ),
+);
+// 3 の答え（木）: 押したら公園の紹介を言い、「つぎへ」で出る
+const GUIDE_PARK_FIXED = guideLocalized((w) =>
+    guideJoin(guideOnFlag('hide'), guideOnReceive(w.next, 'show'), guideIntro(w.park)),
+);
+// 4 の答え: ボタンを押したら「もどる」を送り、建物は出て、木は隠れる
+const GUIDE_TOWN_BACK = guideLocalized((w) =>
+    guideJoin(
+        guideIntro(w.town),
+        guideOnFlag('show'),
+        guideOnReceive(w.next, 'hide'),
+        guideOnReceive(w.back, 'show'),
+    ),
+);
+const GUIDE_PARK_BACK = guideLocalized((w) =>
+    guideJoin(
+        guideOnFlag('hide'),
+        guideOnReceive(w.next, 'show'),
+        guideIntro(w.park),
+        guideOnReceive(w.back, 'hide'),
+    ),
+);
+const GUIDE_BACK_SEND = guideLocalized((w) => guideSend(w.back));
+// 5 の答え（足した場所）: 公園といっしょに「つぎへ」で出て、押したら紹介する
+const GUIDE_SHOP_PAGE = guideLocalized((w) =>
+    guideJoin(guideOnFlag('hide'), guideOnReceive(w.next, 'show'), guideIntro(w.shop)),
+);
+// 2 からの始め（前の段の答え）と、3 からの始め
+const GUIDE_SIGNAL_START = Object.freeze({ sprites: GUIDE_SPRITES, code: GUIDE_TOWN_INTRO });
+const GUIDE_FIXED_START = Object.freeze({
+    sprites: GUIDE_SPRITES,
+    code: GUIDE_TOWN_PAGE,
+    spriteCodes: [
+        { sprite: GUIDE_PARK, code: GUIDE_PARK_FIXED },
+        { sprite: GUIDE_NEXT_BUTTON, code: GUIDE_NEXT_SEND },
+    ],
+});
+
+const guideLesson1 = defineLesson({
+    id: 'guide-l1',
+    challenges: [
+        // 1 場所を押したら紹介しよう: 建物を押したら、町の紹介を 2 つ言う
+        {
+            id: 'guide-l1-intro',
+            card: { category: CATEGORIES.LOOKS, main: CATEGORIES.LOOKS },
+            task: challengeMessage('guide-l1-intro', 'task'),
+            setup: { sprites: GUIDE_SPRITES },
+            steps: withTitles('guide-l1-intro', [
+                { target: HINT_TARGETS.SPRITE_LIST, spotlight: true },
+                { target: HINT_TARGETS.PALETTE, blocks: GUIDE_TOWN_INTRO },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('guide-l1-intro', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: GUIDE_CLICK,
+                    blocks: [{ opcode: GUIDE_SAY, distinct: 'MESSAGE', count: 2 }],
+                },
+            ],
+            quiz: challengeQuiz('guide-l1-intro', 1),
+            code: GUIDE_TOWN_INTRO,
+        },
+        // 2 合図でページを切りかえよう: 矢印を押す（1 つの動作）と、合図「つぎへ」を受け取った建物と木が、それぞれの
+        // プログラムで動く（建物は隠れ、木は出る）。旗で始めのページ（建物だけ）にもどす
+        {
+            id: 'guide-l1-signal',
+            card: { category: CATEGORIES.EVENTS, main: CATEGORIES.EVENTS },
+            task: challengeMessage('guide-l1-signal', 'task'),
+            setup: GUIDE_SIGNAL_START,
+            steps: withTitles('guide-l1-signal', [
+                { target: HINT_TARGETS.SPRITE_LIST, spotlight: true },
+                { target: HINT_TARGETS.PALETTE, blocks: GUIDE_NEXT_SEND },
+                { target: HINT_TARGETS.SPRITE_LIST, blocks: GUIDE_TOWN_PAGE },
+                { target: HINT_TARGETS.SPRITE_LIST, blocks: GUIDE_PARK_PAGE },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('guide-l1-signal', 2),
+            goal: [
+                { type: 'uses', trigger: GUIDE_CLICK, blocks: [GUIDE_SEND] },
+                { type: 'uses', trigger: guideReceived('next'), blocks: ['looks_hide'] },
+                { type: 'uses', trigger: guideReceived('next'), blocks: ['looks_show'] },
+            ],
+            quiz: challengeQuiz('guide-l1-signal', 2),
+            code: GUIDE_TOWN_PAGE,
+            spriteCodes: [
+                { sprite: GUIDE_PARK, code: GUIDE_PARK_PAGE },
+                { sprite: GUIDE_NEXT_BUTTON, code: GUIDE_NEXT_SEND },
+            ],
+        },
+        // 3 友達に使ってもらって直そう: 木の紹介を足したガイドブックを友達に使ってもらうと、「木を押しても何も言わない」
+        // 「つぎへを押しても木が出ない」と言われた。予想してから確かめ、ブロックと見くらべて直す（きっかけのハットと
+        // 合図の名前のまちがい）
+        {
+            id: 'guide-l1-fix',
+            card: { category: CATEGORIES.EVENTS, main: CATEGORIES.EVENTS },
+            task: challengeMessage('guide-l1-fix', 'task'),
+            setup: {
+                sprites: GUIDE_SPRITES,
+                code: GUIDE_TOWN_PAGE,
+                spriteCodes: [
+                    { sprite: GUIDE_PARK, code: GUIDE_PARK_BUGGY },
+                    { sprite: GUIDE_NEXT_BUTTON, code: GUIDE_NEXT_SEND },
+                ],
+            },
+            steps: withTitles('guide-l1-fix', [
+                // 試す前に予想する（試すヒントは最後だけ）
+                { target: HINT_TARGETS.CODE_AREA, spotlight: true },
+                { target: HINT_TARGETS.SPRITE_LIST },
+                { target: HINT_TARGETS.CODE_AREA, blocks: GUIDE_PARK_BUGGY },
+                { target: HINT_TARGETS.CODE_AREA, blocks: GUIDE_PARK_FIXED },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('guide-l1-fix', 2),
+            goal: [
+                { type: 'said', trigger: GUIDE_CLICK, text: GUIDE_PARK_TEXT },
+                { type: 'uses', trigger: guideReceived('next'), blocks: ['looks_show'] },
+            ],
+            quiz: challengeQuiz('guide-l1-fix', 0),
+            code: GUIDE_TOWN_PAGE,
+            spriteCodes: [
+                { sprite: GUIDE_PARK, code: GUIDE_PARK_FIXED },
+                { sprite: GUIDE_NEXT_BUTTON, code: GUIDE_NEXT_SEND },
+            ],
+        },
+        // 4（発展）もどれるようにしよう: ボタンを足し、押したら 2 つめの合図「もどる」を送る。建物は出て、木は隠れる
+        {
+            id: 'guide-l1-back',
+            advanced: true,
+            card: { category: CATEGORIES.EVENTS, main: CATEGORIES.EVENTS },
+            task: challengeMessage('guide-l1-back', 'task'),
+            setup: GUIDE_FIXED_START,
+            steps: withTitles('guide-l1-back', [
+                { target: HINT_TARGETS.SPRITE_LIST, spotlight: true },
+                { target: HINT_TARGETS.PALETTE, blocks: GUIDE_BACK_SEND },
+                { target: HINT_TARGETS.SPRITE_LIST, blocks: guideLocalized((w) => guideOnReceive(w.back, 'show')) },
+                { target: HINT_TARGETS.SPRITE_LIST, blocks: guideLocalized((w) => guideOnReceive(w.back, 'hide')) },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('guide-l1-back', 2),
+            goal: [
+                { type: 'sprites', min: 4 },
+                { type: 'uses', trigger: guideReceived('back'), blocks: ['looks_show'] },
+                { type: 'uses', trigger: guideReceived('back'), blocks: ['looks_hide'] },
+            ],
+            code: GUIDE_TOWN_BACK,
+            spriteCodes: [
+                { sprite: GUIDE_PARK, code: GUIDE_PARK_BACK },
+                { sprite: GUIDE_NEXT_BUTTON, code: GUIDE_NEXT_SEND },
+                { sprite: GUIDE_BACK_BUTTON, code: GUIDE_BACK_SEND },
+            ],
+        },
+        // 5（発展）場所をふやそう: 場所のスプライトを 1 つ足し、公園といっしょに「つぎへ」で出て、押したら紹介する
+        {
+            id: 'guide-l1-more',
+            advanced: true,
+            card: { category: CATEGORIES.LOOKS, main: CATEGORIES.EVENTS },
+            task: challengeMessage('guide-l1-more', 'task'),
+            setup: GUIDE_FIXED_START,
+            steps: withTitles('guide-l1-more', [
+                { target: HINT_TARGETS.SPRITE_LIST, spotlight: true },
+                { target: HINT_TARGETS.PALETTE, blocks: GUIDE_SHOP_PAGE },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('guide-l1-more', 2),
+            goal: [
+                { type: 'sprites', min: 4 },
+                { type: 'said', trigger: GUIDE_CLICK, text: GUIDE_NEW_PLACE_TEXT },
+                { type: 'uses', trigger: guideReceived('next'), blocks: ['looks_show'] },
+            ],
+            code: GUIDE_TOWN_PAGE,
+            spriteCodes: [
+                { sprite: GUIDE_PARK, code: GUIDE_PARK_FIXED },
+                { sprite: GUIDE_NEXT_BUTTON, code: GUIDE_NEXT_SEND },
+                { sprite: GUIDE_SHOP, code: GUIDE_SHOP_PAGE },
+            ],
+        },
+    ],
+});
+
 // コース「きょうからプログラマー（Ruby）」（R1・Ruby のコース・EPIC #2806）。ブロックのコース「きょうからプログラマー」を
 // 終えた子（小学 5 年生〜）が、同じプログラムを Ruby（version 2）で読み・書きかえ・書く。ルビータブで始め、小学生向けなので
 // ふりがなモードを既定にする（コースの setup）。レッスン 0「ルビータブをたんけんしよう」（#3045）は、ルビータブ・Ruby の
@@ -8572,6 +8830,16 @@ export const COURSES = [
         lessons: [catchLesson1],
         // 書籍の第 4 章（このあとシューティングゲームを作れる）。リンクは出版社の紹介ページ（KIRAKIRA_RUBY_URL）
         materials: [{ id: 'kirakira-ruby-ch4', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
+    }),
+    defineCourse({
+        id: 'guidebook-wo-tsukurou',
+        language: LANGUAGES.BLOCKS,
+        // 場所を押したら紹介するアプリ（ガイドブック）を作るので、アプリ・ゲーム（#3702）
+        category: COURSE_CATEGORIES.APPS_AND_GAMES,
+        // 小学校の情報の領域（次の学習指導要領の案の小 6「特定の動作に反応して複数のプログラム」）。総合や各教科で使う。
+        // 中 2「チャットをつくろう」（合図・メッセージ）につながる
+        audience: { grades: [6, 6], subject: SUBJECTS.GENERAL },
+        lessons: [guideLesson1],
     }),
     defineCourse({
         id: 'ai-ni-soudan-shite-tsukurou',

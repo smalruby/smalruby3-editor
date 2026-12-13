@@ -73,6 +73,8 @@ describe('コースの一覧（#2794）', () => {
             // 小 6 の「ならべかえ・さがす」（#3700）
             'narabekae-sagasu',
             'catch-game-wo-tsukurou',
+            // 小学校の B4「ガイドブックをつくろう」（小学 6 年・#3702）
+            'guidebook-wo-tsukurou',
             // 小学校の B5「AI に相談してつくろう」（小学 6 年・#3703）
             'ai-ni-soudan-shite-tsukurou',
             // 小学校の B3「AI に見分けさせよう」（小学 5〜6 年・#3701）
