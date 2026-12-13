@@ -203,7 +203,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | 項目 | 型 | 既定 | 説明 |
 |------|----|------|------|
 | `title` | message \| null | null | 吹き出しの文言 |
-| `target` | string \| null | null | 指す場所（`lib/lessons/hint-targets.js` の `HINT_TARGETS`）: `palette`（ブロックパレット）・`code-area`（スクリプトエリア）・`stage`（ステージ）・`sprite-list`（スプライトペイン）・`sounds-tab`（音タブ）・`costumes-tab`（コスチュームタブ）・`backdrop`（背景を選ぶ）・`extension-button`（拡張機能のボタン）・`green-flag`（緑の旗）・`stop-button`（停止ボタン）・`code-tab`（コードタブ）・`ruby-tab`（ルビータブ）・`task-bar`（課題バー）・`hint-button`（課題バーの「ヒント」）・`practice-partner`（メッシュの練習相手のパネル。閉じているときは小さな「練習相手」のボタン）・`role-picker`（課題バーの役のボタン。役のあるチャレンジの「役を決めよう」のページ）・`ruby-editor`（ルビータブのエディタ）・`ruby-toolbar`（ルビータブのツールバー）・`genai`（「生成AI に相談」。開いたパネルを先に探し、閉じているときは「AI に相談」の顔。顔は生成AI を使うクラスの生徒にだけ出るので、出ていなければ画面の真ん中に出す。パネルは吹き出しで隠さない）・`keyboard`（場所の無いもの。画面の真ん中に出す）。ルビータブの 2 つは、周りを暗くせずに黄色の輪で指す（下の「ヒントの吹き出し」） |
+| `target` | string \| null | null | 指す場所（`lib/lessons/hint-targets.js` の `HINT_TARGETS`）: `palette`（ブロックパレット）・`code-area`（スクリプトエリア）・`stage`（ステージ）・`sprite-list`（スプライトペイン）・`sounds-tab`（音タブ）・`costumes-tab`（コスチュームタブ）・`backdrop`（背景を選ぶ）・`extension-button`（拡張機能のボタン）・`green-flag`（緑の旗）・`stop-button`（停止ボタン）・`code-tab`（コードタブ）・`ruby-tab`（ルビータブ）・`task-bar`（課題バー）・`hint-button`（課題バーの「ヒント」）・`practice-partner`（メッシュの練習相手のパネル。閉じているときは小さな「練習相手」のボタン）・`role-picker`（課題バーの役のボタン。役のあるチャレンジの「役を決めよう」のページ）・`ruby-editor`（ルビータブのエディタ）・`ruby-toolbar`（ルビータブのツールバー）・`genai`（「生成AI に相談」。開いたパネルを先に探し、閉じているときは顔と「AI に相談」の吹き出しの行〈`genai-face-row`〉。顔は生成AI を使うクラスの生徒にだけ出るので、出ていなければ画面の真ん中に出す。パネルは吹き出しで隠さない）・`keyboard`（場所の無いもの。画面の真ん中に出す）。ルビータブの 2 つは、周りを暗くせずに黄色の輪で指す（下の「ヒントの吹き出し」） |
 | `focus` | object \| null | null | `target` の場所の中の、**押すもの 1 つ**（`lib/lessons/hint-targets.js` の `HINT_FOCUS`）。見つかればそれを指して照らし、見つからなければ `target` の場所を指す（何も指さない・落ちる、はしない）。`{kind: 'paletteBlock', opcode, category}`（ブロックパレットのブロック。パレットの見えている範囲に無ければ、左のなかまのボタン `category` を指す）・`{kind: 'codeBlock', opcode}`（スクリプトエリアのブロック 1 つ。下につながったブロックは入れない）・`{kind: 'codeField', opcode, shadow}`（そのブロックの白いところ・▼。`shadow` は入れてある影のブロックの opcode。数は `math_number`、▼ は `motion_goto_menu` など）・`{kind: 'stageSprite'}`（ステージのいま選んでいるスプライト。DOM が無いので描画の位置から求める）・`{kind: 'costume', number}`（コスチュームタブの一覧の n 番目の絵）・`{kind: 'soundPlay'}`（音タブの再生ボタン）・`{kind: 'spriteAdd'}` / `{kind: 'backdropAdd'}`（スプライトを選ぶボタン・背景を選ぶボタン）・`{kind: 'rubyLine', line}`（ルビータブのエディタの `line` 行目〈1 から〉の文の部分。字下げのあとから行の終わりまで。見えていない行ならエディタを指す。DOM の要素ではないので `advanceOn` の `focusClicked` には使えない）・`{kind: 'rubyRun'}`（ルビータブのツールバーの ▶）・`{kind: 'rubyCommandList'}`（ルビータブのツールバーの「命令一覧」のスイッチ。スイッチは命令一覧のあるタブにだけ出る。ルビータブに命令一覧が入るまでは見つからず、`target` を指す） |
 | `blocks` | string \| `{ja, 'ja-Hira', en}` \| null | null | 吹き出しに描くブロック（Ruby。`code` と同じ変換でブロックにする）。`code` と同じく locale ごとにも書ける |
 | `ruby` | string \| `{ja, 'ja-Hira', en}` \| null | null | 吹き出しで、ブロックの絵の右に並べて見せる Ruby の文（Ruby のコース。ブロックと Ruby を見比べる）。字下げを残して 1 行ずつ出す。`blocks` が無いページでは Ruby だけを出す。`code` と同じく locale ごとにも書ける |
@@ -1012,7 +1012,9 @@ AI と作るときの進め方を学ぶため）、対象は各教科・小学 6
   生成AI（Gemini など）に送る → 答えを貼って［ブロックにできるか調べる］→ 増えるブロックを読んで**予想を書いてから**
   ［このブロックを入れる］（パネルが 5 文字以上の一言を求める）→ 動かして確かめる → ちがえば直す。「予想 → 実行 →
   照らし合わせ → 直す」の柱をそのまま 1 回の相談でたどる。
-- ヒントは、相談するページで **`genai`**（開いたパネル、閉じていれば「AI に相談」の顔）を指す。最初のページは顔を照らす（3 を除く）。
+- ヒントは、相談するページで **`genai`**（開いたパネル、閉じていれば顔と「AI に相談」の吹き出しの行）を指す。最初のページは顔を照らす（3 を除く）。
+  パネルの困りごとは、作るチャレンジでは「ブロックの使い方がわからない」、3 で直すときは「思ったとおりに動かない」を選ぶとヒントに書く
+  （どれを選んでも、AI は直したプログラムを丸ごと返す。迷わないように 1 つに決めている）。
   相談の顔は**生成AI を「使う」にしたクラスの生徒にだけ**出る（開発用の `?features=genai` はプレビューと dev server だけ）。
   顔が出ていないときも進めるように、判定は動いたプログラムだけを見て（AI に相談したかは見ない）、ヒントの絵に答えのブロックを描き、
   「うまく動かないときは」の 1 つめで「ヒントのブロックを見て、自分で組もう」と伝える。

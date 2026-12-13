@@ -185,8 +185,10 @@ const TARGET_SPECS = {
         avoid: RUBY_COMMAND_LIST_PARTS,
     },
     [HINT_TARGETS.GENAI]: {
-        // 顔はスクリプトエリアの左下（ブロックパレットの右）、パネルはその上に開く
-        selectors: ['[data-testid="genai-panel"]', '[data-testid="genai-face"]'],
+        // パネルはスクリプトエリアの右端（狭いときは顔の上）に開く。閉じているときは、スクリプトエリアの左下（ブロック
+        // パレットの右）の顔と「AI に相談」の吹き出しの行を指す。顔だけを指すと、右に置いた吹き出しが「AI に相談」に
+        // かぶり、スポットライトでも暗くなる（ヒントの文は「AI に相談」を押そうと言う）
+        selectors: ['[data-testid="genai-panel"]', '[data-testid="genai-face-row"]', '[data-testid="genai-face"]'],
         sides: [HINT_SIDES.RIGHT, HINT_SIDES.TOP],
     },
     [HINT_TARGETS.KEYBOARD]: { selectors: [], sides: [] },

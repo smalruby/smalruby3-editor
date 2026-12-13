@@ -195,6 +195,9 @@ describe('findHintTargetRect', () => {
         expect(findHintTargetRect(HINT_TARGETS.GENAI, document)).toBeNull();
         addEl('', rect(260, 520, 300, 560), { 'data-testid': 'genai-face' });
         expect(findHintTargetRect(HINT_TARGETS.GENAI, document)).toEqual(rect(260, 520, 300, 560));
+        // the row of the face and its 「AI に相談」 label: the label is not covered by a balloon on the right
+        addEl('', rect(260, 520, 400, 560), { 'data-testid': 'genai-face-row' });
+        expect(findHintTargetRect(HINT_TARGETS.GENAI, document)).toEqual(rect(260, 520, 400, 560));
         expect(findHintAvoidRects(document)).toEqual([]);
         addEl('', rect(260, 200, 620, 510), { 'data-testid': 'genai-panel' });
         expect(findHintTargetRect(HINT_TARGETS.GENAI, document)).toEqual(rect(260, 200, 620, 510));

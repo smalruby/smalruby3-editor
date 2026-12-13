@@ -37,6 +37,13 @@ describe('GenaiFace', () => {
         expect(onClick).toHaveBeenCalledTimes(2);
     });
 
+    test('puts the face and its label in one row (a lesson hint points at it, #3703)', () => {
+        renderFace();
+        const row = screen.getByTestId('genai-face-row');
+        expect(row).toContainElement(screen.getByTestId('genai-face'));
+        expect(row).toContainElement(screen.getByTestId('genai-face-label'));
+    });
+
     test('has no label when there is no room for it', () => {
         renderFace('none');
         expect(screen.queryByTestId('genai-face-label')).toBeNull();
