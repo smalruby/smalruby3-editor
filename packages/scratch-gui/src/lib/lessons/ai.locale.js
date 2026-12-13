@@ -16,7 +16,7 @@ export const ja = {
     [`${C}ai-l1-walk.task`]:
         '「緑の旗を押したら、ネコが 10 歩ずつ 10 回歩く」プログラムを、AI に相談してつくろう。\n入れる前に、どう動くか予想してから確かめよう',
     [`${C}ai-l1-walk.step1`]:
-        'スクリプトエリアの左下の「AI に相談」を押して「ブロックの使い方がわからない」を選び、作りたいことを自分のことばで書こう。例:「緑の旗を押したら、ネコが 10 歩ずつ 10 回歩くようにしたい」',
+        'スクリプトエリアの左下の「AI に相談」を押して「ブロックの使い方がわからない」を選び、作りたいことを自分のことばで書こう。例:「緑の旗を押したら、ネコが 10 歩ずつ 10 回歩くようにしたい」。「AI に相談」が出ていないときは、このあとのヒントのブロックを見て、自分で組もう。',
     [`${C}ai-l1-walk.step2`]:
         '相談の文をコピーして、学校の生成AI に貼りつけて送ろう。答えが来たら、まるごと貼りつけて［ブロックにできるか調べる］を押そう。',
     [`${C}ai-l1-walk.step3`]:
@@ -36,14 +36,15 @@ export const ja = {
     [`${C}ai-l1-greet.task`]:
         '「ネコを押したら、『こんにちは！』と 2 秒言って、そのあと 1 回転する」プログラムを、AI に相談してつくろう。\n入れる前に、何度まわるかを予想しよう',
     [`${C}ai-l1-greet.step1`]:
-        '「AI に相談」を押して「ブロックの使い方がわからない」を選び、作りたいことを書こう。例:「ネコを押したら、『こんにちは！』と 2 秒言って、そのあと 1 回転するようにしたい」',
+        '「AI に相談」を押して「ブロックの使い方がわからない」を選び、作りたいことを書こう。例:「ネコを押したら、『こんにちは！』と 2 秒言って、そのあと 1 回転するようにしたい」。「AI に相談」が出ていないときは、このあとのヒントのブロックを見て、自分で組もう。',
     [`${C}ai-l1-greet.step2`]:
         '答えのブロックを読んで予想しよう。何度ずつ、何回まわる？ かけ算すると、ぜんぶで何度？ 1 回転は 360 度だよ。',
     [`${C}ai-l1-greet.step3`]:
         'ステージのネコを押して、予想どおりか確かめよう。まわりすぎたり、たりなかったりしたら、数を直そう。',
-    [`${C}ai-l1-greet.debug1`]:
-        '押しても動かないときは、いちばん上のブロックが「このスプライトが押されたとき」か見よう。',
+    [`${C}ai-l1-greet.debug1`]: '「AI に相談」が出ていないときは、ヒントのブロックを見て、自分で組もう。',
     [`${C}ai-l1-greet.debug2`]:
+        '押しても動かないときは、いちばん上のブロックが「このスプライトが押されたとき」か見よう。',
+    [`${C}ai-l1-greet.debug3`]:
         '1 回転にならないときは、「回す」の度と「繰り返す」の回数をかけて、360 になるか計算しよう。',
     [`${C}ai-l1-greet.quiz.question`]: '動かしたら、予想とちがう動きをした。まずすることは？',
     [`${C}ai-l1-greet.quiz.choice1`]: 'AI の答えだから、そのままにする',
@@ -59,7 +60,7 @@ export const ja = {
     [`${C}ai-l1-fix.step2`]:
         'ネコは右の端まで行ったかな？ 10 回だけでは届かないね。AI の答えが、いつも正しいとはかぎらないよ。',
     [`${C}ai-l1-fix.step3`]:
-        '「AI に相談」で「思ったとおりに動かない」を選び、どこがちがったかを書いて、もう一度相談しよう。自分で直してもいいよ。',
+        '「AI に相談」で「思ったとおりに動かない」を選び、どこがちがったかを書いて、もう一度相談しよう。自分で直してもいいよ。「AI に相談」が出ていないときは、次のヒントのブロックを見て、自分で直そう。',
     [`${C}ai-l1-fix.step4`]:
         '「〜まで繰り返す」の条件に「端に触れた」を入れると、端に着くまで歩くよ。はじめに左へ寄せておこう。',
     [`${C}ai-l1-fix.step5`]: '緑の旗を押して、ネコが右の端で止まるか確かめよう。',
@@ -77,24 +78,26 @@ export const ja = {
     [`${C}ai-l1-ask.task`]:
         '「ネコを押したら、すきな食べ物を聞いて、答えに『が好きなんだね』をつなげて言う」プログラムを、AI に相談してつくろう',
     [`${C}ai-l1-ask.step1`]:
-        '「AI に相談」を押して「ブロックの使い方がわからない」を選び、作りたいことを書こう。例:「ネコを押したら、すきな食べ物を聞いて、答えのあとに『が好きなんだね』をつけて言うようにしたい」',
+        '「AI に相談」を押して「ブロックの使い方がわからない」を選び、作りたいことを書こう。例:「ネコを押したら、すきな食べ物を聞いて、答えのあとに『が好きなんだね』をつけて言うようにしたい」。「AI に相談」が出ていないときは、このあとのヒントのブロックを見て、自分で組もう。',
     [`${C}ai-l1-ask.step2`]: '答えのブロックを読んで予想しよう。「りんご」と答えたら、ネコは何と言う？',
     [`${C}ai-l1-ask.step3`]: 'ネコを押して答えを入れ、予想どおりに言うか確かめよう。',
-    [`${C}ai-l1-ask.debug1`]:
+    [`${C}ai-l1-ask.debug1`]: '「AI に相談」が出ていないときは、ヒントのブロックを見て、自分で組もう。',
+    [`${C}ai-l1-ask.debug2`]:
         '答えがそのまま言われるときは、「演算」の「（ ）と（ ）」で、答えとことばをつないでいるか見よう。',
-    [`${C}ai-l1-ask.debug2`]: '聞かれないときは、いちばん上が「このスプライトが押されたとき」か見よう。',
+    [`${C}ai-l1-ask.debug3`]: '聞かれないときは、いちばん上が「このスプライトが押されたとき」か見よう。',
 
     [`${C}ai-l1-touch.name`]: 'さわると色が変わるネコ',
     [`${C}ai-l1-touch.task`]:
         '「緑の旗を押したら、ずっと、マウスのポインターがさわっているあいだ、ネコの色が変わる」プログラムを、AI に相談してつくろう。\nできたら、AI の答えのどこが合っていたかをふりかえろう',
     [`${C}ai-l1-touch.step1`]:
-        '「AI に相談」を押して「ブロックの使い方がわからない」を選び、作りたいことを書こう。例:「緑の旗を押したら、ずっと、マウスのポインターにさわっているあいだ、ネコの色が変わるようにしたい」',
+        '「AI に相談」を押して「ブロックの使い方がわからない」を選び、作りたいことを書こう。例:「緑の旗を押したら、ずっと、マウスのポインターにさわっているあいだ、ネコの色が変わるようにしたい」。「AI に相談」が出ていないときは、このあとのヒントのブロックを見て、自分で組もう。',
     [`${C}ai-l1-touch.step2`]: '答えのブロックを読んで予想しよう。「もし」が無かったら、どうなると思う？',
     [`${C}ai-l1-touch.step3`]:
         '緑の旗を押して、ネコにマウスのポインターを重ねて確かめよう。AI の答えのどこが合っていたかな？',
-    [`${C}ai-l1-touch.debug1`]:
+    [`${C}ai-l1-touch.debug1`]: '「AI に相談」が出ていないときは、ヒントのブロックを見て、自分で組もう。',
+    [`${C}ai-l1-touch.debug2`]:
         '色が変わらないときは、「もし」の条件が「マウスのポインターに触れた」になっているか見よう。',
-    [`${C}ai-l1-touch.debug2`]: '一度しか変わらないときは、「もし」が「ずっと」の中に入っているか見よう。',
+    [`${C}ai-l1-touch.debug3`]: '一度しか変わらないときは、「もし」が「ずっと」の中に入っているか見よう。',
 };
 
 export const jaHira = {
@@ -107,7 +110,7 @@ export const jaHira = {
     [`${C}ai-l1-walk.task`]:
         '「みどりの はたを おしたら、ネコが 10 ほずつ 10 かい あるく」プログラムを、AI に そうだんして つくろう。\nいれる まえに、どう うごくか よそうしてから たしかめよう',
     [`${C}ai-l1-walk.step1`]:
-        'スクリプトエリアの ひだりしたの「AI に そうだん」を おして「ブロックのつかいかたがわからない」を えらび、つくりたい ことを じぶんの ことばで かこう。れい:「みどりの はたを おしたら、ネコが 10 ほずつ 10 かい あるくように したい」',
+        'スクリプトエリアの ひだりしたの「AI に そうだん」を おして「ブロックのつかいかたがわからない」を えらび、つくりたい ことを じぶんの ことばで かこう。れい:「みどりの はたを おしたら、ネコが 10 ほずつ 10 かい あるくように したい」。「AI に そうだん」が でて いない ときは、この あとの ヒントの ブロックを みて、じぶんで くもう。',
     [`${C}ai-l1-walk.step2`]:
         'そうだんの ぶんを コピーして、がっこうの せいせいAI に はりつけて おくろう。こたえが きたら、まるごと はりつけて［ブロックにできるかしらべる］を おそう。',
     [`${C}ai-l1-walk.step3`]:
@@ -128,14 +131,16 @@ export const jaHira = {
     [`${C}ai-l1-greet.task`]:
         '「ネコを おしたら、『こんにちは！』と 2 びょう いって、その あと 1 かいてん する」プログラムを、AI に そうだんして つくろう。\nいれる まえに、なんど まわるかを よそうしよう',
     [`${C}ai-l1-greet.step1`]:
-        '「AI に そうだん」を おして「ブロックのつかいかたがわからない」を えらび、つくりたい ことを かこう。れい:「ネコを おしたら、『こんにちは！』と 2 びょう いって、その あと 1 かいてん するように したい」',
+        '「AI に そうだん」を おして「ブロックのつかいかたがわからない」を えらび、つくりたい ことを かこう。れい:「ネコを おしたら、『こんにちは！』と 2 びょう いって、その あと 1 かいてん するように したい」。「AI に そうだん」が でて いない ときは、この あとの ヒントの ブロックを みて、じぶんで くもう。',
     [`${C}ai-l1-greet.step2`]:
         'こたえの ブロックを よんで よそうしよう。なんどずつ、なんかい まわる？ かけざん すると、ぜんぶで なんど？ 1 かいてんは 360 どだよ。',
     [`${C}ai-l1-greet.step3`]:
         'ステージの ネコを おして、よそうどおりか たしかめよう。まわりすぎたり、たりなかったり したら、かずを なおそう。',
     [`${C}ai-l1-greet.debug1`]:
-        'おしても うごかない ときは、いちばん うえの ブロックが「この スプライトが おされた とき」か みよう。',
+        '「AI に そうだん」が でて いない ときは、ヒントの ブロックを みて、じぶんで くもう。',
     [`${C}ai-l1-greet.debug2`]:
+        'おしても うごかない ときは、いちばん うえの ブロックが「この スプライトが おされた とき」か みよう。',
+    [`${C}ai-l1-greet.debug3`]:
         '1 かいてんに ならない ときは、「まわす」の どと「くりかえす」の かいすうを かけて、360 に なるか けいさんしよう。',
     [`${C}ai-l1-greet.quiz.question`]: 'うごかしたら、よそうと ちがう うごきを した。まず する ことは？',
     [`${C}ai-l1-greet.quiz.choice1`]: 'AI の こたえだから、その ままに する',
@@ -152,7 +157,7 @@ export const jaHira = {
     [`${C}ai-l1-fix.step2`]:
         'ネコは みぎの はしまで いったかな？ 10 かいだけでは とどかないね。AI の こたえが、いつも ただしいとは かぎらないよ。',
     [`${C}ai-l1-fix.step3`]:
-        '「AI に そうだん」で「おもったとおりにうごかない」を えらび、どこが ちがったかを かいて、もう いちど そうだんしよう。じぶんで なおしても いいよ。',
+        '「AI に そうだん」で「おもったとおりにうごかない」を えらび、どこが ちがったかを かいて、もう いちど そうだんしよう。じぶんで なおしても いいよ。「AI に そうだん」が でて いない ときは、つぎの ヒントの ブロックを みて、じぶんで なおそう。',
     [`${C}ai-l1-fix.step4`]:
         '「〜まで くりかえす」の じょうけんに「はしに ふれた」を いれると、はしに つくまで あるくよ。はじめに ひだりへ よせて おこう。',
     [`${C}ai-l1-fix.step5`]: 'みどりの はたを おして、ネコが みぎの はしで とまるか たしかめよう。',
@@ -171,24 +176,27 @@ export const jaHira = {
     [`${C}ai-l1-ask.task`]:
         '「ネコを おしたら、すきな たべものを きいて、こたえに『が すきなんだね』を つなげて いう」プログラムを、AI に そうだんして つくろう',
     [`${C}ai-l1-ask.step1`]:
-        '「AI に そうだん」を おして「ブロックのつかいかたがわからない」を えらび、つくりたい ことを かこう。れい:「ネコを おしたら、すきな たべものを きいて、こたえの あとに『が すきなんだね』を つけて いうように したい」',
+        '「AI に そうだん」を おして「ブロックのつかいかたがわからない」を えらび、つくりたい ことを かこう。れい:「ネコを おしたら、すきな たべものを きいて、こたえの あとに『が すきなんだね』を つけて いうように したい」。「AI に そうだん」が でて いない ときは、この あとの ヒントの ブロックを みて、じぶんで くもう。',
     [`${C}ai-l1-ask.step2`]: 'こたえの ブロックを よんで よそうしよう。「りんご」と こたえたら、ネコは なんと いう？',
     [`${C}ai-l1-ask.step3`]: 'ネコを おして こたえを いれ、よそうどおりに いうか たしかめよう。',
-    [`${C}ai-l1-ask.debug1`]:
+    [`${C}ai-l1-ask.debug1`]: '「AI に そうだん」が でて いない ときは、ヒントの ブロックを みて、じぶんで くもう。',
+    [`${C}ai-l1-ask.debug2`]:
         'こたえが その まま いわれる ときは、「えんざん」の「（ ）と（ ）」で、こたえと ことばを つないで いるか みよう。',
-    [`${C}ai-l1-ask.debug2`]: 'きかれない ときは、いちばん うえが「この スプライトが おされた とき」か みよう。',
+    [`${C}ai-l1-ask.debug3`]: 'きかれない ときは、いちばん うえが「この スプライトが おされた とき」か みよう。',
 
     [`${C}ai-l1-touch.name`]: 'さわると いろが かわる ネコ',
     [`${C}ai-l1-touch.task`]:
         '「みどりの はたを おしたら、ずっと、マウスの ポインターが さわって いる あいだ、ネコの いろが かわる」プログラムを、AI に そうだんして つくろう。\nできたら、AI の こたえの どこが あって いたかを ふりかえろう',
     [`${C}ai-l1-touch.step1`]:
-        '「AI に そうだん」を おして「ブロックのつかいかたがわからない」を えらび、つくりたい ことを かこう。れい:「みどりの はたを おしたら、ずっと、マウスの ポインターに さわって いる あいだ、ネコの いろが かわるように したい」',
+        '「AI に そうだん」を おして「ブロックのつかいかたがわからない」を えらび、つくりたい ことを かこう。れい:「みどりの はたを おしたら、ずっと、マウスの ポインターに さわって いる あいだ、ネコの いろが かわるように したい」。「AI に そうだん」が でて いない ときは、この あとの ヒントの ブロックを みて、じぶんで くもう。',
     [`${C}ai-l1-touch.step2`]: 'こたえの ブロックを よんで よそうしよう。「もし」が なかったら、どう なると おもう？',
     [`${C}ai-l1-touch.step3`]:
         'みどりの はたを おして、ネコに マウスの ポインターを かさねて たしかめよう。AI の こたえの どこが あって いたかな？',
     [`${C}ai-l1-touch.debug1`]:
-        'いろが かわらない ときは、「もし」の じょうけんが「マウスの ポインターに ふれた」に なって いるか みよう。',
+        '「AI に そうだん」が でて いない ときは、ヒントの ブロックを みて、じぶんで くもう。',
     [`${C}ai-l1-touch.debug2`]:
+        'いろが かわらない ときは、「もし」の じょうけんが「マウスの ポインターに ふれた」に なって いるか みよう。',
+    [`${C}ai-l1-touch.debug3`]:
         'いちどしか かわらない ときは、「もし」が「ずっと」の なかに はいって いるか みよう。',
 };
 
@@ -202,7 +210,7 @@ export const en = {
     [`${C}ai-l1-walk.task`]:
         'Ask AI to make a program: "When the green flag is clicked, the cat walks 10 steps 10 times."\nBefore you add it, predict how it moves, then check',
     [`${C}ai-l1-walk.step1`]:
-        'Click "Ask AI" at the bottom left of the code area, choose "I don\'t know how to use a block" and write what you want in your own words. For example: "When the green flag is clicked, I want the cat to walk 10 steps 10 times."',
+        'Click "Ask AI" at the bottom left of the code area, choose "I don\'t know how to use a block" and write what you want in your own words. For example: "When the green flag is clicked, I want the cat to walk 10 steps 10 times." If "Ask AI" is not shown, look at the blocks in the next hints and build them yourself.',
     [`${C}ai-l1-walk.step2`]:
         "Copy the question, paste it into your school's generative AI and send it. When the answer comes, paste all of it and click [Check if it can become blocks].",
     [`${C}ai-l1-walk.step3`]:
@@ -223,13 +231,14 @@ export const en = {
     [`${C}ai-l1-greet.task`]:
         'Ask AI to make a program: "When the cat is clicked, it says \'Hello!\' for 2 seconds, then turns around once."\nBefore you add it, predict how many degrees it turns',
     [`${C}ai-l1-greet.step1`]:
-        'Click "Ask AI", choose "I don\'t know how to use a block" and write what you want. For example: "When the cat is clicked, I want it to say \'Hello!\' for 2 seconds, then turn around once."',
+        'Click "Ask AI", choose "I don\'t know how to use a block" and write what you want. For example: "When the cat is clicked, I want it to say \'Hello!\' for 2 seconds, then turn around once." If "Ask AI" is not shown, look at the blocks in the next hints and build them yourself.',
     [`${C}ai-l1-greet.step2`]:
         'Read the blocks of the answer and predict. How many degrees each time, and how many times? Multiply them: how many degrees in all? Once around is 360 degrees.',
     [`${C}ai-l1-greet.step3`]:
         'Click the cat on the stage and check your prediction. If it turns too much or too little, fix the numbers.',
-    [`${C}ai-l1-greet.debug1`]: 'If nothing happens, check that the top block is "when this sprite clicked".',
-    [`${C}ai-l1-greet.debug2`]:
+    [`${C}ai-l1-greet.debug1`]: 'If "Ask AI" is not shown, look at the blocks in the hint and build them yourself.',
+    [`${C}ai-l1-greet.debug2`]: 'If nothing happens, check that the top block is "when this sprite clicked".',
+    [`${C}ai-l1-greet.debug3`]:
         'If it does not turn around once, multiply the degrees of "turn" by the times of "repeat" and check that it makes 360.',
     [`${C}ai-l1-greet.quiz.question`]:
         'When you ran it, it moved differently from your prediction. What do you do first?',
@@ -247,7 +256,7 @@ export const en = {
     [`${C}ai-l1-fix.step2`]:
         'Did the cat reach the right edge? 10 times is not enough. The answer of the AI is not always right.',
     [`${C}ai-l1-fix.step3`]:
-        'With "Ask AI", choose "It doesn\'t work the way I want", write what was different and ask again. You can also fix it yourself.',
+        'With "Ask AI", choose "It doesn\'t work the way I want", write what was different and ask again. You can also fix it yourself. If "Ask AI" is not shown, look at the blocks in the next hint and fix it yourself.',
     [`${C}ai-l1-fix.step4`]:
         'Put "touching edge" in the condition of "repeat until", and the cat walks until it reaches the edge. Move it to the left first.',
     [`${C}ai-l1-fix.step5`]: 'Click the green flag and check that the cat stops at the right edge.',
@@ -266,23 +275,25 @@ export const en = {
     [`${C}ai-l1-ask.task`]:
         'Ask AI to make a program: "When the cat is clicked, it asks what food you like and says \'You like\' joined with the answer"',
     [`${C}ai-l1-ask.step1`]:
-        'Click "Ask AI", choose "I don\'t know how to use a block" and write what you want. For example: "When the cat is clicked, I want it to ask what food I like and say \'You like\' joined with the answer."',
+        'Click "Ask AI", choose "I don\'t know how to use a block" and write what you want. For example: "When the cat is clicked, I want it to ask what food I like and say \'You like\' joined with the answer." If "Ask AI" is not shown, look at the blocks in the next hints and build them yourself.',
     [`${C}ai-l1-ask.step2`]:
         'Read the blocks of the answer and predict. If you answer "apples", what does the cat say?',
     [`${C}ai-l1-ask.step3`]: 'Click the cat, type an answer and check that it says what you predicted.',
-    [`${C}ai-l1-ask.debug1`]:
+    [`${C}ai-l1-ask.debug1`]: 'If "Ask AI" is not shown, look at the blocks in the hint and build them yourself.',
+    [`${C}ai-l1-ask.debug2`]:
         'If it says only the answer, check that "join ( ) ( )" of Operators joins the words and the answer.',
-    [`${C}ai-l1-ask.debug2`]: 'If it does not ask, check that the top block is "when this sprite clicked".',
+    [`${C}ai-l1-ask.debug3`]: 'If it does not ask, check that the top block is "when this sprite clicked".',
 
     [`${C}ai-l1-touch.name`]: 'A Cat That Changes Color When Touched',
     [`${C}ai-l1-touch.task`]:
         'Ask AI to make a program: "When the green flag is clicked, the color of the cat keeps changing while the mouse pointer touches it."\nWhen it works, look back at which parts of the answer of the AI were right',
     [`${C}ai-l1-touch.step1`]:
-        'Click "Ask AI", choose "I don\'t know how to use a block" and write what you want. For example: "When the green flag is clicked, I want the color of the cat to keep changing while the mouse pointer touches it."',
+        'Click "Ask AI", choose "I don\'t know how to use a block" and write what you want. For example: "When the green flag is clicked, I want the color of the cat to keep changing while the mouse pointer touches it." If "Ask AI" is not shown, look at the blocks in the next hints and build them yourself.',
     [`${C}ai-l1-touch.step2`]: 'Read the blocks of the answer and predict. What happens if there is no "if"?',
     [`${C}ai-l1-touch.step3`]:
         'Click the green flag, put the mouse pointer on the cat and check. Which parts of the answer of the AI were right?',
-    [`${C}ai-l1-touch.debug1`]:
+    [`${C}ai-l1-touch.debug1`]: 'If "Ask AI" is not shown, look at the blocks in the hint and build them yourself.',
+    [`${C}ai-l1-touch.debug2`]:
         'If the color does not change, check that the condition of "if" is "touching mouse-pointer".',
-    [`${C}ai-l1-touch.debug2`]: 'If it changes only once, check that "if" is inside "forever".',
+    [`${C}ai-l1-touch.debug3`]: 'If it changes only once, check that "if" is inside "forever".',
 };
