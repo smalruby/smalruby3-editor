@@ -15,6 +15,15 @@ const COMPUTER_FILE_ALERT_IDS = Object.freeze({
     saveFailed: 'computerFileSaveFailed',
 });
 
+// 保存の問題（自動保存を止めた・書けなかった）の知らせ。問題が外れたら（書けた・つなぎなおした・作品が差しかわった）閉じる。
+// 書きこみを止めた端末の知らせ（writeBlocked）は問題と関係しないので残す
+const COMPUTER_FILE_PROBLEM_ALERT_IDS = Object.freeze([
+    COMPUTER_FILE_ALERT_IDS.conflict,
+    COMPUTER_FILE_ALERT_IDS.missing,
+    COMPUTER_FILE_ALERT_IDS.error,
+    COMPUTER_FILE_ALERT_IDS.saveFailed,
+]);
+
 let host = null;
 
 /**
@@ -54,4 +63,10 @@ const askComputerFile = (kind) => {
     return Promise.resolve(false);
 };
 
-export { askComputerFile, COMPUTER_FILE_ALERT_IDS, notifyComputerFile, setComputerFilePromptHost };
+export {
+    askComputerFile,
+    COMPUTER_FILE_ALERT_IDS,
+    COMPUTER_FILE_PROBLEM_ALERT_IDS,
+    notifyComputerFile,
+    setComputerFilePromptHost,
+};

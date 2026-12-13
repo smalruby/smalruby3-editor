@@ -2,15 +2,21 @@
 //   - 知らせ（書きこみを止めた端末・書けなかった）は、画面の上の注意のアラート（lib/alerts/index.jsx）。
 //   - 上書きしますか は、確認のダイアログ（components/computer-file-overwrite-dialog/）。答えは Promise で返す。
 //   - 閉じたら、開いたときにフォーカスがあったもの（「直ちに保存」のボタンなど）へフォーカスを戻す。
+//   - 保存の問題（redux の saveTarget.problem）が外れたら、止めた・失敗した知らせを閉じる（古い知らせを残さない）。
 //   保存の流れ（lib/save-project-to-computer.js）は lib/computer-file-prompts.js を通してここを呼ぶ。
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { connect } from 'react-redux';
 import ComputerFileOverwriteDialog from '../components/computer-file-overwrite-dialog/computer-file-overwrite-dialog.jsx';
-import { COMPUTER_FILE_ALERT_IDS, setComputerFilePromptHost } from '../lib/computer-file-prompts';
-import { showStandardAlert } from '../reducers/alerts';
+import {
+    COMPUTER_FILE_ALERT_IDS,
+    COMPUTER_FILE_PROBLEM_ALERT_IDS,
+    setComputerFilePromptHost,
+} from '../lib/computer-file-prompts';
+import { closeAlertWithId, showStandardAlert } from '../reducers/alerts';
+import { getSaveTarget } from '../reducers/save-target';
 
-const ComputerFilePrompts = ({ onShowAlert }) => {
+const ComputerFilePrompts = ({ onCloseAlert, onShowAlert, problem }) => {
     const [asking, setAsking] = useState(false);
     const resolveRef = useRef(null);
     const returnFocusRef = useRef(null);
@@ -54,6 +60,13 @@ const ComputerFilePrompts = ({ onShowAlert }) => {
         };
     }, []);
 
+    // 「直ちに保存」で書けた・つなぎなおした・作品が差しかわったら、自動保存を止めた知らせはもう正しくない
+    const previousProblem = useRef(problem);
+    useEffect(() => {
+        if (previousProblem.current && !problem) COMPUTER_FILE_PROBLEM_ALERT_IDS.forEach(onCloseAlert);
+        previousProblem.current = problem;
+    }, [problem, onCloseAlert]);
+
     const handleCancel = useCallback(() => answer(false), [answer]);
     const handleOverwrite = useCallback(() => answer(true), [answer]);
 
@@ -62,11 +75,18 @@ const ComputerFilePrompts = ({ onShowAlert }) => {
 };
 
 ComputerFilePrompts.propTypes = {
+    onCloseAlert: PropTypes.func.isRequired,
     onShowAlert: PropTypes.func.isRequired,
+    problem: PropTypes.string,
 };
 
+const mapStateToProps = (state) => ({
+    problem: getSaveTarget(state).problem,
+});
+
 const mapDispatchToProps = (dispatch) => ({
+    onCloseAlert: (alertId) => dispatch(closeAlertWithId(alertId)),
     onShowAlert: (alertId) => dispatch(showStandardAlert(alertId)),
 });
 
-export default connect(null, mapDispatchToProps)(ComputerFilePrompts);
+export default connect(mapStateToProps, mapDispatchToProps)(ComputerFilePrompts);

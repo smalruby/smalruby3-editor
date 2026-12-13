@@ -50,6 +50,8 @@ upstream のファイルを変える理由は [ADR 0009](../adr/0009-open-and-sa
 - **知らせ**（自動保存を止めた: `conflict`・`missing`・`failed`、書きこみを止めた端末でダウンロードに切りかえた、ファイルに書けなかった）は、
   画面の上の**注意のアラート**（`lib/alerts/index.jsx` の `computerFile*`。[`../design-system/components/alerts.md`](../design-system/components/alerts.md) の `.warn`）。
   読む前に消えないよう、時間では消さずに閉じるボタンで閉じる。新しい知らせは前の知らせと置きかえる（重ねない）。
+  自動保存を止めた理由（redux の `saveTarget.problem`）が外れたら（「直ちに保存」で書けた・つなぎなおした・作品が差しかわった）、
+  止めた・書けなかった知らせは自分で閉じる（もう正しくない知らせを残さない）。書きこみを止めた端末の知らせは残す。
 - **上書きしますか**（直ちに保存・Ctrl+S で、ほかで変わっていたとき）は、**確認のダイアログ**
   （`components/computer-file-overwrite-dialog/`。[`../design-system/components/confirm.md`](../design-system/components/confirm.md) の「独自の画面で使うとき」の、
   共有の `Modal` + 主ボタン・副ボタン）。左に［キャンセル］、右に［上書きする］（主ボタン）。開いたら［上書きする］にフォーカスし、

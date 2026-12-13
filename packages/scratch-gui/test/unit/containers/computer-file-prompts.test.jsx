@@ -9,6 +9,7 @@ import ComputerFilePrompts from '../../../src/containers/computer-file-prompts.j
 import { askComputerFile, notifyComputerFile } from '../../../src/lib/computer-file-prompts';
 import en from '../../../src/locales/en';
 import alertsReducer from '../../../src/reducers/alerts';
+import saveTargetReducer, { setSaveTargetProblem } from '../../../src/reducers/save-target';
 
 jest.mock('../../../src/containers/modal.jsx', () => {
     // eslint-disable-next-line react/prop-types
@@ -21,7 +22,10 @@ jest.mock('../../../src/containers/modal.jsx', () => {
     return FakeModal;
 });
 
-const makeStore = () => createStore(combineReducers({ scratchGui: combineReducers({ alerts: alertsReducer }) }));
+const makeStore = () =>
+    createStore(
+        combineReducers({ scratchGui: combineReducers({ alerts: alertsReducer, saveTarget: saveTargetReducer }) }),
+    );
 
 const alertsOf = (store) => store.getState().scratchGui.alerts.alertsList;
 
@@ -73,6 +77,37 @@ describe('ComputerFilePrompts (#3665)', () => {
             notifyComputerFile('saveFailed');
         });
         expect(alertsOf(store).map((a) => a.alertId)).toEqual(['computerFileSaveFailed']);
+    });
+
+    test.each(['conflict', 'missing', 'error', 'saveFailed'])(
+        'closes the "%s" notice when the save problem goes away (saved, reconnected or another project)',
+        (kind) => {
+            const { store } = renderHost();
+            act(() => {
+                store.dispatch(setSaveTargetProblem('conflict'));
+                notifyComputerFile(kind);
+            });
+            expect(alertsOf(store)).toHaveLength(1);
+            act(() => {
+                store.dispatch(setSaveTargetProblem(null));
+            });
+            expect(alertsOf(store)).toEqual([]);
+        },
+    );
+
+    test('keeps the notice while the problem stays, and keeps the write-blocked notice', () => {
+        const { store } = renderHost();
+        act(() => {
+            store.dispatch(setSaveTargetProblem('conflict'));
+            notifyComputerFile('conflict');
+            store.dispatch(setSaveTargetProblem('failed'));
+        });
+        expect(alertsOf(store).map((a) => a.alertId)).toEqual(['computerFileAutoSaveConflict']);
+        act(() => {
+            notifyComputerFile('writeBlocked');
+            store.dispatch(setSaveTargetProblem(null));
+        });
+        expect(alertsOf(store).map((a) => a.alertId)).toEqual(['computerFileWriteBlocked']);
     });
 
     test('asks with the dialog; the primary button overwrites', async () => {
