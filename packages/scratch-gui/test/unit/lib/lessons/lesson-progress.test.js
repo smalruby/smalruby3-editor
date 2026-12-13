@@ -811,6 +811,8 @@ describe('required and advanced challenges (#2793)', () => {
         'catch-game-wo-tsukurou-ruby',
         // 高校の情報Ⅰのコース H0 の命令一覧・行番号（#3679）
         'info1-h0-japanese-tab',
+        // 情報Ⅰの H4（テストで誤りを見つける・関数の中で関数を使う・#3683）
+        'info1-h4-function',
     ];
 
     test('only the new courses have advanced challenges (the others stay all required)', () => {
