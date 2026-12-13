@@ -39,11 +39,11 @@ smalruby.app の「学校で導入する」ページの**元になる表**で、
 | Google ドライブに保存・読み込み | `accounts.google.com` | HTTPS | Google のログイン（Google Identity Services） | `packages/scratch-gui/src/lib/google-script-loader.js`（`accounts.google.com/gsi/client`） |
 | Google ドライブに保存・読み込み | `apis.google.com` | HTTPS | Google の API の読み込み（`gapi`） | `packages/scratch-gui/src/lib/google-script-loader.js`（`apis.google.com/js/api.js`） |
 | Google ドライブに保存・読み込み | `www.googleapis.com` | HTTPS | Drive API（ファイルの保存・読み込み） | `packages/scratch-gui/src/lib/google-drive-api.js`（`drive/v3`） |
-| Google ドライブに保存・読み込み | `docs.google.com` | HTTPS | ファイルを選ぶ画面（Google Picker） | `docs/google-drive/README.md` |
+| Google ドライブに保存・読み込み | `docs.google.com`（要確認） | HTTPS | ファイルを選ぶ画面（Google Picker） | `packages/scratch-gui/src/lib/google-drive-api.js`（`gapi.load('client:picker')`）。Picker の画面の名前はコードに無い |
 | Google ドライブに保存・読み込み | `content.googleapis.com`・`*.gstatic.com`（要確認） | HTTPS | `gapi` とログインのボタンが裏で読むもの | Google のライブラリの中の動き。コードに名前は無い |
 | クラス管理（先生・生徒） | `classroom.api.smalruby.app` | HTTPS | クラス管理の API（クラス・課題・提出・返却） | `docs/infra/README.md`、`docs/classroom/architecture.md`（prod のドメイン） |
-| クラス管理（先生・生徒） | `smalruby-classroom-submissions.s3.ap-northeast-1.amazonaws.com` | HTTPS | 提出した作品・画面の画像のアップロードと、先生の画面でのダウンロード（S3 の署名付き URL） | `infra/smalruby-classroom/lib/classroom-stack.ts`（`smalruby-classroom-submissions`）、`infra/smalruby-classroom/lambda/handler.ts`（`getSignedUrl`）、`packages/scratch-gui/src/lib/classroom-api.js` |
-| クラス管理（みんなの課題） | `smalruby-shared-assignments.s3.ap-northeast-1.amazonaws.com` | HTTPS | 先生どうしで共有する課題の画像 | `infra/smalruby-classroom/lib/classroom-stack.ts`（`smalruby-shared-assignments`）、`.devcontainer/proxy/allowlist.txt`（stg の同じ形の名前） |
+| クラス管理（先生・生徒） | `smalruby-classroom-submissions.s3.ap-northeast-1.amazonaws.com` | HTTPS | 提出した作品・画面の画像のアップロードと、先生の画面でのダウンロード。先生が付けた課題の最初の作品の置き場（S3 の署名付き URL） | `infra/smalruby-classroom/lib/classroom-stack.ts`（`smalruby-classroom-submissions`）、`infra/smalruby-classroom/lambda/handler.ts`（`getSignedUrl`）、`packages/scratch-gui/src/lib/classroom-api.js` |
+| クラス管理（みんなの課題） | `smalruby-shared-assignments.s3.ap-northeast-1.amazonaws.com` | HTTPS | 先生どうしで共有する課題の画像と、課題の最初の作品（S3 の署名付き URL） | `infra/smalruby-classroom/lib/classroom-stack.ts`（`smalruby-shared-assignments`）、`.devcontainer/proxy/allowlist.txt`（stg の同じ形の名前） |
 | クラス管理（先生の Google ログイン） | `accounts.google.com` | HTTPS | 先生のログイン | `packages/scratch-gui/src/lib/teacher-auth.js`（`google.accounts.id`） |
 | クラス管理（先生の Microsoft ログイン） | `login.microsoftonline.com` | HTTPS | 先生のログイン（ポップアップ） | `packages/scratch-gui/src/lib/microsoft-auth.js`（`authority`）、`docs/classroom/microsoft-authentication.md` |
 | クラス管理（Google Classroom に課題を出す） | `accounts.google.com` | HTTPS | Classroom の許可を先生から取る。Classroom への書きこみはスモウルビーのサーバーが行うので、学校から `classroom.googleapis.com` への通信は要らない | `packages/scratch-gui/src/lib/google-classroom-auth.js`、`infra/smalruby-classroom/lambda/handler.ts`（`classroom.googleapis.com` はサーバー側） |
@@ -57,6 +57,7 @@ smalruby.app の「学校で導入する」ページの**元になる表**で、
 | Teachable Machine（tm2scratch） | `teachablemachine.withgoogle.com`・`storage.googleapis.com`（要確認） | HTTPS | 先生・生徒が作ったモデルの読み込み | `packages/scratch-vm/src/extensions/scratch3_tm2scratch/index.js`（`metadata.json`・`model.json`） |
 | スモウルビー甲子園 | `smalruby-koshien-web.netlab.jp` | HTTPS | 甲子園のテストのページ（別のタブで開く） | `packages/scratch-gui/src/lib/koshien-test-url.js` |
 | 学校の生成 AI に相談（クラス管理の設定） | `gemini.google.com`・`chatgpt.com`・または先生が決めた URL | HTTPS | 生徒が別のタブで開く。先生が「使わない」にすれば要らない | `docs/classroom/ui-ux.md`（学校の生成 AI に相談） |
+| チュートリアル（「?」メニュー） | `fast.wistia.com`（ほかの `*.wistia.com`・`*.wistia.net` は要確認） | HTTPS | チュートリアルのカードの動画（Wistia の動画の再生と、その API） | `packages/scratch-gui/src/components/cards/cards.jsx`（`VideoStep`）、`docs/tutorial/README.md` |
 | 導入の問い合わせ・意見 | `docs.google.com` | HTTPS | Google フォームを開く | `packages/scratch-gui/src/lib/feedback-form.js` |
 | 利用の計測 | `www.googletagmanager.com`・`www.google-analytics.com`・`*.google-analytics.com`（要確認） | HTTPS | 使われ方の計測（Google Tag Manager・GA4）。止めてもエディタは動く | `packages/scratch-gui/src/playground/index.ejs`、`docs/analytics/README.md` |
 | micro:bit（標準）・EV3・BOOST・WeDo 2.0・Go Direct（Scratch Link を使うもの） | `127.0.0.1:20111`（ws）・`device-manager.scratch.mit.edu:20110`（wss。名前は `127.0.0.1` を指す） | WebSocket（パソコンの中だけ） | パソコンに入れた Scratch Link との通信。外へは出ないが、プロキシの設定で `127.0.0.1` と `device-manager.scratch.mit.edu` を**プロキシを通さない**（例外）にし、DNS でこの名前が引けるようにする | `packages/scratch-vm/src/util/scratch-link-websocket.js` |
@@ -107,6 +108,7 @@ Google Classroom への課題の配信）は、管理コンソールで許可さ
 | micro:bit・micro:bit More のプログラムの書きこみ（更新） | WebUSB | `DefaultWebUsbGuardSetting`・`WebUsbAskForUrls` | `packages/scratch-gui/src/lib/microbit-update.js`・`microbit-more-update.js`（`navigator.usb`） |
 | ビデオモーション・顔認識・Teachable Machine（画像） | カメラ | `VideoCaptureAllowed`・`VideoCaptureAllowedUrls` | `packages/scratch-gui/src/lib/video/camera.js`、`packages/scratch-vm/src/extensions/scratch3_tm2scratch/index.js` |
 | 音の録音・Teachable Machine（音） | マイク | `AudioCaptureAllowed`・`AudioCaptureAllowedUrls` | `packages/scratch-gui/src/lib/audio/audio-recorder.js`、`packages/scratch-vm/src/extensions/scratch3_tm2scratch/index.js` |
+| Ruby タブ・日本語タブの右クリックのメニューの「貼り付け」 | クリップボードの読み取り | `DefaultClipboardSetting`・`ClipboardAllowedForUrls`（止めているとき。キーボードの Ctrl+V は止めても使える） | `packages/scratch-gui/src/containers/ruby-tab/editor-setup.js`（`navigator.clipboard.readText`） |
 | micro:bit（標準）・EV3・BOOST・WeDo 2.0・Go Direct | Scratch Link（パソコンに入れるアプリ） | Chromebook では使えない（Scratch Link は Windows・macOS のアプリ。要確認）。Chromebook では micro:bit More を使う | `packages/scratch-vm/src/util/scratch-link-websocket.js` |
 
 - 管理コンソールでの場所は、デバイス > Chrome > 設定 > ユーザーとブラウザ（**要確認**）。どのポリシーも、既定では「使うたびに聞く」なので、
@@ -133,8 +135,9 @@ AI がコードからは確かめきれなかったもの。ページに書く�
    `STUDUINO_COMPILE_ENDPOINT`（repo の Variables）が `https://api.smalruby.app/studuino` か。
 2. **Scratch のライブラリの素材を「必須」に入れてよいか**: ライブラリからコスチューム・背景・音を足すと `assets.scratch.mit.edu`・
    `cdn.assets.scratch.mit.edu` へ通信する。ふつうの授業で使うので必須にしたが、学校のフィルタで Scratch を止めている学校があるか。
-3. **Google の宛先**: `content.googleapis.com`・`*.gstatic.com`（ログインのボタン）・Teachable Machine のモデルの置き場（`storage.googleapis.com`）は、
-   Google のライブラリの中の動きで、コードに名前が無い。実際の通信（ブラウザの開発者ツールのネットワーク）で確かめる。
+3. **ライブラリの中の動きで決まる宛先**: `content.googleapis.com`・`*.gstatic.com`（ログインのボタン）・`docs.google.com`（Picker の画面）・
+   Teachable Machine のモデルの置き場（`storage.googleapis.com`）・チュートリアルの動画（`fast.wistia.com` のほかの Wistia の名前）は、
+   Google・Wistia のライブラリの中の動きで、コードに名前が無い。実際の通信（ブラウザの開発者ツールのネットワーク）で確かめる。
 4. **Google の管理コンソールの設定の名前と場所**: 上の表の場所・ヘルプの名前は、AI の知識で書いた。いまの管理コンソールの表記と合っているか。
    特に、18 歳未満のユーザーの設定で、スモウルビーを「信頼できる」にするのか「制限付き」でよいのか。
 5. **Microsoft Entra ID の設定の名前と場所**と、管理者の同意が実際に要る学校があるか（`openid`・`profile` だけなら、多くの学校では要らないはず）。
