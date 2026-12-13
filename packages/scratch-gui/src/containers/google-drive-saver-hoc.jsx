@@ -167,6 +167,10 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
          * Try to auto-save if conditions are met
          */
         tryToAutoSave() {
+            // The timer has fired, so free its slot even when there is nothing
+            // to save (e.g. a copy was saved meanwhile). Otherwise the stale id
+            // blocks scheduleAutoSave for every later edit (#3744).
+            this.setState({ autoSaveTimeoutId: null });
             const isGoogleDriveFile = this.props.googleDriveFile && this.props.googleDriveFile.isGoogleDriveFile;
             if (this.props.projectChanged && isGoogleDriveFile) {
                 this.handleSaveDirectlyToGoogleDrive(false); // Auto-save: don't show auth dialog
