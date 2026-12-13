@@ -591,8 +591,8 @@ const variableValueOf = (args, util) => {
  *
  * `calc_route(dst: nil)` raises a NoMethodError, `map(nil)`,
  * `map_from(nil, map)` and `locate_objects(cent: nil)` raise a TypeError.
- * The start of a route, moving, looking around, the items and x / y of a position do not stop on nil in the
- * real game, so they are not here.
+ * The start of a route, moving, looking around, the items and x / y of a
+ * position do not stop on nil in the real game, so they are not here.
  * @type {object<string, {input: string, where: string, error: string}>}
  */
 const NIL_COORDINATE_INPUTS = {
