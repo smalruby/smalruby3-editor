@@ -9,6 +9,7 @@ import WelcomeTooltip, {
     STORAGE_KEY_DISMISSED,
     STORAGE_KEY_FIRST_SHOWN_AT,
     computeInitialVisibility,
+    isComputerFileSaveStatusShown,
     isSaveStatusShown,
 } from '../../../src/components/welcome-tooltip/welcome-tooltip.jsx';
 
@@ -194,17 +195,23 @@ describe('WelcomeTooltip', () => {
         test('is false with nothing to save', () => {
             expect(isSaveStatusShown({})).toBe(false);
             expect(isSaveStatusShown()).toBe(false);
-            expect(isSaveStatusShown({ saveTarget: computer(), projectChanged: true })).toBe(false);
-            expect(isSaveStatusShown({ saveTarget: { kind: 'none', dirtyCount: 3 } })).toBe(false);
+            expect(isSaveStatusShown({ computerFileSaveStatusShown: false, projectChanged: true })).toBe(false);
             expect(isSaveStatusShown({ googleDriveFile: { isGoogleDriveFile: true }, projectChanged: false })).toBe(
                 false,
             );
         });
 
         test('is true while "Save directly" for a computer file is shown', () => {
-            expect(isSaveStatusShown({ saveTarget: computer({ dirtyCount: 1 }) })).toBe(true);
-            expect(isSaveStatusShown({ saveTarget: computer({ problem: 'permission' }) })).toBe(true);
-            expect(isSaveStatusShown({ saveTarget: computer({ status: 'saving' }) })).toBe(true);
+            expect(isSaveStatusShown({ computerFileSaveStatusShown: true })).toBe(true);
+        });
+
+        test('tells whether "Save directly" or "Saving..." for a computer file is shown', () => {
+            expect(isComputerFileSaveStatusShown()).toBe(false);
+            expect(isComputerFileSaveStatusShown(computer())).toBe(false);
+            expect(isComputerFileSaveStatusShown({ kind: 'none', dirtyCount: 3, problem: 'permission' })).toBe(false);
+            expect(isComputerFileSaveStatusShown(computer({ dirtyCount: 1 }))).toBe(true);
+            expect(isComputerFileSaveStatusShown(computer({ problem: 'permission' }))).toBe(true);
+            expect(isComputerFileSaveStatusShown(computer({ status: 'saving' }))).toBe(true);
         });
 
         test('is true while "Save directly" for Google Drive is shown', () => {

@@ -60,6 +60,20 @@ export const computeInitialVisibility = (now = Date.now()) => {
 const isSavingOrSaved = (status) => status === 'saving' || status === 'saved';
 
 /**
+ * パソコンのファイルの「直ちに保存」か「保存中」が出ているか（containers/computer-file-save-status.jsx と同じ条件）。
+ * メニューバーには保存先のオブジェクトではなく、この真偽値を渡す。保存先は作品を変えるたび（Ruby の 1 文字ごとも）に
+ * 変わるので、オブジェクトを渡すとメニューバー全体が描き直される。
+ * @param {object} [saveTarget] - 保存先（reducers/save-target）。
+ * @returns {boolean} 出ていれば true。
+ */
+export const isComputerFileSaveStatusShown = (saveTarget) =>
+    Boolean(
+        saveTarget &&
+        saveTarget.kind === SAVE_TARGET_COMPUTER &&
+        (saveTarget.status === SAVE_STATUS_SAVING || saveTarget.dirtyCount > 0 || saveTarget.problem),
+    );
+
+/**
  * メニューバーの右に、保存の表示（「直ちに保存」「保存中」「保存されました」）が出ているか（#3659）。
  * ふきだしは「?」の左に浮かび、幅 1024px でも 1280px でも、この表示の上にかぶって押せなくする。
  * @param {object} props - メニューバーの props。
@@ -67,7 +81,8 @@ const isSavingOrSaved = (status) => status === 'saving' || status === 'saved';
  * @param {string} [props.googleDriveSaveDirectStatus] - Google ドライブの「直ちに保存」の状態。
  * @param {object} [props.googleDriveFile] - Google ドライブのファイル（isGoogleDriveFile）。
  * @param {boolean} [props.projectChanged] - 作品に変更があるか。
- * @param {object} [props.saveTarget] - 保存先（reducers/save-target）。
+ * @param {boolean} [props.computerFileSaveStatusShown] - パソコンのファイルの保存の表示が出ているか
+ *     （isComputerFileSaveStatusShown の結果）。
  * @param {string} [props.aiSaveStatus] - 甲子園の AI の保存の状態（saving / saved）。
  * @returns {boolean} 出ていれば true。
  */
@@ -76,18 +91,12 @@ export const isSaveStatusShown = ({
     googleDriveSaveDirectStatus,
     googleDriveFile,
     projectChanged,
-    saveTarget,
+    computerFileSaveStatusShown,
     aiSaveStatus,
 } = {}) => {
     if (isSavingOrSaved(googleDriveSaveStatus) || isSavingOrSaved(googleDriveSaveDirectStatus)) return true;
     if (googleDriveFile && googleDriveFile.isGoogleDriveFile && projectChanged) return true;
-    if (
-        saveTarget &&
-        saveTarget.kind === SAVE_TARGET_COMPUTER &&
-        (saveTarget.status === SAVE_STATUS_SAVING || saveTarget.dirtyCount > 0 || Boolean(saveTarget.problem))
-    ) {
-        return true;
-    }
+    if (computerFileSaveStatusShown) return true;
     return isSavingOrSaved(aiSaveStatus);
 };
 

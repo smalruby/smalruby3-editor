@@ -47,7 +47,10 @@ import GoogleDriveSaveDialog from '../google-drive-save-dialog/google-drive-save
 // === Smalruby: End of google drive ===
 import SettingsMenu from './settings-menu.jsx';
 // === Smalruby: Start of welcome tooltip ===
-import WelcomeTooltip, {isSaveStatusShown} from '../welcome-tooltip/welcome-tooltip.jsx';
+import WelcomeTooltip, {
+    isComputerFileSaveStatusShown,
+    isSaveStatusShown
+} from '../welcome-tooltip/welcome-tooltip.jsx';
 import {getSaveTarget} from '../../reducers/save-target';
 // === Smalruby: End of welcome tooltip ===
 // === Smalruby: Start of lessons button ===
@@ -2001,12 +2004,7 @@ MenuBar.propTypes = {
     googleDriveSaveDirectStatus: PropTypes.string,
     googleDriveSaveStatus: PropTypes.string,
     aiSaveStatus: PropTypes.string,
-    saveTarget: PropTypes.shape({ // welcome tooltip (#3659)
-        kind: PropTypes.string,
-        status: PropTypes.string,
-        dirtyCount: PropTypes.number,
-        problem: PropTypes.string
-    }),
+    computerFileSaveStatusShown: PropTypes.bool, // welcome tooltip (#3659)
     // === Smalruby: End of smalruby menu props ===
     intl: intlShape,
     // === Smalruby: Start of google drive ===
@@ -2199,7 +2197,8 @@ const mapStateToProps = (state, ownProps) => {
         aiSaveStatus: state.scratchGui.koshienFile.aiSaveStatus,
         googleDriveFile: state.scratchGui.googleDriveFile,
         isGoogleDriveFile: state.scratchGui.googleDriveFile.isGoogleDriveFile,
-        saveTarget: getSaveTarget(state), // welcome tooltip (#3659)
+        // A boolean, not the save target, so the menu bar does not render again on every change (#3659)
+        computerFileSaveStatusShown: isComputerFileSaveStatusShown(getSaveTarget(state)),
         // === Smalruby: End of smalruby menu state ===
         isRtl: state.locales.isRtl,
         isUpdating: getIsUpdating(loadingState),
