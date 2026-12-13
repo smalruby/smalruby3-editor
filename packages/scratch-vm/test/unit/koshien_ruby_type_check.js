@@ -16,6 +16,7 @@ const {
     checkJoin,
     checkArithmetic,
     checkCompare,
+    checkChangeVariable,
     isNilListItem,
     CHECKED_OPERATORS,
     NO_NILS,
@@ -551,9 +552,10 @@ test('checkCompare: what Ruby runs is not stopped', (t) => {
     t.end();
 });
 
-test('only join, + - * / and < > are checked ("=" runs in Ruby)', (t) => {
+test('only join, + - * /, < > and "change by" are checked ("=" runs in Ruby)', (t) => {
     // `"a" == 5` is false in Ruby, not an error.
     t.same(CHECKED_OPERATORS.map((o) => o.opcode).sort(), [
+        'data_changevariableby',
         'operator_add',
         'operator_divide',
         'operator_gt',
@@ -1024,5 +1026,262 @@ test('practice game: without the mode from the GUI, the advice is for blocks', a
     t.equal(await drainThreads(vm), 0, 'every thread stopped');
     const errors = journalOf(vm).filter((e) => e.kind === 'error');
     t.match(errors[0].text, /（ ）と（ ）/, 'the blocks advice');
+    t.end();
+});
+
+// --- comparing nil and changing a variable holding nil (#3630) ---
+
+test('checkCompare: nil (a position not seen yet) on the left stops (NoMethodError)', (t) => {
+    // `koshien.other_player_x < 3`: nil has no "<".
+    const message = checkCompare('<', { OPERAND1: null, OPERAND2: 3 });
+    t.match(message, /＜/);
+    t.match(message, /nil/);
+    t.match(message, /NoMethodError/);
+    t.match(message, /見つけたあと/, 'the advice tells to use it after it was seen');
+    t.match(checkCompare('>', { OPERAND1: null, OPERAND2: 'a' }), /NoMethodError/);
+    t.end();
+});
+
+test('checkCompare: nil (a position not seen yet) on the right stops (ArgumentError)', (t) => {
+    // `3 < koshien.other_player_x`: comparison of Integer with nil failed.
+    const message = checkCompare('<', { OPERAND1: 3, OPERAND2: null });
+    t.match(message, /nil/);
+    t.match(message, /ArgumentError/);
+    t.match(checkCompare('>', { OPERAND1: 'a', OPERAND2: null }), /ArgumentError/);
+    t.end();
+});
+
+test('checkCompare: a position seen (not nil) is not stopped', (t) => {
+    t.equal(checkCompare('<', { OPERAND1: 5, OPERAND2: 3 }), null);
+    t.equal(checkCompare('>', { OPERAND1: 3, OPERAND2: 5 }), null);
+    t.end();
+});
+
+test('checkCompare: the nil advice follows the mode', (t) => {
+    t.match(checkCompare('<', { OPERAND1: null, OPERAND2: 3 }, NO_NILS, 'ruby'), /!= nil/);
+    t.match(checkCompare('<', { OPERAND1: null, OPERAND2: 3 }, NO_NILS, 'japanese'), /不定/);
+    t.end();
+});
+
+test('checkChangeVariable: changing a variable holding nil stops (NoMethodError)', (t) => {
+    // `@x += 1` with @x nil: nil has no "+".
+    const message = checkChangeVariable(null, { VALUE: 1, VARIABLE: { name: 'x' } });
+    t.match(message, /ずつ変える/);
+    t.match(message, /「x」/);
+    t.match(message, /nil/);
+    t.match(message, /NoMethodError/);
+    t.match(message, /見つけたあと/, 'the advice tells to use it after it was seen');
+    t.match(checkChangeVariable(null, { VALUE: 1, VARIABLE: { name: 'x' } }, NO_NILS, 'ruby'), /!= nil/);
+    t.end();
+});
+
+test('checkChangeVariable: changing by nil stops (TypeError)', (t) => {
+    // `@x += koshien.other_player_x` with @x 0: nil can't be coerced into Integer.
+    t.match(checkChangeVariable(0, { VALUE: null, VARIABLE: { name: 'x' } }), /TypeError/);
+    // `@x += @list[2]`: an item past the end of a list.
+    const item = checkChangeVariable(0, { VALUE: '', VARIABLE: { name: 'x' } }, NIL('VALUE'));
+    t.match(item, /リストの範囲の外/);
+    t.match(item, /TypeError/);
+    t.end();
+});
+
+test('checkChangeVariable: a variable holding a number is not stopped', (t) => {
+    t.equal(checkChangeVariable(0, { VALUE: 1, VARIABLE: { name: 'x' } }), null);
+    t.equal(checkChangeVariable('3', { VALUE: '1', VARIABLE: { name: 'x' } }), null);
+    t.equal(checkChangeVariable(5, { VALUE: -1, VARIABLE: { name: 'x' } }), null);
+    t.end();
+});
+
+// (other player's x) OP (NUM), or (NUM) OP (other player's x) when `right`.
+const compareOtherPlayerX =
+    (opcode, number, { right = false, target = 'other_player' } = {}) =>
+    (b, parent) => {
+        b.createBlock({
+            id: 'opx',
+            opcode: 'koshien_targetCoordinate',
+            inputs: {},
+            fields: {
+                TARGET: { name: 'TARGET', value: target },
+                COORDINATE: { name: 'COORDINATE', value: 'x' },
+            },
+            next: null,
+            parent: 'cmp',
+            shadow: false,
+            topLevel: false,
+        });
+        b.createBlock(textShadow('shC1', right ? number : '', 'cmp'));
+        b.createBlock(textShadow('shC2', right ? '' : number, 'cmp'));
+        b.createBlock({
+            id: 'cmp',
+            opcode,
+            inputs: {
+                OPERAND1: { name: 'OPERAND1', block: right ? 'shC1' : 'opx', shadow: 'shC1' },
+                OPERAND2: { name: 'OPERAND2', block: right ? 'opx' : 'shC2', shadow: 'shC2' },
+            },
+            fields: {},
+            next: null,
+            parent,
+            shadow: false,
+            topLevel: false,
+        });
+        return 'cmp';
+    };
+
+test('practice game: (other player x not seen yet) < 3 stops the AI (NoMethodError)', async (t) => {
+    const vm = await makeVm();
+    buildAiTarget(vm, compareOtherPlayerX('operator_lt', '3'));
+
+    vm.runtime.greenFlag();
+    t.equal(await drainThreads(vm), 0, 'every thread stopped');
+
+    const errors = journalOf(vm).filter((e) => e.kind === 'error');
+    t.equal(errors.length, 1, 'one error in the journal');
+    t.match(errors[0].text, /nil/);
+    t.match(errors[0].text, /NoMethodError/);
+    t.equal(vm.runtime.koshienMockState.game.turn, 1, 'the turn did not advance');
+    t.end();
+});
+
+test('practice game: 3 < (other player x not seen yet) stops the AI (ArgumentError)', async (t) => {
+    const vm = await makeVm();
+    buildAiTarget(vm, compareOtherPlayerX('operator_lt', '3', { right: true }));
+
+    vm.runtime.greenFlag();
+    t.equal(await drainThreads(vm), 0, 'every thread stopped');
+
+    const errors = journalOf(vm).filter((e) => e.kind === 'error');
+    t.equal(errors.length, 1, 'one error in the journal');
+    t.match(errors[0].text, /ArgumentError/);
+    t.end();
+});
+
+test('practice game: (player x) < 3 is not stopped (a position seen is not nil)', async (t) => {
+    const vm = await makeVm();
+    buildAiTarget(vm, compareOtherPlayerX('operator_lt', '3', { target: 'player' }));
+
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+
+    t.same(
+        journalOf(vm).filter((e) => e.kind === 'error'),
+        [],
+        'no error',
+    );
+    t.equal(vm.runtime.koshienMockState.game.turn, 2, 'the turn went on');
+    t.end();
+});
+
+// [connect-game] -> [set [x] to (TARGET's x)] -> [change [x] by (1)] -> [turn over]
+const VAR_ID = 'varX';
+const buildChangeByTarget = (vm, target) => {
+    const b = new Blocks(vm.runtime);
+    b.createBlock(textShadow('shName', 'player1', 'hat'));
+    b.createBlock({
+        id: 'hat',
+        opcode: 'koshien_connectGame',
+        inputs: { NAME: { name: 'NAME', block: 'shName', shadow: 'shName' } },
+        fields: {},
+        next: 'set',
+        parent: null,
+        shadow: false,
+        topLevel: true,
+        x: 0,
+        y: 0,
+    });
+    b.createBlock({
+        id: 'tx',
+        opcode: 'koshien_targetCoordinate',
+        inputs: {},
+        fields: {
+            TARGET: { name: 'TARGET', value: target },
+            COORDINATE: { name: 'COORDINATE', value: 'x' },
+        },
+        next: null,
+        parent: 'set',
+        shadow: false,
+        topLevel: false,
+    });
+    b.createBlock(textShadow('shSet', '0', 'set'));
+    b.createBlock({
+        id: 'set',
+        opcode: 'data_setvariableto',
+        inputs: { VALUE: { name: 'VALUE', block: 'tx', shadow: 'shSet' } },
+        fields: { VARIABLE: { name: 'VARIABLE', id: VAR_ID, value: 'x', variableType: '' } },
+        next: 'change',
+        parent: 'hat',
+        shadow: false,
+        topLevel: false,
+    });
+    b.createBlock(numberShadow('shChange', '1', 'change'));
+    b.createBlock({
+        id: 'change',
+        opcode: 'data_changevariableby',
+        inputs: { VALUE: { name: 'VALUE', block: 'shChange', shadow: 'shChange' } },
+        fields: { VARIABLE: { name: 'VARIABLE', id: VAR_ID, value: 'x', variableType: '' } },
+        next: 'turn',
+        parent: 'set',
+        shadow: false,
+        topLevel: false,
+    });
+    b.createBlock({
+        id: 'turn',
+        opcode: 'koshien_turnOver',
+        inputs: {},
+        fields: {},
+        next: null,
+        parent: 'change',
+        shadow: false,
+        topLevel: false,
+    });
+    const sprite = new Sprite(b, vm.runtime);
+    sprite.name = 'AI';
+    const clone = sprite.createClone();
+    vm.runtime.addTarget(clone);
+    clone.createVariable(VAR_ID, 'x', '');
+    return clone;
+};
+
+test('practice game: change [x] by (1) with x holding nil stops the AI (NoMethodError)', async (t) => {
+    const vm = await makeVm();
+    const target = buildChangeByTarget(vm, 'other_player');
+
+    vm.runtime.greenFlag();
+    t.equal(await drainThreads(vm), 0, 'every thread stopped');
+
+    const errors = journalOf(vm).filter((e) => e.kind === 'error');
+    t.equal(errors.length, 1, 'one error in the journal');
+    t.match(errors[0].text, /ずつ変える/);
+    t.match(errors[0].text, /NoMethodError/);
+    t.equal(target.lookupVariableById(VAR_ID).value, null, 'the variable was not changed');
+    t.equal(vm.runtime.koshienMockState.game.turn, 1, 'the turn did not advance');
+    t.end();
+});
+
+test('practice game: change [x] by (1) with x holding a position seen is not stopped', async (t) => {
+    const vm = await makeVm();
+    buildChangeByTarget(vm, 'player');
+
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+
+    t.same(
+        journalOf(vm).filter((e) => e.kind === 'error'),
+        [],
+        'no error',
+    );
+    t.equal(vm.runtime.koshienMockState.game.turn, 2, 'the turn went on');
+    t.end();
+});
+
+test('outside the practice game, change [x] by (1) with x null is Scratch (0 + 1)', async (t) => {
+    const vm = await makeVm();
+    const target = buildChangeByTarget(vm, 'other_player');
+    target.lookupVariableById(VAR_ID).value = null;
+    vm.runtime._primitives.data_changevariableby(
+        { VARIABLE: { id: VAR_ID, name: 'x' }, VALUE: 1 },
+        { target, thread: null },
+    );
+    t.equal(target.lookupVariableById(VAR_ID).value, 1);
+    t.same(journalOf(vm), [], 'nothing journaled');
     t.end();
 });

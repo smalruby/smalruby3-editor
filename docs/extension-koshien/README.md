@@ -209,6 +209,10 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 | 「(まだ見ていない座標) と (何か) をつなぐ」 | `koshien.enemy + " です"` | `NoMethodError` |
 | (数) ＋ − × ÷ (まだ見ていない座標) | `1 + koshien.other_player_x` | `TypeError` |
 | (まだ見ていない座標) ＋ − × ÷ (何か) | `koshien.enemy_x - 1` | `NoMethodError` |
+| (まだ見ていない座標) ＜ ＞ (何か) 例: 相手の座標の x 座標 ＜ 3 | `koshien.other_player_x < 3` | `NoMethodError` |
+| (何か) ＜ ＞ (まだ見ていない座標) 例: 3 ＜ 相手の座標の x 座標 | `3 < koshien.other_player_x` | `ArgumentError` |
+| まだ見ていない座標の入った変数を「(1) ずつ変える」 | `@x += 1`（`nil + 1`） | `NoMethodError` |
+| 変数を「(まだ見ていない座標) ずつ変える」 | `@x += koshien.other_player_x` | `TypeError` |
 
 エラーの行は「どの命令で・何が・本番の Ruby の何のエラーで止まるか」のあとに、**実行を始めたときのモード**（ブロック・Ruby・日本語モード）での直し方を出す。値は、文字を引用符付き（`"x:"`）、数を引用符なし（`1`）で出す（数の欄の `"1"` は Ruby では数なので、`1` と出す）。
 
