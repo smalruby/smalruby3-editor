@@ -613,6 +613,45 @@ function phasePromptCommand(skill, issue, promptDir = PROMPT_DIR, opts = {}) {
 }
 
 /**
+ * Blocked を人間が開いたときに、元の実作業系フェーズへ戻すか（純粋関数・#3596）。
+ * 実作業系フェーズ（implement など）の hitl は Status=Blocked にし、AI Status を実作業のまま残す
+ * （{@link applyResult}・#1310）。人間がモニターの「答えて先へ進める」「AI に任せる」で開いた
+ * （`ctx.monitorReleased`）ときは、答えを受けて元のフェーズを続ける。ラベルを外しただけのとき
+ * （run の失敗・stall の Blocked と見分けられない）は null を返し、従来どおり triage / address-review に回す。
+ * @param {object} item { status, aiStatus }
+ * @param {object} [ctx] { monitorReleased }
+ * @returns {string|null} 戻るフェーズ。戻さないときは null
+ */
+function blockedResumePhase(item, ctx = {}) {
+    if (!item || item.status !== 'Blocked' || !ctx.monitorReleased) return null;
+    return IN_FLIGHT_WORK_PHASE_BY_AI_STATUS[item.aiStatus] || null;
+}
+
+/**
+ * Sprint Backlog より先へ進んでいた（実作業の AI Status が残る）AI Status。understand は Sprint Backlog の
+ * 前の段なので入れない（{@link keepSprintBacklogIntents}）。
+ */
+const POST_SPRINT_BACKLOG_AI_STATUSES = new Set(
+    Object.keys(IN_FLIGHT_WORK_PHASE_BY_AI_STATUS).filter((s) => s !== 'Understanding'),
+);
+
+/**
+ * 実作業の Blocked から戻った triage が、Status を Backlog へ下げるのを Sprint Backlog に留める
+ * （純粋関数・#3596）。Blocked の前に implement などが走っていた Issue は、人間が Sprint Backlog に置いたもの。
+ * triage は元の Status を知らないので、ここで AI が下げないようにする（人間が置いた Sprint Backlog を AI が下げない）。
+ * 対象外（triage 以外・Blocked 以外・実作業でない AI Status・Backlog 以外の Status）は intents をそのまま返す。
+ * @param {Array<{field:string, value:(string|null)}>} intents
+ * @param {{phase?:string, priorStatus?:(string|null), priorAiStatus?:(string|null)}} ctx 着手前の item の値
+ * @returns {Array<{field:string, value:(string|null)}>}
+ */
+function keepSprintBacklogIntents(intents, ctx = {}) {
+    if (!Array.isArray(intents)) return intents;
+    if (ctx.phase !== 'triage' || ctx.priorStatus !== 'Blocked') return intents;
+    if (!POST_SPRINT_BACKLOG_AI_STATUSES.has(ctx.priorAiStatus)) return intents;
+    return intents.map((i) => (i.field === 'Status' && i.value === 'Backlog' ? { field: 'Status', value: 'Sprint Backlog' } : i));
+}
+
+/**
  * 結果ペイロードを Project フィールドの設定意図に変換する。
  * 値が null のものは「クリア」を意味する。単一ライター原則: 実際の書き込みは
  * daemon/CLI が行う（スキルは書かない）。
@@ -1599,8 +1638,13 @@ function phaseForItem(item, ctx = {}) {
     // 「🙋 を外すと再開」と案内する。解除されたら PR があれば address-review（スレッドを読んで
     // 対応）、無ければ triage（再トリアージして Backlog/Sprint Backlog へ再ルート）で再開する。
     // 以前は Blocked に出口が無く、ラベルを外しても何も起きない固着状態だった。
+    // ただし実作業系フェーズの判断待ち（hitl → Blocked・#1310。AI Status は実作業のまま残る）に
+    // 人間がモニターで答えて開いたときは、元のフェーズへ戻す（#3596。triage に回すと Sprint Backlog
+    // にあった Issue を Backlog へ下げて止めることがある）。
     if (status === 'Blocked') {
         if (!isGateReleased(item, ctx)) return null;
+        const resume = blockedResumePhase(item, ctx);
+        if (resume) return resume;
         return ctx.pr ? 'address-review' : 'triage';
     }
     // 協調的チェックポイント（EPIC #906）: soft-limit で worker が安全に中断し継続待ちになった
@@ -5550,6 +5594,8 @@ module.exports = {
     canResolveConflict,
     shouldPushAfterFollow,
     applyResult,
+    blockedResumePhase,
+    keepSprintBacklogIntents,
     subIssueSetupIntents,
     hitlDesireFromResult,
     isHitlReleased,
