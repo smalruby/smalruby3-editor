@@ -49,6 +49,7 @@ describe('コースの一覧（#2794）', () => {
         expect(rowIds(getByTestId)).toEqual([
             'kyou-kara-programmer',
             'rizumu-wo-tsukurou',
+            'sensor-robot-wo-ugokasou',
             'chihou-quiz-wo-tsukurou',
         ]);
 
@@ -56,17 +57,19 @@ describe('コースの一覧（#2794）', () => {
         fireEvent.click(getByTestId('classroom-lesson-course-category-hardware'));
         expect(rowIds(getByTestId)).toEqual(['jidou-sensor-motor']);
 
+        // 小 4〜6 の「センサーでロボットを動かそう」（#3699）は、小 3〜4 にも小 5〜6 にも出る
         fireEvent.click(getByTestId('classroom-lesson-course-audience-elementary-middle'));
-        expect(getByTestId('classroom-lesson-course-empty')).toBeInTheDocument();
+        expect(rowIds(getByTestId)).toEqual(['sensor-robot-wo-ugokasou']);
 
         fireEvent.click(getByTestId('classroom-lesson-course-audience-elementary-upper'));
-        expect(rowIds(getByTestId)).toEqual(['manpokei-wo-tsukurou']);
+        expect(rowIds(getByTestId)).toEqual(['manpokei-wo-tsukurou', 'sensor-robot-wo-ugokasou']);
 
         fireEvent.click(getByTestId('classroom-lesson-course-category-all'));
         expect(rowIds(getByTestId)).toEqual([
             'kyou-kara-programmer',
             'seitakakkei-wo-kakou',
             'manpokei-wo-tsukurou',
+            'sensor-robot-wo-ugokasou',
             'catch-game-wo-tsukurou',
             // Ruby のコース R1（小学 5 年生〜中学 3 年生・レッスン 1〜3 が入って課題に選べる・#3046）
             'kyou-kara-programmer-ruby',
@@ -94,6 +97,7 @@ describe('コースの一覧（#2794）', () => {
             'jidou-sensor-motor',
             'kyou-kara-programmer',
             'rizumu-wo-tsukurou',
+            'sensor-robot-wo-ugokasou',
             'chihou-quiz-wo-tsukurou',
         ]);
     });

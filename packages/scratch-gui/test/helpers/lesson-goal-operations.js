@@ -57,6 +57,34 @@ const shakeMicrobit = async (vm, times) => {
     }
 };
 
+// AkaDako をつながない jest で、g2s のセンサー・カラー LED のブロックの関数を差しかえる（#3699）。センサーは
+// state.value を返し、LED のブロックは何もしない（つないでいないと待ちのまま終わらないため）。旗で動かし、
+// 動いているあいだにセンサーの値を before → after と変える
+const sensorRun = async (vm, sensors) => {
+    ['neoPixelFillColor', 'neoPixelSetColor', 'neoPixelShow', 'neoPixelClear'].forEach((name) => {
+        vm.runtime._primitives[`g2s_${name}`] = () => {};
+    });
+    const states = sensors.map(({ name, before }) => {
+        const state = { value: before };
+        vm.runtime._primitives[`g2s_${name}`] = () => state.value;
+        return state;
+    });
+    vm.runtime.targets.forEach((target) => target.blocks.resetCache());
+    vm.greenFlag();
+    await sleep(100);
+    // after は 1 つの値か、順に変える値の並び
+    const steps = Math.max(...sensors.map(({ after }) => [].concat(after).length));
+    for (let step = 0; step < steps; step += 1) {
+        sensors.forEach(({ after }, i) => {
+            const values = [].concat(after);
+            states[i].value = values[Math.min(step, values.length - 1)];
+        });
+        await sleep(100);
+    }
+};
+const SENSOR_DARK = { name: 'getAnalogBrightness', before: 80, after: 10 };
+const SENSOR_COME = { name: 'motionSensorValue', before: 0, after: 1 };
+
 // 音楽のブロックは拍の数だけ待つ（既定のテンポ 60 では 1 拍 1 秒）。テンポは作品（ステージ）のもの
 export const rhythmFlag = async (vm, stage) => {
     stage.tempo = 500;
@@ -321,6 +349,14 @@ export const OPERATIONS = {
         tilt.set('RIGHT');
         await sleep(100);
     },
+    // コース「センサーでロボットを動かそう」（#3699）: 旗で動かし、ボタン・明るさ・人感の値を変える
+    'sensor-l1-button': async ({ vm }) => sensorRun(vm, [{ name: 'digitalIsHigh', before: false, after: true }]),
+    'sensor-l1-night-light': async ({ vm }) => sensorRun(vm, [SENSOR_DARK]),
+    'sensor-l1-fix': async ({ vm }) => sensorRun(vm, [SENSOR_COME]),
+    // 明るい → 少し暗い → とても暗い
+    'sensor-l1-colors': async ({ vm }) =>
+        sensorRun(vm, [{ name: 'getAnalogBrightness', before: 80, after: [45, 10] }]),
+    'sensor-l1-and': async ({ vm }) => sensorRun(vm, [SENSOR_DARK, SENSOR_COME]),
     // コース「リズムをつくろう」（#2796）: 旗で鳴らす。テストを速くするため、テンポを最大（500）にする
     'rhythm-l1-beat': async ({ vm, stage }) => rhythmFlag(vm, stage),
     'rhythm-l1-repeat': async ({ vm, stage }) => rhythmFlag(vm, stage),

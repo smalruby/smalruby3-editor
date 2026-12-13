@@ -806,6 +806,7 @@ describe('required and advanced challenges (#2793)', () => {
         'rizumu-wo-tsukurou',
         'chihou-quiz-wo-tsukurou',
         'manpokei-wo-tsukurou',
+        'sensor-robot-wo-ugokasou',
         'catch-game-wo-tsukurou',
         // Ruby のコース R1 の「0 から書く」段（小学生は発展・#3046）
         'kyou-kara-programmer-ruby',

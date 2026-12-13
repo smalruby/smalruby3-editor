@@ -4947,6 +4947,239 @@ const mbitLesson1 = defineLesson({
     ],
 });
 
+// コース「センサーでロボットを動かそう」（小学 4〜6 年・#3699。小学校の情報の領域の EPIC #3698 の B1）。
+// 次の学習指導要領の案の小 4「センサやスイッチで動く機器」・小 5「センサーの値で条件分岐」に当たり、中 3 の計測・制御の
+// じゅんびになる。道具は AkaDako（拡張機能 `g2s`。Ruby は `akadako.`）の内蔵の部品（A ボタン・人感センサー・光センサー・
+// カラー LED）。ボタンと LED（入力 → 出力）→ 暗くなったらつく（入力 → 判断 → 出力）→ 「なおそう」（予想 → 実行 → 図で
+// 照らし合わせ → 直す）の順に進む。発展は、明るさで色を変える（判断を 2 つ重ねる）と、暗くて人が来たときだけつく（かつ）。
+// 判定はブロックの記録で見る（LED が光ったかは見られない）。ボタン・明るさ・LED は micro:bit More のブロックで作っても
+// 「できた」にする（micro:bit でも作れるように）。センサーは実機をつながないと値が変わらないので、確かめには実機が要る
+const SENSOR_EXTENSION = 'g2s';
+const SENSOR_START = Object.freeze({ extensions: [SENSOR_EXTENSION] });
+const g2sOpcode = (name) => `${SENSOR_EXTENSION}_${name}`;
+const SENSOR_FLAG = Object.freeze({ hat: 'event_whenflagclicked' });
+// 内蔵のカラー LED の ▼ の値（「内蔵」）と、ボタンの ▼ の値（「A ボタン(内蔵)」）
+const SENSOR_LED = '"7"';
+// どの部品で作ってもよいブロック（AkaDako のほかの ▼・micro:bit More でもよい）。ハット（`digitalLevelChanged`）は
+// 旗の実行の中では動かないので入れない（判定は旗の 1 回の実行の中で見る）
+const SENSOR_BUTTON = [g2sOpcode('digitalIsHigh'), 'microbitMore_isButtonPressed'];
+const SENSOR_LIGHT = [
+    g2sOpcode('getAnalogBrightness'),
+    g2sOpcode('getBrightness'),
+    g2sOpcode('analogLevelB2'),
+    'microbitMore_getLightLevel',
+];
+// 人感センサー（「人感(内蔵)の値」・「[人感(内蔵)] が 1 である」）
+const SENSOR_MOTION = [g2sOpcode('motionSensorValue'), g2sOpcode('digitalLevelB2'), g2sOpcode('digitalIsHigh')];
+const SENSOR_LED_ON = [
+    g2sOpcode('neoPixelFillColor'),
+    g2sOpcode('neoPixelSetColor'),
+    'microbitMore_displayMatrix',
+    'microbitMore_display',
+    'microbitMore_displayText',
+];
+// 光らせる: Akadako は色を決めただけでは光らない（「カラー LED を光らせる」が要る）。micro:bit More は表示すれば光る
+const SENSOR_LED_SHOW = [
+    g2sOpcode('neoPixelShow'),
+    'microbitMore_displayMatrix',
+    'microbitMore_display',
+    'microbitMore_displayText',
+];
+const SENSOR_LED_OFF = [g2sOpcode('neoPixelClear'), 'microbitMore_displayClear'];
+const SENSOR_COMPARE = ['operator_lt', 'operator_gt'];
+// カラー LED は、色を決めたあと「カラー LED を光らせる」で光る（「消す」はすぐ消える）
+const sensorLedOn = (color) => `akadako.neopixel_fill_color(${SENSOR_LED}, "${color}", 50)\nakadako.neopixel_show\n`;
+const SENSOR_LED_CLEAR = `akadako.neopixel_clear(${SENSOR_LED})\n`;
+const SENSOR_RED = '0xff, 0, 0';
+const SENSOR_WHITE = '0xff, 0xff, 0xff';
+const SENSOR_BLUE = '0, 0, 0xff';
+const SENSOR_YELLOW = '0xff, 0xff, 0';
+const indentLines = (code, depth) => code.replace(/^(?=.)/gm, '  '.repeat(depth));
+// 旗 → ずっと → もし〈条件〉なら〔つける〕でなければ〔消す〕
+const sensorSwitch = (condition, color) =>
+    `when_flag_clicked do\n  loop do\n    if ${condition}\n${indentLines(sensorLedOn(color), 3)}    else\n` +
+    `${indentLines(SENSOR_LED_CLEAR, 3)}    end\n  end\nend\n`;
+const SENSOR_BUTTON_CODE = sensorSwitch('akadako.digital_high?("A")', SENSOR_RED);
+// さかい目の 30 は答えの値。教室の明るさで変わるので、判定は値そのものを見ない
+const SENSOR_DARK = 'akadako.analog_brightness < 30';
+const SENSOR_NIGHT_CODE = sensorSwitch(SENSOR_DARK, SENSOR_WHITE);
+const SENSOR_SAY_LIGHT = 'when_flag_clicked do\n  loop do\n    say(akadako.analog_brightness)\n  end\nend\n';
+const SENSOR_MOTION_IF = 'akadako.motion_sensor_value == 1';
+// 「なおそう」の始めのプログラム: 1 回しか調べないので、人が来ても光らない（「ずっと」が無い）
+const SENSOR_FIX_BUGGY =
+    `when_flag_clicked do\n  if ${SENSOR_MOTION_IF}\n${indentLines(sensorLedOn(SENSOR_BLUE), 2)}  else\n` +
+    `${indentLines(SENSOR_LED_CLEAR, 2)}  end\nend\n`;
+const SENSOR_FIX_CODE = sensorSwitch(SENSOR_MOTION_IF, SENSOR_BLUE);
+const SENSOR_COLORS_CODE =
+    'when_flag_clicked do\n  loop do\n    if akadako.analog_brightness < 30\n' +
+    `${indentLines(sensorLedOn(SENSOR_WHITE), 3)}    else\n      if akadako.analog_brightness < 60\n` +
+    `${indentLines(sensorLedOn(SENSOR_YELLOW), 4)}      else\n${indentLines(SENSOR_LED_CLEAR, 4)}      end\n` +
+    '    end\n  end\nend\n';
+const SENSOR_AND_CODE = sensorSwitch(`${SENSOR_DARK} && ${SENSOR_MOTION_IF}`, SENSOR_WHITE);
+// どのチャレンジも、旗の 1 回の実行の中で「ずっと」とセンサーと LED をつける（色を決めて光らせる）・消すが動いた（together）。
+// 「ずっと」が無いと 1 回しか調べないので、つけるも消すも動くのは、動かしているあいだにようすが変わったときだけ
+const sensorGoal = (blocks) => [
+    {
+        type: 'uses',
+        trigger: SENSOR_FLAG,
+        together: true,
+        blocks: [
+            'control_forever',
+            ...blocks,
+            { opcode: SENSOR_LED_ON },
+            { opcode: SENSOR_LED_SHOW },
+            { opcode: SENSOR_LED_OFF },
+        ],
+    },
+];
+const SENSOR_PALETTE = Object.freeze({
+    event: ['event_whenflagclicked'],
+    control: ['control_forever', 'control_if', 'control_if_else'],
+    // 拡張機能のカテゴリはパレットを絞っても全部出る（make-toolbox-xml）。ここは使うブロックの記録
+    [SENSOR_EXTENSION]: [
+        g2sOpcode('digitalIsHigh'),
+        g2sOpcode('getAnalogBrightness'),
+        g2sOpcode('motionSensorValue'),
+        g2sOpcode('neoPixelFillColor'),
+        g2sOpcode('neoPixelShow'),
+        g2sOpcode('neoPixelClear'),
+    ],
+});
+
+const sensorLesson1 = defineLesson({
+    id: 'sensor-l1',
+    challenges: [
+        // 1 ボタンで LED をつけよう（入力 → 出力）: A ボタンを押しているあいだだけ、カラー LED を赤く光らせる。
+        // 最初に AkaDako をつなぐ
+        {
+            id: 'sensor-l1-button',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('sensor-l1-button', 'task'),
+            setup: SENSOR_START,
+            allowedBlocks: SENSOR_PALETTE,
+            steps: withTitles('sensor-l1-button', [
+                { target: HINT_TARGETS.PALETTE, spotlight: true },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: 'when_flag_clicked do\n  loop do\n    if akadako.digital_high?("A")\n    else\n    end\n  end\nend\n',
+                },
+                { target: HINT_TARGETS.CODE_AREA, blocks: SENSOR_BUTTON_CODE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('sensor-l1-button', 2),
+            goal: sensorGoal(['control_if_else', { opcode: SENSOR_BUTTON }]),
+            quiz: challengeQuiz('sensor-l1-button', 0),
+            code: SENSOR_BUTTON_CODE,
+        },
+        // 2 暗くなったらつけよう（入力 → 判断 → 出力）: 明るさをはかってさかい目を決め、暗いときだけ白く光らせる
+        {
+            id: 'sensor-l1-night-light',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('sensor-l1-night-light', 'task'),
+            setup: SENSOR_START,
+            allowedBlocks: {
+                ...SENSOR_PALETTE,
+                looks: ['looks_say'],
+                operators: [{ opcode: 'operator_lt', inputs: { OPERAND2: 30 } }, 'operator_gt'],
+            },
+            steps: withTitles('sensor-l1-night-light', [
+                // まず明るさを言わせて、明るいとき・手でおおったときの値を調べる（予想 → 実行 → 照らし合わせ）
+                { target: HINT_TARGETS.PALETTE, blocks: SENSOR_SAY_LIGHT, spotlight: true },
+                { target: HINT_TARGETS.CODE_AREA, blocks: SENSOR_NIGHT_CODE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('sensor-l1-night-light', 2),
+            goal: sensorGoal(['control_if_else', { opcode: SENSOR_LIGHT }, { opcode: SENSOR_COMPARE }]),
+            quiz: challengeQuiz('sensor-l1-night-light', 1),
+            code: SENSOR_NIGHT_CODE,
+        },
+        // 3 なおそう: 人が来たら知らせるライト。始めのプログラムは 1 回しか調べないので光らない。動きを予想し、
+        // 動かして、アクティビティ図と照らし合わせて、「ずっと」を足して直す
+        {
+            id: 'sensor-l1-fix',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.CONTROL },
+            task: challengeMessage('sensor-l1-fix', 'task'),
+            setup: { ...SENSOR_START, code: SENSOR_FIX_BUGGY },
+            allowedBlocks: {
+                ...SENSOR_PALETTE,
+                operators: [{ opcode: 'operator_equals', inputs: { OPERAND2: 1 } }],
+            },
+            activityDiagram: true,
+            steps: withDiagramFirst('sensor-l1-fix', [
+                // 始めのプログラム（帽子のブロックを描く）を読んで、動きを予想する
+                { target: HINT_TARGETS.CODE_AREA, blocks: SENSOR_FIX_BUGGY },
+                { target: HINT_TARGETS.CODE_AREA, blocks: SENSOR_FIX_CODE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('sensor-l1-fix', 2),
+            goal: sensorGoal([{ opcode: ['control_if_else', 'control_if'] }, { opcode: SENSOR_MOTION }]),
+            quiz: challengeQuiz('sensor-l1-fix', 0),
+            code: SENSOR_FIX_CODE,
+        },
+        // 4（発展）明るさで色を変えよう: とても暗いと白、少し暗いと黄色、明るいと消す（判断を 2 つ重ねる）
+        {
+            id: 'sensor-l1-colors',
+            advanced: true,
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.CONTROL },
+            task: challengeMessage('sensor-l1-colors', 'task'),
+            setup: SENSOR_START,
+            allowedBlocks: {
+                ...SENSOR_PALETTE,
+                operators: [{ opcode: 'operator_lt', inputs: { OPERAND2: 30 } }, 'operator_gt'],
+            },
+            steps: withTitles('sensor-l1-colors', [
+                { target: HINT_TARGETS.PALETTE, blocks: SENSOR_NIGHT_CODE, spotlight: true },
+                { target: HINT_TARGETS.CODE_AREA, blocks: SENSOR_COLORS_CODE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('sensor-l1-colors', 2),
+            // 2 つの「もし」と、2 つの色（ちがう色でつけた）
+            goal: [
+                ...sensorGoal([
+                    { opcode: 'control_if_else', count: 2 },
+                    { opcode: SENSOR_LIGHT },
+                    { opcode: SENSOR_COMPARE },
+                ]),
+                {
+                    type: 'uses',
+                    trigger: SENSOR_FLAG,
+                    blocks: [{ opcode: g2sOpcode('neoPixelFillColor'), distinct: 'COLOR', count: 2 }],
+                },
+            ],
+            code: SENSOR_COLORS_CODE,
+        },
+        // 5（発展）暗くて人が来たときだけつけよう: 「〜かつ〜」で 2 つのセンサーを合わせる（中 3 の計測・制御へ）
+        {
+            id: 'sensor-l1-and',
+            advanced: true,
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.OPERATORS },
+            task: challengeMessage('sensor-l1-and', 'task'),
+            setup: SENSOR_START,
+            allowedBlocks: {
+                ...SENSOR_PALETTE,
+                operators: [
+                    'operator_and',
+                    { opcode: 'operator_lt', inputs: { OPERAND2: 30 } },
+                    { opcode: 'operator_equals', inputs: { OPERAND2: 1 } },
+                ],
+            },
+            steps: withTitles('sensor-l1-and', [
+                { target: HINT_TARGETS.PALETTE, blocks: SENSOR_NIGHT_CODE, spotlight: true },
+                { target: HINT_TARGETS.CODE_AREA, blocks: SENSOR_AND_CODE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('sensor-l1-and', 2),
+            goal: sensorGoal([
+                'control_if_else',
+                'operator_and',
+                { opcode: SENSOR_LIGHT },
+                { opcode: SENSOR_MOTION },
+            ]),
+            code: SENSOR_AND_CODE,
+        },
+    ],
+});
+
 // コース「リズムをつくろう」（音楽・小学 3 年・書籍の第 2 章「音楽をつくろう！」への入り口・#2796）。
 // 書籍とは題材を変える: 書籍はメロディ（電子オルガン）から入るが、ここはドラムのリズムから入り、メロディは発展の 5 だけ。
 // 拍は Scratch の数え方のまま（4 分音符 = 1 拍・8 分音符 = 0.5 拍）。書籍の Ruby は 4 分音符を 0.25 と書くので、
@@ -7672,6 +7905,15 @@ export const COURSES = [
         lessons: [mbitLesson1],
         // 書籍の第 6 章（このあと、だるまさんが転んだを作る）。リンクは出版社の紹介ページ（KIRAKIRA_RUBY_URL）
         materials: [{ id: 'kirakira-ruby-ch6', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
+    }),
+    defineCourse({
+        id: 'sensor-robot-wo-ugokasou',
+        language: LANGUAGES.BLOCKS,
+        category: COURSE_CATEGORIES.HARDWARE,
+        // 小学校の情報の領域（次の学習指導要領の案の小 4「センサやスイッチで動く機器」・小 5「センサーの値で条件分岐」・#3699）。
+        // 中 3 の「自動でセンサーとモーターでうごかそう」のじゅんび
+        audience: { grades: [4, 6], subject: SUBJECTS.GENERAL },
+        lessons: [sensorLesson1],
     }),
     defineCourse({
         id: 'chihou-quiz-wo-tsukurou',

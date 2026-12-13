@@ -14,6 +14,7 @@ import { en as ruby3En, ja as ruby3Ja, jaHira as ruby3JaHira } from './ruby3.loc
 import { en as ruby4En, ja as ruby4Ja, jaHira as ruby4JaHira } from './ruby4.locale';
 import { en as ruby5En, ja as ruby5Ja, jaHira as ruby5JaHira } from './ruby5.locale';
 import { en as rubyEn, ja as rubyJa, jaHira as rubyJaHira } from './ruby.locale';
+import { en as sensorEn, ja as sensorJa, jaHira as sensorJaHira } from './sensor.locale';
 
 export const ja = {
     // 関連する教材（レッスン表と「できた！」の 1 行のカルーセル）。#2795
@@ -484,6 +485,7 @@ export const ja = {
     ...rhythmJa,
     ...regionJa,
     ...catchJa,
+    ...sensorJa,
     ...rubyJa,
     ...ruby2Ja,
     ...ruby3Ja,
@@ -983,6 +985,7 @@ export const jaHira = {
     ...rhythmJaHira,
     ...regionJaHira,
     ...catchJaHira,
+    ...sensorJaHira,
     ...rubyJaHira,
     ...ruby2JaHira,
     ...ruby3JaHira,
@@ -1469,6 +1472,7 @@ export const en = {
     ...rhythmEn,
     ...regionEn,
     ...catchEn,
+    ...sensorEn,
     ...rubyEn,
     ...ruby2En,
     ...ruby3En,
