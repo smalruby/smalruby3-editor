@@ -739,6 +739,7 @@ export default {
     'gui.classroom.classList.create': 'クラスをさくせい',
     'gui.classroom.classList.yearLabel': '{year}ねんど',
     'gui.classroom.classList.assignmentCount': 'かだい {count} けん',
+    'gui.classroom.classList.loadingAssignments': 'かだいをよみこみちゅう…',
     'gui.classroom.classForm.nameLabel': 'クラスめい（ひっす）',
     'gui.classroom.classForm.namePlaceholder': 'れい: ぎじゅつ',
     'gui.classroom.classForm.sectionLabel': 'セクション',

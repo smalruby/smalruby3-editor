@@ -33,6 +33,7 @@ import { buildStreamEvents, retentionSummary } from '../../lib/classroom-stream.
 import isImeComposing from '../../lib/ime-composing.js';
 import { useHideStore, useKeptState } from '../../lib/kept-state.js';
 import ClassroomToast from '../classroom-toast/classroom-toast.jsx';
+import { LoadingStatus, Skeleton } from '../loading/loading.jsx';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
 import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
@@ -297,6 +298,18 @@ TopicAddDialog.propTypes = {
     onCancel: PropTypes.func.isRequired,
 };
 
+/**
+ * The loaded summary of a row with the seats of the assignment as the list has them now (#3584):
+ * the class size can change after the counts were read, and the list is read again then.
+ * @param {object} classroom - the assignment (from the list)
+ * @param {?object} data - the loaded summary
+ * @returns {?object} the summary to show
+ */
+const withCurrentSeats = (classroom, data) =>
+    data && typeof classroom.studentCount === 'number' && classroom.studentCount !== data.capacity
+        ? { ...data, capacity: classroom.studentCount }
+        : data;
+
 const formatShortDate = (intl, iso) => intl.formatDate(new Date(iso), { month: 'numeric', day: 'numeric' });
 // A lesson date key (`YYYY-MM-DD`, the user's time zone) as「11/5」. Read as local midnight, so
 // the day does not move in Japan time (#1960).
@@ -312,8 +325,9 @@ const formatDateKey = (intl, key) => formatShortDate(intl, `${key}T00:00:00`);
  * @param {?object} props.data - the loaded summary (`{joined, capacity, submitted, lessonCleared}`)
  * @returns {?React.ReactElement} the tags, or null when there is nothing to show
  */
-const RowCountTags = ({ classroom, data }) => {
+const RowCountTags = ({ classroom, data: loadedData }) => {
     const id = classroom.classroomId;
+    const data = withCurrentSeats(classroom, loadedData);
     const tags = [];
     if (data) {
         tags.push(
@@ -468,6 +482,7 @@ const AssignmentRow = ({
     const urgent = retentionLevel(classroom.expiresAt) === 'warning';
     const isDownloading = downloadingId === id && !!downloadProgress;
     const loaded = summary && summary.data;
+    const counts = withCurrentSeats(classroom, loaded);
 
     return (
         <li
@@ -699,9 +714,9 @@ const AssignmentRow = ({
                                     description="Counts inside an opened assignment row"
                                     id="gui.classroom.board.rowCounts"
                                     values={{
-                                        submitted: summary.data.submitted,
-                                        joined: summary.data.joined,
-                                        capacity: summary.data.capacity,
+                                        submitted: counts.submitted,
+                                        joined: counts.joined,
+                                        capacity: counts.capacity,
                                     }}
                                 />
                             ) : summary && summary.failed ? (
@@ -946,6 +961,39 @@ EmptyStandardHint.propTypes = {
 };
 
 /**
+ * The assignments of the class have not arrived yet (#3572): the big-part loading shape — a few
+ * grey lines where the list comes — instead of 「まだ課題がありません」
+ * (docs/design-system/components/loading.md).
+ * @param {object} props - component props
+ * @param {number} [props.lines] - how many lines
+ * @param {boolean} [props.status] - also say 「課題を読み込み中」 to screen readers (once per screen)
+ * @param {string} props.testId - data-testid
+ * @returns {React.ReactElement} the shape
+ */
+const BoardLoading = ({ lines = 3, status = false, testId }) => (
+    <div aria-busy="true" className={styles.boardLoading} data-testid={testId}>
+        {Array.from({ length: lines }, (_, i) => (
+            <Skeleton key={i} variant="line" width={['90%', '70%', '80%'][i % 3]} />
+        ))}
+        {status ? (
+            <LoadingStatus>
+                <FormattedMessage
+                    defaultMessage="Loading assignments…"
+                    description="Said to screen readers while the class cards wait for their assignments (#3572)"
+                    id="gui.classroom.classList.loadingAssignments"
+                />
+            </LoadingStatus>
+        ) : null}
+    </div>
+);
+
+BoardLoading.propTypes = {
+    lines: PropTypes.number,
+    status: PropTypes.bool,
+    testId: PropTypes.string.isRequired,
+};
+
+/**
  * The「いまの課題」card of the stream (#1960・Q8): the assignment of today's lesson, or of
  * the nearest lesson date (`currentAssignmentFor`). Its join code is large, so the teacher
  * can read it out or put it on the projector with［⛶ 全画面で映す］(the assignment's［⛶ 映す］
@@ -956,9 +1004,10 @@ EmptyStandardHint.propTypes = {
  * @param {?Function} props.onShowFullscreen - (classroom) => void; null hides the button
  * @param {?object} props.summary - its summary (`{data}` / `{failed}` / `{loading}`)
  * @param {boolean} [props.hasUndecided] - some assignments have their lesson date undecided (#3470)
+ * @param {boolean} [props.loading] - the assignments have not arrived yet (#3572)
  * @returns {React.ReactElement} the card
  */
-const CurrentAssignmentCard = ({ current, hasUndecided, onOpen, onShowFullscreen, summary }) => {
+const CurrentAssignmentCard = ({ current, hasUndecided, loading = false, onOpen, onShowFullscreen, summary }) => {
     const intl = useIntl();
     const classroom = current ? current.classroom : null;
     const handleOpen = useCallback(() => onOpen(classroom.classroomId), [onOpen, classroom]);
@@ -972,6 +1021,14 @@ const CurrentAssignmentCard = ({ current, hasUndecided, onOpen, onShowFullscreen
             />
         </h3>
     );
+    if (!classroom && loading) {
+        return (
+            <section className={styles.streamCard} data-testid="classroom-board-current">
+                {title}
+                <BoardLoading lines={2} testId="classroom-board-current-loading" />
+            </section>
+        );
+    }
     if (!classroom) {
         return (
             <section className={styles.streamCard} data-testid="classroom-board-current">
@@ -1001,7 +1058,7 @@ const CurrentAssignmentCard = ({ current, hasUndecided, onOpen, onShowFullscreen
         );
     }
     const id = classroom.classroomId;
-    const data = summary && summary.data;
+    const data = withCurrentSeats(classroom, summary && summary.data);
     let counts;
     if (data) {
         counts = classroom.hasLesson ? (
@@ -1093,6 +1150,8 @@ const CurrentAssignmentCard = ({ current, hasUndecided, onOpen, onShowFullscreen
 CurrentAssignmentCard.propTypes = {
     current: PropTypes.shape({ classroom: PropTypes.object.isRequired, date: PropTypes.string.isRequired }),
     hasUndecided: PropTypes.bool,
+    /** The assignments have not arrived yet (#3572): the loading shape, not 「まだ課題がありません」. */
+    loading: PropTypes.bool,
     onOpen: PropTypes.func.isRequired,
     onShowFullscreen: PropTypes.func,
     summary: PropTypes.object,
@@ -1197,6 +1256,7 @@ const TeacherAssignmentBoard = ({
     allGroups,
     archivedClassrooms,
     classrooms,
+    classroomsLoaded = true,
     downloadProgress,
     error,
     errorTitle,
@@ -1459,9 +1519,16 @@ const TeacherAssignmentBoard = ({
         if (hasRow(initialOpenId)) return initialOpenId;
         return kept && hasRow(kept.openId) ? kept.openId : null;
     });
-    // A load still on its way when the board was hidden never lands here: drop it so it is read again.
+    // A load still on its way when the board was hidden never lands here: drop it so it is read
+    // again, or, when it was a re-read, keep the counts read before it (#3584).
     const [summaries, setSummaries] = useState(() =>
-        kept ? Object.fromEntries(Object.entries(kept.summaries).filter(([, v]) => !v.loading)) : {},
+        kept
+            ? Object.fromEntries(
+                  Object.entries(kept.summaries)
+                      .filter(([, v]) => !v.loading || v.data)
+                      .map(([k, v]) => [k, v.loading ? { data: v.data } : v]),
+              )
+            : {},
     );
     useEffect(() => {
         if (rowMemory) rowMemory.rows = { groupId: group.groupId, openId, summaries };
@@ -1474,26 +1541,42 @@ const TeacherAssignmentBoard = ({
     );
     const summariesRef = useRef(summaries);
     summariesRef.current = summaries;
-    // Load a row's summary once (the opened row and the stream card share it), but retry
-    // one whose last load failed ("-").
+    // Load a row's summary (the opened row and the stream card share it). A failed one ("-") is
+    // always read again. With `refresh` (opening a row, showing the stream card) one already read
+    // is read again too, so joins and a new class size show (#3584); the old counts stay shown
+    // until the new ones land, and a failed re-read keeps them.
     const ensureSummary = useCallback(
-        (classroom) => {
+        (classroom, { refresh = false } = {}) => {
             const id = classroom.classroomId;
             const known = summariesRef.current[id];
-            if (!onLoadAssignmentSummary || (known && !known.failed)) return;
-            summariesRef.current = { ...summariesRef.current, [id]: { loading: true } };
-            setSummaries((prev) => ({ ...prev, [id]: { loading: true } }));
+            if (!onLoadAssignmentSummary) return;
+            if (known && (known.loading || (known.data && !refresh))) return;
+            const old = known && known.data;
+            const loading = old ? { data: old, loading: true } : { loading: true };
+            summariesRef.current = { ...summariesRef.current, [id]: loading };
+            setSummaries((prev) => ({ ...prev, [id]: loading }));
+            const settle = (data) => {
+                let next;
+                if (data) next = { data };
+                else next = old ? { data: old } : { failed: true };
+                summariesRef.current = { ...summariesRef.current, [id]: next };
+                setSummaries((prev) => ({ ...prev, [id]: next }));
+            };
             Promise.resolve(onLoadAssignmentSummary(classroom))
-                .then((data) => setSummaries((prev) => ({ ...prev, [id]: data ? { data } : { failed: true } })))
-                .catch(() => setSummaries((prev) => ({ ...prev, [id]: { failed: true } })));
+                .then(settle)
+                .catch(() => settle(null));
         },
         [onLoadAssignmentSummary],
     );
+    const openIdRef = useRef(openId);
+    openIdRef.current = openId;
     const handleToggleRow = useCallback(
         (classroom) => {
             const id = classroom.classroomId;
-            setOpenId((current) => (current === id ? null : id));
-            ensureSummary(classroom);
+            const opening = openIdRef.current !== id;
+            openIdRef.current = opening ? id : null;
+            setOpenId(opening ? id : null);
+            if (opening) ensureSummary(classroom, { refresh: true });
         },
         [ensureSummary],
     );
@@ -1505,9 +1588,24 @@ const TeacherAssignmentBoard = ({
     const currentId = current ? current.classroom.classroomId : null;
     const retention = tab === 'stream' ? retentionSummary(classrooms, archivedClassrooms) : null;
     useEffect(() => {
-        if (current) ensureSummary(current.classroom);
-        // Only when the current assignment changes, not on every render.
+        if (current) ensureSummary(current.classroom, { refresh: true });
+        // Only when the current assignment changes (or the stream is shown again), not on every render.
     }, [currentId, ensureSummary]);
+    // Back from［⚙ クラスの設定］(the board stayed while they were shown): a new class size or
+    // joins in the meantime are not in the counts shown, so the open row and the stream card
+    // are read again (#3584).
+    const settingsShownRef = useRef(showSettings);
+    useEffect(() => {
+        const wasShown = settingsShownRef.current;
+        settingsShownRef.current = showSettings;
+        if (!wasShown || showSettings) return;
+        const open = openId ? classrooms.find((c) => c.classroomId === openId) : null;
+        if (open) ensureSummary(open, { refresh: true });
+        if (current && current.classroom.classroomId !== openId) {
+            ensureSummary(current.classroom, { refresh: true });
+        }
+        // Only when the settings close.
+    }, [showSettings]);
     // ［⛶ 全画面で映す］opens the assignment on its［⛶ 映す］screen (join code + seats + counts,
     // #1961): the same screen as the assignment detail's, not a join-code-only one.
     const handleProjectCurrent = useCallback(
@@ -1886,6 +1984,7 @@ const TeacherAssignmentBoard = ({
                             <CurrentAssignmentCard
                                 current={current}
                                 hasUndecided={(classrooms || []).some(isLessonDateUndecided)}
+                                loading={!classroomsLoaded}
                                 summary={current ? summaries[current.classroom.classroomId] : null}
                                 onOpen={onSelectClassroom}
                                 onShowFullscreen={handleProjectCurrent}
@@ -1895,7 +1994,9 @@ const TeacherAssignmentBoard = ({
                         {/* R6 exception: no main action here, so only this frame scrolls when
                             the class has many entries. */}
                         <div className={styles.boardList} data-testid="classroom-board-stream">
-                            {streamEvents.length === 0 ? (
+                            {!classroomsLoaded && streamEvents.length === 0 ? (
+                                <BoardLoading status testId="classroom-board-stream-loading" />
+                            ) : streamEvents.length === 0 ? (
                                 <div className={styles.boardEmptyBox}>
                                     <p className={styles.boardEmpty} data-testid="classroom-board-stream-empty">
                                         <FormattedMessage
@@ -2169,7 +2270,9 @@ const TeacherAssignmentBoard = ({
                 <div className={styles.boardList} data-testid="classroom-board-list">
                     {/* No assignment yet (#3430): a class with only topics has empty topic sections,
                         and is still empty. */}
-                    {classrooms.length === 0 ? (
+                    {!classroomsLoaded && classrooms.length === 0 ? (
+                        <BoardLoading status testId="classroom-board-list-loading" />
+                    ) : classrooms.length === 0 ? (
                         <div className={styles.boardEmptyBox}>
                             <p className={styles.boardEmpty} data-testid="classroom-board-empty">
                                 <FormattedMessage
@@ -2302,6 +2405,8 @@ TeacherAssignmentBoard.propTypes = {
     allClassrooms: PropTypes.arrayOf(PropTypes.object),
     allGroups: PropTypes.arrayOf(PropTypes.object),
     archivedClassrooms: PropTypes.arrayOf(PropTypes.object),
+    /** The assignment list has arrived (#3572). Until then the loading shape, not 「まだ課題がありません」. */
+    classroomsLoaded: PropTypes.bool,
     classrooms: PropTypes.arrayOf(PropTypes.object).isRequired,
     downloadProgress: PropTypes.shape({
         current: PropTypes.number,

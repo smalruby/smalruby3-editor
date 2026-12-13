@@ -15,6 +15,9 @@ const RETURN_TO_SHOWING = 'scratch-gui/project-state/RETURN_TO_SHOWING';
 // === Smalruby: Start of restore project state after URL load failure (#972) ===
 const RESTORE_PROJECT_STATE = 'scratch-gui/project-state/RESTORE_PROJECT_STATE';
 // === Smalruby: End of restore project state after URL load failure (#972) ===
+// === Smalruby: Start of show a project loaded from a URL (#3667) ===
+const DONE_LOADING_URL_PROJECT = 'scratch-gui/project-state/DONE_LOADING_URL_PROJECT';
+// === Smalruby: End of show a project loaded from a URL (#3667) ===
 const SET_PROJECT_ID = 'scratch-gui/project-state/SET_PROJECT_ID';
 const START_AUTO_UPDATING = 'scratch-gui/project-state/START_AUTO_UPDATING';
 const START_CREATING_NEW = 'scratch-gui/project-state/START_CREATING_NEW';
@@ -240,6 +243,18 @@ const reducer = function (state, action) {
             projectId: action.projectId
         });
     // === Smalruby: End of restore project state after URL load failure (#972) ===
+    // === Smalruby: Start of show a project loaded from a URL (#3667) ===
+    case DONE_LOADING_URL_PROJECT:
+        // The URL loader has already loaded the project into the VM itself, with
+        // the project token. Show it under its id in a single dispatch, without
+        // passing FETCHING_WITH_ID: project-fetcher-hoc would fetch it again
+        // without the token, get 403 from projects.scratch.mit.edu and put the
+        // whole editor into ERROR (#3667).
+        return Object.assign({}, state, {
+            loadingState: LoadingState.SHOWING_WITH_ID,
+            projectId: action.projectId
+        });
+    // === Smalruby: End of show a project loaded from a URL (#3667) ===
     case SET_PROJECT_ID:
         // if the projectId hasn't actually changed do nothing
         if (state.projectId === action.projectId) {
@@ -505,6 +520,12 @@ const restoreProjectState = projectId => ({
     projectId: projectId
 });
 // === Smalruby: End of restore project state after URL load failure (#972) ===
+// === Smalruby: Start of show a project loaded from a URL (#3667) ===
+const doneLoadingUrlProject = projectId => ({
+    type: DONE_LOADING_URL_PROJECT,
+    projectId: projectId
+});
+// === Smalruby: End of show a project loaded from a URL (#3667) ===
 
 const requestNewProject = needSave => {
     if (needSave) return {type: START_UPDATING_BEFORE_CREATING_NEW};
@@ -575,6 +596,9 @@ export {
     // === Smalruby: Start of restore project state after URL load failure (#972) ===
     restoreProjectState,
     // === Smalruby: End of restore project state after URL load failure (#972) ===
+    // === Smalruby: Start of show a project loaded from a URL (#3667) ===
+    doneLoadingUrlProject,
+    // === Smalruby: End of show a project loaded from a URL (#3667) ===
     saveProjectAsCopy,
     setProjectId
 };

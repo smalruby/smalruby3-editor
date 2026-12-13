@@ -3,8 +3,8 @@ import '@testing-library/jest-dom';
 import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
-import { classColorFor } from '../../../src/lib/classroom-class-color.js';
 import TeacherClassList from '../../../src/components/classroom-modal/teacher-class-list.jsx';
+import { classColorFor } from '../../../src/lib/classroom-class-color.js';
 
 const group = (over = {}) => ({
     groupId: 'g1',
@@ -124,26 +124,27 @@ describe('TeacherClassList', () => {
         });
     });
 
-    test.each([
-        ['cancel', (byTestId) => fireEvent.click(byTestId('classroom-class-create-cancel'))],
-    ])('closes and resets the create dialog when it is left by %s', (_label, leave) => {
-        renderList();
-        const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
-        fireEvent.click(byTestId('classroom-class-create'));
-        const defaultYear = byTestId('classroom-class-create-year').value;
-        fireEvent.change(byTestId('classroom-class-create-name'), { target: { value: '技術' } });
-        fireEvent.change(byTestId('classroom-class-create-year'), { target: { value: '2030' } });
-        fireEvent.change(byTestId('classroom-class-create-section'), { target: { value: '2年1組' } });
-        fireEvent.change(byTestId('classroom-class-create-count'), { target: { value: '30' } });
-        leave(byTestId);
-        expect(byTestId('classroom-class-create-dialog')).toBeNull();
+    test.each([['cancel', (byTestId) => fireEvent.click(byTestId('classroom-class-create-cancel'))]])(
+        'closes and resets the create dialog when it is left by %s',
+        (_label, leave) => {
+            renderList();
+            const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
+            fireEvent.click(byTestId('classroom-class-create'));
+            const defaultYear = byTestId('classroom-class-create-year').value;
+            fireEvent.change(byTestId('classroom-class-create-name'), { target: { value: '技術' } });
+            fireEvent.change(byTestId('classroom-class-create-year'), { target: { value: '2030' } });
+            fireEvent.change(byTestId('classroom-class-create-section'), { target: { value: '2年1組' } });
+            fireEvent.change(byTestId('classroom-class-create-count'), { target: { value: '30' } });
+            leave(byTestId);
+            expect(byTestId('classroom-class-create-dialog')).toBeNull();
 
-        fireEvent.click(byTestId('classroom-class-create'));
-        expect(byTestId('classroom-class-create-name').value).toBe('');
-        expect(byTestId('classroom-class-create-year').value).toBe(defaultYear);
-        expect(byTestId('classroom-class-create-section').value).toBe('');
-        expect(byTestId('classroom-class-create-count').value).toBe('');
-    });
+            fireEvent.click(byTestId('classroom-class-create'));
+            expect(byTestId('classroom-class-create-name').value).toBe('');
+            expect(byTestId('classroom-class-create-year').value).toBe(defaultYear);
+            expect(byTestId('classroom-class-create-section').value).toBe('');
+            expect(byTestId('classroom-class-create-count').value).toBe('');
+        },
+    );
 
     test('shows a failed create in the dialog, not behind it', () => {
         const { rerender } = renderList();
@@ -174,7 +175,12 @@ describe('TeacherClassList', () => {
             groups: [
                 group({
                     studentCount: 8,
-                    genai: { enabled: true, service: 'gemini', url: 'https://gemini.google.com/app', confirmed: true },
+                    genai: {
+                        enabled: true,
+                        service: 'gemini',
+                        url: 'https://gemini.google.com/app',
+                        confirmed: true,
+                    },
                 }),
             ],
         });
@@ -224,8 +230,20 @@ describe('TeacherClassList', () => {
         renderList({
             classrooms: [
                 { classroomId: 'c1', groupId: 'g1', assignmentName: 'A', sortDate: '2020-04-01T00:00:00.000Z' },
-                { classroomId: 'c2', groupId: 'g1', assignmentName: 'B', sortDate: new Date().toISOString(), lessonDateUndecided: true },
-                { classroomId: 'c3', groupId: 'g1', assignmentName: 'C', sortDate: new Date().toISOString(), lessonDateUndecided: true },
+                {
+                    classroomId: 'c2',
+                    groupId: 'g1',
+                    assignmentName: 'B',
+                    sortDate: new Date().toISOString(),
+                    lessonDateUndecided: true,
+                },
+                {
+                    classroomId: 'c3',
+                    groupId: 'g1',
+                    assignmentName: 'C',
+                    sortDate: new Date().toISOString(),
+                    lessonDateUndecided: true,
+                },
             ],
             groups: [group()],
         });
@@ -334,7 +352,10 @@ describe('TeacherClassList', () => {
         // A class archived again later does not reopen the archived view by itself.
         rerender(
             <IntlProvider locale="en">
-                <TeacherClassList {...defaultProps()} groups={[group(), group({ groupId: 'g2', status: 'archived' })]} />
+                <TeacherClassList
+                    {...defaultProps()}
+                    groups={[group(), group({ groupId: 'g2', status: 'archived' })]}
+                />
             </IntlProvider>,
         );
         expect(byTestId('classroom-archived-class-list')).toBeNull();
@@ -451,8 +472,9 @@ describe('TeacherClassList', () => {
         });
         fireEvent.click(document.querySelector('[data-testid="classroom-class-settings-save"]'));
 
-        expect(document.querySelector('[data-testid="classroom-class-settings-decrease-confirm-message"]'))
-            .not.toBeInTheDocument();
+        expect(
+            document.querySelector('[data-testid="classroom-class-settings-decrease-confirm-message"]'),
+        ).not.toBeInTheDocument();
         expect(onUpdateGroup).toHaveBeenCalledWith('g1', expect.objectContaining({ studentCount: 35 }));
     });
 
@@ -467,8 +489,9 @@ describe('TeacherClassList', () => {
         // First save shows the warning and does NOT call the API.
         fireEvent.click(document.querySelector('[data-testid="classroom-class-settings-save"]'));
         expect(onUpdateGroup).not.toHaveBeenCalled();
-        expect(document.querySelector('[data-testid="classroom-class-settings-decrease-confirm-message"]'))
-            .toBeInTheDocument();
+        expect(
+            document.querySelector('[data-testid="classroom-class-settings-decrease-confirm-message"]'),
+        ).toBeInTheDocument();
 
         // Confirming saves the reduced count.
         fireEvent.click(document.querySelector('[data-testid="classroom-class-settings-save"]'));
@@ -486,10 +509,51 @@ describe('TeacherClassList', () => {
         fireEvent.click(document.querySelector('[data-testid="classroom-class-settings-cancel"]'));
 
         expect(onUpdateGroup).not.toHaveBeenCalled();
-        expect(document.querySelector('[data-testid="classroom-class-settings-decrease-confirm-message"]'))
-            .not.toBeInTheDocument();
+        expect(
+            document.querySelector('[data-testid="classroom-class-settings-decrease-confirm-message"]'),
+        ).not.toBeInTheDocument();
         // The form stays open (only the warning was dismissed).
         expect(document.querySelector('[data-testid="classroom-class-settings-g1"]')).toBeInTheDocument();
+    });
+
+    // #3585: the warning was worded from the live field, so raising the count back while it
+    // showed read "Reduce the class to 8 students? Seats 9–8 ...". It now closes on any edit.
+    test('editing the count while the decrease warning shows closes the warning', () => {
+        const onUpdateGroup = jest.fn();
+        const message = () =>
+            document.querySelector('[data-testid="classroom-class-settings-decrease-confirm-message"]');
+        renderList({ groups: [group({ studentCount: 8 })], onUpdateGroup });
+        fireEvent.click(document.querySelector('[data-testid="classroom-class-settings-open-g1"]'));
+        const count = document.querySelector('[data-testid="classroom-class-settings-count"]');
+        fireEvent.change(count, { target: { value: '1' } });
+        fireEvent.click(document.querySelector('[data-testid="classroom-class-settings-save"]'));
+        expect(message()).toBeInTheDocument();
+
+        fireEvent.change(count, { target: { value: '8' } });
+        expect(message()).not.toBeInTheDocument();
+        expect(onUpdateGroup).not.toHaveBeenCalled();
+        // Back to the original count: saving needs no warning.
+        fireEvent.click(document.querySelector('[data-testid="classroom-class-settings-save"]'));
+        expect(message()).not.toBeInTheDocument();
+        expect(onUpdateGroup).toHaveBeenCalledWith('g1', expect.objectContaining({ studentCount: 8 }));
+    });
+
+    test('a different decrease made while the warning shows asks again with the new numbers', () => {
+        const onUpdateGroup = jest.fn();
+        const message = () =>
+            document.querySelector('[data-testid="classroom-class-settings-decrease-confirm-message"]');
+        renderList({ groups: [group({ studentCount: 8 })], onUpdateGroup });
+        fireEvent.click(document.querySelector('[data-testid="classroom-class-settings-open-g1"]'));
+        const count = document.querySelector('[data-testid="classroom-class-settings-count"]');
+        fireEvent.change(count, { target: { value: '1' } });
+        fireEvent.click(document.querySelector('[data-testid="classroom-class-settings-save"]'));
+        fireEvent.change(count, { target: { value: '5' } });
+        expect(message()).not.toBeInTheDocument();
+
+        fireEvent.click(document.querySelector('[data-testid="classroom-class-settings-save"]'));
+        expect(onUpdateGroup).not.toHaveBeenCalled();
+        expect(message()).toHaveTextContent(/\b5\b/);
+        expect(message()).toHaveTextContent(/6.8/);
     });
 });
 
@@ -686,5 +750,55 @@ describe('TeacherClassList — the class settings are kept while class managemen
         first.unmount();
         renderList({ screenMemory: memory });
         expect(byTestId('classroom-class-settings-g1')).toBeNull();
+    });
+});
+
+describe('TeacherClassList — while loading (#3572)', () => {
+    const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
+
+    test('a card shows the loading shape, not "0 assignments", until the assignments arrive', () => {
+        renderList({ classrooms: [], classroomsLoaded: false });
+        const card = byTestId('classroom-class-card-g1');
+        expect(card).not.toHaveTextContent('0 assignments');
+        expect(card).not.toHaveTextContent('No assignments yet');
+        expect(byTestId('classroom-class-summary-g1')).toBeNull();
+        expect(byTestId('classroom-class-next-g1')).toBeNull();
+        const body = byTestId('classroom-class-loading-g1');
+        expect(body).toBeInTheDocument();
+        expect(body.closest('[aria-busy="true"]')).not.toBeNull();
+        // The class itself is known: its name stays on the card.
+        expect(card).toHaveTextContent('2年1組');
+        // Screen readers hear it once for the whole list, not once per card.
+        expect(byTestId('classroom-class-list-assignments-loading')).toHaveTextContent('Loading assignments');
+    });
+
+    test('a class with no assignment says so once the assignments arrived', () => {
+        renderList({ classrooms: [], classroomsLoaded: true });
+        expect(byTestId('classroom-class-loading-g1')).toBeNull();
+        expect(byTestId('classroom-class-summary-g1')).toHaveTextContent('0 assignments');
+        expect(byTestId('classroom-class-next-g1')).toHaveTextContent('No assignments yet');
+        expect(byTestId('classroom-class-list-assignments-loading')).toBeNull();
+        expect(byTestId('classroom-class-card-g1').querySelector('[aria-busy="true"]')).toBeNull();
+    });
+
+    test('a class with assignments shows their count once they arrived', () => {
+        renderList({ classroomsLoaded: true });
+        expect(byTestId('classroom-class-summary-g1')).toHaveTextContent('2 assignments');
+    });
+
+    test('shows the whole loading shape, not "No classes yet", until the classes arrive', () => {
+        renderList({ groups: [], groupsLoaded: false, isLoading: true });
+        expect(byTestId('classroom-class-list-empty')).toBeNull();
+        const whole = byTestId('classroom-class-list-loading-whole');
+        expect(whole).toHaveTextContent('Loading');
+        expect(whole).toHaveAttribute('role', 'status');
+        // One "Loading…" on the screen: the small one next to the title gives way to the whole shape.
+        expect(byTestId('classroom-class-list-loading')).toBeNull();
+    });
+
+    test('says "No classes yet" once the classes arrived and there are none', () => {
+        renderList({ groups: [], groupsLoaded: true });
+        expect(byTestId('classroom-class-list-loading-whole')).toBeNull();
+        expect(byTestId('classroom-class-list-empty')).toBeInTheDocument();
     });
 });
