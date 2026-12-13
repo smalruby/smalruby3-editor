@@ -7669,7 +7669,7 @@ const info1H0Lesson1 = defineLesson({
         {
             id: 'info1-h0-l1-command-list',
             advanced: true,
-            // 帯の色はいちばん多いなかま（変数）、覚えるのは「もし」・くり返し（制御）
+            // 帯の色はいちばん多いなかま（変数）、覚えるのは「もし」（制御）
             card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.CONTROL },
             task: challengeMessage('info1-h0-l1-command-list', 'task'),
             setup: { code: H0_IF_START },
@@ -7702,7 +7702,7 @@ const info1H0Lesson1 = defineLesson({
         {
             id: 'info1-h0-l1-loop',
             advanced: true,
-            // 帯の色はいちばん多いなかま（変数）、覚えるのは「もし」・くり返し（制御）
+            // 帯の色はいちばん多いなかま（変数）、覚えるのはくり返し（制御）
             card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.CONTROL },
             task: challengeMessage('info1-h0-l1-loop', 'task'),
             setup: { code: h0LoopCode(5) },
