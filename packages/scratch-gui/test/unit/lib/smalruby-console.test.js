@@ -13,6 +13,7 @@ import {
     COSTUMES_TAB_INDEX,
     JAPANESE_TAB_INDEX,
     RUBY_TAB_INDEX,
+    SOUNDS_TAB_INDEX,
 } from '../../../src/reducers/editor-tab';
 import {
     hideDefaultSmalrubyConsole,
@@ -78,7 +79,7 @@ describe('shouldShowSmalrubyConsoleByDefault with the koshien practice game', ()
     });
 
     test('leaves the practice game in the other tabs', () => {
-        for (const activeTabIndex of [BLOCKS_TAB_INDEX, COSTUMES_TAB_INDEX, RUBY_TAB_INDEX]) {
+        for (const activeTabIndex of [BLOCKS_TAB_INDEX, COSTUMES_TAB_INDEX, SOUNDS_TAB_INDEX, RUBY_TAB_INDEX]) {
             expect(shouldShowSmalrubyConsoleByDefault({ dnclMode: true, activeTabIndex, koshienGame: true })).toBe(
                 false,
             );
