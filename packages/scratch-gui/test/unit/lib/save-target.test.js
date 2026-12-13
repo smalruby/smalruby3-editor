@@ -3,11 +3,11 @@ import EventEmitter from 'events';
 import { combineReducers, createStore } from 'redux';
 import { loadProjectWithChecks } from '../../../src/lib/project-loader-utils';
 import { attachSaveTarget, detachSaveTarget, getSaveTargetController } from '../../../src/lib/save-target';
+import { isStuduinoModeSettings, setStuduinoMode } from '../../../src/lib/studuino-mode';
 import googleDriveFileReducer, { setGoogleDriveFile } from '../../../src/reducers/google-drive-file';
 import projectChangedReducer, { setProjectChanged } from '../../../src/reducers/project-changed';
 import { LoadingState } from '../../../src/reducers/project-state';
 import saveTargetReducer from '../../../src/reducers/save-target';
-import { isStuduinoModeSettings, setStuduinoMode } from '../../../src/lib/studuino-mode';
 
 const SET_LOADING_STATE = 'test/SET_LOADING_STATE';
 const SET_RUBY = 'test/SET_RUBY';
