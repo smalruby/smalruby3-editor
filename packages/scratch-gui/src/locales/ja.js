@@ -727,6 +727,7 @@ export default {
     'gui.classroom.classList.create': 'クラスを作成',
     'gui.classroom.classList.yearLabel': '{year}年度',
     'gui.classroom.classList.assignmentCount': '課題 {count} 件',
+    'gui.classroom.classList.loadingAssignments': '課題を読み込み中…',
     'gui.classroom.classForm.nameLabel': 'クラス名（必須）',
     'gui.classroom.classForm.namePlaceholder': '例: 技術',
     'gui.classroom.classForm.sectionLabel': 'セクション',

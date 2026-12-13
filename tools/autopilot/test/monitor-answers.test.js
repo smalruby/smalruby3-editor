@@ -12,7 +12,7 @@ const {
     monitorQuestionsMarker, monitorAnswerMarker, planMonitorQuestionsComment, renderMonitorQuestionsComment,
     normalizeMonitorAnswerBody, planMonitorAnswer, planMonitorAnswerComments, renderMonitorAnswersForPrompt,
     monitorQuestionsView, pruneMonitorReleases, withMonitorReleases, hitlLabelAction, labelActions,
-    phasePromptCommand, HITL_LABEL,
+    phasePromptCommand, phaseForItem, HITL_LABEL,
 } = require('../src/phases');
 const {
     createAnswerStore, answerOnce, recordHitlQuestions, proceedMonitorAnswer, deliverMonitorAnswers,
@@ -101,6 +101,20 @@ test('monitor releases: prune when the list shows 🙋 gone, and mark ctx', () =
     const r = pruneMonitorReleases({ 7: 1, 8: 2, 9: 3 }, [{ issue: 7, hitlLabel: true }, { issue: 8, hitlLabel: false }]);
     assert.deepEqual(r, { 7: 1 });
     assert.deepEqual(withMonitorReleases({ 7: { pr: 3 } }, r), { 7: { pr: 3, monitorReleased: true } });
+});
+
+test('#3596: monitor releases of a Blocked item survive the fresh list until the worker starts', () => {
+    // daemon が先に 🙋 を外すので、次の tick の一覧は 🙋 が無い。Blocked のままなら覚えを残す
+    const items = [
+        { issue: 7, status: 'Blocked', aiStatus: 'Implementing', hitlLabel: false },
+        { issue: 8, status: 'In Progress', aiStatus: 'Implementing', hitlLabel: false },
+    ];
+    const r = pruneMonitorReleases({ 7: 1, 8: 2 }, items);
+    assert.deepEqual(r, { 7: 1 });
+    const ctx = withMonitorReleases({}, r)[7];
+    assert.equal(phaseForItem(items[0], ctx), 'implement', 'モニターで答えた実作業の判断待ちは元のフェーズへ');
+    // ラベルを外しただけ（覚えが無い）の Blocked は従来どおり triage
+    assert.equal(phaseForItem(items[0], {}), 'triage');
 });
 
 test('hitlLabelAction: monitorReleased does not re-add 🙋 from a stale item (force still adds)', () => {

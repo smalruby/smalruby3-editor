@@ -301,6 +301,7 @@ const useTeacherClassroom = ({
 
         // Classrooms
         classrooms: classrooms.classrooms,
+        classroomsLoaded: classrooms.classroomsLoaded,
         archivedClassrooms: classrooms.archivedClassrooms,
         handleRestoreClassroom: classrooms.handleRestoreClassroom,
         selectedClassroom: classrooms.selectedClassroom,

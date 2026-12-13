@@ -430,7 +430,8 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-class-create-count` | input | 作成: 人数（出席番号の数・必須） |
 | `classroom-class-create-cancel` | button | 作成: キャンセル |
 | `classroom-class-create-submit` | button | 作成: 作成（文言は固定） |
-| `classroom-class-summary-{groupId}` | span | クラスカードの要約（課題数・生徒数） |
+| `classroom-class-summary-{groupId}` | span | クラスカードの要約（課題数・生徒数）。課題を読み終わってから出る |
+| `classroom-class-loading-{groupId}` | span | クラスカードの本文の読みこみ中の形（課題がまだ届いていないとき。要約と次の授業日の代わり・#3572） |
 | `classroom-class-band-{groupId}` | span | クラスカードの色の帯（クラス名・年度・セクション。色は `classColorFor`） |
 | `classroom-class-next-{groupId}` | span | クラスカードの次の授業日（「次の授業日 11/5「課題名」」・無いとき「次の授業日はありません」・課題が 0 件のとき「まだ課題がありません」） |
 | `classroom-class-next-undecided-{groupId}` | span | クラスカードの「次の授業日は未定（授業日が未定の課題 N 件）」（次の授業日が無く、授業日が未定の課題があるとき・#3470） |
@@ -446,7 +447,9 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-review-none` | span | 帯の「返却していない提出はありません。」（全部の課題の数がそろって 0 のときだけ） |
 | `classroom-class-list` | ul | クラス一覧（カード 4 列。クラスが 0 件のときは出ない） |
 | `classroom-class-list-scroll` | div | カードの一覧の枠（9 クラス目からこの枠の中だけがスクロールする） |
-| `classroom-class-list-empty` | p | クラス一覧の空メッセージ |
+| `classroom-class-list-empty` | p | クラス一覧の空メッセージ（クラスを読み終わって 0 件のときだけ） |
+| `classroom-class-list-loading-whole` | div | クラスがまだ届いていないときの全体の読みこみ中の形（輪と「読み込み中…」・#3572） |
+| `classroom-class-list-assignments-loading` | span | 読み上げだけの「課題を読み込み中…」（カードが課題を待つあいだ・#3572） |
 | `classroom-class-card-{groupId}` | li | クラスカード |
 | `classroom-class-open-{groupId}` | button | クラスカード本体（クリックでクラスをひらく） |
 | `classroom-class-evaluate-{groupId}` | button | クラスカードの「採点」 |
@@ -522,6 +525,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-stream-item-{type}-{classroomId}` | button | ストリームの 1 行。`{type}` は `created`（作成）/ `archived`（アーカイブ）/ `expiring`（残り 7 日以内の自動削除の予定。ほかの行と同じ灰色・赤い警告は `classroom-board-retention-card`）。押すと［授業］でその課題へ |
 | `classroom-board-stream-date-{type}-{classroomId}` | span | ストリームの行の右端の日付とラベル（「作成日」／「アーカイブした日」）。`expiring` の行には無い（日付は文中） |
 | `classroom-board-stream-empty` | p | ストリームが空のときの案内 |
+| `classroom-board-stream-loading` / `classroom-board-current-loading` / `classroom-board-list-loading` | div | 課題がまだ届いていないときの［ストリーム］の一覧・いまの課題・［授業］の一覧の読みこみ中の形（#3572） |
 | `classroom-board-stream-empty-standard` | div | ストリームが空のときの標準課題への案内（文とボタン） |
 | `classroom-board-stream-empty-standard-open` | button | ［📘 標準課題から作る］（［授業］に移って標準課題の画面を開く） |
 | `classroom-board-create-menu` | button | ［＋ 作成 ▾］（主ボタン）。開いた一覧は `classroom-board-create-menu-list`（`role="menu"`） |

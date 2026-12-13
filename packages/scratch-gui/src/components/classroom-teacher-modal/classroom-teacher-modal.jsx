@@ -84,6 +84,7 @@ const ClassroomTeacherModal = ({
     const {
         phase,
         classrooms,
+        classroomsLoaded,
         archivedClassrooms,
         onRestoreClassroom,
         selectedClassroom,
@@ -165,6 +166,7 @@ const ClassroomTeacherModal = ({
         onAssignmentCancelDescribeFromStarter,
         onAssignmentSave,
         groups,
+        groupsLoaded,
         teacherEmail,
         selectedGroup,
         onSelectGroup,
@@ -436,9 +438,11 @@ const ClassroomTeacherModal = ({
                 <div className={styles.mainRelative}>
                     <TeacherClassList
                         classrooms={classrooms}
+                        classroomsLoaded={classroomsLoaded !== false}
                         error={error}
                         errorTitle={errorTitle}
                         groups={groups || []}
+                        groupsLoaded={groupsLoaded !== false}
                         isLoading={isLoading}
                         onCreateClassWithAssignment={onCreateClassWithAssignment}
                         onOpenUngrouped={onSelectClassroom}
@@ -680,6 +684,7 @@ const ClassroomTeacherModal = ({
                         allGroups={groups || []}
                         archivedClassrooms={scopedArchivedClassrooms}
                         classrooms={scopedClassrooms}
+                        classroomsLoaded={classroomsLoaded !== false}
                         downloadProgress={downloadProgress}
                         error={error}
                         errorTitle={errorTitle}
