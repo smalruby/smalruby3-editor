@@ -358,7 +358,11 @@ describe('school pages (school/src/build.mjs)', () => {
         });
 
         test('the setup page keeps the words of the inquiry when the button is not printed', () => {
-            expect(readPage('index.html')).toContain('フォームから問い合わせてください。');
+            const html = readPage('index.html');
+            expect(html).toContain(
+                '<div class="info"><span>分からないこと・うまくつながらないときは、フォームから問い合わせてください。</span>',
+            );
+            ['.info', '.info span', 'span'].forEach((sel) => expect(hiddenInPrint(html)).not.toContain(sel));
         });
     });
 
