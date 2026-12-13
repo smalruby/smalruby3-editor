@@ -45,20 +45,22 @@ test('releaseCheckMode: 目印付きの bot コメントだけで段を決める
     const c = (body, user = bot) => ({ id: Math.random(), body, user });
     assert.deepEqual(rc.releaseCheckMode([]), { mode: 'collect', round: 1 });
     const check1 = c(rc.releaseCheckMarker(1));
-    assert.deepEqual(rc.releaseCheckMode([check1]), { mode: 'collect', round: 1 }, '結果を書かずに外した → 書き直す');
+    assert.deepEqual(rc.releaseCheckMode([check1]), { mode: 'verify', round: 1 }, 'AI の回: 観点があり結果が無い → AI が確かめる');
     const review1 = c(rc.releaseReviewMarker(1));
     assert.deepEqual(rc.releaseCheckMode([check1, review1]), { mode: 'result', round: 1 });
     const result1 = c(rc.releaseResultMarker(1));
     assert.deepEqual(rc.releaseCheckMode([check1, review1, result1]), { mode: 'collect', round: 2 });
     // 人間が目印をまねて書いたものは数えない
-    assert.deepEqual(rc.releaseCheckMode([check1, c(rc.releaseReviewMarker(1), human)]), { mode: 'collect', round: 1 });
+    assert.deepEqual(rc.releaseCheckMode([check1, c(rc.releaseReviewMarker(1), human)]), { mode: 'verify', round: 1 });
 });
 
 test('releasePageUnanswered: 確認ページの答えを送る前に渡されたら、まとめ直さずに 🙋 を戻す（#3267）', () => {
     const c = (body) => ({ id: Math.random(), body, user: bot });
-    const check1 = c(rc.releaseCheckMarker(1));
+    // 人間が確かめるのは round 3 から（1・2 は AI の回で、ページの答えを待たない）
+    assert.equal(rc.releasePageUnanswered([c(rc.releaseCheckMarker(2))], { pageAction: 'none' }).unanswered, false);
+    const check1 = c(rc.releaseCheckMarker(3));
     // 観点のコメントがあり、答えが下書きのまま（action=none）→ 答えが無い
-    assert.deepEqual(rc.releasePageUnanswered([check1], { pageAction: 'none' }), { unanswered: true, round: 1 });
+    assert.deepEqual(rc.releasePageUnanswered([check1], { pageAction: 'none' }), { unanswered: true, round: 3 });
     // 答えを受けた（post / skip）・確認ページが無い（null）は対象外
     for (const pageAction of ['post', 'skip', null, undefined]) {
         assert.equal(rc.releasePageUnanswered([check1], { pageAction }).unanswered, false, String(pageAction));
@@ -68,15 +70,15 @@ test('releasePageUnanswered: 確認ページの答えを送る前に渡された
     // PR のまだ受けていないレビューがあれば、それを受ける（対象外）
     assert.equal(rc.releasePageUnanswered([check1], { pageAction: 'none', pendingPrFeedback: 1 }).unanswered, false);
     // モニターのダイアログの結果がある（result の段）は対象外
-    assert.equal(rc.releasePageUnanswered([check1, c(rc.releaseReviewMarker(1))], { pageAction: 'none' }).unanswered, false);
+    assert.equal(rc.releasePageUnanswered([check1, c(rc.releaseReviewMarker(3))], { pageAction: 'none' }).unanswered, false);
     // 前の round の結果を受けたあと（次の round の collect）は、新しい観点をまとめる（対象外）
-    assert.equal(rc.releasePageUnanswered([check1, c(rc.releaseReviewMarker(1)), c(rc.releaseResultMarker(1))],
+    assert.equal(rc.releasePageUnanswered([check1, c(rc.releaseReviewMarker(3)), c(rc.releaseResultMarker(3))],
         { pageAction: 'none' }).unanswered, false);
     assert.match(rc.RELEASE_PAGE_UNANSWERED_TEXT, /答えを送ってから、もう一度渡してください/);
 });
 
 test('releasePageUnanswered: 観点を書いたあとに子が足された（prOnly の直しが済んで戻った）ら、まとめ直す（#3267）', () => {
-    const check1 = { id: 1, body: rc.releaseCheckMarker(1), user: bot, created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T01:00:00Z' };
+    const check1 = { id: 1, body: rc.releaseCheckMarker(3), user: bot, created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T01:00:00Z' };
     const before = { number: 10, created_at: '2026-11-30T00:00:00Z' };
     const fix = { number: 11, created_at: '2026-12-02T00:00:00Z' };
     // 前からある子だけなら、答えが無い
@@ -162,7 +164,7 @@ test('planReleaseResult: NG ごとに sub-issue（作ってあれば作らない
         `${rc.releaseNgMarker({ epic: 10, round: 2, point: 'R3' })}\n本文`,
         rc.releaseNgMarker({ epic: 10, round: 1, point: 'R2' }), // 前の round のものは別
     ] });
-    assert.deepEqual(plan.create, [{ point: 'R2', title: '例題を動かせる', note: '出力が出ない', marker: '<!-- autopilot-release-ng epic=10 round=2 point=R2 -->' }]);
+    assert.deepEqual(plan.create, [{ point: 'R2', title: '例題を動かせる', note: '出力が出ない', ngAspects: [], marker: '<!-- autopilot-release-ng epic=10 round=2 point=R2 -->' }]);
     assert.deepEqual(plan.existing, ['R3']);
     assert.equal(plan.allOk, false);
     const allOk = rc.planReleaseResult({ epic: 10, round: 2, review: { results: [{ id: 'R1', verdict: 'ok' }], comment: '' } });
@@ -276,7 +278,7 @@ test('releaseCheckMode: topic → develop の PR にまだ受けていない人�
     const c = (body) => ({ id: Math.random(), body, user: bot });
     const check1 = c(rc.releaseCheckMarker(1));
     assert.deepEqual(rc.releaseCheckMode([check1], { pendingPrFeedback: 2 }), { mode: 'result', round: 1, prOnly: true });
-    assert.deepEqual(rc.releaseCheckMode([check1], { pendingPrFeedback: 0 }), { mode: 'collect', round: 1 });
+    assert.deepEqual(rc.releaseCheckMode([check1], { pendingPrFeedback: 0 }), { mode: 'verify', round: 1 });
     // モニターの結果もあれば、その round で両方を受ける
     const review1 = c(rc.releaseReviewMarker(1));
     assert.deepEqual(rc.releaseCheckMode([check1, review1], { pendingPrFeedback: 1 }), { mode: 'result', round: 1 });
@@ -440,4 +442,36 @@ test('childrenMissingTopicBase: topic 宛てでない開いた子を返す（inf
     ];
     assert.deepEqual(rc.childrenMissingTopicBase({ topic, children }), [2, 3, 7, 8]);
     assert.deepEqual(rc.childrenMissingTopicBase({ topic, children: [] }), []);
+});
+
+test('releaseCheckMode: round 1・2 は AI が確かめ（verify）、round 3 からは人間を待つ（人間の決め・2026-12-13）', () => {
+    const c = (body) => ({ id: Math.random(), body, user: bot });
+    assert.equal(rc.AI_RELEASE_ROUNDS, 2);
+    assert.deepEqual([0, 1, 2, 3].map(rc.isAiReleaseRound), [false, true, true, false]);
+    const r = (n) => [c(rc.releaseCheckMarker(n)), c(rc.releaseReviewMarker(n)), c(rc.releaseResultMarker(n))];
+    assert.deepEqual(rc.releaseCheckMode([c(rc.releaseCheckMarker(1))]), { mode: 'verify', round: 1 });
+    assert.deepEqual(rc.releaseCheckMode([...r(1), c(rc.releaseCheckMarker(2))]), { mode: 'verify', round: 2 });
+    // round 2 の結果を受けた → round 3 の観点をまとめる。まとめたあとは人間の番（結果が無ければ collect のまま）
+    assert.deepEqual(rc.releaseCheckMode([...r(1), ...r(2)]), { mode: 'collect', round: 3 });
+    assert.deepEqual(rc.releaseCheckMode([...r(1), ...r(2), c(rc.releaseCheckMarker(3))]), { mode: 'collect', round: 3 });
+    // AI の回でも、人間が先に結果を書いていれば、その結果を受ける
+    assert.deepEqual(rc.releaseCheckMode([c(rc.releaseCheckMarker(1)), c(rc.releaseReviewMarker(1))]), { mode: 'result', round: 1 });
+});
+
+test('renderReleaseReviewComment: AI が確かめた結果は、人間が見ていないことを書き、source を残す', () => {
+    const text = rc.renderReleaseReviewComment({ round: 2, results: [{ id: 'R1', verdict: 'ok' }], comment: '', source: 'ai', login: 'someone' });
+    assert.match(text, /AI（autopilot）がプレビューで確かめた/);
+    assert.match(text, /人間はまだ見ていません/);
+    assert.doesNotMatch(text, /someone/);
+    assert.equal(rc.parseReleaseReview(text).round, 2);
+    assert.equal(rc.normalizeReleaseReviewBody({ issue: 1, round: 2, results: [{ id: 'R1', verdict: 'ok' }], source: 'ai' }).source, 'ai');
+});
+
+test('selectReleaseCheckEntries: 🙋 の付いたトラッカーは、入れるときに 🙋 を外す印を付ける', () => {
+    const tracker = (hitl) => ({
+        itemId: 'I', issue: 10, labels: ['🧭 tracking', ...(hitl ? ['🙋 HITL'] : [])], status: 'In Progress', aiStatus: 'EPIC Decomposed',
+        subIssues: { total: 2, completed: 2 },
+    });
+    assert.equal(rc.selectReleaseCheckEntries([tracker(true)])[0].releaseHitl, true);
+    assert.equal(rc.selectReleaseCheckEntries([tracker(false)])[0].releaseHitl, false);
 });

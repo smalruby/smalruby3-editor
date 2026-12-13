@@ -205,3 +205,40 @@ describe('参加のエラー (#1924 C12)', () => {
         expect(joinErrorTitle(intlMock)).toBe('Could not join');
     });
 });
+
+describe('translateError Google sign-in failures (#3458)', () => {
+    const authError = (code) => {
+        const err = new Error(`Google Classroom authentication failed: ${code}`);
+        err.googleAuthError = code;
+        return err;
+    };
+
+    test.each(['popup_closed', 'access_denied'])('%s shows nothing', (code) => {
+        expect(translateError(intlMock, authError(code))).toBe('');
+    });
+
+    test('admin_policy_enforced asks the administrator to allow Smalruby', () => {
+        const msg = translateError(intlMock, authError('admin_policy_enforced'));
+        expect(msg).toContain('administrator');
+        expect(msg).not.toContain('authentication failed');
+    });
+
+    test('popup_failed_to_open asks to allow pop-ups', () => {
+        const msg = translateError(intlMock, authError('popup_failed_to_open'));
+        expect(msg).toContain('pop-ups');
+        expect(msg).not.toContain('authentication failed');
+    });
+
+    test('other codes such as invalid_request point at the Google account connections page', () => {
+        const msg = translateError(intlMock, authError('invalid_request'));
+        expect(msg).toContain('https://myaccount.google.com/connections');
+        expect(msg).not.toContain('authentication failed');
+    });
+
+    test('a refused second consent stays "permission was not granted"', () => {
+        const err = new Error('Google Classroom permission was not granted.');
+        err.googleReason = 'googlePermissionDenied';
+        err.cause = authError('popup_closed');
+        expect(translateError(intlMock, err)).toContain('not allowed to post');
+    });
+});

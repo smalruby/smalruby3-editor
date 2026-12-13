@@ -203,7 +203,7 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
     border-style: dashed;
 }
 
-/* 必須が全部できたときの「☆ 発展の n つにも挑戦できます」／「☆ 発展の n つもできました。すごい！」 */
+/* 必須が全部できたときの「☆ 発展の n こにも挑戦できます」／「☆ 発展の n こもできました。すごい！」 */
 .advanced-line {
     margin-top: 6px;
     font-size: 14px;

@@ -25,6 +25,26 @@ if [[ -f "${CLAUDE_SETTINGS_HOST}" && ! -e "${CLAUDE_SETTINGS}" ]]; then
     echo "post-create: seeded ${CLAUDE_SETTINGS} from ${CLAUDE_SETTINGS_HOST}"
 fi
 
+# ----- ホストの Chrome の Playwright MCP (playwright-host) の登録 -----
+# local scope の登録は /root/.claude.json (コンテナの中) に入るので、作り直すと消える。
+# 作るたびに登録しなおす (すでにあれば何もしない)。サーバーとトンネルはホストの
+# tools/host-playwright-mcp.sh が張る。動いていないあいだは /mcp で「つながらない」と出る (正しい)。
+# - 名前は playwright-host。committed の .mcp.json の headless の playwright とぶつけない。
+# - .mcp.json には入れない (ホストのサーバーを使わない人・autopilot の worker に出さない)。
+# - 失敗しても post-create 全体は止めない。
+if command -v claude &>/dev/null; then
+    if timeout 30 claude mcp get playwright-host &>/dev/null; then
+        echo "post-create: MCP playwright-host already registered"
+    elif timeout 30 claude mcp add --scope local --transport http \
+        playwright-host http://localhost:8931/mcp &>/dev/null; then
+        echo "post-create: registered MCP playwright-host (local scope, http://localhost:8931/mcp)"
+    else
+        echo "post-create: could not register MCP playwright-host (skipped; register by hand: see .devcontainer/README.md)"
+    fi
+else
+    echo "post-create: claude not found, MCP playwright-host not registered"
+fi
+
 # ----- 外へ出ない設定 (herdr・CDK) -----
 # 外への通信を絞るプロキシで拒まれる取得を、送る側で止める。すでにあるときは書きかえない。
 # - herdr (autopilot の worker の端末): 新しい版の確認 (herdr.dev/latest.json) と

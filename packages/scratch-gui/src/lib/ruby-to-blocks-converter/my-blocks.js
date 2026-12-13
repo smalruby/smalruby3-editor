@@ -12,6 +12,13 @@ const messages = defineMessages({
         description: 'Error message when My Block argument has invalid type',
         id: 'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockArgumentType',
     },
+    listArgumentNotArray: {
+        defaultMessage:
+            'Argument #{INDEX} of "{NAME}" gets an array in another call.\nPass a variable that holds an array here too.',
+        description:
+            'Error message when a parameter that gets an array in a call gets something else in another call',
+        id: 'gui.smalruby3.rubyToBlocksConverter.listArgumentNotArray',
+    },
     recursiveCallAfterSavedValue: {
         defaultMessage:
             '"{ SOURCE }" calls "{ NAME }" in "{ NAME }" after another method call in the same line.' +
@@ -23,6 +30,50 @@ const messages = defineMessages({
         id: 'gui.smalruby3.rubyToBlocksConverter.recursiveCallAfterSavedValue',
     },
 });
+
+/** The marker of the blocks that copy an array into the list of a parameter (issue #2665). */
+const LIST_ARGUMENT_MARKER = '@ruby:list_arg';
+
+/**
+ * The fields of a list block.
+ * @param {object} list - The list in the converter's stores.
+ * @returns {object} The fields.
+ */
+const listFields = (list) => ({
+    LIST: { name: 'LIST', id: list.id, value: list.name, variableType: list.type },
+});
+
+/**
+ * The blocks that copy an array into the list of a parameter before a call (issue #2665): "delete all of
+ * (the list)" and "repeat (length of the array): add (item ((length of the list) + 1) of the array) to
+ * (the list)". The blocks need no counter, and the generator writes none of them (`@ruby:list_arg`).
+ * @param {object} converter - The converter.
+ * @param {string} name - The name of the method.
+ * @param {object} list - The list of the parameter.
+ * @param {object} source - The list that the call passes.
+ * @returns {Array<object>} The blocks to place before the call.
+ */
+const copyIntoParameterList = (converter, name, list, source) => {
+    const marker = `${LIST_ARGUMENT_MARKER}:${name}:${list.originalName}`;
+    const deleteAll = converter._createBlock('data_deletealloflist', 'statement', { fields: listFields(list) });
+    deleteAll.comment = converter._createComment(marker, deleteAll.id);
+
+    const index = converter._createBlock('operator_add', 'value');
+    const lengthOfList = converter._createBlock('data_lengthoflist', 'value', { fields: listFields(list) });
+    converter._addNumberInput(index, 'NUM1', 'math_number', lengthOfList, '');
+    converter._addNumberInput(index, 'NUM2', 'math_number', 1, '');
+    const item = converter._createBlock('data_itemoflist', 'value', { fields: listFields(source) });
+    converter._addNumberInput(item, 'INDEX', 'math_integer', index, 1);
+    const addToList = converter._createBlock('data_addtolist', 'statement', { fields: listFields(list) });
+    converter._addTextInput(addToList, 'ITEM', item, 'thing');
+
+    const repeat = converter._createBlock('control_repeat', 'statement');
+    const lengthOfSource = converter._createBlock('data_lengthoflist', 'value', { fields: listFields(source) });
+    converter._addNumberInput(repeat, 'TIMES', 'math_whole_number', lengthOfSource, 10);
+    converter._addSubstack(repeat, addToList);
+    repeat.comment = converter._createComment(marker, repeat.id);
+    return [deleteAll, repeat];
+};
 
 /**
  * My Blocks converter
@@ -97,8 +148,28 @@ const MyBlocksConverter = {
                 converter._context.procedureCallBlocks[procedure.id] = [block.id];
             }
 
+            // A parameter that gets an array is a list in the method: copy the array into it (issue #2665)
+            const listIndexes = converter._listParameterIndexes(name);
+            const copyBlocks = [];
             args.forEach((arg, i) => {
                 const argumentId = procedure.argumentIds[i];
+                const list = listIndexes.includes(i) ? converter._listOfParameter(name, i) : null;
+                if (list) {
+                    if (!converter._isBlock(arg) || !converter.isListBlock(arg)) {
+                        throw new RubyToBlocksConverterError(
+                            converter._context.currentNode,
+                            converter._translator(messages.listArgumentNotArray, { NAME: name, INDEX: i + 1 }),
+                        );
+                    }
+                    // `goukei(data)` in the method itself passes the list on as it is
+                    if (arg.fields.LIST.id !== list.id) {
+                        const { id, value, variableType } = arg.fields.LIST;
+                        const source = { id, name: value, type: variableType };
+                        copyBlocks.push(...copyIntoParameterList(converter, name, list, source));
+                    }
+                    converter._addTextInput(block, argumentId, arg, '');
+                    return;
+                }
                 // Checked only for a boolean argument: `_isFalseOrBooleanBlock` makes an argument of the caller
                 // a boolean argument, so passing it on to a number or string argument was an error (issue #2126).
                 if (procedure.argumentVariables[i].isBoolean && converter._isFalseOrBooleanBlock(arg)) {
@@ -179,10 +250,10 @@ const MyBlocksConverter = {
                 varBlock.comment = converter._createComment(commentText, varBlock.id);
                 resultBlocks.push(varBlock);
 
-                return resultBlocks;
+                return [...copyBlocks, ...resultBlocks];
             }
 
-            return block;
+            return copyBlocks.length > 0 ? [...copyBlocks, block] : block;
         });
 
         // Register onXxx handlers
@@ -272,6 +343,15 @@ const MyBlocksConverter = {
                 });
                 converter._addInput(customBlock, inputId, inputBlock);
                 procedure.argumentBlocks.push(inputBlock);
+            });
+
+            // The parameters that get an array are lists in the method (issue #2665, `_listOfParameterRead`)
+            procedure.listArguments = Object.create(null);
+            converter._listParameterIndexes(String(node.name)).forEach((index) => {
+                const list = converter._listOfParameter(String(node.name), index);
+                if (list && procedure.argumentNames[index] === list.originalName) {
+                    procedure.listArguments[list.originalName] = list;
+                }
             });
 
             // Process method body - use visit instead of _processStatement

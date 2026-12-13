@@ -40,6 +40,7 @@ import Cards from '../../containers/cards.jsx';
 import LessonMode from '../../containers/lesson-mode.jsx';
 import LessonAnalytics from '../../containers/lesson-analytics.jsx';
 import LessonProgressSync from '../../containers/lesson-progress-sync.jsx';
+import LessonUrlOpener from '../../containers/lesson-url-opener.jsx';
 // === Smalruby: End of lesson mode ===
 // === Smalruby: Start of lessons library ===
 import LessonsLibrary from '../../containers/lessons-library.jsx';
@@ -755,6 +756,8 @@ const GUIComponent = props => {
                     <LessonAnalytics />
                     {/* クラスの課題へ進み具合を送る・本人の確認 */}
                     <LessonProgressSync />
+                    {/* ?lesson=<コース>/<レッスン>/<チャレンジ> で開く（描画しない） */}
+                    <LessonUrlOpener />
                     {/* === Smalruby: End of lesson mode === */}
                     {/* === Smalruby: Start of classroom teacher work bar === */}
                     {/* 先生がクラス管理から作品を開いている間の「戻る帯」（画面の幅いっぱい） */}

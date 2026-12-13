@@ -223,7 +223,7 @@ try {
     await page.waitForTimeout(200);
     const selected = chosen.length - 1;
     const sentence = await text('classroom-lesson-sentence');
-    record('completion sentence', sentence.includes(`${selected} つのうち 3 つ（★ 2 つをふくむ）`), sentence);
+    record('completion sentence', sentence.includes(`${selected} こ のうち 3 こ（★ 2 こをふくむ）`), sentence);
     await page.locator(tid('classroom-lesson-submit-yes')).click();
     m = await measure();
     record('panel open: R6', r6(m) && m.panelBottom <= m.vh, describe(m));
@@ -258,7 +258,7 @@ try {
     const summary = await text('classroom-lesson-summary');
     record(
         'folded summary has current values',
-        summary.includes('きょうからプログラマー') && summary.includes(`${selected} つ（★ 2）`) && summary.includes('条件: 3 つ'),
+        summary.includes('きょうからプログラマー') && summary.includes(`${selected} こ（★ 2）`) && summary.includes('条件: 3 こ'),
         summary,
     );
     const preview = await text('classroom-description-preview-lesson');

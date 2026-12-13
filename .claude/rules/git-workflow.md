@@ -96,19 +96,21 @@ git branch -d <type>/<branch-name>  # if branch is merged
 - フックは **`.githooks/`** にある（共有の `core.hooksPath=.githooks`）。node だけで動き、husky も `node_modules` も要らない。
   `npm install` をしていない worktree でも検査が通る。
   - `pre-commit`: `DEV_BYPASS_TOKEN` の値・試験と採点のファイル・`.claude/rules` の paths の検査。
-  - `commit-msg`: `scripts/check-commit-msg.mjs`（`@commitlint/config-conventional` の決まり。最後の判定は CI の commitlint）。
+  - コミットメッセージの形は検査しない（`commit-msg` のフックも CI の commitlint も無い。理由は ADR 0009）。
 - node が無いと、理由を出してコミットを止める（検査は必須）。`--no-verify` で検査を飛ばさない。
 - `bin/sync-worktree-env`・`bin/autopilot-worktree`・`.devcontainer/post-create.sh` が、`core.hooksPath` が
   `.githooks` でなければ合わせる。コンテナは `HUSKY=0` で、npm install（upstream の `prepare` の `husky install`）が
   `.husky` に戻さない。戻っても `.husky/pre-commit` は `.githooks/pre-commit` への中継なので、pre-commit の検査は抜けない。
 - `.githooks/` がまだ入っていない古いブランチでは、フックが動かない（`HUSKY=0` のコンテナでは `.husky/` のフックも飛ぶ）。
-  develop を取りこめば動く。そのあいだは CI（`npm run lint` の `lint:secrets` と commitlint）が同じ検査をする。
-- upstream の husky 一式（`package.json` の `prepare`・依存・`.husky/commit-msg`）は残して使っていない
+  develop を取りこめば動く。そのあいだは CI が同じ検査をする。
+- CI の `repo-checks.yml` は、どの PR でも（paths で絞らず）`lint:secrets`・`lint:rules` を流す。
+  フックを `--no-verify` で飛ばしたコミットも、ここで捕まえる。
+- upstream の husky 一式（`package.json` の `prepare`・依存・`.husky/commit-msg`・`commitlint.config.js`）は残して使っていない
   （upstream を取りこむときの扱いは `.claude/skills/upstream-merge/phase2-conflicts.md` の「コミットのフック」）。
 
 ## Commit Message Format
 
-**Enforce Conventional Commits**. All commit messages must follow this format:
+**Write commit messages in the Conventional Commits style** (a convention for readability; the form is not checked by hooks or CI — see ADR 0009):
 
 ```
 <type>: <short description>

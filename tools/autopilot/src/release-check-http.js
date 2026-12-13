@@ -31,7 +31,7 @@ const { sanitizeForSurface, HITL_LABEL, TERMINAL_STATUSES } = require('./phases'
 const {
     selectReleaseCheckEntries, releaseCheckView, normalizeReleaseReviewBody, planReleaseReviewPost,
     renderReleaseReviewComment, releaseCheckRounds, parseReleaseResultMarker, handledPrFeedbackRefs, selectPrFeedback,
-    unknownPrFeedbackAuthors,
+    unknownPrFeedbackAuthors, isAiReleaseRound,
 } = require('./release-check');
 const {
     releaseMergeReadiness, planReleaseMerge, releaseMergeCloseIntents, epicTopicBranch, selectTopicMergeTrackers,
@@ -73,7 +73,7 @@ async function applyReleaseCheckEntries(boardItems, cfg, state, log, deps = {}) 
     const io = { ...defaultIo(), ...deps };
     const token = await io.botToken();
     const done = [];
-    for (const { item, intents } of entries) {
+    for (const { item, intents, releaseHitl } of entries) {
         try {
             await io.applyIntents({ projectId: cfg.projectId, fields: cfg.fields }, item.itemId, intents, token);
             for (const { field, value } of intents) if (field === 'AI Status') item.aiStatus = value;
@@ -82,6 +82,19 @@ async function applyReleaseCheckEntries(boardItems, cfg, state, log, deps = {}) 
             done.push(item.issue);
         } catch (e) {
             log(`#${item.issue}: release check entry failed: ${sanitizeForSurface(e.message)}`);
+            continue;
+        }
+        // round 1・2 は autopilot が確かめる（release-check.js の AI_RELEASE_ROUNDS）。🙋 を外して release-check を起こす。
+        // 外せなくても入れたことは戻さない（🙋 ありの Release Check は人間の番で、モニターの「AI に渡す」で進められる）
+        if (!releaseHitl) continue;
+        try {
+            await io.editLabels(cfg.repo, item.issue, 'issue', { remove: [HITL_LABEL] }, token);
+            item.hitl = false;
+            item.hitlLabel = false;
+            if (Array.isArray(item.labels)) item.labels = item.labels.filter((l) => l !== HITL_LABEL);
+            log(`#${item.issue}: release check — removed ${HITL_LABEL} so autopilot checks round 1-2`);
+        } catch (e) {
+            log(`#${item.issue}: release check — removing ${HITL_LABEL} failed: ${sanitizeForSurface(e.message)}`);
         }
     }
     return done;
@@ -218,6 +231,7 @@ async function finishEpicMerge(ctx, item, io, token, pr) {
     }
     // PR はもうマージ済みなので「GitHub で Approve してマージする」の材料は消す
     forgetReleaseMerge(state, item.issue, io);
+    if (closed) forgetEpicTopicPr(state, item.issue, io);
     if (closed) setEpicCloseOffer(state, item, null);
     else if (pr) setEpicCloseOffer(state, item, { pr });
     for (const f of failed) log(`#${item.issue}: EPIC close after merge: ${f}`);
@@ -387,12 +401,22 @@ async function applyReleaseMergedEpics(boardItems, cfg, state, log, deps = {}) {
     const io = { ...defaultIo(), ...deps };
     const directives = state && state.directives instanceof Map ? state.directives : null;
     const baseOf = (n) => (directives && directives.get(n) ? directives.get(n).base : null);
+    // 覚えた PR: 「EPIC を閉じる」の材料・全部 OK の材料
     const known = (n) => {
         const x = (state.epicCloseOffers && state.epicCloseOffers[n]) || (state.releaseMerges && state.releaseMerges[n]);
         return x && x.pr ? x.pr : null;
     };
-    const lookups = trackers.map((t) => ({ t, pr: known(t.issue), topic: epicTopicBranch(t.issue, boardItems, baseOf) }))
-        .filter((x) => x.pr || x.topic);
+    // daemon が作った/直した topic → develop の PR は、topic の名前を数えられないときだけ使う（#3449。子が全部閉じると
+    // 名前を数えられず、確認ページを通さずにマージされると全部 OK の材料も無い）。名前が分かるときは topic から探し、
+    // 人間が PR を作り直してマージした場合も見落とさない
+    const remembered = (n) => {
+        const x = state.epicTopicPrs && state.epicTopicPrs[n];
+        return x && x.pr ? x.pr : null;
+    };
+    const lookups = trackers.map((t) => {
+        const topic = epicTopicBranch(t.issue, boardItems, baseOf);
+        return { t, pr: known(t.issue) || (topic ? null : remembered(t.issue)), topic };
+    }).filter((x) => x.pr || x.topic);
     if (!lookups.length) return [];
     const readTok = await io.readToken();
     const merged = {};
@@ -473,6 +497,57 @@ function forgetReleaseMerge(state, issue, deps = {}) {
     const it = boardItem(state, issue);
     if (it) it.releaseMerge = null;
     try { saveReleaseMerges(state.releaseMerges, deps); } catch { /* 次の結果で上書きされる */ }
+}
+
+/** daemon が作った・直した topic → develop の PR の状態ファイル（EPIC ごと・#3449） */
+function epicTopicPrsPath(env) { return path.join(stateDir(env), 'epic-topic-prs.json'); }
+
+/**
+ * 覚えた topic → develop の PR を読む。無い・壊れているときは空。
+ * @param {object} [deps] { env, readFileSync }
+ * @returns {object} `{ "<epic>": {pr, topic} }`
+ */
+function loadEpicTopicPrs(deps = {}) {
+    try {
+        const v = JSON.parse((deps.readFileSync || fs.readFileSync)(epicTopicPrsPath(deps.env), 'utf8'));
+        return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+    } catch {
+        return {};
+    }
+}
+
+function saveEpicTopicPrs(prs, deps = {}) {
+    const file = epicTopicPrsPath(deps.env);
+    (deps.mkdirSync || fs.mkdirSync)(path.dirname(file), { recursive: true });
+    (deps.writeFileSync || fs.writeFileSync)(file, JSON.stringify(prs, null, 2));
+}
+
+/**
+ * daemon が作った・直した topic → develop の PR を EPIC ごとに覚える（#3449）。子が全部閉じて topic の名前を数えられなく
+ * なっても、{@link applyReleaseMergedEpics} がこの PR の merged を見て EPIC を閉じられる。同じなら書かない。
+ * @param {object} state
+ * @param {number} epic
+ * @param {number} pr
+ * @param {string} topic
+ * @param {function} [log]
+ * @param {object} [deps] { env, writeFileSync, mkdirSync }
+ * @returns {boolean} 変わったか
+ */
+function rememberEpicTopicPr(state, epic, pr, topic, log = () => {}, deps = {}) {
+    if (!state || !epic || !pr) return false;
+    const cur = state.epicTopicPrs && state.epicTopicPrs[epic];
+    if (cur && cur.pr === pr && cur.topic === (topic || null)) return false;
+    state.epicTopicPrs = { ...(state.epicTopicPrs || {}), [epic]: { pr, topic: topic || null } };
+    try { saveEpicTopicPrs(state.epicTopicPrs, deps); } catch (e) { log(`#${epic}: topic PR save failed: ${e.message}`); }
+    return true;
+}
+
+/** 覚えた topic → develop の PR を忘れる（EPIC を閉じたあと） */
+function forgetEpicTopicPr(state, epic, deps = {}) {
+    if (!state.epicTopicPrs || !state.epicTopicPrs[epic]) return;
+    state.epicTopicPrs = { ...state.epicTopicPrs };
+    delete state.epicTopicPrs[epic];
+    try { saveEpicTopicPrs(state.epicTopicPrs, deps); } catch { /* 次に覚えるときに上書きされる */ }
 }
 
 /**
@@ -562,7 +637,8 @@ function rememberReleasePage(state, issue, result, now, log = () => {}, deps = {
  * release-check の worker が ArtifactData で読んだ文書を渡す（daemon は db を読めない）。🙋 は外さない
  * （worker は 🙋 が外れて起きている）。同じ round の結果が既にあれば書かない（モニターから先に送った場合も）。
  * @param {{cfg:object}} ctx
- * @param {{issue:number, answer:object}} p answer は db の文書の中身
+ * @param {{issue:number, answer:object, source?:string}} p answer は db の文書の中身。source が `ai` なら、AI の回
+ *   （release-check.js の AI_RELEASE_ROUNDS）で worker が自分で確かめた答え（db には無く、worker がファイルで渡す）
  * @param {object} [deps] I/O の差し替え（listIssueComments / postIssueComment / readToken / botToken）
  * @returns {Promise<{ok:boolean, action?:'post'|'skip'|'none', round?:number, error?:string, ng?:number}>}
  *   action=none は送った答えがその round に無い（下書きのまま・round が違う）
@@ -574,14 +650,17 @@ async function postReleasePageAnswer(ctx, p, deps = {}) {
     const view = releaseCheckView(comments);
     if (!view.check) return { ok: false, error: 'no release check comment' };
     const round = view.check.round;
+    const ai = p.source === 'ai';
+    // AI が書いた答えは AI の回だけ受ける（人間の回に AI が判定を書いて、人間の確認を飛ばさない）
+    if (ai && !isAiReleaseRound(round)) return { ok: false, error: `round ${round} is not an AI round`, round };
     const body = answerToReviewBody(p.answer, { issue: p.issue, round });
     if (!body) return { ok: true, action: 'none', round };
-    const n = normalizeReleaseReviewBody(body);
+    const n = normalizeReleaseReviewBody({ ...body, source: ai ? 'ai' : 'page' });
     if (!n.ok) return { ok: false, error: n.error, round };
     const post = planReleaseReviewPost(comments, round);
     if (post.action === 'post') {
         const text = renderReleaseReviewComment({
-            round, results: n.results, comment: n.comment, decisions: n.decisions, source: 'page', login: cfg.assignee || null,
+            round, results: n.results, comment: n.comment, decisions: n.decisions, source: n.source, login: ai ? null : cfg.assignee || null,
         });
         await io.postIssueComment(cfg.repo, p.issue, text, await io.botToken());
     }
@@ -637,5 +716,6 @@ module.exports = {
     applyReleaseCheckEntries, releaseCheckViewOnce, releaseReviewOnce, handleReleaseCheckHttp, rememberPreview,
     releasePagesPath, loadReleasePages, saveReleasePages, releasePageTemplateDir, releasePageEnv, rememberReleasePage,
     postReleasePageAnswer, releaseMergeCheckOnce, applyReleaseMergedEpics, finishEpicMerge, releaseMergesPath, loadReleaseMerges,
+    epicTopicPrsPath, loadEpicTopicPrs, rememberEpicTopicPr, forgetEpicTopicPr,
     saveReleaseMerges, rememberReleaseMerge, forgetReleaseMerge, releaseMergeOf, releaseCloseOnce, epicCloseOfferOf,
 };

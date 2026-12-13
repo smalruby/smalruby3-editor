@@ -77,7 +77,7 @@ export const MATERIAL_KINDS = Object.freeze({
     WORKSHEET: 'worksheet',
 });
 
-// スモウルビーの標準課題（ワークシート）の一覧のページ（assignments/index.html）。シリーズの位置へは `#<シリーズの id>` で飛ぶ
+// スモウルビーの標準課題の置き場。レッスンの「関連する教材」は単元の URL（`<ASSIGNMENTS_URL><単元>/`）を開く
 export const ASSIGNMENTS_URL = 'https://smalruby.app/assignments/';
 
 // 書籍『小学生から楽しむ きらきら Ruby プログラミング』を出版社（日経 BP）が公式に紹介しているページ。どの章もここへ飛ぶ
@@ -8640,7 +8640,7 @@ export const COURSES = [
                 kind: MATERIAL_KINDS.TEXTBOOK,
                 url: 'https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/',
             },
-            { id: 'worksheet-d2-chat', kind: MATERIAL_KINDS.WORKSHEET, url: `${ASSIGNMENTS_URL}#jhs-tech-d2-chat` },
+            { id: 'worksheet-d2-chat', kind: MATERIAL_KINDS.WORKSHEET, url: `${ASSIGNMENTS_URL}chat/` },
         ],
         // じゅんびチェックで聞く土台: どこでしょう？・聞いて答えよう（2-2）・数えよう（3-1）・なかまに合図しよう（3-2）
         baseChallenges: ['blocks-l0-where', 'blocks-l1-ask-answer', 'blocks-l1-count', 'blocks-l1-broadcast'],
@@ -8656,7 +8656,7 @@ export const COURSES = [
             {
                 id: 'worksheet-d3-control',
                 kind: MATERIAL_KINDS.WORKSHEET,
-                url: `${ASSIGNMENTS_URL}#jhs-tech-d3-control`,
+                url: `${ASSIGNMENTS_URL}sensor-control/`,
             },
         ],
         // じゅんびチェックで聞く土台: どこでしょう？・くり返そう（1-4）・もし〜なら（2-1）・数えよう（3-1）
@@ -8805,7 +8805,7 @@ export const COURSES = [
             {
                 id: 'worksheet-hs-koshien',
                 kind: MATERIAL_KINDS.WORKSHEET,
-                url: `${ASSIGNMENTS_URL}#hs-pg-koshien-ni-chousen`,
+                url: `${ASSIGNMENTS_URL}koshien/`,
             },
         ],
         // じゅんびチェックで聞く土台: くり返そう（1-4）・もし〜なら（2-1）・数えよう（3-1）・メッセージをためよう（3-4）
@@ -8837,7 +8837,7 @@ export const COURSES = [
             {
                 id: 'worksheet-hs-koshien',
                 kind: MATERIAL_KINDS.WORKSHEET,
-                url: `${ASSIGNMENTS_URL}#hs-pg-koshien-ni-chousen`,
+                url: `${ASSIGNMENTS_URL}koshien/`,
             },
         ],
         // じゅんびチェックで聞く土台（ブロックのコース）: 決まった道を歩こう（1）・座標をつないで作ろう（3）・

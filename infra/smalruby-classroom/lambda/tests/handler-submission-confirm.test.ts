@@ -559,3 +559,16 @@ describe('confirm を送らない古い GUI の提出 (issue #2854)', () => {
     expect(classrooms.get(c.classroomId)!.unreturnedCount).toBe(1);
   });
 });
+
+describe('席と提出の行の期限を、課題の期限にそろえる (issue #3280)', () => {
+  test('参加した席の行と提出の行の ttl は、課題の ttl を超えない', async () => {
+    const classroomTtl = Math.floor(Date.now() / 1000) + 10 * 24 * 60 * 60;
+    const { members, subs } = useTables({ ttl: classroomTtl });
+    const c = await createClassroom();
+    const s1 = await join(c.joinCode, 1);
+    expect(members.get(`${c.classroomId}|seat-01`)!.ttl).toBe(classroomTtl);
+
+    const created = await create(c.classroomId, s1);
+    expect(subs.get(created.submissionId)!.ttl).toBe(classroomTtl);
+  });
+});

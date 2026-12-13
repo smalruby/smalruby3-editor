@@ -1,0 +1,55 @@
+{
+    "schemaVersion": 2,
+    "id": "koshien-strategy",
+    "unit": "koshien",
+    "name": "strategy",
+    "version": "1.0.0",
+    "number": 2,
+    "title": "2 時間目 作戦を立てて対戦しよう",
+    "goal": "作戦シートで点数の取り方を比べて作戦を決め、アイテム・減点・ターンの数を考えた AI に育て（レッスン 7〜11）、練習ゲームで対戦する。「AIを保存」で .rb にして提出する。",
+    "schoolType": "hs",
+    "grade": 1,
+    "subject": "特別授業（プログラミング）",
+    "curriculum": [
+        {
+            "edition": "2018",
+            "item": "情報I (3)",
+            "title": "コンピュータとプログラミング"
+        }
+    ],
+    "hours": 1,
+    "starter": null,
+    "license": "CC0-1.0",
+    "worksheetPages": [
+        2,
+        3
+    ],
+    "lessons": [
+        {
+            "course": "koshien-ni-chousen",
+            "lessons": [
+                "koshien-l7",
+                "koshien-l8",
+                "koshien-l9",
+                "koshien-l10",
+                "koshien-l11"
+            ]
+        }
+    ],
+    "submit": {
+        "project": "02_甲子園AI.rb",
+        "worksheet": true
+    },
+    "files": [
+        {
+            "file": "student/worksheet.pdf",
+            "kind": "worksheet",
+            "audience": "student"
+        },
+        {
+            "file": "teacher/worksheet.pdf",
+            "kind": "worksheet",
+            "audience": "teacher"
+        }
+    ]
+}

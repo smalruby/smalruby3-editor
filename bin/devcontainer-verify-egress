@@ -9,7 +9,8 @@
 #   1. 共有の checkout（--workspace）を /app にマウントしている compose の app のコンテナと、
 #      同じ compose のプロジェクトの proxy のコンテナを探す。
 #   2. docker inspect で、app が privileged でなく、NET_ADMIN・NET_RAW を足しておらず、
-#      つながるネットワークがすべて internal であることを確かめる。
+#      つながるネットワークがすべて internal であることを確かめる。プロキシの許可の一覧が
+#      共有の checkout の allowlist.txt と同じで、プロキシが app と同じ compose のファイルで作られたことも確かめる。
 #   3. ホスト用の clone の .devcontainer/verify-egress.sh を `docker exec -i` で app の中で流す
 #      （iptables・プロキシを通さない通信・DNS・ホストとゲートウェイ・プロキシの絞り・SSH のエージェント）。
 #      共有の checkout のスクリプトは使わない（コンテナから書きかえられるため）。
@@ -98,6 +99,28 @@ for net in $(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$
         GATEWAY_ARGS+=(--gateway "${gw}")
     done
 done
+
+# 2b) プロキシが、いまの一覧と、共有の checkout の compose のファイルで動いているか。
+#     devpod は止めた workspace を起こすとき、イメージを作り直さない。そのため、許可の一覧を変えても、
+#     古いイメージの一覧のまま動き続けることがある（#3459）。
+WANT_ALLOW="${WORKSPACE}/.devcontainer/proxy/allowlist.txt"
+if [[ -f "${WANT_ALLOW}" ]]; then
+    if docker exec "${PROXY}" cat /etc/squid/allowlist.txt 2>/dev/null | cmp -s - "${WANT_ALLOW}"; then
+        ok "プロキシの許可の一覧が .devcontainer/proxy/allowlist.txt と同じ"
+    else
+        ng "プロキシの許可の一覧が .devcontainer/proxy/allowlist.txt と違う（古いイメージのまま。bin/devpod-up-checked で起動し直す）"
+    fi
+fi
+#     compose のプロジェクトは、コンテナを作った compose のファイルを覚え、devpod は次の起動でそれを使う。
+#     プロキシだけを別の compose のファイル（ホスト用の clone のものなど）で作り直すと、次の起動で
+#     app の `..` がそのファイルのそばのディレクトリとして /app にマウントされてしまう。
+APP_FILES=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.config_files"}}' "${APP}")
+PROXY_FILES=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.config_files"}}' "${PROXY}")
+if [[ -n "${APP_FILES}" && "${PROXY_FILES%%,*}" == "${APP_FILES%%,*}" ]]; then
+    ok "プロキシは app と同じ compose のファイル（${APP_FILES%%,*}）で作られた"
+else
+    ng "プロキシが app と違う compose のファイル（${PROXY_FILES%%,*}）で作られた。docker rm でプロキシのコンテナを消し、bin/devpod-up-checked で起動し直す"
+fi
 
 # 3) コンテナの中で確かめる（ホスト用の clone のスクリプトを標準入力で渡す）
 if docker exec -i "${APP}" sh -s -- ${GATEWAY_ARGS[@]+"${GATEWAY_ARGS[@]}"} < "${INNER}"; then

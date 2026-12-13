@@ -32,7 +32,7 @@ const TeacherAvatarMenu = ({ email, onLogout }) => {
         onLogout();
     }, [onLogout]);
 
-    // 外側クリックで閉じる。Esc はクラス管理ごと隠す（#3220）。
+    // 外側クリックで閉じる。Esc でも閉じ、フォーカスをアバターへ戻す（#3484・use-dismiss-menu.js）。
     useDismissMenu(open, setOpen, wrapperRef);
 
     return (

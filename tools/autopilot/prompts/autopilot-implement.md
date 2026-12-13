@@ -126,7 +126,7 @@ bin/bot-git commit -m "<type>(<scope>): <subject>" -m "<body 各行 ≤100 字>"
   -m "Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>"
 ```
 
-- **commitlint 制約**: subject は小文字始まり（大文字始まり/略語先頭は不可）、body/footer 各行 **≤100 字**。
+- コミットメッセージは Conventional Commits の形にそろえる（読みやすさのため。形の検査は無い）。
 - push は **`bin/autopilot-push --base "${AUTOPILOT_BASE_BRANCH:-develop}"`** を使う:
   - `route=bot` → Bot 名義で push された（通常経路。`bin/bot-git push` と同じ）
   - `route=refused`（終了コード 3）→ 変更に **Bot 権限外パス**（`.github/workflows/**`・`.github/actions/**`）が

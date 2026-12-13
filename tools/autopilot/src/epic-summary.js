@@ -160,6 +160,28 @@ function parentOf(it) {
     return Number.isInteger(n) && n > 0 ? n : null;
 }
 
+/**
+ * item の実際に効く優先度（#3550）。ボードの item が持つ `effectivePriority`（作業を始める順と同じ値）が
+ * 自分の値か継いだ値ならそれ、無ければ自分の Priority。既定（source: default）の値は返さない
+ * （既定はまとまり・並べ替えの側で補う）。
+ * @param {object} it board item
+ * @returns {string|null}
+ */
+function itemPriority(it) {
+    const e = it && it.effectivePriority;
+    if (e && e.source !== 'default' && normalizePriority(e.priority)) return e.priority;
+    return (it && it.priority) || null;
+}
+
+/**
+ * 並べ替え用の数。実際に効く優先度、無ければ既定の P2（作業を始める順と同じ）。
+ * @param {object} it board item
+ * @returns {number}
+ */
+function itemRank(it) {
+    return priorityRank(normalizePriority(itemPriority(it)) || DEFAULT_PRIORITY);
+}
+
 /** EPIC（トラッカー）の item か。Kind=EPIC か 🧭 tracking。 */
 function isEpicItem(it) {
     return Boolean(it && (it.kind === 'EPIC' || it.tracker));
@@ -168,6 +190,7 @@ function isEpicItem(it) {
 /**
  * board item を EPIC ごとにまとめる。EPIC の無い単独の Issue は、実際に効く優先度
  * （自分の Priority、無ければ既定の P2。scheduler.effectivePriority と同じ）ごとのまとまりにする（#2411）。
+ * まとまりの優先度は EPIC の行の実際に効く優先度、無ければ子の実際に効く優先度のいちばん高いもの（#3550）。
  * 親の EPIC がボードに無い（担当ではない・終端）ときも、enrichment の parent からまとまりを作る。
  * @param {object[]} items board item（refreshBoard の形。parent / priority があれば使う）
  * @param {object} [ctx] { running: [{issue, phase, since}], history, concurrency, now,
@@ -201,7 +224,7 @@ function groupItemsByEpic(items, ctx = {}) {
             ensure(it.issue, it);
         } else {
             // 単独は親が無いので、実際に効く優先度は自分の Priority か既定（作業を始める順番と同じ）
-            const p = normalizePriority(it.priority) || DEFAULT_PRIORITY;
+            const p = normalizePriority(itemPriority(it)) || DEFAULT_PRIORITY;
             const g = ensure(soloGroupKey(p), null, `EPIC に属さない · ${p}`);
             g.soloPriority = p;
             g.children.push(it);
@@ -223,8 +246,10 @@ function groupItemsByEpic(items, ctx = {}) {
         const stage = solo ? null : epicStage(g.epic, { done, total });
         const pendingDecisions = solo ? 0 : decisionCount(decisions[epicNumber]);
         const remaining = Math.max(0, total - done);
-        const priority = solo ? g.soloPriority : (g.epic && g.epic.priority)
-            || g.children.map((c) => c.priority).filter(Boolean).sort((a, b) => priorityRank(a) - priorityRank(b))[0]
+        // 親から継いだ優先度（effectivePriority）も見る。親がボードに無い子だけのまとまりも、その位置に並ぶ（#3550）
+        const priority = solo ? g.soloPriority : (g.epic && itemPriority(g.epic))
+            || g.children.map(itemPriority).filter(Boolean)
+                .sort((a, b) => priorityRank(normalizePriority(a)) - priorityRank(normalizePriority(b)))[0]
             || null;
         out.push({
             key: String(g.key),
@@ -246,7 +271,7 @@ function groupItemsByEpic(items, ctx = {}) {
             }),
             items: g.children
                 .slice()
-                .sort((a, b) => priorityRank(a.priority) - priorityRank(b.priority) || a.issue - b.issue)
+                .sort((a, b) => itemRank(a) - itemRank(b) || a.issue - b.issue)
                 .map((c) => ({
                     issue: c.issue,
                     title: c.title,
@@ -283,7 +308,8 @@ function priorityList(items, opts = {}) {
     return (items || [])
         .filter((it) => it && !DONE_STATUSES.has(it.status) && it.status !== 'Icebox' && !isEpicItem(it) && !it.later)
         .slice()
-        .sort((a, b) => priorityRank(a.priority) - priorityRank(b.priority) || pos(a.issue) - pos(b.issue) || a.issue - b.issue)
+        .sort((a, b) => priorityRank(normalizePriority(itemPriority(a))) - priorityRank(normalizePriority(itemPriority(b)))
+            || pos(a.issue) - pos(b.issue) || a.issue - b.issue)
         .map((it) => ({
             issue: it.issue, title: it.title, url: it.url || null, priority: it.priority || null,
             status: it.status || null, epic: parentOf(it),
