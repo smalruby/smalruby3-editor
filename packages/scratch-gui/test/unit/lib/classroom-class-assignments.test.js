@@ -2,6 +2,7 @@ import {
     classAssignmentSections,
     evaluateSwitchKickPoll,
     forgetClassSeatIdIn,
+    isClassAssignmentDateUndecided,
     isClassAssignmentsAvailable,
     lessonDateLabel,
     parseClassSeatIds,
@@ -61,6 +62,33 @@ describe('todayAssignmentOf', () => {
         expect(todayAssignmentOf({ ...list, todayAssignmentId: 'gone' }, now).assignment.classroomId).toBe('a2');
     });
 
+    test('an assignment whose lesson date is undecided is not chosen (#3604)', () => {
+        // 未定の課題の sortDate は作った時刻（今日）で、名前の順でも先。先生の「いまの課題」と同じく外す。
+        const withUndecided = {
+            ...list,
+            assignments: [
+                ...list.assignments,
+                {
+                    classroomId: 'u1',
+                    name: 'あ 第1時',
+                    topic: 'ゲーム',
+                    sortDate: '2026-10-27T01:00:00.000Z',
+                    lessonDateUndecided: true,
+                    status: 'todo',
+                },
+            ],
+        };
+        expect(todayAssignmentOf(withUndecided, now).assignment.classroomId).toBe('a2');
+    });
+
+    test('null when every assignment is undecided and none is pinned', () => {
+        const undecided = {
+            assignments: [{ classroomId: 'u1', name: 'x', sortDate: '2026-10-27', lessonDateUndecided: true }],
+        };
+        expect(todayAssignmentOf(undecided, now)).toBeNull();
+        expect(todayAssignmentOf({ ...undecided, todayAssignmentId: 'u1' }, now).pinned).toBe(true);
+    });
+
     test('null without assignments', () => {
         expect(todayAssignmentOf({ assignments: [] }, now)).toBeNull();
         expect(todayAssignmentOf(null, now)).toBeNull();
@@ -80,6 +108,15 @@ describe('lessonDateLabel', () => {
         expect(lessonDateLabel('2026-10-27')).toBe('10/27');
         expect(lessonDateLabel('2026-11-03T00:30:00.000Z', 'Asia/Tokyo')).toBe('11/3');
         expect(lessonDateLabel(null)).toBeNull();
+    });
+});
+
+describe('isClassAssignmentDateUndecided', () => {
+    test('only when the server marks the lesson date undecided', () => {
+        expect(isClassAssignmentDateUndecided({ lessonDateUndecided: true })).toBe(true);
+        expect(isClassAssignmentDateUndecided({ lessonDateUndecided: false })).toBe(false);
+        expect(isClassAssignmentDateUndecided({})).toBe(false);
+        expect(isClassAssignmentDateUndecided(null)).toBe(false);
     });
 });
 

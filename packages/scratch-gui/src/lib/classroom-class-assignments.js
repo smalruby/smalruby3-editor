@@ -5,7 +5,7 @@
  * （`GET /classrooms/{id}/class-assignments`）が決めた順（トピックはクラスの順・トピックの中は授業日の古い順）。
  * 画面の決まりは docs/classroom/ui-ux.md の「クラスの課題を選ぶ」。
  */
-import { currentAssignmentFor, lessonDateKey } from './classroom-class-list-summary.js';
+import { currentAssignmentFor, isLessonDateUndecided, lessonDateKey } from './classroom-class-list-summary.js';
 
 /** 一覧の状態（自分の席番号での状態）。 */
 const CLASS_ASSIGNMENT_STATUSES = ['todo', 'inProgress', 'submitted', 'returned'];
@@ -37,8 +37,15 @@ const classAssignmentSections = (data) => {
 };
 
 /**
+ * 一覧の課題の授業日が未定か（標準課題から作った課題など。`sortDate` には作った時刻が入っている）。
+ * @param {?object} item - 一覧の課題
+ * @returns {boolean} 未定なら true
+ */
+const isClassAssignmentDateUndecided = (item) => isLessonDateUndecided(item);
+
+/**
  * 「今日の課題」。先生が 📌 で決めた課題（一覧にあるとき）。決めていなければ、先生の［ストリーム］の
- * 「いまの課題」と同じ決め方（授業日が今日・いちばん近い）で決めた課題。
+ * 「いまの課題」と同じ決め方（授業日が今日・いちばん近い。授業日が未定の課題は選ばない）で決めた課題。
  * @param {?object} data - class-assignments の応答
  * @param {number} now - いまの時刻（ms epoch）
  * @returns {?{assignment: object, pinned: boolean}} 今日の課題。課題が無ければ null
@@ -52,7 +59,13 @@ const todayAssignmentOf = (data, now) => {
     }
     const current = currentAssignmentFor(
         // 一覧の `status` は自分の状態（アーカイブの印ではない）。一覧の課題はどれも active。
-        assignments.map((a) => ({ classroomId: a.classroomId, sortDate: a.sortDate, assignmentName: a.name || '' })),
+        // 授業日が未定の課題（`lessonDateUndecided`）は、先生の「いまの課題」と同じく選ばない（#3604）。
+        assignments.map((a) => ({
+            classroomId: a.classroomId,
+            sortDate: a.sortDate,
+            lessonDateUndecided: isClassAssignmentDateUndecided(a),
+            assignmentName: a.name || '',
+        })),
         now,
     );
     if (!current) return null;
@@ -72,7 +85,8 @@ const isClassAssignmentsAvailable = (data) =>
  * 授業日の「月/日」（利用者の時間帯）。
  * @param {?string} sortDate - 課題の並び順キー（授業日）
  * @param {string} [timeZone] - 時間帯（テスト用。既定は利用者の時間帯）
- * @returns {?string} 「10/27」。日付でなければ null
+ * @returns {?string} 「10/27」。日付でなければ null（授業日が未定の課題は呼ぶ側が
+ *   `isClassAssignmentDateUndecided` で分けて、この関数を呼ばない）
  */
 const lessonDateLabel = (sortDate, timeZone) => {
     const key = lessonDateKey({ sortDate }, timeZone);
@@ -179,6 +193,7 @@ export {
     classAssignmentSections,
     evaluateSwitchKickPoll,
     forgetClassSeatIdIn,
+    isClassAssignmentDateUndecided,
     isClassAssignmentsAvailable,
     lessonDateLabel,
     parseClassSeatIds,

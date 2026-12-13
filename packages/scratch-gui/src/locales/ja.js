@@ -3032,6 +3032,7 @@ export default {
     'gui.classroom.classAssignments.legendPin': '📌 = 先生が決めた今日の課題',
     'gui.classroom.classAssignments.back': 'もどる',
     'gui.classroom.classAssignments.lessonDate': '授業日 {date}',
+    'gui.classroom.classAssignments.lessonDateUndecided': '授業日 未定',
     'gui.classroom.classAssignments.noSeat': 'この課題には出席番号{seat}の席がありません。先生に知らせてください。',
     'gui.classroom.classAssignments.kickRejected': '出席番号{seat}の依頼は受理されませんでした。',
     'gui.classroom.classAssignments.todayNotice': '今日の課題は「{name}」です。',

@@ -62,6 +62,24 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         expect(screen.getByTestId('class-assignment-row-a2')).toHaveTextContent('10/27');
     });
 
+    test('an undecided lesson date reads "undecided", not the day it was made (#3604)', () => {
+        const undecided = {
+            classroomId: 'u1',
+            name: '第1時',
+            topic: 'ゲーム',
+            sortDate: '2026-10-27T01:00:00.000Z',
+            lessonDateUndecided: true,
+            status: 'todo',
+        };
+        renderScreen({
+            classAssignments: { ...data, todayAssignmentId: null, assignments: [...data.assignments, undecided] },
+        });
+        const row = screen.getByTestId('class-assignment-row-u1');
+        expect(row).toHaveTextContent('Lesson date undecided');
+        expect(row).not.toHaveTextContent('10/27');
+        expect(screen.getByTestId('class-assignments-today')).toHaveTextContent('めいろ');
+    });
+
     test('the confirmation offers submit-then-move as the main button', () => {
         const onSubmitThenSwitch = jest.fn();
         const onSwitchWithoutSubmit = jest.fn();
