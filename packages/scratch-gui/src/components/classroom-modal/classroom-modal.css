@@ -6298,35 +6298,36 @@ $seat-tile-min: 36px;
     border-radius: 0.2rem;
 }
 
-/* 課題ごとの色（［授業］の並びの順に 6 色をくり返す）。文字は濃い色で、色だけに頼らない（R5）。 */
+/* 課題ごとの色（［授業］の並びの順に 6 色をくり返す）。文字は濃い色で、色だけに頼らない（R5）。
+   座席の状態の色と重ならない組（#3581・トークンの $color-presence-*）。 */
 .presence-color-0 {
-    background: #dce8fb;
-    color: #1f3f7a;
+    background: $color-presence-1;
+    color: $color-presence-1-text;
 }
 
 .presence-color-1 {
-    background: #e2f4ea;
-    color: #17663f;
+    background: $color-presence-2;
+    color: $color-presence-2-text;
 }
 
 .presence-color-2 {
-    background: #fdebd3;
-    color: #8a4b00;
+    background: $color-presence-3;
+    color: $color-presence-3-text;
 }
 
 .presence-color-3 {
-    background: #efe6fb;
-    color: #4b2a8a;
+    background: $color-presence-4;
+    color: $color-presence-4-text;
 }
 
 .presence-color-4 {
-    background: #fbe3ec;
-    color: #8a1f4b;
+    background: $color-presence-5;
+    color: $color-presence-5-text;
 }
 
 .presence-color-5 {
-    background: #e0f4f6;
-    color: #0f5e66;
+    background: $color-presence-6;
+    color: $color-presence-6-text;
 }
 
 /* ［＋ 作成 ▾］のメニューの各項目のアイコン（#1960）。 */

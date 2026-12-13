@@ -250,4 +250,81 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
         });
         expect(mockProps.classAssignmentsNotice).toMatch(/03/);
     });
+
+    describe('the answer seen while the modal was closed (#3580)', () => {
+        const saveAnswered = (answer) =>
+            savePendingKickRequest({
+                requestId: 'r1',
+                toClassroomId: 'a2',
+                toName: 'めいろ',
+                seatNumber: 3,
+                answer,
+            });
+        const settle = async () => {
+            await act(async () => {
+                await Promise.resolve();
+                await Promise.resolve();
+                await Promise.resolve();
+            });
+        };
+
+        test('approved: moves to the assignment right away', async () => {
+            mockApi.switchClassroom.mockResolvedValue(moved);
+            saveAnswered('approved');
+            renderModal();
+            await settle();
+            expect(mockApi.switchClassroom).toHaveBeenCalledWith('tok1', 'a1', 'a2');
+            expect(mockApi.getSwitchKickRequest).not.toHaveBeenCalled();
+            expect(loadPendingKickRequest()).toBeNull();
+            expect(mockProps.phase).toBe('student-joined');
+            expect(mockHandleJoined).toHaveBeenCalledWith('tok2', 'a2', false, { overwriteConfirmed: false });
+        });
+
+        test('approved: waits for the status check of the welcome back screen before moving', async () => {
+            let answerVerify;
+            mockApi.verifySession.mockImplementation(
+                () =>
+                    new Promise((resolve) => {
+                        answerVerify = resolve;
+                    }),
+            );
+            mockApi.switchClassroom.mockResolvedValue(moved);
+            saveAnswered('approved');
+            renderModal();
+            await settle();
+            expect(mockApi.verifySession).toHaveBeenCalledWith('tok1');
+            expect(mockApi.switchClassroom).not.toHaveBeenCalled();
+            await act(async () => {
+                answerVerify({ valid: true, todayAssignmentId: null });
+            });
+            await settle();
+            expect(mockApi.switchClassroom).toHaveBeenCalledWith('tok1', 'a1', 'a2');
+            expect(mockProps.phase).toBe('student-joined');
+        });
+
+        test('approved with changed work: asks the same as before moving, without closing the work', async () => {
+            saveAnswered('approved');
+            renderModal({ projectChanged: true });
+            await settle();
+            expect(mockApi.switchClassroom).not.toHaveBeenCalled();
+            expect(mockProps.phase).toBe('student-class-assignments');
+            expect(mockProps.switchConfirm).toEqual({
+                to: { classroomId: 'a2', name: 'めいろ' },
+                fromName: 'はじめに',
+            });
+            expect(loadPendingKickRequest()).toBeNull();
+        });
+
+        test('rejected: opens the list with the 1-line notice and stays', async () => {
+            saveAnswered('rejected');
+            renderModal();
+            await settle();
+            expect(mockApi.switchClassroom).not.toHaveBeenCalled();
+            expect(mockProps.phase).toBe('student-class-assignments');
+            expect(mockProps.classAssignmentsNotice).toMatch(/03/);
+            expect(mockProps.classAssignments).toEqual(list);
+            expect(mockProps.switchKickPending).toBeNull();
+            expect(loadPendingKickRequest()).toBeNull();
+        });
+    });
 });

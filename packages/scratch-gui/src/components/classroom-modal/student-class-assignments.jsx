@@ -6,6 +6,7 @@ import {
     lessonDateLabel,
     todayAssignmentOf,
 } from '../../lib/classroom-class-assignments.js';
+import { formatStudentClassName } from '../../lib/classroom-class-label.js';
 import KickRequestConfirmDialog from './kick-request-confirm-dialog.jsx';
 import styles from './student-class-assignments.css';
 import partStyles from './student-screen-parts.css';
@@ -65,6 +66,7 @@ StatusBadge.propTypes = { status: PropTypes.string };
  * 画面の決まりは docs/classroom/ui-ux.md の「クラスの課題を選ぶ」。
  * @param {object} props - component props
  * @param {?object} props.classAssignments - GET /classrooms/{id}/class-assignments の応答
+ * @param {?number} props.classYear - クラスの年度（参加したときの値。無ければクラス名だけ）
  * @param {?string} props.currentClassroomId - いま開いている課題
  * @param {?string} props.error - エラーの文
  * @param {boolean} props.isLoading - 問い合わせ中
@@ -86,6 +88,7 @@ StatusBadge.propTypes = { status: PropTypes.string };
  */
 const StudentClassAssignments = ({
     classAssignments,
+    classYear = null,
     currentClassroomId,
     error = null,
     isLoading = false,
@@ -104,6 +107,7 @@ const StudentClassAssignments = ({
     onSubmitThenSwitch,
     onSwitchWithoutSubmit,
 }) => {
+    const intl = useIntl();
     const sections = classAssignmentSections(classAssignments);
     const today = todayAssignmentOf(classAssignments, now);
     const seatLabel = String(seatNumber || '').padStart(2, '0');
@@ -185,7 +189,9 @@ const StudentClassAssignments = ({
     return (
         <div className={styles.screen} data-testid="student-class-assignments">
             <div className={partStyles.welcomeInfo}>
-                <span className={partStyles.welcomeInfoText}>{classAssignments?.className || ''}</span>
+                <span className={partStyles.welcomeInfoText}>
+                    {formatStudentClassName(classAssignments?.className || '', classYear, intl)}
+                </span>
                 <span className={partStyles.welcomeInfoSeparator}>・</span>
                 <span className={partStyles.welcomeInfoFixed}>
                     <FormattedMessage
@@ -384,6 +390,8 @@ StudentClassAssignments.propTypes = {
         topics: PropTypes.arrayOf(PropTypes.string),
         assignments: PropTypes.arrayOf(PropTypes.object),
     }),
+    // クラスの年度（ほかの生徒の画面と同じく、クラス名の後ろに「2026年度」と付ける）
+    classYear: PropTypes.number,
     currentClassroomId: PropTypes.string,
     error: PropTypes.string,
     isLoading: PropTypes.bool,

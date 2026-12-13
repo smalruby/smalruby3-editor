@@ -6,7 +6,6 @@ import ClassroomModalComponent from '../components/classroom-modal/classroom-mod
 import analytics from '../lib/analytics';
 import classroomAPI from '../lib/classroom-api.js';
 import {
-    evaluateSwitchKickPoll,
     isClassAssignmentsAvailable,
     switchConfirmNeeded,
     todayAssignmentOf,
@@ -19,12 +18,7 @@ import {
 } from '../lib/classroom-kick-request-storage.js';
 import { clearLastSeat, loadLastSeat, saveLastSeat } from '../lib/classroom-last-seats-storage.js';
 import { submissionFromVerify } from '../lib/classroom-menu-submit.js';
-import {
-    KICK_REQUEST_POLL_INTERVAL_MS,
-    evaluateKickRequestPoll,
-    lastSeatKeyFor,
-    withSeatFreed,
-} from '../lib/classroom-seat-selection.js';
+import { evaluateKickRequestPoll, lastSeatKeyFor, withSeatFreed } from '../lib/classroom-seat-selection.js';
 import {
     CLASSROOM_STUDENT_EVENTS as GA,
     joinCodeResult,
@@ -64,6 +58,7 @@ import translateError, {
 import useKickRequestPolling from './use-kick-request-polling.js';
 import useStudentAssignment from './use-student-assignment.js';
 import useStudentSubmit from './use-student-submit.js';
+import useSwitchKickRequestPolling from './use-switch-kick-request-polling.js';
 
 const ClassroomModal = ({ targetCodeToBlocks }) => {
     const dispatch = useDispatch();
@@ -676,55 +671,52 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         setSwitchKickPending(null);
     }, [classroomState.sessionToken]);
 
+    // The teacher's answer to the request to move (EPIC #2704, #3580). Approved: move, but ask
+    // first when the work has unsaved changes (the same confirmation as before moving, so the open
+    // work is never closed without asking; asked again even if it was asked before the request,
+    // since the student may have gone on working while waiting). Rejected: stay, and show the 1-line notice on the
+    // list (the notice lives there).
+    const applySwitchKickAnswerRef = useRef(null);
+    applySwitchKickAnswerRef.current = (pending, outcome) => {
+        clearPendingKickRequest();
+        setSwitchKickPending(null);
+        if (outcome === 'approved') {
+            handleSelectClassAssignment({ classroomId: pending.toClassroomId, name: pending.toName || '' });
+            if (switchConfirmNeeded({ projectChanged })) loadClassAssignments();
+            return;
+        }
+        setClassAssignmentsNotice(
+            intl.formatMessage(
+                {
+                    defaultMessage: 'Your request for seat {seat} was not accepted.',
+                    description: 'Notice when the kick request for the assignment to move to was rejected or expired',
+                    id: 'gui.classroom.classAssignments.kickRejected',
+                },
+                { seat: String(pending.seatNumber).padStart(2, '0') },
+            ),
+        );
+        if (['student-status', 'student-joined'].includes(phase)) {
+            setSwitchConfirm(null);
+            setClassAssignmentsBackPhase(phase);
+            setPhase('student-class-assignments');
+            loadClassAssignments();
+        }
+    };
+
     // Watch the request every 5 seconds while it is alive and the tab is visible. The student
     // stays joined to the current assignment meanwhile (no "only before joining" condition).
-    const switchToRef = useRef(switchTo);
-    switchToRef.current = switchTo;
-    useEffect(() => {
-        const pending = switchKickPending;
-        const { sessionToken, classroomId } = classroomState;
-        if (!pending || !sessionToken || !classroomId) return undefined; // eslint-disable-line no-undefined
-        let stopped = false;
-        const poll = async () => {
-            if (stopped || (typeof document !== 'undefined' && document.hidden)) return;
-            let result;
-            try {
-                result = await classroomAPI.getSwitchKickRequest(
-                    sessionToken,
-                    classroomId,
-                    pending.requestId,
-                    pending.toClassroomId,
-                );
-            } catch {
-                return;
-            }
-            if (stopped) return;
-            const outcome = evaluateSwitchKickPoll(result);
-            if (outcome === 'waiting' || !outcome) return;
-            clearPendingKickRequest();
-            setSwitchKickPending(null);
-            if (outcome === 'approved') {
-                switchToRef.current({ classroomId: pending.toClassroomId, name: pending.toName });
-            } else {
-                setClassAssignmentsNotice(
-                    intl.formatMessage(
-                        {
-                            defaultMessage: 'Your request for seat {seat} was not accepted.',
-                            description:
-                                'Notice when the kick request for the assignment to move to was rejected or expired',
-                            id: 'gui.classroom.classAssignments.kickRejected',
-                        },
-                        { seat: String(pending.seatNumber).padStart(2, '0') },
-                    ),
-                );
-            }
-        };
-        const timer = setInterval(poll, KICK_REQUEST_POLL_INTERVAL_MS);
-        return () => {
-            stopped = true;
-            clearInterval(timer);
-        };
-    }, [switchKickPending, classroomState.sessionToken, classroomState.classroomId, intl]);
+    const handleSwitchKickResult = useCallback(
+        (outcome) => {
+            if (switchKickPending) applySwitchKickAnswerRef.current(switchKickPending, outcome);
+        },
+        [switchKickPending],
+    );
+    useSwitchKickRequestPolling({
+        pending: switchKickPending,
+        sessionToken: classroomState.sessionToken,
+        classroomId: classroomState.classroomId,
+        onResult: handleSwitchKickResult,
+    });
 
     // --- Confirm join ---
 
@@ -977,6 +969,15 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             refreshStudentStatus();
         }
     }, [phase]); // Only on phase change
+
+    // The answer seen by the watcher while the modal was closed (#3580): act on it once the modal
+    // opens, after the status check of the welcome back screen. That check reads the submissions to
+    // continue from with the current session; moving in the middle of it could let the old
+    // assignment's answer land on the start screen of the assignment moved to.
+    useEffect(() => {
+        if (!switchKickPending || !switchKickPending.answer || !classroomState.sessionToken || statusChecking) return;
+        applySwitchKickAnswerRef.current(switchKickPending, switchKickPending.answer);
+    }, [switchKickPending, classroomState.sessionToken, statusChecking]);
 
     // 「課題を提出する」 on the lesson screens (#1599): go straight to the submit
     // confirmation once the status view (the joined student's start) is up.

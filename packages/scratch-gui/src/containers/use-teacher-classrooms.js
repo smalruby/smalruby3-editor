@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import classroomAPI from '../lib/classroom-api.js';
 import { summarizeAssignmentRow } from '../lib/classroom-assignment-utils.js';
+import { seatMemberId } from '../lib/classroom-lesson-progress.js';
 import { lessonClearedCount } from '../lib/classroom-lesson-summary.js';
 import { findCourse } from '../lib/lessons/courses.js';
 import translateError from './classroom-error-utils.js';
@@ -375,8 +376,10 @@ const useTeacherClassrooms = ({
                 });
                 freshlyCreatedIdsRef.current.delete(classroomId);
                 if (Number.isInteger(options.seatNumber)) {
-                    const member = loadedMembersRef.current.find((m) => m.seatNumber === options.seatNumber);
-                    setSelectedMember(member ? member.memberId : null);
+                    // メンバーの一覧には seatNumber が無く、席は memberId（seat-NN）で分かる (#3581)。
+                    const memberId = seatMemberId(options.seatNumber);
+                    const member = loadedMembersRef.current.find((m) => m.memberId === memberId);
+                    setSelectedMember(member ? memberId : null);
                 }
                 setDetailEntry((prev) => ({ tab, project: Boolean(options.project), seq: prev.seq + 1 }));
                 setDetailTab(tab);
