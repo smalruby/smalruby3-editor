@@ -124,6 +124,8 @@ const measure = (frameId, legendId) =>
             const frame = document.querySelector(frameSel);
             const legend = document.querySelector(legendSel);
             const tab = document.querySelector('[data-testid="classroom-board-tab-classwork"]');
+            // ［＋ 作成 ▾］(the primary button) is shown only on［授業］.
+            const primary = document.querySelector('[data-testid="classroom-board-create-menu"]');
             const box = (el) => (el ? el.getBoundingClientRect() : null);
             return {
                 pageOk: se.scrollHeight <= se.clientHeight,
@@ -135,6 +137,7 @@ const measure = (frameId, legendId) =>
                 legendTop: legend ? Math.round(box(legend).top) : null,
                 legendBottom: legend ? Math.round(box(legend).bottom) : null,
                 tabBottom: tab ? Math.round(box(tab).bottom) : null,
+                primaryBottom: primary ? Math.round(box(primary).bottom) : null,
             };
         },
         [tid(frameId), tid(legendId)],
@@ -162,8 +165,12 @@ try {
     const cw = await measure('classroom-board-list', 'classroom-board-legend');
     record(
         '［授業］ 7 assignments: legend stays visible below the list frame',
-        rows === classrooms.length && inView(cw) && cw.legendInFrame === false,
-        `rows=${rows} tab bottom=${cw.tabBottom} legend=${cw.legendTop}-${cw.legendBottom}/${VIEWPORT.height} in frame=${cw.legendInFrame} list=${cw.frame} (scrolls=${cw.frameScrolls}) board=${cw.body} page=${cw.pageOk ? 'no scroll' : 'SCROLLS'}`,
+        rows === classrooms.length &&
+            inView(cw) &&
+            cw.legendInFrame === false &&
+            cw.primaryBottom !== null &&
+            cw.primaryBottom <= VIEWPORT.height,
+        `rows=${rows} tab bottom=${cw.tabBottom} +作成 bottom=${cw.primaryBottom} legend=${cw.legendTop}-${cw.legendBottom}/${VIEWPORT.height} in frame=${cw.legendInFrame} list=${cw.frame} (scrolls=${cw.frameScrolls}) board=${cw.body} page=${cw.pageOk ? 'no scroll' : 'SCROLLS'}`,
     );
     await shot('classwork', '0373-board-classwork-legend.png');
 

@@ -1412,7 +1412,7 @@ GTM のタグが、dataLayer の `event`（= `classroom_student`）を GA4 の�
 
 **1300×600 での測り方:** `tools/playwright-verify/verify-classroom-board-legend-now.mjs` が、課題 7 つ（トピックなし 3・トピック 2 つに 4・📌 あり）と
 32 席（28 席が 4 つの課題を開いている）のクラスを開いて測る（API はスタブ）。どちらもページとクラスの画面（`classroom-board`・518/518）はスクロールせず、
-タブの行の下端は 107。
+タブの行の下端は 107、主ボタン［＋ 作成 ▾］（`classroom-board-create-menu`・［授業］だけ）の下端は 155。
 
 - ［授業］: 一覧の枠（`classroom-board-list`）だけがスクロールする（506/371）。凡例（`classroom-board-legend`）は枠の外で、546〜564。
 - ［いまの様子］: 32 席の格子（`classroom-board-now-grid`）は枠に収まり（252/252）、凡例（`classroom-board-now-legend`）は 547〜564。
