@@ -15,9 +15,9 @@ describe('ArtecRobo help link', () => {
         expect(card.helpLink).toBe(GUIDE_URL);
     });
 
-    test('should not point the old card to the wiki', () => {
+    test('should open the same guide from the old card', () => {
         const content = withLegacyCards(extensionLibraryContent, new Date(2026, 10, 19, 12, 0, 0));
         const legacy = content.find((item) => item.extensionId === SMALRUBOT_S1_LEGACY_CARD_ID);
-        expect(legacy.helpLink || GUIDE_URL).toBe(GUIDE_URL);
+        expect(legacy.helpLink).toBe(GUIDE_URL);
     });
 });
