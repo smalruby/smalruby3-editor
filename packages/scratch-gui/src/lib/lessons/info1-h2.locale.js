@@ -90,7 +90,7 @@ export const ja = {
     [`${PREV}step1`]:
         'Kion[i - 1] は、i 番目の 1 つ前の要素（前の日の気温）。i を 2 から始めるので、Kion[2] と Kion[1] からくらべるよ。',
     [`${PREV}step2`]:
-        'kaisu = 0 をくり返しの前に置き、(04) の行を もし Kion[i] > Kion[i - 1] ならば: にして、その中で kaisu を 1 ふやそう。最後に kaisu を表示する。',
+        '(04) の行を もし Kion[i] > Kion[i - 1] ならば: にして、その中で kaisu を 1 ふやそう。くり返しの前に kaisu = 0 を置き、最後に kaisu を表示する。',
     [`${PREV}step3`]: '▶ を押して動かそう。上がった日の数 3 が表示されたらできた。',
     [`${PREV}debug1`]: '同じ気温の日（19 度が 2 日）は「上がった」に入れない。記号が > になっているか見よう。',
     [`${PREV}debug2`]: '表示する(kaisu) が、くり返しの外（字下げしない行）にあるか見よう。',
@@ -184,7 +184,7 @@ export const jaHira = {
     [`${PREV}step1`]:
         'Kion[i - 1] は、i ばんめの 1 つ まえの ようそ（まえの ひの きおん）。i を 2 から はじめるので、Kion[2] と Kion[1] から くらべるよ。',
     [`${PREV}step2`]:
-        'kaisu = 0 を くりかえしの まえに おき、(04) の ぎょうを もし Kion[i] > Kion[i - 1] ならば: に して、その なかで kaisu を 1 ふやそう。さいごに kaisu を ひょうじする。',
+        '(04) の ぎょうを もし Kion[i] > Kion[i - 1] ならば: に して、その なかで kaisu を 1 ふやそう。くりかえしの まえに kaisu = 0 を おき、さいごに kaisu を ひょうじする。',
     [`${PREV}step3`]: '▶ を おして うごかそう。あがった ひの かず 3 が ひょうじされたら できた。',
     [`${PREV}debug1`]:
         'おなじ きおんの ひ（19 どが 2 にち）は「あがった」に いれない。きごうが > に なっているか みよう。',
@@ -277,7 +277,7 @@ export const en = {
     [`${PREV}step1`]:
         'Kion[i - 1] is the item before the i-th one (the temperature of the day before). i starts at 2, so it first compares Kion[2] with Kion[1].',
     [`${PREV}step2`]:
-        'Put kaisu = 0 before the loop, change line (04) to もし Kion[i] > Kion[i - 1] ならば:, and add 1 to kaisu inside it. Show kaisu at the end.',
+        'Change line (04) to もし Kion[i] > Kion[i - 1] ならば:, and add 1 to kaisu inside it. Then put kaisu = 0 before the loop, and show kaisu at the end.',
     [`${PREV}step3`]: 'Press ▶ to run it. When it shows the number of warmer days, 3, you have done it.',
     [`${PREV}debug1`]:
         'A day with the same temperature (19 degrees on 2 days) is not warmer. Check that the sign is >.',
