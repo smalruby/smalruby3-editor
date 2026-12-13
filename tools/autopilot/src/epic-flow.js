@@ -16,7 +16,8 @@
  */
 
 const {
-    applyResult, hitlDesireFromResult, isTrackerItem, isCheckpointResult, isGateReleased, nextReviewFindingsRound,
+    applyResult, keepSprintBacklogIntents, hitlDesireFromResult, isTrackerItem, isCheckpointResult, isGateReleased,
+    nextReviewFindingsRound,
     isAutopilotMarkerComment,
 } = require('./phases');
 
@@ -151,7 +152,11 @@ function mustFixPlan({ mustCount, round = 1, maxFixes = MAX_MUST_FIX_ROUNDS }) {
  *   escalation: object|null, warnings: string[], plan: string|null}}
  */
 function resolveRunOutcome(result, ctx = {}) {
-    const base = { intents: applyResult(result), hitl: hitlDesireFromResult(result), escalation: null, warnings: [], plan: null };
+    // 実作業の Blocked から戻った triage が Sprint Backlog を Backlog へ下げない（#3596・EPIC の流れに限らない）
+    const intents = keepSprintBacklogIntents(applyResult(result), {
+        phase: result && result.phase, priorStatus: ctx.priorStatus, priorAiStatus: ctx.priorAiStatus,
+    });
+    const base = { intents, hitl: hitlDesireFromResult(result), escalation: null, warnings: [], plan: null };
     if (!result || !ctx.epicFlow) return base;
     const set = (pairs) => pairs.map(([field, value]) => ({ field, value }));
     if (result.phase === 'review' && result.signal === 'done' && Number.isInteger(result.mustCount)) {
