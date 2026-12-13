@@ -221,7 +221,12 @@ export const ClassSettingsForm = ({ group, isLoading, onCancel, onUpdateGroup, s
     const handleNameChange = useCallback((e) => setName(e.target.value), []);
     const handleYearChange = useCallback((e) => setYear(e.target.value), []);
     const handleSectionChange = useCallback((e) => setSection(e.target.value), []);
-    const handleCountChange = useCallback((e) => setStudentCount(e.target.value), []);
+    // The decrease warning is worded from the count it was asked for; editing the count
+    // closes it, and [Save] asks again with the new numbers if it is still a decrease (#3585).
+    const handleCountChange = useCallback((e) => {
+        setStudentCount(e.target.value);
+        setConfirmingDecrease(false);
+    }, []);
     const handleNewCoTeacherChange = useCallback((e) => setNewCoTeacher(e.target.value), []);
     const handleAddCoTeacher = useCallback(() => {
         const email = newCoTeacher.trim().toLowerCase();
