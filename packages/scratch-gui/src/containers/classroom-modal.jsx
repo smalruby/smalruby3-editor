@@ -1071,6 +1071,40 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         });
     }, [classroomState, clearError, showError, intl, switchSeatTitle, dispatch, showSeatSelection]);
 
+    // A `?classcode=` URL opened by a student whose session moved to another assignment (#3603).
+    const joinOrReturnFromMovedSession = async (action) => {
+        const { code, leaveSessionToken, leaveClassroomId } = action;
+        clearError();
+        setIsLoading(true);
+        let data = null;
+        let lookupError = null;
+        try {
+            data = await classroomAPI.lookupClassroom(code);
+        } catch (err) {
+            // Not found or failed: go on as a switch to another class did (leave, then the error).
+            lookupError = err;
+        } finally {
+            setIsLoading(false);
+        }
+        if (leaveSessionToken !== sessionTokenRef.current) return;
+        if (data && data.classroomId === leaveClassroomId) {
+            // Keep the code so the next open of the same URL needs no lookup.
+            dispatch(setClassroomSession({ ...classroomState, joinCode: code }));
+            urlRejoinCodeRef.current = code;
+            setPhase('student-status');
+            return;
+        }
+        classroomAPI.leaveClassroom(leaveSessionToken, leaveClassroomId).catch(() => {
+            // Ignore — the new join takes precedence either way.
+        });
+        dispatch(clearClassroomSession());
+        if (lookupError) {
+            showError(translateError(intl, lookupError, 'join'), joinErrorTitle());
+        } else {
+            showSeatSelection(code, data);
+        }
+    };
+
     // --- Auto-join: classcode URL parameter / teacher's selected assignment ---
     useEffect(() => {
         const classcodeParams = getUrlParams();
@@ -1107,6 +1141,13 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         if (action.type === 'same_class') {
             urlRejoinCodeRef.current = code;
             setPhase('student-status');
+            return;
+        }
+        if (action.type === 'maybe_same_class') {
+            // The session moved to another assignment and holds no join code (#3603): look the
+            // URL's code up first. Only another assignment leaves the seat; the one the student
+            // is in now goes back to the welcome back screen, as a URL of the joined code does.
+            joinOrReturnFromMovedSession(action);
             return;
         }
         if (action.type === 'switch_class') {
