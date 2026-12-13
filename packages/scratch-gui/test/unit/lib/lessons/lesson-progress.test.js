@@ -820,6 +820,8 @@ describe('required and advanced challenges (#2793)', () => {
         'catch-game-wo-tsukurou-ruby',
         // きょうからプログラマーのレッスン 1 の「まちがいをなおそう」（#3704）
         'kyou-kara-programmer',
+        // 小学校の B5「AI に相談してつくろう」（#3703）
+        'ai-ni-soudan-shite-tsukurou',
     ];
 
     test('only the new courses have advanced challenges (the others stay all required)', () => {

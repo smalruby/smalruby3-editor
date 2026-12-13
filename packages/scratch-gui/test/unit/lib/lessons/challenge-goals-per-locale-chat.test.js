@@ -15,7 +15,7 @@ import { LOCALES, WAIT_FOR_GOAL_MS, prepareRun, quitVm, until } from '../../../h
 
 // The operations that the other challenge-goals-per-locale-*.test.js files run. This file runs the rest,
 // so a new kind of operation is still run somewhere until it gets its own file.
-const RUN_BY_OTHER_FILES = ['blocks-', 'catch-', 'mbit-', 'polygon-', 'region-', 'rhythm-'];
+const RUN_BY_OTHER_FILES = ['ai-', 'blocks-', 'catch-', 'mbit-', 'polygon-', 'region-', 'rhythm-'];
 
 describe('the code of every locale satisfies the goal when run in a new project of that locale', () => {
     let vm;

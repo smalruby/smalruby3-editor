@@ -6017,6 +6017,160 @@ const catchLesson1 = defineLesson({
     ],
 });
 
+// コース「AI に相談してつくろう」（小学 6 年・生成AI・プログラミング的思考の見直し・#3703）。作りたいことを自分のことばで
+// 書いて「生成AI に相談」（docs/genai-consult/）で Gemini に相談し、返ってきたブロックを読んで予想してから入れ、動かして
+// 確かめ、ちがえば直す（「予想 → 実行 → 照らし合わせ → 直す」の柱）。判定は動いたプログラムだけを見るので、AI に
+// 相談できない（顔が出ない）ときも、ヒントのブロックを見て自分で組めば進める。どのチャレンジも新しい作品のネコで始める
+const AI_WORDS = Object.freeze({
+    ja: Object.freeze({ hello: 'こんにちは！', ask: 'すきな食べ物は？', like: (a) => `${a} + "が好きなんだね"` }),
+    'ja-Hira': Object.freeze({
+        hello: 'こんにちは！',
+        ask: 'すきな たべものは？',
+        like: (a) => `${a} + "が すきなんだね"`,
+    }),
+    en: Object.freeze({ hello: 'Hello!', ask: 'What food do you like?', like: (a) => `"You like " + ${a}` }),
+});
+const aiLocalized = (make) =>
+    Object.fromEntries(Object.entries(AI_WORDS).map(([locale, words]) => [locale, make(words)]));
+const AI_FLAG = { hat: 'event_whenflagclicked' };
+const AI_CLICK = { hat: 'event_whenthisspriteclicked' };
+// 1 の答え（3 の始めの「AI の答え」でもある）: 10 歩ずつ 10 回歩く。右の端までは届かない
+const AI_WALK_CODE = 'when_flag_clicked do\n  10.times do\n    move(10)\n  end\nend\n';
+// 2: 押したら「こんにちは！」と 2 秒言って、15 度ずつ 24 回（1 回転）まわる
+const AI_GREET_CODE = aiLocalized(
+    (w) => `when_clicked do\n  say("${w.hello}", 2)\n  24.times do\n    turn_right(15)\n  end\nend\n`,
+);
+// 3: 左に寄せてから、右の端に触れるまで歩く。-150 は、ネコが左の端に触れない位置
+const AI_FIX_CODE =
+    'when_flag_clicked do\n  go_to([-150, 0])\n  until touching?("_edge_")\n    move(10)\n  end\nend\n';
+// 4: 押したら食べ物を聞いて、答えにことばをつなげて言う
+const AI_ASK_CODE = aiLocalized((w) => `when_clicked do\n  ask("${w.ask}")\n  say(${w.like('answer')}, 2)\nend\n`);
+// 5: ずっと、マウスのポインターに触れていたら色を変える
+const AI_TOUCH_CODE =
+    'when_flag_clicked do\n  loop do\n    if touching?("_mouse_")\n      change_effect_by("color", 25)\n    end\n  end\nend\n';
+
+const aiLesson1 = defineLesson({
+    id: 'ai-l1',
+    challenges: [
+        // 1 AI に相談して歩かせよう: 相談のしかた（書く → コピーして送る → 貼る → 予想を書いて入れる → 確かめる）を覚える
+        {
+            id: 'ai-l1-walk',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ai-l1-walk', 'task'),
+            steps: withTitles('ai-l1-walk', [
+                { target: HINT_TARGETS.GENAI, spotlight: true },
+                { target: HINT_TARGETS.GENAI },
+                { target: HINT_TARGETS.GENAI, blocks: AI_WALK_CODE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ai-l1-walk', 2),
+            goal: [
+                { type: 'uses', trigger: AI_FLAG, together: true, blocks: ['control_repeat', 'motion_movesteps'] },
+            ],
+            quiz: challengeQuiz('ai-l1-walk', 1),
+            code: AI_WALK_CODE,
+        },
+        // 2 予想してから確かめよう: 入れる前に、何度まわるかを数で予想する（15 × 24 = 360 度）
+        {
+            id: 'ai-l1-greet',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ai-l1-greet', 'task'),
+            steps: withTitles('ai-l1-greet', [
+                { target: HINT_TARGETS.GENAI, spotlight: true },
+                { target: HINT_TARGETS.GENAI, blocks: AI_GREET_CODE },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('ai-l1-greet', 2),
+            goal: [
+                { type: 'uses', trigger: AI_CLICK, together: true, blocks: ['control_repeat', 'motion_turnright'] },
+                { type: 'said', text: /^(こんにちは|hello)/i },
+            ],
+            quiz: challengeQuiz('ai-l1-greet', 2),
+            code: AI_GREET_CODE,
+        },
+        // 3 AI の答えを直そう: 「右の端まで歩く」と相談した AI の答え（10 回だけ歩く）から始め、動かして確かめて直す
+        {
+            id: 'ai-l1-fix',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.SENSING },
+            task: challengeMessage('ai-l1-fix', 'task'),
+            setup: { code: AI_WALK_CODE },
+            steps: withTitles('ai-l1-fix', [
+                { target: HINT_TARGETS.CODE_AREA, blocks: AI_WALK_CODE, spotlight: true },
+                // 試した結果（端に届かない）を、AI の答えのブロックと見くらべる。試すヒント（旗）は最後だけ
+                { target: HINT_TARGETS.CODE_AREA },
+                { target: HINT_TARGETS.GENAI },
+                { target: HINT_TARGETS.CODE_AREA, blocks: AI_FIX_CODE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ai-l1-fix', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: AI_FLAG,
+                    together: true,
+                    blocks: [
+                        'control_repeat_until',
+                        { opcode: 'sensing_touchingobject', args: { TOUCHINGOBJECTMENU: '_edge_' } },
+                        'motion_movesteps',
+                    ],
+                },
+            ],
+            quiz: challengeQuiz('ai-l1-fix', 0),
+            code: AI_FIX_CODE,
+        },
+        // 4（発展）質問するプログラムをつくろう: 聞いて、答えにことばをつなげて言う。答えを予想してから確かめる
+        {
+            id: 'ai-l1-ask',
+            advanced: true,
+            card: { category: CATEGORIES.SENSING, main: CATEGORIES.OPERATORS },
+            task: challengeMessage('ai-l1-ask', 'task'),
+            steps: withTitles('ai-l1-ask', [
+                { target: HINT_TARGETS.GENAI, spotlight: true },
+                { target: HINT_TARGETS.GENAI, blocks: AI_ASK_CODE },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('ai-l1-ask', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: AI_CLICK,
+                    together: true,
+                    blocks: ['sensing_askandwait', 'operator_join'],
+                },
+                { type: 'said', text: /(好きなんだね|すきなんだね|you like)/i },
+            ],
+            code: AI_ASK_CODE,
+        },
+        // 5（発展）さわると色が変わるネコ: ずっと・もし・マウスに触れた・色の効果。AI の答えのどこが合っていたかを見直す
+        {
+            id: 'ai-l1-touch',
+            advanced: true,
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL },
+            task: challengeMessage('ai-l1-touch', 'task'),
+            steps: withTitles('ai-l1-touch', [
+                { target: HINT_TARGETS.GENAI, spotlight: true },
+                { target: HINT_TARGETS.GENAI, blocks: AI_TOUCH_CODE },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('ai-l1-touch', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: AI_FLAG,
+                    together: true,
+                    blocks: [
+                        'control_forever',
+                        'control_if',
+                        { opcode: 'sensing_touchingobject', args: { TOUCHINGOBJECTMENU: '_mouse_' } },
+                        'looks_changeeffectby',
+                    ],
+                },
+            ],
+            code: AI_TOUCH_CODE,
+        },
+    ],
+});
+
 // コース「きょうからプログラマー（Ruby）」（R1・Ruby のコース・EPIC #2806）。ブロックのコース「きょうからプログラマー」を
 // 終えた子（小学 5 年生〜）が、同じプログラムを Ruby（version 2）で読み・書きかえ・書く。ルビータブで始め、小学生向けなので
 // ふりがなモードを既定にする（コースの setup）。レッスン 0「ルビータブをたんけんしよう」（#3045）は、ルビータブ・Ruby の
@@ -7935,6 +8089,15 @@ export const COURSES = [
         lessons: [catchLesson1],
         // 書籍の第 4 章（このあとシューティングゲームを作れる）。リンクは出版社の紹介ページ（KIRAKIRA_RUBY_URL）
         materials: [{ id: 'kirakira-ruby-ch4', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
+    }),
+    defineCourse({
+        id: 'ai-ni-soudan-shite-tsukurou',
+        language: LANGUAGES.BLOCKS,
+        // 作るものではなく、AI と作るときの進め方（予想 → 実行 → 照らし合わせ → 直す）を学ぶので、きほん（#3703）
+        category: COURSE_CATEGORIES.BASICS,
+        // 小学 6 年の生成AI・プログラミング的思考の見直し（次の学習指導要領の案の小学校「情報の領域」）。総合や各教科で使う
+        audience: { grades: [6, 6], subject: SUBJECTS.GENERAL },
+        lessons: [aiLesson1],
     }),
     defineCourse({
         id: 'kyou-kara-programmer-ruby',

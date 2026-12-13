@@ -30,6 +30,10 @@ export const HINT_TARGETS = Object.freeze({
     // ルビータブのエディタとツールバー（Ruby のコース。行・▶・命令一覧のスイッチは `focus` で指す）
     RUBY_EDITOR: 'ruby-editor',
     RUBY_TOOLBAR: 'ruby-toolbar',
+    // 「生成AI に相談」（containers/genai-concierge.jsx）。開いたパネルを先に探し、閉じているときは顔と「AI に相談」の
+    // 吹き出しの行（genai-face-row）を指す。
+    // 顔は生成AI を使うクラスの生徒にだけ出るので、出ていなければ指す場所が無い（画面の真ん中に出す・#3703）
+    GENAI: 'genai',
     KEYBOARD: 'keyboard',
 });
 
@@ -42,6 +46,8 @@ const AVOID_SELECTORS = [
     // Studuino モードの練習用の基板（右の列・components/studuino-practice-board/studuino-mode-practice-board.jsx）
     '[data-testid="studuino-mode-practice-board"]',
     '[class*="selector_wrapper_"]',
+    // 「生成AI に相談」のパネル。ヒントを読みながら相談文をコピーしたり答えを貼ったりするので隠さない（#3703）
+    '[data-testid="genai-panel"]',
 ];
 
 /** 吹き出しを置く側。`inside` は指す場所の中、`center` は画面の真ん中（矢印なし）。 */
@@ -178,6 +184,13 @@ const TARGET_SPECS = {
         sides: [HINT_SIDES.BOTTOM, HINT_SIDES.INSIDE],
         ring: true,
         avoid: RUBY_COMMAND_LIST_PARTS,
+    },
+    [HINT_TARGETS.GENAI]: {
+        // パネルはスクリプトエリアの右端（狭いときは顔の上）に開く。閉じているときは、スクリプトエリアの左下（ブロック
+        // パレットの右）の顔と「AI に相談」の吹き出しの行を指す。顔だけを指すと、右に置いた吹き出しが「AI に相談」に
+        // かぶり、スポットライトでも暗くなる（ヒントの文は「AI に相談」を押そうと言う）
+        selectors: ['[data-testid="genai-panel"]', '[data-testid="genai-face-row"]', '[data-testid="genai-face"]'],
+        sides: [HINT_SIDES.RIGHT, HINT_SIDES.TOP],
     },
     [HINT_TARGETS.KEYBOARD]: { selectors: [], sides: [] },
 };
