@@ -5444,6 +5444,244 @@ const sortLesson1 = defineLesson({
     ],
 });
 
+// コース「AI に見分けさせよう」（小学 5〜6 年・#3701。小学校の情報の領域の EPIC #3698 の B3）。次の学習指導要領の案の
+// 小 5「画像判定 AI」に当たり、中 3 の AI の認識・高校の H8 につながる。道具は TM2Scratch とカメラ。
+// Teachable Machine（ブラウザで動く学習のサイト）で 2 種類（グーとパー）の写真をとって学習させ、できたモデルの URL を
+// TM2Scratch に入れる → 見分けたら話す → まちがえる場合（手が無いとき）を予想して確かめ、「なし」の写真を足して直す
+// （予想 → 実行 → 照らし合わせ → 直す。直すのはプログラムではなく学習のデータ）。発展は、AI の確度（どれくらい自信が
+// あるか）を見ることと、確度が低いときは「わからない」と言うこと。
+// 判定はブロックの記録と言ったこと（AI が何を見分けたかは見られない）。学習はサイトで子どもがするので、答えのプログラムの
+// モデルの URL は拡張機能の見本のもの（子どもは自分のモデルの URL に入れかえる）
+const TM_EXTENSION = 'tm2scratch';
+const TM_START = Object.freeze({ extensions: [TM_EXTENSION] });
+const tmOpcode = (name) => `${TM_EXTENSION}_${name}`;
+const TM_FLAG = Object.freeze({ hat: 'event_whenflagclicked' });
+const TM_RECEIVED = Object.freeze({ hat: tmOpcode('whenReceived') });
+const TM_SET_URL = tmOpcode('setImageClassificationModelURL');
+const TM_LABEL = tmOpcode('getImageLabel');
+const TM_CONFIDENCE = tmOpcode('imageLabelConfidence');
+// 拡張機能の見本のモデル（scratch3_tm2scratch の image_classification_sample_model_url）
+const TM_SAMPLE_URL = 'https://teachablemachine.withgoogle.com/models/0rX_3hoH/';
+const TM_MODEL_URL_PATTERN = '^\\s*https://teachablemachine\\.withgoogle\\.com/models/[^/\\s]+/?\\s*$';
+const TM_SAY = ['looks_say', 'looks_sayforsecs'];
+// クラス（Teachable Machine で子どもがつける名前）と言う文。判定は、どの locale の名前でも通す
+const TM_WORDS = {
+    ja: {
+        rock: 'グー',
+        paper: 'パー',
+        none: 'なし',
+        sayRock: 'グーだね！',
+        sayPaper: 'パーだね！',
+        sayNone: '手を見せてね',
+        unsure: 'わからない',
+    },
+    'ja-Hira': {
+        rock: 'グー',
+        paper: 'パー',
+        none: 'なし',
+        sayRock: 'グーだね！',
+        sayPaper: 'パーだね！',
+        sayNone: 'てを みせてね',
+        unsure: 'わからない',
+    },
+    en: {
+        rock: 'rock',
+        paper: 'paper',
+        none: 'nothing',
+        sayRock: "It's rock!",
+        sayPaper: "It's paper!",
+        sayNone: 'Show me your hand',
+        unsure: 'Not sure',
+    },
+};
+const tmCode = (make) => Object.fromEntries(Object.entries(TM_WORDS).map(([locale, words]) => [locale, make(words)]));
+// 言った文が、どれかの locale のその言葉を含む（大文字小文字は問わない）
+const tmSaid = (key) =>
+    new RegExp(
+        [...new Set(Object.values(TM_WORDS).map((words) => words[key]))]
+            .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+            .join('|'),
+        'i',
+    );
+const tmIndent = (code) => code.replace(/^(?=.)/gm, '  ');
+const TM_SET_URL_CODE = `tm.set_image_classification_model_url("${TM_SAMPLE_URL}")\n`;
+const tmFlag = (body) => `when_flag_clicked do\n${tmIndent(TM_SET_URL_CODE + body)}end\n`;
+const tmLoop = (body) => `loop do\n${tmIndent(body)}end\n`;
+const tmWhen = (label, text) => `tm.when_image_label_received("${label}") do\n  say("${text}")\nend\n`;
+// 1 の答え: 旗でモデルの URL を入れ、見分けたクラスの名前をずっと言う
+const TM_SEE = tmCode(() => tmFlag(tmLoop('say(tm.image_label)\n')));
+// 2 の答え: 旗でモデルの URL を入れ、グーとパーを受け取ったときにそれぞれちがうことを言う
+const tmTwo = (w) => `${tmFlag('')}\n${tmWhen(w.rock, w.sayRock)}\n${tmWhen(w.paper, w.sayPaper)}`;
+const TM_TWO = tmCode(tmTwo);
+// 3 の答え: 「なし」（手が無い）のクラスを足したモデルにして、なしを受け取ったら「手を見せてね」と言う
+const TM_NONE = tmCode((w) => `${tmTwo(w)}\n${tmWhen(w.none, w.sayNone)}`);
+// 4 の答え: グーの確度（0〜1）をずっと言う
+const TM_CONFIDENCE_CODE = tmCode((w) => tmFlag(tmLoop(`say(tm.image_label_confidence("${w.rock}"))\n`)));
+// 5 の答え: 見分けたクラスの確度が 0.9 より大きいときだけクラスの名前を言い、そうでなければ「わからない」と言う
+const TM_UNSURE = tmCode((w) =>
+    tmFlag(
+        tmLoop(
+            `if tm.image_label_confidence(tm.image_label) > 0.9\n  say(tm.image_label)\nelse\n  say("${w.unsure}")\nend\n`,
+        ),
+    ),
+);
+const TM_PALETTE = Object.freeze({
+    event: ['event_whenflagclicked'],
+    control: ['control_forever'],
+    looks: ['looks_say'],
+    // 拡張機能のカテゴリはパレットを絞っても全部出る（make-toolbox-xml）。ここは使うブロックの記録
+    [TM_EXTENSION]: [TM_SET_URL, TM_LABEL, tmOpcode('whenReceived'), TM_CONFIDENCE],
+});
+// 旗の 1 回の実行で、モデルの URL（Teachable Machine のモデル）を入れた
+const TM_URL_BLOCK = { opcode: TM_SET_URL, args: { URL: { matches: TM_MODEL_URL_PATTERN } } };
+// 3 の「手を見せてね」（言い方は少しちがってもよい）
+const TM_SHOW_HAND = /見せて|みせて|show/i;
+// 「〜を受け取ったとき」のスクリプトで、その言葉を含む文を言った
+const tmSaidWhenReceived = (key) => ({ type: 'said', trigger: TM_RECEIVED, text: tmSaid(key) });
+
+const tmLesson1 = defineLesson({
+    id: 'tm-l1',
+    challenges: [
+        // 1 AI に 2 しゅるいを教えよう: Teachable Machine でグーとパーの写真をとって学習させ、モデルの URL を TM2Scratch に
+        // 入れて、ネコに見分けたものを言わせる。拡張機能は子どもがヒント 1 で足す（setup.extensions では入れない）
+        {
+            id: 'tm-l1-teach',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('tm-l1-teach', 'task'),
+            allowedBlocks: TM_PALETTE,
+            steps: withTitles('tm-l1-teach', [
+                { target: HINT_TARGETS.EXTENSION_BUTTON, spotlight: true },
+                // Teachable Machine（別のサイト）で学習させるページは、課題を指す
+                { target: HINT_TARGETS.TASK_BAR },
+                { target: HINT_TARGETS.PALETTE, blocks: tmFlag('') },
+                { target: HINT_TARGETS.CODE_AREA, blocks: TM_SEE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('tm-l1-teach', 2),
+            goal: [
+                { type: 'extension', id: TM_EXTENSION },
+                {
+                    type: 'uses',
+                    trigger: TM_FLAG,
+                    together: true,
+                    blocks: [TM_URL_BLOCK, 'control_forever', TM_LABEL, { opcode: TM_SAY }],
+                },
+            ],
+            quiz: challengeQuiz('tm-l1-teach', 1),
+            // 拡張機能を足す前に入れても、変換が TM2Scratch を読み込む（target-applier）
+            code: TM_SEE,
+        },
+        // 2 見分けたら話そう: グーを受け取ったとき・パーを受け取ったときに、ちがうことを言う（入力 → 判断 → 出力）
+        {
+            id: 'tm-l1-say',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.LOOKS },
+            task: challengeMessage('tm-l1-say', 'task'),
+            setup: TM_START,
+            allowedBlocks: TM_PALETTE,
+            steps: withTitles('tm-l1-say', [
+                { target: HINT_TARGETS.PALETTE, blocks: tmCode(() => tmFlag('')), spotlight: true },
+                { target: HINT_TARGETS.PALETTE, blocks: tmCode((w) => tmWhen(w.rock, w.sayRock)) },
+                { target: HINT_TARGETS.CODE_AREA, blocks: TM_TWO },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('tm-l1-say', 2),
+            goal: [
+                { type: 'uses', trigger: TM_FLAG, blocks: [TM_URL_BLOCK] },
+                tmSaidWhenReceived('rock'),
+                tmSaidWhenReceived('paper'),
+            ],
+            quiz: challengeQuiz('tm-l1-say', 2),
+            code: TM_TWO,
+        },
+        // 3 なおそう: 手をかくしたら AI は何と言う？ 予想してから確かめると、知っている 2 種類のどちらかを言ってしまう。
+        // Teachable Machine に「なし」（手の無い写真）のクラスを足して学習し直し、新しいモデルの URL に入れかえて、なしを
+        // 受け取ったら「手を見せてね」と言う。直すのはプログラムではなく学習のデータ
+        {
+            id: 'tm-l1-fix',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EVENTS },
+            task: challengeMessage('tm-l1-fix', 'task'),
+            setup: TM_START,
+            allowedBlocks: TM_PALETTE,
+            steps: withTitles('tm-l1-fix', [
+                // 予想 → 実行 → 照らし合わせ（いまのプログラムを動かして手をかくす）
+                { target: HINT_TARGETS.TASK_BAR, spotlight: true },
+                { target: HINT_TARGETS.CODE_AREA, blocks: TM_TWO },
+                // 直す: Teachable Machine（別のサイト）で学習のデータを足して、新しいモデルにする
+                { target: HINT_TARGETS.TASK_BAR },
+                { target: HINT_TARGETS.CODE_AREA, blocks: TM_NONE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('tm-l1-fix', 2),
+            goal: [
+                { type: 'uses', trigger: TM_FLAG, blocks: [TM_URL_BLOCK] },
+                { type: 'said', trigger: TM_RECEIVED, text: TM_SHOW_HAND },
+            ],
+            quiz: challengeQuiz('tm-l1-fix', 1),
+            code: TM_NONE,
+        },
+        // 4（発展）どれくらい自信がある？: グーの確度（0〜1）をずっと言わせ、手をゆっくり開くと数がどう変わるか予想して確かめる
+        {
+            id: 'tm-l1-confidence',
+            advanced: true,
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('tm-l1-confidence', 'task'),
+            setup: TM_START,
+            allowedBlocks: TM_PALETTE,
+            steps: withTitles('tm-l1-confidence', [
+                { target: HINT_TARGETS.PALETTE, spotlight: true },
+                { target: HINT_TARGETS.CODE_AREA, blocks: TM_CONFIDENCE_CODE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('tm-l1-confidence', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: TM_FLAG,
+                    together: true,
+                    blocks: [TM_URL_BLOCK, 'control_forever', TM_CONFIDENCE, { opcode: TM_SAY }],
+                },
+            ],
+            code: TM_CONFIDENCE_CODE,
+        },
+        // 5（発展）自信がないときは「わからない」: 見分けたクラスの確度が 0.9 より大きいときだけその名前を言い、そうで
+        // なければ「わからない」と言う
+        {
+            id: 'tm-l1-unsure',
+            advanced: true,
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.OPERATORS },
+            task: challengeMessage('tm-l1-unsure', 'task'),
+            setup: TM_START,
+            allowedBlocks: {
+                ...TM_PALETTE,
+                control: ['control_forever', 'control_if_else'],
+                operators: [{ opcode: 'operator_gt', inputs: { OPERAND2: 0.9 } }, 'operator_lt'],
+            },
+            steps: withTitles('tm-l1-unsure', [
+                { target: HINT_TARGETS.PALETTE, blocks: TM_CONFIDENCE_CODE, spotlight: true },
+                { target: HINT_TARGETS.CODE_AREA, blocks: TM_UNSURE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('tm-l1-unsure', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: TM_FLAG,
+                    together: true,
+                    blocks: [
+                        TM_URL_BLOCK,
+                        'control_forever',
+                        'control_if_else',
+                        TM_CONFIDENCE,
+                        { opcode: ['operator_gt', 'operator_lt'] },
+                    ],
+                },
+                { type: 'said', trigger: TM_FLAG, text: tmSaid('unsure') },
+            ],
+            code: TM_UNSURE,
+        },
+    ],
+});
+
 // コース「リズムをつくろう」（音楽・小学 3 年・書籍の第 2 章「音楽をつくろう！」への入り口・#2796）。
 // 書籍とは題材を変える: 書籍はメロディ（電子オルガン）から入るが、ここはドラムのリズムから入り、メロディは発展の 5 だけ。
 // 拍は Scratch の数え方のまま（4 分音符 = 1 拍・8 分音符 = 0.5 拍）。書籍の Ruby は 4 分音符を 0.25 と書くので、
@@ -8343,6 +8581,15 @@ export const COURSES = [
         // 小学 6 年の生成AI・プログラミング的思考の見直し（次の学習指導要領の案の小学校「情報の領域」）。総合や各教科で使う
         audience: { grades: [6, 6], subject: SUBJECTS.GENERAL },
         lessons: [aiLesson1],
+    }),
+    defineCourse({
+        id: 'ai-ni-miwakesaseyou',
+        language: LANGUAGES.BLOCKS,
+        // AI のしくみ（学習のデータで見分け方が決まる）を知るので、きほん（#3701）
+        category: COURSE_CATEGORIES.BASICS,
+        // 小学校の情報の領域（次の学習指導要領の案の小 5「画像判定 AI」・#3701）。中 3 の AI の認識、高校の H8 につながる
+        audience: { grades: [5, 6], subject: SUBJECTS.GENERAL },
+        lessons: [tmLesson1],
     }),
     defineCourse({
         id: 'kyou-kara-programmer-ruby',

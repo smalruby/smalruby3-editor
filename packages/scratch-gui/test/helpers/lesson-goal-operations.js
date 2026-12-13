@@ -31,6 +31,45 @@ export const L4_SEND_REPEAT =
     'when_flag_clicked do\n  ask("メッセージを入力")\n  loop do\n    $シマラビのメッセージ = answer\n' +
     '    broadcast("シマラビのメッセージ")\n    ask($シマラビのメッセージ)\n  end\nend\n';
 
+// カメラと Teachable Machine のモデルを使わない jest で、TM2Scratch（#3701）の見分けた結果を差しかえる。
+// モデルの URL を入れるブロックは何もしない（ネットワークにつながない）。label は AI が見分けたクラス（'' なら何も
+// 見分けていない）、confidence はクラスごとの確度。「画像ラベル [ ] を受け取ったとき」は、見分けたクラスが変わったときに
+// 動くハット（「どれか」ならどのクラスでも）。戻り値の see で、見分けた結果を変える
+const stubClassifier = (vm) => {
+    const state = { label: '', confidence: {} };
+    const anyLabels = ['のどれか', 'any'];
+    const primitives = vm.runtime._primitives;
+    primitives.tm2scratch_setImageClassificationModelURL = () => {};
+    primitives.tm2scratch_getImageLabel = () => state.label;
+    primitives.tm2scratch_whenReceived = (args) =>
+        state.label !== '' && (anyLabels.includes(args.LABEL) || args.LABEL === state.label);
+    primitives.tm2scratch_imageLabelConfidence = (args) => state.confidence[args.LABEL] || 0;
+    vm.runtime.targets.forEach((target) => target.blocks.resetCache());
+    return {
+        see: async (label, confidence = { [label]: 1 }) => {
+            state.label = label;
+            state.confidence = confidence;
+            await sleep(150);
+        },
+    };
+};
+// TM2Scratch のクラスの名前（courses.js の TM_WORDS と同じ）
+const TM_LABELS = {
+    ja: { rock: 'グー', paper: 'パー', none: 'なし' },
+    'ja-Hira': { rock: 'グー', paper: 'パー', none: 'なし' },
+    en: { rock: 'rock', paper: 'paper', none: 'nothing' },
+};
+// 旗で動かしてから、見分けた結果を順に変える（see は [クラスの名前の key, 確度] の並び）
+const tmRun = async (vm, locale, sees) => {
+    const classifier = stubClassifier(vm);
+    vm.greenFlag();
+    await sleep(100);
+    for (const [key, confidence] of sees) {
+        const label = TM_LABELS[locale][key];
+        await classifier.see(label, { [label]: confidence });
+    }
+};
+
 // micro:bit をつながない jest で、micro:bit More のブロック（ハット・センサー）の関数を差しかえる。make は
 // 差しかえた関数（引数を受けて値を返す）。戻り値の set で、関数が見る値を変える
 const stubMicrobit = (vm, name, initial, make = (state) => (args) => state.value === args.DIRECTION) => {
@@ -368,6 +407,32 @@ export const OPERATIONS = {
         await press('2');
         await press('3');
     },
+    // コース「AI に見分けさせよう」（#3701）: 旗で動かし、AI が見分けた結果（クラスと確度）を変える
+    'tm-l1-teach': async ({ vm, locale }) =>
+        tmRun(vm, locale, [
+            ['rock', 1],
+            ['paper', 1],
+        ]),
+    'tm-l1-say': async ({ vm, locale }) =>
+        tmRun(vm, locale, [
+            ['rock', 1],
+            ['paper', 1],
+        ]),
+    'tm-l1-fix': async ({ vm, locale }) =>
+        tmRun(vm, locale, [
+            ['rock', 1],
+            ['none', 1],
+        ]),
+    'tm-l1-confidence': async ({ vm, locale }) =>
+        tmRun(vm, locale, [
+            ['rock', 0.95],
+            ['rock', 0.4],
+        ]),
+    'tm-l1-unsure': async ({ vm, locale }) =>
+        tmRun(vm, locale, [
+            ['rock', 0.95],
+            ['paper', 0.6],
+        ]),
     // コース「ならべかえ・さがす」（#3700）: 旗を押す。3 と 5 は、聞かれたさがす数に答える
     'sort-l1-list': async ({ vm }) => {
         vm.greenFlag();

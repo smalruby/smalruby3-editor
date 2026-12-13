@@ -100,6 +100,8 @@ describe('LessonsLibrary', () => {
                 .map((el) => el.dataset.testid.replace(/^lessons-library-course-/, '')),
         ).toEqual([
             'kyou-kara-programmer',
+            // 小学 5〜6 年（#3701）
+            'ai-ni-miwakesaseyou',
             // 小学 6 年（#3700・#3703）
             'narabekae-sagasu',
             'ai-ni-soudan-shite-tsukurou',
