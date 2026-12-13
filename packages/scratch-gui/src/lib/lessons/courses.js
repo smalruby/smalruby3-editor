@@ -4999,7 +4999,7 @@ const sensorLesson1 = defineLesson({
         // 最初に Akadako をつなぐ
         {
             id: 'sensor-l1-button',
-            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.EXTENSIONS },
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
             task: challengeMessage('sensor-l1-button', 'task'),
             setup: SENSOR_START,
             allowedBlocks: SENSOR_PALETTE,
@@ -5020,7 +5020,7 @@ const sensorLesson1 = defineLesson({
         // 2 暗くなったらつけよう（入力 → 判断 → 出力）: 明るさをはかってさかい目を決め、暗いときだけ白く光らせる
         {
             id: 'sensor-l1-night-light',
-            card: { category: CATEGORIES.OPERATORS, main: CATEGORIES.EXTENSIONS },
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
             task: challengeMessage('sensor-l1-night-light', 'task'),
             setup: SENSOR_START,
             allowedBlocks: {
@@ -5043,7 +5043,7 @@ const sensorLesson1 = defineLesson({
         // 動かして、アクティビティ図と照らし合わせて、「ずっと」を足して直す
         {
             id: 'sensor-l1-fix',
-            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL },
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.CONTROL },
             task: challengeMessage('sensor-l1-fix', 'task'),
             setup: { ...SENSOR_START, code: SENSOR_FIX_BUGGY },
             allowedBlocks: {
@@ -5066,7 +5066,7 @@ const sensorLesson1 = defineLesson({
         {
             id: 'sensor-l1-colors',
             advanced: true,
-            card: { category: CATEGORIES.OPERATORS, main: CATEGORIES.CONTROL },
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.CONTROL },
             task: challengeMessage('sensor-l1-colors', 'task'),
             setup: SENSOR_START,
             allowedBlocks: {
@@ -5098,7 +5098,7 @@ const sensorLesson1 = defineLesson({
         {
             id: 'sensor-l1-and',
             advanced: true,
-            card: { category: CATEGORIES.OPERATORS, main: CATEGORIES.OPERATORS },
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.OPERATORS },
             task: challengeMessage('sensor-l1-and', 'task'),
             setup: SENSOR_START,
             allowedBlocks: {
