@@ -6,7 +6,7 @@ import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import { combineReducers, createStore } from 'redux';
 import ComputerFilePrompts from '../../../src/containers/computer-file-prompts.jsx';
-import { askComputerFile, notifyComputerFile } from '../../../src/lib/computer-file-prompts';
+import { askComputerFile, dismissComputerFile, notifyComputerFile } from '../../../src/lib/computer-file-prompts';
 import en from '../../../src/locales/en';
 import alertsReducer from '../../../src/reducers/alerts';
 import saveTargetReducer, { setSaveTargetProblem } from '../../../src/reducers/save-target';
@@ -77,6 +77,44 @@ describe('ComputerFilePrompts (#3665)', () => {
             notifyComputerFile('saveFailed');
         });
         expect(alertsOf(store).map((a) => a.alertId)).toEqual(['computerFileSaveFailed']);
+    });
+
+    test.each([
+        ['conflict', 'computerFileAutoSaveConflict'],
+        ['missing', 'computerFileAutoSaveMissing'],
+    ])('closes the "%s" notice when asked to, and leaves another notice (#3673)', (kind, alertId) => {
+        const { store } = renderHost();
+        act(() => {
+            notifyComputerFile('writeBlocked');
+            dismissComputerFile(kind);
+        });
+        expect(alertsOf(store).map((a) => a.alertId)).toEqual(['computerFileWriteBlocked']);
+        act(() => {
+            notifyComputerFile(kind);
+        });
+        expect(alertsOf(store).map((a) => a.alertId)).toEqual([alertId]);
+        act(() => {
+            dismissComputerFile(kind);
+        });
+        expect(alertsOf(store)).toEqual([]);
+    });
+
+    test('the overwrite question is not covered by the "stopped" notice (#3673)', async () => {
+        const { store } = renderHost();
+        act(() => {
+            notifyComputerFile('conflict');
+        });
+        let answer;
+        act(() => {
+            dismissComputerFile('conflict');
+            answer = askComputerFile('overwriteConflict');
+        });
+        expect(alertsOf(store)).toEqual([]);
+        expect(screen.getByTestId('computer-file-overwrite-dialog')).toBeInTheDocument();
+        fireEvent.click(screen.getByTestId('computer-file-overwrite-dialog-cancel'));
+        await expect(answer).resolves.toBe(false);
+        // キャンセルしても出し直さない
+        expect(alertsOf(store)).toEqual([]);
     });
 
     test.each(['conflict', 'missing', 'error', 'saveFailed'])(

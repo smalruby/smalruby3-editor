@@ -10,8 +10,12 @@
 //     ほかのタブ・アプリがファイルを変えていたら、上書きするかを聞く（#3512・B5）。
 //   Ruby をブロックへ変える下ごしらえは呼ぶ側（SB3Downloader）が済ませる。決まりの正は docs/computer-file/README.md。
 import { canUseFileSystemAccess, isBlockedError, markWriteBlocked, pickFileToSave } from './computer-file';
-import { askComputerFile, notifyComputerFile } from './computer-file-prompts';
+import { askComputerFile, dismissComputerFile, notifyComputerFile } from './computer-file-prompts';
 import { getSaveTargetController } from './save-target';
+
+// 保存の問題の知らせ（自動保存を止めた・書けなかった）。上書きの問いの前に閉じる。
+// 画面の上に残ると確認のダイアログの見出しに重なるため（#3673）。書きこみを止めた端末の知らせ（writeBlocked）はこの流れでは出ていない
+const PROBLEM_NOTICE_KINDS = Object.freeze(['conflict', 'missing', 'error', 'saveFailed']);
 
 /**
  * 保存の結果。
@@ -31,11 +35,23 @@ import { getSaveTargetController } from './save-target';
  * @param {boolean} [options.overwrite] - つながったファイルがあれば上書きする（Ctrl+S）。
  * @param {Function} [options.notify] - (kind) で知らせを出す（既定は画面の上のアラート。kind は writeBlocked・saveFailed）。
  * @param {Function} [options.ask] - (kind) ではい・いいえを聞き、答えの Promise を返す（既定は確認のダイアログ）。
+ * @param {Function} [options.dismiss] - (kind) で出ている知らせを閉じる（既定は画面の上のアラートを閉じる）。
  * @param {object} [options.win] - window の代わり（テスト用）。
  * @returns {Promise<ComputerSaveResult>} 結果。
  */
-const saveProjectToComputer = async ({ vm, projectFilename, getContent, download, overwrite, notify, ask, win }) => {
+const saveProjectToComputer = async ({
+    vm,
+    projectFilename,
+    getContent,
+    download,
+    overwrite,
+    notify,
+    ask,
+    dismiss,
+    win,
+}) => {
     const tell = notify || notifyComputerFile;
+    const untell = dismiss || dismissComputerFile;
     const confirmNow = ask || askComputerFile;
     const controller = getSaveTargetController(vm);
 
@@ -49,6 +65,9 @@ const saveProjectToComputer = async ({ vm, projectFilename, getContent, download
         let result = await controller.save({ getContent });
         // ほかのタブ・アプリがファイルを変えた: 上書きするかを聞く（B5）
         if (result.reason === 'conflict') {
+            // 自動保存を止めた知らせはダイアログと同じことを言い、見出しに重なるので閉じる。前に出た書けなかった知らせも重なるので閉じる。
+            // キャンセルしても出し直さない（「直ちに保存」の注意の色と説明で分かる・#3673）
+            PROBLEM_NOTICE_KINDS.forEach((kind) => untell(kind));
             if (!(await confirmNow('overwriteConflict'))) {
                 return { via: 'overwrite', saved: false, reason: 'conflict' };
             }
@@ -66,6 +85,8 @@ const saveProjectToComputer = async ({ vm, projectFilename, getContent, download
             if (result.reason === 'error') tell('saveFailed');
             return { via: 'overwrite', saved: false, reason: result.reason };
         }
+        // 保存先を選ぶ画面へ進む: 見つからない知らせはもう要らない（#3673）
+        if (result.reason === 'missing') untell('missing');
     }
 
     if (!canUseFileSystemAccess(win)) return downloadNow();

@@ -3,6 +3,7 @@
 //   - 上書きしますか は、確認のダイアログ（components/computer-file-overwrite-dialog/）。答えは Promise で返す。
 //   - 閉じたら、開いたときにフォーカスがあったもの（「直ちに保存」のボタンなど）へフォーカスを戻す。
 //   - 保存の問題（redux の saveTarget.problem）が外れたら、止めた・失敗した知らせを閉じる（古い知らせを残さない）。
+//   - 上書きの問い・保存先を選ぶ画面へ進むときは、保存の流れが同じことを言う知らせを閉じる（見出しに重ならない・#3673）。
 //   保存の流れ（lib/save-project-to-computer.js）は lib/computer-file-prompts.js を通してここを呼ぶ。
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -21,7 +22,7 @@ const ComputerFilePrompts = ({ onCloseAlert, onShowAlert, problem }) => {
     const resolveRef = useRef(null);
     const returnFocusRef = useRef(null);
     const latest = useRef({});
-    latest.current = { onShowAlert };
+    latest.current = { onCloseAlert, onShowAlert };
 
     const answer = useCallback((value) => {
         const resolve = resolveRef.current;
@@ -43,6 +44,10 @@ const ComputerFilePrompts = ({ onCloseAlert, onShowAlert, problem }) => {
             notify: (kind) => {
                 const alertId = COMPUTER_FILE_ALERT_IDS[kind];
                 if (alertId) latest.current.onShowAlert(alertId);
+            },
+            dismiss: (kind) => {
+                const alertId = COMPUTER_FILE_ALERT_IDS[kind];
+                if (alertId) latest.current.onCloseAlert(alertId);
             },
             ask: () =>
                 new Promise((resolve) => {

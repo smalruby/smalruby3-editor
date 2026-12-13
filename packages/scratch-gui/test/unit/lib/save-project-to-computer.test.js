@@ -358,6 +358,30 @@ describe('save project to computer', () => {
             expect(saveTargetOf(store).problem).toBeNull();
         });
 
+        test('B5 (#3673): closes the "stopped" notice before asking, so it does not cover the dialog', async () => {
+            const a = connectTimed();
+            a.lastModified = 150;
+            const order = [];
+            const dismiss = jest.fn((kind) => order.push(`dismiss:${kind}`));
+            const ask = jest.fn(async (kind) => {
+                order.push(`ask:${kind}`);
+                return false;
+            });
+            const result = await save(makeWin(), { overwrite: true, ask, dismiss });
+            // 止めた知らせと、前に出た書けなかった知らせを閉じてから聞く（どれも見出しに重なる）
+            expect(order).toEqual([
+                'dismiss:conflict',
+                'dismiss:missing',
+                'dismiss:error',
+                'dismiss:saveFailed',
+                'ask:overwriteConflict',
+            ]);
+            // キャンセルでは書かず、知らせも出し直さない（「直ちに保存」の注意で分かる）
+            expect(result).toMatchObject({ via: 'overwrite', saved: false, reason: 'conflict' });
+            expect(a.contents).toEqual([]);
+            expect(notify).not.toHaveBeenCalled();
+        });
+
         test('B5: keeps the file and the changes when the person does not agree', async () => {
             const a = connectTimed();
             a.lastModified = 150;
@@ -402,6 +426,36 @@ describe('save project to computer', () => {
             expect(a.createWritable).not.toHaveBeenCalled();
             expect(chosen.contents).toEqual(['sb3-content']);
             expect(saveTargetOf(store)).toMatchObject({ name: 'C.sb3', problem: null });
+        });
+
+        test('B6 (#3673): closes the "not found" notice before asking where to save', async () => {
+            connectTimed({ missing: true });
+            const order = [];
+            const dismiss = jest.fn((kind) => order.push(`dismiss:${kind}`));
+            const showSaveFilePicker = jest.fn(async () => {
+                order.push('picker');
+                throw domError('AbortError');
+            });
+            const result = await save(makeWin({ showSaveFilePicker }), { overwrite: true, dismiss });
+            expect(order).toEqual(['dismiss:missing', 'picker']);
+            expect(result).toMatchObject({ via: 'none', saved: false, reason: 'cancelled' });
+        });
+
+        test('#3673: closes the notice through the host on the screen', async () => {
+            const a = connectTimed();
+            a.lastModified = 150;
+            const hostDismiss = jest.fn();
+            const unregister = setComputerFilePromptHost({
+                notify: jest.fn(),
+                ask: jest.fn(async () => true),
+                dismiss: hostDismiss,
+            });
+            try {
+                await save(makeWin(), { overwrite: true });
+                expect(hostDismiss).toHaveBeenCalledWith('conflict');
+            } finally {
+                unregister();
+            }
         });
     });
 
