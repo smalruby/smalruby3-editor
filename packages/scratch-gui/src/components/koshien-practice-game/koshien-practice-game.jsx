@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import {
     drawGame,
@@ -48,7 +48,31 @@ const messages = defineMessages({
 const DEFAULT_WIDTH = 360;
 // the padding of the body on its left and right (0.5rem × 2) and the borders
 const BODY_PADDING = 18;
+// the padding of the body on its top and bottom (0.5rem × 2)
+const BODY_PADDING_Y = 16;
+// the gaps of the body (0.375rem) between the board, the scores, the pawns, the journal title and the journal
+const BODY_GAPS = 4 * 6;
+// the least height of the journal (.journal min-height: 3rem)
+const JOURNAL_MIN_HEIGHT = 48;
+const MIN_TILE = 4;
 const TIP_DELAY_MS = 300;
+
+/**
+ * The size of a cell of the board: the board is as wide as the body, but not so high that the scores and
+ * the journal go out of the column (a short screen such as 1300×600 with the middle stage: the journal
+ * would be under the bottom of the column and could not be seen).
+ * @param {object} size - The size of the body.
+ * @param {number} size.width - The width of the body in pixels.
+ * @param {number} size.height - The height of the body in pixels (0 before it is measured: the width only).
+ * @param {number} size.rest - The height of the scores, the pawns and the journal title in pixels.
+ * @param {number} cells - The cells on a side of the board.
+ * @returns {number} The size of a cell in pixels.
+ */
+const boardTileSize = ({ width, height, rest }, cells) => {
+    const byWidth = width - BODY_PADDING;
+    const byHeight = height > 0 ? height - BODY_PADDING_Y - BODY_GAPS - rest - JOURNAL_MIN_HEIGHT : byWidth;
+    return Math.max(MIN_TILE, Math.floor(Math.min(byWidth, byHeight) / cells));
+};
 
 /**
  * The state of the game for the small label in the heading.
@@ -63,17 +87,20 @@ const gameStateOf = (game) => {
 };
 
 /**
- * Follows the width of an element.
+ * Follows the size of an element.
  * @param {object} ref - The ref of the element.
- * @returns {number} The width in pixels.
+ * @returns {{width: number, height: number}} The width and the height in pixels.
  */
-const useWidth = (ref) => {
-    const [width, setWidth] = useState(DEFAULT_WIDTH);
+const useSize = (ref) => {
+    const [size, setSize] = useState({ width: DEFAULT_WIDTH, height: 0 });
     useEffect(() => {
         const el = ref.current;
         if (!el) return () => {};
         const measure = () => {
-            if (el.clientWidth > 0) setWidth(el.clientWidth);
+            if (el.clientWidth <= 0) return;
+            const width = el.clientWidth;
+            const height = el.clientHeight;
+            setSize((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
         };
         measure();
         if (typeof ResizeObserver === 'undefined') return () => {};
@@ -81,7 +108,7 @@ const useWidth = (ref) => {
         observer.observe(el);
         return () => observer.disconnect();
     }, [ref]);
-    return width;
+    return size;
 };
 
 /**
@@ -103,11 +130,24 @@ const KoshienPracticeGame = ({ snapshot = null }) => {
     const journalRef = useRef(null);
     const hoverCellRef = useRef(null);
     const tipTimerRef = useRef(null);
-    const width = useWidth(bodyRef);
+    const scoreRef = useRef(null);
+    const pawnsRef = useRef(null);
+    const journalTitleRef = useRef(null);
+    const bodySize = useSize(bodyRef);
+    const [rest, setRest] = useState(0);
+
+    // the height under the board (the scores, the pawns and the journal title change with the game)
+    useLayoutEffect(() => {
+        const next = [scoreRef, pawnsRef, journalTitleRef].reduce(
+            (sum, ref) => sum + (ref.current ? ref.current.offsetHeight : 0),
+            0,
+        );
+        if (next !== rest) setRest(next);
+    });
 
     const game = snapshot && snapshot.game;
     const cells = game ? game.rows.length : 17;
-    const tile = Math.max(4, Math.floor((width - BODY_PADDING) / cells));
+    const tile = boardTileSize({ ...bodySize, rest }, cells);
     const boardSize = cells * tile;
 
     const handleViewAll = useCallback(() => setView('all'), []);
@@ -256,7 +296,7 @@ const KoshienPracticeGame = ({ snapshot = null }) => {
                                 </div>
                             ) : null}
                         </div>
-                        <div className={styles.scoreRow}>
+                        <div className={styles.scoreRow} ref={scoreRef}>
                             <span data-testid="koshien-practice-game-turn">
                                 {`${intl.formatMessage(panelMessages.turn)} ${game.turn} / 50`}
                             </span>
@@ -281,7 +321,7 @@ const KoshienPracticeGame = ({ snapshot = null }) => {
                                 </button>
                             </span>
                         </div>
-                        <div className={styles.pawns}>
+                        <div className={styles.pawns} ref={pawnsRef}>
                             {me ? (
                                 <div className={styles.pawnMe} data-testid="koshien-practice-game-me">
                                     <div className={styles.pawnName}>
@@ -318,7 +358,9 @@ const KoshienPracticeGame = ({ snapshot = null }) => {
                                 </div>
                             ) : null}
                         </div>
-                        <div className={styles.journalTitle}>{intl.formatMessage(panelMessages.journal)}</div>
+                        <div className={styles.journalTitle} ref={journalTitleRef}>
+                            {intl.formatMessage(panelMessages.journal)}
+                        </div>
                         <div className={styles.journal} data-testid="koshien-practice-game-journal" ref={journalRef}>
                             {(snapshot.journal || []).map((entry, i) => (
                                 <div
@@ -364,5 +406,5 @@ KoshienPracticeGame.propTypes = {
     }),
 };
 
-export { gameStateOf };
+export { boardTileSize, gameStateOf };
 export default KoshienPracticeGame;

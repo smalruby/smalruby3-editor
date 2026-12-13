@@ -9,6 +9,7 @@ import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { KoshienPracticeGameButton } from '../../../src/components/koshien-practice-game-button/koshien-practice-game-button.jsx';
 import KoshienPracticeGame, {
+    boardTileSize,
     gameStateOf,
 } from '../../../src/components/koshien-practice-game/koshien-practice-game.jsx';
 import { KoshienRightColumn } from '../../../src/components/koshien-right-column/koshien-right-column.jsx';
@@ -170,6 +171,21 @@ describe('KoshienPracticeGame', () => {
         expect(gameStateOf(fakeSnapshot().game)).toBe('playing');
         expect(gameStateOf(fakeSnapshot({ over: true, pawns: [pawn({ status: 'completed' })] }).game)).toBe('goal');
         expect(gameStateOf(fakeSnapshot({ over: true, pawns: [pawn({ status: 'timeup' })] }).game)).toBe('stopped');
+    });
+
+    // 1300×600 with the middle stage: the body is 362 wide and about 460 high, so a board as wide as the
+    // column (340) pushed the journal under the bottom of the column
+    test('the board is not so high that the journal goes out of the column', () => {
+        const tile = boardTileSize({ width: 362, height: 460, rest: 135 }, 17);
+        expect(tile).toBe(13);
+        expect(17 * tile + 16 + 24 + 135 + 48).toBeLessThanOrEqual(460);
+    });
+
+    test('the board is as wide as the body when the column is high enough', () => {
+        expect(boardTileSize({ width: 362, height: 1000, rest: 135 }, 17)).toBe(20);
+        // before the height is measured (and in jsdom): the width only
+        expect(boardTileSize({ width: 362, height: 0, rest: 0 }, 17)).toBe(20);
+        expect(boardTileSize({ width: 362, height: 100, rest: 135 }, 17)).toBe(4);
     });
 });
 
