@@ -2,6 +2,7 @@ import reducer, {
     addSmalrubyConsoleLine,
     addSmalrubyConsoleWarning,
     clearSmalrubyConsole,
+    hideDefaultSmalrubyConsole,
     MAX_CONSOLE_LINES,
     resetSmalrubyConsole,
     setSmalrubyConsoleVisible,
@@ -13,7 +14,13 @@ import reducer, {
 describe('smalruby-console reducer', () => {
     test('is hidden with no lines at first', () => {
         expect(reducer(undefined, { type: 'anything' })).toEqual(smalrubyConsoleInitialState);
-        expect(smalrubyConsoleInitialState).toEqual({ visible: false, hiddenByUser: false, lines: [], unread: 0 });
+        expect(smalrubyConsoleInitialState).toEqual({
+            visible: false,
+            hiddenByUser: false,
+            shownByDefault: false,
+            lines: [],
+            unread: 0,
+        });
     });
 
     test('counts the lines printed while hidden, and forgets the count when shown', () => {
@@ -62,6 +69,42 @@ describe('smalruby-console reducer', () => {
         state = reducer(state, resetSmalrubyConsole());
         expect(state).toMatchObject({ visible: false, hiddenByUser: false });
         expect(reducer(state, showSmalrubyConsoleByDefault()).visible).toBe(true);
+    });
+
+    // The koshien practice game comes back when the Japanese tab is left (#3741): the console the Japanese
+    // tab showed is hidden, the console the user showed with `>_` stays.
+    test('hides the console the Japanese tab showed, as if it had not been shown', () => {
+        const shown = reducer(undefined, showSmalrubyConsoleByDefault());
+        expect(shown).toMatchObject({ visible: true, shownByDefault: true });
+        const state = reducer(shown, hideDefaultSmalrubyConsole());
+        expect(state).toMatchObject({ visible: false, hiddenByUser: false, shownByDefault: false });
+        // the next Japanese tab shows it again
+        expect(reducer(state, showSmalrubyConsoleByDefault()).visible).toBe(true);
+    });
+
+    test('keeps the console the user showed when the Japanese tab is left', () => {
+        const byButton = reducer(undefined, toggleSmalrubyConsole());
+        expect(byButton.shownByDefault).toBe(false);
+        // the Japanese tab does not take it over
+        const inJapaneseTab = reducer(byButton, showSmalrubyConsoleByDefault());
+        expect(inJapaneseTab).toBe(byButton);
+        expect(reducer(inJapaneseTab, hideDefaultSmalrubyConsole())).toBe(byButton);
+        // closed and opened again by the user: the user's console
+        let state = reducer(undefined, showSmalrubyConsoleByDefault());
+        state = reducer(state, toggleSmalrubyConsole());
+        state = reducer(state, toggleSmalrubyConsole());
+        expect(reducer(state, hideDefaultSmalrubyConsole()).visible).toBe(true);
+        // shown again for the program waiting for an answer, after the user closed it
+        state = reducer(undefined, showSmalrubyConsoleByDefault());
+        state = reducer(state, setSmalrubyConsoleVisible(false));
+        state = reducer(state, setSmalrubyConsoleVisible(true));
+        expect(reducer(state, hideDefaultSmalrubyConsole()).visible).toBe(true);
+    });
+
+    test('leaves a hidden console as it is when the Japanese tab is left', () => {
+        const hidden = reducer(reducer(undefined, toggleSmalrubyConsole()), toggleSmalrubyConsole());
+        expect(reducer(hidden, hideDefaultSmalrubyConsole())).toBe(hidden);
+        expect(reducer(undefined, hideDefaultSmalrubyConsole())).toEqual(smalrubyConsoleInitialState);
     });
 
     test('keeps the newest lines only', () => {

@@ -1,5 +1,6 @@
 import { getStageDimensions } from '../../../src/lib/screen-utils';
 import {
+    hideDefaultSmalrubyConsoleForKoshien,
     hideSmalrubyConsole,
     loadSmalrubyConsoleExtension,
     shouldLoadSmalrubyConsoleExtension,
@@ -13,7 +14,11 @@ import {
     JAPANESE_TAB_INDEX,
     RUBY_TAB_INDEX,
 } from '../../../src/reducers/editor-tab';
-import { resetSmalrubyConsole, showSmalrubyConsoleByDefault } from '../../../src/reducers/smalruby-console';
+import {
+    hideDefaultSmalrubyConsole,
+    resetSmalrubyConsole,
+    showSmalrubyConsoleByDefault,
+} from '../../../src/reducers/smalruby-console';
 
 describe('showSmalrubyConsole', () => {
     test('shows only the console, without the VM (the extension is not added here)', () => {
@@ -56,6 +61,37 @@ describe('shouldShowSmalrubyConsoleByDefault', () => {
                 activeTabIndex: BLOCKS_TAB_INDEX,
             }),
         ).toBe(false);
+    });
+});
+
+// The koshien practice game is the right column out of the Japanese tab: the console is shown by default only
+// in the Japanese tab (#3741, docs/extension-koshien/README.md「タブ」).
+describe('shouldShowSmalrubyConsoleByDefault with the koshien practice game', () => {
+    test('shows the console in the Japanese tab', () => {
+        expect(
+            shouldShowSmalrubyConsoleByDefault({
+                dnclMode: true,
+                activeTabIndex: JAPANESE_TAB_INDEX,
+                koshienGame: true,
+            }),
+        ).toBe(true);
+    });
+
+    test('leaves the practice game in the other tabs', () => {
+        for (const activeTabIndex of [BLOCKS_TAB_INDEX, COSTUMES_TAB_INDEX, RUBY_TAB_INDEX]) {
+            expect(shouldShowSmalrubyConsoleByDefault({ dnclMode: true, activeTabIndex, koshienGame: true })).toBe(
+                false,
+            );
+        }
+    });
+});
+
+describe('hideDefaultSmalrubyConsoleForKoshien', () => {
+    test('hides the console the Japanese tab showed', () => {
+        const dispatch = jest.fn();
+        hideDefaultSmalrubyConsoleForKoshien(dispatch);
+        expect(dispatch).toHaveBeenCalledTimes(1);
+        expect(dispatch).toHaveBeenCalledWith(hideDefaultSmalrubyConsole());
     });
 });
 
