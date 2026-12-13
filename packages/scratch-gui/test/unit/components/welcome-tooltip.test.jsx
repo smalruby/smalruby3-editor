@@ -1,21 +1,31 @@
 /* eslint-env jest */
 import '@testing-library/jest-dom';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import WelcomeTooltip, {
     FIVE_DAYS_MS,
+    SAVE_STATUS_HOLD_MS,
     STORAGE_KEY_DISMISSED,
     STORAGE_KEY_FIRST_SHOWN_AT,
     computeInitialVisibility,
+    isSaveStatusShown,
 } from '../../../src/components/welcome-tooltip/welcome-tooltip.jsx';
 
-const renderTooltip = (props) =>
-    render(
+const renderTooltip = (props) => {
+    const rendered = render(
         <IntlProvider locale="en">
             <WelcomeTooltip {...props} />
         </IntlProvider>,
     );
+    const rerenderTooltip = (nextProps) =>
+        rendered.rerender(
+            <IntlProvider locale="en">
+                <WelcomeTooltip {...nextProps} />
+            </IntlProvider>,
+        );
+    return { ...rendered, rerenderTooltip };
+};
 
 describe('WelcomeTooltip', () => {
     beforeEach(() => {
@@ -116,6 +126,100 @@ describe('WelcomeTooltip', () => {
             const { getByTestId } = renderTooltip({ onClick: jest.fn() });
             fireEvent.click(getByTestId('welcome-tooltip-close'));
             expect(lastEvent()).toMatchObject({ event: 'welcome', action: 'balloon_closed' });
+        });
+    });
+
+    // #3659: ふきだしがメニューバーの右の「直ちに保存」にかぶって押せなくなる
+    describe('while a save status is shown in the menu bar', () => {
+        beforeEach(() => {
+            jest.useFakeTimers();
+        });
+
+        afterEach(() => {
+            jest.useRealTimers();
+        });
+
+        test('hides the balloon without dismissing it', () => {
+            const { queryByTestId } = renderTooltip({ onClick: jest.fn(), saveStatusShown: true });
+            expect(queryByTestId('welcome-tooltip')).not.toBeInTheDocument();
+            expect(localStorage.getItem(STORAGE_KEY_DISMISSED)).toBeNull();
+        });
+
+        test('hides the balloon when a save status appears', () => {
+            const onClick = jest.fn();
+            const { queryByTestId, rerenderTooltip } = renderTooltip({ onClick, saveStatusShown: false });
+            expect(queryByTestId('welcome-tooltip')).toBeInTheDocument();
+            rerenderTooltip({ onClick, saveStatusShown: true });
+            expect(queryByTestId('welcome-tooltip')).not.toBeInTheDocument();
+        });
+
+        test('shows the balloon again after the save status is gone and "Project saved." has faded', () => {
+            const onClick = jest.fn();
+            const { queryByTestId, rerenderTooltip } = renderTooltip({ onClick, saveStatusShown: true });
+            rerenderTooltip({ onClick, saveStatusShown: false });
+            act(() => {
+                jest.advanceTimersByTime(SAVE_STATUS_HOLD_MS - 1);
+            });
+            expect(queryByTestId('welcome-tooltip')).not.toBeInTheDocument();
+            act(() => {
+                jest.advanceTimersByTime(1);
+            });
+            expect(queryByTestId('welcome-tooltip')).toBeInTheDocument();
+        });
+
+        test('stays hidden if the save status comes back before the hold ends', () => {
+            const onClick = jest.fn();
+            const { queryByTestId, rerenderTooltip } = renderTooltip({ onClick, saveStatusShown: true });
+            rerenderTooltip({ onClick, saveStatusShown: false });
+            act(() => {
+                jest.advanceTimersByTime(SAVE_STATUS_HOLD_MS - 1);
+            });
+            rerenderTooltip({ onClick, saveStatusShown: true });
+            act(() => {
+                jest.advanceTimersByTime(SAVE_STATUS_HOLD_MS);
+            });
+            expect(queryByTestId('welcome-tooltip')).not.toBeInTheDocument();
+        });
+    });
+
+    describe('isSaveStatusShown', () => {
+        const computer = (overrides) => ({
+            kind: 'computer',
+            status: 'idle',
+            dirtyCount: 0,
+            problem: null,
+            ...overrides,
+        });
+
+        test('is false with nothing to save', () => {
+            expect(isSaveStatusShown({})).toBe(false);
+            expect(isSaveStatusShown()).toBe(false);
+            expect(isSaveStatusShown({ saveTarget: computer(), projectChanged: true })).toBe(false);
+            expect(isSaveStatusShown({ saveTarget: { kind: 'none', dirtyCount: 3 } })).toBe(false);
+            expect(isSaveStatusShown({ googleDriveFile: { isGoogleDriveFile: true }, projectChanged: false })).toBe(
+                false,
+            );
+        });
+
+        test('is true while "Save directly" for a computer file is shown', () => {
+            expect(isSaveStatusShown({ saveTarget: computer({ dirtyCount: 1 }) })).toBe(true);
+            expect(isSaveStatusShown({ saveTarget: computer({ problem: 'permission' }) })).toBe(true);
+            expect(isSaveStatusShown({ saveTarget: computer({ status: 'saving' }) })).toBe(true);
+        });
+
+        test('is true while "Save directly" for Google Drive is shown', () => {
+            expect(isSaveStatusShown({ googleDriveFile: { isGoogleDriveFile: true }, projectChanged: true })).toBe(
+                true,
+            );
+        });
+
+        test('is true while saving or saved is shown', () => {
+            expect(isSaveStatusShown({ googleDriveSaveStatus: 'saving' })).toBe(true);
+            expect(isSaveStatusShown({ googleDriveSaveStatus: 'saved' })).toBe(true);
+            expect(isSaveStatusShown({ googleDriveSaveDirectStatus: 'saving' })).toBe(true);
+            expect(isSaveStatusShown({ googleDriveSaveDirectStatus: 'saved' })).toBe(true);
+            expect(isSaveStatusShown({ aiSaveStatus: 'saving' })).toBe(true);
+            expect(isSaveStatusShown({ googleDriveSaveDirectStatus: 'auth_error' })).toBe(false);
         });
     });
 });
