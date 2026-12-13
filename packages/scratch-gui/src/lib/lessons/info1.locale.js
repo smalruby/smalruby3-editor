@@ -177,7 +177,7 @@ export const ja = {
     [`${C}info1-h5-l1-compare.task`]:
         'kuru を 1 から 5 まで変えながら同じ 60 分をまねて、kuru ごとの待つ人数の最大を表示しよう',
     [`${C}info1-h5-l1-compare.step1`]:
-        '(02) の行のように、kuru を 1 から 5 まで増やすくり返しで、60 分のくり返しを包もう。matsu と saidai は、kuru ごとに 0 にもどすよ。',
+        '(01) の kuru = 3 を、吹き出しの (02) の行のように kuru を 1 から 5 まで増やすくり返しにして、60 分のくり返しを包もう。matsu と saidai は、kuru ごとに 0 にもどすよ。',
     [`${C}info1-h5-l1-compare.step2`]:
         'ツールバーの ▶ を押そう。kuru が大きいほど最大がふえるか、何回か動かして見よう。',
     [`${C}info1-h5-l1-compare.debug1`]:
@@ -368,7 +368,7 @@ export const jaHira = {
     [`${C}info1-h5-l1-compare.task`]:
         'kuru を 1 から 5 まで かえながら おなじ 60 ぷんを まねて、kuru ごとの まつ にんずうの さいだいを ひょうじしよう',
     [`${C}info1-h5-l1-compare.step1`]:
-        '(02) の ぎょうのように、kuru を 1 から 5 まで ふやす くりかえしで、60 ぷんの くりかえしを つつもう。matsu と saidai は、kuru ごとに 0 に もどすよ。',
+        '(01) の kuru = 3 を、ふきだしの (02) の ぎょうのように kuru を 1 から 5 まで ふやす くりかえしに して、60 ぷんの くりかえしを つつもう。matsu と saidai は、kuru ごとに 0 に もどすよ。',
     [`${C}info1-h5-l1-compare.step2`]:
         'ツールバーの ▶ を おそう。kuru が おおきい ほど さいだいが ふえるか、なんかいか うごかして みよう。',
     [`${C}info1-h5-l1-compare.debug1`]:
@@ -555,7 +555,7 @@ export const en = {
     [`${C}info1-h5-l1-compare.task`]:
         'Imitate the same 60 minutes while changing kuru from 1 to 5, and show the largest number waiting for each kuru',
     [`${C}info1-h5-l1-compare.step1`]:
-        'Like line (02), wrap the 60-minute loop in a loop that raises kuru from 1 to 5. Set matsu and saidai back to 0 for each kuru.',
+        'Change kuru = 3 on line (01) into a loop that raises kuru from 1 to 5, like line (02) in the balloon, and wrap the 60-minute loop in it. Set matsu and saidai back to 0 for each kuru.',
     [`${C}info1-h5-l1-compare.step2`]:
         'Press ▶ on the toolbar. Run it a few times and see whether the largest number grows with kuru.',
     [`${C}info1-h5-l1-compare.debug1`]:

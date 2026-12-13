@@ -7862,8 +7862,9 @@ const info1H5Lesson1 = defineLesson({
             card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.VARIABLES },
             task: challengeMessage('info1-h5-l1-compare', 'task'),
             setup: { code: h5QueueCode(3) },
+            // 書きかえるのは、いまのプログラムの (01) の kuru = 3（答えでは (02) の kuru のくり返しになる）
             steps: withTitles('info1-h5-l1-compare', [
-                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(2), ruby: H5_COMPARE_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(1), ruby: H5_COMPARE_JA },
                 H0_RUN,
             ]),
             debug: debugTips('info1-h5-l1-compare', 2),
