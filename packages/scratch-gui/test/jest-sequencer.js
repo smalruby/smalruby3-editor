@@ -60,7 +60,7 @@ const SLOW_TESTS = {
     'test/integration/lesson-goal.test.js': 33,
     'test/integration/v1-detection-prompt.test.js': 33,
     'test/integration/smalruby-help-menu.test.js': 32,
-    'test/integration/smalruby-lessons.test.js': 32,
+    'test/integration/smalruby-lessons.test.js': 62,
     'test/integration/project-state.test.js': 31,
     'test/integration/smalruby-lesson0.test.js': 30,
     'test/integration/localization.test.js': 29,

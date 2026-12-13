@@ -94,6 +94,44 @@ describe('Smalruby Lessons', () => {
         expect(await getLogs()).toEqual([]);
     });
 
+    // 先生が配る `?lesson=` の URL で開いても、レッスン表から開いたときと同じスプライトで始まる（#3772）。
+    // 起動時の既定の作品の読み込みと重なって、準備が 2 回走り、ネコが残ってスプライトが 2 つずつ入っていた
+    const readSprites = async () => {
+        await findByXpath(byTestId('lesson-task-bar'));
+        // 準備が 2 回走っていたときにあとから足されるスプライト・プログラムも待つ
+        await driver.sleep(3000);
+        return driver.executeScript(`
+            const names = Array.from(document.querySelectorAll('[class*="sprite-selector-item_sprite-name"]'))
+                .map(e => e.textContent).sort();
+            const vm = window.smalruby && window.smalruby.vm;
+            const scripts = vm ? Object.fromEntries(vm.runtime.targets
+                .filter(t => !t.isStage && t.isOriginal)
+                .map(t => [t.getName(), t.blocks.getScripts().length])) : null;
+            return { names, scripts };
+        `);
+    };
+
+    test.each([
+        ['guidebook-wo-tsukurou/guide-l1/guide-l1-intro', ['Arrow1', 'Buildings', 'Tree1']],
+        ['guidebook-wo-tsukurou/guide-l1/guide-l1-signal', ['Arrow1', 'Buildings', 'Tree1']],
+        ['catch-game-wo-tsukurou/catch-l1/catch-l1-bowl', ['Apple', 'Bowl']],
+    ])('opening %s from the URL starts like opening it from the menu (#3772)', async (lesson, names) => {
+        // メニューから開いたとき（起動の読み込みが済んでから始める）
+        await loadUri(`${uri}?no_beforeunload=1`);
+        await waitForLoadingFinished();
+        await startChallenge(driver, lesson.split('/')[2]);
+        const fromMenu = await readSprites();
+        expect(fromMenu.names).toEqual(names);
+
+        // URL で開いたとき: スプライトもプログラム（setup.code / setup.spriteCodes）も同じで、1 回だけ入る
+        await loadUri(`${uri}?no_beforeunload=1&lesson=${lesson}`);
+        await waitForLoadingFinished();
+        const fromUrl = await readSprites();
+        expect(fromUrl.names).toEqual(names);
+        expect(fromUrl.scripts).toEqual(fromMenu.scripts);
+        expect(await getLogs()).toEqual([]);
+    });
+
     test('"End lesson" leaves the lesson, keeps the program and gives back every block', async () => {
         await loadUri(`${uri}?no_beforeunload=1`);
         await waitForLoadingFinished();
