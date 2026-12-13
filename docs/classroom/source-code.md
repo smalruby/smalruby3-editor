@@ -79,6 +79,7 @@ smalruby3-editor/
 │   │   │   ├── use-teacher-classroom.js ← 先生用フック統合（他フックを束ねる）
 │   │   │   ├── use-teacher-notifications.js ← お知らせセンター (EPIC #1111)
 │   │   │   ├── classroom-teacher-menu.jsx ← 先生メニューのコンテナ（リロード時のログイン復元・ナビ要求）#1199
+│   │   │   ├── classroom-teacher-intl.jsx ← 先生の画面を包み、ja-Hira のときだけ ja の文言で出す（lib/classroom-teacher-intl.js の teacherIntlOverride で判断）#3750
 │   │   │   ├── use-teacher-auth.js    ← 認証フック（Google/Microsoft 共通）
 │   │   │   ├── use-teacher-classrooms.js ← 課題 CRUD + 自動リフレッシュ
 │   │   │   ├── use-teacher-submissions.js ← 提出管理・一括ダウンロード

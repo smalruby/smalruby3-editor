@@ -253,6 +253,7 @@ src/containers/*
 !src/containers/classroom-submit-reminder.jsx
 !src/containers/use-kick-request-polling.js
 !src/containers/classroom-teacher-modal.jsx
+!src/containers/classroom-teacher-intl.jsx
 !src/containers/classroom-teacher-modal-host.jsx
 !src/containers/classroom-teacher-work-bar.jsx
 !src/containers/classroom-teacher-menu.jsx
@@ -377,6 +378,7 @@ src/lib/*
 !src/lib/classroom-escape-layers.js
 !src/lib/ime-composing.js
 !src/lib/kept-state.js
+!src/lib/classroom-teacher-intl.js
 !src/lib/classroom-teacher-work.js
 !src/lib/classroom-presence.js
 !src/lib/shared-assignment-taxonomy.js
@@ -851,6 +853,8 @@ test/unit/containers/*
 !test/unit/containers/use-teacher-submissions-open.test.js
 !test/unit/containers/use-before-unload-while.test.js
 !test/unit/containers/classroom-teacher-modal-leave.test.jsx
+!test/unit/containers/classroom-teacher-intl.test.jsx
+!test/unit/containers/alert-teacher-intl.test.jsx
 !test/unit/containers/classroom-teacher-modal-host.test.jsx
 !test/unit/containers/classroom-teacher-modal-hide-memory.test.jsx
 !test/unit/containers/classroom-teacher-work-bar.test.jsx
