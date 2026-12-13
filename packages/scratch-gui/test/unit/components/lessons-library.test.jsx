@@ -82,10 +82,11 @@ describe('LessonsLibrary', () => {
         expect(getByTestId('lessons-library-search').querySelector('input')).toHaveAttribute('placeholder', 'Search');
         expect(getByTestId('lessons-library-tab-blocks')).toHaveTextContent('Blocks');
         expect(getByTestId('lessons-library-tab-blocks')).toHaveAttribute('aria-pressed', 'true');
-        // Ruby・日本語のボタンは、コースができたら出す（Ruby は「きょうからプログラマー（Ruby）」がある・#3045）
+        // Ruby・日本語のボタンは、コースができたら出す（Ruby は「きょうからプログラマー（Ruby）」がある・#3045。
+        // 日本語は情報Ⅰのコースがある・#3681。日本語タブの無い表示の言葉で隠すのはコンテナの coursesForLibrary）
         expect(getByTestId('lessons-library-tab-ruby')).toHaveTextContent('Ruby');
         expect(getByTestId('lessons-library-tab-ruby')).toHaveAttribute('aria-pressed', 'false');
-        expect(queryByTestId('lessons-library-tab-dncl')).not.toBeInTheDocument();
+        expect(getByTestId('lessons-library-tab-dncl')).toHaveAttribute('aria-pressed', 'false');
         // 上の段はコースのボタンではなく、ジャンル（カテゴリ）へのリンク（#3286）。点線のコースのボタンは無い
         expect(queryByTestId('lessons-library-course-nav')).not.toBeInTheDocument();
         expect(

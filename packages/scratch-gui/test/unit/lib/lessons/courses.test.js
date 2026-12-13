@@ -1124,6 +1124,8 @@ describe('lesson courses', () => {
         // プログラムは吹き出しに入りきらない・教員レビュー）
         test.each(['ja', 'ja-Hira', 'en'])('every hat block of the answer is drawn in a hint (%s)', (locale) => {
             countedChallenges().forEach((c) => {
+                // 日本語タブ（日本語のコース）のプログラムはハットを持たない（▶・緑の旗でそのまま動かす・#3681）
+                if (findChallenge(c.id).course.language === LANGUAGES.DNCL) return;
                 const { code, spriteCodes } = challengeCodeFor(c, locale);
                 const setupCodes = ((c.setup && c.setup.spriteCodes) || []).map(
                     (s) => `${s.sprite}\u0000${localizeCode(s.code, locale)}`,
