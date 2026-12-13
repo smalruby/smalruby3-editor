@@ -14,7 +14,6 @@ import {
     onLoadedProject,
     restoreProjectState,
     setProjectId,
-    requestProjectUpload,
 } from '../reducers/project-state';
 import { setProjectTitle } from '../reducers/project-title';
 import intlShape from './intlShape';
@@ -57,7 +56,9 @@ const URLLoaderHOC = function (WrappedComponent) {
         }
 
         componentDidUpdate(prevProps) {
-            if (this.props.isLoadingUpload && !prevProps.isLoadingUpload) {
+            // A URL load no longer goes through LOADING_VM_FILE_UPLOAD (#3667), so
+            // this only reacts to the other loaders' uploads, as before.
+            if (this.props.isLoadingUpload && !prevProps.isLoadingUpload && !this.loadInFlight) {
                 this.handleFinishedLoadingUpload();
             }
         }
@@ -68,7 +69,7 @@ const URLLoaderHOC = function (WrappedComponent) {
         }
 
         handleUrlSubmit(url, errorCallback) {
-            const { intl, isShowingWithoutId, loadingState, projectChanged, userOwnsProject } = this.props;
+            const { intl, isShowingWithoutId, projectChanged, userOwnsProject } = this.props;
 
             // Ignore repeated submits while a load is in flight. The modal also
             // disables its controls, but this guards the programmatic path (e.g.
@@ -104,19 +105,23 @@ const URLLoaderHOC = function (WrappedComponent) {
                 // can post the error back into the *same* modal instance on
                 // failure. The modal is closed in `loadScratchProjectFromUrl`
                 // only after the project has loaded successfully.
-                this.props.requestProjectUpload(loadingState);
+                //
+                // Start the load here instead of waiting for LOADING_VM_FILE_UPLOAD
+                // in componentDidUpdate. SBFileUploaderHOC wraps this HOC in gui.jsx
+                // and sees that state first: with no file to read, it cancels the
+                // upload in the same update, so this HOC never saw the change and the
+                // modal stayed on "Loading..." without fetching anything (#3667).
+                this.loadScratchProjectFromUrl(this.projectIdToLoad);
             } else {
                 this.props.closeUrlLoaderModal();
+                this.projectIdToLoad = null;
+                this.projectUrlToLoad = null;
                 this.urlLoaderErrorCallback = null;
             }
         }
 
         handleFinishedLoadingUpload() {
-            if (this.projectIdToLoad) {
-                this.loadScratchProjectFromUrl(this.projectIdToLoad);
-            } else {
-                this.props.cancelFileUpload(this.props.loadingState);
-            }
+            this.props.cancelFileUpload(this.props.loadingState);
         }
 
         loadScratchProjectFromUrl(projectId) {
@@ -237,7 +242,6 @@ const URLLoaderHOC = function (WrappedComponent) {
                 openUrlLoaderModal: _openUrlLoaderModalProp,
                 projectChanged: _projectChanged,
                 reduxProjectId: _reduxProjectId,
-                requestProjectUpload: _requestProjectUploadProp,
                 restorePreviousProjectState: _restorePreviousProjectStateProp,
                 setProjectId: _setProjectIdProp,
                 studuinoLessonCourseId: _studuinoLessonCourseId,
@@ -278,7 +282,6 @@ const URLLoaderHOC = function (WrappedComponent) {
         openUrlLoaderModal: PropTypes.func,
         projectChanged: PropTypes.bool,
         reduxProjectId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-        requestProjectUpload: PropTypes.func,
         restorePreviousProjectState: PropTypes.func,
         setProjectId: PropTypes.func,
         storage: GUIStoragePropType,
@@ -324,7 +327,6 @@ const URLLoaderHOC = function (WrappedComponent) {
         onLoadingStarted: () => dispatch(openLoadingProject()),
         onSetProjectTitle: (title) => dispatch(setProjectTitle(title)),
         openUrlLoaderModal: () => dispatch(openUrlLoaderModal()),
-        requestProjectUpload: (loadingState) => dispatch(requestProjectUpload(loadingState)),
         restorePreviousProjectState: (projectId) => dispatch(restoreProjectState(projectId)),
         setProjectId: (projectId) => dispatch(setProjectId(projectId)),
     });

@@ -58,7 +58,6 @@ describe('URLLoaderHOC (#972)', () => {
         onLoadingFinished: jest.fn(),
         onSetProjectTitle: jest.fn(),
         setProjectId: jest.fn(),
-        requestProjectUpload: jest.fn(),
         closeUrlLoaderModal: jest.fn(),
         closeFileMenu: jest.fn(),
         openUrlLoaderModal: jest.fn(),
@@ -88,18 +87,13 @@ describe('URLLoaderHOC (#972)', () => {
 
         const props = makeProps();
         const errorCallback = jest.fn();
-        const { rerender } = renderWithIntl(<WrappedComponent {...props} isLoadingUpload={false} />);
+        renderWithIntl(<WrappedComponent {...props} isLoadingUpload={false} />);
 
-        // Submit sets the pending project id; the load only kicks off once the
-        // upload machinery flips isLoadingUpload (componentDidUpdate).
+        // Submit starts the load right away (it does not wait for the upload
+        // state, which SBFileUploaderHOC cancels first in gui.jsx · #3667).
         act(() => {
             capturedProps.onUrlLoaderSubmit(SCRATCH_URL, errorCallback);
         });
-        rerender(
-            <IntlProvider locale="en" messages={{}}>
-                <WrappedComponent {...props} isLoadingUpload />
-            </IntlProvider>,
-        );
 
         // Flush the async fetch/catch chain.
         await act(async () => {
@@ -118,6 +112,7 @@ describe('URLLoaderHOC (#972)', () => {
     });
 
     test('exposes urlLoaderLoading=true to the modal while a load is in flight (#972)', () => {
+        fetchProjectInfo.mockReturnValue(new Promise(() => {}));
         const props = makeProps();
         renderWithIntl(<WrappedComponent {...props} isLoadingUpload={false} />);
 
@@ -133,8 +128,8 @@ describe('URLLoaderHOC (#972)', () => {
     });
 
     test('rapid repeat submits only kick off a single load (#972)', () => {
-        const requestProjectUpload = jest.fn();
-        const props = makeProps({ requestProjectUpload });
+        fetchProjectInfo.mockReturnValue(new Promise(() => {}));
+        const props = makeProps();
         renderWithIntl(<WrappedComponent {...props} isLoadingUpload={false} />);
 
         act(() => {
@@ -145,7 +140,38 @@ describe('URLLoaderHOC (#972)', () => {
             capturedProps.onUrlLoaderSubmit(SCRATCH_URL, jest.fn());
         });
 
-        expect(requestProjectUpload).toHaveBeenCalledTimes(1);
+        expect(fetchProjectInfo).toHaveBeenCalledTimes(1);
+        expect(props.setProjectId).toHaveBeenCalledTimes(1);
+    });
+
+    test('ほかの入口の読みこみ（ファイル）では、URL の作品を読まずに、これまでどおり取り消すだけ（#3667）', () => {
+        const props = makeProps();
+        const { rerender } = renderWithIntl(<WrappedComponent {...props} isLoadingUpload={false} />);
+        rerender(
+            <IntlProvider locale="en" messages={{}}>
+                <WrappedComponent {...props} isLoadingUpload />
+            </IntlProvider>,
+        );
+
+        expect(props.cancelFileUpload).toHaveBeenCalledTimes(1);
+        expect(fetchProjectInfo).not.toHaveBeenCalled();
+    });
+
+    test('URL の読みこみ中は、ほかの入口の読みこみを取り消さない（#3667）', () => {
+        fetchProjectInfo.mockReturnValue(new Promise(() => {}));
+        const props = makeProps();
+        const { rerender } = renderWithIntl(<WrappedComponent {...props} isLoadingUpload={false} />);
+        act(() => {
+            capturedProps.onUrlLoaderSubmit(SCRATCH_URL, jest.fn());
+        });
+        rerender(
+            <IntlProvider locale="en" messages={{}}>
+                <WrappedComponent {...props} isLoadingUpload />
+            </IntlProvider>,
+        );
+
+        expect(props.cancelFileUpload).not.toHaveBeenCalled();
+        expect(fetchProjectInfo).toHaveBeenCalledTimes(1);
     });
 });
 
@@ -205,7 +231,6 @@ describe('URLLoaderHOC — コースの途中の Studuino モードの作品（#
             onLoadingFinished: jest.fn(),
             onSetProjectTitle: jest.fn(),
             setProjectId: jest.fn(),
-            requestProjectUpload: jest.fn(),
             closeUrlLoaderModal: jest.fn(),
             closeFileMenu: jest.fn(),
             openUrlLoaderModal: jest.fn(),
@@ -214,15 +239,10 @@ describe('URLLoaderHOC — コースの途中の Studuino モードの作品（#
             onLoadedProject: jest.fn(),
         };
         const errorCallback = jest.fn();
-        const { rerender } = renderWithIntl(<WrappedComponent {...props} isLoadingUpload={false} />);
+        renderWithIntl(<WrappedComponent {...props} isLoadingUpload={false} />);
         act(() => {
             capturedProps.onUrlLoaderSubmit(SCRATCH_URL, errorCallback);
         });
-        rerender(
-            <IntlProvider locale="en" messages={{}}>
-                <WrappedComponent {...props} isLoadingUpload />
-            </IntlProvider>,
-        );
         await flush();
         return { props, errorCallback };
     };
@@ -264,5 +284,103 @@ describe('URLLoaderHOC — コースの途中の Studuino モードの作品（#
         expect(outside.props.onAskStuduinoLoad).not.toHaveBeenCalled();
         expect(loadProjectWithChecks).toHaveBeenCalledTimes(1);
         expect(outside.props.onLoadedProject).toHaveBeenCalled();
+    });
+});
+
+// gui.jsx と同じ重ね方（SBFileUploaderHOC の内側に URLLoaderHOC）で、本物の store を通して読みこむ（#3667）。
+// 外側の SBFileUploaderHOC は「読むファイルが無い」と見て、LOADING_VM_FILE_UPLOAD を同じ更新の中で取り消す。
+// URL の読みこみがこの移り変わりを待っていると、内側に届く前に消されて「読み込み中…」のまま止まる。
+describe('URLLoaderHOC — gui.jsx と同じく SBFileUploaderHOC の内側に重ねたとき（#3667）', () => {
+    const { Provider } = require('react-redux');
+    const { combineReducers, createStore } = require('redux');
+    const SBFileUploaderHOC = require('../../../src/lib/sb-file-uploader-hoc.jsx').default;
+    const projectStateReducer = require('../../../src/reducers/project-state').default;
+
+    const Composed = SBFileUploaderHOC(URLLoaderHOC(RecordingChild));
+
+    const makeStore = (storage) => {
+        const vm = {};
+        return createStore(
+            combineReducers({
+                scratchGui: combineReducers({
+                    projectState: projectStateReducer,
+                    projectChanged: () => false,
+                    test: () => ({ isTest: true }),
+                    lessonMode: () => null,
+                    config: () => ({ storage }),
+                    vm: () => vm,
+                }),
+                session: () => ({}),
+            }),
+            {
+                scratchGui: {
+                    projectState: {
+                        error: null,
+                        projectData: null,
+                        projectId: '0',
+                        loadingState: LoadingState.SHOWING_WITHOUT_ID,
+                    },
+                },
+            },
+        );
+    };
+
+    const flush = () =>
+        act(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        });
+
+    const render = (store) =>
+        renderWithIntl(
+            <Provider store={store}>
+                <Composed />
+            </Provider>,
+        );
+
+    beforeEach(() => {
+        fetchProjectInfo.mockReset();
+        loadProjectWithChecks.mockClear();
+        capturedProps = null;
+    });
+
+    test('［開く］で作品を取りに行き、読みこむ', async () => {
+        fetchProjectInfo.mockResolvedValue({ project_token: 't' });
+        const storage = {
+            setProjectToken: jest.fn(),
+            scratchStorage: {
+                load: jest.fn(() => Promise.resolve({ data: '{}' })),
+                AssetType: { Project: 'Project' },
+                DataFormat: { JSON: 'json' },
+            },
+        };
+        const store = makeStore(storage);
+        render(store);
+
+        act(() => {
+            capturedProps.onUrlLoaderSubmit(SCRATCH_URL, jest.fn());
+        });
+        await flush();
+
+        expect(fetchProjectInfo).toHaveBeenCalledWith(expect.any(String), '123456789');
+        expect(loadProjectWithChecks).toHaveBeenCalledTimes(1);
+        expect(capturedProps.urlLoaderLoading).toBe(false);
+        expect(store.getState().scratchGui.projectState.projectId).toBe('123456789');
+    });
+
+    test('読めない作品なら、同じモーダルに失敗の文を出し、入力欄を押せるようにもどす', async () => {
+        fetchProjectInfo.mockRejectedValue(new Error('boom'));
+        const store = makeStore({});
+        render(store);
+
+        const errorCallback = jest.fn();
+        act(() => {
+            capturedProps.onUrlLoaderSubmit(SCRATCH_URL, errorCallback);
+        });
+        await flush();
+
+        expect(fetchProjectInfo).toHaveBeenCalledTimes(1);
+        expect(errorCallback).toHaveBeenCalledTimes(1);
+        expect(capturedProps.urlLoaderLoading).toBe(false);
+        expect(store.getState().scratchGui.projectState.loadingState).toBe(LoadingState.SHOWING_WITHOUT_ID);
     });
 });
