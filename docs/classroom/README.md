@@ -79,6 +79,8 @@ Smalruby Classroom は、日本の学校の授業で Smalruby を使うための
 - しくみ: 先生の部品を `ClassroomTeacherIntl`（`src/containers/classroom-teacher-intl.jsx`）で包む（先生のログイン切れの帯は、upstream のアラートのコンテナ `src/containers/alert.jsx` の中で包む）。`ja-Hira` のときだけ、locale `ja`・文言を `ja` にした `IntlProvider` で包み、ほかの言語ではそのまま出す。包むかの判断は `src/lib/classroom-teacher-intl.js` の `teacherIntlOverride`。
 - 包んだ中では `intl.locale` が `ja` になるので、生徒が読む文の言語（レッスンの説明）は `intl.locale` ではなく、エディタの本来の言語（Redux の `locales.locale`）で決める（`useTeacherAssignment` の `editorLocale`）。
 - 先生が「先生の選んだ課題」から開く生徒の画面（`ClassroomModal`）は、生徒が見るものの確認なので包まない（ひらがなのまま）。
+- 訳の置き場: 先生の画面の訳は `ja.js`（漢字）と `en.js` に置き、`ja-Hira.js` には置かない（使わない訳をまちがえて直さないため）。`ja-Hira.js` に置く `gui.classroom*` の訳は、生徒の画面（包まない側）が使うものだけ。先生の画面の文を直すときは `ja.js` と `en.js` を直す。
+- 見張り: `test/unit/lib/classroom-ja-hira-catalog.test.js` が、アプリの入り口（`src/containers/gui.jsx`）から import をたどって生徒の画面が使う `gui.classroom*` のキーを集め（先生の画面の入り口の先はたどらない）、`ja-Hira.js` のキーと過不足なく一致するかを確かめる。先生の画面を置くファイルが `ClassroomTeacherIntl` で包んでいるかも確かめる。生徒の画面に文を足したら `ja-Hira.js` にも足し、先生の画面だけの文は足さない。
 
 ## Mesh v2 ドメインの自動連動
 

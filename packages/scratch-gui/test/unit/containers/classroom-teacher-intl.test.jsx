@@ -19,14 +19,15 @@ import jaHira from '../../../src/locales/ja-Hira.js';
 import ja from '../../../src/locales/ja.js';
 import localesReducer, { localesInitialState, selectLocale, setLocales } from '../../../src/reducers/locales.js';
 
-const KEY = 'gui.classroom.teacherWorkBar.backToGrading';
+// ja と ja-Hira の両方にあり、文の違うキー（ja-Hira に置くのは生徒の画面のキーだけ・#3751）
+const KEY = 'gui.classroomPeerPanel.title';
 
 const Probe = ({ testId }) => {
     const intl = useIntl();
     return (
         <span data-testid={testId}>
             <span data-testid={`${testId}-locale`}>{intl.locale}</span>
-            <FormattedMessage defaultMessage="‹ Back to grading" id={KEY} />
+            <FormattedMessage defaultMessage="Classmates' work" id={KEY} />
         </span>
     );
 };
@@ -69,7 +70,7 @@ describe('ClassroomTeacherIntl (#3750)', () => {
 
     test('en では包まない（英語のまま）', () => {
         renderWith('en');
-        expect(screen.getByTestId('teacher')).toHaveTextContent('‹ Back to grading');
+        expect(screen.getByTestId('teacher')).toHaveTextContent("Classmates' work");
         expect(screen.getByTestId('teacher-locale')).toHaveTextContent(/^en$/);
     });
 });

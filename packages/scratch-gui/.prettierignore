@@ -914,6 +914,7 @@ test/unit/lib/*
 !test/unit/lib/classroom-standard-created.test.js
 !test/unit/lib/ruby-to-blocks-converter-hoc.test.jsx
 !test/unit/lib/classroom-error-messages.test.js
+!test/unit/lib/classroom-ja-hira-catalog.test.js
 !test/unit/lib/classroom-student-steps.test.js
 !test/unit/lib/classroom-student-analytics.test.js
 !test/unit/lib/classroom-menu-submit.test.js

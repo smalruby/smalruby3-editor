@@ -147,7 +147,7 @@ smalruby3-editor/
 │   │   │   └── alerts.js             ← Alert 状態管理（showRejoin 対応）
 │   │   └── locales/
 │   │       ├── ja.js                  ← 日本語
-│   │       ├── ja-Hira.js             ← ひらがな
+│   │       ├── ja-Hira.js             ← ひらがな（クラス管理は生徒の画面の訳だけ。先生の画面は ja を使う）
 │   │       └── en.js                  ← 英語
 │   └── test/
 │       └── unit/reducers/
