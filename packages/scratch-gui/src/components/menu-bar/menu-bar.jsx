@@ -47,7 +47,11 @@ import GoogleDriveSaveDialog from '../google-drive-save-dialog/google-drive-save
 // === Smalruby: End of google drive ===
 import SettingsMenu from './settings-menu.jsx';
 // === Smalruby: Start of welcome tooltip ===
-import WelcomeTooltip from '../welcome-tooltip/welcome-tooltip.jsx';
+import WelcomeTooltip, {
+    isComputerFileSaveStatusShown,
+    isSaveStatusShown
+} from '../welcome-tooltip/welcome-tooltip.jsx';
+import {getSaveTarget} from '../../reducers/save-target';
 // === Smalruby: End of welcome tooltip ===
 // === Smalruby: Start of lessons button ===
 import lessonsIcon from '../../lib/assets/icon--tutorials.svg';
@@ -821,11 +825,16 @@ class MenuBar extends React.Component {
                 {/* The balloon sits just left of "?", where the teacher menu is
                     while a teacher is logged in (#1299). It stays hidden in lesson
                     mode, where it would cover the lesson task bar (#1498), and while
-                    a student is in a class, where it would cover 「提出する」 (#1795). */}
+                    a student is in a class, where it would cover 「提出する」 (#1795).
+                    It also hides while "Save directly" or "Saving..." is shown on the
+                    right of the menu bar, which it would cover (#3659). */}
                 {this.props.classroomTeacherLoggedIn ||
                 this.props.lessonModeActive ||
                 (this.props.classroomClassName && this.props.classroomSeatNumber) ? null : (
-                    <WelcomeTooltip onClick={this.handleClickWelcomeTooltip} />
+                    <WelcomeTooltip
+                        saveStatusShown={isSaveStatusShown(this.props)}
+                        onClick={this.handleClickWelcomeTooltip}
+                    />
                 )}
                 {/* === Smalruby: End of welcome tooltip === */}
                 <img
@@ -1995,6 +2004,7 @@ MenuBar.propTypes = {
     googleDriveSaveDirectStatus: PropTypes.string,
     googleDriveSaveStatus: PropTypes.string,
     aiSaveStatus: PropTypes.string,
+    computerFileSaveStatusShown: PropTypes.bool, // welcome tooltip (#3659)
     // === Smalruby: End of smalruby menu props ===
     intl: intlShape,
     // === Smalruby: Start of google drive ===
@@ -2187,6 +2197,8 @@ const mapStateToProps = (state, ownProps) => {
         aiSaveStatus: state.scratchGui.koshienFile.aiSaveStatus,
         googleDriveFile: state.scratchGui.googleDriveFile,
         isGoogleDriveFile: state.scratchGui.googleDriveFile.isGoogleDriveFile,
+        // A boolean, not the save target, so the menu bar does not render again on every change (#3659)
+        computerFileSaveStatusShown: isComputerFileSaveStatusShown(getSaveTarget(state)),
         // === Smalruby: End of smalruby menu state ===
         isRtl: state.locales.isRtl,
         isUpdating: getIsUpdating(loadingState),
