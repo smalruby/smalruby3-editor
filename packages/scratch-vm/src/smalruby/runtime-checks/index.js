@@ -10,10 +10,58 @@
 // so the Ruby mode and block-only projects keep the original functions and speed.
 
 const log = require('../../util/log');
+const Cast = require('../../util/cast');
 const { CHECKS } = require('./checks');
 const { findBlockId } = require('./block-id');
 
 const RUNTIME_CHECK_VIOLATION = 'SMALRUBY_RUNTIME_CHECK_VIOLATION';
+
+// `and` / `or`: the blocks of Scratch evaluate both sides, but a program of the
+// Japanese mode (and Ruby) does not read the right side when the left side decides,
+// as in `i <= 要素数(A) and A[i] != x`. A violation inside the right side waits for
+// its and / or, and is dropped when the left side decided (Issue #3677).
+const GATES = {
+    operator_and: (left) => !Cast.toBoolean(left),
+    operator_or: (left) => Cast.toBoolean(left),
+};
+
+/**
+ * The name of the input of `parent` that has the block `childId`, or undefined.
+ * @param {object} parent - The parent block.
+ * @param {string} childId - The block in it.
+ * @returns {string|undefined} The input name.
+ */
+const inputNameOf = (parent, childId) =>
+    Object.keys(parent.inputs).find((name) => {
+        const input = parent.inputs[name];
+        return input && input.block === childId;
+    });
+
+/**
+ * The and / or whose right side (OPERAND2) has the block in it, or null. It goes up
+ * through the inputs of reporters only: a block in a C block or after another is a
+ * statement of its own.
+ * @param {object} container - The block container.
+ * @param {?string} blockId - The block.
+ * @returns {?string} The id of the and / or.
+ */
+const enclosingGate = (container, blockId) => {
+    if (!container || typeof container.getBlock !== 'function') return null;
+    let childId = blockId;
+    let child = childId ? container.getBlock(childId) : null;
+    while (child && child.parent) {
+        const parent = container.getBlock(child.parent);
+        if (!parent || !parent.inputs) return null;
+        const inputName = inputNameOf(parent, childId);
+        if (!inputName || inputName.startsWith('SUBSTACK')) return null;
+        if (Object.prototype.hasOwnProperty.call(GATES, parent.opcode) && inputName === 'OPERAND2') {
+            return parent.id;
+        }
+        childId = parent.id;
+        child = parent;
+    }
+    return null;
+};
 
 const isThenable = (value) => value !== null && typeof value === 'object' && typeof value.then === 'function';
 
@@ -48,6 +96,8 @@ class RuntimeChecks {
         this._byOpcode = indexByOpcode(checks);
         // opcode -> {original, wrapped}
         this._installed = new Map();
+        // thread -> (id of an and / or -> the violations waiting for it)
+        this._waiting = new WeakMap();
     }
 
     static get RUNTIME_CHECK_VIOLATION() {
@@ -81,7 +131,14 @@ class RuntimeChecks {
             if (typeof original !== 'function') continue;
             const wrapped = this._wrap(opcode, original, entries);
             primitives[opcode] = wrapped;
-            this._installed.set(opcode, { original, wrapped });
+            this._installed.set(opcode, { opcode, original, wrapped });
+        }
+        for (const opcode of Object.keys(GATES)) {
+            const original = primitives[opcode];
+            if (typeof original !== 'function') continue;
+            const wrapped = this._wrapGate(opcode, original);
+            primitives[opcode] = wrapped;
+            this._installed.set(`gate:${opcode}`, { opcode, original, wrapped });
         }
         this._resetExecuteCaches();
     }
@@ -92,11 +149,13 @@ class RuntimeChecks {
     disable() {
         if (!this.enabled) return;
         const primitives = this.runtime._primitives;
-        for (const [opcode, { original, wrapped }] of this._installed) {
+        // The last wrapped first, as a gate may wrap a check of the same block.
+        for (const { opcode, original, wrapped } of [...this._installed.values()].reverse()) {
             // Leave it alone if someone else replaced it after us.
             if (primitives[opcode] === wrapped) primitives[opcode] = original;
         }
         this._installed.clear();
+        this._waiting = new WeakMap();
         this._resetExecuteCaches();
     }
 
@@ -150,28 +209,83 @@ class RuntimeChecks {
     }
 
     _where(args, util) {
+        const thread = util && util.thread ? util.thread : null;
         return {
             blockId: findBlockId(args, util),
             targetId: util && util.target ? util.target.id : null,
+            thread,
+            container: thread ? thread.blockContainer : null,
         };
     }
 
     _emit(check, opcode, args, util, violation, where) {
+        const { blockId, targetId, thread, container } = where || this._where(args, util);
+        const event = {
+            checkId: check.id,
+            message: check.message,
+            opcode,
+            blockId,
+            targetId,
+            values: violation,
+        };
+        this._deliver(event, blockId, thread, container);
+    }
+
+    /**
+     * Report a violation, or keep it until the and / or whose right side has `fromId`
+     * runs (see GATES).
+     * @param {object} event - The violation.
+     * @param {?string} fromId - The block to look up from.
+     * @param {?object} thread - The thread running the block.
+     * @param {?object} container - The block container of the thread.
+     */
+    _deliver(event, fromId, thread, container) {
+        let gateId = null;
+        try {
+            gateId = thread ? enclosingGate(container, fromId) : null;
+        } catch (e) {
+            gateId = null;
+        }
+        if (gateId) {
+            if (!this._waiting.has(thread)) this._waiting.set(thread, new Map());
+            const waiting = this._waiting.get(thread);
+            if (!waiting.has(gateId)) waiting.set(gateId, []);
+            waiting.get(gateId).push(event);
+            return;
+        }
         // The listeners run inside the block, so an error in one of them must not
         // stop the program either.
         try {
-            const { blockId, targetId } = where || this._where(args, util);
-            this.runtime.emit(RUNTIME_CHECK_VIOLATION, {
-                checkId: check.id,
-                message: check.message,
-                opcode,
-                blockId,
-                targetId,
-                values: violation,
-            });
+            this.runtime.emit(RUNTIME_CHECK_VIOLATION, event);
         } catch (e) {
-            log.warn(`runtime check ${check.id}: a violation listener failed`, e);
+            log.warn(`runtime check ${event.checkId}: a violation listener failed`, e);
         }
+    }
+
+    _wrapGate(opcode, original) {
+        const decidedByLeft = GATES[opcode];
+        return (args, util) => {
+            const result = original(args, util);
+            try {
+                const thread = util && util.thread;
+                const waiting = thread ? this._waiting.get(thread) : null;
+                if (waiting && waiting.size > 0) {
+                    const gateId = findBlockId(args, util);
+                    const events = waiting.get(gateId);
+                    if (events) {
+                        waiting.delete(gateId);
+                        if (!decidedByLeft(args.OPERAND1)) {
+                            for (const event of events) {
+                                this._deliver(event, gateId, thread, thread.blockContainer);
+                            }
+                        }
+                    }
+                }
+            } catch (e) {
+                // A broken check must not stop the program.
+            }
+            return result;
+        };
     }
 
     // Each cached block keeps the function it looked up, so drop the caches to
