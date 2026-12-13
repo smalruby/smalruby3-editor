@@ -171,13 +171,14 @@ describe('Smalruby Lessons: finishing the course', () => {
         await driver.quit();
     });
 
-    test('all 13 challenges open from the library; old records and the last lesson finish the course', async () => {
+    test('all 14 challenges open from the library; old records and the last lesson finish the course', async () => {
         await loadUri(`${uri}?no_beforeunload=1`);
         await driver.manage().window().setRect({ width: 1300, height: 600 });
         await waitForLoadingFinished();
         await driver.executeScript(`window.localStorage.removeItem(${JSON.stringify(PROGRESS_KEY)})`);
 
-        // 13 個とも、レッスン表から開ける（課題バーの「何個め / レッスンの数」と課題の 1 行）
+        // 14 個とも（必須 13・レッスン 1 の発展「まちがいをなおそう」1・#3704）、レッスン表から開ける
+        // （課題バーの「何個め / レッスンの数」と課題の 1 行）
         expect(COURSE.lessons.map((l) => l.challenges.length)).toEqual([5, 4, 5]);
         // （やめると、開いたときのレッスン表にもどる）
         await openLibrary();
@@ -241,8 +242,9 @@ describe('Smalruby Lessons: finishing the course', () => {
         await driver.navigate().refresh();
         await waitForLoadingFinished();
         await openLibrary();
+        // 「n / 13」は必須だけを数える。✓ は発展（レッスン 1 の「まちがいをなおそう」も古い記録に入れた）にも付く
         expect(await courseProgressText()).toBe('13 / 13');
-        expect(await countByTestId('lessons-library-challenge-done')).toBe(13);
+        expect(await countByTestId('lessons-library-challenge-done')).toBe(14);
         expect(await countByTestId('lessons-library-course-done')).toBe(1);
         expect(await countByTestId('lessons-library-badge')).toBe(0);
     });

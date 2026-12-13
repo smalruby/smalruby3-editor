@@ -57,7 +57,7 @@ describe('Smalruby Lessons', () => {
 
         // 課題の 1 行と「何個め / レッスンの中の数」
         const position = await findByXpath(byTestId('lesson-task-bar-position'));
-        expect(await position.getText()).toBe('3 of 4');
+        expect(await position.getText()).toBe('3 of 5');
         const task = await findByXpath(byTestId('lesson-task-bar-task'));
         expect(await task.getText()).toBe(
             'Add a costume you like to the cat, and make it say "Hello!" and change its look when it is clicked',

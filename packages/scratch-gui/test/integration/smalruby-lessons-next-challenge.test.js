@@ -20,7 +20,7 @@ const { getDriver, loadUri } = seleniumHelper;
 
 const uri = `${path.resolve(__dirname, '../../build/index.html')}?no_beforeunload=1`;
 
-// レッスン 1（うごかしてみよう）・レッスン 3（おぼえて つたえよう）のチャレンジ
+// レッスン 1（うごかしてみよう。必須の 4 つ。発展の「まちがいをなおそう」は入れない）・レッスン 3（おぼえて つたえよう）のチャレンジ
 const LESSON1 = ['blocks-l1-key-sound', 'blocks-l1-arrow-move', 'blocks-l1-click-say', 'blocks-l1-repeat'];
 const LESSON3 = [
     'blocks-l1-count',
@@ -177,10 +177,13 @@ describe('Lessons: "Next challenge" on the completed toast', () => {
         await loadWithEmptyRecord();
         await completeLesson(LESSON1, SECOND);
 
+        // 発展の「まちがいをなおそう」（#3704）が残っているので「ぜんぶ」とは言わない（必須はみなできた）
         const title = await waitForTestId('lesson-completed-toast-title');
-        expect(await title.getText()).toBe('Lesson 1 complete!');
+        expect(await title.getText()).toBe('Lesson 1 cleared!');
         const detail = await driver.findElement({ css: byTestId('lesson-completed-toast-detail') });
-        expect(await detail.getText()).toBe(`You finished all ${LESSON1.length} challenges of "Let's Move".`);
+        expect(await detail.getText()).toBe(
+            `You finished ${LESSON1.length} of the challenges of "Let's Move". That is enough for this lesson.`,
+        );
         const next = await driver.findElement({ css: byTestId('lesson-completed-toast-next') });
         expect(await next.getText()).toBe('Next lesson');
         expect(await next.getAttribute('data-action')).toBe('otherLessons');

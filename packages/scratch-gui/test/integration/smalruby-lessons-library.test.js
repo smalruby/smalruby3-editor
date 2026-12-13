@@ -87,7 +87,7 @@ describe('Smalruby Lessons Library', () => {
         await findByXpath(byTestId('lesson-task-bar'));
         await driver.sleep(1000);
         expect(await countByTestId(driver, 'lessons-library')).toBe(0);
-        expect(await textByTestId(driver, 'lesson-task-bar-position')).toBe('3 of 4');
+        expect(await textByTestId(driver, 'lesson-task-bar-position')).toBe('3 of 5');
 
         // 別のタブが書いた記録のつもりで localStorage に 2 つ入れておく
         const progress = {

@@ -155,7 +155,7 @@ describe('Smalruby Lessons: lesson 1 challenges 1-4', () => {
     test('challenge 3 (押したら話そう): add a costume, insert the program, click the cat → できた！', async () => {
         await loadEditor('');
         await openChallenge('blocks-l1-click-say');
-        expect(await textByTestId('lesson-task-bar-position')).toBe('3 of 4');
+        expect(await textByTestId('lesson-task-bar-position')).toBe('3 of 5');
 
         // コスチュームを足す（コスチュームタブで足したのと同じ VM の状態）
         await driver.executeScript(`return window.smalruby.vm.duplicateCostume(0);`);
@@ -188,7 +188,7 @@ describe('Smalruby Lessons: lesson 1 challenges 1-4', () => {
     test('challenge 2 (矢印キーで動かそう): insert the program, press up and down with the code area focused → できた！', async () => {
         await loadEditor('');
         await openChallenge('blocks-l1-arrow-move');
-        expect(await textByTestId('lesson-task-bar-position')).toBe('2 of 4');
+        expect(await textByTestId('lesson-task-bar-position')).toBe('2 of 5');
 
         // ヒント 1 は帽子のブロック「上向き矢印キーが押されたとき」を描き、ヒント 2 は「y座標を 10 ずつ変える」
         await openHint();
@@ -232,7 +232,7 @@ describe('Smalruby Lessons: lesson 1 challenges 1-4', () => {
         // 日本語の作品（ネコの音は「ニャー」）に ja の code を入れる。音を足す手順は無い（音タブを使わない）
         await loadEditor('&locale=ja');
         await openChallenge('blocks-l1-key-sound');
-        expect(await textByTestId('lesson-task-bar-position')).toBe('1 / 4');
+        expect(await textByTestId('lesson-task-bar-position')).toBe('1 / 5');
 
         await insertProgramFromHints(4);
         await waitForOpcode('sprite', 'sound_playuntildone');
@@ -252,7 +252,7 @@ describe('Smalruby Lessons: lesson 1 challenges 1-4', () => {
     test('challenge 4 (くり返そう): add the backdrops, insert the program into the stage, press 1 → できた！', async () => {
         await loadEditor('');
         await openChallenge('blocks-l1-repeat');
-        expect(await textByTestId('lesson-task-bar-position')).toBe('4 of 4');
+        expect(await textByTestId('lesson-task-bar-position')).toBe('4 of 5');
 
         await addBackdropsNamed(['Canyon', 'Arctic']);
         expect(
