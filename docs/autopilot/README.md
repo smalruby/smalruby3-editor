@@ -2118,7 +2118,9 @@ Addressing Comments / Running DoD）なのに worker が生存していない it
 - 実作業系フェーズ（implement 等）が **意図して** `signal=hitl` で人間に返したとき（nextStatus /
   nextAiStatus なし）は、`applyResult` が Status を **Blocked** にする。In Progress のまま残すと
   ここで「止まった worker」とみなされ、返事を待たず毎 tick 起動し直されるため（#1310）。🙋 を外すと
-  Blocked の出口（PR ありは address-review・無ければ triage）で再開する。Blocked の書き込みが
+  Blocked の出口（PR ありは address-review・無ければ triage）で再開する。モニターの「答えて先へ進める」
+  「AI に任せる」で開いたときは、元のフェーズ（implement など）へ戻る。triage に回ったときも、Sprint Backlog に
+  あった Issue を Backlog へ下げない（#3596）。Blocked の書き込みが
   一時失敗して In Progress + 🙋 だけ残った場合は、従来どおり上の自動再開に任せる（#972）。
 - 生存中 worker を持つ item・この daemon が所有中の item は触らず完走させる。
 - 毎 tick 走るため Self-Reviewing の happy-path も対象に入るが、**空き容量（`cfg.concurrency -
