@@ -126,6 +126,23 @@ test('Koshien Blocks', (t) => {
         st.end();
     });
 
+    t.test('positionOf: a position not seen yet (null) is nil, as in Ruby (#3653)', (st) => {
+        const mockRuntime = createMockRuntime();
+        const blocks = new KoshienBlocks(mockRuntime);
+        st.equal(blocks.positionOf({ POSITION: null, COORDINATE: 'x' }), null);
+        st.equal(blocks.positionOf({ POSITION: null, COORDINATE: 'y' }), null);
+        st.end();
+    });
+
+    t.test('positionOf: a value that is not text does not throw (#3653)', (st) => {
+        const mockRuntime = createMockRuntime();
+        const blocks = new KoshienBlocks(mockRuntime);
+        st.doesNotThrow(() => blocks.positionOf({ POSITION: undefined, COORDINATE: 'x' }));
+        st.equal(blocks.positionOf({ POSITION: 34, COORDINATE: 'x' }), 34);
+        st.equal(blocks.positionOf({ POSITION: '', COORDINATE: 'x' }), 0);
+        st.end();
+    });
+
     t.test('object', (st) => {
         const mockRuntime = createMockRuntime();
         const blocks = new KoshienBlocks(mockRuntime);
