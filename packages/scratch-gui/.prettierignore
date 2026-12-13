@@ -78,6 +78,8 @@ src/components/*
 !src/components/classroom-tutorial/
 !src/components/inner-stepper/
 !src/components/inner-stepper/**
+!src/components/loading/
+!src/components/loading/**
 !src/components/balloon/
 !src/components/balloon/**
 !src/components/classroom-tutorial/**
@@ -669,6 +671,7 @@ test/unit/components/*
 !test/unit/components/teacher-assignment-editor-starter-describe.test.jsx
 !test/unit/components/genai-face.test.jsx
 !test/unit/components/inner-stepper.test.jsx
+!test/unit/components/loading.test.jsx
 !test/unit/components/carousel.test.jsx
 !test/unit/components/studuino-right-column.test.jsx
 !test/unit/components/studuino-right-column-layout.test.js
@@ -842,9 +845,11 @@ test/unit/containers/*
 !test/unit/containers/use-teacher-assignment.test.js
 !test/unit/containers/use-teacher-assignment-lesson-description.test.js
 !test/unit/containers/use-teacher-assignment-starter-describe.test.js
+!test/unit/containers/use-teacher-classrooms-loaded.test.js
 !test/unit/containers/use-teacher-classrooms-rename.test.js
 !test/unit/containers/use-teacher-classrooms-project.test.js
 !test/unit/containers/use-teacher-classrooms-lesson-progress.test.js
+!test/unit/containers/use-teacher-classrooms-student-count.test.js
 !test/unit/containers/use-student-submit.test.js
 !test/unit/containers/connection-modal-connected-message.test.jsx
 !test/unit/containers/connection-modal-smalrubot-s1.test.jsx
