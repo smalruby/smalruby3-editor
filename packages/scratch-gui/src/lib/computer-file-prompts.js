@@ -31,6 +31,7 @@ let host = null;
  * @param {object} next - 受け手。
  * @param {Function} next.notify - (kind) で知らせを出す。
  * @param {Function} next.ask - (kind) で問いを出し、答え（boolean）の Promise を返す。
+ * @param {Function} [next.dismiss] - (kind) で出ている知らせを閉じる。
  * @returns {Function} 名乗りをやめる関数。
  */
 const setComputerFilePromptHost = (next) => {
@@ -53,6 +54,15 @@ const notifyComputerFile = (kind) => {
 };
 
 /**
+ * 出ている知らせを閉じる。上書きの問い・保存先を選ぶ画面へ進むときに、同じことを言う知らせを閉じる（#3673）。
+ * 知らせは画面の上に残り、確認のダイアログの見出しに重なるため。
+ * @param {string} kind - COMPUTER_FILE_ALERT_IDS のキー。
+ */
+const dismissComputerFile = (kind) => {
+    if (host && typeof host.dismiss === 'function') host.dismiss(kind);
+};
+
+/**
  * はい・いいえを聞く。
  * @param {string} kind - 問いの種類（overwriteConflict）。
  * @returns {Promise<boolean>} はい（上書きする）なら true。
@@ -67,6 +77,7 @@ export {
     askComputerFile,
     COMPUTER_FILE_ALERT_IDS,
     COMPUTER_FILE_PROBLEM_ALERT_IDS,
+    dismissComputerFile,
     notifyComputerFile,
     setComputerFilePromptHost,
 };
