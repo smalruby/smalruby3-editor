@@ -1065,9 +1065,9 @@ class KoshienBlocks {
      *
      * "item (n) of [list]" gives "" past the end, as an empty item does, but
      * the real game gives nil (`list[n - 1]`), which stops at the next "join",
-     * "+ - * /" or "< >". While the practice game runs, the input of the block
-     * the item goes into is marked in this._rubyNils (keyed by that block's
-     * arguments), so its check can tell nil from "".
+     * "+ - * /", "< >" or "change [variable] by". While the practice game runs,
+     * the input of the block the item goes into is marked in this._rubyNils
+     * (keyed by that block's arguments), so its check can tell nil from "".
      * @param {object} primitives - the runtime's block functions.
      */
     _installListItemTracking(primitives) {
