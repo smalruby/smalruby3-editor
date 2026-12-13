@@ -6623,7 +6623,7 @@ const aiLesson1 = defineLesson({
                 { target: HINT_TARGETS.GENAI, blocks: AI_GREET_CODE },
                 { target: HINT_TARGETS.STAGE },
             ]),
-            debug: debugTips('ai-l1-greet', 2),
+            debug: debugTips('ai-l1-greet', 3),
             goal: [
                 { type: 'uses', trigger: AI_CLICK, together: true, blocks: ['control_repeat', 'motion_turnright'] },
                 { type: 'said', text: /^(こんにちは|hello)/i },
@@ -6672,7 +6672,7 @@ const aiLesson1 = defineLesson({
                 { target: HINT_TARGETS.GENAI, blocks: AI_ASK_CODE },
                 { target: HINT_TARGETS.STAGE },
             ]),
-            debug: debugTips('ai-l1-ask', 2),
+            debug: debugTips('ai-l1-ask', 3),
             goal: [
                 {
                     type: 'uses',
@@ -6695,7 +6695,7 @@ const aiLesson1 = defineLesson({
                 { target: HINT_TARGETS.GENAI, blocks: AI_TOUCH_CODE },
                 { target: HINT_TARGETS.STAGE },
             ]),
-            debug: debugTips('ai-l1-touch', 2),
+            debug: debugTips('ai-l1-touch', 3),
             goal: [
                 {
                     type: 'uses',

@@ -95,7 +95,48 @@ describe('course "AI に相談してつくろう" (#3703)', () => {
             expect(validateGoal(c.goal)).toEqual([]);
             expect(c.code).toBeTruthy();
             expect(c.steps.length).toBeGreaterThan(2);
-            expect(c.debug).toHaveLength(2);
+            expect(c.debug.length).toBeGreaterThanOrEqual(2);
+        });
+    });
+
+    // 顔は生成AI を「使う」にしたクラスの生徒にだけ出る。出ないときも、「AI に相談」を押すよう言うページと
+    // 「うまく動かないときは」の 1 つめで、ヒントのブロックを見て自分で組めると分かるようにする（#3777）
+    test('when 「AI に相談」 is not shown, the hints say to build from the blocks of the hint', () => {
+        const fallback = {
+            ja: /「AI に相談」が出ていないときは、.*ヒントのブロックを見て、自分で/,
+            jaHira: /「AI に そうだん」が でて いない ときは、.*ヒントの ブロックを みて、じぶんで/,
+            en: /If "Ask AI" is not shown, look at the blocks in the .*hint.* yourself/,
+        };
+        const expectFallback = (messageId) => {
+            expect({ messageId, ja: ja[messageId] }).toEqual({
+                messageId,
+                ja: expect.stringMatching(fallback.ja),
+            });
+            expect({ messageId, jaHira: jaHira[messageId] }).toEqual({
+                messageId,
+                jaHira: expect.stringMatching(fallback.jaHira),
+            });
+            expect({ messageId, en: en[messageId] }).toEqual({
+                messageId,
+                en: expect.stringMatching(fallback.en),
+            });
+        };
+        // 「AI に相談」を押すよう言う最初のページ
+        [
+            ['ai-l1-walk', 0],
+            ['ai-l1-greet', 0],
+            ['ai-l1-fix', 2],
+            ['ai-l1-ask', 0],
+            ['ai-l1-touch', 0],
+        ].forEach(([id, index]) => {
+            const step = challenge(id).steps[index];
+            expect(step.target).toBe(HINT_TARGETS.GENAI);
+            expect(ja[step.title.id]).toMatch(/「AI に相談」/);
+            expectFallback(step.title.id);
+        });
+        // 「うまく動かないときは」の 1 つめ（3 は自分で直すチャレンジなので、直し方の案内のまま）
+        ['ai-l1-walk', 'ai-l1-greet', 'ai-l1-ask', 'ai-l1-touch'].forEach((id) => {
+            expectFallback(challenge(id).debug[0].id);
         });
     });
 
