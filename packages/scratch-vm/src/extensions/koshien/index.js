@@ -374,6 +374,9 @@ class MockClient extends KoshienClient {
             side: this._side,
             strategy: this._strategy,
             finished: this._finished,
+            // The AI was stopped by an error (haltWithError): the panel shows
+            // the player as stopped instead of still playing.
+            halted: this._halted,
             game: this._session ? this._session.snapshot() : null,
             // What the user's AI actually knows: its own (fog-of-war) map —
             // cells keep the value from when they were last scanned — and

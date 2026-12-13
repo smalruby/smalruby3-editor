@@ -178,6 +178,11 @@ const messages = defineMessages({
         defaultMessage: 'time up',
         description: 'Player status: ran out of turns',
     },
+    statusHalted: {
+        id: 'gui.koshienMockPanel.statusHalted',
+        defaultMessage: 'stopped by an error',
+        description: 'Player status: the AI program was stopped by an error',
+    },
     greenFlag: {
         id: 'gui.koshienMockPanel.greenFlag',
         defaultMessage: 'Go (green flag)',
@@ -651,9 +656,12 @@ const KoshienMockPanel = ({ snapshot, onClose, onGreenFlag, onStopAll }) => {
             ],
         };
     }
-    const statusLabel = (status) => {
+    const statusLabel = (status, halted = false) => {
         if (status === 'completed') return intl.formatMessage(messages.statusCompleted);
         if (status === 'timeup') return intl.formatMessage(messages.statusTimeup);
+        // The user's AI was stopped by an error: the game is kept for reading
+        // but nothing runs any more, so it is no longer "playing".
+        if (halted) return intl.formatMessage(messages.statusHalted);
         return intl.formatMessage(messages.statusPlaying);
     };
 
@@ -787,7 +795,7 @@ const KoshienMockPanel = ({ snapshot, onClose, onGreenFlag, onStopAll }) => {
                                                 <div className={styles.pawnName}>
                                                     {`${intl.formatMessage(messages.you)}: ${me.name} (player${me.side})`}
                                                     <span className={styles.pawnStatus}>
-                                                        {` ${statusLabel(me.status)}`}
+                                                        {` ${statusLabel(me.status, Boolean(snapshot.halted))}`}
                                                     </span>
                                                 </div>
                                                 <div className={styles.pawnStats}>
@@ -880,6 +888,7 @@ KoshienMockPanel.propTypes = {
     onStopAll: PropTypes.func.isRequired,
     snapshot: PropTypes.shape({
         connected: PropTypes.bool,
+        halted: PropTypes.bool,
         strategy: PropTypes.string,
         game: PropTypes.object,
         myMap: PropTypes.array,
