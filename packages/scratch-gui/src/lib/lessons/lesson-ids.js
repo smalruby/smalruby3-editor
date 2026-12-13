@@ -27,6 +27,7 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'chihou-quiz-wo-tsukurou-ruby',
         'rizumu-wo-tsukurou-ruby',
         'catch-game-wo-tsukurou-ruby',
+        'jun-ni-moshi-kurikaeshi',
     ]),
     lessons: Object.freeze([
         'blocks-l0',
@@ -64,6 +65,8 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'ruby4-l2',
         'ruby5-l1',
         'ruby5-l2',
+        'h1-l1',
+        'h1-l2',
     ]),
     challenges: Object.freeze([
         'blocks-l0-where',
@@ -209,6 +212,14 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'ruby5-l2-edit-wait',
         'ruby5-l2-edit-score',
         'ruby5-l2-write',
+        'h1-l1-swap-trace',
+        'h1-l1-swap-fix',
+        'h1-l1-branch',
+        'h1-l1-branch-order',
+        'h1-l2-sum-trace',
+        'h1-l2-init-fix',
+        'h1-l2-while-rewrite',
+        'h1-l2-doubling',
     ]),
 });
 

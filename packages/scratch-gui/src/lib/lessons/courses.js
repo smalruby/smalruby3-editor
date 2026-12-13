@@ -7527,6 +7527,164 @@ const ruby5Lesson2 = defineLesson({
     ],
 });
 
+// コース H1「順に・もし・くり返し」（高校の情報Ⅰ・日本語タブ・#3680・EPIC #3617）。中学校までの順次・分岐・反復を、
+// 共通テスト用プログラム表記（日本語タブ）で読み、手でトレース表を書いて予想してから動かし、照らし合わせて直す
+// （「予想 → 実行 → 照らし合わせ → 直す」）。プログラムは Ruby で持ち、日本語タブには日本語にして見せる（数える繰り返しは
+// `while` と `+= 1` で書くと「〜ずつ増やしながら繰り返す」に戻る）。表示は「表示する」（コンソール）。判定はどれも
+// 結果（変数の値）で見て、プログラムの形は見ない。知識はふりかえりのクイズで確かめる（#3617 の Q9）。
+// 問題は共通テストの問題を写さず、表記をまねた自作のもの（Q6）
+const H1_RUN = { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_RUN } };
+const h1Var = (name, value) => ({ type: 'variable', name, value });
+// a と b の値を入れかえる（t を使う）。誤りの形は t を使わずに a = b・b = a と書いたもの（どちらも 5 になる）
+const H1_SHOW_AB = 'console.puts("a=" + @a.to_s + " b=" + @b.to_s)\n';
+const H1_SWAP = `@a = 3\n@b = 5\n@t = @a\n@a = @b\n@b = @t\n${H1_SHOW_AB}`;
+const H1_SWAP_BUG = `@a = 3\n@b = 5\n@a = @b\n@b = @a\n${H1_SHOW_AB}`;
+// 点数（ten）から評価（hyouka）を決める。条件は上から順に調べ、最初に当てはまった枝だけを実行する
+const h1Branch = (ten, [first, firstGrade], [second, secondGrade]) =>
+    `@ten = ${ten}\nif @ten >= ${first}\n  @hyouka = "${firstGrade}"\nelsif @ten >= ${second}\n` +
+    `  @hyouka = "${secondGrade}"\nelse\n  @hyouka = "C"\nend\nconsole.puts(@ten.to_s + " -> " + @hyouka.to_s)\n`;
+const H1_BRANCH = h1Branch(75, [80, 'A'], [60, 'B']);
+const H1_BRANCH_C = h1Branch(50, [80, 'A'], [60, 'B']);
+// 条件の順の誤り: ten >= 60 を先に調べるので、90 点でも B になる
+const H1_BRANCH_ORDER_BUG = h1Branch(90, [60, 'B'], [80, 'A']);
+const H1_BRANCH_ORDER = h1Branch(90, [80, 'A'], [60, 'B']);
+// 1 から 5 までの合計。初期化（goukei = 0）をくり返しの中に書いた誤りの形は、最後の i（5）だけが残る
+const H1_SHOW_SUM = 'console.puts("goukei=" + @goukei.to_s)\n';
+const H1_SUM = `@goukei = 0\n@i = 1\nwhile @i <= 5\n  @goukei = @goukei + @i\n  @i += 1\nend\n${H1_SHOW_SUM}`;
+const H1_SUM_INIT_BUG = `@i = 1\nwhile @i <= 5\n  @goukei = 0\n  @goukei = @goukei + @i\n  @i += 1\nend\n${H1_SHOW_SUM}`;
+// 条件の繰り返し: 1, 2, 3, ... と足して、合計が 100 を超えたら止める（i = 14・goukei = 105）。i の初期化と増分を
+// 自分で置く。増分を足す前に置くか後に置くかで i の初期値が変わるので、判定は合計だけを見る
+const H1_WHILE =
+    '@goukei = 0\n@i = 0\nwhile @goukei <= 100\n  @i = @i + 1\n  @goukei = @goukei + @i\nend\n' +
+    'console.puts(@i.to_s + " goukei=" + @goukei.to_s)\n';
+// 発展: 1 から 2 倍をくり返し、1000 を超えるまでの回数（10 回で 1024）
+const H1_DOUBLING =
+    '@x = 1\n@kaisu = 0\nwhile @x <= 1000\n  @x = @x * 2\n  @kaisu = @kaisu + 1\nend\n' +
+    'console.puts(@kaisu.to_s + " " + @x.to_s)\n';
+// ヒントの 3 ページ（文言はチャレンジごと）: トレースは 表を書く → 予想する → 動かして照らし合わせる、
+// 直すは 動かして予想とちがうところを見る → 表で行を見つける → 直して動かす
+const h1Steps = (id) =>
+    withTitles(id, [{ target: HINT_TARGETS.RUBY_EDITOR }, { target: HINT_TARGETS.RUBY_EDITOR }, H1_RUN]);
+const info1H1Lesson1 = defineLesson({
+    id: 'h1-l1',
+    allowDnclMode: true,
+    challenges: [
+        // 1-1 順に（トレース）: 値の入れかえを、a・b・t の表で 1 行ずつ追う
+        {
+            id: 'h1-l1-swap-trace',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('h1-l1-swap-trace', 'task'),
+            setup: { code: H1_SWAP },
+            steps: h1Steps('h1-l1-swap-trace'),
+            debug: debugTips('h1-l1-swap-trace', 1),
+            goal: [h1Var('a', 5), h1Var('b', 3)],
+            quiz: challengeQuiz('h1-l1-swap-trace', 0),
+            code: H1_SWAP,
+        },
+        // 1-2 順に（直す）: t を使わない入れかえは、a = b で 3 が消えて、どちらも 5 になる
+        {
+            id: 'h1-l1-swap-fix',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('h1-l1-swap-fix', 'task'),
+            setup: { code: H1_SWAP_BUG },
+            steps: h1Steps('h1-l1-swap-fix'),
+            debug: debugTips('h1-l1-swap-fix', 2),
+            goal: [h1Var('a', 5), h1Var('b', 3)],
+            quiz: challengeQuiz('h1-l1-swap-fix', 1),
+            code: H1_SWAP,
+        },
+        // 1-3 もし（トレース → 書きかえる）: 75 点で通る枝を表で追い、点数を 60 より小さくして C になることを予想して確かめる
+        {
+            id: 'h1-l1-branch',
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL },
+            task: challengeMessage('h1-l1-branch', 'task'),
+            setup: { code: H1_BRANCH },
+            steps: h1Steps('h1-l1-branch'),
+            debug: debugTips('h1-l1-branch', 2),
+            goal: [h1Var('ten', { lt: 60 }), h1Var('hyouka', 'C')],
+            quiz: challengeQuiz('h1-l1-branch', 1),
+            code: H1_BRANCH_C,
+        },
+        // 1-4（発展）もし（直す）: 条件の順の誤り。90 点のまま A になるように、条件の順を直す
+        {
+            id: 'h1-l1-branch-order',
+            advanced: true,
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL },
+            task: challengeMessage('h1-l1-branch-order', 'task'),
+            setup: { code: H1_BRANCH_ORDER_BUG },
+            steps: h1Steps('h1-l1-branch-order'),
+            debug: debugTips('h1-l1-branch-order', 2),
+            goal: [h1Var('ten', 90), h1Var('hyouka', 'A')],
+            quiz: challengeQuiz('h1-l1-branch-order', 2),
+            code: H1_BRANCH_ORDER,
+        },
+    ],
+});
+const info1H1Lesson2 = defineLesson({
+    id: 'h1-l2',
+    allowDnclMode: true,
+    challenges: [
+        // 2-1 数える繰り返し（トレース）: 1 から 5 までの合計を、i と goukei の表で 1 回ずつ追う
+        {
+            id: 'h1-l2-sum-trace',
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL },
+            task: challengeMessage('h1-l2-sum-trace', 'task'),
+            setup: { code: H1_SUM },
+            steps: h1Steps('h1-l2-sum-trace'),
+            debug: debugTips('h1-l2-sum-trace', 1),
+            goal: [h1Var('goukei', 15)],
+            quiz: challengeQuiz('h1-l2-sum-trace', 1),
+            code: H1_SUM,
+        },
+        // 2-2 初期化の場所（直す）: goukei = 0 をくり返しの中に書くと、くり返すたびに 0 にもどる
+        {
+            id: 'h1-l2-init-fix',
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('h1-l2-init-fix', 'task'),
+            setup: { code: H1_SUM_INIT_BUG },
+            steps: h1Steps('h1-l2-init-fix'),
+            debug: debugTips('h1-l2-init-fix', 2),
+            goal: [h1Var('goukei', 15)],
+            quiz: challengeQuiz('h1-l2-init-fix', 0),
+            code: H1_SUM,
+        },
+        // 2-3 条件の繰り返しに書きかえる: 「合計が 100 を超えるまで」は回数が分からないので「〜の間繰り返す」で書く。
+        // i の初期化と増分を自分で置く
+        {
+            id: 'h1-l2-while-rewrite',
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL },
+            task: challengeMessage('h1-l2-while-rewrite', 'task'),
+            setup: { code: H1_SUM },
+            steps: withTitles('h1-l2-while-rewrite', [
+                { target: HINT_TARGETS.RUBY_EDITOR },
+                { target: HINT_TARGETS.RUBY_EDITOR },
+                { target: HINT_TARGETS.RUBY_EDITOR },
+                H1_RUN,
+            ]),
+            debug: debugTips('h1-l2-while-rewrite', 2),
+            goal: [h1Var('goukei', 105)],
+            quiz: challengeQuiz('h1-l2-while-rewrite', 2),
+            code: H1_WHILE,
+        },
+        // 2-4（発展）白紙から書く: 1 から 2 倍をくり返し、1000 を超えるまでの回数を数える
+        {
+            id: 'h1-l2-doubling',
+            advanced: true,
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('h1-l2-doubling', 'task'),
+            steps: withTitles('h1-l2-doubling', [
+                { target: HINT_TARGETS.RUBY_EDITOR },
+                { target: HINT_TARGETS.RUBY_EDITOR },
+                H1_RUN,
+            ]),
+            debug: debugTips('h1-l2-doubling', 2),
+            goal: [h1Var('x', 1024), h1Var('kaisu', 10)],
+            quiz: challengeQuiz('h1-l2-doubling', 0),
+            code: H1_DOUBLING,
+        },
+    ],
+});
+
 export const COURSES = [
     defineCourse({
         id: 'kyou-kara-programmer',
@@ -7690,6 +7848,15 @@ export const COURSES = [
         lessons: [ruby5Lesson1, ruby5Lesson2],
         // 書籍の第 4 章（シューティングゲーム）。ブロックのコースと同じ教材
         materials: [{ id: 'kirakira-ruby-ch4', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
+    }),
+    defineCourse({
+        id: 'jun-ni-moshi-kurikaeshi',
+        language: LANGUAGES.DNCL,
+        category: COURSE_CATEGORIES.BASICS,
+        // 高校の情報Ⅰ・高校 1 年生（#3617 の分け方。中学校までの順次・分岐・反復を日本語の表記で読む）
+        audience: { grades: [10, 10], subject: SUBJECTS.INFORMATICS },
+        // レッスン 1 は順に・もし、レッスン 2 はくり返し。どちらも トレース → 直す → 書きかえる → 発展 の段（#3680）
+        lessons: [info1H1Lesson1, info1H1Lesson2],
     }),
 ];
 

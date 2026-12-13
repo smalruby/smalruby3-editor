@@ -1122,44 +1122,49 @@ describe('lesson courses', () => {
         // できあがりのプログラムの帽子のブロック（`when_...`）は、どれもいずれかのヒントの絵に描く。ただし、最初から
         // 入っていて書きかえないスプライトのプログラム（4-4 のシマネコ）は生徒が置かないので除く（2 つのスプライトの
         // プログラムは吹き出しに入りきらない・教員レビュー）
+        // 日本語（DNCL）のコースのプログラムは、帽子のブロックの無いスクリプト（日本語タブの実行と緑の旗で動く）なので除く
         test.each(['ja', 'ja-Hira', 'en'])('every hat block of the answer is drawn in a hint (%s)', (locale) => {
-            countedChallenges().forEach((c) => {
-                const { code, spriteCodes } = challengeCodeFor(c, locale);
-                const setupCodes = ((c.setup && c.setup.spriteCodes) || []).map(
-                    (s) => `${s.sprite}\u0000${localizeCode(s.code, locale)}`,
-                );
-                const built = spriteCodes.filter((s) => !setupCodes.includes(`${s.sprite}\u0000${s.code}`));
-                const hats = [code, ...built.map((s) => s.code)]
-                    .join('\n')
-                    .split('\n')
-                    // 拡張機能のハット（micro:bit More の `microbit.when("shake")` など・#2799）も帽子のブロック
-                    .filter((line) => /^(when_\w+|\w+\.when\w*\()/.test(line))
-                    .map((line) => line.replace(/ do$/, ''));
-                expect(hats.length).toBeGreaterThan(0);
-                const drawn = c.steps.map((s) => localizeCode(s.blocks, locale) || '');
-                // 最初から入っているプログラムのスクリプト（そのまま残るもの）は、生徒が置かないので描かなくてよい
-                // （2 つのスプライトの最初のプログラムを説明するページは、絵を描かずに文で書く）
-                const scriptsOf = (one) =>
-                    (localizeCode(one, locale) || '')
-                        .split(/\n(?=when_)/)
-                        .map((script) => script.trim())
-                        .filter((script) => /^when_\w+/.test(script));
-                const setup = c.setup || {};
-                const given = [setup.code, setup.stageCode, ...(setup.spriteCodes || []).map((s) => s.code)].flatMap(
-                    scriptsOf,
-                );
-                const kept = [c.code, ...c.spriteCodes.map((s) => s.code)]
-                    .flatMap(scriptsOf)
-                    .filter((script) => given.includes(script))
-                    .map((script) => script.split('\n')[0].replace(/ do$/, ''));
-                hats.filter((hat) => !kept.includes(hat)).forEach((hat) => {
-                    expect({
-                        id: c.id,
-                        hat,
-                        drawn: drawn.some((b) => b.split('\n').some((l) => l.startsWith(`${hat} do`))),
-                    }).toEqual({ id: c.id, hat, drawn: true });
+            COURSES.filter((course) => course.language !== LANGUAGES.DNCL)
+                .flatMap((course) => course.lessons.flatMap((lesson) => lesson.challenges))
+                .forEach((c) => {
+                    const { code, spriteCodes } = challengeCodeFor(c, locale);
+                    const setupCodes = ((c.setup && c.setup.spriteCodes) || []).map(
+                        (s) => `${s.sprite}\u0000${localizeCode(s.code, locale)}`,
+                    );
+                    const built = spriteCodes.filter((s) => !setupCodes.includes(`${s.sprite}\u0000${s.code}`));
+                    const hats = [code, ...built.map((s) => s.code)]
+                        .join('\n')
+                        .split('\n')
+                        // 拡張機能のハット（micro:bit More の `microbit.when("shake")` など・#2799）も帽子のブロック
+                        .filter((line) => /^(when_\w+|\w+\.when\w*\()/.test(line))
+                        .map((line) => line.replace(/ do$/, ''));
+                    expect(hats.length).toBeGreaterThan(0);
+                    const drawn = c.steps.map((s) => localizeCode(s.blocks, locale) || '');
+                    // 最初から入っているプログラムのスクリプト（そのまま残るもの）は、生徒が置かないので描かなくてよい
+                    // （2 つのスプライトの最初のプログラムを説明するページは、絵を描かずに文で書く）
+                    const scriptsOf = (one) =>
+                        (localizeCode(one, locale) || '')
+                            .split(/\n(?=when_)/)
+                            .map((script) => script.trim())
+                            .filter((script) => /^when_\w+/.test(script));
+                    const setup = c.setup || {};
+                    const given = [
+                        setup.code,
+                        setup.stageCode,
+                        ...(setup.spriteCodes || []).map((s) => s.code),
+                    ].flatMap(scriptsOf);
+                    const kept = [c.code, ...c.spriteCodes.map((s) => s.code)]
+                        .flatMap(scriptsOf)
+                        .filter((script) => given.includes(script))
+                        .map((script) => script.split('\n')[0].replace(/ do$/, ''));
+                    hats.filter((hat) => !kept.includes(hat)).forEach((hat) => {
+                        expect({
+                            id: c.id,
+                            hat,
+                            drawn: drawn.some((b) => b.split('\n').some((l) => l.startsWith(`${hat} do`))),
+                        }).toEqual({ id: c.id, hat, drawn: true });
+                    });
                 });
-            });
         });
 
         test('codeTarget is null or "stage" on every challenge', () => {
