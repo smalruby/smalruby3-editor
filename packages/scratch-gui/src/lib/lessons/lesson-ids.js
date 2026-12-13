@@ -29,6 +29,7 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'catch-game-wo-tsukurou-ruby',
         'info1-h0-japanese-tab',
         'info1-h2-array',
+        'info1-h4-function',
     ]),
     lessons: Object.freeze([
         'blocks-l0',
@@ -69,6 +70,7 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'info1-h0-l0',
         'info1-h0-l1',
         'info1-h2-l1',
+        'info1-h4-l1',
     ]),
     challenges: Object.freeze([
         'blocks-l0-where',
@@ -225,6 +227,11 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'info1-h2-l1-min',
         'info1-h2-l1-min-index',
         'info1-h2-l1-previous',
+        'info1-h4-l1-define',
+        'info1-h4-l1-test',
+        'info1-h4-l1-use',
+        'info1-h4-l1-boundary',
+        'info1-h4-l1-combine',
     ]),
 });
 

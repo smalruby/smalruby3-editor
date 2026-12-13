@@ -813,6 +813,8 @@ describe('required and advanced challenges (#2793)', () => {
         'info1-h0-japanese-tab',
         // 情報Ⅰの H2（最小の値の添字・1 つ前の要素・#3681）
         'info1-h2-array',
+        // 情報Ⅰの H4（テストで誤りを見つける・関数の中で関数を使う・#3683）
+        'info1-h4-function',
     ];
 
     test('only the new courses have advanced challenges (the others stay all required)', () => {
