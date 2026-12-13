@@ -42,6 +42,25 @@ const OBJECT_MESSAGES = {
 const STUDUINO_LED_PORTS = Object.freeze({ left: 'A0', right: 'A1' });
 const STUDUINO_MOTOR_PORTS = Object.freeze({ left: 'M1', right: 'M2' });
 
+// AkaDako（g2s）の ▼ の値: 接続先（ボタン・人感センサーは文言、ピンはその名前）と、カラー LED の色
+const G2S_CONNECTOR_MESSAGES = Object.freeze({ A: 'buttonA', B: 'buttonB', PIR: 'motionSensor' });
+const G2S_PINS = Object.freeze({ 10: 'A1', 11: 'A2', 6: 'B1', 9: 'B2' });
+const G2S_COLORS = Object.freeze({
+    '0xff, 0, 0': 'red',
+    '0xff, 0xa5, 0': 'orange',
+    '0xff, 0xff, 0': 'yellow',
+    '0, 0xff, 0': 'green',
+    '0, 0, 0xff': 'blue',
+    '0x4b, 0, 0x82': 'indigo',
+    '0xee, 0x82, 0xee': 'violet',
+    '0x80, 0, 0x80': 'purple',
+    '0xff, 0xff, 0xff': 'white',
+    '0, 0, 0': 'black',
+    rainbow: 'rainbow',
+});
+// 「B2 の値」のように読むピンの値（`g2s_analogLevelB2` など）
+const G2S_PIN_LEVEL = /^g2s_(?:analog|digital)Level([AB][12])$/;
+
 // opcode → [記号, 左の穴, 右の穴]
 const SYMBOL_OPERATORS = {
     operator_equals: ['=', 'OPERAND1', 'OPERAND2'],
@@ -123,6 +142,14 @@ export const createBlockLabeler = ({ format, blockName = null, blockText = null,
                 return f('sensorValue', { name: input('NAME') });
             case 'smalrubotS1_getSensorValue':
                 return f('studuino.sensor', { sensor: studuinoName('sensor', fieldValue(block, 'POSITION')) });
+            // AkaDako（g2s）のセンサーは「人感センサーの値」「Aボタンが1」のように書く（#3771）
+            case 'g2s_motionSensorValue':
+                return f('g2s.motionSensorValue');
+            case 'g2s_getAnalogBrightness':
+            case 'g2s_getBrightness':
+                return f('g2s.brightness');
+            case 'g2s_digitalIsHigh':
+                return f('g2s.isHigh', { connector: g2sConnector(blocks, block) });
             case 'sensing_touchingobject':
                 return f('touching', { object: input('TOUCHINGOBJECTMENU') });
             case 'sensing_keypressed':
@@ -132,6 +159,7 @@ export const createBlockLabeler = ({ format, blockName = null, blockText = null,
             default:
                 break;
         }
+        if (G2S_PIN_LEVEL.test(opcode)) return f('g2s.pinValue', { pin: G2S_PIN_LEVEL.exec(opcode)[1] });
         if (block.shadow) return menuValue(opcode, String(firstFieldValue(block)));
         return generic(blocks, block);
     };
@@ -176,6 +204,26 @@ export const createBlockLabeler = ({ format, blockName = null, blockText = null,
         const key = `${P}studuino.${kind}.${raw}`;
         const text = format(key);
         return text && text !== key ? text : raw;
+    };
+
+    // AkaDako の接続先の ▼（ブロックのフィールド。古い変換器ではメニューのブロック）の名前
+    const g2sConnector = (blocks, block) => {
+        const input = block.inputs && block.inputs.CONNECTOR;
+        const menu = input ? blocks[input.block || input.shadow] : null;
+        const raw = fieldValue(block, 'CONNECTOR') || (menu ? String(firstFieldValue(menu)) : '');
+        if (G2S_CONNECTOR_MESSAGES[raw]) return f(`g2s.connector.${G2S_CONNECTOR_MESSAGES[raw]}`);
+        return G2S_PINS[raw] || raw;
+    };
+
+    // カラー LED の色の穴: ▼ の色は名前で、ほかのブロックはその文で書く
+    const g2sColor = (blocks, block) => {
+        const input = block.inputs && block.inputs.COLOR;
+        const inner = input ? blocks[input.block || input.shadow] : null;
+        if (inner && inner.shadow && /^g2s_menu_/.test(inner.opcode)) {
+            const name = G2S_COLORS[String(firstFieldValue(inner))];
+            if (name) return f(`g2s.color.${name}`);
+        }
+        return inputValue(blocks, block, 'COLOR');
     };
 
     const keyName = (raw) => (KEY_MESSAGES[raw] ? f(KEY_MESSAGES[raw]) : raw);
@@ -289,6 +337,15 @@ export const createBlockLabeler = ({ format, blockName = null, blockText = null,
                     secs: input('SECS'),
                     action: studuinoName('action', fieldValue(block, 'ACTION')),
                 });
+            // AkaDako（g2s）のカラー LED（#3771）
+            case 'g2s_neoPixelFillColor':
+                return f('g2s.ledFill', { color: g2sColor(blocks, block) });
+            case 'g2s_neoPixelSetColor':
+                return f('g2s.ledSetColor', { position: input('POSITION'), color: g2sColor(blocks, block) });
+            case 'g2s_neoPixelShow':
+                return f('g2s.ledShow');
+            case 'g2s_neoPixelClear':
+                return f('g2s.ledClear');
             default:
                 return generic(blocks, block);
         }
