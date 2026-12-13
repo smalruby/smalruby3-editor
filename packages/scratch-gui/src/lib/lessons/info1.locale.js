@@ -61,9 +61,9 @@ export const ja = {
     [`${C}info1-h0-l1-run.name`]: '▶ で動かそう',
     [`${C}info1-h0-l1-run.task`]: 'エディタの上のツールバーの ▶ を押して、3 行のプログラムを動かそう',
     [`${C}info1-h0-l1-run.step1`]:
-        'ツールバーの ▶ を押そう。日本語タブのプログラムが動くよ。緑の旗を押しても同じだよ。',
+        '3 行のプログラムだよ。プログラムは (01) の行から順に 1 行ずつ動くよ。どの順に表示されるか考えよう。',
     [`${C}info1-h0-l1-run.step2`]:
-        'コンソールに「おはよう」「こんにちは」「こんばんは」の順に出たね。プログラムは (01) の行から順に 1 行ずつ動くよ。',
+        'ツールバーの ▶ を押そう。コンソールに「おはよう」「こんにちは」「こんばんは」の順に表示されるよ。緑の旗を押しても同じだよ。',
     [`${C}info1-h0-l1-run.debug1`]: '日本語タブを開いてから、ツールバーの ▶ を押そう。',
     [`${C}info1-h0-l1-run.quiz.question`]: 'このプログラムで、2 番目に表示されるのはどれ？',
     [`${C}info1-h0-l1-run.quiz.choice1`]: 'こんにちは',
@@ -245,9 +245,9 @@ export const jaHira = {
     [`${C}info1-h0-l1-run.name`]: '▶ で うごかそう',
     [`${C}info1-h0-l1-run.task`]: 'エディタの うえの ツールバーの ▶ を おして、3 ぎょうの プログラムを うごかそう',
     [`${C}info1-h0-l1-run.step1`]:
-        'ツールバーの ▶ を おそう。にほんごタブの プログラムが うごくよ。みどりのはたを おしても おなじだよ。',
+        '3 ぎょうの プログラムだよ。プログラムは (01) の ぎょうから じゅんに 1 ぎょうずつ うごくよ。どの じゅんに ひょうじされるか かんがえよう。',
     [`${C}info1-h0-l1-run.step2`]:
-        'コンソールに「おはよう」「こんにちは」「こんばんは」の じゅんに でたね。プログラムは (01) の ぎょうから じゅんに 1 ぎょうずつ うごくよ。',
+        'ツールバーの ▶ を おそう。コンソールに「おはよう」「こんにちは」「こんばんは」の じゅんに ひょうじされるよ。みどりのはたを おしても おなじだよ。',
     [`${C}info1-h0-l1-run.debug1`]: 'にほんごタブを ひらいてから、ツールバーの ▶ を おそう。',
     [`${C}info1-h0-l1-run.quiz.question`]: 'この プログラムで、2 ばんめに ひょうじされるのは どれ？',
     [`${C}info1-h0-l1-run.quiz.choice1`]: 'こんにちは',
@@ -436,9 +436,9 @@ export const en = {
     [`${C}info1-h0-l1-run.name`]: 'Run with ▶',
     [`${C}info1-h0-l1-run.task`]: 'Click ▶ in the toolbar above the editor to run the 3-line program',
     [`${C}info1-h0-l1-run.step1`]:
-        'Click ▶ in the toolbar. The program in the Japanese tab runs. The green flag does the same.',
+        'This program has 3 lines. A program runs one line at a time from line (01). Think about the order in which the words appear.',
     [`${C}info1-h0-l1-run.step2`]:
-        'The console shows "おはよう", "こんにちは", "こんばんは" in that order. A program runs one line at a time from line (01).',
+        'Click ▶ in the toolbar. The console shows "おはよう", "こんにちは", "こんばんは" in that order. The green flag does the same.',
     [`${C}info1-h0-l1-run.debug1`]: 'Open the Japanese tab, then click ▶ in the toolbar.',
     [`${C}info1-h0-l1-run.quiz.question`]: 'In this program, which is printed second?',
     [`${C}info1-h0-l1-run.quiz.choice1`]: 'こんにちは',

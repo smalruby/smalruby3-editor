@@ -7556,6 +7556,9 @@ const H0_LOOP_JA = 'i を 1 から 5 まで 1 ずつ増やしながら繰り返�
 const info1H0Lesson0 = defineLesson({
     id: 'info1-h0-l0',
     warmup: true,
+    // コースの既定で日本語タブを開くので、レッスン 0 でも日本語タブを使ってよいことにする（書いていないと日本語タブに
+    // 鍵がかかり、じゅんびチェックがルビータブへはじかれて開く）
+    allowDnclMode: true,
     challenges: [
         {
             id: H0_READINESS,
@@ -7584,13 +7587,13 @@ const info1H0Lesson0 = defineLesson({
                         2,
                         'when_flag_clicked do\n  if touching?("_edge_")\n    say("はしだ！", 2)\n  end\nend\n',
                     ),
-                    // 変数: 旗で 0 にもどし、押すたびに 1 ずつふやす（数えよう）
-                    readinessQuestion(
-                        H0_READINESS,
-                        'blocks-l1-count',
-                        1,
-                        'when_flag_clicked do\n  $回数 = 0\nend\n\nwhen_clicked do\n  $回数 += 1\n  say($回数)\nend\n',
-                    ),
+                    // 変数: 旗で 0 にもどし、押すたびに 1 ずつふやす（数えよう）。変数の名前は問いの文の言葉に合わせる
+                    readinessQuestion(H0_READINESS, 'blocks-l1-count', 1, {
+                        ja: 'when_flag_clicked do\n  $回数 = 0\nend\n\nwhen_clicked do\n  $回数 += 1\n  say($回数)\nend\n',
+                        'ja-Hira':
+                            'when_flag_clicked do\n  $かいすう = 0\nend\n\nwhen_clicked do\n  $かいすう += 1\n  say($かいすう)\nend\n',
+                        en: 'when_flag_clicked do\n  $count = 0\nend\n\nwhen_clicked do\n  $count += 1\n  say($count)\nend\n',
+                    }),
                 ],
             },
             goal: [{ type: 'readinessCheck', count: 4 }],
@@ -7693,7 +7696,8 @@ const info1H0Lesson1 = defineLesson({
             quiz: challengeQuiz('info1-h0-l1-command-list', 1),
             code: H0_IF_CODE,
         },
-        // 1-5 行番号で読もう（発展）: 1 から 5 まで表示するくり返しを読み、10 まで表示するように書きかえた
+        // 1-5 行番号で読もう（発展）: 1 から 5 まで表示するくり返しを読み、10 まで表示するように書きかえた。くり返し
+        // （「i を … 繰り返す」は while = control_repeat_until）の中で 10 を表示したかを見る（表示する(10) の 1 行では通さない）
         {
             id: 'info1-h0-l1-loop',
             advanced: true,
@@ -7705,7 +7709,9 @@ const info1H0Lesson1 = defineLesson({
                 H0_RUN,
             ]),
             debug: debugTips('info1-h0-l1-loop', 2),
-            goal: [{ type: 'uses', trigger: H0_CLICK, blocks: [h0Print(10)] }],
+            goal: [
+                { type: 'uses', trigger: H0_CLICK, together: true, blocks: ['control_repeat_until', h0Print(10)] },
+            ],
             quiz: challengeQuiz('info1-h0-l1-loop', 2),
             code: h0LoopCode(10),
         },
