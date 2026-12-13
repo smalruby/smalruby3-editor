@@ -83,6 +83,7 @@ import { targetCodeToBlocks } from '../lib/ruby-to-blocks-converter';
 import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
 import { containsV1Code } from '../lib/ruby-to-blocks-converter/v1-detection';
 import {
+    hideDefaultSmalrubyConsoleForKoshien,
     hideSmalrubyConsole,
     loadSmalrubyConsoleExtension,
     shouldLoadSmalrubyConsoleExtension,
@@ -259,6 +260,7 @@ const RubyTab = (props) => {
         onActivateTab,
         onShowSmalrubyConsole,
         onHideSmalrubyConsole,
+        onHideDefaultSmalrubyConsole,
     } = props;
 
     // --- State ---
@@ -2027,10 +2029,23 @@ const RubyTab = (props) => {
     // program is written in Japanese, in the Japanese tab and in the other tabs (a reload in the Code
     // tab shows it too, B31), and the Ruby tab gives the stage back. The editing target is a dependency
     // so that the console comes back after a project is loaded.
-    const showsConsoleByDefault = shouldShowSmalrubyConsoleByDefault({ dnclMode, dnclModeLocked, activeTabIndex });
+    // With the koshien practice game (not in the Studuino mode, whose column is the practice board), only the
+    // Japanese tab shows the console: leaving it hides the console it showed, so that the game, the stage the
+    // person chose or the console opened with `>_` is back as before the Japanese tab (#3741).
+    const koshienGame = koshienLoaded && !studuinoMode;
+    const showsConsoleByDefault = shouldShowSmalrubyConsoleByDefault({
+        dnclMode,
+        dnclModeLocked,
+        activeTabIndex,
+        koshienGame,
+    });
     useEffect(() => {
-        if (showsConsoleByDefault) onShowSmalrubyConsole?.();
-    }, [showsConsoleByDefault, editingTarget]);
+        if (showsConsoleByDefault) {
+            onShowSmalrubyConsole?.();
+        } else if (koshienGame) {
+            onHideDefaultSmalrubyConsole?.();
+        }
+    }, [showsConsoleByDefault, koshienGame, editingTarget]);
     // The palette of the Japanese mode offers the console blocks (`表示する` / `【外部からの入力】`)
     // from the start, in a new project too (B32). Loading the extension does not change the project:
     // a project saves only the extensions its blocks use.
@@ -2811,6 +2826,7 @@ RubyTab.propTypes = {
     onActivateTab: PropTypes.func,
     onShowSmalrubyConsole: PropTypes.func,
     onHideSmalrubyConsole: PropTypes.func,
+    onHideDefaultSmalrubyConsole: PropTypes.func,
 };
 
 const mapStateToProps = (state) => ({
@@ -2855,6 +2871,7 @@ const mapDispatchToProps = (dispatch) => ({
     onActivateTab: (tab) => dispatch(activateTab(tab)),
     onShowSmalrubyConsole: () => showSmalrubyConsole(dispatch),
     onHideSmalrubyConsole: () => hideSmalrubyConsole(dispatch),
+    onHideDefaultSmalrubyConsole: () => hideDefaultSmalrubyConsoleForKoshien(dispatch),
 });
 
 const ConnectedRubyTab = RubyToBlocksConverterHOC(injectIntl(connect(mapStateToProps, mapDispatchToProps)(RubyTab)));

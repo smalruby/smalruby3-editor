@@ -1,7 +1,11 @@
 // The entry the other parts of the GUI (the Japanese tab) use to show the
 // console of the console extension (docs/extension-smalruby-console/README.md).
-import { RUBY_TAB_INDEX } from '../reducers/editor-tab.js';
-import { resetSmalrubyConsole, showSmalrubyConsoleByDefault } from '../reducers/smalruby-console.js';
+import { JAPANESE_TAB_INDEX, RUBY_TAB_INDEX } from '../reducers/editor-tab.js';
+import {
+    hideDefaultSmalrubyConsole,
+    resetSmalrubyConsole,
+    showSmalrubyConsoleByDefault,
+} from '../reducers/smalruby-console.js';
 import { getStageDimensions } from './screen-utils.js';
 
 /** The id of the console extension (scratch-vm `smalrubyConsole`). */
@@ -21,15 +25,26 @@ const showSmalrubyConsole = (dispatch) => {
  * Whether the console should be shown (unless the user hid it). The console is the stage
  * of the Japanese mode: the Japanese tab shows it, and the other tabs keep it, except the
  * Ruby tab, which gives the stage back. So a reload in the Code tab of the Japanese mode
- * shows the console too (B31).
+ * shows the console too (B31). With the koshien practice game, the right column out of the Japanese tab
+ * is the game (the console is not shown by itself): only the Japanese tab shows the console (#3741).
  * @param {object} state - The state of the editor.
  * @param {boolean} state.dnclMode - Whether the program is written in Japanese.
  * @param {boolean} [state.dnclModeLocked] - Whether a lesson does not allow the Japanese mode.
  * @param {number} state.activeTabIndex - The active tab.
+ * @param {boolean} [state.koshienGame] - Whether the koshien practice game is the right column out of
+ *     the Japanese tab (the extension is loaded, not in the Studuino mode).
  * @returns {boolean} Whether to show the console.
  */
-const shouldShowSmalrubyConsoleByDefault = ({ dnclMode, dnclModeLocked = false, activeTabIndex }) =>
-    Boolean(dnclMode) && !dnclModeLocked && activeTabIndex !== RUBY_TAB_INDEX;
+const shouldShowSmalrubyConsoleByDefault = ({
+    dnclMode,
+    dnclModeLocked = false,
+    activeTabIndex,
+    koshienGame = false,
+}) =>
+    Boolean(dnclMode) &&
+    !dnclModeLocked &&
+    activeTabIndex !== RUBY_TAB_INDEX &&
+    (!koshienGame || activeTabIndex === JAPANESE_TAB_INDEX);
 
 /**
  * Whether the console extension should be loaded: in the Japanese mode, the palette of the Code
@@ -68,6 +83,15 @@ const hideSmalrubyConsole = (dispatch) => {
 };
 
 /**
+ * Hide the console the Japanese tab showed, so that the koshien practice game (or the stage the person chose,
+ * or the console opened with `>_`) is back when the Japanese tab is left (#3741).
+ * @param {Function} dispatch - The Redux dispatch.
+ */
+const hideDefaultSmalrubyConsoleForKoshien = (dispatch) => {
+    dispatch(hideDefaultSmalrubyConsole());
+};
+
+/**
  * The size to give the canvas of the stage. While the console fills the right column of
  * the Japanese tab, the stage is hidden and measures 0×0: the canvas keeps the size of the
  * stage then, since a 0×0 canvas gives an empty thumbnail to a submission or a save.
@@ -83,6 +107,7 @@ const stageCanvasSize = (rect, stageSize) => {
 
 export {
     SMALRUBY_CONSOLE_EXTENSION_ID,
+    hideDefaultSmalrubyConsoleForKoshien,
     hideSmalrubyConsole,
     loadSmalrubyConsoleExtension,
     shouldLoadSmalrubyConsoleExtension,

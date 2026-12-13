@@ -3,12 +3,14 @@
 // not saved with the project. `hiddenByUser` keeps the console hidden by the user
 // (the `>_` button) when the Japanese tab shows it again, after the Code tab (B08).
 // the practice game of the Smalruby Koshien comes first (reducers/koshien-mock-panel.js `showKoshienGame`):
-// its button and menu hide the console (as the `>_` button does)
+// its button and menu hide the console (as the `>_` button does). `shownByDefault` marks the console the
+// Japanese tab showed (not the user): leaving the Japanese tab hides it again to bring the game back (#3741)
 import { SHOW_KOSHIEN_GAME } from './koshien-mock-panel';
 
 const SET_VISIBLE = 'scratch-gui/smalruby-console/SET_VISIBLE';
 const SHOW_BY_DEFAULT = 'scratch-gui/smalruby-console/SHOW_BY_DEFAULT';
 const RESET = 'scratch-gui/smalruby-console/RESET';
+const HIDE_DEFAULT = 'scratch-gui/smalruby-console/HIDE_DEFAULT';
 const TOGGLE = 'scratch-gui/smalruby-console/TOGGLE';
 const ADD_LINE = 'scratch-gui/smalruby-console/ADD_LINE';
 const CLEAR = 'scratch-gui/smalruby-console/CLEAR';
@@ -26,6 +28,8 @@ const CONSOLE_LINE_KINDS = { output: 'output', input: 'input', warning: 'warning
 const initialState = {
     visible: false,
     hiddenByUser: false,
+    // the console was shown by the Japanese tab (SHOW_BY_DEFAULT), not by the user
+    shownByDefault: false,
     lines: [],
     // The lines printed while the console was hidden (the button shows how many).
     unread: 0,
@@ -40,19 +44,24 @@ const reducer = function (state, action) {
                 ...state,
                 visible: action.visible,
                 hiddenByUser: !action.visible,
+                shownByDefault: false,
                 unread: action.visible ? 0 : state.unread,
             };
         case SHOW_BY_DEFAULT:
             if (state.visible || state.hiddenByUser) return state;
-            return { ...state, visible: true, unread: 0 };
+            return { ...state, visible: true, shownByDefault: true, unread: 0 };
         case RESET:
             if (!state.visible && !state.hiddenByUser) return state;
-            return { ...state, visible: false, hiddenByUser: false };
+            return { ...state, visible: false, hiddenByUser: false, shownByDefault: false };
+        case HIDE_DEFAULT:
+            if (!state.visible || !state.shownByDefault) return state;
+            return { ...state, visible: false, hiddenByUser: false, shownByDefault: false };
         case TOGGLE:
             return {
                 ...state,
                 visible: !state.visible,
                 hiddenByUser: state.visible,
+                shownByDefault: false,
                 unread: state.visible ? state.unread : 0,
             };
         case ADD_LINE: {
@@ -78,7 +87,7 @@ const reducer = function (state, action) {
         }
         case SHOW_KOSHIEN_GAME:
             if (!state.visible) return state;
-            return { ...state, visible: false, hiddenByUser: true };
+            return { ...state, visible: false, hiddenByUser: true, shownByDefault: false };
         case CLEAR:
             if (state.lines.length === 0 && state.unread === 0) return state;
             return { ...state, lines: [], unread: 0 };
@@ -108,6 +117,14 @@ const showSmalrubyConsoleByDefault = () => ({ type: SHOW_BY_DEFAULT });
  * @returns {object} The action.
  */
 const resetSmalrubyConsole = () => ({ type: RESET });
+
+/**
+ * Hide the console if the Japanese tab showed it (not the user), as if it had not been shown: the
+ * koshien practice game comes back when the Japanese tab is left (#3741). The console the user showed
+ * with `>_` stays.
+ * @returns {object} The action.
+ */
+const hideDefaultSmalrubyConsole = () => ({ type: HIDE_DEFAULT });
 
 /**
  * Show the console if hidden, hide it if shown (the button on the stage header).
@@ -156,6 +173,7 @@ export {
     addSmalrubyConsoleLine,
     addSmalrubyConsoleWarning,
     clearSmalrubyConsole,
+    hideDefaultSmalrubyConsole,
     resetSmalrubyConsole,
     setSmalrubyConsoleVisible,
     showSmalrubyConsoleByDefault,
