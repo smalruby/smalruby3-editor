@@ -131,6 +131,7 @@ const LessonMode = ({
     const activityDiagram = useChallengeActivityDiagram(current ? current.challenge : null, {
         rubyVersion,
         scratchBlocks,
+        vm,
     });
 
     // 1. 開こうとしているチャレンジがあれば、新しい作品にする（いまの作品に変更が
