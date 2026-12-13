@@ -210,6 +210,9 @@
 | `$size-dialog-width` | `28rem`（448px） | クラス管理の確認のダイアログの幅（狭い画面では画面の幅 - 2rem まで縮む） |
 | `$space-toast-edge` / `$size-toast-width` | `1.5rem`（24px）/ `24rem` | クラス管理のトースト（操作の結果の知らせ）の画面の端（左・下）からの余白と幅（[`components/alerts.md`](components/alerts.md) の「知らせの使い分け」） |
 | `$z-index-toast` / `$duration-toast-enter` | `600` / `0.2s` | トーストの重なり順（モーダル 510・上流のアラート 520 の上）と出るときの動きの時間 |
+| `$color-skeleton` / `$color-skeleton-highlight` | `rgba(87, 94, 117, 0.13)` / `rgba(255, 255, 255, 0.7)` | 読みこみ中の灰色の棒・板の地と、その上を流れる光（[`components/loading.md`](components/loading.md)） |
+| `$size-skeleton-text` / `$size-loading-ring` / `$size-loading-ring-line` | `0.8em` / `1.75rem`（28px）/ `3px` | 一部の文字の棒の高さ、全体の形の輪の大きさと線の太さ |
+| `$duration-skeleton` / `$delay-loading-show` | `1.4s` / `0.2s` | 光が 1 回流れる時間と、読みこみ中の形を出すまでの待ち（すぐ終わる読みこみでちらつかない） |
 | `$size-touch-target` | `2.75rem`（44px） | 指で押す所の最小の大きさ（スマホ・引き出しの行とボタン。WCAG 2.5.5） |
 | `$font-size-xsmall` | `0.625rem` | 入力欄のラベル・バッジ |
 | `$font-size-small` | `$menu-bar-standard-font-size` | メニューバー・タブ |

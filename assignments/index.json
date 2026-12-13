@@ -484,7 +484,7 @@
             "curriculum": [
                 {
                     "edition": "2018",
-                    "item": "情報I (3)",
+                    "item": "情報I (3) ア(イ)・イ(イ)",
                     "title": "コンピュータとプログラミング"
                 }
             ],
@@ -496,6 +496,11 @@
             "grade": 1,
             "subject": "情報I",
             "curriculum": [
+                {
+                    "edition": "2018",
+                    "item": "情報I (3) ア(イ)",
+                    "title": "コンピュータとプログラミング"
+                },
                 {
                     "edition": "2018",
                     "item": "情報I (4)",

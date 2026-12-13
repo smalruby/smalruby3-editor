@@ -175,6 +175,10 @@ const useTeacherClassrooms = ({
     // Archived assignments (issue #1051): kept separate so every existing
     // consumer of `classrooms` keeps its active-only semantics untouched.
     const [archivedClassrooms, setArchivedClassrooms] = useState([]);
+    // The token whose assignment list request has settled (success or failure). An empty
+    // `classrooms` is ambiguous — "not loaded yet" vs "no assignment" — and the class cards
+    // must not say 「課題 0 件」 for the former (#3572).
+    const [classroomsLoadedFor, setClassroomsLoadedFor] = useState(null);
     const [selectedClassroom, setSelectedClassroom] = useState(null);
     const [members, setMembers] = useState([]);
     const [selectedMember, setSelectedMember] = useState(null);
@@ -234,6 +238,7 @@ const useTeacherClassrooms = ({
             }
         } finally {
             setIsLoading(false);
+            setClassroomsLoadedFor(idToken);
         }
     }, [idToken, applyClassroomList, showError, handleTeacher401, intl, setIsLoading]);
 
@@ -593,6 +598,9 @@ const useTeacherClassrooms = ({
             try {
                 await classroomAPI.updateClassroom(idToken, selectedClassroom.classroomId, { studentCount });
                 setSelectedClassroom((prev) => ({ ...prev, studentCount }));
+                // The board's rows show the seats of the list, so it follows too (#3584).
+                const changedId = selectedClassroom.classroomId;
+                setClassrooms((prev) => prev.map((c) => (c.classroomId === changedId ? { ...c, studentCount } : c)));
                 // Refresh to reflect new seat grid
                 const detail = await classroomAPI.getClassroom(idToken, selectedClassroom.classroomId);
                 const memberList = await classroomAPI.listMembers(idToken, selectedClassroom.classroomId);
@@ -692,6 +700,7 @@ const useTeacherClassrooms = ({
     const resetClassrooms = useCallback(() => {
         setClassrooms([]);
         setArchivedClassrooms([]);
+        setClassroomsLoadedFor(null);
         setSelectedClassroom(null);
         setMembers([]);
         setKickRequestsBySeat({});
@@ -699,6 +708,7 @@ const useTeacherClassrooms = ({
 
     return {
         classrooms,
+        classroomsLoaded: !!idToken && classroomsLoadedFor === idToken,
         setClassrooms,
         archivedClassrooms,
         handleRestoreClassroom,
