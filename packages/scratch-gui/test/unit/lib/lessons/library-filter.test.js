@@ -208,8 +208,8 @@ describe('groupStatusesByCategory (#2792)', () => {
             { category: 'sound-and-shapes', courses: ['rizumu-wo-tsukurou', 'seitakakkei-wo-kakou'] },
             {
                 category: 'apps-and-games',
-                // 小 4 → 小 5〜6 → 中 2
-                courses: ['chihou-quiz-wo-tsukurou', 'catch-game-wo-tsukurou', 'chat-wo-tsukurou'],
+                // 小 4 → 小 5〜6 → 中 2 → 高 1
+                courses: ['chihou-quiz-wo-tsukurou', 'catch-game-wo-tsukurou', 'chat-wo-tsukurou', 'kotoba-yosou-ai'],
             },
             // 小 6 → 中 3
             { category: 'hardware', courses: ['manpokei-wo-tsukurou', 'jidou-sensor-motor'] },
