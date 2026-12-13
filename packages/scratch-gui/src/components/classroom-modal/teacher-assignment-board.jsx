@@ -297,6 +297,18 @@ TopicAddDialog.propTypes = {
     onCancel: PropTypes.func.isRequired,
 };
 
+/**
+ * The loaded summary of a row with the seats of the assignment as the list has them now (#3584):
+ * the class size can change after the counts were read, and the list is read again then.
+ * @param {object} classroom - the assignment (from the list)
+ * @param {?object} data - the loaded summary
+ * @returns {?object} the summary to show
+ */
+const withCurrentSeats = (classroom, data) =>
+    data && typeof classroom.studentCount === 'number' && classroom.studentCount !== data.capacity
+        ? { ...data, capacity: classroom.studentCount }
+        : data;
+
 const formatShortDate = (intl, iso) => intl.formatDate(new Date(iso), { month: 'numeric', day: 'numeric' });
 // A lesson date key (`YYYY-MM-DD`, the user's time zone) as「11/5」. Read as local midnight, so
 // the day does not move in Japan time (#1960).
@@ -312,8 +324,9 @@ const formatDateKey = (intl, key) => formatShortDate(intl, `${key}T00:00:00`);
  * @param {?object} props.data - the loaded summary (`{joined, capacity, submitted, lessonCleared}`)
  * @returns {?React.ReactElement} the tags, or null when there is nothing to show
  */
-const RowCountTags = ({ classroom, data }) => {
+const RowCountTags = ({ classroom, data: loadedData }) => {
     const id = classroom.classroomId;
+    const data = withCurrentSeats(classroom, loadedData);
     const tags = [];
     if (data) {
         tags.push(
@@ -468,6 +481,7 @@ const AssignmentRow = ({
     const urgent = retentionLevel(classroom.expiresAt) === 'warning';
     const isDownloading = downloadingId === id && !!downloadProgress;
     const loaded = summary && summary.data;
+    const counts = withCurrentSeats(classroom, loaded);
 
     return (
         <li
@@ -699,9 +713,9 @@ const AssignmentRow = ({
                                     description="Counts inside an opened assignment row"
                                     id="gui.classroom.board.rowCounts"
                                     values={{
-                                        submitted: summary.data.submitted,
-                                        joined: summary.data.joined,
-                                        capacity: summary.data.capacity,
+                                        submitted: counts.submitted,
+                                        joined: counts.joined,
+                                        capacity: counts.capacity,
                                     }}
                                 />
                             ) : summary && summary.failed ? (
@@ -1001,7 +1015,7 @@ const CurrentAssignmentCard = ({ current, hasUndecided, onOpen, onShowFullscreen
         );
     }
     const id = classroom.classroomId;
-    const data = summary && summary.data;
+    const data = withCurrentSeats(classroom, summary && summary.data);
     let counts;
     if (data) {
         counts = classroom.hasLesson ? (
@@ -1459,9 +1473,16 @@ const TeacherAssignmentBoard = ({
         if (hasRow(initialOpenId)) return initialOpenId;
         return kept && hasRow(kept.openId) ? kept.openId : null;
     });
-    // A load still on its way when the board was hidden never lands here: drop it so it is read again.
+    // A load still on its way when the board was hidden never lands here: drop it so it is read
+    // again, or, when it was a re-read, keep the counts read before it (#3584).
     const [summaries, setSummaries] = useState(() =>
-        kept ? Object.fromEntries(Object.entries(kept.summaries).filter(([, v]) => !v.loading)) : {},
+        kept
+            ? Object.fromEntries(
+                  Object.entries(kept.summaries)
+                      .filter(([, v]) => !v.loading || v.data)
+                      .map(([k, v]) => [k, v.loading ? { data: v.data } : v]),
+              )
+            : {},
     );
     useEffect(() => {
         if (rowMemory) rowMemory.rows = { groupId: group.groupId, openId, summaries };
@@ -1474,26 +1495,42 @@ const TeacherAssignmentBoard = ({
     );
     const summariesRef = useRef(summaries);
     summariesRef.current = summaries;
-    // Load a row's summary once (the opened row and the stream card share it), but retry
-    // one whose last load failed ("-").
+    // Load a row's summary (the opened row and the stream card share it). A failed one ("-") is
+    // always read again. With `refresh` (opening a row, showing the stream card) one already read
+    // is read again too, so joins and a new class size show (#3584); the old counts stay shown
+    // until the new ones land, and a failed re-read keeps them.
     const ensureSummary = useCallback(
-        (classroom) => {
+        (classroom, { refresh = false } = {}) => {
             const id = classroom.classroomId;
             const known = summariesRef.current[id];
-            if (!onLoadAssignmentSummary || (known && !known.failed)) return;
-            summariesRef.current = { ...summariesRef.current, [id]: { loading: true } };
-            setSummaries((prev) => ({ ...prev, [id]: { loading: true } }));
+            if (!onLoadAssignmentSummary) return;
+            if (known && (known.loading || (known.data && !refresh))) return;
+            const old = known && known.data;
+            const loading = old ? { data: old, loading: true } : { loading: true };
+            summariesRef.current = { ...summariesRef.current, [id]: loading };
+            setSummaries((prev) => ({ ...prev, [id]: loading }));
+            const settle = (data) => {
+                let next;
+                if (data) next = { data };
+                else next = old ? { data: old } : { failed: true };
+                summariesRef.current = { ...summariesRef.current, [id]: next };
+                setSummaries((prev) => ({ ...prev, [id]: next }));
+            };
             Promise.resolve(onLoadAssignmentSummary(classroom))
-                .then((data) => setSummaries((prev) => ({ ...prev, [id]: data ? { data } : { failed: true } })))
-                .catch(() => setSummaries((prev) => ({ ...prev, [id]: { failed: true } })));
+                .then(settle)
+                .catch(() => settle(null));
         },
         [onLoadAssignmentSummary],
     );
+    const openIdRef = useRef(openId);
+    openIdRef.current = openId;
     const handleToggleRow = useCallback(
         (classroom) => {
             const id = classroom.classroomId;
-            setOpenId((current) => (current === id ? null : id));
-            ensureSummary(classroom);
+            const opening = openIdRef.current !== id;
+            openIdRef.current = opening ? id : null;
+            setOpenId(opening ? id : null);
+            if (opening) ensureSummary(classroom, { refresh: true });
         },
         [ensureSummary],
     );
@@ -1505,9 +1542,24 @@ const TeacherAssignmentBoard = ({
     const currentId = current ? current.classroom.classroomId : null;
     const retention = tab === 'stream' ? retentionSummary(classrooms, archivedClassrooms) : null;
     useEffect(() => {
-        if (current) ensureSummary(current.classroom);
-        // Only when the current assignment changes, not on every render.
+        if (current) ensureSummary(current.classroom, { refresh: true });
+        // Only when the current assignment changes (or the stream is shown again), not on every render.
     }, [currentId, ensureSummary]);
+    // Back from［⚙ クラスの設定］(the board stayed while they were shown): a new class size or
+    // joins in the meantime are not in the counts shown, so the open row and the stream card
+    // are read again (#3584).
+    const settingsShownRef = useRef(showSettings);
+    useEffect(() => {
+        const wasShown = settingsShownRef.current;
+        settingsShownRef.current = showSettings;
+        if (!wasShown || showSettings) return;
+        const open = openId ? classrooms.find((c) => c.classroomId === openId) : null;
+        if (open) ensureSummary(open, { refresh: true });
+        if (current && current.classroom.classroomId !== openId) {
+            ensureSummary(current.classroom, { refresh: true });
+        }
+        // Only when the settings close.
+    }, [showSettings]);
     // ［⛶ 全画面で映す］opens the assignment on its［⛶ 映す］screen (join code + seats + counts,
     // #1961): the same screen as the assignment detail's, not a join-code-only one.
     const handleProjectCurrent = useCallback(
