@@ -1123,9 +1123,11 @@ describe('lesson courses', () => {
         // 入っていて書きかえないスプライトのプログラム（4-4 のシマネコ）は生徒が置かないので除く（2 つのスプライトの
         // プログラムは吹き出しに入りきらない・教員レビュー）
         test.each(['ja', 'ja-Hira', 'en'])('every hat block of the answer is drawn in a hint (%s)', (locale) => {
-            countedChallenges().forEach((c) => {
-                // 日本語タブ（日本語のコース）のプログラムはハットを持たない（▶・緑の旗でそのまま動かす・#3683）
-                if (findChallenge(c.id).course.language === LANGUAGES.DNCL) return;
+            // 日本語のコースのプログラムにはハットが無い（日本語タブの ▶・緑の旗はハットの無いプログラムを動かす・#3679）
+            const withHats = countedChallenges().filter(
+                (c) => findChallenge(c.id).course.language !== LANGUAGES.DNCL,
+            );
+            withHats.forEach((c) => {
                 const { code, spriteCodes } = challengeCodeFor(c, locale);
                 const setupCodes = ((c.setup && c.setup.spriteCodes) || []).map(
                     (s) => `${s.sprite}\u0000${localizeCode(s.code, locale)}`,

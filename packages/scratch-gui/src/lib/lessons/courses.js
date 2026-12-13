@@ -7527,6 +7527,199 @@ const ruby5Lesson2 = defineLesson({
     ],
 });
 
+// 高校の情報Ⅰのコース H0「日本語タブをたんけんしよう」（#3679・EPIC #3617）。日本語タブ（日本語モード・共通テスト用プログラム表記）で
+// 書く最初のコース。対象は高 1。入口は 2 つで、じゅんびチェック（レッスン 0）で分ける: 中学校までにブロックで順次・くり返し・
+// もし・変数を学んだ生徒は「じゅんび OK」でそのままレッスン 1 へ、初めての生徒はまちがえた問いのブロックのチャレンジが
+// 「おすすめ」に出るので、そちらから始める。レッスン 1 は、日本語タブで使う部分（タブ・エディタ・▶・命令一覧・行番号）を
+// 1 チャレンジで 1 つずつさわる。プログラムは「表示する」でコンソールに出す（日本語タブにはステージの「言う」が無い）。
+// 判定は結果で見る（コンソールに何を表示したか = 「(…) を表示する」の値）。共通テストの問題は写さず、表記をまねた自作の
+// プログラムだけにする（#3617 の Q6）。知識はふりかえりのクイズで確かめる（Q9）
+const H0_READINESS = 'info1-h0-l0-readiness';
+const H0_PRINT = 'smalrubyConsole_print';
+const h0Print = (text) => ({ opcode: H0_PRINT, args: { TEXT: text } });
+const h0RubyLine = (line) => ({ kind: HINT_FOCUS.RUBY_LINE, line });
+const H0_RUN = { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_RUN } };
+// 日本語タブの ▶・緑の旗は、ハットの無いプログラムを押して動かす（どちらも `click: 'any'` で数える）
+const H0_CLICK = { click: 'any' };
+const H0_HELLO = 'こんにちは';
+const H0_OPEN_CODE = `console.puts("${H0_HELLO}")\n`;
+const H0_OPEN_JA = `表示する("${H0_HELLO}")\n`;
+const H0_RUN_CODE = 'console.puts("おはよう")\nconsole.puts("こんにちは")\nconsole.puts("こんばんは")\n';
+const H0_RUN_JA = '表示する("おはよう")\n表示する("こんにちは")\n表示する("こんばんは")\n';
+const H0_EDIT_ANSWER = 'console.puts("はじめまして")\n';
+const H0_IF_START = '@tensu = 80\nconsole.puts(@tensu)\n';
+const H0_IF_CODE = '@tensu = 80\nconsole.puts(@tensu)\nif @tensu >= 60\n  console.puts("合格")\nend\n';
+const H0_IF_JA = 'tensu = 80\n表示する(tensu)\nもし tensu >= 60 ならば:\n    表示する("合格")\n';
+const h0LoopCode = (last) => `@i = 1\nwhile @i <= ${last}\n  console.puts(@i)\n  @i += 1\nend\n`;
+const H0_LOOP_JA = 'i を 1 から 5 まで 1 ずつ増やしながら繰り返す:\n    表示する(i)\n';
+
+const info1H0Lesson0 = defineLesson({
+    id: 'info1-h0-l0',
+    warmup: true,
+    // コースの既定で日本語タブを開くので、レッスン 0 でも日本語タブを使ってよいことにする（書いていないと日本語タブに
+    // 鍵がかかり、じゅんびチェックがルビータブへはじかれて開く）
+    allowDnclMode: true,
+    challenges: [
+        {
+            id: H0_READINESS,
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL },
+            task: challengeMessage(H0_READINESS, 'task'),
+            readinessCheck: {
+                questions: [
+                    // 順次: 上から順に 1 つずつ動く（押したら話そう）
+                    readinessQuestion(
+                        H0_READINESS,
+                        'blocks-l1-click-say',
+                        0,
+                        'when_clicked do\n  say("こんにちは", 2)\n  say("またね", 2)\nend\n',
+                    ),
+                    // くり返し: 10 歩を 10 回で 100 歩（くり返そう）
+                    readinessQuestion(
+                        H0_READINESS,
+                        'blocks-l1-repeat',
+                        1,
+                        'when_flag_clicked do\n  10.times do\n    move(10)\n  end\nend\n',
+                    ),
+                    // もし: 条件に合わないときは何もしない（もし〜なら）
+                    readinessQuestion(
+                        H0_READINESS,
+                        'blocks-l1-if',
+                        2,
+                        'when_flag_clicked do\n  if touching?("_edge_")\n    say("はしだ！", 2)\n  end\nend\n',
+                    ),
+                    // 変数: 旗で 0 にもどし、押すたびに 1 ずつふやす（数えよう）。変数の名前は問いの文の言葉に合わせる
+                    readinessQuestion(H0_READINESS, 'blocks-l1-count', 1, {
+                        ja: 'when_flag_clicked do\n  $回数 = 0\nend\n\nwhen_clicked do\n  $回数 += 1\n  say($回数)\nend\n',
+                        'ja-Hira':
+                            'when_flag_clicked do\n  $かいすう = 0\nend\n\nwhen_clicked do\n  $かいすう += 1\n  say($かいすう)\nend\n',
+                        en: 'when_flag_clicked do\n  $count = 0\nend\n\nwhen_clicked do\n  $count += 1\n  say($count)\nend\n',
+                    }),
+                ],
+            },
+            goal: [{ type: 'readinessCheck', count: 4 }],
+        },
+    ],
+});
+
+const info1H0Lesson1 = defineLesson({
+    id: 'info1-h0-l1',
+    // 日本語タブで書くレッスン（setup で日本語モードにするので、日本語タブを使ってよい）
+    allowDnclMode: true,
+    // 1 ページで 1 つの操作を指し、できたら自分で次のページへ進む（ほかのコースのレッスン 0 と同じ）
+    autoAdvanceHints: true,
+    challenges: [
+        // 1-1 日本語タブをひらこう: コードタブのブロックで始め、日本語タブで同じプログラムが日本語で書かれているのを見比べ、
+        // 日本語タブのまま緑の旗で動かした
+        {
+            id: 'info1-h0-l1-open',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('info1-h0-l1-open', 'task'),
+            // ブロックと見比べるので、コードタブで始める（コースの既定は日本語タブ）
+            setup: { tab: 'code', code: H0_OPEN_CODE },
+            steps: withTitles('info1-h0-l1-open', [
+                { target: HINT_TARGETS.JAPANESE_TAB, spotlight: true, advanceOn: { tab: 'japanese' } },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: h0RubyLine(1),
+                    blocks: H0_OPEN_CODE,
+                    ruby: H0_OPEN_JA,
+                },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('info1-h0-l1-open', 1),
+            goal: [
+                { type: 'uses', trigger: H0_CLICK, blocks: [h0Print(H0_HELLO)] },
+                { type: 'tab', tab: 'japanese' },
+            ],
+            quiz: challengeQuiz('info1-h0-l1-open', 1),
+            code: H0_OPEN_CODE,
+        },
+        // 1-2 ▶ で動かそう（順次）: 3 行が上から順に表示される。最後の行まで動いたらできた
+        {
+            id: 'info1-h0-l1-run',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('info1-h0-l1-run', 'task'),
+            setup: { code: H0_RUN_CODE },
+            steps: withTitles('info1-h0-l1-run', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(1), ruby: H0_RUN_JA },
+                // 試す操作のページを最後にする（できたら吹き出しが閉じる）
+                H0_RUN,
+            ]),
+            debug: debugTips('info1-h0-l1-run', 1),
+            goal: [{ type: 'uses', trigger: H0_CLICK, blocks: [h0Print('こんばんは')] }],
+            quiz: challengeQuiz('info1-h0-l1-run', 0),
+            code: H0_RUN_CODE,
+        },
+        // 1-3 書きかえよう: 「」の中の文字を書きかえて動かした（もとの「こんにちは」でない文字を表示した。文字は何でもよい）
+        {
+            id: 'info1-h0-l1-edit',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('info1-h0-l1-edit', 'task'),
+            setup: { code: H0_OPEN_CODE },
+            steps: withTitles('info1-h0-l1-edit', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(1), ruby: H0_OPEN_JA },
+                H0_RUN,
+            ]),
+            debug: debugTips('info1-h0-l1-edit', 2),
+            goal: [{ type: 'uses', trigger: H0_CLICK, blocks: [h0Print({ ne: H0_HELLO })] }],
+            quiz: challengeQuiz('info1-h0-l1-edit', 2),
+            code: H0_EDIT_ANSWER,
+        },
+        // 1-4 命令一覧から入れよう（発展）: 命令一覧の「もし … ならば:」を入れ、60 点以上なら「合格」と表示した
+        {
+            id: 'info1-h0-l1-command-list',
+            advanced: true,
+            // 帯の色はいちばん多いなかま（変数）、覚えるのは「もし」（制御）
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.CONTROL },
+            task: challengeMessage('info1-h0-l1-command-list', 'task'),
+            setup: { code: H0_IF_START },
+            steps: withTitles('info1-h0-l1-command-list', [
+                // 命令一覧はエディタの左にはじめから開いている（ブラウザが覚えた開閉）。試す操作（▶）のページを最後に置くので、
+                // スイッチを指すページは作らず、文で一覧の場所を言う
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: h0RubyLine(2),
+                    blocks: H0_IF_CODE,
+                    ruby: H0_IF_JA,
+                },
+                H0_RUN,
+            ]),
+            debug: debugTips('info1-h0-l1-command-list', 2),
+            goal: [
+                {
+                    type: 'anyOf',
+                    options: [
+                        [{ type: 'uses', trigger: H0_CLICK, blocks: ['control_if', h0Print('合格')] }],
+                        [{ type: 'uses', trigger: H0_CLICK, blocks: ['control_if_else', h0Print('合格')] }],
+                    ],
+                },
+            ],
+            quiz: challengeQuiz('info1-h0-l1-command-list', 1),
+            code: H0_IF_CODE,
+        },
+        // 1-5 行番号で読もう（発展）: 1 から 5 まで表示するくり返しを読み、10 まで表示するように書きかえた。くり返し
+        // （「i を … 繰り返す」は while = control_repeat_until）の中で 10 を表示したかを見る（表示する(10) の 1 行では通さない）
+        {
+            id: 'info1-h0-l1-loop',
+            advanced: true,
+            // 帯の色はいちばん多いなかま（変数）、覚えるのはくり返し（制御）
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.CONTROL },
+            task: challengeMessage('info1-h0-l1-loop', 'task'),
+            setup: { code: h0LoopCode(5) },
+            steps: withTitles('info1-h0-l1-loop', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(1), ruby: H0_LOOP_JA },
+                H0_RUN,
+            ]),
+            debug: debugTips('info1-h0-l1-loop', 2),
+            goal: [
+                { type: 'uses', trigger: H0_CLICK, together: true, blocks: ['control_repeat_until', h0Print(10)] },
+            ],
+            quiz: challengeQuiz('info1-h0-l1-loop', 2),
+            code: h0LoopCode(10),
+        },
+    ],
+});
+
 // 高校の情報Ⅰのコース H4「関数で整理し、テストで確かめる」（#3683・EPIC #3617）。日本語タブ（共通テスト用プログラム表記）で、
 // 問題文で「用意されている」とされる関数を自分で `関数 名前(引数):` で定義して使い、期待する値と比べるテストで確かめる。
 // 対象は高 1。必須の 3 つで、関数を定義する・テストを書く・関数でプログラムを整理する（配列の最大を `大きいほう` で求める）を、
@@ -7904,6 +8097,19 @@ export const COURSES = [
         lessons: [ruby5Lesson1, ruby5Lesson2],
         // 書籍の第 4 章（シューティングゲーム）。ブロックのコースと同じ教材
         materials: [{ id: 'kirakira-ruby-ch4', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
+    }),
+    defineCourse({
+        id: 'info1-h0-japanese-tab',
+        language: LANGUAGES.DNCL,
+        category: COURSE_CATEGORIES.BASICS,
+        // 高校の情報Ⅰの最初のコース（高 1・#3617 の分け方の #6）
+        audience: { grades: [10, 10], subject: SUBJECTS.INFORMATICS },
+        // 「表示する」「入力する」はコンソールの拡張機能のブロック。答えのプログラムを入れる前に読み込んでおく
+        setup: { extensions: ['smalrubyConsole'] },
+        // レッスン 0（じゅんびチェック）は warmup（コースの数に入れない）。入口を 2 つに分ける（#3617 の分け方の直し）
+        lessons: [info1H0Lesson0, info1H0Lesson1],
+        // じゅんびチェックで聞く土台: 中学校までにブロックで学ぶ順次・くり返し・もし・変数（ブロックのコースのチャレンジ）
+        baseChallenges: ['blocks-l1-click-say', 'blocks-l1-repeat', 'blocks-l1-if', 'blocks-l1-count'],
     }),
     defineCourse({
         id: 'info1-h4-function',
