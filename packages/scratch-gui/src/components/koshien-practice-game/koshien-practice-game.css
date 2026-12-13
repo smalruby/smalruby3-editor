@@ -4,7 +4,7 @@
  * The practice game of the Smalruby Koshien in the right column (docs/design-system/code-tab.md
  * 「甲子園の練習ゲームの右の列」): the white panel of the Studuino practice board (the same place, the same
  * look). From the top: the board, the scores, and the journal, which scrolls in the rest of the height.
- * The colors of the board, the players and the journal are those of the practice game panel.
+ * The colors of the board, the players and the journal are those of the removed floating practice game panel.
  */
 .panel {
     display: flex;

@@ -18,7 +18,8 @@ import itemTrap from './item-trap.png';
 import player1Sprite from './player1.png';
 import player2Sprite from './player2.png';
 
-const TILE = 22; // 17 tiles * 22px = 374px — fits a 600px-tall viewport
+// the size of a cell when the caller passes none (the right column passes the size that fits it)
+const TILE = 22;
 
 /**
  * Sprite for each item mark on the board (official viewer artwork).
@@ -288,7 +289,7 @@ const loadSprites = () => {
 let spriteCache = null;
 
 /**
- * The sprites, loaded once and shared by the panel and the practice game in the right column.
+ * The sprites, loaded once and shared by every board of the practice game in the right column.
  * @returns {object} - name -> HTMLImageElement.
  */
 const getSprites = () => {
@@ -446,4 +447,4 @@ const drawGame = (canvas, snapshot, sprites, view, tile = TILE) => {
     }
 };
 
-export { drawGame, getSprites, ITEM_TIPS, messages, TERRAIN_MESSAGES, TILE };
+export { drawGame, getSprites, ITEM_TIPS, messages, TERRAIN_MESSAGES };
