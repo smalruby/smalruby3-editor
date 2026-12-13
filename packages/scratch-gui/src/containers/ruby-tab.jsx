@@ -2421,7 +2421,7 @@ const RubyTab = (props) => {
         }
 
         // The edited code was made into blocks outside the tab (the autosave to a computer file, the
-        // save now, Ctrl+S): its errors are out of date (Issue #3662). The flows of this tab clear
+        // save now, Ctrl+S, the green flag): its errors are out of date (Issue #3662). The flows of this tab clear
         // them on their own; clearing again changes nothing.
         if (isConvertedToBlocks(prev.rubyCode, rubyCode)) {
             clearErrors({ focusEditor: false });
