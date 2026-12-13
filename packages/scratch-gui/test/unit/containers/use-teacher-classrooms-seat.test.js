@@ -1,6 +1,6 @@
 /* eslint-env jest */
 /**
- * ［いまの様子］の席を押すと、その課題のメンバータブで、その席の詳細を開く (#2989)。
+ * ［いまの様子］の席を押すと、その課題のメンバータブで、その席の詳細を開く (#2989・#3581)。
  */
 import { act, renderHook } from '@testing-library/react';
 import useTeacherClassrooms from '../../../src/containers/use-teacher-classrooms.js';
@@ -11,9 +11,10 @@ jest.mock('../../../src/lib/classroom-api.js', () => ({
         getClassroom: () => Promise.resolve({ classroomId: 'c1', studentCount: 3, joinCode: 'abc234' }),
         listMembers: () =>
             Promise.resolve({
+                // GET /classrooms/{id}/members の形: 席は memberId（seat-NN）だけで分かり、seatNumber は無い (#3581)。
                 members: [
-                    { memberId: 'm1', seatNumber: 1, nickname: 'a' },
-                    { memberId: 'm3', seatNumber: 3, nickname: 'c' },
+                    { memberId: 'seat-01', displayName: 'a', role: 'student' },
+                    { memberId: 'seat-03', displayName: 'c', role: 'student' },
                 ],
             }),
         listSubmissions: () => Promise.resolve({ submissions: [] }),
@@ -44,12 +45,12 @@ describe('useTeacherClassrooms — open a seat of［いまの様子］(#2989)', 
             await hook.result.current.handleSelectClassroom('c1', { seatNumber: 3, tab: 'description' });
         });
         expect(hook.result.current.detailEntry.tab).toBe('members');
-        expect(hook.result.current.selectedMember).toBe('m3');
+        expect(hook.result.current.selectedMember).toBe('seat-03');
     });
 
     test('a seat nobody joined opens the tab without a selection', async () => {
         const hook = setup();
-        act(() => hook.result.current.handleSelectMember('m1'));
+        act(() => hook.result.current.handleSelectMember('seat-01'));
         await act(async () => {
             await hook.result.current.handleSelectClassroom('c1', { seatNumber: 2 });
         });

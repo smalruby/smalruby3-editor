@@ -375,8 +375,10 @@ const useTeacherClassrooms = ({
                 });
                 freshlyCreatedIdsRef.current.delete(classroomId);
                 if (Number.isInteger(options.seatNumber)) {
-                    const member = loadedMembersRef.current.find((m) => m.seatNumber === options.seatNumber);
-                    setSelectedMember(member ? member.memberId : null);
+                    // メンバーの一覧には seatNumber が無く、席は memberId（seat-NN）で分かる (#3581)。
+                    const memberId = `seat-${String(options.seatNumber).padStart(2, '0')}`;
+                    const member = loadedMembersRef.current.find((m) => m.memberId === memberId);
+                    setSelectedMember(member ? memberId : null);
                 }
                 setDetailEntry((prev) => ({ tab, project: Boolean(options.project), seq: prev.seq + 1 }));
                 setDetailTab(tab);
