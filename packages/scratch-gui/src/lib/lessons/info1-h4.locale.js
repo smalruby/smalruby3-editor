@@ -41,7 +41,7 @@ export const ja = {
     [`${TEST}step1`]:
         '(08) の「もし 大きいほう(3, 8) == 8 ならば:」は、関数の値（実際の値）と 8（期待する値）をくらべている。同じなら (09) で ok が 1 ふえる。',
     [`${TEST}step2`]:
-        '(12) に「もし 大きいほう(5, 5) == 5 ならば:」を足し、その中に ok = ok + 1 を書こう。表示する(ok) はいちばん下のまま。',
+        '(12) に「もし 大きいほう(5, 5) == 5 ならば:」を足し、(13) に字下げして ok = ok + 1 を書こう。表示する(ok) はいちばん下のまま。',
     [`${TEST}step3`]: '▶ を押して動かそう。3 が表示されたら、3 つのテストが全部通った。',
     [`${TEST}debug1`]: 'ok = ok + 1 が、足した もし の中（字下げした行）にあるか見よう。',
     [`${TEST}debug2`]: '表示する(ok) が、テストのあと（いちばん下）にあるか見よう。',
@@ -134,7 +134,7 @@ export const jaHira = {
     [`${TEST}step1`]:
         '(08) の「もし 大きいほう(3, 8) == 8 ならば:」は、かんすうの あたい（じっさいの あたい）と 8（きたいする あたい）を くらべている。おなじなら (09) で ok が 1 ふえる。',
     [`${TEST}step2`]:
-        '(12) に「もし 大きいほう(5, 5) == 5 ならば:」を たし、その なかに ok = ok + 1 を かこう。表示する(ok) は いちばん したの まま。',
+        '(12) に「もし 大きいほう(5, 5) == 5 ならば:」を たし、(13) に じさげして ok = ok + 1 を かこう。表示する(ok) は いちばん したの まま。',
     [`${TEST}step3`]: '▶ を おして うごかそう。3 が ひょうじされたら、3 つの テストが ぜんぶ とおった。',
     [`${TEST}debug1`]: 'ok = ok + 1 が、たした もし の なか（じさげした ぎょう）に あるか みよう。',
     [`${TEST}debug2`]: '表示する(ok) が、テストの あと（いちばん した）に あるか みよう。',
@@ -230,7 +230,7 @@ export const en = {
     [`${TEST}step1`]:
         '"もし 大きいほう(3, 8) == 8 ならば:" in (08) compares the value of the function (the actual value) with 8 (the expected value). When they are the same, (09) adds 1 to ok.',
     [`${TEST}step2`]:
-        'Add "もし 大きいほう(5, 5) == 5 ならば:" at (12), with ok = ok + 1 inside it. Keep 表示する(ok) at the bottom.',
+        'Add "もし 大きいほう(5, 5) == 5 ならば:" at (12), and indent ok = ok + 1 at (13) inside it. Keep 表示する(ok) at the bottom.',
     [`${TEST}step3`]: 'Press ▶ to run it. When 3 is shown, all 3 tests passed.',
     [`${TEST}debug1`]: 'Check that ok = ok + 1 is inside the もし you added (indented).',
     [`${TEST}debug2`]: 'Check that 表示する(ok) comes after the tests (at the bottom).',

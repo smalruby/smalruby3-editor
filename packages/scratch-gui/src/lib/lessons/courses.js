@@ -7637,8 +7637,10 @@ const H4_BIGGEST_START = `${H4_NOTE}${H4_BIGGER}${h4Biggest('大きいほう(a, 
 const H4_BIGGEST_START_JA = `${H4_NOTE}${H4_BIGGER_JA}${h4BiggestJa('大きいほう(a, b)')}${h4TestsJa(H4_BIGGEST_TESTS)}`;
 const H4_BIGGEST_CODE = `${H4_NOTE}${H4_BIGGER}${h4Biggest('大きいほう(大きいほう(a, b), c)')}${h4Tests(H4_BIGGEST_TESTS)}`;
 const H4_BIGGEST_JA = `${H4_NOTE}${H4_BIGGER_JA}${h4BiggestJa('大きいほう(大きいほう(a, b), c)')}${h4TestsJa(H4_BIGGEST_TESTS)}`;
-// 関数の定義と呼び出しは作ったブロックのなかま（カードの色のなかまに無い）なので、`もし` の制御のなかまの色にする
-const H4_CARD = { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL };
+// カードの色は、できあがりのブロックでいちばん多いなかま（docs/lessons/design.md の「カード」）。
+// テストの ok と関数の引数で変数がいちばん多い。1-1 だけはテストが無く（表示するだけ）、関数の定義と呼び出し（作ったブロック・
+// 拡張の色に数える）がいちばん多い。覚えるメインは `もし` の制御
+const H4_CARD = { category: CATEGORIES.VARIABLES, main: CATEGORIES.CONTROL };
 
 const info1H4Lesson1 = defineLesson({
     id: 'info1-h4-l1',
@@ -7648,7 +7650,7 @@ const info1H4Lesson1 = defineLesson({
         // 1-1 用意された関数を定義しよう: a をそのまま返す「大きいほう」を、大きいほうの値を返すように直し、8 を表示した
         {
             id: 'info1-h4-l1-define',
-            card: H4_CARD,
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.CONTROL },
             task: challengeMessage('info1-h4-l1-define', 'task'),
             setup: { code: H4_DEFINE_START },
             steps: withTitles('info1-h4-l1-define', [
@@ -7681,7 +7683,7 @@ const info1H4Lesson1 = defineLesson({
         // （関数を 4 回呼んだ）
         {
             id: 'info1-h4-l1-use',
-            card: { category: CATEGORIES.LISTS, main: CATEGORIES.CONTROL },
+            card: H4_CARD,
             task: challengeMessage('info1-h4-l1-use', 'task'),
             setup: { code: H4_USE_START },
             steps: withTitles('info1-h4-l1-use', [
