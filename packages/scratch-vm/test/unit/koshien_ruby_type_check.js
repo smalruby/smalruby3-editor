@@ -982,6 +982,16 @@ test('messages: the Ruby and Japanese advice use their own words', (t) => {
     t.end();
 });
 
+test('messages: the examples use the names and indexes of the mode', (t) => {
+    // The Japanese of koshien is 相手の座標(), and the indexes start at 0 in the
+    // Ruby and (by default) in the Japanese: an item i is there when i < length.
+    t.match(checkJoin({ STRING1: '相手は ', STRING2: null }, NO_NILS, 'japanese'), /相手の座標\(\) != 不定/);
+    t.match(checkArithmetic('+', { NUM1: 1, NUM2: '' }, new Set(['NUM2']), 'ruby'), /i < @list\.length/);
+    t.match(checkArithmetic('+', { NUM1: 1, NUM2: '' }, new Set(['NUM2']), 'japanese'), /i < 要素数\(リスト\)/);
+    t.notMatch(checkJoin({ STRING1: 'x:', STRING2: 3 }, NO_NILS, 'blocks'), /本番では止まります/);
+    t.end();
+});
+
 test('messages: an unknown mode is the blocks mode', (t) => {
     t.equal(
         checkJoin({ STRING1: 'x:', STRING2: 3 }, NO_NILS, 'sounds'),

@@ -980,6 +980,10 @@ class KoshienBlocks {
         this._mockClient = new MockClient(this.runtime, KoshienBlocks.EXTENSION_ID);
         this._client = this._mockClient;
 
+        // The mode (blocks, Ruby or Japanese) the green flag was clicked in, for
+        // the advice of the type errors; null when no run was started by it.
+        this._startedMode = null;
+
         // Reset the mock world back to its initial state at the natural "new
         // game" moments, so a teacher can demonstrate the blocks, then start
         // over cleanly:
