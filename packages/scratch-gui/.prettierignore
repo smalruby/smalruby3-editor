@@ -793,6 +793,7 @@ test/unit/containers/*
 !test/unit/containers/ruby-tab/
 !test/unit/containers/lesson-analytics.test.jsx
 !test/unit/containers/dncl-code-tab-problem.test.jsx
+!test/unit/containers/prompt-default-scope.test.jsx
 !test/unit/containers/lesson-progress-sync.test.jsx
 !test/unit/containers/lesson-url-opener.test.jsx
 !test/unit/containers/lesson-goal-watcher.test.jsx
@@ -835,6 +836,7 @@ test/unit/containers/*
 !test/unit/containers/use-teacher-classrooms-project.test.js
 !test/unit/containers/use-teacher-classrooms-seat.test.js
 !test/unit/containers/use-teacher-classrooms-lesson-progress.test.js
+!test/unit/containers/use-teacher-classrooms-student-count.test.js
 !test/unit/containers/use-student-submit.test.js
 !test/unit/containers/connection-modal-connected-message.test.jsx
 !test/unit/containers/connection-modal-smalrubot-s1.test.jsx

@@ -2676,10 +2676,11 @@ function answerAction(act, issue, btn) {
   sendAnswer(issue, c.answers, act === 'ans-go', btn);
 }
 // コンフリクト解消（#1348）。押すと POST /resolve-conflict。daemon は Status と 🙋 を変えずに解消だけ行う
-// （daemon は受け付けたら返し、worker を後ろで起こす。解消の結果は行の AI Status に出る）
+// （daemon は受け付けたら返し、worker を後ろで起こす。解消の結果は行の AI Status に出る。EPIC の取り込みを
+// 待っているあいだは、何を待っているか（message）を返すので、それを見せる・#3308）
 async function resolveConflict(issue, btn) {
   await runOp({ op: 'resolve-conflict', issue, btn, query: { issue },
-    ok: () => '#' + issue + ' のコンフリクト解消を受け付けました',
+    ok: (j) => (j && j.already && j.message) ? '#' + issue + ': ' + j.message : '#' + issue + ' のコンフリクト解消を受け付けました',
     err: (m) => '#' + issue + ' のコンフリクト解消を頼めませんでした: ' + m });
   await refresh();
 }

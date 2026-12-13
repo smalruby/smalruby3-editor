@@ -672,3 +672,23 @@ test('delegateOnce: Backlog Issue moves to Sprint Backlog; human work only with 
     assert.deepEqual(calls2, [['intents', 'PVTI_9', [{ field: 'Status', value: 'Sprint Backlog' }]], ['labels', 9, 'issue', [HITL_LABEL]]]);
     assert.deepEqual([confirmed.board.items[0].status, confirmed.board.items[0].hitlLabel], ['Sprint Backlog', false]);
 });
+
+test('normalizeMonitorAnswerBody: q の代わりに id でも受け、食い違えば断る（#3551）', () => {
+    // 質問の JSON は id、答えは q。画面の外から答えるときに取りちがえやすいので、id も受ける
+    const byId = normalizeMonitorAnswerBody({ issue: 7, answers: [{ id: 'q1', key: 'a' }], proceed: true });
+    assert.deepEqual(byId, { ok: true, issue: 7, answers: [{ q: 'q1', key: 'a', note: null }], proceed: true });
+    const same = normalizeMonitorAnswerBody({ issue: 7, answers: [{ q: 'q1', id: 'q1', key: 'a' }], proceed: true });
+    assert.deepEqual(same.answers, [{ q: 'q1', key: 'a', note: null }]);
+    const diff = normalizeMonitorAnswerBody({ issue: 7, answers: [{ q: 'q1', id: 'q2', key: 'a' }], proceed: true });
+    assert.equal(diff.ok, false);
+    assert.match(diff.error, /answers\[0\]/);
+    assert.match(diff.error, /q1/);
+    assert.match(diff.error, /q2/);
+});
+
+test('normalizeMonitorAnswerBody: q が無いときの誤りの文で正しい形を示す（#3551）', () => {
+    const r = normalizeMonitorAnswerBody({ issue: 7, answers: [{ key: 'a' }], proceed: true });
+    assert.equal(r.ok, false);
+    assert.ok(r.error.startsWith('answers[0].q (string) required'), r.error);
+    assert.ok(r.error.includes('{q: "<質問の id>", key: "<選択肢の key>"}'), r.error);
+});

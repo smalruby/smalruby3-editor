@@ -775,7 +775,7 @@ describe('TeacherAssignmentBoard — rows open in place (B3・B7)', () => {
         expect(props.onSelectClassroom).toHaveBeenCalledWith('c1');
     });
 
-    test('only one row is open at a time, and the summary is loaded once per row', async () => {
+    test('only one row is open at a time, and each opening reads the counts again (#3584)', async () => {
         const props = defaultProps();
         props.classrooms = [classroom(), classroom({ classroomId: 'c2', assignmentName: '課題2' })];
         props.onLoadAssignmentSummary = jest.fn().mockResolvedValue(summary);
@@ -790,10 +790,76 @@ describe('TeacherAssignmentBoard — rows open in place (B3・B7)', () => {
         // the test, outside act() (the warning this file used to print).
         await waitFor(() => expect(byTestId('classroom-board-row-counts-c2').textContent).toContain('3'));
         openRow('c1');
-        expect(props.onLoadAssignmentSummary).toHaveBeenCalledTimes(2);
+        expect(props.onLoadAssignmentSummary).toHaveBeenCalledTimes(3);
+        await waitFor(() => expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('3'));
 
+        // Closing does not read them.
         openRow('c1');
         expect(byTestId('classroom-board-row-detail-c1')).not.toBeInTheDocument();
+        expect(props.onLoadAssignmentSummary).toHaveBeenCalledTimes(3);
+    });
+
+    test('a reopened row keeps the counts it read while it reads them again (#3584)', async () => {
+        const props = defaultProps();
+        let resolveSecond;
+        props.onLoadAssignmentSummary = jest
+            .fn()
+            .mockResolvedValueOnce({ submitted: 0, joined: 0, capacity: 6, descriptionLine: '' })
+            .mockReturnValueOnce(
+                new Promise((resolve) => {
+                    resolveSecond = resolve;
+                }),
+            );
+        renderBoard(props);
+        openRow('c1');
+        await waitFor(() => expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('of 6'));
+        openRow('c1');
+        openRow('c1');
+        // The old counts stay (no「Loading…」) until the new ones land.
+        expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('Joined 0 of 6');
+        await act(async () => {
+            resolveSecond({ submitted: 1, joined: 2, capacity: 8, descriptionLine: '' });
+        });
+        expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('Joined 2 of 8');
+        expect(byTestId('classroom-board-row-tag-joined-c1').textContent).toContain('2/8');
+    });
+
+    test('the seats follow the assignment in the list, not the counts read before (#3584)', async () => {
+        const props = defaultProps();
+        props.classrooms = [classroom({ studentCount: 6 })];
+        props.onLoadAssignmentSummary = jest
+            .fn()
+            .mockResolvedValue({ submitted: 0, joined: 2, capacity: 6, descriptionLine: '' });
+        const { rerender } = renderBoard(props);
+        openRow('c1');
+        await waitFor(() => expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('of 6'));
+
+        // The class size became 8 and the list was read again.
+        rerender(
+            <IntlProvider locale="en">
+                <TeacherAssignmentBoard {...props} classrooms={[classroom({ studentCount: 8 })]} />
+            </IntlProvider>,
+        );
+        expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('Joined 2 of 8');
+        expect(byTestId('classroom-board-row-tag-joined-c1').textContent).toContain('2/8');
+    });
+
+    test('back from the class settings, the open row reads its counts again (#3584)', async () => {
+        const props = defaultProps();
+        props.onUpdateGroup = jest.fn();
+        props.onLoadAssignmentSummary = jest
+            .fn()
+            .mockResolvedValueOnce({ submitted: 0, joined: 0, capacity: 6, descriptionLine: '' })
+            .mockResolvedValueOnce({ submitted: 0, joined: 2, capacity: 6, descriptionLine: '' });
+        renderBoard(props);
+        openRow('c1');
+        await waitFor(() => expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('Joined 0'));
+
+        fireEvent.click(byTestId('classroom-board-class-settings'));
+        expect(props.onLoadAssignmentSummary).toHaveBeenCalledTimes(1);
+        fireEvent.click(byTestId('classroom-class-settings-cancel'));
+        expect(props.onLoadAssignmentSummary).toHaveBeenCalledTimes(2);
+        await waitFor(() => expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('Joined 2'));
     });
 
     test('a row whose summary failed shows "-" and loads again when reopened', async () => {
