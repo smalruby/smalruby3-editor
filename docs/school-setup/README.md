@@ -174,9 +174,10 @@ Google Classroom への課題の配信）は、管理コンソールで許可さ
 |---|---|
 | `school/src/build.mjs` | ページを作る。`node school/src/build.mjs` で書き出し、`--check` でディスクのページが原本とずれていないかを見る。CSS と部品（`STYLE`・`esc`・`extLink`）は標準課題の `assignments/src/pages/build.mjs` から読み、足りない形（入り口の帯・目次・ブロックの絵・宛先の表）だけを足す |
 | `school/src/client-ids.cjs` | 導入のページの OAuth のクライアント ID の置き場（`__SMALRUBY_GOOGLE_CLIENT_ID__`・`__SMALRUBY_MICROSOFT_CLIENT_ID__`）を、ビルドの環境変数の値に置きかえる。webpack のコピー（マーカー `school pages`）が呼ぶ。値はリポジトリに書かない（ID は英数字・`.`・`-` だけを通す。無いときは空になり、ページは「問い合わせからお尋ねください」と出す） |
+| `school/src/gtm.cjs` | ページの `<head>` の先頭の GTM の置き場（`<!--__SMALRUBY_GTM__-->`）を、ビルドの `GTM_ID`（`GTM_ENV_AUTH`）の GTM のスニペットに置きかえる。webpack のコピー（マーカー `school pages`）が呼ぶ。`GTM_ID` は develop のビルドにだけあるので、ブランチのプレビューと dev server のページには GTM が入らない（エディタと同じ） |
 | `school/src/capture-mesh-images.mjs` | メッシュのページの画像（`school/mesh/images/`）を、dev server のエディタから headless で撮る。ブロックは VM で作業場に並べて 1 つずつ撮るので、エディタと同じ色になる。撮り直したら `build.mjs` でページを作り直す（画像の大きさを読む） |
 | `school/mesh/images/*.png` | ブロック（センサーの値・といっしょに送る・メッセージの値・イベントの送る / 送って待つ / 受け取ったとき）と、メッシュの接続の画面（ドメインの欄）。2 倍の大きさで撮り、半分の大きさで出す |
-| `packages/scratch-gui/test/unit/school-pages.test.js` | ページが原本から作られていること・節・入り口・宛先・画像・`helpLink` を確かめる |
+| `packages/scratch-gui/test/unit/school-pages.test.js` | ページが原本から作られていること・節・入り口・宛先・画像・`helpLink`・GA のイベント（`gaEvent` とページのリンクの印）・GTM とクライアント ID の差しこみを確かめる |
 
 ### 導入のページの中身と、選んだ機能で変わる決まり
 
@@ -241,3 +242,27 @@ AI がコードからは確かめきれなかったもの。ページに書く�
    （リンク・ヘルプ・説明の URL は除く。`fetch`・`WebSocket`・`<script>`・`assetHost` などで実際に通信するものだけ）。
 5. 実際のビルド: ブランチのプレビュー（`https://preview.smalruby.app/<slug>/gui.js`）の中の `https://`・`wss://` を数えて、漏れが無いかを見る。
 6. ブラウザの機能: `navigator.bluetooth`・`navigator.serial`・`navigator.usb`・`getUserMedia` の使用箇所。
+
+## GA の計測
+
+2 つのページで、先生の操作を GA4 に送る（category `school_setup`。設定の側の正は `docs/analytics/README.md`）。
+ページは静的な HTML なので、`analytics.js` を通らず、ページのスクリプトが `window.dataLayer` に直接 push する。
+GTM は、ビルドのコピーでページに入れる（上の `school/src/gtm.cjs`）。
+
+- イベントの形は `school/src/build.mjs` の `gaEvent`（純粋関数。ページのスクリプトにそのまま埋めこむので、ページとテストで同じ）。
+- **いつも同じ項目を全部入れる**（`action`・`school_page`・`depth`・`feature`・`checked`・`features`・`from`・`result`。使わない項目は `undefined`）。
+- **決めた値だけを通す**（下の表の値のほかは `undefined` にする）。メールの本文・学校の名前・クライアント ID は送らない。
+- 計測の失敗は握りつぶし、ページの動きを止めない。
+
+| `action` | いつ送るか | ほかの項目 |
+|---|---|---|
+| `open` | ページを開いたとき | — |
+| `scroll` | ページのどこまでが画面に入ったか。25・50・75・100 % を超えたとき、ページを開くたびに 1 回ずつ（開いたときに見えている分も数える） | `depth`（`25` / `50` / `75` / `100`） |
+| `feature` | 導入のページで、使う機能のチェックを付けた・外したとき | `feature`（機能の id: `mesh` / `drive` / `classroom` / `rubytee` / `device` / `camera` / `other`）・`checked`（付けたら `true`） |
+| `copy` | 「本文をコピー」を押したとき（コピーの成否が分かったあと） | `features`・`result`（`ok` / `error`） |
+| `mailto` | 「メールを開く」を押したとき | `features` |
+| `ask` | 「導入について問い合わせる」（Google フォーム）を押したとき | — |
+| `to_setup` | メッシュのページから導入のページへのリンクを押したとき | `from`（`entry` = 上の帯の「詳しくはこちら」 / `network` = 通信の要件の一文 / `crumb` = パンくず） |
+
+- `school_page` は、どのイベントにも入る（`setup` = `/school/`・`mesh` = `/school/mesh/`）。
+- `features` は、そのとき選んでいた機能の id を、ページの並び順に `-` でつないだもの（エディターは外す。ほかに何も選んでいなければ `base`）。例: `mesh-classroom`。値は決まった 7 つの id の組み合わせだけ。

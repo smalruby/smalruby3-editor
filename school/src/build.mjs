@@ -17,6 +17,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { esc, extLink, STYLE } from '../../assignments/src/pages/build.mjs';
+import gtm from './gtm.cjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(HERE, '..');
@@ -60,12 +61,17 @@ button.btn{font-family:inherit;cursor:pointer}
 const page = ({ depth, title, description, canonical, crumbs, body, script = '' }) => {
     const up = '../'.repeat(depth);
     const crumbHtml = crumbs
-        .map((c, i) => (i === crumbs.length - 1 ? `<b>${esc(c.text)}</b>` : `<a href="${c.href}">${esc(c.text)}</a>`))
+        .map((c, i) =>
+            i === crumbs.length - 1
+                ? `<b>${esc(c.text)}</b>`
+                : `<a${c.ga ? ` data-ga="${c.ga}" data-ga-from="crumb"` : ''} href="${c.href}">${esc(c.text)}</a>`,
+        )
         .join(' › ');
     return `<!DOCTYPE html>
 <!-- Built by school/src/build.mjs. Do not edit by hand. -->
 <html lang="ja">
 <head>
+${gtm.PLACEHOLDER}
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${esc(title)}</title>
@@ -117,7 +123,7 @@ const renderMesh = (images) => {
     ).join('\n');
     const body = `<div class="title"><h1>メッシュ</h1></div>
 <p class="lead">インターネットを通じて、いくつものスモウルビーのあいだで、変数の値やメッセージをやりとりできます。同じ教室の友だちとも、離れた場所の友だちとも、つながるプログラムを作れます。エディターの左下の「拡張機能を選ぶ」から「メッシュ」を入れて使います。</p>
-<div class="entry"><span><b>学校で使うときの設定</b><br><span class="lbl">通信の許可・Google の管理コンソールなど、管理者に伝える内容をまとめています。</span></span><a class="btn primary" href="../">詳しくはこちら</a></div>
+<div class="entry"><span><b>学校で使うときの設定</b><br><span class="lbl">通信の許可・Google の管理コンソールなど、管理者に伝える内容をまとめています。</span></span><a class="btn primary" data-ga="to_setup" data-ga-from="entry" href="../">詳しくはこちら</a></div>
 <nav class="toc" aria-label="このページの節">${SECTIONS.map(([id, text]) => `<a href="#${id}">${esc(text)}</a>`).join('')}</nav>
 
 <section>
@@ -167,7 +173,7 @@ ${pic('domain-modal.png', 'メッシュの画面。「メッシュのホスト�
 <tr><th scope="col">宛先（ホスト名）</th><th scope="col">方式</th><th scope="col">ポート</th><th scope="col">何に使うか</th></tr>
 ${hosts}
 </table></div>
-<p class="lbl">エディターそのもの（<code>smalruby.app</code>）など、メッシュのほかに要る設定は「<a href="../">学校で導入する</a>」にまとめています。</p>
+<p class="lbl">エディターそのもの（<code>smalruby.app</code>）など、メッシュのほかに要る設定は「<a data-ga="to_setup" data-ga-from="network" href="../">学校で導入する</a>」にまとめています。</p>
 </section>
 
 <section>
@@ -180,8 +186,9 @@ ${hosts}
         description:
             'スモウルビーのメッシュの説明。いくつものスモウルビーのあいだで、変数の値やメッセージをやりとりします。ドメインの設定と、学校のネットワークで許可する通信。',
         canonical: `${BASE_URL}mesh/`,
-        crumbs: [{ text: '学校で導入する', href: '../' }, { text: 'メッシュ' }],
+        crumbs: [{ text: '学校で導入する', href: '../', ga: 'to_setup' }, { text: 'メッシュ' }],
         body,
+        script: gaScript('mesh'),
     });
 };
 
@@ -448,6 +455,94 @@ export const mailBody = (picked, ids, data = MAIL_DATA) => {
 export const mailtoUrl = (subject, body) =>
     `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
+// ---- GA (the category school_setup. The table is in docs/school-setup/README.md 「GA の計測」) ----
+
+// The values the events may carry. Anything else is left out, so that nothing tells the school.
+const GA_DATA = {
+    category: 'school_setup',
+    actions: ['open', 'scroll', 'feature', 'copy', 'mailto', 'ask', 'to_setup'],
+    pages: ['setup', 'mesh'],
+    depths: [25, 50, 75, 100],
+    features: FEATURES.map((f) => f.id),
+    froms: ['entry', 'network', 'crumb'],
+    results: ['ok', 'error'],
+};
+
+/**
+ * The event to push to the dataLayer. It always has every item of the category (undefined when unused),
+ * because the data layer of GTM keeps the values of the last push.
+ * The page runs the same function (it is copied into the page's script), so it uses nothing but its arguments.
+ * @param {string} action - What the teacher did (GA_DATA.actions).
+ * @param {object} [fields] - school_page, depth, feature, checked, features (the picked ids), from, result.
+ * @param {object} [data] - The values allowed (GA_DATA).
+ * @returns {?object} The event, or null when the action is not one of ours.
+ */
+export const gaEvent = (action, fields, data = GA_DATA) => {
+    if (data.actions.indexOf(action) === -1) return null;
+    const f = fields || {};
+    const pick = (list, value) => (list.indexOf(value) !== -1 ? value : undefined);
+    // The picked features in the order of the page, without the editor (it is always picked)
+    const picked = Array.isArray(f.features)
+        ? data.features.filter((id) => id !== 'base' && f.features.indexOf(id) !== -1)
+        : null;
+    return {
+        event: data.category,
+        action,
+        school_page: pick(data.pages, f.school_page),
+        depth: pick(data.depths, f.depth),
+        feature: pick(data.features, f.feature),
+        checked: typeof f.checked === 'boolean' ? f.checked : undefined,
+        features: picked ? picked.join('-') || 'base' : undefined,
+        from: pick(data.froms, f.from),
+        result: pick(data.results, f.result),
+    };
+};
+
+// The script of both pages: the page was opened, how far it was read, and the links with data-ga.
+// The setup page's script sends the rest through window.smalrubySchoolTrack.
+const gaScript = (schoolPage) => `<script>
+(function () {
+var GA_DATA = ${JSON.stringify(GA_DATA)};
+var gaEvent = ${gaEvent.toString()};
+var FIXED = ${JSON.stringify({ school_page: schoolPage })};
+var track = function (action, fields) {
+    try {
+        var f = Object.assign({}, fields || {}, FIXED);
+        var ev = gaEvent(action, f, GA_DATA);
+        if (!ev) return;
+        window.dataLayer = window.dataLayer || [];
+        window.dataLayer.push(ev);
+    } catch (e) {
+        // A failure of the measurement must not stop the page
+    }
+};
+window.smalrubySchoolTrack = track;
+track('open');
+var sent = {};
+var depth = function () {
+    var doc = document.documentElement;
+    var seen = ((window.scrollY + window.innerHeight) / Math.max(doc.scrollHeight, 1)) * 100;
+    GA_DATA.depths.forEach(function (d) {
+        if (sent[d] || seen < d - 1) return;
+        sent[d] = true;
+        track('scroll', { depth: d });
+    });
+};
+var waiting = false;
+window.addEventListener('scroll', function () {
+    if (waiting) return;
+    waiting = true;
+    window.requestAnimationFrame(function () { waiting = false; depth(); });
+}, { passive: true });
+window.addEventListener('load', depth);
+document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest && e.target.closest('[data-ga]');
+    if (a) track(a.dataset.ga, { from: a.dataset.gaFrom });
+});
+})();
+</script>
+`;
+
 const featureName = (id) => FEATURES.find((f) => f.id === id).name;
 const when = (f) =>
     f.includes('base')
@@ -476,11 +571,13 @@ all('[data-cid]').forEach(function (el) {
     ids[el.dataset.cid] = v;
     if (!v) el.replaceWith(${JSON.stringify(`ページの最後の${ASK}からお尋ねください`)});
 });
+var track = window.smalrubySchoolTrack || function () {};
+var pickedNow = function () { return all('input[name="feature"]:checked').map(function (i) { return i.value; }); };
 var status = document.getElementById('copied');
 var say = function (text) { status.textContent = text; };
 var render = function () {
     say('');
-    var picked = all('input[name="feature"]:checked').map(function (i) { return i.value; });
+    var picked = pickedNow();
     all('[data-f]').forEach(function (el) {
         el.hidden = !el.dataset.f.split(' ').some(function (f) { return picked.indexOf(f) !== -1; });
     });
@@ -491,15 +588,28 @@ var render = function () {
     document.getElementById('mailbody').textContent = body;
     document.getElementById('mailto').href = mailtoUrl(SUBJECT, body);
 };
-document.getElementById('features').addEventListener('change', render);
+document.getElementById('features').addEventListener('change', function (e) {
+    var input = e.target;
+    if (input && input.name === 'feature') track('feature', { feature: input.value, checked: input.checked });
+    render();
+});
 document.getElementById('copy').addEventListener('click', function () {
     var text = document.getElementById('mailbody').textContent;
+    var features = pickedNow();
+    var failed = function () {
+        say('コピーできませんでした。本文を選んでコピーしてください。');
+        track('copy', { features: features, result: 'error' });
+    };
     var copied = navigator.clipboard && navigator.clipboard.writeText(text);
-    if (!copied) return say('コピーできませんでした。本文を選んでコピーしてください。');
-    copied.then(function () { say('コピーしました'); }, function () { say('コピーできませんでした。本文を選んでコピーしてください。'); });
+    if (!copied) return failed();
+    copied.then(function () {
+        say('コピーしました');
+        track('copy', { features: features, result: 'ok' });
+    }, failed);
 });
 document.getElementById('mailto').addEventListener('click', function () {
     say('メールのアプリが開かないときは、本文をコピーしてください。');
+    track('mailto', { features: pickedNow() });
 });
 render();
 })();
@@ -597,11 +707,7 @@ ${none('ms', [MICROSOFT])}
 
 <section>
 <h2 id="s-ask">7. 導入について問い合わせる</h2>
-<div class="info"><span>分からないこと・うまくつながらないときは、フォームから問い合わせてください。</span>${extLink(
-        FORM_URL,
-        '導入について問い合わせる',
-        'btn secondary',
-    )}</div>
+<div class="info"><span>分からないこと・うまくつながらないときは、フォームから問い合わせてください。</span>${extLink(FORM_URL, '導入について問い合わせる', 'btn secondary').replace('<a ', '<a data-ga="ask" ')}</div>
 </section>`;
     return page({
         depth: 0,
@@ -611,7 +717,7 @@ ${none('ms', [MICROSOFT])}
         canonical: BASE_URL,
         crumbs: [{ text: '学校で導入する' }],
         body,
-        script: SETUP_SCRIPT,
+        script: gaScript('setup') + SETUP_SCRIPT,
     });
 };
 
