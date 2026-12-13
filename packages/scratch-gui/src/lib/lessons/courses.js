@@ -7720,6 +7720,220 @@ const info1H0Lesson1 = defineLesson({
     ],
 });
 
+// 高校の情報Ⅰのコース H4「関数で整理し、テストで確かめる」（#3683・EPIC #3617）。日本語タブ（共通テスト用プログラム表記）で、
+// 問題文で「用意されている」とされる関数を自分で `関数 名前(引数):` で定義して使い、期待する値と比べるテストで確かめる。
+// 対象は高 1。必須の 3 つで、関数を定義する・テストを書く・関数でプログラムを整理する（配列の最大を `大きいほう` で求める）を、
+// 発展の 2 つで、テストで境目（「10 人以上」の `>` と `>=`）の誤りを見つける・関数の中で関数を使う、を学ぶ。
+// テストは「期待する値と同じなら ok を 1 ふやす」の `もし` を並べ、最後に ok（通ったテストの数）を表示する形にそろえる。
+// 判定は H2 と同じく結果（コンソールに何を表示したか）で見る。書きかえる前のプログラムが表示しない値にして、動かしただけでは
+// できたにならないようにする。関数の名前は日本語（共通テストの問題文の関数と同じく）、変数は H2 と同じくローマ字。
+// 共通テストの問題は写さず、表記をまねた自作の問題だけにする（#3617 の Q6）。知識はふりかえりのクイズで確かめる（Q9）
+const H4_PRINT = 'smalrubyConsole_print';
+const h4Print = (text) => ({ opcode: H4_PRINT, args: { TEXT: text } });
+const h4RubyLine = (line) => ({ kind: HINT_FOCUS.RUBY_LINE, line });
+const H4_RUN = { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_RUN } };
+// 日本語タブの ▶・緑の旗は、ハットの無いプログラムを押して動かす（どちらも `click: 'any'` で数える）
+const H4_CLICK = { click: 'any' };
+// 関数を呼んで（`procedures_call`）、`もし` で分けて、決めた値を表示した（`もし … ならば:` でも `そうでなければ` つきでもよい）
+const h4CallAndPrint = (value) => ({
+    type: 'anyOf',
+    options: ['control_if', 'control_if_else'].map((opcode) => [
+        {
+            type: 'uses',
+            trigger: H4_CLICK,
+            blocks: [opcode, 'procedures_call', h4Print(value)],
+        },
+    ]),
+});
+// テストを 3 つ（`もし` を 3 回）動かして、関数を呼び、通ったテストの数 3 を表示した。`passed` は、テストの比較（`==`）で
+// 関数の値と期待する値がそろったことを見る条件（始めのプログラムにテストが 3 つある 1-4・1-5 で、関数を直さずにテストの
+// 期待する値を書きかえる・表示する値に 1 を足す、ではできたにならないようにする）
+const h4AllTestsPass = (passed = []) => ({
+    type: 'uses',
+    trigger: H4_CLICK,
+    blocks: [{ opcode: 'control_if', count: 3 }, 'procedures_call', ...passed, h4Print(3)],
+});
+// テストの比較 `関数(…) == 期待する値` で、両方が value になった（そのテストが通った）のを count 回以上
+const h4TestPassed = (value, count = 1) => ({
+    opcode: 'operator_equals',
+    args: { OPERAND1: value, OPERAND2: value },
+    ...(count > 1 ? { count } : {}),
+});
+// 冒頭の説明文（共通テストと同じ。H2 とそろえる。配列を使う 1-3 のほかは添字を使わない）
+const H4_NOTE = '# すべての配列の添字は 1 から始まる。\n';
+// 問題文の関数「大きいほう(a, b) は、a と b のうち大きいほうの値を返す」
+const H4_BIGGER = 'def 大きいほう(a, b)\n  if a > b\n    return a\n  else\n    return b\n  end\nend\n';
+const H4_BIGGER_JA =
+    '関数 大きいほう(a, b):\n    もし a > b ならば:\n        a を返す\n    そうでなければ:\n        b を返す\n';
+// テスト: 関数の値が期待する値と同じなら、ok を 1 ふやす
+const h4Test = (call, expected) => `if ${call} == ${expected}\n  @ok = @ok + 1\nend\n`;
+const h4TestJa = (call, expected) => `もし ${call} == ${expected} ならば:\n    ok = ok + 1\n`;
+const h4Tests = (tests) =>
+    `@ok = 0\n${tests.map(([call, expected]) => h4Test(call, expected)).join('')}console.puts(@ok)\n`;
+const h4TestsJa = (tests) =>
+    `ok = 0\n${tests.map(([call, expected]) => h4TestJa(call, expected)).join('')}表示する(ok)\n`;
+// 1-1: 「大きいほう」が a をそのまま返す（3 を表示する）。直すと 8 を表示する
+const H4_DEFINE_START = `${H4_NOTE}def 大きいほう(a, b)\n  return a\nend\nconsole.puts(大きいほう(3, 8))\n`;
+const H4_DEFINE_START_JA = `${H4_NOTE}関数 大きいほう(a, b):\n    a を返す\n表示する(大きいほう(3, 8))\n`;
+const H4_DEFINE_CODE = `${H4_NOTE}${H4_BIGGER}console.puts(大きいほう(3, 8))\n`;
+const H4_DEFINE_JA = `${H4_NOTE}${H4_BIGGER_JA}表示する(大きいほう(3, 8))\n`;
+// 1-2: テスト 2 つ（2 を表示する）に、同じ値のテストを足して 3 つにする
+const H4_TESTS_2 = [
+    ['大きいほう(3, 8)', 8],
+    ['大きいほう(8, 3)', 8],
+];
+const H4_TESTS_3 = [...H4_TESTS_2, ['大きいほう(5, 5)', 5]];
+const H4_TEST_START = `${H4_NOTE}${H4_BIGGER}${h4Tests(H4_TESTS_2)}`;
+const H4_TEST_START_JA = `${H4_NOTE}${H4_BIGGER_JA}${h4TestsJa(H4_TESTS_2)}`;
+const H4_TEST_CODE = `${H4_NOTE}${H4_BIGGER}${h4Tests(H4_TESTS_3)}`;
+const H4_TEST_JA = `${H4_NOTE}${H4_BIGGER_JA}${h4TestsJa(H4_TESTS_3)}`;
+// 1-3: H2 の 1-3 と同じ、5 人の小テストの点数の最大（9）。`もし` で入れかえるくり返しを、関数の呼び出し 1 行にまとめる
+// （くり返しは i が 2〜5 の 4 回なので、関数を 4 回呼ぶ）
+const H4_TENSU =
+    '@_array_Tensu_ = [7, 4, 9, 6, 4]\n@saidai = @_array_Tensu_[0]\n@i = 2\nwhile @i <= @_array_Tensu_.length\n';
+const H4_TENSU_JA =
+    'Tensu = [7, 4, 9, 6, 4]\nsaidai = Tensu[1]\ni を 2 から 要素数(Tensu) まで 1 ずつ増やしながら繰り返す:\n';
+const H4_USE_START =
+    `${H4_NOTE}${H4_BIGGER}${H4_TENSU}  if @_array_Tensu_[@i - 1] > @saidai\n    @saidai = @_array_Tensu_[@i - 1]\n  end\n` +
+    '  @i += 1\nend\nconsole.puts(@saidai)\n';
+const H4_USE_START_JA =
+    `${H4_NOTE}${H4_BIGGER_JA}${H4_TENSU_JA}    もし Tensu[i] > saidai ならば:\n        saidai = Tensu[i]\n` +
+    '表示する(saidai)\n';
+const H4_USE_CODE =
+    `${H4_NOTE}${H4_BIGGER}${H4_TENSU}  @saidai = 大きいほう(@saidai, @_array_Tensu_[@i - 1])\n  @i += 1\nend\n` +
+    'console.puts(@saidai)\n';
+const H4_USE_JA = `${H4_NOTE}${H4_BIGGER_JA}${H4_TENSU_JA}    saidai = 大きいほう(saidai, Tensu[i])\n表示する(saidai)\n`;
+// 1-4: 問題文「入場料は 1 人 500 円。10 人以上の団体は 1 人 400 円」。`>` のままだと 10 人のテストだけ通らない（2 を表示する）
+const h4Fee = (op) =>
+    `def 料金(ninzu)\n  if ninzu ${op} 10\n    return ninzu * 400\n  else\n    return ninzu * 500\n  end\nend\n`;
+const h4FeeJa = (op) =>
+    `関数 料金(ninzu):\n    もし ninzu ${op} 10 ならば:\n        ninzu * 400 を返す\n    そうでなければ:\n        ninzu * 500 を返す\n`;
+const H4_FEE_TESTS = [
+    ['料金(3)', 1500],
+    ['料金(10)', 4000],
+    ['料金(12)', 4800],
+];
+const H4_FEE_START = `${H4_NOTE}${h4Fee('>')}${h4Tests(H4_FEE_TESTS)}`;
+const H4_FEE_START_JA = `${H4_NOTE}${h4FeeJa('>')}${h4TestsJa(H4_FEE_TESTS)}`;
+const H4_FEE_CODE = `${H4_NOTE}${h4Fee('>=')}${h4Tests(H4_FEE_TESTS)}`;
+const H4_FEE_JA = `${H4_NOTE}${h4FeeJa('>=')}${h4TestsJa(H4_FEE_TESTS)}`;
+// 1-5: 問題文「いちばん大きい(a, b, c) は、3 つのうちいちばん大きい値を返す」。a と b だけをくらべていると、
+// いちばん大きい値が c のテストだけ通らない（2 を表示する）
+const h4Biggest = (body) => `def いちばん大きい(a, b, c)\n  return ${body}\nend\n`;
+const h4BiggestJa = (body) => `関数 いちばん大きい(a, b, c):\n    ${body} を返す\n`;
+const H4_BIGGEST_TESTS = [
+    ['いちばん大きい(1, 2, 3)', 3],
+    ['いちばん大きい(3, 2, 1)', 3],
+    ['いちばん大きい(2, 3, 1)', 3],
+];
+const H4_BIGGEST_START = `${H4_NOTE}${H4_BIGGER}${h4Biggest('大きいほう(a, b)')}${h4Tests(H4_BIGGEST_TESTS)}`;
+const H4_BIGGEST_START_JA = `${H4_NOTE}${H4_BIGGER_JA}${h4BiggestJa('大きいほう(a, b)')}${h4TestsJa(H4_BIGGEST_TESTS)}`;
+const H4_BIGGEST_CODE = `${H4_NOTE}${H4_BIGGER}${h4Biggest('大きいほう(大きいほう(a, b), c)')}${h4Tests(H4_BIGGEST_TESTS)}`;
+const H4_BIGGEST_JA = `${H4_NOTE}${H4_BIGGER_JA}${h4BiggestJa('大きいほう(大きいほう(a, b), c)')}${h4TestsJa(H4_BIGGEST_TESTS)}`;
+// カードの色は、できあがりのブロックでいちばん多いなかま（docs/lessons/design.md の「カード」）。
+// テストの ok と関数の引数で変数がいちばん多い。1-1 だけはテストが無く（表示するだけ）、関数の定義と呼び出し（作ったブロック・
+// 拡張の色に数える）がいちばん多い。覚えるメインは `もし` の制御
+const H4_CARD = { category: CATEGORIES.VARIABLES, main: CATEGORIES.CONTROL };
+
+const info1H4Lesson1 = defineLesson({
+    id: 'info1-h4-l1',
+    // 日本語タブで書くレッスン（setup で日本語モードにするので、日本語タブを使ってよい）
+    allowDnclMode: true,
+    challenges: [
+        // 1-1 用意された関数を定義しよう: a をそのまま返す「大きいほう」を、大きいほうの値を返すように直し、8 を表示した
+        {
+            id: 'info1-h4-l1-define',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.CONTROL },
+            task: challengeMessage('info1-h4-l1-define', 'task'),
+            setup: { code: H4_DEFINE_START },
+            steps: withTitles('info1-h4-l1-define', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h4RubyLine(2), ruby: H4_DEFINE_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h4RubyLine(3), ruby: H4_DEFINE_JA },
+                H4_RUN,
+            ]),
+            debug: debugTips('info1-h4-l1-define', 2),
+            goal: [h4CallAndPrint(8)],
+            quiz: challengeQuiz('info1-h4-l1-define', 2),
+            code: H4_DEFINE_CODE,
+        },
+        // 1-2 テストで確かめよう: 期待する値とくらべるテスト 2 つに、同じ値（5 と 5）のテストを足し、通った数 3 を表示した
+        {
+            id: 'info1-h4-l1-test',
+            card: H4_CARD,
+            task: challengeMessage('info1-h4-l1-test', 'task'),
+            setup: { code: H4_TEST_START },
+            steps: withTitles('info1-h4-l1-test', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h4RubyLine(8), ruby: H4_TEST_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h4RubyLine(12), ruby: H4_TEST_JA },
+                H4_RUN,
+            ]),
+            debug: debugTips('info1-h4-l1-test', 2),
+            goal: [h4AllTestsPass()],
+            quiz: challengeQuiz('info1-h4-l1-test', 1),
+            code: H4_TEST_CODE,
+        },
+        // 1-3 関数で整理しよう: 最大を求めるくり返しの `もし` を「大きいほう」の呼び出し 1 行にまとめ、9 を表示した
+        // （関数を 4 回呼んだ）
+        {
+            id: 'info1-h4-l1-use',
+            card: H4_CARD,
+            task: challengeMessage('info1-h4-l1-use', 'task'),
+            setup: { code: H4_USE_START },
+            steps: withTitles('info1-h4-l1-use', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h4RubyLine(10), ruby: H4_USE_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h4RubyLine(10), ruby: H4_USE_JA },
+                H4_RUN,
+            ]),
+            debug: debugTips('info1-h4-l1-use', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: H4_CLICK,
+                    blocks: [{ opcode: 'procedures_call', count: 4 }, h4Print(9)],
+                },
+            ],
+            quiz: challengeQuiz('info1-h4-l1-use', 0),
+            code: H4_USE_CODE,
+        },
+        // 1-4 テストで誤りを見つけよう（発展）: 10 人のテストだけ通らない「料金」の `>` を `>=` に直し、3 を表示した
+        {
+            id: 'info1-h4-l1-boundary',
+            advanced: true,
+            card: H4_CARD,
+            task: challengeMessage('info1-h4-l1-boundary', 'task'),
+            setup: { code: H4_FEE_START },
+            steps: withTitles('info1-h4-l1-boundary', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h4RubyLine(10), ruby: H4_FEE_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h4RubyLine(3), ruby: H4_FEE_JA },
+                H4_RUN,
+            ]),
+            debug: debugTips('info1-h4-l1-boundary', 2),
+            // 10 人のテスト（料金(10) == 4000）が通った
+            goal: [h4AllTestsPass([h4TestPassed(4000)])],
+            quiz: challengeQuiz('info1-h4-l1-boundary', 1),
+            code: H4_FEE_CODE,
+        },
+        // 1-5 関数の中で関数を使おう（発展）: 「いちばん大きい」を「大きいほう」を 2 回使って直し、3 を表示した
+        {
+            id: 'info1-h4-l1-combine',
+            advanced: true,
+            card: H4_CARD,
+            task: challengeMessage('info1-h4-l1-combine', 'task'),
+            setup: { code: H4_BIGGEST_START },
+            steps: withTitles('info1-h4-l1-combine', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h4RubyLine(10), ruby: H4_BIGGEST_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h4RubyLine(8), ruby: H4_BIGGEST_JA },
+                H4_RUN,
+            ]),
+            debug: debugTips('info1-h4-l1-combine', 2),
+            // 期待する値がどれも 3 のテストが 3 つとも通った
+            goal: [h4AllTestsPass([h4TestPassed(3, 3)])],
+            quiz: challengeQuiz('info1-h4-l1-combine', 2),
+            code: H4_BIGGEST_CODE,
+        },
+    ],
+});
+
 // 高校の情報Ⅰのコース H5「乱数でシミュレーションしよう」（#3684・EPIC #3617）。日本語タブで、乱数を使って起こることをまねる。
 // サイコロ（乱数の範囲）→ 度数を配列に数える（回数を増やすと度数がそろってくる）→ 待ち行列（1 分ずつ時間を進めるモデル）→
 // 値を変えて結果を比べる（発展）の順。グラフの拡張機能（#3694）はまだ無いので、分布は配列に数えた度数を表示して見る。
@@ -8069,6 +8283,16 @@ export const COURSES = [
         lessons: [info1H0Lesson0, info1H0Lesson1],
         // じゅんびチェックで聞く土台: 中学校までにブロックで学ぶ順次・くり返し・もし・変数（ブロックのコースのチャレンジ）
         baseChallenges: ['blocks-l1-click-say', 'blocks-l1-repeat', 'blocks-l1-if', 'blocks-l1-count'],
+    }),
+    defineCourse({
+        id: 'info1-h4-function',
+        language: LANGUAGES.DNCL,
+        category: COURSE_CATEGORIES.BASICS,
+        // 高校の情報Ⅰのコース（高 1・#3617 の分け方の #10）。問題文で用意された関数を定義して使い、テストで確かめる
+        audience: { grades: [10, 10], subject: SUBJECTS.INFORMATICS },
+        // 「表示する」はコンソールの拡張機能のブロック。答えのプログラムを入れる前に読み込んでおく
+        setup: { extensions: ['smalrubyConsole'] },
+        lessons: [info1H4Lesson1],
     }),
     defineCourse({
         id: 'info1-h5-random-simulation',
