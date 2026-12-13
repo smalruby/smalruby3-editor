@@ -368,7 +368,14 @@ describe('save project to computer', () => {
                 return false;
             });
             const result = await save(makeWin(), { overwrite: true, ask, dismiss });
-            expect(order).toEqual(['dismiss:conflict', 'ask:overwriteConflict']);
+            // 止めた知らせと、前に出た書けなかった知らせを閉じてから聞く（どれも見出しに重なる）
+            expect(order).toEqual([
+                'dismiss:conflict',
+                'dismiss:missing',
+                'dismiss:error',
+                'dismiss:saveFailed',
+                'ask:overwriteConflict',
+            ]);
             // キャンセルでは書かず、知らせも出し直さない（「直ちに保存」の注意で分かる）
             expect(result).toMatchObject({ via: 'overwrite', saved: false, reason: 'conflict' });
             expect(a.contents).toEqual([]);

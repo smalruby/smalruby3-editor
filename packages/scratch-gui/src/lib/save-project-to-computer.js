@@ -13,6 +13,10 @@ import { canUseFileSystemAccess, isBlockedError, markWriteBlocked, pickFileToSav
 import { askComputerFile, dismissComputerFile, notifyComputerFile } from './computer-file-prompts';
 import { getSaveTargetController } from './save-target';
 
+// 保存の問題の知らせ（自動保存を止めた・書けなかった）。上書きの問いの前に閉じる。
+// 画面の上に残ると確認のダイアログの見出しに重なるため（#3673）。書きこみを止めた端末の知らせ（writeBlocked）はこの流れでは出ていない
+const PROBLEM_NOTICE_KINDS = Object.freeze(['conflict', 'missing', 'error', 'saveFailed']);
+
 /**
  * 保存の結果。
  * @typedef {object} ComputerSaveResult
@@ -61,9 +65,9 @@ const saveProjectToComputer = async ({
         let result = await controller.save({ getContent });
         // ほかのタブ・アプリがファイルを変えた: 上書きするかを聞く（B5）
         if (result.reason === 'conflict') {
-            // 自動保存を止めた知らせはダイアログと同じことを言い、見出しに重なるので閉じる。
+            // 自動保存を止めた知らせはダイアログと同じことを言い、見出しに重なるので閉じる。前に出た書けなかった知らせも重なるので閉じる。
             // キャンセルしても出し直さない（「直ちに保存」の注意の色と説明で分かる・#3673）
-            untell('conflict');
+            PROBLEM_NOTICE_KINDS.forEach((kind) => untell(kind));
             if (!(await confirmNow('overwriteConflict'))) {
                 return { via: 'overwrite', saved: false, reason: 'conflict' };
             }
