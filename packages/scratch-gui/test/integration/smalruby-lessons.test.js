@@ -103,10 +103,11 @@ describe('Smalruby Lessons', () => {
         return driver.executeScript(`
             const names = Array.from(document.querySelectorAll('[class*="sprite-selector-item_sprite-name"]'))
                 .map(e => e.textContent).sort();
-            const vm = window.smalruby && window.smalruby.vm;
-            const scripts = vm ? Object.fromEntries(vm.runtime.targets
+            // vm が無いときは落とす（null どうしを比べて、プログラムの数を確かめないまま通らないように）
+            const vm = window.smalruby.vm;
+            const scripts = Object.fromEntries(vm.runtime.targets
                 .filter(t => !t.isStage && t.isOriginal)
-                .map(t => [t.getName(), t.blocks.getScripts().length])) : null;
+                .map(t => [t.getName(), t.blocks.getScripts().length]));
             return { names, scripts };
         `);
     };
