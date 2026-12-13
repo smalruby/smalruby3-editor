@@ -1,7 +1,7 @@
 # Run Smalruby's git hooks from .githooks and leave upstream's husky unused
 
 - User Story: smalruby/smalruby3-editor#3073
-- Status: accepted
+- Status: accepted（コミットメッセージの検査の部分は superseded by [0009](0009-stop-checking-commit-messages.ja.md)）
 - Deciders: takaokouji
 - Date: 2026-12-06
 - Upstream: `package.json`（`prepare` の `husky install`・`husky`・`@commitlint/*` の依存）・`.husky/commit-msg`・`.husky/.gitattributes`・`commitlint.config.js`

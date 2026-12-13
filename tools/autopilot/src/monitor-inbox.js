@@ -188,7 +188,7 @@ function matchesQuery(it, query) {
  * @param {object[]} groups /board の epicGroups
  * @param {object[]} items /board の items
  * @param {object} opts { filter, query, open: string[]（開いているまとまりの key）, running: number[], later: number[] }
- * @returns {object[]} { type:'epic', group, epicItem, sem, humanN, index, open } / { type:'kid', item, sem, key } / { type:'empty', key }
+ * @returns {object[]} { type:'epic', group, epicItem, sem, humanN, index, open, aiRun } / { type:'kid', item, sem, key } / { type:'empty', key }
  */
 function boardRows(groups, items, opts) {
     const o = opts || {};
@@ -236,9 +236,13 @@ function boardRows(groups, items, opts) {
         if (q && !groupHit && !kidHits.length) continue;
         index += 1;
         const isOpen = (q && !groupHit) || open.indexOf(String(g.key)) >= 0;
-        rows.push({ type: 'epic', group: g, epicItem, sem, humanN, index, open: Boolean(isOpen) });
-        if (!isOpen) continue;
         const shown = q && !groupHit ? kidHits : chipKids;
+        // 処理中の子（EPIC そのものは除く）が画面に出ていなければ、EPIC の行全体を光らせる（#3531）
+        const runningKids = kidsAll.filter((k) => k.issue !== g.epic && semOf(k).key === 'ai').map((k) => k.issue)
+            .concat((g.running || []).map((x) => x && x.issue).filter((n) => n != null && n !== g.epic && !kidsAll.some((k) => k.issue === n)));
+        const aiRun = sem.key === 'ai' && boardEpicRunning(runningKids, isOpen ? shown.map((k) => k.issue) : []);
+        rows.push({ type: 'epic', group: g, epicItem, sem, humanN, index, open: Boolean(isOpen), aiRun });
+        if (!isOpen) continue;
         for (const k of shown) rows.push({ type: 'kid', item: k, sem: semOf(k), key: String(g.key) });
         // チップで絞ったときは、EPIC だけが当たったまとまりに空の行を出さない
         if (!shown.length && !chip) rows.push({ type: 'empty', key: String(g.key) });
@@ -564,7 +568,7 @@ function boardNow(n, mode) {
 /**
  * Issues の表で、行を「AI が動いている」と目立たせるか（#3263）。
  * 点の色が AI（In Progress）でも、worker が実際に走っていなければ目立たせない（待っている行と分けるため）。
- * EPIC の行には使わない（呼ぶのは sub-issue の行だけ。人間とモックアップで決めた）。
+ * EPIC の行には使わない（呼ぶのは sub-issue の行だけ。閉じた EPIC の行は `boardEpicRunning`・#3531）。
  * ブラウザへ埋め込むので、ほかの関数を参照しない。
  * @param {string} semKey 行の状態の意味（itemSem の key）
  * @param {object|null|undefined} run その Issue で走っている worker（無ければ null / undefined）
@@ -572,6 +576,20 @@ function boardNow(n, mode) {
  */
 function boardRowRunning(semKey, run) {
     return semKey === 'ai' && Boolean(run);
+}
+
+/**
+ * Issues の表で、EPIC の行全体を「AI が動いている」と目立たせるか（#3531）。
+ * 処理中の sub-issue が画面に出ていない（EPIC を閉じている・絞り込みで隠れている）ときだけ true。
+ * 子の行が見えていれば子の行が光るので、EPIC の行は点だけにして光を二重にしない。
+ * ブラウザへ埋め込むので、ほかの関数を参照しない。
+ * @param {number[]} runningKids worker が動いている子の Issue の番号
+ * @param {number[]} shownKids 画面に子の行として出ている Issue の番号
+ * @returns {boolean} 目立たせるなら true
+ */
+function boardEpicRunning(runningKids, shownKids) {
+    const shown = (shownKids || []).map(Number);
+    return (runningKids || []).some((n) => shown.indexOf(Number(n)) < 0);
 }
 
 /**
@@ -598,11 +616,11 @@ const NOW_MODES = [['auto', '自動'], ['next', '次の動き'], ['time', '時�
 /** ブラウザへ埋め込む関数（順序は問わない。どれも自己完結） */
 const INBOX_CLIENT_FNS = [
     itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
-    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref, boardNow, boardRowRunning, boardSweepDelay,
+    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref, boardNow, boardRowRunning, boardEpicRunning, boardSweepDelay,
 ];
 
 module.exports = {
     itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
-    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref, boardNow, boardRowRunning, boardSweepDelay, NOW_MODES,
+    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref, boardNow, boardRowRunning, boardEpicRunning, boardSweepDelay, NOW_MODES,
     INBOX_CLIENT_FNS,
 };

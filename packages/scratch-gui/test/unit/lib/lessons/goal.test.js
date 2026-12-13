@@ -11,6 +11,7 @@ import {
     recordAnswer,
     recordBoardEntry,
     recordExecution,
+    recordRubyEdit,
     recordSay,
     startRun,
     validateGoal,
@@ -809,7 +810,7 @@ describe('validateGoal', () => {
             { type: 'extension' },
         ]);
         expect(errors).toEqual([
-            'goal[0]: type must be one of uses, said, variable, list, sprites, costumes, extension, moved, currentCostume, tab, partQuiz, readinessCheck, boardCommand, sensorRead, koshien, anyOf',
+            'goal[0]: type must be one of uses, said, variable, list, sprites, costumes, extension, moved, currentCostume, tab, partQuiz, readinessCheck, boardCommand, sensorRead, rubyEdited, koshien, anyOf',
             'goal[1]: uses.blocks must be a non-empty array',
             'goal[2].blocks[0]: opcode is required',
             "goal[2]: trigger.target must be 'stage' or 'sprite'",
@@ -1352,6 +1353,53 @@ describe('boardCommand and sensorRead: the Studuino commands and sensor reads (#
         expect(validateGoal([{ type: 'boardCommand', kind: 'buzzer' }])).toHaveLength(1);
         expect(validateGoal([{ type: 'boardCommand', kind: 'led', whenSensor: 'light' }])).toHaveLength(1);
         expect(validateGoal([{ type: 'sensorRead', value: { between: 1 } }])).toHaveLength(1);
+    });
+});
+
+// ルビーのコース（#3042）: ルビータブで書きかえた Ruby をブロックに変えてから動かした
+describe('tab ruby and rubyEdited: edited in the Ruby tab and run (#3042)', () => {
+    test('tab accepts the Ruby tab', () => {
+        expect(validateGoal([{ type: 'tab', tab: 'ruby' }])).toEqual([]);
+        expect(
+            evaluateGoal([{ type: 'tab', tab: 'ruby' }], createFacts(), snapshot({ ui: { activeTab: 'ruby' } }))
+                .satisfied,
+        ).toBe(true);
+    });
+
+    test('rubyEdited needs a script run after the edited Ruby became blocks', () => {
+        const goal = [{ type: 'rubyEdited' }];
+        const facts = createFacts();
+        expect(evaluateGoal(goal, facts, snapshot()).satisfied).toBe(false);
+        // 書きかえる前に動かしたものは数えない
+        run(facts, flag, [['looks_say', { MESSAGE: 'こんにちは' }]]);
+        expect(evaluateGoal(goal, facts, snapshot()).satisfied).toBe(false);
+        // 書きかえてブロックに変えただけでは、まだ動いていない
+        recordRubyEdit(facts);
+        expect(evaluateGoal(goal, facts, snapshot()).satisfied).toBe(false);
+        run(facts, flag, [['looks_say', { MESSAGE: 'こんにちは' }]]);
+        expect(evaluateGoal(goal, facts, snapshot()).satisfied).toBe(true);
+    });
+
+    test('rubyEdited reuses the block course conditions as they are', () => {
+        const goal = [
+            { type: 'uses', trigger: { hat: 'event_whenflagclicked' }, blocks: ['looks_say'] },
+            { type: 'said', text: 'こんにちは' },
+            { type: 'rubyEdited' },
+        ];
+        expect(validateGoal(goal)).toEqual([]);
+        const facts = createFacts();
+        recordRubyEdit(facts);
+        run(facts, flag, [['looks_say', { MESSAGE: 'こんにちは' }]]);
+        recordSay(facts, { text: 'こんにちは' });
+        expect(evaluateGoal(goal, facts, snapshot()).satisfied).toBe(true);
+    });
+
+    test('the run after the edit is remembered even when old runs are dropped', () => {
+        const facts = createFacts();
+        recordRubyEdit(facts);
+        run(facts, flag, [['looks_say', { MESSAGE: 'a' }]]);
+        for (let i = 0; i < 300; i++) facts.runs.shift();
+        expect(evaluateGoal([{ type: 'rubyEdited' }], facts, snapshot()).satisfied).toBe(true);
     });
 });
 

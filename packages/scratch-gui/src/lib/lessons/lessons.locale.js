@@ -9,6 +9,11 @@ import { en as microbitEn, ja as microbitJa, jaHira as microbitJaHira } from './
 import { en as polygonEn, ja as polygonJa, jaHira as polygonJaHira } from './polygon.locale';
 import { en as regionEn, ja as regionJa, jaHira as regionJaHira } from './region.locale';
 import { en as rhythmEn, ja as rhythmJa, jaHira as rhythmJaHira } from './rhythm.locale';
+import { en as ruby2En, ja as ruby2Ja, jaHira as ruby2JaHira } from './ruby2.locale';
+import { en as ruby3En, ja as ruby3Ja, jaHira as ruby3JaHira } from './ruby3.locale';
+import { en as ruby4En, ja as ruby4Ja, jaHira as ruby4JaHira } from './ruby4.locale';
+import { en as ruby5En, ja as ruby5Ja, jaHira as ruby5JaHira } from './ruby5.locale';
+import { en as rubyEn, ja as rubyJa, jaHira as rubyJaHira } from './ruby.locale';
 
 export const ja = {
     // 関連する教材（レッスン表と「できた！」の 1 行のカルーセル）。#2795
@@ -17,6 +22,11 @@ export const ja = {
     'gui.lessons.materials.next': '次の教材',
     'gui.lessons.materials.count': '{index} / {total}',
     'gui.lessons.materials.openLink': '新しいタブで開く',
+    // レッスン表のいちばん下の「お知らせ」のカード（lib/lessons/announcements.js）。#3386
+    'gui.lessons.announcement.kirakira-ruby.title': '『小学生から楽しむ きらきら Ruby プログラミング』',
+    'gui.lessons.announcement.kirakira-ruby.note': 'Ruby のコースの続きを、本で学べるよ',
+    'gui.lessons.announcement.standard-assignments.title': 'スモウルビーの標準課題（ワークシート）',
+    'gui.lessons.announcement.standard-assignments.note': '授業でそのまま使えるワークシート',
     'gui.lessons.material.kirakira-ruby-ch1.title': '『小学生から楽しむ きらきら Ruby プログラミング』第 1 章',
     'gui.lessons.material.kirakira-ruby-ch1.note': 'このコースで学ぶことが、本の第 1 章にまとまっているよ',
     'gui.lessons.material.kirakira-ruby-ch1.shortTitle': '『きらきらRuby』第1章',
@@ -374,15 +384,15 @@ export const ja = {
     'gui.lessons.challenge.blocks-l1-message-list.quiz.explanation':
         'リストは、いくつものデータを順にためられる入れもの。変数は 1 つだけ覚えるが、リストは「追加する」たびに後ろにふえる。',
     'gui.lessons.completed.title': 'できた！',
-    'gui.lessons.completed.remaining': 'このレッスンは、あと {count} つ',
+    'gui.lessons.completed.remaining': 'このレッスンは、あと {count} こ',
     'gui.lessons.completed.lessonTitle': 'レッスン {number} ぜんぶできた！',
-    'gui.lessons.completed.lessonDetail': '「{name}」の {count} つ、全部できました',
+    'gui.lessons.completed.lessonDetail': '「{name}」の {count} こ、全部できました',
     'gui.lessons.completed.lessonTitleSome': 'レッスン {number} クリア！',
-    'gui.lessons.completed.lessonDetailSome': '「{name}」は {count} つできました。このレッスンはこれでクリア',
+    'gui.lessons.completed.lessonDetailSome': '「{name}」は {count} こできました。このレッスンはこれでクリア',
     'gui.lessons.completed.courseDetail': '「{course}」のレッスンは、これで全部です',
     'gui.lessons.completed.lessonTitleAdvanced': 'レッスン {number} 発展まで ぜんぶできた！',
-    'gui.lessons.completed.advancedInvite': '☆ 発展の {count} つにも挑戦できます',
-    'gui.lessons.completed.advancedDone': '☆ 発展の {count} つもできました。すごい！',
+    'gui.lessons.completed.advancedInvite': '☆ 発展の {count} こにも挑戦できます',
+    'gui.lessons.completed.advancedDone': '☆ 発展の {count} こもできました。すごい！',
     'gui.lessons.completed.next': '次のチャレンジへ',
     'gui.lessons.completed.nextLesson': '次のレッスンへ',
     'gui.lessons.completed.library': 'レッスン表へ',
@@ -413,14 +423,14 @@ export const ja = {
     'gui.lessons.readiness.offerYes': 'じゅんびチェックをする',
     'gui.lessons.readiness.offerSkip': 'このまま始める',
     'gui.lessons.assignment.label': '課題',
-    'gui.lessons.assignment.conditionAll': '条件: 全部（{count} つ）',
-    'gui.lessons.assignment.conditionCount': '条件: {count} つ（★ をふくむ）',
-    'gui.lessons.assignment.conditionCountNoRequired': '条件: {count} つ',
-    'gui.lessons.assignment.remaining': 'あと {count} つで課題クリア',
+    'gui.lessons.assignment.conditionAll': '条件: 全部（{count} こ）',
+    'gui.lessons.assignment.conditionCount': '条件: {count} こ（★ をふくむ）',
+    'gui.lessons.assignment.conditionCountNoRequired': '条件: {count} こ',
+    'gui.lessons.assignment.remaining': 'あと {count} こで課題クリア',
     'gui.lessons.assignment.requiredRemaining': '★ あと {count}',
-    'gui.lessons.assignment.bandRemaining': 'あと {total} つ（★ {required} つ）で課題クリア',
-    'gui.lessons.assignment.bandRemainingShort': 'あと {total} つ（★ {required} つ）',
-    'gui.lessons.assignment.bandRemainingShortNoRequired': 'あと {total} つ',
+    'gui.lessons.assignment.bandRemaining': 'あと {total} こ（★ {required} こ）で課題クリア',
+    'gui.lessons.assignment.bandRemainingShort': 'あと {total} こ（★ {required} こ）',
+    'gui.lessons.assignment.bandRemainingShortNoRequired': 'あと {total} こ',
     'gui.lessons.assignment.cleared': '課題クリア',
     'gui.lessons.assignment.done': '{done} / {total} できた',
     'gui.lessons.assignment.required': '必須',
@@ -437,7 +447,7 @@ export const ja = {
     'gui.lessons.progressConfirm.title': 'このパソコンのレッスンの記録',
     'gui.lessons.progressConfirm.question': 'あなたがやった記録ですか？',
     'gui.lessons.progressConfirm.found':
-        'このパソコンには、この課題のチャレンジのうち {count} つが「できた」と記録されています。',
+        'このパソコンには、この課題のチャレンジのうち {count} こが「できた」と記録されています。',
     'gui.lessons.progressConfirm.mine': 'わたしの記録です',
     'gui.lessons.progressConfirm.notMine': 'ちがう（記録を消す）',
     'gui.lessons.progressConfirm.clearQuestion': 'レッスンの記録を消しますか？',
@@ -453,6 +463,11 @@ export const ja = {
     ...rhythmJa,
     ...regionJa,
     ...catchJa,
+    ...rubyJa,
+    ...ruby2Ja,
+    ...ruby3Ja,
+    ...ruby4Ja,
+    ...ruby5Ja,
 };
 
 export const jaHira = {
@@ -462,6 +477,11 @@ export const jaHira = {
     'gui.lessons.materials.next': 'つぎの きょうざい',
     'gui.lessons.materials.count': '{index} / {total}',
     'gui.lessons.materials.openLink': 'あたらしい タブで ひらく',
+    // レッスン表のいちばん下の「お知らせ」のカード（lib/lessons/announcements.js）。#3386
+    'gui.lessons.announcement.kirakira-ruby.title': '『しょうがくせいから たのしむ きらきら Ruby プログラミング』',
+    'gui.lessons.announcement.kirakira-ruby.note': 'Ruby の コースの つづきを、ほんで まなべるよ',
+    'gui.lessons.announcement.standard-assignments.title': 'スモウルビーの ひょうじゅん かだい（ワークシート）',
+    'gui.lessons.announcement.standard-assignments.note': 'じゅぎょうで そのまま つかえる ワークシート',
     'gui.lessons.material.kirakira-ruby-ch1.title':
         '『しょうがくせいから たのしむ きらきら Ruby プログラミング』だい 1 しょう',
     'gui.lessons.material.kirakira-ruby-ch1.note':
@@ -841,15 +861,15 @@ export const jaHira = {
     'gui.lessons.challenge.blocks-l1-message-list.quiz.explanation':
         'リストは、いくつものデータをじゅんにためられるいれもの。へんすうは 1 つだけおぼえるが、リストは「ついかする」たびにうしろにふえる。',
     'gui.lessons.completed.title': 'できた！',
-    'gui.lessons.completed.remaining': 'このレッスンは、あと {count} つ',
+    'gui.lessons.completed.remaining': 'このレッスンは、あと {count} こ',
     'gui.lessons.completed.lessonTitle': 'レッスン {number} ぜんぶできた！',
-    'gui.lessons.completed.lessonDetail': '「{name}」の {count} つ、ぜんぶできました',
+    'gui.lessons.completed.lessonDetail': '「{name}」の {count} こ、ぜんぶできました',
     'gui.lessons.completed.lessonTitleSome': 'レッスン {number} クリア！',
-    'gui.lessons.completed.lessonDetailSome': '「{name}」は {count} つ できました。この レッスンは これで クリア',
+    'gui.lessons.completed.lessonDetailSome': '「{name}」は {count} こ できました。この レッスンは これで クリア',
     'gui.lessons.completed.courseDetail': '「{course}」のレッスンは、これでぜんぶです',
     'gui.lessons.completed.lessonTitleAdvanced': 'レッスン {number} はってんまで ぜんぶできた！',
-    'gui.lessons.completed.advancedInvite': '☆ はってんの {count} つにも ちょうせんできます',
-    'gui.lessons.completed.advancedDone': '☆ はってんの {count} つも できました。すごい！',
+    'gui.lessons.completed.advancedInvite': '☆ はってんの {count} こにも ちょうせんできます',
+    'gui.lessons.completed.advancedDone': '☆ はってんの {count} こも できました。すごい！',
     'gui.lessons.completed.next': 'つぎのチャレンジへ',
     'gui.lessons.completed.nextLesson': 'つぎのレッスンへ',
     'gui.lessons.completed.library': 'レッスンひょうへ',
@@ -880,14 +900,14 @@ export const jaHira = {
     'gui.lessons.readiness.offerYes': 'じゅんびチェックを する',
     'gui.lessons.readiness.offerSkip': 'このまま はじめる',
     'gui.lessons.assignment.label': 'かだい',
-    'gui.lessons.assignment.conditionAll': 'じょうけん: ぜんぶ（{count} つ）',
-    'gui.lessons.assignment.conditionCount': 'じょうけん: {count} つ（★ をふくむ）',
-    'gui.lessons.assignment.conditionCountNoRequired': 'じょうけん: {count} つ',
-    'gui.lessons.assignment.remaining': 'あと {count} つで かだいクリア',
+    'gui.lessons.assignment.conditionAll': 'じょうけん: ぜんぶ（{count} こ）',
+    'gui.lessons.assignment.conditionCount': 'じょうけん: {count} こ（★ をふくむ）',
+    'gui.lessons.assignment.conditionCountNoRequired': 'じょうけん: {count} こ',
+    'gui.lessons.assignment.remaining': 'あと {count} こで かだいクリア',
     'gui.lessons.assignment.requiredRemaining': '★ あと {count}',
-    'gui.lessons.assignment.bandRemaining': 'あと {total} つ（★ {required} つ）で かだいクリア',
-    'gui.lessons.assignment.bandRemainingShort': 'あと {total} つ（★ {required} つ）',
-    'gui.lessons.assignment.bandRemainingShortNoRequired': 'あと {total} つ',
+    'gui.lessons.assignment.bandRemaining': 'あと {total} こ（★ {required} こ）で かだいクリア',
+    'gui.lessons.assignment.bandRemainingShort': 'あと {total} こ（★ {required} こ）',
+    'gui.lessons.assignment.bandRemainingShortNoRequired': 'あと {total} こ',
     'gui.lessons.assignment.cleared': 'かだいクリア',
     'gui.lessons.assignment.done': '{done} / {total} できた',
     'gui.lessons.assignment.required': 'ひっす',
@@ -904,7 +924,7 @@ export const jaHira = {
     'gui.lessons.progressConfirm.title': 'このパソコンの レッスンの きろく',
     'gui.lessons.progressConfirm.question': 'あなたが やった きろくですか？',
     'gui.lessons.progressConfirm.found':
-        'このパソコンには、この かだいの チャレンジのうち {count} つが「できた」と きろくされています。',
+        'このパソコンには、この かだいの チャレンジのうち {count} こが「できた」と きろくされています。',
     'gui.lessons.progressConfirm.mine': 'わたしの きろくです',
     'gui.lessons.progressConfirm.notMine': 'ちがう（きろくを けす）',
     'gui.lessons.progressConfirm.clearQuestion': 'レッスンの きろくを けしますか？',
@@ -920,6 +940,11 @@ export const jaHira = {
     ...rhythmJaHira,
     ...regionJaHira,
     ...catchJaHira,
+    ...rubyJaHira,
+    ...ruby2JaHira,
+    ...ruby3JaHira,
+    ...ruby4JaHira,
+    ...ruby5JaHira,
 };
 
 export const en = {
@@ -929,6 +954,11 @@ export const en = {
     'gui.lessons.materials.next': 'Next material',
     'gui.lessons.materials.count': '{index} / {total}',
     'gui.lessons.materials.openLink': 'Open in a new tab',
+    // レッスン表のいちばん下の「お知らせ」のカード（lib/lessons/announcements.js）。#3386
+    'gui.lessons.announcement.kirakira-ruby.title': 'The book "Kirakira Ruby Programming"',
+    'gui.lessons.announcement.kirakira-ruby.note': 'Keep learning Ruby with the book',
+    'gui.lessons.announcement.standard-assignments.title': 'Smalruby standard assignments (worksheets)',
+    'gui.lessons.announcement.standard-assignments.note': 'Worksheets you can use in class as they are',
     'gui.lessons.material.kirakira-ruby-ch1.title': 'The book "Kirakira Ruby Programming", Chapter 1',
     'gui.lessons.material.kirakira-ruby-ch1.note': 'What you learn in this course is in Chapter 1 of the book',
     'gui.lessons.material.kirakira-ruby-ch1.shortTitle': '"Kirakira Ruby", Ch. 1',
@@ -1374,4 +1404,9 @@ export const en = {
     ...rhythmEn,
     ...regionEn,
     ...catchEn,
+    ...rubyEn,
+    ...ruby2En,
+    ...ruby3En,
+    ...ruby4En,
+    ...ruby5En,
 };

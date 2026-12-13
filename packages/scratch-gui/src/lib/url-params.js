@@ -30,6 +30,7 @@ const RUBY_ALIASES = ['ruby'];
  * - rubyMode=rubi      — activate furigana mode (aliases: furigana, case-insensitive)
  * - welcome=1          — auto-open the welcome modal on load
  * - genai_idle=10      — idle seconds before the genai concierge nudges (testing)
+ * - lesson=<course>/<lesson>/<challenge> — open a lesson or a challenge (lib/lessons/lesson-url.js)
  * @returns {object} parsed parameters
  */
 const parseUrlParams = () => {
@@ -44,6 +45,7 @@ const parseUrlParams = () => {
             devlogin: false,
             showWelcome: false,
             genaiIdle: null,
+            lesson: null,
         };
     }
 
@@ -61,6 +63,7 @@ const parseUrlParams = () => {
             devlogin: false,
             showWelcome: false,
             genaiIdle: null,
+            lesson: null,
         };
     }
 
@@ -121,6 +124,10 @@ const parseUrlParams = () => {
     const genaiIdleParam = Number(params.get('genai_idle'));
     const genaiIdle = genaiIdleParam > 0 ? genaiIdleParam : null;
 
+    // lesson: the ids of a lesson to open (`<course>/<lesson>/<challenge>`, docs/lessons/README.md).
+    // lib/lessons/lesson-url.js checks the value
+    const lesson = (params.get('lesson') || '').trim() || null;
+
     return {
         noBeforeUnload,
         initialTab: initialTabIndex,
@@ -131,6 +138,7 @@ const parseUrlParams = () => {
         devlogin,
         showWelcome,
         genaiIdle,
+        lesson,
     };
 };
 

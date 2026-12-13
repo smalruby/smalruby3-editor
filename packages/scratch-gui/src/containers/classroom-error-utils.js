@@ -1,4 +1,5 @@
 import { localizeServerError } from '../lib/classroom-error-messages.js';
+import { googleAuthErrorMessage } from '../lib/google-auth-error.js';
 
 /**
  * Translate a Google Classroom proxy failure (`reason` starting with `google`)
@@ -85,7 +86,8 @@ const translateGoogleClassroomError = (intl, err) => {
  * @param {object} intl - react-intl intl object
  * @param {Error} err - Error from API call
  * @param {string} context - Error context ('join', 'seat', 'session', 'submit', 'general')
- * @returns {string} Localized error message
+ * @returns {string} Localized error message; '' when nothing should be shown
+ *   (the teacher closed the Google sign-in popup or did not allow access).
  */
 const translateError = (intl, err, context = 'general') => {
     const msg = err.message || '';
@@ -107,6 +109,15 @@ const translateError = (intl, err, context = 'general') => {
             { host: err.endpointHost || '' },
         );
     }
+
+    // Google sign-in failures (the token client's callback or error_callback,
+    // #3458). Use the same messages as Google Drive instead of the raw
+    // "Google Classroom authentication failed: popup_closed"; closing the popup
+    // or not allowing access is the teacher's own choice, so show nothing.
+    // A refused second consent is wrapped as googlePermissionDenied (the code
+    // is only in `cause`), so it stays "the permission was not granted".
+    const authMessage = googleAuthErrorMessage(intl, err);
+    if (authMessage !== null) return authMessage;
 
     // Google Classroom proxy failures. Checked before the generic HTTP branches
     // because their statuses overlap (a 401 here is an expired *Google* token,

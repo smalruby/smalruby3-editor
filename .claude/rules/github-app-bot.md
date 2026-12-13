@@ -50,7 +50,7 @@ devpod コンテナ内で作業しているので、コマンドは `docker comp
 **daemon の全読み取りが admin 権限で走る**。名義も権限も混ざり、事故時の被害が最大になる。
 
 ```bash
-bin/gh-admin --whoami                    # 持ち主と権限 (variables / secrets / environments)
+bin/gh-admin --whoami                    # 持ち主・期限 (expires)・権限 (variables / secrets / environments)
 bin/gh-admin variable set KEY --body V   # --repo は既定で smalruby/smalruby3-editor
 bin/gh-admin secret set NAME < infra/<project>/.env.stg
 bin/gh-admin api --method PUT repos/{owner}/{repo}/environments/stg
@@ -87,6 +87,7 @@ Bot の鍵は、ホストのファイルを read-only でマウントしたも�
 - 鍵は相手の SSH の公開鍵で暗号化して（age）、ホストからホストへ渡す。平文の `.pem` を GitHub・チャット・メールに置かない。
 - 渡す・受け取るは、**ホストの Claude のスキル**で行う。管理者は `/bot-key-give`、開発者は `/bot-key-receive`。
   スキルの手順には【AI】（AI がコマンドを実行する）と【人間】（AI が案内し、人間が行う）の印があり、人間の手順が済むまで AI は先へ進まない。
+- 自分の鍵とコンテナの読むだけの PAT の取り替え（目安は 90 日ごと・期限の見張りの Issue が出たとき）は、ホストの Claude の `/rotate-credentials` で行う。
 - **コンテナの AI は鍵を扱わない**（作る・暗号化・復号・置くはホストで行う）。コンテナの AI がするのは `bin/bot-token --whoami` での確かめだけ。
 - **ホストの Claude も、鍵の中身を読まない・出さない**（`.pem` を Read・`cat` しない。出力が指紋・パス・成否だけのコマンドだけを使う）。
 - 手順の正は `docs/github-app-bot/README.md` の「ほかの開発者に鍵を渡す」。

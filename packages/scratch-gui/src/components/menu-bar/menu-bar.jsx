@@ -413,8 +413,8 @@ class MenuBar extends React.Component {
             this.syncMeshV2Domain();
         }
         // === Smalruby: Start of version update notification ===
-        // Hide the notification while a student is in a class, and show a held one
-        // once the student has left the class and the project is clean (e.g. after save)
+        // Hide the notification while a student is in a class or a teacher is logged in,
+        // and show a held one once neither holds it and the project is clean (e.g. after save)
         this.applyUpdateNotification(nextUpdateNotification(this.updateNotificationState()));
         // === Smalruby: End of version update notification ===
     }
@@ -442,7 +442,8 @@ class MenuBar extends React.Component {
             shown: this.state.updateAvailable,
             pending: this.updatePending,
             projectChanged: !!this.props.projectChanged,
-            studentInClass: isStudentInClass(this.props)
+            studentInClass: isStudentInClass(this.props),
+            teacherLoggedIn: !!this.props.classroomTeacherLoggedIn
         };
     }
     applyUpdateNotification ({shown, pending}) {
@@ -452,8 +453,9 @@ class MenuBar extends React.Component {
         }
     }
     handleUpdateAvailable () {
-        // Defer the notification until the project is saved and while a student is in
-        // a class (a reload in a lesson would lose the class screen and inputs)
+        // Defer the notification until the project is saved, while a student is in
+        // a class (a reload in a lesson would lose the class screen and inputs), and
+        // while a teacher is logged in (the balloon covers the menus)
         this.applyUpdateNotification(updateNotificationOnFound(this.updateNotificationState()));
     }
     handleClickVersion () {

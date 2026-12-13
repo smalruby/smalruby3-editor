@@ -79,6 +79,49 @@ test('refreshBoardAndProjectTrackers: ボードを取り直せなかった（別
     assert.equal(state.board.items[0].aiStatus, 'EPIC Decomposed');
 });
 
+test('refreshBoardAndProjectTrackers: リリース確認で待つ EPIC の topic → develop の PR が競合したら取りこむ（#3341）', async () => {
+    const state = { running: new Map() };
+    const synced = [];
+    await refreshBoardAndProjectTrackers({ ...cfg, owner: 'o', project: 4, now: () => 0, statusOrder: [] }, state, () => {}, {
+        token: 't',
+        noTickAfterEntry: true,
+        listItems: () => [
+            { issue: 10, itemId: 'PVTI_10', status: 'In Progress', aiStatus: 'Release Check', kind: 'EPIC', title: 'e', labels: [TRACKING_LABEL], assignees: ['takaokouji'] },
+        ],
+        getBoardEnrichment: () => ({ 10: { subIssues: { total: 1, completed: 1, percent: 100 }, prs: [] } }),
+        listHeadPrs: () => [],
+        upsertMarkedComment: () => {},
+        releaseCheck: { botToken: async () => 't', applyIntents: async () => {} },
+        releaseMerged: { readToken: async () => 'r', findMergedTopicPr: async () => null },
+        topicConflict: {
+            readToken: 'r',
+            listOpenTopicPrs: async () => [{ number: 20, headRefName: 'topic/x-10', mergeable: 'CONFLICTING', body: 'Refs #10' }],
+            findOpenPr: async () => null,
+            applyTopicSync: async (targets) => { synced.push(...targets); return []; },
+        },
+    });
+    assert.deepEqual(synced, [{ epic: 10, topic: 'topic/x-10', base: 'develop', topicPr: { number: 20, mergeable: 'CONFLICTING' }, syncPr: null }]);
+});
+
+test('refreshBoardAndProjectTrackers: 一時停止中は競合の取りこみを始めない（#3341）', async () => {
+    const state = { running: new Map(), paused: true };
+    let read = false;
+    await refreshBoardAndProjectTrackers({ ...cfg, owner: 'o', project: 4, now: () => 0, statusOrder: [] }, state, () => {}, {
+        token: 't',
+        noTickAfterEntry: true,
+        listItems: () => [
+            { issue: 10, itemId: 'PVTI_10', status: 'In Progress', aiStatus: 'Release Check', kind: 'EPIC', title: 'e', labels: [TRACKING_LABEL], assignees: ['takaokouji'] },
+        ],
+        getBoardEnrichment: () => ({ 10: { subIssues: { total: 1, completed: 1, percent: 100 }, prs: [] } }),
+        listHeadPrs: () => [],
+        upsertMarkedComment: () => {},
+        releaseCheck: { botToken: async () => 't', applyIntents: async () => {} },
+        releaseMerged: { readToken: async () => 'r', findMergedTopicPr: async () => null },
+        topicConflict: { readToken: 'r', listOpenTopicPrs: async () => { read = true; return []; } },
+    });
+    assert.equal(read, false);
+});
+
 test('rememberPreview: http(s) の URL だけを覚える（javascript: などをリンクにしない）', () => {
     const state = { board: { items: [trackerItem()] } };
     rememberPreview(state, 10, 'javascript:alert(1)');
@@ -236,4 +279,47 @@ test('postReleasePageAnswer: 下書き・ほかの round・形の悪い答えは
     const none = await postReleasePageAnswer({ cfg }, { issue: 10, answer: base }, { ...deps, listIssueComments: async () => [] });
     assert.equal(none.ok, false, '観点のコメントが無い');
     assert.deepEqual(posted, []);
+});
+
+test('applyReleaseCheckEntries: 🙋 の付いたトラッカーは、入れたあとに 🙋 を外す（round 1・2 は autopilot が確かめる）', async () => {
+    const items = [trackerItem({ issue: 1, itemId: 'A', aiStatus: 'EPIC Decomposed', hitl: true, labels: [TRACKING_LABEL, '🙋 HITL'] }),
+        trackerItem({ issue: 2, itemId: 'B', aiStatus: 'EPIC Decomposed', hitl: false })];
+    const removed = [];
+    const done = await applyReleaseCheckEntries(items, cfg, {}, () => {}, {
+        botToken: async () => 't',
+        applyIntents: async () => {},
+        editLabels: async (repo, n, kind, change) => removed.push([n, kind, change]),
+    });
+    assert.deepEqual(done, [1, 2]);
+    assert.deepEqual(removed, [[1, 'issue', { remove: ['🙋 HITL'] }]]);
+    assert.deepEqual(items[0].labels, [TRACKING_LABEL]);
+    assert.equal(items[0].hitlLabel, false);
+});
+
+test('applyReleaseCheckEntries: 🙋 を外せなくても、入れたことは戻さない', async () => {
+    const items = [trackerItem({ issue: 1, itemId: 'A', aiStatus: 'EPIC Decomposed', hitl: true })];
+    const logs = [];
+    const done = await applyReleaseCheckEntries(items, cfg, {}, (m) => logs.push(m), {
+        botToken: async () => 't', applyIntents: async () => {}, editLabels: async () => { throw new Error('boom'); },
+    });
+    assert.deepEqual(done, [1]);
+    assert.equal(items[0].aiStatus, 'Release Check');
+    assert.ok(logs.some((l) => /removing .* failed/.test(l)));
+});
+
+test('postReleasePageAnswer: AI の回は source=ai で AI の結果として書き、人間の回には書かない', async () => {
+    const posted = [];
+    const mk = (round) => ({
+        readToken: async () => 'r', botToken: async () => 'b',
+        listIssueComments: async () => [{ id: 7, body: CHECK.replace(rc.releaseCheckMarker(1), rc.releaseCheckMarker(round)), user: bot }],
+        postIssueComment: async (repo, n, body) => posted.push(body),
+    });
+    const answer = (round) => ({ status: 'submitted', round, results: [{ id: 'R1', verdict: 'ok', note: '開けた' }] });
+    const r = await postReleasePageAnswer({ cfg }, { issue: 10, answer: answer(1), source: 'ai' }, mk(1));
+    assert.deepEqual(r, { ok: true, action: 'post', round: 1, ng: 0 });
+    assert.match(posted[0], /AI（autopilot）がプレビューで確かめた/);
+    assert.doesNotMatch(posted[0], /takaokouji/);
+    const human = await postReleasePageAnswer({ cfg }, { issue: 10, answer: answer(3), source: 'ai' }, mk(3));
+    assert.equal(human.ok, false);
+    assert.equal(posted.length, 1);
 });

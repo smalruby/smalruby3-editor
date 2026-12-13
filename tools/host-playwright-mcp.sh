@@ -13,8 +13,10 @@
 #   WORKSPACE=smalruby3-editor-<feature> tools/host-playwright-mcp.sh  # a worktree's workspace
 #   tools/host-playwright-mcp.sh --no-tunnel                       # server only
 #
-#   # container: point the local MCP scope at it once, then /mcp → Reconnect
-#   claude mcp add --scope local --transport http playwright http://localhost:8931/mcp
+#   # container: .devcontainer/post-create.sh registers it as playwright-host
+#   # (local scope) every time the container is created; /mcp → Reconnect.
+#   # By hand only if it is missing:
+#   claude mcp add --scope local --transport http playwright-host http://localhost:8931/mcp
 #
 # The server listens on 127.0.0.1 only. The container reaches it through an SSH
 # reverse forward (`devpod ssh -R`), so nothing on the host is opened to the
@@ -127,7 +129,8 @@ fi
 
 cat >&2 <<EOF
 Playwright MCP: ready (@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}).
-In the container (once): claude mcp add --scope local --transport http playwright http://localhost:${PORT}/mcp
+In the container: playwright-host is registered by post-create.sh (claude mcp list). /mcp → Reconnect.
+  If it is missing: claude mcp add --scope local --transport http playwright-host http://localhost:${PORT}/mcp
 Check from the container: curl -s -o /dev/null -w '%{http_code}' localhost:${PORT}/mcp   # 400 = connected
 Ctrl-C here stops both the server and the tunnel.
 EOF

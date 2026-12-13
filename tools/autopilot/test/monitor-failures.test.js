@@ -139,3 +139,16 @@ test('トーストは left: 50% で置かず、狭い幅では画面の幅に合
     assert.match(m[2], /\.toast \{[^}]*flex-wrap: wrap/, '文とボタンが並ばなければ折り返す');
     assert.match(m[2], /\.toast > span \{[^}]*flex: 1 1/, '文が先に幅を取る');
 });
+
+test('failureRequestText: 送られた body の形・送り手の手がかりを入れる（#3551）', () => {
+    const f = {
+        id: 'f', at: at(1), action: 'answer', issue: 3465, status: 400, error: 'answers[0].q (string) required',
+        logLines: [], request: { shape: '{issue:number, answers:[{id:string, key:string}]}', userAgent: 'curl/8.5.0', async: false },
+    };
+    const t = failureRequestText(f, { labels: OP_LABELS });
+    assert.ok(t.includes('- 送った body の形（値は残していません）: `{issue:number, answers:[{id:string, key:string}]}`'), t);
+    assert.ok(t.includes('- 送り手: User-Agent `curl/8.5.0`・?async=1 なし'), t);
+    const t2 = failureRequestText({ ...f, request: { shape: '{}', userAgent: '', async: true } }, {});
+    assert.ok(t2.includes('- 送り手: User-Agent （なし）・?async=1 あり'), t2);
+    assert.ok(!failureRequestText({ ...f, request: null }, {}).includes('送った body'));
+});

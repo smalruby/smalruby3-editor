@@ -31,7 +31,7 @@ describe('TeacherAvatarMenu (#1111 レビュー)', () => {
         expect(screen.queryByTestId('classroom-avatar-popup')).not.toBeInTheDocument();
     });
 
-    test('Escape is left to class management, which hides with the popup (#3220)', () => {
+    test('Escape is left to class management (the teacher screen closes the popup, #3484)', () => {
         const onModalKeyDown = jest.fn();
         render(
             // eslint-disable-next-line jsx-a11y/no-static-element-interactions

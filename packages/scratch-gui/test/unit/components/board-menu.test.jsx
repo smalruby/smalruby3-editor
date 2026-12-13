@@ -27,10 +27,10 @@ const renderInModal = () => {
     return { onModalKeyDown, onSelect };
 };
 
-describe('BoardMenu — Escape (#3220)', () => {
-    test('Escape is left to class management: the open menu does not stop it', () => {
-        // Escape hides the whole class management (use-escape-to-hide.js); the menu
-        // goes with the hidden screen, so it does not handle the key itself.
+describe('BoardMenu — Escape (#3484)', () => {
+    test('outside the teacher screen the open menu does not stop Escape', () => {
+        // In the teacher's class management, use-escape-to-close.js takes Escape and
+        // closes the menu (use-dismiss-menu.js); the menu does not handle the key itself.
         const { onModalKeyDown } = renderInModal();
         fireEvent.click(byTestId('menu'));
         fireEvent.keyDown(byTestId('menu-item'), { key: 'Escape', code: 'Escape', keyCode: 27 });

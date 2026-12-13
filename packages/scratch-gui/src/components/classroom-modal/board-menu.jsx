@@ -10,8 +10,8 @@ import useDismissMenu from './use-dismiss-menu.js';
 
 /**
  * A small dropdown: a toggle button and a list shown under it. Closes on an
- * outside click and after an item runs (items call `close`). Escape hides the
- * whole class management with the list (#3220).
+ * outside click and after an item runs (items call `close`). In the teacher's
+ * class management, Escape closes it too (#3484, use-dismiss-menu.js).
  * Running an item also puts the focus back on the toggle (#3018).
  * @param {object} props - component props
  * @param {Function} props.children - (close) => menu items

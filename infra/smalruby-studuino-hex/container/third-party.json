@@ -22,9 +22,9 @@
     "maxFlashBytes": 15872
   },
   "studuinoLib": {
-    "$comment": "Studuino ライブラリ（studuino_v1_lib.zip）。公式の配布元（ボード定義と同じ data/ の下）。sha256 は人間がアーテック社から受け取ったファイルと同じ（stg のコンテナのビルドで一致を確かめた）。取れない・sha256 が合わないときは、ライブラリなしでコンテナを作り、toolchain.studuinoLibError に理由が出る（ライブラリの要るサンプルは compile_failed・reason: library_missing）。",
+    "$comment": "Studuino ライブラリ（studuino_v1_lib.zip）。公式の配布元（ボード定義と同じ data/ の下）。sha256 は、配布元が 2026-12-12 にライセンスのファイル（Studuino・MMA8653・IRremoteForStuduino・ColorSensor などの LICENSE.txt）を足して差しかえた版（Last-Modified: Sat, 12 Dec 2026 05:14:53 GMT・453202 バイト）。配布元の zip が差しかわったら、ここを新しい zip に合わせる。取れない・sha256 が合わないときは、ライブラリなしでコンテナを作り、toolchain.studuinoLibError に理由が出る（ライブラリの要るサンプルは compile_failed・reason: library_missing）。",
     "url": "https://www.artec-kk.co.jp/studuino/data/studuino_v1_lib.zip",
-    "sha256": "ad0e4aaf6e5f0573b2577c3b0be5e024290525c89df147a2117828907b8ee219",
+    "sha256": "e1dcfdc9d4169401effd359679b70517af3ecc95ca4da5f6b2a0e2bea53b19a0",
     "libraries": ["Studuino", "MMA8653", "MPU6050", "IRremoteForStuduino", "ColorSensor"]
   }
 }

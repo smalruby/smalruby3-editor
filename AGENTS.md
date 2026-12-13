@@ -66,9 +66,9 @@ rejected by the pre-commit hook.
 
 <!-- === Smalruby: Start of commit hooks without husky === -->
 In Smalruby the hooks live in `.githooks/` (`core.hooksPath=.githooks`) and need node only — no husky, no
-`node_modules`. `.githooks/commit-msg` runs `scripts/check-commit-msg.mjs` (the rules of
-`@commitlint/config-conventional`); CI still runs commitlint. See the commit hooks section of
-`.claude/skills/upstream-merge/phase2-conflicts.md`.
+`node_modules`. Smalruby does **not** check the form of commit messages (no commit-msg hook, no commitlint in
+CI; see `docs/adr/0009-stop-checking-commit-messages.ja.md`). Conventional Commits is still the style to write in.
+See the commit hooks section of `.claude/skills/upstream-merge/phase2-conflicts.md`.
 <!-- === Smalruby: End of commit hooks without husky === -->
 
 ## Repository layout
