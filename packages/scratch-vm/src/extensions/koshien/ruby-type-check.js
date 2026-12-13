@@ -586,6 +586,51 @@ const variableValueOf = (args, util) => {
 };
 
 /**
+ * The inputs of the koshien blocks where the real game stops on nil, with
+ * what the block calls the input and the error of the real game.
+ *
+ * `calc_route(dst: nil)` raises a NoMethodError, `map(nil)` and
+ * `locate_objects(cent: nil)` raise a TypeError. The start of a route, moving,
+ * looking around, the items and x / y of a position do not stop on nil in the
+ * real game, so they are not here.
+ * @type {object<string, {input: string, where: string, error: string}>}
+ */
+const NIL_COORDINATE_INPUTS = {
+    calcRoute: { input: 'DST', where: '最短経路: 終点の座標', error: 'NoMethodError' },
+    map: { input: 'POSITION', where: 'マップ情報: 座標', error: 'TypeError' },
+    locateObjects: { input: 'POSITION', where: '範囲内の地形・アイテム: 中心の座標', error: 'TypeError' },
+};
+
+/**
+ * Check a coordinate given to "shortest path" (the end), "map at" or "objects
+ * within range" (the center): the real game stops when it is nil.
+ *
+ * A position not seen yet is null here (nil in the real game); an item past
+ * the end of a list is marked in nils. An input left as it is (empty, "")
+ * is the player or the goal, as before, and is not stopped.
+ * @param {string} opcode - the koshien block (a key of NIL_COORDINATE_INPUTS).
+ * @param {object} args - the block's arguments.
+ * @param {Set<string>} [nils] - the inputs holding an item past the end of a list.
+ * @param {string} [mode] - the mode the run was started from (EditorMode).
+ * @returns {?string} - the message when Ruby stops here, or null.
+ */
+const checkNilCoordinate = (opcode, args, nils = NO_NILS, mode = EditorMode.BLOCKS) => {
+    const spec = NIL_COORDINATE_INPUTS[opcode];
+    if (!spec || !args) {
+        return null;
+    }
+    const nilItem = nils.has(spec.input);
+    if (args[spec.input] !== null && !nilItem) {
+        return null;
+    }
+    const what = nilItem ? NIL_ITEM : NIL_DESCRIPTION;
+    return (
+        `${spec.where}に${what}は使えません` +
+        `（本番の Ruby では ${spec.error} で止まります）。${adviceFor(nilItem ? 'nilItem' : 'nil', mode)}`
+    );
+};
+
+/**
  * The Scratch blocks checked while the practice game runs, with their checks.
  * Each check takes the block's arguments, the names of the inputs holding an
  * item past the end of a list, the mode the run was started from, the
@@ -625,6 +670,7 @@ module.exports = {
     checkArithmetic,
     checkCompare,
     checkChangeVariable,
+    checkNilCoordinate,
     isNilListItem,
     isItemLetter,
     CHECKED_OPERATORS,

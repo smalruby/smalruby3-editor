@@ -7,7 +7,14 @@ const mapUtils = require('./map-utils');
 const { MockGame, ACT_LIMIT } = require('./mock-game');
 const { findMockMap } = require('./mock-maps');
 const { playRivalTurn } = require('./mock-rival');
-const { CHECKED_OPERATORS, NO_NILS, editorModeOf, isItemLetter, isNilListItem } = require('./ruby-type-check');
+const {
+    CHECKED_OPERATORS,
+    NO_NILS,
+    checkNilCoordinate,
+    editorModeOf,
+    isItemLetter,
+    isNilListItem,
+} = require('./ruby-type-check');
 
 /**
  * Icon svg to be displayed at the left edge of each extension block, encoded as a data URI.
@@ -1283,6 +1290,28 @@ class KoshienBlocks {
     }
 
     /**
+     * While the practice game runs, stop the AI when a coordinate the real
+     * game stops on is nil (a position not seen yet, or an item past the end
+     * of a list): the end of "shortest path", "map at" and the center of
+     * "objects within range". See checkNilCoordinate.
+     * @param {string} opcode - the koshien block.
+     * @param {object} args - the block's arguments.
+     * @returns {boolean} - true when the AI was stopped.
+     */
+    _haltOnNilCoordinate(opcode, args) {
+        if (!this._client.isPracticeRunning()) {
+            return false;
+        }
+        const nils = (this._rubyNils && this._rubyNils.get(args)) || NO_NILS;
+        const message = checkNilCoordinate(opcode, args, nils, this._runMode());
+        if (!message) {
+            return false;
+        }
+        this._haltOnRubyError(message);
+        return true;
+    }
+
+    /**
      * Journal the error and stop every script, as the real game stops the AI.
      * @param {string} message - what went wrong and where.
      */
@@ -1802,6 +1831,7 @@ class KoshienBlocks {
      * @returns {number} - map information.
      */
     map(args, util) {
+        this._haltOnNilCoordinate('map', args);
         const value = this._client.map(args.POSITION);
         this._markMapItem(value, args, util);
         return value;
@@ -1838,6 +1868,9 @@ class KoshienBlocks {
      * @param {object} util - the block utility.
      */
     calcRoute(args, util) {
+        if (this._haltOnNilCoordinate('calcRoute', args)) {
+            return;
+        }
         const exceptCells = this._readListByName(util, args.EXCEPT_CELLS);
         const route = this._client.calcRoute({
             src: args.SRC,
@@ -1891,6 +1924,9 @@ class KoshienBlocks {
      * @param {object} util - the block utility.
      */
     locateObjects(args, util) {
+        if (this._haltOnNilCoordinate('locateObjects', args)) {
+            return;
+        }
         const positions = this._client.locateObjects({
             position: args.POSITION,
             sqSize: args.SQ_SIZE,

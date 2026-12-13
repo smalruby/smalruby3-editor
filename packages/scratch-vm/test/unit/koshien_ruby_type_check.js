@@ -19,6 +19,7 @@ const {
     checkArithmetic,
     checkCompare,
     checkChangeVariable,
+    checkNilCoordinate,
     isNilListItem,
     isItemLetter,
     CHECKED_OPERATORS,
@@ -1507,5 +1508,348 @@ test('practice game: (map at (2:5) that is an item) + 1 tells the item', async (
     t.equal(errors.length, 1, 'one error in the journal');
     t.match(errors[0].text, /マップの値のアイテム（"a"）と数（1）は足せません/);
     t.match(errors[0].text, /マップの値がアイテムのときは、数として使えません/);
+    t.end();
+});
+
+// --- a coordinate the real game stops on when it is nil (#3643) ---
+
+test('checkNilCoordinate: the end of "shortest path" being nil stops (NoMethodError)', (t) => {
+    const message = checkNilCoordinate('calcRoute', { SRC: '0:0', DST: null, EXCEPT_CELLS: ' ', RESULT: ' ' });
+    t.match(message, /最短経路: 終点の座標にnil（まだ見ていない座標など、値の無いもの）は使えません/);
+    t.match(message, /NoMethodError/);
+    t.match(message, /まだ見ていない座標には値がありません/, 'the advice for the blocks');
+    t.end();
+});
+
+test('checkNilCoordinate: "map at" nil and the center of "objects within range" nil stop (TypeError)', (t) => {
+    const map = checkNilCoordinate('map', { POSITION: null });
+    t.match(map, /マップ情報: 座標にnil/);
+    t.match(map, /TypeError/);
+    const locate = checkNilCoordinate('locateObjects', { POSITION: null, SQ_SIZE: 5, OBJECTS: 'ABCD', RESULT: ' ' });
+    t.match(locate, /範囲内の地形・アイテム: 中心の座標にnil/);
+    t.match(locate, /TypeError/);
+    t.end();
+});
+
+test('checkNilCoordinate: the advice is for the mode the run was started from', (t) => {
+    t.match(checkNilCoordinate('map', { POSITION: null }, NO_NILS, 'ruby'), /if koshien.other_player != nil/);
+    t.match(checkNilCoordinate('map', { POSITION: null }, NO_NILS, 'japanese'), /不定 かを確かめて/);
+    t.end();
+});
+
+test('checkNilCoordinate: an item past the end of a list is nil, too', (t) => {
+    const message = checkNilCoordinate('calcRoute', { SRC: '0:0', DST: '' }, new Set(['DST']));
+    t.match(message, /リストの範囲の外の項目（Ruby では nil）/);
+    t.match(message, /NoMethodError/);
+    t.match(message, /「（リスト）の長さ」/);
+    t.end();
+});
+
+test('checkNilCoordinate: an input left empty (the player or the goal) and positions are not stopped', (t) => {
+    t.equal(checkNilCoordinate('calcRoute', { SRC: '', DST: '' }), null, 'empty end');
+    t.equal(checkNilCoordinate('calcRoute', { SRC: ' ', DST: '3:4' }), null, 'a position');
+    t.equal(checkNilCoordinate('map', { POSITION: '2:5' }), null, 'map at a position');
+    t.equal(checkNilCoordinate('locateObjects', { POSITION: '' }), null, 'empty center');
+    t.end();
+});
+
+test('checkNilCoordinate: the start of "shortest path" and the other blocks do not stop on nil', (t) => {
+    // The real game does not stop on these (the start gives another route: #3632).
+    t.equal(checkNilCoordinate('calcRoute', { SRC: null, DST: '3:4' }), null, 'the start');
+    ['moveTo', 'getMapArea', 'setItem', 'mapFrom', 'positionOf'].forEach((opcode) => {
+        t.equal(checkNilCoordinate(opcode, { POSITION: null }), null, opcode);
+    });
+    t.end();
+});
+
+// (other player's position): not seen yet at the start, so null (nil in the real game).
+const otherPlayer = (b, id, parent) => {
+    b.createBlock({
+        id,
+        opcode: 'koshien_targetCoordinate',
+        inputs: {},
+        fields: {
+            TARGET: { name: 'TARGET', value: 'other_player' },
+            COORDINATE: { name: 'COORDINATE', value: 'position' },
+        },
+        next: null,
+        parent,
+        shadow: false,
+        topLevel: false,
+    });
+    return id;
+};
+
+const ROUTE_ID = 'routeId';
+
+// [connect-game "player1"] -> [COMMAND] -> [turn over], with a list "route".
+const buildCommandTarget = (vm, makeCommand) => {
+    const b = new Blocks(vm.runtime);
+    b.createBlock(textShadow('shName', 'player1', 'hat'));
+    b.createBlock({
+        id: 'hat',
+        opcode: 'koshien_connectGame',
+        inputs: { NAME: { name: 'NAME', block: 'shName', shadow: 'shName' } },
+        fields: {},
+        next: 'cmd',
+        parent: null,
+        shadow: false,
+        topLevel: true,
+        x: 0,
+        y: 0,
+    });
+    makeCommand(b, 'cmd', 'hat');
+    b.createBlock({
+        id: 'turn',
+        opcode: 'koshien_turnOver',
+        inputs: {},
+        fields: {},
+        next: null,
+        parent: 'cmd',
+        shadow: false,
+        topLevel: false,
+    });
+    const sprite = new Sprite(b, vm.runtime);
+    sprite.name = 'AI';
+    const target = sprite.createClone();
+    vm.runtime.addTarget(target);
+    target.createVariable(ROUTE_ID, 'route', 'list');
+    target.lookupOrCreateList(ROUTE_ID, 'route').value = ['untouched'];
+    return target;
+};
+
+// shortest path (start SRC, end DST) into the list "route"; `nilSide` is
+// the input given the other player's position (not seen yet).
+const calcRouteWithNil = (nilSide) => (b, id, parent) => {
+    b.createBlock(textShadow('shSrc', '', id));
+    b.createBlock(textShadow('shDst', '', id));
+    const value = (key, shadow) =>
+        nilSide === key
+            ? { name: key, block: otherPlayer(b, `nil${key}`, id), shadow }
+            : { name: key, block: shadow, shadow };
+    b.createBlock({
+        id,
+        opcode: 'koshien_calcRoute',
+        inputs: { SRC: value('SRC', 'shSrc'), DST: value('DST', 'shDst') },
+        fields: {
+            EXCEPT_CELLS: { name: 'EXCEPT_CELLS', value: ' ' },
+            RESULT: { name: 'RESULT', value: 'route' },
+        },
+        next: 'turn',
+        parent,
+        shadow: false,
+        topLevel: false,
+    });
+};
+
+// objects within range (center = the other player's position) into the list "route".
+const locateObjectsAroundNil = (b, id, parent) => {
+    b.createBlock(textShadow('shPos', '', id));
+    b.createBlock(numberShadow('shSize', '5', id));
+    b.createBlock(textShadow('shObj', 'ABCD', id));
+    b.createBlock({
+        id,
+        opcode: 'koshien_locateObjects',
+        inputs: {
+            POSITION: { name: 'POSITION', block: otherPlayer(b, 'nilPos', id), shadow: 'shPos' },
+            SQ_SIZE: { name: 'SQ_SIZE', block: 'shSize', shadow: 'shSize' },
+            OBJECTS: { name: 'OBJECTS', block: 'shObj', shadow: 'shObj' },
+        },
+        fields: { RESULT: { name: 'RESULT', value: 'route' } },
+        next: 'turn',
+        parent,
+        shadow: false,
+        topLevel: false,
+    });
+};
+
+// (map at (other player's position))
+const mapAtNil = (b, parent) => {
+    b.createBlock(textShadow('shPos', '', 'map'));
+    b.createBlock({
+        id: 'map',
+        opcode: 'koshien_map',
+        inputs: { POSITION: { name: 'POSITION', block: otherPlayer(b, 'nilPos', 'map'), shadow: 'shPos' } },
+        fields: {},
+        next: null,
+        parent,
+        shadow: false,
+        topLevel: false,
+    });
+    return 'map';
+};
+
+const routeOf = (target) => target.lookupOrCreateList(ROUTE_ID, 'route').value;
+
+test('practice game: shortest path to a position not seen yet stops the AI (NoMethodError)', async (t) => {
+    const vm = await makeVm();
+    const target = buildCommandTarget(vm, calcRouteWithNil('DST'));
+
+    vm.runtime.greenFlag();
+    t.equal(await drainThreads(vm), 0, 'every thread stopped');
+
+    const journal = journalOf(vm);
+    const errors = journal.filter((e) => e.kind === 'error');
+    t.equal(errors.length, 1, 'one error in the journal');
+    t.match(errors[0].text, /最短経路: 終点の座標にnil/);
+    t.match(errors[0].text, /NoMethodError/);
+    t.match(journal[journal.length - 1].text, /エラーでAIを止めました/);
+    t.same(routeOf(target), ['untouched'], 'the route was not calculated');
+    t.equal(vm.runtime.koshienMockState.game.turn, 1, 'the turn did not advance');
+    t.equal(vm.runtime.koshienMockState.halted, true, 'the panel shows the error stop');
+    t.end();
+});
+
+test('practice game: shortest path from a position not seen yet is not stopped', async (t) => {
+    const vm = await makeVm();
+    const target = buildCommandTarget(vm, calcRouteWithNil('SRC'));
+
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+
+    t.same(
+        journalOf(vm).filter((e) => e.kind === 'error'),
+        [],
+        'no error',
+    );
+    t.notSame(routeOf(target), ['untouched'], 'the route was calculated');
+    t.equal(vm.runtime.koshienMockState.game.turn, 2, 'the turn went on');
+    t.end();
+});
+
+test('practice game: shortest path with the inputs left empty is not stopped (the player to the goal)', async (t) => {
+    const vm = await makeVm();
+    const target = buildCommandTarget(vm, calcRouteWithNil(null));
+
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+
+    t.same(
+        journalOf(vm).filter((e) => e.kind === 'error'),
+        [],
+        'no error',
+    );
+    t.ok(routeOf(target).length > 1, 'a route to the goal');
+    t.equal(vm.runtime.koshienMockState.game.turn, 2, 'the turn went on');
+    t.end();
+});
+
+test('practice game: objects around a position not seen yet stop the AI (TypeError)', async (t) => {
+    const vm = await makeVm();
+    const target = buildCommandTarget(vm, locateObjectsAroundNil);
+
+    vm.runtime.greenFlag();
+    t.equal(await drainThreads(vm), 0, 'every thread stopped');
+
+    const errors = journalOf(vm).filter((e) => e.kind === 'error');
+    t.equal(errors.length, 1, 'one error in the journal');
+    t.match(errors[0].text, /範囲内の地形・アイテム: 中心の座標にnil/);
+    t.match(errors[0].text, /TypeError/);
+    t.same(routeOf(target), ['untouched'], 'nothing was looked for');
+    t.equal(vm.runtime.koshienMockState.game.turn, 1, 'the turn did not advance');
+    t.end();
+});
+
+test('practice game: map at a position not seen yet stops the AI (TypeError)', async (t) => {
+    const vm = await makeVm();
+    buildAiTarget(vm, mapAtNil);
+
+    vm.runtime.greenFlag();
+    t.equal(await drainThreads(vm), 0, 'every thread stopped');
+
+    const errors = journalOf(vm).filter((e) => e.kind === 'error');
+    t.equal(errors.length, 1, 'one error in the journal');
+    t.match(errors[0].text, /マップ情報: 座標にnil/);
+    t.match(errors[0].text, /TypeError/);
+    t.equal(vm.runtime.koshienMockState.game.turn, 1, 'the turn did not advance');
+    t.end();
+});
+
+test('nil to moving, looking around and the items does not stop the AI; outside the game nothing stops', async (t) => {
+    const vm = await makeVm();
+    const prims = vm.runtime._primitives;
+
+    // Not connected: the blocks run as before.
+    t.equal(prims.koshien_map({ POSITION: null }), -1, 'map at nil outside the game');
+    t.same(journalOf(vm), [], 'nothing journaled');
+
+    prims.koshien_connectGame({ NAME: 'p1' });
+    prims.koshien_getMapArea({ POSITION: null });
+    prims.koshien_setItem({ ITEM: 'dynamite', POSITION: null });
+    prims.koshien_setItem({ ITEM: 'bomb', POSITION: null });
+    prims.koshien_moveTo({ POSITION: null });
+    t.notOk(
+        journalOf(vm).some((e) => /エラーでAIを止めました/.test(e.text)),
+        'not stopped by an error',
+    );
+    t.notOk(vm.runtime.koshienMockState.halted, 'still playing');
+    t.end();
+});
+
+// shortest path (end = item (INDEX) of [items]) into the list "route".
+const calcRouteToListItem = (index) => (b, id, parent) => {
+    b.createBlock(textShadow('shSrc', '', id));
+    b.createBlock(textShadow('shDst', '', id));
+    b.createBlock(numberShadow('shIdx', index, 'item'));
+    b.createBlock({
+        id: 'item',
+        opcode: 'data_itemoflist',
+        inputs: { INDEX: { name: 'INDEX', block: 'shIdx', shadow: 'shIdx' } },
+        fields: { LIST: { name: 'LIST', id: LIST_ID, value: 'items', variableType: 'list' } },
+        next: null,
+        parent: id,
+        shadow: false,
+        topLevel: false,
+    });
+    b.createBlock({
+        id,
+        opcode: 'koshien_calcRoute',
+        inputs: {
+            SRC: { name: 'SRC', block: 'shSrc', shadow: 'shSrc' },
+            DST: { name: 'DST', block: 'item', shadow: 'shDst' },
+        },
+        fields: {
+            EXCEPT_CELLS: { name: 'EXCEPT_CELLS', value: ' ' },
+            RESULT: { name: 'RESULT', value: 'route' },
+        },
+        next: 'turn',
+        parent,
+        shadow: false,
+        topLevel: false,
+    });
+};
+
+test('practice game: shortest path to an item past the end of a list stops the AI (NoMethodError)', async (t) => {
+    const vm = await makeVm();
+    const target = buildCommandTarget(vm, calcRouteToListItem('3'));
+    withList(target, ['3:4', '5:6']);
+
+    vm.runtime.greenFlag();
+    t.equal(await drainThreads(vm), 0, 'every thread stopped');
+
+    const errors = journalOf(vm).filter((e) => e.kind === 'error');
+    t.equal(errors.length, 1, 'one error in the journal');
+    t.match(errors[0].text, /最短経路: 終点の座標にリストの範囲の外の項目（Ruby では nil）は使えません/);
+    t.match(errors[0].text, /NoMethodError/);
+    t.same(routeOf(target), ['untouched'], 'the route was not calculated');
+    t.equal(vm.runtime.koshienMockState.game.turn, 1, 'the turn did not advance');
+    t.end();
+});
+
+test('practice game: shortest path to an item of a list is not stopped', async (t) => {
+    const vm = await makeVm();
+    const target = buildCommandTarget(vm, calcRouteToListItem('2'));
+    withList(target, ['3:4', '5:6']);
+
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+
+    t.same(
+        journalOf(vm).filter((e) => e.kind === 'error'),
+        [],
+        'no error',
+    );
+    t.notSame(routeOf(target), ['untouched'], 'the route was calculated');
+    t.equal(vm.runtime.koshienMockState.game.turn, 2, 'the turn went on');
     t.end();
 });
