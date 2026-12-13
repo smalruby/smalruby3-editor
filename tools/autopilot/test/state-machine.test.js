@@ -25,7 +25,9 @@ const {
     mergeProgressionIntents,
     TERMINAL_STATUSES,
     TRACKING_LABEL,
+    keepSprintBacklogIntents,
 } = require('../src/phases');
+const { resolveRunOutcome } = require('../src/epic-flow');
 
 /**
  * In Progress のとき dispatch のみが設定する実作業系 AI Status（#995）。これらに HITL が
@@ -365,6 +367,54 @@ test('#1310 回帰: 実作業系フェーズが hitl で終えた item は 🙋 
         assert.equal(phaseForItem({ ...after, hitlLabel: false }, {}), 'triage');
         assert.equal(phaseForItem(after, { hitlSignals: { issueLabel: true, prLabel: false }, pr: 9 }), 'address-review');
     }
+});
+
+test('#3596: 実作業系フェーズの hitl → Blocked → モニターの答えで解除 → 元のフェーズへ戻る', () => {
+    for (const [aiStatus, phase] of Object.entries(IN_FLIGHT_WORK_PHASE_BY_AI_STATUS)) {
+        const before = { issue: 3572, status: 'In Progress', aiStatus, hitlLabel: false, labels: [] };
+        const result = { issue: 3572, phase, signal: 'hitl', summary: 's', reason: 'モックアップの同意待ち' };
+        const after = applyIntentsToItem(
+            { ...before, hitlLabel: hitlDesireFromResult(result) }, applyResult(result),
+        );
+        assert.equal(after.status, 'Blocked');
+        assert.equal(after.aiStatus, aiStatus, 'AI Status は実作業のまま残る');
+        // モニターの「答えて先へ進める」で daemon が 🙋 を外した（ラベルの読み直し前でも）
+        assert.equal(phaseForItem(after, { monitorReleased: true }), phase, `${aiStatus}: 元の ${phase} へ戻る`);
+        assert.equal(phaseForItem({ ...after, hitlLabel: false }, { monitorReleased: true, pr: 9 }), phase);
+    }
+});
+
+test('#3596: run の失敗の Blocked は、ラベルの解除で従来どおり triage / address-review', () => {
+    const blocked = { issue: 1, status: 'Blocked', aiStatus: 'Implementing', hitlLabel: true, labels: [] };
+    assert.equal(phaseForItem({ ...blocked, hitlLabel: false }, {}), 'triage');
+    assert.equal(phaseForItem({ ...blocked, hitlLabel: false }, { pr: 5 }), 'address-review');
+    // AI Status の無い Blocked（EPIC の Must の上限など）はモニターの解除でも従来どおり
+    const noAi = { issue: 1, status: 'Blocked', aiStatus: null, hitlLabel: true, labels: [] };
+    assert.equal(phaseForItem(noAi, { monitorReleased: true }), 'triage');
+    assert.equal(phaseForItem(noAi, { monitorReleased: true, pr: 5 }), 'address-review');
+});
+
+test('#3596: 実作業の Blocked から戻った triage は、Sprint Backlog を Backlog へ下げない', () => {
+    const intents = [{ field: 'Status', value: 'Backlog' }, { field: 'AI Status', value: null }, { field: 'Size', value: 'middle' }];
+    for (const aiStatus of ['Implementing', 'Creating PR', 'Self-Reviewing', 'Addressing Comments', 'Running DoD']) {
+        const out = keepSprintBacklogIntents(intents, { phase: 'triage', priorStatus: 'Blocked', priorAiStatus: aiStatus });
+        assert.deepEqual(out, [{ field: 'Status', value: 'Sprint Backlog' }, { field: 'AI Status', value: null }, { field: 'Size', value: 'middle' }], aiStatus);
+    }
+    // 対象外: triage 以外・Blocked 以外・実作業でない AI Status（understand は Sprint Backlog の前）・Backlog 以外
+    assert.deepEqual(keepSprintBacklogIntents(intents, { phase: 'triage', priorStatus: 'New Item', priorAiStatus: null }), intents);
+    assert.deepEqual(keepSprintBacklogIntents(intents, { phase: 'triage', priorStatus: 'Blocked', priorAiStatus: 'Understanding' }), intents);
+    assert.deepEqual(keepSprintBacklogIntents(intents, { phase: 'triage', priorStatus: 'Blocked', priorAiStatus: null }), intents);
+    assert.deepEqual(keepSprintBacklogIntents(intents, { phase: 'discuss', priorStatus: 'Blocked', priorAiStatus: 'Implementing' }), intents);
+    const icebox = [{ field: 'Status', value: 'Sprint Backlog' }];
+    assert.deepEqual(keepSprintBacklogIntents(icebox, { phase: 'triage', priorStatus: 'Blocked', priorAiStatus: 'Implementing' }), icebox);
+    // daemon の結果の反映（resolveRunOutcome）でも同じ（EPIC の流れでなくても）
+    const result = { issue: 3572, phase: 'triage', signal: 'done', summary: 's', nextStatus: 'Backlog', size: 'middle', kind: 'Issue' };
+    const outcome = resolveRunOutcome(result, { epicFlow: false, priorStatus: 'Blocked', priorAiStatus: 'Implementing' });
+    const status = outcome.intents.find((i) => i.field === 'Status');
+    assert.equal(status.value, 'Sprint Backlog');
+    // 下げなかった結果は、次の tick で implement へ進む
+    const after = applyIntentsToItem({ issue: 3572, status: 'Blocked', aiStatus: 'Implementing', hitlLabel: false, kind: 'Issue', labels: [] }, outcome.intents);
+    assert.equal(phaseForItem(after, {}), 'implement');
 });
 
 test('#1310: 明示の nextStatus / nextAiStatus を持つ hitl は従来どおり（Blocked で上書きしない）', () => {

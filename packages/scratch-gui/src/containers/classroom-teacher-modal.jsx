@@ -466,6 +466,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
     const teacherContainerProps = {
         phase,
         classrooms: teacher.classrooms,
+        classroomsLoaded: teacher.classroomsLoaded,
         archivedClassrooms: teacher.archivedClassrooms,
         onRestoreClassroom: teacher.handleRestoreClassroom,
         selectedClassroom: teacher.selectedClassroom,
@@ -547,6 +548,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         onAssignmentCancelDescribeFromStarter: teacher.handleAssignmentCancelDescribeFromStarter,
         onAssignmentSave: teacher.handleAssignmentSave,
         groups: teacher.groups,
+        groupsLoaded: teacher.groupsLoaded,
         teacherEmail: teacherEmailFromToken(teacher.idToken),
         selectedGroup: teacher.selectedGroup,
         onSelectGroup: teacher.handleSelectGroup,
