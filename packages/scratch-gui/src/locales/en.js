@@ -1,3 +1,4 @@
+import { en as koshienPracticeDifferencesMessages } from '../components/koshien-practice-differences/koshien-practice-differences.locale.js';
 import { en as activityDiagramMessages } from '../lib/lessons/activity-diagram/activity-diagram.locale.js';
 import { en as lessonsMessages } from '../lib/lessons/lessons.locale.js';
 
@@ -1958,6 +1959,7 @@ export default {
     'gui.libraryCategories.gettingStarted': 'Getting Started',
     ...lessonsMessages,
     ...activityDiagramMessages,
+    ...koshienPracticeDifferencesMessages,
     'gui.lessonTaskBar.ariaLabel': 'Lesson task',
     'gui.lessonTaskBar.position': '{number} of {count}',
     'gui.lessonTaskBar.hint': 'Hint',
