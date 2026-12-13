@@ -229,6 +229,62 @@ describe('rubyToBlocksXml', () => {
         }
     });
 
+    // 「ことばを予想する AI」の「文をつくる」は、文に文字を「(文) と (文字)」（operator_join）でつなぐ。書き出し（答え・変数
+    // 「書き出し」）から始める 4-3・レッスン 5 で、`@文 = answer` のあとの `@文 = @文 + @文字` が数の足し算
+    // （operator_add）になり、ロボットが「0」と言っていた（#3614）。始めの作品・答え・ヒントの絵のどれでも足し算にしない
+    test('"make a sentence" of the AI that predicts words joins the letters, not adds them (#3614)', async () => {
+        const MAKE = { ja: '文をつくる', 'ja-Hira': 'ぶんをつくる', en: 'make_sentence' };
+        const course = COURSES.find((c) => c.id === 'kotoba-yosou-ai');
+        const entries = course.lessons
+            .flatMap((l) => l.challenges)
+            .flatMap((c) => [
+                { id: c.id, what: 'code', code: c.code, setupCode: c.setup && c.setup.code },
+                { id: c.id, what: 'setup', code: c.setup && c.setup.code, setupCode: c.setup && c.setup.code },
+                ...c.steps
+                    .filter((step) => step.blocks)
+                    .map((step, i) => ({
+                        id: c.id,
+                        what: `step ${i + 1}`,
+                        code: step.blocks,
+                        setupCode: c.setup && c.setup.code,
+                    })),
+            ])
+            .filter((entry) => entry.code);
+        const checked = [];
+        for (const { id, what, code, setupCode } of entries) {
+            for (const locale of LOCALES) {
+                const ruby = localizeCode(code, locale);
+                if (!ruby.includes(`def ${MAKE[locale]}`)) continue;
+                const procedures = procedureNamesInCode(localizeCode(setupCode, locale));
+                const { xml } = await rubyToBlocksXml(null, null, ruby, null, { version: '2', procedures });
+                const doc = new DOMParser().parseFromString(xml, 'text/xml');
+                const definition = [...doc.querySelectorAll('block[type="procedures_definition"]')].find(
+                    (block) => block.querySelector('mutation').getAttribute('proccode') === MAKE[locale],
+                );
+                const body = [...definition.children].find((child) => child.tagName === 'next');
+                const opcodes = body
+                    ? [...body.querySelectorAll('block')].map((block) => block.getAttribute('type'))
+                    : [];
+                const fromStart = /@\S+ = (answer|@\S+)\n/.test(
+                    ruby.split(`def ${MAKE[locale]}`)[1].split('\nend\n')[0],
+                );
+                expect({ id, what, locale, add: opcodes.includes('operator_add') }).toEqual({
+                    id,
+                    what,
+                    locale,
+                    add: false,
+                });
+                checked.push({ id, locale, join: opcodes.includes('operator_join'), fromStart });
+            }
+        }
+        // 書き出しから作る 4-3・レッスン 5 の「文をつくる」も確かめ、つなぐブロックがある
+        const fromStart = checked.filter((entry) => entry.fromStart);
+        expect(new Set(fromStart.map((entry) => entry.id))).toEqual(
+            new Set(['lm-l4-continue', 'lm-l5-measure', 'lm-l5-reply', 'lm-l5-mine', 'lm-l5-review']),
+        );
+        expect(fromStart.filter((entry) => !entry.join)).toEqual([]);
+    });
+
     test('a Japanese list name draws the list blocks (challenge 11 hints)', async () => {
         const clear = await rubyToBlocksXml(null, null, '$トーク.clear\n');
         expect(clear.errors).toEqual([]);
