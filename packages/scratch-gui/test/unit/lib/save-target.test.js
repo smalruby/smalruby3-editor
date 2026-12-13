@@ -3,6 +3,7 @@ import EventEmitter from 'events';
 import { combineReducers, createStore } from 'redux';
 import { loadProjectWithChecks } from '../../../src/lib/project-loader-utils';
 import { attachSaveTarget, detachSaveTarget, getSaveTargetController } from '../../../src/lib/save-target';
+import { isStuduinoModeSettings, setStuduinoMode } from '../../../src/lib/studuino-mode';
 import googleDriveFileReducer, { setGoogleDriveFile } from '../../../src/reducers/google-drive-file';
 import projectChangedReducer, { setProjectChanged } from '../../../src/reducers/project-changed';
 import { LoadingState } from '../../../src/reducers/project-state';
@@ -189,7 +190,8 @@ describe('save target', () => {
     test.each([
         ['A13', 'Scratch / URL / #id'],
         ['A14', 'lesson start / switch / end'],
-        ['A15', 'Studuino mode switch'],
+        // A15（Studuino モードの切りかえ）は読み込みを起こさず、同じ作品の設定を変えるだけなので、つながったまま。
+        // ［すべて消して切り替える］は新規と同じ（A1/A2 のテスト）
         ['A16', 'teacher opens a submission'],
         ['A17', 'student opens an assignment'],
         ['A18', 'page reload (fresh start)'],
@@ -199,6 +201,17 @@ describe('save target', () => {
         expect(saveTargetOf(store).kind).toBe('none');
         await controller.save({ getContent: () => 'other' });
         expect(handle.contents).toEqual([]);
+    });
+
+    test('A15: switching the Studuino mode keeps the file and saves the switched project to it', async () => {
+        const handle = await connectA();
+        // 本物の VM と同じく、runtime の作品の変化を VM の PROJECT_CHANGED として出す
+        vm.runtime.emitProjectChanged = () => vm.emit('PROJECT_CHANGED');
+        expect(isStuduinoModeSettings(setStuduinoMode(vm, true))).toBe(true);
+        expect(vm.loadProject).toHaveBeenCalledTimes(1);
+        expect(saveTargetOf(store)).toMatchObject({ kind: 'computer', name: 'a.sb3', generation: 1, dirtyCount: 1 });
+        await controller.save({ getContent: () => 'studuino' });
+        expect(handle.contents).toEqual(['studuino']);
     });
 
     test('A18: a fresh page starts with none', () => {
