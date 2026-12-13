@@ -65,6 +65,26 @@ describe('useTeacherGroups handleUpdateGroup', () => {
         expect(result.current.selectedGroup.name).toBe('技術・家庭');
     });
 
+    test('a new class size reads the assignments again (their seats follow the class, #3584)', async () => {
+        const props = makeProps();
+        const { result } = await renderGroups(props);
+        props.loadClassrooms.mockClear();
+        await act(async () => {
+            await result.current.handleUpdateGroup('g1', { studentCount: 8 });
+        });
+        expect(props.loadClassrooms).toHaveBeenCalledTimes(1);
+    });
+
+    test('a change that leaves the class size does not read the assignments again', async () => {
+        const props = makeProps();
+        const { result } = await renderGroups(props);
+        props.loadClassrooms.mockClear();
+        await act(async () => {
+            await result.current.handleUpdateGroup('g1', { name: '技術・家庭' });
+        });
+        expect(props.loadClassrooms).not.toHaveBeenCalled();
+    });
+
     test('another opened class is left as it is', async () => {
         const props = makeProps();
         const { result } = await renderGroups(props);
