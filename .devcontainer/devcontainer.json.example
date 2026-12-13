@@ -93,6 +93,12 @@
         // 関連 OSS の参照 (smalruby/ruby-sdl2, scratchfoundation/scratch-editor 等)
         // ,"source=${localEnv:HOME}/ghq,target=/ghq,type=bind"
 
+        // smalruby.jp のソース (公開の smalruby/smalruby.github.com)。ホストで clone してからアンコメントする
+        // (clone の置き場に合わせて source を書きかえる)。post-create.sh が git と Claude Code で
+        // 扱えるようにする。ホストではこの clone で git・Claude を動かさない (コンテナの root が
+        // .git/hooks を書きかえられるため)。手順は .devcontainer/README.md の「smalruby.jp のソースを扱う」。
+        // ,"source=${localEnv:HOME}/smalruby.github.com,target=/smalruby.jp,type=bind"
+
         // private の教材リポジトリ (smalruby/education) はマウントしない。試験の解答などを、
         // 公開リポジトリの文で操られうる worker に読ませないため (.claude/rules/education-content.md)。
 

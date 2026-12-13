@@ -134,6 +134,10 @@ for f in /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list; do
     fi
 done
 
+# ----- smalruby.jp のソース (/smalruby.jp) -----
+# devcontainer.json の個人のマウントで /smalruby.jp を足したときだけ、git と Claude Code で扱えるようにする。
+/app/.devcontainer/smalruby-jp.sh
+
 # ----- git / worktree セットアップ -----
 GIT_COMMON_DIR=$(git rev-parse --git-common-dir 2>/dev/null || echo "")
 GIT_DIR=$(git rev-parse --git-dir 2>/dev/null || echo "")
