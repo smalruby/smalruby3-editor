@@ -1010,11 +1010,12 @@ class KoshienBlocks {
     }
 
     /**
-     * While the practice game runs, check "join", "+ - * /" and "< >" the way the
-     * real game runs them (as Ruby), and stop the AI where Ruby would stop.
+     * While the practice game runs, check "join", "+ - * /", "< >" and "change
+     * [variable] by" the way the real game runs them (as Ruby), and stop the AI
+     * where Ruby would stop.
      *
-     * The operator primitives are wrapped here instead of changing the
-     * upstream operators: outside the practice game the wrapper only calls
+     * The primitives are wrapped here instead of changing the upstream
+     * blocks: outside the practice game the wrapper only calls
      * the original. A second instance on the same runtime re-wraps the
      * original, so only one check runs. ("=" with `@ruby:nil` is `a == nil`
      * also outside the practice game: it is what the block means, see
@@ -1028,7 +1029,7 @@ class KoshienBlocks {
         if (!primitives) {
             return;
         }
-        CHECKED_OPERATORS.forEach(({ opcode, check }) => {
+        CHECKED_OPERATORS.forEach(({ opcode, check, command }) => {
             const current = primitives[opcode];
             if (typeof current !== 'function') {
                 return;
@@ -1041,9 +1042,13 @@ class KoshienBlocks {
                         this._rubyNils.get(args) || NO_NILS,
                         this._runMode(),
                         this._rubyMapItems.get(args) || NO_NILS,
+                        util,
                     );
                     if (message) {
                         this._haltOnRubyError(message);
+                        if (command) {
+                            return;
+                        }
                     }
                 }
                 return original(args, util);
@@ -1069,9 +1074,9 @@ class KoshienBlocks {
      *
      * "item (n) of [list]" gives "" past the end, as an empty item does, but
      * the real game gives nil (`list[n - 1]`), which stops at the next "join",
-     * "+ - * /" or "< >". While the practice game runs, the input of the block
-     * the item goes into is marked in this._rubyNils (keyed by that block's
-     * arguments), so its check can tell nil from "".
+     * "+ - * /", "< >" or "change [variable] by". While the practice game runs,
+     * the input of the block the item goes into is marked in this._rubyNils
+     * (keyed by that block's arguments), so its check can tell nil from "".
      * @param {object} primitives - the runtime's block functions.
      */
     _installListItemTracking(primitives) {

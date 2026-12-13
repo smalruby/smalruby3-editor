@@ -27,7 +27,8 @@
  * null is nil in Ruby: the real game gives nil for a position not seen yet
  * (koshien.other_player / koshien.enemy and their x / y), and the practice
  * game gives null. nil has no + - * /, and no String or number takes nil, so
- * any join or arithmetic with nil stops (but nil.to_s is "").
+ * any join, arithmetic, "<" ">" or "change by" with nil stops (but nil.to_s
+ * is "").
  *
  * A cell of the map holding an item is its letter ("a"), a String: it stops
  * in a calculation or a comparison with a number. The caller passes the names
@@ -509,6 +510,15 @@ const checkCompare = (op, args, nils = NO_NILS, mode = EditorMode.BLOCKS, mapIte
     const right = args.OPERAND2;
     const lk = rubyKindOf(left, 'compare');
     const rk = rubyKindOf(right, 'compare');
+    if (left === null || right === null) {
+        // `nil < 3`: nil has no "<" (true / false neither); `3 < nil`: comparison
+        // of Integer with nil failed (a String, too).
+        const error = left === null || typeof left === 'boolean' ? 'NoMethodError' : 'ArgumentError';
+        return (
+            `${mark}: ${describeAny(left, lk)}と${describeAny(right, rk)}は比べられません` +
+            `（本番の Ruby では ${error} で止まります）。${adviceFor('nil', mode)}`
+        );
+    }
     const mixed =
         (lk === RubyKind.STRING && rk === RubyKind.NUMBER) || (lk === RubyKind.NUMBER && rk === RubyKind.STRING);
     if (!mixed) {
@@ -528,11 +538,62 @@ const checkCompare = (op, args, nils = NO_NILS, mode = EditorMode.BLOCKS, mapIte
 };
 
 /**
+ * Check "change [variable] by (VALUE)", written `variable += VALUE` in Ruby.
+ *
+ * Only nil is checked here: nil has no "+" (NoMethodError), and a number or
+ * text cannot take nil (TypeError). Scratch counts nil as 0 and goes on.
+ * @param {*} current - the value the variable holds (null for nil).
+ * @param {object} args - the block's arguments.
+ * @param {*} args.VALUE - the value to add.
+ * @param {{name: string}} args.VARIABLE - the variable.
+ * @param {Set<string>} [nils] - the inputs holding an item past the end of a list.
+ * @param {string} [mode] - the mode the run was started from (EditorMode).
+ * @returns {?string} - the message when Ruby stops here, or null.
+ */
+const checkChangeVariable = (current, args, nils = NO_NILS, mode = EditorMode.BLOCKS) => {
+    const name = args.VARIABLE && args.VARIABLE.name;
+    const where = `ずつ変える: 変数「${name}」`;
+    if (current === null) {
+        return (
+            `${where}の値の${NIL_DESCRIPTION}には足せません` +
+            `（本番の Ruby では NoMethodError で止まります）。${adviceFor('nil', mode)}`
+        );
+    }
+    const nilItem = nils.has('VALUE');
+    if (args.VALUE !== null && !nilItem) {
+        return null;
+    }
+    const error = typeof current === 'boolean' ? 'NoMethodError' : 'TypeError';
+    const what = nilItem ? NIL_ITEM : NIL_DESCRIPTION;
+    return (
+        `${where}に${what}は足せません` +
+        `（本番の Ruby では ${error} で止まります）。${adviceFor(nilItem ? 'nilItem' : 'nil', mode)}`
+    );
+};
+
+/**
+ * The value a variable of "change [variable] by" holds now.
+ * @param {object} args - the block's arguments.
+ * @param {object} util - the block utility.
+ * @returns {*} - the value, or undefined when the variable cannot be found.
+ */
+const variableValueOf = (args, util) => {
+    const target = util && util.target;
+    if (!target || !args.VARIABLE || typeof target.lookupOrCreateVariable !== 'function') {
+        return undefined;
+    }
+    return target.lookupOrCreateVariable(args.VARIABLE.id, args.VARIABLE.name).value;
+};
+
+/**
  * The Scratch blocks checked while the practice game runs, with their checks.
  * Each check takes the block's arguments, the names of the inputs holding an
- * item past the end of a list, the mode the run was started from and the
- * names of the inputs holding an item straight from the map.
- * @type {Array<{opcode: string, check: function(object, Set<string>, string, Set<string>): ?string}>}
+ * item past the end of a list, the mode the run was started from, the
+ * names of the inputs holding an item straight from the map and the block
+ * utility. A command (`command: true`) does not run when it stops, as the real
+ * game stops before it.
+ * @type {Array<{opcode: string, command: (boolean|undefined),
+ *   check: function(object, Set<string>, string, Set<string>, object): ?string}>}
  */
 const CHECKED_OPERATORS = [
     { opcode: 'operator_join', check: (args, nils, mode) => checkJoin(args, nils, mode) },
@@ -548,6 +609,11 @@ const CHECKED_OPERATORS = [
     { opcode: 'operator_divide', check: (args, nils, mode, items) => checkArithmetic('/', args, nils, mode, items) },
     { opcode: 'operator_lt', check: (args, nils, mode, items) => checkCompare('<', args, nils, mode, items) },
     { opcode: 'operator_gt', check: (args, nils, mode, items) => checkCompare('>', args, nils, mode, items) },
+    {
+        opcode: 'data_changevariableby',
+        command: true,
+        check: (args, nils, mode, items, util) => checkChangeVariable(variableValueOf(args, util), args, nils, mode),
+    },
 ];
 
 module.exports = {
@@ -558,6 +624,7 @@ module.exports = {
     checkJoin,
     checkArithmetic,
     checkCompare,
+    checkChangeVariable,
     isNilListItem,
     isItemLetter,
     CHECKED_OPERATORS,
