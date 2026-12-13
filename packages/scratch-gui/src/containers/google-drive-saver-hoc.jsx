@@ -340,6 +340,12 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
                 this.props.onSetProjectTitle(filename.replace(/\.sb3$/, ''));
                 // === Smalruby: End of sync project title on copy save ===
 
+                // The copy holds every change, so the project is unchanged now.
+                // Auto-save is scheduled only when projectChanged turns
+                // false -> true, so leaving it true would skip the first
+                // auto-save after the copy (#3744).
+                this.props.onSetProjectUnchanged();
+
                 // Set status to saved
                 this.setState({ saveStatus: 'saved' });
 
