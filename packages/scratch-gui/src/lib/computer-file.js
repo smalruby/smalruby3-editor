@@ -262,7 +262,23 @@ const pickFileToSave = async (suggestedName, win) => {
 };
 
 /**
- * 開いたファイルへの書きこみの許可を聞く（開いた直後・決定ページの 8）。
+ * いまの書きこみの許可を、許可の画面を出さずに確かめる（ファイルを開いたとき・#3657）。
+ * @param {object} handle - FileSystemFileHandle。
+ * @returns {Promise<string>} granted・denied・prompt（まだ決まっていない・確かめられなかった）。
+ */
+const checkWritePermission = async (handle) => {
+    if (!handle) return 'denied';
+    if (typeof handle.queryPermission !== 'function') return 'prompt';
+    try {
+        const current = await handle.queryPermission({ mode: 'readwrite' });
+        return current === 'granted' || current === 'denied' ? current : 'prompt';
+    } catch (_e) {
+        return 'prompt';
+    }
+};
+
+/**
+ * 書きこみの許可を聞く（人が「直ちに保存」・Ctrl+S を押したとき・#3657）。すでに決まっていれば聞かない。
  * @param {object} handle - FileSystemFileHandle。
  * @returns {Promise<string>} granted・denied・prompt（聞けなかった）。
  */
@@ -284,6 +300,7 @@ const requestWritePermission = async (handle) => {
 
 export {
     canUseFileSystemAccess,
+    checkWritePermission,
     hasUserActivation,
     isBlockedError,
     isSb3FileName,

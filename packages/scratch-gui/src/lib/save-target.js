@@ -5,7 +5,8 @@
 //     つなぐのは、読み込みを始めた側が前もって名乗った（claimLoad）ときだけ。名乗らない読み込みは none のまま（安全側）。
 //   - 書きこみは 1 本ずつ。始めたときと世代が違えば書かない。保存中に編集されたら「変更あり」を残す。
 //   - 自動保存（#3512）のために、書く前にファイルの更新時刻を比べ（ほかのタブ・アプリが変えていたら書かない）、
-//     自動保存では許可を確かめる。止めた理由（problem）は redux に写し、「直ちに保存」で書けたら外す。
+//     自動保存では許可を確かめ、人が押した保存では許可が無ければ書く前に聞く（#3657）。
+//     止めた理由（problem）は redux に写し、「直ちに保存」で書けたら外す。
 //   - 決まりの正は docs/computer-file/README.md の「保存先（save target）の決まり」と「受け入れのパターン」。
 import { clearGoogleDriveFile, setGoogleDriveFile } from '../reducers/google-drive-file';
 import { setProjectUnchanged } from '../reducers/project-changed';
@@ -28,6 +29,7 @@ import {
     setSaveTargetProblem,
     setSaveTargetStatus,
 } from '../reducers/save-target';
+import { checkWritePermission, requestWritePermission } from './computer-file';
 
 const controllers = new WeakMap();
 
@@ -191,7 +193,7 @@ class SaveTargetController {
      * @param {object} ticket - claimLoad の番号札。
      * @param {object} handle - FileSystemFileHandle。
      * @param {string} name - ファイルの名前。
-     * @param {string} [writePermission] - 開いた直後に聞いた書きこみの許可（granted・denied・prompt）。
+     * @param {string} [writePermission] - 開いたときに、聞かずに確かめた書きこみの許可（granted・denied・prompt・#3657）。
      * @param {number} [lastModified] - 開いたファイルの更新時刻（ほかで変わったかを比べる・B5）。
      * @returns {boolean} つないだか。
      */
@@ -340,6 +342,17 @@ class SaveTargetController {
                 this.setProblem(SAVE_PROBLEM_PERMISSION);
                 return { written: false, reason: 'permission' };
             }
+        } else if (typeof handle.requestPermission === 'function') {
+            // 人が押した保存（「直ちに保存」・Ctrl+S）: 許可が無ければ、書く前に聞く（#3657・C1）。
+            // 中身を作る前に聞く（人の操作の続きのうちに許可の画面を出すため）。断られたら書かない（C2）
+            const permission = await requestWritePermission(handle);
+            if (!isCurrent()) return { written: false, reason: 'stale' };
+            if (permission !== 'granted') {
+                this.writePermission = permission === 'denied' ? 'denied' : 'prompt';
+                this.setProblem(SAVE_PROBLEM_PERMISSION);
+                return { written: false, reason: 'permission' };
+            }
+            this.writePermission = 'granted';
         }
         const startChangeCount = this.changeCount;
         this.dispatch(setSaveTargetStatus(SAVE_STATUS_SAVING));
@@ -410,19 +423,16 @@ class SaveTargetController {
 
 /**
  * いまの書きこみの許可を、許可の画面を出さずに確かめる（自動保存用）。
+ * queryPermission の無いブラウザでは、覚えている許可（known）で決める。
  * @param {object} handle - FileSystemFileHandle。
- * @param {?string} known - 開いたときに聞いた許可。
+ * @param {?string} known - 覚えている許可（開いたときに確かめた・前に書けた・断られた）。
  * @returns {Promise<string>} granted・denied・prompt。
  */
-const queryWritePermission = async (handle, known) => {
+const queryWritePermission = (handle, known) => {
     if (typeof handle.queryPermission !== 'function') {
-        return known === 'denied' || known === 'prompt' ? known : 'granted';
+        return Promise.resolve(known === 'denied' || known === 'prompt' ? known : 'granted');
     }
-    try {
-        return await handle.queryPermission({ mode: 'readwrite' });
-    } catch (_e) {
-        return 'prompt';
-    }
+    return checkWritePermission(handle);
 };
 
 /**

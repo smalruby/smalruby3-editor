@@ -267,6 +267,50 @@ describe('save project to computer', () => {
         expect(win.localStorage.getItem(WRITE_BLOCKED_KEY)).toBe(null);
     });
 
+    test('C2 (#3657): Ctrl+S on an opened file asks for the permission and overwrites when allowed', async () => {
+        const opened = makeHandle('A.sb3');
+        opened.queryPermission = jest.fn(async () => 'prompt');
+        opened.requestPermission = jest.fn(async () => 'granted');
+        controller.connectSavedComputerFile(opened, 'A.sb3');
+        const win = makeWin();
+        const result = await save(win, { overwrite: true });
+        expect(result).toMatchObject({ via: 'overwrite', saved: true });
+        expect(opened.requestPermission).toHaveBeenCalledWith({ mode: 'readwrite' });
+        expect(opened.contents).toEqual(['sb3-content']);
+        expect(win.showSaveFilePicker).not.toHaveBeenCalled();
+    });
+
+    test('C2 (#3657): Ctrl+S on an opened file whose permission is refused asks where to save', async () => {
+        const opened = makeHandle('A.sb3');
+        opened.queryPermission = jest.fn(async () => 'prompt');
+        opened.requestPermission = jest.fn(async () => 'denied');
+        controller.connectSavedComputerFile(opened, 'A.sb3');
+        const chosen = makeHandle('C.sb3');
+        const win = makeWin({ showSaveFilePicker: jest.fn(async () => chosen) });
+        const result = await save(win, { overwrite: true });
+        expect(result).toMatchObject({ via: 'file', saved: true });
+        expect(opened.createWritable).not.toHaveBeenCalled();
+        expect(chosen.contents).toEqual(['sb3-content']);
+        expect(notify).not.toHaveBeenCalled();
+        expect(saveTargetOf(store)).toMatchObject({ kind: 'computer', name: 'C.sb3' });
+    });
+
+    test('C2 (#3657): when the person action has ended after the refused permission, it downloads this time', async () => {
+        const opened = makeHandle('A.sb3');
+        opened.queryPermission = jest.fn(async () => 'prompt');
+        opened.requestPermission = jest.fn(async () => 'denied');
+        controller.connectSavedComputerFile(opened, 'A.sb3');
+        // 許可の画面に答えているあいだに、人の操作の続きが切れた
+        const win = makeWin({ navigator: { userActivation: { isActive: false } } });
+        const result = await save(win, { overwrite: true });
+        expect(result).toEqual({ via: 'download', saved: true });
+        expect(opened.createWritable).not.toHaveBeenCalled();
+        expect(win.showSaveFilePicker).not.toHaveBeenCalled();
+        expect(download).toHaveBeenCalledWith('Project.sb3', content);
+        expect(win.localStorage.getItem(WRITE_BLOCKED_KEY)).toBe(null);
+        expect(saveTargetOf(store)).toMatchObject({ kind: 'computer', name: 'A.sb3', problem: 'permission' });
+    });
+
     describe('#3512: the connected file was changed elsewhere', () => {
         /**
          * 更新時刻を返す handle をつなぐ。

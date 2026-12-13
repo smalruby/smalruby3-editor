@@ -78,11 +78,12 @@ const domError = (name) => {
  * @param {string} [permission] - 書きこみの許可を聞いたときの答え。
  * @returns {object} handle のまね。
  */
-const makeHandle = (name, text, permission = 'granted') => ({
+const makeHandle = (name, text, permission = 'prompt') => ({
     name,
     getFile: jest.fn(async () => new File([text], name, { lastModified: 1234 })),
-    queryPermission: jest.fn(async () => 'prompt'),
-    requestPermission: jest.fn(async () => permission),
+    // 開いたときは許可を聞かない（#3657）。いまの許可（queryPermission）だけを見る
+    queryPermission: jest.fn(async () => permission),
+    requestPermission: jest.fn(async () => 'granted'),
     createWritable: jest.fn(),
 });
 
@@ -145,22 +146,33 @@ describe('SBFileUploaderHOC with File System Access (#3511)', () => {
         return a;
     };
 
-    test('A4: opening B connects B, asks for write permission right after opening, and names the project B', async () => {
+    test('A4: opening B connects B without asking for write permission, and names the project B', async () => {
         connectA();
         const b = makeHandle('B.sb3', GOOD);
         window.showOpenFilePicker.mockResolvedValue([b]);
         await open();
         await settle();
         expect(vm.loaded).toEqual([GOOD]);
-        expect(b.requestPermission).toHaveBeenCalledWith({ mode: 'readwrite' });
-        expect(saveTarget()).toMatchObject({ kind: 'computer', name: 'B.sb3', dirtyCount: 0 });
+        // #3657: 開いた直後に許可の画面を出さない。許可は「直ちに保存」を押したときに聞く
+        expect(b.requestPermission).not.toHaveBeenCalled();
+        expect(b.queryPermission).toHaveBeenCalledWith({ mode: 'readwrite' });
+        expect(saveTarget()).toMatchObject({ kind: 'computer', name: 'B.sb3', dirtyCount: 0, problem: null });
         expect(controller.handle).toBe(b);
-        expect(controller.writePermission).toBe('granted');
+        expect(controller.writePermission).toBe('prompt');
         // #3512: autosave compares the time of the file before writing
         expect(controller.lastModified).toBe(1234);
         expect(store.getState().scratchGui.projectTitle).toBe('B');
         // the <input> is not used
         expect(document.querySelector('input[type=file]')).toBe(null);
+    });
+
+    test('C1: a file already allowed to be written is opened with the permission without asking', async () => {
+        const b = makeHandle('B.sb3', GOOD, 'granted');
+        window.showOpenFilePicker.mockResolvedValue([b]);
+        await open();
+        await settle();
+        expect(b.requestPermission).not.toHaveBeenCalled();
+        expect(controller.writePermission).toBe('granted');
     });
 
     test('C2: a denied permission still opens the project; the connection remembers the answer', async () => {
