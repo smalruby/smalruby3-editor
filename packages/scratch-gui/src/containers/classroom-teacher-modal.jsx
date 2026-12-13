@@ -56,6 +56,9 @@ const ClassroomTeacherModal = ({ visible = true }) => {
     const classroomState = useSelector((state) => state.scratchGui.classroom);
     const vm = useSelector((state) => state.scratchGui.vm);
     const projectChanged = useSelector((state) => state.scratchGui.projectChanged);
+    // The editor's own locale. With ja-Hira this screen is shown in ja (ClassroomTeacherIntl, #3750),
+    // but what students read (the lesson description) stays in hiragana.
+    const editorLocale = useSelector((state) => state.locales && state.locales.locale);
 
     // Auto-login with dev bypass token from URL (e.g. ?devlogin=<secret>)
     const urlParams = getUrlParams();
@@ -107,6 +110,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         vm,
         visible,
         projectChanged,
+        editorLocale,
     });
 
     // A logout on purpose (not an expired login) is marked here first, so the

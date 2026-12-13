@@ -65,6 +65,21 @@ Smalruby Classroom は、日本の学校の授業で Smalruby を使うための
 - 生徒の課題への参加状態は localStorage に永続化されており、ブラウザ再起動・新タブ・classcode URL の再オープンでも保持されます (旧仕様: sessionStorage)。
 - 異なる classcode URL を開くと、古い席はサーバー側でも自動で leave されます。
 
+## 「にほんご」（ひらがな）の設定のときの言語
+
+エディタの言語が「にほんご」（`ja-Hira`）のときも、**先生の画面は「日本語」（`ja`）と同じ漢字かな交じり**で出す。**生徒の画面はひらがなのまま**。ほかの言語（English など）は、先生の画面も生徒の画面もエディタの言語のまま。
+
+| 画面 | `ja-Hira` のときの言語 |
+|---|---|
+| 先生の画面: クラス管理（ログインを含む `ClassroomTeacherModalHost` の中）・先生のメニュー（お知らせを含む）・先生のパネル・作業の「戻る帯」・退室の知らせ | `ja`（漢字） |
+| 生徒の画面: 参加・席・課題・提出（`ClassroomModal`）・ピアのパネル・提出のリマインダー・メニューバーの「クラス」 | `ja-Hira`（ひらがな） |
+| 先生が書きこむレッスンの説明（課題のページ 1 の文。生徒が読む） | エディタの言語のまま（`ja-Hira` ならひらがな） |
+| 標準課題の課題のページの見出し | `ja`（中身の題・めあてが漢字の文なので、そろえる） |
+
+- しくみ: 先生の部品を `ClassroomTeacherIntl`（`src/containers/classroom-teacher-intl.jsx`）で包む。`ja-Hira` のときだけ、locale `ja`・文言を `ja` にした `IntlProvider` で包み、ほかの言語ではそのまま出す。包むかの判断は `src/lib/classroom-teacher-intl.js` の `teacherIntlOverride`。
+- 包んだ中では `intl.locale` が `ja` になるので、生徒が読む文の言語（レッスンの説明）は `intl.locale` ではなく、エディタの本来の言語（Redux の `locales.locale`）で決める（`useTeacherAssignment` の `editorLocale`）。
+- 先生が「先生の選んだ課題」から開く生徒の画面（`ClassroomModal`）は、生徒が見るものの確認なので包まない（ひらがなのまま）。
+
 ## Mesh v2 ドメインの自動連動
 
 課題に参加中（生徒）または先生がクラス管理で課題を選択中の間、Mesh v2 のドメインは**その課題の参加コードに自動で固定**される。これにより同じ課題の先生・生徒が自動で同じ Mesh ドメインに集まる。詳細は [`docs/mesh-v2/README.md`](../mesh-v2/README.md#クラス管理との連動) を参照。
