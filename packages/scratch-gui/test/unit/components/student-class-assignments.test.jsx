@@ -77,6 +77,18 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         expect(onSwitchWithoutSubmit).toHaveBeenCalled();
     });
 
+    test('the heading shows the class name with the school year like the other student screens', () => {
+        renderScreen({ classYear: 2026 });
+        expect(screen.getByTestId('student-class-assignments')).toHaveTextContent('6年1組 2026 school year');
+    });
+
+    test('the heading keeps the bare class name when the school year is unknown', () => {
+        renderScreen({ classYear: null });
+        const text = screen.getByTestId('student-class-assignments').textContent;
+        expect(text).toContain('6年1組');
+        expect(text).not.toContain('school year');
+    });
+
     test('a taken seat opens the kick request dialog', () => {
         renderScreen({ switchKickDialog: { seatNumber: 3 } });
         expect(screen.getByTestId('kick-request-confirm-dialog')).toBeInTheDocument();
