@@ -1,7 +1,7 @@
 /**
  * 「プログラムを入れる」の code（locale ごと。Issue #1488）を、その locale の新しい作品に入れて
  * 本物の VM で動かし、チャレンジの操作をしたら goal を満たすかを確かめる。このファイルはコース「センサーでロボットを動かそう」（sensor-*・#3699）のチャレンジ。
- * Akadako はつながないので、センサー・カラー LED のブロックの関数を差しかえて動かす（lesson-goal-operations.js）。
+ * AkaDako はつながないので、センサー・カラー LED のブロックの関数を差しかえて動かす（lesson-goal-operations.js）。
  *
  * courses.test.js は code が変換できることと、goal がセリフの文字を許すことを別々に見ている。
  * ここでは両方をつなげて、ja / ja-Hira / en の code のセリフ・変数名・リスト名・メッセージ名が、

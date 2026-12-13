@@ -1,6 +1,6 @@
 /**
  * コース「センサーでロボットを動かそう」（小学 4〜6 年・小学校の情報の領域・#3699）の仕様。
- * 判定は Akadako（g2s）・micro:bit More のブロックの記録で見る（LED が光ったかは見られない）。スクリプトの実行を
+ * 判定は AkaDako（g2s）・micro:bit More のブロックの記録で見る（LED が光ったかは見られない）。スクリプトの実行を
  * 答えのプログラムどおりに記録して、goal を満たす／満たさないを確かめる。本物の VM で code を動かすのは
  * challenge-goals-per-locale-sensor.test.js。
  */
@@ -62,11 +62,11 @@ describe('course "センサーでロボットを動かそう" (#3699)', () => {
         expect(courseSize(course)).toEqual({ lessonCount: 1, challengeCount: 5 });
     });
 
-    test('needs an Akadako on the desk (the equipment on the course list of the classroom)', () => {
+    test('needs an AkaDako on the desk (the equipment on the course list of the classroom)', () => {
         expect(courseEquipment(findCourse(COURSE_ID))).toEqual(['akadako']);
-        expect(ja['gui.classroom.lessonCourses.equipment.akadako']).toBe('Akadako が要る');
-        expect(jaHira['gui.classroom.lessonCourses.equipment.akadako']).toBe('Akadako がいる');
-        expect(en['gui.classroom.lessonCourses.equipment.akadako']).toBe('Needs an Akadako');
+        expect(ja['gui.classroom.lessonCourses.equipment.akadako']).toBe('AkaDako が要る');
+        expect(jaHira['gui.classroom.lessonCourses.equipment.akadako']).toBe('AkaDako がいる');
+        expect(en['gui.classroom.lessonCourses.equipment.akadako']).toBe('Needs an AkaDako');
     });
 
     test('has the 5 challenges: button → dark → fix are required, the last 2 advanced', () => {
@@ -82,7 +82,7 @@ describe('course "センサーでロボットを動かそう" (#3699)', () => {
         ]);
     });
 
-    test('every challenge loads the Akadako extension and has a goal, a code and hints', () => {
+    test('every challenge loads the AkaDako extension and has a goal, a code and hints', () => {
         IDS.map(challenge).forEach((c) => {
             expect(c.setup.extensions).toEqual(['g2s']);
             expect(validateGoal(c.goal)).toEqual([]);
@@ -92,7 +92,7 @@ describe('course "センサーでロボットを動かそう" (#3699)', () => {
         });
     });
 
-    test('the first hint of challenge 1 tells how to connect the Akadako', () => {
+    test('the first hint of challenge 1 tells how to connect the AkaDako', () => {
         const [first] = challenge('sensor-l1-button').steps;
         expect(first.blocks).toBeFalsy();
         expect(ja[first.title.id]).toMatch(/つなご/);
@@ -147,6 +147,10 @@ describe('the goals of the course "センサーでロボットを動かそう" (
         ).toBe(true);
         // つけただけ（消していない）
         expect(satisfied('sensor-l1-button', [[FLAG, [FOREVER, IF_ELSE, BUTTON, ON(), SHOW]]])).toBe(false);
+        // 色を決めただけで「カラー LED を光らせる」が無い（Akadako では光らない）
+        expect(satisfied('sensor-l1-button', [[FLAG, [FOREVER, IF_ELSE, BUTTON, ON(), BUTTON, OFF]]])).toBe(false);
+        // 光らせただけで色を決めていない
+        expect(satisfied('sensor-l1-button', [[FLAG, [FOREVER, IF_ELSE, BUTTON, SHOW, BUTTON, OFF]]])).toBe(false);
         // 「ずっと」が無く、2 回の旗でつけて消した
         expect(
             satisfied('sensor-l1-button', [
@@ -158,12 +162,14 @@ describe('the goals of the course "センサーでロボットを動かそう" (
 
     test('2 暗くなったら: compares the brightness and lights and clears the LED', () => {
         expect(
-            satisfied('sensor-l1-night-light', [[FLAG, [FOREVER, IF_ELSE, LIGHT, LT, ON(), LIGHT, LT, OFF]]]),
+            satisfied('sensor-l1-night-light', [[FLAG, [FOREVER, IF_ELSE, LIGHT, LT, ON(), SHOW, LIGHT, LT, OFF]]]),
         ).toBe(true);
         // 比べていない
-        expect(satisfied('sensor-l1-night-light', [[FLAG, [FOREVER, IF_ELSE, LIGHT, ON(), OFF]]])).toBe(false);
+        expect(satisfied('sensor-l1-night-light', [[FLAG, [FOREVER, IF_ELSE, LIGHT, ON(), SHOW, OFF]]])).toBe(false);
         // 明るさのセンサーを使っていない（ボタン）
-        expect(satisfied('sensor-l1-night-light', [[FLAG, [FOREVER, IF_ELSE, BUTTON, LT, ON(), OFF]]])).toBe(false);
+        expect(satisfied('sensor-l1-night-light', [[FLAG, [FOREVER, IF_ELSE, BUTTON, LT, ON(), SHOW, OFF]]])).toBe(
+            false,
+        );
     });
 
     test('3 なおそう: the first program (no forever) does not pass, the fixed one does', () => {
@@ -173,11 +179,11 @@ describe('the goals of the course "センサーでロボットを動かそう" (
                 [FLAG, [IF_ELSE, MOTION, OFF]],
             ]),
         ).toBe(false);
-        expect(satisfied('sensor-l1-fix', [[FLAG, [FOREVER, IF_ELSE, MOTION, ON(), MOTION, OFF]]])).toBe(true);
+        expect(satisfied('sensor-l1-fix', [[FLAG, [FOREVER, IF_ELSE, MOTION, ON(), SHOW, MOTION, OFF]]])).toBe(true);
         // 「[人感(内蔵)] が 1 である」で作ってもよい
         expect(
             satisfied('sensor-l1-fix', [
-                [FLAG, [FOREVER, IF_ELSE, ['g2s_digitalIsHigh', { CONNECTOR: 'PIR' }], ON(), OFF]],
+                [FLAG, [FOREVER, IF_ELSE, ['g2s_digitalIsHigh', { CONNECTOR: 'PIR' }], ON(), SHOW, OFF]],
             ]),
         ).toBe(true);
     });
@@ -185,26 +191,28 @@ describe('the goals of the course "センサーでロボットを動かそう" (
     test('4 色を変える: 2 ifs and 2 colors', () => {
         expect(
             satisfied('sensor-l1-colors', [
-                [FLAG, [FOREVER, IF_ELSE, LIGHT, LT, ON(WHITE), IF_ELSE, LIGHT, LT, ON(YELLOW), OFF]],
+                [FLAG, [FOREVER, IF_ELSE, LIGHT, LT, ON(WHITE), SHOW, IF_ELSE, LIGHT, LT, ON(YELLOW), SHOW, OFF]],
             ]),
         ).toBe(true);
         // 1 色だけ
         expect(
             satisfied('sensor-l1-colors', [
-                [FLAG, [FOREVER, IF_ELSE, LIGHT, LT, ON(WHITE), IF_ELSE, LIGHT, LT, ON(WHITE), OFF]],
+                [FLAG, [FOREVER, IF_ELSE, LIGHT, LT, ON(WHITE), SHOW, IF_ELSE, LIGHT, LT, ON(WHITE), SHOW, OFF]],
             ]),
         ).toBe(false);
     });
 
     test('5 かつ: the brightness and the motion sensor with "and"', () => {
         expect(
-            satisfied('sensor-l1-and', [[FLAG, [FOREVER, IF_ELSE, ['operator_and'], LIGHT, MOTION, ON(), OFF]]]),
+            satisfied('sensor-l1-and', [
+                [FLAG, [FOREVER, IF_ELSE, ['operator_and'], LIGHT, MOTION, ON(), SHOW, OFF]],
+            ]),
         ).toBe(true);
         // 「かつ」が無い
-        expect(satisfied('sensor-l1-and', [[FLAG, [FOREVER, IF_ELSE, LIGHT, MOTION, ON(), OFF]]])).toBe(false);
+        expect(satisfied('sensor-l1-and', [[FLAG, [FOREVER, IF_ELSE, LIGHT, MOTION, ON(), SHOW, OFF]]])).toBe(false);
         // 人感センサーを使っていない
-        expect(satisfied('sensor-l1-and', [[FLAG, [FOREVER, IF_ELSE, ['operator_and'], LIGHT, ON(), OFF]]])).toBe(
-            false,
-        );
+        expect(
+            satisfied('sensor-l1-and', [[FLAG, [FOREVER, IF_ELSE, ['operator_and'], LIGHT, ON(), SHOW, OFF]]]),
+        ).toBe(false);
     });
 });

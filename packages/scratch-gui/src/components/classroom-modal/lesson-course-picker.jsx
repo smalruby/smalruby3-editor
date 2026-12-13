@@ -72,8 +72,8 @@ const messages = defineMessages({
         id: 'gui.classroom.lessonCourses.equipment.studuino',
     },
     akadako: {
-        defaultMessage: 'Needs an Akadako',
-        description: 'Assignment editor: the course needs an Akadako board',
+        defaultMessage: 'Needs an AkaDako',
+        description: 'Assignment editor: the course needs an AkaDako board',
         id: 'gui.classroom.lessonCourses.equipment.akadako',
     },
     empty: {

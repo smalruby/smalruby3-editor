@@ -945,9 +945,9 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 `sensor-robot-wo-ugokasou`、文言は `sensor.locale.js`（ja / ja-Hira / en。`lessons.locale.js` に spread する）。レッスンは 1 つ
 （`sensor-l1`「センサーで LED を光らせよう」）で、チャレンジ id は `sensor-l1-...`。
 
-- **道具は Akadako**（拡張機能 `g2s`。Ruby は `akadako.`。[`docs/extension-g2s/`](../extension-g2s/README.md)）。使うのは内蔵の部品
+- **道具は AkaDako**（拡張機能 `g2s`。Ruby は `akadako.`。[`docs/extension-g2s/`](../extension-g2s/README.md)）。使うのは内蔵の部品
   （A ボタン・光センサー「光アナログ(内蔵)の明るさ」・人感センサー「人感(内蔵)の値」・カラー LED「内蔵」）。チャレンジを開くと
-  拡張機能を読み込み（setup の `extensions: ['g2s']`）、つなぐのは児童（1 の最初のヒント）。課題の「コースの一覧」には「Akadako が要る」と出る
+  拡張機能を読み込み（setup の `extensions: ['g2s']`）、つなぐのは児童（1 の最初のヒント）。課題の「コースの一覧」には「AkaDako が要る」と出る
   （`classroom-course-picker.js` の `EQUIPMENT_BY_EXTENSION`）。
 - **カラー LED**は、色を決めたあと「カラー LED を光らせる」で光る（拡張機能のつくり）。消すのは「カラー LED [内蔵] を消す」。
 - **柱は「予想 → 実行 → 照らし合わせ → 直す」**。2 は明るさを言わせて、おおったときの値を予想してから調べ、さかい目を決める。
@@ -956,9 +956,11 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 - **判定**は、旗の 1 回の実行の中で「ずっと」・センサーのブロック・LED をつける・消すが動いたこと（`together`）。「ずっと」が無いと、
   つけるも消すも 1 回の実行で動くのは動かしているあいだにようすが変わったときだけなので、3 のはじめのプログラムは通らない。
   さかい目の 30・60 は答えの値で、教室の明るさで変わるので、値そのものは見ない。
+  「LED をつける」は、色を決めるブロック（「全てを…色で…に設定する」など）と「カラー LED を光らせる」の両方
+  （micro:bit More なら表示のブロック 1 つで両方に数える）。色を決めただけでは光らないので、そのプログラムは通らない。
 - **micro:bit でも作れる**: ボタン・明るさ・LED は micro:bit More のブロック（`isButtonPressed`・`getLightLevel`・表示する・
   `displayClear`）で作っても「できた」になる（1・2）。人感センサーは micro:bit に無い。
-- 本物の VM の確かめ（`challenge-goals-per-locale-sensor.test.js`）は、Akadako をつながないので、センサーとカラー LED のブロックの
+- 本物の VM の確かめ（`challenge-goals-per-locale-sensor.test.js`）は、AkaDako をつながないので、センサーとカラー LED のブロックの
   関数を差しかえて動かす（`test/helpers/lesson-goal-operations.js` の `sensorRun`）。実機での確かめは人間が行う。
 
 | # | id | 課題 | 判定（`goal`。きっかけはどれも旗・1 回の実行の中で） |

@@ -10,14 +10,14 @@ const C = 'gui.lessons.challenge.';
 export const ja = {
     'gui.lessons.course.sensor-robot-wo-ugokasou.name': 'センサーでロボットを動かそう',
     'gui.lessons.course.sensor-robot-wo-ugokasou.description':
-        'ボタンや明るさ・人のセンサーで、カラー LED を自動で光らせるよ。予想して、動かして、たしかめて、直そう。Akadako が要るよ。',
+        'ボタンや明るさ・人のセンサーで、カラー LED を自動で光らせるよ。予想して、動かして、たしかめて、直そう。AkaDako が要るよ。',
     'gui.lessons.lesson.sensor-l1.name': 'センサーで LED を光らせよう',
 
     [`${C}sensor-l1-button.name`]: 'ボタンで LED をつけよう',
     [`${C}sensor-l1-button.task`]:
-        'Akadako をつないで、緑の旗を押したら、A ボタンを押しているあいだだけカラー LED を赤く光らせよう',
+        'AkaDako をつないで、緑の旗を押したら、A ボタンを押しているあいだだけカラー LED を赤く光らせよう',
     [`${C}sensor-l1-button.step1`]:
-        'パレットの「AkaDako」の横にある ! のボタンを押して、Akadako をつなごう。パレットの「AkaDako」のブロックを使うよ。',
+        'パレットの「AkaDako」の横にある ! のボタンを押して、AkaDako をつなごう。パレットの「AkaDako」のブロックを使うよ。',
     [`${C}sensor-l1-button.step2`]:
         '「旗が押されたとき」の下に「ずっと」、その中に「もし〜なら でなければ」を入れよう。「もし」のあなに「[A ボタン(内蔵)] が 1 である」を入れよう。',
     [`${C}sensor-l1-button.step3`]:
@@ -102,14 +102,14 @@ export const ja = {
 export const jaHira = {
     'gui.lessons.course.sensor-robot-wo-ugokasou.name': 'センサーで ロボットを うごかそう',
     'gui.lessons.course.sensor-robot-wo-ugokasou.description':
-        'ボタンや あかるさ・ひとの センサーで、カラー LED を じどうで ひからせるよ。よそうして、うごかして、たしかめて、なおそう。Akadako が いるよ。',
+        'ボタンや あかるさ・ひとの センサーで、カラー LED を じどうで ひからせるよ。よそうして、うごかして、たしかめて、なおそう。AkaDako が いるよ。',
     'gui.lessons.lesson.sensor-l1.name': 'センサーで LED を ひからせよう',
 
     [`${C}sensor-l1-button.name`]: 'ボタンで LED を つけよう',
     [`${C}sensor-l1-button.task`]:
-        'Akadako を つないで、みどりの はたを おしたら、A ボタンを おしている あいだだけ カラー LED を あかく ひからせよう',
+        'AkaDako を つないで、みどりの はたを おしたら、A ボタンを おしている あいだだけ カラー LED を あかく ひからせよう',
     [`${C}sensor-l1-button.step1`]:
-        'パレットの「AkaDako」の よこに ある ! の ボタンを おして、Akadako を つなごう。パレットの「AkaDako」の ブロックを つかうよ。',
+        'パレットの「AkaDako」の よこに ある ! の ボタンを おして、AkaDako を つなごう。パレットの「AkaDako」の ブロックを つかうよ。',
     [`${C}sensor-l1-button.step2`]:
         '「はたが おされたとき」の したに「ずっと」、その なかに「もし〜なら でなければ」を いれよう。「もし」の あなに「[A ボタン(ないぞう)] が 1 である」を いれよう。',
     [`${C}sensor-l1-button.step3`]:
@@ -198,14 +198,14 @@ export const jaHira = {
 export const en = {
     'gui.lessons.course.sensor-robot-wo-ugokasou.name': 'Move Things with Sensors',
     'gui.lessons.course.sensor-robot-wo-ugokasou.description':
-        'Light up a color LED by itself with a button, a light sensor and a motion sensor. Predict, run, check and fix. You need an Akadako.',
+        'Light up a color LED by itself with a button, a light sensor and a motion sensor. Predict, run, check and fix. You need an AkaDako.',
     'gui.lessons.lesson.sensor-l1.name': 'Light Up the LED with Sensors',
 
     [`${C}sensor-l1-button.name`]: 'Light the LED with a Button',
     [`${C}sensor-l1-button.task`]:
-        'Connect your Akadako. When the green flag is clicked, light the color LED red only while button A is pressed',
+        'Connect your AkaDako. When the green flag is clicked, light the color LED red only while button A is pressed',
     [`${C}sensor-l1-button.step1`]:
-        'Click the ! button next to "AkaDako" in the palette to connect your Akadako. You use the "AkaDako" blocks.',
+        'Click the ! button next to "AkaDako" in the palette to connect your AkaDako. You use the "AkaDako" blocks.',
     [`${C}sensor-l1-button.step2`]:
         'Put "forever" under "when green flag clicked", and "if ... then ... else" inside it. Put "[button A on Tool] value is 1" in the hole of "if".',
     [`${C}sensor-l1-button.step3`]:
@@ -279,7 +279,7 @@ export const en = {
         'Light the color LED white only when it is dark "and" someone comes.\nClear it when it is bright or when nobody is there',
     [`${C}sensor-l1-and.step1`]: 'Start from the program of "Light Up When It Gets Dark".',
     [`${C}sensor-l1-and.step2`]:
-        'Put "... and ..." from Operators in the hole of "if". Put "(brightness) < (30)" on the left and "(value of motion sensor) = (1)" on the right.',
+        'Put "... and ..." from Operators in the hole of "if". Put "(brightness) < (30)" on the left and "(value of motion sensor on Tool) = (1)" on the right.',
     [`${C}sensor-l1-and.step3`]:
         'Click the green flag, then keep the light sensor covered and wave your hand in front of the motion sensor. Check that it does not light when the sensor is not covered.',
     [`${C}sensor-l1-and.debug1`]:

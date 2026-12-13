@@ -1115,7 +1115,7 @@ export default {
     'gui.classroom.lessonCourses.challengesAdvanced': '{total} チャレンジ（ひっす {required}・はってん {advanced}）',
     'gui.classroom.lessonCourses.equipment.microbit': 'micro:bit がいる',
     'gui.classroom.lessonCourses.equipment.studuino': 'Studuino がいる',
-    'gui.classroom.lessonCourses.equipment.akadako': 'Akadako がいる',
+    'gui.classroom.lessonCourses.equipment.akadako': 'AkaDako がいる',
     'gui.classroom.lessonCourses.empty': 'あうコースがありません。「すべて」をえらぶとぜんぶのコースがでます。',
     'gui.classroom.lessonSettings.course': 'コース',
     'gui.classroom.lessonSettings.challengesHint':

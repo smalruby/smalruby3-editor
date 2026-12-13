@@ -4908,7 +4908,7 @@ const mbitLesson1 = defineLesson({
 
 // コース「センサーでロボットを動かそう」（小学 4〜6 年・#3699。小学校の情報の領域の EPIC #3698 の B1）。
 // 次の学習指導要領の案の小 4「センサやスイッチで動く機器」・小 5「センサーの値で条件分岐」に当たり、中 3 の計測・制御の
-// じゅんびになる。道具は Akadako（拡張機能 `g2s`。Ruby は `akadako.`）の内蔵の部品（A ボタン・人感センサー・光センサー・
+// じゅんびになる。道具は AkaDako（拡張機能 `g2s`。Ruby は `akadako.`）の内蔵の部品（A ボタン・人感センサー・光センサー・
 // カラー LED）。ボタンと LED（入力 → 出力）→ 暗くなったらつく（入力 → 判断 → 出力）→ 「なおそう」（予想 → 実行 → 図で
 // 照らし合わせ → 直す）の順に進む。発展は、明るさで色を変える（判断を 2 つ重ねる）と、暗くて人が来たときだけつく（かつ）。
 // 判定はブロックの記録で見る（LED が光ったかは見られない）。ボタン・明るさ・LED は micro:bit More のブロックで作っても
@@ -4919,7 +4919,7 @@ const g2sOpcode = (name) => `${SENSOR_EXTENSION}_${name}`;
 const SENSOR_FLAG = Object.freeze({ hat: 'event_whenflagclicked' });
 // 内蔵のカラー LED の ▼ の値（「内蔵」）と、ボタンの ▼ の値（「A ボタン(内蔵)」）
 const SENSOR_LED = '"7"';
-// どの部品で作ってもよいブロック（Akadako のほかの ▼・micro:bit More でもよい）。ハット（`digitalLevelChanged`）は
+// どの部品で作ってもよいブロック（AkaDako のほかの ▼・micro:bit More でもよい）。ハット（`digitalLevelChanged`）は
 // 旗の実行の中では動かないので入れない（判定は旗の 1 回の実行の中で見る）
 const SENSOR_BUTTON = [g2sOpcode('digitalIsHigh'), 'microbitMore_isButtonPressed'];
 const SENSOR_LIGHT = [
@@ -4933,6 +4933,13 @@ const SENSOR_MOTION = [g2sOpcode('motionSensorValue'), g2sOpcode('digitalLevelB2
 const SENSOR_LED_ON = [
     g2sOpcode('neoPixelFillColor'),
     g2sOpcode('neoPixelSetColor'),
+    'microbitMore_displayMatrix',
+    'microbitMore_display',
+    'microbitMore_displayText',
+];
+// 光らせる: Akadako は色を決めただけでは光らない（「カラー LED を光らせる」が要る）。micro:bit More は表示すれば光る
+const SENSOR_LED_SHOW = [
+    g2sOpcode('neoPixelShow'),
     'microbitMore_displayMatrix',
     'microbitMore_display',
     'microbitMore_displayText',
@@ -4968,14 +4975,20 @@ const SENSOR_COLORS_CODE =
     `${indentLines(sensorLedOn(SENSOR_YELLOW), 4)}      else\n${indentLines(SENSOR_LED_CLEAR, 4)}      end\n` +
     '    end\n  end\nend\n';
 const SENSOR_AND_CODE = sensorSwitch(`${SENSOR_DARK} && ${SENSOR_MOTION_IF}`, SENSOR_WHITE);
-// どのチャレンジも、旗の 1 回の実行の中で「ずっと」とセンサーと LED をつける・消すが動いた（together）。
+// どのチャレンジも、旗の 1 回の実行の中で「ずっと」とセンサーと LED をつける（色を決めて光らせる）・消すが動いた（together）。
 // 「ずっと」が無いと 1 回しか調べないので、つけるも消すも動くのは、動かしているあいだにようすが変わったときだけ
 const sensorGoal = (blocks) => [
     {
         type: 'uses',
         trigger: SENSOR_FLAG,
         together: true,
-        blocks: ['control_forever', ...blocks, { opcode: SENSOR_LED_ON }, { opcode: SENSOR_LED_OFF }],
+        blocks: [
+            'control_forever',
+            ...blocks,
+            { opcode: SENSOR_LED_ON },
+            { opcode: SENSOR_LED_SHOW },
+            { opcode: SENSOR_LED_OFF },
+        ],
     },
 ];
 const SENSOR_PALETTE = Object.freeze({
@@ -4996,7 +5009,7 @@ const sensorLesson1 = defineLesson({
     id: 'sensor-l1',
     challenges: [
         // 1 ボタンで LED をつけよう（入力 → 出力）: A ボタンを押しているあいだだけ、カラー LED を赤く光らせる。
-        // 最初に Akadako をつなぐ
+        // 最初に AkaDako をつなぐ
         {
             id: 'sensor-l1-button',
             card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },

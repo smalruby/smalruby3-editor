@@ -57,7 +57,7 @@ const shakeMicrobit = async (vm, times) => {
     }
 };
 
-// Akadako をつながない jest で、g2s のセンサー・カラー LED のブロックの関数を差しかえる（#3699）。センサーは
+// AkaDako をつながない jest で、g2s のセンサー・カラー LED のブロックの関数を差しかえる（#3699）。センサーは
 // state.value を返し、LED のブロックは何もしない（つないでいないと待ちのまま終わらないため）。旗で動かし、
 // 動いているあいだにセンサーの値を before → after と変える
 const sensorRun = async (vm, sensors) => {
