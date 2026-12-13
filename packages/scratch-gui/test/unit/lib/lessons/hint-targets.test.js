@@ -191,6 +191,17 @@ describe('findHintTargetRect', () => {
         expect(findHintAvoidRects(document)).toEqual([rect(560, 132, 740, 420)]);
     });
 
+    test('「AI に相談」: the open panel, or else the face, is found, and the open panel is avoided (#3703)', () => {
+        expect(findHintTargetRect(HINT_TARGETS.GENAI, document)).toBeNull();
+        addEl('', rect(260, 520, 300, 560), { 'data-testid': 'genai-face' });
+        expect(findHintTargetRect(HINT_TARGETS.GENAI, document)).toEqual(rect(260, 520, 300, 560));
+        expect(findHintAvoidRects(document)).toEqual([]);
+        addEl('', rect(260, 200, 620, 510), { 'data-testid': 'genai-panel' });
+        expect(findHintTargetRect(HINT_TARGETS.GENAI, document)).toEqual(rect(260, 200, 620, 510));
+        expect(findHintAvoidRects(document)).toEqual([rect(260, 200, 620, 510)]);
+        expect(preferredSides(HINT_TARGETS.GENAI)).toEqual([HINT_SIDES.RIGHT, HINT_SIDES.TOP]);
+    });
+
     test('the practice board of the Studuino mode is found and is avoided (#2801, #3103)', () => {
         expect(findHintTargetRect(HINT_TARGETS.PRACTICE_BOARD, document)).toBeNull();
         expect(findHintAvoidRects(document)).toEqual([]);

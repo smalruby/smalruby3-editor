@@ -70,6 +70,9 @@ const REGION_ANSWERS = {
     en: ['Chugoku', 'Tohoku', 'Shikoku'],
 };
 
+// 「AI に相談してつくろう」の 4 で答える食べ物（locale ごと・#3703）
+const AI_FOOD = { ja: 'りんご', 'ja-Hira': 'りんご', en: 'apples' };
+
 // チャレンジの操作（子どもが課題の文言どおりにすること）。ctx = {vm, cat, stage, answer, touch}
 export const OPERATIONS = {
     'blocks-l1-key-sound': async ({ press }) => press(' '),
@@ -371,4 +374,24 @@ export const OPERATIONS = {
     'catch-l1-catch': async ({ vm, cat }) => catchRun(vm, cat, 300),
     'catch-l1-score': async ({ vm, cat }) => catchRun(vm, cat, 500),
     'catch-l1-clone': async ({ vm, cat }) => catchRun(vm, cat, 2500),
+    // コース「AI に相談してつくろう」（#3703）
+    'ai-l1-walk': async ({ vm }) => vm.greenFlag(),
+    'ai-l1-greet': async ({ click }) => click(),
+    // レンダラーが無いので、右の端に触れたことを x 座標で決める。歩くのを待たないように、ターボモードで動かす
+    'ai-l1-fix': async ({ vm, cat }) => {
+        cat.isTouchingObject = (object) => object === '_edge_' && cat.x > 190;
+        vm.setTurboMode(true);
+        vm.greenFlag();
+        await sleep(300);
+    },
+    'ai-l1-ask': async ({ click, answer, locale }) => {
+        await click();
+        await answer(AI_FOOD[locale]);
+    },
+    'ai-l1-touch': async ({ vm, touch }) => {
+        vm.greenFlag();
+        await sleep(150);
+        touch(true);
+        await sleep(150);
+    },
 };
