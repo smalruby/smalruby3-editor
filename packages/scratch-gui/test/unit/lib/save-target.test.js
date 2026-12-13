@@ -7,6 +7,7 @@ import googleDriveFileReducer, { setGoogleDriveFile } from '../../../src/reducer
 import projectChangedReducer, { setProjectChanged } from '../../../src/reducers/project-changed';
 import { LoadingState } from '../../../src/reducers/project-state';
 import saveTargetReducer from '../../../src/reducers/save-target';
+import { isStuduinoModeSettings, setStuduinoMode } from '../../../src/lib/studuino-mode';
 
 const SET_LOADING_STATE = 'test/SET_LOADING_STATE';
 const SET_RUBY = 'test/SET_RUBY';
@@ -199,6 +200,17 @@ describe('save target', () => {
         expect(saveTargetOf(store).kind).toBe('none');
         await controller.save({ getContent: () => 'other' });
         expect(handle.contents).toEqual([]);
+    });
+
+    test('A15: switching the Studuino mode keeps the file and saves the switched project to it', async () => {
+        const handle = await connectA();
+        // 本物の VM と同じく、runtime の作品の変化を VM の PROJECT_CHANGED として出す
+        vm.runtime.emitProjectChanged = () => vm.emit('PROJECT_CHANGED');
+        expect(isStuduinoModeSettings(setStuduinoMode(vm, true))).toBe(true);
+        expect(vm.loadProject).toHaveBeenCalledTimes(1);
+        expect(saveTargetOf(store)).toMatchObject({ kind: 'computer', name: 'a.sb3', generation: 1, dirtyCount: 1 });
+        await controller.save({ getContent: () => 'studuino' });
+        expect(handle.contents).toEqual(['studuino']);
     });
 
     test('A18: a fresh page starts with none', () => {
