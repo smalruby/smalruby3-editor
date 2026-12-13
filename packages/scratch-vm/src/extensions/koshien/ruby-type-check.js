@@ -589,21 +589,23 @@ const variableValueOf = (args, util) => {
  * The inputs of the koshien blocks where the real game stops on nil, with
  * what the block calls the input and the error of the real game.
  *
- * `calc_route(dst: nil)` raises a NoMethodError, `map(nil)` and
- * `locate_objects(cent: nil)` raise a TypeError. The start of a route, moving,
- * looking around, the items and x / y of a position do not stop on nil in the
+ * `calc_route(dst: nil)` raises a NoMethodError, `map(nil)`,
+ * `map_from(nil, map)` and `locate_objects(cent: nil)` raise a TypeError.
+ * The start of a route, moving, looking around, the items and x / y of a position do not stop on nil in the
  * real game, so they are not here.
  * @type {object<string, {input: string, where: string, error: string}>}
  */
 const NIL_COORDINATE_INPUTS = {
     calcRoute: { input: 'DST', where: '最短経路: 終点の座標', error: 'NoMethodError' },
     map: { input: 'POSITION', where: 'マップ情報: 座標', error: 'TypeError' },
+    mapFrom: { input: 'POSITION', where: '保存したマップ情報: 座標', error: 'TypeError' },
     locateObjects: { input: 'POSITION', where: '範囲内の地形・アイテム: 中心の座標', error: 'TypeError' },
 };
 
 /**
- * Check a coordinate given to "shortest path" (the end), "map at" or "objects
- * within range" (the center): the real game stops when it is nil.
+ * Check a coordinate given to "shortest path" (the end), "map at", "map at ...
+ * from [map]" or "objects within range" (the center): the real game stops
+ * when it is nil.
  *
  * A position not seen yet is null here (nil in the real game); an item past
  * the end of a list is marked in nils. An input left as it is (empty, "")

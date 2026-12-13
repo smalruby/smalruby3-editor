@@ -215,6 +215,7 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 | 変数を「(まだ見ていない座標) ずつ変える」 | `@x += koshien.other_player_x` | `TypeError` |
 | 「最短経路」の終点にまだ見ていない座標を入れる | `koshien.calc_route(result: @route, dst: koshien.other_player)` | `NoMethodError` |
 | 「座標 (まだ見ていない座標) のマップ情報」 | `koshien.map(koshien.enemy)` | `TypeError` |
+| 「座標 (まだ見ていない座標) のマップ情報を変数 [ ] から読み込む」 | `koshien.map_from(koshien.other_player, @map)` | `TypeError` |
 | 「範囲内の地形・アイテム」の中心にまだ見ていない座標を入れる | `koshien.locate_objects(result: @list, cent: koshien.other_player)` | `TypeError` |
 
 エラーの行は「どの命令で・何が・本番の Ruby の何のエラーで止まるか」のあとに、**実行を始めたときのモード**（ブロック・Ruby・日本語モード）での直し方を出す。値は、文字を引用符付き（`"x:"`）、数を引用符なし（`1`）で出す（数の欄の `"1"` は Ruby では数なので、`1` と出す）。
