@@ -1,5 +1,11 @@
 import { setupForChallenge } from '../../../../src/lib/lessons/challenge-setup';
-import { LANGUAGES, defineChallenge, defineCourse } from '../../../../src/lib/lessons/courses';
+import {
+    COURSES,
+    LANGUAGES,
+    defineChallenge,
+    defineCourse,
+    findChallenge,
+} from '../../../../src/lib/lessons/courses';
 
 const course = (language) => defineCourse({ id: 'c', language, lessons: [] });
 
@@ -56,6 +62,29 @@ describe('setupForChallenge', () => {
             tab: 'costumes',
             extensions: ['pen'],
         });
+    });
+
+    // 「接続の do 〜 end から自分で書く」ので最初のプログラムが無いチャレンジも、ルビータブ・Ruby モードで始める（#3611）
+    test('the first challenge of the koshien Ruby course starts on the Ruby tab without a starting program', () => {
+        const { course: koshien, challenge } = findChallenge('koshien-ruby-l1-connect');
+        const setup = setupForChallenge(koshien, challenge);
+        expect(setup).toMatchObject({ tab: 'ruby', rubyMode: 'ruby', rubyVersion: 2 });
+        expect(setup.code).toBeUndefined();
+    });
+
+    test('every challenge of a Ruby course without a starting program starts on the Ruby tab (#3611)', () => {
+        const found = [];
+        COURSES.filter((c) => c.language === LANGUAGES.RUBY).forEach((rubyCourse) =>
+            rubyCourse.lessons.forEach((lesson) =>
+                lesson.challenges.forEach((challenge) => {
+                    const setup = setupForChallenge(rubyCourse, challenge);
+                    if (setup.code || setup.spriteCodes || setup.stageCode) return;
+                    found.push([challenge.id, setup.tab]);
+                }),
+            ),
+        );
+        expect(found.length).toBeGreaterThan(0);
+        expect(found.filter(([, tab]) => tab !== 'ruby')).toEqual([]);
     });
 
     test('an unknown language has no defaults', () => {
