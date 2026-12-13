@@ -85,11 +85,11 @@ const isClassAssignmentsAvailable = (data) =>
  * 授業日の「月/日」（利用者の時間帯）。
  * @param {?string} sortDate - 課題の並び順キー（授業日）
  * @param {string} [timeZone] - 時間帯（テスト用。既定は利用者の時間帯）
- * @param {boolean} [undecided] - 授業日が未定（`sortDate` は作った時刻なので日付にしない）
- * @returns {?string} 「10/27」。日付でない・未定なら null
+ * @returns {?string} 「10/27」。日付でなければ null（授業日が未定の課題は呼ぶ側が
+ *   `isClassAssignmentDateUndecided` で分けて、この関数を呼ばない）
  */
-const lessonDateLabel = (sortDate, timeZone, undecided = false) => {
-    const key = lessonDateKey({ sortDate, lessonDateUndecided: undecided === true }, timeZone);
+const lessonDateLabel = (sortDate, timeZone) => {
+    const key = lessonDateKey({ sortDate }, timeZone);
     if (!key) return null;
     const [, m, d] = key.split('-').map(Number);
     return `${m}/${d}`;

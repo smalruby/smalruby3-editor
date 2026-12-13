@@ -109,10 +109,6 @@ describe('lessonDateLabel', () => {
         expect(lessonDateLabel('2026-11-03T00:30:00.000Z', 'Asia/Tokyo')).toBe('11/3');
         expect(lessonDateLabel(null)).toBeNull();
     });
-
-    test('null when the lesson date is undecided (#3604)', () => {
-        expect(lessonDateLabel('2026-12-13T00:00:00.000Z', 'Asia/Tokyo', true)).toBeNull();
-    });
 });
 
 describe('isClassAssignmentDateUndecided', () => {
