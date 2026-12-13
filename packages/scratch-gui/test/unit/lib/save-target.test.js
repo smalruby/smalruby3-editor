@@ -189,7 +189,7 @@ describe('save target', () => {
     test.each([
         ['A13', 'Scratch / URL / #id'],
         ['A14', 'lesson start / switch / end'],
-        ['A15', 'Studuino mode switch'],
+        // A15（Studuino モードの切りかえ）は読み込みを起こさず、同じ作品の設定を変えるだけなので、つながったまま
         ['A16', 'teacher opens a submission'],
         ['A17', 'student opens an assignment'],
         ['A18', 'page reload (fresh start)'],
