@@ -212,6 +212,20 @@ $size-toast-width: 24rem;
 $z-index-toast: 600;
 /* トーストが出るときの動き（下から 0.5rem 浮かび上がる）の時間。動きを減らす設定では動かさない */
 $duration-toast-enter: 0.2s;
+/* 読みこみ中の形（docs/design-system/components/loading.md・#3572）。
+   スケルトン（まだ無いものの場所に置く灰色の棒・板）の地: 本文の文字の色（#575E75）を 13% に薄めたもの。
+   白い地・淡い青の地のどちらでも見え、文字より弱い。光が流れる動きの光は白 70% */
+$color-skeleton: rgba(87, 94, 117, 0.13);
+$color-skeleton-highlight: rgba(255, 255, 255, 0.7);
+/* 一部の文字の棒の高さ（文字の 0.8 倍。行の高さを変えない） */
+$size-skeleton-text: 0.8em;
+/* 全体の形の輪の大きさ 28px と線の太さ 3px */
+$size-loading-ring: 1.75rem;
+$size-loading-ring-line: 3px;
+/* 光が流れる動きの 1 回の時間（速いとせかされ、遅いと止まって見える） */
+$duration-skeleton: 1.4s;
+/* 読みこみ中の形を出すまでの待ち。これより速く読み終わると形を出さない（一瞬だけ出てちらつかない） */
+$delay-loading-show: 0.2s;
 /* 指で押す所の最小の大きさ 44px（スマホ・狭い幅の引き出しの行とボタン。WCAG 2.5.5） */
 $size-touch-target: 2.75rem;
 /* ルビータブの実行時の警告の欄の高さの下限と上限（120px / 230px。runtime-warnings.md） */
