@@ -35,6 +35,8 @@
 
 ### 右の列の練習ゲーム（koshien-right-column・koshien-practice-game）
 
+![右の列の練習ゲーム](screenshots/0107-right-column-practice-game-1280x800.png)
+
 決まりの正は `docs/design-system/code-tab.md` の「甲子園の練習ゲームの右の列」（同意したモックアップ: https://claude.ai/artifact/2RCNL9vu4LGV6YwZ2pFogk）。
 
 甲子園の拡張機能を入れると、右の列（ステージとスプライトの場所）を練習ゲームにする。Studuino モードの練習用の基板と同じ置き方で、ステージとスプライトの一覧の代わりに、練習ゲームを右の列の高さいっぱいに出す。
