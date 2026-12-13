@@ -809,7 +809,7 @@ describe('required and advanced challenges (#2793)', () => {
         'rizumu-wo-tsukurou-ruby',
         // Ruby のコース R5 の「0 から書く」段（#3051）
         'catch-game-wo-tsukurou-ruby',
-        // 高校の情報Ⅰのコース H0 のレッスン 1（1-4・1-5 は発展・#3679）
+        // 高校の情報Ⅰのコース H0 の命令一覧・行番号（#3679）
         'info1-h0-japanese-tab',
         // 高校の情報Ⅰのコース H5 のレッスン 1（1-4 は発展・#3684）
         'info1-h5-random-simulation',
