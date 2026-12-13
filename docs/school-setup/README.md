@@ -165,7 +165,7 @@ Google Classroom への課題の配信）は、管理コンソールで許可さ
 
 | URL | ファイル | 中身 |
 |---|---|---|
-| `/school/` | `school/index.html`（後の Issue で作る） | 学校で導入する |
+| `/school/` | `school/index.html` | 学校で導入する（使う機能を選ぶ・宛先・Google の管理コンソール・Chrome のポリシー・Microsoft・管理者へのメール・問い合わせ） |
 | `/school/mesh/` | `school/mesh/index.html` | メッシュの説明。エディタのメッシュの拡張機能の「ヘルプ」（`helpLink`）が開く |
 
 ### 主要ファイル
@@ -173,12 +173,34 @@ Google Classroom への課題の配信）は、管理コンソールで許可さ
 | ファイル | 役割 |
 |---|---|
 | `school/src/build.mjs` | ページを作る。`node school/src/build.mjs` で書き出し、`--check` でディスクのページが原本とずれていないかを見る。CSS と部品（`STYLE`・`esc`・`extLink`）は標準課題の `assignments/src/pages/build.mjs` から読み、足りない形（入り口の帯・目次・ブロックの絵・宛先の表）だけを足す |
+| `school/src/client-ids.cjs` | 導入のページの OAuth のクライアント ID の置き場（`__SMALRUBY_GOOGLE_CLIENT_ID__`・`__SMALRUBY_MICROSOFT_CLIENT_ID__`）を、ビルドの環境変数の値に置きかえる。webpack のコピー（マーカー `school pages`）が呼ぶ。値はリポジトリに書かない（ID は英数字・`.`・`-` だけを通す。無いときは空になり、ページは「問い合わせからお尋ねください」と出す） |
 | `school/src/capture-mesh-images.mjs` | メッシュのページの画像（`school/mesh/images/`）を、dev server のエディタから headless で撮る。ブロックは VM で作業場に並べて 1 つずつ撮るので、エディタと同じ色になる。撮り直したら `build.mjs` でページを作り直す（画像の大きさを読む） |
 | `school/mesh/images/*.png` | ブロック（センサーの値・といっしょに送る・メッセージの値・イベントの送る / 送って待つ / 受け取ったとき）と、メッシュの接続の画面（ドメインの欄）。2 倍の大きさで撮り、半分の大きさで出す |
 | `packages/scratch-gui/test/unit/school-pages.test.js` | ページが原本から作られていること・節・入り口・宛先・画像・`helpLink` を確かめる |
 
+### 導入のページの中身と、選んだ機能で変わる決まり
+
+導入のページ（`/school/`）は、上の 1〜4 の表を元に、次の順で並べる。表のデータは `school/src/build.mjs` の
+`FEATURES`・`HOSTS`・`GOOGLE`・`SCOPES`・`CHROME`・`MICROSOFT`。
+
+1. **使う機能を選ぶ**: エディター（必須・外せない）・メッシュ・Google ドライブに保存・クラス管理・ルビティー・micro:bit などの機器・カメラ・マイク・そのほか（チュートリアルの動画・不具合の報告・Scratch の作品の読み込み・甲子園）。
+   開いたときは、エディターとメッシュを選んでいる（メッシュが、学校が導入する一番の理由のため）。
+2. **ネットワーク**: 宛先・方式・ポート・何に使うか・要るとき（「必須」か機能の名前）。計測（GTM・GA4）は表に入れず、止めても動くことだけを書く。
+3. **Google の管理コンソール**: OAuth のクライアントを信頼する（クライアント ID と求める権限を添える）・Drive SDK・Classroom API。
+4. **Chromebook・Chrome のポリシー**: 止めているときだけ `https://smalruby.app` を許可する。クリップボードはエディターの行なので、いつも出る。
+5. **Microsoft のアカウント**: クラス管理を選んだときだけ。
+6. **管理者へ伝える**: 件名と、メールの本文。「本文をコピー」（主）と「メールを開く」（`mailto:`）。
+7. **導入について問い合わせる**: `feedback-form.js` と同じ Google フォーム。
+
+決まり:
+
+- どの行にも、要る機能（`f`）がある。**選んだ機能のどれかが要る行だけ**を、表・設定・メールの本文に出す。選んだ機能で設定が 1 つも無い節は「選んだ機能では、設定は要りません。」と出す。
+- メールの本文は `mailBody(選んだ機能, クライアント ID)` が作る。ページのスクリプトにも同じ関数をそのまま埋めこむので、ページとテストで同じ文になる。2 つの機能が同じ宛先を要るときも、宛先は 1 回だけ書く。
+- JavaScript が動かないときは、開いたときの選択（エディターとメッシュ）の表と本文がそのまま見える。印刷すると、選んだ機能と、その表と本文が出る（ボタンは出さない）。
+
 ### 直すとき
 
+- 宛先・設定を足す・変えるときは、上の 1〜4 の表と、`build.mjs` の表のデータを両方直す。
 - ページの文は `school/src/build.mjs` を直し、`node school/src/build.mjs` で作り直す（`school/mesh/index.html` を手で直さない）。
 - メッシュの画面やブロックが変わったら、dev server を立てて `node school/src/capture-mesh-images.mjs` で撮り直す。
 - メッシュの仕組み（更新の間隔・ドメイン・つながっていられる時間・宛先）が変わったら、ページの文も直す。仕組みの正は `docs/mesh-v2/` と `docs/extension-mesh-v2/`。

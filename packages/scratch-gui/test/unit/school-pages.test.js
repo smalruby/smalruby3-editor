@@ -9,6 +9,20 @@ const ROOT = path.resolve(__dirname, '../../../../school');
 const readPage = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const hrefs = (html) => [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
 const srcs = (html) => [...html.matchAll(/src="([^"]*)"/g)].map((m) => m[1]);
+const BUILD = path.join(ROOT, 'src/build.mjs');
+// build.mjs は ESM なので、node で呼んで結果を JSON で受け取る
+const callBuild = (expr) =>
+    JSON.parse(
+        execFileSync(
+            'node',
+            [
+                '--input-type=module',
+                '-e',
+                `import * as b from ${JSON.stringify(BUILD)}; console.log(JSON.stringify(${expr}));`,
+            ],
+            { encoding: 'utf8' },
+        ),
+    );
 
 describe('school pages (school/src/build.mjs)', () => {
     test('the pages on disk are built from the sources', () => {
@@ -70,6 +84,139 @@ describe('school pages (school/src/build.mjs)', () => {
 
         test('does not link to the old wiki', () => {
             expect(html).not.toContain('github.com/smalruby/smalruby.app/wiki');
+        });
+    });
+
+    describe('the setup page (/school/)', () => {
+        const html = readPage('index.html');
+
+        test('uses the same look as the other school pages', () => {
+            expect(html).toContain('<header class="head">');
+            expect(html).toContain('<nav class="crumb" aria-label="パンくずリスト"><b>学校で導入する</b></nav>');
+            expect(html).toContain('<link rel="canonical" href="https://smalruby.app/school/">');
+            expect(hrefs(html)).toContain('mesh/');
+        });
+
+        test('has the sections', () => {
+            [
+                '1. 使う機能を選ぶ',
+                '2. ネットワーク（通信を許可する宛先）',
+                '3. Google の管理コンソール（Google Workspace for Education）',
+                '4. Chromebook・Chrome のポリシー',
+                '5. Microsoft のアカウント',
+                '6. 管理者へ伝える',
+                '7. 導入について問い合わせる',
+            ].forEach((h) => expect(html).toContain(`>${h}</h2>`));
+        });
+
+        test('lets the teacher pick the features, the editor cannot be unchecked', () => {
+            expect(html).toMatch(/<input type="checkbox" name="feature" value="base" checked disabled>/);
+            ['mesh', 'drive', 'classroom', 'rubytee', 'device', 'camera', 'other'].forEach((f) =>
+                expect(html).toContain(`name="feature" value="${f}"`),
+            );
+        });
+
+        test('lists every host of the setup table', () => {
+            [
+                'smalruby.app',
+                'api.smalruby.app',
+                'assets.scratch.mit.edu',
+                'cdn.assets.scratch.mit.edu',
+                'graphql.api.smalruby.app',
+                'accounts.google.com',
+                'apis.google.com',
+                'www.googleapis.com',
+                'classroom.api.smalruby.app',
+                'smalruby-classroom-submissions.s3.ap-northeast-1.amazonaws.com',
+                'smalruby-shared-assignments.s3.ap-northeast-1.amazonaws.com',
+                'login.microsoftonline.com',
+                'rubytee.api.smalruby.app',
+                'bug-report.api.smalruby.app',
+                'smalruby-bug-report.s3.ap-northeast-1.amazonaws.com',
+                'cdn.jsdelivr.net',
+                'device-manager.scratch.mit.edu',
+            ].forEach((h) => expect(html).toContain(`<code>${h}</code>`));
+        });
+
+        test('has the copy button, the mailto link and the hint when the mail app does not open', () => {
+            expect(html).toContain('id="copy"');
+            expect(html).toMatch(/id="mailto" href="mailto:\?subject=/);
+            expect(html).toContain('本文をコピーしてください');
+        });
+
+        test('links to the same form as the feedback of the editor', () => {
+            expect(hrefs(html)).toContain(
+                'https://docs.google.com/forms/d/e/1FAIpQLSemSOgv8TlJXF6vmFzVm5yUdcNZVMEKBcBcsKHnbW0RFmU3sg/viewform',
+            );
+            expect(html).toContain('導入について問い合わせる');
+        });
+
+        test('does not hold the client ids, the build puts them in', () => {
+            expect(html).toContain('__SMALRUBY_GOOGLE_CLIENT_ID__');
+            expect(html).toContain('__SMALRUBY_MICROSOFT_CLIENT_ID__');
+        });
+    });
+
+    describe('the mail to the administrator (mailBody)', () => {
+        const ids = { google: 'g-id.apps.googleusercontent.com', microsoft: 'ms-id' };
+
+        test('has only the editor when nothing else is picked', () => {
+            const body = callBuild(`b.mailBody(['base'], ${JSON.stringify(ids)})`);
+            expect(body).toContain('使う機能: エディター');
+            expect(body).toContain('・smalruby.app');
+            expect(body).not.toContain('graphql.api.smalruby.app');
+            expect(body).not.toContain('Google の管理コンソール');
+            expect(body).not.toContain('Microsoft');
+            expect(body).toContain('https://smalruby.app/school/');
+        });
+
+        test('adds the hosts and the settings of the picked features', () => {
+            const body = callBuild(`b.mailBody(['base', 'mesh', 'classroom'], ${JSON.stringify(ids)})`);
+            expect(body).toContain('・graphql.api.smalruby.app（HTTPS・WebSocket（wss）・443）');
+            expect(body).toContain('・classroom.api.smalruby.app');
+            expect(body).toContain('・login.microsoftonline.com');
+            expect(body).toContain('■ Google の管理コンソール');
+            expect(body).toContain('g-id.apps.googleusercontent.com');
+            expect(body).toContain('■ Microsoft のアカウント');
+            expect(body).toContain('ms-id');
+            expect(body).not.toContain('rubytee.api.smalruby.app');
+            expect(body).not.toContain('Drive SDK');
+        });
+
+        test('writes a host only once even when two features need it', () => {
+            const body = callBuild(`b.mailBody(['base', 'drive', 'classroom'], ${JSON.stringify(ids)})`);
+            expect(body.split('・accounts.google.com').length - 1).toBe(1);
+        });
+
+        test('does not write an empty client id', () => {
+            const body = callBuild(`b.mailBody(['base', 'drive'], {google: '', microsoft: ''})`);
+            expect(body).not.toMatch(/クライアント ID: *\n/);
+            expect(body).toContain('問い合わせ');
+        });
+
+        test('the mailto URL holds the subject and the body', () => {
+            const url = callBuild(`b.mailtoUrl('件名', 'a b\\nc')`);
+            expect(url).toBe('mailto:?subject=%E4%BB%B6%E5%90%8D&body=a%20b%0Ac');
+        });
+    });
+
+    describe('putting the client ids in at the build (school/src/client-ids.cjs)', () => {
+        // eslint-disable-next-line global-require
+        const { injectClientIds } = require('../../../../school/src/client-ids.cjs');
+
+        test('puts the ids in the setup page', () => {
+            const out = injectClientIds('a __SMALRUBY_GOOGLE_CLIENT_ID__ b __SMALRUBY_MICROSOFT_CLIENT_ID__', {
+                GOOGLE_CLIENT_ID: '123-abc.apps.googleusercontent.com',
+                MICROSOFT_CLIENT_ID: '0000-1111',
+            });
+            expect(out).toBe('a 123-abc.apps.googleusercontent.com b 0000-1111');
+        });
+
+        test('leaves them empty when the build has no value or a strange value', () => {
+            const out = injectClientIds('[__SMALRUBY_GOOGLE_CLIENT_ID__][__SMALRUBY_MICROSOFT_CLIENT_ID__]', {
+                MICROSOFT_CLIENT_ID: '<script>',
+            });
+            expect(out).toBe('[][]');
         });
     });
 
