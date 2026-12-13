@@ -1,0 +1,263 @@
+// Apply the Google Form definitions kept in the repository (tools/forms/definitions/*.json) to the
+// forms, and read the forms back (#3597). Docs: docs/forms/README.md.
+//
+// This runs inside Google Apps Script (V8), under the human's Google account. It never runs in the
+// devcontainer: the account can read the responses (users' email addresses), so the right to edit
+// forms stays on the host and in Google.
+//
+// The form ids come from config.js (not committed). DEFINITIONS comes from definitions.gen.js
+// (made by tools/forms/bin/forms-build).
+//
+// Order: applyToTest_<name> → look at the test copy → applyToProd_<name>. applyToProd refuses to
+// run unless the same definition was applied to the test copy without problems.
+
+/* global FormApp, DriveApp, PropertiesService, Utilities, CONFIG, DEFINITIONS */
+/* exported exportForms, makeTestCopy, applyToTest_feedback, applyToProd_feedback */
+
+var TYPED = {
+    MULTIPLE_CHOICE: 'asMultipleChoiceItem',
+    CHECKBOX: 'asCheckboxItem',
+    LIST: 'asListItem',
+    TEXT: 'asTextItem',
+    PARAGRAPH_TEXT: 'asParagraphTextItem',
+    PAGE_BREAK: 'asPageBreakItem',
+    SECTION_HEADER: 'asSectionHeaderItem',
+};
+var ADD = {
+    MULTIPLE_CHOICE: 'addMultipleChoiceItem',
+    CHECKBOX: 'addCheckboxItem',
+    LIST: 'addListItem',
+    TEXT: 'addTextItem',
+    PARAGRAPH_TEXT: 'addParagraphTextItem',
+    PAGE_BREAK: 'addPageBreakItem',
+    SECTION_HEADER: 'addSectionHeaderItem',
+};
+var QUESTIONS = ['MULTIPLE_CHOICE', 'CHECKBOX', 'LIST', 'TEXT', 'PARAGRAPH_TEXT'];
+var CHOICES = ['MULTIPLE_CHOICE', 'CHECKBOX', 'LIST'];
+
+/**
+ * The form ids of a definition, from config.js.
+ * @param {string} name - The definition name.
+ * @returns {{prod: string, test: string}} The ids.
+ */
+function idsOf_(name) {
+    var ids = CONFIG.forms && CONFIG.forms[name];
+    if (!ids || !ids.prod || !ids.test) throw new Error('config.js has no forms.' + name + '.prod / .test');
+    return ids;
+}
+
+/**
+ * The prefilled-URL entry number of a question (the `entry.<n>` of `?usp=pp_url`).
+ * @param {GoogleAppsScript.Forms.Form} form - The form.
+ * @param {GoogleAppsScript.Forms.Item} item - A question item.
+ * @returns {string|null} The entry number, or null when it cannot be found.
+ */
+function entryOf_(form, item) {
+    var type = String(item.getType());
+    var typed = item[TYPED[type]]();
+    var value = 'x';
+    if (CHOICES.indexOf(type) >= 0) {
+        var first = typed.getChoices()[0];
+        if (!first) return null;
+        value = type === 'CHECKBOX' ? [first.getValue()] : first.getValue();
+    }
+    var url = form.createResponse().withItemResponse(typed.createResponse(value)).toPrefilledUrl();
+    var m = url.match(/entry\.(\d+)=/);
+    return m ? m[1] : null;
+}
+
+/**
+ * Read a form into the shape of a definition (without name and about).
+ * @param {GoogleAppsScript.Forms.Form} form - The form.
+ * @returns {object} The form as data.
+ */
+function readForm_(form) {
+    var items = form.getItems().map(function (item) {
+        var type = String(item.getType());
+        var out = { id: item.getId(), type: type, title: item.getTitle(), helpText: item.getHelpText() };
+        if (!TYPED[type]) return out;
+        var typed = item[TYPED[type]]();
+        if (QUESTIONS.indexOf(type) >= 0) {
+            out.entry = entryOf_(form, item);
+            out.required = typed.isRequired();
+        }
+        if (CHOICES.indexOf(type) >= 0) {
+            out.choices = typed.getChoices().map(function (c) {
+                return c.getValue();
+            });
+            if (typed.hasOtherOption) out.other = typed.hasOtherOption();
+        }
+        return out;
+    });
+    return {
+        title: form.getTitle(),
+        description: form.getDescription(),
+        confirmationMessage: form.getConfirmationMessage(),
+        emailCollectionType: String(form.getEmailCollectionType()),
+        items: items,
+    };
+}
+
+/**
+ * Write a JSON file next to the form, so that the AI can read it through Google Drive.
+ * @param {string} formId - The form whose folder receives the file.
+ * @param {string} name - The file name.
+ * @param {object} data - The data.
+ */
+function writeJson_(formId, name, data) {
+    var folder = DriveApp.getFileById(formId).getParents().next();
+    var old = folder.getFilesByName(name);
+    while (old.hasNext()) old.next().setTrashed(true);
+    folder.createFile(name, JSON.stringify(data, null, 2), 'application/json');
+}
+
+/**
+ * A digest of a definition, to tie the production run to a test run of the same content.
+ * @param {object} def - The definition.
+ * @returns {string} The digest (hex).
+ */
+function digestOf_(def) {
+    var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(def), Utilities.Charset.UTF_8);
+    return bytes
+        .map(function (b) {
+            return ('0' + (b & 0xff).toString(16)).slice(-2);
+        })
+        .join('');
+}
+
+/**
+ * Find what would stop the definition from being applied, before changing anything.
+ * @param {GoogleAppsScript.Forms.Form} form - The form.
+ * @param {object} def - The definition.
+ * @returns {string[]} The problems.
+ */
+function plan_(form, def) {
+    var problems = [];
+    var wanted = {};
+    def.items.forEach(function (d) {
+        if (d.id === undefined) return;
+        wanted[d.id] = true;
+        var item = form.getItemById(d.id);
+        if (!item) problems.push(d.key + ': no item with id ' + d.id);
+        else if (String(item.getType()) !== d.type) problems.push(d.key + ': the form has ' + item.getType() + ', not ' + d.type);
+    });
+    form.getItems().forEach(function (item) {
+        // Removing an item drops its answers from the form, so it is never done automatically.
+        if (!wanted[item.getId()]) problems.push('the form has an item not in the definition: ' + item.getId() + ' ' + item.getTitle());
+    });
+    if (!FormApp.EmailCollectionType[def.emailCollectionType]) problems.push('unknown emailCollectionType ' + def.emailCollectionType);
+    return problems;
+}
+
+/**
+ * Apply a definition to a form. Checks first and changes nothing when there is a problem.
+ * @param {GoogleAppsScript.Forms.Form} form - The form.
+ * @param {object} def - The definition.
+ * @returns {object} The report: problems, created items, entry numbers that changed, and the form after.
+ */
+function apply_(form, def) {
+    var problems = plan_(form, def);
+    if (problems.length > 0) return { ok: false, problems: problems };
+
+    form.setTitle(def.title);
+    form.setDescription(def.description);
+    form.setConfirmationMessage(def.confirmationMessage);
+    form.setEmailCollectionType(FormApp.EmailCollectionType[def.emailCollectionType]);
+
+    var created = [];
+    def.items.forEach(function (d, index) {
+        // form.add*Item() already returns the typed item; an existing item has to be cast.
+        var typed = d.id === undefined ? form[ADD[d.type]]() : form.getItemById(d.id)[TYPED[d.type]]();
+        typed.setTitle(d.title);
+        typed.setHelpText(d.helpText || '');
+        if (QUESTIONS.indexOf(d.type) >= 0) typed.setRequired(d.required);
+        if (CHOICES.indexOf(d.type) >= 0) {
+            // Turn the free-text other option off before setting the choices: with it on, choices
+            // that branch fail with "Invalid data updating form.".
+            if (typed.showOtherOption) typed.showOtherOption(false);
+            typed.setChoiceValues(d.choices);
+            if (d.other && typed.showOtherOption) typed.showOtherOption(true);
+        }
+        if (typed.getIndex() !== index) form.moveItem(typed.getIndex(), index);
+        if (d.id === undefined) created.push({ key: d.key, id: typed.getId() });
+    });
+
+    var after = readForm_(form);
+    var changedEntries = [];
+    def.items.forEach(function (d, index) {
+        var now = after.items[index];
+        if (d.entry && now.entry !== d.entry) changedEntries.push({ key: d.key, was: d.entry, now: now.entry });
+    });
+    return { ok: changedEntries.length === 0, created: created, changedEntries: changedEntries, after: after };
+}
+
+/**
+ * Apply a definition to the test copy, record the result next to it, and remember that this
+ * content passed on the test copy.
+ * @param {string} name - The definition name.
+ */
+function applyToTest_(name) {
+    var def = DEFINITIONS[name];
+    var formId = idsOf_(name).test;
+    var report = apply_(FormApp.openById(formId), def);
+    report.at = new Date().toISOString();
+    report.target = 'test';
+    report.digest = digestOf_(def);
+    writeJson_(formId, 'forms-apply-' + name + '-test.json', report);
+    var props = PropertiesService.getScriptProperties();
+    if (report.ok) props.setProperty('tested:' + name, report.digest);
+    else props.deleteProperty('tested:' + name);
+    if (!report.ok) throw new Error('Not applied cleanly. See forms-apply-' + name + '-test.json');
+}
+
+/**
+ * Apply a definition to the production form, only after the same content passed on the test copy.
+ * @param {string} name - The definition name.
+ */
+function applyToProd_(name) {
+    var def = DEFINITIONS[name];
+    var digest = digestOf_(def);
+    if (PropertiesService.getScriptProperties().getProperty('tested:' + name) !== digest) {
+        throw new Error('Apply this definition to the test copy first (applyToTest_' + name + ').');
+    }
+    var ids = idsOf_(name);
+    var report = apply_(FormApp.openById(ids.prod), def);
+    report.at = new Date().toISOString();
+    report.target = 'prod';
+    report.digest = digest;
+    writeJson_(ids.test, 'forms-apply-' + name + '-prod.json', report);
+    if (!report.ok) throw new Error('Not applied cleanly. See forms-apply-' + name + '-prod.json');
+}
+
+/** Read every configured form (production and test copy) into forms-export-<name>.json, next to the test copy. */
+function exportForms() {
+    Object.keys(CONFIG.forms).forEach(function (name) {
+        var ids = idsOf_(name);
+        writeJson_(ids.test, 'forms-export-' + name + '.json', {
+            at: new Date().toISOString(),
+            prod: readForm_(FormApp.openById(ids.prod)),
+            test: readForm_(FormApp.openById(ids.test)),
+        });
+    });
+}
+
+/**
+ * Make a fresh test copy of each production form in the folder of the current test copy. A copy
+ * keeps the item ids, so the same definition applies to it. Put the new id in config.js.
+ */
+function makeTestCopy() {
+    Object.keys(CONFIG.forms).forEach(function (name) {
+        var ids = idsOf_(name);
+        var folder = DriveApp.getFileById(ids.test).getParents().next();
+        var copy = DriveApp.getFileById(ids.prod).makeCopy('【試し】' + name + ' ' + new Date().toISOString().slice(0, 10), folder);
+        console.log(name + ': new test copy ' + copy.getId());
+    });
+}
+
+// One entry point per definition, so that they can be chosen in the Apps Script editor.
+function applyToTest_feedback() {
+    applyToTest_('feedback');
+}
+function applyToProd_feedback() {
+    applyToProd_('feedback');
+}
