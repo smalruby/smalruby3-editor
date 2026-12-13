@@ -8098,6 +8098,179 @@ const info1H4Lesson1 = defineLesson({
     ],
 });
 
+// 高校の情報Ⅰのコース H5「乱数でシミュレーションしよう」（#3684・EPIC #3617）。日本語タブで、乱数を使って起こることをまねる。
+// サイコロ（乱数の範囲）→ 度数を配列に数える（回数を増やすと度数がそろってくる）→ 待ち行列（1 分ずつ時間を進めるモデル）→
+// 値を変えて結果を比べる（発展）の順。グラフの拡張機能（#3694）はまだ無いので、分布は配列に数えた度数を表示して見る。
+// 出力・▶ の押し方・判定の形は H0 と同じ（コンソールの「表示する」・ハットの無いプログラム・結果で見る）。
+// 共通テストの問題は写さず、表記をまねた自作のプログラムだけにする（#3617 の Q6）。知識はふりかえりのクイズで確かめる（Q9）
+const H5_DICE_START = 'console.puts(rand(6))\n';
+const H5_DICE_CODE = 'console.puts(rand(6) + 1)\n';
+// 度数: kaisuu 回サイコロをふって、出た目（0〜5）の度数を配列 Kaisu に数え、1〜6 の目の度数を表示する
+const h5CountCode = (kaisuu) =>
+    `@kaisuu = ${kaisuu}\n@_array_Kaisu_ = [0, 0, 0, 0, 0, 0]\n@i = 1\nwhile @i <= @kaisuu\n` +
+    '  @me = rand(6)\n  @_array_Kaisu_[@me] = @_array_Kaisu_[@me] + 1\n  @i += 1\nend\n' +
+    '@k = 0\nwhile @k <= 5\n  console.puts((@k + 1).to_s + "の目: " + @_array_Kaisu_[@k].to_s)\n  @k += 1\nend\n';
+// 待ち行列: 1 分ごとに、10 分の kuru の確率で 1 人来て、並んでいれば 10 分の deru の確率で 1 人の会計が済む。60 分のあいだの
+// 待つ人数（matsu）の最大（saidai）を表示する。1 分の中の処理（来る → 済む → 最大を更新）を `pad` だけ字下げして返す
+const h5QueueMinute = (pad) =>
+    [
+        'while @fun <= 60',
+        '  if rand(10) < @kuru',
+        '    @matsu = @matsu + 1',
+        '  end',
+        '  if @matsu > 0 && rand(10) < @deru',
+        '    @matsu = @matsu - 1',
+        '  end',
+        '  if @matsu > @saidai',
+        '    @saidai = @matsu',
+        '  end',
+        '  @fun += 1',
+        'end',
+    ]
+        .map((line) => `${pad}${line}\n`)
+        .join('');
+const h5QueueCode = (kuru) =>
+    `@kuru = ${kuru}\n@deru = 4\n@matsu = 0\n@saidai = 0\n@fun = 1\n${h5QueueMinute('')}console.puts(@saidai)\n`;
+// 値を変えて比べる（発展）: kuru を 1 から 5 まで変えながら同じ 60 分をまね、kuru ごとの最大を表示する
+const H5_COMPARE_CODE =
+    '@deru = 4\n@kuru = 1\nwhile @kuru <= 5\n  @matsu = 0\n  @saidai = 0\n  @fun = 1\n' +
+    `${h5QueueMinute('  ')}  console.puts(@kuru.to_s + ": " + @saidai.to_s)\n  @kuru += 1\nend\n`;
+// 吹き出しに出す日本語（答えのプログラムを日本語タブで見た形。`and` は日本語タブがそう書く形）
+const H5_DICE_JA = '表示する(乱数(6) + 1)\n';
+const H5_COUNT_JA =
+    'kaisuu = 600\nKaisu = [0, 0, 0, 0, 0, 0]\ni を 1 から kaisuu まで 1 ずつ増やしながら繰り返す:\n' +
+    '    me = 乱数(6)\n    Kaisu[me] = Kaisu[me] + 1\nk を 0 から 5 まで 1 ずつ増やしながら繰り返す:\n' +
+    '    表示する(k + 1, "の目: ", Kaisu[k])\n';
+const h5QueueMinuteJa = (pad) =>
+    [
+        'fun を 1 から 60 まで 1 ずつ増やしながら繰り返す:',
+        '    もし 乱数(10) < kuru ならば:',
+        '        matsu = matsu + 1',
+        '    もし matsu > 0 and 乱数(10) < deru ならば:',
+        '        matsu = matsu - 1',
+        '    もし matsu > saidai ならば:',
+        '        saidai = matsu',
+    ]
+        .map((line) => `${pad}${line}\n`)
+        .join('');
+const H5_QUEUE_JA = `kuru = 4\nderu = 4\nmatsu = 0\nsaidai = 0\n${h5QueueMinuteJa('')}表示する(saidai)\n`;
+const H5_COMPARE_JA =
+    'deru = 4\nkuru を 1 から 5 まで 1 ずつ増やしながら繰り返す:\n    matsu = 0\n    saidai = 0\n' +
+    `${h5QueueMinuteJa('    ')}    表示する(kuru, ": ", saidai)\n`;
+
+const info1H5Lesson1 = defineLesson({
+    id: 'info1-h5-l1',
+    // 日本語タブで書くレッスン（setup で日本語モードにするので、日本語タブを使ってよい）
+    allowDnclMode: true,
+    challenges: [
+        // 1-1 サイコロをふろう: 乱数(6) は 0〜5。+ 1 して 1〜6 の目にし、1〜6 のどれかを表示した（+ が動いた）。
+        // 乱数の範囲（0〜5）も見る。乱数(6 + 1)（debug1 のまちがい・0〜6）は + が動き、1〜6 を表示した回に通ってしまうため
+        {
+            id: 'info1-h5-l1-dice',
+            card: { category: CATEGORIES.OPERATORS, main: CATEGORIES.OPERATORS },
+            task: challengeMessage('info1-h5-l1-dice', 'task'),
+            setup: { code: H5_DICE_START },
+            steps: withTitles('info1-h5-l1-dice', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(1), ruby: H5_DICE_JA },
+                H0_RUN,
+            ]),
+            debug: debugTips('info1-h5-l1-dice', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: H0_CLICK,
+                    together: true,
+                    blocks: [
+                        { opcode: 'operator_random', args: { FROM: 0, TO: 5 } },
+                        'operator_add',
+                        h0Print({ gte: 1, lte: 6 }),
+                    ],
+                },
+            ],
+            quiz: challengeQuiz('info1-h5-l1-dice', 2),
+            code: H5_DICE_CODE,
+        },
+        // 1-2 度数を数えよう: 60 回を 600 回にふやして、1 回の実行で 600 回以上数えた（配列の要素の置きかえが 600 回動いた）
+        {
+            id: 'info1-h5-l1-count',
+            card: { category: CATEGORIES.OPERATORS, main: CATEGORIES.OPERATORS },
+            task: challengeMessage('info1-h5-l1-count', 'task'),
+            setup: { code: h5CountCode(60) },
+            steps: withTitles('info1-h5-l1-count', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(5), ruby: H5_COUNT_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(1), ruby: H5_COUNT_JA },
+                H0_RUN,
+            ]),
+            debug: debugTips('info1-h5-l1-count', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: H0_CLICK,
+                    together: true,
+                    blocks: [{ opcode: 'data_replaceitemoflist', count: 600 }, H0_PRINT],
+                },
+            ],
+            quiz: challengeQuiz('info1-h5-l1-count', 1),
+            code: h5CountCode(600),
+        },
+        // 1-3 レジの待ち行列: 1 分ずつ時間を進めるモデルを読み、来る確率 kuru を会計の確率 deru と同じ 4 にして動かした
+        // （動かした結果の値は乱数で変わるので見ない。kuru の値と、動いて表示したことを見る）
+        {
+            id: 'info1-h5-l1-queue',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('info1-h5-l1-queue', 'task'),
+            setup: { code: h5QueueCode(3) },
+            steps: withTitles('info1-h5-l1-queue', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(5), ruby: H5_QUEUE_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(1), ruby: H5_QUEUE_JA },
+                H0_RUN,
+            ]),
+            debug: debugTips('info1-h5-l1-queue', 2),
+            goal: [
+                { type: 'variable', name: 'kuru', target: 'sprite', value: { gte: 4 } },
+                {
+                    type: 'uses',
+                    trigger: H0_CLICK,
+                    together: true,
+                    blocks: ['control_repeat_until', 'operator_random', H0_PRINT],
+                },
+            ],
+            quiz: challengeQuiz('info1-h5-l1-queue', 0),
+            code: h5QueueCode(4),
+        },
+        // 1-4 値を変えて比べよう（発展）: kuru を 1 から 5 まで変えるくり返しで包み、1 回の実行で 5 つの結果を表示した。
+        // もとのプログラムにも 60 分のくり返しと乱数があるので、それが動いたことだけでは「表示する」を 5 行書いただけでも通る。
+        // 60 分のまねは 1 回で乱数を 60〜120 回使うので、5 回まねた（乱数が 300 回以上動いた）ことを見る
+        {
+            id: 'info1-h5-l1-compare',
+            advanced: true,
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('info1-h5-l1-compare', 'task'),
+            setup: { code: h5QueueCode(3) },
+            // 書きかえるのは、いまのプログラムの (01) の kuru = 3（答えでは (02) の kuru のくり返しになる）
+            steps: withTitles('info1-h5-l1-compare', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(1), ruby: H5_COMPARE_JA },
+                H0_RUN,
+            ]),
+            debug: debugTips('info1-h5-l1-compare', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: H0_CLICK,
+                    together: true,
+                    blocks: [
+                        'control_repeat_until',
+                        { opcode: 'operator_random', count: 300 },
+                        { opcode: H0_PRINT, count: 5 },
+                    ],
+                },
+            ],
+            quiz: challengeQuiz('info1-h5-l1-compare', 1),
+            code: H5_COMPARE_CODE,
+        },
+    ],
+});
+
 export const COURSES = [
     defineCourse({
         id: 'kyou-kara-programmer',
@@ -8294,6 +8467,16 @@ export const COURSES = [
         // 「表示する」はコンソールの拡張機能のブロック。答えのプログラムを入れる前に読み込んでおく
         setup: { extensions: ['smalrubyConsole'] },
         lessons: [info1H4Lesson1],
+    }),
+    defineCourse({
+        id: 'info1-h5-random-simulation',
+        language: LANGUAGES.DNCL,
+        category: COURSE_CATEGORIES.BASICS,
+        // 高校の情報Ⅰのコース H5（高 1・#3617 の分け方の #11。情報I (3) ア(ウ)・イ(ウ)）
+        audience: { grades: [10, 10], subject: SUBJECTS.INFORMATICS },
+        // 「表示する」はコンソールの拡張機能のブロック。答えのプログラムを入れる前に読み込んでおく
+        setup: { extensions: ['smalrubyConsole'] },
+        lessons: [info1H5Lesson1],
     }),
 ];
 
