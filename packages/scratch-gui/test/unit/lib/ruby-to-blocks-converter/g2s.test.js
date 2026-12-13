@@ -190,10 +190,7 @@ describe('RubyToBlocksConverter/G2S', () => {
         await convertAndExpectToEqualBlocks(converter, target, 'akadako.set_input_bias("10", "pullUp")', [
             {
                 opcode: 'g2s_inputBiasSet',
-                inputs: [
-                    makeField('PIN', '10'),
-                    makeField('BIAS', 'pullUp'),
-                ],
+                inputs: [makeField('PIN', '10'), makeField('BIAS', 'pullUp')],
             },
         ]);
     });

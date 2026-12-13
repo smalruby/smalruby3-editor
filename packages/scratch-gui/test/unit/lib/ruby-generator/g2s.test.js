@@ -581,7 +581,11 @@ describe('RubyGenerator/G2S', () => {
         });
 
         test.each([
-            ['g2s_boardStateChanged', { STATE: 'disconnected' }, 'akadako.when_board_state_changed("disconnected") do\n'],
+            [
+                'g2s_boardStateChanged',
+                { STATE: 'disconnected' },
+                'akadako.when_board_state_changed("disconnected") do\n',
+            ],
             ['g2s_digitalLevelSet', { CONNECTOR: '6' }, 'akadako.set_digital_level("6", "true")\n'],
             ['g2s_inputBiasSet', { PIN: '9', BIAS: 'pullUp' }, 'akadako.set_input_bias("9", "pullUp")\n'],
             ['g2s_analogLevelSet', { CONNECTOR: '11' }, 'akadako.set_pwm_duty("11", 0)\n'],

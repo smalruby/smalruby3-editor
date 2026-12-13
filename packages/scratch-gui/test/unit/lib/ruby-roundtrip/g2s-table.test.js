@@ -144,9 +144,7 @@ const rows = [
     },
     { blocks: say('g2s_lengthOfNumbers(ARRAY: $a)'), ruby: 'say(akadako.numbers_length($a))' },
     {
-        blocks: say(
-            `g2s_readBytesAs(ARRAY: "0x00, 0xFF", TYPE = "Uint16", ENDIAN = "big")`,
-        ),
+        blocks: say(`g2s_readBytesAs(ARRAY: "0x00, 0xFF", TYPE = "Uint16", ENDIAN = "big")`),
         ruby: 'say(akadako.read_bytes_as("0x00, 0xFF", "Uint16", "big"))',
     },
     {

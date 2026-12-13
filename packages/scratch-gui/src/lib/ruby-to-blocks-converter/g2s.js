@@ -61,10 +61,7 @@ const G2S_SENDS = [
     {
         name: 'set_digital_level',
         opcode: 'g2s_digitalLevelSet',
-        args: [
-            g2sField('CONNECTOR'),
-            g2sMenu('LEVEL', 'digitalLevelMenu', 'true'),
-        ],
+        args: [g2sField('CONNECTOR'), g2sMenu('LEVEL', 'digitalLevelMenu', 'true')],
     },
     {
         name: 'digital_high?',
@@ -184,11 +181,7 @@ const G2S_SENDS = [
         name: 'read_bytes_as',
         opcode: 'g2s_readBytesAs',
         type: 'value',
-        args: [
-            textArg('ARRAY', '0x00, 0xFF, 0xFF, 0x00'),
-            g2sField('TYPE'),
-            g2sField('ENDIAN'),
-        ],
+        args: [textArg('ARRAY', '0x00, 0xFF, 0xFF, 0x00'), g2sField('TYPE'), g2sField('ENDIAN')],
     },
     // Bitwise
     {
