@@ -9,7 +9,7 @@ import {
     challengeActivityDiagram,
     showsActivityDiagram,
 } from '../../../../src/lib/lessons/activity-diagram/challenge-diagram';
-import { formatFromTable } from '../../../../src/lib/lessons/activity-diagram/labels';
+import { createBlockLabeler, formatFromTable } from '../../../../src/lib/lessons/activity-diagram/labels';
 import {
     DIAGRAM_SHAPES,
     diagramScaleFor,
@@ -183,6 +183,42 @@ describe('buildActivityModel', () => {
         // 名前の引き方が無いときは opcode を書く（図が描けないよりよい）
         const plain = onlyScript(await modelOf('when_flag_clicked do\n  move(10)\nend\n'));
         expect(plain.body).toEqual([{ kind: NODE_KINDS.ACTION, label: 'motion_movesteps' }]);
+    });
+
+    test('usual blocks whose Msg name differs from the opcode read like the palette, too (#3620)', async () => {
+        // eslint-disable-next-line global-require
+        const ScratchBlocks = require('scratch-blocks');
+        ScratchBlocks.ScratchMsgs.setLocale('ja');
+        const msg = ScratchBlocks.Msg;
+        try {
+            const script = onlyScript(
+                await modelOf(
+                    'when_flag_clicked do\n  say("abc".length)\n  say(3.5.round)\n  say("abc".include?("b"))\n' +
+                        '  delete_this_clone\nend\n',
+                    { blockName: (opcode) => msg[opcode.toUpperCase()] || null },
+                ),
+            );
+            expect(script.body.map((n) => n.label)).toEqual([
+                '「abc」 の長さと言う',
+                '3.5 を四捨五入と言う',
+                '「abc」 に 「b」 が含まれると言う',
+                'このクローンを削除する',
+            ]);
+        } finally {
+            ScratchBlocks.ScratchMsgs.setLocale('en');
+        }
+    });
+
+    test('an argument of a custom block is written by its name, and an empty hole is not wrapped twice (#3620)', () => {
+        const { value } = createBlockLabeler({ format: formatEn });
+        const blocks = {
+            arg: { opcode: 'argument_reporter_string_number', fields: { VALUE: { value: 'steps' } } },
+            abs: { opcode: 'operator_mathop', inputs: {}, fields: { OPERATOR: { value: 'abs' } } },
+            letter: { opcode: 'operator_letter_of', inputs: { LETTER: { block: 'arg' } } },
+        };
+        expect(value(blocks, 'arg')).toBe('steps');
+        expect(value(blocks, 'abs')).toBe('abs of ( )');
+        expect(value(blocks, 'letter')).toBe('letter steps of ( )');
     });
 
     test('labels follow the locale', async () => {
