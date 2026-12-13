@@ -71,6 +71,11 @@ const messages = defineMessages({
         description: 'Assignment editor: the course needs a Studuino board (Artec robot)',
         id: 'gui.classroom.lessonCourses.equipment.studuino',
     },
+    akadako: {
+        defaultMessage: 'Needs an AkaDako',
+        description: 'Assignment editor: the course needs an AkaDako board',
+        id: 'gui.classroom.lessonCourses.equipment.akadako',
+    },
     empty: {
         defaultMessage: 'No course matches. Choose "All" to see every course.',
         description: 'Assignment editor: no course matches the chips',

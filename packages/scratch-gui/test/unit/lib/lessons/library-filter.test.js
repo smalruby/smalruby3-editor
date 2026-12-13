@@ -212,8 +212,11 @@ describe('groupStatusesByCategory (#2792)', () => {
                 // 小 4 → 小 5〜6 → 中 2
                 courses: ['chihou-quiz-wo-tsukurou', 'catch-game-wo-tsukurou', 'chat-wo-tsukurou'],
             },
-            // 小 6 → 中 3
-            { category: 'hardware', courses: ['manpokei-wo-tsukurou', 'jidou-sensor-motor'] },
+            // 小 4〜6 → 小 6 → 中 3
+            {
+                category: 'hardware',
+                courses: ['sensor-robot-wo-ugokasou', 'manpokei-wo-tsukurou', 'jidou-sensor-motor'],
+            },
         ]);
     });
 });

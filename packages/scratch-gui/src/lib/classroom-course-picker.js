@@ -31,6 +31,7 @@ const EQUIPMENT_BY_EXTENSION = Object.freeze({
     microbit: 'microbit',
     microbitMore: 'microbit',
     smalrubotS1: 'studuino',
+    g2s: 'akadako',
 });
 
 /**
@@ -111,7 +112,7 @@ const challengeExtensions = (challenge) => [
 /**
  * The equipment the course needs (「micro:bit が要る」 on the row).
  * @param {object} course - course
- * @returns {Array<string>} equipment keys ('microbit' | 'studuino'), without duplicates
+ * @returns {Array<string>} equipment keys ('microbit' | 'studuino' | 'akadako'), without duplicates
  */
 export const courseEquipment = (course) => {
     const found = new Set();
