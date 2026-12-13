@@ -95,6 +95,7 @@ Google の **Teachable Machine** で訓練した機械学習モデル（画像�
 
 ## 関連ドキュメント
 
+- レッスンのコース「AI に見分けさせよう」（小学 5〜6 年。この拡張機能で画像を見分ける）: [`docs/lessons/README.md`](../lessons/README.md)
 - 上流参考: [champierre/tm2scratch](https://github.com/champierre/tm2scratch)
 - [Teachable Machine](https://teachablemachine.withgoogle.com/)
 

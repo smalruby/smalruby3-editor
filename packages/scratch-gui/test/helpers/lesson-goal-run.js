@@ -25,6 +25,8 @@ if (typeof performance.measure !== 'function') performance.measure = () => {};
 const EXPECTED_VM_WARNINGS = [
     /^No storage module present; cannot load /,
     /^Central dispatch replacing existing service provider for /,
+    // TM2Scratch（#3701）は読み込むときにカメラを数えるが、jsdom には navigator.mediaDevices が無い
+    /^Failed to enumerate media devices/,
 ];
 // eslint-disable-next-line no-console
 const consoleLog = console.log;

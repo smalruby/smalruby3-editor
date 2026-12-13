@@ -813,6 +813,8 @@ describe('required and advanced challenges (#2793)', () => {
         'catch-game-wo-tsukurou-ruby',
         // 小学校の B5「AI に相談してつくろう」（#3703）
         'ai-ni-soudan-shite-tsukurou',
+        // 小学校の B3「AI に見分けさせよう」（#3701）
+        'ai-ni-miwakesaseyou',
     ];
 
     test('only the new courses have advanced challenges (the others stay all required)', () => {
