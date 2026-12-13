@@ -169,7 +169,7 @@ export default {
         'アプリのせつめいにしたがってインストール・セットアップをおこなってください。',
     'gui.smalrubotFirmware.macSetupProceed': 'セットアップかんりょう、かきこみにすすむ',
     // クラス管理（先生の画面）は、ja-Hira でも ja の文言を使う（ClassroomTeacherIntl・#3750）。
-    // ここに置くのは生徒の画面の訳（gui.classroom*）だけ。先生の画面の訳は ja.js を直す。
+    // ここに置くのは生徒の画面の訳（gui.classroom*）だけ。先生の画面の訳は ja.js と en.js を直す。
     // 生徒の画面が使うキーとの揃いは test/unit/lib/classroom-ja-hira-catalog.test.js が見張る。
     'gui.classroom.title': 'クラス',
     'gui.menuBar.classroom': 'クラス',

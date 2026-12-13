@@ -74,7 +74,8 @@ tools/autopilot/bin/author-permissions --filter "${AUTOPILOT_REPO:-smalruby/smal
 - **翻訳キーを足したら `en.js` / `ja.js` / `ja-Hira.js` の 3 ファイルすべてに入れる**
   （`packages/scratch-gui/src/locales/`。`en.js` も省略しない・`.claude/rules/scratch-gui/development.md`
   の i18n 節）。コミット前に `git diff -U0 -- packages/scratch-gui/src/locales/` で同じキーが
-  3 ファイルに揃っているか確かめる。
+  3 ファイルに揃っているか確かめる。ただし、クラス管理の先生の画面だけが使う `gui.classroom*` のキーは
+  `en.js` / `ja.js` だけに入れる（`ja-Hira.js` に置かない。同じ i18n 節の例外）。
 - **upstream の方針を変えるなら ADR を同じ PR に入れる**（`.claude/rules/working-practices.md` の
   「upstream からの方針変更は、必ず ADR に残す」）。upstream にあるしくみ・ファイル・依存・設定を替える・外す・
   使わなくするときは、`docs/adr/NNNN-<名前>.ja.md` を書き、頭に `- Upstream:` の行を入れる。
