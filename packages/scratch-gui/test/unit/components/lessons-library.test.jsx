@@ -83,7 +83,8 @@ describe('LessonsLibrary', () => {
         expect(getByTestId('lessons-library-tab-blocks')).toHaveTextContent('Blocks');
         expect(getByTestId('lessons-library-tab-blocks')).toHaveAttribute('aria-pressed', 'true');
         // Ruby・日本語のボタンは、コースができたら出す（Ruby は「きょうからプログラマー（Ruby）」がある・#3045。
-        // 日本語は情報Ⅰのコースがある・#3681。日本語タブの無い表示の言葉で隠すのはコンテナの coursesForLibrary）
+        // 日本語は情報Ⅰの「日本語タブをたんけんしよう」（#3679）と H2（#3681）がある。日本語タブの無い表示の言葉で日本語のコースを
+        // 外すのはコンテナ（coursesForLibrary）なので、全部のコースを渡すこの部品には出る）
         expect(getByTestId('lessons-library-tab-ruby')).toHaveTextContent('Ruby');
         expect(getByTestId('lessons-library-tab-ruby')).toHaveAttribute('aria-pressed', 'false');
         expect(getByTestId('lessons-library-tab-dncl')).toHaveAttribute('aria-pressed', 'false');
