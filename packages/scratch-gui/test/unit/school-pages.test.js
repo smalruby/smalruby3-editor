@@ -24,6 +24,21 @@ const callBuild = (expr) =>
         ),
     );
 
+// 印刷の CSS（@media print{...} の中身）を取り出す
+const printCss = (html) => {
+    const start = html.indexOf('@media print{');
+    if (start < 0) return '';
+    let depth = 0;
+    for (let i = start + '@media print'.length; i < html.length; i++) {
+        if (html[i] === '{') depth++;
+        if (html[i] === '}' && --depth === 0) return html.slice(start + '@media print{'.length, i);
+    }
+    return '';
+};
+// 印刷で隠すセレクター（display:none の規則に並ぶもの）
+const hiddenInPrint = (html) =>
+    [...printCss(html).matchAll(/([^{}]+)\{display:none\}/g)].flatMap((m) => m[1].split(',').map((x) => x.trim()));
+
 describe('school pages (school/src/build.mjs)', () => {
     test('the pages on disk are built from the sources', () => {
         // 原本を直したら node school/src/build.mjs で作り直す
@@ -316,6 +331,34 @@ describe('school pages (school/src/build.mjs)', () => {
                 MICROSOFT_CLIENT_ID: '<script>',
             });
             expect(out).toBe('[][]');
+        });
+    });
+
+    describe('printing (@media print)', () => {
+        const pages = [
+            ['the setup page', readPage('index.html')],
+            ['the mesh page', readPage('mesh', 'index.html')],
+        ];
+
+        test.each(pages)('%s hides the buttons and the button-like links', (_name, html) => {
+            const hidden = hiddenInPrint(html);
+            expect(hidden).toEqual(expect.arrayContaining(['button', 'a.btn', '.mail-btns', '.copied']));
+        });
+
+        test.each(pages)('%s hides the bands that hold only a link to another page', (_name, html) => {
+            expect(hiddenInPrint(html)).toEqual(expect.arrayContaining(['.entry', '.card-foot']));
+        });
+
+        test.each(pages)('%s still prints the picked features, the table and the mail', (_name, html) => {
+            const hidden = hiddenInPrint(html);
+            ['.mail', '.mail pre', '.chips', '.hosts', 'table', '.cards', '.card'].forEach((sel) =>
+                expect(hidden).not.toContain(sel),
+            );
+            expect(printCss(html)).toContain('.mail pre{max-height:none}');
+        });
+
+        test('the setup page keeps the words of the inquiry when the button is not printed', () => {
+            expect(readPage('index.html')).toContain('フォームから問い合わせてください。');
         });
     });
 
