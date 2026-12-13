@@ -815,6 +815,7 @@ test/unit/containers/*
 !test/unit/containers/classroom-modal-class-assignments.test.jsx
 !test/unit/containers/classroom-modal-last-seat.test.jsx
 !test/unit/containers/classroom-modal-analytics.test.jsx
+!test/unit/containers/classroom-modal-classcode-after-switch.test.jsx
 !test/unit/containers/classroom-modal-submit.test.jsx
 !test/unit/containers/classroom-modal-welcome-back.test.jsx
 !test/unit/containers/classroom-teacher-kick-alerts.test.jsx
