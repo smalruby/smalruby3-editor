@@ -170,9 +170,10 @@ const SHOT_ID_RE = /^[A-Za-z0-9._~-]{1,200}$/; const SHOT_POINT_RE = /^R\d{1,3}$
 let shots = {};
 // 大きく出している画面（{id: 観点の id, i: 何枚目}）。null なら閉じている
 let viewer = null;
-// 人間が一度でも答え・メモを変えたか。変えたあとは db のスナップショットで ans を上書きしない
-// （保存の前後に届いた古いスナップショットで、書いたメモが消えた・#3625）
-let touched = false;
+// このページが最後に保存した下書きの updatedAt。これより古いスナップショットでは ans を上書きしない
+// （保存の前後に届いた古いスナップショットで、書いたメモが消えた・#3625）。新しいもの（セッションの AI が
+// チャットの答えを写した下書きなど）は、打っている最中でなければ読み込む（読まないと、次の保存で消してしまう）
+let lastSavedAt = 0;
 // 決定待ちの群。データの tier が正（release-page.js の decisionTier）。古いデータ（schema 1）だけここで同じ規則で決める
 const TIERS = {
   now: { name: '先に答えてほしい', color: 'var(--ap-stop)', why: 'AI が決めきれなかったもの・観点で人間の判断を聞いているもの。観点とここに答えれば送れます。' },
@@ -235,14 +236,15 @@ function problems() {
 }
 function scheduleSave() {
   if (locked()) return;
-  touched = true; dirty = true; clearTimeout(saveTimer);
+  dirty = true; clearTimeout(saveTimer);
   saveTimer = setTimeout(saveDraft, 1200);
   updateSend();
 }
 async function saveDraft() {
   if (!ref || submitted || saving || !dirty) return;
   saving = true; dirty = false;
-  try { await ref.set(payload('draft')); setStatus('下書きを保存しました（' + when(Date.now()) + '）', ''); }
+  const p = payload('draft'); lastSavedAt = p.updatedAt;
+  try { await ref.set(p); setStatus('下書きを保存しました（' + when(Date.now()) + '）', ''); }
   catch (e) { setStatus('下書きを保存できませんでした（' + ((e && e.code) || 'error') + '）', 'stop'); }
   finally { saving = false; if (dirty) scheduleSave(); }
 }
@@ -379,6 +381,9 @@ function closeViewer() { viewer = null; renderViewer(); }
 function moveViewer(d) { const n = viewerList().length; if (!viewer || n < 2) return; viewer.i = (viewer.i + d + n) % n; renderViewer(); }
 function renderViewer() {
   const root = document.getElementById('viewer'); if (!root) return;
+  // 作り直す前に、重ねた画面の中のどのボタンにフォーカスがあったかを覚え、作り直したあとも同じボタンに戻す
+  // （「次へ」を Enter で押したあと、フォーカスが「閉じる」へ飛んで、もう一度の Enter で閉じてしまわないように）
+  const was = document.activeElement; const keep = was && was.dataset && /^release-page-viewer-/.test(was.dataset.testid || '') ? was.dataset.testid : null;
   root.textContent = '';
   const list = viewerList();
   if (!viewer || !list.length) { viewer = null; root.hidden = true; document.body.classList.remove('noscroll'); return; }
@@ -395,14 +400,16 @@ function renderViewer() {
   const f = el('figure'); const img = el('img'); img.src = shotUrl(s.asset); img.alt = s.caption || viewer.id + ' の画面';
   f.append(img); if (s.caption) f.append(el('figcaption', null, s.caption));
   box.append(top, f);
+  let prev = null; let next = null;
   if (list.length > 1) {
     const nav = el('div', 'viewer-nav');
-    const prev = button('‹ 前へ', 'plain', null, () => moveViewer(-1)); prev.dataset.testid = 'release-page-viewer-prev';
-    const next = button('次へ ›', 'plain', null, () => moveViewer(1)); next.dataset.testid = 'release-page-viewer-next';
+    prev = button('‹ 前へ', 'plain', null, () => moveViewer(-1)); prev.dataset.testid = 'release-page-viewer-prev';
+    next = button('次へ ›', 'plain', null, () => moveViewer(1)); next.dataset.testid = 'release-page-viewer-next';
     nav.append(prev, next); box.append(nav);
   }
   root.append(box);
-  close.focus();
+  const again = keep && [prev, next].find((b) => b && b.dataset.testid === keep);
+  (again || close).focus();
 }
 function onViewerKey(e) {
   if (!viewer) return;
@@ -661,8 +668,9 @@ function render() {
 function applyDoc(v) {
   if (!v || Number(v.round) !== (DATA && DATA.round)) return;
   if (v.status === 'submitted') submitted = v;
-  // 下書きは、人間がまだ何も変えていないときだけ読み込む（打った文字・押した判定を、古いスナップショットで上書きしない・#3625）
-  if (!touched) {
+  // 下書きは、打っている最中（保存の前）でなく、このページが最後に保存したものより古くないときだけ読み込む
+  // （打った文字・押した判定を、古いスナップショットで上書きしない・#3625）
+  if (!dirty && !(Number(v.updatedAt) < lastSavedAt)) {
     ans.results = {}; for (const r of v.results || []) if (r && r.id) ans.results[r.id] = { verdict: r.verdict, note: r.note || '', aspects: r.aspects && typeof r.aspects === 'object' ? Object.assign({}, r.aspects) : undefined };
     ans.decisions = {}; for (const x of v.decisions || []) if (x && x.id) ans.decisions[x.id] = { choice: x.choice, alternative: x.alternative || '', note: x.note || '' };
     ans.comment = typeof v.comment === 'string' ? v.comment : '';

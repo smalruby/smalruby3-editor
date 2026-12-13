@@ -46,7 +46,8 @@ class FakeNode {
     getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
     scrollIntoView() {}
     focus() { this.ownerDocument.activeElement = this; }
-    click() { if (this.disabled) return; if (this.onclick) this.onclick({ target: this }); }
+    // ブラウザと同じく、押したものから親へ順に伝える（重ねた地の「外側を押したら閉じる」を確かめるため）
+    click() { if (this.disabled) return; for (let n = this; n; n = n.parentNode) if (n.onclick) n.onclick({ target: this }); }
     *walk() { yield this; for (const c of this.childNodes) yield* c.walk(); }
 }
 function makeDocument() {
@@ -160,11 +161,29 @@ test('テンプレート: メモを書いてから判定のボタンを押して
     assert.deepEqual(saved.results.find((r) => r.id === 'R1'), { id: 'R1', verdict: null, note: '保存のボタンが分かりにくい', aspects: { function: 'ok' } },
         '判定が決まる前の観点も、メモと途中の判定を下書きに残す');
     // 保存の前に届いた古いスナップショット（メモの無いもの）が、保存のあとに届いても上書きしない
-    db.emit('answers/round-3', { schema: 1, round: 3, status: 'draft', results: [], decisions: [], comment: '' });
+    db.emit('answers/round-3', { schema: 1, round: 3, status: 'draft', results: [], decisions: [], comment: '', updatedAt: saved.updatedAt - 1 });
     db.emit('answers/round-3');
     aspectButton(page, 'R1', 'safety', '✅ OK').click();
     assert.equal(page.textarea('R1').value, '保存のボタンが分かりにくい');
     assert.equal(aspectButton(page, 'R1', 'function', '✅ OK').getAttribute('aria-pressed'), 'true', '押した判定も残る');
+});
+
+test('テンプレート: 人間が触ったあとでも、セッションの AI が写した新しい下書きは読み込み、次の保存で消さない', async () => {
+    const db = makeDb(); const page = await openPage(personaData(), db);
+    db.emit('answers/round-3');
+    page.type('R1', 'ページで書いたメモ');
+    await page.flush();
+    const mine = db.store['answers/round-3'];
+    // 人間がチャットで R2 に答え、AI が R1 のメモも残したまま下書きに写す（.claude/skills/release-check の 3 回目）
+    const ai = JSON.parse(JSON.stringify(mine));
+    ai.results.push({ id: 'R2', verdict: 'ok', note: 'チャットで OK', aspects: { function: 'ok', safety: 'ok', usability: 'ok' } });
+    ai.updatedAt = mine.updatedAt + 1000;
+    db.store['answers/round-3'] = ai; db.emit('answers/round-3');
+    aspectButton(page, 'R1', 'function', '✅ OK').click();
+    await page.flush();
+    const after = db.store['answers/round-3'];
+    assert.deepEqual(after.results.map((r) => [r.id, r.verdict, r.note]), [['R1', null, 'ページで書いたメモ'], ['R2', 'ok', 'チャットで OK']],
+        'AI が写した R2 が、ページの次の保存のあとも残る');
 });
 
 test('テンプレート: 保存したあとに開き直しても、メモが残る（判定が決まる前のものも）', async () => {
@@ -215,8 +234,10 @@ test('テンプレート: 画面を押すと、ページの中で大きく出し
     assert.equal(viewer.getAttribute('role'), 'dialog');
     page.doc.dispatchKey('ArrowRight');
     assert.equal(img().src, '/_blob/a1', '最後から先頭へ回る');
-    page.find(viewer, (n) => n.dataset.testid === 'release-page-viewer-next').click();
+    const nextBtn = () => page.find(viewer, (n) => n.dataset.testid === 'release-page-viewer-next');
+    nextBtn().focus(); nextBtn().click();
     assert.equal(img().src, '/_blob/a2');
+    assert.equal(page.doc.activeElement.dataset.testid, 'release-page-viewer-next', '「次へ」のあともフォーカスは「次へ」に残る（続けて Enter で送れる）');
     page.find(viewer, (n) => n.dataset.testid === 'release-page-viewer-prev').click();
     assert.equal(img().src, '/_blob/a1');
     page.doc.dispatchKey('Escape');
