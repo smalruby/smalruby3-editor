@@ -9,10 +9,13 @@ import {CATEGORY_BLOCKS} from '../lib/block-utils';
 // === Smalruby: End of only blocks filter ===
 import PropTypes from 'prop-types';
 // === Smalruby: Start of only blocks filter ===
-import queryString from 'query-string';
+import queryString from '../lib/url-query';
 // === Smalruby: End of only blocks filter ===
 import React from 'react';
 import VMScratchBlocks from '../lib/blocks';
+// === Smalruby: Start of DNCL mathop menu ===
+import {setDnclMathopMenuNarrowed} from '../lib/dncl/dncl-mathop-menu';
+// === Smalruby: End of DNCL mathop menu ===
 import VM from '@smalruby/scratch-vm';
 
 import analytics from '../lib/analytics';
@@ -75,6 +78,7 @@ import {downloadBlocksAsImage} from '../lib/blocks-screenshot';
 // === Smalruby: End of blocks screenshot ===
 // === Smalruby: Start of DNCL block filtering ===
 import {DNCL_ALLOWED_BLOCKS} from '../lib/dncl/dncl-block-filter';
+import {getDnclVariablesCategory} from '../lib/dncl/dncl-variables-category';
 // === Smalruby: End of DNCL block filtering ===
 // === Smalruby: Start of studuino mode palette ===
 import {
@@ -183,6 +187,9 @@ class Blocks extends React.Component {
         // === Smalruby: Start of VMScratchBlocks without useCatBlocks ===
         this.ScratchBlocks = VMScratchBlocks(this.props.vm);
         // === Smalruby: End of VMScratchBlocks without useCatBlocks ===
+        // === Smalruby: Start of DNCL mathop menu ===
+        setDnclMathopMenuNarrowed(this.props.dnclMode);
+        // === Smalruby: End of DNCL mathop menu ===
         // === Smalruby: Start of block display modal ===
         this.props.onSetScratchBlocks(this.ScratchBlocks);
         // === Smalruby: End of block display modal ===
@@ -243,7 +250,7 @@ class Blocks extends React.Component {
             'VARIABLE',
             ws => applyBlockDefaultsToElements(
                 filterDynamicCategoryXmlList(
-                    this.ScratchBlocks.ScratchVariables.getVariablesCategory(ws),
+                    this.getVariablesCategory(ws),
                     this.getDynamicCategoryAllowedIds()
                 ),
                 this.getTutorialBlockDefaults()
@@ -362,6 +369,13 @@ class Blocks extends React.Component {
         if (this.props.anyModalVisible && !prevProps.anyModalVisible) {
             this.ScratchBlocks.hideChaff();
         }
+
+        // === Smalruby: Start of DNCL mathop menu ===
+        // The menu of "数学の関数" has only the choices the Japanese writes (#2640).
+        if (this.props.dnclMode !== prevProps.dnclMode) {
+            setDnclMathopMenuNarrowed(this.props.dnclMode);
+        }
+        // === Smalruby: End of DNCL mathop menu ===
 
         // === Smalruby: Start of toolbox filters ===
         // If selectedBlocks, tutorialAllowedBlocks, or dnclMode changed, update toolbox
@@ -829,6 +843,21 @@ class Blocks extends React.Component {
         return this.getTutorialAllowedBlockIds();
     }
     // === Smalruby: End of DNCL dynamic category filtering ===
+
+    // === Smalruby: Start of DNCL stage variables in the palette ===
+    /**
+     * The contents of the Variables flyout. The Japanese mode does not show the stage variables / lists
+     * (the Japanese cannot write them, #2641). The Studuino mode keeps the upstream flyout.
+     * @param {object} ws - The Blockly workspace.
+     * @returns {Array.<Element>} the flyout contents.
+     */
+    getVariablesCategory (ws) {
+        const getVariablesCategory = this.ScratchBlocks.ScratchVariables.getVariablesCategory;
+        if (!this.props.dnclMode || this.props.studuinoMode) return getVariablesCategory(ws);
+        const target = this.props.vm.editingTarget;
+        return getDnclVariablesCategory(getVariablesCategory, ws, !!(target && target.isStage));
+    }
+    // === Smalruby: End of DNCL stage variables in the palette ===
 
     // === Smalruby: Start of lesson palette block defaults ===
     /**
@@ -1420,6 +1449,9 @@ class Blocks extends React.Component {
                 {/* === Smalruby: End of blocks screenshot === */}
                 {this.state.prompt ? (
                     <Prompt
+                        // === Smalruby: Start of default local scope in Japanese mode ===
+                        defaultLocal={!!this.props.dnclMode && !vm.runtime.getEditingTarget().isStage}
+                        // === Smalruby: End of default local scope in Japanese mode ===
                         defaultValue={this.state.prompt.defaultValue}
                         isStage={vm.runtime.getEditingTarget().isStage}
                         showListMessage={this.state.prompt.varType === this.ScratchBlocks.LIST_VARIABLE_TYPE}

@@ -99,6 +99,8 @@ const sendLine = (session, text) => getTerminal().sendLine(session, text);
  * @param {string} [opts.answersFile] モニターで人間が答えた答えのファイル（あれば起動の指示で先に読ませる）
  * @param {function} [opts.readLoad] マシンの負荷 `{load1, cpus}` を返す（daemon の readResources。
  *   受理を待つ時間を重さに合わせて延ばす・#2504）
+ * @param {function} [opts.shouldStop] 人間が止めたら true を返す（POST /stop・#3500）。true なら restart せずに
+ *   `{ok:false, action:'stopped'}` で終える（止めた worker を attempt 2 で起動し直さない）
  * @returns {Promise<{ok:boolean, action:string, reason:string}>}
  */
 async function runPhase(opts) {
@@ -118,9 +120,21 @@ async function runPhase(opts) {
     // 前回の結果ファイルが残っていると誤検出するので消す
     try { fs.rmSync(opts.resultFile, { force: true }); } catch { /* noop */ }
 
+    const stopRequested = () => {
+        try { return Boolean(opts.shouldStop && opts.shouldStop()); } catch { return false; }
+    };
+    const STOPPED = { ok: false, action: 'stopped', reason: 'stopped by human (POST /stop)' };
+
     let restarts = 0;
     /* eslint-disable no-constant-condition */
     while (true) {
+        // 起動の前（restart を含む）にも確かめる。止めたあとに起動し直さない（#3500）
+        if (stopRequested()) {
+            log(`watchdog: stopped (${STOPPED.reason})`);
+            if (opts.blocked) opts.blocked.close('人間が止めた');
+            term.killSession(opts.session);
+            return STOPPED;
+        }
         const reinforce = restarts > 0;
         log(`launch (attempt ${restarts + 1}, ${term.kind}): ${command}`);
         // 人間の個人のトークンは worker に渡さない（#2908）。端末の server が受け継いだ分も起動の行で外す。
@@ -148,6 +162,8 @@ async function runPhase(opts) {
             await sleep(cfg.pollMs);
             const t = now();
             const resultPresent = fs.existsSync(opts.resultFile);
+            // 人間が止めた（POST /stop がセッションを消した）。プロセスが死んだと見て restart しない（#3500）
+            if (!resultPresent && stopRequested()) { outcome = { action: 'stopped', reason: STOPPED.reason }; break; }
             const snap = term.snapshot(opts.session);
             const dead = !snap.alive;
             const pane = snap.screen || '';
@@ -248,6 +264,7 @@ async function runPhase(opts) {
         if (outcome.action === 'fail') {
             return { ok: false, action: 'fail', reason: outcome.reason };
         }
+        if (outcome.action === 'stopped') return STOPPED;
         // restart
         restarts += 1;
         void sent;

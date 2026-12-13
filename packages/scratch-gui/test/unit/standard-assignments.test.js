@@ -6,6 +6,7 @@ import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { renderUnitPage } from '../../../../assignments/src/unit-page.mjs';
+import { findStandardTime } from '../../src/lib/classroom-standard-assignments.js';
 import { ASSIGNMENTS_URL, COURSES, courseLessons, MATERIAL_KINDS } from '../../src/lib/lessons/courses.js';
 
 const ROOT = path.resolve(__dirname, '../../../../assignments');
@@ -111,6 +112,34 @@ describe('standard assignments (assignments/)', () => {
                     title: meta.title,
                     hours: meta.hours,
                     files: meta.files,
+                    contentVersion: t.contentVersion,
+                });
+            });
+        });
+    });
+
+    // 時間の中身が最後に変わった単元の版（contentVersion）。クラス管理は、これが作った課題の版より新しいときだけ
+    // 「新しい版」の知らせを出す（単元の版が上がっても、中身の変わっていない時間には出さない）。
+    test('contentVersion of a time: a published version whose time has the same content', () => {
+        const timeContent = (unitName, version, timeName) => {
+            const dir = path.join(ROOT, unitName, `v${version}`, timeName);
+            return listFiles(dir).map((f) => {
+                if (f !== 'assignment.json') return [f, fs.readFileSync(path.join(dir, f)).toString('base64')];
+                const { version: omitted, ...meta } = readJson(unitName, `v${version}`, timeName, f); // eslint-disable-line no-unused-vars
+                return [f, meta];
+            });
+        };
+        index.units.forEach((entry) => {
+            entry.times.forEach((t) => {
+                expect({ id: t.id, contentVersion: VERSION_RE.test(t.contentVersion || '') }).toEqual({
+                    id: t.id,
+                    contentVersion: true,
+                });
+                expect(compareVersions(t.contentVersion, entry.version)).toBeLessThanOrEqual(0);
+                expect(versionDirs(entry.name)).toContain(t.contentVersion);
+                expect({ id: t.id, content: timeContent(entry.name, t.contentVersion, t.name) }).toEqual({
+                    id: t.id,
+                    content: timeContent(entry.name, entry.version, t.name),
                 });
             });
         });
@@ -176,9 +205,22 @@ describe('standard assignments (assignments/)', () => {
             );
         });
         // assignments/ の直下は、目録・ページ・原本・学校の種類のページ・単元だけ
+        // （名前を変えた単元の古い名前のフォルダは、版のフォルダを消さないので残る）
+        const oldUnitNames = index.moved.filter((m) => m.kind === 'unit').map((m) => m.from);
         const top = fs
             .readdirSync(ROOT)
-            .filter((e) => !['index.html', 'index.json', 'LICENSE', 'README.md', 'src', ...SCHOOL_TYPES].includes(e));
+            .filter(
+                (e) =>
+                    ![
+                        'index.html',
+                        'index.json',
+                        'LICENSE',
+                        'README.md',
+                        'src',
+                        ...SCHOOL_TYPES,
+                        ...oldUnitNames.filter((n) => fs.existsSync(path.join(ROOT, n))),
+                    ].includes(e),
+            );
         expect(top.sort()).toEqual(units.map((u) => u.name).sort());
     });
 
@@ -545,6 +587,208 @@ describe('standard assignments (assignments/)', () => {
         test('the map of the first step opens with its own label', () => {
             const w = open('kyou-kara-programmer', '#first-step');
             expect(w.document.querySelector('#today a.primary').textContent).toBe('スモウルビーの地図を開く');
+        });
+    });
+
+    // 名前を変えたら、古い名前の置き場にある版のフォルダを、新しい名前の置き場へも写す（#3454）。
+    // クラス管理は課題に残した id を目録の `moved` でたどり、新しい名前の置き場の残した版を読むため。
+    describe('renamed names (moved)', () => {
+        // 置き場（root）の、古い名前の版のフォルダの時間ごとに、新しい名前の置き場の写しを確かめる
+        // 古い版の時間の id は、クラス管理と同じ findStandardTime で `moved` をたどる
+        const expectCarried = (root, idx) => {
+            const ids = idx.units.flatMap((u) => u.times.map((t) => t.id));
+            const oldUnits = fs
+                .readdirSync(root, { withFileTypes: true })
+                .filter((d) => d.isDirectory() && d.name !== 'src' && !SCHOOL_TYPES.includes(d.name))
+                .map((d) => d.name);
+            const checked = [];
+            oldUnits.forEach((unitName) => {
+                fs.readdirSync(path.join(root, unitName), { withFileTypes: true })
+                    .filter((d) => d.isDirectory() && VERSION_DIR_RE.test(d.name))
+                    .forEach((v) => {
+                        const vDir = path.join(root, unitName, v.name);
+                        fs.readdirSync(vDir, { withFileTypes: true })
+                            .filter(
+                                (d) => d.isDirectory() && fs.existsSync(path.join(vDir, d.name, 'assignment.json')),
+                            )
+                            .forEach((d) => {
+                                const meta = JSON.parse(
+                                    fs.readFileSync(path.join(vDir, d.name, 'assignment.json'), 'utf8'),
+                                );
+                                if (ids.includes(meta.id)) return;
+                                const found = findStandardTime(idx, meta.id);
+                                if (!found) return;
+                                const to = found.time.id;
+                                const { unit, name } = { unit: found.unit.name, name: found.time.name };
+                                const copy = path.join(root, unit, v.name, name);
+                                expect({ from: meta.id, to, version: v.name, copied: fs.existsSync(copy) }).toEqual({
+                                    from: meta.id,
+                                    to,
+                                    version: v.name,
+                                    copied: true,
+                                });
+                                const copied = JSON.parse(
+                                    fs.readFileSync(path.join(copy, 'assignment.json'), 'utf8'),
+                                );
+                                const { id, unit: u, name: n, ...rest } = copied;
+                                const { id: oid, unit: ou, name: on, ...orest } = meta; // eslint-disable-line no-unused-vars
+                                // 写しは新しい名前を持ち、ほかの中身（版を含む）は古い版のまま
+                                expect({ id, unit: u, name: n }).toEqual({ id: to, unit, name });
+                                expect(rest).toEqual(orest);
+                                listFiles(path.join(vDir, d.name))
+                                    .filter((f) => f !== 'assignment.json')
+                                    .forEach((f) =>
+                                        expect(
+                                            fs
+                                                .readFileSync(path.join(copy, f))
+                                                .equals(fs.readFileSync(path.join(vDir, d.name, f))),
+                                        ).toBe(true),
+                                    );
+                                checked.push(`${to}@${v.name}`);
+                            });
+                    });
+            });
+            return checked;
+        };
+
+        test('old versions under the old names are copied to the new names', () => {
+            expectCarried(ROOT, index);
+        });
+
+        // 公開スクリプトと同じく、写せるかを確かめて（plan_moved_versions）から写す
+        const runCarry = (root, unit, version) =>
+            execFileSync(
+                'python3',
+                [
+                    '-c',
+                    'import json,sys; sys.path.insert(0, sys.argv[1]); import publish_unit as p; ' +
+                        'u = json.loads(sys.argv[3]); ' +
+                        'p.carry_moved_versions(sys.argv[2], u, p.plan_moved_versions(sys.argv[2], u, sys.argv[4]))',
+                    path.join(ROOT, 'src'),
+                    root,
+                    JSON.stringify(unit),
+                    version,
+                ],
+                { stdio: 'pipe' },
+            );
+        const time = (unit, name, version, title = name) => ({
+            schemaVersion: 2,
+            id: `${unit}-${name}`,
+            unit,
+            name,
+            version,
+            title,
+            files: [{ file: 'student/worksheet.pdf', kind: 'worksheet', audience: 'student' }],
+        });
+        const withTmp = (fn) => {
+            const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'standard-moved-'));
+            const write = (rel, data) => {
+                fs.mkdirSync(path.dirname(path.join(tmp, rel)), { recursive: true });
+                fs.writeFileSync(path.join(tmp, rel), typeof data === 'string' ? data : `${JSON.stringify(data)}\n`);
+            };
+            try {
+                fn(tmp, write);
+            } finally {
+                fs.rmSync(tmp, { recursive: true, force: true });
+            }
+        };
+        // 単元 old-unit の名前を new-unit に変えた目録
+        const renamedUnitIndex = (times) => ({
+            schemaVersion: 2,
+            units: [
+                { name: 'new-unit', version: '1.1.0', times: times.map((n) => ({ id: `new-unit-${n}`, name: n })) },
+            ],
+            upcoming: [],
+            moved: [{ kind: 'unit', from: 'old-unit', to: 'new-unit' }],
+        });
+
+        test('the publish script copies old versions to the renamed unit and time', () => {
+            withTmp((tmp, write) => {
+                // 単元 old-unit（時間 a・b）を new-unit に、時間 new-unit-b を new-unit-c に名前を変えた
+                write('old-unit/v1.0.0/unit.json', {
+                    schemaVersion: 2,
+                    name: 'old-unit',
+                    version: '1.0.0',
+                    times: ['a', 'b'],
+                    files: [{ file: 'teacher/rubric.pdf', kind: 'rubric', audience: 'teacher' }],
+                });
+                write('old-unit/v1.0.0/teacher/rubric.pdf', 'rubric 1.0.0');
+                write('old-unit/v1.0.0/a/assignment.json', time('old-unit', 'a', '1.0.0'));
+                write('old-unit/v1.0.0/a/student/worksheet.pdf', 'a 1.0.0');
+                write('old-unit/v1.0.0/b/assignment.json', time('old-unit', 'b', '1.0.0'));
+                write('old-unit/v1.0.0/b/student/worksheet.pdf', 'b 1.0.0');
+                // 名前を変えたあとの版（v1.1.0）は、新しい名前の置き場にある
+                write('new-unit/v1.1.0/a/assignment.json', time('new-unit', 'a', '1.1.0'));
+                write('new-unit/v1.1.0/a/student/worksheet.pdf', 'a 1.1.0');
+                const idx = {
+                    schemaVersion: 2,
+                    units: [
+                        {
+                            name: 'new-unit',
+                            version: '1.1.0',
+                            times: [
+                                { id: 'new-unit-a', name: 'a' },
+                                { id: 'new-unit-c', name: 'c' },
+                            ],
+                        },
+                    ],
+                    upcoming: [],
+                    moved: [
+                        { kind: 'unit', from: 'old-unit', to: 'new-unit' },
+                        { kind: 'time', from: 'new-unit-b', to: 'new-unit-c' },
+                    ],
+                };
+                write('index.json', idx);
+                const unit = { name: 'new-unit', times: [{ name: 'a' }, { name: 'c' }] };
+                runCarry(tmp, unit, '1.1.0');
+                expect(expectCarried(tmp, idx).sort()).toEqual(['new-unit-a@v1.0.0', 'new-unit-c@v1.0.0']);
+                // 単元の資料と unit.json も写し、unit.json は新しい名前を持つ
+                const unitJson = JSON.parse(fs.readFileSync(path.join(tmp, 'new-unit/v1.0.0/unit.json'), 'utf8'));
+                expect(unitJson).toMatchObject({ name: 'new-unit', version: '1.0.0', times: ['a', 'c'] });
+                expect(fs.readFileSync(path.join(tmp, 'new-unit/v1.0.0/teacher/rubric.pdf'), 'utf8')).toBe(
+                    'rubric 1.0.0',
+                );
+                // 名前を変えたあとの版は変えない。古い名前の置き場も変えない・消さない
+                expect(fs.readFileSync(path.join(tmp, 'new-unit/v1.1.0/a/student/worksheet.pdf'), 'utf8')).toBe(
+                    'a 1.1.0',
+                );
+                expect(fs.readdirSync(path.join(tmp, 'new-unit/v1.1.0'))).toEqual(['a']);
+                expect(
+                    JSON.parse(fs.readFileSync(path.join(tmp, 'old-unit/v1.0.0/a/assignment.json'), 'utf8')).id,
+                ).toBe('old-unit-a');
+                // もう一度流しても、置いた写しを変えない
+                fs.writeFileSync(path.join(tmp, 'new-unit/v1.0.0/a/student/worksheet.pdf'), 'kept');
+                runCarry(tmp, unit, '1.1.0');
+                expect(fs.readFileSync(path.join(tmp, 'new-unit/v1.0.0/a/student/worksheet.pdf'), 'utf8')).toBe(
+                    'kept',
+                );
+            });
+        });
+
+        // 版の番号がぶつかるときは、何も置かずに止まる（黙って飛ばすと、古い課題が別の中身を読む）
+        test('the publish script stops when the new name starts over with the same version', () => {
+            withTmp((tmp, write) => {
+                write('old-unit/v1.0.0/a/assignment.json', time('old-unit', 'a', '1.0.0'));
+                write('old-unit/v1.0.0/a/student/worksheet.pdf', 'a 1.0.0');
+                write('index.json', renamedUnitIndex(['a']));
+                const unit = { name: 'new-unit', times: [{ name: 'a' }] };
+                expect(() => runCarry(tmp, unit, '1.0.0')).toThrow(/version newer than 1\.0\.0/);
+                expect(fs.existsSync(path.join(tmp, 'new-unit'))).toBe(false);
+            });
+        });
+
+        test('the publish script stops when the place of the copy has other contents', () => {
+            withTmp((tmp, write) => {
+                write('old-unit/v1.0.0/a/assignment.json', time('old-unit', 'a', '1.0.0'));
+                write('old-unit/v1.0.0/a/student/worksheet.pdf', 'a 1.0.0');
+                write('new-unit/v1.0.0/a/assignment.json', time('new-unit', 'a', '1.0.0', 'other'));
+                write('index.json', renamedUnitIndex(['a']));
+                const unit = { name: 'new-unit', times: [{ name: 'a' }] };
+                expect(() => runCarry(tmp, unit, '1.1.0')).toThrow(/already has other contents/);
+                expect(
+                    JSON.parse(fs.readFileSync(path.join(tmp, 'new-unit/v1.0.0/a/assignment.json'), 'utf8')).title,
+                ).toBe('other');
+            });
         });
     });
 

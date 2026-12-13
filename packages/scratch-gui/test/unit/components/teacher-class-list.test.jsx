@@ -216,7 +216,21 @@ describe('TeacherClassList', () => {
         // The full label stays readable when the name is cut with「…」.
         expect(document.querySelector('[data-testid="classroom-class-open-g1"]')).toHaveAttribute(
             'title',
-            '技術 2026年度 / 2年1組',
+            '技術 2026 school year / 2年1組',
+        );
+    });
+
+    test('says the next lesson is undecided when only undecided assignments are left (#3470)', () => {
+        renderList({
+            classrooms: [
+                { classroomId: 'c1', groupId: 'g1', assignmentName: 'A', sortDate: '2020-04-01T00:00:00.000Z' },
+                { classroomId: 'c2', groupId: 'g1', assignmentName: 'B', sortDate: new Date().toISOString(), lessonDateUndecided: true },
+                { classroomId: 'c3', groupId: 'g1', assignmentName: 'C', sortDate: new Date().toISOString(), lessonDateUndecided: true },
+            ],
+            groups: [group()],
+        });
+        expect(document.querySelector('[data-testid="classroom-class-next-undecided-g1"]')).toHaveTextContent(
+            'Next lesson undecided (2 assignments without a lesson date)',
         );
     });
 
@@ -476,6 +490,46 @@ describe('TeacherClassList', () => {
             .not.toBeInTheDocument();
         // The form stays open (only the warning was dismissed).
         expect(document.querySelector('[data-testid="classroom-class-settings-g1"]')).toBeInTheDocument();
+    });
+
+    // #3585: the warning was worded from the live field, so raising the count back while it
+    // showed read "Reduce the class to 8 students? Seats 9–8 ...". It now closes on any edit.
+    test('editing the count while the decrease warning shows closes the warning', () => {
+        const onUpdateGroup = jest.fn();
+        const message = () =>
+            document.querySelector('[data-testid="classroom-class-settings-decrease-confirm-message"]');
+        renderList({ groups: [group({ studentCount: 8 })], onUpdateGroup });
+        fireEvent.click(document.querySelector('[data-testid="classroom-class-settings-open-g1"]'));
+        const count = document.querySelector('[data-testid="classroom-class-settings-count"]');
+        fireEvent.change(count, { target: { value: '1' } });
+        fireEvent.click(document.querySelector('[data-testid="classroom-class-settings-save"]'));
+        expect(message()).toBeInTheDocument();
+
+        fireEvent.change(count, { target: { value: '8' } });
+        expect(message()).not.toBeInTheDocument();
+        expect(onUpdateGroup).not.toHaveBeenCalled();
+        // Back to the original count: saving needs no warning.
+        fireEvent.click(document.querySelector('[data-testid="classroom-class-settings-save"]'));
+        expect(message()).not.toBeInTheDocument();
+        expect(onUpdateGroup).toHaveBeenCalledWith('g1', expect.objectContaining({ studentCount: 8 }));
+    });
+
+    test('a different decrease made while the warning shows asks again with the new numbers', () => {
+        const onUpdateGroup = jest.fn();
+        const message = () =>
+            document.querySelector('[data-testid="classroom-class-settings-decrease-confirm-message"]');
+        renderList({ groups: [group({ studentCount: 8 })], onUpdateGroup });
+        fireEvent.click(document.querySelector('[data-testid="classroom-class-settings-open-g1"]'));
+        const count = document.querySelector('[data-testid="classroom-class-settings-count"]');
+        fireEvent.change(count, { target: { value: '1' } });
+        fireEvent.click(document.querySelector('[data-testid="classroom-class-settings-save"]'));
+        fireEvent.change(count, { target: { value: '5' } });
+        expect(message()).not.toBeInTheDocument();
+
+        fireEvent.click(document.querySelector('[data-testid="classroom-class-settings-save"]'));
+        expect(onUpdateGroup).not.toHaveBeenCalled();
+        expect(message()).toHaveTextContent(/\b5\b/);
+        expect(message()).toHaveTextContent(/6.8/);
     });
 });
 

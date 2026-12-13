@@ -60,6 +60,7 @@ import {
   isCommittedSubmission,
   latestCommittedSubmission,
 } from './submission-lib';
+import { ttlWithinClassroom } from './retention-lib';
 import {
   classAssignmentStatus,
   isValidClassSeatId,
@@ -107,7 +108,8 @@ const JOIN_CODE_LENGTH = 6;
 // term-end batch evaluation can still read every submission)
 const CLASSROOM_TTL_DAYS = parseInt(process.env.CLASSROOM_TTL_DAYS || '365', 10);
 const CLASSROOM_TTL_SECONDS = CLASSROOM_TTL_DAYS * 24 * 60 * 60;
-// Session and membership TTL matches classroom TTL
+// Session and membership TTL matches classroom TTL. New rows never outlive
+// the assignment row: the ttl is capped at the classroom's (issue #3280).
 const SESSION_TTL_SECONDS = CLASSROOM_TTL_SECONDS;
 // Token expiry is validated by each provider's library:
 // - Google: google-auth-library checks exp automatically
@@ -119,7 +121,7 @@ const JOIN_RATE_LIMIT_MAX_ATTEMPTS = parseInt(process.env.JOIN_RATE_LIMIT_MAX_AT
 const JOIN_CODE_REGEX = new RegExp(`^[${JOIN_CODE_CHARS}]{${JOIN_CODE_LENGTH}}$`);
 // Session activity TTL — determines "seated" status for teachers (default 1 hour)
 const SESSION_ACTIVE_TTL_SECONDS = parseInt(process.env.SESSION_ACTIVE_TTL_SECONDS || '3600', 10);
-// Submission config (TTL matches classroom TTL)
+// Submission config (TTL matches classroom TTL, capped at the classroom's ttl — issue #3280)
 const SUBMISSION_TTL_SECONDS = CLASSROOM_TTL_SECONDS;
 const MAX_PROJECT_NAME_LENGTH = 100;
 const PRESIGNED_URL_UPLOAD_EXPIRY = parseInt(process.env.PRESIGNED_URL_UPLOAD_EXPIRY || '300', 10); // default 5 minutes
@@ -1700,7 +1702,7 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
         sessionToken,
         joinedAt: now,
         lastActiveAt: now,
-        ttl: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
+        ttl: ttlWithinClassroom(classroom, Math.floor(Date.now() / 1000), SESSION_TTL_SECONDS),
         ...(classSeatId ? { classSeatId } : {}),
       },
       ConditionExpression: 'attribute_not_exists(memberId) OR kicked = :kicked',
@@ -2434,10 +2436,15 @@ export async function verifySessionToken(
  * consistent GSI, so a student who just left (row deleted) or was kicked could
  * otherwise get a bare row recreated — blocking the seat for the full session
  * TTL — or have the short kick-tombstone TTL extended (issue #1197).
+ * The new TTL never runs past the assignment's (issue #3280).
+ * @param session - the seat the token resolved to
+ * @param sessionToken - the student's session token
+ * @param classroom - the assignment row (its ttl caps the seat's)
  */
 async function touchMembershipActivity(
   session: { classroomId: string; memberId: string },
   sessionToken: string,
+  classroom: Record<string, unknown>,
 ): Promise<void> {
   try {
     await docClient.send(new UpdateCommand({
@@ -2448,7 +2455,7 @@ async function touchMembershipActivity(
       ExpressionAttributeNames: { '#ttl': 'ttl' },
       ExpressionAttributeValues: {
         ':now': new Date().toISOString(),
-        ':ttl': Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
+        ':ttl': ttlWithinClassroom(classroom, Math.floor(Date.now() / 1000), SESSION_TTL_SECONDS),
         ':st': sessionToken,
         ':true': true,
       },
@@ -2609,7 +2616,7 @@ async function handleCreateSubmission(
       status: confirm ? SUBMISSION_STATUS_UPLOADING : 'submitted',
       submittedAt: now,
       updatedAt: now,
-      ttl: Math.floor(Date.now() / 1000) + SUBMISSION_TTL_SECONDS,
+      ttl: ttlWithinClassroom(classroomResult.Item, Math.floor(Date.now() / 1000), SUBMISSION_TTL_SECONDS),
     },
   }));
 
@@ -3526,7 +3533,7 @@ async function handleVerifySession(sessionToken: string): Promise<APIGatewayProx
   // is read alongside so the teacher's AI settings (#1275) reach students who
   // joined before the change.
   const [, owningGroup] = await Promise.all([
-    touchMembershipActivity(session, sessionToken),
+    touchMembershipActivity(session, sessionToken, classroomResult.Item),
     getOwningGroup(classroomResult.Item),
   ]);
 
@@ -3785,7 +3792,7 @@ async function handleSwitchClassroom(
         sessionToken: newToken,
         joinedAt: reuse && typeof existing.Item!.joinedAt === 'string' ? existing.Item!.joinedAt : now,
         lastActiveAt: now,
-        ttl: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
+        ttl: ttlWithinClassroom(target, Math.floor(Date.now() / 1000), SESSION_TTL_SECONDS),
         classSeatId,
       },
       // join と同じ条件に「同じ印の行（自分の前の行）」を足す。

@@ -58,9 +58,16 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
 ### 1. 対象 PR を特定
 
 ```bash
-PR=$(bin/bot-gh pr list --repo "${AUTOPILOT_REPO:-smalruby/smalruby3-editor}" \
-  --search "Closes #$AUTOPILOT_ISSUE in:body" --state open --json number -q '.[0].number')
+PR="${AUTOPILOT_PR:-}"   # daemon が渡す対象 PR（#3491）
+# 無ければ worktree の head ブランチ（topic/autopilot-<N>）で引く。本文の `Closes #N` で検索しない
+# （🧱 infra の PR は本文が `Refs #N` で見つからず、`#N` に触れた別の PR を取り違える）。
+# ブランチが空（detached HEAD）なら引かない（`--head ""` だと gh は絞らずに無関係の PR を返す）
+HEAD_BRANCH=$(git branch --show-current)
+[ -n "$PR" ] || [ -z "$HEAD_BRANCH" ] || PR=$(bin/bot-gh pr list --repo "${AUTOPILOT_REPO:-smalruby/smalruby3-editor}" --head "$HEAD_BRANCH" \
+  --state open --json number -q '.[0].number')
 ```
+
+`PR` が空のままなら、ほかの PR を推測せずに `signal:"error"`（`AUTOPILOT_ERROR`）で止まり、`summary` に「対象の PR が見つからない」と書く（#3491）。
 
 ### 2. 変更が touch する領域の `.claude/rules/<area>/` を読む
 
@@ -202,7 +209,7 @@ bin/bot-gh api --method POST "repos/$REPO/issues/$AUTOPILOT_ISSUE/sub_issues" -F
 - infra の変更が要る follow-up は `--label "🧱 infra"` を付け、本文に「`infra/**` だけ・後方互換な変更だけ」
   「PR は `Refs #<番号>`」を書く（infra-first）。
 
-- 修正は worktree 内で行い `bin/bot-git` でコミット・push（commitlint: 小文字 subject / 各行 ≤100 字）。
+- 修正は worktree 内で行い `bin/bot-git` でコミット・push（メッセージは Conventional Commits の形）。
 - 修正 → 関連テスト（直接関係するテストファイルだけ（`CLAUDE.md` の「ローカルで流すテストの範囲」。全体実行は PR の CI で。どうしても全体の結果が要るときだけ例外で、理由を書く））/lint は **`bin/lint-changed`**（変えたファイルだけ。ルートの `npm run lint` の全体は流さない・全体は CI）をローカル再実行 → push。重い処理は `.claude/rules/parallel-work.md` の「重い処理の一覧」を読んでから流す（jest は `npm exec jest -- --runInBand <file>` でファイルを指定、dev server を 2 つ立てない、終わったらブラウザ・webpack の残りを確かめる）。
 - 判断に迷う **Must 級の重大指摘**で、修正方針そのものに人間の意見が要る場合（設計判断が割れる等）は、
   自分で直さずコメント + `AUTOPILOT_HITL` で確認する（後述）。

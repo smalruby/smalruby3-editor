@@ -11,7 +11,7 @@ import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
-import { nextLessonFor } from '../../lib/classroom-class-list-summary.js';
+import { nextLessonFor, undecidedLessonCountFor } from '../../lib/classroom-class-list-summary.js';
 import {
     buildAiSettingsUpdate,
     changedAiSettings,
@@ -221,7 +221,12 @@ export const ClassSettingsForm = ({ group, isLoading, onCancel, onUpdateGroup, s
     const handleNameChange = useCallback((e) => setName(e.target.value), []);
     const handleYearChange = useCallback((e) => setYear(e.target.value), []);
     const handleSectionChange = useCallback((e) => setSection(e.target.value), []);
-    const handleCountChange = useCallback((e) => setStudentCount(e.target.value), []);
+    // The decrease warning is worded from the count it was asked for; editing the count
+    // closes it, and [Save] asks again with the new numbers if it is still a decrease (#3585).
+    const handleCountChange = useCallback((e) => {
+        setStudentCount(e.target.value);
+        setConfirmingDecrease(false);
+    }, []);
     const handleNewCoTeacherChange = useCallback((e) => setNewCoTeacher(e.target.value), []);
     const handleAddCoTeacher = useCallback(() => {
         const email = newCoTeacher.trim().toLowerCase();
@@ -744,7 +749,7 @@ const TeacherClassList = ({
                 breadcrumbs={[
                     classListCrumb,
                     {
-                        label: formatClassLabel(settingsGroup),
+                        label: formatClassLabel(settingsGroup, intl),
                         onClick: handleOpenSettingsGroup,
                         testId: 'classroom-breadcrumb-assignments',
                     },
@@ -780,6 +785,7 @@ const TeacherClassList = ({
             groups={groups}
             isLoading={isLoading}
             nextLesson={nextLessonFor(classrooms, group.groupId, now)}
+            undecidedCount={undecidedLessonCountFor(classrooms, group.groupId)}
             onRequestArchive={handleRequestArchive}
             onRestoreGroup={handleRestoreGroup}
             onSelectGroup={onSelectGroup}

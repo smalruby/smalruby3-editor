@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import classroomAPI from '../lib/classroom-api.js';
+import { DEFAULT_MESH_GROUP_LIMIT } from '../lib/classroom-assignment-utils.js';
 import log from '../lib/log.js';
 import translateError from './classroom-error-utils.js';
 
@@ -126,7 +127,12 @@ const useTeacherGroups = ({
             setIsLoading(true);
             try {
                 await classroomAPI.updateGroup(idToken, groupId, updates);
+                // The server writes a new class size down to the class's assignments, so the
+                // assignment list (each row's seats) is read again too (#3584).
+                const reloadAssignments =
+                    updates && 'studentCount' in updates && loadClassrooms ? loadClassrooms() : null;
                 const loaded = await loadGroups();
+                if (reloadAssignments) await reloadAssignments;
                 // The opened class follows what was saved (its name in the header, the
                 // assignment views, the share step), like handleUpdateGroupTopics (#1958).
                 const fresh = loaded.find((g) => g.groupId === groupId);
@@ -145,7 +151,7 @@ const useTeacherGroups = ({
                 setIsLoading(false);
             }
         },
-        [idToken, loadGroups, clearError, showError, intl, setIsLoading, handleTeacher401],
+        [idToken, loadGroups, loadClassrooms, clearError, showError, intl, setIsLoading, handleTeacher401],
     );
 
     /**
@@ -235,6 +241,100 @@ const useTeacherGroups = ({
             } finally {
                 setIsLoading(false);
             }
+        },
+        [idToken, setClassrooms, clearError, showError, intl, setIsLoading, handleTeacher401, markClassroomCreated],
+    );
+
+    /**
+     * Create assignments from the standard assignments (#3036): one by one in the
+     * series order (buildStandardCreations), each with its page, lesson and the
+     * standard assignment it comes from (`standardSource`), in the series topic
+     * when several are made. Stops at the first error; the ones made stay. Each one is
+     * put in the list as soon as the server creates it, so one whose content failed is
+     * still shown (it exists on the server).
+     * @param {object} group - the class
+     * @param {Array<object>} creations - buildStandardCreations
+     * @returns {Promise<number>} how many assignments were made
+     */
+    const handleCreateFromStandard = useCallback(
+        async (group, creations) => {
+            clearError();
+            setIsLoading(true);
+            let made = 0;
+            try {
+                for (const creation of creations) {
+                    const created = await classroomAPI.createClassroom(
+                        idToken,
+                        group.name,
+                        creation.assignmentName,
+                        null, // inherit studentCount from the class
+                        null,
+                        group.groupId,
+                        {
+                            meshGroupLimit: DEFAULT_MESH_GROUP_LIMIT,
+                            ...(creation.topic ? { topic: creation.topic } : {}),
+                            sortDate: creation.sortDate,
+                            standardSource: creation.standardSource,
+                            // 標準課題から作った課題の授業日は未定（#3470）。授業をする日に課題の画面で決める。
+                            ...(creation.lessonDateUndecided ? { lessonDateUndecided: true } : {}),
+                        },
+                    );
+                    // Show it in the list right away: if filling in its content fails below, the
+                    // assignment exists on the server anyway, and the teacher must see it (not make it twice).
+                    markClassroomCreated(created.classroomId);
+                    setClassrooms((prev) => [
+                        ...prev,
+                        {
+                            ...created,
+                            hasAssignment: false,
+                            hasLesson: false,
+                            standardSource: creation.standardSource,
+                            role: 'owner',
+                            coTeacherEmails: [],
+                        },
+                    ]);
+                    if (created.topic) {
+                        setGroups((prev) =>
+                            prev.map((g) => (g.groupId === group.groupId ? appendReusedTopic(g, created.topic) : g)),
+                        );
+                        setSelectedGroup((prev) =>
+                            prev && prev.groupId === group.groupId ? appendReusedTopic(prev, created.topic) : prev,
+                        );
+                    }
+                    const result = await classroomAPI.setAssignment(idToken, created.classroomId, {
+                        pages: creation.pages,
+                        lesson: creation.lesson,
+                        standardSource: creation.standardSource,
+                        ...(creation.starterUrl ? { newStarter: true } : {}),
+                    });
+                    setClassrooms((prev) =>
+                        prev.map((c) =>
+                            c.classroomId === created.classroomId
+                                ? { ...c, hasAssignment: true, hasLesson: !!creation.lesson }
+                                : c,
+                        ),
+                    );
+                    if (creation.starterUrl && result && result.starterUploadUrl) {
+                        const response = await fetch(creation.starterUrl);
+                        if (!response.ok) throw new Error(`Failed to load ${creation.starterUrl}`);
+                        await classroomAPI.uploadToPresignedUrl(
+                            result.starterUploadUrl,
+                            await response.arrayBuffer(),
+                            'application/octet-stream',
+                        );
+                    }
+                    made++;
+                }
+            } catch (err) {
+                if (err.status === 401) {
+                    handleTeacher401();
+                    return made;
+                }
+                showError(translateError(intl, err));
+            } finally {
+                setIsLoading(false);
+            }
+            return made;
         },
         [idToken, setClassrooms, clearError, showError, intl, setIsLoading, handleTeacher401, markClassroomCreated],
     );
@@ -407,6 +507,7 @@ const useTeacherGroups = ({
         handleCreateClassWithAssignment,
         handleUpdateGroupTopics,
         handleCreateAssignmentInClass,
+        handleCreateFromStandard,
         handleReuseAssignment,
         handleCreateClassFromCourse,
         handleUpdateGroup,

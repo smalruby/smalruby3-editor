@@ -3,16 +3,33 @@
  * 「%クラス名% %年度%年度 / %セクション%」 — the section part only when set.
  * Students see the same without the section. Truncation of long names is
  * the caller's job (CSS ellipsis), not this function's.
+ * The school year goes through the same message as the class card
+ * (「2026年度」/「2026ねんど」/「2026 school year」), so it follows the locale (#3536).
  */
+
+const yearMessage = {
+    defaultMessage: '{year} school year',
+    description: 'School year label of a class',
+    id: 'gui.classroom.classList.yearLabel',
+};
+
+/**
+ * The school year in the current locale.
+ * @param {object} intl - react-intl object
+ * @param {number} year - school year
+ * @returns {string} e.g. 2026年度
+ */
+const formatSchoolYear = (intl, year) => intl.formatMessage(yearMessage, { year });
 
 /**
  * Teacher-facing label for a class.
  * @param {object} group - class summary ({name, year, section})
+ * @param {object} intl - react-intl object
  * @returns {string} e.g. 技術 2026年度 / 2年1組
  */
-const formatClassLabel = (group) => {
+const formatClassLabel = (group, intl) => {
     if (!group) return '';
-    const base = `${group.name} ${group.year}年度`;
+    const base = `${group.name} ${formatSchoolYear(intl, group.year)}`;
     return group.section ? `${base} / ${group.section}` : base;
 };
 
@@ -21,11 +38,12 @@ const formatClassLabel = (group) => {
  * show the stored className unchanged for compatibility.
  * @param {string} className - class name from join/lookup
  * @param {number|null} classYear - school year from join/lookup (v2 only)
+ * @param {object} intl - react-intl object
  * @returns {string} e.g. 技術 2026年度
  */
-const formatStudentClassName = (className, classYear) => {
+const formatStudentClassName = (className, classYear, intl) => {
     if (!className) return '';
-    return typeof classYear === 'number' ? `${className} ${classYear}年度` : className;
+    return typeof classYear === 'number' ? `${className} ${formatSchoolYear(intl, classYear)}` : className;
 };
 
 /**
@@ -47,4 +65,4 @@ const teacherEmailFromToken = (idToken) => {
     }
 };
 
-export { formatClassLabel, formatStudentClassName, teacherEmailFromToken };
+export { formatClassLabel, formatSchoolYear, formatStudentClassName, teacherEmailFromToken };

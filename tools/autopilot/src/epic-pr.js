@@ -14,7 +14,7 @@
 
 const crypto = require('crypto');
 const { AUTOPILOT_BRANCH_PREFIX, TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, isAutopilotBot } = require('./phases');
-const { ciStateFromRollup } = require('./epic-flow');
+const { ciStateFromRollup, latestChecks } = require('./epic-flow');
 
 /** daemon が作った topic → develop の PR の本文の目印（前方一致で探す） */
 const EPIC_PR_MARKER = '<!-- autopilot-epic-pr ';
@@ -84,7 +84,7 @@ function previewUrlForBranch(branch) {
 }
 
 /**
- * PR の題。commitlint の対象外だが、ほかの PR とそろえて小文字始まりにする（`epic:` で始まるので
+ * PR の題。形の検査は無いが、ほかの PR とそろえて小文字始まりにする（`epic:` で始まるので
  * EPIC の題そのものは変えない。`GA` / `Ruby` / `DNCL` などの頭文字を崩さないため）。
  * EPIC の題が既に `EPIC:` / `epic(scope):` で始まるときは、`epic: epic: ...` と重ねず接頭辞の大文字だけそろえる。
  * @param {string} epicTitle
@@ -309,7 +309,8 @@ function previewStatus(pr, opts = {}) {
     if (!pr) return { ready: false, state: 'no-pr' };
     const http = Number.isInteger(opts.httpStatus) ? opts.httpStatus : null;
     if (pr.mergeable === 'CONFLICTING') return { ready: false, state: 'conflict' };
-    const checks = Array.isArray(pr.statusCheckRollup) ? pr.statusCheckRollup.filter(Boolean) : [];
+    // 同じ check の古い run は外す（SKIPPED の判定も新しい run だけで見る・#2712）
+    const checks = latestChecks(pr.statusCheckRollup);
     if (!checks.length) return { ready: false, state: 'no-ci' };
     const preview = checks.filter((c) => PREVIEW_CHECK_RE.test(String(c.name || c.context || '')));
     if (preview.length) {
@@ -558,6 +559,28 @@ function topicConflictSyncTarget({ epic, topic, base, topicPr, syncPr = null } =
     return { epic, topic, base, topicPr: { number: topicPr.number, mergeable: topicPr.mergeable }, syncPr: syncPr || null };
 }
 
+/**
+ * モニターの解消ボタン（POST /resolve-conflict）を EPIC の行で押したとき、いまの取り込みの追跡
+ * （`state.topicSyncs[epic]`）からすることを決める（純粋関数・#3308）。
+ * - start: 追跡が無い。取り込みを始める（取り込む PR がもう開いていれば、呼び出し側がそれを渡して push だけにする）
+ * - resolve-existing: 取り込む PR を競合で人間に渡している。同じ PR のブランチの競合を解いて push だけする（PR を作り直さない）
+ * - already: 取り込みが走っている・取り込む PR の CI を待っている・CI の失敗で人間に渡している。何もせず、何を待っているかを返す
+ * @param {{running?:boolean, syncPr?:(number|null), handedOff?:boolean, hitlCause?:(string|null), topic?:string}|null} live
+ * @returns {{action:('start'|'resolve-existing'|'already'), syncPr?:number, message?:string}}
+ */
+function topicConflictButtonPlan(live) {
+    if (!live) return { action: 'start' };
+    const topic = live.topic ? `\`${live.topic}\`` : 'topic';
+    if (live.running) return { action: 'already', message: `develop を ${topic} に取り込んでいます。終わるまで待ってください` };
+    if (!live.syncPr) return { action: 'start' };
+    const pr = `取り込む PR #${live.syncPr}`;
+    if (live.handedOff && live.hitlCause === 'conflict') return { action: 'resolve-existing', syncPr: live.syncPr };
+    if (live.handedOff) {
+        return { action: 'already', message: `${pr} を人間に渡しています（CI が通りません）。落ちたテストを直してください` };
+    }
+    return { action: 'already', message: `${pr} の CI を待っています。通れば daemon が ${topic} にマージします` };
+}
+
 module.exports = {
     EPIC_PR_MARKER, EPIC_PR_STATUS_MARKER, PREVIEW_BASE_URL, PREVIEW_SLUG_MAX_LENGTH, CHILD_STATE_LABELS, WORKING_STATUSES,
     epicPrMarker, epicPrStatusMarker, previewSlug, previewUrlForBranch, epicPrTitle, issueFromHeadBranch,
@@ -566,5 +589,5 @@ module.exports = {
     topicSyncHandoffMarker, hasTopicSyncHandoffComment, shouldPostTopicSyncHandoff,
     isEpicBoardItem, epicConflictSyncTarget,
     TOPIC_CONFLICT_WATCH_AI_STATUSES, TOPIC_CONFLICT_CHECK_INTERVAL_MS, TOPIC_SYNC_FAILED_COOLDOWN_MS,
-    shouldWatchTopicConflicts, selectTopicConflictWatch, topicPrForEpic, topicConflictSyncTarget,
+    shouldWatchTopicConflicts, selectTopicConflictWatch, topicPrForEpic, topicConflictSyncTarget, topicConflictButtonPlan,
 };

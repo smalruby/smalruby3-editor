@@ -1730,20 +1730,68 @@ function liveWorkerIssuesFromSessions(sessionNames) {
  * 🙋 だけ付けた・#972）とみなし、worker 不在なら自動再開してよい。人間が意図的に付けた HITL は
  * 上記のゲート/resting 系 AI Status を使うので、この関数の対象にはならない。実作業系フェーズの
  * hitl 結果は {@link applyResult} が Status=Blocked にするので対象外（#1310）。
+ *
+ * **人間が止めた Issue は除く（#3500）**: `POST /stop` で止めた Issue は `stopped` に入る。止めた直後は
+ * Project が In Progress + 実作業系 AI Status のままなので、除かないと次の tick で起動し直してしまう。
  * @param {object[]} items 各 { issue, status, aiStatus }
  * @param {Set<number>} liveIssues 生存中 worker の issue 番号集合（in-memory running ∪ tmux）
+ * @param {Set<number>} [stopped] 人間が止めた issue 番号（{@link pruneStopRequests} で絞ったもの）
  * @returns {{issue:number, phase:string}[]} 再ディスパッチ対象（issue + phase）
  */
-function selectStalledInFlightItems(items, liveIssues) {
+function selectStalledInFlightItems(items, liveIssues, stopped) {
     const live = liveIssues || new Set();
+    const stop = stopped || new Set();
     const out = [];
     for (const item of items || []) {
         if (!item || item.status !== 'In Progress') continue;
         const phase = IN_FLIGHT_WORK_PHASE_BY_AI_STATUS[item.aiStatus];
         if (!phase) continue;
         if (live.has(item.issue)) continue;
+        // 人間が POST /stop で止めた Issue は、worker が居なくても起動し直さない（#3500）
+        if (stop.has(item.issue)) continue;
         out.push({ issue: item.issue, phase });
     }
+    return out;
+}
+
+/**
+ * 人間が `POST /stop` で止めた印のうち、まだ要るものだけを残す（純粋関数・#3500）。
+ *
+ * 印が要るのは、item がまだ「worker の居ない実作業中」（In Progress + 実作業系 AI Status）のあいだだけ。
+ * この形のままだと {@link selectStalledInFlightItems} が止まった worker とみなして起動し直す。
+ * 止めた run は dispatch が Blocked + 🙋（人間ゲート）にするので、Status が動いたら印は役目を終える
+ * （そのあとは 🙋 を外す・Status を動かすという人間の操作で再開する）。Project から消えた Issue の印も捨てる。
+ * Blocked にする書き込みが失敗して In Progress のまま残ったときは、印が残って起動しない（人間が Status を
+ * 動かすか、モニターの /inject で再開する）。
+ * @param {Set<number>|null} stopped いまの印
+ * @param {object[]} items Project items（各 { issue, status, aiStatus }）
+ * @returns {Set<number>} 残す印
+ */
+function pruneStopRequests(stopped, items) {
+    const out = new Set();
+    if (!stopped || !stopped.size) return out;
+    const byIssue = new Map((items || []).filter(Boolean).map((it) => [it.issue, it]));
+    for (const issue of stopped) {
+        const item = byIssue.get(issue);
+        if (item && item.status === 'In Progress' && IN_FLIGHT_WORK_PHASE_BY_AI_STATUS[item.aiStatus]) out.add(issue);
+    }
+    return out;
+}
+
+/**
+ * run が終わったあとの止めた印（純粋関数・#3500）。runner が `stopped` で終えたときだけ印を残す
+ * （dispatch が Blocked + 🙋 にし、{@link pruneStopRequests} が Status の移りを見て捨てる）。
+ * それ以外（`/stop` を押したときには worker が結果を書き終えていて結果を反映した・失敗した）は、止めは
+ * 効いていないので印を捨てる。残すと、反映で次の実作業系フェーズ（例 implement → Self-Reviewing）を
+ * 待つ形になった item を {@link selectStalledInFlightItems} が拾わず、🙋 も無いまま止まる。
+ * @param {Set<number>|null} stopped いまの印
+ * @param {number} issue
+ * @param {string} action runPhase の結果の action
+ * @returns {Set<number>} 残す印
+ */
+function stopRequestsAfterRun(stopped, issue, action) {
+    const out = new Set(stopped || []);
+    if (action !== 'stopped') out.delete(issue);
     return out;
 }
 
@@ -4865,10 +4913,99 @@ function planQuestionsRegistration(entry, reg, opts = {}) {
     return { ok: true, status: 200, action: 'set' };
 }
 
+/** 失敗の記録に残す body の形の文の長さの上限（#3551） */
+const REQUEST_SHAPE_MAX_CHARS = 300;
+/** body の形をたどる深さの上限。深いところは `…` にする */
+const REQUEST_SHAPE_MAX_DEPTH = 4;
+/** 1 つのオブジェクトで並べるキーの数・配列で並べる要素の形の数の上限 */
+const REQUEST_SHAPE_MAX_KEYS = 20;
+/** 失敗の記録に残す User-Agent の頭の長さ */
+const REQUEST_UA_MAX_CHARS = 60;
+
+/**
+ * 秘密を伏せてから、上限の長さで `…` を付けて切る（失敗の記録の短い手がかり用。{@link sanitizeForSurface} の
+ * 切り詰めの案内の文は長いので付けない）。
+ * @param {string} text
+ * @param {number} max
+ * @returns {string}
+ */
+function shortSurface(text, max) {
+    const s = sanitizeForSurface(text, 100000);
+    return s.length > max ? s.slice(0, max - 1) + '…' : s;
+}
+
+/**
+ * JSON の値の「形」（キーの名前と値の型）。値そのものは入れない（#3551）。
+ * @param {*} v
+ * @param {number} depth
+ * @returns {string}
+ */
+function valueShape(v, depth) {
+    if (v === null) return 'null';
+    if (Array.isArray(v)) {
+        if (!v.length) return '[]';
+        if (depth >= REQUEST_SHAPE_MAX_DEPTH) return '[…]';
+        const kinds = [];
+        for (const x of v) {
+            const k = valueShape(x, depth + 1);
+            if (!kinds.includes(k)) kinds.push(k);
+            if (kinds.length >= REQUEST_SHAPE_MAX_KEYS) break;
+        }
+        return '[' + kinds.join('|') + ']';
+    }
+    if (typeof v === 'object') {
+        const keys = Object.keys(v);
+        if (!keys.length) return '{}';
+        if (depth >= REQUEST_SHAPE_MAX_DEPTH) return '{…}';
+        const parts = keys.slice(0, REQUEST_SHAPE_MAX_KEYS).map((k) => k.slice(0, 40) + ':' + valueShape(v[k], depth + 1));
+        if (keys.length > REQUEST_SHAPE_MAX_KEYS) parts.push('…');
+        return '{' + parts.join(', ') + '}';
+    }
+    return typeof v;
+}
+
+/**
+ * 要求の本文の「形」を 1 行にする（純粋関数・#3551）。失敗した操作で何が送られたかを、値を残さずに調べられるようにする。
+ * 例 `{issue:number, proceed:boolean, answers:[{id:string, key:string}]}`。配列は要素の形を `|` で並べる（同じ形は 1 つ）。
+ * JSON でなければ `(not json, N bytes)`、空なら `(empty)`。キーの名前に秘密が入りうるので {@link sanitizeForSurface} を通す。
+ * @param {string} raw 要求の本文
+ * @returns {string}
+ */
+function requestBodyShape(raw) {
+    const text = String(raw == null ? '' : raw);
+    if (!text.trim()) return '(empty)';
+    let v;
+    try {
+        v = JSON.parse(text);
+    } catch {
+        return `(not json, ${Buffer.byteLength(text, 'utf8')} bytes)`;
+    }
+    return shortSurface(valueShape(v, 0), REQUEST_SHAPE_MAX_CHARS);
+}
+
+/**
+ * 失敗の記録に添える、要求の手がかり（純粋関数・#3551）。送られた body の形（値なし）・User-Agent の頭・
+ * `?async=1` の有無。どこから送られた要求かを、あとから見分けるために使う。
+ * 本文を写せなかった（上限を超えた・応答が本文を読む前に返った）のに `bodyBytes` があるときは、`(empty)` と
+ * 取りちがえないよう `(not kept, N bytes)` にする。
+ * @param {{body?:string, bodyBytes?:number, userAgent?:string, async?:boolean}} p
+ * @returns {{shape:string, userAgent:string, async:boolean}}
+ */
+function failureRequestInfo({ body = '', bodyBytes = 0, userAgent = '', async = false } = {}) {
+    const ua = String(userAgent || '').replace(/\s+/g, ' ').trim();
+    const text = String(body == null ? '' : body);
+    const bytes = Number(bodyBytes) > 0 ? Math.floor(Number(bodyBytes)) : 0;
+    return {
+        shape: !text && bytes ? `(not kept, ${bytes} bytes)` : requestBodyShape(text),
+        userAgent: ua ? shortSurface(ua, REQUEST_UA_MAX_CHARS) : '',
+        async: async === true,
+    };
+}
+
 /**
  * `POST /answer` の body を検証して形をそろえる（純粋関数）。
  * body: `{issue, answers:[{q, key, note?}], proceed}`。key は選択肢の key。選択肢で答えず
- * メモだけで答えるときは key を省いて note を書く。
+ * メモだけで答えるときは key を省いて note を書く。`q` の代わりに質問の JSON と同じ `id` でも受ける（#3551）。
  * @param {object} body
  * @returns {{ok:boolean, error?:string, issue?:number, answers?:object[], proceed?:boolean}}
  */
@@ -4881,8 +5018,16 @@ function normalizeMonitorAnswerBody(body) {
     if (!Array.isArray(raw)) return { ok: false, error: 'answers must be an array' };
     const answers = [];
     for (const [i, a] of raw.entries()) {
-        if (!a || typeof a !== 'object' || typeof a.q !== 'string' || !a.q) {
-            return { ok: false, error: `answers[${i}].q (string) required` };
+        // 質問の JSON は `id`、答えは `q` と名前がちがう。画面の外から答えるときに取りちがえやすいので、
+        // `q` の代わりの `id` も受ける。両方あって値がちがうときは、どちらのつもりか分からないので断る（#3551）
+        const hasQ = a && typeof a === 'object' && a.q != null && a.q !== '';
+        const hasId = a && typeof a === 'object' && a.id != null && a.id !== '';
+        if (hasQ && hasId && a.q !== a.id) {
+            return { ok: false, error: `answers[${i}]: q (${JSON.stringify(a.q)}) and id (${JSON.stringify(a.id)}) differ — 答えは {q: "<質問の id>", key: "<選択肢の key>"}` };
+        }
+        const q = hasQ ? a.q : (hasId ? a.id : null);
+        if (typeof q !== 'string' || !q) {
+            return { ok: false, error: `answers[${i}].q (string) required — 答えは {q: "<質問の id>", key: "<選択肢の key>"}` };
         }
         const key = a.key == null || a.key === '' ? null : a.key;
         if (key !== null && typeof key !== 'string') return { ok: false, error: `answers[${i}].key must be a string` };
@@ -4890,7 +5035,7 @@ function normalizeMonitorAnswerBody(body) {
         const note = a.note ? a.note.trim() : '';
         if (note.length > MAX_MONITOR_NOTE) return { ok: false, error: `answers[${i}].note is too long (max ${MAX_MONITOR_NOTE})` };
         if (key === null && !note) return { ok: false, error: `answers[${i}]: key or note required` };
-        answers.push({ q: a.q, key, note: note || null });
+        answers.push({ q, key, note: note || null });
     }
     return { ok: true, issue, answers, proceed: body.proceed };
 }
@@ -5346,6 +5491,7 @@ module.exports = {
     normalizeQuestionsRegistration,
     planQuestionsRegistration,
     normalizeMonitorAnswerBody,
+    requestBodyShape, failureRequestInfo, REQUEST_SHAPE_MAX_CHARS, REQUEST_UA_MAX_CHARS,
     planMonitorAnswer,
     renderMonitorAnswerComment,
     planMonitorAnswerComments,
@@ -5366,6 +5512,8 @@ module.exports = {
     IN_FLIGHT_WORK_PHASE_BY_AI_STATUS,
     liveWorkerIssuesFromSessions,
     selectStalledInFlightItems,
+    pruneStopRequests,
+    stopRequestsAfterRun,
     handOffAiStatusFromIntents,
     classifyInFlightRecovery,
     PROMPT_DIR,

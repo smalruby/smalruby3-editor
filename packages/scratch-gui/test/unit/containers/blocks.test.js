@@ -86,3 +86,34 @@ describe('Blocks container getDynamicCategoryAllowedIds (#2801)', () => {
     });
 });
 // === Smalruby: End of studuino mode palette ===
+
+// === Smalruby: Start of DNCL stage variables in the palette ===
+describe('Blocks container getVariablesCategory (#2641)', () => {
+    const variables = [
+        {name: 'stage', type: '', isLocal: false},
+        {name: 'sprite', type: '', isLocal: true}
+    ];
+    const workspace = {
+        getVariablesOfType: type => variables.filter(v => v.type === type),
+        registerButtonCallback: () => {}
+    };
+    const getVariablesCategory = ws => ws.getVariablesOfType('').map(v => v.name);
+    const category = (props, isStage = false) => Blocks.prototype.getVariablesCategory.call({
+        props: {vm: {editingTarget: {isStage}}, ...props},
+        ScratchBlocks: {ScratchVariables: {getVariablesCategory}}
+    }, workspace);
+
+    test('the Japanese mode shows only the sprite variables', () => {
+        expect(category({dnclMode: true, studuinoMode: false})).toEqual(['sprite']);
+    });
+
+    test('the Japanese mode shows nothing on the stage', () => {
+        expect(category({dnclMode: true, studuinoMode: false}, true)).toEqual([]);
+    });
+
+    test('the Studuino mode and the other modes keep the upstream flyout', () => {
+        expect(category({dnclMode: true, studuinoMode: true})).toEqual(['stage', 'sprite']);
+        expect(category({dnclMode: false, studuinoMode: false})).toEqual(['stage', 'sprite']);
+    });
+});
+// === Smalruby: End of DNCL stage variables in the palette ===

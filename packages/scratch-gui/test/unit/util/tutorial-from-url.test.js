@@ -8,7 +8,9 @@ jest.mock('../../../src/lib/libraries/decks/index.jsx', () => ({
     noUrlIdSandwich: {}
 }));
 
-import queryString from 'query-string';
+// === Smalruby: Start of replace query-string with URLSearchParams ===
+import queryString from '../../../src/lib/url-query';
+// === Smalruby: End of replace query-string with URLSearchParams ===
 import {detectTutorialId} from '../../../src/lib/tutorial-from-url.js';
 
 test('returns the tutorial ID if the urlId matches', () => {

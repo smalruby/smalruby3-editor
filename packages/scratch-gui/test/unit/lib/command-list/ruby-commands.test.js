@@ -1,3 +1,4 @@
+import { CATEGORY_MESSAGES } from '../../../../src/components/command-list/messages';
 import {
     defineCommandLanguage,
     filterCommands,
@@ -10,7 +11,8 @@ import {
     rubyLessonCommandLanguage,
     rubyOpensBlock,
 } from '../../../../src/lib/command-list/ruby-commands';
-import { findChallenge } from '../../../../src/lib/lessons/courses';
+import { allowedBlocksToIds } from '../../../../src/lib/lesson-dynamic-categories';
+import { COURSES, courseLessons, findChallenge, LANGUAGES } from '../../../../src/lib/lessons/courses';
 import { rubyToBlocksXml } from '../../../../src/lib/lessons/hint-blocks';
 
 const byId = (id) => RUBY_COMMAND_LANGUAGE.commands.find((c) => c.id === id);
@@ -43,6 +45,8 @@ describe('command-list: the Ruby commands', () => {
             'operators',
             'variables',
             'lists',
+            'music',
+            'pen',
         ]);
         expect(RUBY_COMMAND_CATEGORIES.find((c) => c.id === 'events').color).toBe('#FFBF00');
     });
@@ -88,6 +92,36 @@ describe('command-list: the Ruby commands', () => {
         expect(ids(RUBY_COMMAND_LANGUAGE, 'ひく')).toEqual(['subtract']);
         expect(ids(RUBY_COMMAND_LANGUAGE, 'わりざん')).toEqual(['divide']);
         expect(ids(RUBY_COMMAND_LANGUAGE, 'ばんめ')).toEqual(['list-item']);
+    });
+});
+
+describe('command-list: the Ruby commands of the extensions and the clones', () => {
+    test('puts the pen and the music in categories of their own, after the blocks', () => {
+        expect(byId('pen-down')).toMatchObject({ category: 'pen', text: 'pen.down' });
+        expect(byId('rest')).toMatchObject({ category: 'music', text: 'music.rest(1)' });
+        expect(RUBY_COMMAND_CATEGORIES.find((c) => c.id === 'pen').color).toBe('#0FBD8C');
+    });
+
+    test('every category has its heading', () => {
+        for (const category of RUBY_COMMAND_CATEGORIES) {
+            expect(CATEGORY_MESSAGES[category.id]).toBeDefined();
+        }
+    });
+
+    test('finds them by their reading', () => {
+        expect(ids(RUBY_COMMAND_LANGUAGE, 'くろーん')).toEqual([
+            'when-start-as-a-clone',
+            'create-clone',
+            'delete-this-clone',
+        ]);
+        expect(ids(RUBY_COMMAND_LANGUAGE, 'ぺん')).toEqual(['pen-clear', 'pen-down']);
+        expect(ids(RUBY_COMMAND_LANGUAGE, 'はく')).toEqual(['play-drum', 'rest', 'play-note']);
+    });
+
+    test('lists the clones in the writing challenge of R5', () => {
+        const { allowedBlocks } = findChallenge('ruby5-l2-write').challenge;
+        const listed = ids(rubyLessonCommandLanguage({ inLesson: true, allowedBlocks }));
+        expect(listed).toEqual(expect.arrayContaining(['create-clone', 'delete-this-clone', 'show', 'hide']));
     });
 });
 
@@ -147,7 +181,7 @@ describe('command-list: narrowCommandLanguage', () => {
     });
 
     test('leaves no command when no allowed block has one', () => {
-        expect(narrowCommandLanguage(RUBY_COMMAND_LANGUAGE, ['pen_clear']).commands).toEqual([]);
+        expect(narrowCommandLanguage(RUBY_COMMAND_LANGUAGE, ['pen_stamp']).commands).toEqual([]);
     });
 
     test('drops a command that has no blocks', () => {
@@ -215,6 +249,25 @@ describe('command-list: rubyLessonCommandLanguage', () => {
     });
 
     test('has no list when no command is of the blocks of the challenge', () => {
-        expect(rubyLessonCommandLanguage({ inLesson: true, allowedBlocks: { pen: ['pen_clear'] } })).toBe(null);
+        expect(rubyLessonCommandLanguage({ inLesson: true, allowedBlocks: { pen: ['pen_stamp'] } })).toBe(null);
+    });
+
+    test('has a command for every block of the challenges of the Ruby courses', () => {
+        const opcodes = new Set(RUBY_COMMAND_LANGUAGE.commands.flatMap((c) => c.opcodes));
+        const missing = [];
+        let checked = 0;
+        for (const course of COURSES.filter((c) => c.language === LANGUAGES.RUBY)) {
+            for (const lesson of courseLessons(course)) {
+                for (const challenge of lesson.challenges) {
+                    for (const opcode of allowedBlocksToIds(challenge.allowedBlocks) || []) {
+                        checked += 1;
+                        if (!opcodes.has(opcode)) missing.push(`${challenge.id}: ${opcode}`);
+                    }
+                }
+            }
+        }
+        // Not passing for nothing, when no course or no block is found
+        expect(checked).toBeGreaterThan(0);
+        expect(missing).toEqual([]);
     });
 });
