@@ -29,6 +29,19 @@ const COMPUTER_FILE_ALERT_LIST = [
     'computerFileWriteBlocked',
     'computerFileSaveFailed'
 ];
+
+// Warning with a close button and no timeout; a new notice replaces the earlier one
+const computerFileAlert = (alertId, message, testId) => ({
+    alertId,
+    clearList: COMPUTER_FILE_ALERT_LIST,
+    closeButton: true,
+    content: (
+        <span data-testid={`computer-file-alert-${testId}`}>
+            <FormattedMessage {...message} />
+        </span>
+    ),
+    level: AlertLevels.WARN
+});
 // === Smalruby: End of computer file alerts ===
 
 const alerts = [
@@ -400,61 +413,11 @@ const alerts = [
     // === Smalruby: Start of computer file alerts ===
     // パソコンのファイルの保存の知らせ（#3665。lib/computer-file-prompts.js）。止めた・失敗したものなので注意。
     // 読む前に消えないよう、時間では消さずに閉じるボタンで閉じる。新しい知らせは前のものと置きかえる
-    {
-        alertId: 'computerFileAutoSaveConflict',
-        clearList: COMPUTER_FILE_ALERT_LIST,
-        closeButton: true,
-        content: (
-            <span data-testid="computer-file-alert-auto-save-conflict">
-                <FormattedMessage {...computerFileMessages.autoSaveConflict} />
-            </span>
-        ),
-        level: AlertLevels.WARN
-    },
-    {
-        alertId: 'computerFileAutoSaveMissing',
-        clearList: COMPUTER_FILE_ALERT_LIST,
-        closeButton: true,
-        content: (
-            <span data-testid="computer-file-alert-auto-save-missing">
-                <FormattedMessage {...computerFileMessages.autoSaveMissing} />
-            </span>
-        ),
-        level: AlertLevels.WARN
-    },
-    {
-        alertId: 'computerFileAutoSaveFailed',
-        clearList: COMPUTER_FILE_ALERT_LIST,
-        closeButton: true,
-        content: (
-            <span data-testid="computer-file-alert-auto-save-failed">
-                <FormattedMessage {...computerFileMessages.autoSaveFailed} />
-            </span>
-        ),
-        level: AlertLevels.WARN
-    },
-    {
-        alertId: 'computerFileWriteBlocked',
-        clearList: COMPUTER_FILE_ALERT_LIST,
-        closeButton: true,
-        content: (
-            <span data-testid="computer-file-alert-write-blocked">
-                <FormattedMessage {...computerFileMessages.writeBlocked} />
-            </span>
-        ),
-        level: AlertLevels.WARN
-    },
-    {
-        alertId: 'computerFileSaveFailed',
-        clearList: COMPUTER_FILE_ALERT_LIST,
-        closeButton: true,
-        content: (
-            <span data-testid="computer-file-alert-save-failed">
-                <FormattedMessage {...computerFileMessages.saveFailed} />
-            </span>
-        ),
-        level: AlertLevels.WARN
-    },
+    computerFileAlert('computerFileAutoSaveConflict', computerFileMessages.autoSaveConflict, 'auto-save-conflict'),
+    computerFileAlert('computerFileAutoSaveMissing', computerFileMessages.autoSaveMissing, 'auto-save-missing'),
+    computerFileAlert('computerFileAutoSaveFailed', computerFileMessages.autoSaveFailed, 'auto-save-failed'),
+    computerFileAlert('computerFileWriteBlocked', computerFileMessages.writeBlocked, 'write-blocked'),
+    computerFileAlert('computerFileSaveFailed', computerFileMessages.saveFailed, 'save-failed'),
     // === Smalruby: End of computer file alerts ===
     // === Smalruby: Start of studuino mode japanese alert ===
     {
