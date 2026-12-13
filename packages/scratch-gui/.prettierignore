@@ -121,6 +121,12 @@ src/components/*
 !src/components/koshien-test-modal/**
 !src/components/koshien-settings-modal/
 !src/components/koshien-settings-modal/**
+!src/components/koshien-practice-game/
+!src/components/koshien-practice-game/**
+!src/components/koshien-practice-game-button/
+!src/components/koshien-practice-game-button/**
+!src/components/koshien-right-column/
+!src/components/koshien-right-column/**
 !src/components/koshien-mock-panel/
 !src/components/lesson-completed-toast/
 !src/components/lesson-completed-toast/**
@@ -596,6 +602,7 @@ test/integration/*
 !test/integration/smalrubot-firmware.test.js
 !test/integration/smalrubot-s1-connection-flow.test.js
 !test/integration/studuino-mode.test.js
+!test/integration/koshien-right-column.test.js
 !test/integration/studuino-lesson-guard.test.js
 !test/integration/smalrubot-s1-legacy-card.test.js
 !test/integration/lesson-goal.test.js
@@ -656,6 +663,7 @@ test/unit/components/*
 !test/unit/components/inner-stepper.test.jsx
 !test/unit/components/carousel.test.jsx
 !test/unit/components/studuino-right-column.test.jsx
+!test/unit/components/koshien-right-column.test.jsx
 !test/unit/components/studuino-right-column-layout.test.js
 !test/unit/components/teacher-member-detail.test.jsx
 !test/unit/components/class-ai-settings.test.jsx
@@ -743,6 +751,7 @@ test/unit/components/*
 !test/unit/components/classroom-teacher-menu.test.jsx
 !test/unit/components/menu-bar-classroom.test.jsx
 !test/unit/components/menu-bar-help-menu.test.jsx
+!test/unit/components/menu-bar-koshien.test.jsx
 !test/unit/components/menu-bar-update-notification.test.jsx
 !test/unit/components/menu-bar-lessons.test.jsx
 !test/unit/components/student-seat-selector.test.jsx

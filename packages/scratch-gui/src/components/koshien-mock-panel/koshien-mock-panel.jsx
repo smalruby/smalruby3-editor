@@ -357,20 +357,30 @@ const loadSprites = () => {
 let spriteCache = null;
 
 /**
+ * The sprites, loaded once and shared by the panel and the practice game in the right column.
+ * @returns {object} - name -> HTMLImageElement.
+ */
+const getSprites = () => {
+    if (!spriteCache) spriteCache = loadSprites();
+    return spriteCache;
+};
+
+/**
  * Fill one board cell (terrain color + item sprite when present).
  * @param {CanvasRenderingContext2D} ctx - the 2d context.
  * @param {object} sprites - preloaded sprite images.
  * @param {number} x - the cell x.
  * @param {number} y - the cell y.
  * @param {(number|string)} cell - terrain code or item mark.
+ * @param {number} tile - the size of a cell in pixels.
  */
-const drawCell = (ctx, sprites, x, y, cell) => {
+const drawCell = (ctx, sprites, x, y, cell, tile = TILE) => {
     const ch = String(cell);
     const isItem = !!ITEM_SPRITES[ch];
     ctx.fillStyle = isItem ? TERRAIN_COLORS[0] : TERRAIN_COLORS[ch] || TERRAIN_COLORS[0];
-    ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+    ctx.fillRect(x * tile, y * tile, tile, tile);
     if (isItem && sprites[ch] && sprites[ch].complete) {
-        ctx.drawImage(sprites[ch], x * TILE + 2, y * TILE + 2, TILE - 4, TILE - 4);
+        ctx.drawImage(sprites[ch], x * tile + 2, y * tile + 2, tile - 4, tile - 4);
     }
 };
 
@@ -379,8 +389,9 @@ const drawCell = (ctx, sprites, x, y, cell) => {
  * @param {CanvasRenderingContext2D} ctx - the 2d context.
  * @param {object} sprites - preloaded sprite images.
  * @param {object} fiend - {x, y, state} (skipped when slain).
+ * @param {number} tile - the size of a cell in pixels.
  */
-const drawFiend = (ctx, sprites, fiend) => {
+const drawFiend = (ctx, sprites, fiend, tile = TILE) => {
     if (!fiend || fiend.state === 'done') return;
     const sprite =
         fiend.state === 'angry'
@@ -389,7 +400,7 @@ const drawFiend = (ctx, sprites, fiend) => {
               ? sprites.enemyKill
               : sprites.enemyNormal;
     if (sprite && sprite.complete) {
-        ctx.drawImage(sprite, fiend.x * TILE, fiend.y * TILE, TILE, TILE);
+        ctx.drawImage(sprite, fiend.x * tile, fiend.y * tile, tile, tile);
     }
 };
 
@@ -405,8 +416,9 @@ const drawFiend = (ctx, sprites, fiend) => {
  * @param {object} snapshot - the mock state snapshot from the VM.
  * @param {object} sprites - preloaded sprite images.
  * @param {string} view - 'all' or 'mine'.
+ * @param {number} tile - the size of a cell in pixels.
  */
-const drawGame = (canvas, snapshot, sprites, view) => {
+const drawGame = (canvas, snapshot, sprites, view, tile = TILE) => {
     const game = snapshot.game;
     if (!canvas || !game) return;
     const ctx = canvas.getContext && canvas.getContext('2d');
@@ -424,12 +436,12 @@ const drawGame = (canvas, snapshot, sprites, view) => {
                 const known = Array.isArray(myMap) && myMap[y] ? myMap[y][x] : -1;
                 if (known === -1) {
                     ctx.fillStyle = UNEXPLORED_COLOR;
-                    ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+                    ctx.fillRect(x * tile, y * tile, tile, tile);
                 } else {
-                    drawCell(ctx, sprites, x, y, known);
+                    drawCell(ctx, sprites, x, y, known, tile);
                 }
             } else {
-                drawCell(ctx, sprites, x, y, rows[y][x]);
+                drawCell(ctx, sprites, x, y, rows[y][x], tile);
             }
         }
     }
@@ -439,12 +451,12 @@ const drawGame = (canvas, snapshot, sprites, view) => {
     ctx.lineWidth = 1;
     for (let i = 0; i <= size; i++) {
         ctx.beginPath();
-        ctx.moveTo(i * TILE + 0.5, 0);
-        ctx.lineTo(i * TILE + 0.5, size * TILE);
+        ctx.moveTo(i * tile + 0.5, 0);
+        ctx.lineTo(i * tile + 0.5, size * tile);
         ctx.stroke();
         ctx.beginPath();
-        ctx.moveTo(0, i * TILE + 0.5);
-        ctx.lineTo(size * TILE, i * TILE + 0.5);
+        ctx.moveTo(0, i * tile + 0.5);
+        ctx.lineTo(size * tile, i * tile + 0.5);
         ctx.stroke();
     }
 
@@ -454,29 +466,29 @@ const drawGame = (canvas, snapshot, sprites, view) => {
         const goal = game.goal;
         ctx.strokeStyle = TERRAIN_COLORS[3];
         ctx.lineWidth = 2;
-        ctx.strokeRect(goal[0] * TILE + 1, goal[1] * TILE + 1, TILE - 2, TILE - 2);
-        drawFiend(ctx, sprites, snapshot.myFiend);
+        ctx.strokeRect(goal[0] * tile + 1, goal[1] * tile + 1, tile - 2, tile - 2);
+        drawFiend(ctx, sprites, snapshot.myFiend, tile);
         const me = game.pawns.find((pawn) => pawn.isUser);
         const rival = game.pawns.find((pawn) => !pawn.isUser);
         if (snapshot.myRival && rival) {
             const sprite = rival.side === 1 ? sprites.player1 : sprites.player2;
             if (sprite && sprite.complete) {
                 ctx.globalAlpha = 0.8;
-                ctx.drawImage(sprite, snapshot.myRival[0] * TILE, snapshot.myRival[1] * TILE - 2, TILE, TILE);
+                ctx.drawImage(sprite, snapshot.myRival[0] * tile, snapshot.myRival[1] * tile - 2, tile, tile);
                 ctx.globalAlpha = 1;
             }
         }
         if (me) {
             const sprite = me.side === 1 ? sprites.player1 : sprites.player2;
             if (sprite && sprite.complete) {
-                ctx.drawImage(sprite, me.x * TILE, me.y * TILE - 2, TILE, TILE);
+                ctx.drawImage(sprite, me.x * tile, me.y * tile - 2, tile, tile);
             }
         }
         return;
     }
 
     // Fiend (hidden once slain).
-    drawFiend(ctx, sprites, game.fiend);
+    drawFiend(ctx, sprites, game.fiend, tile);
 
     // Pawns (both on one cell -> nudge apart; finished pawns fade).
     const together =
@@ -484,9 +496,9 @@ const drawGame = (canvas, snapshot, sprites, view) => {
     game.pawns.forEach((pawn, i) => {
         const sprite = pawn.side === 1 ? sprites.player1 : sprites.player2;
         if (!sprite || !sprite.complete) return;
-        const nudge = together ? (i === 0 ? -TILE / 4 : TILE / 4) : 0;
+        const nudge = together ? (i === 0 ? -tile / 4 : tile / 4) : 0;
         ctx.globalAlpha = pawn.status === 'playing' ? 1 : 0.55;
-        ctx.drawImage(sprite, pawn.x * TILE + nudge, pawn.y * TILE - 2, TILE, TILE);
+        ctx.drawImage(sprite, pawn.x * tile + nudge, pawn.y * tile - 2, tile, tile);
         ctx.globalAlpha = 1;
     });
 
@@ -496,7 +508,7 @@ const drawGame = (canvas, snapshot, sprites, view) => {
         for (let y = 0; y < size; y++) {
             for (let x = 0; x < myMap[y].length; x++) {
                 if (myMap[y][x] === -1) {
-                    ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+                    ctx.fillRect(x * tile, y * tile, tile, tile);
                 }
             }
         }
@@ -895,4 +907,5 @@ KoshienMockPanel.propTypes = {
     }),
 };
 
+export { drawGame, getSprites, ITEM_TIPS, messages, TERRAIN_MESSAGES, TILE };
 export default KoshienMockPanel;

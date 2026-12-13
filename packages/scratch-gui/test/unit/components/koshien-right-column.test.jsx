@@ -1,0 +1,217 @@
+/* eslint-env jest */
+// The right column with the Smalruby Koshien extension (components/koshien-right-column/, #3640), the
+// practice game in it (components/koshien-practice-game/) and the button next to `>_`
+// (components/koshien-practice-game-button/). The VM is a fake EventEmitter.
+import '@testing-library/jest-dom';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import EventEmitter from 'events';
+import React from 'react';
+import { IntlProvider } from 'react-intl';
+import { KoshienPracticeGameButton } from '../../../src/components/koshien-practice-game-button/koshien-practice-game-button.jsx';
+import KoshienPracticeGame, {
+    boardTileSize,
+    gameStateOf,
+} from '../../../src/components/koshien-practice-game/koshien-practice-game.jsx';
+import { KoshienRightColumn } from '../../../src/components/koshien-right-column/koshien-right-column.jsx';
+import ja from '../../../src/locales/ja';
+
+const MOCK_STATE_EVENT = 'KOSHIEN_MOCK_STATE';
+
+const pawn = (overrides) => ({
+    side: 1,
+    isUser: true,
+    name: 'p1',
+    x: 1,
+    y: 1,
+    score: 30,
+    status: 'playing',
+    dynamiteLeft: 2,
+    bombLeft: 1,
+    actionsUsed: 1,
+    actionsLimit: 2,
+    canMove: true,
+    inWater: false,
+    ...overrides,
+});
+
+const fakeSnapshot = (gameOverrides = {}) => ({
+    connected: true,
+    strategy: 'goal',
+    myMap: Array.from({ length: 3 }, () => [-1, -1, -1]),
+    game: {
+        turn: 3,
+        over: false,
+        goal: [1, 1],
+        rows: ['222', '203', '211'],
+        pawns: [pawn({}), pawn({ side: 2, isUser: false, name: 'rival', score: 10 })],
+        fiend: { x: 1, y: 1, state: 'normal' },
+        ...gameOverrides,
+    },
+    journal: [
+        { turn: 1, kind: 'action', text: 'マップ取得 (1:1)' },
+        { turn: 1, kind: 'error', text: '移動: このターンではもう行動できません' },
+    ],
+});
+
+const renderWithIntl = (node, messages = {}, locale = 'en') =>
+    render(
+        <IntlProvider locale={locale} messages={messages}>
+            {node}
+        </IntlProvider>,
+    );
+
+describe('KoshienRightColumn', () => {
+    test('the game fills the column, the sprites wait behind the strip', () => {
+        renderWithIntl(
+            <KoshienRightColumn gameInColumn stageSize="middle" targetName="Cat">
+                <div data-testid="sprites">sprites</div>
+            </KoshienRightColumn>,
+        );
+        expect(screen.getByTestId('koshien-right-column-game')).toBeInTheDocument();
+        expect(screen.getByTestId('koshien-practice-game')).toBeInTheDocument();
+        expect(screen.getByTestId('koshien-right-column-targets')).not.toBeVisible();
+        expect(screen.getByTestId('koshien-right-column-strip')).toHaveTextContent('Cat and the stage are hidden.');
+        // at least as wide as the stage (360 + its borders)
+        expect(screen.getByTestId('koshien-right-column-game').style.minWidth).toBe('calc(360px + 0.125rem)');
+    });
+
+    test('the strip link shows the stage and the sprites', () => {
+        const onShowStage = jest.fn();
+        renderWithIntl(
+            <KoshienRightColumn gameInColumn stageSize="small" onShowStage={onShowStage}>
+                <div>sprites</div>
+            </KoshienRightColumn>,
+        );
+        fireEvent.click(screen.getByTestId('koshien-right-column-show-targets'));
+        expect(onShowStage).toHaveBeenCalledTimes(1);
+    });
+
+    test('says the stage is hidden while the stage is edited (Japanese)', () => {
+        renderWithIntl(
+            <KoshienRightColumn gameInColumn isStage stageSize="middle">
+                <div>sprites</div>
+            </KoshienRightColumn>,
+            ja,
+            'ja',
+        );
+        expect(screen.getByTestId('koshien-right-column-strip')).toHaveTextContent('ステージは隠れています。');
+        expect(screen.getByTestId('koshien-right-column-show-targets')).toHaveTextContent('スプライトと背景を見る');
+    });
+
+    test('without the game, the sprites are shown as they are and there is no strip', () => {
+        renderWithIntl(
+            <KoshienRightColumn stageSize="middle">
+                <div data-testid="sprites">sprites</div>
+            </KoshienRightColumn>,
+        );
+        expect(screen.queryByTestId('koshien-right-column-game')).toBeNull();
+        expect(screen.queryByTestId('koshien-right-column-strip')).toBeNull();
+        expect(screen.getByTestId('sprites')).toBeVisible();
+    });
+
+    test('follows the state the extension sends', () => {
+        const runtime = new EventEmitter();
+        renderWithIntl(
+            <KoshienRightColumn gameInColumn stageSize="middle" vm={{ runtime }}>
+                <div>sprites</div>
+            </KoshienRightColumn>,
+        );
+        expect(screen.getByTestId('koshien-practice-game-not-started')).toBeInTheDocument();
+        act(() => {
+            runtime.emit(MOCK_STATE_EVENT, fakeSnapshot());
+        });
+        expect(screen.getByTestId('koshien-practice-game-canvas')).toBeInTheDocument();
+        expect(screen.getByTestId('koshien-practice-game-state')).toHaveTextContent('Playing');
+    });
+});
+
+describe('KoshienPracticeGame', () => {
+    test('before the game: how to start, in place of the board', () => {
+        renderWithIntl(<KoshienPracticeGame snapshot={null} />, ja, 'ja');
+        expect(screen.getByTestId('koshien-practice-game-not-started')).toHaveTextContent('緑の旗を押すと');
+        expect(screen.getByTestId('koshien-practice-game-state')).toHaveTextContent('まだ始めていません');
+    });
+
+    test('from the top: the board, the scores and the journal', () => {
+        renderWithIntl(<KoshienPracticeGame snapshot={fakeSnapshot()} />);
+        const panel = screen.getByTestId('koshien-practice-game');
+        const order = [
+            'koshien-practice-game-canvas',
+            'koshien-practice-game-turn',
+            'koshien-practice-game-me',
+            'koshien-practice-game-rival',
+            'koshien-practice-game-journal',
+        ].map((id) => screen.getByTestId(id));
+        order.reduce((prev, el) => {
+            // eslint-disable-next-line no-bitwise
+            expect(prev.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            return el;
+        });
+        expect(panel).toHaveTextContent('Turn 3 / 50');
+        expect(screen.getByTestId('koshien-practice-game-journal').children).toHaveLength(2);
+    });
+
+    test('the board is square and fits the width', () => {
+        renderWithIntl(<KoshienPracticeGame snapshot={fakeSnapshot()} />);
+        const canvas = screen.getByTestId('koshien-practice-game-canvas');
+        expect(canvas.width).toBe(canvas.height);
+        expect(canvas.width).toBeLessThanOrEqual(360);
+    });
+
+    test('the all / mine switch', () => {
+        renderWithIntl(<KoshienPracticeGame snapshot={fakeSnapshot()} />);
+        const mine = screen.getByTestId('koshien-practice-game-view-mine');
+        fireEvent.click(mine);
+        expect(mine).toHaveAttribute('aria-pressed', 'true');
+        expect(screen.getByTestId('koshien-practice-game-view-all')).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    test('the state in the heading', () => {
+        expect(gameStateOf(null)).toBe('notStarted');
+        expect(gameStateOf(fakeSnapshot().game)).toBe('playing');
+        expect(gameStateOf(fakeSnapshot({ over: true, pawns: [pawn({ status: 'completed' })] }).game)).toBe('goal');
+        expect(gameStateOf(fakeSnapshot({ over: true, pawns: [pawn({ status: 'timeup' })] }).game)).toBe('stopped');
+    });
+
+    // 1300×600 with the middle stage: the body is 362 wide and about 460 high, so a board as wide as the
+    // column (340) pushed the journal under the bottom of the column
+    test('the board is not so high that the journal goes out of the column', () => {
+        const tile = boardTileSize({ width: 362, height: 460, rest: 135 }, 17);
+        expect(tile).toBe(13);
+        expect(17 * tile + 16 + 24 + 135 + 48).toBeLessThanOrEqual(460);
+    });
+
+    test('the board is as wide as the body when the column is high enough', () => {
+        expect(boardTileSize({ width: 362, height: 1000, rest: 135 }, 17)).toBe(20);
+        // before the height is measured (and in jsdom): the width only
+        expect(boardTileSize({ width: 362, height: 0, rest: 0 }, 17)).toBe(20);
+        expect(boardTileSize({ width: 362, height: 100, rest: 135 }, 17)).toBe(4);
+    });
+});
+
+describe('KoshienPracticeGameButton', () => {
+    test('not shown without the extension', () => {
+        renderWithIntl(<KoshienPracticeGameButton isShown={false} loaded={false} onShow={jest.fn()} />);
+        expect(screen.queryByTestId('koshien-practice-game-button')).toBeNull();
+    });
+
+    test('shows the game, and looks pressed while it is shown', () => {
+        const onShow = jest.fn();
+        const { rerender } = renderWithIntl(<KoshienPracticeGameButton isShown={false} loaded onShow={onShow} />);
+        const button = screen.getByTestId('koshien-practice-game-button');
+        expect(button).toHaveAttribute('aria-pressed', 'false');
+        expect(button).toHaveAttribute('title', 'Show the practice game');
+        fireEvent.click(button);
+        expect(onShow).toHaveBeenCalledTimes(1);
+        rerender(
+            <IntlProvider locale="ja" messages={ja}>
+                <KoshienPracticeGameButton isShown loaded onShow={onShow} />
+            </IntlProvider>,
+        );
+        expect(screen.getByTestId('koshien-practice-game-button')).toHaveAttribute('aria-pressed', 'true');
+        expect(screen.getByTestId('koshien-practice-game-button')).toHaveAttribute(
+            'title',
+            '練習ゲームを出しています',
+        );
+    });
+});

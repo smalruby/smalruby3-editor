@@ -2,6 +2,9 @@
 // whether the stage shows the console, and the lines it shows. The lines are
 // not saved with the project. `hiddenByUser` keeps the console hidden by the user
 // (the `>_` button) when the Japanese tab shows it again, after the Code tab (B08).
+// the practice game of the Smalruby Koshien comes first (reducers/koshien-mock-panel.js `showKoshienGame`):
+// its button and menu hide the console (as the `>_` button does)
+import { SHOW_KOSHIEN_GAME } from './koshien-mock-panel';
 
 const SET_VISIBLE = 'scratch-gui/smalruby-console/SET_VISIBLE';
 const SHOW_BY_DEFAULT = 'scratch-gui/smalruby-console/SHOW_BY_DEFAULT';
@@ -73,6 +76,9 @@ const reducer = function (state, action) {
             if (lines.length > MAX_CONSOLE_LINES) lines.splice(0, lines.length - MAX_CONSOLE_LINES);
             return { ...state, lines, unread: state.visible ? 0 : state.unread + 1 };
         }
+        case SHOW_KOSHIEN_GAME:
+            if (!state.visible) return state;
+            return { ...state, visible: false, hiddenByUser: true };
         case CLEAR:
             if (state.lines.length === 0 && state.unread === 0) return state;
             return { ...state, lines: [], unread: 0 };

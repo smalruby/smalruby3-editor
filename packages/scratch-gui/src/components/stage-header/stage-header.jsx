@@ -14,6 +14,9 @@ import meshStatusButtonStyles from '../mesh-status-button/mesh-status-button.css
 // === Smalruby: Start of console button ===
 import SmalrubyConsoleButton from '../smalruby-console/smalruby-console-button.jsx';
 // === Smalruby: End of console button ===
+// === Smalruby: Start of koshien practice game button ===
+import KoshienPracticeGameButton from '../koshien-practice-game-button/koshien-practice-game-button.jsx';
+// === Smalruby: End of koshien practice game button ===
 // === Smalruby: Start of studuino write button ===
 import StuduinoWriteButton from '../studuino-write-button/studuino-write-button.jsx';
 // === Smalruby: End of studuino write button ===
@@ -321,6 +324,9 @@ const StageHeaderComponent = function (props) {
                         {/* === Smalruby: Start of console button === */}
                         <SmalrubyConsoleButton vm={vm} />
                         {/* === Smalruby: End of console button === */}
+                        {/* === Smalruby: Start of koshien practice game button === */}
+                        <KoshienPracticeGameButton />
+                        {/* === Smalruby: End of koshien practice game button === */}
                     </div>
                     {/* === Smalruby: End of mesh status button === */}
                     <div className={styles.stageSizeRow}>
