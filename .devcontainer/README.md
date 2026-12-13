@@ -33,6 +33,7 @@ cp .devcontainer/devcontainer.json.example .devcontainer/devcontainer.json
 `devcontainer.json` の `mounts` セクションの末尾にある **個人マウント** がコメントアウト状態で入っています:
 
 - `~/ghq` (関連 OSS の参照)
+- `~/smalruby.github.com` → `/smalruby.jp` (smalruby.jp のソース。下の「smalruby.jp のソースを扱う」)
 - `~/.claude.json`, `~/.claude/skills`, `~/.claude/plugins`, etc. (Claude Code 設定)
 
 使うものだけアンコメントする。
@@ -130,7 +131,9 @@ devpod delete smalruby3-editor
    戻さないようにするため（husky 8 は `HUSKY=0` で install を飛ばす）。upstream の `package.json` を
    変えずに済むよう、環境の側で止めている。`HUSKY=0` は `husky.sh` を読むフック（upstream の `.husky/commit-msg`、
    `.githooks/` が入る前のブランチの `.husky/pre-commit`）も黙って飛ばすので、コンテナでは `.githooks/` のフックだけが動く
-6. **worktree セットアップ**: git worktree であれば `bin/setup-worktree` を実行
+6. **smalruby.jp のソース**: `/smalruby.jp` をマウントしていれば、`smalruby-jp.sh` が git の `safe.directory` と
+   Claude Code の `permissions.additionalDirectories` に足す（下の「smalruby.jp のソースを扱う」）。無ければ何もしない
+7. **worktree セットアップ**: git worktree であれば `bin/setup-worktree` を実行
    (env コピー + npm install + build:dev)。main checkout なら何もしない
 
 ## 外への通信で守るもの・守らないもの
@@ -537,6 +540,7 @@ autopilot の daemon は古い値のままなので、新しいウィンドウ�
 | ホスト側 | コンテナ内 | 用途 |
 |---|---|---|
 | `~/ghq` | `/ghq` | 関連 OSS の参照・push |
+| `~/smalruby.github.com` | `/smalruby.jp` | smalruby.jp のソース（公開の `smalruby/smalruby.github.com`）。下の「smalruby.jp のソースを扱う」 |
 | `~/.config/smalruby-bot` | 同上 (ro) | GitHub App bot の設定と秘密鍵 (`private-key.pem`)。rebuild/delete を跨いで永続させる。詳細は下記 |
 | `~/.config/smalruby-gh` | 同上 (ro) | repo 設定 (Actions の Variables / Secrets / Environments) 変更用の個人 PAT。`bin/gh-admin` **専用**。詳細は下記 |
 | `~/.claude/settings.json` → `settings.host.json` | 同上 (ro) | Claude Code グローバル設定。`post-create.sh` が書き込める `settings.json` へ初回だけ写す (container で `/model` などを変えられる。host は書きかわらない) |
@@ -544,6 +548,54 @@ autopilot の daemon は古い値のままなので、新しいウィンドウ�
 | `~/.claude/plugins` | 同上 (ro) | プラグイン |
 | `~/.claude/statusline-command.sh` | 同上 (ro) | カスタム statusline |
 | `~/.claude/projects/-app` | `/root/.claude/projects/-app` (rw) | このプロジェクト固有 memory (host と共有) |
+
+### smalruby.jp のソースを扱う（`/smalruby.jp`）
+
+smalruby.jp（NPO のサイト・LP）のソースは、公開の `smalruby/smalruby.github.com` にあり、そこに置いたままにする
+（smalruby3-editor には移さない）。公開リポジトリなので、コンテナ（autopilot の worker を含む）に入れてよい（private の education とは違う）。
+
+**人間がホストですること（一度だけ）**
+
+1. ホストで clone する（置き場は自由。テンプレートの既定は `~/smalruby.github.com`）:
+   ```bash
+   git clone https://github.com/smalruby/smalruby.github.com.git ~/smalruby.github.com
+   ```
+2. `.devcontainer/devcontainer.json` の `mounts` で、次の行をアンコメントする（置き場を変えたら `source` を合わせる）:
+   ```jsonc
+   ,"source=${localEnv:HOME}/smalruby.github.com,target=/smalruby.jp,type=bind"
+   ```
+3. **App を入れる前に**、smalruby.github.com の `master` にルールセットを張る（リポジトリの Settings → Rules → Rulesets）。
+   対象は `master`、「Require a pull request before merging」で Approve を 1 つ必須にし、Bypass list に
+   `smalruby3-editor-bot` を入れない（smalruby3-editor の develop と同じ形・脅威の洗い出しの T13）。
+   smalruby.jp は GitHub Pages で `master` からそのまま公開されるので、張らないと、乗っ取られたコンテナが
+   Bot で `master` へ直接 push して、すぐにサイトを書きかえられる。
+4. GitHub App（`smalruby3-editor-bot`）を smalruby.github.com にも入れる（Organization の設定 → GitHub Apps →
+   `smalruby3-editor-bot` → Repository access に `smalruby.github.com` を足す）。入れないと、Bot で push・PR を出せない。
+   同じ installation に足せば、`~/.config/smalruby-bot/config` の `INSTALLATION_ID` は変えなくてよい。
+   PR のマージは、人間が GitHub で Approve して行う（Bot はマージしない）。
+5. コンテナを作り直す（`devpod stop` → `bin/devpod-up-checked`。マウントを足したので、作り直しが要る）。
+
+**コンテナの中で**
+
+- `post-create.sh` が `.devcontainer/smalruby-jp.sh` を呼び、次を行う（`/smalruby.jp` が無ければ何もしない）:
+  - git の `safe.directory` に `/smalruby.jp` を足す（ホストの持ち主のファイルなので、root の git が「dubious ownership」で止まるため。
+    `~/.gitconfig` は read-only なので、`/etc/gitconfig` に書く）。
+  - `~/.claude/settings.json` の `permissions.additionalDirectories` に `/smalruby.jp` を足す。`/app` で起動した Claude Code から、
+    `--add-dir /smalruby.jp` を付けずに読み書きできる。
+- コミット・push・PR は、ほかと同じく Bot で行う（素の `git push` は読むだけのトークンなので失敗する）:
+  ```bash
+  /app/bin/bot-git -C /smalruby.jp switch -c <ブランチ>
+  /app/bin/bot-git -C /smalruby.jp commit -m "..."
+  /app/bin/bot-git -C /smalruby.jp push -u origin <ブランチ>
+  /app/bin/bot-gh pr create --repo smalruby/smalruby.github.com --base master --head <ブランチ> ...
+  ```
+- コンテナを作り直す前の古いコンテナでは、`.devcontainer/smalruby-jp.sh` を手で 1 回流せばよい。
+
+**ホストで気をつけること**
+
+- この clone は、コンテナの中の root（autopilot の worker を含む）が書きかえられる。共有の checkout と同じく、
+  **ホストではこの clone で git・Claude・npm を動かさない**（`.git/hooks` や `.git/config` を書きかえられていると、ホストで動いてしまう・T14）。
+  ホストで中身を見たいときは、別の clone から `git fetch <この clone> <ブランチ>` で取りこんで読む（`.claude/rules/host-handoff.md` の「ホスト用の clone」と同じ）。
 
 ### private の教材リポジトリ（education）はマウントしない
 
