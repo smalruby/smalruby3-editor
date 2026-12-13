@@ -560,6 +560,110 @@ describe('describeRubyViolation', () => {
     });
 });
 
+describe('rubyRuntimeWarningText (the stop mode)', () => {
+    // The stop mode (違反で停止) stopped the program at the warning: the words say it stopped there,
+    // not how it would go on (Issue #2945).
+    const stoppedText = (event, intl = enIntl) =>
+        rubyRuntimeWarningText(describeRubyViolation(event, targets), intl, { stopped: true });
+    const events = {
+        C1: listEvent('read', 6, 3),
+        C1write: listEvent('replace', 6, 3),
+        C2: {
+            checkId: 'C2',
+            message: 'indexNotInteger',
+            blockId: 'item',
+            values: { kind: 'list', operation: 'read', index: 2.5, used: 2, name: 'items' },
+        },
+        C2text: {
+            checkId: 'C2',
+            message: 'indexNotInteger',
+            blockId: 'item',
+            values: { kind: 'list', operation: 'read', index: 'x', used: 0, name: 'items', reason: 'notNumber' },
+        },
+        C3: {
+            checkId: 'C3',
+            message: 'divisionByZero',
+            blockId: 'div',
+            values: { operation: 'divide', left: '100', right: 0, result: 'Infinity' },
+        },
+        C4: {
+            checkId: 'C4',
+            message: 'textInCalculation',
+            blockId: 'minus',
+            values: { operation: 'subtract', left: 'abc', right: '1', notNumber: ['left'], result: '-1' },
+        },
+        C5: {
+            checkId: 'C5',
+            message: 'textToInteger',
+            blockId: 'floor',
+            values: { source: 'input', value: 'abc', result: '0' },
+        },
+        C6: { checkId: 'C6', message: 'sqrtOfNegative', blockId: 'sqrt', values: { value: -4, result: 'NaN' } },
+        C7: { checkId: 'C7', message: 'randomBelowOne', blockId: 'rand', values: { n: 0, to: -1 } },
+        C8: {
+            checkId: 'C8',
+            message: 'listLimit',
+            blockId: 'add',
+            values: { operation: 'add', length: 200000, limit: 200000, name: 'items' },
+        },
+        C9: {
+            checkId: 'C9',
+            message: 'cloneLimit',
+            opcode: 'control_create_clone_of',
+            blockId: 'b',
+            values: { name: '_myself_', limit: 300 },
+        },
+        C10: {
+            checkId: 'C10',
+            message: 'nameNotFound',
+            opcode: 'sensing_touchingobject',
+            blockId: 'b',
+            values: { kind: 'sprite', name: 'Dog', result: false },
+        },
+    };
+
+    test('says it stopped there, not how it goes on, in en, ja and ja-Hira', () => {
+        for (const [check, event] of Object.entries(events)) {
+            const en = stoppedText(event);
+            const ja = stoppedText(event, jaIntl);
+            const hira = stoppedText(event, jaHiraIntl);
+            expect([check, en]).toEqual([check, expect.stringContaining('It stopped here.')]);
+            expect([check, en]).not.toEqual([check, expect.stringMatching(/goes on|it inserts and removes/i)]);
+            expect([check, ja]).toEqual([check, expect.stringContaining('ここで止めました。')]);
+            expect([check, ja]).not.toEqual([check, expect.stringContaining('続けます')]);
+            expect([check, hira]).toEqual([check, expect.stringContaining('ここで とめました。')]);
+            expect([check, hira]).not.toEqual([check, expect.stringContaining('つづけます')]);
+        }
+    });
+
+    test('keeps what was wrong and how Ruby does it', () => {
+        expect(stoppedText(events.C3, jaIntl)).toBe(
+            '100 / 0: 0 で割ることはできません。ここで止めました。' +
+                'Ruby では、整数を 0 で割る（/）と ZeroDivisionError で止まります。',
+        );
+        expect(stoppedText(events.C3)).toBe(
+            '100 / 0: it cannot divide by 0. It stopped here. ' +
+                'In Ruby, / of an integer by 0 stops with ZeroDivisionError.',
+        );
+        expect(stoppedText(events.C1, jaIntl)).toBe(
+            '@items[5]: 添字 5 は範囲の外です。@items は要素が 3 個なので、添字は 0 から 2 までです。' +
+                'ここで止めました。Ruby では nil になります。',
+        );
+        expect(stoppedText(events.C8, jaIntl)).toBe(
+            '@items: 配列の要素は 200000 個までです。@items はもう 200000 個なので、ここで止めました。' +
+                'Ruby の配列には、この上限はありません。',
+        );
+        expect(stoppedText(events.C7, jaHiraIntl)).toMatch(/^rand\(0\): .*n が 0 なので、ここで とめました。/);
+    });
+
+    test('goes on as before without the stop mode', () => {
+        expect(rubyRuntimeWarningText(describeRubyViolation(events.C3, targets), jaIntl, { stopped: false })).toBe(
+            text(events.C3, jaIntl),
+        );
+        expect(text(events.C3, jaIntl)).toMatch(/結果を Infinity として続けます。/);
+    });
+});
+
 describe('rubyExceptionOf (the stop mode)', () => {
     const exceptionOf = (event) => rubyExceptionOf(describeRubyViolation(event, { target: sprite, stage }));
 

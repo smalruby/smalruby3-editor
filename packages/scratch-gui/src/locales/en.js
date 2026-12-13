@@ -2373,25 +2373,25 @@ export default {
         '{kind, select, message {No script receives the message {name}.} costume {There is no costume {name}.} backdrop {There is no backdrop {name}.} sound {There is no sound {name}.} other {There is no sprite {name}.}} {result, select, none {It goes on without doing anything.} other {It goes on with {value}.}}',
     'gui.dnclRuntimeWarning.aString': 'the string',
     'gui.rubyRuntimeWarning.indexOutOfRange':
-        '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length} characters,} other {{name} has {length} items,}} {empty, select, yes {so no index can be used.} other {so the index goes from {first} to {last}.}} {operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}',
+        '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length} characters,} other {{name} has {length} items,}} {empty, select, yes {so no index can be used.} other {so the index goes from {first} to {last}.}} {stopped, select, yes {It stopped here.} other {{operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}}}',
     'gui.rubyRuntimeWarning.indexNotInteger':
-        '{expression}: the index {index} is {reason, select, notNumber {not a number. It is read as 0, and it goes on} other {not an integer. It goes on}} with the index {used}{reason, select, notNumber {} other {, rounded down}}.',
+        '{expression}: the index {index} is {stopped, select, yes {{reason, select, notNumber {not a number.} other {not an integer.}} It stopped here.} other {{reason, select, notNumber {not a number. It is read as 0, and it goes on} other {not an integer. It goes on}} with the index {used}{reason, select, notNumber {} other {, rounded down}}.}}',
     'gui.rubyRuntimeWarning.listLimit':
-        '{expression}: an array can have up to {limit} items. {name} already has {length} items, so {result, select, add {it goes on without adding.} item {it goes on without inserting.} other {it inserts and removes the last item.}}',
+        '{expression}: an array can have up to {limit} items. {name} already has {length} items{stopped, select, yes {. It stopped here.} other {, so {result, select, add {it goes on without adding.} item {it goes on without inserting.} other {it inserts and removes the last item.}}}}',
     'gui.rubyRuntimeWarning.divisionByZero':
-        '{expression}: {operation, select, mod {the remainder of dividing by 0 cannot be found.} other {it cannot divide by 0.}} It goes on with {result} as the result.',
+        '{expression}: {operation, select, mod {the remainder of dividing by 0 cannot be found.} other {it cannot divide by 0.}} {stopped, select, yes {It stopped here.} other {It goes on with {result} as the result.}}',
     'gui.rubyRuntimeWarning.textInCalculation':
-        '{expression}: {count, select, two {{first} and {second} are not numbers} other {{first} is not a number}}. It goes on, calculating with 0.',
+        '{expression}: {count, select, two {{first} and {second} are not numbers} other {{first} is not a number}}. {stopped, select, yes {It stopped here.} other {It goes on, calculating with 0.}}',
     'gui.rubyRuntimeWarning.textToInteger':
-        '{expression}: {source, select, input {the answer {value} cannot be read as an integer.} other {{value} is not a number.}} It goes on with 0.',
+        '{expression}: {source, select, input {the answer {value} cannot be read as an integer.} other {{value} is not a number.}} {stopped, select, yes {It stopped here.} other {It goes on with 0.}}',
     'gui.rubyRuntimeWarning.sqrtOfNegative':
-        '{expression}: the square root of the negative number {value} cannot be found. It goes on with {result}.',
+        '{expression}: the square root of the negative number {value} cannot be found. {stopped, select, yes {It stopped here.} other {It goes on with {result}.}}',
     'gui.rubyRuntimeWarning.randomBelowOne':
-        '{expression}: in Smalruby, the n of rand(n) must be 1 or more. As n is {n}, it goes on picking a random number from 0 to {to}.',
+        '{expression}: in Smalruby, the n of rand(n) must be 1 or more. {stopped, select, yes {n is {n}. It stopped here.} other {As n is {n}, it goes on picking a random number from 0 to {to}.}}',
     'gui.rubyRuntimeWarning.cloneLimit':
-        '{expression}: there can be up to {limit} clones, and there are already {limit}. It goes on without making a clone.',
+        '{expression}: there can be up to {limit} clones, and there are already {limit}. {stopped, select, yes {It stopped here.} other {It goes on without making a clone.}}',
     'gui.rubyRuntimeWarning.nameNotFound':
-        '{expression}: {kind, select, message {no script receives the message {name}.} costume {there is no costume {name}.} backdrop {there is no backdrop {name}.} sound {there is no sound {name}.} other {there is no sprite {name}.}} {result, select, none {It goes on without doing anything.} other {It goes on with {value}.}}',
+        '{expression}: {kind, select, message {no script receives the message {name}.} costume {there is no costume {name}.} backdrop {there is no backdrop {name}.} sound {there is no sound {name}.} other {there is no sprite {name}.}} {stopped, select, yes {It stopped here.} other {{result, select, none {It goes on without doing anything.} other {It goes on with {value}.}}}}',
     'gui.rubyRuntimeWarning.withNote': '{warning} {note}',
     'gui.rubyRuntimeWarnings.title': 'Runtime warnings',
     'gui.rubyRuntimeWarnings.none': 'No warnings.',
