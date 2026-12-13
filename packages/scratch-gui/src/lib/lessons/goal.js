@@ -8,7 +8,7 @@
 //             きっかけに合ういちばん新しい実行でそう動いていない）
 //   said      言った（考えた）文字
 //   variable  変数の値
-//   list      リストの中身（`wrongAnswers` で、まちがえた問題のものだけか）
+//   list      リストの中身（`wrongAnswers` で、まちがえた問題のものだけか。`ascending` で、小さい順に並んでいるか）
 //   sprites   スプライトの数
 //   costumes  コスチューム（背景）の数が始めより増えた
 //   extension 拡張機能を読み込んだ
@@ -584,6 +584,10 @@ const listMatches = (condition, facts, variable, snapshot) => {
     if (condition.wrongAnswers) {
         if (items.length === 0 || !itemsAnsweredWrong(condition.wrongAnswers, facts, snapshot, items)) return false;
     }
+    // 小さい順（同じ値が続いてもよい。比べ方は Scratch の「<」と同じ・#3700）
+    if (condition.ascending && !items.every((item, i) => i === 0 || compareValues(items[i - 1], item) <= 0)) {
+        return false;
+    }
     return true;
 };
 
@@ -975,6 +979,9 @@ const validateConditions = (goal, path) => {
                     )
                 ) {
                     errors.push(`${at}: list.wrongAnswers needs questions and answers (list names)`);
+                }
+                if (!isUnset(condition.ascending) && typeof condition.ascending !== 'boolean') {
+                    errors.push(`${at}: list.ascending must be true or false`);
                 }
                 break;
             case 'sprites':

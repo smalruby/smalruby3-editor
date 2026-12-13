@@ -100,6 +100,7 @@ describe('LessonsLibrary', () => {
                 .map((el) => el.dataset.testid.replace(/^lessons-library-course-/, '')),
         ).toEqual([
             'kyou-kara-programmer',
+            'narabekae-sagasu',
             'rizumu-wo-tsukurou',
             'seitakakkei-wo-kakou',
             'chihou-quiz-wo-tsukurou',

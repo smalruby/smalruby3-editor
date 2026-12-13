@@ -598,6 +598,30 @@ describe('result conditions on the snapshot', () => {
         });
     });
 
+    describe('list ascending (#3700)', () => {
+        const goal = [{ type: 'list', name: ['カード', 'cards'], length: { gte: 5 }, ascending: true }];
+        const cards = (value) => snapshot({ variables: [{ name: 'カード', type: 'list', value, isStage: true }] });
+
+        test('passes when the items are in order from the smallest, compared like Scratch', () => {
+            expect(satisfied(goal, createFacts(), cards([1, 3, 5, 7, 8]))).toBe(true);
+            // numbers typed as text are compared as numbers (10 comes after 9), and the same number may repeat
+            expect(satisfied(goal, createFacts(), cards(['1', '3', '3', '9', '10']))).toBe(true);
+        });
+
+        test('fails when the items are not in order, or the list is too short', () => {
+            expect(satisfied(goal, createFacts(), cards([8, 3, 7, 1, 5]))).toBe(false);
+            expect(satisfied(goal, createFacts(), cards([1, 3, 5, 8, 7]))).toBe(false);
+            expect(satisfied(goal, createFacts(), cards([1, 3, 5]))).toBe(false);
+        });
+
+        test('validateGoal checks that ascending is true or false', () => {
+            expect(validateGoal(goal)).toEqual([]);
+            expect(validateGoal([{ type: 'list', name: 'a', ascending: 'yes' }])).toEqual([
+                'goal[0]: list.ascending must be true or false',
+            ]);
+        });
+    });
+
     test('sprites counts original sprites', () => {
         const goal = [{ type: 'sprites', min: 2 }];
         expect(satisfied(goal, createFacts(), snapshot({ spriteCount: 1 }))).toBe(false);

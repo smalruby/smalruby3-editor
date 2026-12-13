@@ -70,6 +70,8 @@ describe('コースの一覧（#2794）', () => {
             'seitakakkei-wo-kakou',
             'manpokei-wo-tsukurou',
             'sensor-robot-wo-ugokasou',
+            // 小 6 の「ならべかえ・さがす」（#3700）
+            'narabekae-sagasu',
             'catch-game-wo-tsukurou',
             // Ruby のコース R1（小学 5 年生〜中学 3 年生・レッスン 1〜3 が入って課題に選べる・#3046）
             'kyou-kara-programmer-ruby',

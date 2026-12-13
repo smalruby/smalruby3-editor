@@ -28,6 +28,7 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'rizumu-wo-tsukurou-ruby',
         'catch-game-wo-tsukurou-ruby',
         'sensor-robot-wo-ugokasou',
+        'narabekae-sagasu',
     ]),
     lessons: Object.freeze([
         'blocks-l0',
@@ -66,6 +67,7 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'ruby5-l1',
         'ruby5-l2',
         'sensor-l1',
+        'sort-l1',
     ]),
     challenges: Object.freeze([
         'blocks-l0-where',
@@ -216,6 +218,11 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'sensor-l1-fix',
         'sensor-l1-colors',
         'sensor-l1-and',
+        'sort-l1-list',
+        'sort-l1-search',
+        'sort-l1-count',
+        'sort-l1-sort',
+        'sort-l1-binary',
     ]),
 });
 

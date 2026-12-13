@@ -5139,6 +5139,304 @@ const sensorLesson1 = defineLesson({
     ],
 });
 
+// コース「ならべかえ・さがす」（小学 6 年・#3700。小学校の情報の領域の EPIC #3698 の B2）。次の学習指導要領の案の
+// 小 6「手作業とコンピュータで同じ並べ替え・検索」に当たり、高校の「探す・並べる・くらべる」（#3617 の H3）につながる。
+// 道具はリストと変数。カードの数をリストに入れる → 1 枚ずつ順にさがす → めくった回数を数える（「なおそう」。予想 →
+// 実行 → 手で数えた回数と照らし合わせ → 直す）の順に進む。発展は、となりどうしをくらべて入れかえて並べかえる
+// （バブルソート）と、並んだカードをまん中からさがす（二分探索。回数を 1 枚ずつとくらべる）。
+// 判定は言ったとき（そのときの変数と答え）とリストの中身で見る。カードは 8・3・7・1・5（並べると 1・3・5・7・8）
+const SORT_FLAG = Object.freeze({ hat: 'event_whenflagclicked' });
+const SORT_CARDS = [8, 3, 7, 1, 5];
+const SORT_SORTED = [...SORT_CARDS].sort((a, b) => a - b);
+// 2 でさがすカード（3 番目）
+const SORT_TARGET = 7;
+const SORT_WORDS = {
+    ja: {
+        cards: '$カード',
+        number: '$番号',
+        count: '$回数',
+        keep: '$とっておく',
+        left: '$左',
+        right: '$右',
+        middle: '$まん中',
+        ask: 'さがす数は？',
+        foundAt: (v) => `"みつけた！ " + ${v} + " 番目"`,
+        foundIn: (v) => `"めくった回数: " + ${v}`,
+    },
+    'ja-Hira': {
+        cards: '$カード',
+        number: '$ばんごう',
+        count: '$かいすう',
+        keep: '$とっておく',
+        left: '$ひだり',
+        right: '$みぎ',
+        middle: '$まんなか',
+        ask: 'さがす かずは？',
+        foundAt: (v) => `"みつけた！ " + ${v} + " ばんめ"`,
+        foundIn: (v) => `"めくった かいすう: " + ${v}`,
+    },
+    en: {
+        cards: '$cards',
+        number: '$number',
+        count: '$count',
+        keep: '$keep',
+        left: '$left',
+        right: '$right',
+        middle: '$middle',
+        ask: 'Which number?',
+        foundAt: (v) => `"Found it at place " + ${v}`,
+        foundIn: (v) => `"Found it in " + ${v} + " looks"`,
+    },
+};
+const sortCode = (make) =>
+    Object.fromEntries(Object.entries(SORT_WORDS).map(([locale, words]) => [locale, make(words)]));
+// どの locale の名前でも（判定は、locale をまたいだ作品のためにどれでも通す）。変数・リストの名前は `$` を外す
+const sortNames = (key) => [...new Set(Object.values(SORT_WORDS).map((words) => words[key].replace(/^\$/, '')))];
+const sortScript = (body) => `when_flag_clicked do\n${body.replace(/^(?=.)/gm, '  ')}end\n`;
+const sortBlock = (head, body) => `${head}\n${body.replace(/^(?=.)/gm, '  ')}end\n`;
+const sortFill = (w, cards = SORT_CARDS) =>
+    `${w.cards}.clear\n${cards.map((n) => `${w.cards}.push(${n})\n`).join('')}`;
+const sortItem = (w, index) => `${w.cards}[${index} - 1]`;
+// 1 の答え: 旗でリスト「カード」を空にして、カードを 5 枚入れる
+const SORT_LIST = sortCode((w) => sortScript(sortFill(w)));
+// 2 の答え: 1 番目から、さがすカード（7）が出るまで 1 枚ずつ番号をふやし、何番目にあったかを言う
+const sortSearch = (w) =>
+    `${w.number} = 1\n${sortBlock(
+        `until ${sortItem(w, w.number)} == ${SORT_TARGET}`,
+        `${w.number} += 1\n`,
+    )}say(${w.foundAt(w.number)})\n`;
+const SORT_SEARCH = sortCode((w) => sortScript(sortFill(w) + sortSearch(w)));
+// 3 の答え: さがす数を聞いて、めくった回数を数えて言う。はじめのプログラムは回数を 0 から数えるので、1 回少ない
+// （1 枚目をめくった分を数えていない）。手で数えた回数と照らし合わせて、1 から数えるように直す
+const sortCount = (w, first) =>
+    `ask("${w.ask}")\n${w.number} = 1\n${w.count} = ${first}\n${sortBlock(
+        `until ${sortItem(w, w.number)} == answer`,
+        `${w.number} += 1\n${w.count} += 1\n`,
+    )}say(${w.foundIn(w.count)})\n`;
+const SORT_COUNT_BUGGY = sortCode((w) => sortScript(sortFill(w) + sortCount(w, 0)));
+const SORT_COUNT = sortCode((w) => sortScript(sortFill(w) + sortCount(w, 1)));
+// 4 の答え: となりどうしをくらべて、左が大きければ入れかえる。これを 4 回くり返す（バブルソート）
+const sortSwap = (w) =>
+    sortBlock(
+        `if ${sortItem(w, w.number)} > ${sortItem(w, `${w.number} + 1`)}`,
+        `${w.keep} = ${sortItem(w, w.number)}\n` +
+            `${sortItem(w, w.number)} = ${sortItem(w, `${w.number} + 1`)}\n` +
+            `${sortItem(w, `${w.number} + 1`)} = ${w.keep}\n`,
+    );
+const sortPass = (w) => `${w.number} = 1\n${sortBlock('4.times do', `${sortSwap(w)}${w.number} += 1\n`)}`;
+const SORT_PASS = sortCode((w) => sortScript(sortFill(w) + sortPass(w)));
+const SORT_BUBBLE = sortCode((w) => sortScript(sortFill(w) + sortBlock('4.times do', sortPass(w))));
+// 5 の答え: 並んだカードのまん中を見て、さがす数より小さければ右半分、大きければ左半分にしぼる（二分探索）
+const sortMiddle = (w) => `${w.middle} = ((${w.left} + ${w.right}) / 2).floor\n`;
+const sortBinary = (w) =>
+    `ask("${w.ask}")\n${w.left} = 1\n${w.right} = ${w.cards}.length\n${w.count} = 1\n${sortMiddle(w)}${sortBlock(
+        `until ${sortItem(w, w.middle)} == answer`,
+        `if ${sortItem(w, w.middle)} < answer\n  ${w.left} = ${w.middle} + 1\nelse\n` +
+            `  ${w.right} = ${w.middle} - 1\nend\n${sortMiddle(w)}${w.count} += 1\n`,
+    )}say(${w.foundIn(w.count)})\n`;
+const SORT_BINARY = sortCode((w) => sortScript(sortFill(w, SORT_SORTED) + sortBinary(w)));
+const SORT_ASK_BLOCK = { opcode: 'sensing_askandwait', inputs: { QUESTION: sortCode((w) => w.ask) } };
+const SORT_PALETTE = Object.freeze({
+    event: ['event_whenflagclicked'],
+    // 変数・リストのカテゴリと中のブロックもこの allowedBlocks で絞る（lesson-dynamic-categories.js）
+    data: [
+        'data_setvariableto',
+        'data_changevariableby',
+        'data_variable',
+        'data_deletealloflist',
+        'data_addtolist',
+        'data_itemoflist',
+    ],
+    looks: ['looks_say'],
+});
+const SORT_SEARCH_PALETTE = Object.freeze({
+    ...SORT_PALETTE,
+    control: ['control_repeat_until'],
+    operators: ['operator_equals', 'operator_join'],
+});
+const SORT_ASK_PALETTE = Object.freeze({
+    ...SORT_SEARCH_PALETTE,
+    sensing: [SORT_ASK_BLOCK, 'sensing_answer'],
+});
+// 言ったときに、そのときの変数（`variable`）がその値で、そのとき入力していた答えが `answer` だった
+const sortSaidCount = (answer, value) => ({
+    type: 'said',
+    trigger: SORT_FLAG,
+    answer: new RegExp(`^\\s*${answer}\\s*$`),
+    variable: { name: sortNames('count'), value },
+});
+
+const sortLesson1 = defineLesson({
+    id: 'sort-l1',
+    challenges: [
+        // 1 カードをリストに入れよう: 旗でリスト「カード」を空にして、カード 8・3・7・1・5 を入れる。手で並べるときに
+        // していること（1 枚ずつ見て、くらべる）をふりかえる
+        {
+            id: 'sort-l1-list',
+            card: { category: CATEGORIES.LISTS, main: CATEGORIES.LISTS },
+            task: challengeMessage('sort-l1-list', 'task'),
+            allowedBlocks: SORT_PALETTE,
+            steps: withTitles('sort-l1-list', [
+                { target: HINT_TARGETS.PALETTE, spotlight: true },
+                { target: HINT_TARGETS.PALETTE, blocks: sortCode((w) => sortScript(`${w.cards}.clear\n`)) },
+                { target: HINT_TARGETS.CODE_AREA, blocks: SORT_LIST },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('sort-l1-list', 2),
+            goal: [
+                { type: 'list', name: sortNames('cards'), length: { gte: SORT_CARDS.length } },
+                {
+                    type: 'uses',
+                    trigger: SORT_FLAG,
+                    together: true,
+                    blocks: ['data_deletealloflist', { opcode: 'data_addtolist', count: SORT_CARDS.length }],
+                },
+            ],
+            quiz: challengeQuiz('sort-l1-list', 0),
+            code: SORT_LIST,
+        },
+        // 2 ひとつずつさがそう: 1 番目から順に、7 が出るまで番号を 1 ずつふやし、何番目にあったかを言う（線形探索）。
+        // 判定は、言ったときの番号が 3（7 は 3 番目）
+        {
+            id: 'sort-l1-search',
+            card: { category: CATEGORIES.LISTS, main: CATEGORIES.CONTROL },
+            task: challengeMessage('sort-l1-search', 'task'),
+            allowedBlocks: SORT_SEARCH_PALETTE,
+            steps: withTitles('sort-l1-search', [
+                { target: HINT_TARGETS.PALETTE, blocks: SORT_LIST, spotlight: true },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: sortCode(
+                        (w) =>
+                            `${w.number} = 1\n${sortBlock(
+                                `until ${sortItem(w, w.number)} == ${SORT_TARGET}`,
+                                `${w.number} += 1\n`,
+                            )}`,
+                    ),
+                },
+                { target: HINT_TARGETS.CODE_AREA, blocks: SORT_SEARCH },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('sort-l1-search', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: SORT_FLAG,
+                    together: true,
+                    blocks: ['control_repeat_until', 'data_itemoflist', 'data_changevariableby'],
+                },
+                {
+                    type: 'said',
+                    trigger: SORT_FLAG,
+                    variable: { name: sortNames('number'), value: SORT_CARDS.indexOf(SORT_TARGET) + 1 },
+                },
+            ],
+            quiz: challengeQuiz('sort-l1-search', 0),
+            code: SORT_SEARCH,
+        },
+        // 3 なおそう: 何回でみつかる？ さがす数を聞いて、めくった回数を言うプログラム（回数を 0 から数えるので 1 回少ない）。
+        // 7 と 1 で、手で数えた回数を予想してから動かし、図と照らし合わせて直す。判定は、7 のとき 3 回・1 のとき 4 回と言った
+        {
+            id: 'sort-l1-count',
+            card: { category: CATEGORIES.LISTS, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('sort-l1-count', 'task'),
+            setup: { code: SORT_COUNT_BUGGY },
+            allowedBlocks: SORT_ASK_PALETTE,
+            activityDiagram: true,
+            steps: withDiagramFirst('sort-l1-count', [
+                // 始めのプログラムを読んで、7 と 1 のときに何回と言うか予想する
+                { target: HINT_TARGETS.CODE_AREA, blocks: SORT_COUNT_BUGGY },
+                { target: HINT_TARGETS.CODE_AREA, blocks: SORT_COUNT },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('sort-l1-count', 2),
+            goal: [
+                sortSaidCount(SORT_TARGET, SORT_CARDS.indexOf(SORT_TARGET) + 1),
+                sortSaidCount(1, SORT_CARDS.indexOf(1) + 1),
+            ],
+            quiz: challengeQuiz('sort-l1-count', 0),
+            code: SORT_COUNT,
+        },
+        // 4（発展）ならべかえよう: となりどうしをくらべて、左が大きければ入れかえる。これを 4 回くり返して小さい順にする。
+        // 判定は、リストが小さい順になったことと、入れかえのブロックが動いたこと
+        {
+            id: 'sort-l1-sort',
+            advanced: true,
+            card: { category: CATEGORIES.LISTS, main: CATEGORIES.OPERATORS },
+            task: challengeMessage('sort-l1-sort', 'task'),
+            allowedBlocks: {
+                ...SORT_PALETTE,
+                control: ['control_repeat', 'control_if'],
+                operators: ['operator_gt', 'operator_add'],
+                data: [...SORT_PALETTE.data, 'data_replaceitemoflist'],
+            },
+            steps: withTitles('sort-l1-sort', [
+                { target: HINT_TARGETS.PALETTE, blocks: SORT_LIST, spotlight: true },
+                { target: HINT_TARGETS.PALETTE, blocks: sortCode(sortSwap) },
+                { target: HINT_TARGETS.CODE_AREA, blocks: SORT_PASS },
+                { target: HINT_TARGETS.CODE_AREA, blocks: SORT_BUBBLE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('sort-l1-sort', 2),
+            goal: [
+                { type: 'list', name: sortNames('cards'), length: { gte: SORT_CARDS.length }, ascending: true },
+                {
+                    type: 'uses',
+                    trigger: SORT_FLAG,
+                    together: true,
+                    blocks: ['control_repeat', 'operator_gt', { opcode: 'data_replaceitemoflist', count: 2 }],
+                },
+            ],
+            code: SORT_BUBBLE,
+        },
+        // 5（発展）まん中からさがそう: 並んだカードのまん中を見て、半分ずつしぼってさがす（二分探索）。1 枚ずつなら 5 回
+        // かかる 8 を、3 回以内でみつけたら「できた」
+        {
+            id: 'sort-l1-binary',
+            advanced: true,
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.OPERATORS },
+            task: challengeMessage('sort-l1-binary', 'task'),
+            allowedBlocks: {
+                ...SORT_ASK_PALETTE,
+                control: ['control_repeat_until', 'control_if_else'],
+                operators: [
+                    'operator_equals',
+                    'operator_lt',
+                    'operator_join',
+                    'operator_add',
+                    'operator_subtract',
+                    'operator_divide',
+                    { opcode: 'operator_mathop', fields: { OPERATOR: 'floor' } },
+                ],
+                data: [...SORT_PALETTE.data, 'data_lengthoflist'],
+            },
+            steps: withTitles('sort-l1-binary', [
+                { target: HINT_TARGETS.PALETTE, blocks: SORT_COUNT, spotlight: true },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: sortCode(
+                        (w) =>
+                            `${sortFill(w, SORT_SORTED)}${w.left} = 1\n${w.right} = ${w.cards}.length\n${sortMiddle(w)}`,
+                    ),
+                },
+                { target: HINT_TARGETS.CODE_AREA, blocks: SORT_BINARY },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('sort-l1-binary', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: SORT_FLAG,
+                    together: true,
+                    blocks: ['control_repeat_until', 'control_if_else', 'operator_lt', 'data_itemoflist'],
+                },
+                sortSaidCount(SORT_SORTED[SORT_SORTED.length - 1], { lte: 3 }),
+            ],
+            code: SORT_BINARY,
+        },
+    ],
+});
+
 // コース「リズムをつくろう」（音楽・小学 3 年・書籍の第 2 章「音楽をつくろう！」への入り口・#2796）。
 // 書籍とは題材を変える: 書籍はメロディ（電子オルガン）から入るが、ここはドラムのリズムから入り、メロディは発展の 5 だけ。
 // 拍は Scratch の数え方のまま（4 分音符 = 1 拍・8 分音符 = 0.5 拍）。書籍の Ruby は 4 分音符を 0.25 と書くので、
@@ -7845,6 +8143,15 @@ export const COURSES = [
         // 中 3 の「自動でセンサーとモーターでうごかそう」のじゅんび
         audience: { grades: [4, 6], subject: SUBJECTS.GENERAL },
         lessons: [sensorLesson1],
+    }),
+    defineCourse({
+        id: 'narabekae-sagasu',
+        language: LANGUAGES.BLOCKS,
+        category: COURSE_CATEGORIES.BASICS,
+        // 小学校の情報の領域（次の学習指導要領の案の小 6「手作業とコンピュータで同じ並べ替え・検索」・#3700）。
+        // 高校の「探す・並べる・くらべる」につながる
+        audience: { grades: [6, 6], subject: SUBJECTS.GENERAL },
+        lessons: [sortLesson1],
     }),
     defineCourse({
         id: 'chihou-quiz-wo-tsukurou',

@@ -204,7 +204,8 @@ describe('groupStatusesByCategory (#2792)', () => {
         const blocks = COURSES.filter((c) => c.language === LANGUAGES.BLOCKS);
         const statuses = filterCourseStatuses(sortCoursesByCategory(blocks), emptyProgress(), '', nameOf);
         expect(ids(groupStatusesByCategory(statuses))).toEqual([
-            { category: 'basics', courses: ['kyou-kara-programmer'] },
+            // 小 3〜 → 小 6
+            { category: 'basics', courses: ['kyou-kara-programmer', 'narabekae-sagasu'] },
             { category: 'sound-and-shapes', courses: ['rizumu-wo-tsukurou', 'seitakakkei-wo-kakou'] },
             {
                 category: 'apps-and-games',
