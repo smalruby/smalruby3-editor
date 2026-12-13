@@ -1,3 +1,4 @@
+import { jaHira as koshienPracticeDifferencesMessages } from '../components/koshien-practice-differences/koshien-practice-differences.locale.js';
 import { jaHira as activityDiagramMessages } from '../lib/lessons/activity-diagram/activity-diagram.locale.js';
 import { jaHira as lessonsMessages } from '../lib/lessons/lessons.locale.js';
 
@@ -2356,6 +2357,7 @@ export default {
 
     ...lessonsMessages,
     ...activityDiagramMessages,
+    ...koshienPracticeDifferencesMessages,
     'gui.lessonTaskBar.ariaLabel': 'レッスンのかだい',
     'gui.lessonTaskBar.position': '{number} / {count}',
     'gui.lessonTaskBar.hint': 'ヒント',

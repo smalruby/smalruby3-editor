@@ -42,6 +42,7 @@
 甲子園の拡張機能を入れると、右の列（ステージとスプライトの場所）を練習ゲームにする。Studuino モードの練習用の基板と同じ置き方で、ステージとスプライトの一覧の代わりに、練習ゲームを右の列の高さいっぱいに出す。
 
 - **並べ方**: 縦に、見出し（「練習ゲーム」と状態の札: まだ始めていません・対戦中・ゴール！・止めました）→ 盤面（列の幅に合わせ、マスは 1:1。列が低いときは、点数とログが列に収まるところまで縮める）→ ターンと「すべて / じぶん」の切りかえ → 自分と相手の点数 → ログ（残りの高さでスクロール）。始める前は盤面の代わりに始め方の一言を出す。
+- **本番との違い**: 欄のいちばん下の右に、文字リンク「練習ゲームと本番の違いを見る」。押すと共有のモーダルで、違いの一覧を分けて見せる（中身は下の「練習ゲームと本番の違い」の表と同じ）。
 - **下の札**: 練習ゲームを出しているあいだは「〈名前〉・ステージは隠れています。」と「スプライトと背景を見る」を出す。札でステージと一覧を見せると、練習ゲームは隠れる（札も出さない）。
 - **練習ゲームのボタン**: 旗・止める・`>_` の右（`>_` と同じ形・盤面のマス目の絵）。甲子園を入れているあいだだけ出す。押すと練習ゲームを出す（コンソールも隠す）。出しているあいだは「押した」の見た目。
 - **`>_`**: 甲子園を入れているあいだは、コンソールの拡張機能がなくても出す。押すとコンソールだけを出し、閉じると練習ゲームに戻る。コンソールは自動では出さない。
@@ -138,6 +139,7 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 - `packages/scratch-gui/src/components/koshien-mock-panel/` — 練習ゲームパネル（画面には出さない）。盤面の描画（`drawGame`・マスの大きさを渡せる）と公式スプライト画像を、右の列の練習ゲームが使う
 - `packages/scratch-gui/src/components/koshien-practice-game/` — 右の列の練習ゲーム（見出し・盤面・点数・ログを縦に）
 - `packages/scratch-gui/src/components/koshien-right-column/` — 右の列を練習ゲームにし、スプライトと背景の一覧を下の札の後ろに隠す
+- `packages/scratch-gui/src/components/koshien-practice-differences/` — 練習ゲームと本番の違いの一覧のモーダルと、その文（`*.locale.js`。下の「練習ゲームと本番の違い」の表と同じ）
 - `packages/scratch-gui/src/components/koshien-practice-game-button/` — 旗・止める・`>_` の右の練習ゲームのボタン
 - `packages/scratch-gui/src/containers/koshien-mock-panel.jsx` — 右の列の練習ゲームの VM 連携（拡張機能が入っているか、`EXTENSION_ADDED` と `connectGame` と緑の旗（`PROJECT_START`）で練習ゲームを出す）。何も描かない
 - `packages/scratch-gui/src/components/koshien-settings-modal/` — 練習設定モーダル
@@ -209,7 +211,7 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 - アイテム（踏むと自動取得）: a お茶 +10 / b 和菓子 +20 / c 丁銀 +30 / d シロイルカ +40 / e 草薙剣 +60 / A 毒キノコ -10 / B 蛇 -20 / C トラバサミ -30 / D 爆弾 -40。両者が同じターンに同じマスで取ると得点は半分ずつ
 - 移動 5 ターンごとに歩行ボーナス +3
 - **妨害キャラクター**: ゴールから出現。近く（周囲 3 マス）のプレイヤーを追いかける（2 マス手前で止まる）。41 ターン目からは怒ってマップ全体を追跡。接触すると -10。草薙剣を取ったプレイヤーは接触で +30（撃退。復活しない）
-- **本番との違いは 1 つだけ**: 1 ターンの制限時間（壁時計タイムアウト）を再現しない。考えながら 1 命令ずつ実行できる
+- **本番との違い**: 1 ターンの制限時間（壁時計タイムアウト）を再現しない。考えながら 1 命令ずつ実行できる。そのほかの分かっている違いは、下の「練習ゲームと本番の違い」
 
 ### 本番と同じくエラーで止める書き方
 
@@ -233,6 +235,27 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 - 止まったあとは、エラーを含んでいた命令（例:「メッセージを (x: と x 座標をつなぐ) にする」）も、あとから押した命令も、ゲームに送らない。停止ボタンを押しても盤面とログは残る。緑の旗で新しいゲームになる。ゲームに接続していないときの振る舞いは、ふつうの Scratch と同じ。
 
 仕組み: 拡張機能が読み込まれたときに、`operator_join` / `operator_add` / `operator_subtract` / `operator_multiply` / `operator_divide` の関数を包む（upstream の `scratch3_operators.js` は変えない）。包んだ関数は、練習ゲームに接続しているあいだだけ値の型を確かめる（`ruby-type-check.js`）。
+
+## 練習ゲームと本番の違い
+
+練習ゲームは本番のゲームと同じルールで動くが、分かっている違いがいくつかある。練習ゲームの欄のいちばん下の「練習ゲームと本番の違いを見る」で、同じ一覧をモーダルで開ける（利用者が好きなときに確かめられる）。
+
+- 画面の文は `packages/scratch-gui/src/components/koshien-practice-differences/koshien-practice-differences.locale.js`（`en` / `ja` / `jaHira`）に 1 か所で置き、`src/locales/{en,ja,ja-Hira}.js` に spread する。
+- **この表と画面の `ja` の文（分け・違い・説明）は同じにする**。`test/unit/components/koshien-practice-differences.test.jsx` が、この表を読んで同じかを確かめる。項目を足す・直すときは、表と翻訳の 3 ファイル分を同じ PR で直す。
+- 説明の中の `…` は、画面ではコードの形で出す。
+
+| 分け | 違い | 説明 |
+|---|---|---|
+| 練習ゲームで再現しないこと | 1 ターンの制限時間 | 本番には 1 ターンに考えてよい時間の上限があります。練習ゲームでは時間を数えないので、1 命令ずつ考えながら動かせます。 |
+| 練習ゲームでは止まらないが、本番では止まることがある書き方 | 片側が空の「つなぐ」 | 「(相手の座標) と () をつなぐ」を、ルビーで `.to_s` を使わずに書くと（`koshien.other_player + ""`）、まだ相手を見ていないときに、本番では `NoMethodError` で止まります。練習ゲームでは `.to_s` と見分けられないので止めません。 |
+| 練習ゲームでは止まらないが、本番では止まることがある書き方 | 変数に入れたリストの範囲の外の項目 | 範囲の外の項目をいったん変数に入れてから計算に使うと、本番では止まりますが、練習ゲームでは止めません。 |
+| 練習ゲームでは止まらないが、本番では止まることがある書き方 | パレットで押したブロックのリストの範囲の外 | スクリプトに置かずに押したブロックでは、範囲の外の項目を見分けません（ふつうはこの違いは出ません）。 |
+| 練習ゲームと本番で結果が違うもの | まだ見ていない座標から経路を計算する | 経路の計算の出発が、まだ見ていない座標（値が無い）のとき、本番は項目が 1 つのリストを返します。練習ゲームはゴールまでの経路を返します。 |
+| 練習ゲームだけが止まる書き方 | 数に見える文字の ＜ ＞ | 「答え」のように数に見える文字を、数に見えない文字と ＜ ＞ で比べると、練習ゲームだけが止まります（本番では文字どうしで比べます）。 |
+| ブロックと本番（Ruby）で値が違うもの | (文字) × (数) | 「abc × 3」は、ブロックでは 0、本番では `"abcabcabc"` になります。 |
+| ブロックと本番（Ruby）で値が違うもの | 3 を入れた変数を「つなぐ」 | 3 を入れた変数どうしをつなぐと、ブロックでは `"33"`、本番では足し算で `6` になります。 |
+| ブロックと本番（Ruby）で値が違うもの | 座標の文字 "-1:0" | マップの外の座標を文字で書くと（例: `"-1:0"`）、本番には `[0, nil]` として届きます。 |
+
 
 ## 練習マップ
 
@@ -297,7 +320,7 @@ end
 ## テスト
 
 - VM 単体テスト: `packages/scratch-vm/test/unit/extension_koshien.js`（ブロック/クライアント）、`koshien_mock_game.js`（ゲームエンジン）、`koshien_map_utils.js`（ユーティリティ）、`koshien_green_flag_hats.js`（緑の旗 → 接続HAT起動を実 Runtime で検証）、`koshien_ruby_type_check.js`（本番と同じくエラーで止める書き方）
-- GUI 単体テスト: `packages/scratch-gui/test/unit/lib/koshien-mock-config.test.js`、`test/unit/components/koshien-settings-modal.test.jsx`、`test/unit/components/koshien-mock-panel.test.jsx`、`test/unit/containers/koshien-mock-panel.test.jsx`、`test/unit/reducers/koshien-mock-panel-reducer.test.js`、`test/unit/components/koshien-right-column.test.jsx`
+- GUI 単体テスト: `packages/scratch-gui/test/unit/lib/koshien-mock-config.test.js`、`test/unit/components/koshien-settings-modal.test.jsx`、`test/unit/components/koshien-mock-panel.test.jsx`、`test/unit/containers/koshien-mock-panel.test.jsx`、`test/unit/reducers/koshien-mock-panel-reducer.test.js`、`test/unit/components/koshien-right-column.test.jsx`、`test/unit/components/koshien-practice-differences.test.jsx`（違いの一覧の開け閉めと、docs の表と画面の文が同じか）
 - GUI integration テスト: `packages/scratch-gui/test/integration/koshien-right-column.test.js`（拡張機能を入れる → 右の列が練習ゲーム、`>_` → コンソール → 閉じると練習ゲーム、札 → ステージ → ボタンで戻る、ステージで旗 → 練習ゲーム）
 - 日本語モード: `packages/scratch-gui/test/unit/lib/dncl/dncl-koshien-*.test.js`（`dncl-koshien-practice-game.test.js` は `docs/dncl/koshien.md` の例の AI が練習ゲームでゴールすることを確かめる）
 

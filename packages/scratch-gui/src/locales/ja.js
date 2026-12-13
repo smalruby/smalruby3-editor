@@ -1,3 +1,4 @@
+import { ja as koshienPracticeDifferencesMessages } from '../components/koshien-practice-differences/koshien-practice-differences.locale.js';
 import { ja as activityDiagramMessages } from '../lib/lessons/activity-diagram/activity-diagram.locale.js';
 import { ja as lessonsMessages } from '../lib/lessons/lessons.locale.js';
 
@@ -2290,6 +2291,7 @@ export default {
 
     ...lessonsMessages,
     ...activityDiagramMessages,
+    ...koshienPracticeDifferencesMessages,
     'gui.lessonTaskBar.ariaLabel': 'レッスンの課題',
     'gui.lessonTaskBar.position': '{number} / {count}',
     'gui.lessonTaskBar.hint': 'ヒント',
