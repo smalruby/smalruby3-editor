@@ -726,10 +726,14 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 - **載せるもの**（上から）: EPIC の題・プレビュー・topic → develop の PR・トラッカーへのリンク（別タブ）→ 確認の観点（R1, R2 …。
   開く / する / OK / 出どころ、観点ごとに OK / NG とメモ）→ 決定待ち（EPIC の「決定待ち」まとめコメントの中身。採用しなかった
   指摘も入る。D1, D2 …。AI の推奨と、ほかの案、「推奨でよい / 別の案 / コメント」）→ 全体のコメント → 「答えを送る」。
-- **回ごとの進め方**（人間の決め・2026-12-13）: 1 回目は AI が全部を止まらずに確かめる（主に機能性）。2 回目も AI だけで、
-  1 回目の観点を全部引き継ぎ、1 回目の直しが効いたかと合わせて、ペルソナの問いで確かめ直す。3 回目からは、セッションの AI が
-  組ごとにホストの Chrome（headful）で画面を動かして人間に見せ、観点ごとに画面を撮って確認ページに載せる。人間はページで
-  画面を見ながら判定する。手順の正は `.claude/skills/release-check/SKILL.md`。
+- **回ごとの進め方**（人間の決め・2026-12-13）: **round 1・2 は autopilot が人間を待たずに行う**（`release-check.js` の
+  `AI_RELEASE_ROUNDS`）。子が全部済んで Release Check に入れるとき、daemon がトラッカーの 🙋 を外し、release-check の worker が
+  観点をまとめる（`collect`）→ headless の Playwright でプレビューを確かめて AI の結果を書く（`verify`。結果のコメントは
+  `bin/release-page-answer.js --source ai` で「AI（autopilot）がプレビューで確かめた」と書く）→ 結果を受けて NG ごとに直しの sub-issue を作る、
+  までを続ける。round 1 は主に機能性、round 2 は 1 回目の観点を全部引き継ぎ、1 回目の直しが効いたかと合わせてペルソナの問いで確かめ直す。
+  AI の回で全部 OK なら、マージの案内をせずに次の round の観点をまとめる。**round 3 から**は観点をまとめて 🙋 で人間に渡し、
+  セッションの AI が組ごとにホストの Chrome（headful）で画面を動かして人間に見せ、観点ごとに画面を撮って確認ページに載せる。
+  人間はページで画面を見ながら判定する。手順の正は `.claude/skills/release-check/SKILL.md`。
 - **観点ごとの画面**: 確認ページは db の `shots/round-N`（`{round, points:{R1:{shots:[{asset, caption}], aiNote}}}`）を見張り、
   観点のカードに画面（`/_blob/<asset の id>`。押すと別のタブで大きく開く）と「AI の見立て」を並べる。画面は artifact の asset で、
   セッションの AI が `upload_asset` で上げ、書く前に `release-page.js` の `normalizeReleaseShots` で形を確かめる。
