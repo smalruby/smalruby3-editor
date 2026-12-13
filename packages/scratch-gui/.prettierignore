@@ -854,6 +854,7 @@ test/unit/containers/*
 !test/unit/containers/use-before-unload-while.test.js
 !test/unit/containers/classroom-teacher-modal-leave.test.jsx
 !test/unit/containers/classroom-teacher-intl.test.jsx
+!test/unit/containers/alert-teacher-intl.test.jsx
 !test/unit/containers/classroom-teacher-modal-host.test.jsx
 !test/unit/containers/classroom-teacher-modal-hide-memory.test.jsx
 !test/unit/containers/classroom-teacher-work-bar.test.jsx

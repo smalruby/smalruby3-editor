@@ -71,12 +71,12 @@ Smalruby Classroom は、日本の学校の授業で Smalruby を使うための
 
 | 画面 | `ja-Hira` のときの言語 |
 |---|---|
-| 先生の画面: クラス管理（ログインを含む `ClassroomTeacherModalHost` の中）・先生のメニュー（お知らせを含む）・先生のパネル・作業の「戻る帯」・退室の知らせ | `ja`（漢字） |
-| 生徒の画面: 参加・席・課題・提出（`ClassroomModal`）・ピアのパネル・提出のリマインダー・メニューバーの「クラス」 | `ja-Hira`（ひらがな） |
+| 先生の画面: クラス管理（ログインを含む `ClassroomTeacherModalHost` の中）・先生のメニュー（お知らせを含む）・先生のパネル・作業の「戻る帯」・退室の知らせ・先生のログイン切れの帯 | `ja`（漢字） |
+| 生徒の画面: 参加・席・課題・提出（`ClassroomModal`）・ピアのパネル・提出のリマインダー・メニューバーの「クラス」・生徒のセッション切れの帯 | `ja-Hira`（ひらがな） |
 | 先生が書きこむレッスンの説明（課題のページ 1 の文。生徒が読む） | エディタの言語のまま（`ja-Hira` ならひらがな） |
 | 標準課題の課題のページの見出し | `ja`（中身の題・めあてが漢字の文なので、そろえる） |
 
-- しくみ: 先生の部品を `ClassroomTeacherIntl`（`src/containers/classroom-teacher-intl.jsx`）で包む。`ja-Hira` のときだけ、locale `ja`・文言を `ja` にした `IntlProvider` で包み、ほかの言語ではそのまま出す。包むかの判断は `src/lib/classroom-teacher-intl.js` の `teacherIntlOverride`。
+- しくみ: 先生の部品を `ClassroomTeacherIntl`（`src/containers/classroom-teacher-intl.jsx`）で包む（先生のログイン切れの帯は、upstream のアラートのコンテナ `src/containers/alert.jsx` の中で包む）。`ja-Hira` のときだけ、locale `ja`・文言を `ja` にした `IntlProvider` で包み、ほかの言語ではそのまま出す。包むかの判断は `src/lib/classroom-teacher-intl.js` の `teacherIntlOverride`。
 - 包んだ中では `intl.locale` が `ja` になるので、生徒が読む文の言語（レッスンの説明）は `intl.locale` ではなく、エディタの本来の言語（Redux の `locales.locale`）で決める（`useTeacherAssignment` の `editorLocale`）。
 - 先生が「先生の選んだ課題」から開く生徒の画面（`ClassroomModal`）は、生徒が見るものの確認なので包まない（ひらがなのまま）。
 
