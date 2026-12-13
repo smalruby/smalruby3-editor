@@ -1,0 +1,44 @@
+{
+  "ir": {
+    "version": 1,
+    "board": "studuino",
+    "ports": { "M1": "dc_motor", "M2": "dc_motor", "A0": "led", "A2": "touch_sensor" },
+    "variables": [{ "id": "v0", "init": 0 }],
+    "functions": [
+      {
+        "id": "f0",
+        "params": [{ "id": "a0", "type": "number" }, { "id": "a1", "type": "bool" }],
+        "body": [
+          { "op": "dc_motor_dir", "port": "M1", "dir": "normal" },
+          { "op": "dc_motor_dir", "port": "M2", "dir": "normal" },
+          { "op": "if", "cond": { "arg": "a1" },
+            "then": [{ "op": "led", "port": "A0", "on": true }],
+            "else": [{ "op": "led", "port": "A0", "on": false }] },
+          { "op": "call", "fn": "f1", "args": [{ "arg": "a0" }] }
+        ]
+      },
+      {
+        "id": "f1",
+        "params": [{ "id": "a0", "type": "number" }],
+        "body": [
+          { "op": "dc_motor_speed", "port": "M1", "speed": { "num": 200 } },
+          { "op": "dc_motor_speed", "port": "M2", "speed": { "num": 200 } },
+          { "op": "wait", "secs": { "arg": "a0" } },
+          { "op": "dc_motor_stop", "port": "M1", "mode": "brake" },
+          { "op": "dc_motor_stop", "port": "M2", "mode": "brake" }
+        ]
+      },
+      {
+        "id": "f2",
+        "params": [],
+        "body": [{ "op": "change", "var": "v0", "by": { "num": 1 } }]
+      }
+    ],
+    "main": [
+      { "op": "forever", "body": [
+        { "op": "call", "fn": "f0", "args": [{ "num": 1 }, { "op": "button", "kind": "touch_sensor", "port": "A2" }] },
+        { "op": "call", "fn": "f2", "args": [] }
+      ] }
+    ]
+  }
+}

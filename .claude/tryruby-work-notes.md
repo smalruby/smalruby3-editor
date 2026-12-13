@@ -5,7 +5,7 @@
 Ruby 公式サイトからリンクされている [TryRuby](https://try.ruby-lang.org/) の全56レッスンのサンプルコードを、スモウルビーの Ruby タブで入力してブロックに変換できるようにする作業。
 
 - Issue: #524 (TryRuby 互換性), #529 (Ruby 拡張機能再設計)
-- TryRuby ソース: `/Users/kouji/ghq/github.com/ruby/TryRuby`
+- TryRuby ソース: `$(ghq root)/github.com/ruby/TryRuby`
 - 日本語チュートリアル: `translations/ja/try_ruby_*.md` (56ファイル)
 
 ## 完了した作業

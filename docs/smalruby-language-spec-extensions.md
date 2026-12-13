@@ -159,31 +159,36 @@ Allow users to interact over a computer network. (Requires internet connection)
 
 Control the Studuino board of Artec's ArtecRobo robot kit and the parts connected to it (sensors, LEDs, motors, servo).
 
-The blocks write `studuino.`. The older receiver `smalrubot_s1.` (e.g. `smalrubot_s1.action("forward")`) is still read; the method names and arguments are the same.
+The blocks write `studuino.`, with the choices as symbols (`:forward`). The older forms are still read: the receiver `smalrubot_s1.`, choices written as strings (`"forward"`), and the older names `led(position, true/false)`, `get_motor_speed(position)` and `dc_motor(motor, direction[, secs])`. They are written back in the new forms.
 
 ### Commands
 
 | Method | Description | Example |
 |---|---|---|
-| `studuino.action(action)` | Perform action | `studuino.action("forward")` |
-| `studuino.action(action, secs)` | Perform action for seconds | `studuino.action("forward", 1)` |
+| `studuino.action(:action)` | Perform action | `studuino.action(:forward)` |
+| `studuino.action(:action, secs)` | Perform action for seconds | `studuino.action(:forward, 1)` |
 | `studuino.bend_arm(degree, secs)` | Bend arm | `studuino.bend_arm(90, 1)` |
-| `studuino.led(position, true/false)` | Turn LED on/off | `studuino.led("left", true)` |
-| `studuino.set_motor_speed(position, speed)` | Set motor speed | `studuino.set_motor_speed("left", 100)` |
+| `studuino.turn_led_on(:position)` | Turn LED on | `studuino.turn_led_on(:left)` |
+| `studuino.turn_led_off(:position)` | Turn LED off | `studuino.turn_led_off(:left)` |
+| `studuino.set_motor_speed(:position, speed)` | Set motor speed | `studuino.set_motor_speed(:left, 100)` |
+| `studuino.control_motor(:motor, :direction)` | Move one DC motor | `studuino.control_motor(:M1, :normal)` |
+| `studuino.control_motor(:motor, :direction, secs)` | Move one DC motor for seconds, then stop | `studuino.control_motor(:M1, :normal, 0.5)` |
 | `studuino.arm_calibration = degree` | Set arm calibration | `studuino.arm_calibration = 0` |
 
 ### Reporters
 
 | Method | Description | Example |
 |---|---|---|
-| `studuino.sensor_value(position)` | Get sensor value | `studuino.sensor_value("left")` |
-| `studuino.get_motor_speed(position)` | Get motor speed | `studuino.get_motor_speed("left")` |
+| `studuino.sensor_value(:sensor)` | Get sensor value | `studuino.sensor_value(:left)` |
+| `studuino.motor_speed(:position)` | Get motor speed | `studuino.motor_speed(:left)` |
 
-**Action values**: `"forward"`, `"backward"`, `"left"`, `"right"`, `"stop"`
+**Action values**: `:forward`, `:backward`, `:left`, `:right`, `:stop`
 
-**Position values** (`led` / `set_motor_speed` / `get_motor_speed`): `"left"` (LED A0, DC motor M1), `"right"` (LED A1, DC motor M2)
+**DC motor values** (`control_motor`): motor `:M1` / `:M2`, direction `:normal`, `:reverse`, `:stop`
 
-**Sensor values** (`sensor_value`): `"light"` (A6), `"ir_a4"` (infrared / photoreflector A4), `"ir_a5"` (infrared / photoreflector A5), `"touch"` (A2), `"sound"` (A7), `"left"` (same as `"ir_a4"`), `"right"` (same as `"ir_a5"`)
+**Position values** (`turn_led_on` / `turn_led_off` / `set_motor_speed` / `motor_speed`): `:left` (LED A0, DC motor M1), `:right` (LED A1, DC motor M2)
+
+**Sensor values** (`sensor_value`): `:light` (A6), `:ir_a4` (infrared / photoreflector A4), `:ir_a5` (infrared / photoreflector A5), `:touch` (A2), `:sound` (A7), `:left` (same as `:ir_a4`), `:right` (same as `:ir_a5`)
 
 ---
 

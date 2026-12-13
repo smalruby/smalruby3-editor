@@ -7,11 +7,12 @@
  *
  * It is drawn over the whole page (portal) while the assignment detail stays mounted
  * underneath, so the detail's 30-second refresh keeps changing the seats here too.
- * Esc and［閉じる］go back. The stream's［⛶ 全画面で映す］opens the same screen.
+ * ［閉じる］goes back; Escape does the same (#3484). The stream's
+ * ［⛶ 全画面で映す］opens the same screen.
  */
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
-import React, { useEffect } from 'react';
+import React from 'react';
 import ReactDOM from 'react-dom';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { summarizeAssignmentRow } from '../../lib/classroom-assignment-utils.js';
@@ -25,6 +26,7 @@ import SeatColorLegend, {
     SEAT_COLOR_MARKS,
     memberSeatColorKind,
 } from './seat-color-legend.jsx';
+import useEscapeLayer from './use-escape-layer.js';
 
 export const projectionMessages = defineMessages({
     open: {
@@ -111,20 +113,8 @@ const projectionSeats = ({ studentCount, memberMap, lessonTiles, lessonStatus = 
 
 const TeacherProjectionView = ({ classroom, group, lessonStatus, lessonTiles, members, submitsWork, onClose }) => {
     const intl = useIntl();
-    // Esc goes back to the assignment only (stopped here so it does not close the modal too).
-    useEffect(() => {
-        const handleKey = (e) => {
-            if (e.key !== 'Escape') return;
-            // Capture on document + stopImmediatePropagation: nothing else (the modal,
-            // another document listener) sees this Escape.
-            e.stopImmediatePropagation();
-            e.stopPropagation();
-            e.preventDefault();
-            onClose();
-        };
-        document.addEventListener('keydown', handleKey, true);
-        return () => document.removeEventListener('keydown', handleKey, true);
-    }, [onClose]);
+    // Esc is［閉じる］(#3484): back to the assignment, the focus on the button that opened it.
+    useEscapeLayer(true, onClose);
 
     const memberMap = React.useMemo(() => {
         const map = {};
@@ -145,7 +135,7 @@ const TeacherProjectionView = ({ classroom, group, lessonStatus, lessonTiles, me
     const summary = summarizeAssignmentRow({ members, studentCount });
     const cleared = tilesReady ? clearedSummary(lessonTiles).cleared : '-';
     const showSubmitted = !isLesson || submitsWork;
-    const className = group ? formatClassLabel(group) : classroom.className;
+    const className = group ? formatClassLabel(group, intl) : classroom.className;
 
     return ReactDOM.createPortal(
         <div

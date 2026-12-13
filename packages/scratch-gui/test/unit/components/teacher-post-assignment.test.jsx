@@ -29,7 +29,7 @@ describe('TeacherPostAssignment', () => {
     test('shows the class label in the class-detail format (name + year), no "Target:" prefix', () => {
         renderPost();
         const phase = byTestId('classroom-phase-teacher-post-assignment');
-        expect(phase.textContent).toContain('技術 2026年度');
+        expect(phase.textContent).toContain('技術 2026 school year');
         expect(phase.textContent).not.toContain('Target:');
     });
 
@@ -65,6 +65,8 @@ describe('TeacherPostAssignment', () => {
         await waitFor(() => expect(byTestId('classroom-post-assignment-success')).toBeInTheDocument());
         const link = byTestId('classroom-view-posted-assignment');
         expect(link).toHaveAttribute('href', 'https://classroom.google.com/c/abc');
+        // It opens a new tab, so it carries the external link icon (#3000).
+        expect(link.querySelector('[data-testid="external-link-icon"]')).toBeInTheDocument();
 
         fireEvent.click(byTestId('classroom-post-assignment-done'));
         expect(onBack).toHaveBeenCalled();

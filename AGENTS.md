@@ -64,6 +64,13 @@ Each package defines its own `test` and `build` scripts; see "Packages at a glan
 [Conventional Commits](https://www.conventionalcommits.org/) format. A commit that doesn't conform will be
 rejected by the pre-commit hook.
 
+<!-- === Smalruby: Start of commit hooks without husky === -->
+In Smalruby the hooks live in `.githooks/` (`core.hooksPath=.githooks`) and need node only — no husky, no
+`node_modules`. Smalruby does **not** check the form of commit messages (no commit-msg hook, no commitlint in
+CI; see `docs/adr/0009-stop-checking-commit-messages.ja.md`). Conventional Commits is still the style to write in.
+See the commit hooks section of `.claude/skills/upstream-merge/phase2-conflicts.md`.
+<!-- === Smalruby: End of commit hooks without husky === -->
+
 ## Repository layout
 
 ```text

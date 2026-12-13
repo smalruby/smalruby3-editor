@@ -6,6 +6,8 @@ argument-hint: "[期間: 1h, 6h, 24h, 7d など（デフォルト: 24h）] [ス�
 
 # /rubytee-monitor - Rubytee CloudWatch モニタリング
 
+> **ホストの Claude で動かす。devcontainer（autopilot が動く場所）では動かさない。** 本番のデータを見るため。コンテナの AWS のユーザーは Bot の鍵しか読めない（`.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
+
 Rubytee relay の CloudWatch ログを取得・分析し、不適切な利用パターン、コスト異常、システムエラーを検出する。
 
 ## 引数の解析
@@ -29,7 +31,7 @@ relay で Claude を呼ぶのは「ルビティーにまかせる」の **worker
 - worker `/aws/lambda/RubyteeRelayTakeoverWorker<suffix>`: Claude の呼び出しごとの `rubytee_takeover_response`（JSON）と、Claude のエラー
 - 受け口 `/aws/lambda/RubyteeRelayHandler<suffix>`: レート制限で断った記録（`[RateLimit] Takeover blocked`）など。Claude は呼ばない
 
-コンテナ内では AWS CLI を直接実行する（`AWS_PROFILE=smalruby AWS_REGION=ap-northeast-1`）。
+ホストで AWS CLI を直接実行する（コンテナは AWS にログインしない。`AWS_PROFILE=admin AWS_REGION=ap-northeast-1`）。
 
 **ログ取得用の AWS CLI コマンド**:
 

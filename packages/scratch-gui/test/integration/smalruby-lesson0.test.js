@@ -1,6 +1,6 @@
 /**
  * Integration tests for lesson 0「スモウルビーをたんけんしよう」（#2134）.
- * - レッスン表: レッスン 0 がコースの最初に出て、コースの数（n / 11）には入らない。
+ * - レッスン表: レッスン 0 がコースの最初に出て、コースの数（n / 13）には入らない。
  * - 0-1: ステージのネコをマウスでつかんで動かすと「できた！」。
  * - 0-3: 2 つのブロックをくっつけたプログラムを、コードエリアで押すと「できた！」。
  * - 0-7: ヒントは押すもの 1 つを指し、そのページの操作（タブ・2 つめの絵）ができたら自分で次のページへ進む。
@@ -84,7 +84,7 @@ describe('Lesson 0 (#2134)', () => {
         await driver.quit();
     });
 
-    test('the lessons library shows lesson 0 first, outside the 11 of the course', async () => {
+    test('the lessons library shows lesson 0 first, outside the 13 of the course', async () => {
         await loadEditor();
         await driver.executeScript(`document.querySelector('[data-testid="menu-bar-lessons"]').click()`);
         await findByXpath(byTestId('lessons-library-lesson-blocks-l0'));
@@ -95,7 +95,7 @@ describe('Lesson 0 (#2134)', () => {
         const progress = await driver.executeScript(
             `return document.querySelector('[data-testid="lessons-library-course-kyou-kara-programmer"] [data-testid="lessons-library-course-progress-text"]').textContent`,
         );
-        expect(progress).toMatch(/0 \/ 11/);
+        expect(progress).toMatch(/0 \/ 13/);
         expect(await getLogs()).toEqual([]);
     });
 
@@ -157,7 +157,7 @@ describe('Lesson 0 (#2134)', () => {
         const page = () =>
             driver.executeScript(`return document.querySelector('[data-testid="lesson-hint-position"]').textContent`);
         const waitForPage = (n) =>
-            driver.wait(async () => new RegExp(`\\b${n}\\D+6\\b`).test(await page()), 5000, `hint page ${n}`);
+            driver.wait(async () => new RegExp(`\\b${n}\\D+7\\b`).test(await page()), 5000, `hint page ${n}`);
         await waitForPage(1);
         expect(await attrByTestId('lesson-hint', 'data-target')).toBe('costumes-tab');
         await clickAt(await centerOf('[class*="gui_tab_"]:nth-child(2)'));

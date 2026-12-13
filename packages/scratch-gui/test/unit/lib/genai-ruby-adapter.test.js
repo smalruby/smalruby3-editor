@@ -1,6 +1,10 @@
 import { EventEmitter } from 'events';
+import { rubyToDncl } from '../../../src/lib/dncl/ruby-to-dncl';
 import { editorErrors, lineDecorations, makeRubyTabAdapterFactory } from '../../../src/lib/genai-ruby-adapter.js';
 import { runTakeover } from '../../../src/lib/genai-takeover.js';
+import { loadPrism } from '../../../src/lib/prism-parser';
+
+beforeAll(() => loadPrism());
 
 const makeTarget = ({ id, name, isStage = false, code = '', sounds = [], costumes = [] }) => ({
     id,
@@ -110,7 +114,11 @@ const setup = ({ mode = 'ruby', editorValue = 'move(1)\n', markers = [] } = {}) 
             shownListeners.add(listener);
             return () => shownListeners.delete(listener);
         },
-        deps: { toCode: (t) => t.code, toBlocks: fakeToBlocks },
+        // The Japanese tab asks for the scripts in the written order (orderedCode, issue #2550).
+        deps: {
+            toCode: (t, options) => (options && options.keepScriptOrder && t.orderedCode) || t.code,
+            toBlocks: fakeToBlocks,
+        },
     });
     return {
         adapter: createAdapter({ vm, intl: null, rubyVersion: '2', scratchBlocks: null }),
@@ -557,7 +565,7 @@ describe('the Ruby tab adapter in the Japanese (DNCL) mode (#1402)', () => {
     test('offers the kinds of trouble of DNCL and asks with the DNCL in the editor', () => {
         const markers = [{ severity: 8, startLineNumber: 2, message: 'まちがい' }];
         const { adapter } = setup({ mode: 'dncl', editorValue: dncl, markers });
-        expect(adapter.problemKinds).toEqual(['wrong-answer', 'error', 'how-write', 'how-think']);
+        expect(adapter.problemKinds).toEqual(['wrong-answer', 'error', 'how-write', 'how-think', 'exam-practice']);
         expect(adapter.language).toBe('dncl');
         const prompt = adapter.buildPrompt({ kindLabel: 'エラーが出る', text: 'y', assignmentName: null });
         expect(prompt).toContain('```\nx ← 1\n表示する(x)\n```');
@@ -566,9 +574,24 @@ describe('the Ruby tab adapter in the Japanese (DNCL) mode (#1402)', () => {
         expect(prompt).not.toContain('"Pop"');
     });
 
-    test('asks the rewrite in DNCL, and in Ruby in the other modes', () => {
+    // #2661: practicing a problem like the exam asks for a new problem, not a fix.
+    test('asks for a practice problem when the kind is exam-practice', () => {
+        const { adapter } = setup({ mode: 'dncl', editorValue: dncl });
+        const prompt = adapter.buildPrompt({
+            kindId: 'exam-practice',
+            kindLabel: '試験に近い問題で練習したい',
+            text: 'y',
+            assignmentName: null,
+        });
+        expect(prompt).toContain('【練習したいこと】');
+        expect(prompt).toContain('【いまのプログラム（参考。練習問題には使わなくてよい）】');
+    });
+
+    test('asks the rewrite in the standard form, and in Ruby in the other modes', () => {
         const params = { code: 'x ← 1\n', problems: ['p'] };
-        expect(setup({ mode: 'dncl' }).adapter.rewritePrompt(params)).toContain('DNCL の書き方で');
+        expect(setup({ mode: 'dncl' }).adapter.rewritePrompt(params)).toContain(
+            '共通テスト用プログラム表記の書き方で',
+        );
         expect(setup().adapter.rewritePrompt(params)).toContain('```ruby');
         expect(setup().adapter.language).toBe('ruby');
     });
@@ -591,6 +614,16 @@ describe('the Ruby tab adapter in the Japanese (DNCL) mode (#1402)', () => {
         const result = await adapter.check(wrapDncl('NG\n'));
         expect(result.ok).toBe(false);
         expect(result.problems).toEqual([{ type: 'error', sprite: null, row: 0, text: 'NG' }]);
+    });
+
+    test('reads a sprite no longer in the editor in the order its scripts were written', async () => {
+        const { adapter, vm, dee } = setup({ mode: 'dncl', editorValue: dncl });
+        const abby = vm.editingTarget;
+        abby.code = 'console.puts(1)\n';
+        abby.orderedCode = 'console.puts(2)\n';
+        vm.switchTo(dee);
+        const result = await adapter.check(wrapDncl('x ← 2\n表示する(x)\n'), { target: abby });
+        expect(result.parts[0].before).toBe(rubyToDncl('console.puts(2)\n').dncl);
     });
 
     test('switches a sprite no longer in the editor through Ruby', async () => {

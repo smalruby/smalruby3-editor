@@ -1,7 +1,7 @@
 /**
  * Integration tests for the lesson hint balloon (ヒントの吹き出し).
  * レッスンモードに入る → ヒントの 1 ページ目が自動で開く → 吹き出しに本物のブロックが描かれ、指す場所と初回だけの
- * スポットライトがある → 進める → 最後に「正解のプログラムを確認する」→ 確認（いいえで何もしない／はいで入れる）
+ * スポットライトがある → 進める → 最後に「正解のプログラムを確認する」→ 確認（やめるで何もしない／正解のプログラムにするで入れる）
  * → 2 回目はスポットライト無し。吹き出しはヘッダーをドラッグして動かせる（画面の外には出ない）・「おわり」で閉じる。
  */
 import path from 'path';
@@ -119,7 +119,7 @@ describe('Smalruby Lessons: hint balloon', () => {
         expect(await countByTestId(driver, 'lesson-hint-next')).toBe(0);
         expect(await textByTestId(driver, 'lesson-hint-finish')).toBe('Finish');
 
-        // 押すと確認が出る。「いいえ」では何も変わらない
+        // 押すと確認が出る。「やめる」では何も変わらない
         expect(await textByTestId(driver, 'lesson-hint-insert-code')).toBe('See the correct program');
         await clickByTestId(driver, 'lesson-hint-insert-code');
         await findByXpath(byTestId('lesson-hint-insert-code-confirm'));
@@ -132,7 +132,7 @@ describe('Smalruby Lessons: hint balloon', () => {
         expect(await countByTestId(driver, 'lesson-hint')).toBe(1);
         expect(await editingTargetOpcodes(driver)).toEqual([]);
 
-        // 「はい」で今までの「プログラムを入れる」と同じ（ブロックが入って吹き出しが閉じる）
+        // 「正解のプログラムにする」で今までの「プログラムを入れる」と同じ（ブロックが入って吹き出しが閉じる）
         await clickByTestId(driver, 'lesson-hint-insert-code');
         await clickByTestId(driver, 'lesson-hint-insert-code-yes');
         await driver.wait(

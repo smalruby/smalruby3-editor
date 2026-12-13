@@ -165,6 +165,10 @@ const storedTeacherSession = loadTeacherSession();
 const initialState = {
     modalVisible: false,
     teacherModalVisible: false,
+    // Class management was opened and is kept (hidden) until a logout (#1990):
+    // ClassroomTeacherModalHost keeps it mounted, and the teacher menu then
+    // offers「クラス管理に戻る」(#3220).
+    teacherModalOpened: false,
     role: storedSession ? 'student' : null,
     classroomId: storedSession?.classroomId || null,
     className: storedSession?.className || null,
@@ -271,7 +275,7 @@ const reducer = (state, action) => {
             return { ...state, modalVisible: false };
         case OPEN_TEACHER_MODAL:
             // Back in class management: the bar to go back has done its job (#1990).
-            return { ...state, teacherModalVisible: true, teacherOpenedWork: null };
+            return { ...state, teacherModalVisible: true, teacherModalOpened: true, teacherOpenedWork: null };
         case CLOSE_TEACHER_MODAL:
             return { ...state, teacherModalVisible: false };
         case SET_SESSION: {
@@ -401,6 +405,7 @@ const reducer = (state, action) => {
             return {
                 ...state,
                 teacherModalVisible: true,
+                teacherModalOpened: true,
                 teacherNavTarget: action.target,
                 teacherNavMemberId: action.memberId || null,
                 teacherOpenedWork: null,
@@ -417,6 +422,8 @@ const reducer = (state, action) => {
                 teacherOpenedWork: null,
                 teacherHasUnsavedWork: false,
                 teacherLogoutCount: state.teacherLogoutCount + 1,
+                // A hidden screen is dropped (ClassroomTeacherModalHost unmounts it); a shown one stays.
+                teacherModalOpened: state.teacherModalVisible,
             };
         case SET_TEACHER_HAS_UNSAVED_WORK:
             return state.teacherHasUnsavedWork === action.unsaved

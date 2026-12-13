@@ -1,6 +1,6 @@
 {
     "studuino.action": {
-        "snippet": "studuino.action(\"${1:forward}\")",
+        "snippet": "studuino.action(:${1:forward})",
         "description": "[進める▼]",
         "type": "function",
         "labelJa": "進める",
@@ -48,7 +48,7 @@
         "sortText": "17z_tomeru"
     },
     "studuino.action-in": {
-        "snippet": "studuino.action(\"${1:forward}\", ${2:0.5})",
+        "snippet": "studuino.action(:${1:forward}, ${2:0.5})",
         "description": "(0.5) 秒 [進める▼]",
         "type": "function",
         "labelJa": "秒進める",
@@ -64,7 +64,7 @@
         "sortText": "17_aamuwo_mageru"
     },
     "studuino.sensor_value": {
-        "snippet": "studuino.sensor_value(\"${1:light}\")",
+        "snippet": "studuino.sensor_value(:${1:light})",
         "description": "[光センサー (A6)▼] の値",
         "type": "variable",
         "labelJa": "センサーの値",
@@ -128,23 +128,23 @@
         "sortText": "17z_migi"
     },
     "studuino.led_on": {
-        "snippet": "studuino.led(\"${1:left}\", true)",
+        "snippet": "studuino.turn_led_on(:${1:left})",
         "description": "[左▼] のLED (左:A0, 右:A1) をオンにする",
         "type": "function",
         "labelJa": "LEDをオンにする",
-        "filterText": "ledwo on ni suru LEDをオンにする studuino smalrubot led on",
+        "filterText": "ledwo on ni suru LEDをオンにする studuino smalrubot led on turn_led_on",
         "sortText": "17_ledwo_on_ni_suru"
     },
     "studuino.led_off": {
-        "snippet": "studuino.led(\"${1:left}\", false)",
+        "snippet": "studuino.turn_led_off(:${1:left})",
         "description": "[左▼] のLED (左:A0, 右:A1) をオフにする",
         "type": "function",
         "labelJa": "LEDをオフにする",
-        "filterText": "ledwo off ni suru LEDをオフにする studuino smalrubot led off",
+        "filterText": "ledwo off ni suru LEDをオフにする studuino smalrubot led off turn_led_off",
         "sortText": "17_ledwo_off_ni_suru"
     },
     "studuino.get_motor_speed": {
-        "snippet": "studuino.get_motor_speed(\"${1:left}\")",
+        "snippet": "studuino.motor_speed(:${1:left})",
         "description": "[左▼] のDCモーター (左:M1, 右:M2) の速度 (%)",
         "type": "variable",
         "labelJa": "DCモーターの速度",
@@ -152,7 +152,7 @@
         "sortText": "17_moatano_sokudo"
     },
     "studuino.set_motor_speed": {
-        "snippet": "studuino.set_motor_speed(\"${1:left}\", ${1:50})",
+        "snippet": "studuino.set_motor_speed(:${1:left}, ${2:50})",
         "description": "[左▼] のDCモーター (左:M1, 右:M2) の速度を (50) (%) にする",
         "type": "function",
         "labelJa": "DCモーターの速度にする",
@@ -160,19 +160,19 @@
         "sortText": "17_motaano_sokudoni_suru"
     },
     "studuino.dc_motor": {
-        "snippet": "studuino.dc_motor(\"${1:M1}\", \"${2:normal}\")",
+        "snippet": "studuino.control_motor(:${1:M1}, :${2:normal})",
         "description": "DCモーター [M1▼] を [正転させる▼]",
         "type": "function",
         "labelJa": "DCモーターを正転させる",
-        "filterText": "dcmoutaawo seitensaseru DCモーターを正転させる studuino smalrubot dc_motor motor M1 M2",
+        "filterText": "dcmoutaawo seitensaseru DCモーターを正転させる studuino smalrubot control_motor dc_motor motor M1 M2",
         "sortText": "17_dcmoutaawo_ugokasu"
     },
     "studuino.dc_motor-in": {
-        "snippet": "studuino.dc_motor(\"${1:M1}\", \"${2:normal}\", ${3:0.5})",
+        "snippet": "studuino.control_motor(:${1:M1}, :${2:normal}, ${3:0.5})",
         "description": "(0.5) 秒 DCモーター [M1▼] を [正転させる▼]",
         "type": "function",
         "labelJa": "秒DCモーターを正転させる",
-        "filterText": "byou dcmoutaawo seitensaseru 秒DCモーターを正転させる studuino smalrubot dc_motor motor seconds",
+        "filterText": "byou dcmoutaawo seitensaseru 秒DCモーターを正転させる studuino smalrubot control_motor dc_motor motor seconds",
         "sortText": "17_byou_dcmoutaawo_ugokasu"
     },
     "studuino.m-normal": {

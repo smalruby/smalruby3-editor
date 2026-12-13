@@ -193,7 +193,7 @@ function summarizeChecks(checkRuns) {
 const LEARNINGS_PR_ALLOWED_RE = /^(docs\/|\.claude\/)/;
 
 /**
- * 学びの PR を AI がマージしてよいか（純粋関数）。`.claude/` と `docs/` だけを変え、
+ * 学びの PR を人間に Approve とマージを頼んでよいか（純粋関数・Bot はマージしない・#3259）。`.claude/` と `docs/` だけを変え、
  * CI が全部通っていて、開いていて、base が develop のときだけ。
  * @param {{state: string, merged?: boolean, base: string, files: string[], checks: string, draft?: boolean}} info
  * @returns {{ok: boolean, reason: string}}
@@ -216,15 +216,16 @@ function canMergeLearningsPr(info) {
  * モニターに出す学びの操作（純粋関数）。
  *  - PR が無く、たまっていれば `create`（PR を作る）
  *  - PR を作っている途中なら `creating`
- *  - PR があれば `merge`（押すと CI を確かめ、通っていればマージ）
+ *  - PR があれば `merge`（押すと PR を開き、CI を確かめる。Approve とマージは人間が GitHub で行う・#3259）
  *  - それ以外は `none`
  * @param {{plan: object, pr: object|null, creating?: boolean, merging?: boolean}} s
  * @returns {{action: string, label: string, disabled: boolean}}
  */
 function learningsAction(s) {
     if (s.creating) return { action: 'creating', label: '⏳ PR を作っています', disabled: true };
-    if (s.merging) return { action: 'merging', label: '⏳ CI を確かめています', disabled: true };
-    if (s.pr && s.pr.number) return { action: 'merge', label: `✅ PR #${s.pr.number} をマージ（CI が通っていれば）`, disabled: false };
+    if (s.merging) return { action: 'merging', label: '⏳ PR を確かめています', disabled: true };
+    // develop は人間の Approve が必須なので、Bot はマージしない。押すと PR を開き、CI を確かめる（#3259）
+    if (s.pr && s.pr.number) return { action: 'merge', label: `👀 PR #${s.pr.number} を開く（GitHub で Approve してマージ）`, disabled: false };
     if (s.plan && s.plan.ready) return { action: 'create', label: `📝 学び ${s.plan.count} 件を PR にする`, disabled: false };
     return { action: 'none', label: (s.plan && s.plan.reason) || '', disabled: true };
 }

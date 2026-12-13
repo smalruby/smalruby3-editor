@@ -120,6 +120,20 @@ describe('lessons/block-defaults', () => {
             // ほかのブロックはそのまま
             expect(inputFieldOf(blockOf(xml, 'sound_playuntildone'), 'SOUND_MENU').textContent).toBe('Meow');
         });
+        test('adds the field of a menu shadow the toolbox does not write ("touching [edge ▼]?")', () => {
+            const before = toolbox();
+            expect(inputFieldOf(blockOf(before, 'sensing_touchingobject'), 'TOUCHINGOBJECTMENU')).toBeNull();
+            const xml = applyBlockDefaultsToToolboxXml(before, {
+                sensing_touchingobject: { fields: {}, inputs: { TOUCHINGOBJECTMENU: '_edge_' } },
+            });
+            const block = blockOf(xml, 'sensing_touchingobject');
+            const field = inputFieldOf(block, 'TOUCHINGOBJECTMENU');
+            expect(field.getAttribute('name')).toBe('TOUCHINGOBJECTMENU');
+            expect(field.textContent).toBe('_edge_');
+            expect(field.parentNode.getAttribute('type')).toBe('sensing_touchingobjectmenu');
+            // ブロックそのものにはフィールドを足さない
+            expect(fieldOf(block, 'TOUCHINGOBJECTMENU')).toBeUndefined();
+        });
         test('sets the blocks of an extension category too', () => {
             const ext =
                 '<category name="Text to Speech" id="text2speech"><block type="text2speech_speakAndWait">' +

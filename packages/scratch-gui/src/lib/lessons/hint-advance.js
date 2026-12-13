@@ -15,7 +15,7 @@ export const ADVANCE_KINDS = Object.freeze([
     'placed',
     // {together: [opcode, ...]}: そのブロックが全部 1 つのスクリプトにつながった
     'together',
-    // {tab: 'code' | 'costumes' | 'sounds'}: そのタブを開いた
+    // {tab: 'code' | 'costumes' | 'sounds' | 'ruby'}: そのタブを開いた
     'tab',
     // {costume: n}: いま選んでいるスプライトの絵が n 番目（1 から）になった
     'costume',
@@ -134,7 +134,7 @@ const shadowValue = (container, id) => {
  * いまのエディタの様子（`isStepAdvanced` が見るもの）を VM から集める。VM は読むだけ。
  * @param {object} vm - VM。
  * @param {object} [ui] - VM の外の様子。
- * @param {?string} [ui.activeTab] - いまのタブ（'code' / 'costumes' / 'sounds'）。
+ * @param {?string} [ui.activeTab] - いまのタブ（'code' / 'costumes' / 'sounds' / 'ruby'）。
  * @param {Array<string>} [ui.paletteClicks] - パレットで押して動いたブロックの opcode（押した順）。
  * @param {number} [ui.focusClicks] - 指しているものを押した回数。
  * @returns {object} 様子。

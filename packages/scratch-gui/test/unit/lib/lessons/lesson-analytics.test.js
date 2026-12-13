@@ -11,7 +11,9 @@ import {
     createLessonAnalyticsMemo,
     lessonAnalyticsSnapshot,
     lessonEventIds,
+    materialOpenEvent,
     sendLessonEvent,
+    sendMaterialOpenEvent,
     stepLessonAnalytics,
 } from '../../../../src/lib/lessons/lesson-analytics';
 
@@ -432,5 +434,47 @@ describe('activity diagram analytics (#1647)', () => {
         const none = jest.fn();
         sendActivityDiagramEvent({ ...closed, teacherLoggedIn: true }, 'sprite', none);
         expect(none).not.toHaveBeenCalled();
+    });
+});
+
+describe('related material analytics (#2795)', () => {
+    const course = {
+        id: 'chat-wo-tsukurou',
+        materials: [{ id: 'kairyudo-twoway-web' }, { id: 'worksheet-d2-chat' }],
+    };
+
+    test('material_open has the material id as the label and the course id; the other items are undefined', () => {
+        expect(materialOpenEvent(course, 'worksheet-d2-chat')).toEqual({
+            category: 'lessons',
+            action: LESSON_EVENTS.MATERIAL_OPEN,
+            label: 'worksheet-d2-chat',
+            course_id: 'chat-wo-tsukurou',
+            lesson_id: undefined,
+            challenge_id: undefined,
+            from_assignment: undefined,
+            page: undefined,
+            seconds: undefined,
+        });
+        expect(LESSON_EVENTS.MATERIAL_OPEN).toBe('material_open');
+    });
+
+    test('nothing for a teacher or a material that is not in the course', () => {
+        expect(materialOpenEvent(course, 'worksheet-d2-chat', { teacherLoggedIn: true })).toBeNull();
+        expect(materialOpenEvent(course, 'free text')).toBeNull();
+        expect(materialOpenEvent(null, 'worksheet-d2-chat')).toBeNull();
+    });
+
+    test('sendMaterialOpenEvent sends it and swallows a failure', () => {
+        const send = jest.fn();
+        sendMaterialOpenEvent(course, 'kairyudo-twoway-web', {}, send);
+        expect(send).toHaveBeenCalledWith(expect.objectContaining({ label: 'kairyudo-twoway-web' }));
+        expect(() =>
+            sendMaterialOpenEvent(course, 'kairyudo-twoway-web', {}, () => {
+                throw new Error('no dataLayer');
+            }),
+        ).not.toThrow();
+        const quiet = jest.fn();
+        sendMaterialOpenEvent(course, 'kairyudo-twoway-web', { teacherLoggedIn: true }, quiet);
+        expect(quiet).not.toHaveBeenCalled();
     });
 });

@@ -2,12 +2,19 @@
 // そろえる（児童・生徒が見慣れているため・#1530）:
 //   - 紫のヘッダー（← 戻る ／ レッスンを選ぶ）
 //   - 薄い紫の帯に検索ボックス ＋ 区切り ＋ 言語のボタン（コースがある言語だけ。選んだものはオレンジ）。
-//     コースが 4 つを超えたら 2 段目にコースのボタン（押すとそのコースまでスクロール）
-//   - コース = 大きい見出し（全部できたら名前の前に ✓、右にプログレスバーと「5 / 11」）、
+//     ジャンルが 2 つ以上なら 2 段目にジャンル（カテゴリ）へのリンク（色の点＋名前。押すとそのジャンルまで
+//     スクロール。いま見ているジャンルは白い地＋ジャンルの色の輪・#3286）
+//   - カテゴリ = コースの上の小さな見出し（きほん／音と図形／アプリ・ゲーム／ハードウェア・#2792）。ジャンルごとに
+//     ブロックのなかまの色を薄く敷いた地で囲む（#3286）。ジャンルの中のコースは学年の低い順
+//   - コース = 大きい見出し（全部できたら名前の前に ✓、右に教科・学年の小さな印とプログレスバーと「5 / 11」）、
 //     レッスン = 小さい見出し、チャレンジ = カード（左にブロックの色の帯・右に名前。できたら右上に ✓）
-// 絞り込み・言語・コースのボタンの判定は lib/lessons/library-filter.js（純粋関数）。
+// 絞り込み・言語・ジャンルのリンクの判定は lib/lessons/library-filter.js（純粋関数）。
 // コース・レッスンの見出しは押すと開閉できる。表を開いたときの開き方（いま進めているところだけ開く・#2148）は
 // lib/lessons/library-fold.js（純粋関数）。開閉は覚えない（表を開くたびに決まりどおり）。
+// メニューの「レッスン」で開き直したとき（いまやっているチャレンジがある・#3386）は、その言語で開き、そのコースと
+// レッスンを開いて、カードに「いまやっている」（紫の枠と札）を付け、カードを表の上から 1/3 の高さに合わせる
+// （lib/lessons/library-fold.js の currentCardScrollTop）。表のいちばん下には、お知らせのカード
+// （lessons-library-announcements.jsx）と、表の高さの半分の余白を置く（いちばん下のチャレンジも上げられるように）。
 // 状態（記録・開く・閉じる）は containers/lessons-library.jsx が渡す。
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
@@ -15,22 +22,35 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { defineMessages, useIntl } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
 import TagButton from '../../containers/tag-button.jsx';
+import { ANNOUNCEMENTS } from '../../lib/lessons/announcements';
 import { restrictCourseStatus } from '../../lib/lessons/assignment-progress';
-import { LANGUAGES } from '../../lib/lessons/courses';
+import { COURSE_CATEGORIES, courseAudienceLabel, courseCategoryMessage, LANGUAGES } from '../../lib/lessons/courses';
+import { currentChallengeFocus } from '../../lib/lessons/lesson-progress';
 import {
+    categoryNavItems,
+    currentCategory,
     filterCourseStatuses,
+    groupStatusesByCategory,
     libraryLanguages,
     matchesQuery,
     normalizeQuery,
-    showCourseNav,
+    showCategoryNav,
+    sortCoursesByCategory,
 } from '../../lib/lessons/library-filter';
-import { initialFoldState, lessonDots } from '../../lib/lessons/library-fold';
+import { currentCardScrollTop, initialFoldState, lessonDots } from '../../lib/lessons/library-fold';
 import { DARK_MODE, DEFAULT_MODE, getColorsForMode } from '../../lib/settings/color-mode';
 import Divider from '../divider/divider.jsx';
 import Filter from '../filter/filter.jsx';
+import LessonMaterials from '../lesson-materials/lesson-materials.jsx';
+import LessonsLibraryAnnouncements from './lessons-library-announcements.jsx';
 import styles from './lessons-library.css';
 
 const messages = defineMessages({
+    categoryNav: {
+        id: 'gui.lessonsLibrary.categoryNav',
+        description: 'Label (for screen readers) of the row of links to the genres of courses in the lessons library',
+        defaultMessage: 'Genres',
+    },
     title: {
         id: 'gui.lessonsLibrary.title',
         description: 'Title of the lessons library modal',
@@ -101,6 +121,13 @@ const messages = defineMessages({
         description: 'Label of the check on a completed challenge or course',
         defaultMessage: 'Done',
     },
+    advanced: {
+        id: 'gui.lessonsLibrary.advanced',
+        description:
+            'Label of the ☆ mark on an advanced challenge (not needed for the lesson check; for students who finish ' +
+            'the required ones early)',
+        defaultMessage: 'Advanced',
+    },
     required: {
         id: 'gui.lessonsLibrary.required',
         description: 'Label of the ★ mark on a challenge the teacher made required for the class assignment',
@@ -130,6 +157,12 @@ const messages = defineMessages({
         id: 'gui.lessonsLibrary.next',
         description: 'Mark on the challenge to do next (opened from "Next challenge" on the completed toast)',
         defaultMessage: 'Next!',
+    },
+    current: {
+        id: 'gui.lessonsLibrary.current',
+        description:
+            'Mark on the challenge the student is doing now (when the lessons library is opened again from the menu)',
+        defaultMessage: 'Doing now',
     },
     categoryMotion: {
         id: 'gui.lessonsLibrary.category.motion',
@@ -204,6 +237,30 @@ const CATEGORY_STYLES = {
     extensions: { colorKey: 'pen', label: messages.categoryExtensions },
 };
 
+// ジャンル（コースのカテゴリ）→ その色にするブロックのなかま（lib/settings/color-mode のキー・#3286）。
+// 同意したモックアップの値: きほん＝動き、音と図形＝音、アプリ・ゲーム＝イベント、ハードウェア＝拡張（ペン）
+const GENRE_COLOR_KEYS = {
+    [COURSE_CATEGORIES.BASICS]: 'motion',
+    [COURSE_CATEGORIES.SOUND_AND_SHAPES]: 'sounds',
+    [COURSE_CATEGORIES.APPS_AND_GAMES]: 'event',
+    [COURSE_CATEGORIES.HARDWARE]: 'pen',
+};
+
+// 白っぽい地の上に置くブロックの色。ダークのブロックは地（colourPrimary）がほぼ黒なので、縁（colourTertiary）を使う
+// （docs/design-system/blocks.md・カードの帯と同じ）
+const blockColorOnLight = (colorMode, colorKey) => {
+    const colors = getColorsForMode(colorMode)[colorKey];
+    if (!colors) return null;
+    return colorMode === DARK_MODE ? colors.colourTertiary : colors.colourPrimary;
+};
+
+// ジャンルの色。色の無いジャンルは null
+const genreColor = (colorMode, category) =>
+    GENRE_COLOR_KEYS[category] ? blockColorOnLight(colorMode, GENRE_COLOR_KEYS[category]) : null;
+
+// ジャンルの色を CSS の変数（--genre-color）と data-genre-color で渡す
+const genreColorProps = (color) => (color ? { style: { '--genre-color': color }, 'data-genre-color': color } : {});
+
 // 見せたいところへスクロールする（jsdom には scrollIntoView が無い）
 const scrollToElement = (element) => {
     if (element && typeof element.scrollIntoView === 'function') element.scrollIntoView({ block: 'start' });
@@ -216,13 +273,12 @@ const CardBand = ({ challenge, colorMode }) => {
     const categoryId = challenge.card ? challenge.card.category : null;
     const category = categoryId ? CATEGORY_STYLES[categoryId] : null;
     const label = category ? intl.formatMessage(category.label) : null;
-    const colors = category ? getColorsForMode(colorMode)[category.colorKey] : null;
     // ダークのブロックは地（colourPrimary）がほぼ黒で、なかまの色は縁（colourTertiary）に出る。
     // 白いカードの帯では地の色だとどれも黒く見えるので、縁の色を使う
-    const bandColor = colors && (colorMode === DARK_MODE ? colors.colourTertiary : colors.colourPrimary);
+    const bandColor = category ? blockColorOnLight(colorMode, category.colorKey) : null;
     return (
         <span
-            className={classNames(styles.cardBand, { [styles.cardBandNone]: !colors })}
+            className={classNames(styles.cardBand, { [styles.cardBandNone]: !bandColor })}
             data-testid="lessons-library-card-band"
             data-category={categoryId || ''}
             {...(bandColor ? { style: { backgroundColor: bandColor } } : {})}
@@ -242,32 +298,55 @@ const ChallengeCard = ({
     challenge,
     colorMode,
     completed,
+    current = false,
     next,
+    pulse = false,
     recommended = false,
     required = false,
+    onCurrentMount = null,
+    onPulseEnd = null,
     onSelect,
 }) => {
     const intl = useIntl();
     const handleClick = useCallback(() => onSelect(challenge.id), [challenge.id, onSelect]);
+    const buttonRef = useRef(null);
+    useEffect(() => {
+        if (current && onCurrentMount) onCurrentMount(buttonRef.current);
+    }, [current, onCurrentMount]);
+    // 発展（#2793）は ☆ と点線の枠。先生が課題で必須（★）にしたときは ★ を出す（先生の設定が優先）
+    const advanced = Boolean(challenge.advanced) && !required;
     return (
         <li className={styles.cardItem}>
             <button
+                ref={buttonRef}
                 type="button"
                 className={classNames(styles.card, {
                     [styles.cardDone]: completed,
                     [styles.cardNext]: next,
+                    [styles.cardCurrent]: current,
+                    [styles.cardPulse]: current && pulse,
                     [styles.cardRequired]: required,
+                    [styles.cardAdvanced]: advanced,
                     [styles.cardRecommended]: recommended,
                 })}
                 data-testid={`lessons-library-challenge-${challenge.id}`}
                 data-completed={completed ? 'true' : 'false'}
                 data-next={next ? 'true' : 'false'}
+                data-current={current ? 'true' : 'false'}
+                data-pulse={current && pulse ? 'true' : 'false'}
                 data-required={required ? 'true' : 'false'}
+                data-advanced={advanced ? 'true' : 'false'}
                 data-recommended={recommended ? 'true' : 'false'}
                 onClick={handleClick}
+                {...(current && pulse && onPulseEnd ? { onAnimationEnd: onPulseEnd } : {})}
             >
                 <CardBand challenge={challenge} colorMode={colorMode} />
                 <span className={styles.cardName}>{intl.formatMessage(challenge.name)}</span>
+                {current ? (
+                    <span className={styles.currentMark} data-testid="lessons-library-challenge-current">
+                        {intl.formatMessage(messages.current)}
+                    </span>
+                ) : null}
                 {next ? (
                     <span className={styles.nextMark} data-testid="lessons-library-challenge-next">
                         {intl.formatMessage(messages.next)}
@@ -275,7 +354,11 @@ const ChallengeCard = ({
                 ) : null}
                 {recommended ? (
                     <span
-                        className={classNames(styles.recommendedMark, { [styles.recommendedMarkWithNext]: next })}
+                        className={classNames(styles.recommendedMark, {
+                            [styles.recommendedMarkWithNext]: next,
+                            // 「いまやっている」は「次はこれ！」より長いので、もっと左に寄せる（#3386）
+                            [styles.recommendedMarkWithCurrent]: current,
+                        })}
                         data-testid="lessons-library-challenge-recommended"
                     >
                         {intl.formatMessage(messages.recommended)}
@@ -290,6 +373,17 @@ const ChallengeCard = ({
                         title={intl.formatMessage(messages.required)}
                     >
                         {'★'}
+                    </span>
+                ) : null}
+                {advanced ? (
+                    <span
+                        className={styles.advancedMark}
+                        data-testid="lessons-library-challenge-advanced"
+                        role="img"
+                        aria-label={intl.formatMessage(messages.advanced)}
+                        title={intl.formatMessage(messages.advanced)}
+                    >
+                        {'☆'}
                     </span>
                 ) : null}
                 {completed ? (
@@ -313,10 +407,19 @@ ChallengeCard.propTypes = {
         number: PropTypes.number.isRequired,
         name: PropTypes.object.isRequired,
         card: PropTypes.object,
+        // 発展のチャレンジ（☆ と点線の枠・#2793）
+        advanced: PropTypes.bool,
     }).isRequired,
     colorMode: PropTypes.string.isRequired,
     completed: PropTypes.bool.isRequired,
+    // いまやっているチャレンジ（紫の枠と「いまやっている」の札・#3386）。「次はこれ！」と重なるときは呼ぶ側でこちらだけにする
+    current: PropTypes.bool,
     next: PropTypes.bool,
+    // 開いたときの短い強調（2 回の広がる輪）を付けるか。終わったら onPulseEnd
+    pulse: PropTypes.bool,
+    // いまのカードが描かれたとき（ボタンの要素を渡す）。レッスン表がスクロールの位置を合わせる
+    onCurrentMount: PropTypes.func,
+    onPulseEnd: PropTypes.func,
     // じゅんびチェックで「おすすめ」になったチャレンジ（「おすすめ」をカードの右下に出す・#2299）
     recommended: PropTypes.bool,
     // クラスの課題で先生が必須にしたチャレンジ（★ をカードの右に出す・課題に紐付いたときだけ）
@@ -351,9 +454,12 @@ const LessonDots = ({ lessonStatus, nextChallengeId }) => (
         {lessonDots(lessonStatus, nextChallengeId).map((dot) => (
             <span
                 key={dot.id}
-                className={classNames(styles.dot, styles[`dot-${dot.state}`])}
+                className={classNames(styles.dot, styles[`dot-${dot.state}`], {
+                    [styles.dotAdvanced]: dot.advanced,
+                })}
                 data-testid="lessons-library-lesson-dot"
                 data-state={dot.state}
+                data-advanced={dot.advanced ? 'true' : 'false'}
             />
         ))}
     </span>
@@ -367,11 +473,15 @@ LessonDots.propTypes = {
 const LessonSection = ({
     lessonStatus,
     colorMode,
+    currentChallengeId = null,
     expanded,
     focused,
     nextChallengeId,
+    pulse = false,
     recommendedChallengeIds = [],
     requiredChallengeIds = [],
+    onCurrentMount = null,
+    onPulseEnd = null,
     onSelectChallenge,
     onToggle,
 }) => {
@@ -438,9 +548,14 @@ const LessonSection = ({
                         challenge={challenge}
                         colorMode={colorMode}
                         completed={completed}
-                        next={challenge.id === nextChallengeId}
+                        // 「次はこれ！」と「いまやっている」が同じカードなら「いまやっている」だけ（#3386）
+                        current={challenge.id === currentChallengeId}
+                        next={challenge.id === nextChallengeId && challenge.id !== currentChallengeId}
+                        pulse={pulse}
                         recommended={recommendedChallengeIds.includes(challenge.id)}
                         required={requiredChallengeIds.includes(challenge.id)}
+                        onCurrentMount={onCurrentMount}
+                        onPulseEnd={onPulseEnd}
                         onSelect={onSelectChallenge}
                     />
                 ))}
@@ -465,10 +580,14 @@ LessonSection.propTypes = {
         ).isRequired,
     }).isRequired,
     colorMode: PropTypes.string.isRequired,
+    currentChallengeId: PropTypes.string,
     // カードを見せているか（見出しを押すと切りかわる）
     expanded: PropTypes.bool.isRequired,
     focused: PropTypes.bool,
     nextChallengeId: PropTypes.string,
+    pulse: PropTypes.bool,
+    onCurrentMount: PropTypes.func,
+    onPulseEnd: PropTypes.func,
     recommendedChallengeIds: PropTypes.arrayOf(PropTypes.string),
     requiredChallengeIds: PropTypes.arrayOf(PropTypes.string),
     onSelectChallenge: PropTypes.func.isRequired,
@@ -520,23 +639,35 @@ ReviewSection.propTypes = {
 const CourseSection = ({
     status,
     colorMode,
+    currentChallengeId = null,
     expanded,
     isLessonExpanded,
     focusLessonId,
     nextChallengeId,
+    pulse = false,
     recommendedChallengeIds,
     requiredChallengeIds,
     showProgress = true,
+    onCurrentMount = null,
+    onOpenMaterial = null,
+    onPulseEnd = null,
     onSelectChallenge,
     onToggleCourse,
     onToggleLesson,
 }) => {
     const intl = useIntl();
     const { course, completedCount, total, allCompleted } = status;
+    const handleOpenMaterial = useCallback(
+        (materialId) => {
+            if (onOpenMaterial) onOpenMaterial(course.id, materialId);
+        },
+        [course.id, onOpenMaterial],
+    );
     const percent = total > 0 ? Math.round((completedCount / total) * 100) : 0;
     const handleToggle = useCallback(() => onToggleCourse(course.id), [course.id, onToggleCourse]);
     const handleKeyUp = useCallback((event) => handleSpaceKeyUp(event, handleToggle), [handleToggle]);
     const lessonsId = `lessons-library-course-lessons-${course.id}`;
+    const audience = courseAudienceLabel(course, intl);
     return (
         <section
             className={classNames(styles.course, { [styles.courseClosed]: !expanded })}
@@ -569,6 +700,11 @@ const CourseSection = ({
                         {intl.formatMessage(course.name)}
                     </button>
                 </h2>
+                {audience ? (
+                    <span className={styles.courseAudience} data-testid="lessons-library-course-audience">
+                        {audience}
+                    </span>
+                ) : null}
                 {/* 課題のチャレンジだけのレッスン表では、課題の帯がコースの進み具合の役目をする（#1771） */}
                 {showProgress ? (
                     <div className={styles.courseProgress} data-testid="lessons-library-course-progress">
@@ -588,6 +724,15 @@ const CourseSection = ({
                     </div>
                 ) : null}
             </div>
+            {/* 関連する教材（#2795）: 開いたコースの名前の下に 1 行。課題だけのレッスン表でも出す */}
+            {expanded && course.materials && course.materials.length > 0 ? (
+                <LessonMaterials
+                    key={course.id}
+                    className={styles.courseMaterials}
+                    materials={course.materials}
+                    onOpen={handleOpenMaterial}
+                />
+            ) : null}
             {/* たたんだコースは見出しとバーだけ。レッスンは残して隠す */}
             <div
                 id={lessonsId}
@@ -600,11 +745,15 @@ const CourseSection = ({
                         key={lessonStatus.lesson.id}
                         lessonStatus={lessonStatus}
                         colorMode={colorMode}
+                        currentChallengeId={currentChallengeId}
                         expanded={isLessonExpanded(lessonStatus.lesson.id)}
                         focused={lessonStatus.lesson.id === focusLessonId}
                         nextChallengeId={nextChallengeId}
+                        pulse={pulse}
                         recommendedChallengeIds={recommendedChallengeIds}
                         requiredChallengeIds={requiredChallengeIds}
+                        onCurrentMount={onCurrentMount}
+                        onPulseEnd={onPulseEnd}
                         onSelectChallenge={onSelectChallenge}
                         onToggle={onToggleLesson}
                     />
@@ -620,6 +769,13 @@ CourseSection.propTypes = {
         course: PropTypes.shape({
             id: PropTypes.string.isRequired,
             name: PropTypes.object.isRequired,
+            // 対象（courses.js の defineCourse）。コース名の横の「教科・学年」の印にする
+            audience: PropTypes.shape({
+                grades: PropTypes.arrayOf(PropTypes.number).isRequired,
+                subject: PropTypes.string.isRequired,
+            }),
+            // 関連する教材（courses.js の defineCourse・#2795）。開いたコースの名前の下に 1 行で紹介する
+            materials: PropTypes.arrayOf(PropTypes.object),
         }).isRequired,
         completedCount: PropTypes.number.isRequired,
         total: PropTypes.number.isRequired,
@@ -627,6 +783,7 @@ CourseSection.propTypes = {
         lessons: PropTypes.array.isRequired,
     }).isRequired,
     colorMode: PropTypes.string.isRequired,
+    currentChallengeId: PropTypes.string,
     // レッスンを見せているか（たたむと見出しとバーだけ）
     expanded: PropTypes.bool.isRequired,
     // レッスンの id → カードを見せているか
@@ -637,25 +794,100 @@ CourseSection.propTypes = {
     requiredChallengeIds: PropTypes.arrayOf(PropTypes.string),
     // コース名の横の進み具合（バーと「n / 全部」）を出すか。課題のチャレンジだけのときは出さない
     showProgress: PropTypes.bool,
+    // 関連する教材のリンクを押したとき（コース id と教材の id を渡す。GA の計測）
+    onOpenMaterial: PropTypes.func,
+    pulse: PropTypes.bool,
+    onCurrentMount: PropTypes.func,
+    onPulseEnd: PropTypes.func,
     onSelectChallenge: PropTypes.func.isRequired,
     onToggleCourse: PropTypes.func.isRequired,
     onToggleLesson: PropTypes.func.isRequired,
 };
 
+// ジャンルへのリンク 1 つ（色の点＋名前）
+const CategoryNavLink = ({ category, color, current, onSelect }) => {
+    const intl = useIntl();
+    const handleClick = useCallback(() => onSelect(category), [category, onSelect]);
+    return (
+        <button
+            type="button"
+            className={classNames(styles.categoryNavLink, { [styles.categoryNavLinkCurrent]: current })}
+            data-testid={`lessons-library-category-nav-${category}`}
+            {...(current ? { 'aria-current': 'true' } : {})}
+            {...genreColorProps(color)}
+            onClick={handleClick}
+        >
+            <span className={styles.categoryNavDot} aria-hidden="true" />
+            {intl.formatMessage(courseCategoryMessage(category))}
+        </button>
+    );
+};
+
+CategoryNavLink.propTypes = {
+    category: PropTypes.string.isRequired,
+    color: PropTypes.string,
+    current: PropTypes.bool.isRequired,
+    onSelect: PropTypes.func.isRequired,
+};
+
+/**
+ * 上の段のジャンル（カテゴリ）へのリンク（#3286）。色の点＋名前。押すとそのジャンルまでスクロールする。
+ * いま見ているジャンルは白い地＋ジャンルの色の輪（aria-current）。
+ * @param {object} props - props。
+ * @param {Array<string>} props.categories - リンクにするカテゴリ（`categoryNavItems`）。
+ * @param {?string} props.current - いま見ているカテゴリ。
+ * @param {string} props.colorMode - 色のモード。
+ * @param {function(string): void} props.onSelect - リンクを押した（カテゴリを渡す）。
+ * @returns {React.ReactElement} リンクの段。
+ */
+const CategoryNav = ({ categories, current, colorMode, onSelect }) => {
+    const intl = useIntl();
+    return (
+        <nav
+            className={styles.categoryNav}
+            aria-label={intl.formatMessage(messages.categoryNav)}
+            data-testid="lessons-library-category-nav"
+        >
+            {categories.map((category) => (
+                <CategoryNavLink
+                    key={category}
+                    category={category}
+                    color={genreColor(colorMode, category)}
+                    current={category === current}
+                    onSelect={onSelect}
+                />
+            ))}
+        </nav>
+    );
+};
+
+CategoryNav.propTypes = {
+    categories: PropTypes.arrayOf(PropTypes.string).isRequired,
+    current: PropTypes.string,
+    colorMode: PropTypes.string.isRequired,
+    onSelect: PropTypes.func.isRequired,
+};
+
 const NO_REVIEW_CHALLENGES = [];
 
+// 「いまやっている」の強調の長さ（lessons-library.css の .card-pulse: 0.35 秒待って 1.2 秒を 2 回）・#3386
+const PULSE_DURATION_MS = 2750;
+
 const LessonsLibrary = ({
+    announcements = ANNOUNCEMENTS,
     assignmentBand = null,
     assignmentChallengeIds = null,
     courses,
     progress,
     colorMode = DEFAULT_MODE,
+    currentChallengeId = null,
     initialLanguage = LANGUAGES.BLOCKS,
     focusLessonId = null,
     nextChallengeId = null,
     recommendedChallengeIds = [],
     requiredChallengeIds = [],
     reviewChallenges = NO_REVIEW_CHALLENGES,
+    onOpenMaterial = null,
     onRequestClose,
     onSelectChallenge,
 }) => {
@@ -667,8 +899,10 @@ const LessonsLibrary = ({
     const [query, setQuery] = useState('');
     const contentRef = useRef(null);
 
+    // カテゴリの見出しの順、ジャンルの中は学年の低い順に並べる（はじめに開くコースも、見出しで区切った表と同じ順に・
+    // #2792・#3286）
     const languageCourses = useMemo(
-        () => courses.filter((course) => course.language === language),
+        () => sortCoursesByCategory(courses.filter((course) => course.language === language)),
         [courses, language],
     );
     const nameOf = useCallback((challenge) => intl.formatMessage(challenge.name), [intl]);
@@ -696,15 +930,19 @@ const LessonsLibrary = ({
     );
 
     // 開き方: 表を開いたときの決まり（initialFoldState）に、見出しを押して変えた分（toggled）を重ねる。
+    // いまやっているチャレンジ（#3386）があれば、そのレッスン（とコース）を開く。「次のチャレンジ」などで見せる
+    // レッスン（focusLessonId）があればそちらが先
+    const current = useMemo(() => currentChallengeFocus(currentChallengeId, courses), [currentChallengeId, courses]);
+    const foldLessonId = focusLessonId || (current ? current.lessonId : null);
     const searching = Boolean(normalizeQuery(query));
     const fold = useMemo(
         () =>
             initialFoldState(statuses, progress, {
                 searching,
                 assignmentOnly: Boolean(assignmentChallengeIds),
-                focusLessonId,
+                focusLessonId: foldLessonId,
             }),
-        [statuses, progress, searching, assignmentChallengeIds, focusLessonId],
+        [statuses, progress, searching, assignmentChallengeIds, foldLessonId],
     );
     const [toggled, setToggled] = useState({ searching, courses: {}, lessons: {} });
     // 検索を始めた・やめたときは押した分を捨てる（検索中は全部開く・やめたら決まりどおりに戻す）。
@@ -739,15 +977,74 @@ const LessonsLibrary = ({
     const handleQueryChange = useCallback((event) => setQuery(event.target.value), []);
     const handleQueryClear = useCallback(() => setQuery(''), []);
     const handleLanguage = useCallback((tag) => setLanguage(tag), []);
-    // コースのボタン: そのコースを開いて、そこまでスクロールする
-    const handleCourseNav = useCallback(
-        (courseId) => {
-            setExpanded('courses', courseId, true);
+
+    // カテゴリの見出しで区切る（チップで絞らない・#2792）。課題のチャレンジだけの表は課題のコースだけなので、
+    // 見出しで区切らない
+    const groups = useMemo(
+        () => (assignmentChallengeIds ? [{ category: null, statuses }] : groupStatusesByCategory(statuses)),
+        [assignmentChallengeIds, statuses],
+    );
+    // 上の段のジャンルへのリンク（#3286）。いま見ているジャンルは、表のスクロールに合わせて変える
+    const navCategories = useMemo(() => categoryNavItems(groups), [groups]);
+    const [viewedCategory, setViewedCategory] = useState(null);
+    const currentGenre = navCategories.includes(viewedCategory) ? viewedCategory : navCategories[0] || null;
+    // リンクで選んだジャンル。いちばん下に着いても、見えているあいだは印を残す（スクロールで別のジャンルになったら忘れる）
+    const navTargetRef = useRef(null);
+    const handleContentScroll = useCallback(() => {
+        const content = contentRef.current;
+        if (!content) return;
+        const top = content.getBoundingClientRect().top;
+        const sections = Array.from(content.querySelectorAll('[data-genre-section]')).map((el) => ({
+            category: el.dataset.genreSection,
+            top: el.getBoundingClientRect().top - top,
+        }));
+        const atBottom =
+            content.scrollTop > 0 && content.scrollTop + content.clientHeight >= content.scrollHeight - 2;
+        const found = currentCategory(sections, {
+            atBottom,
+            preferred: navTargetRef.current,
+            viewportHeight: content.clientHeight,
+        });
+        if (found !== navTargetRef.current) navTargetRef.current = null;
+        if (found) setViewedCategory(found);
+    }, []);
+    // ジャンルのリンク: そのジャンルの見出しまでスクロールする（印はすぐ付ける。スクロールで決め直す）
+    const handleCategoryNav = useCallback((category) => {
+        navTargetRef.current = category;
+        setViewedCategory(category);
+        const content = contentRef.current;
+        if (!content) return;
+        scrollToElement(content.querySelector(`[data-testid="lessons-library-category-${category}"]`));
+    }, []);
+
+    // 開き直したとき（#3386）: いまのカードを表の上から 1/3 に合わせる。「次のチャレンジ」などで見せるレッスンがあれば
+    // そちら（レッスンの見出しを上の端）が先。開いたときに 1 度だけ（開くたびにこのコンポーネントが作られる）
+    // モーダル（react-modal）は中身をあとから描くので、カードの側（ChallengeCard の effect）から呼ぶ
+    const [pulse, setPulse] = useState(true);
+    const handlePulseEnd = useCallback(() => setPulse(false), []);
+    // 強調は開いたときだけ。カードが開いたときに描かれていない（言語やレッスンを切りかえてからはじめて出る）・途中で
+    // 描き直されたときに、あとから光らないよう、強調の長さ（0.35 秒待って 1.2 秒を 2 回）が過ぎたら終える
+    useEffect(() => {
+        const timer = setTimeout(handlePulseEnd, PULSE_DURATION_MS);
+        return () => clearTimeout(timer);
+    }, [handlePulseEnd]);
+    const placedRef = useRef(false);
+    const handleCurrentMount = useCallback(
+        (card) => {
+            // 開いたときだけ（言語・開閉を変えてカードが描き直されても動かさない）
+            if (placedRef.current || focusLessonId) return;
+            placedRef.current = true;
             const content = contentRef.current;
-            if (!content) return;
-            scrollToElement(content.querySelector(`[data-testid="lessons-library-course-${courseId}"]`));
+            if (!content || !card) return;
+            const cardTop =
+                card.getBoundingClientRect().top - content.getBoundingClientRect().top + content.scrollTop;
+            content.scrollTop = currentCardScrollTop({
+                cardTop,
+                viewportHeight: content.clientHeight,
+                scrollHeight: content.scrollHeight,
+            });
         },
-        [setExpanded],
+        [focusLessonId],
     );
 
     return (
@@ -784,44 +1081,72 @@ const LessonsLibrary = ({
                         />
                     ))}
                 </div>
-                {showCourseNav(languageCourses) ? (
-                    <div className={styles.courseNav} data-testid="lessons-library-course-nav">
-                        {languageCourses.map((course) => (
-                            <TagButton
-                                key={course.id}
-                                tag={course.id}
-                                intlLabel={course.name}
-                                className={classNames(styles.tagButton, styles.courseNavButton)}
-                                data-testid={`lessons-library-course-nav-${course.id}`}
-                                onClick={handleCourseNav}
-                            />
-                        ))}
-                    </div>
+                {showCategoryNav(navCategories) ? (
+                    <CategoryNav
+                        categories={navCategories}
+                        current={currentGenre}
+                        colorMode={colorMode}
+                        onSelect={handleCategoryNav}
+                    />
                 ) : null}
                 {assignmentBand}
-                <div className={styles.content} ref={contentRef}>
+                <div
+                    className={styles.content}
+                    data-testid="lessons-library-content"
+                    ref={contentRef}
+                    onScroll={handleContentScroll}
+                >
                     {statuses.length === 0 && reviewItems.length === 0 && query.trim() ? (
                         <p className={styles.noMatch} data-testid="lessons-library-no-match">
                             {intl.formatMessage(messages.noMatch, { query: query.trim() })}
                         </p>
                     ) : (
-                        statuses.map((status) => (
-                            <CourseSection
-                                key={status.course.id}
-                                status={status}
-                                colorMode={colorMode}
-                                expanded={isCourseExpanded(status.course.id)}
-                                isLessonExpanded={isLessonExpanded}
-                                focusLessonId={focusLessonId}
-                                nextChallengeId={nextChallengeId}
-                                recommendedChallengeIds={recommendedChallengeIds}
-                                requiredChallengeIds={requiredChallengeIds}
-                                showProgress={!assignmentChallengeIds}
-                                onSelectChallenge={onSelectChallenge}
-                                onToggleCourse={handleToggleCourse}
-                                onToggleLesson={handleToggleLesson}
-                            />
-                        ))
+                        // カテゴリの無いコースは見出し無しで最後に
+                        groups.map((group) => {
+                            const courseSections = group.statuses.map((status) => (
+                                <CourseSection
+                                    key={status.course.id}
+                                    status={status}
+                                    colorMode={colorMode}
+                                    currentChallengeId={currentChallengeId}
+                                    expanded={isCourseExpanded(status.course.id)}
+                                    isLessonExpanded={isLessonExpanded}
+                                    focusLessonId={focusLessonId}
+                                    nextChallengeId={nextChallengeId}
+                                    pulse={pulse}
+                                    onCurrentMount={handleCurrentMount}
+                                    onPulseEnd={handlePulseEnd}
+                                    recommendedChallengeIds={recommendedChallengeIds}
+                                    requiredChallengeIds={requiredChallengeIds}
+                                    showProgress={!assignmentChallengeIds}
+                                    onOpenMaterial={onOpenMaterial}
+                                    onSelectChallenge={onSelectChallenge}
+                                    onToggleCourse={handleToggleCourse}
+                                    onToggleLesson={handleToggleLesson}
+                                />
+                            ));
+                            if (!group.category) return <React.Fragment key="none">{courseSections}</React.Fragment>;
+                            const headingId = `lessons-library-category-heading-${group.category}`;
+                            return (
+                                <section
+                                    key={group.category}
+                                    className={classNames(styles.category, {
+                                        [styles.categoryGenre]: Boolean(genreColor(colorMode, group.category)),
+                                    })}
+                                    data-testid={`lessons-library-category-${group.category}`}
+                                    data-genre-section={group.category}
+                                    aria-labelledby={headingId}
+                                    {...genreColorProps(genreColor(colorMode, group.category))}
+                                >
+                                    {/* コースの見出し（h2）より小さく目立たない区切り。見出しの段は増やさない */}
+                                    <div id={headingId} className={styles.categoryHeading} data-testid={headingId}>
+                                        <span className={styles.categorySwatch} aria-hidden="true" />
+                                        {intl.formatMessage(courseCategoryMessage(group.category))}
+                                    </div>
+                                    {courseSections}
+                                </section>
+                            );
+                        })
                     )}
                     {reviewItems.length > 0 ? (
                         <ReviewSection
@@ -831,6 +1156,14 @@ const LessonsLibrary = ({
                             onSelectChallenge={onSelectChallenge}
                         />
                     ) : null}
+                    {/* お知らせ（#3386）。課題のチャレンジだけの表では、課題に集中できるよう出さない */}
+                    {assignmentChallengeIds ? null : <LessonsLibraryAnnouncements announcements={announcements} />}
+                    {/* 表の高さの半分の余白（#3386）。いちばん下のチャレンジも上から 1/3 あたりまで上げられるように */}
+                    <div
+                        className={styles.bottomSpace}
+                        data-testid="lessons-library-bottom-space"
+                        aria-hidden="true"
+                    />
                 </div>
             </div>
         </Modal>
@@ -838,6 +1171,8 @@ const LessonsLibrary = ({
 };
 
 LessonsLibrary.propTypes = {
+    // いちばん下のお知らせ（lib/lessons/announcements.js の ANNOUNCEMENTS・テストで差しかえる）
+    announcements: PropTypes.arrayOf(PropTypes.object),
     // クラスの課題の帯（components/lesson-assignment-band）。検索の帯の下に出す。課題に参加していなければ null
     assignmentBand: PropTypes.node,
     // 課題のチャレンジだけを出すときの id（「はじめる」で開いたとき）。null ならコース全体
@@ -848,6 +1183,8 @@ LessonsLibrary.propTypes = {
     progress: PropTypes.shape({ challenges: PropTypes.object.isRequired }).isRequired,
     // 色のモード（lib/settings/color-mode）。カードの帯をブロックと同じ色にする
     colorMode: PropTypes.string,
+    // いまやっているチャレンジ（レッスンの中で開いているもの・#3386）。カードに「いまやっている」を付ける。無ければ null
+    currentChallengeId: PropTypes.string,
     initialLanguage: PropTypes.oneOf(Object.values(LANGUAGES)),
     // 開いたときに見せるレッスン（そこへスクロールして囲む）と、次として目立たせるチャレンジ。
     // 「できた！」の「次のチャレンジ」で開いたとき（lesson-progress.js の lessonsLibraryFocus）
@@ -861,6 +1198,8 @@ LessonsLibrary.propTypes = {
     reviewChallenges: PropTypes.arrayOf(
         PropTypes.shape({ course: PropTypes.object.isRequired, challenge: PropTypes.object.isRequired }),
     ),
+    // 関連する教材のリンクを押したとき（コース id と教材の id。GA の計測・#2795）
+    onOpenMaterial: PropTypes.func,
     onRequestClose: PropTypes.func.isRequired,
     onSelectChallenge: PropTypes.func.isRequired,
 };

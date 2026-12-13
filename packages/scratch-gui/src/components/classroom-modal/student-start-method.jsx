@@ -20,6 +20,7 @@ import { activeNow } from '../../lib/lessons/lesson-analytics.js';
 import StudentMainButton from './student-main-button.jsx';
 import styles from './student-screen-parts.css';
 import StudentTextLink from './student-text-link.jsx';
+import useRevealOnExpand from './use-reveal-on-expand.js';
 
 const messages = defineMessages({
     current: {
@@ -175,10 +176,16 @@ const StudentStartMethod = ({
         [onKeepCurrent, onLoadStarter, onLoadSubmission, onStartLesson, onTrack, now],
     );
     const handleMain = useCallback(() => start(method.main), [start, method.main]);
-    const toggleOthers = useCallback(() => {
-        othersOpenedRef.current = true;
-        setOthersOpen((open) => !open);
-    }, []);
+    // ほかの始め方を人が開いたら、見出しを枠の上へ寄せる（#3014。枠がスクロールしなければ動かない）。
+    const reveal = useRevealOnExpand();
+    const toggleOthers = useCallback(
+        (e) => {
+            othersOpenedRef.current = true;
+            if (!othersOpen) reveal(e.currentTarget);
+            setOthersOpen((open) => !open);
+        },
+        [othersOpen, reveal],
+    );
     const others = method.others || [];
     // Right after joining the buttons wait a few seconds so the student reads first (the panel
     // counts down; 0 = ready).

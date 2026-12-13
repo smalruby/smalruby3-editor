@@ -39,7 +39,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { defineMessages } from 'react-intl';
 import classroomAPI from '../lib/classroom-api.js';
 import {
-    DEFAULT_RUBRIC_AXES,
     aiQuotaView,
     buildAuditCsv,
     buildEvaluationCsv,
@@ -56,6 +55,7 @@ import {
     sameGrades,
     withSavedGrade,
 } from '../lib/classroom-evaluation/gradebook.js';
+import { gradingCriteriaFor } from '../lib/classroom-evaluation/grading-ai.js';
 import { assignmentCsvRows, gradingCsvText } from '../lib/classroom-evaluation/grading-csv.js';
 import { groupSubmissions } from '../lib/classroom-evaluation/grouping.js';
 import { analyzeProject } from '../lib/classroom-evaluation/sb3-analyzer.js';
@@ -63,9 +63,11 @@ import { shapeOf } from '../lib/classroom-evaluation/shape-tags.js';
 import { diffFromStarter } from '../lib/classroom-evaluation/starter-diff.js';
 import { isSameLessonScoring } from '../lib/classroom-lesson-settings.js';
 import { lessonScoresBySeat } from '../lib/classroom-lesson-summary.js';
+import { standardTimeNumbers } from '../lib/classroom-standard-assignments.js';
 import { findCourse } from '../lib/lessons/courses.js';
 import translateError from './classroom-error-utils.js';
 import useGradingRubric from './use-grading-rubric.js';
+import { useStandardIndex } from './use-standard-source.js';
 
 const evaluationMessages = defineMessages({
     lessonRemoved: {
@@ -165,7 +167,9 @@ const useTeacherEvaluation = ({
     openSubmission,
 }) => {
     const [evalGroup, setEvalGroup] = useState(null);
-    // Every assignment of the class, the newest first (the gradebook's columns).
+    // 目録（index.json）: 授業日が未定の課題の列を第何時の順に並べるのに使う（#3541）。
+    const standardIndex = useStandardIndex((classrooms || []).some((c) => c && c.standardSource));
+    // Every assignment of the class, the newest first and the undecided ones last (the gradebook's columns).
     const [evalLessons, setEvalLessons] = useState([]);
     // 'book' (the gradebook) | 'assignment' (one assignment's grading) | 'overall' (#2426)
     const [view, setView] = useState('book');
@@ -176,8 +180,6 @@ const useTeacherEvaluation = ({
     // classroomId → seats of the loaded assignment (members, submissions, lesson records)
     const [seatsById, setSeatsById] = useState({});
     const [matrix, setMatrix] = useState({});
-    const [rubricAxes, setRubricAxes] = useState(DEFAULT_RUBRIC_AXES);
-    const [strictness, setStrictness] = useState('standard');
     // The running step while loading submissions / calling the AI / returning:
     // {kind, assignmentName, done, total, from, to} (lib/classroom-evaluation/eval-status.js, #2419)
     const [evalProgress, setEvalProgress] = useState(null);
@@ -384,16 +386,18 @@ const useTeacherEvaluation = ({
     const handleShowEvaluation = useCallback(
         (group) => {
             clearError();
+            const groupClassrooms = (classrooms || []).filter((c) => c.groupId === group.groupId);
+            // 授業日が未定の課題はいちばん右に、第何時の順に並べる（#3541。目録が読めるまでは作った順）。
             const lessons = gradebookColumns(
-                (classrooms || [])
-                    .filter((c) => c.groupId === group.groupId)
-                    .map((c) => ({
-                        classroomId: c.classroomId,
-                        assignmentName: c.assignmentName || '',
-                        hasLesson: !!c.hasLesson,
-                        sortDate: c.sortDate || null,
-                        createdAt: c.createdAt || null,
-                    })),
+                groupClassrooms.map((c) => ({
+                    classroomId: c.classroomId,
+                    assignmentName: c.assignmentName || '',
+                    hasLesson: !!c.hasLesson,
+                    sortDate: c.sortDate || null,
+                    createdAt: c.createdAt || null,
+                    lessonDateUndecided: c.lessonDateUndecided === true,
+                })),
+                { numberOf: standardTimeNumbers(groupClassrooms, standardIndex) },
             );
             flushAllSaves();
             shownGroupRef.current = group.groupId;
@@ -450,7 +454,7 @@ const useTeacherEvaluation = ({
                 if (unauthorized) handleTeacher401();
             });
         },
-        [classrooms, clearError, setPhase, stopRuns, startRun, flushAllSaves, handleTeacher401],
+        [classrooms, standardIndex, clearError, setPhase, stopRuns, startRun, flushAllSaves, handleTeacher401],
     );
 
     const handleBackFromEvaluation = useCallback(() => {
@@ -713,8 +717,6 @@ const useTeacherEvaluation = ({
         setMatrix,
         setEvalLessons,
         gradesChanged,
-        rubricAxes,
-        strictness,
         classrooms,
         groups: classGroups,
         handleTeacher401,
@@ -771,8 +773,8 @@ const useTeacherEvaluation = ({
                         assignmentText: lesson.assignmentText || '',
                         // The AI looks at what was added to the starter (EPIC #2421).
                         ...(lesson.starterPseudocode ? { starterPseudocode: lesson.starterPseudocode } : {}),
-                        rubricAxes,
-                        strictness,
+                        // No criteria on the screen: fixed ones only without a rubric (#2455 F2).
+                        ...gradingCriteriaFor(rubric),
                         samples,
                         ...(rubric && (rubric.levels || []).length > 0 ? { rubricLevels: rubric.levels } : {}),
                         ...(examples.length > 0 ? { examples } : {}),
@@ -887,8 +889,6 @@ const useTeacherEvaluation = ({
             currentId,
             seats,
             matrix,
-            rubricAxes,
-            strictness,
             clearError,
             showError,
             intl,
@@ -1140,10 +1140,6 @@ const useTeacherEvaluation = ({
         setComments((prev) => ({ ...prev, [cellKey(seatNumber, classroomId)]: comment }));
     }, []);
 
-    const handleChangeRubricAxis = useCallback((index, field, value) => {
-        setRubricAxes((prev) => prev.map((axis, i) => (i === index ? { ...axis, [field]: value } : axis)));
-    }, []);
-
     const getCell = useCallback(
         (seatNumber, classroomId) => matrix[cellKey(seatNumber, classroomId)] || null,
         [matrix],
@@ -1334,12 +1330,9 @@ const useTeacherEvaluation = ({
         lessonScores,
         scoringChecked,
         scoringSavingId,
-        rubricAxes,
-        strictness,
         evalProgress,
         evalResult,
         getCell,
-        handleSetStrictness: setStrictness,
         handleShowEvaluation,
         handleBackFromEvaluation,
         handleOpenAssignment,
@@ -1354,7 +1347,6 @@ const useTeacherEvaluation = ({
         handleSetSeatsGrade,
         handleSetCellReason,
         handleSetComment,
-        handleChangeRubricAxis,
         handleCheckScoring,
         handleChangeLessonScoring,
         handleOpenWork: openSubmission ? handleOpenWork : null,

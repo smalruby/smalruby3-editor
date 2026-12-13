@@ -68,7 +68,7 @@ describe('lesson-mode reducer', () => {
             }),
         );
         expect(isLessonMode(wrap(state))).toBe(true);
-        expect(getCurrentChallenge(wrap(state)).challenge.number).toBe(3);
+        expect(getCurrentChallenge(wrap(state)).challenge.number).toBe(4);
     });
 
     test('openChallenge ignores unknown ids', () => {
@@ -107,6 +107,68 @@ describe('lesson-mode reducer', () => {
         expect(Object.keys(saved.challenges).sort()).toEqual(['blocks-l1-broadcast', 'blocks-l1-quiz']);
     });
 
+    // 写し（Redux）にだけ記録があり、localStorage に無いとき（起動後に消された・#2978）も、できたら書き戻す
+    test('markChallengeCompleted writes the record back when only the copy in memory has it', () => {
+        const state = reducer(
+            lessonModeInitialState,
+            markChallengeCompleted('blocks-l1-broadcast', '2026-11-10T00:00:00.000Z'),
+        );
+        window.localStorage.removeItem(LESSON_PROGRESS_STORAGE_KEY);
+        const again = reducer(state, markChallengeCompleted('blocks-l1-broadcast', '2026-11-11T00:00:00.000Z'));
+        expect(again.justCompletedId).toBe('blocks-l1-broadcast');
+        const saved = JSON.parse(window.localStorage.getItem(LESSON_PROGRESS_STORAGE_KEY));
+        // 記録は最初の日時のまま
+        expect(saved.challenges['blocks-l1-broadcast'].completedAt).toBe('2026-11-10T00:00:00.000Z');
+    });
+
+    // 別のタブで記録を消したあと、開いたままのタブで「できた」をしても、前の人の記録を戻さない（#2980）
+    test('markChallengeCompleted does not write back records another tab cleared', () => {
+        let state = reducer(
+            lessonModeInitialState,
+            markChallengeCompleted('blocks-l1-quiz', '2026-11-10T00:00:00.000Z'),
+        );
+        state = reducer(state, markChallengeCompleted('blocks-l1-broadcast', '2026-11-10T00:00:00.000Z'));
+        // 別のタブの「本人の確認」で消した
+        reducer(lessonModeInitialState, clearProgress('2026-11-11T00:00:00.000Z'));
+        // もうできているチャレンジをもう一度できた（#2979 の道）
+        const again = reducer(state, markChallengeCompleted('blocks-l1-broadcast', '2026-11-12T00:00:00.000Z'));
+        let saved = JSON.parse(window.localStorage.getItem(LESSON_PROGRESS_STORAGE_KEY));
+        expect(Object.keys(saved.challenges)).toEqual(['blocks-l1-broadcast']);
+        expect(saved.challenges['blocks-l1-broadcast'].completedAt).toBe('2026-11-12T00:00:00.000Z');
+        expect(Object.keys(again.progress.challenges)).toEqual(['blocks-l1-broadcast']);
+        expect(again.justCompletedNew).toBe(true);
+        // 新しいチャレンジができた（前からある道）
+        const fresh = reducer(state, markChallengeCompleted('blocks-l1-count', '2026-11-12T00:00:00.000Z'));
+        saved = JSON.parse(window.localStorage.getItem(LESSON_PROGRESS_STORAGE_KEY));
+        expect(Object.keys(saved.challenges).sort()).toEqual(['blocks-l1-broadcast', 'blocks-l1-count']);
+        expect(Object.keys(fresh.progress.challenges).sort()).toEqual(['blocks-l1-broadcast', 'blocks-l1-count']);
+    });
+
+    test('reloadProgress drops records another tab cleared', () => {
+        const state = reducer(
+            lessonModeInitialState,
+            markChallengeCompleted('blocks-l1-quiz', '2026-11-10T00:00:00.000Z'),
+        );
+        reducer(lessonModeInitialState, clearProgress('2026-11-11T00:00:00.000Z'));
+        const reloaded = reducer(state, reloadProgress());
+        expect(reloaded.progress.challenges).toEqual({});
+        expect(reducer(reloaded, reloadProgress())).toBe(reloaded);
+    });
+
+    test('markChallengeCompleted does not write when localStorage already has the record', () => {
+        const state = reducer(
+            lessonModeInitialState,
+            markChallengeCompleted('blocks-l1-broadcast', '2026-11-10T00:00:00.000Z'),
+        );
+        const setItem = jest.spyOn(Object.getPrototypeOf(window.localStorage), 'setItem');
+        try {
+            reducer(state, markChallengeCompleted('blocks-l1-broadcast', '2026-11-11T00:00:00.000Z'));
+            expect(setItem).not.toHaveBeenCalledWith(LESSON_PROGRESS_STORAGE_KEY, expect.anything());
+        } finally {
+            setItem.mockRestore();
+        }
+    });
+
     test('reloadProgress takes in records another tab wrote without writing back', () => {
         const state = reducer(
             lessonModeInitialState,
@@ -132,6 +194,9 @@ describe('lesson-mode reducer', () => {
         expect(cleared.justCompletedId).toBeNull();
         const saved = JSON.parse(window.localStorage.getItem(LESSON_PROGRESS_STORAGE_KEY));
         expect(saved.challenges).toEqual({});
+        // 消した日時を残す（別のタブの写しに残った記録を戻さないため・#2980）
+        expect(typeof saved.clearedAt).toBe('string');
+        expect(cleared.progress.clearedAt).toBe(saved.clearedAt);
     });
 
     // 課題バーの全文を開くあいだだけ、クイズのある「できた！」を隠して、閉じたら出し直す（#1639 Q1）
@@ -913,8 +978,76 @@ describe('the readiness check of the chat course (#2299)', () => {
         let state = reducer(open(), markReadinessOffered('chat-wo-tsukurou', AT));
         expect(state.readiness.offered).toEqual({ 'chat-wo-tsukurou': AT });
         expect(reducer(state, markReadinessOffered('chat-wo-tsukurou', AT))).toBe(state);
-        state = reducer(state, clearProgress());
-        expect(state.readiness).toEqual(emptyReadiness());
-        expect(stored()).toEqual(emptyReadiness());
+        state = reducer(state, clearProgress('2026-11-21T10:30:00.000Z'));
+        // 消した日時を残す（別のタブの写しに残った記録を戻さないため・#3194）
+        const cleared = { ...emptyReadiness(), clearedAt: '2026-11-21T10:30:00.000Z' };
+        expect(state.readiness).toEqual(cleared);
+        expect(stored()).toEqual(cleared);
+    });
+
+    // 別のタブで記録を消したあと、開いたままのタブで答えても、前の人の記録を戻さない（#3194）
+    describe('after another tab cleared the record (#3194)', () => {
+        const CLEARED = '2026-11-21T10:30:00.000Z';
+        const LATER = '2026-11-21T11:00:00.000Z';
+        // 前の人が 1 問めでまちがえ、「先にじゅんびチェックをする？」も聞いたタブ
+        const before = () =>
+            reducer(reducer(open(), markReadinessOffered('chat-wo-tsukurou', AT)), answerReadiness(CHECK, 0, 2, AT));
+        const clearInAnotherTab = () => reducer(lessonModeInitialState, clearProgress(CLEARED));
+
+        test('answering a question does not write back the answers before the clear', () => {
+            let state = reducer(before(), nextReadiness(CHECK));
+            clearInAnotherTab();
+            // 2 問め（聞いて答えよう・正解は 1）でまちがえる
+            state = reducer(state, answerReadiness(CHECK, 1, 0, LATER));
+            const answers = { 'blocks-l1-ask-answer': { correct: false, answeredAt: LATER } };
+            expect(stored().courses['chat-wo-tsukurou'].answers).toEqual(answers);
+            expect(stored().offered).toEqual({});
+            expect(stored().clearedAt).toBe(CLEARED);
+            expect(state.readiness.courses['chat-wo-tsukurou'].answers).toEqual(answers);
+            expect(recommendedChallengeIds(state.readiness)).toEqual(['blocks-l1-ask-answer']);
+        });
+
+        test('marking the offer does not write back the answers before the clear', () => {
+            const state = before();
+            clearInAnotherTab();
+            // 写しでは聞いたことになっているが、消したので、もう一度聞いた印を付ける
+            const offered = reducer(state, markReadinessOffered('chat-wo-tsukurou', LATER));
+            expect(stored()).toEqual({
+                ...emptyReadiness(),
+                clearedAt: CLEARED,
+                offered: { 'chat-wo-tsukurou': LATER },
+            });
+            expect(offered.readiness).toEqual(stored());
+        });
+
+        test('clearing a challenge does not write back the answers before the clear', () => {
+            const state = before();
+            clearInAnotherTab();
+            const done = reducer(state, markChallengeCompleted('blocks-l0-where', LATER));
+            expect(stored()).toEqual({ ...emptyReadiness(), clearedAt: CLEARED });
+            expect(done.readiness).toEqual(stored());
+            expect(recommendedChallengeIds(done.readiness)).toEqual([]);
+        });
+
+        test('reloadProgress drops the answers another tab cleared', () => {
+            const state = before();
+            clearInAnotherTab();
+            const reloaded = reducer(state, reloadProgress());
+            expect(reloaded.readiness).toEqual({ ...emptyReadiness(), clearedAt: CLEARED });
+            expect(reducer(reloaded, reloadProgress())).toBe(reloaded);
+        });
+    });
+
+    test('answering a question keeps the answers another tab wrote', () => {
+        const state = open();
+        // 別のタブが 2 問めに答えた
+        reducer(
+            reducer(reducer(open(), answerReadiness(CHECK, 0, 0, AT)), nextReadiness(CHECK)),
+            answerReadiness(CHECK, 1, 0, AT),
+        );
+        reducer(state, answerReadiness(CHECK, 0, 2, '2026-11-21T11:00:00.000Z'));
+        const answers = stored().courses['chat-wo-tsukurou'].answers;
+        expect(answers['blocks-l0-where']).toEqual({ correct: false, answeredAt: '2026-11-21T11:00:00.000Z' });
+        expect(answers['blocks-l1-ask-answer']).toEqual({ correct: false, answeredAt: AT });
     });
 });

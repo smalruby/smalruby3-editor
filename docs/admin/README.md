@@ -10,7 +10,7 @@
 
 | 構成要素 | 場所 | 役割 |
 |---|---|---|
-| SPA | `packages/admin/` | 独立 React アプリ（scratch-gui とは別ビルド）。GitHub Pages の `destination_dir: admin` で `smalruby.app/admin/` に配信 |
+| SPA | `packages/admin/` | 独立 React アプリ（scratch-gui とは別ビルド）。CI が本番のバケットの `admin/` に置き、`smalruby.app/admin/` で配信（`docs/infra/smalruby-web-hosting.md` の「CI からの配置」） |
 | バックエンド | `infra/smalruby-admin/` | HTTP API v2 + Lambda + DynamoDB（`SmalrubyAdmins` 許可リスト）。`admin.api.smalruby.app`（stg は `stg.admin.api.smalruby.app`） |
 | バグ報告（閲覧のみ） | 既存 `infra/smalruby-bug-report/` | Admin スタックは関与せず、SPA が既存 bug-report admin API の **read 系のみ**を直接呼ぶ |
 

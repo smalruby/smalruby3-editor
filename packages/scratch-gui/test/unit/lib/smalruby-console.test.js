@@ -1,0 +1,122 @@
+import { getStageDimensions } from '../../../src/lib/screen-utils';
+import {
+    hideSmalrubyConsole,
+    loadSmalrubyConsoleExtension,
+    shouldLoadSmalrubyConsoleExtension,
+    shouldShowSmalrubyConsoleByDefault,
+    showSmalrubyConsole,
+    stageCanvasSize,
+} from '../../../src/lib/smalruby-console';
+import {
+    BLOCKS_TAB_INDEX,
+    COSTUMES_TAB_INDEX,
+    JAPANESE_TAB_INDEX,
+    RUBY_TAB_INDEX,
+} from '../../../src/reducers/editor-tab';
+import { resetSmalrubyConsole, showSmalrubyConsoleByDefault } from '../../../src/reducers/smalruby-console';
+
+describe('showSmalrubyConsole', () => {
+    test('shows only the console, without the VM (the extension is not added here)', () => {
+        const dispatch = jest.fn();
+
+        // The extension is added by the conversion when the program prints or reads (#2372)
+        expect(showSmalrubyConsole(dispatch)).toBeUndefined();
+
+        expect(dispatch).toHaveBeenCalledTimes(1);
+        expect(dispatch).toHaveBeenCalledWith(showSmalrubyConsoleByDefault());
+    });
+});
+
+describe('shouldShowSmalrubyConsoleByDefault', () => {
+    test('shows the console in the Japanese tab of the Japanese mode', () => {
+        expect(shouldShowSmalrubyConsoleByDefault({ dnclMode: true, activeTabIndex: JAPANESE_TAB_INDEX })).toBe(true);
+    });
+
+    test('shows the console in the other tabs of the Japanese mode (a reload in the Code tab, B31)', () => {
+        expect(shouldShowSmalrubyConsoleByDefault({ dnclMode: true, activeTabIndex: BLOCKS_TAB_INDEX })).toBe(true);
+        expect(shouldShowSmalrubyConsoleByDefault({ dnclMode: true, activeTabIndex: COSTUMES_TAB_INDEX })).toBe(true);
+    });
+
+    test('leaves the stage in the Ruby tab', () => {
+        expect(shouldShowSmalrubyConsoleByDefault({ dnclMode: true, activeTabIndex: RUBY_TAB_INDEX })).toBe(false);
+    });
+
+    test('leaves the stage out of the Japanese mode', () => {
+        expect(shouldShowSmalrubyConsoleByDefault({ dnclMode: false, activeTabIndex: BLOCKS_TAB_INDEX })).toBe(false);
+        expect(shouldShowSmalrubyConsoleByDefault({ dnclMode: false, activeTabIndex: JAPANESE_TAB_INDEX })).toBe(
+            false,
+        );
+    });
+
+    test('leaves the stage in a lesson that does not allow the Japanese mode', () => {
+        expect(
+            shouldShowSmalrubyConsoleByDefault({
+                dnclMode: true,
+                dnclModeLocked: true,
+                activeTabIndex: BLOCKS_TAB_INDEX,
+            }),
+        ).toBe(false);
+    });
+});
+
+describe('shouldLoadSmalrubyConsoleExtension', () => {
+    test('loads the console extension in the Japanese mode, so that the palette has the console (B32)', () => {
+        expect(shouldLoadSmalrubyConsoleExtension({ dnclMode: true })).toBe(true);
+    });
+
+    test('does not load it out of the Japanese mode', () => {
+        expect(shouldLoadSmalrubyConsoleExtension({ dnclMode: false })).toBe(false);
+    });
+
+    test('does not load it in a lesson that does not allow the Japanese mode', () => {
+        expect(shouldLoadSmalrubyConsoleExtension({ dnclMode: true, dnclModeLocked: true })).toBe(false);
+    });
+});
+
+describe('loadSmalrubyConsoleExtension', () => {
+    const makeVm = (loaded) => ({
+        extensionManager: {
+            isExtensionLoaded: jest.fn(() => loaded),
+            loadExtensionURL: jest.fn(() => Promise.resolve()),
+        },
+    });
+
+    test('loads the console extension when it is not loaded yet', async () => {
+        const vm = makeVm(false);
+        await loadSmalrubyConsoleExtension(vm);
+        expect(vm.extensionManager.isExtensionLoaded).toHaveBeenCalledWith('smalrubyConsole');
+        expect(vm.extensionManager.loadExtensionURL).toHaveBeenCalledWith('smalrubyConsole');
+    });
+
+    test('does nothing when it is loaded already', async () => {
+        const vm = makeVm(true);
+        await loadSmalrubyConsoleExtension(vm);
+        expect(vm.extensionManager.loadExtensionURL).not.toHaveBeenCalled();
+    });
+
+    test('does nothing without the extension manager', async () => {
+        await expect(loadSmalrubyConsoleExtension(null)).resolves.toBeUndefined();
+        await expect(loadSmalrubyConsoleExtension({})).resolves.toBeUndefined();
+    });
+});
+
+describe('hideSmalrubyConsole', () => {
+    test('shows the stage again, and forgets that the user hid the console', () => {
+        const dispatch = jest.fn();
+        hideSmalrubyConsole(dispatch);
+        expect(dispatch).toHaveBeenCalledWith(resetSmalrubyConsole());
+    });
+});
+
+describe('stageCanvasSize', () => {
+    test('keeps the measured size of a shown stage', () => {
+        expect(stageCanvasSize({ width: 360, height: 270 }, 'middle')).toEqual({ width: 360, height: 270 });
+    });
+
+    test('keeps the size of the stage while the console hides it (a 0×0 canvas has no thumbnail)', () => {
+        const { width, height } = getStageDimensions('middle', false);
+        expect(stageCanvasSize({ width: 0, height: 0 }, 'middle')).toEqual({ width, height });
+        expect(width).toBeGreaterThan(0);
+        expect(height).toBeGreaterThan(0);
+    });
+});

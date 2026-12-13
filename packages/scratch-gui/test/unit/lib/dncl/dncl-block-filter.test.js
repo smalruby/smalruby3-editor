@@ -6,6 +6,11 @@ describe('isDnclAllowedBlock', () => {
         expect(isDnclAllowedBlock('event_whenkeypressed')).toBe(false);
     });
 
+    test('allows the console blocks (表示する / 入力する, #1758)', () => {
+        expect(isDnclAllowedBlock('smalrubyConsole_print')).toBe(true);
+        expect(isDnclAllowedBlock('smalrubyConsole_input')).toBe(true);
+    });
+
     test('allows all operator blocks via prefix', () => {
         expect(isDnclAllowedBlock('operator_add')).toBe(true);
         expect(isDnclAllowedBlock('operator_equals')).toBe(true);
@@ -23,22 +28,35 @@ describe('isDnclAllowedBlock', () => {
         expect(isDnclAllowedBlock('control_stop')).toBe(false);
     });
 
-    test('allows looks_sayforsecs (表示する) but not looks_say or looks_show', () => {
-        expect(isDnclAllowedBlock('looks_sayforsecs')).toBe(true);
+    test('rejects the looks blocks, also the say block (#2623)', () => {
+        expect(isDnclAllowedBlock('looks_sayforsecs')).toBe(false);
         expect(isDnclAllowedBlock('looks_say')).toBe(false);
         expect(isDnclAllowedBlock('looks_show')).toBe(false);
     });
 
-    test('allows sensing_askandwait (【外部からの入力】) but not sensing_touchingobject', () => {
-        expect(isDnclAllowedBlock('sensing_askandwait')).toBe(true);
-        expect(isDnclAllowedBlock('sensing_answer')).toBe(true);
+    test('rejects the sensing blocks, also ask and answer (#2623)', () => {
+        expect(isDnclAllowedBlock('sensing_askandwait')).toBe(false);
+        expect(isDnclAllowedBlock('sensing_answer')).toBe(false);
         expect(isDnclAllowedBlock('sensing_touchingobject')).toBe(false);
     });
 
-    test('allows all data blocks', () => {
+    test('allows the data blocks the Japanese writes', () => {
         expect(isDnclAllowedBlock('data_setvariableto')).toBe(true);
         expect(isDnclAllowedBlock('data_addtolist')).toBe(true);
         expect(isDnclAllowedBlock('data_lengthoflist')).toBe(true);
+    });
+
+    test('rejects the data blocks the Japanese cannot write (#2629)', () => {
+        [
+            'data_showvariable',
+            'data_hidevariable',
+            'data_showlist',
+            'data_hidelist',
+            'data_deleteoflist',
+            'data_deletealloflist',
+            'data_insertatlist',
+            'data_itemnumoflist',
+        ].forEach((opcode) => expect(isDnclAllowedBlock(opcode)).toBe(false));
     });
 
     test('rejects all motion blocks', () => {
@@ -67,6 +85,11 @@ describe('isDnclHiddenCategory', () => {
 
     test('hides events category', () => {
         expect(isDnclHiddenCategory('events')).toBe(true);
+    });
+
+    test('hides looks and sensing categories (#2623)', () => {
+        expect(isDnclHiddenCategory('looks')).toBe(true);
+        expect(isDnclHiddenCategory('sensing')).toBe(true);
     });
 
     test('does not hide control', () => {

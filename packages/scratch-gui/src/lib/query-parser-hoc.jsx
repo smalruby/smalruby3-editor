@@ -1,6 +1,8 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import queryString from 'query-string';
+// === Smalruby: Start of replace query-string with URLSearchParams ===
+import queryString from './url-query';
+// === Smalruby: End of replace query-string with URLSearchParams ===
 import {connect} from 'react-redux';
 
 import {detectTutorialId} from './tutorial-from-url';

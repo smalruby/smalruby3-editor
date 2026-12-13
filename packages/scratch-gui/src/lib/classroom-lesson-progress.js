@@ -64,12 +64,13 @@ export const SORT_ORDERS = Object.freeze(['seat', 'progress', 'stuck']);
  * @param {object} column - a column of lessonProgressContext
  * @param {string} name - the challenge name in the UI locale
  * @param {string} locale - the UI locale (intl.locale)
- * @returns {string} the header text (★ in front for a required challenge)
+ * @returns {string} the header text (★ in front for a required challenge, ☆ for an advanced one)
  */
 export const challengeHeadText = (column, name, locale) => {
     const isEnglish = typeof locale === 'string' && /^en(-|$)/i.test(locale);
     const text = isEnglish ? `${column.lessonIndex + 1}-${column.challenge.number}` : name;
-    return column.required ? `★${text}` : text;
+    if (column.required) return `★${text}`;
+    return column.advanced ? `☆${text}` : text;
 };
 
 const toMs = (value) => {
@@ -108,6 +109,9 @@ export const lessonProgressContext = (lesson, course) => {
                 // The first column of a lesson draws the lesson boundary.
                 lessonStart: i === 0,
                 required: required.has(challenge.id),
+                // 発展（S・#2794）: 必須のある課題で、必須でないもの。必須が 1 つも無い課題では
+                // A / S の区別が無いので付けない
+                advanced: required.size > 0 && !required.has(challenge.id),
             });
         });
     });

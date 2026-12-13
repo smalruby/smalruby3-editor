@@ -1,16 +1,13 @@
 @import '../../css/smalruby-tokens.css';
 
-/* Bottom of the screen, above the editor. Kept compact for 1300x600 class PCs. */
+/* In the bottom-left toast region (classroom-toast/classroom-toast.css・#3011), above the
+   editor and the class management modal. Kept compact for 1300x600 class PCs. */
 .toast {
-    position: fixed;
-    bottom: 1rem;
-    left: 50%;
-    z-index: 600;
     display: flex;
     flex-direction: column;
+    box-sizing: border-box;
     width: min(26rem, calc(100vw - 2rem));
     max-height: calc(100vh - 6rem);
-    transform: translateX(-50%);
     /* 枠と帯は白い文字が読める濃いオレンジ（$error-primary は白に 2.3:1・#1964） */
     border: 2px solid $color-attention-action;
     border-radius: $radius-medium;

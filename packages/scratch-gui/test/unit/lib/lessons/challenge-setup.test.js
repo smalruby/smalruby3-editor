@@ -8,16 +8,44 @@ describe('setupForChallenge', () => {
         expect(setupForChallenge(course(LANGUAGES.BLOCKS), defineChallenge({ id: 'x' }))).toEqual({ tab: 'code' });
     });
 
-    test('a Ruby course starts on the Ruby tab in Ruby mode', () => {
+    test('a Ruby course starts on the Ruby tab in Ruby mode, with the commands of Ruby version 2', () => {
         expect(setupForChallenge(course(LANGUAGES.RUBY), defineChallenge({ id: 'x' }))).toEqual({
             tab: 'ruby',
             rubyMode: 'ruby',
+            rubyVersion: 2,
         });
     });
 
-    test('a DNCL course starts on the Ruby tab in DNCL mode', () => {
-        expect(setupForChallenge(course(LANGUAGES.DNCL), defineChallenge({ id: 'x' }))).toEqual({
+    test('the course setup overrides the defaults of the language, and the challenge setup overrides it (#3045)', () => {
+        const ruby = defineCourse({
+            id: 'r',
+            language: LANGUAGES.RUBY,
+            lessons: [],
+            setup: { rubyMode: 'furigana' },
+        });
+        expect(setupForChallenge(ruby, defineChallenge({ id: 'x' }))).toEqual({
             tab: 'ruby',
+            rubyMode: 'furigana',
+            rubyVersion: 2,
+        });
+        expect(setupForChallenge(ruby, defineChallenge({ id: 'x', setup: { tab: 'code' } }))).toEqual({
+            tab: 'code',
+            rubyMode: 'furigana',
+            rubyVersion: 2,
+        });
+    });
+
+    test('defineCourse keeps a copy of the course setup; without it the setup is null', () => {
+        const setup = { rubyMode: 'furigana' };
+        const ruby = defineCourse({ id: 'r', language: LANGUAGES.RUBY, lessons: [], setup });
+        expect(ruby.setup).toEqual({ rubyMode: 'furigana' });
+        expect(ruby.setup).not.toBe(setup);
+        expect(course(LANGUAGES.BLOCKS).setup).toBeNull();
+    });
+
+    test('a DNCL course starts on the Japanese tab', () => {
+        expect(setupForChallenge(course(LANGUAGES.DNCL), defineChallenge({ id: 'x' }))).toEqual({
+            tab: 'japanese',
             rubyMode: 'dncl',
         });
     });

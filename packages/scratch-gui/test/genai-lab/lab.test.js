@@ -57,6 +57,7 @@ const DNCL_KIND_LABELS = {
     error: 'エラーが出る',
     'how-write': 'どう書けばいいかわからない',
     'how-think': '問題の考え方がわからない',
+    'exam-practice': '試験に近い問題で練習したい',
 };
 const CONCURRENCY = 3;
 
@@ -126,6 +127,7 @@ const dnclEditorErrors = async (scenario) => {
 const promptFor = async (scenario) =>
     scenario.dncl
         ? buildDnclTabPrompt({
+              kindId: scenario.kind,
               kindLabel: DNCL_KIND_LABELS[scenario.kind],
               text: scenario.text,
               code: scenario.code,

@@ -27,7 +27,7 @@ const openHint = async () => {
     await findByXpath('//*[@data-testid="lesson-hint"]');
 };
 
-// 最後のページの「正解のプログラムを確認する」→ 確認の「はい」（今までの「プログラムを入れる」と同じ動き）
+// 最後のページの「正解のプログラムを確認する」→ 確認の「正解のプログラムにする」（今までの「プログラムを入れる」と同じ動き）
 const confirmInsertCode = async () => {
     await clickByTestId('lesson-hint-insert-code');
     await findByXpath('//*[@data-testid="lesson-hint-insert-code-yes"]');

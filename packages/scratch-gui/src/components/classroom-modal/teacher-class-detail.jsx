@@ -2,6 +2,7 @@ import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
+import { isLessonDateUndecided, localDateKey } from '../../lib/classroom-class-list-summary.js';
 import { sanitizeEntryName } from '../../lib/classroom-download-utils.js';
 import {
     canVerifyGoogleShare,
@@ -22,8 +23,11 @@ import {
 import { seatChallengeDetails } from '../../lib/classroom-lesson-summary.js';
 import { isMemberSeated } from '../../lib/classroom-presence.js';
 import { retentionLevel } from '../../lib/classroom-retention.js';
+import { standardTeacherFiles } from '../../lib/classroom-standard-assignments.js';
+import isImeComposing from '../../lib/ime-composing.js';
 import { findCourse } from '../../lib/lessons/courses.js';
 import googleClassroomIcon from '../classroom-teacher-modal/google-classroom-icon.png';
+import ExternalLinkIcon from '../external-link-icon/external-link-icon.jsx';
 import Spinner from '../spinner/spinner.jsx';
 import AssignmentPageText from './assignment-page-text.jsx';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
@@ -129,6 +133,7 @@ const TeacherClassDetail = ({
     onCopyInviteLink,
     onShowPostAssignment,
     onUpdateAssignmentName,
+    onUpdateAssignmentMeta,
     kickRequestsBySeat,
     lessonProgress,
     onApproveKickRequest,
@@ -165,6 +170,8 @@ const TeacherClassDetail = ({
     const handleDescLessonPanelClose = descEditor.onLessonPanelClose;
     const handleDescLessonPanelAutoOpened = descEditor.onLessonPanelAutoOpened;
     const handleDescAnswerDescriptionQuestion = descEditor.onAnswerDescriptionQuestion;
+    const handleDescDescribeFromStarter = descEditor.onDescribeFromStarter;
+    const handleDescCancelDescribeFromStarter = descEditor.onCancelDescribeFromStarter;
     const handleDescSave = descEditor.onSave;
     const handleDescUseCurrentProject = descEditor.onUseCurrentProject;
     const handleDescUseFile = descEditor.onUseFile;
@@ -264,7 +271,10 @@ const TeacherClassDetail = ({
     }, []);
 
     // The confirm box appears under the seat grid — bring it into view so the
-    // teacher notices it (review round 3).
+    // teacher notices it (review round 3). The ref is on the footer around the
+    // box: the box opens from scaleY(0.5) (.confirm-note), so scrolling to the box
+    // right after it appears stops half its height short and leaves its buttons
+    // under the bottom of the frame at 1300x600 (#3465).
     useEffect(() => {
         if (showDeleteConfirm && deleteConfirmRef.current) {
             deleteConfirmRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -297,9 +307,7 @@ const TeacherClassDetail = ({
     // Enter saves and leaves the name field (the value is saved on blur).
     const handleAssignmentNameKeyDown = useCallback((e) => {
         // The Enter that commits an IME conversion must not end the edit.
-        // React's SyntheticKeyboardEvent omits isComposing, so read the native
-        // event; keyCode 229 covers browsers that do not set isComposing.
-        if ((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return;
+        if (isImeComposing(e)) return;
         if (e.key === 'Enter') {
             e.preventDefault();
             e.target.blur();
@@ -337,6 +345,22 @@ const TeacherClassDetail = ({
     }, [editAssignmentName, selectedClassroom, onUpdateAssignmentName, clearNameSavedTimer]);
 
     const intl = useIntl();
+
+    // 授業日が未定の課題（標準課題から作ったもの・#3470）: 授業をする日に、ここで 1 回押して今日にする。
+    // 日付は利用者の時間帯の 0 時で保存する（課題の行の ⋮ の日付の欄と同じ）。未定はサーバーでも外れる。
+    const lessonDateUndecided = isLessonDateUndecided(selectedClassroom);
+    const saveLessonDate = useCallback(
+        (dateKey) => {
+            if (!dateKey || !onUpdateAssignmentMeta) return;
+            onUpdateAssignmentMeta(selectedClassroom.classroomId, {
+                sortDate: new Date(`${dateKey}T00:00:00`).toISOString(),
+                lessonDateUndecided: false,
+            });
+        },
+        [onUpdateAssignmentMeta, selectedClassroom.classroomId],
+    );
+    const handleLessonDateToday = useCallback(() => saveLessonDate(localDateKey(Date.now())), [saveLessonDate]);
+    const handleLessonDatePick = useCallback((e) => saveLessonDate(e.target.value), [saveLessonDate]);
 
     // Retention (issue #1052/#1049): red only within 7 days (R4 — same as the
     // board rows, #1301 B4). Further out the deadline is a small grey line.
@@ -656,6 +680,7 @@ const TeacherClassDetail = ({
                                         id="gui.classroom.joinCode.openInGcShort"
                                     />
                                 </span>
+                                <ExternalLinkIcon />
                             </a>
                         ) : (
                             <button
@@ -727,9 +752,63 @@ const TeacherClassDetail = ({
                     </button>
                 ) : null}
             </TeacherCloseRow>
-            <div className={styles.detailTwoPaneLayout}>
+            {/* ［説明］: the area under the ✕ row is the one frame that scrolls (#3434). */}
+            <div
+                className={classNames(
+                    styles.detailTwoPaneLayout,
+                    activeTab === 'description' && assignmentEditor && styles.detailSingleScroll,
+                )}
+                data-testid="classroom-detail-two-pane"
+            >
                 {/* Left pane */}
                 <div className={styles.detailLeftPane}>
+                    {lessonDateUndecided && onUpdateAssignmentMeta ? (
+                        <div className={styles.detailLessonDate} data-testid="classroom-detail-lesson-date-undecided">
+                            <span className={styles.boardRowMeta}>
+                                <span className={styles.boardRowMetaLabel}>
+                                    <FormattedMessage
+                                        defaultMessage="Lesson date"
+                                        description="Label of the lesson date on an assignment row"
+                                        id="gui.classroom.board.lessonDateLabel"
+                                    />
+                                </span>
+                                <FormattedMessage
+                                    defaultMessage="Undecided"
+                                    description="Lesson date of an assignment row whose lesson date is not decided yet (#3470)"
+                                    id="gui.classroom.board.lessonDateUndecided"
+                                />
+                            </span>
+                            <ClassroomButton
+                                dataTestId="classroom-detail-lesson-date-today"
+                                disabled={isLoading}
+                                variant="secondary"
+                                onClick={handleLessonDateToday}
+                            >
+                                <FormattedMessage
+                                    defaultMessage="Set to today"
+                                    description="Button on the assignment screen that sets an undecided lesson date to today (#3470)"
+                                    id="gui.classroom.teacherDetail.lessonDateToday"
+                                />
+                            </ClassroomButton>
+                            <label className={styles.boardRowMeta}>
+                                <span className={styles.boardRowMetaLabel}>
+                                    <FormattedMessage
+                                        defaultMessage="Pick a date"
+                                        description="Label of the date field next to [Set to today] on the assignment screen (#3470)"
+                                        id="gui.classroom.teacherDetail.lessonDatePick"
+                                    />
+                                </span>
+                                <input
+                                    className={styles.boardRowDate}
+                                    data-testid="classroom-detail-lesson-date-input"
+                                    disabled={isLoading}
+                                    type="date"
+                                    value=""
+                                    onChange={handleLessonDatePick}
+                                />
+                            </label>
+                        </div>
+                    ) : null}
                     {/* 保存期限（#1303 D1・R4）: ふだんは灰色の小さな 1 行。
                                 残り 7 日以内のときだけ赤い警告と「全作品ダウンロード」を
                                 日付の右に出す（課題一覧の行と同じ扱い）。狭い幅では
@@ -958,9 +1037,13 @@ const TeacherClassDetail = ({
                             meshGroupLimit={descEditor.meshGroupLimit}
                             lessonDraft={descEditor.lessonDraft || null}
                             savedLesson={descEditor.savedLesson || null}
+                            standard={descEditor.standard || null}
                             descriptionQuestion={!!descEditor.descriptionQuestion}
                             lessonPanelAutoOpen={!!descEditor.lessonPanelAutoOpen}
                             onAnswerDescriptionQuestion={handleDescAnswerDescriptionQuestion}
+                            starterDescribe={descEditor.starterDescribe}
+                            onCancelDescribeFromStarter={handleDescCancelDescribeFromStarter}
+                            onDescribeFromStarter={handleDescDescribeFromStarter}
                             onChangeLesson={handleDescChangeLesson}
                             onLessonPanelAutoOpened={handleDescLessonPanelAutoOpened}
                             onLessonPanelClose={handleDescLessonPanelClose}
@@ -1139,7 +1222,11 @@ const TeacherClassDetail = ({
                                 The action itself is in the ⋮ menu (#1303 D1).
                                 data-testids keep the historical "delete" names for E2E stability. */}
                     {(error || showDeleteConfirm) && (
-                        <div className={styles.detailFooter}>
+                        <div
+                            className={styles.detailFooter}
+                            data-testid="classroom-detail-footer"
+                            ref={deleteConfirmRef}
+                        >
                             <ErrorDisplay
                                 actionLabel={errorActionLabel}
                                 error={error}
@@ -1147,10 +1234,7 @@ const TeacherClassDetail = ({
                                 onAction={errorActionHandler}
                             />
                             {showDeleteConfirm ? (
-                                <div
-                                    className={classNames(styles.confirmNote, styles.deleteConfirmBox)}
-                                    ref={deleteConfirmRef}
-                                >
+                                <div className={classNames(styles.confirmNote, styles.deleteConfirmBox)}>
                                     <div className={styles.deleteConfirmMessage}>
                                         <FormattedMessage
                                             defaultMessage="Archive this assignment? It disappears from the board, but you can restore it anytime from the archived assignments section."
@@ -1261,6 +1345,7 @@ const TeacherClassDetail = ({
                                             <AssignmentPageText
                                                 className={styles.assignmentPreviewText}
                                                 dataTestId="classroom-description-preview-text"
+                                                standardLinks
                                                 text={page ? page.text : ''}
                                             />
                                         </div>
@@ -1288,6 +1373,21 @@ const TeacherClassDetail = ({
                                                 );
                                             })()}
                                         </div>
+                                        {/* #3037: the teacher-only materials of the standard assignment
+                                                    are not in the pages, so students never see them. */}
+                                        {descEditor.standard &&
+                                        standardTeacherFiles(descEditor.standard.assignment).length > 0 ? (
+                                            <div
+                                                className={styles.assignmentPreviewStart}
+                                                data-testid="classroom-description-preview-teacher-files"
+                                            >
+                                                <FormattedMessage
+                                                    defaultMessage="The teacher-only materials of the standard assignment are not shown to students."
+                                                    description="Student-view preview: the teacher-only materials of the standard assignment are left out (#3037)"
+                                                    id="gui.classroom.teacherDetail.previewTeacherFiles"
+                                                />
+                                            </div>
+                                        ) : null}
                                         {/* The goal card students see on the last page of a lesson
                                                     assignment: how many challenges to clear (★ = required). */}
                                         {descEditor.lessonDraft && descEditor.lessonDraft.challengeIds.length > 0 ? (
@@ -1360,6 +1460,7 @@ TeacherClassDetail.propTypes = {
     onSelectMember: PropTypes.func.isRequired,
     onShowPostAssignment: PropTypes.func,
     onUpdateAssignmentName: PropTypes.func,
+    onUpdateAssignmentMeta: PropTypes.func,
     kickRequestsBySeat: PropTypes.object,
     // GET lesson-progress of the selected assignment (+ its classroomId), #1602
     lessonProgress: PropTypes.shape({

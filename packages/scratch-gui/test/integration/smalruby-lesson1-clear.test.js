@@ -1,9 +1,9 @@
 /**
- * Integration test for finishing the course 「きょうからプログラマー」 (3 lessons, 11 challenges).
- * レッスン表から 11 個のチャレンジがすべて開ける（課題バーの番号はレッスンの中の番号）→
- * レッスン 1・2 の 7 つは、11 のチャレンジが 1 つのレッスンだったころの記録（lessonId: 'blocks-l1'）
- * として入れておく → レッスン 3 の 4 つを「プログラムを入れる」→ 操作 →「できた！」→ レッスン表の
- * コースの進み具合（「n / 11」）が正しく出て、コースのチャレンジが全部できたら
+ * Integration test for finishing the course 「きょうからプログラマー」 (3 lessons, 13 challenges).
+ * レッスン表から 13 個のチャレンジがすべて開ける（課題バーの番号はレッスンの中の番号）→
+ * レッスン 1・2 の 8 つは、11 のチャレンジが 1 つのレッスンだったころの記録（lessonId: 'blocks-l1'）
+ * として入れておく → レッスン 3 の 5 つを「プログラムを入れる」→ 操作 →「できた！」→ レッスン表の
+ * コースの進み具合（「n / 13」）が正しく出て、コースのチャレンジが全部できたら
  * コース名の前に ✓ が出る（1300×600）。必須・クリア・できることは段 1 から外した（#1529）。
  * 1 つずつの細かい確かめは smalruby-lesson1-challenges-*.test.js。
  */
@@ -33,7 +33,7 @@ const openHint = async () => {
     await findByXpath('//*[@data-testid="lesson-hint"]');
 };
 
-// 最後のページの「正解のプログラムを確認する」→ 確認の「はい」（今までの「プログラムを入れる」と同じ動き）
+// 最後のページの「正解のプログラムを確認する」→ 確認の「正解のプログラムにする」（今までの「プログラムを入れる」と同じ動き）
 const confirmInsertCode = async () => {
     await clickByTestId('lesson-hint-insert-code');
     await findByXpath('//*[@data-testid="lesson-hint-insert-code-yes"]');
@@ -115,7 +115,7 @@ const waitForCompleted = async () => {
     );
 };
 
-// レッスン 3 の 4 つ。操作は insertCode の後
+// レッスン 3 の 5 つ。操作は insertCode の後
 const PLAYS = [
     {
         id: 'blocks-l1-count',
@@ -133,6 +133,12 @@ const PLAYS = [
         id: 'blocks-l1-broadcast',
         hat: 'event_whenthisspriteclicked',
         play: clickCat,
+    },
+    // ネコがネズミ（マウスのポインターの場所にいる）を追いかけて、ふれたら言う
+    {
+        id: 'blocks-l3-catch',
+        hat: 'event_whenflagclicked',
+        play: clickGreenFlag,
     },
     {
         id: 'blocks-l1-speak',
@@ -165,14 +171,14 @@ describe('Smalruby Lessons: finishing the course', () => {
         await driver.quit();
     });
 
-    test('all 11 challenges open from the library; old records and the last lesson finish the course', async () => {
+    test('all 13 challenges open from the library; old records and the last lesson finish the course', async () => {
         await loadUri(`${uri}?no_beforeunload=1`);
         await driver.manage().window().setRect({ width: 1300, height: 600 });
         await waitForLoadingFinished();
         await driver.executeScript(`window.localStorage.removeItem(${JSON.stringify(PROGRESS_KEY)})`);
 
-        // 11 個とも、レッスン表から開ける（課題バーの「何個め / レッスンの数」と課題の 1 行）
-        expect(COURSE.lessons.map((l) => l.challenges.length)).toEqual([4, 3, 4]);
+        // 13 個とも、レッスン表から開ける（課題バーの「何個め / レッスンの数」と課題の 1 行）
+        expect(COURSE.lessons.map((l) => l.challenges.length)).toEqual([4, 4, 5]);
         // （やめると、開いたときのレッスン表にもどる）
         await openLibrary();
         for (const lesson of COURSE.lessons) {
@@ -207,7 +213,7 @@ describe('Smalruby Lessons: finishing the course', () => {
         await driver.navigate().refresh();
         await waitForLoadingFinished();
         await openLibrary();
-        expect(await courseProgressText()).toBe('7 / 11');
+        expect(await courseProgressText()).toBe('8 / 13');
         expect(await countByTestId('lessons-library-course-done')).toBe(0);
         // 必須・クリア・できること・コースの印（「プログラマー デビュー！」）の表示は無い
         expect(await countByTestId('lessons-library-badge')).toBe(0);
@@ -215,7 +221,7 @@ describe('Smalruby Lessons: finishing the course', () => {
         expect(await countByTestId('lessons-library-lesson-cleared')).toBe(0);
         expect(await countByTestId('lessons-library-skills')).toBe(0);
 
-        // レッスン 3 の 4 つを「できた」にする。最後のレッスンなので、全部できたら「レッスン表へ」
+        // レッスン 3 の 5 つを「できた」にする。最後のレッスンなので、全部できたら「レッスン表へ」
         expect(PLAYS.map((p) => p.id)).toEqual(LAST_LESSON.challenges.map((c) => c.id));
         for (const [index, play] of PLAYS.entries()) {
             await driver.navigate().refresh();
@@ -235,8 +241,8 @@ describe('Smalruby Lessons: finishing the course', () => {
         await driver.navigate().refresh();
         await waitForLoadingFinished();
         await openLibrary();
-        expect(await courseProgressText()).toBe('11 / 11');
-        expect(await countByTestId('lessons-library-challenge-done')).toBe(11);
+        expect(await courseProgressText()).toBe('13 / 13');
+        expect(await countByTestId('lessons-library-challenge-done')).toBe(13);
         expect(await countByTestId('lessons-library-course-done')).toBe(1);
         expect(await countByTestId('lessons-library-badge')).toBe(0);
     });

@@ -44,3 +44,19 @@
 | フォーカス・入力あり（`library/library.css`） | `.filter-input:focus` と `.filter-input:not([value=""])`: 入力欄の幅が 11.5rem → 18.75rem に広がる（`transition: .2s`）。枠 `.filter` もいっしょに広がる | | 一致（184px → 300px） |
 | 入力あり（`.is-active`） | 右の × のボタンが出る（`opacity: 1`）。× はホバーで `scale(1.2)` | | （撮っていない） |
 | ホバー・押した・押せない | — | | |
+
+## 入力の誤り（バリデーションのエラー）
+
+入力した値が受け付けられない（https でない URL・範囲の外の番号など）ときの見せ方。どの画面でも同じにする。
+
+| 何に | どうする | トークン |
+|---|---|---|
+| 欄の下（または横）のエラーの文 | 何が違うかを 1 文で書き、赤い文字にする | `$color-error`（白に 5.6:1） |
+| 誤りのある入力欄 | 枠を赤にする。`[aria-invalid='true']` のセレクタで付け、誤りの条件と枠の色がずれないようにする | `$color-error` |
+| 読み上げ | 誤りのある欄に `aria-invalid="true"` と `aria-describedby="<エラーの文の id>"` を付ける（id は `useId()`）。直ったら両方を外す | |
+| 畳んだ設定の 1 行の要約 | 誤りの部分だけを `$color-error` にする（ほかの値は補助の文字の色のまま） | `$color-error` |
+| エラーの囲み（操作が失敗したとき） | 淡い赤の地・赤い枠・濃い赤の見出し（本文の文字は `$color-text`） | `$color-error-background` / `$color-error-border` / `$color-error-strong` |
+
+- 赤を使うのは入力の誤りと、失敗して対処が要るときだけ。取り消せる操作の確認（`$color-confirm-*`）や注意（`$color-warning`）には使わない（クラス管理の R4）。
+- 色だけに頼らず、何が違うかを文で書く（色覚の違いでも分かるように）。
+- 例: クラス管理の「課題を共有」の補足資料の URL（`.shared-form-url-error`・`.shared-form-advanced-error`）、クラスの AI の URL（`class-ai-settings.css` の `.url-error`）、生徒の座席番号（`.seat-number-input`・`.error-text`。`.error-text` は `ErrorDisplay` の 1 行のエラーと共用）。

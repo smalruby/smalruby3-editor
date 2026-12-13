@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>スモウルビーの地図</title>
+<!--
+  スモウルビーの地図（A4 横・1 枚・CC0）。標準課題「はじめの一歩」の資料。
+  写真は capture-screens.mjs が撮る images/editor-map-1300x600.png、線を引く場所は images/editor-map-rects.js。
+  名前の呼び方はレッスンのヒント・「ガイド」の札（gui.lessonPartNames.*）と同じ。Scratch Wiki「Scratchユーザーインターフェース (3.0)」の
+  名前で、Wiki に無いもの（課題バー・ヒント・ルビータブ・背景）はスモウルビー独自（docs/lessons/design.md の「はじめの一歩」）。
+  文は小学 4 年が読める漢字だけにする（困る・押す・戻る・選ぶ はかなで書く）。
+  PDF は render.mjs が作る。
+-->
+<style>
+    @page { size: A4 landscape; margin: 0; }
+    :root {
+        --ink: #1f2430;
+        --muted: #5a6070;
+        --mark: #e8590c;
+        --accent: #855cd6;
+        --blue: #4c97ff;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+        color: var(--ink);
+        font-family: "Noto Sans CJK JP", "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    .sheet {
+        position: relative;
+        width: 1123px;
+        height: 794px;
+        padding: 22px 28px 18px;
+        overflow: hidden;
+    }
+    h1 { margin: 0; font-size: 30px; line-height: 1.2; letter-spacing: 0.05em; }
+    h1 small { font-size: 17px; font-weight: normal; color: var(--muted); margin-left: 14px; letter-spacing: 0; }
+    .band { position: relative; height: 74px; }
+    .middle { margin: 4px 0; }
+    #side .label { white-space: normal; right: 0; }
+    .middle { display: flex; gap: 18px; }
+    .photo { position: relative; width: 880px; flex: none; }
+    .photo img { display: block; width: 100%; border: 1px solid #c8ccd6; border-radius: 4px; }
+    .side { position: relative; flex: 1; }
+    .label {
+        position: absolute;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: #fff;
+        border: 2.5px solid var(--mark);
+        border-radius: 10px;
+        padding: 4px 10px 4px 5px;
+        white-space: nowrap;
+    }
+    .num {
+        flex: none;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: var(--mark);
+        color: #fff;
+        font-size: 19px;
+        font-weight: bold;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .name { font-size: 21px; font-weight: bold; line-height: 1.15; }
+    .desc { font-size: 12.5px; color: var(--muted); line-height: 1.25; }
+    svg.lines { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+    .notes {
+        display: flex;
+        gap: 16px;
+        margin-top: 0;
+    }
+    .note {
+        flex: 1;
+        border: 2.5px solid var(--blue);
+        border-radius: 12px;
+        padding: 8px 14px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 22px;
+        font-weight: bold;
+        min-height: 92px;
+        margin-top: 10px;
+    }
+    .note .small { font-size: 15px; font-weight: normal; color: var(--muted); display: block; margin-top: 2px; }
+    .chip {
+        display: inline-block;
+        border-radius: 999px;
+        padding: 2px 14px;
+        font-size: 19px;
+        font-weight: bold;
+        line-height: 1.5;
+        vertical-align: middle;
+    }
+    .chip.hint { border: 2px solid var(--blue); color: var(--blue); background: #fff; }
+    .chip.next { background: var(--blue); color: #fff; }
+    .chip.minus {
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        border-radius: 50%;
+        background: #3373cc;
+        color: #fff;
+        text-align: center;
+        line-height: 30px;
+    }
+    .arrow { color: var(--blue); font-size: 24px; margin: 0 4px; vertical-align: middle; }
+    .note img { height: 30px; flex: none; }
+    footer {
+        position: absolute;
+        left: 28px;
+        right: 28px;
+        bottom: 10px;
+        font-size: 10.5px;
+        color: var(--muted);
+        display: flex;
+        justify-content: space-between;
+    }
+</style>
+</head>
+<body>
+<section class="sheet">
+    <h1>スモウルビーの地図<small>画面の部分の名前をおぼえよう。先生も、この名前で話します。</small></h1>
+
+    <div class="band" id="top"></div>
+    <div class="middle">
+        <div class="photo" id="photo">
+            <img id="shot" src="images/editor-map-1300x600.png" alt="レッスンを開いたスモウルビーの画面">
+        </div>
+        <div class="side" id="side"></div>
+    </div>
+    <div class="band" id="bottom"></div>
+
+    <div class="notes">
+        <div class="note">
+            <div>こまったら
+                <span class="chip hint">ヒント</span><span class="arrow">→</span><span class="chip next">進める</span>
+                <span class="small">ヒントを読みながら、1 つずつやってみよう。</span>
+            </div>
+        </div>
+        <div class="note">
+            <div>ヒントは小さくできる <span class="chip minus">－</span>
+                <span class="small">消えないので、小さくなったヒント <img src="images/hint-minimized.png" alt="" style="height: 20px; vertical-align: middle;"> をおすと元にもどる。</span>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <span>スモウルビー標準課題「はじめの一歩」 https://smalruby.app/assignments/</span>
+        <span>CC0 1.0（パブリックドメイン）: 自由にコピー・印刷・改変できます。</span>
+    </footer>
+    <svg class="lines" id="lines"></svg>
+</section>
+
+<script src="images/editor-map-rects.js"></script>
+<script>
+// 部分ごとの札。where = 札を置く帯（top / bottom / side）、at = 札の中心（帯の中の位置。top/bottom は写真の x、side は帯の y の割合）、
+// points = 線の先（写真 1300×600 の座標。部分の矩形 MAP_RECTS から決める）
+const R = window.MAP_RECTS;
+const mid = (r, fx = 0.5, fy = 0.5) => [r.left + (r.right - r.left) * fx, r.top + (r.bottom - r.top) * fy];
+const PARTS = [
+    { n: 1, name: 'タブ', desc: 'コード・コスチューム・音・ルビー', where: 'top', at: 150, boxes: [R.tabs] },
+    { n: 2, name: 'ブロックパレット', desc: 'ブロックがならんでいる', where: 'bottom', at: 150, points: [mid(R.palette, 0.55, 0.8)] },
+    { n: 3, name: 'スクリプトエリア', desc: 'ブロックをならべて、プログラムを作る', where: 'bottom', at: 620, points: [mid(R.codeArea, 0.45, 0.7)] },
+    { n: 4, name: 'ステージ', desc: 'スプライトが動く', where: 'side', at: 0.42, points: [mid(R.stage, 0.92, 0.55)] },
+    { n: 5, name: '緑の旗と<br>停止ボタン', desc: '動かす・止める', where: 'side', at: 0.08, boxes: [R.flagStop] },
+    { n: 6, name: 'スプライトペイン', desc: 'スプライトをえらぶ', where: 'bottom', at: 1040, points: [mid(R.spriteList, 0.4, 0.75)] },
+    { n: 7, name: '背景', desc: 'うしろの絵', where: 'side', at: 0.8, points: [mid(R.backdrop, 0.5, 0.25)] },
+    { n: 8, name: '課題バー', desc: 'いまやること（課題）', where: 'top', at: 580, boxes: [R.taskBar] },
+    {
+        n: 9,
+        name: 'ヒント',
+        desc: 'やり方を 1 つずつ見る',
+        where: 'top',
+        at: 1010,
+        boxes: [R.hint, R.hintMinimized],
+    },
+];
+
+const draw = () => {
+    const sheet = document.querySelector('.sheet');
+    const base = sheet.getBoundingClientRect();
+    const shot = document.getElementById('shot').getBoundingClientRect();
+    const s = shot.width / 1300;
+    const svg = document.getElementById('lines');
+    svg.setAttribute('width', base.width);
+    svg.setAttribute('height', base.height);
+    const NS = 'http://www.w3.org/2000/svg';
+    const add = (tag, attrs) => {
+        const el = document.createElementNS(NS, tag);
+        Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+        svg.appendChild(el);
+        return el;
+    };
+    PARTS.forEach((part) => {
+        const band = document.getElementById(part.where);
+        const label = document.createElement('div');
+        label.className = 'label';
+        label.innerHTML = `<span class="num">${part.n}</span><span><span class="name">${part.name}</span>` +
+            `<br><span class="desc">${part.desc}</span></span>`;
+        band.appendChild(label);
+        const bandRect = band.getBoundingClientRect();
+        const w = label.offsetWidth;
+        const h = label.offsetHeight;
+        if (part.where === 'side') {
+            label.style.left = '0px';
+            label.style.top = `${Math.round(bandRect.height * part.at - h / 2)}px`;
+        } else {
+            const x = shot.left - bandRect.left + part.at * s - w / 2;
+            label.style.left = `${Math.round(Math.max(0, Math.min(x, bandRect.width - w)))}px`;
+            label.style.top = `${Math.round((bandRect.height - h) / 2)}px`;
+        }
+        const lr = label.getBoundingClientRect();
+        // 小さな部分（タブ・ボタン・バー）は字を隠さないよう、点でなく枠で囲み、線は枠のふちまで
+        const ends = (part.points || []).map(([px, py]) => ({ px, py }));
+        (part.boxes || []).forEach((r) => {
+            const pad = 2 / s;
+            const box = { left: r.left - pad, top: r.top - pad, right: r.right + pad, bottom: r.bottom + pad };
+            const bx = shot.left - base.left + box.left * s;
+            const by = shot.top - base.top + box.top * s;
+            const bw = (box.right - box.left) * s;
+            const bh = (box.bottom - box.top) * s;
+            add('rect', { x: bx, y: by, width: bw, height: bh, rx: 5, fill: 'none', stroke: '#fff', 'stroke-width': 5.5 });
+            add('rect', { x: bx, y: by, width: bw, height: bh, rx: 5, fill: 'none', stroke: '#e8590c', 'stroke-width': 2.5 });
+            const lx = lr.left + lr.width / 2 - shot.left;
+            const px = part.where === 'side' ? box.right : Math.max(box.left + 6 / s, Math.min(lx / s, box.right - 6 / s));
+            const py = part.where === 'side' ? (box.top + box.bottom) / 2 : part.where === 'top' ? box.top : box.bottom;
+            ends.push({ px, py, edge: true });
+        });
+        ends.forEach(({ px, py, edge }) => {
+            const tx = shot.left - base.left + px * s;
+            const ty = shot.top - base.top + py * s;
+            let fx;
+            let fy;
+            if (part.where === 'top') {
+                fx = Math.max(lr.left + 14, Math.min(tx + base.left, lr.right - 14)) - base.left;
+                fy = lr.bottom - base.top;
+            } else if (part.where === 'bottom') {
+                fx = Math.max(lr.left + 14, Math.min(tx + base.left, lr.right - 14)) - base.left;
+                fy = lr.top - base.top;
+            } else {
+                fx = lr.left - base.left;
+                fy = lr.top + lr.height / 2 - base.top;
+            }
+            // 白いふちどりで、写真の上でも線が見えるようにする
+            add('line', { x1: fx, y1: fy, x2: tx, y2: ty, stroke: '#fff', 'stroke-width': 6, 'stroke-linecap': 'round' });
+            add('line', { x1: fx, y1: fy, x2: tx, y2: ty, stroke: '#e8590c', 'stroke-width': 2.5, 'stroke-linecap': 'round' });
+            if (!edge) add('circle', { cx: tx, cy: ty, r: 6.5, fill: '#e8590c', stroke: '#fff', 'stroke-width': 2.5 });
+        });
+    });
+    document.body.dataset.ready = '1';
+};
+const img = document.getElementById('shot');
+if (img.complete) draw();
+else img.addEventListener('load', draw);
+</script>
+</body>
+</html>

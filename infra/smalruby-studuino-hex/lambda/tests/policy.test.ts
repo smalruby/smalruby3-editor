@@ -21,6 +21,9 @@ describe('parseLimits', () => {
       maxNodes: 10000,
       maxDepth: 100,
       maxVariables: 64,
+      maxFunctions: 32,
+      maxArguments: 8,
+      maxCallDepth: 8,
     });
   });
 
@@ -39,6 +42,11 @@ describe('parseLimits', () => {
       maxNodes: 500,
       maxDepth: 20,
       maxVariables: 64,
+    });
+    expect(parseLimits({ MAX_IR_FUNCTIONS: '4', MAX_IR_ARGUMENTS: '0', MAX_IR_CALL_DEPTH: '3' })).toMatchObject({
+      maxFunctions: 4,
+      maxArguments: 8,
+      maxCallDepth: 3,
     });
   });
 });

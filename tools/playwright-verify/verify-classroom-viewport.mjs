@@ -52,7 +52,7 @@ const DOC_SHOT_NAMES = {
     'student-status-reload': ['0335-student-welcome-reload.png'],
     'student-status-leave': ['0336-student-welcome-leave-confirm.png'],
     'student-status-continue-submission': ['0345-student-welcome-continue-submission.png'],
-    'student-status-start-starter': ['0346-student-welcome-start-starter.png'],
+    'student-status-start-starter': ['0337-student-welcome-start-starter.png'],
     'student-status-lesson-in-progress': ['0320-student-status-lesson.png'],
     'student-submit-confirm': ['0306-student-submit-confirm.png'],
     'student-lesson-progress-confirm': ['0324-lesson-progress-confirm.png'],

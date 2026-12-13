@@ -3,6 +3,7 @@ import React from 'react';
 import { defineMessages, useIntl, FormattedMessage } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
 import Box from '../box/box.jsx';
+import ExternalLinkIcon from '../external-link-icon/external-link-icon.jsx';
 import styles from './smalrubot-firmware-modal.css';
 
 const messages = defineMessages({
@@ -58,6 +59,7 @@ const SmalrubotFirmwareModal = ({
                                     description="Link to PL2303 Serial app on Mac App Store"
                                     id="gui.smalrubotFirmware.macSetupLink"
                                 />
+                                <ExternalLinkIcon />
                             </a>
                         </div>
                         <div className={styles.description}>

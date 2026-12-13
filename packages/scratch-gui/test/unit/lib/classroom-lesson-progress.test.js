@@ -56,6 +56,12 @@ describe('lessonProgressContext', () => {
         expect(ctx.columns.filter((c) => c.required).map((c) => c.id)).toEqual(['b', 'd']);
     });
 
+    test('必須のある課題では、必須でない列が発展（S・#2794）', () => {
+        expect(ctx.columns.filter((c) => c.advanced).map((c) => c.id)).toEqual(['a', 'e']);
+        const none = lessonProgressContext({ ...lesson, requiredChallengeIds: [] }, course);
+        expect(none.columns.some((c) => c.advanced)).toBe(false);
+    });
+
     test('コースのデータに無いチャレンジは数えない', () => {
         const c = lessonProgressContext({ ...lesson, challengeIds: ['a', 'gone', 'b'] }, course);
         expect(c.challengeIds).toEqual(['a', 'b']);
@@ -290,6 +296,10 @@ describe('challengeHeadText（#1779 Q8）', () => {
     });
     test('英語の必須は ★ を付けた番号', () => {
         expect(challengeHeadText({ ...column, required: true }, 'Move', 'en')).toBe('★1-2');
+    });
+    test('必須でないもの（発展・S）は ☆ を付ける（#2794）', () => {
+        expect(challengeHeadText({ ...column, advanced: true }, 'Move', 'en')).toBe('☆1-2');
+        expect(challengeHeadText({ ...column, advanced: true }, '曲をつくる', 'ja')).toBe('☆曲をつくる');
     });
     test('ja / ja-Hira は今のまま名前', () => {
         expect(challengeHeadText(column, '矢印キーで動かす', 'ja')).toBe('矢印キーで動かす');

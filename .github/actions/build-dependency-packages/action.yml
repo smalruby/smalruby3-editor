@@ -1,0 +1,59 @@
+name: Build dependency packages
+description: >-
+  Run `build:dev` for scratch-svg-renderer, scratch-render and scratch-vm, or restore their dist/
+  from the cache when none of the inputs of the build changed.
+runs:
+  using: composite
+  steps:
+    # The key must change whenever the dist could change, or the tests run against a stale dist.
+    # It hashes the git blobs (`git ls-files -s`) of:
+    # - the three packages: src, package.json, webpack / tsconfig / typedoc configs. Only test/ and
+    #   tap-snapshots/ are left out, as webpack never reads them.
+    # - package-lock.json (webpack, babel, scratch-webpack-configuration and every bundled
+    #   dependency), the root package.json and .nvmrc.
+    # - this file (the build command).
+    # It also hashes the node version and the environment that webpack reads: NODE_ENV picks the
+    # mode, and scratch-vm bakes DEBUG / MESH_* / SCRATCH_API_PROXY_ENDPOINT in with DefinePlugin
+    # (packages/scratch-vm/webpack.config.js). The CI jobs set none of them; the root .env that
+    # webpack also reads is not in the repository.
+    - name: Compute the dist cache key
+      id: key
+      shell: bash
+      run: |
+        sources="$(git ls-files -s -- \
+          .nvmrc package.json package-lock.json .github/actions/build-dependency-packages \
+          packages/scratch-svg-renderer packages/scratch-render packages/scratch-vm \
+          ':(exclude,glob)packages/*/test/**' ':(exclude,glob)packages/*/tap-snapshots/**' | sha256sum | cut -c1-40)"
+        environment="$(printf '%s\n' "$(node --version)" "${NODE_ENV-}" "${DEBUG-}" \
+          "${MESH_GRAPHQL_ENDPOINT-}" "${MESH_API_KEY-}" "${MESH_AWS_REGION-}" \
+          "${MESH_DATA_UPDATE_INTERVAL_MS-}" "${MESH_EVENT_BATCH_INTERVAL_MS-}" \
+          "${SCRATCH_API_PROXY_ENDPOINT-}" | sha256sum | cut -c1-16)"
+        # Bump v1 to throw every cached dist away (e.g. when a stale dist is suspected).
+        echo "key=${RUNNER_OS}-dependency-dist-v1-${environment}-${sources}" >> "$GITHUB_OUTPUT"
+    # Exact key only: a partial match would restore a dist built from other sources.
+    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      id: restore
+      with:
+        path: |
+          packages/scratch-svg-renderer/dist
+          packages/scratch-render/dist
+          packages/scratch-vm/dist
+        key: ${{ steps.key.outputs.key }}
+    # playground/ (the dev server pages and the typedoc output) is also written, but no test reads it,
+    # so it is not cached.
+    - if: steps.restore.outputs.cache-hit != 'true'
+      name: Build packages
+      shell: bash
+      run: npm run build:dev --workspace=packages/scratch-svg-renderer --workspace=packages/scratch-render --workspace=packages/scratch-vm
+    - if: steps.restore.outputs.cache-hit == 'true'
+      name: Build packages (restored from the cache)
+      shell: bash
+      run: echo "dist of scratch-svg-renderer / scratch-render / scratch-vm restored (${{ steps.key.outputs.key }})"
+    - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      if: steps.restore.outputs.cache-hit != 'true'
+      with:
+        path: |
+          packages/scratch-svg-renderer/dist
+          packages/scratch-render/dist
+          packages/scratch-vm/dist
+        key: ${{ steps.key.outputs.key }}

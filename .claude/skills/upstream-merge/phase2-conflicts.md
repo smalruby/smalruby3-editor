@@ -34,6 +34,20 @@ upstream が追加した新しいファイルや、revert 対象外のファイ�
 
 ---
 
+## 意図した乖離（ADR）を先に読む
+
+upstream の方針を Smalruby で変えたものは、頭に `- Upstream:` の行がある ADR に理由が残っている
+（`.claude/rules/working-practices.md`）。コンフリクトを解く前に一覧を見て、そのファイルを upstream に戻さない。
+
+```bash
+grep -l '^- Upstream:' docs/adr/*.md | xargs grep -H '^- Upstream:'
+```
+
+ADR の決定が upstream の変更で成り立たなくなったら（しくみの作りが変わった・ファイルが消えた）、
+勝手にどちらかへ寄せず、ADR の見直しとして人間に相談する。
+
+---
+
 ## Known Conflicts 一覧
 
 以下のファイルは upstream merge 時にほぼ毎回コンフリクトが発生する。
@@ -187,6 +201,24 @@ docker compose run --rm app bash -c "cd packages/scratch-gui && npm exec jest te
 `Giga`, `Giga Walking`。`removed-trademarks.test.js` の `trademarkNames`
 配列が現状のリストなので、増えた場合は配列を更新してから sprites.json /
 costumes.json から削除する。
+
+---
+
+### コミットのフック（`.husky/`・`.githooks/`・`commitlint.config.js`・`commitlint.yml`）
+
+Smalruby は upstream の husky を使わず、`.githooks/`（`core.hooksPath=.githooks`）のフックを node だけで動かす。
+**コミットメッセージの形は検査しない**（commit-msg のフックも CI の commitlint も無い。理由は `docs/adr/0009-stop-checking-commit-messages.ja.md`）。
+upstream の husky・commitlint 一式は、取りこむたびにぶつからないよう**残して使っていない**。
+
+| ファイル | upstream | 扱い |
+|---|---|---|
+| `package.json` の `"prepare": "husky install"`・`husky`・`@commitlint/cli`・`@commitlint/config-conventional` | ある | upstream のまま受け入れる。Smalruby はこの行を変えていない。コンテナは `HUSKY=0`（`.devcontainer/compose.yml`）で `husky install` を飛ばす |
+| `.husky/commit-msg`・`.husky/.gitattributes` | ある | upstream のまま受け入れる（使っていない） |
+| `.husky/pre-commit` | 無い | **Smalruby の中継**（`.githooks/pre-commit` を呼ぶだけ）。`core.hooksPath` が `.husky` に戻っても pre-commit の検査が抜けないようにしている。upstream が同じ名前で足したら、中継を残して upstream の中身を `.githooks/pre-commit` へ移すかを考える |
+| `commitlint.config.js` | ある | upstream のまま受け入れる（Smalruby の変更なし。読むものは無い） |
+| `.github/workflows/commitlint.yml` | ある | **Smalruby では消している**（ADR 0009）。upstream が変えても取りこまず、消したままにする |
+| `AGENTS.md` | ある | upstream の行はそのまま。husky に触れた upstream の文の後ろに、`<!-- === Smalruby: Start of commit hooks without husky === -->` / `End` のマーカーで囲んだ注記を足している |
+| `.githooks/*`・`scripts/githooks.test.mjs` | 無い | Smalruby だけ |
 
 ---
 

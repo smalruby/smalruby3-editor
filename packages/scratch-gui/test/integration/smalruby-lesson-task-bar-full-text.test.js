@@ -136,7 +136,7 @@ describe('Smalruby Lessons: full text of the task', () => {
         expect(await countByTestId('lesson-hint')).toBe(1);
 
         // 長い課題（チャレンジ 5）は、定義の改行どおりに 2 行以上で出る。画像の無いチャレンジは画像を出さない
-        await startChallenge('blocks-l1-if', '1 / 3');
+        await startChallenge('blocks-l1-if', '2 / 4');
         await hoverBar();
         await findByXpath(byTestId('lesson-task-bar-full-text'));
         layout = await panelLayout();

@@ -8,6 +8,9 @@ description: autopilot daemon の状態確認と異常（Blocked / 認証失効 
 ユーザーが「check autopilot」（全体確認）または「check autopilot #123」（特定 Issue）と
 入力したときに実行する。Web モニタのアラート帯からコピーされるショートカットでもある。
 
+> autopilot の規約（`.claude/rules/autopilot/*.md`）は paths 付きで、`tools/autopilot/` などのファイルを読むまで読み込まれない。
+> このスキルで診断・操作を始める前に、`.claude/rules/autopilot/` の 4 ファイルを Read する。
+
 ## 手順
 
 ### 1. daemon の状態を取得する
@@ -23,7 +26,7 @@ for (const h of d.history.slice(0,10)) console.log(new Date(h.endedAt).toISOStri
 
 - 接続できない場合: daemon が起動していない（クラッシュ含む）。`tmux has-session -t autopilot-daemon`・
   `/tmp/autopilot-daemon.pid`・`tmp/autopilot-daemon.log` の末尾でクラッシュ理由を確認する。
-  **Claude が `bash tmp/autopilot_up.sh` で再起動してよい**。SSO が切れていても daemon はモニタを
+  **Claude が `bash tmp/autopilot_up.sh` で再起動してよい**。Bot のトークンが取れなくても daemon はモニタを
   立てて起動待ち（`booting: true`）になる（#1510）。
   起動後に `curl -s localhost:8787/status` で疎通・authError・booting・boot commit を確認して報告する。
 
@@ -31,15 +34,15 @@ for (const h of d.history.slice(0,10)) console.log(new Date(h.endedAt).toISOStri
 
 **認証失効（authError あり / pausedBy=auth）**
 - `bin/bot-token --whoami` を実行して再現確認。
-- SSO 失効なら、ユーザーにモニタの **「🔐 再接続（SSO ログイン）」** でコードの承認を依頼する
-  （コンテナで `aws sso login --sso-session smalruby --use-device-code` を実行してもよい。
-  デバイスコード承認はホストのブラウザで人間が行う。Claude は代行できない）。
-- 再認証後は daemon が自動で resume する（次の interval で回復を検知）。`booting: true`（起動待ち）
-  なら、承認したところで稼働を始める。
+- `~/.config/smalruby-bot/private-key.pem` があるかを見る。鍵が無い・鍵を替えた（古い鍵を GitHub で消した）ときは、
+  人間がホストの `~/.config/smalruby-bot/private-key.pem` に新しい鍵を置く（手順は `docs/github-app-bot/README.md` の「鍵のローテーション」）のを人間に依頼する。
+  コンテナは AWS にログインしない（`aws sso login` は要らない）。
+- トークンが取れるようになると daemon が自動で resume する（次の interval で回復を検知）。`booting: true`（起動待ち）
+  なら、取れたところで稼働を始める。
 
 **Blocked の item（`check autopilot #<issue>` で特定 Issue を指されたときは必ず）**
 1. Issue の bot コメント（Blocked 理由）を読む:
-   `GH_TOKEN="$(bin/bot-token)" gh issue view <N> --repo smalruby/smalruby3-editor --json title,body,comments`
+   `bin/bot-gh issue view <N> --repo smalruby/smalruby3-editor --json title,body,comments`
 2. 実行履歴（/board の history）と、あれば worktree
    （`bin/autopilot-worktree path <N>`）の状態（`git -C <path> status` / `tmp/autopilot-result-<N>.json`）を確認。
 3. 原因を特定して要約し、次の選択肢を提示する（勝手に実行しない。ユーザーの指示を待つ）:

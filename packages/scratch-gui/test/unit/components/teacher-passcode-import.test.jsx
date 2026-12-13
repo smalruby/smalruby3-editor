@@ -50,3 +50,28 @@ describe('TeacherPasscodeImport (#1109)', () => {
         expect(byTestId('classroom-passcode-error')).toHaveTextContent('合言葉が見つかりません');
     });
 });
+
+describe('TeacherPasscodeImport — kept while class management is hidden (#3243)', () => {
+    test('the passcode typed in comes back after a hide, and imports with it', () => {
+        const memory = { hidden: false, stores: new Map() };
+        const first = renderImport({ screenMemory: memory });
+        fireEvent.change(byTestId('classroom-passcode-input'), { target: { value: 'crehle' } });
+        memory.hidden = true;
+        first.unmount();
+        memory.hidden = false;
+        const onImport = jest.fn();
+        renderImport({ screenMemory: memory, lookup: { title: 'ねこ' }, onImport });
+        expect(byTestId('classroom-passcode-input').value).toBe('crehle');
+        fireEvent.click(byTestId('classroom-passcode-import'));
+        expect(onImport).toHaveBeenCalledWith('crehle', 'g1');
+    });
+
+    test('closing it while shown starts empty the next time', () => {
+        const memory = { hidden: false, stores: new Map() };
+        const first = renderImport({ screenMemory: memory });
+        fireEvent.change(byTestId('classroom-passcode-input'), { target: { value: 'crehle' } });
+        first.unmount();
+        renderImport({ screenMemory: memory });
+        expect(byTestId('classroom-passcode-input').value).toBe('');
+    });
+});

@@ -30,15 +30,7 @@ const recordLines = (template: Template): string[] =>
 // everdiary は写さない）。apex の A / AAAA は CloudFront（SiteDistribution）の ALIAS（#2007）。
 const EXPECTED = [
     '_github-pages-challenge-smalruby.smalruby.app. TXT 3600 "a445b86bba88094e49c43b9af4b04d"',
-    'api.smalruby.app. NS 900 ns-1254.awsdns-28.org.',
-    'api.smalruby.app. NS 900 ns-1861.awsdns-40.co.uk.',
-    'api.smalruby.app. NS 900 ns-457.awsdns-57.com.',
-    'api.smalruby.app. NS 900 ns-703.awsdns-23.net.',
     'n-bato.smalruby.app. A 300 18.178.121.155',
-    'preview.smalruby.app. NS 900 ns-1447.awsdns-52.org.',
-    'preview.smalruby.app. NS 900 ns-1984.awsdns-56.co.uk.',
-    'preview.smalruby.app. NS 900 ns-233.awsdns-29.com.',
-    'preview.smalruby.app. NS 900 ns-857.awsdns-43.net.',
     'smalruby.app. A ALIAS SiteDistribution',
     'smalruby.app. AAAA ALIAS SiteDistribution',
     'smalruby.app. CAA 3600 0 issue "amazon.com"',
@@ -67,6 +59,13 @@ describe('smalruby.app hosted zone (prod)', () => {
             DeletionPolicy: 'Retain',
             UpdateReplacePolicy: 'Retain',
         });
+    });
+
+    test('has no delegation NS records for api / preview any more (#2881)', () => {
+        const ns = template.findResources('AWS::Route53::RecordSet', {
+            Properties: { Type: 'NS' },
+        });
+        expect(Object.keys(ns)).toHaveLength(0);
     });
 
     test('keeps the zone logical id so the zone is never recreated', () => {

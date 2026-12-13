@@ -70,30 +70,28 @@ describe('auto-correct integration', () => {
         });
     });
 
-    describe('string content preservation with replaceInStrings off', () => {
-        const settingsNoStrings = { ...defaultSettings, replaceInStrings: false };
-
+    describe('string content preservation', () => {
         test('should not modify string content but fix surrounding code', () => {
             const input = 'ｐｕｔｓ "ＡＢＣ１２３"';
-            const result = autoCorrect(input, settingsNoStrings);
+            const result = autoCorrect(input, defaultSettings);
             expect(result).toBe('puts "ＡＢＣ１２３"');
         });
 
         test('should handle multiple strings on same line', () => {
             const input = "ｐｕｔｓ 'Ａ' ＋ 'Ｂ'";
-            const result = autoCorrect(input, settingsNoStrings);
+            const result = autoCorrect(input, defaultSettings);
             expect(result).toBe("puts 'Ａ' + 'Ｂ'");
         });
 
         test('should handle code between strings', () => {
             const input = 'ｘ ＝ "Ａ" ＋ ｙ ＋ "Ｂ"';
-            const result = autoCorrect(input, settingsNoStrings);
+            const result = autoCorrect(input, defaultSettings);
             expect(result).toBe('x = "Ａ" + y + "Ｂ"');
         });
 
         test('should preserve content inside smart-quoted strings', () => {
             const input = 'ｐｕｔｓ \u201CＡＢＣ\u201D';
-            const result = autoCorrect(input, settingsNoStrings);
+            const result = autoCorrect(input, defaultSettings);
             // Smart quotes become halfwidth, but content inside is preserved
             expect(result).toBe('puts "ＡＢＣ"');
         });
@@ -126,18 +124,16 @@ describe('auto-correct integration', () => {
     });
 
     describe('escape handling in strings', () => {
-        test('should preserve escaped fullwidth chars', () => {
-            const input = '"\\１ ＋ ２"';
+        test('should keep everything in a string with an escaped full-width char', () => {
+            const input = '"\\１ ＋ ２" ＋ １';
             const result = autoCorrect(input, defaultSettings);
-            // \１ stays as-is, but ＋ and ２ are converted
-            expect(result).toBe('"\\１ + 2"');
+            expect(result).toBe('"\\１ ＋ ２" + 1');
         });
 
-        test('should handle double escaped backslash', () => {
-            const input = '"\\\\１"';
+        test('should end a string after a double escaped backslash', () => {
+            const input = '"\\\\１" ＋ １';
             const result = autoCorrect(input, defaultSettings);
-            // \\\\ is escaped backslash, so １ should be converted
-            expect(result).toBe('"\\\\1"');
+            expect(result).toBe('"\\\\１" + 1');
         });
     });
 

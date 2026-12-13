@@ -272,6 +272,7 @@ const GenaiConcierge = ({
         const kind = PROBLEM_KINDS.find((k) => k.id === kindId);
         setPrompt(
             adapter.buildPrompt({
+                kindId,
                 // The question to the AI stays in Japanese whatever the editor language (#1279).
                 kindLabel: kind.label,
                 text,

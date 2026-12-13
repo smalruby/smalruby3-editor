@@ -1,0 +1,112 @@
+# 標準課題の原本（assignments/src/）
+
+スモウルビー標準課題（`assignments/<単元>/`）の PDF の**原本**と、PDF を作るスクリプトです。
+ここにあるものは、課題と同じく CC0 1.0 です（[`../LICENSE`](../LICENSE)）。
+サイト（`smalruby.app/assignments/`）には出しません（`packages/scratch-gui/webpack.config.js` のコピーで `src/` を外しています）。
+標準課題の決まりごと（URL・名前・版・目録の形）は [`docs/standard-assignments/README.md`](../../docs/standard-assignments/README.md) を見てください。
+
+## ここに置くもの・置かないもの
+
+- **置くもの**: 公開する資料の原本だけ。ワークシートの HTML、紙面の画像、ルビータブのコード、ルーブリックの HTML、
+  PDF を作るスクリプトと公開のスクリプト、直し方の手順書。
+- **置かないもの**: 期末のテストの問題・答え・採点の資料、生徒の作品や名前、見本の作品（sb3）とそれを作るスクリプト、
+  教科書の本文。これらは非公開の `education` リポジトリにあり、**このリポジトリには決して足しません**。
+  原本の中にも、それらへの参照（ファイル名・置き場・出版社名）を書きません。
+- 生成物（PDF・確認用の PNG）は各単元の `out/` にでき、git には入れません。`out/assignments/<単元>/` の下は、公開の置き場（`assignments/<単元>/`）と同じ形（`<時間>/student/`・`<時間>/teacher/`・`teacher/rubric.pdf`）にします。
+
+[`check-public.mjs`](check-public.mjs) が、原本に公開してはいけない語が残っていないかを検査します。
+描画のスクリプトは PDF を作る前にこれを呼び、語が残っていたら止まります。単独でも流せます。
+
+```bash
+node assignments/src/check-public.mjs
+```
+
+## 単元
+
+| ディレクトリ | 課題 | 原本 | 手順書 |
+|---|---|---|---|
+| [`d3-keisoku-seigyo-10h/`](d3-keisoku-seigyo-10h/) | `sensor-control`（中学校 技術 D(3) 計測・制御） | `worksheet.html`・`rubric.html` | [`WORKFLOW.md`](d3-keisoku-seigyo-10h/WORKFLOW.md) |
+| [`d2-bidirectional-content-8h/`](d2-bidirectional-content-8h/) | `chat`（中学校 技術 D(2) 双方向性のあるコンテンツ） | `worksheet.html`・`rubric.html` | [`WORKFLOW.md`](d2-bidirectional-content-8h/WORKFLOW.md) |
+| [`first-step/`](first-step/) | `kyou-kara-programmer` の `first-step`（小学校 はじめの一歩） | `map.html`（スモウルビーの地図）・`script.html`（最初の 5 分の台本） | このファイル |
+| [`es-lesson-plan/`](es-lesson-plan/) | 小学生向けのコースの標準課題（指導案。まだ公開していない） | `template.html`（雛形）・`math5-polygon.html`（見本: 算数 5 年「正多角形と円」）・`music3-rhythm.html`（音楽 3 年「リズムをつくろう」）・`social4-region.html`（社会 4 年「都道府県の様子」）・`science6-microbit.html`（理科 6 年「電気の利用」）・`class5-catch-game.html`（学級活動・総合 5 年「キャッチゲームをつくろう」）・`lesson-plan.css` | 下の「小学生向けの指導案」 |
+
+## 小学生向けの指導案
+
+小学校ではワークシート（印刷物）をほとんど使わず、先生はコンピュータだけで授業を進めます。児童の画面の流れはレッスン
+（課題バーとヒント）が受け持つので、小学生向けの標準課題は、先生が読む**指導案**（A4 縦・数ページ）1 つにします。
+
+- 雛形 [`es-lesson-plan/template.html`](es-lesson-plan/template.html) の項目: 0. 見出し・1. 単元目標・2. プログラミング教育での主なねらい・
+  3. 本時のねらい・4. 指導計画・5. 準備・6. 授業展開（45 分）・7. 評価（ルーブリック）・8. 書籍の紹介・9. 教科とのつながり・発問の例・10. 参考。
+- 各コースの指導案は、雛形を写して `es-lesson-plan/<コース>.html` を作り、緑の「書くこと」の枠を消して中身を書きます。
+  見本は第 5 章の [`math5-polygon.html`](es-lesson-plan/math5-polygon.html)。見た目は `lesson-plan.css` を共有します。
+- 発展のチャレンジ（4・5）のための時間は取らず、授業展開の留意点に「早くできた子は、発展のチャレンジへ進むよう伝える」と書くだけにします。
+- 書籍の指導案の文は写しません（項目の形だけを参考にします）。参考には書名と章名だけを書きます。
+- PDF は `node assignments/src/es-lesson-plan/render.mjs`（ファイル名を渡すとそれだけ）で `es-lesson-plan/out/` にできます。
+  公開（`assignments/<単元>/` に置く）は、コースができてレッスンの ID が決まってから、そのコースの Issue で行います。それまでは目録の `upcoming`（準備中）に載せます。
+
+## 生徒向けの単元の入口
+
+`assignments/<単元>/index.html`（`/assignments/<単元>/`）は、[`unit-page.mjs`](unit-page.mjs) が目録（`assignments/index.json`）から作ります。
+手で直さず、スクリプトを直して作り直します（単元の公開スクリプトは自分で作り直します）。
+
+```bash
+node assignments/src/unit-page.mjs assignments
+```
+
+## 直し方
+
+1. 原本の HTML を直す。画像は各単元の `images/`、ルビーのコードは `ruby/`。
+   ブラウザで HTML を開けば、そのまま見た目を確かめられます（ワークシートは画面上部の「先生用」で先生用に切り替わる）。
+2. ワークシートは、ページが A4 1 枚に収まっているかを確かめる（`out/preview/` に PDF とページの PNG ができる）。
+
+   ```bash
+   node assignments/src/d3-keisoku-seigyo-10h/render-preview.mjs
+   node assignments/src/d2-bidirectional-content-8h/render-preview.mjs
+   ```
+
+3. 「はじめの一歩」の画面の写真を撮り直すときは `node assignments/src/first-step/capture-screens.mjs`
+   （既定は https://smalruby.app/ 。`BASE_URL` に PR のプレビューの URL を渡すと、出す前の画面を撮れる）。
+
+スクリプトはリポジトリのどこから流してもよく、パスは各スクリプトの置き場から決まります。
+chromium は playwright のもの（`channel: 'chromium'`）を使います。
+
+## PDF を作り直す
+
+```bash
+node assignments/src/d3-keisoku-seigyo-10h/render-assignments.mjs   # rubric.pdf も作る
+node assignments/src/d2-bidirectional-content-8h/render-assignments.mjs   # rubric.pdf も作る
+node assignments/src/first-step/render.mjs
+```
+
+できた PDF は各単元の `out/assignments/` に入ります。いま公開しているものと文字が同じかは、
+`pdftotext -layout` の結果を比べて確かめます（画像の縮め方などでファイルの中身は毎回少し変わるので、ファイルの一致では比べない）。
+
+## 公開する（版を上げる）
+
+一度置いた版のディレクトリ（`assignments/<単元>/v<版>/`）は変えません。直したら単元の版を上げて置きます。
+版は単元で 1 つで、1 時間だけ直しても単元の版を上げます。
+
+```bash
+python3 assignments/src/d3-keisoku-seigyo-10h/publish-assignments.py assignments 1.0.1
+python3 assignments/src/d2-bidirectional-content-8h/publish-assignments.py assignments 1.0.1
+python3 assignments/src/first-step/publish.py assignments 1.0.1
+```
+
+- `assignments/<単元>/v<版>/` に PDF と `unit.json`・`<時間>/assignment.json` を置き、`assignments/<単元>/`（最新）を同じ中身にします。
+  `assignments/index.json` の、その単元の項目も書きかえます（ほかの単元・`upcoming`・`moved` はそのまま）。
+  既にある版のディレクトリは上書きしません。単元と時間の説明（タイトル・めあて・レッスン・学習指導要領）は公開のスクリプトの `UNIT`・`TIMES` に書いてあります。
+- 置き方は 3 つのスクリプトが [`publish_unit.py`](publish_unit.py) を共有しています。使えない名前（`v` で始まり数字が続く名前・`student`・`teacher`・`index`・`src`・`es`・`jhs`・`hs`）を渡すと止まります。
+- `--replace-unreleased`: その版がまだ develop に無い（PR がマージされていない）ときだけ置き直します。
+- 置いたら `packages/scratch-gui/test/unit/standard-assignments.test.js` を流します。
+
+### 単元・時間の名前を変える
+
+1. 公開のスクリプトの `UNIT`・`TIMES` の名前を変え、`assignments/index.json` の `moved` に古い名前と新しい名前を足します
+   （単元は `{"kind": "unit", "from": "<古い単元>", "to": "<新しい単元>"}`、時間は `{"kind": "time", "from": "<古い id>", "to": "<新しい id>"}`）。
+2. 古い名前の版より新しい版で公開します（単元の名前を変えても、版の番号は古い名前の版の続きにします。
+   時間をほかの単元へ移すときは、移す先の単元を、移す元の単元の古い版より新しい版で公開します）。公開のスクリプトは、古い名前の置き場にある版のフォルダ（`assignments/<古い単元>/v<版>/<古い時間>/`）を、
+   新しい名前の置き場の同じ版（`assignments/<新しい単元>/v<版>/<新しい時間>/`）へ写します（`carry_moved_versions`）。
+   写しの `assignment.json` は `id`・`unit`・`name` だけが新しい名前になり、ほかは古い版のままです。
+   クラス管理は課題に残した id を `moved` でたどって、新しい名前の置き場の残した版を読むので、この写しが無いと 404 になります。
+   写す版が公開する版と同じか新しいとき、写す先に別の中身の時間がある（版の番号がぶつかる）ときは、何も置かずに止まります。
+3. 古い名前の置き場は変えず、消しません（前から配った URL をそのまま開けるように）。

@@ -4,6 +4,7 @@
 - Status: *[proposed | rejected | accepted | deprecated | superseded by]*
 - Deciders: *[Decider's GitHub account names]* <!-- optional -->
 - Date: *[YYYY-MM-DD(THH:MM:SSTZ)]*
+- Upstream: *[only when changing an upstream policy: the upstream files it changes]* <!-- optional -->
 
 *[context and problem statement]*
 *[decision drivers | forces]* <!-- optional -->

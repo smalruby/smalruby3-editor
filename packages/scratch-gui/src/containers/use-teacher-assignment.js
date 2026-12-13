@@ -9,6 +9,7 @@
  *   'keep' — keep the server-side starter as-is
  *   'new'  — upload a new starter on save (from the open project or a file)
  */
+import JSZip from 'jszip';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { defineMessages } from 'react-intl';
 import classroomAPI from '../lib/classroom-api.js';
@@ -16,12 +17,17 @@ import {
     ASSIGNMENT_IMAGE_CONTENT_TYPES,
     MAX_ASSIGNMENT_PAGES,
     buildAssignmentPayload,
+    canDescribeFromStarter,
     hasUnsavedAssignmentChanges,
     moveItem,
     normalizeMeshGroupLimit,
     normalizePeerView,
+    pageOneHasText,
+    pagesWithDraftDescription,
     validateEditorPages,
 } from '../lib/classroom-assignment-utils.js';
+import { buildStarterDescribeRequest } from '../lib/classroom-evaluation/grading-ai.js';
+import { analyzeProject } from '../lib/classroom-evaluation/sb3-analyzer.js';
 import {
     autoDescriptionPages,
     buildLessonDescription,
@@ -36,8 +42,18 @@ import {
     lessonDraftFromSaved,
     validateLessonDraft,
 } from '../lib/classroom-lesson-settings.js';
-import { findCourse } from '../lib/lessons/courses.js';
+import {
+    pagesWithStandardContent,
+    sameStandardSource,
+    standardAssignmentContent,
+    standardAssignmentDiff,
+} from '../lib/classroom-standard-assignments.js';
+import { standardLessonsText, standardTextMessages } from '../lib/classroom-standard-messages.js';
+import { COURSES, findCourse } from '../lib/lessons/courses.js';
 import translateError from './classroom-error-utils.js';
+import useStandardSource from './use-standard-source.js';
+
+const STARTER_DESCRIBE_IDLE = Object.freeze({ status: 'idle', message: '' });
 
 const messages = defineMessages({
     textTooLong: {
@@ -69,6 +85,23 @@ const messages = defineMessages({
         defaultMessage: 'Choose at least one challenge for the lesson.',
         description: 'Assignment editor error: a course is chosen but no challenge is selected',
         id: 'gui.classroom.assignmentEditor.errorLessonNoChallenges',
+    },
+    starterDescribeNoBlocks: {
+        defaultMessage:
+            'The starter project has no blocks, so there is nothing to describe. Add blocks to the starter and try again.',
+        description: 'Assignment editor: the starter to draft the description from has no scripts (#2517)',
+        id: 'gui.classroom.assignmentEditor.starterDescribeNoBlocks',
+    },
+    starterDescribeReadFailed: {
+        defaultMessage: 'The starter project could not be read. Choose the starter again and try again.',
+        description: 'Assignment editor: reading the starter to draft the description failed (#2517)',
+        id: 'gui.classroom.assignmentEditor.starterDescribeReadFailed',
+    },
+    standardLoadFailed: {
+        defaultMessage: 'Could not load the new version of the standard assignment. Try again later.',
+        description:
+            'Assignment editor error: the new version of the standard assignment could not be loaded (#3037)',
+        id: 'gui.classroom.assignmentEditor.standardLoadFailed',
     },
     templateOverwriteConfirm: {
         defaultMessage: 'Replace the current pages with the template?',
@@ -133,6 +166,17 @@ const useTeacherAssignment = ({
     // does not know — is kept by omitting it).
     const [lessonDraft, setLessonDraft] = useState(null);
     const [savedLesson, setSavedLesson] = useState(null);
+    // The standard assignment it comes from (#3037): the stored `{id, version}` and
+    // the one the editor holds (another version after［新しい版の内容にする］, until
+    // ［課題を保存］stores it). The new version is put in only when the teacher asks.
+    const [standardSource, setStandardSource] = useState(null);
+    const [savedStandardSource, setSavedStandardSource] = useState(null);
+    // ［違いを見る］: null (closed) | {status: 'loading' | 'ready' | 'failed', version, items}
+    const [standardDiff, setStandardDiff] = useState(null);
+    // What［新しい版の内容にする］put in (not saved yet), for the note:
+    // null | {version, starter} (starter: the new version's starter replaced the editor's).
+    const [standardApplied, setStandardApplied] = useState(null);
+    const standardInfo = useStandardSource(standardSource);
     // The pages and the starter as loaded (or last saved), so the ✕ of the
     // detail can tell whether leaving loses a change (#2089 N3).
     const [savedPages, setSavedPages] = useState([]);
@@ -147,6 +191,23 @@ const useTeacherAssignment = ({
     // The description the teacher answered［いいえ］to: not asked again.
     const declinedDescriptionRef = useRef(null);
     const [descriptionQuestion, setDescriptionQuestion] = useState(false);
+    // ［スターターから説明を作る］(#2517): 'idle' | 'confirm' (page 1 has text: asked
+    // before the AI is called, so a［やめる］costs nothing) | 'running' | 'drafted' | 'failed'.
+    const [starterDescribe, setStarterDescribe] = useState(STARTER_DESCRIBE_IDLE);
+    // Bumped by each press and each reset (another assignment loaded, the starter
+    // changed or removed): a draft that comes back after that is dropped instead of
+    // landing in the wrong page 1.
+    const starterDescribeRunRef = useRef(0);
+    const resetStarterDescribe = useCallback(() => {
+        starterDescribeRunRef.current += 1;
+        setStarterDescribe(STARTER_DESCRIBE_IDLE);
+    }, []);
+    // Another starter chosen: drop a draft still on its way (it is of the old starter)
+    // and the question, but keep the note on a draft already in page 1.
+    const dropStarterDescribeRun = useCallback(() => {
+        starterDescribeRunRef.current += 1;
+        setStarterDescribe((s) => (s.status === 'running' || s.status === 'confirm' ? STARTER_DESCRIBE_IDLE : s));
+    }, []);
     const describe = useCallback(
         (draft) =>
             buildLessonDescription({ course: draft && findCourse(draft.courseId), draft, locale: intl.locale }),
@@ -189,6 +250,10 @@ const useTeacherAssignment = ({
             setPeerView(normalizePeerView(data.peerView));
             setSavedPeerView(normalizePeerView(data.peerView));
             setSavedLesson(data.lesson || null);
+            setSavedStandardSource(data.standardSource || null);
+            setStandardSource(data.standardSource || null);
+            setStandardDiff(null);
+            setStandardApplied(null);
             // Challenges the course no longer has are left out (#1765 FYI2).
             let draft = lessonDraftFromSaved(data.lesson || null, data.lesson && findCourse(data.lesson.courseId));
             // ［＋ 作成 ▾］→「レッスン」(#1780): the new assignment starts with the
@@ -206,6 +271,7 @@ const useTeacherAssignment = ({
             lessonTouchedRef.current = false;
             declinedDescriptionRef.current = null;
             setDescriptionQuestion(false);
+            resetStarterDescribe();
         } catch (err) {
             if (err.status === 401) {
                 handleTeacher401();
@@ -215,7 +281,18 @@ const useTeacherAssignment = ({
         } finally {
             setIsLoading(false);
         }
-    }, [idToken, selectedClassroom, clearError, showError, intl, setIsLoading, setPhase, handleTeacher401, describe]);
+    }, [
+        idToken,
+        selectedClassroom,
+        clearError,
+        showError,
+        intl,
+        setIsLoading,
+        setPhase,
+        handleTeacher401,
+        describe,
+        resetStarterDescribe,
+    ]);
 
     // The description tab is the detail view's default — keep the editor
     // in sync with the opened assignment.
@@ -255,7 +332,113 @@ const useTeacherAssignment = ({
         meshGroupLimit,
         savedMeshGroupLimit: storedMeshGroupLimit,
         lessonChanged: lessonChanges(lessonDraft, savedLesson).any,
+        standardSourceChanged: !sameStandardSource(standardSource, savedStandardSource),
     });
+
+    const { newerVersion: standardNewerVersion, loadVersion: loadStandardVersion } = standardInfo;
+
+    /** ［違いを見る］: opens (reads the new version) or closes the list of differences. */
+    const handleToggleStandardDiff = useCallback(async () => {
+        if (standardDiff || !standardNewerVersion || !standardInfo.assignment) {
+            setStandardDiff(null);
+            return;
+        }
+        const version = standardNewerVersion;
+        const current = standardInfo.assignment;
+        setStandardDiff({ status: 'loading', version, items: [] });
+        try {
+            const next = await loadStandardVersion(version);
+            setStandardDiff((d) =>
+                d && d.version === version
+                    ? {
+                          status: 'ready',
+                          version,
+                          items: standardAssignmentDiff(current, next, {
+                              lessonsText: (lessons) => standardLessonsText(intl, lessons),
+                          }),
+                      }
+                    : d,
+            );
+        } catch {
+            setStandardDiff((d) => (d && d.version === version ? { status: 'failed', version, items: [] } : d));
+        }
+    }, [standardDiff, standardNewerVersion, standardInfo.assignment, loadStandardVersion, intl]);
+
+    /**
+     * ［新しい版の内容にする］: page 1, the lesson, the starter (when the new version has one)
+     * and the kept version become those of the new version in the editor. Nothing is saved:
+     * the teacher reads it and saves with［課題を保存］. A version without a starter leaves
+     * the editor's starter as it is (the teacher may have put it in).
+     * @returns {Promise<boolean>} true once the new version is in the editor (the editor then
+     *     moves the focus to page 1's text, #3475), false when nothing changed
+     */
+    const handleApplyStandardVersion = useCallback(async () => {
+        if (!standardNewerVersion) return false;
+        const version = standardNewerVersion;
+        try {
+            const next = await loadStandardVersion(version);
+            const content = standardAssignmentContent(next, {
+                baseUrl: standardInfo.baseUrl,
+                messages: standardTextMessages(intl),
+                courses: COURSES,
+            });
+            // Read the starter before changing anything, so a failure changes nothing.
+            let starterFile = null;
+            if (content.starterUrl) {
+                const response = await fetch(content.starterUrl);
+                if (!response.ok) throw new Error(`Failed to load ${content.starterUrl}`);
+                const blob = await response.blob();
+                starterFile = { blob, name: String(next.starter).split('/').pop() };
+            }
+            setEditorPages((pages) => pagesWithStandardContent(pages, content));
+            setLessonDraft(
+                content.lesson ? lessonDraftFromSaved(content.lesson, findCourse(content.lesson.courseId)) : null,
+            );
+            if (starterFile) {
+                setStarterMode('new');
+                setStarterSource({ source: 'file', blob: starterFile.blob, name: starterFile.name });
+                dropStarterDescribeRun();
+            }
+            setStandardSource(content.standardSource);
+            setStandardApplied({ version, starter: !!starterFile });
+            setStandardDiff(null);
+            return true;
+        } catch {
+            showError(intl.formatMessage(messages.standardLoadFailed));
+            return false;
+        }
+    }, [standardNewerVersion, loadStandardVersion, standardInfo.baseUrl, intl, showError, dropStarterDescribeRun]);
+
+    const standard = useMemo(
+        () =>
+            standardSource
+                ? {
+                      source: standardSource,
+                      savedSource: savedStandardSource,
+                      status: standardInfo.status,
+                      assignment: standardInfo.assignment,
+                      baseUrl: standardInfo.baseUrl,
+                      newerVersion: standardNewerVersion,
+                      appliedVersion: standardApplied ? standardApplied.version : null,
+                      appliedStarter: !!(standardApplied && standardApplied.starter),
+                      diff: standardDiff,
+                      onToggleDiff: handleToggleStandardDiff,
+                      onApplyNewVersion: handleApplyStandardVersion,
+                  }
+                : null,
+        [
+            standardSource,
+            savedStandardSource,
+            standardInfo.status,
+            standardInfo.assignment,
+            standardInfo.baseUrl,
+            standardNewerVersion,
+            standardApplied,
+            standardDiff,
+            handleToggleStandardDiff,
+            handleApplyStandardVersion,
+        ],
+    );
 
     const handleAddPage = useCallback(() => {
         setEditorPages((pages) => (pages.length >= MAX_ASSIGNMENT_PAGES ? pages : [...pages, { text: '' }]));
@@ -338,7 +521,8 @@ const useTeacherAssignment = ({
         clearError();
         setStarterMode('new');
         setStarterSource({ source: 'current-project' });
-    }, [clearError]);
+        dropStarterDescribeRun();
+    }, [clearError, dropStarterDescribeRun]);
 
     const handleUseFileAsStarter = useCallback(
         (file) => {
@@ -346,8 +530,9 @@ const useTeacherAssignment = ({
             clearError();
             setStarterMode('new');
             setStarterSource({ source: 'file', blob: file, name: file.name });
+            dropStarterDescribeRun();
         },
-        [clearError],
+        [clearError, dropStarterDescribeRun],
     );
 
     const handleChangePeerView = useCallback((value) => {
@@ -412,7 +597,111 @@ const useTeacherAssignment = ({
     const handleRemoveStarter = useCallback(() => {
         setStarterMode('none');
         setStarterSource(null);
-    }, []);
+        resetStarterDescribe();
+    }, [resetStarterDescribe]);
+
+    /**
+     * The project.json of the starter as it is now in the editor: the chosen file, the
+     * open project, or the saved starter (downloaded).
+     * @returns {Promise<?object>} the parsed project, or null when there is none
+     */
+    const readStarterProject = useCallback(async () => {
+        const fromZip = async (bytes) => {
+            const zip = await JSZip.loadAsync(bytes);
+            const file = zip.file('project.json');
+            return file ? JSON.parse(await file.async('string')) : null;
+        };
+        if (starterMode === 'new') {
+            if (starterSource?.source === 'file') return fromZip(starterSource.blob);
+            return JSON.parse(vm.toJSON());
+        }
+        if (starterMode === 'keep' && selectedClassroom) {
+            const data = await classroomAPI.getAssignment(idToken, selectedClassroom.classroomId);
+            const url = data && data.assignment && data.assignment.starterUrl;
+            if (!url) return null;
+            const response = await fetch(url);
+            if (!response.ok) throw new Error(`download ${response.status}`);
+            return fromZip(await response.arrayBuffer());
+        }
+        return null;
+    }, [starterMode, starterSource, vm, selectedClassroom, idToken]);
+
+    /**
+     * ［スターターから説明を作る］(#2517): the AI drafts the description from the starter
+     * (`describe` with no works) into page 1. When page 1 already has text, the first
+     * press only asks; `{confirmed: true}` (［置きかえる］) goes on. Nothing is saved.
+     * @param {{confirmed: boolean}} [options] - the teacher agreed to replace page 1
+     */
+    const handleDescribeFromStarter = useCallback(
+        async ({ confirmed = false } = {}) => {
+            if (!selectedClassroom || !canDescribeFromStarter(starterMode)) return;
+            if (starterDescribe.status === 'running') return;
+            if (!confirmed && pageOneHasText(editorPages)) {
+                setStarterDescribe({ status: 'confirm', message: '' });
+                return;
+            }
+            const run = ++starterDescribeRunRef.current;
+            const stale = () => run !== starterDescribeRunRef.current;
+            const failWith = (message) => setStarterDescribe({ status: 'failed', message });
+            setStarterDescribe({ status: 'running', message: '' });
+            let starterPseudocode = '';
+            try {
+                const project = await readStarterProject();
+                starterPseudocode = project ? analyzeProject(project).pseudocode || '' : '';
+            } catch (err) {
+                if (err && err.status === 401) {
+                    if (!stale()) setStarterDescribe(STARTER_DESCRIBE_IDLE);
+                    handleTeacher401();
+                    return;
+                }
+                if (stale()) return;
+                failWith(intl.formatMessage(messages.starterDescribeReadFailed));
+                return;
+            }
+            if (stale()) return;
+            const payload = buildStarterDescribeRequest({
+                assignmentName: selectedClassroom.assignmentName,
+                starterPseudocode,
+            });
+            if (!payload) {
+                failWith(intl.formatMessage(messages.starterDescribeNoBlocks));
+                return;
+            }
+            try {
+                const data = await classroomAPI.evaluateSubmissions(idToken, selectedClassroom.classroomId, payload);
+                if (stale()) return;
+                const text = String((data && data.description) || '').trim();
+                // An empty answer would only wipe page 1: keep it and say so.
+                if (!text) {
+                    failWith(translateError(intl, {}));
+                    return;
+                }
+                setEditorPages((pages) => pagesWithDraftDescription(pages, text));
+                setStarterDescribe({ status: 'drafted', message: '' });
+            } catch (err) {
+                if (err && err.status === 401) {
+                    if (!stale()) setStarterDescribe(STARTER_DESCRIBE_IDLE);
+                    handleTeacher401();
+                    return;
+                }
+                if (stale()) return;
+                failWith(translateError(intl, err));
+            }
+        },
+        [
+            selectedClassroom,
+            starterMode,
+            starterDescribe.status,
+            editorPages,
+            readStarterProject,
+            idToken,
+            intl,
+            handleTeacher401,
+        ],
+    );
+
+    /** ［やめる］on the question before replacing page 1. */
+    const handleCancelDescribeFromStarter = useCallback(() => setStarterDescribe(STARTER_DESCRIBE_IDLE), []);
 
     const handleSaveAssignment = useCallback(async () => {
         if (!selectedClassroom) return;
@@ -458,6 +747,8 @@ const useTeacherAssignment = ({
 
             const payload = buildAssignmentPayload(editorPages, starterMode, peerView);
             if (lessonChanged) payload.lesson = buildLessonPayload(lessonDraft);
+            const standardChanged = !sameStandardSource(standardSource, savedStandardSource);
+            if (standardChanged) payload.standardSource = standardSource;
             const result = await classroomAPI.setAssignment(idToken, selectedClassroom.classroomId, payload);
 
             // Upload newly attached images / starter to the presigned URLs.
@@ -492,6 +783,14 @@ const useTeacherAssignment = ({
                 setSelectedClassroom((c) => (c && c.classroomId === classroomId ? { ...c, hasLesson } : c));
             }
 
+            // The board shows「📘 第 N 時」from the classroom's standardSource.
+            if (standardChanged) {
+                const { classroomId } = selectedClassroom;
+                const apply = (c) => (c && c.classroomId === classroomId ? { ...c, standardSource } : c);
+                if (setSelectedClassroom) setSelectedClassroom(apply);
+                if (setClassrooms) setClassrooms((prev) => prev.map(apply));
+            }
+
             if (meshGroupLimit !== normalizeMeshGroupLimit(selectedClassroom.meshGroupLimit)) {
                 const { classroomId } = selectedClassroom;
                 await classroomAPI.updateClassroom(idToken, classroomId, { meshGroupLimit });
@@ -524,6 +823,8 @@ const useTeacherAssignment = ({
         meshGroupLimit,
         lessonDraft,
         savedLesson,
+        standardSource,
+        savedStandardSource,
         vm,
         clearError,
         showError,
@@ -546,6 +847,7 @@ const useTeacherAssignment = ({
         savedSettings,
         lessonDraft,
         savedLesson,
+        standard,
         hasUnsavedChanges,
         loadAssignmentEditor,
         handleAddPage,
@@ -568,6 +870,9 @@ const useTeacherAssignment = ({
         handleLessonPanelAutoOpened,
         handleAnswerDescriptionQuestion,
         requestLessonStart,
+        starterDescribe,
+        handleDescribeFromStarter,
+        handleCancelDescribeFromStarter,
     };
 };
 

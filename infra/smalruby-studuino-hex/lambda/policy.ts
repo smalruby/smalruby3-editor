@@ -48,6 +48,9 @@ export const parseLimits = (env: Record<string, string | undefined>): Limits => 
   maxNodes: positiveInt(env.MAX_IR_NODES, DEFAULT_LIMITS.maxNodes),
   maxDepth: positiveInt(env.MAX_IR_DEPTH, DEFAULT_LIMITS.maxDepth),
   maxVariables: positiveInt(env.MAX_IR_VARIABLES, DEFAULT_LIMITS.maxVariables),
+  maxFunctions: positiveInt(env.MAX_IR_FUNCTIONS, DEFAULT_LIMITS.maxFunctions),
+  maxArguments: positiveInt(env.MAX_IR_ARGUMENTS, DEFAULT_LIMITS.maxArguments),
+  maxCallDepth: positiveInt(env.MAX_IR_CALL_DEPTH, DEFAULT_LIMITS.maxCallDepth),
 });
 
 /**

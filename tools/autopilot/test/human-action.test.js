@@ -1,6 +1,6 @@
 'use strict';
 /**
- * human-action.test.js — 「あなた宛て」の「人間がすること」（#2466）。
+ * human-action.test.js — 「作業机」の「人間がすること」（#2466）。
  * 2026-11-26 のボードと同じ形のデータで、同意したモックアップと同じ分け方・順になるかを見る。
  */
 const { test } = require('node:test');
@@ -83,6 +83,11 @@ test('humanAction: 状態ごとの すること・ボタン・押すと', () => 
     // リリース確認は確認の結果を書くダイアログ
     r = a({ status: 'In Progress', aiStatus: 'Release Check', tracker: true, subIssues: { total: 2, completed: 2 } });
     assert.deepStrictEqual([r.kind, r.act], ['check', 'release']);
+    // 確認ページ（#2474）があれば、そのページを別タブで開く
+    r = a({ status: 'In Progress', aiStatus: 'Release Check', tracker: true, subIssues: { total: 2, completed: 2 },
+        releasePageUrl: 'https://claude.ai/artifact/p1' });
+    assert.deepStrictEqual([r.kind, r.button, r.act, r.url], ['check', '確認ページを開く', 'open', 'https://claude.ai/artifact/p1']);
+    assert.match(r.happens, /1 枚で見て、答えを送る/);
     // Sprint Backlog の EPIC の子は topic 宛て、属さないものは develop 宛て
     assert.match(a({ status: 'Sprint Backlog', parent: { number: 5 } }).happens, /topic 宛て/);
     assert.match(a({ status: 'Sprint Backlog' }).happens, /develop 宛て/);
@@ -146,7 +151,7 @@ const EPIC_ITEMS = [
     { issue: 2438, title: 'feat(classroom): grading', kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed',
         hitl: true, priority: 'P0', subIssues: { total: 5, completed: 2 } },
     kid(2439, 2438, { status: 'In Progress', aiStatus: 'Implementing', priority: 'P0' }),
-    kid(2440, 2438, { status: 'In Progress', aiStatus: 'Self-Reviewing', priority: 'P0' }),
+    kid(2440, 2438, { status: 'In Progress', aiStatus: 'Self-Reviewing', priority: 'P0', prs: [{ number: 2601, state: 'OPEN', base: 'topic/classroom-grading-2438' }] }),
     kid(2441, 2438, { status: 'Sprint Backlog', priority: 'P0' }),
     { issue: 2103, title: 'EPIC: ことばを予想する AI', kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed',
         hitl: true, priority: 'P3', subIssues: { total: 11, completed: 6 } },
@@ -208,6 +213,15 @@ test('EPIC: 「この EPIC を AI に任せる」で子 5 件の 🙋 を外す�
     assert.strictEqual(res.nextPhase, 'implement');
 });
 
+test('delegateTargets: 「いまはできない」の断り（応答の notNow）で任せられなかった子には notNow を付ける（#3026）', async () => {
+    const res = await delegateTargets([1, 2, 3], async (n) => {
+        if (n === 1) { const e = new Error('#1 は処理中です'); e.status = 409; e.body = { error: 'busy', notNow: true }; throw e; }
+        if (n === 2) { const e = new Error('no 🙋'); e.status = 409; e.body = { code: 'not-human-wait' }; throw e; }
+        return { ok: true };
+    });
+    assert.deepStrictEqual(res.failed, [{ issue: 1, error: '#1 は処理中です', notNow: true }, { issue: 2, error: 'no 🙋' }]);
+});
+
 test('EPIC: Release Check は「最後の確認」で「確認ページを開く」（いまは確認の結果を書くダイアログ）', () => {
     const m = forYouModel(EPIC_BOARD, { repoUrl: REPO });
     const e = m.sections.find((s) => s.kind === 'check').rows.find((w) => w.issue === 2430);
@@ -261,4 +275,436 @@ test('EPIC: 🙋 の無い子（topic への自動マージ待ちの Review な�
     });
     assert.strictEqual(r.epicPhase, 'autonomous');
     assert.strictEqual(r.kind, 'idle');
+});
+
+test('humanAction: Review / DoD の PR がコンフリクトしていれば、先に AI に解消してもらう（#2524）', () => {
+    const a = (it, ctx) => humanAction(Object.assign({ issue: 2474, hitl: true }, it), Object.assign({ repoUrl: REPO }, ctx));
+    const conflict = [{ number: 2482, state: 'OPEN', mergeable: 'CONFLICTING' }];
+    for (const status of ['Review', 'DoD']) {
+        const r = a({ status, prs: conflict });
+        assert.deepStrictEqual([r.kind, r.button, r.act, r.targets], ['check', 'コンフリクトを解消してもらう', 'resolve', [2474]]);
+        assert.strictEqual(r.state, 'PR #2482 が base とコンフリクトしている');
+        assert.match(r.happens, /base を取り込んでコンフリクトを解消し、push する。🙋 と Status はそのまま/);
+        assert.match(r.happens, status === 'Review' ? /済んだらレビューへ/ : /済んだら動作の確認（DoD）へ/);
+    }
+    // 🙋 が付いていて OPEN の PR を持つほかの状態でも同じ
+    const blocked = a({ status: 'Blocked', prs: conflict });
+    assert.strictEqual(blocked.act, 'resolve');
+    assert.match(blocked.happens, /済んだらいまの作業へ/);
+    // worker が走っていればコンフリクトの扱いにしない（AI の番）
+    assert.strictEqual(a({ status: 'Review', prs: conflict }, { running: [2474] }).kind, 'idle');
+    // コンフリクトが無い・まだ分からない・閉じた PR ならいままでどおり「PR を見る」
+    for (const prs of [[{ number: 2482, state: 'OPEN', mergeable: 'MERGEABLE' }], [{ number: 2482, state: 'OPEN' }],
+        [{ number: 2482, state: 'CLOSED', mergeable: 'CONFLICTING' }]]) {
+        const r = a({ status: 'Review', prs });
+        assert.deepStrictEqual([r.button, r.act], [prs[0].state === 'OPEN' ? 'PR を見る' : 'Issue を見る', 'open']);
+    }
+});
+
+test('EPIC: 途中の相談の子の PR がコンフリクトしていれば、EPIC の行も「コンフリクトを解消してもらう」（#2524）', () => {
+    const r = humanAction(EPIC_ITEMS[EPIC_ITEMS.length - 3], {
+        kids: [{ issue: 2457, status: 'Review', hitl: true, parent: { number: 2450 },
+            prs: [{ number: 2470, state: 'OPEN', mergeable: 'CONFLICTING' }] }],
+        repoUrl: REPO,
+    });
+    assert.deepStrictEqual([r.epicPhase, r.kind, r.button, r.act, r.targets], ['consult', 'check', 'コンフリクトを解消してもらう', 'resolve', [2457]]);
+    assert.match(r.state, /#2457: PR #2470 が base とコンフリクトしている/);
+    // 子の worker が走っていれば相談にしない
+    const r2 = humanAction(EPIC_ITEMS[EPIC_ITEMS.length - 3], {
+        kids: [{ issue: 2457, status: 'Review', hitl: true, parent: { number: 2450 },
+            prs: [{ number: 2470, state: 'OPEN', mergeable: 'CONFLICTING' }] }],
+        running: [2457], repoUrl: REPO,
+    });
+    assert.notStrictEqual(r2.act, 'resolve');
+});
+
+test('EPIC: 確認ページのある Release Check の行には 2 つ目のボタン「答えを AI に渡す」（#3267）', () => {
+    const epic = (extra) => Object.assign({ issue: 1731, kind: 'EPIC', tracker: true, status: 'In Progress', hitl: true,
+        aiStatus: 'Release Check', subIssues: { total: 2, completed: 2 }, prs: [{ number: 2206, state: 'OPEN' }] }, extra);
+    const r = humanAction(epic({ releasePageUrl: 'https://claude.ai/artifact/x' }), { repoUrl: REPO });
+    assert.deepStrictEqual([r.button, r.act], ['確認ページを開く', 'open']);
+    assert.deepStrictEqual([r.secondary.button, r.secondary.act, r.secondary.targets], ['答えを AI に渡す', 'delegate', [1731]]);
+    assert.match(r.secondary.happens, /🙋 を外す/);
+    // develop へマージする行（releaseMerge）・確認ページの無い行・🙋 の無い行には出さない
+    assert.strictEqual(humanAction(epic({ releasePageUrl: 'u', releaseMerge: { pr: 2206, round: 1 } }), { repoUrl: REPO }).secondary, undefined);
+    assert.strictEqual(humanAction(epic({}), { repoUrl: REPO }).secondary, undefined);
+    assert.strictEqual((humanAction(epic({ hitl: false, releasePageUrl: 'u' }), { repoUrl: REPO }) || {}).secondary, undefined);
+    // 作業机の行（forYouModel）にもそのまま載る
+    const fy = forYouModel({ items: [epic({ releasePageUrl: 'https://claude.ai/artifact/x' })] }, { repoUrl: REPO });
+    const row = fy.sections.reduce((a, s) => a.concat(s.rows), []).find((w) => w.issue === 1731);
+    assert.strictEqual(row.secondary.button, '答えを AI に渡す');
+});
+
+test('EPIC: 最後の確認で topic → develop の PR がコンフリクトしていれば、確かめる前に解消してもらう（#2536）', () => {
+    const conflict = [{ number: 2206, state: 'OPEN', mergeable: 'CONFLICTING' }];
+    const epic = (extra) => Object.assign({ issue: 1731, kind: 'EPIC', tracker: true, status: 'In Progress', hitl: true,
+        subIssues: { total: 2, completed: 2 }, prs: conflict }, extra);
+    const rows = [
+        epic({ aiStatus: 'Release Check', releasePageUrl: 'https://claude.ai/artifact/x' }),
+        epic({ aiStatus: 'Release Check' }),
+        epic({ aiStatus: 'Release Check', releaseMerge: { pr: 2206, round: 1 } }),
+        epic({ aiStatus: 'EPIC Decomposed' }),
+    ];
+    for (const it of rows) {
+        const r = humanAction(it, { repoUrl: REPO });
+        assert.deepStrictEqual([r.epicPhase, r.kind, r.button, r.act, r.targets],
+            ['final-check', 'check', 'コンフリクトを解消してもらう', 'resolve', [1731]]);
+        assert.strictEqual(r.url, REPO + '/pull/2206');
+        assert.match(r.state, /PR #2206 が develop とコンフリクトしている/);
+        assert.match(r.happens, /develop を topic ブランチに取り込む PR を作り/);
+    }
+    // コンフリクトが無ければ、いままでどおり確認
+    const ok = [{ number: 2206, state: 'OPEN', mergeable: 'MERGEABLE' }];
+    assert.strictEqual(humanAction(epic({ aiStatus: 'Release Check', prs: ok, releasePageUrl: 'u' }), { repoUrl: REPO }).button, '確認ページを開く');
+    assert.strictEqual(humanAction(epic({ aiStatus: 'EPIC Decomposed', prs: ok }), { repoUrl: REPO }).button, 'プレビューで確かめる');
+    // 自律で進んでいる途中（子が残っている）は AI の番なので、人間のボタンにしない
+    const auto = humanAction(epic({ aiStatus: 'EPIC Decomposed', subIssues: { total: 3, completed: 2 } }),
+        { kids: [kid(9, 1731, { status: 'In Progress', aiStatus: 'Implementing' })], repoUrl: REPO });
+    assert.deepStrictEqual([auto.epicPhase, auto.kind], ['autonomous', 'idle']);
+    // 取り込みが走っていれば（EPIC の番号で running）AI が作業中
+    assert.strictEqual(humanAction(rows[0], { running: [1731], repoUrl: REPO }).kind, 'idle');
+});
+
+// ---- 質問を隠さない（#2565）: bin/autopilot-ask で書いた質問がある Issue は、ゴーサインではなく「答える」 ----
+const { inboxModel } = require('../src/monitor-inbox');
+
+// 2026-11-28 の #1731（リリース確認）と、その子 #2552・#2555（Sprint Backlog + 🙋・本文に案があるだけだった）
+const ASK_ITEMS = [
+    { issue: 1731, title: 'EPIC: 日本語モード', kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'Release Check', hitl: true,
+        priority: 'P1', subIssues: { total: 48, completed: 46 }, prs: [{ number: 2206, state: 'OPEN' }] },
+    kid(2552, 1731, { status: 'Sprint Backlog', hitl: true, priority: 'P2' }),
+    kid(2555, 1731, { status: 'Sprint Backlog', hitl: true, priority: 'P2' }),
+    { issue: 2600, title: 'single', status: 'Sprint Backlog', hitl: true },
+];
+const askBoard = (asked) => ({
+    items: ASK_ITEMS,
+    humanWait: ASK_ITEMS.filter((it) => it.hitl).map((it) => ({
+        issue: it.issue, waitReason: it.kind === 'EPIC' ? 'release' : 'go',
+        delegate: it.tracker ? { ok: true, action: 'release-check', nextPhase: 'release-check' } : { ok: true, action: 'release', nextPhase: 'implement' },
+    })),
+    running: [],
+    monitorQuestions: asked.map((n) => ({ issue: n, status: 'open', round: 1, questions: [{ id: 'q1', text: 'どちら', options: [{ key: 'a', label: 'A' }] }] })),
+});
+
+test('質問のある Sprint Backlog + 🙋 の Issue は、ゴーサインではなく「答える」', () => {
+    const it = { issue: 2600, status: 'Sprint Backlog', hitl: true, delegate: { ok: true } };
+    assert.strictEqual(humanAction(it, {}).kind, 'go');
+    const a = humanAction(it, { questions: [2600] });
+    assert.deepStrictEqual([a.kind, a.button, a.act], ['answer', '答える', 'answer']);
+    // 待ち（⏳）・リリース後（🚀）でも、開いている質問があれば答える番
+    assert.strictEqual(humanAction(Object.assign({}, it, { labels: ['⏳ waiting'] }), { questions: [2600] }).kind, 'answer');
+    assert.strictEqual(humanAction(Object.assign({}, it, { status: 'Blocked' }), { questions: [2600] }).kind, 'answer');
+    // ボードでも: ゴーサインの欄に出ず、「答えが要る」の欄に出る
+    const m = forYouModel(askBoard([2600]), { repoUrl: REPO });
+    assert.ok(!allRows(m).some((w) => w.issue === 2600));
+    assert.deepStrictEqual(inboxModel(askBoard([2600]), null).questions.map((q) => q.issue), [2600]);
+});
+
+test('リリース確認の段階の EPIC の子に質問があると、「作業机」に出る（リリース確認のボタンも残る）', () => {
+    const board = askBoard([2552, 2555]);
+    const inbox = inboxModel(board, null);
+    assert.deepStrictEqual(inbox.questions.map((q) => q.issue), [2552, 2555]);
+    assert.ok(!inbox.waits.some((w) => w.issue === 2552 || w.issue === 2555), '人間待ち（ゴーサイン）に重ねない');
+    const m = forYouModel(board, { repoUrl: REPO });
+    const e = allRows(m).find((w) => w.issue === 1731);
+    assert.deepStrictEqual([e.epicPhase, e.kind, e.button], ['final-check', 'check', '確認ページを開く']);
+    assert.match(e.state, /子 #2552・#2555 に答え待ちの質問があります（「答えが要る」の欄で答えてください）/);
+    assert.ok(!allRows(m).some((w) => w.issue === 2552 || w.issue === 2555));
+});
+
+test('自律で進行中・任せる前の EPIC でも、質問のある子はゴーサインにまとめず、相談として出す', () => {
+    const epic = { issue: 10, kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed', hitl: true,
+        subIssues: { total: 3, completed: 1 } };
+    const kids = [
+        { issue: 11, status: 'Sprint Backlog', hitl: true, parent: { number: 10 } },
+        { issue: 12, status: 'Sprint Backlog', hitl: true, parent: { number: 10 } },
+    ];
+    const a = humanAction(epic, { kids, questions: [12] });
+    assert.deepStrictEqual([a.epicPhase, a.kind, a.targets], ['before-delegate', 'go', [11]]);
+    // 任せる前の行でも、質問のある子を一文で指す（子の質問は「答えが要る」の欄に出る）
+    assert.match(a.state, /^子 #12 に答え待ちの質問があります（「答えが要る」の欄で答えてください）。/);
+    const b = humanAction(epic, { kids: [kids[1]], questions: [12] });
+    assert.deepStrictEqual([b.epicPhase, b.kind, b.act, b.targets], ['consult', 'answer', 'answer', [12]]);
+});
+
+test('forYouModel: 行に開いている PR の番号を持たせる（探す欄で PR の番号から引ける・#2601）', () => {
+    const m = forYouModel({ items: [
+        { issue: 2512, title: 'redirect', status: 'Review', hitl: true, prs: [{ number: 2513, state: 'OPEN', branch: 'topic/autopilot-2512' }, { number: 2500, state: 'CLOSED' }] },
+    ] }, { repoUrl: 'https://github.com/smalruby/smalruby3-editor' });
+    const row = m.sections.reduce((a, s) => a.concat(s.rows), []).concat(m.idle).find((w) => w.issue === 2512);
+    assert.deepStrictEqual(row.prs, [{ number: 2513, state: 'OPEN', branch: 'topic/autopilot-2512' }]);
+});
+
+test('EPIC: 分解案の確認待ち（In Progress / Decomposing + 🙋・#2768）は「人間の番」のゴーサインで「分解案で進める」', () => {
+    // #2730 の形: 🧭 tracker（Kind=EPIC）でも、Decomposing なら分解済みと見ない
+    const epic = { issue: 2730, title: 'EPIC: P0', kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'Decomposing', hitl: true,
+        priority: 'P0', url: REPO + '/issues/2730', subIssues: { total: 0, completed: 0 } };
+    const a = humanAction(Object.assign({}, epic, { delegate: { ok: true, action: 'release', nextPhase: 'decompose' } }), { repoUrl: REPO });
+    assert.strictEqual(a.kind, 'go');
+    assert.strictEqual(a.button, '分解案で進める');
+    assert.strictEqual(a.act, 'delegate');
+    assert.deepStrictEqual(a.targets, [2730]);
+    assert.strictEqual(a.proposalUrl, REPO + '/issues/2730');
+    assert.strictEqual(a.epicPhase, undefined);
+    // 作業机では「ゴーサインを出す」の欄に出し、P0 なので先頭に来る。「人間の番ではない」に入れない
+    const fy = forYouModel({ items: [epic, { issue: 2048, title: 'x', status: 'Sprint Backlog', hitl: true, priority: 'P2' }],
+        humanWait: [{ issue: 2730, delegate: { ok: true, action: 'release', nextPhase: 'decompose' } },
+            { issue: 2048, delegate: { ok: true, action: 'release', nextPhase: 'implement' } }] }, { repoUrl: REPO });
+    const go = fy.sections.find((s) => s.kind === 'go');
+    assert.deepStrictEqual(go.rows.map((w) => w.issue), [2730, 2048]);
+    assert.deepStrictEqual(fy.idle.map((w) => w.issue), []);
+    assert.strictEqual(fy.counts.go, 2);
+    // 🙋 を外せないときは押しても失敗するので、Issue（分解案）を開く
+    const no = humanAction(Object.assign({}, epic, { delegate: { ok: false, code: 'tracker' } }), { repoUrl: REPO });
+    assert.strictEqual(no.act, 'open');
+    assert.strictEqual(no.url, REPO + '/issues/2730');
+    // 🙋 が無い Decomposing（AI が分解中）は人間の番ではない
+    assert.strictEqual(humanAction(Object.assign({}, epic, { hitl: false }), { repoUrl: REPO, running: [2730] }).kind, 'idle');
+    // decompose が error で止まった（Blocked / Decomposing / 🙋）ものは分解案の確認ではない。「分解案で進める」を出さない
+    // 🧭 tracker に見えても子が 0 件なら「自律で進行中」にせず、止まった理由を見る行にする
+    const blocked = humanAction(Object.assign({}, epic, { status: 'Blocked',
+        delegate: { ok: true, action: 'release', nextPhase: 'decompose' } }), { repoUrl: REPO });
+    assert.strictEqual(blocked.kind, 'check');
+    assert.strictEqual(blocked.button, 'Issue を見る');
+    assert.strictEqual(blocked.proposalUrl, undefined);
+    assert.strictEqual(blocked.epicPhase, undefined);
+});
+
+// 作業机が出す「任せる」系の操作（act: 'delegate'）は、必ず daemon の planDelegate が受ける（#2862）。
+// Status × AI Status × Kind × 🙋 × 🧭 を並べ、GET /board と同じ形（items + humanWait）から作業机を作って確かめる
+test('forYouModel: every delegate row targets an item that planDelegate accepts', () => {
+    const { planDelegate, humanWaitRows } = require('../src/phases');
+    const statuses = ['New Item', 'Backlog', 'Sprint Backlog', 'In Progress', 'Review', 'DoD', 'Blocked', 'Icebox'];
+    const aiStatuses = [null, 'Discussing', 'Triaging', 'Decomposing', 'EPIC Decomposed', 'Awaiting Continuation', 'Release Check'];
+    const items = [];
+    let n = 1;
+    for (const status of statuses) {
+        for (const aiStatus of aiStatuses) {
+            for (const kind of ['Issue', 'EPIC']) {
+                for (const hitl of [true, false]) {
+                    for (const tracking of [false, true]) {
+                        const labels = [].concat(hitl ? ['🙋 HITL'] : [], tracking ? ['🧭 tracking'] : []);
+                        items.push({ issue: n, itemId: 'PVTI_' + n, title: 't' + n, status, aiStatus, kind, hitl, labels });
+                        n += 1;
+                    }
+                }
+            }
+        }
+    }
+    const board = { items, humanWait: humanWaitRows(items), running: [], monitorQuestions: [], repo: 'smalruby/smalruby3-editor' };
+    const model = forYouModel(board, { repoUrl: REPO });
+    const rows = model.sections.reduce((a, sec) => a.concat(sec.rows), []).concat(model.idle).concat(model.start);
+    const byIssue = {};
+    for (const it of items) byIssue[it.issue] = it;
+    const delegated = rows.filter((w) => w.act === 'delegate');
+    assert.ok(delegated.length > 0);
+    // 答えたあとの Backlog の EPIC（🙋 なし）も「分解を始めてもらう」に出る
+    const answeredEpic = items.find((it) => it.status === 'Backlog' && it.aiStatus === null && it.kind === 'EPIC' && !it.hitl && !it.labels.length);
+    assert.ok(delegated.some((w) => w.targets.indexOf(answeredEpic.issue) >= 0));
+    // 🙋 なしの Backlog の Issue も「AI に始めてもらう」に出る（#3167）
+    const backlogIssue = items.find((it) => it.status === 'Backlog' && it.aiStatus === null && it.kind === 'Issue' && !it.hitl && !it.labels.length);
+    assert.ok(delegated.some((w) => w.targets.indexOf(backlogIssue.issue) >= 0));
+    for (const w of delegated) {
+        for (const t of w.targets) {
+            const p = planDelegate(byIssue[t]);
+            assert.equal(p.ok, true, '#' + t + ' ' + JSON.stringify(byIssue[t]) + ' -> ' + p.code);
+        }
+    }
+});
+
+test('humanAction: follow-up の子が付いた Kind=Issue の Review は、分解済みの EPIC と見なさず「確かめる」（#2900 の取りちがえ）', () => {
+    // レビューの follow-up（#2911）が sub-issue として付いた Issue。子があるだけで「AI が進めています」（idle）にしない
+    const it = { issue: 2900, kind: 'Issue', status: 'Review', hitl: true, labels: ['🤖 autopilot', '🙋 HITL'],
+        subIssues: { total: 1, completed: 0 }, prs: [{ number: 2907, state: 'OPEN' }] };
+    const r = humanAction(it, { repoUrl: REPO, kids: [{ issue: 2911, status: 'Sprint Backlog', hitl: true, parent: { number: 2900 } }] });
+    assert.strictEqual(r.kind, 'check');
+    assert.strictEqual(r.epicPhase, undefined);
+    assert.match(r.state, /PR #2907 があなたのレビュー待ち/);
+    // Kind が空（triage の前）でも同じ。分解済みと見るのは Kind=EPIC か 🧭 tracker だけ
+    assert.strictEqual(humanAction(Object.assign({}, it, { kind: null }), { repoUrl: REPO }).kind, 'check');
+    // 子を持つ Kind=Issue の Sprint Backlog + 🙋 もゴーサインのまま（子をまとめて任せる行にしない）
+    const sb = humanAction(Object.assign({}, it, { status: 'Sprint Backlog', prs: [] }), { repoUrl: REPO });
+    assert.deepStrictEqual([sb.kind, sb.button], ['go', '実装を始めてもらう']);
+});
+
+// === 🙋 があっても依存（autopilot-after）が解けていなければ依存待ち（#2970） ===
+
+test('humanAction: 🙋 + 依存が未完了 → 依存待ち（番号つき）/ 依存が解けた → 人間の番', () => {
+    const go = { issue: 2881, status: 'Sprint Backlog', hitl: true, delegate: { ok: true } };
+    const waiting = humanAction(Object.assign({}, go, { waiting: true, labels: ['⏳ waiting'], waitingOn: [2876, 2877, 2878] }), {});
+    assert.strictEqual(waiting.kind, 'idle');
+    assert.strictEqual(waiting.state, '⏳ 先に済ませる Issue（#2876・#2877・#2878）を待っている');
+    assert.strictEqual(humanAction(go, {}).kind, 'go');
+    // 人間の作業（Backlog + 🙋）も同じ
+    const hand = { issue: 2884, status: 'Backlog', hitl: true };
+    assert.strictEqual(humanAction(Object.assign({}, hand, { waiting: true, waitingOn: [2882, 2883] }), {}).kind, 'idle');
+    assert.strictEqual(humanAction(hand, {}).kind, 'hand');
+    // 番号が分からない（古い daemon）ときは従来の文
+    assert.strictEqual(humanAction(Object.assign({}, go, { waiting: true }), {}).state, '⏳ 先に済ませる Issue（autopilot-after）を待っている');
+});
+
+test('forYouModel: 依存待ちの 🙋 の Issue は「するべきこと」に出さない。解けたら出す', () => {
+    const items = [
+        { issue: 2881, title: 'go', status: 'Sprint Backlog', hitl: true, waiting: true, labels: ['⏳ waiting'], waitingOn: [2876] },
+        { issue: 2884, title: 'hand', status: 'Backlog', hitl: true, waiting: true, labels: ['⏳ waiting'], waitingOn: [2882] },
+    ];
+    const m = forYouModel({ items, repo: 'smalruby/smalruby3-editor' });
+    assert.strictEqual(m.counts.total, 0);
+    assert.deepStrictEqual(m.idle.map((x) => x.issue).sort(), [2881, 2884]);
+    const solved = items.map((it) => Object.assign({}, it, { waiting: false, labels: [], waitingOn: [] }));
+    const m2 = forYouModel({ items: solved, repo: 'smalruby/smalruby3-editor' });
+    assert.strictEqual(m2.counts.total, 2);
+});
+
+test('humanAction: 分解済みの EPIC は、依存待ちの人間の作業の子を「人間の作業」に数えない', () => {
+    const epic = { issue: 2870, kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed', hitl: true, subIssues: { total: 3, completed: 1 } };
+    const kids = [
+        kid(2884, 2870, { status: 'Backlog', hitl: true, waiting: true, labels: ['⏳ waiting'] }),
+        kid(2885, 2870, { status: 'In Progress', aiStatus: 'Implementing' }),
+    ];
+    const a = humanAction(epic, { kids });
+    assert.strictEqual(a.kind, 'idle');
+    assert.ok(!/人間の作業/.test(a.state), a.state);
+});
+
+test('humanAction: レビューの 🙋 に古い ⏳ が残っていても、daemon の理由がレビューなら依存待ちにしない（#2970）', () => {
+    const it = { issue: 3, status: 'Review', hitl: true, waiting: true, labels: ['⏳ waiting'], waitReason: 'review', prs: [{ number: 30, state: 'OPEN' }] };
+    assert.notStrictEqual(humanAction(it, { repoUrl: REPO }).kind, 'idle');
+    // 理由が依存待ちなら、ラベルが無くても依存待ち
+    assert.strictEqual(humanAction({ issue: 4, status: 'Sprint Backlog', hitl: true, waitReason: 'waiting', waitingOn: [1] }, {}).kind, 'idle');
+});
+
+test('humanAction: 入れ子の EPIC の子が人間の番なら、親の EPIC の行は「AI が進めています」と言わずにそれを示す（#3179）', () => {
+    // #1931 の形: 子 14/15 済み。残りは入れ子の EPIC #2011 で、Release Check・🙋（確認ページの答え待ち）。topic は無い
+    const epic = { issue: 1931, kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed', hitl: true,
+        subIssues: { total: 15, completed: 14 } };
+    const nested = kid(2011, 1931, { kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'Release Check', hitl: true,
+        releasePageUrl: 'https://claude.ai/artifact/x', subIssues: { total: 3, completed: 3 } });
+    const r = humanAction(epic, { kids: [nested], repoUrl: REPO });
+    // 同じ人間の番を 2 回出さない（#2011 の行が「確かめる」に出る）ので、親の行は idle のまま
+    assert.deepStrictEqual([r.kind, r.epicPhase], ['idle', 'autonomous']);
+    assert.match(r.state, /子は 14\/15 済み/);
+    assert.match(r.state, /#2011（入れ子の EPIC）のリリース確認/);
+    assert.doesNotMatch(r.state, /AI が進めています/);
+    assert.doesNotMatch(r.state, /topic に自動でマージ/);
+    // 人間の作業の子と入れ子の EPIC の人間の番だけが残るときも同じ
+    const r2 = humanAction(epic, { kids: [nested, kid(2211, 1931, { status: 'Backlog', kind: 'Issue', hitl: true })], repoUrl: REPO });
+    assert.match(r2.state, /#2211/);
+    assert.match(r2.state, /#2011（入れ子の EPIC）/);
+    assert.doesNotMatch(r2.state, /AI が進めています/);
+});
+
+test('humanAction: 入れ子の EPIC の子が人間の番でも、AI の子が残っていれば進行中と言い、「人間の番は最後の確認だけ」と言わない（#3179）', () => {
+    const epic = { issue: 1931, kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed', hitl: true,
+        subIssues: { total: 15, completed: 13 } };
+    const kids = [
+        kid(2011, 1931, { kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'Release Check', hitl: true }),
+        kid(2012, 1931, { status: 'In Progress', aiStatus: 'Implementing', prs: [{ number: 50, state: 'OPEN', base: 'topic/x-1931' }] }),
+    ];
+    const r = humanAction(epic, { kids, repoUrl: REPO });
+    assert.strictEqual(r.kind, 'idle');
+    assert.match(r.state, /AI が進めています/);
+    assert.match(r.state, /#2011（入れ子の EPIC）/);
+    assert.doesNotMatch(r.state, /人間の番は最後の確認だけ/);
+});
+
+test('humanAction: 入れ子の EPIC の子が AI の番なら、AI の残りに数える（#3179）', () => {
+    const epic = { issue: 1931, kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed', hitl: true,
+        subIssues: { total: 3, completed: 1 } };
+    const kids = [
+        kid(2011, 1931, { kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed', subIssues: { total: 2, completed: 0 } }),
+        kid(2211, 1931, { status: 'Backlog', kind: 'Issue', hitl: true }),
+    ];
+    const r = humanAction(epic, { kids, repoUrl: REPO });
+    assert.match(r.state, /AI が進めています/);
+    assert.doesNotMatch(r.state, /残りは人間の作業/);
+});
+
+test('humanAction: topic があると分かるときだけ「topic に自動でマージ」と言う（#3179）', () => {
+    const epic = (prs) => ({ issue: 9, kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed', hitl: true,
+        subIssues: { total: 3, completed: 1 }, prs });
+    const work = kid(10, 9, { status: 'In Progress', aiStatus: 'Implementing' });
+    assert.doesNotMatch(humanAction(epic([]), { kids: [work], repoUrl: REPO }).state, /topic に自動でマージ/);
+    // EPIC の topic → develop の PR がある
+    const own = [{ number: 70, state: 'OPEN', branch: 'topic/x-9', base: 'develop' }];
+    assert.match(humanAction(epic(own), { kids: [work], repoUrl: REPO }).state, /topic に自動でマージ/);
+    // 子の PR が topic 宛て
+    const viaKid = kid(11, 9, { status: 'Review', prs: [{ number: 71, state: 'OPEN', base: 'topic/x-9' }] });
+    assert.match(humanAction(epic([]), { kids: [viaKid], repoUrl: REPO }).state, /topic に自動でマージ/);
+});
+
+test('humanAction: 入れ子の EPIC の人間の番が孫から決まるときも（kidsOf）、親の行で示す（#3179）', () => {
+    const epic = { issue: 1931, kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed', hitl: true,
+        subIssues: { total: 15, completed: 14 } };
+    // 入れ子の EPIC #2011 の子 #3001 がゴーサイン待ち（任せる前）。#2011 の行は「ゴーサイン」になる
+    const nested = kid(2011, 1931, { kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed', hitl: true,
+        subIssues: { total: 2, completed: 0 } });
+    const grandkids = [kid(3001, 2011, { status: 'Sprint Backlog', hitl: true }), kid(3002, 2011, { status: 'Sprint Backlog', hitl: true })];
+    const kidsOf = { 1931: [nested], 2011: grandkids };
+    assert.strictEqual(humanAction(nested, { kids: grandkids, kidsOf, repoUrl: REPO }).kind, 'go');
+    const r = humanAction(epic, { kids: [nested], kidsOf, repoUrl: REPO });
+    assert.deepStrictEqual([r.kind, r.epicPhase], ['idle', 'autonomous']);
+    assert.match(r.state, /#2011（入れ子の EPIC）のゴーサイン/);
+    assert.doesNotMatch(r.state, /AI が進めています/);
+});
+
+test('forYouModel: 入れ子の EPIC の孫も渡し、親の EPIC の行が入れ子の EPIC のゴーサインを示す（#3179）', () => {
+    const items = [
+        { issue: 1931, title: 'EPIC: parent', kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed',
+            hitl: true, subIssues: { total: 15, completed: 14 } },
+        kid(2011, 1931, { title: 'EPIC: nested', kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed',
+            hitl: true, subIssues: { total: 1, completed: 0 } }),
+        kid(3001, 2011, { status: 'Sprint Backlog', hitl: true }),
+    ];
+    const humanWait = [{ issue: 1931, delegate: { ok: false, code: 'tracker' } }, { issue: 2011, delegate: { ok: false, code: 'tracker' } },
+        { issue: 3001, delegate: { ok: true } }];
+    const m = forYouModel({ items, humanWait }, { repoUrl: REPO });
+    const rows = allRows(m);
+    const nestedRow = rows.find((w) => w.issue === 2011);
+    assert.strictEqual(nestedRow.kind, 'go');
+    const parentRow = rows.find((w) => w.issue === 1931);
+    assert.strictEqual(parentRow.kind, 'idle');
+    assert.match(parentRow.state, /#2011（入れ子の EPIC）のゴーサイン/);
+    assert.doesNotMatch(parentRow.state, /AI が進めています/);
+});
+
+// === Backlog の Issue を「AI に始めてもらう」（Sprint Backlog へ・#3167） ===
+
+test('humanAction: 🙋 なしの Backlog の Issue は「AI に始めてもらう」（start）・🙋 付きは人間の作業のまま', () => {
+    const it = { issue: 2986, title: 'feat(classroom): モックアップ', status: 'Backlog', kind: 'Issue', hitl: false, labels: ['🤖 autopilot'] };
+    const r = humanAction(it, { repoUrl: REPO });
+    assert.deepStrictEqual([r.kind, r.button, r.act, r.targets], ['start', 'AI に始めてもらう', 'delegate', [2986]]);
+    assert.match(r.happens, /Sprint Backlog へ動かす/);
+    assert.match(r.state, /いまは進めない/);
+    // EPIC の子なら topic 宛て
+    assert.match(humanAction(Object.assign({}, it, { parent: { number: 1731 } }), { repoUrl: REPO }).happens, /topic 宛て/);
+    // 🙋 付き（人間の作業）はこれまでどおり
+    const hand = humanAction(Object.assign({}, it, { hitl: true, labels: ['🙋 HITL'] }), { repoUrl: REPO });
+    assert.deepStrictEqual([hand.kind, hand.act], ['hand', 'open']);
+    // 相談中・🧭・依存待ち・作業中は start にしない
+    assert.notStrictEqual(humanAction(Object.assign({}, it, { aiStatus: 'Discussing' }), { repoUrl: REPO }).kind, 'start');
+    assert.notStrictEqual(humanAction(Object.assign({}, it, { tracker: true }), { repoUrl: REPO }).kind, 'start');
+    assert.strictEqual(humanAction(Object.assign({}, it, { waiting: true, waitingOn: [1] }), { repoUrl: REPO }).kind, 'idle');
+    assert.strictEqual(humanAction(it, { repoUrl: REPO, running: [2986] }).kind, 'idle');
+});
+
+test('forYouModel: 🙋 なしの Backlog の Issue は、たたんだ「AI に始めてもらえる」（start）に出し、数えない', () => {
+    const items = ITEMS.concat([
+        { issue: 2986, title: 'feat(classroom)', status: 'Backlog', kind: 'Issue', hitl: false, priority: 'P2' },
+        { issue: 2659, title: 'fix(genai)', status: 'Backlog', kind: 'Issue', hitl: false, priority: 'P1' },
+        { issue: 2700, title: '相談中', status: 'Backlog', kind: 'Issue', hitl: false, aiStatus: 'Discussing' },
+        { issue: 2701, title: '分解前の EPIC', status: 'Backlog', kind: 'EPIC', hitl: false },
+    ]);
+    const before = forYouModel(BOARD, { repoUrl: REPO });
+    const m = forYouModel(Object.assign({}, BOARD, { items }), { repoUrl: REPO });
+    assert.deepStrictEqual(m.start.map((w) => w.issue), [2659, 2986]);
+    assert.ok(m.start.every((w) => w.kind === 'start' && w.act === 'delegate'));
+    // 人間の番（件数）と欄は変わらない
+    assert.deepStrictEqual(m.counts, before.counts);
+    assert.ok(m.sections.every((s) => s.kind !== 'start'));
+    assert.ok(m.idle.every((w) => w.issue !== 2986));
+    // 🙋 付きの Backlog の Issue（#2010）は人間の作業の欄のまま
+    assert.ok(m.sections.find((s) => s.kind === 'hand').rows.some((w) => w.issue === 2010));
+    // 古い形（start なし）でも読める
+    assert.deepStrictEqual(before.start, []);
 });

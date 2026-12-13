@@ -36,6 +36,9 @@ import reducer, {
     markStudentProjectLoaded,
     setSubmitReminderVisible,
     dismissSubmitReminder,
+    openTeacherModal,
+    closeTeacherModal,
+    teacherLoggedOut,
 } from '../../../src/reducers/classroom';
 
 const STORAGE_KEY = 'smalruby:classroom';
@@ -537,6 +540,22 @@ describe('classroom reducer', () => {
             expect(state.teacherUnreadCount).toBe(0);
             expect(state.teacherLastSelection).toBeNull();
             expect(state.teacherNavTarget).toBeNull();
+        });
+
+        test('remembers that class management was opened, until a logout while hidden (#3220)', () => {
+            expect(classroomInitialState.teacherModalOpened).toBe(false);
+            let state = reducer(classroomInitialState, openTeacherModal());
+            expect(state.teacherModalOpened).toBe(true);
+            state = reducer(state, closeTeacherModal());
+            expect(state.teacherModalOpened).toBe(true);
+            // A logout while it is shown keeps it mounted (the login screen is there).
+            state = reducer(reducer(state, openTeacherModal()), teacherLoggedOut());
+            expect(state.teacherModalOpened).toBe(true);
+            state = reducer(reducer(state, closeTeacherModal()), teacherLoggedOut());
+            expect(state.teacherModalOpened).toBe(false);
+            expect(reducer(classroomInitialState, requestTeacherNavigation('class-list')).teacherModalOpened).toBe(
+                true,
+            );
         });
 
         test('a navigation request opens the teacher modal until handled', () => {

@@ -150,6 +150,20 @@ const useGoogleClassroom = ({
         [idToken, googleAccessToken],
     );
 
+    /**
+     * Show the error of a failed Google Classroom action. Nothing is shown when
+     * the teacher closed the Google sign-in popup or did not allow access
+     * (translateError gives '' for those, #3458).
+     * @param {Error} err - Error from the Google sign-in or a classroom API call
+     */
+    const showTranslatedError = useCallback(
+        (err) => {
+            const message = translateError(intl, err);
+            if (message) showError(message);
+        },
+        [intl, showError],
+    );
+
     const handleShowGoogleCourses = useCallback(() => {
         clearError();
         setGoogleCourses([]);
@@ -171,11 +185,11 @@ const useGoogleClassroom = ({
                 clearClassroomAccessToken();
                 setGoogleAccessToken(null);
             }
-            showError(translateError(intl, err));
+            showTranslatedError(err);
         } finally {
             setIsLoading(false);
         }
-    }, [idToken, clearError, showError, intl, setIsLoading]);
+    }, [idToken, clearError, showTranslatedError, setIsLoading]);
 
     const handleSelectGoogleCourse = useCallback((course) => {
         setSelectedGoogleCourse(course);
@@ -239,7 +253,7 @@ const useGoogleClassroom = ({
                     clearClassroomAccessToken();
                     setGoogleAccessToken(null);
                 }
-                showError(translateError(intl, err));
+                showTranslatedError(err);
                 throw err;
             } finally {
                 setIsLoading(false);
@@ -252,15 +266,16 @@ const useGoogleClassroom = ({
             setSelectedClassroom,
             setClassrooms,
             clearError,
-            showError,
-            intl,
+            showTranslatedError,
             setIsLoading,
         ],
     );
 
+    // A new screen does not keep the error of the assignment detail (#3239).
     const handleShowPostAssignment = useCallback(() => {
+        clearError();
         setPhase('teacher-post-assignment');
-    }, [setPhase]);
+    }, [clearError, setPhase]);
 
     const handleBackToDetail = useCallback(() => {
         clearError();

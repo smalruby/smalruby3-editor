@@ -99,6 +99,9 @@ const ExpressionHandlers = {
     },
 
     visitCallNode(node) {
+        // `studuino do ... end` holds the port settings of Studuino mode, not blocks (#3155)
+        const studuinoResult = this._visitStuduinoDeclaration(node);
+        if (studuinoResult) return studuinoResult;
         this._rejectVisibilityModifier(node);
         // A block argument (`@a.each(&:x)`, `3.times(&blk)`, `when_flag_clicked(&blk)`) has no place in the
         // blocks: the call became its block with an empty body and the argument was dropped (P17, issue #1913).
@@ -559,6 +562,28 @@ const ExpressionHandlers = {
         const originalVarName = node.name;
         // Normalize variable name to match how arguments and other locals are stored
         const normalizedVarName = this._toSnakeCaseLowercase(originalVarName);
+
+        // A parameter that gets an array is the list of the parameter in the method (issue #2665)
+        const parameterList = this._listOfParameterRead(normalizedVarName);
+        if (parameterList) {
+            const listBlock = this._createBlock('data_listcontents', 'value_variable', {
+                fields: {
+                    LIST: {
+                        name: 'LIST',
+                        id: parameterList.id,
+                        value: parameterList.name,
+                        variableType: parameterList.type,
+                    },
+                },
+            });
+            // Its index is from 0, as a read of `@a` that is a list (see `convertToListBlock`)
+            this._context.listReadBlockIds.add(listBlock.id);
+            listBlock.comment = this._createComment(
+                `@ruby:lvar:${parameterList.originalName}:${parameterList.scopeIndex}`,
+                listBlock.id,
+            );
+            return listBlock;
+        }
 
         // Look up or create local variable using normalized name
         const variable = this._lookupOrCreateVariable(normalizedVarName);

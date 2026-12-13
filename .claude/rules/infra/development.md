@@ -1,8 +1,6 @@
 ---
 paths:
-  - "infra/"
-  - "infra/*"
-  - "infra/Dockerfile"
+  - "infra/**"
 ---
 
 # Infrastructure Development (infra/)
@@ -60,7 +58,7 @@ CDK のコンテキストキャッシュファイル `cdk.context.json` は **�
 |---|---|---|
 | stg | PR に **`deploy-stg` ラベル**を付けたとき / develop への push / 手動起動 | 自動（ラベルは人間か worker が付ける） |
 | prod | **develop へのマージ（push）で、stg が成功したあと**。prod との差分があるプロジェクトだけ | 自動 |
-| prod（例外） | 自動デプロイが「削除・置き換え」を検知して止めたとき | **人間**が内容を確かめて手元から `npx cdk deploy --context stage=prod` |
+| prod（例外） | 自動デプロイが「削除・置き換え」を検知して止めたとき | **人間**が `Deploy Infra` を手で起動し（`projects=<1 つ>`・`allow_risky_prod=true`）、要約の差分を読んで Environment `prod-risky` を承認する（`docs/infra-deploy/README.md` の「削除・置き換えを人間の承認で出す」）。手元からの `cdk deploy` は予備 |
 
 - prod のジョブは `cdk diff` を取り、**リソースの削除（`[-] AWS::...`）や置き換え（replacement）が
   含まれていたら出さずに失敗する**。後方互換な変更（追加・設定変更・Lambda のコード更新）だけが
@@ -116,7 +114,7 @@ stg に無いのでプレビューで確認できず、マージしても prod �
 5. GUI は**ブランチプレビューで確認**する（stg の API がもうある。確かめる前に下の
    「プレビューで確かめる前に stg の状態を確認する」を行う）。
 6. **Contract**（旧経路の削除など）は、GUI が全部移行して prod に出たあと、**別の infra Issue** で
-   行う。これは削除を含むので prod の自動デプロイが止まる → 人間が確認して手元から出す。
+   行う。これは削除を含むので prod の自動デプロイが止まる → 人間が差分を確かめて、承認つきの手動起動で出す。
 
 infra と GUI が同じ Issue に混ざっていたら、作業を始める前に分ける（autopilot は triage /
 decompose で分ける。人間が Issue を作るときも同じ）。
@@ -178,11 +176,11 @@ stg は**共有資源**で、`deploy-stg` ラベルを付けた PR の変更で*
 
 ```bash
 # 直近の Deploy Infra の run（push = develop、pull_request = deploy-stg ラベルの PR）
-GH_TOKEN="$(bin/bot-token)" gh run list --repo smalruby/smalruby3-editor \
+bin/bot-gh run list --repo smalruby/smalruby3-editor \
   --workflow deploy-infra-stg.yml --limit 10 \
   --json databaseId,event,headBranch,headSha,conclusion,createdAt
 # どのプロジェクトを stg に出したか（ジョブ名が "[<project>] deploy stg"）
-GH_TOKEN="$(bin/bot-token)" gh run view <databaseId> --repo smalruby/smalruby3-editor \
+bin/bot-gh run view <databaseId> --repo smalruby/smalruby3-editor \
   --json jobs --jq '.jobs[] | select(.name | test("deploy stg")) | [.name, .conclusion] | @tsv'
 ```
 
@@ -197,9 +195,10 @@ GH_TOKEN="$(bin/bot-token)" gh run view <databaseId> --repo smalruby/smalruby3-e
 
 ## AWS Credentials
 
-CDK の synth/diff/deploy には AWS クレデンシャルが必要。**devpod / devcontainer の中から
-直接デプロイできる**（AWS IAM Identity Center の SSO ログインでコンテナ内に一時クレデン
-シャルを取得する。ホストの `~/.aws` を mount する必要はない）。
+> **2026-12-04 から**: `cdk deploy` と本番のデータの確認は、**ホストで**人間（またはホストの Claude）が行う。devcontainer では AWS にログインしない（Bot の鍵はローカルのファイルなので、AWS の認証が要らない。`.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。下の SSO ログインの手順は、ホストで行うときのものとして読む。
+
+CDK の diff/deploy には AWS クレデンシャルが必要。**ホスト用の clone で**、AWS IAM Identity Center の
+SSO ログインで一時クレデンシャルを取得して行う（コンテナでは行わない）。
 
 ### 推奨: AWS IAM Identity Center (SSO)
 
@@ -211,22 +210,25 @@ CDK の synth/diff/deploy には AWS クレデンシャルが必要。**devpod /
 # 1. infra/aws-sso.env から ~/.aws/config を生成 (1 度だけ)
 bin/setup-aws-sso
 
-# 2. ログイン (コンテナにブラウザが無い場合は URL + code が表示される。
+# 2. ログイン (--use-device-code では URL + code が表示される。
 #    ホストのブラウザで開いて承認する。code には数分の有効期限あり)
-aws sso login --sso-session smalruby --use-device-code
+aws sso login --sso-session admin --use-device-code
 
 # 3. 以降は AWS_PROFILE を指定して実行
-export AWS_PROFILE=smalruby
+export AWS_PROFILE=admin
 aws sts get-caller-identity   # 疎通確認
 
 # 4. デプロイ例
 cd infra/smalruby-bug-report
-AWS_PROFILE=smalruby AWS_REGION=ap-northeast-1 npx cdk deploy --context stage=stg --require-approval never
+AWS_PROFILE=admin AWS_REGION=ap-northeast-1 npx cdk deploy --context stage=stg --require-approval never
 ```
 
 - 値の実体は `infra/aws-sso.env`（`AWS_SSO_PROFILE` / `AWS_SSO_START_URL` / `AWS_SSO_REGION` /
   `AWS_SSO_ACCOUNT_ID` / `AWS_SSO_ROLE`）。`bin/setup-aws-sso` がこれを読んで `~/.aws/config`
-  を生成する（ハードコードしない）。
+  の自分の段落（`[sso-session <名前>]`・`[profile <名前>]`）だけを書きかえる（ハードコードしない。
+  ほかの profile は残し、書きかえる前に控えを作る）。
+- profile と SSO の session の名前は `admin`（ホストの人間の管理者の設定と同じ名前）。AWS を使うのはホストだけで、
+  コンテナは AWS にログインしない。
 - アカウント/ロールが分からないときは `aws configure sso` で対話的に選ぶか、ログイン後に
   `aws sso list-accounts` / `aws sso list-account-roles` で確認できる。
 - トークンは `~/.aws/sso/cache/` にキャッシュされ、期限切れ後は `aws sso login` で再取得。
@@ -316,8 +318,8 @@ account ID は CDK の `cdk.context.json` コミット方針で既にリポジ�
   1. **消えると取り戻せないデータ**の表: bug-report の `BugReportAdmins`、classroom の
      `SharedAssignments`（みんなの課題。prod のみ RETAIN）、rubytee-relay の `RubyteeRelayUsage`（利用集計）。
   2. **作り直すと、AWS の外に登録した値と食い違うリソース**: web-hosting の Route 53 ホストゾーン
-     `preview.smalruby.app`（stg のみ）と `smalruby.app`（prod のみ）。作り直すと NS が変わり、お名前.com に
-     登録した委任・ネームサーバーの NS と合わなくなる。
+     `smalruby.app`（prod のみ）。作り直すと NS が変わり、お名前.com に登録したネームサーバーと合わなくなる
+     （stg の子のゾーン `preview.smalruby.app` はスタックから外した）。
   3. **例外: 本番の配信元**: web-hosting の本番の配信バケット `SiteBucket`（prod のみ）。中身はビルドから
      作り直せるが、消えると smalruby.app が止まるので、スタックの削除や論理 ID の変更で消えないようにする。
      プレビューのバケットは DESTROY のまま。
@@ -343,9 +345,11 @@ CDK プロジェクトは互いに独立した npm パッケージなので、�
 |---|---|---|
 | `infra/shared/cors-origins.ts` | `lib/cors-origins.ts` | CORS 許可オリジン（`resolveCorsOrigins` / `withPreviewOrigins` / `PREVIEW_ORIGINS` / `localDevOrigins`） |
 | `infra/shared/tests/cors-origins.test.ts` | `lambda/tests/cors-origins.test.ts` | 上のテスト |
+| `infra/shared/zone-records.ts` | `lib/zone-records.ts` | API のカスタムドメインの土台（`API_BASE_DOMAIN`）とゾーン（`ROUTE53_ZONE_NAME`、既定 `smalruby.app`）を決め、ALIAS と証明書の検証 CNAME を書く（`docs/hosting/README.md` の段 12）。コンストラクトの id は段 1 の `ExtraZoneRecords` のまま（論理 ID を引き継ぐ） |
+| `infra/shared/tests/zone-records.test.ts` | `lambda/tests/zone-records.test.ts` | 上のテスト |
 | `infra/shared/tests/shared-copies.test.ts` | `lambda/tests/shared-copies.test.ts` | コピーが正本と一致するかの検査 |
 
-配る物と配布先（classroom / bug-report / admin / api / rubytee-relay）は **`infra/shared/manifest.json`
+配る物と配布先（classroom / bug-report / admin / api / rubytee-relay / studuino-hex / mesh-v2。使わないプロジェクトにもコピーは置かれる）は **`infra/shared/manifest.json`
 が唯一の真実**。
 
 - **直すときは正本だけを直し、`node infra/shared/sync.js` でコピーを配る**。コピーを直接直さない。
@@ -357,7 +361,8 @@ CDK プロジェクトは互いに独立した npm パッケージなので、�
   コピーのあるプロジェクトがデプロイ対象になる） ② 各プロジェクトの `tsconfig.json` は
   `rootDir: "./"` で、プロジェクトの外のファイルを `tsc`（`npm run build`）が受け付けない。
 - 共有コードは **CDK 側（`lib/`）だけ**で、Node 標準以外の依存を持たない物にする（各プロジェクトの
-  `node_modules` の版の違いに左右されないため）。Lambda の bundling（esbuild）が読むコードを共有する
+  `node_modules` の版の違いに左右されないため）。例外は `aws-cdk-lib` と `constructs`（全プロジェクトで
+  同じ版にピン留めしているので、コンストラクトを共有してよい）。Lambda の bundling（esbuild）が読むコードを共有する
   ときは、esbuild の解決も確かめてから足す。
 - 新しい共有コードを足すときは、正本・`manifest.json`・この表を同じ PR で更新する。新しいプロジェクトが
   使うときは `manifest.json` の `projects` に足して `sync.js` を実行する。
@@ -371,8 +376,9 @@ CDK プロジェクトは互いに独立した npm パッケージなので、�
 1. **CI**: `.github/workflows/ci-infra.yml` に `[<project>] Unit Tests` / `CDK Build & Synth` /
    `Security Audit` の 3 ジョブを足す（既存プロジェクトのジョブを写す）。このワークフローは
    プロジェクトを自動検出しないので、足さないとテストも synth も CI で走らない。stage で作るものが
-   違うなら、`cdk synth` を各 stage で行う。`.github/workflows/` は Bot 権限外なので、push は
-   `bin/autopilot-push`（個人トークン経路）になり、PR に `👥 human-review-required` が付く。
+   違うなら、`cdk synth` を各 stage で行う。`.github/workflows/` は Bot 権限外なので、autopilot の worker は
+   push しない（`bin/autopilot-push` が断る）。worker は差分を Issue にコメントして人間に返し、人間か
+   セッションの AI が中身を読んでから入れる。
 2. **デプロイ用 Secrets（人間・マージ前）**: `Deploy Infra` は差分のあったプロジェクトを自動で拾うが、
    `.env` は Secrets から作る。repo Secrets に `INFRA_STG_DOTENV_<PROJECT>`、Environment `prod` に
    `INFRA_PROD_DOTENV_<PROJECT>` が無いと、マージ後のデプロイがそのプロジェクトだけ失敗する

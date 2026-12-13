@@ -1,0 +1,235 @@
+@import '../../css/colors.css';
+@import '../../css/units.css';
+@import '../../css/smalruby-tokens.css';
+
+.body {
+    /* 青いオーバーレイが透けないよう、本文に不透明な背景（.claude/rules/scratch-gui/modals.md） */
+    background-color: $ui-white;
+    padding: 1.25rem 1.5rem;
+    color: $text-primary;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    /* 授業 PC（1300×600）でも下のボタンまで届くように、本文の高さを画面に合わせてスクロールする（入出力の設定と同じ） */
+    max-height: calc(100vh - 160px);
+    overflow-y: auto;
+}
+
+/* 幅は機器との接続の画面と同じ 480px（docs/design-system/extension-modals.md・#2869） */
+.modal-content {
+    width: 480px;
+    max-width: calc(100vw - 2rem);
+}
+
+.steps {
+    margin: 0 0 1rem;
+    padding: 0;
+    list-style: none;
+}
+
+.step {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.25rem 0;
+}
+
+/* 番号の丸: 接続の画面の .help-step-number と同じ形（2rem の丸・太字・濃い緑に白） */
+.step-number {
+    display: flex;
+    flex: none;
+    justify-content: center;
+    align-items: center;
+    min-width: 2rem;
+    height: 2rem;
+    border-radius: 100%;
+    background: $pen-tertiary;
+    color: $ui-white;
+    font-weight: bold;
+}
+
+/* まだ: 薄く。白い番号は薄い地では読めない（1.6:1）ので、地をもっと薄くし番号は本文の色にする（5.4:1） */
+.step-number.todo {
+    background: $looks-light-transparent;
+    color: $color-text;
+}
+
+/* いま: 紫の輪が回る */
+.step-number.doing {
+    position: relative;
+}
+
+.step-number.doing::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border: 2px solid $looks-secondary;
+    border-top-color: transparent;
+    border-radius: 100%;
+    animation: spin 1s linear infinite;
+}
+
+.step-number.done {
+    background: $pen-primary;
+}
+
+/* 失敗: 赤ではなくオレンジ（$error-primary。docs/design-system/components/modal.md） */
+.step-number.failed {
+    background: $error-primary;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.step-body {
+    flex: 1;
+    min-width: 0;
+    padding-top: 0.25rem;
+}
+
+.step-label-focused {
+    font-weight: bold;
+}
+
+.message {
+    margin-top: 0.25rem;
+}
+
+.message:empty {
+    display: none;
+}
+
+.step-button {
+    margin-top: 0.5rem;
+}
+
+.buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+/* 押せるものは 44px 以上（授業の PC・タッチの画面） */
+.button {
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid $ui-black-transparent;
+    border-radius: 0.25rem;
+    background-color: $ui-white;
+    color: $text-primary;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.primary {
+    border-color: $looks-secondary;
+    background-color: $looks-secondary;
+    color: $ui-white;
+}
+
+.license {
+    border-top: 1px solid $ui-black-transparent;
+    padding-top: 0.75rem;
+    font-size: 0.75rem;
+}
+
+.link {
+    border: none;
+    background: none;
+    padding: 0;
+    color: $looks-secondary;
+    text-decoration: underline;
+    cursor: pointer;
+    font-size: inherit;
+}
+
+.trademark {
+    margin-top: 0.25rem;
+}
+
+/* 警告・止めた理由の一覧（#2353）。押すとそのブロックへ移る */
+.notices {
+    margin-bottom: $space-large;
+}
+
+.notices-hint {
+    margin-bottom: $space-small;
+    color: $color-text-muted;
+    font-size: $font-size-dialog;
+}
+
+.notice-list {
+    max-height: 12rem;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.notice-list li + li {
+    margin-top: $space-small;
+}
+
+.notice {
+    display: flex;
+    min-height: 2.75rem;
+    align-items: flex-start;
+    gap: $space-medium;
+    width: 100%;
+    padding: $space-medium 0.75rem;
+    border: 1px solid $color-border;
+    border-left-width: 4px;
+    border-radius: $radius-small;
+    background-color: $color-surface;
+    color: $color-text;
+    font-size: $font-size-dialog;
+    text-align: left;
+    cursor: pointer;
+}
+
+.notice:hover,
+.notice:focus-visible {
+    border-color: $color-primary;
+    background-color: $color-info-background;
+}
+
+.notice-label {
+    flex: none;
+    padding: 0 $space-small;
+    border-radius: $radius-small;
+    font-weight: bold;
+}
+
+/* 止めた理由: オレンジ（失敗の色 $error-primary。赤は急ぎのときだけ・#2869） */
+.notice.stop {
+    border-left-color: $error-primary;
+}
+
+.notice.stop .notice-label {
+    background-color: $error-transparent;
+    color: $color-text;
+}
+
+/* 警告: 注意の色 */
+.notice.warning {
+    border-left-color: $color-warning;
+}
+
+.notice.warning .notice-label {
+    background-color: $color-emphasis-background;
+    color: $color-emphasis;
+}
+
+/* 使われる旗: 成功の色 */
+.notice.info {
+    border-left-color: $color-success;
+}
+
+.notice.info .notice-label {
+    background-color: $color-success-background;
+    color: $color-text;
+}

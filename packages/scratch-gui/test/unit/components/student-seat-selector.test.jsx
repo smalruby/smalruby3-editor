@@ -56,6 +56,16 @@ describe('StudentSeatSelector number input (#1198)', () => {
         expect(onRequestKick).not.toHaveBeenCalled();
     });
 
+    test('an out-of-range number marks the input invalid and points it at the error (#3015)', () => {
+        renderSelector();
+        typeSeat('11');
+        const input = screen.getByTestId('classroom-seat-number-input');
+        expect(input).toHaveAttribute('aria-invalid', 'true');
+        expect(document.getElementById(input.getAttribute('aria-describedby'))).toBe(
+            screen.getByTestId('classroom-seat-number-error'),
+        );
+    });
+
     test('an occupied seat while a request is pending asks to wait', () => {
         const { onRequestKick } = renderSelector({
             kickRequestPending: { requestId: 'r1', joinCode: 'ABC', seatNumber: 3 },

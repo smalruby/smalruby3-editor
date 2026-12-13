@@ -46,6 +46,18 @@ test('normalizeBoardEnrichment は PR の mergeable を持ち回る', () => {
     assert.equal(out.prs[1].mergeable, null);
 });
 
+test('normalizeBoardEnrichment は PR の head / base のブランチを持ち回る（#3179）', () => {
+    const out = normalizeBoardEnrichment({
+        state: 'OPEN',
+        closedByPullRequestsReferences: { nodes: [
+            { number: 1, state: 'OPEN', isDraft: true, headRefName: 'topic/x-9', baseRefName: 'develop' },
+            { number: 2, state: 'MERGED', isDraft: false },
+        ] },
+    });
+    assert.deepEqual([out.prs[0].branch, out.prs[0].base], ['topic/x-9', 'develop']);
+    assert.deepEqual([out.prs[1].branch, out.prs[1].base], [null, null]);
+});
+
 test('prConflictState: OPEN の PR だけを見て conflict / unknown / clean / null を返す', () => {
     assert.equal(prConflictState([]), null);
     assert.equal(prConflictState([{ state: 'MERGED', mergeable: 'CONFLICTING' }]), null);
@@ -73,7 +85,8 @@ test('canResolveConflict はブラウザに埋め込める（自己完結）', (
     const fn = new Function(`${String(canResolveConflict)}; return canResolveConflict;`)();
     assert.equal(fn({ issue: 1, status: 'Blocked', prs: [{ state: 'OPEN', mergeable: 'CONFLICTING' }] }, []), true);
     assert.match(MONITOR_HTML, /function canResolveConflict/);
-    assert.match(MONITOR_HTML, /\/resolve-conflict\?issue=/);
+    // POST /resolve-conflict?issue=N はモニターの操作の部品（runOp）が query から組み立てる（#2874）
+    assert.match(MONITOR_HTML, /runOp\(\{ op: 'resolve-conflict', issue, btn, query: \{ issue \}/);
 });
 
 test('resolveConflictFailureBody はファイルと理由を載せ、🙋 を外す案内をする', () => {
@@ -201,7 +214,10 @@ test('dispatchResolveConflict: 解消できたら AI Status を元に戻し、St
         follow: { status: 'conflict', baseRef: 'origin/develop', files: ['package-lock.json'] },
         resolver: { ok: true, summary: 'ok' },
     });
+    f.state.directives = new Map([[7, { after: [] }], [8, { after: [] }]]);
     await dispatchResolveConflict({ issue: 7, pr: 70 }, f.cfg, f.state, () => {}, f.deps);
+    // worker が終わったら、その Issue の本文のキャッシュだけを捨てる（#3486）
+    assert.deepStrictEqual([...f.state.directives.keys()], [8]);
     assert.deepEqual(f.writes, [['AI Status', 'Resolving Conflicts'], ['AI Status', null]]);
     assert.equal(f.comments.length, 0);
     assert.equal(f.state.running.size, 0);
@@ -250,13 +266,96 @@ test('resolveInline: 着手時のコンフリクトは解消中だけ phase と 
     const state = { running: new Map([[3, { phase: 'address-review', session: 's', since: 0 }]]), board: null };
     const ai = [];
     let seenPhase = null;
+    let seenSession = null;
     const r = await resolveInline({ issue: 3 }, {
         cwd: '/w', baseBranch: 'develop', follow: { baseRef: 'origin/develop', files: ['x'] }, pr: 30,
         cfg: {}, state, log: () => {}, setAi: async (v) => ai.push(v),
-        runConflictResolver: async (q) => { seenPhase = state.running.get(3).phase; assert.equal(q.pr, 30); return { ok: true, summary: 's' }; },
+        runConflictResolver: async (q) => {
+            seenPhase = state.running.get(3).phase;
+            seenSession = state.running.get(3).session;
+            assert.equal(q.pr, 30);
+            return { ok: true, summary: 's' };
+        },
     });
     assert.equal(r.ok, true);
     assert.equal(seenPhase, 'resolve-conflict');
+    // POST /stop が消すのは解消中の worker のセッション（#3506）
+    assert.equal(seenSession, 'autopilot-resolve-conflict-3');
     assert.equal(state.running.get(3).phase, 'address-review');
+    assert.equal(state.running.get(3).session, 's');
     assert.deepEqual(ai, ['Resolving Conflicts']);
+});
+
+// === #3506: POST /stop で resolve-conflict の worker も起動し直さずに止める ===
+
+test('#3506 runConflictResolver: 止めた印を runPhase に渡し、止めたら merge を中断して stopped で返す', async () => {
+    const f = resolverFixture({ merging: true });
+    let seenShouldStop = null;
+    f.p.shouldStop = () => true;
+    f.p.deps.runPhase = async (o) => { seenShouldStop = o.shouldStop; return { ok: false, action: 'stopped', reason: 'stopped by human (POST /stop)' }; };
+    f.p.deps.readResultFile = () => { throw new Error('止めたら結果ファイルを読まない'); };
+    const r = await runConflictResolver(f.p);
+    assert.equal(typeof seenShouldStop, 'function');
+    assert.equal(seenShouldStop(), true);
+    assert.equal(r.ok, false);
+    assert.equal(r.stopped, true);
+    assert.match(r.reason, /人間が止め/);
+    assert.ok(f.calls.some((c) => c.startsWith('git merge --abort')));
+});
+
+test('#3506 runConflictResolver: 実際の runPhase も止めた印があれば起動せず（restart しない）stopped で返す', async () => {
+    const runner = require('../src/runner');
+    const launched = [];
+    const killed = [];
+    const term = {
+        kind: 'fake',
+        launch: (s) => launched.push(s),
+        killSession: (s) => killed.push(s),
+        snapshot: () => ({ alive: false, screen: '' }),
+    };
+    const f = resolverFixture({ merging: true });
+    delete f.p.deps.runPhase;
+    f.p.deps.runPhase = (o) => runner.runPhase({ ...o, terminal: term, terminalSettings: { blockedMode: 'hitl' }, watchdog: { pollMs: 1 } });
+    f.p.shouldStop = () => true;
+    const r = await runConflictResolver(f.p);
+    assert.equal(r.stopped, true);
+    assert.deepEqual(launched, []);
+    assert.deepEqual(killed, ['autopilot-resolve-conflict-1']);
+});
+
+test('#3506 dispatchResolveConflict: 止めた印を resolver に渡し、止めたら理由を書いて 🙋、印は終わりに捨てる', async () => {
+    const f = dispatchFixture({ follow: { status: 'conflict', baseRef: 'origin/develop', files: ['a.js'] } });
+    f.state.conflictStops = new Set([7, 8]);
+    let seen = null;
+    f.deps.runConflictResolver = async (q) => { seen = q.shouldStop(); return { ok: false, stopped: true, reason: '人間が止めました（POST /stop）' }; };
+    await dispatchResolveConflict({ issue: 7, pr: 70 }, f.cfg, f.state, () => {}, f.deps);
+    assert.equal(seen, true);
+    assert.equal(f.comments.length, 1);
+    assert.match(f.comments[0], /人間が止め/);
+    assert.equal(f.faces[0].hitlLabel, true);
+    assert.equal(f.faces[0].status, 'Review');
+    assert.equal(f.state.history[0].outcome, 'stopped');
+    assert.deepEqual([...f.state.conflictStops], [8], '自分の印だけを捨てる');
+    assert.deepEqual(f.writes, [['AI Status', 'Resolving Conflicts'], ['AI Status', null]]);
+});
+
+test('#3506 dispatchResolveConflict: worker を起動する前に終わっても印は捨てる', async () => {
+    const f = dispatchFixture({ follow: { status: 'current', baseRef: 'origin/develop' } });
+    f.state.conflictStops = new Set([7]);
+    await dispatchResolveConflict({ issue: 7, pr: 70 }, f.cfg, f.state, () => {}, f.deps);
+    assert.equal(f.state.conflictStops.has(7), false);
+});
+
+test('#3506 resolveInline: 止めた印を resolver に渡し、終わったら捨てる', async () => {
+    const state = { running: new Map([[3, { phase: 'implement', session: 's', since: 0 }]]), board: null, conflictStops: new Set([3]) };
+    let seen = null;
+    const r = await resolveInline({ issue: 3 }, {
+        cwd: '/w', baseBranch: 'develop', follow: { baseRef: 'origin/develop', files: ['x'] }, pr: null,
+        cfg: {}, state, log: () => {}, setAi: async () => {},
+        runConflictResolver: async (q) => { seen = q.shouldStop(); return { ok: false, stopped: true, reason: '人間が止めました' }; },
+    });
+    assert.equal(seen, true);
+    assert.equal(r.stopped, true);
+    assert.equal(state.conflictStops.has(3), false);
+    assert.equal(state.running.get(3).phase, 'implement');
 });

@@ -275,10 +275,36 @@ describe('Lessons in classroom assignments (stage 2)', () => {
             return [...document.querySelectorAll('[data-testid^="classroom-lesson-challenge-"]')]
                 .filter(el => el.checked).map(el => el.value);`);
         expect(chosen).toEqual(CHALLENGES);
+        // The chosen course is pinned on top of the course list (#2794).
         expect(
             await driver.executeScript(
-                `return document.querySelector('[data-testid="classroom-lesson-course"]').value;`,
+                `return [...document.querySelectorAll('[data-testid="classroom-lesson-course-list"] button')]
+                    .map(b => [b.value, b.getAttribute('aria-pressed')])[0];`,
             ),
-        ).toBe(LESSON.courseId);
+        ).toEqual([LESSON.courseId, 'true']);
+
+        // The audience chips narrow the list; the chosen course stays.
+        await clickByTestId('classroom-lesson-course-audience-junior-high');
+        await clickByTestId('classroom-lesson-course-category-hardware');
+        const rows = await driver.executeScript(
+            `return [...document.querySelectorAll('[data-testid="classroom-lesson-course-list"] button')].map(b => b.value);`,
+        );
+        expect(rows[0]).toBe(LESSON.courseId);
+        expect(rows).toContain('jidou-sensor-motor');
+
+        // Choosing another course starts with all its challenges and the default marks.
+        await clickByTestId('classroom-lesson-course-jidou-sensor-motor');
+        await driver.wait(
+            () =>
+                driver.executeScript(
+                    `return document.querySelectorAll('[data-testid^="classroom-lesson-challenge-"]:checked').length > 3;`,
+                ),
+            10000,
+            'the default challenges were not chosen',
+        );
+        const marks = await driver.executeScript(`
+            return [...document.querySelectorAll('[data-testid^="classroom-lesson-required-"]')]
+                .map(el => el.getAttribute('aria-pressed'));`);
+        expect(marks.every((pressed) => pressed === 'true')).toBe(true);
     });
 });

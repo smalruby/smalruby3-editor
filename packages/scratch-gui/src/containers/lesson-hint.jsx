@@ -11,7 +11,8 @@
 // 入れずに吹き出しの中にわけを出す（入れると Ruby タブに切りかわってエラーになり、ブロックの
 // コースの子どもには何が起きたかわかりにくいため）。`spriteCodes` も同じく、入れる前に全部を確かめる
 // （ペンギンにだけ入って、ネコの分で止まる、という半端な状態にしない）。
-// `code` / `spriteCodes` / ヒントの `blocks` は locale ごとに持てる（作品の中の名前が locale で変わる。
+// Ruby のコースでは、ヒントの `ruby`（ブロックの絵と並べる Ruby の文）も渡す。
+// `code` / `spriteCodes` / ヒントの `blocks` / `ruby` は locale ごとに持てる（作品の中の名前が locale で変わる。
 // courses.js の localizeCode）。いまの locale のものを使い、「プログラムを入れる」では、それが作品に
 // 合わない（日本語の作品を英語の UI で開いた等）ときは、ほかの locale のものを試す。
 import PropTypes from 'prop-types';
@@ -32,7 +33,7 @@ import { roleStepNote } from '../lib/lessons/lesson-role';
 import { useHintAutoAdvance } from '../lib/lessons/use-hint-auto-advance';
 import { targetCodeToBlocks } from '../lib/ruby-to-blocks-converter';
 import { colorModeMap } from '../lib/settings/color-mode';
-import { BLOCKS_TAB_INDEX, RUBY_TAB_INDEX, activateTab } from '../reducers/editor-tab';
+import { BLOCKS_TAB_INDEX, JAPANESE_TAB_INDEX, RUBY_TAB_INDEX, activateTab } from '../reducers/editor-tab';
 import {
     finishHint,
     getCurrentChallenge,
@@ -245,7 +246,11 @@ const LessonHintContainer = ({
             note={step ? roleStepNote(step, role ? { role, source: roleSource } : null) || step.note || null : null}
             onNext={onNextHint}
             onPrev={onPrevHint}
-            ruby={step && step.kind === RUBY_STEP_KIND ? blocks : null}
+            ruby={
+                step
+                    ? localizeCode(step.ruby, intl.locale) || (step.kind === RUBY_STEP_KIND ? blocks : null) || null
+                    : null
+            }
             scratchBlocks={scratchBlocks}
             spotlight={hint.spotlight}
             target={step ? step.target : null}
@@ -328,14 +333,19 @@ const mapDispatchToProps = (dispatch) => ({
     onShowHint: () => dispatch(showHint()),
     onInsertCode: (code, language, target, rubyVersion) => {
         // カードの insertCodeButton と同じ: Ruby を入れてから目的のタブを出す。ブロックの
-        // コースではコードタブ（Ruby タブが変換してブロックにする）、Ruby / DNCL のコースでは Ruby タブ
+        // コースではコードタブ（Ruby タブが変換してブロックにする）、Ruby のコースでは Ruby タブ
         dispatch(hideHint());
         // 入れる相手が指定されたとき（ステージ・spriteCodes のときのネコ）は、Ruby タブの相手を先に
         // その target にする
         // （Ruby タブは rubyCode.target に向けて変換するため）
         if (target) dispatch(updateRubyCodeTarget(target, rubyVersion));
         dispatch(updateRubyCode(code));
-        dispatch(activateTab(language === LANGUAGES.BLOCKS ? BLOCKS_TAB_INDEX : RUBY_TAB_INDEX));
+        // DNCL のコースは日本語タブ（日本語タブも Ruby を日本語にして見せる）
+        const tabByLanguage = {
+            [LANGUAGES.BLOCKS]: BLOCKS_TAB_INDEX,
+            [LANGUAGES.DNCL]: JAPANESE_TAB_INDEX,
+        };
+        dispatch(activateTab(tabByLanguage[language] ?? RUBY_TAB_INDEX));
     },
 });
 

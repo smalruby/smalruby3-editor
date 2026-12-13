@@ -30,6 +30,7 @@ jest.mock('../../../src/components/connection-modal/connection-modal.jsx', () =>
             <button data-testid="trigger-back-to-initial" onClick={props.onBackToInitial} />
             <button data-testid="trigger-retry" onClick={props.onRetry} />
             <button data-testid="trigger-close" onClick={props.onClose} />
+            <button data-testid="trigger-choose-practice" onClick={props.onChoosePractice} />
         </div>
     );
     MockComponent.displayName = 'MockConnectionModalComponent';
@@ -184,6 +185,16 @@ describe('ConnectionModal container — smalrubotS1', () => {
             const { getByTestId } = renderWithStore(vm);
             fireEvent.click(getByTestId('trigger-close'));
             expect(closeConnectionModal).toHaveBeenCalledTimes(1);
+        });
+
+        test('onChoosePractice closes the modal so the practice board can be used', () => {
+            const { closeConnectionModal } = require('../../../src/reducers/modals');
+            closeConnectionModal.mockClear();
+            const vm = createMockVm();
+            const { getByTestId } = renderWithStore(vm);
+            fireEvent.click(getByTestId('trigger-choose-practice'));
+            expect(closeConnectionModal).toHaveBeenCalledTimes(1);
+            expect(vm.disconnectPeripheral).toHaveBeenCalledWith('smalrubotS1');
         });
     });
 });

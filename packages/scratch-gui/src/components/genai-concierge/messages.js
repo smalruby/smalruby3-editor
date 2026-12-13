@@ -157,6 +157,17 @@ const messages = defineMessages({
         description: 'Sentence to start from for the trouble "how to think about the problem"',
         id: 'gui.genaiConcierge.starter.howThink',
     },
+    kindExamPractice: {
+        defaultMessage: 'I want to practice with a problem like the exam',
+        description:
+            'Kind of trouble in the Japanese (DNCL) mode: the student wants a problem like the exam to practice',
+        id: 'gui.genaiConcierge.kind.examPractice',
+    },
+    starterExamPractice: {
+        defaultMessage: 'I want to practice a problem like ... of the common test',
+        description: 'Sentence to start from for the trouble "practice with a problem like the exam"',
+        id: 'gui.genaiConcierge.starter.examPractice',
+    },
     kindMoreFun: {
         defaultMessage: 'I want to make it more fun',
         description: 'Kind of trouble: the student wants to make the work more fun',
@@ -349,7 +360,8 @@ const messages = defineMessages({
         id: 'gui.genaiConcierge.fixesTitle',
     },
     indexHintsTitle: {
-        defaultMessage: 'Note: the indexes may start at 1. In Smalruby Japanese mode, array indices start at 0.',
+        defaultMessage:
+            'Note: the indexes may start at 1. In the Japanese tab of Smalruby, array indices start at 0.',
         description: 'Shown under the ✔ of a DNCL answer when it reads past the end of an array (counting from 1)',
         id: 'gui.genaiConcierge.indexHintsTitle',
     },
@@ -679,6 +691,7 @@ const KIND_MESSAGES = {
     'wrong-answer': { label: messages.kindWrongAnswer, starter: messages.starterWrongAnswer },
     'how-write': { label: messages.kindHowWrite, starter: messages.starterHowWrite },
     'how-think': { label: messages.kindHowThink, starter: messages.starterHowThink },
+    'exam-practice': { label: messages.kindExamPractice, starter: messages.starterExamPractice },
 };
 
 export { KIND_MESSAGES };

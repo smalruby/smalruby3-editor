@@ -159,6 +159,7 @@ ConnectionModalComponent.propTypes = {
     // === Smalruby: Start of smalrubotS1 dedicated flow ===
     onChooseConnect: PropTypes.func,
     onChooseFlashFirmware: PropTypes.func,
+    onChoosePractice: PropTypes.func,
     onBackToInitial: PropTypes.func,
     onRetry: PropTypes.func,
     onClose: PropTypes.func,

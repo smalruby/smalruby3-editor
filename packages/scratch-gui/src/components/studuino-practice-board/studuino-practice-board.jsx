@@ -1,12 +1,13 @@
 // Studuino の練習用の基板のパネル（#2192・E7 = A）。コードエリアの右上（ステージの列のすぐ左）に重ねる、たためるパネル。
 //   - センサー: 光・赤外線（フォトリフレクタ）A4/A5・音はスライダーと数字、タッチは押しているあいだ「押した」値になるボタン。
 //   - 仕事を行う部分: LED のオン/オフ、DC モーターの正転/逆転/停止と速さ、サーボのいまの角度（数字と簡単な針）。
-//   - 実機につながっているあいだ（mode === 'device'）は「実機につながっています」だけを出し、操作できないようにする。
+//   - 実機につながっているあいだ（mode === 'device'）は「実機（Studuino）」の見出しと説明だけを出し、操作できないようにする。
 // 見た目は重要ではない（#2158 Q5）。値がわかることを優先して小さくまとめる。
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useId, useRef } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
+import { PartIcon } from '../studuino-port-settings-modal/part-picture.jsx';
 import styles from './studuino-practice-board.css';
 
 // アナログのセンサーの範囲（Studuino の analogRead と同じ 0〜1023）
@@ -17,7 +18,7 @@ const messages = defineMessages({
     practiceTitle: {
         id: 'gui.studuinoPracticeBoard.practiceTitle',
         description: 'Title of the Studuino practice board panel while no real board is connected',
-        defaultMessage: 'Now: practice board',
+        defaultMessage: 'Practice board',
     },
     practiceNote: {
         id: 'gui.studuinoPracticeBoard.practiceNote',
@@ -27,7 +28,7 @@ const messages = defineMessages({
     deviceTitle: {
         id: 'gui.studuinoPracticeBoard.deviceTitle',
         description: 'Title of the Studuino practice board panel while a real Studuino board is connected',
-        defaultMessage: 'Connected to the real board (Studuino)',
+        defaultMessage: 'Real board (Studuino)',
     },
     deviceNote: {
         id: 'gui.studuinoPracticeBoard.deviceNote',
@@ -79,7 +80,7 @@ const messages = defineMessages({
     },
     led: {
         id: 'gui.studuinoPracticeBoard.led',
-        description: 'Label of an LED in the Studuino practice board panel ({port} = A0 or A1)',
+        description: 'Label of an LED in the Studuino practice board panel ({port} = the port such as A0)',
         defaultMessage: 'LED ({port})',
     },
     ledOn: {
@@ -114,7 +115,7 @@ const messages = defineMessages({
     },
     servo: {
         id: 'gui.studuinoPracticeBoard.servo',
-        description: 'Label of the servo motor in the Studuino practice board panel ({port} = D10)',
+        description: 'Label of the servo motor in the Studuino practice board panel ({port} = the port such as D10)',
         defaultMessage: 'Servo motor ({port})',
     },
     servoDegree: {
@@ -125,44 +126,154 @@ const messages = defineMessages({
 });
 
 // センサーの名前は拡張機能の選択肢と同じ文言（#2189 の表示に合わせる）。拡張機能の翻訳キー（smalrubotS1.*）は
-// GUI の文言には入らないので、パネル用のキーを持つ
+// GUI の文言には入らないので、パネル用のキーを持つ。ポートは入出力の設定で決まる（#2816）ので {port} で差しこむ
 const sensorMessages = defineMessages({
-    A6: {
-        id: 'gui.studuinoPracticeBoard.sensorA6',
+    light: {
+        id: 'gui.studuinoPracticeBoard.sensorLight',
         description:
-            'Name of a sensor in the Studuino practice board panel (same as the sensor menu of the extension)',
-        defaultMessage: 'light sensor (A6)',
+            'Name of the light sensor in the Studuino practice board panel ({port} = the port such as A6. ' +
+            'Same as the sensor menu of the extension)',
+        defaultMessage: 'light sensor ({port})',
     },
-    A4: {
-        id: 'gui.studuinoPracticeBoard.sensorA4',
+    infrared: {
+        id: 'gui.studuinoPracticeBoard.sensorInfrared',
         description:
-            'Name of a sensor in the Studuino practice board panel (same as the sensor menu of the extension)',
-        defaultMessage: 'infrared sensor (photoreflector) (A4)',
+            'Name of an infrared sensor in the Studuino practice board panel ({port} = the port such as A4. ' +
+            'Same as the sensor menu of the extension)',
+        defaultMessage: 'infrared sensor (photoreflector) ({port})',
     },
-    A5: {
-        id: 'gui.studuinoPracticeBoard.sensorA5',
+    sound: {
+        id: 'gui.studuinoPracticeBoard.sensorSound',
         description:
-            'Name of a sensor in the Studuino practice board panel (same as the sensor menu of the extension)',
-        defaultMessage: 'infrared sensor (photoreflector) (A5)',
+            'Name of the sound sensor in the Studuino practice board panel ({port} = the port such as A7. ' +
+            'Same as the sensor menu of the extension)',
+        defaultMessage: 'sound sensor ({port})',
     },
-    A7: {
-        id: 'gui.studuinoPracticeBoard.sensorA7',
+    touch: {
+        id: 'gui.studuinoPracticeBoard.sensorTouch',
         description:
-            'Name of a sensor in the Studuino practice board panel (same as the sensor menu of the extension)',
-        defaultMessage: 'sound sensor (A7)',
-    },
-    A2: {
-        id: 'gui.studuinoPracticeBoard.sensorA2',
-        description:
-            'Name of a sensor in the Studuino practice board panel (same as the sensor menu of the extension)',
-        defaultMessage: 'touch sensor (A2)',
+            'Name of the touch sensor in the Studuino practice board panel ({port} = the port such as A2. ' +
+            'Same as the sensor menu of the extension)',
+        defaultMessage: 'touch sensor ({port})',
     },
 });
 
-// スライダーで変えるセンサー（拡張機能の選択肢と同じ順）
-const ANALOG_SENSOR_PORTS = ['A6', 'A4', 'A5', 'A7'];
+// 入出力の設定が無い古い状態のための既定（教科書のロボットカーの配線。VM の normal-layout.js と同じ）
+export const DEFAULT_LAYOUT = Object.freeze({
+    leds: { left: 'A0', right: 'A1' },
+    motors: { left: 'M1', right: 'M2' },
+    servo: 'D10',
+    sensors: { touch: 'A2', irLeft: 'A4', irRight: 'A5', light: 'A6', sound: 'A7' },
+});
 
-const MOTOR_SYMBOLS = { normal: '↻', reverse: '↺', stop: '■' };
+// センサーの部品（名前の前に、入出力の設定と同じ線の絵を出す・#3083）。ポートは入出力の設定で決まる（#2816）ので、
+// センサーの名前（sensorMessages のキー）から引く
+const SENSOR_PARTS = Object.freeze({
+    light: 'light_sensor',
+    infrared: 'ir_photoreflector',
+    sound: 'sound_sensor',
+    touch: 'touch_sensor',
+});
+
+// 部品の絵の大きさ（px）。センサーの名前の行は文字の高さに合わせて小さく、LED・ブザーの印は DC モーターの印に近づける
+const SENSOR_ICON_WIDTH = 16;
+const SENSOR_ICON_HEIGHT = 14;
+const OUTPUT_ICON_WIDTH = 20;
+const OUTPUT_ICON_HEIGHT = 18;
+
+/**
+ * センサーの名前の前の、部品の小さな線の絵（入出力の設定と同じ絵）。
+ * @param {object} props - props.
+ * @param {string} props.kind - 部品のキー。
+ * @returns {React.ReactElement} 絵。
+ */
+const SensorIcon = ({ kind }) => (
+    <PartIcon className={styles.sensorIcon} height={SENSOR_ICON_HEIGHT} kind={kind} width={SENSOR_ICON_WIDTH} />
+);
+
+SensorIcon.propTypes = {
+    kind: PropTypes.string.isRequired,
+};
+
+/**
+ * LED・ブザーの印（入出力の設定と同じ線の絵）。点いている・鳴っているあいだは色を付ける。
+ * @param {object} props - props.
+ * @param {string} props.kind - 'led' / 'buzzer'。
+ * @param {boolean} props.lit - 点いている・鳴っているか。
+ * @param {string} [props.testId] - data-testid。
+ * @returns {React.ReactElement} 絵。
+ */
+const OutputPartIcon = ({ kind, lit, testId }) => (
+    <PartIcon
+        className={classNames(styles.outputIcon, { [styles[`${kind}-icon-on`]]: lit })}
+        height={OUTPUT_ICON_HEIGHT}
+        kind={kind}
+        lit={lit}
+        testId={testId}
+        width={OUTPUT_ICON_WIDTH}
+    />
+);
+
+OutputPartIcon.propTypes = {
+    kind: PropTypes.oneOf(['led', 'buzzer']).isRequired,
+    lit: PropTypes.bool.isRequired,
+    testId: PropTypes.string,
+};
+
+// スライダーで変えるセンサー（拡張機能の選択肢と同じ順）。割り当てたものだけ出す
+const ANALOG_SENSOR_ROLES = [
+    ['light', 'light'],
+    ['irLeft', 'infrared'],
+    ['irRight', 'infrared'],
+    ['sound', 'sound'],
+];
+
+const MOTOR_DIRECTIONS = ['normal', 'reverse', 'stop'];
+
+// DC モーターの印の大きさ（px）。文字の大きさの記号では小さすぎて見分けにくかった（#2673）。
+// 絵の上下の余白は viewBox で切って、行の高さを増やしすぎない（1300×600 でパネルがカメラのボタンにかからないように）
+const MOTOR_ICON_WIDTH = 22;
+const MOTOR_ICON_HEIGHT = 18;
+
+/**
+ * DC モーターの向きの印。正転 = 右回りの矢印、逆転 = 左回りの矢印、停止 = 四角。
+ * 色はクラス（motor-normal など）の currentColor で付ける。
+ * @param {object} props - props.
+ * @param {string} props.direction - 'normal' / 'reverse' / 'stop'。
+ * @param {string} props.port - M1 または M2。
+ * @param {string} [props.testId] - data-testid（Studuino モードのパネルが自分の名前で付ける）。
+ * @returns {React.ReactElement} 印の絵。
+ */
+const MotorIcon = ({ direction, port, testId }) => {
+    const arrow = (
+        <g fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2.5">
+            <path d="M11 4 A7 7 0 1 1 4 11" />
+            <polygon fill="currentColor" points="4 6.5 0.75 12 7.25 12" strokeLinejoin="round" strokeWidth="1" />
+        </g>
+    );
+    return (
+        <svg
+            aria-hidden="true"
+            className={classNames(styles.motorIcon, styles[`motor-${direction}`])}
+            data-icon={direction}
+            data-testid={testId || `studuino-practice-board-motor-${port}-icon`}
+            height={MOTOR_ICON_HEIGHT}
+            viewBox="0 2 22 18"
+            width={MOTOR_ICON_WIDTH}
+        >
+            {direction === 'stop' && <rect fill="currentColor" height="12" rx="2" width="12" x="5" y="5" />}
+            {direction === 'normal' && arrow}
+            {/* 逆転は正転の矢印を左右に裏返す */}
+            {direction === 'reverse' && <g transform="matrix(-1 0 0 1 22 0)">{arrow}</g>}
+        </svg>
+    );
+};
+
+MotorIcon.propTypes = {
+    direction: PropTypes.oneOf(MOTOR_DIRECTIONS).isRequired,
+    port: PropTypes.string.isRequired,
+    testId: PropTypes.string,
+};
 
 /**
  * サーボの角度の簡単な針（半円の上を 0°=右・180°=左に動く）。
@@ -193,9 +304,10 @@ ServoNeedle.propTypes = {
  * @param {Function} props.onTouch - 押した（true）・はなした（false）ときに呼ぶ。
  * @param {string} props.label - ボタンの文字。
  * @param {string} props.labelledBy - センサーの名前の要素の id。
+ * @param {string} [props.testId] - data-testid。
  * @returns {React.ReactElement} ボタン。
  */
-const TouchButton = ({ label, labelledBy, onTouch, pressed }) => {
+const TouchButton = ({ label, labelledBy, onTouch, pressed, testId }) => {
     const downRef = useRef(false);
     const press = useCallback(() => {
         if (downRef.current) return;
@@ -232,7 +344,7 @@ const TouchButton = ({ label, labelledBy, onTouch, pressed }) => {
             aria-describedby={labelledBy}
             aria-pressed={pressed}
             className={classNames(styles.touch, { [styles.touchDown]: pressed })}
-            data-testid="studuino-practice-board-touch-A2"
+            data-testid={testId}
             onBlur={release}
             onKeyDown={handleKeyDown}
             onKeyUp={handleKeyUp}
@@ -252,6 +364,7 @@ TouchButton.propTypes = {
     labelledBy: PropTypes.string.isRequired,
     onTouch: PropTypes.func.isRequired,
     pressed: PropTypes.bool.isRequired,
+    testId: PropTypes.string,
 };
 
 const StuduinoPracticeBoard = ({
@@ -298,9 +411,17 @@ const StuduinoPracticeBoard = ({
     const sensors = boardState.sensors || {};
     const leds = boardState.leds || {};
     const motors = boardState.motors || {};
-    const servo = (boardState.servo && boardState.servo.D10) || { degree: 0 };
-    const touchPressed = sensors.A2 === touchPressedValue;
-    const touchLabelId = `${idPrefix}-A2`;
+    const layout = boardState.layout || DEFAULT_LAYOUT;
+    const servoPort = layout.servo;
+    const servo = (servoPort && boardState.servo && boardState.servo[servoPort]) || { degree: 0 };
+    const touchPort = layout.sensors.touch;
+    const touchPressed = Boolean(touchPort) && sensors[touchPort] === touchPressedValue;
+    const touchLabelId = `${idPrefix}-${touchPort}`;
+    const analogSensors = ANALOG_SENSOR_ROLES.map(([role, name]) => ({ port: layout.sensors[role], name })).filter(
+        ({ port }) => Boolean(port),
+    );
+    const ledPorts = [layout.leds.left, layout.leds.right].filter(Boolean);
+    const motorPorts = [layout.motors.left, layout.motors.right].filter(Boolean);
     return (
         <section
             aria-label={title}
@@ -339,13 +460,14 @@ const StuduinoPracticeBoard = ({
                 <div className={styles.body}>
                     <h3 className={styles.heading}>{intl.formatMessage(messages.sensorsHeading)}</h3>
                     <div className={styles.group}>
-                        {ANALOG_SENSOR_PORTS.map((port) => {
+                        {analogSensors.map(({ port, name }) => {
                             const labelId = `${idPrefix}-${port}`;
                             const value = Number(sensors[port]) || 0;
                             return (
                                 <div className={styles.sensor} key={port}>
                                     <span className={styles.label} id={labelId}>
-                                        {intl.formatMessage(sensorMessages[port])}
+                                        <SensorIcon kind={SENSOR_PARTS[name]} />
+                                        {intl.formatMessage(sensorMessages[name], { port })}
                                     </span>
                                     <div className={styles.sliderRow}>
                                         <input
@@ -370,31 +492,35 @@ const StuduinoPracticeBoard = ({
                                 </div>
                             );
                         })}
-                        <div className={styles.touchRow}>
-                            <span className={styles.label} id={touchLabelId}>
-                                {intl.formatMessage(sensorMessages.A2)}
-                            </span>
-                            <TouchButton
-                                label={intl.formatMessage(messages.touchPress)}
-                                labelledBy={touchLabelId}
-                                onTouch={onTouch}
-                                pressed={touchPressed}
-                            />
-                            <span
-                                className={styles.number}
-                                data-testid="studuino-practice-board-sensor-value-A2"
-                                title={intl.formatMessage(
-                                    touchPressed ? messages.touchPressed : messages.touchReleased,
-                                )}
-                            >
-                                {Number(sensors.A2) || 0}
-                            </span>
-                        </div>
+                        {touchPort && (
+                            <div className={styles.touchRow}>
+                                <span className={styles.label} id={touchLabelId}>
+                                    <SensorIcon kind={SENSOR_PARTS.touch} />
+                                    {intl.formatMessage(sensorMessages.touch, { port: touchPort })}
+                                </span>
+                                <TouchButton
+                                    label={intl.formatMessage(messages.touchPress)}
+                                    labelledBy={touchLabelId}
+                                    onTouch={onTouch}
+                                    pressed={touchPressed}
+                                    testId={`studuino-practice-board-touch-${touchPort}`}
+                                />
+                                <span
+                                    className={styles.number}
+                                    data-testid={`studuino-practice-board-sensor-value-${touchPort}`}
+                                    title={intl.formatMessage(
+                                        touchPressed ? messages.touchPressed : messages.touchReleased,
+                                    )}
+                                >
+                                    {Number(sensors[touchPort]) || 0}
+                                </span>
+                            </div>
+                        )}
                     </div>
                     <h3 className={styles.heading}>{intl.formatMessage(messages.outputsHeading)}</h3>
                     <div className={styles.group}>
                         <div className={styles.outputRow}>
-                            {['A0', 'A1'].map((port) => {
+                            {ledPorts.map((port) => {
                                 const on = Boolean(leds[port]);
                                 return (
                                     <span
@@ -403,10 +529,7 @@ const StuduinoPracticeBoard = ({
                                         data-testid={`studuino-practice-board-led-${port}`}
                                         key={port}
                                     >
-                                        <span
-                                            aria-hidden="true"
-                                            className={classNames(styles.lamp, { [styles.lampOn]: on })}
-                                        />
+                                        <OutputPartIcon kind="led" lit={on} />
                                         {intl.formatMessage(messages.led, { port })}
                                         <span className={styles.state}>
                                             {intl.formatMessage(on ? messages.ledOn : messages.ledOff)}
@@ -415,9 +538,9 @@ const StuduinoPracticeBoard = ({
                                 );
                             })}
                         </div>
-                        {['M1', 'M2'].map((port) => {
+                        {motorPorts.map((port) => {
                             const motor = motors[port] || { direction: 'stop', speed: 0 };
-                            const direction = MOTOR_SYMBOLS[motor.direction] ? motor.direction : 'stop';
+                            const direction = MOTOR_DIRECTIONS.includes(motor.direction) ? motor.direction : 'stop';
                             const stateMessage = {
                                 normal: messages.motorNormal,
                                 reverse: messages.motorReverse,
@@ -431,29 +554,30 @@ const StuduinoPracticeBoard = ({
                                     key={port}
                                 >
                                     <span className={styles.output}>
-                                        <span
-                                            aria-hidden="true"
-                                            className={classNames(styles.symbol, styles[`motor-${direction}`])}
-                                        >
-                                            {MOTOR_SYMBOLS[direction]}
-                                        </span>
+                                        <MotorIcon direction={direction} port={port} />
                                         {intl.formatMessage(messages.motor, { port })}
                                     </span>
-                                    <span className={styles.state}>
+                                    {/* 状態の文字も印と同じ色にして、向きを見分けやすくする */}
+                                    <span className={classNames(styles.state, styles[`motor-${direction}`])}>
                                         {intl.formatMessage(stateMessage, { speed: motor.speed })}
                                     </span>
                                 </div>
                             );
                         })}
-                        <div className={styles.outputRow} data-testid="studuino-practice-board-servo-D10">
-                            <span className={styles.output}>
-                                <ServoNeedle degree={Number(servo.degree) || 0} />
-                                {intl.formatMessage(messages.servo, { port: 'D10' })}
-                            </span>
-                            <span className={styles.state} data-testid="studuino-practice-board-servo-degree">
-                                {intl.formatMessage(messages.servoDegree, { degree: servo.degree })}
-                            </span>
-                        </div>
+                        {servoPort && (
+                            <div
+                                className={styles.outputRow}
+                                data-testid={`studuino-practice-board-servo-${servoPort}`}
+                            >
+                                <span className={styles.output}>
+                                    <ServoNeedle degree={Number(servo.degree) || 0} />
+                                    {intl.formatMessage(messages.servo, { port: servoPort })}
+                                </span>
+                                <span className={styles.state} data-testid="studuino-practice-board-servo-degree">
+                                    {intl.formatMessage(messages.servoDegree, { degree: servo.degree })}
+                                </span>
+                            </div>
+                        )}
                     </div>
                 </div>
             )}
@@ -469,6 +593,13 @@ StuduinoPracticeBoard.propTypes = {
         motors: PropTypes.object,
         servo: PropTypes.object,
         sensors: PropTypes.object,
+        // 役割ごとのポート（入出力の設定から VM が決める。無ければロボットカーの配線）
+        layout: PropTypes.shape({
+            leds: PropTypes.object,
+            motors: PropTypes.object,
+            servo: PropTypes.string,
+            sensors: PropTypes.object,
+        }),
     }).isRequired,
     onClose: PropTypes.func.isRequired,
     onOpen: PropTypes.func.isRequired,
@@ -483,4 +614,6 @@ StuduinoPracticeBoard.propTypes = {
     touchPressedValue: PropTypes.number.isRequired,
 };
 
+// Studuino モードの練習用の基板のパネル（studuino-mode-practice-board.jsx）も使う
+export { MotorIcon, OutputPartIcon, SensorIcon, ServoNeedle, TouchButton };
 export default StuduinoPracticeBoard;

@@ -117,7 +117,7 @@ viewport 自動判定に加えて、**ユーザーが表示モードを明示指
 | パーツ              | data-testid                                | 役割                                                                                              |
 | ------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------- |
 | ハンバーガー (☰)    | `mobile-side-rail-menu`                    | ドロワー (`MobileDrawer`) を開く                                                                  |
-| 実行/停止 (▶ / ⏹)   | `mobile-side-rail-play`                    | ▶: 全画面ステージ起動 + `vm.start()` + `vm.greenFlag()` / ⏹: `vm.stopAll()` + 全画面解除          |
+| 実行/停止 (▶ / ⏹)   | `mobile-side-rail-play`                    | ▶: PC の旗と同じく、書きかえた Ruby（日本語）を先にブロックへ変えてから（`src/lib/mobile-run.js`）全画面ステージ起動 + `vm.start()` + `vm.greenFlag()`。まちがいがあれば全画面にせず、ルビー（日本語）タブでまちがいを知らせる / ⏹: `vm.stopAll()` + 全画面解除 |
 | コード              | `mobile-side-rail-code`                    | upstream `BLOCKS_TAB_INDEX` に切替                                                                |
 | コスチューム        | `mobile-side-rail-costume`                 | upstream `COSTUMES_TAB_INDEX` に切替                                                              |
 | 音                  | `mobile-side-rail-sound`                   | upstream `SOUNDS_TAB_INDEX` に切替                                                                |
@@ -232,14 +232,15 @@ Monaco Editor + ルビーツールバー。
 | ▶ 実行                       | `ruby-toolbar-execute`                       | 実行 (サイドレールの ▶ と機能重複)                         |
 | Undo / Redo                  | `ruby-toolbar-undo` / `ruby-toolbar-redo`    | 元に戻す / やり直す                                         |
 | 検索 (🔍)                    | `ruby-toolbar-search`                        | テキスト検索                                                |
-| 自動置換                     | `ruby-toolbar-auto-correct`                  | 自動置換トグル                                              |
+| 自動置換                     | `ruby-toolbar-auto-correct`                  | 自動置換のスイッチ                                          |
 | 前/次のスプライト            | `ruby-toolbar-prev-sprite` / `-next-sprite`  | スプライト切替                                              |
 | ふりがな (mode tab)          | `ruby-toolbar-mode-furigana`                 | ふりがなモード                                              |
 | Ruby (mode tab)              | `ruby-toolbar-mode-ruby`                     | Ruby モード                                                 |
-| 日本語 (mode tab)            | `ruby-toolbar-mode-dncl`                     | 日本語(DNCL)モード                                          |
 | ・・・ (もっと)              | `ruby-toolbar-more-menu`                     | 保存 / クラス挿入 / プレビュー / 自動置換設定               |
 
 PC のルビーツールバーには「スプライトを名前で検索」入力欄があるが、SP では `display: none` で省略 (横幅不足)。スプライト切替は ← / → ボタンとスプライトタブ経由。
+
+**日本語タブのコンソール**: 日本語タブではステージの代わりにコンソールを出すが、SP の編集中はステージの欄ごと隠れているので見えない。そこで、日本語タブのプログラムが `表示する` で行を出したり `【外部からの入力】` で答えを待ったりしたら、**全画面ステージ (2.4 と同じ再生の画面) に移して**コンソールと入力欄を見せる (`src/components/mobile-gui/use-console-play-view.js`)。行の表示で移るのは 1 回の実行で 1 度だけ (全画面解除で編集に戻ったあとは、続きの行で引き戻さない)。答えの待ちは、答えをコンソールでしか入れられないので毎回移る。サイドレールの ⏹ で止めて編集に戻る。
 
 ### 2.9 スプライトタブ
 

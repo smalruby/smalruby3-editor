@@ -41,7 +41,7 @@ disable-model-invocation: true
 - `packages/scratch-gui/src/lib/ruby-generator/` — ブロック→Ruby生成
 - 関連するテストファイル
 
-Serenaの `find_symbol`、`get_symbols_overview`、`search_for_pattern` を使って効率的に調査する。
+Grep・Glob・Read（必要なら LSP）で、関係するところだけを読んで調べる。
 
 ### 1-3. 現在のファイル状態の確認
 

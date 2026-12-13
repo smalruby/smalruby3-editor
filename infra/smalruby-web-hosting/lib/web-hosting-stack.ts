@@ -13,19 +13,35 @@ import {
     SITE_APEX_TXT_VALUES,
     SITE_CAA_TTL_SECONDS,
     SITE_CAA_VALUES,
-    SITE_DELEGATION_TTL_SECONDS,
-    SITE_DELEGATIONS,
     SITE_GITHUB_PAGES_CHALLENGE_NAME,
     SITE_GITHUB_PAGES_CHALLENGE_TTL_SECONDS,
     SITE_GITHUB_PAGES_CHALLENGE_VALUES,
     SITE_N_BATO_A_TTL_SECONDS,
     SITE_N_BATO_A_VALUES,
     SITE_N_BATO_NAME,
+    SITE_ZONE_ID,
     SITE_ZONE_NAME,
 } from './site-zone-records';
 
-/** プレビュー配信用のゾーン名（お名前.com から NS を委任する）。 */
+/**
+ * プレビューを配信する名前。レコードは `smalruby.app` のゾーンに置く（#2883 で子のゾーン
+ * `preview.smalruby.app` をやめた）。
+ */
 export const PREVIEW_ZONE_NAME = 'preview.smalruby.app';
+
+/**
+ * プレビューの証明書（`PreviewCertificate`・us-east-1）の DNS 検証の CNAME。
+ * `DnsValidatedCertificate` は名前と値を外に出さないので、子のゾーンにあった値をそのまま写した
+ * （ACM の検証レコードはドメインとアカウントで決まり、証明書を作り直しても同じ）。
+ * `smalruby.app` のゾーンに CloudFormation のレコードとして置き、親で検証し直した証明書（#2883）も
+ * この値で通る（`DnsValidatedCertificate` も同じ値を UPSERT する）。
+ */
+export const PREVIEW_CERTIFICATE_VALIDATION_RECORD = {
+    name: '_28c9095899b3d471625a668989d7cff7.preview.smalruby.app.',
+    value: '_08bff6269388ef26f6814b73e464d99a.wzccmgtwzk.acm-validations.aws.',
+};
+/** 子のゾーンの検証レコードと同じ TTL（`DnsValidatedCertificate` が書く値）。 */
+export const PREVIEW_CERTIFICATE_VALIDATION_TTL_SECONDS = 60;
 
 /** プレビューを出してよい GitHub リポジトリ（OIDC の信頼をここに絞る）。 */
 export const PREVIEW_GITHUB_REPOSITORY = 'smalruby/smalruby3-editor';
@@ -107,7 +123,6 @@ export interface SmalrubyWebHostingStackProps extends cdk.StackProps {
 }
 
 export class SmalrubyWebHostingStack extends cdk.Stack {
-    public readonly previewZone?: route53.PublicHostedZone;
     public readonly siteZone?: route53.PublicHostedZone;
 
     constructor(scope: Construct, id: string, props: SmalrubyWebHostingStackProps) {
@@ -137,28 +152,37 @@ export class SmalrubyWebHostingStack extends cdk.Stack {
             return;
         }
 
-        this.previewZone = new route53.PublicHostedZone(this, 'PreviewHostedZone', {
-            zoneName: PREVIEW_ZONE_NAME,
-            comment: 'Smalruby branch previews (delegated from onamae.com)',
+        // プレビューのレコードは `smalruby.app` のゾーン（prod のスタックが持つ）に置く
+        // （docs/hosting/README.md の段 12）。子のゾーン `PreviewHostedZone` は #2883 でスタックから
+        // 外した。RETAIN だったのでゾーンそのものは AWS に残り、人間があとで消す。
+        const siteZone = route53.PublicHostedZone.fromHostedZoneAttributes(this, 'SiteZoneRef', {
+            hostedZoneId: SITE_ZONE_ID,
+            zoneName: SITE_ZONE_NAME,
         });
-        // 作り直すと NS が変わり、お名前.com に登録した NS と食い違うので残す。
-        this.previewZone.applyRemovalPolicy(cdk.RemovalPolicy.RETAIN);
+        this.createPreviewCertificateValidationRecord(siteZone);
+        this.createPreviewDelivery(siteZone);
+    }
 
-        new cdk.CfnOutput(this, 'PreviewHostedZoneId', {
-            value: this.previewZone.hostedZoneId,
-            description: `Route 53 hosted zone id of ${PREVIEW_ZONE_NAME}`,
+    /**
+     * プレビューの証明書の検証の CNAME（#2879 で親のゾーンに写したもの）。論理 ID を変えない。
+     *
+     * `preview.smalruby.app` そのものの A / AAAA はスタックに持たせない（CDK の外）。#2881 で人間が
+     * 委任の NS の削除と同じ変更バッチで作ったので、CloudFormation で同じ名前を作ると「すでにある」で
+     * 失敗する。CloudFront の配信を作り直したときは、Output `PreviewDistributionDomainName` に合わせて
+     * 人間が向き先を直す（docs/infra/smalruby-web-hosting.md）。
+     */
+    private createPreviewCertificateValidationRecord(siteZone: route53.IHostedZone): void {
+        new route53.CnameRecord(this, 'PreviewCertificateValidationInSiteZone', {
+            zone: siteZone,
+            recordName: PREVIEW_CERTIFICATE_VALIDATION_RECORD.name,
+            domainName: PREVIEW_CERTIFICATE_VALIDATION_RECORD.value,
+            ttl: cdk.Duration.seconds(PREVIEW_CERTIFICATE_VALIDATION_TTL_SECONDS),
         });
-        new cdk.CfnOutput(this, 'PreviewHostedZoneNameServers', {
-            value: cdk.Fn.join(',', this.previewZone.hostedZoneNameServers!),
-            description: `NS records to register at onamae.com for ${PREVIEW_ZONE_NAME}`,
-        });
-
-        this.createPreviewDelivery(this.previewZone);
     }
 
     /**
      * `https://preview.smalruby.app/<slug>/` の配信基盤（S3 + CloudFront + 証明書 + CI 用ロール）。
-     * ゾーンの委任が効いてから足している（委任前だと証明書の DNS 検証が終わらない）。
+     * `zone` は証明書を検証するゾーン（`smalruby.app`）。
      */
     private createPreviewDelivery(zone: route53.IHostedZone): void {
         const bucket = new s3.Bucket(this, 'PreviewBucket', {
@@ -179,8 +203,10 @@ export class SmalrubyWebHostingStack extends cdk.Stack {
         });
 
         // CloudFront 用の証明書は us-east-1 に要る。スタックは ap-northeast-1 なので、
-        // mesh-v2 と同じく DnsValidatedCertificate で us-east-1 に作り、このゾーンで検証する
+        // mesh-v2 と同じく DnsValidatedCertificate で us-east-1 に作り、smalruby.app のゾーンで検証する
         // （スタックを分けると cdk deploy に --all が要り、Deploy Infra の呼び方と合わない）。
+        // ゾーンを子から親に変えると（#2883）カスタムリソースの更新で新しい証明書が出て、配信の証明書が
+        // 差し替わり、古い証明書は消える。検証の CNAME は親にあるので、すぐに発行される。
         const certificate = new acm.DnsValidatedCertificate(this, 'PreviewCertificate', {
             domainName: PREVIEW_ZONE_NAME,
             hostedZone: zone,
@@ -231,13 +257,6 @@ export class SmalrubyWebHostingStack extends cdk.Stack {
             },
         });
 
-        // ワイルドカードは作らない（docs/security/github-pages-subdomain-takeover.md）。
-        const aliasTarget = route53.RecordTarget.fromAlias(
-            new targets.CloudFrontTarget(distribution),
-        );
-        new route53.ARecord(this, 'PreviewAliasA', { zone, target: aliasTarget });
-        new route53.AaaaRecord(this, 'PreviewAliasAAAA', { zone, target: aliasTarget });
-
         // CI（GitHub Actions）がプレビューを出すためのロール。PR を含む全ブランチから出す。
         const deployRole = this.createDeployRole(
             'PreviewDeployRole',
@@ -261,7 +280,7 @@ export class SmalrubyWebHostingStack extends cdk.Stack {
         });
         new cdk.CfnOutput(this, 'PreviewDistributionDomainName', {
             value: distribution.distributionDomainName,
-            description: 'CloudFront domain name (alias target of the zone apex)',
+            description: `CloudFront domain name (alias target of ${PREVIEW_ZONE_NAME} A / AAAA, kept outside CDK)`,
         });
     }
 
@@ -310,15 +329,6 @@ export class SmalrubyWebHostingStack extends cdk.Stack {
             target: route53.RecordTarget.fromIpAddresses(...SITE_N_BATO_A_VALUES),
             ttl: cdk.Duration.seconds(SITE_N_BATO_A_TTL_SECONDS),
         });
-        // api. と preview. はそれぞれ別のゾーンへの委任を、いまの NS のまま写す。
-        for (const { name, id, nameServers } of SITE_DELEGATIONS) {
-            new route53.NsRecord(this, id, {
-                zone,
-                recordName: name,
-                values: nameServers,
-                ttl: cdk.Duration.seconds(SITE_DELEGATION_TTL_SECONDS),
-            });
-        }
 
         new cdk.CfnOutput(this, 'SiteHostedZoneId', {
             value: zone.hostedZoneId,

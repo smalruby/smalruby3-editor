@@ -9,6 +9,14 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, useIntl, FormattedMessage } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
+import { createEscapeLayers } from '../../lib/classroom-escape-layers.js';
+import {
+    describeFocus,
+    findFocusTarget,
+    isHideButton,
+    leaveFocus,
+    rememberFocus,
+} from '../../lib/classroom-teacher-escape.js';
 import ClassroomButton from '../classroom-modal/classroom-button.jsx';
 import TeacherAssignmentBoard from '../classroom-modal/teacher-assignment-board.jsx';
 import TeacherBreadcrumbs, {
@@ -20,6 +28,7 @@ import TeacherClassList from '../classroom-modal/teacher-class-list.jsx';
 import TeacherClassTabs from '../classroom-modal/teacher-class-tabs.jsx';
 import TeacherEvaluation from '../classroom-modal/teacher-evaluation.jsx';
 import TeacherPostAssignment from '../classroom-modal/teacher-post-assignment.jsx';
+import { EscapeLayersContext } from '../classroom-modal/use-escape-layer.js';
 import ClassroomTutorial from '../classroom-tutorial/classroom-tutorial.jsx';
 import Spinner from '../spinner/spinner.jsx';
 import styles from './classroom-teacher-modal.css';
@@ -31,6 +40,7 @@ import TeacherLogoutConfirm from './teacher-logout-confirm.jsx';
 import TeacherNotificationsList from './teacher-notifications-list.jsx';
 import TeacherNotifications from './teacher-notifications.jsx';
 import TeacherOpenWorkConfirm from './teacher-open-work-confirm.jsx';
+import useEscapeToClose from './use-escape-to-close.js';
 
 const messagesBreadcrumbs = defineMessages({
     assignments: {
@@ -61,7 +71,15 @@ export const pickShareSuggestionGroup = (selectedClassroom, selectedGroup, group
     (groups || []).find((g) => g.status !== 'archived') ||
     null;
 
-const ClassroomTeacherModal = ({ containerProps, onClose }) => {
+const ClassroomTeacherModal = ({
+    boardRowMemory,
+    boardTabMemoryRef,
+    containerProps,
+    focusMemoryRef,
+    navPending,
+    onClose,
+    screenMemory,
+}) => {
     const intl = useIntl();
     const {
         phase,
@@ -123,6 +141,7 @@ const ClassroomTeacherModal = ({ containerProps, onClose }) => {
         assignmentSavedSettings,
         assignmentLessonDraft,
         assignmentSavedLesson,
+        assignmentStandard,
         assignmentHasUnsavedChanges,
         onAssignmentAddPage,
         onAssignmentRemovePage,
@@ -141,6 +160,9 @@ const ClassroomTeacherModal = ({ containerProps, onClose }) => {
         onAssignmentLessonPanelClose,
         onAssignmentLessonPanelAutoOpened,
         onAssignmentAnswerDescriptionQuestion,
+        assignmentStarterDescribe,
+        onAssignmentDescribeFromStarter,
+        onAssignmentCancelDescribeFromStarter,
         onAssignmentSave,
         groups,
         teacherEmail,
@@ -153,6 +175,7 @@ const ClassroomTeacherModal = ({ containerProps, onClose }) => {
         onLoadAssignmentSummary,
         onCreateAssignmentInClass,
         onReuseAssignment,
+        onCreateFromStandard,
         onDetailTabChange,
         detailTab,
         detailEntry,
@@ -191,7 +214,14 @@ const ClassroomTeacherModal = ({ containerProps, onClose }) => {
     // class or the class list starts on the stream again.
     // `openId`: the assignment row to open once when the board mounts — the ✕ of the
     // assignment detail comes back to［授業］with that assignment's row open (#2089).
-    const [boardTab, setBoardTab] = useState({ groupId: null, tab: 'stream', openId: null });
+    // Hiding class management (Esc,「← エディタに戻る」) unmounts this screen, so the
+    // tab is also kept in the container's ref and read back when it is shown again (#3232).
+    const [boardTab, setBoardTab] = useState(
+        () => (boardTabMemoryRef && boardTabMemoryRef.current) || { groupId: null, tab: 'stream', openId: null },
+    );
+    useEffect(() => {
+        if (boardTabMemoryRef) boardTabMemoryRef.current = boardTab;
+    }, [boardTabMemoryRef, boardTab]);
     const selectedGroupId = selectedGroup ? selectedGroup.groupId : null;
     const selectedClassroomId = selectedClassroom ? selectedClassroom.classroomId : null;
     const handleCloseDetail = useCallback(() => {
@@ -219,7 +249,7 @@ const ClassroomTeacherModal = ({ containerProps, onClose }) => {
     // パンくずでボードへ戻る crumb はクラス名（ボードは［ストリーム］［授業］のタブを持つ
     // クラスの画面）。クラスに属さない古い課題だけ従来の「課題一覧」。
     const classCrumbLabel = selectedGroup
-        ? formatClassLabel(selectedGroup)
+        ? formatClassLabel(selectedGroup, intl)
         : intl.formatMessage(messagesBreadcrumbs.assignments);
     // The assignment's own name in the header path (#1956 Q12:「課題詳細」→ 課題名).
     const assignmentCrumbLabel = selectedClassroom
@@ -298,6 +328,58 @@ const ClassroomTeacherModal = ({ containerProps, onClose }) => {
         }, 0);
     }, []);
 
+    // Hiding class management (#3220) remembers where the focus
+    // was; showing it again from the teacher menu's「クラス管理に戻る」puts the focus
+    // back there, or on the screen (main) when that element is gone (a dialog that
+    // closed with it). A jump from the menu (navPending) goes to another screen: it
+    // does not put the focus back. The root comes after react-modal opens (a second
+    // render), and react-modal focuses its content then: the effect runs after that.
+    const rootRef = useRef(null);
+    const [rootEl, setRootEl] = useState(null);
+    const setRoot = useCallback((el) => {
+        rootRef.current = el;
+        setRootEl(el);
+    }, []);
+    const [restoreFocusOnOpen] = useState(() => !navPending);
+    // 「← エディタに戻る」takes the focus before it hides the screen (#3281): keep the
+    // last element focused in the screen, so hiding with it remembers the same place
+    // as Escape does (the row's ▼ the teacher was on). Where it was is kept too, for
+    // when the element is gone by the time the button is pressed (a ⋮ menu's item).
+    const lastFocusedRef = useRef(null);
+    useEffect(() => {
+        if (!rootEl) return;
+        const handleFocusIn = (event) => {
+            if (isHideButton(event.target)) return;
+            lastFocusedRef.current = { element: event.target, memory: describeFocus(rootEl, event.target) };
+        };
+        rootEl.addEventListener('focusin', handleFocusIn);
+        return () => rootEl.removeEventListener('focusin', handleFocusIn);
+    }, [rootEl]);
+    const handleHide = useCallback(() => {
+        if (focusMemoryRef) {
+            focusMemoryRef.current = rememberFocus(rootRef.current, document.activeElement, lastFocusedRef.current);
+        }
+        // A field that saves on blur keeps what was typed (as with「← エディタに戻る」).
+        leaveFocus(rootRef.current, document.activeElement);
+        onClose();
+    }, [focusMemoryRef, onClose]);
+    // Escape closes only the innermost part open over the screen, and does not hide
+    // class management (#3484): the parts add themselves to this list while open.
+    const [escapeLayers] = useState(createEscapeLayers);
+    useEscapeToClose(rootRef, escapeLayers);
+    useEffect(() => {
+        if (!rootEl || !focusMemoryRef) return;
+        const memory = focusMemoryRef.current;
+        focusMemoryRef.current = null;
+        if (!memory || !restoreFocusOnOpen) return;
+        const target = findFocusTarget(rootEl, memory);
+        if (target) target.focus({ preventScroll: true });
+        if ((!target || document.activeElement !== target) && mainRef.current) {
+            mainRef.current.focus({ preventScroll: true });
+        }
+        // Once, when the shown screen is there.
+    }, [rootEl]);
+
     const renderMain = () => {
         if (phase === 'teacher-login') {
             return (
@@ -358,6 +440,7 @@ const ClassroomTeacherModal = ({ containerProps, onClose }) => {
                         onShowEvaluation={evaluation ? handleShowGradingFromList : null}
                         onShowGoogleCourses={authProvider === 'google' ? onShowGoogleCourses : null}
                         onUpdateGroup={onUpdateGroup}
+                        screenMemory={screenMemory}
                     />
                 </div>
             );
@@ -386,13 +469,11 @@ const ClassroomTeacherModal = ({ containerProps, onClose }) => {
                         lessonScores={evaluation.lessonScores}
                         loaded={evaluation.loaded}
                         openingWork={evaluation.openingWork}
-                        rubricAxes={evaluation.rubricAxes}
                         rubricDone={evaluation.rubricDone}
                         rubricTools={evaluation.rubricTools}
                         scoringChecked={evaluation.scoringChecked}
                         scoringSavingId={evaluation.scoringSavingId}
                         seats={evaluation.seats}
-                        strictness={evaluation.strictness}
                         tabs={
                             evaluation.evalGroup ? (
                                 <TeacherClassTabs selected="grading" onSelect={handleEvaluationTab} />
@@ -408,7 +489,6 @@ const ClassroomTeacherModal = ({ containerProps, onClose }) => {
                         onConfirmLeave={evaluation.handleConfirmLeave}
                         onRequestLeave={evaluation.handleRequestLeave}
                         onChangeLessonScoring={evaluation.handleChangeLessonScoring}
-                        onChangeRubricAxis={evaluation.handleChangeRubricAxis}
                         onCheckScoring={evaluation.handleCheckScoring}
                         onChooseCell={evaluation.handleChooseCell}
                         onExportAuditCsv={evaluation.handleExportAuditCsv}
@@ -423,7 +503,6 @@ const ClassroomTeacherModal = ({ containerProps, onClose }) => {
                         onSetCellReason={evaluation.handleSetCellReason}
                         onSetComment={evaluation.handleSetComment}
                         onSetInnerTab={evaluation.handleSetInnerTab}
-                        onSetStrictness={evaluation.handleSetStrictness}
                         onShowGradebook={evaluation.handleShowGradebook}
                         onShowOverall={evaluation.handleShowOverall}
                         onVisitRubric={evaluation.handleVisitRubric}
@@ -458,6 +537,7 @@ const ClassroomTeacherModal = ({ containerProps, onClose }) => {
                             savedSettings: assignmentSavedSettings,
                             lessonDraft: assignmentLessonDraft,
                             savedLesson: assignmentSavedLesson,
+                            standard: assignmentStandard,
                             onAddPage: onAssignmentAddPage,
                             onAttachPageImage: onAssignmentAttachPageImage,
                             onChangePageText: onAssignmentChangePageText,
@@ -473,6 +553,9 @@ const ClassroomTeacherModal = ({ containerProps, onClose }) => {
                             onLessonPanelClose: onAssignmentLessonPanelClose,
                             onLessonPanelAutoOpened: onAssignmentLessonPanelAutoOpened,
                             onAnswerDescriptionQuestion: onAssignmentAnswerDescriptionQuestion,
+                            starterDescribe: assignmentStarterDescribe,
+                            onDescribeFromStarter: onAssignmentDescribeFromStarter,
+                            onCancelDescribeFromStarter: onAssignmentCancelDescribeFromStarter,
                             onSave: onAssignmentSave,
                             onUseCurrentProject: onAssignmentUseCurrentProject,
                             onUseFile: onAssignmentUseFile,
@@ -517,6 +600,7 @@ const ClassroomTeacherModal = ({ containerProps, onClose }) => {
                         onShowPostAssignment={authProvider === 'google' ? onShowPostAssignment : null}
                         onVerifyGoogleCourseAccess={authProvider === 'google' ? onVerifyGoogleCourseAccess : null}
                         onUpdateAssignmentName={onUpdateAssignmentName}
+                        onUpdateAssignmentMeta={onUpdateAssignmentMeta}
                     />
                 </div>
             );
@@ -599,6 +683,7 @@ const ClassroomTeacherModal = ({ containerProps, onClose }) => {
                         onLoadAssignmentSummary={onLoadAssignmentSummary}
                         onRestoreClassroom={onRestoreClassroom}
                         onReuseAssignment={onReuseAssignment}
+                        onCreateFromStandard={onCreateFromStandard}
                         onSelectClassroom={onSelectClassroom}
                         onShowClassList={onShowClassList}
                         onShowGrading={evaluation ? handleShowGradingFromClass : null}
@@ -607,6 +692,8 @@ const ClassroomTeacherModal = ({ containerProps, onClose }) => {
                         onUpdateAssignmentMeta={onUpdateAssignmentMeta}
                         onUpdateGroup={onUpdateGroup}
                         onUpdateGroupTopics={onUpdateGroupTopics}
+                        rowMemory={boardRowMemory}
+                        screenMemory={screenMemory}
                     />
                 </div>
             );
@@ -652,53 +739,66 @@ const ClassroomTeacherModal = ({ containerProps, onClose }) => {
             fullScreen
             headerClassName={styles.modalHeaderHidden}
             id="classroomTeacherModal"
-            onRequestClose={onClose}
+            onRequestClose={handleHide}
         >
-            <div
-                className={styles.layout}
-                data-testid="classroom-teacher-modal"
-                onClickCapture={handleNavClickCapture}
-            >
-                {/* 紫のヘッダー（#1956 Q2）:「← エディタに戻る｜クラス管理 › クラス名 › 課題名」。
+            <EscapeLayersContext.Provider value={escapeLayers}>
+                <div
+                    className={styles.layout}
+                    data-testid="classroom-teacher-modal"
+                    ref={setRoot}
+                    onClickCapture={handleNavClickCapture}
+                >
+                    {/* 紫のヘッダー（#1956 Q2）:「← エディタに戻る｜クラス管理 › クラス名 › 課題名」。
                     右は通知ベル → アバターメニュー（#1111 レビュー）。共有 Modal のヘッダーは
                     隠し、この画面のヘッダーを置く（upstream の Modal を変えないため）。 */}
-                <TeacherHeader slotRef={setCrumbSlot} onBackToEditor={onClose}>
-                    {phase !== 'teacher-login' && notificationsCenter && (
-                        <TeacherNotifications
-                            isOpen={notificationsCenter.isOpen}
-                            notifications={notificationsCenter.notifications}
-                            unreadCount={notificationsCenter.unreadCount}
-                            onMarkAllRead={notificationsCenter.handleMarkAllRead}
-                            onOpenLink={notificationsCenter.handleOpenLink}
-                            onShowAll={notificationsCenter.handleShowAll}
-                            onToggle={notificationsCenter.handleToggleNotifications}
+                    <TeacherHeader slotRef={setCrumbSlot} onBackToEditor={handleHide}>
+                        {phase !== 'teacher-login' && notificationsCenter && (
+                            <TeacherNotifications
+                                isOpen={notificationsCenter.isOpen}
+                                notifications={notificationsCenter.notifications}
+                                unreadCount={notificationsCenter.unreadCount}
+                                onMarkAllRead={notificationsCenter.handleMarkAllRead}
+                                onOpenLink={notificationsCenter.handleOpenLink}
+                                onShowAll={notificationsCenter.handleShowAll}
+                                onToggle={notificationsCenter.handleToggleNotifications}
+                            />
+                        )}
+                        {phase !== 'teacher-login' && (
+                            <TeacherAvatarMenu email={teacherEmail} onLogout={onTeacherLogout} />
+                        )}
+                    </TeacherHeader>
+                    {logoutConfirm && <TeacherLogoutConfirm onCancel={onCancelLogout} onConfirm={onConfirmLogout} />}
+                    {openWorkConfirm && !logoutConfirm && (
+                        <TeacherOpenWorkConfirm
+                            kind={openWorkConfirm}
+                            onCancel={onCancelOpenWork}
+                            onConfirm={onConfirmOpenWork}
                         />
                     )}
-                    {phase !== 'teacher-login' && (
-                        <TeacherAvatarMenu email={teacherEmail} onLogout={onTeacherLogout} />
-                    )}
-                </TeacherHeader>
-                {logoutConfirm && <TeacherLogoutConfirm onCancel={onCancelLogout} onConfirm={onConfirmLogout} />}
-                {openWorkConfirm && !logoutConfirm && (
-                    <TeacherOpenWorkConfirm
-                        kind={openWorkConfirm}
-                        onCancel={onCancelOpenWork}
-                        onConfirm={onConfirmOpenWork}
-                    />
-                )}
-                <BreadcrumbSlotContext.Provider value={crumbSlot}>
-                    <main className={styles.main} ref={mainRef} tabIndex={-1}>
-                        {renderMain()}
-                    </main>
-                </BreadcrumbSlotContext.Provider>
-            </div>
+                    <BreadcrumbSlotContext.Provider value={crumbSlot}>
+                        <main className={styles.main} ref={mainRef} tabIndex={-1}>
+                            {renderMain()}
+                        </main>
+                    </BreadcrumbSlotContext.Provider>
+                </div>
+            </EscapeLayersContext.Provider>
         </Modal>
     );
 };
 
 ClassroomTeacherModal.propTypes = {
+    // The open row of［授業］and its counts, kept by the container while hidden (#3254).
+    boardRowMemory: PropTypes.shape({ hidden: PropTypes.bool, rows: PropTypes.object }),
+    // The class's tab (［ストリーム］［授業］) kept by the container while hidden (#3232).
+    boardTabMemoryRef: PropTypes.shape({ current: PropTypes.object }),
     containerProps: PropTypes.object.isRequired,
+    // Where the focus was when class management was hidden (#3220), kept by the container.
+    focusMemoryRef: PropTypes.shape({ current: PropTypes.object }),
+    // Shown for a jump from the teacher menu (not「クラス管理に戻る」): no focus to put back.
+    navPending: PropTypes.bool,
     onClose: PropTypes.func.isRequired,
+    // Which screen was open and what was typed in it, kept while hidden (#3243, `useHideStore`).
+    screenMemory: PropTypes.shape({ hidden: PropTypes.bool, stores: PropTypes.instanceOf(Map) }),
 };
 
 export default ClassroomTeacherModal;

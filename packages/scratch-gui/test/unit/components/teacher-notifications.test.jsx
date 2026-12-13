@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import TeacherNotifications from '../../../src/components/classroom-teacher-modal/teacher-notifications.jsx';
+import TeacherEscapeScope, { pressEscape } from '../../helpers/teacher-escape-scope.jsx';
 
 const notification = (over = {}) => ({
     notificationId: '2026-07-25T01:00:00.000Z#n1',
@@ -107,6 +108,61 @@ describe('TeacherNotifications (EPIC #1111)', () => {
         fireEvent.click(screen.getByTestId('classroom-notifications-menu-button'));
         fireEvent.click(screen.getByTestId('classroom-notifications-open-all'));
         expect(onShowAll).toHaveBeenCalled();
+    });
+
+    test('クラス管理の外では、Esc はメニューもパネルも止めない', () => {
+        const onModalKeyDown = jest.fn();
+        render(
+            // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+            <div onKeyDown={onModalKeyDown}>
+                <IntlProvider locale="en">
+                    <TeacherNotifications {...defaultProps()} isOpen notifications={many(1)} unreadCount={1} />
+                </IntlProvider>
+            </div>,
+        );
+        fireEvent.click(screen.getByTestId('classroom-notifications-menu-button'));
+        fireEvent.keyDown(screen.getByTestId('classroom-notifications-open-all'), { key: 'Escape', keyCode: 27 });
+        expect(onModalKeyDown).toHaveBeenCalledTimes(1);
+    });
+
+    test('Esc は ⋮ のメニューを先に閉じ、次にパネルを閉じてフォーカスをベルへ戻す (#3484)', () => {
+        const Panel = () => {
+            const [isOpen, setOpen] = React.useState(false);
+            return (
+                <IntlProvider locale="en">
+                    <TeacherEscapeScope>
+                        <TeacherNotifications
+                            {...defaultProps()}
+                            isOpen={isOpen}
+                            notifications={many(1)}
+                            unreadCount={1}
+                            onToggle={() => setOpen((v) => !v)}
+                        />
+                    </TeacherEscapeScope>
+                </IntlProvider>
+            );
+        };
+        render(<Panel />);
+        fireEvent.click(screen.getByTestId('classroom-notifications-button'));
+        fireEvent.click(screen.getByTestId('classroom-notifications-menu-button'));
+        screen.getByTestId('classroom-notifications-open-all').focus();
+        pressEscape(fireEvent);
+        expect(screen.queryByTestId('classroom-notifications-menu')).toBeNull();
+        expect(screen.getByTestId('classroom-notifications-panel')).toBeInTheDocument();
+        expect(screen.getByTestId('classroom-notifications-menu-button')).toHaveFocus();
+        pressEscape(fireEvent);
+        expect(screen.queryByTestId('classroom-notifications-panel')).toBeNull();
+        expect(screen.getByTestId('classroom-notifications-button')).toHaveFocus();
+    });
+
+    test('⋮メニューの項目を押すと、メニューを閉じてフォーカスを ⋮ へ移す (#3018)', () => {
+        renderNotifications({ isOpen: true, notifications: many(3), unreadCount: 3 });
+        fireEvent.click(screen.getByTestId('classroom-notifications-menu-button'));
+        const item = screen.getByTestId('classroom-notifications-mark-all-read');
+        item.focus();
+        fireEvent.click(item);
+        expect(screen.queryByTestId('classroom-notifications-menu')).not.toBeInTheDocument();
+        expect(document.activeElement).toBe(screen.getByTestId('classroom-notifications-menu-button'));
     });
 
     test('未読0なら「すべて既読にする」は無効。1件でも一覧は件数に依らず開ける', () => {

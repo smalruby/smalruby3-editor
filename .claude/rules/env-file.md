@@ -16,7 +16,7 @@ The monorepo root `.env` file contains secrets and configuration for all service
 
 If `.env` is lost:
 1. Check for dated backups: `ls .env.*`
-2. Copy from `smalruby3-develop`: `cp ~/work/smalruby/smalruby3-develop/.env .env`
+2. Copy from `smalruby3-develop`: `cp path/to/smalruby3-develop/.env .env`
 3. Cross-reference with `infra/*/.env.stg` for service-specific values
 4. Check `.env.example` for the required key names
 

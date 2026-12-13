@@ -7,6 +7,9 @@ import {installCommentIconPatch} from './scratch-blocks-comment-icon-patch.js';
 // === Smalruby: Start of IME composition patch import ===
 import {installImeCompositionPatch} from './scratch-blocks-ime-patch.js';
 // === Smalruby: End of IME composition patch import ===
+// === Smalruby: Start of DNCL mathop menu import ===
+import {installDnclMathopMenu} from './dncl/dncl-mathop-menu.js';
+// === Smalruby: End of DNCL mathop menu import ===
 
 /**
  * Connect scratch blocks with the vm
@@ -359,6 +362,10 @@ export default function (vm) {
     // === Smalruby: Start of IME composition patch ===
     installImeCompositionPatch(ScratchBlocks);
     // === Smalruby: End of IME composition patch ===
+
+    // === Smalruby: Start of DNCL mathop menu ===
+    installDnclMathopMenu(ScratchBlocks);
+    // === Smalruby: End of DNCL mathop menu ===
 
     return ScratchBlocks;
 }

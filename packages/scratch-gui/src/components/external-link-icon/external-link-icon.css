@@ -1,0 +1,34 @@
+/* 外部リンクのアイコン（external-link-icon.jsx）: 文字の大きさにそろえ、色は文字の色を引き継ぐ。
+   決まりは docs/design-system/components/buttons.md の「外部リンクのアイコン」。 */
+/* 改行しないつなぎとアイコンを包む。行の中ではふつうの文字と同じに並び、
+   親が flex のときはこれが 1 つの子になる。 */
+.external-link-icon-wrapper {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+/* 改行しないつなぎ（U+2060 WORD JOINER）。直前の文字とアイコンの間で行が折り返さない。
+   DOM の文字にしないので、リンクの textContent は変わらない。 */
+.external-link-icon-wrapper::before {
+    content: '\2060';
+}
+
+.external-link-icon {
+    width: 1em;
+    height: 1em;
+    margin-left: 0.25em;
+    vertical-align: -0.125em;
+}
+
+/* 読み上げだけに出す文字（「（新しいタブで開きます）」）。 */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}

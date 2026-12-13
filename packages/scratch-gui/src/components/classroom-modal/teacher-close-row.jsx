@@ -65,6 +65,7 @@ const CloseIcon = () => (
 const TeacherCloseRow = ({
     children,
     closeLabel,
+    closeTestId,
     heading,
     testId = 'classroom-close-row',
     title,
@@ -97,7 +98,7 @@ const TeacherCloseRow = ({
                     ref={closeButtonRef}
                     aria-label={closeLabel}
                     className={styles.closeRowButton}
-                    data-testid={`${testId}-close`}
+                    data-testid={closeTestId || `${testId}-close`}
                     title={closeLabel}
                     type="button"
                     onClick={handleClose}
@@ -139,6 +140,8 @@ TeacherCloseRow.propTypes = {
     children: PropTypes.node,
     /** The accessible name of ✕: where it goes (「課題一覧に戻る」など). */
     closeLabel: PropTypes.string,
+    /** data-testid of ✕ when it must keep an older name (default `${testId}-close`). */
+    closeTestId: PropTypes.string,
     /** A heading that is not plain text (e.g. the editable assignment name). */
     heading: PropTypes.node,
     testId: PropTypes.string,

@@ -3,8 +3,8 @@
 // Playwright script or a docs step) are caught.
 //
 // The stg login bypass (`?devlogin=<DEV_BYPASS_TOKEN>`) leaked once through a commit that
-// hard-coded the value. This check stops the same mistake before it is committed (husky
-// pre-commit) and in CI (`npm run lint`). Empty values (`.env.example`) and placeholders such
+// hard-coded the value. This check stops the same mistake before it is committed (the
+// pre-commit hook in .githooks/) and in CI (`npm run lint`). Empty values (`.env.example`) and placeholders such
 // as `<DEV_BYPASS_TOKEN>` / `${DEV_BYPASS_TOKEN}` / `process.env.DEV_BYPASS_TOKEN` pass, and so
 // does a short dummy such as `?devlogin=1`.
 //

@@ -33,14 +33,9 @@ const messages = defineMessages({
         description: 'Setting for fullwidth space conversion',
         id: 'gui.autoCorrectModal.fullwidthSpace',
     },
-    replaceInStrings: {
-        defaultMessage: 'Also replace inside strings',
-        description: 'Setting for replacing inside string literals',
-        id: 'gui.autoCorrectModal.replaceInStrings',
-    },
 });
 
-const SETTING_KEYS = ['fullwidthNumbers', 'fullwidthAlpha', 'fullwidthSymbols', 'fullwidthSpace', 'replaceInStrings'];
+const SETTING_KEYS = ['fullwidthNumbers', 'fullwidthAlpha', 'fullwidthSymbols', 'fullwidthSpace'];
 
 const AutoCorrectModal = ({ intl, settings, onSettingChange, onRequestClose }) => {
     const handleChange = useCallback(
@@ -87,7 +82,6 @@ AutoCorrectModal.propTypes = {
         fullwidthAlpha: PropTypes.bool.isRequired,
         fullwidthSymbols: PropTypes.bool.isRequired,
         fullwidthSpace: PropTypes.bool.isRequired,
-        replaceInStrings: PropTypes.bool.isRequired,
     }).isRequired,
     onSettingChange: PropTypes.func.isRequired,
     onRequestClose: PropTypes.func.isRequired,

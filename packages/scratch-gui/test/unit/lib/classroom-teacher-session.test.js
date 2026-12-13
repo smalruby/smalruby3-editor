@@ -131,6 +131,32 @@ describe('teacherMenuItems — kick requests (#1200)', () => {
     });
 });
 
+describe('teacherMenuItems — back to class management (#3220)', () => {
+    test('lists「クラス管理に戻る」first while the screen is hidden', () => {
+        const items = teacherMenuItems({
+            lastClassroomId: 'c1',
+            unreadCount: 0,
+            kickRequestCount: 1,
+            canResume: true,
+        });
+        expect(items.map((i) => i.id)).toEqual([
+            'resume',
+            'kick-requests',
+            'current-assignment',
+            'status-panel',
+            'class-list',
+            'notifications',
+            'logout',
+        ]);
+        expect(items[0]).toEqual({ id: 'resume', badge: false });
+    });
+
+    test('omits it when nothing is hidden', () => {
+        const items = teacherMenuItems({ lastClassroomId: 'c1', unreadCount: 0 });
+        expect(items.map((i) => i.id)).not.toContain('resume');
+    });
+});
+
 describe('resolveTeacherNavigation', () => {
     test('logout (the menu bar over work not saved, #1990)', () => {
         expect(

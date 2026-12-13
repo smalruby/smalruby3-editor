@@ -1,0 +1,13 @@
+#!/bin/sh
+# Smalruby commit hook (core.hooksPath=.githooks). Needs node only: no husky, no node_modules.
+# .husky/pre-commit forwards here, so the checks also run when core.hooksPath is .husky.
+set -e
+cd "$(git rev-parse --show-toplevel)"
+. .githooks/_require-node.sh
+
+# Stop commits that contain a real DEV_BYPASS_TOKEN value (#1393)
+node scripts/check-dev-bypass-token.mjs --staged
+# Stop exam and grading material from entering this public repository (#2758)
+node scripts/check-education-content.mjs --staged
+# Keep .claude/rules paths loading where they should and the always-loaded rules small
+node scripts/check-rule-paths.mjs

@@ -5,6 +5,10 @@ import React from 'react';
 import { IntlProvider } from 'react-intl';
 import DnclModeNotice from '../../../src/components/dncl-mode-notice/dncl-mode-notice.jsx';
 
+// The row of the blocks that cannot be written in Japanese is a connected container (Issue #2654):
+// its own test is dncl-code-tab-problem.test.jsx.
+jest.mock('../../../src/containers/dncl-code-tab-problem.jsx', () => () => null);
+
 const renderNotice = (props) =>
     render(
         <IntlProvider locale="en">

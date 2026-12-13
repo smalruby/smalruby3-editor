@@ -1,3 +1,9 @@
+---
+paths:
+  - ".upstream-merge-history.json"
+  - ".claude/skills/upstream-merge/**"
+---
+
 # Upstream Tracking — ベースラインとバージョン誤認の回避
 
 upstream (`scratchfoundation/scratch-editor`) との追従で **過去2回バージョンを誤認**した。
@@ -11,6 +17,11 @@ upstream (`scratchfoundation/scratch-editor`) との追従で **過去2回バー
 | scratch-blocks | **`v2.1.19`**（modern Blockly） | 上記 tag の package.json = smalruby の deps |
 
 差分比較・調査は **常に `.upstream-merge-history.json` の `lastMerge.upstreamCommit`（= リリースタグ）を基準**にする。
+
+## 意図した乖離は ADR で探す
+
+upstream の方針を変えたもの（フック・ビルド・依存の扱いなど）は、`docs/adr/` の `- Upstream:` の行の付いた ADR に
+理由と対象のファイルがある。差分を「取りこみ漏れ」と判断する前に読む（手順は `phase2-conflicts.md` の「意図した乖離（ADR）を先に読む」）。
 
 ## ⚠️ develop-trap（バージョン誤認の常習犯）
 

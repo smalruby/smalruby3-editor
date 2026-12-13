@@ -196,3 +196,66 @@ test('describeOrder: 同じ優先度で段が分かれたときだけ理由を�
     assert.equal(s.describeOrder(s.orderByPriority([{ issue: 1, phase: 'implement' }], {})), '');
     assert.equal(s.describeOrder([]), '');
 });
+
+// ---- 優先度を変えたあと、読み直さずに見た目を変える（#3025） ----
+const own = (p) => ({ priority: p, source: 'own', from: null });
+const boardItems = () => [
+    { issue: 10, kind: 'EPIC', priority: 'P2', effectivePriority: own('P2') },
+    { issue: 11, parent: { number: 10 }, priority: null, effectivePriority: { priority: 'P2', source: 'inherited', from: 10 } },
+    { issue: 12, parent: { number: 11 }, priority: null, effectivePriority: { priority: 'P2', source: 'inherited', from: 10 } },
+    { issue: 13, parent: { number: 10 }, priority: 'P3', effectivePriority: own('P3') },
+    { issue: 14, priority: null, effectivePriority: { priority: 'P2', source: 'inherited', from: 10 } },
+    { issue: 20, priority: null, effectivePriority: { priority: 'P2', source: 'default', from: null } },
+];
+
+test('withPriorityChange: 自分の値・継いでいる sub-issue の帯を変え、元の配列は変えない（#3025）', () => {
+    const items = boardItems();
+    const out = s.withPriorityChange(items, 10, 'P0');
+    const by = Object.fromEntries(out.map((x) => [x.issue, x]));
+    assert.deepEqual([by[10].priority, by[10].effectivePriority], ['P0', own('P0')]);
+    // 子・孫（自分の値が無い）は EPIC から継ぐ
+    assert.deepEqual(by[11].effectivePriority, { priority: 'P0', source: 'inherited', from: 10 });
+    assert.deepEqual(by[12].effectivePriority, { priority: 'P0', source: 'inherited', from: 10 });
+    // 自分の値がある子は変えない
+    assert.deepEqual(by[13].effectivePriority, own('P3'));
+    // 親がボードに無くても、継いだ元が同じなら変える
+    assert.deepEqual(by[14].effectivePriority, { priority: 'P0', source: 'inherited', from: 10 });
+    assert.deepEqual(by[20].effectivePriority, { priority: 'P2', source: 'default', from: null });
+    assert.equal(items[0].priority, 'P2');
+    assert.equal(items[1].effectivePriority.priority, 'P2');
+});
+
+test('withPriorityChange: 既定だった子は、親に値が付いたら継ぐ。不正な値・無い Issue はそのまま（#3025）', () => {
+    const items = [
+        { issue: 1, priority: null, effectivePriority: { priority: 'P2', source: 'default', from: null } },
+        { issue: 2, parent: { number: 1 }, priority: null, effectivePriority: { priority: 'P2', source: 'default', from: null } },
+    ];
+    const out = s.withPriorityChange(items, 1, 'p1');
+    assert.deepEqual(out[1].effectivePriority, { priority: 'P1', source: 'inherited', from: 1 });
+    assert.equal(out[0].priority, 'P1');
+    assert.deepEqual(s.withPriorityChange(items, 1, 'P9'), items);
+    assert.deepEqual(s.withPriorityChange(items, 99, 'P0'), items);
+});
+
+test('settlePriorityPending: ボードが追いつくまで見た目を保ち、追いついたら保留を外す（#3025）', () => {
+    const stale = boardItems();
+    const r1 = s.settlePriorityPending({ 10: 'P0' }, stale);
+    assert.deepEqual(r1.pending, { 10: 'P0' });
+    assert.equal(r1.items.find((x) => x.issue === 11).effectivePriority.priority, 'P0');
+    const fresh = s.withPriorityChange(stale, 10, 'P0');
+    const r2 = s.settlePriorityPending({ 10: 'P0' }, fresh);
+    assert.deepEqual(r2.pending, {});
+    assert.deepEqual(r2.items, fresh);
+    // ボードから消えた Issue の保留も外す
+    assert.deepEqual(s.settlePriorityPending({ 99: 'P1' }, stale).pending, {});
+});
+
+test('優先度の見た目の関数はモニターへ埋め込めるよう自己完結（#3025）', () => {
+    for (const fn of s.PRIORITY_CLIENT_FNS) {
+        // eslint-disable-next-line no-new-func
+        const f = new Function(s.PRIORITY_CLIENT_FNS.map(String).join('\n') + `\nreturn ${fn.name};`)();
+        assert.equal(typeof f, 'function');
+    }
+    const f = new Function(s.PRIORITY_CLIENT_FNS.map(String).join('\n') + '\nreturn settlePriorityPending;')();
+    assert.equal(f({ 10: 'P0' }, boardItems()).items[0].priority, 'P0');
+});

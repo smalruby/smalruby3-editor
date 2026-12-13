@@ -7,6 +7,7 @@ import { Provider } from 'react-redux';
 import { combineReducers, createStore } from 'redux';
 import ClassroomTeacherMenu from '../../../src/containers/classroom-teacher-menu.jsx';
 import classroomReducer, {
+    closeTeacherModal,
     openTeacherModal,
     setTeacherHasUnsavedWork,
     setTeacherLastSelection,
@@ -116,6 +117,29 @@ describe('ClassroomTeacherMenu container (#1199)', () => {
         const state = store.getState().scratchGui.classroom;
         expect(state.teacherModalVisible).toBe(true);
         expect(state.teacherNavTarget).toBe('class-list');
+    });
+
+    test('「クラス管理に戻る」shows the hidden screen as it was, only while hidden (#3220)', () => {
+        const store = renderMenu();
+        act(() => {
+            store.dispatch(setTeacherLoggedIn(true));
+        });
+        // Not opened yet: nothing to go back to.
+        fireEvent.click(screen.getByTestId('classroom-teacher-menu-button'));
+        expect(screen.queryByTestId('classroom-teacher-menu-resume')).not.toBeInTheDocument();
+
+        act(() => {
+            store.dispatch(openTeacherModal());
+            store.dispatch(closeTeacherModal());
+        });
+        fireEvent.click(screen.getByTestId('classroom-teacher-menu-button'));
+        const resume = screen.getByTestId('classroom-teacher-menu-resume');
+        expect(resume).toHaveTextContent('Back to class management');
+        fireEvent.click(resume);
+        const state = store.getState().scratchGui.classroom;
+        expect(state.teacherModalVisible).toBe(true);
+        // No jump: the hidden screen is shown as it was.
+        expect(state.teacherNavTarget).toBeNull();
     });
 
     test('logout clears the login and closes the teacher modal', async () => {

@@ -17,12 +17,16 @@ const isWarp = (customBlock) => {
  * @returns {RubyGenerator} same as param.
  */
 export default function (Generator) {
-    // Helper function to convert argument names to snake_case lowercase
+    // Helper function to convert argument names to snake_case lowercase. A name that starts with
+    // `_` and a capital letter keeps its case: it is how the Japanese mode writes a parameter in
+    // capitals (`関数 goukei(Data):` is `def goukei(_Data)`, ja-notation), and it comes back (issue #2663).
     const toSnakeCaseLowercase = function (name) {
+        // Replace any sequence of characters that are neither letters, digits nor underscores
+        // with underscore. Letters include non-ASCII ones such as Japanese (issue #2611).
+        const escaped = name.replace(/[^\p{L}\p{N}_]+/gu, '_');
+        if (/^_[A-Z]/.test(escaped)) return escaped;
         return (
-            name
-                // Replace any sequence of non-alphanumeric characters except underscores with underscore
-                .replace(/[^a-zA-Z0-9_]+/g, '_')
+            escaped
                 // Convert camelCase to snake_case: insert underscore before uppercase letters
                 .replace(/([a-z])([A-Z])/g, '$1_$2')
                 // Convert to lowercase

@@ -7,8 +7,10 @@
  * 開く（全件一覧ページ）」を選べる（件数に関係なく一覧へ行ける・レビュー指摘）。
  */
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { defineMessages, useIntl, FormattedMessage } from 'react-intl';
+import useDismissMenu from '../classroom-modal/use-dismiss-menu.js';
+import useEscapeLayer from '../classroom-modal/use-escape-layer.js';
 import styles from './classroom-teacher-modal.css';
 
 const PANEL_PREVIEW_COUNT = 5;
@@ -90,25 +92,25 @@ const PanelMenu = ({ unreadCount, onMarkAllRead, onShowAll }) => {
     const intl = useIntl();
     const [open, setOpen] = useState(false);
     const ref = useRef(null);
+    const buttonRef = useRef(null);
 
-    useEffect(() => {
-        if (!open) return () => {};
-        const onDown = (e) => {
-            if (ref.current && !ref.current.contains(e.target)) setOpen(false);
-        };
-        document.addEventListener('mousedown', onDown);
-        return () => document.removeEventListener('mousedown', onDown);
-    }, [open]);
+    // 外側クリックで閉じる。Esc でも閉じ、フォーカスを ⋮ へ戻す（#3484・use-dismiss-menu.js）。
+    useDismissMenu(open, setOpen, ref);
 
     const toggle = useCallback(() => setOpen((o) => !o), []);
+    // 項目のボタンは一覧と一緒に消えるので、フォーカスを ⋮ へ移す（BoardMenu と同じ。#3018）。
+    const close = useCallback(() => {
+        setOpen(false);
+        if (buttonRef.current) buttonRef.current.focus();
+    }, []);
     const handleMark = useCallback(() => {
-        setOpen(false);
+        close();
         onMarkAllRead();
-    }, [onMarkAllRead]);
+    }, [close, onMarkAllRead]);
     const handleOpen = useCallback(() => {
-        setOpen(false);
+        close();
         onShowAll();
-    }, [onShowAll]);
+    }, [close, onShowAll]);
 
     return (
         <div className={styles.notificationsMenu} ref={ref}>
@@ -118,6 +120,7 @@ const PanelMenu = ({ unreadCount, onMarkAllRead, onShowAll }) => {
                 aria-label={intl.formatMessage(messages.menuLabel)}
                 className={styles.notificationsMenuButton}
                 data-testid="classroom-notifications-menu-button"
+                ref={buttonRef}
                 type="button"
                 onClick={toggle}
             >
@@ -175,6 +178,9 @@ const TeacherNotifications = ({
 }) => {
     const intl = useIntl();
     const preview = notifications.slice(0, PANEL_PREVIEW_COUNT);
+    // Esc はパネルを閉じ、フォーカスをベルへ戻す（#3484）。⋮ のメニューが開いていれば、先にそちらを閉じる。
+    const bellRef = useRef(null);
+    useEscapeLayer(isOpen, onToggle, { opener: bellRef });
 
     return (
         <React.Fragment>
@@ -182,6 +188,7 @@ const TeacherNotifications = ({
                 aria-label={intl.formatMessage(messages.buttonLabel)}
                 className={styles.titleBarNotifications}
                 data-testid="classroom-notifications-button"
+                ref={bellRef}
                 type="button"
                 onClick={onToggle}
             >

@@ -45,6 +45,15 @@ export default function (Generator) {
             // `say((@a.index("x")))` (issue #1660).
             const innerId = block.inputs && block.inputs.NUM1 && block.inputs.NUM1.block;
             const inner = innerId && Generator.getBlock(innerId);
+            // "Item # of" alone is written `(@a.index(x) || -1) + 1`, so take Ruby's `index` call
+            // itself here; `@ruby:array:index:or` is `@a.index(x) || -1` (issue #2125).
+            if (inner && inner.opcode === 'data_itemnumoflist' && !Generator.getRubyMarkerText(inner)) {
+                const code = Generator.listIndexCode(inner);
+                if (Generator.hasRubyMarker(block, '@ruby:array:index:or')) {
+                    return [`${code} || -1`, Generator.ORDER_LOGICAL_OR];
+                }
+                return [code, Generator.ORDER_FUNCTION_CALL];
+            }
             const tuple = inner ? Generator.blockToCode(inner) : '';
             if (Array.isArray(tuple) && tuple[0]) {
                 return tuple;
@@ -112,6 +121,28 @@ export default function (Generator) {
             /^\d+$/.test(String(toNum))
         ) {
             return [`rand(${Number(toNum) + 1})`, Generator.ORDER_FUNCTION_CALL];
+        }
+        if (Generator.hasRubyMarker(block, '@ruby:rand:n') && String(fromNum) === '0') {
+            // "pick random (0) to ((n) - (1))" made from `rand(n)` with a value (issue #2049).
+            const toId = block.inputs && block.inputs.TO && block.inputs.TO.block;
+            const to = toId && Generator.getBlock(toId);
+            if (
+                to &&
+                to.opcode === 'operator_subtract' &&
+                !Generator.getRubyMarkerText(to) &&
+                String(Generator.valueToCode(to, 'NUM2', Generator.ORDER_NONE)) === '1'
+            ) {
+                const n = Generator.valueToCode(to, 'NUM1', Generator.ORDER_NONE);
+                if (n) return [`rand(${n})`, Generator.ORDER_FUNCTION_CALL];
+            }
+        }
+        // "pick random (0) to (1.0)" made from `rand` (issue #2049).
+        if (
+            Generator.hasRubyMarker(block, '@ruby:rand:float') &&
+            String(fromNum) === '0' &&
+            String(toNum) === '1.0'
+        ) {
+            return ['rand', Generator.ORDER_FUNCTION_CALL];
         }
         return [`rand(${fromNum}..${toNum})`, Generator.ORDER_FUNCTION_CALL];
     };

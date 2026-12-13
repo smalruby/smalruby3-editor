@@ -5,10 +5,13 @@
  * variable instead (issue #1694). The Japanese mode cannot tell it from a
  * variable, so Ruby → DNCL stops on it with the unsupported command error.
  * Ruby's local variables (assigned, block and method parameters) and the
- * names the Japanese mode has (`answer`, `rand`, ...) are not taken.
+ * names the Japanese mode has (`rand`, ...) are not taken.
  */
 import { UNSUPPORTED_COMMAND_ERROR_ID } from '../../../../src/lib/dncl/dncl-validator';
 import { rubyToDncl } from '../../../../src/lib/dncl/ruby-to-dncl';
+import { loadPrism } from '../../../../src/lib/prism-parser';
+
+beforeAll(() => loadPrism());
 
 const lines = (...ls) => ls.join('\n');
 
@@ -23,30 +26,32 @@ describe('Ruby → DNCL: a method without parentheses in an expression (issue #1
     });
 
     test('a method in an argument', () => {
-        expect(rubyErrors('puts(costume_number)')).toEqual([{ line: 1, column: 6, name: 'costume_number' }]);
+        expect(rubyErrors('console.puts(costume_number)')).toEqual([{ line: 1, column: 14, name: 'costume_number' }]);
     });
 
     test('a method in a condition and with a method of its value', () => {
-        expect(rubyErrors(lines('if direction > 90', '  puts(y_position.to_s)', 'end'))).toEqual([
+        expect(rubyErrors(lines('if direction > 90', '  console.puts(y_position.to_s)', 'end'))).toEqual([
             { line: 1, column: 4, name: 'direction' },
-            { line: 2, column: 8, name: 'y_position' },
+            { line: 2, column: 16, name: 'y_position' },
         ]);
     });
 
     test('a method in the bound or the step of a counting loop', () => {
         // The `while` and the increment are written in the header made from `@i = 1`.
         expect(
-            rubyErrors(lines('@i = 1', 'while @i <= x_position', '  puts(@i)', '  @i += costume_number', 'end')),
+            rubyErrors(
+                lines('@i = 1', 'while @i <= x_position', '  console.puts(@i)', '  @i += costume_number', 'end'),
+            ),
         ).toEqual([
             { line: 2, column: 13, name: 'x_position' },
             { line: 4, column: 9, name: 'costume_number' },
         ]);
     });
 
-    test('the error message points to the Ruby mode', () => {
+    test('the error message points to the Ruby tab', () => {
         const [err] = rubyToDncl('@a = x_position').errors;
         expect(err.message).toContain('x_position');
-        expect(err.message).toContain('Ruby モード');
+        expect(err.message).toContain('ルビータブ');
     });
 
     test('a name alone on a line is told once', () => {
@@ -54,7 +59,7 @@ describe('Ruby → DNCL: a method without parentheses in an expression (issue #1
     });
 
     test('a name in a string or a comment is not taken', () => {
-        expect(rubyErrors(lines('puts("x_position")', '@a = 1 # x_position'))).toEqual([]);
+        expect(rubyErrors(lines('console.puts("x_position")', '@a = 1 # x_position'))).toEqual([]);
     });
 });
 
@@ -64,7 +69,7 @@ describe('Ruby → DNCL: names that stay as they are (issue #1694)', () => {
     });
 
     test('Ruby local variables assigned together', () => {
-        expect(rubyErrors(lines('a, b = 1, 2', 'puts(a + b)'))).toEqual([]);
+        expect(rubyErrors(lines('a, b = 1, 2', 'console.puts(a + b)'))).toEqual([]);
     });
 
     test('a method parameter', () => {
@@ -72,23 +77,22 @@ describe('Ruby → DNCL: names that stay as they are (issue #1694)', () => {
     });
 
     test('a block parameter', () => {
-        const errors = rubyErrors(lines('(1..3).step(1) do |i|', '  puts(i)', 'end'));
+        const errors = rubyErrors(lines('(1..3).step(1) do |i|', '  console.puts(i)', 'end'));
         expect(errors).toEqual([]);
     });
 
     test('a defined function called without parentheses', () => {
-        expect(rubyErrors(lines('def greet', '  puts("hi")', 'end', '@a = greet'))).toEqual([]);
+        expect(rubyErrors(lines('def greet', '  console.puts("hi")', 'end', '@a = greet'))).toEqual([]);
     });
 
-    test('answer, rand and the built-in functions', () => {
+    test('console.gets, rand and the built-in functions', () => {
         expect(
             rubyErrors(
                 lines(
-                    'ask("")',
-                    '@a = answer',
+                    '@a = console.gets',
                     '@b = rand(1..6)',
                     '@c = @a.to_i + @b.length',
-                    'puts(true && !false)',
+                    'console.puts(true && !false)',
                 ),
             ),
         ).toEqual([]);

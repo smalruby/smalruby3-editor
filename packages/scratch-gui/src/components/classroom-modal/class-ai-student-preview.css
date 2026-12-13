@@ -1,4 +1,5 @@
 /* Preview of the students' screen in the class AI settings (issue #1290). */
+@import '../../css/smalruby-tokens.css';
 
 .preview {
     flex: 0 0 15rem;
@@ -90,16 +91,23 @@
     color: #855cd6;
 }
 
+/* The face as students see it (#2518): 「AI」 in the dark purple inside the rainbow ring of the
+   AI buttons. Still here: the ring does not go round in this small picture. */
 .face {
     display: flex;
     align-items: center;
     justify-content: center;
     width: 1.3rem;
     height: 1.3rem;
-    border: 2px solid #855cd6;
-    border-radius: 50%;
-    background: white;
+    border: $size-ai-border solid transparent;
+    border-radius: $radius-round;
+    background:
+        linear-gradient($color-surface, $color-surface) padding-box,
+        conic-gradient($color-ai-1, $color-ai-2, $color-ai-3, $color-ai-4, $color-ai-5, $color-ai-6, $color-ai-1)
+            border-box;
+    color: $color-ai-text;
     font-size: 0.55rem;
+    font-weight: $font-weight-bold;
 }
 
 .editor {

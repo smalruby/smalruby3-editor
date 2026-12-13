@@ -38,6 +38,9 @@ describe('StuduinoHexStack', () => {
           MAX_IR_NODES: '10000',
           MAX_IR_DEPTH: '100',
           MAX_IR_VARIABLES: '64',
+          MAX_IR_FUNCTIONS: '32',
+          MAX_IR_ARGUMENTS: '8',
+          MAX_IR_CALL_DEPTH: '8',
           CORS_ALLOWED_ORIGINS: Match.stringLikeRegexp('https://smalruby\\.app.*https://preview\\.smalruby\\.app'),
         }),
       },
@@ -64,6 +67,19 @@ describe('StuduinoHexStack', () => {
       DomainName: 'api.smalruby.app',
       ApiMappingKey: 'studuino',
     });
+  });
+
+  test('ドメインの土台は API_BASE_DOMAIN で決める（古い ROUTE53_PARENT_ZONE_NAME は読まない・#2882）', () => {
+    process.env.API_BASE_DOMAIN = 'api.example.com';
+    process.env.ROUTE53_PARENT_ZONE_NAME = 'other.example.com';
+    try {
+      synth('stg').hasResourceProperties('AWS::ApiGatewayV2::ApiMapping', {
+        DomainName: 'stg.api.example.com',
+      });
+    } finally {
+      delete process.env.API_BASE_DOMAIN;
+      delete process.env.ROUTE53_PARENT_ZONE_NAME;
+    }
   });
 
   test('STUDUINO_API_CUSTOM_DOMAIN=false ならつながない', () => {

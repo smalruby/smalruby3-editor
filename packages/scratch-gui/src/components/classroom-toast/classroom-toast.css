@@ -1,0 +1,94 @@
+@import '../../css/smalruby-tokens.css';
+
+/* The bottom-left place of the class management toasts (#3011). The toasts line up
+   upward from the bottom, so two never overlap. Clicks pass through the empty part. */
+.region {
+    position: fixed;
+    bottom: $space-toast-edge;
+    left: $space-toast-edge;
+    z-index: $z-index-toast;
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: $space-small;
+    max-width: calc(100vw - 2rem);
+    pointer-events: none;
+}
+
+.region > * {
+    pointer-events: auto;
+}
+
+/* The result of an operation: the success colours of the design system (alerts.md). */
+.toast {
+    display: flex;
+    align-items: center;
+    gap: $space-small;
+    box-sizing: border-box;
+    width: min($size-toast-width, calc(100vw - 2rem));
+    padding: 0.5rem 0.5rem 0.5rem 0.875rem;
+    border: 1px solid $color-success;
+    border-radius: $radius-medium;
+    background-color: $color-success-background;
+    box-shadow: 0 0.25rem 1rem rgba(0, 0, 0, 0.3);
+    color: $color-text;
+    font-size: $font-size-medium;
+    font-weight: $font-weight-bold;
+    animation: toast-enter $duration-toast-enter ease-out;
+}
+
+@keyframes toast-enter {
+    from {
+        opacity: 0;
+        transform: translateY(0.5rem);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .toast {
+        animation: none;
+    }
+}
+
+.message {
+    flex: 1;
+    min-width: 0;
+    word-break: break-word;
+}
+
+.action,
+.close {
+    flex-shrink: 0;
+    min-height: $size-button-height-small;
+    border: none;
+    border-radius: $radius-small;
+    background: none;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+/* 文字のボタン（クラス管理の variant="text" と同じ操作の青） */
+.action {
+    padding: 0 0.5rem;
+    color: $color-action;
+    font-size: $font-size-medium;
+    font-weight: $font-weight-bold;
+}
+
+.close {
+    width: $size-button-height-small;
+    padding: 0;
+    color: $color-text-muted;
+    font-size: $font-size-medium;
+}
+
+.action:hover,
+.close:hover {
+    background-color: rgba(0, 0, 0, 0.06);
+}
+
+.action:focus-visible,
+.close:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 2px;
+}

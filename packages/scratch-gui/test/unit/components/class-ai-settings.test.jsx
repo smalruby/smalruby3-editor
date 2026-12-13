@@ -91,6 +91,11 @@ describe('ClassAiSettings', () => {
         expect(confirmRow).toContainElement(byTestId('classroom-class-ai-try'));
         expect(byTestId('classroom-class-ai-try')).toHaveAttribute('href', GENAI_DEFAULT_URLS.gemini);
         expect(byTestId('classroom-class-ai-try')).toHaveAttribute('target', '_blank');
+        // New-tab links carry the external link icon and say so to screen readers (#3000).
+        expect(
+            byTestId('classroom-class-ai-try').querySelector('[data-testid="external-link-icon"]'),
+        ).toBeInTheDocument();
+        expect(byTestId('classroom-class-ai-try')).toHaveTextContent('(opens in a new tab)');
 
         fireEvent.click(byTestId('classroom-class-ai-confirm'));
         expect(lastDraft()).toMatchObject({ confirmed: true, rubytee: false });
@@ -125,6 +130,9 @@ describe('ClassAiSettings', () => {
         expect(byTestId('classroom-class-ai-rubytee-conditions')).toBeNull();
         expect(byTestId('classroom-class-ai-rubytee-terms')).toHaveAttribute('href', '/terms-of-service.html');
         expect(byTestId('classroom-class-ai-rubytee-privacy')).toHaveAttribute('href', '/privacy-policy.html');
+        for (const id of ['classroom-class-ai-rubytee-terms', 'classroom-class-ai-rubytee-privacy']) {
+            expect(byTestId(id).querySelector('[data-testid="external-link-icon"]')).toBeInTheDocument();
+        }
         expect(byTestId('classroom-class-ai-rubytee-confirm')).not.toBeChecked();
         expect(lastDraft()).toMatchObject({ rubytee: true, rubyteeConfirmed: false });
 
@@ -173,10 +181,18 @@ describe('ClassAiSettings', () => {
 
         fireEvent.change(byTestId('classroom-class-ai-url'), { target: { value: 'http://ai.example.ed.jp/' } });
         expect(byTestId('classroom-class-ai-url-error')).toBeInTheDocument();
+        // 読み上げ向けに、誤りのある欄はエラーの文を指す（#3015）。
+        const urlInput = byTestId('classroom-class-ai-url');
+        expect(urlInput).toHaveAttribute('aria-invalid', 'true');
+        expect(document.getElementById(urlInput.getAttribute('aria-describedby'))).toBe(
+            byTestId('classroom-class-ai-url-error'),
+        );
         fireEvent.change(byTestId('classroom-class-ai-url'), { target: { value: 'https://claude.ai/' } });
         expect(byTestId('classroom-class-ai-url-error')).toHaveTextContent('18 and up');
         fireEvent.change(byTestId('classroom-class-ai-url'), { target: { value: 'https://ai.example.ed.jp/' } });
         expect(byTestId('classroom-class-ai-url-error')).toBeNull();
+        expect(byTestId('classroom-class-ai-url')).not.toHaveAttribute('aria-invalid');
+        expect(byTestId('classroom-class-ai-url')).not.toHaveAttribute('aria-describedby');
         expect(byTestId('classroom-class-ai-try')).toBeInTheDocument();
     });
 

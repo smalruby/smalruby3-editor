@@ -2,6 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+**人間への文章（途中経過・報告・質問・ツールの説明）は、会話の要約から再開したあとも、いつも漢字かな交じりの日本語で書く。** 行為者は「AI」と「人間」で書く。詳しくは `.claude/rules/communication.md`。
+
 ## Project Overview
 
 This is the **Smalruby 3 Editor** monorepo - a Ruby-based visual programming environment forked from MIT's Scratch 3.0. The monorepo contains all packages needed to build and run the Smalruby editor.
@@ -15,6 +17,7 @@ This project uses npm workspaces with the following packages:
 - **`packages/scratch-render`**: WebGL-based rendering engine for sprites and backdrops
 - **`packages/scratch-svg-renderer`**: SVG processing for vector images
 - **`packages/task-herder`**: Asynchronous task queue with throttling and concurrency control
+- **`packages/ja-notation`**: Japanese program notation (日本語モード) ⇔ Ruby through syntax trees (MIT, no dependency, ESM source; tests are `node --test` on JSON data)
 
 The `infra/` directory contains AWS CDK infrastructure projects (independent from npm workspaces):
 
@@ -58,7 +61,7 @@ cd packages/scratch-gui && npm exec jest test/unit/specific-file.test.js
 実行方法を選ぶ前に、**まず今いる場所を判定する**。次のワンライナーで分岐できる:
 
 ```bash
-if [ -f /.dockerenv ] || [ -n "$DEVPOD" ]; then
+if [ -f /.dockerenv ] || [ -n "$DEVPOD_COMPOSE_PROJECT_NAME" ]; then
   echo "INSIDE container → npm コマンドは直接実行（docker compose / bin/dx を付けない）"
   # 例: npm run lint
   #     cd packages/scratch-vm && npm exec tap -- test/unit/specific-file.js --disable-coverage
@@ -74,13 +77,13 @@ fi
 | シグナル | コンテナ内 | ホスト | 備考 |
 |---|---|---|---|
 | `[ -f /.dockerenv ]` | 存在する | 無い | 最も確実な普遍マーカー |
-| `$DEVPOD` | `true` | 未設定 | devpod が注入。最も明確 |
-| `$REMOTE_CONTAINERS` | `true` | 未設定 | devcontainer が設定 |
+| `$DEVPOD_COMPOSE_PROJECT_NAME` | compose のプロジェクトの名前（例: `default-sm-xxxxx`） | 未設定 | devpod が compose の形で入れる。`$DEVPOD` は入らない（空）ので見分けに使わない |
+| `$REMOTE_CONTAINERS` | `true` | 未設定 | VS Code の Dev Containers で開いたときだけ入る。devpod では空 |
 | `pwd` | `/app` 配下 | `/Users/.../smalruby3-editor` | cd で変わるので補助のみ |
 | `command -v docker` | **無い** | あり | ⚠️ **「docker が無い＝テスト不可」ではない**。docker が無いのは「コンテナ内にいる」証拠であり、npm を直接実行すればよい |
 
 > ⚠️ **よくある誤認（再発防止）**: コンテナ内では `docker` コマンドが無い。これを見て
-> 「環境が壊れている / テストを実行できない」と早合点しないこと。`/.dockerenv` か `$DEVPOD`
+> 「環境が壊れている / テストを実行できない」と早合点しないこと。`/.dockerenv` か `$DEVPOD_COMPOSE_PROJECT_NAME`
 > があれば**コンテナ内**であり、`npm run lint` 等を**ラッパー無しで直接実行できる**。
 
 > **読み替え規約**: 本ドキュメント（および `.claude/rules/`）の例で `docker compose run --rm app <CMD>`
@@ -282,6 +285,14 @@ Each package has its own development workflow. See package-specific rules in `.c
 - `.claude/rules/scratch-svg-renderer/` - SVG processing
 - `.claude/rules/task-herder/` - Task queue utility
 
+`paths:` の付いたルールは、合うファイルを Read / Edit / Write したときだけ読み込まれる（glob は repo の root から。`dir/*` はサブフォルダに届かない）。
+ファイルを触る前に要るルールは自分で Read する: Playwright / Selenium での画面の確認は `.claude/rules/scratch-gui/e2e-test.md`、
+メッシュは `.claude/rules/scratch-gui/mesh.md`、日本語モードは `.claude/rules/scratch-gui/japanese-mode.md`、
+autopilot は `.claude/rules/autopilot/`。`/app` で起動したセッションから `.autopilot-worktrees/<n>/` の中のファイルを触っても paths は合わない
+（autopilot の worker は worktree の中で起動するので合う。差分だけを読むレビューは `scopedRuleFilesFor` で読む）。
+paths を足す・変えるときは `scripts/check-rule-paths.mjs` の `MUST_LOAD` に「必ず読み込むべきファイル」を足し、`npm run lint:rules` を通す
+（コミット前の検査と `bin/lint-changed` でも走る）。
+
 ## Environment Variables
 
 Set environment variables in `.env` file at project root:
@@ -332,7 +343,7 @@ http://localhost:8601?no_beforeunload=1&tab=ruby&ruby_version=2
 | Parameter | Values | Description |
 |-----------|--------|-------------|
 | `no_beforeunload` | `1`, `true` | **Always use this.** Disables beforeunload dialog that blocks navigation. |
-| `tab` | `code`, `costumes`, `sounds`, `ruby` | Activate a specific tab on startup. |
+| `tab` | `code`, `costumes`, `sounds`, `ruby`, `japanese` (`ja`, `dncl`) | Activate a specific tab on startup. `japanese` opens the Japanese tab (日本語モード), which is a separate tab from the Ruby tab (`gui-tab-japanese`). The Ruby tab always opens in Ruby. |
 | `ruby_version` | `1`, `2` | Set Ruby version, overriding localStorage. |
 
 ### Debug Globals

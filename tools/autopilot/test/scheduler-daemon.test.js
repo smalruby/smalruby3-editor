@@ -81,6 +81,23 @@ test('setItemPriority: 継いだ値から 1 段上げ、キャッシュにも反
     await assert.rejects(setItemPriority({}, state, () => {}, { issue: 9, direction: 'up' }, { setPriority: async () => {} }));
 });
 
+test('setItemPriority: ボードのキャッシュの実際に効く優先度も直し、継いでいる sub-issue の帯も変える（#3025）', async () => {
+    const state = {
+        itemsCache: { items: [{ issue: 1, itemId: 'I1', priority: 'P2' }, { issue: 2, itemId: 'I2' }, { issue: 3, itemId: 'I3', priority: 'P3' }] },
+        board: { items: [
+            { issue: 1, itemId: 'I1', priority: 'P2', effectivePriority: { priority: 'P2', source: 'own', from: null } },
+            { issue: 2, itemId: 'I2', priority: null, effectivePriority: { priority: 'P2', source: 'inherited', from: 1 } },
+            { issue: 3, itemId: 'I3', priority: 'P3', effectivePriority: { priority: 'P3', source: 'own', from: null } },
+        ] },
+        parents: new Map([[2, 1], [3, 1]]),
+    };
+    await setItemPriority({ projectId: 'P', fields: {} }, state, () => {}, { issue: 1, priority: 'P0' }, { setPriority: async () => {} });
+    const by = Object.fromEntries(state.board.items.map((x) => [x.issue, x.effectivePriority]));
+    assert.deepEqual(by[1], { priority: 'P0', source: 'own', from: null });
+    assert.deepEqual(by[2], { priority: 'P0', source: 'inherited', from: 1 });
+    assert.deepEqual(by[3], { priority: 'P3', source: 'own', from: null });
+});
+
 test('setSchedulerOverrides: 数だけ受け付け・null で外す', () => {
     const state = {};
     assert.deepEqual(setSchedulerOverrides(state, { maxTotal: 4, maxHeavy: 'x', foo: 1 }), { maxTotal: 4 });

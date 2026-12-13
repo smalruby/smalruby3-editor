@@ -171,6 +171,8 @@ class MockGame {
             goalBonus: false,
             gotWalkBonus: false,
             gains: [0, 0, 0, 0, 0], // beneficial items acquired (a..e)
+            taken: {}, // every item mark picked up (a..e and A..D) -> count
+            goalTurn: null, // the turn the pawn reached the goal
             msg: '',
             fog: Array(this._floor.length).fill(-1), // what this pawn has seen
             sight: Array(this._floor.length).fill(-1), // freshness of each cell
@@ -486,6 +488,7 @@ class MockGame {
         }
         if (pawn.x === this._goal[0] && pawn.y === this._goal[1]) {
             pawn.state = 'completed';
+            pawn.goalTurn = this._turn;
         } else if (this._turn >= MAX_TURN) {
             pawn.state = 'timeup';
             pawn.goalBonus = true; // no goal (or fiend) bonus events after time up
@@ -542,6 +545,10 @@ class MockGame {
                 if (GOOD_MARKS.includes(mark)) {
                     pawn.gains[GOOD_MARKS.indexOf(mark)] += 1;
                 }
+            }
+            pawn.taken[mark] = (pawn.taken[mark] || 0) + 1;
+            if (together) {
+                rival.taken[mark] = (rival.taken[mark] || 0) + 1;
             }
             this._events.push(['got_item', mark, pawn.x, pawn.y]);
             this._loot.delete(idx);
@@ -859,6 +866,8 @@ class MockGame {
                 walkCount: pawn.stride,
                 message: pawn.msg,
                 level: this.stateOf(pawn.side).character_level,
+                items: Object.assign({}, pawn.taken),
+                goalTurn: pawn.goalTurn,
             })),
             fiend: this.fiendInfo(),
         };

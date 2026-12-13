@@ -20,6 +20,10 @@
  *
  * The way to start is decided as one main button (#1793, decideStartMethod):
  * this assignment's submission → last time's → the starter → as it is.
+ *
+ * During the control course (normal mode only), a Studuino mode project asks
+ * to end the lesson before it is loaded, like loading from a file (#3123,
+ * lib/studuino-load-guard.js). Cancelling leaves the project and the lesson.
  */
 import { useCallback, useRef, useState } from 'react';
 import { defineMessages } from 'react-intl';
@@ -30,6 +34,8 @@ import { readMeshState, shouldPromptMeshConnect } from '../lib/classroom-mesh-co
 import { submissionKey } from '../lib/classroom-welcome-back.js';
 import { normalizeAssignmentLesson } from '../lib/lessons/assignment-progress.js';
 import { loadProjectWithChecks } from '../lib/project-loader-utils.js';
+import { enterStuduinoGuard } from '../lib/studuino-lesson-guard';
+import { askStuduinoLoad, confirmStuduinoProjectLoad } from '../lib/studuino-load-guard';
 import {
     clearMeshConnectRequest,
     markStudentProjectLoaded,
@@ -99,6 +105,10 @@ const useStudentAssignment = ({
     onStarted,
 }) => {
     const projectChanged = useSelector((state) => state.scratchGui.projectChanged);
+    // The course that must not overlap the Studuino mode (#3123). A string, so lesson changes do not re-render
+    const studuinoLessonCourseId = useSelector(
+        (state) => (enterStuduinoGuard(state.scratchGui.lessonMode) || {}).courseId || null,
+    );
     const dispatch = useDispatch();
     // The assignment response carries the peer view setting (#1210); keep it
     // so the status view can hide / lock "みんなの作品を見る" without a request.
@@ -147,7 +157,7 @@ const useStudentAssignment = ({
      * @param {string} source - which choice is loaded ('starter' | 'previous' | 'current')
      * @param {?object} [submission] - the submission loaded (this assignment's is remembered
      *   in this tab so the welcome back screen does not offer it again, #1825)
-     * @returns {Promise<boolean>} true when the project was loaded
+     * @returns {Promise<boolean>} true when the project was loaded (false when the student cancelled)
      */
     const loadProjectFromUrl = useCallback(
         async (url, confirmMessage, source, submission = null) => {
@@ -162,13 +172,19 @@ const useStudentAssignment = ({
                 throw new Error(`Project download failed: ${response.status}`);
             }
             const projectData = await response.arrayBuffer();
+            const load = await confirmStuduinoProjectLoad({
+                courseId: studuinoLessonCourseId,
+                readProjectData: () => projectData,
+                ask: (guard) => askStuduinoLoad(dispatch, guard),
+            });
+            if (!load) return false;
             await loadProjectWithChecks(vm, intl, projectData);
             dispatch(markStudentProjectLoaded(source === 'current' ? submissionKey(submission) : null));
             const prompt = shouldPromptMeshConnect({ source, ...readMeshState(vm) });
             dispatch(prompt ? requestMeshConnect() : clearMeshConnectRequest());
             return true;
         },
-        [projectChanged, vm, intl, dispatch],
+        [projectChanged, studuinoLessonCourseId, vm, intl, dispatch],
     );
 
     /**

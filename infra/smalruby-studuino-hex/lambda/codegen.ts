@@ -9,6 +9,7 @@ import {
   DC_MOTOR_CALIBRATION_ORDER,
   SERVO_CALIBRATION_ORDER,
   type Expr,
+  type FunctionDef,
   type PartKind,
   type PortName,
   type Program,
@@ -133,6 +134,18 @@ const varName = (id: string): string => {
   return `sr_${id}`;
 };
 
+const fnName = (id: string): string => {
+  // 検査済み（f0〜f9999）
+  if (!/^f\d{1,4}$/.test(id)) throw new Error(`invalid function id: ${id}`);
+  return `sr_${id}`;
+};
+
+const argName = (id: string): string => {
+  // 検査済み（a0〜a9999）
+  if (!/^a\d{1,4}$/.test(id)) throw new Error(`invalid argument id: ${id}`);
+  return `sr_${id}`;
+};
+
 const port = (p: PortName): string => {
   const c = PORT_CONSTANT[p];
   if (!c) throw new Error(`unknown port: ${p}`);
@@ -148,6 +161,7 @@ export const emitExpr = (e: Expr): string => {
   if ('num' in e) return cppNumber(e.num);
   if ('bool' in e) return e.bool ? 'true' : 'false';
   if ('var' in e) return varName(e.var);
+  if ('arg' in e) return argName(e.arg);
   switch (e.op) {
     case '+':
     case '-':
@@ -288,9 +302,40 @@ const emitStmt = (em: Emitter, s: Stmt, indent: string): void => {
     case 'buzzer_off':
       out(`board.BuzzerControl(${port(s.port)}, OFF, 0);`);
       return;
+    case 'call':
+      out(`${fnName(s.fn)}(${s.args.map(emitExpr).join(', ')});`);
+      return;
     default:
       throw new Error(`unknown statement op: ${(s as { op: string }).op}`);
   }
+};
+
+/**
+ * ブロック定義の頭（`static void sr_f0(double sr_a0, bool sr_a1)`）。
+ * @param f - 定義
+ * @returns 関数の頭（`;` や `{` は付けない）
+ */
+const functionHead = (f: FunctionDef): string => {
+  const params = f.params.map(p => `${p.type === 'bool' ? 'bool' : 'double'} ${argName(p.id)}`).join(', ');
+  return `static void ${fnName(f.id)}(${params})`;
+};
+
+/**
+ * ブロック定義を書き出す。どの定義からもどの定義も呼べるよう、先にすべて宣言してから定義する。
+ * @param em - 状態（ループの変数の番号は main と共有する）
+ * @param functions - 定義
+ * @returns 宣言と定義の行（定義が無ければ空）
+ */
+const emitFunctions = (em: Emitter, functions: FunctionDef[]): string[] => {
+  if (functions.length === 0) return [];
+  const lines = [...functions.map(f => `${functionHead(f)};`), ''];
+  for (const f of functions) {
+    em.lines = [];
+    emitBlock(em, f.body, '  ');
+    lines.push(`${functionHead(f)} {`, ...em.lines, '}', '');
+  }
+  em.lines = [];
+  return lines;
 };
 
 /**
@@ -328,6 +373,7 @@ const emitSetup = (program: Program): string[] => {
 /**
  * 構文木から Arduino のスケッチ（.ino）を作る。
  *
+ * ブロック定義は `sr_main()` の前に、宣言してから定義する。
  * `setup()` でポートと補正値を設定し、「旗が押されたとき」の下（main）を 1 回だけ実行する。
  * `loop()` は空（main が終われば、Scratch のスクリプトが終わったのと同じく止まる）。
  * @param program - validateIr を通った構文木
@@ -335,6 +381,7 @@ const emitSetup = (program: Program): string[] => {
  */
 export const generateSketch = (program: Program): string => {
   const em: Emitter = { lines: [], loops: 0 };
+  const functions = emitFunctions(em, program.functions);
   emitBlock(em, program.main, '  ');
   const vars = program.variables.map(v => `double ${varName(v.id)} = ${cppNumber(v.init)};`);
   return [
@@ -346,6 +393,7 @@ export const generateSketch = (program: Program): string => {
     HELPERS,
     '',
     ...(vars.length > 0 ? [...vars, ''] : []),
+    ...functions,
     'static void sr_main() {',
     ...em.lines,
     '}',

@@ -54,7 +54,8 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
 const DATA = /*__CURRENT_STATUS_DATA__*/null;
 const STAGE_CHIP = { design: '', implement: 'ok', 'topic-review': 'hi', develop: 'ok' };
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-function link(href, text) { if (!href) return el('span', null, text); const a = el('a', null, text); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; }
+function safeUrl(u) { return typeof u === 'string' && /^https:\/\/[^\s]+$/i.test(u) ? u : null; }
+function link(href, text) { const u = safeUrl(href); if (!u) return el('span', null, text); const a = el('a', null, text); a.href = u; a.target = '_blank'; a.rel = 'noopener'; return a; }
 function when(iso) {
   if (!iso) return '';
   const d = new Date(iso); if (isNaN(d)) return iso;

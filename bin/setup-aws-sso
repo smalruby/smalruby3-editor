@@ -8,7 +8,7 @@
 # `aws sso login` — never stored by this script.
 #
 # Usage:
-#   bin/setup-aws-sso              # write/refresh ~/.aws/config
+#   bin/setup-aws-sso              # write/refresh our sections of ~/.aws/config (other profiles are kept)
 #   aws sso login --sso-session <profile> --use-device-code
 #   export AWS_PROFILE=<profile>
 #
@@ -34,13 +34,24 @@ fi
 mkdir -p "$HOME/.aws"
 CONFIG="$HOME/.aws/config"
 
-# Back up an existing config once (do not clobber unrelated profiles silently).
-if [ -f "$CONFIG" ] && ! grep -q "\[sso-session ${AWS_SSO_PROFILE}\]" "$CONFIG"; then
+# Rewrite only our own [sso-session <name>] and [profile <name>] sections and keep every
+# other section (the host may hold profiles for other projects). Back up the config first.
+OTHERS=""
+if [ -f "$CONFIG" ]; then
   cp "$CONFIG" "$CONFIG.bak.$(date +%s)"
   echo "note: existing ~/.aws/config backed up" >&2
+  OTHERS=$(awk -v s="[sso-session ${AWS_SSO_PROFILE}]" -v p="[profile ${AWS_SSO_PROFILE}]" '
+    /^[[:space:]]*\[/ { h = $0; gsub(/^[[:space:]]+|[[:space:]]+$/, "", h); skip = (h == s || h == p) }
+    !skip { print }
+  ' "$CONFIG")
 fi
 
-cat > "$CONFIG" <<EOF
+{
+  # $(...) drops trailing newlines, so the other sections end cleanly before ours.
+  if [ -n "${OTHERS//[[:space:]]/}" ]; then
+    printf '%s\n\n' "$OTHERS"
+  fi
+  cat <<EOF
 [sso-session ${AWS_SSO_PROFILE}]
 sso_start_url = ${AWS_SSO_START_URL}
 sso_region = ${AWS_SSO_REGION}
@@ -53,6 +64,8 @@ sso_role_name = ${AWS_SSO_ROLE}
 region = ${AWS_SSO_REGION}
 output = json
 EOF
+} > "$CONFIG.tmp"
+mv "$CONFIG.tmp" "$CONFIG"
 
 echo "Wrote ~/.aws/config (profile: ${AWS_SSO_PROFILE})."
 echo "Next:"

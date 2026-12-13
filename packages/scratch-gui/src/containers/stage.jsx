@@ -16,6 +16,12 @@ import {
     activateColorPicker,
     deactivateColorPicker
 } from '../reducers/color-picker';
+// === Smalruby: Start of console ===
+import {stageCanvasSize} from '../lib/smalruby-console.js';
+// === Smalruby: End of console ===
+// === Smalruby: Start of studuino practice board in the right column ===
+import {isStuduinoBoardInColumn} from '../reducers/studuino-mode';
+// === Smalruby: End of studuino practice board in the right column ===
 
 const colorPickerRadius = 20;
 const dragThreshold = 3; // Same as the block drag threshold
@@ -83,6 +89,14 @@ class Stage extends React.Component {
             this.props.isFullScreen !== nextProps.isFullScreen ||
             this.state.question !== nextState.question ||
             this.props.micIndicator !== nextProps.micIndicator ||
+            // === Smalruby: Start of console ===
+            // the console moves into the right column and hides the stage on the Japanese tab
+            this.props.consoleInColumn !== nextProps.consoleInColumn ||
+            this.props.consoleVisible !== nextProps.consoleVisible ||
+            // === Smalruby: End of console ===
+            // === Smalruby: Start of studuino practice board in the right column ===
+            this.props.studuinoBoardInColumn !== nextProps.studuinoBoardInColumn ||
+            // === Smalruby: End of studuino practice board in the right column ===
             this.props.isStarted !== nextProps.isStarted;
     }
     componentDidUpdate (prevProps) {
@@ -92,7 +106,11 @@ class Stage extends React.Component {
             this.stopColorPickingLoop();
         }
         this.updateRect();
-        this.renderer.resize(this.rect.width, this.rect.height);
+        // === Smalruby: Start of console ===
+        // the stage hidden behind the console of the Japanese tab measures 0×0: keep the size of the stage
+        const canvasSize = stageCanvasSize(this.rect, this.props.stageSize);
+        this.renderer.resize(canvasSize.width, canvasSize.height);
+        // === Smalruby: End of console ===
     }
     componentWillUnmount () {
         this.detachMouseEvents(this.canvas);
@@ -426,6 +444,9 @@ class Stage extends React.Component {
         } = this.props;
         return (
             <StageComponent
+                // === Smalruby: Start of console ===
+                vm={vm}
+                // === Smalruby: End of console ===
                 canvas={this.canvas}
                 colorInfo={this.state.colorInfo}
                 dragRef={this.setDragCanvas}
@@ -439,6 +460,10 @@ class Stage extends React.Component {
 }
 
 Stage.propTypes = {
+    // === Smalruby: Start of console ===
+    consoleInColumn: PropTypes.bool,
+    consoleVisible: PropTypes.bool,
+    // === Smalruby: End of console ===
     isColorPicking: PropTypes.bool,
     isFullScreen: PropTypes.bool.isRequired,
     isStarted: PropTypes.bool,
@@ -446,6 +471,9 @@ Stage.propTypes = {
     onActivateColorPicker: PropTypes.func,
     onDeactivateColorPicker: PropTypes.func,
     stageSize: PropTypes.oneOf(Object.keys(STAGE_DISPLAY_SIZES)).isRequired,
+    // === Smalruby: Start of studuino practice board in the right column ===
+    studuinoBoardInColumn: PropTypes.bool,
+    // === Smalruby: End of studuino practice board in the right column ===
     useEditorDragStyle: PropTypes.bool,
     vm: PropTypes.instanceOf(VM).isRequired
 };
@@ -459,6 +487,16 @@ const mapStateToProps = state => ({
     isFullScreen: state.scratchGui.mode.isFullScreen,
     isStarted: state.scratchGui.vmStatus.started,
     micIndicator: state.scratchGui.micIndicator,
+    // === Smalruby: Start of console ===
+    consoleVisible: state.scratchGui.smalrubyConsole.visible,
+    // the editor shows the console in the right column, in place of the stage and the sprites,
+    // in every tab (the player has no right column, so the console stays on the stage there)
+    consoleInColumn: !state.scratchGui.mode.isFullScreen && !state.scratchGui.mode.isPlayerOnly,
+    // === Smalruby: End of console ===
+    // === Smalruby: Start of studuino practice board in the right column ===
+    // the practice board of the Studuino mode fills the right column in place of the stage (#3103)
+    studuinoBoardInColumn: isStuduinoBoardInColumn(state),
+    // === Smalruby: End of studuino practice board in the right column ===
     // Do not use editor drag style in fullscreen or player mode.
     useEditorDragStyle: !(state.scratchGui.mode.isFullScreen || state.scratchGui.mode.isPlayerOnly)
 });

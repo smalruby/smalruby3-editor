@@ -5,7 +5,6 @@ on:
     paths-ignore:
       - '.claude/**'
       - '.gemini/**'
-      - '.serena/**'
       - 'Dockerfile'
       - 'docker-compose.yml'
       - 'CLAUDE.md'
@@ -28,7 +27,6 @@ on:
     paths-ignore:
       - '.claude/**'
       - '.gemini/**'
-      - '.serena/**'
       - 'Dockerfile'
       - 'docker-compose.yml'
       - 'CLAUDE.md'
@@ -68,14 +66,14 @@ jobs:
       ))
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           cache: 'npm'
           node-version-file: '.nvmrc'
       - name: Install Dependencies
         uses: ./.github/actions/install-dependencies
       - name: Build dependency packages
-        run: npm run build:dev --workspace=packages/scratch-svg-renderer --workspace=packages/scratch-render --workspace=packages/scratch-vm
+        uses: ./.github/actions/build-dependency-packages
       - name: Lint
         run: npm run lint
 
@@ -91,16 +89,36 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=4000
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           cache: 'npm'
           node-version-file: '.nvmrc'
       - name: Install Dependencies
         uses: ./.github/actions/install-dependencies
       - name: Build dependency packages
-        run: npm run build:dev --workspace=packages/scratch-svg-renderer --workspace=packages/scratch-render --workspace=packages/scratch-vm
+        uses: ./.github/actions/build-dependency-packages
       - name: Run scratch-vm Unit Tests
         run: npm run test:unit --workspace=packages/scratch-vm
+
+  unit-test-ja-notation:
+    runs-on: ubuntu-26.04
+    if: |
+      (!(
+        github.ref == 'refs/heads/develop' ||
+        github.ref == 'refs/heads/master' ||
+        github.ref == 'refs/heads/main'
+      ))
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          cache: 'npm'
+          node-version-file: '.nvmrc'
+      - name: Install Dependencies
+        uses: ./.github/actions/install-dependencies
+      # ja-notation は依存なしの ESM なので、ほかのパッケージのビルドは要らない
+      - name: Run ja-notation Unit Tests
+        run: npm run test:unit --workspace=packages/ja-notation
 
   unit-test-gui:
     runs-on: ubuntu-26.04
@@ -110,20 +128,61 @@ jobs:
         github.ref == 'refs/heads/master' ||
         github.ref == 'refs/heads/main'
       ))
+    strategy:
+      # Let every shard finish, so one failing shard does not hide the failures of the others.
+      fail-fast: false
+      matrix:
+        # The jest --shard total below is strategy.job-total, which equals the shard count only
+        # while `shard` is the only matrix axis. Adding another axis would skip tests silently.
+        # The split is made by packages/scratch-gui/test/jest-sequencer.js (by known test time,
+        # not by the hash of the path), so the heavy lesson tests are spread over the shards.
+        shard: [1, 2, 3, 4]
     env:
       NODE_OPTIONS: --max-old-space-size=4000
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           cache: 'npm'
           node-version-file: '.nvmrc'
       - name: Install Dependencies
         uses: ./.github/actions/install-dependencies
       - name: Build dependency packages
-        run: npm run build:dev --workspace=packages/scratch-svg-renderer --workspace=packages/scratch-render --workspace=packages/scratch-vm
+        uses: ./.github/actions/build-dependency-packages
+      # The github-actions reporter shows each failed test (with the expected / received diff) as a
+      # check-run annotation, which can be read from the container via api.github.com
+      # (.claude/rules/ci-failure-logs.md). The CLI --reporters replaces the reporters of package.json
+      # and drops their options, so default / jest-junit are listed again and the jest-junit output
+      # directory is given by JEST_JUNIT_OUTPUT_DIR.
       - name: Run scratch-gui Unit Tests
-        run: npm run test:unit --workspace=packages/scratch-gui
+        id: unit-tests
+        env:
+          JEST_JUNIT_OUTPUT_DIR: test-results
+          # Jest prints a code frame under each console.warn / console.error. With colors on, the
+          # frame highlights the whole source file, and for a warning from the scratch-vm dist
+          # (about 19 MB) that takes about a second in the jest parent process. Hundreds of such
+          # warnings ("Translation for ... is missing") blocked the parent, and so every worker,
+          # for minutes. Without colors the frame takes a few milliseconds.
+          FORCE_COLOR: '0'
+        run: >-
+          npm run test:unit --workspace=packages/scratch-gui --
+          --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+          --reporters=default --reporters=github-actions --reporters=jest-junit
+          --json --outputFile=jest-results.json
+      # GitHub keeps 10 error annotations per step and none for a test file that fails to run,
+      # so list every failure in one annotation as well.
+      - name: List failed scratch-gui Unit Tests
+        if: failure() && steps.unit-tests.outcome == 'failure'
+        run: node scripts/jest-failures-annotation.mjs packages/scratch-gui/jest-results.json
+      # Keep the per-file times (startTime / endTime of each test file), so a slow shard can be
+      # explained and SLOW_TESTS in packages/scratch-gui/test/jest-sequencer.js can be updated.
+      - name: Store scratch-gui Unit Test Results
+        if: always() && steps.unit-tests.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jest-results-unit-gui-shard-${{ matrix.shard }}
+          path: packages/scratch-gui/jest-results.json
+          retention-days: 14
 
   integration-test-vm:
     runs-on: ubuntu-26.04
@@ -140,7 +199,7 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=4000
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           cache: 'npm'
           node-version-file: '.nvmrc'
@@ -156,8 +215,15 @@ jobs:
           EOF
       - name: Install Dependencies
         uses: ./.github/actions/install-dependencies
+      # scratch-svg-renderer / scratch-render / scratch-vm come from the dist cache when unchanged;
+      # build:dev the other workspaces (in the order of package.json) as `npm run build:dev` did.
+      - name: Build dependency packages
+        uses: ./.github/actions/build-dependency-packages
       - name: Build packages
-        run: npm run build:dev
+        run: >-
+          npm run build:dev $(node -p "require('./package.json').workspaces
+          .filter(w => !['packages/scratch-svg-renderer', 'packages/scratch-render', 'packages/scratch-vm'].includes(w))
+          .map(w => '--workspace=' + w).join(' ')")
       - name: Create test-results directories
         run: mkdir -p packages/scratch-vm/test-results
       - name: Run scratch-vm Integration Tests
@@ -198,12 +264,14 @@ jobs:
       ))
     strategy:
       matrix:
-        shard: [1, 2]
+        # The jest --shard total below is strategy.job-total, which equals the shard count only
+        # while `shard` is the only matrix axis. Adding another axis would skip tests silently.
+        shard: [1, 2, 3, 4]
     env:
       NODE_OPTIONS: --max-old-space-size=4000
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           cache: 'npm'
           node-version-file: '.nvmrc'
@@ -224,24 +292,68 @@ jobs:
           EOF
       - name: Install Dependencies
         uses: ./.github/actions/install-dependencies
+      # scratch-svg-renderer / scratch-render / scratch-vm come from the dist cache when unchanged;
+      # build:dev the other workspaces (in the order of package.json) as `npm run build:dev` did.
+      - name: Build dependency packages
+        uses: ./.github/actions/build-dependency-packages
       - name: Build packages
         # A dummy classroom endpoint so the classroom menus render; the integration tests stub
         # window.fetch for the classroom paths and never reach it (#1775).
         env:
           CLASSROOM_API_ENDPOINT: https://classroom.invalid
-        run: npm run build:dev
+        run: >-
+          npm run build:dev $(node -p "require('./package.json').workspaces
+          .filter(w => !['packages/scratch-svg-renderer', 'packages/scratch-render', 'packages/scratch-vm'].includes(w))
+          .map(w => '--workspace=' + w).join(' ')")
       - name: Create test-results directories
         run: mkdir -p packages/scratch-gui/test-results
+      # Failed tests as check-run annotations: see the scratch-gui unit tests.
       - name: Run scratch-gui Integration Tests
+        id: integration-tests
         env:
           JEST_JUNIT_OUTPUT_DIR: packages/scratch-gui/test-results
-        run: npm run test:integration --workspace=packages/scratch-gui -- --shard=${{ matrix.shard }}/2
+          # No colors: see the scratch-gui unit tests (a code frame of the scratch-vm dist takes
+          # about a second with colors).
+          FORCE_COLOR: '0'
+        run: >-
+          npm run test:integration --workspace=packages/scratch-gui -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+          --reporters=default --reporters=github-actions --reporters=jest-junit
+          --json --outputFile=jest-results.json
+      - name: List failed scratch-gui Integration Tests
+        if: failure() && steps.integration-tests.outcome == 'failure'
+        run: node scripts/jest-failures-annotation.mjs packages/scratch-gui/jest-results.json
       - name: Store Test Results
         if: always() # Even if tests fail
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-output-integration-gui-shard-${{ matrix.shard }}
           path: packages/scratch-gui/test-results/*
+      # The start and end time of each test file, to balance the shards.
+      - name: Store scratch-gui Integration Test Results
+        if: always() && steps.integration-tests.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jest-results-integration-gui-shard-${{ matrix.shard }}
+          path: packages/scratch-gui/jest-results.json
+          retention-days: 14
+
+  # The test jobs above are skipped on develop, so nothing would save the dist cache there. A cache
+  # saved by a PR is only visible to that PR, so warm it on develop for every PR to restore.
+  cache-dependency-dist:
+    runs-on: ubuntu-26.04
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    env:
+      NODE_OPTIONS: --max-old-space-size=4000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          cache: 'npm'
+          node-version-file: '.nvmrc'
+      - name: Install Dependencies
+        uses: ./.github/actions/install-dependencies
+      - name: Build dependency packages
+        uses: ./.github/actions/build-dependency-packages
 
   build-and-deploy:
     runs-on: ubuntu-26.04
@@ -256,7 +368,7 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=4000
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           cache: 'npm'
           node-version-file: '.nvmrc'
@@ -272,6 +384,20 @@ jobs:
           EOF
       - name: Install Dependencies
         uses: ./.github/actions/install-dependencies
+      # scratch-svg-renderer / scratch-render / scratch-vm: restored from the dist cache when none of
+      # their inputs changed (the key hashes NODE_ENV and the values scratch-vm bakes in, so it is
+      # not the cache of the test jobs or of the preview). Their typedoc (playground/) is not built:
+      # nothing deploys it.
+      - name: Build dependency packages
+        env:
+          NODE_ENV: production
+          MESH_GRAPHQL_ENDPOINT: ${{ secrets.MESH_GRAPHQL_ENDPOINT }}
+          MESH_API_KEY: ${{ secrets.MESH_API_KEY }}
+          MESH_AWS_REGION: ${{ secrets.MESH_AWS_REGION }}
+          MESH_DATA_UPDATE_INTERVAL_MS: ${{ vars.MESH_DATA_UPDATE_INTERVAL_MS }}
+          MESH_EVENT_BATCH_INTERVAL_MS: ${{ vars.MESH_EVENT_BATCH_INTERVAL_MS }}
+          SCRATCH_API_PROXY_ENDPOINT: ${{ vars.SCRATCH_API_PROXY_ENDPOINT }}
+        uses: ./.github/actions/build-dependency-packages
       - name: Run Build
         env:
           NODE_ENV: production
@@ -298,7 +424,12 @@ jobs:
           # Settings > Secrets and variables > Actions > Variables.
           ADMIN_API_ENDPOINT: ${{ vars.ADMIN_API_ENDPOINT }}
           ADMIN_GOOGLE_CLIENT_ID: ${{ vars.ADMIN_GOOGLE_CLIENT_ID }}
-        run: npm run build
+        # `npm run build` of the other workspaces, in the order of package.json (the dependency
+        # packages above are left out).
+        run: >-
+          npm run build $(node -p "require('./package.json').workspaces
+          .filter(w => !['packages/scratch-svg-renderer', 'packages/scratch-render', 'packages/scratch-vm'].includes(w))
+          .map(w => '--workspace=' + w).join(' ')")
       - name: Generate version.json
         run: |
           echo '{"commitId":"${{ github.sha }}"}' > packages/scratch-gui/build/version.json
@@ -313,46 +444,8 @@ jobs:
         with:
           name: dist-output
           path: packages/scratch-gui/dist
-      - name: Prepare deployment files for smalruby.app
-        if: github.ref == 'refs/heads/develop'
-        run: touch packages/scratch-gui/dist/.nojekyll
-      - name: Deploy to smalruby.app GitHub Pages
-        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
-        if: github.ref == 'refs/heads/develop'
-        with:
-          deploy_key: ${{ secrets.SMALRUBY_APP_DEPLOY_KEY }}
-          publish_dir: ./packages/scratch-gui/dist
-          full_commit_message: "Build for ${{ github.sha }} ${{ github.event.head_commit.message }}"
-          cname: smalruby.app
-          external_repository: smalruby/smalruby.app
-      # peaceiris/actions-gh-pages binds a fixed SSH_AUTH_SOCK
-      # (/tmp/ssh-auth.sock) when deploying with deploy_key. The main deploy
-      # above leaves that ssh-agent running, so the second (admin) deploy
-      # cannot rebind the socket and fails with "Address already in use".
-      # Free it before the second deploy.
-      - name: Free ssh-agent socket before the admin deploy
-        if: github.ref == 'refs/heads/develop'
-        run: |
-          pkill ssh-agent || true
-          rm -f /tmp/ssh-auth.sock
-      # Admin SPA at smalruby.app/admin/ (EPIC #1073). Must run AFTER the
-      # main deploy: that step replaces the gh-pages content, so the admin
-      # subdirectory is re-published on every release (destination_dir +
-      # keep_files).
-      - name: Deploy admin SPA to smalruby.app/admin/
-        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
-        if: github.ref == 'refs/heads/develop'
-        with:
-          deploy_key: ${{ secrets.SMALRUBY_APP_DEPLOY_KEY }}
-          publish_dir: ./packages/admin/build
-          destination_dir: admin
-          keep_files: true
-          full_commit_message: "Admin build for ${{ github.sha }}"
-          external_repository: smalruby/smalruby.app
-
-      # The same build also goes to the production S3 + CloudFront (EPIC #1931, #2002), next to
-      # GitHub Pages, so the two can be compared before smalruby.app is switched over
-      # (docs/hosting/README.md). GitHub Pages stays the live site until then.
+      # smalruby.app is served from S3 + CloudFront (EPIC #1931). The GitHub Pages deploy was
+      # removed once CloudFront had served it for two weeks (#2010, docs/hosting/README.md).
       - name: Check the S3 site settings
         id: site
         if: github.ref == 'refs/heads/develop'
@@ -366,25 +459,27 @@ jobs:
           [ -n "${SITE_BUCKET_NAME}" ] || missing+=(SITE_BUCKET_NAME)
           [ -n "${SITE_DISTRIBUTION_ID}" ] || missing+=(SITE_DISTRIBUTION_ID)
           if [ ${#missing[@]} -gt 0 ]; then
-            echo "::warning::repo の Variables に ${missing[*]} が未設定のため、S3 + CloudFront への配置を飛ばします（docs/hosting/README.md）。"
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            # S3 + CloudFront is the only production site now, so a missing setting is an error.
+            echo "::error::repo の Variables に ${missing[*]} が未設定のため、本番（S3 + CloudFront）へ配置できません（docs/hosting/README.md）。"
+            exit 1
           else
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         if: steps.site.outputs.enabled == 'true'
         with:
           role-to-assume: ${{ vars.SITE_DEPLOY_ROLE_ARN }}
           aws-region: ap-northeast-1
       # CloudFront does not compress files over 10,000,000 bytes, and gui.<hash>.js is about
-      # 25 MB (#2198). Write gui.<hash>.js.br / .gz into dist here, after GitHub Pages got dist,
-      # so only S3 has them. A CloudFront Function picks them by Accept-Encoding (#2200); until
-      # then nothing requests them. Also warns about other files over 10,000,000 bytes.
+      # 25 MB (#2198). Write gui.<hash>.js.br / .gz into dist here. A CloudFront Function picks
+      # them by Accept-Encoding (#2200); until then nothing requests them. Also warns about other
+      # files over 10,000,000 bytes.
       - name: Pre-compress the gui JS (brotli / gzip)
         if: steps.site.outputs.enabled == 'true'
         run: |
           set -euo pipefail
-          node --test scripts/precompress-assets.test.mjs
+          node --test scripts/precompress-assets.test.mjs scripts/cache-policy.test.mjs \
+            scripts/prune-old-assets.test.mjs
           node scripts/precompress-assets.mjs packages/scratch-gui/dist
       - name: Upload to the S3 site bucket
         if: steps.site.outputs.enabled == 'true'
@@ -392,11 +487,39 @@ jobs:
           BUCKET: ${{ vars.SITE_BUCKET_NAME }}
         run: |
           set -euo pipefail
-          # upload <src dir> <s3 prefix> <extra sync options...>
-          # Same cache rules as the preview (docs/infra/smalruby-web-hosting.md): file names with a
-          # hash are immutable, the rest (index.html, service-worker.js, version.json, .well-known,
-          # auth-redirect.*) are re-checked on every load. Types aws s3 may guess wrong (.wasm /
-          # .mjs / .hex) are uploaded with an explicit Content-Type.
+          # The build has many small files (static/, chunks/), so the upload waits on requests
+          # more than on bandwidth: send more at once than the default 10. Every file is still uploaded,
+          # which keeps LastModified fresh for prune-old-assets.mjs.
+          aws configure set default.s3.max_concurrent_requests 50
+          # prune <src dir> <key prefix> <prune-old-assets options...>
+          # Remove what the new build no longer has, but keep the files of older builds whose
+          # names change with each build (hash / Monaco version) for 14 days, since tabs opened
+          # before the deploy still load them (#2514, docs/hosting/README.md).
+          prune() {
+            local src="$1" prefix="$2" listing batches f errors
+            shift 2
+            listing="$(mktemp)"
+            batches="$(mktemp -d)"
+            aws s3api list-objects-v2 --bucket "${BUCKET}" --prefix "${prefix}" --output json \
+              --query '{Contents: Contents[].{Key: Key, LastModified: LastModified}}' > "${listing}"
+            node scripts/prune-old-assets.mjs --src "${src}" --listing "${listing}" \
+              --batch-dir "${batches}" --prefix "${prefix}" "$@"
+            for f in "${batches}"/delete-*.json; do
+              [ -e "${f}" ] || continue
+              errors="$(aws s3api delete-objects --bucket "${BUCKET}" --delete "file://${f}" \
+                --query 'Errors[].Key' --output text)"
+              if [ -n "${errors}" ] && [ "${errors}" != "None" ]; then
+                echo "::warning::could not remove: ${errors}"
+              fi
+            done
+          }
+          # upload <src dir> <key prefix> <prune-old-assets options...>
+          # Same cache rules as the preview, decided by scripts/cache-policy.mjs (docs/hosting/README.md
+          # "キャッシュ"): paths that change with the content (a hash in the name, the monaco version
+          # directory, md5-named smalruby-assets) are immutable, blocks-media is kept for a day, the
+          # rest (index.html, service-worker.js, version.json, .well-known, auth-redirect.*) are
+          # re-checked on every load. Types aws s3 may guess wrong (.wasm / .mjs / .hex) are uploaded
+          # with an explicit Content-Type.
           # The pre-compressed gui JS (gui.<hash>.js.br / .gz) go up with cp, before index.html,
           # with the Cache-Control of the original, Content-Type text/javascript and
           # Content-Encoding br / gzip (aws s3 sync would guess the headers from the extension).
@@ -409,63 +532,50 @@ jobs:
                 *.br) enc=br ;;
                 *) enc=gzip ;;
               esac
-              if printf '%s' "${name}" | grep -qE '\.[0-9a-f]{8,}\.'; then
-                cache='public, max-age=31536000, immutable'
-              else
-                cache='max-age=0, s-maxage=60'
-              fi
+              # An assignment, so set -e stops here if the script fails (not an empty header).
+              cache="$(node scripts/cache-policy.mjs header "${name}")"
               aws s3 cp "${f}" "${dest}${name}" --only-show-errors \
                 --content-type 'text/javascript' --content-encoding "${enc}" --cache-control "${cache}"
             done
           }
           upload() {
-            local src="$1" dest="$2"
+            local src="$1" prefix="$2" dest="s3://${BUCKET}/$2"
             shift 2
-            local hashed plain
-            hashed="$(mktemp -d)"
-            plain="$(mktemp -d)"
-            (cd "${src}" && find . -type f ! -name '.DS_Store' ! -name '.nojekyll' ! -name 'CNAME' \
-              ! -path './gui*.js.br' ! -path './gui*.js.gz' -print0) |
-              while IFS= read -r -d '' f; do
-                if printf '%s' "${f}" | grep -qE '\.[0-9a-f]{8,}\.'; then
-                  to="${hashed}"
-                else
-                  to="${plain}"
-                fi
-                mkdir -p "${to}/$(dirname "${f}")"
-                cp -p "${src}/${f}" "${to}/${f}"
-              done
+            local split listing cls cache
+            split="$(mktemp -d)"
+            # Not a process substitution: set -e must stop the deploy when the split fails.
+            listing="$(node scripts/cache-policy.mjs split "${src}" "${split}")"
+            local classes=()
+            mapfile -t classes <<< "${listing}"
             local typed=(--exclude '*.wasm' --exclude '*.mjs' --exclude '*.hex')
-            aws s3 sync "${hashed}" "${dest}" --only-show-errors "${typed[@]}" \
-              --cache-control 'public, max-age=31536000, immutable'
-            upload_precompressed "${src}" "${dest}"
-            aws s3 sync "${plain}" "${dest}" --only-show-errors "${typed[@]}" \
-              --cache-control 'max-age=0, s-maxage=60'
-            local ext type dir cache
+            # Long-lived files first, so index.html never points at something not uploaded yet.
+            for spec in "${classes[@]}"; do
+              cls="${spec%%$'\t'*}"
+              cache="${spec#*$'\t'}"
+              if [ "${cls}" = revalidate ]; then
+                upload_precompressed "${src}" "${dest}"
+              fi
+              aws s3 sync "${split}/${cls}" "${dest}" --only-show-errors "${typed[@]}" \
+                --cache-control "${cache}"
+            done
+            local ext type
             for spec in 'wasm:application/wasm' 'mjs:text/javascript' 'hex:application/octet-stream'; do
               ext="${spec%%:*}"
               type="${spec#*:}"
-              for dir in "${hashed}" "${plain}"; do
-                if [ "${dir}" = "${hashed}" ]; then
-                  cache='public, max-age=31536000, immutable'
-                else
-                  cache='max-age=0, s-maxage=60'
-                fi
-                aws s3 sync "${dir}" "${dest}" --only-show-errors \
+              for c in "${classes[@]}"; do
+                aws s3 sync "${split}/${c%%$'\t'*}" "${dest}" --only-show-errors \
                   --exclude '*' --include "*.${ext}" \
-                  --content-type "${type}" --cache-control "${cache}"
+                  --content-type "${type}" --cache-control "${c#*$'\t'}"
               done
             done
-            # Remove what the new build no longer has. Everything left was just uploaded, so
-            # --size-only keeps sync from re-uploading it (which would drop the Cache-Control).
-            # The .br / .gz are in src too, so they stay; the ones of an old gui are removed.
-            aws s3 sync "${src}" "${dest}" --delete --size-only --only-show-errors \
-              --exclude '.DS_Store' --exclude '.nojekyll' --exclude 'CNAME' "$@"
+            # The .br / .gz are in src too, so they stay; the ones of an old gui are hashed and
+            # stay for the retention like the old gui.<hash>.js.
+            prune "${src}" "${prefix}" "$@"
           }
-          # The editor at the root. admin/ is its own deploy below, so --delete must not touch it.
-          upload packages/scratch-gui/dist "s3://${BUCKET}/" --exclude 'admin/*'
-          # Admin SPA at /admin/ (--delete stays inside admin/).
-          upload packages/admin/build "s3://${BUCKET}/admin/"
+          # The editor at the root. admin/ is its own deploy below, so the prune must not touch it.
+          upload packages/scratch-gui/dist '' --exclude-prefix 'admin/'
+          # Admin SPA at /admin/ (the prune stays inside admin/).
+          upload packages/admin/build 'admin/'
       - name: Invalidate the S3 site
         if: steps.site.outputs.enabled == 'true'
         env:
@@ -507,7 +617,7 @@ jobs:
       BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           cache: 'npm'
           node-version-file: '.nvmrc'
@@ -574,6 +684,25 @@ jobs:
       - name: Install Dependencies
         if: steps.check.outputs.enabled == 'true'
         uses: ./.github/actions/install-dependencies
+      # The preview serves packages/scratch-gui/build only, so it builds less than `npm run build`
+      # (the production check of the whole build stays in build-and-deploy):
+      # - scratch-svg-renderer / scratch-render / scratch-vm come from the dist cache. The cache key
+      #   hashes NODE_ENV and the values scratch-vm bakes in (the stg MESH_* here), so this cache is
+      #   separate from the build:dev one of the test jobs. develop runs this job too and saves it.
+      # - scratch-gui builds the app (build:dev) only: not the library (build:dist-html, unused
+      #   here) and not the typedoc of the dependencies. postbuild.mjs runs in the next step.
+      # - admin / task-herder / scratch-media-lib-scripts are not part of the gui build.
+      - name: Build dependency packages with the stg values
+        if: steps.check.outputs.enabled == 'true'
+        env:
+          NODE_ENV: production
+          MESH_GRAPHQL_ENDPOINT: ${{ secrets.MESH_GRAPHQL_ENDPOINT }}
+          MESH_API_KEY: ${{ secrets.MESH_API_KEY }}
+          MESH_AWS_REGION: ${{ secrets.MESH_AWS_REGION }}
+          MESH_DATA_UPDATE_INTERVAL_MS: ${{ vars.MESH_DATA_UPDATE_INTERVAL_MS }}
+          MESH_EVENT_BATCH_INTERVAL_MS: ${{ vars.MESH_EVENT_BATCH_INTERVAL_MS }}
+          SCRATCH_API_PROXY_ENDPOINT: ${{ vars.SCRATCH_API_PROXY_ENDPOINT }}
+        uses: ./.github/actions/build-dependency-packages
       - name: Build with the stg values
         if: steps.check.outputs.enabled == 'true'
         env:
@@ -597,7 +726,7 @@ jobs:
           GTM_ID: ''
           GTM_ENV_AUTH: ''
           COMMIT_SHA: ${{ github.sha }}
-        run: npm run build
+        run: npm run clean --workspace=packages/scratch-gui && npm run build:dev --workspace=packages/scratch-gui
       # The build uses relative paths, and postbuild.mjs makes the fetch-worker paths absolute
       # for the subdirectory.
       - name: Fix the worker paths for /<slug>/
@@ -607,19 +736,21 @@ jobs:
         run: |
           cd packages/scratch-gui && npm exec node ./scripts/postbuild.mjs
           echo '{"commitId":"${{ github.sha }}"}' > build/version.json
-      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         if: steps.check.outputs.enabled == 'true'
         with:
           role-to-assume: ${{ vars.PREVIEW_DEPLOY_ROLE_ARN }}
           aws-region: ap-northeast-1
       # Same as production (#2198, #2199): build/gui.js.br / .gz for the CloudFront Function
-      # (#2200). After postbuild.mjs, which edits gui.js.
+      # (#2200). After postbuild.mjs, which edits gui.js. brotli quality 9 instead of 11: about 3 s
+      # instead of 30 s, and about 10 % larger, which is fine for a preview.
       - name: Pre-compress the gui JS (brotli / gzip)
         if: steps.check.outputs.enabled == 'true'
         run: |
           set -euo pipefail
-          node --test scripts/precompress-assets.test.mjs
-          node scripts/precompress-assets.mjs packages/scratch-gui/build
+          node --test scripts/precompress-assets.test.mjs scripts/cache-policy.test.mjs \
+            scripts/prune-old-assets.test.mjs
+          node scripts/precompress-assets.mjs --brotli-quality 9 packages/scratch-gui/build
       - name: Upload to s3://<bucket>/<slug>/
         if: steps.check.outputs.enabled == 'true'
         env:
@@ -627,50 +758,52 @@ jobs:
           SLUG: ${{ steps.slug.outputs.slug }}
         run: |
           set -euo pipefail
+          # The build has many small files (static/, chunks/), so the upload waits on requests
+          # more than on bandwidth: send more at once than the default 10. Every file is still uploaded,
+          # which keeps LastModified fresh for prune-old-assets.mjs.
+          aws configure set default.s3.max_concurrent_requests 50
           build=packages/scratch-gui/build
           dest="s3://${BUCKET}/${SLUG}/"
-          # Split the build by cache lifetime (docs/infra/smalruby-web-hosting.md): file names with
-          # a hash (same rule as Workbox's dontCacheBustURLsMatching) are immutable, the rest
-          # (index.html, gui.js, sw.js, ...) are re-checked on every load.
-          hashed="$(mktemp -d)"
-          plain="$(mktemp -d)"
-          (cd "${build}" && find . -type f ! -name '.DS_Store' \
-            ! -path './gui*.js.br' ! -path './gui*.js.gz' -print0) |
-            while IFS= read -r -d '' f; do
-              if printf '%s' "${f}" | grep -qE '\.[0-9a-f]{8,}\.'; then
-                to="${hashed}"
-              else
-                to="${plain}"
-              fi
-              mkdir -p "${to}/$(dirname "${f}")"
-              cp -p "${build}/${f}" "${to}/${f}"
-            done
-          aws s3 sync "${hashed}" "${dest}" --only-show-errors \
-            --cache-control 'public, max-age=31536000, immutable'
-          # The pre-compressed gui.js.br / .gz, before index.html (same as production: explicit
-          # Content-Type / Content-Encoding, the Cache-Control of gui.js).
-          for f in "${build}"/gui*.js.br "${build}"/gui*.js.gz; do
-            [ -e "${f}" ] || continue
-            name="$(basename "${f}")"
-            case "${name}" in
-              *.br) enc=br ;;
-              *) enc=gzip ;;
-            esac
-            if printf '%s' "${name}" | grep -qE '\.[0-9a-f]{8,}\.'; then
-              cache='public, max-age=31536000, immutable'
-            else
-              cache='max-age=0, s-maxage=60'
+          # Split the build by cache lifetime with the same rules as production
+          # (scripts/cache-policy.mjs, docs/hosting/README.md "キャッシュ"). Long-lived files go up
+          # first, then the pre-compressed gui.js.br / .gz (explicit Content-Type /
+          # Content-Encoding, the Cache-Control of gui.js), then index.html and the other entries.
+          split="$(mktemp -d)"
+          # Not a process substitution: set -e must stop the deploy when the split fails.
+          listing="$(node scripts/cache-policy.mjs split "${build}" "${split}")"
+          while IFS=$'\t' read -r cls cache; do
+            if [ "${cls}" = revalidate ]; then
+              for f in "${build}"/gui*.js.br "${build}"/gui*.js.gz; do
+                [ -e "${f}" ] || continue
+                name="$(basename "${f}")"
+                case "${name}" in
+                  *.br) enc=br ;;
+                  *) enc=gzip ;;
+                esac
+                # An assignment, so set -e stops here if the script fails (not an empty header).
+                gui_cache="$(node scripts/cache-policy.mjs header "${name}")"
+                aws s3 cp "${f}" "${dest}${name}" --only-show-errors \
+                  --content-type 'text/javascript' --content-encoding "${enc}" --cache-control "${gui_cache}"
+              done
             fi
-            aws s3 cp "${f}" "${dest}${name}" --only-show-errors \
-              --content-type 'text/javascript' --content-encoding "${enc}" --cache-control "${cache}"
+            aws s3 sync "${split}/${cls}" "${dest}" --only-show-errors --cache-control "${cache}"
+          done <<< "${listing}"
+          # Remove what the new build no longer has, with the same rule as production: files of
+          # older builds whose names change with each build stay for 14 days (#2514).
+          prune_listing="$(mktemp)"
+          batches="$(mktemp -d)"
+          aws s3api list-objects-v2 --bucket "${BUCKET}" --prefix "${SLUG}/" --output json \
+            --query '{Contents: Contents[].{Key: Key, LastModified: LastModified}}' > "${prune_listing}"
+          node scripts/prune-old-assets.mjs --src "${build}" --listing "${prune_listing}" \
+            --batch-dir "${batches}" --prefix "${SLUG}/"
+          for f in "${batches}"/delete-*.json; do
+            [ -e "${f}" ] || continue
+            errors="$(aws s3api delete-objects --bucket "${BUCKET}" --delete "file://${f}" \
+              --query 'Errors[].Key' --output text)"
+            if [ -n "${errors}" ] && [ "${errors}" != "None" ]; then
+              echo "::warning::could not remove: ${errors}"
+            fi
           done
-          aws s3 sync "${plain}" "${dest}" --only-show-errors \
-            --cache-control 'max-age=0, s-maxage=60'
-          # Remove what the new build no longer has. Everything left was just uploaded, so
-          # --size-only keeps sync from re-uploading it (which would drop the Cache-Control).
-          # The .br / .gz are in build too, so they stay.
-          aws s3 sync "${build}" "${dest}" --delete --size-only --only-show-errors \
-            --exclude '.DS_Store'
       # Microsoft login returns to window.location.origin + '/auth-redirect.html', i.e. the
       # bucket root, which every preview shares. Only develop writes it, so a branch cannot
       # break the login of the other previews.

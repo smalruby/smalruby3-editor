@@ -1,6 +1,6 @@
 import PropTypes from 'prop-types';
 import React from 'react';
-import { FormattedMessage } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 import { formatStudentClassName } from '../../lib/classroom-class-label.js';
 import { READ_WAIT_GOAL_CHARS, readWaitSeconds } from '../../lib/classroom-read-wait.js';
 import styles from './classroom-modal.css';
@@ -24,6 +24,7 @@ const StudentJoinedConfirmation = ({
     onStartLesson,
     onTrack,
 }) => {
+    const intl = useIntl();
     // A lesson assignment without pages starts here, so the goal card is read before 「はじめる」 like the
     // assignment panel's last page (「よく読もう… 3」). Other assignments have nothing to read here.
     const readWait = studentLesson ? readWaitSeconds({ textLength: READ_WAIT_GOAL_CHARS }) : 0;
@@ -33,7 +34,7 @@ const StudentJoinedConfirmation = ({
             <div className={styles.successArea}>
                 <div className={styles.successDetails} data-testid="classroom-joined-details">
                     <span data-testid="classroom-joined-class-name">
-                        {formatStudentClassName(joinedInfo.className, joinedInfo.classYear)}
+                        {formatStudentClassName(joinedInfo.className, joinedInfo.classYear, intl)}
                     </span>
                     {' / '}
                     <span data-testid="classroom-joined-seat-number">

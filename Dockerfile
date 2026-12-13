@@ -1,4 +1,4 @@
-FROM node:24-bookworm-slim
+FROM node:24-bookworm-slim AS base
 LABEL maintainer="Kouji Takao"
 
 ENV LANG=C.UTF-8
@@ -33,15 +33,15 @@ RUN node -e "const [a, b, c] = process.versions.node.split('.').map(Number); \
 
 # Development convenience tools (separate layer to avoid busting app build cache)
 #
-# iptables / ipset / dnsutils (dig) are required by .devcontainer/init-firewall.sh,
-# the egress allowlist firewall applied at devcontainer start. They are inert for the
-# docker-compose workflow (only exercised when that script runs under NET_ADMIN).
+# iptables / dnsutils (dig) are used by .devcontainer/verify-egress.sh, which the host runs
+# inside the dev container after start to make sure `iptables -F` is refused (no NET_ADMIN)
+# and that names cannot be resolved outside the proxy. The egress rules themselves live in
+# the proxy container (.devcontainer/proxy/), not in this image.
 RUN \
   set -eux \
   && apt install -y --no-install-recommends \
     dnsutils \
     iptables \
-    ipset \
     iputils-ping \
     jq \
     less \
@@ -94,6 +94,11 @@ ENV NODE_OPTIONS="--max-old-space-size=4000"
 
 EXPOSE 8601
 
+# The devcontainer (.devcontainer/compose.yml) stops at the `base` stage: it overrides the
+# entrypoint, and devpod builds the features-extended image with a context that is not the
+# repository root, so a COPY of a repository file would fail there ("/entrypoint.sh": not found).
+# docker-compose.yml (docker compose run app) builds the last stage, as before.
+FROM base AS app
 COPY entrypoint.sh /app/entrypoint.sh
 RUN chmod +x /app/entrypoint.sh
 ENTRYPOINT ["/app/entrypoint.sh"]

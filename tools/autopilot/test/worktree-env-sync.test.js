@@ -6,7 +6,7 @@
 //
 // Why here: `bin/autopilot-worktree` (lightweight mode) delegates env copying to
 // `bin/sync-worktree-env`, so a missing `.env.<stage>` breaks autopilot worktrees
-// exactly like the missing husky/node_modules symlinks covered by the sibling
+// exactly like the missing node_modules symlinks covered by the sibling
 // `worktree-*.test.js` files. `tools/autopilot/test` is the only dependency-free
 // (node:test) harness that exercises the repo's `bin/` shell scripts.
 //

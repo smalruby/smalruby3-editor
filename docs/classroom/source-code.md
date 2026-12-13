@@ -8,6 +8,8 @@ smalruby3-editor/
 │   ├── lib/classroom-stack.ts         ← CDK スタック定義
 │   ├── lambda/handler.ts              ← Lambda ハンドラー (全 API ロジック)
 │   ├── lambda/anthropic-client.ts     ← AI 評価の Claude client (WIF。relay と同じ内容)
+│   ├── lambda/standard-source-lib.ts  ← 作るもとにした標準課題 (standardSource) の検証
+│   ├── lambda/class-assignments-lib.ts ← クラスの課題を選ぶ: 自分の状態・並び・今日の課題・［いまの様子］の判断
 │   ├── lambda/tests/
 │   │   └── handler.integration.test.ts ← 結合テスト
 │   ├── .env.stg / .env.prod           ← ステージ別環境変数
@@ -30,7 +32,7 @@ smalruby3-editor/
 │   │   │   │   ├── student-status-view.jsx ← おかえりなさいの画面（主ボタン「つづける」・小さなリンク・「作品を読み込み直す」・「クラスから出る」の確認）
 │   │   │   │   ├── student-start-method.jsx ← 参加したあとの始め方（主ボタン 1 つ + 「ほかの始め方」）#1793
 │   │   │   │   ├── assignment-page-text.jsx ← 課題のページの文を書式（見出し・マーカー・箇条書き・ラベル）にして React の要素で出す
-│   │   │   │   ├── student-assignment-goal.jsx ← レッスンの課題の「ゴール」のカード（チャレンジを N つクリア・★・レッスン・提出）
+│   │   │   │   ├── student-assignment-goal.jsx ← レッスンの課題の「ゴール」のカード（チャレンジを N こクリア・★・レッスン・提出）
 │   │   │   │   ├── use-read-countdown.js ← 参加した直後の「よく読もう… 3」の秒読み（hook。unmount で止める）
 │   │   │   │   ├── teacher-class-detail.jsx ← 先生の課題詳細 (退室リクエストバッジ + 退室通知バナー)
 │   │   │   │   ├── teacher-member-detail.jsx ← メンバー詳細パネル (承認/却下ボタン)
@@ -39,17 +41,22 @@ smalruby3-editor/
 │   │   │   │   ├── teacher-create-form.jsx ← 課題作成フォーム
 │   │   │   │   ├── teacher-assignment-editor.jsx ← 課題詳細の説明タブの編集フォーム（ページ + スターター + 詳しい設定）
 │   │   │   │   ├── lesson-settings-field.jsx ← 説明タブの「レッスン」欄（コース・チャレンジ・★・完了の条件・作品の提出）
+│   │   │   │   ├── lesson-course-picker.jsx ← 「レッスン」欄のコースの一覧（対象・カテゴリのチップ・選んだコースを先頭に）
 │   │   │   │   ├── lesson-seat-tile.jsx ← レッスンの課題の座席タイルの中身（できた数 / 条件の数・バー・★ あと n・「!」）
 │   │   │   │   ├── seat-color-legend.jsx ← 座席の色の凡例と色の決め方（空席・参加済み・提出済み ✓・返却済み ↩・レッスンの段階。全画面で同じ意味）
 │   │   │   │   ├── teacher-lesson-progress.jsx ← 「進み具合」タブ（席 × チャレンジの表・並べ方）
 │   │   │   │   ├── lesson-scoring-field.jsx ← 「詳しい設定」の中のレッスンの点（満点・必須の点）
 │   │   │   │   ├── lesson-number-input.jsx ← レッスン欄の数の欄（打っている途中は直さず、欄を出る・Enter で確定）
 │   │   │   │   ├── board-menu.jsx ← 小さなドロップダウン（［＋ 作成 ▾］・⋮・課題詳細の ⋮ で共用）
+│   │   │   │   ├── use-dismiss-menu.js ← ドロップダウンを外のクリック・Esc で閉じる（hook。Esc は先生の画面だけ。アバター・お知らせの ⋮ でも共用）
+│   │   │   │   ├── use-escape-layer.js ← 開いている間、Esc で閉じるものとして登録する（hook と置き場の context）#3484
+│   │   │   │   ├── use-reveal-on-expand.js ← 開け閉めする部品を人が開いたら、見出しをスクロールする枠の上へ寄せる（hook。ui-ux.md の「共通: 開け閉めする部品」）
 │   │   │   │   ├── mesh-group-limit-field.jsx ← 「メッシュのグループの人数」の選択（作成画面と課題エディタで共用・#1257）
 │   │   │   │   ├── teacher-group-manage.jsx ← 組（グループ）管理
 │   │   │   │   ├── teacher-evaluation.jsx ← 採点（点だけの採点簿の表・手順 1〜4・書き出しメニュー）
 │   │   │   │   ├── teacher-overall-grade.jsx ← 総合評価（入れる課題と重み・点・区切り・結果の表・CSV）
-│   │   │   │   ├── teacher-grading-rubric.jsx ← 採点の［基準］のタブ（課題の説明・代表の作品・フェアの確認・基準の文・コピー）と同じまとまりの問い
+│   │   │   │   ├── teacher-overall-chart.jsx ← 総合評価の分布のグラフ（S+A+B・積み上げ帯・点の分布・区切りの線のドラッグ）
+│   │   │   │   ├── teacher-grading-rubric.jsx ← 採点の［基準］のタブ（縦のステッパーで 2-1 課題の説明・2-2 代表の作品・2-3 フェアの確認・2-4 基準の文、各小手順の上部に「AI に相談」・コピー）と同じまとまりの問い
 │   │   │   │   ├── teacher-grading-shapes.jsx ← 採点の［形］のタブ（形の札でまとめて評価を付ける）・席の一覧の色の点・［生徒］の形の札
 │   │   │   │   ├── teacher-evaluation-detail.jsx ← 採点の右の列（選んだ席の点・根拠・コメント・‹ ›・［作品を開く］）
 │   │   │   │   └── teacher-post-assignment.jsx ← 課題配信
@@ -60,6 +67,7 @@ smalruby3-editor/
 │   │   │   ├── carousel/              ← カルーセル（ログイン画面の紹介。デザインシステムの carousel.md）
 │   │   │   ├── classroom-teacher-modal/ ← 先生用フルスクリーンモーダル
 │   │   │   │   ├── classroom-teacher-modal.jsx ← メイン（ダッシュボード/詳細/作成等）
+│   │   │   │   ├── use-escape-to-close.js ← Esc の唯一の受け口。いちばん内側に開いているものだけを閉じる（window のキャプチャの段）#3484
 │   │   │   │   ├── classroom-teacher-modal.css
 │   │   │   │   ├── teacher-login-phase.jsx ← ログイン画面（カルーセル付き）
 │   │   │   │   ├── teacher-google-courses-phase.jsx ← GC コースインポート
@@ -74,7 +82,8 @@ smalruby3-editor/
 │   │   │   ├── use-teacher-auth.js    ← 認証フック（Google/Microsoft 共通）
 │   │   │   ├── use-teacher-classrooms.js ← 課題 CRUD + 自動リフレッシュ
 │   │   │   ├── use-teacher-submissions.js ← 提出管理・一括ダウンロード
-│   │   │   ├── use-teacher-assignment.js ← 課題コンテンツ編集フロー
+│   │   │   ├── use-teacher-assignment.js ← 課題コンテンツ編集フロー（標準課題の新しい版の［違いを見る］［新しい版の内容にする］と standardSource の保存も・#3037）
+│   │   │   ├── use-standard-source.js ← 課題の standardSource から、版を固定した assignment.json と index.json を読む（#3037）
 │   │   │   ├── use-teacher-groups.js ← 組（グループ）管理・複製フロー
 │   │   │   ├── use-teacher-evaluation.js ← 採点のフロー（読み込み/AIで採点/CSV/返却）
 │   │   │   ├── use-overall-grade-settings.js ← 総合評価の設定（クラスごとに localStorage）
@@ -93,17 +102,25 @@ smalruby3-editor/
 │   │   │   ├── use-teacher-panel-polling.js ← パネルのメンバー・提出ポーリング（開いている間・30 秒・タブ表示中）
 │   │   │   ├── use-google-classroom.js ← Google Classroom API 連携
 │   │   │   ├── classroom-error-utils.js ← エラーメッセージ変換
-│   │   │   └── alert.jsx             ← Alert コンテナ（参加しなおす対応）
+│   │   │   └── alert.jsx             ← Alert コンテナ（参加しなおす・ログインしなおす対応）
 │   │   ├── lib/
 │   │   │   ├── classroom-api.js       ← API クライアント (リトライ付き)
 │   │   │   ├── classroom-presence.js  ← 着席判定のしきい値（唯一の定義）
 │   │   │   ├── classroom-teacher-session.js ← 先生ログインの永続化（provider + 最後の課題のみ、トークン非保存）・メニュー出し分け（純粋）#1199
+│   │   │   ├── classroom-teacher-escape.js ← クラス管理の Esc の判定と、隠す前のフォーカスの覚え・探し直し（純粋）#3220 #3484
+│   │   │   ├── classroom-escape-layers.js ← 開いているもの（Esc で閉じる順）の一覧（純粋）#3484
+│   │   │   ├── ime-composing.js       ← 日本語の変換中のキーかの判定 `isImeComposing`（唯一の定義）
+│   │   │   ├── kept-state.js          ← 隠しても残すフォームの値（`useKeptState`・container が持つ下書きの置き場 `useDraftStore`・隠している間だけ残す置き場 `useHideStore`）。共有のフォーム・クラスの設定・作成と再利用の画面・合言葉の欄が使う
 │   │   │   ├── classroom-teacher-reauth.js ← 先生ログインの有効期限切れ（401 判定・クリックからの再認証、純粋）#1250
 │   │   │   ├── classroom-assignment-utils.js ← 課題エディタの純粋ヘルパー
 │   │   │   ├── classroom-assignment-text.js ← 課題のページの文の書式の解析（純粋。保存する文は変えない）
 │   │   │   ├── classroom-assignment-goal.js ← ゴールのカードの数（N・★ M・レッスン。課題の帯と同じ数え方・純粋）
 │   │   │   ├── classroom-read-wait.js ← 参加した直後に始めるボタンを待たせる秒（文字数で 2〜5 秒・純粋）
 │   │   │   ├── classroom-lesson-settings.js ← 課題のレッスンの設定の純粋ロジック（下書き ↔ API の lesson・完了の条件・採点の点）
+│   │   │   ├── classroom-standard-assignments.js ← 標準課題（assignments/）を読み、選んだものを単元の順に並べ、課題の内容（ページ・レッスン・standardSource）に変える純粋ロジック（#3036）。版の比較・違い・先生用の資料の取り出し・［新しい版の内容にする］のページ（#3037）。課題の行の「📘 第 N 時」の札を付ける課題の判断（`standardMarkNumbers`・#3424）。単元の中を何時間目の順に並べるための番号（`standardTimeNumbers`・#3470）。「学校の種類」をどれで始めるか（`initialStandardSchool`・#3431）
+│   │   │   ├── classroom-standard-school-storage.js ← 標準課題の「学校の種類」で前に選んだものを localStorage に読み書きする（#3431）
+│   │   │   ├── classroom-standard-messages.js ← 標準課題の言葉（課題のページに書く言葉。作るときと［新しい版の内容にする］で共有）
+│   │   │   ├── classroom-course-picker.js ← コースの一覧の純粋ロジック（対象・カテゴリの絞り込み・チャレンジの数・機材）
 │   │   │   ├── classroom-lesson-progress.js ← 先生の進み具合の純粋ロジック（座席の色・表の記号・できた人・並べ方・CSV）
 │   │   │   ├── classroom-lesson-summary.js ← パネル・席の詳細・［授業］の行・採点・提出状況.csv のレッスンの要約（純粋ロジック）
 │   │   │   ├── classroom-class-color.js ← クラスの色（帯）を先生のクラスの作成日の順から選ぶ純粋関数
@@ -111,7 +128,7 @@ smalruby3-editor/
 │   │   │   ├── classroom-stream.js ← クラスの［ストリーム］の行（作成・アーカイブ・残り 7 日以内の自動削除の予定）と保存期限のカード `retentionSummary` を組み立てる（純粋）
 │   │   │   ├── classroom-genai-settings.js ← クラスの生成AI・ルビティー設定の下書き・検証・PATCH 差分（純粋）#1277
 │   │   │   ├── classroom-google-share.js ← GC 共有の既定ブロック判定 + 解除導線の文言（純粋）#1184
-│   │   │   ├── classroom-evaluation/ ← sb3-analyzer（静的解析）+ evaluation-utils（総合評価/CSV）+ robot-humanize（ロボットのブロックを日本語に）+ starter-diff（スターターに足したスクリプト）+ grouping（まとまり分け・代表・少ないブロック）+ overall-grade（重み付きの総合評価）+ overall-view（総合評価の画面の表と書き出しの可否）+ grading-csv（採点の CSV の行）+ grading-ai（［基準］のタブの AI の依頼・保存する基準・同じまとまりの直しの計画・例の無い評価）+ grade-consistency（全員の採点の形の署名・まとまりの間の例の引き継ぎ・同じ形で評価が違う作品の照合）+ shape-tags（作品の形の札・形ごとのまとめ）
+│   │   │   ├── classroom-evaluation/ ← sb3-analyzer（静的解析）+ evaluation-utils（総合評価/CSV）+ robot-humanize（ロボットのブロックを日本語に）+ starter-diff（スターターに足したスクリプト）+ grouping（まとまり分け・代表・少ないブロック）+ overall-grade（重み付きの総合評価）+ overall-view（総合評価の画面の表と書き出しの可否）+ grading-csv（採点の CSV の行）+ grading-ai（［基準］のタブの AI の依頼・送る観点・小手順の状態・保存する基準・同じまとまりの直しの計画・例の無い評価） + grade-distribution（課題ごとの評価の分布と目安 `GRADE_TARGETS`）+ overall-chart（総合評価のグラフの帯・点の位置・区切りの線の動かし方） + grade-consistency（全員の採点の形の署名・まとまりの間の例の引き継ぎ・同じ形で評価が違う作品の照合）+ shape-tags（作品の形の札・形ごとのまとめ）
 │   │   │   ├── classroom-kick-request-storage.js ← 退室依頼の localStorage 永続化 (#692)
 │   │   │   ├── classroom-seat-selection.js ← 席選択の純粋ロジック（番号入力の検証・ポーリング判定・定数）
 │   │   │   ├── classroom-continue-options.js ← 続きに使える提出物の正規化・参加したあとの始め方を 1 つに決める decideStartMethod（純粋）#1201 #1202 #1793
@@ -170,6 +187,7 @@ CDK スタック定義。以下のリソースを作成:
 | `handleJoinClassroom()` | 課題に参加 |
 | `handleVerifySession()` | セッション検証 |
 | `handleCreateSubmission()` | 提出 (Presigned URL 生成) |
+| `handleCompleteSubmission()` | 提出の確定 (S3 の作品を確かめて submitted に。前の提出を消す) |
 | `handleListSubmissions()` | 提出一覧 |
 | `handleUpdateSubmission()` | 提出更新 (返却・コメント) |
 | `handleSetAssignment()` | 課題コンテンツ設定 (ページ + スターター、Presigned URL 生成) |
@@ -180,6 +198,7 @@ CDK スタック定義。以下のリソースを作成:
 | `handleListPeerSubmissions()` | 他者参照: 同じ課題の提出済みクラスメイトの席番号・提出日時・画像 URL・スプライト名だけを返す（`.sb3`・ニックネーム・コメントは返さない。`peerView` で 403 `peer-view-off` / `not-submitted`）#1239 |
 | `validatePeerView()` / `peerViewOf()` | 課題設定「他者参照」（`none` / `always` / `afterSubmit`）の検証（未送信は undefined）と読み出し（未設定は `none`）#1239 |
 | `validateMeshGroupLimit()` / `meshGroupLimitOf()` | 課題のメッシュのグループの人数の上限（`6` / `0` = 制限なし）の検証（未送信は undefined・不正値は `ValidationError`）と読み出し（未設定は `0` = 制限なし。応答は常に `6` か `0`）#1255 |
+| `validateLessonDateUndecided()` / `lessonDateUndecidedOf()` | 課題の授業日が未定（`lessonDateUndecided`）の検証（boolean・未送信と `null` は undefined・不正値は `ValidationError`）と読み出し（属性の無い課題は `false`。`lessonDateUndecidedOf` は `class-assignments-lib.ts`）#3481 |
 | `validateGenaiSetting()` / `genaiSettingOf()` | クラスの生成AI設定 `genai` の検証（保存済みの値に部分更新を重ね、service / https URL / 有効化条件を検証）と読み出し（未設定は無効）#1275 |
 | `validateRubyteeSetting()` / `rubyteeSettingOf()` | クラスのルビティー設定 `rubytee`（`enabled` / `confirmed`）の検証（保存済みの値に部分更新を重ねる）と読み出し（未設定は無効・`confirmed` の無い既存の設定は `false`）#1275 #1411 |
 | `studentAiSettingsOf()` | 生徒向け応答に載せるクラスの AI 設定（`confirmed` を除く）#1275 |
@@ -187,6 +206,11 @@ CDK スタック定義。以下のリソースを作成:
 | `handleListNotifications()` | お知らせ一覧 + 未読数 (EPIC #1111) |
 | `handleMarkNotificationsRead()` | お知らせ既読化 (ids 省略で全既読) |
 | `handleCreateGroup()` / `handleListGroups()` / `handleUpdateGroup()` | 組（グループ）の作成・一覧・更新/アーカイブ |
+| `handleListClassAssignments()` | 生徒: 同じクラスのアクティブな課題の一覧と自分の状態（`class-assignments-lib.ts` で判断） |
+| `handleSwitchClassroom()` | 生徒: 同じクラスの別の課題へ、同じ席番号・ニックネームで移る（`classSeatId` が同じ行は使い直す。ほかの生徒の席は 409） |
+| `handleCreateSwitchKickRequest()` / `handleGetSwitchKickRequest()` | 生徒: 移る先の席を空けてもらう依頼と、その見張り（`seatFree` / `requestActive`） |
+| `handleGetGroupPresence()` | 先生: ［いまの様子］の、席番号ごとに開いている課題 |
+| `buildJoinedResponse()` | 参加（join）と移る（switch）の共通の応答 |
 | `handleDuplicateClassroom()` | 課題の複製（課題コンテンツの S3 オブジェクトコピー含む。採点は `gradingForDuplicate()` で基準だけをコピー） |
 | `handleGetGrading()` / `handleSetGrading()` | 課題の採点の読み書き（予約キー `grading#<classroomId>` の項目。PUT は送ったキーだけを SET）#2422 |
 | `validateGradingUpdate()` / `mergeGrading()` / `gradingOf()` / `gradingByteSize()` / `gradingForDuplicate()` | 採点の検証（大きさの上限）・送ったキーの重ね合わせ・読み出し・全体の大きさ・再利用でコピーする部分 #2422 |
@@ -245,7 +269,7 @@ GOOGLE_ID_TOKEN=eyJ... docker compose run --rm -w /app/infra/smalruby-classroom 
 | `use-teacher-classrooms.js` | 課題 CRUD、メンバー管理、30秒ごとの自動リフレッシュ |
 | `use-teacher-submissions.js` | 提出一覧、返却、コメント、全作品一括ダウンロード |
 | `use-google-classroom.js` | Google Classroom コース取得・インポート |
-| `use-student-submit.js` | 生徒の提出フロー (サムネイル/スクリーンショット生成 + S3 アップロード) |
+| `use-student-submit.js` | 生徒の提出フロー (サムネイル/スクリーンショット生成 + S3 アップロード + アップロード後の確定) |
 
 ### `packages/scratch-gui/src/components/classroom-modal/classroom-modal.jsx`
 
@@ -266,15 +290,19 @@ GOOGLE_ID_TOKEN=eyJ... docker compose run --rm -w /app/infra/smalruby-classroom 
 | `classroom-modal/teacher-view-layout.jsx` | `TeacherScreen`（いまいる所を持つトップレベル画面）と `TeacherSubView`（パネル内サブ画面。`as="form"` で `<form>` になる。`onClose` を渡すとタイトルが「✕ ＋ 見出し」の行になる）。タブの行 → タイトル → 説明 → エラー → 本文 → フッター の順を固定する。`breadcrumbs` は紫のヘッダーへ運ばれる（`teacher-breadcrumbs.jsx`） |
 | `classroom-modal/teacher-breadcrumbs.jsx` | `TeacherBreadcrumbs`（いまいる所「クラス管理 › クラス名 › 課題名」）。`BreadcrumbSlotContext` で渡されたヘッダーの要素へポータルで描く（無ければその場に描く）。いまの画面は太字で `aria-current="page"`、長い名前は「…」で切って `title` に全体。`breadcrumbMessages`（「クラス管理」・nav の名前） |
 | `classroom-modal/teacher-close-row.jsx` | `TeacherCloseRow`（1 つの物を編集する画面の本文の上の「✕ ＋ 見出し」の行）。✕ は `onClose`（行き先は画面ごと）、`unsaved` のときは先に行の中で「変更を破棄しますか？」［キャンセル］［破棄］を聞く。右端は `children`（課題詳細の参加コード・［課題を保存］）。`TeacherSubView` は `onClose` を渡すとタイトルをこの行にする。`closeRowMessages`（✕ の名前・確認の文） |
+| `classroom-modal/standard-file-list.jsx` | 標準課題の資料の一覧（「先生だけ」「生徒にも見せる」の札。名前は `classroom-standard-messages.js` の `standardFileLabel` で、先生用のワークシートは「ワークシート（記入例）」）。「標準課題から作成」の右の枠と、作った課題の［説明］で使う（#3037） |
+| `classroom-modal/teacher-standard-assignments.jsx` | 「標準課題から作成」のサブ画面（#3036）。学校の種類の絞り込み・単元と時間の一覧（単元ごと・時間ごとのチェック）・右の中身・［作成］／［N 件を作成］。`index.json` と、選んだ課題の `assignment.json` を読み、［作成］で `buildStandardCreations` の結果を `onCreate` に渡す。作るのは `use-teacher-groups.js` の `handleCreateFromStandard`（課題を作り、`PUT /assignment` でページ・レッスン・`standardSource` を入れる） |
 | `classroom-modal/teacher-class-tabs.jsx` | `TeacherClassTabs`（クラスの中のタブ［ストリーム］［授業］［採点］と、tablist の外の［⚙ クラスの設定］）。クラスの画面と採点の画面で使う。`classTabMessages` |
 | `classroom-teacher-modal/teacher-header.jsx` | `TeacherHeader`（紫のヘッダー「← エディタに戻る｜いまいる所」＋ 右にベル・アバター）。いまいる所はポータルで運び込まれる要素（`slotRef`）。共有 `Modal` のヘッダーは隠す |
 | `classroom-modal/class-ai-settings.jsx` | クラス設定の「このクラスで使う AI」欄。「学校の生成AI に相談」（使わない / Gemini / ChatGPT / その他）とルビティー（トグル）の 2 行に、それぞれ生徒の画面に起こることを書く。生成AI を選ぶとその行の下に条件・必須の確認・URL を、ルビティーをオンにするとその行の下に条件・必須の確認を開く。下書きは親のクラス設定フォームが持ち、「保存」で変わった項目だけ送る |
 | `classroom-modal/class-ai-student-preview.jsx` | クラス設定フォームの右に出す「生徒の画面はこうなります」の見本（CSS だけで描く）。未保存の入力に合わせて、コード・Ruby 両方の「AI に相談」の顔と、顔のパネルの［ルビティーにまかせる］の有無を変える。幅 1100px 未満では出さない |
 | `classroom-modal/classroom-button.jsx` | `ClassroomButton`（`variant="primary" / "secondary" / "text" / "danger"`）。ボタンの見た目はここだけが持つ（Scratch の形・高さ 36px。[`../design-system/components/buttons.md`](../design-system/components/buttons.md) の「クラス管理のボタン」） |
 | `classroom-modal/classroom-tab.jsx` | `ClassroomTab`（下に線のタブ。選ばれたら主の色の文字と 3px の線）。並びは `styles.tabList` の `role="tablist"` で包み、右端のボタンは tablist の外の同じ行に置く（[`../design-system/components/tabs.md`](../design-system/components/tabs.md) の「クラス管理のタブ」） |
-| `classroom-modal/teacher-class-card.jsx` | クラス一覧のカード `ClassCard`（色の帯・要約・次の授業日・札、下に［採点］［⚙ 設定］⋮）と、⋮ の「アーカイブ」の確認 `ArchiveClassDialog` |
+| `classroom-modal/teacher-class-card.jsx` | クラス一覧のカード `ClassCard`（色の帯・要約・次の授業日・札、下に［採点］［⚙ 設定］⋮）と、⋮ の「アーカイブ」の確認 `ArchiveClassDialog`（`ClassroomConfirmDialog` を使う） |
+| `classroom-modal/classroom-confirm-dialog.jsx` | クラス管理の確認のダイアログ `ClassroomConfirmDialog`（問い・説明・［キャンセル］と決める方。決める方にフォーカス・［キャンセル］で閉じる・送っている間は `aria-busy`（Esc でも閉じない。先生の画面では Esc は［キャンセル］と同じ）・`confirmHref` で新しいタブに開くリンク）。使い分けは `docs/design-system/components/confirm.md` の「クラス管理の確認」 |
+| `external-link-icon/external-link-icon.jsx` | 外部リンクのアイコン `ExternalLinkIcon`（インラインの SVG・`currentColor`・読み上げ用の「（新しいタブで開きます）」）。新しいタブで開くリンクの文字の後ろに置く。クラス管理の外（エディタのヘッダーなど）と共通の部品 |
 | `classroom-modal/teacher-review-band.jsx` | クラス一覧の上の「確認が必要な課題」`TeacherReviewBand`。課題の一覧の各課題の `unreturnedCount` を読み、返却していない提出がある課題を最大 3 件出す（提出の一覧は問い合わせない） |
-| `lib/classroom-class-list-summary.js` | クラス一覧の要約の純粋関数: 授業日 `lessonDateKey`（UTC の ISO を利用者の時間帯の日付に直す）、次の授業日 `nextLessonFor`、「確認が必要な課題」`reviewItems`（`unreturnedCount` を読む。数がそろわなければ null）、ストリームの「いまの課題」`currentAssignmentFor`（授業日が今日、無ければいちばん近い授業日） |
+| `lib/classroom-class-list-summary.js` | クラス一覧の要約の純粋関数: 授業日 `lessonDateKey`（UTC の ISO を利用者の時間帯の日付に直す）、次の授業日 `nextLessonFor`、「確認が必要な課題」`reviewItems`（`unreturnedCount` を読む。数がそろわなければ null）、ストリームの「いまの課題」`currentAssignmentFor`（授業日が今日、無ければいちばん近い授業日）。授業日が未定の課題 `isLessonDateUndecided`（`lessonDateKey` は null を返す）とその数 `undecidedLessonCountFor`（#3470） |
 | `lib/classroom-class-color.js` | クラスの色（帯の色）を先生のクラスの一覧の作成日の順（取れなければ id のハッシュ）から選ぶ純粋関数 `classColorFor` / `classColorStyle` と色の一覧 `CLASS_COLORS`（[`ui-ux.md`](ui-ux.md) の「共通: クラスの色」） |
 
 画面側で `<h2 className={styles.xxxTitle}>` やボタンのクラスを書き起こさないこと
@@ -285,7 +313,8 @@ GOOGLE_ID_TOKEN=eyJ... docker compose run --rm -w /app/infra/smalruby-classroom 
 
 | ファイル | 責務 |
 |---------|------|
-| `classroom-teacher-modal.jsx` | 先生モーダル本体（ダッシュボード、課題詳細、作成、課題配信） |
+| `classroom-teacher-modal.jsx` | 先生モーダル本体（ダッシュボード、課題詳細、作成、課題配信）。隠すとき（「← エディタに戻る」）にフォーカスの場所とクラスのタブ（［ストリーム］［授業］）を覚え、「クラス管理に戻る」で戻す。画面は隠すとアンマウントされるので、どれもコンテナ（`containers/classroom-teacher-modal.jsx`）の ref に置く。［授業］の開いていた行と読んだ数は `boardRowMemory`（`{hidden, rows}`）に置き、コンテナが隠す前に `hidden` を立てる。ボードは見えている間にアンマウントされたとき（課題・クラス一覧へ移った）だけ忘れる。開いていた画面（クラスの設定・課題の作成・再利用）と欄の値（クラスの設定の欄・課題の名前・合言葉）は `screenMemory`（`{hidden, stores}`）に画面ごとの名前（`class-list`・`class-settings:<groupId>`・`board:<groupId>`・`passcode:<groupId>`）で置き、`useHideStore` で読む。見えている間に画面がアンマウントされたら、その名前の値を忘れる。隠している間に画面が切りかわった（ログアウトした・別のクラスを選んだなど）ときは、隠した画面は見えている間にアンマウントされないので、コンテナが隠したときの場所（phase・クラス・課題）を覚えておき、「クラス管理に戻る」で別の場所に戻ったら、画面を描く前に `screenMemory` と `boardRowMemory` の中身を捨てる（`useForgetIfMovedWhileHidden`）。決めるのは見せたときなので、少し遅れてマウントされる画面（クラスの一覧の読みこみ中など）の値を誤って捨てない。ログインが切れてログインし直しを待つ間（`sessionResumeRef` がある間）は場所を `null` にして決めず、ログインし直したあとの場所で決める（同じ先生は隠した場所に戻るので残り、別の先生はクラス一覧から始まるので捨てる） |
+| `use-escape-to-close.js` | Esc の唯一の受け口（window のキャプチャの段で受けて止める）。いちばん内側に開いているもの（`useEscapeLayer` で登録したもの）だけを閉じ、何も開いていなければ何もしない。変換中・送っている間のダイアログでは閉じない（#3484） |
 | `teacher-login-phase.jsx` | ログイン画面（Google / Microsoft ボタン + カルーセル。カルーセルの部品は `src/components/carousel/carousel.jsx`、画像 `carousel-*.png` は `tools/playwright-verify/capture-classroom-login-carousel.mjs` が作る） |
 | `teacher-google-courses-phase.jsx` | Google Classroom コースインポート画面 |
 | `teacher-notifications.jsx` | お知らせセンター（🔔 + 未読バッジ + 一覧パネル、EPIC #1111） |

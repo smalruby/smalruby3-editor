@@ -1,0 +1,69 @@
+@import '../../css/smalruby-tokens.css';
+
+/* The two ways to run: a label and a one-line description, so the item wraps and is taller than the
+   34px row of the upstream menu items (44px or more to press). */
+.mode-item {
+    line-height: 1.4;
+    white-space: normal;
+    padding: 0.5rem 10px;
+    min-height: 2.75rem;
+}
+
+.mode {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.25rem;
+}
+
+/* The same check as the settings menu (settings-menu.css .check): hidden unless selected */
+.check {
+    flex-shrink: 0;
+    margin: 0.25rem 0.25rem 0 0;
+    visibility: hidden;
+}
+
+[dir='rtl'] .check {
+    margin: 0.25rem 0 0 0.25rem;
+}
+
+.selected {
+    visibility: visible;
+}
+
+.text {
+    display: flex;
+    flex-direction: column;
+}
+
+.description {
+    font-size: 0.6875rem;
+    font-weight: normal;
+    opacity: 0.9;
+}
+
+/* The chip next to "ArtecRobo" in the menu bar: white on the purple bar ($color-primary on white is 4.7:1) */
+.chip {
+    margin-right: 0.25rem;
+    padding: 0 0.5rem;
+    border-radius: 999px;
+    background-color: $ui-white;
+    color: $color-primary;
+    font-size: 0.6875rem;
+    font-weight: bold;
+    line-height: 1.25rem;
+    white-space: nowrap;
+}
+
+/* The menu of the two ways to run (role="menu", so the menuitemradio has an ARIA parent): no box of its own,
+   the items look the same as before. The divider of the section goes on the outer <li> */
+.mode-group-item {
+    display: block;
+    margin: 0;
+    padding: 0;
+}
+
+.mode-group {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}

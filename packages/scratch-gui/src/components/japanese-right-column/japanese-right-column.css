@@ -1,0 +1,53 @@
+@import '../../css/smalruby-tokens.css';
+
+/* The sprites and backdrops keep their own layout in the column of the GUI. */
+.targets {
+    display: contents;
+}
+
+/* One line under the console: whose program is edited, and the way to the sprites. It has the look of
+   the header of the backpack on the left (backpack.css), with its bottom at the bottom of the window (#3197). */
+.strip {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: $space-small;
+    margin-top: 0.5rem;
+    margin-bottom: 0;
+    padding: 0.25rem 0.625rem;
+    border: 1px solid $ui-black-transparent;
+    border-top-left-radius: $space;
+    border-top-right-radius: $space;
+    background-color: $ui-white;
+    color: $text-primary;
+    font-size: 0.85rem;
+}
+
+.program {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.name {
+    font-weight: $font-weight-bold;
+}
+
+.link {
+    flex-shrink: 0;
+    margin-left: auto;
+    padding: 0;
+    border: none;
+    background: none;
+    /* the blue of text links: $motion-primary is 2.9:1 on white, too light for small text */
+    color: $color-action;
+    font-size: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.link:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+}

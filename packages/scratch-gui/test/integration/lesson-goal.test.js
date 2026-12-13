@@ -61,6 +61,37 @@ const isGoalDone = () => driver.executeScript('return window.__lessonGoalDone ==
 
 const waitForGoalDone = () => driver.wait(isGoalDone, 10000, 'goal was not satisfied');
 
+// The goals of `rubyEdited` (#3059): the goal itself, and `said` on its own monitor to know the
+// script did run, so that "not satisfied" is not only "not run yet".
+const attachRubyEditedGoals = (text) =>
+    driver.executeScript(
+        `window.__rubyEditedDone = false;
+         window.__saidDone = false;
+         window.smalruby.lessonGoal.attach([{type: 'rubyEdited'}], () => { window.__rubyEditedDone = true; });
+         window.smalruby.lessonGoal.attach([{type: 'said', text: arguments[0]}], () => { window.__saidDone = true; });`,
+        text,
+    );
+
+const isRubyEditedDone = () => driver.executeScript('return window.__rubyEditedDone === true;');
+
+const waitForSaid = () =>
+    driver.wait(
+        () => driver.executeScript('return window.__saidDone === true;'),
+        10000,
+        'the script did not run (said was not satisfied)',
+    );
+
+const clickByTestId = (testId) =>
+    driver.executeScript(`document.querySelector('[data-testid="${testId}"]').click();`);
+
+// The run button of the Ruby tab runs the script at the cursor.
+const runLineFromRubyTab = async (lineNumber) => {
+    await driver.executeScript('window.monacoEditor.setPosition({lineNumber: arguments[0], column: 1});', lineNumber);
+    await clickByTestId('ruby-toolbar-execute');
+};
+
+const SAY_PROGRAM = 'when_flag_clicked do\n  say("書きかえた")\nend\n';
+
 describe('Lesson goal monitor', () => {
     beforeAll(async () => {
         driver = await getDriver();
@@ -134,7 +165,63 @@ describe('Lesson goal monitor', () => {
         expect(await isGoalDone()).toBe(true);
     });
 
+    describe('rubyEdited: the Ruby edited in the Ruby tab and run (#3059)', () => {
+        test('editing the Ruby and running it by the run button of the Ruby tab satisfies rubyEdited', async () => {
+            await loadUri(uri);
+            await waitForLessonGoalHook();
+            await attachRubyEditedGoals('書きかえた');
+            await rubyHelper.fillInRubyProgram(SAY_PROGRAM);
+
+            await runLineFromRubyTab(2);
+            await waitForSaid();
+            await driver.wait(isRubyEditedDone, 10000, 'rubyEdited was not satisfied');
+            expect(await isRubyEditedDone()).toBe(true);
+        });
+
+        test('running the Ruby by the run button of the Ruby tab without editing it does not satisfy rubyEdited', async () => {
+            await loadUri(uri);
+            await waitForLessonGoalHook();
+            // The blocks are made from the Ruby before the goal is attached: the Ruby tab then
+            // shows the Ruby of the blocks, not changed.
+            await putRubyProgram(SAY_PROGRAM, 'event_whenflagclicked');
+            await clickByTestId('gui-tab-ruby');
+            await driver.wait(
+                async () => (await rubyHelper.currentRubyProgram()).includes('書きかえた'),
+                10000,
+                'the Ruby tab did not show the program',
+            );
+            await driver.sleep(500);
+            await attachRubyEditedGoals('書きかえた');
+
+            await runLineFromRubyTab(2);
+            await waitForSaid();
+            await driver.sleep(500);
+            expect(await isRubyEditedDone()).toBe(false);
+        });
+
+        test('editing the Ruby and running it by the green flag on the Ruby tab satisfies rubyEdited', async () => {
+            await loadUri(uri);
+            await waitForLessonGoalHook();
+            await attachRubyEditedGoals('書きかえた');
+            await rubyHelper.fillInRubyProgram(SAY_PROGRAM);
+
+            await driver.findElement({ css: '[class*="green-flag_green-flag_"]' }).click();
+            await waitForSaid();
+            await driver.wait(isRubyEditedDone, 10000, 'rubyEdited was not satisfied');
+            expect(await isRubyEditedDone()).toBe(true);
+        });
+    });
+
     test('completing the open challenge shows "You did it!" and records it', async () => {
+        // 前の記録がある状態で起動し（Redux の写しに入る）、localStorage だけを消してから始める。jest.retryTimes で
+        // 流し直したときと同じ状態で、写しにある記録でも localStorage に書き戻すことを確かめる（#2978）
+        await loadUri(uri);
+        await driver.executeScript(
+            `window.localStorage.setItem('smalruby:lessonProgress', JSON.stringify({
+                version: 1,
+                challenges: {'blocks-l1-key-sound': {completedAt: '2026-01-01T00:00:00.000Z'}},
+            }));`,
+        );
         await loadUri(uri);
         await waitForLessonGoalHook();
         await driver.executeScript(`
@@ -156,14 +243,23 @@ describe('Lesson goal monitor', () => {
         const saved = await driver.executeScript(
             `return JSON.parse(window.localStorage.getItem('smalruby:lessonProgress'));`,
         );
+        // 写しにあった前の記録を書き戻す（できた日時は最初のまま）
         expect(saved.challenges['blocks-l1-key-sound']).toEqual(
-            expect.objectContaining({ courseId: 'kyou-kara-programmer', lessonId: 'blocks-l1' }),
+            expect.objectContaining({
+                completedAt: '2026-01-01T00:00:00.000Z',
+                courseId: 'kyou-kara-programmer',
+                lessonId: 'blocks-l1',
+            }),
         );
 
         await driver.executeScript(`document.querySelector('[data-testid="lesson-completed-toast-close"]').click();`);
-        await driver.sleep(300);
-        const toasts = await driver.findElements({ css: '[data-testid="lesson-completed-toast"]' });
-        expect(toasts.length).toBe(0);
+        // 閉じるのを待つ（決まった時間だけ待つと、遅い CI で落ちる。落ちると jest.retryTimes で流し直し、
+        // 前の試行の記録が写しに残ったまま始まる・#2978）
+        await driver.wait(
+            async () => (await driver.findElements({ css: '[data-testid="lesson-completed-toast"]' })).length === 0,
+            5000,
+            'the completed toast did not close',
+        );
         await driver.executeScript(`window.smalruby.lessonGoal.closeLesson();`);
     });
 });

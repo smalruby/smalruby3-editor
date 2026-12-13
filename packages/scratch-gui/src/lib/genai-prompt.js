@@ -14,6 +14,8 @@ const PROBLEM_KINDS = [
     { id: 'wrong-answer', label: '答えが合わない', starter: '〜になるはずなのに、〜と表示される' },
     { id: 'how-write', label: 'どう書けばいいかわからない', starter: '〜するには、どう書けばいい？' },
     { id: 'how-think', label: '問題の考え方がわからない', starter: '〜を求める問題で、どう考えればいいかわからない' },
+    // A student studying for the test wants a problem like it to practice (#2661).
+    { id: 'exam-practice', label: '試験に近い問題で練習したい', starter: '共通テストの〜のような問題で練習したい' },
 ];
 
 // The kinds each tab offers, in order.
@@ -234,11 +236,11 @@ const splitPrompt = (prompt, count) => {
     chunks.push(current.join('\n'));
     const total = chunks.length;
     return chunks.map((chunk, index) => {
-        const head = `【${total} つに分けた ${index + 1} つ目】`;
+        const head = `【${total} こに分けた ${index + 1} 番目】`;
         const tail =
             index < total - 1
-                ? `\n\n（続きがあります。${total} つ全部届くまで、返事は「受け取りました」とだけ書いてください）`
-                : `\n\n（これで全部です。${total} つをまとめて 1 つの相談として読んでください）`;
+                ? `\n\n（続きがあります。${total} こ全部届くまで、返事は「受け取りました」とだけ書いてください）`
+                : `\n\n（これで全部です。${total} こをまとめて 1 つの相談として読んでください）`;
         return `${head}\n${chunk}${tail}`;
     });
 };

@@ -17,16 +17,20 @@
  * right away, following the lesson while page 1 is still the generated text,
  * and otherwise only after the teacher says yes (shouldAskOverwrite).
  */
-import { completionTarget, createLessonDraft, setLessonChecked } from './classroom-lesson-settings.js';
+import {
+    completionTarget,
+    createLessonDraft,
+    setLessonChecked,
+    withDefaultMarks,
+} from './classroom-lesson-settings.js';
 import { COURSES } from './lessons/courses.js';
 import { en as lessonsEn, ja as lessonsJa, jaHira as lessonsJaHira } from './lessons/lessons.locale.js';
 
 const LESSON_MESSAGES = { ja: lessonsJa, 'ja-Hira': lessonsJaHira, en: lessonsEn };
 
 // One template per language. Each line is a function so plural forms (en)
-// and optional lines stay readable. Students read this, so counts use 「こ」
-// (「11 こ」reads better than「11 つ」for 10 and more); the teacher's UI keeps
-// 「つ」.
+// and optional lines stay readable. Counts use 「こ」 (「11 こ」reads better
+// than「11 つ」for 10 and more), the same as the rest of the UI.
 const TEXT = {
     ja: {
         intro: (course) => `「${course}」のレッスンにチャレンジしよう！`,
@@ -160,12 +164,17 @@ export const overwriteDescriptionPages = (pages, text) => withFirstText(pages, t
 
 /**
  * The lesson an assignment made with［＋ 作成 ▾］→「レッスン」starts with:
- * the first lesson of the first course, all its challenges.
+ * the first lesson of the first course, all its challenges with the lesson's
+ * default marks (★ required unless advanced・#2794).
  * @param {Array<object>} [courses] - courses (for tests)
  * @returns {?object} lesson draft (null without courses)
  */
 export const firstLessonDraft = (courses = COURSES) => {
     const course = courses[0];
     if (!course || course.lessons.length === 0) return null;
-    return setLessonChecked(createLessonDraft(course.id), course, course.lessons[0].id, true);
+    return withDefaultMarks(
+        null,
+        setLessonChecked(createLessonDraft(course.id), course, course.lessons[0].id, true),
+        course,
+    );
 };

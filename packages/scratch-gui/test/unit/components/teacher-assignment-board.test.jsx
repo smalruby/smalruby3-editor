@@ -4,6 +4,8 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import TeacherAssignmentBoard from '../../../src/components/classroom-modal/teacher-assignment-board.jsx';
+import { resetStandardIndexCache } from '../../../src/containers/use-standard-source.js';
+import TeacherEscapeScope, { pressEscape } from '../../helpers/teacher-escape-scope.jsx';
 
 const classroom = (over = {}) => ({
     classroomId: 'c1',
@@ -390,17 +392,17 @@ describe('TeacherAssignmentBoard — Stream / Classwork tabs (#1301, B5)', () =>
     test('the header path says the class; a sub view links back to the class (#1956 Q2)', () => {
         const crumbs = () => byTestId('classroom-breadcrumbs').textContent;
         renderStream();
-        expect(crumbs()).toBe('Class Management›技術 2026年度');
+        expect(crumbs()).toBe('Class Management›技術 2026 school year');
         expect(byTestId('classroom-breadcrumb-assignments')).not.toBeInTheDocument();
 
         fireEvent.click(byTestId('classroom-board-tab-classwork'));
-        expect(crumbs()).toBe('Class Management›技術 2026年度');
+        expect(crumbs()).toBe('Class Management›技術 2026 school year');
 
         clickCreateItem('classroom-board-create');
-        expect(crumbs()).toBe('Class Management›技術 2026年度›Create an assignment');
+        expect(crumbs()).toBe('Class Management›技術 2026 school year›Create an assignment');
         fireEvent.click(byTestId('classroom-breadcrumb-assignments'));
         expect(byTestId('classroom-board-tab-classwork')).toHaveAttribute('aria-selected', 'true');
-        expect(crumbs()).toBe('Class Management›技術 2026年度');
+        expect(crumbs()).toBe('Class Management›技術 2026 school year');
     });
 
     test('「クラス管理」 in the path goes back to the class list', () => {
@@ -427,7 +429,7 @@ describe('TeacherAssignmentBoard — Stream / Classwork tabs (#1301, B5)', () =>
         fireEvent.click(byTestId('classroom-board-class-settings'));
         expect(byTestId('classroom-board-settings-view')).toBeInTheDocument();
         expect(byTestId('classroom-breadcrumbs').textContent).toBe(
-            'Class Management›技術 2026年度›Class settings',
+            'Class Management›技術 2026 school year›Class settings',
         );
         fireEvent.click(byTestId('classroom-class-settings-cancel'));
         expect(byTestId('classroom-board-settings-view')).not.toBeInTheDocument();
@@ -637,6 +639,24 @@ describe('TeacherAssignmentBoard — one［＋ 作成 ▾］menu (B6)', () => {
         clickCreateItem('classroom-board-create-topic');
         expect(byTestId('classroom-topic-add-input').value).toBe('');
     });
+
+    test('Escape in the add-topic dialog is Cancel, and the focus goes back to［＋ 作成 ▾］(#3484)', () => {
+        const props = defaultProps();
+        render(
+            <IntlProvider locale="en">
+                <TeacherEscapeScope>
+                    <TeacherAssignmentBoard {...props} initialTab="classwork" />
+                </TeacherEscapeScope>
+            </IntlProvider>,
+        );
+        clickCreateItem('classroom-board-create-topic');
+        fireEvent.change(byTestId('classroom-topic-add-input'), { target: { value: '書きかけ' } });
+        pressEscape(fireEvent);
+        expect(byTestId('classroom-topic-add-dialog')).not.toBeInTheDocument();
+        expect(props.onUpdateGroupTopics).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(byTestId('classroom-board-create-menu'));
+        expect(byTestId('classroom-board')).toBeInTheDocument();
+    });
 });
 
 describe('TeacherAssignmentBoard — topic sections (B6)', () => {
@@ -671,6 +691,46 @@ describe('TeacherAssignmentBoard — topic sections (B6)', () => {
         fireEvent.click(byTestId('classroom-topic-menu-第1回'));
         fireEvent.click(byTestId('classroom-topic-remove-第1回'));
         expect(props.onUpdateGroupTopics).toHaveBeenCalledWith('g1', { action: 'remove', name: '第1回' });
+    });
+    test('Escape drops the rename and puts the focus back on the heading ⋮ (#3484)', () => {
+        const props = defaultProps();
+        props.group = { groupId: 'g1', name: '技術', year: 2026, topics: ['第1回'] };
+        render(
+            <IntlProvider locale="en">
+                <TeacherEscapeScope>
+                    <TeacherAssignmentBoard {...props} initialTab="classwork" />
+                </TeacherEscapeScope>
+            </IntlProvider>,
+        );
+        fireEvent.click(byTestId('classroom-topic-menu-第1回'));
+        // Escape with the ⋮ menu open closes the menu only.
+        pressEscape(fireEvent);
+        expect(byTestId('classroom-topic-menu-第1回-list')).toBeNull();
+        expect(document.activeElement).toBe(byTestId('classroom-topic-menu-第1回'));
+
+        fireEvent.click(byTestId('classroom-topic-menu-第1回'));
+        fireEvent.click(byTestId('classroom-topic-rename-第1回'));
+        const input = byTestId('classroom-topic-rename-input-第1回');
+        act(() => input.focus());
+        fireEvent.change(input, { target: { value: '第一回' } });
+        pressEscape(fireEvent);
+        expect(byTestId('classroom-topic-rename-input-第1回')).toBeNull();
+        expect(byTestId('classroom-board-section-title-第1回').textContent).toBe('第1回');
+        expect(props.onUpdateGroupTopics).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(byTestId('classroom-topic-menu-第1回'));
+    });
+
+    test('the Enter that commits an IME conversion does not end the rename', () => {
+        const props = defaultProps();
+        props.group = { groupId: 'g1', name: '技術', year: 2026, topics: ['第1回'] };
+        renderBoard(props);
+        fireEvent.click(byTestId('classroom-topic-menu-第1回'));
+        fireEvent.click(byTestId('classroom-topic-rename-第1回'));
+        const input = byTestId('classroom-topic-rename-input-第1回');
+        fireEvent.change(input, { target: { value: '第一回' } });
+        fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
+        expect(byTestId('classroom-topic-rename-input-第1回')).toBeInTheDocument();
+        expect(props.onUpdateGroupTopics).not.toHaveBeenCalled();
     });
 });
 
@@ -817,6 +877,12 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
         expect(byTestId('classroom-board-current-fullscreen')).not.toBeInTheDocument();
     });
 
+    test('only undecided lesson dates: tells how to decide one, not "no assignments" (#3470)', () => {
+        renderStream({ classrooms: [classroom({ lessonDateUndecided: true, sortDate: new Date().toISOString() })] });
+        expect(byTestId('classroom-board-current-empty')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-current-undecided')).toHaveTextContent('[Set to today]');
+    });
+
     test('the deadline card is red only within 7 days; otherwise a grey line with the next one', () => {
         const { unmount } = renderStream({
             classrooms: [classroom({ assignmentName: 'ずっと先', expiresAt: new Date(Date.now() + 30 * DAY).toISOString() })],
@@ -880,5 +946,591 @@ describe('TeacherAssignmentBoard — the create menu has an icon on each item (#
         expect(items.every((el) => el.querySelector('[aria-hidden="true"]'))).toBe(true);
         const hr = list.querySelector('hr');
         expect(hr.nextElementSibling.getAttribute('data-testid')).toBe('classroom-board-create-topic');
+    });
+});
+
+describe('TeacherAssignmentBoard — みんなの課題 (#2789)', () => {
+    const catalogShared = (over = {}) => ({
+        showCatalog: true,
+        catalogTab: 'all',
+        catalogItems: [],
+        catalogCursor: null,
+        catalogLoading: false,
+        sharedDetail: null,
+        lastImported: null,
+        reportSent: false,
+        broadenTarget: null,
+        broadenDone: false,
+        handleOpenCatalog: jest.fn(),
+        handleCloseCatalog: jest.fn(),
+        handleCatalogTabChange: jest.fn(),
+        handleApplyCatalogFilters: jest.fn(),
+        handleLoadMoreCatalog: jest.fn(),
+        handleOpenSharedDetail: jest.fn(),
+        handleCloseSharedDetail: jest.fn(),
+        handleImportShared: jest.fn(),
+        handleSetSharedStatus: jest.fn(),
+        handleReportShared: jest.fn(),
+        handleOpenPasscodeImport: jest.fn(),
+        handleOpenShareFor: jest.fn(),
+        ...over,
+    });
+
+    test('the catalog is a sub view: the board is hidden and the path ends with みんなの課題 (A1)', () => {
+        renderStream({ shared: catalogShared() });
+        expect(byTestId('shared-catalog')).toBeInTheDocument();
+        expect(byTestId('classroom-board-tab-classwork')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-create-menu')).not.toBeInTheDocument();
+        expect(byTestId('classroom-breadcrumbs').textContent).toMatch(/みんなの課題$/);
+    });
+
+    test('after an import, a success alert links to the imported assignment (A13)', () => {
+        const props = defaultProps();
+        renderBoard({
+            ...props,
+            shared: catalogShared({
+                showCatalog: false,
+                lastImported: { assignmentName: 'ねこあつめ入門', classroomId: 'c9' },
+            }),
+        });
+        const alert = byTestId('shared-import-success');
+        expect(alert).toHaveAttribute('role', 'status');
+        expect(alert.textContent).toContain('ねこあつめ入門');
+        // A result toast at the bottom left (#3011), outside the board.
+        expect(alert.parentElement.id).toBe('classroom-toast-region');
+        fireEvent.click(byTestId('shared-import-open'));
+        expect(props.onSelectClassroom).toHaveBeenCalledWith('c9');
+    });
+
+    test('after an import from the stream, the board goes back to the classwork tab (#3011)', () => {
+        const shared = catalogShared({ showCatalog: false });
+        const { rerender } = renderStream({ shared });
+        expect(byTestId('classroom-board-stream')).toBeInTheDocument();
+        rerender(
+            <IntlProvider locale="en">
+                <TeacherAssignmentBoard
+                    {...defaultProps()}
+                    shared={{
+                        ...shared,
+                        showCatalog: false,
+                        lastImported: { assignmentName: 'ねこあつめ入門', classroomId: 'c9' },
+                    }}
+                />
+            </IntlProvider>,
+        );
+        expect(byTestId('classroom-board-tab-classwork')).toHaveAttribute('aria-selected', 'true');
+        expect(byTestId('shared-import-success')).toBeInTheDocument();
+    });
+
+    test('✕ on the import toast dismisses it (#3011)', () => {
+        const handleDismissImported = jest.fn();
+        renderBoard({
+            shared: catalogShared({
+                showCatalog: false,
+                handleDismissImported,
+                lastImported: { assignmentName: 'ねこあつめ入門', classroomId: 'c9' },
+            }),
+        });
+        fireEvent.click(byTestId('shared-import-success-close'));
+        expect(handleDismissImported).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('TeacherAssignmentBoard — the open row is kept while class management is hidden (#3254)', () => {
+    const summary = { submitted: 3, joined: 5, capacity: 30, descriptionLine: 'ねこを10歩動かそう' };
+
+    test('hiding and showing again opens the same row, with the counts already read', async () => {
+        const rowMemory = { hidden: false, rows: null };
+        const props = defaultProps();
+        props.classrooms = [classroom(), classroom({ classroomId: 'c2', assignmentName: '課題2' })];
+        props.onLoadAssignmentSummary = jest.fn().mockResolvedValue(summary);
+        const first = renderBoard({ ...props, rowMemory });
+        openRow('c2');
+        await waitFor(() => expect(byTestId('classroom-board-row-counts-c2').textContent).toContain('3'));
+
+        // Hiding: the container marks the memory hidden, then the screen unmounts.
+        rowMemory.hidden = true;
+        first.unmount();
+        rowMemory.hidden = false;
+        renderStream({ ...props, initialTab: 'classwork', rowMemory });
+
+        expect(byTestId('classroom-board-row-toggle-c2').getAttribute('aria-expanded')).toBe('true');
+        expect(byTestId('classroom-board-row-toggle-c1').getAttribute('aria-expanded')).toBe('false');
+        expect(byTestId('classroom-board-row-counts-c2').textContent).toContain('3');
+        expect(props.onLoadAssignmentSummary).toHaveBeenCalledTimes(1);
+    });
+
+    test('counts still loading when hidden are read again for the open row', async () => {
+        const rowMemory = { hidden: false, rows: null };
+        const props = defaultProps();
+        // The first load never lands (the board is hidden before it does); the second one does.
+        props.onLoadAssignmentSummary = jest
+            .fn()
+            .mockReturnValueOnce(new Promise(() => {}))
+            .mockResolvedValue(summary);
+        const first = renderBoard({ ...props, rowMemory });
+        openRow('c1');
+        rowMemory.hidden = true;
+        first.unmount();
+        rowMemory.hidden = false;
+        renderStream({ ...props, initialTab: 'classwork', rowMemory });
+
+        expect(byTestId('classroom-board-row-toggle-c1').getAttribute('aria-expanded')).toBe('true');
+        await waitFor(() => expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('3'));
+        expect(props.onLoadAssignmentSummary).toHaveBeenCalledTimes(2);
+    });
+
+    test('a closed row stays closed after a hide', async () => {
+        const rowMemory = { hidden: false, rows: null };
+        const props = { ...defaultProps(), onLoadAssignmentSummary: jest.fn().mockResolvedValue(summary) };
+        const first = renderBoard({ ...props, rowMemory });
+        openRow('c1');
+        await waitFor(() => expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('3'));
+        openRow('c1');
+        rowMemory.hidden = true;
+        first.unmount();
+        rowMemory.hidden = false;
+        renderStream({ ...props, initialTab: 'classwork', rowMemory });
+        expect(byTestId('classroom-board-row-toggle-c1').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    test('leaving the board while shown (an assignment, the class list) forgets the row', async () => {
+        const rowMemory = { hidden: false, rows: null };
+        const props = { ...defaultProps(), onLoadAssignmentSummary: jest.fn().mockResolvedValue(summary) };
+        const first = renderBoard({ ...props, rowMemory });
+        openRow('c1');
+        await waitFor(() => expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('3'));
+        first.unmount();
+        expect(rowMemory.rows).toBe(null);
+        renderStream({ ...props, initialTab: 'classwork', rowMemory });
+        expect(byTestId('classroom-board-row-toggle-c1').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    test('another class does not open the row kept for the first one', async () => {
+        const rowMemory = { hidden: false, rows: null };
+        const props = { ...defaultProps(), onLoadAssignmentSummary: jest.fn().mockResolvedValue(summary) };
+        const first = renderBoard({ ...props, rowMemory });
+        openRow('c1');
+        await waitFor(() => expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('3'));
+        rowMemory.hidden = true;
+        first.unmount();
+        rowMemory.hidden = false;
+        renderStream({
+            ...props,
+            group: { groupId: 'g2', name: '情報', year: 2026, topics: [] },
+            classrooms: [classroom({ groupId: 'g2' })],
+            initialTab: 'classwork',
+            rowMemory,
+        });
+        expect(byTestId('classroom-board-row-toggle-c1').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    test('the open-once row from the stream is not opened again by a hide and show', () => {
+        const rowMemory = { hidden: false, rows: null };
+        const props = { ...defaultProps(), onLoadAssignmentSummary: jest.fn().mockResolvedValue(summary) };
+        const onInitialOpenUsed = jest.fn();
+        const first = renderStream({ ...props, initialTab: 'classwork', initialOpenId: 'c1', onInitialOpenUsed, rowMemory });
+        expect(onInitialOpenUsed).toHaveBeenCalledTimes(1);
+        // The teacher closes it, then hides and shows again: it stays closed.
+        openRow('c1');
+        rowMemory.hidden = true;
+        first.unmount();
+        rowMemory.hidden = false;
+        renderStream({ ...props, initialTab: 'classwork', rowMemory });
+        expect(byTestId('classroom-board-row-toggle-c1').getAttribute('aria-expanded')).toBe('false');
+        expect(props.onLoadAssignmentSummary).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('TeacherAssignmentBoard — the open screen and its fields are kept while hidden (#3243)', () => {
+    // Hiding: the container marks the memory hidden, then the screen unmounts.
+    const hideAndShow = (first, memory, props) => {
+        memory.hidden = true;
+        first.unmount();
+        memory.hidden = false;
+        return renderStream({ initialTab: 'classwork', ...props, screenMemory: memory });
+    };
+
+    test('the create screen comes back with the name typed in, for a lesson too', () => {
+        const memory = { hidden: false, stores: new Map() };
+        const first = renderBoard({ screenMemory: memory });
+        clickCreateItem('classroom-board-create-lesson');
+        fireEvent.change(byTestId('classroom-board-create-name'), { target: { value: '書きかけ' } });
+        hideAndShow(first, memory, {});
+        expect(byTestId('classroom-board-create-view')).toHaveTextContent('Create a lesson assignment');
+        expect(byTestId('classroom-board-create-name').value).toBe('書きかけ');
+    });
+
+    test('the reuse screen comes back with its filter', () => {
+        const memory = { hidden: false, stores: new Map() };
+        const props = {
+            allGroups: [
+                { groupId: 'g1', name: '技術', year: 2026 },
+                { groupId: 'g2', name: '情報', year: 2026 },
+            ],
+        };
+        const first = renderBoard({ ...props, screenMemory: memory });
+        clickCreateItem('classroom-board-reuse');
+        fireEvent.change(byTestId('classroom-board-reuse-filter'), { target: { value: 'g2' } });
+        hideAndShow(first, memory, props);
+        expect(byTestId('classroom-board-reuse-filter').value).toBe('g2');
+    });
+
+    test('the class settings inside the class come back with the fields typed in', () => {
+        const memory = { hidden: false, stores: new Map() };
+        const first = renderStream({ onUpdateGroup: jest.fn(), screenMemory: memory });
+        fireEvent.click(byTestId('classroom-board-class-settings'));
+        fireEvent.change(byTestId('classroom-class-settings-section'), { target: { value: '2年3組' } });
+        hideAndShow(first, memory, { onUpdateGroup: jest.fn() });
+        expect(byTestId('classroom-board-settings-view')).toBeInTheDocument();
+        expect(byTestId('classroom-class-settings-section').value).toBe('2年3組');
+    });
+
+    test('leaving the board while shown, or another class, starts on the board', () => {
+        const memory = { hidden: false, stores: new Map() };
+        const first = renderBoard({ screenMemory: memory });
+        clickCreateItem('classroom-board-create');
+        first.unmount();
+        renderBoard({ screenMemory: memory });
+        expect(byTestId('classroom-board-create-view')).toBeNull();
+    });
+
+    test('a hide in one class does not open the create screen of another class', () => {
+        const memory = { hidden: false, stores: new Map() };
+        const first = renderBoard({ screenMemory: memory });
+        clickCreateItem('classroom-board-create');
+        hideAndShow(first, memory, {
+            group: { groupId: 'g2', name: '情報', year: 2026, topics: [] },
+            classrooms: [classroom({ groupId: 'g2' })],
+        });
+        expect(byTestId('classroom-board-create-view')).toBeNull();
+    });
+});
+
+describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
+    const INDEX = {
+        units: [
+            {
+                name: 'chat',
+                version: '0.1.1',
+                title: 'チャットを作ろう',
+                schoolType: 'jhs',
+                times: [
+                    { id: 'chat-intro', name: 'intro', number: 1, title: '1 時間め' },
+                    { id: 'chat-input-output', name: 'input-output', number: 2, title: '2 時間め' },
+                ],
+            },
+        ],
+    };
+    const ASSIGNMENT = (time) => ({
+        id: time.id,
+        unit: 'chat',
+        name: time.name,
+        version: '0.1.1',
+        title: time.title,
+        goal: 'めあての文',
+        hours: 1,
+        starter: null,
+        submit: { project: '01_れんしゅう' },
+        files: [
+            { file: 'student/worksheet.pdf', kind: 'worksheet', audience: 'student' },
+            { file: 'teacher/worksheet.pdf', kind: 'worksheet', audience: 'teacher' },
+        ],
+    });
+    beforeEach(() => {
+        resetStandardIndexCache();
+        global.fetch = jest.fn((url) => {
+            let body = {};
+            if (url.endsWith('index.json')) body = INDEX;
+            else {
+                const time = INDEX.units[0].times.find((t) => url.endsWith(`/chat/v0.1.1/${t.name}/assignment.json`));
+                body = ASSIGNMENT(time);
+            }
+            return Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
+        });
+    });
+    afterEach(() => {
+        delete global.fetch;
+    });
+
+    test('「標準課題」 sits after「レッスン」 only when the board can create from it', () => {
+        renderBoard();
+        openCreateMenu();
+        expect(byTestId('classroom-board-create-standard')).not.toBeInTheDocument();
+    });
+
+    test('a whole unit: the series checkbox, the detail, then［2 件を作成］', async () => {
+        const onCreateFromStandard = jest.fn(() => Promise.resolve(2));
+        renderBoard({ onCreateFromStandard });
+        openCreateMenu();
+        const items = [...document.querySelectorAll('[data-testid^="classroom-board-create"]')].map((el) =>
+            el.getAttribute('data-testid'),
+        );
+        expect(items.indexOf('classroom-board-create-standard')).toBe(items.indexOf('classroom-board-create-lesson') + 1);
+        fireEvent.click(byTestId('classroom-board-create-standard'));
+        expect(byTestId('classroom-standard-view')).toBeInTheDocument();
+
+        await waitFor(() => expect(byTestId('classroom-standard-detail-goal')).toHaveTextContent('めあての文'));
+        // 先生用の資料には「先生だけ」の札。
+        expect(byTestId('classroom-standard-detail-files')).toHaveTextContent('Teacher only');
+        expect(byTestId('classroom-standard-create')).toHaveTextContent('Create');
+
+        fireEvent.click(byTestId('classroom-standard-series-check-chat'));
+        expect(byTestId('classroom-standard-create')).toHaveTextContent('Create 2');
+        await act(async () => {
+            fireEvent.click(byTestId('classroom-standard-create'));
+        });
+        await waitFor(() => expect(onCreateFromStandard).toHaveBeenCalled());
+        const [group, creations] = onCreateFromStandard.mock.calls[0];
+        expect(group.groupId).toBe('g1');
+        expect(creations.map((c) => c.standardSource)).toEqual([
+            { id: 'chat-intro', version: '0.1.1' },
+            { id: 'chat-input-output', version: '0.1.1' },
+        ]);
+        expect(creations.map((c) => c.topic)).toEqual(['チャットを作ろう', 'チャットを作ろう']);
+        expect(creations[0].pages[0].text).toContain('/assignments/chat/v0.1.1/intro/student/worksheet.pdf');
+        expect(creations[0].pages[0].text).toContain('/assignments/chat/#intro');
+        expect(creations[0].pages[0].text).not.toContain('teacher/');
+        await waitFor(() => expect(byTestId('classroom-standard-success')).toBeInTheDocument());
+        expect(byTestId('classroom-standard-success')).toHaveTextContent('Created 2 assignments (in the order of the unit)');
+        expect(byTestId('classroom-standard-view')).not.toBeInTheDocument();
+    });
+
+    test('a created hour is marked and left out of the unit, and the alert says so (#3432)', async () => {
+        const onCreateFromStandard = jest.fn(() => Promise.resolve(1));
+        renderBoard({
+            onCreateFromStandard,
+            classrooms: [classroom({ standardSource: { id: 'chat-intro', version: '0.1.1' } })],
+        });
+        openCreateMenu();
+        fireEvent.click(byTestId('classroom-board-create-standard'));
+        await waitFor(() => expect(byTestId('classroom-standard-created-chat-intro')).toBeInTheDocument());
+        expect(byTestId('classroom-standard-created-chat-input-output')).not.toBeInTheDocument();
+        fireEvent.click(byTestId('classroom-standard-series-check-chat'));
+        expect(byTestId('classroom-standard-create')).toHaveTextContent('Create 1');
+        await act(async () => {
+            fireEvent.click(byTestId('classroom-standard-create'));
+        });
+        await waitFor(() => expect(onCreateFromStandard).toHaveBeenCalled());
+        expect(onCreateFromStandard.mock.calls[0][1].map((c) => c.standardSource.id)).toEqual(['chat-input-output']);
+        await waitFor(() => expect(byTestId('classroom-standard-success')).toBeInTheDocument());
+        expect(byTestId('classroom-standard-success')).toHaveTextContent(
+            'Created 1 assignment. 1 already created was not created again.',
+        );
+    });
+
+    test('the kept version is only the version: no id, no folder, no link (#3413, #3433)', async () => {
+        renderBoard({ onCreateFromStandard: jest.fn(() => Promise.resolve(1)) });
+        openCreateMenu();
+        fireEvent.click(byTestId('classroom-board-create-standard'));
+        await waitFor(() =>
+            expect(byTestId('classroom-standard-detail-version')).toHaveTextContent(
+                'Standard assignment version 0.1.1',
+            ),
+        );
+        const version = byTestId('classroom-standard-detail-version');
+        expect(version).not.toHaveTextContent('chat-intro');
+        expect(version).not.toHaveTextContent('/assignments/');
+        expect(version.querySelector('a')).toBeNull();
+    });
+
+    test('the detail heading writes "Session" as the row mark does (#3433)', async () => {
+        renderBoard({ onCreateFromStandard: jest.fn(() => Promise.resolve(1)) });
+        openCreateMenu();
+        fireEvent.click(byTestId('classroom-board-create-standard'));
+        await waitFor(() => expect(byTestId('classroom-standard-detail')).toHaveTextContent('· Session 1'));
+    });
+
+    test('the lesson is written as on［違いを見る］, with the narrowed challenges (#3413)', async () => {
+        const plain = global.fetch;
+        global.fetch = jest.fn((url) =>
+            url.endsWith('assignment.json')
+                ? plain(url)
+                      .then((r) => r.json())
+                      .then((body) => ({
+                          ok: true,
+                          json: () =>
+                              Promise.resolve({
+                                  ...body,
+                                  lessons: [
+                                      {
+                                          course: 'chat-wo-tsukurou',
+                                          lessons: ['chat-l3'],
+                                          challenges: ['chat-l3-local-message'],
+                                      },
+                                  ],
+                              }),
+                      }))
+                : plain(url),
+        );
+        renderBoard({ onCreateFromStandard: jest.fn(() => Promise.resolve(1)) });
+        openCreateMenu();
+        fireEvent.click(byTestId('classroom-board-create-standard'));
+        await waitFor(() => expect(byTestId('classroom-standard-detail-lesson')).toHaveTextContent(/lesson \d+ \(challenge \d+\)/));
+        expect(byTestId('classroom-standard-detail-lesson')).not.toHaveTextContent('chat-l3');
+    });
+
+    test('one created: no "in the order of the unit" (#3413)', async () => {
+        const onCreateFromStandard = jest.fn(() => Promise.resolve(1));
+        renderBoard({ onCreateFromStandard });
+        openCreateMenu();
+        fireEvent.click(byTestId('classroom-board-create-standard'));
+        await waitFor(() => expect(byTestId('classroom-standard-detail-goal')).toHaveTextContent('めあての文'));
+        // 何もチェックしていなければ作れない（#3467）。1 つにチェックを入れて作る。
+        expect(byTestId('classroom-standard-create')).toBeDisabled();
+        fireEvent.click(byTestId('classroom-standard-item-check-chat-intro'));
+        await act(async () => {
+            fireEvent.click(byTestId('classroom-standard-create'));
+        });
+        await waitFor(() => expect(byTestId('classroom-standard-success')).toBeInTheDocument());
+        expect(byTestId('classroom-standard-success')).toHaveTextContent('Created 1 assignment.');
+        expect(byTestId('classroom-standard-success')).not.toHaveTextContent('order of the unit');
+    });
+
+    test('rows and topic headings of assignments from the standard assignments carry the marks', async () => {
+        const std = (id, timeId) =>
+            classroom({
+                classroomId: id,
+                topic: 'チャットを作ろう',
+                standardSource: { id: timeId, version: '0.1.1' },
+            });
+        renderBoard({
+            classrooms: [std('s1', 'chat-intro'), std('s2', 'chat-input-output'), classroom()],
+            group: { groupId: 'g1', name: '技術', year: 2026, topics: ['チャットを作ろう'] },
+        });
+        // 番号は目録（index.json）で引く（#3442）。
+        await waitFor(() => expect(byTestId('classroom-board-standard-mark-s2')).toHaveTextContent('Session 2'));
+        expect(byTestId('classroom-board-standard-mark-s1')).toHaveTextContent('Session 1');
+        expect(byTestId('classroom-board-standard-mark-c1')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-section-standard-チャットを作ろう')).toBeInTheDocument();
+        expect(byTestId('classroom-board-section-standard-none')).not.toBeInTheDocument();
+    });
+
+    test('only one session of a unit: no mark on the row (#3424)', async () => {
+        const std = (id) =>
+            classroom({
+                classroomId: id,
+                standardSource: { id: 'chat-intro', version: '0.1.1' },
+            });
+        renderBoard({ classrooms: [std('s1'), std('s2')] });
+        await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+        await act(async () => {});
+        expect(byTestId('classroom-board-standard-mark-s1')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-standard-mark-s2')).not.toBeInTheDocument();
+    });
+
+    describe('lesson dates left undecided (#3470)', () => {
+        const std = (id, timeId, over = {}) =>
+            classroom({
+                classroomId: id,
+                topic: 'チャットを作ろう',
+                standardSource: { id: timeId, version: '0.1.1' },
+                ...over,
+            });
+        const group = { groupId: 'g1', name: '技術', year: 2026, topics: ['チャットを作ろう'] };
+
+        test('the row says the lesson date is undecided, below the dated ones in the order of the sessions', async () => {
+            renderBoard({
+                group,
+                classrooms: [
+                    std('s2', 'chat-input-output', {
+                        sortDate: '2026-12-12T00:00:02.000Z',
+                        lessonDateUndecided: true,
+                    }),
+                    std('s1', 'chat-intro', { sortDate: '2026-12-12T00:00:01.000Z', lessonDateUndecided: true }),
+                    classroom({ classroomId: 'c9', topic: 'チャットを作ろう', sortDate: '2026-12-01T00:00:00.000Z' }),
+                ],
+            });
+            await waitFor(() => expect(byTestId('classroom-board-standard-mark-s2')).toBeInTheDocument());
+            expect(byTestId('classroom-board-row-date-undecided-s1')).toHaveTextContent('Lesson dateUndecided');
+            expect(byTestId('classroom-board-row-date-s1')).not.toBeInTheDocument();
+            expect(byTestId('classroom-board-row-date-c9')).toBeInTheDocument();
+            const rows = [...document.querySelectorAll('[data-testid^="classroom-board-row-toggle-"]')].map((el) =>
+                el.getAttribute('data-testid').replace('classroom-board-row-toggle-', ''),
+            );
+            expect(rows).toEqual(['c9', 's1', 's2']);
+        });
+
+        test('picking a date in the ⋮ decides it; a dated one can be made undecided again', () => {
+            const onUpdateAssignmentMeta = jest.fn();
+            renderBoard({
+                group,
+                onUpdateAssignmentMeta,
+                classrooms: [
+                    std('s1', 'chat-intro', { lessonDateUndecided: true }),
+                    std('s2', 'chat-input-output', { sortDate: '2026-12-19T00:00:00.000Z' }),
+                ],
+            });
+            fireEvent.click(byTestId('classroom-board-row-menu-s1'));
+            expect(byTestId('classroom-board-date-s1').value).toBe('');
+            expect(byTestId('classroom-board-date-undecide-s1')).not.toBeInTheDocument();
+            fireEvent.change(byTestId('classroom-board-date-s1'), { target: { value: '2026-12-12' } });
+            expect(onUpdateAssignmentMeta).toHaveBeenCalledWith('s1', {
+                sortDate: new Date('2026-12-12T00:00:00').toISOString(),
+                lessonDateUndecided: false,
+            });
+            fireEvent.click(byTestId('classroom-board-row-menu-s2'));
+            fireEvent.click(byTestId('classroom-board-date-undecide-s2'));
+            expect(onUpdateAssignmentMeta).toHaveBeenCalledWith('s2', { lessonDateUndecided: true });
+        });
+
+        test('an ordinary assignment cannot be made undecided', () => {
+            renderBoard();
+            fireEvent.click(byTestId('classroom-board-row-menu-c1'));
+            expect(byTestId('classroom-board-date-c1')).toBeInTheDocument();
+            expect(byTestId('classroom-board-date-undecide-c1')).not.toBeInTheDocument();
+        });
+    });
+
+    describe('the empty board leads to the standard assignments (#3430)', () => {
+        test('［授業］: the hint and the secondary button sit under the empty text', () => {
+            renderBoard({ classrooms: [], onCreateFromStandard: jest.fn() });
+            expect(byTestId('classroom-board-empty')).toBeInTheDocument();
+            expect(byTestId('classroom-board-empty-standard')).toHaveTextContent(
+                'You can create a whole unit of assignments at once from the standard assignments.',
+            );
+            expect(byTestId('classroom-board-empty-standard-open')).toHaveTextContent(
+                'Create from standard assignments',
+            );
+            fireEvent.click(byTestId('classroom-board-empty-standard-open'));
+            expect(byTestId('classroom-standard-view')).toBeInTheDocument();
+        });
+
+        test('［ストリーム］: in the empty list; it opens the screen of［授業］', () => {
+            renderStream({ classrooms: [], onCreateFromStandard: jest.fn() });
+            expect(byTestId('classroom-board-stream-empty')).toBeInTheDocument();
+            // 「いまの課題」 keeps only its own text (the human chose the list, #3430).
+            expect(byTestId('classroom-board-current')).not.toHaveTextContent('standard assignments');
+            fireEvent.click(byTestId('classroom-board-stream-empty-standard-open'));
+            expect(byTestId('classroom-standard-view')).toBeInTheDocument();
+            fireEvent.click(byTestId('classroom-standard-cancel'));
+            expect(byTestId('classroom-board-list')).toBeInTheDocument();
+            expect(byTestId('classroom-board-tab-classwork')).toHaveAttribute('aria-selected', 'true');
+        });
+
+        test('［授業］: a class with only topics has no assignment either', () => {
+            renderBoard({
+                group: { groupId: 'g1', name: '技術', year: 2026, topics: ['第1回'] },
+                classrooms: [],
+                onCreateFromStandard: jest.fn(),
+            });
+            expect(byTestId('classroom-board-section-第1回')).toBeInTheDocument();
+            expect(byTestId('classroom-board-empty-standard')).toBeInTheDocument();
+        });
+
+        test('the button is disabled while a request runs, as［＋ 作成 ▾］', () => {
+            renderBoard({ classrooms: [], isLoading: true, onCreateFromStandard: jest.fn() });
+            expect(byTestId('classroom-board-empty-standard-open')).toBeDisabled();
+        });
+
+        test('no button when the board cannot create from them', () => {
+            renderBoard({ classrooms: [] });
+            expect(byTestId('classroom-board-empty-standard')).not.toBeInTheDocument();
+        });
+
+        test('no button when there are assignments', () => {
+            renderBoard({ onCreateFromStandard: jest.fn() });
+            expect(byTestId('classroom-board-empty-standard')).not.toBeInTheDocument();
+        });
     });
 });

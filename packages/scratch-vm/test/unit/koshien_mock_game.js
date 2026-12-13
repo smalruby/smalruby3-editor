@@ -315,6 +315,64 @@ test('Koshien mock game engine', (t) => {
         st.end();
     });
 
+    t.test('snapshot reports the items each pawn took and the turn it reached the goal', (st) => {
+        const game = makeGame();
+        game.join(1, 'p1');
+        let pawn = game.snapshot().pawns.find((p) => p.side === 1);
+        st.same(pawn.items, {}, 'no items before moving');
+        st.equal(pawn.goalTurn, null, 'not at the goal yet');
+        game.step(1, 2, 1);
+        game.finishTurn(1);
+        game.step(1, 3, 1);
+        game.finishTurn(1);
+        pawn = game.snapshot().pawns.find((p) => p.side === 1);
+        st.same(pawn.items, { b: 1 }, 'item b counted by its mark');
+        st.equal(pawn.goalTurn, null);
+
+        const rows = ['222222222', '200030001', '211111111'];
+        const short = new MockGame({
+            map: {
+                id: 't3',
+                rows,
+                starts: [
+                    [3, 1],
+                    [7, 1],
+                ],
+            },
+            userSide: 1,
+            seed: 1,
+        });
+        short.join(1, 'p1');
+        short.step(1, 4, 1);
+        short.finishTurn(1);
+        const done = short.snapshot().pawns.find((p) => p.side === 1);
+        st.equal(done.status, 'completed');
+        st.equal(done.goalTurn, 1, 'reached the goal on turn 1');
+        st.end();
+    });
+
+    t.test('penalty items are counted too', (st) => {
+        const rows = ['222222222', '20A000301', '211111111'];
+        const game = new MockGame({
+            map: {
+                id: 'penalty',
+                rows,
+                starts: [
+                    [1, 1],
+                    [7, 1],
+                ],
+            },
+            userSide: 1,
+            seed: 1,
+        });
+        game.join(1, 'p1');
+        game.step(1, 2, 1);
+        game.finishTurn(1);
+        const pawn = game.snapshot().pawns.find((p) => p.side === 1);
+        st.same(pawn.items, { A: 1 }, 'penalty item A counted');
+        st.end();
+    });
+
     t.test('walk bonus: +3 for every 5 moved turns', (st) => {
         const rows = ['22222222222222222', '20000000000000001', '20000000000000301', '21111111111111111'];
         const game = new MockGame({

@@ -17,6 +17,7 @@ import {
     memberDraftsForClassroom,
     unsavedMemberCommentDrafts,
 } from '../lib/classroom-teacher-work.js';
+import { useForgetIfMovedWhileHidden } from '../lib/kept-state.js';
 import { getUrlParams } from '../lib/url-params.js';
 import { showAlertWithTimeout } from '../reducers/alerts.js';
 import {
@@ -239,10 +240,11 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         saveTeacherLastSelection(selection);
     }, [dispatch, selectedClassroomId, selectedClassroomGroupId]);
 
-    // Leaving the grading screen any way (the modal's ✕ / overlay / Esc,
-    // logout, the notifications) asks first when grades not exported or
-    // comments not returned would be lost (#1923 C4). The question is shown on
-    // the grading screen itself.
+    // Leaving the grading screen (logout, the notifications, the menu bar)
+    // asks first when grades not exported or comments not returned would be
+    // lost (#1923 C4). The question is shown on the grading screen itself.
+    // Hiding class management (「← エディタに戻る」) does not ask: the
+    // screen stays as it was (#3220). Escape does not hide it (#3484).
     const evaluation = teacher.evaluation;
     const onEvaluation = phase === 'teacher-evaluation' && !!evaluation;
     // The grading screen waiting behind the login screen after the login expired (#1990):
@@ -398,7 +400,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         teacher.groupsLoaded,
     ]);
 
-    // Handle relogin request from Alert "参加しなおす" button
+    // Handle relogin request from the teacher Alert "ログインしなおす" button
     useEffect(() => {
         if (classroomState.reloginRequested) {
             dispatch(clearClassroomSession());
@@ -413,7 +415,28 @@ const ClassroomTeacherModal = ({ visible = true }) => {
 
     // Closing keeps this container mounted (#1990): nothing on the grading screen
     // is lost, so it does not ask. Reloading the tab still asks (above).
+    // 「← エディタに戻る」hides it the same way (#3220; Escape no longer hides it, #3484).
+    // The screen and its fields stay; what is open over it is closed (cancelled): the
+    // menus and dialogs of the screen go with its unmount, the ones kept here are closed here.
+    const focusMemoryRef = useRef(null);
+    // The class's tab, kept while the screen is hidden (#3232).
+    const boardTabMemoryRef = useRef(null);
+    // The open row of［授業］and the counts read, kept while the screen is hidden (#3254).
+    // `hidden` is set below before the screen unmounts, so the board keeps them only for a hide.
+    const boardRowMemory = useRef({ hidden: false, rows: null }).current;
+    // Which screen of a class was open (its settings, the create screen) and what was typed in
+    // it, kept while the screen is hidden (#3243, `useHideStore`). `hidden` is set below too.
+    const screenMemory = useRef({ hidden: false, stores: new Map() }).current;
+    const teacherForCloseRef = useRef(teacher);
+    teacherForCloseRef.current = teacher;
     const handleClose = useCallback(() => {
+        const current = teacherForCloseRef.current;
+        setLogoutConfirm(null);
+        if (current.notificationsCenter && current.notificationsCenter.handleCloseNotifications) {
+            current.notificationsCenter.handleCloseNotifications();
+        }
+        if (current.handleCancelOpenWork) current.handleCancelOpenWork();
+        if (current.evaluation && current.evaluation.handleCancelLeave) current.evaluation.handleCancelLeave();
         dispatch(closeTeacherModal());
     }, [dispatch]);
 
@@ -496,6 +519,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         assignmentSavedSettings: teacher.assignmentSavedSettings,
         assignmentLessonDraft: teacher.assignmentLessonDraft,
         assignmentSavedLesson: teacher.assignmentSavedLesson,
+        assignmentStandard: teacher.assignmentStandard,
         assignmentHasUnsavedChanges: teacher.assignmentHasUnsavedChanges,
         onAssignmentAddPage: teacher.handleAssignmentAddPage,
         onAssignmentRemovePage: teacher.handleAssignmentRemovePage,
@@ -514,6 +538,9 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         onAssignmentLessonPanelClose: teacher.handleAssignmentLessonPanelClose,
         onAssignmentLessonPanelAutoOpened: teacher.handleAssignmentLessonPanelAutoOpened,
         onAssignmentAnswerDescriptionQuestion: teacher.handleAssignmentAnswerDescriptionQuestion,
+        assignmentStarterDescribe: teacher.assignmentStarterDescribe,
+        onAssignmentDescribeFromStarter: teacher.handleAssignmentDescribeFromStarter,
+        onAssignmentCancelDescribeFromStarter: teacher.handleAssignmentCancelDescribeFromStarter,
         onAssignmentSave: teacher.handleAssignmentSave,
         groups: teacher.groups,
         teacherEmail: teacherEmailFromToken(teacher.idToken),
@@ -530,6 +557,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         detailEntry: teacher.detailEntry,
         onProjectEntryUsed: teacher.consumeDetailProject,
         onReuseAssignment: teacher.handleReuseAssignment,
+        onCreateFromStandard: teacher.handleCreateFromStandard,
         onUpdateGroup: teacher.handleUpdateGroup,
         evaluation: teacher.evaluation,
         memberCommentDrafts: memberDraftsForClassroom(memberDrafts, selectedDetailId),
@@ -543,8 +571,35 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         shared: teacher.shared,
         notificationsCenter: guardedNotificationsCenter,
     };
+    boardRowMemory.hidden = !visible;
+    screenMemory.hidden = !visible;
+    // The screen hidden is left while hidden (logged out, another class): forget what it
+    // kept, so it does not come back the next time that screen opens (#3258). While the
+    // login expired, nothing is decided: the same teacher logging in again comes back to
+    // the screen with everything kept, another teacher starts elsewhere (#1990).
+    const keptWhere = sessionResumeRef.current
+        ? null
+        : [
+              phase,
+              (teacher.selectedGroup && teacher.selectedGroup.groupId) || '',
+              (teacher.selectedClassroom && teacher.selectedClassroom.classroomId) || '',
+          ].join('|');
+    useForgetIfMovedWhileHidden(visible, keptWhere, () => {
+        screenMemory.stores.clear();
+        boardRowMemory.rows = null;
+    });
     if (!visible) return null;
-    return <ClassroomTeacherModalComponent containerProps={teacherContainerProps} onClose={handleClose} />;
+    return (
+        <ClassroomTeacherModalComponent
+            containerProps={teacherContainerProps}
+            boardRowMemory={boardRowMemory}
+            boardTabMemoryRef={boardTabMemoryRef}
+            screenMemory={screenMemory}
+            focusMemoryRef={focusMemoryRef}
+            navPending={!!classroomState.teacherNavTarget}
+            onClose={handleClose}
+        />
+    );
 };
 
 ClassroomTeacherModal.propTypes = {

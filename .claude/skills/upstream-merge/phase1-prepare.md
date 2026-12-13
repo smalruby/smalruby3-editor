@@ -76,7 +76,7 @@ echo "Production deploy: ${PROD_SHA} (${PROD_DATE})"
 scratch-www リポジトリが clone 済みの場合（推奨）:
 
 ```bash
-SCRATCH_WWW_DIR="/Users/kouji/ghq/github.com/scratchfoundation/scratch-www"
+SCRATCH_WWW_DIR="$(ghq root 2>/dev/null)/github.com/scratchfoundation/scratch-www"
 if [ -d "$SCRATCH_WWW_DIR" ]; then
   cd "$SCRATCH_WWW_DIR" && git fetch origin 2>/dev/null
   SCRATCH_GUI_VERSION=$(git show ${PROD_SHA}:package.json | grep '"@scratch/scratch-gui"' | grep -o '[0-9][0-9.]*')

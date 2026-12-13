@@ -35,6 +35,20 @@ const alerts = [
         maxDisplaySecs: 5
     },
     {
+        alertId: 'convertJapaneseError',
+        clearList: ['convertJapaneseError'],
+        closeButton: true,
+        content: (
+            <FormattedMessage
+                defaultMessage="The Japanese program has lines that cannot be read. Please fix the marked lines!"
+                description="Message shown when the Japanese tab or the sprite is left while the Japanese program has errors"
+                id="gui.smalruby3.alerts.convertJapaneseError"
+            />
+        ),
+        level: AlertLevels.WARN,
+        maxDisplaySecs: 5
+    },
+    {
         alertId: 'rubyVersionChangeFailed',
         clearList: ['rubyVersionChangeFailed'],
         closeButton: true,
@@ -343,9 +357,9 @@ const alerts = [
         closeButton: true,
         content: (
             <FormattedMessage
-                defaultMessage="Session expired."
-                description="Alert when classroom session expires"
-                id="gui.classroom.sessionExpiredBanner"
+                defaultMessage="Your login has expired."
+                description="Alert when the teacher's classroom login expires"
+                id="gui.classroom.teacherSessionExpiredBanner"
             />
         ),
         level: AlertLevels.WARN,
@@ -368,8 +382,28 @@ const alerts = [
             </span>
         ),
         level: AlertLevels.INFO_BLUE
-    }
+    },
     // === Smalruby: End of Smalrubot S1 renamed alert ===
+    // === Smalruby: Start of studuino mode japanese alert ===
+    {
+        // The Studuino mode does not use the Japanese mode (#3084, containers/studuino-japanese-guard.jsx)
+        alertId: 'studuinoJapaneseUnavailable',
+        clearList: ['studuinoJapaneseUnavailable'],
+        closeButton: true,
+        content: (
+            <span data-testid="studuino-japanese-alert">
+                <FormattedMessage
+                    defaultMessage={'You cannot use the Japanese mode with "Write and run". ' +
+                        'The Japanese mode was turned off: go on in the Code tab.'}
+                    description="Alert shown when the Studuino mode (write and run) meets the Japanese mode"
+                    id="gui.smalruby3.alerts.studuinoJapaneseUnavailable"
+                />
+            </span>
+        ),
+        level: AlertLevels.INFO_BLUE,
+        maxDisplaySecs: 10
+    }
+    // === Smalruby: End of studuino mode japanese alert ===
 ];
 
 export {

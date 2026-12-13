@@ -1,0 +1,374 @@
+/**
+ * レッスンのチャレンジの操作（子どもが課題の文言どおりにすること）。チャレンジの id ごとに、prepareRun
+ * （lesson-goal-run.js）の ctx を受け取って操作する。
+ */
+import { costume, sleep } from './lesson-goal-run';
+
+// レッスン 5 の 5-2 の NG ワード・5-4 の合言葉（locale ごと）
+const L5_NG_WORD = { ja: 'ばか', 'ja-Hira': 'ばか', en: 'stupid' };
+const L5_PASSWORD = { ja: 'もみじ', 'ja-Hira': 'もみじ', en: 'maple' };
+
+// コース「キャッチゲームをつくろう」（#2798）: レンダラーが無いので、リンゴ（とそのクローン）の触れ方を y 座標で決める。
+// 下の端（y が -150 より下）に触れ、見えているときだけボウル（y が -80 より下）に触れる（隠れたら触れない）。
+// 落ちるのを待たないように、ターボモードで動かす
+const CATCH_BOWL_Y = -80;
+const CATCH_EDGE_Y = -150;
+const catchTouching = (target) => {
+    target.isTouchingObject = (object) =>
+        (object === '_edge_' && target.y < CATCH_EDGE_Y) ||
+        (object === 'Bowl' && target.visible && target.y < CATCH_BOWL_Y);
+};
+const catchRun = async (vm, cat, ms) => {
+    catchTouching(cat);
+    vm.runtime.on('targetWasCreated', (clone) => catchTouching(clone));
+    vm.setTurboMode(true);
+    vm.greenFlag();
+    await sleep(ms);
+};
+
+// 4-2 の答え（4-3 の送る側）。レッスン 4・5 のずるの確かめで、これに足した形を作る
+export const L4_SEND_REPEAT =
+    'when_flag_clicked do\n  ask("メッセージを入力")\n  loop do\n    $シマラビのメッセージ = answer\n' +
+    '    broadcast("シマラビのメッセージ")\n    ask($シマラビのメッセージ)\n  end\nend\n';
+
+// micro:bit をつながない jest で、micro:bit More のブロック（ハット・センサー）の関数を差しかえる。make は
+// 差しかえた関数（引数を受けて値を返す）。戻り値の set で、関数が見る値を変える
+const stubMicrobit = (vm, name, initial, make = (state) => (args) => state.value === args.DIRECTION) => {
+    const state = { value: initial };
+    vm.runtime._primitives[`microbitMore_${name}`] = make(state);
+    vm.runtime.targets.forEach((target) => target.blocks.resetCache());
+    return {
+        set: (value) => {
+            state.value = value;
+        },
+    };
+};
+
+// micro:bit を times 回ふる（「ゆさぶられたとき」は、ふった・ふっていないの切りかわりで動くハット）。つないでいないと
+// 「表示する」が終わらずスクリプトが動いたままになり、次にふっても始まらないので、表示するは何もしない
+const shakeMicrobit = async (vm, times) => {
+    stubMicrobit(vm, 'display', null, () => () => {});
+    const shake = stubMicrobit(vm, 'whenGesture', false, (state) => () => state.value);
+    for (let i = 0; i < times; i += 1) {
+        shake.set(true);
+        await sleep(100);
+        shake.set(false);
+        await sleep(100);
+    }
+};
+
+// 音楽のブロックは拍の数だけ待つ（既定のテンポ 60 では 1 拍 1 秒）。テンポは作品（ステージ）のもの
+export const rhythmFlag = async (vm, stage) => {
+    stage.tempo = 500;
+    vm.greenFlag();
+};
+
+// 「ちほうクイズをつくろう」の 3 問の答え（鳥取・宮城・香川。locale ごと・#2797）
+const REGION_ANSWERS = {
+    ja: ['ちゅうごく', 'とうほく', 'しこく'],
+    'ja-Hira': ['ちゅうごく', 'とうほく', 'しこく'],
+    en: ['Chugoku', 'Tohoku', 'Shikoku'],
+};
+
+// チャレンジの操作（子どもが課題の文言どおりにすること）。ctx = {vm, cat, stage, answer, touch}
+export const OPERATIONS = {
+    'blocks-l1-key-sound': async ({ press }) => press(' '),
+    'blocks-l1-arrow-move': async ({ press }) => {
+        await press('ArrowUp');
+        await press('ArrowDown');
+    },
+    'blocks-l1-click-say': async ({ vm, cat, click }) => {
+        // 課題: コスチュームを 1 つ足す
+        cat.addCostume({ ...costume('costume2'), asset: null, skinId: null });
+        vm.runtime.emitProjectChanged();
+        await click();
+    },
+    'blocks-l1-repeat': async ({ press }) => press('1'),
+    'blocks-l1-if': async ({ vm, touch }) => {
+        vm.greenFlag();
+        await sleep(150);
+        touch(true);
+        await sleep(150);
+        touch(false);
+    },
+    // おいかけよう（#2805）: 旗で、ずっとマウスのポインターへ向けて進む
+    'blocks-l2-chase': async ({ vm }) => {
+        vm.greenFlag();
+        await sleep(150);
+    },
+    'blocks-l1-ask-answer': async ({ click, answer }) => {
+        await click();
+        await answer('たろう');
+    },
+    'blocks-l1-quiz': async ({ click, answer }) => {
+        await click();
+        await answer('7');
+        await sleep(2200);
+        await click();
+        await answer('5');
+    },
+    'blocks-l1-count': async ({ vm, click }) => {
+        vm.greenFlag();
+        await sleep(100);
+        for (let i = 0; i < 3; i += 1) {
+            await click();
+            await sleep(100);
+        }
+    },
+    'blocks-l1-broadcast': async ({ click }) => click(),
+    // つかまえよう（#2805）: ネコがネズミ（Mouse1）を追いかけて、ふれたら言う。ふれ方はレンダラーが無いので決める
+    'blocks-l3-catch': async ({ vm, cat }) => {
+        cat.isTouchingObject = (object) => object === 'Mouse1';
+        vm.greenFlag();
+        await sleep(150);
+    },
+    'blocks-l1-speak': async ({ click }) => click(),
+    'blocks-l1-message-list': async ({ vm, click, answer }) => {
+        vm.greenFlag();
+        await sleep(100);
+        for (const text of ['a', 'b', 'c']) {
+            await click();
+            await answer(text);
+        }
+    },
+    // コース「チャットをつくろう」のレッスン 1（#1641）。作品ではシマラビに置きかえて始めるが、判定は
+    // スプライトを見ないので、ここではネコに入れて動かす
+    'chat-l1-sequence': async ({ vm, answer }) => {
+        vm.greenFlag();
+        await answer('hello');
+    },
+    'chat-l1-repeat': async ({ vm, answer }) => {
+        vm.greenFlag();
+        await answer('hello');
+        await answer('again');
+    },
+    'chat-l1-branch': async ({ vm, answer }) => {
+        vm.greenFlag();
+        await answer('');
+        await sleep(2200);
+        vm.greenFlag();
+        await answer('hello');
+    },
+    'chat-l1-read-diagram': async ({ vm, answer, locale, isSatisfied }) => {
+        const end = locale === 'en' ? 'end' : 'おわり';
+        // 1 回目: すぐ「おわり」（くり返しを通らない = まだ「できた」にならない）
+        vm.greenFlag();
+        await answer(end);
+        await sleep(300);
+        expect(isSatisfied()).toBe(false);
+        // 2 回目: 前の「答え」（おわり）が残っていても、旗を押せば最初に聞く（answer が質問を待つ）
+        vm.greenFlag();
+        await answer('hello');
+        await answer(end);
+    },
+    // レッスン 2（#1642）。乱数を決めて、課題の両方の場合（大吉と小吉・あいこと勝負あり）を出す
+    'chat-l2-omikuji': async ({ click, randoms }) => {
+        randoms([1, 2]);
+        await click(); // くじ = 1 → 大吉
+        await sleep(2200);
+        await click(); // くじ = 2 → 小吉
+    },
+    // タイマーの 10 秒は、リセットのあとで作品のタイマーを 10 秒進めて飛ばす
+    'chat-l2-timer': async ({ vm, skipSeconds, isSatisfied }) => {
+        vm.greenFlag();
+        await sleep(300);
+        // まだ 10 秒たっていないので、言っていない
+        expect(isSatisfied()).toBe(false);
+        skipSeconds(10);
+        await sleep(300);
+    },
+    'chat-l2-janken': async ({ click, answer, randoms }) => {
+        randoms([0, 1]);
+        await click();
+        await answer('0'); // 手 = 0 → あいこ
+        await sleep(2200);
+        await click();
+        await answer('0'); // 手 = 1 → 勝負あり
+    },
+    // レッスン 3（#1643）。シマラビ（code）はネコに、シマネコは spriteCodes で入れる
+    'chat-l3-local-message': async ({ vm, answer }) => {
+        vm.greenFlag();
+        await answer('hello');
+    },
+    // 拡張機能「メッシュ」を足してスペースキー（自分の送ったメッセージは自分にも届く）。練習相手の「てをふる」も押す
+    'chat-l3-mesh-signal': async ({ press, addExtension, partnerPress, isSatisfied }) => {
+        await press(' ');
+        await sleep(100);
+        // メッシュを足すまでは「できた」にならない
+        expect(isSatisfied()).toBe(false);
+        await addExtension('meshV2');
+        await partnerPress(0);
+        await press(' ');
+    },
+    // 1・2 のキーで自分の気分を変え、練習相手の「うれしい」を押してからシマネコを押す
+    'chat-l3-mesh-variable': async ({ press, partnerPress, clickSprite, isSatisfied }) => {
+        await press('1');
+        await press('2');
+        // 相手の気分がまだ届いていないので、シマネコは何も言わない
+        await clickSprite('Shimacat');
+        await sleep(100);
+        expect(isSatisfied()).toBe(false);
+        await partnerPress(0);
+        await clickSprite('Shimacat');
+    },
+    // レッスン 4（#1644）。シマラビ（code）はネコに、シマネコは spriteCodes で入れる。メッシュは setup で読み込む
+    'chat-l4-send-once': async ({ vm, answer }) => {
+        vm.greenFlag();
+        await answer('hello');
+    },
+    'chat-l4-send-repeat': async ({ vm, answer, isSatisfied }) => {
+        vm.greenFlag();
+        await answer('hello');
+        await sleep(100);
+        // 1 回送っただけでは、まだ「できた」にならない
+        expect(isSatisfied()).toBe(false);
+        await answer('again');
+    },
+    // 練習相手のボタンを押しただけ（自分から送っていない）では「できた」にならない。送ると相手が「とどいたよ」を返す
+    'chat-l4-both-ways': async ({ vm, answer, partnerPress, isSatisfied }) => {
+        await partnerPress(0);
+        await sleep(100);
+        expect(isSatisfied()).toBe(false);
+        vm.greenFlag();
+        await answer('hello');
+    },
+    'chat-l4-group': async ({ vm, answer }) => {
+        vm.greenFlag();
+        await answer('たろう');
+        await answer('やあ');
+    },
+    // 自分の名前を「たろう」にし、ミミあてに送る → 練習相手の「ミミに DM」→ 言わない。「あなたに DM」で言う
+    'chat-l4-dm': async ({ vm, answer, partnerPress, isSatisfied }) => {
+        vm.greenFlag();
+        await answer('たろう');
+        await answer('やあ');
+        await answer('ミミ');
+        await partnerPress(1);
+        await sleep(200);
+        expect(isSatisfied()).toBe(false);
+        await partnerPress(0);
+    },
+    // レッスン 5（#1645）。4-3 の答えに足した形。練習相手のボタンは課題ごと
+    // 5-1: 練習相手の「発言する」→ 音。シマネコを押す → 「既読にする」→ シマラビが「既読」
+    'chat-l5-read-receipt': async ({ partnerPress, clickSprite, isSatisfied }) => {
+        await partnerPress(0);
+        await sleep(100);
+        await clickSprite('Shimacat');
+        await sleep(100);
+        // 相手から既読がまだ届いていない
+        expect(isSatisfied()).toBe(false);
+        await partnerPress(1);
+    },
+    // 5-2: NG ワードを入力すると注意される（送らない）。そのあとふつうの言葉を送る
+    'chat-l5-ng-word': async ({ vm, locale, answer, isSatisfied }) => {
+        vm.greenFlag();
+        await answer(L5_NG_WORD[locale]);
+        await sleep(2200);
+        expect(isSatisfied()).toBe(false);
+        await answer('hello');
+    },
+    // 5-3: 昼（12 時）は自動返信しない。夜（23 時）に練習相手の「こんにちは」で自動返信する
+    'chat-l5-auto-reply': async ({ hour, partnerPress, isSatisfied }) => {
+        hour(12);
+        await partnerPress(0);
+        await sleep(200);
+        expect(isSatisfied()).toBe(false);
+        hour(23);
+        await partnerPress(0);
+    },
+    // 5-4: ちがう合言葉で注意される。旗を押し直して合言葉を入れ、メッセージを送る
+    'chat-l5-password': async ({ vm, locale, answer, isSatisfied }) => {
+        vm.greenFlag();
+        await answer('sakura');
+        await sleep(2200);
+        expect(isSatisfied()).toBe(false);
+        vm.greenFlag();
+        await answer(L5_PASSWORD[locale]);
+        await answer('hello');
+    },
+    // 5-5: シマラビを押すとスタンプを送り、練習相手がスタンプを返す（シマネコのコスチュームが 2 秒かわる）
+    'chat-l5-stamp': async ({ click }) => {
+        await click();
+    },
+    // コース「正多角形をかこう」（#1635）: どれも緑の旗を押してかく
+    'polygon-l1-triangle': async ({ vm }) => vm.greenFlag(),
+    'polygon-l1-repeat': async ({ vm }) => vm.greenFlag(),
+    'polygon-l1-heptagon': async ({ vm }) => vm.greenFlag(),
+    'polygon-l1-star': async ({ vm }) => vm.greenFlag(),
+    'polygon-l1-circle': async ({ vm }) => vm.greenFlag(),
+    // コース「マイクロビットで万歩計をつくろう」（#2799）: 模様は緑の旗で出す
+    'mbit-l1-heart': async ({ vm }) => vm.greenFlag(),
+    'mbit-l1-draw': async ({ vm }) => vm.greenFlag(),
+    // 旗で 0 にもどしてから、3 回ふる
+    'mbit-l1-pedometer': async ({ vm }) => {
+        vm.greenFlag();
+        await sleep(100);
+        await shakeMicrobit(vm, 3);
+    },
+    'mbit-l1-dice': async ({ vm }) => shakeMicrobit(vm, 1),
+    // 旗で動かし、左と右にかたむける
+    'mbit-l1-tilt': async ({ vm }) => {
+        const tilt = stubMicrobit(vm, 'isTilted', null);
+        vm.greenFlag();
+        await sleep(100);
+        tilt.set('LEFT');
+        await sleep(100);
+        tilt.set('RIGHT');
+        await sleep(100);
+    },
+    // コース「リズムをつくろう」（#2796）: 旗で鳴らす。テストを速くするため、テンポを最大（500）にする
+    'rhythm-l1-beat': async ({ vm, stage }) => rhythmFlag(vm, stage),
+    'rhythm-l1-repeat': async ({ vm, stage }) => rhythmFlag(vm, stage),
+    'rhythm-l1-ending': async ({ vm, stage }) => rhythmFlag(vm, stage),
+    'rhythm-l1-together': async ({ vm, stage }) => rhythmFlag(vm, stage),
+    // 旗で楽器をえらんでから、1・2・3 のキーでド・レ・ミ
+    'rhythm-l1-melody': async ({ vm, stage, press }) => {
+        await rhythmFlag(vm, stage);
+        await sleep(100);
+        await press('1');
+        await press('2');
+        await press('3');
+    },
+    // コース「ちほうクイズをつくろう」（#2797）: 旗で聞かれた問題に答える。答えは locale ごと（REGION_ANSWERS）
+    'region-l1-ask': async ({ vm, answer, locale }) => {
+        vm.greenFlag();
+        await answer(REGION_ANSWERS[locale][0]);
+        await sleep(2200);
+        vm.greenFlag();
+        await answer(REGION_ANSWERS[locale][1]);
+    },
+    'region-l1-score': async ({ vm, answer, locale }) => {
+        vm.greenFlag();
+        for (const text of REGION_ANSWERS[locale]) await answer(text);
+    },
+    'region-l1-list': async ({ vm, answer, locale }) => {
+        vm.greenFlag();
+        for (const text of REGION_ANSWERS[locale]) {
+            await answer(text);
+            await sleep(2100);
+        }
+    },
+    // 2 問目をまちがえる（宮城 → 中国地方）
+    'region-l1-weak': async ({ vm, answer, locale }) => {
+        vm.greenFlag();
+        const [first, , third] = REGION_ANSWERS[locale];
+        for (const text of [first, first, third]) {
+            await answer(text);
+            await sleep(2100);
+        }
+    },
+    // 足したスプライト（Buildings）を押す
+    'region-l1-intro': async ({ clickSprite }) => {
+        await clickSprite('Buildings');
+        await sleep(6300);
+    },
+    // コース「キャッチゲームをつくろう」（#2798）: 1 は矢印キー、2〜5 は緑の旗（ボウルの触れ方は catchTouching）
+    'catch-l1-bowl': async ({ press }) => {
+        await press('ArrowRight');
+        await press('ArrowLeft');
+    },
+    'catch-l1-fall': async ({ vm, cat }) => catchRun(vm, cat, 300),
+    'catch-l1-catch': async ({ vm, cat }) => catchRun(vm, cat, 300),
+    'catch-l1-score': async ({ vm, cat }) => catchRun(vm, cat, 500),
+    'catch-l1-clone': async ({ vm, cat }) => catchRun(vm, cat, 2500),
+};

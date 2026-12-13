@@ -99,3 +99,22 @@ test('taskWeight: 指定が先、無ければ中身、手がかりが無けれ�
     assert.equal(T.taskWeight({ ...t, prompt: 'jest と webpack のビルドを流す' }), 'heavy');
     assert.equal(T.taskWeight({ ...t, prompt: 'jest', weight: 'light' }), 'light');
 });
+
+test('validateTask: 組み込みのタスクは prompt が無くてよい。知らない builtin は不正', () => {
+    const base = { id: 'b', title: 'b', schedule: { type: 'cron', cron: '30 8 * * 1', tz: '+09:00' } };
+    assert.equal(T.validateTask({ ...base, builtin: 'credential-expiry' }).ok, true);
+    assert.equal(T.validateTask({ ...base, builtin: 'nope' }).ok, false);
+    assert.equal(T.validateTask(base).ok, false);
+});
+
+test('tasks.json: credential-expiry-check は週 1 回（月曜 8:30 JST）の軽い組み込みのタスク', () => {
+    const defs = require('../tasks.json').tasks;
+    const { tasks, invalid } = T.mergeTaskDefs(defs, []);
+    assert.deepEqual(invalid, []);
+    const t = tasks.find((d) => d.id === 'credential-expiry-check');
+    assert.equal(t.builtin, 'credential-expiry');
+    assert.equal(T.taskWeight(t), 'light');
+    // 2026-12-10（木）の次は 2026-12-14（月）8:30 JST
+    assert.equal(T.nextCronRun(T.parseCron(t.schedule.cron), Date.parse('2026-12-10T00:00:00Z'), 540),
+        Date.parse('2026-12-13T23:30:00Z'));
+});

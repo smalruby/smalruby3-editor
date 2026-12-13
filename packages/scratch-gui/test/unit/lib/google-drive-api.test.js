@@ -28,7 +28,7 @@ describe('GoogleDriveAPI', () => {
         }));
 
         // Mock process.env values
-        process.env.GOOGLE_CLIENT_ID = 'test-client-id';
+        process.env.GOOGLE_CLIENT_ID = '123456789012-test.apps.googleusercontent.com';
         process.env.GOOGLE_API_KEY = 'test-api-key';
 
         // Set up mock gapi
@@ -71,6 +71,7 @@ describe('GoogleDriveAPI', () => {
                     setCallback: jest.fn().mockReturnThis(),
                     setTitle: jest.fn().mockReturnThis(),
                     setLocale: jest.fn().mockReturnThis(),
+                    setAppId: jest.fn().mockReturnThis(),
                     build: jest.fn().mockReturnValue({
                         setVisible: jest.fn(),
                     }),
@@ -228,6 +229,90 @@ describe('GoogleDriveAPI', () => {
             return GoogleDriveAPI.requestAccessToken().then(() => {
                 expect(GoogleDriveAPI.accessToken).toBe('updated-token');
             });
+        });
+    });
+
+    describe('token client options (#3456)', () => {
+        let mockTokenClient;
+        let config;
+
+        beforeEach(async () => {
+            mockTokenClient = {
+                callback: null,
+                requestAccessToken: jest.fn(),
+            };
+            mockGoogle.accounts.oauth2.initTokenClient.mockImplementation((c) => {
+                config = c;
+                return mockTokenClient;
+            });
+            await GoogleDriveAPI.initialize();
+        });
+
+        test('does not ask Google for the scopes granted to Smalruby before', () => {
+            // drive.file cannot be requested together with the
+            // generative-language.peruserquota scope some accounts granted in
+            // 2026-02..03; Google then stops the sign-in with invalid_request.
+            expect(config.include_granted_scopes).toBe(false);
+        });
+
+        test('rejects with popup_closed when the sign-in popup is closed', () => {
+            mockTokenClient.requestAccessToken.mockImplementation(() => {
+                config.error_callback({ type: 'popup_closed' });
+            });
+            return expect(GoogleDriveAPI.requestAccessToken()).rejects.toMatchObject({
+                googleAuthError: 'popup_closed',
+            });
+        });
+
+        test('rejects with popup_failed_to_open when the popup cannot open', () => {
+            mockTokenClient.requestAccessToken.mockImplementation(() => {
+                config.error_callback({ type: 'popup_failed_to_open' });
+            });
+            return expect(GoogleDriveAPI.requestAccessToken()).rejects.toMatchObject({
+                googleAuthError: 'popup_failed_to_open',
+            });
+        });
+
+        test('ignores an error_callback that arrives after the token', async () => {
+            mockTokenClient.requestAccessToken.mockImplementation((options) => {
+                mockTokenClient.callback({ access_token: 'tok', state: options.state });
+                config.error_callback({ type: 'popup_closed' });
+            });
+            await expect(GoogleDriveAPI.requestAccessToken()).resolves.toBe('tok');
+        });
+
+        test('marks the Google error code on a failed token response', () => {
+            mockTokenClient.requestAccessToken.mockImplementation(() => {
+                mockTokenClient.callback({ error: 'invalid_request' });
+            });
+            return expect(GoogleDriveAPI.requestAccessToken()).rejects.toMatchObject({
+                googleAuthError: 'invalid_request',
+            });
+        });
+    });
+
+    describe('Picker app id (#3456)', () => {
+        beforeEach(async () => {
+            const mockTokenClient = {
+                callback: null,
+                requestAccessToken: jest.fn((options) => {
+                    mockTokenClient.callback({ access_token: 'tok', state: options.state });
+                }),
+            };
+            mockGoogle.accounts.oauth2.initTokenClient.mockReturnValue(mockTokenClient);
+            await GoogleDriveAPI.initialize();
+        });
+
+        test('sets the project number from the client id on the file picker', async () => {
+            await GoogleDriveAPI.showPicker(jest.fn(), 'ja', 'title');
+            const builder = mockGoogle.picker.PickerBuilder.mock.results[0].value;
+            expect(builder.setAppId).toHaveBeenCalledWith('123456789012');
+        });
+
+        test('sets the project number from the client id on the folder picker', async () => {
+            await GoogleDriveAPI.showFolderPicker(jest.fn(), 'ja', 'title');
+            const builder = mockGoogle.picker.PickerBuilder.mock.results[0].value;
+            expect(builder.setAppId).toHaveBeenCalledWith('123456789012');
         });
     });
 

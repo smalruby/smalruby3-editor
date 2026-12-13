@@ -3,7 +3,10 @@ import * as path from 'path';
 import * as cdk from 'aws-cdk-lib/core';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
+import { SITE_ZONE_ID } from '../lib/site-zone-records';
 import {
+    PREVIEW_CERTIFICATE_VALIDATION_RECORD,
+    PREVIEW_CERTIFICATE_VALIDATION_TTL_SECONDS,
     PREVIEW_DEFAULT_TTL_SECONDS,
     PREVIEW_OBJECT_EXPIRATION_DAYS,
     SITE_ACCESS_LOG_PREFIX,
@@ -24,31 +27,21 @@ const synth = (stage: string): Template => {
 };
 
 describe('SmalrubyWebHostingStack', () => {
-    test('stg creates the public hosted zone preview.smalruby.app', () => {
+    test('stg creates no hosted zone (preview lives in the smalruby.app zone, #2883)', () => {
         const template = synth('stg');
 
-        template.resourceCountIs('AWS::Route53::HostedZone', 1);
-        template.hasResourceProperties('AWS::Route53::HostedZone', {
-            Name: 'preview.smalruby.app.',
-        });
-    });
-
-    test('stg retains the hosted zone so its NS records never change', () => {
-        const template = synth('stg');
-
-        template.hasResource('AWS::Route53::HostedZone', {
-            DeletionPolicy: 'Retain',
-            UpdateReplacePolicy: 'Retain',
-        });
-    });
-
-    test('stg outputs the name servers and zone id for the delegation', () => {
-        const template = synth('stg');
-        const outputs = template.findOutputs('*');
-
-        expect(Object.keys(outputs)).toEqual(
-            expect.arrayContaining(['PreviewHostedZoneNameServers', 'PreviewHostedZoneId']),
-        );
+        // 子のゾーン preview.smalruby.app はやめた（RETAIN なのでゾーンそのものは AWS に残る）。
+        template.resourceCountIs('AWS::Route53::HostedZone', 0);
+        expect(
+            Object.keys(template.findResources('*')).filter((id) =>
+                id.startsWith('PreviewHostedZone'),
+            ),
+        ).toEqual([]);
+        expect(
+            Object.keys(template.findOutputs('*')).filter((id) =>
+                id.startsWith('PreviewHostedZone'),
+            ),
+        ).toEqual([]);
     });
 
     test('prod creates no preview resources', () => {
@@ -83,6 +76,66 @@ describe('SmalrubyWebHostingStack', () => {
         expect(
             Object.keys(template.findResources('*')).filter((id) => id.startsWith('Site')),
         ).toEqual([]);
+    });
+
+    describe('preview records mirrored into the smalruby.app zone (stg)', () => {
+        const recordsInSiteZone = (template: Template) =>
+            Object.values(template.findResources('AWS::Route53::RecordSet')).filter(
+                (r) => r.Properties.HostedZoneId === SITE_ZONE_ID,
+            );
+
+        test('copies the certificate validation CNAME with the same name, value and TTL', () => {
+            const template = synth('stg');
+
+            expect(recordsInSiteZone(template).map((r) => r.Properties)).toEqual([
+                {
+                    HostedZoneId: SITE_ZONE_ID,
+                    Name: PREVIEW_CERTIFICATE_VALIDATION_RECORD.name,
+                    Type: 'CNAME',
+                    ResourceRecords: [PREVIEW_CERTIFICATE_VALIDATION_RECORD.value],
+                    TTL: String(PREVIEW_CERTIFICATE_VALIDATION_TTL_SECONDS),
+                },
+            ]);
+        });
+
+        test('validation record names are fully qualified under preview.smalruby.app', () => {
+            expect(PREVIEW_CERTIFICATE_VALIDATION_RECORD.name).toMatch(
+                /^_[0-9a-f]+\.preview\.smalruby\.app\.$/,
+            );
+            expect(PREVIEW_CERTIFICATE_VALIDATION_RECORD.value).toMatch(
+                /\.acm-validations\.aws\.$/,
+            );
+        });
+
+        test('writes no record outside the smalruby.app zone', () => {
+            const template = synth('stg');
+
+            // 子のゾーンをやめたので、stg のレコードはどれも親のゾーンにある。
+            const zones = Object.values(template.findResources('AWS::Route53::RecordSet')).map(
+                (r) => r.Properties.HostedZoneId,
+            );
+            expect(zones.length).toBeGreaterThan(0);
+            expect(zones.every((z) => z === SITE_ZONE_ID)).toBe(true);
+        });
+
+        test('leaves the A / AAAA at preview.smalruby.app outside CDK', () => {
+            const template = synth('stg');
+
+            // 親の A / AAAA は #2881 で人間が CDK の外に作った。CloudFormation で同じ名前を
+            // 作ると「すでにある」で失敗するので、スタックには持たせない。
+            const types = recordsInSiteZone(template).map((r) => r.Properties.Type);
+            expect(types).not.toContain('A');
+            expect(types).not.toContain('AAAA');
+        });
+
+        test('prod and other stages do not add the mirrored records', () => {
+            for (const stage of ['prod', 'stg2']) {
+                const names = Object.values(
+                    synth(stage).findResources('AWS::Route53::RecordSet'),
+                ).map((r) => r.Properties.Name);
+                expect(names).not.toContain(PREVIEW_CERTIFICATE_VALIDATION_RECORD.name);
+            }
+        });
     });
 
     describe('production site delivery (prod)', () => {
@@ -490,9 +543,11 @@ describe('SmalrubyWebHostingStack', () => {
             template = synth('stg');
         });
 
-        test('keeps the hosted zone logical id so the zone is never recreated', () => {
-            expect(Object.keys(template.findResources('AWS::Route53::HostedZone'))).toEqual([
-                expect.stringMatching(/^PreviewHostedZone/),
+        test('keeps the distribution logical id so the A / AAAA outside CDK stay valid', () => {
+            // preview.smalruby.app の A / AAAA は CDK の外にあり、向き先を CloudFormation が直さない。
+            // 配信が置き換えになると古い配信を向いたままになるので、論理 ID を固定する（#2883）。
+            expect(Object.keys(template.findResources('AWS::CloudFront::Distribution'))).toEqual([
+                'PreviewDistributionF5EEDAB8',
             ]);
         });
 
@@ -536,6 +591,14 @@ describe('SmalrubyWebHostingStack', () => {
             template.hasResourceProperties('AWS::CloudFormation::CustomResource', {
                 DomainName: 'preview.smalruby.app',
                 Region: 'us-east-1',
+            });
+        });
+
+        test('certificate is validated in the smalruby.app zone (#2883)', () => {
+            // 検証の CNAME は #2879 で親のゾーンに写してあるので、同じ値で通る。
+            template.hasResourceProperties('AWS::CloudFormation::CustomResource', {
+                DomainName: 'preview.smalruby.app',
+                HostedZoneId: SITE_ZONE_ID,
             });
         });
 
@@ -611,14 +674,7 @@ describe('SmalrubyWebHostingStack', () => {
             expect(PREVIEW_DEFAULT_TTL_SECONDS).toBeLessThanOrEqual(300);
         });
 
-        test('alias records point preview.smalruby.app to CloudFront (no wildcard)', () => {
-            for (const type of ['A', 'AAAA']) {
-                template.hasResourceProperties('AWS::Route53::RecordSet', {
-                    Name: 'preview.smalruby.app.',
-                    Type: type,
-                    AliasTarget: Match.objectLike({ HostedZoneId: Match.anyValue() }),
-                });
-            }
+        test('no wildcard records', () => {
             const names = Object.values(template.findResources('AWS::Route53::RecordSet')).map(
                 (r) => r.Properties.Name,
             );

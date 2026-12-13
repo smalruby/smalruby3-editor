@@ -123,6 +123,8 @@ const StudentSeatSelector = ({
     const inUseLabel = intl.formatMessage(messages.inUse);
     // Screen readers learn which seat was used last time from the heading line.
     const previousNoteId = useId();
+    // 読み上げ向けに、誤りのある番号の欄からエラーの文を指す（aria-describedby・#3015）。
+    const seatInputErrorId = useId();
 
     const handleOpenNumberForm = useCallback(() => setNumberFormOpen(true), []);
 
@@ -325,6 +327,8 @@ const StudentSeatSelector = ({
                                 onSubmit={handleSeatInputSubmit}
                             >
                                 <input
+                                    aria-describedby={seatInputError ? seatInputErrorId : null}
+                                    aria-invalid={seatInputError ? true : null}
                                     aria-label={intl.formatMessage(messages.numberInputLabel)}
                                     autoFocus
                                     className={styles.seatNumberInput}
@@ -358,7 +362,11 @@ const StudentSeatSelector = ({
                             </button>
                         )}
                         {seatInputError && (
-                            <div className={styles.errorText} data-testid="classroom-seat-number-error">
+                            <div
+                                className={styles.errorText}
+                                data-testid="classroom-seat-number-error"
+                                id={seatInputErrorId}
+                            >
                                 {seatInputError}
                             </div>
                         )}

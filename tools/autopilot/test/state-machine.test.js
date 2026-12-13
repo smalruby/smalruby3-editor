@@ -18,6 +18,9 @@ const {
     applyIntentsToItem,
     hitlDesireFromResult,
     selectClosedToReconcile,
+    excludeClosedItems,
+    closedRunIntents,
+    selectActionable,
     selectMergeCandidates,
     mergeProgressionIntents,
     TERMINAL_STATUSES,
@@ -276,6 +279,39 @@ test('I4: hitl 提案は Status を Icebox/Close へ動かさない（プロン�
     }
 });
 
+test('#2540: GitHub で閉じた非終端 item は、どの状態でも dispatch されず closed 整合で Close へ進む', () => {
+    for (const status of STATUSES) {
+        if (TERMINAL_STATUSES.has(status)) continue;
+        for (const aiStatus of AI_STATUSES) {
+            for (const hitlLabel of [false, true]) {
+                for (const kind of KINDS) {
+                    const item = {
+                        issue: 1, status: status === 'New Item' ? null : status, aiStatus, hitlLabel, kind,
+                        assignees: ['me'], labels: [],
+                    };
+                    const closed = new Set([1]);
+                    const open = excludeClosedItems([item], closed);
+                    const label = `${status}/${aiStatus}/${hitlLabel}/${kind}`;
+                    assert.deepEqual(selectActionable(open, { limit: Infinity, assignee: 'me' }), [], label);
+                    assert.deepEqual(selectStalledInFlightItems(open, new Set()), [], label);
+                    assert.equal(selectClosedToReconcile([item], closed).length, 1, label);
+                }
+            }
+        }
+    }
+});
+
+test('#2540: フェーズが Issue を閉じて done で終えたら、nextStatus を問わず Status=Close・AI Status 空', () => {
+    for (const nextStatus of [undefined, null, 'Backlog', 'In Progress']) {
+        const result = { issue: 1, phase: 'triage', signal: 'done', summary: 's', nextStatus, nextAiStatus: null };
+        const after = applyIntentsToItem({ issue: 1, status: null, aiStatus: 'Triaging' },
+            closedRunIntents(applyResult(result), { signal: 'done', closed: true }));
+        assert.equal(after.status, 'Close', String(nextStatus));
+        assert.equal(after.aiStatus, null, String(nextStatus));
+        assert.equal(phaseForItem(after), null, String(nextStatus));
+    }
+});
+
 test('固着の回帰: In Progress で run が消えても stuck 検知 → Blocked → 解除で再開の経路がある', () => {
     // In Progress + AI 作業中（run 無し想定）は stuck 候補
     const inProgress = { issue: 1, status: 'In Progress', aiStatus: 'Implementing', hitlLabel: false, labels: [] };
@@ -417,11 +453,51 @@ test('#23/#24: EPIC の流れの自動マージ待ちと Must の直しに出口
     assert.equal(selectAutoMergeCandidates([waiting], new Set(), contexts).length, 1);
     // 🙋 を付けると従来の人間ゲート（外すと address-review だが autoMerge なのでマージ待ちに戻る）
     assert.equal(phaseForItem({ ...waiting, hitlLabel: true }, contexts[1]), null);
+    assert.equal(selectAutoMergeCandidates([{ ...waiting, hitlLabel: true }], new Set(), contexts).length, 0);
+    // #2721: 🙋 の解除は Issue と PR の OR（I2）。PR の 🙋 だけを外しても D: 自動マージが出口になる
+    for (const hitlSignals of [{ issueLabel: true, prLabel: false }, { issueLabel: false, prLabel: true }]) {
+        const released = markAutoMergeContexts({ 1: { pr: 9, prBase: 'topic/epic-1', hitlSignals } });
+        const item = { ...waiting, hitlLabel: hitlSignals.issueLabel };
+        assert.equal(phaseForItem(item, released[1]), null);
+        assert.equal(selectAutoMergeCandidates([item], new Set(), released).length, 1);
+    }
     // #24: In Progress + Addressing Comments + 🙋 なし → A: address-review
     for (const hitl of [false, true]) {
         const fixing = { issue: 2, status: 'In Progress', aiStatus: 'Addressing Comments', hitlLabel: hitl, kind: 'Issue', labels: [] };
         if (!hitl) assert.equal(phaseForItem(fixing, {}), 'address-review');
         // worker 不在なら stalled 復帰も同じフェーズへ
         assert.equal(selectStalledInFlightItems([fixing], new Set()).length, 1);
+    }
+});
+
+// #5（Backlog・Discussing 以外）の EPIC は、🙋 の有無によらずモニターの「分解を始めてもらう」（H）で
+// Sprint Backlog へ動かせる。質問に答えると 🙋 は外れて Backlog に残るので、🙋 を条件にすると
+// 作業机のボタンが断られて H の出口が塞がる（#2862）。動かした先（#6）では decompose が拾う
+test('#5 Backlog EPIC: the monitor decompose exit works with and without 🙋', () => {
+    const { planDelegate, HITL_LABEL } = require('../src/phases');
+    for (const hitlLabel of [true, false]) {
+        const item = { issue: 1, status: 'Backlog', aiStatus: null, kind: 'EPIC', hitlLabel, labels: hitlLabel ? [HITL_LABEL] : [] };
+        const p = planDelegate(item);
+        assert.equal(p.ok, true, `hitl=${hitlLabel}`);
+        assert.equal(p.action, 'decompose');
+        const moved = applyIntentsToItem({ ...item, hitlLabel: false, labels: [] }, p.intents);
+        assert.equal(phaseForItem(moved), 'decompose', `hitl=${hitlLabel}`);
+    }
+});
+
+// #5（Backlog・Discussing 以外）の Issue（Kind=EPIC 以外）は、モニターの「AI に始めてもらう」（H）で Sprint Backlog へ
+// 動かせる（#3167）。🙋 なし（triage が「いまは進めない」と置いたもの）はそのまま、🙋 付き（人間の作業）は人間の確かめが
+// あるときだけ。動かした先（#7）では、ふつうの実装の流れ（implement）が拾う
+test('#5 Backlog Issue: the monitor start exit moves it to Sprint Backlog (human work needs confirmation)', () => {
+    const { planDelegate, HITL_LABEL } = require('../src/phases');
+    for (const hitlLabel of [false, true]) {
+        const item = { issue: 1, status: 'Backlog', aiStatus: null, kind: 'Issue', hitlLabel, labels: hitlLabel ? [HITL_LABEL] : [] };
+        if (hitlLabel) assert.equal(planDelegate(item).code, 'human-work');
+        const p = planDelegate(item, { confirmHumanWork: hitlLabel });
+        assert.equal(p.ok, true, `hitl=${hitlLabel}`);
+        assert.equal(p.action, 'start');
+        const moved = applyIntentsToItem({ ...item, hitlLabel: false, labels: [] }, p.intents);
+        assert.equal(moved.status, 'Sprint Backlog');
+        assert.equal(phaseForItem(moved), 'implement', `hitl=${hitlLabel}`);
     }
 });

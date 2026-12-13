@@ -15,6 +15,8 @@ const ContextUtils = {
             errors: [],
             argumentBlocks: Object.create(null),
             procedureCallBlocks: Object.create(null),
+            // procedures_call block id -> the node of the call (#3162)
+            procedureCallNodes: Object.create(null),
             extensionIDs: new Set(),
 
             methodCallIndices: Object.create(null),
@@ -62,6 +64,9 @@ const ContextUtils = {
             // The scope indexes of the methods of modules read from other sprites, which are not in
             // the analysis of this code (`_scopeIndexOfDef`)
             importedScopeIndexes: new Map(),
+            // `<method>:<index>` of the parameters that get an array (issue #2665), found when first
+            // needed (`_listParameterIndexes`)
+            listParameters: null,
             // The list blocks that read `@a` / `$a` of Ruby version 2 (issue #1622)
             listReadBlockIds: new Set(),
             // The unit of locals being converted (issue #1630)

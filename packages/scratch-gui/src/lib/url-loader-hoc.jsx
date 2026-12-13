@@ -20,6 +20,8 @@ import { setProjectTitle } from '../reducers/project-title';
 import intlShape from './intlShape';
 import { loadProjectWithChecks } from './project-loader-utils';
 import sharedMessages from './shared-messages';
+import { enterStuduinoGuard } from './studuino-lesson-guard';
+import { askStuduinoLoad, confirmStuduinoProjectLoad } from './studuino-load-guard';
 import { UrlLoaderError, fetchProjectInfo, formatLoadError, urlLoaderMessages } from './url-loader';
 import { extractScratchProjectId, isValidScratchProjectUrl } from './url-parser';
 
@@ -27,6 +29,9 @@ const SCRATCH_API_PROXY_ENDPOINT = (process.env.SCRATCH_API_PROXY_ENDPOINT || 'h
     /\/+$/,
     '',
 );
+
+// 読みこまないと決めたこと（失敗ではないので、知らせは出さない・#3123）
+const STUDUINO_LOAD_CANCELLED = new Error('Loading a Studuino mode project was cancelled');
 
 const URLLoaderHOC = function (WrappedComponent) {
     class URLLoaderComponent extends React.Component {
@@ -38,6 +43,7 @@ const URLLoaderHOC = function (WrappedComponent) {
                 'loadScratchProjectFromUrl',
                 'handleFinishedLoadingUpload',
                 'clearLoadingReferences',
+                'confirmStuduinoLoad',
             ]);
             this.urlLoaderErrorCallback = null;
             // Synchronous re-entry guard. Instance flag (not React state) because
@@ -136,7 +142,10 @@ const URLLoaderHOC = function (WrappedComponent) {
                 })
                 .then((projectAsset) => {
                     if (projectAsset) {
-                        return loadProjectWithChecks(this.props.vm, this.props.intl, projectAsset.data);
+                        return this.confirmStuduinoLoad(projectAsset.data).then((load) => {
+                            if (!load) throw STUDUINO_LOAD_CANCELLED;
+                            return loadProjectWithChecks(this.props.vm, this.props.intl, projectAsset.data);
+                        });
                     }
                     throw new UrlLoaderError('Could not find project', 404);
                 })
@@ -148,6 +157,12 @@ const URLLoaderHOC = function (WrappedComponent) {
                     this.props.closeUrlLoaderModal();
                 })
                 .catch((error) => {
+                    if (error === STUDUINO_LOAD_CANCELLED) {
+                        // 読みこまない: いまの作品とレッスンはそのまま。VM は変えていないので、redux だけもどす
+                        this.props.restorePreviousProjectState(previousProjectId);
+                        this.props.closeUrlLoaderModal();
+                        return;
+                    }
                     log.warn('URL loader error:', error);
                     // vm.loadProject() disposes the current project before it
                     // deserializes, so a failed load empties the runtime.
@@ -174,6 +189,27 @@ const URLLoaderHOC = function (WrappedComponent) {
                 });
         }
 
+        /**
+         * 計測と制御のコース（通常モード専用）の途中に Studuino モードの作品を開こうとしたら、読みこむ前に聞く
+         * （#3123。ファイルからの入口と同じ・lib/studuino-load-guard.js）。コースの外なら作品を読まずにすぐ進める。
+         * @param {ArrayBuffer|Uint8Array|string|object} projectData - 読みこもうとしている作品。
+         * @returns {Promise<boolean>} 読みこむなら true。
+         */
+        confirmStuduinoLoad(projectData) {
+            return confirmStuduinoProjectLoad({
+                courseId: this.props.studuinoLessonCourseId,
+                readProjectData: () => projectData,
+                ask: (guard) => {
+                    // 読みこみ中の画面はダイアログを覆うので、聞くあいだは閉じる
+                    this.props.onLoadingFinished();
+                    return this.props.onAskStuduinoLoad(guard).then((load) => {
+                        if (load) this.props.onLoadingStarted();
+                        return load;
+                    });
+                },
+            });
+        }
+
         clearLoadingReferences() {
             this.projectIdToLoad = null;
             this.projectUrlToLoad = null;
@@ -193,6 +229,7 @@ const URLLoaderHOC = function (WrappedComponent) {
                 isLoadingUpload: _isLoadingUpload,
                 isShowingWithoutId: _isShowingWithoutId,
                 loadingState: _loadingState,
+                onAskStuduinoLoad: _onAskStuduinoLoad,
                 onLoadedProject: _onLoadedProjectProp,
                 onLoadingFinished: _onLoadingFinished,
                 onLoadingStarted: _onLoadingStarted,
@@ -203,6 +240,7 @@ const URLLoaderHOC = function (WrappedComponent) {
                 requestProjectUpload: _requestProjectUploadProp,
                 restorePreviousProjectState: _restorePreviousProjectStateProp,
                 setProjectId: _setProjectIdProp,
+                studuinoLessonCourseId: _studuinoLessonCourseId,
                 userOwnsProject: _userOwnsProject,
                 vm,
                 onStartSelectingUrlLoad: _onStartSelectingUrlLoadProp,
@@ -231,6 +269,7 @@ const URLLoaderHOC = function (WrappedComponent) {
         isLoadingUpload: PropTypes.bool,
         isShowingWithoutId: PropTypes.bool,
         loadingState: PropTypes.oneOf(LoadingStates),
+        onAskStuduinoLoad: PropTypes.func,
         onLoadedProject: PropTypes.func,
         onLoadingFinished: PropTypes.func,
         onLoadingStarted: PropTypes.func,
@@ -243,6 +282,7 @@ const URLLoaderHOC = function (WrappedComponent) {
         restorePreviousProjectState: PropTypes.func,
         setProjectId: PropTypes.func,
         storage: GUIStoragePropType,
+        studuinoLessonCourseId: PropTypes.string,
         userOwnsProject: PropTypes.bool,
         vm: PropTypes.shape({
             loadProject: PropTypes.func,
@@ -263,6 +303,8 @@ const URLLoaderHOC = function (WrappedComponent) {
             projectChanged: state.scratchGui.projectChanged,
             reduxProjectId: state.scratchGui.projectState.projectId,
             storage: state.scratchGui.config.storage,
+            // レッスンの状態そのものではなく文字列にして、レッスンが動くたびに描き直さない
+            studuinoLessonCourseId: (enterStuduinoGuard(state.scratchGui.lessonMode) || {}).courseId || null,
             userOwnsProject: ownProps.authorUsername && user && ownProps.authorUsername === user.username,
             vm: state.scratchGui.vm,
         };
@@ -272,6 +314,7 @@ const URLLoaderHOC = function (WrappedComponent) {
         cancelFileUpload: (loadingState) => dispatch(onLoadedProject(loadingState, false, false)),
         closeFileMenu: () => dispatch(closeFileMenu()),
         closeUrlLoaderModal: () => dispatch(closeUrlLoaderModal()),
+        onAskStuduinoLoad: (guard) => askStuduinoLoad(dispatch, guard),
         onLoadedProject: (loadingState, canSave, success) =>
             dispatch(onLoadedProject(loadingState, canSave, success)),
         onLoadingFinished: () => {

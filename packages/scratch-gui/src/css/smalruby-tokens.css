@@ -49,6 +49,11 @@ $color-success-background: $extensions-light;
 /* お知らせのアラートの枠と背景（alerts/alert.css の .info-blue） */
 $color-info: $motion-primary;
 $color-info-background: $ui-primary;
+/* 提案・お知らせの帯（クラス管理の「提案の帯」・#3020）。中身はお知らせの青と同じ。
+   色は 1 色 1 意味: 提案・お知らせは青、緑（$color-success*）は済んだ知らせと推薦の札だけ、
+   赤は入力の誤りだけ（#3015） */
+$color-suggestion: $color-info;
+$color-suggestion-background: $color-info-background;
 /* 文言の中の強調（レッスンのヒントの `**…**`）: 見落としやすいところを、淡い注意の地に濃い朱色の文字で出す。
    上流の朱色（$red-tertiary・#E64D00）は淡い地に 3.5:1 で足りないので濃くしたもの（地に 5.9:1・白に 6.5:1） */
 $color-emphasis: #a33d00;
@@ -59,9 +64,29 @@ $color-highlight-background: #fff59d;
    淡いオレンジの地と文字。赤は使わない（クラス管理の R4）。文字は地に 7:1 以上 */
 $color-confirm-background: hsla(35, 90%, 55%, 0.12);
 $color-confirm-text: hsla(30, 60%, 30%, 1);
+/* 入力の誤り（バリデーションのエラー・#3015）: 欄の下のエラーの文と、誤りのある入力欄の枠の赤。
+   操作が失敗して対処が要るときの 1 行のエラーの文（.error-text など）にも使う。
+   入力の誤りは確定できない（いま直す必要がある）ので赤を使う（クラス管理の R4）。白に 5.6:1・エラーの囲みの地に 5.1:1 */
+$color-error: #c62828;
+/* エラーの囲み（classroom-modal.css の .error-box・参加できなかったときなど）の地・枠・見出し。
+   見出しは地に 7.3:1・白に 8.0:1。枠は飾りなので文字のコントラストの対象にしない */
+$color-error-background: #fff1f2;
+$color-error-border: #f2a7ac;
+$color-error-strong: #a1121b;
 /* 白い文字を載せるオレンジの塗り（退室依頼の［承認］）。上流の $error-primary（#FF8C1A）は
    白に 2.3:1 で読めないので、同じ色相の濃いほう（#B35900・白に 4.8:1） */
 $color-attention-action: #b35900;
+/* クラス管理の確認のダイアログ（classroom-modal/classroom-confirm-dialog.jsx・#3000）の後ろのおおい。
+   画面を暗くしすぎない灰色の青（Google Classroom の確認と同じ組み立て） */
+$color-dialog-backdrop: hsla(215, 30%, 20%, 0.35);
+
+/* 言葉の色（ルビータブと日本語タブ・docs/dncl/design.md 1 章）。タブの文字・帯の地に使う。
+   どちらも白に 4.5:1 以上（ルビーは Ruby のロゴの赤 #CC342D・白に 5.1:1。日本語は #0A7D5C・白に 5.1:1） */
+$color-language-ruby: #cc342d;
+$color-language-japanese: #0a7d5c;
+/* 日本語タブのエディタの地: 淡い紙の色（文字 $text-primary に 6:1 以上）。
+   Monaco のテーマは JS で色を持つので、containers/ruby-tab/constants.js の JAPANESE_PAPER_COLOR と同じ値にする */
+$color-japanese-paper: #fbf7ec;
 
 /* 座席の色（クラス管理: 生徒の番号選び・先生のメンバータブ・状況のパネル・レッスンの座席）。
    どの画面でも同じ意味: 空いている席は白地に点線の枠、人が来た席は色が付き、進むほど濃くなる。
@@ -91,6 +116,38 @@ $color-seat-not-started-text: $text-primary;
 $color-disabled: #eceef3;
 $color-disabled-text: #9ca0ad;
 
+/* 「AI に相談」のボタンの虹色の枠（ask-ai/ask-ai.jsx・#2518）。autopilot の「AI に任せる」の輪（--ap-go-1〜6 のライト）と
+   同じ 6 色にして、AI を使うものの見た目を 1 つにする。虹色は AI を使うボタンだけに使う。
+   枠は飾りなので文字のコントラストの対象にしない */
+$color-ai-1: #7b6cf0;
+$color-ai-2: #3fa9e6;
+$color-ai-3: #3cc59a;
+$color-ai-4: #e9b93c;
+$color-ai-5: #ee7f8c;
+$color-ai-6: #b77ad9;
+
+/* 「AI に相談」の囲み（ask-ai/ask-ai.jsx・#2454）。「AI に相談といえばこの見た目」として、どの画面でも同じ紫を使う。
+   淡い紫の地・紫の点線の枠・濃い紫の文字（文字は地に 9:1 以上）。AI の印は濃い紫の地に白い文字 */
+$color-ai-background: #f1ecff;
+$color-ai-text: #4b2a91;
+$color-ai-border: #b9a3ef;
+
+/* 縦のステッパー（中の手順・inner-stepper/inner-stepper.jsx・#2454）の番号の丸と枠。
+   いまの小手順と枠は操作の青、済んだ小手順は提出済みの緑（白い ✓ が 5.1:1）、まだの小手順は枠線の色 */
+$color-step-now: $color-action;
+$color-step-done: $color-seat-submitted;
+$color-step-todo: $color-border;
+
+/* 評価 S/A/B/C のグラフの色（総合評価の積み上げ帯と点・teacher-overall-chart.jsx・#2458）。
+   S → C の順の評価なので、操作の青の 1 色の濃さで並べる（赤は使わない・R4）。
+   S・A の地には白い文字（白に 8.7:1 / 4.7:1）、B・C の地には濃い紺の文字（7.3:1 / 11:1） */
+$color-grade-s: #1e4a8c;
+$color-grade-a: $color-action;
+$color-grade-b: #9dbce8;
+$color-grade-c: #dbe6f6;
+$color-grade-on-dark: #ffffff;
+$color-grade-on-light: #1a2a4a;
+
 /* クラスの色の帯（クラス管理のカード・クラスの見出し）は、クラスごとに画面の側で決める。
    値は JS（src/lib/classroom-class-color.js の CLASS_COLORS）が正。CSS には置かない */
 
@@ -102,6 +159,8 @@ $space-small: calc($space / 2);
 $space-medium: $space;
 /* 大きい余白 1rem（モーダルの本文の内側など） */
 $space-large: calc($space * 2);
+/* クラス管理の確認のダイアログの内側の余白（上下 1.25rem・左右 1.5rem・#3000） */
+$space-dialog: 1.25rem 1.5rem;
 
 /* ---- 角丸 ---- */
 
@@ -120,8 +179,31 @@ $size-button-height: 2.25rem;
 $size-button-height-small: 1.875rem;
 /* 選ばれたタブの下の線の太さ（クラス管理のタブ。#1956 Q7） */
 $size-tab-indicator: 3px;
+/* 縦のステッパーの番号の丸の大きさ 26px と、外の枠・丸をつなぐ縦の線の太さ 2px（#2454） */
+$size-stepper-marker: 1.625rem;
+$size-stepper-line: 2px;
 /* タブの最小の幅 80px（クラス管理のタブ。「形」のような 1 文字のタブも押しやすい幅にそろえる） */
 $size-tab-min-width: 5rem;
+/* AI を使うボタンの虹色の枠の太さ（#2518） */
+$size-ai-border: 2px;
+/* 命令一覧（エディタの左。docs/design-system/components/command-list.md）: 一覧の幅 240px・行の上下の余白 4px・
+   行の左のカテゴリの色の帯 4px */
+$size-command-list-width: 15rem;
+$space-command-list-row: 0.25rem;
+$size-category-bar: 4px;
+/* クラス管理の確認のダイアログの幅 448px（狭い画面では画面の幅 - 2rem まで縮む・#3000） */
+$size-dialog-width: 28rem;
+/* クラス管理のトースト（操作の結果の知らせ・classroom-toast/classroom-toast.jsx・#3011）。Google Classroom の
+   スナックバーと同じく画面の左下に浮かぶ。画面の端からの余白 24px・幅は 24rem まで（狭い画面では画面の幅 - 2rem）。
+   消えるまでの時間（5 秒・ボタン付きは 10 秒）は JS が持つ（lib/classroom-toast.js） */
+$space-toast-edge: 1.5rem;
+$size-toast-width: 24rem;
+/* トーストの重なり順: クラス管理のモーダル（$z-index-modal 510）と上流のアラート（$z-index-alerts 520）の上 */
+$z-index-toast: 600;
+/* トーストが出るときの動き（下から 0.5rem 浮かび上がる）の時間。動きを減らす設定では動かさない */
+$duration-toast-enter: 0.2s;
+/* 指で押す所の最小の大きさ 44px（スマホ・狭い幅の引き出しの行とボタン。WCAG 2.5.5） */
+$size-touch-target: 2.75rem;
 
 /* ---- 文字 ---- */
 
@@ -161,3 +243,10 @@ $font-weight-bold: bold;
 $shadow-raised: 0 0 0.5rem hsla(0, 0%, 0%, 0.25);
 /* ふつうの動き: ホバー・選択の切り替え */
 $transition-standard: all 0.25s ease;
+/* AI を使うボタンの虹色が 1 周する時間（#2518）。動きを減らす設定と押せないときは止める */
+$motion-ai: 5s;
+/* クラス管理の確認のダイアログの影（ページから浮いて見える・#3000） */
+$shadow-dialog: 0 0.5rem 1.5rem hsla(0, 0%, 0%, 0.2);
+/* クラス管理の確認が出てくる動きの時間（ダイアログがふわっと出る・オレンジの枠の高さが開く・#3000）。
+   何が起きたかが分かる短さ。動きを減らす設定（prefers-reduced-motion: reduce）では動かさない */
+$motion-confirm: 0.15s;

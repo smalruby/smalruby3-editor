@@ -111,6 +111,7 @@
 
 - ブロックのなかまの色を独自の画面で使うときは、16 進を書き写さず、`getColorsForMode(colorMode)[<キー>]` から取る（`packages/scratch-gui/src/lib/settings/color-mode/index.js`）。色のモードを変えたときも合う。
 - 白い地の上に色の帯・印を置くときは、オリジナル・高コントラストは `colourPrimary`、ダークは `colourTertiary` を使う（ダークの Primary はほぼ黒で、どのなかまも同じに見える）。例: レッスンの一覧のカードの左の帯（`packages/scratch-gui/src/components/lessons-library/lessons-library.jsx` の `CardBand`）。
+- 画面の中のまとまり（ジャンルなど）をブロックの色で分けるときは、その色を地（`$ui-secondary` など）に 12% 混ぜた薄い地にし、見出しの文字と線をその色に寄せる。例: レッスンの一覧のジャンル（きほん＝動き・音と図形＝音・アプリ・ゲーム＝イベント・ハードウェア＝拡張。値と理由は `docs/lessons/design.md` の「レッスン表」）。
 - 上流のモニター（`packages/scratch-gui/src/components/monitor/monitor.jsx`）は、なかまの `colourPrimary` を地に、`text` を文字にしている。
 
 ## ブロックのまわりの色

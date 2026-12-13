@@ -55,6 +55,19 @@ const LineMappingUtils = {
     },
 
     /**
+     * Get the line of the Ruby node a block was made from (the runtime warnings of the
+     * Japanese mode find the line of the block that broke a check).
+     * @param {string} blockId - Block ID
+     * @returns {number|null} Line number (1-indexed), or null if the block has no node
+     */
+    getLineForBlockId(blockId) {
+        for (const [node, id] of this._context.nodeToBlockMap.entries()) {
+            if (id === blockId) return this._getNodeStartLine(node);
+        }
+        return null;
+    },
+
+    /**
      * Find the shallowest node whose line range contains the given line number.
      * This is used as a fallback when no direct line mapping exists.
      * Searches through all nodes in nodeToBlockMap (which have associated blocks).

@@ -1,0 +1,16 @@
+@import '../../css/colors.css';
+@import '../../css/smalruby-tokens.css';
+
+.icon {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+}
+
+.triangle {
+    fill: $color-warning;
+}
+
+.mark {
+    fill: $ui-white;
+}

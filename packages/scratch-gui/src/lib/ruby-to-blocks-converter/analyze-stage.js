@@ -18,6 +18,8 @@ const AnalyzeStage = {
      */
     _analyze(root, code) {
         this._context.analysis = analyze(root, { source: code });
+        // `studuino do ... end` (the port settings of Studuino mode) is read before converting (#2218, #3155)
+        this._analyzeStuduino(root);
         // One `@a` used as both a variable and a list is an error (issues #1593 / #1622)
         this._rejectRubyNameOfVariableAndList();
     },
@@ -45,6 +47,45 @@ const AnalyzeStage = {
         const imported = this._context.importedScopeIndexes;
         if (!imported.has(defNode)) imported.set(defNode, locals.lastScopeIndex + imported.size + 1);
         return imported.get(defNode);
+    },
+
+    /**
+     * The indexes of the parameters of a method that get an array (issue #2665): a call passes a list
+     * (`goukei(@a)`, `@a` used as a list) or a parameter that gets an array (`goukei(data)` in
+     * `def heikin(data)` called with an array). In the method, such a parameter is a list.
+     * @param {string} name - The name of the method.
+     * @returns {Array<number>} The indexes, in order.
+     */
+    _listParameterIndexes(name) {
+        if (!this._context.listParameters) {
+            const analysis = this._context.analysis;
+            const callArguments = (analysis && analysis.procedures.callArguments) || {};
+            const found = new Set();
+            const getsList = (arg) =>
+                (arg.rubyName && this._kindOfRubyName(arg.rubyName) === 'list') ||
+                (arg.parameter && found.has(`${arg.parameter.method}:${arg.parameter.index}`));
+            const candidates = [];
+            Object.keys(callArguments).forEach((method) => {
+                callArguments[method].forEach((call) => {
+                    call.args.forEach((arg, index) => candidates.push({ key: `${method}:${index}`, arg }));
+                });
+            });
+            // A parameter passed on to another method gets an array when its own method does: repeat
+            // until nothing more is found.
+            let size = -1;
+            while (size !== found.size) {
+                size = found.size;
+                for (const { key, arg } of candidates) {
+                    if (!found.has(key) && getsList(arg)) found.add(key);
+                }
+            }
+            this._context.listParameters = found;
+        }
+        const prefix = `${name}:`;
+        return [...this._context.listParameters]
+            .filter((key) => key.startsWith(prefix) && /^\d+$/.test(key.slice(prefix.length)))
+            .map((key) => Number(key.slice(prefix.length)))
+            .sort((a, b) => a - b);
     },
 
     /**

@@ -28,7 +28,6 @@ describe('LessonSettingsField autoOpen / onClose (#1780)', () => {
 
     test.each([
         ['✕', (q) => fireEvent.click(q('classroom-lesson-close'))],
-        ['Escape', () => fireEvent.keyDown(document, { key: 'Escape' })],
         ['outside', () => fireEvent.mouseDown(document.body)],
         ['toggle', (q) => fireEvent.click(q('classroom-lesson-toggle'))],
     ])('closing with %s calls onClose once and keeps the lesson', (_, close) => {

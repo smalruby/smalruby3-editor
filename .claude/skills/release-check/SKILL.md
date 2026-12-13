@@ -1,0 +1,219 @@
+---
+name: release-check
+description: EPIC のリリース確認の 3 回目から（1 回目と 2 回目は autopilot が人間を待たずに行う）を、人間と一緒に進める。AI が Playwright（ホストの Chrome・headful）で画面を動かして人間に見せながら、観点ごとに画面を撮って確認ページ（artifact）に載せ、人間が画面を見て判定する。答えを確認ページに書き、最後に AI に渡す。「リリース確認 #<EPIC>」「release-check <EPIC>」「#<EPIC> のリリース確認を手伝って」などで起動する。
+---
+
+# release-check — 人間と AI でいっしょに進めるリリース確認
+
+autopilot が EPIC を Release Check にし、観点のコメント（`<!-- autopilot-release-check round=N -->`）と
+確認ページ（artifact）を作ったあとの、**人間の確認の段**を AI が手伝うスキル。
+仕組み（観点・確認ページ・答えを渡したあと）の正は `docs/autopilot/README.md` の「リリース確認」。
+
+人間への文は、漢字かな交じりの日本語で書く（`.claude/rules/communication.md`）。
+
+## なぜこの形か
+
+- 観点が 10 件ほどあると、人間だけでは最後まで進める気力が続かない。**3〜5 件のまとまり**にすると、やりきれる。
+- AI が確かめたあとに観点と結果をまとめて出すと、AI が画面を動かしているあいだ、人間は何を見ればよいか分からない。
+  **画面を動かす前に、何を見るかを短く伝える**。
+- 会話が要約されても続けられるよう、**答えは決まるたびに確認ページへ下書きとして書く**。
+
+## 回ごとの進め方（人間の決め・2026-12-13）
+
+| 回 | 誰が・どう進めるか | 観点 | 主に見るもの |
+|---|---|---|---|
+| **1 回目** | **autopilot が人間を待たずに**行う。release-check の worker が観点をまとめ、headless でプレビューを確かめ、NG ごとに topic の直しの sub-issue を作る | 1 回目の観点 | 機能性（観点のとおりに動くか） |
+| **2 回目** | **autopilot が人間を待たずに**行う（1 回目と同じ）。観点ごとにペルソナの問いで、機能性・安全性・操作性を AI が判定する | 1 回目の観点を全部と、1 回目で作った直しが効いたか | 機能性に加えて、ペルソナの目での安全性・操作性 |
+| **3 回目** | **人間とセッションの AI が組ごとに**進める（このスキルの「1.」〜「3.」）。AI がホストの Chrome（headful）で画面を動かして人間に見せながら、**観点ごとに画面を撮って確認ページに載せる**。人間は確認ページで、画面を見ながら観点を判定する | 2 回目と同じ観点と、2 回目の直し | 人間の目での最終の確認 |
+
+- 「回」は autopilot の round（観点のコメントの `round=N`）と同じ数。round 1・2 は `release-check.js` の `AI_RELEASE_ROUNDS`。
+  仕組みの正は `tools/autopilot/prompts/autopilot-release-check.md` の「1.5 AI が確かめる」と `docs/autopilot/README.md` の「回ごとの進め方」。
+- 4 回目より後（3 回目で NG が出て直したあと）は、3 回目と同じ形で進める。
+- **このスキルを使うのは 3 回目から**。モニターで EPIC が Release Check・🙋 あり・round 3 以上になったら始める。
+  round 1・2 のあいだに人間から頼まれたら、autopilot の進み具合（トラッカーの観点・AI の結果・作った直し）をまとめて伝えるだけにし、
+  AI の回の答えをセッションで書かない（worker と二重になる）。autopilot が止まっている・使えないときだけ、セッションの AI が
+  下の「autopilot を使えないとき」の形で round 1・2 を代わりに行ってよい。
+- 3 回目を始める前に、AI の回の結果（トラッカーの「AI（autopilot）がプレビューで確かめた」のコメント）と、round 3 の観点のコメントの
+  冒頭にある「人間に見てほしいこと」を読み、組の予告に入れる。
+
+### autopilot を使えないとき（round 1・2 をセッションで行う）
+
+- 1 回目: 0. の準備のあと、1.〜2. の予告・「進めて」待ちを飛ばして、全部の観点を通しで確かめる。観点ごとの判定と作った直しの Issue を、
+  確認ページの答えに書いて送り、AI に渡す（3.）。
+- 2 回目: 先に `docs/personas/README.md` を読み、観点ごとにペルソナの問いに沿って機能性・安全性・操作性を `ok` / `ng` / `na` で決める。
+  迷うものは NG にせず「人間に見てほしい」と書いて 3 回目に回す。NG が無いときは答えを**送らない**（送ると全部 OK で終わり、
+  人間の確認が無いまま develop へ進むため）。AI の見立ては画面の文書（`shots/round-N` の `aiNote`）に書き、同じ round のまま 3 回目に進む。
+
+### 3 回目（人間と組ごと・画面を確認ページに載せる）
+
+- 1.〜2. の形（全体を伝える → 組ごとに予告 →「進めて」→ 確かめる → 結果）で、人間と一緒に進める。予告と結果には、
+  その組の Rn の問いを使う（選び直さなくてよい。組に合わなければ足し引きしてよい）。
+- 画面は**ホストの Chrome（`mcp__playwright-host__*`・headful）**で動かし、人間がホストの画面で操作を見られるようにする。
+- **観点ごとに、人間が観点を判定できる画面を撮る**（下の「画面を撮って確認ページに載せる」）。1 つの観点に何枚でもよい
+  （操作の前と後、先生と生徒の画面、PC とスマホの幅 など）。組を終えるたびに確認ページに載せ、結果の報告に「確認ページに載せた」と書く。
+- 判定は人間が確認ページで行う（観点ごとの機能性・安全性・操作性）。AI は答えの文書（`answers/round-N`）を書かない。
+  AI の見立ては `aiNote` に書く。人間がチャットで答えたときだけ、AI がその答えを下書きに写す。
+- 人間が確認ページで「答えを送る」を押したら、AI が 3. の 4（`POST /delegate`）から続ける。
+
+## 0. 始める前に（AI だけで行う）
+
+1. 観点を読む: トラッカー（EPIC の Issue）のコメントから、いちばん新しい `<!-- autopilot-release-check round=N -->` を読む。
+   ```bash
+   bin/bot-gh api repos/smalruby/smalruby3-editor/issues/<EPIC>/comments --paginate \
+     --jq '[.[]|select(.body|test("autopilot-release-check round="))]|last|.body'
+   ```
+   ここから、round・topic → develop の PR・確認ページの URL・共通の準備・各 Rn（開く・する・OK・出どころ）を取る。
+   決定待ち（D1 など）があれば一緒に扱う。
+2. 前提を確かめる:
+   - プレビューが topic の先頭の版でできているか: `tools/autopilot/bin/preview-status --pr <PR>`。まだなら、待つか人間に知らせる。
+   - 確かめる topic の SHA を覚える（`git fetch -q origin <topic> && git rev-parse origin/<topic>`）。
+   - 確認ページの db の `answers/round-N` を読む（`db_get`）。もう `submitted` なら、人間に聞いてから進める。
+     `draft` があれば、続きから始める。
+   - モニターの行が Release Check の人間待ちか: `curl -s localhost:8787/board`。
+3. 手元の進み具合のファイルを作る: `$CLAUDE_JOB_DIR/tmp/release-check-<EPIC>/progress.json`（無ければ `tmp/` の下）。
+   round・SHA・まとまりの計画・決まった答えを書く。要約のあとはこれと db の下書きから再開する。
+4. 画面の確認の決まりを読む: `.claude/rules/scratch-gui/e2e-test.md`（Playwright MCP・data-testid）。
+   ログインが要る画面は `.claude/rules/infra/development.md` の「ブランチプレビューで確かめる（stg の API）」。
+
+## 1. 全体を伝えて、まとまりを決める
+
+人間に、次の形で 1 回だけ伝える:
+
+- **概要は 3 行ほど**: 何の EPIC か・何を確かめるか・人間の手が要るところ（ログイン・実機など）。
+- **まとまりの一覧**: 観点を **3〜5 件ずつ**のまとまり（第 1 組・第 2 組…）に分ける。各組は題と Rn の番号だけ。
+  - 並べ方は R1 からの順でなくてよい。**準備が同じもの**（同じモード・同じ作品・同じログイン）を同じ組にし、
+    **人間の手が要るもの**は同じ組に寄せて、人間を呼ぶ回数を減らす。docs を読むだけのものは最後の組にする。
+- プレビュー・確認ページのリンクと、Issue の番号・短い題名・PR の番号・GitHub の URL。
+
+人間が「進めて」と言ったら始める。並べ方を直されたら従う。
+
+## 2. まとまりごとに繰り返す
+
+### (1) 予告（画面を動かす前）
+
+予告は、**それだけの返事**にして出し、**人間の「進めて」を待ってから**画面を動かす。中身は次のとおり:
+
+- その組の Rn ごとに **1〜2 行**: 何をして、どうなれば OK か。
+- 人間の手が要るもの（ログイン・実機・感じ方の判断）。
+- 副作用（stg のデータを変える・戻す、通報やメールが送られうる など）と、AI がどう元に戻すか。
+- その組で一緒に答えてもらう**決定待ち**（`D1` など）の一覧。人間の判断が要るものを先に書く。
+- **3 回目から**: その組で効くペルソナの問いを、3 つの観点（機能性・安全性・操作性の分かる / 慣れる / 見つける）から
+  **2〜4 つ**選んで書く（`docs/personas/README.md` の表から。例:「先生: ボタンの言葉だけで、何が起きるか分かるか」
+  「生徒: まちがって本名を書かせる入力欄が無いか」）。全部の問いを並べない。
+
+前の組の後片付け（直しの Issue を作る・下書きを書く）は、予告より**前に**済ませ、予告は返事の**最後**に置く。
+人間が「以降は止まらずに」と言ったら、そこからは予告を出してすぐ始めてよい。
+
+- なぜ: 予告を出してすぐ操作を始めると、予告は前の組の報告や操作の記録に埋もれ、人間は何を確かめるかを知らないまま
+  見守ることになる（#3218 の第 2 組で、予告が Issue 作りの報告の途中に埋もれ、提示されなかったのと同じになった）。
+
+### (2) AI が確かめる（人間は見守る）
+
+- **Playwright MCP（`mcp__playwright-host__*`・ホストの Chrome・headful）**で操作する。人間はホストの画面で見守る。
+- 要所でスクリーンショットを撮り、OK の条件に当たる値（文言・状態・ダウンロードの中身など）は画面か `page.evaluate` で確かめる。
+- 観点の中の手順がまちがっている（docs の例がそのままでは動かない など）ときは、そのまま押し通さずに、見つけたこととして残す。
+- **人間に頼むこと**（AI ではできない・してはいけない操作）は、はっきり止まって頼む:
+  ログイン（Microsoft / Google）・実機への書きこみや電池での動作・音や見た目の感じ方の判断。
+  頼むときは、何をして、終わったら何と言えばよいか（「済んだ」など）を書く。
+- 秘密の値（`DEV_BYPASS_TOKEN` など）は、会話と画面には出してよいが、GitHub・コミット・確認ページには書かない。
+
+### (3) 組の結果を伝える
+
+組が終わったら、Rn ごとに次をそろえて伝える:
+
+- **AI の判定**（OK / NG）と、根拠（見た値・文言）を 1〜2 行。確かめていない部分は「未確認」と書く。
+- **3 回目から**: 予告で選んだペルソナの問いへの、AI の見立て（例:「先生ならここで止まる。〜の言葉が分からない」）を
+  観点ごとに 1 行。AI のなりきりは実際の先生・生徒の代わりではないので、迷ったものは人間の感覚に判定を任せる。
+- **気になった点**と**直しの案**。案があるときは、答え方の選択肢を付ける:
+  - `Rn: ok` — そのまま OK
+  - `Rn: ok (a)` — OK。気になった点は後回しの Issue にする（EPIC の外の不具合は develop 宛て。後回しの EPIC があればその sub-issue）
+  - `Rn: ng (b)` — NG。この EPIC の topic 宛ての Issue で直す
+  - `(c)` — 問題にしない
+  - AI のおすすめを 1 つ選び、理由を 1 行で書く。
+- 最後に「`R1: ok` のように答えてください」と答え方を示す。
+
+### (4) 人間の答えを受けて反映する
+
+- 直しの Issue が要るなら、**その場で AI が作る**（`bin/bot-gh issue create`）:
+  - topic 宛て: 本文の行頭に `autopilot-base: <topic>`、EPIC の sub-issue にする（GraphQL の `addSubIssue`）。
+  - develop 宛て: `autopilot-base:` を書かない。本文に「EPIC #N のリリース確認の Rn で見つけた」と書く。
+  - 題名は日本語（`.claude/rules/communication.md`）。担当・Project #4（Status・Kind・Size）・🙋 は `.claude/rules/human-wait.md` の表に合わせる
+    （すぐ autopilot に任せるなら Sprint Backlog・🙋 なし。後回しなら 🙋 あり）。
+  - 本文の小さな直し（docs の例など）は、人間が「この topic で」と言えば、AI が topic 宛ての PR を作り、CI のあとマージしてよい（`.claude/rules/topic-branches.md`）。
+- 答えを **確認ページの db に下書きで書く**（`answers/round-N`・`status: "draft"`・下の形）。progress.json も更新する。
+
+## 3. 全部終わったら
+
+1. 答えをまとめて、検査を通す:
+   ```bash
+   node -e 'const {normalizeReleaseReviewBody}=require("./tools/autopilot/src/release-check.js");
+   const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));
+   console.log(JSON.stringify(normalizeReleaseReviewBody({...d,issue:<EPIC>,source:"page"})).slice(0,200))' <answer.json>
+   ```
+   `ok: true` を確かめてから、確認ページの db に `status: "submitted"` で書く（`db_write`・`ifVersion` は直前の `db_get` の版）。
+2. `comment` には「AI と人間がいっしょに確かめた答え」「作った Issue の番号（二重に作らないでください）」「topic に入れた直しの PR」を書く。
+3. 確かめているあいだに topic が進んだ（SHA が変わった）ときは、そのことと、変わった中身が確認に響くかを人間に伝える。
+4. **セッションの AI が daemon に「AI に渡す」を頼む**（モニターの行の「答えを AI に渡す」と同じ呼び先の `POST /delegate`）。
+   合言葉は daemon が書いたファイルから読んでヘッダに付け、**値を出力しない**（`echo` しない・ログに出さない）:
+   ```bash
+   PORT=8787
+   curl -sS -X POST -H "X-Autopilot-Token: $(cat /tmp/autopilot-http-token-$PORT)" \
+     -H 'content-type: application/json' -d '{"issue":<EPIC>}' -w '\nHTTP %{http_code}\n' "localhost:$PORT/delegate"
+   ```
+   - HTTP 200 で返事が `ok: true`（`nextPhase` は `release-check`）なら渡せた。daemon が 🙋 を外し、release-check の worker が確認ページの答えを読む。
+   - daemon が動いていない（合言葉のファイルが無い・つながらない）・断られた（`ok: false`・HTTP 4xx / 5xx）ときは、
+     これまでどおり人間に頼む: 「#<EPIC> の行の『答えを AI に渡す』（主ボタン『確認ページを開く』の右）を押してください」。
+     断られた理由（`error` の文）を添える。
+5. 人間に報告する。渡せたときは「答えを AI に渡しました」と書き、次の人間の操作を添える:
+   全部 OK なら、release-check の worker が確かめたあと、topic → develop の PR を人間が GitHub で Approve してマージする
+   （`.claude/rules/merge-and-release.md` の時間に注意）。NG があれば、worker が直しの sub-issue を作るのを待つ。
+   Issue の番号・短い題名・PR の番号・GitHub の URL をそろえる（`.claude/rules/communication.md`）。
+
+## 画面を撮って確認ページに載せる（3 回目から）
+
+確認ページは db の `shots/round-N` を見張り、観点のカードに画面と「AI の見立て」を並べる（開いたままでも増える）。
+形の正は `tools/autopilot/src/release-page.js` の `normalizeReleaseShots`（ページも同じ決まりで読む）。
+
+1. **確認ページに `assets` を宣言する**（1 回だけ）: `read_declaration` で見て、`assets` が無ければ
+   `declare_capabilities` で `{"db": {}, "assets": {}}` にする（いまの宣言を全部書く。`db` を落とさない）。
+   新しい確認ページは、worker がはじめから両方を宣言して作る。
+2. **撮る**: ホストの `browser_take_screenshot` を **`filename` を付けずに**呼ぶ（付けると `/app/<名前>` に解かれて失敗する）。
+   画は MCP の出力先（共有の checkout の `tmp/`。コンテナの `/app/tmp/`）に自動の名前で入る。判定に要る所が読めるように、
+   要る部分だけを撮る（`ref` で要素を指す）か、窓の大きさを合わせてから撮る。撮った画は Read で開いて、要る所が写っているかを確かめる。
+3. **載せる**: `upload_asset` で確認ページに上げる（1 回に 25 枚まで）。返る `opaque_id` を `asset` に使う。
+   ページが古いテンプレート（データに `shotsDoc` が無い）なら、画面は出ない。そのときは `node tools/autopilot/bin/release-page-render.js`
+   で同じ観点からページを作り直し、同じ artifact に publish する（worker の手順の「確認ページ」と同じ。`lead` だけを足す）。
+4. **書く**: `shots/round-N` を `db_get` で読み、観点の画面を足して `db_write`（`ifVersion` は直前の版）。書く前に
+   `normalizeReleaseShots(<文書>, N)` が `ok: true` になることを確かめる。
+
+```json
+{"schema":1,"round":3,"updatedAt":1796688371442,
+ "points":{"R1":{"shots":[{"asset":"600085e4…","caption":"保存したあと。単元1 の課題が先に並ぶ"}],
+                  "aiNote":"先生: 見出しの「単元」で迷わない。生徒: 名前の欄が無い"}}}
+```
+
+- 1 つの観点に 12 枚まで。`caption`（200 字まで）は、その画面で何を見ればよいか（「保存したあと。〜が出る」）を書く。
+- 画面に秘密の値（`devlogin=` の付いた URL のアドレス欄など）・実在の生徒の名前を写さない。stg のデータは確認用に作ったものだけにする。
+- まちがえて上げた画は、`shots/round-N` から外してから `delete_asset` で消す（自分が上げたものだけ）。
+- 上げ終えた画は、`/app/tmp/` から消す（画面に stg のデータが写っているため）。
+
+## 確認ページの答えの形
+
+```json
+{"schema":1,"round":1,"status":"draft","results":[{"id":"R1","verdict":"ok","note":"..."}],
+ "decisions":[],"comment":"...","updatedAt":1796688371442}
+```
+
+- `verdict` は `ok` / `ng`。まだ決まっていない Rn は `results` に入れない。
+- `decisions` は決定待ち（D1 など）があるときだけ。形は確認ページのテンプレート（`tools/autopilot/templates/release-check/template.html`）に合わせる。
+- `note` には、見た事実・未確認の部分・作った Issue の番号を書く。秘密の値は書かない。
+
+## Playwright のこつ
+
+- **確かめは 1 つのブラウザのセッションで通す**。観点ごとにブラウザを立ち上げ直してログインし直すと、それだけで何分もかかる
+  （headless の確認も同じ。言語を変えるときだけ立ち上げ直す）。終わったら閉じ、残ったプロセスが無いかを確かめる。
+- `browser_run_code_unsafe` で、まとまった操作を 1 回で行うと速い。エディタは `window.smalruby.vm`・`monaco.editor.getEditors()[0]` が使える（`CLAUDE.md` の Debug Globals）。
+- 拡張機能を使う確認は、URL に `tab=code` を付ける（日本語のタブで開くと、日本語モードの制限で拡張機能が出ないことがある）。
+- ほかの要素がクリックを奪う（`intercepts pointer events`）ときは、それも見つけたこととして残し、確認は `dispatchEvent('click')` で続ける。
+- ダウンロードの中身は `page.waitForEvent('download')` → `createReadStream()` で読む。
+- 終わったら、開いたタブを閉じる。

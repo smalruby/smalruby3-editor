@@ -14,6 +14,18 @@ const DNCL_UNSUPPORTED_OWNER = 'smalruby-dncl-unsupported';
 // Monaco marker owner for the warnings on a `//` that looks like a comment
 // (Issue #1711).
 const DNCL_SLASH_COMMENT_OWNER = 'smalruby-dncl-slash-comment';
+// Monaco marker owner for the warnings on `-` / `*` / `/` with a string
+// (Issue #1465).
+const DNCL_STRING_ARITHMETIC_OWNER = 'smalruby-dncl-string-arithmetic';
+// Monaco marker owner for the Japanese that makes Ruby with no blocks, checked
+// while the student writes in the Japanese tab (Issue #2547).
+const DNCL_BLOCKS_OWNER = 'smalruby-dncl-blocks';
+// Monaco marker owner for the warnings of a run of the Japanese program, such as an
+// index out of range (Issue #2782).
+const DNCL_RUNTIME_WARNING_OWNER = 'smalruby-dncl-runtime-warning';
+// The pale paper color of the Japanese tab's editor. The same value as the design token
+// $color-japanese-paper (src/css/smalruby-tokens.css): Monaco takes its theme colors in JS.
+const JAPANESE_PAPER_COLOR = '#fbf7ec';
 
 export {
     FONT_SIZES,
@@ -25,4 +37,8 @@ export {
     DNCL_INDEX_HINT_OWNER,
     DNCL_UNSUPPORTED_OWNER,
     DNCL_SLASH_COMMENT_OWNER,
+    DNCL_STRING_ARITHMETIC_OWNER,
+    DNCL_BLOCKS_OWNER,
+    DNCL_RUNTIME_WARNING_OWNER,
+    JAPANESE_PAPER_COLOR,
 };

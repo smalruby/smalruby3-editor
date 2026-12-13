@@ -6,6 +6,9 @@ import {parseHexFormatToSelectedBlocks} from './block-utils';
 // === Smalruby: Start of lesson dynamic category filtering ===
 import {isDynamicCategoryAllowed} from './lesson-dynamic-categories';
 // === Smalruby: End of lesson dynamic category filtering ===
+// === Smalruby: Start of DNCL hide extensions ===
+import {isDnclExtension} from './dncl/dncl-block-filter';
+// === Smalruby: End of DNCL hide extensions ===
 
 const categorySeparator = '<sep gap="36"/>';
 
@@ -905,6 +908,12 @@ const filterBlocks = function (categoryXML, allowedPatterns) {
 };
 // === Smalruby: End of only_blocks filtering ===
 
+// === Smalruby: Start of DNCL hide extensions ===
+// The value of `dnclMode` that hides every extension category, the console too: the Studuino mode
+// writes the program to a board without a screen (#3084).
+const HIDE_ALL_EXTENSIONS = 'all';
+// === Smalruby: End of DNCL hide extensions ===
+
 /**
  * @param {!boolean} isInitialSetup - Whether the toolbox is for initial setup. If the mode is "initial setup",
  * blocks with localized default parameters (e.g. ask and wait) should not be loaded. (LLK/scratch-gui#5445)
@@ -921,7 +930,9 @@ const filterBlocks = function (categoryXML, allowedPatterns) {
  * @param {?object} colors - The colors for the color mode.
  * @param {?string} onlyBlocks - The only_blocks URL parameter for filtering blocks.
  * @param {?boolean} isOnlyBlocksSpecified - Whether the onlyBlocks parameter was explicitly specified.
- * @param {?boolean} dnclMode - Whether DNCL (Japanese) mode is active. Hides extension categories.
+ * @param {?(boolean|string)} dnclMode - Whether DNCL (Japanese) mode is active. Hides extension categories
+ * but the ones the Japanese writes (the console and koshien). HIDE_ALL_EXTENSIONS (the Studuino mode) hides
+ * those too.
  * @param {?Array.<string>} dynamicCategoryIds - Allowed opcodes of a lesson / tutorial. When given, the
  * Variables and My Blocks categories are shown only if one of their blocks is allowed.
  * @returns {string} - a ScratchBlocks-style XML document for the contents of the toolbox.
@@ -1032,8 +1043,10 @@ const makeToolboxXML = function (
     // Upstream pushes every extension category with a gap before it here.
     // === Smalruby: End of only_blocks filtering ===
     // === Smalruby: Start of DNCL hide extensions ===
-    if (!dnclMode) {
-        for (const extensionCategory of categoriesXML) {
+    // The Japanese mode keeps only the extensions the Japanese writes: the console (表示する / 入力する,
+    // docs/dncl/design.md, chapter 5) and koshien (#2734).
+    for (const extensionCategory of categoriesXML) {
+        if (!dnclMode || (dnclMode !== HIDE_ALL_EXTENSIONS && isDnclExtension(extensionCategory.id))) {
             addCategoryIfNotEmpty(extensionCategory.xml);
         }
     }
@@ -1054,3 +1067,6 @@ export default makeToolboxXML;
 // === Smalruby: Start of only_blocks filtering ===
 export {filterBlocks};
 // === Smalruby: End of only_blocks filtering ===
+// === Smalruby: Start of DNCL hide extensions ===
+export {HIDE_ALL_EXTENSIONS};
+// === Smalruby: End of DNCL hide extensions ===
