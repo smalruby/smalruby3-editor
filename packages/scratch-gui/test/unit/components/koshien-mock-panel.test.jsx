@@ -6,12 +6,13 @@ import { IntlProvider } from 'react-intl';
 // eslint-disable-next-line import/first
 import KoshienMockPanel from '../../../src/components/koshien-mock-panel/koshien-mock-panel.jsx';
 
-const renderPanel = (props) =>
-    render(
-        <IntlProvider locale="en">
-            <KoshienMockPanel onClose={jest.fn()} onGreenFlag={jest.fn()} onStopAll={jest.fn()} {...props} />
-        </IntlProvider>,
-    );
+const panelTree = (props) => (
+    <IntlProvider locale="en">
+        <KoshienMockPanel onClose={jest.fn()} onGreenFlag={jest.fn()} onStopAll={jest.fn()} {...props} />
+    </IntlProvider>
+);
+
+const renderPanel = (props) => render(panelTree(props));
 
 const fakeSnapshot = () => ({
     connected: true,
@@ -202,16 +203,7 @@ describe('KoshienMockPanel', () => {
 
         const halted = fakeSnapshot();
         halted.halted = true;
-        rerender(
-            <IntlProvider locale="en">
-                <KoshienMockPanel
-                    onClose={jest.fn()}
-                    onGreenFlag={jest.fn()}
-                    onStopAll={jest.fn()}
-                    snapshot={halted}
-                />
-            </IntlProvider>,
-        );
+        rerender(panelTree({ snapshot: halted }));
         expect(getByTestId('koshien-mock-panel-me')).toHaveTextContent('stopped by an error');
         expect(getByTestId('koshien-mock-panel-me')).not.toHaveTextContent('playing');
         // Only the user's AI was stopped; the rival keeps its own status.
