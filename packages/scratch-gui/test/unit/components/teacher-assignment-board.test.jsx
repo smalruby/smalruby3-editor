@@ -110,9 +110,9 @@ describe('TeacherAssignmentBoard — archived assignments section (issue #1051)'
             ],
         });
         fireEvent.click(byTestId('classroom-board-archived-toggle'));
-        const rows = Array.from(
-            document.querySelectorAll('[data-testid^="classroom-board-archived-row-"]'),
-        ).map((el) => el.getAttribute('data-testid'));
+        const rows = Array.from(document.querySelectorAll('[data-testid^="classroom-board-archived-row-"]')).map(
+            (el) => el.getAttribute('data-testid'),
+        );
         expect(rows).toEqual(['classroom-board-archived-row-new', 'classroom-board-archived-row-old']);
     });
 });
@@ -233,10 +233,9 @@ describe('TeacherAssignmentBoard — retention (B4: red only within 7 days)', ()
         });
         openRow('c1');
         fireEvent.click(byTestId('classroom-board-download-c1'));
-        expect(onDownloadClassAll).toHaveBeenCalledWith(
-            expect.objectContaining({ groupId: 'g1' }),
-            [expect.objectContaining({ classroomId: 'c1' })],
-        );
+        expect(onDownloadClassAll).toHaveBeenCalledWith(expect.objectContaining({ groupId: 'g1' }), [
+            expect.objectContaining({ classroomId: 'c1' }),
+        ]);
     });
 
     test('never shows a deadline for assignments without one', () => {
@@ -517,8 +516,18 @@ describe('TeacherAssignmentBoard — stream entries (B5)', () => {
     test('lists created / archived / expiring entries with the assignment names', () => {
         renderStream({
             classrooms: [
-                classroom({ classroomId: 'a', assignmentName: '新しい課題', createdAt: '2026-10-20T00:00:00.000Z', expiresAt: far() }),
-                classroom({ classroomId: 'b', assignmentName: 'もうすぐ消える', createdAt: '2026-09-01T00:00:00.000Z', expiresAt: soon() }),
+                classroom({
+                    classroomId: 'a',
+                    assignmentName: '新しい課題',
+                    createdAt: '2026-10-20T00:00:00.000Z',
+                    expiresAt: far(),
+                }),
+                classroom({
+                    classroomId: 'b',
+                    assignmentName: 'もうすぐ消える',
+                    createdAt: '2026-09-01T00:00:00.000Z',
+                    expiresAt: soon(),
+                }),
             ],
             archivedClassrooms: [
                 classroom({
@@ -836,14 +845,24 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
         expect(band.style.backgroundColor).not.toBe('');
     });
 
-    test('the current assignment is today\'s lesson, with its join code and counts', async () => {
+    test("the current assignment is today's lesson, with its join code and counts", async () => {
         const onLoadAssignmentSummary = jest.fn().mockResolvedValue(summary);
         const props = defaultProps();
         renderStream({
             onLoadAssignmentSummary,
             classrooms: [
-                classroom({ classroomId: 'past', assignmentName: '前の課題', joinCode: 'zzz999', sortDate: localNoon(-1) }),
-                classroom({ classroomId: 'today', assignmentName: 'ねこを動かそう', joinCode: 'ABC234', sortDate: localNoon(0) }),
+                classroom({
+                    classroomId: 'past',
+                    assignmentName: '前の課題',
+                    joinCode: 'zzz999',
+                    sortDate: localNoon(-1),
+                }),
+                classroom({
+                    classroomId: 'today',
+                    assignmentName: 'ねこを動かそう',
+                    joinCode: 'ABC234',
+                    sortDate: localNoon(0),
+                }),
             ],
             onSelectClassroom: props.onSelectClassroom,
         });
@@ -885,7 +904,9 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
 
     test('the deadline card is red only within 7 days; otherwise a grey line with the next one', () => {
         const { unmount } = renderStream({
-            classrooms: [classroom({ assignmentName: 'ずっと先', expiresAt: new Date(Date.now() + 30 * DAY).toISOString() })],
+            classrooms: [
+                classroom({ assignmentName: 'ずっと先', expiresAt: new Date(Date.now() + 30 * DAY).toISOString() }),
+            ],
         });
         expect(byTestId('classroom-board-retention-card')).toHaveAttribute('data-urgent', 'false');
         expect(byTestId('classroom-board-retention-card-none')).toBeInTheDocument();
@@ -893,7 +914,9 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
         unmount();
 
         renderStream({
-            classrooms: [classroom({ assignmentName: 'もうすぐ', expiresAt: new Date(Date.now() + 3 * DAY).toISOString() })],
+            classrooms: [
+                classroom({ assignmentName: 'もうすぐ', expiresAt: new Date(Date.now() + 3 * DAY).toISOString() }),
+            ],
         });
         expect(byTestId('classroom-board-retention-card')).toHaveAttribute('data-urgent', 'true');
         expect(byTestId('classroom-board-retention-card-none')).not.toBeInTheDocument();
@@ -904,7 +927,9 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
 
 describe('TeacherAssignmentBoard — count tags on the rows (#1960)', () => {
     test('a closed row shows only the not-returned count from the list', () => {
-        renderBoard({ classrooms: [classroom({ unreturnedCount: 3 }), classroom({ classroomId: 'c2', unreturnedCount: 0 })] });
+        renderBoard({
+            classrooms: [classroom({ unreturnedCount: 3 }), classroom({ classroomId: 'c2', unreturnedCount: 0 })],
+        });
         expect(byTestId('classroom-board-row-tag-unreturned-c1').textContent).toContain('3');
         expect(byTestId('classroom-board-row-tag-joined-c1')).not.toBeInTheDocument();
         expect(byTestId('classroom-board-row-tags-c2')).not.toBeInTheDocument();
@@ -1129,7 +1154,13 @@ describe('TeacherAssignmentBoard — the open row is kept while class management
         const rowMemory = { hidden: false, rows: null };
         const props = { ...defaultProps(), onLoadAssignmentSummary: jest.fn().mockResolvedValue(summary) };
         const onInitialOpenUsed = jest.fn();
-        const first = renderStream({ ...props, initialTab: 'classwork', initialOpenId: 'c1', onInitialOpenUsed, rowMemory });
+        const first = renderStream({
+            ...props,
+            initialTab: 'classwork',
+            initialOpenId: 'c1',
+            onInitialOpenUsed,
+            rowMemory,
+        });
         expect(onInitialOpenUsed).toHaveBeenCalledTimes(1);
         // The teacher closes it, then hides and shows again: it stays closed.
         openRow('c1');
@@ -1266,7 +1297,9 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
         const items = [...document.querySelectorAll('[data-testid^="classroom-board-create"]')].map((el) =>
             el.getAttribute('data-testid'),
         );
-        expect(items.indexOf('classroom-board-create-standard')).toBe(items.indexOf('classroom-board-create-lesson') + 1);
+        expect(items.indexOf('classroom-board-create-standard')).toBe(
+            items.indexOf('classroom-board-create-lesson') + 1,
+        );
         fireEvent.click(byTestId('classroom-board-create-standard'));
         expect(byTestId('classroom-standard-view')).toBeInTheDocument();
 
@@ -1292,7 +1325,9 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
         expect(creations[0].pages[0].text).toContain('/assignments/chat/#intro');
         expect(creations[0].pages[0].text).not.toContain('teacher/');
         await waitFor(() => expect(byTestId('classroom-standard-success')).toBeInTheDocument());
-        expect(byTestId('classroom-standard-success')).toHaveTextContent('Created 2 assignments (in the order of the unit)');
+        expect(byTestId('classroom-standard-success')).toHaveTextContent(
+            'Created 2 assignments (in the order of the unit)',
+        );
         expect(byTestId('classroom-standard-view')).not.toBeInTheDocument();
     });
 
@@ -1366,7 +1401,9 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
         renderBoard({ onCreateFromStandard: jest.fn(() => Promise.resolve(1)) });
         openCreateMenu();
         fireEvent.click(byTestId('classroom-board-create-standard'));
-        await waitFor(() => expect(byTestId('classroom-standard-detail-lesson')).toHaveTextContent(/lesson \d+ \(challenge \d+\)/));
+        await waitFor(() =>
+            expect(byTestId('classroom-standard-detail-lesson')).toHaveTextContent(/lesson \d+ \(challenge \d+\)/),
+        );
         expect(byTestId('classroom-standard-detail-lesson')).not.toHaveTextContent('chat-l3');
     });
 
@@ -1532,5 +1569,28 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
             renderBoard({ onCreateFromStandard: jest.fn() });
             expect(byTestId('classroom-board-empty-standard')).not.toBeInTheDocument();
         });
+    });
+});
+
+describe('TeacherAssignmentBoard — while the assignments load (#3572)', () => {
+    test('the stream shows the loading shape, not "nothing here" nor "no assignments"', () => {
+        renderStream({ classrooms: [], classroomsLoaded: false });
+        expect(byTestId('classroom-board-stream-empty')).toBeNull();
+        expect(byTestId('classroom-board-current-empty')).toBeNull();
+        expect(byTestId('classroom-board-stream-loading')).toHaveAttribute('aria-busy', 'true');
+        expect(byTestId('classroom-board-current-loading')).toHaveAttribute('aria-busy', 'true');
+    });
+
+    test('Classwork shows the loading shape, not "no assignments"', () => {
+        renderBoard({ classrooms: [], classroomsLoaded: false });
+        expect(byTestId('classroom-board-empty')).toBeNull();
+        expect(byTestId('classroom-board-list-loading')).toHaveAttribute('aria-busy', 'true');
+    });
+
+    test('says the class has no assignment once they arrived', () => {
+        renderStream({ classrooms: [], classroomsLoaded: true });
+        expect(byTestId('classroom-board-stream-loading')).toBeNull();
+        expect(byTestId('classroom-board-stream-empty')).toBeInTheDocument();
+        expect(byTestId('classroom-board-current-empty')).toBeInTheDocument();
     });
 });
