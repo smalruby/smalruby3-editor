@@ -13,6 +13,7 @@
 
 const STORAGE_KEY = 'smalruby:classroom:kickRequest';
 const KICK_REQUEST_FRESH_WINDOW_MS = 60 * 60 * 1000;
+const KICK_REQUEST_ANSWERS = ['approved', 'rejected'];
 
 const hasLocalStorage = () => typeof window !== 'undefined' && !!window.localStorage;
 
@@ -64,12 +65,28 @@ const savePendingKickRequest = (request) => {
         seatNumber: request.seatNumber,
         reason: request.reason || null,
         createdAt: request.createdAt || new Date().toISOString(),
+        // The teacher's answer seen while the classroom modal was closed (#3580): the reopened
+        // modal acts on it without asking the server again.
+        ...(KICK_REQUEST_ANSWERS.includes(request.answer) ? { answer: request.answer } : {}),
     };
     try {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
         // ignore quota errors etc.
     }
+};
+
+/**
+ * Keep the teacher's answer with the saved request (#3580). Only the request still saved is
+ * answered: a request cleared or replaced meanwhile is left alone.
+ * @param {string} requestId - the request that was answered
+ * @param {string} answer - `approved` or `rejected`
+ */
+const answerPendingKickRequest = (requestId, answer) => {
+    if (!KICK_REQUEST_ANSWERS.includes(answer)) return;
+    const pending = loadPendingKickRequest();
+    if (!pending || pending.requestId !== requestId) return;
+    savePendingKickRequest({ ...pending, answer });
 };
 
 const clearPendingKickRequest = () => {
@@ -86,5 +103,6 @@ export {
     KICK_REQUEST_FRESH_WINDOW_MS,
     loadPendingKickRequest,
     savePendingKickRequest,
+    answerPendingKickRequest,
     clearPendingKickRequest,
 };

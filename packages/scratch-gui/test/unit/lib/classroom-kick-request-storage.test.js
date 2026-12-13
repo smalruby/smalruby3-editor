@@ -103,3 +103,32 @@ describe('kick request to the assignment to move to (EPIC #2704)', () => {
         expect(load().joinCode).toBeUndefined();
     });
 });
+
+describe('the answer seen while the classroom modal is closed (#3580)', () => {
+    beforeEach(() => window.localStorage.clear());
+
+    test('answerPendingKickRequest keeps the answer with the same request', () => {
+        const {
+            answerPendingKickRequest: answer,
+            loadPendingKickRequest: load,
+            savePendingKickRequest: save,
+        } = require('../../../src/lib/classroom-kick-request-storage.js');
+        save({ requestId: 'r1', toClassroomId: 'c2', toName: 'めいろ', seatNumber: 3 });
+        answer('r1', 'approved');
+        expect(load()).toMatchObject({ requestId: 'r1', toClassroomId: 'c2', answer: 'approved' });
+        answer('r1', 'rejected');
+        expect(load().answer).toBe('rejected');
+    });
+
+    test('answerPendingKickRequest ignores another request and unknown answers', () => {
+        const {
+            answerPendingKickRequest: answer,
+            loadPendingKickRequest: load,
+            savePendingKickRequest: save,
+        } = require('../../../src/lib/classroom-kick-request-storage.js');
+        save({ requestId: 'r1', toClassroomId: 'c2', seatNumber: 3 });
+        answer('r2', 'approved');
+        answer('r1', 'waiting');
+        expect(load().answer).toBeUndefined();
+    });
+});
