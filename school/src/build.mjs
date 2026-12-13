@@ -221,7 +221,13 @@ const HOSTS = [
     { hosts: ['accounts.google.com'], method: H, port: '443', use: 'Google のログイン', f: ['drive', 'classroom'] },
     { hosts: ['apis.google.com'], method: H, port: '443', use: 'Google の API の読み込み', f: ['drive'] },
     { hosts: ['www.googleapis.com'], method: H, port: '443', use: 'Google ドライブのファイルの保存・読み込み', f: ['drive'] },
-    { hosts: ['docs.google.com'], method: H, port: '443', use: 'Google ドライブのファイルを選ぶ画面', f: ['drive'] },
+    {
+        hosts: ['docs.google.com'],
+        method: H,
+        port: '443',
+        use: 'Google ドライブのファイルを選ぶ画面・意見と問い合わせの Google フォーム',
+        f: ['drive', 'other'],
+    },
     {
         hosts: ['content.googleapis.com', '*.gstatic.com'],
         method: H,
@@ -473,6 +479,7 @@ all('[data-cid]').forEach(function (el) {
 var status = document.getElementById('copied');
 var say = function (text) { status.textContent = text; };
 var render = function () {
+    say('');
     var picked = all('input[name="feature"]:checked').map(function (i) { return i.value; });
     all('[data-f]').forEach(function (el) {
         el.hidden = !el.dataset.f.split(' ').some(function (f) { return picked.indexOf(f) !== -1; });
