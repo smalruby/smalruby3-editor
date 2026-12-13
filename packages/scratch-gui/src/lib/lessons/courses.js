@@ -6768,9 +6768,13 @@ const guideReceived = (key) => ({
 const GUIDE_SEND = { opcode: ['event_broadcast', 'event_broadcastandwait'] };
 const GUIDE_SAY = ['looks_sayforsecs', 'looks_say'];
 const GUIDE_PARK_TEXT = /(公園|こうえん|park)/i;
-// 5 で足した場所の紹介（町と公園の紹介の文ではない文）
-const GUIDE_NEW_PLACE_TEXT =
-    /^(?![\s\S]*(駅前|えきまえ|station|お店が|おみせが|shops|公園|こうえん|park|大きな 木|おおきな き|big tree))[\s\S]*\S/i;
+// 5 で足した場所の紹介（町と公園の紹介の文そのものではない文。空白の有無は問わない）。課題が「公園といっしょに
+// 出てくる」と言うので、「公園の となりの パン屋さんだよ」のように公園・駅などの語を含む自分の紹介は通す
+const GUIDE_OLD_LINES = [...new Set(Object.values(GUIDE_WORDS).flatMap((words) => [...words.town, ...words.park]))];
+const GUIDE_NEW_PLACE_TEXT = new RegExp(
+    `^(?!\\s*(${GUIDE_OLD_LINES.map((line) => escapeRegExp(line).replace(/ +/g, '\\s*')).join('|')})\\s*$)[\\s\\S]*\\S`,
+    'i',
+);
 const guideSayLines = (lines) => lines.map((text) => `  say("${text}", 2)\n`).join('');
 const guideIntro = (lines) => `when_clicked do\n${guideSayLines(lines)}end\n`;
 const guideOnFlag = (action) => `when_flag_clicked do\n  ${action}\nend\n`;

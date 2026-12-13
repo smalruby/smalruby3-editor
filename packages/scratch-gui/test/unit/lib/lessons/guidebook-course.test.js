@@ -236,5 +236,17 @@ describe('the goals of the course "ガイドブックをつくろう" (#3702)', 
                 },
             ),
         ).toBe(false);
+        const saying = (text) => [...more.slice(0, 2), { target: 'shop', trigger: CLICK, says: [text] }];
+        // 町・公園の紹介の文を空白なしで写しても、新しい紹介ではない
+        ['ここは公園だよ', 'お店がたくさんあるよ', 'this is the park'].forEach((text) =>
+            expect({ text, ok: evaluate('guide-l1-more', saying(text), { sprites: 4 }) }).toEqual({
+                text,
+                ok: false,
+            }),
+        );
+        // 公園・駅などの語を含んでも、自分で考えた紹介なら通す
+        ['公園の となりの パン屋さんだよ', '駅前の 本屋さんだよ', 'This is the bus station'].forEach((text) =>
+            expect({ text, ok: evaluate('guide-l1-more', saying(text), { sprites: 4 }) }).toEqual({ text, ok: true }),
+        );
     });
 });
