@@ -104,7 +104,7 @@ describe('Smalruby Lessons: full text of the task', () => {
         await waitForLoadingFinished();
 
         // 短い課題（チャレンジ 2）でも出る。画像つきの例
-        await startChallenge('blocks-l1-arrow-move', '2 / 4');
+        await startChallenge('blocks-l1-arrow-move', '2 / 5');
         expect(await countByTestId('lesson-task-bar-full-text')).toBe(0);
         // 「全文」ボタンはもう無い
         expect(await countByTestId('lesson-task-bar-full-text-toggle')).toBe(0);

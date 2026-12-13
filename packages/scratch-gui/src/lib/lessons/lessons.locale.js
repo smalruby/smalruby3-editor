@@ -195,6 +195,27 @@ export const ja = {
     'gui.lessons.challenge.blocks-l1-repeat.debug1':
         '1 回しかかわらないときは、ブロックが「繰り返す」の口の中に入っているか見よう。',
     'gui.lessons.challenge.blocks-l1-repeat.debug2': 'すぐ終わるときは「1 秒待つ」が入っているか見よう。',
+    // まちがいをなおそう（#3704）
+    'gui.lessons.challenge.blocks-l1-fix-arrow.name': 'まちがいをなおそう',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.task':
+        '上向き矢印キーで上へ、下向き矢印キーで下へ動くはずのプログラムに、まちがいがあるよ。\nどう動くか予想して確かめてから、なおそう',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.step1':
+        'プログラムを読んで、下向き矢印キーを押したらネコがどちらへ動くか予想しよう。予想したら、ステージを 1 回クリックしてからキーを押して、予想と同じか確かめよう。',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.step2':
+        '下へ動かしたいのに、上へ動いたね。予想・動かしたい向きとちがったところが、まちがい。下向き矢印キーのかたまりの数を「-10」になおそう。',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.step3':
+        'もう一度、上と下の矢印キーを押して、思ったとおりに動くか確かめよう。',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.debug1':
+        'なおしても上へ動くときは、「10」の前に「-」（マイナス）が入っているか見よう。',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.debug2':
+        '上向き矢印キーのかたまりの数は「10」のままにしよう。どちらも「-10」だと、上に動かなくなるよ。',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.quiz.question':
+        'まちがいをなおせたね。思ったとおりに動かないとき、はじめにすることは？',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.quiz.choice1': 'ブロックを全部消して、はじめから作り直す',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.quiz.choice2': 'どう動くか予想して動かし、予想とちがうところを探す',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.quiz.choice3': 'パソコンの電源を入れ直す',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.quiz.explanation':
+        '予想する → 実行する → 照らし合わせる → 直す。予想とちがったところに、まちがいがかくれているよ。',
     // おいかけよう・つかまえよう（書籍の第 1 章の「ネコがマウスを追いかけ、つかまえる」・#2805）
     'gui.lessons.challenge.blocks-l2-chase.name': 'おいかけよう',
     'gui.lessons.challenge.blocks-l2-chase.task':
@@ -670,6 +691,28 @@ export const jaHira = {
     'gui.lessons.challenge.blocks-l1-repeat.debug1':
         '1 かいしかかわらないときは、ブロックが「くりかえす」のくちのなかにはいっているかみよう。',
     'gui.lessons.challenge.blocks-l1-repeat.debug2': 'すぐおわるときは「1 びょうまつ」がはいっているかみよう。',
+    // まちがいをなおそう（#3704）
+    'gui.lessons.challenge.blocks-l1-fix-arrow.name': 'まちがいをなおそう',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.task':
+        'うえむきやじるしキーでうえへ、したむきやじるしキーでしたへうごくはずのプログラムに、まちがいがあるよ。\nどううごくかよそうしてたしかめてから、なおそう',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.step1':
+        'プログラムをよんで、したむきやじるしキーをおしたらネコがどちらへうごくかよそうしよう。よそうしたら、ステージを 1 かいクリックしてからキーをおして、よそうとおなじかたしかめよう。',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.step2':
+        'したへうごかしたいのに、うえへうごいたね。よそう・うごかしたいむきとちがったところが、まちがい。したむきやじるしキーのかたまりのかずを「-10」になおそう。',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.step3':
+        'もういちど、うえとしたのやじるしキーをおして、おもったとおりにうごくかたしかめよう。',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.debug1':
+        'なおしてもうえへうごくときは、「10」のまえに「-」（マイナス）がはいっているかみよう。',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.debug2':
+        'うえむきやじるしキーのかたまりのかずは「10」のままにしよう。どちらも「-10」だと、うえにうごかなくなるよ。',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.quiz.question':
+        'まちがいをなおせたね。おもったとおりにうごかないとき、はじめにすることは？',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.quiz.choice1': 'ブロックをぜんぶけして、はじめからつくりなおす',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.quiz.choice2':
+        'どううごくかよそうしてうごかし、よそうとちがうところをさがす',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.quiz.choice3': 'パソコンのでんげんをいれなおす',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.quiz.explanation':
+        'よそうする → じっこうする → てらしあわせる → なおす。よそうとちがったところに、まちがいがかくれているよ。',
     // おいかけよう・つかまえよう（#2805）
     'gui.lessons.challenge.blocks-l2-chase.name': 'おいかけよう',
     'gui.lessons.challenge.blocks-l2-chase.task':
@@ -1144,6 +1187,28 @@ export const en = {
         'If it switches only once, check that the blocks are inside the mouth of "repeat".',
     'gui.lessons.challenge.blocks-l1-repeat.debug2':
         'If it ends right away, check that "wait 1 seconds" is in there.',
+    // まちがいをなおそう（#3704）
+    'gui.lessons.challenge.blocks-l1-fix-arrow.name': 'Fix the bug',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.task':
+        'This program should move the cat up with the up arrow key and down with the down arrow key, but it has a bug.\nPredict how it moves, check it, and then fix it',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.step1':
+        'Read the program and predict which way the cat moves when you press the down arrow key. Then click the stage once, press the key, and check if it matches your prediction.',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.step2':
+        'You wanted it to go down, but it went up. The part that differs from your prediction and your goal is the bug. Fix the number of the down arrow script to "-10".',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.step3':
+        'Press the up and down arrow keys again and check that the cat moves the way you want.',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.debug1':
+        'If it still moves up, check that there is a "-" (minus) before "10".',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.debug2':
+        'Keep the number of the up arrow script as "10". If both are "-10", the cat no longer moves up.',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.quiz.question':
+        'You fixed the bug. What do you do first when a program does not work as you expect?',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.quiz.choice1': 'Delete all the blocks and start over',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.quiz.choice2':
+        'Predict how it moves, run it, and look for what differs from the prediction',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.quiz.choice3': 'Turn the computer off and on',
+    'gui.lessons.challenge.blocks-l1-fix-arrow.quiz.explanation':
+        'Predict, run, compare, and fix. The bug hides where the result differs from your prediction.',
     // Chase / Catch (#2805)
     'gui.lessons.challenge.blocks-l2-chase.name': 'Chase the mouse pointer',
     'gui.lessons.challenge.blocks-l2-chase.task':

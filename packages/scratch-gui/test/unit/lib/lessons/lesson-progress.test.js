@@ -46,9 +46,11 @@ const [lesson1, lesson2, lesson3] = course.lessons;
 // 1 個め）と「つかまえよう」（レッスン 3 の 3 個め）は通し番号を持たないので、id（CHASE / CATCH）で書く（#2805）
 const CHASE = 'blocks-l2-chase';
 const CATCH = 'blocks-l3-catch';
+// レッスン 1 の最後の発展「まちがいをなおそう」（#3704）も通し番号を持たない
+const FIX_ARROW = 'blocks-l1-fix-arrow';
 const NUMBERED_CHALLENGES = course.lessons
     .flatMap((lesson) => lesson.challenges)
-    .filter((c) => c.id !== CHASE && c.id !== CATCH);
+    .filter((c) => c.id !== CHASE && c.id !== CATCH && c.id !== FIX_ARROW);
 const challengeId = (n) => (typeof n === 'string' ? n : NUMBERED_CHALLENGES[n - 1].id);
 // コースの全部のチャレンジ（レッスンの中の並び）
 const EVERY = [1, 2, 3, 4, CHASE, 5, 6, 7, 8, 9, CATCH, 10, 11];
@@ -149,22 +151,23 @@ describe('lesson progress', () => {
 
     describe('lessonProgress', () => {
         test('counts the challenges done in the lesson', () => {
+            // レッスン 1 は必須 4 つと発展の「まちがいをなおそう」（#3704）
             expect(lessonProgress(lesson1, emptyProgress())).toEqual({
                 completedCount: 0,
-                total: 4,
+                total: 5,
                 checkCount: 4,
                 allCompleted: false,
                 advancedCompletedCount: 0,
-                advancedTotal: 0,
+                advancedTotal: 1,
                 allAdvancedCompleted: false,
             });
             expect(lessonProgress(lesson1, completeAll([1, 3, 5]))).toEqual({
                 completedCount: 2,
-                total: 4,
+                total: 5,
                 checkCount: 4,
                 allCompleted: false,
                 advancedCompletedCount: 0,
-                advancedTotal: 0,
+                advancedTotal: 1,
                 allAdvancedCompleted: false,
             });
         });
@@ -227,7 +230,7 @@ describe('lesson progress', () => {
             ).toEqual([
                 // レッスン 0 は最初に出すが、コースの数（completedCount / total）には入れない（#2134）
                 ['blocks-l0', 0, 0, 8, false],
-                ['blocks-l1', 1, 4, 4, true],
+                ['blocks-l1', 1, 4, 5, true],
                 ['blocks-l2', 2, 0, 4, false],
                 ['blocks-l3', 3, 1, 5, false],
             ]);
@@ -307,7 +310,7 @@ describe('lesson progress', () => {
             const progress = loadProgress(oldStorage([1, 2, 3, 4, 5, 8, 9]));
             expect(courseProgress(course, progress).lessons.map((l) => [l.completedCount, l.total])).toEqual([
                 [0, 8],
-                [4, 4],
+                [4, 5],
                 [1, 4],
                 [2, 5],
             ]);
@@ -512,9 +515,13 @@ describe('lessonsLibraryFocus', () => {
     });
 
     test('when the whole course is done, stays in the lesson without a mark', () => {
-        const focus = lessonsLibraryFocus(challengeId(2), done(...EVERY));
+        const focus = lessonsLibraryFocus(challengeId(2), done(...EVERY, FIX_ARROW));
         expect(focus.lessonId).toBe('blocks-l1');
         expect(focus.nextChallengeId).toBeNull();
+        // 発展（#3704）が残っていれば、そのレッスンの発展に印を付ける
+        expect(lessonsLibraryFocus(challengeId(2), done(...EVERY))).toEqual(
+            expect.objectContaining({ lessonId: 'blocks-l1', nextChallengeId: FIX_ARROW }),
+        );
     });
 
     test('on the last lesson all done, stays there without a mark', () => {
@@ -783,7 +790,8 @@ describe('required and advanced challenges (#2793)', () => {
 
     test('a challenge is required unless it is marked advanced', () => {
         expect(e1.challenges.map((c) => c.advanced)).toEqual([false, false, false, true, true]);
-        expect(lesson1.challenges.every((c) => c.advanced === false)).toBe(true);
+        // きょうからプログラマーのレッスン 1 は、あとから足した「まちがいをなおそう」（#3704）だけが発展
+        expect(lesson1.challenges.map((c) => c.advanced)).toEqual([false, false, false, false, true]);
     });
 
     test('checkCount is the number of required challenges', () => {
@@ -792,7 +800,7 @@ describe('required and advanced challenges (#2793)', () => {
         expect(defineLesson({ id: 'x', checkCount: 5, challenges: FIVE }).checkCount).toBe(3);
     });
 
-    // 発展のあるコースは、必須と発展に分けた新しいコース（EPIC #2773）だけ
+    // 発展のあるコースは、必須と発展に分けた新しいコース（EPIC #2773）と、あとから発展を足したコースだけ
     const COURSES_WITH_ADVANCED = [
         'seitakakkei-wo-kakou',
         'rizumu-wo-tsukurou',
@@ -811,6 +819,8 @@ describe('required and advanced challenges (#2793)', () => {
         'rizumu-wo-tsukurou-ruby',
         // Ruby のコース R5 の「0 から書く」段（#3051）
         'catch-game-wo-tsukurou-ruby',
+        // きょうからプログラマーのレッスン 1 の「まちがいをなおそう」（#3704）
+        'kyou-kara-programmer',
         // 小学校の B5「AI に相談してつくろう」（#3703）
         'ai-ni-soudan-shite-tsukurou',
         // 小学校の B3「AI に見分けさせよう」（#3701）
@@ -833,7 +843,7 @@ describe('required and advanced challenges (#2793)', () => {
         expect(lessonProgress(polygon, emptyProgress()).advancedTotal).toBeGreaterThan(0);
         const [catchGame] = findCourse('catch-game-wo-tsukurou').lessons;
         expect(lessonProgress(catchGame, emptyProgress()).advancedTotal).toBeGreaterThan(0);
-        expect(lessonProgress(lesson1, emptyProgress())).toEqual(
+        expect(lessonProgress(lesson2, emptyProgress())).toEqual(
             expect.objectContaining({ advancedCompletedCount: 0, advancedTotal: 0, allAdvancedCompleted: false }),
         );
     });

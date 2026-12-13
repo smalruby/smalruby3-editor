@@ -813,6 +813,11 @@ const blocksLesson0 = defineLesson({
 // 変えても変わらない名前にする（番号を入れない）。中身（仕様）は EPIC #1466 の sub-issue。
 // レッスンの id（blocks-l1 / blocks-l2 / blocks-l3）とチャレンジ id は別のもの。チャレンジ id に
 // 入っている「l1」は、11 のチャレンジが 1 つのレッスンだったころの名残で、記録のキーなので変えない（#1529）。
+// 「まちがいをなおそう」（#3704）の矢印キーのプログラム。始めるときは下向き矢印キーも +10（上へ動く）にしておく
+const FIX_ARROW_UP = 'when_key_pressed("up arrow") do\n  self.y += 10\nend\n';
+const FIX_ARROW_DOWN_BUG = 'when_key_pressed("down arrow") do\n  self.y += 10\nend\n';
+const FIX_ARROW_DOWN = 'when_key_pressed("down arrow") do\n  self.y += -10\nend\n';
+
 const blocksLesson1 = defineLesson({
     id: 'blocks-l1',
     challenges: [
@@ -990,6 +995,42 @@ const blocksLesson1 = defineLesson({
             code:
                 'when_key_pressed("1") do\n  3.times do\n    switch_backdrop("Canyon")\n    sleep(1)\n' +
                 '    switch_backdrop("Arctic")\n    sleep(1)\n  end\nend\n',
+        },
+        // 5（発展）まちがいをなおそう（#3704）: 下向き矢印キーでも上へ動いてしまうプログラムから始め、
+        // 予想 → 実行 → 照らし合わせ → 直す をする（小学校から高校まで通す柱の入口）。2 のプログラムに、
+        // 数の向き（マイナス）を書き忘れたまちがいを 1 つ入れておく。判定は 2 と同じ（なおすまで満たさない）
+        {
+            id: 'blocks-l1-fix-arrow',
+            advanced: true,
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('blocks-l1-fix-arrow', 'task'),
+            setup: { code: `${FIX_ARROW_UP}\n${FIX_ARROW_DOWN_BUG}` },
+            allowedBlocks: {
+                event: [{ opcode: 'event_whenkeypressed', fields: { KEY_OPTION: 'up arrow' } }],
+                motion: ['motion_changeyby'],
+            },
+            steps: withTitles('blocks-l1-fix-arrow', [
+                // 読んで予想し、キーを押して確かめる（試すヒントは最後だけなので、同じページに書く）
+                { target: HINT_TARGETS.CODE_AREA, spotlight: true },
+                // 予想・動かしたい向きと、ちがったところをなおす
+                { target: HINT_TARGETS.CODE_AREA, blocks: FIX_ARROW_DOWN },
+                { target: HINT_TARGETS.KEYBOARD },
+            ]),
+            debug: debugTips('blocks-l1-fix-arrow', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenkeypressed', key: 'up arrow' },
+                    blocks: [{ opcode: 'motion_changeyby', args: { DY: { gt: 0 } } }],
+                },
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenkeypressed', key: 'down arrow' },
+                    blocks: [{ opcode: 'motion_changeyby', args: { DY: { lt: 0 } } }],
+                },
+            ],
+            quiz: challengeQuiz('blocks-l1-fix-arrow', 1),
+            code: `${FIX_ARROW_UP}\n${FIX_ARROW_DOWN}`,
         },
     ],
 });
@@ -5708,6 +5749,8 @@ const RHYTHM_LAST_MEASURE =
     rhythmRest(1);
 const RHYTHM_ONE = rhythmScript(RHYTHM_MEASURE);
 const RHYTHM_FOUR = rhythmScript(rhythmRepeat(4, RHYTHM_MEASURE));
+// 「まちがいをなおそう」（#3704）の始めのプログラム。4 小節のつもりが、3 回しかくり返していない
+const RHYTHM_THREE = rhythmScript(rhythmRepeat(3, RHYTHM_MEASURE));
 const RHYTHM_ENDING = rhythmScript(rhythmRepeat(3, RHYTHM_MEASURE) + RHYTHM_LAST_MEASURE);
 // 旗のスクリプトを 2 本: バスドラムは 1 拍ずつ、ハイハットは 8 分音符で刻む（どちらも 4 小節）
 const RHYTHM_BASS_SCRIPT = rhythmScript(rhythmRepeat(16, rhythmDrum(RHYTHM_BASS, 1)));
@@ -5816,7 +5859,33 @@ const rhythmLesson1 = defineLesson({
             quiz: challengeQuiz('rhythm-l1-ending', 1),
             code: RHYTHM_ENDING,
         },
-        // 4（発展）2 つの楽器をいっしょに: 旗のスクリプトを 2 本にして、バスドラムとハイハットを同時に鳴らす
+        // 4（発展）まちがいをなおそう（#3704）: 4 小節鳴らしたいのに「繰り返す」が 3 回のプログラムから始め、
+        // 予想 → 実行 → 照らし合わせ → 直す をする（何小節鳴るかを予想して、数えながら聞く）。判定は 2 と同じ
+        {
+            id: 'rhythm-l1-fix',
+            advanced: true,
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.CONTROL },
+            task: challengeMessage('rhythm-l1-fix', 'task'),
+            setup: { ...RHYTHM_START, code: RHYTHM_THREE },
+            allowedBlocks: { ...RHYTHM_EVENT, ...RHYTHM_REPEAT, ...RHYTHM_DRUMS },
+            steps: withTitles('rhythm-l1-fix', [
+                { target: HINT_TARGETS.CODE_AREA, spotlight: true },
+                { target: HINT_TARGETS.CODE_AREA, blocks: RHYTHM_FOUR },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('rhythm-l1-fix', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: RHYTHM_FLAG,
+                    together: true,
+                    blocks: ['control_repeat', { opcode: 'music_playDrumForBeats', count: 12 }],
+                },
+            ],
+            quiz: challengeQuiz('rhythm-l1-fix', 1),
+            code: RHYTHM_FOUR,
+        },
+        // 5（発展）2 つの楽器をいっしょに: 旗のスクリプトを 2 本にして、バスドラムとハイハットを同時に鳴らす
         {
             id: 'rhythm-l1-together',
             advanced: true,
@@ -5843,7 +5912,7 @@ const rhythmLesson1 = defineLesson({
             ],
             code: RHYTHM_TWO_DRUMS,
         },
-        // 5（発展）キーでメロディ: 1・2・3 のキーでド・レ・ミを、えらんだ楽器で鳴らす
+        // 6（発展）キーでメロディ: 1・2・3 のキーでド・レ・ミを、えらんだ楽器で鳴らす
         {
             id: 'rhythm-l1-melody',
             advanced: true,

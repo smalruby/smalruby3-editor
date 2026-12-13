@@ -22,7 +22,14 @@ import ja from '../../../../src/locales/ja';
 import jaHira from '../../../../src/locales/ja-Hira';
 
 const COURSE_ID = 'rizumu-wo-tsukurou';
-const IDS = ['rhythm-l1-beat', 'rhythm-l1-repeat', 'rhythm-l1-ending', 'rhythm-l1-together', 'rhythm-l1-melody'];
+const IDS = [
+    'rhythm-l1-beat',
+    'rhythm-l1-repeat',
+    'rhythm-l1-ending',
+    'rhythm-l1-fix',
+    'rhythm-l1-together',
+    'rhythm-l1-melody',
+];
 const challenge = (id) => findChallenge(id).challenge;
 
 const FLAG = { hat: 'event_whenflagclicked' };
@@ -55,18 +62,20 @@ describe('course "リズムをつくろう" (#2796)', () => {
         expect(validateCourse(course)).toEqual([]);
         expect(ja[course.name.id]).toBe('リズムをつくろう');
         expect(course.lessons.map((l) => l.id)).toEqual(['rhythm-l1']);
-        expect(courseSize(course)).toEqual({ lessonCount: 1, challengeCount: 5 });
+        expect(courseSize(course)).toEqual({ lessonCount: 1, challengeCount: 6 });
     });
 
-    test('has the 5 challenges: the first 3 are required and the last 2 advanced', () => {
+    // 4 の「まちがいをなおそう」は、あとから足した発展（#3704・fix-challenges.test.js）
+    test('has the 6 challenges: the first 3 are required and the last 3 advanced', () => {
         const [lesson] = findCourse(COURSE_ID).lessons;
         expect(lesson.challenges.map((c) => c.id)).toEqual(IDS);
-        expect(lesson.challenges.map((c) => c.advanced)).toEqual([false, false, false, true, true]);
+        expect(lesson.challenges.map((c) => c.advanced)).toEqual([false, false, false, true, true, true]);
         expect(lesson.checkCount).toBe(3);
         expect(lesson.challenges.map((c) => ja[c.name.id])).toEqual([
             '4 拍のリズムを鳴らそう',
             'くり返して 4 小節にしよう',
             '最後だけ変えよう',
+            'まちがいをなおそう',
             '2 つの楽器をいっしょに鳴らそう',
             'キーでメロディを鳴らそう',
         ]);
@@ -74,7 +83,7 @@ describe('course "リズムをつくろう" (#2796)', () => {
 
     test('every challenge loads the music extension and has a goal, a code and hints', () => {
         IDS.map(challenge).forEach((c) => {
-            expect(c.setup).toEqual({ extensions: ['music'] });
+            expect(c.setup.extensions).toEqual(['music']);
             expect(validateGoal(c.goal)).toEqual([]);
             expect(typeof c.code).toBe('string');
             expect(c.code).toMatch(/^when_flag_clicked do\n/);
