@@ -47,6 +47,16 @@ const MATHOP_MESSAGES = {
     sqrt: 'mathop.sqrt',
 };
 
+// opcode を大文字にした名前と scratch-blocks の Msg の名前が違う、穴に値を入れるだけでよいブロック → Msg の名前
+// （`blockName` は名前を大文字にして引くので、Msg の名前をそのまま渡せる・#3620）。▼の値を言葉にする要があるもの
+// （数学の関数・番目の文字）は value の switch で書く
+const MSG_NAMES = Object.freeze({
+    operator_length: 'OPERATORS_LENGTH',
+    operator_round: 'OPERATORS_ROUND',
+    operator_contains: 'OPERATORS_CONTAINS',
+    control_delete_this_clone: 'CONTROL_DELETETHISCLONE',
+});
+
 // 記号で書く演算（どの locale でも同じ）
 // アーテックロボの LED・DC モーターの ▼（左・右）が指すポート
 const STUDUINO_LED_PORTS = Object.freeze({ left: 'A0', right: 'A1' });
@@ -82,6 +92,7 @@ const firstFieldValue = (block) => {
  * @param {object} options - 作り方。
  * @param {function(string, object=): string} options.format - 文言を引く関数（id は接頭辞を除いた名前でなく完全な id）。
  * @param {?function(string): ?string} [options.blockName] - 対応していないブロックの名前のテンプレート（%1 などの穴つき）。
+ *   引数は opcode（Msg の名前が opcode と違うブロックは Msg の名前）で、大文字にして scratch-blocks の Msg を引く。
  * @param {?function(object): ?string} [options.blockText] - 対応していないブロックの文（ワークスペースに出ている
  *   ブロックの文そのもの。右クリックで描く図・#1647）。あればテンプレートより先に使う（拡張機能のブロックの文は
  *   scratch-blocks の Msg に無いため）。null を返せばテンプレートを使う。
@@ -123,6 +134,10 @@ export const createBlockLabeler = ({
             case 'data_variable':
             case 'data_listcontents':
                 return String(firstFieldValue(block));
+            // 自分で作ったブロックの引数（定義の中で使う）は、変数と同じく名前で書く
+            case 'argument_reporter_string_number':
+            case 'argument_reporter_boolean':
+                return fieldValue(block, 'VALUE');
             case 'sensing_answer':
                 return f('answer');
             case 'sensing_timer':
@@ -208,7 +223,8 @@ export const createBlockLabeler = ({
     };
 
     // 式（「x - y」など空白を含む値）を、どこまでが穴の中かが分かるように ( ) で囲む
-    const grouped = (text) => (/\s/.test(text) ? `(${text})` : text);
+    // （空の穴の文「( )」は、もう囲んであるので囲まない）
+    const grouped = (text) => (text !== empty() && /\s/.test(text) ? `(${text})` : text);
 
     // 「(…) の (絶対値)」の ▼ の値の名前（sin・log など、どの言語でも同じものはそのまま）
     const mathopName = (raw) => {
@@ -232,7 +248,7 @@ export const createBlockLabeler = ({
                 return raw;
             });
         }
-        const template = blockName ? blockName(block.opcode) : null;
+        const template = blockName ? blockName(MSG_NAMES[block.opcode] || block.opcode) : null;
         if (!template) return block.opcode;
         const args = [
             ...Object.keys(block.inputs || {})

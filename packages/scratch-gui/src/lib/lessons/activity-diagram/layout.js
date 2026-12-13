@@ -111,7 +111,9 @@ export const linesWithBreakSpaces = (text, lines) => {
         const at = text.indexOf(line, pos);
         if (at < 0) return line;
         pos = at + line.length;
-        return i < lines.length - 1 && text[pos] === ' ' ? `${line} ` : line;
+        // 空白のところで折り返したときは、次の行が空白で始まる（wrapText）ので足さない（空白が 2 つにならないように）
+        const next = lines[i + 1];
+        return i < lines.length - 1 && text[pos] === ' ' && !next.startsWith(' ') ? `${line} ` : line;
     });
 };
 

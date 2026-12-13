@@ -159,4 +159,15 @@ describe('linesWithBreakSpaces (#3620)', () => {
         expect(linesWithBreakSpaces(text, lines).join('')).toBe(text);
         expect(linesWithBreakSpaces(null, ['a', 'b'])).toEqual(['a', 'b']);
     });
+
+    test('adds no second space when the next line starts with the space (broken just at the space)', () => {
+        // 空白のところであふれると、wrapText は次の行を空白から始める
+        const text = Array.from({ length: 40 }, (_, k) => `${'a'.repeat(k + 1)} b`).find((one) =>
+            wrapText(one, 120)
+                .slice(1)
+                .some((line) => line.startsWith(' ')),
+        );
+        expect(text).toBeDefined();
+        expect(linesWithBreakSpaces(text, wrapText(text, 120)).join('')).toBe(text);
+    });
 });
