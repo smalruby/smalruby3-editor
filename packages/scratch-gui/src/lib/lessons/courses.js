@@ -4919,8 +4919,9 @@ const g2sOpcode = (name) => `${SENSOR_EXTENSION}_${name}`;
 const SENSOR_FLAG = Object.freeze({ hat: 'event_whenflagclicked' });
 // 内蔵のカラー LED の ▼ の値（「内蔵」）と、ボタンの ▼ の値（「A ボタン(内蔵)」）
 const SENSOR_LED = '"7"';
-// どの部品で作ってもよいブロック（Akadako のほかの ▼・micro:bit More でもよい）
-const SENSOR_BUTTON = [g2sOpcode('digitalIsHigh'), g2sOpcode('digitalLevelChanged'), 'microbitMore_isButtonPressed'];
+// どの部品で作ってもよいブロック（Akadako のほかの ▼・micro:bit More でもよい）。ハット（`digitalLevelChanged`）は
+// 旗の実行の中では動かないので入れない（判定は旗の 1 回の実行の中で見る）
+const SENSOR_BUTTON = [g2sOpcode('digitalIsHigh'), 'microbitMore_isButtonPressed'];
 const SENSOR_LIGHT = [
     g2sOpcode('getAnalogBrightness'),
     g2sOpcode('getBrightness'),
