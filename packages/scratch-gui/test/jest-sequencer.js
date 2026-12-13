@@ -32,6 +32,8 @@ const SLOW_TESTS = {
     'test/unit/lib/lessons/challenge-goals-per-locale-polygon.test.js': 48,
     'test/unit/util/project-saver-hoc.test.jsx': 38,
     'test/unit/lib/dncl/dncl-koshien-practice-game.test.js': 10,
+    // Estimated from a local run (7.3 s): it waits in the real VM for the rhythm with the bug not to satisfy the goal.
+    'test/unit/lib/lessons/fix-challenges.test.js': 8,
     // Integration tests (Selenium), measured with 4 workers per shard.
     'test/integration/sprites.test.js': 126,
     'test/integration/blocks.test.js': 124,

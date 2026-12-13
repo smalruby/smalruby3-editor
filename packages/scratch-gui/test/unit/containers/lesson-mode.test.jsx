@@ -102,7 +102,7 @@ describe('LessonMode container', () => {
             hint: { visible: false, index: 0, count: 0, step: null },
         };
         const { getByTestId } = renderLessonMode(props);
-        expect(getByTestId('lesson-task-bar-position')).toHaveTextContent('3 of 4');
+        expect(getByTestId('lesson-task-bar-position')).toHaveTextContent('3 of 5');
         fireEvent.click(getByTestId('lesson-task-bar-quit'));
         expect(props.onCloseLesson).toHaveBeenCalledTimes(1);
     });

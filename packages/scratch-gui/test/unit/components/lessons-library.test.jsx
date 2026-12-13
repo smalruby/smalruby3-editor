@@ -23,7 +23,7 @@ import ja from '../../../src/locales/ja';
 const store = configureStore()({ locales: { isRtl: false } });
 
 const LESSON = COURSES[0].lessons[0];
-// コースの 13 のチャレンジ（レッスン 1: 4・レッスン 2: 4・レッスン 3: 5）
+// コースの 14 のチャレンジ（レッスン 1: 5（5 は発展）・レッスン 2: 4・レッスン 3: 5）。「n / 13」は必須だけを数える
 const ALL_IDS = COURSES[0].lessons.flatMap((lesson) => lesson.challenges.map((c) => c.id));
 const LESSON_IDS = ['blocks-l1', 'blocks-l2', 'blocks-l3'];
 
