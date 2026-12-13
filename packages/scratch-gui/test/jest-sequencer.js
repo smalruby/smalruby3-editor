@@ -30,6 +30,8 @@ const SLOW_TESTS = {
     'test/unit/lib/lessons/challenge-goals-shimacat-role.test.js': 68,
     'test/unit/lib/lessons/challenge-goals-per-locale-rhythm.test.js': 57,
     'test/unit/lib/lessons/challenge-goals-per-locale-polygon.test.js': 48,
+    // Measured locally (about 60 s with --runInBand, mostly loading the VM and prism); replace with the CI time.
+    'test/unit/lib/lessons/info1-h2-course.test.js': 40,
     'test/unit/util/project-saver-hoc.test.jsx': 38,
     'test/unit/lib/dncl/dncl-koshien-practice-game.test.js': 10,
     // Integration tests (Selenium), measured with 4 workers per shard.

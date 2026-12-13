@@ -7255,6 +7255,170 @@ const ruby4Lesson2 = defineLesson({
     ],
 });
 
+// 高校の情報Ⅰのコース H2「配列で合計・平均・最大・最小」（#3681・EPIC #3617）。日本語タブ（共通テスト用プログラム表記）で、
+// 添字が 1 から始まる 1 次元の配列を読み書きする。対象は高 1。どのプログラムも冒頭に「すべての配列の添字は 1 から始まる。」の
+// 説明文を書き、共通テストと同じく `Tensu[1]` が 1 つ目の要素になる。必須の 3 つで合計・平均・最小（最大を読んで書きかえる）を、
+// 発展の 2 つで最小の値の**添字**と同じ値のときの扱い（`<` と `<=`）、1 つ前の要素を使う式（`Kion[i - 1]`）を学ぶ。
+// 2 次元配列は扱わない（日本語モードの 2 次元配列 #3676 ができたら、発展のチャレンジとしてあとで足す）。
+// 判定は H0 と同じく結果で見る（コンソールに何を表示したか）。書きかえる前のプログラムが表示しない値にして、動かしただけでは
+// できたにならないようにする。共通テストの問題は写さず、表記をまねた自作のプログラムだけにする（#3617 の Q6）。知識は
+// ふりかえりのクイズで確かめる（Q9）
+const H2_PRINT = 'smalrubyConsole_print';
+const h2Print = (text) => ({ opcode: H2_PRINT, args: { TEXT: text } });
+const h2RubyLine = (line) => ({ kind: HINT_FOCUS.RUBY_LINE, line });
+const H2_RUN = { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_RUN } };
+// 日本語タブの ▶・緑の旗は、ハットの無いプログラムを押して動かす（どちらも `click: 'any'` で数える）
+const H2_CLICK = { click: 'any' };
+// 「もし」を使って表示した（「もし … ならば:」でも「そうでなければ」つきでもよい）
+const h2PrintInIf = (value) => ({
+    type: 'anyOf',
+    options: ['control_if', 'control_if_else'].map((opcode) => [
+        { type: 'uses', trigger: H2_CLICK, blocks: [opcode, h2Print(value)] },
+    ]),
+});
+// 冒頭の説明文（日本語モードの「添字が 1 から始まる問題」。Ruby にすると添字を 1 ずらす）
+const H2_NOTE = '# すべての配列の添字は 1 から始まる。\n';
+// 5 人の小テストの点数（10 点満点）。合計 30・平均 6・最大 9・最小 4（2 番目と 5 番目の 2 人）。後ろの人の添字（5）を
+// 最小の値（4）とちがう数にして、添字ではなく値を表示したときに 1-4 ができたにならないようにする
+const H2_TENSU = '@_array_Tensu_ = [7, 4, 9, 6, 4]\n';
+const H2_TENSU_JA = 'Tensu = [7, 4, 9, 6, 4]\n';
+const H2_SUM_LOOP = (body) => `@goukei = 0\n@i = 1\nwhile @i <= @_array_Tensu_.length\n  ${body}\n  @i += 1\nend\n`;
+const H2_SUM_LOOP_JA = (body) =>
+    `goukei = 0\ni を 1 から 要素数(Tensu) まで 1 ずつ増やしながら繰り返す:\n    ${body}\n`;
+const H2_ADD = '@goukei = @goukei + @_array_Tensu_[@i - 1]';
+const H2_ADD_JA = 'goukei = goukei + Tensu[i]';
+const H2_SUM_START = `${H2_NOTE}${H2_TENSU}${H2_SUM_LOOP('console.puts(@_array_Tensu_[@i - 1])')}console.puts(@goukei)\n`;
+const H2_SUM_START_JA = `${H2_NOTE}${H2_TENSU_JA}${H2_SUM_LOOP_JA('表示する(Tensu[i])')}表示する(goukei)\n`;
+const H2_SUM_CODE = `${H2_NOTE}${H2_TENSU}${H2_SUM_LOOP(H2_ADD)}console.puts(@goukei)\n`;
+const H2_SUM_JA = `${H2_NOTE}${H2_TENSU_JA}${H2_SUM_LOOP_JA(H2_ADD_JA)}表示する(goukei)\n`;
+const H2_AVERAGE_CODE = `${H2_NOTE}${H2_TENSU}${H2_SUM_LOOP(H2_ADD)}@heikin = @goukei / @_array_Tensu_.length\nconsole.puts(@heikin)\n`;
+const H2_AVERAGE_JA = `${H2_NOTE}${H2_TENSU_JA}${H2_SUM_LOOP_JA(H2_ADD_JA)}heikin = goukei / 要素数(Tensu)\n表示する(heikin)\n`;
+// 1 つ目の要素を仮の答えにして、2 つ目からくらべる（`op` は比べる記号）
+const h2Extreme = (name, op) =>
+    `${H2_NOTE}${H2_TENSU}@${name} = @_array_Tensu_[0]\n@i = 2\nwhile @i <= @_array_Tensu_.length\n` +
+    `  if @_array_Tensu_[@i - 1] ${op} @${name}\n    @${name} = @_array_Tensu_[@i - 1]\n  end\n  @i += 1\nend\n` +
+    `console.puts(@${name})\n`;
+const h2ExtremeJa = (name, op) =>
+    `${H2_NOTE}${H2_TENSU_JA}${name} = Tensu[1]\ni を 2 から 要素数(Tensu) まで 1 ずつ増やしながら繰り返す:\n` +
+    `    もし Tensu[i] ${op} ${name} ならば:\n        ${name} = Tensu[i]\n表示する(${name})\n`;
+// 最小の値の添字（`op` が `<` なら同じ値の前のほう、`<=` なら後ろのほう）
+const h2MinIndex = (op) =>
+    `${H2_NOTE}${H2_TENSU}@saisho = 1\n@i = 2\nwhile @i <= @_array_Tensu_.length\n` +
+    `  if @_array_Tensu_[@i - 1] ${op} @_array_Tensu_[@saisho - 1]\n    @saisho = @i\n  end\n  @i += 1\nend\n` +
+    'console.puts(@saisho)\n';
+const h2MinIndexJa = (op) =>
+    `${H2_NOTE}${H2_TENSU_JA}saisho = 1\ni を 2 から 要素数(Tensu) まで 1 ずつ増やしながら繰り返す:\n` +
+    `    もし Tensu[i] ${op} Tensu[saisho] ならば:\n        saisho = i\n表示する(saisho)\n`;
+// 6 日の最高気温。前の日との差は 4・-1・4・0・2 で、前の日より上がった日は 3 日（同じ 19 度の日は数えない）
+const H2_KION = '@_array_Kion_ = [12, 16, 15, 19, 19, 21]\n';
+const H2_KION_JA = 'Kion = [12, 16, 15, 19, 19, 21]\n';
+const H2_PREV_START =
+    `${H2_NOTE}${H2_KION}@i = 2\nwhile @i <= @_array_Kion_.length\n` +
+    '  console.puts(@_array_Kion_[@i - 1] - @_array_Kion_[@i - 1 - 1])\n  @i += 1\nend\n';
+const H2_PREV_START_JA =
+    `${H2_NOTE}${H2_KION_JA}i を 2 から 要素数(Kion) まで 1 ずつ増やしながら繰り返す:\n` +
+    '    表示する(Kion[i] - Kion[i - 1])\n';
+const H2_PREV_CODE =
+    `${H2_NOTE}${H2_KION}@kaisu = 0\n@i = 2\nwhile @i <= @_array_Kion_.length\n` +
+    '  if @_array_Kion_[@i - 1] > @_array_Kion_[@i - 1 - 1]\n    @kaisu = @kaisu + 1\n  end\n  @i += 1\nend\n' +
+    'console.puts(@kaisu)\n';
+const H2_PREV_JA =
+    `${H2_NOTE}${H2_KION_JA}kaisu = 0\ni を 2 から 要素数(Kion) まで 1 ずつ増やしながら繰り返す:\n` +
+    '    もし Kion[i] > Kion[i - 1] ならば:\n        kaisu = kaisu + 1\n表示する(kaisu)\n';
+const H2_CARD = { category: CATEGORIES.LISTS, main: CATEGORIES.LISTS };
+
+const info1H2Lesson1 = defineLesson({
+    id: 'info1-h2-l1',
+    // 日本語タブで書くレッスン（setup で日本語モードにするので、日本語タブを使ってよい）
+    allowDnclMode: true,
+    challenges: [
+        // 1-1 合計を求めよう: 要素を 1 つずつ表示するくり返しを、goukei に足していくように書きかえ、合計 30 を表示した
+        {
+            id: 'info1-h2-l1-sum',
+            card: H2_CARD,
+            task: challengeMessage('info1-h2-l1-sum', 'task'),
+            setup: { code: H2_SUM_START },
+            steps: withTitles('info1-h2-l1-sum', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h2RubyLine(1), ruby: H2_SUM_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h2RubyLine(5), ruby: H2_SUM_JA },
+                H2_RUN,
+            ]),
+            debug: debugTips('info1-h2-l1-sum', 2),
+            goal: [{ type: 'uses', trigger: H2_CLICK, blocks: [h2Print(30)] }],
+            quiz: challengeQuiz('info1-h2-l1-sum', 1),
+            code: H2_SUM_CODE,
+        },
+        // 1-2 平均を求めよう: 合計を要素数でわった平均 6 を表示した
+        {
+            id: 'info1-h2-l1-average',
+            // 平均の変数（heikin）を足すので、変数のなかまのブロックがいちばん多い
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.LISTS },
+            task: challengeMessage('info1-h2-l1-average', 'task'),
+            setup: { code: H2_SUM_CODE },
+            steps: withTitles('info1-h2-l1-average', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h2RubyLine(6), ruby: H2_AVERAGE_JA },
+                H2_RUN,
+            ]),
+            debug: debugTips('info1-h2-l1-average', 2),
+            goal: [{ type: 'uses', trigger: H2_CLICK, blocks: [h2Print(6)] }],
+            quiz: challengeQuiz('info1-h2-l1-average', 2),
+            code: H2_AVERAGE_CODE,
+        },
+        // 1-3 最大から最小へ: 最大の値 9 を求めるプログラムを読み、最小の値 4 を求めるように書きかえた
+        {
+            id: 'info1-h2-l1-min',
+            card: H2_CARD,
+            task: challengeMessage('info1-h2-l1-min', 'task'),
+            setup: { code: h2Extreme('saidai', '>') },
+            steps: withTitles('info1-h2-l1-min', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h2RubyLine(3), ruby: h2ExtremeJa('saidai', '>') },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h2RubyLine(5), ruby: h2ExtremeJa('saisho', '<') },
+                H2_RUN,
+            ]),
+            debug: debugTips('info1-h2-l1-min', 2),
+            goal: [h2PrintInIf(4)],
+            quiz: challengeQuiz('info1-h2-l1-min', 0),
+            code: h2Extreme('saisho', '<'),
+        },
+        // 1-4 最小の値の添字（発展）: 同じ最小の 4 点が 2 人。前の人の番号 2 を表示するプログラムを、後ろの人の番号 5 を
+        // 表示するように書きかえた（`<` を `<=` に）
+        {
+            id: 'info1-h2-l1-min-index',
+            advanced: true,
+            card: H2_CARD,
+            task: challengeMessage('info1-h2-l1-min-index', 'task'),
+            setup: { code: h2MinIndex('<') },
+            steps: withTitles('info1-h2-l1-min-index', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h2RubyLine(5), ruby: h2MinIndexJa('<') },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h2RubyLine(5), ruby: h2MinIndexJa('<=') },
+                H2_RUN,
+            ]),
+            debug: debugTips('info1-h2-l1-min-index', 2),
+            goal: [h2PrintInIf(5)],
+            quiz: challengeQuiz('info1-h2-l1-min-index', 1),
+            code: h2MinIndex('<='),
+        },
+        // 1-5 1 つ前の要素とくらべよう（発展）: 前の日との差を表示するプログラムを、前の日より上がった日の数 3 を
+        // 表示するように書きかえた（`Kion[i] > Kion[i - 1]`）
+        {
+            id: 'info1-h2-l1-previous',
+            advanced: true,
+            card: H2_CARD,
+            task: challengeMessage('info1-h2-l1-previous', 'task'),
+            setup: { code: H2_PREV_START },
+            steps: withTitles('info1-h2-l1-previous', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h2RubyLine(4), ruby: H2_PREV_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h2RubyLine(4), ruby: H2_PREV_JA },
+                H2_RUN,
+            ]),
+            debug: debugTips('info1-h2-l1-previous', 2),
+            goal: [h2PrintInIf(3)],
+            quiz: challengeQuiz('info1-h2-l1-previous', 2),
+            code: H2_PREV_CODE,
+        },
+    ],
+});
+
 // コース「キャッチゲームをつくろう（Ruby）」（R5・Ruby のコース・#3051・EPIC #2806）。ブロックのコース「キャッチゲームを
 // つくろう」（#2798）の Ruby 版。イベント（旗・矢印キー・`until`・`if touching?`）とクローン（`create_clone`・
 // `when_start_as_a_clone`・`delete_this_clone`）を、R1〜R4 と同じ「読む → 書きかえる ×2 → 書く（発展）」の段で学ぶ。
@@ -8110,6 +8274,16 @@ export const COURSES = [
         lessons: [info1H0Lesson0, info1H0Lesson1],
         // じゅんびチェックで聞く土台: 中学校までにブロックで学ぶ順次・くり返し・もし・変数（ブロックのコースのチャレンジ）
         baseChallenges: ['blocks-l1-click-say', 'blocks-l1-repeat', 'blocks-l1-if', 'blocks-l1-count'],
+    }),
+    defineCourse({
+        id: 'info1-h2-array',
+        language: LANGUAGES.DNCL,
+        category: COURSE_CATEGORIES.BASICS,
+        // 高校の情報Ⅰのコース（高 1・#3617 の分け方の #8）。配列（添字が 1 から始まる 1 次元）で合計・平均・最大・最小
+        audience: { grades: [10, 10], subject: SUBJECTS.INFORMATICS },
+        // 「表示する」はコンソールの拡張機能のブロック。答えのプログラムを入れる前に読み込んでおく
+        setup: { extensions: ['smalrubyConsole'] },
+        lessons: [info1H2Lesson1],
     }),
     defineCourse({
         id: 'info1-h4-function',
