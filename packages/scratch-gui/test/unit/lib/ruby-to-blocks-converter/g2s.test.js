@@ -1,7 +1,7 @@
 import RubyToBlocksConverter from '../../../../src/lib/ruby-to-blocks-converter';
 import {
     convertAndExpectRubyBlockError,
-    convertAndExpectToEqualBlocks,
+    convertAndExpectToEqualBlocks as convertAndExpectToEqualBlocksOfInfo,
     expectedInfo,
 } from '../../../helpers/expect-to-equal-blocks';
 
@@ -13,6 +13,27 @@ const makeMenuInput = (inputName, menuOpcode, fieldName, value) => ({
         shadow: true,
     },
 });
+
+// A menu that does not take a reporter (`acceptReporters: false`) is a field of the block itself
+// (the VM makes it a dropdown of the block), not a menu block in an input. Written among the inputs
+// in the order of the arguments, it is moved into the fields by `convertAndExpectToEqualBlocks`.
+const makeField = (name, value) => ({ field: { name, value } });
+
+const moveFields = (info) => {
+    if (!info.inputs || !info.inputs.some((input) => input.field)) return info;
+    const fields = info.inputs.filter((input) => input.field).map((input) => input.field);
+    const inputs = info.inputs.filter((input) => !input.field);
+    const moved = { ...info, fields: [...(info.fields || []), ...fields] };
+    if (inputs.length > 0) {
+        moved.inputs = inputs;
+    } else {
+        delete moved.inputs;
+    }
+    return moved;
+};
+
+const convertAndExpectToEqualBlocks = (converter, target, code, expected) =>
+    convertAndExpectToEqualBlocksOfInfo(converter, target, code, expected.map(moveFields));
 
 describe('RubyToBlocksConverter/G2S', () => {
     let converter;
@@ -49,7 +70,7 @@ describe('RubyToBlocksConverter/G2S', () => {
             [
                 {
                     opcode: 'g2s_boardStateChanged',
-                    inputs: [makeMenuInput('STATE', 'g2s_menu_boardStateMenu', 'boardStateMenu', 'connected')],
+                    inputs: [makeField('STATE', 'connected')],
                 },
             ],
         );
@@ -63,7 +84,7 @@ describe('RubyToBlocksConverter/G2S', () => {
             [
                 {
                     opcode: 'g2s_boardStateChanged',
-                    inputs: [makeMenuInput('STATE', 'g2s_menu_boardStateMenu', 'boardStateMenu', 'disconnected')],
+                    inputs: [makeField('STATE', 'disconnected')],
                 },
             ],
         );
@@ -132,12 +153,7 @@ describe('RubyToBlocksConverter/G2S', () => {
             {
                 opcode: 'g2s_digitalLevelSet',
                 inputs: [
-                    makeMenuInput(
-                        'CONNECTOR',
-                        'g2s_menu_digitalLevelSetConnectorMenu',
-                        'digitalLevelSetConnectorMenu',
-                        '10',
-                    ),
+                    makeField('CONNECTOR', '10'),
                     makeMenuInput('LEVEL', 'g2s_menu_digitalLevelMenu', 'digitalLevelMenu', 'true'),
                 ],
             },
@@ -148,7 +164,7 @@ describe('RubyToBlocksConverter/G2S', () => {
         await convertAndExpectToEqualBlocks(converter, target, 'akadako.digital_high?("10")', [
             {
                 opcode: 'g2s_digitalIsHigh',
-                inputs: [makeMenuInput('CONNECTOR', 'g2s_menu_digitalConnectorMenu', 'digitalConnectorMenu', '10')],
+                inputs: [makeField('CONNECTOR', '10')],
             },
         ]);
     });
@@ -162,7 +178,7 @@ describe('RubyToBlocksConverter/G2S', () => {
                 {
                     opcode: 'g2s_digitalLevelChanged',
                     inputs: [
-                        makeMenuInput('CONNECTOR', 'g2s_menu_digitalConnectorMenu', 'digitalConnectorMenu', '10'),
+                        makeField('CONNECTOR', '10'),
                         makeMenuInput('LEVEL', 'g2s_menu_digitalLevelMenu', 'digitalLevelMenu', 'true'),
                     ],
                 },
@@ -175,8 +191,8 @@ describe('RubyToBlocksConverter/G2S', () => {
             {
                 opcode: 'g2s_inputBiasSet',
                 inputs: [
-                    makeMenuInput('PIN', 'g2s_menu_inputPinsMenu', 'inputPinsMenu', '10'),
-                    makeMenuInput('BIAS', 'g2s_menu_inputBiasMenu', 'inputBiasMenu', 'pullUp'),
+                    makeField('PIN', '10'),
+                    makeField('BIAS', 'pullUp'),
                 ],
             },
         ]);
@@ -187,7 +203,7 @@ describe('RubyToBlocksConverter/G2S', () => {
             {
                 opcode: 'g2s_analogLevelSet',
                 inputs: [
-                    makeMenuInput('CONNECTOR', 'g2s_menu_pwmConnectorMenu', 'pwmConnectorMenu', '10'),
+                    makeField('CONNECTOR', '10'),
                     {
                         name: 'LEVEL',
                         block: expectedInfo.makeNumber(50),
@@ -204,7 +220,7 @@ describe('RubyToBlocksConverter/G2S', () => {
             {
                 opcode: 'g2s_servoTurn',
                 inputs: [
-                    makeMenuInput('CONNECTOR', 'g2s_menu_servoConnectorMenu', 'servoConnectorMenu', '10'),
+                    makeField('CONNECTOR', '10'),
                     {
                         name: 'ANGLE',
                         block: expectedInfo.makeNumber(90),
@@ -223,7 +239,7 @@ describe('RubyToBlocksConverter/G2S', () => {
             {
                 opcode: 'g2s_sendIrRemote',
                 inputs: [
-                    makeMenuInput('CONNECTOR', 'g2s_menu_irRemoteMenuConnector', 'irRemoteMenuConnector', '10'),
+                    makeField('CONNECTOR', '10'),
                     makeMenuInput('N', 'g2s_menu_irRemoteMenuN', 'irRemoteMenuN', '1'),
                 ],
             },
@@ -341,7 +357,7 @@ describe('RubyToBlocksConverter/G2S', () => {
             {
                 opcode: 'g2s_neoPixelConfigStrip',
                 inputs: [
-                    makeMenuInput('CONNECTOR', 'g2s_menu_neoPixelConnectorMenu', 'neoPixelConnectorMenu', '10'),
+                    makeField('CONNECTOR', '10'),
                     {
                         name: 'LENGTH',
                         block: expectedInfo.makeNumber(3),
@@ -360,7 +376,7 @@ describe('RubyToBlocksConverter/G2S', () => {
                 {
                     opcode: 'g2s_neoPixelSetColor',
                     inputs: [
-                        makeMenuInput('CONNECTOR', 'g2s_menu_neoPixelConnectorMenu', 'neoPixelConnectorMenu', '10'),
+                        makeField('CONNECTOR', '10'),
                         {
                             name: 'POSITION',
                             block: expectedInfo.makeNumber(1),
@@ -390,7 +406,7 @@ describe('RubyToBlocksConverter/G2S', () => {
                 {
                     opcode: 'g2s_neoPixelFillColor',
                     inputs: [
-                        makeMenuInput('CONNECTOR', 'g2s_menu_neoPixelConnectorMenu', 'neoPixelConnectorMenu', '10'),
+                        makeField('CONNECTOR', '10'),
                         makeMenuInput('COLOR', 'g2s_menu_neoPixelColorMenu', 'neoPixelColorMenu', '0xff, 0, 0'),
                         {
                             name: 'BRIGHTNESS',
@@ -407,7 +423,7 @@ describe('RubyToBlocksConverter/G2S', () => {
             {
                 opcode: 'g2s_neoPixelShiftColor',
                 inputs: [
-                    makeMenuInput('CONNECTOR', 'g2s_menu_neoPixelConnectorMenu', 'neoPixelConnectorMenu', '10'),
+                    makeField('CONNECTOR', '10'),
                     {
                         name: 'N',
                         block: expectedInfo.makeNumber(1),
@@ -464,7 +480,7 @@ describe('RubyToBlocksConverter/G2S', () => {
         await convertAndExpectToEqualBlocks(converter, target, 'akadako.neopixel_clear("10")', [
             {
                 opcode: 'g2s_neoPixelClear',
-                inputs: [makeMenuInput('CONNECTOR', 'g2s_menu_neoPixelConnectorMenu', 'neoPixelConnectorMenu', '10')],
+                inputs: [makeField('CONNECTOR', '10')],
             },
         ]);
     });
@@ -593,8 +609,8 @@ describe('RubyToBlocksConverter/G2S', () => {
                             name: 'ARRAY',
                             block: expectedInfo.makeText('0x00, 0xFF, 0xFF, 0x00'),
                         },
-                        makeMenuInput('TYPE', 'g2s_menu_bytesTypeMenu', 'bytesTypeMenu', 'Int16'),
-                        makeMenuInput('ENDIAN', 'g2s_menu_endianMenu', 'endianMenu', 'little'),
+                        makeField('TYPE', 'Int16'),
+                        makeField('ENDIAN', 'little'),
                     ],
                 },
             ],
@@ -612,7 +628,7 @@ describe('RubyToBlocksConverter/G2S', () => {
                         name: 'LEFT',
                         block: expectedInfo.makeText('0x01'),
                     },
-                    makeMenuInput('OP', 'g2s_menu_int64OperationMenu', 'int64OperationMenu', '\uff0b'),
+                    makeField('OP', '\uff0b'),
                     {
                         name: 'RIGHT',
                         block: expectedInfo.makeText('0x02'),
@@ -631,7 +647,7 @@ describe('RubyToBlocksConverter/G2S', () => {
                         name: 'LEFT',
                         block: expectedInfo.makeText('0x03'),
                     },
-                    makeMenuInput('OP', 'g2s_menu_bitOperationMenu', 'bitOperationMenu', '&'),
+                    makeField('OP', '&'),
                     {
                         name: 'RIGHT',
                         block: expectedInfo.makeText('0x01'),
