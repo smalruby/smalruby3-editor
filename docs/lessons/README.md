@@ -73,6 +73,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | チャットをつくろう | アプリ・ゲーム | `{grades: [8, 8], subject: 'technology'}` | 技術・中学 2 年生 |
 | ちほうクイズをつくろう | アプリ・ゲーム | `{grades: [4, 4], subject: 'social-studies'}` | 社会・小学 4 年生 |
 | キャッチゲームをつくろう | アプリ・ゲーム | `{grades: [5, 6], subject: 'class-activities'}` | 学級活動・小学 5 年生〜 |
+| AI に相談してつくろう | きほん | `{grades: [6, 6], subject: 'general'}` | 各教科・小学 6 年生 |
 | 自動でセンサーとモーターでうごかそう | ハードウェア | `{grades: [9, 9], subject: 'technology'}` | 技術・中学 3 年生 |
 | マイクロビットで万歩計をつくろう | ハードウェア | `{grades: [6, 6], subject: 'science'}` | 理科・小学 6 年生 |
 | センサーでロボットを動かそう | ハードウェア | `{grades: [4, 6], subject: 'general'}` | 各教科・小学 4 年生〜 |
@@ -123,7 +124,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 新しいコースは 1 コース 5 チャレンジで、**3 つが必須（ルーブリックの A）、2 つが発展（できたら S）**。発展は、授業中に
 早く終わった子が取り組むもの。チャレンジの `advanced: true` が発展で、書いていなければ必須（いまのコース
 「きょうからプログラマー」「チャットをつくろう」「自動でセンサーとモーターでうごかそう」は印が無いので、全部が必須のまま）。
-「リズムをつくろう」「正多角形をかこう」「ちほうクイズをつくろう」「マイクロビットで万歩計をつくろう」「キャッチゲームをつくろう」「センサーでロボットを動かそう」は 1〜3 が必須、4〜5 が発展。
+「リズムをつくろう」「正多角形をかこう」「ちほうクイズをつくろう」「マイクロビットで万歩計をつくろう」「キャッチゲームをつくろう」「センサーでロボットを動かそう」「AI に相談してつくろう」は 1〜3 が必須、4〜5 が発展。
 これはレッスンのデータの既定で、クラス管理の課題では先生が変えられる（先生が ★ にしたチャレンジは、レッスン表で ★ を出し ☆ を出さない）。
 クラス管理の課題でコースを選ぶと、全部のチャレンジがこの既定の印つきで入る（発展は「☆ 発展（S）」、ほかは「★ 必須（A）」。
 `defaultLessonDraft`・`lib/classroom-lesson-settings.js`）。［＋ 作成 ▾］→「レッスン」で
@@ -203,7 +204,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | 項目 | 型 | 既定 | 説明 |
 |------|----|------|------|
 | `title` | message \| null | null | 吹き出しの文言 |
-| `target` | string \| null | null | 指す場所（`lib/lessons/hint-targets.js` の `HINT_TARGETS`）: `palette`（ブロックパレット）・`code-area`（スクリプトエリア）・`stage`（ステージ）・`sprite-list`（スプライトペイン）・`sounds-tab`（音タブ）・`costumes-tab`（コスチュームタブ）・`backdrop`（背景を選ぶ）・`extension-button`（拡張機能のボタン）・`green-flag`（緑の旗）・`stop-button`（停止ボタン）・`code-tab`（コードタブ）・`ruby-tab`（ルビータブ）・`task-bar`（課題バー）・`hint-button`（課題バーの「ヒント」）・`practice-partner`（メッシュの練習相手のパネル。閉じているときは小さな「練習相手」のボタン）・`role-picker`（課題バーの役のボタン。役のあるチャレンジの「役を決めよう」のページ）・`ruby-editor`（ルビータブのエディタ）・`ruby-toolbar`（ルビータブのツールバー）・`keyboard`（場所の無いもの。画面の真ん中に出す）。ルビータブの 2 つは、周りを暗くせずに黄色の輪で指す（下の「ヒントの吹き出し」） |
+| `target` | string \| null | null | 指す場所（`lib/lessons/hint-targets.js` の `HINT_TARGETS`）: `palette`（ブロックパレット）・`code-area`（スクリプトエリア）・`stage`（ステージ）・`sprite-list`（スプライトペイン）・`sounds-tab`（音タブ）・`costumes-tab`（コスチュームタブ）・`backdrop`（背景を選ぶ）・`extension-button`（拡張機能のボタン）・`green-flag`（緑の旗）・`stop-button`（停止ボタン）・`code-tab`（コードタブ）・`ruby-tab`（ルビータブ）・`task-bar`（課題バー）・`hint-button`（課題バーの「ヒント」）・`practice-partner`（メッシュの練習相手のパネル。閉じているときは小さな「練習相手」のボタン）・`role-picker`（課題バーの役のボタン。役のあるチャレンジの「役を決めよう」のページ）・`ruby-editor`（ルビータブのエディタ）・`ruby-toolbar`（ルビータブのツールバー）・`genai`（「生成AI に相談」。開いたパネルを先に探し、閉じているときは顔と「AI に相談」の吹き出しの行〈`genai-face-row`〉。顔は生成AI を使うクラスの生徒にだけ出るので、出ていなければ画面の真ん中に出す。パネルは吹き出しで隠さない）・`keyboard`（場所の無いもの。画面の真ん中に出す）。ルビータブの 2 つは、周りを暗くせずに黄色の輪で指す（下の「ヒントの吹き出し」） |
 | `focus` | object \| null | null | `target` の場所の中の、**押すもの 1 つ**（`lib/lessons/hint-targets.js` の `HINT_FOCUS`）。見つかればそれを指して照らし、見つからなければ `target` の場所を指す（何も指さない・落ちる、はしない）。`{kind: 'paletteBlock', opcode, category}`（ブロックパレットのブロック。パレットの見えている範囲に無ければ、左のなかまのボタン `category` を指す）・`{kind: 'codeBlock', opcode}`（スクリプトエリアのブロック 1 つ。下につながったブロックは入れない）・`{kind: 'codeField', opcode, shadow}`（そのブロックの白いところ・▼。`shadow` は入れてある影のブロックの opcode。数は `math_number`、▼ は `motion_goto_menu` など）・`{kind: 'stageSprite'}`（ステージのいま選んでいるスプライト。DOM が無いので描画の位置から求める）・`{kind: 'costume', number}`（コスチュームタブの一覧の n 番目の絵）・`{kind: 'soundPlay'}`（音タブの再生ボタン）・`{kind: 'spriteAdd'}` / `{kind: 'backdropAdd'}`（スプライトを選ぶボタン・背景を選ぶボタン）・`{kind: 'rubyLine', line}`（ルビータブのエディタの `line` 行目〈1 から〉の文の部分。字下げのあとから行の終わりまで。見えていない行ならエディタを指す。DOM の要素ではないので `advanceOn` の `focusClicked` には使えない）・`{kind: 'rubyRun'}`（ルビータブのツールバーの ▶）・`{kind: 'rubyCommandList'}`（ルビータブのツールバーの「命令一覧」のスイッチ。スイッチは命令一覧のあるタブにだけ出る。ルビータブに命令一覧が入るまでは見つからず、`target` を指す） |
 | `blocks` | string \| `{ja, 'ja-Hira', en}` \| null | null | 吹き出しに描くブロック（Ruby。`code` と同じ変換でブロックにする）。`code` と同じく locale ごとにも書ける |
 | `ruby` | string \| `{ja, 'ja-Hira', en}` \| null | null | 吹き出しで、ブロックの絵の右に並べて見せる Ruby の文（Ruby のコース。ブロックと Ruby を見比べる）。字下げを残して 1 行ずつ出す。`blocks` が無いページでは Ruby だけを出す。`code` と同じく locale ごとにも書ける |
@@ -1032,6 +1033,39 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 このあと書籍の第 4 章で、タマを撃って、次々に現れる敵をやっつけるシューティングゲームを作れる（関連する教材 `kirakira-ruby-ch4`
 の一言。文言は `catch.locale.js`）。
 指導案は `assignments/src/es-lesson-plan/class5-catch-game.html`（下の節）。
+
+### コース「AI に相談してつくろう」のチャレンジ
+
+小学 6 年の生成AI・プログラミング的思考の見直し（文部科学省の次の学習指導要領の案の小学校「情報の領域」）のためのコース。
+小学校のコース（EPIC #3698）の B5 で、中学 3 年の生成AI の相談・高校の H7 につながる。カテゴリは**きほん**（作るものではなく、
+AI と作るときの進め方を学ぶため）、対象は各教科・小学 6 年生（`{grades: [6, 6], subject: 'general'}`）。コース id は
+`ai-ni-soudan-shite-tsukurou`、文言は `ai.locale.js`（ja / ja-Hira / en。`lessons.locale.js` に spread する）。レッスンは 1 つ
+（`ai-l1`「予想して、確かめて、直そう」）で、チャレンジ id は `ai-l1-...`。
+
+- **道具は「生成AI に相談」**（`docs/genai-consult/README.md`）。作りたいことを自分のことばで書く → 相談文をコピーして学校の
+  生成AI（Gemini など）に送る → 答えを貼って［ブロックにできるか調べる］→ 増えるブロックを読んで**予想を書いてから**
+  ［このブロックを入れる］（パネルが 5 文字以上の一言を求める）→ 動かして確かめる → ちがえば直す。「予想 → 実行 →
+  照らし合わせ → 直す」の柱をそのまま 1 回の相談でたどる。
+- ヒントは、相談するページで **`genai`**（開いたパネル、閉じていれば顔と「AI に相談」の吹き出しの行）を指す。最初のページは顔を照らす（3 を除く）。
+  パネルの困りごとは、作るチャレンジでは「ブロックの使い方がわからない」、3 で直すときは「思ったとおりに動かない」を選ぶとヒントに書く
+  （どれを選んでも、AI は直したプログラムを丸ごと返す。迷わないように 1 つに決めている）。
+  相談の顔は**生成AI を「使う」にしたクラスの生徒にだけ**出る（開発用の `?features=genai` はプレビューと dev server だけ）。
+  顔が出ていないときも進めるように、判定は動いたプログラムだけを見て（AI に相談したかは見ない）、ヒントの絵に答えのブロックを描き、
+  「うまく動かないときは」の 1 つめで「ヒントのブロックを見て、自分で組もう」と伝える。
+- パレットは絞らない（`allowedBlocks` を書かない）。AI の答えはどのブロックでも来うるので、読んで直すときに全部のブロックを使えるようにする。
+- どのチャレンジも新しい作品のネコで始める。3 だけは「AI の答え」（1 の答え = 10 歩ずつ 10 回歩く。右の端に届かない）を
+  始めから入れておく（`setup.code`）。
+
+| # | id | 課題 | 判定（`goal`） |
+|---|---|---|---|
+| 1 | `ai-l1-walk` | AI に相談して歩かせよう: 旗でネコが 10 歩ずつ 10 回歩く。入れる前に予想する（クイズ: 入れる前にまずすることは？） | 旗の 1 回の実行で `control_repeat` と `motion_movesteps` |
+| 2 | `ai-l1-greet` | 予想してから確かめよう: ネコを押したら「こんにちは！」と 2 秒言って 1 回転する。何度まわるかを予想する（15 度 × 24 回 = 360 度。クイズ: 予想とちがったら？） | 押したときの 1 回の実行で `control_repeat` と `motion_turnright` ＋「こんにちは」（en "Hello"）で始まることを言った |
+| 3 | `ai-l1-fix` | AI の答えを直そう: 「右の端に着くまで歩く」と相談して返ってきた答え（10 回だけ歩く）を動かして確かめ、端に着くまで歩くように直す（クイズ: AI の答えが思ったとおりに動かなかったら？） | 旗の 1 回の実行で `control_repeat_until`・`_edge_` の `sensing_touchingobject`・`motion_movesteps` |
+| 4（発展） | `ai-l1-ask` | 質問するプログラムをつくろう: ネコを押したらすきな食べ物を聞き、答えに「が好きなんだね」（en "You like " + 答え）をつなげて言う | 押したときの 1 回の実行で `sensing_askandwait` と `operator_join` ＋「好きなんだね」「すきなんだね」「you like」のどれかを含むことを言った |
+| 5（発展） | `ai-l1-touch` | さわると色が変わるネコ: 旗で、ずっと、マウスのポインターに触れていたら色の効果を変える。AI の答えのどこが合っていたかをふりかえる | 旗の 1 回の実行で `control_forever`・`control_if`・`_mouse_` の `sensing_touchingobject`・`looks_changeeffectby` |
+
+本物の VM のテスト（`challenge-goals-per-locale-ai.test.js`）は、レンダラーが無いので 3 の右の端を x 座標で決める（x > 190。
+`test/helpers/lesson-goal-operations.js`）。
 
 ### コース「きょうからプログラマー（Ruby）」のチャレンジ
 
@@ -3255,6 +3289,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/sensor.locale.js` | コース「センサーでロボットを動かそう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/region.locale.js` | コース「ちほうクイズをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/catch.locale.js` | コース「キャッチゲームをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/ai.locale.js` | コース「AI に相談してつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/ruby.locale.js` | Ruby のコース「きょうからプログラマー（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/ruby2.locale.js` | Ruby のコース「正多角形をかこう（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/ruby3.locale.js` | Ruby のコース「ちほうクイズをつくろう（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
