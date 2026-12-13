@@ -35,6 +35,7 @@ import { openConnectionModal, openUrlLoaderModal, openWelcomeModal } from '../..
 import { requestNewProject } from '../../reducers/project-state.js';
 import { setRubyVersion } from '../../reducers/settings.js';
 import ClassroomMenuSubmitButton from '../classroom-modal/classroom-menu-submit-button.jsx';
+import GoogleDriveSaveDialog from '../google-drive-save-dialog/google-drive-save-dialog.jsx';
 import closeIcon from './icon--close.svg';
 import styles from './mobile-drawer.css';
 
@@ -259,6 +260,10 @@ const hasV2Features = (vm) => {
  * @param {Function} props.onStartSelectingGoogleDrive - GoogleDriveLoaderHOC 注入
  * @param {Function} props.onSaveDirectlyToGoogleDrive - GoogleDriveSaverHOC 注入
  * @param {Function} props.onStartSavingToGoogleDrive - GoogleDriveSaverHOC 注入
+ * @param {boolean} [props.googleDriveSaveDialogVisible] - GoogleDriveSaverHOC 注入（コピーを保存のダイアログ）
+ * @param {string} [props.projectFilename] - GoogleDriveSaverHOC 注入（ダイアログの初めのファイル名）
+ * @param {Function} [props.onCancelGoogleDriveSave] - GoogleDriveSaverHOC 注入
+ * @param {Function} [props.onSaveToGoogleDrive] - GoogleDriveSaverHOC 注入
  * @param {Function} props.onStartSelectingUrlLoad - Scratch URL ローダーモーダル
  * @param {Function} props.onOpenWelcomeModal - ウェルカムモーダルを開く (#658)
  * @param {Function} props.onOpenLessonsLibrary - レッスン表を開く
@@ -284,6 +289,10 @@ const MobileDrawerComponent = ({
     onStartSelectingGoogleDrive,
     onSaveDirectlyToGoogleDrive,
     onStartSavingToGoogleDrive,
+    googleDriveSaveDialogVisible,
+    projectFilename,
+    onCancelGoogleDriveSave,
+    onSaveToGoogleDrive,
     onStartSelectingUrlLoad,
     onOpenWelcomeModal,
     onOpenLessonsLibrary,
@@ -840,6 +849,21 @@ const MobileDrawerComponent = ({
                     )}
                 </ul>
             </aside>
+            {/*
+             * 「名前をつけて保存」（ドライブの作品）で開くコピーを保存のダイアログ（#3762）。
+             * ダイアログを開く state はこの部品を包む GoogleDriveSaverHOC にあり、PC のメニューの
+             * ダイアログとは別物なので、ここで描く。ドロワーは閉じても描かれ続けるので、
+             * onClose() で閉じたあとも出る。
+             */}
+            {googleDriveSaveDialogVisible && (
+                <GoogleDriveSaveDialog
+                    defaultFilename={projectFilename}
+                    isVisible={googleDriveSaveDialogVisible}
+                    locale={currentLocale}
+                    onCancel={onCancelGoogleDriveSave}
+                    onSave={onSaveToGoogleDrive}
+                />
+            )}
         </>,
         document.body,
     );
@@ -863,6 +887,10 @@ MobileDrawerComponent.propTypes = {
     onStartSelectingGoogleDrive: PropTypes.func.isRequired,
     onSaveDirectlyToGoogleDrive: PropTypes.func.isRequired,
     onStartSavingToGoogleDrive: PropTypes.func.isRequired,
+    googleDriveSaveDialogVisible: PropTypes.bool,
+    projectFilename: PropTypes.string,
+    onCancelGoogleDriveSave: PropTypes.func,
+    onSaveToGoogleDrive: PropTypes.func,
     onStartSelectingUrlLoad: PropTypes.func.isRequired,
     onOpenWelcomeModal: PropTypes.func.isRequired,
     onOpenLessonsLibrary: PropTypes.func.isRequired,

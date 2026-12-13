@@ -47,6 +47,22 @@ jest.mock('../../../src/components/classroom-modal/classroom-menu-submit-button.
     },
 }));
 
+// ドライブにコピーを保存するダイアログ（#3762）は、受け取った props を見るスタブにする。
+jest.mock('../../../src/components/google-drive-save-dialog/google-drive-save-dialog.jsx', () => ({
+    __esModule: true,
+    default: (props) =>
+        props.isVisible ? (
+            <div data-testid="google-drive-save-dialog" data-default-filename={props.defaultFilename}>
+                <button data-testid="google-drive-save-dialog-cancel" type="button" onClick={props.onCancel} />
+                <button
+                    data-testid="google-drive-save-dialog-save"
+                    type="button"
+                    onClick={() => props.onSave('copy.sb3', null)}
+                />
+            </div>
+        ) : null,
+}));
+
 const fakeIntl = {
     locale: 'en',
     formatMessage: (descriptor) => descriptor.defaultMessage,
@@ -221,6 +237,25 @@ describe('MobileDrawer', () => {
             expect(props.onStartSavingToGoogleDrive).toHaveBeenCalledTimes(1);
             expect(mockSb3DownloadSpy).not.toHaveBeenCalled();
             expect(props.onClose).toHaveBeenCalledTimes(1);
+        });
+
+        test('Save As (Google Drive): shows the copy dialog even after the drawer closes (#3762)', () => {
+            const props = { ...baseProps(), open: false, googleDriveSaveDialogVisible: true };
+            props.projectFilename = 'my-project.sb3';
+            props.onCancelGoogleDriveSave = jest.fn();
+            props.onSaveToGoogleDrive = jest.fn();
+            const { getByTestId } = renderWithIntl(props);
+            const dialog = getByTestId('google-drive-save-dialog');
+            expect(dialog).toHaveAttribute('data-default-filename', 'my-project.sb3');
+            fireEvent.click(getByTestId('google-drive-save-dialog-save'));
+            expect(props.onSaveToGoogleDrive).toHaveBeenCalledWith('copy.sb3', null);
+            fireEvent.click(getByTestId('google-drive-save-dialog-cancel'));
+            expect(props.onCancelGoogleDriveSave).toHaveBeenCalledTimes(1);
+        });
+
+        test('Save As (Google Drive): no copy dialog until asked', () => {
+            const { queryByTestId } = renderWithIntl({ isGoogleDriveFile: true });
+            expect(queryByTestId('google-drive-save-dialog')).toBeNull();
         });
 
         test('reads the Google Drive connection from googleDriveFile.isGoogleDriveFile', () => {
