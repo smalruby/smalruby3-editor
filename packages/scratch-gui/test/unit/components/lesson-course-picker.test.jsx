@@ -70,6 +70,8 @@ describe('コースの一覧（#2794）', () => {
             'seitakakkei-wo-kakou',
             'manpokei-wo-tsukurou',
             'sensor-robot-wo-ugokasou',
+            // 小 6 の「ならべかえ・さがす」（#3700）
+            'narabekae-sagasu',
             'catch-game-wo-tsukurou',
             // 小学校の B5「AI に相談してつくろう」（小学 6 年・#3703）
             'ai-ni-soudan-shite-tsukurou',

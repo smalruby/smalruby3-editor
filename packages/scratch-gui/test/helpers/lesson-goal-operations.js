@@ -374,6 +374,32 @@ export const OPERATIONS = {
         await press('2');
         await press('3');
     },
+    // コース「ならべかえ・さがす」（#3700）: 旗を押す。3 と 5 は、聞かれたさがす数に答える
+    'sort-l1-list': async ({ vm }) => {
+        vm.greenFlag();
+        await sleep(200);
+    },
+    'sort-l1-search': async ({ vm }) => {
+        vm.greenFlag();
+        await sleep(300);
+    },
+    'sort-l1-count': async ({ vm, answer }) => {
+        vm.greenFlag();
+        await answer('7');
+        await sleep(300);
+        vm.greenFlag();
+        await answer('1');
+        await sleep(300);
+    },
+    'sort-l1-sort': async ({ vm }) => {
+        vm.greenFlag();
+        await sleep(500);
+    },
+    'sort-l1-binary': async ({ vm, answer }) => {
+        vm.greenFlag();
+        await answer('8');
+        await sleep(300);
+    },
     // コース「ちほうクイズをつくろう」（#2797）: 旗で聞かれた問題に答える。答えは locale ごと（REGION_ANSWERS）
     'region-l1-ask': async ({ vm, answer, locale }) => {
         vm.greenFlag();

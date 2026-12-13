@@ -77,6 +77,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | 自動でセンサーとモーターでうごかそう | ハードウェア | `{grades: [9, 9], subject: 'technology'}` | 技術・中学 3 年生 |
 | マイクロビットで万歩計をつくろう | ハードウェア | `{grades: [6, 6], subject: 'science'}` | 理科・小学 6 年生 |
 | センサーでロボットを動かそう | ハードウェア | `{grades: [4, 6], subject: 'general'}` | 各教科・小学 4 年生〜 |
+| ならべかえ・さがす | きほん | `{grades: [6, 6], subject: 'general'}` | 各教科・小学 6 年生 |
 | きょうからプログラマー（Ruby）（言語は Ruby） | きほん | `{grades: [5, 9], subject: 'general'}` | 各教科・小学 5 年生〜 |
 | 正多角形をかこう（Ruby）（言語は Ruby） | 音と図形 | `{grades: [5, 6], subject: 'math'}` | 算数・小学 5 年生〜 |
 | ちほうクイズをつくろう（Ruby）（言語は Ruby） | アプリ・ゲーム | `{grades: [5, 6], subject: 'social-studies'}` | 社会・小学 5 年生〜 |
@@ -125,7 +126,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 早く終わった子が取り組むもの。チャレンジの `advanced: true` が発展で、書いていなければ必須（いまのコース
 「チャットをつくろう」「自動でセンサーとモーターでうごかそう」は印が無いので、全部が必須のまま。「きょうからプログラマー」は、あとから足した
 「まちがいをなおそう」（下の「「まちがいをなおそう」のチャレンジ」）だけが発展）。
-「正多角形をかこう」「ちほうクイズをつくろう」「マイクロビットで万歩計をつくろう」「キャッチゲームをつくろう」「センサーでロボットを動かそう」「AI に相談してつくろう」は 1〜3 が必須、4〜5 が発展。
+「正多角形をかこう」「ちほうクイズをつくろう」「マイクロビットで万歩計をつくろう」「キャッチゲームをつくろう」「センサーでロボットを動かそう」「ならべかえ・さがす」「AI に相談してつくろう」は 1〜3 が必須、4〜5 が発展。
 「リズムをつくろう」は 1〜3 が必須、4〜6 が発展（4 は「まちがいをなおそう」）。
 これはレッスンのデータの既定で、クラス管理の課題では先生が変えられる（先生が ★ にしたチャレンジは、レッスン表で ★ を出し ☆ を出さない）。
 クラス管理の課題でコースを選ぶと、全部のチャレンジがこの既定の印つきで入る（発展は「☆ 発展（S）」、ほかは「★ 必須（A）」。
@@ -976,6 +977,29 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 | 4（発展） | `sensor-l1-colors` | 明るさで色を変えよう: とても暗いと白、少し暗いと黄色、明るいと消す（「もし」を 2 つ） | `control_forever`・`control_if_else` × 2・明るさ・比べる・LED をつける・消す ＋ 2 つのちがう色でつけた |
 | 5（発展） | `sensor-l1-and` | 暗くて人が来たときだけつけよう（「〜かつ〜」） | `control_forever`・`control_if_else`・`operator_and`・明るさ・人感センサー・LED をつける・消す |
 
+### コース「ならべかえ・さがす」のチャレンジ
+
+小学校の情報の領域のコース（小学 6 年・カテゴリはきほん）。次の学習指導要領の案の小 6「手作業とコンピュータで同じ並べ替え・検索」に
+当たり、高校の「探す・並べる・くらべる」につながる。コース id は `narabekae-sagasu`、文言は `sort.locale.js`（ja / ja-Hira / en。
+`lessons.locale.js` に spread する）。レッスンは 1 つ（`sort-l1`「カードをならべて、さがそう」）で、チャレンジ id は `sort-l1-...`。
+
+- **道具はリストと変数**。カードは 8・3・7・1・5（並べると 1・3・5・7・8）。リスト・変数の名前は ja が「カード」「番号」「回数」、
+  ja-Hira が「カード」「ばんごう」「かいすう」、en が `cards`・`number`・`count`（判定はどの名前でも通す）。
+- **手作業とくらべる**: どのチャレンジも、紙のカードを手で並べる・さがすときと同じ手順をプログラムにする（課題とヒントで手の作業を先に考えさせる）。
+- **柱は「予想 → 実行 → 照らし合わせ → 直す」**。3「なおそう」は、回数を 0 から数える（1 枚目をめくった分を数えない）プログラムから始め
+  （`setup.code`）、7 と 1 を手で数えた回数を予想してから動かし、アクティビティ図（`activityDiagram: true`）と照らし合わせて 1 から数えるよう直す。
+- **判定**は、言ったとき（そのときの変数の値と、入力していた答え）とリストの中身で見る。4 はリストが小さい順に並んだこと（`list` の `ascending`）と、
+  入れかえ（`data_replaceitemoflist`）が動いたこと。並んだ数を足し直しただけでは通らない。
+- 言う文は、文字を先に置いて変数をつなぐ（「みつけた！ 」+ 番号 +「 番目」）。数の変数を先に置いた `$回数 + "回"` は Ruby からブロックに変えられない。
+
+| # | id | 課題 | 判定（`goal`。きっかけはどれも旗） |
+|---|---|---|---|
+| 1 | `sort-l1-list` | カードをリストに入れよう: リスト「カード」を空にして 8・3・7・1・5 を入れる（クイズ: 3 番目のカードは？） | リスト「カード」が 5 つ以上 ＋ 1 回の実行で `data_deletealloflist`・`data_addtolist` × 5 |
+| 2 | `sort-l1-search` | ひとつずつさがそう: 1 番目から順に 7 をさがし、何番目にあったかを言う（線形探索。クイズ: どうさがした？） | 1 回の実行で `control_repeat_until`・`data_itemoflist`・`data_changevariableby` ＋ 言ったときの「番号」が 3 |
+| 3 | `sort-l1-count` | なおそう: 何回でみつかる？ めくった回数が 1 少ないプログラムを、予想・実行・図と照らし合わせて直す（クイズ: 5 枚なら最大で何回？） | 答えが 7 のとき「回数」3 で言った ＋ 答えが 1 のとき「回数」4 で言った |
+| 4（発展） | `sort-l1-sort` | ならべかえよう: となりどうしをくらべて入れかえ、小さい順にする（バブルソート） | リスト「カード」が 5 つ以上で小さい順（`ascending`） ＋ 1 回の実行で `control_repeat`・`operator_gt`・`data_replaceitemoflist` × 2 |
+| 5（発展） | `sort-l1-binary` | まん中からさがそう: 並んだカードのまん中を見て半分ずつしぼる（二分探索。1 枚ずつなら 5 回の 8 を 3 回以内で） | 1 回の実行で `control_repeat_until`・`control_if_else`・`operator_lt`・`data_itemoflist`・`data_changevariableby` ＋ 答えが 8 のとき「回数」3 以下で言った |
+
 ### コース「ちほうクイズをつくろう」のチャレンジ
 
 社会・小学 4 年「都道府県の様子」のためのコース（書籍『小学生から楽しむ きらきら Ruby プログラミング』の第 3 章
@@ -1353,7 +1377,7 @@ Ruby のコース R5（言語は Ruby・EPIC #2806）。ブロックのコース
 | `uses` | 決めたきっかけ（`trigger`）から始まったスクリプトで、決めたブロックが動いた | `trigger`（省略可）, `blocks`（必須）, `order` |
 | `said` | 言った（考えた）文字 | `text`, `equalsAnswer`, `equalsVariable`, `answer`, `variable`, `target`, `trigger` |
 | `variable` | 変数の値（ステージの変数を先に探す） | `name`, `value`, `target`（`'stage'` ならステージの変数 = すべてのスプライト用だけ、`'sprite'` ならスプライトの変数だけ）, `fromAnswer: true`（値が「聞いて待つ」に入力した答えのどれか。空は合わない。作っただけの変数（0）や決まった文字を入れた変数を通さない）, `includesVariable`（値が、その変数（名前か名前の配列）の空でない値を含む。例: 「なまえ：メッセージ」に「なまえ」を入れた） |
-| `list` | リストの中身 | `name`, `length`, `itemsFromAnswers`, `wrongAnswers` |
+| `list` | リストの中身 | `name`, `length`, `itemsFromAnswers`, `wrongAnswers`, `ascending` |
 | `sprites` | スプライトの数（クローンを除く） | `min` |
 | `costumes` | コスチューム（`target: 'stage'` なら背景）の数が、チャレンジを開いたときより増えた。後から足したスプライトは数えない | `added`（既定 1）, `target` |
 | `extension` | 拡張機能を読み込んだ | `id`（例: `text2speech`） |
@@ -1450,7 +1474,8 @@ RegExp で両方を許す（例: `/^(正解です|せいかいです|correct)$/i
 入力した答え）、`wrongAnswers: {questions, answers}`（中身が全部、まちがえた問題のもの。`questions` は問いのリスト、
 `answers` は正しい答えのリストの名前（配列でもよい）。項目を問いのリストで探し、答えのリストの同じ番目を正しい答えにして、
 その項目の名前を含む問い（文に問いのリストの名前がいくつも含まれるときは、いちばん長い名前の問い。「京都」と「東京都」など）への**いちばん新しい**答えが正しい答えとちがえば合う。比べ方は Scratch の「=」と同じ。
-「聞いて待つ」の問いの文に項目の名前を入れるプログラムを前提にする。例: 「にがて」にまちがえた県だけを入れた）。
+「聞いて待つ」の問いの文に項目の名前を入れるプログラムを前提にする。例: 「にがて」にまちがえた県だけを入れた）、
+`ascending: true`（中身が小さい順。同じ値が続いてもよい。比べ方は Scratch の「<」と同じで、数どうしは数として比べる。例: カードを並べかえた）。
 
 **`boardCommand` / `sensorRead` の項目**（Studuino の命令とセンサーの値の記録。形は `docs/extension-smalrubot-s1/README.md` の「命令とセンサーの値の記録」）
 
@@ -3307,6 +3332,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/polygon.locale.js` | コース「正多角形をかこう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/microbit.locale.js` | コース「マイクロビットで万歩計をつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/sensor.locale.js` | コース「センサーでロボットを動かそう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/sort.locale.js` | コース「ならべかえ・さがす」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/region.locale.js` | コース「ちほうクイズをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/catch.locale.js` | コース「キャッチゲームをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/ai.locale.js` | コース「AI に相談してつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
