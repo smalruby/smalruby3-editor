@@ -34,6 +34,7 @@ import {
 import isImeComposing from '../../lib/ime-composing.js';
 import { useHideStore, useKeptState } from '../../lib/kept-state.js';
 import ClassroomToast from '../classroom-toast/classroom-toast.jsx';
+import { LoadingStatus, Skeleton } from '../loading/loading.jsx';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
 import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
@@ -1046,6 +1047,39 @@ EmptyStandardHint.propTypes = {
 };
 
 /**
+ * The assignments of the class have not arrived yet (#3572): the big-part loading shape — a few
+ * grey lines where the list comes — instead of 「まだ課題がありません」
+ * (docs/design-system/components/loading.md).
+ * @param {object} props - component props
+ * @param {number} [props.lines] - how many lines
+ * @param {boolean} [props.status] - also say 「課題を読み込み中」 to screen readers (once per screen)
+ * @param {string} props.testId - data-testid
+ * @returns {React.ReactElement} the shape
+ */
+const BoardLoading = ({ lines = 3, status = false, testId }) => (
+    <div aria-busy="true" className={styles.boardLoading} data-testid={testId}>
+        {Array.from({ length: lines }, (_, i) => (
+            <Skeleton key={i} variant="line" width={['90%', '70%', '80%'][i % 3]} />
+        ))}
+        {status ? (
+            <LoadingStatus>
+                <FormattedMessage
+                    defaultMessage="Loading assignments…"
+                    description="Said to screen readers while the class cards wait for their assignments (#3572)"
+                    id="gui.classroom.classList.loadingAssignments"
+                />
+            </LoadingStatus>
+        ) : null}
+    </div>
+);
+
+BoardLoading.propTypes = {
+    lines: PropTypes.number,
+    status: PropTypes.bool,
+    testId: PropTypes.string.isRequired,
+};
+
+/**
  * The「いまの課題」card of the stream (#1960・Q8): the assignment the teacher set as today's
  * with 📌 (titled「今日の課題」, #2989), otherwise the assignment of today's lesson, or of
  * the nearest lesson date (`currentAssignmentFor`). Its join code is large, so the teacher
@@ -1057,9 +1091,10 @@ EmptyStandardHint.propTypes = {
  * @param {?Function} props.onShowFullscreen - (classroom) => void; null hides the button
  * @param {?object} props.summary - its summary (`{data}` / `{failed}` / `{loading}`)
  * @param {boolean} [props.hasUndecided] - some assignments have their lesson date undecided (#3470)
+ * @param {boolean} [props.loading] - the assignments have not arrived yet (#3572)
  * @returns {React.ReactElement} the card
  */
-const CurrentAssignmentCard = ({ current, hasUndecided, onOpen, onShowFullscreen, summary }) => {
+const CurrentAssignmentCard = ({ current, hasUndecided, loading = false, onOpen, onShowFullscreen, summary }) => {
     const intl = useIntl();
     const classroom = current ? current.classroom : null;
     const handleOpen = useCallback(() => onOpen(classroom.classroomId), [onOpen, classroom]);
@@ -1082,6 +1117,14 @@ const CurrentAssignmentCard = ({ current, hasUndecided, onOpen, onShowFullscreen
             )}
         </h3>
     );
+    if (!classroom && loading) {
+        return (
+            <section className={styles.streamCard} data-testid="classroom-board-current">
+                {title}
+                <BoardLoading lines={2} testId="classroom-board-current-loading" />
+            </section>
+        );
+    }
     if (!classroom) {
         return (
             <section className={styles.streamCard} data-testid="classroom-board-current">
@@ -1207,6 +1250,8 @@ CurrentAssignmentCard.propTypes = {
         pinned: PropTypes.bool,
     }),
     hasUndecided: PropTypes.bool,
+    /** The assignments have not arrived yet (#3572): the loading shape, not 「まだ課題がありません」. */
+    loading: PropTypes.bool,
     onOpen: PropTypes.func.isRequired,
     onShowFullscreen: PropTypes.func,
     summary: PropTypes.object,
@@ -1311,6 +1356,7 @@ const TeacherAssignmentBoard = ({
     allGroups,
     archivedClassrooms,
     classrooms,
+    classroomsLoaded = true,
     downloadProgress,
     error,
     errorTitle,
@@ -2097,6 +2143,7 @@ const TeacherAssignmentBoard = ({
                             <CurrentAssignmentCard
                                 current={current}
                                 hasUndecided={(classrooms || []).some(isLessonDateUndecided)}
+                                loading={!classroomsLoaded}
                                 summary={current ? summaries[current.classroom.classroomId] : null}
                                 onOpen={onSelectClassroom}
                                 onShowFullscreen={handleProjectCurrent}
@@ -2106,7 +2153,9 @@ const TeacherAssignmentBoard = ({
                         {/* R6 exception: no main action here, so only this frame scrolls when
                             the class has many entries. */}
                         <div className={styles.boardList} data-testid="classroom-board-stream">
-                            {streamEvents.length === 0 ? (
+                            {!classroomsLoaded && streamEvents.length === 0 ? (
+                                <BoardLoading status testId="classroom-board-stream-loading" />
+                            ) : streamEvents.length === 0 ? (
                                 <div className={styles.boardEmptyBox}>
                                     <p className={styles.boardEmpty} data-testid="classroom-board-stream-empty">
                                         <FormattedMessage
@@ -2393,7 +2442,9 @@ const TeacherAssignmentBoard = ({
                     <div className={styles.boardList} data-testid="classroom-board-list">
                         {/* No assignment yet (#3430): a class with only topics has empty topic sections,
                         and is still empty. */}
-                        {classrooms.length === 0 ? (
+                        {!classroomsLoaded && classrooms.length === 0 ? (
+                            <BoardLoading status testId="classroom-board-list-loading" />
+                        ) : classrooms.length === 0 ? (
                             <div className={styles.boardEmptyBox}>
                                 <p className={styles.boardEmpty} data-testid="classroom-board-empty">
                                     <FormattedMessage
@@ -2546,6 +2597,8 @@ TeacherAssignmentBoard.propTypes = {
     allClassrooms: PropTypes.arrayOf(PropTypes.object),
     allGroups: PropTypes.arrayOf(PropTypes.object),
     archivedClassrooms: PropTypes.arrayOf(PropTypes.object),
+    /** The assignment list has arrived (#3572). Until then the loading shape, not 「まだ課題がありません」. */
+    classroomsLoaded: PropTypes.bool,
     classrooms: PropTypes.arrayOf(PropTypes.object).isRequired,
     downloadProgress: PropTypes.shape({
         current: PropTypes.number,

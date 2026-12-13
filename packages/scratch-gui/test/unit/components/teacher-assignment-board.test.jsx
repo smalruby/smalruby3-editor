@@ -1497,7 +1497,9 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
         const items = [...document.querySelectorAll('[data-testid^="classroom-board-create"]')].map((el) =>
             el.getAttribute('data-testid'),
         );
-        expect(items.indexOf('classroom-board-create-standard')).toBe(items.indexOf('classroom-board-create-lesson') + 1);
+        expect(items.indexOf('classroom-board-create-standard')).toBe(
+            items.indexOf('classroom-board-create-lesson') + 1,
+        );
         fireEvent.click(byTestId('classroom-board-create-standard'));
         expect(byTestId('classroom-standard-view')).toBeInTheDocument();
 
@@ -1523,7 +1525,9 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
         expect(creations[0].pages[0].text).toContain('/assignments/chat/#intro');
         expect(creations[0].pages[0].text).not.toContain('teacher/');
         await waitFor(() => expect(byTestId('classroom-standard-success')).toBeInTheDocument());
-        expect(byTestId('classroom-standard-success')).toHaveTextContent('Created 2 assignments (in the order of the unit)');
+        expect(byTestId('classroom-standard-success')).toHaveTextContent(
+            'Created 2 assignments (in the order of the unit)',
+        );
         expect(byTestId('classroom-standard-view')).not.toBeInTheDocument();
     });
 
@@ -1597,7 +1601,9 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
         renderBoard({ onCreateFromStandard: jest.fn(() => Promise.resolve(1)) });
         openCreateMenu();
         fireEvent.click(byTestId('classroom-board-create-standard'));
-        await waitFor(() => expect(byTestId('classroom-standard-detail-lesson')).toHaveTextContent(/lesson \d+ \(challenge \d+\)/));
+        await waitFor(() =>
+            expect(byTestId('classroom-standard-detail-lesson')).toHaveTextContent(/lesson \d+ \(challenge \d+\)/),
+        );
         expect(byTestId('classroom-standard-detail-lesson')).not.toHaveTextContent('chat-l3');
     });
 
@@ -1763,5 +1769,28 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
             renderBoard({ onCreateFromStandard: jest.fn() });
             expect(byTestId('classroom-board-empty-standard')).not.toBeInTheDocument();
         });
+    });
+});
+
+describe('TeacherAssignmentBoard — while the assignments load (#3572)', () => {
+    test('the stream shows the loading shape, not "nothing here" nor "no assignments"', () => {
+        renderStream({ classrooms: [], classroomsLoaded: false });
+        expect(byTestId('classroom-board-stream-empty')).toBeNull();
+        expect(byTestId('classroom-board-current-empty')).toBeNull();
+        expect(byTestId('classroom-board-stream-loading')).toHaveAttribute('aria-busy', 'true');
+        expect(byTestId('classroom-board-current-loading')).toHaveAttribute('aria-busy', 'true');
+    });
+
+    test('Classwork shows the loading shape, not "no assignments"', () => {
+        renderBoard({ classrooms: [], classroomsLoaded: false });
+        expect(byTestId('classroom-board-empty')).toBeNull();
+        expect(byTestId('classroom-board-list-loading')).toHaveAttribute('aria-busy', 'true');
+    });
+
+    test('says the class has no assignment once they arrived', () => {
+        renderStream({ classrooms: [], classroomsLoaded: true });
+        expect(byTestId('classroom-board-stream-loading')).toBeNull();
+        expect(byTestId('classroom-board-stream-empty')).toBeInTheDocument();
+        expect(byTestId('classroom-board-current-empty')).toBeInTheDocument();
     });
 });
