@@ -6865,6 +6865,12 @@ const guideLesson1 = defineLesson({
             debug: debugTips('guide-l1-back', 2),
             goal: [
                 { type: 'sprites', min: 4 },
+                // ボタンを押したスクリプトで「もどる」を送った（旗などで送ったものは数えない）
+                {
+                    type: 'uses',
+                    trigger: GUIDE_CLICK,
+                    blocks: [{ ...GUIDE_SEND, args: { BROADCAST_OPTION: messageMatcher(guideNames('back')) } }],
+                },
                 { type: 'uses', trigger: guideReceived('back'), blocks: ['looks_show'] },
                 { type: 'uses', trigger: guideReceived('back'), blocks: ['looks_hide'] },
             ],

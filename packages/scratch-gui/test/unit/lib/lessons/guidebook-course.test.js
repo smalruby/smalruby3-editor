@@ -199,6 +199,22 @@ describe('the goals of the course "ガイドブックをつくろう" (#3702)', 
         expect(evaluate('guide-l1-back', back, { sprites: 3 })).toBe(false);
         // 木が隠れない
         expect(evaluate('guide-l1-back', back.slice(0, 2), { sprites: 4 })).toBe(false);
+        // en の名前でもよい
+        expect(
+            evaluate(
+                'guide-l1-back',
+                [
+                    { ...back[0], ops: [['event_broadcast', { BROADCAST_OPTION: 'back' }]] },
+                    receive('town', 'back', 'looks_show'),
+                    receive('park', 'back', 'looks_hide'),
+                ],
+                { sprites: 4 },
+            ),
+        ).toBe(true);
+        // ボタンを押さずに、旗で「もどる」を送った
+        expect(evaluate('guide-l1-back', [{ ...back[0], trigger: FLAG }, ...back.slice(1)], { sprites: 4 })).toBe(
+            false,
+        );
     });
 
     test('5 ふやす: a new place shows on next and says a new sentence when clicked', () => {

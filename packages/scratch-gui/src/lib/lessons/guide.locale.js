@@ -53,7 +53,7 @@ export const ja = {
 
     [`${C}guide-l1-fix.name`]: '友達に使ってもらって直そう',
     [`${C}guide-l1-fix.task`]:
-        '木の紹介を足したガイドブックを友達に使ってもらったら、「つぎへを押しても木が出てこない」「木を押しても何も言わない」と言われた。\n予想してから確かめ、ブロックと見くらべて直そう',
+        '木の紹介を足したガイドブックを友達に使ってもらったら、「つぎへを押しても木が出てこない」と言われた。木が出てきたら、きっと「木を押しても何も言わない」とも言われるよ。\n予想してから確かめ、ブロックと見くらべて直そう',
     [`${C}guide-l1-fix.step1`]:
         'まず予想しよう。矢印は合図「つぎへ」を送るよ。木が出てきて、押したら紹介するには、木のプログラムがどうなっていればいい？',
     [`${C}guide-l1-fix.step2`]: 'スプライトリストで木（Tree1）を選び、プログラムを読もう。',
@@ -66,7 +66,7 @@ export const ja = {
     [`${C}guide-l1-fix.debug1`]:
         '木が出てこないときは、「つぎへを受け取ったとき」の名前を ▼ で選び直そう。「つぎ」と「つぎへ」は別の合図だよ。',
     [`${C}guide-l1-fix.debug2`]:
-        '旗を押しただけで木が話そうとするときは、紹介のいちばん上がまだ「緑の旗が押されたとき」になっているよ。',
+        '木を押しても何も言わないときは、紹介のいちばん上が「このスプライトが押されたとき」か見よう。「緑の旗が押されたとき」だと、木が隠れているあいだに言いおわってしまうよ。',
     [`${C}guide-l1-fix.quiz.question`]: '友達に使ってもらって、思ったとおりに動かないと言われた。どうする？',
     [`${C}guide-l1-fix.quiz.choice1`]: '同じように動かして確かめ、ブロックと見くらべて直す',
     [`${C}guide-l1-fix.quiz.choice2`]: '友達の使い方がまちがっていると言う',
@@ -147,7 +147,7 @@ export const jaHira = {
 
     [`${C}guide-l1-fix.name`]: 'ともだちに つかって もらって なおそう',
     [`${C}guide-l1-fix.task`]:
-        'きの しょうかいを たした ガイドブックを ともだちに つかって もらったら、「つぎへを おしても きが でて こない」「きを おしても なにも いわない」と いわれた。\nよそうしてから たしかめ、ブロックと みくらべて なおそう',
+        'きの しょうかいを たした ガイドブックを ともだちに つかって もらったら、「つぎへを おしても きが でて こない」と いわれた。きが でて きたら、きっと「きを おしても なにも いわない」とも いわれるよ。\nよそうしてから たしかめ、ブロックと みくらべて なおそう',
     [`${C}guide-l1-fix.step1`]:
         'まず よそうしよう。やじるしは あいず「つぎへ」を おくるよ。きが でて きて、おしたら しょうかいするには、きの プログラムが どう なって いれば いい？',
     [`${C}guide-l1-fix.step2`]: 'スプライトリストで き（Tree1）を えらび、プログラムを よもう。',
@@ -160,7 +160,7 @@ export const jaHira = {
     [`${C}guide-l1-fix.debug1`]:
         'きが でて こない ときは、「つぎへを うけとった とき」の なまえを ▼ で えらびなおそう。「つぎ」と「つぎへ」は べつの あいずだよ。',
     [`${C}guide-l1-fix.debug2`]:
-        'はたを おしただけで きが はなそうと する ときは、しょうかいの いちばん うえが まだ「みどりの はたが おされた とき」に なって いるよ。',
+        'きを おしても なにも いわない ときは、しょうかいの いちばん うえが「この スプライトが おされた とき」か みよう。「みどりの はたが おされた とき」だと、きが かくれて いる あいだに いいおわって しまうよ。',
     [`${C}guide-l1-fix.quiz.question`]:
         'ともだちに つかって もらって、おもった とおりに うごかないと いわれた。どう する？',
     [`${C}guide-l1-fix.quiz.choice1`]: 'おなじように うごかして たしかめ、ブロックと みくらべて なおす',
@@ -244,7 +244,7 @@ export const en = {
 
     [`${C}guide-l1-fix.name`]: 'Have a Friend Use It and Fix It',
     [`${C}guide-l1-fix.task`]:
-        'You added the tree to the guidebook and a friend tried it: "The tree does not show when I click next" and "The tree says nothing when I click it".\nPredict, check, compare with the blocks, and fix it',
+        'You added the tree to the guidebook and a friend tried it: "The tree does not show when I click next". Once the tree shows, your friend will surely say "The tree says nothing when I click it" too.\nPredict, check, compare with the blocks, and fix it',
     [`${C}guide-l1-fix.step1`]:
         'Predict first. The arrow broadcasts "next". What should the program of the tree be, so that it shows and tells about the park when clicked?',
     [`${C}guide-l1-fix.step2`]: 'Choose the tree (Tree1) in the sprite list and read its program.',
@@ -257,7 +257,7 @@ export const en = {
     [`${C}guide-l1-fix.debug1`]:
         'If the tree does not show, choose the name of "when I receive" again with the ▼. "nxt" and "next" are different messages.',
     [`${C}guide-l1-fix.debug2`]:
-        'If the tree tries to talk just after the green flag, the top of its sentences is still "when green flag clicked".',
+        'If the tree says nothing when clicked, check that the top of its sentences is "when this sprite clicked". With "when green flag clicked", the tree finishes talking while it is hidden.',
     [`${C}guide-l1-fix.quiz.question`]:
         'A friend used your program and said it does not work as expected. What do you do?',
     [`${C}guide-l1-fix.quiz.choice1`]: 'Run it the same way, compare with the blocks, and fix it',
