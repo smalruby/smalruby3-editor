@@ -1473,7 +1473,8 @@ const TeacherAssignmentBoard = ({
         if (hasRow(initialOpenId)) return initialOpenId;
         return kept && hasRow(kept.openId) ? kept.openId : null;
     });
-    // A load still on its way when the board was hidden never lands here: drop it so it is read again.
+    // A load still on its way when the board was hidden never lands here: drop it so it is read
+    // again, or, when it was a re-read, keep the counts read before it (#3584).
     const [summaries, setSummaries] = useState(() =>
         kept
             ? Object.fromEntries(
@@ -1544,6 +1545,21 @@ const TeacherAssignmentBoard = ({
         if (current) ensureSummary(current.classroom, { refresh: true });
         // Only when the current assignment changes (or the stream is shown again), not on every render.
     }, [currentId, ensureSummary]);
+    // Back from［⚙ クラスの設定］(the board stayed while they were shown): a new class size or
+    // joins in the meantime are not in the counts shown, so the open row and the stream card
+    // are read again (#3584).
+    const settingsShownRef = useRef(showSettings);
+    useEffect(() => {
+        const wasShown = settingsShownRef.current;
+        settingsShownRef.current = showSettings;
+        if (!wasShown || showSettings) return;
+        const open = openId ? classrooms.find((c) => c.classroomId === openId) : null;
+        if (open) ensureSummary(open, { refresh: true });
+        if (current && current.classroom.classroomId !== openId) {
+            ensureSummary(current.classroom, { refresh: true });
+        }
+        // Only when the settings close.
+    }, [showSettings]);
     // ［⛶ 全画面で映す］opens the assignment on its［⛶ 映す］screen (join code + seats + counts,
     // #1961): the same screen as the assignment detail's, not a join-code-only one.
     const handleProjectCurrent = useCallback(

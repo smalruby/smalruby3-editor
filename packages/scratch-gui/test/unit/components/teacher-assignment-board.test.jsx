@@ -835,6 +835,24 @@ describe('TeacherAssignmentBoard — rows open in place (B3・B7)', () => {
         expect(byTestId('classroom-board-row-tag-joined-c1').textContent).toContain('2/8');
     });
 
+    test('back from the class settings, the open row reads its counts again (#3584)', async () => {
+        const props = defaultProps();
+        props.onUpdateGroup = jest.fn();
+        props.onLoadAssignmentSummary = jest
+            .fn()
+            .mockResolvedValueOnce({ submitted: 0, joined: 0, capacity: 6, descriptionLine: '' })
+            .mockResolvedValueOnce({ submitted: 0, joined: 2, capacity: 6, descriptionLine: '' });
+        renderBoard(props);
+        openRow('c1');
+        await waitFor(() => expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('Joined 0'));
+
+        fireEvent.click(byTestId('classroom-board-class-settings'));
+        expect(props.onLoadAssignmentSummary).toHaveBeenCalledTimes(1);
+        fireEvent.click(byTestId('classroom-class-settings-cancel'));
+        expect(props.onLoadAssignmentSummary).toHaveBeenCalledTimes(2);
+        await waitFor(() => expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('Joined 2'));
+    });
+
     test('a row whose summary failed shows "-" and loads again when reopened', async () => {
         const props = defaultProps();
         props.onLoadAssignmentSummary = jest.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(summary);
