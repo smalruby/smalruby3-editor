@@ -5207,6 +5207,10 @@ function monitorQuestionsView(entries) {
 /**
  * モニターで外した 🙋 の覚え（issue 番号 → 外した時刻）を、新しい Project の一覧に合わせて減らす
  * （純粋関数）。一覧で 🙋 が外れて見えている・一覧に無いものは、もう覚えておかなくてよい。
+ * ただし Blocked のままの item は、🙋 が外れて見えても残す（#3596）。daemon は先に GitHub の 🙋 を外すので、
+ * 次の tick の一覧はふつう 🙋 が無い。ここで消すと、モニターで答えた実作業の判断待ちと、ラベルを外しただけの
+ * Blocked を {@link blockedResumePhase} が見分けられず、triage に回ってしまう。覚えは worker を起こすときに
+ * monitor-answers.js の `deliverMonitorAnswers` が消し、Status が Blocked から動けばここで消える。
  * @param {object} releases issue 番号 → ms
  * @param {object[]} items listItems の結果
  * @returns {object}
@@ -5216,7 +5220,7 @@ function pruneMonitorReleases(releases, items) {
     const out = {};
     for (const [k, at] of Object.entries(releases || {})) {
         const it = byIssue.get(Number(k));
-        if (it && it.hitlLabel) out[k] = at;
+        if (it && (it.hitlLabel || it.status === 'Blocked')) out[k] = at;
     }
     return out;
 }

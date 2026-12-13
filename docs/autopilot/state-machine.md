@@ -157,6 +157,10 @@ Issue / PR の 🙋 を外す。人間が 🙋 を外したのと同じ意味な
   worker の結果を受けた同期（force）は、これまでどおり付ける。
 - 覚えは、その Issue の worker を起こすとき（答えを渡すとき）と、一覧で 🙋 が外れて見えたときに消す
   （`pruneMonitorReleases`）。daemon を起動し直すと消えるが、そのときは一覧の 🙋 が外れているので同じ。
+  ただし **Blocked のままの Issue は、一覧で 🙋 が外れて見えても worker を起こすまで覚えておく**（#3596）。
+  モニターで答えた実作業の判断待ちを元のフェーズへ戻す（#14）ための目印で、消すとラベルを外しただけの
+  Blocked と見分けられず triage に回る。daemon を起動し直して覚えが消えたときは、従来どおり triage に回る
+  （そのときも triage は Sprint Backlog を Backlog へ下げない）。
 
 モニターの「**AI に任せる**」（`POST /delegate`）も同じ流れで 🙋 を外す（覚え方も同じ）。新しい状態や遷移は無く、
 人間の H の操作（🙋 を外す。まだ分解していない EPIC は Backlog → Sprint Backlog）を daemon が代わりに行うだけ。
