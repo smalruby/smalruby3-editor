@@ -3970,6 +3970,9 @@ const lmLesson2 = defineLesson({
 // 入れて始める（1 チャレンジで足すのを 3〜5 ブロックにするため）
 const lmCollectLoopCode = (stage) => lmCode((w) => `${lmCollectLoop(w, stage).join('\n')}\n`);
 const lmMakeLoopCode = (stage) => lmCode((w) => `${lmMakeLoop(w, stage).join('\n')}\n`);
+// 3-3 のヒントの途中の絵の前提（「文をつくる」で、くり返しの前に「文」「文字」を空の文字にしている）。描かずに型だけを
+// 伝え、`@文 = @文 + @文字` を「(文) と (文字)」で描く（前提が無いと数の足し算で描かれる・#3633）
+const lmMakeGiven = lmCode((w) => `@${w.text} = ""\n@${w.letter} = ""\n`);
 // 3-2 で入れておくスクリプト: c キーで「こ」の次のこうほを集め、10 回えらんで 1 つずつ言う
 const lmPickTestScript = (w) =>
     `when_key_pressed("c") do\n  @${w.text} = "${w.look}"\n  ${w.collect}\n` +
@@ -4063,9 +4066,9 @@ const lmLesson3 = defineLesson({
                 data: ['data_variable', 'data_setvariableto', 'data_lengthoflist'],
             },
             steps: withTitles('lm-l3-make', [
-                { target: HINT_TARGETS.PALETTE, blocks: lmMakeLoopCode('pick') },
-                { target: HINT_TARGETS.PALETTE, blocks: lmMakeLoopCode('join') },
-                { target: HINT_TARGETS.PALETTE, blocks: lmMakeLoopCode('all') },
+                { target: HINT_TARGETS.PALETTE, blocks: lmMakeLoopCode('pick'), given: lmMakeGiven },
+                { target: HINT_TARGETS.PALETTE, blocks: lmMakeLoopCode('join'), given: lmMakeGiven },
+                { target: HINT_TARGETS.PALETTE, blocks: lmMakeLoopCode('all'), given: lmMakeGiven },
                 { kind: RUBY_STEP_KIND, target: HINT_TARGETS.RUBY_TAB, blocks: lmCode((w) => lmMakeDef(w)) },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
@@ -4093,6 +4096,9 @@ const lmLesson3 = defineLesson({
 const LM_L4 = { look: 2 };
 const LM_L4_SPAN = { look: 'span', span: 2 };
 const lmContextLoopCode = (look, stage) => lmCode((w) => `${lmContextLoop(w, look, stage).join('\n')}\n`);
+// 4-1 のヒントの途中の絵の前提（「文脈を作る」で、くり返しの前に「文脈」を空の文字にしている）。`@文脈 = @文脈 + …` を
+// 「(文脈) と (…)」で描く（#3633）
+const lmContextGiven = lmCode((w) => `@${w.context} = ""\n`);
 // 4-3 の答え（ロボットを押したら、書き出しを聞いて、その続きを作って言う）
 const lmContinueScript = (w) => `when_clicked do\n  ask("${w.start}")\n  ${w.make}\n  say(@${w.text})\nend\n`;
 const lmSpanFlagScript = (span) => lmCode((w) => `when_flag_clicked do\n  @${w.span} = ${span}\n  ${w.learn}\nend\n`);
@@ -4124,8 +4130,8 @@ const lmLesson4 = defineLesson({
             },
             steps: withTitles('lm-l4-two', [
                 { target: HINT_TARGETS.CODE_AREA, blocks: lmCode((w) => lmLearnDef(w, 'all', true, 2)) },
-                { target: HINT_TARGETS.PALETTE, blocks: lmContextLoopCode(2, 'if') },
-                { target: HINT_TARGETS.PALETTE, blocks: lmContextLoopCode(2, 'all') },
+                { target: HINT_TARGETS.PALETTE, blocks: lmContextLoopCode(2, 'if'), given: lmContextGiven },
+                { target: HINT_TARGETS.PALETTE, blocks: lmContextLoopCode(2, 'all'), given: lmContextGiven },
                 { kind: RUBY_STEP_KIND, target: HINT_TARGETS.RUBY_TAB, blocks: lmCode((w) => lmContextDef(w, 2)) },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),

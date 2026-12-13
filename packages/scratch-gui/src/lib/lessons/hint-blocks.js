@@ -49,6 +49,13 @@ const withoutDefinitions = (blocks, names) => {
     return Object.fromEntries(Object.entries(blocks).filter(([, block]) => !isStub(topOf(block))));
 };
 
+// 前提の Ruby（`options.given`）を入れる、描かない定義の名前（ヒントの Ruby と重ならない名前）
+const givenProcedureName = (code) => {
+    let name = 'hint_given';
+    while (code.includes(name)) name = `${name}_`;
+    return name;
+};
+
 /**
  * Ruby をブロックの XML にする。
  * 既定では音・コスチューム・背景の名前が作品に無くてもエラーにしない（ヒントは「Owl の音を鳴らす」の
@@ -56,22 +63,32 @@ const withoutDefinitions = (blocks, names) => {
  * 前に、入れたら変換に失敗するかを見る）。
  * 作品にある定義ブロック（引数の無いもの）の呼び出しも描ける（ヒントの Ruby には定義を書かずに「文をつくる」と
  * 書く）。名前は `options.procedures`、無ければ `target` の定義ブロックから取る。
+ * `options.given` は、絵の前に作品にある前提の Ruby（`@文字 = ""` など）。描かずに先に変換し、変数の型だけを伝える
+ * （「ことばを予想する AI」3-3 の `@文 = @文 + @文字` だけの途中の形を「( ) と ( )」で描く・#3633）。
  * @param {?object} vm - Scratch VM（変数・拡張機能の参照に使う。null でもよい）。
  * @param {?object} target - 変換の文脈にする target（スプライトかステージ。null でもよい）。
  * @param {string} code - Ruby のコード。
  * @param {?object} intl - react-intl の intl（エラー文言の翻訳。null でもよい）。
  * @param {object} [options] - 変換のオプション（`version` = Ruby のバージョン、`validateAssets` = 音などを確かめるか、
- *   `procedures` = 呼べる定義ブロックの名前）。
+ *   `procedures` = 呼べる定義ブロックの名前、`given` = 描かない前提の Ruby）。
  * @returns {Promise<{xml: ?string, errors: Array<object>}>} 変換できたら `xml`、できなければ `errors`。
  */
 export const rubyToBlocksXml = async (vm, target, code, intl, options = { version: '2' }) => {
-    const { procedures, ...converterOptions } = options;
+    const { procedures, given, ...converterOptions } = options;
     const names = stubNames(procedures || targetProcedureNames(target), code);
     const stubs = names.map((name) => `def ${name}\nend\n`).join('\n');
+    // 前提の Ruby は、描かない定義の中に入れて先に変換する（変数の型だけが残る）
+    const givenName = given ? givenProcedureName(code) : null;
+    const prelude = givenName ? `def ${givenName}\n${given}\nend\n` : '';
+    const hidden = givenName ? [...names, givenName] : names;
     const converter = new RubyToBlocksConverter(vm, { validateAssets: false, ...converterOptions });
     if (intl) converter.setTranslatorFunction(intl.formatMessage);
-    const ok = await converter.targetCodeToBlocks(target, stubs ? `${stubs}\n${code}` : code);
+    const source = [prelude, stubs, code].filter(Boolean).join('\n');
+    const ok = await converter.targetCodeToBlocks(target, source);
     if (!ok) return { xml: null, errors: converter.errors };
     // 条件の穴の `false` は変換で空の穴になる（`if false` = 「もし <  > なら」）
-    return { xml: blocksToXml(stubs ? withoutDefinitions(converter.blocks, names) : converter.blocks), errors: [] };
+    return {
+        xml: blocksToXml(hidden.length > 0 ? withoutDefinitions(converter.blocks, hidden) : converter.blocks),
+        errors: [],
+    };
 };

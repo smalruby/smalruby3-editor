@@ -285,6 +285,80 @@ describe('rubyToBlocksXml', () => {
         expect(fromStart.filter((entry) => !entry.join)).toEqual([]);
     });
 
+    // パレットに「( ) と ( )」（operator_join）があり「( ) + ( )」（operator_add）が無いチャレンジでは、ヒントの絵に足し算を
+    // 描かない（絵と文とパレットが食いちがう）。「ことばを予想する AI」3-3・4-1 のヒントの途中の形（`@文 = @文 + @文字`
+    // だけ）は、文字と分かる値が前に無いので足し算で描かれていた（#3633）。前提の Ruby（`given`）で型を伝える
+    test('a hint picture draws no number + where the palette has only the join (#3633)', async () => {
+        // 5-2 の `@質問 + answer`（答えで入れた 2 つの値の `+`）は、答えのプログラムでも足し算になる別の問題で、#3621 で直す
+        const KNOWN = ['lm-l5-reply'];
+        const entries = COURSES.flatMap((course) => course.lessons)
+            .flatMap((lesson) => lesson.challenges)
+            .filter((c) => !KNOWN.includes(c.id))
+            .filter((c) => {
+                const operators = c.allowedBlocks && c.allowedBlocks.operators;
+                return (
+                    Array.isArray(operators) &&
+                    operators.includes('operator_join') &&
+                    !operators.includes('operator_add')
+                );
+            })
+            .flatMap((c) =>
+                c.steps
+                    .map((step, i) => ({ challenge: c, step, what: `step ${i + 1}` }))
+                    .filter(({ step }) => step.blocks),
+            );
+        const drawn = [];
+        for (const { challenge, step, what } of entries) {
+            for (const locale of LOCALES) {
+                const setupCode = localizeCode(challenge.setup && challenge.setup.code, locale);
+                const { xml, errors } = await rubyToBlocksXml(null, null, localizeCode(step.blocks, locale), null, {
+                    version: '2',
+                    procedures: procedureNamesInCode(setupCode),
+                    given: localizeCode(step.given, locale),
+                });
+                expect({ id: challenge.id, what, locale, errors }).toEqual({
+                    id: challenge.id,
+                    what,
+                    locale,
+                    errors: [],
+                });
+                expect({ id: challenge.id, what, locale, add: xml.includes('type="operator_add"') }).toEqual({
+                    id: challenge.id,
+                    what,
+                    locale,
+                    add: false,
+                });
+                drawn.push({ id: challenge.id, what, locale, join: xml.includes('type="operator_join"') });
+            }
+        }
+        // 3-3 のヒント 2・3 枚め、4-1 のヒント 3 枚めは「( ) と ( )」で描く
+        const joined = (id, what) => drawn.filter((d) => d.id === id && d.what === what).every((d) => d.join);
+        expect([
+            joined('lm-l3-make', 'step 2'),
+            joined('lm-l3-make', 'step 3'),
+            joined('lm-l4-two', 'step 3'),
+        ]).toEqual([true, true, true]);
+    });
+
+    // ヒントの絵の前提の Ruby（`given`）は、型を伝えるだけで絵には描かない
+    test('the given Ruby tells the type of a variable without being drawn (#3633)', async () => {
+        const code = 'until @こうほ.length == 0\n  @文 = @文 + @文字\nend\n';
+        const without = await rubyToBlocksXml(null, null, code);
+        expect(without.xml).toContain('type="operator_add"');
+        const { xml, errors } = await rubyToBlocksXml(null, null, code, null, {
+            version: '2',
+            given: '@文 = ""\n@文字 = ""\n',
+        });
+        expect(errors).toEqual([]);
+        expect(xml).toContain('type="operator_join"');
+        expect(xml).not.toContain('type="operator_add"');
+        expect(xml).not.toContain('procedures_definition');
+        expect(xml).not.toContain('<field name="VALUE"></field>');
+        // 描くのは、くり返しの 1 つだけ（前提の「文 を "" にする」は描かない）
+        expect(xml.match(/type="data_setvariableto"/g)).toHaveLength(1);
+        expect(xml.match(/type="control_repeat_until"/g)).toHaveLength(1);
+    });
+
     test('a Japanese list name draws the list blocks (challenge 11 hints)', async () => {
         const clear = await rubyToBlocksXml(null, null, '$トーク.clear\n');
         expect(clear.errors).toEqual([]);
