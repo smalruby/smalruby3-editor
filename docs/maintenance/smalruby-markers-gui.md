@@ -190,6 +190,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/reducers/editor-tab.js` | initial tab from URL param | 初期タブ URL パラメーター |
 | `src/reducers/editor-tab.js` | Japanese tab | 日本語タブ `JAPANESE_TAB_INDEX`（4）と、Ruby タブか日本語タブかを見る `isTextTabIndex`（`docs/dncl/README.md`） |
 | `src/reducers/project-state.js` | restore project state after URL load failure (#972) | Scratch URL 読み込み失敗時に、直前プロジェクトの id + 表示状態へアトミックに復帰する `RESTORE_PROJECT_STATE` アクション/reducer case/`restoreProjectState` action creator（VM 復元内容と redux の projectId 不整合・ERROR 化を防ぐ。4 ペア） |
+| `src/reducers/project-state.js` | show a project loaded from a URL (#3667) | URL Loader が VM に読み込んだ作品を、`FETCHING_WITH_ID` を通らずに ID と `SHOWING_WITH_ID` で 1 回で表示する `DONE_LOADING_URL_PROJECT` アクション/reducer case/`doneLoadingUrlProject` action creator（`ProjectFetcherHOC` がトークン無しで取りに行って 403 で画面全体がエラーになるのを防ぐ。4 ペア） |
 | `src/reducers/settings.js` | URL params for Playwright | URL パラメーター import |
 | `src/reducers/settings.js` | ruby_version URL param | Ruby バージョン URL パラメーター |
 | `src/lib/url-params.js` | welcome URL param | `?welcome=1` でウェルカムモーダルを初回ロード時に自動表示 |
