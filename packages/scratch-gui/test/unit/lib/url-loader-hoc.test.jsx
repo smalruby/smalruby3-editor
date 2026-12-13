@@ -57,13 +57,13 @@ describe('URLLoaderHOC (#972)', () => {
         onLoadingStarted: jest.fn(),
         onLoadingFinished: jest.fn(),
         onSetProjectTitle: jest.fn(),
-        setProjectId: jest.fn(),
+        onProjectUnchanged: jest.fn(),
         closeUrlLoaderModal: jest.fn(),
         closeFileMenu: jest.fn(),
         openUrlLoaderModal: jest.fn(),
         cancelFileUpload: jest.fn(),
         restorePreviousProjectState: jest.fn(),
-        onLoadedProject: jest.fn(),
+        onLoadedUrlProject: jest.fn(),
         ...overrides,
     });
 
@@ -102,9 +102,8 @@ describe('URLLoaderHOC (#972)', () => {
 
         // Recovery must restore the previous project (null → default) ...
         expect(props.restorePreviousProjectState).toHaveBeenCalledWith(null);
-        // ... and must NOT go through the load-project state machine, whose
-        // FETCHING_WITH_ID failure branch resolves to the fatal ERROR state.
-        expect(props.onLoadedProject).not.toHaveBeenCalled();
+        // ... and must not show the failed target project.
+        expect(props.onLoadedUrlProject).not.toHaveBeenCalled();
         // The user still gets a message in the (still-open) modal.
         expect(errorCallback).toHaveBeenCalled();
         // The loading UX must clear once the (failed) load settles (#972).
@@ -141,7 +140,7 @@ describe('URLLoaderHOC (#972)', () => {
         });
 
         expect(fetchProjectInfo).toHaveBeenCalledTimes(1);
-        expect(props.setProjectId).toHaveBeenCalledTimes(1);
+        expect(props.onLoadingStarted).toHaveBeenCalledTimes(1);
     });
 
     test('ほかの入口の読みこみ（ファイル）では、URL の作品を読まずに、これまでどおり取り消すだけ（#3667）', () => {
@@ -230,13 +229,13 @@ describe('URLLoaderHOC — コースの途中の Studuino モードの作品（#
             onLoadingStarted: jest.fn(),
             onLoadingFinished: jest.fn(),
             onSetProjectTitle: jest.fn(),
-            setProjectId: jest.fn(),
+            onProjectUnchanged: jest.fn(),
             closeUrlLoaderModal: jest.fn(),
             closeFileMenu: jest.fn(),
             openUrlLoaderModal: jest.fn(),
             cancelFileUpload: jest.fn(),
             restorePreviousProjectState: jest.fn(),
-            onLoadedProject: jest.fn(),
+            onLoadedUrlProject: jest.fn(),
         };
         const errorCallback = jest.fn();
         renderWithIntl(<WrappedComponent {...props} isLoadingUpload={false} />);
@@ -252,7 +251,7 @@ describe('URLLoaderHOC — コースの途中の Studuino モードの作品（#
         expect(props.onAskStuduinoLoad).toHaveBeenCalledWith({ kind: 'load', courseId: CONTROL_COURSE });
         expect(loadProjectWithChecks).not.toHaveBeenCalled();
         expect(props.restorePreviousProjectState).toHaveBeenCalledWith('0');
-        expect(props.onLoadedProject).not.toHaveBeenCalled();
+        expect(props.onLoadedUrlProject).not.toHaveBeenCalled();
         expect(props.onSetProjectTitle).not.toHaveBeenCalled();
         // 失敗ではないので、知らせは出さずに URL の画面を閉じる
         expect(errorCallback).not.toHaveBeenCalled();
@@ -264,7 +263,7 @@ describe('URLLoaderHOC — コースの途中の Studuino モードの作品（#
         const { props } = await run({ mode: 'studuino', courseId: CONTROL_COURSE, answer: true });
         expect(props.onAskStuduinoLoad).toHaveBeenCalled();
         expect(loadProjectWithChecks).toHaveBeenCalledTimes(1);
-        expect(props.onLoadedProject).toHaveBeenCalledWith(LoadingState.SHOWING_WITHOUT_ID, true, true);
+        expect(props.onLoadedUrlProject).toHaveBeenCalledWith('123456789');
         expect(props.restorePreviousProjectState).not.toHaveBeenCalled();
     });
 
@@ -283,28 +282,36 @@ describe('URLLoaderHOC — コースの途中の Studuino モードの作品（#
         const outside = await run({ mode: 'studuino', courseId: null, answer: false });
         expect(outside.props.onAskStuduinoLoad).not.toHaveBeenCalled();
         expect(loadProjectWithChecks).toHaveBeenCalledTimes(1);
-        expect(outside.props.onLoadedProject).toHaveBeenCalled();
+        expect(outside.props.onLoadedUrlProject).toHaveBeenCalled();
     });
 });
 
-// gui.jsx と同じ重ね方（SBFileUploaderHOC の内側に URLLoaderHOC）で、本物の store を通して読みこむ（#3667）。
-// 外側の SBFileUploaderHOC は「読むファイルが無い」と見て、LOADING_VM_FILE_UPLOAD を同じ更新の中で取り消す。
-// URL の読みこみがこの移り変わりを待っていると、内側に届く前に消されて「読み込み中…」のまま止まる。
-describe('URLLoaderHOC — gui.jsx と同じく SBFileUploaderHOC の内側に重ねたとき（#3667）', () => {
+// gui.jsx と同じ重ね方（ProjectFetcherHOC の内側に SBFileUploaderHOC、その内側に URLLoaderHOC）で、
+// 本物の store を通して読みこむ（#3667）。
+// - 外側の SBFileUploaderHOC は「読むファイルが無い」と見て、LOADING_VM_FILE_UPLOAD を同じ更新の中で取り消す。
+//   URL の読みこみがこの移り変わりを待っていると、内側に届く前に消されて「読み込み中…」のまま止まる。
+// - いちばん外の ProjectFetcherHOC は、FETCHING_WITH_ID に移ると、その ID の作品をトークン無しで取りに行く。
+//   Scratch の作品はトークンが無いと 403 になり、projectError で画面全体がエラーになる。
+describe('URLLoaderHOC — gui.jsx と同じく ProjectFetcherHOC・SBFileUploaderHOC の内側に重ねたとき（#3667）', () => {
     const { Provider } = require('react-redux');
     const { combineReducers, createStore } = require('redux');
+    const ProjectFetcherHOC = require('../../../src/lib/project-fetcher-hoc.jsx').default;
     const SBFileUploaderHOC = require('../../../src/lib/sb-file-uploader-hoc.jsx').default;
     const projectStateReducer = require('../../../src/reducers/project-state').default;
+    const projectChangedReducer = require('../../../src/reducers/project-changed').default;
+    const classroomReducer = require('../../../src/reducers/classroom').default;
+    const { classroomInitialState } = require('../../../src/reducers/classroom');
 
-    const Composed = SBFileUploaderHOC(URLLoaderHOC(RecordingChild));
+    const Composed = ProjectFetcherHOC(SBFileUploaderHOC(URLLoaderHOC(RecordingChild)));
 
-    const makeStore = (storage) => {
+    const makeStore = (storage, { projectChanged = false } = {}) => {
         const vm = {};
         return createStore(
             combineReducers({
                 scratchGui: combineReducers({
                     projectState: projectStateReducer,
-                    projectChanged: () => false,
+                    projectChanged: projectChangedReducer,
+                    classroom: classroomReducer,
                     test: () => ({ isTest: true }),
                     lessonMode: () => null,
                     config: () => ({ storage }),
@@ -320,9 +327,30 @@ describe('URLLoaderHOC — gui.jsx と同じく SBFileUploaderHOC の内側に�
                         projectId: '0',
                         loadingState: LoadingState.SHOWING_WITHOUT_ID,
                     },
+                    projectChanged,
+                    classroom: { ...classroomInitialState, projectFromOutside: false },
                 },
             },
         );
+    };
+
+    // projects.scratch.mit.edu と同じく、トークンを付けない作品の取得は 403 で断るストレージ
+    const makeStorage = () => {
+        let token = null;
+        return {
+            setProjectHost: jest.fn(),
+            setAssetHost: jest.fn(),
+            setTranslatorFunction: jest.fn(),
+            setProjectMetadata: jest.fn(),
+            setProjectToken: jest.fn((t) => {
+                token = t;
+            }),
+            scratchStorage: {
+                load: jest.fn(() => (token ? Promise.resolve({ data: '{}' }) : Promise.reject([[403]]))),
+                AssetType: { Project: 'Project' },
+                DataFormat: { JSON: 'json' },
+            },
+        };
     };
 
     const flush = () =>
@@ -337,24 +365,28 @@ describe('URLLoaderHOC — gui.jsx と同じく SBFileUploaderHOC の内側に�
             </Provider>,
         );
 
+    // 読みこみのあいだに通った loadingState をすべて記録する
+    const recordLoadingStates = (store) => {
+        const seen = [];
+        store.subscribe(() => {
+            const { loadingState } = store.getState().scratchGui.projectState;
+            if (seen[seen.length - 1] !== loadingState) seen.push(loadingState);
+        });
+        return seen;
+    };
+
     beforeEach(() => {
         fetchProjectInfo.mockReset();
         loadProjectWithChecks.mockClear();
         capturedProps = null;
     });
 
-    test('［開く］で作品を取りに行き、読みこむ', async () => {
+    test('［開く］で作品をトークン付きで 1 回だけ取りに行き、読みこんで、その ID の作品として表示する', async () => {
         fetchProjectInfo.mockResolvedValue({ project_token: 't' });
-        const storage = {
-            setProjectToken: jest.fn(),
-            scratchStorage: {
-                load: jest.fn(() => Promise.resolve({ data: '{}' })),
-                AssetType: { Project: 'Project' },
-                DataFormat: { JSON: 'json' },
-            },
-        };
+        const storage = makeStorage();
         const store = makeStore(storage);
         render(store);
+        const seen = recordLoadingStates(store);
 
         act(() => {
             capturedProps.onUrlLoaderSubmit(SCRATCH_URL, jest.fn());
@@ -362,15 +394,45 @@ describe('URLLoaderHOC — gui.jsx と同じく SBFileUploaderHOC の内側に�
         await flush();
 
         expect(fetchProjectInfo).toHaveBeenCalledWith(expect.any(String), '123456789');
+        // ProjectFetcherHOC がトークン無しで取りに行かない（行くと 403 で画面全体がエラーになる）
+        expect(storage.scratchStorage.load).toHaveBeenCalledTimes(1);
+        expect(seen).not.toContain(LoadingState.FETCHING_WITH_ID);
+        expect(seen).not.toContain(LoadingState.ERROR);
         expect(loadProjectWithChecks).toHaveBeenCalledTimes(1);
         expect(capturedProps.urlLoaderLoading).toBe(false);
-        expect(store.getState().scratchGui.projectState.projectId).toBe('123456789');
+        const { projectState, projectChanged, classroom } = store.getState().scratchGui;
+        expect(projectState.loadingState).toBe(LoadingState.SHOWING_WITH_ID);
+        expect(projectState.projectId).toBe('123456789');
+        expect(projectState.error).toBeNull();
+        // 読みこんだばかりの作品は「変更なし」。クラスでは「外から開いた作品」
+        expect(projectChanged).toBe(false);
+        expect(classroom.projectFromOutside).toBe(true);
     });
 
-    test('読めない作品なら、同じモーダルに失敗の文を出し、入力欄を押せるようにもどす', async () => {
-        fetchProjectInfo.mockRejectedValue(new Error('boom'));
-        const store = makeStore({});
+    test('読みこみ中に VM が作品の変化を知らせても、読みこみ終わったら「変更なし」にもどす', async () => {
+        fetchProjectInfo.mockResolvedValue({ project_token: 't' });
+        const storage = makeStorage();
+        const store = makeStore(storage);
+        loadProjectWithChecks.mockImplementationOnce(() => {
+            store.dispatch({ type: 'scratch-gui/project-changed/SET_PROJECT_CHANGED', changed: true });
+            return Promise.resolve();
+        });
         render(store);
+
+        act(() => {
+            capturedProps.onUrlLoaderSubmit(SCRATCH_URL, jest.fn());
+        });
+        await flush();
+
+        expect(store.getState().scratchGui.projectChanged).toBe(false);
+    });
+
+    test('読めない作品なら、同じモーダルに失敗の文を出し、いまの作品のまま入力欄を押せるようにもどす', async () => {
+        fetchProjectInfo.mockRejectedValue(new Error('boom'));
+        const storage = makeStorage();
+        const store = makeStore(storage);
+        render(store);
+        const seen = recordLoadingStates(store);
 
         const errorCallback = jest.fn();
         act(() => {
@@ -379,8 +441,29 @@ describe('URLLoaderHOC — gui.jsx と同じく SBFileUploaderHOC の内側に�
         await flush();
 
         expect(fetchProjectInfo).toHaveBeenCalledTimes(1);
+        expect(storage.scratchStorage.load).not.toHaveBeenCalled();
         expect(errorCallback).toHaveBeenCalledTimes(1);
         expect(capturedProps.urlLoaderLoading).toBe(false);
+        expect(seen).not.toContain(LoadingState.ERROR);
+        const { projectState, classroom } = store.getState().scratchGui;
+        expect(projectState.loadingState).toBe(LoadingState.SHOWING_WITHOUT_ID);
+        expect(projectState.projectId).toBe('0');
+        expect(classroom.projectFromOutside).toBe(false);
+    });
+
+    test('読めなかったら、読みこむ前の「変更あり」をそのまま残す', async () => {
+        fetchProjectInfo.mockResolvedValue({ project_token: 't' });
+        loadProjectWithChecks.mockImplementationOnce(() => Promise.reject(new Error('bad project')));
+        const storage = makeStorage();
+        const store = makeStore(storage, { projectChanged: true });
+        render(store);
+
+        act(() => {
+            capturedProps.onUrlLoaderSubmit(SCRATCH_URL, jest.fn());
+        });
+        await flush();
+
+        expect(store.getState().scratchGui.projectChanged).toBe(true);
         expect(store.getState().scratchGui.projectState.loadingState).toBe(LoadingState.SHOWING_WITHOUT_ID);
     });
 });
