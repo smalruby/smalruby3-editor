@@ -730,7 +730,11 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
   `AI_RELEASE_ROUNDS`）。子が全部済んで Release Check に入れるとき、daemon がトラッカーの 🙋 を外し、release-check の worker が
   観点をまとめる（`collect`）→ headless の Playwright でプレビューを確かめて AI の結果を書く（`verify`。結果のコメントは
   `bin/release-page-answer.js --source ai` で「AI（autopilot）がプレビューで確かめた」と書く）→ 結果を受けて NG ごとに直しの sub-issue を作る、
-  までを続ける。round 1 は主に機能性、round 2 は 1 回目の観点を全部引き継ぎ、1 回目の直しが効いたかと合わせてペルソナの問いで確かめ直す。
+  までを続ける。verify でプレビューが無い（topic → develop の PR が競合・CI が落ちた・20 分待ってもできない）ときは、確かめずに
+  🙋 で返す。返す前に `tools/autopilot/bin/release-verify-blocked` が、トラッカーへ理由・関係する PR（topic → develop、競合なら
+  develop を取りこむ PR）・人間がすれば先へ進むことを `<!-- autopilot-release-verify-blocked round=N state=S -->` 付きで書く
+  （`renderReleaseVerifyBlockedComment`。同じ round・同じ理由のコメントがあれば書かない・`planReleaseVerifyBlockedPost`・#3599）。
+  round 1 は主に機能性、round 2 は 1 回目の観点を全部引き継ぎ、1 回目の直しが効いたかと合わせてペルソナの問いで確かめ直す。
   AI の回で全部 OK なら、マージの案内をせずに次の round の観点をまとめる。**round 3 から**は観点をまとめて 🙋 で人間に渡し、
   セッションの AI が組ごとにホストの Chrome（headful）で画面を動かして人間に見せ、観点ごとに画面を撮って確認ページに載せる。
   人間はページで画面を見ながら判定する。手順の正は `.claude/skills/release-check/SKILL.md`。

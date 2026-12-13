@@ -262,6 +262,21 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    20 分待ってもできないときは、確かめずに 🙋 で人間に返す
    （`{"signal":"hitl","hitlKind":"environment","reason":"プレビューが無い（<text>）","nextAiStatus":"Release Check"}`。
    🙋 を外すと、この段からやり直す。`hitl:false` で返すと、daemon が tick ごとに worker を起こしてしまう）。
+   **返す前に、トラッカーへ理由のコメントを書く**（#3599。結果のファイルだけでは、人間はなぜ止まったのか・何をすれば
+   先へ進むのかが分からない）。最後に見た `preview-status` の出力をファイルにして渡す:
+
+   ```bash
+   tools/autopilot/bin/preview-status --pr "$PR" --repo "$REPO" > tmp/preview-status-$N.json
+   tools/autopilot/bin/release-verify-blocked --issue "$N" --round <N> --preview tmp/preview-status-$N.json \
+     --pr "$PR" --repo "$REPO" [--waited-minutes 20]
+   ```
+
+   - 理由（`preview-status` の text）・topic → develop の PR・競合なら develop を取りこむ PR（あれば番号）・人間がすれば
+     先へ進むこと（取りこむ PR を直す・CI を直す / 待つ・🙋 を外す）を、目印 `<!-- autopilot-release-verify-blocked round=N state=S -->`
+     付きで書く（`release-check.js` の `renderReleaseVerifyBlockedComment`）。
+   - **冪等**: 同じ round・同じ理由（state）の Bot のコメントがあれば書かない（`planReleaseVerifyBlockedPost`。出力が
+     `"action":"skip"`）。何度 🙋 で返してもコメントは重ならない。自分でコメントを書き足さない。
+   - PR が無いときは `--pr` を省く。コメントを書けなかったとき（コマンドが失敗した）も 🙋 で返し、`reason` にそのことを足す。
    topic も PR も無い EPIC（子が develop へ直接入った）の round 1 は、ローカルの dev server で確かめてよい
    （手順は `autopilot-verify.md` の「dev server の起動と停止」。起動したものは必ず止める）。
 3. **確かめる**: 観点ごとに「開く・する・OK」のとおりに画面を動かし、OK の条件に当たる値（文言・状態・数）を DOM から読んで判定する。

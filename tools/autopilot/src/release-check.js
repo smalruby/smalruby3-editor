@@ -24,7 +24,7 @@
 // AFTER_RELEASE_LABEL は人間待ちの理由（phases.js の humanWaitReason）でも使うので phases.js に置く
 const {
     TRACKING_LABEL, HITL_LABEL, TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, AFTER_RELEASE_LABEL, INFRA_LABEL, extractPreviewUrl, isTrustedAuthor, isAutopilotMarkerComment,
-    permissionOf, parseBaseBranch, toMs,
+    permissionOf, parseBaseBranch, toMs, sanitizeForSurface,
 } = require('./phases');
 const { previewStatusText, issueFromHeadBranch } = require('./epic-pr');
 
@@ -455,6 +455,89 @@ function releasePreviewUrl(body) {
     return extractPreviewUrl([{ body: text }]);
 }
 
+/** プレビューが無い理由（epic-pr.js の previewStatus の state のうち ready でないもの・#3599） */
+const VERIFY_BLOCKED_STATES = ['conflict', 'failed', 'no-ci', 'building', 'missing', 'no-pr'];
+/** @param {string} state @returns {string} 知らない state は `missing` にまとめる（目印の形を崩さない） */
+function verifyBlockedState(state) { return VERIFY_BLOCKED_STATES.includes(state) ? state : 'missing'; }
+/**
+ * AI の回（verify）でプレビューが無くて 🙋 で返すときの理由の目印（#3599）。理由（preview-status の state）ごとに分け、
+ * 同じ round・同じ理由では 1 回だけ書く。
+ * @param {{round:number, state:string}} p
+ * @returns {string}
+ */
+function releaseVerifyBlockedMarker({ round, state }) {
+    return `<!-- autopilot-release-verify-blocked round=${round} state=${verifyBlockedState(state)} -->`;
+}
+
+/**
+ * 人間がすれば先へ進むこと（内部用）。
+ * @param {string} state
+ * @param {{syncPr:(number|null), base:string, waitedMinutes:(number|null)}} p
+ * @returns {string[]}
+ */
+function verifyBlockedNextSteps(state, { syncPr, base, waitedMinutes }) {
+    switch (state) {
+    case 'conflict':
+        return syncPr
+            ? [`#${syncPr}（${base} を topic に取りこむ PR）の競合を直して topic にマージする。`,
+                'topic → develop の PR の CI が通り、プレビューができたら、このトラッカーの 🙋 を外す。']
+            : [`${base} を topic に取りこむ PR はまだありません。autopilot が作るのを待つか、topic に ${base} を取りこむ。`,
+                'topic → develop の PR の競合が消え、プレビューができたら、このトラッカーの 🙋 を外す。'];
+    case 'failed':
+        return ['topic → develop の PR の CI（preview-deploy）が落ちた理由を見て、直すか流し直す。',
+            'プレビューができたら、このトラッカーの 🙋 を外す。'];
+    case 'no-ci':
+    case 'no-pr':
+        return ['topic → develop の PR があり、CI が動いているかを確かめる（無ければ PR を作る・CI を流し直す）。',
+            'プレビューができたら、このトラッカーの 🙋 を外す。'];
+    default: {
+        const waited = Number.isInteger(waitedMinutes) && waitedMinutes > 0 ? `${waitedMinutes} 分待ってもできませんでした。` : '';
+        return [`${waited}CI（preview-deploy）が終わるのを待つ。`,
+            'プレビューができたら、このトラッカーの 🙋 を外す。'];
+    }
+    }
+}
+
+/**
+ * AI の回（verify）でプレビューが無くて 🙋 で返すときに、トラッカーへ書く理由のコメント（純粋関数・#3599）。
+ * 人間がトラッカーを見て、なぜ止まったのか・何をすれば先へ進むのかが分かるようにする。
+ * @param {{round:number, state:string, text?:string, pr?:(number|null), syncPr?:(number|null), base?:string,
+ *   waitedMinutes?:(number|null)}} p text は preview-status の text
+ * @returns {string}
+ */
+function renderReleaseVerifyBlockedComment({ round, state, text, pr = null, syncPr = null, base = 'develop', waitedMinutes = null }) {
+    const st = verifyBlockedState(state);
+    const reason = sanitizeForSurface(String(text || previewStatusText({ state: st }, base)), 300);
+    const lines = [
+        releaseVerifyBlockedMarker({ round, state: st }),
+        `## ⏸️ リリース確認（round ${round}）: プレビューが無いので、AI の確認を止めました`,
+        '',
+        `**理由**: ${reason}`,
+        `**topic → ${base} の PR**: ${Number.isInteger(pr) && pr > 0 ? `#${pr}` : '無し'}`,
+    ];
+    if (st === 'conflict') {
+        lines.push(`**${base} を topic に取りこむ PR**: ${Number.isInteger(syncPr) && syncPr > 0 ? `#${syncPr}` : 'まだありません'}`);
+    }
+    lines.push('', '**人間がすれば先へ進むこと**:');
+    verifyBlockedNextSteps(st, { syncPr: Number.isInteger(syncPr) && syncPr > 0 ? syncPr : null, base, waitedMinutes })
+        .forEach((s, i) => lines.push(`${i + 1}. ${s}`));
+    lines.push('', '🙋 を外すと、AI がプレビューを確かめるところからやり直します。');
+    return lines.join('\n');
+}
+
+/**
+ * 理由のコメントを書くかの計画（純粋関数・#3599）。同じ round・同じ理由の autopilot の Bot のコメントがあれば書かない
+ * （何度 🙋 で返しても重ねない）。目印は Bot が書いたものだけを信じる（#2900）。
+ * @param {Array<{id?:(number|string), body?:string, user?:object}>} comments トラッカーの会話コメント
+ * @param {{round:number, state:string}} p
+ * @returns {{action:'post'}|{action:'skip', id:(number|string|undefined)}}
+ */
+function planReleaseVerifyBlockedPost(comments, { round, state }) {
+    const marker = releaseVerifyBlockedMarker({ round, state });
+    const found = (comments || []).find((c) => isAutopilotMarkerComment(c) && String(c.body || '').includes(marker));
+    return found ? { action: 'skip', id: found.id } : { action: 'post' };
+}
+
 /**
  * 観点のコメントの `**プレビュー**:` の行（純粋関数・#2485）。プレビューができていなければ URL を書かず、
  * 理由を書く（人間に開けない URL を「確かめる場所」として渡さない）。
@@ -880,6 +963,9 @@ module.exports = {
     parsePersonaQuestions,
     missingPersonaQuestions,
     releasePreviewLine,
+    releaseVerifyBlockedMarker,
+    renderReleaseVerifyBlockedComment,
+    planReleaseVerifyBlockedPost,
     RELEASE_PAGE_UNANSWERED_TEXT,
     releasePageUnanswered,
     AFTER_RELEASE_LABEL,
