@@ -1,4 +1,4 @@
-// 高校の情報Ⅰのコース H0「日本語タブをたんけんしよう」（高 1・#3679・EPIC #3617）の文言。
+// 高校の情報Ⅰのコース（高 1・EPIC #3617）の文言。H0「日本語タブをたんけんしよう」（#3679）・H5「乱数でシミュレーションしよう」（#3684）。
 // lessons.locale.js の ja / jaHira / en に spread する（コースのデータは courses.js）。
 // キーの決まりは lessons.locale.js と同じ `gui.lessons.<course|lesson|challenge>.<id>.<field>`。
 // 日本語タブの中の部分は、ルビータブと同じくエディタ・ツールバー・▶・「命令一覧」のスイッチと呼ぶ。
@@ -118,6 +118,77 @@ export const ja = {
     [`${C}info1-h0-l1-loop.quiz.choice3`]: '9',
     [`${C}info1-h0-l1-loop.quiz.explanation`]:
         'i は 1, 3, 5, 7, 9 と増える。次の 11 は 10 より大きいので、くり返しをおわる。最後は 9。',
+
+    // H5「乱数でシミュレーションしよう」（#3684）
+    'gui.lessons.course.info1-h5-random-simulation.name': '乱数でシミュレーションしよう',
+    'gui.lessons.course.info1-h5-random-simulation.description':
+        '乱数で、サイコロやレジの行列のように起こることをまねる（シミュレーション）よ。回数や値を変えて、結果を比べよう。',
+    'gui.lessons.lesson.info1-h5-l1.name': '乱数でシミュレーションしよう',
+
+    [`${C}info1-h5-l1-dice.name`]: 'サイコロをふろう',
+    [`${C}info1-h5-l1-dice.task`]: '乱数(6) は 0 から 5 までの整数の乱数だよ。1 から 6 の目が出るサイコロにしよう',
+    [`${C}info1-h5-l1-dice.step1`]: '乱数(6) のうしろに + 1 を書こう。0〜5 に 1 を足すと、1〜6 になるよ。',
+    [`${C}info1-h5-l1-dice.step2`]: 'ツールバーの ▶ を何回か押して、1 から 6 の目が出るか見よう。押すたびに変わるよ。',
+    [`${C}info1-h5-l1-dice.debug1`]: '+ 1 は 乱数(6) の ( ) の外に書くよ。乱数(6 + 1) にすると 0〜6 になるよ。',
+    [`${C}info1-h5-l1-dice.debug2`]: '書きかえたあと、▶ か緑の旗を押して動かしたか見よう。',
+    [`${C}info1-h5-l1-dice.quiz.question`]: '乱数(10) + 1 で出る数の範囲は？',
+    [`${C}info1-h5-l1-dice.quiz.choice1`]: '0 から 10',
+    [`${C}info1-h5-l1-dice.quiz.choice2`]: '1 から 11',
+    [`${C}info1-h5-l1-dice.quiz.choice3`]: '1 から 10',
+    [`${C}info1-h5-l1-dice.quiz.explanation`]: '乱数(10) は 0 から 9 までの整数。1 を足すと、1 から 10 になる。',
+
+    [`${C}info1-h5-l1-count.name`]: '度数を数えよう',
+    [`${C}info1-h5-l1-count.task`]:
+        'サイコロを kaisuu 回ふって、出た目の回数（度数）を配列 Kaisu に数えるよ。\n60 回を 600 回にふやして、度数がどう変わるか見よう',
+    [`${C}info1-h5-l1-count.step1`]:
+        '(05) の行で、出た目 me の番目の要素に 1 を足して数えるよ。添字は 0 から始まるので、Kaisu[0] が 1 の目、Kaisu[5] が 6 の目の度数だよ。',
+    [`${C}info1-h5-l1-count.step2`]: '(01) の行の 60 を 600 に書きかえよう。',
+    [`${C}info1-h5-l1-count.step3`]:
+        'ツールバーの ▶ を押そう。60 回のときより、どの目の度数も 100 に近くなって、そろってくるよ。',
+    [`${C}info1-h5-l1-count.debug1`]: '(01) の行が kaisuu = 600 になっているか見よう。',
+    [`${C}info1-h5-l1-count.debug2`]: '60 回のときと 600 回のときを何回か動かして、度数のばらつきを比べよう。',
+    [`${C}info1-h5-l1-count.quiz.question`]: 'サイコロをふる回数をもっとふやすと、それぞれの目の度数の割合はどうなる？',
+    [`${C}info1-h5-l1-count.quiz.choice1`]: 'どれか 1 つの目だけが多くなる',
+    [`${C}info1-h5-l1-count.quiz.choice2`]: 'どの目も 6 分の 1 に近づく',
+    [`${C}info1-h5-l1-count.quiz.choice3`]: '毎回まったく同じ度数になる',
+    [`${C}info1-h5-l1-count.quiz.explanation`]:
+        '回数をふやすほど、それぞれの目の割合は 6 分の 1（約 0.17）に近づく。乱数なので、度数は毎回少しずつちがう。',
+
+    [`${C}info1-h5-l1-queue.name`]: 'レジの待ち行列',
+    [`${C}info1-h5-l1-queue.task`]:
+        'レジに並ぶ人を、1 分ずつ時間を進めてまねるプログラムだよ。\n来る人の確率 kuru を 4 にふやして、待つ人数の最大がどう変わるか比べよう',
+    [`${C}info1-h5-l1-queue.step1`]:
+        '(05) の行から、1 分ずつ 60 分をくり返すよ。1 分ごとに 10 分の kuru の確率で 1 人来て、並んでいれば 10 分の deru の確率で 1 人の会計が済むよ。saidai は待つ人数（matsu）の最大だよ。',
+    [`${C}info1-h5-l1-queue.step2`]: '(01) の行の kuru = 3 を、会計の deru と同じ kuru = 4 に書きかえよう。',
+    [`${C}info1-h5-l1-queue.step3`]:
+        'ツールバーの ▶ を何回か押して、kuru = 3 のときと最大を比べよう。乱数なので、押すたびに結果が変わるよ。',
+    [`${C}info1-h5-l1-queue.debug1`]: '(01) の行が kuru = 4 になっているか見よう。',
+    [`${C}info1-h5-l1-queue.debug2`]: '1 回の結果だけで決めず、何回か動かして比べよう。',
+    [`${C}info1-h5-l1-queue.quiz.question`]:
+        '来る確率が、会計の済む確率と同じか大きいと、待つ人数はどうなりやすい？',
+    [`${C}info1-h5-l1-queue.quiz.choice1`]: '時間がたつにつれて、ふえていきやすい',
+    [`${C}info1-h5-l1-queue.quiz.choice2`]: 'いつも 0 人のまま',
+    [`${C}info1-h5-l1-queue.quiz.choice3`]: '毎分きっかり 1 人ずつへる',
+    [`${C}info1-h5-l1-queue.quiz.explanation`]:
+        '来る人が済む人と同じか多いと、列がなかなかへらず、長くなりやすい。乱数なので、長さは毎回ちがう。',
+
+    [`${C}info1-h5-l1-compare.name`]: '値を変えて比べよう',
+    [`${C}info1-h5-l1-compare.task`]:
+        'kuru を 1 から 5 まで変えながら同じ 60 分をまねて、kuru ごとの待つ人数の最大を表示しよう',
+    [`${C}info1-h5-l1-compare.step1`]:
+        '(02) の行のように、kuru を 1 から 5 まで増やすくり返しで、60 分のくり返しを包もう。matsu と saidai は、kuru ごとに 0 にもどすよ。',
+    [`${C}info1-h5-l1-compare.step2`]:
+        'ツールバーの ▶ を押そう。kuru が大きいほど最大がふえるか、何回か動かして見よう。',
+    [`${C}info1-h5-l1-compare.debug1`]:
+        'matsu = 0 と saidai = 0 を kuru のくり返しの中に書いたか見よう。外にあると、前の kuru の値が残るよ。',
+    [`${C}info1-h5-l1-compare.debug2`]:
+        '表示する(kuru, ": ", saidai) は、60 分のくり返しの外で、kuru のくり返しの中に書くよ。',
+    [`${C}info1-h5-l1-compare.quiz.question`]: '乱数を使うシミュレーションで、1 つの設定の結果を確かめるときによいのは？',
+    [`${C}info1-h5-l1-compare.quiz.choice1`]: '1 回だけ動かして決める',
+    [`${C}info1-h5-l1-compare.quiz.choice2`]: '何回も動かして、結果の傾向を見る',
+    [`${C}info1-h5-l1-compare.quiz.choice3`]: '乱数をやめて、いつも同じ数にする',
+    [`${C}info1-h5-l1-compare.quiz.explanation`]:
+        '乱数の結果は毎回ばらつく。何回もくり返して、平均や傾向を見て比べる。',
 };
 
 export const jaHira = {
@@ -231,6 +302,84 @@ export const jaHira = {
     [`${C}info1-h0-l1-loop.quiz.choice3`]: '9',
     [`${C}info1-h0-l1-loop.quiz.explanation`]:
         'i は 1, 3, 5, 7, 9 と ふえる。つぎの 11 は 10 より おおきいので、くりかえしを おわる。さいごは 9。',
+
+    // H5「らんすうで シミュレーションしよう」（#3684）
+    'gui.lessons.course.info1-h5-random-simulation.name': 'らんすうで シミュレーションしよう',
+    'gui.lessons.course.info1-h5-random-simulation.description':
+        'らんすうで、サイコロや レジの れつのように おこることを まねる（シミュレーション）よ。かいすうや あたいを かえて、けっかを くらべよう。',
+    'gui.lessons.lesson.info1-h5-l1.name': 'らんすうで シミュレーションしよう',
+
+    [`${C}info1-h5-l1-dice.name`]: 'サイコロを ふろう',
+    [`${C}info1-h5-l1-dice.task`]:
+        '乱数(6) は 0 から 5 までの せいすうの らんすうだよ。1 から 6 の めが でる サイコロに しよう',
+    [`${C}info1-h5-l1-dice.step1`]: '乱数(6) の うしろに + 1 を かこう。0〜5 に 1 を たすと、1〜6 に なるよ。',
+    [`${C}info1-h5-l1-dice.step2`]:
+        'ツールバーの ▶ を なんかいか おして、1 から 6 の めが でるか みよう。おす たびに かわるよ。',
+    [`${C}info1-h5-l1-dice.debug1`]: '+ 1 は 乱数(6) の ( ) の そとに かくよ。乱数(6 + 1) に すると 0〜6 に なるよ。',
+    [`${C}info1-h5-l1-dice.debug2`]: 'かきかえた あと、▶ か みどりの はたを おして うごかしたか みよう。',
+    [`${C}info1-h5-l1-dice.quiz.question`]: '0 から 9 までの らんすうに 1 を たすと、でる かずの はんいは？',
+    [`${C}info1-h5-l1-dice.quiz.choice1`]: '0 から 10',
+    [`${C}info1-h5-l1-dice.quiz.choice2`]: '1 から 11',
+    [`${C}info1-h5-l1-dice.quiz.choice3`]: '1 から 10',
+    [`${C}info1-h5-l1-dice.quiz.explanation`]:
+        'いちばん ちいさい 0 は 1 に、いちばん おおきい 9 は 10 に なる。だから 1 から 10 に なる。',
+
+    [`${C}info1-h5-l1-count.name`]: 'どすうを かぞえよう',
+    [`${C}info1-h5-l1-count.task`]:
+        'サイコロを kaisuu かい ふって、でた めの かいすう（どすう）を はいれつ Kaisu に かぞえるよ。\n60 かいを 600 かいに ふやして、どすうが どう かわるか みよう',
+    [`${C}info1-h5-l1-count.step1`]:
+        '(05) の ぎょうで、でた め me の ばんめの ようそに 1 を たして かぞえるよ。そえじは 0 から はじまるので、Kaisu[0] が 1 の め、Kaisu[5] が 6 の めの どすうだよ。',
+    [`${C}info1-h5-l1-count.step2`]: '(01) の ぎょうの 60 を 600 に かきかえよう。',
+    [`${C}info1-h5-l1-count.step3`]:
+        'ツールバーの ▶ を おそう。60 かいの ときより、どの めの どすうも 100 に ちかく なって、そろって くるよ。',
+    [`${C}info1-h5-l1-count.debug1`]: '(01) の ぎょうが kaisuu = 600 に なって いるか みよう。',
+    [`${C}info1-h5-l1-count.debug2`]:
+        '60 かいの ときと 600 かいの ときを なんかいか うごかして、どすうの ばらつきを くらべよう。',
+    [`${C}info1-h5-l1-count.quiz.question`]:
+        'サイコロを ふる かいすうを もっと ふやすと、それぞれの めの どすうの わりあいは どう なる？',
+    [`${C}info1-h5-l1-count.quiz.choice1`]: 'どれか 1 つの めだけが おおく なる',
+    [`${C}info1-h5-l1-count.quiz.choice2`]: 'どの めも 6 ぶんの 1 に ちかづく',
+    [`${C}info1-h5-l1-count.quiz.choice3`]: 'まいかい まったく おなじ どすうに なる',
+    [`${C}info1-h5-l1-count.quiz.explanation`]:
+        'かいすうを ふやす ほど、それぞれの めの わりあいは 6 ぶんの 1（やく 0.17）に ちかづく。らんすうなので、どすうは まいかい すこしずつ ちがう。',
+
+    [`${C}info1-h5-l1-queue.name`]: 'レジの まちぎょうれつ',
+    [`${C}info1-h5-l1-queue.task`]:
+        'レジに ならぶ ひとを、1 ぷんずつ じかんを すすめて まねる プログラムだよ。\nくる ひとの かくりつ kuru を 4 に ふやして、まつ にんずうの さいだいが どう かわるか くらべよう',
+    [`${C}info1-h5-l1-queue.step1`]:
+        '(05) の ぎょうから、1 ぷんずつ 60 ぷんを くりかえすよ。1 ぷんごとに 10 ぶんの kuru の かくりつで 1 にん きて、ならんで いれば 10 ぶんの deru の かくりつで 1 にんの かいけいが すむよ。saidai は まつ にんずう（matsu）の さいだいだよ。',
+    [`${C}info1-h5-l1-queue.step2`]:
+        '(01) の ぎょうの kuru = 3 を、かいけいの deru と おなじ kuru = 4 に かきかえよう。',
+    [`${C}info1-h5-l1-queue.step3`]:
+        'ツールバーの ▶ を なんかいか おして、kuru = 3 の ときと さいだいを くらべよう。らんすうなので、おす たびに けっかが かわるよ。',
+    [`${C}info1-h5-l1-queue.debug1`]: '(01) の ぎょうが kuru = 4 に なって いるか みよう。',
+    [`${C}info1-h5-l1-queue.debug2`]: '1 かいの けっかだけで きめず、なんかいか うごかして くらべよう。',
+    [`${C}info1-h5-l1-queue.quiz.question`]:
+        'くる かくりつが、かいけいの すむ かくりつと おなじか おおきいと、まつ にんずうは どう なりやすい？',
+    [`${C}info1-h5-l1-queue.quiz.choice1`]: 'じかんが たつに つれて、ふえて いきやすい',
+    [`${C}info1-h5-l1-queue.quiz.choice2`]: 'いつも 0 にんの まま',
+    [`${C}info1-h5-l1-queue.quiz.choice3`]: 'まいふん きっかり 1 にんずつ へる',
+    [`${C}info1-h5-l1-queue.quiz.explanation`]:
+        'くる ひとが すむ ひとと おなじか おおいと、れつが なかなか へらず、ながく なりやすい。らんすうなので、ながさは まいかい ちがう。',
+
+    [`${C}info1-h5-l1-compare.name`]: 'あたいを かえて くらべよう',
+    [`${C}info1-h5-l1-compare.task`]:
+        'kuru を 1 から 5 まで かえながら おなじ 60 ぷんを まねて、kuru ごとの まつ にんずうの さいだいを ひょうじしよう',
+    [`${C}info1-h5-l1-compare.step1`]:
+        '(02) の ぎょうのように、kuru を 1 から 5 まで ふやす くりかえしで、60 ぷんの くりかえしを つつもう。matsu と saidai は、kuru ごとに 0 に もどすよ。',
+    [`${C}info1-h5-l1-compare.step2`]:
+        'ツールバーの ▶ を おそう。kuru が おおきい ほど さいだいが ふえるか、なんかいか うごかして みよう。',
+    [`${C}info1-h5-l1-compare.debug1`]:
+        'matsu = 0 と saidai = 0 を kuru の くりかえしの なかに かいたか みよう。そとに あると、まえの kuru の あたいが のこるよ。',
+    [`${C}info1-h5-l1-compare.debug2`]:
+        '表示する(kuru, ": ", saidai) は、60 ぷんの くりかえしの そとで、kuru の くりかえしの なかに かくよ。',
+    [`${C}info1-h5-l1-compare.quiz.question`]:
+        'らんすうを つかう シミュレーションで、1 つの せっていの けっかを たしかめる ときに よいのは？',
+    [`${C}info1-h5-l1-compare.quiz.choice1`]: '1 かいだけ うごかして きめる',
+    [`${C}info1-h5-l1-compare.quiz.choice2`]: 'なんかいも うごかして、けっかの けいこうを みる',
+    [`${C}info1-h5-l1-compare.quiz.choice3`]: 'らんすうを やめて、いつも おなじ かずに する',
+    [`${C}info1-h5-l1-compare.quiz.explanation`]:
+        'らんすうの けっかは まいかい ばらつく。なんかいも くりかえして、へいきんや けいこうを みて くらべる。',
 };
 
 export const en = {
@@ -343,4 +492,79 @@ export const en = {
     [`${C}info1-h0-l1-loop.quiz.choice3`]: '9',
     [`${C}info1-h0-l1-loop.quiz.explanation`]:
         'i goes 1, 3, 5, 7, 9. The next value 11 is more than 10, so the loop ends. The last number is 9.',
+
+    // H5 "Simulate with random numbers" (#3684)
+    'gui.lessons.course.info1-h5-random-simulation.name': 'Simulate with random numbers',
+    'gui.lessons.course.info1-h5-random-simulation.description':
+        'Use random numbers to imitate things that happen, like dice or a line at a register (simulation). Change the counts and values and compare the results.',
+    'gui.lessons.lesson.info1-h5-l1.name': 'Simulate with random numbers',
+
+    [`${C}info1-h5-l1-dice.name`]: 'Roll a die',
+    [`${C}info1-h5-l1-dice.task`]:
+        '乱数(6) is a random integer from 0 to 5. Make it a die that shows 1 to 6',
+    [`${C}info1-h5-l1-dice.step1`]: 'Write + 1 after 乱数(6). Adding 1 to 0-5 makes 1-6.',
+    [`${C}info1-h5-l1-dice.step2`]:
+        'Press ▶ on the toolbar a few times and see that it shows 1 to 6. It changes each time.',
+    [`${C}info1-h5-l1-dice.debug1`]: 'Write + 1 outside the ( ) of 乱数(6). 乱数(6 + 1) gives 0-6.',
+    [`${C}info1-h5-l1-dice.debug2`]: 'After editing, check that you pressed ▶ or the green flag to run it.',
+    [`${C}info1-h5-l1-dice.quiz.question`]: 'What is the range of 乱数(10) + 1?',
+    [`${C}info1-h5-l1-dice.quiz.choice1`]: '0 to 10',
+    [`${C}info1-h5-l1-dice.quiz.choice2`]: '1 to 11',
+    [`${C}info1-h5-l1-dice.quiz.choice3`]: '1 to 10',
+    [`${C}info1-h5-l1-dice.quiz.explanation`]: '乱数(10) is an integer from 0 to 9. Adding 1 makes it 1 to 10.',
+
+    [`${C}info1-h5-l1-count.name`]: 'Count the frequencies',
+    [`${C}info1-h5-l1-count.task`]:
+        'Roll a die kaisuu times and count how often each face comes up (frequency) in the array Kaisu.\nChange 60 times to 600 times and see how the frequencies change',
+    [`${C}info1-h5-l1-count.step1`]:
+        'Line (05) counts by adding 1 to the element at the face me. Indexes start at 0, so Kaisu[0] is the frequency of 1 and Kaisu[5] is the frequency of 6.',
+    [`${C}info1-h5-l1-count.step2`]: 'Change 60 on line (01) to 600.',
+    [`${C}info1-h5-l1-count.step3`]:
+        'Press ▶ on the toolbar. Compared with 60 times, every frequency gets closer to 100 and they even out.',
+    [`${C}info1-h5-l1-count.debug1`]: 'Check that line (01) is kaisuu = 600.',
+    [`${C}info1-h5-l1-count.debug2`]: 'Run 60 times and 600 times a few times each and compare how the frequencies vary.',
+    [`${C}info1-h5-l1-count.quiz.question`]:
+        'If you roll the die many more times, what happens to the share of each face?',
+    [`${C}info1-h5-l1-count.quiz.choice1`]: 'Only one face becomes frequent',
+    [`${C}info1-h5-l1-count.quiz.choice2`]: 'Every face gets closer to 1/6',
+    [`${C}info1-h5-l1-count.quiz.choice3`]: 'The frequencies are exactly the same every time',
+    [`${C}info1-h5-l1-count.quiz.explanation`]:
+        'The more you roll, the closer the share of each face gets to 1/6 (about 0.17). Because they are random, the frequencies differ a little every time.',
+
+    [`${C}info1-h5-l1-queue.name`]: 'A line at the register',
+    [`${C}info1-h5-l1-queue.task`]:
+        'This program imitates people lining up at a register, moving time forward one minute at a time.\nRaise the arrival chance kuru to 4 and compare how the longest wait line changes',
+    [`${C}info1-h5-l1-queue.step1`]:
+        'From line (05), it repeats 60 minutes one by one. Each minute one person arrives with a chance of kuru in 10, and if someone is waiting, one person finishes paying with a chance of deru in 10. saidai is the largest number waiting (matsu).',
+    [`${C}info1-h5-l1-queue.step2`]: 'Change kuru = 3 on line (01) to kuru = 4, the same as deru for paying.',
+    [`${C}info1-h5-l1-queue.step3`]:
+        'Press ▶ on the toolbar a few times and compare the largest number with kuru = 3. It is random, so the result changes each time.',
+    [`${C}info1-h5-l1-queue.debug1`]: 'Check that line (01) is kuru = 4.',
+    [`${C}info1-h5-l1-queue.debug2`]: 'Do not decide from one result. Run it a few times and compare.',
+    [`${C}info1-h5-l1-queue.quiz.question`]:
+        'If the arrival chance is the same as or larger than the paying chance, what tends to happen to the number waiting?',
+    [`${C}info1-h5-l1-queue.quiz.choice1`]: 'It tends to grow as time goes on',
+    [`${C}info1-h5-l1-queue.quiz.choice2`]: 'It always stays at 0',
+    [`${C}info1-h5-l1-queue.quiz.choice3`]: 'It goes down by exactly 1 every minute',
+    [`${C}info1-h5-l1-queue.quiz.explanation`]:
+        'When as many or more people arrive than finish, the line hardly shrinks and tends to get long. It is random, so the length differs every time.',
+
+    [`${C}info1-h5-l1-compare.name`]: 'Change the value and compare',
+    [`${C}info1-h5-l1-compare.task`]:
+        'Imitate the same 60 minutes while changing kuru from 1 to 5, and show the largest number waiting for each kuru',
+    [`${C}info1-h5-l1-compare.step1`]:
+        'Like line (02), wrap the 60-minute loop in a loop that raises kuru from 1 to 5. Set matsu and saidai back to 0 for each kuru.',
+    [`${C}info1-h5-l1-compare.step2`]:
+        'Press ▶ on the toolbar. Run it a few times and see whether the largest number grows with kuru.',
+    [`${C}info1-h5-l1-compare.debug1`]:
+        'Check that matsu = 0 and saidai = 0 are inside the kuru loop. Outside, the values of the previous kuru remain.',
+    [`${C}info1-h5-l1-compare.debug2`]:
+        'Write 表示する(kuru, ": ", saidai) outside the 60-minute loop and inside the kuru loop.',
+    [`${C}info1-h5-l1-compare.quiz.question`]:
+        'In a simulation with random numbers, what is a good way to check the result of one setting?',
+    [`${C}info1-h5-l1-compare.quiz.choice1`]: 'Run it once and decide',
+    [`${C}info1-h5-l1-compare.quiz.choice2`]: 'Run it many times and look at the tendency of the results',
+    [`${C}info1-h5-l1-compare.quiz.choice3`]: 'Stop using random numbers and always use the same number',
+    [`${C}info1-h5-l1-compare.quiz.explanation`]:
+        'Random results vary every time. Repeat many times and compare the averages and tendencies.',
 };
