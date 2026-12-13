@@ -80,6 +80,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | ちほうクイズをつくろう（Ruby）（言語は Ruby） | アプリ・ゲーム | `{grades: [5, 6], subject: 'social-studies'}` | 社会・小学 5 年生〜 |
 | リズムをつくろう（Ruby）（言語は Ruby） | 音と図形 | `{grades: [5, 6], subject: 'music'}` | 音楽・小学 5 年生〜 |
 | キャッチゲームをつくろう（Ruby）（言語は Ruby） | アプリ・ゲーム | `{grades: [5, 6], subject: 'class-activities'}` | 学級活動・小学 5 年生〜 |
+| 日本語タブをたんけんしよう（言語は日本語・情報Ⅰ H0） | きほん | `{grades: [10, 10], subject: 'informatics'}` | 情報・高校 1 年生 |
 
 カテゴリは **きほん／音と図形／アプリ・ゲーム／ハードウェア** の 4 つで、この順に見出しを並べる（`COURSE_CATEGORY_ORDER`）。
 「小学生」のような対象ではくくらない（スモウルビーが幼いと思われないように）。小学生向けであることは、クラス管理でレッスンを
@@ -202,7 +203,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | 項目 | 型 | 既定 | 説明 |
 |------|----|------|------|
 | `title` | message \| null | null | 吹き出しの文言 |
-| `target` | string \| null | null | 指す場所（`lib/lessons/hint-targets.js` の `HINT_TARGETS`）: `palette`（ブロックパレット）・`code-area`（スクリプトエリア）・`stage`（ステージ）・`sprite-list`（スプライトペイン）・`sounds-tab`（音タブ）・`costumes-tab`（コスチュームタブ）・`backdrop`（背景を選ぶ）・`extension-button`（拡張機能のボタン）・`green-flag`（緑の旗）・`stop-button`（停止ボタン）・`code-tab`（コードタブ）・`ruby-tab`（ルビータブ）・`task-bar`（課題バー）・`hint-button`（課題バーの「ヒント」）・`practice-partner`（メッシュの練習相手のパネル。閉じているときは小さな「練習相手」のボタン）・`role-picker`（課題バーの役のボタン。役のあるチャレンジの「役を決めよう」のページ）・`ruby-editor`（ルビータブのエディタ）・`ruby-toolbar`（ルビータブのツールバー）・`keyboard`（場所の無いもの。画面の真ん中に出す）。ルビータブの 2 つは、周りを暗くせずに黄色の輪で指す（下の「ヒントの吹き出し」） |
+| `target` | string \| null | null | 指す場所（`lib/lessons/hint-targets.js` の `HINT_TARGETS`）: `palette`（ブロックパレット）・`code-area`（スクリプトエリア）・`stage`（ステージ）・`sprite-list`（スプライトペイン）・`sounds-tab`（音タブ）・`costumes-tab`（コスチュームタブ）・`backdrop`（背景を選ぶ）・`extension-button`（拡張機能のボタン）・`green-flag`（緑の旗）・`stop-button`（停止ボタン）・`code-tab`（コードタブ）・`ruby-tab`（ルビータブ）・`japanese-tab`（日本語タブ。日本語のコース）・`task-bar`（課題バー）・`hint-button`（課題バーの「ヒント」）・`practice-partner`（メッシュの練習相手のパネル。閉じているときは小さな「練習相手」のボタン）・`role-picker`（課題バーの役のボタン。役のあるチャレンジの「役を決めよう」のページ）・`ruby-editor`（ルビータブのエディタ）・`ruby-toolbar`（ルビータブのツールバー）・`keyboard`（場所の無いもの。画面の真ん中に出す）。ルビータブの 2 つは、周りを暗くせずに黄色の輪で指す（下の「ヒントの吹き出し」） |
 | `focus` | object \| null | null | `target` の場所の中の、**押すもの 1 つ**（`lib/lessons/hint-targets.js` の `HINT_FOCUS`）。見つかればそれを指して照らし、見つからなければ `target` の場所を指す（何も指さない・落ちる、はしない）。`{kind: 'paletteBlock', opcode, category}`（ブロックパレットのブロック。パレットの見えている範囲に無ければ、左のなかまのボタン `category` を指す）・`{kind: 'codeBlock', opcode}`（スクリプトエリアのブロック 1 つ。下につながったブロックは入れない）・`{kind: 'codeField', opcode, shadow}`（そのブロックの白いところ・▼。`shadow` は入れてある影のブロックの opcode。数は `math_number`、▼ は `motion_goto_menu` など）・`{kind: 'stageSprite'}`（ステージのいま選んでいるスプライト。DOM が無いので描画の位置から求める）・`{kind: 'costume', number}`（コスチュームタブの一覧の n 番目の絵）・`{kind: 'soundPlay'}`（音タブの再生ボタン）・`{kind: 'spriteAdd'}` / `{kind: 'backdropAdd'}`（スプライトを選ぶボタン・背景を選ぶボタン）・`{kind: 'rubyLine', line}`（ルビータブのエディタの `line` 行目〈1 から〉の文の部分。字下げのあとから行の終わりまで。見えていない行ならエディタを指す。DOM の要素ではないので `advanceOn` の `focusClicked` には使えない）・`{kind: 'rubyRun'}`（ルビータブのツールバーの ▶）・`{kind: 'rubyCommandList'}`（ルビータブのツールバーの「命令一覧」のスイッチ。スイッチは命令一覧のあるタブにだけ出る。ルビータブに命令一覧が入るまでは見つからず、`target` を指す） |
 | `blocks` | string \| `{ja, 'ja-Hira', en}` \| null | null | 吹き出しに描くブロック（Ruby。`code` と同じ変換でブロックにする）。`code` と同じく locale ごとにも書ける |
 | `ruby` | string \| `{ja, 'ja-Hira', en}` \| null | null | 吹き出しで、ブロックの絵の右に並べて見せる Ruby の文（Ruby のコース。ブロックと Ruby を見比べる）。字下げを残して 1 行ずつ出す。`blocks` が無いページでは Ruby だけを出す。`code` と同じく locale ごとにも書ける |
@@ -1188,6 +1189,32 @@ Ruby のコース R5（言語は Ruby・EPIC #2806）。ブロックのコース
 読む段の問いの行は、`ruby-catch-course.test.js` がルビータブの Ruby（ブロックから作る・version 2・ja / ja-Hira / en）と
 同じ行であることを確かめる。仕様のテストは `test/unit/lib/lessons/ruby-catch-course.test.js`。
 
+### コース「日本語タブをたんけんしよう」のチャレンジ
+
+高校の情報Ⅰの最初のコース H0（`info1-h0-japanese-tab`・言語は日本語（`LANGUAGES.DNCL`）・高 1。[EPIC #3617](https://github.com/smalruby/smalruby3-editor/issues/3617)）。
+日本語タブ（日本語モード・共通テスト用プログラム表記）で書く最初のコース。文言は `lib/lessons/info1.locale.js`。方針は
+[`design.md` の「高校の情報Ⅰのコース」](design.md#高校の情報ⅰのコース)。
+
+- **どのチャレンジも日本語タブで始める**（言語の既定・`challenge-setup.js`。1-1 だけはブロックと見比べるのでコードタブで始める）。
+  日本語タブに鍵がかからないよう、レッスン 0 にもレッスン 1 にも `allowDnclMode: true` を書く。コースの `setup` でコンソールの拡張機能
+  （`smalrubyConsole`）を読み込む（「表示する」はコンソールのブロック）。プログラムにハットは無く、日本語タブの ▶・緑の旗は
+  ハットの無いプログラムを押して動かす（判定は `trigger: {click: 'any'}`）。
+- **日本語タブの無い表示の言葉（英語など）では、レッスン表にこのコースを出さない**（`coursesForLibrary`・`lib/lessons/library-filter.js`）。
+  文言は 3 つの言葉にそろえる。
+- **入口は 2 つ**: レッスン 0（`warmup`）のじゅんびチェックで、中学校までにブロックで学ぶ順次・くり返し・もし・変数を聞く
+  （土台はブロックのコースの `blocks-l1-click-say`・`blocks-l1-repeat`・`blocks-l1-if`・`blocks-l1-count`）。全部できた生徒は
+  そのままレッスン 1 へ、初めての生徒はまちがえた問いのブロックのチャレンジが「おすすめ」に出るので、そこから始める。
+- 判定は結果で見る（コンソールに何を表示したか = `smalrubyConsole_print` の `TEXT`）。どのチャレンジにもふりかえりのクイズがある。
+
+| # | id | 中身 | できた の判定 |
+|---|---|---|---|
+| 0 | `info1-h0-l0-readiness` | じゅんびチェック（4 問） | `readinessCheck`（`count: 4`） |
+| 1-1 | `info1-h0-l1-open` | 日本語タブをひらこう: コードタブの「(こんにちは) を表示する」で始め、日本語タブで `表示する("こんにちは")` と見比べ、緑の旗で動かす | 「こんにちは」を表示した ＋ `tab`（`japanese`） |
+| 1-2 | `info1-h0-l1-run` | ▶ で動かそう: 3 行の「表示する」が上から順に動く（順次） | 最後の行の「こんばんは」を表示した |
+| 1-3 | `info1-h0-l1-edit` | 書きかえよう: `" "` の中の文字を書きかえて動かす | 「こんにちは」でない文字を表示した |
+| 1-4（発展） | `info1-h0-l1-command-list` | 命令一覧から入れよう: 「もし … ならば:」を入れ、`tensu >= 60` なら「合格」と表示する | 「もし」（`control_if` か `control_if_else`）が動き、「合格」を表示した |
+| 1-5（発展） | `info1-h0-l1-loop` | 行番号で読もう: 1 から 5 まで表示するくり返しを、10 まで表示するように書きかえる | くり返し（`control_repeat_until`）の中で 10 を表示した（`together`） |
+
 ### 小学生向けのコースの標準課題（指導案）
 
 小学生向けのコース（書籍『小学生から楽しむ きらきら Ruby プログラミング』の各章への入り口）の標準課題は、
@@ -1271,7 +1298,7 @@ Ruby のコース R5（言語は Ruby・EPIC #2806）。ブロックのコース
 | `extension` | 拡張機能を読み込んだ | `id`（例: `text2speech`） |
 | `moved` | スプライトの位置が、チャレンジを開いたとき（見張りを始めたとき）から `min`（既定 1）以上動いた。後から足したスプライトは見ない | `min` |
 | `currentCostume` | いまのコスチューム（`target: 'stage'` なら背景）。`number` = 何番め（1 から）、`changed: true` = 開いたときと別のコスチュームになった。始めにいたものだけ見る | `number`, `changed`, `target`（どちらか 1 つは要る） |
-| `tab` | いま開いているタブ（エディタの画面の状態。`code` / `costumes` / `sounds` / `ruby`） | `tab` |
+| `tab` | いま開いているタブ（エディタの画面の状態。`code` / `costumes` / `sounds` / `ruby` / `japanese`） | `tab` |
 | `partQuiz` | 「どこでしょう？」のクイズに `count` 問正しく答えた（エディタの画面の状態） | `count` |
 | `readinessCheck` | じゅんびチェックの問いに `count` 問答えて進んだ（正しかったかは見ない。エディタの画面の状態） | `count` |
 | `boardCommand` | アーテックロボの拡張機能が基板に出した命令（実機でも練習用の基板でも同じ記録） | `kind`（必須。`led` / `motor` / `servo` / `servoCalibration`。配列も可）, `port`, `value`, `speed`, `whenSensor` |
