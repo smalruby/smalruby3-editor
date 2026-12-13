@@ -3,6 +3,7 @@ import React, { useCallback } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import {
     classAssignmentSections,
+    isClassAssignmentDateUndecided,
     lessonDateLabel,
     todayAssignmentOf,
 } from '../../lib/classroom-class-assignments.js';
@@ -335,7 +336,8 @@ const StudentClassAssignments = ({
  */
 const ClassAssignmentRow = ({ current, disabled, item, pinned, onSelect }) => {
     const handleClick = useCallback(() => onSelect(item), [item, onSelect]);
-    const date = lessonDateLabel(item.sortDate);
+    const undecided = isClassAssignmentDateUndecided(item);
+    const date = undecided ? null : lessonDateLabel(item.sortDate);
     return (
         <li>
             <button
@@ -353,15 +355,25 @@ const ClassAssignmentRow = ({ current, disabled, item, pinned, onSelect }) => {
                     </span>
                 )}
                 <span className={styles.rowName}>{item.name}</span>
-                {date && (
+                {undecided ? (
                     <span className={styles.rowDate}>
                         <FormattedMessage
-                            defaultMessage="Lesson date {date}"
-                            description="Lesson date of a row in the student class assignment list (e.g. 10/27)"
-                            id="gui.classroom.classAssignments.lessonDate"
-                            values={{ date }}
+                            defaultMessage="Lesson date undecided"
+                            description="Lesson date of a row in the student class assignment list when the teacher has not decided it yet"
+                            id="gui.classroom.classAssignments.lessonDateUndecided"
                         />
                     </span>
+                ) : (
+                    date && (
+                        <span className={styles.rowDate}>
+                            <FormattedMessage
+                                defaultMessage="Lesson date {date}"
+                                description="Lesson date of a row in the student class assignment list (e.g. 10/27)"
+                                id="gui.classroom.classAssignments.lessonDate"
+                                values={{ date }}
+                            />
+                        </span>
+                    )
                 )}
                 <StatusBadge status={item.status} />
             </button>
