@@ -143,6 +143,8 @@ const LessonMode = ({
     // チャレンジは、「ほかのチャレンジへ」などでレッスンを閉じたあとに同じチャレンジを選びなおしたとき、始めなおしとして
     // 確認するのに使う（取り組み中のプログラムが消えるため）。「レッスンをおえる」で消す（そのあとはレッスンの外の作品として扱う）
     const lessonProjectRef = useRef(null);
+    // チャレンジのために新しい作品を頼んだ回数（2. で、頼むより前に作り始めていた作品を見分ける・#3611）
+    const newProjectRequestsRef = useRef(0);
     const openedChallengeId = current ? current.challenge.id : null;
     useEffect(() => {
         if (pendingChallengeId === null) {
@@ -177,6 +179,7 @@ const LessonMode = ({
         // 絞り込みが重なり、チャレンジで使うブロックが出てこない（#1735）。レッスンに入ると決まって
         // から（作品の置きかえを断ったときは変えない）、ふりがなモードに戻す
         if (dnclMode) onExitDnclMode();
+        newProjectRequestsRef.current += 1;
         onRequestNewProject();
     }, [
         pendingChallengeId,
@@ -196,6 +199,10 @@ const LessonMode = ({
     // 2. 新しい作品ができたら setup を適用してレッスンモードに入る（titled-hoc と同じ
     //    「作成中 → 表示中」の遷移で検出する）
     const wasCreatingRef = useRef(isAnyCreatingNewState);
+    // いま作っている作品を作り始めたときに、新しい作品を何回頼んでいたか。できたときにそれより多く頼んでいたら、
+    // その作品は頼むより前に作り始めていたもの（`?lesson=` で起動したときの、起動時の作品）なので setup を当てない。
+    // 当てると、頼んだ作品ができたときに project-fetcher-hoc がタブをコードタブに戻し、setup のタブが消える（#3611）
+    const requestsAtCreatingRef = useRef(0);
     const pendingRef = useRef(pendingChallengeId);
     pendingRef.current = pendingChallengeId;
     // setup のプログラムの変換に使う（effect をこれらの変化で走らせ直さないよう ref で持つ）
@@ -205,9 +212,13 @@ const LessonMode = ({
     const roleInputRef = useRef({ mySeat, pendingRole, pendingRoleSource, rolePair });
     roleInputRef.current = { mySeat, pendingRole, pendingRoleSource, rolePair };
     useEffect(() => {
+        if (!wasCreatingRef.current && isAnyCreatingNewState) {
+            requestsAtCreatingRef.current = newProjectRequestsRef.current;
+        }
         const finished = wasCreatingRef.current && !isAnyCreatingNewState && isShowingWithoutId;
         wasCreatingRef.current = isAnyCreatingNewState;
         if (!finished || pendingChallengeId === null) return;
+        if (newProjectRequestsRef.current > requestsAtCreatingRef.current) return;
         const found = findChallenge(pendingChallengeId);
         if (!found) return;
         const challengeId = pendingChallengeId;

@@ -62,12 +62,26 @@ const baseProps = () => ({
     vm: { id: 'vm' },
 });
 
-const renderLessonMode = (props) => {
+// 作品を作っている途中（isAnyCreatingNewState）のチャレンジで描くときは、先に作品を表示している状態で描き、
+// チャレンジの新しい作品を頼んでから作り始めた形にする（レッスン表からチャレンジを選んだときと同じ）。
+// `requested: false` は、頼む前から作っていた作品（`?lesson=` で起動したときの、起動時の作品・#3611）
+const renderLessonMode = (props, { requested = true } = {}) => {
+    const startsRequested = requested && props.isAnyCreatingNewState && props.pendingChallengeId;
+    const first = startsRequested
+        ? { ...props, isAnyCreatingNewState: false, isShowingProject: true, isShowingWithoutId: true }
+        : props;
     const utils = render(
         <IntlProvider locale="en">
-            <LessonMode {...props} />
+            <LessonMode {...first} />
         </IntlProvider>,
     );
+    if (startsRequested) {
+        utils.rerender(
+            <IntlProvider locale="en">
+                <LessonMode {...props} />
+            </IntlProvider>,
+        );
+    }
     const rerender = (next) =>
         utils.rerender(
             <IntlProvider locale="en">
@@ -455,6 +469,38 @@ describe('LessonMode container', () => {
         await flush();
         expect(props.onRequestNewProject).toHaveBeenCalledTimes(1);
         expect(props.onOpenChallenge).toHaveBeenCalledWith('blocks-l1-quiz', null);
+    });
+
+    // `?lesson=` で起動すると、起動時の作品を読みこんでいるうちにチャレンジが頼まれる。起動時の作品ができたところで
+    // チャレンジの新しい作品を頼むので、起動時の作品には setup を当てない。当てると、チャレンジの作品ができたときに
+    // タブがコードタブへ戻り、開始のプログラムが無いチャレンジ（甲子園の Ruby のレッスン 1 の 1）はそのまま
+    // コードタブで始まっていた（#3611）
+    test('applies the setup to the new project of the challenge, not to the project loading at startup', async () => {
+        const props = {
+            ...baseProps(),
+            pendingChallengeId: CHALLENGE_ID,
+            isAnyCreatingNewState: true,
+            isShowingProject: false,
+            isShowingWithoutId: false,
+        };
+        const { rerender } = renderLessonMode(props, { requested: false });
+        expect(props.onRequestNewProject).not.toHaveBeenCalled();
+        // 起動時の作品ができた: ここでチャレンジの新しい作品を頼む
+        rerender({ ...props, isAnyCreatingNewState: false, isShowingProject: true, isShowingWithoutId: true });
+        expect(props.onRequestNewProject).toHaveBeenCalledTimes(1);
+        await flush();
+        expect(applySetup).not.toHaveBeenCalled();
+        expect(props.onOpenChallenge).not.toHaveBeenCalled();
+        // チャレンジの新しい作品を作って、できた
+        rerender({ ...props, isAnyCreatingNewState: true, isShowingProject: false, isShowingWithoutId: false });
+        rerender({ ...props, isAnyCreatingNewState: false, isShowingProject: true, isShowingWithoutId: true });
+        expect(applySetup).toHaveBeenCalledTimes(1);
+        expect(applySetup).toHaveBeenCalledWith({ tab: 'code' }, props.dispatch, props.vm);
+        await flush();
+        await flush();
+        expect(props.onOpenChallenge).toHaveBeenCalledTimes(1);
+        expect(props.onOpenChallenge).toHaveBeenCalledWith(CHALLENGE_ID, null);
+        expect(props.onRequestNewProject).toHaveBeenCalledTimes(1);
     });
 
     test('the control course in the Studuino mode asks to go back to the normal mode first (#3094)', () => {
