@@ -176,12 +176,12 @@ export const insert = async (vm, target, code) => {
 // ステージのプログラムのチャレンジ 4 は 1 秒の待ちが 6 回ある
 export const WAIT_FOR_GOAL_MS = 9000;
 
-// チャレンジの code（または codeOverride）をその locale の新しい作品に入れ、goal の見張りを付けて動かす準備をする。
-// codeOverride は code の Ruby か、ほかのスプライトにも入れるときは `{code, sprites: {名前: Ruby}}`。
-// 戻り値の ctx でチャレンジの操作をし、isSatisfied() で「できた」かを見る
 // goal が「足したスプライト」（`target: 'added'`・#3767）を見るか
 const goalLooksAtAddedSprites = (goal) => /"target":"added"/.test(JSON.stringify(goal));
 
+// チャレンジの code（または codeOverride）をその locale の新しい作品に入れ、goal の見張りを付けて動かす準備をする。
+// codeOverride は code の Ruby か、ほかのスプライトにも入れるときは `{code, sprites: {名前: Ruby}}`。
+// 戻り値の ctx でチャレンジの操作をし、isSatisfied() で「できた」かを見る
 export const prepareRun = async (id, locale, override = null, { role = ROLES.SHIMARABY } = {}) => {
     const codeOverride = override !== null && typeof override === 'object' ? override.code : override;
     const spriteOverrides = override !== null && typeof override === 'object' ? override.sprites || {} : {};
@@ -215,7 +215,8 @@ export const prepareRun = async (id, locale, override = null, { role = ROLES.SHI
             await insert(vm, target, localizeCode(code, locale));
         }
     }
-    for (const [name, code] of Object.entries(spriteOverrides)) {
+    // あとで足すスプライトの上書きは、足したあとで入れる
+    for (const [name, code] of Object.entries(spriteOverrides).filter(([n]) => !isAddedLater(n))) {
         const target = vm.runtime.targets.find((t) => t.isOriginal && t.getName() === name);
         await insert(vm, target, code);
     }
@@ -248,6 +249,7 @@ export const prepareRun = async (id, locale, override = null, { role = ROLES.SHI
         await vm.addSprite(JSON.stringify(sprite(name, [])));
         const target = vm.runtime.targets.find((t) => t.isOriginal && t.getName() === name);
         if (codeOverride === null) await insert(vm, target, localizeCode(code, locale));
+        if (spriteOverrides[name]) await insert(vm, target, spriteOverrides[name]);
     }
     vm.start();
 
