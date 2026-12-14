@@ -5113,6 +5113,26 @@ $seat-tile-min: 36px;
     color: #855cd6;
 }
 
+/* 「これからの課題（N）」（#3809）: 授業日が先・未定の課題の見出し。今日・過ぎた課題と点線で分ける。 */
+.board-later-toggle {
+    display: block;
+    width: 100%;
+    margin-top: 0.25rem;
+    padding: 0.4rem 0;
+    border: none;
+    border-top: 1px dashed hsla(0, 0%, 0%, 0.15);
+    background: none;
+    color: hsla(225, 15%, 40%, 1);
+    font-size: 0.875rem;
+    font-weight: bold;
+    text-align: left;
+    cursor: pointer;
+}
+
+.board-later-toggle:hover {
+    color: #855cd6;
+}
+
 .topic-rename-input {
     padding: 0.25rem 0.5rem;
     border: 1px solid hsla(0, 0%, 0%, 0.2);

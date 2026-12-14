@@ -54,6 +54,51 @@ import useEscapeLayer from './use-escape-layer.js';
 import useRevealOnExpand from './use-reveal-on-expand.js';
 
 /**
+ * The heading of 「これからの課題（N）」 in a topic section of the board (#3809): the
+ * assignments whose lesson date is after today or undecided. Same words and order as the
+ * student's list of the class's assignments; open on the teacher's board (preparing the unit
+ * means touching them), and the teacher can close it.
+ * @param {object} props - props
+ * @param {number} props.count - number of the upcoming assignments
+ * @param {boolean} props.isOpen - the rows are shown
+ * @param {string} props.topicKey - the topic ('' = no topic)
+ * @param {Function} props.onToggle - toggles (reads `data-topic-key`)
+ * @returns {React.ReactElement} the heading
+ */
+const LaterHeading = ({ count, isOpen, topicKey, onToggle }) => {
+    const intl = useIntl();
+    const testKey = topicKey || 'none';
+    return (
+        <button
+            aria-expanded={isOpen}
+            className={styles.boardLaterToggle}
+            data-testid={`classroom-board-later-toggle-${testKey}`}
+            data-topic-key={topicKey}
+            type="button"
+            onClick={onToggle}
+        >
+            {isOpen ? '▼ ' : '▶ '}
+            {intl.formatMessage(
+                {
+                    defaultMessage: 'Upcoming assignments ({count})',
+                    description:
+                        'Heading of the assignments whose lesson date is after today or undecided, on the board (#3809)',
+                    id: 'gui.classroom.board.laterToggle',
+                },
+                { count },
+            )}
+        </button>
+    );
+};
+
+LaterHeading.propTypes = {
+    count: PropTypes.number.isRequired,
+    isOpen: PropTypes.bool.isRequired,
+    topicKey: PropTypes.string.isRequired,
+    onToggle: PropTypes.func.isRequired,
+};
+
+/**
  * Heading of a topic section. Named topics have a ⋮ menu to rename (inline)
  * or remove the topic (Google Classroom keeps these on the topic heading).
  * @param {object} props - component props
@@ -1417,10 +1462,21 @@ const TeacherAssignmentBoard = ({
     // 「📘 第 N 時」は、課題の standardSource の id を目録で引いて決める（標準課題の課題があるときだけ読む）。
     const standardIndex = useStandardIndex((classrooms || []).some((c) => c && c.standardSource));
     const standardMarks = standardMarkNumbers(classrooms, standardIndex);
-    // 単元のトピックの中と、授業日が未定の課題は、何時間目の順に並べる（#3470）。
+    // 📌 で決めた今日の課題（#2989）。
+    const pinned = pinnedTodayAssignment(group, classrooms);
+    const pinnedId = pinned ? pinned.classroomId : null;
+    // 並びは生徒の課題の一覧と同じ（#3809）: 今日 → 過ぎた課題の新しい順 →「これからの課題」。
+    // 同じ日の課題と授業日が未定の課題は、何時間目の順（#3470）。
     const sections = buildAssignmentSections(classrooms, topics, {
         numberOf: standardTimeNumbers(classrooms, standardIndex),
+        todayId: pinnedId,
     });
+    // 「これからの課題」は先生の画面では開いておく（準備で触るため・#3809）。閉じたトピックだけを覚える。
+    const [closedLater, setClosedLater] = useState({});
+    const handleToggleLater = useCallback((e) => {
+        const key = e.currentTarget.dataset.topicKey;
+        setClosedLater((prev) => ({ ...prev, [key]: !prev[key] }));
+    }, []);
     // Archived assignments of this class (issue #1051), newest first. Shown
     // in a collapsed section so an accidental archive is always recoverable.
     const archivedRows = (archivedClassrooms || [])
@@ -1801,8 +1857,6 @@ const TeacherAssignmentBoard = ({
     );
 
     // 📌 で今日の課題を決める・外す（#2989）。取り消せる操作なので確かめず、保存できたらトーストで知らせる。
-    const pinned = pinnedTodayAssignment(group, classrooms);
-    const pinnedId = pinned ? pinned.classroomId : null;
     const [pinToast, setPinToast] = useState(null);
     const handleTogglePin = useCallback(
         async (classroom) => {
@@ -1933,6 +1987,29 @@ const TeacherAssignmentBoard = ({
             </TeacherScreen>
         );
     }
+
+    // 課題の行（今日・過ぎた課題と「これからの課題」の両方で使う）。
+    const renderRow = (classroom) => (
+        <AssignmentRow
+            key={classroom.classroomId}
+            classroom={classroom}
+            downloadingId={downloadingId}
+            downloadProgress={downloadProgress}
+            isLoading={isLoading}
+            isOpen={openId === classroom.classroomId}
+            isToday={pinnedId === classroom.classroomId}
+            nowCount={nowCounts[classroom.classroomId] || 0}
+            summary={summaries[classroom.classroomId]}
+            topics={topics}
+            onDownloadAssignment={handleDownloadAssignment}
+            onSelectClassroom={onSelectClassroom}
+            onShare={shared ? shared.handleOpenShareFor : null}
+            onToggle={handleToggleRow}
+            onTogglePin={onUpdateGroup ? handleTogglePin : null}
+            onUpdateAssignmentMeta={onUpdateAssignmentMeta}
+            standardNumber={standardMarks[classroom.classroomId]}
+        />
+    );
 
     return (
         <TeacherScreen
@@ -2477,29 +2554,25 @@ const TeacherAssignmentBoard = ({
                                     onRemove={handleRemoveTopic}
                                     onRename={handleRenameTopic}
                                 />
-                                <ul className={styles.boardRows}>
-                                    {section.classrooms.map((classroom) => (
-                                        <AssignmentRow
-                                            key={classroom.classroomId}
-                                            classroom={classroom}
-                                            downloadingId={downloadingId}
-                                            downloadProgress={downloadProgress}
-                                            isLoading={isLoading}
-                                            isOpen={openId === classroom.classroomId}
-                                            isToday={pinnedId === classroom.classroomId}
-                                            nowCount={nowCounts[classroom.classroomId] || 0}
-                                            summary={summaries[classroom.classroomId]}
-                                            topics={topics}
-                                            onDownloadAssignment={handleDownloadAssignment}
-                                            onSelectClassroom={onSelectClassroom}
-                                            onShare={shared ? shared.handleOpenShareFor : null}
-                                            onToggle={handleToggleRow}
-                                            onTogglePin={onUpdateGroup ? handleTogglePin : null}
-                                            onUpdateAssignmentMeta={onUpdateAssignmentMeta}
-                                            standardNumber={standardMarks[classroom.classroomId]}
-                                        />
-                                    ))}
-                                </ul>
+                                {section.current.length > 0 ? (
+                                    <ul className={styles.boardRows}>{section.current.map(renderRow)}</ul>
+                                ) : null}
+                                {section.later.length > 0 ? (
+                                    <LaterHeading
+                                        count={section.later.length}
+                                        isOpen={!closedLater[section.topic || '']}
+                                        topicKey={section.topic || ''}
+                                        onToggle={handleToggleLater}
+                                    />
+                                ) : null}
+                                {section.later.length > 0 && !closedLater[section.topic || ''] ? (
+                                    <ul
+                                        className={styles.boardRows}
+                                        data-testid={`classroom-board-later-list-${section.topic || 'none'}`}
+                                    >
+                                        {section.later.map(renderRow)}
+                                    </ul>
+                                ) : null}
                             </div>
                         ))}
                         {archivedRows.length > 0 ? (

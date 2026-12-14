@@ -853,6 +853,7 @@ export default {
     'gui.classroom.classSettings.archiveConfirmYes': 'Yes, archive',
     'gui.classroom.classSettings.archiveConfirmNo': 'Keep the class',
     'gui.classroom.board.archivedToggle': 'Archived assignments ({count})',
+    'gui.classroom.board.laterToggle': 'Upcoming assignments ({count})',
     'gui.classroom.board.archivedExpires': 'Kept until {date}',
     'gui.classroom.board.restore': 'Restore',
     'gui.classroom.board.downloadClass': 'Download all submissions',

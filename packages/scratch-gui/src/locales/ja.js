@@ -898,6 +898,7 @@ export default {
     'gui.classroom.classSettings.decreaseConfirmYes': '減らして保存',
     'gui.classroom.classSettings.decreaseConfirmNo': '人数はそのまま',
     'gui.classroom.board.archivedToggle': 'アーカイブ済みの課題（{count}）',
+    'gui.classroom.board.laterToggle': 'これからの課題（{count}）',
     'gui.classroom.board.archivedExpires': '保存期限: {date}',
     'gui.classroom.board.restore': '元に戻す',
     'gui.classroom.board.downloadClass': '全課題の提出物をダウンロード',
