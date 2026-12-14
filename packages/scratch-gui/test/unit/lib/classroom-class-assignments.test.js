@@ -1,4 +1,5 @@
 import {
+    classAssignmentGroups,
     classAssignmentSections,
     evaluateSwitchKickPoll,
     forgetClassSeatIdIn,
@@ -43,6 +44,111 @@ describe('classAssignmentSections', () => {
     test('empty without assignments', () => {
         expect(classAssignmentSections(null)).toEqual([]);
         expect(classAssignmentSections({ assignments: [] })).toEqual([]);
+    });
+});
+
+describe('classAssignmentGroups', () => {
+    // 2026-12-14 12:00（日本時間）。どの時間帯でも 12/14 になるよう UTC の 3 時にする。
+    const now = Date.UTC(2026, 11, 14, 3, 0);
+    const tz = 'Asia/Tokyo';
+    const item = (classroomId, sortDate, extra = {}) => ({
+        classroomId,
+        name: classroomId,
+        topic: null,
+        sortDate,
+        status: 'todo',
+        ...extra,
+    });
+    const ids = (sections) => sections.map((s) => [s.topic, s.assignments.map((a) => a.classroomId)]);
+
+    test('today band, then past newest first, then upcoming (later dates and undecided) at the bottom', () => {
+        const data = {
+            groupId: 'g1',
+            topics: [],
+            todayAssignmentId: null,
+            assignments: [
+                item('d1207', '2026-12-07'),
+                item('d1214', '2026-12-14'),
+                item('d1221', '2026-12-21'),
+                item('undecided', '2026-12-01T00:00:00.000Z', { lessonDateUndecided: true }),
+            ],
+        };
+        const groups = classAssignmentGroups(data, now, tz);
+        expect(groups.today.assignment.classroomId).toBe('d1214');
+        expect(ids(groups.past)).toEqual([[null, ['d1207']]]);
+        expect(ids(groups.later)).toEqual([[null, ['d1221', 'undecided']]]);
+        expect(groups.laterCount).toBe(2);
+    });
+
+    test('past assignments are newest first inside each topic, topics keep the class order', () => {
+        const data = {
+            groupId: 'g1',
+            topics: ['ゲーム', 'アニメ'],
+            todayAssignmentId: 'a2',
+            assignments: [
+                item('a1', '2026-11-02', { topic: 'アニメ' }),
+                item('a2', '2026-11-30', { topic: 'アニメ' }),
+                item('g1', '2026-11-09', { topic: 'ゲーム' }),
+                item('g2', '2026-11-16', { topic: 'ゲーム' }),
+                item('g3', '2026-12-21', { topic: 'ゲーム' }),
+                item('n1', '2026-10-26'),
+                item('a3', '2027-01-11', { topic: 'アニメ' }),
+            ],
+        };
+        const groups = classAssignmentGroups(data, now, tz);
+        expect(groups.today.assignment.classroomId).toBe('a2');
+        expect(ids(groups.past)).toEqual([
+            [null, ['n1']],
+            ['ゲーム', ['g2', 'g1']],
+            ['アニメ', ['a1']],
+        ]);
+        expect(ids(groups.later)).toEqual([
+            ['ゲーム', ['g3']],
+            ['アニメ', ['a3']],
+        ]);
+        expect(groups.laterCount).toBe(2);
+    });
+
+    test('a pinned assignment goes to the band; a lesson dated today that is not pinned tops the past', () => {
+        const data = {
+            groupId: 'g1',
+            topics: [],
+            todayAssignmentId: 'd1221',
+            assignments: [
+                item('d1207', '2026-12-07'),
+                item('d1214', '2026-12-14'),
+                item('d1221', '2026-12-21'),
+                item('undecided', '2026-12-01T00:00:00.000Z', { lessonDateUndecided: true }),
+            ],
+        };
+        const groups = classAssignmentGroups(data, now, tz);
+        expect(groups.today).toEqual({ assignment: data.assignments[2], pinned: true });
+        expect(ids(groups.past)).toEqual([[null, ['d1214', 'd1207']]]);
+        expect(ids(groups.later)).toEqual([[null, ['undecided']]]);
+        expect(groups.laterCount).toBe(1);
+    });
+
+    test('upcoming: nearest lesson date first, undecided last in the server order', () => {
+        const data = {
+            groupId: 'g1',
+            topics: [],
+            todayAssignmentId: null,
+            assignments: [
+                item('u1', '2026-11-01T00:00:00.000Z', { lessonDateUndecided: true }),
+                item('d0111', '2027-01-11'),
+                item('u2', '2026-11-02T00:00:00.000Z', { lessonDateUndecided: true }),
+                item('d1221', '2026-12-21'),
+            ],
+        };
+        const groups = classAssignmentGroups(data, now, tz);
+        // 今日も過去も無いので、帯はいちばん近い先の授業日の課題
+        expect(groups.today.assignment.classroomId).toBe('d1221');
+        expect(groups.past).toEqual([]);
+        expect(ids(groups.later)).toEqual([[null, ['d0111', 'u1', 'u2']]]);
+    });
+
+    test('empty without assignments', () => {
+        expect(classAssignmentGroups(null, now, tz)).toEqual({ today: null, past: [], later: [], laterCount: 0 });
     });
 });
 

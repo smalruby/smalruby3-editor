@@ -13,6 +13,7 @@ const data = {
     assignments: [
         { classroomId: 'a1', name: 'はじめに', topic: null, sortDate: '2026-10-20', status: 'submitted' },
         { classroomId: 'a2', name: 'めいろ', topic: 'ゲーム', sortDate: '2026-10-27', status: 'todo' },
+        { classroomId: 'a0', name: 'ねこ', topic: 'ゲーム', sortDate: '2026-10-13', status: 'returned' },
     ],
 };
 
@@ -42,6 +43,9 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         const onSelect = jest.fn();
         renderScreen({ onSelect });
         expect(screen.getByTestId('class-assignments-today')).toHaveTextContent('めいろ');
+        // 📌 は帯にだけ出る（凡例の「📌 = 先生が決めた今日の課題」と対。今日の課題は行に出さない・#3808）
+        expect(screen.getByTestId('class-assignments-today')).toHaveTextContent('📌');
+        expect(screen.getByTestId('class-assignments-list')).not.toHaveTextContent('📌');
         fireEvent.click(screen.getByTestId('class-assignments-today-open'));
         expect(onSelect).toHaveBeenCalledWith(data.assignments[1]);
     });
@@ -57,9 +61,54 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         renderScreen({ onSelect });
         expect(screen.getByTestId('class-assignment-row-a1')).toBeDisabled();
         expect(screen.getByTestId('class-assignment-row-a1')).toHaveTextContent('Submitted');
-        fireEvent.click(screen.getByTestId('class-assignment-row-a2'));
-        expect(onSelect).toHaveBeenCalledWith(data.assignments[1]);
-        expect(screen.getByTestId('class-assignment-row-a2')).toHaveTextContent('10/27');
+        fireEvent.click(screen.getByTestId('class-assignment-row-a0'));
+        expect(onSelect).toHaveBeenCalledWith(data.assignments[2]);
+        expect(screen.getByTestId('class-assignment-row-a0')).toHaveTextContent('10/13');
+    });
+
+    test("today's assignment is only in the band; past rows come newest first (#3808)", () => {
+        const assignments = data.assignments.map((a) => ({ ...a, topic: null }));
+        renderScreen({ classAssignments: { ...data, topics: [], todayAssignmentId: null, assignments } });
+        expect(screen.getByTestId('class-assignments-today')).toHaveTextContent('めいろ');
+        expect(screen.getByTestId('class-assignments-today')).not.toHaveTextContent('📌');
+        expect(screen.queryByTestId('class-assignment-row-a2')).toBeNull();
+        const rows = screen.getAllByTestId(/^class-assignment-row-/).map((el) => el.dataset.testid);
+        expect(rows).toEqual(['class-assignment-row-a1', 'class-assignment-row-a0']);
+    });
+
+    test('later and undecided assignments are folded in "Upcoming assignments (N)" at the bottom (#3808)', () => {
+        const later = [
+            { classroomId: 'f1', name: 'シューティング', topic: 'ゲーム', sortDate: '2026-11-03', status: 'todo' },
+            {
+                classroomId: 'u1',
+                name: 'まとめ',
+                topic: 'ゲーム',
+                sortDate: '2026-10-01T01:00:00.000Z',
+                lessonDateUndecided: true,
+                status: 'todo',
+            },
+        ];
+        renderScreen({ classAssignments: { ...data, assignments: [...data.assignments, ...later] } });
+        const toggle = screen.getByTestId('class-assignments-later-toggle');
+        expect(toggle).toHaveTextContent('Upcoming assignments (2)');
+        expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        expect(toggle).not.toHaveAttribute('aria-controls');
+        expect(screen.queryByTestId('class-assignment-row-f1')).toBeNull();
+        expect(screen.queryByTestId('class-assignment-row-u1')).toBeNull();
+        fireEvent.click(toggle);
+        expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        expect(document.getElementById(toggle.getAttribute('aria-controls'))).toBe(
+            screen.getByTestId('class-assignments-later'),
+        );
+        const rows = screen.getAllByTestId(/^class-assignment-row-/).map((el) => el.dataset.testid);
+        expect(rows.slice(-2)).toEqual(['class-assignment-row-f1', 'class-assignment-row-u1']);
+        fireEvent.click(toggle);
+        expect(screen.queryByTestId('class-assignment-row-f1')).toBeNull();
+    });
+
+    test('no "Upcoming assignments" when every assignment has been taught', () => {
+        renderScreen();
+        expect(screen.queryByTestId('class-assignments-later-toggle')).toBeNull();
     });
 
     test('an undecided lesson date reads "undecided", not the day it was made (#3604)', () => {
@@ -74,6 +123,7 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         renderScreen({
             classAssignments: { ...data, todayAssignmentId: null, assignments: [...data.assignments, undecided] },
         });
+        fireEvent.click(screen.getByTestId('class-assignments-later-toggle'));
         const row = screen.getByTestId('class-assignment-row-u1');
         expect(row).toHaveTextContent('Lesson date undecided');
         expect(row).not.toHaveTextContent('10/27');
