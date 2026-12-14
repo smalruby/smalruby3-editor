@@ -214,7 +214,8 @@ const monthsOf = store => {
 };
 
 const signed = n => (n > 0 ? `+${n}` : `${n}`);
-const cell = s => String(s).replace(/\|/g, '\\|');
+// Escape the backslash first, so that an escaped pipe in the input cannot end the cell.
+const cell = s => String(s).replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
 
 /**
  * Write the summary per month in markdown, the newest month first.

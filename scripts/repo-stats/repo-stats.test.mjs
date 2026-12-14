@@ -154,3 +154,14 @@ test('formatSummary limits the output to the months asked for', () => {
     assert.ok(!md.includes('## 2026-12'));
     assert.ok(md.includes('## 2026-11'));
 });
+
+test('formatSummary escapes the backslash and the pipe in a table cell', () => {
+    let store = emptyStore();
+    store = mergePopular(store, '2026-12-13', {
+        referrers: [{referrer: 'a|b', count: 1, uniques: 1}],
+        paths: [{path: '/x\\|y', title: 't', count: 2, uniques: 1}],
+    });
+    const md = formatSummary(store, ['2026-12']);
+    assert.ok(md.includes('| a\\|b | 1 | 1 |'));
+    assert.ok(md.includes('| /x\\\\\\|y | 2 | 1 |'));
+});
