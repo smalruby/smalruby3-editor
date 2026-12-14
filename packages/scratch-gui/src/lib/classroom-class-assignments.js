@@ -165,6 +165,8 @@ const lessonDateLabel = (sortDate, timeZone) => {
  *   参加の記録があっても「新しい課題」とする（参加したことで状態が取り組み中になるため）。
  * - 前回: 今日の課題を除いた、授業日が今日かそれより前の課題のうち、いちばん新しいもの（同じ日ならサーバーの順の後ろ）。
  *   授業日が未定の課題は前回にしない。無ければ null（1 回目の授業）。
+ * - いまの課題（`current`・#3854）: いま開いている課題が今日の課題でも前回でもないときだけ、その課題。
+ *   ほかのときは null（今日の課題・前回のカードが、いまの課題を出している）。
  * @param {?object} data - class-assignments の応答
  * @param {object} options - いまの状態
  * @param {?string} options.currentClassroomId - いま開いている課題
@@ -172,7 +174,8 @@ const lessonDateLabel = (sortDate, timeZone) => {
  * @param {number} options.now - いまの時刻（ms epoch）
  * @param {string} [options.timeZone] - 時間帯（テスト用。既定は利用者の時間帯）
  * @returns {?{today: {assignment: object, pinned: boolean, kind: string, isCurrent: boolean, dateLabel: ?string},
- *   previous: ?{assignment: object, isCurrent: boolean, dateLabel: ?string, needsSubmit: boolean}}}
+ *   previous: ?{assignment: object, isCurrent: boolean, dateLabel: ?string, needsSubmit: boolean},
+ *   current: ?{assignment: object, isCurrent: boolean, dateLabel: ?string, needsSubmit: boolean}}}
  *   ストリーム。クラスの課題でない・今日の課題が決まらないときは null（いまの画面のまま）
  */
 const classStreamOf = (data, { currentClassroomId, joinedToday = false, now, timeZone }) => {
@@ -197,6 +200,21 @@ const classStreamOf = (data, { currentClassroomId, joinedToday = false, now, tim
             previous = { item, key, order };
         }
     });
+    const needsSubmitOf = (item) => item.status !== 'submitted' && item.status !== 'returned';
+    // いま開いている課題が今日の課題でも前回でもないとき（#3854）: その課題も出さないと、続ける・出すができない。
+    // 一覧に無い（アーカイブされた・読み違い）ときも、名前はセッションのもので出せるので classroomId だけで返す。
+    let current = null;
+    if (currentClassroomId && !todayIsCurrent && !(previous && previous.item.classroomId === currentClassroomId)) {
+        const item = data.assignments.find((a) => a && a.classroomId === currentClassroomId);
+        current = item
+            ? { assignment: item, isCurrent: true, dateLabel: dateLabelOf(item), needsSubmit: needsSubmitOf(item) }
+            : {
+                  assignment: { classroomId: currentClassroomId },
+                  isCurrent: true,
+                  dateLabel: null,
+                  needsSubmit: true,
+              };
+    }
     return {
         today: {
             assignment: todayItem,
@@ -210,9 +228,10 @@ const classStreamOf = (data, { currentClassroomId, joinedToday = false, now, tim
                   assignment: previous.item,
                   isCurrent: previous.item.classroomId === currentClassroomId,
                   dateLabel: dateLabelOf(previous.item),
-                  needsSubmit: previous.item.status !== 'submitted' && previous.item.status !== 'returned',
+                  needsSubmit: needsSubmitOf(previous.item),
               }
             : null,
+        current,
     };
 };
 

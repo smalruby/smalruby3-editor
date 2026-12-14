@@ -3134,6 +3134,10 @@ export default {
     'gui.classroom.stream.previous': 'ぜんかい',
     'gui.classroom.stream.previousWithDate': 'ぜんかい {date}',
     'gui.classroom.stream.submit': 'ていしゅつする',
+    'gui.classroom.stream.current': 'いまの かだい',
+    'gui.classroom.stream.currentWithDate': 'いまの かだい {date}',
+    'gui.classroom.stream.continue': 'つづける',
+    'gui.classroom.stream.continueLesson': 'レッスンを つづける',
     'gui.commandList.category.music': 'おんがく',
     'gui.commandList.category.pen': 'ペン',
 };

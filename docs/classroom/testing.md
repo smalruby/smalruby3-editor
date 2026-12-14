@@ -199,6 +199,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-stream-today-head` | div | 今日の課題がいま開いている課題のとき、画面の上の「今日の課題」と札の 1 行 |
 | `classroom-stream-today-kind` | span | 札「新しい課題」/「前回のつづき」（`data-kind` が `new` / `continue`） |
 | `classroom-stream-previous` / `classroom-stream-previous-name` / `classroom-stream-previous-submit` | div / span / button | 「前回」のカード・課題名・［提出する］（状態の札は `class-assignment-status`） |
+| `classroom-stream-current` / `classroom-stream-current-name` / `classroom-stream-current-continue` / `classroom-stream-current-submit` | div / span / button / button | おかえりなさいの「いまの課題」のカード（いま開いている課題が今日の課題でも前回でもないとき）・課題名・［つづける］か［レッスンを続ける］・［提出する］（状態の札は `class-assignment-status`） |
 | `classroom-stream-wrong-seat` | button | おかえりなさいのストリームの「出席番号がちがう」 |
 
 主ボタン（`StudentMainButton`）と小さな文字のリンク（`StudentTextLink`）は、使う画面が `dataTestId` で data-testid を決める。主ボタンの説明の小さい字は `<主ボタンの data-testid>-note`。

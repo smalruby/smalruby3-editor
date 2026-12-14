@@ -2697,6 +2697,10 @@ export default {
     'gui.classroom.stream.previous': 'Last time',
     'gui.classroom.stream.previousWithDate': 'Last time {date}',
     'gui.classroom.stream.submit': 'Submit',
+    'gui.classroom.stream.current': 'Current assignment',
+    'gui.classroom.stream.currentWithDate': 'Current assignment {date}',
+    'gui.classroom.stream.continue': 'Continue',
+    'gui.classroom.stream.continueLesson': 'Continue the lesson',
     'gui.commandList.category.music': 'Music',
     'gui.commandList.category.pen': 'Pen',
     'gui.googleAuthError.adminPolicy':

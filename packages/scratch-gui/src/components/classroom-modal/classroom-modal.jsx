@@ -4,11 +4,12 @@ import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
 import { formatStudentClassName } from '../../lib/classroom-class-label.js';
 import { isResubmit } from '../../lib/classroom-menu-submit.js';
+import { canSubmitAssignment } from '../../lib/lessons/assignment-progress.js';
 import Box from '../box/box.jsx';
 import styles from './classroom-modal.css';
 import StudentAssignmentPanel from './student-assignment-panel.jsx';
 import StudentClassAssignments from './student-class-assignments.jsx';
-import { StudentStreamPrevious, StudentStreamToday } from './student-class-stream.jsx';
+import { StudentStreamCurrent, StudentStreamPrevious, StudentStreamToday } from './student-class-stream.jsx';
 import StudentJoinForm from './student-join-form.jsx';
 import StudentJoinedConfirmation from './student-joined-confirmation.jsx';
 import partStyles from './student-screen-parts.css';
@@ -122,6 +123,16 @@ const ClassroomModal = ({
     // 課題パネルが出ているときは、「課題の一覧」をパネルの下ではなく見出しの行に置く。下に 1 行足すと、
     // いちばん長いパネル（最後のページで「ほかの始め方」を開いた）が 1300×600 で縦にスクロールするため。
     const panelClassLinks = showClassLinks && assignmentJustJoined && !streamFull;
+    // いまの課題が今日の課題でも前回でもないとき（#3854）、おかえりなさいに「いまの課題」のカードを足す。
+    // 提出の状態・レッスンはセッションのもの（一覧は開いたときに読んだもので、提出のあとに古くなる）。
+    const streamCurrent = streamFull && phase === 'student-status' && stream.current ? stream.current : null;
+    const currentStatus = classroomState?.submissionStatus || 'todo';
+    const currentLesson = lessonStatus && studentLesson ? studentLesson : null;
+    const currentLessonMain = !!currentLesson && !canSubmitAssignment(currentLesson, lessonStatus);
+    const currentCanSubmit =
+        currentStatus !== 'submitted' &&
+        currentStatus !== 'returned' &&
+        (!currentLesson || (!!currentLesson.submitWork && !currentLessonMain));
 
     return (
         <Modal
@@ -298,6 +309,22 @@ const ClassroomModal = ({
                         statusCheckedSeq={statusCheckedSeq}
                         onTrack={onTrack}
                         onWrongSeat={onWrongSeat}
+                    />
+                )}
+
+                {/* 「いまの課題」のカード（#3854）: 今日の課題でも前回でもない課題を開いているとき */}
+                {streamCurrent && (
+                    <StudentStreamCurrent
+                        canSubmit={currentCanSubmit}
+                        current={streamCurrent}
+                        fallbackName={classroomState?.assignmentName || null}
+                        isLoading={isLoading}
+                        lessonMain={currentLessonMain}
+                        showStatus={!currentLesson || !!currentLesson.submitWork}
+                        status={currentStatus}
+                        onContinue={onClose}
+                        onStartLesson={onStartLesson || onClose}
+                        onSubmit={onSubmitPrevious}
                     />
                 )}
 

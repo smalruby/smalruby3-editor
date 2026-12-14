@@ -3062,6 +3062,10 @@ export default {
     'gui.classroom.stream.previous': '前回',
     'gui.classroom.stream.previousWithDate': '前回 {date}',
     'gui.classroom.stream.submit': '提出する',
+    'gui.classroom.stream.current': 'いまの課題',
+    'gui.classroom.stream.currentWithDate': 'いまの課題 {date}',
+    'gui.classroom.stream.continue': 'つづける',
+    'gui.classroom.stream.continueLesson': 'レッスンを続ける',
     'gui.commandList.category.music': '音楽',
     'gui.commandList.category.pen': 'ペン',
 };

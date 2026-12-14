@@ -100,6 +100,13 @@
     white-space: nowrap;
 }
 
+/* 「いまの課題」のカード（#3854）の［つづける］［提出する］を横に並べる */
+.buttons {
+    display: flex;
+    flex: none;
+    gap: 0.5rem;
+}
+
 /* 主ボタンは今日の課題の［はじめる］だけ（1 画面に 1 つ）。［提出する］は白地の控えめなボタン */
 .previous-button {
     flex: none;
