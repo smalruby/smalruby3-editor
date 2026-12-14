@@ -53,11 +53,11 @@ const RubyToolbar = (props) => {
         placeRules(next.inMenu);
     }, [placeRules]);
 
-    // Measure again with the rules in the toolbar when they change: their width changes.
+    // Measure again with the rules in the toolbar when they or the locale change: their width changes.
     useLayoutEffect(() => {
         rulesFullWidthRef.current = 0;
         placeRules(false);
-    }, [dnclMode, problemSettingsPatternId, placeRules]);
+    }, [dnclMode, problemSettingsPatternId, intl.locale, placeRules]);
 
     // Before the paint, so that the toolbar is never seen too wide; again after the rules have moved, and when
     // the letters change (the pattern is read from the editor text while the student writes, and the locale).
