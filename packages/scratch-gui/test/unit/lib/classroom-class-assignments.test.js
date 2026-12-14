@@ -359,6 +359,38 @@ describe('classStreamOf (#3810)', () => {
         expect(streamOf(null, { currentClassroomId: 'c1' })).toBeNull();
     });
 
+    test('the open assignment that is neither today nor previous is the current card (#3854)', () => {
+        const stream = streamOf(lessons, { currentClassroomId: 'c1', joinedToday: false });
+        expect(stream.current.assignment.classroomId).toBe('c1');
+        expect(stream.current.isCurrent).toBe(true);
+        expect(stream.current.dateLabel).toBe('10/13');
+        expect(stream.current.needsSubmit).toBe(false);
+        const todo = streamOf(
+            {
+                ...lessons,
+                assignments: lessons.assignments.map((a) => (a.classroomId === 'c1' ? { ...a, status: 'todo' } : a)),
+            },
+            { currentClassroomId: 'c1' },
+        );
+        expect(todo.current.needsSubmit).toBe(true);
+    });
+
+    test('no current card when the open assignment is today or previous (#3854)', () => {
+        expect(streamOf(lessons, { currentClassroomId: 'c3' }).current).toBeNull();
+        expect(streamOf(lessons, { currentClassroomId: 'c2' }).current).toBeNull();
+    });
+
+    test('the open assignment missing from the list still gets a current card without a date (#3854)', () => {
+        const stream = streamOf(lessons, { currentClassroomId: 'gone' });
+        expect(stream.current).toEqual({
+            assignment: { classroomId: 'gone' },
+            isCurrent: true,
+            dateLabel: null,
+            needsSubmit: true,
+        });
+        expect(streamOf(lessons, { currentClassroomId: null }).current).toBeNull();
+    });
+
     test('an undecided today has no date label', () => {
         const data = {
             ...lessons,

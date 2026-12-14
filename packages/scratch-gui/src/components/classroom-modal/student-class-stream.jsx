@@ -168,4 +168,119 @@ StudentStreamPrevious.propTypes = {
     onSubmit: PropTypes.func.isRequired,
 };
 
-export { StudentStreamPrevious, StudentStreamToday };
+/**
+ * 「いまの課題」のカード（#3854）: いま開いている課題が今日の課題でも前回でもないときだけ、おかえりなさいに出す。
+ * 「前回」のカードと同じ形（白地の控えめなボタン）。主ボタンは今日の課題の［はじめる］1 つのまま。
+ * ［つづける］（レッスンの目標がまだならば［レッスンを続ける］）と、まだ出していなければ［提出する］（その場で提出を始める）。
+ * @param {object} props - component props
+ * @param {object} props.current - classStreamOf の current
+ * @param {?string} props.fallbackName - 一覧に名前が無いときの課題名（セッションのもの）
+ * @param {string} props.status - 自分の状態（todo / submitted / returned。セッションの提出の状態から）
+ * @param {boolean} props.canSubmit - ［提出する］を出す
+ * @param {boolean} props.lessonMain - レッスンの目標がまだ（［つづける］の代わりに［レッスンを続ける］）
+ * @param {boolean} props.isLoading - 問い合わせ中
+ * @param {Function} props.onContinue - ［つづける］: 何も読み込まずに閉じる
+ * @param {Function} props.onStartLesson - ［レッスンを続ける］
+ * @param {Function} props.onSubmit - ［提出する］ (current)
+ * @returns {React.ReactElement} the card
+ */
+const StudentStreamCurrent = ({
+    current,
+    fallbackName = null,
+    status,
+    canSubmit = false,
+    lessonMain = false,
+    isLoading = false,
+    onContinue,
+    onStartLesson,
+    onSubmit,
+}) => {
+    const handleSubmit = useCallback(() => onSubmit(current), [onSubmit, current]);
+    const handleContinue = useCallback(
+        () => (lessonMain ? onStartLesson() : onContinue()),
+        [lessonMain, onStartLesson, onContinue],
+    );
+    return (
+        <div className={`${styles.card} ${styles.previous}`} data-testid="classroom-stream-current">
+            <div className={styles.previousText}>
+                <div className={styles.label}>
+                    {current.dateLabel ? (
+                        <FormattedMessage
+                            defaultMessage="Current assignment {date}"
+                            description="Label of the card of the open assignment on the student class stream (neither today's nor the last one), with its lesson date"
+                            id="gui.classroom.stream.currentWithDate"
+                            values={{ date: current.dateLabel }}
+                        />
+                    ) : (
+                        <FormattedMessage
+                            defaultMessage="Current assignment"
+                            description="Label of the card of the open assignment on the student class stream (neither today's nor the last one)"
+                            id="gui.classroom.stream.current"
+                        />
+                    )}
+                </div>
+                <div className={styles.previousName}>
+                    <span className={styles.previousNameText} data-testid="classroom-stream-current-name">
+                        {current.assignment.name || fallbackName || ''}
+                    </span>
+                    <StatusBadge status={status} />
+                </div>
+            </div>
+            <div className={styles.buttons}>
+                <button
+                    className={styles.previousButton}
+                    data-testid="classroom-stream-current-continue"
+                    disabled={isLoading}
+                    type="button"
+                    onClick={handleContinue}
+                >
+                    {lessonMain ? (
+                        <FormattedMessage
+                            defaultMessage="Continue the lesson"
+                            description="Button on the open assignment card of the student class stream: open the lesson's challenges"
+                            id="gui.classroom.stream.continueLesson"
+                        />
+                    ) : (
+                        <FormattedMessage
+                            defaultMessage="Continue"
+                            description="Button on the open assignment card of the student class stream: close and keep working on it"
+                            id="gui.classroom.stream.continue"
+                        />
+                    )}
+                </button>
+                {canSubmit && (
+                    <button
+                        className={styles.previousButton}
+                        data-testid="classroom-stream-current-submit"
+                        disabled={isLoading}
+                        type="button"
+                        onClick={handleSubmit}
+                    >
+                        <FormattedMessage
+                            defaultMessage="Submit"
+                            description="Button on the previous assignment card of the student class stream: open it to submit"
+                            id="gui.classroom.stream.submit"
+                        />
+                    </button>
+                )}
+            </div>
+        </div>
+    );
+};
+
+StudentStreamCurrent.propTypes = {
+    current: PropTypes.shape({
+        assignment: PropTypes.object.isRequired,
+        dateLabel: PropTypes.string,
+    }).isRequired,
+    fallbackName: PropTypes.string,
+    status: PropTypes.string.isRequired,
+    canSubmit: PropTypes.bool,
+    lessonMain: PropTypes.bool,
+    isLoading: PropTypes.bool,
+    onContinue: PropTypes.func.isRequired,
+    onStartLesson: PropTypes.func.isRequired,
+    onSubmit: PropTypes.func.isRequired,
+};
+
+export { StudentStreamCurrent, StudentStreamPrevious, StudentStreamToday };

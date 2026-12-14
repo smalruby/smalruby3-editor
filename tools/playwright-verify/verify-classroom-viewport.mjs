@@ -67,6 +67,7 @@ const DOC_SHOT_NAMES = {
     'student-class-assignment-switch-kick': ['0370-student-class-assignment-switch-kick.png'],
     'student-class-assignments-kick-pending': ['0371-student-class-assignments-kick-pending.png'],
     'student-status-stream': ['0372-student-welcome-stream.png'],
+    'student-status-stream-current': ['0383-student-welcome-stream-current.png'],
     // みんなの作品パネル + ビューア (#1210) は peer viewer のブロックで撮る: 0318-student-peer-viewer.png
 };
 
@@ -1368,6 +1369,40 @@ const measureClassAssignments = (page) =>
         who: 'student',
         name: 'student-joined (class stream: today card + previous + assignment list link)',
         shot: 'student-joined-stream',
+        primary: '[data-testid="classroom-open-class-assignments"]',
+    });
+    await ctx.close();
+}
+
+// 1b. おかえりなさいで、いまの課題が今日の課題でも前回でもない (#3854): 今日の課題・いまの課題・前回のカード
+{
+    // いまの課題 (c1) を 2 週前に、前回を c5 (1 週前) にする
+    const data = {
+        ...CLASS_ASSIGNMENTS,
+        assignments: CLASS_ASSIGNMENTS.assignments.map((a) => {
+            if (a.classroomId === 'c1') return { ...a, sortDate: lessonDay(-14) };
+            if (a.classroomId === 'c5') return { ...a, sortDate: lessonDay(-7), status: 'inProgress' };
+            return a;
+        }),
+    };
+    const { ctx, page } = await studentPage({
+        storage: { 'smalruby:classroom': session({ groupId: 'g1', classYear: 2026 }) },
+        routes: async (p) => {
+            await routeWelcomeBack(null)(p);
+            await p.route('**/classrooms/c1/class-assignments', (r) => r.fulfill({ json: data }));
+            await p.route('**/classrooms/verify-session', (r) =>
+                r.fulfill({ json: { valid: true, hasAssignment: true, submission: null, todayAssignmentId: 'c4' } }),
+            );
+        },
+    });
+    await addBlock(page);
+    await openModal(page);
+    await page.locator('[data-testid="classroom-stream-current"]').waitFor({ timeout: 10000 });
+    await page.waitForTimeout(800);
+    await judge(page, {
+        who: 'student',
+        name: 'student-status (welcome back: class stream + the open assignment that is neither today nor previous)',
+        shot: 'student-status-stream-current',
         primary: '[data-testid="classroom-open-class-assignments"]',
     });
     await ctx.close();

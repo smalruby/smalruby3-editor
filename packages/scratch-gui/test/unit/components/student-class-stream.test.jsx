@@ -8,6 +8,7 @@ import React from 'react';
 import { IntlProvider } from 'react-intl';
 import ClassroomModal from '../../../src/components/classroom-modal/classroom-modal.jsx';
 import {
+    StudentStreamCurrent,
     StudentStreamPrevious,
     StudentStreamToday,
 } from '../../../src/components/classroom-modal/student-class-stream.jsx';
@@ -37,6 +38,14 @@ const previous = (over = {}) => ({
     assignment: { classroomId: 'c2', name: '第2時 くりかえし', status: 'inProgress' },
     isCurrent: false,
     dateLabel: '10/20',
+    needsSubmit: true,
+    ...over,
+});
+
+const current = (over = {}) => ({
+    assignment: { classroomId: 'c1', name: '第1時 はじめに', status: 'inProgress' },
+    isCurrent: true,
+    dateLabel: '10/13',
     needsSubmit: true,
     ...over,
 });
@@ -80,6 +89,65 @@ describe('StudentStreamPrevious', () => {
         inIntl(<StudentStreamPrevious previous={p} onSubmit={jest.fn()} />);
         expect(screen.getByTestId('class-assignment-status')).toHaveTextContent('Returned');
         expect(screen.queryByTestId('classroom-stream-previous-submit')).toBeNull();
+    });
+});
+
+describe('StudentStreamCurrent (#3854)', () => {
+    test('the open assignment with ［つづける］ and ［提出する］', () => {
+        const onContinue = jest.fn();
+        const onSubmit = jest.fn();
+        inIntl(
+            <StudentStreamCurrent
+                canSubmit
+                current={current()}
+                status="todo"
+                onContinue={onContinue}
+                onStartLesson={jest.fn()}
+                onSubmit={onSubmit}
+            />,
+        );
+        expect(screen.getByTestId('classroom-stream-current')).toHaveTextContent('Current assignment 10/13');
+        expect(screen.getByTestId('classroom-stream-current-name')).toHaveTextContent('第1時 はじめに');
+        expect(screen.getByTestId('class-assignment-status')).toHaveTextContent('Not yet');
+        fireEvent.click(screen.getByTestId('classroom-stream-current-continue'));
+        expect(onContinue).toHaveBeenCalled();
+        fireEvent.click(screen.getByTestId('classroom-stream-current-submit'));
+        expect(onSubmit).toHaveBeenCalledWith(current());
+    });
+
+    test('a submitted one has no ［提出する］; the name falls back to the session’s', () => {
+        inIntl(
+            <StudentStreamCurrent
+                current={current({ assignment: { classroomId: 'c1' }, dateLabel: null })}
+                fallbackName="第1時（セッション）"
+                status="submitted"
+                onContinue={jest.fn()}
+                onStartLesson={jest.fn()}
+                onSubmit={jest.fn()}
+            />,
+        );
+        expect(screen.getByTestId('classroom-stream-current-name')).toHaveTextContent('第1時（セッション）');
+        expect(screen.getByTestId('class-assignment-status')).toHaveTextContent('Submitted');
+        expect(screen.queryByTestId('classroom-stream-current-submit')).toBeNull();
+    });
+
+    test('a lesson not cleared yet: ［レッスンを続ける］', () => {
+        const onStartLesson = jest.fn();
+        const onContinue = jest.fn();
+        inIntl(
+            <StudentStreamCurrent
+                lessonMain
+                current={current()}
+                status="todo"
+                onContinue={onContinue}
+                onStartLesson={onStartLesson}
+                onSubmit={jest.fn()}
+            />,
+        );
+        fireEvent.click(screen.getByTestId('classroom-stream-current-continue'));
+        expect(onStartLesson).toHaveBeenCalled();
+        expect(onContinue).not.toHaveBeenCalled();
+        expect(screen.getByTestId('classroom-stream-current-continue')).toHaveTextContent('Continue the lesson');
     });
 });
 
@@ -132,6 +200,51 @@ describe('ClassroomModal with the class stream', () => {
         expect(screen.getByTestId('classroom-stream-today-head')).toBeInTheDocument();
         expect(screen.getByTestId('classroom-stream-previous')).toBeInTheDocument();
         expect(screen.queryByTestId('classroom-stream-wrong-seat')).toBeNull();
+    });
+
+    test('welcome back: the open assignment that is neither today nor previous gets its card (#3854)', () => {
+        const onClose = jest.fn();
+        const onSubmitPrevious = jest.fn();
+        renderModal({
+            classStream: { today: today(), previous: previous(), current: current() },
+            classroomState: {
+                classroomId: 'c1',
+                groupId: 'g1',
+                className: '6年1組',
+                seatNumber: 12,
+                submissionStatus: null,
+            },
+            onClose,
+            onSubmitPrevious,
+        });
+        expect(screen.getByTestId('classroom-stream-today-start')).toBeInTheDocument();
+        expect(screen.getByTestId('classroom-stream-current')).toBeInTheDocument();
+        expect(screen.getByTestId('classroom-stream-previous')).toBeInTheDocument();
+        fireEvent.click(screen.getByTestId('classroom-stream-current-continue'));
+        expect(onClose).toHaveBeenCalled();
+        fireEvent.click(screen.getByTestId('classroom-stream-current-submit'));
+        expect(onSubmitPrevious).toHaveBeenCalledWith(current());
+    });
+
+    test('the current card follows the session’s submission status (#3854)', () => {
+        renderModal({
+            classStream: { today: today(), previous: null, current: current() },
+            classroomState: {
+                classroomId: 'c1',
+                groupId: 'g1',
+                className: '6年1組',
+                seatNumber: 12,
+                submissionStatus: 'submitted',
+            },
+        });
+        expect(screen.queryByTestId('classroom-stream-current-submit')).toBeNull();
+    });
+
+    test('no current card right after joining, nor when today is the open assignment (#3854)', () => {
+        renderModal({ phase: 'student-joined', classStream: { today: today(), previous: null, current: current() } });
+        expect(screen.queryByTestId('classroom-stream-current')).toBeNull();
+        renderModal({ classStream: { today: today({ isCurrent: true }), previous: null, current: null } });
+        expect(screen.queryByTestId('classroom-stream-current')).toBeNull();
     });
 
     test('without a stream the screen is as before', () => {
