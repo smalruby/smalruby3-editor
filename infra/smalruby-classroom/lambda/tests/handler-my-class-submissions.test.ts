@@ -208,6 +208,21 @@ describe('GET /classrooms/{id}/my-class-submissions', () => {
     expect(c1.submission).toBeNull();
   });
 
+  test('TTL が切れた提出は無いものとして扱う（消えるのを待っている行を見せない）', async () => {
+    tables.ClassroomSubmissions.push(
+      submission('c1', 'live', 5, { submittedAt: '2026-10-01T00:00:00.000Z' }),
+      submission('c1', 'expired', 5, { submittedAt: '2026-10-05T00:00:00.000Z', ttl: Math.floor(Date.now() / 1000) - 60 }),
+      submission('c3', 'gone', 5, { ttl: Math.floor(Date.now() / 1000) - 60 }),
+    );
+    const res = await list();
+    const c1 = res.body.assignments.find((a: Row) => a.classroomId === 'c1');
+    expect(c1.status).toBe('submitted');
+    expect(c1.submission.thumbnailUrl).toBe('https://signed.example/c1/live/thumbnail.png');
+    const c3 = res.body.assignments.find((a: Row) => a.classroomId === 'c3');
+    expect(c3.status).toBe('todo');
+    expect(c3.submission).toBeNull();
+  });
+
   test('パスとセッションの課題が違えば 401', async () => {
     expect((await list('c1')).status).toBe(401);
   });

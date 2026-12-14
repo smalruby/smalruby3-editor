@@ -2872,6 +2872,17 @@ async function handleListContinuableSubmissions(
   };
 }
 
+/** Presigned GET URL of a submission's stage thumbnail; null when it has none. */
+async function thumbnailUrlOf(item: Record<string, unknown>): Promise<string | null> {
+  return item.thumbnailS3Key
+    ? getSignedUrl(
+      s3Client,
+      new GetObjectCommand({ Bucket: SUBMISSIONS_BUCKET, Key: item.thumbnailS3Key as string }),
+      { expiresIn: PRESIGNED_URL_DOWNLOAD_EXPIRY },
+    )
+    : null;
+}
+
 /** Presigned GET URLs of a submission's block screenshots, in order. */
 async function screenshotUrlsOf(item: Record<string, unknown>): Promise<string[]> {
   const ssCount = typeof item.screenshotCount === 'number' ? item.screenshotCount : 0;
@@ -2943,13 +2954,7 @@ async function handleListPeerSubmissions(
   const submissions = await Promise.all(visible.map(async item => ({
     seatNumber: seatNumberOfMemberId(item.memberId),
     submittedAt: item.submittedAt || null,
-    thumbnailUrl: item.thumbnailS3Key
-      ? await getSignedUrl(
-        s3Client,
-        new GetObjectCommand({ Bucket: SUBMISSIONS_BUCKET, Key: item.thumbnailS3Key as string }),
-        { expiresIn: PRESIGNED_URL_DOWNLOAD_EXPIRY },
-      )
-      : null,
+    thumbnailUrl: await thumbnailUrlOf(item),
     screenshotUrls: await screenshotUrlsOf(item),
     screenshotLabels: screenshotLabelsOf(item),
   })));
@@ -3709,7 +3714,8 @@ async function loadSeatClassAssignments(sessionToken: string, classroomId: strin
   const rows = await Promise.all(active.map(async (item) => {
     const id = item.classroomId as string;
     const [submissions, membership] = await Promise.all([
-      querySeatSubmissions(id, session.memberId),
+      // TTL が切れて消えるのを待っている提出は、もう無いものとして読む（peer-submissions・continuable-submissions と同じ）。
+      querySeatSubmissions(id, session.memberId).then(items => items.filter(sub => !isTtlExpired(sub, nowSec))),
       id === classroomId
         ? Promise.resolve(own.Item)
         : docClient.send(new GetCommand({
@@ -3789,13 +3795,7 @@ async function handleListMyClassSubmissions(
     submission: latest
       ? {
         submittedAt: latest.submittedAt || null,
-        thumbnailUrl: latest.thumbnailS3Key
-          ? await getSignedUrl(
-            s3Client,
-            new GetObjectCommand({ Bucket: SUBMISSIONS_BUCKET, Key: latest.thumbnailS3Key as string }),
-            { expiresIn: PRESIGNED_URL_DOWNLOAD_EXPIRY },
-          )
-          : null,
+        thumbnailUrl: await thumbnailUrlOf(latest),
         screenshotUrls: await screenshotUrlsOf(latest),
         screenshotLabels: screenshotLabelsOf(latest),
         teacherComment: latest.status === 'returned' ? (latest.teacherComment || null) : null,
