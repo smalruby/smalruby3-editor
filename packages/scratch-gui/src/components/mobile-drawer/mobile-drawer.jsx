@@ -1,6 +1,6 @@
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { defineMessages, FormattedMessage, injectIntl } from 'react-intl';
 import { connect } from 'react-redux';
@@ -11,6 +11,15 @@ import SB3Downloader from '../../containers/sb3-downloader.jsx';
 import TurboMode from '../../containers/turbo-mode.jsx';
 import { isBugReportConfigured } from '../../lib/bug-report-api.js';
 import { isClassroomConfigured } from '../../lib/classroom-api';
+import {
+    decideGoogleDriveSaveAlert,
+    GOOGLE_DRIVE_SAVE_ALERT_CLOSE_SAVING,
+    GOOGLE_DRIVE_SAVE_ALERT_SAVED,
+    GOOGLE_DRIVE_SAVE_ALERT_SAVING,
+    GOOGLE_DRIVE_SAVED_ALERT_ID,
+    GOOGLE_DRIVE_SAVING_ALERT_ID,
+    mergeGoogleDriveSaveStatus,
+} from '../../lib/google-drive-save-alert';
 import intlShape from '../../lib/intlShape';
 import {
     menuLessonsProps,
@@ -26,6 +35,7 @@ import { persistDisplayMode } from '../../lib/settings/display-mode/persistence.
 import { messages as rubyVersionMessages, rubyVersionMap, VERSION_1 } from '../../lib/settings/ruby-version/index.js';
 import { persistRubyVersion } from '../../lib/settings/ruby-version/persistence.js';
 import sharedMessages from '../../lib/shared-messages';
+import { closeAlertWithId, showAlertWithTimeout, showStandardAlert } from '../../reducers/alerts';
 import { openBugReportModal } from '../../reducers/bug-report.js';
 import { openClassroomModal, openTeacherModal } from '../../reducers/classroom.js';
 import { setConnectionModalExtensionId } from '../../reducers/connection-modal.js';
@@ -264,6 +274,11 @@ const hasV2Features = (vm) => {
  * @param {string} [props.projectFilename] - GoogleDriveSaverHOC 注入（ダイアログの初めのファイル名）
  * @param {Function} [props.onCancelGoogleDriveSave] - GoogleDriveSaverHOC 注入
  * @param {Function} [props.onSaveToGoogleDrive] - GoogleDriveSaverHOC 注入
+ * @param {string} [props.googleDriveSaveStatus] - GoogleDriveSaverHOC 注入（コピーを保存の状態）
+ * @param {string} [props.googleDriveSaveDirectStatus] - GoogleDriveSaverHOC 注入（直ちに保存の状態）
+ * @param {Function} [props.onShowGoogleDriveSavingAlert] - 「保存中…」のアラートを出す
+ * @param {Function} [props.onShowGoogleDriveSavedAlert] - 「保存しました」のアラートを出す
+ * @param {Function} [props.onCloseGoogleDriveSavingAlert] - 「保存中…」のアラートを閉じる
  * @param {Function} props.onStartSelectingUrlLoad - Scratch URL ローダーモーダル
  * @param {Function} props.onOpenWelcomeModal - ウェルカムモーダルを開く (#658)
  * @param {Function} props.onOpenLessonsLibrary - レッスン表を開く
@@ -293,6 +308,11 @@ const MobileDrawerComponent = ({
     projectFilename,
     onCancelGoogleDriveSave,
     onSaveToGoogleDrive,
+    googleDriveSaveStatus,
+    googleDriveSaveDirectStatus,
+    onShowGoogleDriveSavingAlert,
+    onShowGoogleDriveSavedAlert,
+    onCloseGoogleDriveSavingAlert,
     onStartSelectingUrlLoad,
     onOpenWelcomeModal,
     onOpenLessonsLibrary,
@@ -300,6 +320,21 @@ const MobileDrawerComponent = ({
     intl,
 }) => {
     const [expandedSet, setExpandedSet] = useState(() => new Set());
+
+    /*
+     * Google ドライブへの保存の知らせ（#3766）。スマホにはメニューバーの「保存中…」「保存しました」が
+     * 無く、ドロワーは保存を押すと閉じるので、保存の状態の変化を見てアラートで知らせる。
+     * ドロワーは閉じても描かれ続けるので、閉じたあとの変化も拾える。
+     */
+    const driveSaveStatus = mergeGoogleDriveSaveStatus(googleDriveSaveStatus, googleDriveSaveDirectStatus);
+    const prevDriveSaveStatusRef = useRef(driveSaveStatus);
+    useEffect(() => {
+        const action = decideGoogleDriveSaveAlert(prevDriveSaveStatusRef.current, driveSaveStatus);
+        prevDriveSaveStatusRef.current = driveSaveStatus;
+        if (action === GOOGLE_DRIVE_SAVE_ALERT_SAVING) onShowGoogleDriveSavingAlert?.();
+        else if (action === GOOGLE_DRIVE_SAVE_ALERT_SAVED) onShowGoogleDriveSavedAlert?.();
+        else if (action === GOOGLE_DRIVE_SAVE_ALERT_CLOSE_SAVING) onCloseGoogleDriveSavingAlert?.();
+    }, [driveSaveStatus, onShowGoogleDriveSavingAlert, onShowGoogleDriveSavedAlert, onCloseGoogleDriveSavingAlert]);
     const isExpanded = (key) => expandedSet.has(key);
     const toggleExpanded = useCallback(
         (key) =>
@@ -891,6 +926,11 @@ MobileDrawerComponent.propTypes = {
     projectFilename: PropTypes.string,
     onCancelGoogleDriveSave: PropTypes.func,
     onSaveToGoogleDrive: PropTypes.func,
+    googleDriveSaveStatus: PropTypes.string,
+    googleDriveSaveDirectStatus: PropTypes.string,
+    onShowGoogleDriveSavingAlert: PropTypes.func,
+    onShowGoogleDriveSavedAlert: PropTypes.func,
+    onCloseGoogleDriveSavingAlert: PropTypes.func,
     onStartSelectingUrlLoad: PropTypes.func.isRequired,
     onOpenWelcomeModal: PropTypes.func.isRequired,
     onOpenLessonsLibrary: PropTypes.func.isRequired,
@@ -925,6 +965,9 @@ const mapDispatchToProps = (dispatch) => ({
     onOpenWelcomeModal: () => dispatch(openWelcomeModal()),
     onOpenLessonsLibrary: (target) => openMenuLessonsLibrary(dispatch, target),
     onReportBug: () => dispatch(openBugReportModal()),
+    onShowGoogleDriveSavingAlert: () => dispatch(showStandardAlert(GOOGLE_DRIVE_SAVING_ALERT_ID)),
+    onShowGoogleDriveSavedAlert: () => showAlertWithTimeout(dispatch, GOOGLE_DRIVE_SAVED_ALERT_ID),
+    onCloseGoogleDriveSavingAlert: () => dispatch(closeAlertWithId(GOOGLE_DRIVE_SAVING_ALERT_ID)),
 });
 
 const MobileDrawer = compose(
