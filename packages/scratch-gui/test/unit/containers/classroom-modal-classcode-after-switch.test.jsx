@@ -219,6 +219,21 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
             expect(mockVerifySession).not.toHaveBeenCalled();
         });
 
+        // 参加コードの URL で移ったときは、参加コードで参加したときと同じく前回の課題のコメントを出す。
+        // 次の週の授業で先生が映す URL を開いた生徒は、前の週のセッションを持ったまま switch で移るため (#3847)。
+        test('参加コードの URL で移ったときは、前回の課題のコメントを出す', async () => {
+            mockClasscode = 'aaaaaa';
+            mockLookupClassroom.mockResolvedValue(lookup('c-a'));
+            const previousComment = { assignmentName: '課題B', teacherComment: 'よくできました' };
+            mockSwitchClassroom.mockResolvedValue({ ...moved, previousComment });
+            renderModal(MOVED_SESSION);
+            await flush();
+            await flush();
+
+            expect(mockSwitchClassroom).toHaveBeenCalledWith('tok-b', 'c-b', 'c-a');
+            expect(mockProps.joinedInfo).toMatchObject({ assignmentName: '課題A', previousComment });
+        });
+
         test('参加コードで入ったセッションでも、同じクラスのほかの課題なら switch で移る', async () => {
             mockClasscode = 'aaaaaa';
             mockLookupClassroom.mockResolvedValue(lookup('c-a'));
