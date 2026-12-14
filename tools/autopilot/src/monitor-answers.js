@@ -338,7 +338,7 @@ async function releaseHumanGate(issue, ctx, deps = {}, opts = {}) {
         return { ok: false, error: surfaceError(e, ctx, io) };
     }
     if (!state.monitorReleases) state.monitorReleases = {};
-    state.monitorReleases[issue] = (ctx.now || Date.now)();
+    state.monitorReleases[issue] = { at: (ctx.now || Date.now)(), seenGone: false };
     // モニターの表示もすぐ追従させる（GraphQL は増やさない）
     const it = boardItem(state, issue);
     if (it) {

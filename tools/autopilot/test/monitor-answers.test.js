@@ -98,8 +98,9 @@ test('monitorQuestionsView: answered counts for open and answered entries', () =
 });
 
 test('monitor releases: prune when the list shows 🙋 gone, and mark ctx', () => {
-    const r = pruneMonitorReleases({ 7: 1, 8: 2, 9: 3 }, [{ issue: 7, hitlLabel: true }, { issue: 8, hitlLabel: false }]);
-    assert.deepEqual(r, { 7: 1 });
+    const r = pruneMonitorReleases({ 7: { at: 1, seenGone: false }, 8: { at: 2, seenGone: false }, 9: { at: 3, seenGone: false } },
+        [{ issue: 7, hitlLabel: true }, { issue: 8, hitlLabel: false }]);
+    assert.deepEqual(r, { 7: { at: 1, seenGone: false } });
     assert.deepEqual(withMonitorReleases({ 7: { pr: 3 } }, r), { 7: { pr: 3, monitorReleased: true } });
 });
 
@@ -109,12 +110,32 @@ test('#3596: monitor releases of a Blocked item survive the fresh list until the
         { issue: 7, status: 'Blocked', aiStatus: 'Implementing', hitlLabel: false },
         { issue: 8, status: 'In Progress', aiStatus: 'Implementing', hitlLabel: false },
     ];
-    const r = pruneMonitorReleases({ 7: 1, 8: 2 }, items);
-    assert.deepEqual(r, { 7: 1 });
+    const r = pruneMonitorReleases({ 7: { at: 1, seenGone: false }, 8: { at: 2, seenGone: false } }, items);
+    assert.deepEqual(r, { 7: { at: 1, seenGone: true } });
     const ctx = withMonitorReleases({}, r)[7];
     assert.equal(phaseForItem(items[0], ctx), 'implement', 'モニターで答えた実作業の判断待ちは元のフェーズへ');
     // ラベルを外しただけ（覚えが無い）の Blocked は従来どおり triage
     assert.equal(phaseForItem(items[0], {}), 'triage');
+});
+
+test('#3601: a 🙋 re-added after the list showed it gone clears the monitor release', () => {
+    const blocked = (hitlLabel) => [{ issue: 7, status: 'Blocked', aiStatus: 'Implementing', hitlLabel }];
+    // 1 tick 目: 一覧の読み直しが遅れて 🙋 が残って見える → 覚えを残す（まだ外れて見えていない）
+    let r = pruneMonitorReleases({ 7: { at: 1, seenGone: false } }, blocked(true));
+    assert.deepEqual(r, { 7: { at: 1, seenGone: false } });
+    assert.equal(phaseForItem(blocked(true)[0], withMonitorReleases({}, r)[7]), 'implement');
+    // 2 tick 目: 一覧で 🙋 が外れて見えた（worker はまだ起きていない）→ 外れて見えたことを覚える
+    r = pruneMonitorReleases(r, blocked(false));
+    assert.deepEqual(r, { 7: { at: 1, seenGone: true } });
+    // 3 tick 目: 人間が 🙋 を付け直した → 覚えを消し、付け直した 🙋 を守る
+    r = pruneMonitorReleases(r, blocked(true));
+    assert.deepEqual(r, {});
+    assert.equal(phaseForItem(blocked(true)[0], withMonitorReleases({}, r)[7] || {}), null);
+});
+
+test('#3601: an old number-shaped release is read as not yet seen gone', () => {
+    assert.deepEqual(pruneMonitorReleases({ 7: 5 }, [{ issue: 7, status: 'Blocked', hitlLabel: true }]), { 7: { at: 5, seenGone: false } });
+    assert.deepEqual(pruneMonitorReleases({ 7: 5 }, [{ issue: 7, status: 'Blocked', hitlLabel: false }]), { 7: { at: 5, seenGone: true } });
 });
 
 test('hitlLabelAction: monitorReleased does not re-add 🙋 from a stale item (force still adds)', () => {
@@ -191,7 +212,7 @@ test('proceedMonitorAnswer: writes answers, removes 🙋 on Issue and PR, rememb
     const r = await proceedMonitorAnswer(7, entry(), plan, { cfg: { repo: 'o/r' }, state, log: () => {}, now: () => 42 }, fakeIo(calls));
     assert.equal(r.status, 200);
     assert.deepEqual(calls, [['comments', 7, ['post']], ['labels', 7, 'issue', [HITL_LABEL]], ['labels', 70, 'pr', [HITL_LABEL]]]);
-    assert.deepEqual(state.monitorReleases, { 7: 42 });
+    assert.deepEqual(state.monitorReleases, { 7: { at: 42, seenGone: false } });
     assert.equal(state.board.items[0].hitlLabel, false);
     // 実行中の worker がいれば受けない
     state.running.set(8, {});
@@ -297,7 +318,7 @@ test('delegateOnce: releases 🙋 (Issue and PR), remembers it, then asks for a 
     const r = await delegateOnce(ctx, { issue: 9 }, delegateIo(calls));
     assert.deepEqual(r, { status: 200, body: { ok: true, issue: 9, action: 'release', nextPhase: 'implement' } });
     assert.deepEqual(calls, [['labels', 9, 'issue', [HITL_LABEL]], ['labels', 90, 'pr', [HITL_LABEL]]]);
-    assert.deepEqual(state.monitorReleases, { 9: 5 });
+    assert.deepEqual(state.monitorReleases, { 9: { at: 5, seenGone: false } });
     assert.equal(state.board.items[0].hitlLabel, false);
     assert.deepEqual(state.board.items[0].labels, []);
     assert.deepEqual(ticks, [9]);
