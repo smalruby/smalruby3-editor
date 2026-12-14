@@ -14,7 +14,9 @@ item の状態は次の 4 要素で決まる（Project が単一の真実）:
   - **Resolving Conflicts**（#1348）は Status を動かさない割り込みで、解消中だけ付き、終わると daemon が元の
     AI Status に戻す。`phaseForItem` はこの値から何も選ばない（起動はモニタの 🔀 解消か、着手時の base 追従の
     コンフリクトだけ）。daemon が解消中に落ちて残った場合、In Progress なら stuck 検知（→ Blocked）、
-    ゲート状態ならそのゲートの出口がそのまま効く
+    ゲート状態ならそのゲートの出口がそのまま効く。
+    例外: worktree が汚れていて base へ追従できない（`skipped-dirty`。未追跡の Python のキャッシュは消してから追従する）
+    ときは、頼み直しても直らないので **Blocked + 🙋**（#14）にし、汚れたファイルをコメントする（#3841）
 - **🙋 HITL ラベル**: 人間の番か（Issue/PR の両面に投影）
 - **🧭 tracking ラベル / Kind=EPIC**: トラッカー（作業 item ではない）
 
@@ -204,7 +206,7 @@ Backlog の Issue（#5 の Kind=EPIC 以外）も、モニターの「AI に始�
 | 20 | Icebox / Close / Done | 終端・保留 | H: Status 移動（再開は人間のみ）。Close / Done で GitHub でも閉じてから 7 日たった項目は、**D: 自動のアーカイブ**（`selectArchivableItems`・状態は変えず Project の一覧から外すだけ。人間が戻した項目は 30 日は外さない） | — |
 | 21 | 🧭 tracking ラベル付き（全状態） | トラッカー | #16〜#18 のみ（フェーズは #16b の release-check だけ） | — |
 | 22 | In Progress / **Awaiting Continuation** / **あり** | 協調的チェックポイント（EPIC #906）: soft-limit で worker が安全に中断し継続待ち | H: 解除 → **A: 元フェーズへ再 dispatch**（continuation ファイルの marker から復元。不明なら implement） | #10 の元フェーズへ戻る（実行中の run の扱いは #10 と同じ） |
-| 23 | Review / — / なし（Issue と PR のどちらかの 🙋 が外れている。PR の base が `topic/...`・EPIC の流れ） | review の Must が 0。topic への自動マージ待ち | **D: 自動マージ**（`applyEpicAutoMerge`。CI 通過（チェックが 0 件なら Actions が起動していないとみなし、マージせずに待つ）・コンフリクト無し・まだ対応していない Request changes 無しでマージ → #17 で Close + Issue を閉じる）。コンフリクトは resolve-conflict、CI 失敗・Request changes は #24 へ | Close / #24 |
+| 23 | Review / — / なし（Issue と PR のどちらかの 🙋 が外れている。PR の base が `topic/...`・EPIC の流れ） | review の Must が 0。topic への自動マージ待ち | **D: 自動マージ**（`applyEpicAutoMerge`。CI 通過（チェックが 0 件なら Actions が起動していないとみなし、マージせずに待つ）・コンフリクト無し・まだ対応していない Request changes 無しでマージ → #17 で Close + Issue を閉じる）。コンフリクトは resolve-conflict（worktree が汚れて追従できなければ Blocked + 🙋・#14・#3841）、CI 失敗・Request changes は #24 へ | Close / #24 / #14 |
 | 24 | In Progress / **Addressing Comments** / なし | EPIC の流れの Must の直し（review が Must を残した・CI 失敗） | **A: address-review**（自動の直し）。worker 不在なら #11 の stalled 復帰も同じ | In Progress + Self-Reviewing（#9 → review）/ 3 回直しても Must が残れば Blocked + 🙋（#14・EPIC の決定待ちに載る） |
 
 ## 不変条件（テストで担保）

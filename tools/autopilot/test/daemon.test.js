@@ -2083,7 +2083,7 @@ test('ensureCheckpointCommit: クリーンな worktree では何もしない', a
  * followBaseBranch 用の execFileP フェイク（#950）。
  * @param {object} opts { dirty, behind, mergeFails }
  */
-function makeFollowDeps({ dirty = false, porcelain = null, behind = 0, mergeFails = false } = {}) {
+function makeFollowDeps({ dirty = false, porcelain = null, behind = 0, mergeFails = false, cleanFails = false } = {}) {
     const calls = [];
     let cleaned = false;
     return {
@@ -2095,7 +2095,11 @@ function makeFollowDeps({ dirty = false, porcelain = null, behind = 0, mergeFail
                 if (porcelain !== null) return { stdout: cleaned ? '' : porcelain };
                 return { stdout: dirty ? ' M f.js\n' : '' };
             }
-            if (cmd === 'git' && args[0] === 'clean') { cleaned = true; return { stdout: '' }; }
+            if (cmd === 'git' && args[0] === 'clean') {
+                if (cleanFails) throw new Error('Permission denied');
+                cleaned = true;
+                return { stdout: '' };
+            }
             if (cmd === 'git' && args[0] === 'rev-list') return { stdout: `${behind}\n` };
             if (cmd === '/bot-git' && args[0] === 'merge') {
                 if (mergeFails) { const e = new Error('merge failed'); e.stderr = 'CONFLICT (content): f.js'; throw e; }
@@ -2154,7 +2158,8 @@ test('followBaseBranch: 未追跡の生成物（__pycache__ / *.pyc）だけな�
     assert.equal(res.status, 'followed');
     const clean = deps.calls.find((c) => c.cmd === 'git' && c.args[0] === 'clean');
     assert.ok(clean, 'git clean で消す');
-    assert.deepEqual(clean.args, ['clean', '-fd', '--', 'assignments/src/__pycache__/', 'tools/x.pyc']);
+    // glob に読まれないよう literal の pathspec にする
+    assert.deepEqual(clean.args, ['clean', '-fd', '--', ':(literal)assignments/src/__pycache__/', ':(literal)tools/x.pyc']);
     assert.ok(logs.some((m) => /__pycache__/.test(m)), '消したものをログに出す');
 });
 
@@ -2168,6 +2173,14 @@ test('followBaseBranch: 生成物のほかに汚れがあれば何も消さず�
     // 人間に見せるのは、消してよい生成物を除いたもの
     assert.deepEqual(res.files, ['f.js', 'notes.txt']);
     assert.ok(!deps.calls.some((c) => c.args[0] === 'clean'), '消さない');
+    assert.ok(!deps.calls.some((c) => c.args[0] === 'merge'));
+});
+
+test('followBaseBranch: 生成物を消せなければ例外で抜けず、skipped-dirty で消せなかったものを返す（#3841）', async () => {
+    const deps = makeFollowDeps({ porcelain: '?? a/__pycache__/\n', behind: 2, cleanFails: true });
+    const res = await followBaseBranch('/wt', null, () => {}, deps);
+    assert.equal(res.status, 'skipped-dirty');
+    assert.deepEqual(res.files, ['a/__pycache__/']);
     assert.ok(!deps.calls.some((c) => c.args[0] === 'merge'));
 });
 

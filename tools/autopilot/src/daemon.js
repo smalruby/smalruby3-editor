@@ -221,7 +221,16 @@ async function followBaseBranch(cwd, baseBranch, log, deps = {}) {
             log(`base 追従スキップ: worktree に未コミット変更あり（${baseRef}）: ${dirty.blocking.slice(0, 5).join(', ')}`);
             return { status: 'skipped-dirty', baseRef, files: dirty.blocking };
         }
-        await exec('git', ['clean', '-fd', '--', ...dirty.disposable], opts);
+        // pathspec は既定で glob として読まれる（`[t].pyc` が `t.pyc` にも当たる）ので、
+        // porcelain に出たパスそのものだけを消すよう `:(literal)` を付ける
+        try {
+            await exec('git', ['clean', '-fd', '--', ...dirty.disposable.map((f) => `:(literal)${f}`)], opts);
+        } catch (e) {
+            // 消せなければ汚れとして返す。例外で抜けると resolve-conflict が理由を出せずに
+            // 次の tick でまた頼み、#3841 と同じ空回りになる
+            log(`base 追従スキップ: 未追跡の生成物を消せない（${baseRef}）: ${e.message}`);
+            return { status: 'skipped-dirty', baseRef, files: dirty.disposable };
+        }
         log(`base 追従: 未追跡の生成物を消した（${dirty.disposable.join(', ')}）`);
     }
     // 最新 origin を取得（失敗しても致命ではない: 手前の worktree 作成で develop は fetch 済み）
