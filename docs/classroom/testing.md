@@ -570,6 +570,8 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-empty-standard-open` | button | ［📘 標準課題から作る］（標準課題の画面を開く） |
 | `classroom-board-section-{topic}` | div | トピックセクション（未設定は `-none`） |
 | `classroom-board-section-title-{topic}` | h3 | セクションの見出し（未設定は `-none` =「トピックなし」） |
+| `classroom-board-later-toggle-{topic}` | button | トピックの中の「これからの課題（N）」の見出し（授業日が先・未定の課題があるときだけ。`aria-expanded`。先生の画面では開いておき、押すと閉じる。未設定は `-none`） |
+| `classroom-board-later-list-{topic}` | ul | 「これからの課題」の行の一覧（開いているときだけ。未設定は `-none`） |
 | `classroom-topic-menu-{topic}` | button | トピック見出しの ⋮ |
 | `classroom-topic-rename-{topic}` | button (menuitem) | 「名前を変更」（見出しがその場の入力欄になる） |
 | `classroom-topic-rename-input-{topic}` | input | リネーム入力（Enter/blur で確定） |

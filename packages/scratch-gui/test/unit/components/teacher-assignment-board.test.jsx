@@ -1794,3 +1794,55 @@ describe('TeacherAssignmentBoard — while the assignments load (#3572)', () => 
         expect(byTestId('classroom-board-current-empty')).toBeInTheDocument();
     });
 });
+
+describe('TeacherAssignmentBoard — the same order as the student list (#3809)', () => {
+    const local = (y, m, d) => new Date(y, m - 1, d, 9).toISOString();
+    const rowIds = (container) =>
+        [...container.querySelectorAll('[data-testid^="classroom-board-row-toggle-"]')].map((el) =>
+            el.getAttribute('data-testid').replace('classroom-board-row-toggle-', ''),
+        );
+
+    beforeEach(() => {
+        jest.useFakeTimers({ now: new Date(2026, 11, 14, 8, 45), doNotFake: ['nextTick', 'setImmediate'] });
+    });
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
+    test('a unit made with every lesson date undecided is all in the open "Upcoming assignments"', () => {
+        const und = (id, at) =>
+            classroom({ classroomId: id, topic: '単元', sortDate: at, lessonDateUndecided: true });
+        renderBoard({
+            classrooms: [und('s2', new Date(2026, 11, 14, 9).toISOString()), und('s1', new Date(2026, 11, 14, 8).toISOString())],
+            group: { groupId: 'g1', name: '技術', year: 2026, topics: ['単元'] },
+        });
+        const toggle = byTestId('classroom-board-later-toggle-単元');
+        expect(toggle).toHaveTextContent('Upcoming assignments (2)');
+        expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        expect(rowIds(byTestId('classroom-board-later-list-単元'))).toEqual(['s1', 's2']);
+        // 先生は閉じられる。
+        fireEvent.click(toggle);
+        expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        expect(byTestId('classroom-board-later-list-単元')).not.toBeInTheDocument();
+    });
+
+    test('today, past ones newest first, then the upcoming ones', () => {
+        renderBoard({
+            classrooms: [
+                classroom({ classroomId: 'd7', sortDate: local(2026, 12, 7) }),
+                classroom({ classroomId: 'd21', sortDate: local(2026, 12, 21) }),
+                classroom({ classroomId: 'd14', sortDate: local(2026, 12, 14) }),
+                classroom({ classroomId: 'und', sortDate: local(2026, 12, 1), lessonDateUndecided: true }),
+            ],
+        });
+        const section = byTestId('classroom-board-section-none');
+        expect(rowIds(section)).toEqual(['d14', 'd7', 'd21', 'und']);
+        expect(rowIds(byTestId('classroom-board-later-list-none'))).toEqual(['d21', 'und']);
+        expect(byTestId('classroom-board-later-toggle-none')).toHaveTextContent('Upcoming assignments (2)');
+    });
+
+    test('no "Upcoming assignments" heading when nothing is upcoming', () => {
+        renderBoard({ classrooms: [classroom({ classroomId: 'd7', sortDate: local(2026, 12, 7) })] });
+        expect(byTestId('classroom-board-later-toggle-none')).not.toBeInTheDocument();
+    });
+});

@@ -926,6 +926,7 @@ export default {
     'gui.classroom.classSettings.decreaseConfirmYes': 'へらして ほぞん',
     'gui.classroom.classSettings.decreaseConfirmNo': 'にんずうは そのまま',
     'gui.classroom.board.archivedToggle': 'アーカイブずみのかだい（{count}）',
+    'gui.classroom.board.laterToggle': 'これからのかだい（{count}）',
     'gui.classroom.board.archivedExpires': 'ほぞんきげん: {date}',
     'gui.classroom.board.restore': 'もとにもどす',
     'gui.classroom.board.downloadClass': 'ぜんかだいのていしゅつぶつをダウンロード',
