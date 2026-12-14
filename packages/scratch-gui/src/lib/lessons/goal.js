@@ -5,8 +5,9 @@
 //
 // goal は条件の配列で、全部を満たしたら「できた」。条件の `type`:
 //   uses      決めたきっかけ（trigger）から始まったスクリプトで、決めたブロックが動いた（`not: true` なら、
-//             きっかけに合ういちばん新しい実行でそう動いていない）
-//   said      言った（考えた）文字
+//             きっかけに合ういちばん新しい実行でそう動いていない）。trigger の `target: 'added'` は、見張りを始めた
+//             ときにいなかったスプライト（生徒が足したもの）のスクリプトだけを見る（#3767）
+//   said      言った（考えた）文字（`target: 'added'` なら、足したスプライトが言ったものだけ）
 //   variable  変数の値
 //   list      リストの中身（`wrongAnswers` で、まちがえた問題のものだけか。`ascending` で、小さい順に並んでいるか）
 //   sprites   スプライトの数
@@ -172,9 +173,10 @@ const upper = (value) => String(value).toUpperCase();
 /**
  * スクリプトの実行（スレッド）を 1 つ始める。
  * @param {object} facts - facts。
- * @param {object} info - `{trigger: {hat, fields, stackClick, palette}, targetId, isStage}`。
+ * @param {object} info - `{trigger: {hat, fields, stackClick, palette}, targetId, isStage, added}`。
  *   `fields` はハットのフィールド名 → 値（例: `{KEY_OPTION: 'space'}`）。`palette` はパレット（ブロックを
- *   置かずに）でブロックを押して動かしたか（stackClick のときだけ意味がある）。
+ *   置かずに）でブロックを押して動かしたか（stackClick のときだけ意味がある）。`added` は、見張りを始めたときに
+ *   いなかったスプライト（とそのクローン）のスクリプトか（trigger の `target: 'added'` の判定用・#3767）。
  * @returns {object} run（recordExecution に渡す）。
  */
 export const startRun = (facts, info) => {
@@ -188,6 +190,7 @@ export const startRun = (facts, info) => {
         },
         targetId: isUnset(info.targetId) ? null : info.targetId,
         isStage: Boolean(info.isStage),
+        added: Boolean(info.added),
         // メッセージを受け取ったスクリプトなら、送ったターゲット id（「別のスプライトから」の判定用）
         broadcaster: null,
         ops: {},
@@ -238,7 +241,8 @@ export const recordExecution = (facts, run, opcode, args) => {
 /**
  * 言った（考えた）文字を記録する。空の文字（吹き出しを消す）は記録しない。
  * @param {object} facts - facts。
- * @param {object} say - `{targetId, isStage, text, variables, run, remoteValues}`。`variables` は言った時点の
+ * @param {object} say - `{targetId, isStage, added, text, variables, run, remoteValues}`。`added` は startRun と同じ
+ *   （見張りを始めたときにいなかったスプライトが言った。said の `target: 'added'` の判定用）。`variables` は言った時点の
  *   変数名 → 値（`equalsVariable` の判定用）。`run` は言ったスクリプトの run（startRun の戻り値。
  *   分からなければ省く。said の `trigger` の判定用）。`remoteValues` は言った時点で、メッシュで自分以外の
  *   ノード（練習相手を含む）から届いていた変数の値（said の `remoteValue` の判定用）。
@@ -249,6 +253,7 @@ export const recordSay = (facts, say) => {
     facts.says.push({
         targetId: isUnset(say.targetId) ? null : say.targetId,
         isStage: Boolean(say.isStage),
+        added: Boolean(say.added),
         text,
         // 言った時点の最後の答え（まだ答えていなければ null）
         answer: facts.answers.length > 0 ? facts.answers[facts.answers.length - 1] : null,
@@ -342,6 +347,14 @@ const clickMatches = (click, run) => {
 const fieldsMatch = (matchers, fields) =>
     Object.entries(matchers).every(([name, matcher]) => !isUnset(fields[name]) && matchValue(matcher, fields[name]));
 
+// ステージ・スプライト・足したスプライト（見張りを始めたときにいなかったもの・#3767）の区別。target を書いていなければ、どれでもよい
+const targetMatches = (target, who) => {
+    if (target === 'stage') return who.isStage;
+    if (target === 'sprite') return !who.isStage;
+    if (target === 'added') return !who.isStage && Boolean(who.added);
+    return true;
+};
+
 // trigger は 1 つか、どれでもよい trigger の配列（「[左] に傾いたとき」と「[左に傾いた] とき」のどちらでもよい、など）
 const triggerMatches = (trigger, run) => {
     if (Array.isArray(trigger)) return trigger.some((one) => triggerMatches(one, run));
@@ -356,8 +369,7 @@ const triggerMatches = (trigger, run) => {
         const names = Array.isArray(trigger.message) ? trigger.message : [trigger.message];
         if (isUnset(field) || !names.some((name) => upper(field) === upper(name))) return false;
     }
-    if (trigger.target === 'stage' && !run.isStage) return false;
-    if (trigger.target === 'sprite' && run.isStage) return false;
+    if (!targetMatches(trigger.target, run)) return false;
     if (trigger.sentBy === 'other' && !(run.broadcaster !== null && run.broadcaster !== run.targetId)) return false;
     // この作品のスクリプトが送っていない合図（メッシュでほかのノード・練習相手から届いた）。メッシュで届いた合図は
     // 「送る」のブロックを通らないので送り手が記録されない（broadcaster が null）。自分で一度でも送った名前は、
@@ -458,7 +470,7 @@ const saidVariableMatches = (spec, value, answer) => {
 
 const evaluateSaid = (condition, facts) =>
     facts.says.some((say) => {
-        if (condition.target === 'stage' && !say.isStage) return false;
+        if (!targetMatches(condition.target, say)) return false;
         // 言ったスクリプトのきっかけ（「受け取ったとき」のスクリプトで言った、など。uses の trigger と同じ形）
         if (!isUnset(condition.trigger) && !(say.run && triggerMatches(condition.trigger, say.run))) return false;
         // ほかのノードから届いた値を言った（自分の変数のセンサーの値を読んだだけでは通さない・#1643）
@@ -468,7 +480,6 @@ const evaluateSaid = (condition, facts) =>
         ) {
             return false;
         }
-        if (condition.target === 'sprite' && say.isStage) return false;
         if (!isUnset(condition.text) && !matchValue(condition.text, say.text)) return false;
         if (condition.equalsAnswer && (isUnset(say.answer) || compareValues(say.text, say.answer) !== 0)) {
             return false;
@@ -776,6 +787,9 @@ const isMatcher = (value) =>
             ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'includes', 'matches'].includes(key),
         ));
 
+// uses / said の trigger と said の `target` に書けるもの
+const SCRIPT_TARGETS = ['stage', 'sprite', 'added'];
+
 // uses / said の `trigger` の形（1 つか、どれでもよい trigger の配列）
 const validateTrigger = (trigger, at) => {
     if (isUnset(trigger)) return [];
@@ -799,8 +813,8 @@ const validateTrigger = (trigger, at) => {
             });
         }
     }
-    if (!isUnset(trigger.target) && !['stage', 'sprite'].includes(trigger.target)) {
-        errors.push(`${at}: trigger.target must be 'stage' or 'sprite'`);
+    if (!isUnset(trigger.target) && !SCRIPT_TARGETS.includes(trigger.target)) {
+        errors.push(`${at}: trigger.target must be 'stage', 'sprite' or 'added'`);
     }
     if (!isUnset(trigger.sentBy) && !['other', 'remote'].includes(trigger.sentBy)) {
         errors.push(`${at}: trigger.sentBy must be 'other' or 'remote'`);
@@ -932,6 +946,9 @@ const validateConditions = (goal, path) => {
                     isUnset(condition.variable)
                 ) {
                     errors.push(`${at}: said needs text, equalsAnswer, equalsVariable, answer or variable`);
+                }
+                if (!isUnset(condition.target) && !SCRIPT_TARGETS.includes(condition.target)) {
+                    errors.push(`${at}: said.target must be 'stage', 'sprite' or 'added'`);
                 }
                 if (!isUnset(condition.remoteValue) && typeof condition.remoteValue !== 'boolean') {
                     errors.push(`${at}: said.remoteValue must be true or false`);

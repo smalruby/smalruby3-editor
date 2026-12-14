@@ -35,13 +35,16 @@ const FLAG = { hat: 'event_whenflagclicked', fields: {} };
 const CLICK = { hat: 'event_whenthisspriteclicked', fields: {} };
 const RECEIVE = (message) => ({ hat: 'event_whenbroadcastreceived', fields: { BROADCAST_OPTION: message } });
 
+// 生徒が足したスプライト（見張りを始めたときにいなかったもの）
+const ADDED = new Set(['shop']);
 // 1 回の実行を記録する（targetId のスプライトで）。ops は [opcode, args] の並び、says はその実行で言った文
 const evaluate = (id, runs, { sprites = 3 } = {}) => {
     const facts = createFacts();
     runs.forEach(({ target = 'town', trigger, ops = [], says = [] }) => {
-        const run = startRun(facts, { trigger, targetId: target });
+        const added = ADDED.has(target);
+        const run = startRun(facts, { trigger, targetId: target, added });
         ops.forEach(([opcode, args = {}]) => recordExecution(facts, run, opcode, args));
-        says.forEach((text) => recordSay(facts, { text, targetId: target, run }));
+        says.forEach((text) => recordSay(facts, { text, targetId: target, added, run }));
     });
     const targets = Array.from({ length: sprites }, (_, i) => ({ id: `s${i}`, isStage: false }));
     return evaluateGoal(challenge(id).goal, facts, { variables: [], targets, spriteCount: sprites }).satisfied;
@@ -244,6 +247,32 @@ describe('the goals of the course "ガイドブックをつくろう" (#3702)', 
                 ok: false,
             }),
         );
+        // 始めからいる木が「つぎへ」で出て、建物の紹介の文を変えただけ（足した場所は「つぎへ」で出ず、紹介もしない・#3767）
+        expect(
+            evaluate(
+                'guide-l1-more',
+                [
+                    send('つぎへ'),
+                    receive('park', 'つぎへ', 'looks_show'),
+                    { target: 'town', trigger: CLICK, says: ['ここは パン屋さんだよ'] },
+                ],
+                { sprites: 4 },
+            ),
+        ).toBe(false);
+        // 足した場所は「つぎへ」で出るが、紹介したのは始めからいる建物
+        expect(
+            evaluate(
+                'guide-l1-more',
+                [...more.slice(0, 2), { target: 'town', trigger: CLICK, says: ['ここは パン屋さんだよ'] }],
+                { sprites: 4 },
+            ),
+        ).toBe(false);
+        // 足した場所が紹介するが、「つぎへ」で出るのは始めからいる木だけ
+        expect(
+            evaluate('guide-l1-more', [send('つぎへ'), receive('park', 'つぎへ', 'looks_show'), more[2]], {
+                sprites: 4,
+            }),
+        ).toBe(false);
         // 公園・駅などの語を含んでも、自分で考えた紹介なら通す
         ['公園の となりの パン屋さんだよ', '駅前の 本屋さんだよ', 'This is the bus station'].forEach((text) =>
             expect({ text, ok: evaluate('guide-l1-more', saying(text), { sprites: 4 }) }).toEqual({ text, ok: true }),
