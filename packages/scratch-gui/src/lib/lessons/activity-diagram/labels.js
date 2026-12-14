@@ -55,7 +55,23 @@ const MSG_NAMES = Object.freeze({
     operator_round: 'OPERATORS_ROUND',
     operator_contains: 'OPERATORS_CONTAINS',
     control_delete_this_clone: 'CONTROL_DELETETHISCLONE',
+    control_create_clone_of: 'CONTROL_CREATECLONEOF',
 });
+
+// 効果のブロック: テンプレート「%1 の効果を %2 にする」の %1 は ▼ の効果（フィールド）で、入力より先に来るので、
+// 入力 → フィールドの順で穴を埋める generic では書けない（#3629）。opcode → [Msg の名前, 値の入力]
+const EFFECT_BLOCKS = Object.freeze({
+    sound_seteffectto: ['SOUND_SETEFFECTO', 'VALUE'],
+    sound_changeeffectby: ['SOUND_CHANGEEFFECTBY', 'VALUE'],
+    looks_seteffectto: ['LOOKS_SETEFFECTTO', 'VALUE'],
+    looks_changeeffectby: ['LOOKS_CHANGEEFFECTBY', 'CHANGE'],
+});
+
+// 効果の ▼ の値 → Msg の名前（音は SOUND_EFFECTS_*、見た目は LOOKS_EFFECT_*）
+const effectMsgName = (opcode, raw) => (/^sound_/.test(opcode) ? `SOUND_EFFECTS_${raw}` : `LOOKS_EFFECT_${raw}`);
+
+// 「自分自身 のクローンを作る」の ▼ の値
+const CLONE_MYSELF = '_myself_';
 
 // 記号で書く演算（どの locale でも同じ）
 // アーテックロボの LED・DC モーターの ▼（左・右）が指すポート
@@ -183,6 +199,7 @@ export const createBlockLabeler = ({
     // ▼のメニューのシャドウの値（メッセージ・キー・触れる相手など）
     const menuValue = (opcode, raw) => {
         if (OBJECT_MESSAGES[raw]) return f(OBJECT_MESSAGES[raw]);
+        if (raw === CLONE_MYSELF) return msgText('CONTROL_CREATECLONEOF_MYSELF', raw);
         if (/key/i.test(opcode) && KEY_MESSAGES[raw]) return f(KEY_MESSAGES[raw]);
         if (raw === '') return empty();
         return literal(raw);
@@ -232,6 +249,30 @@ export const createBlockLabeler = ({
         return key ? f(key) : raw;
     };
 
+    // scratch-blocks の Msg の文（▼ の値の言葉など）。引けなければ fallback
+    const msgText = (name, fallback) => (blockName && blockName(name)) || fallback;
+
+    // テンプレートの %n に args を入れる
+    const fillTemplate = (template, args) =>
+        template
+            .replace(/%(\d+)/g, (match, n) => (Number(n) > args.length ? empty() : args[Number(n) - 1]))
+            .replace(/\s+/g, ' ')
+            .trim();
+
+    // 効果のブロック（「ピッチ の効果を 50 にする」）
+    const effectText = (blocks, block) => {
+        const text = blockText ? blockText(block) : null;
+        if (text) return text;
+        const [msgName, valueInput] = EFFECT_BLOCKS[block.opcode];
+        const template = msgText(msgName, null);
+        if (!template) return block.opcode;
+        const raw = fieldValue(block, 'EFFECT');
+        return fillTemplate(template, [
+            msgText(effectMsgName(block.opcode, raw), raw),
+            inputValue(blocks, block, valueInput),
+        ]);
+    };
+
     const keyName = (raw) => (KEY_MESSAGES[raw] ? f(KEY_MESSAGES[raw]) : raw);
 
     // 対応していないブロック: ブロックの文（blockText）があればそれを、無ければテンプレートの %n に
@@ -256,10 +297,7 @@ export const createBlockLabeler = ({
                 .map((name) => inputValue(blocks, block, name)),
             ...Object.keys(block.fields || {}).map((name) => String(block.fields[name].value)),
         ];
-        return template
-            .replace(/%(\d+)/g, (match, n) => (Number(n) > args.length ? empty() : args[Number(n) - 1]))
-            .replace(/\s+/g, ' ')
-            .trim();
+        return fillTemplate(template, args);
     };
 
     const fieldValue = (block, name) => {
@@ -355,6 +393,7 @@ export const createBlockLabeler = ({
                     action: studuinoName('action', fieldValue(block, 'ACTION')),
                 });
             default:
+                if (EFFECT_BLOCKS[block.opcode]) return effectText(blocks, block);
                 return generic(blocks, block);
         }
     };
