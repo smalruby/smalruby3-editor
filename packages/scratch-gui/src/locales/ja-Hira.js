@@ -2,6 +2,22 @@ import { jaHira as activityDiagramMessages } from '../lib/lessons/activity-diagr
 import { jaHira as lessonsMessages } from '../lib/lessons/lessons.locale.js';
 
 export default {
+    'gui.computerFile.writeBlocked':
+        'このコンピューターでは、ファイルにちょくせつほぞんできないため、ダウンロードでほぞんします。このブラウザでは、これからも「コンピューターにほぞんする」でダウンロードします。',
+    'gui.computerFile.saveFailed': 'ファイルにほぞんできませんでした。さくひんはまだほぞんされていません。',
+    'gui.computerFile.overwriteConflict':
+        'ファイルが、ほかのばしょ（べつのタブやアプリ）でへんこうされています。このさくひんでうわがきしますか？',
+    'gui.computerFile.autoSaveConflict':
+        'ファイルが、ほかのばしょ（べつのタブやアプリ）でへんこうされたため、じどうほぞんをとめました。うわがきするときは「ただちにほぞん」を、りょうほうをのこすときは「コンピューターにほぞんする」をつかってください。',
+    'gui.computerFile.autoSaveMissing':
+        'ファイルがみつからない（いどうした・なまえをかえた・けした）ため、じどうほぞんをとめました。「コンピューターにほぞんする」でさくひんをほぞんしてください。',
+    'gui.computerFile.autoSaveFailed':
+        'ファイルにほぞんできなかったため、じどうほぞんをとめました。さくひんはまだほぞんされていません。「ただちにほぞん」でもういちどほぞんするか、「コンピューターにほぞんする」をつかってください。',
+    'gui.computerFile.needsPermission': 'おすと、ファイルにほぞんしてよいかをきいてからほぞんします。',
+    'gui.computerFile.autoSaveStopped': 'じどうほぞんをとめています。おすと、いまほぞんします。',
+    'gui.computerFile.overwriteTitle': 'ファイルのうわがき',
+    'gui.computerFile.overwriteButton': 'うわがきする',
+    'gui.computerFile.overwriteCancel': 'キャンセル',
     'gui.modal.reload': 'さいよみこみ',
     'gui.modal.stop': 'ちゅうし',
     'gui.confirmationPrompt.confirm': 'はい',
