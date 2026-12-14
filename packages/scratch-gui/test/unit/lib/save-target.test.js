@@ -118,6 +118,14 @@ describe('save target', () => {
         return handle;
     };
 
+    /**
+     * 人が編集する（押してから作品が変わる）。読み込みの直後の描きなおし（#3521）と違い、変更として数える。
+     */
+    const personEdits = () => {
+        window.dispatchEvent(new Event('pointerdown'));
+        vm.emit('PROJECT_CHANGED');
+    };
+
     beforeEach(() => {
         vm = makeVm();
         store = makeStore();
@@ -207,6 +215,8 @@ describe('save target', () => {
         const handle = await connectA();
         // 本物の VM と同じく、runtime の作品の変化を VM の PROJECT_CHANGED として出す
         vm.runtime.emitProjectChanged = () => vm.emit('PROJECT_CHANGED');
+        // 人がモードの切りかえを押す
+        window.dispatchEvent(new Event('pointerdown'));
         expect(isStuduinoModeSettings(setStuduinoMode(vm, true))).toBe(true);
         expect(vm.loadProject).toHaveBeenCalledTimes(1);
         expect(saveTargetOf(store)).toMatchObject({ kind: 'computer', name: 'a.sb3', generation: 1, dirtyCount: 1 });
@@ -313,7 +323,7 @@ describe('save target', () => {
 
     test('save writes the content and clears the changes', async () => {
         const handle = await connectA();
-        vm.emit('PROJECT_CHANGED');
+        personEdits();
         expect(saveTargetOf(store).dirtyCount).toBe(1);
         const result = await controller.save({ getContent: () => 'v1' });
         expect(result).toEqual({ written: true, clean: true });
@@ -363,10 +373,10 @@ describe('save target', () => {
     test('B3: an edit while writing keeps the project dirty', async () => {
         const gate = deferred();
         const handle = await connectA(makeHandle({ beforeWrite: () => gate.promise }));
-        vm.emit('PROJECT_CHANGED');
+        personEdits();
         const saving = controller.save({ getContent: () => 'v1' });
         await new Promise((r) => setTimeout(r, 0));
-        vm.emit('PROJECT_CHANGED');
+        personEdits();
         gate.resolve();
         expect(await saving).toEqual({ written: true, clean: false });
         expect(handle.contents).toEqual(['v1']);
@@ -430,14 +440,72 @@ describe('save target', () => {
     test('B7: changes while loading are not counted', async () => {
         await connectA();
         store.dispatch({ type: SET_LOADING_STATE, loadingState: LoadingState.LOADING_VM_FILE_UPLOAD });
-        vm.emit('PROJECT_CHANGED');
+        personEdits();
         expect(saveTargetOf(store).dirtyCount).toBe(0);
+    });
+
+    describe('#3521 B10: changes right after a load (scratch-blocks redrawing the opened project)', () => {
+        afterEach(() => {
+            jest.restoreAllMocks();
+        });
+
+        test('PROJECT_CHANGED right after the load, with no input from the person, is not counted', async () => {
+            await connectA();
+            const listener = jest.fn();
+            controller.addChangeListener(listener);
+            // scratch-blocks redraws the block comments of the opened project (block_comment_collapse・move)
+            vm.emit('PROJECT_CHANGED');
+            vm.emit('PROJECT_CHANGED');
+            expect(saveTargetOf(store).dirtyCount).toBe(0);
+            expect(controller.dirtyCount()).toBe(0);
+            expect(listener).not.toHaveBeenCalled();
+        });
+
+        test.each(['pointerdown', 'keydown', 'drop'])(
+            'a %s from the person ends the wait: the next change counts',
+            async (type) => {
+                await connectA();
+                vm.emit('PROJECT_CHANGED');
+                window.dispatchEvent(new Event(type));
+                vm.emit('PROJECT_CHANGED');
+                expect(saveTargetOf(store).dirtyCount).toBe(1);
+            },
+        );
+
+        test('after the wait passes, changes count even with no input', async () => {
+            const now = jest.spyOn(Date, 'now').mockReturnValue(10000);
+            await connectA();
+            vm.emit('PROJECT_CHANGED');
+            now.mockReturnValue(12001);
+            vm.emit('PROJECT_CHANGED');
+            expect(saveTargetOf(store).dirtyCount).toBe(1);
+        });
+
+        test('the next load starts the wait again', async () => {
+            await connectA();
+            window.dispatchEvent(new Event('pointerdown'));
+            await connectA();
+            vm.emit('PROJECT_CHANGED');
+            expect(saveTargetOf(store).dirtyCount).toBe(0);
+        });
+
+        test('changes before any load (a fresh page) count as before', () => {
+            vm.emit('PROJECT_CHANGED');
+            expect(saveTargetOf(store).dirtyCount).toBe(1);
+        });
+
+        test('detach stops listening to the input', () => {
+            const remove = jest.spyOn(window, 'removeEventListener');
+            detachSaveTarget(vm);
+            const removed = remove.mock.calls.map((call) => call[0]);
+            expect(removed).toEqual(expect.arrayContaining(['pointerdown', 'keydown', 'drop']));
+        });
     });
 
     test('a failed write sets the error status and keeps the changes', async () => {
         const handle = await connectA();
         handle.createWritable.mockImplementationOnce(() => Promise.reject(new Error('denied')));
-        vm.emit('PROJECT_CHANGED');
+        personEdits();
         const result = await controller.save({ getContent: () => 'x' });
         expect(result).toMatchObject({ written: false, reason: 'error' });
         expect(saveTargetOf(store)).toMatchObject({ status: 'error', dirtyCount: 1, kind: 'computer' });
@@ -454,7 +522,7 @@ describe('save target', () => {
 
         test('computer file is restored with its changes', async () => {
             const handle = await connectA();
-            vm.emit('PROJECT_CHANGED');
+            personEdits();
             vm.loadProject
                 .mockImplementationOnce(() => Promise.reject(new Error('broken')))
                 .mockImplementationOnce(() => Promise.resolve().then(() => vm.runtime.emit('PROJECT_LOADED')));
@@ -512,7 +580,7 @@ describe('save target', () => {
         test('B5: a file changed in another tab is not overwritten and autosave stops', async () => {
             const handle = makeHandle({ lastModified: 100 });
             await openWithTime(handle);
-            vm.emit('PROJECT_CHANGED');
+            personEdits();
             handle.lastModified = 150; // 別のタブが保存した
             const result = await controller.save({ getContent: () => 'mine', autosave: true });
             expect(result).toMatchObject({ written: false, reason: 'conflict' });
@@ -523,7 +591,7 @@ describe('save target', () => {
         test('B5: a forced save (the person chose to overwrite) writes and clears the problem', async () => {
             const handle = makeHandle({ lastModified: 100 });
             await openWithTime(handle);
-            vm.emit('PROJECT_CHANGED');
+            personEdits();
             handle.lastModified = 150;
             await controller.save({ getContent: () => 'mine', autosave: true });
             const result = await controller.save({ getContent: () => 'mine', force: true });
@@ -592,7 +660,7 @@ describe('save target', () => {
                 return state;
             });
             await openWithTime(handle, 'prompt');
-            vm.emit('PROJECT_CHANGED');
+            personEdits();
             const auto = await controller.save({ getContent: () => 'x', autosave: true });
             expect(auto.reason).toBe('permission');
             expect(handle.requestPermission).not.toHaveBeenCalled();
@@ -602,7 +670,7 @@ describe('save target', () => {
             expect(result).toMatchObject({ written: true });
             expect(handle.contents).toEqual(['v1']);
             expect(saveTargetOf(store).problem).toBeNull();
-            vm.emit('PROJECT_CHANGED');
+            personEdits();
             const next = await controller.save({ getContent: () => 'v2', autosave: true });
             expect(next.written).toBe(true);
             expect(handle.requestPermission).toHaveBeenCalledTimes(1);
@@ -623,7 +691,7 @@ describe('save target', () => {
             handle.queryPermission = jest.fn(async () => 'prompt');
             handle.requestPermission = jest.fn(async () => 'denied');
             await openWithTime(handle, 'prompt');
-            vm.emit('PROJECT_CHANGED');
+            personEdits();
             const getContent = jest.fn(() => 'x');
             const result = await controller.save({ getContent });
             expect(result).toMatchObject({ written: false, reason: 'permission' });
@@ -650,7 +718,7 @@ describe('save target', () => {
             const handle = makeHandle();
             await openWithTime(handle);
             store.dispatch(setProjectChanged());
-            vm.emit('PROJECT_CHANGED');
+            personEdits();
             await controller.save({ getContent: () => 'x', autosave: true });
             expect(store.getState().scratchGui.projectChanged).toBe(false);
         });
@@ -658,7 +726,7 @@ describe('save target', () => {
         test('B8: an edit during the write keeps the project changed', async () => {
             const handle = makeHandle({
                 beforeWrite: async () => {
-                    vm.emit('PROJECT_CHANGED');
+                    personEdits();
                 },
             });
             await openWithTime(handle);
@@ -677,10 +745,10 @@ describe('save target', () => {
             // ブロックから作りなおした Ruby（modified でない）は変更ではない
             store.dispatch({ type: SET_RUBY, code: 'move(20)', modified: false });
             expect(saveTargetOf(store).dirtyCount).toBe(1);
-            vm.emit('PROJECT_CHANGED');
+            personEdits();
             expect(listener).toHaveBeenCalledTimes(2);
             remove();
-            vm.emit('PROJECT_CHANGED');
+            personEdits();
             expect(listener).toHaveBeenCalledTimes(2);
         });
 
