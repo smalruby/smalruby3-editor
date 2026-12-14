@@ -1111,6 +1111,7 @@ export default {
     'gui.classroom.lessonCourses.elementaryMiddle': 'しょう 3〜4',
     'gui.classroom.lessonCourses.elementaryUpper': 'しょう 5〜6',
     'gui.classroom.lessonCourses.juniorHigh': 'ちゅうがく',
+    'gui.classroom.lessonCourses.highSchool': 'こうこう',
     'gui.classroom.lessonCourses.challenges': '{total} チャレンジ',
     'gui.classroom.lessonCourses.challengesAdvanced': '{total} チャレンジ（ひっす {required}・はってん {advanced}）',
     'gui.classroom.lessonCourses.equipment.microbit': 'micro:bit がいる',

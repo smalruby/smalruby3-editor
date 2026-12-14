@@ -51,6 +51,11 @@ const messages = defineMessages({
         description: 'Assignment editor: chip for courses of junior high school',
         id: 'gui.classroom.lessonCourses.juniorHigh',
     },
+    'high-school': {
+        defaultMessage: 'High school',
+        description: 'Assignment editor: chip for courses of high school',
+        id: 'gui.classroom.lessonCourses.highSchool',
+    },
     challenges: {
         defaultMessage: '{total} challenges',
         description: 'Assignment editor: number of challenges of a course in the course list',
