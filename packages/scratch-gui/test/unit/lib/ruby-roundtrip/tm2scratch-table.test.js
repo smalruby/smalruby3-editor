@@ -4,6 +4,9 @@
  * `tm` move into a send table (issue #2090).
  *
  * The menus take any string as it is. The hats take only a string; the others take a block too.
+ * A menu that does not take a reporter (`acceptReporters: false`: the video and the classification
+ * on/off) is a field of the block itself (`VIDEO_STATE = "on"`), as the VM makes it a dropdown of
+ * the block; it takes only a string.
  */
 import { defineBlockRubyTable } from '../../helpers/block-ruby-table';
 
@@ -61,7 +64,7 @@ const rows = [
     },
     { blocks: 'looks_say(MESSAGE: tm2scratch_getSoundLabel)', ruby: 'say(tm.sound_label)' },
     {
-        blocks: `tm2scratch_toggleClassification(CLASSIFICATION_STATE: ${menu('classification_menu', 'on')})`,
+        blocks: 'tm2scratch_toggleClassification(CLASSIFICATION_STATE = "on")',
         ruby: 'tm.toggle_classification("on")',
     },
     {
@@ -72,10 +75,9 @@ const rows = [
     { blocks: 'tm2scratch_setConfidenceThreshold(CONFIDENCE_THRESHOLD: $c)', ruby: 'tm.confidence_threshold = $c' },
     { blocks: 'looks_say(MESSAGE: tm2scratch_getConfidenceThreshold)', ruby: 'say(tm.confidence_threshold)' },
     {
-        blocks: `tm2scratch_videoToggle(VIDEO_STATE: ${menu('video_menu', 'on-flipped')})`,
+        blocks: 'tm2scratch_videoToggle(VIDEO_STATE = "on-flipped")',
         ruby: 'tm.video_toggle("on-flipped")',
     },
-    { blocks: 'tm2scratch_videoToggle(VIDEO_STATE: $v)', ruby: 'tm.video_toggle($v)' },
     {
         blocks: `tm2scratch_switchCamera(DEVICE: ${menu('mediadevices', 'cam-1')})`,
         ruby: 'tm.switch_camera("cam-1")',

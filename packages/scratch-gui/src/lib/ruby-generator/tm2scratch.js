@@ -4,6 +4,12 @@
  * @returns {object} same as param.
  */
 export default function (Generator) {
+    // A menu that does not take a reporter (`acceptReporters: false`) is a field of the block itself.
+    // A project of an older converter has a menu block in an input instead: read it first.
+    const fieldMenuCode = (block, name, defaultValue) =>
+        Generator.valueToCode(block, name, Generator.ORDER_NONE) ||
+        Generator.quote_(Generator.getFieldValue(block, name, defaultValue));
+
     // --- Image classification ---
 
     Generator.tm2scratch_whenReceived = function (block) {
@@ -65,8 +71,7 @@ export default function (Generator) {
     // --- Configuration ---
 
     Generator.tm2scratch_toggleClassification = function (block) {
-        const state =
-            Generator.valueToCode(block, 'CLASSIFICATION_STATE', Generator.ORDER_NONE) || Generator.quote_('off');
+        const state = fieldMenuCode(block, 'CLASSIFICATION_STATE', 'off');
         return `tm.toggle_classification(${state})\n`;
     };
 
@@ -86,7 +91,7 @@ export default function (Generator) {
     };
 
     Generator.tm2scratch_videoToggle = function (block) {
-        const state = Generator.valueToCode(block, 'VIDEO_STATE', Generator.ORDER_NONE) || Generator.quote_('off');
+        const state = fieldMenuCode(block, 'VIDEO_STATE', 'off');
         return `tm.video_toggle(${state})\n`;
     };
 

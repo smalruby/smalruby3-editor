@@ -159,4 +159,38 @@ describe('RubyGenerator/TM2Scratch', () => {
         const [code] = RubyGenerator.tm2scratch_menu_classification_menu(block);
         expect(code).toEqual('"off"');
     });
+
+    // --- Menus that are a field of the block (acceptReporters: false) ---
+
+    describe('a menu that is a field of the block', () => {
+        const blockWithFields = (fields) => ({
+            ...makeBlock('b1'),
+            fields: Object.fromEntries(Object.entries(fields).map(([name, value]) => [name, { name, value }])),
+        });
+
+        beforeEach(() => {
+            RubyGenerator.valueToCode = jest.fn().mockReturnValue('');
+        });
+
+        test.each([
+            ['tm2scratch_videoToggle', { VIDEO_STATE: 'on-flipped' }, 'tm.video_toggle("on-flipped")\n'],
+            ['tm2scratch_toggleClassification', { CLASSIFICATION_STATE: 'on' }, 'tm.toggle_classification("on")\n'],
+        ])('%s reads the field', (opcode, fields, expected) => {
+            expect(RubyGenerator[opcode](blockWithFields(fields))).toEqual(expected);
+        });
+
+        test.each([
+            ['tm2scratch_videoToggle', 'tm.video_toggle("off")\n'],
+            ['tm2scratch_toggleClassification', 'tm.toggle_classification("off")\n'],
+        ])('%s without the field is "off"', (opcode, expected) => {
+            expect(RubyGenerator[opcode](makeBlock('b1'))).toEqual(expected);
+        });
+
+        test('the menu block of an input (a project of an older converter) is read first', () => {
+            RubyGenerator.valueToCode = jest.fn((block, name) => (name === 'VIDEO_STATE' ? '"on"' : ''));
+            expect(RubyGenerator.tm2scratch_videoToggle(blockWithFields({ VIDEO_STATE: 'off' }))).toEqual(
+                'tm.video_toggle("on")\n',
+            );
+        });
+    });
 });
