@@ -94,8 +94,44 @@ const presenceLegend = (seats, classrooms) => {
         .filter((entry) => entry.count > 0);
 };
 
+/**
+ * ［授業］を開いたとき、行を開かなくても数（参加・提出・クリア）を読む課題の数の上限（#3849）。
+ * 1 件ごとに名簿・提出・課題の 3 つを読むので、多くても 9 回の問い合わせで止める。
+ */
+const BOARD_SUMMARY_MAX = 3;
+
+/**
+ * ［授業］を開いたとき（presence を読んだとき）に、数を読む課題（#3849）。
+ * 生徒がいる課題の行に「参加 N/32」を出すため、今日の課題（📌 か、授業日で決めたいまの課題。
+ * 生徒は参加コードで参加するか、ここへ移ってくる）と、いま開いている生徒がいる課題（人数の多い順、
+ * 同じなら一覧の順）を、合わせて `max` 件まで返す。アクティブな課題の一覧に無いものは返さない。
+ * @param {Array<object>} classrooms - そのクラスのアクティブな課題（［授業］の並び）
+ * @param {?Array<{seatNumber: number, classroomId: string}>} seats - presence の `seats`
+ * @param {?object} today - 今日の課題（`streamTodayAssignment` の `classroom`）。無ければ null
+ * @param {number} [max] - 上限
+ * @returns {Array<object>} 数を読む課題
+ */
+const boardSummaryTargets = (classrooms, seats, today, max = BOARD_SUMMARY_MAX) => {
+    const list = (classrooms || []).filter(isActive);
+    const byId = new Map(list.map((classroom) => [classroom.classroomId, classroom]));
+    const targets = [];
+    const add = (id) => {
+        const classroom = byId.get(id);
+        if (classroom && !targets.includes(classroom)) targets.push(classroom);
+    };
+    if (today) add(today.classroomId);
+    const counts = nowCountsByAssignment(seats);
+    list.filter((classroom) => counts[classroom.classroomId] > 0)
+        .map((classroom, index) => ({ classroom, index, count: counts[classroom.classroomId] }))
+        .sort((a, b) => b.count - a.count || a.index - b.index)
+        .forEach((entry) => add(entry.classroom.classroomId));
+    return targets.slice(0, max);
+};
+
 export {
+    BOARD_SUMMARY_MAX,
     PRESENCE_COLOR_COUNT,
+    boardSummaryTargets,
     nowCountsByAssignment,
     pinnedTodayAssignment,
     presenceGrid,
