@@ -1433,13 +1433,26 @@ describe("TeacherAssignmentBoard — today's assignment and［いまの様子］
     });
 
     test('［授業］reads the counts of the rows students have open, without opening them (#3849)', async () => {
-        const onLoadGroupPresence = jest.fn().mockResolvedValue([{ seatNumber: 2, classroomId: 'c2' }]);
+        // Today's assignment is pinned to c2 so that the row students have open (c1) is not
+        // also today's one by its lesson date, whatever the date the test runs on.
+        const classrooms = [
+            ...twoAssignments(),
+            classroom({ classroomId: 'c3', assignmentName: '課題3', sortDate: '2026-11-24' }),
+        ];
+        const onLoadGroupPresence = jest.fn().mockResolvedValue([{ seatNumber: 2, classroomId: 'c1' }]);
         const onLoadAssignmentSummary = jest.fn().mockResolvedValue({ joined: 1, capacity: 32, submitted: 0 });
-        renderBoard({ classrooms: twoAssignments(), onLoadGroupPresence, onLoadAssignmentSummary });
-        await waitFor(() => expect(byTestId('classroom-board-row-tag-joined-c2').textContent).toContain('1/32'));
-        expect(onLoadAssignmentSummary).toHaveBeenCalledTimes(1);
+        renderBoard({
+            classrooms,
+            group: { groupId: 'g1', name: '技術', year: 2026, topics: [], todayAssignmentId: 'c2' },
+            onLoadGroupPresence,
+            onLoadAssignmentSummary,
+            onUpdateGroup: jest.fn(),
+        });
+        await waitFor(() => expect(byTestId('classroom-board-row-tag-joined-c1').textContent).toContain('1/32'));
+        expect(onLoadAssignmentSummary).toHaveBeenCalledTimes(2);
+        expect(onLoadAssignmentSummary).toHaveBeenCalledWith(expect.objectContaining({ classroomId: 'c1' }));
         expect(onLoadAssignmentSummary).toHaveBeenCalledWith(expect.objectContaining({ classroomId: 'c2' }));
-        expect(byTestId('classroom-board-row-tag-joined-c1')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-row-tag-joined-c3')).not.toBeInTheDocument();
     });
 
     test("［授業］also reads today's assignment, where students move to (#3849)", async () => {
