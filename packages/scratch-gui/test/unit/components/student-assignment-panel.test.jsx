@@ -103,6 +103,29 @@ describe('StudentAssignmentPanel', () => {
         expect(queryByTestId('classroom-assignment-joined-notice')).not.toBeInTheDocument();
     });
 
+    // 「課題の一覧」は見出しの行に出す (#3846): パネルの下に行を足すと 1300×600 で縦にスクロールする。
+    test('「課題の一覧」 sits in the header row when given, and opens the list', () => {
+        const onOpenClassAssignments = jest.fn();
+        const { getByTestId } = renderPanel({ joinedInfo: { seatNumber: 3 }, onOpenClassAssignments });
+        const link = getByTestId('classroom-open-class-assignments');
+        expect(link).toHaveTextContent('Assignment list');
+        expect(getByTestId('classroom-assignment-joined-notice').parentElement).toBe(
+            link.parentElement.parentElement,
+        );
+        fireEvent.click(link);
+        expect(onOpenClassAssignments).toHaveBeenCalledTimes(1);
+    });
+
+    test('no 「課題の一覧」 without the handler', () => {
+        const { queryByTestId } = renderPanel({ joinedInfo: { seatNumber: 3 } });
+        expect(queryByTestId('classroom-open-class-assignments')).not.toBeInTheDocument();
+    });
+
+    test('「課題の一覧」 cannot be pressed while loading', () => {
+        const { getByTestId } = renderPanel({ isLoading: true, onOpenClassAssignments: jest.fn() });
+        expect(getByTestId('classroom-open-class-assignments')).toBeDisabled();
+    });
+
     // 主ボタンは 1 つ (#1793): 最後のページまでは「つぎのページ」、最後のページで決めた始め方。
     test('最後のページより前の主ボタンは「つぎのページ」', () => {
         const onNextPage = jest.fn();

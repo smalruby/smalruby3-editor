@@ -336,6 +336,70 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
         });
     });
 
+    // 課題のページがある課題（標準課題）へ参加した・移った直後の課題パネル（#3846）
+    describe('the assignment panel right after a move (#3846)', () => {
+        const moved = {
+            classroomId: 'a2',
+            className: '6年1組',
+            assignmentName: 'めいろ',
+            seatNumber: 3,
+            memberId: 'seat-03',
+            sessionToken: 'tok2',
+        };
+        // the mock store keeps the session of a1: move on to another assignment than a1
+        const another = { classroomId: 'a3', name: 'つぎ', topic: null, sortDate: '2026-11-03', status: 'todo' };
+        const toPanel = async () => {
+            mockHandleJoined.mockResolvedValue('student-assignment');
+            mockApi.switchClassroom.mockResolvedValueOnce(moved);
+            renderModal();
+            await act(async () => {});
+            await act(async () => {
+                await mockProps.onSelectClassAssignment(target);
+            });
+            expect(mockProps.phase).toBe('student-assignment');
+        };
+
+        test('「課題の一覧」 opens the list, and 「もどる」 goes back to the panel', async () => {
+            await toPanel();
+            await act(async () => {
+                await mockProps.onOpenClassAssignments();
+            });
+            expect(mockProps.phase).toBe('student-class-assignments');
+            act(() => mockProps.onBackFromClassAssignments());
+            expect(mockProps.phase).toBe('student-assignment');
+        });
+
+        test('a move from the panel’s stream that did not happen opens the list, which goes back to the panel', async () => {
+            await toPanel();
+            mockApi.switchClassroom.mockRejectedValueOnce(Object.assign(new Error('bad'), { status: 400 }));
+            await act(async () => {
+                await mockProps.onSelectClassAssignment(another);
+            });
+            expect(mockProps.phase).toBe('student-class-assignments');
+            expect(mockProps.classAssignmentsNotice).toMatch(/03/);
+            act(() => mockProps.onBackFromClassAssignments());
+            expect(mockProps.phase).toBe('student-assignment');
+        });
+
+        test('asking before moving from the panel goes back to the panel', async () => {
+            mockHandleJoined.mockResolvedValue('student-assignment');
+            mockApi.switchClassroom.mockResolvedValueOnce(moved);
+            renderModal({ projectChanged: true });
+            await act(async () => {});
+            act(() => mockProps.onSelectClassAssignment(target));
+            await act(async () => {
+                await mockProps.onSwitchWithoutSubmit();
+            });
+            expect(mockProps.phase).toBe('student-assignment');
+            // the work has unsent changes: today's ［はじめる］ asks first, in the list
+            act(() => mockProps.onSelectClassAssignment(another));
+            expect(mockProps.phase).toBe('student-class-assignments');
+            expect(mockProps.switchConfirm).toBeTruthy();
+            act(() => mockProps.onBackFromClassAssignments());
+            expect(mockProps.phase).toBe('student-assignment');
+        });
+    });
+
     describe('「前回のつづき」 stays after moving to an assignment worked on before (#3810)', () => {
         const moved = { classroomId: 'a2', className: '6年1組', assignmentName: 'めいろ', seatNumber: 3 };
 
