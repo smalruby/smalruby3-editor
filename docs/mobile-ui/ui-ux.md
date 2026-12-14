@@ -284,6 +284,8 @@ PC のルビーツールバーには「スプライトを名前で検索」入�
 
 **設計意図**: PC `<MenuBar>` の機能を SP では **このドロワーに集約**。アコーディオン化することで、横幅 300px 弱でも縦に伸ばさず収まる構成にしてある。
 
+**Google ドライブへの保存の知らせ**: ドロワーの「保存」「名前を付けて保存」で Google ドライブに保存しているあいだは、画面の上のアラート（[`docs/design-system/components/alerts.md`](../design-system/components/alerts.md) の成功の色）に「プロジェクトを保存中...」（くるくる。`google-drive-saving-alert`）を出し、終わったら「プロジェクトが保存されました。」（`google-drive-saved-alert`。5 秒で消える）に置きかえる。失敗したら「保存中」を閉じる。SP にはメニューバーの保存の表示が無く、ドロワーは押すと閉じるため、知らせが無いと子どもが何度も押してコピーを重ねて作ってしまう。保存の状態はドロワーを包む `GoogleDriveSaverHOC` が持ち、知らせの判断は `src/lib/google-drive-save-alert.js`。
+
 ### 2.11 縦持ち警告オーバーレイ
 
 ![portrait gate](screenshots/11-portrait-gate.png)
