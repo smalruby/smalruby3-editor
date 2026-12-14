@@ -157,6 +157,79 @@ const lessonDateLabel = (sortDate, timeZone) => {
 };
 
 /**
+ * 生徒のホーム「クラスのストリーム」（#3810）。どの課題の参加コードで入っても、参加の完了とおかえりなさいで
+ * いちばん上に今日の課題（`todayAssignmentOf`）を出し、その下に「前回」の課題を出す。
+ * 生徒は「いちばん上が今日の授業」と思って押し、題名を読まないため。
+ * - 今日の課題の札: 自分がまだ取り組んでいなければ「新しい課題」（`new`）、取り組み中・提出済みなら
+ *   「前回のつづき」（`continue`）。いま開いている課題に今日参加したばかり（`joinedToday`）なら、
+ *   参加の記録があっても「新しい課題」とする（参加したことで状態が取り組み中になるため）。
+ * - 前回: 今日の課題を除いた、授業日が今日かそれより前の課題のうち、いちばん新しいもの（同じ日ならサーバーの順の後ろ）。
+ *   授業日が未定の課題は前回にしない。無ければ null（1 回目の授業）。
+ * @param {?object} data - class-assignments の応答
+ * @param {object} options - いまの状態
+ * @param {?string} options.currentClassroomId - いま開いている課題
+ * @param {boolean} [options.joinedToday] - いま開いている課題に今日参加した
+ * @param {number} options.now - いまの時刻（ms epoch）
+ * @param {string} [options.timeZone] - 時間帯（テスト用。既定は利用者の時間帯）
+ * @returns {?{today: {assignment: object, pinned: boolean, kind: string, isCurrent: boolean, dateLabel: ?string},
+ *   previous: ?{assignment: object, isCurrent: boolean, dateLabel: ?string, needsSubmit: boolean}}}
+ *   ストリーム。クラスの課題でない・今日の課題が決まらないときは null（いまの画面のまま）
+ */
+const classStreamOf = (data, { currentClassroomId, joinedToday = false, now, timeZone }) => {
+    if (!isClassAssignmentsAvailable(data)) return null;
+    const today = todayAssignmentOf(data, now);
+    if (!today) return null;
+    const todayItem = today.assignment;
+    const todayIsCurrent = todayItem.classroomId === currentClassroomId;
+    const started =
+        todayItem.status === 'submitted' ||
+        todayItem.status === 'returned' ||
+        (todayItem.status === 'inProgress' && !(todayIsCurrent && joinedToday));
+    const dateLabelOf = (item) =>
+        isClassAssignmentDateUndecided(item) ? null : lessonDateLabel(item.sortDate, timeZone);
+    const todayKey = localDateKey(now, timeZone);
+    let previous = null;
+    data.assignments.forEach((item, order) => {
+        if (!item || item.classroomId === todayItem.classroomId || isClassAssignmentDateUndecided(item)) return;
+        const key = lessonDateKey(item, timeZone);
+        if (!key || key > todayKey) return;
+        if (!previous || key > previous.key || (key === previous.key && order > previous.order)) {
+            previous = { item, key, order };
+        }
+    });
+    return {
+        today: {
+            assignment: todayItem,
+            pinned: today.pinned,
+            kind: started ? 'continue' : 'new',
+            isCurrent: todayIsCurrent,
+            dateLabel: dateLabelOf(todayItem),
+        },
+        previous: previous
+            ? {
+                  assignment: previous.item,
+                  isCurrent: previous.item.classroomId === currentClassroomId,
+                  dateLabel: dateLabelOf(previous.item),
+                  needsSubmit: previous.item.status !== 'submitted' && previous.item.status !== 'returned',
+              }
+            : null,
+    };
+};
+
+/**
+ * 参加した時刻が、今日（利用者の時間帯）か。
+ * @param {?string} joinedAt - 参加した時刻（ISO）
+ * @param {number} now - いまの時刻（ms epoch）
+ * @param {string} [timeZone] - 時間帯（テスト用）
+ * @returns {boolean} 今日なら true
+ */
+const isJoinedOn = (joinedAt, now, timeZone) => {
+    const ms = typeof joinedAt === 'string' ? Date.parse(joinedAt) : NaN;
+    if (Number.isNaN(ms)) return false;
+    return localDateKey(ms, timeZone) === localDateKey(now, timeZone);
+};
+
+/**
  * 課題を移る前に確かめるか。作品を開いたあとに変えていれば確かめる（提出済みでも、提出のあとに
  * 変えていれば出していない変更がある）。変えていなければ確かめずに移る。
  * @param {object} input - いまの状態
@@ -253,10 +326,12 @@ export {
     CLASS_ASSIGNMENT_STATUSES,
     classAssignmentGroups,
     classAssignmentSections,
+    classStreamOf,
     evaluateSwitchKickPoll,
     forgetClassSeatIdIn,
     isClassAssignmentDateUndecided,
     isClassAssignmentsAvailable,
+    isJoinedOn,
     lessonDateLabel,
     parseClassSeatIds,
     recallClassSeatIdFrom,

@@ -2,11 +2,13 @@ import PropTypes from 'prop-types';
 import React from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
+import { formatStudentClassName } from '../../lib/classroom-class-label.js';
 import { isResubmit } from '../../lib/classroom-menu-submit.js';
 import Box from '../box/box.jsx';
 import styles from './classroom-modal.css';
 import StudentAssignmentPanel from './student-assignment-panel.jsx';
 import StudentClassAssignments from './student-class-assignments.jsx';
+import { StudentStreamPrevious, StudentStreamToday } from './student-class-stream.jsx';
 import StudentJoinForm from './student-join-form.jsx';
 import StudentJoinedConfirmation from './student-joined-confirmation.jsx';
 import partStyles from './student-screen-parts.css';
@@ -91,13 +93,14 @@ const ClassroomModal = ({
     switchKickDialog = null,
     switchKickError = null,
     switchKickPending = null,
-    todayNotice = null,
+    classStream = null,
     onBackFromClassAssignments,
     onCancelSwitch,
     onCancelSwitchKick,
     onConfirmSwitchKick,
     onOpenClassAssignments,
     onSelectClassAssignment,
+    onSubmitPrevious,
     onSubmitThenSwitch,
     onSwitchWithoutSubmit,
 }) => {
@@ -105,6 +108,10 @@ const ClassroomModal = ({
     // クラスの課題を選ぶ (EPIC #2704): only for an assignment in a class.
     const inClass = !!(classroomState && classroomState.groupId && onOpenClassAssignments);
     const showClassLinks = inClass && (phase === 'student-status' || phase === 'student-joined');
+    // クラスのストリーム（#3810）。今日の課題がいま開いている課題でなければ、参加の完了・おかえりなさいの
+    // 代わりにストリームを出す（大きな［はじめる］が今日の課題になる）。今日の課題が決まらなければいまの画面のまま。
+    const stream = showClassLinks && classStream && onSubmitPrevious ? classStream : null;
+    const streamFull = !!(stream && !stream.today.isCurrent);
 
     return (
         <Modal
@@ -125,27 +132,25 @@ const ClassroomModal = ({
                     phase={phase}
                     submissionStatus={classroomState?.submissionStatus ?? null}
                 />
-                {/* 今日の課題のお知らせ（1 行・EPIC #2704） */}
-                {showClassLinks && todayNotice && (
-                    <div className={partStyles.startNotice} data-testid="classroom-today-notice" role="status">
+                {/* クラスのストリーム（#3810）: いちばん上に今日の課題 */}
+                {streamFull && (
+                    <div className={partStyles.streamMeta} data-testid="classroom-stream-meta">
+                        {formatStudentClassName(classroomState.className, classroomState.classYear, intl)}
+                        {' / '}
                         <FormattedMessage
-                            defaultMessage="Today's assignment is “{name}”."
-                            description="One-line notice when the joined assignment is not today's assignment of the class"
-                            id="gui.classroom.classAssignments.todayNotice"
-                            values={{ name: todayNotice.name || '' }}
-                        />{' '}
-                        <StudentTextLink
-                            dataTestId="classroom-today-notice-open"
-                            disabled={isLoading}
-                            onClick={() => onSelectClassAssignment(todayNotice)} // eslint-disable-line react/jsx-no-bind
-                        >
-                            <FormattedMessage
-                                defaultMessage="Open"
-                                description="Link of the today's assignment notice: move to it"
-                                id="gui.classroom.classAssignments.todayNoticeOpen"
-                            />
-                        </StudentTextLink>
+                            defaultMessage="Seat {seatNumber}"
+                            description="Seat number display"
+                            id="gui.classroom.studentJoined.seat"
+                            values={{ seatNumber: String(classroomState.seatNumber || '').padStart(2, '0') }}
+                        />
                     </div>
+                )}
+                {stream && (
+                    <StudentStreamToday
+                        isLoading={isLoading}
+                        today={stream.today}
+                        onStart={onSelectClassAssignment}
+                    />
                 )}
 
                 {/* Phase: student-class-assignments (EPIC #2704) */}
@@ -215,7 +220,7 @@ const ClassroomModal = ({
                 )}
 
                 {/* Phase: student-joined */}
-                {phase === 'student-joined' && joinedInfo && (
+                {phase === 'student-joined' && joinedInfo && !streamFull && (
                     <StudentJoinedConfirmation
                         continueOptions={continueOptions}
                         error={error}
@@ -256,7 +261,7 @@ const ClassroomModal = ({
                 )}
 
                 {/* Phase: student-status (already joined) */}
-                {phase === 'student-status' && classroomState && (
+                {phase === 'student-status' && classroomState && !streamFull && (
                     <StudentStatusView
                         classroomState={classroomState}
                         continueOptions={continueOptions}
@@ -285,6 +290,15 @@ const ClassroomModal = ({
                     />
                 )}
 
+                {/* 「前回」のカード（#3810）。1 回目の授業（前回が無い）は出さない */}
+                {stream && stream.previous && (
+                    <StudentStreamPrevious
+                        isLoading={isLoading}
+                        previous={stream.previous}
+                        onSubmit={onSubmitPrevious}
+                    />
+                )}
+
                 {/* 「課題の一覧」の小さなリンク（EPIC #2704） */}
                 {showClassLinks && (
                     <div className={partStyles.welcomeLinks}>
@@ -299,6 +313,19 @@ const ClassroomModal = ({
                                 id="gui.classroom.classAssignments.open"
                             />
                         </StudentTextLink>
+                        {streamFull && phase === 'student-status' && onWrongSeat && (
+                            <StudentTextLink
+                                dataTestId="classroom-stream-wrong-seat"
+                                disabled={isLoading}
+                                onClick={onWrongSeat}
+                            >
+                                <FormattedMessage
+                                    defaultMessage="Wrong seat number"
+                                    description="Welcome back screen: small link that frees the seat and goes back to choosing a seat"
+                                    id="gui.classroom.studentStatus.wrongSeat"
+                                />
+                            </StudentTextLink>
+                        )}
                     </div>
                 )}
 
@@ -335,13 +362,16 @@ ClassroomModal.propTypes = {
     switchKickDialog: PropTypes.object,
     switchKickError: PropTypes.string,
     switchKickPending: PropTypes.object,
-    todayNotice: PropTypes.shape({ classroomId: PropTypes.string, name: PropTypes.string }),
+    // classStreamOf の結果（#3810）
+    classStream: PropTypes.object,
     onBackFromClassAssignments: PropTypes.func,
     onCancelSwitch: PropTypes.func,
     onCancelSwitchKick: PropTypes.func,
     onConfirmSwitchKick: PropTypes.func,
     onOpenClassAssignments: PropTypes.func,
     onSelectClassAssignment: PropTypes.func,
+    // 「前回」のカードの［提出する］ (previous)
+    onSubmitPrevious: PropTypes.func,
     onSubmitThenSwitch: PropTypes.func,
     onSwitchWithoutSubmit: PropTypes.func,
     // the submission is being sent (#1795): only then does the confirmation read 「提出中...」

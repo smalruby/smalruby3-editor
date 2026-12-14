@@ -1,0 +1,129 @@
+@import '../../css/smalruby-tokens.css';
+
+/* 生徒のホーム「クラスのストリーム」（#3810・docs/classroom/ui-ux.md の「クラスのストリーム」）。
+   いちばん上に今日の課題の大きなカード、その下に「前回」のカード。生徒はいちばん上を今日の授業だと思って押す。 */
+
+.stream {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.card {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #dfe3ec;
+    border-radius: 10px;
+    background-color: $color-surface;
+}
+
+/* 今日の課題: 青い枠で、ほかのカードより目立たせる */
+.today-card {
+    border: 2px solid $color-action;
+    background-color: #f6f9ff;
+}
+
+.label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    color: #555f7c;
+    font-size: 0.75rem;
+    font-weight: $font-weight-bold;
+}
+
+.name {
+    margin: 0.15rem 0 0;
+    overflow: hidden;
+    color: $color-text;
+    font-size: 1.05rem;
+    font-weight: $font-weight-bold;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.today-start {
+    margin-top: 0.6rem;
+}
+
+/* 「新しい課題」「前回のつづき」の札（文字で伝える。色だけにしない） */
+.kind {
+    flex: none;
+    padding: 0.05rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.kind[data-kind='new'] {
+    background-color: #fff59d;
+    color: #5a4a00;
+}
+
+.kind[data-kind='continue'] {
+    background-color: #e5f0ff;
+    color: $color-action-dark;
+}
+
+/* いま開いている課題が今日の課題のとき: その画面の上に 1 行だけ出す */
+.today-head {
+    margin-bottom: 0.35rem;
+}
+
+.previous {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+}
+
+.previous-text {
+    flex: 1 1 12rem;
+    min-width: 0;
+}
+
+.previous-name {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    color: $color-text;
+    font-size: 0.9rem;
+    font-weight: $font-weight-bold;
+}
+
+.previous-name-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 主ボタンは今日の課題の［はじめる］だけ（1 画面に 1 つ）。［提出する］は白地の控えめなボタン */
+.previous-button {
+    flex: none;
+    padding: 0.35rem 0.9rem;
+    border: 1px solid $color-action;
+    border-radius: $radius-small;
+    background-color: $color-surface;
+    color: $color-action;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: $font-weight-bold;
+    cursor: pointer;
+}
+
+.previous-button:hover {
+    background-color: #f1f5fd;
+}
+
+.previous-button:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 2px;
+}
+
+.previous-button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}

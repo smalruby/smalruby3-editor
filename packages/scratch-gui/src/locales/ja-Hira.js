@@ -3126,9 +3126,14 @@ export default {
     'gui.classroom.classAssignments.noSeat':
         'この かだいには しゅっせきばんごう{seat}の せきが ありません。せんせいに しらせてください。',
     'gui.classroom.classAssignments.kickRejected': 'しゅっせきばんごう{seat}の いらいは うけつけられませんでした。',
-    'gui.classroom.classAssignments.todayNotice': 'きょうの かだいは「{name}」です。',
-    'gui.classroom.classAssignments.todayNoticeOpen': 'ひらく',
     'gui.classroom.classAssignments.open': 'かだいの いちらん',
+    'gui.classroom.stream.today': 'きょうの かだい',
+    'gui.classroom.stream.kindNew': 'あたらしい かだい',
+    'gui.classroom.stream.kindContinue': 'ぜんかいの つづき',
+    'gui.classroom.stream.start': 'はじめる',
+    'gui.classroom.stream.previous': 'ぜんかい',
+    'gui.classroom.stream.previousWithDate': 'ぜんかい {date}',
+    'gui.classroom.stream.submit': 'ていしゅつする',
     'gui.commandList.category.music': 'おんがく',
     'gui.commandList.category.pen': 'ペン',
 };

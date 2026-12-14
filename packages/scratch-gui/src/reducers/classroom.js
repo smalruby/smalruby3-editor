@@ -184,6 +184,9 @@ const initialState = {
     memberId: storedSession?.memberId || null,
     sessionToken: storedSession?.sessionToken || null,
     joinedAt: storedSession?.joinedAt || null,
+    // Moved here (POST /switch) after having worked on it before (#3810): the class stream keeps
+    // 「前回のつづき」 although the move set joinedAt to now. False for a join and for older sessions.
+    startedBefore: storedSession?.startedBefore === true,
     submissionStatus: storedSession?.submissionStatus || null,
     lastSubmittedAt: storedSession?.lastSubmittedAt || null,
     // Whether the student's class lets them use Rubytee (#1278), from the
@@ -296,6 +299,7 @@ const reducer = (state, action) => {
                 memberId: action.memberId,
                 sessionToken: action.sessionToken,
                 joinedAt: action.joinedAt || new Date().toISOString(),
+                startedBefore: action.startedBefore === true,
                 // Another class has its own setting; join / verify-session tells it.
                 studentGenai:
                     action.classroomId === state.classroomId ? state.studentGenai : normalizeStudentGenai(null),
@@ -339,6 +343,7 @@ const reducer = (state, action) => {
                 memberId: null,
                 sessionToken: null,
                 joinedAt: null,
+                startedBefore: false,
                 submissionStatus: null,
                 lastSubmittedAt: null,
                 rubyteeEnabled: false,
@@ -543,6 +548,7 @@ const setClassroomSession = ({
     memberId,
     sessionToken,
     joinedAt,
+    startedBefore,
     rubyteeEnabled,
 }) => ({
     type: SET_SESSION,
@@ -557,6 +563,7 @@ const setClassroomSession = ({
     memberId,
     sessionToken,
     joinedAt,
+    startedBefore,
     rubyteeEnabled,
 });
 
