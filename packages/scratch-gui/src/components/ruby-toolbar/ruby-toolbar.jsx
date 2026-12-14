@@ -59,10 +59,12 @@ const RubyToolbar = (props) => {
         placeRules(false);
     }, [dnclMode, problemSettingsPatternId, placeRules]);
 
-    // Before the paint, so that the toolbar is never seen too wide; again after the rules have moved.
+    // Before the paint, so that the toolbar is never seen too wide; again after the rules have moved, and when
+    // the letters change (the pattern is read from the editor text while the student writes, and the locale).
+    // The toolbar is contained, so a wider content does not resize it and the ResizeObserver does not see it.
     useLayoutEffect(() => {
         if (dnclMode) measureRules();
-    }, [dnclMode, rulesInMenu, measureRules]);
+    }, [dnclMode, rulesInMenu, problemSettingsPatternId, intl.locale, measureRules]);
 
     useEffect(() => {
         const toolbar = toolbarRef.current;

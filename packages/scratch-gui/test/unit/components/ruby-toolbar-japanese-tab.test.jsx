@@ -135,6 +135,38 @@ describe('ruby-toolbar: the rules of the problem when the toolbar does not fit',
         expect(byTestId(container, 'ruby-toolbar-menu-problem-settings')).toBeNull();
     });
 
+    // The pattern is read from the editor text, so it changes while the student writes. A longer pattern
+    // can make the toolbar too wide without resizing it (it is contained), so it is measured again.
+    test('the rules leave the toolbar when a longer pattern no longer fits', () => {
+        widths = { scrollWidth: 760, clientWidth: 760 };
+        const props = {
+            locale: 'ja',
+            onSelectTarget: jest.fn(),
+            onDismissBubble: jest.fn(),
+            onToggleFurigana: jest.fn(),
+            editorRef: null,
+            dnclMode: true,
+            problemSettingsPatternId: 'other',
+            onOpenProblemSettings: jest.fn(),
+            onProblemSettingsPlaceChange: jest.fn(),
+        };
+        const { container, rerender } = render(
+            <IntlProvider locale="ja" messages={ja}>
+                <RubyToolbar {...props} />
+            </IntlProvider>,
+        );
+        expect(byTestId(container, 'ruby-tab-problem-settings')).toBeInTheDocument();
+
+        widths = { scrollWidth: 800, clientWidth: 760 };
+        rerender(
+            <IntlProvider locale="ja" messages={ja}>
+                <RubyToolbar {...props} problemSettingsPatternId="indexFromOne" />
+            </IntlProvider>,
+        );
+        expect(byTestId(container, 'ruby-tab-problem-settings')).toBeNull();
+        expect(props.onProblemSettingsPlaceChange).toHaveBeenLastCalledWith(true);
+    });
+
     test('the Ruby tab never moves anything', () => {
         const onProblemSettingsPlaceChange = jest.fn();
         const { container } = renderToolbar({ onProblemSettingsPlaceChange });
