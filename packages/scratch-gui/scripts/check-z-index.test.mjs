@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, test } from 'node:test';
-import { checkPackage, findHardCodedZIndex } from './check-z-index.mjs';
+import { checkPackage, findHardCodedZIndex, smalrubyLines } from './check-z-index.mjs';
 
 describe('findHardCodedZIndex', () => {
     test('finds a z-index of 3 digits or more', () => {
@@ -31,6 +31,30 @@ describe('findHardCodedZIndex', () => {
     test('finds a negative value', () => {
         assert.deepEqual(findHardCodedZIndex('.a { z-index: -100; }'), [{ line: 1, value: '-100' }]);
     });
+
+    test('finds a z-index variable defined with a number', () => {
+        assert.deepEqual(
+            findHardCodedZIndex('$z-index-mine: 9000;\n$mine-z-index: 500;\n$z-index-ok: $z-index-modal;'),
+            [
+                { line: 1, value: '9000' },
+                { line: 2, value: '500' },
+            ],
+        );
+    });
+});
+
+describe('smalrubyLines', () => {
+    test('the lines inside the Start / End markers and the one-line markers', () => {
+        const css = [
+            '.a { z-index: 500; }',
+            '/* === Smalruby: Start of mine === */',
+            '.b { z-index: 9000; }',
+            '/* === Smalruby: End of mine === */',
+            '.c { z-index: 520; } /* === Smalruby: lifted === */',
+            '.d { z-index: 510; }',
+        ].join('\n');
+        assert.deepEqual([...smalrubyLines(css)], [2, 3, 4, 5]);
+    });
 });
 
 describe('checkPackage', () => {
@@ -43,10 +67,16 @@ describe('checkPackage', () => {
         return root;
     };
 
-    test('fails on a Smalruby file, not on an upstream file or a token file', async () => {
+    test('fails on a Smalruby file and on the Smalruby lines of an upstream file, not on the rest', async () => {
         const root = makePackage({
             'src/components/mine/mine.css': '.a { z-index: 9000; }',
             'src/components/upstream/upstream.css': '.a { z-index: 510; }',
+            'src/components/upstream/added.css': [
+                '.a { z-index: 510; }',
+                '/* === Smalruby: Start of mine === */',
+                '.b { z-index: 9000; }',
+                '/* === Smalruby: End of mine === */',
+            ].join('\n'),
             'src/css/smalruby-z-index.css': '$z-index-mobile-bar: 9000;\n.probe { z-index: 9000; }',
             'src/components/ok/ok.css': '.a { z-index: $z-index-mobile-bar; }',
         });
@@ -54,6 +84,7 @@ describe('checkPackage', () => {
             const isIgnored = async (file) => file.includes('/upstream/');
             assert.deepEqual(await checkPackage(root, isIgnored), [
                 { file: 'src/components/mine/mine.css', line: 1, value: '9000' },
+                { file: 'src/components/upstream/added.css', line: 3, value: '9000' },
             ]);
         } finally {
             rmSync(root, { recursive: true, force: true });

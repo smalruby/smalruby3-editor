@@ -110,8 +110,8 @@
 
 ### 決まり
 
-- **画面全体の重なりに関わる値は、必ずトークンで書く。** Smalruby のファイル（`.prettierignore` のホワイトリストの CSS）で、
-  3 桁以上の z-index を数で書くと、検査（`packages/scratch-gui/scripts/check-z-index.mjs`。scratch-gui の `npm run lint:z-index`・
+- **画面全体の重なりに関わる値は、必ずトークンで書く。** Smalruby のファイル（`.prettierignore` のホワイトリストの CSS）と、
+  上流のファイルの Smalruby のマーカーの中で、3 桁以上の z-index を数で書く（`$z-index-xxx: 9000;` のように変数へ数で入れるのも同じ）と、検査（`packages/scratch-gui/scripts/check-z-index.mjs`。scratch-gui の `npm run lint:z-index`・
   `bin/lint-changed`・CI の lint）が落ちる。部品の中だけの重なり（2 桁までの小さな値で、その部品の中の並びだけを決めるもの）は直書きでよい。
 - **新しい層は、下の表と `smalruby-z-index.css` のトークンを同じ PR で足す。** 層の順の約束を足したら、unit テストの並びにも足す。
 - **モーダルや幕の重なりを上げるときは、その上に出るもの（Google Picker・アラート・トースト）を表で確かめる。**
