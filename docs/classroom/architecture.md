@@ -273,7 +273,7 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | `GET` | `/classrooms/google-courses` | Google Classroom のコース一覧 |
 | `GET` | `/classroom-groups/{groupId}/google-course-access` | **押す先生自身が**紐付け先コースの GC 教師かの判定（`{courseId, status, linkedByEmail, linkedByMe}`。status = `teacher` / `notTeacher` / `notLinked` / `unknown`） |
 | `POST` | `/classrooms/google-import` | コースをインポートして課題を作成（`Classrooms` に書き込む） |
-| `POST` | `/classrooms/{id}/google-assignment` | Google Classroom に課題を投稿 |
+| `POST` | `/classrooms/{id}/google-assignment` | Google Classroom に課題を投稿（トピックなし・すぐに公開）。成功すると課題に `googleClassroomCourseWorkId`・`googleClassroomAlternateLink`・`googlePostedAt`（投稿した時刻）を残し、`{courseWorkId, alternateLink, googlePostedAt}` を返す。先生が課題を読む応答（一覧・詳細）は `googlePostedAt` と `googleClassroomCourseWorkId` を出す。`googlePostedAt` より前に投稿した課題は、時刻が分からないので `googlePostedAt` が `null` で、`googleClassroomCourseWorkId` / `googleClassroomAlternateLink` で投稿済みとわかる。二重の投稿は画面の側で止める |
 
 #### Google API 失敗時のレスポンス
 
@@ -361,6 +361,9 @@ erDiagram
         string className "最大50文字"
         number studentCount "1-50"
         string googleClassroomCourseId "任意"
+        string googleClassroomCourseWorkId "Google Classroom に投稿した courseWork の id (任意)。POST google-assignment が成功したら記録する。duplicate・取り込みで写さない"
+        string googleClassroomAlternateLink "投稿した courseWork のリンク (任意)。googleClassroomCourseWorkId と一緒に記録する"
+        string googlePostedAt "Google Classroom に投稿した時刻 ISO8601 (#3813, 任意)。この属性より前に投稿した課題は持たないので、API は null を返す（id とリンクで投稿済みとわかる）"
         list coTeacherEmails "共同管理者の email 配列 (任意, 最大10)"
         map assignment "課題コンテンツ (任意): {pages: [{text, imageKey?}], starterKey?, updatedAt}"
         boolean startFromPrevious "前回の提出物から始めさせる (#1202, 任意・既定 false)。assignment の外に置くので課題コンテンツが空でも残る。再利用 (duplicate) で引き継ぐ"
