@@ -1,9 +1,13 @@
 // === Smalruby: This file is Smalruby-specific (Google Drive saver HOC tests) ===
 import VM from '@smalruby/scratch-vm';
+import { act } from '@testing-library/react';
 import React from 'react';
+import { combineReducers, createStore } from 'redux';
 import configureStore from 'redux-mock-store';
 import 'web-audio-test-api';
 import GoogleDriveSaverHOC from '../../../src/containers/google-drive-saver-hoc.jsx';
+import googleDriveFileReducer from '../../../src/reducers/google-drive-file.js';
+import projectChangedReducer, { setProjectChanged } from '../../../src/reducers/project-changed.js';
 import { renderWithIntl } from '../../helpers/intl-helpers.jsx';
 
 // Mock google-drive-api module
@@ -26,6 +30,12 @@ describe('GoogleDriveSaverHOC', () => {
     const mockStore = configureStore();
     let store;
     let vm;
+
+    afterEach(() => {
+        jest.useRealTimers();
+        // Keep call counts from leaking into the next test.
+        jest.clearAllMocks();
+    });
 
     beforeEach(() => {
         vm = new VM();
@@ -79,6 +89,157 @@ describe('GoogleDriveSaverHOC', () => {
         const setTitleAction = actions.find((a) => a.type === 'projectTitle/SET_PROJECT_TITLE');
         expect(setTitleAction).toBeDefined();
         expect(setTitleAction.title).toBe('new-project-name');
+    });
+
+    // #3744: the copy is saved, so the project is unchanged. Without this the
+    // flag stays true and the next edit never schedules an auto-save.
+    test('should mark the project unchanged after saving a copy to Google Drive', async () => {
+        store = mockStore({
+            scratchGui: {
+                projectState: { loadingState: 'SHOWING_WITHOUT_ID' },
+                projectChanged: true,
+                projectTitle: 'test-project',
+                vm: vm,
+                googleDriveFile: { fileId: null, fileName: null, folderId: null, isGoogleDriveFile: false },
+            },
+            locales: { locale: 'en' },
+        });
+        googleDriveAPI.uploadFile.mockResolvedValue({ id: 'new-file-id' });
+
+        let capturedOnSaveToGoogleDrive;
+        const Component = (props) => {
+            capturedOnSaveToGoogleDrive = props.onSaveToGoogleDrive;
+            return <div />;
+        };
+        const WrappedComponent = GoogleDriveSaverHOC(Component);
+
+        renderWithIntl(
+            <WrappedComponent
+                store={store}
+                saveProjectSb3={jest.fn().mockResolvedValue(new ArrayBuffer(8))}
+                targetCodeToBlocks={jest.fn().mockResolvedValue({
+                    result: true,
+                    apply: jest.fn().mockResolvedValue(),
+                })}
+            />,
+        );
+
+        await capturedOnSaveToGoogleDrive('copy.sb3', null);
+
+        const unchangedAction = store
+            .getActions()
+            .find((a) => a.type === 'scratch-gui/project-changed/SET_PROJECT_CHANGED' && a.changed === false);
+        expect(unchangedAction).toBeDefined();
+    });
+
+    test('should not mark the project unchanged when saving a copy fails', async () => {
+        googleDriveAPI.uploadFile.mockRejectedValueOnce(new Error('network'));
+        const alertSpy = jest.spyOn(window, 'alert').mockImplementation(() => {});
+
+        let capturedOnSaveToGoogleDrive;
+        const Component = (props) => {
+            capturedOnSaveToGoogleDrive = props.onSaveToGoogleDrive;
+            return <div />;
+        };
+        const WrappedComponent = GoogleDriveSaverHOC(Component);
+
+        renderWithIntl(
+            <WrappedComponent
+                store={store}
+                saveProjectSb3={jest.fn().mockResolvedValue(new ArrayBuffer(8))}
+                targetCodeToBlocks={jest.fn().mockResolvedValue({
+                    result: true,
+                    apply: jest.fn().mockResolvedValue(),
+                })}
+            />,
+        );
+
+        await capturedOnSaveToGoogleDrive('copy.sb3', null);
+        alertSpy.mockRestore();
+
+        const unchangedAction = store
+            .getActions()
+            .find((a) => a.type === 'scratch-gui/project-changed/SET_PROJECT_CHANGED' && a.changed === false);
+        expect(unchangedAction).toBeUndefined();
+    });
+
+    // #3744: an auto-save timer scheduled before the copy fires after the copy
+    // made the project unchanged, so it saves nothing. It must still free the
+    // timer slot, or the next edit never schedules an auto-save.
+    test('should auto-save the first edit after a copy saved while an auto-save was pending', async () => {
+        // The real VM's saveProjectSb3 waits on timers, which are fake here.
+        const fakeVm = { saveProjectSb3: jest.fn().mockResolvedValue(new ArrayBuffer(8)) };
+        jest.useFakeTimers();
+        try {
+            const realStore = createStore(
+                combineReducers({
+                    scratchGui: combineReducers({
+                        projectState: (s = { loadingState: 'SHOWING_WITH_ID' }) => s,
+                        projectChanged: projectChangedReducer,
+                        projectTitle: (s = 'original') => s,
+                        vm: (s = fakeVm) => s,
+                        googleDriveFile: googleDriveFileReducer,
+                    }),
+                    locales: (s = { locale: 'en' }) => s,
+                }),
+                {
+                    scratchGui: {
+                        googleDriveFile: {
+                            fileId: 'original-id',
+                            fileName: 'original.sb3',
+                            folderId: null,
+                            isGoogleDriveFile: true,
+                        },
+                    },
+                },
+            );
+            googleDriveAPI.uploadFile.mockResolvedValue({ id: 'copy-id' });
+            googleDriveAPI.updateFile.mockClear();
+            googleDriveAPI.updateFile.mockResolvedValue({});
+
+            let capturedOnSaveToGoogleDrive;
+            const Component = (props) => {
+                capturedOnSaveToGoogleDrive = props.onSaveToGoogleDrive;
+                return <div />;
+            };
+            const WrappedComponent = GoogleDriveSaverHOC(Component);
+            renderWithIntl(
+                <WrappedComponent
+                    store={realStore}
+                    targetCodeToBlocks={jest.fn().mockResolvedValue({
+                        result: true,
+                        apply: jest.fn().mockResolvedValue(),
+                    })}
+                />,
+            );
+
+            // Edit: an auto-save is scheduled for 30 seconds later.
+            act(() => {
+                realStore.dispatch(setProjectChanged());
+            });
+            // Save a copy before the auto-save fires.
+            await act(async () => {
+                await capturedOnSaveToGoogleDrive('copy.sb3', null);
+            });
+            expect(realStore.getState().scratchGui.projectChanged).toBe(false);
+
+            // The pending auto-save fires but has nothing to save.
+            await act(async () => {
+                jest.advanceTimersByTime(30 * 1000);
+            });
+            expect(googleDriveAPI.updateFile).not.toHaveBeenCalled();
+
+            // The first edit after the copy is auto-saved to the copy.
+            act(() => {
+                realStore.dispatch(setProjectChanged());
+            });
+            await act(async () => {
+                jest.advanceTimersByTime(30 * 1000);
+            });
+            expect(googleDriveAPI.updateFile).toHaveBeenCalledWith('copy-id', 'copy.sb3', expect.anything());
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     test('should re-authenticate and retry when user clicks save during auth_error', async () => {
