@@ -143,7 +143,7 @@ describe('URLLoaderHOC (#972)', () => {
         expect(props.onLoadingStarted).toHaveBeenCalledTimes(1);
     });
 
-    test('ほかの入口の読みこみ（ファイル）では、URL の作品を読まずに、これまでどおり取り消すだけ（#3667）', () => {
+    test('ほかの入口の読みこみ（ファイル）は、URL の HOC が取り消さず、URL の作品も読まない（#3670）', () => {
         const props = makeProps();
         const { rerender } = renderWithIntl(<WrappedComponent {...props} isLoadingUpload={false} />);
         rerender(
@@ -152,7 +152,7 @@ describe('URLLoaderHOC (#972)', () => {
             </IntlProvider>,
         );
 
-        expect(props.cancelFileUpload).toHaveBeenCalledTimes(1);
+        expect(props.cancelFileUpload).not.toHaveBeenCalled();
         expect(fetchProjectInfo).not.toHaveBeenCalled();
     });
 
@@ -304,7 +304,10 @@ describe('URLLoaderHOC — gui.jsx と同じく ProjectFetcherHOC・SBFileUpload
 
     const Composed = ProjectFetcherHOC(SBFileUploaderHOC(URLLoaderHOC(RecordingChild)));
 
-    const makeStore = (storage, { projectChanged = false } = {}) => {
+    const makeStore = (
+        storage,
+        { projectChanged = false, projectId = '0', loadingState = LoadingState.SHOWING_WITHOUT_ID } = {},
+    ) => {
         const vm = {};
         return createStore(
             combineReducers({
@@ -324,8 +327,8 @@ describe('URLLoaderHOC — gui.jsx と同じく ProjectFetcherHOC・SBFileUpload
                     projectState: {
                         error: null,
                         projectData: null,
-                        projectId: '0',
-                        loadingState: LoadingState.SHOWING_WITHOUT_ID,
+                        projectId,
+                        loadingState,
                     },
                     projectChanged,
                     classroom: { ...classroomInitialState, projectFromOutside: false },
@@ -377,8 +380,14 @@ describe('URLLoaderHOC — gui.jsx と同じく ProjectFetcherHOC・SBFileUpload
 
     beforeEach(() => {
         fetchProjectInfo.mockReset();
-        loadProjectWithChecks.mockClear();
+        // 前のテストで使われなかった mockImplementationOnce を残さない
+        loadProjectWithChecks.mockReset();
+        loadProjectWithChecks.mockImplementation(() => Promise.resolve());
         capturedProps = null;
+    });
+
+    afterEach(() => {
+        jest.restoreAllMocks();
     });
 
     test('［開く］で作品をトークン付きで 1 回だけ取りに行き、読みこんで、その ID の作品として表示する', async () => {
@@ -454,6 +463,8 @@ describe('URLLoaderHOC — gui.jsx と同じく ProjectFetcherHOC・SBFileUpload
     test('読めなかったら、読みこむ前の「変更あり」をそのまま残す', async () => {
         fetchProjectInfo.mockResolvedValue({ project_token: 't' });
         loadProjectWithChecks.mockImplementationOnce(() => Promise.reject(new Error('bad project')));
+        // 「変更あり」なので、置きかえてよいかを聞かれる。読みこむほうを選ぶ
+        jest.spyOn(window, 'confirm').mockReturnValue(true);
         const storage = makeStorage();
         const store = makeStore(storage, { projectChanged: true });
         render(store);
@@ -463,7 +474,90 @@ describe('URLLoaderHOC — gui.jsx と同じく ProjectFetcherHOC・SBFileUpload
         });
         await flush();
 
+        expect(loadProjectWithChecks).toHaveBeenCalledTimes(1);
         expect(store.getState().scratchGui.projectChanged).toBe(true);
         expect(store.getState().scratchGui.projectState.loadingState).toBe(LoadingState.SHOWING_WITHOUT_ID);
+    });
+
+    // 「コンピューターから読み込む」: SBFileUploaderHOC が作る <input type="file"> にファイルを選んだことにする
+    const chooseFile = (startUpload) => {
+        act(() => {
+            startUpload();
+        });
+        const input = document.body.querySelector('input[type="file"]');
+        const file = new File(['sb3'], 'my-game.sb3');
+        act(() => {
+            input.onchange({ target: { files: [file] } });
+        });
+    };
+
+    describe('「コンピューターから読み込む」（#3670）', () => {
+        test('URL の HOC が読み込みを取り消さず、読み終わったら ID の無い作品として表示する', async () => {
+            const storage = makeStorage();
+            const store = makeStore(storage, { projectId: '555', loadingState: LoadingState.SHOWING_WITH_ID });
+            render(store);
+            const seen = recordLoadingStates(store);
+
+            chooseFile(capturedProps.onStartSelectingFileUpload);
+            await flush();
+
+            expect(loadProjectWithChecks).toHaveBeenCalledTimes(1);
+            // 読む前に「表示中」へもどされない
+            expect(seen.slice(seen.indexOf(LoadingState.LOADING_VM_FILE_UPLOAD))).toEqual([
+                LoadingState.LOADING_VM_FILE_UPLOAD,
+                LoadingState.SHOWING_WITHOUT_ID,
+            ]);
+            const { projectState, projectChanged } = store.getState().scratchGui;
+            expect(projectState.loadingState).toBe(LoadingState.SHOWING_WITHOUT_ID);
+            expect(projectState.projectId).toBe('0');
+            expect(projectChanged).toBe(false);
+            expect(fetchProjectInfo).not.toHaveBeenCalled();
+        });
+
+        test('読み込み中に VM が作品の変化を知らせても、読み終わったら「変更なし」にする', async () => {
+            const storage = makeStorage();
+            const store = makeStore(storage, { projectId: '555', loadingState: LoadingState.SHOWING_WITH_ID });
+            loadProjectWithChecks.mockImplementationOnce(() => {
+                store.dispatch({ type: 'scratch-gui/project-changed/SET_PROJECT_CHANGED', changed: true });
+                return Promise.resolve();
+            });
+            render(store);
+
+            chooseFile(capturedProps.onStartSelectingFileUpload);
+            await flush();
+
+            expect(store.getState().scratchGui.projectChanged).toBe(false);
+        });
+        // スマホの画面（mobile-gui.jsx）は、gui.jsx の <GUI> の横に引き出し（mobile-drawer.jsx）を置き、
+        // 引き出しは自分の SBFileUploaderHOC で読み込む。<GUI> の側の SBFileUploaderHOC には読むファイルが無い
+        test('スマホの引き出しから読み込んでも、<GUI> の側が取り消さず、読み終わったら ID の無い作品として表示する', async () => {
+            let drawerProps;
+            const DrawerChild = (props) => {
+                drawerProps = props;
+                return <div />;
+            };
+            const Drawer = SBFileUploaderHOC(DrawerChild);
+            const storage = makeStorage();
+            const store = makeStore(storage, { projectId: '555', loadingState: LoadingState.SHOWING_WITH_ID });
+            renderWithIntl(
+                <Provider store={store}>
+                    <Composed />
+                    <Drawer />
+                </Provider>,
+            );
+            const seen = recordLoadingStates(store);
+
+            chooseFile(drawerProps.onStartSelectingFileUpload);
+            await flush();
+
+            expect(loadProjectWithChecks).toHaveBeenCalledTimes(1);
+            expect(seen.slice(seen.indexOf(LoadingState.LOADING_VM_FILE_UPLOAD))).toEqual([
+                LoadingState.LOADING_VM_FILE_UPLOAD,
+                LoadingState.SHOWING_WITHOUT_ID,
+            ]);
+            const { projectState } = store.getState().scratchGui;
+            expect(projectState.loadingState).toBe(LoadingState.SHOWING_WITHOUT_ID);
+            expect(projectState.projectId).toBe('0');
+        });
     });
 });
