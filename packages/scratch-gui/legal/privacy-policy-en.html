@@ -77,7 +77,7 @@
 <body>
   <h1>Privacy Policy</h1>
   <p class="meta">
-    Established: March 3, 2025 (Last revised: December 8, 2026; <a href="#history">revision history</a>)<br>
+    Established: March 3, 2025 (Last revised: December 14, 2026; <a href="#history">revision history</a>)<br>
     Operator: Ruby Programming Shonendan (NPO)
   </p>
   <p class="lang">
@@ -109,8 +109,8 @@
       <tbody>
         <tr><td>Making projects (no sign-in)</td><td>Projects, settings</td><td>Your device (browser)</td><td>Until you delete them</td></tr>
         <tr><td>Google Drive</td><td>Access token, files you choose</td><td>Google (your Drive)</td><td>Token is not stored</td></tr>
-        <tr><td>Classroom (teachers)</td><td>Sign-in ID, co-teacher email addresses, email address of the teacher who linked Google Classroom, class names, etc.</td><td>Our servers (AWS)</td><td>Assignments: 365 days from creation; classes: 400 days. Backups of deleted data: 455 days after deletion</td></tr>
-        <tr><td>Classroom (students)</td><td>Seat number, nickname (optional), submissions, teacher comments and grades, lesson progress</td><td>Our servers (AWS)</td><td>Hidden from the screens 365 days after the assignment is created. Submissions and seat records on our servers: 365 days after the last submission or use. Backups: 455 days after deletion (project files: 455 days after they are sent)</td></tr>
+        <tr><td>Classroom (teachers)</td><td>Sign-in ID, co-teacher email addresses, email address of the teacher who linked Google Classroom, class names, etc.</td><td>Our servers (AWS)</td><td>Assignments: 365 days from creation; classes: 400 days. Backups of deleted data: 90 days after deletion</td></tr>
+        <tr><td>Classroom (students)</td><td>Seat number, nickname (optional), submissions, teacher comments and grades, lesson progress</td><td>Our servers (AWS)</td><td>Deleted together with the assignment, 365 days after it is created (records written before the December 14, 2026 revision: up to 365 days after the last submission or use). Backups and project files: 90 days after deletion</td></tr>
         <tr><td>AI evaluation support (teachers)</td><td>Seat numbers, pseudocode of projects, evaluation criteria</td><td>Anthropic, via our servers (AWS)</td><td>We do not store what is sent</td></tr>
         <tr><td>Rubytee (students)</td><td>Request text, project code, class and seat number</td><td>Anthropic, via our servers (AWS)</td><td>Answers: 1 hour; usage counts: no time limit</td></tr>
         <tr><td>Shared Assignments (teachers)</td><td>Display name, affiliation (optional), assignment content</td><td>Our servers (AWS)</td><td>No time limit</td></tr>
@@ -150,8 +150,8 @@
     <li>We store the following on our servers (AWS): seat number and attendance status; nickname (optional, shown to the teacher); submitted project files (.sb3) and screenshots; teacher comments and grades (S/A/B/C); lesson progress; a request to the teacher to change seats (deleted after 1 hour); and the number of times Rubytee was used (see 2.6).</li>
     <li><strong>About seat numbers:</strong> students are identified by seat number, not by name. Whoever picks the same seat number in the next assignment of the same class can see that seat's submission from the previous assignment and the comment the teacher returned. When classmates are allowed to view each other's work, other students' submissions are also visible (teachers can hide each submission). Teachers should make sure students pick the correct seat.</li>
     <li>The student's joining state is also stored in the student's browser (localStorage).</li>
-    <li>Retention: <strong>365 days</strong> after the assignment is created, the assignment is deleted and disappears from the student and teacher screens. Submissions (including teacher comments) and seat records on our servers are deleted <strong>365 days</strong> after the last submission or use of that seat (at most about two years after the assignment is created). Before the assignment expires, teachers can download all submissions at any time.</li>
-    <li>To answer requests to recover data lost by mistake or by expiry, we keep a backup of data deleted from the Classroom servers (assignments, classes, seats, submissions, grades, lesson progress, etc.) for <strong>455 days</strong> after it is deleted. Submitted project files and images are kept for <strong>455 days</strong> after they are sent. Only our staff who handle recovery can access the backups. After that, they are completely deleted and cannot be recovered.</li>
+    <li>Retention: <strong>365 days</strong> after the assignment is created, the assignment is deleted and disappears from the student and teacher screens. Submissions (including teacher comments), seat records and lesson progress on our servers are deleted together with the assignment. However, records written before the December 14, 2026 revision may remain for up to <strong>365 days</strong> after the last submission or use of that seat (at most about two years after the assignment is created). Before the assignment expires, teachers can download all submissions at any time.</li>
+    <li>To answer requests to recover data lost by mistake or by expiry, we keep a backup of data deleted from the Classroom servers (assignments, classes, seats, submissions, grades, lesson progress, etc.) for <strong>90 days</strong> after it is deleted. Submitted project files and images, and assignment files (starter projects and images), are also kept for <strong>90 days</strong> after their records are deleted (every file is deleted at the latest <strong>455 days</strong> after it is sent). Only our staff who handle recovery can access the backups. After that, they are completely deleted and cannot be recovered.</li>
   </ul>
 
   <h3>2.5 AI evaluation support (teachers)</h3>
@@ -300,6 +300,10 @@
         <tr><th>Date</th><th>Main changes</th></tr>
       </thead>
       <tbody>
+        <tr>
+          <td>December 14, 2026</td>
+          <td>Changed Classroom submissions (including teacher comments), seat records and lesson progress to be deleted together with the assignment (365 days after it is created), instead of 365 days after the last submission or participation. Shortened the retention of backups of deleted data and of project and assignment files from "455 days after deletion (for project files, after upload)" to "90 days after deletion" (every file is kept for at most 455 days after upload).</td>
+        </tr>
         <tr>
           <td>December 8, 2026</td>
           <td>
