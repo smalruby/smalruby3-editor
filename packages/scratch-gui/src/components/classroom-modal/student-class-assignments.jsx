@@ -126,10 +126,6 @@ const StudentClassAssignments = ({
                             disabled={isLoading}
                             item={item}
                             key={item.classroomId}
-                            pinned={
-                                !!classAssignments.todayAssignmentId &&
-                                item.classroomId === classAssignments.todayAssignmentId
-                            }
                             onSelect={onSelect}
                         />
                     ))}
@@ -253,6 +249,12 @@ const StudentClassAssignments = ({
                 <div className={styles.today} data-testid="class-assignments-today">
                     <div className={styles.todayText}>
                         <span className={styles.todayLabel}>
+                            {/* 📌 は帯にだけ出す（今日の課題は一覧の行に出さない・#3808）。凡例の 📌 と対 */}
+                            {today.pinned && (
+                                <span aria-hidden="true" className={styles.pin}>
+                                    📌
+                                </span>
+                            )}
                             {today.pinned ? (
                                 <FormattedMessage
                                     defaultMessage="Today's assignment set by the teacher"
@@ -300,7 +302,7 @@ const StudentClassAssignments = ({
                 {laterCount > 0 && (
                     <div className={styles.later}>
                         <button
-                            aria-controls="class-assignments-later-rows"
+                            aria-controls={laterOpen ? 'class-assignments-later-rows' : null}
                             aria-expanded={laterOpen}
                             className={styles.laterToggle}
                             data-testid="class-assignments-later-toggle"
@@ -361,11 +363,10 @@ const StudentClassAssignments = ({
  * @param {boolean} props.current - いま開いている課題
  * @param {boolean} props.disabled - 押せない
  * @param {object} props.item - 課題
- * @param {boolean} props.pinned - 先生が決めた今日の課題
  * @param {Function} props.onSelect - 押したとき (item)
  * @returns {React.ReactElement} the row
  */
-const ClassAssignmentRow = ({ current, disabled, item, pinned, onSelect }) => {
+const ClassAssignmentRow = ({ current, disabled, item, onSelect }) => {
     const handleClick = useCallback(() => onSelect(item), [item, onSelect]);
     const undecided = isClassAssignmentDateUndecided(item);
     const date = undecided ? null : lessonDateLabel(item.sortDate);
@@ -380,11 +381,6 @@ const ClassAssignmentRow = ({ current, disabled, item, pinned, onSelect }) => {
                 type="button"
                 onClick={handleClick}
             >
-                {pinned && (
-                    <span aria-hidden="true" className={styles.pin}>
-                        📌
-                    </span>
-                )}
                 <span className={styles.rowName}>{item.name}</span>
                 {undecided ? (
                     <span className={styles.rowDate}>
@@ -421,7 +417,6 @@ ClassAssignmentRow.propTypes = {
         sortDate: PropTypes.string,
         status: PropTypes.string,
     }).isRequired,
-    pinned: PropTypes.bool,
     onSelect: PropTypes.func.isRequired,
 };
 

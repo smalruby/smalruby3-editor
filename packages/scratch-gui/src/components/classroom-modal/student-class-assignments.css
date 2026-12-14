@@ -167,8 +167,9 @@
     cursor: default;
 }
 
+/* 帯のラベルの頭の 📌（先生が決めた今日の課題のときだけ） */
 .pin {
-    flex: none;
+    margin-right: 0.25rem;
 }
 
 .row-name {

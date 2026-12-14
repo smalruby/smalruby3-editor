@@ -43,6 +43,9 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         const onSelect = jest.fn();
         renderScreen({ onSelect });
         expect(screen.getByTestId('class-assignments-today')).toHaveTextContent('めいろ');
+        // 📌 は帯にだけ出る（凡例の「📌 = 先生が決めた今日の課題」と対。今日の課題は行に出さない・#3808）
+        expect(screen.getByTestId('class-assignments-today')).toHaveTextContent('📌');
+        expect(screen.getByTestId('class-assignments-list')).not.toHaveTextContent('📌');
         fireEvent.click(screen.getByTestId('class-assignments-today-open'));
         expect(onSelect).toHaveBeenCalledWith(data.assignments[1]);
     });
@@ -67,6 +70,7 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         const assignments = data.assignments.map((a) => ({ ...a, topic: null }));
         renderScreen({ classAssignments: { ...data, topics: [], todayAssignmentId: null, assignments } });
         expect(screen.getByTestId('class-assignments-today')).toHaveTextContent('めいろ');
+        expect(screen.getByTestId('class-assignments-today')).not.toHaveTextContent('📌');
         expect(screen.queryByTestId('class-assignment-row-a2')).toBeNull();
         const rows = screen.getAllByTestId(/^class-assignment-row-/).map((el) => el.dataset.testid);
         expect(rows).toEqual(['class-assignment-row-a1', 'class-assignment-row-a0']);
@@ -88,10 +92,14 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         const toggle = screen.getByTestId('class-assignments-later-toggle');
         expect(toggle).toHaveTextContent('Upcoming assignments (2)');
         expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        expect(toggle).not.toHaveAttribute('aria-controls');
         expect(screen.queryByTestId('class-assignment-row-f1')).toBeNull();
         expect(screen.queryByTestId('class-assignment-row-u1')).toBeNull();
         fireEvent.click(toggle);
         expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        expect(document.getElementById(toggle.getAttribute('aria-controls'))).toBe(
+            screen.getByTestId('class-assignments-later'),
+        );
         const rows = screen.getAllByTestId(/^class-assignment-row-/).map((el) => el.dataset.testid);
         expect(rows.slice(-2)).toEqual(['class-assignment-row-f1', 'class-assignment-row-u1']);
         fireEvent.click(toggle);
