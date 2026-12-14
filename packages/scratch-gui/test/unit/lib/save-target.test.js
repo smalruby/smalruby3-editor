@@ -145,6 +145,23 @@ describe('save target', () => {
         expect(handle.contents).toEqual(['v1']);
     });
 
+    // #3754: the Google Drive save checks that nothing changed while it uploaded.
+    test('changedSince tells a change, a Ruby edit or a new project after the mark', async () => {
+        const mark = controller.changeMark();
+        expect(controller.changedSince(mark)).toBe(false);
+
+        vm.emit('PROJECT_CHANGED');
+        expect(controller.changedSince(mark)).toBe(true);
+
+        const rubyMark = controller.changeMark();
+        store.dispatch({ type: SET_RUBY, code: 'move(10)', modified: true });
+        expect(controller.changedSince(rubyMark)).toBe(true);
+
+        const loadMark = controller.changeMark();
+        await vm.loadProject('B');
+        expect(controller.changedSince(loadMark)).toBe(true);
+    });
+
     test('attaching twice does not listen twice', () => {
         attachSaveTarget(vm, store);
         expect(vm.runtime.listenerCount('PROJECT_LOADED')).toBe(1);
