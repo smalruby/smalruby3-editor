@@ -318,8 +318,10 @@ describe('URLLoaderHOC — gui.jsx と同じく ProjectFetcherHOC・SBFileUpload
                     test: () => ({ isTest: true }),
                     lessonMode: () => null,
                     config: () => ({ storage }),
+                    projectTitle: () => '',
                     vm: () => vm,
                 }),
+                locales: () => ({ locale: 'ja' }),
                 session: () => ({}),
             }),
             {
@@ -558,6 +560,67 @@ describe('URLLoaderHOC — gui.jsx と同じく ProjectFetcherHOC・SBFileUpload
             const { projectState } = store.getState().scratchGui;
             expect(projectState.loadingState).toBe(LoadingState.SHOWING_WITHOUT_ID);
             expect(projectState.projectId).toBe('0');
+        });
+
+        // メニューバー（gui.jsx の <GUI> の中）と引き出しは GoogleDriveLoaderHOC を持つ。
+        // Google ドライブの読み込みは LOADING_VM_FILE_UPLOAD を使わないので、ほかの入口の読み込みを
+        // 「読み終わった」扱いにしてはいけない
+        describe('メニューバーの GoogleDriveLoaderHOC と重ねたとき', () => {
+            const GoogleDriveLoaderHOC = require('../../../src/containers/google-drive-loader-hoc.jsx').default;
+            const MenuBar = GoogleDriveLoaderHOC(() => <div />);
+            const GuiWithMenuBar = (props) => (
+                <React.Fragment>
+                    <RecordingChild {...props} />
+                    <MenuBar />
+                </React.Fragment>
+            );
+            const ComposedWithMenuBar = ProjectFetcherHOC(SBFileUploaderHOC(URLLoaderHOC(GuiWithMenuBar)));
+            const renderWithMenuBar = (store) =>
+                renderWithIntl(
+                    <Provider store={store}>
+                        <ComposedWithMenuBar />
+                    </Provider>,
+                );
+
+            test('読み込み中に VM が作品の変化を知らせても、読み終わったら「変更なし」にする', async () => {
+                const storage = makeStorage();
+                const store = makeStore(storage, { projectId: '555', loadingState: LoadingState.SHOWING_WITH_ID });
+                loadProjectWithChecks.mockImplementationOnce(() => {
+                    store.dispatch({ type: 'scratch-gui/project-changed/SET_PROJECT_CHANGED', changed: true });
+                    return Promise.resolve();
+                });
+                renderWithMenuBar(store);
+                const seen = recordLoadingStates(store);
+
+                chooseFile(capturedProps.onStartSelectingFileUpload);
+                await flush();
+
+                expect(loadProjectWithChecks).toHaveBeenCalledTimes(1);
+                // 読む前に「表示中」へ進められない
+                expect(seen.slice(seen.indexOf(LoadingState.LOADING_VM_FILE_UPLOAD))).toEqual([
+                    LoadingState.LOADING_VM_FILE_UPLOAD,
+                    LoadingState.SHOWING_WITHOUT_ID,
+                ]);
+                const { projectState, projectChanged } = store.getState().scratchGui;
+                expect(projectState.projectId).toBe('0');
+                expect(projectChanged).toBe(false);
+            });
+
+            test('読めなかったら、前の作品の ID のまま表示にもどる', async () => {
+                jest.spyOn(window, 'alert').mockImplementation(() => {});
+                const storage = makeStorage();
+                const store = makeStore(storage, { projectId: '555', loadingState: LoadingState.SHOWING_WITH_ID });
+                loadProjectWithChecks.mockImplementationOnce(() => Promise.reject(new Error('bad project')));
+                renderWithMenuBar(store);
+
+                chooseFile(capturedProps.onStartSelectingFileUpload);
+                await flush();
+
+                expect(loadProjectWithChecks).toHaveBeenCalledTimes(1);
+                const { projectState } = store.getState().scratchGui;
+                expect(projectState.loadingState).toBe(LoadingState.SHOWING_WITH_ID);
+                expect(projectState.projectId).toBe('555');
+            });
         });
     });
 });
