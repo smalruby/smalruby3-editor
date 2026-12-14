@@ -209,6 +209,47 @@ describe('buildActivityModel', () => {
         }
     });
 
+    test('making a clone and setting an effect read like the palette, not the opcode (#3629)', async () => {
+        // eslint-disable-next-line global-require
+        const ScratchBlocks = require('scratch-blocks');
+        const code =
+            'when_flag_clicked do\n  clone\n  create_clone("ネコ")\n  set_sound_effect("pitch", 50)\n' +
+            '  change_sound_effect_by("pan", 10)\n  set_effect("ghost", 50)\n  change_effect_by("color", 25)\nend\n';
+        const labelsIn = async (locale, format) => {
+            ScratchBlocks.ScratchMsgs.setLocale(locale);
+            const msg = ScratchBlocks.Msg;
+            const script = onlyScript(
+                await modelOf(code, { format, blockName: (name) => msg[name.toUpperCase()] || null }),
+            );
+            return script.body.map((n) => n.label);
+        };
+        try {
+            const jaLabels = await labelsIn('ja', formatJa);
+            expect(jaLabels).toEqual([
+                '自分自身 のクローンを作る',
+                '「ネコ」 のクローンを作る',
+                'ピッチ の効果を 50 にする',
+                '左右にパン の効果を 10 ずつ変える',
+                '幽霊 の効果を 50 にする',
+                '色 の効果を 25 ずつ変える',
+            ]);
+            const enLabels = await labelsIn('en', formatEn);
+            expect(enLabels).toEqual([
+                'create clone of myself',
+                'create clone of "ネコ"',
+                'set pitch effect to 50',
+                'change pan left/right effect by 10',
+                'set ghost effect to 50',
+                'change color effect by 25',
+            ]);
+            for (const label of [...jaLabels, ...enLabels]) {
+                expect(label).not.toMatch(/control_|sound_|looks_|_myself_|PITCH|PAN|GHOST|COLOR/);
+            }
+        } finally {
+            ScratchBlocks.ScratchMsgs.setLocale('en');
+        }
+    });
+
     test('an argument of a custom block is written by its name, and an empty hole is not wrapped twice (#3620)', () => {
         const { value } = createBlockLabeler({ format: formatEn });
         const blocks = {
