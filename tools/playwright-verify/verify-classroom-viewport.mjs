@@ -1026,7 +1026,8 @@ for (const [label, done, primary, returned, lesson = LESSON] of [
 }
 
 // レッスン表の課題の帯 (#1771): 1 行の文・丸なし。「はじめる」/「レッスンを続ける」で開いた課題のチャレンジだけの
-// レッスン表ではコースの進み具合 (バーと「n / 全部」) を出さない。メニューの「レッスン」(コース全体) では出す。
+// レッスン表ではコースの進み具合 (バーと「n / 全部」) を出さない。クラスに参加していないときのメニューの
+// 「レッスン」(コース全体) では出す (課題に参加中のメニューは課題だけの表・#3311)。
 // チャレンジの中の小さな帯は「あと N つ（★ R つ）」だけ。
 const bandInfo = (page) =>
     page.evaluate(() => {
@@ -1089,7 +1090,10 @@ for (const [label, done, shot] of [
     }
     await ctx.close();
 }
-// メニューの「レッスン」(コース全体): コースの進み具合は残し、帯は同じ 1 行の文
+// メニューの「レッスン」: 課題 (レッスン付き) に参加中は、「はじめる」と同じ課題だけの表で開く (#3311)。
+// 課題の帯は出し、コースの進み具合 (バーと「n / 全部」) は出さない。表に出るコースは課題のコースだけ。
+const courseCount = (page) =>
+    page.evaluate(() => document.querySelectorAll('[data-testid^="lessons-library-course-toggle-"]').length);
 {
     const { ctx, page } = await studentPage({
         storage: {
@@ -1113,15 +1117,38 @@ for (const [label, done, shot] of [
     await page.$eval('[data-testid="menu-bar-lessons"]', (el) => el.click());
     await page.locator('[data-testid="lesson-assignment-band"]').waitFor({ timeout: 10000 });
     await page.waitForTimeout(600);
-    const info = await bandInfo(page);
-    console.log(`  band (whole course): ${JSON.stringify(info)}`);
+    const info = { ...(await bandInfo(page)), courses: await courseCount(page) };
+    console.log(`  band (menu, in the assignment): ${JSON.stringify(info)}`);
     await judge(page, {
         who: 'student',
-        name: `lessons library (whole course from the menu) — course progress shown ${info.courseProgress > 0}`,
+        name: `lessons library (menu while in the assignment) — assignment only ${info.courses === 1}, no dots ${info.dots === 0}, no course progress ${info.courseProgress === 0}`,
+        body: '[data-testid="lessons-library"]',
+        shot: 'student-lessons-library-menu-assignment',
+    });
+    if (!(info.dots === 0 && info.courseProgress === 0 && info.courses === 1)) rows[rows.length - 1].ok = false;
+    await ctx.close();
+}
+// メニューの「レッスン」: クラスに参加していないときは、いままでどおりコース全体の表 (コースの進み具合を出す・課題の帯は無い)
+{
+    const { ctx, page } = await studentPage({
+        storage: {
+            'smalruby:lessonProgress': lessonRecords(LESSON_IDS.slice(0, 1)),
+        },
+        routes: routeContinuable,
+    });
+    await page.$eval('[data-testid="menu-bar-lessons"]', (el) => el.click());
+    // 進み具合そのものは待たない (出なくなる退行を、時間切れの例外ではなく FAIL の行で出すため)
+    await page.locator('[data-testid^="lessons-library-course-toggle-"]').first().waitFor({ timeout: 10000 });
+    await page.waitForTimeout(600);
+    const info = { ...(await bandInfo(page)), courses: await courseCount(page) };
+    console.log(`  band (menu, whole course): ${JSON.stringify(info)}`);
+    await judge(page, {
+        who: 'student',
+        name: `lessons library (whole course from the menu, not in a class) — all courses ${info.courses > 1}, course progress shown ${info.courseProgress > 0}, no band ${info.text === null}`,
         body: '[data-testid="lessons-library"]',
         shot: 'student-lessons-library-whole-course',
     });
-    if (!(info.dots === 0 && info.courseProgress > 0)) rows[rows.length - 1].ok = false;
+    if (!(info.courseProgress > 0 && info.text === null && info.courses > 1)) rows[rows.length - 1].ok = false;
     await ctx.close();
 }
 
