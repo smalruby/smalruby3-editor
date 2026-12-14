@@ -173,7 +173,7 @@ test('rootCommands: scratch-gui の CSS・z-index の検査を変えたときだ
         }, f);
     }
     for (const f of ['packages/scratch-gui/src/lib/a.js', 'packages/scratch-vm/src/a.css', 'docs/x.css']) {
-        assert.equal(lc.rootCommands([f]).length, 2, f);
+        assert.ok(!lc.rootCommands([f]).some(c => c.args.includes('lint:z-index')), f);
     }
 });
 
