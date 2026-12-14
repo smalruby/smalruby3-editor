@@ -207,6 +207,7 @@ CDK スタック定義。以下のリソースを作成:
 | `handleMarkNotificationsRead()` | お知らせ既読化 (ids 省略で全既読) |
 | `handleCreateGroup()` / `handleListGroups()` / `handleUpdateGroup()` | 組（グループ）の作成・一覧・更新/アーカイブ |
 | `handleListClassAssignments()` | 生徒: 同じクラスのアクティブな課題の一覧と自分の状態（`class-assignments-lib.ts` で判断） |
+| `handleListMyClassSubmissions()` | 生徒: 自分の提出のふりかえり。同じクラスの課題ごとに、自分の席の最新の提出の画像（`.sb3` は返さない）。席の読み方は `loadSeatClassAssignments()` で課題の一覧と共通 |
 | `handleSwitchClassroom()` | 生徒: 同じクラスの別の課題へ、同じ席番号・ニックネームで移る（`classSeatId` が同じ行は使い直す。ほかの生徒の席は 409） |
 | `handleCreateSwitchKickRequest()` / `handleGetSwitchKickRequest()` | 生徒: 移る先の席を空けてもらう依頼と、その見張り（`seatFree` / `requestActive`） |
 | `handleGetGroupPresence()` | 先生: ［いまの様子］の、席番号ごとに開いている課題 |

@@ -1019,6 +1019,13 @@ export class ClassroomStack extends cdk.Stack {
       methods: [apigatewayv2.HttpMethod.GET],
       integration,
     });
+    // 自分の提出のふりかえり (#3814): 生徒（session token）が同じクラスの課題ごとに、
+    // 自分の席の最新の提出の画像を読む。
+    this.api.addRoutes({
+      path: '/classrooms/{classroomId}/my-class-submissions',
+      methods: [apigatewayv2.HttpMethod.GET],
+      integration,
+    });
     this.api.addRoutes({
       path: '/classrooms/{classroomId}/switch',
       methods: [apigatewayv2.HttpMethod.POST],

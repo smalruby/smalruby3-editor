@@ -3667,9 +3667,24 @@ async function loadSwitchTarget(
   return target;
 }
 
-async function handleListClassAssignments(
-  sessionToken: string, classroomId: string,
-): Promise<APIGatewayProxyStructuredResultV2> {
+/**
+ * 生徒のクラスの課題を、自分の席の状態（と最新の提出）とともに読む。
+ * 課題の一覧（#2987）と、自分の提出のふりかえり（#3814）が同じ対応で席を読むために共通にする。
+ * @param sessionToken - 生徒のセッション
+ * @param classroomId - パスの課題（セッションの課題と同じでなければ 401）
+ * @returns クラス・課題（生きているもの）・各課題の状態と最新の確定した提出。クラスに属さなければ group は null
+ */
+async function loadSeatClassAssignments(sessionToken: string, classroomId: string): Promise<{
+  classroom: Record<string, unknown>;
+  group: Record<string, unknown> | null;
+  topics: string[];
+  active: Record<string, unknown>[];
+  rows: {
+    item: Record<string, unknown>;
+    status: ReturnType<typeof classAssignmentStatus>;
+    latest: Record<string, unknown> | null;
+  }[];
+}> {
   const { session, classroom } = await loadStudentClassContext(sessionToken, classroomId);
   const nowSec = Math.floor(Date.now() / 1000);
   if (!isLiveAssignment(classroom, nowSec)) {
@@ -3677,12 +3692,7 @@ async function handleListClassAssignments(
   }
   const group = await getOwningGroup(classroom);
   if (!group) {
-    return {
-      statusCode: 200,
-      body: JSON.stringify({
-        groupId: null, className: classroom.className || null, topics: [], todayAssignmentId: null, assignments: [],
-      }),
-    };
+    return { classroom, group: null, topics: [], active: [], rows: [] };
   }
   const own = await docClient.send(new GetCommand({
     TableName: MEMBERSHIPS_TABLE,
@@ -3708,20 +3718,40 @@ async function handleListClassAssignments(
           ProjectionExpression: 'classSeatId, kicked',
         })).then(r => r.Item),
     ]);
+    const latest = latestCommittedSubmission(submissions);
     // 自分がいま座っている課題は、classSeatId が無くても（デプロイ前の参加）自分の行。
-    const status = id === classroomId && !latestCommittedSubmission(submissions)
+    const status = id === classroomId && !latest
       ? 'inProgress'
       : classAssignmentStatus({ submissions, membership, classSeatId });
-    return {
-      classroomId: id,
-      name: item.assignmentName || null,
-      topic: item.topic || null,
-      sortDate: item.sortDate || item.createdAt || null,
-      lessonDateUndecided: lessonDateUndecidedOf(item),
-      status,
-    };
+    return { item, status, latest };
   }));
+  return { classroom, group, topics, active, rows };
+}
 
+/** 課題の一覧の 1 行（課題の id・名前・トピック・授業日・自分の状態）。 */
+function classAssignmentRowOf(item: Record<string, unknown>, status: string) {
+  return {
+    classroomId: item.classroomId as string,
+    name: item.assignmentName || null,
+    topic: item.topic || null,
+    sortDate: item.sortDate || item.createdAt || null,
+    lessonDateUndecided: lessonDateUndecidedOf(item),
+    status,
+  };
+}
+
+async function handleListClassAssignments(
+  sessionToken: string, classroomId: string,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const { classroom, group, topics, active, rows } = await loadSeatClassAssignments(sessionToken, classroomId);
+  if (!group) {
+    return {
+      statusCode: 200,
+      body: JSON.stringify({
+        groupId: null, className: classroom.className || null, topics: [], todayAssignmentId: null, assignments: [],
+      }),
+    };
+  }
   return {
     statusCode: 200,
     body: JSON.stringify({
@@ -3729,7 +3759,56 @@ async function handleListClassAssignments(
       className: group.name || classroom.className || null,
       topics,
       todayAssignmentId: resolveTodayAssignmentId(group, active.map(item => item.classroomId as string)),
-      assignments: sortClassAssignments(rows, topics),
+      assignments: sortClassAssignments(rows.map(r => classAssignmentRowOf(r.item, r.status)), topics),
+    }),
+  };
+}
+
+/**
+ * 自分の提出のふりかえり（#3814）: 同じクラスの課題ごとに、自分の席の最新の提出の画像を返す。
+ * 席の読み方は課題の一覧（handleListClassAssignments）と同じ。返すのは見るための画像
+ * （サムネイル・プログラムの画像とスプライトの名前）と、返却した提出の先生のコメントだけで、
+ * 作品ファイル（.sb3）・ニックネーム・ほかの席の提出は返さない。
+ * 席は名前と結びつかないので、その席に座った人が見られる（前回の作品から続けると同じ考え）。
+ * @param sessionToken - 生徒のセッション
+ * @param classroomId - パスの課題
+ * @returns クラスと、並べた課題（各課題の `submission` は無ければ null）
+ */
+async function handleListMyClassSubmissions(
+  sessionToken: string, classroomId: string,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const { classroom, group, topics, rows } = await loadSeatClassAssignments(sessionToken, classroomId);
+  if (!group) {
+    return {
+      statusCode: 200,
+      body: JSON.stringify({ groupId: null, className: classroom.className || null, topics: [], assignments: [] }),
+    };
+  }
+  const assignments = await Promise.all(rows.map(async ({ item, status, latest }) => ({
+    ...classAssignmentRowOf(item, status),
+    submission: latest
+      ? {
+        submittedAt: latest.submittedAt || null,
+        thumbnailUrl: latest.thumbnailS3Key
+          ? await getSignedUrl(
+            s3Client,
+            new GetObjectCommand({ Bucket: SUBMISSIONS_BUCKET, Key: latest.thumbnailS3Key as string }),
+            { expiresIn: PRESIGNED_URL_DOWNLOAD_EXPIRY },
+          )
+          : null,
+        screenshotUrls: await screenshotUrlsOf(latest),
+        screenshotLabels: screenshotLabelsOf(latest),
+        teacherComment: latest.status === 'returned' ? (latest.teacherComment || null) : null,
+      }
+      : null,
+  })));
+  return {
+    statusCode: 200,
+    body: JSON.stringify({
+      groupId: group.groupId,
+      className: group.name || classroom.className || null,
+      topics,
+      assignments: sortClassAssignments(assignments, topics),
     }),
   };
 }
@@ -8162,6 +8241,11 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
       // Student-only (session token): the class's assignments to pick from (#2987).
       const token = extractBearerToken(event.headers?.authorization);
       result = await handleListClassAssignments(token, event.pathParameters?.classroomId || '');
+
+    } else if (method === 'GET' && /^\/classrooms\/[^/]+\/my-class-submissions$/.test(path)) {
+      // Student-only (session token): own seat's latest submission images per class assignment (#3814).
+      const token = extractBearerToken(event.headers?.authorization);
+      result = await handleListMyClassSubmissions(token, event.pathParameters?.classroomId || '');
 
     } else if (method === 'POST' && /^\/classrooms\/[^/]+\/switch$/.test(path)) {
       // Student-only (session token): move to another assignment of the class (#2987).
