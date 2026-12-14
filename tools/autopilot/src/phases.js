@@ -5226,6 +5226,21 @@ function pruneMonitorReleases(releases, items) {
 }
 
 /**
+ * モニターの答えの置き場から片づける Issue を選ぶ（純粋関数・#3786）。置き場の項目は、worker を起こすときの
+ * `take` でだけ消えるので、worker が二度と起きない Issue（閉じた・PR がマージされた・セッションが引き取った）では
+ * 答えた質問が残り続ける。Project の Status が終端（{@link TERMINAL_STATUSES}）の Issue を選ぶ。
+ * GitHub で閉じた Issue は、tick の closed 整合（`applyClosedReconcile`）が Close にそろえるので、ここでは Status だけを見る。
+ * 開いている Issue（答え済みで worker を待っているもの）と、Project に見つからない Issue は残す。
+ * @param {Array<number|string>} storeIssues 置き場にある Issue の番号
+ * @param {object[]} items listItems の結果
+ * @returns {number[]} 片づける Issue の番号
+ */
+function selectClosedAnswerIssues(storeIssues, items) {
+    const statusByIssue = new Map((items || []).filter(Boolean).map((it) => [it.issue, it.status]));
+    return (storeIssues || []).map(Number).filter((n) => TERMINAL_STATUSES.has(statusByIssue.get(n)));
+}
+
+/**
  * phaseForItem に渡す ctx に「モニターで 🙋 を外した」を足す（純粋関数・{@link isGateReleased}）。
  * @param {object} contexts issue 番号 → ctx
  * @param {object} releases issue 番号 → ms
@@ -5546,6 +5561,7 @@ module.exports = {
     renderMonitorAnswersForPrompt,
     monitorQuestionsView,
     pruneMonitorReleases,
+    selectClosedAnswerIssues,
     withMonitorReleases,
     normalizeDelegateBody,
     itemHasHitl,

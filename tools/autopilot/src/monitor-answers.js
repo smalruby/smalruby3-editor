@@ -110,6 +110,19 @@ function createAnswerStore(opts = {}) {
             return e.status === 'answered' ? e : null;
         },
         list: () => monitorQuestionsView(entries),
+        /** 置き場にある Issue の番号 */
+        issues: () => Object.keys(entries).map(Number),
+        /**
+         * 閉じた Issue の項目を消す（#3786。選ぶのは phases.js の selectClosedAnswerIssues）。
+         * @param {number[]} issues
+         * @returns {number[]} 消した Issue の番号
+         */
+        prune(issues) {
+            const removed = (issues || []).map(Number).filter((n) => entries[n]);
+            for (const n of removed) delete entries[n];
+            if (removed.length) save();
+            return removed;
+        },
     };
 }
 
