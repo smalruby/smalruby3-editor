@@ -117,7 +117,36 @@ describe('postCourseWorkWithTopic', () => {
     expect(calls[calls.length - 1].body).toEqual(COURSE_WORK);
   });
 
-  test('other topic failures are not swallowed (the course work post would fail the same way)', async () => {
+  test.each([
+    [400, 'FAILED_PRECONDITION', 'the course hit its topic limit'],
+    [409, 'ALREADY_EXISTS', 'a concurrent post created the same name first'],
+    [503, 'UNAVAILABLE', 'Google hiccups'],
+  ])('posts without a topic when creating the topic fails with %i (%s: %s)', async (status, googleStatus) => {
+    const { call, calls } = fakeCall({
+      [TOPICS]: () => ({ topic: [] }),
+      [CREATE_TOPIC]: () => {
+        throw new GoogleAPIError(status, `Google Classroom API error: ${status}`, googleStatus, '');
+      },
+      [POST_WORK]: () => POSTED,
+    });
+    const result = await postCourseWorkWithTopic(call, COURSE_ID, COURSE_WORK, '単元 1', 'postCourseWork');
+    expect(result).toEqual({ courseWork: POSTED, topicApplied: false });
+    expect(calls[calls.length - 1].body).toEqual(COURSE_WORK);
+  });
+
+  test('an expired token (401) is not swallowed (the course work post would fail the same way)', async () => {
+    const { call } = fakeCall({
+      [TOPICS]: () => {
+        throw new GoogleAPIError(401, 'Google Classroom API error: 401', 'UNAUTHENTICATED', '', 'postCourseWork');
+      },
+      [POST_WORK]: () => POSTED,
+    });
+    await expect(
+      postCourseWorkWithTopic(call, COURSE_ID, COURSE_WORK, '単元 1', 'postCourseWork'),
+    ).rejects.toMatchObject({ statusCode: 401 });
+  });
+
+  test('a 404 is not swallowed (the course work post would fail the same way)', async () => {
     const { call } = fakeCall({
       [TOPICS]: () => {
         throw new GoogleAPIError(404, 'Google Classroom API error: 404', 'NOT_FOUND', '', 'postCourseWork');

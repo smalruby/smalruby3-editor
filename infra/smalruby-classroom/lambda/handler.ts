@@ -3536,10 +3536,13 @@ export function normalizeGoogleTopicName(raw: unknown): string {
 
 /**
  * Find the course topic named `topicName`, creating it when the course has
- * none. Returns null when the teacher did not grant `classroom.topics` (403),
- * so the assignment can still be posted without a topic. Other failures are
- * rethrown: they carry `operation`, so a 404 maps to the same reason as the
- * course work post that would fail the same way.
+ * none. The topic is incidental to the post, so it fails open: returns null
+ * (post without a topic) when the teacher did not grant `classroom.topics`
+ * (403), when the course hit its topic limit (400 FAILED_PRECONDITION), when a
+ * concurrent post created the same name first (409 ALREADY_EXISTS), or on any
+ * other Google failure. Only 401 and 404 are rethrown: the course work post
+ * would fail the same way, and they carry `operation`, so a 404 maps to the
+ * same reason as that post.
  */
 async function resolveGoogleTopicId(
   call: GoogleClassroomCall,
@@ -3565,8 +3568,9 @@ async function resolveGoogleTopicId(
     };
     return created.topicId || null;
   } catch (e) {
-    if (e instanceof GoogleAPIError && e.statusCode === 403) {
-      // The teacher has not granted classroom.topics: post without a topic.
+    if (e instanceof GoogleAPIError && e.statusCode !== 401 && e.statusCode !== 404) {
+      // 403 = classroom.topics not granted; 400/409/5xx = topic limit, a
+      // same-name race, or a Google hiccup. None of them may block the post.
       return null;
     }
     throw e;
