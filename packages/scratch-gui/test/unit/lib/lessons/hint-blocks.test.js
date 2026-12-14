@@ -4,6 +4,12 @@
  */
 import { COURSES, courseLessons, localizeCode } from '../../../../src/lib/lessons/courses';
 import { procedureNamesInCode, rubyToBlocksXml } from '../../../../src/lib/lessons/hint-blocks';
+import {
+    makeConverter,
+    makeSpriteTarget,
+    rubyToBlocksToRuby,
+    setupRubyGenerator,
+} from '../../helpers/ruby-roundtrip-helper';
 
 // code / blocks は locale ごとに持てる（courses.js の localizeCode）ので、UI の 3 つの locale で確かめる
 const LOCALES = ['ja', 'ja-Hira', 'en'];
@@ -373,6 +379,33 @@ describe('rubyToBlocksXml', () => {
                     push: true,
                 });
             }
+        }
+    });
+
+    // 生徒が 5-2 でブロックから作った「(質問) と (答え)」は、Ruby タブを開いて戻しても「( ) と ( )」のまま。
+    // 「質問」を `answer.to_s` で入れていれば、生成した Ruby に `.to_s` が残り、変換し直しても足し算にならない（#3621）
+    test('the join of the b key of the AI that predicts words survives the Ruby tab (#3621)', async () => {
+        const reply = COURSES.flatMap((course) => course.lessons)
+            .flatMap((lesson) => lesson.challenges)
+            .find((c) => c.id === 'lm-l5-reply');
+        for (const locale of LOCALES) {
+            const ruby = localizeCode(reply.code, locale);
+            const bKey = ruby.slice(ruby.indexOf('when_key_pressed("b") do'));
+            // 「学習する」（自作ブロック）の呼び出しは定義が無いと変換できないので、push までを往復させる
+            const lines = bKey.slice(0, bKey.indexOf('\nend\n')).split('\n');
+            const script = [...lines.slice(0, lines.findIndex((line) => line.includes('.push(')) + 1), 'end'].join(
+                '\n',
+            );
+            const { target, runtime } = makeSpriteTarget();
+            setupRubyGenerator();
+            const converter = makeConverter(target, runtime, { version: 2 });
+            const back = await rubyToBlocksToRuby(converter, target, script);
+            const opcodes = Object.values(target.blocks._blocks).map((block) => block.opcode);
+            expect({ locale, back, add: opcodes.includes('operator_add') }).toEqual({
+                locale,
+                back: script,
+                add: false,
+            });
         }
     });
 
