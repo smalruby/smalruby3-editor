@@ -36,6 +36,7 @@ import {askStuduinoLoad, confirmStuduinoProjectLoad, readFileAsArrayBuffer} from
 // === Smalruby: Start of open computer file ===
 import {openComputerFile} from './open-computer-file';
 import {getSaveTargetController} from './save-target';
+import {showStandardAlert} from '../reducers/alerts';
 // === Smalruby: End of open computer file ===
 
 const messages = defineMessages({
@@ -89,7 +90,8 @@ const SBFileUploaderHOC = function (WrappedComponent) {
             // file to save back to it (#3511). Otherwise (and in test mode) use the <input> below.
             if (!this.props.isTest && openComputerFile({
                 onPicked: this.handlePickedComputerFile,
-                onFallback: this.createFileObjects
+                onFallback: this.createFileObjects,
+                onRetry: this.props.onAskToOpenAgain
             })) {
                 return;
             }
@@ -300,6 +302,9 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                 // === Smalruby: End of studuino lesson load guard ===
                 onLoadingFinished,
                 onLoadingStarted,
+                // === Smalruby: Start of open computer file ===
+                onAskToOpenAgain,
+                // === Smalruby: End of open computer file ===
                 onSetProjectTitle,
                 projectChanged,
                 requestProjectUpload: requestProjectUploadProp,
@@ -341,6 +346,9 @@ const SBFileUploaderHOC = function (WrappedComponent) {
         loadingState: PropTypes.oneOf(LoadingStates),
         onLoadingFinished: PropTypes.func,
         onLoadingStarted: PropTypes.func,
+        // === Smalruby: Start of open computer file ===
+        onAskToOpenAgain: PropTypes.func,
+        // === Smalruby: End of open computer file ===
         onSetProjectTitle: PropTypes.func,
         projectChanged: PropTypes.bool,
         requestProjectUpload: PropTypes.func,
@@ -383,6 +391,10 @@ const SBFileUploaderHOC = function (WrappedComponent) {
         // === Smalruby: Start of studuino lesson load guard ===
         onAskStuduinoLoad: guard => askStuduinoLoad(dispatch, guard),
         // === Smalruby: End of studuino lesson load guard ===
+        // === Smalruby: Start of open computer file ===
+        // The file chooser could not be shown after the picker was blocked or failed (#3548)
+        onAskToOpenAgain: () => dispatch(showStandardAlert('computerFileOpenRetry')),
+        // === Smalruby: End of open computer file ===
         // transition project state from loading to regular, and close
         // loading screen and file menu
         onLoadingFinished: (loadingState, success) => {
