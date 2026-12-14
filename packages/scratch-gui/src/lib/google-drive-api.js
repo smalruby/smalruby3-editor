@@ -56,6 +56,8 @@ class GoogleDriveAPI {
         this.tokenClient = null;
         this.accessToken = null;
         this.pickerCallback = null;
+        this.folderPicker = null;
+        this.folderPickerRequest = 0;
         this.pendingTokenReject = null;
     }
 
@@ -367,9 +369,13 @@ class GoogleDriveAPI {
         }
 
         try {
-            // Request access token if not already available
+            // A dialog may close (e.g. a back swipe on a phone) while the token is being fetched; a picker
+            // shown after that would have no dialog to report to (#3779).
+            const request = ++this.folderPickerRequest;
             const token = await this.requestAccessToken();
+            if (request !== this.folderPickerRequest) return;
 
+            this.closeFolderPicker({ keepRequest: true });
             this.pickerCallback = callback;
 
             // Create DocsView for folders only, starting from root
@@ -387,10 +393,31 @@ class GoogleDriveAPI {
                 .setLocale(locale)
                 .build();
 
+            this.folderPicker = picker;
             picker.setVisible(true);
         } catch (error) {
             console.error('Failed to show Google Folder Picker:', error);
             throw error;
+        }
+    }
+
+    /**
+     * Close the folder picker opened by showFolderPicker, if any. The picker is drawn by Google outside React,
+     * so the dialog that opened it calls this when it closes; a pick made after that is dropped (#3779).
+     * @param {object} [options] - Options.
+     * @param {boolean} [options.keepRequest] - Keep a pending showFolderPicker (used when opening a new one).
+     */
+    closeFolderPicker({ keepRequest = false } = {}) {
+        if (!keepRequest) this.folderPickerRequest++;
+        const picker = this.folderPicker;
+        if (!picker) return;
+        this.folderPicker = null;
+        this.pickerCallback = null;
+        try {
+            picker.setVisible(false);
+            if (typeof picker.dispose === 'function') picker.dispose();
+        } catch (error) {
+            console.error('[GoogleDriveAPI] Failed to close the folder picker:', error);
         }
     }
 

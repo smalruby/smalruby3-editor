@@ -54,6 +54,17 @@ URL パラメータ `?project_url=https://...` または、URL ローダーモ�
 | `packages/scratch-gui/src/lib/url-loader-hoc.jsx` | HOC ラッパー |
 | `packages/scratch-gui/src/lib/url-parser.js` | URL パース |
 
+URL Loader の読み込みの流れ（「ファイル」→「Scratchから読み込む」の［開く］）:
+
+1. ［開く］の場で読み込みを始める。共有の読み込みの状態（`LOADING_VM_FILE_UPLOAD`）は使わない。
+   gui.jsx では外側の `SBFileUploaderHOC` がその状態を先に見て、読むファイルが無いので同じ更新の中で取り消すため。
+2. API（`SCRATCH_API_PROXY_ENDPOINT`）から作品のトークンを取り、トークン付きで作品を取って VM に読み込む。
+   **読み込みが済むまで redux の作品 ID を変えない**（`setProjectId` を呼ばない）。`FETCHING_WITH_ID` に移ると、
+   `ProjectFetcherHOC` が同じ作品をトークン無しで取りに行き、Scratch が 403 を返して画面全体がエラーになるため。
+3. 読み込めたら `doneLoadingUrlProject(id)` で、ID と `SHOWING_WITH_ID` を 1 回で入れ、作品を「変更なし」にする。
+   クラス管理は、このアクションで「外から開いた作品」とみなす。
+4. 読み込めなかったら、VM は前の作品にもどり（`loadProjectWithChecks`）、redux も前の作品のまま。失敗の文は同じモーダルに出す。
+
 #### URL パラメータ (Smalruby 独自追加)
 
 - `packages/scratch-gui/src/lib/url-params.js` — `tab`, `rubyMode`, `ruby_version`, `no_beforeunload`, `project_url`, `classcode`, `force_polling`, `mesh_debug` などの統一パーサ
