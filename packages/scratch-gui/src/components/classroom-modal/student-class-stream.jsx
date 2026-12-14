@@ -176,6 +176,7 @@ StudentStreamPrevious.propTypes = {
  * @param {object} props.current - classStreamOf の current
  * @param {?string} props.fallbackName - 一覧に名前が無いときの課題名（セッションのもの）
  * @param {string} props.status - 自分の状態（todo / submitted / returned。セッションの提出の状態から）
+ * @param {boolean} props.showStatus - 状態の札を出す（作品を出さないレッスンの課題では出さない。おかえりなさいと同じ）
  * @param {boolean} props.canSubmit - ［提出する］を出す
  * @param {boolean} props.lessonMain - レッスンの目標がまだ（［つづける］の代わりに［レッスンを続ける］）
  * @param {boolean} props.isLoading - 問い合わせ中
@@ -188,6 +189,7 @@ const StudentStreamCurrent = ({
     current,
     fallbackName = null,
     status,
+    showStatus = true,
     canSubmit = false,
     lessonMain = false,
     isLoading = false,
@@ -223,7 +225,7 @@ const StudentStreamCurrent = ({
                     <span className={styles.previousNameText} data-testid="classroom-stream-current-name">
                         {current.assignment.name || fallbackName || ''}
                     </span>
-                    <StatusBadge status={status} />
+                    {showStatus && <StatusBadge status={status} />}
                 </div>
             </div>
             <div className={styles.buttons}>
@@ -275,6 +277,7 @@ StudentStreamCurrent.propTypes = {
     }).isRequired,
     fallbackName: PropTypes.string,
     status: PropTypes.string.isRequired,
+    showStatus: PropTypes.bool,
     canSubmit: PropTypes.bool,
     lessonMain: PropTypes.bool,
     isLoading: PropTypes.bool,

@@ -131,6 +131,21 @@ describe('StudentStreamCurrent (#3854)', () => {
         expect(screen.queryByTestId('classroom-stream-current-submit')).toBeNull();
     });
 
+    test('no status badge when showStatus is false (a lesson that asks for no work)', () => {
+        inIntl(
+            <StudentStreamCurrent
+                current={current()}
+                showStatus={false}
+                status="todo"
+                onContinue={jest.fn()}
+                onStartLesson={jest.fn()}
+                onSubmit={jest.fn()}
+            />,
+        );
+        expect(screen.getByTestId('classroom-stream-current-name')).toHaveTextContent('第1時 はじめに');
+        expect(screen.queryByTestId('class-assignment-status')).toBeNull();
+    });
+
     test('a lesson not cleared yet: ［レッスンを続ける］', () => {
         const onStartLesson = jest.fn();
         const onContinue = jest.fn();

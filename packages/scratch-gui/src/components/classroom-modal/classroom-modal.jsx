@@ -309,6 +309,7 @@ const ClassroomModal = ({
                         fallbackName={classroomState?.assignmentName || null}
                         isLoading={isLoading}
                         lessonMain={currentLessonMain}
+                        showStatus={!currentLesson || !!currentLesson.submitWork}
                         status={currentStatus}
                         onContinue={onClose}
                         onStartLesson={onStartLesson || onClose}
