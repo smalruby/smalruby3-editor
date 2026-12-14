@@ -453,6 +453,18 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     });
     // 「提出してから移る」: the assignment to move to once the submission is done.
     const switchAfterSubmitRef = useRef(null);
+    // The phase now, for a move started from the class stream (#3810): its outcome is shown in the list.
+    const phaseRef = useRef(phase);
+    phaseRef.current = phase;
+    // A move from the class stream that did not happen (seat taken, no seat, an error): the stream
+    // replaces the joined / welcome back screen, which shows nothing of it. Open the list, which
+    // shows the request to free the seat, the notice and the error (as the confirmation before moving).
+    const showSwitchOutcomeInList = useCallback(() => {
+        const from = phaseRef.current;
+        if (from !== 'student-joined' && from !== 'student-status') return;
+        setClassAssignmentsBackPhase(from);
+        setPhase('student-class-assignments');
+    }, []);
 
     // Read the class's assignments for the class stream (#3810) on the joined / welcome back screens.
     // Best-effort: the stream is extra, so a failure keeps the screen as before (no stream).
@@ -543,6 +555,9 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                         memberId: data.memberId,
                         sessionToken: data.sessionToken,
                         joinedAt: new Date().toISOString(),
+                        // Worked on before this move (the list's status of it): the class stream (#3810)
+                        // keeps 「前回のつづき」 although the move sets joinedAt to now.
+                        startedBefore: !!to.status && to.status !== 'todo',
                         rubyteeEnabled: !!(data.rubytee && data.rubytee.enabled === true),
                     }),
                 );
@@ -578,6 +593,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                     setSwitchConfirm(null);
                     setSwitchKickError(null);
                     setSwitchKickDialog({ seatNumber: (err.body && err.body.seatNumber) || seatNumber, to });
+                    showSwitchOutcomeInList();
                 } else if (err.status === 400) {
                     setSwitchConfirm(null);
                     setClassAssignmentsNotice(
@@ -591,9 +607,11 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                             { seat: String(seatNumber).padStart(2, '0') },
                         ),
                     );
+                    showSwitchOutcomeInList();
                 } else {
                     setSwitchConfirm(null);
                     showError(translateError(intl, err));
+                    showSwitchOutcomeInList();
                 }
             } finally {
                 setIsLoading(false);
@@ -608,6 +626,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             showSeatSelection,
             studentAssignment,
             refreshClassStream,
+            showSwitchOutcomeInList,
         ],
     );
 
@@ -1033,10 +1052,17 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         const now = Date.now();
         return classStreamOf(classAssignments, {
             currentClassroomId: classroomState.classroomId,
-            joinedToday: isJoinedOn(classroomState.joinedAt, now),
+            // A move sets joinedAt to now: an assignment worked on before the move is not new.
+            joinedToday: isJoinedOn(classroomState.joinedAt, now) && !classroomState.startedBefore,
             now,
         });
-    }, [classAssignments, classroomState.groupId, classroomState.classroomId, classroomState.joinedAt]);
+    }, [
+        classAssignments,
+        classroomState.groupId,
+        classroomState.classroomId,
+        classroomState.joinedAt,
+        classroomState.startedBefore,
+    ]);
     // 「前回」のカードの［提出する］: 前回の課題を開く。いま開いているのが前回の課題なら、その場で提出を始める。
     const handleSubmitPrevious = useCallback(
         (previous) => {

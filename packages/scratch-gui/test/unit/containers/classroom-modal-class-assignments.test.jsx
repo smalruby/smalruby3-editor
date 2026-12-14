@@ -295,6 +295,77 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
         expect(mockProps.classAssignmentsNotice).toMatch(/03/);
     });
 
+    describe('a move from the class stream that did not happen opens the list, which shows it (#3810)', () => {
+        test.each([
+            [
+                'a taken seat',
+                { status: 409, body: { seatNumber: 3 } },
+                (p) => expect(p.switchKickDialog).toBeTruthy(),
+            ],
+            ['no seat for the number', { status: 400 }, (p) => expect(p.classAssignmentsNotice).toMatch(/03/)],
+            ['an error', { status: 500 }, (p) => expect(p.error).toBeTruthy()],
+        ])('%s', async (_name, fields, check) => {
+            mockApi.switchClassroom.mockRejectedValue(Object.assign(new Error('no'), fields));
+            renderModal();
+            await act(async () => {});
+            expect(mockProps.phase).toBe('student-status');
+            await act(async () => {
+                await mockProps.onSelectClassAssignment(target);
+            });
+            expect(mockProps.phase).toBe('student-class-assignments');
+            check(mockProps);
+            act(() => mockProps.onBackFromClassAssignments());
+            expect(mockProps.phase).toBe('student-status');
+        });
+    });
+
+    describe('「前回のつづき」 stays after moving to an assignment worked on before (#3810)', () => {
+        const moved = { classroomId: 'a2', className: '6年1組', assignmentName: 'めいろ', seatNumber: 3 };
+
+        test('the move keeps whether the assignment moved to was worked on before', async () => {
+            mockApi.switchClassroom.mockResolvedValue({ ...moved, memberId: 'seat-03', sessionToken: 'tok2' });
+            const store = renderModal();
+            await act(async () => {});
+            await act(async () => {
+                await mockProps.onSelectClassAssignment({ ...target, status: 'inProgress' });
+            });
+            const action = store.getActions().find((a) => a.type === 'scratch-gui/classroom/SET_SESSION');
+            expect(action.startedBefore).toBe(true);
+        });
+
+        test('a move to an assignment not worked on yet is new', async () => {
+            mockApi.switchClassroom.mockResolvedValue({ ...moved, memberId: 'seat-03', sessionToken: 'tok2' });
+            const store = renderModal();
+            await act(async () => {});
+            await act(async () => {
+                await mockProps.onSelectClassAssignment(target);
+            });
+            const action = store.getActions().find((a) => a.type === 'scratch-gui/classroom/SET_SESSION');
+            expect(action.startedBefore).toBe(false);
+        });
+
+        test.each([
+            [true, 'continue'],
+            [false, 'new'],
+        ])('joined today, startedBefore %s: today is %s', async (startedBefore, kind) => {
+            mockApi.listClassAssignments.mockResolvedValue({
+                ...list,
+                assignments: [list.assignments[0], { ...list.assignments[1], status: 'inProgress' }],
+            });
+            renderModal({
+                classroom: {
+                    ...session,
+                    classroomId: 'a2',
+                    assignmentName: 'めいろ',
+                    joinedAt: new Date().toISOString(),
+                    startedBefore,
+                },
+            });
+            await act(async () => {});
+            expect(mockProps.classStream.today).toMatchObject({ isCurrent: true, kind });
+        });
+    });
+
     describe('the answer seen while the modal was closed (#3580)', () => {
         const saveAnswered = (answer) =>
             savePendingKickRequest({
