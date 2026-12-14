@@ -172,7 +172,7 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | サービス | 用途 |
 |---------|------|
 | **Google OAuth 2.0** | 先生のログイン (ID Token 発行・検証) |
-| **Google Classroom API** | コース一覧取得、生徒数取得、課題投稿 |
+| **Google Classroom API** | コース一覧取得、生徒数取得、課題投稿（単元のトピックの一覧・作成を含む） |
 
 ### Google Classroom API スコープ
 
@@ -181,6 +181,7 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | `classroom.courses.readonly` | コース一覧の取得 |
 | `classroom.rosters.readonly` | 生徒名簿の取得 (人数カウントのみ) |
 | `classroom.coursework.students` | 課題の作成・投稿 |
+| `classroom.topics` | 単元のトピックへの投稿（コースのトピックの一覧・作成）。非機密のスコープ。先生が許可していなければ、トピックなしで投稿する |
 
 ## API ルート
 
@@ -274,7 +275,7 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | `GET` | `/classrooms/google-courses` | Google Classroom のコース一覧 |
 | `GET` | `/classroom-groups/{groupId}/google-course-access` | **押す先生自身が**紐付け先コースの GC 教師かの判定（`{courseId, status, linkedByEmail, linkedByMe}`。status = `teacher` / `notTeacher` / `notLinked` / `unknown`） |
 | `POST` | `/classrooms/google-import` | コースをインポートして課題を作成（`Classrooms` に書き込む） |
-| `POST` | `/classrooms/{id}/google-assignment` | Google Classroom に課題を投稿（トピックなし・すぐに公開）。成功すると課題に `googleClassroomCourseWorkId`・`googleClassroomAlternateLink`・`googlePostedAt`（投稿した時刻）を残し、`{courseWorkId, alternateLink, googlePostedAt}` を返す。先生が課題を読む応答（一覧・詳細）は `googlePostedAt` と `googleClassroomCourseWorkId` を出す。`googlePostedAt` より前に投稿した課題は、時刻が分からないので `googlePostedAt` が `null` で、`googleClassroomCourseWorkId` / `googleClassroomAlternateLink` で投稿済みとわかる。二重の投稿は画面の側で止める |
+| `POST` | `/classrooms/{id}/google-assignment` | Google Classroom に課題を投稿（`{title, link, description?, topicName?}`・すぐに公開）。任意の `topicName`（前後の空白を除いて 100 文字まで。文字列でない・長すぎるときは 400）を送ると、コースのトピックを `courses.topics.list` で探し、同じ名前が無ければ `courses.topics.create` で作って、その中に投稿する。トピックは付随の機能なので、一覧・作成の失敗では投稿を止めない（fail-open）: 403（先生が `classroom.topics` を許可していない）・400（トピックの数の上限）・409（同時の投稿が同じ名前を先に作った）・5xx なら、トピックなしで投稿する。401・404 は投稿でも同じに失敗するので、投稿と同じ `reason` で返す。送らない・空なら、トピックなしで投稿する。成功すると課題に `googleClassroomCourseWorkId`・`googleClassroomAlternateLink`・`googlePostedAt`（投稿した時刻）を残し、`{courseWorkId, alternateLink, googlePostedAt, topicApplied}` を返す（`topicApplied` = トピックの中に入れたか）。先生が課題を読む応答（一覧・詳細）は `googlePostedAt` と `googleClassroomCourseWorkId` を出す。`googlePostedAt` より前に投稿した課題は、時刻が分からないので `googlePostedAt` が `null` で、`googleClassroomCourseWorkId` / `googleClassroomAlternateLink` で投稿済みとわかる。二重の投稿は画面の側で止める |
 
 #### Google API 失敗時のレスポンス
 
