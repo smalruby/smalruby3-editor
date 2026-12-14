@@ -207,6 +207,23 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
         });
     });
 
+    test('does not show the comment of the assignment moved from as the previous comment (#3847)', async () => {
+        mockApi.switchClassroom.mockResolvedValue({
+            classroomId: 'a2',
+            className: '6年1組',
+            assignmentName: 'めいろ',
+            seatNumber: 3,
+            memberId: 'seat-03',
+            sessionToken: 'tok2',
+            previousComment: { assignmentName: 'はじめに', teacherComment: 'よくできました' },
+        });
+        renderModal();
+        await act(async () => {
+            await mockProps.onSelectClassAssignment(target);
+        });
+        expect(mockProps.joinedInfo).toMatchObject({ assignmentName: 'めいろ', previousComment: null });
+    });
+
     test('asks before moving when the work changed, and submit-then-move opens the submission', async () => {
         renderModal({ projectChanged: true });
         act(() => mockProps.onSelectClassAssignment(target));
