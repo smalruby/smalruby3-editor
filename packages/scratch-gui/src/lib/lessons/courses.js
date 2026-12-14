@@ -6968,10 +6968,12 @@ const guideLesson1 = defineLesson({
                 { target: HINT_TARGETS.STAGE },
             ]),
             debug: debugTips('guide-l1-more', 2),
+            // 足したスプライト（始めの作品にいなかったもの）が、押されたら新しい紹介を言い、「つぎへ」で出る。始めからいる
+            // 木が「つぎへ」で出る・建物の紹介の文を変えただけでは満たさない（#3767）
             goal: [
                 { type: 'sprites', min: 4 },
-                { type: 'said', trigger: GUIDE_CLICK, text: GUIDE_NEW_PLACE_TEXT },
-                { type: 'uses', trigger: guideReceived('next'), blocks: ['looks_show'] },
+                { type: 'said', trigger: { ...GUIDE_CLICK, target: 'added' }, text: GUIDE_NEW_PLACE_TEXT },
+                { type: 'uses', trigger: { ...guideReceived('next'), target: 'added' }, blocks: ['looks_show'] },
             ],
             code: GUIDE_TOWN_PAGE,
             spriteCodes: [
