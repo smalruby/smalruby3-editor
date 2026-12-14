@@ -158,8 +158,10 @@ describe('save target', () => {
         expect(controller.changedSince(rubyMark)).toBe(true);
 
         const loadMark = controller.changeMark();
+        expect(controller.replacedSince(rubyMark)).toBe(false);
         await vm.loadProject('B');
         expect(controller.changedSince(loadMark)).toBe(true);
+        expect(controller.replacedSince(loadMark)).toBe(true);
     });
 
     test('attaching twice does not listen twice', () => {

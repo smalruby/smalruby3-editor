@@ -190,7 +190,16 @@ class SaveTargetController {
      * @returns {boolean} 変わったか。
      */
     changedSince(mark) {
-        return mark.generation !== this.generation || mark.changeCount !== this.changeCount;
+        return this.replacedSince(mark) || mark.changeCount !== this.changeCount;
+    }
+
+    /**
+     * 印を取ったあとに作品が差しかわったか（ほかの作品を読み込んだ）。
+     * @param {{generation: number, changeCount: number}} mark - changeMark の印。
+     * @returns {boolean} 差しかわったか。
+     */
+    replacedSince(mark) {
+        return mark.generation !== this.generation;
     }
 
     /**

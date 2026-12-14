@@ -69,6 +69,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
                 'performSaveToGoogleDrive',
                 'markChanges',
                 'savedAllChanges',
+                'projectReplacedSince',
                 'resumeAutoSave',
             ]);
             this.state = {
@@ -137,6 +138,18 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
             if (!mark) return true;
             const controller = getSaveTargetController(this.props.vm);
             return !controller || !controller.changedSince(mark);
+        }
+
+        /**
+         * Whether another project was loaded after the mark was taken. The
+         * saved data then holds the project shown before it (#3754).
+         * @param {?object} mark - The mark from markChanges.
+         * @returns {boolean} True when the project was replaced after the mark.
+         */
+        projectReplacedSince(mark) {
+            if (!mark) return false;
+            const controller = getSaveTargetController(this.props.vm);
+            return Boolean(controller) && controller.replacedSince(mark);
         }
 
         /**
@@ -384,13 +397,18 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
                 // Upload to Google Drive
                 const response = await googleDriveAPI.uploadFile(filename, content, folderId);
 
-                // Store Google Drive file metadata for direct save functionality
-                this.props.onSetGoogleDriveFile(response.id, filename, folderId);
+                // Another project loaded while uploading is not in the copy:
+                // connecting it to the copy would make the auto-save overwrite
+                // the copy with it (#3754).
+                if (!this.projectReplacedSince(mark)) {
+                    // Store Google Drive file metadata for direct save functionality
+                    this.props.onSetGoogleDriveFile(response.id, filename, folderId);
 
-                // === Smalruby: Start of sync project title on copy save ===
-                // Update project title to match the saved filename (without .sb3 extension)
-                this.props.onSetProjectTitle(filename.replace(/\.sb3$/, ''));
-                // === Smalruby: End of sync project title on copy save ===
+                    // === Smalruby: Start of sync project title on copy save ===
+                    // Update project title to match the saved filename (without .sb3 extension)
+                    this.props.onSetProjectTitle(filename.replace(/\.sb3$/, ''));
+                    // === Smalruby: End of sync project title on copy save ===
+                }
 
                 // The copy holds every change, so the project is unchanged now.
                 // Auto-save is scheduled only when projectChanged turns

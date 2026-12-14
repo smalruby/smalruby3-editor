@@ -408,6 +408,7 @@ describe('GoogleDriveSaverHOC', () => {
 
         const renderWithController = (googleDriveFile) => {
             fakeVm = new EventEmitter();
+            fakeVm.runtime = new EventEmitter();
             // The real VM's saveProjectSb3 waits on timers, which are fake here.
             fakeVm.saveProjectSb3 = jest.fn().mockResolvedValue(new ArrayBuffer(8));
             realStore = createStore(
@@ -566,6 +567,38 @@ describe('GoogleDriveSaverHOC', () => {
                 expect.anything(),
                 expect.anything(),
             );
+        });
+
+        test('does not connect a project loaded while saving a copy to the copy', async () => {
+            renderWithController(driveFile);
+            const upload = deferred();
+            googleDriveAPI.uploadFile.mockReturnValueOnce(upload.promise);
+            googleDriveAPI.updateFile.mockResolvedValue({});
+            edit();
+
+            let saving;
+            await act(async () => {
+                saving = props.onSaveToGoogleDrive('copy.sb3', null);
+                for (let i = 0; i < 10; i++) await Promise.resolve();
+            });
+            // Another project is loaded while the copy is uploaded, and changed.
+            act(() => {
+                fakeVm.runtime.emit('PROJECT_LOADED');
+            });
+            edit();
+            await act(async () => {
+                upload.resolve({ id: 'copy-id' });
+                await saving;
+            });
+
+            expect(realStore.getState().scratchGui.googleDriveFile.fileId).not.toBe('copy-id');
+            await act(async () => {
+                jest.advanceTimersByTime(30 * 1000);
+            });
+            await act(async () => {
+                for (let i = 0; i < 10; i++) await Promise.resolve();
+            });
+            expect(googleDriveAPI.updateFile).not.toHaveBeenCalled();
         });
     });
 });
