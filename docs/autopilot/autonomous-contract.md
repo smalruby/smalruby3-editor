@@ -100,6 +100,31 @@ Runner はこの短語を pane で検出してから `AUTOPILOT_RESULT_FILE` を
 | `nextAiStatus` | string \| null | 提案する AI Status（任意。例: 実装前ディスカッションの `Discussing`） |
 | `questions` | object[] \| 省略 | 人間に選んでほしいこと（任意・`signal=hitl` のときだけ書ける）。daemon がモニターに出し、Issue にもマーカー付きで書く。下の表 |
 
+どの `signal` でも書ける任意項目:
+
+| key | 型 | 説明 |
+|---|---|---|
+| `followUps` | object[] \| 省略 | worker が作った follow-up の Issue（レビューで見送った指摘など・#3785）。daemon が**人間の操作なしで** Project #4 に入れ、autopilot に乗せる（`phases.js` の `followUpEnrollPlan`・`daemon.js` の `applyFollowUpEnroll`）。decompose 専用の `createdSubIssues` とは分ける。下の表 |
+
+`followUps[]` の 1 件（`contract.js` の `validateFollowUps` が検証する）:
+
+| key | 型 | 説明 |
+|---|---|---|
+| `number` | number（必須） | 作った Issue の番号 |
+| `size` | `"small"`\|`"middle"`\|`"large"` \| 省略 | worker の見立て。無ければ small |
+| `sameCode` | boolean \| 省略 | 親の PR と同じコードに触るか（既定 true）。true で親の PR が開いていれば、daemon が本文に `autopilot-after: #<親>` を足す |
+| `mode` | `"autopilot"` \| `"ask"` \| `"human-task"` \| 省略 | 既定 `autopilot`（Sprint Backlog・🙋 なし）。`ask` は仕様・方針の選択やモックアップが要るもの（Sprint Backlog + 🙋 + 質問）。`human-task` は人間しかできない作業（Backlog + 🙋） |
+| `questions` | object[] | `mode:"ask"` のときだけ・必須。`questions[]` と同じ形。daemon が follow-up の Issue とモニターに出す |
+| `reason` | string \| 省略 | 何を判断してほしいか（質問のコメントの「理由」に出る） |
+
+daemon がすること（既に値があるものは上書きしない・閉じた Issue は入れない）:
+
+- Project に入れて Status（`human-task` は Backlog、ほかは Sprint Backlog）・Kind=Issue・Size を書く。
+- `🤖 autopilot` を付け、担当がいなければ daemon の担当（`AUTOPILOT_ASSIGNEE`）を付ける。`ask` / `human-task` は 🙋 も付ける。
+- 本文の行頭に、無ければ `autopilot-base: <topic>`（親の base が `topic/...` で、その topic がまだあるとき。🧱 infra は除く）と
+  `autopilot-after: #<親>`（親の PR が開いていて `sameCode` が false でないとき。`human-task` は除く）を足す。
+  topic が develop に入って消えていれば develop 宛て。
+
 Bot のトークンが取れない（鍵のファイルが無い）など、環境のせいで続けられないときの例。`reason` に、人間がすること
 （鍵を置き直して流し直す）を書く:
 

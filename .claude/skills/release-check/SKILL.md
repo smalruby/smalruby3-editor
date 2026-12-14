@@ -139,6 +139,7 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
   - develop 宛て: `autopilot-base:` を書かない。本文に「EPIC #N のリリース確認の Rn で見つけた」と書く。
   - 題名は日本語（`.claude/rules/communication.md`）。担当・Project #4（Status・Kind・Size）・🙋 は `.claude/rules/human-wait.md` の表に合わせる
     （すぐ autopilot に任せるなら Sprint Backlog・🙋 なし。後回しなら 🙋 あり）。
+    **Project #4 には必ず入れる**（入れないと誰も見ずにたまる・#3785）。人間の判断が要るものは 🙋 を付けて `bin/autopilot-ask` で質問を出す（`.claude/rules/human-wait.md`）。
   - 本文の小さな直し（docs の例など）は、人間が「この topic で」と言えば、AI が topic 宛ての PR を作り、CI のあとマージしてよい（`.claude/rules/topic-branches.md`）。
 - 答えを **確認ページの db に下書きで書く**（`answers/round-N`・`status: "draft"`・下の形）。progress.json も更新する。
 
