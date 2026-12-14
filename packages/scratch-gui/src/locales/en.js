@@ -996,6 +996,7 @@ export default {
     'gui.classroom.lessonCourses.elementaryMiddle': 'Grades 3–4',
     'gui.classroom.lessonCourses.elementaryUpper': 'Grades 5–6',
     'gui.classroom.lessonCourses.juniorHigh': 'Junior high',
+    'gui.classroom.lessonCourses.highSchool': 'High school',
     'gui.classroom.lessonCourses.challenges': '{total} challenges',
     'gui.classroom.lessonCourses.challengesAdvanced':
         '{total} challenges ({required} required · {advanced} advanced)',

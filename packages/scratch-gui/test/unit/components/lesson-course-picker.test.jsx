@@ -84,6 +84,23 @@ describe('コースの一覧（#2794）', () => {
         expect(rowIds(getByTestId)).toHaveLength(assignableCourses(COURSES).length);
     });
 
+    test('「高校」のチップで高校のコースだけを出す（#3715）', () => {
+        const { getByTestId } = renderField(null);
+        const chip = getByTestId('classroom-lesson-course-audience-high-school');
+        expect(chip).toHaveTextContent('高校');
+        fireEvent.click(chip);
+        expect(chip).toHaveAttribute('aria-pressed', 'true');
+        const highSchool = assignableCourses(COURSES)
+            .filter((c) => c.audience && c.audience.grades[0] >= 10)
+            .map((c) => c.id);
+        expect(highSchool).toContain('jun-ni-moshi-kurikaeshi');
+        expect(rowIds(getByTestId)).toEqual(highSchool);
+
+        // 中学では高校のコースを出さない
+        fireEvent.click(getByTestId('classroom-lesson-course-audience-junior-high'));
+        expect(rowIds(getByTestId)).not.toContain('jun-ni-moshi-kurikaeshi');
+    });
+
     test('選んだコースは上に固定し、絞り込みで外れても出す', () => {
         const draft = defaultLessonDraft(findCourse('jidou-sensor-motor'));
         const { getByTestId } = renderField(draft);

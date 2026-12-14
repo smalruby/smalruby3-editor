@@ -1074,6 +1074,7 @@ export default {
     'gui.classroom.lessonCourses.elementaryMiddle': '小 3〜4',
     'gui.classroom.lessonCourses.elementaryUpper': '小 5〜6',
     'gui.classroom.lessonCourses.juniorHigh': '中学',
+    'gui.classroom.lessonCourses.highSchool': '高校',
     'gui.classroom.lessonCourses.challenges': '{total} チャレンジ',
     'gui.classroom.lessonCourses.challengesAdvanced': '{total} チャレンジ（必須 {required}・発展 {advanced}）',
     'gui.classroom.lessonCourses.equipment.microbit': 'micro:bit が要る',
