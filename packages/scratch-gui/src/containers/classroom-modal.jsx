@@ -568,7 +568,10 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                     classYear: typeof data.classYear === 'number' ? data.classYear : null,
                     assignmentName: data.assignmentName || null,
                     seatNumber: data.seatNumber,
-                    previousComment: data.previousComment || null,
+                    // The switch answers like a join, so its previousComment is often the comment on
+                    // the assignment just left (the same lesson). Shown as 「前回の課題」 it is taken
+                    // for this assignment's comment, so only a join shows it (#3847).
+                    previousComment: null,
                 });
                 setSwitchConfirm(null);
                 setAssignmentReopened(false);
