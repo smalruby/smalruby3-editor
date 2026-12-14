@@ -3325,10 +3325,10 @@ describe('lm course lesson 5 "学習してかしこくしよう" (#2112)', () =>
     test('5-2 joins the question and the reply into 1 sentence and the robot replies to the taught question', () => {
         const start = script(startCode('lm-l5-reply'), 'when_key_pressed("b") do');
         expect(start).toBe(
-            'when_key_pressed("b") do\n  ask("質問を入れてね")\n  @質問 = answer\n  ask("返事を入れてね")\nend\n',
+            'when_key_pressed("b") do\n  ask("質問を入れてね")\n  @質問 = answer.to_s\n  ask("返事を入れてね")\nend\n',
         );
         expect(script(answerCode('lm-l5-reply'), 'when_key_pressed("b") do')).toBe(
-            'when_key_pressed("b") do\n  ask("質問を入れてね")\n  @質問 = answer\n  ask("返事を入れてね")\n' +
+            'when_key_pressed("b") do\n  ask("質問を入れてね")\n  @質問 = answer.to_s\n  ask("返事を入れてね")\n' +
                 '  @教科書.push(@質問 + answer)\n  学習する\nend\n',
         );
         const said = challenge('lm-l5-reply').goal.find((g) => g.type === 'said');
