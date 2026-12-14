@@ -195,8 +195,8 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
          * Copies the modules of the applied Ruby to the other sprites that include them, as the
          * Ruby tab does when it is left (v2). The apply cleared the modified flag, so leaving the
          * Ruby tab after saving or the green flag converts nothing and would not sync (Issue
-         * #3562). A second sync by the Ruby tab changes nothing. Runs before the next call of
-         * the HOC goes on; a failed sync does not fail the apply.
+         * #3562). The Ruby tab, the autosave and the other callers leave the sync to this. Runs
+         * before the next call of the HOC goes on; a failed sync does not fail the apply.
          * @param {{target: object, intl: object}} ruby - The applied Ruby.
          * @returns {Promise<void>} Resolves when the modules were synced.
          */
