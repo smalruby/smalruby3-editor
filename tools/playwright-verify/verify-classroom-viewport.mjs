@@ -1121,7 +1121,7 @@ const courseCount = (page) =>
     console.log(`  band (menu, in the assignment): ${JSON.stringify(info)}`);
     await judge(page, {
         who: 'student',
-        name: `lessons library (menu while in the assignment) — assignment only ${info.courses === 1}, no course progress ${info.courseProgress === 0}`,
+        name: `lessons library (menu while in the assignment) — assignment only ${info.courses === 1}, no dots ${info.dots === 0}, no course progress ${info.courseProgress === 0}`,
         body: '[data-testid="lessons-library"]',
         shot: 'student-lessons-library-menu-assignment',
     });
@@ -1137,13 +1137,14 @@ const courseCount = (page) =>
         routes: routeContinuable,
     });
     await page.$eval('[data-testid="menu-bar-lessons"]', (el) => el.click());
-    await page.locator('[data-testid="lessons-library-course-progress"]').first().waitFor({ timeout: 10000 });
+    // 進み具合そのものは待たない (出なくなる退行を、時間切れの例外ではなく FAIL の行で出すため)
+    await page.locator('[data-testid^="lessons-library-course-toggle-"]').first().waitFor({ timeout: 10000 });
     await page.waitForTimeout(600);
     const info = { ...(await bandInfo(page)), courses: await courseCount(page) };
     console.log(`  band (menu, whole course): ${JSON.stringify(info)}`);
     await judge(page, {
         who: 'student',
-        name: `lessons library (whole course from the menu, not in a class) — course progress shown ${info.courseProgress > 0}, no band ${info.text === null}`,
+        name: `lessons library (whole course from the menu, not in a class) — all courses ${info.courses > 1}, course progress shown ${info.courseProgress > 0}, no band ${info.text === null}`,
         body: '[data-testid="lessons-library"]',
         shot: 'student-lessons-library-whole-course',
     });
