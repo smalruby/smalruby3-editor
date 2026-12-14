@@ -147,6 +147,51 @@ function resolveConflictFailureBody(baseRef, files, reason) {
 }
 
 /**
+ * worktree の `git status --porcelain` を、消してよい生成物とそれ以外に分ける（純粋関数・#3841）。
+ * 消してよいのは**未追跡**（`??`）の Python のキャッシュ（`__pycache__/` の下と `*.pyc`）だけ。
+ * 追跡しているファイルの変更・ほかの未追跡・引用符の付く名前・上へ出るパスは消さない（blocking）。
+ * 生成物が残ると base への追従が `skipped-dirty` で止まり、resolve-conflict が空回りした。
+ * @param {string} porcelain `git status --porcelain` の出力
+ * @returns {{disposable: string[], blocking: string[]}} どちらもパス（porcelain のまま）
+ */
+function classifyDirtyWorktree(porcelain) {
+    const disposable = [];
+    const blocking = [];
+    for (const line of String(porcelain || '').split('\n')) {
+        if (!line.trim()) continue;
+        const code = line.slice(0, 2);
+        const file = line.slice(3);
+        const segments = file.replace(/\/$/, '').split('/');
+        const generated = segments.includes('__pycache__') || /\.pyc$/.test(file);
+        const safe = !file.startsWith('"') && !segments.includes('..') && !file.startsWith('/');
+        if (code === '??' && generated && safe) disposable.push(file);
+        else blocking.push(file);
+    }
+    return { disposable, blocking };
+}
+
+/**
+ * worktree が汚れていて base へ追従できないときの Blocked コメント本文（純粋関数・#3841）。
+ * resolve-conflict を頼んでも汚れは消えないので、同じ頼みを繰り返さずに人間へ渡す。
+ * @param {string} baseRef 追従しようとした ref（例 `origin/develop`）
+ * @param {string[]} files 汚れているファイル（消してよい生成物を除いたもの）
+ * @returns {string} コメント本文
+ */
+function dirtyWorktreeBlockBody(baseRef, files) {
+    const all = files || [];
+    const shown = all.slice(0, 20).map((f) => `- \`${f}\``).join('\n') || '- （不明）';
+    const rest = all.length > 20 ? `\n- ほか ${all.length - 20} 件` : '';
+    return (
+        `🤖 autopilot: PR のコンフリクトを解消するため、作業ブランチを最新の base（\`${baseRef}\`）へ ` +
+        'merge しようとしましたが、**worktree にコミットしていない変更や未追跡のファイルがある**ため、' +
+        'merge を始められませんでした。AI に頼んでも変わらないので、繰り返さずに **Blocked** にしました。\n\n' +
+        `**汚れているファイル**:\n${shown}${rest}\n\n` +
+        '**人間の対応**: worktree でこれらのファイルを消すかコミットしてから、`🙋 HITL` を外してください。' +
+        '要らない生成物なら `.gitignore` に足すと、次から止まりません。'
+    );
+}
+
+/**
  * 連携 PR のコンフリクト状態（クライアント共有・自己完結・#1348）。OPEN の PR だけを見る。
  * GitHub の `mergeable` は非同期に計算されるので、未確定（UNKNOWN / 未取得）は `unknown` とする。
  * @param {Array<{state:string, mergeable?:string|null}>} prs board item の prs
@@ -5594,6 +5639,8 @@ module.exports = {
     selectLeftoversToStop,
     baseFollowConflictBody,
     resolveConflictFailureBody,
+    classifyDirtyWorktree,
+    dirtyWorktreeBlockBody,
     prConflictState,
     canResolveConflict,
     shouldPushAfterFollow,
