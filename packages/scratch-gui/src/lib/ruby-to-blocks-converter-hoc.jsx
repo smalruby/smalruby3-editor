@@ -60,7 +60,8 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
          * @param {object} [options] - How to convert.
          * @param {boolean} [options.silent] - On an error, only answer a converter with no result:
          *   do not open the tab or show an alert (autosave to a computer file, Issue #3512).
-         * @returns {Promise<object>} The converter. Apply it when its result is true.
+         * @returns {Promise<object>} The converter. Apply it when its result is true, or call its
+         *   `release()` (when it has one) to end the conversion without the apply.
          */
         async targetCodeToBlocks(intl, options) {
             const silent = Boolean(options && options.silent);
