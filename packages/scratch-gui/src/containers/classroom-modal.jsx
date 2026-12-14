@@ -459,6 +459,9 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     });
     // 「提出してから移る」: the assignment to move to once the submission is done.
     const switchAfterSubmitRef = useRef(null);
+    // The screen the move was asked from (the list or the class stream): 「やめる」 of the
+    // submission started by 「提出してから移る」 goes back there (#3848).
+    const switchFromPhaseRef = useRef('student-class-assignments');
     // The phase now, for a move started from the class stream (#3810): its outcome is shown in the list.
     const phaseRef = useRef(phase);
     phaseRef.current = phase;
@@ -649,8 +652,12 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             if (!to || to.classroomId === classroomState.classroomId) return;
             if (switchConfirmNeeded({ projectChanged })) {
                 setSwitchConfirm({ to, fromName: classroomState.assignmentName || '' });
-                if (phase !== 'student-class-assignments') {
-                    setClassAssignmentsBackPhase(classAssignmentsBackPhaseOf(phase, assignmentReopened));
+                if (phase === 'student-class-assignments') {
+                    switchFromPhaseRef.current = phase;
+                } else {
+                    const from = classAssignmentsBackPhaseOf(phase, assignmentReopened);
+                    switchFromPhaseRef.current = from;
+                    setClassAssignmentsBackPhase(from);
                     setPhase('student-class-assignments');
                 }
                 return;
@@ -678,7 +685,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         if (!switchConfirm) return;
         switchAfterSubmitRef.current = switchConfirm.to;
         setSwitchConfirm(null);
-        if (startSubmitRef.current) startSubmitRef.current();
+        if (startSubmitRef.current) startSubmitRef.current({ cancelTo: switchFromPhaseRef.current });
     }, [switchConfirm]);
 
     // Seat taken on the assignment to move to: ask the teacher to free it (switch/kick-request).
@@ -1063,7 +1070,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     ]);
 
     // 「提出してから移る」(EPIC #2704): open the submit confirmation, and move once it is done.
-    // Cancelling the submission closes the modal, which drops the move as well.
+    // Cancelling the submission goes back to where the move was asked (#3848), which drops the move.
     startSubmitRef.current = submit.handleStartSubmit;
 
     // クラスのストリーム（#3810）: どの課題の参加コードで入っても、いちばん上に今日の課題。
