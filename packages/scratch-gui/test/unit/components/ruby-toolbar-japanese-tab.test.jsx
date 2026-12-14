@@ -73,3 +73,73 @@ describe('ruby-toolbar: Japanese is the Japanese tab', () => {
         expect(byTestId(container, 'ruby-tab-problem-settings')).toBeNull();
     });
 });
+
+// Issue #3556: beside a middle or large stage on a 1024px screen the toolbar does not fit. Then the rules
+// leave the toolbar (the green band shows them as letters) and are changed from the first item of ⋯.
+describe('ruby-toolbar: the rules of the problem when the toolbar does not fit', () => {
+    const OriginalResizeObserver = global.ResizeObserver;
+    let widths;
+
+    beforeEach(() => {
+        widths = { scrollWidth: 787, clientWidth: 644 };
+        global.ResizeObserver = class {
+            observe() {}
+            disconnect() {}
+        };
+        jest.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function () {
+            return this.dataset.testid === 'ruby-toolbar' ? widths.scrollWidth : 0;
+        });
+        jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function () {
+            return this.dataset.testid === 'ruby-toolbar' ? widths.clientWidth : 0;
+        });
+    });
+
+    afterEach(() => {
+        global.ResizeObserver = OriginalResizeObserver;
+        jest.restoreAllMocks();
+    });
+
+    test('the rules leave the toolbar and are changed from the first item of the menu', () => {
+        const onOpenProblemSettings = jest.fn();
+        const onProblemSettingsPlaceChange = jest.fn();
+        const { container } = renderToolbar({
+            dnclMode: true,
+            problemSettingsPatternId: 'example',
+            onOpenProblemSettings,
+            onProblemSettingsPlaceChange,
+        });
+        expect(byTestId(container, 'ruby-tab-problem-settings')).toBeNull();
+        expect(onProblemSettingsPlaceChange).toHaveBeenLastCalledWith(true);
+
+        fireEvent.click(byTestId(container, 'ruby-toolbar-more-menu'));
+        const item = byTestId(container, 'ruby-toolbar-menu-problem-settings');
+        expect(item).toHaveTextContent('問題の約束を変える…');
+        expect(item.parentElement.firstElementChild).toBe(item);
+        fireEvent.click(item);
+        expect(onOpenProblemSettings).toHaveBeenCalledTimes(1);
+        expect(byTestId(container, 'ruby-toolbar-menu-problem-settings')).toBeNull();
+    });
+
+    test('the rules stay in the toolbar and out of the menu when the toolbar fits', () => {
+        widths = { scrollWidth: 960, clientWidth: 960 };
+        const onProblemSettingsPlaceChange = jest.fn();
+        const { container } = renderToolbar({
+            dnclMode: true,
+            problemSettingsPatternId: 'example',
+            onOpenProblemSettings: jest.fn(),
+            onProblemSettingsPlaceChange,
+        });
+        expect(byTestId(container, 'ruby-tab-problem-settings')).toBeInTheDocument();
+        expect(onProblemSettingsPlaceChange).not.toHaveBeenCalledWith(true);
+        fireEvent.click(byTestId(container, 'ruby-toolbar-more-menu'));
+        expect(byTestId(container, 'ruby-toolbar-menu-problem-settings')).toBeNull();
+    });
+
+    test('the Ruby tab never moves anything', () => {
+        const onProblemSettingsPlaceChange = jest.fn();
+        const { container } = renderToolbar({ onProblemSettingsPlaceChange });
+        expect(onProblemSettingsPlaceChange).not.toHaveBeenCalledWith(true);
+        fireEvent.click(byTestId(container, 'ruby-toolbar-more-menu'));
+        expect(byTestId(container, 'ruby-toolbar-menu-problem-settings')).toBeNull();
+    });
+});

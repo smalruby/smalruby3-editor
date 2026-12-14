@@ -1,6 +1,6 @@
 import VM from '@smalruby/scratch-vm';
 import PropTypes from 'prop-types';
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import { useIntl } from 'react-intl';
 import analytics from '../../lib/analytics';
 import { isJapaneseLocale } from '../../lib/locale-utils.js';
@@ -17,12 +17,64 @@ import iconUndo from './icon--undo.svg';
 import messages from './messages.js';
 import styles from './ruby-toolbar.css';
 import TargetSelector from './target-selector.jsx';
+import { nextRulesInMenu } from './toolbar-fit.js';
 
 const RubyToolbar = (props) => {
     const intl = useIntl();
     const [showMoreMenu, setShowMoreMenu] = useState(false);
     const [keyboardVisible, setKeyboardVisible] = useState(false);
     const moreMenuRef = useRef(null);
+    const toolbarRef = useRef(null);
+
+    // Issue #3556: when the toolbar of the Japanese tab is wider than its column (a middle or large stage on
+    // a 1024px screen), the rules of the problem leave it. The green band shows them as letters and the ⋯ menu
+    // changes them (docs/dncl/README.md の「設定（冒頭の説明文）」).
+    const [rulesInMenu, setRulesInMenu] = useState(false);
+    const rulesInMenuRef = useRef(false);
+    const rulesFullWidthRef = useRef(0);
+    const { dnclMode, problemSettingsPatternId, onProblemSettingsPlaceChange } = props;
+
+    const placeRules = useCallback((inMenu) => {
+        if (rulesInMenuRef.current === inMenu) return;
+        rulesInMenuRef.current = inMenu;
+        setRulesInMenu(inMenu);
+    }, []);
+
+    const measureRules = useCallback(() => {
+        const toolbar = toolbarRef.current;
+        if (!toolbar) return;
+        const next = nextRulesInMenu({
+            inMenu: rulesInMenuRef.current,
+            scrollWidth: toolbar.scrollWidth,
+            clientWidth: toolbar.clientWidth,
+            fullWidth: rulesFullWidthRef.current,
+        });
+        rulesFullWidthRef.current = next.fullWidth;
+        placeRules(next.inMenu);
+    }, [placeRules]);
+
+    // Measure again with the rules in the toolbar when they change: their width changes.
+    useLayoutEffect(() => {
+        rulesFullWidthRef.current = 0;
+        placeRules(false);
+    }, [dnclMode, problemSettingsPatternId, placeRules]);
+
+    // Before the paint, so that the toolbar is never seen too wide; again after the rules have moved.
+    useLayoutEffect(() => {
+        if (dnclMode) measureRules();
+    }, [dnclMode, rulesInMenu, measureRules]);
+
+    useEffect(() => {
+        const toolbar = toolbarRef.current;
+        if (!dnclMode || !toolbar || typeof ResizeObserver === 'undefined') return () => {};
+        const observer = new ResizeObserver(() => measureRules());
+        observer.observe(toolbar);
+        return () => observer.disconnect();
+    }, [dnclMode, measureRules]);
+
+    useEffect(() => {
+        if (onProblemSettingsPlaceChange) onProblemSettingsPlaceChange(rulesInMenu);
+    }, [rulesInMenu, onProblemSettingsPlaceChange]);
 
     // Track Monaco focus so the keyboard toggle button reflects whether the
     // software keyboard is shown (editor focused) on touch devices.
@@ -196,6 +248,11 @@ const RubyToolbar = (props) => {
         if (props.onCopyProblemForm) props.onCopyProblemForm();
     }, [props]);
 
+    const handleChangeProblemSettings = useCallback(() => {
+        setShowMoreMenu(false);
+        if (props.onOpenProblemSettings) props.onOpenProblemSettings();
+    }, [props]);
+
     const handlePreviewRubyScript = useCallback(() => {
         setShowMoreMenu(false);
         if (props.onDismissBubble) props.onDismissBubble();
@@ -239,7 +296,11 @@ const RubyToolbar = (props) => {
 
     return (
         // The data-testid is where the hint of a lesson points at (lib/lessons/hint-targets.js RUBY_TOOLBAR)
-        <div className={styles.toolbar} data-testid="ruby-toolbar">
+        <div
+            className={props.dnclMode ? `${styles.toolbar} ${styles.toolbarJapanese}` : styles.toolbar}
+            data-testid="ruby-toolbar"
+            ref={toolbarRef}
+        >
             {/* Run Part */}
             <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
                 <button
@@ -351,23 +412,25 @@ const RubyToolbar = (props) => {
 
             {/* Center: Navigation. The Japanese tab has no sprite selector (Issue #2453); it shows the rules
                 of the problem there instead, where 「変える」 gets the whole height of the toolbar (#1731 D104) */}
-            <div className={`${styles.toolbarPart} ${styles.modDashedBorder} ${styles.modCenter}`}>
-                {props.dnclMode ? (
-                    props.onOpenProblemSettings && (
-                        <ProblemSettingsBandItem
-                            patternId={props.problemSettingsPatternId}
-                            onChange={props.onOpenProblemSettings}
+            {!(props.dnclMode && rulesInMenu) && (
+                <div className={`${styles.toolbarPart} ${styles.modDashedBorder} ${styles.modCenter}`}>
+                    {props.dnclMode ? (
+                        props.onOpenProblemSettings && (
+                            <ProblemSettingsBandItem
+                                patternId={props.problemSettingsPatternId}
+                                onChange={props.onOpenProblemSettings}
+                            />
+                        )
+                    ) : (
+                        <TargetSelector
+                            editingTarget={props.editingTarget}
+                            vm={props.vm}
+                            onSelectTarget={props.onSelectTarget}
+                            onDismissBubble={props.onDismissBubble}
                         />
-                    )
-                ) : (
-                    <TargetSelector
-                        editingTarget={props.editingTarget}
-                        vm={props.vm}
-                        onSelectTarget={props.onSelectTarget}
-                        onDismissBubble={props.onDismissBubble}
-                    />
-                )}
-            </div>
+                    )}
+                </div>
+            )}
 
             {/* === Smalruby: Start of mode toggle group === */}
             {/* Furigana / Ruby: the two ways the Ruby tab shows Ruby. Not shown in the Japanese tab */}
@@ -473,6 +536,19 @@ const RubyToolbar = (props) => {
                     {/* The menu of the Japanese tab: the items for the Japanese program only (Issue #2453) */}
                     {showMoreMenu && props.dnclMode && (
                         <div className={styles.moreMenu}>
+                            {rulesInMenu && props.onOpenProblemSettings && (
+                                <>
+                                    <div
+                                        className={styles.moreMenuItem}
+                                        data-testid="ruby-toolbar-menu-problem-settings"
+                                        onClick={handleChangeProblemSettings}
+                                    >
+                                        <span className={styles.moreMenuIcon}>{'✎'}</span>
+                                        {intl.formatMessage(messages.changeProblemSettings)}
+                                    </div>
+                                    <div className={styles.moreMenuSeparator} role="separator" />
+                                </>
+                            )}
                             <div
                                 className={styles.moreMenuItem}
                                 data-testid="ruby-toolbar-menu-copy-problem-form"
@@ -533,6 +609,7 @@ RubyToolbar.propTypes = {
     onToggleReadMode: PropTypes.func,
     problemSettingsPatternId: PropTypes.string,
     onOpenProblemSettings: PropTypes.func,
+    onProblemSettingsPlaceChange: PropTypes.func,
     commandListOpen: PropTypes.bool,
     onToggleCommandList: PropTypes.func,
     locale: PropTypes.string,
