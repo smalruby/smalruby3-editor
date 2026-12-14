@@ -167,6 +167,10 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
          * Try to auto-save if conditions are met
          */
         tryToAutoSave() {
+            // The timer has fired, so free its slot even when there is nothing
+            // to save (e.g. a copy was saved meanwhile). Otherwise the stale id
+            // blocks scheduleAutoSave for every later edit (#3744).
+            this.setState({ autoSaveTimeoutId: null });
             const isGoogleDriveFile = this.props.googleDriveFile && this.props.googleDriveFile.isGoogleDriveFile;
             if (this.props.projectChanged && isGoogleDriveFile) {
                 this.handleSaveDirectlyToGoogleDrive(false); // Auto-save: don't show auth dialog
@@ -339,6 +343,12 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
                 // Update project title to match the saved filename (without .sb3 extension)
                 this.props.onSetProjectTitle(filename.replace(/\.sb3$/, ''));
                 // === Smalruby: End of sync project title on copy save ===
+
+                // The copy holds every change, so the project is unchanged now.
+                // Auto-save is scheduled only when projectChanged turns
+                // false -> true, so leaving it true would skip the first
+                // auto-save after the copy (#3744).
+                this.props.onSetProjectUnchanged();
 
                 // Set status to saved
                 this.setState({ saveStatus: 'saved' });
