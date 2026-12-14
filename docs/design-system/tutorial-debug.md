@@ -59,7 +59,7 @@
 
 | 部分 | 値（上流） | トークン | 実測 |
 |---|---|---|---|
-| カードの置き場（`.card-container`） | 幅は 468px 以上・まわり `0.5rem 2rem`・重なり `$z-index-card`（480。モーダルの 510 より下） | | 一致（カードの幅 468px） |
+| カードの置き場（`.card-container`） | 幅は 468px 以上・まわり `0.5rem 2rem`・重なり `$z-index-card`（480。モーダルの 510 より下。層の表は [`tokens.md` の「重なり順（z-index）」](tokens.md#重なり順z-index)） | | 一致（カードの幅 468px） |
 | カード（`.card`） | 角丸 0.75rem・Helvetica Neue | | 一致（12px） |
 | ヘッダー | 文字 0.625rem 太字・ボタンの余白 0.75rem・アイコン 1.25rem | `$font-size-xsmall` | 一致（10px・700。高さ 63px） |
 | 何枚目かの点 | 0.5rem の丸・間 0.25rem | | 一致（8px） |
@@ -89,7 +89,7 @@
 
 | 部分 | 上流の CSS（ファイル・セレクター） | 上流のトークン（値） | 色 | 別名 | 実測 |
 |---|---|---|---|---|---|
-| 幕（`.debug-modal-overlay`） | `debug-modal/debug-modal.css` | `transparent`（**色が無い**。後ろの画面がそのまま見える。重なりは 510 の直書き） | — | — | 一致（`rgba(0, 0, 0, 0)`） |
+| 幕（`.debug-modal-overlay`） | `debug-modal/debug-modal.css` | `transparent`（**色が無い**。後ろの画面がそのまま見える。重なりは 510 の直書き。上流のファイルのまま。層の表は [`tokens.md` の「重なり順（z-index）」](tokens.md#重なり順z-index)） | — | — | 一致（`rgba(0, 0, 0, 0)`） |
 | 枠 | `debug-modal.css` `.debug-modal-container` | **枠なし**。影 `0 4px 4px 0 $ui-black-transparent-10` | `#000000` × 0.1 | 別名なし | 一致 |
 | 地（全体） | `debug-modal.css` `.debug-modal-container` | `white`（直書き） | `#FFFFFF` | `$color-surface` | 一致 |
 | **ヘッダーの地** | `debug-modal.css` `.modal-header` | **`$ui-green-2`**（`hsla(163, 85%, 40%, 1)`） | `#0FBD8C` | 別名なし（`$extensions-primary` と同じ値） | 一致（`rgb(15, 189, 140)`） |

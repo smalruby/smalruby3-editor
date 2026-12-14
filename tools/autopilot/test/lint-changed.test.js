@@ -160,6 +160,23 @@ test('rootCommands: コミットのフックまわりを変えたときだけ、
     }
 });
 
+test('rootCommands: scratch-gui の CSS・z-index の検査を変えたときだけ、scratch-gui で lint:z-index を流す（#3781）', () => {
+    for (const f of [
+        'packages/scratch-gui/src/components/mobile-gui/mobile-gui.css',
+        'packages/scratch-gui/src/css/smalruby-z-index.css',
+        'packages/scratch-gui/scripts/check-z-index.mjs',
+        'packages/scratch-gui/.prettierignore',
+    ]) {
+        assert.deepEqual(lc.rootCommands([f]).at(-1), {
+            cwd: 'packages/scratch-gui',
+            args: ['npm', 'run', 'lint:z-index'],
+        }, f);
+    }
+    for (const f of ['packages/scratch-gui/src/lib/a.js', 'packages/scratch-vm/src/a.css', 'docs/x.css']) {
+        assert.equal(lc.rootCommands([f]).length, 2, f);
+    }
+});
+
 test('planCommands: 変えたファイルが無ければ空', () => {
     assert.deepEqual(lc.planCommands([], {}), []);
 });

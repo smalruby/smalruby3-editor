@@ -22,6 +22,10 @@
 !pages/
 pages/*
 !pages/service-worker.js
+!scripts/
+scripts/*
+!scripts/check-z-index.mjs
+!scripts/check-z-index.test.mjs
 
 # ============================================================
 # Level 1: src/*
@@ -39,6 +43,7 @@ src/*
 # ============================================================
 src/css/*
 !src/css/smalruby-tokens.css
+!src/css/smalruby-z-index.css
 
 # ============================================================
 # Level 2: src/components/*
@@ -667,7 +672,6 @@ test/unit/components/*
 !test/unit/components/board-menu.test.jsx
 !test/unit/components/use-escape-to-close.test.jsx
 !test/unit/components/action-menu.test.jsx
-!test/unit/components/mobile-gui-picker-z-index.test.js
 !test/unit/components/ask-ai.test.jsx
 !test/unit/components/teacher-assignment-editor-starter-describe.test.jsx
 !test/unit/components/genai-face.test.jsx
