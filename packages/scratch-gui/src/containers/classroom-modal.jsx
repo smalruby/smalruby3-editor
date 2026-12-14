@@ -49,7 +49,12 @@ import {
 } from '../reducers/classroom.js';
 import { reloadProgress, requestProgressSend } from '../reducers/lesson-mode.js';
 import { setProjectTitle } from '../reducers/project-title.js';
-import { decideClasscodeAction, initialStudentPhase, resolveAutoJoinCode } from './classroom-classcode-utils.js';
+import {
+    decideClasscodeAction,
+    decideUrlLookupAction,
+    initialStudentPhase,
+    resolveAutoJoinCode,
+} from './classroom-classcode-utils.js';
 import translateError, {
     extractKickReason,
     joinErrorTitle as formatJoinErrorTitle,
@@ -1071,8 +1076,19 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         });
     }, [classroomState, clearError, showError, intl, switchSeatTitle, dispatch, showSeatSelection]);
 
-    // A `?classcode=` URL opened by a student whose session moved to another assignment (#3603).
-    const joinOrReturnFromMovedSession = async (action) => {
+    // The latest callbacks for the URL flow below: it is started once on mount and goes on after
+    // the lookup answers, when the mount render's callbacks (and the state they read) are old.
+    const urlFlowRef = useRef(null);
+    urlFlowRef.current = { handleSelectClassAssignment, loadClassAssignments };
+
+    // A `?classcode=` URL of another assignment than the joined code, opened while holding a
+    // session (#3603, #3607). Look the URL's assignment up first:
+    // - the assignment the student is in now (a session that moved has no join code): go back to
+    //   the welcome back screen;
+    // - another assignment of the same class: move with the same seat, as the list does (the
+    //   confirmation for the open work, 409 and 400 are shown on the list);
+    // - otherwise: leave the seat and pick one on the URL's assignment.
+    const joinFromUrlWithSession = async (action) => {
         const { code, leaveSessionToken, leaveClassroomId } = action;
         clearError();
         setIsLoading(true);
@@ -1087,11 +1103,21 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             setIsLoading(false);
         }
         if (leaveSessionToken !== sessionTokenRef.current) return;
-        if (data && data.classroomId === leaveClassroomId) {
+        const next = decideUrlLookupAction(classroomState, data);
+        if (next.type === 'return') {
             // Keep the code so the next open of the same URL needs no lookup.
             dispatch(setClassroomSession({ ...classroomState, joinCode: code }));
             urlRejoinCodeRef.current = code;
             setPhase('student-status');
+            return;
+        }
+        if (next.type === 'switch') {
+            // The list is where the move asks and reports (confirmation, 409, 400);
+            // 「もどる」 goes to the welcome back screen of the assignment the student is in.
+            setClassAssignmentsBackPhase('student-status');
+            setPhase('student-class-assignments');
+            urlFlowRef.current.loadClassAssignments();
+            urlFlowRef.current.handleSelectClassAssignment(next.to);
             return;
         }
         classroomAPI.leaveClassroom(leaveSessionToken, leaveClassroomId).catch(() => {
@@ -1143,27 +1169,16 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             setPhase('student-status');
             return;
         }
-        if (action.type === 'maybe_same_class') {
-            // The session moved to another assignment and holds no join code (#3603): look the
-            // URL's code up first. Only another assignment leaves the seat; the one the student
-            // is in now goes back to the welcome back screen, as a URL of the joined code does.
-            joinOrReturnFromMovedSession(action);
+        if (action.type === 'maybe_same_class' || action.type === 'switch_class') {
+            // Another assignment than the joined code, or a session that moved and holds no join
+            // code (#3603): look the URL's code up first. The one the student is in now goes back
+            // to the welcome back screen; another assignment of the same class is moved to with
+            // the same seat (#3607); only another class leaves the seat. Leaving is best effort
+            // and not awaited, so a slow or 401 answer for the old session never blocks the join.
+            joinFromUrlWithSession(action);
             return;
         }
-        if (action.type === 'switch_class') {
-            // Best-effort release of the old seat before switching. We do not
-            // await this so the new lookup UI is not blocked by a slow API
-            // call (or by a 401 in case the old session already expired on
-            // the server). Without this call, opening a new classcode URL
-            // while still holding an old session would leave the previous
-            // seat occupied until TTL.
-            classroomAPI.leaveClassroom(action.leaveSessionToken, action.leaveClassroomId).catch(() => {
-                // Ignore — we have no UI to surface this to and the new
-                // join takes precedence either way.
-            });
-            dispatch(clearClassroomSession());
-        }
-        // 'fresh_join' and 'switch_class' both fall through to a join lookup.
+        // 'fresh_join' falls through to a join lookup.
         handleJoinWithCode(code);
     }, []); // Run once on mount
 

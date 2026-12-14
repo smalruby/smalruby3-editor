@@ -12,9 +12,11 @@
  *   classroomId: the same one goes back like `same_class`, another one goes on
  *   like `switch_class` (the descriptor carries what `switch_class` needs).
  * - `switch_class`: the existing session is for a different classroom. The
- *   container should call leaveClassroom() on the server (best effort) before
- *   clearing the local session and starting the new join flow. Without the
- *   server-side leave, the previous seat would stay occupied until TTL.
+ *   container looks the URL's code up and goes on by `decideUrlLookupAction`:
+ *   another assignment of the same class is moved to with the same seat
+ *   (#3607); another class calls leaveClassroom() on the server (best effort)
+ *   before clearing the local session and starting the new join flow. Without
+ *   the server-side leave, the previous seat would stay occupied until TTL.
  *
  * Pure function with no side effects; container glue performs the action.
  * @param {object} currentSession - {sessionToken, joinCode, classroomId}
@@ -82,6 +84,34 @@ const decideTeacherSelectionSync = (currentSession, teacherJoinCode) => {
 };
 
 /**
+ * After a `?classcode=` URL was looked up while the student holds a session of
+ * another assignment (#3603, #3607): what to do with that session.
+ *
+ * - `return`: the URL is the assignment the student is in now. Go back to the
+ *   welcome back screen.
+ * - `switch`: another assignment of the same class (group). Move there with the
+ *   same seat (`POST /classrooms/{id}/switch`), as the list of the class's
+ *   assignments does. Leaving and picking the seat again would not work: the
+ *   student's own row stays on an assignment they moved away from (the move
+ *   keeps it to reuse on coming back), so their seat shows as taken and
+ *   pressing it asks the teacher to free their own seat.
+ * - `leave`: another class, or the class is not known. Release the seat and go
+ *   on to the seat selection of the URL's assignment.
+ * @param {object} currentSession - {classroomId, groupId}
+ * @param {?object} data - The lookup answer ({classroomId, groupId, assignmentName}); null when it failed
+ * @returns {object} `{type: 'return'|'leave'}` or `{type: 'switch', to: {classroomId, name}}`
+ */
+const decideUrlLookupAction = (currentSession, data) => {
+    const { classroomId, groupId } = currentSession || {};
+    if (!data) return { type: 'leave' };
+    if (data.classroomId === classroomId) return { type: 'return' };
+    if (groupId && data.groupId === groupId) {
+        return { type: 'switch', to: { classroomId: data.classroomId, name: data.assignmentName || '' } };
+    }
+    return { type: 'leave' };
+};
+
+/**
  * Pick the join code the student modal looks up on open, without asking for
  * it. The `?classcode=` URL wins; otherwise a logged-in teacher's selected
  * assignment is used so the modal opens on its seat selection (#1199). A held
@@ -119,5 +149,11 @@ const initialStudentPhase = (session, urlClasscode) => {
     return 'student-status';
 };
 
-export { decideClasscodeAction, decideTeacherSelectionSync, initialStudentPhase, resolveAutoJoinCode };
+export {
+    decideClasscodeAction,
+    decideTeacherSelectionSync,
+    decideUrlLookupAction,
+    initialStudentPhase,
+    resolveAutoJoinCode,
+};
 export default decideClasscodeAction;

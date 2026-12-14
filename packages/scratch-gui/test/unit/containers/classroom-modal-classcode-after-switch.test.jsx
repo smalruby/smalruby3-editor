@@ -15,6 +15,8 @@ const mockLookupClassroom = jest.fn();
 const mockJoinClassroom = jest.fn();
 const mockVerifySession = jest.fn();
 const mockLeaveClassroom = jest.fn();
+const mockSwitchClassroom = jest.fn();
+const mockListClassAssignments = jest.fn();
 jest.mock('../../../src/lib/classroom-api.js', () => ({
     __esModule: true,
     default: {
@@ -22,6 +24,8 @@ jest.mock('../../../src/lib/classroom-api.js', () => ({
         joinClassroom: (...args) => mockJoinClassroom(...args),
         verifySession: (...args) => mockVerifySession(...args),
         leaveClassroom: (...args) => mockLeaveClassroom(...args),
+        switchClassroom: (...args) => mockSwitchClassroom(...args),
+        listClassAssignments: (...args) => mockListClassAssignments(...args),
     },
 }));
 
@@ -69,6 +73,7 @@ const MOVED_SESSION = {
     role: 'student',
     sessionToken: 'tok-b',
     classroomId: 'c-b',
+    groupId: 'g1',
     joinCode: null,
     seatNumber: 4,
     className: '1年1組',
@@ -95,11 +100,11 @@ const renderModal = (classroom, gui = {}) => {
     return store;
 };
 
-const lookup = (classroomId) => ({
+const lookup = (classroomId, groupId = 'g1') => ({
     classroomId,
-    groupId: 'g1',
+    groupId,
     className: '1年1組',
-    assignmentName: classroomId === 'c-b' ? '課題B' : '課題C',
+    assignmentName: { 'c-a': '課題A', 'c-b': '課題B' }[classroomId] || '課題C',
     studentCount: 40,
     takenSeats: [4],
     activeKickRequestIds: [],
@@ -122,6 +127,9 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
         mockJoinClassroom.mockReset();
         mockVerifySession.mockReset();
         mockLeaveClassroom.mockReset();
+        mockSwitchClassroom.mockReset();
+        mockListClassAssignments.mockReset();
+        mockListClassAssignments.mockResolvedValue({ assignments: [] });
         mockVerifySession.mockResolvedValue({ valid: true, hasAssignment: false, submission: null });
         mockLeaveClassroom.mockResolvedValue({});
         window.localStorage.clear();
@@ -147,9 +155,9 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
         );
     });
 
-    test('ほかの課題の参加コードなら、いままでどおり席を空けて番号選びへ', async () => {
+    test('ほかのクラスの課題の参加コードなら、いままでどおり席を空けて番号選びへ', async () => {
         mockClasscode = 'cccccc';
-        mockLookupClassroom.mockResolvedValue(lookup('c-c'));
+        mockLookupClassroom.mockResolvedValue(lookup('c-c', 'g2'));
         const store = renderModal(MOVED_SESSION);
         await flush();
 
@@ -175,5 +183,101 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
         expect(mockProps.error).toBeTruthy();
         expect(mockProps.errorTitle).toBeTruthy();
         expect(mockVerifySession).not.toHaveBeenCalled();
+    });
+
+    // 同じクラスのほかの課題（移る前の課題 A など）の URL は、一覧から移るのと同じ switch で移る (#3607)。
+    // leave して番号選びにすると、A に残っている自分の行で席が「使用中」になり、自分の席への退室依頼になってしまう。
+    describe('同じクラスのほかの課題の参加コード (#3607)', () => {
+        const moved = {
+            classroomId: 'c-a',
+            className: '1年1組',
+            assignmentName: '課題A',
+            seatNumber: 4,
+            memberId: 'seat-04',
+            classSeatId: 'cs-1',
+            sessionToken: 'tok-a',
+            hasAssignment: false,
+        };
+
+        test('席を空けずに switch で同じ席のまま移る', async () => {
+            mockClasscode = 'aaaaaa';
+            mockLookupClassroom.mockResolvedValue(lookup('c-a'));
+            mockSwitchClassroom.mockResolvedValue(moved);
+            const store = renderModal(MOVED_SESSION);
+            await flush();
+            await flush();
+
+            expect(mockSwitchClassroom).toHaveBeenCalledWith('tok-b', 'c-b', 'c-a');
+            expect(mockLeaveClassroom).not.toHaveBeenCalled();
+            const types = store.getActions().map((a) => a.type);
+            expect(types).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
+            const set = store.getActions().find((a) => a.type === 'scratch-gui/classroom/SET_SESSION');
+            expect(set).toEqual(
+                expect.objectContaining({ classroomId: 'c-a', groupId: 'g1', seatNumber: 4, sessionToken: 'tok-a' }),
+            );
+            expect(mockProps.phase).toBe('student-joined');
+            expect(mockVerifySession).not.toHaveBeenCalled();
+        });
+
+        test('参加コードで入ったセッションでも、同じクラスのほかの課題なら switch で移る', async () => {
+            mockClasscode = 'aaaaaa';
+            mockLookupClassroom.mockResolvedValue(lookup('c-a'));
+            mockSwitchClassroom.mockResolvedValue(moved);
+            renderModal({ ...MOVED_SESSION, joinCode: 'bbbbbb' });
+            await flush();
+            await flush();
+
+            expect(mockSwitchClassroom).toHaveBeenCalledWith('tok-b', 'c-b', 'c-a');
+            expect(mockLeaveClassroom).not.toHaveBeenCalled();
+            expect(mockProps.phase).toBe('student-joined');
+        });
+
+        test('保存していない作品があれば、一覧から移るときと同じ確認を課題の一覧に出す', async () => {
+            mockClasscode = 'aaaaaa';
+            mockLookupClassroom.mockResolvedValue(lookup('c-a'));
+            renderModal(MOVED_SESSION, { projectChanged: true });
+            await flush();
+            await flush();
+
+            expect(mockSwitchClassroom).not.toHaveBeenCalled();
+            expect(mockLeaveClassroom).not.toHaveBeenCalled();
+            expect(mockProps.phase).toBe('student-class-assignments');
+            expect(mockProps.switchConfirm).toEqual(
+                expect.objectContaining({ to: { classroomId: 'c-a', name: '課題A' }, fromName: '課題B' }),
+            );
+            expect(mockListClassAssignments).toHaveBeenCalledWith('tok-b', 'c-b');
+        });
+
+        test('移る先の席が使われている（409）なら、一覧に退室依頼のダイアログを出す', async () => {
+            mockClasscode = 'aaaaaa';
+            mockLookupClassroom.mockResolvedValue(lookup('c-a'));
+            mockSwitchClassroom.mockRejectedValue(
+                Object.assign(new Error('taken'), { status: 409, body: { seatNumber: 4 } }),
+            );
+            const store = renderModal(MOVED_SESSION);
+            await flush();
+            await flush();
+
+            expect(mockLeaveClassroom).not.toHaveBeenCalled();
+            expect(store.getActions().map((a) => a.type)).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
+            expect(mockProps.phase).toBe('student-class-assignments');
+            expect(mockProps.switchKickDialog).toEqual(
+                expect.objectContaining({ seatNumber: 4, to: { classroomId: 'c-a', name: '課題A' } }),
+            );
+        });
+
+        test('移る先に席が無い（400）なら、いまの課題に残って一覧にお知らせを出す', async () => {
+            mockClasscode = 'aaaaaa';
+            mockLookupClassroom.mockResolvedValue(lookup('c-a'));
+            mockSwitchClassroom.mockRejectedValue(Object.assign(new Error('no seat'), { status: 400 }));
+            const store = renderModal(MOVED_SESSION);
+            await flush();
+            await flush();
+
+            expect(mockLeaveClassroom).not.toHaveBeenCalled();
+            expect(store.getActions().map((a) => a.type)).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
+            expect(mockProps.phase).toBe('student-class-assignments');
+            expect(mockProps.classAssignmentsNotice).toBeTruthy();
+        });
     });
 });
