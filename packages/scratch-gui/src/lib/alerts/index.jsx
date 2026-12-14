@@ -27,7 +27,8 @@ const COMPUTER_FILE_ALERT_LIST = [
     'computerFileAutoSaveMissing',
     'computerFileAutoSaveFailed',
     'computerFileWriteBlocked',
-    'computerFileSaveFailed'
+    'computerFileSaveFailed',
+    'computerFileOpenRetry'
 ];
 
 // Warning with a close button and no timeout; a new notice replaces the earlier one
@@ -418,6 +419,7 @@ const alerts = [
     computerFileAlert('computerFileAutoSaveFailed', computerFileMessages.autoSaveFailed, 'auto-save-failed'),
     computerFileAlert('computerFileWriteBlocked', computerFileMessages.writeBlocked, 'write-blocked'),
     computerFileAlert('computerFileSaveFailed', computerFileMessages.saveFailed, 'save-failed'),
+    computerFileAlert('computerFileOpenRetry', computerFileMessages.openRetry, 'open-retry'),
     // === Smalruby: End of computer file alerts ===
     // === Smalruby: Start of google drive save alerts ===
     // Google ドライブへの保存の知らせ（#3766）。スマホの画面にはメニューバーの「保存中…」が無いので、

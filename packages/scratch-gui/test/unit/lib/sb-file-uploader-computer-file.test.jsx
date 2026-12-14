@@ -8,6 +8,7 @@ import { combineReducers, createStore } from 'redux';
 import { WRITE_BLOCKED_KEY } from '../../../src/lib/computer-file';
 import { attachSaveTarget, detachSaveTarget } from '../../../src/lib/save-target';
 import SBFileUploaderHOC from '../../../src/lib/sb-file-uploader-hoc.jsx';
+import alertsReducer from '../../../src/reducers/alerts';
 import googleDriveFileReducer from '../../../src/reducers/google-drive-file';
 import projectStateReducer, { LoadingState } from '../../../src/reducers/project-state';
 import projectTitleReducer from '../../../src/reducers/project-title';
@@ -42,6 +43,7 @@ const makeStore = (vm) =>
     createStore(
         combineReducers({
             scratchGui: combineReducers({
+                alerts: alertsReducer,
                 googleDriveFile: googleDriveFileReducer,
                 projectState: projectStateReducer,
                 projectTitle: projectTitleReducer,
@@ -123,6 +125,7 @@ describe('SBFileUploaderHOC with File System Access (#3511)', () => {
         window.confirm = jest.fn(() => true);
         window.alert = jest.fn();
         window.localStorage.removeItem(WRITE_BLOCKED_KEY);
+        delete window.navigator.userActivation;
         renderWithIntl(
             <Provider store={store}>
                 <Uploader canSave={false} />
@@ -134,6 +137,7 @@ describe('SBFileUploaderHOC with File System Access (#3511)', () => {
         detachSaveTarget(vm);
         delete window.showOpenFilePicker;
         delete window.showSaveFilePicker;
+        delete window.navigator.userActivation;
     });
 
     /**
@@ -243,6 +247,67 @@ describe('SBFileUploaderHOC with File System Access (#3511)', () => {
         });
         expect(document.querySelector('input[type=file]')).not.toBe(null);
         expect(window.localStorage.getItem(WRITE_BLOCKED_KEY)).toBe('1');
+    });
+
+    // #3548: 選ぶ画面は人の操作の続きを使い切ることがある。続きが無ければ <input> の画面は出ないので、
+    // 押しなおしてもらう知らせを出し、次に押したときは <input> の形で開く
+    const setActivation = (isActive) => {
+        Object.defineProperty(window.navigator, 'userActivation', {
+            configurable: true,
+            value: { isActive },
+        });
+    };
+    const alertIds = () => store.getState().scratchGui.alerts.alertsList.map((alert) => alert.alertId);
+    const flush = async () => {
+        await act(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+    };
+
+    test('C4: a blocked picker without user activation asks to press again, then opens the <input>', async () => {
+        setActivation(false);
+        window.showOpenFilePicker.mockRejectedValue(domError('SecurityError'));
+        await open();
+        await flush();
+        expect(document.querySelector('input[type=file]')).toBe(null);
+        expect(alertIds()).toEqual(['computerFileOpenRetry']);
+        expect(window.localStorage.getItem(WRITE_BLOCKED_KEY)).toBe('1');
+        // 押しなおすと、選ぶ画面を出さずに <input> の形で開く（人の操作の続きのうちに click する）
+        window.showOpenFilePicker.mockClear();
+        await open();
+        expect(window.showOpenFilePicker).not.toHaveBeenCalled();
+        expect(document.querySelector('input[type=file]')).not.toBe(null);
+        // 押しなおしたので、「もう一度押してください」の知らせは閉じる
+        expect(alertIds()).toEqual([]);
+    });
+
+    test('a failed picker without user activation asks to press again, then opens the <input> once', async () => {
+        setActivation(false);
+        window.showOpenFilePicker.mockRejectedValue(domError('TypeError'));
+        await open();
+        await flush();
+        expect(document.querySelector('input[type=file]')).toBe(null);
+        expect(alertIds()).toEqual(['computerFileOpenRetry']);
+        // 失敗は覚えない（このブラウザで以後ずっと <input> にはしない）
+        expect(window.localStorage.getItem(WRITE_BLOCKED_KEY)).toBe(null);
+        window.showOpenFilePicker.mockClear();
+        await open();
+        expect(window.showOpenFilePicker).not.toHaveBeenCalled();
+        expect(document.querySelector('input[type=file]')).not.toBe(null);
+        // その次は、また選ぶ画面で開く
+        window.showOpenFilePicker.mockResolvedValue([makeHandle('B.sb3', GOOD)]);
+        await open();
+        expect(window.showOpenFilePicker).toHaveBeenCalled();
+        await settle();
+    });
+
+    test('a failed picker with user activation still left opens the <input> without a notice', async () => {
+        setActivation(true);
+        window.showOpenFilePicker.mockRejectedValue(domError('TypeError'));
+        await open();
+        await flush();
+        expect(document.querySelector('input[type=file]')).not.toBe(null);
+        expect(alertIds()).toEqual([]);
     });
 
     test('C6: without File System Access, the <input> is used as before', async () => {
