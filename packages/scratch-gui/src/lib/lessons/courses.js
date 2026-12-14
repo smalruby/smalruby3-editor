@@ -4272,13 +4272,15 @@ const lmMeasureScript =
 // 5-1 のヒントの絵（くり返しの中の数えるところ）
 const lmCountIf = (w) => `if @${w.letter} == "${w.end}"\n  @${w.finished} += 1\nend\n`;
 // 5-2: b キーで質問と返事を聞き、つなげて 1 文にして教科書に足し、学習し直す。`teach` = false なら足すところが無い（5-2 の始め）
+// 「質問」には `answer.to_s`（文字）を入れる。`@質問 = answer` だと、`@質問 + answer` は 2 つの数を聞いて足す作品と
+// 同じ形になり、変換で数の足し算になる（教科書に「0」が足され、5-2 が「できた」にならない・#3621）
 const lmQuestionScript =
     (teach = true) =>
     (w) =>
         [
             'when_key_pressed("b") do',
             `  ask("${w.askQuestion}")`,
-            `  @${w.question} = answer`,
+            `  @${w.question} = answer.to_s`,
             `  ask("${w.askReply}")`,
             ...(teach ? [`  @${w.textbook}.push(@${w.question} + answer)`, `  ${w.learn}`] : []),
             'end',
@@ -4347,6 +4349,8 @@ const lmLesson5 = defineLesson({
                 {
                     target: HINT_TARGETS.PALETTE,
                     blocks: lmCode((w) => `@${w.textbook}.push(@${w.question} + answer)\n${w.learn}\n`),
+                    // 作品ではこの絵の前に「質問」へ文字を入れている。描かずに型だけを伝え、「(質問) と (答え)」で描く
+                    given: lmCode((w) => `@${w.question} = answer.to_s\n`),
                 },
                 { kind: RUBY_STEP_KIND, target: HINT_TARGETS.RUBY_TAB, blocks: lmCode(lmQuestionScript()) },
                 { target: HINT_TARGETS.STAGE },

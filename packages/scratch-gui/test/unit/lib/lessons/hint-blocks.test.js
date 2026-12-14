@@ -4,6 +4,12 @@
  */
 import { COURSES, courseLessons, localizeCode } from '../../../../src/lib/lessons/courses';
 import { procedureNamesInCode, rubyToBlocksXml } from '../../../../src/lib/lessons/hint-blocks';
+import {
+    makeConverter,
+    makeSpriteTarget,
+    rubyToBlocksToRuby,
+    setupRubyGenerator,
+} from '../../helpers/ruby-roundtrip-helper';
 
 // code / blocks は locale ごとに持てる（courses.js の localizeCode）ので、UI の 3 つの locale で確かめる
 const LOCALES = ['ja', 'ja-Hira', 'en'];
@@ -289,11 +295,8 @@ describe('rubyToBlocksXml', () => {
     // 描かない（絵と文とパレットが食いちがう）。「ことばを予想する AI」3-3・4-1 のヒントの途中の形（`@文 = @文 + @文字`
     // だけ）は、文字と分かる値が前に無いので足し算で描かれていた（#3633）。前提の Ruby（`given`）で型を伝える
     test('a hint picture draws no number + where the palette has only the join (#3633)', async () => {
-        // 5-2 の `@質問 + answer`（答えで入れた 2 つの値の `+`）は、答えのプログラムでも足し算になる別の問題で、#3621 で直す
-        const KNOWN = ['lm-l5-reply'];
         const entries = COURSES.flatMap((course) => course.lessons)
             .flatMap((lesson) => lesson.challenges)
-            .filter((c) => !KNOWN.includes(c.id))
             .filter((c) => {
                 const operators = c.allowedBlocks && c.allowedBlocks.operators;
                 return (
@@ -331,13 +334,79 @@ describe('rubyToBlocksXml', () => {
                 drawn.push({ id: challenge.id, what, locale, join: xml.includes('type="operator_join"') });
             }
         }
-        // 3-3 のヒント 2・3 枚め、4-1 のヒント 3 枚めは「( ) と ( )」で描く
+        // 3-3 のヒント 2・3 枚め、4-1 のヒント 3 枚め、5-2 のヒント 2・3 枚めは「( ) と ( )」で描く
         const joined = (id, what) => drawn.filter((d) => d.id === id && d.what === what).every((d) => d.join);
         expect([
             joined('lm-l3-make', 'step 2'),
             joined('lm-l3-make', 'step 3'),
             joined('lm-l4-two', 'step 3'),
-        ]).toEqual([true, true, true]);
+            joined('lm-l5-reply', 'step 2'),
+            joined('lm-l5-reply', 'step 3'),
+        ]).toEqual([true, true, true, true, true]);
+    });
+
+    // 「ことばを予想する AI」5-2 の答えのプログラムと、5-3・5-4 の始めの状態の b キーのスクリプトは、質問と返事を
+    // 「(質問) と (答え)」でつないで教科書に足す。`@質問 = answer` のあとの `@質問 + answer` は数の足し算に変換され、
+    // 教科書に「0」が足されていた（#3621）
+    test('the b key of the AI that predicts words joins the question and the reply (#3621)', async () => {
+        const all = COURSES.flatMap((course) => course.lessons).flatMap((lesson) => lesson.challenges);
+        const byId = (id) => all.find((c) => c.id === id);
+        const codes = [
+            { id: 'lm-l5-reply', what: 'code', code: byId('lm-l5-reply').code },
+            { id: 'lm-l5-mine', what: 'setup', code: byId('lm-l5-mine').setup.code },
+            { id: 'lm-l5-review', what: 'setup', code: byId('lm-l5-review').setup.code },
+        ];
+        for (const { id, what, code } of codes) {
+            for (const locale of LOCALES) {
+                const ruby = localizeCode(code, locale);
+                const bKey = ruby.slice(ruby.indexOf('when_key_pressed("b") do'));
+                const script = bKey.slice(0, bKey.indexOf('\nend\n') + 5);
+                const { xml, errors } = await rubyToBlocksXml(null, null, script, null, {
+                    version: '2',
+                    procedures: procedureNamesInCode(ruby),
+                });
+                expect({ id, what, locale, errors, add: xml && xml.includes('type="operator_add"') }).toEqual({
+                    id,
+                    what,
+                    locale,
+                    errors: [],
+                    add: false,
+                });
+                expect({ id, what, locale, push: /data_addtolist[\s\S]*operator_join/.test(xml) }).toEqual({
+                    id,
+                    what,
+                    locale,
+                    push: true,
+                });
+            }
+        }
+    });
+
+    // 生徒が 5-2 でブロックから作った「(質問) と (答え)」は、Ruby タブを開いて戻しても「( ) と ( )」のまま。
+    // 「質問」を `answer.to_s` で入れていれば、生成した Ruby に `.to_s` が残り、変換し直しても足し算にならない（#3621）
+    test('the join of the b key of the AI that predicts words survives the Ruby tab (#3621)', async () => {
+        const reply = COURSES.flatMap((course) => course.lessons)
+            .flatMap((lesson) => lesson.challenges)
+            .find((c) => c.id === 'lm-l5-reply');
+        for (const locale of LOCALES) {
+            const ruby = localizeCode(reply.code, locale);
+            const bKey = ruby.slice(ruby.indexOf('when_key_pressed("b") do'));
+            // 「学習する」（自作ブロック）の呼び出しは定義が無いと変換できないので、push までを往復させる
+            const lines = bKey.slice(0, bKey.indexOf('\nend\n')).split('\n');
+            const script = [...lines.slice(0, lines.findIndex((line) => line.includes('.push(')) + 1), 'end'].join(
+                '\n',
+            );
+            const { target, runtime } = makeSpriteTarget();
+            setupRubyGenerator();
+            const converter = makeConverter(target, runtime, { version: 2 });
+            const back = await rubyToBlocksToRuby(converter, target, script);
+            const opcodes = Object.values(target.blocks._blocks).map((block) => block.opcode);
+            expect({ locale, back, add: opcodes.includes('operator_add') }).toEqual({
+                locale,
+                back: script,
+                add: false,
+            });
+        }
     });
 
     // ヒントの絵の前提の Ruby（`given`）は、型を伝えるだけで絵には描かない

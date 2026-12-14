@@ -322,7 +322,7 @@ export const ja = {
     [`${C}lm-l5-reply.step2`]:
         '「(返事を入れてね) と聞いて待つ」の下に、「変数」の「(なにか) を (教科書) に追加する」をつなげ、「なにか」に「演算」の「(りんご) と (バナナ)」を入れよう。「りんご」に「質問」、「バナナ」に「調べる」の「答え」を入れよう。その下に「学習する」をつなげよう。',
     [`${C}lm-l5-reply.step3`]:
-        'Ruby で読むと、こうなります。質問と返事は「@質問 + answer」で 1 つの文になり、教科書の最後に足されます。',
+        'Ruby で読むと、こうなります。「質問」には「answer.to_s」で答えを文字として入れます。質問と返事は「@質問 + answer」でつながって 1 つの文になり、教科書の最後に足されます。',
     [`${C}lm-l5-reply.step4`]:
         '旗を押してから「b」キーを押して、質問と返事を教えよう。次にロボットを押して、同じ質問（「好きな食べ物は？」）を入れよう。AI が質問の続きに返事を作ります。',
     [`${C}lm-l5-reply.debug1`]:
@@ -711,7 +711,7 @@ export const jaHira = {
     [`${C}lm-l5-reply.step2`]:
         '「(へんじを いれてね) と きいて まつ」の したに、「へんすう」の「(なにか) を (きょうかしょ) に ついかする」を つなげ、「なにか」に「えんざん」の「(りんご) と (バナナ)」を いれよう。「りんご」に「しつもん」、「バナナ」に「しらべる」の「こたえ」を いれよう。その したに「がくしゅうする」を つなげよう。',
     [`${C}lm-l5-reply.step3`]:
-        'Ruby で よむと、こう なります。しつもんと へんじは「@しつもん + answer」で 1 つの ぶんに なり、きょうかしょの さいごに たされます。',
+        'Ruby で よむと、こう なります。「しつもん」には「answer.to_s」で こたえを もじと して いれます。しつもんと へんじは「@しつもん + answer」で つながって 1 つの ぶんに なり、きょうかしょの さいごに たされます。',
     [`${C}lm-l5-reply.step4`]:
         'はたを おしてから「b」キーを おして、しつもんと へんじを おしえよう。つぎに ロボットを おして、おなじ しつもん（「すきなたべものは？」）を いれよう。AI が しつもんの つづきに へんじを つくります。',
     [`${C}lm-l5-reply.debug1`]:
@@ -1098,7 +1098,7 @@ export const en = {
     [`${C}lm-l5-reply.step2`]:
         'Below "ask (Enter the reply) and wait", attach "add (thing) to (textbook)" from Variables, and put "join (apple) (banana)" from Operators in "thing". Put "question" in "apple" and "answer" from Sensing in "banana". Below it, attach "learn".',
     [`${C}lm-l5-reply.step3`]:
-        'In Ruby, it reads like this. "@question + answer" joins the question and the reply into 1 sentence, and it is added at the end of the textbook.',
+        'In Ruby, it reads like this. "answer.to_s" puts the answer in "question" as text. "@question + answer" joins the question and the reply into 1 sentence, and it is added at the end of the textbook.',
     [`${C}lm-l5-reply.step4`]:
         'Click the green flag, press the "b" key, and teach a question and a reply. Next, click the robot and enter the same question ("Your food?"). The AI makes a reply after the question.',
     [`${C}lm-l5-reply.debug1`]:
