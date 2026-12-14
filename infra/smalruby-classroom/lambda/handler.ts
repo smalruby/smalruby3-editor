@@ -420,7 +420,7 @@ class ConflictError extends Error {
   }
 }
 
-class GoogleAPIError extends Error {
+export class GoogleAPIError extends Error {
   statusCode: number;
   // Google's own error envelope (`error.status` / `error.message`), kept so the
   // response and the CloudWatch log can name the actual cause instead of the
@@ -3461,10 +3461,11 @@ async function handlePostAssignment(
   }
   const description = typeof body.description === 'string' ? body.description.trim() : '';
 
-  const courseWork = await callGoogleClassroomAPI(
-    accessToken,
-    `courses/${courseId}/courseWork`,
-    'POST',
+  const topicName = normalizeGoogleTopicName(body.topicName);
+
+  const { courseWork, topicApplied } = await postCourseWorkWithTopic(
+    (path, method, reqBody, operation) => callGoogleClassroomAPI(accessToken, path, method, reqBody, operation),
+    courseId,
     {
       title: title.trim(),
       description: description || undefined,
@@ -3472,13 +3473,14 @@ async function handlePostAssignment(
       state: 'PUBLISHED',
       materials: [{ link: { url: link, title: 'スモウルビーで開く' } }],
     },
+    topicName,
     // A 404 means something different depending on who pressed the button: for
     // anyone but the linker it is "you are not a teacher of that course", but
     // the linker *is* one, so for them it means the course is gone or no longer
     // reachable — telling them to ask the teacher who linked it would point
     // them at themselves (issue #1184).
     isGoogleClassroomLinker(identity, linkedByItem) ? 'postCourseWorkAsLinker' : 'postCourseWork',
-  ) as { id: string; alternateLink: string };
+  );
 
   // Persist courseWork info to prevent duplicate posting
   await docClient.send(new UpdateCommand({
@@ -3496,8 +3498,101 @@ async function handlePostAssignment(
     body: JSON.stringify({
       courseWorkId: courseWork.id,
       alternateLink: courseWork.alternateLink,
+      topicApplied,
     }),
   };
+}
+
+/**
+ * A Google Classroom API caller (`callGoogleClassroomAPI` with the access token
+ * already bound). Injected so the topic logic can be unit tested without fetch.
+ */
+export type GoogleClassroomCall = (
+  path: string,
+  method?: string,
+  body?: unknown,
+  operation?: string,
+) => Promise<unknown>;
+
+const GOOGLE_TOPIC_NAME_MAX_LENGTH = 100;
+// Upper bound on topic list pages, so a misbehaving nextPageToken cannot loop.
+const GOOGLE_TOPIC_LIST_MAX_PAGES = 20;
+
+/**
+ * Validate the optional `topicName` of `POST /classrooms/{id}/google-assignment`
+ * (issue #3823). Absent or blank means "no topic" (the pre-#3823 behaviour).
+ */
+export function normalizeGoogleTopicName(raw: unknown): string {
+  if (raw === undefined || raw === null) return '';
+  if (typeof raw !== 'string') {
+    throw new ValidationError('topicName must be a string');
+  }
+  const name = raw.trim();
+  if (name.length > GOOGLE_TOPIC_NAME_MAX_LENGTH) {
+    throw new ValidationError(`topicName must be ${GOOGLE_TOPIC_NAME_MAX_LENGTH} characters or less`);
+  }
+  return name;
+}
+
+/**
+ * Find the course topic named `topicName`, creating it when the course has
+ * none. Returns null when the teacher did not grant `classroom.topics` (403),
+ * so the assignment can still be posted without a topic. Other failures are
+ * rethrown: they carry `operation`, so a 404 maps to the same reason as the
+ * course work post that would fail the same way.
+ */
+async function resolveGoogleTopicId(
+  call: GoogleClassroomCall,
+  courseId: string,
+  topicName: string,
+  operation: string,
+): Promise<string | null> {
+  try {
+    let pageToken = '';
+    for (let page = 0; page < GOOGLE_TOPIC_LIST_MAX_PAGES; page++) {
+      const query = pageToken ? `?pageToken=${encodeURIComponent(pageToken)}` : '';
+      const res = await call(`courses/${courseId}/topics${query}`, 'GET', undefined, operation) as {
+        topic?: { topicId?: string; name?: string }[];
+        nextPageToken?: string;
+      };
+      const found = (res.topic ?? []).find(t => typeof t.name === 'string' && t.name.trim() === topicName);
+      if (found?.topicId) return found.topicId;
+      if (!res.nextPageToken) break;
+      pageToken = res.nextPageToken;
+    }
+    const created = await call(`courses/${courseId}/topics`, 'POST', { name: topicName }, operation) as {
+      topicId?: string;
+    };
+    return created.topicId || null;
+  } catch (e) {
+    if (e instanceof GoogleAPIError && e.statusCode === 403) {
+      // The teacher has not granted classroom.topics: post without a topic.
+      return null;
+    }
+    throw e;
+  }
+}
+
+/**
+ * Post course work, inside the course topic named `topicName` when one is
+ * given (issue #3823). `topicApplied` tells the caller whether it landed in
+ * the topic; without a name it posts exactly as before.
+ */
+export async function postCourseWorkWithTopic(
+  call: GoogleClassroomCall,
+  courseId: string,
+  courseWork: Record<string, unknown>,
+  topicName: string,
+  operation: string,
+): Promise<{ courseWork: { id: string; alternateLink: string }; topicApplied: boolean }> {
+  const topicId = topicName ? await resolveGoogleTopicId(call, courseId, topicName, operation) : null;
+  const posted = await call(
+    `courses/${courseId}/courseWork`,
+    'POST',
+    topicId ? { ...courseWork, topicId } : courseWork,
+    operation,
+  ) as { id: string; alternateLink: string };
+  return { courseWork: posted, topicApplied: topicId !== null };
 }
 
 async function handleVerifySession(sessionToken: string): Promise<APIGatewayProxyStructuredResultV2> {

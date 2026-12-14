@@ -220,6 +220,7 @@ CDK スタック定義。以下のリソースを作成:
 | `handleGetGoogleCourseAccess()` | 押した先生が紐付け先コースの GC 教師か・連携者本人か（`linkedByMe`）の判定 |
 | `handleImportGoogleClassroom()` | Google Classroom コースインポート |
 | `handlePostAssignment()` | Google Classroom に課題投稿 |
+| `postCourseWorkWithTopic()` | 課題の投稿を単元のトピックの中に入れる（トピックを探す・無ければ作る。403 ならトピックなし） |
 | `verifyTeacherToken()` | Google ID Token 検証 |
 | `verifySessionToken()` | Session Token 検証 |
 | `callGoogleClassroomAPI()` | Google Classroom API プロキシ |
