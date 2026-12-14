@@ -5133,6 +5133,11 @@ $seat-tile-min: 36px;
     color: #855cd6;
 }
 
+/* 今日・過ぎた課題が無いときは、見出しの線のすぐ下なので点線を引かない（線が 2 本重なるため）。 */
+.board-section-heading + .board-later-toggle {
+    border-top: none;
+}
+
 .topic-rename-input {
     padding: 0.25rem 0.5rem;
     border: 1px solid hsla(0, 0%, 0%, 0.2);
