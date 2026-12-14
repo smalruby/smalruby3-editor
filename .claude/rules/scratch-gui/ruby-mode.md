@@ -25,6 +25,8 @@ Ruby code is parsed using [@ruby/prism](https://github.com/ruby/prism), a WebAss
 
 - **Entry point**: `src/lib/prism-parser.js` — loads the WASM module and caches the prism instance
 - **High-level API**: `src/lib/ruby-parser.js` — wraps prism-parser for use by converters
+- **Locations (`@ruby/prism` 2.x)**: `node.location` is a `Location` object with the byte offsets `startOffset` / `length`. `startLine()` / `startColumn()` / `endLine()` are **methods** (columns in bytes), so do not test `typeof location.startLine`; compute lines and columns from `startOffset` and the source as the converter does (`node-utils.js`).
+- **Field names (2.x)**: `while` / `until` / `when` / `unless` have `whileKeywordLoc` / `untilKeywordLoc` / `whenKeywordLoc` / `unlessKeywordLoc` and `endKeywordLoc` (not `keywordLoc` / `closingLoc`); the content of a symbol is `contentLoc` (not `valueLoc`).
 
 ## Ruby ↔ Blocks Conversion
 
