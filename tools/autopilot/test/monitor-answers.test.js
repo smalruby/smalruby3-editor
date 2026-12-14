@@ -160,7 +160,7 @@ test('store: prune で閉じた Issue の答え・質問を消し、ファイル
     s1.markAnswered(7, {}, [{ q: 'q1' }]);
     s1.setQuestions(8, { phase: 'triage', round: 1, questions: QUESTIONS });
     assert.deepEqual(s1.issues(), [7, 8]);
-    assert.deepEqual(s1.prune([7, 99]), [7]);
+    assert.deepEqual(s1.prune([7, 7, 99]), [7]);
     assert.deepEqual(s1.list().map((q) => q.issue), [8]);
     assert.deepEqual(s1.prune([]), []);
     const s2 = createAnswerStore({ file });

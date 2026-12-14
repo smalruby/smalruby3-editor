@@ -3151,6 +3151,7 @@ async function readContinuationRemainingCount(issue, log, deps = {}) {
  * Awaiting Continuation（#906/#912）の item は continuation ファイルの残タスク数も
  * `continuationRemaining` として添える（#913・monitor.js のバッジ表示用）。
  * 再入防止つき（前回の refresh が走っていればスキップ）。読み取り専用（Project は書かない）。
+ * ローカルの書き込みは、モニターの答えの置き場から閉じた Issue の項目を消すことだけ（#3786・{@link pruneClosedMonitorAnswers}）。
  */
 async function refreshBoard(cfg, state, log, deps = {}) {
     if (state.boardRefreshing) return;

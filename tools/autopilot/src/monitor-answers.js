@@ -118,7 +118,7 @@ function createAnswerStore(opts = {}) {
          * @returns {number[]} 消した Issue の番号
          */
         prune(issues) {
-            const removed = (issues || []).map(Number).filter((n) => entries[n]);
+            const removed = [...new Set((issues || []).map(Number))].filter((n) => entries[n]);
             for (const n of removed) delete entries[n];
             if (removed.length) save();
             return removed;
