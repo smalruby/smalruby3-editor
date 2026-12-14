@@ -67,6 +67,7 @@ import {
   latestPresenceBySeat,
   lessonDateUndecidedOf,
   resolveTodayAssignmentId,
+  seatStartedBefore,
   sortClassAssignments,
   todayLessonSortDate,
 } from './class-assignments-lib';
@@ -1700,8 +1701,9 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
   // student's old session token still resolves to the separate kick marker
   // (issue #1821, see kickMarkerKey), so their verify-session keeps returning
   // 410 reason='kicked' after the seat is reused.
+  let previousRow: Record<string, unknown> | undefined;
   try {
-    await docClient.send(new PutCommand({
+    const put = await docClient.send(new PutCommand({
       TableName: MEMBERSHIPS_TABLE,
       Item: {
         classroomId: classroom.classroomId,
@@ -1716,7 +1718,10 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
       },
       ConditionExpression: 'attribute_not_exists(memberId) OR kicked = :kicked',
       ExpressionAttributeValues: { ':kicked': true },
+      // The kicked tombstone this join replaced, if any: tells startedBefore (#3844).
+      ReturnValues: 'ALL_OLD',
     }));
+    previousRow = put?.Attributes;
   } catch (err: unknown) {
     if (err && typeof err === 'object' && 'name' in err && err.name === 'ConditionalCheckFailedException') {
       throw new ConflictError(`Seat ${seatNumber} is already taken`);
@@ -1732,7 +1737,7 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
     statusCode: 200,
     body: JSON.stringify(await buildJoinedResponse(classroom, owningGroup, {
       sessionToken, seatNumber, memberId, classSeatId: classSeatId || null,
-    })),
+    }, previousRow)),
   };
 }
 
@@ -1777,6 +1782,32 @@ async function findPreviousComment(
 }
 
 /**
+ * Whether this seat had worked on the assignment before this join (#3844):
+ * the row the join replaced carried the same classSeatId, or the seat has a
+ * committed submission. Best-effort — joining must never fail on this, so a
+ * failed read answers false.
+ * @param classroomId - the assignment joined
+ * @param memberId - the seat
+ * @param classSeatId - this join's class seat mark, or null outside a class
+ * @param previousRow - the row the join's put replaced, if any
+ * @returns true when the seat had started the assignment before
+ */
+async function findStartedBefore(
+  classroomId: string, memberId: string, classSeatId: string | null,
+  previousRow: Record<string, unknown> | undefined,
+): Promise<boolean> {
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (seatStartedBefore({ previousRow, classSeatId, submissions: [], nowSec })) return true;
+  try {
+    const submissions = await querySeatSubmissions(classroomId, memberId);
+    return seatStartedBefore({ previousRow, classSeatId, submissions, nowSec });
+  } catch (err) {
+    console.error('startedBefore lookup failed (ignored):', err);
+    return false;
+  }
+}
+
+/**
  * The body of a successful join, shared by `POST /classrooms/join` and
  * `POST /classrooms/{id}/switch` (#2987) so the GUI handles both the same way.
  * @param classroom - the assignment joined
@@ -1786,14 +1817,19 @@ async function findPreviousComment(
  * @param seat.seatNumber - the seat number
  * @param seat.memberId - the seat's memberId
  * @param seat.classSeatId - the class seat mark, or null outside a class
+ * @param previousRow - the row the join's put replaced, if any (for startedBefore)
  * @returns the response body
  */
 async function buildJoinedResponse(
   classroom: Record<string, unknown>,
   owningGroup: Record<string, unknown> | undefined,
   seat: { sessionToken: string; seatNumber: number; memberId: string; classSeatId: string | null },
+  previousRow: Record<string, unknown> | undefined,
 ): Promise<Record<string, unknown>> {
-  const previousComment = await findPreviousComment(classroom, seat.memberId);
+  const [previousComment, startedBefore] = await Promise.all([
+    findPreviousComment(classroom, seat.memberId),
+    findStartedBefore(classroom.classroomId as string, seat.memberId, seat.classSeatId, previousRow),
+  ]);
   return {
     sessionToken: seat.sessionToken,
     classroomId: classroom.classroomId,
@@ -1811,6 +1847,8 @@ async function buildJoinedResponse(
     previousComment,
     // Links this student's rows across the class's assignments (#2987).
     classSeatId: seat.classSeatId,
+    // The seat had joined (same classSeatId) or submitted here before (#3844).
+    startedBefore,
   };
 }
 
@@ -4194,7 +4232,7 @@ async function handleSwitchClassroom(
     statusCode: 200,
     body: JSON.stringify(await buildJoinedResponse(target, owningGroup, {
       sessionToken: newToken, seatNumber, memberId, classSeatId,
-    })),
+    }, old)),
   };
 }
 
