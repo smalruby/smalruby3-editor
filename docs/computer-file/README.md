@@ -74,6 +74,10 @@ upstream のファイルを変える理由は [ADR 0009](../adr/0009-open-and-sa
 
 確認のダイアログの `data-testid` は `computer-file-overwrite-dialog`（本文）・`-cancel`・`-overwrite`。
 
+| ほかで変わったので自動保存を止めた（注意のアラート） | ファイルの上書き（確認のダイアログ） |
+|---|---|
+| ![自動保存を止めた注意のアラート](screenshots/0101-alert-auto-save-conflict-1280x800.png) | ![ファイルの上書きの確認のダイアログ](screenshots/0102-overwrite-dialog-1280x800.png) |
+
 ## 直ちに保存・自動保存の流れ
 
 - **直ちに保存**: メニューバーの右（Google ドライブの「直ちに保存」と同じ場所・同じボタン）。パソコンのファイルにつながっていて、
