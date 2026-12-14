@@ -257,6 +257,25 @@ describe('POST /classrooms/{id}/today-lesson', () => {
     expect(findRow('ClassroomGroups', { groupId: 'g2' })!.todayAssignmentId).toBe('other');
   });
 
+  test('課題は管理できてもクラスを管理できない先生は 401（📌 の口と同じ）で、何も変えない', async () => {
+    // 課題の持ち主だが、クラス（g2）の所有者でも共同管理者でもない（共同管理者から外れたなど）。
+    Object.assign(findRow('Classrooms', { classroomId: 'other' })!, { teacherSub: TEACHER });
+    // 課題だけの共同管理者（古い記録）。
+    tables.Classrooms.push(classroom('legacy', {
+      groupId: 'g2', teacherSub: 'someone-else', coTeacherEmails: ['dev-test-teacher@example.com'],
+    }));
+    expect((await makeToday('other')).status).toBe(401);
+    expect((await makeToday('legacy')).status).toBe(401);
+    expect(findRow('ClassroomGroups', { groupId: 'g2' })!.todayAssignmentId).toBeUndefined();
+    expect(findRow('Classrooms', { classroomId: 'other' })!.sortDate).toBe('2026-10-01T15:00:00.000Z');
+    expect(findRow('Classrooms', { classroomId: 'legacy' })!.sortDate).toBe('2026-10-01T15:00:00.000Z');
+  });
+
+  test('クラスに属さない課題は、持ち主には 400・ほかの先生には 401', async () => {
+    tables.Classrooms.push(classroom('solo2', { groupId: undefined, teacherSub: 'someone-else' }));
+    expect((await makeToday('solo2')).status).toBe(401);
+  });
+
   test('クラスに属さない課題は 400、アーカイブ・無い課題は 404、ログインなしは 401', async () => {
     expect((await makeToday('solo')).status).toBe(400);
     Object.assign(findRow('Classrooms', { classroomId: 'c1' })!, { status: 'archived' });

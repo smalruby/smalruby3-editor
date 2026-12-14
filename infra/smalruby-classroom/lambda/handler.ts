@@ -3817,7 +3817,7 @@ async function sendOrNotFound(command: UpdateCommand): Promise<void> {
 
 /**
  * ［今日の授業にする］（#3812）: 課題をクラスの「今日の課題」（📌）にし、授業日を今日（日本時間）にする。
- * 先生だけ（課題かクラスを管理できる先生）。変える前の授業日を返す（画面が「12/15 → 今日」を出すため）。
+ * 先生だけ（クラスを管理できる先生。📌 の口と同じ）。変える前の授業日を返す（画面が「12/15 → 今日」を出すため）。
  * いまの 📌 の口（PATCH /classroom-groups/{id}）と授業日の口（PATCH /classrooms/{id}）はそのまま残す。
  * 課題を先に書き、そのあとクラスの 📌 を書く（途中で落ちても、📌 だけが付いて授業日が古いままには
  * ならない。もう一度押せば両方そろう）。
@@ -3836,12 +3836,22 @@ async function handleMakeTodayLesson(
   if (!item || !isLiveAssignment(item, Math.floor(Date.now() / 1000))) {
     throw new NotFoundError('Classroom not found');
   }
-  if (!(await canManageViaGroup(item, identity))) {
-    throw new AuthError('Not authorized to update this classroom');
-  }
   const groupId = item.groupId;
   if (typeof groupId !== 'string' || !groupId) {
+    if (!canManageClassroom(item, identity)) {
+      throw new AuthError('Not authorized to update this classroom');
+    }
     throw new ValidationError('This assignment does not belong to a class');
+  }
+  // クラスの 📌 も書くので、いまの 📌 の口（PATCH /classroom-groups/{id}）と同じく、クラスを
+  // 管理できる先生（所有者・クラスの共同管理者）だけにする。課題だけの共同管理者（古い記録）や、
+  // クラスの共同管理者から外れた課題の持ち主は、ここでは使えない（クラスなら課題も管理できる）。
+  const groupResult = await docClient.send(new GetCommand({
+    TableName: GROUPS_TABLE,
+    Key: { groupId },
+  }));
+  if (!canManageGroup(groupResult.Item, identity)) {
+    throw new AuthError('Not authorized to update this class');
   }
 
   const nowMs = Date.now();
