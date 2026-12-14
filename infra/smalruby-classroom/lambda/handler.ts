@@ -68,6 +68,7 @@ import {
   lessonDateUndecidedOf,
   resolveTodayAssignmentId,
   sortClassAssignments,
+  todayLessonSortDate,
 } from './class-assignments-lib';
 
 // --- Configuration ---
@@ -1193,6 +1194,8 @@ function mapClassroomSummary(item: Record<string, unknown>, identity: TeacherIde
     studentCount: item.studentCount,
     googleClassroomCourseId: item.googleClassroomCourseId || null,
     googleClassroomAlternateLink: item.googleClassroomAlternateLink || null,
+    // 投稿済みの記録 (#3813)。画面が「投稿済み」を出し、二重に投稿しないため。
+    ...googlePostedOf(item),
     createdAt: item.createdAt,
     expiresAt: item.ttl ? new Date((item.ttl as number) * 1000).toISOString() : null,
     coTeacherEmails: readCoTeacherEmails(item),
@@ -1362,7 +1365,12 @@ async function listVisibleAssignments(
 
 async function handleListClassrooms(identity: TeacherIdentity, includeArchived = false): Promise<APIGatewayProxyStructuredResultV2> {
   const items = await listVisibleAssignments(identity, includeArchived);
-  const classrooms = items.map(item => mapClassroomSummary(item, identity));
+  // 授業をしたか（#3812）。課題の数だけ件数を数える問い合わせが増える。
+  const taught = await taughtByAssignment(items.map(item => item.classroomId as string));
+  const classrooms = items.map(item => ({
+    ...mapClassroomSummary(item, identity),
+    taught: taught.get(item.classroomId as string) === true,
+  }));
   return { statusCode: 200, body: JSON.stringify({ classrooms }) };
 }
 
@@ -1389,6 +1397,7 @@ async function handleGetClassroom(identity: TeacherIdentity, classroomId: string
       studentCount: result.Item.studentCount,
       googleClassroomCourseId: result.Item.googleClassroomCourseId || null,
       googleClassroomAlternateLink: result.Item.googleClassroomAlternateLink || null,
+      ...googlePostedOf(result.Item),
       status: result.Item.status,
       createdAt: result.Item.createdAt,
       expiresAt: result.Item.ttl ? new Date((result.Item.ttl as number) * 1000).toISOString() : null,
@@ -3404,6 +3413,43 @@ export function resolveGoogleCourseId(
   return '';
 }
 
+/**
+ * The UpdateCommand parts that record a successful post to Google Classroom
+ * (#3813): the courseWork id and link (as before) plus when it was posted, so
+ * the teacher's screen can show "posted" and not post the same assignment twice.
+ */
+export function buildGooglePostedUpdate(
+  courseWork: { id: string; alternateLink: string },
+  now: string,
+): { UpdateExpression: string; ExpressionAttributeValues: Record<string, string> } {
+  return {
+    UpdateExpression:
+      'SET googleClassroomCourseWorkId = :cwId, googleClassroomAlternateLink = :link, googlePostedAt = :postedAt',
+    ExpressionAttributeValues: {
+      ':cwId': courseWork.id,
+      ':link': courseWork.alternateLink,
+      ':postedAt': now,
+    },
+  };
+}
+
+/**
+ * The posted-to-Google-Classroom record of an assignment for teacher-facing
+ * responses (#3813). Rows posted before googlePostedAt existed keep only the
+ * courseWork id; their time is unknown and stays null rather than made up.
+ */
+export function googlePostedOf(item: Record<string, unknown> | undefined): {
+  googlePostedAt: string | null;
+  googleClassroomCourseWorkId: string | null;
+} {
+  const postedAt = item?.googlePostedAt;
+  const courseWorkId = item?.googleClassroomCourseWorkId;
+  return {
+    googlePostedAt: typeof postedAt === 'string' && postedAt ? postedAt : null,
+    googleClassroomCourseWorkId: typeof courseWorkId === 'string' && courseWorkId ? courseWorkId : null,
+  };
+}
+
 async function handlePostAssignment(
   identity: TeacherIdentity,
   accessToken: string,
@@ -3482,15 +3528,12 @@ async function handlePostAssignment(
     isGoogleClassroomLinker(identity, linkedByItem) ? 'postCourseWorkAsLinker' : 'postCourseWork',
   );
 
-  // Persist courseWork info to prevent duplicate posting
+  // Persist courseWork info and the posted time to prevent duplicate posting
+  const postedAt = new Date().toISOString();
   await docClient.send(new UpdateCommand({
     TableName: CLASSROOMS_TABLE,
     Key: { classroomId },
-    UpdateExpression: 'SET googleClassroomCourseWorkId = :cwId, googleClassroomAlternateLink = :link',
-    ExpressionAttributeValues: {
-      ':cwId': courseWork.id,
-      ':link': courseWork.alternateLink,
-    },
+    ...buildGooglePostedUpdate(courseWork, postedAt),
   }));
 
   return {
@@ -3498,6 +3541,7 @@ async function handlePostAssignment(
     body: JSON.stringify({
       courseWorkId: courseWork.id,
       alternateLink: courseWork.alternateLink,
+      googlePostedAt: postedAt,
       topicApplied,
     }),
   };
@@ -3702,6 +3746,63 @@ function isLiveAssignment(item: Record<string, unknown> | undefined, nowSec: num
   return !!item && item.status === 'active' && !isTtlExpired(item, nowSec);
 }
 
+// --- 課題ごとの「授業をしたか」(#3812) ---
+
+/** 課題ごとの「授業をしたか」を数えるときに、同時に投げる問い合わせの数。 */
+const TAUGHT_QUERY_CONCURRENCY = 16;
+
+/**
+ * その課題で授業をしたか（#3812）: 生徒が 1 人でも参加した（参加の行がある。先生が外した行は数えない）。
+ * 件数を数えるだけの問い合わせ（`Select: 'COUNT'`）で、最初は `Limit: 1`。Limit は絞り込みの前に
+ * 読む件数に効くので、外した行に当たったときだけ続きを読む。
+ * kick のしるし（`kicked#<classroomId>` の区画）は別の区画なので、ここでは読まない。
+ * 付随的な表示なので、読めないときは false にする（fail-open）。
+ * @param classroomId - 課題
+ * @returns 参加した生徒がいれば true
+ */
+async function hasTaughtAssignment(classroomId: string): Promise<boolean> {
+  try {
+    let startKey: Record<string, unknown> | undefined;
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const result = await docClient.send(new QueryCommand({
+        TableName: MEMBERSHIPS_TABLE,
+        KeyConditionExpression: 'classroomId = :cid',
+        FilterExpression: 'attribute_not_exists(kicked) OR kicked <> :true',
+        ExpressionAttributeValues: { ':cid': classroomId, ':true': true },
+        Select: 'COUNT',
+        Limit: page === 0 ? 1 : 25,
+        ...(startKey ? { ExclusiveStartKey: startKey } : {}),
+      }));
+      if ((result.Count || 0) > 0) return true;
+      startKey = result.LastEvaluatedKey;
+      if (!startKey) return false;
+    }
+    return false;
+  } catch (err) {
+    console.error('taught lookup failed (ignored):', err);
+    return false;
+  }
+}
+
+/**
+ * 課題ごとの「授業をしたか」をまとめて数える（同時に投げる数を抑える）。
+ * @param classroomIds - 課題
+ * @returns classroomId → taught
+ */
+async function taughtByAssignment(classroomIds: string[]): Promise<Map<string, boolean>> {
+  const ids = [...new Set(classroomIds)];
+  const result = new Map<string, boolean>();
+  let next = 0;
+  const worker = async () => {
+    while (next < ids.length) {
+      const id = ids[next++];
+      result.set(id, await hasTaughtAssignment(id));
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(TAUGHT_QUERY_CONCURRENCY, ids.length) }, worker));
+  return result;
+}
+
 /**
  * セッションの行（`verifySessionToken` は結果整合の GSI を読むので、行がもう別の生徒・kick の
  * tombstone になっていることがある）が、いまもこのセッションのものか。
@@ -3797,7 +3898,7 @@ async function handleListClassAssignments(
 
   const rows = await Promise.all(active.map(async (item) => {
     const id = item.classroomId as string;
-    const [submissions, membership] = await Promise.all([
+    const [submissions, membership, taught] = await Promise.all([
       querySeatSubmissions(id, session.memberId),
       id === classroomId
         ? Promise.resolve(own.Item)
@@ -3806,6 +3907,7 @@ async function handleListClassAssignments(
           Key: { classroomId: id, memberId: session.memberId },
           ProjectionExpression: 'classSeatId, kicked',
         })).then(r => r.Item),
+      hasTaughtAssignment(id),
     ]);
     // 自分がいま座っている課題は、classSeatId が無くても（デプロイ前の参加）自分の行。
     const status = id === classroomId && !latestCommittedSubmission(submissions)
@@ -3818,6 +3920,8 @@ async function handleListClassAssignments(
       sortDate: item.sortDate || item.createdAt || null,
       lessonDateUndecided: lessonDateUndecidedOf(item),
       status,
+      // 授業をしたか（#3812）。生徒が 1 人でも参加した課題。
+      taught,
     };
   }));
 
@@ -3829,6 +3933,98 @@ async function handleListClassAssignments(
       topics,
       todayAssignmentId: resolveTodayAssignmentId(group, active.map(item => item.classroomId as string)),
       assignments: sortClassAssignments(rows, topics),
+    }),
+  };
+}
+
+/**
+ * 条件つきの書きこみを送り、条件に合わなければ（行が無い）404 にする。
+ * @param command - 書きこみ
+ */
+async function sendOrNotFound(command: UpdateCommand): Promise<void> {
+  try {
+    await docClient.send(command);
+  } catch (err) {
+    if (err && typeof err === 'object' && 'name' in err && err.name === 'ConditionalCheckFailedException') {
+      throw new NotFoundError('Classroom not found');
+    }
+    throw err;
+  }
+}
+
+/**
+ * ［今日の授業にする］（#3812）: 課題をクラスの「今日の課題」（📌）にし、授業日を今日（日本時間）にする。
+ * 先生だけ（クラスを管理できる先生。📌 の口と同じ）。変える前の授業日を返す（画面が「12/15 → 今日」を出すため）。
+ * いまの 📌 の口（PATCH /classroom-groups/{id}）と授業日の口（PATCH /classrooms/{id}）はそのまま残す。
+ * 課題を先に書き、そのあとクラスの 📌 を書く（途中で落ちても、📌 だけが付いて授業日が古いままには
+ * ならない。もう一度押せば両方そろう）。
+ * @param identity - 先生
+ * @param classroomId - 課題
+ * @returns 書いたあとの値と、変える前の授業日
+ */
+async function handleMakeTodayLesson(
+  identity: TeacherIdentity, classroomId: string,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const result = await docClient.send(new GetCommand({
+    TableName: CLASSROOMS_TABLE,
+    Key: { classroomId },
+  }));
+  const item = result.Item;
+  if (!item || !isLiveAssignment(item, Math.floor(Date.now() / 1000))) {
+    throw new NotFoundError('Classroom not found');
+  }
+  const groupId = item.groupId;
+  if (typeof groupId !== 'string' || !groupId) {
+    if (!canManageClassroom(item, identity)) {
+      throw new AuthError('Not authorized to update this classroom');
+    }
+    throw new ValidationError('This assignment does not belong to a class');
+  }
+  // クラスの 📌 も書くので、いまの 📌 の口（PATCH /classroom-groups/{id}）と同じく、クラスを
+  // 管理できる先生（所有者・クラスの共同管理者）だけにする。課題だけの共同管理者（古い記録）や、
+  // クラスの共同管理者から外れた課題の持ち主は、ここでは使えない（クラスなら課題も管理できる）。
+  const groupResult = await docClient.send(new GetCommand({
+    TableName: GROUPS_TABLE,
+    Key: { groupId },
+  }));
+  if (!canManageGroup(groupResult.Item, identity)) {
+    throw new AuthError('Not authorized to update this class');
+  }
+
+  const nowMs = Date.now();
+  const now = new Date(nowMs).toISOString();
+  const sortDate = todayLessonSortDate(nowMs, item);
+  const previousSortDate = (item.sortDate || item.createdAt || null) as string | null;
+  const previousLessonDateUndecided = lessonDateUndecidedOf(item);
+
+  // 行が読んだあとに消えていたら、書いて作り直さない（UpdateItem は無い行を作るため）。
+  await sendOrNotFound(new UpdateCommand({
+    TableName: CLASSROOMS_TABLE,
+    Key: { classroomId },
+    UpdateExpression: 'SET #sd = :sd, #ua = :ua REMOVE #ldu',
+    ExpressionAttributeNames: { '#sd': 'sortDate', '#ua': 'updatedAt', '#ldu': 'lessonDateUndecided' },
+    ExpressionAttributeValues: { ':sd': sortDate, ':ua': now },
+    ConditionExpression: 'attribute_exists(classroomId)',
+  }));
+  await sendOrNotFound(new UpdateCommand({
+    TableName: GROUPS_TABLE,
+    Key: { groupId },
+    UpdateExpression: 'SET #today = :today, #ua = :ua',
+    ExpressionAttributeNames: { '#today': 'todayAssignmentId', '#ua': 'updatedAt' },
+    ExpressionAttributeValues: { ':today': classroomId, ':ua': now },
+    ConditionExpression: 'attribute_exists(groupId)',
+  }));
+
+  return {
+    statusCode: 200,
+    body: JSON.stringify({
+      classroomId,
+      groupId,
+      todayAssignmentId: classroomId,
+      sortDate,
+      lessonDateUndecided: false,
+      previousSortDate,
+      previousLessonDateUndecided,
     }),
   };
 }
@@ -8256,6 +8452,12 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
       }
       const submissionId = event.pathParameters?.submissionId || '';
       result = await handleCompleteSubmission(classroomId, session.memberId, submissionId);
+
+    } else if (method === 'POST' && /^\/classrooms\/[^/]+\/today-lesson$/.test(path)) {
+      // Teacher (ID token): make the assignment today's lesson (📌 + lesson date = today JST) (#3812).
+      const token = extractBearerToken(event.headers?.authorization);
+      const identity = await verifyTeacherIdToken(token);
+      result = await handleMakeTodayLesson(identity, event.pathParameters?.classroomId || '');
 
     } else if (method === 'GET' && /^\/classrooms\/[^/]+\/class-assignments$/.test(path)) {
       // Student-only (session token): the class's assignments to pick from (#2987).

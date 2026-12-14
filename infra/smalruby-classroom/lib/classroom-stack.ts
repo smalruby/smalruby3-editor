@@ -1035,6 +1035,14 @@ export class ClassroomStack extends cdk.Stack {
       integration,
     });
 
+    // ［今日の授業にする］(#3812): 先生（ID token）が、課題をクラスの今日の課題（📌）にし、
+    // 授業日を今日（日本時間）にする。
+    this.api.addRoutes({
+      path: '/classrooms/{classroomId}/today-lesson',
+      methods: [apigatewayv2.HttpMethod.POST],
+      integration,
+    });
+
     // Duplicate a lesson (classroom) into the same or another group.
     this.api.addRoutes({
       path: '/classrooms/{classroomId}/duplicate',

@@ -110,6 +110,8 @@ const fakeSend = (cmd: { constructor: { name: string }; input: Row }) => {
       items = items.filter(r => r.classroomId === values[':cid'] && r.memberId === values[':mid']);
     } else if (values[':cid'] !== undefined) items = items.filter(r => r.classroomId === values[':cid']);
     else items = [];
+    // 授業をしたか（#3812）を数える問い合わせ。外された行は数えない。
+    if (input.Select === 'COUNT') return Promise.resolve({ Count: items.filter(r => r.kicked !== true).length });
     return Promise.resolve({ Items: items.map(r => ({ ...r })) });
   }
   return Promise.resolve({});
@@ -220,9 +222,9 @@ describe('GET /classrooms/{id}/class-assignments', () => {
     expect(res.body.topics).toEqual(['A', 'B']);
     expect(res.body.todayAssignmentId).toBe('c3');
     expect(res.body.assignments).toEqual([
-      { classroomId: 'c1', name: '課題 c1', topic: 'A', sortDate: '2026-10-01', lessonDateUndecided: false, status: 'inProgress' },
-      { classroomId: 'c2', name: '課題 c2', topic: 'A', sortDate: '2026-10-08', lessonDateUndecided: false, status: 'returned' },
-      { classroomId: 'c3', name: '課題 c3', topic: 'B', sortDate: '2026-11-01', lessonDateUndecided: false, status: 'todo' },
+      { classroomId: 'c1', name: '課題 c1', topic: 'A', sortDate: '2026-10-01', lessonDateUndecided: false, status: 'inProgress', taught: true },
+      { classroomId: 'c2', name: '課題 c2', topic: 'A', sortDate: '2026-10-08', lessonDateUndecided: false, status: 'returned', taught: false },
+      { classroomId: 'c3', name: '課題 c3', topic: 'B', sortDate: '2026-11-01', lessonDateUndecided: false, status: 'todo', taught: false },
     ]);
     expect(JSON.stringify(res.body)).not.toContain('abc23');
   });
