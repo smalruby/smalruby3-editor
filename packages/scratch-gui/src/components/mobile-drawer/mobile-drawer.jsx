@@ -335,6 +335,18 @@ const MobileDrawerComponent = ({
         else if (action === GOOGLE_DRIVE_SAVE_ALERT_SAVED) onShowGoogleDriveSavedAlert?.();
         else if (action === GOOGLE_DRIVE_SAVE_ALERT_CLOSE_SAVING) onCloseGoogleDriveSavingAlert?.();
     }, [driveSaveStatus, onShowGoogleDriveSavingAlert, onShowGoogleDriveSavedAlert, onCloseGoogleDriveSavingAlert]);
+    /*
+     * 保存の途中で PC の画面へ切りかわると、ドロワーと HOC が外れて保存の終わりを見られない。
+     * 「保存中」を残さないよう、外れるときに閉じる（出ていなければ何も起きない）。
+     */
+    const closeSavingAlertRef = useRef(onCloseGoogleDriveSavingAlert);
+    closeSavingAlertRef.current = onCloseGoogleDriveSavingAlert;
+    useEffect(
+        () => () => {
+            if (prevDriveSaveStatusRef.current === 'saving') closeSavingAlertRef.current?.();
+        },
+        [],
+    );
     const isExpanded = (key) => expandedSet.has(key);
     const toggleExpanded = useCallback(
         (key) =>

@@ -106,6 +106,8 @@ active 状態は `[data-active="true"]` 属性で表現される。
 | `mobile-drawer-ruby-version-${version}`    | button   | Ruby version 切替 (`1` / `2`)                            |
 | `mobile-drawer-switch-to-desktop`          | button   | PC モードに切り替える (表示モードを desktop に固定, #865) |
 
+ドロワーの「保存」「名前を付けて保存」で Google ドライブに保存すると、画面の上のアラートに知らせが出る（ドロワーの外・`src/lib/alerts/index.jsx`）。保存中は `google-drive-saving-alert`、保存が済むと `google-drive-saved-alert`（5 秒で消える）。
+
 クラスに参加中は、ドロワーのいちばん上に「提出する」(`classroom-menu-submit`・`data-placement="drawer"`) が出る（定義は [`docs/classroom/testing.md`](../classroom/testing.md) の「メニューバー」）。
 
 ### 3.3 MobileModeNotice (`mobile-mode-notice.jsx`)

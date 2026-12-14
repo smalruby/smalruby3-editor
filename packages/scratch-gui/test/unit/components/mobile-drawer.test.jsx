@@ -487,8 +487,21 @@ describe('MobileDrawer', () => {
                 </IntlProvider>
             );
             const result = render(draw(statuses));
-            return { props, update: (next) => result.rerender(draw(next)) };
+            return { props, update: (next) => result.rerender(draw(next)), unmount: result.unmount };
         };
+
+        test('closes the "saving" notice when the drawer goes away while saving', () => {
+            const { props, update, unmount } = renderStatuses({});
+            update({ googleDriveSaveStatus: 'saving' });
+            unmount();
+            expect(props.onCloseGoogleDriveSavingAlert).toHaveBeenCalledTimes(1);
+        });
+
+        test('does not touch the alerts when the drawer goes away while idle', () => {
+            const { props, unmount } = renderStatuses({});
+            unmount();
+            expect(props.onCloseGoogleDriveSavingAlert).not.toHaveBeenCalled();
+        });
 
         test('shows nothing while idle', () => {
             const { props } = renderStatuses({});
