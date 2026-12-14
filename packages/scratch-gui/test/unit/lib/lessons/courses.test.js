@@ -1122,13 +1122,12 @@ describe('lesson courses', () => {
         // できあがりのプログラムの帽子のブロック（`when_...`）は、どれもいずれかのヒントの絵に描く。ただし、最初から
         // 入っていて書きかえないスプライトのプログラム（4-4 のシマネコ）は生徒が置かないので除く（2 つのスプライトの
         // プログラムは吹き出しに入りきらない・教員レビュー）
-        // 日本語（DNCL）のコースのプログラムは、帽子のブロックの無いスクリプト（日本語タブの実行と緑の旗で動く）なので除く
-        const challengesWithHats = () =>
-            COURSES.filter((course) => course.language !== LANGUAGES.DNCL).flatMap((course) =>
-                course.lessons.flatMap((lesson) => lesson.challenges),
-            );
         test.each(['ja', 'ja-Hira', 'en'])('every hat block of the answer is drawn in a hint (%s)', (locale) => {
-            challengesWithHats().forEach((c) => {
+            // 日本語のコースのプログラムにはハットが無い（日本語タブの ▶・緑の旗はハットの無いプログラムを動かす・#3679）
+            const withHats = countedChallenges().filter(
+                (c) => findChallenge(c.id).course.language !== LANGUAGES.DNCL,
+            );
+            withHats.forEach((c) => {
                 const { code, spriteCodes } = challengeCodeFor(c, locale);
                 const setupCodes = ((c.setup && c.setup.spriteCodes) || []).map(
                     (s) => `${s.sprite}\u0000${localizeCode(s.code, locale)}`,

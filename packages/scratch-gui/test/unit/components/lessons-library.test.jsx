@@ -82,8 +82,9 @@ describe('LessonsLibrary', () => {
         expect(getByTestId('lessons-library-search').querySelector('input')).toHaveAttribute('placeholder', 'Search');
         expect(getByTestId('lessons-library-tab-blocks')).toHaveTextContent('Blocks');
         expect(getByTestId('lessons-library-tab-blocks')).toHaveAttribute('aria-pressed', 'true');
-        // Ruby・日本語のボタンは、コースができたら出す（Ruby は「きょうからプログラマー（Ruby）」・#3045、
-        // 日本語は「順に・もし・くり返し」・#3680）
+        // Ruby・日本語のボタンは、コースができたら出す（Ruby は「きょうからプログラマー（Ruby）」がある・#3045。
+        // 日本語は情報Ⅰの「日本語タブをたんけんしよう」（#3679）・「順に・もし・くり返し」（#3680）・H2（#3681）がある。日本語タブの無い
+        // 表示の言葉で日本語のコースを外すのはコンテナ（coursesForLibrary）なので、全部のコースを渡すこの部品には出る）
         expect(getByTestId('lessons-library-tab-ruby')).toHaveTextContent('Ruby');
         expect(getByTestId('lessons-library-tab-ruby')).toHaveAttribute('aria-pressed', 'false');
         expect(getByTestId('lessons-library-tab-dncl')).toHaveAttribute('aria-pressed', 'false');
