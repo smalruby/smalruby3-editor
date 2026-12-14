@@ -140,6 +140,50 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
         expect(mockProps.classAssignments).toEqual(list);
     });
 
+    test('the welcome back screen reads the class stream: today is the pinned one, previous is the joined one (#3810)', async () => {
+        renderModal();
+        await act(async () => {});
+        expect(mockApi.listClassAssignments).toHaveBeenCalledWith('tok1', 'a1');
+        expect(mockProps.classStream.today).toMatchObject({ isCurrent: false, kind: 'new' });
+        expect(mockProps.classStream.today.assignment.classroomId).toBe('a2');
+        expect(mockProps.classStream.previous).toMatchObject({ isCurrent: true, needsSubmit: true });
+    });
+
+    test('［提出する］ of the previous card starts the submission when it is the open assignment (#3810)', async () => {
+        renderModal();
+        await act(async () => {});
+        act(() => mockProps.onSubmitPrevious(mockProps.classStream.previous));
+        expect(mockStartSubmit).toHaveBeenCalled();
+        expect(mockApi.switchClassroom).not.toHaveBeenCalled();
+    });
+
+    test('［提出する］ of the previous card opens another previous assignment (#3810)', async () => {
+        mockApi.switchClassroom.mockResolvedValue({
+            classroomId: 'a0',
+            className: '6年1組',
+            assignmentName: 'まえ',
+            seatNumber: 3,
+            memberId: 'seat-03',
+            sessionToken: 'tok2',
+            classSeatId: 'mark',
+        });
+        renderModal();
+        await act(async () => {});
+        const previous = { assignment: { classroomId: 'a0', name: 'まえ' }, isCurrent: false, needsSubmit: true };
+        await act(async () => {
+            await mockProps.onSubmitPrevious(previous);
+        });
+        expect(mockStartSubmit).not.toHaveBeenCalled();
+        expect(mockApi.switchClassroom).toHaveBeenCalledWith('tok1', 'a1', 'a0');
+    });
+
+    test('no stream when the class assignments cannot be read (#3810)', async () => {
+        mockApi.listClassAssignments.mockRejectedValue(new Error('down'));
+        renderModal();
+        await act(async () => {});
+        expect(mockProps.classStream).toBeNull();
+    });
+
     test('moves with the same seat and keeps the class, without a join code', async () => {
         mockApi.switchClassroom.mockResolvedValue({
             classroomId: 'a2',

@@ -1,10 +1,12 @@
 import {
     classAssignmentGroups,
     classAssignmentSections,
+    classStreamOf,
     evaluateSwitchKickPoll,
     forgetClassSeatIdIn,
     isClassAssignmentDateUndecided,
     isClassAssignmentsAvailable,
+    isJoinedOn,
     lessonDateLabel,
     parseClassSeatIds,
     recallClassSeatIdFrom,
@@ -274,5 +276,107 @@ describe('evaluateSwitchKickPoll', () => {
     test('waiting otherwise', () => {
         expect(evaluateSwitchKickPoll({ seatFree: false, requestActive: true })).toBe('waiting');
         expect(evaluateSwitchKickPoll(null)).toBeNull();
+    });
+});
+
+describe('classStreamOf (#3810)', () => {
+    const tz = 'Asia/Tokyo';
+    const now = Date.parse('2026-10-27T09:00:00+09:00');
+    const lessons = {
+        groupId: 'g1',
+        className: '6年1組',
+        topics: [],
+        todayAssignmentId: null,
+        assignments: [
+            { classroomId: 'c1', name: '第1時', topic: null, sortDate: '2026-10-13', status: 'returned' },
+            { classroomId: 'c2', name: '第2時', topic: null, sortDate: '2026-10-20', status: 'inProgress' },
+            { classroomId: 'c3', name: '第3時', topic: null, sortDate: '2026-10-27', status: 'todo' },
+            { classroomId: 'c4', name: '第4時', topic: null, sortDate: '2026-11-03', status: 'todo' },
+        ],
+    };
+    const streamOf = (data, opts) => classStreamOf(data, { now, timeZone: tz, ...opts });
+
+    test('today is the date-based one even when joined with an older assignment', () => {
+        const stream = streamOf(lessons, { currentClassroomId: 'c1', joinedToday: true });
+        expect(stream.today.assignment.classroomId).toBe('c3');
+        expect(stream.today.isCurrent).toBe(false);
+        expect(stream.today.kind).toBe('new');
+        expect(stream.today.dateLabel).toBe('10/27');
+    });
+
+    test('previous is the newest past assignment other than today, with its status', () => {
+        const stream = streamOf(lessons, { currentClassroomId: 'c1', joinedToday: true });
+        expect(stream.previous.assignment.classroomId).toBe('c2');
+        expect(stream.previous.dateLabel).toBe('10/20');
+        expect(stream.previous.isCurrent).toBe(false);
+        expect(stream.previous.needsSubmit).toBe(true);
+    });
+
+    test('a submitted or returned previous does not ask to submit', () => {
+        const data = {
+            ...lessons,
+            assignments: lessons.assignments.map((a) => (a.classroomId === 'c2' ? { ...a, status: 'submitted' } : a)),
+        };
+        expect(streamOf(data, { currentClassroomId: 'c3', joinedToday: true }).previous.needsSubmit).toBe(false);
+    });
+
+    test('the first lesson has no previous', () => {
+        const data = { ...lessons, assignments: lessons.assignments.slice(2) };
+        const stream = streamOf(data, { currentClassroomId: 'c3', joinedToday: true });
+        expect(stream.previous).toBeNull();
+        expect(stream.today.isCurrent).toBe(true);
+    });
+
+    test('the pinned assignment is today', () => {
+        const stream = streamOf({ ...lessons, todayAssignmentId: 'c2' }, { currentClassroomId: 'c1' });
+        expect(stream.today.assignment.classroomId).toBe('c2');
+        expect(stream.today.kind).toBe('continue');
+        expect(stream.previous.assignment.classroomId).toBe('c3');
+    });
+
+    test('today just joined is a new assignment; joined on an earlier day it is a continuation', () => {
+        const joined = { ...lessons, assignments: lessons.assignments.map((a) => ({ ...a, status: 'inProgress' })) };
+        expect(streamOf(joined, { currentClassroomId: 'c3', joinedToday: true }).today.kind).toBe('new');
+        expect(streamOf(joined, { currentClassroomId: 'c3', joinedToday: false }).today.kind).toBe('continue');
+        expect(streamOf(joined, { currentClassroomId: 'c1', joinedToday: true }).today.kind).toBe('continue');
+    });
+
+    test('submitted today is a continuation', () => {
+        const data = {
+            ...lessons,
+            assignments: lessons.assignments.map((a) => (a.classroomId === 'c3' ? { ...a, status: 'submitted' } : a)),
+        };
+        expect(streamOf(data, { currentClassroomId: 'c3', joinedToday: true }).today.kind).toBe('continue');
+    });
+
+    test('no stream without today (no pin, no lesson date) or outside a class', () => {
+        const undecided = {
+            ...lessons,
+            assignments: lessons.assignments.map((a) => ({ ...a, lessonDateUndecided: true })),
+        };
+        expect(streamOf(undecided, { currentClassroomId: 'c1' })).toBeNull();
+        expect(streamOf({ groupId: null, assignments: [] }, { currentClassroomId: 'c1' })).toBeNull();
+        expect(streamOf(null, { currentClassroomId: 'c1' })).toBeNull();
+    });
+
+    test('an undecided today has no date label', () => {
+        const data = {
+            ...lessons,
+            todayAssignmentId: 'c4',
+            assignments: lessons.assignments.map((a) =>
+                a.classroomId === 'c4' ? { ...a, lessonDateUndecided: true } : a,
+            ),
+        };
+        expect(streamOf(data, { currentClassroomId: 'c1' }).today.dateLabel).toBeNull();
+    });
+});
+
+describe('isJoinedOn (#3810)', () => {
+    test('compares the local date of the join with now', () => {
+        const now = Date.parse('2026-10-27T09:00:00+09:00');
+        expect(isJoinedOn('2026-10-27T00:30:00+09:00', now, 'Asia/Tokyo')).toBe(true);
+        expect(isJoinedOn('2026-10-26T23:30:00+09:00', now, 'Asia/Tokyo')).toBe(false);
+        expect(isJoinedOn(null, now, 'Asia/Tokyo')).toBe(false);
+        expect(isJoinedOn('nope', now, 'Asia/Tokyo')).toBe(false);
     });
 });

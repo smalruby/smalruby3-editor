@@ -453,4 +453,5 @@ StudentClassAssignments.propTypes = {
     onSwitchWithoutSubmit: PropTypes.func.isRequired,
 };
 
+export { StatusBadge };
 export default StudentClassAssignments;

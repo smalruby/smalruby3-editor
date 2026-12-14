@@ -194,7 +194,12 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `class-assignment-switch-confirm` | div | 移る前の確認 |
 | `class-assignment-switch-cancel` / `class-assignment-switch-without-submit` / `class-assignment-submit-then-switch` | button | ［やめる］［提出しないで移る］［提出してから移る］ |
 | `classroom-open-class-assignments` | button | おかえりなさい・参加完了の小さなリンク「課題の一覧」 |
-| `classroom-today-notice` / `classroom-today-notice-open` | div / button | 今日の課題のお知らせ・［開く］ |
+| `classroom-stream-meta` | div | クラスのストリーム（#3810）のクラスと出席番号の行（今日の課題がいま開いている課題でないとき） |
+| `classroom-stream-today` / `classroom-stream-today-name` / `classroom-stream-today-start` | div / div / button | 今日の課題の大きなカード・課題名・［はじめる］（今日の課題へ移る） |
+| `classroom-stream-today-head` | div | 今日の課題がいま開いている課題のとき、画面の上の「今日の課題」と札の 1 行 |
+| `classroom-stream-today-kind` | span | 札「新しい課題」/「前回のつづき」（`data-kind` が `new` / `continue`） |
+| `classroom-stream-previous` / `classroom-stream-previous-name` / `classroom-stream-previous-submit` | div / span / button | 「前回」のカード・課題名・［提出する］（状態の札は `class-assignment-status`） |
+| `classroom-stream-wrong-seat` | button | おかえりなさいのストリームの「出席番号がちがう」 |
 
 主ボタン（`StudentMainButton`）と小さな文字のリンク（`StudentTextLink`）は、使う画面が `dataTestId` で data-testid を決める。主ボタンの説明の小さい字は `<主ボタンの data-testid>-note`。
 

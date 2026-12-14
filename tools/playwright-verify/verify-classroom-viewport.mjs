@@ -62,11 +62,11 @@ const DOC_SHOT_NAMES = {
     // クラスの課題を選ぶ (EPIC #2704・#3403)
     'student-class-assignments': ['0367-student-class-assignments.png'],
     'student-class-assignments-upcoming': ['0377-student-class-assignments-upcoming.png'],
-    'student-joined-today-notice': ['0368-student-joined-today-notice.png'],
+    'student-joined-stream': ['0368-student-joined-stream.png'],
     'student-class-assignment-switch-confirm': ['0369-student-class-assignment-switch-confirm.png'],
     'student-class-assignment-switch-kick': ['0370-student-class-assignment-switch-kick.png'],
     'student-class-assignments-kick-pending': ['0371-student-class-assignments-kick-pending.png'],
-    'student-status-today-notice': ['0372-student-welcome-today-notice.png'],
+    'student-status-stream': ['0372-student-welcome-stream.png'],
     // みんなの作品パネル + ビューア (#1210) は peer viewer のブロックで撮る: 0318-student-peer-viewer.png
 };
 
@@ -1332,7 +1332,7 @@ const measureClassAssignments = (page) =>
         };
     });
 
-// 1. 参加完了の画面の「今日の課題は「〜」です ［開く］」(入った課題が今日の課題でない)
+// 1. 参加完了の画面のクラスのストリーム (#3810。入った課題が今日の課題でない: 今日の課題の大きなカードと「前回」)
 {
     const { ctx, page } = await studentPage({
         routes: async (p) => {
@@ -1362,19 +1362,18 @@ const measureClassAssignments = (page) =>
     await page.locator('[data-testid="classroom-join-submit"]').click();
     await page.locator('[data-testid="classroom-seat-7"]').click();
     await page.locator('[data-testid="classroom-confirm-seat"]').click();
-    await page.locator('[data-testid="classroom-phase-student-joined"]').waitFor({ timeout: 10000 });
-    await page.locator('[data-testid="classroom-today-notice"]').waitFor({ timeout: 10000 });
+    await page.locator('[data-testid="classroom-stream-today"]').waitFor({ timeout: 10000 });
     await page.waitForTimeout(500);
     await judge(page, {
         who: 'student',
-        name: 'student-joined (today notice + assignment list link)',
-        shot: 'student-joined-today-notice',
+        name: 'student-joined (class stream: today card + previous + assignment list link)',
+        shot: 'student-joined-stream',
         primary: '[data-testid="classroom-open-class-assignments"]',
     });
     await ctx.close();
 }
 
-// 2. おかえりなさいのお知らせ → 課題の一覧 → 移る前の確認 → 移る先への退室依頼 → 依頼中の案内
+// 2. おかえりなさいのクラスのストリーム → 課題の一覧 → 移る前の確認 → 移る先への退室依頼 → 依頼中の案内
 {
     const { ctx, page } = await studentPage({
         // クラスに属する課題なので、参加したときにクラスの年度も入る（見出しに「2026年度」が付く・#3583）
@@ -1396,13 +1395,12 @@ const measureClassAssignments = (page) =>
     });
     await addBlock(page);
     await openModal(page);
-    await page.locator('[data-testid="classroom-phase-student-status"]').waitFor({ timeout: 10000 });
-    await page.locator('[data-testid="classroom-today-notice"]').waitFor({ timeout: 10000 });
+    await page.locator('[data-testid="classroom-stream-today"]').waitFor({ timeout: 10000 });
     await page.waitForTimeout(800);
     await judge(page, {
         who: 'student',
-        name: 'student-status (welcome back: today notice + assignment list link)',
-        shot: 'student-status-today-notice',
+        name: 'student-status (welcome back: class stream + assignment list link)',
+        shot: 'student-status-stream',
         primary: '[data-testid="classroom-open-class-assignments"]',
     });
 

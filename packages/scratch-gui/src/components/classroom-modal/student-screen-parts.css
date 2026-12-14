@@ -338,6 +338,14 @@
     margin-top: 0.6rem;
 }
 
+/* クラスのストリーム（#3810）でおかえりなさい・参加の完了の代わりに出す、クラスと出席番号の 1 行 */
+.stream-meta {
+    margin-bottom: 0.35rem;
+    color: #555f7c;
+    font-size: 0.8rem;
+    font-weight: bold;
+}
+
 .welcome-links {
     display: flex;
     flex-wrap: wrap;
