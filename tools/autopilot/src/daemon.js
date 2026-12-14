@@ -2648,11 +2648,11 @@ async function applyFollowUpEnroll(result, parent, cfg, log, deps = {}) {
                 parentPrOpen: Boolean(parent.parentPrOpen), body: meta.body, labels: meta.labels,
                 assignees: meta.assignees, existing: byIssue.get(f.number) || {}, assignee: cfg.assignee || null,
             });
-            const itemId = await io.addIssue(cfg.owner, cfg.project, cfg.repo, f.number, token);
-            const applied = plan.intents.length ? await io.applyIntents(ctx, itemId, plan.intents, token) : [];
-            if (plan.addLabels.length) await io.editLabels(cfg.repo, f.number, 'issue', { add: plan.addLabels }, token);
-            if (plan.addAssignees.length) await io.addAssignees(cfg.repo, f.number, plan.addAssignees, token);
+            // 順序が大事: 担当つきの Sprint Backlog（🙋 なし）は次の tick で dispatch される。本文のディレクティブ
+            // （autopilot-after / base）と 🙋・質問を先に書き、Project の Status と担当は最後にする
+            // （途中で拾われて、待たずに develop 宛てで着手しないように）
             if (plan.bodyPrefix) await io.updateIssueBody(cfg.repo, f.number, `${plan.bodyPrefix}\n\n${meta.body || ''}`, token);
+            if (plan.addLabels.length) await io.editLabels(cfg.repo, f.number, 'issue', { add: plan.addLabels }, token);
             if (plan.hitl && plan.questions && io.recordQuestions) {
                 await io.recordQuestions(f.number, {
                     issue: f.number, phase: result.phase, signal: 'hitl',
@@ -2660,6 +2660,9 @@ async function applyFollowUpEnroll(result, parent, cfg, log, deps = {}) {
                     questions: plan.questions,
                 });
             }
+            const itemId = await io.addIssue(cfg.owner, cfg.project, cfg.repo, f.number, token);
+            const applied = plan.intents.length ? await io.applyIntents(ctx, itemId, plan.intents, token) : [];
+            if (plan.addAssignees.length) await io.addAssignees(cfg.repo, f.number, plan.addAssignees, token);
             log(`#${result.issue}: follow-up #${f.number} を autopilot に乗せた（${f.mode}`
                 + `${(applied || []).length ? `・${applied.join(', ')}` : ''}${plan.base ? `・base ${plan.base}` : ''}`
                 + `${plan.after ? `・after #${plan.after}` : ''}${plan.hitl ? '・🙋' : ''}）`);

@@ -164,20 +164,23 @@ test('directiveIssuesToForget: follow-up の本文も取り直す', () => {
 });
 
 function fakeDeps(over = {}) {
-    const calls = { add: [], intents: [], labels: [], assignees: [], bodies: [], questions: [], branch: [] };
+    const calls = { add: [], intents: [], labels: [], assignees: [], bodies: [], questions: [], branch: [], order: [] };
     const metas = over.metas || { 11: { body: '本文', labels: [], assignees: [], state: 'OPEN' } };
     const deps = {
         token: 'bot',
         readToken: 'read',
         listItems: async () => over.items || [],
-        addIssue: async (_o, _p, _r, n) => { calls.add.push(n); return `item-${n}`; },
-        applyIntents: async (_c, itemId, intents) => { calls.intents.push([itemId, intents]); return intents.map((i) => `${i.field}=${i.value}`); },
+        addIssue: async (_o, _p, _r, n) => { calls.add.push(n); calls.order.push('addIssue'); return `item-${n}`; },
+        applyIntents: async (_c, itemId, intents) => {
+            calls.intents.push([itemId, intents]); calls.order.push('applyIntents');
+            return intents.map((i) => `${i.field}=${i.value}`);
+        },
         getIssueMeta: async (_r, n) => metas[n],
-        editLabels: async (_r, n, type, diff) => { calls.labels.push([n, type, diff]); },
-        addAssignees: async (_r, n, logins) => { calls.assignees.push([n, logins]); },
-        updateIssueBody: async (_r, n, body) => { calls.bodies.push([n, body]); },
+        editLabels: async (_r, n, type, diff) => { calls.labels.push([n, type, diff]); calls.order.push('editLabels'); },
+        addAssignees: async (_r, n, logins) => { calls.assignees.push([n, logins]); calls.order.push('addAssignees'); },
+        updateIssueBody: async (_r, n, body) => { calls.bodies.push([n, body]); calls.order.push('updateIssueBody'); },
         branchExists: async (_r, b) => { calls.branch.push(b); return over.branchExists === undefined ? true : over.branchExists; },
-        recordQuestions: async (n, result) => { calls.questions.push([n, result]); },
+        recordQuestions: async (n, result) => { calls.questions.push([n, result]); calls.order.push('recordQuestions'); },
     };
     return { deps, calls };
 }
@@ -196,6 +199,17 @@ test('applyFollowUpEnroll: Project に入れ、フィールド・ラベル・担
     assert.deepStrictEqual(calls.bodies, [[11, 'autopilot-base: topic/x-1\nautopilot-after: #10\n\n本文']]);
     assert.deepStrictEqual(calls.branch, ['topic/x-1']);
     assert.deepStrictEqual(calls.questions, []);
+});
+
+test('applyFollowUpEnroll: 本文のディレクティブと 🙋 を書いてから Sprint Backlog・担当にする（途中で拾われない）', async () => {
+    // 担当つきの Sprint Backlog（🙋 なし）は次の tick で dispatch される。先に本文の autopilot-after / base と
+    // 🙋 を書いておかないと、待たずに develop 宛てで着手しうる
+    const { deps, calls } = fakeDeps();
+    const questions = [{ id: 'q1', text: 't', options: [{ key: 'a', label: 'A' }], recommended: 'a' }];
+    await daemon.applyFollowUpEnroll({ ...base, followUps: [{ number: 11, mode: 'ask', questions }] },
+        { parentBase: 'topic/x-1', parentPrOpen: true }, cfg, () => {}, deps);
+    assert.deepStrictEqual(calls.order,
+        ['updateIssueBody', 'editLabels', 'recordQuestions', 'addIssue', 'applyIntents', 'addAssignees']);
 });
 
 test('applyFollowUpEnroll: develop 宛てならブランチを確かめない', async () => {

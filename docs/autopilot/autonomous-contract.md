@@ -124,6 +124,8 @@ daemon がすること（既に値があるものは上書きしない・閉じ�
 - 本文の行頭に、無ければ `autopilot-base: <topic>`（親の base が `topic/...` で、その topic がまだあるとき。🧱 infra は除く）と
   `autopilot-after: #<親>`（親の PR が開いていて `sameCode` が false でないとき。`human-task` は除く）を足す。
   topic が develop に入って消えていれば develop 宛て。
+- 書く順序: 本文のディレクティブ → ラベル（🙋）・質問 → Project（Status など）→ 担当。担当つきの Sprint Backlog は次の tick で
+  dispatch されるので、ディレクティブより先に Status と担当を書くと、待たずに develop 宛てで着手しうる。
 
 Bot のトークンが取れない（鍵のファイルが無い）など、環境のせいで続けられないときの例。`reason` に、人間がすること
 （鍵を置き直して流し直す）を書く:
