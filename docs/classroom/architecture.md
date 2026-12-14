@@ -272,7 +272,7 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | `GET` | `/classrooms/google-courses` | Google Classroom のコース一覧 |
 | `GET` | `/classroom-groups/{groupId}/google-course-access` | **押す先生自身が**紐付け先コースの GC 教師かの判定（`{courseId, status, linkedByEmail, linkedByMe}`。status = `teacher` / `notTeacher` / `notLinked` / `unknown`） |
 | `POST` | `/classrooms/google-import` | コースをインポートして課題を作成（`Classrooms` に書き込む） |
-| `POST` | `/classrooms/{id}/google-assignment` | Google Classroom に課題を投稿 |
+| `POST` | `/classrooms/{id}/google-assignment` | Google Classroom に課題を投稿（トピックなし・すぐに公開）。成功すると課題に `googleClassroomCourseWorkId`・`googleClassroomAlternateLink`・`googlePostedAt`（投稿した時刻）を残し、`{courseWorkId, alternateLink, googlePostedAt}` を返す。先生が課題を読む応答（一覧・詳細）は `googlePostedAt` と `googleClassroomCourseWorkId` を出す。`googlePostedAt` より前に投稿した課題は、時刻が分からないので `googlePostedAt` が `null` で、`googleClassroomCourseWorkId` / `googleClassroomAlternateLink` で投稿済みとわかる。二重の投稿は画面の側で止める |
 
 #### Google API 失敗時のレスポンス
 

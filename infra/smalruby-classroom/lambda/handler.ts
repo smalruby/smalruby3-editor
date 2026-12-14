@@ -1193,6 +1193,8 @@ function mapClassroomSummary(item: Record<string, unknown>, identity: TeacherIde
     studentCount: item.studentCount,
     googleClassroomCourseId: item.googleClassroomCourseId || null,
     googleClassroomAlternateLink: item.googleClassroomAlternateLink || null,
+    // 投稿済みの記録 (#3813)。画面が「投稿済み」を出し、二重に投稿しないため。
+    ...googlePostedOf(item),
     createdAt: item.createdAt,
     expiresAt: item.ttl ? new Date((item.ttl as number) * 1000).toISOString() : null,
     coTeacherEmails: readCoTeacherEmails(item),
@@ -1389,6 +1391,7 @@ async function handleGetClassroom(identity: TeacherIdentity, classroomId: string
       studentCount: result.Item.studentCount,
       googleClassroomCourseId: result.Item.googleClassroomCourseId || null,
       googleClassroomAlternateLink: result.Item.googleClassroomAlternateLink || null,
+      ...googlePostedOf(result.Item),
       status: result.Item.status,
       createdAt: result.Item.createdAt,
       expiresAt: result.Item.ttl ? new Date((result.Item.ttl as number) * 1000).toISOString() : null,
@@ -3404,6 +3407,43 @@ export function resolveGoogleCourseId(
   return '';
 }
 
+/**
+ * The UpdateCommand parts that record a successful post to Google Classroom
+ * (#3813): the courseWork id and link (as before) plus when it was posted, so
+ * the teacher's screen can show "posted" and not post the same assignment twice.
+ */
+export function buildGooglePostedUpdate(
+  courseWork: { id: string; alternateLink: string },
+  now: string,
+): { UpdateExpression: string; ExpressionAttributeValues: Record<string, string> } {
+  return {
+    UpdateExpression:
+      'SET googleClassroomCourseWorkId = :cwId, googleClassroomAlternateLink = :link, googlePostedAt = :postedAt',
+    ExpressionAttributeValues: {
+      ':cwId': courseWork.id,
+      ':link': courseWork.alternateLink,
+      ':postedAt': now,
+    },
+  };
+}
+
+/**
+ * The posted-to-Google-Classroom record of an assignment for teacher-facing
+ * responses (#3813). Rows posted before googlePostedAt existed keep only the
+ * courseWork id; their time is unknown and stays null rather than made up.
+ */
+export function googlePostedOf(item: Record<string, unknown> | undefined): {
+  googlePostedAt: string | null;
+  googleClassroomCourseWorkId: string | null;
+} {
+  const postedAt = item?.googlePostedAt;
+  const courseWorkId = item?.googleClassroomCourseWorkId;
+  return {
+    googlePostedAt: typeof postedAt === 'string' && postedAt ? postedAt : null,
+    googleClassroomCourseWorkId: typeof courseWorkId === 'string' && courseWorkId ? courseWorkId : null,
+  };
+}
+
 async function handlePostAssignment(
   identity: TeacherIdentity,
   accessToken: string,
@@ -3480,15 +3520,12 @@ async function handlePostAssignment(
     isGoogleClassroomLinker(identity, linkedByItem) ? 'postCourseWorkAsLinker' : 'postCourseWork',
   ) as { id: string; alternateLink: string };
 
-  // Persist courseWork info to prevent duplicate posting
+  // Persist courseWork info and the posted time to prevent duplicate posting
+  const postedAt = new Date().toISOString();
   await docClient.send(new UpdateCommand({
     TableName: CLASSROOMS_TABLE,
     Key: { classroomId },
-    UpdateExpression: 'SET googleClassroomCourseWorkId = :cwId, googleClassroomAlternateLink = :link',
-    ExpressionAttributeValues: {
-      ':cwId': courseWork.id,
-      ':link': courseWork.alternateLink,
-    },
+    ...buildGooglePostedUpdate(courseWork, postedAt),
   }));
 
   return {
@@ -3496,6 +3533,7 @@ async function handlePostAssignment(
     body: JSON.stringify({
       courseWorkId: courseWork.id,
       alternateLink: courseWork.alternateLink,
+      googlePostedAt: postedAt,
     }),
   };
 }
