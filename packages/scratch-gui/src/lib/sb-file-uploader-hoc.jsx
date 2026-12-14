@@ -36,7 +36,7 @@ import {askStuduinoLoad, confirmStuduinoProjectLoad, readFileAsArrayBuffer} from
 // === Smalruby: Start of open computer file ===
 import {openComputerFile} from './open-computer-file';
 import {getSaveTargetController} from './save-target';
-import {showStandardAlert} from '../reducers/alerts';
+import {closeAlertWithId, showStandardAlert} from '../reducers/alerts';
 // === Smalruby: End of open computer file ===
 
 const messages = defineMessages({
@@ -91,7 +91,8 @@ const SBFileUploaderHOC = function (WrappedComponent) {
             if (!this.props.isTest && openComputerFile({
                 onPicked: this.handlePickedComputerFile,
                 onFallback: this.createFileObjects,
-                onRetry: this.props.onAskToOpenAgain
+                onRetry: this.props.onAskToOpenAgain,
+                onCloseRetry: this.props.onCloseAskToOpenAgain
             })) {
                 return;
             }
@@ -304,6 +305,7 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                 onLoadingStarted,
                 // === Smalruby: Start of open computer file ===
                 onAskToOpenAgain,
+                onCloseAskToOpenAgain,
                 // === Smalruby: End of open computer file ===
                 onSetProjectTitle,
                 projectChanged,
@@ -348,6 +350,7 @@ const SBFileUploaderHOC = function (WrappedComponent) {
         onLoadingStarted: PropTypes.func,
         // === Smalruby: Start of open computer file ===
         onAskToOpenAgain: PropTypes.func,
+        onCloseAskToOpenAgain: PropTypes.func,
         // === Smalruby: End of open computer file ===
         onSetProjectTitle: PropTypes.func,
         projectChanged: PropTypes.bool,
@@ -394,6 +397,7 @@ const SBFileUploaderHOC = function (WrappedComponent) {
         // === Smalruby: Start of open computer file ===
         // The file chooser could not be shown after the picker was blocked or failed (#3548)
         onAskToOpenAgain: () => dispatch(showStandardAlert('computerFileOpenRetry')),
+        onCloseAskToOpenAgain: () => dispatch(closeAlertWithId('computerFileOpenRetry')),
         // === Smalruby: End of open computer file ===
         // transition project state from loading to regular, and close
         // loading screen and file menu

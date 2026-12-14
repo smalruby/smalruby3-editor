@@ -277,6 +277,8 @@ describe('SBFileUploaderHOC with File System Access (#3511)', () => {
         await open();
         expect(window.showOpenFilePicker).not.toHaveBeenCalled();
         expect(document.querySelector('input[type=file]')).not.toBe(null);
+        // 押しなおしたので、「もう一度押してください」の知らせは閉じる
+        expect(alertIds()).toEqual([]);
     });
 
     test('a failed picker without user activation asks to press again, then opens the <input> once', async () => {

@@ -18,6 +18,8 @@ import log from './log';
 
 // 選ぶ画面が失敗したあと、次に押したときは <input> の形で開く（1 回だけ。止められたときは markWriteBlocked が覚える）
 let useInputNext = false;
+// 押しなおしてもらう知らせを出した。次に押したときに閉じる（押しなおしたあとまで残さない）
+let retryShown = false;
 
 /**
  * ファイルを選ぶ画面で作品を開く。
@@ -26,10 +28,15 @@ let useInputNext = false;
  *   writePermission は聞かずに確かめた許可（granted・denied・prompt）。
  * @param {Function} options.onFallback - いまの <input> の形で選びなおす。
  * @param {Function} [options.onRetry] - 人の操作の続きが無く <input> の画面を出せないときに、押しなおしてもらう知らせを出す。
+ * @param {Function} [options.onCloseRetry] - 押しなおしたときに、onRetry で出した知らせを閉じる。
  * @param {object} [options.win] - window の代わり（テスト用）。
  * @returns {boolean} 選ぶ画面で開くなら true（呼ぶ側はほかに何もしない）。使えない環境なら false。
  */
-const openComputerFile = ({ onPicked, onFallback, onRetry, win }) => {
+const openComputerFile = ({ onPicked, onFallback, onRetry, onCloseRetry, win }) => {
+    if (retryShown) {
+        retryShown = false;
+        if (onCloseRetry) onCloseRetry();
+    }
     if (useInputNext) {
         useInputNext = false;
         return false;
@@ -49,6 +56,7 @@ const openComputerFile = ({ onPicked, onFallback, onRetry, win }) => {
             }
             // 続きが無いと <input> の画面は出ないので、押しなおしてもらう（次は <input> の形で開く）
             if (picked.status !== 'blocked') useInputNext = true;
+            retryShown = true;
             onRetry();
             return;
         }
