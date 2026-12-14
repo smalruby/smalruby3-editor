@@ -7,6 +7,7 @@
  * I/O は handler.ts に置き、ここは判断だけを持つ。
  */
 
+import { jstDate } from './ai-usage-lib';
 import { latestCommittedSubmission } from './submission-lib';
 
 /** 生徒の一覧に出す、自分の状態。 */
@@ -115,6 +116,26 @@ export function resolveTodayAssignmentId(
   const id = group && group.todayAssignmentId;
   if (typeof id !== 'string' || !id) return null;
   return activeAssignmentIds.includes(id) ? id : null;
+}
+
+/**
+ * ［今日の授業にする］（#3812）で書く授業日（`sortDate`）。
+ * 授業日は日本時間の日付の 0 時（GUI が `new Date('YYYY-MM-DDT00:00:00')` で作るのと同じ形）にする。
+ * もう今日（日本時間）の授業日で未定でなければ、いまの値を残す（同じ日の課題の並びを崩さないため）。
+ * @param nowMs - いまの時刻（ミリ秒）
+ * @param item - 課題（`sortDate` / `lessonDateUndecided`）
+ * @returns 書く sortDate（ISO 8601）
+ */
+export function todayLessonSortDate(
+  nowMs: number,
+  item: Record<string, unknown> | null | undefined,
+): string {
+  const today = jstDate(nowMs);
+  const current = item && typeof item.sortDate === 'string' ? Date.parse(item.sortDate) : NaN;
+  if (!isNaN(current) && !lessonDateUndecidedOf(item) && jstDate(current) === today) {
+    return item!.sortDate as string;
+  }
+  return new Date(`${today}T00:00:00+09:00`).toISOString();
 }
 
 /**
