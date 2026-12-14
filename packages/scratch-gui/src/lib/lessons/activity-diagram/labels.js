@@ -264,7 +264,7 @@ export const createBlockLabeler = ({
         const text = blockText ? blockText(block) : null;
         if (text) return text;
         const [msgName, valueInput] = EFFECT_BLOCKS[block.opcode];
-        const template = blockName ? blockName(msgName) : null;
+        const template = msgText(msgName, null);
         if (!template) return block.opcode;
         const raw = fieldValue(block, 'EFFECT');
         return fillTemplate(template, [
