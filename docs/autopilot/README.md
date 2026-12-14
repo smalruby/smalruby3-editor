@@ -2034,6 +2034,13 @@ Blocked + `🙋 HITL` にする。
 `Resolving Conflicts` にして終わったら元に戻す。clean に merge できる（コンフリクトしていない）
 なら worker を起動せず push だけする。解消できなければ理由をコメントし、🙋 を付けて人間に渡す。
 
+**汚れた worktree（#3841）**: base 追従は、worktree にコミットしていない変更や未追跡のファイルがあると
+merge を始めない（`skipped-dirty`）。ただし未追跡の生成物（Python のキャッシュ `__pycache__/`・`*.pyc`。
+判定は `phases.js` の `classifyDirtyWorktree`）だけなら、`git clean` で消してから追従する。
+ほかの汚れが残るときに resolve-conflict（ボタン・topic 宛ての自動マージ）を頼まれたら、worker を起動しても
+直せないので、同じ頼みを繰り返さずに **Blocked + 🙋** にし、汚れているファイルの一覧をコメントする
+（Status を動かさない上の決まりの例外。🙋 だけでは理由が見えにくく、Blocked なら自動マージの候補からも外れる）。
+
 ### daemon（常駐・本番運用）
 
 実ワークロードは **常駐 daemon** が回す。Project をポーリングし、着手可能な item を並行上限内で

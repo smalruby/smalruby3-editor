@@ -25,6 +25,8 @@ const {
     resolveBaseRef,
     baseFollowConflictBody,
     resolveConflictFailureBody,
+    classifyDirtyWorktree,
+    dirtyWorktreeBlockBody,
     prConflictState,
     shouldPushAfterFollow,
     parseAfterIssues,
@@ -188,7 +190,8 @@ async function ensureWorktree(issue, pr, base) {
  * 方針:
  *  - rebase ではなく **merge**（既に push 済みの Draft PR ブランチでも force push 不要で追従できる）。
  *    merge commit は bot 名義（`bin/bot-git`）で作る（共有 config は書き換えない）。
- *  - 追従前に worktree がダーティなら触らない（`skipped-dirty`。worker 起動前提でクリーンなはず）。
+ *  - 追従前に worktree がダーティなら触らない（`skipped-dirty` と汚れたファイル `files`。worker 起動前提で
+ *    クリーンなはず）。未追跡の生成物（Python のキャッシュ）だけなら `git clean` で消してから追従する（#3841）。
  *  - base より遅れていなければ何もしない（`current`）。
  *  - コンフリクトしたら `conflict` とコンフリクトしたファイルを返す。既定は `git merge --abort` で
  *    元に戻す。`deps.keepConflict` なら merge 途中のまま残し、AI（resolve-conflict）に解消させる
@@ -209,11 +212,26 @@ async function followBaseBranch(cwd, baseBranch, log, deps = {}) {
     const baseRef = resolveBaseRef(baseBranch);
     const baseName = baseRef.replace(/^origin\//, '');
     const opts = { cwd, maxBuffer: 16 * 1024 * 1024 };
-    // ダーティな worktree では merge できない（安全側で触らない）
+    // ダーティな worktree では merge できない（安全側で触らない）。ただし未追跡の生成物
+    // （Python のキャッシュ）だけなら消してから追従する（#3841。判定は phases.js）
     const { stdout: status } = await exec('git', ['status', '--porcelain'], opts);
     if (status.trim()) {
-        log(`base 追従スキップ: worktree に未コミット変更あり（${baseRef}）`);
-        return { status: 'skipped-dirty', baseRef };
+        const dirty = classifyDirtyWorktree(status);
+        if (dirty.blocking.length) {
+            log(`base 追従スキップ: worktree に未コミット変更あり（${baseRef}）: ${dirty.blocking.slice(0, 5).join(', ')}`);
+            return { status: 'skipped-dirty', baseRef, files: dirty.blocking };
+        }
+        // pathspec は既定で glob として読まれる（`[t].pyc` が `t.pyc` にも当たる）ので、
+        // porcelain に出たパスそのものだけを消すよう `:(literal)` を付ける
+        try {
+            await exec('git', ['clean', '-fd', '--', ...dirty.disposable.map((f) => `:(literal)${f}`)], opts);
+        } catch (e) {
+            // 消せなければ汚れとして返す。例外で抜けると resolve-conflict が理由を出せずに
+            // 次の tick でまた頼み、#3841 と同じ空回りになる
+            log(`base 追従スキップ: 未追跡の生成物を消せない（${baseRef}）: ${e.message}`);
+            return { status: 'skipped-dirty', baseRef, files: dirty.disposable };
+        }
+        log(`base 追従: 未追跡の生成物を消した（${dirty.disposable.join(', ')}）`);
     }
     // 最新 origin を取得（失敗しても致命ではない: 手前の worktree 作成で develop は fetch 済み）
     await exec('git', ['fetch', 'origin', baseName], opts).catch(() => {});
@@ -1875,7 +1893,15 @@ async function dispatchResolveConflict(item, cfg, state, log, deps = {}) {
         const cwd = await io.ensureWorktree(item.issue, pr, baseBranch);
         const follow = await io.followBaseBranch(cwd, baseBranch, (m) => log(`#${item.issue}: ${m}`), { keepConflict: true });
         if (follow.status === 'skipped-dirty') {
-            record('skipped', 'worktree に未コミットの変更があるため触りませんでした');
+            // 汚れは resolve-conflict を頼んでも消えない。何もせずに戻ると、次の tick がまた頼んで
+            // 空回りする（#3841）。繰り返さずに Blocked + 🙋 にし、汚れたファイルを書いて人間へ渡す
+            const files = follow.files || [];
+            record('hitl', `worktree に未コミットの変更があり追従できません: ${files.slice(0, 5).join(', ')}`);
+            await markBlocked({ ...(snapshot || {}), ...item, itemId: itemId || undefined },
+                dirtyWorktreeBlockBody(follow.baseRef, files.map((f) => sanitizeForSurface(f, 200))), cfg, log, {
+                    token: await io.botToken(), findItemId: io.findItemId, setField: io.setField,
+                    postIssueComment: io.postIssueComment, syncFaces: io.syncFaces,
+                }, state);
             return;
         }
         if (follow.status === 'current') {
