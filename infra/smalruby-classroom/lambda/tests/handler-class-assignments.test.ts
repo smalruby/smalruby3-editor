@@ -310,6 +310,91 @@ describe('POST /classrooms/join の classSeatId', () => {
   });
 });
 
+describe('参加の応答の startedBefore（#3844）', () => {
+  const join = (body: Row) => call('POST', '/classrooms/join', { body });
+  const submission = (over: Row = {}): Row => ({
+    classroomId: 'c2', submissionId: 's1', memberId: 'seat-07', status: 'submitted',
+    submittedAt: '2026-10-08T01:00:00.000Z', ttl: FUTURE(), ...over,
+  });
+
+  test('初めての参加は false', async () => {
+    const res = await join({ joinCode: 'abc235', seatNumber: 7, classSeatId: CSID });
+    expect(res.status).toBe(200);
+    expect(res.body.startedBefore).toBe(false);
+  });
+
+  test('同じ classSeatId の参加の行（kick の tombstone）があった席に入り直すと true', async () => {
+    tables.ClassroomMemberships.push(member('c2', 7, { classSeatId: CSID, kicked: true }));
+    const res = await join({ joinCode: 'abc235', seatNumber: 7, classSeatId: CSID });
+    expect(res.status).toBe(200);
+    expect(res.body.startedBefore).toBe(true);
+  });
+
+  test('別の classSeatId の tombstone の席に入っても false', async () => {
+    tables.ClassroomMemberships.push(member('c2', 7, { classSeatId: OTHER_CSID, kicked: true }));
+    const res = await join({ joinCode: 'abc235', seatNumber: 7, classSeatId: CSID });
+    expect(res.status).toBe(200);
+    expect(res.body.startedBefore).toBe(false);
+  });
+
+  test('提出だけがある席（席を立って行が消えた）に入り直すと true', async () => {
+    tables.ClassroomSubmissions.push(submission());
+    const res = await join({ joinCode: 'abc235', seatNumber: 7 });
+    expect(res.status).toBe(200);
+    expect(res.body.startedBefore).toBe(true);
+  });
+
+  test('返却済みの提出も true', async () => {
+    tables.ClassroomSubmissions.push(submission({ status: 'returned' }));
+    expect((await join({ joinCode: 'abc235', seatNumber: 7 })).body.startedBefore).toBe(true);
+  });
+
+  test('アップロード中の提出・TTL が切れた提出・ほかの席の提出は数えない', async () => {
+    tables.ClassroomSubmissions.push(
+      submission({ submissionId: 's1', status: 'uploading' }),
+      submission({ submissionId: 's2', ttl: Math.floor(Date.now() / 1000) - 10 }),
+      submission({ submissionId: 's3', memberId: 'seat-08' }),
+    );
+    expect((await join({ joinCode: 'abc235', seatNumber: 7 })).body.startedBefore).toBe(false);
+  });
+
+  test('クラスに属さない課題でも、提出があれば true', async () => {
+    tables.ClassroomSubmissions.push(submission({ classroomId: 'solo', memberId: 'seat-03' }));
+    const res = await join({ joinCode: 'cde234', seatNumber: 3 });
+    expect(res.status).toBe(200);
+    expect(res.body.startedBefore).toBe(true);
+  });
+
+  test('提出を読めなくても参加は成功し、false', async () => {
+    tables.ClassroomSubmissions.push(submission());
+    mockSend.mockImplementation((cmd: { constructor: { name: string }; input: Row }) => {
+      if (cmd.input.TableName === 'ClassroomSubmissions' && cmd.constructor.name === 'QueryCommand'
+        && cmd.input.ProjectionExpression === undefined) {
+        return Promise.reject(new Error('ProvisionedThroughputExceededException'));
+      }
+      return fakeSend(cmd);
+    });
+    const res = await join({ joinCode: 'abc235', seatNumber: 7 });
+    expect(res.status).toBe(200);
+    expect(res.body.startedBefore).toBe(false);
+  });
+
+  test('移る API も startedBefore を返す（戻ってきたときは true、初めては false）', async () => {
+    const first = await call('POST', '/classrooms/c1/switch', {
+      token: STUDENT, body: { toClassroomId: 'c3' }, pathParameters: { classroomId: 'c1' },
+    });
+    expect(first.status).toBe(200);
+    expect(first.body.startedBefore).toBe(false);
+
+    tables.ClassroomMemberships.push(member('c2', 5, { classSeatId: CSID, sessionToken: 'old' }));
+    const back = await call('POST', '/classrooms/c1/switch', {
+      token: STUDENT, body: { toClassroomId: 'c2' }, pathParameters: { classroomId: 'c1' },
+    });
+    expect(back.status).toBe(200);
+    expect(back.body.startedBefore).toBe(true);
+  });
+});
+
 describe('POST /classrooms/{id}/switch', () => {
   const sw = (toClassroomId: unknown, token = STUDENT) => call('POST', '/classrooms/c1/switch', {
     token, body: { toClassroomId }, pathParameters: { classroomId: 'c1' },

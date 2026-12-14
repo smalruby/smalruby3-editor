@@ -13,6 +13,7 @@ import {
   resolveTodayAssignmentId,
   latestPresenceBySeat,
   todayLessonSortDate,
+  seatStartedBefore,
 } from '../class-assignments-lib';
 
 describe('isValidClassSeatId', () => {
@@ -186,5 +187,38 @@ describe('todayLessonSortDate（今日の授業にする・#3812）', () => {
   test('sortDate が無い・読めないときは今日の 0 時', () => {
     expect(todayLessonSortDate(now, { sortDate: 'bad' })).toBe('2026-12-14T15:00:00.000Z');
     expect(todayLessonSortDate(now, undefined)).toBe('2026-12-14T15:00:00.000Z');
+  });
+});
+
+describe('seatStartedBefore（#3844）', () => {
+  const CSID = '0b6f9a4e-3c2d-4e1f-9a8b-7c6d5e4f3a2b';
+  const nowSec = 1_800_000_000;
+
+  test('前の行も提出も無ければ false', () => {
+    expect(seatStartedBefore({ previousRow: undefined, classSeatId: CSID, submissions: [], nowSec })).toBe(false);
+  });
+
+  test('前の行が同じ classSeatId なら true（kick の tombstone も含む）', () => {
+    expect(seatStartedBefore({
+      previousRow: { classSeatId: CSID, kicked: true }, classSeatId: CSID, submissions: [], nowSec,
+    })).toBe(true);
+  });
+
+  test('前の行の classSeatId がちがう・自分の印が無いときは、行では true にしない', () => {
+    expect(seatStartedBefore({
+      previousRow: { classSeatId: 'other', kicked: true }, classSeatId: CSID, submissions: [], nowSec,
+    })).toBe(false);
+    expect(seatStartedBefore({
+      previousRow: { kicked: true }, classSeatId: null, submissions: [], nowSec,
+    })).toBe(false);
+  });
+
+  test('確定した提出があれば true。アップロード中・TTL が切れたものは数えない', () => {
+    const base = { previousRow: undefined, classSeatId: CSID, nowSec };
+    expect(seatStartedBefore({ ...base, submissions: [{ status: 'submitted', submittedAt: 'a' }] })).toBe(true);
+    expect(seatStartedBefore({ ...base, submissions: [{ status: 'uploading', submittedAt: 'a' }] })).toBe(false);
+    expect(seatStartedBefore({
+      ...base, submissions: [{ status: 'returned', submittedAt: 'a', ttl: nowSec - 1 }],
+    })).toBe(false);
   });
 });

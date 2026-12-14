@@ -9,7 +9,7 @@ smalruby3-editor/
 │   ├── lambda/handler.ts              ← Lambda ハンドラー (全 API ロジック)
 │   ├── lambda/anthropic-client.ts     ← AI 評価の Claude client (WIF。relay と同じ内容)
 │   ├── lambda/standard-source-lib.ts  ← 作るもとにした標準課題 (standardSource) の検証
-│   ├── lambda/class-assignments-lib.ts ← クラスの課題を選ぶ: 自分の状態・並び・今日の課題・［いまの様子］・今日の授業にするときの授業日の判断
+│   ├── lambda/class-assignments-lib.ts ← クラスの課題を選ぶ: 自分の状態・並び・今日の課題・［いまの様子］・今日の授業にするときの授業日の判断・参加の前から取り組んでいたか（`seatStartedBefore`）
 │   ├── lambda/tests/
 │   │   └── handler.integration.test.ts ← 結合テスト
 │   ├── .env.stg / .env.prod           ← ステージ別環境変数
@@ -214,6 +214,7 @@ CDK スタック定義。以下のリソースを作成:
 | `handleCreateSwitchKickRequest()` / `handleGetSwitchKickRequest()` | 生徒: 移る先の席を空けてもらう依頼と、その見張り（`seatFree` / `requestActive`） |
 | `handleGetGroupPresence()` | 先生: ［いまの様子］の、席番号ごとに開いている課題 |
 | `buildJoinedResponse()` | 参加（join）と移る（switch）の共通の応答 |
+| `findStartedBefore()` | 参加の前からその席で取り組んでいたか（`startedBefore`。前の行の `classSeatId` と席の提出から。読めなければ `false`） |
 | `handleDuplicateClassroom()` | 課題の複製（課題コンテンツの S3 オブジェクトコピー含む。採点は `gradingForDuplicate()` で基準だけをコピー） |
 | `handleGetGrading()` / `handleSetGrading()` | 課題の採点の読み書き（予約キー `grading#<classroomId>` の項目。PUT は送ったキーだけを SET）#2422 |
 | `validateGradingUpdate()` / `mergeGrading()` / `gradingOf()` / `gradingByteSize()` / `gradingForDuplicate()` | 採点の検証（大きさの上限）・送ったキーの重ね合わせ・読み出し・全体の大きさ・再利用でコピーする部分 #2422 |

@@ -56,6 +56,34 @@ export function classAssignmentStatus(args: {
 }
 
 /**
+ * 参加（または移る）前から、その席でこの課題に取り組んでいたか（#3844）。
+ * GUI はこれをセッションの `startedBefore` に入れ、ストリームの札を「前回のつづき」にする。
+ * 1. 参加で上書きした前の行が同じ classSeatId を持っていた（kick の tombstone も含む。
+ *    kick されても、その生徒が前に取り組んでいたことは変わらない） → true
+ * 2. その席に確定した提出があり、TTL が切れていない → true
+ *    （提出は席番号で結ぶ。課題の一覧の状態 `classAssignmentStatus` と同じ読み方）
+ * 3. どれも無い → false
+ * @param args - 判断の材料
+ * @param args.previousRow - 参加の put が上書きした前の行（無ければ undefined）
+ * @param args.classSeatId - この参加の classSeatId（クラスに属さなければ undefined）
+ * @param args.submissions - その課題の同じ席番号の提出（GSI で読んだもの）
+ * @param args.nowSec - いまの時刻（秒）
+ * @returns 前から取り組んでいたなら true
+ */
+export function seatStartedBefore(args: {
+  previousRow: Record<string, unknown> | null | undefined;
+  classSeatId: string | null | undefined;
+  submissions: Record<string, unknown>[] | null | undefined;
+  nowSec: number;
+}): boolean {
+  const prev = args.previousRow;
+  if (prev && args.classSeatId && prev.classSeatId === args.classSeatId) return true;
+  const live = (args.submissions || [])
+    .filter(sub => !(typeof sub.ttl === 'number' && sub.ttl < args.nowSec));
+  return latestCommittedSubmission(live) !== null;
+}
+
+/**
  * 課題の授業日が未定か（#3481）。属性の無い古い課題は false。
  * 未定の課題も `sortDate` には作った時刻が入っている（並べる鍵として残す）。
  * @param item - Classrooms の item（または応答の行）
