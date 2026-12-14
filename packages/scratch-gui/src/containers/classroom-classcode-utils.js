@@ -133,10 +133,10 @@ const resolveAutoJoinCode = ({ urlClasscode, teacherJoinCode, session } = {}) =>
 
 /**
  * The phase the student modal opens on. A held session opens the status view,
- * which verifies the session — except when a `?classcode=` URL switches to
- * another class: the switch releases the old seat right away, so verifying
- * the old session would race it, come back 401 and show a "session expired"
- * alert although the URL's class joins fine.
+ * which verifies the session — except when a `?classcode=` URL is another
+ * assignment: the URL flow looks it up and may release the old seat or move
+ * from it, so verifying the old session would race that, come back 401 and
+ * show a "session expired" alert although the URL's assignment joins fine.
  * @param {object} session - Redux classroom state ({role, sessionToken, joinCode, classroomId})
  * @param {?string} urlClasscode - `?classcode=` value, if any
  * @returns {string} 'student-status' or 'student-join'

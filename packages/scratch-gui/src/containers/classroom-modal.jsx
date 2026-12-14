@@ -509,6 +509,12 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         setPhase(classAssignmentsBackPhase);
     }, [clearError, classAssignmentsBackPhase]);
 
+    // A `?classcode=` URL of another assignment of the class moves with the same seat (#3607).
+    // When the held session is no longer alive (kicked or expired: 401 / 410), it cannot move:
+    // go on to the seat selection of the URL's assignment, as before the move existed. Holds
+    // `{toClassroomId, code, data}` of the URL's lookup until the move to that assignment is tried.
+    const urlSwitchFallbackRef = useRef(null);
+
     // Move to another assignment of the class with the same seat (POST /classrooms/{id}/switch).
     // `confirmed`: the student already agreed that the open work is closed (the confirmation
     // before moving), so the start screen does not ask about replacing it again.
@@ -520,6 +526,11 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             setClassAssignmentsNotice(null);
             setIsLoading(true);
             let switched = false;
+            const urlFallback =
+                urlSwitchFallbackRef.current && urlSwitchFallbackRef.current.toClassroomId === to.classroomId
+                    ? urlSwitchFallbackRef.current
+                    : null;
+            if (urlFallback) urlSwitchFallbackRef.current = null;
             try {
                 const data = await classroomAPI.switchClassroom(sessionToken, classroomId, to.classroomId);
                 switched = true;
@@ -569,6 +580,11 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             } catch (err) {
                 if (switched) {
                     showError(translateError(intl, err));
+                } else if (urlFallback && (err.status === 401 || err.status === 410)) {
+                    // The URL's assignment, but the held session is dead: nothing to leave.
+                    setSwitchConfirm(null);
+                    dispatch(clearClassroomSession());
+                    showSeatSelection(urlFallback.code, urlFallback.data);
                 } else if (err.status === 409) {
                     setSwitchConfirm(null);
                     setSwitchKickError(null);
@@ -594,7 +610,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 setIsLoading(false);
             }
         },
-        [classroomState, clearError, dispatch, intl, showError, studentAssignment],
+        [classroomState, clearError, dispatch, intl, showError, showSeatSelection, studentAssignment],
     );
 
     // A row, today's main button or the notice's 「開く」: ask first when the work has unsent changes.
@@ -1086,7 +1102,8 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // - the assignment the student is in now (a session that moved has no join code): go back to
     //   the welcome back screen;
     // - another assignment of the same class: move with the same seat, as the list does (the
-    //   confirmation for the open work, 409 and 400 are shown on the list);
+    //   confirmation for the open work, 409 and 400 are shown on the list); when the held session
+    //   is dead (401 / 410), pick a seat on the URL's assignment instead (urlSwitchFallbackRef);
     // - otherwise: leave the seat and pick one on the URL's assignment.
     const joinFromUrlWithSession = async (action) => {
         const { code, leaveSessionToken, leaveClassroomId } = action;
@@ -1114,9 +1131,13 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         if (next.type === 'switch') {
             // The list is where the move asks and reports (confirmation, 409, 400);
             // 「もどる」 goes to the welcome back screen of the assignment the student is in.
+            // The list is read first: read together, its end would end the loading while the
+            // move is still on, and the rows could be pressed meanwhile.
             setClassAssignmentsBackPhase('student-status');
             setPhase('student-class-assignments');
-            urlFlowRef.current.loadClassAssignments();
+            await urlFlowRef.current.loadClassAssignments();
+            if (leaveSessionToken !== sessionTokenRef.current) return;
+            urlSwitchFallbackRef.current = { toClassroomId: next.to.classroomId, code, data };
             urlFlowRef.current.handleSelectClassAssignment(next.to);
             return;
         }

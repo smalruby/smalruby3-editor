@@ -279,5 +279,50 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
             expect(mockProps.phase).toBe('student-class-assignments');
             expect(mockProps.classAssignmentsNotice).toBeTruthy();
         });
+
+        test('一覧を読み終えてから移る（移っているあいだに読み込み中が外れない）', async () => {
+            mockClasscode = 'aaaaaa';
+            mockLookupClassroom.mockResolvedValue(lookup('c-a'));
+            mockSwitchClassroom.mockResolvedValue(moved);
+            let answerList;
+            mockListClassAssignments.mockReturnValue(
+                new Promise((resolve) => {
+                    answerList = resolve;
+                }),
+            );
+            renderModal(MOVED_SESSION);
+            await flush();
+            await flush();
+
+            expect(mockListClassAssignments).toHaveBeenCalledWith('tok-b', 'c-b');
+            expect(mockSwitchClassroom).not.toHaveBeenCalled();
+
+            answerList({ assignments: [] });
+            await flush();
+            await flush();
+            expect(mockSwitchClassroom).toHaveBeenCalledWith('tok-b', 'c-b', 'c-a');
+            expect(mockProps.phase).toBe('student-joined');
+        });
+
+        test.each([
+            ['退室させられた（410）', 410],
+            ['期限が切れた（401）', 401],
+        ])('持っているセッションが使えない（%s）なら、URL の課題の番号選びへ', async (_label, status) => {
+            mockClasscode = 'aaaaaa';
+            mockLookupClassroom.mockResolvedValue(lookup('c-a'));
+            mockListClassAssignments.mockRejectedValue(Object.assign(new Error('dead'), { status }));
+            mockSwitchClassroom.mockRejectedValue(Object.assign(new Error('dead'), { status }));
+            const store = renderModal(MOVED_SESSION);
+            await flush();
+            await flush();
+            await flush();
+
+            expect(mockSwitchClassroom).toHaveBeenCalledWith('tok-b', 'c-b', 'c-a');
+            expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
+            expect(mockProps.phase).toBe('student-seat');
+            expect(mockProps.error).toBeFalsy();
+            // lookup は 1 回だけ（確かめたときの答えを番号選びに使う）。
+            expect(mockLookupClassroom).toHaveBeenCalledTimes(1);
+        });
     });
 });
