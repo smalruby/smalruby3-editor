@@ -55,9 +55,10 @@ jest.mock('../../../src/lib/analytics', () => ({ __esModule: true, default: { ev
 jest.mock('../../../src/lib/lessons/open-lessons-library.js', () => ({ openAssignmentLessonsLibrary: () => {} }));
 jest.mock('../../../src/containers/use-kick-request-polling.js', () => ({ __esModule: true, default: () => {} }));
 const mockStartSubmit = jest.fn();
+const mockCancelSubmit = jest.fn();
 jest.mock('../../../src/containers/use-student-submit.js', () => ({
     __esModule: true,
-    default: () => ({ handleStartSubmit: mockStartSubmit }),
+    default: () => ({ handleStartSubmit: mockStartSubmit, handleCancelSubmit: mockCancelSubmit }),
 }));
 const mockHandleJoined = jest.fn();
 jest.mock('../../../src/containers/use-student-assignment.js', () => ({
@@ -122,6 +123,7 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
         mockProps = null;
         Object.values(mockApi).forEach((fn) => fn.mockReset());
         mockStartSubmit.mockReset();
+        mockCancelSubmit.mockReset();
         mockHandleJoined.mockReset();
         mockHandleJoined.mockResolvedValue('student-joined');
         mockApi.verifySession.mockResolvedValue({ valid: true, todayAssignmentId: null });
@@ -215,6 +217,35 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
         act(() => mockProps.onSubmitThenSwitch());
         expect(mockStartSubmit).toHaveBeenCalled();
         expect(mockProps.switchConfirm).toBeNull();
+    });
+
+    // 提出の確認で［やめる］を押しても、モーダルを閉じずに、移る前の確認を出した画面へ戻す (#3848)。
+    describe('［やめる］ of the submission started by submit-then-move goes back, not closing the modal (#3848)', () => {
+        test('from the list: back to the list', async () => {
+            renderModal({ projectChanged: true });
+            act(() => mockProps.onOpenClassAssignments());
+            await act(async () => {});
+            act(() => mockProps.onSelectClassAssignment(target));
+            act(() => mockProps.onSubmitThenSwitch());
+            expect(mockStartSubmit).toHaveBeenCalledWith({ cancelTo: 'student-class-assignments' });
+        });
+
+        test('from the class stream: back to the stream', async () => {
+            renderModal({ projectChanged: true });
+            await act(async () => {});
+            expect(mockProps.phase).toBe('student-status');
+            act(() => mockProps.onSelectClassAssignment(target));
+            expect(mockProps.phase).toBe('student-class-assignments');
+            act(() => mockProps.onSubmitThenSwitch());
+            expect(mockStartSubmit).toHaveBeenCalledWith({ cancelTo: 'student-status' });
+        });
+
+        test('the submit button of the previous card keeps closing the modal on ［やめる］', async () => {
+            renderModal();
+            await act(async () => {});
+            act(() => mockProps.onSubmitPrevious({ isCurrent: true }));
+            expect(mockStartSubmit).toHaveBeenCalledWith();
+        });
     });
 
     const moved = {
