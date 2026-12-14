@@ -24,9 +24,14 @@ jest.mock('../../../src/components/classroom-modal/student-joined-confirmation.j
     __esModule: true,
     default: () => <div data-testid="stub-joined" />,
 }));
+// The panel puts 「課題の一覧」 in its header row (#3846): the stub shows it when given the handler.
 jest.mock('../../../src/components/classroom-modal/student-assignment-panel.jsx', () => ({
     __esModule: true,
-    default: () => <div data-testid="stub-assignment-panel" />,
+    default: ({ onOpenClassAssignments }) => (
+        <div data-testid="stub-assignment-panel">
+            {onOpenClassAssignments && <button data-testid="classroom-open-class-assignments" />}
+        </div>
+    ),
 }));
 
 const today = (over = {}) => ({

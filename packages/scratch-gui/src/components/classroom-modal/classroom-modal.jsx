@@ -119,6 +119,9 @@ const ClassroomModal = ({
     // 今日の課題がいま開いている課題のとき、課題パネルには札の 1 行と「前回」のカードを足さない。
     // パネルは 1300×600 にぎりぎり収めているので、主ボタン［はじめる］を押し下げないため（「課題の一覧」だけを足す）。
     const streamCards = stream && (streamFull || !assignmentJustJoined) ? stream : null;
+    // 課題パネルが出ているときは、「課題の一覧」をパネルの下ではなく見出しの行に置く。下に 1 行足すと、
+    // いちばん長いパネル（最後のページで「ほかの始め方」を開いた）が 1300×600 で縦にスクロールするため。
+    const panelClassLinks = showClassLinks && assignmentJustJoined && !streamFull;
 
     return (
         <Modal
@@ -261,6 +264,7 @@ const ClassroomModal = ({
                         onLoadSubmission={onLoadSubmission}
                         studentLesson={studentLesson}
                         onNextPage={onAssignmentNextPage}
+                        onOpenClassAssignments={panelClassLinks ? onOpenClassAssignments : null}
                         onPrevPage={onAssignmentPrevPage}
                         onStartLesson={onStartLesson}
                         onTrack={onTrack}
@@ -306,8 +310,8 @@ const ClassroomModal = ({
                     />
                 )}
 
-                {/* 「課題の一覧」の小さなリンク（EPIC #2704） */}
-                {showClassLinks && (
+                {/* 「課題の一覧」の小さなリンク（EPIC #2704）。課題パネルではパネルの見出しの行に出す */}
+                {showClassLinks && !panelClassLinks && (
                     <div className={partStyles.welcomeLinks}>
                         <StudentTextLink
                             dataTestId="classroom-open-class-assignments"
