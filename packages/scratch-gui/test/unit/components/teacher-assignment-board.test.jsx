@@ -1432,6 +1432,52 @@ describe("TeacherAssignmentBoard — today's assignment and［いまの様子］
         await waitFor(() => expect(byTestId('classroom-board-now-failed')).toBeInTheDocument());
     });
 
+    test('［授業］reads the counts of the rows students have open, without opening them (#3849)', async () => {
+        const onLoadGroupPresence = jest.fn().mockResolvedValue([{ seatNumber: 2, classroomId: 'c2' }]);
+        const onLoadAssignmentSummary = jest.fn().mockResolvedValue({ joined: 1, capacity: 32, submitted: 0 });
+        renderBoard({ classrooms: twoAssignments(), onLoadGroupPresence, onLoadAssignmentSummary });
+        await waitFor(() => expect(byTestId('classroom-board-row-tag-joined-c2').textContent).toContain('1/32'));
+        expect(onLoadAssignmentSummary).toHaveBeenCalledTimes(1);
+        expect(onLoadAssignmentSummary).toHaveBeenCalledWith(expect.objectContaining({ classroomId: 'c2' }));
+        expect(byTestId('classroom-board-row-tag-joined-c1')).not.toBeInTheDocument();
+    });
+
+    test("［授業］also reads today's assignment, where students move to (#3849)", async () => {
+        const onLoadGroupPresence = jest.fn().mockResolvedValue([]);
+        const onLoadAssignmentSummary = jest.fn().mockResolvedValue({ joined: 1, capacity: 32, submitted: 0 });
+        renderBoard({
+            classrooms: twoAssignments(),
+            group: { groupId: 'g1', name: '技術', year: 2026, topics: [], todayAssignmentId: 'c1' },
+            onLoadGroupPresence,
+            onLoadAssignmentSummary,
+            onUpdateGroup: jest.fn(),
+        });
+        await waitFor(() => expect(byTestId('classroom-board-row-tag-joined-c1').textContent).toContain('1/32'));
+        expect(onLoadAssignmentSummary).toHaveBeenCalledTimes(1);
+    });
+
+    test('［いまの様子］reading every 30 seconds does not read the counts (#3849)', async () => {
+        jest.useFakeTimers();
+        try {
+            const onLoadGroupPresence = jest.fn().mockResolvedValue([{ seatNumber: 1, classroomId: 'c1' }]);
+            const onLoadAssignmentSummary = jest.fn().mockResolvedValue({ joined: 1, capacity: 32, submitted: 0 });
+            renderStream({
+                classrooms: twoAssignments(),
+                onLoadGroupPresence,
+                onLoadAssignmentSummary,
+                initialTab: 'now',
+            });
+            await act(async () => {});
+            await act(async () => {
+                jest.advanceTimersByTime(30 * 1000);
+            });
+            expect(onLoadGroupPresence).toHaveBeenCalledTimes(2);
+            expect(onLoadAssignmentSummary).not.toHaveBeenCalled();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
     test('without onLoadGroupPresence there is no［いまの様子］tab', () => {
         renderStream({ classrooms: twoAssignments() });
         expect(byTestId('classroom-board-tab-now')).not.toBeInTheDocument();

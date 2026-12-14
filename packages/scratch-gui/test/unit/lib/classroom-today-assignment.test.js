@@ -1,6 +1,8 @@
 /* eslint-env jest */
 import {
+    BOARD_SUMMARY_MAX,
     PRESENCE_COLOR_COUNT,
+    boardSummaryTargets,
     nowCountsByAssignment,
     pinnedTodayAssignment,
     presenceGrid,
@@ -129,5 +131,41 @@ describe('presenceLegend', () => {
         const classrooms = Array.from({ length: PRESENCE_COLOR_COUNT + 1 }, (_, i) => c(`x${i}`));
         const legend = presenceLegend([{ seatNumber: 1, classroomId: `x${PRESENCE_COLOR_COUNT}` }], classrooms);
         expect(legend[0].colorIndex).toBe(0);
+    });
+});
+
+describe('boardSummaryTargets (#3849)', () => {
+    const seat = (seatNumber, classroomId) => ({ seatNumber, classroomId });
+
+    test('the assignments students have open now, most first, then the list order', () => {
+        const classrooms = [c('a'), c('b'), c('c')];
+        const targets = boardSummaryTargets(classrooms, [seat(1, 'c'), seat(2, 'b'), seat(3, 'c')], null);
+        expect(targets).toEqual([classrooms[2], classrooms[1]]);
+    });
+
+    test("today's assignment comes first even when nobody has it open (a moved student)", () => {
+        const classrooms = [c('a'), c('b')];
+        const targets = boardSummaryTargets(classrooms, [seat(1, 'a')], classrooms[1]);
+        expect(targets).toEqual([classrooms[1], classrooms[0]]);
+    });
+
+    test("today's assignment is not counted twice", () => {
+        const classrooms = [c('a'), c('b')];
+        expect(boardSummaryTargets(classrooms, [seat(1, 'a')], classrooms[0])).toEqual([classrooms[0]]);
+    });
+
+    test('ids that are not active assignments of the list are skipped', () => {
+        const classrooms = [c('a'), c('b', { status: 'archived' })];
+        expect(boardSummaryTargets(classrooms, [seat(1, 'b'), seat(2, 'zzz')], c('other'))).toEqual([]);
+    });
+
+    test(`at most BOARD_SUMMARY_MAX (${BOARD_SUMMARY_MAX}) rows`, () => {
+        const classrooms = Array.from({ length: BOARD_SUMMARY_MAX + 2 }, (_, i) => c(`x${i}`));
+        const seats = classrooms.map((cl, i) => seat(i + 1, cl.classroomId));
+        expect(boardSummaryTargets(classrooms, seats, null)).toHaveLength(BOARD_SUMMARY_MAX);
+    });
+
+    test('nothing to read without seats or today', () => {
+        expect(boardSummaryTargets([c('a')], null, null)).toEqual([]);
     });
 });
