@@ -157,7 +157,10 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
 
         /**
          * Makes the apply of the converter end the conversion. The caller applies the converter
-         * when its result is true: the next call of the HOC waits until then.
+         * when its result is true: the next call of the HOC waits until then. A caller that
+         * decides not to apply it calls `converter.release()` instead (Issue #3664: autosave to a
+         * computer file when the project was replaced during the conversion). Otherwise the next
+         * conversion on the VM waits until the page is loaded again.
          * @param {object} converter - The converter whose result is true.
          * @param {{target: object, code: string}} ruby - The Ruby it was made from.
          * @param {{applied: ?object}} state - The conversion state of the VM.
@@ -171,6 +174,9 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
             // re-conversion on the next tab switch when apply fails and
             // silently lose the user's edits (issue #710).
             const originalApply = converter.apply;
+            // Ends the conversion without the apply. The Ruby stays modified and is not the applied
+            // one, so a waiting call converts it again. `finish` does nothing for a later conversion.
+            converter.release = finish;
             converter.apply = async (...args) => {
                 try {
                     const applied = await originalApply(...args);
