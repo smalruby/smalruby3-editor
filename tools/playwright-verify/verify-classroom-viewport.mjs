@@ -61,6 +61,7 @@ const DOC_SHOT_NAMES = {
     'student-lessons-library-assignment-cleared': ['0323-lessons-library-assignment-cleared.png'],
     // クラスの課題を選ぶ (EPIC #2704・#3403)
     'student-class-assignments': ['0367-student-class-assignments.png'],
+    'student-class-assignments-upcoming': ['0377-student-class-assignments-upcoming.png'],
     'student-joined-today-notice': ['0368-student-joined-today-notice.png'],
     'student-class-assignment-switch-confirm': ['0369-student-class-assignment-switch-confirm.png'],
     'student-class-assignment-switch-kick': ['0370-student-class-assignment-switch-kick.png'],
@@ -1283,6 +1284,8 @@ const courseCount = (page) =>
 // 一番長い状態: 長い課題名の課題 10 個 (トピックなし・トピック 3 つ・📌 あり・状態 4 種)。
 // 課題の一覧は本文・ページともスクロールせず、一覧の枠 ([data-testid="class-assignments-list"]) の中だけが
 // スクロールすること、今日の課題の帯・凡例・［もどる］が見えることを測る。
+// 並びは「今日の課題」の帯 → 過ぎた課題の新しい順 → 閉じた「これからの課題（4）」(#3808)。いちばん長いのは
+// 「これからの課題」を開いたときなので、枠の中のスクロールは開いてから測る。
 const DAY = 24 * 60 * 60 * 1000;
 const lessonDay = (offset) => new Date(Date.now() + offset * DAY).toISOString();
 const CLASS_TOPICS = ['プログラミングの基本（順次・反復・分岐）', 'ゲームを作ろう（センサーと条件分岐）', '計測と制御'];
@@ -1404,15 +1407,30 @@ const measureClassAssignments = (page) =>
     });
 
     await page.locator('[data-testid="classroom-open-class-assignments"]').click();
-    await page.locator('[data-testid="class-assignment-row-c9"]').waitFor({ timeout: 10000 });
+    await page.locator('[data-testid="class-assignments-later-toggle"]').waitFor({ timeout: 10000 });
     await page.waitForTimeout(500);
     await judge(page, {
         who: 'student',
-        name: 'student-class-assignments (10 assignments, 3 topics + no topic, 📌, long names)',
+        name: 'student-class-assignments (10 assignments, 3 topics + no topic, 📌, long names, upcoming folded)',
         shot: 'student-class-assignments',
         primary: '[data-testid="class-assignments-back"]',
     });
+    await page.locator('[data-testid="class-assignments-later-toggle"]').click();
+    await page.locator('[data-testid="class-assignment-row-c9"]').waitFor({ timeout: 10000 });
+    await page.locator('[data-testid="class-assignments-list"]').evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+    });
+    await page.waitForTimeout(300);
+    await judge(page, {
+        who: 'student',
+        name: 'student-class-assignments (upcoming opened, scrolled to the bottom)',
+        shot: 'student-class-assignments-upcoming',
+        primary: '[data-testid="class-assignments-back"]',
+    });
     const ca = await measureClassAssignments(page);
+    await page.locator('[data-testid="class-assignments-list"]').evaluate((el) => {
+        el.scrollTop = 0;
+    });
     const visible = [ca.today, ca.legend, ca.back].every((b) => b !== null && b <= ca.vh);
     // 一覧が枠に収まらない件数なので、枠の中でスクロールしている (= 枠が伸びてページを押し出していない)
     const listScrolls = ca.listScroll !== null && ca.listScroll > ca.listClient;

@@ -1,11 +1,10 @@
 import PropTypes from 'prop-types';
-import React, { useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import {
-    classAssignmentSections,
+    classAssignmentGroups,
     isClassAssignmentDateUndecided,
     lessonDateLabel,
-    todayAssignmentOf,
 } from '../../lib/classroom-class-assignments.js';
 import { formatStudentClassName } from '../../lib/classroom-class-label.js';
 import KickRequestConfirmDialog from './kick-request-confirm-dialog.jsx';
@@ -62,8 +61,9 @@ const StatusBadge = ({ status }) => {
 StatusBadge.propTypes = { status: PropTypes.string };
 
 /**
- * 生徒の「課題の一覧」（クラスの課題を選ぶ・EPIC #2704）。同じクラス（学級）の課題を、トピックごとに授業日の
- * 古い順で並べ、行を押すとその課題へ移る。先生が決めた「今日の課題」を一覧の上に出す（強制で切りかえない）。
+ * 生徒の「課題の一覧」（クラスの課題を選ぶ・EPIC #2704）。同じクラス（学級）の課題を、上から「今日の課題」の帯 →
+ * 過ぎた課題（授業日の新しい順）→ 閉じた「これからの課題（N）」（授業日が先・未定）に並べ（#3808）、行を押すと
+ * その課題へ移る。どちらもトピックの見出しの下に並べる。今日の課題は帯に出すだけ（強制で切りかえない）。
  * 画面の決まりは docs/classroom/ui-ux.md の「クラスの課題を選ぶ」。
  * @param {object} props - component props
  * @param {?object} props.classAssignments - GET /classrooms/{id}/class-assignments の応答
@@ -109,10 +109,33 @@ const StudentClassAssignments = ({
     onSwitchWithoutSubmit,
 }) => {
     const intl = useIntl();
-    const sections = classAssignmentSections(classAssignments);
-    const today = todayAssignmentOf(classAssignments, now);
+    const { today, past, later, laterCount } = classAssignmentGroups(classAssignments, now);
     const seatLabel = String(seatNumber || '').padStart(2, '0');
     const handleSelectToday = useCallback(() => today && onSelect(today.assignment), [today, onSelect]);
+    // 「これからの課題」は閉じておく（生徒はいちばん上を押すので、先の課題を押せる位置に出さない）。
+    const [laterOpen, setLaterOpen] = useState(false);
+    const handleToggleLater = useCallback(() => setLaterOpen((open) => !open), []);
+    const renderSections = (sections) =>
+        sections.map((section) => (
+            <section className={styles.section} key={section.topic || ''}>
+                {section.topic && <h3 className={styles.topic}>{section.topic}</h3>}
+                <ul className={styles.rows}>
+                    {section.assignments.map((item) => (
+                        <ClassAssignmentRow
+                            current={item.classroomId === currentClassroomId}
+                            disabled={isLoading}
+                            item={item}
+                            key={item.classroomId}
+                            pinned={
+                                !!classAssignments.todayAssignmentId &&
+                                item.classroomId === classAssignments.todayAssignmentId
+                            }
+                            onSelect={onSelect}
+                        />
+                    ))}
+                </ul>
+            </section>
+        ));
 
     if (switchKickDialog) {
         return (
@@ -273,26 +296,34 @@ const StudentClassAssignments = ({
                 </div>
             )}
             <div className={styles.list} data-testid="class-assignments-list">
-                {sections.map((section) => (
-                    <section className={styles.section} key={section.topic || ''}>
-                        {section.topic && <h3 className={styles.topic}>{section.topic}</h3>}
-                        <ul className={styles.rows}>
-                            {section.assignments.map((item) => (
-                                <ClassAssignmentRow
-                                    current={item.classroomId === currentClassroomId}
-                                    disabled={isLoading}
-                                    item={item}
-                                    key={item.classroomId}
-                                    pinned={
-                                        !!classAssignments.todayAssignmentId &&
-                                        item.classroomId === classAssignments.todayAssignmentId
-                                    }
-                                    onSelect={onSelect}
-                                />
-                            ))}
-                        </ul>
-                    </section>
-                ))}
+                {renderSections(past)}
+                {laterCount > 0 && (
+                    <div className={styles.later}>
+                        <button
+                            aria-controls="class-assignments-later-rows"
+                            aria-expanded={laterOpen}
+                            className={styles.laterToggle}
+                            data-testid="class-assignments-later-toggle"
+                            type="button"
+                            onClick={handleToggleLater}
+                        >
+                            <span aria-hidden="true" className={styles.laterMark}>
+                                {laterOpen ? '▾' : '▸'}
+                            </span>
+                            <FormattedMessage
+                                defaultMessage="Upcoming assignments ({count})"
+                                description="Folded group at the bottom of the student class assignment list: assignments whose lesson date is later or undecided"
+                                id="gui.classroom.classAssignments.later"
+                                values={{ count: laterCount }}
+                            />
+                        </button>
+                        {laterOpen && (
+                            <div data-testid="class-assignments-later" id="class-assignments-later-rows">
+                                {renderSections(later)}
+                            </div>
+                        )}
+                    </div>
+                )}
             </div>
             <div className={styles.legend} data-testid="class-assignments-legend">
                 <FormattedMessage

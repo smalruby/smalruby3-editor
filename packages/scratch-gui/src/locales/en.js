@@ -2685,6 +2685,7 @@ export default {
     'gui.classroom.classAssignments.back': 'Back',
     'gui.classroom.classAssignments.lessonDate': 'Lesson date {date}',
     'gui.classroom.classAssignments.lessonDateUndecided': 'Lesson date undecided',
+    'gui.classroom.classAssignments.later': 'Upcoming assignments ({count})',
     'gui.classroom.classAssignments.noSeat': 'This assignment has no seat No.{seat}. Please tell your teacher.',
     'gui.classroom.classAssignments.kickRejected': 'Your request for seat {seat} was not accepted.',
     'gui.classroom.classAssignments.todayNotice': "Today's assignment is “{name}”.",

@@ -1,11 +1,17 @@
 /**
  * 生徒の「課題の一覧」（クラスの課題を選ぶ・EPIC #2704）の判断。
  *
- * 生徒は参加した課題と同じクラス（学級）のほかの課題を一覧から選んで移る。並びはサーバー
- * （`GET /classrooms/{id}/class-assignments`）が決めた順（トピックはクラスの順・トピックの中は授業日の古い順）。
- * 画面の決まりは docs/classroom/ui-ux.md の「クラスの課題を選ぶ」。
+ * 生徒は参加した課題と同じクラス（学級）のほかの課題を一覧から選んで移る。サーバー
+ * （`GET /classrooms/{id}/class-assignments`）はトピックはクラスの順・トピックの中は授業日の古い順で返す。
+ * 画面では「今日の課題」の帯 → 過ぎた課題の新しい順 → 閉じた「これからの課題」に並べかえる
+ * （`classAssignmentGroups`）。画面の決まりは docs/classroom/ui-ux.md の「クラスの課題を選ぶ」。
  */
-import { currentAssignmentFor, isLessonDateUndecided, lessonDateKey } from './classroom-class-list-summary.js';
+import {
+    currentAssignmentFor,
+    isLessonDateUndecided,
+    lessonDateKey,
+    localDateKey,
+} from './classroom-class-list-summary.js';
 
 /** 一覧の状態（自分の席番号での状態）。 */
 const CLASS_ASSIGNMENT_STATUSES = ['todo', 'inProgress', 'submitted', 'returned'];
@@ -16,9 +22,19 @@ const CLASS_ASSIGNMENT_STATUSES = ['todo', 'inProgress', 'submitted', 'returned'
  * @param {?object} data - class-assignments の応答
  * @returns {Array<{topic: ?string, assignments: Array<object>}>} 節（課題が無ければ空）
  */
-const classAssignmentSections = (data) => {
-    const assignments = (data && Array.isArray(data.assignments) && data.assignments) || [];
-    const topics = (data && Array.isArray(data.topics) && data.topics) || [];
+const classAssignmentSections = (data) =>
+    sectionsByTopic(
+        (data && Array.isArray(data.assignments) && data.assignments) || [],
+        (data && Array.isArray(data.topics) && data.topics) || [],
+    );
+
+/**
+ * 課題をトピックごとの節に分ける（`classAssignmentSections` の中身）。節の中は渡した順のまま。
+ * @param {Array<object>} assignments - 課題
+ * @param {Array<string>} topics - クラスのトピックの順
+ * @returns {Array<{topic: ?string, assignments: Array<object>}>} 節
+ */
+const sectionsByTopic = (assignments, topics) => {
     const byTopic = new Map();
     for (const item of assignments) {
         const topic = item && item.topic ? item.topic : null;
@@ -71,6 +87,51 @@ const todayAssignmentOf = (data, now) => {
     if (!current) return null;
     const assignment = assignments.find((a) => a.classroomId === current.classroom.classroomId);
     return { assignment, pinned: false };
+};
+
+/**
+ * 生徒の「課題の一覧」の並び（#3808）。生徒は「いちばん上が今日の授業」と思って押すので、
+ * 1. 今日の課題（`todayAssignmentOf`。📌 か、授業日が今日）は一覧の上の帯にだけ出す（一覧の行から外す）。
+ * 2. 授業日が今日かそれより前の課題（過ぎた課題）を**新しい順**に並べる。
+ * 3. 授業日が先の課題と未定の課題は「これからの課題」にまとめる（画面では閉じておく）。先の課題は
+ *    授業日の近い順、未定の課題はその後ろにサーバーの順（作った順）で並べる。
+ * どちらもトピックの節に分け、トピックはクラスの順（`classAssignmentSections` と同じ）。
+ * 「授業をした課題か」は授業日で決める（生徒の参加の記録で決める形は、あとの EPIC）。
+ * @param {?object} data - class-assignments の応答
+ * @param {number} now - いまの時刻（ms epoch）
+ * @param {string} [timeZone] - 時間帯（テスト用。既定は利用者の時間帯）
+ * @returns {{today: ?{assignment: object, pinned: boolean}, past: Array<{topic: ?string, assignments: Array<object>}>,
+ *   later: Array<{topic: ?string, assignments: Array<object>}>, laterCount: number}} 帯・過ぎた課題・これからの課題
+ */
+const classAssignmentGroups = (data, now, timeZone) => {
+    const assignments = (data && Array.isArray(data.assignments) && data.assignments) || [];
+    const topics = (data && Array.isArray(data.topics) && data.topics) || [];
+    const today = todayAssignmentOf(data, now);
+    const todayKey = localDateKey(now, timeZone);
+    const todayId = today ? today.assignment.classroomId : null;
+    const past = [];
+    const upcoming = [];
+    const undecided = [];
+    assignments.forEach((item, order) => {
+        if (!item || item.classroomId === todayId) return;
+        const key = isClassAssignmentDateUndecided(item) ? null : lessonDateKey(item, timeZone);
+        if (!key) undecided.push(item);
+        else if (key <= todayKey) past.push({ item, key, order });
+        else upcoming.push({ item, key, order });
+    });
+    // 同じ授業日ならサーバーの順の後ろ（あとから作った課題）を新しいほうにする。
+    past.sort((a, b) => (a.key === b.key ? b.order - a.order : a.key < b.key ? 1 : -1));
+    upcoming.sort((a, b) => (a.key === b.key ? a.order - b.order : a.key < b.key ? -1 : 1));
+    const later = [...upcoming.map((e) => e.item), ...undecided];
+    return {
+        today,
+        past: sectionsByTopic(
+            past.map((e) => e.item),
+            topics,
+        ),
+        later: sectionsByTopic(later, topics),
+        laterCount: later.length,
+    };
 };
 
 /**
@@ -190,6 +251,7 @@ const evaluateSwitchKickPoll = (result) => {
 
 export {
     CLASS_ASSIGNMENT_STATUSES,
+    classAssignmentGroups,
     classAssignmentSections,
     evaluateSwitchKickPoll,
     forgetClassSeatIdIn,

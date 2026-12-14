@@ -92,6 +92,42 @@
     font-weight: $font-weight-bold;
 }
 
+/* 「これからの課題（N）」: いちばん下にまとめて閉じておく。見出しは灰色にして、過ぎた課題と分ける */
+.later {
+    border-top: 1px dashed #dfe3ec;
+}
+
+.later-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.4rem 0.75rem;
+    border: none;
+    background: none;
+    color: #555f7c;
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: $font-weight-bold;
+    text-align: left;
+    cursor: pointer;
+}
+
+.later-toggle:hover {
+    background-color: #f7f8fb;
+}
+
+.later-toggle:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: -2px;
+}
+
+.later-mark {
+    flex: none;
+    width: 0.8rem;
+}
+
 .rows {
     margin: 0;
     padding: 0;
