@@ -438,8 +438,23 @@ describe('standard assignments (assignments/)', () => {
 
         test('the high school page shows the two upcoming units of 情報I', () => {
             const hs = index.upcoming.filter((u) => u.schoolType === 'hs');
-            expect(hs.map((u) => u.curriculum.map((c) => c.item))).toEqual([['情報I (3)'], ['情報I (4)']]);
+            // プログラミングの単元は (3) の細かい項目まで書く。メッシュの単元は、データを集めて分析する活動・
+            // つながりを設計する活動を足すまでは (3) と (4) の両方を書く（#3617 の Q8・Q10）
+            expect(hs.map((u) => u.curriculum.map((c) => c.item))).toEqual([
+                ['情報I (3) ア(イ)・イ(イ)'],
+                ['情報I (3) ア(イ)', '情報I (4)'],
+            ]);
             expect(index.units.filter((u) => u.schoolType === 'hs')).toEqual([]);
+        });
+
+        test('the pages call the exam notation 共通テスト用プログラム表記, not DNCL', () => {
+            // 「DNCL」は旧課程の情報関係基礎の言語。情報I の試験の表記は「共通テスト用プログラム表記」（#3617 の Q5）
+            expect(readPage('index.html')).not.toContain('DNCL');
+            SCHOOL_TYPES.forEach((type) => {
+                const html = readPage(type, 'index.html');
+                expect(html).not.toContain('DNCL');
+                expect(html).toContain('共通テスト用プログラム表記');
+            });
         });
 
         test('the comparison shows only the materials for the school type', () => {
