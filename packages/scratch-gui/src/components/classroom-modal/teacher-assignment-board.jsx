@@ -27,6 +27,7 @@ import {
 } from '../../lib/classroom-standard-assignments.js';
 import { buildStreamEvents, retentionSummary } from '../../lib/classroom-stream.js';
 import {
+    boardSummaryTargets,
     nowCountsByAssignment,
     pinnedTodayAssignment,
     streamTodayAssignment,
@@ -364,8 +365,9 @@ const formatDateKey = (intl, key) => formatShortDate(intl, `${key}T00:00:00`);
 
 /**
  * The small count tags of an assignment row (#1960): joined / submitted / cleared from the
- * row's summary once it has been loaded (opening the row or the stream card; no extra
- * request for the list), and the not-returned count that the list already has
+ * row's summary once it has been loaded (opening the row, the stream card, or — on opening
+ * ［授業］— the rows students are in, at most BOARD_SUMMARY_MAX・#3849; not every row of the
+ * list), and the not-returned count that the list already has
  * (`unreturnedCount`). A number that is not known is not shown.
  * @param {object} props - component props
  * @param {object} props.classroom - the assignment
@@ -1825,7 +1827,8 @@ const TeacherAssignmentBoard = ({
     // ［いまの様子］と［授業］の「いま N 人」（#2989）: どちらかのタブを開いたときに読み、
     // ［いまの様子］を開いている間（タブが見えている間）は 30 秒ごとに読み直す。
     // 読めなかったときは前に読んだ値を残す（［いまの様子］は読めなかったことを 1 行で出す）。
-    const [presence, setPresence] = useState({ seats: null, failed: false });
+    // `readFor` は読んだときのタブ。［授業］で読んだときだけ、下で行の数も読む（#3849）。
+    const [presence, setPresence] = useState({ seats: null, failed: false, readFor: null });
     const presenceTab = onLoadGroupPresence && (tab === 'now' || tab === 'classwork') ? tab : null;
     useEffect(() => {
         let cancelled = false;
@@ -1835,10 +1838,15 @@ const TeacherAssignmentBoard = ({
             Promise.resolve(onLoadGroupPresence(group.groupId))
                 .then((seats) => {
                     if (cancelled) return;
-                    setPresence((prev) => (seats ? { seats, failed: false } : { seats: prev.seats, failed: true }));
+                    setPresence((prev) =>
+                        seats
+                            ? { seats, failed: false, readFor: presenceTab }
+                            : { seats: prev.seats, failed: true, readFor: presenceTab },
+                    );
                 })
                 .catch(() => {
-                    if (!cancelled) setPresence((prev) => ({ seats: prev.seats, failed: true }));
+                    if (!cancelled)
+                        setPresence((prev) => ({ seats: prev.seats, failed: true, readFor: presenceTab }));
                 });
         };
         if (presenceTab) {
@@ -1851,6 +1859,17 @@ const TeacherAssignmentBoard = ({
         };
     }, [presenceTab, onLoadGroupPresence, group.groupId]);
     const nowCounts = nowCountsByAssignment(presence.seats);
+    // ［授業］を開いた・読み直したとき（presence を読んだとき）、生徒がいる課題の行の数を読む（#3849）:
+    // 今日の課題と、いま開いている生徒がいる課題を、合わせて BOARD_SUMMARY_MAX 件まで。
+    // 一覧のほかの行は、これまでどおり開いたときに読む。［いまの様子］の 30 秒ごとの読み直しでは読まない。
+    useEffect(() => {
+        if (presence.readFor !== 'classwork' || tab !== 'classwork') return;
+        const today = streamTodayAssignment(group, classrooms, Date.now());
+        boardSummaryTargets(classrooms, presence.seats, today ? today.classroom : null).forEach((classroom) =>
+            ensureSummary(classroom, { refresh: true }),
+        );
+        // Only when a presence read lands, not on every render.
+    }, [presence]);
     const handleOpenSeat = useCallback(
         (classroomId, seatNumber) => onSelectClassroom(classroomId, { seatNumber }),
         [onSelectClassroom],

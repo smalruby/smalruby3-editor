@@ -5,7 +5,13 @@ import { useDispatch, useSelector } from 'react-redux';
 import ClassroomModalComponent from '../components/classroom-modal/classroom-modal.jsx';
 import analytics from '../lib/analytics';
 import classroomAPI from '../lib/classroom-api.js';
-import { classStreamOf, isJoinedOn, switchConfirmNeeded } from '../lib/classroom-class-assignments.js';
+import {
+    classAssignmentsBackPhaseOf,
+    classStreamOf,
+    isClassStreamPhase,
+    isJoinedOn,
+    switchConfirmNeeded,
+} from '../lib/classroom-class-assignments.js';
 import { clearClassSeatId, loadClassSeatId, saveClassSeatId } from '../lib/classroom-class-seat-ids-storage.js';
 import {
     loadPendingKickRequest,
@@ -459,12 +465,14 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // The phase now, for a move started from the class stream (#3810): its outcome is shown in the list.
     const phaseRef = useRef(phase);
     phaseRef.current = phase;
+    const assignmentReopenedRef = useRef(assignmentReopened);
+    assignmentReopenedRef.current = assignmentReopened;
     // A move from the class stream that did not happen (seat taken, no seat, an error): the stream
     // replaces the joined / welcome back screen, which shows nothing of it. Open the list, which
     // shows the request to free the seat, the notice and the error (as the confirmation before moving).
     const showSwitchOutcomeInList = useCallback(() => {
         const from = phaseRef.current;
-        if (from !== 'student-joined' && from !== 'student-status') return;
+        if (!isClassStreamPhase(from, assignmentReopenedRef.current)) return;
         setClassAssignmentsBackPhase(from);
         setPhase('student-class-assignments');
     }, []);
@@ -502,10 +510,10 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         clearError();
         setClassAssignmentsNotice(null);
         setSwitchConfirm(null);
-        setClassAssignmentsBackPhase(phase === 'student-joined' ? 'student-joined' : 'student-status');
+        setClassAssignmentsBackPhase(classAssignmentsBackPhaseOf(phase, assignmentReopened));
         setPhase('student-class-assignments');
         loadClassAssignments();
-    }, [clearError, loadClassAssignments, phase]);
+    }, [clearError, loadClassAssignments, phase, assignmentReopened]);
 
     const handleBackFromClassAssignments = useCallback(() => {
         clearError();
@@ -571,7 +579,12 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                     classYear: typeof data.classYear === 'number' ? data.classYear : null,
                     assignmentName: data.assignmentName || null,
                     seatNumber: data.seatNumber,
-                    previousComment: data.previousComment || null,
+                    // The switch answers like a join, so from the list or the class stream its
+                    // previousComment is often the comment on the assignment just left (the same
+                    // lesson). Shown as 「前回の課題」 it is taken for this assignment's comment, so only
+                    // a join code shows it: a join, or a `?classcode=` URL that moves (the next
+                    // lesson's URL opened with last week's session) (#3847).
+                    previousComment: urlFallback ? data.previousComment || null : null,
                 });
                 setSwitchConfirm(null);
                 setAssignmentReopened(false);
@@ -642,7 +655,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 if (phase === 'student-class-assignments') {
                     switchFromPhaseRef.current = phase;
                 } else {
-                    const from = phase === 'student-joined' ? 'student-joined' : 'student-status';
+                    const from = classAssignmentsBackPhaseOf(phase, assignmentReopened);
                     switchFromPhaseRef.current = from;
                     setClassAssignmentsBackPhase(from);
                     setPhase('student-class-assignments');
@@ -651,7 +664,14 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             }
             switchTo(to);
         },
-        [classroomState.classroomId, classroomState.assignmentName, projectChanged, phase, switchTo],
+        [
+            classroomState.classroomId,
+            classroomState.assignmentName,
+            projectChanged,
+            phase,
+            assignmentReopened,
+            switchTo,
+        ],
     );
 
     const handleCancelSwitch = useCallback(() => setSwitchConfirm(null), []);
@@ -740,7 +760,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 { seat: String(pending.seatNumber).padStart(2, '0') },
             ),
         );
-        if (['student-status', 'student-joined'].includes(phase)) {
+        if (isClassStreamPhase(phase, assignmentReopened)) {
             setSwitchConfirm(null);
             setClassAssignmentsBackPhase(phase);
             setPhase('student-class-assignments');

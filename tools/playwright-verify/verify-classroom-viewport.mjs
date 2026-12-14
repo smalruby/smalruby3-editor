@@ -536,6 +536,7 @@ for (const [label, continuable, shots] of [
 
 // ---------- student-assignment (長いページ + 画像 + 前回のコメント・#1793) ----------
 // 最初のページの主ボタンは「つぎのページ」。最後のページ (これも長い) で決めた始め方 + 「ほかの始め方」を開いた状態を測る。
+// クラスに属する課題で、今日の課題がこの課題: 見出しの行に「課題の一覧」が出る (#3846)。
 {
     const LONG_PAGE = `${'ねこを矢印キーで動かして、迷路の壁に当たったらはじめの場所にもどるようにしよう。'.repeat(6)}`;
     const IMAGE = `data:image/svg+xml,${encodeURIComponent(
@@ -544,6 +545,19 @@ for (const [label, continuable, shots] of [
     const { ctx, page } = await studentPage({
         routes: async (p) => {
             await routeContinuable(p);
+            await p.route('**/classrooms/c1/class-assignments', (r) =>
+                r.fulfill({
+                    json: {
+                        groupId: 'g1',
+                        className: LONG_CLASS,
+                        topics: [],
+                        todayAssignmentId: 'c1',
+                        assignments: [
+                            { classroomId: 'c1', name: LONG_ASSIGNMENT, topic: null, sortDate: new Date().toISOString(), status: 'todo' },
+                        ],
+                    },
+                }),
+            );
             await p.route('**/classrooms/c1/assignment', (r) =>
                 r.fulfill({
                     json: {
