@@ -82,7 +82,86 @@ const SHOTS = [
         open: 'ctrl-l0-readiness',
         readiness: [0, 0, 2, 1],
     },
+    // Not a toast: the lesson table opened from a class lesson assignment (チャットをつくろう レッスン 1, all 4,
+    // 1-1 done) with its「おさらい（課題の外）」. The じゅんびチェック missed 数えよう and なかまに合図しよう.
+    { id: '0737', file: '0737-chat-assignment-review-1300x600.png', assignment: true },
 ];
+
+// The class API is stubbed (like verify-classroom-viewport.mjs): a student in a lesson assignment.
+const CHAT_L1 = ['chat-l1-sequence', 'chat-l1-repeat', 'chat-l1-branch', 'chat-l1-read-diagram'];
+const CHAT_LESSON = {
+    courseId: 'chat-wo-tsukurou',
+    challengeIds: CHAT_L1,
+    requiredChallengeIds: [],
+    completion: { type: 'all' },
+    submitWork: false,
+    scoring: null,
+};
+const JOINED_AT = new Date().toISOString();
+const ANSWERED_AT = '2026-11-15T00:30:00.000Z';
+const ASSIGNMENT_STORAGE = {
+    'smalruby:classroom': {
+        role: 'student',
+        classroomId: 'c1',
+        className: '技術 2026年度 / 2年1組',
+        assignmentName: 'チャットをつくろう レッスン 1',
+        joinCode: 'abc234',
+        seatNumber: 7,
+        memberId: 'seat-07',
+        sessionToken: 'stub',
+        joinedAt: JOINED_AT,
+        studentLesson: CHAT_LESSON,
+    },
+    'smalruby:lessonProgress': {
+        version: 1,
+        challenges: {
+            'chat-l1-sequence': { completedAt: '2026-11-15T01:00:00.000Z', courseId: 'chat-wo-tsukurou', lessonId: 'chat-l1' },
+        },
+    },
+    'smalruby:lessonReadiness': {
+        version: 1,
+        courses: {
+            'chat-wo-tsukurou': {
+                answers: {
+                    'blocks-l0-where': { correct: true, answeredAt: ANSWERED_AT },
+                    'blocks-l1-ask-answer': { correct: true, answeredAt: ANSWERED_AT },
+                    'blocks-l1-count': { correct: false, answeredAt: ANSWERED_AT },
+                    'blocks-l1-broadcast': { correct: false, answeredAt: ANSWERED_AT },
+                },
+            },
+        },
+        offered: {},
+    },
+    'smalruby:lessonAssignmentConsent': {
+        [`c1#7#j${JOINED_AT}`]: { answer: 'mine', beforeIds: [], decidedAt: '2026-11-15T00:00:00.000Z' },
+    },
+};
+const routeAssignment = async (page) => {
+    const json = (body) => (r) => r.fulfill({ json: body });
+    await page.route('**/classrooms/lookup', json({ classroomId: 'c1', className: '技術 2026年度 / 2年1組' }));
+    await page.route('**/lesson-progress', json({ challenges: {}, current: null, updatedAt: null }));
+    await page.route('**/continuable-submissions', json({ previous: null, current: null }));
+    await page.route('**/classrooms/c1/assignment', json({ assignment: null, lesson: CHAT_LESSON }));
+    await page.route('**/classrooms/verify-session', json({ valid: true, hasAssignment: false, submission: null }));
+    await page.addInitScript((storage) => {
+        if (window.sessionStorage.getItem('__seeded')) return;
+        window.sessionStorage.setItem('__seeded', '1');
+        for (const [k, v] of Object.entries(storage)) window.localStorage.setItem(k, JSON.stringify(v));
+    }, ASSIGNMENT_STORAGE);
+};
+
+// Open the lesson table from「レッスンを続ける」of the class window (the assignment's challenges only).
+const openAssignmentLibrary = async (page) => {
+    await page.locator('[data-testid="classroom-menu-button"]').waitFor({ timeout: 60000 });
+    await page.$eval('[data-testid="classroom-menu-button"]', (el) => el.click());
+    await page.locator('[data-testid="classroom-continue-lesson-button"]').click();
+    await page.locator('[data-testid="lesson-assignment-band"]').waitFor({ timeout: 10000 });
+    await page.locator('[data-testid="lessons-library-review"]').waitFor({ timeout: 10000 });
+    await page.waitForTimeout(600);
+    // The table scrolls to the next challenge, which hides the course name under the band: show it from the top.
+    await page.$eval('[data-testid="lessons-library-content"]', (el) => el.scrollTo(0, 0));
+    await page.waitForTimeout(300);
+};
 
 // Answer the じゅんびチェック with the given choices, pressing「次へ」after each.
 const answerReadiness = async (page, choices) => {
@@ -136,6 +215,17 @@ for (const shot of SHOTS) {
     const ctx = await browser.newContext({ viewport: VIEWPORT, locale: 'ja-JP' });
     const page = await ctx.newPage();
     try {
+        if (shot.assignment) {
+            await routeAssignment(page);
+            await page.goto(`${BASE}/?no_beforeunload=1&locale=ja`, { waitUntil: 'load' });
+            await openAssignmentLibrary(page);
+            const band = (await page.locator('[data-testid="lesson-assignment-band"]').innerText()).replace(/\s+/g, ' ');
+            console.log(`${shot.id}: ${band}`);
+            await page.screenshot({ path: resolve(SHOT_DIR, shot.file) });
+            if (DOCS_SHOTS) await page.screenshot({ path: resolve(DOCS_DIR, shot.file) });
+            await ctx.close();
+            continue;
+        }
         const lesson = shot.library ? `&lesson=${shot.library}` : '';
         await page.goto(`${BASE}/?no_beforeunload=1&locale=ja${lesson}`, { waitUntil: 'domcontentloaded' });
         await page.waitForFunction(() => Boolean(window.smalruby?.vm && window.smalruby?.lessonGoal), null, {
