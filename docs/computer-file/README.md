@@ -33,6 +33,10 @@ upstream のファイルを変える理由は [ADR 0009](../adr/0009-open-and-sa
 - **コンピューターから読み込む**: 選ぶ画面で 1 つ選ぶ → `.sb3` なら、いまの書きこみの許可を画面を出さずに確かめる（`queryPermission`。
   答えは保存先のコントローラーの `writePermission` に残す。許可の画面は出さない）→ 置きかえの確かめ・Studuino のレッスンの確かめ（upstream のまま）→ 読み込みを名乗って読み込む →
   読み込めたらそのファイルにつなぐ。`.sb`・`.sb2` は開くがつながない。選ぶ画面をキャンセルしたら何も変えない。
+  選ぶ画面が止められた・失敗したら、いまの `<input>` の画面で選びなおす。ただし選ぶ画面は人の操作の続き（user activation）を
+  使い切ることがあり、続きが無いと `<input>` の画面は出ない（押しても何も起きないように見える）。そのため、続きが無いとき
+  （`navigator.userActivation.isActive` が false）は「もう一度押してください」の知らせを出し、次に押したときは選ぶ画面を出さずに
+  `<input>` の画面で開く（止められたときはこのブラウザでは以後ずっと、失敗したときは次の 1 回だけ）。押しなおしたら、その知らせは閉じる。
 - **コンピューターに保存する**: Ruby をブロックへ変える → 保存先と名前を選ぶ画面（名前の候補は「作品名.sb3」）→ そのファイルにつないで書く。
   書けなかったら前の保存先に戻し、「変更あり」のまま知らせる。選ぶ画面をキャンセルしたら何も変えない。
   選ぶ画面か書きこみが端末の設定で止められたら（`SecurityError`・`NotAllowedError`）、その場でダウンロードにし、理由を 1 回だけ知らせる。
@@ -48,7 +52,8 @@ upstream のファイルを変える理由は [ADR 0009](../adr/0009-open-and-sa
 
 ブラウザの `alert`・`confirm`（「〜の内容」という見出しの黒い箱）は使わず、デザインシステムの部品で出す。
 
-- **知らせ**（自動保存を止めた: `conflict`・`missing`・`failed`、書きこみを止めた端末でダウンロードに切りかえた、ファイルに書けなかった）は、
+- **知らせ**（自動保存を止めた: `conflict`・`missing`・`failed`、書きこみを止めた端末でダウンロードに切りかえた、ファイルに書けなかった、
+  読み込むの選ぶ画面を開けなかったので押しなおしてほしい）は、
   画面の上の**注意のアラート**（`lib/alerts/index.jsx` の `computerFile*`。[`../design-system/components/alerts.md`](../design-system/components/alerts.md) の `.warn`）。
   読む前に消えないよう、時間では消さずに閉じるボタンで閉じる。新しい知らせは前の知らせと置きかえる（重ねない）。
   自動保存を止めた理由（redux の `saveTarget.problem`）が外れたら（「直ちに保存」で書けた・つなぎなおした・作品が差しかわった）、
@@ -71,6 +76,7 @@ upstream のファイルを変える理由は [ADR 0009](../adr/0009-open-and-sa
 | 書けなかったので自動保存を止めた | `computerFileAutoSaveFailed` | `computer-file-alert-auto-save-failed` |
 | 書きこみを止めた端末なのでダウンロードにした | `computerFileWriteBlocked` | `computer-file-alert-write-blocked` |
 | ファイルに書けなかった | `computerFileSaveFailed` | `computer-file-alert-save-failed` |
+| 読み込むの選ぶ画面が止められた・失敗し、`<input>` の画面も出せなかった | `computerFileOpenRetry` | `computer-file-alert-open-retry` |
 
 確認のダイアログの `data-testid` は `computer-file-overwrite-dialog`（本文）・`-cancel`・`-overwrite`。
 
