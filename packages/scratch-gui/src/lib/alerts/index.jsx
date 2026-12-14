@@ -419,6 +419,41 @@ const alerts = [
     computerFileAlert('computerFileWriteBlocked', computerFileMessages.writeBlocked, 'write-blocked'),
     computerFileAlert('computerFileSaveFailed', computerFileMessages.saveFailed, 'save-failed'),
     // === Smalruby: End of computer file alerts ===
+    // === Smalruby: Start of google drive save alerts ===
+    // Google ドライブへの保存の知らせ（#3766）。スマホの画面にはメニューバーの「保存中…」が無いので、
+    // ドロワー（components/mobile-drawer）が保存の状態を見て出す。文はメニューバーと同じ
+    {
+        alertId: 'googleDriveSaving',
+        alertType: AlertTypes.STANDARD,
+        clearList: ['googleDriveSaving', 'googleDriveSaved'],
+        content: (
+            <span data-testid="google-drive-saving-alert">
+                <FormattedMessage
+                    defaultMessage="Saving project..."
+                    id="gui.menuBar.savingToGoogleDrive"
+                />
+            </span>
+        ),
+        iconSpinner: true,
+        level: AlertLevels.SUCCESS
+    },
+    {
+        alertId: 'googleDriveSaved',
+        alertType: AlertTypes.STANDARD,
+        clearList: ['googleDriveSaving', 'googleDriveSaved'],
+        content: (
+            <span data-testid="google-drive-saved-alert">
+                <FormattedMessage
+                    defaultMessage="Project saved."
+                    id="gui.menuBar.savedToGoogleDrive"
+                />
+            </span>
+        ),
+        iconURL: successImage,
+        level: AlertLevels.SUCCESS,
+        maxDisplaySecs: 5
+    },
+    // === Smalruby: End of google drive save alerts ===
     // === Smalruby: Start of studuino mode japanese alert ===
     {
         // The Studuino mode does not use the Japanese mode (#3084, containers/studuino-japanese-guard.jsx)
