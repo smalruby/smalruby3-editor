@@ -811,6 +811,8 @@ describe('required and advanced challenges (#2793)', () => {
         'catch-game-wo-tsukurou-ruby',
         // 高校の情報Ⅰのコース H0 の命令一覧・行番号（#3679）
         'info1-h0-japanese-tab',
+        // 情報Ⅰのコース H1 の「条件の順を直す」「白紙から書く」段（#3680）
+        'jun-ni-moshi-kurikaeshi',
         // 情報Ⅰの H2（最小の値の添字・1 つ前の要素・#3681）
         'info1-h2-array',
         // 情報Ⅰの H4（テストで誤りを見つける・関数の中で関数を使う・#3683）

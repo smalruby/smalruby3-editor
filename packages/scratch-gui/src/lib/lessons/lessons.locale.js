@@ -5,6 +5,7 @@
 import { en as catchEn, ja as catchJa, jaHira as catchJaHira } from './catch.locale';
 import { en as chatEn, ja as chatJa, jaHira as chatJaHira } from './chat.locale';
 import { en as controlEn, ja as controlJa, jaHira as controlJaHira } from './control.locale';
+import { en as info1H1En, ja as info1H1Ja, jaHira as info1H1JaHira } from './info1-h1.locale';
 import { en as info1H2En, ja as info1H2Ja, jaHira as info1H2JaHira } from './info1-h2.locale';
 import { en as info1H4En, ja as info1H4Ja, jaHira as info1H4JaHira } from './info1-h4.locale';
 import { en as info1En, ja as info1Ja, jaHira as info1JaHira } from './info1.locale';
@@ -472,6 +473,7 @@ export const ja = {
     ...ruby3Ja,
     ...ruby4Ja,
     ...ruby5Ja,
+    ...info1H1Ja,
     ...info1H2Ja,
     ...info1H4Ja,
 };
@@ -952,6 +954,7 @@ export const jaHira = {
     ...ruby3JaHira,
     ...ruby4JaHira,
     ...ruby5JaHira,
+    ...info1H1JaHira,
     ...info1H2JaHira,
     ...info1H4JaHira,
 };
@@ -1419,6 +1422,7 @@ export const en = {
     ...ruby3En,
     ...ruby4En,
     ...ruby5En,
+    ...info1H1En,
     ...info1H2En,
     ...info1H4En,
 };
