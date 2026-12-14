@@ -55,10 +55,9 @@ jest.mock('../../../src/lib/analytics', () => ({ __esModule: true, default: { ev
 jest.mock('../../../src/lib/lessons/open-lessons-library.js', () => ({ openAssignmentLessonsLibrary: () => {} }));
 jest.mock('../../../src/containers/use-kick-request-polling.js', () => ({ __esModule: true, default: () => {} }));
 const mockStartSubmit = jest.fn();
-const mockCancelSubmit = jest.fn();
 jest.mock('../../../src/containers/use-student-submit.js', () => ({
     __esModule: true,
-    default: () => ({ handleStartSubmit: mockStartSubmit, handleCancelSubmit: mockCancelSubmit }),
+    default: () => ({ handleStartSubmit: mockStartSubmit }),
 }));
 const mockHandleJoined = jest.fn();
 jest.mock('../../../src/containers/use-student-assignment.js', () => ({
@@ -123,7 +122,6 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
         mockProps = null;
         Object.values(mockApi).forEach((fn) => fn.mockReset());
         mockStartSubmit.mockReset();
-        mockCancelSubmit.mockReset();
         mockHandleJoined.mockReset();
         mockHandleJoined.mockResolvedValue('student-joined');
         mockApi.verifySession.mockResolvedValue({ valid: true, todayAssignmentId: null });
