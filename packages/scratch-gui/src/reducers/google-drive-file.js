@@ -36,4 +36,11 @@ const clearGoogleDriveFile = () => ({
     type: CLEAR_GOOGLE_DRIVE_FILE,
 });
 
-export { reducer as default, initialState as googleDriveFileInitialState, setGoogleDriveFile, clearGoogleDriveFile };
+export {
+    reducer as default,
+    initialState as googleDriveFileInitialState,
+    setGoogleDriveFile,
+    clearGoogleDriveFile,
+    SET_GOOGLE_DRIVE_FILE,
+    CLEAR_GOOGLE_DRIVE_FILE,
+};
