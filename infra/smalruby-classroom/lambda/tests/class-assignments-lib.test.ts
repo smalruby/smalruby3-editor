@@ -12,6 +12,7 @@ import {
   sortClassAssignments,
   resolveTodayAssignmentId,
   latestPresenceBySeat,
+  todayLessonSortDate,
 } from '../class-assignments-lib';
 
 describe('isValidClassSeatId', () => {
@@ -153,5 +154,37 @@ describe('latestPresenceBySeat', () => {
       { seatNumber: 1, classroomId: 'c1', lastActiveAt: '2026-12-10T09:10:00.000Z' },
       { seatNumber: 3, classroomId: 'c2', lastActiveAt: '2026-12-10T09:50:00.000Z' },
     ]);
+  });
+});
+
+describe('todayLessonSortDate（今日の授業にする・#3812）', () => {
+  // 2026-12-15 09:00 JST = 2026-12-15T00:00:00Z
+  const now = Date.parse('2026-12-15T00:00:00.000Z');
+
+  test('授業日を日本時間の今日の 0 時（GUI が日付から作る値と同じ形）にする', () => {
+    expect(todayLessonSortDate(now, { sortDate: '2026-12-10T15:00:00.000Z' }))
+      .toBe('2026-12-14T15:00:00.000Z');
+  });
+
+  test('日本時間の日付の境目: UTC の 14:59 はまだ前の日、15:00 から次の日', () => {
+    expect(todayLessonSortDate(Date.parse('2026-12-15T14:59:59.999Z'), {}))
+      .toBe('2026-12-14T15:00:00.000Z');
+    expect(todayLessonSortDate(Date.parse('2026-12-15T15:00:00.000Z'), {}))
+      .toBe('2026-12-15T15:00:00.000Z');
+  });
+
+  test('もう今日（日本時間）の授業日なら、いまの値を残す（同じ日の並びを崩さない）', () => {
+    expect(todayLessonSortDate(now, { sortDate: '2026-12-15T02:30:00.000Z' }))
+      .toBe('2026-12-15T02:30:00.000Z');
+  });
+
+  test('授業日が未定なら、sortDate が今日でも今日の 0 時にする', () => {
+    expect(todayLessonSortDate(now, { sortDate: '2026-12-15T02:30:00.000Z', lessonDateUndecided: true }))
+      .toBe('2026-12-14T15:00:00.000Z');
+  });
+
+  test('sortDate が無い・読めないときは今日の 0 時', () => {
+    expect(todayLessonSortDate(now, { sortDate: 'bad' })).toBe('2026-12-14T15:00:00.000Z');
+    expect(todayLessonSortDate(now, undefined)).toBe('2026-12-14T15:00:00.000Z');
   });
 });

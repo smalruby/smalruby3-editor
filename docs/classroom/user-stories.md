@@ -118,9 +118,13 @@ sequenceDiagram
     UI->>API: POST /classrooms/{id}/google-assignment
     API->>GC: POST courseWork
     GC-->>API: 課題作成完了
+    API->>API: 課題に投稿済み（courseWork の id・リンク・googlePostedAt）を記録
     API-->>UI: 成功
     UI-->>T: 「配信しました！」
 ```
+
+投稿はトピックなし・すぐに公開で行います。投稿済みの記録があるので、画面は「投稿済み」を出し、同じ課題を二度投稿しません。
+単元のトピックへの投稿は、Google の権限（`classroom.topics`）を足す必要があるため、まだ行いません。
 
 ### 5. 課題をアーカイブする
 

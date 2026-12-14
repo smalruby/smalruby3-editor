@@ -9,7 +9,7 @@ smalruby3-editor/
 │   ├── lambda/handler.ts              ← Lambda ハンドラー (全 API ロジック)
 │   ├── lambda/anthropic-client.ts     ← AI 評価の Claude client (WIF。relay と同じ内容)
 │   ├── lambda/standard-source-lib.ts  ← 作るもとにした標準課題 (standardSource) の検証
-│   ├── lambda/class-assignments-lib.ts ← クラスの課題を選ぶ: 自分の状態・並び・今日の課題・［いまの様子］の判断
+│   ├── lambda/class-assignments-lib.ts ← クラスの課題を選ぶ: 自分の状態・並び・今日の課題・［いまの様子］・今日の授業にするときの授業日の判断
 │   ├── lambda/tests/
 │   │   └── handler.integration.test.ts ← 結合テスト
 │   ├── .env.stg / .env.prod           ← ステージ別環境変数
@@ -207,6 +207,8 @@ CDK スタック定義。以下のリソースを作成:
 | `handleMarkNotificationsRead()` | お知らせ既読化 (ids 省略で全既読) |
 | `handleCreateGroup()` / `handleListGroups()` / `handleUpdateGroup()` | 組（グループ）の作成・一覧・更新/アーカイブ |
 | `handleListClassAssignments()` | 生徒: 同じクラスのアクティブな課題の一覧と自分の状態（`class-assignments-lib.ts` で判断） |
+| `hasTaughtAssignment()` / `taughtByAssignment()` | 課題ごとの「授業をしたか」（`taught`）。参加の行を件数だけ数える Query（`Select: 'COUNT'`・外した行は除く・失敗は `false`）。一覧では同時に 16 件まで #3812 |
+| `handleMakeTodayLesson()` | 先生: ［今日の授業にする］。課題をクラスの今日の課題（📌）にし、授業日を今日（日本時間。`class-assignments-lib.ts` の `todayLessonSortDate()`）にする。変える前の授業日を返す #3812 |
 | `handleListMyClassSubmissions()` | 生徒: 自分の提出のふりかえり。同じクラスの課題ごとに、自分の席の最新の提出の画像（`.sb3` は返さない）。席の読み方は `loadSeatClassAssignments()` で課題の一覧と共通 |
 | `handleSwitchClassroom()` | 生徒: 同じクラスの別の課題へ、同じ席番号・ニックネームで移る（`classSeatId` が同じ行は使い直す。ほかの生徒の席は 409） |
 | `handleCreateSwitchKickRequest()` / `handleGetSwitchKickRequest()` | 生徒: 移る先の席を空けてもらう依頼と、その見張り（`seatFree` / `requestActive`） |
