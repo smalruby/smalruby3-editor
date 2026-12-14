@@ -5214,7 +5214,8 @@ function monitorQuestionsView(entries) {
  * - 一度外れて見えたあとに 🙋 が見えたら、人間が考え直して付け直したとみなして消す（#3601）。
  *   外れて見える前に 🙋 が見えるのは、一覧の読み直しが遅れているだけなので残す。
  * 覚えは worker を起こすときに monitor-answers.js の `deliverMonitorAnswers` が消し、Status が Blocked から
- * 動けばここで消える。古い形（数だけ = 外した時刻）は、まだ外れて見えていないものとして読む。
+ * 動けばここで消える。古い形（数だけ = 外した時刻）は、まだ外れて見えていないものとして読む
+ * （覚えはメモリだけで daemon の起動で空になるので、ふだんは来ない。手で作った state への備え）。
  * @param {object} releases issue 番号 → `{ at, seenGone }`
  * @param {object[]} items listItems の結果
  * @returns {object}
