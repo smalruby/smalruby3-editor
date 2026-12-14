@@ -90,8 +90,9 @@ describe('コースの一覧（#2794）', () => {
         expect(chip).toHaveTextContent('高校');
         fireEvent.click(chip);
         expect(chip).toHaveAttribute('aria-pressed', 'true');
+        // 学年の範囲が高校（10〜12）に重なるコース（中 3〜高 1 のようにまたがるコースも出る）
         const highSchool = assignableCourses(COURSES)
-            .filter((c) => c.audience && c.audience.grades[0] >= 10)
+            .filter((c) => c.audience && c.audience.grades[1] >= 10)
             .map((c) => c.id);
         expect(highSchool).toContain('jun-ni-moshi-kurikaeshi');
         expect(rowIds(getByTestId)).toEqual(highSchool);
