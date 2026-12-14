@@ -236,6 +236,27 @@ const classStreamOf = (data, { currentClassroomId, joinedToday = false, now, tim
 };
 
 /**
+ * クラスのストリームと「課題の一覧」のリンクを出す生徒の画面か: 参加完了・おかえりなさいと、参加した直後・
+ * 移った直後の課題パネル（課題のページがある課題・#3846）。「課題を見る」から開き直した課題パネルは作業の途中なので除く。
+ * @param {string} phase - クラスの画面の phase
+ * @param {boolean} assignmentReopened - 課題パネルを「課題を見る」から開き直した
+ * @returns {boolean} ストリームの画面なら true
+ */
+const isClassStreamPhase = (phase, assignmentReopened) =>
+    phase === 'student-joined' ||
+    phase === 'student-status' ||
+    (phase === 'student-assignment' && !assignmentReopened);
+
+/**
+ * 課題の一覧の「もどる」の行き先: 開いた元のストリームの画面。ほかの画面から開いたときはおかえりなさい。
+ * @param {string} phase - 一覧を開いたときの phase
+ * @param {boolean} assignmentReopened - 課題パネルを「課題を見る」から開き直した
+ * @returns {string} もどる先の phase
+ */
+const classAssignmentsBackPhaseOf = (phase, assignmentReopened) =>
+    isClassStreamPhase(phase, assignmentReopened) ? phase : 'student-status';
+
+/**
  * 参加した時刻が、今日（利用者の時間帯）か。
  * @param {?string} joinedAt - 参加した時刻（ISO）
  * @param {number} now - いまの時刻（ms epoch）
@@ -345,11 +366,13 @@ export {
     CLASS_ASSIGNMENT_STATUSES,
     classAssignmentGroups,
     classAssignmentSections,
+    classAssignmentsBackPhaseOf,
     classStreamOf,
     evaluateSwitchKickPoll,
     forgetClassSeatIdIn,
     isClassAssignmentDateUndecided,
     isClassAssignmentsAvailable,
+    isClassStreamPhase,
     isJoinedOn,
     lessonDateLabel,
     parseClassSeatIds,

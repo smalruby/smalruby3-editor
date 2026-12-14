@@ -25,6 +25,7 @@ import StudentAssignmentGoal from './student-assignment-goal.jsx';
 import StudentMainButton from './student-main-button.jsx';
 import StudentPreviousComment from './student-previous-comment.jsx';
 import StudentStartMethod from './student-start-method.jsx';
+import StudentTextLink from './student-text-link.jsx';
 import useReadCountdown from './use-read-countdown.js';
 
 const StudentAssignmentPanel = ({
@@ -42,6 +43,7 @@ const StudentAssignmentPanel = ({
     onClose,
     onLoadSubmission,
     onNextPage,
+    onOpenClassAssignments = null,
     onPrevPage,
     onStartLesson,
     onTrack,
@@ -89,6 +91,23 @@ const StudentAssignmentPanel = ({
                                 seatNumber: String(joinedInfo.seatNumber).padStart(2, '0'),
                             }}
                         />
+                    </div>
+                )}
+                {/* 「課題の一覧」(#3846): right after joining or moving to an assignment in a class. In the
+                    header row, not under the panel: a row more scrolls the longest panel at 1300x600. */}
+                {onOpenClassAssignments && (
+                    <div className={styles.assignmentHeaderLinks}>
+                        <StudentTextLink
+                            dataTestId="classroom-open-class-assignments"
+                            disabled={isLoading}
+                            onClick={onOpenClassAssignments}
+                        >
+                            <FormattedMessage
+                                defaultMessage="Assignment list"
+                                description="Link to the list of the class's assignments on the student screens"
+                                id="gui.classroom.classAssignments.open"
+                            />
+                        </StudentTextLink>
                     </div>
                 )}
                 {pages.length > 1 && (
@@ -224,6 +243,7 @@ StudentAssignmentPanel.propTypes = {
     onClose: PropTypes.func.isRequired,
     onLoadSubmission: PropTypes.func,
     onNextPage: PropTypes.func.isRequired,
+    onOpenClassAssignments: PropTypes.func,
     onPrevPage: PropTypes.func.isRequired,
     onStartLesson: PropTypes.func,
     // sends a classroom_student GA event (#1831)

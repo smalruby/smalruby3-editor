@@ -1,11 +1,13 @@
 import {
     classAssignmentGroups,
+    classAssignmentsBackPhaseOf,
     classAssignmentSections,
     classStreamOf,
     evaluateSwitchKickPoll,
     forgetClassSeatIdIn,
     isClassAssignmentDateUndecided,
     isClassAssignmentsAvailable,
+    isClassStreamPhase,
     isJoinedOn,
     lessonDateLabel,
     parseClassSeatIds,
@@ -410,5 +412,27 @@ describe('isJoinedOn (#3810)', () => {
         expect(isJoinedOn('2026-10-26T23:30:00+09:00', now, 'Asia/Tokyo')).toBe(false);
         expect(isJoinedOn(null, now, 'Asia/Tokyo')).toBe(false);
         expect(isJoinedOn('nope', now, 'Asia/Tokyo')).toBe(false);
+    });
+});
+
+describe('isClassStreamPhase / classAssignmentsBackPhaseOf (#3846)', () => {
+    test.each(['student-joined', 'student-status'])('%s shows the stream and the list goes back to it', (phase) => {
+        expect(isClassStreamPhase(phase, false)).toBe(true);
+        expect(classAssignmentsBackPhaseOf(phase, false)).toBe(phase);
+    });
+
+    test('the assignment panel right after joining or moving shows the stream', () => {
+        expect(isClassStreamPhase('student-assignment', false)).toBe(true);
+        expect(classAssignmentsBackPhaseOf('student-assignment', false)).toBe('student-assignment');
+    });
+
+    test('the assignment panel reopened from 「課題を見る」 does not (the list goes back to the welcome back screen)', () => {
+        expect(isClassStreamPhase('student-assignment', true)).toBe(false);
+        expect(classAssignmentsBackPhaseOf('student-assignment', true)).toBe('student-status');
+    });
+
+    test('other screens do not', () => {
+        expect(isClassStreamPhase('student-submit-confirm', false)).toBe(false);
+        expect(classAssignmentsBackPhaseOf('student-class-assignments', false)).toBe('student-status');
     });
 });

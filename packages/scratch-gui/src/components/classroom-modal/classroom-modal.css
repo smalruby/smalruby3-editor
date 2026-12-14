@@ -3199,9 +3199,19 @@ $seat-tile-min: 36px;
    so the panel spends its height on the page itself (#1201 / #1221). */
 .assignment-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.4rem 0.75rem;
     margin-bottom: 0.6rem;
+}
+
+/* 「課題の一覧」 in the header row (#3846): on the right, just before the pager. */
+.assignment-header-links {
+    margin-left: auto;
+}
+
+.assignment-header-links + .assignment-pager {
+    margin-left: 0;
 }
 
 .assignment-header-title {
