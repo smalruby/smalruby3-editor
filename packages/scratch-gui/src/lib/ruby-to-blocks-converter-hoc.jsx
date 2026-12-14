@@ -62,7 +62,8 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
          * @param {object} [options] - How to convert.
          * @param {boolean} [options.silent] - On an error, only answer a converter with no result:
          *   do not open the tab or show an alert (autosave to a computer file, Issue #3512).
-         * @returns {Promise<object>} The converter. Apply it when its result is true.
+         * @returns {Promise<object>} The converter. Apply it when its result is true, or call its
+         *   `release()` (when it has one) to end the conversion without the apply.
          */
         async targetCodeToBlocks(intl, options) {
             const silent = Boolean(options && options.silent);
@@ -159,7 +160,10 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
 
         /**
          * Makes the apply of the converter end the conversion. The caller applies the converter
-         * when its result is true: the next call of the HOC waits until then.
+         * when its result is true: the next call of the HOC waits until then. A caller that
+         * decides not to apply it calls `converter.release()` instead (Issue #3664: autosave to a
+         * computer file when the project was replaced during the conversion). Otherwise the next
+         * conversion on the VM waits until the page is loaded again.
          * @param {object} converter - The converter whose result is true.
          * @param {{target: object, code: string, intl: object}} ruby - The Ruby it was made from,
          *   and the intl for the messages of the module sync.
@@ -174,6 +178,9 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
             // re-conversion on the next tab switch when apply fails and
             // silently lose the user's edits (issue #710).
             const originalApply = converter.apply;
+            // Ends the conversion without the apply. The Ruby stays modified and is not the applied
+            // one, so a waiting call converts it again. `finish` does nothing for a later conversion.
+            converter.release = finish;
             converter.apply = async (...args) => {
                 try {
                     const applied = await originalApply(...args);

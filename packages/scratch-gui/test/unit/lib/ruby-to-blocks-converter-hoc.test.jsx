@@ -406,6 +406,55 @@ describe('RubyToBlocksConverterHOC', () => {
             expect(thirdApply).toHaveBeenCalledTimes(1);
         });
 
+        // #3664: autosave to a computer file does not apply a conversion made for a project that
+        // was replaced meanwhile. Releasing the converter lets the waiting calls go on, and they
+        // convert again: the Ruby was not applied.
+        test('a call after the converter was released without the apply converts again', async () => {
+            const firstApply = jest.fn(() => Promise.resolve());
+            const secondApply = jest.fn(() => Promise.resolve());
+            targetCodeToBlocks
+                .mockResolvedValueOnce({ result: true, errors: [], apply: firstApply })
+                .mockResolvedValueOnce({ result: true, errors: [], apply: secondApply });
+            const { targetCodeToBlocksProp } = renderHOC({ dnclMode: false }, modifiedRuby);
+
+            const firstConverter = await targetCodeToBlocksProp(null);
+            const second = targetCodeToBlocksProp(null);
+            firstConverter.release();
+            const secondConverter = await second;
+            expect(targetCodeToBlocks).toHaveBeenCalledTimes(2);
+            expect(firstApply).not.toHaveBeenCalled();
+            await secondConverter.apply();
+            expect(secondApply).toHaveBeenCalledTimes(1);
+        });
+
+        test('a release after the apply does not let a later conversion run beside another', async () => {
+            const conversion = deferred();
+            const apply = jest.fn(() => Promise.resolve());
+            targetCodeToBlocks
+                .mockResolvedValueOnce({ result: true, errors: [], apply })
+                .mockReturnValueOnce(conversion.promise);
+            const { targetCodeToBlocksProp } = renderHOC({ dnclMode: false }, modifiedRuby);
+
+            const firstConverter = await targetCodeToBlocksProp(null);
+            await firstConverter.apply();
+            // the Ruby is still modified in the mock store: the next call converts again
+            const second = targetCodeToBlocksProp(null);
+            await Promise.resolve();
+            firstConverter.release();
+            let thirdStarted = false;
+            const third = targetCodeToBlocksProp(null).then((converter) => {
+                thirdStarted = true;
+                return converter;
+            });
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(thirdStarted).toBe(false);
+            conversion.resolve({ result: true, errors: [], apply });
+            await (await second).apply();
+            await third;
+            expect(thirdStarted).toBe(true);
+        });
+
         test('three calls at the same time make one conversion', async () => {
             const conversion = deferred();
             const apply = jest.fn(() => Promise.resolve());

@@ -30,7 +30,12 @@ const ComputerFileAutoSave = ({ intl, targetCodeToBlocks, vm }) => {
                 const converter = await latest.current.targetCodeToBlocks(latest.current.intl, { silent: true });
                 // Ruby・日本語に誤りがある: 画面を出さずに見送り、「変更あり」を残す（F2）
                 if (!converter.result) return { written: false, reason: 'ruby-error' };
-                if (controller.generation !== generation) return { written: false, reason: 'stale' };
+                if (controller.generation !== generation) {
+                    // apply しないときは、変換のロックを外す。外さないと、あとの変換（タブを離れる・緑の旗・保存・提出）が
+                    // ページを読み込み直すまで待ち続ける（#3664）。「変更あり」は残るので、あとの変換がもう一度変える
+                    if (converter.release) converter.release();
+                    return { written: false, reason: 'stale' };
+                }
                 // ほかのスプライトの同じモジュールへの写しも、apply の中で HOC が行う（v2）
                 await converter.apply();
             } catch (error) {
