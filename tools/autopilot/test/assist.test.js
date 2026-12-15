@@ -12,7 +12,7 @@ const {
     renderMonitorAnswersForPrompt, ASSIST_QUESTION_ID, HITL_LABEL,
 } = require('../src/phases');
 const { createAnswerStore, recordHitlQuestions, answerOnce } = require('../src/monitor-answers');
-const { inboxModel } = require('../src/monitor-inbox');
+const { inboxModel, inboxAskCount, INBOX_CLIENT_FNS } = require('../src/monitor-inbox');
 const { assistHandoffText, assistSummary, ASSIST_CLIENT_FNS } = require('../src/monitor-assist');
 const { resolveRunOutcome, HITL_KINDS, EPIC_CHILD_ALLOWED_HITL } = require('../src/epic-flow');
 const { VALID_HITL_KINDS } = require('../src/contract');
@@ -146,6 +146,17 @@ test('inboxModel: open assists go to their own list, not to questions', () => {
     assert.deepEqual(m.questions.map((x) => x.issue), [1]);
     assert.deepEqual(m.assists.map((x) => x.issue), [2]);
     assert.deepEqual(m.answered.map((x) => x.issue), [3]);
+});
+
+test('inboxAskCount: assists count toward the desk even when there are no questions', () => {
+    // 頼みだけのときに作業机が「載っているものはありません」・0 件にならない
+    const a = { issue: 2, status: 'open', questions: assistToQuestions(HUMAN), assist: HUMAN };
+    const q = { issue: 1, status: 'open', questions: [{ id: 'q1', text: 't', options: [] }], assist: null };
+    assert.equal(inboxAskCount(inboxModel({ items: [], monitorQuestions: [a] }, null)), 1);
+    assert.equal(inboxAskCount(inboxModel({ items: [], monitorQuestions: [a, q] }, null)), 2);
+    assert.equal(inboxAskCount(inboxModel({ items: [], monitorQuestions: [] }, null)), 0);
+    assert.equal(inboxAskCount(null), 0);
+    assert.ok(INBOX_CLIENT_FNS.includes(inboxAskCount));
 });
 
 test('assistSummary: one line with who and the estimate', () => {

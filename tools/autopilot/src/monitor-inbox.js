@@ -154,6 +154,17 @@ function inboxModel(board, learnings) {
 }
 
 /**
+ * 人間の答え・手伝いを待っている件数（「答えが要る」+「🤝 手伝ってほしい」・#3821）。作業机の件数・空の表示・
+ * 帯のバッジ・タブの件数はこれで数える（頼みを質問から分けたので、questions だけで数えると頼みだけのときに 0 になる）。
+ * @param {{questions?:object[], assists?:object[]}} m {@link inboxModel} の結果
+ * @returns {number}
+ */
+function inboxAskCount(m) {
+    const d = m || {};
+    return (d.questions || []).length + (d.assists || []).length;
+}
+
+/**
  * 「作業机」を開け閉めするキー（`[`）。入力欄の中と、⌘ / Ctrl / Alt との組み合わせでは効かない。
  * キーの位置ではなく文字（`key`）で見る（JIS 配列では `[` の位置がちがう）。
  * @param {{key:string, metaKey?:boolean, ctrlKey?:boolean, altKey?:boolean, inInput?:boolean}} ev
@@ -618,12 +629,12 @@ const NOW_MODES = [['auto', '自動'], ['next', '次の動き'], ['time', '時�
 
 /** ブラウザへ埋め込む関数（順序は問わない。どれも自己完結） */
 const INBOX_CLIENT_FNS = [
-    itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
+    itemSem, epicSem, inboxModel, inboxAskCount, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
     agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref, boardNow, boardRowRunning, boardEpicRunning, boardSweepDelay,
 ];
 
 module.exports = {
-    itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
+    itemSem, epicSem, inboxModel, inboxAskCount, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
     agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref, boardNow, boardRowRunning, boardEpicRunning, boardSweepDelay, NOW_MODES,
     INBOX_CLIENT_FNS,
 };

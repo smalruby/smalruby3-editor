@@ -1991,7 +1991,7 @@ function renderInbox(d) {
         + fy.start.length + '（いまは進めないと置いたもの。始めてよければ AI に渡す）</summary>' + fy.start.map(fyRow).join('') + '</details>' : '')
     : '';
   renderRail(m);
-  const total = m.questions.length + m.learn.length + fy.counts.total;
+  const total = inboxAskCount(m) + m.learn.length + fy.counts.total;
   document.getElementById('inboxcount').textContent = total + ' 件';
   document.getElementById('inbox-empty').hidden = total > 0 || m.answered.length > 0;
   restoreTipFocus(focusTip);
@@ -2332,7 +2332,7 @@ window.addEventListener('ap-desk-read', (ev) => {
 // 閉じた帯の件数（答え・学び・人間待ち）。0 件も薄く出して「無い」ことが分かるようにする
 function renderRail(m) {
   const b = (cls, n, label, tip) => '<span class="rb ' + cls + (n ? '' : ' zero') + '" title="' + esc(tip + ' ' + n + ' 件') + '"><b>' + n + '</b><span>' + label + '</span></span>';
-  document.getElementById('railbadges').innerHTML = b('c-human', m.questions.length, '答え', '答えが要る')
+  document.getElementById('railbadges').innerHTML = b('c-human', inboxAskCount(m), '答え', '答えが要る・手伝ってほしい')
     + b('c-notice', m.learn.length, '学び', '確かめてほしい学び') + b('c-idle', lastForYou.counts.total, 'すること', '人間がすること');
 }
 const wideLayout = () => window.matchMedia('(min-width: 900px)').matches;
@@ -2343,7 +2343,7 @@ function renderTabs() {
   const d = lastBoard || {};
   const m = lastInbox;
   const counts = {
-    inbox: m.questions.length + m.learn.length + lastForYou.counts.total,
+    inbox: inboxAskCount(m) + m.learn.length + lastForYou.counts.total,
     board: (d.epicGroups || []).length,
     hist: (d.history || []).length,
     tasks: (lastTasks && lastTasks.tasks ? lastTasks.tasks.length : 0) + (lastLearn ? lastLearn.count || 0 : 0),
