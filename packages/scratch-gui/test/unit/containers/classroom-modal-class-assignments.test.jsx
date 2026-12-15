@@ -253,15 +253,112 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
         (submissionStatus) => {
             renderModal({ projectChanged: true, classroom: { ...session, submissionStatus } });
             act(() => mockProps.onSelectClassAssignment(target));
-            expect(mockProps.switchConfirm).toEqual({ to: target, fromName: 'はじめに', fromSubmitted: true });
+            expect(mockProps.switchConfirm).toEqual({
+                to: target,
+                fromName: 'はじめに',
+                fromSubmitted: true,
+                fromExpired: false,
+            });
         },
     );
+
+    describe('the current assignment is past its storage period (#3877)', () => {
+        const expiredList = { ...list, currentExpired: true, assignments: [list.assignments[1]] };
+
+        test('the list opens with the live assignments and the name of the current one', async () => {
+            mockApi.listClassAssignments.mockResolvedValue(expiredList);
+            renderModal();
+            await act(async () => {
+                await mockProps.onOpenClassAssignments();
+            });
+            expect(mockProps.phase).toBe('student-class-assignments');
+            expect(mockProps.error).toBeFalsy();
+            expect(mockProps.classAssignments.currentExpired).toBe(true);
+            expect(mockProps.classroomState.assignmentName).toBe('はじめに');
+        });
+
+        test('the welcome back screen shows today’s card, without a card of the expired one', async () => {
+            mockApi.listClassAssignments.mockResolvedValue(expiredList);
+            renderModal();
+            await act(async () => {});
+            expect(mockProps.classStream.today.assignment.classroomId).toBe('a2');
+            expect(mockProps.classStream.today.isCurrent).toBe(false);
+            expect(mockProps.classStream.current).toBeNull();
+        });
+
+        test('moves to a live assignment of the class', async () => {
+            mockApi.listClassAssignments.mockResolvedValue(expiredList);
+            mockApi.switchClassroom.mockResolvedValue({
+                classroomId: 'a2',
+                className: '6年1組',
+                assignmentName: 'めいろ',
+                seatNumber: 3,
+                memberId: 'seat-03',
+                sessionToken: 'tok2',
+                classSeatId: 'mark',
+            });
+            renderModal();
+            await act(async () => {
+                await mockProps.onOpenClassAssignments();
+            });
+            await act(async () => {
+                await mockProps.onSelectClassAssignment(target);
+            });
+            expect(mockApi.switchClassroom).toHaveBeenCalledWith('tok1', 'a1', 'a2');
+            expect(mockProps.phase).toBe('student-joined');
+        });
+
+        test('the confirmation before moving does not offer to submit to the expired assignment', async () => {
+            mockApi.listClassAssignments.mockResolvedValue(expiredList);
+            renderModal({ projectChanged: true });
+            await act(async () => {
+                await mockProps.onOpenClassAssignments();
+            });
+            act(() => mockProps.onSelectClassAssignment(target));
+            expect(mockApi.switchClassroom).not.toHaveBeenCalled();
+            expect(mockProps.switchConfirm).toEqual({
+                to: target,
+                fromName: 'はじめに',
+                fromSubmitted: false,
+                fromExpired: true,
+            });
+            // Even if asked, it never starts a submission to the expired assignment.
+            act(() => mockProps.onSubmitThenSwitch());
+            expect(mockStartSubmit).not.toHaveBeenCalled();
+        });
+
+        test('the list says it expired only after the confirmation was made: never starts a submission', async () => {
+            let answerList;
+            mockApi.listClassAssignments.mockImplementation(
+                () =>
+                    new Promise((resolve) => {
+                        answerList = resolve;
+                    }),
+            );
+            renderModal({ projectChanged: true });
+            // The welcome back screen asks for the list of the class stream; it has not answered yet.
+            await act(async () => {});
+            act(() => mockProps.onSelectClassAssignment(target));
+            expect(mockProps.switchConfirm.fromExpired).toBe(false);
+            await act(async () => {
+                answerList(expiredList);
+            });
+            expect(mockProps.classAssignments.currentExpired).toBe(true);
+            act(() => mockProps.onSubmitThenSwitch());
+            expect(mockStartSubmit).not.toHaveBeenCalled();
+        });
+    });
 
     test('asks before moving when the work changed, and submit-then-move opens the submission', async () => {
         renderModal({ projectChanged: true });
         act(() => mockProps.onSelectClassAssignment(target));
         expect(mockApi.switchClassroom).not.toHaveBeenCalled();
-        expect(mockProps.switchConfirm).toEqual({ to: target, fromName: 'はじめに', fromSubmitted: false });
+        expect(mockProps.switchConfirm).toEqual({
+            to: target,
+            fromName: 'はじめに',
+            fromSubmitted: false,
+            fromExpired: false,
+        });
         act(() => mockProps.onSubmitThenSwitch());
         expect(mockStartSubmit).toHaveBeenCalled();
         expect(mockProps.switchConfirm).toBeNull();
@@ -623,6 +720,7 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
                 to: { classroomId: 'a2', name: 'めいろ' },
                 fromName: 'はじめに',
                 fromSubmitted: false,
+                fromExpired: false,
             });
             expect(loadPendingKickRequest()).toBeNull();
         });

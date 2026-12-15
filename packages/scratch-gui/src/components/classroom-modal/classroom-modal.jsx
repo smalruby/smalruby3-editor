@@ -229,6 +229,7 @@ const ClassroomModal = ({
                         classAssignments={classAssignments}
                         classYear={typeof classroomState?.classYear === 'number' ? classroomState.classYear : null}
                         currentClassroomId={classroomState?.classroomId || null}
+                        currentName={classroomState?.assignmentName || null}
                         error={error}
                         isLoading={isLoading}
                         notice={classAssignmentsNotice}

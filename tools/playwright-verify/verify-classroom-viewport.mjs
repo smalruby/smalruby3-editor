@@ -66,6 +66,8 @@ const DOC_SHOT_NAMES = {
     'student-class-assignment-switch-confirm': ['0369-student-class-assignment-switch-confirm.png'],
     'student-class-assignment-switch-kick': ['0370-student-class-assignment-switch-kick.png'],
     'student-class-assignments-kick-pending': ['0371-student-class-assignments-kick-pending.png'],
+    'student-class-assignments-expired': ['0385-student-class-assignments-expired.png'],
+    'student-class-assignment-switch-confirm-expired': ['0386-student-class-assignment-switch-confirm-expired.png'],
     'student-status-stream': ['0372-student-welcome-stream.png'],
     'student-status-stream-current': ['0383-student-welcome-stream-current.png'],
     'student-status-stream-leave': ['0384-student-welcome-stream-leave-confirm.png'],
@@ -1535,6 +1537,64 @@ const measureClassAssignments = (page) =>
         name: 'student-class-assignments (kick request pending notice)',
         shot: 'student-class-assignments-kick-pending',
         primary: '[data-testid="class-assignments-back"]',
+    });
+    await ctx.close();
+}
+
+// 3. いまの課題 (c1) の保存期限が切れた (#3877): 一覧は期限内の課題だけで currentExpired。
+//    おかえりなさいに今日の課題のカード → 課題の一覧に理由の 1 行 → 移る前の確認 (提出を勧めない)
+{
+    const data = {
+        ...CLASS_ASSIGNMENTS,
+        currentExpired: true,
+        assignments: CLASS_ASSIGNMENTS.assignments.filter((a) => a.classroomId !== 'c1'),
+    };
+    const { ctx, page } = await studentPage({
+        storage: { 'smalruby:classroom': session({ groupId: 'g1', classYear: 2026 }) },
+        routes: async (p) => {
+            await routeWelcomeBack(null)(p);
+            await p.route('**/classrooms/c1/class-assignments', (r) => r.fulfill({ json: data }));
+            await p.route('**/classrooms/verify-session', (r) =>
+                r.fulfill({ json: { valid: true, hasAssignment: true, submission: null, todayAssignmentId: 'c4' } }),
+            );
+        },
+    });
+    await addBlock(page);
+    await openModal(page);
+    await page.locator('[data-testid="classroom-stream-today"]').waitFor({ timeout: 10000 });
+    await page.waitForTimeout(800);
+    const hasCurrent = await page.locator('[data-testid="classroom-stream-current"]').count();
+    record({
+        who: 'student',
+        name: 'welcome back (current assignment expired): no card of the expired assignment',
+        ok: hasCurrent === 0,
+        modal: '-',
+        body: '-',
+        page: '-',
+    });
+    await judge(page, {
+        who: 'student',
+        name: 'student-status (welcome back: current assignment expired, today card)',
+        shot: 'student-status-stream-expired',
+        primary: '[data-testid="classroom-leave"]',
+    });
+    await page.locator('[data-testid="classroom-open-class-assignments"]').click();
+    await page.locator('[data-testid="class-assignments-expired"]').waitFor({ timeout: 10000 });
+    await page.waitForTimeout(500);
+    await judge(page, {
+        who: 'student',
+        name: 'student-class-assignments (current assignment expired: 1-line reason + live assignments)',
+        shot: 'student-class-assignments-expired',
+        primary: '[data-testid="class-assignments-back"]',
+    });
+    await page.locator('[data-testid="class-assignment-row-c2"]').click();
+    await page.locator('[data-testid="class-assignment-switch-move"]').waitFor({ timeout: 10000 });
+    await page.waitForTimeout(300);
+    await judge(page, {
+        who: 'student',
+        name: 'student-class-assignments (switch confirm from an expired assignment)',
+        shot: 'student-class-assignment-switch-confirm-expired',
+        primary: '[data-testid="class-assignment-switch-move"]',
     });
     await ctx.close();
 }

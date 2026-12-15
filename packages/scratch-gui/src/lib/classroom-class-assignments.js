@@ -167,7 +167,8 @@ const lessonDateLabel = (sortDate, timeZone) => {
  *   授業日が未定の課題は前回にしない。無ければ null（1 回目の授業）。その席で前回に取り組んだ記録が無い（状態が
  *   「まだ」。休んだ生徒・新しく座った席）ときも null（#3864）。
  * - いまの課題（`current`・#3854）: いま開いている課題が今日の課題でも前回でもないときだけ、その課題。
- *   ほかのときは null（今日の課題・前回のカードが、いまの課題を出している）。
+ *   ほかのときは null（今日の課題・前回のカードが、いまの課題を出している）。いまの課題の保存期限が切れた
+ *   （応答の `currentExpired`・#3877）ときも null。
  * @param {?object} data - class-assignments の応答
  * @param {object} options - いまの状態
  * @param {?string} options.currentClassroomId - いま開いている課題
@@ -207,8 +208,15 @@ const classStreamOf = (data, { currentClassroomId, joinedToday = false, now, tim
     const needsSubmitOf = (item) => item.status !== 'submitted' && item.status !== 'returned';
     // いま開いている課題が今日の課題でも前回でもないとき（#3854）: その課題も出さないと、続ける・出すができない。
     // 一覧に無い（アーカイブされた・読み違い）ときも、名前はセッションのもので出せるので classroomId だけで返す。
+    // いまの課題の保存期限が切れた（`currentExpired`・#3877）ときは出さない: もう続けることも出すこともできず、
+    // 生徒は今日の課題のカードか一覧から、期限内の課題へ移る。
     let current = null;
-    if (currentClassroomId && !todayIsCurrent && !(previous && previous.item.classroomId === currentClassroomId)) {
+    if (
+        currentClassroomId &&
+        !data.currentExpired &&
+        !todayIsCurrent &&
+        !(previous && previous.item.classroomId === currentClassroomId)
+    ) {
         const item = data.assignments.find((a) => a && a.classroomId === currentClassroomId);
         current = item
             ? { assignment: item, isCurrent: true, dateLabel: dateLabelOf(item), needsSubmit: needsSubmitOf(item) }

@@ -162,6 +162,70 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         expect(screen.getByTestId('class-assignment-switch-cancel')).toBeInTheDocument();
     });
 
+    describe('the current assignment is past its storage period (#3877)', () => {
+        const live = { ...data, currentExpired: true, assignments: data.assignments.slice(1) };
+
+        test('says why in one line above the usual list of the live assignments', () => {
+            const onSelect = jest.fn();
+            renderScreen({ classAssignments: live, currentName: 'はじめに', onSelect });
+            expect(screen.getByTestId('class-assignments-expired')).toHaveTextContent(
+                'The storage period of your current assignment “はじめに” has ended. Choose another assignment.',
+            );
+            expect(screen.getByTestId('class-assignments-today')).toHaveTextContent('めいろ');
+            fireEvent.click(screen.getByTestId('class-assignment-row-a0'));
+            expect(onSelect).toHaveBeenCalledWith(data.assignments[2]);
+            fireEvent.click(screen.getByTestId('class-assignments-today-open'));
+            expect(onSelect).toHaveBeenCalledWith(data.assignments[1]);
+        });
+
+        test('without the name of the current assignment, says it without the name', () => {
+            renderScreen({ classAssignments: live, currentName: null });
+            expect(screen.getByTestId('class-assignments-expired')).toHaveTextContent(
+                'The storage period of your current assignment has ended. Choose another assignment.',
+            );
+        });
+
+        test('no such line while the current assignment is live', () => {
+            renderScreen({ currentName: 'はじめに' });
+            expect(screen.queryByTestId('class-assignments-expired')).toBeNull();
+        });
+
+        test('the confirmation does not offer to submit, and points to saving the work to the computer', () => {
+            const onSwitchWithoutSubmit = jest.fn();
+            renderScreen({
+                classAssignments: live,
+                switchConfirm: {
+                    to: data.assignments[1],
+                    fromName: 'はじめに',
+                    fromSubmitted: false,
+                    fromExpired: true,
+                },
+                onSwitchWithoutSubmit,
+            });
+            const body = screen.getByTestId('class-assignment-switch-confirm-body');
+            expect(body).toHaveTextContent('cannot be submitted');
+            expect(body).toHaveTextContent('[File] → [Save to your computer]');
+            expect(body).not.toHaveTextContent('You have not submitted your work');
+            expect(screen.queryByTestId('class-assignment-submit-then-switch')).toBeNull();
+            expect(screen.queryByTestId('class-assignment-switch-without-submit')).toBeNull();
+            expect(screen.getByTestId('class-assignment-switch-cancel')).toBeInTheDocument();
+            fireEvent.click(screen.getByTestId('class-assignment-switch-move'));
+            expect(onSwitchWithoutSubmit).toHaveBeenCalled();
+        });
+
+        test('the list read after the confirmation was made says it expired: still no offer to submit', () => {
+            renderScreen({
+                classAssignments: live,
+                switchConfirm: { to: data.assignments[1], fromName: 'はじめに', fromSubmitted: false },
+            });
+            expect(screen.getByTestId('class-assignment-switch-confirm-body')).toHaveTextContent(
+                'cannot be submitted',
+            );
+            expect(screen.queryByTestId('class-assignment-submit-then-switch')).toBeNull();
+            expect(screen.getByTestId('class-assignment-switch-move')).toBeInTheDocument();
+        });
+    });
+
     test('the heading shows the class name with the school year like the other student screens', () => {
         renderScreen({ classYear: 2026 });
         expect(screen.getByTestId('student-class-assignments')).toHaveTextContent('6年1組 2026 school year');

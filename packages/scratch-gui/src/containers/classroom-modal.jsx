@@ -661,6 +661,9 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                         classAssignments,
                         classroomId: classroomState.classroomId,
                     }),
+                    // The current assignment is past its storage period (#3877): it cannot be submitted,
+                    // so the confirmation does not offer 「提出してから移る」.
+                    fromExpired: !!(classAssignments && classAssignments.currentExpired),
                 });
                 if (phase === 'student-class-assignments') {
                     switchFromPhaseRef.current = phase;
@@ -694,11 +697,15 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // Defined after `submit` is available (see below): 「提出してから移る」.
     const startSubmitRef = useRef(null);
     const handleSubmitThenSwitch = useCallback(() => {
-        if (!switchConfirm) return;
+        // An expired assignment cannot be submitted to (#3877): the confirmation offers only the move.
+        // The list may have said so only after the confirmation was made (a move from a URL).
+        if (!switchConfirm || switchConfirm.fromExpired || (classAssignments && classAssignments.currentExpired)) {
+            return;
+        }
         switchAfterSubmitRef.current = switchConfirm.to;
         setSwitchConfirm(null);
         if (startSubmitRef.current) startSubmitRef.current({ cancelTo: switchFromPhaseRef.current });
-    }, [switchConfirm]);
+    }, [switchConfirm, classAssignments]);
 
     // Seat taken on the assignment to move to: ask the teacher to free it (switch/kick-request).
     const handleCancelSwitchKick = useCallback(() => {

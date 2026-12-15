@@ -69,12 +69,13 @@ StatusBadge.propTypes = { status: PropTypes.string };
  * @param {?object} props.classAssignments - GET /classrooms/{id}/class-assignments の応答
  * @param {?number} props.classYear - クラスの年度（参加したときの値。無ければクラス名だけ）
  * @param {?string} props.currentClassroomId - いま開いている課題
+ * @param {?string} props.currentName - いま開いている課題の名前（保存期限が切れたことを知らせる 1 行に出す・#3877）
  * @param {?string} props.error - エラーの文
  * @param {boolean} props.isLoading - 問い合わせ中
  * @param {?React.ReactNode} props.notice - 1 行のお知らせ
  * @param {number} props.now - いまの時刻（ms epoch）
  * @param {?number} props.seatNumber - 出席番号
- * @param {?object} props.switchConfirm - 移る前の確認 {to, fromName, fromSubmitted}
+ * @param {?object} props.switchConfirm - 移る前の確認 {to, fromName, fromSubmitted, fromExpired}
  * @param {?object} props.switchKickDialog - 移る先の退室依頼のダイアログ {seatNumber}
  * @param {?string} props.switchKickError - 退室依頼の送信のエラー
  * @param {?object} props.switchKickPending - 送った退室依頼 {seatNumber, toName}
@@ -91,6 +92,7 @@ const StudentClassAssignments = ({
     classAssignments,
     classYear = null,
     currentClassroomId,
+    currentName = null,
     error = null,
     isLoading = false,
     notice = null,
@@ -146,6 +148,9 @@ const StudentClassAssignments = ({
     }
 
     if (switchConfirm) {
+        // The list read after the confirmation was made (a move from a URL or an approved request to
+        // free the seat) may be the one that says the current assignment expired (#3877).
+        const fromExpired = !!(switchConfirm.fromExpired || classAssignments?.currentExpired);
         return (
             <div className={styles.confirm} data-testid="class-assignment-switch-confirm" role="alertdialog">
                 <h3 className={styles.confirmTitle}>
@@ -157,8 +162,16 @@ const StudentClassAssignments = ({
                     />
                 </h3>
                 <p className={styles.confirmBody} data-testid="class-assignment-switch-confirm-body">
-                    {/* 提出済み・返却済みの課題では「まだ提出していません」と言わない（提出が消えたと迷う・#3869） */}
-                    {switchConfirm.fromSubmitted ? (
+                    {/* 保存期限の切れた課題には提出できないので、提出を勧めず、手元に残す道を案内する（#3877）。
+                        提出済み・返却済みの課題では「まだ提出していません」と言わない（提出が消えたと迷う・#3869） */}
+                    {fromExpired ? (
+                        <FormattedMessage
+                            defaultMessage="The work for “{name}” cannot be submitted because its storage period has ended. To keep it, save it with [File] → [Save to your computer] before you move. If you move, your current work will be closed."
+                            description="Explanation of the confirmation before moving to another assignment of the class, when the current assignment is past its storage period"
+                            id="gui.classroom.classAssignments.confirm.bodyExpired"
+                            values={{ name: switchConfirm.fromName || '' }}
+                        />
+                    ) : switchConfirm.fromSubmitted ? (
                         <FormattedMessage
                             defaultMessage="The changes to your work for “{name}” since you submitted it are not submitted yet. If you move, your current work will be closed."
                             description="Explanation of the confirmation before moving to another assignment of the class, when the current assignment was already submitted or returned"
@@ -186,31 +199,50 @@ const StudentClassAssignments = ({
                             id="gui.classroom.classAssignments.confirm.cancel"
                         />
                     </StudentTextLink>
-                    <StudentTextLink
-                        dataTestId="class-assignment-switch-without-submit"
-                        disabled={isLoading}
-                        onClick={onSwitchWithoutSubmit}
-                    >
-                        <FormattedMessage
-                            defaultMessage="Move without submitting"
-                            description="Move to another assignment without submitting the current work"
-                            id="gui.classroom.classAssignments.confirm.withoutSubmit"
-                        />
-                    </StudentTextLink>
-                    <button
-                        autoFocus
-                        className={`${partStyles.mainButton} ${styles.confirmMain}`}
-                        data-testid="class-assignment-submit-then-switch"
-                        disabled={isLoading}
-                        type="button"
-                        onClick={onSubmitThenSwitch}
-                    >
-                        <FormattedMessage
-                            defaultMessage="Submit, then move"
-                            description="Main button: submit the current work and then move to another assignment"
-                            id="gui.classroom.classAssignments.confirm.submitThenSwitch"
-                        />
-                    </button>
+                    {fromExpired ? (
+                        <button
+                            autoFocus
+                            className={`${partStyles.mainButton} ${styles.confirmMain}`}
+                            data-testid="class-assignment-switch-move"
+                            disabled={isLoading}
+                            type="button"
+                            onClick={onSwitchWithoutSubmit}
+                        >
+                            <FormattedMessage
+                                defaultMessage="Move"
+                                description="Main button: move to another assignment when the current one is past its storage period and cannot be submitted"
+                                id="gui.classroom.classAssignments.confirm.move"
+                            />
+                        </button>
+                    ) : (
+                        <>
+                            <StudentTextLink
+                                dataTestId="class-assignment-switch-without-submit"
+                                disabled={isLoading}
+                                onClick={onSwitchWithoutSubmit}
+                            >
+                                <FormattedMessage
+                                    defaultMessage="Move without submitting"
+                                    description="Move to another assignment without submitting the current work"
+                                    id="gui.classroom.classAssignments.confirm.withoutSubmit"
+                                />
+                            </StudentTextLink>
+                            <button
+                                autoFocus
+                                className={`${partStyles.mainButton} ${styles.confirmMain}`}
+                                data-testid="class-assignment-submit-then-switch"
+                                disabled={isLoading}
+                                type="button"
+                                onClick={onSubmitThenSwitch}
+                            >
+                                <FormattedMessage
+                                    defaultMessage="Submit, then move"
+                                    description="Main button: submit the current work and then move to another assignment"
+                                    id="gui.classroom.classAssignments.confirm.submitThenSwitch"
+                                />
+                            </button>
+                        </>
+                    )}
                 </div>
             </div>
         );
@@ -232,6 +264,32 @@ const StudentClassAssignments = ({
                     />
                 </span>
             </div>
+            {/* いまの課題の保存期限が切れた（#3877）: 理由を 1 行出し、下のいつもの一覧から期限内の課題を選んでもらう */}
+            {classAssignments?.currentExpired && (
+                <div
+                    className={`${styles.notice} ${styles.expiredNotice}`}
+                    data-testid="class-assignments-expired"
+                    role="status"
+                    title={currentName || null}
+                >
+                    {currentName ? (
+                        <FormattedMessage
+                            defaultMessage="The storage period of your current assignment “{name}” has ended. Choose another assignment."
+                            description="One-line notice above the student class assignment list when the current assignment is past its storage period"
+                            id="gui.classroom.classAssignments.currentExpired"
+                            values={{
+                                name: <span className={styles.expiredNoticeName}>{currentName}</span>,
+                            }}
+                        />
+                    ) : (
+                        <FormattedMessage
+                            defaultMessage="The storage period of your current assignment has ended. Choose another assignment."
+                            description="One-line notice above the student class assignment list when the current assignment (its name unknown) is past its storage period"
+                            id="gui.classroom.classAssignments.currentExpiredNoName"
+                        />
+                    )}
+                </div>
+            )}
             {notice && (
                 <div className={styles.notice} data-testid="class-assignments-notice" role="status">
                     {notice}
@@ -434,6 +492,8 @@ StudentClassAssignments.propTypes = {
     // GET /classrooms/{id}/class-assignments の応答
     classAssignments: PropTypes.shape({
         className: PropTypes.string,
+        // いまの課題の保存期限が切れた（一覧は期限内の課題だけ・#3877）
+        currentExpired: PropTypes.bool,
         todayAssignmentId: PropTypes.string,
         topics: PropTypes.arrayOf(PropTypes.string),
         assignments: PropTypes.arrayOf(PropTypes.object),
@@ -441,17 +501,21 @@ StudentClassAssignments.propTypes = {
     // クラスの年度（ほかの生徒の画面と同じく、クラス名の後ろに「2026年度」と付ける）
     classYear: PropTypes.number,
     currentClassroomId: PropTypes.string,
+    // いま開いている課題の名前（保存期限が切れたことを知らせる 1 行・#3877）
+    currentName: PropTypes.string,
     error: PropTypes.string,
     isLoading: PropTypes.bool,
     // 1 行のお知らせ（移る先に番号の席が無い・退室依頼が受理されなかった）
     notice: PropTypes.node,
     now: PropTypes.number.isRequired,
     seatNumber: PropTypes.number,
-    // 移る前の確認: {to, fromName, fromSubmitted}（fromSubmitted = いまの課題が提出済み・返却済み）
+    // 移る前の確認: {to, fromName, fromSubmitted, fromExpired}（fromSubmitted = いまの課題が提出済み・返却済み、
+    // fromExpired = いまの課題の保存期限が切れて提出できない）
     switchConfirm: PropTypes.shape({
         to: PropTypes.object,
         fromName: PropTypes.string,
         fromSubmitted: PropTypes.bool,
+        fromExpired: PropTypes.bool,
     }),
     // 移る先の番号が使用中のときの退室依頼ダイアログ: {seatNumber}
     switchKickDialog: PropTypes.shape({ seatNumber: PropTypes.number }),
