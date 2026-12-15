@@ -169,3 +169,25 @@ describe('boardSummaryTargets (#3849)', () => {
         expect(boardSummaryTargets([c('a')], null, null)).toEqual([]);
     });
 });
+
+describe('expired assignments and 📌 (#3875)', () => {
+    const now = Date.parse('2026-12-16T03:00:00Z');
+    const expired = { expiresAt: '2026-12-16T00:00:00.000Z' };
+    const live = { expiresAt: '2027-03-31T00:00:00.000Z' };
+
+    test('a pin on an expired assignment counts as no pin', () => {
+        const group = { groupId: 'g1', todayAssignmentId: 'a' };
+        expect(pinnedTodayAssignment(group, [c('a', expired)], now)).toBeNull();
+        expect(pinnedTodayAssignment(group, [c('a', live)], now).classroomId).toBe('a');
+    });
+
+    test('the stream skips an expired pin and an expired lesson of today', () => {
+        const classrooms = [
+            c('cat', { sortDate: '2026-12-16', ...expired }),
+            c('second', { sortDate: '2026-12-18', ...live }),
+        ];
+        const result = streamTodayAssignment({ groupId: 'g1', todayAssignmentId: 'cat' }, classrooms, now);
+        expect(result.classroom.classroomId).toBe('second');
+        expect(result.pinned).toBe(false);
+    });
+});

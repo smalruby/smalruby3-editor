@@ -612,6 +612,7 @@ export default {
     'gui.classroom.board.currentTitle': 'いまのかだい',
     'gui.classroom.board.tagNow': 'いま {count} にん',
     'gui.classroom.board.pin': 'きょうのかだいにする',
+    'gui.classroom.board.pinExpired': 'ほぞんきげんのきれたかだいは、きょうのかだいにできません',
     'gui.classroom.board.unpin': 'きょうのかだいからはずす',
     'gui.classroom.board.pinToday': 'きょう',
     'gui.classroom.board.legendPin': '📌 = きょうのかだい（おしてきめる・もういちどおすとはずす）',

@@ -1360,6 +1360,22 @@ describe("TeacherAssignmentBoard — today's assignment and［いまの様子］
         expect(byTestId('classroom-board-pin-toast')).not.toBeInTheDocument();
     });
 
+    test('📌 on an expired assignment cannot be pressed, and an old pin on it does not count (#3875)', () => {
+        const expiresAt = new Date(Date.now() - 60 * 1000).toISOString();
+        renderBoard({
+            classrooms: [
+                classroom({ classroomId: 'c1', assignmentName: '課題1', sortDate: '2026-12-01', expiresAt }),
+                classroom({ classroomId: 'c2', assignmentName: '課題2', sortDate: '2026-12-08' }),
+            ],
+            group: { groupId: 'g1', name: '技術', year: 2026, topics: [], todayAssignmentId: 'c1' },
+            onUpdateGroup: jest.fn(),
+        });
+        const pin = byTestId('classroom-board-pin-c1');
+        expect(pin).toBeDisabled();
+        expect(pin).toHaveAttribute('aria-pressed', 'false');
+        expect(byTestId('classroom-board-pin-c2')).not.toBeDisabled();
+    });
+
     test('without onUpdateGroup there is no 📌', () => {
         renderBoard({ classrooms: twoAssignments() });
         expect(byTestId('classroom-board-pin-c1')).not.toBeInTheDocument();

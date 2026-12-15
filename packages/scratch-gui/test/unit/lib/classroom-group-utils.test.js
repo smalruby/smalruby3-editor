@@ -98,6 +98,21 @@ describe('buildAssignmentSections', () => {
         expect(sections[0].later).toEqual([]);
     });
 
+    test('an expired assignment of today is not in the today group (#3875)', () => {
+        const expiresAt = new Date(2026, 11, 14, 0, 0).toISOString();
+        const sections = buildAssignmentSections(
+            [
+                { classroomId: 'd7', sortDate: local(2026, 12, 7) },
+                { classroomId: 'cat', sortDate: local(2026, 12, 14), expiresAt },
+                { classroomId: 'live', sortDate: local(2026, 12, 14, 1) },
+            ],
+            [],
+            { now, numberOf: { cat: 1, live: 2 } },
+        );
+        // 期限の切れたねこは今日のまとまりから外れ、過ぎた課題の先頭（同じ日なので）に並ぶ。行には残る。
+        expect(ids(sections[0].current)).toEqual(['live', 'cat', 'd7']);
+    });
+
     test('assignments without a topic come first, then the topics in the class order', () => {
         const sections = buildAssignmentSections(
             [

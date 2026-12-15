@@ -2,7 +2,7 @@
  * 先生の画面の「今日の課題」（📌）と［いまの様子］の判断（EPIC #2704・#2989）。
  * 画面の決まりは docs/classroom/ui-ux.md の「クラスの課題を選ぶ」。
  */
-import { currentAssignmentFor, lessonDateKey } from './classroom-class-list-summary.js';
+import { currentAssignmentFor, isAssignmentExpired, lessonDateKey } from './classroom-class-list-summary.js';
 
 /** ［いまの様子］で課題ごとに塗る色の数（`classroom-modal.css` の `.presenceColor0`〜）。 */
 const PRESENCE_COLOR_COUNT = 6;
@@ -12,14 +12,20 @@ const isActive = (classroom) => !!classroom && (!classroom.status || classroom.s
 /**
  * 先生が 📌 で決めた今日の課題。クラスのアクティブな課題でなければ（アーカイブした・別のクラスへ
  * 移した・消えた）決めていないものとして扱う（サーバーは書き直さないため、読むときに確かめる）。
+ * 📌 が付いたまま保存期限が切れた課題も、決めていないものとして扱う（生徒の一覧に出ないため・#3875）。
  * @param {?object} group - クラス（`todayAssignmentId`）
  * @param {Array<object>} classrooms - 先生の課題の一覧
+ * @param {number} [now] - いまの時刻（ms epoch）。既定はいま
  * @returns {?object} 課題。無ければ null
  */
-const pinnedTodayAssignment = (group, classrooms) => {
+const pinnedTodayAssignment = (group, classrooms, now = Date.now()) => {
     const id = group && group.todayAssignmentId;
     if (!id) return null;
-    return (classrooms || []).find((c) => c.classroomId === id && c.groupId === group.groupId && isActive(c)) || null;
+    return (
+        (classrooms || []).find(
+            (c) => c.classroomId === id && c.groupId === group.groupId && isActive(c) && !isAssignmentExpired(c, now),
+        ) || null
+    );
 };
 
 /**
@@ -31,7 +37,7 @@ const pinnedTodayAssignment = (group, classrooms) => {
  * @returns {?{classroom: object, date: string, pinned: boolean}} 課題と授業日。無ければ null
  */
 const streamTodayAssignment = (group, classrooms, now) => {
-    const pinned = pinnedTodayAssignment(group, classrooms);
+    const pinned = pinnedTodayAssignment(group, classrooms, now);
     if (pinned) return { classroom: pinned, date: lessonDateKey(pinned) || '', pinned: true };
     const current = currentAssignmentFor(classrooms, now);
     return current ? { classroom: current.classroom, date: current.date, pinned: false } : null;
