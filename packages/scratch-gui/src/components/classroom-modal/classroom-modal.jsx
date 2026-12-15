@@ -1,9 +1,10 @@
 import PropTypes from 'prop-types';
-import React from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
 import { formatStudentClassName } from '../../lib/classroom-class-label.js';
 import { isResubmit } from '../../lib/classroom-menu-submit.js';
+import { CLASSROOM_STUDENT_EVENTS } from '../../lib/classroom-student-analytics.js';
 import { canSubmitAssignment } from '../../lib/lessons/assignment-progress.js';
 import Box from '../box/box.jsx';
 import styles from './classroom-modal.css';
@@ -19,6 +20,7 @@ import {
 } from './student-class-stream.jsx';
 import StudentJoinForm from './student-join-form.jsx';
 import StudentJoinedConfirmation from './student-joined-confirmation.jsx';
+import { StudentLeaveConfirm, StudentLeaveLink, useLeaveConfirm } from './student-leave-confirm.jsx';
 import partStyles from './student-screen-parts.css';
 import StudentSeatSelector from './student-seat-selector.jsx';
 import StudentStatusView from './student-status-view.jsx';
@@ -156,6 +158,23 @@ const ClassroomModal = ({
         currentStatus !== 'submitted' &&
         currentStatus !== 'returned' &&
         (!currentLesson || (!!currentLesson.submitWork && !currentLessonMain));
+    // 「クラスから出る」（#3866）: ストリームの画面でも、導線の行の右端に置く（まちがえて別のクラスに参加したとき、
+    // どの画面からでも出られるように）。押したら、おかえりなさいと同じく、主ボタン（今日の課題のカード）・課題の行・
+    // 導線の行をその場の確認に置きかえる。［やめる］のあとはフォーカスを「クラスから出る」へ戻す。
+    const { confirmingLeave, leaveRef, askLeave, cancelLeave, closeLeave } = useLeaveConfirm();
+    const streamLeave = streamFull && confirmingLeave;
+    // 画面が移ったら確認を閉じる（次にストリームを出したとき、確認から始めない）。
+    useEffect(() => {
+        closeLeave();
+    }, [streamFull, phase, closeLeave]);
+    const handleCancelLeave = useCallback(() => {
+        onTrack?.(CLASSROOM_STUDENT_EVENTS.LEAVE_CLASS, { result: 'cancel' });
+        cancelLeave();
+    }, [onTrack, cancelLeave]);
+    const handleConfirmLeave = useCallback(() => {
+        onTrack?.(CLASSROOM_STUDENT_EVENTS.LEAVE_CLASS, { result: 'confirm' });
+        return onLeaveClassroom();
+    }, [onTrack, onLeaveClassroom]);
 
     return (
         <Modal
@@ -189,7 +208,14 @@ const ClassroomModal = ({
                         />
                     </div>
                 )}
-                {streamFull && (
+                {streamLeave && (
+                    <StudentLeaveConfirm
+                        isLoading={isLoading}
+                        onCancel={handleCancelLeave}
+                        onConfirm={handleConfirmLeave}
+                    />
+                )}
+                {streamFull && !streamLeave && (
                     <StudentStreamToday
                         isLoading={isLoading}
                         today={stream.today}
@@ -342,7 +368,7 @@ const ClassroomModal = ({
                 )}
 
                 {/* クラスのストリームの下（#3864）: 今日以外の課題の行（いまの課題・前回）→ 導線の行 */}
-                {streamFull && (streamCurrent || previousLine) && (
+                {streamFull && !streamLeave && (streamCurrent || previousLine) && (
                     <div className={partStyles.otherAssignments}>
                         {streamCurrent && (
                             <StudentStreamCurrent
@@ -361,8 +387,14 @@ const ClassroomModal = ({
                         {previousLine}
                     </div>
                 )}
-                {streamFull && (
-                    <StudentLinkRow>
+                {streamFull && !streamLeave && (
+                    <StudentLinkRow
+                        end={
+                            <span ref={leaveRef}>
+                                <StudentLeaveLink isLoading={isLoading} onClick={askLeave} />
+                            </span>
+                        }
+                    >
                         {classListLink}
                         {phase === 'student-status' && onWrongSeat && (
                             <StudentTextLink

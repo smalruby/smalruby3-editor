@@ -68,6 +68,7 @@ const DOC_SHOT_NAMES = {
     'student-class-assignments-kick-pending': ['0371-student-class-assignments-kick-pending.png'],
     'student-status-stream': ['0372-student-welcome-stream.png'],
     'student-status-stream-current': ['0383-student-welcome-stream-current.png'],
+    'student-status-stream-leave': ['0384-student-welcome-stream-leave-confirm.png'],
     // みんなの作品パネル + ビューア (#1210) は peer viewer のブロックで撮る: 0318-student-peer-viewer.png
 };
 
@@ -1383,7 +1384,8 @@ const measureClassAssignments = (page) =>
         who: 'student',
         name: 'student-joined (class stream: today card + previous + assignment list link)',
         shot: 'student-joined-stream',
-        primary: '[data-testid="classroom-open-class-assignments"]',
+        // 導線の行の右端の「クラスから出る」(#3866) まで見えること
+        primary: '[data-testid="classroom-leave"]',
     });
     await ctx.close();
 }
@@ -1417,7 +1419,18 @@ const measureClassAssignments = (page) =>
         who: 'student',
         name: 'student-status (welcome back: class stream + the open assignment that is neither today nor previous)',
         shot: 'student-status-stream-current',
-        primary: '[data-testid="classroom-open-class-assignments"]',
+        // 導線の行の右端の「クラスから出る」(#3866) まで見えること
+        primary: '[data-testid="classroom-leave"]',
+    });
+    // ストリームの画面の「クラスから出る」の確認 (#3866): カード・課題の行・導線の行を置きかえる
+    await page.locator('[data-testid="classroom-leave"]').click();
+    await page.locator('[data-testid="classroom-leave-dialog"]').waitFor({ timeout: 10000 });
+    await page.waitForTimeout(300);
+    await judge(page, {
+        who: 'student',
+        name: 'student-status (welcome back: class stream + leave confirm)',
+        shot: 'student-status-stream-leave',
+        primary: '[data-testid="classroom-leave-confirm"]',
     });
     await ctx.close();
 }
@@ -1450,7 +1463,8 @@ const measureClassAssignments = (page) =>
         who: 'student',
         name: 'student-status (welcome back: class stream + assignment list link)',
         shot: 'student-status-stream',
-        primary: '[data-testid="classroom-open-class-assignments"]',
+        // 導線の行の右端の「クラスから出る」(#3866) まで見えること
+        primary: '[data-testid="classroom-leave"]',
     });
 
     await page.locator('[data-testid="classroom-open-class-assignments"]').click();
