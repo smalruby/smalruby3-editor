@@ -206,7 +206,7 @@ CDK スタック定義。以下のリソースを作成:
 | `handleListNotifications()` | お知らせ一覧 + 未読数 (EPIC #1111) |
 | `handleMarkNotificationsRead()` | お知らせ既読化 (ids 省略で全既読) |
 | `handleCreateGroup()` / `handleListGroups()` / `handleUpdateGroup()` | 組（グループ）の作成・一覧・更新/アーカイブ |
-| `handleListClassAssignments()` | 生徒: 同じクラスのアクティブな課題の一覧と自分の状態（`class-assignments-lib.ts` で判断） |
+| `handleListClassAssignments()` | 生徒: 同じクラスのアクティブな課題の一覧と自分の状態（`class-assignments-lib.ts` で判断）。いまの課題の TTL が切れていても返し、`currentExpired` で知らせる |
 | `hasTaughtAssignment()` / `taughtByAssignment()` | 課題ごとの「授業をしたか」（`taught`）。参加の行を件数だけ数える Query（`Select: 'COUNT'`・外した行は除く・失敗は `false`）。一覧では同時に 16 件まで #3812 |
 | `handleMakeTodayLesson()` | 先生: ［今日の授業にする］。課題をクラスの今日の課題（📌）にし、授業日を今日（日本時間。`class-assignments-lib.ts` の `todayLessonSortDate()`）にする。変える前の授業日を返す #3812 |
 | `handleListMyClassSubmissions()` | 生徒: 自分の提出のふりかえり。同じクラスの課題ごとに、自分の席の最新の提出の画像（`.sb3` は返さない）。席の読み方は `loadSeatClassAssignments()` で課題の一覧と共通 |

@@ -561,3 +561,77 @@ describe('POST /classrooms/verify-session の todayAssignmentId', () => {
     expect((await verify()).body.todayAssignmentId).toBeNull();
   });
 });
+
+describe('期限の切れた課題のセッションから（#3876）', () => {
+  const PAST = () => Math.floor(Date.now() / 1000) - 10;
+  const expireC1 = () => { tables.Classrooms.find(c => c.classroomId === 'c1')!.ttl = PAST(); };
+  const list = () =>
+    call('GET', '/classrooms/c1/class-assignments', { token: STUDENT, pathParameters: { classroomId: 'c1' } });
+  const sw = (toClassroomId: unknown) => call('POST', '/classrooms/c1/switch', {
+    token: STUDENT, body: { toClassroomId }, pathParameters: { classroomId: 'c1' },
+  });
+
+  test('一覧は 200 で、期限内の課題だけを返し、currentExpired: true を付ける', async () => {
+    expireC1();
+    const res = await list();
+    expect(res.status).toBe(200);
+    expect(res.body.groupId).toBe('g1');
+    expect(res.body.currentExpired).toBe(true);
+    expect(res.body.assignments.map((a: Row) => a.classroomId)).toEqual(['c2', 'c3']);
+  });
+
+  test('期限内の課題のセッションでは currentExpired: false', async () => {
+    const res = await list();
+    expect(res.status).toBe(200);
+    expect(res.body.currentExpired).toBe(false);
+  });
+
+  test('クラスに属さない課題は、期限が切れても空の一覧（currentExpired: true）', async () => {
+    tables.Classrooms.find(c => c.classroomId === 'solo')!.ttl = PAST();
+    tables.ClassroomMemberships.push(member('solo', 2));
+    const res = await call('GET', '/classrooms/solo/class-assignments', {
+      token: 'tok-solo-2', pathParameters: { classroomId: 'solo' },
+    });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ groupId: null, assignments: [], currentExpired: true });
+  });
+
+  test('アーカイブした課題のセッションは今までどおり 404', async () => {
+    tables.Classrooms.find(c => c.classroomId === 'c1')!.status = 'archived';
+    tables.Classrooms.find(c => c.classroomId === 'c1')!.ttl = PAST();
+    expect((await list()).status).toBe(404);
+  });
+
+  test('自分の提出のふりかえり（my-class-submissions）は今までどおり 404', async () => {
+    expireC1();
+    const res = await call('GET', '/classrooms/c1/my-class-submissions', {
+      token: STUDENT, pathParameters: { classroomId: 'c1' },
+    });
+    expect(res.status).toBe(404);
+  });
+
+  test('同じクラスの期限内の課題へ移れる', async () => {
+    expireC1();
+    const res = await sw('c2');
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ classroomId: 'c2', seatNumber: 5, classSeatId: CSID });
+  });
+
+  test('別のクラス・アーカイブ・期限切れの課題へは移れない（404）', async () => {
+    expireC1();
+    tables.Classrooms.find(c => c.classroomId === 'c3')!.ttl = PAST();
+    expect((await sw('other')).status).toBe(404);
+    expect((await sw('c4')).status).toBe(404);
+    expect((await sw('c3')).status).toBe(404);
+  });
+
+  test('期限切れの課題への提出は断る（404）', async () => {
+    expireC1();
+    const res = await call('POST', '/classrooms/c1/submissions', {
+      token: STUDENT, pathParameters: { classroomId: 'c1' }, body: { projectName: 'p' },
+    });
+    expect(res.status).toBe(404);
+    expect(res.body.error).toContain('no longer active');
+    expect(tables.ClassroomSubmissions).toEqual([]);
+  });
+});
