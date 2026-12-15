@@ -590,6 +590,7 @@ export default {
     'gui.classroom.board.currentTitle': 'いまの課題',
     'gui.classroom.board.tagNow': 'いま {count} 人',
     'gui.classroom.board.pin': '今日の課題にする',
+    'gui.classroom.board.pinExpired': '保存期限の切れた課題は、今日の課題にできません',
     'gui.classroom.board.unpin': '今日の課題から外す',
     'gui.classroom.board.pinToday': '今日',
     'gui.classroom.board.legendPin': '📌 = 今日の課題（押して決める・もう一度押すと外す）',

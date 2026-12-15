@@ -6249,6 +6249,17 @@ $seat-tile-min: 36px;
     border-color: $color-action;
 }
 
+/* 保存期限の切れた課題の 📌 は押せない（#3875）。寄せても明るくしない。
+   読み込み中に押せないだけの 📌（`:disabled`）は、これまでどおりの見た目のまま。 */
+.board-row-pin-expired,
+.board-row-pin-expired:hover,
+.board-row-pin-expired:focus-visible {
+    filter: grayscale(1);
+    opacity: 0.25;
+    border-color: hsla(0, 0%, 0%, 0.12);
+    cursor: not-allowed;
+}
+
 .board-row-pin-on {
     border-color: $color-action;
     background: $color-seat-joined;

@@ -6,7 +6,12 @@
  *   {kind: 'className', className, classrooms}         — legacy grouping by
  *       class-name string for classrooms not assigned to any group
  */
-import { isLessonDateUndecided, lessonDateKey, localDateKey } from './classroom-class-list-summary.js';
+import {
+    isAssignmentExpired,
+    isLessonDateUndecided,
+    lessonDateKey,
+    localDateKey,
+} from './classroom-class-list-summary.js';
 
 /**
  * Sort lessons within a section: assignment name, then newest first.
@@ -111,11 +116,12 @@ const buildAssignmentSections = (classrooms, topics, { numberOf = {}, now = Date
         return na === nb ? 0 : na < nb ? -1 : 1;
     };
     // 0 = 今日（📌 か授業日が今日）、1 = 過ぎた課題、2 = 先の日付、3 = 未定。
+    // 保存期限の切れた課題は授業日が今日でも今日にしない（生徒の一覧に出ないため・#3875）。行には残す。
     const groupOf = (c) => {
         if (todayId && c.classroomId === todayId) return 0;
         if (isLessonDateUndecided(c)) return 3;
         const date = dateOf(c);
-        if (date === today) return 0;
+        if (date === today) return isAssignmentExpired(c, now) ? 1 : 0;
         return date < today ? 1 : 2;
     };
     const compare = (a, b) => {

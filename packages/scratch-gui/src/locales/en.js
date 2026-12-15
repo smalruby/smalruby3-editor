@@ -554,6 +554,7 @@ export default {
     'gui.classroom.board.currentTitle': 'Current assignment',
     'gui.classroom.board.tagNow': 'Now {count}',
     'gui.classroom.board.pin': "Make it today's assignment",
+    'gui.classroom.board.pinExpired': "An assignment past its retention date cannot be today's assignment",
     'gui.classroom.board.unpin': "Stop making it today's assignment",
     'gui.classroom.board.pinToday': 'Today',
     'gui.classroom.board.legendPin': "📌 = today's assignment (press to set, press again to unset)",

@@ -10,6 +10,7 @@
  * left the「いまの課題」card (the join code to show the class, with the full-screen
  * display) and the deadline card; on the right the record of the class.
  */
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
@@ -17,7 +18,7 @@ import { useStandardIndex } from '../../containers/use-standard-source.js';
 import { DEFAULT_MESH_GROUP_LIMIT } from '../../lib/classroom-assignment-utils.js';
 import { classColorStyle } from '../../lib/classroom-class-color.js';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
-import { isLessonDateUndecided, lessonDateKey } from '../../lib/classroom-class-list-summary.js';
+import { isAssignmentExpired, isLessonDateUndecided, lessonDateKey } from '../../lib/classroom-class-list-summary.js';
 import { buildAssignmentSections } from '../../lib/classroom-group-utils.js';
 import { retentionLevel } from '../../lib/classroom-retention.js';
 import {
@@ -488,6 +489,12 @@ const pinMessages = defineMessages({
         description: "Accessible name of the 📌 button on today's assignment row (pressing it again unsets it)",
         id: 'gui.classroom.board.unpin',
     },
+    expired: {
+        defaultMessage: "An assignment past its retention date cannot be today's assignment",
+        description:
+            'Tooltip of the disabled 📌 button on a row whose retention date has passed (students no longer see it)',
+        id: 'gui.classroom.board.pinExpired',
+    },
     today: {
         defaultMessage: 'Today',
         description: "Label next to the 📌 of today's assignment on its row",
@@ -587,6 +594,11 @@ const AssignmentRow = ({
     // Red only when the teacher must act now (R4・B4): 7 days or less left.
     // Further deadlines are a grey line inside the opened row.
     const urgent = retentionLevel(classroom.expiresAt) === 'warning';
+    // 保存期限の切れた課題は生徒の一覧に出ないので、📌 で今日の課題にできない（#3875）。
+    const expired = isAssignmentExpired(classroom, Date.now());
+    const pinLabel = intl.formatMessage(
+        expired ? pinMessages.expired : isToday ? pinMessages.unpin : pinMessages.pin,
+    );
     const isDownloading = downloadingId === id && !!downloadProgress;
     const loaded = summary && summary.data;
     const counts = withCurrentSeats(classroom, loaded);
@@ -600,12 +612,15 @@ const AssignmentRow = ({
                 {/* 今日の課題（#2989）: 押すと決める、もう一度押すと外す。凡例は一覧の下（R5）。 */}
                 {onTogglePin ? (
                     <button
-                        aria-label={intl.formatMessage(isToday ? pinMessages.unpin : pinMessages.pin)}
+                        aria-label={pinLabel}
                         aria-pressed={!!isToday}
-                        className={isToday ? styles.boardRowPinOn : styles.boardRowPin}
+                        className={classNames(
+                            isToday ? styles.boardRowPinOn : styles.boardRowPin,
+                            expired && styles.boardRowPinExpired,
+                        )}
                         data-testid={`classroom-board-pin-${id}`}
-                        disabled={isLoading}
-                        title={intl.formatMessage(isToday ? pinMessages.unpin : pinMessages.pin)}
+                        disabled={isLoading || expired}
+                        title={pinLabel}
                         type="button"
                         onClick={handlePin}
                     >
