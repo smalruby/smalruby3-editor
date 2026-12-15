@@ -454,6 +454,22 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
             expect(action.startedBefore).toBe(false);
         });
 
+        test('a move the server answers as worked on before keeps it, whatever the list said (#3838)', async () => {
+            mockApi.switchClassroom.mockResolvedValue({
+                ...moved,
+                memberId: 'seat-03',
+                sessionToken: 'tok2',
+                startedBefore: true,
+            });
+            const store = renderModal();
+            await act(async () => {});
+            await act(async () => {
+                await mockProps.onSelectClassAssignment(target);
+            });
+            const action = store.getActions().find((a) => a.type === 'scratch-gui/classroom/SET_SESSION');
+            expect(action.startedBefore).toBe(true);
+        });
+
         test.each([
             [true, 'continue'],
             [false, 'new'],

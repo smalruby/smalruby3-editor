@@ -150,6 +150,25 @@ describe('ClassroomModal previous seat (#1796)', () => {
         expect(storedSeats()).toEqual({ 'group:g1': 5 });
     });
 
+    test.each([
+        [true, true],
+        [false, false],
+        [undefined, false],
+    ])('a join answering startedBefore %s keeps %s in the session (#3838)', async (answered, kept) => {
+        mockLookupClassroom.mockResolvedValue(lookup());
+        mockJoinClassroom.mockResolvedValue({ ...joined(5), startedBefore: answered });
+        const store = renderModal();
+        await act(async () => {
+            await mockProps.onJoinWithCode('ABC123');
+        });
+        act(() => mockProps.onSelectSeat(5));
+        await act(async () => {
+            await mockProps.onConfirmJoin();
+        });
+        const action = store.getActions().find((a) => a.type === 'scratch-gui/classroom/SET_SESSION');
+        expect(action.startedBefore).toBe(kept);
+    });
+
     test('the class seat mark is kept and sent back only for the same seat (EPIC #2704)', async () => {
         mockLookupClassroom.mockResolvedValue(lookup());
         mockJoinClassroom.mockResolvedValue({ ...joined(5), classSeatId: 'mark-5' });

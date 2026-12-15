@@ -566,9 +566,9 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                         memberId: data.memberId,
                         sessionToken: data.sessionToken,
                         joinedAt: new Date().toISOString(),
-                        // Worked on before this move (the list's status of it): the class stream (#3810)
-                        // keeps 「前回のつづき」 although the move sets joinedAt to now.
-                        startedBefore: !!to.status && to.status !== 'todo',
+                        // Worked on before this move (the list's status of it, or the server's answer):
+                        // the class stream (#3810) keeps 「前回のつづき」 although the move sets joinedAt to now.
+                        startedBefore: data.startedBefore === true || (!!to.status && to.status !== 'todo'),
                         rubyteeEnabled: !!(data.rubytee && data.rubytee.enabled === true),
                     }),
                 );
@@ -825,6 +825,9 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                         memberId: data.memberId,
                         sessionToken: data.sessionToken,
                         joinedAt: new Date().toISOString(),
+                        // The seat had joined or submitted here before this join (#3838): a student
+                        // back with the join code after losing the session sees 「前回のつづき」.
+                        startedBefore: data.startedBefore === true,
                         rubyteeEnabled: !!(data.rubytee && data.rubytee.enabled === true),
                     }),
                 );
