@@ -212,6 +212,18 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
             fireEvent.click(screen.getByTestId('class-assignment-switch-move'));
             expect(onSwitchWithoutSubmit).toHaveBeenCalled();
         });
+
+        test('the list read after the confirmation was made says it expired: still no offer to submit', () => {
+            renderScreen({
+                classAssignments: live,
+                switchConfirm: { to: data.assignments[1], fromName: 'はじめに', fromSubmitted: false },
+            });
+            expect(screen.getByTestId('class-assignment-switch-confirm-body')).toHaveTextContent(
+                'cannot be submitted',
+            );
+            expect(screen.queryByTestId('class-assignment-submit-then-switch')).toBeNull();
+            expect(screen.getByTestId('class-assignment-switch-move')).toBeInTheDocument();
+        });
     });
 
     test('the heading shows the class name with the school year like the other student screens', () => {

@@ -326,6 +326,27 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
             act(() => mockProps.onSubmitThenSwitch());
             expect(mockStartSubmit).not.toHaveBeenCalled();
         });
+
+        test('the list says it expired only after the confirmation was made: never starts a submission', async () => {
+            let answerList;
+            mockApi.listClassAssignments.mockImplementation(
+                () =>
+                    new Promise((resolve) => {
+                        answerList = resolve;
+                    }),
+            );
+            renderModal({ projectChanged: true });
+            // The welcome back screen asks for the list of the class stream; it has not answered yet.
+            await act(async () => {});
+            act(() => mockProps.onSelectClassAssignment(target));
+            expect(mockProps.switchConfirm.fromExpired).toBe(false);
+            await act(async () => {
+                answerList(expiredList);
+            });
+            expect(mockProps.classAssignments.currentExpired).toBe(true);
+            act(() => mockProps.onSubmitThenSwitch());
+            expect(mockStartSubmit).not.toHaveBeenCalled();
+        });
     });
 
     test('asks before moving when the work changed, and submit-then-move opens the submission', async () => {

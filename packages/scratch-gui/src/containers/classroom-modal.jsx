@@ -698,11 +698,14 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     const startSubmitRef = useRef(null);
     const handleSubmitThenSwitch = useCallback(() => {
         // An expired assignment cannot be submitted to (#3877): the confirmation offers only the move.
-        if (!switchConfirm || switchConfirm.fromExpired) return;
+        // The list may have said so only after the confirmation was made (a move from a URL).
+        if (!switchConfirm || switchConfirm.fromExpired || (classAssignments && classAssignments.currentExpired)) {
+            return;
+        }
         switchAfterSubmitRef.current = switchConfirm.to;
         setSwitchConfirm(null);
         if (startSubmitRef.current) startSubmitRef.current({ cancelTo: switchFromPhaseRef.current });
-    }, [switchConfirm]);
+    }, [switchConfirm, classAssignments]);
 
     // Seat taken on the assignment to move to: ask the teacher to free it (switch/kick-request).
     const handleCancelSwitchKick = useCallback(() => {

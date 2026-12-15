@@ -148,6 +148,9 @@ const StudentClassAssignments = ({
     }
 
     if (switchConfirm) {
+        // The list read after the confirmation was made (a move from a URL or an approved request to
+        // free the seat) may be the one that says the current assignment expired (#3877).
+        const fromExpired = !!(switchConfirm.fromExpired || classAssignments?.currentExpired);
         return (
             <div className={styles.confirm} data-testid="class-assignment-switch-confirm" role="alertdialog">
                 <h3 className={styles.confirmTitle}>
@@ -161,7 +164,7 @@ const StudentClassAssignments = ({
                 <p className={styles.confirmBody} data-testid="class-assignment-switch-confirm-body">
                     {/* 保存期限の切れた課題には提出できないので、提出を勧めず、手元に残す道を案内する（#3877）。
                         提出済み・返却済みの課題では「まだ提出していません」と言わない（提出が消えたと迷う・#3869） */}
-                    {switchConfirm.fromExpired ? (
+                    {fromExpired ? (
                         <FormattedMessage
                             defaultMessage="The work for “{name}” cannot be submitted because its storage period has ended. To keep it, save it with [File] → [Save to your computer] before you move. If you move, your current work will be closed."
                             description="Explanation of the confirmation before moving to another assignment of the class, when the current assignment is past its storage period"
@@ -196,7 +199,7 @@ const StudentClassAssignments = ({
                             id="gui.classroom.classAssignments.confirm.cancel"
                         />
                     </StudentTextLink>
-                    {switchConfirm.fromExpired ? (
+                    {fromExpired ? (
                         <button
                             autoFocus
                             className={`${partStyles.mainButton} ${styles.confirmMain}`}
