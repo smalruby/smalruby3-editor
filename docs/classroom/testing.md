@@ -192,6 +192,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `class-assignments-legend` / `class-assignments-back` | div / button | 凡例・［もどる］ |
 | `class-assignments-notice` / `class-assignments-kick-pending` / `class-assignments-error` | div | 1 行のお知らせ（席が無い・依頼が受理されなかった）・依頼中・エラー |
 | `class-assignment-switch-confirm` | div | 移る前の確認 |
+| `class-assignment-switch-confirm-body` | p | 移る前の確認の説明。いまの課題が未提出なら「まだ提出していません」、提出済み・返却済みなら「提出したあとに変えたところをまだ提出していません」 |
 | `class-assignment-switch-cancel` / `class-assignment-switch-without-submit` / `class-assignment-submit-then-switch` | button | ［やめる］［提出しないで移る］［提出してから移る］ |
 | `classroom-open-class-assignments` | button | 小さなリンク「課題の一覧」。おかえりなさい・参加完了・ストリーム・参加した直後と移った直後の課題パネルの、主ボタンの下の導線の行の左 |
 | `classroom-stream-meta` | div | クラスのストリーム（#3810）のクラスと出席番号の行（今日の課題がいま開いている課題でないとき） |

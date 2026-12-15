@@ -11,6 +11,7 @@ import {
     isClassStreamPhase,
     isJoinedOn,
     switchConfirmNeeded,
+    switchFromSubmitted,
 } from '../lib/classroom-class-assignments.js';
 import { clearClassSeatId, loadClassSeatId, saveClassSeatId } from '../lib/classroom-class-seat-ids-storage.js';
 import {
@@ -651,7 +652,16 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         (to) => {
             if (!to || to.classroomId === classroomState.classroomId) return;
             if (switchConfirmNeeded({ projectChanged })) {
-                setSwitchConfirm({ to, fromName: classroomState.assignmentName || '' });
+                setSwitchConfirm({
+                    to,
+                    fromName: classroomState.assignmentName || '',
+                    // A submitted (or returned) work only has the changes since submitting unsent (#3869).
+                    fromSubmitted: switchFromSubmitted({
+                        submissionStatus: classroomState.submissionStatus,
+                        classAssignments,
+                        classroomId: classroomState.classroomId,
+                    }),
+                });
                 if (phase === 'student-class-assignments') {
                     switchFromPhaseRef.current = phase;
                 } else {
@@ -667,6 +677,8 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         [
             classroomState.classroomId,
             classroomState.assignmentName,
+            classroomState.submissionStatus,
+            classAssignments,
             projectChanged,
             phase,
             assignmentReopened,

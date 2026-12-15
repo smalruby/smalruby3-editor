@@ -3038,6 +3038,8 @@ export default {
     'gui.classroom.classAssignments.confirm.title': '「{name}」へ移りますか？',
     'gui.classroom.classAssignments.confirm.body':
         '「{name}」の作品はまだ提出していません。移ると、いまの作品は閉じます。',
+    'gui.classroom.classAssignments.confirm.bodySubmitted':
+        '「{name}」の作品は、提出したあとに変えたところをまだ提出していません。移ると、いまの作品は閉じます。',
     'gui.classroom.classAssignments.confirm.cancel': 'やめる',
     'gui.classroom.classAssignments.confirm.withoutSubmit': '提出しないで移る',
     'gui.classroom.classAssignments.confirm.submitThenSwitch': '提出してから移る',

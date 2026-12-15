@@ -282,6 +282,24 @@ const isJoinedOn = (joinedAt, now, timeZone) => {
  */
 const switchConfirmNeeded = ({ projectChanged }) => !!projectChanged;
 
+/**
+ * 移る前の確認の本文を「提出したあとの変更」の文にするか。いまの課題が提出済み・返却済みなら true。
+ * 提出の状態（サーバーから読んだもの）がまだ無いあいだ（課題を移った直後など）は、一覧のその課題の状態で決める。
+ * @param {object} input - いまの状態
+ * @param {?string} input.submissionStatus - いまの課題の提出の状態（submitted / returned / null）
+ * @param {?object} input.classAssignments - クラスの課題の一覧
+ * @param {?string} input.classroomId - いまの課題
+ * @returns {boolean} 提出済み・返却済みなら true
+ */
+const switchFromSubmitted = ({ submissionStatus, classAssignments, classroomId } = {}) => {
+    const submitted = (status) => status === 'submitted' || status === 'returned';
+    if (submitted(submissionStatus)) return true;
+    if (submissionStatus || !classroomId) return false;
+    const assignments = (classAssignments && classAssignments.assignments) || [];
+    const current = assignments.find((item) => item && item.classroomId === classroomId);
+    return !!current && submitted(current.status);
+};
+
 // --- クラスごとの classSeatId（smalruby:classroom:classSeatIds）---
 
 const groupKey = (groupId) => `group:${groupId}`;
@@ -383,5 +401,6 @@ export {
     recallClassSeatIdFrom,
     rememberClassSeatIdIn,
     switchConfirmNeeded,
+    switchFromSubmitted,
     todayAssignmentOf,
 };

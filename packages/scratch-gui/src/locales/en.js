@@ -2673,6 +2673,8 @@ export default {
     'gui.classroom.classAssignments.confirm.title': 'Move to “{name}”?',
     'gui.classroom.classAssignments.confirm.body':
         'You have not submitted your work for “{name}”. If you move, your current work will be closed.',
+    'gui.classroom.classAssignments.confirm.bodySubmitted':
+        'The changes to your work for “{name}” since you submitted it are not submitted yet. If you move, your current work will be closed.',
     'gui.classroom.classAssignments.confirm.cancel': 'Cancel',
     'gui.classroom.classAssignments.confirm.withoutSubmit': 'Move without submitting',
     'gui.classroom.classAssignments.confirm.submitThenSwitch': 'Submit, then move',
