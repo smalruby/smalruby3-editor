@@ -279,6 +279,29 @@ StudentStreamCurrent.propTypes = {
 };
 
 /**
+ * 小さなリンク「課題の一覧」（EPIC #2704・#3864）。導線の行の左（画面を移るものの先頭）に置く。
+ * おかえりなさい・参加完了・ストリーム・参加した直後の課題パネルで同じものを使う。
+ * @param {object} props - component props
+ * @param {boolean} props.isLoading - 問い合わせ中
+ * @param {Function} props.onClick - 課題の一覧を開く
+ * @returns {React.ReactElement} the link
+ */
+const StudentClassListLink = ({ isLoading, onClick }) => (
+    <StudentTextLink dataTestId="classroom-open-class-assignments" disabled={isLoading} onClick={onClick}>
+        <FormattedMessage
+            defaultMessage="Assignment list"
+            description="Link to the list of the class's assignments on the student screens"
+            id="gui.classroom.classAssignments.open"
+        />
+    </StudentTextLink>
+);
+
+StudentClassListLink.propTypes = {
+    isLoading: PropTypes.bool,
+    onClick: PropTypes.func.isRequired,
+};
+
+/**
  * 導線の行（#3864・docs/classroom/ui-ux.md の「置き場をそろえる」）: 主ボタンの下の 1 行。左から順に並べ、
  * `end`（「クラスから出る」）だけ右端に離す。
  * @param {object} props - component props
@@ -298,4 +321,11 @@ StudentLinkRow.propTypes = {
     end: PropTypes.node,
 };
 
-export { StudentLinkRow, StudentStreamCurrent, StudentStreamPrevious, StudentStreamToday, StudentStreamTodayBadge };
+export {
+    StudentClassListLink,
+    StudentLinkRow,
+    StudentStreamCurrent,
+    StudentStreamPrevious,
+    StudentStreamToday,
+    StudentStreamTodayBadge,
+};

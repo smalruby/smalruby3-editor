@@ -408,6 +408,7 @@ export default {
     'gui.classroom.submitDone.title': '提出できました ✓',
     'gui.classroom.submitDone.continue': 'つづける',
     'gui.classroom.submitDone.backToToday': '今日の課題にもどる',
+    'gui.classroom.submitDone.backToTodayNote': '『{name}』',
     'gui.classroom.teacherDashboard.logout': 'ログアウト',
     'gui.classroom.teacherDashboard.studentCountSuffix': '人',
     'gui.classroom.teacherDetail.archive': 'アーカイブする',

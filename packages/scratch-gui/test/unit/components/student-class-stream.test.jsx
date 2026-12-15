@@ -286,6 +286,10 @@ describe('ClassroomModal with the class stream', () => {
             const back = screen.getByTestId('classroom-submit-done-back-to-today');
             expect(back).toHaveTextContent("Back to today's assignment");
             expect(back).toHaveTextContent('第3時 もしものとき');
+            // The name's quotes come from the locale (「『』」 in Japanese), not from the code.
+            expect(screen.getByTestId('classroom-submit-done-back-to-today-note')).toHaveTextContent(
+                '"第3時 もしものとき"',
+            );
             fireEvent.click(back);
             expect(onBackToToday).toHaveBeenCalledWith(today().assignment);
             expect(onClose).not.toHaveBeenCalled();

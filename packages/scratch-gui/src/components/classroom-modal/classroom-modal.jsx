@@ -10,6 +10,7 @@ import styles from './classroom-modal.css';
 import StudentAssignmentPanel from './student-assignment-panel.jsx';
 import StudentClassAssignments from './student-class-assignments.jsx';
 import {
+    StudentClassListLink,
     StudentLinkRow,
     StudentStreamCurrent,
     StudentStreamPrevious,
@@ -131,17 +132,7 @@ const ClassroomModal = ({
     const panelClassLinks = showClassLinks && assignmentJustJoined && !streamFull;
     // 「課題の一覧」（EPIC #2704）: 導線の行の左（画面を移るものの先頭・#3864 の「置き場をそろえる」）。
     const classListLink = showClassLinks ? (
-        <StudentTextLink
-            dataTestId="classroom-open-class-assignments"
-            disabled={isLoading}
-            onClick={onOpenClassAssignments}
-        >
-            <FormattedMessage
-                defaultMessage="Assignment list"
-                description="Link to the list of the class's assignments on the student screens"
-                id="gui.classroom.classAssignments.open"
-            />
-        </StudentTextLink>
+        <StudentClassListLink isLoading={isLoading} onClick={onOpenClassAssignments} />
     ) : null;
     // 「前回」の 1 行（#3864 の案 C）。主ボタンの下・導線の行の上に置く。1 回目の授業・その席で前回に
     // 取り組んだ記録が無いとき（classStreamOf が null にする）は出さない。

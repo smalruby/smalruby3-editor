@@ -421,6 +421,7 @@ export default {
     'gui.classroom.submitDone.title': 'ていしゅつできました ✓',
     'gui.classroom.submitDone.continue': 'つづける',
     'gui.classroom.submitDone.backToToday': 'きょうの かだいに もどる',
+    'gui.classroom.submitDone.backToTodayNote': '『{name}』',
     'gui.classroom.teacherDashboard.logout': 'ログアウト',
     'gui.classroom.teacherDashboard.studentCountSuffix': 'にん',
     'gui.classroom.teacherDetail.archive': 'アーカイブする',

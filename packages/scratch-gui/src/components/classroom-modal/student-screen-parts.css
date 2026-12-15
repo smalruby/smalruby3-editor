@@ -240,7 +240,6 @@
     border-color: #117a4f;
 }
 
-/* 提出確認の下の段 (#1795): 「やめる」（左の小さなリンク）と主ボタン（右）。 */
 /* 主ボタンは横幅いっぱい、「やめる」は主ボタンの下の導線の行の左（#3864・ui-ux.md の「置き場をそろえる」） */
 .submit-actions {
     margin-top: $space-large;
@@ -371,12 +370,6 @@
 /* 「作品を読み込み直す」を開いたら、開けるものを同じ行に並べる（高さを増やさない）。 */
 .welcome-reload-list {
     display: contents;
-}
-
-.welcome-leave {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 0.4rem;
 }
 
 .welcome-leave-dialog {

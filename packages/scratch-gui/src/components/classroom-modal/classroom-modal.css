@@ -1385,7 +1385,7 @@ $teacher-screen-padding-top: $space-small;
     margin-top: $space-large;
 }
 
-.kick-request-dialog-buttons > [data-testid='kick-request-cancel'] {
+.kick-request-dialog-cancel {
     align-self: flex-start;
 }
 
@@ -1857,6 +1857,13 @@ $seat-tile-min: 36px;
     max-height: 180px;
     border: 1px solid #d9d9d9;
     border-radius: 4px;
+}
+
+/* もう一度の提出の確認で先生のコメントを出すとき（#3864）: 主ボタンの下に導線の行（やめる）を置くぶん、
+   作品の画像を小さくして 1300×600 に収める。 */
+.thumbnail-image-compact {
+    max-width: 200px;
+    max-height: 150px;
 }
 
 .members-header {
@@ -3258,6 +3265,16 @@ $seat-tile-min: 36px;
     line-height: 1.7;
     white-space: pre-wrap;
     word-break: break-word;
+}
+
+/* レッスンのゴールを出す最後のページ（#3864）: ゴールの行と導線の行（課題の一覧・ほかの始め方）が足されるので、
+   ページの枠を 0.5rem 低くして 1300×600 に収める（画像も枠に合わせる）。 */
+.assignment-view-page-short {
+    max-height: 12.5rem;
+}
+
+.assignment-view-page-short .assignment-view-image {
+    max-height: 11rem;
 }
 
 /* The one main button under the page (「つぎのページ」 / 「とじる」, #1793). */

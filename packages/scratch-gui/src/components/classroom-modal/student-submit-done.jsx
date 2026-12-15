@@ -1,8 +1,16 @@
 import PropTypes from 'prop-types';
 import React, { useCallback } from 'react';
-import { FormattedMessage } from 'react-intl';
+import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import StudentMainButton from './student-main-button.jsx';
 import styles from './student-screen-parts.css';
+
+const messages = defineMessages({
+    backToTodayNote: {
+        defaultMessage: '"{name}"',
+        description: "Small text under 「今日の課題にもどる」 after submitting: the name of today's assignment",
+        id: 'gui.classroom.submitDone.backToTodayNote',
+    },
+});
 
 /**
  * 提出できました (#1795)。提出が終わったら大きく「提出できました ✓」を出し、主ボタンは
@@ -16,6 +24,7 @@ import styles from './student-screen-parts.css';
  * @returns {React.ReactElement} the screen
  */
 const StudentSubmitDone = ({ backToToday = null, onBackToToday, onContinue }) => {
+    const intl = useIntl();
     const handleBack = useCallback(() => onBackToToday(backToToday), [onBackToToday, backToToday]);
     return (
         <div className={styles.submitDone} data-testid="classroom-phase-submit-done">
@@ -29,7 +38,11 @@ const StudentSubmitDone = ({ backToToday = null, onBackToToday, onContinue }) =>
             {backToToday && onBackToToday ? (
                 <StudentMainButton
                     dataTestId="classroom-submit-done-back-to-today"
-                    note={backToToday.name ? `『${backToToday.name}』` : null}
+                    note={
+                        backToToday.name
+                            ? intl.formatMessage(messages.backToTodayNote, { name: backToToday.name })
+                            : null
+                    }
                     onClick={handleBack}
                 >
                     <FormattedMessage

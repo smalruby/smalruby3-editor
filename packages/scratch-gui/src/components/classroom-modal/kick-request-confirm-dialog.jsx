@@ -73,7 +73,7 @@ const KickRequestConfirmDialog = ({ seatNumber, isLoading, error, onCancel, onCo
                     />
                 </button>
                 <button
-                    className={styles.linkButton}
+                    className={`${styles.linkButton} ${styles.kickRequestDialogCancel}`}
                     data-testid="kick-request-cancel"
                     disabled={isLoading}
                     onClick={onCancel}

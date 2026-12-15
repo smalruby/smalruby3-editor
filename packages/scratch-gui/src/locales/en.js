@@ -393,6 +393,7 @@ export default {
     'gui.classroom.submitDone.title': 'Your project is submitted ✓',
     'gui.classroom.submitDone.continue': 'Continue',
     'gui.classroom.submitDone.backToToday': "Back to today's assignment",
+    'gui.classroom.submitDone.backToTodayNote': '"{name}"',
     'gui.classroom.teacherDashboard.logout': 'Logout',
     'gui.classroom.teacherDashboard.studentCountSuffix': ' students',
     'gui.classroom.teacherDetail.archive': 'Archive',

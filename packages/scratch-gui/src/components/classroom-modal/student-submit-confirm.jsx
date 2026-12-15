@@ -116,7 +116,11 @@ const StudentSubmitConfirm = ({
                 <div className={styles.thumbnailPreview}>
                     <img
                         alt="Project thumbnail"
-                        className={styles.thumbnailImage}
+                        className={
+                            resubmit && teacherComment
+                                ? `${styles.thumbnailImage} ${styles.thumbnailImageCompact}`
+                                : styles.thumbnailImage
+                        }
                         data-testid="classroom-submit-preview"
                         src={thumbnailDataUrl}
                     />
@@ -141,19 +145,17 @@ const StudentSubmitConfirm = ({
                 <StudentTeacherNote compact dataTestId="classroom-submit-teacher-comment" text={teacherComment} />
             )}
             <div className={partStyles.submitActions}>
-                <div className={partStyles.submitActionsMain}>
-                    <StudentMainButton
-                        dataTestId="classroom-submit-confirm"
-                        disabled={isSubmitting}
-                        onClick={onConfirmSubmit}
-                    >
-                        <SubmitButtonLabel
-                            isSubmitting={isSubmitting}
-                            resubmit={resubmit}
-                            submitProgress={submitProgress}
-                        />
-                    </StudentMainButton>
-                </div>
+                <StudentMainButton
+                    dataTestId="classroom-submit-confirm"
+                    disabled={isSubmitting}
+                    onClick={onConfirmSubmit}
+                >
+                    <SubmitButtonLabel
+                        isSubmitting={isSubmitting}
+                        resubmit={resubmit}
+                        submitProgress={submitProgress}
+                    />
+                </StudentMainButton>
                 {/* 導線の行（#3864）: 主ボタンの下の左 */}
                 <div className={partStyles.submitActionsLinks}>
                     <StudentTextLink
