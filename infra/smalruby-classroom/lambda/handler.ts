@@ -2583,12 +2583,14 @@ async function handleCreateSubmission(
 
   // Reject submissions to archived / expired classrooms. Memberships survive
   // an archive (issue #1050, D1), so the session token may still resolve —
-  // this status guard is the actual lockout.
+  // this status guard is the actual lockout. A classroom past its TTL that
+  // DynamoDB has not deleted yet is refused too (#3876): the submission's TTL
+  // is capped by the classroom's, so it would be lost right away.
   const classroomResult = await docClient.send(new GetCommand({
     TableName: CLASSROOMS_TABLE,
     Key: { classroomId },
   }));
-  if (!classroomResult.Item || classroomResult.Item.status !== 'active') {
+  if (!isLiveAssignment(classroomResult.Item, Math.floor(Date.now() / 1000))) {
     throw new NotFoundError('This classroom is no longer active');
   }
 
@@ -2758,7 +2760,9 @@ async function handleCompleteSubmission(
     TableName: CLASSROOMS_TABLE,
     Key: { classroomId },
   }));
-  if (!classroomResult.Item || classroomResult.Item.status !== 'active') {
+  // Same guard as creating a submission (#3876): a classroom past its TTL is
+  // refused even before DynamoDB deletes it, since the submission would go too.
+  if (!isLiveAssignment(classroomResult.Item, Math.floor(Date.now() / 1000))) {
     throw new NotFoundError('This classroom is no longer active');
   }
 
@@ -3915,10 +3919,17 @@ async function loadSwitchTarget(
  * 課題の一覧（#2987）と、自分の提出のふりかえり（#3814）が同じ対応で席を読むために共通にする。
  * @param sessionToken - 生徒のセッション
  * @param classroomId - パスの課題（セッションの課題と同じでなければ 401）
- * @returns クラス・課題（生きているもの）・各課題の状態と最新の確定した提出。クラスに属さなければ group は null
+ * @param options - 読み方
+ * @param options.allowExpiredCurrent - いまの課題の保存期限（TTL）が切れていても読む（#3876）。
+ *   課題の一覧だけが使い、生徒が同じクラスの期限内の課題へ移れるようにする。アーカイブは今までどおり 404
+ * @returns クラス・課題（生きているもの）・各課題の状態と最新の確定した提出・いまの課題の期限が切れたか。
+ *   クラスに属さなければ group は null
  */
-async function loadSeatClassAssignments(sessionToken: string, classroomId: string): Promise<{
+async function loadSeatClassAssignments(
+  sessionToken: string, classroomId: string, options: { allowExpiredCurrent?: boolean } = {},
+): Promise<{
   classroom: Record<string, unknown>;
+  currentExpired: boolean;
   group: Record<string, unknown> | null;
   topics: string[];
   active: Record<string, unknown>[];
@@ -3931,12 +3942,13 @@ async function loadSeatClassAssignments(sessionToken: string, classroomId: strin
 }> {
   const { session, classroom } = await loadStudentClassContext(sessionToken, classroomId);
   const nowSec = Math.floor(Date.now() / 1000);
-  if (!isLiveAssignment(classroom, nowSec)) {
+  const currentExpired = classroom.status === 'active' && isTtlExpired(classroom, nowSec);
+  if (!isLiveAssignment(classroom, nowSec) && !(options.allowExpiredCurrent && currentExpired)) {
     throw new NotFoundError('This classroom is no longer active');
   }
   const group = await getOwningGroup(classroom);
   if (!group) {
-    return { classroom, group: null, topics: [], active: [], rows: [] };
+    return { classroom, currentExpired, group: null, topics: [], active: [], rows: [] };
   }
   const own = await docClient.send(new GetCommand({
     TableName: MEMBERSHIPS_TABLE,
@@ -3972,7 +3984,7 @@ async function loadSeatClassAssignments(sessionToken: string, classroomId: strin
     // taught: 授業をしたか（#3812）。生徒が 1 人でも参加した課題。
     return { item, status, latest, taught };
   }));
-  return { classroom, group, topics, active, rows };
+  return { classroom, currentExpired, group, topics, active, rows };
 }
 
 /** 課題の一覧の 1 行（課題の id・名前・トピック・授業日・自分の状態）。 */
@@ -3990,12 +4002,17 @@ function classAssignmentRowOf(item: Record<string, unknown>, status: string) {
 async function handleListClassAssignments(
   sessionToken: string, classroomId: string,
 ): Promise<APIGatewayProxyStructuredResultV2> {
-  const { classroom, group, topics, active, rows } = await loadSeatClassAssignments(sessionToken, classroomId);
+  // いまの課題の保存期限が切れても、同じクラスの期限内の課題を選んで移れるように一覧は返す（#3876）。
+  // currentExpired はいまの課題が期限切れかどうか（足すだけ・後方互換）。
+  const { classroom, currentExpired, group, topics, active, rows } = await loadSeatClassAssignments(
+    sessionToken, classroomId, { allowExpiredCurrent: true },
+  );
   if (!group) {
     return {
       statusCode: 200,
       body: JSON.stringify({
         groupId: null, className: classroom.className || null, topics: [], todayAssignmentId: null, assignments: [],
+        currentExpired,
       }),
     };
   }
@@ -4010,6 +4027,7 @@ async function handleListClassAssignments(
         rows.map(r => ({ ...classAssignmentRowOf(r.item, r.status), taught: r.taught })),
         topics,
       ),
+      currentExpired,
     }),
   };
 }
