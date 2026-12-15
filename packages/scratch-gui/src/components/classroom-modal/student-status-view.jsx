@@ -416,6 +416,9 @@ const StudentStatusView = ({
     onWrongSeat,
     statusCheckedSeq = 0,
     now = activeNow,
+    todayBadge = null,
+    otherAssignments = null,
+    classLinks = null,
 }) => {
     const intl = useIntl();
     const [confirmingLeave, setConfirmingLeave] = useState(false);
@@ -533,6 +536,7 @@ const StudentStatusView = ({
                     description="Student status title"
                     id="gui.classroom.studentStatus.title"
                 />
+                {todayBadge}
             </h2>
             <InfoLine
                 classroomState={classroomState}
@@ -597,7 +601,25 @@ const StudentStatusView = ({
                             {intl.formatMessage(messages.continue)}
                         </StudentMainButton>
                     )}
+                    {otherAssignments && <div className={partStyles.otherAssignments}>{otherAssignments}</div>}
+                    {/* 導線の行（#3864）: 画面を移るもの → この課題の操作。「クラスから出る」だけ右端に離す
+                        （押しまちがえないよう、ほかのリンクから離す）。 */}
                     <div className={partStyles.welcomeLinks}>
+                        {classLinks}
+                        {hasAssignment && onOpenAssignment && (
+                            <StudentTextLink
+                                dataTestId="classroom-view-assignment-button"
+                                disabled={isLoading}
+                                onClick={handleOpenAssignment}
+                            >
+                                <FormattedMessage
+                                    defaultMessage="View Assignment"
+                                    description="Open the assignment panel from the student status view"
+                                    id="gui.classroom.studentAssignment.viewButton"
+                                />
+                            </StudentTextLink>
+                        )}
+                        <StudentPeerViewButton disabled={isLoading} onOpen={handlePeer} />
                         {(mainIsCurrent || mainIsStarter) && (
                             <StudentTextLink
                                 dataTestId="classroom-status-continue-as-is"
@@ -616,20 +638,6 @@ const StudentStatusView = ({
                                 {continueLessonLabel}
                             </StudentTextLink>
                         )}
-                        {hasAssignment && onOpenAssignment && (
-                            <StudentTextLink
-                                dataTestId="classroom-view-assignment-button"
-                                disabled={isLoading}
-                                onClick={handleOpenAssignment}
-                            >
-                                <FormattedMessage
-                                    defaultMessage="View Assignment"
-                                    description="Open the assignment panel from the student status view"
-                                    id="gui.classroom.studentAssignment.viewButton"
-                                />
-                            </StudentTextLink>
-                        )}
-                        <StudentPeerViewButton disabled={isLoading} onOpen={handlePeer} />
                         <StudentTextLink
                             dataTestId="classroom-status-wrong-seat"
                             disabled={isLoading}
@@ -640,16 +648,19 @@ const StudentStatusView = ({
                         {reloadKinds.length > 0 && (
                             <ReloadWork isLoading={isLoading} kinds={reloadKinds} onLoad={handleReload} />
                         )}
-                    </div>
-                    {/* Away from the other links (right, bottom) so it is not pressed by mistake. */}
-                    <div className={partStyles.welcomeLeave} ref={leaveRef}>
-                        <StudentTextLink dataTestId="classroom-leave" disabled={isLoading} onClick={handleAskLeave}>
-                            <FormattedMessage
-                                defaultMessage="Leave the class"
-                                description="Small link on the welcome back screen; asks before leaving"
-                                id="gui.classroom.studentStatus.leave"
-                            />
-                        </StudentTextLink>
+                        <span className={partStyles.linkRowEnd} ref={leaveRef}>
+                            <StudentTextLink
+                                dataTestId="classroom-leave"
+                                disabled={isLoading}
+                                onClick={handleAskLeave}
+                            >
+                                <FormattedMessage
+                                    defaultMessage="Leave the class"
+                                    description="Small link on the welcome back screen; asks before leaving"
+                                    id="gui.classroom.studentStatus.leave"
+                                />
+                            </StudentTextLink>
+                        </span>
                     </div>
                 </div>
             )}
@@ -706,6 +717,12 @@ StudentStatusView.propTypes = {
     statusCheckedSeq: PropTypes.number,
     // テスト用: タブが裏にあった時間を引いた時計
     now: PropTypes.func,
+    // クラスのストリーム（#3810・#3864）: 見出しに添える今日の課題の札
+    todayBadge: PropTypes.node,
+    // 主ボタンと導線の行のあいだに出す、今日以外の課題の行（前回）
+    otherAssignments: PropTypes.node,
+    // 導線の行の先頭に出す、画面を移るリンク（課題の一覧）
+    classLinks: PropTypes.node,
     // 「出席番号がちがう」: いまの席を空けて同じ課題の番号選びへ
     onWrongSeat: PropTypes.func.isRequired,
 };

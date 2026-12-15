@@ -164,7 +164,8 @@ const lessonDateLabel = (sortDate, timeZone) => {
  *   「前回のつづき」（`continue`）。いま開いている課題に今日参加したばかり（`joinedToday`）なら、
  *   参加の記録があっても「新しい課題」とする（参加したことで状態が取り組み中になるため）。
  * - 前回: 今日の課題を除いた、授業日が今日かそれより前の課題のうち、いちばん新しいもの（同じ日ならサーバーの順の後ろ）。
- *   授業日が未定の課題は前回にしない。無ければ null（1 回目の授業）。
+ *   授業日が未定の課題は前回にしない。無ければ null（1 回目の授業）。その席で前回に取り組んだ記録が無い（状態が
+ *   「まだ」。休んだ生徒・新しく座った席）ときも null（#3864）。
  * - いまの課題（`current`・#3854）: いま開いている課題が今日の課題でも前回でもないときだけ、その課題。
  *   ほかのときは null（今日の課題・前回のカードが、いまの課題を出している）。
  * @param {?object} data - class-assignments の応答
@@ -200,6 +201,9 @@ const classStreamOf = (data, { currentClassroomId, joinedToday = false, now, tim
             previous = { item, key, order };
         }
     });
+    // その席で前回の課題に取り組んだ記録が無い（休んだ・新しく座った席。状態が「まだ」）なら、前回を出さない（#3864）。
+    // 出すと、今日の課題の前に、取り組んでいない前回を出さないといけないように見えるため。
+    if (previous && (!previous.item.status || previous.item.status === 'todo')) previous = null;
     const needsSubmitOf = (item) => item.status !== 'submitted' && item.status !== 'returned';
     // いま開いている課題が今日の課題でも前回でもないとき（#3854）: その課題も出さないと、続ける・出すができない。
     // 一覧に無い（アーカイブされた・読み違い）ときも、名前はセッションのもので出せるので classroomId だけで返す。

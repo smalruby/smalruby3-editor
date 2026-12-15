@@ -24,6 +24,7 @@ import ErrorDisplay from './error-display.jsx';
 import StudentAssignmentGoal from './student-assignment-goal.jsx';
 import StudentMainButton from './student-main-button.jsx';
 import StudentPreviousComment from './student-previous-comment.jsx';
+import partStyles from './student-screen-parts.css';
 import StudentStartMethod from './student-start-method.jsx';
 import StudentTextLink from './student-text-link.jsx';
 import useReadCountdown from './use-read-countdown.js';
@@ -69,6 +70,21 @@ const StudentAssignmentPanel = ({
         : 0;
     const waitLeft = useReadCountdown(waitSeconds, showStart);
 
+    // 「課題の一覧」(#3846・#3864): 参加した直後・移った直後のクラスの課題で、主ボタンの下の導線の行の左に置く
+    // （右上には置かない。最後のページでは「ほかの始め方」と同じ行に並べ、行を増やさない）。
+    const classLinks = onOpenClassAssignments ? (
+        <StudentTextLink
+            dataTestId="classroom-open-class-assignments"
+            disabled={isLoading}
+            onClick={onOpenClassAssignments}
+        >
+            <FormattedMessage
+                defaultMessage="Assignment list"
+                description="Link to the list of the class's assignments on the student screens"
+                id="gui.classroom.classAssignments.open"
+            />
+        </StudentTextLink>
+    ) : null;
     return (
         <div data-testid="classroom-phase-student-assignment">
             {/* One header row (title + joined badge + pager) so the panel fits the
@@ -91,23 +107,6 @@ const StudentAssignmentPanel = ({
                                 seatNumber: String(joinedInfo.seatNumber).padStart(2, '0'),
                             }}
                         />
-                    </div>
-                )}
-                {/* 「課題の一覧」(#3846): right after joining or moving to an assignment in a class. In the
-                    header row, not under the panel: a row more scrolls the longest panel at 1300x600. */}
-                {onOpenClassAssignments && (
-                    <div className={styles.assignmentHeaderLinks}>
-                        <StudentTextLink
-                            dataTestId="classroom-open-class-assignments"
-                            disabled={isLoading}
-                            onClick={onOpenClassAssignments}
-                        >
-                            <FormattedMessage
-                                defaultMessage="Assignment list"
-                                description="Link to the list of the class's assignments on the student screens"
-                                id="gui.classroom.classAssignments.open"
-                            />
-                        </StudentTextLink>
                     </div>
                 )}
                 {pages.length > 1 && (
@@ -183,6 +182,7 @@ const StudentAssignmentPanel = ({
                             id="gui.classroom.studentAssignment.mainNextPage"
                         />
                     </StudentMainButton>
+                    {classLinks && <div className={partStyles.welcomeLinks}>{classLinks}</div>}
                 </div>
             )}
             {showStart && (
@@ -196,6 +196,7 @@ const StudentAssignmentPanel = ({
                     onStartLesson={onStartLesson}
                     waitSeconds={waitLeft}
                     onTrack={onTrack}
+                    classLinks={classLinks}
                 />
             )}
             {isLastPage && !showStart && (

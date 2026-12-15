@@ -141,17 +141,6 @@ const StudentSubmitConfirm = ({
                 <StudentTeacherNote compact dataTestId="classroom-submit-teacher-comment" text={teacherComment} />
             )}
             <div className={partStyles.submitActions}>
-                <StudentTextLink
-                    dataTestId="classroom-submit-cancel"
-                    disabled={isSubmitting}
-                    onClick={onCancelSubmit}
-                >
-                    <FormattedMessage
-                        defaultMessage="Cancel"
-                        description="Cancel submit button"
-                        id="gui.classroom.submitConfirm.cancel"
-                    />
-                </StudentTextLink>
                 <div className={partStyles.submitActionsMain}>
                     <StudentMainButton
                         dataTestId="classroom-submit-confirm"
@@ -164,6 +153,20 @@ const StudentSubmitConfirm = ({
                             submitProgress={submitProgress}
                         />
                     </StudentMainButton>
+                </div>
+                {/* 導線の行（#3864）: 主ボタンの下の左 */}
+                <div className={partStyles.submitActionsLinks}>
+                    <StudentTextLink
+                        dataTestId="classroom-submit-cancel"
+                        disabled={isSubmitting}
+                        onClick={onCancelSubmit}
+                    >
+                        <FormattedMessage
+                            defaultMessage="Cancel"
+                            description="Cancel submit button"
+                            id="gui.classroom.submitConfirm.cancel"
+                        />
+                    </StudentTextLink>
                 </div>
             </div>
             <ErrorDisplay error={error} errorTitle={errorTitle} />

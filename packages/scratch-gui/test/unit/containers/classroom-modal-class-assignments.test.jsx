@@ -157,6 +157,30 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
         expect(mockApi.switchClassroom).not.toHaveBeenCalled();
     });
 
+    test('「前回の作品を出す」 then 「今日の課題にもどる」 moves to today’s assignment (#3864)', async () => {
+        mockApi.switchClassroom.mockResolvedValue({
+            classroomId: 'a2',
+            className: '6年1組',
+            assignmentName: 'めいろ',
+            seatNumber: 3,
+            memberId: 'seat-03',
+            sessionToken: 'tok2',
+            classSeatId: 'mark',
+        });
+        renderModal();
+        await act(async () => {});
+        expect(mockProps.backToToday).toBeNull();
+        act(() => mockProps.onSubmitPrevious(mockProps.classStream.previous));
+        expect(mockStartSubmit).toHaveBeenCalled();
+        // The submit done screen gets today's assignment to go back to.
+        expect(mockProps.backToToday).toMatchObject({ classroomId: 'a2', name: 'めいろ' });
+        await act(async () => {
+            await mockProps.onBackToToday(mockProps.backToToday);
+        });
+        expect(mockApi.switchClassroom).toHaveBeenCalledWith('tok1', 'a1', 'a2');
+        expect(mockProps.backToToday).toBeNull();
+    });
+
     test('［提出する］ of the previous card opens another previous assignment (#3810)', async () => {
         mockApi.switchClassroom.mockResolvedValue({
             classroomId: 'a0',

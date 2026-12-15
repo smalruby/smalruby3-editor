@@ -9,7 +9,13 @@ import Box from '../box/box.jsx';
 import styles from './classroom-modal.css';
 import StudentAssignmentPanel from './student-assignment-panel.jsx';
 import StudentClassAssignments from './student-class-assignments.jsx';
-import { StudentStreamCurrent, StudentStreamPrevious, StudentStreamToday } from './student-class-stream.jsx';
+import {
+    StudentLinkRow,
+    StudentStreamCurrent,
+    StudentStreamPrevious,
+    StudentStreamToday,
+    StudentStreamTodayBadge,
+} from './student-class-stream.jsx';
 import StudentJoinForm from './student-join-form.jsx';
 import StudentJoinedConfirmation from './student-joined-confirmation.jsx';
 import partStyles from './student-screen-parts.css';
@@ -104,6 +110,8 @@ const ClassroomModal = ({
     onSubmitPrevious,
     onSubmitThenSwitch,
     onSwitchWithoutSubmit,
+    backToToday = null,
+    onBackToToday,
 }) => {
     const intl = useIntl();
     // クラスの課題を選ぶ (EPIC #2704): only for an assignment in a class.
@@ -117,12 +125,36 @@ const ClassroomModal = ({
     // 代わりにストリームを出す（大きな［はじめる］が今日の課題になる）。今日の課題が決まらなければいまの画面のまま。
     const stream = showClassLinks && classStream && onSubmitPrevious ? classStream : null;
     const streamFull = !!(stream && !stream.today.isCurrent);
-    // 今日の課題がいま開いている課題のとき、課題パネルには札の 1 行と「前回」のカードを足さない。
-    // パネルは 1300×600 にぎりぎり収めているので、主ボタン［はじめる］を押し下げないため（「課題の一覧」だけを足す）。
+    // 課題パネルでは、札と「前回」の行を足さない。パネルは 1300×600 にぎりぎり収めているので、
+    // 主ボタン［はじめる］を押し下げないため（「課題の一覧」だけを導線の行に足す）。
     const streamCards = stream && (streamFull || !assignmentJustJoined) ? stream : null;
-    // 課題パネルが出ているときは、「課題の一覧」をパネルの下ではなく見出しの行に置く。下に 1 行足すと、
-    // いちばん長いパネル（最後のページで「ほかの始め方」を開いた）が 1300×600 で縦にスクロールするため。
     const panelClassLinks = showClassLinks && assignmentJustJoined && !streamFull;
+    // 「課題の一覧」（EPIC #2704）: 導線の行の左（画面を移るものの先頭・#3864 の「置き場をそろえる」）。
+    const classListLink = showClassLinks ? (
+        <StudentTextLink
+            dataTestId="classroom-open-class-assignments"
+            disabled={isLoading}
+            onClick={onOpenClassAssignments}
+        >
+            <FormattedMessage
+                defaultMessage="Assignment list"
+                description="Link to the list of the class's assignments on the student screens"
+                id="gui.classroom.classAssignments.open"
+            />
+        </StudentTextLink>
+    ) : null;
+    // 「前回」の 1 行（#3864 の案 C）。主ボタンの下・導線の行の上に置く。1 回目の授業・その席で前回に
+    // 取り組んだ記録が無いとき（classStreamOf が null にする）は出さない。
+    const previousLine =
+        streamCards && streamCards.previous ? (
+            <StudentStreamPrevious
+                isLoading={isLoading}
+                previous={streamCards.previous}
+                onSubmit={onSubmitPrevious}
+            />
+        ) : null;
+    // 今日の課題がいま開いている課題のとき: その画面（参加の完了・おかえりなさい）の見出しに札だけを添える。
+    const todayBadge = streamCards && !streamFull ? <StudentStreamTodayBadge kind={streamCards.today.kind} /> : null;
     // いまの課題が今日の課題でも前回でもないとき（#3854）、おかえりなさいに「いまの課題」のカードを足す。
     // 提出の状態・レッスンはセッションのもの（一覧は開いたときに読んだもので、提出のあとに古くなる）。
     const streamCurrent = streamFull && phase === 'student-status' && stream.current ? stream.current : null;
@@ -166,10 +198,10 @@ const ClassroomModal = ({
                         />
                     </div>
                 )}
-                {streamCards && (
+                {streamFull && (
                     <StudentStreamToday
                         isLoading={isLoading}
-                        today={streamCards.today}
+                        today={stream.today}
                         onStart={onSelectClassAssignment}
                     />
                 )}
@@ -255,6 +287,9 @@ const ClassroomModal = ({
                         onLoadSubmission={onLoadSubmission}
                         onStartLesson={onStartLesson}
                         onTrack={onTrack}
+                        todayBadge={todayBadge}
+                        otherAssignments={previousLine}
+                        classLinks={classListLink}
                     />
                 )}
 
@@ -309,49 +344,36 @@ const ClassroomModal = ({
                         statusCheckedSeq={statusCheckedSeq}
                         onTrack={onTrack}
                         onWrongSeat={onWrongSeat}
+                        todayBadge={todayBadge}
+                        otherAssignments={previousLine}
+                        classLinks={classListLink}
                     />
                 )}
 
-                {/* 「いまの課題」のカード（#3854）: 今日の課題でも前回でもない課題を開いているとき */}
-                {streamCurrent && (
-                    <StudentStreamCurrent
-                        canSubmit={currentCanSubmit}
-                        current={streamCurrent}
-                        fallbackName={classroomState?.assignmentName || null}
-                        isLoading={isLoading}
-                        lessonMain={currentLessonMain}
-                        showStatus={!currentLesson || !!currentLesson.submitWork}
-                        status={currentStatus}
-                        onContinue={onClose}
-                        onStartLesson={onStartLesson || onClose}
-                        onSubmit={onSubmitPrevious}
-                    />
-                )}
-
-                {/* 「前回」のカード（#3810）。1 回目の授業（前回が無い）は出さない */}
-                {streamCards && streamCards.previous && (
-                    <StudentStreamPrevious
-                        isLoading={isLoading}
-                        previous={streamCards.previous}
-                        onSubmit={onSubmitPrevious}
-                    />
-                )}
-
-                {/* 「課題の一覧」の小さなリンク（EPIC #2704）。課題パネルではパネルの見出しの行に出す */}
-                {showClassLinks && !panelClassLinks && (
-                    <div className={partStyles.welcomeLinks}>
-                        <StudentTextLink
-                            dataTestId="classroom-open-class-assignments"
-                            disabled={isLoading}
-                            onClick={onOpenClassAssignments}
-                        >
-                            <FormattedMessage
-                                defaultMessage="Assignment list"
-                                description="Link to the list of the class's assignments on the student screens"
-                                id="gui.classroom.classAssignments.open"
+                {/* クラスのストリームの下（#3864）: 今日以外の課題の行（いまの課題・前回）→ 導線の行 */}
+                {streamFull && (streamCurrent || previousLine) && (
+                    <div className={partStyles.otherAssignments}>
+                        {streamCurrent && (
+                            <StudentStreamCurrent
+                                canSubmit={currentCanSubmit}
+                                current={streamCurrent}
+                                fallbackName={classroomState?.assignmentName || null}
+                                isLoading={isLoading}
+                                lessonMain={currentLessonMain}
+                                showStatus={!currentLesson || !!currentLesson.submitWork}
+                                status={currentStatus}
+                                onContinue={onClose}
+                                onStartLesson={onStartLesson || onClose}
+                                onSubmit={onSubmitPrevious}
                             />
-                        </StudentTextLink>
-                        {streamFull && phase === 'student-status' && onWrongSeat && (
+                        )}
+                        {previousLine}
+                    </div>
+                )}
+                {streamFull && (
+                    <StudentLinkRow>
+                        {classListLink}
+                        {phase === 'student-status' && onWrongSeat && (
                             <StudentTextLink
                                 dataTestId="classroom-stream-wrong-seat"
                                 disabled={isLoading}
@@ -364,7 +386,7 @@ const ClassroomModal = ({
                                 />
                             </StudentTextLink>
                         )}
-                    </div>
+                    </StudentLinkRow>
                 )}
 
                 {/* Phase: student-submit-confirm */}
@@ -386,7 +408,9 @@ const ClassroomModal = ({
                 )}
 
                 {/* Phase: student-submit-done (#1795) */}
-                {phase === 'student-submit-done' && <StudentSubmitDone onContinue={onClose} />}
+                {phase === 'student-submit-done' && (
+                    <StudentSubmitDone backToToday={backToToday} onBackToToday={onBackToToday} onContinue={onClose} />
+                )}
             </Box>
         </Modal>
     );
@@ -408,8 +432,11 @@ ClassroomModal.propTypes = {
     onConfirmSwitchKick: PropTypes.func,
     onOpenClassAssignments: PropTypes.func,
     onSelectClassAssignment: PropTypes.func,
-    // 「前回」のカードの［提出する］ (previous)
+    // 「前回の作品を出す」「この作品を出す」 (previous / current)
     onSubmitPrevious: PropTypes.func,
+    // 前回の作品を出したあと（#3864）: 提出できましたの主ボタンを「今日の課題にもどる」にする（今日の課題）
+    backToToday: PropTypes.object,
+    onBackToToday: PropTypes.func,
     onSubmitThenSwitch: PropTypes.func,
     onSwitchWithoutSubmit: PropTypes.func,
     // the submission is being sent (#1795): only then does the confirmation read 「提出中...」
