@@ -564,7 +564,11 @@ describe('POST /classrooms/verify-session の todayAssignmentId', () => {
 
 describe('期限の切れた課題のセッションから（#3876）', () => {
   const PAST = () => Math.floor(Date.now() / 1000) - 10;
-  const expireC1 = () => { tables.Classrooms.find(c => c.classroomId === 'c1')!.ttl = PAST(); };
+  // 席の行の TTL は課題の TTL を上限にする（#3280）ので、課題と一緒に切れる。DynamoDB が消すまでのあいだを再現する。
+  const expireC1 = () => {
+    tables.Classrooms.find(c => c.classroomId === 'c1')!.ttl = PAST();
+    tables.ClassroomMemberships.filter(m => m.classroomId === 'c1').forEach(m => { m.ttl = PAST(); });
+  };
   const list = () =>
     call('GET', '/classrooms/c1/class-assignments', { token: STUDENT, pathParameters: { classroomId: 'c1' } });
   const sw = (toClassroomId: unknown) => call('POST', '/classrooms/c1/switch', {

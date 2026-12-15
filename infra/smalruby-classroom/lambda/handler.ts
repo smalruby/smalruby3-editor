@@ -2760,7 +2760,9 @@ async function handleCompleteSubmission(
     TableName: CLASSROOMS_TABLE,
     Key: { classroomId },
   }));
-  if (!classroomResult.Item || classroomResult.Item.status !== 'active') {
+  // Same guard as creating a submission (#3876): a classroom past its TTL is
+  // refused even before DynamoDB deletes it, since the submission would go too.
+  if (!isLiveAssignment(classroomResult.Item, Math.floor(Date.now() / 1000))) {
     throw new NotFoundError('This classroom is no longer active');
   }
 
