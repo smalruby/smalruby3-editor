@@ -145,6 +145,23 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         expect(onSwitchWithoutSubmit).toHaveBeenCalled();
     });
 
+    test('the confirmation says the work is not submitted yet when moving from an unsubmitted assignment', () => {
+        renderScreen({ switchConfirm: { to: data.assignments[1], fromName: 'はじめに', fromSubmitted: false } });
+        const body = screen.getByTestId('class-assignment-switch-confirm-body');
+        expect(body).toHaveTextContent('You have not submitted your work for “はじめに”.');
+        expect(body).not.toHaveTextContent('since you submitted');
+    });
+
+    test('the confirmation says the changes since submitting are not submitted when moving from a submitted one', () => {
+        renderScreen({ switchConfirm: { to: data.assignments[1], fromName: 'はじめに', fromSubmitted: true } });
+        const body = screen.getByTestId('class-assignment-switch-confirm-body');
+        expect(body).toHaveTextContent('since you submitted');
+        expect(body).not.toHaveTextContent('You have not submitted your work');
+        expect(screen.getByTestId('class-assignment-submit-then-switch')).toBeInTheDocument();
+        expect(screen.getByTestId('class-assignment-switch-without-submit')).toBeInTheDocument();
+        expect(screen.getByTestId('class-assignment-switch-cancel')).toBeInTheDocument();
+    });
+
     test('the heading shows the class name with the school year like the other student screens', () => {
         renderScreen({ classYear: 2026 });
         expect(screen.getByTestId('student-class-assignments')).toHaveTextContent('6年1組 2026 school year');

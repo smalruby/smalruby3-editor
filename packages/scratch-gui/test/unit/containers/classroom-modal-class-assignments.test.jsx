@@ -248,11 +248,20 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
         expect(mockProps.joinedInfo).toMatchObject({ assignmentName: 'めいろ', previousComment: null });
     });
 
+    test.each(['submitted', 'returned'])(
+        'asks before moving from a %s assignment with the changes since submitting (#3869)',
+        (submissionStatus) => {
+            renderModal({ projectChanged: true, classroom: { ...session, submissionStatus } });
+            act(() => mockProps.onSelectClassAssignment(target));
+            expect(mockProps.switchConfirm).toEqual({ to: target, fromName: 'はじめに', fromSubmitted: true });
+        },
+    );
+
     test('asks before moving when the work changed, and submit-then-move opens the submission', async () => {
         renderModal({ projectChanged: true });
         act(() => mockProps.onSelectClassAssignment(target));
         expect(mockApi.switchClassroom).not.toHaveBeenCalled();
-        expect(mockProps.switchConfirm).toEqual({ to: target, fromName: 'はじめに' });
+        expect(mockProps.switchConfirm).toEqual({ to: target, fromName: 'はじめに', fromSubmitted: false });
         act(() => mockProps.onSubmitThenSwitch());
         expect(mockStartSubmit).toHaveBeenCalled();
         expect(mockProps.switchConfirm).toBeNull();
@@ -576,6 +585,7 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
             expect(mockProps.switchConfirm).toEqual({
                 to: { classroomId: 'a2', name: 'めいろ' },
                 fromName: 'はじめに',
+                fromSubmitted: false,
             });
             expect(loadPendingKickRequest()).toBeNull();
         });

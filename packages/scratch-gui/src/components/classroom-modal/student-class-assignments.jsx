@@ -74,7 +74,7 @@ StatusBadge.propTypes = { status: PropTypes.string };
  * @param {?React.ReactNode} props.notice - 1 行のお知らせ
  * @param {number} props.now - いまの時刻（ms epoch）
  * @param {?number} props.seatNumber - 出席番号
- * @param {?object} props.switchConfirm - 移る前の確認 {to, fromName}
+ * @param {?object} props.switchConfirm - 移る前の確認 {to, fromName, fromSubmitted}
  * @param {?object} props.switchKickDialog - 移る先の退室依頼のダイアログ {seatNumber}
  * @param {?string} props.switchKickError - 退室依頼の送信のエラー
  * @param {?object} props.switchKickPending - 送った退室依頼 {seatNumber, toName}
@@ -156,13 +156,23 @@ const StudentClassAssignments = ({
                         values={{ name: switchConfirm.to.name || '' }}
                     />
                 </h3>
-                <p className={styles.confirmBody}>
-                    <FormattedMessage
-                        defaultMessage="You have not submitted your work for “{name}”. If you move, your current work will be closed."
-                        description="Explanation of the confirmation before moving to another assignment of the class"
-                        id="gui.classroom.classAssignments.confirm.body"
-                        values={{ name: switchConfirm.fromName || '' }}
-                    />
+                <p className={styles.confirmBody} data-testid="class-assignment-switch-confirm-body">
+                    {/* 提出済み・返却済みの課題では「まだ提出していません」と言わない（提出が消えたと迷う・#3869） */}
+                    {switchConfirm.fromSubmitted ? (
+                        <FormattedMessage
+                            defaultMessage="The changes to your work for “{name}” since you submitted it are not submitted yet. If you move, your current work will be closed."
+                            description="Explanation of the confirmation before moving to another assignment of the class, when the current assignment was already submitted or returned"
+                            id="gui.classroom.classAssignments.confirm.bodySubmitted"
+                            values={{ name: switchConfirm.fromName || '' }}
+                        />
+                    ) : (
+                        <FormattedMessage
+                            defaultMessage="You have not submitted your work for “{name}”. If you move, your current work will be closed."
+                            description="Explanation of the confirmation before moving to another assignment of the class"
+                            id="gui.classroom.classAssignments.confirm.body"
+                            values={{ name: switchConfirm.fromName || '' }}
+                        />
+                    )}
                 </p>
                 <div className={styles.confirmButtons}>
                     <StudentTextLink
@@ -437,8 +447,12 @@ StudentClassAssignments.propTypes = {
     notice: PropTypes.node,
     now: PropTypes.number.isRequired,
     seatNumber: PropTypes.number,
-    // 移る前の確認: {to, fromName}
-    switchConfirm: PropTypes.shape({ to: PropTypes.object, fromName: PropTypes.string }),
+    // 移る前の確認: {to, fromName, fromSubmitted}（fromSubmitted = いまの課題が提出済み・返却済み）
+    switchConfirm: PropTypes.shape({
+        to: PropTypes.object,
+        fromName: PropTypes.string,
+        fromSubmitted: PropTypes.bool,
+    }),
     // 移る先の番号が使用中のときの退室依頼ダイアログ: {seatNumber}
     switchKickDialog: PropTypes.shape({ seatNumber: PropTypes.number }),
     switchKickError: PropTypes.string,

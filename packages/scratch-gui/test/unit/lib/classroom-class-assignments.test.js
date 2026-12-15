@@ -14,6 +14,7 @@ import {
     recallClassSeatIdFrom,
     rememberClassSeatIdIn,
     switchConfirmNeeded,
+    switchFromSubmitted,
     todayAssignmentOf,
 } from '../../../src/lib/classroom-class-assignments.js';
 
@@ -235,6 +236,32 @@ describe('switchConfirmNeeded', () => {
         expect(switchConfirmNeeded({ projectChanged: true, submissionStatus: null })).toBe(true);
         expect(switchConfirmNeeded({ projectChanged: true, submissionStatus: 'submitted' })).toBe(true);
         expect(switchConfirmNeeded({ projectChanged: false, submissionStatus: null })).toBe(false);
+    });
+});
+
+describe('switchFromSubmitted', () => {
+    test('is true when the current assignment is submitted or returned', () => {
+        expect(switchFromSubmitted({ submissionStatus: 'submitted' })).toBe(true);
+        expect(switchFromSubmitted({ submissionStatus: 'returned' })).toBe(true);
+    });
+
+    test('is false when the current assignment is not submitted yet', () => {
+        expect(switchFromSubmitted({ submissionStatus: null })).toBe(false);
+        expect(switchFromSubmitted({ submissionStatus: null, classAssignments: list, classroomId: 'a2' })).toBe(
+            false,
+        );
+        expect(switchFromSubmitted({})).toBe(false);
+    });
+
+    test("falls back to the list's status while the submission status is not read yet", () => {
+        expect(switchFromSubmitted({ submissionStatus: null, classAssignments: list, classroomId: 'a0' })).toBe(true);
+        expect(
+            switchFromSubmitted({
+                submissionStatus: null,
+                classAssignments: { assignments: [{ classroomId: 'r1', status: 'returned' }] },
+                classroomId: 'r1',
+            }),
+        ).toBe(true);
     });
 });
 

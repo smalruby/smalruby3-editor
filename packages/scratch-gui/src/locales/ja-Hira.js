@@ -3109,6 +3109,8 @@ export default {
     'gui.classroom.classAssignments.confirm.title': '「{name}」へ うつりますか？',
     'gui.classroom.classAssignments.confirm.body':
         '「{name}」の さくひんは まだ ていしゅつしていません。うつると、いまの さくひんは とじます。',
+    'gui.classroom.classAssignments.confirm.bodySubmitted':
+        '「{name}」の さくひんは、ていしゅつしたあとに かえたところを まだ ていしゅつしていません。うつると、いまの さくひんは とじます。',
     'gui.classroom.classAssignments.confirm.cancel': 'やめる',
     'gui.classroom.classAssignments.confirm.withoutSubmit': 'ていしゅつしないで うつる',
     'gui.classroom.classAssignments.confirm.submitThenSwitch': 'ていしゅつしてから うつる',
