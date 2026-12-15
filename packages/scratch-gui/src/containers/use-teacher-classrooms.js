@@ -179,6 +179,10 @@ const useTeacherClassrooms = ({
     // `classrooms` is ambiguous — "not loaded yet" vs "no assignment" — and the class cards
     // must not say 「課題 0 件」 for the former (#3572).
     const [classroomsLoadedFor, setClassroomsLoadedFor] = useState(null);
+    // The token whose assignment list was read successfully. Unlike `classroomsLoadedFor`, a
+    // failed request leaves it unset, so 「not on the list」 can be trusted to mean the teacher
+    // has no such assignment (a notification's link, #3860).
+    const [classroomsListedFor, setClassroomsListedFor] = useState(null);
     const [selectedClassroom, setSelectedClassroom] = useState(null);
     const [members, setMembers] = useState([]);
     const [selectedMember, setSelectedMember] = useState(null);
@@ -222,6 +226,7 @@ const useTeacherClassrooms = ({
         try {
             const data = await classroomAPI.listClassrooms(idToken, { includeArchived: true });
             applyClassroomList(data);
+            setClassroomsListedFor(idToken);
         } catch (err) {
             if (err.status === 401) {
                 const newToken = await handleTeacher401();
@@ -229,6 +234,7 @@ const useTeacherClassrooms = ({
                     try {
                         const retryData = await classroomAPI.listClassrooms(newToken, { includeArchived: true });
                         applyClassroomList(retryData);
+                        setClassroomsListedFor(newToken);
                     } catch {
                         // Retry also failed
                     }
@@ -708,6 +714,7 @@ const useTeacherClassrooms = ({
         setClassrooms([]);
         setArchivedClassrooms([]);
         setClassroomsLoadedFor(null);
+        setClassroomsListedFor(null);
         setSelectedClassroom(null);
         setMembers([]);
         setKickRequestsBySeat({});
@@ -716,6 +723,7 @@ const useTeacherClassrooms = ({
     return {
         classrooms,
         classroomsLoaded: !!idToken && classroomsLoadedFor === idToken,
+        classroomsListed: !!idToken && classroomsListedFor === idToken,
         setClassrooms,
         archivedClassrooms,
         handleRestoreClassroom,

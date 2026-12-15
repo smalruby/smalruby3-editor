@@ -213,9 +213,9 @@ const useTeacherClassroom = ({
                 const target = all.find((c) => c.classroomId === link.classroomId);
                 // The API answers 401 for an assignment that is gone or that this teacher can
                 // no longer manage, which reads as an expired login (#3860). With the list
-                // loaded, say what happened instead of calling it. Before it has loaded, open
-                // through the API as before.
-                if (classrooms.classroomsLoaded) {
+                // read, say what happened instead of calling it. Before it has been read (or
+                // when reading it failed), open through the API as before.
+                if (classrooms.classroomsListed) {
                     if (!target) {
                         showError(
                             intl.formatMessage({

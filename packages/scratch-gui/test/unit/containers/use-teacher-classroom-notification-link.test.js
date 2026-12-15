@@ -70,7 +70,8 @@ const setup = ({ loaded = true, active = [], archived = [] } = {}) => {
     Object.assign(mockClassrooms, {
         classrooms: active,
         archivedClassrooms: archived,
-        classroomsLoaded: loaded,
+        classroomsLoaded: true,
+        classroomsListed: loaded,
         handleSelectClassroom: jest.fn(),
         resetClassrooms: jest.fn(),
     });
@@ -122,7 +123,7 @@ describe('useTeacherClassroom — a notification linking to an assignment (#3860
         expect(showError).toHaveBeenCalledWith(expect.stringContaining('archive'));
     });
 
-    test('before the list has loaded, it opens through the API as before', () => {
+    test('before the list has been read (or reading it failed), it opens through the API as before', () => {
         const { open, showError } = setup({ loaded: false });
         open({ kind: 'classroom', classroomId: 'c9' });
         expect(mockClassrooms.handleSelectClassroom).toHaveBeenCalledWith('c9');

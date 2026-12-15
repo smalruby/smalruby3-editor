@@ -7,7 +7,7 @@
  * 404 (「見つかりません」) and must not start the silent re-login, which ended with the
  * teacher logged out when it was tried twice in a row.
  */
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import useTeacherClassrooms from '../../../src/containers/use-teacher-classrooms.js';
 
 const httpError = (status, message) => Object.assign(new Error(message), { status });
@@ -15,6 +15,7 @@ const httpError = (status, message) => Object.assign(new Error(message), { statu
 const mockGetClassroom = jest.fn();
 const mockListMembers = jest.fn();
 const mockListSubmissions = jest.fn();
+const mockListClassrooms = jest.fn();
 jest.mock('../../../src/lib/classroom-api.js', () => ({
     __esModule: true,
     default: {
@@ -23,15 +24,16 @@ jest.mock('../../../src/lib/classroom-api.js', () => ({
         listSubmissions: (...args) => mockListSubmissions(...args),
         listKickRequests: () => Promise.reject(httpError(401, 'Not authorized')),
         getLessonProgress: () => Promise.resolve({ progress: [] }),
+        listClassrooms: (...args) => mockListClassrooms(...args),
     },
 }));
 
-const setup = () => {
+const setup = ({ phase = 'teacher-class-detail' } = {}) => {
     const deps = {
         idToken: 'id-token',
         handleTeacher401: jest.fn(() => Promise.resolve('new-token')),
         mode: 'teacher',
-        phase: 'teacher-class-detail',
+        phase,
         setPhase: jest.fn(),
         clearError: jest.fn(),
         showError: jest.fn(),
@@ -90,5 +92,26 @@ describe('useTeacherClassrooms — the assignment to open is gone (#3860)', () =
         expect(deps.handleTeacher401).toHaveBeenCalledTimes(1);
         expect(opened).toBe(true);
         expect(deps.showError).not.toHaveBeenCalled();
+    });
+});
+
+// The notification link trusts 「not on the list」 only when the list was read (#3860).
+describe('useTeacherClassrooms — classroomsListed', () => {
+    beforeEach(() => {
+        mockListClassrooms.mockReset();
+    });
+
+    test('is set once the assignment list has been read', async () => {
+        mockListClassrooms.mockResolvedValue({ classrooms: [{ classroomId: 'c1', status: 'active' }] });
+        const { hook } = setup({ phase: 'teacher-dashboard' });
+        await waitFor(() => expect(hook.result.current.classroomsLoaded).toBe(true));
+        expect(hook.result.current.classroomsListed).toBe(true);
+    });
+
+    test('stays unset when reading the list failed, though loading has settled', async () => {
+        mockListClassrooms.mockRejectedValue(httpError(500, 'Internal error'));
+        const { hook } = setup({ phase: 'teacher-dashboard' });
+        await waitFor(() => expect(hook.result.current.classroomsLoaded).toBe(true));
+        expect(hook.result.current.classroomsListed).toBe(false);
     });
 });
