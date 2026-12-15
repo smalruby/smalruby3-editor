@@ -299,7 +299,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-submit-checking` | div | 「提出の状態を確かめています...」（開いた直後に verify-session を待つ間だけ。このあいだ見出し・サムネイル・主ボタンは出さず、「やめる」だけ押せる） |
 | `classroom-submit-preview` | img | サムネイルプレビュー |
 | `classroom-submit-teacher-comment` | div | 先生からのコメントの吹き出し（返却済みからの再提出のときだけ） |
-| `classroom-submit-cancel` | button | 「やめる」（小さなリンク。モーダルを閉じる。［提出してから移る］・ストリームの「前回の作品を出す」から開いたときは、元の画面へ戻る） |
+| `classroom-submit-cancel` | button | 「やめる」（小さなリンク。モーダルを閉じる。［提出してから移る］・ストリームの「前回の作品を出す」「この作品を出す」から開いたときは、元の画面へ戻る） |
 | `classroom-submit-confirm` | button | 主ボタン「提出する」（再提出では「もう一度提出する」。送信中だけ「提出中...」で押せない。送信中はクラスの画面も閉じられない） |
 
 ### 生徒: 提出できました
