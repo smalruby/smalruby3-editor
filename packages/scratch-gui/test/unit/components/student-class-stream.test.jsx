@@ -252,6 +252,70 @@ describe('ClassroomModal with the class stream', () => {
         },
     );
 
+    describe('「クラスから出る」 on the stream (#3866)', () => {
+        test.each(['student-status', 'student-joined', 'student-assignment'])(
+            '%s: at the right end of the link row',
+            (phase) => {
+                renderModal({ phase, classStream: { today: today(), previous: previous() } });
+                const leave = screen.getByTestId('classroom-leave');
+                const listLink = screen.getByTestId('classroom-open-class-assignments');
+                // eslint-disable-next-line no-bitwise
+                expect(listLink.compareDocumentPosition(leave) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+                expect(listLink.parentElement).toContainElement(leave);
+            },
+        );
+
+        test('pressing it replaces the card and the link row with the confirm; ［出る］ leaves', () => {
+            const onLeaveClassroom = jest.fn();
+            const onTrack = jest.fn();
+            renderModal({
+                classStream: { today: today(), previous: previous(), current: current() },
+                onLeaveClassroom,
+                onTrack,
+            });
+            fireEvent.click(screen.getByTestId('classroom-leave'));
+            expect(screen.getByTestId('classroom-leave-dialog')).toBeInTheDocument();
+            expect(screen.getByTestId('classroom-leave-confirm')).toHaveFocus();
+            expect(screen.queryByTestId('classroom-stream-today')).toBeNull();
+            expect(screen.queryByTestId('classroom-stream-current')).toBeNull();
+            expect(screen.queryByTestId('classroom-stream-previous')).toBeNull();
+            expect(screen.queryByTestId('classroom-open-class-assignments')).toBeNull();
+            expect(screen.queryByTestId('classroom-leave')).toBeNull();
+            // The class and the seat stay on top: which class the student leaves.
+            expect(screen.getByTestId('classroom-stream-meta')).toBeInTheDocument();
+            fireEvent.click(screen.getByTestId('classroom-leave-confirm'));
+            expect(onLeaveClassroom).toHaveBeenCalledTimes(1);
+            expect(onTrack).toHaveBeenCalledWith('leave_class', { result: 'confirm' });
+        });
+
+        test('［やめる］ brings the screen back and the focus to 「クラスから出る」', () => {
+            const onLeaveClassroom = jest.fn();
+            const onTrack = jest.fn();
+            renderModal({ classStream: { today: today(), previous: previous() }, onLeaveClassroom, onTrack });
+            fireEvent.click(screen.getByTestId('classroom-leave'));
+            fireEvent.click(screen.getByTestId('classroom-leave-cancel'));
+            expect(screen.queryByTestId('classroom-leave-dialog')).toBeNull();
+            expect(screen.getByTestId('classroom-stream-today-start')).toBeInTheDocument();
+            expect(screen.getByTestId('classroom-stream-previous')).toBeInTheDocument();
+            expect(screen.getByTestId('classroom-leave')).toHaveFocus();
+            expect(onLeaveClassroom).not.toHaveBeenCalled();
+            expect(onTrack).toHaveBeenCalledWith('leave_class', { result: 'cancel' });
+        });
+
+        test('Esc closes only the confirm', () => {
+            renderModal({ classStream: { today: today(), previous: null } });
+            fireEvent.click(screen.getByTestId('classroom-leave'));
+            fireEvent.keyDown(screen.getByTestId('classroom-leave-dialog'), { key: 'Escape' });
+            expect(screen.queryByTestId('classroom-leave-dialog')).toBeNull();
+            expect(screen.getByTestId('classroom-stream-today-start')).toBeInTheDocument();
+        });
+
+        test('no leave link of its own when today is the open assignment (the screen has its own)', () => {
+            renderModal({ classStream: { today: today({ isCurrent: true }), previous: previous() } });
+            expect(screen.queryByTestId('classroom-leave')).toBeNull();
+        });
+    });
+
     test('no previous line when the seat has no record of it (classStreamOf gives null)', () => {
         renderModal({ classStream: { today: today(), previous: null } });
         expect(screen.queryByTestId('classroom-stream-previous')).toBeNull();
