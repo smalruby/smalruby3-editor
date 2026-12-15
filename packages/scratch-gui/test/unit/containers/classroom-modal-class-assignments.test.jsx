@@ -278,12 +278,49 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
             act(() => mockProps.onSubmitThenSwitch());
             expect(mockStartSubmit).toHaveBeenCalledWith({ cancelTo: 'student-status' });
         });
+    });
 
-        test('the submit button of the previous card keeps closing the modal on ［やめる］', async () => {
+    // 「前回の作品を出す」から開いた提出の確認で［やめる］を押したら、開く前のストリームの画面へ戻す (#3870)。
+    describe('［やめる］ of the submission started by 「前回の作品を出す」 goes back to the stream (#3870)', () => {
+        test('from the welcome back screen: back to it', async () => {
             renderModal();
             await act(async () => {});
-            act(() => mockProps.onSubmitPrevious({ isCurrent: true }));
-            expect(mockStartSubmit).toHaveBeenCalledWith();
+            expect(mockProps.phase).toBe('student-status');
+            act(() => mockProps.onSubmitPrevious(mockProps.classStream.previous));
+            expect(mockStartSubmit).toHaveBeenCalledWith({ cancelTo: 'student-status' });
+        });
+
+        test('after moving to the previous assignment: back to its stream', async () => {
+            mockApi.switchClassroom.mockResolvedValue({
+                classroomId: 'a0',
+                className: '6年1組',
+                assignmentName: 'まえ',
+                seatNumber: 3,
+                memberId: 'seat-03',
+                sessionToken: 'tok2',
+                classSeatId: 'mark',
+            });
+            mockApi.listClassAssignments.mockResolvedValue({
+                ...list,
+                assignments: [
+                    { classroomId: 'a0', name: 'まえ', topic: null, sortDate: '2026-10-13', status: 'inProgress' },
+                    ...list.assignments,
+                ],
+            });
+            renderModal();
+            await act(async () => {});
+            const previous = { assignment: { classroomId: 'a0', name: 'まえ' }, isCurrent: false, needsSubmit: true };
+            await act(async () => {
+                await mockProps.onSubmitPrevious(previous);
+            });
+            expect(mockApi.switchClassroom).toHaveBeenCalledWith('tok1', 'a1', 'a0');
+            expect(mockProps.phase).toBe('student-joined');
+            expect(mockStartSubmit).not.toHaveBeenCalled();
+            // On the stream of the assignment moved to, its card submits the open assignment.
+            act(() =>
+                mockProps.onSubmitPrevious({ assignment: { classroomId: 'a0', name: 'まえ' }, isCurrent: true }),
+            );
+            expect(mockStartSubmit).toHaveBeenCalledWith({ cancelTo: 'student-joined' });
         });
     });
 
