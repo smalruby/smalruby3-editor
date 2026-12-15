@@ -240,16 +240,17 @@
     border-color: #117a4f;
 }
 
-/* 提出確認の下の段 (#1795): 「やめる」（左の小さなリンク）と主ボタン（右）。 */
+/* 主ボタンは横幅いっぱい、「やめる」は主ボタンの下の導線の行の左（#3864・ui-ux.md の「置き場をそろえる」） */
 .submit-actions {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    margin-top: 0.75rem;
+    margin-top: $space-large;
 }
 
-.submit-actions-main {
-    flex: 1 1 auto;
+.submit-actions-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $space-small 1rem;
+    margin-top: $space-medium;
 }
 
 /* 提出できました (#1795): 大きく ✓ を出す。 */
@@ -283,10 +284,10 @@
 .start-others {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
+    justify-content: flex-start;
     align-items: center;
-    gap: 0.25rem 1rem;
-    margin-top: 0.3rem;
+    gap: $space-small 1rem;
+    margin-top: $space-medium;
 }
 
 /* 開いたら、残りの始め方を「ほかの始め方」と同じ行に並べる（1300x600 で高さを増やさない）。 */
@@ -346,24 +347,29 @@
     font-weight: bold;
 }
 
+/* 導線の行（#3864・ui-ux.md の「置き場をそろえる」）: 主ボタンの下の 1 行。左から「もどる系 → 画面を移るもの →
+   この課題の操作」の順に並べ、「クラスから出る」だけ右端に離す（.link-row-end）。 */
 .welcome-links {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
+    justify-content: flex-start;
     align-items: center;
-    gap: 0.25rem 1rem;
-    margin-top: 0.3rem;
+    gap: $space-small 1rem;
+    margin-top: $space-medium;
+}
+
+.link-row-end {
+    margin-left: auto;
+}
+
+/* 主ボタンと導線の行のあいだに置く、今日以外の課題の行（前回・いまの課題）。中身と主ボタンのあいだは $space-large */
+.other-assignments {
+    margin-top: $space-large;
 }
 
 /* 「作品を読み込み直す」を開いたら、開けるものを同じ行に並べる（高さを増やさない）。 */
 .welcome-reload-list {
     display: contents;
-}
-
-.welcome-leave {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 0.4rem;
 }
 
 .welcome-leave-dialog {

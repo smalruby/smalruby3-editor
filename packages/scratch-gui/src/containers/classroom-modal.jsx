@@ -1093,15 +1093,29 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         classroomState.joinedAt,
         classroomState.startedBefore,
     ]);
-    // 「前回」のカードの［提出する］: 前回の課題を開く。いま開いているのが前回の課題なら、その場で提出を始める。
+    // 「前回の作品を出す」「この作品を出す」（#3864）: 前回の課題を開く。いま開いているのが前回の課題（か、いまの課題）なら、
+    // その場で提出を始める。出したら、提出できましたの主ボタンを「今日の課題にもどる」にする（今日の課題が別の課題のとき）。
+    const [backToToday, setBackToToday] = useState(null);
     const handleSubmitPrevious = useCallback(
         (previous) => {
             if (!previous) return;
             if (previous.isCurrent) {
+                setBackToToday(classStream && !classStream.today.isCurrent ? classStream.today.assignment : null);
                 if (startSubmitRef.current) startSubmitRef.current();
                 return;
             }
             handleSelectClassAssignment(previous.assignment);
+        },
+        [classStream, handleSelectClassAssignment],
+    );
+    // 提出の確認・提出できましたを離れたら（やめた・ほかの画面へ）、もどる先を忘れる。
+    useEffect(() => {
+        if (phase !== 'student-submit-confirm' && phase !== 'student-submit-done') setBackToToday(null);
+    }, [phase]);
+    const handleBackToToday = useCallback(
+        (assignment) => {
+            setBackToToday(null);
+            handleSelectClassAssignment(assignment);
         },
         [handleSelectClassAssignment],
     );
@@ -1346,6 +1360,8 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             onOpenClassAssignments={handleOpenClassAssignments}
             onSelectClassAssignment={handleSelectClassAssignment}
             onSubmitPrevious={handleSubmitPrevious}
+            backToToday={backToToday}
+            onBackToToday={handleBackToToday}
             onSubmitThenSwitch={handleSubmitThenSwitch}
             onSwitchWithoutSubmit={handleSwitchWithoutSubmit}
             continueOptions={studentAssignment.continueOptions}

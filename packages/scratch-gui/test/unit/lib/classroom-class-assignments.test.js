@@ -322,6 +322,26 @@ describe('classStreamOf (#3810)', () => {
         expect(streamOf(data, { currentClassroomId: 'c3', joinedToday: true }).previous.needsSubmit).toBe(false);
     });
 
+    test('no previous when the seat has no record of the previous assignment (absent, a new seat: #3864)', () => {
+        const data = {
+            ...lessons,
+            assignments: lessons.assignments.map((a) => (a.classroomId === 'c2' ? { ...a, status: 'todo' } : a)),
+        };
+        const stream = streamOf(data, { currentClassroomId: 'c3', joinedToday: true });
+        expect(stream.previous).toBeNull();
+        // It does not fall back to an older one either.
+        expect(stream.today.assignment.classroomId).toBe('c3');
+        const noStatus = {
+            ...lessons,
+            assignments: lessons.assignments.map((a) => {
+                if (a.classroomId !== 'c2') return a;
+                const { status, ...rest } = a; // eslint-disable-line no-unused-vars
+                return rest;
+            }),
+        };
+        expect(streamOf(noStatus, { currentClassroomId: 'c3', joinedToday: true }).previous).toBeNull();
+    });
+
     test('the first lesson has no previous', () => {
         const data = { ...lessons, assignments: lessons.assignments.slice(2) };
         const stream = streamOf(data, { currentClassroomId: 'c3', joinedToday: true });
@@ -333,7 +353,16 @@ describe('classStreamOf (#3810)', () => {
         const stream = streamOf({ ...lessons, todayAssignmentId: 'c2' }, { currentClassroomId: 'c1' });
         expect(stream.today.assignment.classroomId).toBe('c2');
         expect(stream.today.kind).toBe('continue');
-        expect(stream.previous.assignment.classroomId).toBe('c3');
+        // c3 (todo) has no record in this seat (#3864): no previous line.
+        expect(stream.previous).toBeNull();
+        const worked = {
+            ...lessons,
+            todayAssignmentId: 'c2',
+            assignments: lessons.assignments.map((a) =>
+                a.classroomId === 'c3' ? { ...a, status: 'inProgress' } : a,
+            ),
+        };
+        expect(streamOf(worked, { currentClassroomId: 'c1' }).previous.assignment.classroomId).toBe('c3');
     });
 
     test('today just joined is a new assignment; joined on an earlier day it is a continuation', () => {

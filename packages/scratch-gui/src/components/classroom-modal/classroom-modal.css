@@ -1376,11 +1376,17 @@ $teacher-screen-padding-top: $space-small;
     font-size: 0.85rem;
 }
 
+/* 主ボタンは横幅いっぱい、「やめる」は下の導線の行の左（#3864）。番号の確認と同じ形 */
 .kick-request-dialog-buttons {
     display: flex;
-    justify-content: flex-end;
-    gap: 0.6rem;
-    margin-top: 1rem;
+    flex-direction: column;
+    align-items: stretch;
+    gap: $space-medium;
+    margin-top: $space-large;
+}
+
+.kick-request-dialog-cancel {
+    align-self: flex-start;
 }
 
 .kicked-banner-text {
@@ -1851,6 +1857,13 @@ $seat-tile-min: 36px;
     max-height: 180px;
     border: 1px solid #d9d9d9;
     border-radius: 4px;
+}
+
+/* もう一度の提出の確認で先生のコメントを出すとき（#3864）: 主ボタンの下に導線の行（やめる）を置くぶん、
+   作品の画像を小さくして 1300×600 に収める。 */
+.thumbnail-image-compact {
+    max-width: 200px;
+    max-height: 150px;
 }
 
 .members-header {
@@ -3205,15 +3218,6 @@ $seat-tile-min: 36px;
     margin-bottom: 0.6rem;
 }
 
-/* 「課題の一覧」 in the header row (#3846): on the right, just before the pager. */
-.assignment-header-links {
-    margin-left: auto;
-}
-
-.assignment-header-links + .assignment-pager {
-    margin-left: 0;
-}
-
 .assignment-header-title {
     margin: 0;
     font-size: 1.2rem;
@@ -3261,6 +3265,16 @@ $seat-tile-min: 36px;
     line-height: 1.7;
     white-space: pre-wrap;
     word-break: break-word;
+}
+
+/* レッスンのゴールを出す最後のページ（#3864）: ゴールの行と導線の行（課題の一覧・ほかの始め方）が足されるので、
+   ページの枠を 0.5rem 低くして 1300×600 に収める（画像も枠に合わせる）。 */
+.assignment-view-page-short {
+    max-height: 12.5rem;
+}
+
+.assignment-view-page-short .assignment-view-image {
+    max-height: 11rem;
 }
 
 /* The one main button under the page (「つぎのページ」 / 「とじる」, #1793). */
@@ -5954,12 +5968,9 @@ $seat-tile-min: 36px;
     padding: 1.5rem 1rem;
 }
 
+/* 主ボタンは横幅いっぱい、「選び直す」は下の導線の行の左（#3864・ui-ux.md の「置き場をそろえる」） */
 .seat-confirm-buttons {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.75rem;
-    margin-top: 1rem;
+    margin-top: $space-large;
 }
 
 .kick-request-pending-note {

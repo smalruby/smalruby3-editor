@@ -193,13 +193,13 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `class-assignments-notice` / `class-assignments-kick-pending` / `class-assignments-error` | div | 1 行のお知らせ（席が無い・依頼が受理されなかった）・依頼中・エラー |
 | `class-assignment-switch-confirm` | div | 移る前の確認 |
 | `class-assignment-switch-cancel` / `class-assignment-switch-without-submit` / `class-assignment-submit-then-switch` | button | ［やめる］［提出しないで移る］［提出してから移る］ |
-| `classroom-open-class-assignments` | button | おかえりなさい・参加完了の小さなリンク「課題の一覧」。参加した直後・移った直後の課題パネルでは見出しの行に出す |
+| `classroom-open-class-assignments` | button | 小さなリンク「課題の一覧」。おかえりなさい・参加完了・ストリーム・参加した直後と移った直後の課題パネルの、主ボタンの下の導線の行の左 |
 | `classroom-stream-meta` | div | クラスのストリーム（#3810）のクラスと出席番号の行（今日の課題がいま開いている課題でないとき） |
 | `classroom-stream-today` / `classroom-stream-today-name` / `classroom-stream-today-start` | div / div / button | 今日の課題の大きなカード・課題名・［はじめる］（今日の課題へ移る） |
-| `classroom-stream-today-head` | div | 今日の課題がいま開いている課題のとき、画面の上の「今日の課題」と札の 1 行 |
+| `classroom-stream-today-head` | span | 今日の課題がいま開いている課題のとき、おかえりなさいの見出し・参加完了のクラスの行に添える札（新しい課題 / 前回のつづき） |
 | `classroom-stream-today-kind` | span | 札「新しい課題」/「前回のつづき」（`data-kind` が `new` / `continue`） |
-| `classroom-stream-previous` / `classroom-stream-previous-name` / `classroom-stream-previous-submit` | div / span / button | 「前回」のカード・課題名・［提出する］（状態の札は `class-assignment-status`） |
-| `classroom-stream-current` / `classroom-stream-current-name` / `classroom-stream-current-continue` / `classroom-stream-current-submit` | div / span / button / button | おかえりなさいの「いまの課題」のカード（いま開いている課題が今日の課題でも前回でもないとき）・課題名・［つづける］か［レッスンを続ける］・［提出する］（状態の札は `class-assignment-status`） |
+| `classroom-stream-previous` / `classroom-stream-previous-name` / `classroom-stream-previous-submit` | div / span / button | 「前回」の 1 行・課題名・文字リンク「前回の作品を出す」（状態の札は `class-assignment-status`。その席で前回に取り組んだ記録が無ければ行ごと出ない） |
+| `classroom-stream-current` / `classroom-stream-current-name` / `classroom-stream-current-continue` / `classroom-stream-current-submit` | div / span / button / button | おかえりなさいの「いまの課題」の 1 行（いま開いている課題が今日の課題でも前回でもないとき）・課題名・文字リンク「このまま つづける」か「レッスンを続ける」・「この作品を出す」（状態の札は `class-assignment-status`） |
 | `classroom-stream-wrong-seat` | button | おかえりなさいのストリームの「出席番号がちがう」 |
 
 主ボタン（`StudentMainButton`）と小さな文字のリンク（`StudentTextLink`）は、使う画面が `dataTestId` で data-testid を決める。主ボタンの説明の小さい字は `<主ボタンの data-testid>-note`。
@@ -308,6 +308,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 |------------|------|------|
 | `classroom-submit-done-title` | div | 大きな「提出できました ✓」 |
 | `classroom-submit-done-continue` | button | 主ボタン「つづける」（モーダルを閉じる） |
+| `classroom-submit-done-back-to-today` / `classroom-submit-done-back-to-today-note` | button / small | ストリームの「前回の作品を出す」「この作品を出す」から出したときの主ボタン「今日の課題にもどる」と、今日の課題名（今日の課題へ移る） |
 
 ### 課題配信
 

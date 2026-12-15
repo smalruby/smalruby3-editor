@@ -11,21 +11,36 @@ import {
     StudentStreamCurrent,
     StudentStreamPrevious,
     StudentStreamToday,
+    StudentStreamTodayBadge,
 } from '../../../src/components/classroom-modal/student-class-stream.jsx';
+import StudentSubmitDone from '../../../src/components/classroom-modal/student-submit-done.jsx';
 
 jest.mock('../../../src/containers/modal.jsx', () => ({
     __esModule: true,
     default: ({ children }) => <div>{children}</div>, // eslint-disable-line react/prop-types
 }));
+// The screens put the stream's badge, the previous line and 「課題の一覧」 in their own places (#3864).
+/* eslint-disable react/prop-types */
+const slots = (testId) =>
+    function Stub({ todayBadge, otherAssignments, classLinks }) {
+        return (
+            <div data-testid={testId}>
+                {todayBadge}
+                {otherAssignments}
+                {classLinks}
+            </div>
+        );
+    };
+/* eslint-enable react/prop-types */
 jest.mock('../../../src/components/classroom-modal/student-status-view.jsx', () => ({
     __esModule: true,
-    default: () => <div data-testid="stub-status-view" />,
+    default: slots('stub-status-view'),
 }));
 jest.mock('../../../src/components/classroom-modal/student-joined-confirmation.jsx', () => ({
     __esModule: true,
-    default: () => <div data-testid="stub-joined" />,
+    default: slots('stub-joined'),
 }));
-// The panel puts 「課題の一覧」 in its header row (#3846): the stub shows it when given the handler.
+// The panel puts 「課題の一覧」 in the link row under its main button (#3864): the stub shows it when given the handler.
 jest.mock('../../../src/components/classroom-modal/student-assignment-panel.jsx', () => ({
     __esModule: true,
     default: ({ onOpenClassAssignments }) => (
@@ -76,24 +91,26 @@ describe('StudentStreamToday', () => {
         expect(screen.getByTestId('classroom-stream-today-kind')).toHaveTextContent('Continued from last time');
     });
 
-    test('when today is the open assignment, only the label line (the screen keeps its own main button)', () => {
-        inIntl(<StudentStreamToday today={today({ isCurrent: true })} onStart={jest.fn()} />);
-        expect(screen.getByTestId('classroom-stream-today-head')).toBeInTheDocument();
+    test('when today is the open assignment, only the badge for the screen’s heading', () => {
+        inIntl(<StudentStreamTodayBadge kind="continue" />);
+        expect(screen.getByTestId('classroom-stream-today-head')).toHaveTextContent('Continued from last time');
         expect(screen.queryByTestId('classroom-stream-today-start')).toBeNull();
     });
 });
 
-describe('StudentStreamPrevious', () => {
-    test('not submitted: 「まだ」 and ［提出する］', () => {
+describe('StudentStreamPrevious (#3864: one line, a small link)', () => {
+    test('not submitted: 「まだ」 and the link 「前回の作品を出す」 (no button)', () => {
         const onSubmit = jest.fn();
         inIntl(<StudentStreamPrevious previous={previous()} onSubmit={onSubmit} />);
         expect(screen.getByTestId('classroom-stream-previous')).toHaveTextContent('Last time 10/20');
         expect(screen.getByTestId('class-assignment-status')).toHaveTextContent('Not yet');
-        fireEvent.click(screen.getByTestId('classroom-stream-previous-submit'));
+        const link = screen.getByTestId('classroom-stream-previous-submit');
+        expect(link).toHaveTextContent('Submit the last work');
+        fireEvent.click(link);
         expect(onSubmit).toHaveBeenCalledWith(previous());
     });
 
-    test('submitted: the badge, without ［提出する］', () => {
+    test('submitted: the badge, without the link', () => {
         const p = previous({ assignment: { classroomId: 'c2', name: 'x', status: 'returned' }, needsSubmit: false });
         inIntl(<StudentStreamPrevious previous={p} onSubmit={jest.fn()} />);
         expect(screen.getByTestId('class-assignment-status')).toHaveTextContent('Returned');
@@ -102,7 +119,7 @@ describe('StudentStreamPrevious', () => {
 });
 
 describe('StudentStreamCurrent (#3854)', () => {
-    test('the open assignment with ［つづける］ and ［提出する］', () => {
+    test('the open assignment with the links 「このまま つづける」 and 「この作品を出す」 (#3864)', () => {
         const onContinue = jest.fn();
         const onSubmit = jest.fn();
         inIntl(
@@ -118,6 +135,8 @@ describe('StudentStreamCurrent (#3854)', () => {
         expect(screen.getByTestId('classroom-stream-current')).toHaveTextContent('Current assignment 10/13');
         expect(screen.getByTestId('classroom-stream-current-name')).toHaveTextContent('第1時 はじめに');
         expect(screen.getByTestId('class-assignment-status')).toHaveTextContent('Not yet');
+        expect(screen.getByTestId('classroom-stream-current-continue')).toHaveTextContent('Keep working as is');
+        expect(screen.getByTestId('classroom-stream-current-submit')).toHaveTextContent('Submit this work');
         fireEvent.click(screen.getByTestId('classroom-stream-current-continue'));
         expect(onContinue).toHaveBeenCalled();
         fireEvent.click(screen.getByTestId('classroom-stream-current-submit'));
@@ -218,12 +237,71 @@ describe('ClassroomModal with the class stream', () => {
         expect(screen.queryByTestId('classroom-stream-previous')).toBeNull();
     });
 
-    test('today is the open assignment: the screen stays, with the label line above and the previous card below', () => {
-        renderModal({ classStream: { today: today({ isCurrent: true }), previous: previous() } });
-        expect(screen.getByTestId('stub-status-view')).toBeInTheDocument();
-        expect(screen.getByTestId('classroom-stream-today-head')).toBeInTheDocument();
-        expect(screen.getByTestId('classroom-stream-previous')).toBeInTheDocument();
-        expect(screen.queryByTestId('classroom-stream-wrong-seat')).toBeNull();
+    test.each([
+        ['student-status', 'stub-status-view'],
+        ['student-joined', 'stub-joined'],
+    ])(
+        '%s with today open: the screen gets the badge, the previous line and the list link in its places (#3864)',
+        (phase, stub) => {
+            renderModal({ phase, classStream: { today: today({ isCurrent: true }), previous: previous() } });
+            const screenEl = screen.getByTestId(stub);
+            expect(screenEl).toContainElement(screen.getByTestId('classroom-stream-today-head'));
+            expect(screenEl).toContainElement(screen.getByTestId('classroom-stream-previous'));
+            expect(screenEl).toContainElement(screen.getByTestId('classroom-open-class-assignments'));
+            expect(screen.queryByTestId('classroom-stream-wrong-seat')).toBeNull();
+        },
+    );
+
+    test('no previous line when the seat has no record of it (classStreamOf gives null)', () => {
+        renderModal({ classStream: { today: today(), previous: null } });
+        expect(screen.queryByTestId('classroom-stream-previous')).toBeNull();
+        expect(screen.queryByTestId('classroom-stream-previous-submit')).toBeNull();
+    });
+
+    test('the today card comes first, then the lines, then the link row (#3864)', () => {
+        renderModal({ classStream: { today: today(), previous: previous(), current: current() } });
+        const order = [
+            'classroom-stream-today',
+            'classroom-stream-current',
+            'classroom-stream-previous',
+            'classroom-open-class-assignments',
+        ].map((id) => screen.getByTestId(id));
+        for (let i = 1; i < order.length; i++) {
+            // eslint-disable-next-line no-bitwise
+            expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        }
+    });
+
+    describe('after submitting the previous work (#3864)', () => {
+        test('the submit done screen offers 「今日の課題にもどる」 and moves to today', () => {
+            const onBackToToday = jest.fn();
+            const onClose = jest.fn();
+            renderModal({
+                phase: 'student-submit-done',
+                backToToday: today().assignment,
+                onBackToToday,
+                onClose,
+            });
+            expect(screen.queryByTestId('classroom-submit-done-continue')).toBeNull();
+            const back = screen.getByTestId('classroom-submit-done-back-to-today');
+            expect(back).toHaveTextContent("Back to today's assignment");
+            expect(back).toHaveTextContent('第3時 もしものとき');
+            // The name's quotes come from the locale (「『』」 in Japanese), not from the code.
+            expect(screen.getByTestId('classroom-submit-done-back-to-today-note')).toHaveTextContent(
+                '"第3時 もしものとき"',
+            );
+            fireEvent.click(back);
+            expect(onBackToToday).toHaveBeenCalledWith(today().assignment);
+            expect(onClose).not.toHaveBeenCalled();
+        });
+
+        test('other submissions keep 「つづける」', () => {
+            const onContinue = jest.fn();
+            inIntl(<StudentSubmitDone onContinue={onContinue} />);
+            expect(screen.queryByTestId('classroom-submit-done-back-to-today')).toBeNull();
+            fireEvent.click(screen.getByTestId('classroom-submit-done-continue'));
+            expect(onContinue).toHaveBeenCalled();
+        });
     });
 
     test('welcome back: the open assignment that is neither today nor previous gets its card (#3854)', () => {
@@ -289,7 +367,7 @@ describe('ClassroomModal with the class stream', () => {
             expect(screen.queryByTestId('classroom-stream-wrong-seat')).toBeNull();
         });
 
-        test('today is the open assignment: the panel stays with the list link (nothing above its main button)', () => {
+        test('today is the open assignment: the panel stays with the list link (no badge, no previous line)', () => {
             renderModal({
                 phase: 'student-assignment',
                 classStream: { today: today({ isCurrent: true }), previous: previous() },
