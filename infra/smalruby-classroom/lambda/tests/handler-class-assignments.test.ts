@@ -222,11 +222,19 @@ describe('GET /classrooms/{id}/class-assignments', () => {
     expect(res.body.topics).toEqual(['A', 'B']);
     expect(res.body.todayAssignmentId).toBe('c3');
     expect(res.body.assignments).toEqual([
-      { classroomId: 'c1', name: '課題 c1', topic: 'A', sortDate: '2026-10-01', lessonDateUndecided: false, status: 'inProgress', taught: true },
-      { classroomId: 'c2', name: '課題 c2', topic: 'A', sortDate: '2026-10-08', lessonDateUndecided: false, status: 'returned', taught: false },
-      { classroomId: 'c3', name: '課題 c3', topic: 'B', sortDate: '2026-11-01', lessonDateUndecided: false, status: 'todo', taught: false },
+      { classroomId: 'c1', name: '課題 c1', topic: 'A', sortDate: '2026-10-01', lessonDateUndecided: false, status: 'inProgress', taught: true, standardSource: null },
+      { classroomId: 'c2', name: '課題 c2', topic: 'A', sortDate: '2026-10-08', lessonDateUndecided: false, status: 'returned', taught: false, standardSource: null },
+      { classroomId: 'c3', name: '課題 c3', topic: 'B', sortDate: '2026-11-01', lessonDateUndecided: false, status: 'todo', taught: false, standardSource: null },
     ]);
     expect(JSON.stringify(res.body)).not.toContain('abc23');
+  });
+
+  test('各行に標準課題の id と版（standardSource）を付け、無ければ null（#3882）', async () => {
+    findRow('Classrooms', { classroomId: 'c2' })!.standardSource = { id: 'g2-03', version: '1.2.0' };
+    const res = await list();
+    expect(res.status).toBe(200);
+    const byId = Object.fromEntries(res.body.assignments.map((a: Row) => [a.classroomId, a.standardSource]));
+    expect(byId).toEqual({ c1: null, c2: { id: 'g2-03', version: '1.2.0' }, c3: null });
   });
 
   test('授業日が未定の課題は lessonDateUndecided: true で、トピックのいちばん下に並ぶ（#3481）', async () => {
@@ -559,6 +567,25 @@ describe('POST /classrooms/verify-session の todayAssignmentId', () => {
     expect((await verify()).body.todayAssignmentId).toBeNull();
     tables.ClassroomGroups[0].todayAssignmentId = 'other';
     expect((await verify()).body.todayAssignmentId).toBeNull();
+  });
+});
+
+describe('POST /classrooms/verify-session の joinCode（#3882）', () => {
+  const verify = () => call('POST', '/classrooms/verify-session', { token: STUDENT });
+
+  test('いまの課題の参加コードを返し、作り直したら新しい値を返す', async () => {
+    const res = await verify();
+    expect(res.status).toBe(200);
+    expect(res.body.joinCode).toBe('abc234');
+    findRow('Classrooms', { classroomId: 'c1' })!.joinCode = 'xyz789';
+    expect((await verify()).body.joinCode).toBe('xyz789');
+  });
+
+  test('参加コードの無い課題は null', async () => {
+    delete findRow('Classrooms', { classroomId: 'c1' })!.joinCode;
+    const res = await verify();
+    expect(res.status).toBe(200);
+    expect(res.body.joinCode).toBeNull();
   });
 });
 
