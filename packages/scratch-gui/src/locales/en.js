@@ -468,6 +468,10 @@ export default {
     'gui.classroom.serverError.aiResponseInvalid': 'The AI’s answer could not be read. Please try again.',
     'gui.classroom.serverError.aiNotConfigured': 'AI grading is not available on this server.',
     'gui.classroom.serverError.classroomNotFound': 'The class could not be found. It may have been deleted.',
+    'gui.classroom.notifications.classroomNotFound':
+        'The assignment in this notification could not be found. It may have been deleted, or you may no longer manage it.',
+    'gui.classroom.notifications.classroomArchived':
+        'The assignment in this notification is archived. Restore it from the archive to open it.',
     'gui.classroom.serverError.submissionNotFound':
         'The submitted work could not be found. It may have been deleted.',
     'gui.classroom.serverError.projectNotUploaded': 'The project could not be uploaded. Please submit again.',

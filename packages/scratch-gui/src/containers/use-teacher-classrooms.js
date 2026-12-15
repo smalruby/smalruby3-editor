@@ -265,12 +265,19 @@ const useTeacherClassrooms = ({
     };
 
     const fetchClassroomDetail = useCallback(async (token, classroomId) => {
-        const [classroomData, membersData, submissionsData, kickRequestsData] = await Promise.all([
+        // The API answers 404 from getClassroom for an assignment that is gone (or archived),
+        // but 401 from the other calls for the same id. Wait for all of them and report
+        // getClassroom's error first, so a missing assignment is not taken for an expired
+        // login (which started the silent re-login and logged the teacher out, #3860).
+        const results = await Promise.allSettled([
             classroomAPI.getClassroom(token, classroomId),
             classroomAPI.listMembers(token, classroomId),
             classroomAPI.listSubmissions(token, classroomId),
             classroomAPI.listKickRequests(token, classroomId).catch(() => ({ requests: [] })),
         ]);
+        const failed = results.find((r) => r.status === 'rejected');
+        if (failed) throw failed.reason;
+        const [classroomData, membersData, submissionsData, kickRequestsData] = results.map((r) => r.value);
         setSelectedClassroom(classroomData);
         setMembers(enrichMembers(membersData, submissionsData));
         setKickRequestsBySeat(groupKickRequestsBySeat(kickRequestsData));
