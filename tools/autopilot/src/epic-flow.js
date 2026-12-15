@@ -34,14 +34,16 @@ const MAX_MUST_FIX_ROUNDS = 3;
  * - `must-exhausted`: 直しを 3 回しても Must が残る（daemon が自分で作る）
  * - `environment`: エラーで続けられない（認証・使用量・壊れた環境）
  * - `design`: EPIC そのものの設計（最初の discuss / decompose の承認）。EPIC の子では使わない
+ * - `assist`: 人間のサポート・セッションでの共同作業を頼む（結果の `assist`・#3821）。AI のおすすめで
+ *   進められる部分は先に進め、残りだけを頼む（その子だけが止まり、EPIC 全体は止めない）
  */
-const HITL_KINDS = ['diverge', 'must-exhausted', 'environment', 'design'];
+const HITL_KINDS = ['diverge', 'must-exhausted', 'environment', 'design', 'assist'];
 
 /** EPIC の子で 🙋 を出さないフェーズ（設計の承認のあとは AI のおすすめで進める） */
 const EPIC_CHILD_NO_HITL_PHASES = new Set(['triage', 'discuss', 'decompose', 'review']);
 
 /** EPIC の子で 🙋 を出してよい hitlKind */
-const EPIC_CHILD_ALLOWED_HITL = new Set(['diverge', 'must-exhausted', 'environment']);
+const EPIC_CHILD_ALLOWED_HITL = new Set(['diverge', 'must-exhausted', 'environment', 'assist']);
 
 /**
  * 決定待ちの種類（結果ファイルの `decisions[].kind`）。

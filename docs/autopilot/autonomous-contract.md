@@ -99,6 +99,8 @@ Runner はこの短語を pane で検出してから `AUTOPILOT_RESULT_FILE` を
 | `nextStatus` | string \| null | 提案する Status（任意。**Icebox / Close / Done は提案しない** — 提案段階で退避系へ動かすと出口の無い状態に固着する。`state-machine.md` 不変条件 I4）。実作業系フェーズ（implement / understand / review / address-review / verify）が `nextStatus` / `nextAiStatus` とも無しで終えたときは、daemon が **Blocked** にする（In Progress のままだと stalled 復帰が人間の返事を待たず起動し直すため・#1310）。それ以外のフェーズは Status を変えない |
 | `nextAiStatus` | string \| null | 提案する AI Status（任意。例: 実装前ディスカッションの `Discussing`） |
 | `questions` | object[] \| 省略 | 人間に選んでほしいこと（任意・`signal=hitl` のときだけ書ける）。daemon がモニターに出し、Issue にもマーカー付きで書く。下の表 |
+| `hitlKind` | `"assist"` \| ほか | `"assist"` は人間のサポート・セッションでの共同作業を頼むとき（`assist` と対で書く。§2.3.1）。ほかの値は §2.6 |
+| `assist` | object \| 省略 | 頼みの中身（任意・`signal=hitl` + `hitlKind:"assist"` のときだけ書ける。`questions` とは一緒に書かない）。§2.3.1 |
 
 Bot のトークンが取れない（鍵のファイルが無い）など、環境のせいで続けられないときの例。`reason` に、人間がすること
 （鍵を置き直して流し直す）を書く:
@@ -155,6 +157,48 @@ Bot のトークンが取れない（鍵のファイルが無い）など、環�
   "options":[{"key":"done","label":"置いた","desc":"AI がログを読んで原因を調べる"},
     {"key":"cannot","label":"置けない","desc":"AI が注釈などほかの方法で調べる"}],
   "recommended":"done"}]
+```
+
+#### 2.3.1 人間のサポート・セッションでの共同作業を頼む（`hitlKind:"assist"`・#3821）
+
+質問に答えるだけでは片づかないもの（Google Cloud のコンソールの操作・ログイン・実機・権限の付与、セッションの AI と
+一緒に調べる・人間のログインを借りて確かめる）は、ただ止まらずに**頼み**として返す。状態は増やさない
+（Status は今と同じ Blocked + 🙋・新しい AI Status は無い）。
+
+- **頼む前に、AI のおすすめで進められる部分は先に進める**（例: 投稿済みの記録だけを先に作る）。進めたことは
+  `aheadDone` に書き、残りだけを頼む。頼まずに済む代わりの案があれば `fallback` に書く（モニターに「AI のおすすめで進めて」が出る）。
+- daemon は頼みを質問の置き場に 1 問の質問（ID `assist`・選択肢 `done` と、`fallback` があれば `fallback`）として載せ、
+  Issue に質問と同じマーカー（`autopilot-monitor-questions`）のコメントで書く（`phases.js` の `assistToQuestions`・`renderAssistComment`）。
+- モニターの作業机の「🤝 手伝ってほしい」（「答えが要る」の上）に出る。「済んだ」・「AI のおすすめで進めて」は、質問の答えと同じ道
+  （Issue に答えを書き、🙋 を外し、次の worker に `AUTOPILOT_ANSWERS_FILE` で渡す）。答えのファイルには
+  「人間が頼みを済ませました」/「頼みは取り下げになりました」が入るので、worker は済んでいるかを確かめてから続ける。
+- `kind:"session"` の「セッションで一緒にやる」は GitHub に何も書かず、引き継ぎの文をコピーするだけ。セッションの AI は
+  `.claude/rules/human-wait.md` の「セッションで作業するとき」の形（In Progress・AI Status 空・🙋 を外す）で引き取り、
+  済んだら Sprint Backlog・🙋 なしに戻して autopilot に返す。
+- EPIC の流れ（§2.6）でも出してよい（その子だけが止まり、EPIC 全体は止めない）。
+
+`assist`（`contract.js` の `validateAssist` が検証する）:
+
+| key | 型 | 説明 |
+|---|---|---|
+| `kind` | `"human"` \| `"session"`（必須） | `human` = 人間にしかできない短い操作 / `session` = 人間と対話するセッションの AI と一緒に |
+| `what` | string（必須・1000 字まで） | 何を頼むか（1 行。モニターの行に出る） |
+| `steps` | string[] | してほしいこと（10 個まで） |
+| `verify` | string | 確かめ方（済んだかどうかの見分け方） |
+| `doneSay` | string | 済んだら何をすればよいか（例: 「済んだ」を押す） |
+| `estimateMin` | 正の整数 | 見積もり（分） |
+| `aheadDone` | string | AI のおすすめで先に進めたこと |
+| `fallback` | string | 頼まずに進める代わりの案（あれば「AI のおすすめで進めて」を出す） |
+
+```json
+{"issue":3819,"phase":"implement","signal":"hitl","hitlKind":"assist",
+ "summary":"scope の追加を人間に頼んだ（投稿済みの記録は先に作った）",
+ "reason":"Google Classroom のトピックへ投稿するには OAuth 同意画面に scope classroom.topics が要る",
+ "assist":{"kind":"human","what":"OAuth 同意画面に scope classroom.topics を足してほしい","estimateMin":5,
+   "steps":["Google Cloud のコンソールで「API とサービス → OAuth 同意画面 → データアクセス」を開く","「スコープを追加」で classroom.topics を選んで保存する"],
+   "verify":"一覧に classroom.topics が出ていれば済み","doneSay":"モニターで「済んだ」を押す",
+   "aheadDone":"投稿済みの記録だけを先に作った","fallback":"トピックを使わず、課題の題名の頭に単元名を付けて投稿する"},
+ "hitl":true,"createdSubIssues":[],"prUrl":null}
 ```
 
 `signal=error` のとき追加で:
@@ -258,7 +302,7 @@ PR の base が `topic/...` の Issue（EPIC の sub-issue）では、daemon が
 |---|---|---|
 | `mustCount` | number（0 以上の整数） | **review**: このレビューで直しきれず残った Must の数。daemon が次を決める（0 → topic へ自動マージ待ち / あり → address-review が直す / 3 回直しても残る → その sub-issue だけ Blocked + 🙋） |
 | `round` | number（1 以上の整数） | **review**: まとめコメントの round。直した回数 = round − 1 |
-| `hitlKind` | `"diverge"`\|`"must-exhausted"`\|`"environment"`\|`"design"` | `signal=hitl` の理由。EPIC の子の triage / discuss / decompose / review で、これが `diverge` / `environment` 以外の 🙋 は daemon が「想定外の確認」として決定待ちに載せる（🙋 は残す）。`design` は EPIC そのものの設計の承認 |
+| `hitlKind` | `"diverge"`\|`"must-exhausted"`\|`"environment"`\|`"design"`\|`"assist"` | `signal=hitl` の理由。`assist` は頼み（§2.3.1）。EPIC の子の triage / discuss / decompose / review で、これが `diverge` / `environment` / `assist` 以外の 🙋 は daemon が「想定外の確認」として決定待ちに載せる（🙋 は残す）。`design` は EPIC そのものの設計の承認 |
 | `decisions` | object[] | EPIC の「決定待ち」に載せるもの。daemon が EPIC の Issue のまとめコメント（`<!-- autopilot-epic-decisions count=N -->`・1 つ）に書き足す。**worker はそのコメントを書かない** |
 
 `decisions[]` の 1 件:
