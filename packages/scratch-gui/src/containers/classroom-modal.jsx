@@ -1095,18 +1095,19 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     ]);
     // 「前回の作品を出す」「この作品を出す」（#3864）: 前回の課題を開く。いま開いているのが前回の課題（か、いまの課題）なら、
     // その場で提出を始める。出したら、提出できましたの主ボタンを「今日の課題にもどる」にする（今日の課題が別の課題のとき）。
+    // 提出の確認で［やめる］を押したら、モーダルを閉じずに、開く前のストリームの画面へ戻す（#3870。#3848 にそろえる）。
     const [backToToday, setBackToToday] = useState(null);
     const handleSubmitPrevious = useCallback(
         (previous) => {
             if (!previous) return;
             if (previous.isCurrent) {
                 setBackToToday(classStream && !classStream.today.isCurrent ? classStream.today.assignment : null);
-                if (startSubmitRef.current) startSubmitRef.current();
+                if (startSubmitRef.current) startSubmitRef.current({ cancelTo: phase });
                 return;
             }
             handleSelectClassAssignment(previous.assignment);
         },
-        [classStream, handleSelectClassAssignment],
+        [classStream, handleSelectClassAssignment, phase],
     );
     // 提出の確認・提出できましたを離れたら（やめた・ほかの画面へ）、もどる先を忘れる。
     useEffect(() => {

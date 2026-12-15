@@ -293,7 +293,8 @@ const useStudentSubmit = ({
 
     // The confirmation is opened from the menu bar's 「提出する」 (#1795), so
     // 「やめる」 goes back to the work rather than to the status view.
-    // Opened by 「提出してから移る」, it goes back to where the move was asked (#3848).
+    // Opened by 「提出してから移る」, it goes back to where the move was asked (#3848); opened by
+    // 「前回の作品を出す」 on the class stream, back to that stream (#3870).
     const handleCancelSubmit = useCallback(() => {
         trackResult('cancel');
         const cancelTo = cancelToRef.current;
