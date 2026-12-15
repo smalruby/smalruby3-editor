@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
 import { formatStudentClassName } from '../../lib/classroom-class-label.js';
@@ -20,7 +20,7 @@ import {
 } from './student-class-stream.jsx';
 import StudentJoinForm from './student-join-form.jsx';
 import StudentJoinedConfirmation from './student-joined-confirmation.jsx';
-import { StudentLeaveConfirm, StudentLeaveLink } from './student-leave-confirm.jsx';
+import { StudentLeaveConfirm, StudentLeaveLink, useLeaveConfirm } from './student-leave-confirm.jsx';
 import partStyles from './student-screen-parts.css';
 import StudentSeatSelector from './student-seat-selector.jsx';
 import StudentStatusView from './student-status-view.jsx';
@@ -161,25 +161,16 @@ const ClassroomModal = ({
     // 「クラスから出る」（#3866）: ストリームの画面でも、導線の行の右端に置く（まちがえて別のクラスに参加したとき、
     // どの画面からでも出られるように）。押したら、おかえりなさいと同じく、主ボタン（今日の課題のカード）・課題の行・
     // 導線の行をその場の確認に置きかえる。［やめる］のあとはフォーカスを「クラスから出る」へ戻す。
-    const [confirmingLeave, setConfirmingLeave] = useState(false);
-    const [refocusLeave, setRefocusLeave] = useState(false);
-    const leaveRef = useRef(null);
+    const { confirmingLeave, leaveRef, askLeave, cancelLeave, closeLeave } = useLeaveConfirm();
     const streamLeave = streamFull && confirmingLeave;
+    // 画面が移ったら確認を閉じる（次にストリームを出したとき、確認から始めない）。
     useEffect(() => {
-        // 画面が移ったら確認を閉じる（次にストリームを出したとき、確認から始めない）。
-        if (!streamFull) setConfirmingLeave(false);
-    }, [streamFull, phase]);
-    useEffect(() => {
-        if (!refocusLeave || confirmingLeave) return;
-        setRefocusLeave(false);
-        leaveRef.current?.querySelector('[data-testid="classroom-leave"]')?.focus();
-    }, [refocusLeave, confirmingLeave]);
-    const handleAskLeave = useCallback(() => setConfirmingLeave(true), []);
+        closeLeave();
+    }, [streamFull, phase, closeLeave]);
     const handleCancelLeave = useCallback(() => {
         onTrack?.(CLASSROOM_STUDENT_EVENTS.LEAVE_CLASS, { result: 'cancel' });
-        setConfirmingLeave(false);
-        setRefocusLeave(true);
-    }, [onTrack]);
+        cancelLeave();
+    }, [onTrack, cancelLeave]);
     const handleConfirmLeave = useCallback(() => {
         onTrack?.(CLASSROOM_STUDENT_EVENTS.LEAVE_CLASS, { result: 'confirm' });
         return onLeaveClassroom();
@@ -400,7 +391,7 @@ const ClassroomModal = ({
                     <StudentLinkRow
                         end={
                             <span ref={leaveRef}>
-                                <StudentLeaveLink isLoading={isLoading} onClick={handleAskLeave} />
+                                <StudentLeaveLink isLoading={isLoading} onClick={askLeave} />
                             </span>
                         }
                     >

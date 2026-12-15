@@ -31,7 +31,7 @@ import {
 import classroomIconMessages from './classroom-icon-messages.js';
 import styles from './classroom-modal.css';
 import ErrorDisplay from './error-display.jsx';
-import { StudentLeaveConfirm, StudentLeaveLink } from './student-leave-confirm.jsx';
+import { StudentLeaveConfirm, StudentLeaveLink, useLeaveConfirm } from './student-leave-confirm.jsx';
 import StudentMainButton from './student-main-button.jsx';
 import StudentPeerViewButton from './student-peer-view-button.jsx';
 import partStyles from './student-screen-parts.css';
@@ -351,20 +351,8 @@ const StudentStatusView = ({
     classLinks = null,
 }) => {
     const intl = useIntl();
-    const [confirmingLeave, setConfirmingLeave] = useState(false);
     // After 「やめる」 the focus goes back to 「クラスから出る」 (it was unmounted meanwhile).
-    const [refocusLeave, setRefocusLeave] = useState(false);
-    const leaveRef = useRef(null);
-    const askLeave = useCallback(() => setConfirmingLeave(true), []);
-    const cancelLeave = useCallback(() => {
-        setConfirmingLeave(false);
-        setRefocusLeave(true);
-    }, []);
-    useEffect(() => {
-        if (!refocusLeave || confirmingLeave) return;
-        setRefocusLeave(false);
-        leaveRef.current?.querySelector('[data-testid="classroom-leave"]')?.focus();
-    }, [refocusLeave, confirmingLeave]);
+    const { confirmingLeave, leaveRef, askLeave, cancelLeave } = useLeaveConfirm();
     const lesson = lessonStatus && studentLesson ? studentLesson : null;
     // A lesson assignment shows its submission only when it also asks for a work (#1599).
     const showSubmission = !lesson || lesson.submitWork;

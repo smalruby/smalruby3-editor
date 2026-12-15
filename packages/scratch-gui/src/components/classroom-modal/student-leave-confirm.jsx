@@ -4,7 +4,7 @@
  * 確認は主ボタンと導線の行を置きかえて出す（docs/classroom/ui-ux.md の「生徒の画面の決まり」）。
  */
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useId, useRef } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import StudentMainButton from './student-main-button.jsx';
 import partStyles from './student-screen-parts.css';
@@ -27,6 +27,31 @@ const messages = defineMessages({
         id: 'gui.classroom.studentStatus.leaveCancel',
     },
 });
+
+/**
+ * 「クラスから出る」の確認の状態。確認を閉じたあと（［やめる］・Esc）は、フォーカスを「クラスから出る」へ戻す
+ * （確認のあいだはリンクが消えているため）。`leaveRef` は「クラスから出る」を囲む要素に付ける。
+ * @returns {{confirmingLeave: boolean, leaveRef: object, askLeave: Function, cancelLeave: Function,
+ *   closeLeave: Function}} the state and the handlers
+ */
+const useLeaveConfirm = () => {
+    const [confirmingLeave, setConfirmingLeave] = useState(false);
+    const [refocusLeave, setRefocusLeave] = useState(false);
+    const leaveRef = useRef(null);
+    const askLeave = useCallback(() => setConfirmingLeave(true), []);
+    const cancelLeave = useCallback(() => {
+        setConfirmingLeave(false);
+        setRefocusLeave(true);
+    }, []);
+    // Closes without moving the focus (the screen changed).
+    const closeLeave = useCallback(() => setConfirmingLeave(false), []);
+    useEffect(() => {
+        if (!refocusLeave || confirmingLeave) return;
+        setRefocusLeave(false);
+        leaveRef.current?.querySelector('[data-testid="classroom-leave"]')?.focus();
+    }, [refocusLeave, confirmingLeave]);
+    return { confirmingLeave, leaveRef, askLeave, cancelLeave, closeLeave };
+};
 
 /**
  * 文字リンク「クラスから出る」。導線の行の右端に置く（押しまちがえないよう、ほかのリンクから離す）。
@@ -106,4 +131,4 @@ StudentLeaveConfirm.propTypes = {
     onConfirm: PropTypes.func.isRequired,
 };
 
-export { StudentLeaveConfirm, StudentLeaveLink };
+export { StudentLeaveConfirm, StudentLeaveLink, useLeaveConfirm };
