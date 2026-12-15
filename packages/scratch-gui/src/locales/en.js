@@ -2676,6 +2676,13 @@ export default {
         'You have not submitted your work for “{name}”. If you move, your current work will be closed.',
     'gui.classroom.classAssignments.confirm.bodySubmitted':
         'The changes to your work for “{name}” since you submitted it are not submitted yet. If you move, your current work will be closed.',
+    'gui.classroom.classAssignments.confirm.bodyExpired':
+        'The work for “{name}” cannot be submitted because its storage period has ended. To keep it, save it with [File] → [Save to your computer] before you move. If you move, your current work will be closed.',
+    'gui.classroom.classAssignments.confirm.move': 'Move',
+    'gui.classroom.classAssignments.currentExpired':
+        'The storage period of your current assignment “{name}” has ended. Choose another assignment.',
+    'gui.classroom.classAssignments.currentExpiredNoName':
+        'The storage period of your current assignment has ended. Choose another assignment.',
     'gui.classroom.classAssignments.confirm.cancel': 'Cancel',
     'gui.classroom.classAssignments.confirm.withoutSubmit': 'Move without submitting',
     'gui.classroom.classAssignments.confirm.submitThenSwitch': 'Submit, then move',

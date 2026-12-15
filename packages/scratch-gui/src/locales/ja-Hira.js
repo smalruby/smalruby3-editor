@@ -3112,6 +3112,13 @@ export default {
         '「{name}」の さくひんは まだ ていしゅつしていません。うつると、いまの さくひんは とじます。',
     'gui.classroom.classAssignments.confirm.bodySubmitted':
         '「{name}」の さくひんは、ていしゅつしたあとに かえたところを まだ ていしゅつしていません。うつると、いまの さくひんは とじます。',
+    'gui.classroom.classAssignments.confirm.bodyExpired':
+        '「{name}」は ほぞんきげんが すぎたので、ていしゅつできません。さくひんを のこしたいときは、うつるまえに［ファイル］→［コンピューターにほぞんする］で ほぞんしてください。うつると、いまの さくひんは とじます。',
+    'gui.classroom.classAssignments.confirm.move': 'うつる',
+    'gui.classroom.classAssignments.currentExpired':
+        'いまの かだい「{name}」は ほぞんきげんが すぎました。ほかの かだいを えらんでください。',
+    'gui.classroom.classAssignments.currentExpiredNoName':
+        'いまの かだいは ほぞんきげんが すぎました。ほかの かだいを えらんでください。',
     'gui.classroom.classAssignments.confirm.cancel': 'やめる',
     'gui.classroom.classAssignments.confirm.withoutSubmit': 'ていしゅつしないで うつる',
     'gui.classroom.classAssignments.confirm.submitThenSwitch': 'ていしゅつしてから うつる',

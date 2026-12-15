@@ -449,6 +449,15 @@ describe('classStreamOf (#3810)', () => {
         expect(streamOf(lessons, { currentClassroomId: null }).current).toBeNull();
     });
 
+    test('the open assignment past its storage period gets no current card, today still shows (#3877)', () => {
+        // The server lists only live assignments and says the open one expired (currentExpired).
+        const data = { ...lessons, currentExpired: true };
+        const stream = streamOf(data, { currentClassroomId: 'gone' });
+        expect(stream.current).toBeNull();
+        expect(stream.today.assignment.classroomId).toBe('c3');
+        expect(stream.today.isCurrent).toBe(false);
+    });
+
     test('an undecided today has no date label', () => {
         const data = {
             ...lessons,

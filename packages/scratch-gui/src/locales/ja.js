@@ -3041,6 +3041,13 @@ export default {
         '「{name}」の作品はまだ提出していません。移ると、いまの作品は閉じます。',
     'gui.classroom.classAssignments.confirm.bodySubmitted':
         '「{name}」の作品は、提出したあとに変えたところをまだ提出していません。移ると、いまの作品は閉じます。',
+    'gui.classroom.classAssignments.confirm.bodyExpired':
+        '「{name}」は保存期限が過ぎたので、提出できません。作品を残したいときは、移る前に［ファイル］→［コンピューターに保存する］で保存してください。移ると、いまの作品は閉じます。',
+    'gui.classroom.classAssignments.confirm.move': '移る',
+    'gui.classroom.classAssignments.currentExpired':
+        'いまの課題「{name}」は保存期限が過ぎました。ほかの課題を選んでください。',
+    'gui.classroom.classAssignments.currentExpiredNoName':
+        'いまの課題は保存期限が過ぎました。ほかの課題を選んでください。',
     'gui.classroom.classAssignments.confirm.cancel': 'やめる',
     'gui.classroom.classAssignments.confirm.withoutSubmit': '提出しないで移る',
     'gui.classroom.classAssignments.confirm.submitThenSwitch': '提出してから移る',
