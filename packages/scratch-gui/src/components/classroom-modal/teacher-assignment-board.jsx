@@ -10,6 +10,7 @@
  * left the「いまの課題」card (the join code to show the class, with the full-screen
  * display) and the deadline card; on the right the record of the class.
  */
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
@@ -613,7 +614,10 @@ const AssignmentRow = ({
                     <button
                         aria-label={pinLabel}
                         aria-pressed={!!isToday}
-                        className={isToday ? styles.boardRowPinOn : styles.boardRowPin}
+                        className={classNames(
+                            isToday ? styles.boardRowPinOn : styles.boardRowPin,
+                            expired && styles.boardRowPinExpired,
+                        )}
                         data-testid={`classroom-board-pin-${id}`}
                         disabled={isLoading || expired}
                         title={pinLabel}
