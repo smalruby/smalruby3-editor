@@ -490,6 +490,30 @@ describe('classStreamOf (#3810)', () => {
             expect(streamWorked.previous.isCurrent).toBe(true);
             expect(streamWorked.current).toBeNull();
         });
+
+        test('a pinned assignment with an undecided lesson date keeps the open one as the previous line', () => {
+            // The pinned today has no lesson date, so the open 第3時 cannot be said to come after it.
+            const data = {
+                ...pinnedEarlier,
+                todayAssignmentId: 'c5',
+                assignments: [
+                    ...pinnedEarlier.assignments,
+                    {
+                        classroomId: 'c5',
+                        name: '発展',
+                        topic: null,
+                        sortDate: '2026-10-01T00:00:00.000Z',
+                        lessonDateUndecided: true,
+                        status: 'todo',
+                    },
+                ],
+            };
+            const stream = streamOf(data, { currentClassroomId: 'c3' });
+            expect(stream.today.assignment.classroomId).toBe('c5');
+            expect(stream.previous.assignment.classroomId).toBe('c3');
+            expect(stream.previous.isCurrent).toBe(true);
+            expect(stream.current).toBeNull();
+        });
     });
 
     test('today just joined is a new assignment; joined on an earlier day it is a continuation', () => {
