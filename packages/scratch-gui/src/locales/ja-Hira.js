@@ -474,6 +474,8 @@ export default {
     'gui.classroom.error.title': 'エラーがはっせいしました',
     'gui.classroom.error.joinTitle': 'さんかできませんでした',
     'gui.classroom.error.switchSeatTitle': 'せきをきりかえられませんでした',
+    'gui.classroom.error.switchSeatNoJoinCode':
+        'このかだいにはいまさんかコードがないので、ここではしゅっせきばんごうをえらびなおせません。せんせいにしゅっせきばんごうをつたえてください。',
     'gui.classroom.error.seatTaken': 'このせきはすでにつかわれています。べつのせきをえらんでください。',
     'gui.classroom.error.sessionExpired': 'セッションがむこうになりました。もういちどさんかしてください。',
     'gui.classroom.sessionExpiredBanner': 'セッションがむこうになりました。',

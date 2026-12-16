@@ -32,7 +32,12 @@ import {
     sendClassroomStudentEvent,
     submitOpenState,
 } from '../lib/classroom-student-analytics.js';
-import { projectHasBlocks, shouldOfferCurrentSubmission, shouldOfferStarter } from '../lib/classroom-welcome-back.js';
+import {
+    projectHasBlocks,
+    shouldOfferCurrentSubmission,
+    shouldOfferStarter,
+    verifiedJoinCodeFrom,
+} from '../lib/classroom-welcome-back.js';
 import { loadHistory, addToHistory } from '../lib/join-code-history.js';
 import { assignmentProgress } from '../lib/lessons/assignment-progress.js';
 import { activeNow, installVisibilityTracking } from '../lib/lessons/lesson-analytics.js';
@@ -62,6 +67,7 @@ import translateError, {
     extractKickReason,
     joinErrorTitle as formatJoinErrorTitle,
     switchSeatErrorTitle,
+    switchSeatNoJoinCodeError,
 } from './classroom-error-utils.js';
 import useKickRequestPolling from './use-kick-request-polling.js';
 import useStudentAssignment from './use-student-assignment.js';
@@ -958,6 +964,10 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // must neither clear the new session nor alert about the old one.
     const sessionTokenRef = useRef(classroomState.sessionToken);
     sessionTokenRef.current = classroomState.sessionToken;
+    // The session as of now, for keeping the join code the check answers (#3871) without
+    // putting back fields changed while the check was on.
+    const classroomStateRef = useRef(classroomState);
+    classroomStateRef.current = classroomState;
     // Set when a `?classcode=` URL brought the student back to the class they
     // hold a session for: if that session turns out dead, join the URL's
     // class again quietly instead of alerting (the URL says where to go).
@@ -974,6 +984,15 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             if (token !== sessionTokenRef.current) return;
             urlRejoinCodeRef.current = null;
             setSessionVerified(true);
+            // A session moved by the list, the stream or a URL holds no join code; the check
+            // answers the assignment's current one, which 「出席番号がちがう」 needs (#3871).
+            // Put in before the settings below: the session is set whole from the state as of the
+            // last render, so after them it would set their old values back (Rubytee).
+            const verifiedJoinCode = verifiedJoinCodeFrom(result);
+            const current = classroomStateRef.current;
+            if (verifiedJoinCode && verifiedJoinCode !== current.joinCode) {
+                dispatch(setClassroomSession({ ...current, joinCode: verifiedJoinCode }));
+            }
             // The teacher may turn the class's generative AI on or off after the student joined.
             dispatch(setStudentGenai(result.genai));
             // The teacher may turn Rubytee on or off after the student joined (#1278).
@@ -1175,9 +1194,26 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // with the session gone). Busy for the whole flow: the other links, the
     // main button and closing the modal wait.
     const handleWrongSeat = useCallback(() => {
-        const { joinCode, seatNumber, sessionToken, classroomId } = classroomState;
-        if (!joinCode || switchingSeatRef.current) return Promise.resolve();
+        const { seatNumber, sessionToken, classroomId } = classroomState;
+        if (switchingSeatRef.current) return Promise.resolve();
+        if (!classroomState.joinCode && !sessionToken) return Promise.resolve();
         const switchSeat = async () => {
+            // A session moved to another assignment (the list, the stream or a URL) holds no join
+            // code: ask the server for the current assignment's (#3871). Without one, say why
+            // and what to do instead of doing nothing.
+            let joinCode = classroomState.joinCode;
+            if (!joinCode) {
+                try {
+                    joinCode = verifiedJoinCodeFrom(await classroomAPI.verifySession(sessionToken));
+                } catch (err) {
+                    showError(translateError(intl, err, 'session'), switchSeatTitle());
+                    return;
+                }
+                if (!joinCode) {
+                    showError(switchSeatNoJoinCodeError(intl), switchSeatTitle());
+                    return;
+                }
+            }
             let data;
             try {
                 data = await classroomAPI.lookupClassroom(joinCode);
