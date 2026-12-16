@@ -46,7 +46,7 @@ cd tools/forms/apps-script && npx -y @google/clasp@3.4.1 push
 npx -y @google/clasp@3.4.1 open-script   # エディタで applyToTest_<name> を選んで実行
 ```
 
-- `applyToTest_<name>`: 写しのフォームに当てる。結果を写しと同じフォルダの `forms-apply-<name>-test.json` に書く。
+- `applyToTest_<name>`: 写しのフォームに当てる。結果を写しと同じフォルダの `forms-apply-<name>-test.json` に書く。途中で例外が起きたときも、`error` に書く。
   問題が無ければ、その中身の digest を Apps Script のスクリプト プロパティ `tested:<name>` に覚える。
 - 写しのフォームを開き、文面・選択肢・メールの欄を見る。よければ `applyToProd_<name>` を実行する。
 - `exportForms`: 本番と写しのいまの中身を `forms-export-<name>.json` に書く（定義と同じ形）。フォームを画面で直したあと、定義に写すときに使う。
@@ -102,7 +102,8 @@ npx -y @google/clasp@3.4.1 open-script   # エディタで applyToTest_<name> �
   「確認済み」（`VERIFIED`）は Google のログインが要る。どちらも、学校のアカウントの生徒や、Google のアカウントの無い子どもが送れない。
   そのため「フィードバックを送信」は、メールを集めず（`DO_NOT_COLLECT`）、ふつうの記述の質問（`validation: "EMAIL"`）で聞く。
   任意にするか必須にするかは、分岐で分けたセクションごとに決める（学校の相談だけ必須）。
-- 定義に `id` の無い質問は、当てたフォームごとに新しく作られ、**写しと本番で id が別になる**。本番に当てたあと、
+- 定義に `id` の無い質問は、フォームに**同じ種類・同じ題の質問**があればそれを直し、無ければ新しく作る
+  （途中で止まった実行のあとに当て直しても、二重に作らない）。新しく作った質問は、**写しと本番で id が別になる**。本番に当てたあと、
   `forms-apply-<name>-prod.json` の `created` の id を定義に書き足し、`makeTestCopy` で写しを作り直す
   （古い写しには、定義に無い質問が残るので、次に当てようとすると止まる）。
 

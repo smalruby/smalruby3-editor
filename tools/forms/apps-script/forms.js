@@ -149,6 +149,40 @@ function digestOf_(def) {
 }
 
 /**
+ * The form item of each definition item: by id, or, for an item without an id, the item of the
+ * same type and title that no other definition item uses. An item made by an earlier run (on the
+ * test copy, or a run that stopped halfway) is then found again instead of being made twice.
+ * @param {GoogleAppsScript.Forms.Form} form - The form.
+ * @param {object} def - The definition.
+ * @returns {object} The items by key (a key without a match is left out).
+ */
+function match_(form, def) {
+    var found = {};
+    var used = {};
+    def.items.forEach(function (d) {
+        if (d.id === undefined) return;
+        var item = form.getItemById(d.id);
+        if (item) {
+            found[d.key] = item;
+            used[d.id] = true;
+        }
+    });
+    var items = form.getItems();
+    def.items.forEach(function (d) {
+        if (d.id !== undefined) return;
+        for (var i = 0; i < items.length; i++) {
+            var item = items[i];
+            if (!used[item.getId()] && String(item.getType()) === d.type && item.getTitle() === d.title) {
+                found[d.key] = item;
+                used[item.getId()] = true;
+                return;
+            }
+        }
+    });
+    return found;
+}
+
+/**
  * Find what would stop the definition from being applied, before changing anything.
  * @param {GoogleAppsScript.Forms.Form} form - The form.
  * @param {object} def - The definition.
@@ -157,10 +191,11 @@ function digestOf_(def) {
 function plan_(form, def) {
     var problems = [];
     var wanted = {};
+    var found = match_(form, def);
     def.items.forEach(function (d) {
+        var item = found[d.key];
+        if (item) wanted[item.getId()] = true;
         if (d.id === undefined) return;
-        wanted[d.id] = true;
-        var item = form.getItemById(d.id);
         if (!item) problems.push(d.key + ': no item with id ' + d.id);
         else if (String(item.getType()) !== d.type) problems.push(d.key + ': the form has ' + item.getType() + ', not ' + d.type);
     });
@@ -191,6 +226,7 @@ function setGoTo_(target, byKey, set) {
 function apply_(form, def) {
     var problems = plan_(form, def);
     if (problems.length > 0) return { ok: false, problems: problems };
+    var found = match_(form, def);
 
     form.setTitle(def.title);
     form.setDescription(def.description);
@@ -201,7 +237,8 @@ function apply_(form, def) {
     var byKey = {};
     def.items.forEach(function (d, index) {
         // form.add*Item() already returns the typed item; an existing item has to be cast.
-        var typed = d.id === undefined ? form[ADD[d.type]]() : form.getItemById(d.id)[TYPED[d.type]]();
+        var item = found[d.key];
+        var typed = item ? item[TYPED[d.type]]() : form[ADD[d.type]]();
         typed.setTitle(d.title);
         typed.setHelpText(d.helpText || '');
         if (QUESTIONS.indexOf(d.type) >= 0) typed.setRequired(d.required);
@@ -215,7 +252,7 @@ function apply_(form, def) {
         if (d.validation === 'EMAIL') typed.setValidation(FormApp.createTextValidation().requireTextIsEmail().build());
         if (typed.getIndex() !== index) form.moveItem(typed.getIndex(), index);
         byKey[d.key] = typed;
-        if (d.id === undefined) created.push({ key: d.key, id: typed.getId() });
+        if (d.id === undefined) created.push({ key: d.key, id: typed.getId(), madeNow: !item });
     });
 
     // Branches are set after every item exists, because they may point to a later section.
@@ -247,6 +284,20 @@ function apply_(form, def) {
 }
 
 /**
+ * apply_, with an error that stops it halfway recorded in the report instead of lost.
+ * @param {GoogleAppsScript.Forms.Form} form - The form.
+ * @param {object} def - The definition.
+ * @returns {object} The report.
+ */
+function applySafely_(form, def) {
+    try {
+        return apply_(form, def);
+    } catch (e) {
+        return { ok: false, error: String(e && e.stack ? e.stack : e) };
+    }
+}
+
+/**
  * Apply a definition to the test copy, record the result next to it, and remember that this
  * content passed on the test copy.
  * @param {string} name - The definition name.
@@ -254,7 +305,7 @@ function apply_(form, def) {
 function applyToTest_(name) {
     var def = DEFINITIONS[name];
     var formId = idsOf_(name).test;
-    var report = apply_(FormApp.openById(formId), def);
+    var report = applySafely_(FormApp.openById(formId), def);
     report.at = new Date().toISOString();
     report.target = 'test';
     report.digest = digestOf_(def);
@@ -276,7 +327,7 @@ function applyToProd_(name) {
         throw new Error('Apply this definition to the test copy first (applyToTest_' + name + ').');
     }
     var ids = idsOf_(name);
-    var report = apply_(FormApp.openById(ids.prod), def);
+    var report = applySafely_(FormApp.openById(ids.prod), def);
     report.at = new Date().toISOString();
     report.target = 'prod';
     report.digest = digest;
