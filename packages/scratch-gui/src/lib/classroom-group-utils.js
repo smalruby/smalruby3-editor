@@ -81,6 +81,25 @@ const buildSidebarSections = (classrooms, groups) => {
 };
 
 /**
+ * 同じまとまりの中で 2 つの課題を比べる（先生の［授業］と生徒の課題の一覧で同じ決まりにする・#3874）。
+ * - `past`（過ぎた課題）: 授業日の新しい順、同じ日は第何時の大きい順、その次は作った順の新しい順。
+ * - `upcoming`（今日・先の課題）: 授業日の近い順、同じ日は第何時の小さい順、その次は作った順。
+ * - `undecided`（授業日が未定）: 第何時の順、その次は作った順。
+ * 第何時が分からない課題（標準課題でない・目録が読めない）は `number` を `Infinity` にする（番号のある課題の後ろ。
+ * 過ぎた課題は向きが逆なので前）。`made` は作った順を表す値（先生は sortDate、生徒はサーバーの順）。
+ * @param {string} kind - past / upcoming / undecided
+ * @param {{date: string, number: number, made: (string|number)}} a - 比べる課題の鍵
+ * @param {{date: string, number: number, made: (string|number)}} b - 比べる課題の鍵
+ * @returns {number} a が先なら負
+ */
+const compareLessonOrder = (kind, a, b) => {
+    const cmp = (x, y) => (x === y ? 0 : x < y ? -1 : 1);
+    if (kind === 'past') return cmp(b.date, a.date) || cmp(b.number, a.number) || cmp(b.made, a.made);
+    if (kind === 'upcoming') return cmp(a.date, b.date) || cmp(a.number, b.number) || cmp(a.made, b.made);
+    return cmp(a.number, b.number) || cmp(a.made, b.made);
+};
+
+/**
  * Build the assignment board sections for one class (Google Classroom
  * style): assignments without a topic come first with no heading (topics
  * are opt-in — interview Q5), then one section per class topic. Topics that
@@ -105,25 +124,6 @@ const buildSidebarSections = (classrooms, groups) => {
  * @returns {Array<{topic: ?string, classrooms: Array<object>, current: Array<object>, later: Array<object>}>}
  *     sections. `classrooms` is `current` followed by `later`.
  */
-/**
- * 同じまとまりの中で 2 つの課題を比べる（先生の［授業］と生徒の課題の一覧で同じ決まりにする・#3874）。
- * - `past`（過ぎた課題）: 授業日の新しい順、同じ日は第何時の大きい順、その次は作った順の新しい順。
- * - `upcoming`（今日・先の課題）: 授業日の近い順、同じ日は第何時の小さい順、その次は作った順。
- * - `undecided`（授業日が未定）: 第何時の順、その次は作った順。
- * 第何時が分からない課題（標準課題でない・目録が読めない）は `number` を `Infinity` にする（番号のある課題の後ろ。
- * 過ぎた課題は向きが逆なので前）。`made` は作った順を表す値（先生は sortDate、生徒はサーバーの順）。
- * @param {string} kind - past / upcoming / undecided
- * @param {{date: string, number: number, made: (string|number)}} a - 比べる課題の鍵
- * @param {{date: string, number: number, made: (string|number)}} b - 比べる課題の鍵
- * @returns {number} a が先なら負
- */
-const compareLessonOrder = (kind, a, b) => {
-    const cmp = (x, y) => (x === y ? 0 : x < y ? -1 : 1);
-    if (kind === 'past') return cmp(b.date, a.date) || cmp(b.number, a.number) || cmp(b.made, a.made);
-    if (kind === 'upcoming') return cmp(a.date, b.date) || cmp(a.number, b.number) || cmp(a.made, b.made);
-    return cmp(a.number, b.number) || cmp(a.made, b.made);
-};
-
 const buildAssignmentSections = (classrooms, topics, { numberOf = {}, now = Date.now(), todayId = null } = {}) => {
     const today = localDateKey(now);
     const keyOf = (c) => String(c.sortDate || c.createdAt || '');

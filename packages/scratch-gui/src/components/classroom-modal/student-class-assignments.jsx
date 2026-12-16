@@ -115,7 +115,8 @@ const StudentClassAssignments = ({
     const intl = useIntl();
     // 同じ授業日の課題は、先生の［授業］と同じく標準課題の第何時で並べる（#3874）。第何時は目録（index.json）で
     // 引く（先生と同じ）。標準課題の課題が無ければ読まない。読めないあいだ・読めなかったときは作った順のまま。
-    const assignmentItems = (classAssignments && classAssignments.assignments) || [];
+    const assignmentItems =
+        (classAssignments && Array.isArray(classAssignments.assignments) && classAssignments.assignments) || [];
     const standardIndex = useStandardIndex(assignmentItems.some((a) => a && a.standardSource));
     const { today, past, later, laterCount } = classAssignmentGroups(classAssignments, now, null, {
         numberOf: standardTimeNumbers(assignmentItems, standardIndex),
