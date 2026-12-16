@@ -397,6 +397,16 @@ daemon は、どのフェーズでも worker を起こす直前に、**Issue を
 > merge + daemon 再起動して初めてラベル主体に切り替わる。既存の HITL フィールド値が残っていても
 > daemon はラベルだけを見るので実害はない（Project の HITL 単一選択フィールドは将来削除可）。
 
+### worker を止めてセッションで引き取る（`takeover-worker` スキル）
+
+worker では進めにくい Issue（headful の Playwright と人間のログインが要るもの・人間がセッションで一緒に確かめたいもの）は、
+セッションで「#<N> を引き取って」と頼む（スキル `.claude/skills/takeover-worker/SKILL.md`）。セッションの AI が
+`POST /stop` で worker を止め（Blocked + 🙋）、In Progress・AI Status 空・🙋 なし（state-machine の #19）にして実装・
+敵対的レビュー・直しを済ませ、最後に **Review・AI Status 空・🙋（Issue と PR の両方）**（#12）に戻す。
+書きこみの隙間に tick が来ても worker が起きないよう、順番を守る（引き取るときは AI Status を空にしてから In Progress、
+戻すときは 🙋 を付けてから Review。理由はスキルに書いてある）。
+人間が 🙋 を外したあとは、develop 宛ては address-review、topic 宛ては daemon の自動マージ（#23）で、ふつうの流れに戻る。
+
 ### モニターで答える（質問・選択肢・推奨）
 
 worker が人間に選んでほしいことがあるとき、`signal=hitl` の結果に `questions`（選択肢・一行の説明・AI の推奨）を書く
@@ -2372,6 +2382,7 @@ cd tools/autopilot && node --test    # 純粋ロジックの unit テスト（�
 | `tools/autopilot/test/` | unit テスト（状態遷移網羅 `state-machine.test.js` を含む） |
 | `.claude/skills/autopilot/` | 総合サポートスキル（初期化インタビュー→`tmp/autopilot_up.sh` 生成・enroll ショートカット・運用支援。`init autopilot` / `autopilot開始` / `go autopilot` 等で起動） |
 | `.claude/skills/check-autopilot/` | モニタのショートカットに対応する診断・復旧支援スキル |
+| `.claude/skills/takeover-worker/` | worker を止めてセッションで引き取り、人間のレビュー待ち（Review・🙋）まで進めるスキル |
 
 ---
 
