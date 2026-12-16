@@ -105,16 +105,31 @@ const buildSidebarSections = (classrooms, groups) => {
  * @returns {Array<{topic: ?string, classrooms: Array<object>, current: Array<object>, later: Array<object>}>}
  *     sections. `classrooms` is `current` followed by `later`.
  */
+/**
+ * 同じまとまりの中で 2 つの課題を比べる（先生の［授業］と生徒の課題の一覧で同じ決まりにする・#3874）。
+ * - `past`（過ぎた課題）: 授業日の新しい順、同じ日は第何時の大きい順、その次は作った順の新しい順。
+ * - `upcoming`（今日・先の課題）: 授業日の近い順、同じ日は第何時の小さい順、その次は作った順。
+ * - `undecided`（授業日が未定）: 第何時の順、その次は作った順。
+ * 第何時が分からない課題（標準課題でない・目録が読めない）は `number` を `Infinity` にする（番号のある課題の後ろ。
+ * 過ぎた課題は向きが逆なので前）。`made` は作った順を表す値（先生は sortDate、生徒はサーバーの順）。
+ * @param {string} kind - past / upcoming / undecided
+ * @param {{date: string, number: number, made: (string|number)}} a - 比べる課題の鍵
+ * @param {{date: string, number: number, made: (string|number)}} b - 比べる課題の鍵
+ * @returns {number} a が先なら負
+ */
+const compareLessonOrder = (kind, a, b) => {
+    const cmp = (x, y) => (x === y ? 0 : x < y ? -1 : 1);
+    if (kind === 'past') return cmp(b.date, a.date) || cmp(b.number, a.number) || cmp(b.made, a.made);
+    if (kind === 'upcoming') return cmp(a.date, b.date) || cmp(a.number, b.number) || cmp(a.made, b.made);
+    return cmp(a.number, b.number) || cmp(a.made, b.made);
+};
+
 const buildAssignmentSections = (classrooms, topics, { numberOf = {}, now = Date.now(), todayId = null } = {}) => {
     const today = localDateKey(now);
     const keyOf = (c) => String(c.sortDate || c.createdAt || '');
     const dateOf = (c) => String(lessonDateKey(c) || '');
     const number = (c) => (Number.isInteger(numberOf[c.classroomId]) ? numberOf[c.classroomId] : Infinity);
-    const byNumber = (a, b) => {
-        const na = number(a);
-        const nb = number(b);
-        return na === nb ? 0 : na < nb ? -1 : 1;
-    };
+    const keysOf = (c) => ({ date: dateOf(c), number: number(c), made: keyOf(c) });
     // 0 = 今日（📌 か授業日が今日）、1 = 過ぎた課題、2 = 先の日付、3 = 未定。
     // 保存期限の切れた課題は授業日が今日でも今日にしない（生徒の一覧に出ないため・#3875）。行には残す。
     const groupOf = (c) => {
@@ -131,15 +146,9 @@ const buildAssignmentSections = (classrooms, topics, { numberOf = {}, now = Date
         if (ga === 0) {
             const pa = todayId && a.classroomId === todayId ? 0 : 1;
             const pb = todayId && b.classroomId === todayId ? 0 : 1;
-            return pa - pb || byNumber(a, b) || keyOf(a).localeCompare(keyOf(b));
+            return pa - pb || compareLessonOrder('upcoming', keysOf(a), keysOf(b));
         }
-        if (ga === 1) {
-            return dateOf(b).localeCompare(dateOf(a)) || byNumber(b, a) || keyOf(b).localeCompare(keyOf(a));
-        }
-        if (ga === 2) {
-            return dateOf(a).localeCompare(dateOf(b)) || byNumber(a, b) || keyOf(a).localeCompare(keyOf(b));
-        }
-        return byNumber(a, b) || keyOf(a).localeCompare(keyOf(b));
+        return compareLessonOrder(ga === 1 ? 'past' : ga === 2 ? 'upcoming' : 'undecided', keysOf(a), keysOf(b));
     };
     const sectionOf = (topic, list) => {
         const sorted = list.slice().sort(compare);
@@ -173,4 +182,4 @@ const buildAssignmentSections = (classrooms, topics, { numberOf = {}, now = Date
     return sections;
 };
 
-export { buildSidebarSections, buildAssignmentSections };
+export { buildSidebarSections, buildAssignmentSections, compareLessonOrder };
