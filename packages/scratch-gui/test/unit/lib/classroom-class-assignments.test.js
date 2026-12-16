@@ -562,6 +562,30 @@ describe('classStreamOf (#3810)', () => {
         expect(streamOf(lessons, { currentClassroomId: 'c2' }).current).toBeNull();
     });
 
+    test('right after moving from the list to a later assignment, it is the current line (#3898)', () => {
+        // 第4時 (11/03) is neither today (第3時) nor previous (第2時). The move sets joinedAt to now and the
+        // seat has not worked on it (todo): it is still the current line, with its date, to keep or submit.
+        const stream = streamOf(lessons, { currentClassroomId: 'c4', joinedToday: true });
+        expect(stream.today.assignment.classroomId).toBe('c3');
+        expect(stream.today.isCurrent).toBe(false);
+        expect(stream.previous.assignment.classroomId).toBe('c2');
+        expect(stream.current).toEqual({
+            assignment: lessons.assignments[3],
+            isCurrent: true,
+            dateLabel: '11/3',
+            needsSubmit: true,
+        });
+    });
+
+    test('right after moving to today or the previous assignment, no current line (#3898)', () => {
+        const toToday = streamOf(lessons, { currentClassroomId: 'c3', joinedToday: true });
+        expect(toToday.today.isCurrent).toBe(true);
+        expect(toToday.current).toBeNull();
+        const toPrevious = streamOf(lessons, { currentClassroomId: 'c2', joinedToday: true });
+        expect(toPrevious.previous.isCurrent).toBe(true);
+        expect(toPrevious.current).toBeNull();
+    });
+
     test('the open assignment missing from the list still gets a current card without a date (#3854)', () => {
         const stream = streamOf(lessons, { currentClassroomId: 'gone' });
         expect(stream.current).toEqual({
