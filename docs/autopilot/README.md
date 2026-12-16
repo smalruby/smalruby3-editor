@@ -750,6 +750,19 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
   AI の回で全部 OK なら、マージの案内をせずに次の round の観点をまとめる。**round 3 から**は観点をまとめて 🙋 で人間に渡し、
   セッションの AI が組ごとにホストの Chrome（headful）で画面を動かして人間に見せ、観点ごとに画面を撮って確認ページに載せる。
   人間はページで画面を見ながら判定する。手順の正は `.claude/skills/release-check/SKILL.md`。
+- **前の人間の回で解決済みの観点は聞き直さない**（#3888。人間の決め・2026-12-16）: round 4 から（前の round が人間の回）は、
+  worker が前の round の結果と、その NG から作った直しの PR の変えたファイルを読み、観点を次のように分ける。
+  - 前の round で OK で、直しが画面に触れていない観点は、OK を引き継ぐ。観点の本文に `- 引き継ぎ: round R で OK` の行
+    （`release-check.js` の `carryOverLine`）を足す。確認ページは、その観点の答えを初めから OK で埋め（データの
+    `points[].carriedFrom` と `prefill.results`。`release-page.js` の `carriedOverAnswers`。3 つの観点で判定する回は 3 つとも OK）、
+    カードに「↩ round R から引き継ぎ」と出して畳んでおく。人間はそのまま送れて、変えたいときだけ開いて変える。
+    db に答え（下書き）があれば、そちらが正（人間が外した OK を埋め直さない）。
+    確認ページが使えないときのモニターの「確認の結果を書く」も、同じ観点を初めから OK にする（`releaseCheckView` の `points[].carriedFrom`）。
+  - 前の round で OK でも直しが画面に触れた観点は、変わった条件だけを確かめる観点にする。NG だった観点は、直しが効いたかの
+    条件だけを観点にし、直しを確かめた結果（Issue・PR のコメント）があれば添える。
+  - 「触れたか」は直しの PR の変えたファイルと観点の出どころから worker が決め、迷うものは確かめる側に入れる（抜けより重複）。
+  - 引き継げるのは人間の回の OK だけ（`isValidCarryOver`）。AI の回（round 1・2）の OK は人間がまだ見ていないので、round 3 は
+    全部を聞く。AI の回は今までどおり全部を確かめ直す。
 - **観点ごとの画面**: 確認ページは db の `shots/round-N`（`{round, points:{R1:{shots:[{asset, caption}], aiNote}}}`）を見張り、
   観点のカードに画面（`/_blob/<asset の id>`。押すとページの中で重ねて大きく出し、同じ観点の画面を左右で送れる）と「AI の見立て」を並べる。画面は artifact の asset で、
   セッションの AI が `upload_asset` で上げ、書く前に `release-page.js` の `normalizeReleaseShots` で形を確かめる。
