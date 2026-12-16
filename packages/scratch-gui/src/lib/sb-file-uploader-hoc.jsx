@@ -33,6 +33,10 @@ import {getProjectTitleFromFilename} from './sb-file-uploader-utils';
 import {enterStuduinoGuard} from './studuino-lesson-guard';
 import {askStuduinoLoad, confirmStuduinoProjectLoad, readFileAsArrayBuffer} from './studuino-load-guard';
 // === Smalruby: End of studuino lesson load guard ===
+// === Smalruby: Start of open computer file ===
+import {openComputerFile} from './open-computer-file';
+import {getSaveTargetController} from './save-target';
+// === Smalruby: End of open computer file ===
 
 // === Smalruby: Start of shared file upload owner ===
 // The small screen puts the drawer (mobile-drawer.jsx), with its own SBFileUploaderHOC, beside the
@@ -70,6 +74,9 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                 // === Smalruby: Start of studuino lesson load guard ===
                 'uploadUnlessStuduinoGuarded',
                 // === Smalruby: End of studuino lesson load guard ===
+                // === Smalruby: Start of open computer file ===
+                'handlePickedComputerFile',
+                // === Smalruby: End of open computer file ===
                 'onload',
                 'removeFileObjects'
             ]);
@@ -84,8 +91,30 @@ const SBFileUploaderHOC = function (WrappedComponent) {
         }
         // step 1: this is where the upload process begins
         handleStartSelectingFileUpload () {
+            // === Smalruby: Start of open computer file ===
+            // Where File System Access works, open the file with showOpenFilePicker and keep the
+            // file to save back to it (#3511). Otherwise (and in test mode) use the <input> below.
+            if (!this.props.isTest && openComputerFile({
+                onPicked: this.handlePickedComputerFile,
+                onFallback: this.createFileObjects
+            })) {
+                return;
+            }
+            // === Smalruby: End of open computer file ===
             this.createFileObjects(); // go to step 2
         }
+        // === Smalruby: Start of open computer file ===
+        // The file was picked with showOpenFilePicker: go on from step 3 as if the <input> changed.
+        // handle is null for .sb/.sb2 files, which are opened but not connected (A9).
+        handlePickedComputerFile (file, handle, writePermission) {
+            this.removeFileObjects();
+            this.fileReader = new FileReader();
+            this.fileReader.onload = this.onload;
+            this.fileHandle = handle;
+            this.fileWritePermission = writePermission;
+            this.handleChange({target: {files: [file]}});
+        }
+        // === Smalruby: End of open computer file ===
         // step 2: create a FileReader and an <input> element, and issue a
         // pseudo-click to it. That will open the file chooser dialog.
         createFileObjects () {
@@ -208,6 +237,16 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                 this.props.onLoadingStarted();
                 const filename = this.fileToUpload && this.fileToUpload.name;
                 let loadingSuccess = false;
+                // === Smalruby: Start of open computer file ===
+                // Claim this load before the VM replaces the project, so the opened file is connected
+                // only when this load is the one that replaced it (docs/computer-file/README.md)
+                const fileHandle = this.fileHandle;
+                const fileWritePermission = this.fileWritePermission;
+                // The time of the opened file: autosave does not write when it changed elsewhere (#3512)
+                const fileLastModified = this.fileToUpload && this.fileToUpload.lastModified;
+                const saveTarget = fileHandle ? getSaveTargetController(this.props.vm) : null;
+                const loadTicket = saveTarget ? saveTarget.claimLoad() : null;
+                // === Smalruby: End of open computer file ===
 
                 // === Smalruby: Start of load project with checks ===
                 // Upstream: this.props.vm.loadProject(this.fileReader.result)
@@ -222,6 +261,12 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                             const uploadedProjectTitle = getProjectTitleFromFilename(filename);
                             this.props.onSetProjectTitle(uploadedProjectTitle);
                         }
+                        // === Smalruby: Start of open computer file ===
+                        if (loadTicket) {
+                            saveTarget.connectLoadedComputerFile(
+                                loadTicket, fileHandle, filename, fileWritePermission, fileLastModified);
+                        }
+                        // === Smalruby: End of open computer file ===
                         loadingSuccess = true;
                     })
                     .catch(error => {
@@ -246,6 +291,10 @@ const SBFileUploaderHOC = function (WrappedComponent) {
             this.inputElement = null;
             this.fileReader = null;
             this.fileToUpload = null;
+            // === Smalruby: Start of open computer file ===
+            this.fileHandle = null;
+            this.fileWritePermission = null;
+            // === Smalruby: End of open computer file ===
             // === Smalruby: Start of shared file upload owner ===
             if (fileUploadOwner === this) fileUploadOwner = null;
             // === Smalruby: End of shared file upload owner ===

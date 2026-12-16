@@ -739,7 +739,7 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
   セッションの AI が組ごとにホストの Chrome（headful）で画面を動かして人間に見せ、観点ごとに画面を撮って確認ページに載せる。
   人間はページで画面を見ながら判定する。手順の正は `.claude/skills/release-check/SKILL.md`。
 - **観点ごとの画面**: 確認ページは db の `shots/round-N`（`{round, points:{R1:{shots:[{asset, caption}], aiNote}}}`）を見張り、
-  観点のカードに画面（`/_blob/<asset の id>`。押すと別のタブで大きく開く）と「AI の見立て」を並べる。画面は artifact の asset で、
+  観点のカードに画面（`/_blob/<asset の id>`。押すとページの中で重ねて大きく出し、同じ観点の画面を左右で送れる）と「AI の見立て」を並べる。画面は artifact の asset で、
   セッションの AI が `upload_asset` で上げ、書く前に `release-page.js` の `normalizeReleaseShots` で形を確かめる。
   asset を上げるには、ページが `assets` を宣言している必要がある（新しく作るページは worker が `{"db":{}, "assets":{}}` で作る。
   古いページはセッションの AI が `declare_capabilities` で足す）。
@@ -755,7 +755,10 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
     `**R1**: ❌ NG（機能性 ✅・安全性 ❌・操作性 ✅）` の形で書き、`planReleaseResult` は NG の観点を `ngAspects` に入れて
     直しの sub-issue に書かせる。`aspects` の無い答え（1 回目・モニターのダイアログ）は今までと同じ形。
 - **答え**: ページの保存先（artifact の db）の `answers/round-N` に入る。押すまでは下書き（`status: "draft"`）で、送ると
-  `status: "submitted"` になり、ページは変えられない表示になる。
+  `status: "submitted"` になり、ページは変えられない表示になる。下書きには、判定がまだ決まっていない観点のメモと途中の判定
+  （`verdict: null`）も残し、送る答えには判定のある観点だけを入れる。ページは、打っている最中と、自分が最後に保存したものより
+  古い `updatedAt` の下書きは読み込まない（古いスナップショットでメモを消さない）。それより新しい下書き（セッションの AI が
+  チャットの答えを写したもの）は読み込み、次の保存で消さない。
 - **送ったあとの次の操作を目立たせる**（#2687。人間と同意したモックアップの形）: 答えを送っても、モニターで
   「確認ページの答えを AI に渡す」を押すまで AI は読まない。ページは claude.ai の中で動くので手元のモニターを起こせない。
   そこで次の操作を目立たせ、AI が受け取ったかをページに出す。
@@ -2033,6 +2036,13 @@ Blocked + `🙋 HITL` にする。
 同じ worker を走らせる。こちらは **Status と 🙋 を動かさない**割り込みで、AI Status だけ解消中に
 `Resolving Conflicts` にして終わったら元に戻す。clean に merge できる（コンフリクトしていない）
 なら worker を起動せず push だけする。解消できなければ理由をコメントし、🙋 を付けて人間に渡す。
+
+**汚れた worktree（#3841）**: base 追従は、worktree にコミットしていない変更や未追跡のファイルがあると
+merge を始めない（`skipped-dirty`）。ただし未追跡の生成物（Python のキャッシュ `__pycache__/`・`*.pyc`。
+判定は `phases.js` の `classifyDirtyWorktree`）だけなら、`git clean` で消してから追従する。
+ほかの汚れが残るときに resolve-conflict（ボタン・topic 宛ての自動マージ）を頼まれたら、worker を起動しても
+直せないので、同じ頼みを繰り返さずに **Blocked + 🙋** にし、汚れているファイルの一覧をコメントする
+（Status を動かさない上の決まりの例外。🙋 だけでは理由が見えにくく、Blocked なら自動マージの候補からも外れる）。
 
 ### daemon（常駐・本番運用）
 
