@@ -3748,6 +3748,9 @@ async function handleVerifySession(sessionToken: string): Promise<APIGatewayProx
       ...studentAiSettingsOf(owningGroup),
       // 先生が決めた「今日の課題」(#2987)。問い合わせの回数は増やさない。
       todayAssignmentId,
+      // いまの課題の参加コード（#3882・足すだけ）。課題を移ったあとのセッションでも、GUI が番号選びに
+      // 戻れるようにする。確認のたびにいまの値を返すので、先生が作り直しても古くならない。
+      joinCode: typeof classroomResult.Item.joinCode === 'string' ? classroomResult.Item.joinCode : null,
     }),
   };
 }
@@ -4024,7 +4027,10 @@ async function handleListClassAssignments(
       topics,
       todayAssignmentId: resolveTodayAssignmentId(group, active.map(item => item.classroomId as string)),
       assignments: sortClassAssignments(
-        rows.map(r => ({ ...classAssignmentRowOf(r.item, r.status), taught: r.taught })),
+        // standardSource は、生徒の一覧で同じ授業日の課題を第何時の順に並べるために使う（#3882・足すだけ）。
+        rows.map(r => ({
+          ...classAssignmentRowOf(r.item, r.status), taught: r.taught, standardSource: standardSourceOf(r.item),
+        })),
         topics,
       ),
       currentExpired,
