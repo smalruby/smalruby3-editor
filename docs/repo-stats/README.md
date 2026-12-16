@@ -68,11 +68,13 @@ node scripts/repo-stats/repo-stats.mjs summary /tmp/stats.json 2026-12    # そ�
 traffic の API は **Administration: read** の権限が要る（`X-Accepted-Github-Permissions: administration=read`）。
 `GITHUB_TOKEN` と Bot（GitHub App）では読めない（Bot には Administration の権限を付けていない）。
 そこで、読むだけの fine-grained PAT を Actions の secret に置く。
+トークンを分けた理由・期限を 1 年にした理由・切れたときの運用は ADR `docs/adr/0010-read-repo-traffic-with-a-fine-grained-pat.ja.md`。
 
 1. GitHub の Settings → Developer settings → Fine-grained tokens で作る。
    - Resource owner: smalruby、Repository access: **smalruby/smalruby3-editor だけ**。
    - Repository permissions: **Administration: Read-only** だけ（Metadata: Read-only は自動で付く）。書きこみの権限は付けない。
-   - 期限: 長くても 1 年。期限の日を控える。
+   - Token name: `smalruby3-editor repo-stats`。Description に、使う場所（repo-stats の workflow・secret `REPO_STATS_TOKEN`）とこの節の場所を書く。
+   - 期限: 1 年。期限の日を控える。
 2. smalruby3-editor の Settings → Secrets and variables → Actions → Secrets に `REPO_STATS_TOKEN` として登録する
    （`bin/gh-admin secret set REPO_STATS_TOKEN` でもよい・`.claude/rules/github-app-bot.md`）。
 3. Actions の repo-stats を `Run workflow` で動かし、`repo-stats` ブランチの `stats.json` に `traffic` が入ったことを確かめる。
