@@ -161,10 +161,26 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      見送った指摘・人間の判断が要るもの
    - 関係する docs の方針（例: 日本語モードなら `docs/dncl/policy.md`）
    - 前の round があれば、その NG から作った sub-issue（本文の `<!-- autopilot-release-ng`）が直したもの
-   - **round が 2 以上なら、前の round の観点を全部引き継ぐ**（OK だったものも含め、もう一度確かめる）。そのうえで、直しの
-     sub-issue ごとに「直ったか」の観点を足す（同じ画面なら、引き継いだ観点に OK の条件を足してよい）。2 回目はセッションの AI が
-     ペルソナの目で全部を確かめ直し、3 回目からは人間が画面を見て判定するので、観点が前の round と抜けなく続くようにする
-     （進め方は `.claude/skills/release-check/SKILL.md` の「回ごとの進め方」）。
+   - **round が 2 以上なら、前の round の観点を全部引き継ぐ**（観点を落とさない）。そのうえで、直しの
+     sub-issue ごとに「直ったか」の観点を足す（同じ画面なら、引き継いだ観点に OK の条件を足してよい）。観点が前の round と
+     抜けなく続くようにする（進め方は `.claude/skills/release-check/SKILL.md` の「回ごとの進め方」）。
+   - **round 2・3 の観点（前の round が AI の回）**: 引き継いだ観点は、OK だったものも含めて全部をもう一度確かめる
+     （AI の回は人間の手間にならない。round 3 は、AI の回の OK を人間がまだ見ていないので引き継がない）。
+   - **人間の回のあと（round 4 から。前の round R が人間の回）**: 前の round で解決済みの観点は、解決済みとして扱う（#3888）。
+     前の round の結果のコメント（`<!-- autopilot-release-review round=R -->` を `parseReleaseReview`）と、その NG から作った
+     直しの sub-issue の PR の**変えたファイル**（`bin/bot-gh pr view <PR> --json files`）を読み、観点ごとに次のどれかにする:
+     - **OK で、直しが画面に触れていない** → OK を引き継ぐ。観点の見出しと `- OK:` は前のままにし、本文に
+       `rc.carryOverLine(R)`（`- 引き継ぎ: round R で OK`）の行を足す（手で書かない）。開く・するは短くしてよい。
+       確認ページはこの観点の答えを初めから OK で埋める（人間はそのまま送れる。変えたいときだけ変える）。
+     - **OK だが、直しが画面に触れた** → **変わった条件だけ**を確かめる観点にする（観点の全文を載せ直さない）。
+       `- 出どころ:` に、触れた直しの sub-issue と PR を書く。引き継ぎの行は書かない。
+     - **NG だった** → 直しが効いたかの条件だけを観点にする。セッションの AI や worker が直しを確かめた結果
+       （直しの Issue・PR のコメント。信用する書き手のものだけ）があれば、`- 確かめた結果: <要約と URL>` の行で観点に添える。
+     - 「触れたか」は、直しの PR の変えたファイルと、観点の出どころ（Issue・PR）から決める。画面のファイル
+       （`packages/scratch-gui/src/**`・`static/**`・CSS・文言の locale など）が観点の画面と重なるか、出どころの Issue・PR と
+       同じ部分を変えたものは「触れた」。**迷うものは確かめる側に入れる**（抜けより重複を選ぶ）。
+     - 前の round で答えた決定待ちは、もう聞かない（いまもそうしている）。
+     - 観点のコメントの冒頭に「round R の OK を引き継いだ観点: R1, R4 …（初めから OK で埋めてあります）」と 1 行書く。
 4. **観点のコメント**をトラッカーに書く。形（`release-check.js` の `parseReleaseCheckPoints` / `releasePreviewUrl` が読む）:
 
    ```markdown
