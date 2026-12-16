@@ -340,8 +340,10 @@ function directivesBlockDispatch(entry) {
  */
 function directiveIssuesToForget(issue, result) {
     const created = Array.isArray(result && result.createdSubIssues) ? result.createdSubIssues : [];
+    // follow-up（#3785）は daemon が本文にディレクティブを書き足すので、これも取り直す
+    const followUps = normalizeFollowUps(result).map((f) => f.number);
     const out = [issue];
-    for (const n of created.map(Number)) {
+    for (const n of [...created, ...followUps].map(Number)) {
         if (Number.isInteger(n) && n > 0 && !out.includes(n)) out.push(n);
     }
     return out;
@@ -755,6 +757,115 @@ function subIssueSetupIntents(size, existing = {}) {
     if (!existing.kind) intents.push({ field: 'Kind', value: 'Issue' });
     if (size && !existing.size) intents.push({ field: 'Size', value: size });
     return intents;
+}
+
+/**
+ * follow-up の Issue（レビューで見送った指摘などから worker が作った Issue）の扱い（#3785）。
+ * - `autopilot`: 既定。Sprint Backlog・🙋 なし（autopilot がそのまま着手する）
+ * - `ask`: 仕様・方針の選択や画面のモックアップが要る。Sprint Backlog + 🙋 + 質問（モニターで答えると着手）
+ * - `human-task`: 人間しかできない作業。Backlog + 🙋（human-wait.md の「人間がする作業」）
+ * どれも Project #4 には入れる（入れずにたまって誰も見なくなった・#3785）。
+ */
+const FOLLOW_UP_MODES = Object.freeze(['autopilot', 'ask', 'human-task']);
+/** follow-up の Size の既定（worker の見立てが無いとき） */
+const DEFAULT_FOLLOW_UP_SIZE = 'small';
+
+/**
+ * 結果の `followUps` を取りこむ形にそろえる（純粋関数・#3785）。正の整数の番号だけを残し、
+ * 同じ番号は先のものを残す。親（結果の issue）自身は除く。mode が無ければ `autopilot`。
+ * 形の検証は contract.js が済ませている前提だが、壊れた要素は黙って捨てる（取りこみを止めない）。
+ * @param {object|null} result 結果ファイルの中身
+ * @returns {Array<{number:number, mode:string, size:(string|null), sameCode:(boolean|null),
+ *   questions:(Array|null), reason:(string|null)}>}
+ */
+function normalizeFollowUps(result) {
+    const list = Array.isArray(result && result.followUps) ? result.followUps : [];
+    const parent = Number(result && result.issue);
+    const out = [];
+    for (const f of list) {
+        if (!f || typeof f !== 'object') continue;
+        const number = Number(f.number);
+        if (!Number.isInteger(number) || number <= 0 || number === parent) continue;
+        if (out.some((o) => o.number === number)) continue;
+        out.push({
+            number,
+            mode: FOLLOW_UP_MODES.includes(f.mode) ? f.mode : 'autopilot',
+            size: typeof f.size === 'string' ? f.size : null,
+            sameCode: typeof f.sameCode === 'boolean' ? f.sameCode : null,
+            questions: Array.isArray(f.questions) && f.questions.length ? f.questions : null,
+            reason: typeof f.reason === 'string' && f.reason.trim() ? f.reason : null,
+        });
+    }
+    return out;
+}
+
+/**
+ * follow-up の Issue を Project に入れる計画（純粋関数・#3785）。daemon が Project のフィールド・ラベル・
+ * 担当・本文のディレクティブを書く（Project と 🙋 の単一ライターは daemon）。
+ *
+ * - フィールド: Status = Sprint Backlog（`human-task` は Backlog）・Kind = Issue・Size = worker の見立て（無ければ small）。
+ *   既に値が入っているフィールドは上書きしない（人間が動かしたものを戻さない）。
+ * - base: 親の base が topic（`topic/...`）で、その topic がまだあれば（`topicExists` が false でなければ）
+ *   同じ `autopilot-base:` を書く。消えていれば develop 宛て（書かない）。🧱 infra は topic 宛てにしない（infra-first）。
+ * - after: 親の PR がまだ開いていて、同じコードに触る（`sameCode` が false でない）なら `autopilot-after: #<親>`。
+ *   `human-task` は人間がする作業なので書かない。
+ * - 本文に既にディレクティブがあれば足さない（worker が書いたもの・2 回目の取りこみ）。
+ * - 🙋: `ask` と `human-task` だけ。🤖 autopilot はいつも付ける。担当は誰も付いていなければ daemon の担当。
+ * @param {object} followUp {@link normalizeFollowUps} の 1 件
+ * @param {object} ctx { parentIssue, parentBase, defaultBase, topicExists (true|false|null=分からない),
+ *   parentPrOpen, body, labels, assignees, existing: {status, kind, size}, assignee }
+ * @returns {{intents:Array, addLabels:string[], addAssignees:string[], bodyPrefix:(string|null),
+ *   base:(string|null), after:(number|null), hitl:boolean, questions:(Array|null), reason:(string|null)}}
+ */
+function followUpEnrollPlan(followUp, ctx = {}) {
+    const mode = FOLLOW_UP_MODES.includes(followUp.mode) ? followUp.mode : 'autopilot';
+    const existing = ctx.existing || {};
+    const labels = Array.isArray(ctx.labels) ? ctx.labels : [];
+    const assignees = Array.isArray(ctx.assignees) ? ctx.assignees : [];
+    const body = typeof ctx.body === 'string' ? ctx.body : '';
+    const defaultBase = ctx.defaultBase || DEFAULT_BASE_BRANCH;
+
+    const intents = [];
+    if (!existing.status) intents.push({ field: 'Status', value: mode === 'human-task' ? 'Backlog' : 'Sprint Backlog' });
+    if (!existing.kind) intents.push({ field: 'Kind', value: 'Issue' });
+    if (!existing.size) intents.push({ field: 'Size', value: followUp.size || DEFAULT_FOLLOW_UP_SIZE });
+
+    const hitl = mode !== 'autopilot';
+    const addLabels = [];
+    if (!labels.includes(AUTOPILOT_LABEL)) addLabels.push(AUTOPILOT_LABEL);
+    if (hitl && !labels.includes(HITL_LABEL)) addLabels.push(HITL_LABEL);
+    const addAssignees = !assignees.length && ctx.assignee ? [ctx.assignee] : [];
+
+    const lines = [];
+    let base = parseBaseBranch(body);
+    if (!base) {
+        const parentBase = ctx.parentBase;
+        const topicParent = typeof parentBase === 'string' && parentBase.startsWith('topic/') && parentBase !== defaultBase;
+        if (topicParent && ctx.topicExists !== false && !labels.includes(INFRA_LABEL)) {
+            base = parentBase;
+            lines.push(`autopilot-base: ${base}`);
+        }
+    }
+    let after = null;
+    const parentIssue = Number(ctx.parentIssue);
+    if (parseAfterIssues(body).includes(parentIssue)) {
+        after = parentIssue;
+    } else if (mode !== 'human-task' && ctx.parentPrOpen && followUp.sameCode !== false
+        && Number.isInteger(parentIssue) && parentIssue > 0) {
+        after = parentIssue;
+        lines.push(`autopilot-after: #${parentIssue}`);
+    }
+    return {
+        intents,
+        addLabels,
+        addAssignees,
+        bodyPrefix: lines.length ? lines.join('\n') : null,
+        base: base || null,
+        after,
+        hitl,
+        questions: mode === 'ask' ? (followUp.questions || null) : null,
+        reason: followUp.reason || null,
+    };
 }
 
 /**
@@ -5335,24 +5446,50 @@ function monitorQuestionsView(entries) {
 }
 
 /**
- * モニターで外した 🙋 の覚え（issue 番号 → 外した時刻）を、新しい Project の一覧に合わせて減らす
- * （純粋関数）。一覧で 🙋 が外れて見えている・一覧に無いものは、もう覚えておかなくてよい。
- * ただし Blocked のままの item は、🙋 が外れて見えても残す（#3596）。daemon は先に GitHub の 🙋 を外すので、
- * 次の tick の一覧はふつう 🙋 が無い。ここで消すと、モニターで答えた実作業の判断待ちと、ラベルを外しただけの
- * Blocked を {@link blockedResumePhase} が見分けられず、triage に回ってしまう。覚えは worker を起こすときに
- * monitor-answers.js の `deliverMonitorAnswers` が消し、Status が Blocked から動けばここで消える。
- * @param {object} releases issue 番号 → ms
+ * モニターで外した 🙋 の覚え（issue 番号 → `{ at, seenGone }`）を、新しい Project の一覧に合わせて減らす
+ * （純粋関数）。`at` は外した時刻、`seenGone` は「外したあと、一覧で 🙋 が外れて見えたことがある」。
+ * - 一覧に無いもの・一覧で 🙋 が外れて見えて Blocked でもないものは、もう覚えておかなくてよい。
+ * - Blocked のままの item は、🙋 が外れて見えても残す（#3596）。daemon は先に GitHub の 🙋 を外すので、
+ *   次の tick の一覧はふつう 🙋 が無い。ここで消すと、モニターで答えた実作業の判断待ちと、ラベルを外しただけの
+ *   Blocked を {@link blockedResumePhase} が見分けられず、triage に回ってしまう。
+ * - 一度外れて見えたあとに 🙋 が見えたら、人間が考え直して付け直したとみなして消す（#3601）。
+ *   外れて見える前に 🙋 が見えるのは、一覧の読み直しが遅れているだけなので残す。
+ * 覚えは worker を起こすときに monitor-answers.js の `deliverMonitorAnswers` が消し、Status が Blocked から
+ * 動けばここで消える。古い形（数だけ = 外した時刻）は、まだ外れて見えていないものとして読む
+ * （覚えはメモリだけで daemon の起動で空になるので、ふだんは来ない。手で作った state への備え）。
+ * @param {object} releases issue 番号 → `{ at, seenGone }`
  * @param {object[]} items listItems の結果
  * @returns {object}
  */
 function pruneMonitorReleases(releases, items) {
     const byIssue = new Map((items || []).map((it) => [it.issue, it]));
     const out = {};
-    for (const [k, at] of Object.entries(releases || {})) {
+    for (const [k, v] of Object.entries(releases || {})) {
         const it = byIssue.get(Number(k));
-        if (it && (it.hitlLabel || it.status === 'Blocked')) out[k] = at;
+        if (!it) continue;
+        const rec = v && typeof v === 'object' ? { at: v.at, seenGone: Boolean(v.seenGone) } : { at: v, seenGone: false };
+        if (it.hitlLabel) {
+            if (!rec.seenGone) out[k] = rec;
+        } else if (it.status === 'Blocked') {
+            out[k] = { ...rec, seenGone: true };
+        }
     }
     return out;
+}
+
+/**
+ * モニターの答えの置き場から片づける Issue を選ぶ（純粋関数・#3786）。置き場の項目は、worker を起こすときの
+ * `take` でだけ消えるので、worker が二度と起きない Issue（閉じた・PR がマージされた・セッションが引き取った）では
+ * 答えた質問が残り続ける。Project の Status が終端（{@link TERMINAL_STATUSES}）の Issue を選ぶ。
+ * GitHub で閉じた Issue は、tick の closed 整合（`applyClosedReconcile`）が Close にそろえるので、ここでは Status だけを見る。
+ * 開いている Issue（答え済みで worker を待っているもの）と、Project に見つからない Issue は残す。
+ * @param {Array<number|string>} storeIssues 置き場にある Issue の番号
+ * @param {object[]} items listItems の結果
+ * @returns {number[]} 片づける Issue の番号
+ */
+function selectClosedAnswerIssues(storeIssues, items) {
+    const statusByIssue = new Map((items || []).filter(Boolean).map((it) => [it.issue, it.status]));
+    return (storeIssues || []).map(Number).filter((n) => TERMINAL_STATUSES.has(statusByIssue.get(n)));
 }
 
 /**
@@ -5676,6 +5813,7 @@ module.exports = {
     renderMonitorAnswersForPrompt,
     monitorQuestionsView,
     pruneMonitorReleases,
+    selectClosedAnswerIssues,
     withMonitorReleases,
     normalizeDelegateBody,
     itemHasHitl,
@@ -5733,6 +5871,10 @@ module.exports = {
     blockedResumePhase,
     keepSprintBacklogIntents,
     subIssueSetupIntents,
+    FOLLOW_UP_MODES,
+    DEFAULT_FOLLOW_UP_SIZE,
+    normalizeFollowUps,
+    followUpEnrollPlan,
     hitlDesireFromResult,
     isHitlReleased,
     isGateReleased,

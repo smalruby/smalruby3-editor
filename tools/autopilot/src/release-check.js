@@ -69,6 +69,12 @@ const PERSONA_QUESTIONS = [
     { key: 'find-student', aspect: 'usability', label: '操作性・見つける', who: 'student', text: '先生に言われなくても、次の一歩のボタンが目に入るか。' },
 ];
 
+/**
+ * 観点の本文の引き継ぎの行: `- 引き継ぎ: round N で OK`（#3888）。人間の回（round 3 から）で、前の round で人間が OK と答え、
+ * そのあとの直しが画面に触れていない観点に worker が書く。確認ページはこの観点の答えを初めから OK で埋める。
+ */
+const CARRY_OVER_LINE_RE = /^\s*[-*]\s*引き継ぎ\s*[:：]\s*round\s*(\d{1,3})\s*で\s*OK\b.*$/i;
+
 /** 観点の本文の問いの行: `- 問い（先生・操作性・分かる）: <問い>` */
 const PERSONA_LINE_RE = /^\s*[-*]\s*問い[（(]\s*(先生|生徒)\s*・\s*([^）)]+?)\s*[）)]\s*[:：]\s*(.+?)\s*$/;
 
@@ -363,6 +369,44 @@ function isPersonaRound(round) { return Number.isInteger(round) && round >= PERS
 function isAiReleaseRound(round) { return Number.isInteger(round) && round >= 1 && round <= AI_RELEASE_ROUNDS; }
 
 /**
+ * 人間の回か（純粋関数・#3888）。round 3 から。前の round の OK を引き継げるのはこの回だけ（AI の回は全部を確かめ直してよい）。
+ * @param {*} round
+ * @returns {boolean}
+ */
+function isHumanReleaseRound(round) { return Number.isInteger(round) && round > AI_RELEASE_ROUNDS; }
+
+/**
+ * 引き継ぎの行を作る（純粋関数・#3888）。worker は手で書かずにこれで作る。
+ * @param {number} fromRound 人間が OK と答えた round
+ * @returns {string}
+ */
+function carryOverLine(fromRound) { return `- 引き継ぎ: round ${fromRound} で OK`; }
+
+/**
+ * 観点の本文の引き継ぎの行を読む（純粋関数・#3888）。無ければ null。
+ * @param {string} body 観点の本文（行 1 つでもよい）
+ * @returns {number|null} OK と答えた round
+ */
+function parseCarryOver(body) {
+    for (const line of String(body || '').split('\n')) {
+        const m = line.match(CARRY_OVER_LINE_RE);
+        if (m) return Number(m[1]);
+    }
+    return null;
+}
+
+/**
+ * 引き継いでよい行か（純粋関数・#3888）。人間の回で、それより前の人間の回（round 3 から）の OK だけを引き継ぐ。
+ * AI の回（round 1・2）の OK は人間がまだ見ていないので引き継がない。
+ * @param {number|null} fromRound {@link parseCarryOver}
+ * @param {number|null} round いまの観点の round
+ * @returns {boolean}
+ */
+function isValidCarryOver(fromRound, round) {
+    return isHumanReleaseRound(round) && isHumanReleaseRound(fromRound) && fromRound < round;
+}
+
+/**
  * 選んだ問いを観点の本文の行にする（純粋関数・#3418）。worker は観点ごとに {@link PERSONA_QUESTIONS} の key を 2〜4 つ選んで渡す。
  * @param {string[]} keys
  * @returns {{ok:boolean, lines?:string[], error?:string}}
@@ -557,7 +601,8 @@ function releasePreviewLine(status, url, base = 'develop') {
  * モニターのダイアログに見せるもの（純粋関数）。いちばん新しい round の観点のコメントと、その round の
  * 結果を送ってあるか。観点のコメントが無ければ check は null。
  * @param {Array<{id:(number|string), body?:string, user?:object}>} comments トラッカーの会話コメント
- * @returns {{check:({round:number, id:(number|string|null), body:string, points:object[], previewUrl:(string|null)}|null),
+ * @returns {{check:({round:number, id:(number|string|null), body:string,
+ *   points:Array<{id:string, title:string, body:string, carriedFrom:(number|null)}>, previewUrl:(string|null)}|null),
  *   reviewed:boolean}}
  */
 function releaseCheckView(comments) {
@@ -567,8 +612,13 @@ function releaseCheckView(comments) {
     const c = checks.filter((x) => x.round === round).pop().comment;
     const body = String(c.body || '');
     const reviewed = roundsOf(comments, REVIEW_RE).some((x) => x.round === round);
+    // 引き継いだ観点（#3888）は、モニターの「確認の結果を書く」でも初めから OK にできるよう、正しい引き継ぎだけを carriedFrom に読む
+    const points = parseReleaseCheckPoints(body).map((pt) => {
+        const from = parseCarryOver(pt.body);
+        return { ...pt, carriedFrom: isValidCarryOver(from, round) ? from : null };
+    });
     return {
-        check: { round, id: c.id == null ? null : c.id, body, points: parseReleaseCheckPoints(body), previewUrl: releasePreviewUrl(body) },
+        check: { round, id: c.id == null ? null : c.id, body, points, previewUrl: releasePreviewUrl(body) },
         reviewed,
     };
 }
@@ -961,6 +1011,11 @@ module.exports = {
     PERSONA_QUESTIONS,
     isPersonaRound,
     isAiReleaseRound,
+    isHumanReleaseRound,
+    carryOverLine,
+    parseCarryOver,
+    isValidCarryOver,
+    CARRY_OVER_LINE_RE,
     personaQuestionLines,
     parsePersonaQuestions,
     missingPersonaQuestions,

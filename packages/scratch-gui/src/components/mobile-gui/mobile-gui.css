@@ -1,3 +1,5 @@
+@import '../../css/smalruby-z-index.css';
+
 /*
  * MobileGui がマウントされている間だけ documentElement (= <html>) または
  * <body> に `smalruby-mobile-mode` クラスを付与する想定で、その class を
@@ -193,7 +195,7 @@
      * z-index は 200。タブコンテンツ (z-index ≦100) より上、DragLayer
      * (1000) より下にして drag preview が backpack 上にも見え続ける。
      */
-    z-index: 200 !important;
+    z-index: $z-index-mobile-backpack !important;
     max-height: 35vh !important;
     min-height: 140px !important;
     /* flex sibling として固定の縦サイズ確保 (編集エリアを縮めるぶん) */
@@ -416,7 +418,7 @@
  */
 :global(body.smalruby-mobile-mode [class*='modal_modal-overlay']),
 :global(body.smalruby-mobile-mode [class*='welcome-modal_overlay']) {
-    z-index: 10000 !important;
+    z-index: $z-index-mobile-modal-overlay !important;
 }
 
 /*
@@ -426,11 +428,11 @@
  * スマホのときだけ、Picker とその背景をモーダルの背景より上に出す（PC の幅は変えない）。
  */
 :global(body.smalruby-mobile-mode .picker-dialog-bg) {
-    z-index: 10100 !important;
+    z-index: $z-index-google-picker-backdrop !important;
 }
 
 :global(body.smalruby-mobile-mode .picker-dialog) {
-    z-index: 10101 !important;
+    z-index: $z-index-google-picker !important;
 }
 
 /*

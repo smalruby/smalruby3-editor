@@ -39,6 +39,7 @@ const {
     shouldCleanupWorktree,
     selectLeftoversToStop,
     TERMINAL_STATUSES,
+    selectClosedAnswerIssues,
     AUTOPILOT_BRANCH_PREFIX,
     parseAssigneeDirective,
     selectActionable,
@@ -51,6 +52,8 @@ const {
     liveWorkerIssuesFromSessions,
     applyResult,
     subIssueSetupIntents,
+    normalizeFollowUps,
+    followUpEnrollPlan,
     hitlDesireFromResult,
     selectMergeCandidates,
     mergeProgressionIntents,
@@ -1721,6 +1724,9 @@ async function dispatchInScope(item, cfg, state, log) {
         if ((phase === 'decompose' || phase === 'release-check') && parsed.result.signal === 'done') {
             await applyDecomposeSubIssueSetup(parsed.result, cfg, log);
         }
+        // レビューなどで作った follow-up を autopilot に乗せる（#3785）。signal を問わない（address-review の (c) は hitl）
+        await applyFollowUpEnroll(parsed.result, { parentBase: baseBranch, parentPrOpen: Boolean(pr), answerStore: state.answerStore }, cfg, log)
+            .catch((e) => log(`#${item.issue}: follow-up enroll failed: ${e.message}`));
         // リリース確認（#2430）のプレビューの URL をモニターの行に出す
         if (phase === 'release-check') {
             releaseCheckHttp.rememberPreview(state, item.issue, parsed.result.previewUrl);
@@ -2618,6 +2624,82 @@ async function applyDecomposeSubIssueSetup(result, cfg, log, deps = {}) {
 }
 
 /**
+ * worker が作った follow-up の Issue（結果の `followUps`）を、人間の操作なしで autopilot に乗せる（#3785）。
+ * Project に入れて Status / Kind / Size を書き、🤖 autopilot・担当・（人間の判断が要るものだけ）🙋 を付け、
+ * 本文の行頭に `autopilot-base:` / `autopilot-after:` を足す。判断は {@link followUpEnrollPlan}（純粋関数）、
+ * ここは I/O だけ（Project と 🙋 の単一ライターは daemon）。質問（`mode:"ask"`）はモニターと Issue に出す。
+ * 閉じた Issue は入れない。1 件の失敗はほかの follow-up を止めない。
+ * @param {object} result 検証済みの結果（followUps を含む）
+ * @param {object} parent { parentBase, parentPrOpen, answerStore? }
+ * @param {object} cfg { owner, project, repo, projectId, fields, assignee }
+ * @param {function} log
+ * @param {object} [deps] テスト用の差し替え
+ */
+async function applyFollowUpEnroll(result, parent, cfg, log, deps = {}) {
+    const followUps = normalizeFollowUps(result);
+    if (!followUps.length) return;
+    const token = deps.token || await project.botToken();
+    const readToken = deps.readToken || await project.readToken();
+    const io = {
+        listItems: deps.listItems || project.listItems,
+        addIssue: deps.addIssue || project.addIssue,
+        applyIntents: deps.applyIntents || project.applyIntents,
+        getIssueMeta: deps.getIssueMeta || project.getIssueMeta,
+        editLabels: deps.editLabels || project.editLabels,
+        addAssignees: deps.addAssignees || project.addAssignees,
+        updateIssueBody: deps.updateIssueBody || project.updateIssueBody,
+        branchExists: deps.branchExists || project.branchExists,
+        recordQuestions: deps.recordQuestions || (parent.answerStore
+            ? (n, r) => monitorAnswers.recordHitlQuestions(n, r, { cfg, store: parent.answerStore, log })
+            : null),
+    };
+    const parentBase = parent.parentBase || DEFAULT_BASE_BRANCH;
+    let topicExists = null;
+    if (parentBase !== DEFAULT_BASE_BRANCH && parentBase.startsWith('topic/')) {
+        try { topicExists = await io.branchExists(cfg.repo, parentBase, readToken); }
+        catch (e) { log(`#${result.issue}: follow-up — ${parentBase} の有無を確かめられない: ${e.message}`); }
+    }
+    let byIssue = new Map();
+    try {
+        byIssue = new Map((await io.listItems(cfg.owner, cfg.project, readToken)).map((it) => [it.issue, it]));
+    } catch (e) {
+        log(`#${result.issue}: follow-up — item list failed: ${e.message}`);
+    }
+    const ctx = { projectId: cfg.projectId, fields: cfg.fields };
+    for (const f of followUps) {
+        try {
+            const meta = await io.getIssueMeta(cfg.repo, f.number, readToken);
+            if (!meta || meta.state === 'CLOSED') { log(`#${result.issue}: follow-up #${f.number} は閉じているので入れない`); continue; }
+            const plan = followUpEnrollPlan(f, {
+                parentIssue: result.issue, parentBase, defaultBase: DEFAULT_BASE_BRANCH, topicExists,
+                parentPrOpen: Boolean(parent.parentPrOpen), body: meta.body, labels: meta.labels,
+                assignees: meta.assignees, existing: byIssue.get(f.number) || {}, assignee: cfg.assignee || null,
+            });
+            // 順序が大事: 担当つきの Sprint Backlog（🙋 なし）は次の tick で dispatch される。本文のディレクティブ
+            // （autopilot-after / base）と 🙋・質問を先に書き、Project の Status と担当は最後にする
+            // （途中で拾われて、待たずに develop 宛てで着手しないように）
+            if (plan.bodyPrefix) await io.updateIssueBody(cfg.repo, f.number, `${plan.bodyPrefix}\n\n${meta.body || ''}`, token);
+            if (plan.addLabels.length) await io.editLabels(cfg.repo, f.number, 'issue', { add: plan.addLabels }, token);
+            if (plan.hitl && plan.questions && io.recordQuestions) {
+                await io.recordQuestions(f.number, {
+                    issue: f.number, phase: result.phase, signal: 'hitl',
+                    reason: plan.reason || `#${result.issue} のレビューで出た follow-up。人間の判断が要る`,
+                    questions: plan.questions,
+                });
+            }
+            const itemId = await io.addIssue(cfg.owner, cfg.project, cfg.repo, f.number, token);
+            const applied = plan.intents.length ? await io.applyIntents(ctx, itemId, plan.intents, token) : [];
+            if (plan.addAssignees.length) await io.addAssignees(cfg.repo, f.number, plan.addAssignees, token);
+            log(`#${result.issue}: follow-up #${f.number} を autopilot に乗せた（${f.mode}`
+                + `${(applied || []).length ? `・${applied.join(', ')}` : ''}${plan.base ? `・base ${plan.base}` : ''}`
+                + `${plan.after ? `・after #${plan.after}` : ''}${plan.hitl ? '・🙋' : ''}）`);
+        } catch (e) {
+            log(`#${result.issue}: follow-up #${f.number} の取りこみに失敗: ${e.message}`);
+        }
+    }
+}
+
+/**
  * Issue/PR の面（🙋 HITL / 🤖 autopilot ラベル・Draft/Ready・sticky コメント）を Project 状態へ
  * 同期する（contract §7 の投影）。判定は phases.js の純粋関数、書き込みはここ（単一ライター）。
  * deps は injection 可能（テスト用）。force=true は権威的な遷移（Review への handoff 等）で、
@@ -3176,6 +3258,7 @@ async function readContinuationRemainingCount(issue, log, deps = {}) {
  * Awaiting Continuation（#906/#912）の item は continuation ファイルの残タスク数も
  * `continuationRemaining` として添える（#913・monitor.js のバッジ表示用）。
  * 再入防止つき（前回の refresh が走っていればスキップ）。読み取り専用（Project は書かない）。
+ * ローカルの書き込みは、モニターの答えの置き場から閉じた Issue の項目を消すことだけ（#3786・{@link pruneClosedMonitorAnswers}）。
  */
 async function refreshBoard(cfg, state, log, deps = {}) {
     if (state.boardRefreshing) return;
@@ -3200,6 +3283,8 @@ async function refreshBoard(cfg, state, log, deps = {}) {
             items = await listItems(cfg.owner, cfg.project, token, { force: Boolean(deps.forceFetch) });
             state.itemsCache = { items, at: cfg.now() };
         }
+        // 閉じた Issue の答え・質問をモニターの答えの置き場から片づける（#3786。起動時の最初の読み直しも通る）
+        pruneClosedMonitorAnswers(items, state, log);
         // 先に表示対象へ絞る: selectBoardItems（= isAssignee）はディレクティブ非依存なので、
         // owner 解決の**前**に非終端 &「自分が Assignees のいずれか」だけへ限定できる。これで
         // 終端 Status や他人の multi-assignee item の本文 fetch を避ける（#938・
@@ -3283,6 +3368,24 @@ async function refreshBoard(cfg, state, log, deps = {}) {
     } finally {
         state.boardRefreshing = false;
     }
+}
+
+/**
+ * モニターの答えの置き場から、Project の Status が終端の Issue の項目を消す（#3786）。
+ * 判定は phases.js の selectClosedAnswerIssues。worker が実行中の Issue は触らない。
+ * @param {object[]} items listItems の結果
+ * @param {object} state { answerStore, running }
+ * @param {Function} log
+ * @returns {number[]} 消した Issue の番号
+ */
+function pruneClosedMonitorAnswers(items, state, log) {
+    const store = state && state.answerStore;
+    if (!store || typeof store.prune !== 'function') return [];
+    const running = state.running || new Map();
+    const targets = selectClosedAnswerIssues(store.issues(), items).filter((n) => !running.has(n));
+    const removed = store.prune(targets);
+    if (removed.length) log(`monitor answers: pruned closed issues ${removed.map((n) => `#${n}`).join(', ')}`);
+    return removed;
 }
 
 /**
@@ -4169,6 +4272,7 @@ module.exports = {
     markBlocked, getDirectives, forgetDirectives, populateAssigneeDirectives,
     applyLabelHealing, applyAfterWaitLabels, collectHitlAfterWaits, collectStaleWaits, unresolvedAfterFor,
     applyDecomposeSubIssueSetup,
+    applyFollowUpEnroll,
     isGateItem, collectGateContexts, checkAuthHealth, REAUTH_HINT, BOOT_REAUTH_HINT,
     bootProjectInfo, humanPauseFilePath, persistHumanPause, restoreHumanPause,
     recordAuthFailure, handleProcessError, installProcessSafetyNet,

@@ -164,6 +164,39 @@ function validateAssist(obj, errors) {
     }
 }
 
+/** follow-up の扱い（phases.js の FOLLOW_UP_MODES と同じ。contract.js は判断を持たないので値の一覧だけ持つ） */
+const VALID_FOLLOW_UP_MODES = ['autopilot', 'ask', 'human-task'];
+
+/**
+ * 任意項目 `followUps`（worker が作った follow-up の Issue。daemon が Project に入れる・#3785）を検証する。
+ * どの signal でも書ける（address-review の出口 (c) は hitl）。decompose 専用の `createdSubIssues` とは分ける。
+ * 形: `[{number, mode?, size?, sameCode?, questions?, reason?}]`。`mode:"ask"` は `questions` が必須で、
+ * `questions` は `ask` のときだけ書ける。
+ * @param {object} obj
+ * @param {string[]} errors
+ */
+function validateFollowUps(obj, errors) {
+    if (obj.followUps == null) return;
+    if (!Array.isArray(obj.followUps)) { errors.push('followUps must be an array'); return; }
+    obj.followUps.forEach((f, i) => {
+        const at = `followUps[${i}]`;
+        if (typeof f !== 'object' || f === null || Array.isArray(f)) { errors.push(`${at} must be an object`); return; }
+        if (!(Number.isInteger(f.number) && f.number > 0)) errors.push(`${at}.number must be a positive integer`);
+        if (f.mode != null && !VALID_FOLLOW_UP_MODES.includes(f.mode)) {
+            errors.push(`${at}.mode must be one of ${VALID_FOLLOW_UP_MODES.join('|')}`);
+        }
+        if (f.size != null && !VALID_SIZES.includes(f.size)) errors.push(`${at}.size must be one of ${VALID_SIZES.join('|')}`);
+        if (f.sameCode != null && typeof f.sameCode !== 'boolean') errors.push(`${at}.sameCode must be boolean`);
+        if (f.reason != null && typeof f.reason !== 'string') errors.push(`${at}.reason must be a string`);
+        if (f.mode === 'ask') {
+            if (f.questions == null) errors.push(`${at}.questions is required when mode=ask`);
+            else errors.push(...questionListErrors(f.questions).map((e) => `${at}.${e}`));
+        } else if (f.questions != null) {
+            errors.push(`${at}.questions is allowed only when mode=ask`);
+        }
+    });
+}
+
 /**
  * 結果ペイロード（AUTOPILOT_RESULT_FILE の中身）を検証する。
  * @param {object} obj パース済み JSON
@@ -211,6 +244,7 @@ function validateResult(obj) {
     validateEpicFields(obj, errors);
     validateQuestions(obj, errors);
     validateAssist(obj, errors);
+    validateFollowUps(obj, errors);
     return { ok: errors.length === 0, errors };
 }
 
@@ -277,5 +311,5 @@ function detectToken(paneText) {
 }
 
 module.exports = {
-    TOKENS, SIGNALS, QUESTION_ID_RE, OPTION_KEY_RE, MAX_QUESTIONS, MAX_OPTIONS, VALID_SIZES, VALID_KINDS, VALID_HITL_KINDS, VALID_DECISION_KINDS, VALID_ASSIST_KINDS, validateResult, normalizeResult, questionListErrors, readResultFile, detectToken,
+    TOKENS, SIGNALS, QUESTION_ID_RE, OPTION_KEY_RE, MAX_QUESTIONS, MAX_OPTIONS, VALID_SIZES, VALID_KINDS, VALID_HITL_KINDS, VALID_DECISION_KINDS, VALID_ASSIST_KINDS, VALID_FOLLOW_UP_MODES, validateResult, normalizeResult, questionListErrors, readResultFile, detectToken,
 };

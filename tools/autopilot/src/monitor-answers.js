@@ -112,6 +112,19 @@ function createAnswerStore(opts = {}) {
             return e.status === 'answered' ? e : null;
         },
         list: () => monitorQuestionsView(entries),
+        /** 置き場にある Issue の番号 */
+        issues: () => Object.keys(entries).map(Number),
+        /**
+         * 閉じた Issue の項目を消す（#3786。選ぶのは phases.js の selectClosedAnswerIssues）。
+         * @param {number[]} issues
+         * @returns {number[]} 消した Issue の番号
+         */
+        prune(issues) {
+            const removed = [...new Set((issues || []).map(Number))].filter((n) => entries[n]);
+            for (const n of removed) delete entries[n];
+            if (removed.length) save();
+            return removed;
+        },
     };
 }
 
@@ -342,7 +355,7 @@ async function releaseHumanGate(issue, ctx, deps = {}, opts = {}) {
         return { ok: false, error: surfaceError(e, ctx, io) };
     }
     if (!state.monitorReleases) state.monitorReleases = {};
-    state.monitorReleases[issue] = (ctx.now || Date.now)();
+    state.monitorReleases[issue] = { at: (ctx.now || Date.now)(), seenGone: false };
     // モニターの表示もすぐ追従させる（GraphQL は増やさない）
     const it = boardItem(state, issue);
     if (it) {

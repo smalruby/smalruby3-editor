@@ -10,6 +10,7 @@ import googleDriveAPI from '../lib/google-drive-api';
 import intlShape from '../lib/intlShape.js';
 import log from '../lib/log';
 import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
+import { getSaveTargetController } from '../lib/save-target';
 import { setGoogleDriveFile } from '../reducers/google-drive-file';
 import { closeFileMenu } from '../reducers/menus';
 import { setProjectUnchanged } from '../reducers/project-changed';
@@ -66,6 +67,10 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
                 'clearAutoSaveTimeout',
                 'tryToAutoSave',
                 'performSaveToGoogleDrive',
+                'markChanges',
+                'savedAllChanges',
+                'projectReplacedSince',
+                'resumeAutoSave',
             ]);
             this.state = {
                 showSaveDialog: false,
@@ -113,6 +118,50 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
         }
 
         /**
+         * Take a mark of the changes counted so far, just before the project
+         * data is made (#3754).
+         * @returns {?object} The mark, or null when changes are not counted.
+         */
+        markChanges() {
+            const controller = getSaveTargetController(this.props.vm);
+            return controller ? controller.changeMark() : null;
+        }
+
+        /**
+         * Whether the saved data holds every change: nothing changed after
+         * the mark was taken. A change made while uploading is not in the
+         * data, so the project must stay changed (#3754).
+         * @param {?object} mark - The mark from markChanges.
+         * @returns {boolean} True when no change was made after the mark.
+         */
+        savedAllChanges(mark) {
+            if (!mark) return true;
+            const controller = getSaveTargetController(this.props.vm);
+            return !controller || !controller.changedSince(mark);
+        }
+
+        /**
+         * Whether another project was loaded after the mark was taken. The
+         * saved data then holds the project shown before it (#3754).
+         * @param {?object} mark - The mark from markChanges.
+         * @returns {boolean} True when the project was replaced after the mark.
+         */
+        projectReplacedSince(mark) {
+            if (!mark) return false;
+            const controller = getSaveTargetController(this.props.vm);
+            return Boolean(controller) && controller.replacedSince(mark);
+        }
+
+        /**
+         * Schedule the auto-save again after a save that left changes unsaved.
+         * Auto-save is scheduled only when projectChanged turns false -> true,
+         * so a change kept through a save would otherwise wait for the next edit.
+         */
+        resumeAutoSave() {
+            if (this.props.projectChanged) this.scheduleAutoSave();
+        }
+
+        /**
          * Perform save to Google Drive and update UI
          * @param {string} fileId - Google Drive file ID
          * @param {string} fileName - File name
@@ -120,16 +169,18 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
          */
         async performSaveToGoogleDrive(fileId, fileName) {
             // Generate project data
+            const mark = this.markChanges();
             const content = await this.props.saveProjectSb3();
 
             // Update existing file in Google Drive
             await googleDriveAPI.updateFile(fileId, fileName, content);
 
-            // Mark project as unchanged after successful save
-            this.props.onSetProjectUnchanged();
+            // Mark project as unchanged after successful save, unless it was
+            // changed while uploading (#3754)
+            if (this.savedAllChanges(mark)) this.props.onSetProjectUnchanged();
 
-            // Set status to saved
-            this.setState({ saveDirectStatus: 'saved' });
+            // Set status to saved; auto-save the changes made while uploading
+            this.setState({ saveDirectStatus: 'saved' }, this.resumeAutoSave);
 
             try {
                 analytics.event({
@@ -156,7 +207,8 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
             if (
                 isGoogleDriveFile &&
                 this.state.autoSaveTimeoutId === null &&
-                this.state.saveDirectStatus !== 'saving'
+                this.state.saveDirectStatus !== 'saving' &&
+                this.state.saveStatus !== 'saving'
             ) {
                 const timeoutId = setTimeout(this.tryToAutoSave, this.autoSaveIntervalSecs * 1000);
                 this.setState({ autoSaveTimeoutId: timeoutId });
@@ -171,6 +223,10 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
             // to save (e.g. a copy was saved meanwhile). Otherwise the stale id
             // blocks scheduleAutoSave for every later edit (#3744).
             this.setState({ autoSaveTimeoutId: null });
+            // While a copy is saved, googleDriveFile still points to the
+            // original file. The copy schedules the auto-save again when it
+            // ends with changes left (#3754).
+            if (this.state.saveStatus === 'saving') return;
             const isGoogleDriveFile = this.props.googleDriveFile && this.props.googleDriveFile.isGoogleDriveFile;
             if (this.props.projectChanged && isGoogleDriveFile) {
                 this.handleSaveDirectlyToGoogleDrive(false); // Auto-save: don't show auth dialog
@@ -317,6 +373,10 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
          * @param {string} folderId - Google Drive folder ID (null for My Drive root)
          */
         async handleSaveToGoogleDrive(filename, folderId) {
+            // A pending auto-save would overwrite the original file while the
+            // copy is uploaded (#3754). The copy resumes it when it ends.
+            this.clearAutoSaveTimeout();
+
             // Close dialog and set status to saving
             this.setState({ showSaveDialog: false, saveStatus: 'saving' });
 
@@ -324,34 +384,41 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
                 // Convert Ruby code to blocks
                 const converter = await this.props.targetCodeToBlocks(this.props.intl);
                 if (!converter.result) {
-                    this.setState({ saveStatus: 'idle' });
+                    this.setState({ saveStatus: 'idle' }, this.resumeAutoSave);
                     return;
                 }
 
                 await converter.apply();
 
                 // Generate project data
+                const mark = this.markChanges();
                 const content = await this.props.saveProjectSb3();
 
                 // Upload to Google Drive
                 const response = await googleDriveAPI.uploadFile(filename, content, folderId);
 
-                // Store Google Drive file metadata for direct save functionality
-                this.props.onSetGoogleDriveFile(response.id, filename, folderId);
+                // Another project loaded while uploading is not in the copy:
+                // connecting it to the copy would make the auto-save overwrite
+                // the copy with it (#3754).
+                if (!this.projectReplacedSince(mark)) {
+                    // Store Google Drive file metadata for direct save functionality
+                    this.props.onSetGoogleDriveFile(response.id, filename, folderId);
 
-                // === Smalruby: Start of sync project title on copy save ===
-                // Update project title to match the saved filename (without .sb3 extension)
-                this.props.onSetProjectTitle(filename.replace(/\.sb3$/, ''));
-                // === Smalruby: End of sync project title on copy save ===
+                    // === Smalruby: Start of sync project title on copy save ===
+                    // Update project title to match the saved filename (without .sb3 extension)
+                    this.props.onSetProjectTitle(filename.replace(/\.sb3$/, ''));
+                    // === Smalruby: End of sync project title on copy save ===
+                }
 
                 // The copy holds every change, so the project is unchanged now.
                 // Auto-save is scheduled only when projectChanged turns
                 // false -> true, so leaving it true would skip the first
-                // auto-save after the copy (#3744).
-                this.props.onSetProjectUnchanged();
+                // auto-save after the copy (#3744). A change made while
+                // uploading is not in the copy, so it stays changed (#3754).
+                if (this.savedAllChanges(mark)) this.props.onSetProjectUnchanged();
 
-                // Set status to saved
-                this.setState({ saveStatus: 'saved' });
+                // Set status to saved; auto-save the changes made while uploading
+                this.setState({ saveStatus: 'saved' }, this.resumeAutoSave);
 
                 try {
                     analytics.event({
@@ -370,7 +437,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
             } catch (error) {
                 console.error('[GoogleDriveSaver] Upload failed:', error);
                 log.error('Failed to upload project to Google Drive:', error);
-                this.setState({ saveStatus: 'idle' });
+                this.setState({ saveStatus: 'idle' }, this.resumeAutoSave);
 
                 if (alertGoogleAuthError(this.props.intl, error)) return;
 
@@ -426,6 +493,9 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
         projectTitle: PropTypes.string,
         saveProjectSb3: PropTypes.func,
         targetCodeToBlocks: PropTypes.func,
+        vm: PropTypes.shape({
+            saveProjectSb3: PropTypes.func,
+        }),
     };
 
     const mapStateToProps = (state) => ({
@@ -434,6 +504,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
         projectChanged: state.scratchGui.projectChanged,
         projectTitle: state.scratchGui.projectTitle,
         saveProjectSb3: state.scratchGui.vm.saveProjectSb3.bind(state.scratchGui.vm),
+        vm: state.scratchGui.vm,
     });
 
     const mapDispatchToProps = (dispatch) => ({

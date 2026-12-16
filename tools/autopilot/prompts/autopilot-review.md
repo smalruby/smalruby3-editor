@@ -192,11 +192,11 @@ console.log(learnedRuleFilesFor(files).join("\n"));
 | **Question** | **基本は自分で直す**（`phases.js` の既定方針 `fix-or-followup`）。**よほど大変・効果が小さい**と判断して見送るときも、何もしないで終わらせず **follow-up の sub-issue を作り**、`handling` に `見送り: <理由>。#<番号> で対応` と書く（作り方は下記）。**仕様・方針の選択が人間にしかできないもの**（どちらの挙動にするか、何を残すか）だけは直さず `人間の判断に委ねる: <選んでほしいこと>` と書く（Review フェーズはどのみち `🙋 HITL` で人間に渡るので、追加の HITL 分岐は不要） |
 | **FYI** | **簡単に直せるものは自分で直す**（既定方針 `fix-if-easy`）。ただし次のどれかに当たるものは直さず、`handling` に `見送り: <理由>` と書く: ① **振る舞いが変わる**（ユーザー・API 利用者から見える挙動や出力が変わる）② **設定値が増える**（env・settings・URL パラメータ・localStorage キーなど）③ **infra（`infra/**`）の変更が要る**。情報共有だけの FYI（確認したことの記録など）は直すものが無いので `見送り: 情報共有のみ` でよい |
 
-**follow-up の sub-issue の作り方**（Question を見送るとき。人間が enroll するかを決められる形にする）:
+**follow-up の sub-issue の作り方**（Question を見送るとき。**人間の操作なしで autopilot に乗る形にする**・#3785）:
 
 ```bash
 REPO="${AUTOPILOT_REPO:-smalruby/smalruby3-editor}"
-# 冪等: 同じ内容の follow-up が既にあれば作り直さない
+# 冪等: 同じ内容の follow-up が既にあれば作り直さない（あればその番号を followUps に入れる）
 bin/bot-gh issue list --repo "$REPO" --state open --search "<要点> in:title" --json number,title
 url=$(bin/bot-gh issue create --repo "$REPO" --title "<type>(<scope>): <日本語の要約>" \
   --body "<何が問題か・どう直すか・なぜこの PR で見送ったか>"$'\n\n'"Follow-up of #$AUTOPILOT_ISSUE (PR #$PR のレビュー指摘)")
@@ -205,10 +205,26 @@ dbid=$(bin/bot-gh api "repos/$REPO/issues/$num" --jq .id)
 bin/bot-gh api --method POST "repos/$REPO/issues/$AUTOPILOT_ISSUE/sub_issues" -F sub_issue_id="$dbid"
 ```
 
-- **assignee と `🤖 autopilot` ラベルは付けない**（autopilot に乗せるかは人間が決める）。Project にも
-  追加しない（単一ライター。結果ファイルの `createdSubIssues` にも入れない — それは decompose 専用）。
-- infra の変更が要る follow-up は `--label "🧱 infra"` を付け、本文に「`infra/**` だけ・後方互換な変更だけ」
-  「PR は `Refs #<番号>`」を書く（infra-first）。
+- **作った follow-up は、結果ファイルの `followUps` に必ず入れる**（`createdSubIssues` は decompose 専用なので使わない）。
+  daemon が Project #4 に入れ、Status・Kind=Issue・Size・`🤖 autopilot`・担当（daemon の担当）・必要なら 🙋 を付け、
+  本文の行頭に `autopilot-base:`（親が topic 宛てで topic がまだあるとき）と `autopilot-after: #<親>`（親の PR が開いていて
+  同じコードに触るとき）を足す（`phases.js` の `followUpEnrollPlan`。形は `docs/autopilot/autonomous-contract.md` §2）。
+  **worker は Project・🙋・担当・`🤖 autopilot` を書かない**（daemon が書く）。
+  ```json
+  "followUps":[{"number":<num>,"size":"small","sameCode":true,"mode":"autopilot"}]
+  ```
+  - `size`: 見立て（`small` / `middle` / `large`）。書かなければ small。
+  - `sameCode`: 親の PR と同じファイル・同じコードに触るなら `true`（既定）。親のマージを待たずに着手してよいなら `false`。
+  - `mode`: 既定 `autopilot`（Sprint Backlog・🙋 なし。autopilot がそのまま着手する）。次のときだけ変える。
+    - `ask`: 仕様・方針の選択が要る、画面が変わって動くモックアップでの同意が要る（`.claude/rules/ui-mockup-first.md`）。
+      `questions`（`bin/autopilot-ask` と同じ形。選択肢と `recommended` を必ず書く）と `reason` を付ける。daemon が 🙋 を付けて
+      Issue とモニターに質問を出す（本文に案を書くだけにしない・`.claude/rules/human-wait.md`）。
+    - `human-task`: 人間しかできない作業（実機での確認・admin の操作など）。Backlog + 🙋（「人間がする作業」の形）で入る。
+- `🧱 infra` の変更が要る follow-up も乗せる。`--label "🧱 infra"` を付け、本文に「`infra/**` だけ・後方互換な変更だけ」
+  「PR は `Refs #<番号>`」を書く（infra-first。daemon は infra を topic 宛てにしない）。
+- **乗せない例外**（よほどのこと）: upstream（Scratch など）への報告だけで、このリポジトリで直すものが無いとき。
+  その場合はこのリポジトリに Issue を作らず、`handling` に `見送り: upstream への報告のみ（<宛先>）` と書く。
+  それ以外は、Issue を作ったら必ず `followUps` に入れる（入れずにたまって誰も見なくなった・#3785）。
 
 - 修正は worktree 内で行い `bin/bot-git` でコミット・push（メッセージは Conventional Commits の形）。
 - 修正 → 関連テスト（直接関係するテストファイルだけ（`CLAUDE.md` の「ローカルで流すテストの範囲」。全体実行は PR の CI で。どうしても全体の結果が要るときだけ例外で、理由を書く））/lint は **`bin/lint-changed`**（変えたファイルだけ。ルートの `npm run lint` の全体は流さない・全体は CI）をローカル再実行 → push。重い処理は `.claude/rules/parallel-work.md` の「重い処理の一覧」を読んでから流す（jest は `npm exec jest -- --runInBand <file>` でファイルを指定、dev server を 2 つ立てない、終わったらブラウザ・webpack の残りを確かめる）。
@@ -262,10 +278,13 @@ console.log(existing ? `PATCH ${existing.id}` : "POST");
 ```bash
 cat > "$AUTOPILOT_RESULT_FILE" <<EOF
 {"issue":$AUTOPILOT_ISSUE,"phase":"review","signal":"done","summary":"敵対的レビュー完了(Must <a>件修正/Question <b>件/FYI <c>件)。人間レビューへ。",
-"nextStatus":"Review","nextAiStatus":null,"hitl":true,"size":null,"kind":null,"createdSubIssues":[],"prUrl":"<PR URL>"}
+"nextStatus":"Review","nextAiStatus":null,"hitl":true,"size":null,"kind":null,"createdSubIssues":[],"prUrl":"<PR URL>",
+"followUps":[]}
 EOF
 echo AUTOPILOT_DONE
 ```
+
+`followUps` には、ステップ 5 で作った follow-up を全部入れる（作らなかったら空の配列）。
 
 判断に迷う重大指摘（Must 級の設計判断）で人間の意見が要る場合は、コメント + `AUTOPILOT_HITL` で確認する。
 
@@ -276,7 +295,7 @@ echo AUTOPILOT_DONE
 cat > "$AUTOPILOT_RESULT_FILE" <<EOF
 {"issue":$AUTOPILOT_ISSUE,"phase":"review","signal":"done","summary":"敵対的レビュー完了(Must <a>件修正・残り <m>件/Question <b>件/FYI <c>件)。",
 "nextStatus":"Review","nextAiStatus":null,"hitl":false,"size":null,"kind":null,"createdSubIssues":[],"prUrl":"<PR URL>",
-"mustCount":<m>,"round":<N>,
+"mustCount":<m>,"round":<N>,"followUps":[],
 "decisions":[{"kind":"question","ref":"Q1","title":"<何を>","recommendation":"<AI の案>","alternatives":["<ほかの案>"],"adopted":"<入れたもの>"}]}
 EOF
 echo AUTOPILOT_DONE

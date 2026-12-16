@@ -22,6 +22,10 @@
 !pages/
 pages/*
 !pages/service-worker.js
+!scripts/
+scripts/*
+!scripts/check-z-index.mjs
+!scripts/check-z-index.test.mjs
 
 # ============================================================
 # Level 1: src/*
@@ -39,6 +43,7 @@ src/*
 # ============================================================
 src/css/*
 !src/css/smalruby-tokens.css
+!src/css/smalruby-z-index.css
 
 # ============================================================
 # Level 2: src/components/*
@@ -437,7 +442,6 @@ src/lib/*
 !src/lib/teacher-auth.js
 !src/lib/module-sync.js
 !src/lib/monaco-i18n-helper.js
-!src/lib/prism-integer-values.js
 !src/lib/prism-parser.js
 !src/lib/project-loader-utils.js
 !src/lib/save-target.js
@@ -667,7 +671,6 @@ test/unit/components/*
 !test/unit/components/board-menu.test.jsx
 !test/unit/components/use-escape-to-close.test.jsx
 !test/unit/components/action-menu.test.jsx
-!test/unit/components/mobile-gui-picker-z-index.test.js
 !test/unit/components/ask-ai.test.jsx
 !test/unit/components/teacher-assignment-editor-starter-describe.test.jsx
 !test/unit/components/genai-face.test.jsx
@@ -849,6 +852,7 @@ test/unit/containers/*
 !test/unit/containers/use-teacher-classrooms-project.test.js
 !test/unit/containers/use-teacher-classrooms-lesson-progress.test.js
 !test/unit/containers/use-teacher-classrooms-student-count.test.js
+!test/unit/containers/use-teacher-classrooms-detail-not-found.test.js
 !test/unit/containers/use-student-submit.test.js
 !test/unit/containers/connection-modal-connected-message.test.jsx
 !test/unit/containers/connection-modal-smalrubot-s1.test.jsx
@@ -863,6 +867,7 @@ test/unit/containers/*
 !test/unit/components/teacher-standard-assignments.test.jsx
 !test/unit/containers/use-teacher-notifications.test.js
 !test/unit/containers/use-teacher-classroom-notifications.test.js
+!test/unit/containers/use-teacher-classroom-notification-link.test.js
 !test/unit/containers/use-teacher-evaluation-leave.test.js
 !test/unit/containers/use-grading-rubric.test.js
 !test/unit/containers/use-teacher-evaluation-stale-runs.test.js
@@ -1022,7 +1027,6 @@ test/unit/lib/*
 !test/unit/lib/use-display-mode.test.js
 !test/unit/lib/use-is-narrow-screen.test.js
 !test/unit/lib/module-sync.test.js
-!test/unit/lib/prism-integer-values.test.js
 !test/unit/lib/prism-parser.test.js
 !test/unit/lib/removed-trademarks.test.js
 !test/unit/lib/ruby-generator-procedure-arguments.test.js

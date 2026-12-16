@@ -258,6 +258,9 @@ Issue は `bin/bot-gh api "repos/$AUTOPILOT_REPO/issues/$AUTOPILOT_ISSUE/comment
   黙って見送らず、review フェーズと同じ手順（`autopilot-review.md` ステップ 5 の
   「follow-up の sub-issue の作り方」）で follow-up の sub-issue を作り、まとめコメントにその番号を書く。
   人間の指示に反するので、出口は (c)（人間に確認）にする。
+- **作った follow-up は、どの出口でも結果ファイルの `followUps` に入れる**（形と `mode` の選び方は `autopilot-review.md`
+  ステップ 5 と同じ）。daemon が人間の操作なしで Project #4 に入れて autopilot に乗せる（#3785）。worker は Project・🙋・
+  担当・`🤖 autopilot` を書かない。
 - 対応の有無が辿れるよう、**まとめコメントを 1 件**残す（「指摘 N 件: 対応 a 件 / 返信 b 件 / 対応不要 c 件」）。
   **先頭に、手順 2 で選んだレビューの ID と指示コメントの ID を `addressReviewMarker(reviewIds, instructionIds)` で埋める**
   （例 `<!-- autopilot-address-review handled-reviews=3409123456 handled-instructions=3612345678 -->`）。
@@ -293,7 +296,7 @@ Issue は `bin/bot-gh api "repos/$AUTOPILOT_REPO/issues/$AUTOPILOT_ISSUE/comment
 ```bash
 cat > "$AUTOPILOT_RESULT_FILE" <<EOF
 {"issue":$AUTOPILOT_ISSUE,"phase":"address-review","signal":"done","summary":"指摘 <N> 件対応（修正 <a>/返信 <b>）。再レビューへ。",
-"nextStatus":"Review","nextAiStatus":null,"hitl":true,"size":null,"kind":null,"createdSubIssues":[],"prUrl":"<PR URL>"}
+"nextStatus":"Review","nextAiStatus":null,"hitl":true,"size":null,"kind":null,"createdSubIssues":[],"prUrl":"<PR URL>","followUps":[]}
 EOF
 echo AUTOPILOT_DONE
 ```
@@ -304,7 +307,7 @@ echo AUTOPILOT_DONE
 ```bash
 cat > "$AUTOPILOT_RESULT_FILE" <<EOF
 {"issue":$AUTOPILOT_ISSUE,"phase":"address-review","signal":"done","summary":"対応することなし（未対応の Request changes なし）。人間のマージ待ち。",
-"nextStatus":"Review","nextAiStatus":null,"hitl":true,"size":null,"kind":null,"createdSubIssues":[],"prUrl":"<PR URL>"}
+"nextStatus":"Review","nextAiStatus":null,"hitl":true,"size":null,"kind":null,"createdSubIssues":[],"prUrl":"<PR URL>","followUps":[]}
 EOF
 echo AUTOPILOT_DONE
 ```
@@ -316,7 +319,7 @@ follow-up の番号を明示する）:
 ```bash
 cat > "$AUTOPILOT_RESULT_FILE" <<EOF
 {"issue":$AUTOPILOT_ISSUE,"phase":"address-review","signal":"hitl","summary":"指摘の意図が不明。確認待ち。",
-"reason":"<何を判断してほしいか>","commentUrl":"<投稿コメント URL>","nextStatus":"Review"}
+"reason":"<何を判断してほしいか>","commentUrl":"<投稿コメント URL>","nextStatus":"Review","followUps":[]}
 EOF
 echo AUTOPILOT_HITL
 ```

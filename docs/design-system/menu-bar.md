@@ -36,7 +36,7 @@
 | 左右に分ける（`display: flex; justify-content: space-between`）。左は `.main-menu`（のこりの幅を使う）、右は `.account-info-group` | | |
 | 重なり順 `$z-index-menu-bar`（491。`gui/gui.css` の `.menu-bar-position`） | | 一致（491） |
 
-メニューバーから開くメニューは `.menu-bar-menu`（`margin-top: $menu-bar-height`・`z-index: $z-index-menu-bar`）でメニューバーの下に出る。メニューそのものの値は [`components/menus.md`](components/menus.md)。
+メニューバーから開くメニューは `.menu-bar-menu`（`margin-top: $menu-bar-height`・`z-index: $z-index-menu-bar`）でメニューバーの下に出る。メニューそのものの値は [`components/menus.md`](components/menus.md)。メニューバーから出す吹き出し（新しい版の知らせ・ウェルカム）は `$z-index-menu-bar-balloon`（500）で、メニューバーの上・モーダルの下。層の表は [`tokens.md` の「重なり順（z-index）」](tokens.md#重なり順z-index)。
 
 ## 項目の並べ方（`.menu-bar-item`）
 
