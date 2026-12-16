@@ -5250,22 +5250,33 @@ function monitorQuestionsView(entries) {
 }
 
 /**
- * モニターで外した 🙋 の覚え（issue 番号 → 外した時刻）を、新しい Project の一覧に合わせて減らす
- * （純粋関数）。一覧で 🙋 が外れて見えている・一覧に無いものは、もう覚えておかなくてよい。
- * ただし Blocked のままの item は、🙋 が外れて見えても残す（#3596）。daemon は先に GitHub の 🙋 を外すので、
- * 次の tick の一覧はふつう 🙋 が無い。ここで消すと、モニターで答えた実作業の判断待ちと、ラベルを外しただけの
- * Blocked を {@link blockedResumePhase} が見分けられず、triage に回ってしまう。覚えは worker を起こすときに
- * monitor-answers.js の `deliverMonitorAnswers` が消し、Status が Blocked から動けばここで消える。
- * @param {object} releases issue 番号 → ms
+ * モニターで外した 🙋 の覚え（issue 番号 → `{ at, seenGone }`）を、新しい Project の一覧に合わせて減らす
+ * （純粋関数）。`at` は外した時刻、`seenGone` は「外したあと、一覧で 🙋 が外れて見えたことがある」。
+ * - 一覧に無いもの・一覧で 🙋 が外れて見えて Blocked でもないものは、もう覚えておかなくてよい。
+ * - Blocked のままの item は、🙋 が外れて見えても残す（#3596）。daemon は先に GitHub の 🙋 を外すので、
+ *   次の tick の一覧はふつう 🙋 が無い。ここで消すと、モニターで答えた実作業の判断待ちと、ラベルを外しただけの
+ *   Blocked を {@link blockedResumePhase} が見分けられず、triage に回ってしまう。
+ * - 一度外れて見えたあとに 🙋 が見えたら、人間が考え直して付け直したとみなして消す（#3601）。
+ *   外れて見える前に 🙋 が見えるのは、一覧の読み直しが遅れているだけなので残す。
+ * 覚えは worker を起こすときに monitor-answers.js の `deliverMonitorAnswers` が消し、Status が Blocked から
+ * 動けばここで消える。古い形（数だけ = 外した時刻）は、まだ外れて見えていないものとして読む
+ * （覚えはメモリだけで daemon の起動で空になるので、ふだんは来ない。手で作った state への備え）。
+ * @param {object} releases issue 番号 → `{ at, seenGone }`
  * @param {object[]} items listItems の結果
  * @returns {object}
  */
 function pruneMonitorReleases(releases, items) {
     const byIssue = new Map((items || []).map((it) => [it.issue, it]));
     const out = {};
-    for (const [k, at] of Object.entries(releases || {})) {
+    for (const [k, v] of Object.entries(releases || {})) {
         const it = byIssue.get(Number(k));
-        if (it && (it.hitlLabel || it.status === 'Blocked')) out[k] = at;
+        if (!it) continue;
+        const rec = v && typeof v === 'object' ? { at: v.at, seenGone: Boolean(v.seenGone) } : { at: v, seenGone: false };
+        if (it.hitlLabel) {
+            if (!rec.seenGone) out[k] = rec;
+        } else if (it.status === 'Blocked') {
+            out[k] = { ...rec, seenGone: true };
+        }
     }
     return out;
 }
