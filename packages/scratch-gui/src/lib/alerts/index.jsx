@@ -4,6 +4,9 @@ import keyMirror from 'keymirror';
 
 import successImage from '../assets/icon--success.svg';
 import failImage from '../assets/icon--error.svg';
+// === Smalruby: Start of computer file alerts ===
+import {computerFileMessages} from '../computer-file';
+// === Smalruby: End of computer file alerts ===
 
 const AlertTypes = keyMirror({
     STANDARD: null,
@@ -17,6 +20,29 @@ const AlertLevels = {
     INFO: 'info',
     WARN: 'warn'
 };
+
+// === Smalruby: Start of computer file alerts ===
+const COMPUTER_FILE_ALERT_LIST = [
+    'computerFileAutoSaveConflict',
+    'computerFileAutoSaveMissing',
+    'computerFileAutoSaveFailed',
+    'computerFileWriteBlocked',
+    'computerFileSaveFailed'
+];
+
+// Warning with a close button and no timeout; a new notice replaces the earlier one
+const computerFileAlert = (alertId, message, testId) => ({
+    alertId,
+    clearList: COMPUTER_FILE_ALERT_LIST,
+    closeButton: true,
+    content: (
+        <span data-testid={`computer-file-alert-${testId}`}>
+            <FormattedMessage {...message} />
+        </span>
+    ),
+    level: AlertLevels.WARN
+});
+// === Smalruby: End of computer file alerts ===
 
 const alerts = [
     // === Smalruby: Start of ruby alerts ===
@@ -384,6 +410,15 @@ const alerts = [
         level: AlertLevels.INFO_BLUE
     },
     // === Smalruby: End of Smalrubot S1 renamed alert ===
+    // === Smalruby: Start of computer file alerts ===
+    // パソコンのファイルの保存の知らせ（#3665。lib/computer-file-prompts.js）。止めた・失敗したものなので注意。
+    // 読む前に消えないよう、時間では消さずに閉じるボタンで閉じる。新しい知らせは前のものと置きかえる
+    computerFileAlert('computerFileAutoSaveConflict', computerFileMessages.autoSaveConflict, 'auto-save-conflict'),
+    computerFileAlert('computerFileAutoSaveMissing', computerFileMessages.autoSaveMissing, 'auto-save-missing'),
+    computerFileAlert('computerFileAutoSaveFailed', computerFileMessages.autoSaveFailed, 'auto-save-failed'),
+    computerFileAlert('computerFileWriteBlocked', computerFileMessages.writeBlocked, 'write-blocked'),
+    computerFileAlert('computerFileSaveFailed', computerFileMessages.saveFailed, 'save-failed'),
+    // === Smalruby: End of computer file alerts ===
     // === Smalruby: Start of studuino mode japanese alert ===
     {
         // The Studuino mode does not use the Japanese mode (#3084, containers/studuino-japanese-guard.jsx)

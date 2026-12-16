@@ -360,10 +360,9 @@ const NodeUtils = {
     },
 
     _getNodeStartLine(node) {
+        // The location of prism has the byte offsets (`startOffset` / `length`). The `startLine()` of
+        // the location of prism 2.x is a method, so the line is computed from the offset here.
         if (!node || !node.location) return null;
-        if (typeof node.location.startLine !== 'undefined') {
-            return node.location.startLine || null;
-        }
         if (typeof node.location.startOffset === 'number') {
             return this._getLineForOffset(node.location.startOffset);
         }
@@ -372,9 +371,6 @@ const NodeUtils = {
 
     _getNodeEndLine(node) {
         if (!node || !node.location) return null;
-        if (typeof node.location.endLine !== 'undefined') {
-            return node.location.endLine || null;
-        }
         if (typeof node.location.startOffset === 'number' && typeof node.location.length === 'number') {
             return this._getLineForOffset(node.location.startOffset + node.location.length);
         }
@@ -385,14 +381,8 @@ const NodeUtils = {
         if (!node || !node.location) {
             return { line: 1, column: 0 };
         }
-        // Prism's JS binding location has startOffset/length (byte offsets), not startLine/startColumn.
-        // Compute line/column from startOffset and the stored source code.
-        if (typeof node.location.startLine !== 'undefined') {
-            return {
-                line: node.location.startLine || 1,
-                column: node.location.startColumn || 0,
-            };
-        }
+        // Prism's JS binding location has startOffset/length (byte offsets). Compute line/column from
+        // startOffset and the stored source code (column in characters, not the bytes of `startColumn()`).
         const byteOffset = node.location.startOffset;
         if (typeof byteOffset !== 'number' || !this._context.sourceCode) {
             return { line: 1, column: 0 };

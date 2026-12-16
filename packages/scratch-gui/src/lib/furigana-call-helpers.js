@@ -58,7 +58,7 @@ const callHelpers = {
                         const keyNode = assocNode.key;
                         if (!keyNode) continue;
                         const keyJ = typeof keyNode.toJSON === 'function' ? keyNode.toJSON() : null;
-                        const keyLoc = keyJ && (keyJ.valueLoc || keyJ.location);
+                        const keyLoc = keyJ && (keyJ.contentLoc || keyJ.location);
                         const keyText = this._getSourceText(keyLoc);
                         if (keyText === key && assocNode.value) {
                             return this._getSourceText(assocNode.value.location);

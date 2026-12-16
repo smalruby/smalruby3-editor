@@ -132,10 +132,20 @@ footer { font-size: var(--ap-font-xs); color: var(--ap-muted); border-top: 1px s
 .qs .who { font-weight: 700; color: var(--ap-human); }
 .aspect { display: grid; grid-template-columns: 5em 1fr; gap: var(--ap-space-3); align-items: center; }
 .aspect .name { font-weight: 700; font-size: var(--ap-font-md); }
-/* 3 回目から: AI が撮った画面（db の shots/round-N）。押すと大きな画で別のタブに開く */
+/* 3 回目から: AI が撮った画面（db の shots/round-N）。押すとページの中で大きく重ねて出す（別のタブは artifact の中で開けない・#3625） */
 .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--ap-space-4); }
 .shots figure { margin: 0; border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); overflow: hidden; background: var(--ap-bg); }
+.shots .shot-open { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
 .shots img { display: block; width: 100%; height: auto; }
+.viewer { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: var(--ap-space-5); background: color-mix(in srgb, var(--ap-bg) 94%, transparent); }
+.viewer[hidden] { display: none; }
+.viewer-box { display: grid; gap: var(--ap-space-3); max-width: 100%; max-height: 100%; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; }
+.viewer-top { display: flex; gap: var(--ap-space-4); align-items: center; justify-content: space-between; font-size: var(--ap-font-md); }
+.viewer figure { margin: 0; display: grid; gap: var(--ap-space-2); min-height: 0; }
+.viewer img { display: block; max-width: 100%; max-height: calc(100vh - 160px); object-fit: contain; margin: 0 auto; border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); background: var(--ap-surface); }
+.viewer figcaption { font-size: var(--ap-font-sm); color: var(--ap-muted); text-align: center; }
+.viewer-nav { display: flex; gap: var(--ap-space-3); justify-content: center; }
+body.noscroll { overflow: hidden; }
 .shots figcaption { padding: var(--ap-space-2) var(--ap-space-3); font-size: var(--ap-font-sm); color: var(--ap-muted); }
 .ainote { border-left: 3px solid var(--ap-human); padding-left: var(--ap-space-3); font-size: var(--ap-font-md); white-space: pre-wrap; }
 @media (max-width: 520px) { .aspect { grid-template-columns: 1fr; } }
@@ -145,10 +155,14 @@ footer { font-size: var(--ap-font-xs); color: var(--ap-muted); border-top: 1px s
 <body>
 <div class="bar" id="bar"></div>
 <div class="wrap" id="app"><p class="muted">読み込み中…</p></div>
+<div class="viewer" id="viewer" hidden></div>
 <script>
 const DATA = /*__RELEASE_CHECK_DATA__*/null;
 // 答え（下書きと送ったもの）。db に入れる形: {schema, round, status:'draft'|'submitted', results, decisions, comment, updatedAt, submittedAt}
-const ans = { results: {}, decisions: {}, comment: '' };
+// 前の人間の回の OK を引き継いだ観点は、初めから OK で埋める（release-page.js の carriedOverAnswers・#3888）。
+// db に答えがあれば、そちらが正（人間が外した OK を埋め直さない）
+function initialAnswers(d) { const out = {}; const src = d && d.prefill && d.prefill.results && typeof d.prefill.results === 'object' ? d.prefill.results : {}; for (const [id, r] of Object.entries(src)) if (/^R\d{1,3}$/.test(id) && r && r.verdict === 'ok') out[id] = { verdict: 'ok', note: typeof r.note === 'string' ? r.note : '', aspects: r.aspects && typeof r.aspects === 'object' ? Object.assign({}, r.aspects) : undefined }; return out; }
+const ans = { results: initialAnswers(DATA), decisions: {}, comment: '' };
 let db = null; let ref = null; let submitted = null; let dbState = 'loading'; let saveTimer = null; let saving = false; let dirty = false; let confirming = false;
 // 送った直後か（送る欄を見えるところまで動かし、枠を 3 回だけ脈打たせる・#2687）
 let justSent = false;
@@ -157,6 +171,12 @@ const open = new Set();
 // 3 回目から: 観点ごとの画面（db の shots/round-N）。release-page.js の normalizeReleaseShots と同じ決まりで読む
 const SHOT_ID_RE = /^[A-Za-z0-9._~-]{1,200}$/; const SHOT_POINT_RE = /^R\d{1,3}$/; const SHOT_MAX_PER_POINT = 12;
 let shots = {};
+// 大きく出している画面（{id: 観点の id, i: 何枚目}）。null なら閉じている
+let viewer = null;
+// このページが最後に保存した下書きの updatedAt。これより古いスナップショットでは ans を上書きしない
+// （保存の前後に届いた古いスナップショットで、書いたメモが消えた・#3625）。新しいもの（セッションの AI が
+// チャットの答えを写した下書きなど）は、打っている最中でなければ読み込む（読まないと、次の保存で消してしまう）
+let lastSavedAt = 0;
 // 決定待ちの群。データの tier が正（release-page.js の decisionTier）。古いデータ（schema 1）だけここで同じ規則で決める
 const TIERS = {
   now: { name: '先に答えてほしい', color: 'var(--ap-stop)', why: 'AI が決めきれなかったもの・観点で人間の判断を聞いているもの。観点とここに答えれば送れます。' },
@@ -193,8 +213,10 @@ function stats() {
 }
 function payload(status) {
   const d = DATA || {};
-  const results = points().filter((p) => verdictOf(p))
-    .map((p) => ({ id: p.id, verdict: ans.results[p.id].verdict, note: ans.results[p.id].note || '' }));
+  // 下書きには、判定がまだ決まっていない観点のメモと判定の途中（aspects）も残す。送るときは判定のあるものだけ（#3625）
+  const keep = (p) => { if (verdictOf(p)) return true; const r = ans.results[p.id]; return status === 'draft' && Boolean(r && ((r.note || '').trim() || (r.aspects && Object.keys(r.aspects).length))); };
+  const results = points().filter(keep)
+    .map((p) => ({ id: p.id, verdict: ans.results[p.id].verdict || null, note: ans.results[p.id].note || '' }));
   const decs = decisions().filter((x) => choiceOf(x))
     .map((x) => { const a = ans.decisions[x.id]; return { id: x.id, title: x.title || '', choice: a.choice, alternative: a.choice === 'alternative' ? (a.alternative || '') : '', note: a.note || '' }; });
   for (const r of results) { const as = ans.results[r.id].aspects; if (as && Object.keys(as).length) r.aspects = Object.assign({}, as); }
@@ -224,7 +246,8 @@ function scheduleSave() {
 async function saveDraft() {
   if (!ref || submitted || saving || !dirty) return;
   saving = true; dirty = false;
-  try { await ref.set(payload('draft')); setStatus('下書きを保存しました（' + when(Date.now()) + '）', ''); }
+  const p = payload('draft'); lastSavedAt = p.updatedAt;
+  try { await ref.set(p); setStatus('下書きを保存しました（' + when(Date.now()) + '）', ''); }
   catch (e) { setStatus('下書きを保存できませんでした（' + ((e && e.code) || 'error') + '）', 'stop'); }
   finally { saving = false; if (dirty) scheduleSave(); }
 }
@@ -301,6 +324,7 @@ function renderPoint(p) {
   const h = el('div', 'head'); h.append(el('span', 'id', p.id), el('h3', null, p.title || ''));
   if (a.verdict) h.append(el('span', 'chip ' + (a.verdict === 'ok' ? 'ans' : 'ng'), a.verdict === 'ok' ? '✅ OK' : '❌ NG'));
   if (/人間の判断/.test(p.rest || '')) h.append(el('span', 'chip ask', '判断あり'));
+  if (Number.isInteger(p.carriedFrom)) h.append(el('span', 'chip', '↩ round ' + p.carriedFrom + ' から引き継ぎ'));
   c.append(h);
   if (a.verdict && !open.has(p.id)) {
     if (a.note) c.append(el('p', 'small muted', a.note.split('\n')[0].slice(0, 80) + (a.note.length > 80 ? '…' : '')));
@@ -316,7 +340,7 @@ function renderPoint(p) {
   renderQuestions(p, c);
   renderShots(p, c);
   if (personaRound()) return renderPersonaPoint(p, a, c);
-  const set = (v) => { ans.results[p.id] = Object.assign({}, ans.results[p.id], { verdict: a.verdict === v ? null : v }); open.delete(p.id); scheduleSave(); render(); };
+  const set = (v) => { ans.results[p.id] = Object.assign({}, ans.results[p.id], { verdict: a.verdict === v ? null : v }); open.add(p.id); scheduleSave(); render(); };
   const seg = el('div', 'seg');
   seg.append(segButton('✅ OK', 'ok', a.verdict === 'ok', () => set('ok')), segButton('❌ NG', 'ng', a.verdict === 'ng', () => set('ng')));
   c.append(seg, noteBox(a.note, 'メモ（NG なら、どうなったか）', (v) => { ans.results[p.id] = Object.assign({}, ans.results[p.id], { note: v }); }));
@@ -339,16 +363,63 @@ function renderShots(p, c) {
   const x = shots[p.id];
   if (!x || (!x.shots.length && !x.aiNote)) return;
   if (x.shots.length) {
-    c.append(el('p', 'small muted', '画面（AI が確かめたときに撮ったもの。押すと大きく開きます）'));
+    c.append(el('p', 'small muted', '画面（AI が確かめたときに撮ったもの。押すと大きく出します）'));
     const g = el('div', 'shots'); g.dataset.testid = 'release-page-shots';
-    for (const s of x.shots) {
-      const f = el('figure'); const a = el('a'); a.href = '/_blob/' + encodeURIComponent(s.asset); a.target = '_blank'; a.rel = 'noopener';
-      const img = el('img'); img.src = a.href; img.alt = s.caption || p.id + ' の画面'; img.loading = 'lazy';
-      a.append(img); f.append(a); if (s.caption) f.append(el('figcaption', null, s.caption)); g.append(f);
-    }
+    x.shots.forEach((s, i) => {
+      const u = shotUrl(s.asset); if (!u) return;
+      const f = el('figure'); const b = button('', 'shot-open', null, () => openViewer(p.id, i));
+      b.title = '大きく出す'; b.dataset.testid = 'release-page-shot';
+      const img = el('img'); img.src = u; img.alt = s.caption || p.id + ' の画面'; img.loading = 'lazy';
+      b.append(img); f.append(b); if (s.caption) f.append(el('figcaption', null, s.caption)); g.append(f);
+    });
     c.append(g);
   }
   if (x.aiNote) { c.append(el('p', 'small muted', 'AI の見立て')); c.append(el('div', 'ainote', x.aiNote)); }
+}
+// 画面の URL は /_blob/<id> だけ（id は決まった文字だけを通す）
+function shotUrl(asset) { const id = String(asset || ''); return SHOT_ID_RE.test(id) ? '/_blob/' + encodeURIComponent(id) : null; }
+// ---- 画面を大きく出す（ページの中に重ねる。Esc・外側・閉じるで閉じ、左右で同じ観点の画面を送る・#3625） ----
+function viewerList() { return viewer ? ((shots[viewer.id] || {}).shots || []).filter((s) => shotUrl(s.asset)) : []; }
+function openViewer(id, i) { viewer = { id, i }; renderViewer(); }
+function closeViewer() { viewer = null; renderViewer(); }
+function moveViewer(d) { const n = viewerList().length; if (!viewer || n < 2) return; viewer.i = (viewer.i + d + n) % n; renderViewer(); }
+function renderViewer() {
+  const root = document.getElementById('viewer'); if (!root) return;
+  // 作り直す前に、重ねた画面の中のどのボタンにフォーカスがあったかを覚え、作り直したあとも同じボタンに戻す
+  // （「次へ」を Enter で押したあと、フォーカスが「閉じる」へ飛んで、もう一度の Enter で閉じてしまわないように）
+  const was = document.activeElement; const keep = was && was.dataset && /^release-page-viewer-/.test(was.dataset.testid || '') ? was.dataset.testid : null;
+  root.textContent = '';
+  const list = viewerList();
+  if (!viewer || !list.length) { viewer = null; root.hidden = true; document.body.classList.remove('noscroll'); return; }
+  if (viewer.i >= list.length) viewer.i = list.length - 1;
+  const s = list[viewer.i];
+  root.hidden = false; document.body.classList.add('noscroll');
+  root.dataset.testid = 'release-page-viewer'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true');
+  root.setAttribute('aria-label', viewer.id + ' の画面');
+  const box = el('div', 'viewer-box');
+  const top = el('div', 'viewer-top');
+  top.append(el('span', null, viewer.id + ' の画面 ' + (viewer.i + 1) + ' / ' + list.length));
+  const close = button('✕ 閉じる', 'plain', null, closeViewer); close.dataset.testid = 'release-page-viewer-close';
+  top.append(close);
+  const f = el('figure'); const img = el('img'); img.src = shotUrl(s.asset); img.alt = s.caption || viewer.id + ' の画面';
+  f.append(img); if (s.caption) f.append(el('figcaption', null, s.caption));
+  box.append(top, f);
+  let prev = null; let next = null;
+  if (list.length > 1) {
+    const nav = el('div', 'viewer-nav');
+    prev = button('‹ 前へ', 'plain', null, () => moveViewer(-1)); prev.dataset.testid = 'release-page-viewer-prev';
+    next = button('次へ ›', 'plain', null, () => moveViewer(1)); next.dataset.testid = 'release-page-viewer-next';
+    nav.append(prev, next); box.append(nav);
+  }
+  root.append(box);
+  const again = keep && [prev, next].find((b) => b && b.dataset.testid === keep);
+  (again || close).focus();
+}
+function onViewerKey(e) {
+  if (!viewer) return;
+  if (e.key === 'Escape') { e.preventDefault(); closeViewer(); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); moveViewer(-1); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); moveViewer(1); }
 }
 // 2 回目から: ペルソナの問いを見せ、機能性・安全性・操作性ごとに判定する。OK / NG は判定から決める（どれかが NG なら NG、
 // 全部に答えて NG が無ければ OK）。release-check.js の normalizeReleaseReviewBody が同じ決まりで確かめる（#3418）
@@ -357,10 +428,6 @@ function verdictFromAspects(as) {
   const vals = DATA.aspects.map((x) => as[x.key]);
   if (vals.includes('ng')) return 'ng';
   return vals.every(Boolean) ? 'ok' : null;
-}
-// 3 つの観点の全部に答えたか。答えきるまでは、先に NG を押してもカードを畳まない（残りの観点とメモを続けて書ける）
-function aspectsComplete(as) {
-  return DATA.aspects.every((x) => Boolean(as[x.key]));
 }
 // ペルソナの問い。1 回目のページに問いの行があっても消えないよう、どの round でも出す（判定は 2 回目からだけ）
 function renderQuestions(p, c) {
@@ -379,7 +446,8 @@ function renderPersonaPoint(p, a, c) {
   const setAspect = (k, v) => {
     const next = Object.assign({}, as); if (next[k] === v) delete next[k]; else next[k] = v;
     ans.results[p.id] = Object.assign({}, ans.results[p.id], { aspects: next, verdict: verdictFromAspects(next) });
-    if (aspectsComplete(next)) open.delete(p.id); else open.add(p.id);
+    // 判定のあとも畳まない。畳むのは人間が「たたむ」を押したときだけ（メモを足しやすく、どの観点か見失わない・#3625）
+    open.add(p.id);
     scheduleSave(); render();
   };
   for (const x of DATA.aspects) {
@@ -554,8 +622,8 @@ function render() {
   const ph = el('div', 'ghead'); ph.style.setProperty('--g', 'var(--ap-human)');
   ph.append(el('h2', null, '確認の観点'), el('span', 'count', s.pt.n + ' 件・のこり ' + (s.pt.n - s.pt.done)));
   ph.append(el('p', 'why', personaRound()
-    ? 'プレビューで触り、ペルソナ（先生・生徒）の目で、観点ごとに機能性・安全性・操作性の 3 つを判定します。どれかが NG なら NG、全部に答えて NG が無ければ OK になります。答えたものは 1 行にたたみます。'
-    : 'プレビューで触って OK / NG を選びます。必ず答えてください。答えたものは 1 行にたたみます。'));
+    ? 'プレビューで触り、ペルソナ（先生・生徒）の目で、観点ごとに機能性・安全性・操作性の 3 つを判定します。どれかが NG なら NG、全部に答えて NG が無ければ OK になります。答えたあとも開いたままです（メモを足せます）。「たたむ」で 1 行にたためます。'
+    : 'プレビューで触って OK / NG を選びます。必ず答えてください。答えたあとも開いたままです（メモを足せます）。「たたむ」で 1 行にたためます。'));
   pts.append(ph);
   if (!points().length) pts.append(el('p', 'muted', '観点はありません。'));
   for (const p of points()) pts.append(renderPoint(p));
@@ -604,14 +672,17 @@ function render() {
 function applyDoc(v) {
   if (!v || Number(v.round) !== (DATA && DATA.round)) return;
   if (v.status === 'submitted') submitted = v;
-  // 下書きは、開いたときだけ読み込む（打っている最中の文字を上書きしない）
-  if (!dirty) {
+  // 下書きは、打っている最中（保存の前）でなく、このページが最後に保存したものより古くないときだけ読み込む
+  // （打った文字・押した判定を、古いスナップショットで上書きしない・#3625）
+  if (!dirty && !(Number(v.updatedAt) < lastSavedAt)) {
     ans.results = {}; for (const r of v.results || []) if (r && r.id) ans.results[r.id] = { verdict: r.verdict, note: r.note || '', aspects: r.aspects && typeof r.aspects === 'object' ? Object.assign({}, r.aspects) : undefined };
     ans.decisions = {}; for (const x of v.decisions || []) if (x && x.id) ans.decisions[x.id] = { choice: x.choice, alternative: x.alternative || '', note: x.note || '' };
     ans.comment = typeof v.comment === 'string' ? v.comment : '';
   }
 }
 render();
+document.addEventListener('keydown', onViewerKey);
+{ const v = document.getElementById('viewer'); if (v) v.onclick = (e) => { if (e.target === v) closeViewer(); }; }
 (async () => {
   if (!window.claude || typeof window.claude.use !== 'function' || !DATA || !DATA.answerDoc) { dbState = 'none'; render(); return; }
   try { db = await window.claude.use('db'); } catch (e) { db = null; }
@@ -631,7 +702,7 @@ render();
   // 画面は AI があとから足していくので、開いたままでも増える
   if (DATA.shotsDoc) {
     try {
-      db.doc(DATA.shotsDoc).onSnapshot((snap) => { shots = snap.exists ? readShots(snap.data()) : {}; render(); }, () => {});
+      db.doc(DATA.shotsDoc).onSnapshot((snap) => { shots = snap.exists ? readShots(snap.data()) : {}; render(); if (viewer) renderViewer(); }, () => {});
     } catch (e) { /* 画面が無くても、答えは送れる */ }
   }
 })();

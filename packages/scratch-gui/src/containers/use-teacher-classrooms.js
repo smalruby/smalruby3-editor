@@ -175,6 +175,14 @@ const useTeacherClassrooms = ({
     // Archived assignments (issue #1051): kept separate so every existing
     // consumer of `classrooms` keeps its active-only semantics untouched.
     const [archivedClassrooms, setArchivedClassrooms] = useState([]);
+    // The token whose assignment list request has settled (success or failure). An empty
+    // `classrooms` is ambiguous — "not loaded yet" vs "no assignment" — and the class cards
+    // must not say 「課題 0 件」 for the former (#3572).
+    const [classroomsLoadedFor, setClassroomsLoadedFor] = useState(null);
+    // The token whose assignment list was read successfully. Unlike `classroomsLoadedFor`, a
+    // failed request leaves it unset, so 「not on the list」 can be trusted to mean the teacher
+    // has no such assignment (a notification's link, #3860).
+    const [classroomsListedFor, setClassroomsListedFor] = useState(null);
     const [selectedClassroom, setSelectedClassroom] = useState(null);
     const [members, setMembers] = useState([]);
     const [selectedMember, setSelectedMember] = useState(null);
@@ -218,6 +226,7 @@ const useTeacherClassrooms = ({
         try {
             const data = await classroomAPI.listClassrooms(idToken, { includeArchived: true });
             applyClassroomList(data);
+            setClassroomsListedFor(idToken);
         } catch (err) {
             if (err.status === 401) {
                 const newToken = await handleTeacher401();
@@ -225,6 +234,7 @@ const useTeacherClassrooms = ({
                     try {
                         const retryData = await classroomAPI.listClassrooms(newToken, { includeArchived: true });
                         applyClassroomList(retryData);
+                        setClassroomsListedFor(newToken);
                     } catch {
                         // Retry also failed
                     }
@@ -234,6 +244,7 @@ const useTeacherClassrooms = ({
             }
         } finally {
             setIsLoading(false);
+            setClassroomsLoadedFor(idToken);
         }
     }, [idToken, applyClassroomList, showError, handleTeacher401, intl, setIsLoading]);
 
@@ -260,12 +271,19 @@ const useTeacherClassrooms = ({
     };
 
     const fetchClassroomDetail = useCallback(async (token, classroomId) => {
-        const [classroomData, membersData, submissionsData, kickRequestsData] = await Promise.all([
+        // The API answers 404 from getClassroom for an assignment that is gone (or archived),
+        // but 401 from the other calls for the same id. Wait for all of them and report
+        // getClassroom's error first, so a missing assignment is not taken for an expired
+        // login (which started the silent re-login and logged the teacher out, #3860).
+        const results = await Promise.allSettled([
             classroomAPI.getClassroom(token, classroomId),
             classroomAPI.listMembers(token, classroomId),
             classroomAPI.listSubmissions(token, classroomId),
             classroomAPI.listKickRequests(token, classroomId).catch(() => ({ requests: [] })),
         ]);
+        const failed = results.find((r) => r.status === 'rejected');
+        if (failed) throw failed.reason;
+        const [classroomData, membersData, submissionsData, kickRequestsData] = results.map((r) => r.value);
         setSelectedClassroom(classroomData);
         setMembers(enrichMembers(membersData, submissionsData));
         setKickRequestsBySeat(groupKickRequestsBySeat(kickRequestsData));
@@ -695,6 +713,8 @@ const useTeacherClassrooms = ({
     const resetClassrooms = useCallback(() => {
         setClassrooms([]);
         setArchivedClassrooms([]);
+        setClassroomsLoadedFor(null);
+        setClassroomsListedFor(null);
         setSelectedClassroom(null);
         setMembers([]);
         setKickRequestsBySeat({});
@@ -702,6 +722,8 @@ const useTeacherClassrooms = ({
 
     return {
         classrooms,
+        classroomsLoaded: !!idToken && classroomsLoadedFor === idToken,
+        classroomsListed: !!idToken && classroomsListedFor === idToken,
         setClassrooms,
         archivedClassrooms,
         handleRestoreClassroom,
