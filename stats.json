@@ -1,0 +1,180 @@
+{
+  "paths": {
+    "2026-12-16": [
+      {
+        "count": 69,
+        "path": "/smalruby/smalruby3-editor/pulls",
+        "title": "/pulls",
+        "uniques": 4
+      },
+      {
+        "count": 42,
+        "path": "/smalruby/smalruby3-editor/actions/workflows/deploy-infra-stg.yml",
+        "title": "/actions/workflows/deploy-infra-stg.yml",
+        "uniques": 1
+      },
+      {
+        "count": 32,
+        "path": "/smalruby/smalruby3-editor/actions",
+        "title": "/actions",
+        "uniques": 1
+      },
+      {
+        "count": 21,
+        "path": "/smalruby/smalruby3-editor",
+        "title": "Overview",
+        "uniques": 9
+      },
+      {
+        "count": 17,
+        "path": "/smalruby/smalruby3-editor/issues",
+        "title": "/issues",
+        "uniques": 4
+      },
+      {
+        "count": 7,
+        "path": "/smalruby/smalruby3-editor/issues/2730",
+        "title": "/issues/2730",
+        "uniques": 1
+      },
+      {
+        "count": 7,
+        "path": "/smalruby/smalruby3-editor/issues/3388",
+        "title": "/issues/3388",
+        "uniques": 1
+      },
+      {
+        "count": 6,
+        "path": "/smalruby/smalruby3-editor/pull/2788",
+        "title": "/pull/2788",
+        "uniques": 2
+      },
+      {
+        "count": 5,
+        "path": "/smalruby/smalruby3-editor/issues/2765",
+        "title": "/issues/2765",
+        "uniques": 3
+      },
+      {
+        "count": 5,
+        "path": "/smalruby/smalruby3-editor/tree/develop/.devcontainer",
+        "title": "/tree/develop/.devcontainer",
+        "uniques": 3
+      }
+    ]
+  },
+  "referrers": {
+    "2026-12-16": [
+      {
+        "count": 12,
+        "referrer": "github.com",
+        "uniques": 8
+      },
+      {
+        "count": 1,
+        "referrer": "Google",
+        "uniques": 1
+      }
+    ]
+  },
+  "stars": {
+    "2026-12-16": {
+      "forks": 2,
+      "stars": 53,
+      "watchers": 0
+    }
+  },
+  "traffic": {
+    "2026-12-02": {
+      "clones": 2089,
+      "clonesUniques": 161,
+      "views": 190,
+      "viewsUniques": 36
+    },
+    "2026-12-03": {
+      "clones": 2084,
+      "clonesUniques": 246,
+      "views": 126,
+      "viewsUniques": 33
+    },
+    "2026-12-04": {
+      "clones": 1166,
+      "clonesUniques": 215,
+      "views": 65,
+      "viewsUniques": 4
+    },
+    "2026-12-05": {
+      "clones": 2214,
+      "clonesUniques": 200,
+      "views": 122,
+      "viewsUniques": 23
+    },
+    "2026-12-06": {
+      "clones": 2008,
+      "clonesUniques": 230,
+      "views": 95,
+      "viewsUniques": 2
+    },
+    "2026-12-07": {
+      "clones": 2489,
+      "clonesUniques": 187,
+      "views": 69,
+      "viewsUniques": 4
+    },
+    "2026-12-08": {
+      "clones": 1200,
+      "clonesUniques": 232,
+      "views": 28,
+      "viewsUniques": 5
+    },
+    "2026-12-09": {
+      "clones": 1155,
+      "clonesUniques": 110,
+      "views": 31,
+      "viewsUniques": 12
+    },
+    "2026-12-10": {
+      "clones": 2641,
+      "clonesUniques": 121,
+      "views": 68,
+      "viewsUniques": 12
+    },
+    "2026-12-11": {
+      "clones": 1266,
+      "clonesUniques": 111,
+      "views": 35,
+      "viewsUniques": 4
+    },
+    "2026-12-12": {
+      "clones": 3815,
+      "clonesUniques": 322,
+      "views": 117,
+      "viewsUniques": 6
+    },
+    "2026-12-13": {
+      "clones": 5726,
+      "clonesUniques": 249,
+      "views": 69,
+      "viewsUniques": 4
+    },
+    "2026-12-14": {
+      "clones": 3310,
+      "clonesUniques": 284,
+      "views": 33,
+      "viewsUniques": 8
+    },
+    "2026-12-15": {
+      "clones": 1268,
+      "clonesUniques": 203,
+      "views": 17,
+      "viewsUniques": 5
+    },
+    "2026-12-16": {
+      "clones": 0,
+      "clonesUniques": 0,
+      "views": 0,
+      "viewsUniques": 0
+    }
+  },
+  "version": 1
+}
