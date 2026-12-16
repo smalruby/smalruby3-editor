@@ -860,6 +860,7 @@ export default {
     'gui.classroom.board.archivedToggle': 'Archived assignments ({count})',
     'gui.classroom.board.laterToggle': 'Upcoming assignments ({count})',
     'gui.classroom.board.archivedExpires': 'Kept until {date}',
+    'gui.classroom.board.retentionExpired': 'Past retention date',
     'gui.classroom.board.restore': 'Restore',
     'gui.classroom.board.downloadClass': 'Download all submissions',
     'gui.classroom.shared.levelElementary': 'Elementary school',
