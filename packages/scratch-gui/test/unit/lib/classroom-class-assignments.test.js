@@ -447,6 +447,75 @@ describe('classStreamOf (#3810)', () => {
         expect(streamOf(worked, { currentClassroomId: 'c1' }).previous.assignment.classroomId).toBe('c3');
     });
 
+    describe('an earlier assignment pinned as today (#3897)', () => {
+        // The teacher pins 第2時 (10/20) as today; the seat's open assignment is 第3時 (10/27, today's lesson date).
+        const pinnedEarlier = {
+            ...lessons,
+            todayAssignmentId: 'c2',
+            assignments: lessons.assignments.map((a) => (a.classroomId === 'c3' ? { ...a, status: 'submitted' } : a)),
+        };
+
+        test('the open assignment after the pinned one is the current line, not the previous one', () => {
+            const stream = streamOf(pinnedEarlier, { currentClassroomId: 'c3' });
+            expect(stream.today.assignment.classroomId).toBe('c2');
+            expect(stream.previous).toBeNull();
+            expect(stream.current).toEqual({
+                assignment: pinnedEarlier.assignments[2],
+                isCurrent: true,
+                dateLabel: '10/27',
+                needsSubmit: false,
+            });
+        });
+
+        test('an assignment after the pinned one that is not open stays the previous line', () => {
+            const stream = streamOf(pinnedEarlier, { currentClassroomId: 'c1' });
+            expect(stream.previous.assignment.classroomId).toBe('c3');
+            expect(stream.previous.isCurrent).toBe(false);
+            expect(stream.current.assignment.classroomId).toBe('c1');
+        });
+
+        test('the open previous before the pinned one stays the previous line', () => {
+            const data = { ...lessons, todayAssignmentId: 'c4' };
+            const stream = streamOf(data, { currentClassroomId: 'c3' });
+            // c3 is todo in this seat (#3864) → no previous; the open c3 is the current line.
+            expect(stream.previous).toBeNull();
+            const worked = {
+                ...data,
+                assignments: data.assignments.map((a) =>
+                    a.classroomId === 'c3' ? { ...a, status: 'inProgress' } : a,
+                ),
+            };
+            const streamWorked = streamOf(worked, { currentClassroomId: 'c3' });
+            expect(streamWorked.previous.assignment.classroomId).toBe('c3');
+            expect(streamWorked.previous.isCurrent).toBe(true);
+            expect(streamWorked.current).toBeNull();
+        });
+
+        test('a pinned assignment with an undecided lesson date keeps the open one as the previous line', () => {
+            // The pinned today has no lesson date, so the open 第3時 cannot be said to come after it.
+            const data = {
+                ...pinnedEarlier,
+                todayAssignmentId: 'c5',
+                assignments: [
+                    ...pinnedEarlier.assignments,
+                    {
+                        classroomId: 'c5',
+                        name: '発展',
+                        topic: null,
+                        sortDate: '2026-10-01T00:00:00.000Z',
+                        lessonDateUndecided: true,
+                        status: 'todo',
+                    },
+                ],
+            };
+            const stream = streamOf(data, { currentClassroomId: 'c3' });
+            expect(stream.today.assignment.classroomId).toBe('c5');
+            expect(stream.previous.assignment.classroomId).toBe('c3');
+            expect(stream.previous.isCurrent).toBe(true);
+            expect(stream.current).toBeNull();
+        });
+    });
+
     test('today just joined is a new assignment; joined on an earlier day it is a continuation', () => {
         const joined = { ...lessons, assignments: lessons.assignments.map((a) => ({ ...a, status: 'inProgress' })) };
         expect(streamOf(joined, { currentClassroomId: 'c3', joinedToday: true }).today.kind).toBe('new');
