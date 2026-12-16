@@ -44,6 +44,7 @@ const DOC_SHOT_NAMES = {
     'student-kick-dialog': ['0328-student-kick-request-dialog.png'],
     'student-joined': ['0303-student-joined.png'],
     'student-joined-others': ['0329-student-joined-other-ways.png'],
+    'student-joined-lesson': ['0319-student-joined-lesson.png'],
     'student-assignment': ['0314-student-assignment-panel.png'],
     'student-assignment-last': ['0330-student-assignment-last-page.png'],
     'student-assignment-reopened': ['0331-student-assignment-reopened.png'],
@@ -933,6 +934,10 @@ const routeLessonAssignment = (p) =>
     await page.locator('[data-testid="classroom-seat-3"]').click();
     await page.locator('[data-testid="classroom-confirm-seat"]').click();
     await page.locator('[data-testid="classroom-start-main"]').waitFor({ timeout: 10000 });
+    // レッスンの課題は「よく読もう… n」の待ちがある。docs の画像は「はじめる」が押せる状態で撮る。
+    await page.waitForFunction(() => !document.querySelector('[data-testid="classroom-start-main"]')?.disabled, null, {
+        timeout: 15000,
+    });
     await page.waitForTimeout(500);
     await judge(page, {
         who: 'student',
