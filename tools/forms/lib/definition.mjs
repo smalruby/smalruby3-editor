@@ -5,11 +5,36 @@ export const ITEM_TYPES = ['MULTIPLE_CHOICE', 'CHECKBOX', 'LIST', 'TEXT', 'PARAG
 const CHOICE_TYPES = new Set(['MULTIPLE_CHOICE', 'CHECKBOX', 'LIST']);
 const QUESTION_TYPES = new Set(['MULTIPLE_CHOICE', 'CHECKBOX', 'LIST', 'TEXT', 'PARAGRAPH_TEXT']);
 export const EMAIL_COLLECTION_TYPES = ['DO_NOT_COLLECT', 'VERIFIED', 'RESPONDER_INPUT'];
+// Where a branch goes: the key of a PAGE_BREAK item, or one of these.
+export const NAVIGATION_TYPES = ['CONTINUE', 'SUBMIT'];
+const BRANCH_TYPES = new Set(['MULTIPLE_CHOICE', 'LIST']);
+export const VALIDATIONS = ['EMAIL'];
 
 // Form ids (the edit id above all) stay in config.js on the host, not in a definition.
 const FORM_ID_PATTERN = /docs\.google\.com\/forms\/|[A-Za-z0-9_-]{40,}/;
 
 const isText = v => typeof v === 'string';
+
+/**
+ * Check the shape of a goTo. A choice question branches by choice ({choice: target}); a PAGE_BREAK
+ * names where the section before it goes when it ends (a target). The targets are checked later.
+ * @param {object} item - The item.
+ * @param {string} where - The item, for the messages.
+ * @param {function(string): void} err - Records a problem.
+ */
+const checkGoTo = (item, where, err) => {
+    if (item.type === 'PAGE_BREAK') {
+        if (!isText(item.goTo)) err(`${where}: the goTo of a PAGE_BREAK is one target`);
+        return;
+    }
+    if (!BRANCH_TYPES.has(item.type)) return err(`${where}: only MULTIPLE_CHOICE, LIST and PAGE_BREAK have goTo`);
+    if (!item.goTo || typeof item.goTo !== 'object' || Array.isArray(item.goTo)) return err(`${where}: goTo must map choices to targets`);
+    // Branching fails on a question with the free-text other option ("Invalid data updating form.").
+    if (item.other === true) err(`${where}: a question that branches cannot have the other option`);
+    Object.keys(item.goTo).forEach(choice => {
+        if (!Array.isArray(item.choices) || !item.choices.includes(choice)) err(`${where}: goTo names ${JSON.stringify(choice)}, which is not a choice`);
+    });
+};
 
 /**
  * Check a definition and return the problems found (empty when it is fine).
@@ -65,6 +90,22 @@ export const checkDefinition = (def, file = 'definition') => {
         } else if (item.choices !== undefined || item.other !== undefined) {
             err(`${where}: ${item.type} has no choices`);
         }
+        if (item.validation !== undefined) {
+            if (item.type !== 'TEXT') err(`${where}: only a TEXT item has a validation`);
+            else if (!VALIDATIONS.includes(item.validation)) err(`${where}: validation must be one of ${VALIDATIONS.join(', ')}`);
+        }
+        if (item.goTo !== undefined) checkGoTo(item, where, err);
+    });
+    // Branch targets are checked after every key is known: a branch may go to a later section.
+    const pages = new Set(def.items.filter(i => i && i.type === 'PAGE_BREAK').map(i => i.key));
+    const isTarget = t => NAVIGATION_TYPES.includes(t) || pages.has(t);
+    def.items.forEach((item, i) => {
+        if (!item || item.goTo === undefined) return;
+        const where = `items[${i}] (${item.key})`;
+        const targets = typeof item.goTo === 'string' ? [item.goTo] : Object.values(item.goTo || {});
+        targets.forEach(t => {
+            if (!isTarget(t)) err(`${where}: goTo ${JSON.stringify(t)} is not a PAGE_BREAK key, ${NAVIGATION_TYPES.join(' or ')}`);
+        });
     });
     const text = JSON.stringify(def);
     if (FORM_ID_PATTERN.test(text)) err('looks like it contains a form id; keep form ids in config.js only');

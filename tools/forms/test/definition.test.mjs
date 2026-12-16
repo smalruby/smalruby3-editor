@@ -42,6 +42,52 @@ test('the feedback form has no free-text other option (branches fail with it)', 
     for (const item of def.items) assert.notEqual(item.other, true);
 });
 
+test('the feedback form needs no sign-in and asks for an email only for a school consultation', () => {
+    // Collecting email in Google Forms ("RESPONDER_INPUT") always makes the email required, which
+    // stops students from sending feedback. The email is an ordinary question instead.
+    const def = JSON.parse(readFileSync(join(dir, 'feedback.json'), 'utf8'));
+    assert.equal(def.emailCollectionType, 'DO_NOT_COLLECT');
+    const kind = def.items.find(i => i.key === 'kind');
+    const consultChoice = kind.choices.find(c => c.startsWith('学校での導入'));
+    const consultPage = kind.goTo[consultChoice];
+    const pageIndex = def.items.findIndex(i => i.key === consultPage);
+    assert.equal(def.items[pageIndex].type, 'PAGE_BREAK');
+    const emails = def.items.filter(i => i.validation === 'EMAIL');
+    const consultEmail = emails.filter(i => def.items.indexOf(i) > pageIndex);
+    const otherEmail = emails.filter(i => def.items.indexOf(i) < pageIndex);
+    assert.ok(consultEmail.length === 1 && consultEmail[0].required === true);
+    assert.ok(otherEmail.length === 1 && otherEmail[0].required === false);
+    // The section before the consultation ends the form, so the others never see the required email.
+    assert.equal(def.items[pageIndex].goTo, 'SUBMIT');
+});
+
+test('checks branches: choices, targets and the other option', () => {
+    const def = valid();
+    def.items.push({ key: 'page', type: 'PAGE_BREAK', title: '次', goTo: 'SUBMIT' });
+    def.items[0].goTo = { a: 'page', b: 'CONTINUE' };
+    assert.deepEqual(checkDefinition(def), []);
+
+    def.items[0].goTo = { c: 'page', a: 'nowhere' };
+    def.items[0].other = true;
+    def.items[2].goTo = { a: 'SUBMIT' };
+    def.items[1].goTo = { a: 'SUBMIT' };
+    const errors = checkDefinition(def);
+    assert.ok(errors.some(e => e.includes('"c", which is not a choice')));
+    assert.ok(errors.some(e => e.includes('goTo "nowhere" is not a PAGE_BREAK key')));
+    assert.ok(errors.some(e => e.includes('cannot have the other option')));
+    assert.ok(errors.some(e => e.includes('the goTo of a PAGE_BREAK is one target')));
+    assert.ok(errors.some(e => e.includes('only MULTIPLE_CHOICE, LIST and PAGE_BREAK have goTo')));
+});
+
+test('only a TEXT item has the email validation', () => {
+    const def = valid();
+    def.items[1].validation = 'EMAIL';
+    def.items.push({ key: 'mail', type: 'TEXT', title: 'メール', required: false, validation: 'PHONE' });
+    const errors = checkDefinition(def);
+    assert.ok(errors.some(e => e.includes('only a TEXT item has a validation')));
+    assert.ok(errors.some(e => e.includes('validation must be one of EMAIL')));
+});
+
 test('a valid definition has no problems', () => {
     assert.deepEqual(checkDefinition(valid()), []);
 });

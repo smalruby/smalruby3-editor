@@ -62,7 +62,7 @@ npx -y @google/clasp@3.4.1 open-script   # エディタで applyToTest_<name> �
   "title": "フォームの題",
   "description": "フォームの説明（改行は \\n）",
   "confirmationMessage": "送信後の文",
-  "emailCollectionType": "RESPONDER_INPUT",
+  "emailCollectionType": "DO_NOT_COLLECT",
   "items": [
     { "key": "kind", "id": 193574675, "entry": "366340186", "type": "MULTIPLE_CHOICE",
       "title": "お問い合わせの種類", "helpText": "", "required": true,
@@ -80,6 +80,9 @@ npx -y @google/clasp@3.4.1 open-script   # エディタで applyToTest_<name> �
 | `items[].entry` | 事前入力の URL の `entry.<n>`。当てたあとに変わっていたら、結果を失敗にする |
 | `items[].type` | `MULTIPLE_CHOICE`・`CHECKBOX`・`LIST`・`TEXT`・`PARAGRAPH_TEXT`・`PAGE_BREAK`・`SECTION_HEADER` |
 | `items[].choices` / `other` | 選択肢と、自由記入の「その他」。`other` はふつう `false`（下の「分かっている制約」） |
+| `items[].goTo`（選択肢の質問） | 選んだ答えで進むセクション。`{"<選択肢>": "<PAGE_BREAK の key>"}`。`CONTINUE`（次のセクション）・`SUBMIT`（送信）も書ける。書いていない選択肢は `CONTINUE`。`MULTIPLE_CHOICE` と `LIST` だけ |
+| `items[].goTo`（`PAGE_BREAK`） | その**前のセクションの終わり**から進む先（`SUBMIT` など）。分岐で別の道に入った人に、後ろのセクションを見せないために使う |
+| `items[].validation` | `TEXT` の入力の検査。いまは `EMAIL`（メールアドレスの形）だけ |
 
 - 定義の順番が、フォームの質問の順番になる。
 - **定義に無い質問がフォームにあると、何も変えずに止まる**。質問を消すと回答の列が消えるので、自動では消さない。
@@ -93,9 +96,15 @@ npx -y @google/clasp@3.4.1 open-script   # エディタで applyToTest_<name> �
   エディタは `packages/scratch-gui/src/lib/feedback-form.js` で「お問い合わせの種類」「お問い合わせの内容」と選択肢「機能要望」を
   事前入力している。テストがこの 2 つの entry と選択肢が定義にあることを確かめる。
 - **送信後の文（`confirmationMessage`）は、Forms の REST API では変えられない**。Apps Script（`FormApp`）では変えられるので、Apps Script で当てる。
-- `setEmailCollectionType` は使える（`RESPONDER_INPUT` にできることを写しで確かめた）。`RESPONDER_INPUT` にしたときにメールの欄が必須になるかは、写しで見て確かめる。
+- `setEmailCollectionType` は使える（`RESPONDER_INPUT` にできることを写しで確かめた）。
 - フォームの画面で直したものは、次に定義を当てると上書きされる。画面で直したら、`exportForms` で取り出して定義に写す。
-- 分岐（`goTo`）は、まだ定義で書けない。要るようになったら、選択肢に行き先のセクションの `key` を書く形で足す。
+- **メールを「回答者の入力」（`RESPONDER_INPUT`）で集めると、メールの欄は必須になり、外せない**（写しで確かめた）。
+  「確認済み」（`VERIFIED`）は Google のログインが要る。どちらも、学校のアカウントの生徒や、Google のアカウントの無い子どもが送れない。
+  そのため「フィードバックを送信」は、メールを集めず（`DO_NOT_COLLECT`）、ふつうの記述の質問（`validation: "EMAIL"`）で聞く。
+  任意にするか必須にするかは、分岐で分けたセクションごとに決める（学校の相談だけ必須）。
+- 定義に `id` の無い質問は、当てたフォームごとに新しく作られ、**写しと本番で id が別になる**。本番に当てたあと、
+  `forms-apply-<name>-prod.json` の `created` の id を定義に書き足し、`makeTestCopy` で写しを作り直す
+  （古い写しには、定義に無い質問が残るので、次に当てようとすると止まる）。
 
 ## 回答の扱い
 

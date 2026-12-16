@@ -67,6 +67,19 @@ function entryOf_(form, item) {
 }
 
 /**
+ * Where a choice or a section end goes, as written in a definition (page items by their item id).
+ * @param {GoogleAppsScript.Forms.PageNavigationType} type - The navigation type.
+ * @param {GoogleAppsScript.Forms.PageBreakItem|null} page - The page, for GO_TO_PAGE.
+ * @returns {string|number|null} CONTINUE, SUBMIT, RESTART, the page item id, or null.
+ */
+function navigationOf_(type, page) {
+    if (type === null || type === undefined) return null;
+    var name = String(type);
+    if (name === 'GO_TO_PAGE') return page ? page.getId() : null;
+    return name;
+}
+
+/**
  * Read a form into the shape of a definition (without name and about).
  * @param {GoogleAppsScript.Forms.Form} form - The form.
  * @returns {object} The form as data.
@@ -82,10 +95,20 @@ function readForm_(form) {
             out.required = typed.isRequired();
         }
         if (CHOICES.indexOf(type) >= 0) {
+            var goTo = {};
             out.choices = typed.getChoices().map(function (c) {
+                if (type !== 'CHECKBOX') {
+                    var to = navigationOf_(c.getPageNavigationType(), c.getGotoPage());
+                    if (to !== null && to !== 'CONTINUE') goTo[c.getValue()] = to;
+                }
                 return c.getValue();
             });
+            if (Object.keys(goTo).length > 0) out.goTo = goTo;
             if (typed.hasOtherOption) out.other = typed.hasOtherOption();
+        }
+        if (type === 'PAGE_BREAK') {
+            var after = navigationOf_(typed.getPageNavigationType(), typed.getGoToPage());
+            if (after !== null && after !== 'CONTINUE') out.goTo = after;
         }
         return out;
     });
@@ -150,6 +173,16 @@ function plan_(form, def) {
 }
 
 /**
+ * Set where a section end goes: CONTINUE / SUBMIT, or the PAGE_BREAK with that key.
+ * @param {string} target - The target in the definition.
+ * @param {object} byKey - The applied items by key.
+ * @param {function(*): void} set - Receives the navigation type or the page item.
+ */
+function setGoTo_(target, byKey, set) {
+    set(FormApp.PageNavigationType[target] || byKey[target].asPageBreakItem());
+}
+
+/**
  * Apply a definition to a form. Checks first and changes nothing when there is a problem.
  * @param {GoogleAppsScript.Forms.Form} form - The form.
  * @param {object} def - The definition.
@@ -165,6 +198,7 @@ function apply_(form, def) {
     form.setEmailCollectionType(FormApp.EmailCollectionType[def.emailCollectionType]);
 
     var created = [];
+    var byKey = {};
     def.items.forEach(function (d, index) {
         // form.add*Item() already returns the typed item; an existing item has to be cast.
         var typed = d.id === undefined ? form[ADD[d.type]]() : form.getItemById(d.id)[TYPED[d.type]]();
@@ -178,8 +212,29 @@ function apply_(form, def) {
             typed.setChoiceValues(d.choices);
             if (d.other && typed.showOtherOption) typed.showOtherOption(true);
         }
+        if (d.validation === 'EMAIL') typed.setValidation(FormApp.createTextValidation().requireTextIsEmail().build());
         if (typed.getIndex() !== index) form.moveItem(typed.getIndex(), index);
+        byKey[d.key] = typed;
         if (d.id === undefined) created.push({ key: d.key, id: typed.getId() });
+    });
+
+    // Branches are set after every item exists, because they may point to a later section.
+    def.items.forEach(function (d) {
+        if (d.goTo === undefined) return;
+        var typed = byKey[d.key];
+        if (d.type === 'PAGE_BREAK') {
+            setGoTo_(d.goTo, byKey, function (to) {
+                typed.setGoToPage(to);
+            });
+            return;
+        }
+        // Every choice gets a navigation: a choice not named in goTo goes on to the next section.
+        typed.setChoices(
+            d.choices.map(function (value) {
+                var to = d.goTo[value] || 'CONTINUE';
+                return FormApp.PageNavigationType[to] ? typed.createChoice(value, FormApp.PageNavigationType[to]) : typed.createChoice(value, byKey[to].asPageBreakItem());
+            }),
+        );
     });
 
     var after = readForm_(form);
