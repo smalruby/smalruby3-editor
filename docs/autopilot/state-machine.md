@@ -163,6 +163,10 @@ Issue / PR の 🙋 を外す。人間が 🙋 を外したのと同じ意味な
   モニターで答えた実作業の判断待ちを元のフェーズへ戻す（#14）ための目印で、消すとラベルを外しただけの
   Blocked と見分けられず triage に回る。daemon を起動し直して覚えが消えたときは、従来どおり triage に回る
   （そのときも triage は Sprint Backlog を Backlog へ下げない）。
+- 覚えは `{ at, seenGone }` の形で、`seenGone` は「外したあと、一覧で 🙋 が外れて見えたことがある」。
+  **一度外れて見えたあとに一覧で 🙋 が見えたら、人間が考え直して付け直したとみなして覚えを消す**（#3601）。
+  worker の起動が同じ tick にできない（並列の上限・一時停止・`autopilot-after` の待ち）あいだに人間が 🙋 を
+  付け直しても、その 🙋 を無視して worker を起こさない。外れて見える前の 🙋 は一覧の読み直しの遅れなので、覚えを残す。
 
 モニターの「**AI に任せる**」（`POST /delegate`）も同じ流れで 🙋 を外す（覚え方も同じ）。新しい状態や遷移は無く、
 人間の H の操作（🙋 を外す。まだ分解していない EPIC は Backlog → Sprint Backlog）を daemon が代わりに行うだけ。
@@ -174,6 +178,17 @@ Backlog の Issue（#5 の Kind=EPIC 以外）も、モニターの「AI に始�
 モニターで確かめたとき（body の `confirmHumanWork: true`）だけ受ける（ほかは 409 `human-work`）。動かした先は #7。
 作業机に出す「任せる」系の操作（`act: 'delegate'`）は、必ず `planDelegate` が受けるものだけにする
 （`test/human-action.test.js` が Status × AI Status × Kind × 🙋 × 🧭 を並べて確かめる）。
+
+### follow-up の Issue の入口（#3785）
+
+review・address-review などの worker が作った follow-up の Issue は、結果の `followUps` を受けて daemon が
+Project に入れる（`applyFollowUpEnroll`）。新しい状態は無く、次の既存の状態のどれかで入る:
+
+| follow-up の `mode` | 入る状態 | 出口 |
+|---|---|---|
+| `autopilot`（既定） | Sprint Backlog / — / 🙋 なし（Kind=Issue） | #7（`autopilot-after: #<親>` があれば親の完了まで待つ） |
+| `ask`（仕様・方針の選択・モックアップが要る） | Sprint Backlog / — / 🙋 あり + 質問 | #8（モニターで答えると 🙋 が外れて #7） |
+| `human-task`（人間しかできない作業） | Backlog / — / 🙋 あり | #5（人間が済ませて閉じる・「AI に始めてもらう」） |
 
 ## 状態遷移表
 

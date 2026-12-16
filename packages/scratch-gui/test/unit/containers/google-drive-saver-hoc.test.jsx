@@ -1,13 +1,16 @@
 // === Smalruby: This file is Smalruby-specific (Google Drive saver HOC tests) ===
 import VM from '@smalruby/scratch-vm';
 import { act } from '@testing-library/react';
+import { EventEmitter } from 'events';
 import React from 'react';
 import { combineReducers, createStore } from 'redux';
 import configureStore from 'redux-mock-store';
 import 'web-audio-test-api';
 import GoogleDriveSaverHOC from '../../../src/containers/google-drive-saver-hoc.jsx';
+import { attachSaveTarget, detachSaveTarget } from '../../../src/lib/save-target.js';
 import googleDriveFileReducer from '../../../src/reducers/google-drive-file.js';
 import projectChangedReducer, { setProjectChanged } from '../../../src/reducers/project-changed.js';
+import saveTargetReducer from '../../../src/reducers/save-target.js';
 import { renderWithIntl } from '../../helpers/intl-helpers.jsx';
 
 // Mock google-drive-api module
@@ -377,6 +380,225 @@ describe('GoogleDriveSaverHOC', () => {
             expect(googleDriveAPI.requestAccessToken).not.toHaveBeenCalled();
             expect(alertSpy).toHaveBeenCalledTimes(1);
             expect(alertSpy.mock.calls[0][0]).toMatch(/administrator/);
+        });
+    });
+    // #3754: a change made while the upload runs is not in the saved data.
+    // It must stay an unsaved change (and be auto-saved later), and a pending
+    // auto-save must not overwrite the original file while a copy is saved.
+    describe('changes made while saving (#3754)', () => {
+        let realStore;
+        let fakeVm;
+        let props;
+
+        const deferred = () => {
+            let resolve;
+            const promise = new Promise((r) => {
+                resolve = r;
+            });
+            return { promise, resolve };
+        };
+
+        // A change the VM reports (blocks, costumes...) once the project shows.
+        const edit = () => {
+            act(() => {
+                fakeVm.emit('PROJECT_CHANGED');
+                realStore.dispatch(setProjectChanged());
+            });
+        };
+
+        const renderWithController = (googleDriveFile) => {
+            fakeVm = new EventEmitter();
+            fakeVm.runtime = new EventEmitter();
+            // The real VM's saveProjectSb3 waits on timers, which are fake here.
+            fakeVm.saveProjectSb3 = jest.fn().mockResolvedValue(new ArrayBuffer(8));
+            realStore = createStore(
+                combineReducers({
+                    scratchGui: combineReducers({
+                        projectState: (s = { loadingState: 'SHOWING_WITH_ID' }) => s,
+                        projectChanged: projectChangedReducer,
+                        projectTitle: (s = 'original') => s,
+                        vm: (s = fakeVm) => s,
+                        googleDriveFile: googleDriveFileReducer,
+                        saveTarget: saveTargetReducer,
+                    }),
+                    locales: (s = { locale: 'en' }) => s,
+                }),
+                { scratchGui: { googleDriveFile } },
+            );
+            attachSaveTarget(fakeVm, realStore);
+            const Component = (p) => {
+                props = p;
+                return <div />;
+            };
+            const WrappedComponent = GoogleDriveSaverHOC(Component);
+            renderWithIntl(
+                <WrappedComponent
+                    store={realStore}
+                    targetCodeToBlocks={jest.fn().mockResolvedValue({
+                        result: true,
+                        apply: jest.fn().mockResolvedValue(),
+                    })}
+                />,
+            );
+        };
+
+        const driveFile = {
+            fileId: 'original-id',
+            fileName: 'original.sb3',
+            folderId: null,
+            isGoogleDriveFile: true,
+        };
+
+        beforeEach(() => {
+            jest.useFakeTimers();
+        });
+
+        afterEach(() => {
+            if (fakeVm) detachSaveTarget(fakeVm);
+            jest.useRealTimers();
+        });
+
+        test('marks the project unchanged when nothing changed while overwriting', async () => {
+            renderWithController(driveFile);
+            googleDriveAPI.updateFile.mockResolvedValue({});
+            edit();
+
+            await act(async () => {
+                await props.onSaveDirectlyToGoogleDrive(true);
+            });
+
+            expect(realStore.getState().scratchGui.projectChanged).toBe(false);
+        });
+
+        test('keeps a change made while overwriting as unsaved and auto-saves it', async () => {
+            renderWithController(driveFile);
+            const upload = deferred();
+            googleDriveAPI.updateFile.mockReturnValueOnce(upload.promise).mockResolvedValue({});
+            edit();
+
+            let saving;
+            await act(async () => {
+                saving = props.onSaveDirectlyToGoogleDrive(true);
+                await Promise.resolve();
+            });
+            await act(async () => {
+                for (let i = 0; i < 10; i++) await Promise.resolve();
+            });
+            expect(googleDriveAPI.updateFile).toHaveBeenCalledTimes(1);
+            // The student changes the project while the upload runs.
+            edit();
+            await act(async () => {
+                upload.resolve({});
+                await saving;
+            });
+
+            expect(realStore.getState().scratchGui.projectChanged).toBe(true);
+
+            // The change is auto-saved later, without another edit.
+            await act(async () => {
+                jest.advanceTimersByTime(30 * 1000);
+            });
+            await act(async () => {
+                for (let i = 0; i < 10; i++) await Promise.resolve();
+            });
+            expect(googleDriveAPI.updateFile).toHaveBeenCalledTimes(2);
+            expect(realStore.getState().scratchGui.projectChanged).toBe(false);
+        });
+
+        test('keeps a change made while saving a copy as unsaved and auto-saves it to the copy', async () => {
+            renderWithController(driveFile);
+            const upload = deferred();
+            googleDriveAPI.uploadFile.mockReturnValueOnce(upload.promise);
+            googleDriveAPI.updateFile.mockResolvedValue({});
+            edit();
+
+            let saving;
+            await act(async () => {
+                saving = props.onSaveToGoogleDrive('copy.sb3', null);
+                for (let i = 0; i < 10; i++) await Promise.resolve();
+            });
+            expect(googleDriveAPI.uploadFile).toHaveBeenCalledTimes(1);
+            edit();
+            await act(async () => {
+                upload.resolve({ id: 'copy-id' });
+                await saving;
+            });
+
+            expect(realStore.getState().scratchGui.projectChanged).toBe(true);
+
+            await act(async () => {
+                jest.advanceTimersByTime(30 * 1000);
+            });
+            await act(async () => {
+                for (let i = 0; i < 10; i++) await Promise.resolve();
+            });
+            expect(googleDriveAPI.updateFile).toHaveBeenCalledTimes(1);
+            expect(googleDriveAPI.updateFile).toHaveBeenCalledWith('copy-id', 'copy.sb3', expect.anything());
+        });
+
+        test('does not overwrite the original file while a copy is being saved', async () => {
+            renderWithController(driveFile);
+            const upload = deferred();
+            googleDriveAPI.uploadFile.mockReturnValueOnce(upload.promise);
+            googleDriveAPI.updateFile.mockResolvedValue({});
+            // An auto-save of the original is pending.
+            edit();
+
+            let saving;
+            await act(async () => {
+                saving = props.onSaveToGoogleDrive('copy.sb3', null);
+                for (let i = 0; i < 10; i++) await Promise.resolve();
+            });
+            // The upload is slow: the auto-save time passes while it runs.
+            await act(async () => {
+                jest.advanceTimersByTime(30 * 1000);
+            });
+            await act(async () => {
+                for (let i = 0; i < 10; i++) await Promise.resolve();
+            });
+            expect(googleDriveAPI.updateFile).not.toHaveBeenCalled();
+
+            await act(async () => {
+                upload.resolve({ id: 'copy-id' });
+                await saving;
+            });
+            expect(googleDriveAPI.updateFile).not.toHaveBeenCalledWith(
+                'original-id',
+                expect.anything(),
+                expect.anything(),
+            );
+        });
+
+        test('does not connect a project loaded while saving a copy to the copy', async () => {
+            renderWithController(driveFile);
+            const upload = deferred();
+            googleDriveAPI.uploadFile.mockReturnValueOnce(upload.promise);
+            googleDriveAPI.updateFile.mockResolvedValue({});
+            edit();
+
+            let saving;
+            await act(async () => {
+                saving = props.onSaveToGoogleDrive('copy.sb3', null);
+                for (let i = 0; i < 10; i++) await Promise.resolve();
+            });
+            // Another project is loaded while the copy is uploaded, and changed.
+            act(() => {
+                fakeVm.runtime.emit('PROJECT_LOADED');
+            });
+            edit();
+            await act(async () => {
+                upload.resolve({ id: 'copy-id' });
+                await saving;
+            });
+
+            expect(realStore.getState().scratchGui.googleDriveFile.fileId).not.toBe('copy-id');
+            await act(async () => {
+                jest.advanceTimersByTime(30 * 1000);
+            });
+            await act(async () => {
+                for (let i = 0; i < 10; i++) await Promise.resolve();
+            });
+            expect(googleDriveAPI.updateFile).not.toHaveBeenCalled();
         });
     });
 });

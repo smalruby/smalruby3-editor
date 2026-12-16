@@ -169,7 +169,7 @@
     border: 1px solid hsla(0, 0%, 0%, 0.15);
     border-radius: $form-radius;
     box-shadow: 0 0 8px 1px hsla(0, 0%, 0%, 0.15);
-    z-index: 100;
+    z-index: $z-index-ruby-toolbar-popup;
 }
 
 .dropdownItem {
@@ -311,7 +311,7 @@
     border: 1px solid hsla(0, 0%, 0%, 0.15);
     border-radius: $form-radius;
     box-shadow: 0 0 8px 1px hsla(0, 0%, 0%, 0.15);
-    z-index: 100;
+    z-index: $z-index-ruby-toolbar-popup;
     padding: calc($space / 2) 0;
 }
 

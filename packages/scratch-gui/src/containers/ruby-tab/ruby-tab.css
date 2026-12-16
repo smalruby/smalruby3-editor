@@ -235,7 +235,7 @@ $language-band-height: 1.75rem;
 /* Value report bubble */
 .valueReportBubble {
     position: fixed;
-    z-index: 1000;
+    z-index: $z-index-ruby-value-report;
     background-color: #ffffff;
     border: 1px solid #aaaaaa;
     border-radius: 4px;

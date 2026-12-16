@@ -52,7 +52,7 @@ test('draftReleasePageData: いちばん新しい観点と決定待ちからペ�
     assert.equal(d.shotsDoc, 'shots/round-2');
     assert.deepEqual(d.points[0], {
         id: 'R1', title: '例題を動かせる', open: 'プレビューの Ruby タブ', do: '例題を選んで実行', ok: '出力が出る',
-        source: '#12 の DoD', rest: '補足の行', questions: [],
+        source: '#12 の DoD', rest: '補足の行', carriedFrom: null, questions: [],
     });
     assert.equal(d.points[1].ok, '行番号が残る');
     assert.deepEqual(d.decisions.map((x) => [x.id, x.kind, x.title, x.recommendation]), [
@@ -205,4 +205,73 @@ test('テンプレートの SHOT_ID_RE は release-page.js と同じ', () => {
     assert.ok(m, 'テンプレートに SHOT_ID_RE がある');
     assert.equal(m[1], String(rp.SHOT_ID_RE));
     assert.match(tpl, new RegExp(`const SHOT_MAX_PER_POINT = ${rp.SHOT_MAX_PER_POINT};`));
+});
+
+// ---- 前の人間の回の OK を引き継ぐ（#3888） ----
+function carriedCheck(round, fromRound) {
+    return [
+        rc.releaseCheckMarker(round),
+        `## 🚀 リリース確認（round ${round}）`,
+        '',
+        '### R1. 例題を動かせる',
+        '- OK: 出力が出る',
+        rc.carryOverLine(fromRound),
+        '',
+        '### R2. 直しが効いた',
+        '- OK: 行番号が残る',
+    ].join('\n');
+}
+
+test('carryOverLine / parseCarryOver: 引き継ぎの行を作って読む（#3888）', () => {
+    assert.equal(rc.carryOverLine(4), '- 引き継ぎ: round 4 で OK');
+    assert.equal(rc.parseCarryOver(rc.carryOverLine(4)), 4);
+    assert.equal(rc.parseCarryOver('- OK: 出力が出る\n* 引き継ぎ：round 12 で OK（直しは画面に触れていない）'), 12);
+    assert.equal(rc.parseCarryOver('- OK: 引き継ぎ: round 4 で OK'), null, '行頭の項目だけ読む');
+    assert.equal(rc.parseCarryOver('- 引き継ぎ: round 4 で NG'), null);
+    assert.equal(rc.parseCarryOver(''), null);
+});
+
+test('isValidCarryOver: 人間の回で、それより前の人間の回の OK だけを引き継ぐ（#3888）', () => {
+    assert.equal(rc.isHumanReleaseRound(2), false);
+    assert.equal(rc.isHumanReleaseRound(3), true);
+    assert.equal(rc.isValidCarryOver(4, 5), true);
+    assert.equal(rc.isValidCarryOver(3, 4), true);
+    assert.equal(rc.isValidCarryOver(2, 3), false, 'AI の回の OK は人間がまだ見ていない');
+    assert.equal(rc.isValidCarryOver(1, 2), false, 'AI の回は全部を確かめ直す');
+    assert.equal(rc.isValidCarryOver(5, 5), false);
+    assert.equal(rc.isValidCarryOver(6, 5), false);
+    assert.equal(rc.isValidCarryOver(null, 5), false);
+});
+
+test('draftReleasePageData: 引き継いだ観点は初めから OK で埋める（3 つの観点も OK・#3888）', () => {
+    const d = rp.draftReleasePageData({ epic: 10, comments: [{ id: 3, body: carriedCheck(5, 4), user: bot }] });
+    assert.equal(d.round, 5);
+    assert.equal(d.points[0].carriedFrom, 4);
+    assert.equal(d.points[0].rest, '', '引き継ぎの行は本文の残りに出さない');
+    assert.equal(d.points[1].carriedFrom, null);
+    const aspects = Object.fromEntries(rc.PERSONA_ASPECTS.map((a) => [a.key, 'ok']));
+    assert.deepEqual(d.prefill, { results: { R1: { verdict: 'ok', note: 'round 4 で OK・引き継ぎ', aspects } } });
+    // 埋めた答えは、そのまま送っても検証を通る形
+    const r = rc.normalizeReleaseReviewBody({ issue: 10, round: 5, results: [{ id: 'R1', ...d.prefill.results.R1 }], decisions: [], comment: '' });
+    assert.equal(r.ok, true, JSON.stringify(r));
+});
+
+test('draftReleasePageData: AI の回・AI の回からの引き継ぎは埋めない（#3888）', () => {
+    for (const [round, from] of [[2, 1], [3, 2], [4, 4]]) {
+        const d = rp.draftReleasePageData({ epic: 10, comments: [{ id: 3, body: carriedCheck(round, from), user: bot }] });
+        assert.equal(d.points[0].carriedFrom, null, `round ${round} ← ${from}`);
+        assert.deepEqual(d.prefill, { results: {} });
+    }
+});
+
+test('テンプレートの initialAnswers は prefill の OK だけを答えの初めの値にする（#3888）', () => {
+    const tpl = fs.readFileSync(path.join(__dirname, '..', 'templates', 'release-check', 'template.html'), 'utf8');
+    const line = tpl.split('\n').find((l) => l.startsWith('function initialAnswers('));
+    assert.ok(line, 'テンプレートに initialAnswers がある');
+    const ctx = {};
+    vm.runInNewContext(`${line}\nthis.f = initialAnswers;`, ctx);
+    const d = rp.draftReleasePageData({ epic: 10, comments: [{ id: 3, body: carriedCheck(5, 4), user: bot }] });
+    assert.deepEqual(JSON.parse(JSON.stringify(ctx.f(d))), d.prefill.results);
+    assert.deepEqual(JSON.parse(JSON.stringify(ctx.f({ prefill: { results: { R1: { verdict: 'ng' }, x: { verdict: 'ok' } } } }))), {});
+    assert.deepEqual(JSON.parse(JSON.stringify(ctx.f(null))), {});
 });
