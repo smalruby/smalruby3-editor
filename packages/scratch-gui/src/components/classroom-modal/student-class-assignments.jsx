@@ -1,12 +1,14 @@
 import PropTypes from 'prop-types';
 import React, { useCallback, useState } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
+import { useStandardIndex } from '../../containers/use-standard-source.js';
 import {
     classAssignmentGroups,
     isClassAssignmentDateUndecided,
     lessonDateLabel,
 } from '../../lib/classroom-class-assignments.js';
 import { formatStudentClassName } from '../../lib/classroom-class-label.js';
+import { standardTimeNumbers } from '../../lib/classroom-standard-assignments.js';
 import KickRequestConfirmDialog from './kick-request-confirm-dialog.jsx';
 import styles from './student-class-assignments.css';
 import partStyles from './student-screen-parts.css';
@@ -63,7 +65,7 @@ StatusBadge.propTypes = { status: PropTypes.string };
 /**
  * 生徒の「課題の一覧」（クラスの課題を選ぶ・EPIC #2704）。同じクラス（学級）の課題を、上から「今日の課題」の帯 →
  * 過ぎた課題（授業日の新しい順）→ 閉じた「これからの課題（N）」（授業日が先・未定）に並べ（#3808）、行を押すと
- * その課題へ移る。どちらもトピックの見出しの下に並べる。今日の課題は帯に出すだけ（強制で切りかえない）。
+ * その課題へ移る。どちらもトピックの見出しの下に並べる。同じ授業日の課題は先生の［授業］と同じく第何時の順（#3874）。今日の課題は帯に出すだけ（強制で切りかえない）。
  * 画面の決まりは docs/classroom/ui-ux.md の「クラスの課題を選ぶ」。
  * @param {object} props - component props
  * @param {?object} props.classAssignments - GET /classrooms/{id}/class-assignments の応答
@@ -111,7 +113,14 @@ const StudentClassAssignments = ({
     onSwitchWithoutSubmit,
 }) => {
     const intl = useIntl();
-    const { today, past, later, laterCount } = classAssignmentGroups(classAssignments, now);
+    // 同じ授業日の課題は、先生の［授業］と同じく標準課題の第何時で並べる（#3874）。第何時は目録（index.json）で
+    // 引く（先生と同じ）。標準課題の課題が無ければ読まない。読めないあいだ・読めなかったときは作った順のまま。
+    const assignmentItems =
+        (classAssignments && Array.isArray(classAssignments.assignments) && classAssignments.assignments) || [];
+    const standardIndex = useStandardIndex(assignmentItems.some((a) => a && a.standardSource));
+    const { today, past, later, laterCount } = classAssignmentGroups(classAssignments, now, null, {
+        numberOf: standardTimeNumbers(assignmentItems, standardIndex),
+    });
     const seatLabel = String(seatNumber || '').padStart(2, '0');
     const handleSelectToday = useCallback(() => today && onSelect(today.assignment), [today, onSelect]);
     // 「これからの課題」は閉じておく（生徒はいちばん上を押すので、先の課題を押せる位置に出さない）。

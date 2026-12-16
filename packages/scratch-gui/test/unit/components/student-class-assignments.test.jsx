@@ -1,9 +1,10 @@
 /* eslint-env jest */
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import StudentClassAssignments from '../../../src/components/classroom-modal/student-class-assignments.jsx';
+import { resetStandardIndexCache } from '../../../src/containers/use-standard-source.js';
 
 const data = {
     groupId: 'g1',
@@ -241,5 +242,72 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
     test('a taken seat opens the kick request dialog', () => {
         renderScreen({ switchKickDialog: { seatNumber: 3 } });
         expect(screen.getByTestId('kick-request-confirm-dialog')).toBeInTheDocument();
+    });
+});
+
+// 同じ授業日の課題は、先生の［授業］と同じく第何時で並べる（#3874）。第何時は目録（index.json）で引く。
+describe('StudentClassAssignments — same lesson date by the session number (#3874)', () => {
+    const INDEX = {
+        units: [
+            {
+                name: 'chat',
+                version: '0.1.1',
+                title: 'チャットを作ろう',
+                schoolType: 'jhs',
+                times: [
+                    { id: 'chat-3', name: 'three', number: 3, title: '3 時間め' },
+                    { id: 'chat-5', name: 'five', number: 5, title: '5 時間め' },
+                ],
+            },
+        ],
+    };
+    const sameDay = {
+        groupId: 'g1',
+        className: '6年1組',
+        topics: [],
+        todayAssignmentId: 'pin',
+        assignments: [
+            { classroomId: 'pin', name: '今日', topic: null, sortDate: '2026-12-16', status: 'todo' },
+            // 第 5 時を先に作った（サーバーは作った順で返す）。目録が無ければ、あとで作った第 3 時が新しいほう。
+            {
+                classroomId: 's5',
+                name: '第5時',
+                topic: null,
+                sortDate: '2026-12-15',
+                status: 'submitted',
+                standardSource: { id: 'chat-5', version: '0.1.1' },
+            },
+            {
+                classroomId: 's3',
+                name: '第3時',
+                topic: null,
+                sortDate: '2026-12-15',
+                status: 'submitted',
+                standardSource: { id: 'chat-3', version: '0.1.1' },
+            },
+        ],
+    };
+    const rowIds = () =>
+        screen
+            .getAllByTestId(/^class-assignment-row-/)
+            .map((el) => el.getAttribute('data-testid').replace('class-assignment-row-', ''));
+
+    beforeEach(() => resetStandardIndexCache());
+    afterEach(() => {
+        delete global.fetch;
+    });
+
+    test('past lessons on the same day go by the larger session number first, like the teacher board', async () => {
+        global.fetch = jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve(INDEX) }));
+        renderScreen({ classAssignments: sameDay, now: Date.parse('2026-12-16T03:00:00Z') });
+        await waitFor(() => expect(rowIds()).toEqual(['s5', 's3']));
+        expect(global.fetch.mock.calls[0][0]).toMatch(/index\.json$/);
+    });
+
+    test('keeps the server order when the catalog cannot be read', async () => {
+        global.fetch = jest.fn(() => Promise.reject(new Error('offline')));
+        renderScreen({ classAssignments: sameDay, now: Date.parse('2026-12-16T03:00:00Z') });
+        await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+        expect(rowIds()).toEqual(['s3', 's5']);
     });
 });

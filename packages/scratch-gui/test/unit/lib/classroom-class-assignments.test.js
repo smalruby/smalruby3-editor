@@ -155,6 +155,61 @@ describe('classAssignmentGroups', () => {
     test('empty without assignments', () => {
         expect(classAssignmentGroups(null, now, tz)).toEqual({ today: null, past: [], later: [], laterCount: 0 });
     });
+
+    // 同じ授業日の課題は、先生の［授業］（buildAssignmentSections）と同じく第何時で並べる（#3874）。
+    describe('sessions on the same lesson date go by the session number like the teacher board', () => {
+        const base = (assignments) => ({ groupId: 'g1', topics: [], todayAssignmentId: 'pin', assignments });
+        const pin = item('pin', '2026-12-14');
+
+        test('past: same day goes by the larger session number first, not by the server order', () => {
+            // サーバーは作った順（第 3 時 → 第 5 時）で返す。
+            const data = base([pin, item('s3', '2026-12-10'), item('s5', '2026-12-10'), item('s1', '2026-12-07')]);
+            const groups = classAssignmentGroups(data, now, tz, { numberOf: { s3: 3, s5: 5, s1: 1 } });
+            expect(ids(groups.past)).toEqual([[null, ['s5', 's3', 's1']]]);
+            // 第 5 時を先に作っていても同じ。
+            const reversed = base([pin, item('s5', '2026-12-10'), item('s3', '2026-12-10')]);
+            expect(ids(classAssignmentGroups(reversed, now, tz, { numberOf: { s3: 3, s5: 5 } }).past)).toEqual([
+                [null, ['s5', 's3']],
+            ]);
+        });
+
+        test('upcoming: same day goes by the smaller session number first; undecided by the session number', () => {
+            const data = base([
+                pin,
+                item('u4', '2026-11-01T00:00:00.000Z', { lessonDateUndecided: true }),
+                item('d5', '2026-12-21'),
+                item('u2', '2026-11-02T00:00:00.000Z', { lessonDateUndecided: true }),
+                item('d3', '2026-12-21'),
+                item('d0111', '2027-01-11'),
+            ]);
+            const groups = classAssignmentGroups(data, now, tz, { numberOf: { u4: 4, d5: 5, u2: 2, d3: 3 } });
+            expect(ids(groups.later)).toEqual([[null, ['d3', 'd5', 'd0111', 'u2', 'u4']]]);
+        });
+
+        test('assignments without a session number fall back to the server order and do not break', () => {
+            const data = base([
+                pin,
+                item('x1', '2026-12-10'),
+                item('s4', '2026-12-10'),
+                item('x2', '2026-12-10'),
+                item('s2', '2026-12-10'),
+                item('y1', '2026-12-21'),
+                item('t3', '2026-12-21'),
+                item('y2', '2026-12-21'),
+                item('v1', '2026-11-01T00:00:00.000Z', { lessonDateUndecided: true }),
+                item('w1', '2026-11-02T00:00:00.000Z', { lessonDateUndecided: true }),
+                item('v2', '2026-11-03T00:00:00.000Z', { lessonDateUndecided: true }),
+            ]);
+            const groups = classAssignmentGroups(data, now, tz, { numberOf: { s4: 4, s2: 2, t3: 3, w1: 1 } });
+            // 先生と同じ: 番号の無いものは番号のあるものの後ろ（過ぎた課題は向きが逆なので前）、その中は作った順。
+            expect(ids(groups.past)).toEqual([[null, ['x2', 'x1', 's4', 's2']]]);
+            expect(ids(groups.later)).toEqual([[null, ['t3', 'y1', 'y2', 'w1', 'v1', 'v2']]]);
+            // 目録が読めない（番号が 1 つも無い）ときは、いままでの順。
+            const noIndex = classAssignmentGroups(data, now, tz);
+            expect(ids(noIndex.past)).toEqual([[null, ['s2', 'x2', 's4', 'x1']]]);
+            expect(ids(noIndex.later)).toEqual([[null, ['y1', 't3', 'y2', 'v1', 'w1', 'v2']]]);
+        });
+    });
 });
 
 describe('todayAssignmentOf', () => {

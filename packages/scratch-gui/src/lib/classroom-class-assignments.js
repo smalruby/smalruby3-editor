@@ -12,6 +12,7 @@ import {
     lessonDateKey,
     localDateKey,
 } from './classroom-class-list-summary.js';
+import { compareLessonOrder } from './classroom-group-utils.js';
 
 /** 一覧の状態（自分の席番号での状態）。 */
 const CLASS_ASSIGNMENT_STATUSES = ['todo', 'inProgress', 'submitted', 'returned'];
@@ -94,16 +95,20 @@ const todayAssignmentOf = (data, now) => {
  * 1. 今日の課題（`todayAssignmentOf`。📌 か、授業日が今日）は一覧の上の帯にだけ出す（一覧の行から外す）。
  * 2. 授業日が今日かそれより前の課題（過ぎた課題）を**新しい順**に並べる。
  * 3. 授業日が先の課題と未定の課題は「これからの課題」にまとめる（画面では閉じておく）。先の課題は
- *    授業日の近い順、未定の課題はその後ろにサーバーの順（作った順）で並べる。
+ *    授業日の近い順、未定の課題はその後ろに第何時の順で並べる。
+ * 同じ授業日の課題は、先生の［授業］（`buildAssignmentSections`）と同じ `compareLessonOrder` で第何時の順に並べる
+ * （過ぎた課題は大きい順、先の課題は小さい順・#3874）。第何時が分からない課題は、サーバーの順（作った順）で決める。
  * どちらもトピックの節に分け、トピックはクラスの順（`classAssignmentSections` と同じ）。
  * 「授業をした課題か」は授業日で決める（生徒の参加の記録で決める形は、あとの EPIC）。
  * @param {?object} data - class-assignments の応答
  * @param {number} now - いまの時刻（ms epoch）
- * @param {string} [timeZone] - 時間帯（テスト用。既定は利用者の時間帯）
+ * @param {?string} [timeZone] - 時間帯（テスト用。null / 省略で利用者の時間帯）
+ * @param {object} [options] - options
+ * @param {object} [options.numberOf] - classroomId → 標準課題の第何時（`standardTimeNumbers`。目録が読めなければ空）
  * @returns {{today: ?{assignment: object, pinned: boolean}, past: Array<{topic: ?string, assignments: Array<object>}>,
  *   later: Array<{topic: ?string, assignments: Array<object>}>, laterCount: number}} 帯・過ぎた課題・これからの課題
  */
-const classAssignmentGroups = (data, now, timeZone) => {
+const classAssignmentGroups = (data, now, timeZone, { numberOf = {} } = {}) => {
     const assignments = (data && Array.isArray(data.assignments) && data.assignments) || [];
     const topics = (data && Array.isArray(data.topics) && data.topics) || [];
     const today = todayAssignmentOf(data, now);
@@ -112,17 +117,21 @@ const classAssignmentGroups = (data, now, timeZone) => {
     const past = [];
     const upcoming = [];
     const undecided = [];
+    const numberOfItem = (item) =>
+        numberOf && Number.isInteger(numberOf[item.classroomId]) ? numberOf[item.classroomId] : Infinity;
     assignments.forEach((item, order) => {
         if (!item || item.classroomId === todayId) return;
         const key = isClassAssignmentDateUndecided(item) ? null : lessonDateKey(item, timeZone);
-        if (!key) undecided.push(item);
-        else if (key <= todayKey) past.push({ item, key, order });
-        else upcoming.push({ item, key, order });
+        // 作った順は、サーバーの順（トピックの中は授業日の古い順・同じ日は作った順）で表す。
+        const entry = { item, date: key || '', number: numberOfItem(item), made: order };
+        if (!key) undecided.push(entry);
+        else if (key <= todayKey) past.push(entry);
+        else upcoming.push(entry);
     });
-    // 同じ授業日ならサーバーの順の後ろ（あとから作った課題）を新しいほうにする。
-    past.sort((a, b) => (a.key === b.key ? b.order - a.order : a.key < b.key ? 1 : -1));
-    upcoming.sort((a, b) => (a.key === b.key ? a.order - b.order : a.key < b.key ? -1 : 1));
-    const later = [...upcoming.map((e) => e.item), ...undecided];
+    past.sort((a, b) => compareLessonOrder('past', a, b));
+    upcoming.sort((a, b) => compareLessonOrder('upcoming', a, b));
+    undecided.sort((a, b) => compareLessonOrder('undecided', a, b));
+    const later = [...upcoming, ...undecided].map((e) => e.item);
     return {
         today,
         past: sectionsByTopic(
