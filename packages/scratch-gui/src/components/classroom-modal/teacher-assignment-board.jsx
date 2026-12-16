@@ -689,12 +689,22 @@ const AssignmentRow = ({
                                 data-testid={`classroom-board-expiry-mark-${id}`}
                             >
                                 {'⚠ '}
-                                <FormattedMessage
-                                    defaultMessage="Kept until {date}"
-                                    description="Retention deadline shown on an archived assignment row"
-                                    id="gui.classroom.board.archivedExpires"
-                                    values={{ date: formatShortDate(intl, classroom.expiresAt) }}
-                                />
+                                {/* 期限が切れた課題は、日付ではなく切れたことを出す（#3896）。
+                                    📌 が押せない理由が、行を見ただけで分かるようにする。 */}
+                                {expired ? (
+                                    <FormattedMessage
+                                        defaultMessage="Past retention date"
+                                        description="Row mark on an assignment whose retention date has passed (#3896)"
+                                        id="gui.classroom.board.retentionExpired"
+                                    />
+                                ) : (
+                                    <FormattedMessage
+                                        defaultMessage="Kept until {date}"
+                                        description="Retention deadline shown on an archived assignment row"
+                                        id="gui.classroom.board.archivedExpires"
+                                        values={{ date: formatShortDate(intl, classroom.expiresAt) }}
+                                    />
+                                )}
                             </span>
                         ) : null}
                         {dateValue ? (
