@@ -984,6 +984,15 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             if (token !== sessionTokenRef.current) return;
             urlRejoinCodeRef.current = null;
             setSessionVerified(true);
+            // A session moved by the list, the stream or a URL holds no join code; the check
+            // answers the assignment's current one, which 「出席番号がちがう」 needs (#3871).
+            // Put in before the settings below: the session is set whole from the state as of the
+            // last render, so after them it would set their old values back (Rubytee).
+            const verifiedJoinCode = verifiedJoinCodeFrom(result);
+            const current = classroomStateRef.current;
+            if (verifiedJoinCode && verifiedJoinCode !== current.joinCode) {
+                dispatch(setClassroomSession({ ...current, joinCode: verifiedJoinCode }));
+            }
             // The teacher may turn the class's generative AI on or off after the student joined.
             dispatch(setStudentGenai(result.genai));
             // The teacher may turn Rubytee on or off after the student joined (#1278).
@@ -995,13 +1004,6 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 setStudentTeacherComment(submission.teacherComment);
             }
             studentAssignment.setHasAssignment(!!result.hasAssignment);
-            // A session moved by the list, the stream or a URL holds no join code; the check
-            // answers the assignment's current one, which 「出席番号がちがう」 needs (#3871).
-            const verifiedJoinCode = verifiedJoinCodeFrom(result);
-            const current = classroomStateRef.current;
-            if (verifiedJoinCode && verifiedJoinCode !== current.joinCode) {
-                dispatch(setClassroomSession({ ...current, joinCode: verifiedJoinCode }));
-            }
             // Stay busy until the submissions and the assignment (its starter) answer too
             // (#1825 review M1): the main button may turn into 「この課題で出した作品から続ける」
             // or 「スターターから始める」, so 「つづける」 must not be pressable before we know.

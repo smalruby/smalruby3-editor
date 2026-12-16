@@ -11,6 +11,7 @@ import configureStore from 'redux-mock-store';
 import ClassroomModal from '../../../src/containers/classroom-modal.jsx';
 import { clearPendingKickRequest } from '../../../src/lib/classroom-kick-request-storage.js';
 import { LAST_SEATS_STORAGE_KEY } from '../../../src/lib/classroom-last-seats-storage.js';
+import classroomReducer, { classroomInitialState } from '../../../src/reducers/classroom.js';
 
 const mockLookupClassroom = jest.fn();
 const mockJoinClassroom = jest.fn();
@@ -375,6 +376,25 @@ describe('ClassroomModal: wrong seat after moving to another assignment (#3871)'
         const set = store.getActions().filter((a) => a.type === 'scratch-gui/classroom/SET_SESSION');
         expect(set.length).toBeGreaterThan(0);
         expect(set[set.length - 1]).toEqual(expect.objectContaining({ joinCode: 'XYZ789', sessionToken: 'tok' }));
+    });
+
+    test('keeps the Rubytee setting the same check answers when it puts the join code in', async () => {
+        // The teacher turned Rubytee on after the student moved: the check says so, and putting the
+        // join code in the session must not set the old value back.
+        mockVerifySession.mockResolvedValue({
+            valid: true,
+            hasAssignment: false,
+            submission: null,
+            joinCode: 'XYZ789',
+            rubytee: { enabled: true },
+        });
+        const store = renderModal({ ...MOVED, rubyteeEnabled: false });
+        await act(flush);
+        const state = store
+            .getActions()
+            .reduce(classroomReducer, { ...classroomInitialState, ...MOVED, rubyteeEnabled: false });
+        expect(state.joinCode).toBe('XYZ789');
+        expect(state.rubyteeEnabled).toBe(true);
     });
 
     test("goes to the same assignment's seat selection with the join code the server answers", async () => {
