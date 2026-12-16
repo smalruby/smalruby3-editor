@@ -148,9 +148,10 @@ const ClassroomModal = ({
         ) : null;
     // 今日の課題がいま開いている課題のとき: その画面（参加の完了・おかえりなさい）の見出しに札だけを添える。
     const todayBadge = streamCards && !streamFull ? <StudentStreamTodayBadge kind={streamCards.today.kind} /> : null;
-    // いまの課題が今日の課題でも前回でもないとき（#3854）、おかえりなさいに「いまの課題」のカードを足す。
+    // いまの課題が今日の課題でも前回でもないとき（#3854）、ストリームに「いまの課題」の行を足す。おかえりなさいだけでなく、
+    // 一覧から移った直後（参加の完了・課題パネル）もストリームが画面に置きかわるので、出さないと移った先を続けられない（#3898）。
     // 提出の状態・レッスンはセッションのもの（一覧は開いたときに読んだもので、提出のあとに古くなる）。
-    const streamCurrent = streamFull && phase === 'student-status' && stream.current ? stream.current : null;
+    const streamCurrent = streamFull && stream.current ? stream.current : null;
     const currentStatus = classroomState?.submissionStatus || 'todo';
     const currentLesson = lessonStatus && studentLesson ? studentLesson : null;
     const currentLessonMain = !!currentLesson && !canSubmitAssignment(currentLesson, lessonStatus);

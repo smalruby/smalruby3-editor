@@ -3,7 +3,7 @@
  * 生徒のホーム「クラスのストリーム」（#3810）: いちばん上に今日の課題、その下に「前回」。
  */
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import ClassroomModal from '../../../src/components/classroom-modal/classroom-modal.jsx';
@@ -406,12 +406,53 @@ describe('ClassroomModal with the class stream', () => {
         expect(screen.queryByTestId('classroom-stream-current-submit')).toBeNull();
     });
 
-    test('no current card right after joining, nor when today is the open assignment (#3854)', () => {
-        renderModal({ phase: 'student-joined', classStream: { today: today(), previous: null, current: current() } });
-        expect(screen.queryByTestId('classroom-stream-current')).toBeNull();
-        renderModal({ classStream: { today: today({ isCurrent: true }), previous: null, current: null } });
-        expect(screen.queryByTestId('classroom-stream-current')).toBeNull();
-    });
+    // 一覧から今日でも前回でもない課題へ移った直後（#3898）: 移った先を「いまの課題」の行で出す（開き直さなくてよい）。
+    // 移った直後の画面は参加の完了か課題パネル（課題のページがある課題）で、どちらもストリームに置きかわる。
+    test.each(['student-joined', 'student-assignment'])(
+        '%s right after a move: the assignment moved to gets the current line (#3898)',
+        (phase) => {
+            const onClose = jest.fn();
+            const onSubmitPrevious = jest.fn();
+            renderModal({
+                phase,
+                classStream: { today: today(), previous: previous(), current: current() },
+                classroomState: {
+                    classroomId: 'c1',
+                    groupId: 'g1',
+                    className: '6年1組',
+                    seatNumber: 12,
+                    submissionStatus: null,
+                },
+                onClose,
+                onSubmitPrevious,
+            });
+            expect(screen.getByTestId('classroom-stream-today-start')).toBeInTheDocument();
+            expect(screen.getByTestId('classroom-stream-current')).toBeInTheDocument();
+            expect(screen.getByTestId('classroom-stream-previous')).toBeInTheDocument();
+            fireEvent.click(screen.getByTestId('classroom-stream-current-continue'));
+            expect(onClose).toHaveBeenCalled();
+            fireEvent.click(screen.getByTestId('classroom-stream-current-submit'));
+            expect(onSubmitPrevious).toHaveBeenCalledWith(current());
+        },
+    );
+
+    // 今日の課題・前回の課題へ移ったとき（#3898）は、これまでどおり「いまの課題」の行を出さない
+    // （classStreamOf が current を null にする。今日へ移ったらストリームではなく移った先の画面）。
+    test.each(['student-status', 'student-joined', 'student-assignment'])(
+        '%s: no current card when the open assignment is today or the previous one (#3854, #3898)',
+        (phase) => {
+            renderModal({
+                phase,
+                classStream: { today: today(), previous: previous({ isCurrent: true }), current: null },
+            });
+            expect(screen.queryByTestId('classroom-stream-current')).toBeNull();
+            expect(screen.getByTestId('classroom-stream-previous')).toBeInTheDocument();
+            cleanup();
+            renderModal({ phase, classStream: { today: today({ isCurrent: true }), previous: null, current: null } });
+            expect(screen.queryByTestId('classroom-stream-current')).toBeNull();
+            expect(screen.queryByTestId('classroom-stream-today-start')).toBeNull();
+        },
+    );
 
     test('without a stream the screen is as before', () => {
         renderModal({ classStream: null });
