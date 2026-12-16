@@ -179,6 +179,17 @@ Backlog の Issue（#5 の Kind=EPIC 以外）も、モニターの「AI に始�
 作業机に出す「任せる」系の操作（`act: 'delegate'`）は、必ず `planDelegate` が受けるものだけにする
 （`test/human-action.test.js` が Status × AI Status × Kind × 🙋 × 🧭 を並べて確かめる）。
 
+### follow-up の Issue の入口（#3785）
+
+review・address-review などの worker が作った follow-up の Issue は、結果の `followUps` を受けて daemon が
+Project に入れる（`applyFollowUpEnroll`）。新しい状態は無く、次の既存の状態のどれかで入る:
+
+| follow-up の `mode` | 入る状態 | 出口 |
+|---|---|---|
+| `autopilot`（既定） | Sprint Backlog / — / 🙋 なし（Kind=Issue） | #7（`autopilot-after: #<親>` があれば親の完了まで待つ） |
+| `ask`（仕様・方針の選択・モックアップが要る） | Sprint Backlog / — / 🙋 あり + 質問 | #8（モニターで答えると 🙋 が外れて #7） |
+| `human-task`（人間しかできない作業） | Backlog / — / 🙋 あり | #5（人間が済ませて閉じる・「AI に始めてもらう」） |
+
 ## 状態遷移表
 
 「出口」列が空の状態は存在してはならない（テストが担保）。

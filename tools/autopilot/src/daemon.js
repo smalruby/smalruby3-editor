@@ -51,6 +51,8 @@ const {
     liveWorkerIssuesFromSessions,
     applyResult,
     subIssueSetupIntents,
+    normalizeFollowUps,
+    followUpEnrollPlan,
     hitlDesireFromResult,
     selectMergeCandidates,
     mergeProgressionIntents,
@@ -1721,6 +1723,9 @@ async function dispatchInScope(item, cfg, state, log) {
         if ((phase === 'decompose' || phase === 'release-check') && parsed.result.signal === 'done') {
             await applyDecomposeSubIssueSetup(parsed.result, cfg, log);
         }
+        // レビューなどで作った follow-up を autopilot に乗せる（#3785）。signal を問わない（address-review の (c) は hitl）
+        await applyFollowUpEnroll(parsed.result, { parentBase: baseBranch, parentPrOpen: Boolean(pr), answerStore: state.answerStore }, cfg, log)
+            .catch((e) => log(`#${item.issue}: follow-up enroll failed: ${e.message}`));
         // リリース確認（#2430）のプレビューの URL をモニターの行に出す
         if (phase === 'release-check') {
             releaseCheckHttp.rememberPreview(state, item.issue, parsed.result.previewUrl);
@@ -2613,6 +2618,82 @@ async function applyDecomposeSubIssueSetup(result, cfg, log, deps = {}) {
             log(`decompose #${result.issue}: sub-issue #${num} — ${(applied || []).join(', ')}`);
         } catch (e) {
             log(`decompose #${result.issue}: sub-issue #${num} setup failed: ${e.message}`);
+        }
+    }
+}
+
+/**
+ * worker が作った follow-up の Issue（結果の `followUps`）を、人間の操作なしで autopilot に乗せる（#3785）。
+ * Project に入れて Status / Kind / Size を書き、🤖 autopilot・担当・（人間の判断が要るものだけ）🙋 を付け、
+ * 本文の行頭に `autopilot-base:` / `autopilot-after:` を足す。判断は {@link followUpEnrollPlan}（純粋関数）、
+ * ここは I/O だけ（Project と 🙋 の単一ライターは daemon）。質問（`mode:"ask"`）はモニターと Issue に出す。
+ * 閉じた Issue は入れない。1 件の失敗はほかの follow-up を止めない。
+ * @param {object} result 検証済みの結果（followUps を含む）
+ * @param {object} parent { parentBase, parentPrOpen, answerStore? }
+ * @param {object} cfg { owner, project, repo, projectId, fields, assignee }
+ * @param {function} log
+ * @param {object} [deps] テスト用の差し替え
+ */
+async function applyFollowUpEnroll(result, parent, cfg, log, deps = {}) {
+    const followUps = normalizeFollowUps(result);
+    if (!followUps.length) return;
+    const token = deps.token || await project.botToken();
+    const readToken = deps.readToken || await project.readToken();
+    const io = {
+        listItems: deps.listItems || project.listItems,
+        addIssue: deps.addIssue || project.addIssue,
+        applyIntents: deps.applyIntents || project.applyIntents,
+        getIssueMeta: deps.getIssueMeta || project.getIssueMeta,
+        editLabels: deps.editLabels || project.editLabels,
+        addAssignees: deps.addAssignees || project.addAssignees,
+        updateIssueBody: deps.updateIssueBody || project.updateIssueBody,
+        branchExists: deps.branchExists || project.branchExists,
+        recordQuestions: deps.recordQuestions || (parent.answerStore
+            ? (n, r) => monitorAnswers.recordHitlQuestions(n, r, { cfg, store: parent.answerStore, log })
+            : null),
+    };
+    const parentBase = parent.parentBase || DEFAULT_BASE_BRANCH;
+    let topicExists = null;
+    if (parentBase !== DEFAULT_BASE_BRANCH && parentBase.startsWith('topic/')) {
+        try { topicExists = await io.branchExists(cfg.repo, parentBase, readToken); }
+        catch (e) { log(`#${result.issue}: follow-up — ${parentBase} の有無を確かめられない: ${e.message}`); }
+    }
+    let byIssue = new Map();
+    try {
+        byIssue = new Map((await io.listItems(cfg.owner, cfg.project, readToken)).map((it) => [it.issue, it]));
+    } catch (e) {
+        log(`#${result.issue}: follow-up — item list failed: ${e.message}`);
+    }
+    const ctx = { projectId: cfg.projectId, fields: cfg.fields };
+    for (const f of followUps) {
+        try {
+            const meta = await io.getIssueMeta(cfg.repo, f.number, readToken);
+            if (!meta || meta.state === 'CLOSED') { log(`#${result.issue}: follow-up #${f.number} は閉じているので入れない`); continue; }
+            const plan = followUpEnrollPlan(f, {
+                parentIssue: result.issue, parentBase, defaultBase: DEFAULT_BASE_BRANCH, topicExists,
+                parentPrOpen: Boolean(parent.parentPrOpen), body: meta.body, labels: meta.labels,
+                assignees: meta.assignees, existing: byIssue.get(f.number) || {}, assignee: cfg.assignee || null,
+            });
+            // 順序が大事: 担当つきの Sprint Backlog（🙋 なし）は次の tick で dispatch される。本文のディレクティブ
+            // （autopilot-after / base）と 🙋・質問を先に書き、Project の Status と担当は最後にする
+            // （途中で拾われて、待たずに develop 宛てで着手しないように）
+            if (plan.bodyPrefix) await io.updateIssueBody(cfg.repo, f.number, `${plan.bodyPrefix}\n\n${meta.body || ''}`, token);
+            if (plan.addLabels.length) await io.editLabels(cfg.repo, f.number, 'issue', { add: plan.addLabels }, token);
+            if (plan.hitl && plan.questions && io.recordQuestions) {
+                await io.recordQuestions(f.number, {
+                    issue: f.number, phase: result.phase, signal: 'hitl',
+                    reason: plan.reason || `#${result.issue} のレビューで出た follow-up。人間の判断が要る`,
+                    questions: plan.questions,
+                });
+            }
+            const itemId = await io.addIssue(cfg.owner, cfg.project, cfg.repo, f.number, token);
+            const applied = plan.intents.length ? await io.applyIntents(ctx, itemId, plan.intents, token) : [];
+            if (plan.addAssignees.length) await io.addAssignees(cfg.repo, f.number, plan.addAssignees, token);
+            log(`#${result.issue}: follow-up #${f.number} を autopilot に乗せた（${f.mode}`
+                + `${(applied || []).length ? `・${applied.join(', ')}` : ''}${plan.base ? `・base ${plan.base}` : ''}`
+                + `${plan.after ? `・after #${plan.after}` : ''}${plan.hitl ? '・🙋' : ''}）`);
+        } catch (e) {
+            log(`#${result.issue}: follow-up #${f.number} の取りこみに失敗: ${e.message}`);
         }
     }
 }
@@ -4169,6 +4250,7 @@ module.exports = {
     markBlocked, getDirectives, forgetDirectives, populateAssigneeDirectives,
     applyLabelHealing, applyAfterWaitLabels, collectHitlAfterWaits, collectStaleWaits, unresolvedAfterFor,
     applyDecomposeSubIssueSetup,
+    applyFollowUpEnroll,
     isGateItem, collectGateContexts, checkAuthHealth, REAUTH_HINT, BOOT_REAUTH_HINT,
     bootProjectInfo, humanPauseFilePath, persistHumanPause, restoreHumanPause,
     recordAuthFailure, handleProcessError, installProcessSafetyNet,
