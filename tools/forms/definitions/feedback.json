@@ -36,6 +36,12 @@
       "required": true
     },
     {
+      "key": "reply",
+      "type": "PAGE_BREAK",
+      "title": "プログラムとお返事の連絡先",
+      "helpText": "どちらも、書かなくても送れます。"
+    },
+    {
       "key": "program",
       "id": 1921364033,
       "entry": "1043071566",
@@ -45,16 +51,10 @@
       "required": false
     },
     {
-      "key": "reply",
-      "type": "PAGE_BREAK",
-      "title": "お返事のための連絡先",
-      "helpText": "お返事をメールでもほしいときや、詳しくうかがってよいときは、メールアドレスを書いてください（書かなくても送れます）。メールアドレスは掲載しません。"
-    },
-    {
       "key": "replyEmail",
       "type": "TEXT",
       "title": "メールアドレス（任意）",
-      "helpText": "",
+      "helpText": "お返事をメールでもほしいときや、詳しくうかがってよいときに書いてください。メールアドレスは掲載しません。",
       "required": false,
       "validation": "EMAIL"
     },
