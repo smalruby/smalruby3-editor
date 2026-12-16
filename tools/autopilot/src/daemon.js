@@ -39,6 +39,7 @@ const {
     shouldCleanupWorktree,
     selectLeftoversToStop,
     TERMINAL_STATUSES,
+    selectClosedAnswerIssues,
     AUTOPILOT_BRANCH_PREFIX,
     parseAssigneeDirective,
     selectActionable,
@@ -3257,6 +3258,7 @@ async function readContinuationRemainingCount(issue, log, deps = {}) {
  * Awaiting Continuation（#906/#912）の item は continuation ファイルの残タスク数も
  * `continuationRemaining` として添える（#913・monitor.js のバッジ表示用）。
  * 再入防止つき（前回の refresh が走っていればスキップ）。読み取り専用（Project は書かない）。
+ * ローカルの書き込みは、モニターの答えの置き場から閉じた Issue の項目を消すことだけ（#3786・{@link pruneClosedMonitorAnswers}）。
  */
 async function refreshBoard(cfg, state, log, deps = {}) {
     if (state.boardRefreshing) return;
@@ -3281,6 +3283,8 @@ async function refreshBoard(cfg, state, log, deps = {}) {
             items = await listItems(cfg.owner, cfg.project, token, { force: Boolean(deps.forceFetch) });
             state.itemsCache = { items, at: cfg.now() };
         }
+        // 閉じた Issue の答え・質問をモニターの答えの置き場から片づける（#3786。起動時の最初の読み直しも通る）
+        pruneClosedMonitorAnswers(items, state, log);
         // 先に表示対象へ絞る: selectBoardItems（= isAssignee）はディレクティブ非依存なので、
         // owner 解決の**前**に非終端 &「自分が Assignees のいずれか」だけへ限定できる。これで
         // 終端 Status や他人の multi-assignee item の本文 fetch を避ける（#938・
@@ -3364,6 +3368,24 @@ async function refreshBoard(cfg, state, log, deps = {}) {
     } finally {
         state.boardRefreshing = false;
     }
+}
+
+/**
+ * モニターの答えの置き場から、Project の Status が終端の Issue の項目を消す（#3786）。
+ * 判定は phases.js の selectClosedAnswerIssues。worker が実行中の Issue は触らない。
+ * @param {object[]} items listItems の結果
+ * @param {object} state { answerStore, running }
+ * @param {Function} log
+ * @returns {number[]} 消した Issue の番号
+ */
+function pruneClosedMonitorAnswers(items, state, log) {
+    const store = state && state.answerStore;
+    if (!store || typeof store.prune !== 'function') return [];
+    const running = state.running || new Map();
+    const targets = selectClosedAnswerIssues(store.issues(), items).filter((n) => !running.has(n));
+    const removed = store.prune(targets);
+    if (removed.length) log(`monitor answers: pruned closed issues ${removed.map((n) => `#${n}`).join(', ')}`);
+    return removed;
 }
 
 /**

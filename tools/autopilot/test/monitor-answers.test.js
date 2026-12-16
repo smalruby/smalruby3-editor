@@ -11,7 +11,7 @@ const path = require('path');
 const {
     monitorQuestionsMarker, monitorAnswerMarker, planMonitorQuestionsComment, renderMonitorQuestionsComment,
     normalizeMonitorAnswerBody, planMonitorAnswer, planMonitorAnswerComments, renderMonitorAnswersForPrompt,
-    monitorQuestionsView, pruneMonitorReleases, withMonitorReleases, hitlLabelAction, labelActions,
+    monitorQuestionsView, pruneMonitorReleases, selectClosedAnswerIssues, withMonitorReleases, hitlLabelAction, labelActions,
     phasePromptCommand, phaseForItem, HITL_LABEL,
 } = require('../src/phases');
 const {
@@ -159,6 +159,34 @@ test('store: drafts persist to file, take returns only answered entries', () => 
     s2.setQuestions(8, { phase: 'triage', round: 1, questions: QUESTIONS });
     s2.markAnswered(8, {}, [{ q: 'q1' }]);
     assert.equal(s2.take(8).status, 'answered');
+});
+
+test('selectClosedAnswerIssues: 終端 Status の Issue だけを選び、開いている Issue と Project に無い Issue は残す（#3786）', () => {
+    const items = [
+        { issue: 7, status: 'Close' },
+        { issue: 8, status: 'Done' },
+        { issue: 9, status: 'Blocked' },
+        { issue: 10, status: 'In Progress' },
+    ];
+    assert.deepEqual(selectClosedAnswerIssues([7, 8, 9, 10, 11], items), [7, 8]);
+    assert.deepEqual(selectClosedAnswerIssues(['7', '9'], items), [7]);
+    assert.deepEqual(selectClosedAnswerIssues([], items), []);
+    assert.deepEqual(selectClosedAnswerIssues([7], null), []);
+});
+
+test('store: prune で閉じた Issue の答え・質問を消し、ファイルにも残さない（#3786）', () => {
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ap-answers-')), 'monitor-answers.json');
+    const s1 = createAnswerStore({ file, now: () => 0 });
+    s1.setQuestions(7, { phase: 'review', round: 2, questions: QUESTIONS });
+    s1.markAnswered(7, {}, [{ q: 'q1' }]);
+    s1.setQuestions(8, { phase: 'triage', round: 1, questions: QUESTIONS });
+    assert.deepEqual(s1.issues(), [7, 8]);
+    assert.deepEqual(s1.prune([7, 7, 99]), [7]);
+    assert.deepEqual(s1.list().map((q) => q.issue), [8]);
+    assert.deepEqual(s1.prune([]), []);
+    const s2 = createAnswerStore({ file });
+    assert.equal(s2.get(7), null);
+    assert.equal(s2.get(8).status, 'open');
 });
 
 test('answerOnce: memo only saves locally, proceed calls onProceed once and marks answered', async () => {
