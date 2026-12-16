@@ -225,6 +225,21 @@ describe('TeacherAssignmentBoard — retention (B4: red only within 7 days)', ()
         expect(byTestId('classroom-board-retention-c1')).not.toBeInTheDocument();
     });
 
+    test('past the deadline: the row mark says the retention date has passed, not the date (#3896)', () => {
+        const expiresAt = new Date(Date.now() - 60 * 1000).toISOString();
+        renderBoard({
+            classrooms: [
+                classroom({ classroomId: 'c1', expiresAt }),
+                classroom({ classroomId: 'c2', assignmentName: '課題2', expiresAt: inDays(5) }),
+            ],
+        });
+        const expired = byTestId('classroom-board-expiry-mark-c1');
+        expect(expired.textContent).toContain('Past retention date');
+        expect(expired.textContent).not.toContain('Kept until');
+        // ほかの行の「⚠ 保存期限: {date}」は変えない。
+        expect(byTestId('classroom-board-expiry-mark-c2').textContent).toContain('Kept until');
+    });
+
     test('the warning download button downloads that one assignment', () => {
         const onDownloadClassAll = jest.fn();
         renderBoard({
