@@ -210,11 +210,11 @@ function plan_(form, def) {
 /**
  * Set where a section end goes: CONTINUE / SUBMIT, or the PAGE_BREAK with that key.
  * @param {string} target - The target in the definition.
- * @param {object} byKey - The applied items by key.
+ * @param {object} byKey - The applied items by key (already typed: a PAGE_BREAK is a PageBreakItem).
  * @param {function(*): void} set - Receives the navigation type or the page item.
  */
 function setGoTo_(target, byKey, set) {
-    set(FormApp.PageNavigationType[target] || byKey[target].asPageBreakItem());
+    set(FormApp.PageNavigationType[target] || byKey[target]);
 }
 
 /**
@@ -269,7 +269,7 @@ function apply_(form, def) {
         typed.setChoices(
             d.choices.map(function (value) {
                 var to = d.goTo[value] || 'CONTINUE';
-                return FormApp.PageNavigationType[to] ? typed.createChoice(value, FormApp.PageNavigationType[to]) : typed.createChoice(value, byKey[to].asPageBreakItem());
+                return FormApp.PageNavigationType[to] ? typed.createChoice(value, FormApp.PageNavigationType[to]) : typed.createChoice(value, byKey[to]);
             }),
         );
     });
