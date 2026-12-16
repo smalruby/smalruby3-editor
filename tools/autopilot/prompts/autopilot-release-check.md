@@ -171,6 +171,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      直しの sub-issue の PR の**変えたファイル**（`bin/bot-gh pr view <PR> --json files`）を読み、観点ごとに次のどれかにする:
      - **OK で、直しが画面に触れていない** → OK を引き継ぐ。観点の見出しと `- OK:` は前のままにし、本文に
        `rc.carryOverLine(R)`（`- 引き継ぎ: round R で OK`）の行を足す（手で書かない）。開く・するは短くしてよい。
+       ペルソナの問いの行は前のまま残す（`missingPersonaQuestions` は引き継いだ観点にも問いを求める）。
        確認ページはこの観点の答えを初めから OK で埋める（人間はそのまま送れる。変えたいときだけ変える）。
      - **OK だが、直しが画面に触れた** → **変わった条件だけ**を確かめる観点にする（観点の全文を載せ直さない）。
        `- 出どころ:` に、触れた直しの sub-issue と PR を書く。引き継ぎの行は書かない。

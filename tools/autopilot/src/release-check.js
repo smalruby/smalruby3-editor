@@ -601,7 +601,8 @@ function releasePreviewLine(status, url, base = 'develop') {
  * モニターのダイアログに見せるもの（純粋関数）。いちばん新しい round の観点のコメントと、その round の
  * 結果を送ってあるか。観点のコメントが無ければ check は null。
  * @param {Array<{id:(number|string), body?:string, user?:object}>} comments トラッカーの会話コメント
- * @returns {{check:({round:number, id:(number|string|null), body:string, points:object[], previewUrl:(string|null)}|null),
+ * @returns {{check:({round:number, id:(number|string|null), body:string,
+ *   points:Array<{id:string, title:string, body:string, carriedFrom:(number|null)}>, previewUrl:(string|null)}|null),
  *   reviewed:boolean}}
  */
 function releaseCheckView(comments) {
@@ -611,8 +612,13 @@ function releaseCheckView(comments) {
     const c = checks.filter((x) => x.round === round).pop().comment;
     const body = String(c.body || '');
     const reviewed = roundsOf(comments, REVIEW_RE).some((x) => x.round === round);
+    // 引き継いだ観点（#3888）は、モニターの「確認の結果を書く」でも初めから OK にできるよう、正しい引き継ぎだけを carriedFrom に読む
+    const points = parseReleaseCheckPoints(body).map((pt) => {
+        const from = parseCarryOver(pt.body);
+        return { ...pt, carriedFrom: isValidCarryOver(from, round) ? from : null };
+    });
     return {
-        check: { round, id: c.id == null ? null : c.id, body, points: parseReleaseCheckPoints(body), previewUrl: releasePreviewUrl(body) },
+        check: { round, id: c.id == null ? null : c.id, body, points, previewUrl: releasePreviewUrl(body) },
         reviewed,
     };
 }
