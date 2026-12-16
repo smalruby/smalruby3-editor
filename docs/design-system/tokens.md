@@ -1,6 +1,6 @@
 # トークン
 
-上流（Scratch）の GUI のデザイントークンの一覧と、スモウルビーの独自の画面のための別名（`smalruby-tokens.css`）の一覧。
+上流（Scratch）の GUI のデザイントークンの一覧と、スモウルビーの独自の画面のための別名（`smalruby-tokens.css`）・重なり順（`smalruby-z-index.css`）の一覧。
 
 - **値の正は上流 scratch-editor tag `v13.7.2` の CSS**（`packages/scratch-gui/src/css/`）。下の値は tag から取り出したもの（`git show v13.7.2:packages/scratch-gui/src/css/<ファイル>`）。
 - トークンは **PostCSS の変数**（`postcss-simple-vars`。書き方は Sass と同じ `$name`）だけ。CSS のカスタムプロパティ（`--*`）は無い。例外はブロックの色で、scratch-blocks が実行時に `--colour-*` を書き出す（[`blocks.md`](blocks.md)）。
@@ -97,9 +97,95 @@
 | `h2` | `font-size: 1.5rem`・`font-weight: bold` |
 | `p` | `font-size: 1rem`・`line-height: 1.5em` |
 
-## 重なり順（`z-index.css`）
+## 重なり順（z-index）
 
-画面全体の重なり順だけを置くファイル。部品の中だけの `z-index` はここに無い。上から下へ、値の小さい順。
+画面全体の重なり（global stack）の順。値の正は 2 つのファイル。
+
+- 上流の層: `packages/scratch-gui/src/css/z-index.css`（上流のまま。変えない）。
+- スモウルビーの層: `packages/scratch-gui/src/css/smalruby-z-index.css`（上流のファイルを読み込み、意味の名前で足す）。
+  `smalruby-tokens.css` がこのファイルを読み込むので、独自の画面は `smalruby-tokens.css` を読み込めば両方を使える。
+
+`postcss-simple-vars` は足し算ができないので、トークンの値は数で書き、同じ層は別名（`$z-index-menu-bar-balloon: $z-index-loader;`）で表す。
+層の上下の約束は、値の差ではなく下の表と unit テスト（`packages/scratch-gui/test/unit/css/smalruby-z-index.test.js`）で守る。
+
+### 決まり
+
+- **画面全体の重なりに関わる値は、必ずトークンで書く。** Smalruby のファイル（`.prettierignore` のホワイトリストの CSS）と、
+  上流のファイルの Smalruby のマーカーの中で、3 桁以上の z-index を数で書く（`$z-index-xxx: 9000;` のように変数へ数で入れるのも同じ）と、検査（`packages/scratch-gui/scripts/check-z-index.mjs`。scratch-gui の `npm run lint:z-index`・
+  `bin/lint-changed`・CI の lint）が落ちる。部品の中だけの重なり（2 桁までの小さな値で、その部品の中の並びだけを決めるもの）は直書きでよい。
+- **新しい層は、下の表と `smalruby-z-index.css` のトークンを同じ PR で足す。** 層の順の約束を足したら、unit テストの並びにも足す。
+- **モーダルや幕の重なりを上げるときは、その上に出るもの（Google Picker・アラート・トースト）を表で確かめる。**
+  スマホのモーダルの幕を 10000 に上げたとき、Google Picker（既定でおよそ 1001）がその下に隠れてフォルダを選べなくなった。
+- 上流のファイルの元の直書き（`debug-modal.css` の 510・`oldtimey-mode.css` の 500）はそのままにする。上流のファイルに Smalruby が
+  足した行は、マーカーの中でトークンを使う（`menu-bar.css` の新しい版の知らせ）。
+
+### PC の画面の層（下から上）
+
+PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに、レッスン・クラス管理などの層が入る。
+
+| トークン | 値 | 何を出すか | なぜその順か |
+|---|---|---|---|
+| （ツールボックス）〜 `$z-index-stage-question` | `40`〜`49` | ブロックの画面・ステージの部品 | 上流の層（下の「上流の層」） |
+| `$z-index-ruby-toolbar-popup` | `100` | Ruby タブのツールバーの開くメニュー | Ruby のエディタ（Monaco）の上 |
+| `$z-index-lesson-quiz-shield` | `459` | レッスンのクイズのあいだの受け皿 | 下の画面を押せなくし、上のヒント・課題バーは押せるようにする |
+| `$z-index-lesson-hint-minimized` | `460` | 小さくしたヒントの札・「ヒントを見てみよう」 | 受け皿の上、課題バーの全文の下（全文を隠さない） |
+| `$z-index-lesson-task-bar-pinned` | `470` | 課題バーの全文のパネル（開いたまま） | 小さくしたヒントの札の上 |
+| `$z-index-lesson-readiness-check` | `479` | じゅんびチェックのパネル | 課題バーの全文の上、「できた！」の下 |
+| `$z-index-card` | `480` | チュートリアルのカード・「できた！」など（上流） | |
+| `$z-index-tooltip-overlay` | `481` | 吹き出しの幕（上流） | |
+| `$z-index-floating-panel` | `485` | 動かせるパネルの幕（先生のパネル・アクティビティ図） | メニューバーのメニューとモーダルの下。マウスの操作は後ろへ通す |
+| `$z-index-lesson-part-names` | `489` | 部分の名前の札の幕 | 吹き出しを読みながら操作するので、吹き出しと課題バーの下 |
+| `$z-index-tooltip` | `490` | 吹き出し・ヒントの吹き出し（上流） | |
+| `$z-index-menu-bar` | `491` | メニューバー・課題バー（上流） | |
+| `$z-index-lesson-readiness-offer` | `495` | 「先にじゅんびチェックをする？」 | 自動で出るヒントに隠れないよう吹き出しと課題バーの上、モーダルの下 |
+| `$z-index-menu-bar-balloon` | `500`（= `$z-index-loader`） | メニューバーから出す吹き出し（新しい版の知らせ・ウェルカム・「提出しよう」） | メニューバーの上、モーダルの下 |
+| `$z-index-modal-overlay` / `$z-index-modal` | `501` / `510` | モーダルの幕・モーダル（上流） | デバッグのモーダルの幕も 510（上流の直書き） |
+| `$z-index-alerts` | `520` | アラート（スモウルビーで 490 から上げた） | セッション切れをモーダルの上に出す |
+| `$z-index-toast` | `600` | トースト（操作の結果の知らせ・先生の退室依頼） | モーダルとアラートの上 |
+| `$z-index-drag-layer` | `1000` | ドラッグの層（上流） | |
+| `$z-index-ruby-value-report` | `1000`（= `$z-index-drag-layer`） | Ruby タブの値の吹き出し | エディタの外へ出ても見える |
+| `$z-index-stage-header` など | `1010`〜`5000` | ドラッグ中・色を選ぶ・全画面のステージ（上流） | |
+| `$z-index-context-menu` | `10000` | 右クリックのメニュー（上流） | いつも一番上 |
+| `$z-index-classroom-projection` | `10000`（= `$z-index-context-menu`） | クラス管理の［⛶ 映す］の画面 | 画面全体をおおう |
+
+モーダルの中だけの重なり（全体ではモーダルの 510 の中に収まる）:
+
+| トークン | 値 | 何を出すか |
+|---|---|---|
+| `$z-index-teacher-header-menu` | `1000` | 先生のモーダルのヘッダーの開くメニュー（アバター・お知らせのボタン・ログアウトの確認） |
+| `$z-index-teacher-notifications-panel` | `1001` | お知らせのパネル（ベルの下） |
+| `$z-index-teacher-notifications-popup` | `1002` | お知らせのパネルの中の開くメニュー |
+
+### スマホの画面の層（下から上）
+
+スマホの画面（`body.smalruby-mobile-mode`。MobileGui。横長で使う）。上のバー・サイドレールなどを、タブの中身と PC の層（モーダルの 510・トーストの 600 も含む）の上に置く。
+
+| トークン | 値 | 何を出すか | なぜその順か |
+|---|---|---|---|
+| `$z-index-mobile-sprite-panel` | `100` | スプライトのタブの一覧 | タブの中身（Blockly のツールボックス 40 など）を覆う |
+| `$z-index-mobile-paint-toolbar-toggle` | `100` | 絵のエディタのツールバーを開け閉めするボタン | 絵のエディタの上の段（1 + sticky）の上 |
+| `$z-index-mobile-backpack` | `200` | 画面の下に開くバックパック | スプライトの一覧の上（落とす先として見える）、ドラッグの層（1000）の下 |
+| `$z-index-mobile-bar` | `9000` | 上のバー・下のタブ | タブの中身・エディタ・Monaco の上 |
+| `$z-index-mobile-side-rail` | `9200` | 左のサイドレール | バーの上 |
+| `$z-index-mobile-notice` | `9300` | スマホの使い方の案内 | サイドレールの上、ドロワーの下（操作を塞がない） |
+| `$z-index-mobile-drawer-backdrop` / `$z-index-mobile-drawer` | `9500` / `9501` | ドロワー（メニュー）の幕とドロワー | 下の層をすべて隠す |
+| `$z-index-mobile-react-modal-overlay` | `9999` | react-modal の幕（スマホのときだけ上流の 510 から上げる） | ドロワーの上 |
+| `$z-index-mobile-modal-overlay` | `10000` | 共有の Modal の幕・ウェルカム | モーダルのあいだはサイドレールを押せない |
+| `$z-index-mobile-orientation-gate` | `10000`（= `$z-index-mobile-modal-overlay`） | 横向きにしてもらう画面 | 横向きにするまで先へ進めない |
+| `$z-index-google-picker-backdrop` / `$z-index-google-picker` | `10100` / `10101` | Google Picker の幕と Picker（スマホのときだけ） | モーダルから開くので、モーダルの幕の上 |
+
+### 外のライブラリの層
+
+外のライブラリが body の直下に出す画面は、ライブラリの既定の z-index で出る。Smalruby のモーダルより上に出す必要があるときは、
+上の表に層を足し、`smalruby-z-index.css` のトークンで上げる（スマホの画面だけなど、要る所に限る）。
+
+| ライブラリ | 既定の z-index | 出し方 | Smalruby の扱い |
+|---|---|---|---|
+| Google Picker（`.picker-dialog-bg`・`.picker-dialog`） | およそ `1001`（Google が決める） | body の直下 | PC はそのまま（モーダル 510 の上に出る）。スマホはモーダルの幕（10000）の下に隠れるので、`$z-index-google-picker-backdrop` / `$z-index-google-picker` に上げる（`mobile-gui.css`） |
+
+### 上流の層（`z-index.css`）
+
+上流のファイルの値。部品の中だけの `z-index` はここに無い。上から下へ、値の小さい順。
 
 | トークン | 値 | 使う CSS | メモ |
 |---|---|---|---|
@@ -212,7 +298,7 @@
 | `$size-command-list-width` / `$space-command-list-row` / `$size-category-bar` | `15rem`（240px）/ `0.25rem`（4px）/ `4px` | 命令一覧の幅・行の上下の余白・行の左のなかまの色の帯（[`components/command-list.md`](components/command-list.md)） |
 | `$size-dialog-width` | `28rem`（448px） | クラス管理の確認のダイアログの幅（狭い画面では画面の幅 - 2rem まで縮む） |
 | `$space-toast-edge` / `$size-toast-width` | `1.5rem`（24px）/ `24rem` | クラス管理のトースト（操作の結果の知らせ）の画面の端（左・下）からの余白と幅（[`components/alerts.md`](components/alerts.md) の「知らせの使い分け」） |
-| `$z-index-toast` / `$duration-toast-enter` | `600` / `0.2s` | トーストの重なり順（モーダル 510・上流のアラート 520 の上）と出るときの動きの時間 |
+| `$duration-toast-enter` | `0.2s` | トーストが出るときの動きの時間（トーストの重なり順 `$z-index-toast` は上の「重なり順（z-index）」） |
 | `$color-skeleton` / `$color-skeleton-highlight` | `rgba(87, 94, 117, 0.13)` / `rgba(255, 255, 255, 0.7)` | 読みこみ中の灰色の棒・板の地と、その上を流れる光（[`components/loading.md`](components/loading.md)） |
 | `$size-skeleton-text` / `$size-loading-ring` / `$size-loading-ring-line` | `0.8em` / `1.75rem`（28px）/ `3px` | 一部の文字の棒の高さ、全体の形の輪の大きさと線の太さ |
 | `$duration-skeleton` / `$delay-loading-show` | `1.4s` / `0.2s` | 光が 1 回流れる時間と、読みこみ中の形を出すまでの待ち（すぐ終わる読みこみでちらつかない） |
@@ -233,7 +319,7 @@
 | `$motion-confirm` | `0.15s` | クラス管理の確認が出てくる動きの時間（ダイアログがふわっと出る・オレンジの枠の高さが開く）。何が起きたかが分かる短さ。`prefers-reduced-motion: reduce` では動かさない |
 | `$motion-ai` | `5s` | AI を使うボタンの虹色が 1 周する時間。ゆっくりめぐらせて「AI がやる」ことを示し、急かさない。押せないときと `prefers-reduced-motion: reduce` では止める |
 
-重なり順は別名を作らない。独自のモーダルやメニューは上流の `$z-index-modal` などをそのまま使う。
+重なり順はこの表に置かず、`smalruby-z-index.css` に置く（上の「重なり順（z-index）」）。独自のモーダルやメニューは上流の `$z-index-modal` などをそのまま使う。
 
 ### 名前の付け方のきまり
 

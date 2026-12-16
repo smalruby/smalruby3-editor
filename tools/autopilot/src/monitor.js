@@ -2611,6 +2611,8 @@ async function openRelease(issue) {
         + '<button type="button" class="ibtn ng" data-act="rel-v" data-id="' + esc(p.id) + '" data-v="ng" aria-pressed="false">NG</button></span></div>'
         + '<div class="md">' + renderMiniMarkdown(p.body) + '</div>'
         + '<textarea data-rel-note="' + esc(p.id) + '" aria-label="' + esc(p.id) + ' のコメント" placeholder="コメント（任意）"></textarea></div>').join('');
+    // 前の人間の回の OK を引き継いだ観点（#3888）は、確認ページと同じく初めから OK にする（変えたいときだけ変える）
+    if (!j.reviewed) for (const p of j.check.points) if (Number.isInteger(p.carriedFrom)) setRelVerdict(p.id, 'ok');
   } catch (e) {
     if (relIssue === issue) box.innerHTML = '<div class="muted">観点を読み込めませんでした: ' + esc(e.message) + '</div>';
   }

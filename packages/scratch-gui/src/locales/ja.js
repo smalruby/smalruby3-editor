@@ -710,6 +710,10 @@ export default {
     'gui.classroom.notifications.back': '戻る',
     'gui.classroom.notifications.openAll': 'お知らせを開く',
     'gui.classroom.notifications.pageIndicator': '{current} / {total}',
+    'gui.classroom.notifications.classroomNotFound':
+        'このお知らせの課題は見つかりませんでした。削除されたか、管理できなくなった可能性があります。',
+    'gui.classroom.notifications.classroomArchived':
+        'このお知らせの課題はアーカイブされています。開くには、アーカイブから戻してください。',
     'gui.classroom.classList.title': 'クラス',
     'gui.classroom.classList.archiveConfirmTitle': '「{name}」をアーカイブしますか？',
     'gui.classroom.classList.archiveConfirmNote':
