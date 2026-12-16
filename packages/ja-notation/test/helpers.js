@@ -173,10 +173,16 @@ let loading = null;
 
 /**
  * The parse function of prism (`parse(source)` gives `{value, comments, errors}`), loaded once.
+ * The parse of `@ruby/prism` 2.x takes the UTF-8 bytes of the source.
  * @returns {Promise<function(string): object>} The parse function.
  */
 const prism = () => {
-    if (!loading) loading = loadPrism();
+    if (!loading) {
+        loading = loadPrism().then((parse) => {
+            const encoder = new TextEncoder();
+            return (source, options) => parse(encoder.encode(source), options);
+        });
+    }
     return loading;
 };
 

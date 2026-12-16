@@ -8,7 +8,7 @@
 .overlay {
     position: fixed;
     inset: 0;
-    z-index: 485;
+    z-index: $z-index-floating-panel;
     pointer-events: none;
 }
 

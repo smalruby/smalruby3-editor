@@ -28,7 +28,11 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 
 - 「回」は autopilot の round（観点のコメントの `round=N`）と同じ数。round 1・2 は `release-check.js` の `AI_RELEASE_ROUNDS`。
   仕組みの正は `tools/autopilot/prompts/autopilot-release-check.md` の「1.5 AI が確かめる」と `docs/autopilot/README.md` の「回ごとの進め方」。
-- 4 回目より後（3 回目で NG が出て直したあと）は、3 回目と同じ形で進める。
+- 4 回目より後（3 回目で NG が出て直したあと）は、3 回目と同じ形で進める。ただし、前の回で人間が OK と答え、そのあとの直しが
+  画面に触れていない観点は、worker が OK を引き継いでいる（観点の本文の `- 引き継ぎ: round R で OK`・確認ページのカードの
+  「↩ round R から引き継ぎ」。答えは初めから OK で埋めてある・#3888）。**引き継いだ観点は組に入れず、確かめ直さない・画面も撮らない**。
+  予告の初めに「round R の OK を引き継いだ観点: R1, R4 …（確認ページで初めから OK。変えたいときだけ変えてください）」と伝える。
+  直しが画面に触れた観点は変わった条件だけを、NG だった観点は直しが効いたかだけを確かめる（観点のコメントのとおり）。
 - **このスキルを使うのは 3 回目から**。モニターで EPIC が Release Check・🙋 あり・round 3 以上になったら始める。
   round 1・2 のあいだに人間から頼まれたら、autopilot の進み具合（トラッカーの観点・AI の結果・作った直し）をまとめて伝えるだけにし、
   AI の回の答えをセッションで書かない（worker と二重になる）。autopilot が止まっている・使えないときだけ、セッションの AI が
@@ -139,6 +143,7 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
   - develop 宛て: `autopilot-base:` を書かない。本文に「EPIC #N のリリース確認の Rn で見つけた」と書く。
   - 題名は日本語（`.claude/rules/communication.md`）。担当・Project #4（Status・Kind・Size）・🙋 は `.claude/rules/human-wait.md` の表に合わせる
     （すぐ autopilot に任せるなら Sprint Backlog・🙋 なし。後回しなら 🙋 あり）。
+    **Project #4 には必ず入れる**（入れないと誰も見ずにたまる・#3785）。人間の判断が要るものは 🙋 を付けて `bin/autopilot-ask` で質問を出す（`.claude/rules/human-wait.md`）。
   - 本文の小さな直し（docs の例など）は、人間が「この topic で」と言えば、AI が topic 宛ての PR を作り、CI のあとマージしてよい（`.claude/rules/topic-branches.md`）。
 - 答えを **確認ページの db に下書きで書く**（`answers/round-N`・`status: "draft"`・下の形）。progress.json も更新する。
 
@@ -205,6 +210,9 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 ```
 
 - `verdict` は `ok` / `ng`。まだ決まっていない Rn は `results` に入れない。
+- 確認ページが書いた下書きには、判定がまだ決まっていない Rn（`verdict: null`。メモと途中の `aspects` だけ）も入る。
+  続きから始めるときは読んでよいが、送る前に外す（`normalizeReleaseReviewBody` が断る）。
+- 下書きを書くときは `updatedAt` をいまの時刻にする。ページは、自分が最後に保存したものより古い `updatedAt` の下書きを読み込まない。
 - `decisions` は決定待ち（D1 など）があるときだけ。形は確認ページのテンプレート（`tools/autopilot/templates/release-check/template.html`）に合わせる。
 - `note` には、見た事実・未確認の部分・作った Issue の番号を書く。秘密の値は書かない。
 

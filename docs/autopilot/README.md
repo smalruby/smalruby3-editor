@@ -397,6 +397,16 @@ daemon は、どのフェーズでも worker を起こす直前に、**Issue を
 > merge + daemon 再起動して初めてラベル主体に切り替わる。既存の HITL フィールド値が残っていても
 > daemon はラベルだけを見るので実害はない（Project の HITL 単一選択フィールドは将来削除可）。
 
+### worker を止めてセッションで引き取る（`takeover-worker` スキル）
+
+worker では進めにくい Issue（headful の Playwright と人間のログインが要るもの・人間がセッションで一緒に確かめたいもの）は、
+セッションで「#<N> を引き取って」と頼む（スキル `.claude/skills/takeover-worker/SKILL.md`）。セッションの AI が
+`POST /stop` で worker を止め（Blocked + 🙋）、In Progress・AI Status 空・🙋 なし（state-machine の #19）にして実装・
+敵対的レビュー・直しを済ませ、最後に **Review・AI Status 空・🙋（Issue と PR の両方）**（#12）に戻す。
+書きこみの隙間に tick が来ても worker が起きないよう、順番を守る（引き取るときは AI Status を空にしてから In Progress、
+戻すときは 🙋 を付けてから Review。理由はスキルに書いてある）。
+人間が 🙋 を外したあとは、develop 宛ては address-review、topic 宛ては daemon の自動マージ（#23）で、ふつうの流れに戻る。
+
 ### モニターで答える（質問・選択肢・推奨）
 
 worker が人間に選んでほしいことがあるとき、`signal=hitl` の結果に `questions`（選択肢・一行の説明・AI の推奨）を書く
@@ -414,6 +424,8 @@ worker が人間に選んでほしいことがあるとき、`signal=hitl` の�
 4. 次にその Issue の worker を起こすとき、答え（質問 ID・選んだ選択肢・メモ）を worktree の
    `tmp/autopilot-answers-<issue>.md` に書き、`AUTOPILOT_ANSWERS_FILE` と起動の指示で渡す。worker を起こすと
    置き場からは消える（答えていない質問も、worker を起こし直した時点で古くなるので消す）。
+5. worker が二度と起きない Issue（閉じた・PR がマージされた）の項目は、ボードを読み直すとき（起動時の最初の読み直しを含む）に
+   Project の Status が終端（Close / Done）なら置き場と `monitorQuestions` から消す（`selectClosedAnswerIssues`）。
 
 **画面での見せ方**: 選択肢の `key` は答えのデータ（`POST /answer` の `key`）のための id で、**画面には出さない**。
 選択肢の頭には並び順の印（A・B・C…。26 個を超えたら番号）を出す。畳んだ行の「AI の推奨」と「AI に任せる（推奨 … で進める）」は、
@@ -738,8 +750,21 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
   AI の回で全部 OK なら、マージの案内をせずに次の round の観点をまとめる。**round 3 から**は観点をまとめて 🙋 で人間に渡し、
   セッションの AI が組ごとにホストの Chrome（headful）で画面を動かして人間に見せ、観点ごとに画面を撮って確認ページに載せる。
   人間はページで画面を見ながら判定する。手順の正は `.claude/skills/release-check/SKILL.md`。
+- **前の人間の回で解決済みの観点は聞き直さない**（#3888。人間の決め・2026-12-16）: round 4 から（前の round が人間の回）は、
+  worker が前の round の結果と、その NG から作った直しの PR の変えたファイルを読み、観点を次のように分ける。
+  - 前の round で OK で、直しが画面に触れていない観点は、OK を引き継ぐ。観点の本文に `- 引き継ぎ: round R で OK` の行
+    （`release-check.js` の `carryOverLine`）を足す。確認ページは、その観点の答えを初めから OK で埋め（データの
+    `points[].carriedFrom` と `prefill.results`。`release-page.js` の `carriedOverAnswers`。3 つの観点で判定する回は 3 つとも OK）、
+    カードに「↩ round R から引き継ぎ」と出して畳んでおく。人間はそのまま送れて、変えたいときだけ開いて変える。
+    db に答え（下書き）があれば、そちらが正（人間が外した OK を埋め直さない）。
+    確認ページが使えないときのモニターの「確認の結果を書く」も、同じ観点を初めから OK にする（`releaseCheckView` の `points[].carriedFrom`）。
+  - 前の round で OK でも直しが画面に触れた観点は、変わった条件だけを確かめる観点にする。NG だった観点は、直しが効いたかの
+    条件だけを観点にし、直しを確かめた結果（Issue・PR のコメント）があれば添える。
+  - 「触れたか」は直しの PR の変えたファイルと観点の出どころから worker が決め、迷うものは確かめる側に入れる（抜けより重複）。
+  - 引き継げるのは人間の回の OK だけ（`isValidCarryOver`）。AI の回（round 1・2）の OK は人間がまだ見ていないので、round 3 は
+    全部を聞く。AI の回は今までどおり全部を確かめ直す。
 - **観点ごとの画面**: 確認ページは db の `shots/round-N`（`{round, points:{R1:{shots:[{asset, caption}], aiNote}}}`）を見張り、
-  観点のカードに画面（`/_blob/<asset の id>`。押すと別のタブで大きく開く）と「AI の見立て」を並べる。画面は artifact の asset で、
+  観点のカードに画面（`/_blob/<asset の id>`。押すとページの中で重ねて大きく出し、同じ観点の画面を左右で送れる）と「AI の見立て」を並べる。画面は artifact の asset で、
   セッションの AI が `upload_asset` で上げ、書く前に `release-page.js` の `normalizeReleaseShots` で形を確かめる。
   asset を上げるには、ページが `assets` を宣言している必要がある（新しく作るページは worker が `{"db":{}, "assets":{}}` で作る。
   古いページはセッションの AI が `declare_capabilities` で足す）。
@@ -755,7 +780,10 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
     `**R1**: ❌ NG（機能性 ✅・安全性 ❌・操作性 ✅）` の形で書き、`planReleaseResult` は NG の観点を `ngAspects` に入れて
     直しの sub-issue に書かせる。`aspects` の無い答え（1 回目・モニターのダイアログ）は今までと同じ形。
 - **答え**: ページの保存先（artifact の db）の `answers/round-N` に入る。押すまでは下書き（`status: "draft"`）で、送ると
-  `status: "submitted"` になり、ページは変えられない表示になる。
+  `status: "submitted"` になり、ページは変えられない表示になる。下書きには、判定がまだ決まっていない観点のメモと途中の判定
+  （`verdict: null`）も残し、送る答えには判定のある観点だけを入れる。ページは、打っている最中と、自分が最後に保存したものより
+  古い `updatedAt` の下書きは読み込まない（古いスナップショットでメモを消さない）。それより新しい下書き（セッションの AI が
+  チャットの答えを写したもの）は読み込み、次の保存で消さない。
 - **送ったあとの次の操作を目立たせる**（#2687。人間と同意したモックアップの形）: 答えを送っても、モニターで
   「確認ページの答えを AI に渡す」を押すまで AI は読まない。ページは claude.ai の中で動くので手元のモニターを起こせない。
   そこで次の操作を目立たせ、AI が受け取ったかをページに出す。
@@ -882,7 +910,7 @@ close した leaf、(B) 統合 PR の `Closes #<epic>` で閉じた EPIC、(C) �
    | 分類 | 定義 | autopilot の対応 |
    |---|---|---|
    | **Must** | セキュリティ問題・考慮漏れ（明確なバグ/退行） | **必ず修正する** |
-   | **Question** | 直した方がいいが動作する。稀なコーナーケース | **基本は修正する**（`fix-or-followup`）。よほど大変・効果が小さいときだけ見送り、その場合も **follow-up の sub-issue**（assignee・`🤖 autopilot` なし。enroll は人間が決める）を作って番号を残す。仕様・方針の選択が要るものだけ人間へ（`🙋 HITL` は Review 遷移で既に立つので追加分岐は無い） |
+   | **Question** | 直した方がいいが動作する。稀なコーナーケース | **基本は修正する**（`fix-or-followup`）。よほど大変・効果が小さいときだけ見送り、その場合も **follow-up の sub-issue** を作って番号を残し、結果の `followUps` で daemon に渡す（daemon が人間の操作なしで Project #4 の Sprint Backlog に担当つきで入れ、autopilot が着手する。親が topic 宛てなら同じ topic 宛て。仕様の選択が要るものは 🙋 と質問つき・#3785）。仕様・方針の選択が要るものだけ人間へ（`🙋 HITL` は Review 遷移で既に立つので追加分岐は無い） |
    | **FYI** | 動作・安全性に影響しない改善点（重複・整理の余地） | **簡単なら修正する**（`fix-if-easy`）。ただし振る舞いが変わる・設定値（env / settings / URL パラメータ等）が増える・infra の変更が要るものは見送り、理由を残す |
 
    各指摘の行末には扱い（`修正済み（<sha>）` / `見送り: <理由>。#<follow-up>` / `人間の判断に委ねる: …`）を必ず書く。
@@ -2034,6 +2062,13 @@ Blocked + `🙋 HITL` にする。
 `Resolving Conflicts` にして終わったら元に戻す。clean に merge できる（コンフリクトしていない）
 なら worker を起動せず push だけする。解消できなければ理由をコメントし、🙋 を付けて人間に渡す。
 
+**汚れた worktree（#3841）**: base 追従は、worktree にコミットしていない変更や未追跡のファイルがあると
+merge を始めない（`skipped-dirty`）。ただし未追跡の生成物（Python のキャッシュ `__pycache__/`・`*.pyc`。
+判定は `phases.js` の `classifyDirtyWorktree`）だけなら、`git clean` で消してから追従する。
+ほかの汚れが残るときに resolve-conflict（ボタン・topic 宛ての自動マージ）を頼まれたら、worker を起動しても
+直せないので、同じ頼みを繰り返さずに **Blocked + 🙋** にし、汚れているファイルの一覧をコメントする
+（Status を動かさない上の決まりの例外。🙋 だけでは理由が見えにくく、Blocked なら自動マージの候補からも外れる）。
+
 ### daemon（常駐・本番運用）
 
 実ワークロードは **常駐 daemon** が回す。Project をポーリングし、着手可能な item を並行上限内で
@@ -2362,6 +2397,7 @@ cd tools/autopilot && node --test    # 純粋ロジックの unit テスト（�
 | `tools/autopilot/test/` | unit テスト（状態遷移網羅 `state-machine.test.js` を含む） |
 | `.claude/skills/autopilot/` | 総合サポートスキル（初期化インタビュー→`tmp/autopilot_up.sh` 生成・enroll ショートカット・運用支援。`init autopilot` / `autopilot開始` / `go autopilot` 等で起動） |
 | `.claude/skills/check-autopilot/` | モニタのショートカットに対応する診断・復旧支援スキル |
+| `.claude/skills/takeover-worker/` | worker を止めてセッションで引き取り、人間のレビュー待ち（Review・🙋）まで進めるスキル |
 
 ---
 

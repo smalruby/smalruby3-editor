@@ -1,9 +1,11 @@
+@import '../../css/smalruby-z-index.css';
+
 .bottom-tabs {
     /* top / left / width は JS (visualViewport) で設定 */
     position: fixed;
     top: 0;
     left: 0;
-    z-index: 9000;
+    z-index: $z-index-mobile-bar;
     display: flex;
     align-items: stretch;
     justify-content: space-around;

@@ -241,7 +241,7 @@ test('答えると 🙋 が外れ、Sprint Backlog の Issue は implement で�
     const r = await answerOnce(ctx, { issue: 2552, answers: [{ q: 'q1', key: 'b' }], proceed: true });
     assert.strictEqual(r.status, 200);
     assert.deepStrictEqual(gh.calls.filter((c) => c[0] === 'labels'), [['labels', 2552, 'issue', [HITL_LABEL]]]);
-    assert.deepStrictEqual(state.monitorReleases, { 2552: 5 });
+    assert.deepStrictEqual(state.monitorReleases, { 2552: { at: 5, seenGone: false } });
     // daemon の次の tick: モニターで外した 🙋 は外れた扱い → implement
     const ctxs = withMonitorReleases({}, state.monitorReleases);
     assert.strictEqual(phaseForItem(item, ctxs[2552]), 'implement');
