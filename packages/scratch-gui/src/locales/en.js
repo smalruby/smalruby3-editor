@@ -447,6 +447,8 @@ export default {
     'gui.classroom.error.title': 'An error occurred',
     'gui.classroom.error.joinTitle': 'Could not join',
     'gui.classroom.error.switchSeatTitle': 'Could not switch seats',
+    'gui.classroom.error.switchSeatNoJoinCode':
+        'This assignment has no join code now, so you cannot pick your seat again here. Please tell your teacher your seat number.',
     'gui.classroom.error.seatTaken': 'This seat is already taken. Please choose a different seat.',
     'gui.classroom.error.sessionExpired': 'Your session has expired. Please rejoin the classroom.',
     'gui.classroom.sessionExpiredBanner': 'Session expired.',
