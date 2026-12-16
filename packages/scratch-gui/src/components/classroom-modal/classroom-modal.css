@@ -1936,7 +1936,7 @@ $seat-tile-min: 36px;
 .projection {
     position: fixed;
     inset: 0;
-    z-index: 10000;
+    z-index: $z-index-classroom-projection;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
@@ -4102,6 +4102,32 @@ $seat-tile-min: 36px;
 .class-card-next {
     font-size: $font-size-small;
     color: $color-text-muted;
+}
+
+/* 課題を読みこむあいだの本文（#3572）: 本文の 2 行を「大きなまとまり」の形の棒にする
+   （docs/design-system/components/loading.md）。2 行の高さを読み終わったあとにそろえ、入れかわってもずれない。 */
+.class-card-loading {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    font-size: $font-size-medium;
+}
+
+.class-card-loading > span {
+    margin: 0.3em 0;
+}
+
+/* 1 行目（要約）は文字が大きいので、棒も少し高くする */
+.class-card-loading > .class-card-loading-meta {
+    height: 1em;
+}
+
+/* クラスの中の課題を読みこむあいだ（#3572）: 一覧の場所に「大きなまとまり」の形の棒を数本 */
+.board-loading {
+    display: flex;
+    flex-direction: column;
+    padding: 0.5rem 0;
+    font-size: $font-size-medium;
 }
 
 /* カードの下: ［採点］［⚙ 設定］と ⋮。 */

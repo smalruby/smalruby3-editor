@@ -7,6 +7,7 @@
  * I/O は handler.ts に置き、ここは判断だけを持つ。
  */
 
+import { jstDate } from './ai-usage-lib';
 import { latestCommittedSubmission } from './submission-lib';
 
 /** 生徒の一覧に出す、自分の状態。 */
@@ -52,6 +53,34 @@ export function classAssignmentStatus(args: {
     return 'inProgress';
   }
   return 'todo';
+}
+
+/**
+ * 参加（または移る）前から、その席でこの課題に取り組んでいたか（#3844）。
+ * GUI はこれをセッションの `startedBefore` に入れ、ストリームの札を「前回のつづき」にする。
+ * 1. 参加で上書きした前の行が同じ classSeatId を持っていた（kick の tombstone も含む。
+ *    kick されても、その生徒が前に取り組んでいたことは変わらない） → true
+ * 2. その席に確定した提出があり、TTL が切れていない → true
+ *    （提出は席番号で結ぶ。課題の一覧の状態 `classAssignmentStatus` と同じ読み方）
+ * 3. どれも無い → false
+ * @param args - 判断の材料
+ * @param args.previousRow - 参加の put が上書きした前の行（無ければ undefined）
+ * @param args.classSeatId - この参加の classSeatId（クラスに属さなければ undefined）
+ * @param args.submissions - その課題の同じ席番号の提出（GSI で読んだもの）
+ * @param args.nowSec - いまの時刻（秒）
+ * @returns 前から取り組んでいたなら true
+ */
+export function seatStartedBefore(args: {
+  previousRow: Record<string, unknown> | null | undefined;
+  classSeatId: string | null | undefined;
+  submissions: Record<string, unknown>[] | null | undefined;
+  nowSec: number;
+}): boolean {
+  const prev = args.previousRow;
+  if (prev && args.classSeatId && prev.classSeatId === args.classSeatId) return true;
+  const live = (args.submissions || [])
+    .filter(sub => !(typeof sub.ttl === 'number' && sub.ttl < args.nowSec));
+  return latestCommittedSubmission(live) !== null;
 }
 
 /**
@@ -115,6 +144,26 @@ export function resolveTodayAssignmentId(
   const id = group && group.todayAssignmentId;
   if (typeof id !== 'string' || !id) return null;
   return activeAssignmentIds.includes(id) ? id : null;
+}
+
+/**
+ * ［今日の授業にする］（#3812）で書く授業日（`sortDate`）。
+ * 授業日は日本時間の日付の 0 時（GUI が `new Date('YYYY-MM-DDT00:00:00')` で作るのと同じ形）にする。
+ * もう今日（日本時間）の授業日で未定でなければ、いまの値を残す（同じ日の課題の並びを崩さないため）。
+ * @param nowMs - いまの時刻（ミリ秒）
+ * @param item - 課題（`sortDate` / `lessonDateUndecided`）
+ * @returns 書く sortDate（ISO 8601）
+ */
+export function todayLessonSortDate(
+  nowMs: number,
+  item: Record<string, unknown> | null | undefined,
+): string {
+  const today = jstDate(nowMs);
+  const current = item && typeof item.sortDate === 'string' ? Date.parse(item.sortDate) : NaN;
+  if (!isNaN(current) && !lessonDateUndecidedOf(item) && jstDate(current) === today) {
+    return item!.sortDate as string;
+  }
+  return new Date(`${today}T00:00:00+09:00`).toISOString();
 }
 
 /**

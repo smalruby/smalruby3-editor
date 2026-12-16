@@ -22,6 +22,10 @@
 !pages/
 pages/*
 !pages/service-worker.js
+!scripts/
+scripts/*
+!scripts/check-z-index.mjs
+!scripts/check-z-index.test.mjs
 
 # ============================================================
 # Level 1: src/*
@@ -39,6 +43,7 @@ src/*
 # ============================================================
 src/css/*
 !src/css/smalruby-tokens.css
+!src/css/smalruby-z-index.css
 
 # ============================================================
 # Level 2: src/components/*
@@ -78,6 +83,8 @@ src/components/*
 !src/components/classroom-tutorial/
 !src/components/inner-stepper/
 !src/components/inner-stepper/**
+!src/components/loading/
+!src/components/loading/**
 !src/components/balloon/
 !src/components/balloon/**
 !src/components/classroom-tutorial/**
@@ -147,6 +154,8 @@ src/components/*
 !src/components/studuino-right-column/**
 !src/components/studuino-port-settings-modal/
 !src/components/studuino-port-settings-modal/**
+!src/components/computer-file-overwrite-dialog/
+!src/components/computer-file-overwrite-dialog/**
 !src/components/studuino-mode-switch-dialog/
 !src/components/studuino-mode-switch-dialog/**
 !src/components/studuino-write-modal/
@@ -284,6 +293,11 @@ src/containers/*
 !src/containers/lesson-hint.jsx
 !src/containers/lesson-practice-partner.jsx
 !src/containers/studuino-practice-board.jsx
+!src/containers/save-target-sync.jsx
+!src/containers/project-save-shortcut.jsx
+!src/containers/computer-file-auto-save.jsx
+!src/containers/computer-file-save-status.jsx
+!src/containers/computer-file-prompts.jsx
 !src/containers/studuino-mode-sync.jsx
 !src/containers/studuino-japanese-guard.jsx
 !src/containers/studuino-lesson-guard.jsx
@@ -428,9 +442,15 @@ src/lib/*
 !src/lib/teacher-auth.js
 !src/lib/module-sync.js
 !src/lib/monaco-i18n-helper.js
-!src/lib/prism-integer-values.js
 !src/lib/prism-parser.js
 !src/lib/project-loader-utils.js
+!src/lib/save-target.js
+!src/lib/computer-file.js
+!src/lib/open-computer-file.js
+!src/lib/save-project-to-computer.js
+!src/lib/save-shortcut.js
+!src/lib/computer-file-autosave.js
+!src/lib/computer-file-prompts.js
 !src/lib/responsive-gui.jsx
 !src/lib/ruby-parser.js
 !src/lib/ruby-screenshot.js
@@ -534,6 +554,7 @@ src/reducers/*
 !src/reducers/mesh-v2.js
 !src/reducers/palette-visibility.js
 !src/reducers/ruby-code.js
+!src/reducers/save-target.js
 !src/reducers/smalrubot-firmware.js
 !src/reducers/smalruby-console.js
 !src/reducers/smalruby-registry.ts
@@ -654,6 +675,7 @@ test/unit/components/*
 !test/unit/components/teacher-assignment-editor-starter-describe.test.jsx
 !test/unit/components/genai-face.test.jsx
 !test/unit/components/inner-stepper.test.jsx
+!test/unit/components/loading.test.jsx
 !test/unit/components/carousel.test.jsx
 !test/unit/components/studuino-right-column.test.jsx
 !test/unit/components/studuino-right-column-layout.test.js
@@ -745,6 +767,7 @@ test/unit/components/*
 !test/unit/components/menu-bar-help-menu.test.jsx
 !test/unit/components/menu-bar-update-notification.test.jsx
 !test/unit/components/menu-bar-lessons.test.jsx
+!test/unit/components/menu-bar-welcome-tooltip.test.jsx
 !test/unit/components/student-seat-selector.test.jsx
 !test/unit/components/student-screen-parts.test.jsx
 !test/unit/components/classroom-menu-submit-button.test.jsx
@@ -824,10 +847,12 @@ test/unit/containers/*
 !test/unit/containers/use-teacher-assignment.test.js
 !test/unit/containers/use-teacher-assignment-lesson-description.test.js
 !test/unit/containers/use-teacher-assignment-starter-describe.test.js
+!test/unit/containers/use-teacher-classrooms-loaded.test.js
 !test/unit/containers/use-teacher-classrooms-rename.test.js
 !test/unit/containers/use-teacher-classrooms-project.test.js
 !test/unit/containers/use-teacher-classrooms-lesson-progress.test.js
 !test/unit/containers/use-teacher-classrooms-student-count.test.js
+!test/unit/containers/use-teacher-classrooms-detail-not-found.test.js
 !test/unit/containers/use-student-submit.test.js
 !test/unit/containers/connection-modal-connected-message.test.jsx
 !test/unit/containers/connection-modal-smalrubot-s1.test.jsx
@@ -842,6 +867,7 @@ test/unit/containers/*
 !test/unit/components/teacher-standard-assignments.test.jsx
 !test/unit/containers/use-teacher-notifications.test.js
 !test/unit/containers/use-teacher-classroom-notifications.test.js
+!test/unit/containers/use-teacher-classroom-notification-link.test.js
 !test/unit/containers/use-teacher-evaluation-leave.test.js
 !test/unit/containers/use-grading-rubric.test.js
 !test/unit/containers/use-teacher-evaluation-stale-runs.test.js
@@ -972,6 +998,17 @@ test/unit/lib/*
 !test/unit/lib/url-params.test.js
 !test/unit/lib/url-loader-hoc.test.jsx
 !test/unit/lib/project-loader-utils.test.js
+!test/unit/lib/save-target.test.js
+!test/unit/reducers/save-target-reducer.test.js
+!test/unit/lib/computer-file.test.js
+!test/unit/lib/save-project-to-computer.test.js
+!test/unit/lib/save-shortcut.test.js
+!test/unit/lib/sb-file-uploader-computer-file.test.jsx
+!test/unit/containers/project-save-shortcut.test.jsx
+!test/unit/containers/computer-file-auto-save.test.jsx
+!test/unit/containers/computer-file-save-status.test.jsx
+!test/unit/containers/computer-file-prompts.test.jsx
+!test/unit/lib/computer-file-autosave.test.js
 !test/unit/reducers/project-state-restore.test.js
 !test/unit/lib/insert-class.test.js
 !test/unit/lib/join-code-history.test.js
@@ -990,7 +1027,6 @@ test/unit/lib/*
 !test/unit/lib/use-display-mode.test.js
 !test/unit/lib/use-is-narrow-screen.test.js
 !test/unit/lib/module-sync.test.js
-!test/unit/lib/prism-integer-values.test.js
 !test/unit/lib/prism-parser.test.js
 !test/unit/lib/removed-trademarks.test.js
 !test/unit/lib/ruby-generator-procedure-arguments.test.js

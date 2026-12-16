@@ -37,11 +37,21 @@ import MenuBarHOC from '../../containers/menu-bar-hoc.jsx';
 // === Smalruby: Start of google drive ===
 import GoogleDriveLoaderHOC from '../../containers/google-drive-loader-hoc.jsx';
 import GoogleDriveSaverHOC from '../../containers/google-drive-saver-hoc.jsx';
+// === Smalruby: Start of save shortcut ===
+import ProjectSaveShortcut from '../../containers/project-save-shortcut.jsx';
+// === Smalruby: End of save shortcut ===
+// === Smalruby: Start of computer file save status ===
+import ComputerFileSaveStatus from '../../containers/computer-file-save-status.jsx';
+// === Smalruby: End of computer file save status ===
 import GoogleDriveSaveDialog from '../google-drive-save-dialog/google-drive-save-dialog.jsx';
 // === Smalruby: End of google drive ===
 import SettingsMenu from './settings-menu.jsx';
 // === Smalruby: Start of welcome tooltip ===
-import WelcomeTooltip from '../welcome-tooltip/welcome-tooltip.jsx';
+import WelcomeTooltip, {
+    isComputerFileSaveStatusShown,
+    isSaveStatusShown
+} from '../welcome-tooltip/welcome-tooltip.jsx';
+import {getSaveTarget} from '../../reducers/save-target';
 // === Smalruby: End of welcome tooltip ===
 // === Smalruby: Start of lessons button ===
 import lessonsIcon from '../../lib/assets/icon--tutorials.svg';
@@ -571,13 +581,17 @@ class MenuBar extends React.Component {
             // === Smalruby: End of menu auto close ===
         };
     }
-    handleKeyPress (event) {
-        const modifier = bowser.mac ? event.metaKey : event.ctrlKey;
-        if (modifier && event.key === 's') {
-            this.props.onClickSave();
-            event.preventDefault();
-        }
-    }
+    // === Smalruby: Start of save shortcut ===
+    // Ctrl+S / Cmd+S is handled by ProjectSaveShortcut (saves to the connected file, Google Drive,
+    // or like "Save to your computer"). It calls onClickSave when the upstream server save is available.
+    // Upstream:
+    //     const modifier = bowser.mac ? event.metaKey : event.ctrlKey;
+    //     if (modifier && event.key === 's') {
+    //         this.props.onClickSave();
+    //         event.preventDefault();
+    //     }
+    handleKeyPress () {}
+    // === Smalruby: End of save shortcut ===
     getSaveToComputerHandler (downloadProjectCallback) {
         return () => {
         // === Smalruby: Start of menu auto close ===
@@ -811,11 +825,16 @@ class MenuBar extends React.Component {
                 {/* The balloon sits just left of "?", where the teacher menu is
                     while a teacher is logged in (#1299). It stays hidden in lesson
                     mode, where it would cover the lesson task bar (#1498), and while
-                    a student is in a class, where it would cover 「提出する」 (#1795). */}
+                    a student is in a class, where it would cover 「提出する」 (#1795).
+                    It also hides while "Save directly" or "Saving..." is shown on the
+                    right of the menu bar, which it would cover (#3659). */}
                 {this.props.classroomTeacherLoggedIn ||
                 this.props.lessonModeActive ||
                 (this.props.classroomClassName && this.props.classroomSeatNumber) ? null : (
-                    <WelcomeTooltip onClick={this.handleClickWelcomeTooltip} />
+                    <WelcomeTooltip
+                        saveStatusShown={isSaveStatusShown(this.props)}
+                        onClick={this.handleClickWelcomeTooltip}
+                    />
                 )}
                 {/* === Smalruby: End of welcome tooltip === */}
                 <img
@@ -953,6 +972,17 @@ class MenuBar extends React.Component {
                 role={this.props.ariaRole}
                 element="header"
             >
+                {/* === Smalruby: Start of save shortcut === */}
+                <SB3Downloader>{(_, downloadProject) => (
+                    <ProjectSaveShortcut
+                        canSave={this.props.canSave}
+                        isMac={Boolean(bowser.mac)}
+                        onClickSave={this.props.onClickSave}
+                        onSaveDirectlyToGoogleDrive={this.props.onSaveDirectlyToGoogleDrive}
+                        onSaveToComputer={downloadProject}
+                    />
+                )}</SB3Downloader>
+                {/* === Smalruby: End of save shortcut === */}
                 <div className={styles.mainMenu}>
                     <div className={styles.fileGroup}>
                         {/* === Smalruby: Start of version update notification UI === */}
@@ -1725,6 +1755,12 @@ class MenuBar extends React.Component {
                         </div>
                     )}
                     {/* === Smalruby: End of google drive save status === */}
+                    {/* === Smalruby: Start of computer file save status === */}
+                    {/* "Save directly" for the opened or saved computer file, like Google Drive (#3512) */}
+                    <SB3Downloader>{(_, downloadProject) => (
+                        <ComputerFileSaveStatus onSaveNow={downloadProject} />
+                    )}</SB3Downloader>
+                    {/* === Smalruby: End of computer file save status === */}
                     {/* === Smalruby: Start of koshien menu === */}
                     {this.props.aiSaveStatus === 'saving' && (
                         <div className={styles.saveStatus}>
@@ -1968,6 +2004,7 @@ MenuBar.propTypes = {
     googleDriveSaveDirectStatus: PropTypes.string,
     googleDriveSaveStatus: PropTypes.string,
     aiSaveStatus: PropTypes.string,
+    computerFileSaveStatusShown: PropTypes.bool, // welcome tooltip (#3659)
     // === Smalruby: End of smalruby menu props ===
     intl: intlShape,
     // === Smalruby: Start of google drive ===
@@ -2160,6 +2197,8 @@ const mapStateToProps = (state, ownProps) => {
         aiSaveStatus: state.scratchGui.koshienFile.aiSaveStatus,
         googleDriveFile: state.scratchGui.googleDriveFile,
         isGoogleDriveFile: state.scratchGui.googleDriveFile.isGoogleDriveFile,
+        // A boolean, not the save target, so the menu bar does not render again on every change (#3659)
+        computerFileSaveStatusShown: isComputerFileSaveStatusShown(getSaveTarget(state)),
         // === Smalruby: End of smalruby menu state ===
         isRtl: state.locales.isRtl,
         isUpdating: getIsUpdating(loadingState),

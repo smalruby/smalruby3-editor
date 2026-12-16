@@ -52,6 +52,8 @@ const PROJECT_FROM_DEFAULT_ACTIONS = ['scratch-gui/project-state/DONE_FETCHING_D
 const PROJECT_FROM_OUTSIDE_ACTIONS = [
     'scratch-gui/project-state/START_LOADING_VM_FILE_UPLOAD',
     'scratch-gui/project-state/DONE_FETCHING_WITH_ID',
+    // a Scratch project opened from its URL (it does not go through DONE_FETCHING_WITH_ID · #3667)
+    'scratch-gui/project-state/DONE_LOADING_URL_PROJECT',
     'googleDriveFile/SET_GOOGLE_DRIVE_FILE',
 ];
 

@@ -625,6 +625,8 @@ async function getIssueMeta(repo, issueNumber, token, deps = {}) {
         body: j.body || '',
         labels: (j.labels || []).map((l) => (typeof l === 'string' ? l : l.name)),
         state: (j.state || '').toUpperCase(),
+        // 担当（follow-up の取りこみ・#3785。同じ応答にあるので追加の API なし）
+        assignees: (j.assignees || []).map((a) => (a && a.login) || '').filter(Boolean),
         // 親 Issue（sub-issue の親 EPIC）。REST の parent_issue_url から番号だけ取る（追加の API なし）
         parent: parentIssueNumber(j.parent_issue_url),
     };
@@ -1318,6 +1320,41 @@ async function createBranchFrom(repo, branch, from, token, deps = {}) {
     await ghFn(['api', '--method', 'POST', `repos/${repo}/git/refs`, '-f', `ref=refs/heads/${branch}`, '-f', `sha=${sha}`], { token, caller: 'createBranchFrom' });
 }
 
+/**
+ * ブランチがあるか（REST 1 回・follow-up の base を決める・#3785）。404 なら false、
+ * ほかの失敗は分からない（null）として返す（呼び出し側は「ある」側に倒す）。
+ * @returns {Promise<boolean|null>}
+ */
+async function branchExists(repo, branch, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    try {
+        await ghFn(['api', `repos/${repo}/branches/${encodeURIComponent(branch)}`, '--jq', '.name'], { token, caller: 'branchExists' });
+        return true;
+    } catch (e) {
+        const text = `${(e && e.message) || ''} ${(e && e.stderr) || ''}`;
+        return /HTTP 404|Not Found|Branch not found/i.test(text) ? false : null;
+    }
+}
+
+/** Issue に担当を足す（REST・Bot 名義・follow-up の取りこみ・#3785） */
+async function addAssignees(repo, issueNumber, logins, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    if (!Array.isArray(logins) || !logins.length) return;
+    const args = ['api', '--method', 'POST', `repos/${repo}/issues/${issueNumber}/assignees`];
+    for (const l of logins) args.push('-f', `assignees[]=${l}`);
+    try {
+        await ghFn(args, { token, caller: 'addAssignees' });
+    } finally {
+        invalidateItemsMemo(); // 一覧の担当が変わる（#2705）
+    }
+}
+
+/** Issue の本文を書きかえる（REST・Bot 名義・follow-up のディレクティブ・#3785） */
+async function updateIssueBody(repo, issueNumber, body, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    await ghFn(['api', '--method', 'PATCH', `repos/${repo}/issues/${issueNumber}`, '-f', `body=${body}`], { token, caller: 'updateIssueBody' });
+}
+
 /** PR の本文を書きかえる（REST・Bot 名義） */
 async function updatePrBody(repo, prNumber, body, token, deps = {}) {
     const ghFn = deps.gh || gh;
@@ -1484,7 +1521,7 @@ async function listOpenTopicPrs(repo, base, token, deps = {}) {
 module.exports = {
     getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, findMergedTopicPr, findOpenPr, listOpenTopicPrs,
     botToken, readToken, boardToken, gh, tokenKindOf, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
-    getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, archiveItem, normalizeProjectItem, findItemId, addIssue, setField, applyIntents,
+    getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, archiveItem, normalizeProjectItem, findItemId, addIssue, setField, applyIntents, branchExists, addAssignees, updateIssueBody,
     setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber,
     botIdentity, findPrForIssue, selectClosingPr, selectHeadPr, hasMergedHeadPr,
     getGateContext, hasMergedPullRequest, REPO_ROOT,

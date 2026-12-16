@@ -475,3 +475,20 @@ test('selectReleaseCheckEntries: 🙋 の付いたトラッカーは、入れる
     assert.equal(rc.selectReleaseCheckEntries([tracker(true)])[0].releaseHitl, true);
     assert.equal(rc.selectReleaseCheckEntries([tracker(false)])[0].releaseHitl, false);
 });
+
+test('releaseCheckView: 観点の carriedFrom は正しい引き継ぎだけ（モニターの「確認の結果を書く」でも初めから OK・#3888）', () => {
+    const body = (round, from) => [
+        rc.releaseCheckMarker(round),
+        '### R1. 例題を動かせる',
+        '- OK: 出力が出る',
+        rc.carryOverLine(from),
+        '',
+        '### R2. 直しが効いた',
+        '- OK: 行番号が残る',
+    ].join('\n');
+    const v = rc.releaseCheckView([{ id: 1, body: body(5, 4), user: bot }]);
+    assert.deepEqual(v.check.points.map((p) => [p.id, p.carriedFrom]), [['R1', 4], ['R2', null]]);
+    // AI の回の OK・同じ round からの引き継ぎは読まない
+    assert.equal(rc.releaseCheckView([{ id: 1, body: body(3, 2), user: bot }]).check.points[0].carriedFrom, null);
+    assert.equal(rc.releaseCheckView([{ id: 1, body: body(4, 4), user: bot }]).check.points[0].carriedFrom, null);
+});

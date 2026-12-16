@@ -310,7 +310,7 @@
 */
 .minimized {
     position: fixed;
-    z-index: 460;
+    z-index: $z-index-lesson-hint-minimized;
     display: flex;
     align-items: center;
     gap: 0.375rem;
@@ -391,7 +391,7 @@
 */
 .nudge {
     position: fixed;
-    z-index: 460;
+    z-index: $z-index-lesson-hint-minimized;
     padding: 0.25rem 0.625rem;
     border: $balloon-border-width solid $data-primary;
     border-radius: $balloon-button-radius;

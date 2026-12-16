@@ -67,7 +67,7 @@
 
 ## 独自の画面でトークンを使う
 
-独自の画面の CSS の先頭で `smalruby-tokens.css` を読み込み、意味の名前で書く。`smalruby-tokens.css` は上流の `colors.css`・`units.css`・`z-index.css` を読み込むので、上流の名前もそのまま使える。
+独自の画面の CSS の先頭で `smalruby-tokens.css` を読み込み、意味の名前で書く。`smalruby-tokens.css` は上流の `colors.css`・`units.css`・`z-index.css`（`smalruby-z-index.css` を通して）を読み込むので、上流の名前もそのまま使える。重なり順のスモウルビーの層は `smalruby-z-index.css`（[`tokens.md` の「重なり順（z-index）」](tokens.md#重なり順z-index)）。
 
 ```css
 /* packages/scratch-gui/src/components/my-modal/my-modal.css */
@@ -122,6 +122,8 @@ DOCS_SHOTS=1 node capture-design-system.mjs                  # screenshots/ の�
 
 - `packages/scratch-gui/src/css/colors.css`・`units.css`・`typography.css`・`z-index.css` — 上流のトークン（変えない）
 - `packages/scratch-gui/src/css/smalruby-tokens.css` — スモウルビーの別名（独自のファイル。Prettier の対象）
+- `packages/scratch-gui/src/css/smalruby-z-index.css` — スモウルビーの重なり順の層（独自のファイル。Prettier の対象）
+- `packages/scratch-gui/scripts/check-z-index.mjs` — Smalruby の CSS の z-index の直書き（3 桁以上）を止める検査（`npm run lint:z-index`）
 - `packages/scratch-gui/test/unit/css/smalruby-tokens.test.js` — `smalruby-tokens.css` をビルドと同じ PostCSS のプラグインでコンパイルし、未定義の変数が無いことを確かめるテスト（上流でトークンが消えたら落ちる）
 - `packages/scratch-gui/src/lib/settings/color-mode/` — ブロックの 3 つの色のモード（[`blocks.md`](blocks.md)）
 - `packages/scratch-gui/src/components/inner-stepper/` — 縦のステッパー（中の手順）の部品（独自。[`components/inner-stepper.md`](components/inner-stepper.md)）

@@ -1,0 +1,44 @@
+// 「コンピューターから読み込む」を File System Access API で開く（#3388・#3511）。
+//   - 使える環境では showOpenFilePicker でファイルを選ぶ。.sb3 なら、いまの書きこみの許可を画面を出さずに確かめるだけにする
+//     （開いた直後に許可の画面を出すと戸惑うため・#3657）。許可は「直ちに保存」を押したときに聞く（save-target.js）。
+//     .sb・.sb2 はつながない（sb3 を上書きして形式を壊さない・A9）。
+//   - キャンセルしたら何もしない（A5）。ほかの選ぶ画面が開いているときも何もしない。止められた・失敗したら、いまの <input> の形に戻る（C4・C5）。
+//   - 開いたあと（置きかえの確かめ・読み込み・つなぐ）は SBFileUploaderHOC が行う。
+import {
+    canUseFileSystemAccess,
+    checkWritePermission,
+    isSb3FileName,
+    markWriteBlocked,
+    pickFileToOpen,
+} from './computer-file';
+import log from './log';
+
+/**
+ * ファイルを選ぶ画面で作品を開く。
+ * @param {object} options - 開きかた。
+ * @param {Function} options.onPicked - (file, handle, writePermission) で開いたファイルを渡す。.sb3 でなければ handle は null。
+ *   writePermission は聞かずに確かめた許可（granted・denied・prompt）。
+ * @param {Function} options.onFallback - いまの <input> の形で選びなおす。
+ * @param {object} [options.win] - window の代わり（テスト用）。
+ * @returns {boolean} 選ぶ画面で開くなら true（呼ぶ側はほかに何もしない）。使えない環境なら false。
+ */
+const openComputerFile = ({ onPicked, onFallback, win }) => {
+    if (!canUseFileSystemAccess(win)) return false;
+    (async () => {
+        const picked = await pickFileToOpen(win);
+        // キャンセルした・ほかの選ぶ画面が開いている: 何もしない
+        if (picked.status === 'cancelled' || picked.status === 'busy') return;
+        if (picked.status !== 'picked') {
+            // 端末の設定で止められた: このブラウザでは以後いまの形にする
+            if (picked.status === 'blocked') markWriteBlocked(win);
+            onFallback();
+            return;
+        }
+        const handle = isSb3FileName(picked.file.name) ? picked.handle : null;
+        const writePermission = handle ? await checkWritePermission(handle) : null;
+        onPicked(picked.file, handle, writePermission);
+    })().catch((error) => log.warn(error));
+    return true;
+};
+
+export { openComputerFile };
