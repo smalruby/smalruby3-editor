@@ -485,6 +485,10 @@ export default {
         'Something went wrong on the server. Please wait a moment and try again.',
     'gui.classroom.serverError.httpStatus':
         'The server answered with an error ({status}). Please wait a moment and try again.',
+    'gui.classroom.notifications.classroomNotFound':
+        'The assignment in this notification could not be found. It may have been deleted, or you may no longer manage it.',
+    'gui.classroom.notifications.classroomArchived':
+        'The assignment in this notification is archived. Restore it from the archive to open it.',
     'gui.classroom.error.goToLogin': 'Go to login screen',
     'gui.classroom.error.goToJoin': 'Go to join screen',
     'gui.classroom.teacherDetail.openSubmission': 'Open in Smalruby',

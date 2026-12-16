@@ -852,6 +852,7 @@ test/unit/containers/*
 !test/unit/containers/use-teacher-classrooms-project.test.js
 !test/unit/containers/use-teacher-classrooms-lesson-progress.test.js
 !test/unit/containers/use-teacher-classrooms-student-count.test.js
+!test/unit/containers/use-teacher-classrooms-detail-not-found.test.js
 !test/unit/containers/use-student-submit.test.js
 !test/unit/containers/connection-modal-connected-message.test.jsx
 !test/unit/containers/connection-modal-smalrubot-s1.test.jsx
@@ -866,6 +867,7 @@ test/unit/containers/*
 !test/unit/components/teacher-standard-assignments.test.jsx
 !test/unit/containers/use-teacher-notifications.test.js
 !test/unit/containers/use-teacher-classroom-notifications.test.js
+!test/unit/containers/use-teacher-classroom-notification-link.test.js
 !test/unit/containers/use-teacher-evaluation-leave.test.js
 !test/unit/containers/use-grading-rubric.test.js
 !test/unit/containers/use-teacher-evaluation-stale-runs.test.js

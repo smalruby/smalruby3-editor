@@ -738,6 +738,10 @@ export default {
     'gui.classroom.notifications.back': 'もどる',
     'gui.classroom.notifications.openAll': 'おしらせを ひらく',
     'gui.classroom.notifications.pageIndicator': '{current} / {total}',
+    'gui.classroom.notifications.classroomNotFound':
+        'この おしらせの かだいは みつかりませんでした。さくじょされたか、かんりできなく なった かのうせいが あります。',
+    'gui.classroom.notifications.classroomArchived':
+        'この おしらせの かだいは アーカイブされています。ひらくには、アーカイブから もどしてください。',
     'gui.classroom.classList.title': 'クラス',
     'gui.classroom.classList.archiveConfirmTitle': '「{name}」をアーカイブしますか？',
     'gui.classroom.classList.archiveConfirmNote':
