@@ -1,0 +1,90 @@
+/*
+ * スモウルビーの画面の重なり順（z-index）のトークン。画面の全体の重なり（global stack）に関わる値の正。
+ *
+ * - 上流（Scratch）の z-index.css をそのまま読み込み、スモウルビーの層を意味の名前で足す。上流の値は変えない。
+ * - 下から上の順に並べる。各行のコメントに「どの層の上・下か」を書く。
+ *   postcss-simple-vars は足し算ができないので、値はそのまま書き、同じ層は別名（`$a: $b;`）で表す。
+ *   層の順の約束は test/unit/css/smalruby-z-index.test.js が確かめる。
+ * - 3 桁以上の z-index は、Smalruby のファイルでは必ずここのトークンで書く（scripts/check-z-index.mjs が検査する）。
+ *   部品の中だけの重なり（2 桁までの小さな値）は直書きでよい。
+ * - 層の表・外のライブラリ（Google Picker など）の層・決まりは docs/design-system/tokens.md の「重なり順（z-index）」。
+ *   新しい層を足すときは、表とトークンを同じ PR で足す。
+ *
+ * 使い方（独自の画面の CSS の先頭で。smalruby-tokens.css もこのファイルを読み込む）:
+ *   @import '../../css/smalruby-tokens.css';
+ */
+
+@import './z-index.css';
+
+/* ---- PC の画面（上流の層のあいだに入るスモウルビーの層） ---- */
+
+/* Ruby タブのツールバーの開くメニュー（入力の候補・設定）。Ruby のエディタ（Monaco）の上 */
+$z-index-ruby-toolbar-popup: 100;
+/* レッスンのクイズのあいだ画面に重ねる受け皿。小さくしたヒントの札・「できた！」・吹き出し・課題バーの下 */
+$z-index-lesson-quiz-shield: 459;
+/* 小さくしたヒントの札と「ヒントを見てみよう」。受け皿の上、課題バーの全文のパネルの下 */
+$z-index-lesson-hint-minimized: 460;
+/* 課題バーの全文のパネル（タップで開いたまま）。小さくしたヒントの札の上 */
+$z-index-lesson-task-bar-pinned: 470;
+/* じゅんびチェックのパネル。課題バーの全文の上、「できた！」（$z-index-card 480）の下 */
+$z-index-lesson-readiness-check: 479;
+/* 動かせるパネルの幕（先生のパネル・アクティビティ図）。マウスの操作は後ろへ通す。
+   吹き出しの幕（$z-index-tooltip-overlay 481）の上、メニューバー（$z-index-menu-bar 491）とモーダルの下 */
+$z-index-floating-panel: 485;
+/* レッスンの部分の名前の札の幕。動かせるパネルの上、吹き出し（$z-index-tooltip 490）と課題バーの下 */
+$z-index-lesson-part-names: 489;
+/* 「先にじゅんびチェックをする？」。吹き出しと課題バー（491）の上、モーダル（$z-index-modal-overlay 501）の下 */
+$z-index-lesson-readiness-offer: 495;
+/* メニューバーから出す吹き出し（新しい版の知らせ・ウェルカム・「提出しよう」）。メニューバーの上、モーダルの下。
+   上流の読みこみ中（$z-index-loader 500）と同じ層 */
+$z-index-menu-bar-balloon: $z-index-loader;
+/* トースト（操作の結果の知らせ）。モーダル（$z-index-modal 510）と上流のアラート（$z-index-alerts 520）の上 */
+$z-index-toast: 600;
+/* Ruby タブの値の吹き出し（式の値を見せる）。position: fixed でエディタの外へも出る。上流のドラッグの層と同じ */
+$z-index-ruby-value-report: $z-index-drag-layer;
+
+/* ---- クラス管理（先生のモーダル・生徒の画面）の中の層 ---- */
+
+/* 先生のモーダルのヘッダーの開くメニュー（アバター・お知らせのボタン・ログアウトの確認）。
+   モーダルの中の重なりなので、全体ではモーダル（510）の中に収まる */
+$z-index-teacher-header-menu: 1000;
+/* お知らせのパネル（ベルの下）。ヘッダーのメニューの上 */
+$z-index-teacher-notifications-panel: 1001;
+/* お知らせのパネルの中の開くメニュー。お知らせのパネルの上 */
+$z-index-teacher-notifications-popup: 1002;
+/* ［⛶ 映す］の画面（教室の前に映す）。画面全体をおおう。上流のコンテキストメニューと同じ層 */
+$z-index-classroom-projection: $z-index-context-menu;
+
+/* ---- スマホの画面（body.smalruby-mobile-mode。横長の 844×390 など） ---- */
+
+/* スプライトのタブの一覧。タブの中身（Blockly のツールボックス 40 など）の上、バックパックの下 */
+$z-index-mobile-sprite-panel: 100;
+/* 絵のエディタのツールバーを開け閉めするボタン。絵のエディタの上の段（z-index 1 + sticky）の上 */
+$z-index-mobile-paint-toolbar-toggle: 100;
+/* 画面の下に開くバックパック。タブの中身（100 まで）の上、ドラッグの層（$z-index-drag-layer 1000）の下 */
+$z-index-mobile-backpack: 200;
+/* 上のバーと下のタブ。タブの中身・絵や音のエディタ・Monaco の上 */
+$z-index-mobile-bar: 9000;
+/* 左のサイドレール。上のバー・下のタブの上 */
+$z-index-mobile-side-rail: 9200;
+/* スマホの使い方の案内。サイドレールの上、ドロワーの下（操作を塞がない） */
+$z-index-mobile-notice: 9300;
+/* ドロワー（メニュー）の幕。案内の上。下の層をすべて隠す */
+$z-index-mobile-drawer-backdrop: 9500;
+/* ドロワー。幕の上 */
+$z-index-mobile-drawer: 9501;
+/* react-modal（スプライトの一覧から開く画面など）の幕。ドロワーの上。
+   PC・iPad では上流の 510 のままにして、アラートとトーストがモーダルの上に出るようにする */
+$z-index-mobile-react-modal-overlay: 9999;
+/* 共有の Modal の幕とウェルカム。react-modal の幕の上。モーダルのあいだはサイドレールを押せない */
+$z-index-mobile-modal-overlay: 10000;
+/* 横向きにしてもらう画面。モーダルの幕と同じ層（横向きにするまで先へ進めない） */
+$z-index-mobile-orientation-gate: $z-index-mobile-modal-overlay;
+
+/* ---- 外のライブラリをスマホのモーダルの上に出す層 ---- */
+
+/* Google Picker（フォルダ・ファイルを選ぶ画面）の幕。Google の既定（およそ 1001）のままでは
+   スマホのモーダルの幕（10000）の下に隠れるので、スマホのときだけモーダルの幕の上に上げる */
+$z-index-google-picker-backdrop: 10100;
+/* Google Picker。その幕の上 */
+$z-index-google-picker: 10101;

@@ -1,4 +1,5 @@
 @import '../../css/colors.css';
+@import '../../css/smalruby-z-index.css';
 
 /*
     クイズのあいだ画面に重ねる受け皿。小さくしたヒントの札（460）・「できた！」（$z-index-card = 480）・
@@ -8,7 +9,7 @@
 .root {
     position: fixed;
     inset: 0;
-    z-index: 459;
+    z-index: $z-index-lesson-quiz-shield;
     pointer-events: none;
 }
 
