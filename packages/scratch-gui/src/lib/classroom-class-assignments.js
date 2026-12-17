@@ -187,7 +187,7 @@ const lessonDateLabel = (sortDate, timeZone) => {
  * @param {string} [options.timeZone] - 時間帯（テスト用。既定は利用者の時間帯）
  * @returns {?{today: {assignment: object, pinned: boolean, kind: string, isCurrent: boolean, dateLabel: ?string},
  *   previous: ?{assignment: object, isCurrent: boolean, dateLabel: ?string, needsSubmit: boolean},
- *   current: ?{assignment: object, isCurrent: boolean, dateLabel: ?string, needsSubmit: boolean}}}
+ *   current: ?{assignment: object, isCurrent: boolean, dateLabel: ?string}}}
  *   ストリーム。クラスの課題でない・今日の課題が決まらないときは null（いまの画面のまま）
  */
 const classStreamOf = (data, { currentClassroomId, joinedToday = false, now, timeZone }) => {
@@ -238,14 +238,11 @@ const classStreamOf = (data, { currentClassroomId, joinedToday = false, now, tim
         !(previous && previous.item.classroomId === currentClassroomId)
     ) {
         const item = data.assignments.find((a) => a && a.classroomId === currentClassroomId);
+        // 「前回」と違い needsSubmit を持たない（#3916）: いまの課題を出せるかは、モーダルがセッションの提出の状態と
+        // レッスンから決める。一覧は開いたときに読んだものなので、その場で出したあとに古くなるため。
         current = item
-            ? { assignment: item, isCurrent: true, dateLabel: dateLabelOf(item), needsSubmit: needsSubmitOf(item) }
-            : {
-                  assignment: { classroomId: currentClassroomId },
-                  isCurrent: true,
-                  dateLabel: null,
-                  needsSubmit: true,
-              };
+            ? { assignment: item, isCurrent: true, dateLabel: dateLabelOf(item) }
+            : { assignment: { classroomId: currentClassroomId }, isCurrent: true, dateLabel: null };
     }
     return {
         today: {
