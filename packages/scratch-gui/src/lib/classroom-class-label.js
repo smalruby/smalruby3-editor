@@ -88,4 +88,9 @@ const teacherEmailFromToken = (idToken) => {
 
 export {
     classAssignmentsYearOf,
-    formatClassLabel, formatSchoolYear, formatStudentClassName, studentClassYearOf, teacherEmailFromToken };
+    formatClassLabel,
+    formatSchoolYear,
+    formatStudentClassName,
+    studentClassYearOf,
+    teacherEmailFromToken,
+};
