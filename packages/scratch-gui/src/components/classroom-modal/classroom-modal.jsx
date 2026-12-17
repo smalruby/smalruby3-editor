@@ -2,7 +2,11 @@ import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
-import { formatStudentClassName, studentClassYearOf } from '../../lib/classroom-class-label.js';
+import {
+    classAssignmentsYearOf,
+    formatStudentClassName,
+    studentClassYearOf,
+} from '../../lib/classroom-class-label.js';
 import { isResubmit } from '../../lib/classroom-menu-submit.js';
 import {
     CLASSROOM_STUDENT_EVENTS,
@@ -128,6 +132,9 @@ const ClassroomModal = ({
     now = activeNow,
 }) => {
     const intl = useIntl();
+    // クラスの年度: クラスの課題の一覧を読んだら、その応答の年度を使う（先生が参加のあとで年度を変えても新しい年度が出る・#3915）。
+    // ストリーム・おかえりなさい・課題の一覧の見出しで同じ値にそろえる。
+    const studentClassYear = classAssignmentsYearOf(classAssignments, studentClassYearOf(classroomState));
     // クラスの課題を選ぶ (EPIC #2704): only for an assignment in a class.
     const inClass = !!(classroomState && classroomState.groupId && onOpenClassAssignments);
     // 課題のページがある課題（標準課題）では、参加した直後・移った直後の画面が課題パネルになる（#3846）。
@@ -319,7 +326,7 @@ const ClassroomModal = ({
                 {/* クラスのストリーム（#3810）: いちばん上に今日の課題 */}
                 {streamFull && (
                     <div className={partStyles.streamMeta} data-testid="classroom-stream-meta">
-                        {formatStudentClassName(classroomState.className, classroomState.classYear, intl)}
+                        {formatStudentClassName(classroomState.className, studentClassYear, intl)}
                         {' / '}
                         <FormattedMessage
                             defaultMessage="Seat {seatNumber}"
@@ -344,7 +351,7 @@ const ClassroomModal = ({
                 {phase === 'student-class-assignments' && (
                     <StudentClassAssignments
                         classAssignments={classAssignments}
-                        classYear={studentClassYearOf(classroomState)}
+                        classYear={studentClassYear}
                         currentClassroomId={classroomState?.classroomId || null}
                         currentName={classroomState?.assignmentName || null}
                         error={error}
@@ -455,6 +462,7 @@ const ClassroomModal = ({
                 {/* Phase: student-status (already joined) */}
                 {phase === 'student-status' && classroomState && !streamFull && (
                     <StudentStatusView
+                        classYear={studentClassYear}
                         classroomState={classroomState}
                         continueOptions={continueOptions}
                         error={error}

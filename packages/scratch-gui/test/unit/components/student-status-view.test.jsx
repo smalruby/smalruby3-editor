@@ -98,6 +98,16 @@ describe('StudentStatusView: おかえりなさい (#1794)', () => {
         expect(screen.getByTestId('classroom-student-refresh')).toBeInTheDocument();
     });
 
+    test('the class name shows the given school year over the one from joining (#3915)', () => {
+        renderView({ classroomState: baseState({ classYear: 2026 }), classYear: 2027 });
+        expect(screen.getByTestId('classroom-status-class-name')).toHaveTextContent('1年1組 2027 school year');
+    });
+
+    test('without a given school year, the class name keeps the one from joining (#3915)', () => {
+        renderView({ classroomState: baseState({ classYear: 2026 }) });
+        expect(screen.getByTestId('classroom-status-class-name')).toHaveTextContent('1年1組 2026 school year');
+    });
+
     test('the one main button is 「つづける」 and closes without loading anything', () => {
         const h = renderView();
         fireEvent.click(screen.getByTestId('classroom-status-continue'));

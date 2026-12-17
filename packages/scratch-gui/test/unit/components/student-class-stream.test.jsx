@@ -27,9 +27,9 @@ jest.mock('../../../src/containers/modal.jsx', () => ({
 const stubWelcomeTrack = jest.fn();
 const slotNode = (slot) => (typeof slot === 'function' ? slot(stubWelcomeTrack) : slot);
 const slots = (testId) =>
-    function Stub({ todayBadge, otherAssignments, classLinks }) {
+    function Stub({ todayBadge, otherAssignments, classLinks, classYear }) {
         return (
-            <div data-testid={testId}>
+            <div data-class-year={String(classYear)} data-testid={testId}>
                 {todayBadge}
                 {slotNode(otherAssignments)}
                 {slotNode(classLinks)}
@@ -234,6 +234,35 @@ describe('ClassroomModal with the class stream', () => {
             expect(screen.getByTestId('classroom-open-class-assignments')).toBeInTheDocument();
         },
     );
+
+    describe('the school year follows the class assignment list (#3915)', () => {
+        const classroomState = {
+            classroomId: 'c1',
+            groupId: 'g1',
+            className: '6年1組',
+            classYear: 2026,
+            seatNumber: 12,
+        };
+
+        test('the stream heading shows the year the list returns, not the one from joining', () => {
+            renderModal({
+                classroomState,
+                classAssignments: { classYear: 2027, assignments: [] },
+                classStream: { today: today(), previous: previous() },
+            });
+            const meta = screen.getByTestId('classroom-stream-meta');
+            expect(meta).toHaveTextContent('6年1組 2027 school year');
+            expect(meta).not.toHaveTextContent('2026');
+        });
+
+        test('welcome back gets the same year; the one from joining until the list is read', () => {
+            renderModal({ classroomState, classAssignments: { classYear: 2027, assignments: [] } });
+            expect(screen.getByTestId('stub-status-view')).toHaveAttribute('data-class-year', '2027');
+            cleanup();
+            renderModal({ classroomState });
+            expect(screen.getByTestId('stub-status-view')).toHaveAttribute('data-class-year', '2026');
+        });
+    });
 
     test('the welcome back stream keeps 「出席番号がちがう」', () => {
         renderModal({ classStream: { today: today(), previous: null } });
