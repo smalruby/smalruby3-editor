@@ -15,6 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const INNER = path.join(ROOT, '.devcontainer', 'verify-egress.sh');
 const HOST = path.join(ROOT, 'bin', 'devcontainer-verify-egress');
 const UP_CHECKED = path.join(ROOT, 'bin', 'devpod-up-checked');
+const DEVC = path.join(ROOT, 'bin', 'devc');
 
 const writeExec = (dir, name, body) => {
     const file = path.join(dir, name);
@@ -204,6 +205,7 @@ case "$1" in
     esac ;;
   inspect)
     case "$*" in
+      *'{{.Type}} {{.Destination}} {{.RW}}'*) printf '%b' "\${FAKE_MOUNTS:-bind /app true\\nbind /root/.gitconfig false\\nbind /root/.claude/projects/-app true\\nvolume /app/node_modules true\\n}" ;;
       *config_files*) if [ "$last" = c-proxy ]; then echo "\${FAKE_PROXY_FILES:-/ws/.devcontainer/compose.yml,/devpod/build.yml}"; else echo /ws/.devcontainer/compose.yml,/devpod/build.yml; fi ;;
       *'"/app"'*) if [ "$last" = c-app ]; then echo "\${FAKE_SRC_PREFIX:-}$FAKE_WS"; else echo /somewhere/else; fi ;;
       *com.docker.compose.project*) echo proj ;;
@@ -355,6 +357,77 @@ test('devcontainer-verify-egress fails when the devpod ssh shell has an SSH agen
     } finally {
         rmSync(dir, {recursive: true, force: true});
     }
+});
+
+test('devcontainer-verify-egress checks that host binds are read-only, except /app and the Claude memory', () => {
+    const good = runHost();
+    assert.equal(good.status, 0, good.stdout + good.stderr);
+    assert.match(good.stdout, /^ok: ホストからの bind \/root\/\.gitconfig は読むだけ/m);
+    assert.doesNotMatch(good.stdout, /bind \/app /);
+    assert.doesNotMatch(good.stdout, /projects\/-app/);
+});
+
+test('devcontainer-verify-egress fails when a host bind is writable (readonly dropped from mounts)', () => {
+    const r = runHost({FAKE_MOUNTS: 'bind /app true\\nbind /root/.gitconfig true\\nbind /ghq false\\n'});
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /^NG: ホストからの bind \/root\/\.gitconfig が書ける/m);
+    assert.match(r.stdout, /^ok: ホストからの bind \/ghq は読むだけ/m);
+});
+
+// --- bin/devc（devcontainer CLI） ---------------------------------------------------
+
+test('devc stops the container before checking, and verifies after devcontainer up', () => {
+    const s = readFileSync(DEVC, 'utf8');
+    const body = s.slice(s.indexOf('cmd_up() {'));
+    const stop = body.indexOf('docker compose -p "${PROJECT}" stop');
+    const check = body.indexOf('check_shared_checkout\n');
+    const up = body.indexOf('"${DEVC_CLI}" "${up_args[@]}"');
+    const verify = body.indexOf('bin/devcontainer-verify-egress');
+    assert.ok(stop > 0 && stop < check, 'the container is stopped before the checks');
+    assert.ok(up > check, 'devcontainer up comes after the checks');
+    assert.ok(verify > up, 'the verification runs after devcontainer up');
+});
+
+test('devc compares the files the host Docker reads and uses the trusted host config', () => {
+    const s = readFileSync(DEVC, 'utf8');
+    assert.match(s, /ls-tree -r --name-only origin\/develop -- \.devcontainer/);
+    assert.match(s, /\bDockerfile\b/);
+    assert.match(s, /\.dockerignore/);
+    // 共有の checkout の devcontainer.json は使わず、ホストの控えを --config で渡す
+    assert.match(s, /TRUSTED_JSON="\$\{CONF_DIR\}\/devcontainer\.json"/);
+    assert.match(s, /--config "\$\{TRUSTED_JSON\}"/);
+    // 控えに mounts や runArgs があれば止める
+    assert.match(s, /mounts がある/);
+    assert.match(s, /"runArgs", "capAdd", "privileged"/);
+});
+
+test('devc rebuilds the proxy image and removes the proxy container before devcontainer up', () => {
+    const s = readFileSync(DEVC, 'utf8');
+    const body = s.slice(s.indexOf('cmd_up() {'));
+    const build = body.indexOf('docker build');
+    const rm = body.indexOf('docker rm -f');
+    const up = body.indexOf('"${DEVC_CLI}" "${up_args[@]}"');
+    assert.ok(build > 0 && build < rm && rm < up);
+    assert.match(s, /git -C "\$\{HOST_CLONE\}" archive --format=tar origin\/develop:\.devcontainer\/proxy/);
+    assert.match(s, /-t "\$\{PROJECT\}-proxy"/);
+    // compose はプロジェクト名だけで動かす（ホスト用の clone の compose ファイルを覚えさせない）
+    assert.doesNotMatch(s, /^[^#]*docker compose[^\n]* -f /m);
+});
+
+test('devc asks for --rebuild when the config changed after the container was made', () => {
+    const s = readFileSync(DEVC, 'utf8');
+    assert.match(s, /config_fingerprint\(\)/);
+    assert.match(s, /bin\/devc up --rebuild で作り直す/);
+    assert.match(s, /--frozen-lockfile/);
+});
+
+test('devc passes GH_TOKEN by name only, so its value is not on the host process list', () => {
+    const s = readFileSync(DEVC, 'utf8');
+    assert.match(s, /docker exec -it -e GH_TOKEN -w \/app/);
+    assert.doesNotMatch(s, /-e GH_TOKEN=/);
+    // devcontainer exec は remoteEnv を -e NAME=VALUE で渡す（ps に出る）ので使わない
+    assert.doesNotMatch(s, /^[^#]*\$\{DEVC_CLI\}" exec/m);
+    assert.match(s, /^unset SSH_AUTH_SOCK$/m);
 });
 
 // --- bin/devpod-up-checked ----------------------------------------------------------
