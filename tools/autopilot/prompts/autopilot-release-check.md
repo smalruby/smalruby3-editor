@@ -334,7 +334,20 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    ときは読まず `review` は null）、
    `planReleaseResult({epic, round, review, points, existingBodies, prFeedback})` で計画する（`points` は同じ round の観点の
    コメントを `parseReleaseCheckPoints`、`existingBodies` は EPIC の sub-issue の本文、`prFeedback` は 0. で書いた
-   `tmp/release-check-pr-feedback-<N>.json`）。
+   `tmp/release-check-pr-feedback-<N>.json`）。`existingBodies` には、**フォローアップの EPIC があればその sub-issue の本文も足す**
+   （後回しの候補 `plan.later` の `made` を知るため・#3905）。探すだけなら作らない:
+
+   ```bash
+   FU=$(tools/autopilot/bin/epic-followup find "$N" --repo "$REPO" | jq -r '.followUpEpic // empty')
+   if [ -n "$FU" ]; then
+     bin/bot-gh api "repos/$REPO/issues/$FU/sub_issues" --paginate | jq -s 'add // []' > tmp/release-check-fu-subs-$N.json
+   else
+     echo '[]' > tmp/release-check-fu-subs-$N.json
+   fi
+   ```
+
+   `existingBodies` は、`tmp/release-check-subs-$N.json` と `tmp/release-check-fu-subs-$N.json` の両方の `body` を並べたものにする
+   （`[...subs, ...fuSubs].map((s) => s.body)`）。
 2. **topic ブランチを決める**（作る sub-issue が 1 つでもあるとき・#3003）。子が develop へ直接入った EPIC には topic が無いので、
    **develop から作ってから** sub-issue を作る（直しを topic に集め、topic への自動マージ・topic → develop の draft の PR・
    次の round の topic のプレビューを動かすため）。判断は `releaseTopicPlan`（純粋関数）、作るのはこのフェーズ（Bot）:
@@ -368,7 +381,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      直しの子が topic にマージされたときに daemon が作る（`applyEpicTopicPrs`）。このフェーズでは作らない。
    - round 1 の観点にはプレビューが無いままでよい（topic → develop の PR が無く、変更はもう develop に入っている・1. の 1.）。
      次の round からは topic のプレビューになる。
-   - 直しは**同じ EPIC の sub-issue**にする（フォローアップの EPIC を別に作らない）。
+   - **NG（(b)）の直しは同じ EPIC の sub-issue**にする（この EPIC の topic で直し、この EPIC の確認で確かめる）。
+     **後回し**（観点は OK だが気になる点を後で直す・3.5）だけを「<EPIC> のフォローアップ」の EPIC の子にする。
 3. **NG ごとに sub-issue を作る**（`plan.create`。`plan.existing` は作ってあるので作らない）:
    - 題: `fix(<scope>): <観点の題> を直す`（Conventional Commits の形）
    - 2 回目からの答えでは、`ngAspects`（NG になった観点: 機能性・安全性・操作性）を本文に書き、その観点の問い
@@ -383,6 +397,32 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      同じように sub-issue を作る（point は `D1` など・`marker` を本文に入れる。`made` が true なら作ってある）。
      「別の案」（`choice:"alternative"`）は、入れたもの（決定待ちの `adopted`）と違う案なら直しが要る。「コメント」は
      読んで、直してほしいことなら作り、質問や感想だけなら作らずに 5. の結果のコメントで答える。
+3.5 **後回し**（#3905）: 観点は OK だが、気になる点を後で直してほしいもの（スキルの `Rn: ok (a)`）は、この EPIC の確認を止めず、
+   **「<EPIC> のフォローアップ」の EPIC の子**にする（元の EPIC ごとに 1 つ。topic へ AI がマージし、最後にリリース確認で 1 回にまとめて確かめる）。
+   - 候補は `plan.later`（OK でメモのある観点。AI の回の答えと引き継ぎのメモは入っていない）と、決定待ちの答え・全体のコメントの
+     うち「後で」「後回し」「別の Issue で」とされたもの。メモを読んで**後で直してほしいことのときだけ**作る（感想・確かめた値だけなら作らない）。
+     `made` が true なら作ってある。
+   - 作り方: 題は `fix(<scope>): <直すこと>`、本文に `marker`（`plan.later[].marker`。決定待ち・コメントは 3. と同じ目印）・
+     どの round のどの観点で見つけたか・人間のメモ・確かめ方を書く。**`autopilot-base:` は書かない**（道具が書く）。
+     Issue を作ったら、道具でフォローアップの EPIC の子にする（無ければ作る・2 回目からは同じ EPIC に足す）:
+
+     ```bash
+     url=$(bin/bot-gh issue create --repo "$REPO" --title "<題>" --body-file <本文のファイル> --label "🤖 autopilot")
+     num=$(basename "$url")
+     FU_OUT=$(tools/autopilot/bin/epic-followup add "$N" "$num" --repo "$REPO")
+     echo "$FU_OUT"   # {"epic":N,"followUpEpic":M,"created":...,"topic":"topic/...","added":[...]}
+     ```
+
+     道具は、子をフォローアップの EPIC の sub-issue にし（親があれば付けかえる）、本文の行頭を `autopilot-base: <その topic>` と
+     `autopilot-after: #<元の EPIC>` にし（元の EPIC が develop に入ってから着手する）、フォローアップの EPIC の本文の「## 子」に足す。
+     フォローアップの EPIC を作るときは、題 `feat(<scope>): <元の題>（#N）のフォローアップ`・本文の印・担当（元の EPIC と同じ）と
+     topic（develop から）も作る。**元の EPIC の sub-issue にはしない**（元の EPIC の完了を止めない）。
+   - **Project のフィールド・🙋 は書かない**。結果の `followUps` に入れて daemon に任せる:
+     フォローアップの EPIC は `{"number":M,"mode":"epic"}`（Kind=EPIC・In Progress・EPIC Decomposed・🙋）、子は
+     `{"number":<num>,"mode":"autopilot"}`。**見た目を変える子**は `{"mode":"ask","questions":[...],"reason":"..."}`
+     （動くモックアップで人間と同意してから・`.claude/rules/ui-mockup-first.md`）。`createdSubIssues` には入れない（元の EPIC の子ではない）。
+   - 後回しだけなら、この EPIC は全部 OK として先へ進む（6. の「全部 OK」の扱い。後回しの子は元の EPIC のマージを止めない）。
+     5. の結果のコメントに「後回し: #<子> を #<フォローアップの EPIC> に入れた」と書く。
 4. **topic → develop の PR のレビュー・コメント**（`plan.prFeedback`。人間の Request changes・レビューの本文・行コメント・
    PR のコメント）を読み、**直してほしいことごとに** sub-issue を作る（作り方は 3. と同じ。題は直すことを短く）。
    - 同じことを言っている複数の ref（レビューの本文とその行コメントなど）は 1 つの sub-issue にまとめてよい。
@@ -429,10 +469,12 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 ```bash
 cat > "$AUTOPILOT_RESULT_FILE" <<EOF
 {"issue":$AUTOPILOT_ISSUE,"phase":"release-check","signal":"done","hitl":true,"nextAiStatus":"Release Check",
-"summary":"<ひとこと>","previewUrl":"<URL か null>","createdSubIssues":[]}
+"summary":"<ひとこと>","previewUrl":"<URL か null>","createdSubIssues":[],"followUps":[]}
 EOF
 echo AUTOPILOT_DONE
 ```
+
+- `followUps` には、3.5 で入れたフォローアップの EPIC（`mode:"epic"`）と後回しの子を入れる（無ければ空の配列）。daemon が Project #4 に入れる。
 
 - `nextStatus` は付けない（Status は In Progress のまま）。`signal=hitl` の `nextStatus` に Icebox / Close / Done を提案しない（I4）。
 - 続けられないエラー（認証・壊れた環境）は `{"signal":"error","error":"<理由>","recoverable":false}` + `AUTOPILOT_ERROR`。

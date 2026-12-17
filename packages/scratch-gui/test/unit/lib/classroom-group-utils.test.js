@@ -61,22 +61,78 @@ describe('buildSidebarSections', () => {
 
 describe('buildAssignmentSections', () => {
     const local = (y, m, d, s = 0) => new Date(y, m - 1, d, 9, 0, s).toISOString();
-    const ids = (section) => section.classrooms.map((c) => c.classroomId);
+    // 今日 = 2026-12-14（利用者の時間帯）。
+    const now = new Date(2026, 11, 14, 8, 45).getTime();
+    const ids = (list) => list.map((c) => c.classroomId);
 
-    test('a topic of ordinary assignments: newest first (unchanged)', () => {
+    test('the order of the student list: today, past newest first, then the upcoming ones (#3809)', () => {
         const sections = buildAssignmentSections(
             [
-                { classroomId: 'old', topic: 't', sortDate: local(2026, 12, 1) },
-                { classroomId: 'new', topic: 't', sortDate: local(2026, 12, 8) },
-                { classroomId: 'none', sortDate: local(2026, 12, 2) },
+                { classroomId: 'd7', topic: 't', sortDate: local(2026, 12, 7) },
+                { classroomId: 'd21', topic: 't', sortDate: local(2026, 12, 21) },
+                { classroomId: 'd14', topic: 't', sortDate: local(2026, 12, 14) },
+                { classroomId: 'und', topic: 't', sortDate: local(2026, 12, 1), lessonDateUndecided: true },
+                { classroomId: 'd1', topic: 't', sortDate: local(2026, 12, 1) },
             ],
             ['t'],
+            { now },
         );
-        expect(sections.map((s) => s.topic)).toEqual([null, 't']);
-        expect(ids(sections[1])).toEqual(['new', 'old']);
+        expect(sections.map((s) => s.topic)).toEqual(['t']);
+        expect(ids(sections[0].current)).toEqual(['d14', 'd7', 'd1']);
+        expect(ids(sections[0].later)).toEqual(['d21', 'und']);
+        // classrooms は上から全部（今日・過ぎた課題・これからの課題）。
+        expect(ids(sections[0].classrooms)).toEqual(['d14', 'd7', 'd1', 'd21', 'und']);
     });
 
-    describe('a unit topic made from the standard assignments (#3470)', () => {
+    test('the pinned assignment comes first even when its lesson date is another day', () => {
+        const sections = buildAssignmentSections(
+            [
+                { classroomId: 'd7', sortDate: local(2026, 12, 7) },
+                { classroomId: 'd14', sortDate: local(2026, 12, 14) },
+                { classroomId: 'd21', sortDate: local(2026, 12, 21) },
+            ],
+            [],
+            { now, todayId: 'd21' },
+        );
+        expect(ids(sections[0].current)).toEqual(['d21', 'd14', 'd7']);
+        expect(sections[0].later).toEqual([]);
+    });
+
+    test('an expired assignment of today is not in the today group (#3875)', () => {
+        const expiresAt = new Date(2026, 11, 14, 0, 0).toISOString();
+        const sections = buildAssignmentSections(
+            [
+                { classroomId: 'd7', sortDate: local(2026, 12, 7) },
+                { classroomId: 'cat', sortDate: local(2026, 12, 14), expiresAt },
+                { classroomId: 'live', sortDate: local(2026, 12, 14, 1) },
+            ],
+            [],
+            { now, numberOf: { cat: 1, live: 2 } },
+        );
+        // 期限の切れたねこは今日のまとまりから外れ、過ぎた課題の先頭（同じ日なので）に並ぶ。行には残る。
+        expect(ids(sections[0].current)).toEqual(['live', 'cat', 'd7']);
+    });
+
+    test('assignments without a topic come first, then the topics in the class order', () => {
+        const sections = buildAssignmentSections(
+            [
+                { classroomId: 'a', topic: 'b-topic', sortDate: local(2026, 12, 7) },
+                { classroomId: 'b', topic: 'a-topic', sortDate: local(2026, 12, 7) },
+                { classroomId: 'c', sortDate: local(2026, 12, 7) },
+                { classroomId: 'd', topic: 'stray', sortDate: local(2026, 12, 7) },
+            ],
+            ['a-topic', 'b-topic'],
+            { now },
+        );
+        expect(sections.map((s) => s.topic)).toEqual([null, 'a-topic', 'b-topic', 'stray']);
+    });
+
+    test('a topic without assignments is still a section', () => {
+        const sections = buildAssignmentSections([], ['t'], { now });
+        expect(sections).toEqual([{ topic: 't', classrooms: [], current: [], later: [] }]);
+    });
+
+    describe('a unit topic made from the standard assignments', () => {
         const std = (classroomId, sortDate, over = {}) => ({
             classroomId,
             topic: '単元',
@@ -86,44 +142,48 @@ describe('buildAssignmentSections', () => {
         });
         const numberOf = { s1: 1, s2: 2, s3: 3, s4: 4 };
 
-        test('lesson dates oldest first, undecided ones at the bottom in the order of the sessions', () => {
+        test('right after making the unit, every session is upcoming, in the order of the sessions', () => {
             const sections = buildAssignmentSections(
                 [
-                    std('s4', local(2026, 12, 12, 3), { lessonDateUndecided: true }),
-                    std('s2', local(2026, 12, 19)),
-                    std('s3', local(2026, 12, 12, 2), { lessonDateUndecided: true }),
-                    std('s1', local(2026, 12, 12)),
+                    std('s4', local(2026, 12, 14, 3), { lessonDateUndecided: true }),
+                    std('s2', local(2026, 12, 14, 1), { lessonDateUndecided: true }),
+                    std('s3', local(2026, 12, 14, 2), { lessonDateUndecided: true }),
+                    std('s1', local(2026, 12, 14, 0), { lessonDateUndecided: true }),
                 ],
                 ['単元'],
-                { numberOf },
+                { numberOf, now },
             );
-            expect(ids(sections[0])).toEqual(['s1', 's2', 's3', 's4']);
+            expect(sections[0].current).toEqual([]);
+            expect(ids(sections[0].later)).toEqual(['s1', 's2', 's3', 's4']);
         });
 
-        test('sessions on the same day go by their number (units made before #3470: newest first)', () => {
+        test('with lesson dates, the same order as the student list', () => {
             const sections = buildAssignmentSections(
                 [
-                    std('s1', local(2026, 12, 12, 9)),
-                    std('s2', local(2026, 12, 12, 8)),
-                    std('s3', local(2026, 12, 12, 7)),
+                    std('s4', local(2026, 12, 14, 3), { lessonDateUndecided: true }),
+                    std('s3', local(2026, 12, 21)),
+                    std('s2', local(2026, 12, 14)),
+                    std('s1', local(2026, 12, 7)),
                 ],
                 ['単元'],
-                { numberOf },
+                { numberOf, now },
             );
-            expect(ids(sections[0])).toEqual(['s1', 's2', 's3']);
+            expect(ids(sections[0].current)).toEqual(['s2', 's1']);
+            expect(ids(sections[0].later)).toEqual(['s3', 's4']);
         });
 
-        test('without the catalog, units made before #3470 on the same day keep the order of the sessions', () => {
-            // Before #3470 the sortDate was stepped back from session 1 (the list was newest first).
+        test('sessions on the same day: today and upcoming by number, past ones newest first', () => {
             const sections = buildAssignmentSections(
                 [
-                    std('s3', local(2026, 12, 12, 7)),
-                    std('s1', local(2026, 12, 12, 9)),
-                    std('s2', local(2026, 12, 12, 8)),
+                    std('s1', local(2026, 12, 7, 9)),
+                    std('s2', local(2026, 12, 7, 8)),
+                    std('s4', local(2026, 12, 14, 1)),
+                    std('s3', local(2026, 12, 14, 2)),
                 ],
                 ['単元'],
+                { numberOf, now },
             );
-            expect(ids(sections[0])).toEqual(['s1', 's2', 's3']);
+            expect(ids(sections[0].current)).toEqual(['s3', 's4', 's2', 's1']);
         });
 
         test('without the catalog, undecided ones go by the time they were made', () => {
@@ -133,20 +193,9 @@ describe('buildAssignmentSections', () => {
                     std('a', local(2026, 12, 12, 1), { lessonDateUndecided: true }),
                 ],
                 ['単元'],
+                { now },
             );
-            expect(ids(sections[0])).toEqual(['a', 'b']);
+            expect(ids(sections[0].later)).toEqual(['a', 'b']);
         });
-    });
-
-    test('an undecided assignment without a topic goes below the dated ones', () => {
-        const sections = buildAssignmentSections(
-            [
-                { classroomId: 'u', sortDate: local(2026, 12, 12), lessonDateUndecided: true, standardSource: {} },
-                { classroomId: 'old', sortDate: local(2026, 12, 1) },
-                { classroomId: 'new', sortDate: local(2026, 12, 5) },
-            ],
-            [],
-        );
-        expect(ids(sections[0])).toEqual(['new', 'old', 'u']);
     });
 });

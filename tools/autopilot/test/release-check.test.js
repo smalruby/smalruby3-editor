@@ -345,7 +345,7 @@ test('renderReleaseReviewComment ↔ parseReleaseReview: 確認ページの答�
     assert.match(body, /  > 案: 案 B/);
     const data = body.split('\n')[1];
     assert.equal(data.indexOf('-->'), data.length - 3);
-    assert.deepEqual(rc.parseReleaseReview(body), { round: 1, results: [], comment: '', decisions });
+    assert.deepEqual(rc.parseReleaseReview(body), { round: 1, results: [], comment: '', decisions, source: 'page' });
     // 決定待ちが無いときは今までと同じ形
     assert.doesNotMatch(rc.renderReleaseReviewComment({ round: 1, results: [], comment: 'x' }), /決定待ち/);
 });

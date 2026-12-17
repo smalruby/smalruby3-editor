@@ -25,6 +25,11 @@ const messages = defineMessages({
         description: 'Student progress band step 3: start the assignment',
         id: 'gui.classroom.stepBand.start',
     },
+    chooseAssignment: {
+        defaultMessage: '③ Choose an assignment',
+        description: 'Student progress band step 3 on the class assignment list: choose an assignment',
+        id: 'gui.classroom.stepBand.chooseAssignment',
+    },
     make: {
         defaultMessage: '④ Make',
         description: 'Student progress band step 4: make the project',
@@ -88,7 +93,11 @@ const StudentStepBand = ({ phase, submissionStatus = null, assignmentReopened = 
                         data-state={state}
                         data-testid={`classroom-step-band-${step}`}
                     >
-                        {intl.formatMessage(messages[step])}
+                        {intl.formatMessage(
+                            step === 'start' && phase === 'student-class-assignments'
+                                ? messages.chooseAssignment
+                                : messages[step],
+                        )}
                         {band.complete && step === 'submit' && ' ✓'}
                         <span className={styles.visuallyHidden} data-testid={`classroom-step-band-${step}-state`}>
                             {intl.formatMessage(messages[state])}
