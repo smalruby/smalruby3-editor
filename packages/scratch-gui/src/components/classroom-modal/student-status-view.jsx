@@ -438,6 +438,10 @@ const StudentStatusView = ({
         trackAction('starter');
         return onLoadStarter?.();
     }, [trackAction, onLoadStarter]);
+    // 前回の行と「課題の一覧」（#3933）: 関数で渡されたら、押したものを welcome_action で数える関数（trackAction）を渡して描く。
+    const otherAssignmentsNode =
+        typeof otherAssignments === 'function' ? otherAssignments(trackAction) : otherAssignments;
+    const classLinksNode = typeof classLinks === 'function' ? classLinks(trackAction) : classLinks;
     const currentDate = mainIsCurrent ? formatSubmittedAt(continueOptions.current.submittedAt, intl.locale) : '';
     const handleReload = useCallback(
         (kind) => {
@@ -523,11 +527,13 @@ const StudentStatusView = ({
                             {intl.formatMessage(messages.continue)}
                         </StudentMainButton>
                     )}
-                    {otherAssignments && <div className={partStyles.otherAssignments}>{otherAssignments}</div>}
+                    {otherAssignmentsNode && (
+                        <div className={partStyles.otherAssignments}>{otherAssignmentsNode}</div>
+                    )}
                     {/* 導線の行（#3864）: 画面を移るもの → この課題の操作。「クラスから出る」だけ右端に離す
                         （押しまちがえないよう、ほかのリンクから離す）。 */}
                     <div className={partStyles.welcomeLinks}>
-                        {classLinks}
+                        {classLinksNode}
                         {hasAssignment && onOpenAssignment && (
                             <StudentTextLink
                                 dataTestId="classroom-view-assignment-button"
@@ -631,10 +637,11 @@ StudentStatusView.propTypes = {
     now: PropTypes.func,
     // クラスのストリーム（#3810・#3864）: 見出しに添える今日の課題の札
     todayBadge: PropTypes.node,
-    // 主ボタンと導線の行のあいだに出す、今日以外の課題の行（前回）
-    otherAssignments: PropTypes.node,
-    // 導線の行の先頭に出す、画面を移るリンク（課題の一覧）
-    classLinks: PropTypes.node,
+    // 主ボタンと導線の行のあいだに出す、今日以外の課題の行（前回）。押したものを数える関数を受け取って
+    // 要素を返す関数でもよい（#3933。welcome_action で数える）
+    otherAssignments: PropTypes.oneOfType([PropTypes.node, PropTypes.func]),
+    // 導線の行の先頭に出す、画面を移るリンク（課題の一覧）。otherAssignments と同じく関数でもよい
+    classLinks: PropTypes.oneOfType([PropTypes.node, PropTypes.func]),
     // 「出席番号がちがう」: いまの席を空けて同じ課題の番号選びへ
     onWrongSeat: PropTypes.func.isRequired,
 };
