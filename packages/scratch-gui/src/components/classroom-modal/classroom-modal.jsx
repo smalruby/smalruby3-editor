@@ -133,8 +133,14 @@ const ClassroomModal = ({
 }) => {
     const intl = useIntl();
     // クラスの年度: クラスの課題の一覧を読んだら、その応答の年度を使う（先生が参加のあとで年度を変えても新しい年度が出る・#3915）。
-    // ストリーム・おかえりなさい・課題の一覧の見出しで同じ値にそろえる。
-    const studentClassYear = classAssignmentsYearOf(classAssignments, studentClassYearOf(classroomState));
+    // ストリーム・おかえりなさい・課題の一覧の見出しで同じ値にそろえる。クラスを出て別のクラスに入り直すと、新しい一覧を
+    // 読むまで前のクラスの一覧が残るので、いまのクラス（groupId）の一覧のときだけ使う。
+    const studentClassYear = classAssignmentsYearOf(
+        classAssignments && classroomState && classAssignments.groupId === classroomState.groupId
+            ? classAssignments
+            : null,
+        studentClassYearOf(classroomState),
+    );
     // クラスの課題を選ぶ (EPIC #2704): only for an assignment in a class.
     const inClass = !!(classroomState && classroomState.groupId && onOpenClassAssignments);
     // 課題のページがある課題（標準課題）では、参加した直後・移った直後の画面が課題パネルになる（#3846）。

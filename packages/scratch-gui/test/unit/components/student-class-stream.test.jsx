@@ -247,7 +247,7 @@ describe('ClassroomModal with the class stream', () => {
         test('the stream heading shows the year the list returns, not the one from joining', () => {
             renderModal({
                 classroomState,
-                classAssignments: { classYear: 2027, assignments: [] },
+                classAssignments: { groupId: 'g1', classYear: 2027, assignments: [] },
                 classStream: { today: today(), previous: previous() },
             });
             const meta = screen.getByTestId('classroom-stream-meta');
@@ -256,10 +256,15 @@ describe('ClassroomModal with the class stream', () => {
         });
 
         test('welcome back gets the same year; the one from joining until the list is read', () => {
-            renderModal({ classroomState, classAssignments: { classYear: 2027, assignments: [] } });
+            renderModal({ classroomState, classAssignments: { groupId: 'g1', classYear: 2027, assignments: [] } });
             expect(screen.getByTestId('stub-status-view')).toHaveAttribute('data-class-year', '2027');
             cleanup();
             renderModal({ classroomState });
+            expect(screen.getByTestId('stub-status-view')).toHaveAttribute('data-class-year', '2026');
+        });
+
+        test('a list left over from another class (before the new one is read) does not give its year', () => {
+            renderModal({ classroomState, classAssignments: { groupId: 'g0', classYear: 2030, assignments: [] } });
             expect(screen.getByTestId('stub-status-view')).toHaveAttribute('data-class-year', '2026');
         });
     });
