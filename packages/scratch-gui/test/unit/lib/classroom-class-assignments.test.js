@@ -689,6 +689,22 @@ describe('classStreamOf (#3810)', () => {
             const stream = streamOf(data, { currentClassroomId: 'c1', numberOf: { ...numberOf, d3: 3 } });
             expect(stream.previous.assignment.classroomId).toBe('d2');
         });
+
+        test('a pinned today without a readable lesson date keeps the open one as the previous line', () => {
+            // No sortDate (and no createdAt): the open 第2時 cannot be said to come after it.
+            const data = {
+                ...sameDay,
+                todayAssignmentId: 'd0',
+                assignments: [
+                    ...sameDay.assignments,
+                    { classroomId: 'd0', name: '第0時', topic: null, status: 'todo' },
+                ],
+            };
+            const stream = streamOf(data, { currentClassroomId: 'd2', numberOf });
+            expect(stream.today.assignment.classroomId).toBe('d0');
+            expect(stream.previous.assignment.classroomId).toBe('d2');
+            expect(stream.previous.isCurrent).toBe(true);
+        });
     });
 
     test('today just joined is a new assignment; joined on an earlier day it is a continuation', () => {

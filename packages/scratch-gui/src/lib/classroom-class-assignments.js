@@ -254,11 +254,13 @@ const classStreamOf = (data, { currentClassroomId, joinedToday = false, now, tim
     // いま開いている課題が、今日の課題より後の授業のとき（#3897・#3901）: 先生が前の授業日の課題を 📌 で今日の課題にした、
     // または同じ授業日の前の時間の課題が今日の課題になった（📌 でも、📌 が無く第何時の小さいほうを選んだときも）。
     // その課題は「前回」ではないので、前回にせず、下の「いまの課題」で出す（古い課題へも戻さない・#3864 と同じ）。
+    // 今日の課題の授業日が未定・読めない（鍵が null）ときは、後とは言えないので前回のまま。
+    const todayEntry = orderOf(todayItem, data.assignments.indexOf(todayItem));
     if (
         previous &&
         previous.item.classroomId === currentClassroomId &&
-        !isClassAssignmentDateUndecided(todayItem) &&
-        isAfter(previous, orderOf(todayItem, data.assignments.indexOf(todayItem)))
+        todayEntry.key &&
+        isAfter(previous, todayEntry)
     ) {
         previous = null;
     }
