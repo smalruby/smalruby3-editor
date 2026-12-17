@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
 import React, { createContext, useContext } from 'react';
 import { useSelector } from 'react-redux';
+import styles from '../components/classroom-teacher-modal/classroom-teacher-modal.css';
 import CrashMessage from '../components/crash-message/crash-message.jsx';
 import { shouldMountTeacherModal } from '../lib/classroom-teacher-work.js';
 import ConnectedIntlProvider from '../lib/connected-intl-provider.jsx';
@@ -12,9 +13,6 @@ import ClassroomTeacherModal from './classroom-teacher-modal.jsx';
  * <GUI>, so the host inside <GUI> draws nothing (#3878).
  */
 const HostedAboveGuiContext = createContext(false);
-
-// Over the whole page, like the crash page <GUI> shows in place of itself.
-const CRASH_COVER_STYLE = { position: 'fixed', inset: 0, zIndex: 2000 };
 
 /**
  * The error boundary for class management above <GUI> (#3878).
@@ -50,7 +48,7 @@ class AboveGuiErrorBoundary extends React.Component {
     render() {
         if (this.state.error) {
             return (
-                <div style={CRASH_COVER_STYLE}>
+                <div className={styles.aboveGuiCrash}>
                     <CrashMessage onReload={this.handleReload} />
                 </div>
             );

@@ -54,6 +54,9 @@ $z-index-teacher-notifications-panel: 1001;
 $z-index-teacher-notifications-popup: 1002;
 /* ［⛶ 映す］の画面（教室の前に映す）。画面全体をおおう。上流のコンテキストメニューと同じ層 */
 $z-index-classroom-projection: $z-index-context-menu;
+/* エディタの外に置いたクラス管理が落ちたときの再読み込みの画面（#3878）。画面全体をおおう。
+   全画面のステージ（5000）・スマホのバー・サイドレール・ドロワー（9000 台）の上 */
+$z-index-classroom-crash: $z-index-context-menu;
 
 /* ---- スマホの画面（body.smalruby-mobile-mode。横長の 844×390 など） ---- */
 
