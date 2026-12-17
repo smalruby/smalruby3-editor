@@ -494,6 +494,34 @@ export const validateQuiz = (quiz) => {
     return errors;
 };
 
+// じゅんびチェックの問いの上に描くプログラムのうち、いくつものコースで同じもの（土台のチャレンジの答えと同じネコ・ステージの
+// プログラム）。コースごとにちがうのは正解の番号と文言だけなので、プログラムは 1 か所にまとめる（#4009）
+const READINESS_BLOCKS = Object.freeze({
+    // くり返そう（1-4・ステージのプログラム）: 「3 回繰り返す」の中で背景を 2 回かえるので、6 回かわる
+    repeat:
+        'when_key_pressed("1") do\n  3.times do\n    switch_backdrop("Canyon")\n    sleep(1)\n' +
+        '    switch_backdrop("Arctic")\n    sleep(1)\n  end\nend\n',
+    // もし〜なら（2-1）: ずっと調べて、マウスがさわっているときは「もし」の中を言う
+    if: {
+        ja:
+            'when_flag_clicked do\n  loop do\n    if touching?("_mouse_")\n      say("くすぐったい！")\n' +
+            '    else\n      say("さわってみて")\n    end\n  end\nend\n',
+        'ja-Hira':
+            'when_flag_clicked do\n  loop do\n    if touching?("_mouse_")\n      say("くすぐったい！")\n' +
+            '    else\n      say("さわってみて")\n    end\n  end\nend\n',
+        en:
+            'when_flag_clicked do\n  loop do\n    if touching?("_mouse_")\n      say("That tickles!")\n' +
+            '    else\n      say("Touch me")\n    end\n  end\nend\n',
+    },
+    // 数えよう（3-1・変数）: 旗で 0 にもどし、押すたびに 1 ずつふやして言う
+    count: {
+        ja: 'when_flag_clicked do\n  $回数 = 0\nend\n\nwhen_clicked do\n  $回数 += 1\n  say($回数)\nend\n',
+        'ja-Hira':
+            'when_flag_clicked do\n  $かいすう = 0\nend\n\nwhen_clicked do\n  $かいすう += 1\n  say($かいすう)\nend\n',
+        en: 'when_flag_clicked do\n  $count = 0\nend\n\nwhen_clicked do\n  $count += 1\n  say($count)\nend\n',
+    },
+});
+
 /**
  * じゅんびチェックの問い 1 つ（#2299）。文言はふりかえりのクイズと同じ形で、チャレンジの中に土台のチャレンジ id で置く:
  * `gui.lessons.challenge.<checkId>.<baseChallengeId>.question` / `.choice1`〜`3` / `.explanation`（en / ja / ja-Hira）。
@@ -1587,12 +1615,7 @@ const chatLesson0 = defineLesson({
                         en: 'when_clicked do\n  ask("What\'s your name?")\n  say("Hello " + answer, 2)\nend\n',
                     }),
                     // 数えよう（変数）: 旗で 0 にもどし、押すたびに 1 ずつふやして言う（3-1 の答えと同じ）
-                    readinessQuestion(CHAT_READINESS, 'blocks-l1-count', 2, {
-                        ja: 'when_flag_clicked do\n  $回数 = 0\nend\n\nwhen_clicked do\n  $回数 += 1\n  say($回数)\nend\n',
-                        'ja-Hira':
-                            'when_flag_clicked do\n  $かいすう = 0\nend\n\nwhen_clicked do\n  $かいすう += 1\n  say($かいすう)\nend\n',
-                        en: 'when_flag_clicked do\n  $count = 0\nend\n\nwhen_clicked do\n  $count += 1\n  say($count)\nend\n',
-                    }),
+                    readinessQuestion(CHAT_READINESS, 'blocks-l1-count', 2, READINESS_BLOCKS.count),
                     // なかまに合図しよう（メッセージ）: 左はネコ、右はペンギンのプログラム（3-2 の答えと同じ。絵はスクリプトごとに横に並べる）
                     readinessQuestion(CHAT_READINESS, 'blocks-l1-broadcast', 0, {
                         ja: 'when_clicked do\n  broadcast("あいさつ")\nend\n\nwhen_receive("あいさつ") do\n  say("やあ！", 2)\nend\n',
@@ -3644,6 +3667,44 @@ const LM_SAID_SENTENCE = { type: 'said', text: /[。.]$/, learned: LM_LISTS };
 const lmCall = (key, count = 1) => ({ opcode: 'procedures_call', args: { mutation: lmNameMatcher(key) }, count });
 const LM_PALETTE_CALL = { myBlocks: ['procedures_call'] };
 
+// レッスン 0「始める前に」（#4009・EPIC #2297 の決定 B2）: じゅんびチェック。チャットのコース・計測と制御のコースと同じ作り
+// （#2299）。土台（コースの `baseChallenges`）は「きょうからプログラマー」のうち、このコースでいつも使う 4 つ: くり返し（1-4）・
+// もし（2-1）・変数（3-1）・リスト（メッセージをためよう）。問いのプログラムは土台のチャレンジの答えと同じネコ（ステージ）の
+// プログラム。コースの数には入れない（`warmup`）
+const LM_READINESS = 'lm-l0-readiness';
+const lmLesson0 = defineLesson({
+    id: 'lm-l0',
+    warmup: true,
+    challenges: [
+        {
+            id: LM_READINESS,
+            card: { category: CATEGORIES.LISTS, main: CATEGORIES.LISTS },
+            task: challengeMessage(LM_READINESS, 'task'),
+            readinessCheck: {
+                questions: [
+                    // くり返そう（1-4・ステージのプログラム）: 「3 回繰り返す」の中で背景を 2 回かえるので、6 回かわる
+                    readinessQuestion(LM_READINESS, 'blocks-l1-repeat', 1, READINESS_BLOCKS.repeat),
+                    // もし〜なら（2-1）: ずっと調べて、マウスがさわっているときは「もし」の中を言う
+                    readinessQuestion(LM_READINESS, 'blocks-l1-if', 2, READINESS_BLOCKS.if),
+                    // 数えよう（3-1・変数）: 旗で 0 にもどし、押すたびに 1 ずつふやして言う
+                    readinessQuestion(LM_READINESS, 'blocks-l1-count', 0, READINESS_BLOCKS.count),
+                    // メッセージをためよう（リスト）: 旗で「トーク」を空にし、押すたびに聞いた答えを足す（チャレンジの答えと同じ）
+                    readinessQuestion(LM_READINESS, 'blocks-l1-message-list', 1, {
+                        ja:
+                            'when_flag_clicked do\n  $トーク.clear\nend\n\nwhen_clicked do\n  ask("メッセージは？")\n' +
+                            '  $トーク.push(answer)\nend\n',
+                        'ja-Hira':
+                            'when_flag_clicked do\n  $トーク.clear\nend\n\nwhen_clicked do\n  ask("メッセージは？")\n' +
+                            '  $トーク.push(answer)\nend\n',
+                        en: 'when_flag_clicked do\n  $talk.clear\nend\n\nwhen_clicked do\n  ask("Message?")\n  $talk.push(answer)\nend\n',
+                    }),
+                ],
+            },
+            goal: [{ type: 'readinessCheck', count: 4 }],
+        },
+    ],
+});
+
 const lmLesson1 = defineLesson({
     id: 'lm-l1',
     challenges: [
@@ -4508,32 +4569,11 @@ const ctrlLesson0 = defineLesson({
                         'when_flag_clicked do\n  move(10)\nend\n',
                     ),
                     // くり返そう（1-4・ステージのプログラム）: 「3 回繰り返す」の中で背景を 2 回かえるので、6 回かわる
-                    readinessQuestion(
-                        CTRL_READINESS,
-                        'blocks-l1-repeat',
-                        1,
-                        'when_key_pressed("1") do\n  3.times do\n    switch_backdrop("Canyon")\n    sleep(1)\n' +
-                            '    switch_backdrop("Arctic")\n    sleep(1)\n  end\nend\n',
-                    ),
+                    readinessQuestion(CTRL_READINESS, 'blocks-l1-repeat', 1, READINESS_BLOCKS.repeat),
                     // もし〜なら（2-1）: ずっと調べて、マウスがさわっているときは「もし」の中を言う
-                    readinessQuestion(CTRL_READINESS, 'blocks-l1-if', 2, {
-                        ja:
-                            'when_flag_clicked do\n  loop do\n    if touching?("_mouse_")\n      say("くすぐったい！")\n' +
-                            '    else\n      say("さわってみて")\n    end\n  end\nend\n',
-                        'ja-Hira':
-                            'when_flag_clicked do\n  loop do\n    if touching?("_mouse_")\n      say("くすぐったい！")\n' +
-                            '    else\n      say("さわってみて")\n    end\n  end\nend\n',
-                        en:
-                            'when_flag_clicked do\n  loop do\n    if touching?("_mouse_")\n      say("That tickles!")\n' +
-                            '    else\n      say("Touch me")\n    end\n  end\nend\n',
-                    }),
+                    readinessQuestion(CTRL_READINESS, 'blocks-l1-if', 2, READINESS_BLOCKS.if),
                     // 数えよう（3-1・変数）: 旗で 0 にもどし、押すたびに 1 ずつふやして言う
-                    readinessQuestion(CTRL_READINESS, 'blocks-l1-count', 0, {
-                        ja: 'when_flag_clicked do\n  $回数 = 0\nend\n\nwhen_clicked do\n  $回数 += 1\n  say($回数)\nend\n',
-                        'ja-Hira':
-                            'when_flag_clicked do\n  $かいすう = 0\nend\n\nwhen_clicked do\n  $かいすう += 1\n  say($かいすう)\nend\n',
-                        en: 'when_flag_clicked do\n  $count = 0\nend\n\nwhen_clicked do\n  $count += 1\n  say($count)\nend\n',
-                    }),
+                    readinessQuestion(CTRL_READINESS, 'blocks-l1-count', 0, READINESS_BLOCKS.count),
                 ],
             },
             goal: [{ type: 'readinessCheck', count: 4 }],
@@ -8639,7 +8679,10 @@ export const COURSES = [
         // 中学 3 年〜高校（情報 I）。develop で必須になったカテゴリと対象を、develop の取り込みで仮に決めた（#2103）
         category: COURSE_CATEGORIES.APPS_AND_GAMES,
         audience: { grades: [9, 10], subject: SUBJECTS.INFORMATICS },
-        lessons: [lmLesson1, lmLesson2, lmLesson3, lmLesson4, lmLesson5],
+        // レッスン 0（じゅんびチェック）は warmup（コースの数に入れない・#4009）
+        lessons: [lmLesson0, lmLesson1, lmLesson2, lmLesson3, lmLesson4, lmLesson5],
+        // じゅんびチェックで聞く土台: くり返そう（1-4）・もし〜なら（2-1）・数えよう（3-1）・メッセージをためよう（リスト）
+        baseChallenges: ['blocks-l1-repeat', 'blocks-l1-if', 'blocks-l1-count', 'blocks-l1-message-list'],
     }),
     defineCourse({
         id: 'jidou-sensor-motor',

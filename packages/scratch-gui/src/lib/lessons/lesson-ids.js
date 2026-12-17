@@ -70,6 +70,7 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'lm-l3',
         'lm-l4',
         'lm-l5',
+        'lm-l0',
     ]),
     challenges: Object.freeze([
         'blocks-l0-where',
@@ -232,6 +233,7 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'lm-l5-reply',
         'lm-l5-mine',
         'lm-l5-review',
+        'lm-l0-readiness',
     ]),
 });
 
