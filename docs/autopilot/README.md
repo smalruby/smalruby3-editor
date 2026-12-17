@@ -463,6 +463,26 @@ bin/autopilot-ask <issue> tmp/questions-<issue>.json   # --repo owner/name / --p
 - 答えると、いまと同じく答えを記録して 🙋 を外す。Sprint Backlog の Issue は implement に進み、答えのファイル
   （`tmp/autopilot-answers-<issue>.md`）を受け取る。
 
+### モニターで頼まれる（🤝 手伝ってほしい・人間のサポート / セッションで一緒に）
+
+worker が自分だけでは進められないもの（Google Cloud のコンソールの操作・ログイン・実機・権限の付与、セッションの AI と
+一緒に調べる・人間のログインを借りて確かめる）は、ただ止まらずに**頼み**として返す（`signal=hitl` + `hitlKind:"assist"` + `assist`。
+形は `autonomous-contract.md` §2.3.1）。頼む前に、AI のおすすめで進められる部分は先に進め（`aheadDone`）、残りだけを頼む。
+
+- 状態は増やさない。Status は Blocked + 🙋（いまの人間待ちと同じ）。新しい AI Status も、GitHub Projects の選択肢を足す作業も要らない。
+- daemon は頼みを質問の置き場に 1 問の質問（ID `assist`）として載せ、Issue に質問と同じマーカーのコメント（「🤝 autopilot から手伝いの頼み」）で書く。
+- モニターの作業机の **「🤝 手伝ってほしい」**（「答えが要る」の上）に出る。1 行に、何を頼んでいるか・見積もり・誰向け（人間 / セッション）、
+  「先に進めたこと」を出し、1 件目だけ頼みの中身（してほしいこと・確かめ方・済んだら）を開く。
+  - **済んだ**（人間の手が要る・黄土の札）: 行の中で「これを行います」と確かめてから、済んだことを Issue に書き、🙋 を外す。
+    次の worker は `AUTOPILOT_ANSWERS_FILE` で「人間が頼みを済ませました」を受け取り、済んでいるかを確かめてから続きを進める。
+  - **セッションで一緒にやる**（セッションで一緒に・青緑の札）: GitHub に何も書かず、引き継ぎの文（Issue・頼み・ここまで・してほしいこと・
+    確かめ方・autopilot に戻す方法）を行の中に見せ、「コピーする」で写す。Claude のセッションに貼ると、セッションの AI が
+    `.claude/rules/human-wait.md` の「セッションで作業するとき」の形（In Progress・AI Status 空・🙋 を外す）で引き取り、
+    済んだら Sprint Backlog・🙋 なしに戻して autopilot に返す。
+  - **✨ AI のおすすめで進めて**（worker が `fallback` を書いたときだけ）: 頼みを取り下げ、代わりの案を答えとして渡して 🙋 を外す。
+- 判断は `contract.js`（`validateAssist`）・`phases.js`（`assistToQuestions` / `renderAssistComment` / `assistAnswerLines`）・
+  `monitor-inbox.js`（`inboxModel` の `assists`）・`monitor-assist.js`（札と引き継ぎの文）。見た目は `design-system.md` の「🤝 手伝ってほしい」。
+
 ### モニターの「AI に任せる」（人間待ちを autopilot に渡す）
 
 モニターの「作業机」には、🙋 HITL の付いた Issue（人間待ち）が並ぶ（`GET /board` の `humanWait`）。

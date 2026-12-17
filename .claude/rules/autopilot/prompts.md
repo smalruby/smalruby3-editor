@@ -60,10 +60,10 @@ review / verify などのプロンプトから **`/code-review` / `/security-rev
 する（FYI でも「直して」なら直す）。旧形式（1 コメント 1 マーカーの `**[Must]**` 等）も
 `countReviewFindings` が合算する（後方互換）。
 
-## EPIC の流れでは 🙋 を 3 つに限る
+## EPIC の流れでは 🙋 を決まった理由に限る
 
 `AUTOPILOT_EPIC_FLOW=1`（PR の base が `topic/...`）のとき、プロンプトは 🙋（`signal:"hitl"`）を
-`hitlKind` の `diverge` / `environment` に限り、ほかの判断は AI のおすすめで決めて結果の `decisions` に書く
+`hitlKind` の `diverge` / `environment` / `assist`（人間のサポート・セッションでの共同作業の頼み・#3821）に限り、ほかの判断は AI のおすすめで決めて結果の `decisions` に書く
 （`autonomous-contract.md` §2.6）。review は `mustCount` と `round` を必ず書く。EPIC の「決定待ち」まとめコメントを
 プロンプトが直接書くのは逸脱（daemon だけが書く）。
 

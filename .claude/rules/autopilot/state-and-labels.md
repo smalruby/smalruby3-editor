@@ -101,7 +101,8 @@ Status / AI Status / ラベルの集合を変更したら、**必ず次の 3 つ
 - 判断は `src/epic-flow.js`（純粋関数。phases.js を require する側で、phases.js からは require しない）、
   daemon 側の実行は `src/epic-merge.js`。daemon.js には呼び出しだけを置く。
 - EPIC の流れかどうかは **PR の base が `topic/...`**（`isEpicFlowBase`）だけで決める。develop 宛ては従来どおり人間。
-- 途中の 🙋 は `hitlKind` の `diverge` / `must-exhausted` / `environment` だけ（EPIC そのものの設計は `design`）。
+- 途中の 🙋 は `hitlKind` の `diverge` / `must-exhausted` / `environment` / `assist`（頼み・#3821）だけ（EPIC そのものの設計は `design`）。
+  `assist` は状態を増やさず（Blocked + 🙋）、頼みを質問の置き場に 1 問の質問として載せる（`assistToQuestions`）。
   新しい 🙋 の理由を足すときは `epic-flow.js` の `HITL_KINDS` と `contract.js` の `VALID_HITL_KINDS` を対で直す
   （`DECISION_KINDS` / `VALID_DECISION_KINDS` も同じ）。
 - Must の直しの回数は**状態ファイルに持たない**。review のまとめコメントの round から数える（`mustFixPlan`）。
