@@ -186,8 +186,25 @@ const currentAssignmentFor = (classrooms, now) => {
     return best ? { classroom: best.classroom, date: best.date, isToday: best.rank[0] === 0 } : null;
 };
 
+/**
+ * 「いまの課題」が無いとき（`currentAssignmentFor` が null）に、その理由（#3918）。
+ * - `undecided`: 保存期限の切れていない課題が残っていて、どれも授業日が未定（#3470）。
+ * - `expired`: active な課題はあるが、どれも保存期限が切れている（#3875）。「まだ課題がありません」とは言わない。
+ * - `none`: active な課題が無い。
+ * @param {Array<object>} classrooms - そのクラスの課題の一覧
+ * @param {number} now - いまの時刻（ms epoch）
+ * @returns {'undecided'|'expired'|'none'} 理由
+ */
+const currentEmptyReason = (classrooms, now) => {
+    const active = (classrooms || []).filter(isActive);
+    if (active.some((c) => !isAssignmentExpired(c, now) && isLessonDateUndecided(c))) return 'undecided';
+    if (active.some((c) => isAssignmentExpired(c, now))) return 'expired';
+    return 'none';
+};
+
 export {
     currentAssignmentFor,
+    currentEmptyReason,
     isAssignmentExpired,
     isLessonDateUndecided,
     lessonDateKey,
