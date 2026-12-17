@@ -257,3 +257,70 @@ test('テンプレート: 画面を押すと、ページの中で大きく出し
     assert.equal(viewer.hidden, true, '閉じるで閉じる');
     assert.equal(page.doc.body.classList.contains('noscroll'), false);
 });
+
+// ---- 送るボタンが止まる理由（#3909） ----
+function decisionData(decisions, pts = []) {
+    return { ...round1Data(), points: pts, decisions };
+}
+function whyItems(page) {
+    const why = page.doc.getElementById('why');
+    return [...why.walk()].filter((n) => n.tagName === 'LI');
+}
+function decisionNode(page, id) {
+    return [...page.doc.getElementById('app').walk()].find((n) => n.dataset.testid === 'release-page-decision' && n.dataset.id === id);
+}
+
+test('テンプレート: おまかせの群のコメントが空の決定待ちへ、開き直したあとでも送る欄の理由から 1 回で行ける（#3909）', async () => {
+    const data = decisionData([{ id: 'D1', title: 'x', recommendation: 'r', tier: 'any' }, { id: 'D2', title: 'y', recommendation: 'r', tier: 'any' }]);
+    const draft = { schema: 1, round: 1, status: 'draft', results: [], decisions: [{ id: 'D1', title: 'x', choice: 'comment', alternative: '', note: '' }], comment: '', updatedAt: 1 };
+    const page = await openPage(data, makeDb({ 'answers/round-1': draft }));
+    page.db.emit('answers/round-1');
+    assert.equal(page.buttons(page.doc.getElementById('app'), '答えを送る')[0].disabled, true);
+    const items = whyItems(page);
+    assert.equal(items.length, 1);
+    assert.match(items[0].textContent, /D1 のコメントを書いてください/);
+    const jump = page.find(items[0], (n) => n.tagName === 'BUTTON');
+    assert.ok(jump, '理由は押せる');
+    jump.click();
+    const fold = page.find(page.doc.getElementById('app'), (n) => n.tagName === 'DETAILS');
+    assert.equal(fold.open, true, '閉じていた群を開く');
+    const row = decisionNode(page, 'D1');
+    const ta = page.find(row, (n) => n.tagName === 'TEXTAREA');
+    assert.ok(ta, 'メモ欄が出る');
+    assert.equal(page.doc.activeElement, ta, 'メモ欄へフォーカスする');
+    assert.ok(row.classList.contains('need'), '問題のある行に印を付ける');
+    assert.ok(page.find(row, (n) => n.dataset.testid === 'release-page-need' && !n.hidden), '「コメントが必要」の札');
+    // 書くと送れるようになり、札が消える
+    ta.value = 'こう直してほしい'; ta.oninput();
+    assert.equal(whyItems(page).length, 0);
+    assert.equal(decisionNode(page, 'D1').classList.contains('need'), false);
+});
+
+test('テンプレート: comment の答えは、行を開いていなくてもメモ欄を出す（#3909）', async () => {
+    const data = decisionData([{ id: 'D1', title: 'x', recommendation: 'r', tier: 'soon' }]);
+    const draft = { schema: 1, round: 1, status: 'draft', results: [], decisions: [{ id: 'D1', title: 'x', choice: 'comment', alternative: '', note: '' }], comment: '', updatedAt: 1 };
+    const page = await openPage(data, makeDb({ 'answers/round-1': draft }));
+    page.db.emit('answers/round-1');
+    assert.ok(page.find(decisionNode(page, 'D1'), (n) => n.tagName === 'TEXTAREA'));
+});
+
+test('テンプレート: 理由が 2 件以上なら全部並べ、多ければ「ほか N 件」にする（#3909）', async () => {
+    const ds = []; const answered = [];
+    for (let i = 1; i <= 7; i++) { ds.push({ id: 'D' + i, title: 't' + i, recommendation: 'r', tier: 'soon' }); answered.push({ id: 'D' + i, title: 't' + i, choice: 'comment', alternative: '', note: '' }); }
+    const draft = { schema: 1, round: 1, status: 'draft', results: [], decisions: answered.slice(0, 2), comment: '', updatedAt: 1 };
+    const page = await openPage(decisionData(ds, [{ id: 'R1', title: 'p' }]), makeDb({ 'answers/round-1': draft }));
+    page.db.emit('answers/round-1');
+    const two = whyItems(page).map((n) => n.textContent);
+    assert.equal(two.length, 3);
+    assert.match(two[0], /あと 1 件/);
+    assert.match(two[1], /D1 のコメント/);
+    assert.match(two[2], /D2 のコメント/);
+    // 観点の理由から、その観点へ飛べる
+    page.find(whyItems(page)[0], (n) => n.tagName === 'BUTTON').click();
+    const many = { ...draft, decisions: answered, updatedAt: 2 };
+    const page2 = await openPage(decisionData(ds, [{ id: 'R1', title: 'p' }]), makeDb({ 'answers/round-1': many }));
+    page2.db.emit('answers/round-1');
+    const all = whyItems(page2).map((n) => n.textContent);
+    assert.equal(all.length, 6, '5 件と「ほか N 件」');
+    assert.match(all[5], /ほか 3 件/);
+});

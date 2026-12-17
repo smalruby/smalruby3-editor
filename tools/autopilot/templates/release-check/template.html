@@ -125,6 +125,13 @@ a.go { display: inline-flex; align-items: center; gap: var(--ap-space-2); text-d
 .mini.c[aria-pressed="true"] { background: var(--ap-human-wash); border-color: var(--ap-human); color: var(--ap-human); }
 .mini:disabled, .bulk:disabled { cursor: default; opacity: .8; }
 .row .more { grid-column: 1 / -1; display: grid; gap: 6px; font-size: var(--ap-font-sm); }
+/* 送れない理由のある決定待ちの印と、送る欄の理由の一覧（#3909） */
+.row.need { background: var(--ap-stop-wash); box-shadow: inset 3px 0 0 var(--ap-stop); }
+.card.need { border-color: var(--ap-stop); box-shadow: inset 3px 0 0 var(--ap-stop); }
+.chip.need { background: var(--ap-stop-wash); color: var(--ap-stop); }
+.chip[hidden] { display: none; }
+.why-list { margin: var(--ap-space-2) 0 0; padding-left: 1.2em; display: grid; gap: var(--ap-space-1); }
+.why-list .linkish { text-align: left; }
 details.fold > summary { cursor: pointer; color: var(--ap-human); font-size: var(--ap-font-sm); padding: var(--ap-space-2) 0; }
 footer { font-size: var(--ap-font-xs); color: var(--ap-muted); border-top: 1px solid var(--ap-line); padding-top: var(--ap-space-4); }
 /* 2 回目からのペルソナの問いと、観点ごとの 3 つの観点の判定（#3418・docs/personas/README.md） */
@@ -222,19 +229,34 @@ function payload(status) {
   for (const r of results) { const as = ans.results[r.id].aspects; if (as && Object.keys(as).length) r.aspects = Object.assign({}, as); }
   return { schema: 1, round: d.round, status, results, decisions: decs, comment: ans.comment || '', updatedAt: Date.now() };
 }
-// 送れるか: 観点と「先に答えてほしい」に全部答えてあり、別の案は案かメモ・コメントはメモがある。ほかの決定待ちは答えなくてよい（推奨のまま扱う）
+// 決定待ちの答えに足りないもの: 別の案は案かメモ、コメントはメモが要る（'alternative' | 'comment' | null）
+function needOf(x) {
+  const a = ans.decisions[x.id];
+  if (!a || !a.choice) return null;
+  if (a.choice === 'alternative' && !(a.alternative || '').trim() && !(a.note || '').trim()) return 'alternative';
+  if (a.choice === 'comment' && !(a.note || '').trim()) return 'comment';
+  return null;
+}
+const NEED_LABEL = { alternative: '別の案が必要', comment: 'コメントが必要' };
+// まだ答えていない観点と「先に答えてほしい」の id（上から順）。「先に」以外は答えなくても送れるので、送れない理由には入れない
+function mustIds() {
+  const ids = points().filter((p) => !verdictOf(p)).map((p) => p.id);
+  for (const x of decisions()) if (tierOf(x) === 'now' && !choiceOf(x)) ids.push(x.id);
+  return ids;
+}
+// 送れるか: 観点と「先に答えてほしい」に全部答えてあり、別の案は案かメモ・コメントはメモがある。ほかの決定待ちは答えなくてよい（推奨のまま扱う）。
+// 理由ごとに、飛ぶ先（id）と、着いたら入力の欄へフォーカスするか（field）を持つ（理由の一覧から 1 回で直しに行ける・#3909）
 function problems() {
   const out = [];
   const s = stats();
-  if (s.must) out.push('観点と「先に答えてほしい」があと ' + s.must + ' 件です。ほかは答えなくても送れます（推奨のまま扱います）。');
+  if (s.must) out.push({ text: '観点と「先に答えてほしい」があと ' + s.must + ' 件です。ほかは答えなくても送れます（推奨のまま扱います）。', id: mustIds()[0] || null, field: false });
   for (const x of decisions()) {
-    const a = ans.decisions[x.id];
-    if (!a || !a.choice) continue;
-    if (a.choice === 'alternative' && !(a.alternative || '').trim() && !(a.note || '').trim()) out.push(x.id + ' の別の案を書いてください');
-    if (a.choice === 'comment' && !(a.note || '').trim()) out.push(x.id + ' のコメントを書いてください');
+    const need = needOf(x);
+    if (need === 'alternative') out.push({ text: x.id + ' の別の案を書いてください', id: x.id, field: true });
+    if (need === 'comment') out.push({ text: x.id + ' のコメントを書いてください', id: x.id, field: true });
   }
   const p = payload('submitted');
-  if (!p.results.length && !p.decisions.length && !p.comment.trim()) out.push('観点・決定待ちのどれかに答えるか、全体のコメントを書いてください');
+  if (!p.results.length && !p.decisions.length && !p.comment.trim()) out.push({ text: '観点・決定待ちのどれかに答えるか、全体のコメントを書いてください', id: null, field: false });
   return out;
 }
 function scheduleSave() {
@@ -260,11 +282,57 @@ async function submit() {
   catch (e) { setStatus('送れませんでした（' + ((e && e.code) || 'error') + '）。もう一度押してください', 'stop'); if (btn) btn.disabled = false; }
 }
 function setStatus(text, cls) { const s = document.getElementById('status'); if (s) { s.textContent = text; s.className = 'status' + (cls ? ' ' + cls : ''); } }
+// 送る欄の下に並べる理由の数。多いときは残りを「ほか N 件」にする
+const WHY_MAX = 5;
 function updateSend() {
   const btn = document.getElementById('send'); const why = document.getElementById('why');
   if (!btn) return;
   const pr = problems(); btn.disabled = locked() || pr.length > 0;
-  if (why) why.textContent = pr.length ? pr[0] : '送れます。答えていない決定待ちは推奨のまま扱います。';
+  if (why) renderWhy(why, pr);
+  // メモを打つあいだは作り直さないので、決定待ちの印と札だけをここで合わせる
+  for (const x of decisions()) {
+    const node = document.querySelector('[data-id="' + x.id + '"]'); if (!node) continue;
+    const need = needOf(x);
+    if (need) node.classList.add('need'); else node.classList.remove('need');
+    for (const n of node.childNodes || []) markNeedChip(n, need);
+  }
+}
+function markNeedChip(n, need) {
+  if (n.dataset && n.dataset.testid === 'release-page-need') { n.hidden = !need; if (need) n.textContent = NEED_LABEL[need]; return; }
+  for (const c of n.childNodes || []) markNeedChip(c, need);
+}
+// 送れない理由を全部並べ、押すとその観点・決定待ちへ飛ぶ（#3909。1 件目だけでは、どこを直せばよいか分かっても辿り着けなかった）
+function renderWhy(why, pr) {
+  why.textContent = '';
+  if (!pr.length) { why.append(el('span', null, '送れます。答えていない決定待ちは推奨のまま扱います。')); return; }
+  why.append(el('span', null, pr.length === 1 ? '送る前に、次を直してください。' : '送る前に、次の ' + pr.length + ' 件を直してください。'));
+  const ul = el('ul', 'why-list'); ul.dataset.testid = 'release-page-why';
+  for (const p of pr.slice(0, WHY_MAX)) {
+    const li = el('li');
+    if (p.id) li.append(button(p.text + ' →', 'linkish', null, () => jumpTo(p.id, p.field)));
+    else li.append(p.text);
+    ul.append(li);
+  }
+  if (pr.length > WHY_MAX) ul.append(el('li', 'muted', 'ほか ' + (pr.length - WHY_MAX) + ' 件'));
+  why.append(ul);
+}
+// 中の最初の入力の欄（ブラウザでも、テストの小さな DOM でも同じに辿れるよう childNodes で探す）
+function firstField(n) {
+  if (!n) return null;
+  if (['TEXTAREA', 'INPUT', 'SELECT'].includes(n.tagName) && !n.disabled) return n;
+  for (const c of n.childNodes || []) { const f = firstField(c); if (f) return f; }
+  return null;
+}
+// 観点・決定待ちへ飛ぶ。閉じた群と行を開き、field なら入力の欄へフォーカスする
+function jumpTo(id, field) {
+  const x = decisions().find((d) => d.id === id);
+  if (x && tierOf(x) === 'any') open.add('any');
+  open.add(id);
+  render();
+  const node = document.querySelector('[data-id="' + id + '"]');
+  if (!node) return;
+  node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if (field) { const f = firstField(node); if (f) f.focus(); }
 }
 function button(label, cls, pressed, onClick) {
   const b = el('button', cls, label); b.type = 'button';
@@ -317,6 +385,8 @@ function gotoNext() {
   const node = document.querySelector('[data-id="' + id + '"]');
   if (node) node.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
+// 送れない理由のある決定待ちの札（メモを打つと updateSend が隠す）
+function needChip(need) { const c = el('span', 'chip need', need ? NEED_LABEL[need] : ''); c.dataset.testid = 'release-page-need'; c.hidden = !need; return c; }
 // ---- 観点 ----
 function renderPoint(p) {
   const a = ans.results[p.id] || {};
@@ -500,9 +570,11 @@ function renderDecisionCard(x) {
   if (x.kindLabel) h.append(el('span', 'chip', x.kindLabel));
   if (askedInPoints.has(x.id)) h.append(el('span', 'chip ask', '観点にも'));
   if (a.choice) h.append(choiceChip(a.choice));
+  const need = needOf(x); h.append(needChip(need)); if (need) c.classList.add('need');
   c.append(h);
   const r0 = refs(x); if (r0.childNodes.length) c.append(r0);
-  if (a.choice && !open.has(x.id)) { c.append(button('開く', 'linkish', null, () => toggle(x.id))); return c; }
+  // 足りないものがあるカードは、開き直したあとでも畳まない（メモ欄が見えないまま止まらない・#3909）
+  if (a.choice && !open.has(x.id) && !need) { c.append(button('開く', 'linkish', null, () => toggle(x.id))); return c; }
   if (x.recommendation) { const r = el('div', 'rec'); r.append(el('div', 'small muted', 'AI の推奨'), el('p', null, x.recommendation)); c.append(r); }
   if (x.adopted && x.adopted !== x.recommendation) c.append(el('p', 'small muted', '入れたもの: ' + x.adopted));
   if ((x.alternatives || []).length) c.append(el('p', 'small muted', 'ほかの案: ' + x.alternatives.join(' / ')));
@@ -523,6 +595,7 @@ function renderDecisionRow(x) {
   row.append(el('span', 'id', x.id));
   const t = el('div', 't'); t.append(x.title || '');
   if (x.recommendation) t.append(el('span', 'r', 'AI: ' + x.recommendation));
+  const need = needOf(x); t.append(needChip(need)); if (need) row.classList.add('need');
   row.append(t);
   const acts = el('div', 'acts');
   const talking = a.choice === 'comment' || a.choice === 'alternative';
@@ -531,11 +604,14 @@ function renderDecisionRow(x) {
     button(open.has(x.id) ? '▴' : '▾', 'mini', null, () => toggle(x.id)));
   acts.firstChild.title = '推奨でよい'; acts.childNodes[1].title = 'コメント'; acts.lastChild.title = 'くわしく';
   row.append(acts);
-  if (open.has(x.id)) {
+  // 別の案・コメントの答えは、行を開いていなくても（開き直したあとでも）メモ欄を出す。くわしい中身は開いたときだけ（#3909）
+  if (open.has(x.id) || talking) {
     const m = el('div', 'more');
-    const hd = el('div', 'head'); if (x.kindLabel) hd.append(el('span', 'chip', x.kindLabel)); hd.append(refs(x)); m.append(hd);
-    if (x.adopted && x.adopted !== x.recommendation) m.append(el('p', 'muted', '入れたもの: ' + x.adopted));
-    if ((x.alternatives || []).length) m.append(el('p', 'muted', 'ほかの案: ' + x.alternatives.join(' / ')));
+    if (open.has(x.id)) {
+      const hd = el('div', 'head'); if (x.kindLabel) hd.append(el('span', 'chip', x.kindLabel)); hd.append(refs(x)); m.append(hd);
+      if (x.adopted && x.adopted !== x.recommendation) m.append(el('p', 'muted', '入れたもの: ' + x.adopted));
+      if ((x.alternatives || []).length) m.append(el('p', 'muted', 'ほかの案: ' + x.alternatives.join(' / ')));
+    }
     if (a.choice === 'alternative') m.append(alternativeInput(x, a));
     if (talking) m.append(decisionNote(x, a));
     row.append(m);
@@ -651,7 +727,7 @@ function render() {
       const b = el('button', 'go', '答えを送る'); b.type = 'button'; b.id = 'send'; b.onclick = () => { confirming = true; render(); };
       acts.append(b);
     }
-    const why = el('p', 'small muted'); why.id = 'why';
+    const why = el('div', 'small muted'); why.id = 'why'; why.dataset.testid = 'release-page-why-box';
     const st = el('p', 'status'); st.id = 'status';
     send.append(acts, why, st);
   }
