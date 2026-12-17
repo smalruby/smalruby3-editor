@@ -867,12 +867,12 @@ export const en = {
     [`${C}lm-l0-readiness.blocks-l1-count.explanation`]:
         'The flag sets (count) to 0, and each click adds 1. After 3 clicks it is 3, so the cat says 3.',
     [`${C}lm-l0-readiness.blocks-l1-message-list.question`]:
-        'You click the green flag, then click the cat twice and answer "Morning" and "Hi". What is in the list talk?',
+        'You click the green flag, then click the cat twice and answer "Morning" and "Hi". What is in the list "talk"?',
     [`${C}lm-l0-readiness.blocks-l1-message-list.choice1`]: 'Only "Hi"',
     [`${C}lm-l0-readiness.blocks-l1-message-list.choice2`]: '"Morning" and "Hi"',
     [`${C}lm-l0-readiness.blocks-l1-message-list.choice3`]: 'Nothing',
     [`${C}lm-l0-readiness.blocks-l1-message-list.explanation`]:
-        'The flag empties talk, and each click adds the answer to the end. You answered twice, so both are in it.',
+        'The flag empties "talk", and each click adds the answer to the end. You answered twice, so both are in it.',
     'gui.lessons.lesson.lm-l1.name': 'Talk with the AI',
 
     [`${C}lm-l1-make.name`]: 'Let the AI make a sentence',
