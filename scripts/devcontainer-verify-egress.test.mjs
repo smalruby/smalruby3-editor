@@ -390,7 +390,9 @@ test('devc stops the container before checking, and verifies after devcontainer 
 
 test('devc compares the files the host Docker reads and uses the trusted host config', () => {
     const s = readFileSync(DEVC, 'utf8');
-    assert.match(s, /ls-tree -r --name-only origin\/develop -- \.devcontainer/);
+    // 比べる先は既定で origin/develop（--ref で develop に入った古い版も選べる）
+    assert.match(s, /ls-tree -r --name-only "\$\{c\}" -- \.devcontainer/);
+    assert.match(s, /rev-parse --verify -q origin\/develop/);
     assert.match(s, /\bDockerfile\b/);
     assert.match(s, /\.dockerignore/);
     // 共有の checkout の devcontainer.json は使わず、ホストの控えを --config で渡す
@@ -428,6 +430,94 @@ test('devc passes GH_TOKEN by name only, so its value is not on the host process
     // devcontainer exec は remoteEnv を -e NAME=VALUE で渡す（ps に出る）ので使わない
     assert.doesNotMatch(s, /^[^#]*\$\{DEVC_CLI\}" exec/m);
     assert.match(s, /^unset SSH_AUTH_SOCK$/m);
+});
+
+// bin/devc check を、本物の git で動かす。ホスト用の clone・origin・共有の checkout を一時ディレクトリに作る。
+const gitEnv = {
+    ...process.env,
+    GIT_AUTHOR_NAME: 't',
+    GIT_AUTHOR_EMAIL: 't@example.com',
+    GIT_COMMITTER_NAME: 't',
+    GIT_COMMITTER_EMAIL: 't@example.com',
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_CONFIG_NOSYSTEM: '1',
+};
+const git = (cwd, ...args) => {
+    const r = spawnSync('git', args, {cwd, env: gitEnv, encoding: 'utf8'});
+    assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`);
+    return r.stdout.trim();
+};
+
+const setupCheck = (t) => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'devc-check-'));
+    t.after(() => rmSync(dir, {recursive: true, force: true}));
+    const origin = path.join(dir, 'origin.git');
+    const seed = path.join(dir, 'seed');
+    const host = path.join(dir, 'host');
+    const ws = path.join(dir, 'ws');
+    const home = path.join(dir, 'home');
+    mkdirSync(home);
+    git(dir, 'init', '-q', '--bare', origin);
+    git(dir, 'init', '-q', '-b', 'develop', seed);
+    mkdirSync(path.join(seed, '.devcontainer'));
+    writeFileSync(path.join(seed, '.devcontainer', 'compose.yml'), 'v1\n');
+    writeFileSync(path.join(seed, 'Dockerfile'), 'FROM x\n');
+    git(seed, 'add', '.');
+    git(seed, 'commit', '-q', '-m', 'a');
+    git(seed, 'push', '-q', origin, 'develop');
+    const a = git(seed, 'rev-parse', 'HEAD');
+    git(dir, 'clone', '-q', '-b', 'develop', origin, host);
+    mkdirSync(path.join(host, 'bin'));
+    writeFileSync(path.join(host, 'bin', 'devc'), readFileSync(DEVC));
+    chmodSync(path.join(host, 'bin', 'devc'), 0o755);
+    // 共有の checkout（git ではない。中身だけ）
+    mkdirSync(path.join(ws, '.devcontainer'), {recursive: true});
+    writeFileSync(path.join(ws, '.devcontainer', 'compose.yml'), 'v1\n');
+    writeFileSync(path.join(ws, 'Dockerfile'), 'FROM x\n');
+    const check = (...args) =>
+        spawnSync(path.join(host, 'bin', 'devc'), ['check', '--workspace', ws, ...args], {
+            env: {...gitEnv, HOME: home},
+            encoding: 'utf8',
+        });
+    const advance = () => {
+        writeFileSync(path.join(seed, '.devcontainer', 'compose.yml'), 'v2\n');
+        git(seed, 'commit', '-q', '-am', 'b');
+        git(seed, 'push', '-q', origin, 'develop');
+    };
+    return {host, a, check, advance};
+};
+
+test('devc check passes when the shared checkout matches origin/develop', (t) => {
+    const {check} = setupCheck(t);
+    const r = check();
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /origin\/develop と同じ/);
+});
+
+test('devc check right after a .devcontainer merge: fails, names the older develop, and --ref accepts it', (t) => {
+    const {a, check, advance} = setupCheck(t);
+    advance();
+    const r = check();
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /origin\/develop と違う: \.devcontainer\/compose\.yml/);
+    assert.match(r.stderr, new RegExp(`bin/devc up --ref ${a.slice(0, 10)}`));
+    const ok = check('--ref', a.slice(0, 10));
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.match(ok.stdout, /と比べる/);
+});
+
+test('devc check --ref refuses a commit that is not on develop', (t) => {
+    const {host, check} = setupCheck(t);
+    git(host, 'checkout', '-q', '-b', 'side');
+    writeFileSync(path.join(host, 'Dockerfile'), 'FROM evil\n');
+    git(host, 'commit', '-q', '-am', 'side');
+    const side = git(host, 'rev-parse', 'HEAD');
+    const r = check('--ref', side);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /first-parent の祖先でない/);
+    const r2 = check('--ref', 'no-such-ref');
+    assert.equal(r2.status, 1);
+    assert.match(r2.stderr, /--ref の commit が無い/);
 });
 
 // --- bin/devpod-up-checked ----------------------------------------------------------
