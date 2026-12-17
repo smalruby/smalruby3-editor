@@ -1,5 +1,6 @@
 import translateError, {
     extractKickReason,
+    isDeadSessionError,
     isJoinCodeRejectedError,
     joinErrorTitle,
 } from '../../../src/containers/classroom-error-utils.js';
@@ -270,5 +271,22 @@ describe('isJoinCodeRejectedError', () => {
         ['undefined', undefined, false],
     ])('%s → %s', (_label, err, expected) => {
         expect(isJoinCodeRejectedError(err)).toBe(expected);
+    });
+});
+
+describe('isDeadSessionError', () => {
+    test('401 and 410 (kicked or not) are a dead session', () => {
+        expect(isDeadSessionError({ status: 401, body: {} })).toBe(true);
+        expect(isDeadSessionError({ status: 410, body: {} })).toBe(true);
+        expect(isDeadSessionError({ status: 410, body: { reason: 'kicked' } })).toBe(true);
+    });
+
+    test('other failures are not', () => {
+        expect(isDeadSessionError({ status: 0 })).toBe(false);
+        expect(isDeadSessionError({ status: 404 })).toBe(false);
+        expect(isDeadSessionError({ status: 500 })).toBe(false);
+        expect(isDeadSessionError(null)).toBe(false);
+        expect(isDeadSessionError(undefined)).toBe(false);
+        expect(isDeadSessionError('401')).toBe(false);
     });
 });

@@ -274,9 +274,18 @@ const isJoinCodeRejectedError = (err) => {
     return status !== 408 && status !== 429;
 };
 
+/**
+ * Whether the server no longer takes the student's session: 401 (expired, or the seat
+ * went to another student) or 410 (removed by the teacher, or the class is gone).
+ * @param {*} err - Value thrown from a classroom API call
+ * @returns {boolean} True if the session is dead.
+ */
+const isDeadSessionError = (err) => !!err && typeof err === 'object' && (err.status === 401 || err.status === 410);
+
 export {
     translateError,
     extractKickReason,
+    isDeadSessionError,
     isJoinCodeRejectedError,
     joinErrorTitle,
     switchSeatErrorTitle,
