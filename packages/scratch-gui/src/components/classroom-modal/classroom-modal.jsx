@@ -1,11 +1,20 @@
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
 import { formatStudentClassName } from '../../lib/classroom-class-label.js';
 import { isResubmit } from '../../lib/classroom-menu-submit.js';
-import { CLASSROOM_STUDENT_EVENTS } from '../../lib/classroom-student-analytics.js';
+import {
+    CLASSROOM_STUDENT_EVENTS,
+    STREAM_WELCOME_MAIN,
+    isStreamWelcome,
+    noteClassroomStudentView,
+    streamCurrentContinueButton,
+    streamWelcomeActionParams,
+    streamWelcomeViewReady,
+} from '../../lib/classroom-student-analytics.js';
 import { canSubmitAssignment } from '../../lib/lessons/assignment-progress.js';
+import { activeNow } from '../../lib/lessons/lesson-analytics.js';
 import Box from '../box/box.jsx';
 import styles from './classroom-modal.css';
 import StudentAssignmentPanel from './student-assignment-panel.jsx';
@@ -115,6 +124,7 @@ const ClassroomModal = ({
     onSwitchWithoutSubmit,
     backToToday = null,
     onBackToToday,
+    now = activeNow,
 }) => {
     const intl = useIntl();
     // クラスの課題を選ぶ (EPIC #2704): only for an assignment in a class.
@@ -132,9 +142,69 @@ const ClassroomModal = ({
     // 主ボタン［はじめる］を押し下げないため（「課題の一覧」だけを導線の行に足す）。
     const streamCards = stream && (streamFull || !assignmentJustJoined) ? stream : null;
     const panelClassLinks = showClassLinks && assignmentJustJoined && !streamFull;
+    // GA (#3917): ストリームのおかえりなさいでも、いまのおかえりなさいと同じく welcome_view と welcome_action を送る。
+    // welcome_view は、おかえりなさいになってからの状態の確かめが成功してから 1 回（セッションが切れていた生徒は
+    // この画面を見ていない）。おかえりなさいになった時の statusCheckedSeq を覚えておき、それより増えたら送る。
+    // ストリームが画面に出るのは、状態の確かめでクラスの課題を読んだのと同じ描画のことがあるため、ストリームが
+    // 出た時ではなく、おかえりなさいになった時（phase）の数と比べる。PC とスマホの切りかえでマウントし直しても、
+    // いまのおかえりなさいと同じ覚え（noteClassroomStudentView の welcome）で送りなおさない。
+    const streamWelcome = isStreamWelcome({ phase, streamFull });
+    const welcomeSeqRef = useRef(statusCheckedSeq);
+    const streamViewSentRef = useRef(false);
+    const welcomeShownAtRef = useRef(null);
+    useEffect(() => {
+        welcomeSeqRef.current = statusCheckedSeq;
+        streamViewSentRef.current = false;
+        welcomeShownAtRef.current = null;
+    }, [phase]);
+    useEffect(() => {
+        if (
+            !streamWelcomeViewReady({
+                streamWelcome,
+                sent: streamViewSentRef.current,
+                isLoading,
+                statusCheckedSeq,
+                welcomeSeq: welcomeSeqRef.current,
+            })
+        ) {
+            return;
+        }
+        streamViewSentRef.current = true;
+        const { send, at } = noteClassroomStudentView('welcome', now());
+        welcomeShownAtRef.current = at;
+        if (send) onTrack?.(CLASSROOM_STUDENT_EVENTS.WELCOME_VIEW, { main: STREAM_WELCOME_MAIN });
+    }, [streamWelcome, isLoading, statusCheckedSeq]);
+    const trackStreamWelcome = useCallback(
+        (button) => {
+            if (!streamWelcome) return;
+            onTrack?.(
+                CLASSROOM_STUDENT_EVENTS.WELCOME_ACTION,
+                streamWelcomeActionParams(button, welcomeShownAtRef.current, now()),
+            );
+        },
+        [streamWelcome, onTrack, now],
+    );
+    const handleOpenClassAssignments = useCallback(() => {
+        trackStreamWelcome('class_list');
+        return onOpenClassAssignments();
+    }, [trackStreamWelcome, onOpenClassAssignments]);
+    const handleStreamStart = useCallback(
+        (todayAssignment) => {
+            trackStreamWelcome('today');
+            return onSelectClassAssignment(todayAssignment);
+        },
+        [trackStreamWelcome, onSelectClassAssignment],
+    );
+    const handleStreamSubmitPrevious = useCallback(
+        (previous) => {
+            trackStreamWelcome('submit_previous');
+            return onSubmitPrevious(previous);
+        },
+        [trackStreamWelcome, onSubmitPrevious],
+    );
     // 「課題の一覧」（EPIC #2704）: 導線の行の左（画面を移るものの先頭・#3864 の「置き場をそろえる」）。
     const classListLink = showClassLinks ? (
-        <StudentClassListLink isLoading={isLoading} onClick={onOpenClassAssignments} />
+        <StudentClassListLink isLoading={isLoading} onClick={handleOpenClassAssignments} />
     ) : null;
     // 「前回」の 1 行（#3864 の案 C）。主ボタンの下・導線の行の上に置く。1 回目の授業・その席で前回に
     // 取り組んだ記録が無いとき（classStreamOf が null にする）は出さない。
@@ -143,7 +213,7 @@ const ClassroomModal = ({
             <StudentStreamPrevious
                 isLoading={isLoading}
                 previous={streamCards.previous}
-                onSubmit={onSubmitPrevious}
+                onSubmit={handleStreamSubmitPrevious}
             />
         ) : null;
     // 今日の課題がいま開いている課題のとき: その画面（参加の完了・おかえりなさい）の見出しに札だけを添える。
@@ -177,6 +247,29 @@ const ClassroomModal = ({
         onTrack?.(CLASSROOM_STUDENT_EVENTS.LEAVE_CLASS, { result: 'confirm' });
         return onLeaveClassroom();
     }, [onTrack, onLeaveClassroom]);
+    const handleStreamAskLeave = useCallback(() => {
+        trackStreamWelcome('leave');
+        askLeave();
+    }, [trackStreamWelcome, askLeave]);
+    const handleStreamWrongSeat = useCallback(() => {
+        trackStreamWelcome('wrong_seat');
+        return onWrongSeat();
+    }, [trackStreamWelcome, onWrongSeat]);
+    const handleStreamContinue = useCallback(() => {
+        trackStreamWelcome(streamCurrentContinueButton(false));
+        return onClose();
+    }, [trackStreamWelcome, onClose]);
+    const handleStreamStartLesson = useCallback(() => {
+        trackStreamWelcome(streamCurrentContinueButton(true));
+        return (onStartLesson || onClose)();
+    }, [trackStreamWelcome, onStartLesson, onClose]);
+    const handleStreamSubmitCurrent = useCallback(
+        (current) => {
+            trackStreamWelcome('submit_current');
+            return onSubmitPrevious(current);
+        },
+        [trackStreamWelcome, onSubmitPrevious],
+    );
 
     return (
         <Modal
@@ -218,11 +311,7 @@ const ClassroomModal = ({
                     />
                 )}
                 {streamFull && !streamLeave && (
-                    <StudentStreamToday
-                        isLoading={isLoading}
-                        today={stream.today}
-                        onStart={onSelectClassAssignment}
-                    />
+                    <StudentStreamToday isLoading={isLoading} today={stream.today} onStart={handleStreamStart} />
                 )}
 
                 {/* Phase: student-class-assignments (EPIC #2704) */}
@@ -382,9 +471,9 @@ const ClassroomModal = ({
                                 lessonMain={currentLessonMain}
                                 showStatus={!currentLesson || !!currentLesson.submitWork}
                                 status={currentStatus}
-                                onContinue={onClose}
-                                onStartLesson={onStartLesson || onClose}
-                                onSubmit={onSubmitPrevious}
+                                onContinue={handleStreamContinue}
+                                onStartLesson={handleStreamStartLesson}
+                                onSubmit={handleStreamSubmitCurrent}
                             />
                         )}
                         {previousLine}
@@ -394,7 +483,7 @@ const ClassroomModal = ({
                     <StudentLinkRow
                         end={
                             <span ref={leaveRef}>
-                                <StudentLeaveLink isLoading={isLoading} onClick={askLeave} />
+                                <StudentLeaveLink isLoading={isLoading} onClick={handleStreamAskLeave} />
                             </span>
                         }
                     >
@@ -403,7 +492,7 @@ const ClassroomModal = ({
                             <StudentTextLink
                                 dataTestId="classroom-stream-wrong-seat"
                                 disabled={isLoading}
-                                onClick={onWrongSeat}
+                                onClick={handleStreamWrongSeat}
                             >
                                 <FormattedMessage
                                     defaultMessage="Wrong seat number"
@@ -463,6 +552,7 @@ ClassroomModal.propTypes = {
     // 前回の作品を出したあと（#3864）: 提出できましたの主ボタンを「今日の課題にもどる」にする（今日の課題）
     backToToday: PropTypes.object,
     onBackToToday: PropTypes.func,
+    now: PropTypes.func,
     onSubmitThenSwitch: PropTypes.func,
     onSwitchWithoutSubmit: PropTypes.func,
     // the submission is being sent (#1795): only then does the confirmation read 「提出中...」

@@ -86,7 +86,7 @@ const CLASSROOM_STUDENT_PARAM_VALUES = {
     previous_taken: BOOLEAN,
     is_previous: BOOLEAN,
     after_guide: BOOLEAN,
-    main: ['current', 'previous', 'starter', 'keep', 'lesson', 'continue', 'this_submission'],
+    main: ['current', 'previous', 'starter', 'keep', 'lesson', 'continue', 'this_submission', 'today'],
     others_count: NUMBER,
     kind: ['current', 'previous', 'starter', 'keep', 'lesson'],
     via: ['main', 'others', 'grid', 'kick_approved'],
@@ -102,6 +102,10 @@ const CLASSROOM_STUDENT_PARAM_VALUES = {
         'wrong_seat',
         'reload',
         'leave',
+        'today',
+        'submit_current',
+        'submit_previous',
+        'class_list',
     ],
     from: ['menu_bar', 'drawer', 'lessons_library', 'lesson_clear'],
     state: ['first', 'resubmit', 'returned'],
@@ -229,6 +233,54 @@ const welcomeMain = ({ mainIsLesson = false, mainIsCurrent = false, mainIsStarte
     return 'continue';
 };
 
+// ストリームのおかえりなさい（#3917）の主ボタン: 今日の課題の［はじめる］。
+const STREAM_WELCOME_MAIN = 'today';
+
+/**
+ * おかえりなさいの画面が、クラスのストリーム（今日の課題のカード）に置きかわっているか。
+ * 参加の完了・課題パネルがストリームに置きかわったものは、おかえりなさいではないので数えない。
+ * @param {object} input - 判断の材料
+ * @param {string} input.phase - クラスの画面の段
+ * @param {boolean} input.streamFull - ストリームが画面に置きかわっている（今日の課題がいまの課題でない）
+ * @returns {boolean} ストリームのおかえりなさいなら true
+ */
+const isStreamWelcome = ({ phase, streamFull }) => phase === 'student-status' && !!streamFull;
+
+/**
+ * ストリームのおかえりなさいで welcome_view を送ってよいか。いまのおかえりなさいと同じく、おかえりなさいに
+ * なってからの状態の確かめが成功してから 1 回（セッションが切れていた生徒は、この画面を見ていない）。
+ * @param {object} input - 判断の材料
+ * @param {boolean} input.streamWelcome - ストリームのおかえりなさいを出している（isStreamWelcome）
+ * @param {boolean} input.sent - おかえりなさいになってから、もう送った
+ * @param {boolean} input.isLoading - 問い合わせ中
+ * @param {number} input.statusCheckedSeq - 状態の確かめが成功した回数
+ * @param {?number} input.welcomeSeq - おかえりなさいになったときの statusCheckedSeq
+ * @returns {boolean} 送るとき true
+ */
+const streamWelcomeViewReady = ({ streamWelcome, sent, isLoading, statusCheckedSeq, welcomeSeq }) =>
+    !!streamWelcome && !sent && !isLoading && typeof welcomeSeq === 'number' && statusCheckedSeq !== welcomeSeq;
+
+/**
+ * ストリームのおかえりなさいで押したもの（welcome_action）の項目。
+ * @param {string} button - 押したもの（today / continue_as_is / lesson / submit_current / submit_previous /
+ *   class_list / wrong_seat / leave）
+ * @param {?number} shownAt - おかえりなさいを出した時刻（ms。activeNow の時計）
+ * @param {number} now - 今の時刻（ms。activeNow の時計）
+ * @returns {{button: string, main: string, seconds: (number|undefined)}} 項目
+ */
+const streamWelcomeActionParams = (button, shownAt, now) => ({
+    button,
+    main: STREAM_WELCOME_MAIN,
+    seconds: secondsSince(shownAt, now),
+});
+
+/**
+ * ストリームの「いまの課題」の行の文字リンクを押したときの button。
+ * @param {boolean} lessonMain - レッスンの目標がまだ（文字リンクが「レッスンを続ける」）
+ * @returns {string} lesson / continue_as_is
+ */
+const streamCurrentContinueButton = (lessonMain) => (lessonMain ? 'lesson' : 'continue_as_is');
+
 /**
  * モーダルを ×・外側・Esc で閉じたときの段（帯の段。どこで離れたか）。
  * @param {object} input - studentCurrentStep と同じ。
@@ -292,7 +344,9 @@ export {
     CLASSROOM_STUDENT_EVENTS,
     CLASSROOM_STUDENT_PARAM_KEYS,
     CLASSROOM_STUDENT_PARAM_VALUES,
+    STREAM_WELCOME_MAIN,
     buildClassroomStudentEvent,
+    isStreamWelcome,
     joinCodeResult,
     modalCloseStep,
     noteClassroomStudentView,
@@ -300,6 +354,9 @@ export {
     seatViewParams,
     secondsSince,
     sendClassroomStudentEvent,
+    streamCurrentContinueButton,
+    streamWelcomeActionParams,
+    streamWelcomeViewReady,
     submitOpenState,
     submitReminderGaEvent,
     welcomeMain,

@@ -13,8 +13,12 @@ import {
     noteClassroomStudentView,
     resetClassroomStudentViews,
     seatViewParams,
+    isStreamWelcome,
     secondsSince,
     sendClassroomStudentEvent,
+    streamCurrentContinueButton,
+    streamWelcomeActionParams,
+    streamWelcomeViewReady,
     submitOpenState,
     submitReminderGaEvent,
     welcomeMain,
@@ -172,6 +176,79 @@ describe('welcomeMain', () => {
         [{}, 'continue'],
     ])('%o → %s', (input, expected) => {
         expect(welcomeMain(input)).toBe(expected);
+    });
+});
+
+describe('ストリームのおかえりなさい (#3917)', () => {
+    describe('isStreamWelcome', () => {
+        test.each([
+            [{ phase: 'student-status', streamFull: true }, true],
+            [{ phase: 'student-status', streamFull: false }, false],
+            [{ phase: 'student-joined', streamFull: true }, false],
+            [{ phase: 'student-assignment', streamFull: true }, false],
+        ])('%o → %s', (input, expected) => {
+            expect(isStreamWelcome(input)).toBe(expected);
+        });
+    });
+
+    describe('streamWelcomeViewReady', () => {
+        const ready = {
+            streamWelcome: true,
+            sent: false,
+            isLoading: false,
+            statusCheckedSeq: 1,
+            welcomeSeq: 0,
+        };
+
+        test('おかえりなさいになってからの状態の確かめが成功し、ストリームを出しているときに送る', () => {
+            expect(streamWelcomeViewReady(ready)).toBe(true);
+        });
+
+        test.each([
+            ['ストリームでない', { streamWelcome: false }],
+            ['もう送った', { sent: true }],
+            ['問い合わせ中', { isLoading: true }],
+            ['おかえりなさいになってから状態の確かめが成功していない', { statusCheckedSeq: 0 }],
+            ['おかえりなさいになった時の数が分からない', { welcomeSeq: null }],
+        ])('%s: 送らない', (_name, over) => {
+            expect(streamWelcomeViewReady({ ...ready, ...over })).toBe(false);
+        });
+    });
+
+    test('streamWelcomeActionParams: 押したもの・主ボタン（今日の課題）・出してからの秒', () => {
+        expect(streamWelcomeActionParams('today', 1000, 4600)).toEqual({
+            button: 'today',
+            main: 'today',
+            seconds: 4,
+        });
+        expect(streamWelcomeActionParams('class_list', null, 4600)).toEqual({
+            button: 'class_list',
+            main: 'today',
+            seconds: undefined, // eslint-disable-line no-undefined
+        });
+    });
+
+    test('streamCurrentContinueButton: 「いまの課題」の行の文字リンク', () => {
+        expect(streamCurrentContinueButton(false)).toBe('continue_as_is');
+        expect(streamCurrentContinueButton(true)).toBe('lesson');
+    });
+
+    test.each([
+        'today',
+        'submit_current',
+        'submit_previous',
+        'class_list',
+        'continue_as_is',
+        'lesson',
+        'wrong_seat',
+        'leave',
+    ])('button=%s はそのまま送る（other にしない）', (button) => {
+        const event = buildClassroomStudentEvent(
+            CLASSROOM_STUDENT_EVENTS.WELCOME_ACTION,
+            streamWelcomeActionParams(button, 0, 1000),
+        );
+        expect(event.button).toBe(button);
+        expect(event.main).toBe('today');
     });
 });
 
