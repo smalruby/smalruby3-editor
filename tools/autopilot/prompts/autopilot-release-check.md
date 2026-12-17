@@ -276,7 +276,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 
      書く前に `missingPersonaQuestions(parseReleaseCheckPoints(<本文>), N)` が `[]` になることを確かめる（問いの無い観点を残さない）。
      確認ページは 2 回目から、観点ごとに問いを並べ、機能性・安全性・操作性の 3 つで判定する（どれかが NG なら NG。
-     2 回目はセッションの AI が、3 回目からは人間が、AI の撮った画面を見て判定する）。
+     AI の回は AI が、人間の回は人間が、AI の撮った画面を見て判定する）。
    - 観点は「どこを開いて何をすると、どうなれば OK か」が分かる形にする。数は 5〜15 くらいにまとめる
      （同じ画面の確認は 1 つに）。人間の判断が要るもの（見送った指摘など）は観点の中で選択肢を書く。
    - **冪等**: 同じ round の観点のコメントがあれば、新しく書かずに PATCH する
@@ -301,7 +301,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - **Artifact ツール**で `tmp/release-page-$N.html` を publish する:
      - `AUTOPILOT_ARTIFACT_URL` が空でなければ、**必ず `url` にその値を渡して同じ artifact を更新する**（新しい URL を作らない。
        断られたら `action:"read"` で読んでから同じ内容で publish し直す）。`capabilities` は渡さない（前の宣言を引き継ぐ）。
-     - 空なら新しく作る: `capabilities: {"db": {}, "assets": {}}`（assets は、3 回目からセッションの AI が観点ごとの
+     - 空なら新しく作る: `capabilities: {"db": {}, "assets": {}}`（assets は、人間の回でセッションの AI が観点ごとの
        画面を上げるため。ページは db の `shots/round-N` を読んで観点のカードに並べる）、`icon: "check"`、`description` は「EPIC #N のリリース確認（観点と決定待ち）」。
      - テンプレートは artifact の決まり（タイトル・色のトークン・ダークモード・スマホの幅）を満たしてある。Artifact ツールが
        design / capabilities の skill を読むよう求めたら従ってよいが、**テンプレートの形は変えない**。

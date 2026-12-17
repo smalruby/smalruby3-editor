@@ -28,7 +28,7 @@ const RELEASE_PAGE_TOKEN = '/*__RELEASE_CHECK_DATA__*/null';
 
 /** テンプレートのデータの形の版。形を変えたら上げ、テンプレートの JS と合わせる。 */
 // 4: 2 回目からの観点のペルソナの問い（points[].questions）と、観点ごとに判定する 3 つの観点（personaRound・aspects）を足した（#3418）
-// 5: 3 回目からの、観点ごとの画面のスクリーンショット（shotsDoc。db の shots/round-N を読む）を足した
+// 5: 人間の回の、観点ごとの画面のスクリーンショット（shotsDoc。db の shots/round-N を読む）を足した
 // 6: 前の人間の回の OK を引き継いだ観点（points[].carriedFrom）と、初めから埋める答え（prefill）を足した（#3888）
 const RELEASE_PAGE_SCHEMA = 6;
 
@@ -56,7 +56,7 @@ const POINT_FIELDS = [['open', '開く'], ['do', 'する'], ['ok', 'OK'], ['sour
 function answerDocPath(round) { return `answers/round-${round}`; }
 
 /**
- * round ごとの、観点のスクリーンショットを入れる db の文書のパス。人間と一緒に進める回（3 回目から）に、
+ * round ごとの、観点のスクリーンショットを入れる db の文書のパス。人間と一緒に進める回（人間の回）に、
  * セッションの AI が画面を撮って artifact の asset に上げ、ここに観点ごとの asset の id と説明を書く。
  * ページはこの文書を見張り、観点のカードに画面を並べる（.claude/skills/release-check）。
  * @param {number} round

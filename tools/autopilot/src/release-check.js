@@ -71,7 +71,7 @@ const PERSONA_QUESTIONS = [
 ];
 
 /**
- * 観点の本文の引き継ぎの行: `- 引き継ぎ: round N で OK`（#3888）。人間の回（round 3 から）で、前の round で人間が OK と答え、
+ * 観点の本文の引き継ぎの行: `- 引き継ぎ: round N で OK`（#3888）。人間の回（AI の回が終わった次の round から）で、前の round で人間が OK と答え、
  * そのあとの直しが画面に触れていない観点に worker が書く。確認ページはこの観点の答えを初めから OK で埋める。
  */
 const CARRY_OVER_LINE_RE = /^\s*[-*]\s*引き継ぎ\s*[:：]\s*round\s*(\d{1,3})\s*で\s*OK\b.*$/i;
@@ -383,7 +383,8 @@ function reviewSourceOf(body) {
  * - AI の結果で NG が 0 → その round で終わり（次の round から人間の回）
  * - AI の結果で、上限（{@link AI_RELEASE_MAX_ROUNDS}）の round → その round で終わり（NG が残っていても人間の回へ進む）
  * - 人間の結果（モニター・確認ページ）→ その前の round で終わり（人間がもう確かめ始めた。AI の回の 2 回だった
- *   ころの EPIC も、round 3 からの人間の結果でここに当たり、人間の回のまま読める）
+ *   ころの EPIC も、round 3 からの人間の結果でここに当たり、人間の回のまま読める。ただし round 2 の AI の結果に NG があり、
+ *   round 3 の観点がまだ人間の結果を待っている EPIC は、新しい決まりどおり round 3 も AI の回（verify）として読む）
  * - 結果がまだ無い → まだ終わっていない（null）
  * 数えるのは観点ごとの NG（`results` の `ng`）だけ。AI は気になる点も NG にする（プロンプトの 1.5）。
  * @param {Array<{body?:string, user?:object}>} comments トラッカーの会話コメント

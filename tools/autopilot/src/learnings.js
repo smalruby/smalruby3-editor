@@ -265,9 +265,8 @@ function renderLearningsWorkFile(entries) {
     ];
     const kindLabel = { review: 'レビューの観点', persona: 'ペルソナ・次からはこう考える', intent: '人間の意図' };
     for (const g of groupLearningsByArea(entries)) {
-        const target = g.area === PERSONA_GROUP
-            ? `書き直すファイル: \`${PERSONA_LEARNINGS_FILE}\` の「${PERSONA_LEARNINGS_HEADING.replace(/^#+\s*/, '')}」の節（ほかの節は変えない）`
-            : `書き直すファイル: \`${learnedRuleFile(g.area)}\``;
+        const target = `書き直すファイル: \`${learningTargetFile(g.area)}\``
+            + (g.area === PERSONA_GROUP ? ` の「${PERSONA_LEARNINGS_HEADING.replace(/^#+\s*/, '')}」の節（ほかの節は変えない）` : '');
         lines.push(`## ${g.area}`, '', target, '');
         for (const e of g.entries) {
             lines.push(`### ${e.id}（${kindLabel[e.kind] || kindLabel.intent}）`, '');

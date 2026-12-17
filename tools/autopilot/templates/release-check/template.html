@@ -132,7 +132,7 @@ footer { font-size: var(--ap-font-xs); color: var(--ap-muted); border-top: 1px s
 .qs .who { font-weight: 700; color: var(--ap-human); }
 .aspect { display: grid; grid-template-columns: 5em 1fr; gap: var(--ap-space-3); align-items: center; }
 .aspect .name { font-weight: 700; font-size: var(--ap-font-md); }
-/* 3 回目から: AI が撮った画面（db の shots/round-N）。押すとページの中で大きく重ねて出す（別のタブは artifact の中で開けない・#3625） */
+/* 人間の回: AI が撮った画面（db の shots/round-N）。押すとページの中で大きく重ねて出す（別のタブは artifact の中で開けない・#3625） */
 .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--ap-space-4); }
 .shots figure { margin: 0; border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); overflow: hidden; background: var(--ap-bg); }
 .shots .shot-open { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
@@ -168,7 +168,7 @@ let db = null; let ref = null; let submitted = null; let dbState = 'loading'; le
 let justSent = false;
 // 開いている項目（答えたものは 1 行にたたむ。'any' は「おまかせでよい」の群を開いているか）
 const open = new Set();
-// 3 回目から: 観点ごとの画面（db の shots/round-N）。release-page.js の normalizeReleaseShots と同じ決まりで読む
+// 人間の回: 観点ごとの画面（db の shots/round-N）。release-page.js の normalizeReleaseShots と同じ決まりで読む
 const SHOT_ID_RE = /^[A-Za-z0-9._~-]{1,200}$/; const SHOT_POINT_RE = /^R\d{1,3}$/; const SHOT_MAX_PER_POINT = 12;
 let shots = {};
 // 大きく出している画面（{id: 観点の id, i: 何枚目}）。null なら閉じている
