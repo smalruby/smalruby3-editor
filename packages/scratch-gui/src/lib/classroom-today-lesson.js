@@ -1,0 +1,157 @@
+/**
+ * 先生の［ストリーム］の「今日の授業」のカード（EPIC #3811・#3815）に出す課題を決める純粋関数。
+ * 決まりの正は EPIC #3811 の「決まったこと」2（C1〜C6）。画面の決まりは docs/classroom/ui-ux.md の
+ * 「今日の授業にする」。
+ *
+ * - 「授業をした」= その課題に生徒が 1 人でも入った（サーバーの `taught`・#3812）。
+ * - 「いちばん前の時間」= 単元の中の順（第 n 時。`standardTimeNumbers` で引いた番号）。
+ *   番号が分からない課題は、番号のある課題の後ろにし、授業日・作った順で決める。
+ * - 日付は先生の時間帯で数える（`lessonDateKey`）。サーバーの［今日の授業にする］は日本時間の今日に
+ *   するので、日本の先生では同じ日になる。
+ */
+import { isAssignmentExpired, isLessonDateUndecided, lessonDateKey, localDateKey } from './classroom-class-list-summary.js';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** 選んだ理由（カードの 1 行の文を決める）。C1〜C6 と、先生が［ほかの課題にする］で選んだもの。 */
+const TODAY_LESSON_REASON = {
+    /** C1: 授業日が今日で、Google Classroom に投稿済み。 */
+    TODAY_POSTED: 'todayPosted',
+    /** C2: 授業日が今日（まだ投稿していない・Microsoft の先生）。 */
+    TODAY: 'today',
+    /** C3 / C4（昨日は授業をした）: まだ授業をしていない時間のうち、いちばん前の時間。 */
+    NEXT_UNTAUGHT: 'nextUntaught',
+    /** C4: 昨日の課題に、まだ生徒が 1 人も入っていない（休みなどで授業をしていない）。 */
+    YESTERDAY_UNTAUGHT: 'yesterdayUntaught',
+    /** C5: 授業日が未定の課題のうち、いちばん前の時間。 */
+    UNDECIDED_FIRST: 'undecidedFirst',
+    /** C6: 過ぎた課題だけ。最後に授業をした課題を「前回のつづき」として。 */
+    CONTINUE_LAST: 'continueLast',
+    /** 先生が［ほかの課題にする］で選んだ課題。 */
+    CHOSEN: 'chosen',
+};
+
+const isActive = (classroom) => !!classroom && (!classroom.status || classroom.status === 'active');
+
+/**
+ * Google Classroom に投稿済みか（#3813）。`googlePostedAt` より前に投稿した課題は時刻を持たないので、
+ * courseWork の id とリンクでも投稿済みとみなす。
+ * @param {?object} classroom - 課題
+ * @returns {boolean} 投稿済みなら true
+ */
+const isPostedToGoogle = (classroom) =>
+    !!classroom &&
+    !!(classroom.googlePostedAt || classroom.googleClassroomCourseWorkId || classroom.googleClassroomAlternateLink);
+
+/**
+ * 今日の授業の候補にできる課題（アクティブで、保存期限の切れていないもの。生徒の一覧に出るもの・#3875）。
+ * @param {Array<object>} classrooms - そのクラスの課題
+ * @param {number} now - いまの時刻（ms epoch）
+ * @returns {Array<object>} 課題
+ */
+const todayLessonCandidates = (classrooms, now) =>
+    (classrooms || []).filter((c) => isActive(c) && !isAssignmentExpired(c, now));
+
+/**
+ * 今日の授業のカードに出す課題を決める（C1〜C6）。
+ * @param {Array<object>} classrooms - そのクラスの課題（`sortDate`・`lessonDateUndecided`・`taught`・`googlePostedAt`）
+ * @param {object} [options] - options
+ * @param {number} [options.now] - いまの時刻（ms epoch）
+ * @param {object} [options.numberOf] - classroomId → 単元の第何時（`standardTimeNumbers`）
+ * @param {?string} [options.todayId] - 先生が 📌 で決めた今日の課題（同じ日の課題が 2 つあれば先にする）
+ * @returns {?{classroom: object, reason: string, date: ?string, previous: ?object}}
+ *   出す課題・理由・その授業日（未定なら null）。C3・C4 では `previous` に最後に授業をした課題を入れる
+ *   （「前回は 第1時 12/7」と出すため）。候補が無ければ null
+ */
+const suggestTodayLesson = (classrooms, { now = Date.now(), numberOf = {}, todayId = null } = {}) => {
+    const list = todayLessonCandidates(classrooms, now);
+    if (list.length === 0) return null;
+    const today = localDateKey(now);
+    const yesterday = localDateKey(now - DAY_MS);
+    const number = (c) => (Number.isInteger(numberOf[c.classroomId]) ? numberOf[c.classroomId] : Infinity);
+    const made = (c) => String(c.sortDate || c.createdAt || '');
+    const dateOf = (c) => lessonDateKey(c);
+    const cmp = (x, y) => (x === y ? 0 : x < y ? -1 : 1);
+    // 単元の中の前の時間から: 第何時 → 授業日 → 作った順。
+    const byLessonOrder = (a, b) =>
+        cmp(number(a), number(b)) || cmp(dateOf(a) || '', dateOf(b) || '') || cmp(made(a), made(b));
+    const result = (classroom, reason, previous = null) => ({ classroom, reason, date: dateOf(classroom), previous });
+
+    const decided = list.filter((c) => !isLessonDateUndecided(c));
+    const past = decided.filter((c) => dateOf(c) < today);
+    // 最後に授業をした課題（授業日の新しい順、同じ日は第何時の大きい順）。
+    const lastTaught =
+        past
+            .filter((c) => c.taught)
+            .sort((a, b) => cmp(dateOf(b), dateOf(a)) || cmp(number(b), number(a)) || cmp(made(b), made(a)))[0] ||
+        null;
+
+    // C1・C2: 授業日が今日。📌 の課題を先に、あとは単元の順。
+    const todays = decided
+        .filter((c) => dateOf(c) === today)
+        .sort((a, b) => cmp(a.classroomId === todayId ? 0 : 1, b.classroomId === todayId ? 0 : 1) || byLessonOrder(a, b));
+    if (todays.length > 0) {
+        const c = todays[0];
+        return result(c, isPostedToGoogle(c) ? TODAY_LESSON_REASON.TODAY_POSTED : TODAY_LESSON_REASON.TODAY);
+    }
+
+    // C4: 昨日の課題に、まだ生徒が 1 人も入っていない（授業をしていない）なら、それ。
+    const yesterdayUntaught = decided
+        .filter((c) => dateOf(c) === yesterday && !c.taught)
+        .sort(byLessonOrder);
+    if (yesterdayUntaught.length > 0) {
+        return result(yesterdayUntaught[0], TODAY_LESSON_REASON.YESTERDAY_UNTAUGHT, lastTaught);
+    }
+
+    // C3（と、昨日は授業をした C4）: 先の日付の、まだ授業をしていない時間のうち、いちばん前の時間。
+    const upcoming = decided.filter((c) => dateOf(c) > today && !c.taught).sort(byLessonOrder);
+    if (upcoming.length > 0) {
+        return result(upcoming[0], TODAY_LESSON_REASON.NEXT_UNTAUGHT, lastTaught);
+    }
+
+    // C5: 授業日が未定の課題のうち、いちばん前の時間（まだ授業をしていないものを先に）。
+    const undecided = list
+        .filter(isLessonDateUndecided)
+        .sort((a, b) => cmp(a.taught ? 1 : 0, b.taught ? 1 : 0) || byLessonOrder(a, b));
+    if (undecided.length > 0) {
+        return result(undecided[0], TODAY_LESSON_REASON.UNDECIDED_FIRST, lastTaught);
+    }
+
+    // C6: 過ぎた課題だけ。最後に授業をした課題（無ければ授業日のいちばん新しい課題）を「前回のつづき」。
+    const latest =
+        lastTaught ||
+        past.sort((a, b) => cmp(dateOf(b), dateOf(a)) || cmp(number(b), number(a)) || cmp(made(b), made(a)))[0] ||
+        decided[0];
+    return latest ? result(latest, TODAY_LESSON_REASON.CONTINUE_LAST) : null;
+};
+
+/**
+ * ［今日の授業にする］で変わる授業日（確かめのダイアログの「12/15 → 今日 12/14」）。
+ * @param {?object} classroom - 課題
+ * @param {number} [now] - いまの時刻（ms epoch）
+ * @returns {{from: ?string, to: string, changes: boolean}} 変える前（未定なら null）・今日・変わるか
+ */
+const todayLessonDateChange = (classroom, now = Date.now()) => {
+    const to = localDateKey(now);
+    const from = classroom ? lessonDateKey(classroom) : null;
+    return { from, to, changes: from !== to };
+};
+
+/**
+ * もう今日の授業になっているか（📌 が付いていて、授業日が今日）。なっていれば［今日の授業にする］は要らない。
+ * @param {?object} classroom - 課題
+ * @param {?string} todayId - クラスの 📌（`todayAssignmentId`）
+ * @param {number} [now] - いまの時刻（ms epoch）
+ * @returns {boolean} なっていれば true
+ */
+const isTodayLessonApplied = (classroom, todayId, now = Date.now()) =>
+    !!classroom && !!todayId && classroom.classroomId === todayId && !todayLessonDateChange(classroom, now).changes;
+
+export {
+    TODAY_LESSON_REASON,
+    isPostedToGoogle,
+    isTodayLessonApplied,
+    suggestTodayLesson,
+    todayLessonCandidates,
+    todayLessonDateChange,
+};

@@ -1,0 +1,162 @@
+/* eslint-env jest */
+import {
+    TODAY_LESSON_REASON,
+    isPostedToGoogle,
+    isTodayLessonApplied,
+    suggestTodayLesson,
+    todayLessonDateChange,
+} from '../../../src/lib/classroom-today-lesson.js';
+
+// 2026-12-14（月）の 8:40（利用者の時間帯）。授業日は日付だけの文字列で書くので、時間帯によらない。
+const NOW = new Date(2026, 11, 14, 8, 40).getTime();
+
+const c = (id, over = {}) => ({
+    classroomId: id,
+    assignmentName: `第${id}時`,
+    groupId: 'g1',
+    status: 'active',
+    taught: false,
+    ...over,
+});
+const undecided = (id, over = {}) => c(id, { lessonDateUndecided: true, sortDate: `2026-12-0${id}T00:00:00Z`, ...over });
+const numberOf = { 1: 1, 2: 2, 3: 3, 4: 4 };
+const suggest = (list, opts = {}) => suggestTodayLesson(list, { now: NOW, numberOf, ...opts });
+
+describe('suggestTodayLesson', () => {
+    test('returns null when the class has no assignment', () => {
+        expect(suggest([])).toBeNull();
+        expect(suggest(null)).toBeNull();
+    });
+
+    test('C1: the lesson date is today and it was posted to Google Classroom', () => {
+        const today = c('2', { sortDate: '2026-12-14', googlePostedAt: '2026-12-14T08:00:00Z' });
+        const got = suggest([c('1', { sortDate: '2026-12-07', taught: true }), today]);
+        expect(got.classroom).toBe(today);
+        expect(got.reason).toBe(TODAY_LESSON_REASON.TODAY_POSTED);
+        expect(got.date).toBe('2026-12-14');
+    });
+
+    test('C2: the lesson date is today and it was not posted yet', () => {
+        const today = c('2', { sortDate: '2026-12-14' });
+        const got = suggest([c('1', { sortDate: '2026-12-07', taught: true }), today, c('3', { sortDate: '2026-12-21' })]);
+        expect(got.classroom).toBe(today);
+        expect(got.reason).toBe(TODAY_LESSON_REASON.TODAY);
+    });
+
+    test('C1/C2: of two lessons today, the pinned one comes first, then the unit order', () => {
+        const a = c('3', { sortDate: '2026-12-14' });
+        const b = c('2', { sortDate: '2026-12-14' });
+        expect(suggest([a, b]).classroom).toBe(b);
+        expect(suggest([a, b], { todayId: '3' }).classroom).toBe(a);
+    });
+
+    test('C3: no lesson today, a later one: the earliest untaught session, with the last taught one', () => {
+        const first = c('1', { sortDate: '2026-12-07', taught: true });
+        const second = c('2', { sortDate: '2026-12-15' });
+        const third = c('3', { sortDate: '2026-12-16' });
+        const got = suggest([third, first, second]);
+        expect(got.classroom).toBe(second);
+        expect(got.reason).toBe(TODAY_LESSON_REASON.NEXT_UNTAUGHT);
+        expect(got.date).toBe('2026-12-15');
+        expect(got.previous).toBe(first);
+    });
+
+    test('C3: the earliest session goes by the unit order, not by the date', () => {
+        // 第3時の授業日を前の日に入れてしまっていても、第2時を出す。
+        const second = c('2', { sortDate: '2026-12-21' });
+        const third = c('3', { sortDate: '2026-12-15' });
+        expect(suggest([third, second]).classroom).toBe(second);
+    });
+
+    test('C4: yesterday\'s assignment nobody joined (no lesson was held): that one', () => {
+        const yesterday = c('2', { sortDate: '2026-12-13' });
+        const got = suggest([c('1', { sortDate: '2026-12-06', taught: true }), yesterday, c('3', { sortDate: '2026-12-20' })]);
+        expect(got.classroom).toBe(yesterday);
+        expect(got.reason).toBe(TODAY_LESSON_REASON.YESTERDAY_UNTAUGHT);
+    });
+
+    test('C4: yesterday\'s assignment was taught: the next untaught session', () => {
+        const yesterday = c('2', { sortDate: '2026-12-13', taught: true });
+        const next = c('3', { sortDate: '2026-12-20' });
+        const got = suggest([yesterday, next]);
+        expect(got.classroom).toBe(next);
+        expect(got.reason).toBe(TODAY_LESSON_REASON.NEXT_UNTAUGHT);
+        expect(got.previous).toBe(yesterday);
+    });
+
+    test('C5: past and undecided assignments: the undecided one with the smallest session number', () => {
+        const past = c('1', { sortDate: '2026-12-07', taught: true });
+        const u3 = undecided('3');
+        const u2 = undecided('2');
+        const got = suggest([past, u3, u2]);
+        expect(got.classroom).toBe(u2);
+        expect(got.reason).toBe(TODAY_LESSON_REASON.UNDECIDED_FIRST);
+        expect(got.date).toBeNull();
+        expect(got.previous).toBe(past);
+    });
+
+    test('C5: only undecided assignments (the unit was just made): the first session', () => {
+        const got = suggest([undecided('4'), undecided('1'), undecided('2')]);
+        expect(got.classroom.classroomId).toBe('1');
+        expect(got.reason).toBe(TODAY_LESSON_REASON.UNDECIDED_FIRST);
+    });
+
+    test('C6: only past assignments: the last taught one, as "the continuation"', () => {
+        const first = c('1', { sortDate: '2026-12-01', taught: true });
+        const second = c('2', { sortDate: '2026-12-08', taught: true });
+        const extra = c('3', { sortDate: '2026-12-10' }); // 作ったが授業をしなかった
+        const got = suggest([second, extra, first]);
+        expect(got.classroom).toBe(second);
+        expect(got.reason).toBe(TODAY_LESSON_REASON.CONTINUE_LAST);
+    });
+
+    test('C6: no taught data (old API): the newest past assignment', () => {
+        const got = suggest([c('1', { sortDate: '2026-12-01', taught: undefined }), c('2', { sortDate: '2026-12-08', taught: undefined })]);
+        expect(got.classroom.classroomId).toBe('2');
+        expect(got.reason).toBe(TODAY_LESSON_REASON.CONTINUE_LAST);
+    });
+
+    test('skips archived and expired assignments', () => {
+        const archived = c('2', { sortDate: '2026-12-14', status: 'archived' });
+        const expired = c('3', { sortDate: '2026-12-14', expiresAt: '2026-12-01T00:00:00Z' });
+        const next = c('4', { sortDate: '2026-12-21' });
+        expect(suggest([archived, expired, next]).classroom).toBe(next);
+    });
+});
+
+describe('todayLessonDateChange', () => {
+    test('a later date changes to today', () => {
+        expect(todayLessonDateChange(c('2', { sortDate: '2026-12-15' }), NOW)).toEqual({
+            from: '2026-12-15',
+            to: '2026-12-14',
+            changes: true,
+        });
+    });
+
+    test('an undecided date changes to today', () => {
+        expect(todayLessonDateChange(undecided('2'), NOW)).toEqual({ from: null, to: '2026-12-14', changes: true });
+    });
+
+    test('today stays', () => {
+        expect(todayLessonDateChange(c('2', { sortDate: '2026-12-14' }), NOW).changes).toBe(false);
+    });
+});
+
+describe('isTodayLessonApplied', () => {
+    test('pinned and dated today', () => {
+        const today = c('2', { sortDate: '2026-12-14' });
+        expect(isTodayLessonApplied(today, '2', NOW)).toBe(true);
+        expect(isTodayLessonApplied(today, null, NOW)).toBe(false);
+        expect(isTodayLessonApplied(c('2', { sortDate: '2026-12-15' }), '2', NOW)).toBe(false);
+    });
+});
+
+describe('isPostedToGoogle', () => {
+    test('the posted time, or the course work id / link of older posts', () => {
+        expect(isPostedToGoogle(c('1', { googlePostedAt: '2026-12-14T00:00:00Z' }))).toBe(true);
+        expect(isPostedToGoogle(c('1', { googleClassroomCourseWorkId: 'cw1' }))).toBe(true);
+        expect(isPostedToGoogle(c('1', { googleClassroomAlternateLink: 'https://classroom.google.com/x' }))).toBe(true);
+        expect(isPostedToGoogle(c('1'))).toBe(false);
+        expect(isPostedToGoogle(null)).toBe(false);
+    });
+});
