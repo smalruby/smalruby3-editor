@@ -32,7 +32,7 @@ done
 [ -n "$PORTS" ] || PORTS="80 8931"
 
 TIMEOUT="${VERIFY_EGRESS_TIMEOUT:-5}"
-# エージェントの転送のソケットを探す場所（ssh の転送は /tmp/auth-agent*/listener.sock のようなソケットを作る）
+# エージェントの転送のソケットを探す場所（OpenSSH の転送は /tmp/ssh-*/agent.*、以前の起動の道具は /tmp/auth-agent*/listener.sock を作る）
 AGENT_DIRS="${VERIFY_EGRESS_AGENT_DIRS:-/tmp}"
 
 FAILED=0
