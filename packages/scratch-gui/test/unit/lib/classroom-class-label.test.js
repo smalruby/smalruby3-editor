@@ -1,5 +1,10 @@
 import { createIntl } from 'react-intl';
-import { formatClassLabel, formatStudentClassName, studentClassYearOf } from '../../../src/lib/classroom-class-label.js';
+import {
+    classAssignmentsYearOf,
+    formatClassLabel,
+    formatStudentClassName,
+    studentClassYearOf,
+} from '../../../src/lib/classroom-class-label.js';
 import en from '../../../src/locales/en.js';
 import jaHira from '../../../src/locales/ja-Hira.js';
 import ja from '../../../src/locales/ja.js';
@@ -54,5 +59,22 @@ describe('studentClassYearOf', () => {
         expect(studentClassYearOf({})).toBeNull();
         expect(studentClassYearOf(null)).toBeNull();
         expect(studentClassYearOf(undefined)).toBeNull();
+    });
+});
+
+describe('classAssignmentsYearOf (#3915)', () => {
+    test('uses the school year the class assignment list returns over the one from joining', () => {
+        expect(classAssignmentsYearOf({ classYear: 2027 }, 2026)).toBe(2027);
+    });
+
+    test('a list that says the class has no school year shows the bare class name', () => {
+        expect(classAssignmentsYearOf({ classYear: null }, 2026)).toBeNull();
+        expect(classAssignmentsYearOf({ classYear: '2027' }, 2026)).toBeNull();
+    });
+
+    test('falls back to the year from joining when the list has no classYear (older API) or is not loaded', () => {
+        expect(classAssignmentsYearOf({ className: '技術' }, 2026)).toBe(2026);
+        expect(classAssignmentsYearOf(null, 2026)).toBe(2026);
+        expect(classAssignmentsYearOf(undefined, null)).toBeNull();
     });
 });

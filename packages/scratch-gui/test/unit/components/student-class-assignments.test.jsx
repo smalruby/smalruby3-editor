@@ -239,6 +239,18 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         expect(text).not.toContain('school year');
     });
 
+    test('the heading follows the school year the list returns when the teacher changed it (#3915)', () => {
+        renderScreen({ classAssignments: { ...data, classYear: 2027 }, classYear: 2026 });
+        const text = screen.getByTestId('student-class-assignments').textContent;
+        expect(text).toContain('6年1組 2027 school year');
+        expect(text).not.toContain('2026 school year');
+    });
+
+    test('the heading drops the year when the list says the class has none (#3915)', () => {
+        renderScreen({ classAssignments: { ...data, classYear: null }, classYear: 2026 });
+        expect(screen.getByTestId('student-class-assignments').textContent).not.toContain('school year');
+    });
+
     test('a taken seat opens the kick request dialog', () => {
         renderScreen({ switchKickDialog: { seatNumber: 3 } });
         expect(screen.getByTestId('kick-request-confirm-dialog')).toBeInTheDocument();
