@@ -429,6 +429,19 @@ describe('POST /classrooms/{id}/submissions/{submissionId}/complete (issue #2854
     upload(c.classroomId, created.submissionId);
     expect((await complete(other.classroomId, created.submissionId, s1)).status).toBe(401);
   });
+
+  test('課題の保存期限（TTL）が切れたあとは確定できない（404・#3876）', async () => {
+    const { classrooms, subs } = useTables();
+    const c = await createClassroom();
+    const s1 = await join(c.joinCode, 1);
+    const created = await create(c.classroomId, s1);
+    upload(c.classroomId, created.submissionId);
+    classrooms.get(c.classroomId)!.ttl = Math.floor(Date.now() / 1000) - 10;
+    const res = await complete(c.classroomId, created.submissionId, s1);
+    expect(res.status).toBe(404);
+    expect(res.body.error).toContain('no longer active');
+    expect(subs.get(created.submissionId)!.status).toBe('uploading');
+  });
 });
 
 describe('uploading の記録は読み取りに出さない (issue #2854)', () => {

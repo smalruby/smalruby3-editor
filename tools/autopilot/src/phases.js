@@ -147,6 +147,51 @@ function resolveConflictFailureBody(baseRef, files, reason) {
 }
 
 /**
+ * worktree の `git status --porcelain` を、消してよい生成物とそれ以外に分ける（純粋関数・#3841）。
+ * 消してよいのは**未追跡**（`??`）の Python のキャッシュ（`__pycache__/` の下と `*.pyc`）だけ。
+ * 追跡しているファイルの変更・ほかの未追跡・引用符の付く名前・上へ出るパスは消さない（blocking）。
+ * 生成物が残ると base への追従が `skipped-dirty` で止まり、resolve-conflict が空回りした。
+ * @param {string} porcelain `git status --porcelain` の出力
+ * @returns {{disposable: string[], blocking: string[]}} どちらもパス（porcelain のまま）
+ */
+function classifyDirtyWorktree(porcelain) {
+    const disposable = [];
+    const blocking = [];
+    for (const line of String(porcelain || '').split('\n')) {
+        if (!line.trim()) continue;
+        const code = line.slice(0, 2);
+        const file = line.slice(3);
+        const segments = file.replace(/\/$/, '').split('/');
+        const generated = segments.includes('__pycache__') || /\.pyc$/.test(file);
+        const safe = !file.startsWith('"') && !segments.includes('..') && !file.startsWith('/');
+        if (code === '??' && generated && safe) disposable.push(file);
+        else blocking.push(file);
+    }
+    return { disposable, blocking };
+}
+
+/**
+ * worktree が汚れていて base へ追従できないときの Blocked コメント本文（純粋関数・#3841）。
+ * resolve-conflict を頼んでも汚れは消えないので、同じ頼みを繰り返さずに人間へ渡す。
+ * @param {string} baseRef 追従しようとした ref（例 `origin/develop`）
+ * @param {string[]} files 汚れているファイル（消してよい生成物を除いたもの）
+ * @returns {string} コメント本文
+ */
+function dirtyWorktreeBlockBody(baseRef, files) {
+    const all = files || [];
+    const shown = all.slice(0, 20).map((f) => `- \`${f}\``).join('\n') || '- （不明）';
+    const rest = all.length > 20 ? `\n- ほか ${all.length - 20} 件` : '';
+    return (
+        `🤖 autopilot: PR のコンフリクトを解消するため、作業ブランチを最新の base（\`${baseRef}\`）へ ` +
+        'merge しようとしましたが、**worktree にコミットしていない変更や未追跡のファイルがある**ため、' +
+        'merge を始められませんでした。AI に頼んでも変わらないので、繰り返さずに **Blocked** にしました。\n\n' +
+        `**汚れているファイル**:\n${shown}${rest}\n\n` +
+        '**人間の対応**: worktree でこれらのファイルを消すかコミットしてから、`🙋 HITL` を外してください。' +
+        '要らない生成物なら `.gitignore` に足すと、次から止まりません。'
+    );
+}
+
+/**
  * 連携 PR のコンフリクト状態（クライアント共有・自己完結・#1348）。OPEN の PR だけを見る。
  * GitHub の `mergeable` は非同期に計算されるので、未確定（UNKNOWN / 未取得）は `unknown` とする。
  * @param {Array<{state:string, mergeable?:string|null}>} prs board item の prs
@@ -5205,22 +5250,33 @@ function monitorQuestionsView(entries) {
 }
 
 /**
- * モニターで外した 🙋 の覚え（issue 番号 → 外した時刻）を、新しい Project の一覧に合わせて減らす
- * （純粋関数）。一覧で 🙋 が外れて見えている・一覧に無いものは、もう覚えておかなくてよい。
- * ただし Blocked のままの item は、🙋 が外れて見えても残す（#3596）。daemon は先に GitHub の 🙋 を外すので、
- * 次の tick の一覧はふつう 🙋 が無い。ここで消すと、モニターで答えた実作業の判断待ちと、ラベルを外しただけの
- * Blocked を {@link blockedResumePhase} が見分けられず、triage に回ってしまう。覚えは worker を起こすときに
- * monitor-answers.js の `deliverMonitorAnswers` が消し、Status が Blocked から動けばここで消える。
- * @param {object} releases issue 番号 → ms
+ * モニターで外した 🙋 の覚え（issue 番号 → `{ at, seenGone }`）を、新しい Project の一覧に合わせて減らす
+ * （純粋関数）。`at` は外した時刻、`seenGone` は「外したあと、一覧で 🙋 が外れて見えたことがある」。
+ * - 一覧に無いもの・一覧で 🙋 が外れて見えて Blocked でもないものは、もう覚えておかなくてよい。
+ * - Blocked のままの item は、🙋 が外れて見えても残す（#3596）。daemon は先に GitHub の 🙋 を外すので、
+ *   次の tick の一覧はふつう 🙋 が無い。ここで消すと、モニターで答えた実作業の判断待ちと、ラベルを外しただけの
+ *   Blocked を {@link blockedResumePhase} が見分けられず、triage に回ってしまう。
+ * - 一度外れて見えたあとに 🙋 が見えたら、人間が考え直して付け直したとみなして消す（#3601）。
+ *   外れて見える前に 🙋 が見えるのは、一覧の読み直しが遅れているだけなので残す。
+ * 覚えは worker を起こすときに monitor-answers.js の `deliverMonitorAnswers` が消し、Status が Blocked から
+ * 動けばここで消える。古い形（数だけ = 外した時刻）は、まだ外れて見えていないものとして読む
+ * （覚えはメモリだけで daemon の起動で空になるので、ふだんは来ない。手で作った state への備え）。
+ * @param {object} releases issue 番号 → `{ at, seenGone }`
  * @param {object[]} items listItems の結果
  * @returns {object}
  */
 function pruneMonitorReleases(releases, items) {
     const byIssue = new Map((items || []).map((it) => [it.issue, it]));
     const out = {};
-    for (const [k, at] of Object.entries(releases || {})) {
+    for (const [k, v] of Object.entries(releases || {})) {
         const it = byIssue.get(Number(k));
-        if (it && (it.hitlLabel || it.status === 'Blocked')) out[k] = at;
+        if (!it) continue;
+        const rec = v && typeof v === 'object' ? { at: v.at, seenGone: Boolean(v.seenGone) } : { at: v, seenGone: false };
+        if (it.hitlLabel) {
+            if (!rec.seenGone) out[k] = rec;
+        } else if (it.status === 'Blocked') {
+            out[k] = { ...rec, seenGone: true };
+        }
     }
     return out;
 }
@@ -5594,6 +5650,8 @@ module.exports = {
     selectLeftoversToStop,
     baseFollowConflictBody,
     resolveConflictFailureBody,
+    classifyDirtyWorktree,
+    dirtyWorktreeBlockBody,
     prConflictState,
     canResolveConflict,
     shouldPushAfterFollow,

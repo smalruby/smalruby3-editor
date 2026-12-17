@@ -205,6 +205,9 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 ```
 
 - `verdict` は `ok` / `ng`。まだ決まっていない Rn は `results` に入れない。
+- 確認ページが書いた下書きには、判定がまだ決まっていない Rn（`verdict: null`。メモと途中の `aspects` だけ）も入る。
+  続きから始めるときは読んでよいが、送る前に外す（`normalizeReleaseReviewBody` が断る）。
+- 下書きを書くときは `updatedAt` をいまの時刻にする。ページは、自分が最後に保存したものより古い `updatedAt` の下書きを読み込まない。
 - `decisions` は決定待ち（D1 など）があるときだけ。形は確認ページのテンプレート（`tools/autopilot/templates/release-check/template.html`）に合わせる。
 - `note` には、見た事実・未確認の部分・作った Issue の番号を書く。秘密の値は書かない。
 
