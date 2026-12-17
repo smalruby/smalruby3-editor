@@ -40,7 +40,7 @@ $teacher-screen-padding-top: $space-small;
 }
 
 /* 課題の一覧（#3863）: 本文を縦の flex にして、窓が低い（スマホの横長 844x390）ときは
-   一覧の枠（overflow で min-height が 0）だけを縮める。帯・今日の課題の帯・凡例・［もどる］は
+   一覧の枠（min-height 4.5rem まで。student-class-assignments.css）だけを縮める。帯・今日の課題の帯・凡例・［もどる］は
    中身の高さのまま残り、本文はスクロールしない。 */
 .student-body-fill {
     display: flex;
