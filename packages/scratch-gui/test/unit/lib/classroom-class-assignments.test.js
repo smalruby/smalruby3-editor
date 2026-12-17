@@ -18,6 +18,7 @@ import {
     todayAssignmentOf,
 } from '../../../src/lib/classroom-class-assignments.js';
 import { buildAssignmentSections } from '../../../src/lib/classroom-group-utils.js';
+import { streamTodayAssignment } from '../../../src/lib/classroom-today-assignment.js';
 
 const list = {
     groupId: 'g1',
@@ -191,7 +192,8 @@ describe('classAssignmentGroups', () => {
             expect(ids(classAssignmentGroups(mixed, now, tz, { numberOf: { t4: 4 } }).past)).toEqual([
                 [null, ['t4', 'x1', 'x2']],
             ]);
-            // 📌 が無くても、帯に出なかった授業日が今日の課題は第何時の小さい順（帯は名前順で 1 つ選ぶ）。
+            // 📌 が無くても、授業日が今日の課題は第何時の小さい順。帯はそのいちばん小さい第何時（#3920）、
+            // 一覧には帯に出なかった残りが並ぶ。
             const unpinned = {
                 ...base([
                     item('t5', '2026-12-14', { name: 'あ' }),
@@ -204,8 +206,8 @@ describe('classAssignmentGroups', () => {
             const unpinnedGroups = classAssignmentGroups(unpinned, now, tz, {
                 numberOf: { t5: 5, t3: 3, t2: 2, s1: 1 },
             });
-            expect(unpinnedGroups.today.assignment.classroomId).toBe('t5');
-            expect(ids(unpinnedGroups.past)).toEqual([[null, ['t2', 't3', 's1']]]);
+            expect(unpinnedGroups.today.assignment.classroomId).toBe('t2');
+            expect(ids(unpinnedGroups.past)).toEqual([[null, ['t3', 't5', 's1']]]);
         });
 
         test('today and past: the student list keeps the same order as the teacher board (#3908)', () => {
@@ -235,6 +237,34 @@ describe('classAssignmentGroups', () => {
                         .filter((id) => id !== student.today.assignment.classroomId),
                 ],
             ]);
+        });
+
+        test('without a pin, the teacher and the student pick the same session as today (#3920)', () => {
+            const noon = Date.UTC(2026, 11, 14, 12, 0);
+            // 名前順（あ → い → う）と第何時の順（第 2 時 → 第 3 時 → 第 5 時）が食い違う。
+            const assignments = [
+                item('t5', '2026-12-14', { name: 'あ' }),
+                item('t3', '2026-12-14', { name: 'い' }),
+                item('t2', '2026-12-14', { name: 'う' }),
+                item('s1', '2026-12-10'),
+            ];
+            const numberOf = { t5: 5, t3: 3, t2: 2, s1: 1 };
+            // 先生の画面の課題は名前を assignmentName に持ち、status はアーカイブの印（生徒の状態ではない）。
+            const teacherClassrooms = assignments.map((a) => ({
+                ...a,
+                groupId: 'g1',
+                assignmentName: a.name,
+                status: 'active',
+            }));
+            const teacherToday = streamTodayAssignment({ groupId: 'g1' }, teacherClassrooms, noon, { numberOf });
+            const [board] = buildAssignmentSections(teacherClassrooms, [], { numberOf, now: noon });
+            const student = classAssignmentGroups({ ...base(assignments), todayAssignmentId: null }, noon, tz, {
+                numberOf,
+            });
+            expect(teacherToday.classroom.classroomId).toBe('t2');
+            expect(student.today.assignment.classroomId).toBe('t2');
+            // 先生の［授業］の今日のまとまりのいちばん上とも同じ。
+            expect(board.current[0].classroomId).toBe('t2');
         });
 
         test('upcoming: same day goes by the smaller session number first; undecided by the session number', () => {
@@ -317,6 +347,20 @@ describe('todayAssignmentOf', () => {
         };
         expect(todayAssignmentOf(undecided, now)).toBeNull();
         expect(todayAssignmentOf({ ...undecided, todayAssignmentId: 'u1' }, now).pinned).toBe(true);
+    });
+
+    test('two lessons on the same day go by the session number, not by the name (#3920)', () => {
+        const twoToday = {
+            ...list,
+            assignments: [
+                ...list.assignments,
+                { classroomId: 'b5', name: 'あ', topic: null, sortDate: '2026-10-27', status: 'todo' },
+            ],
+        };
+        // 名前順なら「あ」（b5）だが、第 3 時（a2）を選ぶ。
+        expect(todayAssignmentOf(twoToday, now, { numberOf: { a2: 3, b5: 5 } }).assignment.classroomId).toBe('a2');
+        // 第何時が分からないとき（目録が読めない）は、いままでどおり名前順。
+        expect(todayAssignmentOf(twoToday, now).assignment.classroomId).toBe('b5');
     });
 
     test('null without assignments', () => {
@@ -450,6 +494,18 @@ describe('classStreamOf (#3810)', () => {
         expect(stream.today.isCurrent).toBe(false);
         expect(stream.today.kind).toBe('new');
         expect(stream.today.dateLabel).toBe('10/27');
+    });
+
+    test('two lessons today: today is the smaller session number (#3920)', () => {
+        const data = {
+            ...lessons,
+            assignments: [
+                ...lessons.assignments,
+                { classroomId: 'c5', name: 'あ', topic: null, sortDate: '2026-10-27', status: 'todo' },
+            ],
+        };
+        const stream = streamOf(data, { currentClassroomId: 'c1', numberOf: { c3: 3, c5: 5 } });
+        expect(stream.today.assignment.classroomId).toBe('c3');
     });
 
     test('previous is the newest past assignment other than today, with its status', () => {

@@ -23,6 +23,7 @@ import {
 import { clearLastSeat, loadLastSeat, saveLastSeat } from '../lib/classroom-last-seats-storage.js';
 import { submissionFromVerify } from '../lib/classroom-menu-submit.js';
 import { evaluateKickRequestPoll, lastSeatKeyFor, withSeatFreed } from '../lib/classroom-seat-selection.js';
+import { standardTimeNumbers } from '../lib/classroom-standard-assignments.js';
 import {
     CLASSROOM_STUDENT_EVENTS as GA,
     joinCodeResult,
@@ -75,6 +76,7 @@ import translateError, {
     switchSeatNoJoinCodeError,
 } from './classroom-error-utils.js';
 import useKickRequestPolling from './use-kick-request-polling.js';
+import { useStandardIndex } from './use-standard-source.js';
 import useStudentAssignment from './use-student-assignment.js';
 import useStudentSubmit from './use-student-submit.js';
 import useSwitchKickRequestPolling from './use-switch-kick-request-polling.js';
@@ -1167,6 +1169,11 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     startSubmitRef.current = submit.handleStartSubmit;
 
     // クラスのストリーム（#3810）: どの課題の参加コードで入っても、いちばん上に今日の課題。
+    // 同じ日の課題が 2 つ以上あるときは、先生の「いまの課題」と同じく標準課題の第何時で決める（#3920）。
+    // 第何時は目録（index.json）で引く。標準課題の課題が無ければ読まない。読めないあいだは名前順。
+    const classAssignmentItems =
+        (classAssignments && Array.isArray(classAssignments.assignments) && classAssignments.assignments) || [];
+    const standardIndex = useStandardIndex(classAssignmentItems.some((a) => a && a.standardSource));
     const classStream = useMemo(() => {
         if (!classAssignments || !classroomState.groupId) return null;
         const now = Date.now();
@@ -1175,9 +1182,11 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             // A move sets joinedAt to now: an assignment worked on before the move is not new.
             joinedToday: isJoinedOn(classroomState.joinedAt, now) && !classroomState.startedBefore,
             now,
+            numberOf: standardTimeNumbers(classAssignmentItems, standardIndex),
         });
     }, [
         classAssignments,
+        standardIndex,
         classroomState.groupId,
         classroomState.classroomId,
         classroomState.joinedAt,

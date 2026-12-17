@@ -145,6 +145,24 @@ describe('currentAssignmentFor (the stream card, #1960)', () => {
         expect(currentAssignmentFor([], NOW)).toBeNull();
     });
 
+    test('the same day goes by the session number first, then by name (#3920)', () => {
+        const numberOf = { b3: 3, a5: 5 };
+        // 名前順なら a5 が先だが、第何時の小さい b3 を選ぶ。
+        const current = currentAssignmentFor([c('a5', 0), c('b3', 0)], NOW, { numberOf });
+        expect(current.classroom.classroomId).toBe('b3');
+        expect(current.isToday).toBe(true);
+        // 第何時が分からない課題は、番号のある課題の後ろ。分からないもの同士は名前順。
+        expect(
+            currentAssignmentFor([c('a', 0), c('z4', 0)], NOW, { numberOf: { z4: 4 } }).classroom.classroomId,
+        ).toBe('z4');
+        expect(currentAssignmentFor([c('y', 0), c('x', 0)], NOW, { numberOf: {} }).classroom.classroomId).toBe('x');
+        // 日数の差のほうが先に効く（第何時は同じ日のときだけの決め手）。
+        expect(
+            currentAssignmentFor([c('near9', 1), c('far1', 3)], NOW, { numberOf: { near9: 9, far1: 1 } }).classroom
+                .classroomId,
+        ).toBe('near9');
+    });
+
     test('counts the day in Japan time: a morning lesson stored as UTC is still today', () => {
         // Stored as local midnight (the date input) → the day before in UTC.
         const midnight = new Date(2026, 10, 15, 0, 0, 0).toISOString();
