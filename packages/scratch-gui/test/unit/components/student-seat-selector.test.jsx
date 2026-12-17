@@ -119,6 +119,15 @@ describe('StudentSeatSelector one way to pick a seat (#1305 S1)', () => {
         expect(confirm).toContainElement(screen.getByTestId('classroom-seat-reselect'));
     });
 
+    test('Join comes first and 「選び直す」 sits under it in the link row (#3864)', () => {
+        renderSelector({ selectedSeat: 5 });
+        const join = screen.getByTestId('classroom-confirm-seat');
+        const reselect = screen.getByTestId('classroom-seat-reselect');
+        // eslint-disable-next-line no-bitwise
+        expect(join.compareDocumentPosition(reselect) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(join.parentElement).not.toBe(reselect.parentElement);
+    });
+
     test('Join confirms the picked seat', () => {
         const { onConfirmJoin } = renderSelector({ selectedSeat: 5 });
         fireEvent.click(screen.getByTestId('classroom-confirm-seat'));

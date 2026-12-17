@@ -131,6 +131,7 @@
 
 | 項目 | data-testid | 動き |
 |---|---|---|
+| 問題の約束を変える…（ツールバーが欄に入りきらないときだけ。下の区切りの上） | `ruby-toolbar-menu-problem-settings` | ツールバーの「変える」と同じポップアップを開く（下の「設定（冒頭の説明文）」） |
 | 行番号と罫線つきでコピー | `ruby-toolbar-menu-copy-problem-form` | 上の「コピー」 |
 | ルビーに直したものを確認 | `ruby-toolbar-menu-preview` | ルビータブの「ルビースクリプトを確認」と同じ画面。画面の題はメニューと同じ「ルビーに直したものを確認」 |
 | 日本語のプログラムを保存（.txt） | `ruby-toolbar-menu-download-japanese` | エディタのテキスト（行番号と罫線を付けない形）を、**UTF-8** のテキストファイル `<作品の名前>_<スプライトの名前>_japanese.txt` に保存する。読み込みなおせるように、行番号と罫線は付けない |
@@ -138,6 +139,7 @@
 
 「ルビースクリプトを保存」と「クラスを挿入」は Ruby のための項目なので、日本語タブには出さない。ルビータブのメニューは変わらない。
 「問題の約束」はメニューに置かず、ツールバーの「自動置換」と「行番号と罫線」のあいだ（ルビータブではスプライトを選ぶ部品がある場所）から開く（下の「設定（冒頭の説明文）」）。メニューの中の見出しと項目では、とても大事な設定なのに何のことか分からなかったため。緑の帯（高さ 28px）ではなくツールバー（48px）に置くのは、「変える」を押せる高さを 44px 以上にするため。
+ツールバーが欄に入りきらないとき（1024×768 の iPad の横持ちで、ステージが中・大のときなど）だけは、いまの約束を緑の帯に文字で出し、変えるのはメニューの先頭の「問題の約束を変える…」から行う（帯に「変える」を置くと押せる高さが 28px になるため。メニューの項目は押せる高さを保てる）。
 
 ### ブロック制限の通知と、すべてのブロックに戻す導線
 
@@ -442,7 +444,8 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 - `packages/scratch-gui/src/containers/ruby-tab/auto-correct-apply.js` — 自動置換した文を、書きかえがモデルのすべての受け手に届いてから入れる（`applyAutoCorrection`。受け手の中から入れると、エディタのワーカーが例外を出すため）。ルビータブも同じ
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-index-setting.js` — 貼り付け時の添字の設定の確認ダイアログと、冒頭への説明文の書きこみ（1 回の Undo。違うところだけを書きかえる `replaceEditorText`。「問題の約束」のポップアップも使う）（`offerDnclIndexSetting`）
 - `packages/scratch-gui/src/components/ruby-toolbar/ruby-toolbar.jsx` — 日本語タブのツールバー（上の「日本語タブのツールバーとメニュー」）
-- `packages/scratch-gui/src/components/problem-settings-modal/` — 「問題の約束」のポップアップ（`problem-settings-modal.jsx`）と、ツールバーのいまの約束と「変える」（`problem-settings-band-item.jsx`）。下の「設定（冒頭の説明文）」
+- `packages/scratch-gui/src/components/problem-settings-modal/` — 「問題の約束」のポップアップ（`problem-settings-modal.jsx`）と、ツールバーのいまの約束と「変える」（`problem-settings-band-item.jsx`。ツールバーが欄に入りきらないときは、緑の帯に文字だけで出す）。下の「設定（冒頭の説明文）」
+- `packages/scratch-gui/src/components/ruby-toolbar/toolbar-fit.js` — 日本語タブのツールバーが欄に入りきるかを決める（`nextRulesInMenu`）。入りきらないときは「問題の約束」を緑の帯と `⋯` メニューへ移す
 - `packages/scratch-gui/src/lib/dncl/dncl-download.js` — 「日本語のプログラムを保存（.txt）」のファイル名（`dnclTextFilename`）と中身（`dnclTextBlob`。UTF-8 のテキスト）
 
 #### UI / 状態管理
@@ -644,6 +647,7 @@ flyout を開くたびに作るカテゴリコールバック（`blocks.jsx` の
 
 - 説明文は手で書いてもよいし、**「問題の約束」のポップアップ**で設定のパターンから選んでもよい（日本語タブのときだけ）。
   - 日本語タブのツールバーの「自動置換」と「行番号と罫線」のあいだに、いまの約束を出す: 「問題の約束: 添字は 0 から　変える」（`ruby-tab-problem-settings`）。冒頭の文がどちらのパターンにもちょうど合わないとき（`//` をコメントにしたときなど）は「そのほか」。エディタの上の緑の帯には言葉の名前だけを出す。
+  - **ツールバーが欄に入りきらないとき**（1024×768 の iPad の横持ちで、ステージが中・大のときなど）は、約束をツールバーから外し、緑の帯の言葉の名前の右に「問題の約束: 添字は 0 から」を文字だけで出す（同じ `ruby-tab-problem-settings`。「変える」は出さない）。変えるのは、`⋯` メニューの先頭の「問題の約束を変える…」（`ruby-toolbar-menu-problem-settings`）から。入りきるかは、ツールバーの中身の幅（約束を入れた幅）と欄の幅を比べて決め（`components/ruby-toolbar/toolbar-fit.js`）、欄がその幅に戻るとツールバーに戻す。日本語タブのツールバーは中身の幅でエディタの欄を押し広げない（`contain: inline-size`）。入りきらないときに右の列（ステージ・一覧）が画面からはみ出すのを防ぐため。
   - 「変える」（`ruby-tab-problem-settings-change`）でポップアップ（`components/problem-settings-modal/`。自動置換設定と同じ大きさ・作り）を開く。中身は、説明の 2 文、パターンのカード（ラジオ。何が変わるかの小さな例つき）、選んだパターンで**プログラムの先頭に入る文**（`problem-settings-modal-sentences`。何も入らないときは「いまの約束の文は消えます」）、「ほかのコメントはそのまま残ります。」、「ほかの約束を頼む」のリンク、「キャンセル」「決定」。
   - はじめは、いまのパターンのカードが選ばれている。「そのほか」のときはどれも選ばれておらず、選ぶまで「決定」は押せない。
   - 背の低い画面（授業の PC の 1300×600・スマホの横向き）では、ポップアップを画面の上に寄せ、中身をスクロールできるようにする（共有のモーダルの外側はスクロールしないので、そのままでは「決定」が画面の外に出る）。
