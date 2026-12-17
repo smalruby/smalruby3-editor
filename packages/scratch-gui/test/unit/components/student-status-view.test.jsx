@@ -454,7 +454,15 @@ describe('StudentStatusView の GA (#1831)', () => {
         renderWithTrack({
             onTrack,
             now: () => t,
-            [prop]: (track) => <button data-testid="t-slot" onClick={() => track(button) || onPress()} />,
+            [prop]: (track) => (
+                <button
+                    data-testid="t-slot"
+                    onClick={() => {
+                        track(button);
+                        onPress();
+                    }}
+                />
+            ),
         });
         t = 4000;
         fireEvent.click(screen.getByTestId('t-slot'));
