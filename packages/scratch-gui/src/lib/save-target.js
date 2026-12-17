@@ -229,6 +229,32 @@ class SaveTargetController {
     }
 
     /**
+     * いまの変更の印。ほかの保存（Google ドライブ・#3754）が中身を作る直前に取り、書き終えたら changedSince に渡す。
+     * @returns {{generation: number, changeCount: number}} 印。
+     */
+    changeMark() {
+        return { generation: this.generation, changeCount: this.changeCount };
+    }
+
+    /**
+     * 印を取ったあとに作品が変わったか（変更を数えた・作品が差しかわった）。
+     * @param {{generation: number, changeCount: number}} mark - changeMark の印。
+     * @returns {boolean} 変わったか。
+     */
+    changedSince(mark) {
+        return this.replacedSince(mark) || mark.changeCount !== this.changeCount;
+    }
+
+    /**
+     * 印を取ったあとに作品が差しかわったか（ほかの作品を読み込んだ）。
+     * @param {{generation: number, changeCount: number}} mark - changeMark の印。
+     * @returns {boolean} 差しかわったか。
+     */
+    replacedSince(mark) {
+        return mark.generation !== this.generation;
+    }
+
+    /**
      * 作品を読み込む前に「この読み込みはこのファイルのもの」と名乗る（番号札を取る）。
      * @returns {object} 番号札。読み込みが終わったら connectLoadedComputerFile に渡す。
      */

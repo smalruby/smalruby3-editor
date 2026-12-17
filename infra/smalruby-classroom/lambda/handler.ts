@@ -67,7 +67,9 @@ import {
   latestPresenceBySeat,
   lessonDateUndecidedOf,
   resolveTodayAssignmentId,
+  seatStartedBefore,
   sortClassAssignments,
+  todayLessonSortDate,
 } from './class-assignments-lib';
 
 // --- Configuration ---
@@ -420,7 +422,7 @@ class ConflictError extends Error {
   }
 }
 
-class GoogleAPIError extends Error {
+export class GoogleAPIError extends Error {
   statusCode: number;
   // Google's own error envelope (`error.status` / `error.message`), kept so the
   // response and the CloudWatch log can name the actual cause instead of the
@@ -1193,6 +1195,8 @@ function mapClassroomSummary(item: Record<string, unknown>, identity: TeacherIde
     studentCount: item.studentCount,
     googleClassroomCourseId: item.googleClassroomCourseId || null,
     googleClassroomAlternateLink: item.googleClassroomAlternateLink || null,
+    // 投稿済みの記録 (#3813)。画面が「投稿済み」を出し、二重に投稿しないため。
+    ...googlePostedOf(item),
     createdAt: item.createdAt,
     expiresAt: item.ttl ? new Date((item.ttl as number) * 1000).toISOString() : null,
     coTeacherEmails: readCoTeacherEmails(item),
@@ -1362,7 +1366,12 @@ async function listVisibleAssignments(
 
 async function handleListClassrooms(identity: TeacherIdentity, includeArchived = false): Promise<APIGatewayProxyStructuredResultV2> {
   const items = await listVisibleAssignments(identity, includeArchived);
-  const classrooms = items.map(item => mapClassroomSummary(item, identity));
+  // 授業をしたか（#3812）。課題の数だけ件数を数える問い合わせが増える。
+  const taught = await taughtByAssignment(items.map(item => item.classroomId as string));
+  const classrooms = items.map(item => ({
+    ...mapClassroomSummary(item, identity),
+    taught: taught.get(item.classroomId as string) === true,
+  }));
   return { statusCode: 200, body: JSON.stringify({ classrooms }) };
 }
 
@@ -1389,6 +1398,7 @@ async function handleGetClassroom(identity: TeacherIdentity, classroomId: string
       studentCount: result.Item.studentCount,
       googleClassroomCourseId: result.Item.googleClassroomCourseId || null,
       googleClassroomAlternateLink: result.Item.googleClassroomAlternateLink || null,
+      ...googlePostedOf(result.Item),
       status: result.Item.status,
       createdAt: result.Item.createdAt,
       expiresAt: result.Item.ttl ? new Date((result.Item.ttl as number) * 1000).toISOString() : null,
@@ -1691,8 +1701,9 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
   // student's old session token still resolves to the separate kick marker
   // (issue #1821, see kickMarkerKey), so their verify-session keeps returning
   // 410 reason='kicked' after the seat is reused.
+  let previousRow: Record<string, unknown> | undefined;
   try {
-    await docClient.send(new PutCommand({
+    const put = await docClient.send(new PutCommand({
       TableName: MEMBERSHIPS_TABLE,
       Item: {
         classroomId: classroom.classroomId,
@@ -1707,7 +1718,10 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
       },
       ConditionExpression: 'attribute_not_exists(memberId) OR kicked = :kicked',
       ExpressionAttributeValues: { ':kicked': true },
+      // The kicked tombstone this join replaced, if any: tells startedBefore (#3844).
+      ReturnValues: 'ALL_OLD',
     }));
+    previousRow = put?.Attributes;
   } catch (err: unknown) {
     if (err && typeof err === 'object' && 'name' in err && err.name === 'ConditionalCheckFailedException') {
       throw new ConflictError(`Seat ${seatNumber} is already taken`);
@@ -1723,7 +1737,7 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
     statusCode: 200,
     body: JSON.stringify(await buildJoinedResponse(classroom, owningGroup, {
       sessionToken, seatNumber, memberId, classSeatId: classSeatId || null,
-    })),
+    }, previousRow)),
   };
 }
 
@@ -1768,6 +1782,32 @@ async function findPreviousComment(
 }
 
 /**
+ * Whether this seat had worked on the assignment before this join (#3844):
+ * the row the join replaced carried the same classSeatId, or the seat has a
+ * committed submission. Best-effort — joining must never fail on this, so a
+ * failed read answers false.
+ * @param classroomId - the assignment joined
+ * @param memberId - the seat
+ * @param classSeatId - this join's class seat mark, or null outside a class
+ * @param previousRow - the row the join's put replaced, if any
+ * @returns true when the seat had started the assignment before
+ */
+async function findStartedBefore(
+  classroomId: string, memberId: string, classSeatId: string | null,
+  previousRow: Record<string, unknown> | undefined,
+): Promise<boolean> {
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (seatStartedBefore({ previousRow, classSeatId, submissions: [], nowSec })) return true;
+  try {
+    const submissions = await querySeatSubmissions(classroomId, memberId);
+    return seatStartedBefore({ previousRow, classSeatId, submissions, nowSec });
+  } catch (err) {
+    console.error('startedBefore lookup failed (ignored):', err);
+    return false;
+  }
+}
+
+/**
  * The body of a successful join, shared by `POST /classrooms/join` and
  * `POST /classrooms/{id}/switch` (#2987) so the GUI handles both the same way.
  * @param classroom - the assignment joined
@@ -1777,14 +1817,19 @@ async function findPreviousComment(
  * @param seat.seatNumber - the seat number
  * @param seat.memberId - the seat's memberId
  * @param seat.classSeatId - the class seat mark, or null outside a class
+ * @param previousRow - the row the join's put replaced, if any (for startedBefore)
  * @returns the response body
  */
 async function buildJoinedResponse(
   classroom: Record<string, unknown>,
   owningGroup: Record<string, unknown> | undefined,
   seat: { sessionToken: string; seatNumber: number; memberId: string; classSeatId: string | null },
+  previousRow: Record<string, unknown> | undefined,
 ): Promise<Record<string, unknown>> {
-  const previousComment = await findPreviousComment(classroom, seat.memberId);
+  const [previousComment, startedBefore] = await Promise.all([
+    findPreviousComment(classroom, seat.memberId),
+    findStartedBefore(classroom.classroomId as string, seat.memberId, seat.classSeatId, previousRow),
+  ]);
   return {
     sessionToken: seat.sessionToken,
     classroomId: classroom.classroomId,
@@ -1792,7 +1837,7 @@ async function buildJoinedResponse(
     // the owning class is authoritative so renames follow; pre-v2
     // assignments fall back to their own snapshot with no year.
     className: (owningGroup && owningGroup.name) || classroom.className,
-    classYear: owningGroup && typeof owningGroup.year === 'number' ? owningGroup.year : null,
+    classYear: classYearOf(owningGroup),
     assignmentName: classroom.assignmentName || null,
     seatNumber: seat.seatNumber,
     memberId: seat.memberId,
@@ -1802,6 +1847,8 @@ async function buildJoinedResponse(
     previousComment,
     // Links this student's rows across the class's assignments (#2987).
     classSeatId: seat.classSeatId,
+    // The seat had joined (same classSeatId) or submitted here before (#3844).
+    startedBefore,
   };
 }
 
@@ -2008,7 +2055,7 @@ async function handleLookupClassroom(sourceIp: string, body: Record<string, unkn
     body: JSON.stringify({
       classroomId: classroom.classroomId,
       className: (lookupGroup && lookupGroup.name) || classroom.className,
-      classYear: lookupGroup && typeof lookupGroup.year === 'number' ? lookupGroup.year : null,
+      classYear: classYearOf(lookupGroup),
       // The class (group) the assignment belongs to, so the student can recall
       // their seat number across assignments of the same class (issue #1800).
       groupId: (lookupGroup && (lookupGroup.groupId as string)) || null,
@@ -2536,12 +2583,14 @@ async function handleCreateSubmission(
 
   // Reject submissions to archived / expired classrooms. Memberships survive
   // an archive (issue #1050, D1), so the session token may still resolve —
-  // this status guard is the actual lockout.
+  // this status guard is the actual lockout. A classroom past its TTL that
+  // DynamoDB has not deleted yet is refused too (#3876): the submission's TTL
+  // is capped by the classroom's, so it would be lost right away.
   const classroomResult = await docClient.send(new GetCommand({
     TableName: CLASSROOMS_TABLE,
     Key: { classroomId },
   }));
-  if (!classroomResult.Item || classroomResult.Item.status !== 'active') {
+  if (!isLiveAssignment(classroomResult.Item, Math.floor(Date.now() / 1000))) {
     throw new NotFoundError('This classroom is no longer active');
   }
 
@@ -2711,7 +2760,9 @@ async function handleCompleteSubmission(
     TableName: CLASSROOMS_TABLE,
     Key: { classroomId },
   }));
-  if (!classroomResult.Item || classroomResult.Item.status !== 'active') {
+  // Same guard as creating a submission (#3876): a classroom past its TTL is
+  // refused even before DynamoDB deletes it, since the submission would go too.
+  if (!isLiveAssignment(classroomResult.Item, Math.floor(Date.now() / 1000))) {
     throw new NotFoundError('This classroom is no longer active');
   }
 
@@ -2872,6 +2923,17 @@ async function handleListContinuableSubmissions(
   };
 }
 
+/** Presigned GET URL of a submission's stage thumbnail; null when it has none. */
+async function thumbnailUrlOf(item: Record<string, unknown>): Promise<string | null> {
+  return item.thumbnailS3Key
+    ? getSignedUrl(
+      s3Client,
+      new GetObjectCommand({ Bucket: SUBMISSIONS_BUCKET, Key: item.thumbnailS3Key as string }),
+      { expiresIn: PRESIGNED_URL_DOWNLOAD_EXPIRY },
+    )
+    : null;
+}
+
 /** Presigned GET URLs of a submission's block screenshots, in order. */
 async function screenshotUrlsOf(item: Record<string, unknown>): Promise<string[]> {
   const ssCount = typeof item.screenshotCount === 'number' ? item.screenshotCount : 0;
@@ -2943,13 +3005,7 @@ async function handleListPeerSubmissions(
   const submissions = await Promise.all(visible.map(async item => ({
     seatNumber: seatNumberOfMemberId(item.memberId),
     submittedAt: item.submittedAt || null,
-    thumbnailUrl: item.thumbnailS3Key
-      ? await getSignedUrl(
-        s3Client,
-        new GetObjectCommand({ Bucket: SUBMISSIONS_BUCKET, Key: item.thumbnailS3Key as string }),
-        { expiresIn: PRESIGNED_URL_DOWNLOAD_EXPIRY },
-      )
-      : null,
+    thumbnailUrl: await thumbnailUrlOf(item),
     screenshotUrls: await screenshotUrlsOf(item),
     screenshotLabels: screenshotLabelsOf(item),
   })));
@@ -3404,6 +3460,43 @@ export function resolveGoogleCourseId(
   return '';
 }
 
+/**
+ * The UpdateCommand parts that record a successful post to Google Classroom
+ * (#3813): the courseWork id and link (as before) plus when it was posted, so
+ * the teacher's screen can show "posted" and not post the same assignment twice.
+ */
+export function buildGooglePostedUpdate(
+  courseWork: { id: string; alternateLink: string },
+  now: string,
+): { UpdateExpression: string; ExpressionAttributeValues: Record<string, string> } {
+  return {
+    UpdateExpression:
+      'SET googleClassroomCourseWorkId = :cwId, googleClassroomAlternateLink = :link, googlePostedAt = :postedAt',
+    ExpressionAttributeValues: {
+      ':cwId': courseWork.id,
+      ':link': courseWork.alternateLink,
+      ':postedAt': now,
+    },
+  };
+}
+
+/**
+ * The posted-to-Google-Classroom record of an assignment for teacher-facing
+ * responses (#3813). Rows posted before googlePostedAt existed keep only the
+ * courseWork id; their time is unknown and stays null rather than made up.
+ */
+export function googlePostedOf(item: Record<string, unknown> | undefined): {
+  googlePostedAt: string | null;
+  googleClassroomCourseWorkId: string | null;
+} {
+  const postedAt = item?.googlePostedAt;
+  const courseWorkId = item?.googleClassroomCourseWorkId;
+  return {
+    googlePostedAt: typeof postedAt === 'string' && postedAt ? postedAt : null,
+    googleClassroomCourseWorkId: typeof courseWorkId === 'string' && courseWorkId ? courseWorkId : null,
+  };
+}
+
 async function handlePostAssignment(
   identity: TeacherIdentity,
   accessToken: string,
@@ -3461,10 +3554,11 @@ async function handlePostAssignment(
   }
   const description = typeof body.description === 'string' ? body.description.trim() : '';
 
-  const courseWork = await callGoogleClassroomAPI(
-    accessToken,
-    `courses/${courseId}/courseWork`,
-    'POST',
+  const topicName = normalizeGoogleTopicName(body.topicName);
+
+  const { courseWork, topicApplied } = await postCourseWorkWithTopic(
+    (path, method, reqBody, operation) => callGoogleClassroomAPI(accessToken, path, method, reqBody, operation),
+    courseId,
     {
       title: title.trim(),
       description: description || undefined,
@@ -3472,23 +3566,21 @@ async function handlePostAssignment(
       state: 'PUBLISHED',
       materials: [{ link: { url: link, title: 'スモウルビーで開く' } }],
     },
+    topicName,
     // A 404 means something different depending on who pressed the button: for
     // anyone but the linker it is "you are not a teacher of that course", but
     // the linker *is* one, so for them it means the course is gone or no longer
     // reachable — telling them to ask the teacher who linked it would point
     // them at themselves (issue #1184).
     isGoogleClassroomLinker(identity, linkedByItem) ? 'postCourseWorkAsLinker' : 'postCourseWork',
-  ) as { id: string; alternateLink: string };
+  );
 
-  // Persist courseWork info to prevent duplicate posting
+  // Persist courseWork info and the posted time to prevent duplicate posting
+  const postedAt = new Date().toISOString();
   await docClient.send(new UpdateCommand({
     TableName: CLASSROOMS_TABLE,
     Key: { classroomId },
-    UpdateExpression: 'SET googleClassroomCourseWorkId = :cwId, googleClassroomAlternateLink = :link',
-    ExpressionAttributeValues: {
-      ':cwId': courseWork.id,
-      ':link': courseWork.alternateLink,
-    },
+    ...buildGooglePostedUpdate(courseWork, postedAt),
   }));
 
   return {
@@ -3496,8 +3588,106 @@ async function handlePostAssignment(
     body: JSON.stringify({
       courseWorkId: courseWork.id,
       alternateLink: courseWork.alternateLink,
+      googlePostedAt: postedAt,
+      topicApplied,
     }),
   };
+}
+
+/**
+ * A Google Classroom API caller (`callGoogleClassroomAPI` with the access token
+ * already bound). Injected so the topic logic can be unit tested without fetch.
+ */
+export type GoogleClassroomCall = (
+  path: string,
+  method?: string,
+  body?: unknown,
+  operation?: string,
+) => Promise<unknown>;
+
+const GOOGLE_TOPIC_NAME_MAX_LENGTH = 100;
+// Upper bound on topic list pages, so a misbehaving nextPageToken cannot loop.
+const GOOGLE_TOPIC_LIST_MAX_PAGES = 20;
+
+/**
+ * Validate the optional `topicName` of `POST /classrooms/{id}/google-assignment`
+ * (issue #3823). Absent or blank means "no topic" (the pre-#3823 behaviour).
+ */
+export function normalizeGoogleTopicName(raw: unknown): string {
+  if (raw === undefined || raw === null) return '';
+  if (typeof raw !== 'string') {
+    throw new ValidationError('topicName must be a string');
+  }
+  const name = raw.trim();
+  if (name.length > GOOGLE_TOPIC_NAME_MAX_LENGTH) {
+    throw new ValidationError(`topicName must be ${GOOGLE_TOPIC_NAME_MAX_LENGTH} characters or less`);
+  }
+  return name;
+}
+
+/**
+ * Find the course topic named `topicName`, creating it when the course has
+ * none. The topic is incidental to the post, so it fails open: returns null
+ * (post without a topic) when the teacher did not grant `classroom.topics`
+ * (403), when the course hit its topic limit (400 FAILED_PRECONDITION), when a
+ * concurrent post created the same name first (409 ALREADY_EXISTS), or on any
+ * other Google failure. Only 401 and 404 are rethrown: the course work post
+ * would fail the same way, and they carry `operation`, so a 404 maps to the
+ * same reason as that post.
+ */
+async function resolveGoogleTopicId(
+  call: GoogleClassroomCall,
+  courseId: string,
+  topicName: string,
+  operation: string,
+): Promise<string | null> {
+  try {
+    let pageToken = '';
+    for (let page = 0; page < GOOGLE_TOPIC_LIST_MAX_PAGES; page++) {
+      const query = pageToken ? `?pageToken=${encodeURIComponent(pageToken)}` : '';
+      const res = await call(`courses/${courseId}/topics${query}`, 'GET', undefined, operation) as {
+        topic?: { topicId?: string; name?: string }[];
+        nextPageToken?: string;
+      };
+      const found = (res.topic ?? []).find(t => typeof t.name === 'string' && t.name.trim() === topicName);
+      if (found?.topicId) return found.topicId;
+      if (!res.nextPageToken) break;
+      pageToken = res.nextPageToken;
+    }
+    const created = await call(`courses/${courseId}/topics`, 'POST', { name: topicName }, operation) as {
+      topicId?: string;
+    };
+    return created.topicId || null;
+  } catch (e) {
+    if (e instanceof GoogleAPIError && e.statusCode !== 401 && e.statusCode !== 404) {
+      // 403 = classroom.topics not granted; 400/409/5xx = topic limit, a
+      // same-name race, or a Google hiccup. None of them may block the post.
+      return null;
+    }
+    throw e;
+  }
+}
+
+/**
+ * Post course work, inside the course topic named `topicName` when one is
+ * given (issue #3823). `topicApplied` tells the caller whether it landed in
+ * the topic; without a name it posts exactly as before.
+ */
+export async function postCourseWorkWithTopic(
+  call: GoogleClassroomCall,
+  courseId: string,
+  courseWork: Record<string, unknown>,
+  topicName: string,
+  operation: string,
+): Promise<{ courseWork: { id: string; alternateLink: string }; topicApplied: boolean }> {
+  const topicId = topicName ? await resolveGoogleTopicId(call, courseId, topicName, operation) : null;
+  const posted = await call(
+    `courses/${courseId}/courseWork`,
+    'POST',
+    topicId ? { ...courseWork, topicId } : courseWork,
+    operation,
+  ) as { id: string; alternateLink: string };
+  return { courseWork: posted, topicApplied: topicId !== null };
 }
 
 async function handleVerifySession(sessionToken: string): Promise<APIGatewayProxyStructuredResultV2> {
@@ -3558,6 +3748,9 @@ async function handleVerifySession(sessionToken: string): Promise<APIGatewayProx
       ...studentAiSettingsOf(owningGroup),
       // 先生が決めた「今日の課題」(#2987)。問い合わせの回数は増やさない。
       todayAssignmentId,
+      // いまの課題の参加コード（#3882・足すだけ）。課題を移ったあとのセッションでも、GUI が番号選びに
+      // 戻れるようにする。確認のたびにいまの値を返すので、先生が作り直しても古くならない。
+      joinCode: typeof classroomResult.Item.joinCode === 'string' ? classroomResult.Item.joinCode : null,
     }),
   };
 }
@@ -3601,6 +3794,63 @@ async function readTodayAssignmentId(group: Record<string, unknown> | undefined)
  */
 function isLiveAssignment(item: Record<string, unknown> | undefined, nowSec: number): boolean {
   return !!item && item.status === 'active' && !isTtlExpired(item, nowSec);
+}
+
+// --- 課題ごとの「授業をしたか」(#3812) ---
+
+/** 課題ごとの「授業をしたか」を数えるときに、同時に投げる問い合わせの数。 */
+const TAUGHT_QUERY_CONCURRENCY = 16;
+
+/**
+ * その課題で授業をしたか（#3812）: 生徒が 1 人でも参加した（参加の行がある。先生が外した行は数えない）。
+ * 件数を数えるだけの問い合わせ（`Select: 'COUNT'`）で、最初は `Limit: 1`。Limit は絞り込みの前に
+ * 読む件数に効くので、外した行に当たったときだけ続きを読む。
+ * kick のしるし（`kicked#<classroomId>` の区画）は別の区画なので、ここでは読まない。
+ * 付随的な表示なので、読めないときは false にする（fail-open）。
+ * @param classroomId - 課題
+ * @returns 参加した生徒がいれば true
+ */
+async function hasTaughtAssignment(classroomId: string): Promise<boolean> {
+  try {
+    let startKey: Record<string, unknown> | undefined;
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const result = await docClient.send(new QueryCommand({
+        TableName: MEMBERSHIPS_TABLE,
+        KeyConditionExpression: 'classroomId = :cid',
+        FilterExpression: 'attribute_not_exists(kicked) OR kicked <> :true',
+        ExpressionAttributeValues: { ':cid': classroomId, ':true': true },
+        Select: 'COUNT',
+        Limit: page === 0 ? 1 : 25,
+        ...(startKey ? { ExclusiveStartKey: startKey } : {}),
+      }));
+      if ((result.Count || 0) > 0) return true;
+      startKey = result.LastEvaluatedKey;
+      if (!startKey) return false;
+    }
+    return false;
+  } catch (err) {
+    console.error('taught lookup failed (ignored):', err);
+    return false;
+  }
+}
+
+/**
+ * 課題ごとの「授業をしたか」をまとめて数える（同時に投げる数を抑える）。
+ * @param classroomIds - 課題
+ * @returns classroomId → taught
+ */
+async function taughtByAssignment(classroomIds: string[]): Promise<Map<string, boolean>> {
+  const ids = [...new Set(classroomIds)];
+  const result = new Map<string, boolean>();
+  let next = 0;
+  const worker = async () => {
+    while (next < ids.length) {
+      const id = ids[next++];
+      result.set(id, await hasTaughtAssignment(id));
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(TAUGHT_QUERY_CONCURRENCY, ids.length) }, worker));
+  return result;
 }
 
 /**
@@ -3667,22 +3917,41 @@ async function loadSwitchTarget(
   return target;
 }
 
-async function handleListClassAssignments(
-  sessionToken: string, classroomId: string,
-): Promise<APIGatewayProxyStructuredResultV2> {
+/**
+ * 生徒のクラスの課題を、自分の席の状態（と最新の提出）とともに読む。
+ * 課題の一覧（#2987）と、自分の提出のふりかえり（#3814）が同じ対応で席を読むために共通にする。
+ * @param sessionToken - 生徒のセッション
+ * @param classroomId - パスの課題（セッションの課題と同じでなければ 401）
+ * @param options - 読み方
+ * @param options.allowExpiredCurrent - いまの課題の保存期限（TTL）が切れていても読む（#3876）。
+ *   課題の一覧だけが使い、生徒が同じクラスの期限内の課題へ移れるようにする。アーカイブは今までどおり 404
+ * @returns クラス・課題（生きているもの）・各課題の状態と最新の確定した提出・いまの課題の期限が切れたか。
+ *   クラスに属さなければ group は null
+ */
+async function loadSeatClassAssignments(
+  sessionToken: string, classroomId: string, options: { allowExpiredCurrent?: boolean } = {},
+): Promise<{
+  classroom: Record<string, unknown>;
+  currentExpired: boolean;
+  group: Record<string, unknown> | null;
+  topics: string[];
+  active: Record<string, unknown>[];
+  rows: {
+    item: Record<string, unknown>;
+    status: ReturnType<typeof classAssignmentStatus>;
+    latest: Record<string, unknown> | null;
+    taught: boolean;
+  }[];
+}> {
   const { session, classroom } = await loadStudentClassContext(sessionToken, classroomId);
   const nowSec = Math.floor(Date.now() / 1000);
-  if (!isLiveAssignment(classroom, nowSec)) {
+  const currentExpired = classroom.status === 'active' && isTtlExpired(classroom, nowSec);
+  if (!isLiveAssignment(classroom, nowSec) && !(options.allowExpiredCurrent && currentExpired)) {
     throw new NotFoundError('This classroom is no longer active');
   }
   const group = await getOwningGroup(classroom);
   if (!group) {
-    return {
-      statusCode: 200,
-      body: JSON.stringify({
-        groupId: null, className: classroom.className || null, topics: [], todayAssignmentId: null, assignments: [],
-      }),
-    };
+    return { classroom, currentExpired, group: null, topics: [], active: [], rows: [] };
   }
   const own = await docClient.send(new GetCommand({
     TableName: MEMBERSHIPS_TABLE,
@@ -3698,8 +3967,9 @@ async function handleListClassAssignments(
 
   const rows = await Promise.all(active.map(async (item) => {
     const id = item.classroomId as string;
-    const [submissions, membership] = await Promise.all([
-      querySeatSubmissions(id, session.memberId),
+    const [submissions, membership, taught] = await Promise.all([
+      // TTL が切れて消えるのを待っている提出は、もう無いものとして読む（peer-submissions・continuable-submissions と同じ）。
+      querySeatSubmissions(id, session.memberId).then(items => items.filter(sub => !isTtlExpired(sub, nowSec))),
       id === classroomId
         ? Promise.resolve(own.Item)
         : docClient.send(new GetCommand({
@@ -3707,29 +3977,209 @@ async function handleListClassAssignments(
           Key: { classroomId: id, memberId: session.memberId },
           ProjectionExpression: 'classSeatId, kicked',
         })).then(r => r.Item),
+      hasTaughtAssignment(id),
     ]);
+    const latest = latestCommittedSubmission(submissions);
     // 自分がいま座っている課題は、classSeatId が無くても（デプロイ前の参加）自分の行。
-    const status = id === classroomId && !latestCommittedSubmission(submissions)
+    const status = id === classroomId && !latest
       ? 'inProgress'
       : classAssignmentStatus({ submissions, membership, classSeatId });
-    return {
-      classroomId: id,
-      name: item.assignmentName || null,
-      topic: item.topic || null,
-      sortDate: item.sortDate || item.createdAt || null,
-      lessonDateUndecided: lessonDateUndecidedOf(item),
-      status,
-    };
+    // taught: 授業をしたか（#3812）。生徒が 1 人でも参加した課題。
+    return { item, status, latest, taught };
   }));
+  return { classroom, currentExpired, group, topics, active, rows };
+}
 
+/**
+ * 生徒に見せるクラスの年度（例: 2026）。クラスに属さない課題・年度の無いクラスは null。
+ * @param group - 課題の属するクラス（無ければ null）
+ * @returns 年度か null
+ */
+function classYearOf(group: Record<string, unknown> | null | undefined): number | null {
+  return group && typeof group.year === 'number' ? group.year : null;
+}
+
+/** 課題の一覧の 1 行（課題の id・名前・トピック・授業日・自分の状態）。 */
+function classAssignmentRowOf(item: Record<string, unknown>, status: string) {
+  return {
+    classroomId: item.classroomId as string,
+    name: item.assignmentName || null,
+    topic: item.topic || null,
+    sortDate: item.sortDate || item.createdAt || null,
+    lessonDateUndecided: lessonDateUndecidedOf(item),
+    status,
+  };
+}
+
+async function handleListClassAssignments(
+  sessionToken: string, classroomId: string,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  // いまの課題の保存期限が切れても、同じクラスの期限内の課題を選んで移れるように一覧は返す（#3876）。
+  // currentExpired はいまの課題が期限切れかどうか（足すだけ・後方互換）。
+  const { classroom, currentExpired, group, topics, active, rows } = await loadSeatClassAssignments(
+    sessionToken, classroomId, { allowExpiredCurrent: true },
+  );
+  if (!group) {
+    return {
+      statusCode: 200,
+      body: JSON.stringify({
+        groupId: null, className: classroom.className || null, classYear: null, topics: [], todayAssignmentId: null,
+        assignments: [], currentExpired,
+      }),
+    };
+  }
+  return {
+    statusCode: 200,
+    body: JSON.stringify({
+      groupId: group.groupId,
+      className: group.name || classroom.className || null,
+      // classYear: 一覧の見出しの年度（#3914・足すだけ）。参加の応答の classYear と同じ値。
+      classYear: classYearOf(group),
+      topics,
+      todayAssignmentId: resolveTodayAssignmentId(group, active.map(item => item.classroomId as string)),
+      assignments: sortClassAssignments(
+        // standardSource は、生徒の一覧で同じ授業日の課題を第何時の順に並べるために使う（#3882・足すだけ）。
+        rows.map(r => ({
+          ...classAssignmentRowOf(r.item, r.status), taught: r.taught, standardSource: standardSourceOf(r.item),
+        })),
+        topics,
+      ),
+      currentExpired,
+    }),
+  };
+}
+
+/**
+ * 自分の提出のふりかえり（#3814）: 同じクラスの課題ごとに、自分の席の最新の提出の画像を返す。
+ * 席の読み方は課題の一覧（handleListClassAssignments）と同じ。返すのは見るための画像
+ * （サムネイル・プログラムの画像とスプライトの名前）と、返却した提出の先生のコメントだけで、
+ * 作品ファイル（.sb3）・ニックネーム・ほかの席の提出は返さない。
+ * 席は名前と結びつかないので、その席に座った人が見られる（前回の作品から続けると同じ考え）。
+ * @param sessionToken - 生徒のセッション
+ * @param classroomId - パスの課題
+ * @returns クラスと、並べた課題（各課題の `submission` は無ければ null）
+ */
+async function handleListMyClassSubmissions(
+  sessionToken: string, classroomId: string,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const { classroom, group, topics, rows } = await loadSeatClassAssignments(sessionToken, classroomId);
+  if (!group) {
+    return {
+      statusCode: 200,
+      body: JSON.stringify({ groupId: null, className: classroom.className || null, topics: [], assignments: [] }),
+    };
+  }
+  const assignments = await Promise.all(rows.map(async ({ item, status, latest }) => ({
+    ...classAssignmentRowOf(item, status),
+    submission: latest
+      ? {
+        submittedAt: latest.submittedAt || null,
+        thumbnailUrl: await thumbnailUrlOf(latest),
+        screenshotUrls: await screenshotUrlsOf(latest),
+        screenshotLabels: screenshotLabelsOf(latest),
+        teacherComment: latest.status === 'returned' ? (latest.teacherComment || null) : null,
+      }
+      : null,
+  })));
   return {
     statusCode: 200,
     body: JSON.stringify({
       groupId: group.groupId,
       className: group.name || classroom.className || null,
       topics,
-      todayAssignmentId: resolveTodayAssignmentId(group, active.map(item => item.classroomId as string)),
-      assignments: sortClassAssignments(rows, topics),
+      assignments: sortClassAssignments(assignments, topics),
+    }),
+  };
+}
+
+/**
+ * 条件つきの書きこみを送り、条件に合わなければ（行が無い）404 にする。
+ * @param command - 書きこみ
+ */
+async function sendOrNotFound(command: UpdateCommand): Promise<void> {
+  try {
+    await docClient.send(command);
+  } catch (err) {
+    if (err && typeof err === 'object' && 'name' in err && err.name === 'ConditionalCheckFailedException') {
+      throw new NotFoundError('Classroom not found');
+    }
+    throw err;
+  }
+}
+
+/**
+ * ［今日の授業にする］（#3812）: 課題をクラスの「今日の課題」（📌）にし、授業日を今日（日本時間）にする。
+ * 先生だけ（クラスを管理できる先生。📌 の口と同じ）。変える前の授業日を返す（画面が「12/15 → 今日」を出すため）。
+ * いまの 📌 の口（PATCH /classroom-groups/{id}）と授業日の口（PATCH /classrooms/{id}）はそのまま残す。
+ * 課題を先に書き、そのあとクラスの 📌 を書く（途中で落ちても、📌 だけが付いて授業日が古いままには
+ * ならない。もう一度押せば両方そろう）。
+ * @param identity - 先生
+ * @param classroomId - 課題
+ * @returns 書いたあとの値と、変える前の授業日
+ */
+async function handleMakeTodayLesson(
+  identity: TeacherIdentity, classroomId: string,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const result = await docClient.send(new GetCommand({
+    TableName: CLASSROOMS_TABLE,
+    Key: { classroomId },
+  }));
+  const item = result.Item;
+  if (!item || !isLiveAssignment(item, Math.floor(Date.now() / 1000))) {
+    throw new NotFoundError('Classroom not found');
+  }
+  const groupId = item.groupId;
+  if (typeof groupId !== 'string' || !groupId) {
+    if (!canManageClassroom(item, identity)) {
+      throw new AuthError('Not authorized to update this classroom');
+    }
+    throw new ValidationError('This assignment does not belong to a class');
+  }
+  // クラスの 📌 も書くので、いまの 📌 の口（PATCH /classroom-groups/{id}）と同じく、クラスを
+  // 管理できる先生（所有者・クラスの共同管理者）だけにする。課題だけの共同管理者（古い記録）や、
+  // クラスの共同管理者から外れた課題の持ち主は、ここでは使えない（クラスなら課題も管理できる）。
+  const groupResult = await docClient.send(new GetCommand({
+    TableName: GROUPS_TABLE,
+    Key: { groupId },
+  }));
+  if (!canManageGroup(groupResult.Item, identity)) {
+    throw new AuthError('Not authorized to update this class');
+  }
+
+  const nowMs = Date.now();
+  const now = new Date(nowMs).toISOString();
+  const sortDate = todayLessonSortDate(nowMs, item);
+  const previousSortDate = (item.sortDate || item.createdAt || null) as string | null;
+  const previousLessonDateUndecided = lessonDateUndecidedOf(item);
+
+  // 行が読んだあとに消えていたら、書いて作り直さない（UpdateItem は無い行を作るため）。
+  await sendOrNotFound(new UpdateCommand({
+    TableName: CLASSROOMS_TABLE,
+    Key: { classroomId },
+    UpdateExpression: 'SET #sd = :sd, #ua = :ua REMOVE #ldu',
+    ExpressionAttributeNames: { '#sd': 'sortDate', '#ua': 'updatedAt', '#ldu': 'lessonDateUndecided' },
+    ExpressionAttributeValues: { ':sd': sortDate, ':ua': now },
+    ConditionExpression: 'attribute_exists(classroomId)',
+  }));
+  await sendOrNotFound(new UpdateCommand({
+    TableName: GROUPS_TABLE,
+    Key: { groupId },
+    UpdateExpression: 'SET #today = :today, #ua = :ua',
+    ExpressionAttributeNames: { '#today': 'todayAssignmentId', '#ua': 'updatedAt' },
+    ExpressionAttributeValues: { ':today': classroomId, ':ua': now },
+    ConditionExpression: 'attribute_exists(groupId)',
+  }));
+
+  return {
+    statusCode: 200,
+    body: JSON.stringify({
+      classroomId,
+      groupId,
+      todayAssignmentId: classroomId,
+      sortDate,
+      lessonDateUndecided: false,
+      previousSortDate,
+      previousLessonDateUndecided,
     }),
   };
 }
@@ -3817,7 +4267,7 @@ async function handleSwitchClassroom(
     statusCode: 200,
     body: JSON.stringify(await buildJoinedResponse(target, owningGroup, {
       sessionToken: newToken, seatNumber, memberId, classSeatId,
-    })),
+    }, old)),
   };
 }
 
@@ -8158,10 +8608,21 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
       const submissionId = event.pathParameters?.submissionId || '';
       result = await handleCompleteSubmission(classroomId, session.memberId, submissionId);
 
+    } else if (method === 'POST' && /^\/classrooms\/[^/]+\/today-lesson$/.test(path)) {
+      // Teacher (ID token): make the assignment today's lesson (📌 + lesson date = today JST) (#3812).
+      const token = extractBearerToken(event.headers?.authorization);
+      const identity = await verifyTeacherIdToken(token);
+      result = await handleMakeTodayLesson(identity, event.pathParameters?.classroomId || '');
+
     } else if (method === 'GET' && /^\/classrooms\/[^/]+\/class-assignments$/.test(path)) {
       // Student-only (session token): the class's assignments to pick from (#2987).
       const token = extractBearerToken(event.headers?.authorization);
       result = await handleListClassAssignments(token, event.pathParameters?.classroomId || '');
+
+    } else if (method === 'GET' && /^\/classrooms\/[^/]+\/my-class-submissions$/.test(path)) {
+      // Student-only (session token): own seat's latest submission images per class assignment (#3814).
+      const token = extractBearerToken(event.headers?.authorization);
+      result = await handleListMyClassSubmissions(token, event.pathParameters?.classroomId || '');
 
     } else if (method === 'POST' && /^\/classrooms\/[^/]+\/switch$/.test(path)) {
       // Student-only (session token): move to another assignment of the class (#2987).

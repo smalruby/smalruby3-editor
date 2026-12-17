@@ -39,6 +39,13 @@ import {getSaveTargetController} from './save-target';
 import {closeAlertWithId, showStandardAlert} from '../reducers/alerts';
 // === Smalruby: End of open computer file ===
 
+// === Smalruby: Start of shared file upload owner ===
+// The small screen puts the drawer (mobile-drawer.jsx), with its own SBFileUploaderHOC, beside the
+// <GUI> that has one too. Both see LOADING_VM_FILE_UPLOAD. Only the instance that requested the upload
+// handles it; the other has no file to read and must not cancel it (#3670).
+let fileUploadOwner = null;
+// === Smalruby: End of shared file upload owner ===
+
 const messages = defineMessages({
     loadError: {
         id: 'gui.projectLoader.loadError',
@@ -167,6 +174,9 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                         // === Smalruby: Start of clear Google Drive state on file upload ===
                         this.props.clearGoogleDriveFile();
                         // === Smalruby: End of clear Google Drive state on file upload ===
+                        // === Smalruby: Start of shared file upload owner ===
+                        fileUploadOwner = this;
+                        // === Smalruby: End of shared file upload owner ===
                         // cues step 4
                         this.props.requestProjectUpload(loadingState);
                     // === Smalruby: Start of studuino lesson load guard ===
@@ -210,6 +220,9 @@ const SBFileUploaderHOC = function (WrappedComponent) {
         // step 5: called from componentDidUpdate when project state shows
         // that project data has finished "uploading" into the browser
         handleFinishedLoadingUpload () {
+            // === Smalruby: Start of shared file upload owner ===
+            if (fileUploadOwner && fileUploadOwner !== this) return;
+            // === Smalruby: End of shared file upload owner ===
             if (this.fileToUpload && this.fileReader) {
                 // begin to read data from the file. When finished,
                 // cues step 6 using the reader's onload callback
@@ -285,6 +298,9 @@ const SBFileUploaderHOC = function (WrappedComponent) {
             this.fileHandle = null;
             this.fileWritePermission = null;
             // === Smalruby: End of open computer file ===
+            // === Smalruby: Start of shared file upload owner ===
+            if (fileUploadOwner === this) fileUploadOwner = null;
+            // === Smalruby: End of shared file upload owner ===
         }
         render () {
             const {

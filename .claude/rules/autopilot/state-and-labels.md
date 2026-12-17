@@ -47,6 +47,7 @@ Status / AI Status / ラベルの集合を変更したら、**必ず次の 3 つ
 | Project フィールド（Status / AI Status / Size / Kind） | **daemon / CLI のみ**（`project.applyIntents`） | プロンプトは結果ファイルで意図を伝えるだけ（`applyResult` が意図に変換） |
 | `🙋 HITL` ラベル（Issue/PR 両面） | **daemon のみ**（face sync） | プロンプトは `hitl` / `signal=hitl` で希望を伝える（`hitlDesireFromResult`） |
 | Issue / PR への副作用（コメント・PR 作成・sub-issue 作成・commit・sub-issue の assignee / `🤖 autopilot` ラベル） | **プロンプト（worker）** | Issue 自体のプロパティは Project 状態と別物（#914） |
+| follow-up の Issue（worker が作ったもの）の Project・担当・`🤖 autopilot`・🙋・本文の `autopilot-base:` / `autopilot-after:` | **daemon のみ**（`applyFollowUpEnroll`） | worker は Issue を作って結果の `followUps` で渡すだけ。判断は `followUpEnrollPlan`（#3785） |
 | PR の Draft/Ready・sticky コメント・その他投影ラベル | **daemon**（PR 投影・face sync） | Project が真実、PR 側は読み取り投影 |
 
 逸脱例: プロンプトが `gh project item-edit` を直接叩く / daemon 以外が 🙋 を付け外しする
@@ -100,7 +101,8 @@ Status / AI Status / ラベルの集合を変更したら、**必ず次の 3 つ
 - 判断は `src/epic-flow.js`（純粋関数。phases.js を require する側で、phases.js からは require しない）、
   daemon 側の実行は `src/epic-merge.js`。daemon.js には呼び出しだけを置く。
 - EPIC の流れかどうかは **PR の base が `topic/...`**（`isEpicFlowBase`）だけで決める。develop 宛ては従来どおり人間。
-- 途中の 🙋 は `hitlKind` の `diverge` / `must-exhausted` / `environment` だけ（EPIC そのものの設計は `design`）。
+- 途中の 🙋 は `hitlKind` の `diverge` / `must-exhausted` / `environment` / `assist`（頼み・#3821）だけ（EPIC そのものの設計は `design`）。
+  `assist` は状態を増やさず（Blocked + 🙋）、頼みを質問の置き場に 1 問の質問として載せる（`assistToQuestions`）。
   新しい 🙋 の理由を足すときは `epic-flow.js` の `HITL_KINDS` と `contract.js` の `VALID_HITL_KINDS` を対で直す
   （`DECISION_KINDS` / `VALID_DECISION_KINDS` も同じ）。
 - Must の直しの回数は**状態ファイルに持たない**。review のまとめコメントの round から数える（`mustFixPlan`）。

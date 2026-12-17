@@ -77,6 +77,15 @@ while IFS= read -r src; do
   共有の checkout では動かさない。ホスト用の clone で動かす。"
     fi
 done < <(ids=$(docker ps -aq); [[ -z "${ids}" ]] || docker inspect -f '{{range .Mounts}}{{if eq .Type "bind"}}{{.Source}}{{println}}{{end}}{{end}}' ${ids} 2>/dev/null)
+# devcontainer CLI のコンテナは、作った workspace の置き場を label に持つ（止まっていても）。
+while IFS= read -r src; do
+    [[ -n "${src}" ]] || continue
+    src_real=$(cd "${src}" 2>/dev/null && pwd -P || echo "${src}")
+    if overlaps "${src_real}" "${ROOT_REAL}"; then
+        fail "このディレクトリは dev container の workspace の置き場: ${src}
+  共有の checkout では動かさない。ホスト用の clone で動かす。"
+    fi
+done < <(docker ps -a --filter label=devcontainer.local_folder --format '{{.Label "devcontainer.local_folder"}}' 2>/dev/null | sort -u)
 if command -v devpod >/dev/null; then
     while IFS= read -r src; do
         [[ -n "${src}" ]] || continue

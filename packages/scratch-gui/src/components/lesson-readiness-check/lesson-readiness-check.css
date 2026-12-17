@@ -1,4 +1,5 @@
 @import '../../css/colors.css';
+@import '../../css/smalruby-z-index.css';
 
 /*
     じゅんびチェックの問いのパネル。コードエリアの上のほうに重ねる。「できた！」（$z-index-card）より 1 つ下にする
@@ -10,7 +11,7 @@
     top: calc(3rem + 2.5rem + 0.75rem);
     left: 50%;
     transform: translateX(-50%);
-    z-index: 479;
+    z-index: $z-index-lesson-readiness-check;
     box-sizing: border-box;
     width: min(36rem, calc(100vw - 2rem));
     max-height: calc(100vh - 7rem);

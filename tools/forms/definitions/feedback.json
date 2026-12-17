@@ -1,0 +1,83 @@
+{
+  "name": "feedback",
+  "about": "エディタ右下の「フィードバックを送信」の Google フォーム。答えは /feedback スキルで GitHub Discussions に転記する。ログインなしで送れるよう、メールは集めず、ふつうの質問で聞く（学校の相談だけ必須）。",
+  "title": "スモウルビーへのお問い合わせ・ご意見",
+  "description": "スモウルビーをご利用いただき、ありがとうございます。わからないこと・不具合・機能のご要望・学校での導入のご相談などをお寄せください。\n\n■ 公開について\nいただいた内容は、スモウルビーの「フィードバック一覧」（GitHub）に掲載し、回答します。個人の名前・学校の名前など、公開されて困ることは書かないでください。\n「学校での導入・設定の相談（公開しません）」を選んだ場合は掲載せず、メールでお返事します。\n\n■ メールアドレス\nログインは要りません。メールアドレスは、お返事がほしいときだけ書いてください（学校での導入・設定の相談では必要です）。\n\n■ 作品の不具合\n作品の動きがおかしいときは、エディタ右下の「不具合を報告」から送ると、作品をそえて報告できます（ログインが必要です）。\n\nこれまでのフィードバックと回答: https://github.com/smalruby/smalruby3-develop/discussions/categories/feedback",
+  "confirmationMessage": "送信ありがとうございました。\n\nいただいた内容は、後日「フィードバック一覧」（https://github.com/smalruby/smalruby3-develop/discussions/categories/feedback ）に掲載し、回答します。「学校での導入・設定の相談」は掲載せず、メールでお返事します。\n\n今後ともスモウルビーをよろしくお願いいたします。",
+  "emailCollectionType": "DO_NOT_COLLECT",
+  "items": [
+    {
+      "key": "kind",
+      "id": 193574675,
+      "entry": "366340186",
+      "type": "MULTIPLE_CHOICE",
+      "title": "お問い合わせの種類",
+      "helpText": "",
+      "required": true,
+      "choices": [
+        "ご不明な点",
+        "不具合報告",
+        "機能要望",
+        "学校での導入・設定の相談（公開しません）",
+        "その他"
+      ],
+      "other": false,
+      "goTo": {
+        "学校での導入・設定の相談（公開しません）": "consult"
+      }
+    },
+    {
+      "key": "content",
+      "id": 854939628,
+      "entry": "419674590",
+      "type": "PARAGRAPH_TEXT",
+      "title": "お問い合わせの内容",
+      "helpText": "学校での導入のご相談は、学校の種類（小学校・中学校・高校など）と、困っていること・知りたいことを書いてください。",
+      "required": true
+    },
+    {
+      "key": "reply",
+      "id": 1623618397,
+      "type": "PAGE_BREAK",
+      "title": "プログラムとお返事の連絡先",
+      "helpText": "どちらも、書かなくても送れます。"
+    },
+    {
+      "key": "program",
+      "id": 1921364033,
+      "entry": "1043071566",
+      "type": "PARAGRAPH_TEXT",
+      "title": "不具合が発生するプログラム",
+      "helpText": "作品の不具合は、エディタ右下の「不具合を報告」から送ると、作品をそえて報告できます。こちらに書く場合は、ルビータブのプログラムをコピーして貼り付けてください。",
+      "required": false
+    },
+    {
+      "key": "replyEmail",
+      "id": 1044879439,
+      "entry": "2035400255",
+      "type": "TEXT",
+      "title": "メールアドレス（任意）",
+      "helpText": "お返事をメールでもほしいときや、詳しくうかがってよいときに書いてください。メールアドレスは掲載しません。",
+      "required": false,
+      "validation": "EMAIL"
+    },
+    {
+      "key": "consult",
+      "id": 2006168894,
+      "type": "PAGE_BREAK",
+      "title": "学校での導入・設定の相談の連絡先",
+      "helpText": "お返事はメールでお送りします。この相談は掲載しません。",
+      "goTo": "SUBMIT"
+    },
+    {
+      "key": "consultEmail",
+      "id": 757587204,
+      "entry": "71443473",
+      "type": "TEXT",
+      "title": "連絡先のメールアドレス",
+      "helpText": "学校のメールアドレスなど、お返事を受け取れるアドレスを書いてください。",
+      "required": true,
+      "validation": "EMAIL"
+    }
+  ]
+}
