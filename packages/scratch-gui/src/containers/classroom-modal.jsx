@@ -43,6 +43,7 @@ import { loadHistory, addToHistory } from '../lib/join-code-history.js';
 import { assignmentProgress } from '../lib/lessons/assignment-progress.js';
 import { activeNow, installVisibilityTracking } from '../lib/lessons/lesson-analytics.js';
 import { openAssignmentLessonsLibrary } from '../lib/lessons/open-lessons-library.js';
+import log from '../lib/log.js';
 import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
 import { getUrlParams, clearClasscode } from '../lib/url-params.js';
 import { showAlertWithTimeout } from '../reducers/alerts.js';
@@ -66,9 +67,10 @@ import {
 } from './classroom-classcode-utils.js';
 import translateError, {
     extractKickReason,
-    isDeadSessionError,
+    isSessionDeadError,
     isJoinCodeRejectedError,
     joinErrorTitle as formatJoinErrorTitle,
+    logSessionCleared,
     switchSeatErrorTitle,
     switchSeatNoJoinCodeError,
 } from './classroom-error-utils.js';
@@ -126,7 +128,13 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // joining: the step band shows ④ instead of ③ (#1792).
     const [assignmentReopened, setAssignmentReopened] = useState(false);
 
+    // Set while the error of a check that could not tell is shown (#3907): the next check that gets
+    // through takes it away (↻), not an error another action showed meanwhile, so showing or
+    // clearing any other error drops it.
+    const checkErrorShownRef = useRef(false);
+
     const showError = useCallback((message, title = null) => {
+        checkErrorShownRef.current = false;
         setError(message);
         setErrorTitle(title);
         setErrorActionLabel(null);
@@ -134,6 +142,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     }, []);
 
     const clearError = useCallback(() => {
+        checkErrorShownRef.current = false;
         setError(null);
         setErrorTitle(null);
         setErrorActionLabel(null);
@@ -613,8 +622,9 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             } catch (err) {
                 if (switched) {
                     showError(translateError(intl, err));
-                } else if (urlFallback && (err.status === 401 || err.status === 410)) {
+                } else if (urlFallback && isSessionDeadError(err)) {
                     // The URL's assignment, but the held session is dead: nothing to leave.
+                    logSessionCleared("the switch to the URL's assignment answered", err);
                     setSwitchConfirm(null);
                     dispatch(clearClassroomSession());
                     showSeatSelection(urlFallback.code, urlFallback.data);
@@ -978,7 +988,6 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // hold a session for: if that session turns out dead, join the URL's
     // class again quietly instead of alerting (the URL says where to go).
     const urlRejoinCodeRef = useRef(null);
-
     // The session the server no longer takes (the welcome back check, or the check
     // 「出席番号がちがう」 asks for the join code, #3919): clear it and go on to where the
     // student can join again by themselves, without calling the teacher.
@@ -1018,10 +1027,13 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         setIsLoading(true);
         setStatusChecking(true);
         setSessionVerified(false);
+        let verified = false;
         try {
             const result = await classroomAPI.verifySession(token);
             if (token !== sessionTokenRef.current) return;
+            verified = true;
             urlRejoinCodeRef.current = null;
+            if (checkErrorShownRef.current) clearError();
             setSessionVerified(true);
             // A session moved by the list, the stream or a URL holds no join code; the check
             // answers the assignment's current one, which 「出席番号がちがう」 needs (#3871).
@@ -1064,6 +1076,22 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             dispatch(requestProgressSend());
         } catch (err) {
             if (token !== sessionTokenRef.current) return;
+            if (verified || !isSessionDeadError(err)) {
+                // The check could not tell that the session is gone (#3907): the request did not
+                // reach the server or was aborted by a reload, the server failed, or a later step
+                // of this screen threw after the session was confirmed. Keep the session (the seat
+                // stays taken on the server, so clearing it would make the own seat 「使用中」).
+                log.warn('[classroom] session check failed; the session is kept', err);
+                urlRejoinCodeRef.current = null;
+                if (!verified) {
+                    showError(translateError(intl, err));
+                    // A flag, not state built on the read before the await: no race (false positive).
+                    // eslint-disable-next-line require-atomic-updates
+                    checkErrorShownRef.current = true;
+                }
+                return;
+            }
+            logSessionCleared('the session check answered', err);
             const kick = extractKickReason(err);
             const rejoinCode = urlRejoinCodeRef.current;
             urlRejoinCodeRef.current = null;
@@ -1085,6 +1113,9 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         classroomState.sessionToken,
         dispatch,
         endDeadSession,
+        intl,
+        showError,
+        clearError,
         handleJoinWithCode,
         studentAssignment,
         track,
@@ -1229,8 +1260,11 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 } catch (err) {
                     // A dead session (401 / 410) cannot switch seats: go on to join again, as the
                     // welcome back check does, instead of leaving the student stuck (#3919).
-                    if (isDeadSessionError(err)) {
-                        if (sessionToken === sessionTokenRef.current) await endDeadSession(err);
+                    if (isSessionDeadError(err)) {
+                        if (sessionToken === sessionTokenRef.current) {
+                            logSessionCleared('the check of 「出席番号がちがう」 answered', err);
+                            await endDeadSession(err);
+                        }
                         return;
                     }
                     showError(translateError(intl, err, 'session'), switchSeatTitle());
@@ -1255,7 +1289,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 } catch (err) {
                     // A dead session (401 / 410) holds no seat to free any more: go on to the seat
                     // selection as it is looked up, instead of leaving the student stuck (#3919).
-                    if (!isDeadSessionError(err)) {
+                    if (!isSessionDeadError(err)) {
                         showError(translateError(intl, err), switchSeatTitle());
                         return;
                     }

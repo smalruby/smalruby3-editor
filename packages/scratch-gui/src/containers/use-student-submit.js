@@ -18,7 +18,7 @@ import {
     setStudentSubmitting,
     setSubmissionStatus,
 } from '../reducers/classroom.js';
-import translateError from './classroom-error-utils.js';
+import translateError, { logSessionCleared } from './classroom-error-utils.js';
 
 // Server-side limit of each screenshotLabels entry (#1239).
 const MAX_SCREENSHOT_LABEL_LENGTH = 100;
@@ -264,6 +264,7 @@ const useStudentSubmit = ({
             setSubmitProgress(null);
             trackResult(err.status === 401 ? 'expired' : 'error');
             if (err.status === 401) {
+                logSessionCleared('the submit answered', err);
                 dispatch(clearClassroomSession());
                 showSessionExpiredError(translateError(intl, err, 'session'));
             } else {

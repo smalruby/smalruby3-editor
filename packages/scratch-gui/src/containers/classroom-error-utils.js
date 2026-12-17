@@ -1,5 +1,6 @@
 import { localizeServerError } from '../lib/classroom-error-messages.js';
 import { googleAuthErrorMessage } from '../lib/google-auth-error.js';
+import log from '../lib/log.js';
 
 /**
  * Translate a Google Classroom proxy failure (`reason` starting with `google`)
@@ -275,17 +276,36 @@ const isJoinCodeRejectedError = (err) => {
 };
 
 /**
- * Whether the server no longer takes the student's session: 401 (expired, or the seat
- * went to another student) or 410 (removed by the teacher, or the class is gone).
- * @param {*} err - Value thrown from a classroom API call
- * @returns {boolean} True if the session is dead.
+ * Whether a failed session check means the student session is gone (#3907).
+ * Only the server's answer that the token is no longer valid counts: 401 (unknown,
+ * expired or taken over) and 410 (removed by the teacher). A check that could not
+ * tell (the request did not reach the server or was aborted on reload, a 5xx, a
+ * 429 after retries, an error in the screen's own code) keeps the session: the
+ * seat stays taken on the server, so throwing the session away would make the
+ * student's own seat read 「使用中」.
+ * @param {*} err - Error thrown by the session check
+ * @returns {boolean} True when the session must be cleared.
  */
-const isDeadSessionError = (err) => !!err && typeof err === 'object' && (err.status === 401 || err.status === 410);
+const isSessionDeadError = (err) => !!err && typeof err === 'object' && (err.status === 401 || err.status === 410);
+
+/**
+ * Leave in the console why the student session was thrown away (#3907), so that a session
+ * that disappears can be traced. Only the status and the reason: never the token.
+ * @param {string} where - Which check or action answered that the session is dead
+ * @param {*} err - Error the server answered with (401 / 410)
+ */
+const logSessionCleared = (where, err) => {
+    log.warn(`[classroom] classroom session cleared: ${where}`, {
+        status: err && err.status,
+        reason: (err && err.body && err.body.reason) || null,
+    });
+};
 
 export {
     translateError,
     extractKickReason,
-    isDeadSessionError,
+    isSessionDeadError,
+    logSessionCleared,
     isJoinCodeRejectedError,
     joinErrorTitle,
     switchSeatErrorTitle,

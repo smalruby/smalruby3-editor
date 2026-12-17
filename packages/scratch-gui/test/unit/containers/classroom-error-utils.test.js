@@ -1,6 +1,6 @@
 import translateError, {
     extractKickReason,
-    isDeadSessionError,
+    isSessionDeadError,
     isJoinCodeRejectedError,
     joinErrorTitle,
 } from '../../../src/containers/classroom-error-utils.js';
@@ -274,19 +274,22 @@ describe('isJoinCodeRejectedError', () => {
     });
 });
 
-describe('isDeadSessionError', () => {
-    test('401 and 410 (kicked or not) are a dead session', () => {
-        expect(isDeadSessionError({ status: 401, body: {} })).toBe(true);
-        expect(isDeadSessionError({ status: 410, body: {} })).toBe(true);
-        expect(isDeadSessionError({ status: 410, body: { reason: 'kicked' } })).toBe(true);
-    });
-
-    test('other failures are not', () => {
-        expect(isDeadSessionError({ status: 0 })).toBe(false);
-        expect(isDeadSessionError({ status: 404 })).toBe(false);
-        expect(isDeadSessionError({ status: 500 })).toBe(false);
-        expect(isDeadSessionError(null)).toBe(false);
-        expect(isDeadSessionError(undefined)).toBe(false);
-        expect(isDeadSessionError('401')).toBe(false);
+describe('isSessionDeadError (#3907)', () => {
+    test.each([
+        [{ status: 401, body: {} }, true],
+        [{ status: 410, body: { reason: 'kicked' } }, true],
+        [{ status: 410, body: {} }, true],
+        [{ status: 500, body: {} }, false],
+        [{ status: 503 }, false],
+        [{ status: 429 }, false],
+        [{ status: 404 }, false],
+        [{ status: 0 }, false],
+        ['401', false],
+        [Object.assign(new Error('Failed to fetch'), { isNetworkError: true }), false],
+        [new TypeError('x is not a function'), false],
+        [null, false],
+        [undefined, false],
+    ])('%o -> %s', (err, expected) => {
+        expect(isSessionDeadError(err)).toBe(expected);
     });
 });
