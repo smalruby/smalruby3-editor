@@ -23,11 +23,26 @@ const chromeWebglArgs = ({ headless }) => {
 };
 
 /**
+ * WebGL の案内の画面の覆い（CSS Modules のクラス名の頭）。
+ * クリックがふさがれたときの Selenium のメッセージにも、この名前が出る。
+ */
+const WEBGL_MODAL_OVERLAY = 'webgl-modal_modal-overlay';
+
+/**
+ * エラーのメッセージが、WebGL の案内の画面にクリックをふさがれたものかを返す。
+ * `loadUri` の確かめは、GUI の描画（React 18 の `createRoot().render()` は非同期）より先に走ると
+ * 空振りする。そのときもクリックの失敗から原因を出せるよう、`enhanceError` がこれで見分ける。
+ * @param {?string} message - エラーのメッセージ
+ * @returns {boolean} WebGL の案内の画面がクリックをふさいだか
+ */
+const isWebglModalBlocking = (message) => typeof message === 'string' && message.includes(WEBGL_MODAL_OVERLAY);
+
+/**
  * ブラウザの中で WebGL の状態を調べるスクリプト（`driver.executeScript` に渡す）。
  * WebGL の案内の画面が開いているかと、WebGL の文脈が作れるか・描画の名前を返す。
  */
 const WEBGL_PROBE_SCRIPT = `
-    const overlay = document.querySelector('[class*="webgl-modal_modal-overlay"]');
+    const overlay = document.querySelector('[class*="${WEBGL_MODAL_OVERLAY}"]');
     if (!overlay) return null;
     const canvas = document.createElement('canvas');
     const gl2 = canvas.getContext('webgl2');
@@ -54,4 +69,4 @@ const webglUnavailableMessage = (probe, uri) =>
         `WebGL probe: ${JSON.stringify(probe)}`,
     ].join('\n');
 
-export { chromeWebglArgs, WEBGL_PROBE_SCRIPT, webglUnavailableMessage };
+export { chromeWebglArgs, isWebglModalBlocking, WEBGL_PROBE_SCRIPT, webglUnavailableMessage };
