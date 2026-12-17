@@ -21,7 +21,12 @@ import {filterBrowserLogs} from './ignorable-severe-logs';
 import {chromeProxyArgs} from './browser-proxy-args';
 // === Smalruby: End of devcontainer egress proxy ===
 // === Smalruby: Start of WebGL via SwiftShader ===
-import {chromeWebglArgs, WEBGL_PROBE_SCRIPT, webglUnavailableMessage} from './browser-webgl-args';
+import {
+    chromeWebglArgs,
+    isWebglModalBlocking,
+    WEBGL_PROBE_SCRIPT,
+    webglUnavailableMessage
+} from './browser-webgl-args';
 // === Smalruby: End of WebGL via SwiftShader ===
 
 const {By, until} = webdriver;
@@ -82,6 +87,20 @@ const enhanceError = async (outerError, cause, driver) => {
     } else {
         outerError.message += '\nCause: unknown';
     }
+    // === Smalruby: Start of WebGL via SwiftShader ===
+    // loadUri の確かめより後に WebGL の案内の画面が出て、クリックがふさがれたときも原因を出す
+    if (driver && cause && !isEnhancedError(cause) && isWebglModalBlocking(cause.message)) {
+        let probe = null;
+        let uri = 'unknown';
+        try {
+            uri = await driver.getCurrentUrl();
+            probe = await driver.executeScript(WEBGL_PROBE_SCRIPT);
+        } catch (e) {
+            // 診断が取れなくても、元のエラーを返す
+        }
+        outerError.message += `\n${webglUnavailableMessage(probe, uri)}`;
+    }
+    // === Smalruby: End of WebGL via SwiftShader ===
     // Don't make a second copy of this debug info if an inner error has already done it,
     // especially since retrieving the browser log is a destructive operation.
     if (driver && !isEnhancedError(cause)) {
