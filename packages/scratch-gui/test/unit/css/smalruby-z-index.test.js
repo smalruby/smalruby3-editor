@@ -99,6 +99,11 @@ describe('smalruby-z-index.css', () => {
         ]);
     });
 
+    test('the crash page of class management above the editor covers the editor on a PC and a phone (#3878)', () => {
+        expect(z('classroom-crash')).toBeGreaterThan(z('stage-wrapper-overlay'));
+        expect(z('classroom-crash')).toBeGreaterThan(z('mobile-drawer'));
+    });
+
     test('the orientation gate is on the layer of the modal overlay', () => {
         expect(z('mobile-orientation-gate')).toBe(z('mobile-modal-overlay'));
     });
