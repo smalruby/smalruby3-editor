@@ -70,7 +70,6 @@ const current = (over = {}) => ({
     assignment: { classroomId: 'c1', name: '第1時 はじめに', status: 'inProgress' },
     isCurrent: true,
     dateLabel: '10/13',
-    needsSubmit: true,
     ...over,
 });
 
