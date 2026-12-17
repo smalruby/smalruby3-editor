@@ -610,7 +610,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             } catch (err) {
                 if (switched) {
                     showError(translateError(intl, err));
-                } else if (urlFallback && (err.status === 401 || err.status === 410)) {
+                } else if (urlFallback && isSessionDeadError(err)) {
                     // The URL's assignment, but the held session is dead: nothing to leave.
                     setSwitchConfirm(null);
                     dispatch(clearClassroomSession());

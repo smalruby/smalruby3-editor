@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import classroomAPI from '../lib/classroom-api.js';
 import { submissionFromVerify } from '../lib/classroom-menu-submit.js';
 import { setRubyteeEnabled, setStudentGenai, setSubmissionStatus } from '../reducers/classroom.js';
+import { isSessionDeadError } from './classroom-error-utils.js';
 
 /**
  * Read the class's AI settings (generative AI #1279, Rubytee #1278) and this
@@ -40,7 +41,7 @@ const useStudentClassSettingsRefresh = ({ role, sessionToken, dispatch }) => {
             })
             .catch((err) => {
                 if (token !== tokenRef.current) return;
-                if (err && (err.status === 401 || err.status === 410)) {
+                if (isSessionDeadError(err)) {
                     dispatch(setStudentGenai(null));
                     dispatch(setRubyteeEnabled(false));
                 }
