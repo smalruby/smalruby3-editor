@@ -9,9 +9,9 @@
  * 直すと、どのプロジェクトにも出ない）。
  *
  * ローカルの dev server は 8601 から順に使う（scratch-gui = 8601 / Admin SPA = 8602）。
- * devpod で worktree を並行起動すると 8603 以降も割り当てられるため、非 prod では
- * 範囲でまとめて許可する。HTTP API v2 の `allowOrigins` は**完全一致**で、ポートに
- * ワイルドカードは使えないので列挙する。
+ * bin/devc で別の workspace のコンテナを並べて起動すると、トンネルに 8603 以降のポートも
+ * 割り当てる（`DEVC_FORWARD`）ため、非 prod では範囲でまとめて許可する。HTTP API v2 の
+ * `allowOrigins` は**完全一致**で、ポートにワイルドカードは使えないので列挙する。
  */
 
 /** ローカル dev server に割り当てるポートの範囲（両端を含む）。 */
