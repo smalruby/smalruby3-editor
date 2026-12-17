@@ -613,7 +613,8 @@ const KoshienMockPanel = ({ inLesson, snapshot, onClose, onGreenFlag, onStopAll 
         if (game && game.over) return;
         const el = journalRef.current;
         if (el) el.scrollTop = el.scrollHeight;
-    }, [snapshot, game]);
+        // inLesson remounts the journal too (the Draggable's key), so scroll it again.
+    }, [snapshot, game, inLesson]);
 
     const me = game && game.pawns.find((pawn) => pawn.isUser);
     const rival = game && game.pawns.find((pawn) => !pawn.isUser);
