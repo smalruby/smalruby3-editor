@@ -435,6 +435,9 @@ tools/host-playwright-mcp.sh
   写すのは普通のファイルだけで、シンボリックリンクと、名前に `[A-Za-z0-9._-]` 以外を含むものは写さない。
 - MCP が返すパスはホストの形（`../Users/...` など）のまま。**コンテナでは同じファイル名を
   `/app/tmp/to-ai-files/playwright/` の下で読む**（書いてから 1〜2 秒で届く）。
+- **スクリーンショットなどに `filename` を付けない**。MCP は、LLM が付けた名前をクライアントの作業場
+  （コンテナの Claude Code の root の `/app`）を起点に解決するので、`shot.png` だけでもホストでは `/app/shot.png` になり、
+  ホストに `/app` が無いので失敗する。名前を付けなければ、置き場の中に `page-<時刻>.png` などの名前で書かれて届く。
 
 `--allowed-hosts` はポート込みカンマ区切り 1 引数など、ハマりどころは `tools/host-playwright-mcp.sh` の先頭コメントに集約してある。
 ホスト Chrome を直接操作する一般的な背景は `.claude/rules/scratch-gui/e2e-test.md`
