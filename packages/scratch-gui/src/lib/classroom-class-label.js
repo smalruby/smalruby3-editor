@@ -55,6 +55,19 @@ const formatStudentClassName = (className, classYear, intl) => {
 const studentClassYearOf = (source) => (typeof source?.classYear === 'number' ? source.classYear : null);
 
 /**
+ * The school year for the heading of the student's class assignment list (#3915). The list API returns the class's
+ * current year, so a year the teacher changed after the student joined shows up; `null` there means the class has no
+ * year. Older APIs (or a list not loaded yet) have no classYear: fall back to the year from joining.
+ * @param {?object} classAssignments - GET /classrooms/{id}/class-assignments response
+ * @param {?number} fallbackYear - the school year from joining (the session)
+ * @returns {?number} the school year, or null
+ */
+const classAssignmentsYearOf = (classAssignments, fallbackYear) =>
+    classAssignments && Object.prototype.hasOwnProperty.call(classAssignments, 'classYear')
+        ? studentClassYearOf(classAssignments)
+        : fallbackYear;
+
+/**
  * Best-effort teacher email from an OIDC ID token (Google/Microsoft JWT).
  * Dev-bypass tokens are opaque strings — returns null, callers hide the
  * label.
@@ -73,4 +86,6 @@ const teacherEmailFromToken = (idToken) => {
     }
 };
 
-export { formatClassLabel, formatSchoolYear, formatStudentClassName, studentClassYearOf, teacherEmailFromToken };
+export {
+    classAssignmentsYearOf,
+    formatClassLabel, formatSchoolYear, formatStudentClassName, studentClassYearOf, teacherEmailFromToken };
