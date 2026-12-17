@@ -95,7 +95,7 @@ ENV NODE_OPTIONS="--max-old-space-size=4000"
 EXPOSE 8601
 
 # The devcontainer (.devcontainer/compose.yml) stops at the `base` stage: it overrides the
-# entrypoint, and devpod builds the features-extended image with a context that is not the
+# entrypoint, and some launchers build the features-extended image with a context that is not the
 # repository root, so a COPY of a repository file would fail there ("/entrypoint.sh": not found).
 # docker-compose.yml (docker compose run app) builds the last stage, as before.
 FROM base AS app

@@ -30,7 +30,7 @@ rm -rf .profiles
 
 ## 目視確認（ホストの Chrome で見ながら動かす）
 
-devpod コンテナは画面を持たない（`DISPLAY` 未設定）ので、コンテナ内で `headless:false`
+devcontainer は画面を持たない（`DISPLAY` 未設定）ので、コンテナ内で `headless:false`
 にしてもウィンドウは出ない。**ブラウザはホスト（Mac）側で開き、dev サーバはコンテナで動かす**
 構成にする。`/app` はホストのバインドマウントなので、ここのスクリプトはそのままホストにもある。
 

@@ -81,7 +81,7 @@ const check = (cond, label) => {
     if (!cond) failures.push(label);
 };
 
-// HEADLESS defaults to true so the script runs in the (display-less) devpod
+// HEADLESS defaults to true so the script runs in the (display-less) dev
 // container. Set HEADLESS=false (and optionally CHANNEL=chrome) on the host to
 // watch it run in a real window.
 const HEADLESS = process.env.HEADLESS !== 'false';

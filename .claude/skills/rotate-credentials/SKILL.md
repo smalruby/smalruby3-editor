@@ -37,7 +37,7 @@ argument-hint: "[見張りの Issue の番号]"
 ## 0. 前提を確かめる【AI】
 
 ```bash
-if [ -f /.dockerenv ] || [ -n "$DEVPOD_COMPOSE_PROJECT_NAME" ]; then echo "コンテナの中です。ここでは動かしません"; exit 1; fi
+if [ -f /.dockerenv ] || [ -n "${REMOTE_CONTAINERS:-}" ]; then echo "コンテナの中です。ここでは動かしません"; exit 1; fi
 for c in openssl gh devcontainer pbpaste; do command -v "$c" >/dev/null || echo "無い: $c"; done
 ls -l ~/.config/smalruby-bot/ ~/.config/smalruby-gh/
 ```
