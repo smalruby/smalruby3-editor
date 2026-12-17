@@ -9,7 +9,12 @@
  * - 日付は先生の時間帯で数える（`lessonDateKey`）。サーバーの［今日の授業にする］は日本時間の今日に
  *   するので、日本の先生では同じ日になる。
  */
-import { isAssignmentExpired, isLessonDateUndecided, lessonDateKey, localDateKey } from './classroom-class-list-summary.js';
+import {
+    isAssignmentExpired,
+    isLessonDateUndecided,
+    lessonDateKey,
+    localDateKey,
+} from './classroom-class-list-summary.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -89,16 +94,17 @@ const suggestTodayLesson = (classrooms, { now = Date.now(), numberOf = {}, today
     // C1・C2: 授業日が今日。📌 の課題を先に、あとは単元の順。
     const todays = decided
         .filter((c) => dateOf(c) === today)
-        .sort((a, b) => cmp(a.classroomId === todayId ? 0 : 1, b.classroomId === todayId ? 0 : 1) || byLessonOrder(a, b));
+        .sort(
+            (a, b) =>
+                cmp(a.classroomId === todayId ? 0 : 1, b.classroomId === todayId ? 0 : 1) || byLessonOrder(a, b),
+        );
     if (todays.length > 0) {
         const c = todays[0];
         return result(c, isPostedToGoogle(c) ? TODAY_LESSON_REASON.TODAY_POSTED : TODAY_LESSON_REASON.TODAY);
     }
 
     // C4: 昨日の課題に、まだ生徒が 1 人も入っていない（授業をしていない）なら、それ。
-    const yesterdayUntaught = decided
-        .filter((c) => dateOf(c) === yesterday && !c.taught)
-        .sort(byLessonOrder);
+    const yesterdayUntaught = decided.filter((c) => dateOf(c) === yesterday && !c.taught).sort(byLessonOrder);
     if (yesterdayUntaught.length > 0) {
         return result(yesterdayUntaught[0], TODAY_LESSON_REASON.YESTERDAY_UNTAUGHT, lastTaught);
     }

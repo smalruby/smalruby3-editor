@@ -33,6 +33,7 @@ import {
     pinnedTodayAssignment,
     streamTodayAssignment,
 } from '../../lib/classroom-today-assignment.js';
+import { TODAY_LESSON_REASON, suggestTodayLesson, todayLessonCandidates } from '../../lib/classroom-today-lesson.js';
 import isImeComposing from '../../lib/ime-composing.js';
 import { useHideStore, useKeptState } from '../../lib/kept-state.js';
 import ClassroomToast from '../classroom-toast/classroom-toast.jsx';
@@ -51,6 +52,7 @@ import TeacherPasscodeImport from './teacher-passcode-import.jsx';
 import TeacherPresenceTab, { PRESENCE_REFRESH_MS } from './teacher-presence-tab.jsx';
 import TeacherShareStep from './teacher-share-step.jsx';
 import TeacherStandardAssignments, { standardMessages } from './teacher-standard-assignments.jsx';
+import TeacherTodayLessonCard from './teacher-today-lesson-card.jsx';
 import { TeacherScreen, TeacherSubView } from './teacher-view-layout.jsx';
 import useEscapeLayer from './use-escape-layer.js';
 import useRevealOnExpand from './use-reveal-on-expand.js';
@@ -1427,6 +1429,7 @@ const TeacherAssignmentBoard = ({
     allClassrooms,
     allGroups,
     archivedClassrooms,
+    canPostToGoogle = false,
     classrooms,
     classroomsLoaded = true,
     downloadProgress,
@@ -1441,6 +1444,7 @@ const TeacherAssignmentBoard = ({
     onDownloadClassAll,
     onLoadAssignmentSummary,
     onLoadGroupPresence,
+    onMakeTodayLesson,
     onRestoreClassroom,
     onReuseAssignment,
     onSelectClassroom,
@@ -1454,6 +1458,7 @@ const TeacherAssignmentBoard = ({
     rowMemory,
     screenMemory,
     shared,
+    showGoogleWords = false,
 }) => {
     const intl = useIntl();
     // ［ストリーム］［授業］(Google Classroom). A class opens on the stream (B5);
@@ -1498,6 +1503,24 @@ const TeacherAssignmentBoard = ({
         numberOf: standardTimeNumbers(classrooms, standardIndex),
         todayId: pinnedId,
     });
+    // 「今日の授業」のカード（#3815）: C1〜C6 で決めた課題。［ほかの課題にする］で選んだ課題があればそれ。
+    const [chosenTodayId, setChosenTodayId] = useState(null);
+    const todayNow = Date.now();
+    const todayChoices = todayLessonCandidates(
+        sections.flatMap((section) => section.classrooms),
+        todayNow,
+    );
+    const chosenToday = chosenTodayId ? todayChoices.find((c) => c.classroomId === chosenTodayId) : null;
+    const todaySuggestion =
+        tab === 'stream'
+            ? chosenToday
+                ? { classroom: chosenToday, reason: TODAY_LESSON_REASON.CHOSEN, previous: null }
+                : suggestTodayLesson(classrooms, {
+                      now: todayNow,
+                      numberOf: standardTimeNumbers(classrooms, standardIndex),
+                      todayId: pinnedId,
+                  })
+            : null;
     // 「これからの課題」は先生の画面では開いておく（準備で触るため・#3809）。閉じたトピックだけを覚える。
     const [closedLater, setClosedLater] = useState({});
     const handleToggleLater = useCallback((e) => {
@@ -2259,6 +2282,20 @@ const TeacherAssignmentBoard = ({
                                 : null}
                         </span>
                     </div>
+                    <TeacherTodayLessonCard
+                        canPostToGoogle={canPostToGoogle}
+                        choices={todayChoices}
+                        isLoading={isLoading}
+                        now={todayNow}
+                        showGoogleWords={showGoogleWords}
+                        suggestion={todaySuggestion}
+                        todayId={pinnedId}
+                        onChoose={setChosenTodayId}
+                        onDone={setPinToast}
+                        onMakeTodayLesson={onMakeTodayLesson || null}
+                        onOpen={onSelectClassroom}
+                        onShowFullscreen={handleProjectCurrent}
+                    />
                     <div className={styles.streamColumns}>
                         <div className={styles.streamSide}>
                             <CurrentAssignmentCard
@@ -2714,6 +2751,8 @@ TeacherAssignmentBoard.propTypes = {
     allClassrooms: PropTypes.arrayOf(PropTypes.object),
     allGroups: PropTypes.arrayOf(PropTypes.object),
     archivedClassrooms: PropTypes.arrayOf(PropTypes.object),
+    /** A Google teacher whose class is linked to a Google Classroom course: offer posting today's lesson (#3815). */
+    canPostToGoogle: PropTypes.bool,
     /** The assignment list has arrived (#3572). Until then the loading shape, not 「まだ課題がありません」. */
     classroomsLoaded: PropTypes.bool,
     classrooms: PropTypes.arrayOf(PropTypes.object).isRequired,
@@ -2759,6 +2798,10 @@ TeacherAssignmentBoard.propTypes = {
     onUpdateGroup: PropTypes.func,
     onUpdateGroupTopics: PropTypes.func.isRequired,
     shared: PropTypes.object,
+    /** ［今日の授業にする］(#3815): (classroom, {postToGoogle}) => Promise<?{posted}>. */
+    onMakeTodayLesson: PropTypes.func,
+    /** The teacher signed in with Google; otherwise no Google Classroom words (#3815). */
+    showGoogleWords: PropTypes.bool,
 };
 
 export default TeacherAssignmentBoard;

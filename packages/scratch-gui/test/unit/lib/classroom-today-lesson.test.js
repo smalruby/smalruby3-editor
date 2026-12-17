@@ -18,7 +18,8 @@ const c = (id, over = {}) => ({
     taught: false,
     ...over,
 });
-const undecided = (id, over = {}) => c(id, { lessonDateUndecided: true, sortDate: `2026-12-0${id}T00:00:00Z`, ...over });
+const undecided = (id, over = {}) =>
+    c(id, { lessonDateUndecided: true, sortDate: `2026-12-0${id}T00:00:00Z`, ...over });
 const numberOf = { 1: 1, 2: 2, 3: 3, 4: 4 };
 const suggest = (list, opts = {}) => suggestTodayLesson(list, { now: NOW, numberOf, ...opts });
 
@@ -38,7 +39,11 @@ describe('suggestTodayLesson', () => {
 
     test('C2: the lesson date is today and it was not posted yet', () => {
         const today = c('2', { sortDate: '2026-12-14' });
-        const got = suggest([c('1', { sortDate: '2026-12-07', taught: true }), today, c('3', { sortDate: '2026-12-21' })]);
+        const got = suggest([
+            c('1', { sortDate: '2026-12-07', taught: true }),
+            today,
+            c('3', { sortDate: '2026-12-21' }),
+        ]);
         expect(got.classroom).toBe(today);
         expect(got.reason).toBe(TODAY_LESSON_REASON.TODAY);
     });
@@ -68,14 +73,18 @@ describe('suggestTodayLesson', () => {
         expect(suggest([third, second]).classroom).toBe(second);
     });
 
-    test('C4: yesterday\'s assignment nobody joined (no lesson was held): that one', () => {
+    test("C4: yesterday's assignment nobody joined (no lesson was held): that one", () => {
         const yesterday = c('2', { sortDate: '2026-12-13' });
-        const got = suggest([c('1', { sortDate: '2026-12-06', taught: true }), yesterday, c('3', { sortDate: '2026-12-20' })]);
+        const got = suggest([
+            c('1', { sortDate: '2026-12-06', taught: true }),
+            yesterday,
+            c('3', { sortDate: '2026-12-20' }),
+        ]);
         expect(got.classroom).toBe(yesterday);
         expect(got.reason).toBe(TODAY_LESSON_REASON.YESTERDAY_UNTAUGHT);
     });
 
-    test('C4: yesterday\'s assignment was taught: the next untaught session', () => {
+    test("C4: yesterday's assignment was taught: the next untaught session", () => {
         const yesterday = c('2', { sortDate: '2026-12-13', taught: true });
         const next = c('3', { sortDate: '2026-12-20' });
         const got = suggest([yesterday, next]);
@@ -111,7 +120,10 @@ describe('suggestTodayLesson', () => {
     });
 
     test('C6: no taught data (old API): the newest past assignment', () => {
-        const got = suggest([c('1', { sortDate: '2026-12-01', taught: undefined }), c('2', { sortDate: '2026-12-08', taught: undefined })]);
+        const got = suggest([
+            c('1', { sortDate: '2026-12-01', taught: undefined }),
+            c('2', { sortDate: '2026-12-08', taught: undefined }),
+        ]);
         expect(got.classroom.classroomId).toBe('2');
         expect(got.reason).toBe(TODAY_LESSON_REASON.CONTINUE_LAST);
     });
@@ -155,7 +167,9 @@ describe('isPostedToGoogle', () => {
     test('the posted time, or the course work id / link of older posts', () => {
         expect(isPostedToGoogle(c('1', { googlePostedAt: '2026-12-14T00:00:00Z' }))).toBe(true);
         expect(isPostedToGoogle(c('1', { googleClassroomCourseWorkId: 'cw1' }))).toBe(true);
-        expect(isPostedToGoogle(c('1', { googleClassroomAlternateLink: 'https://classroom.google.com/x' }))).toBe(true);
+        expect(isPostedToGoogle(c('1', { googleClassroomAlternateLink: 'https://classroom.google.com/x' }))).toBe(
+            true,
+        );
         expect(isPostedToGoogle(c('1'))).toBe(false);
         expect(isPostedToGoogle(null)).toBe(false);
     });

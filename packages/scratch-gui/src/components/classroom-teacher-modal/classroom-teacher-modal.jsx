@@ -10,6 +10,7 @@ import { defineMessages, useIntl, FormattedMessage } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
 import { createEscapeLayers } from '../../lib/classroom-escape-layers.js';
+import { isGoogleShareBlocked } from '../../lib/classroom-google-share.js';
 import {
     describeFocus,
     findFocusTarget,
@@ -186,6 +187,7 @@ const ClassroomTeacherModal = ({
         onBackFromGroupManage,
         onCreateGroup,
         onUpdateGroup,
+        onMakeTodayLesson,
         evaluation,
         shared,
         notificationsCenter,
@@ -708,6 +710,13 @@ const ClassroomTeacherModal = ({
                         onUpdateAssignmentMeta={onUpdateAssignmentMeta}
                         onUpdateGroup={onUpdateGroup}
                         onUpdateGroupTopics={onUpdateGroupTopics}
+                        onMakeTodayLesson={onMakeTodayLesson}
+                        canPostToGoogle={
+                            authProvider === 'google' &&
+                            !!selectedGroup.googleClassroomCourseId &&
+                            !isGoogleShareBlocked(googleCourseAccess, selectedGroup)
+                        }
+                        showGoogleWords={authProvider === 'google'}
                         rowMemory={boardRowMemory}
                         screenMemory={screenMemory}
                     />

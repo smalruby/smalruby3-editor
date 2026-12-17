@@ -562,6 +562,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         onReuseAssignment: teacher.handleReuseAssignment,
         onCreateFromStandard: teacher.handleCreateFromStandard,
         onUpdateGroup: teacher.handleUpdateGroup,
+        onMakeTodayLesson: teacher.handleMakeTodayLesson,
         evaluation: teacher.evaluation,
         memberCommentDrafts: memberDraftsForClassroom(memberDrafts, selectedDetailId),
         onChangeMemberCommentDraft: handleChangeMemberCommentDraft,

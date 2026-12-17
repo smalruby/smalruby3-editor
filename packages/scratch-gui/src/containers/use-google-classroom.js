@@ -207,40 +207,42 @@ const useGoogleClassroom = ({
         setPhase('teacher-create');
     }, [setPhase]);
 
-    const handlePostAssignment = useCallback(
-        async (title, description) => {
-            if (!selectedClassroom) return;
-            clearError();
-            setIsLoading(true);
+    /**
+     * Post an assignment to the class's Google Classroom course. The assignment remembers the post
+     * (link and `googlePostedAt`, #3813) so the screens can say it is posted and not post it twice.
+     * @param {object} classroom - the assignment
+     * @param {string} title - title of the course work
+     * @param {string} description - description of the course work
+     * @returns {Promise<object>} the server's answer; rejects (after showing the error) on failure
+     */
+    const postAssignmentFor = useCallback(
+        async (classroom, title, description) => {
             try {
                 let accessToken = googleAccessToken;
                 if (!accessToken) {
                     accessToken = await requestClassroomAccessToken();
                     setGoogleAccessToken(accessToken);
                 }
-                const link = `${window.location.origin}${window.location.pathname}?classcode=${selectedClassroom.joinCode.toLowerCase()}`;
+                const link = `${window.location.origin}${window.location.pathname}?classcode=${classroom.joinCode.toLowerCase()}`;
                 const result = await classroomAPI.postGoogleAssignment(
                     idToken,
                     accessToken,
-                    selectedClassroom.classroomId,
+                    classroom.classroomId,
                     title,
                     link,
                     description,
                 );
-                if (result.alternateLink) {
-                    setSelectedClassroom((prev) => ({
-                        ...prev,
+                if (result && result.alternateLink) {
+                    const posted = {
                         googleClassroomAlternateLink: result.alternateLink,
-                    }));
+                        ...(result.courseWorkId ? { googleClassroomCourseWorkId: result.courseWorkId } : {}),
+                        googlePostedAt: result.googlePostedAt || new Date().toISOString(),
+                    };
+                    setSelectedClassroom((prev) =>
+                        prev && prev.classroomId === classroom.classroomId ? { ...prev, ...posted } : prev,
+                    );
                     setClassrooms((prev) =>
-                        prev.map((c) =>
-                            c.classroomId === selectedClassroom.classroomId
-                                ? {
-                                      ...c,
-                                      googleClassroomAlternateLink: result.alternateLink,
-                                  }
-                                : c,
-                        ),
+                        prev.map((c) => (c.classroomId === classroom.classroomId ? { ...c, ...posted } : c)),
                     );
                 }
                 return result;
@@ -255,20 +257,23 @@ const useGoogleClassroom = ({
                 }
                 showTranslatedError(err);
                 throw err;
+            }
+        },
+        [idToken, googleAccessToken, setSelectedClassroom, setClassrooms, showTranslatedError],
+    );
+
+    const handlePostAssignment = useCallback(
+        async (title, description) => {
+            if (!selectedClassroom) return;
+            clearError();
+            setIsLoading(true);
+            try {
+                return await postAssignmentFor(selectedClassroom, title, description);
             } finally {
                 setIsLoading(false);
             }
         },
-        [
-            idToken,
-            googleAccessToken,
-            selectedClassroom,
-            setSelectedClassroom,
-            setClassrooms,
-            clearError,
-            showTranslatedError,
-            setIsLoading,
-        ],
+        [selectedClassroom, postAssignmentFor, clearError, setIsLoading],
     );
 
     // A new screen does not keep the error of the assignment detail (#3239).
@@ -300,6 +305,7 @@ const useGoogleClassroom = ({
         handleConfirmGoogleImport,
         handleShowCreateForm,
         handlePostAssignment,
+        postAssignmentFor,
         handleShowPostAssignment,
         handleBackToDetail,
         clearSelectedCourse,
