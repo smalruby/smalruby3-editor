@@ -528,7 +528,7 @@ describe('ClassroomModal with the class stream', () => {
                 onTrack,
                 ...props,
             };
-            const view = render(
+            const modal = (over = {}) => (
                 <IntlProvider locale="en">
                     <ClassroomModal
                         joinedInfo={null}
@@ -547,33 +547,12 @@ describe('ClassroomModal with the class stream', () => {
                         onSubmitPrevious={noop}
                         onWrongSeat={noop}
                         {...base}
+                        {...over}
                     />
-                </IntlProvider>,
+                </IntlProvider>
             );
-            const rerender = (over) =>
-                view.rerender(
-                    <IntlProvider locale="en">
-                        <ClassroomModal
-                            joinedInfo={null}
-                            phase="student-status"
-                            statusCheckedSeq={0}
-                            onCancelSubmit={noop}
-                            onClose={noop}
-                            onConfirmJoin={noop}
-                            onConfirmSubmit={noop}
-                            onJoinWithCode={noop}
-                            onLeaveClassroom={noop}
-                            onOpenClassAssignments={noop}
-                            onRefreshStudentStatus={noop}
-                            onSelectClassAssignment={noop}
-                            onSelectSeat={noop}
-                            onSubmitPrevious={noop}
-                            onWrongSeat={noop}
-                            {...base}
-                            {...over}
-                        />
-                    </IntlProvider>,
-                );
+            const view = render(modal());
+            const rerender = (over) => view.rerender(modal(over));
             return { onTrack, clock, rerender };
         };
 
