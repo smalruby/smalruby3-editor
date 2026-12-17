@@ -526,6 +526,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    書いた `autopilot-release-pr-seen` の行を消さずに残し、新しい ref を足す。
    - **AI の回で全部 OK のとき**は、`allOk` を付けない目印（`releaseResultMarker(round)`）にする（人間はまだ確かめていない。
      付けるとモニターに「GitHub で Approve してマージする」が出る）。
+   - **AI の回からのやり直しが先に指示されているとき**（`view.aiStartRound` がいまの round より大きい・#3944）も、全部 OK でも
+     `allOk` を付けない目印にする（このあと round `aiStartRound` から AI の回をやり直すので、まだマージの案内をしない）。
    - **人間の回で全部 OK のとき**は、1 行目の目印を `releaseResultMarker(round, {allOk: true, pr, head})` で作る
      （`<!-- autopilot-release-result round=N allOk=1 pr=<PR> head=<SHA> -->`）。`head` は topic → develop の PR の
      いまの head の SHA（`bin/bot-gh pr view "$PR" --repo "$REPO" --json headRefOid -q .headRefOid`）。
@@ -542,6 +544,9 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      （`aiReleaseEndRound`）。続けて **1. 観点をまとめる**（次の round。`releaseCheckMode` は `collect`・round N+1）を行い、
      🙋 で人間に渡す（最初の人間の回）。観点のコメントの冒頭に、AI の回で判定しなかった観点・人間に見てほしいこと
      （AI の結果の `comment` と `note`）をまとめて書く。
+   - **AI の回からのやり直しが先に指示されていて全部 OK**（`view.aiStartRound` がいまの round より大きい・#3944。やり直しを押す前に
+     人間が送った答えを受けた）→ マージの案内をしない・🙋 で返さない。続けて **1. 観点をまとめる**（`releaseCheckMode` は `collect`・
+     round `aiStartRound`）を行い、AI の回として `hitl:false` で返す（上の「AI の回からのやり直し」）。
    - **人間の回で全部 OK**（作るものが無い）→ topic → develop の PR の本文を更新する（入っている sub-issue・確認の結果・プレビュー）。
      ただし本文の 1 行目が `<!-- autopilot-epic-pr ` で始まる PR（daemon が作った PR）の本文は daemon だけが書くので、
      本文は変えず、確認の結果を PR のコメントに書く。

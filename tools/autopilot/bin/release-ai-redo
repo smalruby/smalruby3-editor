@@ -8,41 +8,20 @@
 //   tools/autopilot/bin/release-ai-redo <EPIC> [--port 8787]
 // 出力（1 行の JSON）: daemon の応答（{"ok":true,"issue":N,"from":R,"action":"post"|"skip"} か {"error":...}）。
 // 失敗（daemon が受けない・つながらない）は終了コード 1。
-const fs = require('fs');
-const http = require('http');
-const { tokenFile, DEFAULT_PORT } = require('../src/ask');
+const { postToDaemon, DEFAULT_PORT } = require('../src/ask');
 
 function arg(name) {
     const i = process.argv.indexOf(name);
     return i >= 0 ? process.argv[i + 1] : null;
 }
 
-function post(port, issue) {
-    const token = fs.readFileSync(tokenFile(port), 'utf8').trim();
-    return new Promise((resolve, reject) => {
-        const req = http.request({
-            host: '127.0.0.1', port, path: `/release-check/ai-redo?issue=${issue}`, method: 'POST', timeout: 30000,
-            headers: { 'content-type': 'application/json', 'content-length': 2, 'x-autopilot-token': token },
-        }, (res) => {
-            let raw = '';
-            res.on('data', (c) => { raw += c; });
-            res.on('end', () => {
-                let j = {};
-                try { j = JSON.parse(raw || '{}'); } catch { j = { error: raw }; }
-                resolve({ status: res.statusCode, body: j });
-            });
-        });
-        req.on('timeout', () => req.destroy(new Error('timeout')));
-        req.on('error', reject);
-        req.end('{}');
-    });
-}
-
 async function main() {
-    const issue = process.argv.slice(2).find((a) => /^#?\d+$/.test(a));
+    // `--port` の値（数字）を EPIC の番号と取り違えないよう、オプションとその値を除いてから探す
+    const rest = process.argv.slice(2).filter((a, i, all) => a !== '--port' && all[i - 1] !== '--port');
+    const issue = rest.find((a) => /^#?\d+$/.test(a));
     if (!issue) throw new Error('usage: tools/autopilot/bin/release-ai-redo <EPIC> [--port 8787]');
     const port = /^\d+$/.test(String(arg('--port') || '')) ? Number(arg('--port')) : DEFAULT_PORT;
-    const r = await post(port, issue.replace(/^#/, ''));
+    const r = await postToDaemon(port, {}, { path: `/release-check/ai-redo?issue=${issue.replace(/^#/, '')}`, timeout: 30000 });
     process.stdout.write(`${JSON.stringify(r.body)}\n`);
     if (r.status !== 200) process.exitCode = 1;
 }
