@@ -581,3 +581,13 @@ test('devc exec stops when the read-only token is missing', (t) => {
     assert.match(r.stderr, /読むだけのトークンが無い/);
     assert.equal(dockerLog(), '');
 });
+
+test('devc rejects -- <cmd...> on subcommands other than exec', (t) => {
+    const {dockerLog} = setupExec(t);
+    for (const cmd of ['up', 'enter', 'status', 'stop']) {
+        const r = spawnSync(DEVC, [cmd, '--', 'true'], {encoding: 'utf8', input: '', env: {PATH: '/usr/bin:/bin'}});
+        assert.equal(r.status, 2, `cmd: ${cmd}`);
+        assert.match(r.stderr, /知らない引数: -- true（-- <cmd\.\.\.> は bin\/devc exec だけ）/);
+    }
+    assert.equal(dockerLog(), '');
+});

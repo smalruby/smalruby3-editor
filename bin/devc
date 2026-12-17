@@ -69,6 +69,11 @@ while [[ $# -gt 0 ]]; do
     esac
     shift
 done
+# -- の後ろのコマンドは exec だけが使う。ほかのサブコマンドでは、黙って捨てずに止まる。
+if [[ "${CMD}" != exec && ${#EXEC_ARGS[@]} -gt 0 ]]; then
+    echo "devc: 知らない引数: -- ${EXEC_ARGS[*]}（-- <cmd...> は bin/devc exec だけ）" >&2
+    exit 2
+fi
 
 fail() {
     echo "devc: $*" >&2
@@ -133,6 +138,13 @@ start_tunnel() {
 
 has_tty() { [[ -t 0 && -t 1 ]]; }
 
+# 読むだけの PAT を GH_TOKEN に入れて export する（docker exec へは -e GH_TOKEN で名前だけを渡す）。
+load_gh_token() {
+    [[ -f "${TOKEN_FILE}" ]] || fail "読むだけのトークンが無い: ${TOKEN_FILE}"
+    GH_TOKEN=$(head -1 "${TOKEN_FILE}")
+    export GH_TOKEN
+}
+
 enter_workspace() { # $1: force なら、ほかの端末が入っていても入る
     local c clients
     c=$(app_container)
@@ -148,9 +160,7 @@ enter_workspace() { # $1: force なら、ほかの端末が入っていても入
         echo "devc: 起動している（端末が無いので入らない）"
         exit 0
     fi
-    [[ -f "${TOKEN_FILE}" ]] || fail "読むだけのトークンが無い: ${TOKEN_FILE}"
-    GH_TOKEN=$(head -1 "${TOKEN_FILE}")
-    export GH_TOKEN
+    load_gh_token
     # -e GH_TOKEN は名前だけを渡す（値をホストの ps に出さない）。tmux の update-environment が拾う。
     exec docker exec -it -e GH_TOKEN -w /app "${c}" tmux new-session -A -s work
 }
@@ -159,9 +169,7 @@ exec_in_workspace() { # $@: コンテナの中で流すコマンド
     local c opts=(-i)
     c=$(app_container)
     [[ -n "${c}" ]] || fail "コンテナが動いていない（bin/devc up）"
-    [[ -f "${TOKEN_FILE}" ]] || fail "読むだけのトークンが無い: ${TOKEN_FILE}"
-    GH_TOKEN=$(head -1 "${TOKEN_FILE}")
-    export GH_TOKEN
+    load_gh_token
     has_tty && opts+=(-t)
     # -e GH_TOKEN は名前だけを渡す（値をホストの ps に出さない）。exec なので終了コードはコマンドのもの。
     exec docker exec "${opts[@]}" -e GH_TOKEN -w /app "${c}" "$@"
