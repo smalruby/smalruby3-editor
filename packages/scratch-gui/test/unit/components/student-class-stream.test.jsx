@@ -22,13 +22,17 @@ jest.mock('../../../src/containers/modal.jsx', () => ({
 }));
 // The screens put the stream's badge, the previous line and 「課題の一覧」 in their own places (#3864).
 /* eslint-disable react/prop-types */
+// おかえりなさい（StudentStatusView）は、前回の行と「課題の一覧」を、計測の関数を受け取って要素を返す関数で受け取る（#3933）。
+// 受け取った関数は stubWelcomeTrack を渡して描く。
+const stubWelcomeTrack = jest.fn();
+const slotNode = (slot) => (typeof slot === 'function' ? slot(stubWelcomeTrack) : slot);
 const slots = (testId) =>
     function Stub({ todayBadge, otherAssignments, classLinks }) {
         return (
             <div data-testid={testId}>
                 {todayBadge}
-                {otherAssignments}
-                {classLinks}
+                {slotNode(otherAssignments)}
+                {slotNode(classLinks)}
             </div>
         );
     };
@@ -614,6 +618,46 @@ describe('ClassroomModal with the class stream', () => {
             rerender({ statusCheckedSeq: 1 });
             fireEvent.click(screen.getByTestId('classroom-stream-current-continue'));
             expect(welcomeCalls(onTrack, 'welcome_action')[0][1]).toMatchObject({ button: 'lesson', main: 'today' });
+        });
+
+        // 今日の課題がいまの課題のおかえりなさい（ストリームに置きかわらない）でも、前回の行と「課題の一覧」は
+        // おかえりなさいの welcome_action で数える（#3933）。送るのはおかえりなさい（StudentStatusView）の計測の関数で、
+        // ストリームの計測では送らない（二重に数えない）。
+        test.each([
+            ['classroom-stream-previous-submit', 'submit_previous'],
+            ['classroom-open-class-assignments', 'class_list'],
+        ])('today open: %s goes through the welcome back’s track as %s', (testId, button) => {
+            stubWelcomeTrack.mockClear();
+            const onSubmitPrevious = jest.fn();
+            const onOpenClassAssignments = jest.fn();
+            const { onTrack, rerender } = renderChecked({
+                classStream: { today: today({ isCurrent: true }), previous: previous() },
+                onSubmitPrevious,
+                onOpenClassAssignments,
+            });
+            rerender({
+                classStream: { today: today({ isCurrent: true }), previous: previous() },
+                onSubmitPrevious,
+                onOpenClassAssignments,
+                statusCheckedSeq: 1,
+            });
+            fireEvent.click(screen.getByTestId(testId));
+            expect(stubWelcomeTrack.mock.calls).toEqual([[button]]);
+            expect(welcomeCalls(onTrack, 'welcome_action')).toHaveLength(0);
+            if (button === 'submit_previous') expect(onSubmitPrevious).toHaveBeenCalledWith(previous());
+            else expect(onOpenClassAssignments).toHaveBeenCalled();
+        });
+
+        test('the join complete screen with today open does not count them as the welcome back', () => {
+            stubWelcomeTrack.mockClear();
+            renderChecked({
+                phase: 'student-joined',
+                joinedInfo: { className: '6年1組', seatNumber: 12, assignmentName: '第1時' },
+                classStream: { today: today({ isCurrent: true }), previous: previous() },
+            });
+            fireEvent.click(screen.getByTestId('classroom-stream-previous-submit'));
+            fireEvent.click(screen.getByTestId('classroom-open-class-assignments'));
+            expect(stubWelcomeTrack).not.toHaveBeenCalled();
         });
 
         test('the handlers still run', () => {

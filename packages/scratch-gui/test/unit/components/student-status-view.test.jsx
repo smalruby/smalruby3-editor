@@ -442,6 +442,39 @@ describe('StudentStatusView の GA (#1831)', () => {
         expect(onWrongSeat).toHaveBeenCalled();
     });
 
+    // ストリームでないおかえりなさいの「前回の作品を出す」「課題の一覧」(#3933): ClassroomModal は、計測の関数を
+    // 受け取って要素を返す関数を渡す。おかえりなさいの main と、出してからの秒で送る。
+    test.each([
+        ['otherAssignments', 'submit_previous'],
+        ['classLinks', 'class_list'],
+    ])('%s を関数で渡すと、押したときに welcome_action（button=%s）', (prop, button) => {
+        const onTrack = jest.fn();
+        const onPress = jest.fn();
+        let t = 1000;
+        renderWithTrack({
+            onTrack,
+            now: () => t,
+            [prop]: (track) => (
+                <button
+                    data-testid="t-slot"
+                    onClick={() => {
+                        track(button);
+                        onPress();
+                    }}
+                />
+            ),
+        });
+        t = 4000;
+        fireEvent.click(screen.getByTestId('t-slot'));
+        expect(onTrack).toHaveBeenLastCalledWith('welcome_action', {
+            button,
+            kind: undefined, // eslint-disable-line no-undefined
+            main: 'continue',
+            seconds: 3,
+        });
+        expect(onPress).toHaveBeenCalled();
+    });
+
     test('クラスから出る: leave → leave_class cancel / confirm', () => {
         const onTrack = jest.fn();
         const { onLeaveClassroom } = renderWithTrack({ onTrack, now: () => 0 });

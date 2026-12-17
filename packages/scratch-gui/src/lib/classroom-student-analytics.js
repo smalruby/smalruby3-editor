@@ -282,6 +282,22 @@ const streamWelcomeActionParams = (button, shownAt, now) => ({
 const streamCurrentContinueButton = (lessonMain) => (lessonMain ? 'lesson' : 'continue_as_is');
 
 /**
+ * おかえりなさいで押したもの（welcome_action）を数えてから、元の処理を呼ぶ関数を作る（#3933）。
+ * ストリームでないおかえりなさいでは、前回の行と「課題の一覧」を ClassroomModal が作るが、出した時刻と主ボタン（main）は
+ * おかえりなさい（StudentStatusView）が持つ。そこで、おかえりなさいから計測の関数（track）を受け取って包む。
+ * @param {?function(string): void} track - おかえりなさいの計測（押したもの → welcome_action）
+ * @param {string} button - 押したもの（submit_previous / class_list）
+ * @param {function} handler - 元の処理
+ * @returns {function} 数えてから元の処理を同じ引数で呼び、その戻り値を返す関数
+ */
+const withWelcomeAction =
+    (track, button, handler) =>
+    (...args) => {
+        track?.(button);
+        return handler(...args);
+    };
+
+/**
  * モーダルを ×・外側・Esc で閉じたときの段（帯の段。どこで離れたか）。
  * @param {object} input - studentCurrentStep と同じ。
  * @returns {?string} 段の名前・'complete'。生徒の画面でなければ null。
@@ -360,4 +376,5 @@ export {
     submitOpenState,
     submitReminderGaEvent,
     welcomeMain,
+    withWelcomeAction,
 };
