@@ -13,6 +13,7 @@ import {
     switchConfirmNeeded,
     switchFromSubmitted,
 } from '../lib/classroom-class-assignments.js';
+import { studentClassYearOf } from '../lib/classroom-class-label.js';
 import { clearClassSeatId, loadClassSeatId, saveClassSeatId } from '../lib/classroom-class-seat-ids-storage.js';
 import {
     loadPendingKickRequest,
@@ -564,7 +565,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                         role: 'student',
                         classroomId: data.classroomId,
                         className: data.className,
-                        classYear: typeof data.classYear === 'number' ? data.classYear : null,
+                        classYear: studentClassYearOf(data),
                         groupId,
                         assignmentName: data.assignmentName || null,
                         // The student never learns the join code of the assignment moved to.
@@ -583,7 +584,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 if (data.assignmentName) dispatch(setProjectTitle(data.assignmentName));
                 setJoinedInfo({
                     className: data.className,
-                    classYear: typeof data.classYear === 'number' ? data.classYear : null,
+                    classYear: studentClassYearOf(data),
                     assignmentName: data.assignmentName || null,
                     seatNumber: data.seatNumber,
                     // The switch answers like a join, so from the list or the class stream its
@@ -842,7 +843,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                         role: 'student',
                         classroomId: data.classroomId,
                         className: data.className,
-                        classYear: typeof data.classYear === 'number' ? data.classYear : null,
+                        classYear: studentClassYearOf(data),
                         groupId,
                         assignmentName: data.assignmentName || null,
                         joinCode: pendingJoinCode,
@@ -879,7 +880,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 if (pendingClassroomInfo) saveLastSeat(pendingClassroomInfo.lastSeatKey, data.seatNumber);
                 setJoinedInfo({
                     className: data.className,
-                    classYear: typeof data.classYear === 'number' ? data.classYear : null,
+                    classYear: studentClassYearOf(data),
                     assignmentName: data.assignmentName || null,
                     seatNumber: data.seatNumber,
                     previousComment: data.previousComment || null,

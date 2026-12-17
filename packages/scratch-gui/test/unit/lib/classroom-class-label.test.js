@@ -1,5 +1,5 @@
 import { createIntl } from 'react-intl';
-import { formatClassLabel, formatStudentClassName } from '../../../src/lib/classroom-class-label.js';
+import { formatClassLabel, formatStudentClassName, studentClassYearOf } from '../../../src/lib/classroom-class-label.js';
 import en from '../../../src/locales/en.js';
 import jaHira from '../../../src/locales/ja-Hira.js';
 import ja from '../../../src/locales/ja.js';
@@ -39,5 +39,20 @@ describe('formatStudentClassName', () => {
     test('should translate the school year in hiragana and English', () => {
         expect(formatStudentClassName('技術', 2026, jaHiraIntl)).toBe('技術 2026ねんど');
         expect(formatStudentClassName('Tech', 2026, enIntl)).toBe('Tech 2026 school year');
+    });
+});
+
+describe('studentClassYearOf', () => {
+    test('passes a numeric school year through, including 0', () => {
+        expect(studentClassYearOf({ classYear: 2026 })).toBe(2026);
+        expect(studentClassYearOf({ classYear: 0 })).toBe(0);
+    });
+
+    test('is null when the session has no numeric school year (pre-v2 sessions, no session)', () => {
+        expect(studentClassYearOf({ classYear: '2026' })).toBeNull();
+        expect(studentClassYearOf({ classYear: null })).toBeNull();
+        expect(studentClassYearOf({})).toBeNull();
+        expect(studentClassYearOf(null)).toBeNull();
+        expect(studentClassYearOf(undefined)).toBeNull();
     });
 });

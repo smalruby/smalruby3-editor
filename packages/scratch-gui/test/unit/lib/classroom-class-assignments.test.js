@@ -463,7 +463,6 @@ describe('classStreamOf (#3810)', () => {
                 assignment: pinnedEarlier.assignments[2],
                 isCurrent: true,
                 dateLabel: '10/27',
-                needsSubmit: false,
             });
         });
 
@@ -546,15 +545,8 @@ describe('classStreamOf (#3810)', () => {
         expect(stream.current.assignment.classroomId).toBe('c1');
         expect(stream.current.isCurrent).toBe(true);
         expect(stream.current.dateLabel).toBe('10/13');
-        expect(stream.current.needsSubmit).toBe(false);
-        const todo = streamOf(
-            {
-                ...lessons,
-                assignments: lessons.assignments.map((a) => (a.classroomId === 'c1' ? { ...a, status: 'todo' } : a)),
-            },
-            { currentClassroomId: 'c1' },
-        );
-        expect(todo.current.needsSubmit).toBe(true);
+        // Whether it can still be submitted comes from the session, not the list (#3916): no needsSubmit.
+        expect(stream.current).not.toHaveProperty('needsSubmit');
     });
 
     test('no current card when the open assignment is today or previous (#3854)', () => {
@@ -573,7 +565,6 @@ describe('classStreamOf (#3810)', () => {
             assignment: lessons.assignments[3],
             isCurrent: true,
             dateLabel: '11/3',
-            needsSubmit: true,
         });
     });
 
@@ -592,7 +583,6 @@ describe('classStreamOf (#3810)', () => {
             assignment: { classroomId: 'gone' },
             isCurrent: true,
             dateLabel: null,
-            needsSubmit: true,
         });
         expect(streamOf(lessons, { currentClassroomId: null }).current).toBeNull();
     });
