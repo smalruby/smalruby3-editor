@@ -975,6 +975,9 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // hold a session for: if that session turns out dead, join the URL's
     // class again quietly instead of alerting (the URL says where to go).
     const urlRejoinCodeRef = useRef(null);
+    // Set while the error of a check that could not tell is shown (#3907): the next check that gets
+    // through takes it away (↻), not an error another action showed meanwhile.
+    const checkErrorShownRef = useRef(false);
 
     const refreshStudentStatus = useCallback(async () => {
         const token = classroomState.sessionToken;
@@ -988,6 +991,10 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             if (token !== sessionTokenRef.current) return;
             verified = true;
             urlRejoinCodeRef.current = null;
+            if (checkErrorShownRef.current) {
+                checkErrorShownRef.current = false;
+                clearError();
+            }
             setSessionVerified(true);
             // A session moved by the list, the stream or a URL holds no join code; the check
             // answers the assignment's current one, which 「出席番号がちがう」 needs (#3871).
@@ -1037,7 +1044,12 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 // stays taken on the server, so clearing it would make the own seat 「使用中」).
                 log.warn('[classroom] session check failed; the session is kept', err);
                 urlRejoinCodeRef.current = null;
-                if (!verified) showError(translateError(intl, err));
+                if (!verified) {
+                    showError(translateError(intl, err));
+                    // A flag, not state built on the read before the await: no race (false positive).
+                    // eslint-disable-next-line require-atomic-updates
+                    checkErrorShownRef.current = true;
+                }
                 return;
             }
             // Left in the console so that a session that disappears can be traced (#3907).
@@ -1085,6 +1097,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         showSessionExpiredError,
         intl,
         showError,
+        clearError,
         handleJoinWithCode,
         studentAssignment,
         track,

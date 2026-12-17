@@ -191,6 +191,21 @@ describe('ClassroomModal: wrong seat on the welcome back screen (#1794)', () => 
         expect(!!mockProps.error).toBe(showsError);
     });
 
+    // ↻ after a check that failed: once the check gets through, its error goes away (#3907 review).
+    test('clears the error of a failed check when ↻ gets through (#3907)', async () => {
+        mockVerifySession.mockRejectedValueOnce({ status: 500, body: {} });
+        renderModal(SESSION);
+        await act(async () => {
+            for (let i = 0; i < 8; i++) await Promise.resolve();
+        });
+        expect(mockProps.error).toBeTruthy();
+        await act(async () => {
+            await mockProps.onRefreshStudentStatus();
+        });
+        expect(mockProps.error).toBeNull();
+        expect(mockProps.phase).toBe('student-status');
+    });
+
     test('leaves a reason in the console when it throws the session away (#3907)', async () => {
         mockVerifySession.mockRejectedValue({ status: 401, body: {} });
         mockLogWarn.mockClear();
