@@ -6,15 +6,15 @@ import {
 } from '../../helpers/browser-webgl-args';
 
 describe('chromeWebglArgs', () => {
-    test('forces SwiftShader for headless Chrome so WebGL works without a GPU (CI)', () => {
-        expect(chromeWebglArgs({ headless: true })).toEqual([
-            '--use-angle=swiftshader',
-            '--enable-unsafe-swiftshader',
-        ]);
+    test('allows the SwiftShader fallback so WebGL works without a GPU (CI)', () => {
+        expect(chromeWebglArgs()).toContain('--enable-unsafe-swiftshader');
     });
 
-    test('keeps the real GPU for headful Chrome and only allows the SwiftShader fallback', () => {
-        expect(chromeWebglArgs({ headless: false })).toEqual(['--enable-unsafe-swiftshader']);
+    test('does not force ANGLE to SwiftShader, which slows down the whole page compositing', () => {
+        // --use-angle=swiftshader は WebGL だけでなく画面の合成も SwiftShader に回し、描画が 60 fps から 14 fps に落ちる。
+        // レッスンのテスト（時間切れ・配置の読み取り）や blocks のテストが落ちた
+        expect(chromeWebglArgs().some((arg) => arg.startsWith('--use-angle'))).toBe(false);
+        expect(chromeWebglArgs().some((arg) => arg.startsWith('--use-gl'))).toBe(false);
     });
 });
 

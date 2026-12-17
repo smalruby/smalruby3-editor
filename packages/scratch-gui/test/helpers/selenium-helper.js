@@ -248,7 +248,7 @@ class SeleniumHelper {
         // === Smalruby: End of devcontainer egress proxy ===
 
         // === Smalruby: Start of WebGL via SwiftShader ===
-        args.push(...chromeWebglArgs({headless: USE_HEADLESS}));
+        args.push(...chromeWebglArgs());
         // === Smalruby: End of WebGL via SwiftShader ===
 
         const chromeOptions = new chrome.Options().addArguments(...args);
