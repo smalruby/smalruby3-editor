@@ -7,7 +7,7 @@ import {
     isClassAssignmentDateUndecided,
     lessonDateLabel,
 } from '../../lib/classroom-class-assignments.js';
-import { formatStudentClassName } from '../../lib/classroom-class-label.js';
+import { classAssignmentsYearOf, formatStudentClassName } from '../../lib/classroom-class-label.js';
 import { standardTimeNumbers } from '../../lib/classroom-standard-assignments.js';
 import KickRequestConfirmDialog from './kick-request-confirm-dialog.jsx';
 import styles from './student-class-assignments.css';
@@ -69,7 +69,7 @@ StatusBadge.propTypes = { status: PropTypes.string };
  * 画面の決まりは docs/classroom/ui-ux.md の「クラスの課題を選ぶ」。
  * @param {object} props - component props
  * @param {?object} props.classAssignments - GET /classrooms/{id}/class-assignments の応答
- * @param {?number} props.classYear - クラスの年度（参加したときの値。無ければクラス名だけ）
+ * @param {?number} props.classYear - クラスの年度（参加したときの値）。一覧の応答に年度があればそちらを使う（#3915）
  * @param {?string} props.currentClassroomId - いま開いている課題
  * @param {?string} props.currentName - いま開いている課題の名前（保存期限が切れたことを知らせる 1 行に出す・#3877）
  * @param {?string} props.error - エラーの文
@@ -261,7 +261,11 @@ const StudentClassAssignments = ({
         <div className={styles.screen} data-testid="student-class-assignments">
             <div className={partStyles.welcomeInfo}>
                 <span className={partStyles.welcomeInfoText}>
-                    {formatStudentClassName(classAssignments?.className || '', classYear, intl)}
+                    {formatStudentClassName(
+                        classAssignments?.className || '',
+                        classAssignmentsYearOf(classAssignments, classYear),
+                        intl,
+                    )}
                 </span>
                 <span className={partStyles.welcomeInfoSeparator}>・</span>
                 <span className={partStyles.welcomeInfoFixed}>

@@ -12,7 +12,7 @@
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
-import { formatStudentClassName } from '../../lib/classroom-class-label.js';
+import { formatStudentClassName, studentClassYearOf } from '../../lib/classroom-class-label.js';
 import {
     CLASSROOM_STUDENT_EVENTS,
     noteClassroomStudentView,
@@ -160,14 +160,21 @@ const Separator = () => (
  * （1300×600 で 1 行に収めるため。全体は title で読める）。
  * @param {object} props - component props
  * @param {object} props.classroomState - 生徒のセッション
+ * @param {?number} props.classYear - クラスの年度（無ければセッションの値・#3915）
  * @param {boolean} props.showSubmission - 提出の状態を出すか（作品を提出しないレッスンの課題では出さない）
  * @param {boolean} props.isLoading - 読み込み中
  * @param {Function} props.onRefreshStudentStatus - ↻ を押したとき
  * @returns {React.ReactElement} the line
  */
-const InfoLine = ({ classroomState, showSubmission, isLoading, onRefreshStudentStatus }) => {
+const InfoLine = ({
+    classroomState,
+    classYear = studentClassYearOf(classroomState),
+    showSubmission,
+    isLoading,
+    onRefreshStudentStatus,
+}) => {
     const intl = useIntl();
-    const className = formatStudentClassName(classroomState.className, classroomState.classYear, intl);
+    const className = formatStudentClassName(classroomState.className, classYear, intl);
     return (
         <div className={partStyles.welcomeInfo} data-testid="classroom-status-info">
             <span className={partStyles.welcomeInfoText} data-testid="classroom-status-class-name" title={className}>
@@ -203,6 +210,7 @@ const InfoLine = ({ classroomState, showSubmission, isLoading, onRefreshStudentS
 };
 
 InfoLine.propTypes = {
+    classYear: PropTypes.number,
     classroomState: PropTypes.object.isRequired,
     isLoading: PropTypes.bool,
     onRefreshStudentStatus: PropTypes.func.isRequired,
@@ -322,6 +330,7 @@ ReloadWork.propTypes = {
 
 const StudentStatusView = ({
     classroomState,
+    classYear,
     continueOptions = null,
     hasAssignment = false,
     hasStarter = false,
@@ -461,6 +470,7 @@ const StudentStatusView = ({
                 {todayBadge}
             </h2>
             <InfoLine
+                classYear={classYear}
                 classroomState={classroomState}
                 isLoading={isLoading}
                 showSubmission={showSubmission}
@@ -598,6 +608,8 @@ const submissionShape = PropTypes.shape({
 });
 
 StudentStatusView.propTypes = {
+    // クラスの年度。クラスの課題の一覧を読んだら、その応答の年度（#3915）。渡さなければセッションの値
+    classYear: PropTypes.number,
     classroomState: PropTypes.object.isRequired,
     // normalizeContinueOptions の結果（作品を読み込み直す: この課題・前回）
     continueOptions: PropTypes.shape({
