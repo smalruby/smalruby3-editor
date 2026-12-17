@@ -1294,7 +1294,7 @@ worker は**非対話**で動くので、許可プロンプトで止まると運
 - review/verify フェーズは、トークンを大量消費する `/code-review` などの **動的 Workflow を起動しない**
   （プロンプト内で軽量なインライン敵対的レビューを行う。`autopilot-review.md`）。
 - セキュリティ上の位置づけ: `auto` は「全許可(bypass)」ではなく **classifier による限定自動許可**。
-  devpod はディスク隔離 + egress allowlist 前提（`.claude/rules/devpod-workflow.md`）。
+  devcontainer はディスク隔離 + egress allowlist 前提（`.claude/rules/devcontainer-workflow.md`）。
 
 ---
 
@@ -1961,7 +1961,7 @@ pane の中の Claude Code の状態（`idle` / `working` / `blocked` / `done`�
 
 ### blocked のとき（止めずに続ける）
 
-devpod の中で動くので、基本は続けてよい。見回り（3 秒）で 2 回続けて blocked に見えたら:
+devcontainer の中で動くので、基本は続けてよい。見回り（3 秒）で 2 回続けて blocked に見えたら:
 
 1. **画面を読む**（herdr の `pane read --source visible`。最後の実線 `───` より下だけを見る）。
 2. **決まった形をルールで判定**（`blocked.js` の `classifyBlockedScreen`・純粋関数）:
@@ -2081,7 +2081,7 @@ main checkout は人間と共有で develop より古いことがあり、その
 - どの worktree の `infra/*/node_modules` からも指されなくなった置き場は、worktree の片付け（下の #1362・
   `bin/autopilot-worktree remove`）の後に `bin/autopilot-worktree prune-infra-store` が消す（ロック中のものは
   飛ばす。持ち主の死んだ作りかけ・ロックも消す）。手で呼んでもよい。登録済みの worktree に見えないものが
-  1 つでもあると（ホストから呼んで devpod の `/app/...` が見えない等）、使用中かを確かめられないので何も消さない。
+  1 つでもあると（ホストから呼んでコンテナの `/app/...` が見えない等）、使用中かを確かめられないので何も消さない。
 
 **自動の片付け（#1362）**: daemon が PR の merge を検知して Project を Close に進めたとき
 （merge-progression）と、GitHub で閉じた Issue を Close に揃えたとき（closed-reconcile）に、その Issue の
@@ -2164,7 +2164,7 @@ Web モニタは daemon が立てる HTTP サーバ（既定 `:8787`）で操作
 
 #### 起動
 
-**autopilot は devcontainer（devpod）の中でだけ起動する。ホストでは起動しない**（#2923）。
+**autopilot は devcontainer の中でだけ起動する。ホストでは起動しない**（#2923）。
 ホストには本番のデータ・admin の権限・`cdk deploy` の資格があり、公開リポジトリの文を読んで動く
 autopilot をそこに置かない（決まりの正は `.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
 `autopilot daemon`・各フェーズの実行・`tools/autopilot/bin/autopilot-supervise`・起動スクリプト
@@ -2305,7 +2305,7 @@ daemon の HTTP は、ほかのサイトや別のマシンから状態を変え�
 （判断は `tools/autopilot/src/http-guard.js` の純粋関数。ルーティングの手前の 1 か所でかけるので、
 あとから足す POST にも自動でかかる）。
 
-- **127.0.0.1 だけで待つ**。devpod のポート転送（`forwardPorts`）はコンテナの中の localhost へつなぐので、
+- **127.0.0.1 だけで待つ**。`bin/devc` のポートのトンネル（`tools/devc-tunnel.mjs`）はコンテナの中の localhost へつなぐので、
   ホストのブラウザからは今までどおり `http://localhost:8787/` で開ける。待ち受けのアドレスは env
   `AUTOPILOT_HTTP_HOST` で変えられる（例: `0.0.0.0`。変えるときは守りの残り 2 つが効いていることを確かめる）。
 - **合言葉（トークン）**: daemon は起動ごとに 32 バイトの乱数の合言葉を作り、モニターの HTML
