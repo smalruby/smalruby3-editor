@@ -257,5 +257,25 @@ const extractKickReason = (err) => {
     };
 };
 
-export { translateError, extractKickReason, joinErrorTitle, switchSeatErrorTitle, switchSeatNoJoinCodeError };
+/**
+ * Whether a failed session check means the student session is gone (#3907).
+ * Only the server's answer that the token is no longer valid counts: 401 (unknown,
+ * expired or taken over) and 410 (removed by the teacher). A check that could not
+ * tell (the request did not reach the server or was aborted on reload, a 5xx, a
+ * 429 after retries, an error in the screen's own code) keeps the session: the
+ * seat stays taken on the server, so throwing the session away would make the
+ * student's own seat read 「使用中」.
+ * @param {*} err - Error thrown by the session check
+ * @returns {boolean} True when the session must be cleared.
+ */
+const isSessionDeadError = (err) => !!err && typeof err === 'object' && (err.status === 401 || err.status === 410);
+
+export {
+    translateError,
+    extractKickReason,
+    isSessionDeadError,
+    joinErrorTitle,
+    switchSeatErrorTitle,
+    switchSeatNoJoinCodeError,
+};
 export default translateError;

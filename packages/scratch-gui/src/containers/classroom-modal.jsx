@@ -42,6 +42,7 @@ import { loadHistory, addToHistory } from '../lib/join-code-history.js';
 import { assignmentProgress } from '../lib/lessons/assignment-progress.js';
 import { activeNow, installVisibilityTracking } from '../lib/lessons/lesson-analytics.js';
 import { openAssignmentLessonsLibrary } from '../lib/lessons/open-lessons-library.js';
+import log from '../lib/log.js';
 import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
 import { getUrlParams, clearClasscode } from '../lib/url-params.js';
 import { showAlertWithTimeout } from '../reducers/alerts.js';
@@ -65,6 +66,7 @@ import {
 } from './classroom-classcode-utils.js';
 import translateError, {
     extractKickReason,
+    isSessionDeadError,
     joinErrorTitle as formatJoinErrorTitle,
     switchSeatErrorTitle,
     switchSeatNoJoinCodeError,
@@ -979,9 +981,11 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         setIsLoading(true);
         setStatusChecking(true);
         setSessionVerified(false);
+        let verified = false;
         try {
             const result = await classroomAPI.verifySession(token);
             if (token !== sessionTokenRef.current) return;
+            verified = true;
             urlRejoinCodeRef.current = null;
             setSessionVerified(true);
             // A session moved by the list, the stream or a URL holds no join code; the check
@@ -1025,6 +1029,21 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             dispatch(requestProgressSend());
         } catch (err) {
             if (token !== sessionTokenRef.current) return;
+            if (verified || !isSessionDeadError(err)) {
+                // The check could not tell that the session is gone (#3907): the request did not
+                // reach the server or was aborted by a reload, the server failed, or a later step
+                // of this screen threw after the session was confirmed. Keep the session (the seat
+                // stays taken on the server, so clearing it would make the own seat 「使用中」).
+                log.warn('[classroom] session check failed; the session is kept', err);
+                urlRejoinCodeRef.current = null;
+                if (!verified) showError(translateError(intl, err));
+                return;
+            }
+            // Left in the console so that a session that disappears can be traced (#3907).
+            log.warn('[classroom] classroom session cleared: the session check answered', {
+                status: err.status,
+                reason: (err.body && err.body.reason) || null,
+            });
             const kick = extractKickReason(err);
             const rejoinCode = urlRejoinCodeRef.current;
             urlRejoinCodeRef.current = null;
@@ -1064,6 +1083,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         dispatch,
         showSessionExpiredError,
         intl,
+        showError,
         handleJoinWithCode,
         studentAssignment,
         track,

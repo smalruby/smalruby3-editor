@@ -1,4 +1,8 @@
-import translateError, { extractKickReason, joinErrorTitle } from '../../../src/containers/classroom-error-utils.js';
+import translateError, {
+    extractKickReason,
+    isSessionDeadError,
+    joinErrorTitle,
+} from '../../../src/containers/classroom-error-utils.js';
 
 // Minimal intl mock: substitutes {placeholders} from the values map into
 // the defaultMessage so we can assert the composed, localized text.
@@ -240,5 +244,22 @@ describe('translateError Google sign-in failures (#3458)', () => {
         err.googleReason = 'googlePermissionDenied';
         err.cause = authError('popup_closed');
         expect(translateError(intlMock, err)).toContain('not allowed to post');
+    });
+});
+
+describe('isSessionDeadError (#3907)', () => {
+    test.each([
+        [{ status: 401, body: {} }, true],
+        [{ status: 410, body: { reason: 'kicked' } }, true],
+        [{ status: 410, body: {} }, true],
+        [{ status: 500, body: {} }, false],
+        [{ status: 503 }, false],
+        [{ status: 429 }, false],
+        [Object.assign(new Error('Failed to fetch'), { isNetworkError: true }), false],
+        [new TypeError('x is not a function'), false],
+        [null, false],
+        [undefined, false],
+    ])('%o -> %s', (err, expected) => {
+        expect(isSessionDeadError(err)).toBe(expected);
     });
 });

@@ -43,6 +43,11 @@ jest.mock('../../../src/lib/url-params.js', () => ({
     getUrlParams: () => ({}),
     clearClasscode: () => {},
 }));
+const mockLogWarn = jest.fn();
+jest.mock('../../../src/lib/log.js', () => ({
+    __esModule: true,
+    default: { warn: (...args) => mockLogWarn(...args) },
+}));
 jest.mock('../../../src/lib/analytics', () => ({ __esModule: true, default: { event: () => {} } }));
 jest.mock('../../../src/lib/lessons/open-lessons-library.js', () => ({ openAssignmentLessonsLibrary: () => {} }));
 jest.mock('../../../src/containers/use-kick-request-polling.js', () => ({ __esModule: true, default: () => {} }));
@@ -151,6 +156,47 @@ describe('ClassroomModal: wrong seat on the welcome back screen (#1794)', () => 
         });
         expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
         expect(mockProps.phase).toBe('student-join');
+    });
+
+    // A check that could not tell whether the session is alive must not throw the session away (#3907):
+    // the seat stays taken on the server, so joining again finds the own seat 「使用中」.
+    test.each([
+        ['the server fails (5xx)', () => mockVerifySession.mockRejectedValue({ status: 500, body: {} })],
+        [
+            'the request does not reach the server (aborted on reload, offline)',
+            () =>
+                mockVerifySession.mockRejectedValue(
+                    Object.assign(new Error('Failed to fetch'), { isNetworkError: true }),
+                ),
+        ],
+        [
+            'a later step of the check throws after the session was confirmed',
+            () => {
+                mockRefreshLesson = () => Promise.reject(new Error('boom'));
+            },
+        ],
+    ])('keeps the session when %s (#3907)', async (_label, arrange) => {
+        arrange();
+        const store = renderModal(SESSION);
+        await act(async () => {
+            for (let i = 0; i < 8; i++) await Promise.resolve();
+        });
+        mockRefreshLesson = () => Promise.resolve();
+        expect(store.getActions().map((a) => a.type)).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(mockProps.phase).toBe('student-status');
+    });
+
+    test('leaves a reason in the console when it throws the session away (#3907)', async () => {
+        mockVerifySession.mockRejectedValue({ status: 401, body: {} });
+        mockLogWarn.mockClear();
+        renderModal(SESSION);
+        await act(async () => {
+            for (let i = 0; i < 6; i++) await Promise.resolve();
+        });
+        expect(mockLogWarn).toHaveBeenCalledWith(
+            expect.stringContaining('classroom session cleared'),
+            expect.objectContaining({ status: 401 }),
+        );
     });
 
     test('does not show the seat it just freed as in use (#1797)', async () => {
