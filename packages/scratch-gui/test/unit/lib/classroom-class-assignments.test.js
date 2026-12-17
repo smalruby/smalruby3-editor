@@ -17,6 +17,7 @@ import {
     switchFromSubmitted,
     todayAssignmentOf,
 } from '../../../src/lib/classroom-class-assignments.js';
+import { buildAssignmentSections } from '../../../src/lib/classroom-group-utils.js';
 
 const list = {
     groupId: 'g1',
@@ -205,6 +206,35 @@ describe('classAssignmentGroups', () => {
             });
             expect(unpinnedGroups.today.assignment.classroomId).toBe('t5');
             expect(ids(unpinnedGroups.past)).toEqual([[null, ['t2', 't3', 's1']]]);
+        });
+
+        test('today and past: the student list keeps the same order as the teacher board (#3908)', () => {
+            // 先生の［授業］（buildAssignmentSections）の「今日の課題」と「過ぎた課題」から 📌 を除いた並びと、
+            // 生徒の一覧の行の並びが同じになる。先生の画面は利用者の時間帯で今日を決めるので、
+            // どの時間帯でも 12/14 になる UTC の正午にする。
+            const noon = Date.UTC(2026, 11, 14, 12, 0);
+            const assignments = [
+                pin,
+                item('t5', '2026-12-14'),
+                item('x1', '2026-12-14'),
+                item('t2', '2026-12-14'),
+                item('s4', '2026-12-10'),
+                item('s1', '2026-12-10'),
+                item('t3', '2026-12-14'),
+                item('u2', '2026-12-20'),
+            ];
+            const numberOf = { t5: 5, t2: 2, t3: 3, s4: 4, s1: 1, u2: 2 };
+            const [teacher] = buildAssignmentSections(assignments, [], { numberOf, now: noon, todayId: 'pin' });
+            const student = classAssignmentGroups(base(assignments), noon, tz, { numberOf });
+            expect(teacher.current.map((c) => c.classroomId)).toEqual(['pin', 't2', 't3', 't5', 'x1', 's4', 's1']);
+            expect(ids(student.past)).toEqual([
+                [
+                    null,
+                    teacher.current
+                        .map((c) => c.classroomId)
+                        .filter((id) => id !== student.today.assignment.classroomId),
+                ],
+            ]);
         });
 
         test('upcoming: same day goes by the smaller session number first; undecided by the session number', () => {
