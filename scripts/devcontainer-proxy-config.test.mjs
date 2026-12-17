@@ -113,6 +113,22 @@ test('the common allowlist has GitHub, npm, Anthropic (Remote Control), the prev
     }
 });
 
+test('the common allowlist has the stg S3 buckets the browser reaches with presigned URLs, and no prod bucket', () => {
+    const names = new Set(listNames(read(ALLOWLIST)));
+    for (const host of [
+        'smalruby-shared-assignments-stg.s3.ap-northeast-1.amazonaws.com',
+        'smalruby-classroom-submissions-stg.s3.ap-northeast-1.amazonaws.com',
+        'smalruby-bug-report-stg.s3.ap-northeast-1.amazonaws.com',
+    ]) {
+        assert.ok(names.has(host), `missing: ${host}`);
+    }
+    // S3 は stg のバケット（名前が -stg で終わる）だけ。本番のバケットには向けない
+    for (const host of names) {
+        if (!host.endsWith('.amazonaws.com')) continue;
+        assert.match(host, /^[a-z0-9-]+-stg\.s3\.ap-northeast-1\.amazonaws\.com$/, `not a stg bucket: ${host}`);
+    }
+});
+
 test('the check accepts comments, blank lines and exact names', () => {
     const r = checkFile('# comment\n\nexample.com\nfoo-bar.example.co.jp # trailing comment\n');
     assert.equal(r.status, 0, r.stderr);

@@ -1086,6 +1086,26 @@ SKIP_IDLE=1 BASE=... node verify-classroom-student-flow-e2e.mjs   # 30 秒待つ
 - 結果は `tmp/verify-classroom-student-flow-e2e/results.json`（手順ごとの PASS / FAIL と測った値）とスクショ。
 - docs のスクリーンショット（0301〜0346 と、クラスの課題を選ぶ 0367〜0372 の生徒の画面）は API をスタブするスクリプトで撮る: `DOCS_SHOTS=1 node verify-classroom-viewport.mjs`（番号選び・参加完了・課題パネル・おかえりなさい・課題の一覧）と `DOCS_SHOTS=1 node verify-classroom-menu-submit.mjs`（メニューバー・提出確認・提出できました・提出サムネイルの事前設定）。`BASE` にはプレビューの URL も使える。
 
+#### 提出・保存期限・期限切れを AI の回で確かめる（stg・devcontainer の中）
+
+stg はテストだけに使う。AI・autopilot の worker は、確認のために stg のクラス・課題・提出を自由に作る・変える・消してよい
+（`.claude/rules/host-handoff.md` の「方針」）。リリース確認の AI の回でも、次の 3 つを人間の回へ回さずに確かめる。
+
+- **提出**: 作品・サムネイル・スクリーンショットは、ブラウザが stg の API の署名付き URL で S3 に直接置く
+  （宛先は `smalruby-classroom-submissions-stg.s3.ap-northeast-1.amazonaws.com`）。この名前は外への通信の許可の一覧
+  （`.devcontainer/proxy/allowlist.txt`）にある。一覧を変えたあとは、人間が `devpod stop` → `bin/devpod-up-checked` で反映するまで通らない。
+  通らないときは、ホストのプロキシの拒否のログ（`.devcontainer/README.md` の「外へ出られないネットワークとプロキシ」）で、弾かれた名前を見てもらう。
+- **保存期限**（残り 7 日以内の赤い表示）と **期限切れ**: 課題の TTL は作った日から `CLASSROOM_TTL_DAYS`（365 日）で決まり、
+  API からは短くできない。そこで、**Playwright の応答の書きかえ**（`page.route` で stg の API の応答の JSON を書きかえる）で作る。
+  - 保存期限: 先生の課題の一覧・課題の詳細の応答の `expiresAt` を、いまから 3 日後に書きかえる。
+    `classroom-detail-expires-at` の中の `classroom-retention-banner`、`classroom-board-retention-card` の `data-urgent="true"`、
+    `classroom-board-expiry-mark-{classroomId}` が出ることを見る。
+  - 期限切れ（生徒）: `GET /classrooms/{id}/class-assignments` の応答の `currentExpired` を `true` にし、期限内の課題へ移れることを見る。
+    行が消えたあとの形は、`POST /classrooms/verify-session` の応答を 401 にして見る。
+  - 書きかえるのは見せ方の確認だけ。stg の API を本当に通す確認（提出・一覧）は書きかえずに流す。
+- **採らない案**: DynamoDB の行（`ttl`）を直接書きかえる。コンテナには AWS の認証を置かない（`.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
+  TTL を短くして作る API を足すときは、infra の変更なので別の Issue（🧱 infra）にする。
+
 ### data-testid を使ったテスト例
 
 ```javascript
