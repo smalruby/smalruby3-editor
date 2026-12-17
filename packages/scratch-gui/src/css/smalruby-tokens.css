@@ -111,6 +111,22 @@ $color-seat-returned-text: #7a3e00;
 $color-seat-not-started: #eceef3;
 $color-seat-not-started-text: $text-primary;
 
+/* ［いまの様子］の課題の色（#3581）。課題ごとに［授業］の並びの順で 6 色をくり返す。席を押すとメンバータブへ移るので、
+   座席の状態の色（参加済み=青・提出済み=緑・返却=だいだい・始めていない=灰）と同じ色・近い色を使わない
+   （色相を 20° 以上離す・はっきり色を付ける）。紫・赤紫・桃・黄・黄緑・水色の淡い地に濃い文字（文字は地に 6.9:1 以上） */
+$color-presence-1: #e8dcfa;
+$color-presence-1-text: #4b2a8a;
+$color-presence-2: #f6dcf9;
+$color-presence-2-text: #6e1f7a;
+$color-presence-3: #fcdde8;
+$color-presence-3-text: #8a1f4b;
+$color-presence-4: #f9f3a8;
+$color-presence-4-text: #5a4a00;
+$color-presence-5: #e6f3c4;
+$color-presence-5-text: #3f5208;
+$color-presence-6: #d2f0f2;
+$color-presence-6-text: #0d5660;
+
 /* 押せないボタンの地と文字（クラス管理のボタン）。押せない部品は WCAG 1.4.3 の対象外なので、
    はっきり淡くして「押せない」ことを示す */
 $color-disabled: #eceef3;
