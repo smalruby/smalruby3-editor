@@ -17,6 +17,7 @@ import {
     switchFromSubmitted,
     todayAssignmentOf,
 } from '../../../src/lib/classroom-class-assignments.js';
+import { buildAssignmentSections } from '../../../src/lib/classroom-group-utils.js';
 
 const list = {
     groupId: 'g1',
@@ -170,6 +171,69 @@ describe('classAssignmentGroups', () => {
             const reversed = base([pin, item('s5', '2026-12-10'), item('s3', '2026-12-10')]);
             expect(ids(classAssignmentGroups(reversed, now, tz, { numberOf: { s3: 3, s5: 5 } }).past)).toEqual([
                 [null, ['s5', 's3']],
+            ]);
+        });
+
+        test('today: lessons dated today go by the smaller session number first, like the teacher board (#3908)', () => {
+            // 📌 で別の課題を今日にしたとき、授業日が今日の課題は過ぎた課題のいちばん上に、第何時の小さい順で並ぶ。
+            const data = base([
+                pin,
+                item('t5', '2026-12-14'),
+                item('t2', '2026-12-14'),
+                item('s4', '2026-12-10'),
+                item('s1', '2026-12-10'),
+                item('t3', '2026-12-14'),
+            ]);
+            const groups = classAssignmentGroups(data, now, tz, { numberOf: { t5: 5, t2: 2, t3: 3, s4: 4, s1: 1 } });
+            expect(ids(groups.past)).toEqual([[null, ['t2', 't3', 't5', 's4', 's1']]]);
+            // 第何時が分からない今日の課題は、番号のある課題の後ろに作った順（先生の［授業］と同じ）。
+            const mixed = base([pin, item('x1', '2026-12-14'), item('t4', '2026-12-14'), item('x2', '2026-12-14')]);
+            expect(ids(classAssignmentGroups(mixed, now, tz, { numberOf: { t4: 4 } }).past)).toEqual([
+                [null, ['t4', 'x1', 'x2']],
+            ]);
+            // 📌 が無くても、帯に出なかった授業日が今日の課題は第何時の小さい順（帯は名前順で 1 つ選ぶ）。
+            const unpinned = {
+                ...base([
+                    item('t5', '2026-12-14', { name: 'あ' }),
+                    item('t3', '2026-12-14', { name: 'う' }),
+                    item('t2', '2026-12-14', { name: 'い' }),
+                    item('s1', '2026-12-10'),
+                ]),
+                todayAssignmentId: null,
+            };
+            const unpinnedGroups = classAssignmentGroups(unpinned, now, tz, {
+                numberOf: { t5: 5, t3: 3, t2: 2, s1: 1 },
+            });
+            expect(unpinnedGroups.today.assignment.classroomId).toBe('t5');
+            expect(ids(unpinnedGroups.past)).toEqual([[null, ['t2', 't3', 's1']]]);
+        });
+
+        test('today and past: the student list keeps the same order as the teacher board (#3908)', () => {
+            // 先生の［授業］（buildAssignmentSections）の「今日の課題」と「過ぎた課題」から 📌 を除いた並びと、
+            // 生徒の一覧の行の並びが同じになる。先生の画面は利用者の時間帯で今日を決めるので、
+            // UTC−11〜UTC+11 の時間帯で 12/14 になる UTC の正午にする（CI は UTC、手元は日本時間）。
+            const noon = Date.UTC(2026, 11, 14, 12, 0);
+            const assignments = [
+                pin,
+                item('t5', '2026-12-14'),
+                item('x1', '2026-12-14'),
+                item('t2', '2026-12-14'),
+                item('s4', '2026-12-10'),
+                item('s1', '2026-12-10'),
+                item('t3', '2026-12-14'),
+                item('u2', '2026-12-20'),
+            ];
+            const numberOf = { t5: 5, t2: 2, t3: 3, s4: 4, s1: 1, u2: 2 };
+            const [teacher] = buildAssignmentSections(assignments, [], { numberOf, now: noon, todayId: 'pin' });
+            const student = classAssignmentGroups(base(assignments), noon, tz, { numberOf });
+            expect(teacher.current.map((c) => c.classroomId)).toEqual(['pin', 't2', 't3', 't5', 'x1', 's4', 's1']);
+            expect(ids(student.past)).toEqual([
+                [
+                    null,
+                    teacher.current
+                        .map((c) => c.classroomId)
+                        .filter((id) => id !== student.today.assignment.classroomId),
+                ],
             ]);
         });
 

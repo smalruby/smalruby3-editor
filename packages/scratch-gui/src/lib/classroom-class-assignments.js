@@ -93,11 +93,12 @@ const todayAssignmentOf = (data, now) => {
 /**
  * 生徒の「課題の一覧」の並び（#3808）。生徒は「いちばん上が今日の授業」と思って押すので、
  * 1. 今日の課題（`todayAssignmentOf`。📌 か、授業日が今日）は一覧の上の帯にだけ出す（一覧の行から外す）。
- * 2. 授業日が今日かそれより前の課題（過ぎた課題）を**新しい順**に並べる。
+ * 2. 授業日が今日かそれより前の課題（過ぎた課題）を**新しい順**に並べる。授業日が今日の課題（帯に出なかったもの）は
+ *    いちばん上で、先生の［授業］の今日のまとまりと同じく第何時の小さい順（#3908）。
  * 3. 授業日が先の課題と未定の課題は「これからの課題」にまとめる（画面では閉じておく）。先の課題は
  *    授業日の近い順、未定の課題はその後ろに第何時の順で並べる。
  * 同じ授業日の課題は、先生の［授業］（`buildAssignmentSections`）と同じ `compareLessonOrder` で第何時の順に並べる
- * （過ぎた課題は大きい順、先の課題は小さい順・#3874）。第何時が分からない課題は、サーバーの順（作った順）で決める。
+ * （今日の課題と先の課題は小さい順、今日より前の課題は大きい順・#3874・#3908）。第何時が分からない課題は、サーバーの順（作った順）で決める。
  * どちらもトピックの節に分け、トピックはクラスの順（`classAssignmentSections` と同じ）。
  * 「授業をした課題か」は授業日で決める（生徒の参加の記録で決める形は、あとの EPIC）。
  * @param {?object} data - class-assignments の応答
@@ -128,7 +129,15 @@ const classAssignmentGroups = (data, now, timeZone, { numberOf = {} } = {}) => {
         else if (key <= todayKey) past.push(entry);
         else upcoming.push(entry);
     });
-    past.sort((a, b) => compareLessonOrder('past', a, b));
+    // 授業日が今日の課題（📌 で別の課題を今日にしたときや、授業日が今日の課題が 2 つ以上あるときに帯に出なかったもの）は、
+    // 先生の［授業］の今日のまとまりと同じく第何時の小さい順でいちばん上に置く（#3908）。
+    // 今日より前の課題は新しい順（同じ日は第何時の大きい順）。
+    past.sort((a, b) => {
+        const ta = a.date === todayKey ? 0 : 1;
+        const tb = b.date === todayKey ? 0 : 1;
+        if (ta !== tb) return ta - tb;
+        return compareLessonOrder(ta === 0 ? 'upcoming' : 'past', a, b);
+    });
     upcoming.sort((a, b) => compareLessonOrder('upcoming', a, b));
     undecided.sort((a, b) => compareLessonOrder('undecided', a, b));
     const later = [...upcoming, ...undecided].map((e) => e.item);
