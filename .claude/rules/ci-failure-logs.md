@@ -88,5 +88,7 @@ bin/bot-gh api repos/smalruby/smalruby3-editor/check-runs/<job id>/annotations \
 - **integration-test-gui の shard が 50 件以上まとめて落ちる（WebGL の案内の画面がクリックをふさぐ）**:
   `ElementClickInterceptedError ... webgl-modal_modal-overlay`。GPU の無い runner で、新しい Chrome が
   SwiftShader へ自動で切り替えず WebGL が使えないため、と見ている。`test/helpers/browser-webgl-args.js` の
-  `chromeWebglArgs` で SwiftShader の引数を渡す。それでも出たときは、`loadUri` かクリックの失敗
+  `chromeWebglArgs` で `--enable-unsafe-swiftshader` を渡す。それでも出たときは、`loadUri` かクリックの失敗
   （`enhanceError`）が `WebGL is not available in the test Chrome` と WebGL の様子をエラーに出す。
+  `--use-angle=swiftshader` は付けない（画面の合成まで SwiftShader に回って描画が 4 分の 1 ほどに落ち、
+  レッスンのテストの時間切れ・配置の読み取りのずれが出た。blocks のテストの `element not interactable` も同じ原因と見ている）。
