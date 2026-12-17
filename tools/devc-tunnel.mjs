@@ -22,6 +22,7 @@ import path from 'node:path';
 function mux(input, output, opts) {
   const net = opts.net;
   const OPEN = 1, DATA = 2, CLOSE = 3;
+  const MAX_FRAME = 1024 * 1024;
   const socks = new Map();
   let nextId = opts.idBase;
   let paused = false;
@@ -72,6 +73,16 @@ function mux(input, output, opts) {
     buf = buf.length ? Buffer.concat([buf, chunk]) : chunk;
     while (buf.length >= 9) {
       const len = buf.readUInt32BE(5);
+      // DATA frames carry one socket chunk (64 KiB or so). A hostile peer could
+      // announce a huge length and keep sending, growing this buffer forever.
+      if (len > MAX_FRAME) {
+        log(`frame too large (${len} bytes); dropping the stream`);
+        buf = Buffer.alloc(0);
+        for (const s of socks.values()) s.destroy();
+        socks.clear();
+        opts.onBadPeer();
+        return;
+      }
       if (buf.length < 9 + len) break;
       const type = buf.readUInt8(0), id = buf.readUInt32BE(1);
       const payload = buf.subarray(9, 9 + len);
@@ -111,7 +122,7 @@ function mux(input, output, opts) {
 const REMOTE = `
 ${mux.toString()}
 const cfg = JSON.parse(process.argv[1]);
-const m = mux(process.stdin, process.stdout, { net: require('node:net'), listen: cfg.listen, allow: cfg.allow, idBase: 1, name: 'container' });
+const m = mux(process.stdin, process.stdout, { net: require('node:net'), listen: cfg.listen, allow: cfg.allow, idBase: 1, name: 'container', onBadPeer: () => process.exit(1) });
 process.stdin.on('end', () => process.exit(0));
 process.stdout.on('error', () => process.exit(0));
 `;
@@ -167,7 +178,7 @@ function connect() {
   const remoteCfg = { listen: args.R, allow: args.L.map((l) => l.target) };
   const child = spawn('docker', ['exec', '-i', cid, 'node', '-e', REMOTE, JSON.stringify(remoteCfg)],
     { stdio: ['pipe', 'pipe', 'inherit'] });
-  const m = mux(child.stdout, child.stdin, { net, listen: [], allow: args.R.map((r) => r.target), idBase: 2, name: 'host' });
+  const m = mux(child.stdout, child.stdin, { net, listen: [], allow: args.R.map((r) => r.target), idBase: 2, name: 'host', onBadPeer: () => child.kill() });
   current = { child, m };
   log(`connected to ${cid.slice(0, 12)}`);
   child.stdin.on('error', () => {});

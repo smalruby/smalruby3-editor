@@ -178,3 +178,32 @@ setTimeout(() => { process.stderr.write('REPLY ' + got.toString('hex') + '\\n');
         secret.close();
     }
 });
+
+test('the host drops the stream when the container announces a frame larger than 1 MiB', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'devc-tunnel-'));
+    const evil = path.join(dir, 'evil.mjs');
+    writeFileSync(
+        evil,
+        `const f = Buffer.alloc(9); f.writeUInt8(2, 0); f.writeUInt32BE(1, 1); f.writeUInt32BE(0xffffffff, 5);
+process.stdout.write(f);
+process.stdout.write(Buffer.alloc(65536));
+setInterval(() => {}, 1000);
+`,
+    );
+    const docker = path.join(dir, 'docker');
+    writeFileSync(docker, `#!/bin/sh\nexec "${process.execPath}" "${evil}"\n`);
+    chmodSync(docker, 0o755);
+    const child = spawn(process.execPath, [TUNNEL, '--container', 'c-test', '-R', `${await freePort()}`], {
+        env: {...process.env, PATH: `${dir}:${process.env.PATH}`},
+        stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    let log = '';
+    child.stderr.on('data', (d) => (log += d));
+    try {
+        await retry(() => (/reconnecting/.test(log) ? Promise.resolve() : Promise.reject(new Error('wait'))), 40);
+        assert.match(log, /frame too large \(4294967295 bytes\)/);
+    } finally {
+        child.kill();
+        rmSync(dir, {recursive: true, force: true});
+    }
+});
