@@ -11,6 +11,7 @@ import configureStore from 'redux-mock-store';
 import ClassroomModal from '../../../src/containers/classroom-modal.jsx';
 import { clearPendingKickRequest } from '../../../src/lib/classroom-kick-request-storage.js';
 import { LAST_SEATS_STORAGE_KEY } from '../../../src/lib/classroom-last-seats-storage.js';
+import classroomReducer, { classroomInitialState } from '../../../src/reducers/classroom.js';
 
 const mockLookupClassroom = jest.fn();
 const mockJoinClassroom = jest.fn();
@@ -341,5 +342,114 @@ describe('ClassroomModal: start from the starter after a reload, not submitted y
         expect(mockProps.statusCheckedSeq).toBe(1);
         expect(mockProps.offerStarter).toBe(true);
         expect(mockProps.offerCurrentSubmission).toBe(false);
+    });
+});
+
+describe('ClassroomModal: wrong seat after moving to another assignment (#3871)', () => {
+    // A session moved by the list, the stream or a URL holds no join code (the move does not tell it).
+    const MOVED = { ...SESSION, joinCode: null };
+    const flush = async () => {
+        for (let i = 0; i < 8; i++) await Promise.resolve();
+    };
+
+    beforeEach(() => {
+        mockProps = null;
+        mockLookupClassroom.mockReset();
+        mockJoinClassroom.mockReset();
+        mockVerifySession.mockReset();
+        mockLeaveClassroom.mockReset();
+        mockVerifySession.mockResolvedValue({
+            valid: true,
+            hasAssignment: false,
+            submission: null,
+            joinCode: 'XYZ789',
+        });
+        mockLeaveClassroom.mockResolvedValue({});
+        mockLookupClassroom.mockResolvedValue(lookup());
+        window.localStorage.clear();
+        clearPendingKickRequest();
+    });
+
+    test('keeps the join code the session check answers in the session', async () => {
+        const store = renderModal(MOVED);
+        await act(flush);
+        const set = store.getActions().filter((a) => a.type === 'scratch-gui/classroom/SET_SESSION');
+        expect(set.length).toBeGreaterThan(0);
+        expect(set[set.length - 1]).toEqual(expect.objectContaining({ joinCode: 'XYZ789', sessionToken: 'tok' }));
+    });
+
+    test('keeps the Rubytee setting the same check answers when it puts the join code in', async () => {
+        // The teacher turned Rubytee on after the student moved: the check says so, and putting the
+        // join code in the session must not set the old value back.
+        mockVerifySession.mockResolvedValue({
+            valid: true,
+            hasAssignment: false,
+            submission: null,
+            joinCode: 'XYZ789',
+            rubytee: { enabled: true },
+        });
+        const store = renderModal({ ...MOVED, rubyteeEnabled: false });
+        await act(flush);
+        const state = store
+            .getActions()
+            .reduce(classroomReducer, { ...classroomInitialState, ...MOVED, rubyteeEnabled: false });
+        expect(state.joinCode).toBe('XYZ789');
+        expect(state.rubyteeEnabled).toBe(true);
+    });
+
+    test("goes to the same assignment's seat selection with the join code the server answers", async () => {
+        const store = renderModal(MOVED);
+        await act(async () => {
+            await mockProps.onWrongSeat();
+        });
+        expect(mockLookupClassroom).toHaveBeenCalledWith('XYZ789');
+        expect(mockLeaveClassroom).toHaveBeenCalledWith('tok', 'c1');
+        expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(mockProps.phase).toBe('student-seat');
+        expect(mockProps.previousSeat).toBeNull();
+    });
+
+    test('picking another seat joins the same assignment with that seat', async () => {
+        mockJoinClassroom.mockResolvedValue({
+            classroomId: 'c1',
+            groupId: 'g1',
+            className: '1年1組',
+            assignmentName: '課題',
+            seatNumber: 5,
+            memberId: 'm5',
+            sessionToken: 'tok5',
+        });
+        const store = renderModal(MOVED);
+        await act(async () => {
+            await mockProps.onWrongSeat();
+        });
+        expect(mockProps.phase).toBe('student-seat');
+        act(() => mockProps.onSelectSeat(5));
+        await act(async () => {
+            await mockProps.onConfirmJoin();
+            await flush();
+        });
+        expect(mockJoinClassroom).toHaveBeenCalledWith('XYZ789', 5, null, null);
+        expect(
+            store
+                .getActions()
+                .filter((a) => a.type === 'scratch-gui/classroom/SET_SESSION')
+                .pop(),
+        ).toEqual(expect.objectContaining({ joinCode: 'XYZ789', seatNumber: 5, sessionToken: 'tok5' }));
+    });
+
+    test('says why and what to do when the assignment has no join code', async () => {
+        mockVerifySession.mockResolvedValue({ valid: true, hasAssignment: false, submission: null, joinCode: null });
+        const store = renderModal(MOVED);
+        await act(async () => {
+            await mockProps.onWrongSeat();
+        });
+        expect(mockLookupClassroom).not.toHaveBeenCalled();
+        expect(mockLeaveClassroom).not.toHaveBeenCalled();
+        expect(store.getActions().map((a) => a.type)).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(mockProps.phase).toBe('student-status');
+        expect(mockProps.errorTitle).toBe('Could not switch seats');
+        expect(mockProps.error).toMatch(/teacher/);
+        expect(mockProps.isLoading).toBe(false);
     });
 });

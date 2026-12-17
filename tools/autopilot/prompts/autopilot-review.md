@@ -192,6 +192,22 @@ console.log(learnedRuleFilesFor(files).join("\n"));
 | **Question** | **基本は自分で直す**（`phases.js` の既定方針 `fix-or-followup`）。**よほど大変・効果が小さい**と判断して見送るときも、何もしないで終わらせず **follow-up の sub-issue を作り**、`handling` に `見送り: <理由>。#<番号> で対応` と書く（作り方は下記）。**仕様・方針の選択が人間にしかできないもの**（どちらの挙動にするか、何を残すか）だけは直さず `人間の判断に委ねる: <選んでほしいこと>` と書く（Review フェーズはどのみち `🙋 HITL` で人間に渡るので、追加の HITL 分岐は不要） |
 | **FYI** | **簡単に直せるものは自分で直す**（既定方針 `fix-if-easy`）。ただし次のどれかに当たるものは直さず、`handling` に `見送り: <理由>` と書く: ① **振る舞いが変わる**（ユーザー・API 利用者から見える挙動や出力が変わる）② **設定値が増える**（env・settings・URL パラメータ・localStorage キーなど）③ **infra（`infra/**`）の変更が要る**。情報共有だけの FYI（確認したことの記録など）は直すものが無いので `見送り: 情報共有のみ` でよい |
 
+**見送った FYI は台帳に書く**（#3911 の P6。情報共有だけのものは除く）。大きめの FYI の見送りは人間に確かめてもらわず、
+リリース確認で同じような見送りが 2 回・3 回とくり返したときだけ人間の確認に載せる。そのために EPIC をまたいで数える。
+`FYI<n>` の ID はステップ 6 で振られるので、台帳には **ステップ 6 でまとめコメントの本文を作ったあと**（ID が決まってから）、
+その本文の ID で書く:
+
+```bash
+tools/autopilot/bin/autopilot-fyi-skip add --area <分野> --category <種類> --text "<指摘の要約・1 行>" \
+  --reason "<見送りの理由>" --issue "$AUTOPILOT_ISSUE" --pr <PR の番号> --ref FYI<n> [--epic <親の EPIC の番号>]
+```
+
+- 鍵は `<分野>/<種類>`（似たものをまとめる鍵）。分野は `.claude/rules/<area>/` と同じ名前（`scratch-gui` など。無ければ `general`）、
+  種類は `wording`・`layout`・`state`・`consistency`・`a11y`・`performance`・`error-handling`・`naming`・`refactor`・`test`・
+  `docs`・`security`・`other` から選ぶ（一覧の正は `tools/autopilot/src/fyi-skips.js` の `FYI_CATEGORIES`）。
+- 同じ PR の同じ指摘は二重に数えない（`--pr` と `--ref` で見分ける）ので、再レビューで書き直しても重ならない。
+- 書けなかった（コマンドが失敗した）ときもレビューは止めない。まとめコメントの `handling` はそのまま書く。
+
 **follow-up の sub-issue の作り方**（Question を見送るとき。**人間の操作なしで autopilot に乗る形にする**・#3785）:
 
 ```bash
@@ -205,6 +221,30 @@ dbid=$(bin/bot-gh api "repos/$REPO/issues/$num" --jq .id)
 bin/bot-gh api --method POST "repos/$REPO/issues/$AUTOPILOT_ISSUE/sub_issues" -F sub_issue_id="$dbid"
 ```
 
+- **EPIC の子の PR（base が `topic/...`・`AUTOPILOT_EPIC_FLOW=1`）のとき**は、上の最後の行（この Issue の sub-issue にする）の
+  かわりに、**「<EPIC> のフォローアップ」の EPIC の子**にする（#3905）。見送った直しを EPIC の外の単発の Issue にすると、
+  人間が 1 つずつマージすることになり、確認もまとめられないため。元の EPIC は、この Issue の親:
+
+  ```bash
+  EPIC=$(bin/bot-gh api "repos/$REPO/issues/$AUTOPILOT_ISSUE/parent" --jq .number 2>/dev/null || true)
+  if [ -n "$EPIC" ]; then
+    tools/autopilot/bin/epic-followup add "$EPIC" "$num" --repo "$REPO"
+    # → {"epic":<元の EPIC>,"followUpEpic":<M>,"created":true|false,"topic":"topic/...","added":[...]}
+  else
+    # 親が無い（取れない）ときは、これまでどおりこの Issue の sub-issue にする
+    bin/bot-gh api --method POST "repos/$REPO/issues/$AUTOPILOT_ISSUE/sub_issues" -F sub_issue_id="$dbid"
+  fi
+  ```
+
+  - 道具は、フォローアップの EPIC を探し（無ければ作り・2 回目からは同じものに足す）、子をその sub-issue にし、本文の行頭を
+    `autopilot-base: <フォローアップの topic>` と `autopilot-after: #<元の EPIC>` にする（元の EPIC が develop に入ってから着手する）。
+    親がフォローアップの EPIC そのもののときは、元の EPIC に読みかえて同じフォローアップの EPIC に足す。
+  - `followUps` には子（`sameCode` は書かなくてよい。本文の `autopilot-after:` が優先される）と、フォローアップの EPIC
+    （`{"number":<M>,"mode":"epic"}`）を入れる。フォローアップの EPIC は **`created` が false でも入れる**（前の run が作ったあと
+    結果を返す前に止まっていても Project に入るように。daemon は既に入っている値を上書きしない）。
+  - `epic-followup add` がエラーで終わったら、子をこの Issue の sub-issue にし（上の最後の行）、`handling` にそのことを書く
+    （follow-up を宙に浮かせない）。
+  - 🧱 infra の follow-up は、これまでどおりこの Issue の sub-issue にする（develop 宛て・infra-first）。
 - **作った follow-up は、結果ファイルの `followUps` に必ず入れる**（`createdSubIssues` は decompose 専用なので使わない）。
   daemon が Project #4 に入れ、Status・Kind=Issue・Size・`🤖 autopilot`・担当（daemon の担当）・必要なら 🙋 を付け、
   本文の行頭に `autopilot-base:`（親が topic 宛てで topic がまだあるとき）と `autopilot-after: #<親>`（親の PR が開いていて
@@ -215,7 +255,8 @@ bin/bot-gh api --method POST "repos/$REPO/issues/$AUTOPILOT_ISSUE/sub_issues" -F
   ```
   - `size`: 見立て（`small` / `middle` / `large`）。書かなければ small。
   - `sameCode`: 親の PR と同じファイル・同じコードに触るなら `true`（既定）。親のマージを待たずに着手してよいなら `false`。
-  - `mode`: 既定 `autopilot`（Sprint Backlog・🙋 なし。autopilot がそのまま着手する）。次のときだけ変える。
+  - `mode`: 既定 `autopilot`（Sprint Backlog・🙋 なし。autopilot がそのまま着手する）。次のときだけ変える
+    （`epic` は `tools/autopilot/bin/epic-followup` が作ったフォローアップの EPIC だけに使う）。
     - `ask`: 仕様・方針の選択が要る、画面が変わって動くモックアップでの同意が要る（`.claude/rules/ui-mockup-first.md`）。
       `questions`（`bin/autopilot-ask` と同じ形。選択肢と `recommended` を必ず書く）と `reason` を付ける。daemon が 🙋 を付けて
       Issue とモニターに質問を出す（本文に案を書くだけにしない・`.claude/rules/human-wait.md`）。

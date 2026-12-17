@@ -256,7 +256,8 @@ Issue は `bin/bot-gh api "repos/$AUTOPILOT_REPO/issues/$AUTOPILOT_ISSUE/comment
 - **`action:"no-change"`**: 何もしない（既存のコメントを消さない）。
 - **人間が「直して」と言った指摘を、よほど大変・効果が小さいなどの理由でこの PR では直せないとき**は、
   黙って見送らず、review フェーズと同じ手順（`autopilot-review.md` ステップ 5 の
-  「follow-up の sub-issue の作り方」）で follow-up の sub-issue を作り、まとめコメントにその番号を書く。
+  「follow-up の sub-issue の作り方」。EPIC の子の PR なら「<EPIC> のフォローアップ」の EPIC の子にする手順も同じ）で
+  follow-up を作り、まとめコメントにその番号を書く。
   人間の指示に反するので、出口は (c)（人間に確認）にする。
 - **作った follow-up は、どの出口でも結果ファイルの `followUps` に入れる**（形と `mode` の選び方は `autopilot-review.md`
   ステップ 5 と同じ）。daemon が人間の操作なしで Project #4 に入れて autopilot に乗せる（#3785）。worker は Project・🙋・

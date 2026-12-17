@@ -165,7 +165,7 @@ function validateAssist(obj, errors) {
 }
 
 /** follow-up の扱い（phases.js の FOLLOW_UP_MODES と同じ。contract.js は判断を持たないので値の一覧だけ持つ） */
-const VALID_FOLLOW_UP_MODES = ['autopilot', 'ask', 'human-task'];
+const VALID_FOLLOW_UP_MODES = ['autopilot', 'ask', 'human-task', 'epic'];
 
 /**
  * 任意項目 `followUps`（worker が作った follow-up の Issue。daemon が Project に入れる・#3785）を検証する。

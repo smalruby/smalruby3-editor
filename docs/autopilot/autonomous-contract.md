@@ -115,13 +115,15 @@ Runner はこの短語を pane で検出してから `AUTOPILOT_RESULT_FILE` を
 | `number` | number（必須） | 作った Issue の番号 |
 | `size` | `"small"`\|`"middle"`\|`"large"` \| 省略 | worker の見立て。無ければ small |
 | `sameCode` | boolean \| 省略 | 親の PR と同じコードに触るか（既定 true）。true で親の PR が開いていれば、daemon が本文に `autopilot-after: #<親>` を足す |
-| `mode` | `"autopilot"` \| `"ask"` \| `"human-task"` \| 省略 | 既定 `autopilot`（Sprint Backlog・🙋 なし）。`ask` は仕様・方針の選択やモックアップが要るもの（Sprint Backlog + 🙋 + 質問）。`human-task` は人間しかできない作業（Backlog + 🙋） |
+| `mode` | `"autopilot"` \| `"ask"` \| `"human-task"` \| `"epic"` \| 省略 | 既定 `autopilot`（Sprint Backlog・🙋 なし）。`ask` は仕様・方針の選択やモックアップが要るもの（Sprint Backlog + 🙋 + 質問）。`human-task` は人間しかできない作業（Backlog + 🙋）。`epic` は `tools/autopilot/bin/epic-followup` が作った「<EPIC> のフォローアップ」の EPIC（Kind=EPIC・In Progress・AI Status=EPIC Decomposed・🙋。base / after は書かない・#3905） |
 | `questions` | object[] | `mode:"ask"` のときだけ・必須。`questions[]` と同じ形。daemon が follow-up の Issue とモニターに出す |
 | `reason` | string \| 省略 | 何を判断してほしいか（質問のコメントの「理由」に出る） |
 
 daemon がすること（既に値があるものは上書きしない・閉じた Issue は入れない）:
 
-- Project に入れて Status（`human-task` は Backlog、ほかは Sprint Backlog）・Kind=Issue・Size を書く。
+- Project に入れて Status（`human-task` は Backlog、ほかは Sprint Backlog）・Kind=Issue・Size を書く
+  （`epic` は Status=In Progress・Kind=EPIC・AI Status=EPIC Decomposed）。
+- 本文に `autopilot-after:` が既にあれば（親でない番号でも）足さない（フォローアップの EPIC の子は元の EPIC を待つ）。
 - `🤖 autopilot` を付け、担当がいなければ daemon の担当（`AUTOPILOT_ASSIGNEE`）を付ける。`ask` / `human-task` は 🙋 も付ける。
 - 本文の行頭に、無ければ `autopilot-base: <topic>`（親の base が `topic/...` で、その topic がまだあるとき。🧱 infra は除く）と
   `autopilot-after: #<親>`（親の PR が開いていて `sameCode` が false でないとき。`human-task` は除く）を足す。
