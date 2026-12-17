@@ -13,6 +13,7 @@ import React from 'react';
 import { Provider } from 'react-redux';
 import { combineReducers, createStore } from 'redux';
 import ClassroomTeacherModalHost from '../../../src/containers/classroom-teacher-modal-host.jsx';
+import log from '../../../src/lib/log.js';
 import ResponsiveGui from '../../../src/lib/responsive-gui.jsx';
 import classroomReducer, { openTeacherModal } from '../../../src/reducers/classroom.js';
 
@@ -37,6 +38,7 @@ jest.mock('../../../src/components/mobile-gui/mobile-gui.jsx', () => {
 });
 
 let mockMounts = 0;
+let mockThrow = false;
 jest.mock('../../../src/containers/classroom-teacher-modal.jsx', () => {
     const { useState } = jest.requireActual('react');
     const PropTypes = jest.requireActual('prop-types');
@@ -47,6 +49,7 @@ jest.mock('../../../src/containers/classroom-teacher-modal.jsx', () => {
             return 'クラスの一覧';
         });
         if (!visible) return null;
+        if (mockThrow) throw new Error('teacher screen broke');
         return (
             <div>
                 <span data-testid="screen">{screenState}</span>
@@ -78,6 +81,7 @@ const makeStore = () =>
 
 beforeEach(() => {
     mockMounts = 0;
+    mockThrow = false;
     mockUseIsNarrowScreen.mockReset();
 });
 
@@ -134,6 +138,30 @@ describe('ResponsiveGui keeps the teacher class management (#3878)', () => {
         expect(screen.getAllByTestId('screen')).toHaveLength(1);
         expect(screen.getByTestId('screen')).toHaveTextContent('1年1組・授業');
         expect(mockMounts).toBe(1);
+    });
+});
+
+describe('ResponsiveGui catches an error of the teacher class management (#3878)', () => {
+    test('クラス管理が落ちても真っ白にせず、再読み込みの画面を出す（<GUI> の中にいたときと同じ）', () => {
+        mockUseIsNarrowScreen.mockReturnValue(false);
+        mockThrow = true;
+        const store = makeStore();
+        const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+        const logSpy = jest.spyOn(log, 'error').mockImplementation(() => {});
+        render(
+            <Provider store={store}>
+                <ResponsiveGui />
+            </Provider>,
+        );
+        act(() => {
+            store.dispatch(openTeacherModal());
+        });
+        expect(logSpy).toHaveBeenCalled();
+        spy.mockRestore();
+        logSpy.mockRestore();
+
+        expect(screen.getByTestId('mock-gui')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
     });
 });
 

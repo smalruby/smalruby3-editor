@@ -1,8 +1,10 @@
 import PropTypes from 'prop-types';
 import React, { createContext, useContext } from 'react';
 import { useSelector } from 'react-redux';
+import CrashMessage from '../components/crash-message/crash-message.jsx';
 import { shouldMountTeacherModal } from '../lib/classroom-teacher-work.js';
 import ConnectedIntlProvider from '../lib/connected-intl-provider.jsx';
+import log from '../lib/log.js';
 import ClassroomTeacherModal from './classroom-teacher-modal.jsx';
 
 /**
@@ -10,6 +12,56 @@ import ClassroomTeacherModal from './classroom-teacher-modal.jsx';
  * <GUI>, so the host inside <GUI> draws nothing (#3878).
  */
 const HostedAboveGuiContext = createContext(false);
+
+// Over the whole page, like the crash page <GUI> shows in place of itself.
+const CRASH_COVER_STYLE = { position: 'fixed', inset: 0, zIndex: 2000 };
+
+/**
+ * The error boundary for class management above <GUI> (#3878).
+ *
+ * Inside <GUI>, its error boundary ('Top Level App') caught an error of class
+ * management and showed the crash page. Above <GUI> nothing would catch it, and
+ * the whole page would go blank. This shows the same crash page over the page.
+ * An error boundary has to be a class component.
+ */
+class AboveGuiErrorBoundary extends React.Component {
+    static getDerivedStateFromError(error) {
+        return { error };
+    }
+
+    constructor(props) {
+        super(props);
+        this.state = { error: null };
+    }
+
+    componentDidCatch(error, errorInfo) {
+        log.error(
+            [
+                `Unhandled Error with action='Classroom Teacher': ${error && error.stack}`,
+                `Component stack: ${errorInfo && errorInfo.componentStack}`,
+            ].join('\n'),
+        );
+    }
+
+    handleReload() {
+        window.location.replace(window.location.origin + window.location.pathname);
+    }
+
+    render() {
+        if (this.state.error) {
+            return (
+                <div style={CRASH_COVER_STYLE}>
+                    <CrashMessage onReload={this.handleReload} />
+                </div>
+            );
+        }
+        return this.props.children;
+    }
+}
+
+AboveGuiErrorBoundary.propTypes = {
+    children: PropTypes.node,
+};
 
 /**
  * Keeps the teacher's class management mounted after its first open (#1990).
@@ -54,8 +106,8 @@ ClassroomTeacherModalHost.propTypes = {
  * on half the screen), and <GUI> is made again then. Inside it, class
  * management would be made again too, and the teacher would land on the class
  * list instead of the class and tab that were open. Here, at the same place in
- * both layouts, it stays as it was. <GUI> brings its own IntlProvider, so this
- * one brings one too.
+ * both layouts, it stays as it was. <GUI> brings its own IntlProvider and error
+ * boundary, so this one brings them too.
  * @param {object} props - component props
  * @param {React.ReactNode} props.children - <GUI> or <MobileGui>
  * @returns {React.ReactElement} the children and class management
@@ -64,7 +116,9 @@ const ClassroomTeacherModalAboveGui = ({ children }) => (
     <HostedAboveGuiContext.Provider value>
         {children}
         <ConnectedIntlProvider>
-            <ClassroomTeacherModalHost aboveGui />
+            <AboveGuiErrorBoundary>
+                <ClassroomTeacherModalHost aboveGui />
+            </AboveGuiErrorBoundary>
         </ConnectedIntlProvider>
     </HostedAboveGuiContext.Provider>
 );
