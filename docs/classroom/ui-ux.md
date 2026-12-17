@@ -1267,8 +1267,8 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `kick_request` | 退室依頼 | `result`（`sent` / `error` / `canceled`（ダイアログの「やめる」）/ `approved` / `rejected`（却下・1 時間の期限切れ））・`seconds`（`sent` は番号選びを出してから。`approved` / `rejected` は送ってから。リロードをまたぐと無し） |
 | `start_view` | 始め方（参加完了・課題パネルの最後のページ）を出した | `main`（`current` / `previous` / `starter` / `keep` / `lesson`）・`others_count`（ほかの始め方の数） |
 | `start_choose` | 始め方を選んだ | `kind`（選んだ始め方）・`via`（`main` / `others`）・`others_opened`（「ほかの始め方」を開いたか）・`seconds`（始め方を出してから） |
-| `welcome_view` | おかえりなさいを出した（出したあとの状態の確かめが**成功してから** 1 回。主ボタンが決まってから。セッションが切れていた・退室させられていた・URL で入り直したときは送らない） | `main`（`continue` / `this_submission` / `starter` / `lesson`） |
-| `welcome_action` | おかえりなさいで押した | `button`（`continue` / `continue_as_is` / `this_submission` / `starter` / `lesson` / `assignment` / `peer` / `wrong_seat` / `reload` / `leave`）・`kind`（`reload` のとき開いたもの）・`main`・`seconds`（おかえりなさいを出してから） |
+| `welcome_view` | おかえりなさいを出した（出したあとの状態の確かめが**成功してから** 1 回。主ボタンが決まってから。セッションが切れていた・退室させられていた・URL で入り直したときは送らない）。クラスのストリームに置きかわったおかえりなさい（今日の課題がいまの課題でないとき）も同じ決まりで送る | `main`（`continue` / `this_submission` / `starter` / `lesson`。ストリームのときは `today`＝今日の課題の［はじめる］） |
+| `welcome_action` | おかえりなさいで押した（ストリームのおかえりなさいもふくむ） | `button`（`continue` / `continue_as_is` / `this_submission` / `starter` / `lesson` / `assignment` / `peer` / `wrong_seat` / `reload` / `leave`。ストリームのときは `today`（今日の課題の［はじめる］）/ `continue_as_is`・`lesson`（「いまの課題」の行の「このまま つづける」「レッスンを続ける」）/ `submit_current`（「この作品を出す」）/ `submit_previous`（「前回の作品を出す」）/ `class_list`（「課題の一覧」）/ `wrong_seat` / `leave`）・`kind`（`reload` のとき開いたもの）・`main`・`seconds`（おかえりなさいを出してから） |
 | `leave_class` | 「クラスから出る」の確認 | `result`（`confirm` / `cancel`） |
 | `submit_open` | 提出の確認を開いた | `from`（`menu_bar` / `drawer` / `lessons_library` / `lesson_clear`）・`state`（`first` / `resubmit` / `returned`） |
 | `submit_result` | 提出の確認の結果 | `result`（`done` / `cancel` / `error` / `expired`（セッション切れ）/ `convert_error`（Ruby をブロックに直せなかった））・`seconds`（確認を開いてから） |

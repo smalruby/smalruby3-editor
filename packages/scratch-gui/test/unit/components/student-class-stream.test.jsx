@@ -14,6 +14,7 @@ import {
     StudentStreamTodayBadge,
 } from '../../../src/components/classroom-modal/student-class-stream.jsx';
 import StudentSubmitDone from '../../../src/components/classroom-modal/student-submit-done.jsx';
+import { resetClassroomStudentViews } from '../../../src/lib/classroom-student-analytics.js';
 
 jest.mock('../../../src/containers/modal.jsx', () => ({
     __esModule: true,
@@ -508,6 +509,124 @@ describe('ClassroomModal with the class stream', () => {
             expect(screen.getByTestId('stub-assignment-panel')).toBeInTheDocument();
             expect(screen.queryByTestId('classroom-stream-today')).toBeNull();
             expect(screen.queryByTestId('classroom-open-class-assignments')).toBeNull();
+        });
+    });
+
+    describe('GA on the welcome back stream (#3917)', () => {
+        beforeEach(() => resetClassroomStudentViews());
+
+        const welcomeCalls = (onTrack, action) => onTrack.mock.calls.filter(([a]) => a === action);
+        // The welcome back stream, its status check answered once (statusCheckedSeq 0 → 1).
+        const renderChecked = (props = {}) => {
+            const onTrack = jest.fn();
+            const clock = { t: 1000 };
+            const now = () => clock.t;
+            const base = {
+                classStream: { today: today(), previous: previous(), current: current() },
+                classroomState: { classroomId: 'c1', groupId: 'g1', className: '6年1組', seatNumber: 12 },
+                now,
+                onTrack,
+                ...props,
+            };
+            const modal = (over = {}) => (
+                <IntlProvider locale="en">
+                    <ClassroomModal
+                        joinedInfo={null}
+                        phase="student-status"
+                        statusCheckedSeq={0}
+                        onCancelSubmit={noop}
+                        onClose={noop}
+                        onConfirmJoin={noop}
+                        onConfirmSubmit={noop}
+                        onJoinWithCode={noop}
+                        onLeaveClassroom={noop}
+                        onOpenClassAssignments={noop}
+                        onRefreshStudentStatus={noop}
+                        onSelectClassAssignment={noop}
+                        onSelectSeat={noop}
+                        onSubmitPrevious={noop}
+                        onWrongSeat={noop}
+                        {...base}
+                        {...over}
+                    />
+                </IntlProvider>
+            );
+            const view = render(modal());
+            const rerender = (over) => view.rerender(modal(over));
+            return { onTrack, clock, rerender };
+        };
+
+        test('welcome_view once the status check made after it came up has succeeded (main=today)', () => {
+            const { onTrack, rerender } = renderChecked({ isLoading: true });
+            expect(welcomeCalls(onTrack, 'welcome_view')).toHaveLength(0);
+            rerender({ isLoading: false, statusCheckedSeq: 1 });
+            expect(welcomeCalls(onTrack, 'welcome_view')).toEqual([['welcome_view', { main: 'today' }]]);
+            // Another check on the same screen does not send it again.
+            rerender({ isLoading: false, statusCheckedSeq: 2 });
+            expect(welcomeCalls(onTrack, 'welcome_view')).toHaveLength(1);
+        });
+
+        test('no welcome_view before the check answers (a dead session never saw this screen)', () => {
+            const { onTrack, rerender } = renderChecked();
+            rerender({ isLoading: false });
+            expect(welcomeCalls(onTrack, 'welcome_view')).toHaveLength(0);
+        });
+
+        test('the stream that replaces the join complete screen is not the welcome back', () => {
+            const { onTrack, rerender } = renderChecked({
+                phase: 'student-joined',
+                joinedInfo: { className: '6年1組', seatNumber: 12, assignmentName: '第1時' },
+            });
+            rerender({
+                phase: 'student-joined',
+                joinedInfo: { className: '6年1組', seatNumber: 12, assignmentName: '第1時' },
+                statusCheckedSeq: 1,
+            });
+            fireEvent.click(screen.getByTestId('classroom-stream-today-start'));
+            expect(welcomeCalls(onTrack, 'welcome_view')).toHaveLength(0);
+            expect(welcomeCalls(onTrack, 'welcome_action')).toHaveLength(0);
+        });
+
+        test.each([
+            ['classroom-stream-today-start', 'today'],
+            ['classroom-stream-current-continue', 'continue_as_is'],
+            ['classroom-stream-current-submit', 'submit_current'],
+            ['classroom-stream-previous-submit', 'submit_previous'],
+            ['classroom-open-class-assignments', 'class_list'],
+            ['classroom-stream-wrong-seat', 'wrong_seat'],
+            ['classroom-leave', 'leave'],
+        ])('%s sends welcome_action button=%s with the seconds since it came up', (testId, button) => {
+            const { onTrack, clock, rerender } = renderChecked();
+            rerender({ statusCheckedSeq: 1 });
+            clock.t = 6000;
+            fireEvent.click(screen.getByTestId(testId));
+            expect(welcomeCalls(onTrack, 'welcome_action')).toEqual([
+                ['welcome_action', { button, main: 'today', seconds: 5 }],
+            ]);
+        });
+
+        test('a lesson not cleared yet: 「レッスンを続ける」 is button=lesson', () => {
+            const { onTrack, rerender } = renderChecked({
+                lessonStatus: { cleared: false },
+                studentLesson: { submitWork: true, challenges: [{ id: 'x' }] },
+                onStartLesson: noop,
+            });
+            rerender({ statusCheckedSeq: 1 });
+            fireEvent.click(screen.getByTestId('classroom-stream-current-continue'));
+            expect(welcomeCalls(onTrack, 'welcome_action')[0][1]).toMatchObject({ button: 'lesson', main: 'today' });
+        });
+
+        test('the handlers still run', () => {
+            const onSelectClassAssignment = jest.fn();
+            const onSubmitPrevious = jest.fn();
+            const onOpenClassAssignments = jest.fn();
+            renderChecked({ onSelectClassAssignment, onSubmitPrevious, onOpenClassAssignments });
+            fireEvent.click(screen.getByTestId('classroom-stream-today-start'));
+            fireEvent.click(screen.getByTestId('classroom-stream-previous-submit'));
+            fireEvent.click(screen.getByTestId('classroom-open-class-assignments'));
+            expect(onSelectClassAssignment).toHaveBeenCalledWith(today().assignment);
+            expect(onSubmitPrevious).toHaveBeenCalledWith(previous());
+            expect(onOpenClassAssignments).toHaveBeenCalled();
         });
     });
 });
