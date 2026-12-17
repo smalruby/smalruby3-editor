@@ -85,9 +85,9 @@ const REVIEW_RE = /<!--\s*autopilot-release-review\s+round=(\d+)\s*-->/;
 const RESULT_RE = /<!--\s*autopilot-release-result\s+round=(\d+)(?:\s+[^>]*?)?\s*-->/;
 /** 結果のコメントに埋める機械向けのデータ（人間向けの本文は別に書く） */
 const REVIEW_DATA_RE = /<!--\s*autopilot-release-review-data\s+([\s\S]*?)\s*-->/;
-/** NG から作った sub-issue の本文に入れる目印（同じ round の同じ観点から二重に作らない） */
 /** 前の round の OK を引き継いだ答えのメモ（`release-page.js` の下書き）。後回しの候補にしない */
 const CARRY_NOTE_RE = /^round \d+ で OK・引き継ぎ$/;
+/** NG から作った sub-issue の本文に入れる目印（同じ round の同じ観点から二重に作らない） */
 const NG_RE = /<!--\s*autopilot-release-ng\s+epic=(\d+)\s+round=(\d+)\s+point=(R\d+|D\d+|C)\s*-->/g;
 
 /** topic → develop の PR のレビュー・コメントから作った sub-issue の本文に入れる目印（ref ごとに 1 つ） */

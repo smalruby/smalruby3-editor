@@ -209,16 +209,24 @@ bin/bot-gh api --method POST "repos/$REPO/issues/$AUTOPILOT_ISSUE/sub_issues" -F
   人間が 1 つずつマージすることになり、確認もまとめられないため。元の EPIC は、この Issue の親:
 
   ```bash
-  EPIC=$(bin/bot-gh api "repos/$REPO/issues/$AUTOPILOT_ISSUE/parent" --jq .number)
-  tools/autopilot/bin/epic-followup add "$EPIC" "$num" --repo "$REPO"
-  # → {"epic":<元の EPIC>,"followUpEpic":<M>,"created":true|false,"topic":"topic/...","added":[...]}
+  EPIC=$(bin/bot-gh api "repos/$REPO/issues/$AUTOPILOT_ISSUE/parent" --jq .number 2>/dev/null || true)
+  if [ -n "$EPIC" ]; then
+    tools/autopilot/bin/epic-followup add "$EPIC" "$num" --repo "$REPO"
+    # → {"epic":<元の EPIC>,"followUpEpic":<M>,"created":true|false,"topic":"topic/...","added":[...]}
+  else
+    # 親が無い（取れない）ときは、これまでどおりこの Issue の sub-issue にする
+    bin/bot-gh api --method POST "repos/$REPO/issues/$AUTOPILOT_ISSUE/sub_issues" -F sub_issue_id="$dbid"
+  fi
   ```
 
   - 道具は、フォローアップの EPIC を探し（無ければ作り・2 回目からは同じものに足す）、子をその sub-issue にし、本文の行頭を
     `autopilot-base: <フォローアップの topic>` と `autopilot-after: #<元の EPIC>` にする（元の EPIC が develop に入ってから着手する）。
     親がフォローアップの EPIC そのもののときは、元の EPIC に読みかえて同じフォローアップの EPIC に足す。
-  - `followUps` には子（`sameCode` は書かなくてよい。本文の `autopilot-after:` が優先される）と、道具が作ったときは
-    フォローアップの EPIC（`{"number":<M>,"mode":"epic"}`。`created` が false なら入れなくてよい）を入れる。
+  - `followUps` には子（`sameCode` は書かなくてよい。本文の `autopilot-after:` が優先される）と、フォローアップの EPIC
+    （`{"number":<M>,"mode":"epic"}`）を入れる。フォローアップの EPIC は **`created` が false でも入れる**（前の run が作ったあと
+    結果を返す前に止まっていても Project に入るように。daemon は既に入っている値を上書きしない）。
+  - `epic-followup add` がエラーで終わったら、子をこの Issue の sub-issue にし（上の最後の行）、`handling` にそのことを書く
+    （follow-up を宙に浮かせない）。
   - 🧱 infra の follow-up は、これまでどおりこの Issue の sub-issue にする（develop 宛て・infra-first）。
 - **作った follow-up は、結果ファイルの `followUps` に必ず入れる**（`createdSubIssues` は decompose 専用なので使わない）。
   daemon が Project #4 に入れ、Status・Kind=Issue・Size・`🤖 autopilot`・担当（daemon の担当）・必要なら 🙋 を付け、

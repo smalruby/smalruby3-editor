@@ -345,6 +345,9 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      echo '[]' > tmp/release-check-fu-subs-$N.json
    fi
    ```
+
+   `existingBodies` は、`tmp/release-check-subs-$N.json` と `tmp/release-check-fu-subs-$N.json` の両方の `body` を並べたものにする
+   （`[...subs, ...fuSubs].map((s) => s.body)`）。
 2. **topic ブランチを決める**（作る sub-issue が 1 つでもあるとき・#3003）。子が develop へ直接入った EPIC には topic が無いので、
    **develop から作ってから** sub-issue を作る（直しを topic に集め、topic への自動マージ・topic → develop の draft の PR・
    次の round の topic のプレビューを動かすため）。判断は `releaseTopicPlan`（純粋関数）、作るのはこのフェーズ（Bot）:
