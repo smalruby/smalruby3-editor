@@ -9,8 +9,8 @@
  * 直すと、どのプロジェクトにも出ない）。
  *
  * ローカルの dev server は 8601 から順に使う（scratch-gui = 8601 / Admin SPA = 8602）。
- * bin/devc で別の workspace のコンテナを並べて起動すると、トンネルに 8603 以降のポートも
- * 割り当てる（`DEVC_FORWARD`）ため、非 prod では範囲でまとめて許可する。HTTP API v2 の
+ * bin/devc で別の workspace のコンテナを並べて起動するときは、ポートがぶつからないよう
+ * `DEVC_FORWARD` で 8603 以降のポートも使うため、非 prod では範囲でまとめて許可する。HTTP API v2 の
  * `allowOrigins` は**完全一致**で、ポートにワイルドカードは使えないので列挙する。
  */
 
