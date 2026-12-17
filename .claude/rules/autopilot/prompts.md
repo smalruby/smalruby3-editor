@@ -133,7 +133,7 @@ Issue 本文のディレクティブは **行頭のみ**で発火する（`phase
 
 - Issue ごとの隔離作業場は **`bin/autopilot-worktree create <issue>`**。
   置き場所は `<main checkout>/.autopilot-worktrees/issue-<N>`（gitignore 済み・
-  devpod では /app 配下 = bind mount で rebuild 後も永続。`$HOME` 配下は ephemeral で
+  devcontainer では /app 配下 = bind mount で rebuild 後も永続。`$HOME` 配下は ephemeral で
   stale 登録事故を起こした旧仕様なので戻さない）。
 - ブランチ名は **`topic/autopilot-<issue>`**。この接頭辞は
   `bin/autopilot-worktree`（`AUTOPILOT_BRANCH_PREFIX`）と `phases.js`

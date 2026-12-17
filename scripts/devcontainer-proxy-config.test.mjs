@@ -79,8 +79,7 @@ test('the in-container iptables firewall is gone (the rules live in the proxy ou
         '.devcontainer/post-create.sh',
         'Dockerfile',
         '.gitignore',
-        'bin/devpod-up-checked',
-        '.claude/rules/devpod-workflow.md',
+        '.claude/rules/devcontainer-workflow.md',
         '.claude/rules/host-handoff.md',
         '.claude/skills/devcontainer-setup/SKILL.md',
     ]) {
@@ -300,7 +299,7 @@ test('the dev container sits only on the internal network, without NET_ADMIN / N
     assert.doesNotMatch(app, /egress/);
     assert.match(app, /cap_drop:\n {6}- NET_ADMIN\n {6}- NET_RAW/);
     assert.doesNotMatch(app, /cap_add|privileged|network_mode|docker\.sock|pid:|ipc: host/);
-    assert.doesNotMatch(app, /^\s{4}ports:/m, 'ports are forwarded by devpod, not published');
+    assert.doesNotMatch(app, /^\s{4}ports:/m, 'ports are forwarded by bin/devc (tools/devc-tunnel.mjs), not published');
 });
 
 test('the dev container goes out only through the proxy', () => {
