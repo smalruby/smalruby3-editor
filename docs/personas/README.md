@@ -103,9 +103,9 @@
 
 ## どこで使うか
 
-- **リリース確認の AI の回の判定**: 2 回目の判定は、人間に聞かずに、この docs のペルソナ・問い・台本と、下の「人間の判断から分かったこと」で決める。
 - **リリース確認の 2 回目から**: 1 回目は autopilot が通しで主に機能性を見る。2 回目も autopilot が、1 回目の観点と 1 回目の直しを、
-  観点（Rn）ごとのペルソナの問い（上の表から 2〜4 つ）で確かめ直す。AI はペルソナになりきって画面を進め、
+  観点（Rn）ごとのペルソナの問い（上の表から 2〜4 つ）で確かめ直す。2 回目の判定は、人間に聞かずに、この docs のペルソナ・問い・台本と、
+  下の「人間の判断から分かったこと」で決める。AI はペルソナになりきって画面を進め、
   「先生ならここで止まる」「生徒ならこの言葉が分からない」を、見た画面と一緒に残す。3 回目は AI と人間が組ごとに進め、
   AI が画面を動かして撮った画を確認ページに並べ、人間が Rn ごとに 3 つの観点で判定する。
   手順の正は [`.claude/skills/release-check/SKILL.md`](../../.claude/skills/release-check/SKILL.md)。
@@ -140,4 +140,4 @@ AI のなりきりは、実際の先生や生徒の代わりにはならない�
 11. ベネッセ・東京大学 子どもの生活と学び（中 2 問題）: https://benesse.jp/kyouiku/201705/20170508-2.html ・親子調査 2025: https://company.benesse.co.jp/newsrelease/education/2026/06/30_6276.html
 12. 令和 6 年度 全国学力・学習状況調査（自治体の資料に載った全国値。原本では確かめていない）: https://www.city.suzuka.lg.jp/_res/projects/default_project/_page_/001/003/118/gakuryoku20.pdf
 13. 共有の設定の誤りで児童の情報が見えた事案: https://www.uhb.jp/news/single.html?id=63919 ・https://www.city.osaka.lg.jp/hodoshiryo/kyoiku/0000657471.html
-14. 日本眼科医会 文部科学省 学校健康教育課あての文書（平成 25 年 10 月 24 日）: https://www.gankaikai.or.jp/info/20131024_colorvision.pdf ・文部科学省 色覚に関する指導の資料（「おおむね男子の 5%、女子の 0.2%」）: https://kyoto-gakuyaku.sakura.ne.jp/members/pdf/from-monbu/shikikaku-shidou.pdf
+14. 日本眼科医会 文部科学省 学校健康教育課あての文書（平成 25 年 10 月 24 日）: https://www.gankaikai.or.jp/info/20131024_colorvision.pdf ・文部科学省 色覚に関する指導の資料（「おおむね男子の 5%、女子の 0.2%」。文部科学省のサイトではなく、外部のサイトに載った写し）: https://kyoto-gakuyaku.sakura.ne.jp/members/pdf/from-monbu/shikikaku-shidou.pdf
