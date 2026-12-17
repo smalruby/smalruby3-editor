@@ -85,3 +85,8 @@ bin/bot-gh api repos/smalruby/smalruby3-editor/check-runs/<job id>/annotations \
   `.github/actions/install-dependencies` で `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` を付けて回避。
 - **apt の取得の一時的な失敗**（libpango など）: 流し直すと通る。apt は node_modules の
   キャッシュが外れたとき（lock を変えた PR など）だけ走る。
+- **integration-test-gui の shard が 50 件以上まとめて落ちる（WebGL の案内の画面がクリックをふさぐ）**:
+  `ElementClickInterceptedError ... webgl-modal_modal-overlay`。GPU の無い runner で、新しい Chrome が
+  SwiftShader へ自動で切り替えず WebGL が使えないため、と見ている。`test/helpers/browser-webgl-args.js` の
+  `chromeWebglArgs` で SwiftShader の引数を渡す。それでも出たときは、`loadUri` が
+  `WebGL is not available in the test Chrome` と WebGL の様子を出して止まる。

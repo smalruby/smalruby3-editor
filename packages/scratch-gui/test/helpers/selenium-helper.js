@@ -20,6 +20,9 @@ import {filterBrowserLogs} from './ignorable-severe-logs';
 // === Smalruby: Start of devcontainer egress proxy ===
 import {chromeProxyArgs} from './browser-proxy-args';
 // === Smalruby: End of devcontainer egress proxy ===
+// === Smalruby: Start of WebGL via SwiftShader ===
+import {chromeWebglArgs, WEBGL_PROBE_SCRIPT, webglUnavailableMessage} from './browser-webgl-args';
+// === Smalruby: End of WebGL via SwiftShader ===
 
 const {By, until} = webdriver;
 
@@ -225,6 +228,10 @@ class SeleniumHelper {
         args.push(...chromeProxyArgs(process.env));
         // === Smalruby: End of devcontainer egress proxy ===
 
+        // === Smalruby: Start of WebGL via SwiftShader ===
+        args.push(...chromeWebglArgs({headless: USE_HEADLESS}));
+        // === Smalruby: End of WebGL via SwiftShader ===
+
         const chromeOptions = new chrome.Options().addArguments(...args);
 
         const loggingPrefs = new webdriver.logging.Preferences();
@@ -363,6 +370,12 @@ class SeleniumHelper {
                 async () => await this.driver.executeScript('return document.readyState;') === 'complete',
                 DEFAULT_TIMEOUT_MILLISECONDS
             );
+            // === Smalruby: Start of WebGL via SwiftShader ===
+            const webglProbe = await this.driver.executeScript(WEBGL_PROBE_SCRIPT);
+            if (webglProbe) {
+                throw new Error(webglUnavailableMessage(webglProbe, uri));
+            }
+            // === Smalruby: End of WebGL via SwiftShader ===
         } catch (cause) {
             throw await enhanceError(outerError, cause, this.driver);
         }
