@@ -1,0 +1,124 @@
+/**
+ * 生徒の「ふりかえり」（EPIC #3811・#3816）の判断。
+ *
+ * 課題の一覧の右上の［▶ ふりかえり］から開く。`GET /classrooms/{id}/my-class-submissions`（#3814）で、
+ * 同じクラスの課題ごとに自分の席の最新の提出（ステージの画像・プログラムの画像とスプライトの名前・
+ * 返却なら先生のコメント）を読み、第 1 時から 1 枚ずつ見せる。自分の作品だけで、見るだけ（文を書く欄は無い）。
+ * 画面の決まりは docs/classroom/ui-ux.md の「ふりかえり」。
+ */
+import { lessonDateLabel } from './classroom-class-assignments.js';
+import { isLessonDateUndecided, lessonDateKey, localDateKey } from './classroom-class-list-summary.js';
+import { compareLessonOrder } from './classroom-group-utils.js';
+
+const STATUSES = ['todo', 'inProgress', 'submitted', 'returned'];
+
+/**
+ * トピックの並びの順位（トピックなしは先頭、クラスの一覧に無いトピックは後ろ。課題の一覧と同じ）。
+ * @param {?string} topic - トピック
+ * @param {Array<string>} topics - クラスのトピックの順
+ * @returns {number} 小さいほど前
+ */
+const topicRank = (topic, topics) => {
+    if (!topic) return -1;
+    const index = topics.indexOf(topic);
+    return index < 0 ? topics.length : index;
+};
+
+/**
+ * ふりかえりの 1 枚ずつ（第 1 時から順）。
+ * - 出すのは、授業をした課題: 授業日が今日かそれより前の課題、今日の課題（📌）、手を付けた課題（状態が「まだ」でない・提出がある）。
+ *   授業日が先・未定で、まだ手を付けていない課題は、ふりかえる作品が無いので出さない。
+ * - 並びはトピックの順（課題の一覧と同じ）、トピックの中は授業日の古い順、同じ日は標準課題の第何時の順。
+ *   授業日が未定の課題は、そのトピックの後ろに第何時の順。
+ * @param {?object} data - my-class-submissions の応答
+ * @param {object} options - options
+ * @param {number} options.now - いまの時刻（ms epoch）
+ * @param {?string} [options.timeZone] - 時間帯（テスト用。省略で利用者の時間帯）
+ * @param {object} [options.numberOf] - classroomId → 標準課題の第何時（`standardTimeNumbers`）
+ * @param {?string} [options.todayId] - 先生が決めた今日の課題（class-assignments の `todayAssignmentId`）
+ * @returns {Array<object>} 1 枚ずつ: {classroomId, name, topic, number, dateLabel, undecided, status, submitted,
+ *   submission, description}
+ */
+const reflectionSlidesOf = (data, { now, timeZone = null, numberOf = {}, todayId = null } = {}) => {
+    const assignments = (data && Array.isArray(data.assignments) && data.assignments) || [];
+    const topics = (data && Array.isArray(data.topics) && data.topics) || [];
+    const todayKey = localDateKey(now, timeZone);
+    const entries = [];
+    assignments.forEach((item, order) => {
+        if (!item || !item.classroomId) return;
+        const undecided = isLessonDateUndecided(item);
+        const date = undecided ? null : lessonDateKey(item, timeZone);
+        const status = STATUSES.includes(item.status) ? item.status : 'todo';
+        const submission = item.submission || null;
+        const held = (date && date <= todayKey) || item.classroomId === todayId;
+        if (!held && status === 'todo' && !submission) return;
+        const number = numberOf && Number.isInteger(numberOf[item.classroomId]) ? numberOf[item.classroomId] : null;
+        entries.push({
+            slide: {
+                classroomId: item.classroomId,
+                name: item.name || '',
+                topic: item.topic || null,
+                number,
+                dateLabel: date ? lessonDateLabel(date, timeZone) : null,
+                undecided,
+                status,
+                submitted: !!submission,
+                submission,
+                // いまの口は説明を返さない。返すようになれば 1 行目を出す（#3816）。
+                description: descriptionFirstLine(item.description),
+            },
+            rank: topicRank(item.topic, topics),
+            key: { date: date || '', number: number === null ? Infinity : number, made: order },
+            undecided: !date,
+        });
+    });
+    entries.sort(
+        (a, b) =>
+            a.rank - b.rank ||
+            Number(a.undecided) - Number(b.undecided) ||
+            compareLessonOrder(a.undecided ? 'undecided' : 'upcoming', a.key, b.key),
+    );
+    return entries.map((e) => e.slide);
+};
+
+/**
+ * プログラムの画像（スプライトごと）。名前が残っていない古い提出は `name` を null にし、画面が「スプライト N」と出す。
+ * @param {?object} submission - 提出（`screenshotUrls` / `screenshotLabels`）
+ * @returns {Array<{key: string, name: ?string, number: number, src: string}>} 画像
+ */
+const reflectionProgramImages = (submission) => {
+    if (!submission || !Array.isArray(submission.screenshotUrls)) return [];
+    const names = Array.isArray(submission.screenshotLabels) ? submission.screenshotLabels : [];
+    const images = [];
+    submission.screenshotUrls.forEach((src, i) => {
+        if (!src) return;
+        images.push({ key: String(i), name: names[i] || null, number: i + 1, src });
+    });
+    return images;
+};
+
+/**
+ * 説明の 1 行目（空の行は飛ばす）。
+ * @param {?string} text - 課題の説明
+ * @returns {?string} 1 行目。無ければ null
+ */
+const descriptionFirstLine = (text) => {
+    if (typeof text !== 'string') return null;
+    const line = text
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .find((s) => s);
+    return line || null;
+};
+
+/**
+ * 読みこみに失敗したときの文の種類。
+ * @param {?object} err - classroomAPI の失敗（status）
+ * @returns {'ended'|'failed'} ended: 課題が終わった・セッションが切れた、failed: そのほか（もう一度で直る）
+ */
+const reflectionErrorState = (err) => {
+    const status = err && err.status;
+    return status === 401 || status === 404 ? 'ended' : 'failed';
+};
+
+export { descriptionFirstLine, reflectionErrorState, reflectionProgramImages, reflectionSlidesOf };

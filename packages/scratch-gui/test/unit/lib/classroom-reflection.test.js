@@ -1,0 +1,183 @@
+/* eslint-env jest */
+import {
+    descriptionFirstLine,
+    reflectionErrorState,
+    reflectionProgramImages,
+    reflectionSlidesOf,
+} from '../../../src/lib/classroom-reflection.js';
+
+const TZ = 'Asia/Tokyo';
+// 2026-12-14（月）12:00 JST
+const NOW = Date.parse('2026-12-14T03:00:00Z');
+
+const sub = (extra = {}) => ({
+    submittedAt: '2026-12-07T01:00:00Z',
+    thumbnailUrl: 'https://example.test/t.png',
+    screenshotUrls: ['https://example.test/s0.png'],
+    screenshotLabels: ['ねこ'],
+    teacherComment: null,
+    ...extra,
+});
+
+// サーバーの順（トピックはクラスの順・トピックの中は授業日の古い順）
+const data = {
+    groupId: 'g1',
+    className: '2年1組',
+    topics: ['単元1', '単元2'],
+    assignments: [
+        {
+            classroomId: 'free',
+            name: '自由',
+            topic: null,
+            sortDate: '2026-12-01',
+            status: 'submitted',
+            submission: sub(),
+        },
+        {
+            classroomId: 'l1',
+            name: '第1時',
+            topic: '単元1',
+            sortDate: '2026-12-07',
+            status: 'returned',
+            submission: sub({ teacherComment: 'よい' }),
+        },
+        {
+            classroomId: 'l2',
+            name: '第2時',
+            topic: '単元1',
+            sortDate: '2026-12-14',
+            status: 'todo',
+            submission: null,
+        },
+        {
+            classroomId: 'l3',
+            name: '第3時',
+            topic: '単元1',
+            sortDate: '2026-12-21',
+            status: 'todo',
+            submission: null,
+        },
+        {
+            classroomId: 'l4',
+            name: '第4時',
+            topic: '単元1',
+            sortDate: '2026-12-01T00:00:00Z',
+            lessonDateUndecided: true,
+            status: 'todo',
+            submission: null,
+        },
+        {
+            classroomId: 'l5',
+            name: '第5時',
+            topic: '単元1',
+            sortDate: '2026-12-01T00:00:00Z',
+            lessonDateUndecided: true,
+            status: 'inProgress',
+            submission: null,
+        },
+        {
+            classroomId: 'm1',
+            name: 'つぎの単元',
+            topic: '単元2',
+            sortDate: '2026-12-10',
+            status: 'submitted',
+            submission: sub(),
+        },
+    ],
+};
+
+describe('reflectionSlidesOf (#3816)', () => {
+    test('lists the lessons that were held, from the first one, topic by topic', () => {
+        const slides = reflectionSlidesOf(data, { now: NOW, timeZone: TZ });
+        // 先の授業日（l3）と、未定でまだ手を付けていない課題（l4）は出さない
+        expect(slides.map((s) => s.classroomId)).toEqual(['free', 'l1', 'l2', 'l5', 'm1']);
+    });
+
+    test('keeps today’s (pinned) assignment even when its date is later', () => {
+        const slides = reflectionSlidesOf(data, { now: NOW, timeZone: TZ, todayId: 'l3' });
+        expect(slides.map((s) => s.classroomId)).toEqual(['free', 'l1', 'l2', 'l3', 'l5', 'm1']);
+    });
+
+    test('orders the same date by the session number of the standard assignment', () => {
+        const sameDay = {
+            topics: [],
+            assignments: [
+                { classroomId: 'b', name: 'B', topic: null, sortDate: '2026-12-07', status: 'todo' },
+                { classroomId: 'a', name: 'A', topic: null, sortDate: '2026-12-07', status: 'todo' },
+            ],
+        };
+        const slides = reflectionSlidesOf(sameDay, { now: NOW, timeZone: TZ, numberOf: { a: 1, b: 2 } });
+        expect(slides.map((s) => s.classroomId)).toEqual(['a', 'b']);
+        expect(slides[0].number).toBe(1);
+    });
+
+    test('carries the date, the status and whether it was submitted', () => {
+        const slides = reflectionSlidesOf(data, { now: NOW, timeZone: TZ });
+        const l1 = slides.find((s) => s.classroomId === 'l1');
+        expect(l1).toMatchObject({ dateLabel: '12/7', undecided: false, status: 'returned', submitted: true });
+        expect(l1.number).toBeNull();
+        const l2 = slides.find((s) => s.classroomId === 'l2');
+        expect(l2.submitted).toBe(false);
+        const l5 = slides.find((s) => s.classroomId === 'l5');
+        expect(l5).toMatchObject({ undecided: true, dateLabel: null });
+    });
+
+    test('returns nothing for a missing answer', () => {
+        expect(reflectionSlidesOf(null, { now: NOW })).toEqual([]);
+        expect(reflectionSlidesOf({ assignments: [] }, { now: NOW })).toEqual([]);
+    });
+
+    test('a submission whose images are gone still counts as submitted', () => {
+        const slides = reflectionSlidesOf(
+            {
+                assignments: [
+                    {
+                        classroomId: 'x',
+                        name: 'X',
+                        sortDate: '2026-12-01',
+                        status: 'submitted',
+                        submission: { thumbnailUrl: null, screenshotUrls: [] },
+                    },
+                ],
+            },
+            { now: NOW, timeZone: TZ },
+        );
+        expect(slides[0].submitted).toBe(true);
+        expect(slides[0].submission.thumbnailUrl).toBeNull();
+    });
+});
+
+describe('reflectionProgramImages (#3816)', () => {
+    test('one image per sprite with its name, or null when the name was not saved', () => {
+        expect(
+            reflectionProgramImages({
+                screenshotUrls: ['u0', null, 'u2'],
+                screenshotLabels: ['ねこ', 'x'],
+            }),
+        ).toEqual([
+            { key: '0', name: 'ねこ', number: 1, src: 'u0' },
+            { key: '2', name: null, number: 3, src: 'u2' },
+        ]);
+        expect(reflectionProgramImages(null)).toEqual([]);
+        expect(reflectionProgramImages({ screenshotUrls: ['u0'], screenshotLabels: null })).toEqual([
+            { key: '0', name: null, number: 1, src: 'u0' },
+        ]);
+    });
+});
+
+describe('descriptionFirstLine (#3816)', () => {
+    test('the first non-empty line', () => {
+        expect(descriptionFirstLine('\n  ねこを動かします。\n2 行目')).toBe('ねこを動かします。');
+        expect(descriptionFirstLine('')).toBeNull();
+        expect(descriptionFirstLine(null)).toBeNull();
+    });
+});
+
+describe('reflectionErrorState (#3816)', () => {
+    test('a lost session is "ended", anything else "failed"', () => {
+        expect(reflectionErrorState({ status: 401 })).toBe('ended');
+        expect(reflectionErrorState({ status: 404 })).toBe('ended');
+        expect(reflectionErrorState({ status: 500 })).toBe('failed');
+        expect(reflectionErrorState(new Error('x'))).toBe('failed');
+    });
+});

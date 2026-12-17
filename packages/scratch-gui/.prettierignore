@@ -270,6 +270,7 @@ src/containers/*
 !src/containers/classroom-teacher-kick-alerts.jsx
 !src/containers/classroom-teacher-panel.jsx
 !src/containers/classroom-peer-panel.jsx
+!src/containers/use-student-reflection.js
 !src/containers/use-teacher-kick-request-polling.js
 !src/containers/use-teacher-panel-polling.js
 !src/containers/use-google-classroom.js
@@ -412,6 +413,7 @@ src/lib/*
 !src/lib/classroom-teacher-panel.js
 !src/lib/classroom-teacher-reauth.js
 !src/lib/classroom-peer-view.js
+!src/lib/classroom-reflection.js
 !src/lib/google-classroom-auth.js
 !src/lib/block-utils.js
 !src/lib/blocks-gesture-recovery.js
@@ -774,6 +776,7 @@ test/unit/components/*
 !test/unit/components/menu-bar-lessons.test.jsx
 !test/unit/components/student-class-assignments.test.jsx
 !test/unit/components/student-class-stream.test.jsx
+!test/unit/components/student-reflection.test.jsx
 !test/unit/components/menu-bar-welcome-tooltip.test.jsx
 !test/unit/components/student-seat-selector.test.jsx
 !test/unit/components/student-screen-parts.test.jsx
@@ -961,6 +964,7 @@ test/unit/lib/*
 !test/unit/lib/classroom-teacher-panel.test.js
 !test/unit/lib/classroom-teacher-reauth.test.js
 !test/unit/lib/classroom-peer-view.test.js
+!test/unit/lib/classroom-reflection.test.js
 !test/unit/lib/classroom-assignment-templates.test.js
 !test/unit/lib/classroom-assignment-utils.test.js
 !test/unit/lib/classroom-assignment-text.test.js

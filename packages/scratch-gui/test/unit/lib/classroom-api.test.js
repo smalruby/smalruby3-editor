@@ -511,6 +511,14 @@ describe('ClassroomAPI class assignments (EPIC #2704)', () => {
         expect(options.headers.Authorization).toBe('Bearer tok');
     });
 
+    test('listMyClassSubmissions reads the own submissions with the session (#3816)', async () => {
+        await classroomAPI.listMyClassSubmissions('tok', 'c1');
+        const { url, options } = lastCall();
+        expect(url).toMatch(/\/classrooms\/c1\/my-class-submissions$/);
+        expect(options.method).toBe('GET');
+        expect(options.headers.Authorization).toBe('Bearer tok');
+    });
+
     test('switchClassroom posts the target', async () => {
         await classroomAPI.switchClassroom('tok', 'c1', 'c2');
         const { url, body } = lastCall();

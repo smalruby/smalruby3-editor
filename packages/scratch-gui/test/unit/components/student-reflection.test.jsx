@@ -1,0 +1,153 @@
+/* eslint-env jest */
+import '@testing-library/jest-dom';
+import { fireEvent, render, screen } from '@testing-library/react';
+import React from 'react';
+import { IntlProvider } from 'react-intl';
+import StudentReflection from '../../../src/components/classroom-modal/student-reflection.jsx';
+
+const slides = [
+    {
+        classroomId: 'l1',
+        name: 'ねこを動かそう',
+        topic: '単元1',
+        number: 1,
+        dateLabel: '12/7',
+        undecided: false,
+        status: 'returned',
+        submitted: true,
+        submission: {
+            thumbnailUrl: 'https://example.test/stage1.png',
+            screenshotUrls: ['https://example.test/cat.png', 'https://example.test/bg.png'],
+            screenshotLabels: ['ねこ', null],
+            teacherComment: '動きがなめらかでよいです。',
+        },
+        description: null,
+    },
+    {
+        classroomId: 'l2',
+        name: 'くりかえしで歩かせる',
+        topic: '単元1',
+        number: 2,
+        dateLabel: '12/14',
+        undecided: false,
+        status: 'todo',
+        submitted: false,
+        submission: null,
+        description: null,
+    },
+    {
+        classroomId: 'l3',
+        name: 'もしものとき',
+        topic: '単元1',
+        number: null,
+        dateLabel: null,
+        undecided: true,
+        status: 'submitted',
+        submitted: true,
+        submission: {
+            thumbnailUrl: 'https://example.test/stage3.png',
+            screenshotUrls: ['https://example.test/only.png'],
+            screenshotLabels: null,
+            teacherComment: null,
+        },
+        description: 'もしもの 1 行目',
+    },
+];
+
+const noop = () => {};
+const renderScreen = (props = {}) =>
+    render(
+        <IntlProvider locale="en">
+            <StudentReflection slides={slides} onBack={noop} onRetry={noop} {...props} />
+        </IntlProvider>,
+    );
+
+describe('StudentReflection (#3816)', () => {
+    test('starts at the first lesson with the stage, the program and the teacher comment', () => {
+        renderScreen();
+        expect(screen.getByTestId('reflection-counter')).toHaveTextContent('1 / 3');
+        expect(screen.getByTestId('reflection-slide')).toHaveTextContent('ねこを動かそう');
+        expect(screen.getByTestId('reflection-session')).toHaveTextContent('Lesson 1');
+        expect(screen.getByTestId('reflection-date')).toHaveTextContent('Lesson date 12/7');
+        expect(screen.getByTestId('class-assignment-status')).toHaveTextContent('Returned');
+        expect(screen.getByTestId('reflection-stage-image')).toHaveAttribute(
+            'src',
+            'https://example.test/stage1.png',
+        );
+        expect(screen.getByTestId('reflection-program-image')).toHaveAttribute('src', 'https://example.test/cat.png');
+        expect(screen.getByTestId('reflection-teacher-comment')).toHaveTextContent('動きがなめらかでよいです。');
+        expect(screen.getByTestId('reflection-prev')).toBeDisabled();
+    });
+
+    test('the sprite name tabs switch the program image (a missing name reads "Sprite N")', () => {
+        renderScreen();
+        expect(screen.getByTestId('reflection-sprite-1')).toHaveTextContent('Sprite 2');
+        fireEvent.click(screen.getByTestId('reflection-sprite-1'));
+        expect(screen.getByTestId('reflection-program-image')).toHaveAttribute('src', 'https://example.test/bg.png');
+        expect(screen.getByTestId('reflection-sprite-1')).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    test('a lesson not submitted only says so (no image)', () => {
+        renderScreen();
+        fireEvent.click(screen.getByTestId('reflection-next'));
+        expect(screen.getByTestId('reflection-counter')).toHaveTextContent('2 / 3');
+        expect(screen.getByTestId('reflection-not-submitted')).toHaveTextContent('Not submitted');
+        expect(screen.queryByTestId('reflection-stage-image')).toBeNull();
+        expect(screen.queryByTestId('reflection-program-image')).toBeNull();
+        expect(screen.queryByTestId('reflection-teacher-comment')).toBeNull();
+        expect(screen.getByTestId('reflection-thumb-1')).toHaveTextContent('Not submitted');
+    });
+
+    test('the small images jump there; the last one disables Next and shows the undecided date', () => {
+        renderScreen();
+        fireEvent.click(screen.getByTestId('reflection-thumb-2'));
+        expect(screen.getByTestId('reflection-thumb-2')).toHaveAttribute('aria-current', 'true');
+        expect(screen.getByTestId('reflection-date')).toHaveTextContent('Lesson date undecided');
+        expect(screen.queryByTestId('reflection-session')).toBeNull();
+        expect(screen.getByTestId('reflection-slide')).toHaveTextContent('もしもの 1 行目');
+        expect(screen.getByTestId('reflection-next')).toBeDisabled();
+        // スプライトが 1 つなら札は押せない名前だけ
+        expect(screen.queryByTestId('reflection-sprite-0')).toBeNull();
+        expect(screen.getByTestId('reflection-program-image')).toHaveAttribute(
+            'src',
+            'https://example.test/only.png',
+        );
+        fireEvent.click(screen.getByTestId('reflection-prev'));
+        expect(screen.getByTestId('reflection-counter')).toHaveTextContent('2 / 3');
+    });
+
+    test('the arrow keys move between lessons', () => {
+        renderScreen();
+        fireEvent.keyDown(screen.getByTestId('student-reflection'), { key: 'ArrowRight' });
+        expect(screen.getByTestId('reflection-counter')).toHaveTextContent('2 / 3');
+        fireEvent.keyDown(screen.getByTestId('student-reflection'), { key: 'ArrowLeft' });
+        expect(screen.getByTestId('reflection-counter')).toHaveTextContent('1 / 3');
+    });
+
+    test('back goes to the list', () => {
+        const onBack = jest.fn();
+        renderScreen({ onBack });
+        fireEvent.click(screen.getByTestId('reflection-back'));
+        expect(onBack).toHaveBeenCalled();
+    });
+
+    test('loading, error with retry, ended without retry, and nothing yet', () => {
+        const onRetry = jest.fn();
+        const { rerender } = renderScreen({ isLoading: true, slides: [] });
+        expect(screen.getByTestId('reflection-loading')).toBeInTheDocument();
+        const again = (props) =>
+            rerender(
+                <IntlProvider locale="en">
+                    <StudentReflection slides={[]} onBack={noop} onRetry={onRetry} {...props} />
+                </IntlProvider>,
+            );
+        again({ error: 'failed' });
+        fireEvent.click(screen.getByTestId('reflection-retry'));
+        expect(onRetry).toHaveBeenCalled();
+        again({ error: 'ended' });
+        expect(screen.getByTestId('reflection-error')).toHaveTextContent('has ended');
+        expect(screen.queryByTestId('reflection-retry')).toBeNull();
+        again({});
+        expect(screen.getByTestId('reflection-empty')).toBeInTheDocument();
+    });
+});

@@ -40,6 +40,16 @@ const renderScreen = (props = {}) =>
     );
 
 describe('StudentClassAssignments (EPIC #2704)', () => {
+    test('the reflection link at the top right opens the reflection, and is hidden without the handler (#3816)', () => {
+        const onOpenReflection = jest.fn();
+        const { unmount } = renderScreen({ onOpenReflection });
+        fireEvent.click(screen.getByTestId('class-assignments-reflection'));
+        expect(onOpenReflection).toHaveBeenCalled();
+        unmount();
+        renderScreen();
+        expect(screen.queryByTestId('class-assignments-reflection')).toBeNull();
+    });
+
     test('shows the pinned assignment above the list and moves to it', () => {
         const onSelect = jest.fn();
         renderScreen({ onSelect });

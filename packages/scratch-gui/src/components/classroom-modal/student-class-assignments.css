@@ -272,3 +272,10 @@
 .confirm-main {
     width: auto;
 }
+
+/* ［▶ ふりかえり］（#3816）: クラス名・出席番号の行の右端 */
+.reflection-link {
+    flex: none;
+    margin-left: auto;
+    padding-left: 0.75rem;
+}

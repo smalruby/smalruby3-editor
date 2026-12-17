@@ -85,6 +85,7 @@ StatusBadge.propTypes = { status: PropTypes.string };
  * @param {Function} props.onCancelSwitch - 確認で［やめる］
  * @param {Function} props.onCancelSwitchKick - 退室依頼をやめる
  * @param {Function} props.onConfirmSwitchKick - 退室依頼を送る (reason)
+ * @param {?Function} props.onOpenReflection - ［▶ ふりかえり］（#3816）。無ければ出さない
  * @param {Function} props.onSelect - 課題を選ぶ (assignment)
  * @param {Function} props.onSubmitThenSwitch - 確認で［提出してから移る］
  * @param {Function} props.onSwitchWithoutSubmit - 確認で［提出しないで移る］
@@ -108,6 +109,7 @@ const StudentClassAssignments = ({
     onCancelSwitch,
     onCancelSwitchKick,
     onConfirmSwitchKick,
+    onOpenReflection = null,
     onSelect,
     onSubmitThenSwitch,
     onSwitchWithoutSubmit,
@@ -272,6 +274,22 @@ const StudentClassAssignments = ({
                         values={{ seat: seatLabel }}
                     />
                 </span>
+                {/* ふりかえり（#3816）: 一覧の右上。自分の作品を第 1 時から 1 枚ずつ見る。主ボタンと並べないので文字のリンク */}
+                {onOpenReflection && assignmentItems.length > 0 && (
+                    <span className={styles.reflectionLink}>
+                        <StudentTextLink
+                            dataTestId="class-assignments-reflection"
+                            disabled={isLoading}
+                            onClick={onOpenReflection}
+                        >
+                            <FormattedMessage
+                                defaultMessage="▶ Reflection"
+                                description="Link at the top right of the student class assignment list: look back at your own work of the lessons one by one (#3816)"
+                                id="gui.classroom.classAssignments.reflection"
+                            />
+                        </StudentTextLink>
+                    </span>
+                )}
             </div>
             {/* いまの課題の保存期限が切れた（#3877）: 理由を 1 行出し、下のいつもの一覧から期限内の課題を選んでもらう */}
             {classAssignments?.currentExpired && (
@@ -535,6 +553,8 @@ StudentClassAssignments.propTypes = {
     onCancelSwitch: PropTypes.func.isRequired,
     onCancelSwitchKick: PropTypes.func.isRequired,
     onConfirmSwitchKick: PropTypes.func.isRequired,
+    // ［▶ ふりかえり］（#3816）。無ければ出さない
+    onOpenReflection: PropTypes.func,
     onSelect: PropTypes.func.isRequired,
     onSubmitThenSwitch: PropTypes.func.isRequired,
     onSwitchWithoutSubmit: PropTypes.func.isRequired,
