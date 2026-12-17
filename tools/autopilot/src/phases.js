@@ -764,9 +764,11 @@ function subIssueSetupIntents(size, existing = {}) {
  * - `autopilot`: 既定。Sprint Backlog・🙋 なし（autopilot がそのまま着手する）
  * - `ask`: 仕様・方針の選択や画面のモックアップが要る。Sprint Backlog + 🙋 + 質問（モニターで答えると着手）
  * - `human-task`: 人間しかできない作業。Backlog + 🙋（human-wait.md の「人間がする作業」）
+ * - `epic`: 「<EPIC> のフォローアップ」の EPIC そのもの（`tools/autopilot/bin/epic-followup` が作る・#3905）。
+ *   Kind=EPIC・In Progress・AI Status=EPIC Decomposed・🙋（human-wait.md の「分解済みの EPIC」）
  * どれも Project #4 には入れる（入れずにたまって誰も見なくなった・#3785）。
  */
-const FOLLOW_UP_MODES = Object.freeze(['autopilot', 'ask', 'human-task']);
+const FOLLOW_UP_MODES = Object.freeze(['autopilot', 'ask', 'human-task', 'epic']);
 /** follow-up の Size の既定（worker の見立てが無いとき） */
 const DEFAULT_FOLLOW_UP_SIZE = 'small';
 
@@ -809,7 +811,9 @@ function normalizeFollowUps(result) {
  *   同じ `autopilot-base:` を書く。消えていれば develop 宛て（書かない）。🧱 infra は topic 宛てにしない（infra-first）。
  * - after: 親の PR がまだ開いていて、同じコードに触る（`sameCode` が false でない）なら `autopilot-after: #<親>`。
  *   `human-task` は人間がする作業なので書かない。
- * - 本文に既にディレクティブがあれば足さない（worker が書いたもの・2 回目の取りこみ）。
+ * - 本文に既にディレクティブがあれば足さない（worker が書いたもの・2 回目の取りこみ）。`autopilot-after:` は、親でない
+ *   番号でも 1 つあれば足さない（フォローアップの EPIC の子は元の EPIC を待つ・#3905）。
+ * - `epic`（フォローアップの EPIC そのもの）: In Progress・Kind=EPIC・AI Status=EPIC Decomposed・🙋。base / after は書かない。
  * - 🙋: `ask` と `human-task` だけ。🤖 autopilot はいつも付ける。担当は誰も付いていなければ daemon の担当。
  * @param {object} followUp {@link normalizeFollowUps} の 1 件
  * @param {object} ctx { parentIssue, parentBase, defaultBase, topicExists (true|false|null=分からない),
@@ -826,9 +830,16 @@ function followUpEnrollPlan(followUp, ctx = {}) {
     const defaultBase = ctx.defaultBase || DEFAULT_BASE_BRANCH;
 
     const intents = [];
-    if (!existing.status) intents.push({ field: 'Status', value: mode === 'human-task' ? 'Backlog' : 'Sprint Backlog' });
-    if (!existing.kind) intents.push({ field: 'Kind', value: 'Issue' });
-    if (!existing.size) intents.push({ field: 'Size', value: followUp.size || DEFAULT_FOLLOW_UP_SIZE });
+    if (mode === 'epic') {
+        // フォローアップの EPIC（#3905）。子は道具が sub-issue にするので、分解済みの EPIC の形で入れる
+        if (!existing.status) intents.push({ field: 'Status', value: 'In Progress' });
+        if (!existing.kind) intents.push({ field: 'Kind', value: 'EPIC' });
+        if (!existing.status && !existing.aiStatus) intents.push({ field: 'AI Status', value: 'EPIC Decomposed' });
+    } else {
+        if (!existing.status) intents.push({ field: 'Status', value: mode === 'human-task' ? 'Backlog' : 'Sprint Backlog' });
+        if (!existing.kind) intents.push({ field: 'Kind', value: 'Issue' });
+        if (!existing.size) intents.push({ field: 'Size', value: followUp.size || DEFAULT_FOLLOW_UP_SIZE });
+    }
 
     const hitl = mode !== 'autopilot';
     const addLabels = [];
@@ -838,7 +849,7 @@ function followUpEnrollPlan(followUp, ctx = {}) {
 
     const lines = [];
     let base = parseBaseBranch(body);
-    if (!base) {
+    if (!base && mode !== 'epic') {
         const parentBase = ctx.parentBase;
         const topicParent = typeof parentBase === 'string' && parentBase.startsWith('topic/') && parentBase !== defaultBase;
         if (topicParent && ctx.topicExists !== false && !labels.includes(INFRA_LABEL)) {
@@ -848,9 +859,12 @@ function followUpEnrollPlan(followUp, ctx = {}) {
     }
     let after = null;
     const parentIssue = Number(ctx.parentIssue);
-    if (parseAfterIssues(body).includes(parentIssue)) {
+    const declaredAfter = parseAfterIssues(body);
+    if (declaredAfter.includes(parentIssue)) {
         after = parentIssue;
-    } else if (mode !== 'human-task' && ctx.parentPrOpen && followUp.sameCode !== false
+    } else if (declaredAfter.length) {
+        // 本文に別の待ち先がある（フォローアップの EPIC の子は元の EPIC を待つ・#3905）。worker が決めたものを残す
+    } else if (mode !== 'human-task' && mode !== 'epic' && ctx.parentPrOpen && followUp.sameCode !== false
         && Number.isInteger(parentIssue) && parentIssue > 0) {
         after = parentIssue;
         lines.push(`autopilot-after: #${parentIssue}`);

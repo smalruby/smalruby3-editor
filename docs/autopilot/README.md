@@ -663,8 +663,28 @@ daemon とのつなぎ・HTTP は `src/release-check-http.js`、段のプロン�
    その topic を書くので、それ以降の round と daemon の `epicTopicBranch` はその子から topic を取れ、直しが topic にマージされると
    daemon が topic → develop の draft の PR を作る。push が失敗してリモートにも無いときは、sub-issue を作らずにエラーで止まる
    （無いブランチを base にした子は worktree を作れないため）。round 1 の観点にはプレビューが無い（topic → develop の PR が無く、
-   変更はもう develop に入っている。`release-page-render` の `--pr` は省く）。次の round から topic のプレビューになる。直しは同じ EPIC の sub-issue にする
-   （フォローアップの EPIC は作らない）。
+   変更はもう develop に入っている。`release-page-render` の `--pr` は省く）。次の round から topic のプレビューになる。NG の直しは同じ EPIC の sub-issue にする。
+   **後回し**（観点は OK だが気になる点を後で直す。確認ページの OK のメモ・決定待ちやコメントで「後で」とされたもの。
+   `planReleaseResult` の `later`）は、この EPIC の確認を止めず、**「<EPIC> のフォローアップ」の EPIC の子**にする
+   （下の「フォローアップの EPIC」）。
+   **フォローアップの EPIC**（#3905）: 元の EPIC 1 つにつき 1 つ。`tools/autopilot/bin/epic-followup` が探し・作り・子を足す
+   （判断は `src/epic-followup.js`）。
+   - `find <EPIC>` は探すだけ、`ensure <EPIC>` は無ければ作る、`add <EPIC> <Issue>...` は子を足す。フォローアップの EPIC そのものを
+     渡すと元の EPIC に読みかえる（フォローアップのフォローアップを作らない）。
+   - 探すのは、開いている Issue の本文の印 `<!-- autopilot-followup-epic of=#N -->` か題の「（#N）のフォローアップ」
+     （Bot かメンバーが作ったものだけ）。題だけで見つけたものには印を足す。二重に作らない。
+   - 作るときは、題 `feat(<範囲>): <元の題>（#N）のフォローアップ`・本文（印・進め方・「## 子」）・担当は元の EPIC と同じ・
+     topic は `epic-topic ensure`（develop から）。**元の EPIC の sub-issue にはしない**（元の EPIC の完了を止めない）。
+   - 子はフォローアップの EPIC の sub-issue にし（親があれば付けかえる）、本文の行頭を `autopilot-base: <フォローアップの topic>` と
+     `autopilot-after: #<元の EPIC>` にする。元の EPIC の topic のコードの上で直すので、元の EPIC が develop に入ってから着手する
+     （確認の途中に topic へマージされて、確認中の topic とぶつかる・変わるのを防ぐ）。
+   - topic は元の EPIC が develop に入る前に develop から作るので、daemon は子の新しいブランチを topic から切る前に、
+     **独自のコミットの無い topic を develop へ早送り**する（`topicFastForwardPlan`・`fastForwardTopicBase`）。
+   - Project #4 のフィールドと 🙋 は daemon が書く。worker は結果の `followUps` に、フォローアップの EPIC を `mode:"epic"`
+     （Kind=EPIC・In Progress・EPIC Decomposed・🙋）、子を `autopilot`（見た目を変えるものは `ask`）で入れる。
+   - EPIC の子の PR のレビューで見送った follow-up も、同じフォローアップの EPIC の子にする（`autopilot-review.md` のステップ 5）。
+   - 子は topic に AI のレビューでマージされ、topic → develop の draft の PR ができ、子が全部済むとフォローアップの EPIC の
+     リリース確認で 1 回にまとめて確かめる（ふつうの EPIC と同じ流れ）。
    作った子が全部済むと、1. から次の round になる。全部 OK なら topic → develop の PR の本文を更新して 🙋 で人間に返す。
    受けたことは `<!-- autopilot-release-result round=N -->` で残す。
    **topic → develop の PR に人間が直接書いたレビュー・コメント**（Request changes・レビューの本文・行コメント・
@@ -738,6 +758,11 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 - **載せるもの**（上から）: EPIC の題・プレビュー・topic → develop の PR・トラッカーへのリンク（別タブ）→ 確認の観点（R1, R2 …。
   開く / する / OK / 出どころ、観点ごとに OK / NG とメモ）→ 決定待ち（EPIC の「決定待ち」まとめコメントの中身。採用しなかった
   指摘も入る。D1, D2 …。AI の推奨と、ほかの案、「推奨でよい / 別の案 / コメント」）→ 全体のコメント → 「答えを送る」。
+- **送れない理由**（#3909）: 「答えを送る」の下に、送れない理由を**全部**並べる（5 件まで。残りは「ほか N 件」）。理由は押せて、
+  その観点・決定待ちへ飛ぶ（閉じた「おまかせでよい」の群と行を開き、別の案・コメントが足りないものはその入力の欄へフォーカスする）。
+  未回答の数の理由は、いちばん上の未回答へ飛ぶ。別の案・コメントを選んで中身が空の決定待ちは、行・カードを注意の色にして
+  「別の案が必要」「コメントが必要」の札を付け、行を開いていなくても（ページを開き直したあとでも）入力の欄を出す。
+  空のコメントを黙って推奨として扱うことはしない（コメントを書くつもりで押した答えを取りちがえないため）。
 - **回ごとの進め方**（人間の決め・2026-12-13・2026-12-17 #3911）: **AI の回は autopilot が人間を待たずに行う**。AI の回は決まった数にせず、
   **AI の結果の NG が 0 になるまで続け、上限（`AI_RELEASE_MAX_ROUNDS` = 4 回）に届いたら人間の回へ進む**。どこで終わったかは
   トラッカーの結果のコメントから `release-check.js` の `aiReleaseEndRound` が決める（AI の結果で NG が 0 の round か上限の round。

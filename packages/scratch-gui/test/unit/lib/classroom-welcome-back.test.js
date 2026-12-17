@@ -7,6 +7,7 @@ import {
     shouldOfferCurrentSubmission,
     shouldOfferStarter,
     submissionKey,
+    verifiedJoinCodeFrom,
 } from '../../../src/lib/classroom-welcome-back.js';
 
 const CURRENT = {
@@ -163,5 +164,17 @@ describe('shouldOfferStarter', () => {
 
     test('決められない値が無いとき（既定）は出さない', () => {
         expect(shouldOfferStarter({})).toBe(false);
+    });
+});
+
+describe('verifiedJoinCodeFrom (#3871)', () => {
+    test('takes the join code the session check answers', () => {
+        expect(verifiedJoinCodeFrom({ valid: true, joinCode: 'abc234' })).toBe('abc234');
+    });
+    test('is null when the answer has none (an older server or no join code)', () => {
+        expect(verifiedJoinCodeFrom({ valid: true })).toBeNull();
+        expect(verifiedJoinCodeFrom({ valid: true, joinCode: null })).toBeNull();
+        expect(verifiedJoinCodeFrom({ valid: true, joinCode: '' })).toBeNull();
+        expect(verifiedJoinCodeFrom(null)).toBeNull();
     });
 });

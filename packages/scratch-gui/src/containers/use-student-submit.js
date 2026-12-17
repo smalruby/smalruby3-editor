@@ -75,23 +75,36 @@ const useStudentSubmit = ({
     // must not read 「提出中...」 before the student has confirmed.
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    const handleStartSubmit = useCallback(() => {
-        clearError();
-        // If the student manually picked a submission thumbnail (stage-header button),
-        // reuse it; otherwise auto-capture the current stage frame as before (#631).
-        if (classroomState.submissionThumbnail) {
-            setThumbnailDataUrl(classroomState.submissionThumbnail);
-        } else {
-            setThumbnailDataUrl(null);
-            if (vm && vm.renderer) {
-                getProjectThumbnail(vm, (dataUrl) => {
-                    setThumbnailDataUrl(dataUrl);
-                });
+    // Where 「やめる」 goes: null closes the modal (the menu bar's 「提出する」, #1795); a phase goes back
+    // to it (「提出してから移る」 goes back to where the move was asked, #3848).
+    const cancelToRef = useRef(null);
+
+    /**
+     * Open the submit confirmation.
+     * @param {object} [options] - options
+     * @param {?string} [options.cancelTo] - the phase 「やめる」 goes back to (default: close the modal)
+     */
+    const handleStartSubmit = useCallback(
+        ({ cancelTo = null } = {}) => {
+            cancelToRef.current = cancelTo;
+            clearError();
+            // If the student manually picked a submission thumbnail (stage-header button),
+            // reuse it; otherwise auto-capture the current stage frame as before (#631).
+            if (classroomState.submissionThumbnail) {
+                setThumbnailDataUrl(classroomState.submissionThumbnail);
+            } else {
+                setThumbnailDataUrl(null);
+                if (vm && vm.renderer) {
+                    getProjectThumbnail(vm, (dataUrl) => {
+                        setThumbnailDataUrl(dataUrl);
+                    });
+                }
             }
-        }
-        openedAtRef.current = activeNow();
-        setPhase('student-submit-confirm');
-    }, [vm, clearError, setPhase, classroomState.submissionThumbnail]);
+            openedAtRef.current = activeNow();
+            setPhase('student-submit-confirm');
+        },
+        [vm, clearError, setPhase, classroomState.submissionThumbnail],
+    );
 
     const captureBlockScreenshots = useCallback(async () => {
         // Sprite names travel with the images (#1208) so the peer viewer can
@@ -280,10 +293,18 @@ const useStudentSubmit = ({
 
     // The confirmation is opened from the menu bar's 「提出する」 (#1795), so
     // 「やめる」 goes back to the work rather than to the status view.
+    // Opened by 「提出してから移る」, it goes back to where the move was asked (#3848); opened by
+    // 「前回の作品を出す」 or 「この作品を出す」 on the class stream, back to that stream (#3870).
     const handleCancelSubmit = useCallback(() => {
         trackResult('cancel');
+        const cancelTo = cancelToRef.current;
+        cancelToRef.current = null;
+        if (cancelTo) {
+            setPhase(cancelTo);
+            return;
+        }
         dispatch(closeClassroomModal());
-    }, [dispatch, trackResult]);
+    }, [dispatch, setPhase, trackResult]);
 
     return {
         thumbnailDataUrl,
