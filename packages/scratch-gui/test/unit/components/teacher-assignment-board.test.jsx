@@ -983,13 +983,13 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
         expect(byTestId('classroom-board-current-undecided')).toHaveTextContent('[Set to today]');
     });
 
-    test('only expired assignments: says they are past keeping, not "no assignments" (#3918)', () => {
+    test('only expired assignments: says they are past retention, not "no assignments" (#3918)', () => {
         renderStream({
             classrooms: [classroom({ sortDate: localNoon(0), expiresAt: new Date(Date.now() - DAY).toISOString() })],
         });
         expect(byTestId('classroom-board-current-empty')).not.toBeInTheDocument();
         expect(byTestId('classroom-board-current-undecided')).not.toBeInTheDocument();
-        expect(byTestId('classroom-board-current-expired')).toHaveTextContent('past their keeping period');
+        expect(byTestId('classroom-board-current-expired')).toHaveTextContent('past their retention date');
         expect(byTestId('classroom-board-current-expired')).toHaveTextContent('+ Create');
     });
 

@@ -577,7 +577,7 @@ export default {
     'gui.classroom.board.nowLegendNone': '— = not open',
     'gui.classroom.board.currentEmpty': 'No assignments yet. Create one with "+ Create" on the Classwork tab.',
     'gui.classroom.board.currentExpired':
-        'All assignments are past their keeping period. Create a new one with "+ Create" on the Classwork tab.',
+        'All assignments are past their retention date. Create a new one with "+ Create" on the Classwork tab.',
     'gui.classroom.board.currentCounts': 'Joined {joined} of {capacity} · Submitted {submitted}',
     'gui.classroom.board.currentCountsLesson': 'Joined {joined} of {capacity} · Cleared {cleared}',
     'gui.classroom.board.currentFullscreen': 'Show on the full screen',

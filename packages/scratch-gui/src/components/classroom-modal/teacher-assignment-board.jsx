@@ -1168,7 +1168,7 @@ BoardLoading.propTypes = {
  * @param {?Function} props.onShowFullscreen - (classroom) => void; null hides the button
  * @param {?object} props.summary - its summary (`{data}` / `{failed}` / `{loading}`)
  * @param {'undecided'|'expired'|'none'} [props.emptyReason] - why there is no current assignment
- *     (`currentEmptyReason`: lesson dates undecided #3470 / all past keeping #3918 / none)
+ *     (`currentEmptyReason`: lesson dates undecided #3470 / all past retention #3918 / none)
  * @param {boolean} [props.loading] - the assignments have not arrived yet (#3572)
  * @returns {React.ReactElement} the card
  */
@@ -1231,10 +1231,10 @@ const CurrentAssignmentCard = ({
                     <p className={styles.streamCardMuted} data-testid="classroom-board-current-expired">
                         <FormattedMessage
                             defaultMessage={
-                                'All assignments are past their keeping period. Create a new one with ' +
+                                'All assignments are past their retention date. Create a new one with ' +
                                 '"+ Create" on the Classwork tab.'
                             }
-                            description="Stream card when every assignment of the class is past its keeping period (#3918)"
+                            description="Stream card when every assignment of the class is past its retention date (#3918)"
                             id="gui.classroom.board.currentExpired"
                         />
                     </p>
