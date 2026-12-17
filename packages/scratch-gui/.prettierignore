@@ -798,6 +798,7 @@ test/unit/components/*
 !test/unit/components/ruby-toolbar-no-rubytee.test.jsx
 !test/unit/components/ruby-toolbar-keyboard.test.jsx
 !test/unit/components/ruby-toolbar-japanese-tab.test.jsx
+!test/unit/components/ruby-toolbar-fit.test.js
 !test/unit/components/ruby-toolbar-settings-pattern.test.jsx
 !test/unit/components/ruby-toolbar-rules-switch.test.jsx
 !test/unit/components/ruby-toolbar-auto-correct-switch.test.jsx
