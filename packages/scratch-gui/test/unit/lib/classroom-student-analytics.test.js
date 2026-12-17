@@ -22,6 +22,7 @@ import {
     submitOpenState,
     submitReminderGaEvent,
     welcomeMain,
+    withWelcomeAction,
 } from '../../../src/lib/classroom-student-analytics.js';
 
 describe('buildClassroomStudentEvent', () => {
@@ -176,6 +177,29 @@ describe('welcomeMain', () => {
         [{}, 'continue'],
     ])('%o → %s', (input, expected) => {
         expect(welcomeMain(input)).toBe(expected);
+    });
+});
+
+describe('withWelcomeAction (#3933)', () => {
+    test('押したものを track に渡してから、元の処理をその引数で呼び、戻り値を返す', () => {
+        const calls = [];
+        const track = jest.fn((button) => calls.push(['track', button]));
+        const handler = jest.fn((arg) => {
+            calls.push(['handler', arg]);
+            return 'done';
+        });
+        const wrapped = withWelcomeAction(track, 'submit_previous', handler);
+        expect(wrapped('prev')).toBe('done');
+        expect(calls).toEqual([
+            ['track', 'submit_previous'],
+            ['handler', 'prev'],
+        ]);
+    });
+
+    test('track が無くても元の処理は呼ぶ', () => {
+        const handler = jest.fn();
+        withWelcomeAction(null, 'class_list', handler)();
+        expect(handler).toHaveBeenCalled();
     });
 });
 

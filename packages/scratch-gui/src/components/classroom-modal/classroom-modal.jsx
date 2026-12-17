@@ -12,6 +12,7 @@ import {
     streamCurrentContinueButton,
     streamWelcomeActionParams,
     streamWelcomeViewReady,
+    withWelcomeAction,
 } from '../../lib/classroom-student-analytics.js';
 import { canSubmitAssignment } from '../../lib/lessons/assignment-progress.js';
 import { activeNow } from '../../lib/lessons/lesson-analytics.js';
@@ -216,6 +217,31 @@ const ClassroomModal = ({
                 onSubmit={handleStreamSubmitPrevious}
             />
         ) : null;
+    // ストリームに置きかわらないおかえりなさい（今日の課題がいまの課題）（#3933）: 前回の行と「課題の一覧」は、
+    // おかえりなさいの welcome_action で数える。出した時刻と主ボタンはおかえりなさい（StudentStatusView）が持つので、
+    // その計測の関数を受け取って要素を作る関数で渡す（ストリームの計測はストリームのときだけ送るので、二重にならない）。
+    const statusPrevious = streamCards ? streamCards.previous : null;
+    const statusPreviousLine = useCallback(
+        (track) =>
+            statusPrevious ? (
+                <StudentStreamPrevious
+                    isLoading={isLoading}
+                    previous={statusPrevious}
+                    onSubmit={withWelcomeAction(track, 'submit_previous', onSubmitPrevious)}
+                />
+            ) : null,
+        [statusPrevious, isLoading, onSubmitPrevious],
+    );
+    const statusClassListLink = useCallback(
+        (track) =>
+            showClassLinks ? (
+                <StudentClassListLink
+                    isLoading={isLoading}
+                    onClick={withWelcomeAction(track, 'class_list', onOpenClassAssignments)}
+                />
+            ) : null,
+        [showClassLinks, isLoading, onOpenClassAssignments],
+    );
     // 今日の課題がいま開いている課題のとき: その画面（参加の完了・おかえりなさい）の見出しに札だけを添える。
     const todayBadge = streamCards && !streamFull ? <StudentStreamTodayBadge kind={streamCards.today.kind} /> : null;
     // いまの課題が今日の課題でも前回でもないとき（#3854）、ストリームに「いまの課題」の行を足す。おかえりなさいだけでなく、
@@ -454,8 +480,8 @@ const ClassroomModal = ({
                         onTrack={onTrack}
                         onWrongSeat={onWrongSeat}
                         todayBadge={todayBadge}
-                        otherAssignments={previousLine}
-                        classLinks={classListLink}
+                        otherAssignments={statusPreviousLine}
+                        classLinks={statusClassListLink}
                     />
                 )}
 
