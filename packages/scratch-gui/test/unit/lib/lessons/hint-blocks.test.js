@@ -382,6 +382,33 @@ describe('rubyToBlocksXml', () => {
         }
     });
 
+    // en の 5-2 は質問と返事のあいだに空白をはさむ（「Favorite food? Curry.」）。ヒントの絵は「((question) と ( )) と
+    // (answer)」で描き、ja / ja-Hira は「(質問) と (答え)」のまま（#4010）
+    test('the hint of 5-2 of the AI that predicts words puts a space between the question and the reply in en (#4010)', async () => {
+        const reply = COURSES.flatMap((course) => course.lessons)
+            .flatMap((lesson) => lesson.challenges)
+            .find((c) => c.id === 'lm-l5-reply');
+        const step = reply.steps[1];
+        const joins = {};
+        for (const locale of LOCALES) {
+            const { xml, errors } = await rubyToBlocksXml(null, null, localizeCode(step.blocks, locale), null, {
+                version: '2',
+                procedures: procedureNamesInCode(localizeCode(reply.setup.code, locale)),
+                given: localizeCode(step.given, locale),
+            });
+            expect(errors).toEqual([]);
+            joins[locale] = {
+                joins: (xml.match(/type="operator_join"/g) || []).length,
+                space: />\s<\/field>/.test(xml),
+            };
+        }
+        expect(joins).toEqual({
+            ja: { joins: 1, space: false },
+            'ja-Hira': { joins: 1, space: false },
+            en: { joins: 2, space: true },
+        });
+    });
+
     // 生徒が 5-2 でブロックから作った「(質問) と (答え)」は、Ruby タブを開いて戻しても「( ) と ( )」のまま。
     // 「質問」を `answer.to_s` で入れていれば、生成した Ruby に `.to_s` が残り、変換し直しても足し算にならない（#3621）
     test('the join of the b key of the AI that predicts words survives the Ruby tab (#3621)', async () => {

@@ -3486,6 +3486,8 @@ const LM_WORDS = {
         question: 'question',
         askQuestion: 'Enter a question',
         askReply: 'Enter the reply',
+        // 5-2 で質問と返事をつなぐときにはさむ文字。英文は「Favorite food? Curry.」のように空白をはさむ（#4010）
+        replySeparator: ' ',
     },
 };
 const lmCode = (make) => Object.fromEntries(Object.entries(LM_WORDS).map(([locale, w]) => [locale, make(w)]));
@@ -4335,6 +4337,9 @@ const lmCountIf = (w) => `if @${w.letter} == "${w.end}"\n  @${w.finished} += 1\n
 // 5-2: b キーで質問と返事を聞き、つなげて 1 文にして教科書に足し、学習し直す。`teach` = false なら足すところが無い（5-2 の始め）
 // 「質問」には `answer.to_s`（文字）を入れる。`@質問 = answer` だと、`@質問 + answer` は 2 つの数を聞いて足す作品と
 // 同じ形になり、変換で数の足し算になる（教科書に「0」が足され、5-2 が「できた」にならない・#3621）
+// 質問と返事をつないだ 1 文（en は空白をはさみ、ブロックでは「((質問) と ( )) と (答え)」になる・#4010）
+const lmQuestionReply = (w) =>
+    w.replySeparator ? `@${w.question} + "${w.replySeparator}" + answer` : `@${w.question} + answer`;
 const lmQuestionScript =
     (teach = true) =>
     (w) =>
@@ -4343,7 +4348,7 @@ const lmQuestionScript =
             `  ask("${w.askQuestion}")`,
             `  @${w.question} = answer.to_s`,
             `  ask("${w.askReply}")`,
-            ...(teach ? [`  @${w.textbook}.push(@${w.question} + answer)`, `  ${w.learn}`] : []),
+            ...(teach ? [`  @${w.textbook}.push(${lmQuestionReply(w)})`, `  ${w.learn}`] : []),
             'end',
             '',
         ].join('\n');
@@ -4409,7 +4414,7 @@ const lmLesson5 = defineLesson({
                 { target: HINT_TARGETS.CODE_AREA, blocks: lmCode(lmQuestionScript(false)) },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: lmCode((w) => `@${w.textbook}.push(@${w.question} + answer)\n${w.learn}\n`),
+                    blocks: lmCode((w) => `@${w.textbook}.push(${lmQuestionReply(w)})\n${w.learn}\n`),
                     // 作品ではこの絵の前に「質問」へ文字を入れている。描かずに型だけを伝え、「(質問) と (答え)」で描く
                     given: lmCode((w) => `@${w.question} = answer.to_s\n`),
                 },

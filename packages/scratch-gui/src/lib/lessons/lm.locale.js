@@ -1191,23 +1191,22 @@ export const en = {
     [`${C}lm-l5-reply.task`]:
         'Make an AI that replies when you ask a question.\nWhen you press the "b" key, it asks for a question and a reply. Join the 2 into 1 sentence, add it to the textbook, and learn again.\nThen click the robot and enter the same question. Does the AI continue with the reply?',
     [`${C}lm-l5-reply.step1`]:
-        'The script of the "b" key already asks for a question, puts it in "question", and asks for the reply. End the question with "?" (like "Your food?") and end the reply with "." (like "Curry.").',
+        'The script of the "b" key already asks for a question, puts it in "question", and asks for the reply. End the question with "?" (like "Your food?") and end the reply with "." (like "Curry."). A space goes between them, so the sentence is "Your food? Curry."',
     [`${C}lm-l5-reply.step2`]:
-        'Below "ask (Enter the reply) and wait", attach "add (thing) to (textbook)" from Variables, and put "join (apple) (banana)" from Operators in "thing". Put "question" in "apple" and "answer" from Sensing in "banana". Below it, attach "learn".',
-    [`${C}lm-l5-reply.step3`]:
-        'In Ruby, it reads like this. "answer.to_s" puts the answer in "question" as text. "@question + answer" joins the question and the reply into 1 sentence, and it is added at the end of the textbook.',
+        'Below "ask (Enter the reply) and wait", attach "add (thing) to (textbook)" from Variables, and put "join (apple) (banana)" from Operators in "thing". Put another "join" in "apple", and put "question" and a space in it. Put "answer" from Sensing in "banana". Below it, attach "learn".',
+    [`${C}lm-l5-reply.step3`]: `In Ruby, it reads like this. "answer.to_s" puts the answer in "question" as text. "@question + " " + answer" joins the question, a space and the reply into 1 sentence, and it is added at the end of the textbook.`,
     [`${C}lm-l5-reply.step4`]:
         'Click the green flag, press the "b" key, and teach a question and a reply. Next, click the robot and enter the same question ("Your food?"). The AI makes a reply after the question.',
     [`${C}lm-l5-reply.debug1`]:
         'Check that the question you entered for the robot is the same as the one you taught with the "b" key. With another question, it may not continue with the reply you taught.',
     [`${C}lm-l5-reply.debug2`]:
         'Check that "learn" is below "add". If it does not learn again, the AI does not know the sentence you added.',
-    [`${C}lm-l5-reply.quiz.question`]: 'You teach only "Your food?Curry." and ask "Your mood?". What can the AI do?',
+    [`${C}lm-l5-reply.quiz.question`]: 'You teach only "Your food? Curry." and ask "Your mood?". What can the AI do?',
     [`${C}lm-l5-reply.quiz.choice1`]: 'Say "I do not know"',
-    [`${C}lm-l5-reply.quiz.choice2`]: 'Give a reply that sounds right but is wrong, like "Your mood?Curry."',
+    [`${C}lm-l5-reply.quiz.choice2`]: 'Give a reply that sounds right but is wrong, like "Your mood? Curry."',
     [`${C}lm-l5-reply.quiz.choice3`]: 'Say nothing',
     [`${C}lm-l5-reply.quiz.explanation`]:
-        'It learned that "C" comes after "d?", so it goes on with "Curry." even if the question means something else. The AI does not think about the meaning; it only predicts the next letter from the pairs it learned, so it can make answers that look right but are wrong. Generative AI can do the same, so check yourself whether an answer is right.',
+        'It learned that a space and then "C" come after "d?", so it goes on with "Curry." even if the question means something else. The AI does not think about the meaning; it only predicts the next letter from the pairs it learned, so it can make answers that look right but are wrong. Generative AI can do the same, so check yourself whether an answer is right.',
 
     [`${C}lm-l5-mine.name`]: 'Make your own AI',
     [`${C}lm-l5-mine.task`]:
