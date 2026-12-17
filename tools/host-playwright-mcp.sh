@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Start the Playwright MCP server ON THE HOST (macOS) and the SSH reverse tunnel to the
-# devpod container, in one terminal, so that Claude Code running inside the container
+# Start the Playwright MCP server ON THE HOST (macOS) and the reverse tunnel to the
+# dev container (tools/devc-tunnel.mjs), in one terminal, so that Claude Code running inside the container
 # can drive the real host Chrome headful.
 #
 # Run this on the HOST in iTerm2 (NOT inside the container), from the host-only clone
@@ -18,12 +18,12 @@
 #   # By hand only if it is missing:
 #   claude mcp add --scope local --transport http playwright-host http://localhost:8931/mcp
 #
-# The server listens on 127.0.0.1 only. The container reaches it through an SSH
-# reverse forward (`devpod ssh -R`), so nothing on the host is opened to the
-# container's network (the dev container sits on an internal network and cannot reach
-# the host or the docker gateway). The tunnel session runs no shell and no devpod
-# services, does not forward the SSH agent, and is re-opened every 5 seconds while it
-# is down (devpod stop/up, sleep).
+# The server listens on 127.0.0.1 only. The container reaches it through a reverse
+# forward over `docker exec` (tools/devc-tunnel.mjs -R), so nothing on the host is opened
+# to the container's network (the dev container sits on an internal network and cannot
+# reach the host or the docker gateway). The tunnel runs no shell in the container, does
+# not forward the SSH agent, and comes back by itself after the container is stopped or
+# recreated.
 # The server's output goes to ${TMPDIR:-/tmp}/host-playwright-mcp.log.
 #
 # Notes / gotchas:
@@ -135,19 +135,20 @@ Check from the container: curl -s -o /dev/null -w '%{http_code}' localhost:${POR
 Ctrl-C here stops both the server and the tunnel.
 EOF
 
+# The workspace folder is the shared checkout next to this host clone (WS_DIR overrides it).
+WS_DIR="${WS_DIR:-$(dirname "$REPO_ROOT")/${WORKSPACE}}"
+WS_DIR="$(cd "$WS_DIR" && pwd -P)"
+echo "tunnel: container 127.0.0.1:${PORT} -> host 127.0.0.1:${PORT} (dev container of ${WS_DIR})" >&2
+# One docker exec stream; no ssh, no agent. It looks the container up again and reconnects
+# by itself when the container is stopped or recreated.
+node "$REPO_ROOT/tools/devc-tunnel.mjs" --workspace-folder "$WS_DIR" -R "$PORT" </dev/null &
+TUNNEL_PID=$!
 while kill -0 "$MCP_PID" 2>/dev/null; do
-  echo "tunnel: opening to ${WORKSPACE} (-R ${PORT}:localhost:${PORT}). It is up when devpod prints its \"Reverse forwarding\" line." >&2
-  env -u SSH_AUTH_SOCK devpod ssh "$WORKSPACE" \
-    --agent-forwarding=false \
-    --start-services=false \
-    -R "${PORT}:localhost:${PORT}" \
-    --command 'exec sleep infinity' </dev/null &
-  TUNNEL_PID=$!
-  wait "$TUNNEL_PID" || true
-  TUNNEL_PID=""
-  kill -0 "$MCP_PID" 2>/dev/null || break
-  echo "tunnel: closed. Re-opening in 5 seconds (Ctrl-C to stop)." >&2
-  sleep 5
+  if ! kill -0 "$TUNNEL_PID" 2>/dev/null; then
+    echo "tunnel: stopped (is port ${PORT} already used in the container?)" >&2
+    exit 1
+  fi
+  sleep 1
 done
 
 echo "Playwright MCP exited. Last lines of $LOG:" >&2
