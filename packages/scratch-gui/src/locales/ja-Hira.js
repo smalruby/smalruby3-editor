@@ -2,6 +2,22 @@ import { jaHira as activityDiagramMessages } from '../lib/lessons/activity-diagr
 import { jaHira as lessonsMessages } from '../lib/lessons/lessons.locale.js';
 
 export default {
+    'gui.computerFile.writeBlocked':
+        'このコンピューターでは、ファイルにちょくせつほぞんできないため、ダウンロードでほぞんします。このブラウザでは、これからも「コンピューターにほぞんする」でダウンロードします。',
+    'gui.computerFile.saveFailed': 'ファイルにほぞんできませんでした。さくひんはまだほぞんされていません。',
+    'gui.computerFile.overwriteConflict':
+        'ファイルが、ほかのばしょ（べつのタブやアプリ）でへんこうされています。このさくひんでうわがきしますか？',
+    'gui.computerFile.autoSaveConflict':
+        'ファイルが、ほかのばしょ（べつのタブやアプリ）でへんこうされたため、じどうほぞんをとめました。うわがきするときは「ただちにほぞん」を、りょうほうをのこすときは「コンピューターにほぞんする」をつかってください。',
+    'gui.computerFile.autoSaveMissing':
+        'ファイルがみつからない（いどうした・なまえをかえた・けした）ため、じどうほぞんをとめました。「コンピューターにほぞんする」でさくひんをほぞんしてください。',
+    'gui.computerFile.autoSaveFailed':
+        'ファイルにほぞんできなかったため、じどうほぞんをとめました。さくひんはまだほぞんされていません。「ただちにほぞん」でもういちどほぞんするか、「コンピューターにほぞんする」をつかってください。',
+    'gui.computerFile.needsPermission': 'おすと、ファイルにほぞんしてよいかをきいてからほぞんします。',
+    'gui.computerFile.autoSaveStopped': 'じどうほぞんをとめています。おすと、いまほぞんします。',
+    'gui.computerFile.overwriteTitle': 'ファイルのうわがき',
+    'gui.computerFile.overwriteButton': 'うわがきする',
+    'gui.computerFile.overwriteCancel': 'キャンセル',
     'gui.modal.reload': 'さいよみこみ',
     'gui.modal.stop': 'ちゅうし',
     'gui.confirmationPrompt.confirm': 'はい',
@@ -329,10 +345,14 @@ export default {
     'gui.classroom.submitConfirm.resubmit': 'もういちどていしゅつする',
     'gui.classroom.submitDone.title': 'ていしゅつできました ✓',
     'gui.classroom.submitDone.continue': 'つづける',
+    'gui.classroom.submitDone.backToToday': 'きょうの かだいに もどる',
+    'gui.classroom.submitDone.backToTodayNote': '『{name}』',
     'gui.classroom.refresh': 'よみこみなおす',
     'gui.classroom.joinCode.fullscreenShort': 'ぜんがめん',
     'gui.classroom.error.joinTitle': 'さんかできませんでした',
     'gui.classroom.error.switchSeatTitle': 'せきをきりかえられませんでした',
+    'gui.classroom.error.switchSeatNoJoinCode':
+        'このかだいにはいまさんかコードがないので、ここではしゅっせきばんごうをえらびなおせません。せんせいにしゅっせきばんごうをつたえてください。',
     'gui.classroom.error.seatTaken': 'このせきはすでにつかわれています。べつのせきをえらんでください。',
     'gui.classroom.error.sessionExpired': 'セッションがむこうになりました。もういちどさんかしてください。',
     'gui.classroom.sessionExpiredBanner': 'セッションがむこうになりました。',
@@ -1570,6 +1590,7 @@ export default {
     'gui.rubyTab.dnclArrayIndexHint':
         '{access} ははいれつのはんいがいになります。スモウルビーのにほんごでは、はいれつのそえじは 0 からはじまります（さいしょのようそは {array}[0]、さいごのようそは {array}[{last}]）。もんだいぶんでそえじが 1 からはじまるときは、{fixed} のようにそえじを 1 ずらしてかくか、プログラムのはじめに「すべての配列の添字は 1 から始まる。」とかいてください（メニューの「そえじが 1 からはじまるもんだい」でかけます）。',
     'gui.rubyToolbar.copyProblemForm': 'ぎょうばんごうとけいせんつきでコピー',
+    'gui.rubyToolbar.changeProblemSettings': 'もんだいのやくそくをかえる…',
     'gui.rubyToolbar.autoCorrectSwitch': 'じどうちかん',
     'gui.rubyToolbar.rulesSwitch': 'ぎょうばんごうとけいせん',
     'gui.rubyToolbar.rulesSwitchTitle': 'ぎょうばんごうとけいせんをひょうじして、もんだいとおなじかたちでよむ',
@@ -1931,6 +1952,56 @@ export default {
     'gui.commandList.category.sensing': 'しらべる',
     'gui.commandList.lessonNote': 'このチャレンジでつかうめいれいだけをだしています。',
     'gui.commandList.category.koshien': 'スモウルビーこうしえん',
+    'gui.classroom.stepBand.chooseAssignment': '③ かだいを えらぶ',
+    'gui.classroom.classAssignments.status.todo': 'まだ',
+    'gui.classroom.classAssignments.status.inProgress': 'とりくみちゅう',
+    'gui.classroom.classAssignments.status.submitted': 'ていしゅつずみ',
+    'gui.classroom.classAssignments.status.returned': 'へんきゃく',
+    'gui.classroom.classAssignments.noTopic': 'トピックなし',
+    'gui.classroom.classAssignments.confirm.title': '「{name}」へ うつりますか？',
+    'gui.classroom.classAssignments.confirm.body':
+        '「{name}」の さくひんは まだ ていしゅつしていません。うつると、いまの さくひんは とじます。',
+    'gui.classroom.classAssignments.confirm.bodySubmitted':
+        '「{name}」の さくひんは、ていしゅつしたあとに かえたところを まだ ていしゅつしていません。うつると、いまの さくひんは とじます。',
+    'gui.classroom.classAssignments.confirm.bodyExpired':
+        '「{name}」は ほぞんきげんが すぎたので、ていしゅつできません。さくひんを のこしたいときは、うつるまえに［ファイル］→［コンピューターにほぞんする］で ほぞんしてください。うつると、いまの さくひんは とじます。',
+    'gui.classroom.classAssignments.confirm.move': 'うつる',
+    'gui.classroom.classAssignments.currentExpired':
+        'いまの かだい「{name}」は ほぞんきげんが すぎました。ほかの かだいを えらんでください。',
+    'gui.classroom.classAssignments.currentExpiredNoName':
+        'いまの かだいは ほぞんきげんが すぎました。ほかの かだいを えらんでください。',
+    'gui.classroom.classAssignments.confirm.cancel': 'やめる',
+    'gui.classroom.classAssignments.confirm.withoutSubmit': 'ていしゅつしないで うつる',
+    'gui.classroom.classAssignments.confirm.submitThenSwitch': 'ていしゅつしてから うつる',
+    'gui.classroom.classAssignments.seat': 'しゅっせきばんごう{seat}',
+    'gui.classroom.classAssignments.kickPending':
+        '「{name}」の しゅっせきばんごう{seat}を あけるよう せんせいに たのみました。まつあいだも、いまの かだいを つづけられます。',
+    'gui.classroom.classAssignments.todayPinned': 'せんせいが きめた きょうの かだい',
+    'gui.classroom.classAssignments.today': 'きょうの かだい',
+    'gui.classroom.classAssignments.todayCurrent': 'いま とりくんでいます',
+    'gui.classroom.classAssignments.todayOpen': 'この かだいに とりくむ',
+    'gui.classroom.classAssignments.legend': 'じぶんの じょうたい:',
+    'gui.classroom.classAssignments.legendPin': '📌 = せんせいが きめた きょうの かだい',
+    'gui.classroom.classAssignments.back': 'もどる',
+    'gui.classroom.classAssignments.lessonDate': 'じゅぎょうび {date}',
+    'gui.classroom.classAssignments.lessonDateUndecided': 'じゅぎょうび みてい',
+    'gui.classroom.classAssignments.later': 'これからの かだい（{count}）',
+    'gui.classroom.classAssignments.noSeat':
+        'この かだいには しゅっせきばんごう{seat}の せきが ありません。せんせいに しらせてください。',
+    'gui.classroom.classAssignments.kickRejected': 'しゅっせきばんごう{seat}の いらいは うけつけられませんでした。',
+    'gui.classroom.classAssignments.open': 'かだいの いちらん',
+    'gui.classroom.stream.today': 'きょうの かだい',
+    'gui.classroom.stream.kindNew': 'あたらしい かだい',
+    'gui.classroom.stream.kindContinue': 'ぜんかいの つづき',
+    'gui.classroom.stream.start': 'はじめる',
+    'gui.classroom.stream.previous': 'ぜんかい',
+    'gui.classroom.stream.previousWithDate': 'ぜんかい {date}',
+    'gui.classroom.stream.current': 'いまの かだい',
+    'gui.classroom.stream.currentWithDate': 'いまの かだい {date}',
+    'gui.classroom.stream.continueLesson': 'レッスンを つづける',
+    'gui.classroom.stream.submitPrevious': 'ぜんかいの さくひんを だす',
+    'gui.classroom.stream.continueAsIs': 'このまま つづける',
+    'gui.classroom.stream.submitCurrent': 'この さくひんを だす',
     'gui.commandList.category.music': 'おんがく',
     'gui.commandList.category.pen': 'ペン',
 };

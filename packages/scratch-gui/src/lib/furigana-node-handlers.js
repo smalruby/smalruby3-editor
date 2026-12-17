@@ -197,9 +197,9 @@ const nodeHandlers = {
     // ---- Control flow: until ----
 
     _handleUntilNode(node) {
-        this._addAnnotation(node.keywordLoc, 'まで繰り返す');
-        if (node.closingLoc) {
-            this._addAnnotation(node.closingLoc, '繰り返し終了');
+        this._addAnnotation(node.untilKeywordLoc, 'まで繰り返す');
+        if (node.endKeywordLoc) {
+            this._addAnnotation(node.endKeywordLoc, '繰り返し終了');
         }
         this._walkNode(node.predicate);
         this._walkNode(node.statements);
@@ -208,9 +208,9 @@ const nodeHandlers = {
     // ---- Control flow: while ----
 
     _handleWhileNode(node) {
-        this._addAnnotation(node.keywordLoc, '真である限り繰り返す');
-        if (node.closingLoc) {
-            this._addAnnotation(node.closingLoc, '繰り返し終了');
+        this._addAnnotation(node.whileKeywordLoc, '真である限り繰り返す');
+        if (node.endKeywordLoc) {
+            this._addAnnotation(node.endKeywordLoc, '繰り返し終了');
         }
         this._walkNode(node.predicate);
         this._walkNode(node.statements);
@@ -283,7 +283,7 @@ const nodeHandlers = {
     },
 
     _handleWhenNode(node) {
-        this._addAnnotation(node.keywordLoc, 'のとき');
+        this._addAnnotation(node.whenKeywordLoc, 'のとき');
         if (node.conditions) node.conditions.forEach((c) => this._walkNode(c));
         if (node.statements) this._walkNode(node.statements);
     },

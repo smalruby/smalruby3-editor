@@ -2427,3 +2427,28 @@ test('selectStaleWaitingItems: 入力が空でも落ちない（#2972）', () =>
     assert.deepStrictEqual(selectStaleWaitingItems(undefined), []);
     assert.deepStrictEqual(selectStaleWaitingItems([null, { issue: 1, labels: ['⏳ waiting'] }]).map((it) => it.issue), [1]);
 });
+
+test('classifyDirtyWorktree: 未追跡の Python のキャッシュだけを消してよい生成物に分ける（#3841）', () => {
+    const { classifyDirtyWorktree } = require('../src/phases');
+    assert.deepEqual(classifyDirtyWorktree(''), { disposable: [], blocking: [] });
+    assert.deepEqual(
+        classifyDirtyWorktree('?? assignments/src/__pycache__/\n?? a/b.pyc\n?? __pycache__/\n'),
+        { disposable: ['assignments/src/__pycache__/', 'a/b.pyc', '__pycache__/'], blocking: [] },
+    );
+    // 追跡しているファイルの変更・ほかの未追跡・名前に引用符の付くもの・上へ出るものは消さない
+    assert.deepEqual(
+        classifyDirtyWorktree(' M a/__pycache__/x.pyc\n?? notes.txt\n?? "a b/__pycache__/"\n?? ../x.pyc\n?? x.pyc.bak\n'),
+        { disposable: [], blocking: ['a/__pycache__/x.pyc', 'notes.txt', '"a b/__pycache__/"', '../x.pyc', 'x.pyc.bak'] },
+    );
+});
+
+test('dirtyWorktreeBlockBody: 汚れたファイルと人間の対応を書く（#3841）', () => {
+    const { dirtyWorktreeBlockBody } = require('../src/phases');
+    const body = dirtyWorktreeBlockBody('origin/develop', ['notes.txt']);
+    assert.match(body, /origin\/develop/);
+    assert.match(body, /`notes\.txt`/);
+    assert.match(body, /Blocked/);
+    assert.match(body, /🙋 HITL/);
+    const many = dirtyWorktreeBlockBody('origin/develop', Array.from({ length: 30 }, (_, i) => `f${i}`));
+    assert.match(many, /ほか 10 件/);
+});

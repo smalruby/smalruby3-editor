@@ -24,7 +24,7 @@ const VALID_KINDS = ['EPIC', 'Issue'];
  * EPIC の流れ（#2385）の任意項目の値。epic-flow.js の HITL_KINDS / DECISION_KINDS と同じ
  * （contract.js は判断ロジックを持たないので、ここでは検証のために値の一覧だけを持つ）。
  */
-const VALID_HITL_KINDS = ['diverge', 'must-exhausted', 'environment', 'design'];
+const VALID_HITL_KINDS = ['diverge', 'must-exhausted', 'environment', 'design', 'assist'];
 const VALID_DECISION_KINDS = ['question', 'not-adopted', 'ai-decision', 'two-way', 'diverge', 'must-exhausted', 'unexpected-hitl'];
 
 /**
@@ -123,6 +123,80 @@ function questionListErrors(qs) {
     return errors;
 }
 
+/** 頼み（`assist`）の種類: human = 人間にしかできない短い操作 / session = 人間と対話するセッションの AI と一緒に（#3821） */
+const VALID_ASSIST_KINDS = ['human', 'session'];
+/** 頼みの文の上限（モニターの 1 行と Issue のコメントに出す量） */
+const MAX_ASSIST_TEXT = 1000;
+const MAX_ASSIST_STEPS = 10;
+
+/**
+ * `signal=hitl` の任意項目 `assist`（worker が人間のサポートやセッションでの共同作業を頼む・#3821）を検証する。
+ * 形: `{kind:'human'|'session', what, steps?:string[], verify?, doneSay?, estimateMin?, aheadDone?, fallback?}`。
+ * 状態は増やさない（Blocked + 🙋 のまま）ので、`hitlKind:"assist"` と対で書く（片方だけは不正）。
+ * 質問（`questions`）とは一緒に出さない（モニターの札が 1 つに決まるように）。
+ * @param {object} obj
+ * @param {string[]} errors
+ */
+function validateAssist(obj, errors) {
+    const has = obj.assist != null;
+    if (!has && obj.hitlKind !== 'assist') return;
+    if (obj.signal !== 'hitl') { errors.push('assist is allowed only when signal=hitl'); return; }
+    if (!has) { errors.push('hitlKind=assist needs assist'); return; }
+    if (obj.hitlKind !== 'assist') errors.push('assist needs hitlKind=assist');
+    if (obj.questions != null) errors.push('assist and questions cannot be used together');
+    const a = obj.assist;
+    if (typeof a !== 'object' || Array.isArray(a)) { errors.push('assist must be an object'); return; }
+    if (!VALID_ASSIST_KINDS.includes(a.kind)) errors.push(`assist.kind must be one of ${VALID_ASSIST_KINDS.join('|')}`);
+    if (typeof a.what !== 'string' || !a.what.trim() || a.what.length > MAX_ASSIST_TEXT) {
+        errors.push(`assist.what must be a non-empty string (max ${MAX_ASSIST_TEXT})`);
+    }
+    if (a.steps != null && !(Array.isArray(a.steps) && a.steps.length <= MAX_ASSIST_STEPS
+        && a.steps.every((x) => typeof x === 'string' && x.trim() && x.length <= MAX_ASSIST_TEXT))) {
+        errors.push(`assist.steps must be an array of up to ${MAX_ASSIST_STEPS} non-empty strings`);
+    }
+    for (const k of ['verify', 'doneSay', 'aheadDone', 'fallback']) {
+        if (a[k] != null && !(typeof a[k] === 'string' && a[k].length <= MAX_ASSIST_TEXT)) {
+            errors.push(`assist.${k} must be a string (max ${MAX_ASSIST_TEXT})`);
+        }
+    }
+    if (a.estimateMin != null && !(Number.isInteger(a.estimateMin) && a.estimateMin > 0)) {
+        errors.push('assist.estimateMin must be a positive integer');
+    }
+}
+
+/** follow-up の扱い（phases.js の FOLLOW_UP_MODES と同じ。contract.js は判断を持たないので値の一覧だけ持つ） */
+const VALID_FOLLOW_UP_MODES = ['autopilot', 'ask', 'human-task', 'epic'];
+
+/**
+ * 任意項目 `followUps`（worker が作った follow-up の Issue。daemon が Project に入れる・#3785）を検証する。
+ * どの signal でも書ける（address-review の出口 (c) は hitl）。decompose 専用の `createdSubIssues` とは分ける。
+ * 形: `[{number, mode?, size?, sameCode?, questions?, reason?}]`。`mode:"ask"` は `questions` が必須で、
+ * `questions` は `ask` のときだけ書ける。
+ * @param {object} obj
+ * @param {string[]} errors
+ */
+function validateFollowUps(obj, errors) {
+    if (obj.followUps == null) return;
+    if (!Array.isArray(obj.followUps)) { errors.push('followUps must be an array'); return; }
+    obj.followUps.forEach((f, i) => {
+        const at = `followUps[${i}]`;
+        if (typeof f !== 'object' || f === null || Array.isArray(f)) { errors.push(`${at} must be an object`); return; }
+        if (!(Number.isInteger(f.number) && f.number > 0)) errors.push(`${at}.number must be a positive integer`);
+        if (f.mode != null && !VALID_FOLLOW_UP_MODES.includes(f.mode)) {
+            errors.push(`${at}.mode must be one of ${VALID_FOLLOW_UP_MODES.join('|')}`);
+        }
+        if (f.size != null && !VALID_SIZES.includes(f.size)) errors.push(`${at}.size must be one of ${VALID_SIZES.join('|')}`);
+        if (f.sameCode != null && typeof f.sameCode !== 'boolean') errors.push(`${at}.sameCode must be boolean`);
+        if (f.reason != null && typeof f.reason !== 'string') errors.push(`${at}.reason must be a string`);
+        if (f.mode === 'ask') {
+            if (f.questions == null) errors.push(`${at}.questions is required when mode=ask`);
+            else errors.push(...questionListErrors(f.questions).map((e) => `${at}.${e}`));
+        } else if (f.questions != null) {
+            errors.push(`${at}.questions is allowed only when mode=ask`);
+        }
+    });
+}
+
 /**
  * 結果ペイロード（AUTOPILOT_RESULT_FILE の中身）を検証する。
  * @param {object} obj パース済み JSON
@@ -169,6 +243,8 @@ function validateResult(obj) {
     }
     validateEpicFields(obj, errors);
     validateQuestions(obj, errors);
+    validateAssist(obj, errors);
+    validateFollowUps(obj, errors);
     return { ok: errors.length === 0, errors };
 }
 
@@ -235,5 +311,5 @@ function detectToken(paneText) {
 }
 
 module.exports = {
-    TOKENS, SIGNALS, QUESTION_ID_RE, OPTION_KEY_RE, MAX_QUESTIONS, MAX_OPTIONS, VALID_SIZES, VALID_KINDS, VALID_HITL_KINDS, VALID_DECISION_KINDS, validateResult, normalizeResult, questionListErrors, readResultFile, detectToken,
+    TOKENS, SIGNALS, QUESTION_ID_RE, OPTION_KEY_RE, MAX_QUESTIONS, MAX_OPTIONS, VALID_SIZES, VALID_KINDS, VALID_HITL_KINDS, VALID_DECISION_KINDS, VALID_ASSIST_KINDS, VALID_FOLLOW_UP_MODES, validateResult, normalizeResult, questionListErrors, readResultFile, detectToken,
 };

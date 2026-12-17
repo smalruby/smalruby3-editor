@@ -215,6 +215,37 @@ const useTeacherClassroom = ({
                 // then open the assignment detail itself.
                 const all = [...(classrooms.classrooms || []), ...(classrooms.archivedClassrooms || [])];
                 const target = all.find((c) => c.classroomId === link.classroomId);
+                // The API answers 401 for an assignment that is gone or that this teacher can
+                // no longer manage, which reads as an expired login (#3860). With the list
+                // read, say what happened instead of calling it. Before it has been read (or
+                // when reading it failed), open through the API as before.
+                if (classrooms.classroomsListed) {
+                    if (!target) {
+                        showError(
+                            intl.formatMessage({
+                                defaultMessage:
+                                    'The assignment in this notification could not be found. ' +
+                                    'It may have been deleted, or you may no longer manage it.',
+                                description:
+                                    'Error when a notification links to an assignment the teacher does not have (#3860)',
+                                id: 'gui.classroom.notifications.classroomNotFound',
+                            }),
+                        );
+                        return;
+                    }
+                    if ((classrooms.archivedClassrooms || []).includes(target)) {
+                        showError(
+                            intl.formatMessage({
+                                defaultMessage:
+                                    'The assignment in this notification is archived. ' +
+                                    'Restore it from the archive to open it.',
+                                description: 'Error when a notification links to an archived assignment (#3860)',
+                                id: 'gui.classroom.notifications.classroomArchived',
+                            }),
+                        );
+                        return;
+                    }
+                }
                 if (target && target.groupId) {
                     const group = (groups.groups || []).find((g) => g.groupId === target.groupId);
                     if (group) groups.handleSelectGroup(group);
@@ -412,6 +443,7 @@ const useTeacherClassroom = ({
         handleReuseAssignment: groups.handleReuseAssignment,
         handleCreateFromStandard: groups.handleCreateFromStandard,
         handleUpdateGroup: groups.handleUpdateGroup,
+        loadGroupPresence: groups.loadGroupPresence,
 
         // Google Classroom
         googleCourses: google.googleCourses,

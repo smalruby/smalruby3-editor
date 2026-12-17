@@ -17,7 +17,9 @@
  * I/O・時計を持ち込まない（時刻は引数で受ける）。
  */
 
-const { releaseCheckView, isPersonaRound, parsePersonaQuestions, PERSONA_ASPECTS } = require('./release-check');
+const {
+    releaseCheckView, isPersonaRound, parsePersonaQuestions, PERSONA_ASPECTS, parseCarryOver, isValidCarryOver,
+} = require('./release-check');
 const { findEpicDecisionsComment, parseEpicDecisionsData, DECISION_KIND_LABELS } = require('./epic-flow');
 const { isArtifactUrl, embedTemplateData } = require('./current-status');
 
@@ -26,8 +28,9 @@ const RELEASE_PAGE_TOKEN = '/*__RELEASE_CHECK_DATA__*/null';
 
 /** テンプレートのデータの形の版。形を変えたら上げ、テンプレートの JS と合わせる。 */
 // 4: 2 回目からの観点のペルソナの問い（points[].questions）と、観点ごとに判定する 3 つの観点（personaRound・aspects）を足した（#3418）
-// 5: 3 回目からの、観点ごとの画面のスクリーンショット（shotsDoc。db の shots/round-N を読む）を足した
-const RELEASE_PAGE_SCHEMA = 5;
+// 5: 人間の回の、観点ごとの画面のスクリーンショット（shotsDoc。db の shots/round-N を読む）を足した
+// 6: 前の人間の回の OK を引き継いだ観点（points[].carriedFrom）と、初めから埋める答え（prefill）を足した（#3888）
+const RELEASE_PAGE_SCHEMA = 6;
 
 /**
  * 「モニターで開く」の URL の形（#2687）。ページの URL はふつう `https://` だけを通すが、モニターは手元の daemon なので
@@ -53,7 +56,7 @@ const POINT_FIELDS = [['open', '開く'], ['do', 'する'], ['ok', 'OK'], ['sour
 function answerDocPath(round) { return `answers/round-${round}`; }
 
 /**
- * round ごとの、観点のスクリーンショットを入れる db の文書のパス。人間と一緒に進める回（3 回目から）に、
+ * round ごとの、観点のスクリーンショットを入れる db の文書のパス。人間と一緒に進める回（人間の回）に、
  * セッションの AI が画面を撮って artifact の asset に上げ、ここに観点ごとの asset の id と説明を書く。
  * ページはこの文書を見張り、観点のカードに画面を並べる（.claude/skills/release-check）。
  * @param {number} round
@@ -120,15 +123,19 @@ function releaseMonitorUrl(port, epic) {
 /**
  * 観点の本文から「開く / する / OK / 出どころ」とペルソナの問い（#3418）を取り出す。ほかの行は `rest` に残す。
  * @param {string} body
- * @returns {{open:string, do:string, ok:string, source:string, rest:string,
+ * 引き継ぎの行（`- 引き継ぎ: round N で OK`・#3888）は `carriedFrom` に読む（round の正しさは {@link draftReleasePageData} が見る）。
+ * @param {string} body
+ * @returns {{open:string, do:string, ok:string, source:string, rest:string, carriedFrom:(number|null),
  *   questions:Array<{who:string, aspect:string, label:string, text:string}>}}
  */
 function splitPointBody(body) {
-    const out = { open: '', do: '', ok: '', source: '', rest: '', questions: [] };
+    const out = { open: '', do: '', ok: '', source: '', rest: '', carriedFrom: null, questions: [] };
     const rest = [];
     for (const line of String(body || '').split('\n')) {
         const q = parsePersonaQuestions(line);
         if (q.length) { out.questions.push(q[0]); continue; }
+        const carried = parseCarryOver(line);
+        if (carried != null) { out.carriedFrom = carried; continue; }
         const hit = POINT_FIELDS.find(([, ja]) => new RegExp(`^\\s*[-*]\\s*${ja}\\s*[:：]\\s*`).test(line));
         if (hit) out[hit[0]] = line.replace(new RegExp(`^\\s*[-*]\\s*${hit[1]}\\s*[:：]\\s*`), '').trim();
         else rest.push(line);
@@ -150,14 +157,36 @@ function decisionIdsInPoints(points) {
 
 /**
  * 決定待ちの群。AI が決めきれなかったもの（diverge / question）と観点で聞いているものは `now`、
- * 採用しなかった指摘は `soon`、AI が決めて入れたものは `any`。
+ * それ以外（AI が決めて入れたもの・採用しなかった指摘）は `any`（はじめから閉じて数だけを出す・記録として残す）。
+ * 採用しなかった指摘（大きめの FYI の見送り）は人間に確かめてもらわない（人間の判断・#3911 の P6）。同じような見送りが
+ * くり返したものは、見送りの台帳（`fyi-skips.js`）で数え、worker が観点（`now`）にして人間に聞く。
+ * `soon` は古いデータのために残してある（いまは作らない）。
  * @param {{id:string, kind:string}} d
  * @param {Set<string>} askedInPoints {@link decisionIdsInPoints}
  * @returns {'now'|'soon'|'any'}
  */
 function decisionTier(d, askedInPoints) {
     if (d.kind === 'diverge' || d.kind === 'question' || (askedInPoints && askedInPoints.has(d.id))) return 'now';
-    return d.kind === 'not-adopted' ? 'soon' : 'any';
+    return 'any';
+}
+
+/**
+ * 引き継いだ観点の、初めから埋める答え（#3888）。人間はそのまま送れて、変えたいときだけ変える。
+ * 3 つの観点で判定する回（2 回目から）は、3 つとも OK にする（テンプレートの verdictFromAspects が OK になる形）。
+ * 形は db の答えの results の 1 件と同じ（release-check.js の normalizeReleaseReviewBody が通す形）。
+ * @param {Array<{id:string, carriedFrom:(number|null)}>} points
+ * @param {boolean} personaRound
+ * @returns {Object<string, {verdict:'ok', note:string, aspects?:object}>}
+ */
+function carriedOverAnswers(points, personaRound) {
+    const out = {};
+    for (const p of points || []) {
+        if (!Number.isInteger(p.carriedFrom)) continue;
+        const a = { verdict: 'ok', note: `round ${p.carriedFrom} で OK・引き継ぎ` };
+        if (personaRound) a.aspects = Object.fromEntries(PERSONA_ASPECTS.map((x) => [x.key, 'ok']));
+        out[p.id] = a;
+    }
+    return out;
 }
 
 /**
@@ -190,6 +219,8 @@ function draftReleasePageData(p) {
     }));
     const round = check ? check.round : null;
     const points = check ? check.points.map((pt) => ({ id: pt.id, title: pt.title, ...splitPointBody(pt.body) })) : [];
+    // 引き継げるのは、人間の回で、それより前の人間の回の OK だけ（AI の回は全部を確かめ直す・#3888）
+    for (const pt of points) if (!isValidCarryOver(pt.carriedFrom, round, view.aiEndRound)) pt.carriedFrom = null;
     const asked = decisionIdsInPoints(points);
     // 2 回目からは、人間が観点ごとに 3 つの観点（機能性・安全性・操作性）で判定する（#3418・docs/personas/README.md）
     const personaRound = isPersonaRound(round);
@@ -213,6 +244,7 @@ function draftReleasePageData(p) {
         aspects: personaRound ? PERSONA_ASPECTS.map((a) => ({ ...a })) : null,
         points,
         decisions,
+        prefill: { results: carriedOverAnswers(points, personaRound) },
     };
 }
 
@@ -288,6 +320,7 @@ module.exports = {
     decisionIdsInPoints,
     decisionTier,
     splitPointBody,
+    carriedOverAnswers,
     draftReleasePageData,
     renderReleasePageHtml,
     answerToReviewBody,

@@ -11,6 +11,7 @@ import AutoCorrectModal from '../components/auto-correct-modal/auto-correct-moda
 import cameraIcon from '../components/blocks-screenshot-button/icon--camera.svg';
 import CommandList from '../components/command-list/command-list.jsx';
 import commandListMessages from '../components/command-list/messages';
+import ProblemSettingsBandItem from '../components/problem-settings-modal/problem-settings-band-item.jsx';
 import ProblemSettingsModal from '../components/problem-settings-modal/problem-settings-modal.jsx';
 import RubyScriptPreview from '../components/ruby-script-preview/ruby-script-preview.jsx';
 import rubyToolbarMessages from '../components/ruby-toolbar/messages.js';
@@ -170,7 +171,7 @@ import {
     findExecutableLine,
 } from './ruby-tab/execution-highlighter';
 import FuriganaRenderer from './ruby-tab/furigana-renderer';
-import { closeMarkerNavigation } from './ruby-tab/marker-navigation';
+import { closeMarkerNavigation, isConvertedToBlocks } from './ruby-tab/marker-navigation';
 import QuickFixProvider from './ruby-tab/quick-fix-provider';
 import styles from './ruby-tab/ruby-tab.css';
 import { showBubble, dismissBubble, removeBubble } from './ruby-tab/visual-report-bubble';
@@ -280,6 +281,9 @@ const RubyTab = (props) => {
     const [autoCorrectSettings, setAutoCorrectSettings] = useState(loadAutoCorrectSettings);
     const [showAutoCorrectModal, setShowAutoCorrectModal] = useState(false);
     const [showProblemSettingsModal, setShowProblemSettingsModal] = useState(false);
+    // Whether the toolbar of the Japanese tab is too narrow for the rules of the problem (Issue #3556): then the
+    // green band shows them as letters, and the ⋯ menu of the toolbar changes them.
+    const [problemSettingsInBand, setProblemSettingsInBand] = useState(false);
     const [showScriptPreview, setShowScriptPreview] = useState(false);
     const [previewCode, setPreviewCode] = useState('');
     const [dnclValidating, setDnclValidating] = useState(false);
@@ -471,11 +475,13 @@ const RubyTab = (props) => {
 
     // --- Helper functions ---
 
-    const clearErrors = () => {
+    // `focusEditor: false` leaves the focus where it is: the errors cleared after a save or a run
+    // started outside the editor (Issue #3662).
+    const clearErrors = ({ focusEditor = true } = {}) => {
         if (editorRef.current && monacoRef.current) {
             monacoRef.current.editor.setModelMarkers(editorRef.current.getModel(), 'smalruby', []);
             // The Japanese mode keeps the focus where it is, so the run button shows the read mode (Issue #2553).
-            closeMarkerNavigation(editorRef.current, { focusEditor: !dnclModeRef.current });
+            closeMarkerNavigation(editorRef.current, { focusEditor: focusEditor && !dnclModeRef.current });
         }
         if (rubyCode.errors.length > 0) {
             updateRubyCodeErrorsState([]);
@@ -2418,6 +2424,13 @@ const RubyTab = (props) => {
             clearErrors();
         }
 
+        // The edited code was made into blocks outside the tab (the autosave to a computer file, the
+        // save now, Ctrl+S, the green flag): its errors are out of date (Issue #3662). The flows of this tab clear
+        // them on their own; clearing again changes nothing.
+        if (isConvertedToBlocks(prev.rubyCode, rubyCode)) {
+            clearErrors({ focusEditor: false });
+        }
+
         // Error display
         if (rubyCode.errors !== prev.rubyCode.errors) {
             showErrors(rubyCode.errors);
@@ -2627,6 +2640,7 @@ const RubyTab = (props) => {
                     onToggleReadMode={handleToggleReadMode}
                     problemSettingsPatternId={problemSettingsPatternId}
                     onOpenProblemSettings={handleOpenProblemSettings}
+                    onProblemSettingsPlaceChange={setProblemSettingsInBand}
                     commandListOpen={commandListOpen}
                     onToggleCommandList={commandListLanguage ? handleToggleCommandList : null}
                     locale={locale}
@@ -2638,6 +2652,11 @@ const RubyTab = (props) => {
                         <span className={styles.languageName}>
                             {intl.formatMessage(languageBandMessages.japanese)}
                         </span>
+                        {dnclMode && problemSettingsInBand && (
+                            <span className={styles.languageBandRules}>
+                                <ProblemSettingsBandItem patternId={problemSettingsPatternId} />
+                            </span>
+                        )}
                     </div>
                 )}
                 {commandListLanguage && commandListOpen && (

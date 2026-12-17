@@ -18,6 +18,8 @@ import {
     openMenuLessonsLibrary,
 } from '../../lib/lessons/open-lessons-library.js';
 import { isRubyV2Comment } from '../../lib/ruby-markers.js';
+import { decideSaveShortcut, SAVE_TO_GOOGLE_DRIVE } from '../../lib/save-shortcut';
+import { getSaveTargetController } from '../../lib/save-target';
 import SBFileUploaderHOC from '../../lib/sb-file-uploader-hoc.jsx';
 import { DISPLAY_MODE_DESKTOP } from '../../lib/settings/display-mode/index.js';
 import { persistDisplayMode } from '../../lib/settings/display-mode/persistence.js';
@@ -33,6 +35,7 @@ import { openConnectionModal, openUrlLoaderModal, openWelcomeModal } from '../..
 import { requestNewProject } from '../../reducers/project-state.js';
 import { setRubyVersion } from '../../reducers/settings.js';
 import ClassroomMenuSubmitButton from '../classroom-modal/classroom-menu-submit-button.jsx';
+import GoogleDriveSaveDialog from '../google-drive-save-dialog/google-drive-save-dialog.jsx';
 import closeIcon from './icon--close.svg';
 import styles from './mobile-drawer.css';
 
@@ -244,7 +247,7 @@ const hasV2Features = (vm) => {
  * @param {Function} props.onClose - ドロワーを閉じる
  * @param {string} [props.currentLocale] - 現在の locale (Redux)
  * @param {string} [props.activeRubyVersion] - 現在の Ruby version (Redux)
- * @param {boolean} [props.isGoogleDriveFile] - Drive 経由ロード中か (Redux)
+ * @param {boolean} [props.isGoogleDriveFile] - Google ドライブのファイルにつながっているか (Redux)
  * @param {object} [props.vm] - scratch-vm (Redux)
  * @param {Function} props.onClickNew - 新しいプロジェクト
  * @param {Function} props.onSelectLocale - 言語切替
@@ -257,6 +260,10 @@ const hasV2Features = (vm) => {
  * @param {Function} props.onStartSelectingGoogleDrive - GoogleDriveLoaderHOC 注入
  * @param {Function} props.onSaveDirectlyToGoogleDrive - GoogleDriveSaverHOC 注入
  * @param {Function} props.onStartSavingToGoogleDrive - GoogleDriveSaverHOC 注入
+ * @param {boolean} [props.googleDriveSaveDialogVisible] - GoogleDriveSaverHOC 注入（コピーを保存のダイアログ）
+ * @param {string} [props.projectFilename] - GoogleDriveSaverHOC 注入（ダイアログの初めのファイル名）
+ * @param {Function} [props.onCancelGoogleDriveSave] - GoogleDriveSaverHOC 注入
+ * @param {Function} [props.onSaveToGoogleDrive] - GoogleDriveSaverHOC 注入
  * @param {Function} props.onStartSelectingUrlLoad - Scratch URL ローダーモーダル
  * @param {Function} props.onOpenWelcomeModal - ウェルカムモーダルを開く (#658)
  * @param {Function} props.onOpenLessonsLibrary - レッスン表を開く
@@ -282,6 +289,10 @@ const MobileDrawerComponent = ({
     onStartSelectingGoogleDrive,
     onSaveDirectlyToGoogleDrive,
     onStartSavingToGoogleDrive,
+    googleDriveSaveDialogVisible,
+    projectFilename,
+    onCancelGoogleDriveSave,
+    onSaveToGoogleDrive,
     onStartSelectingUrlLoad,
     onOpenWelcomeModal,
     onOpenLessonsLibrary,
@@ -322,6 +333,38 @@ const MobileDrawerComponent = ({
         onStartSelectingGoogleDrive();
         onClose();
     }, [onStartSelectingGoogleDrive, onClose]);
+
+    const handleClickSave = useCallback(
+        (downloadProjectCallback) => {
+            const controller = getSaveTargetController(vm);
+            const where = decideSaveShortcut({
+                hasComputerFile: Boolean(controller && controller.hasComputerFile()),
+                isGoogleDriveFile: Boolean(isGoogleDriveFile),
+                // スモウルビーには upstream の作品のサーバーが無い
+                canSave: false,
+            });
+            if (where === SAVE_TO_GOOGLE_DRIVE) {
+                onSaveDirectlyToGoogleDrive(true);
+            } else {
+                // つながっていれば上書き、つながっていなければ保存先を選ぶ画面（無い環境はダウンロード）
+                downloadProjectCallback({ overwrite: true });
+            }
+            onClose();
+        },
+        [vm, isGoogleDriveFile, onSaveDirectlyToGoogleDrive, onClose],
+    );
+
+    const handleClickSaveAs = useCallback(
+        (downloadProjectCallback) => {
+            if (isGoogleDriveFile) {
+                onStartSavingToGoogleDrive();
+            } else {
+                downloadProjectCallback();
+            }
+            onClose();
+        },
+        [isGoogleDriveFile, onStartSavingToGoogleDrive, onClose],
+    );
 
     const handleClickLoadFromScratch = useCallback(() => {
         onStartSelectingUrlLoad();
@@ -537,9 +580,11 @@ const MobileDrawerComponent = ({
                         </>
                     )}
                     {/*
-                     * 保存: Google Drive 経由で読み込んでいる場合は Drive に直接保存、
-                     * そうでなければ PC ローカル保存。SB3Downloader の callback を
-                     * 介する必要があるので render-prop でラップする。
+                     * 保存: PC のメニューバーの「直ちに保存」・Ctrl+S と同じ（#3743）。
+                     * つながっている先（パソコンのファイル・Google ドライブ）へ書き、
+                     * どこにもつながっていなければ「コンピューターに保存する」と同じ
+                     * （使える環境は保存先を選ぶ画面、無い環境はダウンロード）。
+                     * SB3Downloader の callback を介する必要があるので render-prop でラップする。
                      */}
                     <li>
                         <SB3Downloader>
@@ -549,12 +594,7 @@ const MobileDrawerComponent = ({
                                     className={styles.menuItem}
                                     // eslint-disable-next-line react/jsx-no-bind
                                     onClick={() => {
-                                        if (isGoogleDriveFile) {
-                                            onSaveDirectlyToGoogleDrive(true);
-                                        } else {
-                                            downloadProjectCallback();
-                                        }
-                                        onClose();
+                                        handleClickSave(downloadProjectCallback);
                                     }}
                                     data-testid="mobile-drawer-save"
                                 >
@@ -564,9 +604,10 @@ const MobileDrawerComponent = ({
                         </SB3Downloader>
                     </li>
                     {/*
-                     * 名前をつけて保存: Drive 経由なら「コピーを Drive に保存」、
-                     * そうでなければ PC ローカルに保存 (= Save と同じだが Save As の
-                     * 体験として分けるために別エントリーにしておく)。
+                     * 名前をつけて保存: 新しいファイルとして保存する（#3743）。
+                     * Google ドライブの作品なら「Googleドライブにコピーを保存」、
+                     * そうでなければ「コンピューターに保存する」（上書きせず、保存先を選ぶ画面。
+                     * 無い環境はダウンロード）。
                      */}
                     <li>
                         <SB3Downloader>
@@ -576,12 +617,7 @@ const MobileDrawerComponent = ({
                                     className={styles.menuItem}
                                     // eslint-disable-next-line react/jsx-no-bind
                                     onClick={() => {
-                                        if (isGoogleDriveFile) {
-                                            onStartSavingToGoogleDrive();
-                                        } else {
-                                            downloadProjectCallback();
-                                        }
-                                        onClose();
+                                        handleClickSaveAs(downloadProjectCallback);
                                     }}
                                     data-testid="mobile-drawer-save-as"
                                 >
@@ -813,6 +849,21 @@ const MobileDrawerComponent = ({
                     )}
                 </ul>
             </aside>
+            {/*
+             * 「名前をつけて保存」（ドライブの作品）で開くコピーを保存のダイアログ（#3762）。
+             * ダイアログを開く state はこの部品を包む GoogleDriveSaverHOC にあり、PC のメニューの
+             * ダイアログとは別物なので、ここで描く。ドロワーは閉じても描かれ続けるので、
+             * onClose() で閉じたあとも出る。
+             */}
+            {googleDriveSaveDialogVisible && (
+                <GoogleDriveSaveDialog
+                    defaultFilename={projectFilename}
+                    isVisible={googleDriveSaveDialogVisible}
+                    locale={currentLocale}
+                    onCancel={onCancelGoogleDriveSave}
+                    onSave={onSaveToGoogleDrive}
+                />
+            )}
         </>,
         document.body,
     );
@@ -836,6 +887,10 @@ MobileDrawerComponent.propTypes = {
     onStartSelectingGoogleDrive: PropTypes.func.isRequired,
     onSaveDirectlyToGoogleDrive: PropTypes.func.isRequired,
     onStartSavingToGoogleDrive: PropTypes.func.isRequired,
+    googleDriveSaveDialogVisible: PropTypes.bool,
+    projectFilename: PropTypes.string,
+    onCancelGoogleDriveSave: PropTypes.func,
+    onSaveToGoogleDrive: PropTypes.func,
     onStartSelectingUrlLoad: PropTypes.func.isRequired,
     onOpenWelcomeModal: PropTypes.func.isRequired,
     onOpenLessonsLibrary: PropTypes.func.isRequired,
@@ -846,7 +901,7 @@ MobileDrawerComponent.propTypes = {
 const mapStateToProps = (state) => ({
     currentLocale: state.locales.locale,
     activeRubyVersion: state.scratchGui.settings.rubyVersion,
-    isGoogleDriveFile: Boolean(state.scratchGui.googleDriveFile?.id),
+    isGoogleDriveFile: Boolean(state.scratchGui.googleDriveFile?.isGoogleDriveFile),
     vm: state.scratchGui.vm,
     // 課題（レッスン付き）に参加中は、「レッスン」で課題だけの表を開く（#3311）
     ...menuLessonsProps(state),
@@ -881,4 +936,4 @@ const MobileDrawer = compose(
 )(MobileDrawerComponent);
 
 export default MobileDrawer;
-export { MobileDrawerComponent };
+export { MobileDrawerComponent, mapStateToProps };

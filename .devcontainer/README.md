@@ -153,6 +153,7 @@ devpod delete smalruby3-editor
 | | DNS での持ち出し | 開発用のコンテナからは外の DNS に届かない。外の名前を引くのはプロキシだけで、一覧に無い名前は引かない |
 | | ホストへ抜けること（T14） | 開発用のコンテナからホスト（`host.docker.internal`・ゲートウェイ）には届かない。ホストが読むファイル（compose・プロキシのイメージ・一覧）は、起動の前に `bin/devpod-up-checked` が origin/develop と比べる |
 | **止めない** | 許可した宛先（GitHub・npm・Anthropic・sentry.io など、誰でも書ける宛先）を使った持ち出し | 方針どおり許容する。コンテナには機密を極力置かず、置いた鍵・トークンは取られる前提で事後に替える（`.claude/rules/host-handoff.md` の「取られたときの事後対応」） |
+| | stg の宛て（API・S3 のバケット）への書きこみ・削除・大量の利用 | stg はテストだけに使う（2026-12-17 に人間が決めた）。AI・worker は確認のために stg のデータを自由に作る・変える・消してよく、確認に要る stg の宛ては一覧に足してよい。乗っ取られて不正なものを置かれる・DoS や課金になっても、個人情報や機密は漏れないので許容する。stg の宛ても、持ち出しの道としては上の行（許可した宛先）と同じ扱いになる。本番の宛ては足さない |
 
 - 許可の一覧はワイルドカードを避け、名前をそのまま書く（広げるほど、止めないものが増える）。
 - **Remote Control の宛先を塞がない**: `claude.ai` は、人間が別の端末からセッションを見る・操る Claude Code の Remote Control に要る。
@@ -410,8 +411,8 @@ tools/host-playwright-mcp.sh
 **人間が使うときだけ立てる**。サーバーはホストの `127.0.0.1` だけで待ち受け、コンテナからは SSH のリバースフォワードで届く。
 開発用のコンテナは外へ出られないネットワークにいるので、docker のゲートウェイ・`host.docker.internal` からホストには届かない
 （コンテナからホストへの道を増やさない）。worker の MCP の設定（committed の `.mcp.json`）には入れない。
-スクリプトはサーバーが答えるのを待ってから、シェルを開かない `devpod ssh -R`（SSH エージェントを渡さない・
-devpod のサービスを起動しない）でトンネルを張り、切れたら 5 秒ごとに張り直す。サーバーの出力は
+スクリプトはサーバーが答えるのを待ってから、`tools/devc-tunnel.mjs -R`（`docker exec` 1 本の上でポートをつなぐ。
+コンテナからは 8931 番しか開けない）でトンネルを張る。サーバーの出力は
 `$TMPDIR/host-playwright-mcp.log` に書く。トンネルは、このスクリプトが動いているあいだだけ使える。コンテナで
 `curl -s -o /dev/null -w '%{http_code}' localhost:8931/mcp` が `400` を返せばつながっている。
 
@@ -424,8 +425,21 @@ devpod のサービスを起動しない）でトンネルを張り、切れた�
 - スクリプトを止めているあいだ、Claude Code の `/mcp` では `playwright-host` が接続できない表示になる
   （届かないのが正しい。登録は残してよい）。
 
-`--allowed-hosts` はポート込みカンマ区切り 1 引数・`--output-dir` は共有の checkout の `tmp/` など、
-ハマりどころは `tools/host-playwright-mcp.sh` の先頭コメントに集約してある。
+**スクリーンショットなどのファイルは、コンテナの `/app/tmp/to-ai-files/playwright/` に届く**:
+
+- MCP は、ホストだけの置き場（`$TMPDIR/host-playwright-mcp-output-<workspace>`。起動のたびに空にする）に書く。
+  共有の checkout の `tmp/` には書かせない。コンテナの root がそこにシンボリックリンクを仕込むと、ホストの
+  プログラムがリンクの先（ホストのファイル）を書きかえてしまうため。
+- `tools/devc-push-files.mjs` が新しいファイルを見つけ、`docker exec -i` でコンテナの中のシェルに書かせる
+  （書きこみはコンテナの中で起きるので、リンクを仕込まれてもコンテナの中で閉じる）。相対パスはそのまま保つ。
+  写すのは普通のファイルだけで、シンボリックリンクと、名前に `[A-Za-z0-9._-]` 以外を含むものは写さない。
+- MCP が返すパスはホストの形（`../Users/...` など）のまま。**コンテナでは同じファイル名を
+  `/app/tmp/to-ai-files/playwright/` の下で読む**（書いてから 1〜2 秒で届く）。
+- **スクリーンショットなどに `filename` を付けない**。MCP は、LLM が付けた名前をクライアントの作業場
+  （コンテナの Claude Code の root の `/app`）を起点に解決するので、`shot.png` だけでもホストでは `/app/shot.png` になり、
+  ホストに `/app` が無いので失敗する。名前を付けなければ、置き場の中に `page-<時刻>.png` などの名前で書かれて届く。
+
+`--allowed-hosts` はポート込みカンマ区切り 1 引数など、ハマりどころは `tools/host-playwright-mcp.sh` の先頭コメントに集約してある。
 ホスト Chrome を直接操作する一般的な背景は `.claude/rules/scratch-gui/e2e-test.md`
 （→ memory `reference_host_playwright_mcp.md`）も参照。
 

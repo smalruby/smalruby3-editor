@@ -63,6 +63,30 @@ const LESSON_STATUS = {
     unknownCount: 0,
 };
 
+describe('StudentStatusView: the class stream’s places (#3864)', () => {
+    test('the badge in the heading, the previous line above the link row, 「課題の一覧」 first, 「クラスから出る」 last', () => {
+        renderView({
+            todayBadge: <span data-testid="t-badge" />,
+            otherAssignments: <div data-testid="t-previous" />,
+            classLinks: <button data-testid="t-list" />,
+        });
+        expect(screen.getByTestId('classroom-status-title')).toContainElement(screen.getByTestId('t-badge'));
+        const list = screen.getByTestId('t-list');
+        const row = list.parentElement;
+        expect(row.firstElementChild).toBe(list);
+        expect(row).toContainElement(screen.getByTestId('classroom-leave'));
+        expect(row.lastElementChild).toContainElement(screen.getByTestId('classroom-leave'));
+        const previous = screen.getByTestId('t-previous');
+        // eslint-disable-next-line no-bitwise
+        expect(
+            screen.getByTestId('classroom-status-continue').compareDocumentPosition(previous) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+        // eslint-disable-next-line no-bitwise
+        expect(previous.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+});
+
 describe('StudentStatusView: おかえりなさい (#1794)', () => {
     test('shows the heading and the one-line info (class, seat, assignment, status)', () => {
         renderView();
