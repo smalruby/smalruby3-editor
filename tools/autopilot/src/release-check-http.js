@@ -84,7 +84,7 @@ async function applyReleaseCheckEntries(boardItems, cfg, state, log, deps = {}) 
             log(`#${item.issue}: release check entry failed: ${sanitizeForSurface(e.message)}`);
             continue;
         }
-        // round 1・2 は autopilot が確かめる（release-check.js の AI_RELEASE_ROUNDS）。🙋 を外して release-check を起こす。
+        // AI の回は autopilot が確かめる（release-check.js の isAiReleaseRound・#3911）。🙋 を外して release-check を起こす。
         // 外せなくても入れたことは戻さない（🙋 ありの Release Check は人間の番で、モニターの「AI に渡す」で進められる）
         if (!releaseHitl) continue;
         try {
@@ -92,7 +92,7 @@ async function applyReleaseCheckEntries(boardItems, cfg, state, log, deps = {}) 
             item.hitl = false;
             item.hitlLabel = false;
             if (Array.isArray(item.labels)) item.labels = item.labels.filter((l) => l !== HITL_LABEL);
-            log(`#${item.issue}: release check — removed ${HITL_LABEL} so autopilot checks round 1-2`);
+            log(`#${item.issue}: release check — removed ${HITL_LABEL} so autopilot checks the AI rounds`);
         } catch (e) {
             log(`#${item.issue}: release check — removing ${HITL_LABEL} failed: ${sanitizeForSurface(e.message)}`);
         }
@@ -638,7 +638,7 @@ function rememberReleasePage(state, issue, result, now, log = () => {}, deps = {
  * （worker は 🙋 が外れて起きている）。同じ round の結果が既にあれば書かない（モニターから先に送った場合も）。
  * @param {{cfg:object}} ctx
  * @param {{issue:number, answer:object, source?:string}} p answer は db の文書の中身。source が `ai` なら、AI の回
- *   （release-check.js の AI_RELEASE_ROUNDS）で worker が自分で確かめた答え（db には無く、worker がファイルで渡す）
+ *   （release-check.js の isAiReleaseRound・#3911）で worker が自分で確かめた答え（db には無く、worker がファイルで渡す）
  * @param {object} [deps] I/O の差し替え（listIssueComments / postIssueComment / readToken / botToken）
  * @returns {Promise<{ok:boolean, action?:'post'|'skip'|'none', round?:number, error?:string, ng?:number}>}
  *   action=none は送った答えがその round に無い（下書きのまま・round が違う）
@@ -652,7 +652,7 @@ async function postReleasePageAnswer(ctx, p, deps = {}) {
     const round = view.check.round;
     const ai = p.source === 'ai';
     // AI が書いた答えは AI の回だけ受ける（人間の回に AI が判定を書いて、人間の確認を飛ばさない）
-    if (ai && !isAiReleaseRound(round)) return { ok: false, error: `round ${round} is not an AI round`, round };
+    if (ai && !isAiReleaseRound(round, view.aiEndRound)) return { ok: false, error: `round ${round} is not an AI round`, round };
     const body = answerToReviewBody(p.answer, { issue: p.issue, round });
     if (!body) return { ok: true, action: 'none', round };
     const n = normalizeReleaseReviewBody({ ...body, source: ai ? 'ai' : 'page' });
