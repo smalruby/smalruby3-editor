@@ -8,6 +8,9 @@ argument-hint: "<TSV形式のフィードバックデータ（スプレッドシ
 
 Google Form 経由で収集されたユーザーフィードバックを、GitHub Discussions の Feedback カテゴリに転記する。
 
+投稿先は **smalruby/smalruby3-editor** の Discussions（https://github.com/smalruby/smalruby3-editor/discussions/categories/feedback ）。
+旧リポジトリ smalruby3-develop の Discussions は写し終えたので使わない（`docs/discussions/README.md`）。
+
 ## 入力データ形式
 
 `$ARGUMENTS` には Google Spreadsheet からコピーした TSV（タブ区切り）データを受け取る。
@@ -57,8 +60,8 @@ Google Form 経由で収集されたユーザーフィードバックを、GitHu
 ```bash
 gh api graphql -f query='
   query {
-    repository(owner: "smalruby", name: "smalruby3-develop") {
-      discussions(categoryId: "DIC_kwDOFahn7M4C36ax", first: 50, orderBy: {field: CREATED_AT, direction: DESC}) {
+    repository(owner: "smalruby", name: "smalruby3-editor") {
+      discussions(categoryId: "DIC_kwDOQ6YjU84DNuMT", first: 50, orderBy: {field: CREATED_AT, direction: DESC}) {
         nodes {
           title
         }
@@ -178,7 +181,7 @@ YYYY/MM/DD HH:MM:SS に <マスク済みメール> からの smalruby.app への
 1. GraphQL クエリを `/tmp/feedback-graphql-query.txt` に書き出す（初回のみ）:
 
 ```
-mutation($title: String!, $body: String!) { createDiscussion(input: { repositoryId: "R_kgDOFahn7A", categoryId: "DIC_kwDOFahn7M4C36ax", title: $title, body: $body }) { discussion { url } } }
+mutation($title: String!, $body: String!) { createDiscussion(input: { repositoryId: "R_kgDOQ6YjUw", categoryId: "DIC_kwDOQ6YjU84DNuMT", title: $title, body: $body }) { discussion { url } } }
 ```
 
 2. 各 Discussion の本文を Write ツールで `/tmp/feedback-discussion-body-N.md` に書き出す
@@ -243,10 +246,10 @@ rm /tmp/feedback-graphql-query.txt
    gh api graphql -f query='mutation { updateDiscussion(input: { discussionId: "<discussion-node-id>", title: "【回答済み】<元のタイトル>" }) { discussion { title } } }'
    ```
 
-2. **`close` ラベルを付与する**（label ID: `LA_kwDOFahn7M8AAAACakeKNg`）:
+2. **`close` ラベルを付与する**（label ID: `LA_kwDOQ6YjU88AAAADJeq9JA`）:
 
    ```bash
-   gh api graphql -f query='mutation { addLabelsToLabelable(input: { labelableId: "<discussion-node-id>", labelIds: ["LA_kwDOFahn7M8AAAACakeKNg"] }) { clientMutationId } }'
+   gh api graphql -f query='mutation { addLabelsToLabelable(input: { labelableId: "<discussion-node-id>", labelIds: ["LA_kwDOQ6YjU88AAAADJeq9JA"] }) { clientMutationId } }'
    ```
 
 ### 対応完了したもの（修正がデプロイされたもの）
@@ -272,7 +275,7 @@ gh api graphql \
 discussion の node ID は以下で取得できる:
 
 ```bash
-gh api graphql -f query='query { repository(owner: "smalruby", name: "smalruby3-develop") { discussion(number: <N>) { id title body url } } }'
+gh api graphql -f query='query { repository(owner: "smalruby", name: "smalruby3-editor") { discussion(number: <N>) { id title body url } } }'
 ```
 
 投稿前に、全コメント・Issue の内容をユーザーに提示して承認を得ること（Phase 4 と同様）。
