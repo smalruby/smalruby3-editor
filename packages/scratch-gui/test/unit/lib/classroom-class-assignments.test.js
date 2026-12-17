@@ -190,6 +190,21 @@ describe('classAssignmentGroups', () => {
             expect(ids(classAssignmentGroups(mixed, now, tz, { numberOf: { t4: 4 } }).past)).toEqual([
                 [null, ['t4', 'x1', 'x2']],
             ]);
+            // 📌 が無くても、帯に出なかった授業日が今日の課題は第何時の小さい順（帯は名前順で 1 つ選ぶ）。
+            const unpinned = {
+                ...base([
+                    item('t5', '2026-12-14', { name: 'あ' }),
+                    item('t3', '2026-12-14', { name: 'う' }),
+                    item('t2', '2026-12-14', { name: 'い' }),
+                    item('s1', '2026-12-10'),
+                ]),
+                todayAssignmentId: null,
+            };
+            const unpinnedGroups = classAssignmentGroups(unpinned, now, tz, {
+                numberOf: { t5: 5, t3: 3, t2: 2, s1: 1 },
+            });
+            expect(unpinnedGroups.today.assignment.classroomId).toBe('t5');
+            expect(ids(unpinnedGroups.past)).toEqual([[null, ['t2', 't3', 's1']]]);
         });
 
         test('upcoming: same day goes by the smaller session number first; undecided by the session number', () => {

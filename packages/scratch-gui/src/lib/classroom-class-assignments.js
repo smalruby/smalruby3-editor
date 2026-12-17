@@ -129,7 +129,8 @@ const classAssignmentGroups = (data, now, timeZone, { numberOf = {} } = {}) => {
         else if (key <= todayKey) past.push(entry);
         else upcoming.push(entry);
     });
-    // 授業日が今日の課題（📌 で別の課題を今日にしたときに残るもの）は、先生の［授業］の今日のまとまりと同じく
+    // 授業日が今日の課題（📌 で別の課題を今日にしたときや、授業日が今日の課題が 2 つ以上あるときに帯に出なかったもの）は、
+    // 先生の［授業］の今日のまとまりと同じく
     // 第何時の小さい順でいちばん上に置く（#3908）。今日より前の課題は新しい順（同じ日は第何時の大きい順）。
     past.sort((a, b) => {
         const ta = a.date === todayKey ? 0 : 1;
