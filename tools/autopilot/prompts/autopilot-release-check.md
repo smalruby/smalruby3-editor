@@ -32,6 +32,20 @@ round 1 は主に機能性、round 2 からはペルソナの目で、前の観�
   人間の回の観点には残さない。
 - 人間の回に載せるのは、**相談するもの・AI では確かめられないもの・最後の通しの確認**の 3 つだけにする。
 
+**AI の回からのやり直し（#3944）**: 人間かセッションの AI が、人間の回に入った EPIC を「AI の回からやり直す」と指示すると
+（モニターの行の ⋯「🔁 AI の回からやり直す」・`tools/autopilot/bin/release-ai-redo <EPIC>`）、daemon がトラッカーに Bot の目印
+`<!-- autopilot-release-ai-redo from=N -->` を書いて 🙋 を外す。round N から、上の決まりの AI の回をもう一度行う
+（NG が 0 になるまで・上限は N から数えて `AI_RELEASE_MAX_ROUNDS` 回。`aiReleaseStartRound` / `aiReleaseEndRound` は目印より後の結果だけを見る）。
+**AI の回かどうかは、いつも `isAiReleaseRound(round, view.aiEndRound, view.aiStartRound)` で決める**（`view = releaseCheckView(comments)`。
+3 つ目を省くと、やり直しの前の round から数えてしまう）。人間の回かどうか・引き継ぎも同じく `aiStartRound` を渡す。
+- 目印のあと最初の観点（round N）は、**それまでの全部の観点（人間の回の観点を含む）を引き継ぎ**、OK だったものも含めて全部を AI が確かめる。
+  人間の回で「最後の通しの確認」「AI では確かめられないもの」に寄せた観点は、AI で確かめられる分（画面の操作・状態の組み合わせ）を
+  観点に開き直す。ペルソナの問いで、機能性・安全性・操作性を見る。
+- 人間の回で**まだ送っていない**確認ページの答え（`answers/round-<前の round>` の draft）は使わない。人間が**送った**答え（submitted）と
+  モニターの結果は、これまでどおり受けて（result の段）、NG から直しの sub-issue を作る。
+- やり直しの AI の回が終わったら、次の round（人間の回）の観点を、上の 3 つ（相談するもの・AI では確かめられないもの・最後の通しの確認）だけに
+  まとめ直す。やり直す前の人間の回の OK は引き継がない（AI が確かめ直したので、`isValidCarryOver` が断る）。
+
 **線引き**（正は `docs/autopilot/README.md` の「リリース確認の線引き」）:
 
 - AI のおすすめで進めてよいもの（相談しない）: docs・仕様・観点と動きが違うもの（不具合）／画面のあいだ・先生と生徒のあいだで、
@@ -96,7 +110,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 
 ### 0.5 確認ページで送られた答えを読む（`AUTOPILOT_ARTIFACT_URL` が空でないとき）
 
-いちばん新しい観点の round が AI の回（`isAiReleaseRound(round, releaseCheckView(comments).aiEndRound)`）なら、この 0.5 を飛ばす（人間の答えを待たない回。
+いちばん新しい観点の round が AI の回（`isAiReleaseRound(round, view.aiEndRound, view.aiStartRound)`・`view = releaseCheckView(comments)`）なら、この 0.5 を飛ばす（人間の答えを待たない回。
 人間が先にページで送っていても、モニターの結果と同じく 0. の node が result の段にする）。ただし人間がページで送った答えを読みたいので、
 ページの db に `status: "submitted"` の答えがあるかだけは 2. で読み、あれば 3. と 5. を行ってよい。
 
@@ -186,6 +200,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - **round が 2 以上なら、前の round の観点を全部引き継ぐ**（観点を落とさない）。そのうえで、直しの
      sub-issue ごとに「直ったか」の観点を足す（同じ画面なら、引き継いだ観点に OK の条件を足してよい）。観点が前の round と
      抜けなく続くようにする（進め方は `.claude/skills/release-check/SKILL.md` の「回ごとの進め方」）。
+   - **AI の回からのやり直しの最初の round**（`view.aiStartRound` が 1 より大きく、いまの round と同じ・#3944）: 上の
+     「AI の回からのやり直し」のとおり、人間の回の観点も含めて全部を引き継ぎ、AI が全部を確かめる。
    - **前の round が AI の回のとき**: いまが AI の回なら、引き継いだ観点は OK だったものも含めて全部をもう一度確かめる
      （AI の回は人間の手間にならない）。直しの sub-issue ごとに、**直したところの周りの状態**（下の「状態の表」の同じ画面の
      組み合わせ）を確かめる観点も足す。

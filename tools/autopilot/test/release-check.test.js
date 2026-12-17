@@ -543,3 +543,93 @@ test('releaseCheckView: 観点の carriedFrom は正しい引き継ぎだけ（�
     // AI の回がまだ終わっていなければ（NG が残っている）、round 4 は AI の回なので引き継がない
     assert.equal(rc.releaseCheckView([...aiRounds([1, 1]), { id: 1, body: body(4, 3), user: bot }]).check.points[0].carriedFrom, null);
 });
+
+// ---- AI の回からのやり直し（#3944） ----
+
+/** round from から、AI の結果の NG を ngs の数で並べる（観点・結果・受けたこと） */
+const aiRoundsFrom = (from, ngs) => ngs.flatMap((ng, i) => [
+    rc.releaseCheckMarker(from + i),
+    rc.renderReleaseReviewComment({ round: from + i, results: Array.from({ length: Math.max(1, ng) }, (_, k) => ({ id: `R${k + 1}`, verdict: ng ? 'ng' : 'ok' })), comment: '', source: 'ai' }),
+    rc.releaseResultMarker(from + i),
+]).map((body, k) => ({ id: 9500 + from * 10 + k, body, user: bot }));
+
+/** 古い決まりで AI の回を round 2 で終え、round 3 の観点が人間の答えを待っている EPIC */
+const oldHumanWaiting = () => [...aiRounds([2, 0]), { id: 9100, body: rc.releaseCheckMarker(3), user: bot }];
+
+test('planReleaseAiRedo: 人間の回で待っている EPIC は、次の round からやり直す目印を書く（#3944）', () => {
+    assert.deepEqual(rc.planReleaseAiRedo(oldHumanWaiting()), { action: 'post', from: 4 });
+    assert.equal(rc.releaseAiRedoMarker(4), '<!-- autopilot-release-ai-redo from=4 -->');
+    // 書いたあとに押し直しても重ねない
+    const redone = [...oldHumanWaiting(), { id: 9200, body: rc.releaseAiRedoMarker(4), user: bot }];
+    assert.deepEqual(rc.planReleaseAiRedo(redone), { action: 'skip', from: 4, reason: 'already' });
+    // 観点がまだ無い・いまが AI の回なら書かない
+    assert.equal(rc.planReleaseAiRedo([]).reason, 'no-check');
+    assert.equal(rc.planReleaseAiRedo([...aiRounds([2]), { id: 1, body: rc.releaseCheckMarker(2), user: bot }]).reason, 'ai-round');
+    // やり直しの AI の回が終わって、また人間の回で待っているなら、もう一度やり直せる
+    const again = [...redone, ...aiRoundsFrom(4, [0]), { id: 9300, body: rc.releaseCheckMarker(5), user: bot }];
+    assert.deepEqual(rc.planReleaseAiRedo(again), { action: 'post', from: 6 });
+});
+
+test('releaseCheckMode: やり直しを指示した次の round が AI の回になり、観点をまとめてから AI が確かめる（#3944）', () => {
+    const redo = { id: 9200, body: rc.releaseAiRedoMarker(4), user: bot };
+    // 指示する前: round 3 は人間の回（人間の答えを待つ collect）
+    assert.deepEqual(rc.releaseCheckMode(oldHumanWaiting()), { mode: 'collect', round: 3 });
+    // 指示したあと: 待っていた round 3 は使わず、round 4 の観点をまとめる
+    assert.deepEqual(rc.releaseCheckMode([...oldHumanWaiting(), redo]), { mode: 'collect', round: 4 });
+    // round 4 の観点をまとめたら、人間を待たずに AI が確かめる
+    const c4 = { id: 9201, body: rc.releaseCheckMarker(4), user: bot };
+    assert.deepEqual(rc.releaseCheckMode([...oldHumanWaiting(), redo, c4]), { mode: 'verify', round: 4 });
+    // まだ受けていない人間の結果（送った答え）は、先に受けてから次の round へ
+    const human3 = { id: 9150, body: rc.renderReleaseReviewComment({ round: 3, results: [{ id: 'R1', verdict: 'ng' }], comment: '', source: 'page' }), user: bot };
+    assert.deepEqual(rc.releaseCheckMode([...oldHumanWaiting(), human3, redo]), { mode: 'result', round: 3 });
+    // 送っていない答え（確認ページの下書き）は、round 3 の「答え待ち」として扱わない
+    assert.equal(rc.releasePageUnanswered([...oldHumanWaiting(), redo], { pageAction: 'none' }).unanswered, false);
+    // daemon は 🙋 の無い Release Check のトラッカーに release-check を回す（人間を待たない）
+    assert.equal(phaseForItem(tracker({ aiStatus: RELEASE_CHECK_AI_STATUS, hitl: false, hitlLabel: false }), {}), 'release-check');
+});
+
+test('aiReleaseEndRound: やり直しの目印より前の AI の結果（NG 0）では終わらない（#3944）', () => {
+    const redo = { id: 9200, body: rc.releaseAiRedoMarker(4), user: bot };
+    const base = [...oldHumanWaiting(), redo];
+    assert.equal(rc.aiReleaseEndRound(oldHumanWaiting()), 2, '指示する前は round 2 で終わっている');
+    assert.equal(rc.aiReleaseRedoFrom(base), 4);
+    assert.equal(rc.aiReleaseStartRound(base), 4);
+    assert.equal(rc.aiReleaseEndRound(base), null, 'round 2 の NG 0 では終わらない');
+    assert.equal(rc.isAiReleaseRound(4, rc.aiReleaseEndRound(base), 4), true);
+    assert.equal(rc.isAiReleaseRound(3, rc.aiReleaseEndRound(base), 4), false, 'やり直す前の round は AI の回ではない');
+    assert.equal(rc.isHumanReleaseRound(3, rc.aiReleaseEndRound(base), 4), false);
+    // round 4 で NG、round 5 で NG 0 → round 5 で終わり、round 6 から人間の回
+    const after = [...base, ...aiRoundsFrom(4, [2, 0])];
+    assert.equal(rc.aiReleaseEndRound(after), 5);
+    assert.deepEqual(rc.releaseCheckMode(after), { mode: 'collect', round: 6 });
+    assert.equal(rc.isHumanReleaseRound(6, 5, 4), true);
+    // やり直す前の人間の回の OK は引き継がない（AI が確かめ直した）。やり直しのあとの人間の回どうしは引き継げる
+    assert.equal(rc.isValidCarryOver(3, 6, 5, 4), false);
+    assert.equal(rc.isValidCarryOver(6, 7, 5, 4), true);
+});
+
+test('aiReleaseEndRound: やり直しのあとの上限は、指示した round から数えて 4 回（#3944）', () => {
+    const redo = { id: 9200, body: rc.releaseAiRedoMarker(4), user: bot };
+    const base = [...oldHumanWaiting(), redo];
+    assert.equal(rc.aiReleaseLastRound(4), 7);
+    assert.equal(rc.aiReleaseEndRound([...base, ...aiRoundsFrom(4, [1, 1, 1])]), null, '3 回ではまだ終わらない');
+    assert.deepEqual(rc.releaseCheckMode([...base, ...aiRoundsFrom(4, [1, 1, 1]), { id: 1, body: rc.releaseCheckMarker(7), user: bot }]),
+        { mode: 'verify', round: 7 });
+    const limit = [...base, ...aiRoundsFrom(4, [1, 1, 1, 1])];
+    assert.equal(rc.aiReleaseEndRound(limit), 7, '上限');
+    assert.deepEqual(rc.releaseCheckMode(limit), { mode: 'collect', round: 8 });
+    const s = rc.aiReleaseSummary(limit);
+    assert.equal(s.reachedLimit, true);
+    assert.deepEqual(s.remainingNg.map((x) => x.id), ['R1']);
+    assert.equal(rc.releaseCheckView([...limit, { id: 2, body: rc.releaseCheckMarker(8), user: bot }]).aiStartRound, 4);
+});
+
+test('aiReleaseRedoFrom: Bot 以外が書いた目印は無視する（#3944）', () => {
+    const fake = { id: 9200, body: rc.releaseAiRedoMarker(4), user: human };
+    const fakeBot = { id: 9201, body: rc.releaseAiRedoMarker(4), user: { login: 'smalruby3-editor-bot[bot]', type: 'User' } };
+    const list = [...oldHumanWaiting(), fake, fakeBot];
+    assert.equal(rc.aiReleaseRedoFrom(list), null);
+    assert.equal(rc.aiReleaseEndRound(list), 2);
+    assert.deepEqual(rc.releaseCheckMode(list), { mode: 'collect', round: 3 });
+    assert.deepEqual(rc.planReleaseAiRedo(list), { action: 'post', from: 4 });
+});
