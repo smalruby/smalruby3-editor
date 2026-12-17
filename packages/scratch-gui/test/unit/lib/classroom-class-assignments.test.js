@@ -635,6 +635,62 @@ describe('classStreamOf (#3810)', () => {
         });
     });
 
+    describe('two assignments on the same lesson date as today (#3901)', () => {
+        // 第1時 and 第2時 are both on 10/27 (today). The seat has worked on both.
+        const sameDay = {
+            ...lessons,
+            assignments: [
+                ...lessons.assignments.filter((a) => a.classroomId !== 'c3'),
+                { classroomId: 'd2', name: '第2時', topic: null, sortDate: '2026-10-27', status: 'inProgress' },
+                { classroomId: 'd1', name: '第1時', topic: null, sortDate: '2026-10-27', status: 'inProgress' },
+            ],
+        };
+        const numberOf = { d1: 1, d2: 2 };
+
+        test('the open later session is the current line when the earlier one is pinned as today', () => {
+            const stream = streamOf({ ...sameDay, todayAssignmentId: 'd1' }, { currentClassroomId: 'd2', numberOf });
+            expect(stream.today.assignment.classroomId).toBe('d1');
+            expect(stream.previous).toBeNull();
+            expect(stream.current.assignment.classroomId).toBe('d2');
+            expect(stream.current.dateLabel).toBe('10/27');
+        });
+
+        test('without a pin, the open later session is the current line, not the previous one', () => {
+            const stream = streamOf(sameDay, { currentClassroomId: 'd2', numberOf });
+            expect(stream.today.assignment.classroomId).toBe('d1');
+            expect(stream.previous).toBeNull();
+            expect(stream.current.assignment.classroomId).toBe('d2');
+        });
+
+        test('without the session numbers, today and the previous go by the same order (the name)', () => {
+            // By the name 第1時 (d1) comes first and is today, though the server lists it last.
+            const stream = streamOf(sameDay, { currentClassroomId: 'd2' });
+            expect(stream.today.assignment.classroomId).toBe('d1');
+            expect(stream.previous).toBeNull();
+            expect(stream.current.assignment.classroomId).toBe('d2');
+        });
+
+        test('the open earlier session stays the previous line when the later one is pinned as today', () => {
+            const stream = streamOf({ ...sameDay, todayAssignmentId: 'd2' }, { currentClassroomId: 'd1', numberOf });
+            expect(stream.previous.assignment.classroomId).toBe('d1');
+            expect(stream.previous.isCurrent).toBe(true);
+            expect(stream.current).toBeNull();
+        });
+
+        test('the previous on the same day is the latest session before today, not the last in the server order', () => {
+            const data = {
+                ...sameDay,
+                todayAssignmentId: 'd3',
+                assignments: [
+                    ...sameDay.assignments,
+                    { classroomId: 'd3', name: '第3時', topic: null, sortDate: '2026-10-27', status: 'todo' },
+                ],
+            };
+            const stream = streamOf(data, { currentClassroomId: 'c1', numberOf: { ...numberOf, d3: 3 } });
+            expect(stream.previous.assignment.classroomId).toBe('d2');
+        });
+    });
+
     test('today just joined is a new assignment; joined on an earlier day it is a continuation', () => {
         const joined = { ...lessons, assignments: lessons.assignments.map((a) => ({ ...a, status: 'inProgress' })) };
         expect(streamOf(joined, { currentClassroomId: 'c3', joinedToday: true }).today.kind).toBe('new');
