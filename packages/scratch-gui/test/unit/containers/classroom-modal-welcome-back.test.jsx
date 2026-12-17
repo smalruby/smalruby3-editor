@@ -153,6 +153,46 @@ describe('ClassroomModal: wrong seat on the welcome back screen (#1794)', () => 
         expect(mockProps.phase).toBe('student-join');
     });
 
+    test('goes to the join screen when the student was removed and the class cannot be looked up', async () => {
+        // The session is gone: the welcome back screen would read 「出席番号null」 (#1797).
+        mockVerifySession.mockRejectedValue({
+            status: 410,
+            body: { reason: 'kicked', joinCode: 'KCK111', className: '1年1組', seatNumber: 3 },
+        });
+        mockLookupClassroom.mockRejectedValue({ status: 0 });
+        const store = renderModal(SESSION);
+        await act(async () => {
+            for (let i = 0; i < 8; i++) await Promise.resolve();
+        });
+        expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(mockLookupClassroom).toHaveBeenCalledWith('KCK111');
+        expect(mockProps.phase).toBe('student-join');
+        expect(mockProps.error).toBeTruthy();
+        expect(mockProps.kickedNotice).toBeNull();
+        expect(mockProps.isLoading).toBe(false);
+    });
+
+    // #3919: the session may die between opening and pressing; leaving then answers 401 / 410.
+    test.each([
+        [401, {}],
+        [410, { reason: 'kicked', joinCode: 'ABC123', className: '1年1組', seatNumber: 3 }],
+    ])('goes on to the seat selection when leaving answers %i (no seat to free any more)', async (status, body) => {
+        window.localStorage.setItem(LAST_SEATS_STORAGE_KEY, JSON.stringify({ 'group:g1': 3 }));
+        mockLookupClassroom.mockResolvedValue({ ...lookup(), takenSeats: [3, 5] });
+        mockLeaveClassroom.mockRejectedValueOnce({ status, body });
+        const store = renderModal(SESSION);
+        await act(async () => {
+            await mockProps.onWrongSeat();
+        });
+        expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(mockProps.phase).toBe('student-seat');
+        expect(mockProps.errorTitle).not.toBe('Could not switch seats');
+        // The seat was not freed by this session: another student may hold it now.
+        expect(mockProps.takenSeats).toEqual([3, 5]);
+        expect(mockProps.previousSeat).toBeNull();
+        expect(mockProps.isLoading).toBe(false);
+    });
+
     test('does not show the seat it just freed as in use (#1797)', async () => {
         mockLookupClassroom.mockResolvedValue({ ...lookup(), takenSeats: [3, 5] });
         renderModal(SESSION);
@@ -483,6 +523,24 @@ describe('ClassroomModal: wrong seat after moving to another assignment (#3871)'
         expect(mockLeaveClassroom).not.toHaveBeenCalled();
         expect(mockProps.phase).toBe('student-seat');
         expect(mockProps.previousSeat).toBeNull();
+    });
+
+    test('goes to the join screen when the student was removed and the class cannot be looked up', async () => {
+        const store = renderModal(MOVED);
+        await act(flush);
+        mockVerifySession.mockRejectedValueOnce({
+            status: 410,
+            body: { reason: 'kicked', joinCode: 'KCK111', className: '1年1組', seatNumber: 3 },
+        });
+        mockLookupClassroom.mockRejectedValueOnce({ status: 0 });
+        await act(async () => {
+            await mockProps.onWrongSeat();
+            await flush();
+        });
+        expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(mockProps.phase).toBe('student-join');
+        expect(mockProps.error).toBeTruthy();
+        expect(mockProps.isLoading).toBe(false);
     });
 
     test('another failure of the check keeps the session and says the seat could not be switched', async () => {

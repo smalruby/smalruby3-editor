@@ -66,6 +66,7 @@ import {
 } from './classroom-classcode-utils.js';
 import translateError, {
     extractKickReason,
+    isDeadSessionError,
     joinErrorTitle as formatJoinErrorTitle,
     switchSeatErrorTitle,
     switchSeatNoJoinCodeError,
@@ -345,6 +346,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         [applyKickRequestOutcome, track],
     );
 
+    // Answers whether the seat selection came up (false: the error is shown where the student is).
     const handleJoinWithCode = useCallback(
         async (joinCode, options) => {
             clearError();
@@ -353,9 +355,11 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 const data = await classroomAPI.lookupClassroom(joinCode);
                 if (options && options.fromForm) track(GA.JOIN_CODE, { result: joinCodeResult(null) });
                 showSeatSelection(joinCode, data, options);
+                return true;
             } catch (err) {
                 if (options && options.fromForm) track(GA.JOIN_CODE, { result: joinCodeResult(err) });
                 showError(translateError(intl, err, 'join'), joinErrorTitle());
+                return false;
             } finally {
                 setIsLoading(false);
             }
@@ -989,7 +993,12 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 setKickedNotice(kick);
                 // The freed seat was not this student's (a kick request was approved
                 // for it), so do not offer it as the previous seat (#1796).
-                await handleJoinWithCode(kick.joinCode, { forgetSeat: kick.seatNumber });
+                if (!(await handleJoinWithCode(kick.joinCode, { forgetSeat: kick.seatNumber }))) {
+                    // The lookup failed: with the session gone, the screen the student is on has
+                    // nothing to show (#1797). The join screen shows the error and takes a code.
+                    setKickedNotice(null);
+                    setPhase('student-join');
+                }
                 return;
             }
             track(GA.SESSION_END, { reason: 'expired' });
@@ -1060,7 +1069,8 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             if (!kick && rejoinCode) {
                 dispatch(clearClassroomSession());
                 track(GA.SESSION_END, { reason: 'expired' });
-                await handleJoinWithCode(rejoinCode);
+                // A failed lookup would leave the welcome back screen without a session (#1797).
+                if (!(await handleJoinWithCode(rejoinCode))) setPhase('student-join');
             } else {
                 // Awaited so that the `finally` below does not end the loading while the
                 // lookup is still running (the welcome back screen would flash as ready).
@@ -1218,7 +1228,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 } catch (err) {
                     // A dead session (401 / 410) cannot switch seats: go on to join again, as the
                     // welcome back check does, instead of leaving the student stuck (#3919).
-                    if (err && (err.status === 401 || err.status === 410)) {
+                    if (isDeadSessionError(err)) {
                         if (sessionToken === sessionTokenRef.current) await endDeadSession(err);
                         return;
                     }
@@ -1237,16 +1247,26 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 showError(translateError(intl, err, 'join'), switchSeatTitle());
                 return;
             }
+            let seatFreed = true;
             if (sessionToken && classroomId) {
                 try {
                     await classroomAPI.leaveClassroom(sessionToken, classroomId);
                 } catch (err) {
-                    showError(translateError(intl, err), switchSeatTitle());
-                    return;
+                    // A dead session (401 / 410) holds no seat to free any more: go on to the seat
+                    // selection as it is looked up, instead of leaving the student stuck (#3919).
+                    if (!isDeadSessionError(err)) {
+                        showError(translateError(intl, err), switchSeatTitle());
+                        return;
+                    }
+                    seatFreed = false;
                 }
             }
             dispatch(clearClassroomSession());
-            showSeatSelection(joinCode, withSeatFreed(data, seatNumber), { forgetSeat: seatNumber });
+            // The seat just freed is shown free (the lookup answered before it); a seat the dead
+            // session no longer held may be another student's now, so the lookup stands for it.
+            showSeatSelection(joinCode, seatFreed ? withSeatFreed(data, seatNumber) : data, {
+                forgetSeat: seatNumber,
+            });
         };
         switchingSeatRef.current = true;
         setSwitchingSeat(true);

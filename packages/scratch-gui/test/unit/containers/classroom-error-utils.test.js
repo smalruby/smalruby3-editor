@@ -1,4 +1,8 @@
-import translateError, { extractKickReason, joinErrorTitle } from '../../../src/containers/classroom-error-utils.js';
+import translateError, {
+    extractKickReason,
+    isDeadSessionError,
+    joinErrorTitle,
+} from '../../../src/containers/classroom-error-utils.js';
 
 // Minimal intl mock: substitutes {placeholders} from the values map into
 // the defaultMessage so we can assert the composed, localized text.
@@ -240,5 +244,22 @@ describe('translateError Google sign-in failures (#3458)', () => {
         err.googleReason = 'googlePermissionDenied';
         err.cause = authError('popup_closed');
         expect(translateError(intlMock, err)).toContain('not allowed to post');
+    });
+});
+
+describe('isDeadSessionError', () => {
+    test('401 and 410 (kicked or not) are a dead session', () => {
+        expect(isDeadSessionError({ status: 401, body: {} })).toBe(true);
+        expect(isDeadSessionError({ status: 410, body: {} })).toBe(true);
+        expect(isDeadSessionError({ status: 410, body: { reason: 'kicked' } })).toBe(true);
+    });
+
+    test('other failures are not', () => {
+        expect(isDeadSessionError({ status: 0 })).toBe(false);
+        expect(isDeadSessionError({ status: 404 })).toBe(false);
+        expect(isDeadSessionError({ status: 500 })).toBe(false);
+        expect(isDeadSessionError(null)).toBe(false);
+        expect(isDeadSessionError(undefined)).toBe(false);
+        expect(isDeadSessionError('401')).toBe(false);
     });
 });
