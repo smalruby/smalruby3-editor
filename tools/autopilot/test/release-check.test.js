@@ -9,6 +9,16 @@ const { TRACKING_LABEL, RELEASE_CHECK_AI_STATUS, phaseForItem, planDelegate, hum
 
 const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
 const human = { login: 'someone', type: 'User' };
+/**
+ * AI の回の確認の結果（#3911）。ngs[i] は round i+1 の NG の数。観点・結果・受けたことの 3 つのコメントを並べる。
+ * 最後の round の NG が 0 なら、そこで AI の回が終わる（次の round から人間の回）。
+ */
+const aiRounds = (ngs) => ngs.flatMap((ng, i) => [
+    rc.releaseCheckMarker(i + 1),
+    rc.renderReleaseReviewComment({ round: i + 1, results: Array.from({ length: Math.max(1, ng) }, (_, k) => ({ id: `R${k + 1}`, verdict: ng ? 'ng' : 'ok' })), comment: '', source: 'ai' }),
+    rc.releaseResultMarker(i + 1),
+]).map((body, k) => ({ id: 9000 + k, body, user: bot }));
+
 const tracker = (over = {}) => ({
     issue: 10, itemId: 'PVTI_10', labels: [TRACKING_LABEL], kind: 'EPIC', status: 'In Progress',
     aiStatus: 'EPIC Decomposed', hitl: false, subIssues: { total: 3, completed: 3 }, ...over,
@@ -56,23 +66,26 @@ test('releaseCheckMode: 目印付きの bot コメントだけで段を決める
 
 test('releasePageUnanswered: 確認ページの答えを送る前に渡されたら、まとめ直さずに 🙋 を戻す（#3267）', () => {
     const c = (body) => ({ id: Math.random(), body, user: bot });
-    // 人間が確かめるのは round 3 から（1・2 は AI の回で、ページの答えを待たない）
+    // 人間が確かめるのは AI の回が終わってから（AI の回はページの答えを待たない・#3911）
     assert.equal(rc.releasePageUnanswered([c(rc.releaseCheckMarker(2))], { pageAction: 'none' }).unanswered, false);
+    assert.equal(rc.releasePageUnanswered([...aiRounds([1, 2]), c(rc.releaseCheckMarker(3))], { pageAction: 'none' }).unanswered, false,
+        'AI の NG が残っていれば round 3 も AI の回');
+    const ai = aiRounds([1, 0]);
     const check1 = c(rc.releaseCheckMarker(3));
     // 観点のコメントがあり、答えが下書きのまま（action=none）→ 答えが無い
-    assert.deepEqual(rc.releasePageUnanswered([check1], { pageAction: 'none' }), { unanswered: true, round: 3 });
+    assert.deepEqual(rc.releasePageUnanswered([...ai, check1], { pageAction: 'none' }), { unanswered: true, round: 3 });
     // 答えを受けた（post / skip）・確認ページが無い（null）は対象外
     for (const pageAction of ['post', 'skip', null, undefined]) {
-        assert.equal(rc.releasePageUnanswered([check1], { pageAction }).unanswered, false, String(pageAction));
+        assert.equal(rc.releasePageUnanswered([...ai, check1], { pageAction }).unanswered, false, String(pageAction));
     }
     // 観点のコメントがまだ無い（最初の collect）は対象外
     assert.equal(rc.releasePageUnanswered([], { pageAction: 'none' }).unanswered, false);
     // PR のまだ受けていないレビューがあれば、それを受ける（対象外）
-    assert.equal(rc.releasePageUnanswered([check1], { pageAction: 'none', pendingPrFeedback: 1 }).unanswered, false);
+    assert.equal(rc.releasePageUnanswered([...ai, check1], { pageAction: 'none', pendingPrFeedback: 1 }).unanswered, false);
     // モニターのダイアログの結果がある（result の段）は対象外
-    assert.equal(rc.releasePageUnanswered([check1, c(rc.releaseReviewMarker(3))], { pageAction: 'none' }).unanswered, false);
+    assert.equal(rc.releasePageUnanswered([...ai, check1, c(rc.releaseReviewMarker(3))], { pageAction: 'none' }).unanswered, false);
     // 前の round の結果を受けたあと（次の round の collect）は、新しい観点をまとめる（対象外）
-    assert.equal(rc.releasePageUnanswered([check1, c(rc.releaseReviewMarker(3)), c(rc.releaseResultMarker(3))],
+    assert.equal(rc.releasePageUnanswered([...ai, check1, c(rc.releaseReviewMarker(3)), c(rc.releaseResultMarker(3))],
         { pageAction: 'none' }).unanswered, false);
     assert.match(rc.RELEASE_PAGE_UNANSWERED_TEXT, /答えを送ってから、もう一度渡してください/);
 });
@@ -82,12 +95,12 @@ test('releasePageUnanswered: 観点を書いたあとに子が足された（prO
     const before = { number: 10, created_at: '2026-11-30T00:00:00Z' };
     const fix = { number: 11, created_at: '2026-12-02T00:00:00Z' };
     // 前からある子だけなら、答えが無い
-    assert.equal(rc.releasePageUnanswered([check1], { pageAction: 'none', subs: [before] }).unanswered, true);
+    assert.equal(rc.releasePageUnanswered([...aiRounds([1, 0]), check1], { pageAction: 'none', subs: [before] }).unanswered, true);
     // PR のレビューだけを受けて（結果の目印なし）作った直しの子がある → 観点が古いので、まとめ直す（対象外）
-    assert.equal(rc.releasePageUnanswered([check1], { pageAction: 'none', subs: [before, fix] }).unanswered, false);
+    assert.equal(rc.releasePageUnanswered([...aiRounds([1, 0]), check1], { pageAction: 'none', subs: [before, fix] }).unanswered, false);
     // まとめ直して観点のコメントを直した（updated_at が子より後）なら、また答えを待つ
     const check1b = { ...check1, updated_at: '2026-12-03T00:00:00Z' };
-    assert.equal(rc.releasePageUnanswered([check1b], { pageAction: 'none', subs: [before, fix] }).unanswered, true);
+    assert.equal(rc.releasePageUnanswered([...aiRounds([1, 0]), check1b], { pageAction: 'none', subs: [before, fix] }).unanswered, true);
 });
 
 const CHECK_BODY = [
@@ -444,18 +457,52 @@ test('childrenMissingTopicBase: topic 宛てでない開いた子を返す（inf
     assert.deepEqual(rc.childrenMissingTopicBase({ topic, children: [] }), []);
 });
 
-test('releaseCheckMode: round 1・2 は AI が確かめ（verify）、round 3 からは人間を待つ（人間の決め・2026-12-13）', () => {
+test('releaseCheckMode: AI の回は NG が 0 になるまで AI が確かめ（verify）、終わったら人間を待つ（#3911）', () => {
     const c = (body) => ({ id: Math.random(), body, user: bot });
-    assert.equal(rc.AI_RELEASE_ROUNDS, 2);
-    assert.deepEqual([0, 1, 2, 3].map(rc.isAiReleaseRound), [false, true, true, false]);
-    const r = (n) => [c(rc.releaseCheckMarker(n)), c(rc.releaseReviewMarker(n)), c(rc.releaseResultMarker(n))];
+    assert.equal(rc.AI_RELEASE_MAX_ROUNDS, 4);
+    assert.deepEqual([0, 1, 2, 3, 4, 5].map((r) => rc.isAiReleaseRound(r)), [false, true, true, true, true, false]);
+    assert.deepEqual([0, 1, 2, 3].map((r) => rc.isAiReleaseRound(r, 2)), [false, true, true, false]);
     assert.deepEqual(rc.releaseCheckMode([c(rc.releaseCheckMarker(1))]), { mode: 'verify', round: 1 });
-    assert.deepEqual(rc.releaseCheckMode([...r(1), c(rc.releaseCheckMarker(2))]), { mode: 'verify', round: 2 });
-    // round 2 の結果を受けた → round 3 の観点をまとめる。まとめたあとは人間の番（結果が無ければ collect のまま）
-    assert.deepEqual(rc.releaseCheckMode([...r(1), ...r(2)]), { mode: 'collect', round: 3 });
-    assert.deepEqual(rc.releaseCheckMode([...r(1), ...r(2), c(rc.releaseCheckMarker(3))]), { mode: 'collect', round: 3 });
+    assert.deepEqual(rc.releaseCheckMode([...aiRounds([2]), c(rc.releaseCheckMarker(2))]), { mode: 'verify', round: 2 });
+    // round 2 でも NG が残った → round 3 も AI の回
+    assert.deepEqual(rc.releaseCheckMode([...aiRounds([2, 1]), c(rc.releaseCheckMarker(3))]), { mode: 'verify', round: 3 });
+    // round 2 で NG が 0 → round 3 の観点をまとめる。まとめたあとは人間の番（結果が無ければ collect のまま）
+    assert.deepEqual(rc.releaseCheckMode(aiRounds([2, 0])), { mode: 'collect', round: 3 });
+    assert.deepEqual(rc.releaseCheckMode([...aiRounds([2, 0]), c(rc.releaseCheckMarker(3))]), { mode: 'collect', round: 3 });
+    // round 1 で NG が 0 なら、round 2 から人間の回
+    assert.deepEqual(rc.releaseCheckMode([...aiRounds([0]), c(rc.releaseCheckMarker(2))]), { mode: 'collect', round: 2 });
+    // 上限（4 回）に届いたら、NG が残っていても人間の回へ進む
+    assert.deepEqual(rc.releaseCheckMode([...aiRounds([3, 2, 1, 1]), c(rc.releaseCheckMarker(5))]), { mode: 'collect', round: 5 });
     // AI の回でも、人間が先に結果を書いていれば、その結果を受ける
     assert.deepEqual(rc.releaseCheckMode([c(rc.releaseCheckMarker(1)), c(rc.releaseReviewMarker(1))]), { mode: 'result', round: 1 });
+});
+
+test('aiReleaseEndRound: AI の結果の NG が 0 の round か上限で終わり、人間の結果があればその前で終わる（#3911）', () => {
+    const c = (body) => ({ id: Math.random(), body, user: bot });
+    assert.equal(rc.aiReleaseEndRound([]), null);
+    assert.equal(rc.aiReleaseEndRound([c(rc.releaseCheckMarker(1))]), null, '結果がまだ無い');
+    assert.equal(rc.aiReleaseEndRound(aiRounds([2])), null, 'NG が残っている');
+    assert.equal(rc.aiReleaseEndRound(aiRounds([0])), 1);
+    assert.equal(rc.aiReleaseEndRound(aiRounds([3, 1, 0])), 3);
+    assert.equal(rc.aiReleaseEndRound(aiRounds([3, 2, 1, 1])), 4, '上限');
+    assert.equal(rc.aiReleaseEndRound(aiRounds([3, 2, 1, 1, 1])), 4, '上限より後の AI の結果は数えない');
+    // AI の回を 2 回に決めていたころの EPIC: round 3 からは人間の結果（モニター・確認ページ）
+    const human3 = c(rc.renderReleaseReviewComment({ round: 3, results: [{ id: 'R1', verdict: 'ng' }], comment: '', source: 'page' }));
+    assert.equal(rc.aiReleaseEndRound([...aiRounds([2, 1]), human3]), 2);
+    // round 1 に人間が先に結果を書いた → AI の回は無い
+    assert.equal(rc.aiReleaseEndRound([c(rc.releaseCheckMarker(1)), c(rc.releaseReviewMarker(1))]), 0);
+    // 信用しない書き手の目印は読まない
+    const fake = { id: 1, body: rc.renderReleaseReviewComment({ round: 1, results: [{ id: 'R1', verdict: 'ok' }], comment: '', source: 'ai' }), user: human };
+    assert.equal(rc.aiReleaseEndRound([fake]), null);
+});
+
+test('aiReleaseSummary: 上限に届いて NG が残ったときは、残っている NG を返す（#3911）', () => {
+    assert.deepEqual(rc.aiReleaseSummary(aiRounds([2, 0])), { endRound: 2, reachedLimit: false, remainingNg: [] });
+    const s = rc.aiReleaseSummary(aiRounds([3, 2, 2, 2]));
+    assert.equal(s.endRound, 4);
+    assert.equal(s.reachedLimit, true);
+    assert.deepEqual(s.remainingNg.map((x) => x.id), ['R1', 'R2']);
+    assert.deepEqual(rc.aiReleaseSummary([]), { endRound: null, reachedLimit: false, remainingNg: [] });
 });
 
 test('renderReleaseReviewComment: AI が確かめた結果は、人間が見ていないことを書き、source を残す', () => {
@@ -486,9 +533,13 @@ test('releaseCheckView: 観点の carriedFrom は正しい引き継ぎだけ（�
         '### R2. 直しが効いた',
         '- OK: 行番号が残る',
     ].join('\n');
-    const v = rc.releaseCheckView([{ id: 1, body: body(5, 4), user: bot }]);
+    const ai = aiRounds([1, 0]);
+    const v = rc.releaseCheckView([...ai, { id: 1, body: body(5, 4), user: bot }]);
     assert.deepEqual(v.check.points.map((p) => [p.id, p.carriedFrom]), [['R1', 4], ['R2', null]]);
+    assert.equal(v.aiEndRound, 2);
     // AI の回の OK・同じ round からの引き継ぎは読まない
-    assert.equal(rc.releaseCheckView([{ id: 1, body: body(3, 2), user: bot }]).check.points[0].carriedFrom, null);
-    assert.equal(rc.releaseCheckView([{ id: 1, body: body(4, 4), user: bot }]).check.points[0].carriedFrom, null);
+    assert.equal(rc.releaseCheckView([...ai, { id: 1, body: body(3, 2), user: bot }]).check.points[0].carriedFrom, null);
+    assert.equal(rc.releaseCheckView([...ai, { id: 1, body: body(4, 4), user: bot }]).check.points[0].carriedFrom, null);
+    // AI の回がまだ終わっていなければ（NG が残っている）、round 4 は AI の回なので引き継がない
+    assert.equal(rc.releaseCheckView([...aiRounds([1, 1]), { id: 1, body: body(4, 3), user: bot }]).check.points[0].carriedFrom, null);
 });
