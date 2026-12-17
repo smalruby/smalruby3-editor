@@ -1,4 +1,5 @@
 // === Smalruby: This file is Smalruby-specific (Koshien practice game panel) ===
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import Draggable from 'react-draggable';
@@ -25,6 +26,37 @@ import player1Sprite from './player1.png';
 import player2Sprite from './player2.png';
 
 const MENU_BAR_HEIGHT = 48;
+// The menu bar shrinks to 2.5rem when the window is 800px tall or less
+// (gui.css "narrow-height vertical chrome compression").
+const NARROW_MENU_BAR_HEIGHT = 40;
+const NARROW_HEIGHT_MAX = 800;
+// The lesson task bar (components/lesson-task-bar/) is one row, 2.5rem.
+const LESSON_TASK_BAR_HEIGHT = 40;
+const PANEL_GAP = 8;
+
+/**
+ * Where the panel starts (Draggable's defaultPosition).
+ *
+ * Outside a lesson it sits 8px under the menu bar, a board-and-side-column
+ * width from the right edge. In a lesson (a challenge is open or being opened)
+ * that place hides the task bar's text and hint button, and the hint card
+ * covers its green flag, so it starts 8px under the task bar instead, against
+ * the right edge (the CSS anchors it there, so x is 0): over the stage column,
+ * clear of the hint card.
+ * @param {object} options - Options.
+ * @param {boolean} options.inLesson - Whether a challenge is open (or opening).
+ * @param {number} options.viewportWidth - window.innerWidth.
+ * @param {number} options.viewportHeight - window.innerHeight.
+ * @param {number} options.boardSize - The board's size in px.
+ * @returns {{x: number, y: number}} The start position.
+ */
+const koshienPanelDefaultPosition = ({ inLesson, viewportWidth, viewportHeight, boardSize }) => {
+    if (inLesson) {
+        const menuBarHeight = viewportHeight <= NARROW_HEIGHT_MAX ? NARROW_MENU_BAR_HEIGHT : MENU_BAR_HEIGHT;
+        return { x: 0, y: menuBarHeight + LESSON_TASK_BAR_HEIGHT + PANEL_GAP };
+    }
+    return { x: Math.max(0, viewportWidth - (boardSize + 300)), y: MENU_BAR_HEIGHT + PANEL_GAP };
+};
 const TILE = 22; // 17 tiles * 22px = 374px — fits a 600px-tall viewport
 
 /**
@@ -509,13 +541,14 @@ const drawGame = (canvas, snapshot, sprites, view) => {
  * remaining actions/items, and a journal of actions and rule errors. Sized to
  * stay fully visible on a 1380x600 viewport.
  * @param {object} props - component props.
+ * @param {boolean} [props.inLesson] - a challenge is open (or opening): start under the lesson task bar.
  * @param {object} props.snapshot - the latest mock state snapshot (or null).
  * @param {Function} props.onClose - called when the close button is pressed.
  * @param {Function} props.onGreenFlag - green flag (start) button handler.
  * @param {Function} props.onStopAll - stop button handler.
  * @returns {JSX.Element} - the rendered panel.
  */
-const KoshienMockPanel = ({ snapshot, onClose, onGreenFlag, onStopAll }) => {
+const KoshienMockPanel = ({ inLesson, snapshot, onClose, onGreenFlag, onStopAll }) => {
     const intl = useIntl();
     const [expanded, setExpanded] = useState(true);
     const [view, setView] = useState('all');
@@ -570,7 +603,8 @@ const KoshienMockPanel = ({ snapshot, onClose, onGreenFlag, onStopAll }) => {
         pending.forEach((img) => {
             img.addEventListener('load', () => drawGame(canvas, snapshot, spriteCache, view), { once: true });
         });
-    }, [snapshot, expanded, game, view]);
+        // inLesson is a dependency because it remounts the board (the Draggable's key).
+    }, [snapshot, expanded, game, view, inLesson]);
 
     useEffect(() => {
         // Keep the newest journal entry in view while the game is running.
@@ -657,7 +691,15 @@ const KoshienMockPanel = ({ snapshot, onClose, onGreenFlag, onStopAll }) => {
         return intl.formatMessage(messages.statusPlaying);
     };
 
-    const defaultX = typeof window === 'undefined' ? 0 : Math.max(0, window.innerWidth - (boardSize + 300));
+    const defaultPosition =
+        typeof window === 'undefined'
+            ? { x: 0, y: MENU_BAR_HEIGHT + PANEL_GAP }
+            : koshienPanelDefaultPosition({
+                  inLesson: Boolean(inLesson),
+                  viewportWidth: window.innerWidth,
+                  viewportHeight: window.innerHeight,
+                  boardSize,
+              });
     // The stage may be hidden behind the panel, so its green flag / stop pair
     // lives here too — including before the AI has connected.
     const runButtons = (
@@ -683,13 +725,20 @@ const KoshienMockPanel = ({ snapshot, onClose, onGreenFlag, onStopAll }) => {
 
     return (
         <div className={styles.overlay}>
+            {/* A new key when a lesson starts or ends moves the panel to that place's start position. */}
             <Draggable
                 bounds="parent"
-                defaultPosition={{ x: defaultX, y: MENU_BAR_HEIGHT + 8 }}
+                defaultPosition={defaultPosition}
                 handle={`.${styles.header}`}
+                key={inLesson ? 'lesson' : 'free'}
                 nodeRef={nodeRef}
             >
-                <div className={styles.panelContainer} data-testid="koshien-mock-panel" ref={nodeRef}>
+                <div
+                    className={classNames(styles.panelContainer, { [styles.panelContainerInLesson]: inLesson })}
+                    data-placement={inLesson ? 'lesson' : 'free'}
+                    data-testid="koshien-mock-panel"
+                    ref={nodeRef}
+                >
                     <div className={styles.header}>
                         <div className={styles.headerTitle}>{intl.formatMessage(messages.title)}</div>
                         <div className={styles.headerButtons}>
@@ -875,6 +924,7 @@ const KoshienMockPanel = ({ snapshot, onClose, onGreenFlag, onStopAll }) => {
 };
 
 KoshienMockPanel.propTypes = {
+    inLesson: PropTypes.bool,
     onClose: PropTypes.func.isRequired,
     onGreenFlag: PropTypes.func.isRequired,
     onStopAll: PropTypes.func.isRequired,
@@ -894,5 +944,7 @@ KoshienMockPanel.propTypes = {
         ),
     }),
 };
+
+export { koshienPanelDefaultPosition };
 
 export default KoshienMockPanel;
