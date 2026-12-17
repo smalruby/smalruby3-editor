@@ -173,6 +173,25 @@ describe('classAssignmentGroups', () => {
             ]);
         });
 
+        test('today: lessons dated today go by the smaller session number first, like the teacher board (#3908)', () => {
+            // 📌 で別の課題を今日にしたとき、授業日が今日の課題は過ぎた課題のいちばん上に、第何時の小さい順で並ぶ。
+            const data = base([
+                pin,
+                item('t5', '2026-12-14'),
+                item('t2', '2026-12-14'),
+                item('s4', '2026-12-10'),
+                item('s1', '2026-12-10'),
+                item('t3', '2026-12-14'),
+            ]);
+            const groups = classAssignmentGroups(data, now, tz, { numberOf: { t5: 5, t2: 2, t3: 3, s4: 4, s1: 1 } });
+            expect(ids(groups.past)).toEqual([[null, ['t2', 't3', 't5', 's4', 's1']]]);
+            // 第何時が分からない今日の課題は、番号のある課題の後ろに作った順（先生の［授業］と同じ）。
+            const mixed = base([pin, item('x1', '2026-12-14'), item('t4', '2026-12-14'), item('x2', '2026-12-14')]);
+            expect(ids(classAssignmentGroups(mixed, now, tz, { numberOf: { t4: 4 } }).past)).toEqual([
+                [null, ['t4', 'x1', 'x2']],
+            ]);
+        });
+
         test('upcoming: same day goes by the smaller session number first; undecided by the session number', () => {
             const data = base([
                 pin,
