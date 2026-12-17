@@ -74,29 +74,52 @@ try {
                 }),
             });
             r.create = created.status;
-            const c = await created.json();
-            const payload = `verify-stg-s3-uploads-${Date.now()}`;
-            const png = new Blob([new Uint8Array([137, 80, 78, 71])]);
-            const put = async (url, body, type) =>
-                url ? (await fetch(url, { method: 'PUT', headers: { 'Content-Type': type }, body })).status : null;
-            r.project = await put(c.uploadUrl, payload, 'application/x.scratch.sb3');
-            r.thumbnail = await put(c.thumbnailUploadUrl, png, 'image/png');
-            r.screenshot = await put(c.screenshotUploadUrls?.[0], png, 'image/png');
-            const detail = await fetch(`${api}/admin/bug-reports/${c.reportId}`, { headers });
-            r.adminDetail = detail.status;
-            const d = await detail.json();
-            if (d.projectUrl) {
-                const got = await fetch(d.projectUrl);
-                r.readBack = got.status;
-                r.same = (await got.text()) === payload;
+            const c = await created.json().catch(() => ({}));
+            if (!c.reportId) return r;
+            // S3 に届かない（プロキシに切られる）と fetch は reject する。そこで抜けると、作った報告が new のまま
+            // stg に残る（TTL は終わりの状態にしたときだけ付く）。どこで失敗しても最後に wont_fix にする。
+            const attempt = async (step) => {
+                try {
+                    return await step();
+                } catch (e) {
+                    return String(e);
+                }
+            };
+            try {
+                const payload = `verify-stg-s3-uploads-${Date.now()}`;
+                const png = new Blob([new Uint8Array([137, 80, 78, 71])]);
+                const put = (url, body, type) =>
+                    url
+                        ? attempt(
+                              async () =>
+                                  (await fetch(url, { method: 'PUT', headers: { 'Content-Type': type }, body })).status,
+                          )
+                        : null;
+                r.project = await put(c.uploadUrl, payload, 'application/x.scratch.sb3');
+                r.thumbnail = await put(c.thumbnailUploadUrl, png, 'image/png');
+                r.screenshot = await put(c.screenshotUploadUrls?.[0], png, 'image/png');
+                const detail = await fetch(`${api}/admin/bug-reports/${c.reportId}`, { headers });
+                r.adminDetail = detail.status;
+                const d = await detail.json().catch(() => ({}));
+                if (d.projectUrl) {
+                    r.readBack = await attempt(async () => {
+                        const got = await fetch(d.projectUrl);
+                        r.same = (await got.text()) === payload;
+                        return got.status;
+                    });
+                }
+            } finally {
+                r.cleanup = await attempt(
+                    async () =>
+                        (
+                            await fetch(`${api}/admin/bug-reports/${c.reportId}`, {
+                                method: 'PATCH',
+                                headers,
+                                body: JSON.stringify({ status: 'wont_fix' }),
+                            })
+                        ).status,
+                );
             }
-            r.cleanup = (
-                await fetch(`${api}/admin/bug-reports/${c.reportId}`, {
-                    method: 'PATCH',
-                    headers,
-                    body: JSON.stringify({ status: 'wont_fix' }),
-                })
-            ).status;
             return r;
         },
         { api: BUG_REPORT_API, token: DEV_TOKEN },
