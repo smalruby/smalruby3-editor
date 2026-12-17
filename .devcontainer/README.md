@@ -411,8 +411,8 @@ tools/host-playwright-mcp.sh
 **人間が使うときだけ立てる**。サーバーはホストの `127.0.0.1` だけで待ち受け、コンテナからは SSH のリバースフォワードで届く。
 開発用のコンテナは外へ出られないネットワークにいるので、docker のゲートウェイ・`host.docker.internal` からホストには届かない
 （コンテナからホストへの道を増やさない）。worker の MCP の設定（committed の `.mcp.json`）には入れない。
-スクリプトはサーバーが答えるのを待ってから、シェルを開かない `devpod ssh -R`（SSH エージェントを渡さない・
-devpod のサービスを起動しない）でトンネルを張り、切れたら 5 秒ごとに張り直す。サーバーの出力は
+スクリプトはサーバーが答えるのを待ってから、`tools/devc-tunnel.mjs -R`（`docker exec` 1 本の上でポートをつなぐ。
+コンテナからは 8931 番しか開けない）でトンネルを張る。サーバーの出力は
 `$TMPDIR/host-playwright-mcp.log` に書く。トンネルは、このスクリプトが動いているあいだだけ使える。コンテナで
 `curl -s -o /dev/null -w '%{http_code}' localhost:8931/mcp` が `400` を返せばつながっている。
 
@@ -425,8 +425,18 @@ devpod のサービスを起動しない）でトンネルを張り、切れた�
 - スクリプトを止めているあいだ、Claude Code の `/mcp` では `playwright-host` が接続できない表示になる
   （届かないのが正しい。登録は残してよい）。
 
-`--allowed-hosts` はポート込みカンマ区切り 1 引数・`--output-dir` は共有の checkout の `tmp/` など、
-ハマりどころは `tools/host-playwright-mcp.sh` の先頭コメントに集約してある。
+**スクリーンショットなどのファイルは、コンテナの `/app/tmp/to-ai-files/playwright/` に届く**:
+
+- MCP は、ホストだけの置き場（`$TMPDIR/host-playwright-mcp-output-<workspace>`。起動のたびに空にする）に書く。
+  共有の checkout の `tmp/` には書かせない。コンテナの root がそこにシンボリックリンクを仕込むと、ホストの
+  プログラムがリンクの先（ホストのファイル）を書きかえてしまうため。
+- `tools/devc-push-files.mjs` が新しいファイルを見つけ、`docker exec -i` でコンテナの中のシェルに書かせる
+  （書きこみはコンテナの中で起きるので、リンクを仕込まれてもコンテナの中で閉じる）。相対パスはそのまま保つ。
+  写すのは普通のファイルだけで、シンボリックリンクと、名前に `[A-Za-z0-9._-]` 以外を含むものは写さない。
+- MCP が返すパスはホストの形（`../Users/...` など）のまま。**コンテナでは同じファイル名を
+  `/app/tmp/to-ai-files/playwright/` の下で読む**（書いてから 1〜2 秒で届く）。
+
+`--allowed-hosts` はポート込みカンマ区切り 1 引数など、ハマりどころは `tools/host-playwright-mcp.sh` の先頭コメントに集約してある。
 ホスト Chrome を直接操作する一般的な背景は `.claude/rules/scratch-gui/e2e-test.md`
 （→ memory `reference_host_playwright_mcp.md`）も参照。
 
