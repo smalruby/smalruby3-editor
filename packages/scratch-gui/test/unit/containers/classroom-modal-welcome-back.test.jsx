@@ -438,6 +438,66 @@ describe('ClassroomModal: wrong seat after moving to another assignment (#3871)'
         ).toEqual(expect.objectContaining({ joinCode: 'XYZ789', seatNumber: 5, sessionToken: 'tok5' }));
     });
 
+    // #3919: a dead session (401 / 410) cannot switch seats; going back to the join screen
+    // (as the welcome back check does) lets the student go on without calling the teacher.
+    test('goes to the join screen when the check for the join code answers 401', async () => {
+        const store = renderModal(MOVED);
+        await act(flush);
+        mockVerifySession.mockRejectedValueOnce({ status: 401, body: {} });
+        await act(async () => {
+            await mockProps.onWrongSeat();
+        });
+        expect(mockLookupClassroom).not.toHaveBeenCalled();
+        expect(mockLeaveClassroom).not.toHaveBeenCalled();
+        expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(mockProps.phase).toBe('student-join');
+        expect(mockProps.errorTitle).not.toBe('Could not switch seats');
+        expect(mockProps.isLoading).toBe(false);
+    });
+
+    test('goes to the join screen when the check for the join code answers 410', async () => {
+        const store = renderModal(MOVED);
+        await act(flush);
+        mockVerifySession.mockRejectedValueOnce({ status: 410, body: {} });
+        await act(async () => {
+            await mockProps.onWrongSeat();
+        });
+        expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(mockProps.phase).toBe('student-join');
+        expect(mockProps.errorTitle).not.toBe('Could not switch seats');
+    });
+
+    test('goes to the seat selection of the assignment when the student was removed (410 kicked)', async () => {
+        const store = renderModal(MOVED);
+        await act(flush);
+        mockVerifySession.mockRejectedValueOnce({
+            status: 410,
+            body: { reason: 'kicked', joinCode: 'KCK111', className: '1年1組', seatNumber: 3 },
+        });
+        await act(async () => {
+            await mockProps.onWrongSeat();
+            await flush();
+        });
+        expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(mockLookupClassroom).toHaveBeenCalledWith('KCK111');
+        expect(mockLeaveClassroom).not.toHaveBeenCalled();
+        expect(mockProps.phase).toBe('student-seat');
+        expect(mockProps.previousSeat).toBeNull();
+    });
+
+    test('another failure of the check keeps the session and says the seat could not be switched', async () => {
+        const store = renderModal(MOVED);
+        await act(flush);
+        mockVerifySession.mockRejectedValueOnce({ status: 0 });
+        await act(async () => {
+            await mockProps.onWrongSeat();
+        });
+        expect(store.getActions().map((a) => a.type)).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(mockProps.phase).toBe('student-status');
+        expect(mockProps.errorTitle).toBe('Could not switch seats');
+        expect(mockProps.isLoading).toBe(false);
+    });
+
     test('says why and what to do when the assignment has no join code', async () => {
         mockVerifySession.mockResolvedValue({ valid: true, hasAssignment: false, submission: null, joinCode: null });
         const store = renderModal(MOVED);
