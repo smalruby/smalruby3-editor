@@ -69,6 +69,7 @@ import translateError, {
     extractKickReason,
     isSessionDeadError,
     joinErrorTitle as formatJoinErrorTitle,
+    logSessionCleared,
     switchSeatErrorTitle,
     switchSeatNoJoinCodeError,
 } from './classroom-error-utils.js';
@@ -126,7 +127,13 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // joining: the step band shows ④ instead of ③ (#1792).
     const [assignmentReopened, setAssignmentReopened] = useState(false);
 
+    // Set while the error of a check that could not tell is shown (#3907): the next check that gets
+    // through takes it away (↻), not an error another action showed meanwhile, so showing or
+    // clearing any other error drops it.
+    const checkErrorShownRef = useRef(false);
+
     const showError = useCallback((message, title = null) => {
+        checkErrorShownRef.current = false;
         setError(message);
         setErrorTitle(title);
         setErrorActionLabel(null);
@@ -134,6 +141,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     }, []);
 
     const clearError = useCallback(() => {
+        checkErrorShownRef.current = false;
         setError(null);
         setErrorTitle(null);
         setErrorActionLabel(null);
@@ -615,6 +623,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                     showError(translateError(intl, err));
                 } else if (urlFallback && isSessionDeadError(err)) {
                     // The URL's assignment, but the held session is dead: nothing to leave.
+                    logSessionCleared("the switch to the URL's assignment answered", err);
                     setSwitchConfirm(null);
                     dispatch(clearClassroomSession());
                     showSeatSelection(urlFallback.code, urlFallback.data);
@@ -978,10 +987,6 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // hold a session for: if that session turns out dead, join the URL's
     // class again quietly instead of alerting (the URL says where to go).
     const urlRejoinCodeRef = useRef(null);
-    // Set while the error of a check that could not tell is shown (#3907): the next check that gets
-    // through takes it away (↻), not an error another action showed meanwhile.
-    const checkErrorShownRef = useRef(false);
-
     // The session the server no longer takes (the welcome back check, or the check
     // 「出席番号がちがう」 asks for the join code, #3919): clear it and go on to where the
     // student can join again by themselves, without calling the teacher.
@@ -1027,10 +1032,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             if (token !== sessionTokenRef.current) return;
             verified = true;
             urlRejoinCodeRef.current = null;
-            if (checkErrorShownRef.current) {
-                checkErrorShownRef.current = false;
-                clearError();
-            }
+            if (checkErrorShownRef.current) clearError();
             setSessionVerified(true);
             // A session moved by the list, the stream or a URL holds no join code; the check
             // answers the assignment's current one, which 「出席番号がちがう」 needs (#3871).
@@ -1088,11 +1090,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 }
                 return;
             }
-            // Left in the console so that a session that disappears can be traced (#3907).
-            log.warn('[classroom] classroom session cleared: the session check answered', {
-                status: err.status,
-                reason: (err.body && err.body.reason) || null,
-            });
+            logSessionCleared('the session check answered', err);
             const kick = extractKickReason(err);
             const rejoinCode = urlRejoinCodeRef.current;
             urlRejoinCodeRef.current = null;
@@ -1262,7 +1260,10 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                     // A dead session (401 / 410) cannot switch seats: go on to join again, as the
                     // welcome back check does, instead of leaving the student stuck (#3919).
                     if (isSessionDeadError(err)) {
-                        if (sessionToken === sessionTokenRef.current) await endDeadSession(err);
+                        if (sessionToken === sessionTokenRef.current) {
+                            logSessionCleared('the check of 「出席番号がちがう」 answered', err);
+                            await endDeadSession(err);
+                        }
                         return;
                     }
                     showError(translateError(intl, err, 'session'), switchSeatTitle());

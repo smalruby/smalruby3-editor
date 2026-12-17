@@ -1,5 +1,6 @@
 import { localizeServerError } from '../lib/classroom-error-messages.js';
 import { googleAuthErrorMessage } from '../lib/google-auth-error.js';
+import log from '../lib/log.js';
 
 /**
  * Translate a Google Classroom proxy failure (`reason` starting with `google`)
@@ -270,10 +271,24 @@ const extractKickReason = (err) => {
  */
 const isSessionDeadError = (err) => !!err && typeof err === 'object' && (err.status === 401 || err.status === 410);
 
+/**
+ * Leave in the console why the student session was thrown away (#3907), so that a session
+ * that disappears can be traced. Only the status and the reason: never the token.
+ * @param {string} where - Which check or action answered that the session is dead
+ * @param {*} err - Error the server answered with (401 / 410)
+ */
+const logSessionCleared = (where, err) => {
+    log.warn(`[classroom] classroom session cleared: ${where}`, {
+        status: err && err.status,
+        reason: (err && err.body && err.body.reason) || null,
+    });
+};
+
 export {
     translateError,
     extractKickReason,
     isSessionDeadError,
+    logSessionCleared,
     joinErrorTitle,
     switchSeatErrorTitle,
     switchSeatNoJoinCodeError,

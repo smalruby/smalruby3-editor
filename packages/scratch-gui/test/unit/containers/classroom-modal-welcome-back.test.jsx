@@ -206,6 +206,26 @@ describe('ClassroomModal: wrong seat on the welcome back screen (#1794)', () => 
         expect(mockProps.phase).toBe('student-status');
     });
 
+    // ↻ takes away only the error of the failed check, not one another action showed after it (#3907 review).
+    test('keeps the error another action showed after a failed check when ↻ gets through (#3907)', async () => {
+        mockVerifySession.mockRejectedValueOnce({ status: 500, body: {} });
+        renderModal(SESSION);
+        await act(async () => {
+            for (let i = 0; i < 8; i++) await Promise.resolve();
+        });
+        expect(mockProps.error).toBeTruthy();
+        mockLookupClassroom.mockRejectedValueOnce({ status: 0 });
+        await act(async () => {
+            await mockProps.onWrongSeat();
+        });
+        expect(mockProps.errorTitle).toBe('Could not switch seats');
+        await act(async () => {
+            await mockProps.onRefreshStudentStatus();
+        });
+        expect(mockProps.error).toBeTruthy();
+        expect(mockProps.errorTitle).toBe('Could not switch seats');
+    });
+
     test('leaves a reason in the console when it throws the session away (#3907)', async () => {
         mockVerifySession.mockRejectedValue({ status: 401, body: {} });
         mockLogWarn.mockClear();
@@ -550,9 +570,15 @@ describe('ClassroomModal: wrong seat after moving to another assignment (#3871)'
         const store = renderModal(MOVED);
         await act(flush);
         mockVerifySession.mockRejectedValueOnce({ status: 401, body: {} });
+        mockLogWarn.mockClear();
         await act(async () => {
             await mockProps.onWrongSeat();
         });
+        // The reason is left in the console here too (#3907).
+        expect(mockLogWarn).toHaveBeenCalledWith(
+            expect.stringContaining('classroom session cleared'),
+            expect.objectContaining({ status: 401 }),
+        );
         expect(mockLookupClassroom).not.toHaveBeenCalled();
         expect(mockLeaveClassroom).not.toHaveBeenCalled();
         expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
