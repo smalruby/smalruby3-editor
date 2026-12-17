@@ -13,17 +13,17 @@ import StudentTextLink from './student-text-link.jsx';
 const messages = defineMessages({
     leaveQuestion: {
         defaultMessage: 'Leave the class? The projects you submitted stay.',
-        description: 'Welcome back screen: confirm before leaving the class',
+        description: 'Welcome back screen and class stream: confirm before leaving the class',
         id: 'gui.classroom.studentStatus.leaveQuestion',
     },
     leaveConfirm: {
         defaultMessage: 'Leave',
-        description: 'Welcome back screen: confirm button that leaves the class',
+        description: 'Welcome back screen and class stream: confirm button that leaves the class',
         id: 'gui.classroom.studentStatus.leaveConfirm',
     },
     leaveCancel: {
         defaultMessage: 'Cancel',
-        description: 'Welcome back screen: small link that keeps the student in the class',
+        description: 'Welcome back screen and class stream: small link that keeps the student in the class',
         id: 'gui.classroom.studentStatus.leaveCancel',
     },
 });
@@ -64,7 +64,7 @@ const StudentLeaveLink = ({ isLoading = false, onClick }) => (
     <StudentTextLink dataTestId="classroom-leave" disabled={isLoading} onClick={onClick}>
         <FormattedMessage
             defaultMessage="Leave the class"
-            description="Small link on the welcome back screen; asks before leaving"
+            description="Small link on the welcome back screen and the class stream; asks before leaving"
             id="gui.classroom.studentStatus.leave"
         />
     </StudentTextLink>

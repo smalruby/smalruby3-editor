@@ -47,6 +47,14 @@ const formatStudentClassName = (className, classYear, intl) => {
 };
 
 /**
+ * The school year of a student session (the reducer, ClassroomModal → the class assignment list, #3583).
+ * Pre-v2 (develop) sessions and broken values have no numeric classYear: null (show the class name alone).
+ * @param {?object} source - the student session (stored or classroom state), a SET_SESSION action or a join/lookup response
+ * @returns {?number} the school year, or null
+ */
+const studentClassYearOf = (source) => (typeof source?.classYear === 'number' ? source.classYear : null);
+
+/**
  * Best-effort teacher email from an OIDC ID token (Google/Microsoft JWT).
  * Dev-bypass tokens are opaque strings — returns null, callers hide the
  * label.
@@ -65,4 +73,4 @@ const teacherEmailFromToken = (idToken) => {
     }
 };
 
-export { formatClassLabel, formatSchoolYear, formatStudentClassName, teacherEmailFromToken };
+export { formatClassLabel, formatSchoolYear, formatStudentClassName, studentClassYearOf, teacherEmailFromToken };

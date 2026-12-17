@@ -2,7 +2,7 @@ import PropTypes from 'prop-types';
 import React, { useCallback, useEffect } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
-import { formatStudentClassName } from '../../lib/classroom-class-label.js';
+import { formatStudentClassName, studentClassYearOf } from '../../lib/classroom-class-label.js';
 import { isResubmit } from '../../lib/classroom-menu-submit.js';
 import { CLASSROOM_STUDENT_EVENTS } from '../../lib/classroom-student-analytics.js';
 import { canSubmitAssignment } from '../../lib/lessons/assignment-progress.js';
@@ -229,7 +229,7 @@ const ClassroomModal = ({
                 {phase === 'student-class-assignments' && (
                     <StudentClassAssignments
                         classAssignments={classAssignments}
-                        classYear={typeof classroomState?.classYear === 'number' ? classroomState.classYear : null}
+                        classYear={studentClassYearOf(classroomState)}
                         currentClassroomId={classroomState?.classroomId || null}
                         currentName={classroomState?.assignmentName || null}
                         error={error}

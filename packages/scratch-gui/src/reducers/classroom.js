@@ -1,3 +1,4 @@
+import { studentClassYearOf } from '../lib/classroom-class-label.js';
 import { loadTeacherSession } from '../lib/classroom-teacher-session.js';
 import { normalizeStudentGenai } from '../lib/genai-concierge-state.js';
 import { normalizeAssignmentLesson } from '../lib/lessons/assignment-progress.js';
@@ -174,7 +175,7 @@ const initialState = {
     role: storedSession ? 'student' : null,
     classroomId: storedSession?.classroomId || null,
     className: storedSession?.className || null,
-    classYear: typeof storedSession?.classYear === 'number' ? storedSession.classYear : null,
+    classYear: studentClassYearOf(storedSession),
     // The class (group) of the joined assignment (EPIC #2704): the student may open the
     // list of the class's assignments. Null outside a class (and for sessions from before).
     groupId: storedSession?.groupId || null,
@@ -291,7 +292,7 @@ const reducer = (state, action) => {
                 role: action.role,
                 classroomId: action.classroomId,
                 className: action.className,
-                classYear: typeof action.classYear === 'number' ? action.classYear : null,
+                classYear: studentClassYearOf(action),
                 groupId: action.groupId || null,
                 assignmentName: action.assignmentName,
                 joinCode: action.joinCode,
