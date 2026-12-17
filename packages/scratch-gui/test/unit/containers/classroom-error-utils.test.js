@@ -1,6 +1,7 @@
 import translateError, {
     extractKickReason,
     isSessionDeadError,
+    isJoinCodeRejectedError,
     joinErrorTitle,
 } from '../../../src/containers/classroom-error-utils.js';
 
@@ -244,6 +245,32 @@ describe('translateError Google sign-in failures (#3458)', () => {
         err.googleReason = 'googlePermissionDenied';
         err.cause = authError('popup_closed');
         expect(translateError(intlMock, err)).toContain('not allowed to post');
+    });
+});
+
+// The `?classcode=` URL flow leaves the held class only when the server said the code leads to no
+// assignment (#3936). A failure to reach the server, a 5xx or a 429 that ran out of retries says
+// nothing about the code, so the student keeps the class they are in.
+describe('isJoinCodeRejectedError', () => {
+    const httpError = (status, message = `API error ${status}`) => Object.assign(new Error(message), { status });
+    const networkError = () => Object.assign(new Error('Failed to fetch'), { isNetworkError: true });
+
+    test.each([
+        ['404 no assignment has the code', httpError(404, 'Invalid join code'), true],
+        ['404 the assignment has ended', httpError(404, 'This classroom is no longer active'), true],
+        ['400 the code is malformed', httpError(400, 'Invalid join code format'), true],
+        ['410 gone', httpError(410), true],
+        ['the server is not reachable', networkError(), false],
+        ['500', httpError(500), false],
+        ['502', httpError(502), false],
+        ['503', httpError(503), false],
+        ['429 out of retries', httpError(429), false],
+        ['408 timeout', httpError(408), false],
+        ['no status (an unexpected throw)', new Error('boom'), false],
+        ['nothing thrown', null, false],
+        ['undefined', undefined, false],
+    ])('%s → %s', (_label, err, expected) => {
+        expect(isJoinCodeRejectedError(err)).toBe(expected);
     });
 });
 
