@@ -29,6 +29,10 @@
 #                マージした直後で、コンテナの中でまだ pull していないときに使う（違うときは候補を出す）。
 #   bin/devc check  [--workspace ...] [--ref <commit>]   確かめだけをする（コンテナは止めない・起動しない）
 #   bin/devc enter  [--workspace ...] [--force]   tmux の work セッションに入る
+#   bin/devc exec   [--workspace ...] -- <cmd...> コンテナの /app でコマンドを流す（tmux を使わない）。
+#       enter と同じく GH_TOKEN（読むだけの PAT）を名前だけで渡す。-t は端末があるときだけ付け、
+#       コマンドの終了コードをそのまま返す。コンテナが動いていなければ止まる（起動しない）。
+#       ホストの Claude が、コンテナの中の確かめ（bin/bot-token --whoami・gh auth status など）を流すのに使う。
 #   bin/devc status [--workspace ...]             コンテナとトンネルの様子
 #   bin/devc stop   [--workspace ...]             止める（トンネルも止める）
 #   bin/devc down   [--workspace ...]             コンテナとネットワークを消す（external の volume は残る）
@@ -48,15 +52,20 @@ REBUILD=0
 ENTER=""
 FORCE=0
 REF=""
+EXEC_ARGS=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
+        --) shift; EXEC_ARGS=("$@"); break ;;
         --workspace) WORKSPACE="$2"; shift ;;
         --rebuild) REBUILD=1 ;;
         --enter) ENTER=on ;;
         --enter=force) ENTER=force ;;
         --force) FORCE=1 ;;
         --ref) [[ $# -ge 2 ]] || { echo "devc: --ref に commit を書く" >&2; exit 2; }; REF="$2"; shift ;;
-        *) echo "devc: 知らない引数: $1" >&2; exit 2 ;;
+        *)
+            echo "devc: 知らない引数: $1" >&2
+            [[ "${CMD}" != exec ]] || echo "devc: 使い方: bin/devc exec [--workspace <dir>] -- <cmd...>" >&2
+            exit 2 ;;
     esac
     shift
 done
@@ -144,6 +153,18 @@ enter_workspace() { # $1: force なら、ほかの端末が入っていても入
     export GH_TOKEN
     # -e GH_TOKEN は名前だけを渡す（値をホストの ps に出さない）。tmux の update-environment が拾う。
     exec docker exec -it -e GH_TOKEN -w /app "${c}" tmux new-session -A -s work
+}
+
+exec_in_workspace() { # $@: コンテナの中で流すコマンド
+    local c opts=(-i)
+    c=$(app_container)
+    [[ -n "${c}" ]] || fail "コンテナが動いていない（bin/devc up）"
+    [[ -f "${TOKEN_FILE}" ]] || fail "読むだけのトークンが無い: ${TOKEN_FILE}"
+    GH_TOKEN=$(head -1 "${TOKEN_FILE}")
+    export GH_TOKEN
+    has_tty && opts+=(-t)
+    # -e GH_TOKEN は名前だけを渡す（値をホストの ps に出さない）。exec なので終了コードはコマンドのもの。
+    exec docker exec "${opts[@]}" -e GH_TOKEN -w /app "${c}" "$@"
 }
 
 cli_version_ok() {
@@ -354,6 +375,13 @@ case "${CMD}" in
     enter)
         start_tunnel_if_needed
         if [[ "${FORCE}" -eq 1 ]]; then enter_workspace force; else enter_workspace; fi
+        ;;
+    exec)
+        if [[ ${#EXEC_ARGS[@]} -eq 0 ]]; then
+            echo "devc: 使い方: bin/devc exec [--workspace <dir>] -- <cmd...>" >&2
+            exit 2
+        fi
+        exec_in_workspace "${EXEC_ARGS[@]}"
         ;;
     status)
         docker compose -p "${PROJECT}" ps -a --format '{{.Service}}\t{{.State}}\t{{.Status}}'

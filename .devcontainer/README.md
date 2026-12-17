@@ -84,6 +84,7 @@ bin/devc up --enter        # 確かめてから起動し、tmux の work セッ�
 bin/devc up                # 起動だけ
 bin/devc up --rebuild      # app のコンテナを作り直す（Dockerfile・features・控え・compose.mounts.yml を変えたとき）
 bin/devc enter             # 起動済みで、入るだけ（別の端末から入っていれば何もしない。もう 1 つ入るときは --force）
+bin/devc exec -- <cmd...>  # 入らずに、/app でコマンドを 1 つ流す（GH_TOKEN を名前だけで渡す。終了コードを返す。動いていなければ止まる）
 bin/devc status            # コンテナとトンネルの様子
 bin/devc tunnel            # ポートのトンネルだけを起動し直す
 bin/devc stop              # 止める（トンネルも止める）
@@ -523,6 +524,8 @@ tmux source-file ~/.tmux.conf   # または prefix r
 autopilot の daemon は古い値のままなので、新しいウィンドウで起動し直す
 （Claude は `claude --continue` で会話を引き継げる）。コンテナごと替えたいときは
 `bin/devc stop` → `bin/devc up` でもよい（中のプロセスは全部止まる）。
+`bin/devc exec -- <cmd>` も、そのたびにトークンのファイルを読んで新しい値を渡す
+（`bin/devc exec -- gh auth status` で、新しい PAT が渡るかを入らずに確かめられる）。
 
 ## マウント解説
 

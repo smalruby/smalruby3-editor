@@ -5,7 +5,7 @@
 // 本物の iptables・curl・dig・docker の代わりに、PATH の先頭に置いた偽のコマンドで試す。
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import {chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -468,4 +468,116 @@ test('devc check --ref refuses a commit that is not on develop', (t) => {
     const r2 = check('--ref', 'no-such-ref');
     assert.equal(r2.status, 1);
     assert.match(r2.stderr, /--ref の commit が無い/);
+});
+
+// --- bin/devc exec（偽の docker） ---------------------------------------------------
+
+// 偽の docker。ps は FAKE_APP を返し、exec は受けた引数を FAKE_LOG に書いてから、手元でコマンドを流す。
+// 本物の docker exec と同じく、ホストの環境は -e NAME で名前を渡したものだけがコンテナに届く。
+const FAKE_DOCKER_EXEC = `
+case "$1" in
+  ps)
+    case "$*" in
+      *"devcontainer.local_folder=$FAKE_WS "*) if [ -n "$FAKE_APP" ]; then echo "$FAKE_APP"; fi ;;
+    esac ;;
+  exec)
+    echo "$*" >> "$FAKE_LOG"
+    shift
+    pass=""; wd=""
+    while :; do
+      case "$1" in
+        -e) pass="$pass $2"; shift 2 ;;
+        -w) wd="$2"; shift 2 ;;
+        -i|-t|-it) shift ;;
+        *) break ;;
+      esac
+    done
+    [ "$1" = "$FAKE_APP" ] || { echo "no such container: $1" >&2; exit 125; }
+    shift
+    envs=""
+    for n in $pass; do eval "v=\\\${$n-}"; envs="$envs $n=$v"; done
+    cd "$FAKE_CWD" && exec env -i PATH=/usr/bin:/bin FAKE_WD="$wd" $envs "$@" ;;
+esac
+`;
+
+const setupExec = (t, {app = 'c-app', token = 'dummy-read-token'} = {}) => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'devc-exec-'));
+    t.after(() => rmSync(dir, {recursive: true, force: true}));
+    const bin = path.join(dir, 'bin');
+    const ws = path.join(dir, 'smalruby3-editor');
+    const home = path.join(dir, 'home');
+    const log = path.join(dir, 'docker.log');
+    mkdirSync(bin);
+    mkdirSync(path.join(ws, '.devcontainer'), {recursive: true});
+    mkdirSync(path.join(home, '.config', 'smalruby-gh'), {recursive: true});
+    if (token !== null) writeFileSync(path.join(home, '.config', 'smalruby-gh', 'container-token'), `${token}\n`);
+    writeExec(bin, 'docker', FAKE_DOCKER_EXEC);
+    const exec = (...args) =>
+        spawnSync(DEVC, ['exec', '--workspace', ws, ...args], {
+            encoding: 'utf8',
+            input: '',
+            env: {
+                PATH: `${bin}:/usr/bin:/bin`,
+                HOME: home,
+                FAKE_APP: app,
+                FAKE_WS: realpathSync(ws),
+                FAKE_LOG: log,
+                FAKE_CWD: dir,
+            },
+        });
+    const dockerLog = () => {
+        try {
+            return readFileSync(log, 'utf8');
+        } catch {
+            return '';
+        }
+    };
+    return {exec, dockerLog};
+};
+
+test('devc exec runs the command in /app of the app container and passes GH_TOKEN by name only', (t) => {
+    const {exec, dockerLog} = setupExec(t);
+    const r = exec('--', 'sh', '-c', 'echo "wd=$FAKE_WD"; printf %s "$GH_TOKEN" | wc -c');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /wd=\/app/);
+    assert.match(r.stdout, /^\s*16\s*$/m, 'GH_TOKEN reaches the command');
+    const log = dockerLog();
+    assert.match(log, /^exec -i -e GH_TOKEN -w \/app c-app sh -c /m);
+    assert.doesNotMatch(log, /dummy-read-token/, 'the value is not on the docker command line');
+    assert.doesNotMatch(log, /-t\b/, 'no -t without a terminal');
+    assert.doesNotMatch(r.stdout + r.stderr, /dummy-read-token/);
+});
+
+test('devc exec returns the exit code of the command', (t) => {
+    const {exec} = setupExec(t);
+    const r = exec('--', 'sh', '-c', 'echo out; echo err >&2; exit 7');
+    assert.equal(r.status, 7);
+    assert.equal(r.stdout, 'out\n');
+    assert.equal(r.stderr, 'err\n');
+});
+
+test('devc exec stops with a reason when the container is not running (it does not start it)', (t) => {
+    const {exec, dockerLog} = setupExec(t, {app: ''});
+    const r = exec('--', 'true');
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /コンテナが動いていない（bin\/devc up）/);
+    assert.equal(dockerLog(), '', 'docker exec is not called');
+});
+
+test('devc exec needs a command after --', (t) => {
+    const {exec, dockerLog} = setupExec(t);
+    for (const args of [[], ['--'], ['true']]) {
+        const r = exec(...args);
+        assert.equal(r.status, 2, `args: ${args.join(' ')}`);
+        assert.match(r.stderr, /bin\/devc exec \[--workspace <dir>\] -- <cmd/);
+    }
+    assert.equal(dockerLog(), '');
+});
+
+test('devc exec stops when the read-only token is missing', (t) => {
+    const {exec, dockerLog} = setupExec(t, {token: null});
+    const r = exec('--', 'true');
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /読むだけのトークンが無い/);
+    assert.equal(dockerLog(), '');
 });
