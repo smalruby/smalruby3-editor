@@ -67,6 +67,7 @@ import {
 import translateError, {
     extractKickReason,
     isDeadSessionError,
+    isJoinCodeRejectedError,
     joinErrorTitle as formatJoinErrorTitle,
     switchSeatErrorTitle,
     switchSeatNoJoinCodeError,
@@ -1289,6 +1290,8 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // - another assignment of the same class: move with the same seat, as the list does (the
     //   confirmation for the open work, 409 and 400 are shown on the list); when the held session
     //   is dead (401 / 410), pick a seat on the URL's assignment instead (urlSwitchFallbackRef);
+    // - the lookup did not reach the server or the server could not answer (#3936): stay, back to
+    //   the welcome back screen with the error;
     // - otherwise: leave the seat and pick one on the URL's assignment.
     const joinFromUrlWithSession = async (action) => {
         const { code, leaveSessionToken, leaveClassroomId } = action;
@@ -1299,12 +1302,23 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         try {
             data = await classroomAPI.lookupClassroom(code);
         } catch (err) {
-            // Not found or failed: go on as a switch to another class did (leave, then the error).
+            // The server said the code leads to no assignment: go on as a switch to another class
+            // did (leave, then the error). Other failures keep the session (below).
             lookupError = err;
         } finally {
             setIsLoading(false);
         }
         if (leaveSessionToken !== sessionTokenRef.current) return;
+        if (lookupError && !isJoinCodeRejectedError(lookupError)) {
+            // The server was not reached, or could not answer (5xx, 429 out of retries): that says
+            // nothing about the URL's code, and the leave would not reach the server either, so
+            // the seat would stay taken (#3936). Stay in the class the student is in: back to its
+            // welcome back screen with the error. The URL's code is dropped, not kept as the
+            // session's join code (it is not the assignment the student is in).
+            setPhase('student-status');
+            showError(translateError(intl, lookupError, 'join'), joinErrorTitle());
+            return;
+        }
         const next = decideUrlLookupAction(classroomState, data);
         if (next.type === 'return') {
             // Keep the code so the next open of the same URL needs no lookup.
