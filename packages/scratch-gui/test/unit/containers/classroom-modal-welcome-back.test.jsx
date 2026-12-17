@@ -160,22 +160,26 @@ describe('ClassroomModal: wrong seat on the welcome back screen (#1794)', () => 
 
     // A check that could not tell whether the session is alive must not throw the session away (#3907):
     // the seat stays taken on the server, so joining again finds the own seat 「使用中」.
+    // The error is shown only when the session could not be checked; after it was confirmed the
+    // screen goes on as it is.
     test.each([
-        ['the server fails (5xx)', () => mockVerifySession.mockRejectedValue({ status: 500, body: {} })],
+        ['the server fails (5xx)', () => mockVerifySession.mockRejectedValue({ status: 500, body: {} }), true],
         [
             'the request does not reach the server (aborted on reload, offline)',
             () =>
                 mockVerifySession.mockRejectedValue(
                     Object.assign(new Error('Failed to fetch'), { isNetworkError: true }),
                 ),
+            true,
         ],
         [
             'a later step of the check throws after the session was confirmed',
             () => {
                 mockRefreshLesson = () => Promise.reject(new Error('boom'));
             },
+            false,
         ],
-    ])('keeps the session when %s (#3907)', async (_label, arrange) => {
+    ])('keeps the session when %s (#3907)', async (_label, arrange, showsError) => {
         arrange();
         const store = renderModal(SESSION);
         await act(async () => {
@@ -184,6 +188,7 @@ describe('ClassroomModal: wrong seat on the welcome back screen (#1794)', () => 
         mockRefreshLesson = () => Promise.resolve();
         expect(store.getActions().map((a) => a.type)).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
         expect(mockProps.phase).toBe('student-status');
+        expect(!!mockProps.error).toBe(showsError);
     });
 
     test('leaves a reason in the console when it throws the session away (#3907)', async () => {
