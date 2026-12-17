@@ -1388,7 +1388,7 @@ GTM のタグが、dataLayer の `event`（= `classroom_student`）を GA4 の�
 
 **1300×600 での測り方:** `tools/playwright-verify/verify-classroom-viewport.mjs` の「クラスの課題を選ぶ」が、長い名前の課題 10 個
 （トピックなし 1・トピック 3 つ・📌 あり・状態 4 種。過ぎた課題 5・今日 1・これから 4）の一覧を開いて測る（API はスタブ）。授業 PC の 1300×600（ステージは中）で、
-モーダル（`[data-testid="classroom-modal"]`）の `scrollHeight` / `clientHeight` は 435 / 435、ページ（`document.scrollingElement`）は 600 / 600 で、
+モーダル（`[data-testid="classroom-modal"]`）の `scrollHeight` / `clientHeight` は 438 / 438、ページ（`document.scrollingElement`）は 600 / 600 で、
 どちらもスクロールしない。いちばん長い「これからの課題」を開いた状態で、一覧の枠（`[data-testid="class-assignments-list"]`）は 417 / 238 で、枠の中だけがスクロールする。
 今日の課題の帯（`class-assignments-today`）の下端は 188、凡例（`class-assignments-legend`）は 461、［もどる］（`class-assignments-back`）は 492 で、
 どれも 600 の中に見える（一覧の枠の `max-height` は 15rem のまま）。
