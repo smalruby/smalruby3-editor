@@ -1,6 +1,7 @@
 /* eslint-env jest */
 import {
     currentAssignmentFor,
+    currentEmptyReason,
     isAssignmentExpired,
     isLessonDateUndecided,
     lessonDateKey,
@@ -236,5 +237,33 @@ describe('currentAssignmentFor skips expired assignments (#3875)', () => {
 
     test('returns null when every assignment has expired', () => {
         expect(currentAssignmentFor([c('cat', 0, { expiresAt: at(-1) })], NOW)).toBeNull();
+    });
+});
+
+describe('currentEmptyReason (#3918)', () => {
+    const a = (id, over = {}) => ({ classroomId: id, groupId: 'g1', assignmentName: id, sortDate: at(0), ...over });
+
+    test('no assignments at all is "none"', () => {
+        expect(currentEmptyReason([], NOW)).toBe('none');
+        expect(currentEmptyReason(null, NOW)).toBe('none');
+        expect(currentEmptyReason([a('x', { status: 'archived', expiresAt: at(-1) })], NOW)).toBe('none');
+    });
+
+    test('only expired assignments is "expired", not "none"', () => {
+        expect(currentEmptyReason([a('x', { expiresAt: at(-1) }), a('y', { expiresAt: at(-5) })], NOW)).toBe(
+            'expired',
+        );
+        // An undecided one whose keeping time is over is still expired.
+        expect(currentEmptyReason([a('u', { lessonDateUndecided: true, expiresAt: at(-1) })], NOW)).toBe('expired');
+    });
+
+    test('an undecided assignment still kept wins over the expired ones', () => {
+        expect(
+            currentEmptyReason(
+                [a('x', { expiresAt: at(-1) }), a('u', { lessonDateUndecided: true, expiresAt: at(30) })],
+                NOW,
+            ),
+        ).toBe('undecided');
+        expect(currentEmptyReason([a('u', { lessonDateUndecided: true })], NOW)).toBe('undecided');
     });
 });

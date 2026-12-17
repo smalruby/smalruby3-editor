@@ -630,6 +630,8 @@ export default {
     'gui.classroom.board.nowLegendEntry': '{name}（{count} にん）',
     'gui.classroom.board.nowLegendNone': '— = ひらいていない',
     'gui.classroom.board.currentEmpty': 'まだかだいがありません。［じゅぎょう］の［＋ さくせい ▾］からつくれます。',
+    'gui.classroom.board.currentExpired':
+        'ほぞんきげんのきれたかだいしかありません。［じゅぎょう］の［＋ さくせい ▾］からあたらしいかだいをつくれます。',
     'gui.classroom.board.currentCounts': 'さんか {joined} / {capacity}・ていしゅつ {submitted}',
     'gui.classroom.board.currentCountsLesson': 'さんか {joined} / {capacity}・クリア {cleared}',
     'gui.classroom.board.currentFullscreen': 'ぜんがめんでうつす',
