@@ -9,6 +9,37 @@ export const ja = {
     'gui.lessons.course.kotoba-yosou-ai.name': 'ことばを予想する AI をつくろう',
     'gui.lessons.course.kotoba-yosou-ai.description':
         '前の文字から次の文字を予想する小さな AI をリストと乱数で作り、生成 AI が学習したデータから次のことばを選んでいることを確かめるよ。',
+    // レッスン 0 のじゅんびチェック（#4009。問いは土台のチャレンジ id ごと・courses.js の readinessQuestion）
+    'gui.lessons.lesson.lm-l0.name': '始める前に',
+    [`${C}lm-l0-readiness.name`]: 'じゅんびチェック',
+    [`${C}lm-l0-readiness.task`]:
+        'このコースで使うことを、4 問で確かめよう。ブロックの絵を見て、どう動くかを選んでね。\nまちがえたら、おすすめのチャレンジを教えるよ',
+    [`${C}lm-l0-readiness.blocks-l1-repeat.question`]:
+        'ステージのプログラム。1 のキーを押すと、背景は全部で何回かわる？',
+    [`${C}lm-l0-readiness.blocks-l1-repeat.choice1`]: '3 回',
+    [`${C}lm-l0-readiness.blocks-l1-repeat.choice2`]: '6 回',
+    [`${C}lm-l0-readiness.blocks-l1-repeat.choice3`]: '2 回',
+    [`${C}lm-l0-readiness.blocks-l1-repeat.explanation`]:
+        '「3 回繰り返す」の中で、背景を 2 回かえるよ。それを 3 回くり返すので、全部で 6 回かわるよ。',
+    [`${C}lm-l0-readiness.blocks-l1-if.question`]: '緑の旗を押して、マウスでネコにさわった。ネコは何と言う？',
+    [`${C}lm-l0-readiness.blocks-l1-if.choice1`]: '何も言わない',
+    [`${C}lm-l0-readiness.blocks-l1-if.choice2`]: '「さわってみて」と言う',
+    [`${C}lm-l0-readiness.blocks-l1-if.choice3`]: '「くすぐったい！」と言う',
+    [`${C}lm-l0-readiness.blocks-l1-if.explanation`]:
+        '「ずっと」の中で、マウスにさわっているかを調べ続けるよ。さわっているときは「もし」の中の「くすぐったい！」を言うよ。',
+    [`${C}lm-l0-readiness.blocks-l1-count.question`]: '緑の旗を押してから、ネコを 3 回押した。ネコは何と言う？',
+    [`${C}lm-l0-readiness.blocks-l1-count.choice1`]: '3 と言う',
+    [`${C}lm-l0-readiness.blocks-l1-count.choice2`]: '1 と言う',
+    [`${C}lm-l0-readiness.blocks-l1-count.choice3`]: '0 と言う',
+    [`${C}lm-l0-readiness.blocks-l1-count.explanation`]:
+        '旗で（回数）を 0 にして、押すたびに 1 ずつふやすよ。3 回押すと 3 になり、3 と言うよ。',
+    [`${C}lm-l0-readiness.blocks-l1-message-list.question`]:
+        '緑の旗を押して、ネコを 2 回押し「おはよう」「やあ」と答えた。リスト「トーク」の中身は？',
+    [`${C}lm-l0-readiness.blocks-l1-message-list.choice1`]: '「やあ」だけ',
+    [`${C}lm-l0-readiness.blocks-l1-message-list.choice2`]: '「おはよう」と「やあ」',
+    [`${C}lm-l0-readiness.blocks-l1-message-list.choice3`]: '何も入っていない',
+    [`${C}lm-l0-readiness.blocks-l1-message-list.explanation`]:
+        '旗で「トーク」を空にして、押すたびに聞いた答えを最後に足すよ。2 回答えたので、2 つとも入っているよ。',
     'gui.lessons.lesson.lm-l1.name': 'AI と話してみよう',
 
     [`${C}lm-l1-make.name`]: 'AI に文を作らせよう',
@@ -384,6 +415,39 @@ export const jaHira = {
     'gui.lessons.course.kotoba-yosou-ai.name': 'ことばを よそうする AI を つくろう',
     'gui.lessons.course.kotoba-yosou-ai.description':
         'まえの もじから つぎの もじを よそうする ちいさな AI を リストと らんすうで つくり、せいせい AI が がくしゅうした データから つぎの ことばを えらんでいることを たしかめるよ。',
+    // レッスン 0 のじゅんびチェック（#4009。問いは土台のチャレンジ id ごと・courses.js の readinessQuestion）
+    'gui.lessons.lesson.lm-l0.name': 'はじめる まえに',
+    [`${C}lm-l0-readiness.name`]: 'じゅんびチェック',
+    [`${C}lm-l0-readiness.task`]:
+        'この コースで つかうことを、4 もんで たしかめよう。ブロックの えを みて、どう うごくかを えらんでね。\nまちがえたら、おすすめの チャレンジを おしえるよ',
+    [`${C}lm-l0-readiness.blocks-l1-repeat.question`]:
+        'ステージの プログラム。1 の キーを おすと、はいけいは ぜんぶで なんかい かわる？',
+    [`${C}lm-l0-readiness.blocks-l1-repeat.choice1`]: '3 かい',
+    [`${C}lm-l0-readiness.blocks-l1-repeat.choice2`]: '6 かい',
+    [`${C}lm-l0-readiness.blocks-l1-repeat.choice3`]: '2 かい',
+    [`${C}lm-l0-readiness.blocks-l1-repeat.explanation`]:
+        '「3 かい くりかえす」の なかで、はいけいを 2 かい かえるよ。それを 3 かい くりかえすので、ぜんぶで 6 かい かわるよ。',
+    [`${C}lm-l0-readiness.blocks-l1-if.question`]:
+        'みどりのはたを おして、マウスで ネコに さわった。ネコは なんと いう？',
+    [`${C}lm-l0-readiness.blocks-l1-if.choice1`]: 'なにも いわない',
+    [`${C}lm-l0-readiness.blocks-l1-if.choice2`]: '「さわってみて」と いう',
+    [`${C}lm-l0-readiness.blocks-l1-if.choice3`]: '「くすぐったい！」と いう',
+    [`${C}lm-l0-readiness.blocks-l1-if.explanation`]:
+        '「ずっと」の なかで、マウスに さわっているかを しらべつづけるよ。さわっているときは「もし」の なかの「くすぐったい！」を いうよ。',
+    [`${C}lm-l0-readiness.blocks-l1-count.question`]:
+        'みどりのはたを おしてから、ネコを 3 かい おした。ネコは なんと いう？',
+    [`${C}lm-l0-readiness.blocks-l1-count.choice1`]: '3 と いう',
+    [`${C}lm-l0-readiness.blocks-l1-count.choice2`]: '1 と いう',
+    [`${C}lm-l0-readiness.blocks-l1-count.choice3`]: '0 と いう',
+    [`${C}lm-l0-readiness.blocks-l1-count.explanation`]:
+        'はたで（かいすう）を 0 にして、おすたびに 1 ずつ ふやすよ。3 かい おすと 3 に なり、3 と いうよ。',
+    [`${C}lm-l0-readiness.blocks-l1-message-list.question`]:
+        'みどりのはたを おして、ネコを 2 かい おし「おはよう」「やあ」と こたえた。リスト「トーク」の なかみは？',
+    [`${C}lm-l0-readiness.blocks-l1-message-list.choice1`]: '「やあ」だけ',
+    [`${C}lm-l0-readiness.blocks-l1-message-list.choice2`]: '「おはよう」と「やあ」',
+    [`${C}lm-l0-readiness.blocks-l1-message-list.choice3`]: 'なにも はいっていない',
+    [`${C}lm-l0-readiness.blocks-l1-message-list.explanation`]:
+        'はたで「トーク」を からにして、おすたびに きいた こたえを さいごに たすよ。2 かい こたえたので、2 つとも はいっているよ。',
     'gui.lessons.lesson.lm-l1.name': 'AI と はなしてみよう',
 
     [`${C}lm-l1-make.name`]: 'AI に ぶんを つくらせよう',
@@ -776,6 +840,39 @@ export const en = {
     'gui.lessons.course.kotoba-yosou-ai.name': 'Make an AI That Predicts Words',
     'gui.lessons.course.kotoba-yosou-ai.description':
         'Build a small AI with lists and random numbers that predicts the next letter from the letter before it, and see how generative AI picks the next word from the data it learned.',
+    // レッスン 0 のじゅんびチェック（#4009。問いは土台のチャレンジ id ごと・courses.js の readinessQuestion）
+    'gui.lessons.lesson.lm-l0.name': 'Before You Start',
+    [`${C}lm-l0-readiness.name`]: 'Readiness Check',
+    [`${C}lm-l0-readiness.task`]:
+        'Check what this course uses, with 4 questions. Look at the blocks and choose how they run.\nIf you miss one, you get a recommended challenge',
+    [`${C}lm-l0-readiness.blocks-l1-repeat.question`]:
+        'This is a stage script. You press the 1 key. How many times does the backdrop change?',
+    [`${C}lm-l0-readiness.blocks-l1-repeat.choice1`]: '3 times',
+    [`${C}lm-l0-readiness.blocks-l1-repeat.choice2`]: '6 times',
+    [`${C}lm-l0-readiness.blocks-l1-repeat.choice3`]: '2 times',
+    [`${C}lm-l0-readiness.blocks-l1-repeat.explanation`]:
+        'Inside "repeat 3", the backdrop changes 2 times. That repeats 3 times, so it changes 6 times in all.',
+    [`${C}lm-l0-readiness.blocks-l1-if.question`]:
+        'You click the green flag and touch the cat with the mouse. What does the cat say?',
+    [`${C}lm-l0-readiness.blocks-l1-if.choice1`]: 'Says nothing',
+    [`${C}lm-l0-readiness.blocks-l1-if.choice2`]: 'Says "Touch me"',
+    [`${C}lm-l0-readiness.blocks-l1-if.choice3`]: 'Says "That tickles!"',
+    [`${C}lm-l0-readiness.blocks-l1-if.explanation`]:
+        'Inside "forever", it keeps checking if the mouse touches the cat. When it does, the cat says "That tickles!" inside the "if".',
+    [`${C}lm-l0-readiness.blocks-l1-count.question`]:
+        'You click the green flag, then click the cat 3 times. What does it say?',
+    [`${C}lm-l0-readiness.blocks-l1-count.choice1`]: 'Says 3',
+    [`${C}lm-l0-readiness.blocks-l1-count.choice2`]: 'Says 1',
+    [`${C}lm-l0-readiness.blocks-l1-count.choice3`]: 'Says 0',
+    [`${C}lm-l0-readiness.blocks-l1-count.explanation`]:
+        'The flag sets (count) to 0, and each click adds 1. After 3 clicks it is 3, so the cat says 3.',
+    [`${C}lm-l0-readiness.blocks-l1-message-list.question`]:
+        'You click the green flag, then click the cat twice and answer "Morning" and "Hi". What is in the list talk?',
+    [`${C}lm-l0-readiness.blocks-l1-message-list.choice1`]: 'Only "Hi"',
+    [`${C}lm-l0-readiness.blocks-l1-message-list.choice2`]: '"Morning" and "Hi"',
+    [`${C}lm-l0-readiness.blocks-l1-message-list.choice3`]: 'Nothing',
+    [`${C}lm-l0-readiness.blocks-l1-message-list.explanation`]:
+        'The flag empties talk, and each click adds the answer to the end. You answered twice, so both are in it.',
     'gui.lessons.lesson.lm-l1.name': 'Talk with the AI',
 
     [`${C}lm-l1-make.name`]: 'Let the AI make a sentence',

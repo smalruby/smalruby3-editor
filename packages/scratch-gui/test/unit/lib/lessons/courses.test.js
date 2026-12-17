@@ -48,6 +48,7 @@ import { LM_PROMPTS, LM_PROMPTS_CONTINUED, LM_TEXTBOOK } from '../../../../src/l
 import { validatePartQuiz } from '../../../../src/lib/lessons/part-quiz';
 import { normalizePartner } from '../../../../src/lib/lessons/practice-partner';
 import { hasAnswerProgram, isReadDiagram } from '../../../../src/lib/lessons/read-diagram';
+import { emptyReadiness, readinessOffer } from '../../../../src/lib/lessons/readiness';
 import en from '../../../../src/locales/en';
 import ja from '../../../../src/locales/ja';
 import jaHira from '../../../../src/locales/ja-Hira';
@@ -2694,6 +2695,78 @@ describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => 
         expect(jaHira['gui.lessons.challenge.blocks-l0-tabs.step6']).toContain('コードタブの ブロック');
         expect(en[tabs.task.id]).toContain('blocks in the Code tab');
         expect(en['gui.lessons.challenge.blocks-l0-tabs.step6']).toContain('blocks in the Code tab');
+    });
+});
+
+// コース「ことばを予想する AI をつくろう」のじゅんびチェック（#4009・EPIC #2297 の決定 B2）: チャットのコースと
+// 計測と制御のコースと同じ作りで、レッスン 0 に置く（コースの数には入れない）
+describe('lm course readiness check (#4009)', () => {
+    const course = () => findCourse('kotoba-yosou-ai');
+    const check = () => courseReadinessCheck(course());
+    // 文言の長さの目安（ふりかえりのクイズと同じ・docs/lessons/README.md）: 問い 50 字・選択肢 20 字・解説 75 字
+    const LIMITS = { question: 50, choice: 20, explanation: 75 };
+
+    test('is lesson 0 (warmup, not counted) and the 17 challenges stay as they are', () => {
+        expect(course().warmupLessons.map((l) => l.id)).toEqual(['lm-l0']);
+        expect(courseLessons(course())[0].id).toBe('lm-l0');
+        expect(ja[course().warmupLessons[0].name.id]).toBe('始める前に');
+        expect(check().id).toBe('lm-l0-readiness');
+        expect(ja[check().name.id]).toBe('じゅんびチェック');
+        expect(check().goal).toEqual([{ type: 'readinessCheck', count: 4 }]);
+        expect(validateGoal(check().goal)).toEqual([]);
+        expect(courseSize(course())).toEqual({ lessonCount: 5, challengeCount: 17 });
+    });
+
+    test('asks one question per base challenge (repeat, if, variable, list), in the order of baseChallenges', () => {
+        expect(course().baseChallenges).toEqual([
+            'blocks-l1-repeat',
+            'blocks-l1-if',
+            'blocks-l1-count',
+            'blocks-l1-message-list',
+        ]);
+        course().baseChallenges.forEach((id) => expect(findChallenge(id).course.id).toBe('kyou-kara-programmer'));
+        expect(check().readinessCheck.questions.map((q) => q.baseChallengeId)).toEqual(course().baseChallenges);
+        expect(validateReadinessCheck(check().readinessCheck)).toEqual([]);
+        expect(check().readinessCheck.questions.map((q) => ja[q.choices[q.answer].id])).toEqual([
+            '6 回',
+            '「くすぐったい！」と言う',
+            '3 と言う',
+            '「おはよう」と「やあ」',
+        ]);
+    });
+
+    test.each(['ja', 'ja-Hira', 'en'])('the question blocks (%s) convert to blocks', async (locale) => {
+        for (const q of check().readinessCheck.questions) {
+            const { xml, errors } = await rubyToBlocksXml(null, null, localizeCode(q.blocks, locale), null);
+            expect({ id: q.baseChallengeId, errors }).toEqual({ id: q.baseChallengeId, errors: [] });
+            expect(xml).toMatch(/<xml/);
+        }
+    });
+
+    test('the words are in the 3 locales, keep the length guide and ja-Hira has no kanji', () => {
+        const ids = Object.keys(ja).filter((id) => /^gui\.lessons\.(lesson\.lm-l0|challenge\.lm-l0-)/.test(id));
+        expect(ids.length).toBe(1 + 2 + 4 * 5);
+        ids.forEach((id) => {
+            expect({ id, en: typeof en[id] }).toEqual({ id, en: 'string' });
+            expect({ id, jaHira: typeof jaHira[id] }).toEqual({ id, jaHira: 'string' });
+            expect({ id, text: jaHira[id] }).not.toEqual({ id, text: expect.stringMatching(/\p{Script=Han}/u) });
+        });
+        check().readinessCheck.questions.forEach((q) => {
+            const fits = (m, limit) =>
+                expect({ id: m.id, fits: ja[m.id].length <= limit }).toEqual({ id: m.id, fits: true });
+            fits(q.question, LIMITS.question);
+            q.choices.forEach((m) => fits(m, LIMITS.choice));
+            fits(q.explanation, LIMITS.explanation);
+            expect(localizeCode(q.blocks, 'ja-Hira')).not.toMatch(/\p{Script=Han}/u);
+        });
+    });
+
+    test('opening 1-1 for the first time asks to take the check first', () => {
+        expect(readinessOffer({ challengeId: 'lm-l1-make', readiness: emptyReadiness() })).toEqual({
+            courseId: 'kotoba-yosou-ai',
+            checkChallengeId: 'lm-l0-readiness',
+        });
+        expect(readinessOffer({ challengeId: 'lm-l1-teach', readiness: emptyReadiness() })).toBeNull();
     });
 });
 
