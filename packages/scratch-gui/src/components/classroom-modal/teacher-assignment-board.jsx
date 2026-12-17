@@ -1519,8 +1519,10 @@ const TeacherAssignmentBoard = ({
     const pinnedId = pinned ? pinned.classroomId : null;
     // 並びは生徒の課題の一覧と同じ（#3809）: 今日 → 過ぎた課題の新しい順 →「これからの課題」。
     // 同じ日の課題と授業日が未定の課題は、何時間目の順（#3470）。
+    // 同じ日の課題の並びと「いまの課題」は、どちらも標準課題の第何時で決める（#3470・#3920）。
+    const timeNumbers = standardTimeNumbers(classrooms, standardIndex);
     const sections = buildAssignmentSections(classrooms, topics, {
-        numberOf: standardTimeNumbers(classrooms, standardIndex),
+        numberOf: timeNumbers,
         todayId: pinnedId,
     });
     // 「これからの課題」は先生の画面では開いておく（準備で触るため・#3809）。閉じたトピックだけを覚える。
@@ -1793,7 +1795,8 @@ const TeacherAssignmentBoard = ({
     // row, an archived one in the expanded archived section (its［復元］).
     const streamEvents = tab === 'stream' ? buildStreamEvents(classrooms, archivedClassrooms) : [];
     // The stream's left column (#1960): the current assignment and the deadlines.
-    const current = tab === 'stream' ? streamTodayAssignment(group, classrooms, Date.now()) : null;
+    const current =
+        tab === 'stream' ? streamTodayAssignment(group, classrooms, Date.now(), { numberOf: timeNumbers }) : null;
     const currentId = current ? current.classroom.classroomId : null;
     const retention = tab === 'stream' ? retentionSummary(classrooms, archivedClassrooms) : null;
     useEffect(() => {
@@ -1914,7 +1917,7 @@ const TeacherAssignmentBoard = ({
     // 一覧のほかの行は、これまでどおり開いたときに読む。［いまの様子］の 30 秒ごとの読み直しでは読まない。
     useEffect(() => {
         if (presence.readFor !== 'classwork' || tab !== 'classwork') return;
-        const today = streamTodayAssignment(group, classrooms, Date.now());
+        const today = streamTodayAssignment(group, classrooms, Date.now(), { numberOf: timeNumbers });
         boardSummaryTargets(classrooms, presence.seats, today ? today.classroom : null).forEach((classroom) =>
             ensureSummary(classroom, { refresh: true }),
         );

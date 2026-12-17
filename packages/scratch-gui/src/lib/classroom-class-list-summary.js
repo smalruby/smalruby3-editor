@@ -156,17 +156,34 @@ const dayNumber = (key) => {
 };
 
 /**
+ * 並べる鍵（配列）を前から順に比べる。
+ * @param {Array<(number|string)>} a - 鍵
+ * @param {Array<(number|string)>} b - 鍵
+ * @returns {number} a が先なら負、同じなら 0
+ */
+const compareRank = (a, b) => {
+    for (let i = 0; i < a.length; i++) {
+        if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
+    }
+    return 0;
+};
+
+/**
  * ストリームの「いまの課題」（#1960・Q8）。そのクラスの active で保存期限の切れていない課題
  * （`isAssignmentExpired`・#3875）のうち、
  * 1. 授業日（無ければ作成日）が今日のもの。
  * 2. 無ければ、授業日がいちばん近いもの（前でも後でも日数の差が小さいもの。差が同じなら
  *    これからの授業を先にする）。
- * 同じ日の課題が複数あれば名前順で先のもの。日付は利用者の時間帯で数える（`lessonDateKey`）。
+ * 同じ日の課題が複数あれば、標準課題の第何時の小さいもの（#3920。先生は「第 3 時の課題」のように
+ * 第何時で指示するため。先生の［授業］と生徒の一覧の今日の並び（`compareLessonOrder`・#3908）とそろえる）。
+ * 第何時が分からない課題は番号のある課題の後ろ。その次は名前順。日付は利用者の時間帯で数える（`lessonDateKey`）。
  * @param {Array<object>} classrooms - そのクラスの課題の一覧
  * @param {number} now - いまの時刻（ms epoch）
+ * @param {object} [options] - options
+ * @param {object} [options.numberOf] - classroomId → 標準課題の第何時（`standardTimeNumbers`。目録が読めなければ空）
  * @returns {{classroom: object, date: string, isToday: boolean}|null} 課題と授業日。無ければ null
  */
-const currentAssignmentFor = (classrooms, now) => {
+const currentAssignmentFor = (classrooms, now, { numberOf = {} } = {}) => {
     const today = dayNumber(localDateKey(now));
     let best = null;
     for (const c of classrooms || []) {
@@ -174,14 +191,10 @@ const currentAssignmentFor = (classrooms, now) => {
         const date = lessonDateKey(c);
         if (!date) continue;
         const diff = dayNumber(date) - today;
-        // 並べる順: 日数の差 → これからの授業を先 → 名前。
-        const rank = [Math.abs(diff), diff < 0 ? 1 : 0, c.assignmentName || c.className || ''];
-        const better =
-            !best ||
-            rank[0] < best.rank[0] ||
-            (rank[0] === best.rank[0] &&
-                (rank[1] < best.rank[1] || (rank[1] === best.rank[1] && rank[2] < best.rank[2])));
-        if (better) best = { classroom: c, date, rank };
+        // 並べる順: 日数の差 → これからの授業を先 → 第何時 → 名前。
+        const number = numberOf && Number.isInteger(numberOf[c.classroomId]) ? numberOf[c.classroomId] : Infinity;
+        const rank = [Math.abs(diff), diff < 0 ? 1 : 0, number, c.assignmentName || c.className || ''];
+        if (!best || compareRank(rank, best.rank) < 0) best = { classroom: c, date, rank };
     }
     return best ? { classroom: best.classroom, date: best.date, isToday: best.rank[0] === 0 } : null;
 };

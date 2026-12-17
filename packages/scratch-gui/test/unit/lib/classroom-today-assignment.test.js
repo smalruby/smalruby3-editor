@@ -57,6 +57,21 @@ describe('streamTodayAssignment', () => {
         expect(result.pinned).toBe(false);
     });
 
+    test('without a pin, two lessons today go by the session number (#3920)', () => {
+        const classrooms = [
+            c('a', { assignmentName: 'あ', sortDate: '2026-12-10' }),
+            c('b', { assignmentName: 'い', sortDate: '2026-12-10' }),
+        ];
+        const result = streamTodayAssignment({ groupId: 'g1' }, classrooms, now, { numberOf: { a: 5, b: 3 } });
+        expect(result.classroom.classroomId).toBe('b');
+        expect(result.pinned).toBe(false);
+        // 📌 があれば、第何時より 📌 を先にする。
+        const pinned = streamTodayAssignment({ groupId: 'g1', todayAssignmentId: 'a' }, classrooms, now, {
+            numberOf: { a: 5, b: 3 },
+        });
+        expect(pinned.classroom.classroomId).toBe('a');
+    });
+
     test('returns null when the class has no assignment', () => {
         expect(streamTodayAssignment({ groupId: 'g1' }, [], now)).toBeNull();
     });

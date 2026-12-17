@@ -62,12 +62,15 @@ const isClassAssignmentDateUndecided = (item) => isLessonDateUndecided(item);
 
 /**
  * 「今日の課題」。先生が 📌 で決めた課題（一覧にあるとき）。決めていなければ、先生の［ストリーム］の
- * 「いまの課題」と同じ決め方（授業日が今日・いちばん近い。授業日が未定の課題は選ばない）で決めた課題。
+ * 「いまの課題」と同じ決め方（授業日が今日・いちばん近い。授業日が未定の課題は選ばない。同じ日なら
+ * 第何時の小さいもの・#3920）で決めた課題。
  * @param {?object} data - class-assignments の応答
  * @param {number} now - いまの時刻（ms epoch）
+ * @param {object} [options] - options
+ * @param {object} [options.numberOf] - classroomId → 標準課題の第何時（`standardTimeNumbers`。目録が読めなければ空）
  * @returns {?{assignment: object, pinned: boolean}} 今日の課題。課題が無ければ null
  */
-const todayAssignmentOf = (data, now) => {
+const todayAssignmentOf = (data, now, { numberOf = {} } = {}) => {
     const assignments = (data && Array.isArray(data.assignments) && data.assignments) || [];
     if (assignments.length === 0) return null;
     if (data.todayAssignmentId) {
@@ -84,6 +87,7 @@ const todayAssignmentOf = (data, now) => {
             assignmentName: a.name || '',
         })),
         now,
+        { numberOf },
     );
     if (!current) return null;
     const assignment = assignments.find((a) => a.classroomId === current.classroom.classroomId);
@@ -112,7 +116,7 @@ const todayAssignmentOf = (data, now) => {
 const classAssignmentGroups = (data, now, timeZone, { numberOf = {} } = {}) => {
     const assignments = (data && Array.isArray(data.assignments) && data.assignments) || [];
     const topics = (data && Array.isArray(data.topics) && data.topics) || [];
-    const today = todayAssignmentOf(data, now);
+    const today = todayAssignmentOf(data, now, { numberOf });
     const todayKey = localDateKey(now, timeZone);
     const todayId = today ? today.assignment.classroomId : null;
     const past = [];
@@ -194,14 +198,15 @@ const lessonDateLabel = (sortDate, timeZone) => {
  * @param {boolean} [options.joinedToday] - いま開いている課題に今日参加した
  * @param {number} options.now - いまの時刻（ms epoch）
  * @param {string} [options.timeZone] - 時間帯（テスト用。既定は利用者の時間帯）
+ * @param {object} [options.numberOf] - classroomId → 標準課題の第何時（今日の課題を決めるため・#3920）
  * @returns {?{today: {assignment: object, pinned: boolean, kind: string, isCurrent: boolean, dateLabel: ?string},
  *   previous: ?{assignment: object, isCurrent: boolean, dateLabel: ?string, needsSubmit: boolean},
  *   current: ?{assignment: object, isCurrent: boolean, dateLabel: ?string}}}
  *   ストリーム。クラスの課題でない・今日の課題が決まらないときは null（いまの画面のまま）
  */
-const classStreamOf = (data, { currentClassroomId, joinedToday = false, now, timeZone }) => {
+const classStreamOf = (data, { currentClassroomId, joinedToday = false, now, timeZone, numberOf = {} }) => {
     if (!isClassAssignmentsAvailable(data)) return null;
-    const today = todayAssignmentOf(data, now);
+    const today = todayAssignmentOf(data, now, { numberOf });
     if (!today) return null;
     const todayItem = today.assignment;
     const todayIsCurrent = todayItem.classroomId === currentClassroomId;
