@@ -65,6 +65,16 @@ URL Loader の読み込みの流れ（「ファイル」→「Scratchから読�
    クラス管理は、このアクションで「外から開いた作品」とみなす。
 4. 読み込めなかったら、VM は前の作品にもどり（`loadProjectWithChecks`）、redux も前の作品のまま。失敗の文は同じモーダルに出す。
 
+「コンピューターから読み込む」の読み込みの状態（`LOADING_VM_FILE_UPLOAD`）は `SBFileUploaderHOC` だけが扱う。
+
+- URL Loader の HOC はこの状態を見ない・取り消さない。gui.jsx では `SBFileUploaderHOC` の内側にあるので、
+  取り消すと、ファイルを読む前に前の作品の表示（ID も前のまま）へもどってしまうため。
+- Google ドライブの読み込みの HOC（`google-drive-loader-hoc.jsx`。メニューバーと引き出しにある）も、この状態を見ない。
+  Google ドライブの読み込みはこの状態を通らない。「読み終わった」扱いにすると、ファイルを読む前に表示中へ進み、
+  読み込んだ直後から「変更あり」になる。読めなかったときは前の作品の ID も消える。
+- 小さい画面では、`<GUI>` の横の引き出し（`mobile-drawer.jsx`）も自分の `SBFileUploaderHOC` を持つ。
+  読み込みを頼んだ HOC だけが扱い、読むファイルを持たないほうの HOC は取り消さない。
+
 #### URL パラメータ (Smalruby 独自追加)
 
 - `packages/scratch-gui/src/lib/url-params.js` — `tab`, `rubyMode`, `ruby_version`, `no_beforeunload`, `project_url`, `classcode`, `force_polling`, `mesh_debug` などの統一パーサ
