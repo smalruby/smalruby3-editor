@@ -86,6 +86,8 @@ const RESULT_RE = /<!--\s*autopilot-release-result\s+round=(\d+)(?:\s+[^>]*?)?\s
 /** 結果のコメントに埋める機械向けのデータ（人間向けの本文は別に書く） */
 const REVIEW_DATA_RE = /<!--\s*autopilot-release-review-data\s+([\s\S]*?)\s*-->/;
 /** NG から作った sub-issue の本文に入れる目印（同じ round の同じ観点から二重に作らない） */
+/** 前の round の OK を引き継いだ答えのメモ（`release-page.js` の下書き）。後回しの候補にしない */
+const CARRY_NOTE_RE = /^round \d+ で OK・引き継ぎ$/;
 const NG_RE = /<!--\s*autopilot-release-ng\s+epic=(\d+)\s+round=(\d+)\s+point=(R\d+|D\d+|C)\s*-->/g;
 
 /** topic → develop の PR のレビュー・コメントから作った sub-issue の本文に入れる目印（ref ごとに 1 つ） */
@@ -756,7 +758,8 @@ function renderReleaseReviewComment({ round, results, comment, login, decisions,
 /**
  * 確認の結果のコメントを読み戻す（純粋関数）。{@link renderReleaseReviewComment} の逆。
  * @param {string} body
- * @returns {{round:number, results:object[], comment:string, decisions?:object[]}|null} decisions は答えがあったときだけ
+ * @returns {{round:number, results:object[], comment:string, decisions?:object[], source?:string}|null} decisions は答えが
+ *   あったときだけ。source は確認ページ（`page`）か AI の回（`ai`）のときだけ
  */
 function parseReleaseReview(body) {
     const s = String(body || '');
@@ -767,6 +770,7 @@ function parseReleaseReview(body) {
         const d = JSON.parse(dm[1]);
         const out = { round: Number(rm[1]), results: Array.isArray(d.results) ? d.results : [], comment: String(d.comment || '') };
         if (Array.isArray(d.decisions) && d.decisions.length) out.decisions = d.decisions;
+        if (d.source === 'page' || d.source === 'ai') out.source = d.source;
         return out;
     } catch (e) {
         return null;
@@ -795,10 +799,17 @@ function planReleaseReviewPost(comments, round) {
  *
  * 決定待ちの答え（確認ページ・#2474）で「推奨でよい」以外のものも、直しが要るかをプロンプトが読んで決める
  * （`decisions`。point は `D1` など。`made` はもうその目印の sub-issue があるか）。
+ *
+ * OK にメモのある観点（`later`・#3905）は「OK・気になる点は後回しの Issue にする」（スキルの `Rn: ok (a)`）の候補。
+ * 後で直してほしいことかをプロンプトが読んで決め、そうなら「<EPIC> のフォローアップ」の EPIC の子にする
+ * （`bin/epic-followup add`）。この EPIC の確認は止めないので `allOk` には数えない。AI の回の答え（`source:"ai"`）と
+ * 前の round からの引き継ぎのメモは観察の記録なので入れない。目印は NG と同じ形（観点ごとに OK か NG のどちらか）で、
+ * `existingBodies` にフォローアップの EPIC の子の本文も入れれば `made` が分かる。
  * @param {{epic:number, round:number, review:({results:object[], comment:string, decisions?:object[]}|null), points?:object[],
  *   existingBodies?:string[], prFeedback?:object[]}} p existingBodies は EPIC の sub-issue の本文
  * @returns {{allOk:boolean, create:Array<{point:string, title:string, note:string, ngAspects:string[], marker:string}>,
  *   existing:string[], comment:string, commentDone:boolean, prFeedback:object[],
+ *   later:Array<{point:string, title:string, note:string, marker:string, made:boolean}>,
  *   decisions:Array<{point:string, title:string, choice:string, alternative:string, note:string, marker:string, made:boolean}>}}
  *   commentDone は全体のコメントから作った sub-issue（point=C）があるか
  */
@@ -826,9 +837,18 @@ function planReleaseResult({ epic, round, review, points, existingBodies, prFeed
         point: d.id, title: d.title || d.id, choice: d.choice, alternative: d.alternative || '', note: d.note || '',
         marker: releaseNgMarker({ epic, round, point: d.id }), made: made.has(d.id),
     }));
+    const later = [];
+    if (review && review.source !== 'ai') {
+        for (const r of review.results || []) {
+            const note = String((r && r.note) || '').trim();
+            if (!r || r.verdict !== 'ok' || !note || CARRY_NOTE_RE.test(note)) continue;
+            later.push({ point: r.id, title: titleOf[r.id] || r.id, note,
+                marker: releaseNgMarker({ epic, round, point: r.id }), made: made.has(r.id) });
+        }
+    }
     return {
         allOk: ngCount === 0 && !comment && !pr.length && !decisions.length,
-        create, existing, comment, commentDone: made.has('C'), prFeedback: pr, decisions,
+        create, existing, comment, commentDone: made.has('C'), prFeedback: pr, decisions, later,
     };
 }
 

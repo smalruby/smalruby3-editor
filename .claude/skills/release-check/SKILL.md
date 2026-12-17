@@ -130,7 +130,7 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
   観点ごとに 1 行。AI のなりきりは実際の先生・生徒の代わりではないので、迷ったものは人間の感覚に判定を任せる。
 - **気になった点**と**直しの案**。案があるときは、答え方の選択肢を付ける:
   - `Rn: ok` — そのまま OK
-  - `Rn: ok (a)` — OK。気になった点は後回しの Issue にする（EPIC の外の不具合は develop 宛て。後回しの EPIC があればその sub-issue）
+  - `Rn: ok (a)` — OK。気になった点は後回しの Issue にし、「<EPIC> のフォローアップ」の EPIC の子にする（この EPIC の確認は止めない）
   - `Rn: ng (b)` — NG。この EPIC の topic 宛ての Issue で直す
   - `(c)` — 問題にしない
   - AI のおすすめを 1 つ選び、理由を 1 行で書く。
@@ -139,10 +139,19 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 ### (4) 人間の答えを受けて反映する
 
 - 直しの Issue が要るなら、**その場で AI が作る**（`bin/bot-gh issue create`）:
-  - topic 宛て: 本文の行頭に `autopilot-base: <topic>`、EPIC の sub-issue にする（GraphQL の `addSubIssue`）。
-  - develop 宛て: `autopilot-base:` を書かない。本文に「EPIC #N のリリース確認の Rn で見つけた」と書く。
+  - **NG（(b)）**: この EPIC の topic 宛て。本文の行頭に `autopilot-base: <topic>`、EPIC の sub-issue にする（GraphQL の `addSubIssue`）。
+  - **後回し（(a)）**: 本文に「EPIC #N のリリース確認の Rn で見つけた」と書いて Issue を作り（`autopilot-base:` は書かない）、
+    **`tools/autopilot/bin/epic-followup add <EPIC> <Issue>`** で「<EPIC> のフォローアップ」の EPIC の子にする。
+    道具は、フォローアップの EPIC を探し（無ければ作る・2 回目からは同じものに足す）、子をその sub-issue にし（親があれば付けかえる）、
+    本文の行頭を `autopilot-base: <フォローアップの topic>` と `autopilot-after: #<EPIC>` にする
+    （元の EPIC が develop に入ってから着手する。確認中の topic とぶつからない）。
+    フォローアップの EPIC は元の EPIC の sub-issue にしない。EPIC の外の develop 宛ての単発の Issue にはしない
+    （人間が 1 つずつマージすることになり、確認もまとめられない）。
+  - 決定待ち・コメントで「後で」とされたものも、後回し（(a)）と同じにする。
   - 題名は日本語（`.claude/rules/communication.md`）。担当・Project #4（Status・Kind・Size）・🙋 は `.claude/rules/human-wait.md` の表に合わせる
-    （すぐ autopilot に任せるなら Sprint Backlog・🙋 なし。後回しなら 🙋 あり）。
+    （NG の直しと、見た目を変えない後回しの子は Sprint Backlog・🙋 なし。見た目を変える後回しの子は 🙋 あり＝モックアップで同意してから）。
+    道具が**フォローアップの EPIC を作ったとき**（出力の `created` が true）は、その EPIC も Project #4 に入れ、
+    Kind=EPIC・Status=In Progress・AI Status=EPIC Decomposed・🙋・担当は元の EPIC と同じにする（「分解済みの EPIC」の形）。
     **Project #4 には必ず入れる**（入れないと誰も見ずにたまる・#3785）。人間の判断が要るものは 🙋 を付けて `bin/autopilot-ask` で質問を出す（`.claude/rules/human-wait.md`）。
   - 本文の小さな直し（docs の例など）は、人間が「この topic で」と言えば、AI が topic 宛ての PR を作り、CI のあとマージしてよい（`.claude/rules/topic-branches.md`）。
 - 答えを **確認ページの db に下書きで書く**（`answers/round-N`・`status: "draft"`・下の形）。progress.json も更新する。
