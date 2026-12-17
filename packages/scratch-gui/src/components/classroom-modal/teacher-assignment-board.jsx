@@ -18,7 +18,12 @@ import { useStandardIndex } from '../../containers/use-standard-source.js';
 import { DEFAULT_MESH_GROUP_LIMIT } from '../../lib/classroom-assignment-utils.js';
 import { classColorStyle } from '../../lib/classroom-class-color.js';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
-import { isAssignmentExpired, isLessonDateUndecided, lessonDateKey } from '../../lib/classroom-class-list-summary.js';
+import {
+    currentEmptyReason,
+    isAssignmentExpired,
+    isLessonDateUndecided,
+    lessonDateKey,
+} from '../../lib/classroom-class-list-summary.js';
 import { buildAssignmentSections } from '../../lib/classroom-group-utils.js';
 import { retentionLevel } from '../../lib/classroom-retention.js';
 import {
@@ -1162,11 +1167,19 @@ BoardLoading.propTypes = {
  * @param {Function} props.onOpen - (classroomId) => void, opens the assignment
  * @param {?Function} props.onShowFullscreen - (classroom) => void; null hides the button
  * @param {?object} props.summary - its summary (`{data}` / `{failed}` / `{loading}`)
- * @param {boolean} [props.hasUndecided] - some assignments have their lesson date undecided (#3470)
+ * @param {'undecided'|'expired'|'none'} [props.emptyReason] - why there is no current assignment
+ *     (`currentEmptyReason`: lesson dates undecided #3470 / all past keeping #3918 / none)
  * @param {boolean} [props.loading] - the assignments have not arrived yet (#3572)
  * @returns {React.ReactElement} the card
  */
-const CurrentAssignmentCard = ({ current, hasUndecided, loading = false, onOpen, onShowFullscreen, summary }) => {
+const CurrentAssignmentCard = ({
+    current,
+    emptyReason = 'none',
+    loading = false,
+    onOpen,
+    onShowFullscreen,
+    summary,
+}) => {
     const intl = useIntl();
     const classroom = current ? current.classroom : null;
     const handleOpen = useCallback(() => onOpen(classroom.classroomId), [onOpen, classroom]);
@@ -1201,7 +1214,7 @@ const CurrentAssignmentCard = ({ current, hasUndecided, loading = false, onOpen,
         return (
             <section className={styles.streamCard} data-testid="classroom-board-current">
                 {title}
-                {hasUndecided ? (
+                {emptyReason === 'undecided' ? (
                     // 授業日が未定の課題しか無いとき（#3470）: 「まだ課題がありません」とは言わない。
                     <p className={styles.streamCardMuted} data-testid="classroom-board-current-undecided">
                         <FormattedMessage
@@ -1211,6 +1224,18 @@ const CurrentAssignmentCard = ({ current, hasUndecided, loading = false, onOpen,
                             }
                             description="Stream card when every assignment of the class has its lesson date undecided (#3470)"
                             id="gui.classroom.board.currentUndecided"
+                        />
+                    </p>
+                ) : emptyReason === 'expired' ? (
+                    // 保存期限の切れた課題しか無いとき（#3918）: 課題はあるので「まだ課題がありません」とは言わない。
+                    <p className={styles.streamCardMuted} data-testid="classroom-board-current-expired">
+                        <FormattedMessage
+                            defaultMessage={
+                                'All assignments are past their keeping period. Create a new one with ' +
+                                '"+ Create" on the Classwork tab.'
+                            }
+                            description="Stream card when every assignment of the class is past its keeping period (#3918)"
+                            id="gui.classroom.board.currentExpired"
                         />
                     </p>
                 ) : (
@@ -1321,7 +1346,7 @@ CurrentAssignmentCard.propTypes = {
         date: PropTypes.string.isRequired,
         pinned: PropTypes.bool,
     }),
-    hasUndecided: PropTypes.bool,
+    emptyReason: PropTypes.oneOf(['undecided', 'expired', 'none']),
     /** The assignments have not arrived yet (#3572): the loading shape, not 「まだ課題がありません」. */
     loading: PropTypes.bool,
     onOpen: PropTypes.func.isRequired,
@@ -2263,7 +2288,7 @@ const TeacherAssignmentBoard = ({
                         <div className={styles.streamSide}>
                             <CurrentAssignmentCard
                                 current={current}
-                                hasUndecided={(classrooms || []).some(isLessonDateUndecided)}
+                                emptyReason={current ? 'none' : currentEmptyReason(classrooms, Date.now())}
                                 loading={!classroomsLoaded}
                                 summary={current ? summaries[current.classroom.classroomId] : null}
                                 onOpen={onSelectClassroom}

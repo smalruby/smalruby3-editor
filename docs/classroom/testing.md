@@ -528,6 +528,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-current-counts-{classroomId}` | span | いまの課題の「参加 N / N・提出 N」（レッスンの課題は「クリア N」）。読み込み中は「読み込み中…」、失敗は「-」 |
 | `classroom-board-current-empty` | p | 課題が無いクラスのいまの課題カードの案内 |
 | `classroom-board-current-undecided` | p | 授業日が未定の課題しか無いクラスのいまの課題カードの案内（#3470） |
+| `classroom-board-current-expired` | p | 保存期限の切れた課題しか無いクラスのいまの課題カードの案内（#3918） |
 | `classroom-board-retention-card` | section | ストリームの左の「保存期限」カード。`data-urgent="true"` は 7 日以内に消える課題があるとき（赤） |
 | `classroom-board-retention-card-item-{classroomId}` | button | 7 日以内に消える課題（押すとストリームの行と同じく［授業］でその課題へ） |
 | `classroom-board-retention-card-none` | p | 「7 日以内に消える課題はありません。」（灰色） |
