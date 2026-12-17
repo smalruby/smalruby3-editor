@@ -8,19 +8,13 @@
  * WebGL が使えないことがある。そのときは `Renderer.isSupported()` が false になり、
  * WebGL の案内の画面（webgl-modal）がクリックをふさいで、shard ごと 50 件以上落ちる。
  *
- * - headless: GPU を当てにせず SwiftShader を使う（`--use-angle=swiftshader`）。
- * - headful（`USE_HEADLESS=no`。手元で画面を見るとき）: 本物の GPU を使い、
- *   切り替えだけを許す。
- * @param {object} options - 起動のしかた
- * @param {boolean} options.headless - headless で起動するか
+ * `--enable-unsafe-swiftshader` で、WebGL の SwiftShader への切り替えを許す。
+ * `--use-angle=swiftshader` は付けない。WebGL だけでなく画面の合成まで SwiftShader に回り、
+ * 描画が 60 fps から 14 fps ほどに落ちて、レッスンのテストが時間切れ・配置の読み取りのずれで落ちた。
+ * headful（`USE_HEADLESS=no`）でも、本物の GPU があればそれを使い、無いときだけ切り替える。
  * @returns {string[]} chromium の引数
  */
-const chromeWebglArgs = ({ headless }) => {
-    const args = [];
-    if (headless) args.push('--use-angle=swiftshader');
-    args.push('--enable-unsafe-swiftshader');
-    return args;
-};
+const chromeWebglArgs = () => ['--enable-unsafe-swiftshader'];
 
 /**
  * WebGL の案内の画面の覆い（CSS Modules のクラス名の頭）。
