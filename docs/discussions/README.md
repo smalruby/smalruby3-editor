@@ -19,6 +19,8 @@
 | ADR (Any Decision Record) | 運用や方針の決定の記録（コードの ADR は `docs/adr/`） | 人間 |
 | General | そのほかの話題 | だれでも |
 
+Discussions を有効にしたときに既定でできた Ideas・Polls・Q&A・Show and tell のカテゴリもあるが、運用では使っていない。
+
 GraphQL で使う id（スキルが使う）:
 
 | もの | id |

@@ -11,6 +11,10 @@ Google Form 経由で収集されたユーザーフィードバックを、GitHu
 投稿先は **smalruby/smalruby3-editor** の Discussions（https://github.com/smalruby/smalruby3-editor/discussions/categories/feedback ）。
 旧リポジトリ smalruby3-develop の Discussions は写し終えたので使わない（`docs/discussions/README.md`）。
 
+> **ホストの Claude で動かす。devcontainer（autopilot が動く場所）では動かさない。** コンテナの `gh` は公開リポジトリを読むだけのトークンで、
+> Bot（GitHub App）も Discussions に書けない（`docs/discussions/README.md` の「権限」）。回答のスプレッドシートは利用者のメールアドレスを含むので、
+> ホストと Google だけで扱う（`docs/forms/README.md` の「回答の扱い」）。
+
 ## 入力データ形式
 
 `$ARGUMENTS` には Google Spreadsheet からコピーした TSV（タブ区切り）データを受け取る。
