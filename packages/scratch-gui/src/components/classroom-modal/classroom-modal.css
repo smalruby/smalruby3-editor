@@ -51,7 +51,7 @@ $teacher-screen-padding-top: $space-small;
    課題の一覧では、本文を窓の高さから見出し（3.125rem・sticky）を引いた高さに収めて、一覧の枠だけを
    スクロールさせる。mobile-gui.css の規則（!important）に勝つよう、クラスを重ねて詳細度を上げる。 */
 :global(body.smalruby-mobile-mode) .student-body.student-body-fill.student-body-fill {
-    max-height: calc(100dvh - 3.125rem) !important;
+    max-height: calc(100dvh - $library-header-height) !important;
 }
 
 /* Seat screen: the grid (or, once a seat is picked, the confirmation with
