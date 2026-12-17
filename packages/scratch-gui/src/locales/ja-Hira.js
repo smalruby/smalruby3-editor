@@ -659,8 +659,7 @@ export default {
     'gui.classroom.todayLesson.confirmDateSame': 'じゅぎょうびはきょう{to}のままです。',
     'gui.classroom.todayLesson.confirmPost':
         'Google Classroomにもとうこうする（せいとのストリームのいちばんうえにでます）',
-    'gui.classroom.todayLesson.confirmPosted':
-        'Google Classroomにとうこうずみです（もういちどはとうこうしません）。',
+    'gui.classroom.todayLesson.confirmPosted': 'Google Classroomにとうこうずみです（もういちどはとうこうしません）。',
     'gui.classroom.todayLesson.cancel': 'キャンセル',
     'gui.classroom.todayLesson.done': '「{name}」をきょうのじゅぎょうにしました。',
     'gui.classroom.todayLesson.donePosted':
