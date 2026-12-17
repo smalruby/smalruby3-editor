@@ -316,7 +316,11 @@ test('テンプレート: 理由が 2 件以上なら全部並べ、多ければ
     assert.match(two[1], /D1 のコメント/);
     assert.match(two[2], /D2 のコメント/);
     // 観点の理由から、その観点へ飛べる
-    page.find(whyItems(page)[0], (n) => n.tagName === 'BUTTON').click();
+    const scrolled = [];
+    const orig = FakeNode.prototype.scrollIntoView;
+    FakeNode.prototype.scrollIntoView = function () { scrolled.push(this.dataset.id); };
+    try { page.find(whyItems(page)[0], (n) => n.tagName === 'BUTTON').click(); } finally { FakeNode.prototype.scrollIntoView = orig; }
+    assert.deepEqual(scrolled, ['R1'], 'いちばん上の未回答の観点へ動かす');
     const many = { ...draft, decisions: answered, updatedAt: 2 };
     const page2 = await openPage(decisionData(ds, [{ id: 'R1', title: 'p' }]), makeDb({ 'answers/round-1': many }));
     page2.db.emit('answers/round-1');

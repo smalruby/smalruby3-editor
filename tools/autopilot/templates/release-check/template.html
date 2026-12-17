@@ -331,8 +331,11 @@ function jumpTo(id, field) {
   render();
   const node = document.querySelector('[data-id="' + id + '"]');
   if (!node) return;
-  node.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  if (field) { const f = firstField(node); if (f) f.focus(); }
+  // 入力の欄へ行くときは欄そのものを真ん中へ動かす（大きなカードでは欄が画面の外に残る）。
+  // focus は preventScroll にする（ふつうの focus は瞬時にスクロールし、なめらかなスクロールを打ち消す）
+  const f = field ? firstField(node) : null;
+  (f || node).scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if (f) f.focus({ preventScroll: true });
 }
 function button(label, cls, pressed, onClick) {
   const b = el('button', cls, label); b.type = 'button';
