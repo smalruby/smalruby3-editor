@@ -608,6 +608,8 @@ export default {
     'gui.classroom.board.nowLegendEntry': '{name}（{count} 人）',
     'gui.classroom.board.nowLegendNone': '— = 開いていない',
     'gui.classroom.board.currentEmpty': 'まだ課題がありません。［授業］の［＋ 作成 ▾］から作れます。',
+    'gui.classroom.board.currentExpired':
+        '保存期限の切れた課題しかありません。［授業］の［＋ 作成 ▾］から新しい課題を作れます。',
     'gui.classroom.board.currentCounts': '参加 {joined} / {capacity}・提出 {submitted}',
     'gui.classroom.board.currentCountsLesson': '参加 {joined} / {capacity}・クリア {cleared}',
     'gui.classroom.board.currentFullscreen': '全画面で映す',
