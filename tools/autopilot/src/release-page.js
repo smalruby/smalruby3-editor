@@ -157,14 +157,17 @@ function decisionIdsInPoints(points) {
 
 /**
  * 決定待ちの群。AI が決めきれなかったもの（diverge / question）と観点で聞いているものは `now`、
- * 採用しなかった指摘は `soon`、AI が決めて入れたものは `any`。
+ * それ以外（AI が決めて入れたもの・採用しなかった指摘）は `any`（はじめから閉じて数だけを出す・記録として残す）。
+ * 採用しなかった指摘（大きめの FYI の見送り）は人間に確かめてもらわない（人間の判断・#3911 の P6）。同じような見送りが
+ * くり返したものは、見送りの台帳（`fyi-skips.js`）で数え、worker が観点（`now`）にして人間に聞く。
+ * `soon` は古いデータのために残してある（いまは作らない）。
  * @param {{id:string, kind:string}} d
  * @param {Set<string>} askedInPoints {@link decisionIdsInPoints}
  * @returns {'now'|'soon'|'any'}
  */
 function decisionTier(d, askedInPoints) {
     if (d.kind === 'diverge' || d.kind === 'question' || (askedInPoints && askedInPoints.has(d.id))) return 'now';
-    return d.kind === 'not-adopted' ? 'soon' : 'any';
+    return 'any';
 }
 
 /**
@@ -217,7 +220,7 @@ function draftReleasePageData(p) {
     const round = check ? check.round : null;
     const points = check ? check.points.map((pt) => ({ id: pt.id, title: pt.title, ...splitPointBody(pt.body) })) : [];
     // 引き継げるのは、人間の回で、それより前の人間の回の OK だけ（AI の回は全部を確かめ直す・#3888）
-    for (const pt of points) if (!isValidCarryOver(pt.carriedFrom, round)) pt.carriedFrom = null;
+    for (const pt of points) if (!isValidCarryOver(pt.carriedFrom, round, view.aiEndRound)) pt.carriedFrom = null;
     const asked = decisionIdsInPoints(points);
     // 2 回目からは、人間が観点ごとに 3 つの観点（機能性・安全性・操作性）で判定する（#3418・docs/personas/README.md）
     const personaRound = isPersonaRound(round);

@@ -738,19 +738,60 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 - **載せるもの**（上から）: EPIC の題・プレビュー・topic → develop の PR・トラッカーへのリンク（別タブ）→ 確認の観点（R1, R2 …。
   開く / する / OK / 出どころ、観点ごとに OK / NG とメモ）→ 決定待ち（EPIC の「決定待ち」まとめコメントの中身。採用しなかった
   指摘も入る。D1, D2 …。AI の推奨と、ほかの案、「推奨でよい / 別の案 / コメント」）→ 全体のコメント → 「答えを送る」。
-- **回ごとの進め方**（人間の決め・2026-12-13）: **round 1・2 は autopilot が人間を待たずに行う**（`release-check.js` の
-  `AI_RELEASE_ROUNDS`）。子が全部済んで Release Check に入れるとき、daemon がトラッカーの 🙋 を外し、release-check の worker が
+- **回ごとの進め方**（人間の決め・2026-12-13・2026-12-17 #3911）: **AI の回は autopilot が人間を待たずに行う**。AI の回は決まった数にせず、
+  **AI の結果の NG が 0 になるまで続け、上限（`AI_RELEASE_MAX_ROUNDS` = 4 回）に届いたら人間の回へ進む**。どこで終わったかは
+  トラッカーの結果のコメントから `release-check.js` の `aiReleaseEndRound` が決める（AI の結果で NG が 0 の round か上限の round。
+  人間の結果があればその前の round。判定は `isAiReleaseRound` / `isHumanReleaseRound`。AI の回を 2 回に決めていたころの EPIC も、
+  round 3 からの人間の結果で人間の回のまま読める）。子が全部済んで Release Check に入れるとき、daemon がトラッカーの 🙋 を外し、release-check の worker が
   観点をまとめる（`collect`）→ headless の Playwright でプレビューを確かめて AI の結果を書く（`verify`。結果のコメントは
   `bin/release-page-answer.js --source ai` で「AI（autopilot）がプレビューで確かめた」と書く）→ 結果を受けて NG ごとに直しの sub-issue を作る、
   までを続ける。verify でプレビューが無い（topic → develop の PR が競合・CI が落ちた・20 分待ってもできない）ときは、確かめずに
   🙋 で返す。返す前に `tools/autopilot/bin/release-verify-blocked` が、トラッカーへ理由・関係する PR（topic → develop、競合なら
   develop を取りこむ PR）・人間がすれば先へ進むことを `<!-- autopilot-release-verify-blocked round=N state=S -->` 付きで書く
   （`renderReleaseVerifyBlockedComment`。同じ round・同じ理由のコメントがあれば書かない・`planReleaseVerifyBlockedPost`・#3599）。
-  round 1 は主に機能性、round 2 は 1 回目の観点を全部引き継ぎ、1 回目の直しが効いたかと合わせてペルソナの問いで確かめ直す。
-  AI の回で全部 OK なら、マージの案内をせずに次の round の観点をまとめる。**round 3 から**は観点をまとめて 🙋 で人間に渡し、
+  round 1 は主に機能性、round 2 からは前の観点を全部引き継ぎ、前の直しが効いたかと、直したところの周りの状態を合わせて
+  ペルソナの問いで確かめ直す。AI の回で全部 OK なら AI の回はそこで終わり、マージの案内をせずに次の round（人間の回）の観点をまとめる。
+  上限に届いて終わったときは、残っている NG（`aiReleaseSummary`）を最初の人間の回の観点のコメントの冒頭に書く。
+  **AI の回が終わった次の round から**（人間の回）は観点をまとめて 🙋 で人間に渡し、
   セッションの AI が組ごとにホストの Chrome（headful）で画面を動かして人間に見せ、観点ごとに画面を撮って確認ページに載せる。
   人間はページで画面を見ながら判定する。手順の正は `.claude/skills/release-check/SKILL.md`。
-- **前の人間の回で解決済みの観点は聞き直さない**（#3888。人間の決め・2026-12-16）: round 4 から（前の round が人間の回）は、
+- **AI の回では後回しを作らない**（#3911 の P1・P2。人間の決め・2026-12-17）: 既存の機能の直しは、不具合か UI・UX の改善なので、
+  少しでも問題だと感じたところは直す。
+  - AI は迷うもの・気になる点も NG にし、NG はすべて同じ EPIC の topic の直しの sub-issue にする（フォローアップの EPIC へ回すのは、
+    EPIC の目的の外に広がるものだけ）。
+  - 下の線引きで「人間と相談するもの」も後回しにせず、sub-issue にしたうえで `bin/autopilot-ask` で質問を出す。答えを待つあいだも、
+    ほかの直しは止めない。
+  - AI が直したものは仕様として扱う。次の AI の回で、直したところと、その周りの状態をペルソナで確かめ、問題が無ければ OK にし、
+    人間の回の観点には残さない。
+  - 人間の回の観点は、**相談するもの・AI では確かめられないもの（実機・音・外部のログイン など）・最後の通しの確認**の 3 つだけにする。
+  - 人間の答えが AI のおすすめと違ったときは、理由を「次からはこう考える」の 1 行にして**ペルソナの学び**（`autopilot-learn --kind persona`）
+    としてためる。たまったら、モニターの「📚 学び」と同じ流れで `docs/personas/README.md` の「人間の判断から分かったこと」に PR で足す（Q6）。
+- **リリース確認の線引き**（#3911。AI が相談するかを決める正）:
+
+  | AI のおすすめで進めてよいもの（相談しない） | 人間と相談するもの |
+  |---|---|
+  | docs・仕様・観点と、動きが違うもの（不具合） | デザインシステムに無い新しい見た目。1 つの画面の配置をまとめて変えるもの（モックアップを作る・`.claude/rules/ui-mockup-first.md`） |
+  | 画面のあいだ・先生と生徒のあいだで、同じものの順・名前・戻り先・数が食い違うもの（合わせる先は、先に作った側か docs） | 権限・個人情報・保存期限・API の契約（infra）が変わる仕様 |
+  | 状態の組み合わせで、ある画面だけが対応していないもの | 授業の進め方の優先順位を変えるもの |
+  | 状態に合っていない言葉・札 | 先生がもう使っている動きを、なくす・変えるもの |
+  | デザインシステムに既にある部品で済む、小さな配置の直しと要素の足し引き | EPIC の目的の外に広がるもの（フォローアップの EPIC へ） |
+  | テスト・docs・スクリーンショットを足すこと | |
+
+- **状態の表**（#3911 の P4）: 観点を作るとき、worker は画面ごとに状態の組み合わせ（参加の直後・移った直後・開き直し・期限切れ・
+  📌 あり / なし、授業日が今日・未定・過去、データが 0 件・1 件・たくさん、先生と生徒 など）を、観点のコメントの `## 状態の表` の節に並べる。
+  AI の回では組み合わせを全部確かめる。EPIC で新しい状態ができた（「移る」のような操作など）ときは、この表を必須にする。
+- **見送った FYI の台帳**（#3911 の P6）: 大きめの FYI（振る舞いが変わる・設定値が増える・infra の変更が要る）の見送りは、人間に
+  確かめてもらわない。確認ページでは「おまかせでよい」の群（はじめから閉じて数だけを出す）に記録として残るだけにする
+  （`release-page.js` の `decisionTier` は、採らなかった指摘も `any` にする。人間に見せるのは「相談する」に当たるものだけ）。
+  - review の worker が FYI を見送るとき、`tools/autopilot/bin/autopilot-fyi-skip add` で台帳（main checkout の
+    `tmp/autopilot-fyi-skips.jsonl`・gitignore 済み）に 1 行ためる。判断は `tools/autopilot/src/fyi-skips.js`（純粋関数）。
+  - **似たものをまとめる鍵**は `<分野>/<種類>`（`fyiSkipKey`）。分野は `.claude/rules/<area>/` と同じ名前（無ければ `general`）、
+    種類は `FYI_CATEGORIES`（`wording`・`layout`・`state`・`consistency`・`a11y`・`performance`・`error-handling`・`naming`・
+    `refactor`・`test`・`docs`・`security`・`other`）から選ぶ。文から機械的に作る鍵は言いかえで割れるので使わない。
+  - 同じ鍵の見送りが **2 回以上**（`DEFAULT_FYI_RECUR_THRESHOLD`）くり返したら、release-check が `autopilot-fyi-skip count --epic <N>`
+    （`recurringFyiSkips`）で見つけ、「やること」として観点にする（相談するものとして人間の回に載せる）。同じ PR の同じ指摘の
+    二重の記録は 1 回に数える。
+- **前の人間の回で解決済みの観点は聞き直さない**（#3888。人間の決め・2026-12-16）: 前の round が人間の回のときは、
   worker が前の round の結果と、その NG から作った直しの PR の変えたファイルを読み、観点を次のように分ける。
   - 前の round で OK で、直しが画面に触れていない観点は、OK を引き継ぐ。観点の本文に `- 引き継ぎ: round R で OK` の行
     （`release-check.js` の `carryOverLine`）を足す。確認ページは、その観点の答えを初めから OK で埋め（データの
@@ -761,8 +802,8 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
   - 前の round で OK でも直しが画面に触れた観点は、変わった条件だけを確かめる観点にする。NG だった観点は、直しが効いたかの
     条件だけを観点にし、直しを確かめた結果（Issue・PR のコメント）があれば添える。
   - 「触れたか」は直しの PR の変えたファイルと観点の出どころから worker が決め、迷うものは確かめる側に入れる（抜けより重複）。
-  - 引き継げるのは人間の回の OK だけ（`isValidCarryOver`）。AI の回（round 1・2）の OK は人間がまだ見ていないので、round 3 は
-    全部を聞く。AI の回は今までどおり全部を確かめ直す。
+  - 引き継げるのは人間の回の OK だけ（`isValidCarryOver`）。AI の回の OK は人間がまだ見ていないので引き継がない。
+    AI の回は今までどおり全部を確かめ直す。
 - **観点ごとの画面**: 確認ページは db の `shots/round-N`（`{round, points:{R1:{shots:[{asset, caption}], aiNote}}}`）を見張り、
   観点のカードに画面（`/_blob/<asset の id>`。押すとページの中で重ねて大きく出し、同じ観点の画面を左右で送れる）と「AI の見立て」を並べる。画面は artifact の asset で、
   セッションの AI が `upload_asset` で上げ、書く前に `release-page.js` の `normalizeReleaseShots` で形を確かめる。

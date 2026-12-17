@@ -181,7 +181,7 @@ let lastSavedAt = 0;
 const TIERS = {
   now: { name: '先に答えてほしい', color: 'var(--ap-stop)', why: 'AI が決めきれなかったもの・観点で人間の判断を聞いているもの。観点とここに答えれば送れます。' },
   soon: { name: 'できれば見てほしい', color: 'var(--ap-notice)', why: 'AI がレビューの指摘を採らなかったもの。推奨でよければ触らなくて構いません（送ると推奨のまま扱います）。' },
-  any: { name: 'おまかせでよい', color: 'var(--ap-idle)', why: 'AI が決めて、もう入れたもの。気になるものだけ開いてください。' },
+  any: { name: 'おまかせでよい', color: 'var(--ap-idle)', why: 'AI が決めて、もう入れたもの・見送った指摘の記録。答えなくても送れます。気になるものだけ開いてください。' },
 };
 const TIER_KEYS = ['now', 'soon', 'any'];
 const askedInPoints = new Set();
@@ -189,7 +189,7 @@ for (const p of (DATA && DATA.points) || []) for (const m of String(p.rest || ''
 function tierOf(x) {
   if (TIER_KEYS.includes(x.tier)) return x.tier;
   if (x.kind === 'diverge' || x.kind === 'question' || askedInPoints.has(x.id)) return 'now';
-  return x.kind === 'not-adopted' ? 'soon' : 'any';
+  return 'any';
 }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function safeUrl(u) { return typeof u === 'string' && /^https:\/\//.test(u) ? u : null; }

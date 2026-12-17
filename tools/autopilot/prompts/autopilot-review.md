@@ -191,6 +191,20 @@ console.log(learnedRuleFilesFor(files).join("\n"));
 | **Question** | **基本は自分で直す**（`phases.js` の既定方針 `fix-or-followup`）。**よほど大変・効果が小さい**と判断して見送るときも、何もしないで終わらせず **follow-up の sub-issue を作り**、`handling` に `見送り: <理由>。#<番号> で対応` と書く（作り方は下記）。**仕様・方針の選択が人間にしかできないもの**（どちらの挙動にするか、何を残すか）だけは直さず `人間の判断に委ねる: <選んでほしいこと>` と書く（Review フェーズはどのみち `🙋 HITL` で人間に渡るので、追加の HITL 分岐は不要） |
 | **FYI** | **簡単に直せるものは自分で直す**（既定方針 `fix-if-easy`）。ただし次のどれかに当たるものは直さず、`handling` に `見送り: <理由>` と書く: ① **振る舞いが変わる**（ユーザー・API 利用者から見える挙動や出力が変わる）② **設定値が増える**（env・settings・URL パラメータ・localStorage キーなど）③ **infra（`infra/**`）の変更が要る**。情報共有だけの FYI（確認したことの記録など）は直すものが無いので `見送り: 情報共有のみ` でよい |
 
+**見送った FYI は台帳に書く**（#3911 の P6。情報共有だけのものは除く）。大きめの FYI の見送りは人間に確かめてもらわず、
+リリース確認で同じような見送りが 2 回・3 回とくり返したときだけ人間の確認に載せる。そのために EPIC をまたいで数える:
+
+```bash
+tools/autopilot/bin/autopilot-fyi-skip add --area <分野> --category <種類> --text "<指摘の要約・1 行>" \
+  --reason "<見送りの理由>" --issue "$AUTOPILOT_ISSUE" --pr <PR の番号> --ref FYI<n> [--epic <親の EPIC の番号>]
+```
+
+- 鍵は `<分野>/<種類>`（似たものをまとめる鍵）。分野は `.claude/rules/<area>/` と同じ名前（`scratch-gui` など。無ければ `general`）、
+  種類は `wording`・`layout`・`state`・`consistency`・`a11y`・`performance`・`error-handling`・`naming`・`refactor`・`test`・
+  `docs`・`security`・`other` から選ぶ（一覧の正は `tools/autopilot/src/fyi-skips.js` の `FYI_CATEGORIES`）。
+- 同じ PR の同じ指摘は二重に数えない（`--pr` と `--ref` で見分ける）ので、再レビューで書き直しても重ならない。
+- 書けなかった（コマンドが失敗した）ときもレビューは止めない。まとめコメントの `handling` はそのまま書く。
+
 **follow-up の sub-issue の作り方**（Question を見送るとき。**人間の操作なしで autopilot に乗る形にする**・#3785）:
 
 ```bash

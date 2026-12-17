@@ -281,7 +281,7 @@ test('postReleasePageAnswer: 下書き・ほかの round・形の悪い答えは
     assert.deepEqual(posted, []);
 });
 
-test('applyReleaseCheckEntries: 🙋 の付いたトラッカーは、入れたあとに 🙋 を外す（round 1・2 は autopilot が確かめる）', async () => {
+test('applyReleaseCheckEntries: 🙋 の付いたトラッカーは、入れたあとに 🙋 を外す（AI の回は autopilot が確かめる）', async () => {
     const items = [trackerItem({ issue: 1, itemId: 'A', aiStatus: 'EPIC Decomposed', hitl: true, labels: [TRACKING_LABEL, '🙋 HITL'] }),
         trackerItem({ issue: 2, itemId: 'B', aiStatus: 'EPIC Decomposed', hitl: false })];
     const removed = [];
@@ -311,7 +311,12 @@ test('postReleasePageAnswer: AI の回は source=ai で AI の結果として書
     const posted = [];
     const mk = (round) => ({
         readToken: async () => 'r', botToken: async () => 'b',
-        listIssueComments: async () => [{ id: 7, body: CHECK.replace(rc.releaseCheckMarker(1), rc.releaseCheckMarker(round)), user: bot }],
+        // round 3 は、AI の回が round 2 で終わった（AI の NG が 0）あとの人間の回（#3911）
+        listIssueComments: async () => [
+            ...(round > 1 ? [1, 2].map((r, i) => ({ id: 100 + i, user: bot,
+                body: rc.renderReleaseReviewComment({ round: r, results: [{ id: 'R1', verdict: r === 2 ? 'ok' : 'ng' }], comment: '', source: 'ai' }) })) : []),
+            { id: 7, body: CHECK.replace(rc.releaseCheckMarker(1), rc.releaseCheckMarker(round)), user: bot },
+        ],
         postIssueComment: async (repo, n, body) => posted.push(body),
     });
     const answer = (round) => ({ status: 'submitted', round, results: [{ id: 'R1', verdict: 'ok', note: '開けた' }] });
