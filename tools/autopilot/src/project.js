@@ -46,7 +46,7 @@ async function botToken() {
 
 /**
  * 読み取り用トークン（レート予算の分散）。優先順:
- *   env AUTOPILOT_READ_TOKEN → env GH_TOKEN（devpod では人間の PAT）→ `gh auth token` → Bot。
+ *   env AUTOPILOT_READ_TOKEN → env GH_TOKEN（devcontainer では読むだけの PAT）→ `gh auth token` → Bot。
  * **書き込みには使わない**（コメント・ラベル・Project 編集は名義が見える Bot のまま）。
  * `AUTOPILOT_READS=bot` で従来動作（読みも Bot）に戻せる。
  * 読み取りのトークンが上限で「使い切り」のあいだは Bot を返す（#2690・{@link ghWithReadFallback}）。

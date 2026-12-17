@@ -7,7 +7,7 @@
 # **状態 (.env) はコピー**して、最小の手順で即作業可能にする。
 #
 # 仕組み（なぜ install/build が要らないか）:
-#   - root `node_modules` を main checkout のものへ symlink（devpod の named
+#   - root `node_modules` を main checkout のものへ symlink（devcontainer の named
 #     volume 実体を共有）。npm workspaces のリンク `node_modules/@smalruby/<pkg>`
 #     は相対 symlink なので、main checkout の `packages/<pkg>`（dist ビルド済み）
 #     に解決される。→ worktree 側で build:dev 不要。
@@ -48,7 +48,7 @@
 # 環境変数:
 #   AUTOPILOT_WORKTREE_ROOT  worktree を作る親dir
 #                            （既定: <main checkout>/.autopilot-worktrees）
-#                            既定はリポジトリ直下（gitignore 済み）。devpod では /app が
+#                            既定はリポジトリ直下（gitignore 済み）。devcontainer では /app が
 #                            bind mount で永続するため、rebuild しても worktree の実体と
 #                            .git/worktrees メタデータが同じ mount 上で同期し続ける。
 #                            （旧既定 $HOME/autopilot-worktrees は /root 配下 = ephemeral で
@@ -539,7 +539,7 @@ infra_store_referenced() {
 # daemon の cleanupIssueWorktree と `remove`）の後に呼ぶ。使用中（ロック中）の置き場は飛ばす。
 # 持ち主の死んだ作りかけ（`.tmp.<pid>`）と、置き場の無いまま残った死んだロックも消す。
 # 参照を確かめられない worktree が 1 つでもあれば何も消さない（安全側）。ホスト（/Users/...）から
-# 呼ぶと devpod で作った worktree（/app/...）が見えず、使用中の置き場まで未参照と判定してしまうため。
+# 呼ぶと コンテナで作った worktree（/app/...）が見えず、使用中の置き場まで未参照と判定してしまうため。
 prune_infra_store() {
     [[ -d "${INFRA_STORE}" ]] || return 0
     local entry name pid w
@@ -607,7 +607,7 @@ cmd_create() {
     if [[ -n "${explicit_branch}" ]]; then branch="${explicit_branch}"; else branch=$(wt_branch "${issue}"); fi
 
     # 自己修復: worktree の実体が消えても .git/worktrees のメタデータだけ残ると
-    # 「登録あり→再準備→cd 失敗」になる（devpod rebuild で /root 配下が消えた等）。
+    # 「登録あり→再準備→cd 失敗」になる（コンテナの作り直しで /root 配下が消えた等）。
     # 毎回 prune で実体の無い登録を掃除し、親 dir を用意してから既存判定する。
     mkdir -p "${WT_ROOT}"
     git -C "${MAIN_CHECKOUT}" worktree prune >/dev/null 2>&1 || true

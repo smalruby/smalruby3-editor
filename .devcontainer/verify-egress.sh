@@ -32,7 +32,7 @@ done
 [ -n "$PORTS" ] || PORTS="80 8931"
 
 TIMEOUT="${VERIFY_EGRESS_TIMEOUT:-5}"
-# エージェントの転送のソケットを探す場所（devpod ssh は /tmp/auth-agent*/listener.sock を作る）
+# エージェントの転送のソケットを探す場所（ssh の転送は /tmp/auth-agent*/listener.sock のようなソケットを作る）
 AGENT_DIRS="${VERIFY_EGRESS_AGENT_DIRS:-/tmp}"
 
 FAILED=0
@@ -120,7 +120,7 @@ else
     fi
 fi
 
-# 6) SSH のエージェントに届かない（devpod の agent の転送が切れている）
+# 6) SSH のエージェントに届かない（ホストの SSH エージェントがコンテナへ転送されていない）
 if [ -n "${SSH_AUTH_SOCK:-}" ]; then
     ng "SSH_AUTH_SOCK がある: $SSH_AUTH_SOCK"
 else
@@ -132,7 +132,7 @@ if [ -n "$out" ]; then
 else
     ok "ssh-add -l が何も返さない"
 fi
-# ほかのセッション（devpod ssh）が転送したソケットが残っていないか
+# ほかのセッション（ssh で入ったもの）が転送したソケットが残っていないか
 for sock in $(find $AGENT_DIRS -maxdepth 3 -type s \( -name 'listener.sock' -o -path '*agent*' \) 2>/dev/null); do
     if SSH_AUTH_SOCK="$sock" ssh-add -l >/dev/null 2>&1 || [ "$?" -eq 1 ]; then
         ng "SSH のエージェントのソケットが生きている: $sock"
