@@ -211,7 +211,7 @@ describe('classAssignmentGroups', () => {
         test('today and past: the student list keeps the same order as the teacher board (#3908)', () => {
             // 先生の［授業］（buildAssignmentSections）の「今日の課題」と「過ぎた課題」から 📌 を除いた並びと、
             // 生徒の一覧の行の並びが同じになる。先生の画面は利用者の時間帯で今日を決めるので、
-            // どの時間帯でも 12/14 になる UTC の正午にする。
+            // UTC−11〜UTC+11 の時間帯で 12/14 になる UTC の正午にする（CI は UTC、手元は日本時間）。
             const noon = Date.UTC(2026, 11, 14, 12, 0);
             const assignments = [
                 pin,
