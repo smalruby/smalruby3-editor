@@ -2450,6 +2450,11 @@ function openRowMenu(anchor, issue) {
     entries.push({ label: '📄 確認ページを開く', href: it.releasePageUrl });
     entries.push({ label: '✨ 確認ページの答えを AI に渡す', note: '🙋 を外す', act: () => delegateIssue(issue) });
   }
+  // 人間の回のリリース確認を、新しい決まりの AI の回からやり直す（#3944）。まだ送っていない確認ページの答えは使わない
+  if (wait && wait.release) {
+    entries.push(busyOps.has(opKey('release-check/ai-redo', issue)) ? { label: '⏳ 依頼中', disabled: true }
+      : { label: '🔁 AI の回からやり直す', note: '送っていない答えは使わない', act: () => redoReleaseAi(issue) });
+  }
   if (wait && wait.goLabel) {
     entries.push({ label: '✨ ' + wait.goLabel, act: () => (wait.release ? openRelease(issue) : wait.fix ? openFix(issue) : delegateIssue(issue)) });
   }
@@ -2535,6 +2540,13 @@ async function checkMergeEpic(w, btn) {
       return 'EPIC #' + w.issue + ': GitHub で開く前の確かめが通りません: ' + m;
     } });
   rerender();
+}
+// 「AI の回からやり直す」（#3944）: daemon がトラッカーに目印を書いて 🙋 を外す（POST /release-check/ai-redo）
+async function redoReleaseAi(issue, btn) {
+  await runOp({ op: 'release-check/ai-redo', issue, btn, query: { issue }, body: {},
+    ok: (j) => 'EPIC #' + issue + ' のリリース確認を round ' + j.from + ' から AI の回でやり直します',
+    err: (m) => 'EPIC #' + issue + ' を AI の回からやり直せませんでした: ' + m });
+  await refresh();
 }
 // 「EPIC を閉じる」（#2544 の予備の口）: topic → develop の PR はマージ済みなのに開いたままの EPIC。daemon が PR を読み直してから閉じる
 async function closeEpic(w, btn) {

@@ -1093,7 +1093,7 @@ stg はテストだけに使う。AI・autopilot の worker は、確認のた�
 
 - **提出**: 作品・サムネイル・スクリーンショットは、ブラウザが stg の API の署名付き URL で S3 に直接置く
   （宛先は `smalruby-classroom-submissions-stg.s3.ap-northeast-1.amazonaws.com`）。この名前は外への通信の許可の一覧
-  （`.devcontainer/proxy/allowlist.txt`）にある。一覧を変えたあとは、人間が `devpod stop` → `bin/devpod-up-checked` で反映するまで通らない。
+  （`.devcontainer/proxy/allowlist.txt`）にある。一覧を変えたあとは、人間がホスト用の clone の `bin/devc up` で反映するまで通らない。
   通らないときは、ホストのプロキシの拒否のログ（`.devcontainer/README.md` の「外へ出られないネットワークとプロキシ」）で、弾かれた名前を見てもらう。
   反映したかは `BASE=https://preview.smalruby.app/<slug>/ node tools/playwright-verify/verify-stg-s3-uploads.mjs` で確かめられる
   （一覧にある stg の S3 の名前すべてに届くかと、不具合の報告の添付が S3 に置けて読み戻せるかを見る）。提出そのものは

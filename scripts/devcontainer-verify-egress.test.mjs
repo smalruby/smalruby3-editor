@@ -14,7 +14,6 @@ import {fileURLToPath} from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const INNER = path.join(ROOT, '.devcontainer', 'verify-egress.sh');
 const HOST = path.join(ROOT, 'bin', 'devcontainer-verify-egress');
-const UP_CHECKED = path.join(ROOT, 'bin', 'devpod-up-checked');
 const DEVC = path.join(ROOT, 'bin', 'devc');
 
 const writeExec = (dir, name, body) => {
@@ -227,7 +226,7 @@ case "$1" in
 esac
 `;
 
-const runHost = (env = {}, args = ['--no-ssh-check']) => {
+const runHost = (env = {}, args = []) => {
     const dir = mkdtempSync(path.join(tmpdir(), 'verify-egress-host-'));
     try {
         const bin = path.join(dir, 'bin');
@@ -241,7 +240,6 @@ const runHost = (env = {}, args = ['--no-ssh-check']) => {
         writeFileSync(path.join(ws, '.devcontainer', 'proxy', 'allowlist.txt'), 'api.github.com\nwww.google.com\n');
         const proxyAllow = path.join(dir, 'proxy-allowlist.txt');
         writeFileSync(proxyAllow, env.PROXY_ALLOWLIST ?? 'api.github.com\nwww.google.com\n');
-        if (env.FAKE_DEVPOD !== undefined) writeExec(bin, 'devpod', env.FAKE_DEVPOD);
         return spawnSync(HOST, ['--workspace', ws, ...args], {
             encoding: 'utf8',
             env: {
@@ -309,54 +307,6 @@ test('devcontainer-verify-egress fails when the proxy was made from another comp
     const r = runHost({FAKE_PROXY_FILES: '/host-clone/.devcontainer/compose.yml'});
     assert.equal(r.status, 1);
     assert.match(r.stdout, /^NG: プロキシが app と違う compose のファイル/m);
-});
-
-// 偽の devpod。呼ばれ方（SSH_AUTH_SOCK・--agent-forwarding）を記録し、FAKE_DEVPOD_OUT を返す。
-const FAKE_DEVPOD = `
-echo "SSH_AUTH_SOCK=\${SSH_AUTH_SOCK:-} ARGS=$*" >> "$FAKE_DEVPOD_LOG"
-printf '%s\\n' "$FAKE_DEVPOD_OUT"
-`;
-
-test('devcontainer-verify-egress checks devpod ssh without forwarding the host agent', () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'verify-egress-devpod-'));
-    try {
-        const log = path.join(dir, 'devpod.log');
-        const r = runHost(
-            {
-                FAKE_DEVPOD,
-                FAKE_DEVPOD_LOG: log,
-                FAKE_DEVPOD_OUT: 'SOCK=',
-                SSH_AUTH_SOCK: '/tmp/host-agent.sock',
-            },
-            ['--id', 'smalruby3-editor'],
-        );
-        assert.equal(r.status, 0, r.stdout + r.stderr);
-        assert.match(r.stdout, /^ok: devpod ssh/m);
-        const called = readFileSync(log, 'utf8');
-        // ホストのエージェントを渡さない（確かめるつもりで鍵を渡さない）
-        assert.match(called, /^SSH_AUTH_SOCK= /m);
-        assert.match(called, /--agent-forwarding=false/);
-    } finally {
-        rmSync(dir, {recursive: true, force: true});
-    }
-});
-
-test('devcontainer-verify-egress fails when the devpod ssh shell has an SSH agent', () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'verify-egress-devpod-'));
-    try {
-        const r = runHost(
-            {
-                FAKE_DEVPOD,
-                FAKE_DEVPOD_LOG: path.join(dir, 'devpod.log'),
-                FAKE_DEVPOD_OUT: 'SOCK=/tmp/auth-agent1/listener.sock',
-            },
-            ['--id', 'smalruby3-editor'],
-        );
-        assert.equal(r.status, 1);
-        assert.match(r.stdout, /^NG: devpod ssh/m);
-    } finally {
-        rmSync(dir, {recursive: true, force: true});
-    }
 });
 
 test('devcontainer-verify-egress checks that host binds are read-only, except /app and the Claude memory', () => {
@@ -518,44 +468,4 @@ test('devc check --ref refuses a commit that is not on develop', (t) => {
     const r2 = check('--ref', 'no-such-ref');
     assert.equal(r2.status, 1);
     assert.match(r2.stderr, /--ref の commit が無い/);
-});
-
-// --- bin/devpod-up-checked ----------------------------------------------------------
-
-test('devpod-up-checked stops the workspace before checking, and verifies after devpod up', () => {
-    const s = readFileSync(UP_CHECKED, 'utf8');
-    const stop = s.indexOf('if devpod stop');
-    const fetch = s.indexOf('fetch -q origin develop');
-    const up = s.search(/\n\s*devpod up /);
-    const verify = s.lastIndexOf('devcontainer-verify-egress');
-    assert.ok(stop > 0 && stop < fetch, 'devpod stop comes before the checks');
-    assert.ok(up > fetch, 'devpod up comes after the checks');
-    assert.ok(verify > up, 'the verification runs after devpod up');
-    assert.doesNotMatch(s, /exec devpod up/, 'devpod up must return so that the verification runs');
-});
-
-test('devpod-up-checked compares the files the host Docker reads (compose, the proxy, the image)', () => {
-    const s = readFileSync(UP_CHECKED, 'utf8');
-    // .devcontainer/ の全部（compose.yml・proxy/ を含む）と、compose の build が読むリポジトリ直下の Dockerfile
-    assert.match(s, /ls-tree -r --name-only origin\/develop -- \.devcontainer/);
-    assert.match(s, /\bDockerfile\b/);
-    assert.match(s, /\.dockerignore/);
-});
-
-test('devpod-up-checked rebuilds the proxy image from origin/develop before devpod up, without docker compose', () => {
-    const s = readFileSync(UP_CHECKED, 'utf8');
-    const build = s.indexOf('docker build');
-    const up = s.search(/\n\s*devpod up /);
-    assert.ok(build > 0 && build < up, 'the proxy image is built before devpod up');
-    assert.match(s, /git -C "\$\{HOST_CLONE\}" archive --format=tar origin\/develop:\.devcontainer\/proxy/);
-    assert.match(s, /-t "\$\{PROJECT\}-proxy"/); // compose が使うイメージの名前
-    // ホスト用の clone の compose.yml で compose を動かすと、プロジェクトがそのファイルを覚えてしまう
-    assert.doesNotMatch(s, /^[^#]*docker compose/m);
-});
-
-test('devpod-up-checked follows the new place of the personal allowlist', () => {
-    const s = readFileSync(UP_CHECKED, 'utf8');
-    assert.match(s, /smalruby-devcontainer\/proxy\/allowlist\.local/);
-    assert.match(s, /--check/); // 起動の前に、プロキシと同じ検査をホストで流す
-    assert.doesNotMatch(s, /TRUSTED_ALLOW=/); // 共有の checkout の個人の一覧は使わない
 });
