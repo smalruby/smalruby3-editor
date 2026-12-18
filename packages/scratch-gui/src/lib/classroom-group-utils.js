@@ -120,9 +120,11 @@ const compareLessonOrder = (kind, a, b) => {
  *    assignments whose lesson date is before today, newest first.
  * 2. `later`: 「これからの課題」 — lesson dates after today (nearest first), then the
  *    undecided ones (`lessonDateUndecided`, #3470).
- * Sessions on the same day go by the unit's session number (`numberOf`), except the
- * past ones, which read newest first like the rest of the past; undecided ones go by
- * the session number, then sortDate (= the time they were made, oldest first).
+ * Sessions on the same day go by the unit's session number (`numberOf`), then the name
+ * (like `currentAssignmentFor`), sortDate and the classroomId, except the past ones,
+ * which use the same keys the other way round (newest first like the rest of the past);
+ * undecided ones go by the session number, then sortDate (= the time they were made,
+ * oldest first), then the classroomId (`compareLessonOrder`・#4140).
  * @param {Array<object>} classrooms - assignments of the class
  * @param {Array<string>} topics - the class's topic list (order preserved)
  * @param {object} [options] - options
