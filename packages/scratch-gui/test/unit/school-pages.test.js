@@ -158,7 +158,15 @@ describe('school pages (school/src/build.mjs)', () => {
         test('has the copy button, the mailto link and the hint when the mail app does not open', () => {
             expect(html).toContain('id="copy"');
             expect(html).toMatch(/id="mailto" href="mailto:\?subject=/);
-            expect(html).toContain('本文をコピーしてください');
+            expect(html).toContain('「本文をコピー」を押して、メールに貼りつけてください');
+        });
+
+        test('the hint after opening the mail tells how to notice that the body was cut', () => {
+            expect(html).toContain(
+                'メールの本文が最後（「よろしくお願いいたします。」）まで入っているかを確かめてください。' +
+                    '開かないとき・途中で切れているときは、「本文をコピー」を押して、メールに貼りつけてください。',
+            );
+            expect(html).not.toContain('メールのアプリが開かないときは、本文をコピーしてください。');
         });
 
         test('links to the same form as the feedback of the editor', () => {
@@ -185,6 +193,11 @@ describe('school pages (school/src/build.mjs)', () => {
             expect(body).not.toContain('Google の管理コンソール');
             expect(body).not.toContain('Microsoft');
             expect(body).toContain('https://smalruby.app/school/');
+        });
+
+        test('ends with the line that the hint after opening the mail names as the mark', () => {
+            const body = callBuild(`b.mailBody(['base', 'mesh'], ${JSON.stringify(ids)})`);
+            expect(body.split('\n').pop()).toBe('よろしくお願いいたします。');
         });
 
         test('adds the hosts and the settings of the picked features', () => {
