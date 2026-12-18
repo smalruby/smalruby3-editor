@@ -59,12 +59,12 @@ describe('KoshienPracticeGame: drawing the board (#4203)', () => {
         Object.defineProperty(proto, 'clientHeight', { configurable: true, get: () => size.height });
         Object.defineProperty(proto, 'offsetHeight', { configurable: true, get: () => 20 });
         global.ResizeObserver = class {
-            constructor (callback) {
+            constructor(callback) {
                 this.callback = callback;
                 observers.push(this);
             }
-            observe () {}
-            disconnect () {}
+            observe() {}
+            disconnect() {}
         };
     });
 
