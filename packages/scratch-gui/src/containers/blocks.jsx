@@ -358,6 +358,7 @@ class Blocks extends React.Component {
             this.props.selectedBlocks !== nextProps.selectedBlocks ||
             this.props.tutorialAllowedBlocks !== nextProps.tutorialAllowedBlocks ||
             this.props.paletteVisible !== nextProps.paletteVisible ||
+            this.props.handyFeatures !== nextProps.handyFeatures || // === Smalruby: textbook layout ===
             this.props.dnclMode !== nextProps.dnclMode || // === Smalruby: DNCL block filtering ===
             this.props.studuinoMode !== nextProps.studuinoMode ||
             this.props.studuinoSettings !== nextProps.studuinoSettings // === Smalruby: studuino mode palette ===

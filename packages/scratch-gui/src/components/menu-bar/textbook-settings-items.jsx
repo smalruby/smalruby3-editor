@@ -28,6 +28,17 @@ const messages = defineMessages({
     },
 });
 
+// The check sits in a box as wide as the icons of the other items, so the words line up.
+const CheckSlot = ({ checked }) => (
+    <span className={styles.icon} style={{ display: 'inline-flex', justifyContent: 'center' }}>
+        <img className={checked ? `${styles.check} ${styles.selected}` : styles.check} src={check} />
+    </span>
+);
+
+CheckSlot.propTypes = {
+    checked: PropTypes.bool,
+};
+
 const TextbookSettingsItems = ({
     classroomUsed,
     handyFeatures,
@@ -56,10 +67,7 @@ const TextbookSettingsItems = ({
         <>
             <MenuItem onClick={handleToggle}>
                 <div className={styles.option} data-testid="settings-handy-features" aria-checked={handyFeatures}>
-                    <img
-                        className={handyFeatures ? `${styles.check} ${styles.selected}` : styles.check}
-                        src={check}
-                    />
+                    <CheckSlot checked={handyFeatures} />
                     <FormattedMessage
                         defaultMessage="Try the handy features"
                         description="Settings menu item that shows the handy features (fold the palette, camera, backpack)"
@@ -70,7 +78,7 @@ const TextbookSettingsItems = ({
             {isClassroomConfigured() && !classroomUsed && (
                 <MenuItem onClick={handleJoin}>
                     <div className={styles.option} data-testid="settings-join-classroom">
-                        <img className={styles.check} src={check} />
+                        <CheckSlot />
                         <FormattedMessage
                             defaultMessage="Join a class..."
                             description="Settings menu item that opens joining a class"
@@ -81,7 +89,7 @@ const TextbookSettingsItems = ({
             )}
             <MenuItem onClick={handleReset}>
                 <div className={styles.option} data-testid="settings-reset-display">
-                    <img className={styles.check} src={check} />
+                    <CheckSlot />
                     <FormattedMessage
                         defaultMessage="Put the look back to the start"
                         description="Settings menu item that puts the look of the editor back to the first screen"

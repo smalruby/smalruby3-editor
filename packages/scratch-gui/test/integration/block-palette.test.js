@@ -91,6 +91,31 @@ describe('Block palette', () => {
         });
     });
 
+    describe('Handy features (textbook layout)', () => {
+        afterAll(async () => {
+            await driver.executeScript("localStorage.setItem('smalruby:handyFeatures', 'true')");
+        });
+
+        test('the settings menu shows and hides the palette toggle and the camera', async () => {
+            await driver.executeScript("localStorage.removeItem('smalruby:handyFeatures')");
+            await loadUri(uri);
+            await clickText('Code');
+            const count = (testId) =>
+                driver.executeScript(`return document.querySelectorAll('[data-testid="${testId}"]').length`);
+            expect(await count('palette-toggle-button')).toBe(0);
+
+            await clickXpath('//div[@data-testid="settings-menu"]');
+            await clickXpath('//*[@data-testid="settings-handy-features"]');
+            await findByXpath('//button[@title="ブロックパレットを隠す"]');
+            expect(await count('palette-toggle-button')).toBe(1);
+
+            await clickXpath('//div[@data-testid="settings-menu"]');
+            await clickXpath('//*[@data-testid="settings-handy-features"]');
+            await driver.wait(async () => (await count('palette-toggle-button')) === 0, 5000);
+            expect(await getLogs()).toEqual([]);
+        });
+    });
+
     describe('only_blocks URL parameter filtering', () => {
         test('Shows all blocks when only_blocks parameter is not specified', async () => {
             await loadUri(uri);
