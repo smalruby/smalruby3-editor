@@ -460,7 +460,7 @@ class MockClient extends KoshienClient {
 
     /**
      * Look around a position (counts as one of the two actions per turn).
-     * @param {string} position - the "x:y" center of the area to reveal.
+     * @param {?string} position - the "x:y" center of the area to reveal, or null when not seen yet.
      */
     getMapArea(position) {
         if (!this._requireSession('マップ取得')) {
@@ -582,7 +582,7 @@ class MockClient extends KoshienClient {
     /**
      * Reserve a move; the position only changes when the turn is over,
      * exactly like a real match.
-     * @param {string} position - the destination "x:y".
+     * @param {?string} position - the destination "x:y", or null when not seen yet.
      * @returns {Promise} - resolved once the reservation is recorded.
      */
     moveTo(position) {
@@ -616,7 +616,7 @@ class MockClient extends KoshienClient {
     /**
      * Place dynamite or a bomb (counts as one of the two actions per turn).
      * @param {string} item - the item kind (dynamite/bomb).
-     * @param {string} position - the "x:y" position.
+     * @param {?string} position - the "x:y" position, or null when not seen yet.
      */
     setItem(item, position) {
         const kind = item === 'bomb' ? 'bomb' : 'dynamite';
