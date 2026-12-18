@@ -943,20 +943,45 @@ const AssignmentRow = ({
                         </p>
                     ) : null}
                     {urgent ? (
-                        <div className={styles.boardRowRetentionWarning} data-testid={`classroom-board-expiry-${id}`}>
-                            <span className={styles.boardRowRetentionMark}>{'⚠'}</span>
+                        // 期限の切れた課題は、もう対処できないので赤にしない（R4・#4043）。閉じた行の札と同じ
+                        // 灰色と砂時計にし、過ぎた日付を「削除されます」の未来の形で書かない。DynamoDB の TTL で
+                        // 行が消えるまでは提出の一覧を読めるので、［全作品ダウンロード］は残す。
+                        <div
+                            className={expired ? styles.boardRowRetentionExpired : styles.boardRowRetentionWarning}
+                            data-expiry={expired ? 'expired' : 'near'}
+                            data-testid={`classroom-board-expiry-${id}`}
+                        >
+                            {expired ? (
+                                <span className={styles.boardRowRetentionExpiredMark}>
+                                    <HourglassIcon />
+                                </span>
+                            ) : (
+                                <span className={styles.boardRowRetentionMark}>{'⚠'}</span>
+                            )}
                             <span className={styles.boardRowRetentionText}>
-                                <FormattedMessage
-                                    defaultMessage={
-                                        'This assignment and its submissions will be deleted ' +
-                                        'automatically on {date}. Download them to keep a copy.'
-                                    }
-                                    description="Inline retention warning on an assignment row"
-                                    id="gui.classroom.teacherDetail.retentionBanner"
-                                    values={{
-                                        date: new Date(classroom.expiresAt).toLocaleDateString(),
-                                    }}
-                                />
+                                {expired ? (
+                                    <FormattedMessage
+                                        defaultMessage={
+                                            'Past retention date ({date}). It will be deleted automatically soon. ' +
+                                            'Download the submissions to keep a copy.'
+                                        }
+                                        description="Line inside an opened assignment row whose retention date has passed (#4043)"
+                                        id="gui.classroom.board.retentionExpiredBanner"
+                                        values={{ date: formatShortDate(intl, classroom.expiresAt) }}
+                                    />
+                                ) : (
+                                    <FormattedMessage
+                                        defaultMessage={
+                                            'This assignment and its submissions will be deleted ' +
+                                            'automatically on {date}. Download them to keep a copy.'
+                                        }
+                                        description="Inline retention warning on an assignment row"
+                                        id="gui.classroom.teacherDetail.retentionBanner"
+                                        values={{
+                                            date: new Date(classroom.expiresAt).toLocaleDateString(),
+                                        }}
+                                    />
+                                )}
                             </span>
                             <button
                                 className={styles.boardRowRetentionDownload}

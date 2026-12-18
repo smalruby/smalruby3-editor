@@ -624,8 +624,8 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-archived-list` | ul | アーカイブ済み課題の行一覧 |
 | `classroom-board-archived-row-{classroomId}` | li | アーカイブ済み課題行（保存期限を表示） |
 | `classroom-board-restore-{classroomId}` | button | アーカイブ済み課題の「元に戻す」 |
-| `classroom-board-expiry-{classroomId}` | div | 開いた中の自動削除の警告（保存期限 7 日以内のときだけ・赤） |
-| `classroom-board-download-{classroomId}` | button | 警告の「全作品ダウンロード」（その課題だけ） |
+| `classroom-board-expiry-{classroomId}` | div | 開いた中の保存期限の 1 行（保存期限 7 日以内のときだけ）。`data-expiry="near"` は赤の自動削除の警告（⚠ +「{日付} に自動で削除されます」）、`data-expiry="expired"` は期限の切れた課題の灰色の 1 行（砂時計 +「保存期限切れ（{日付}）。まもなく自動で削除されます」・印は `data-icon="hourglass"`） |
+| `classroom-board-download-{classroomId}` | button | 開いた中の「全作品ダウンロード」（その課題だけ。期限の切れた課題でも出る） |
 | `classroom-board-download-class` | button (menuitem) | ⋮の「全課題の提出物をダウンロード」（active + アーカイブ済みを 1 つの zip に） |
 | `classroom-retention-banner` | div | 課題詳細の保存期限の赤い警告（残り 7 日以内のときだけ・保存期限の右） |
 | `classroom-retention-banner-download` | button | 警告の中の「全作品ダウンロード」 |

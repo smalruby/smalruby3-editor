@@ -5,7 +5,7 @@
 // Checks that the near mark (pale red pill + ⚠) and the expired mark (grey pill +
 // hourglass) differ by colour and icon, that the expired rows are dimmed, that the
 // marks stay on one line and the rows keep the same height, and that the page does
-// not scroll (R6). Takes the docs screenshot with DOCS_SHOTS=1 (ja only).
+// not scroll (R6). Opens an expired row and checks the grey line inside (#4043). Takes the docs screenshot with DOCS_SHOTS=1 (ja only).
 //
 //   node verify-classroom-board-expiry.mjs                  # headless, asserts (ja)
 //   LOCALE=ja-Hira node verify-classroom-board-expiry.mjs   # ひらがな
@@ -166,6 +166,38 @@ try {
 
     await page.screenshot({ path: resolve(SHOT_DIR, `issue-3903-board-expiry-${LOCALE}.png`) });
     if (DOCS_SHOTS) await page.screenshot({ path: resolve(DOCS_DIR, '0279-board-expiry-marks.png') });
+
+    // 期限の切れた行を開いた中（#4043）: 赤い警告ではなく、札と同じ灰色と砂時計の 1 行。
+    // 過ぎた日付を「〜に削除されます」と書かず、［全作品ダウンロード］は残す。
+    await page.locator(tid('classroom-board-row-toggle-c3')).click();
+    await page.waitForSelector(tid('classroom-board-expiry-c3'), { timeout: 10000 });
+    await page.waitForTimeout(300);
+    const opened = await page.evaluate(() => {
+        const el = document.querySelector('[data-testid="classroom-board-expiry-c3"]');
+        const cs = getComputedStyle(el);
+        const dl = document.querySelector('[data-testid="classroom-board-download-c3"]');
+        const r = el.getBoundingClientRect();
+        return {
+            kind: el.getAttribute('data-expiry'),
+            icon: el.querySelector('[data-icon]')?.getAttribute('data-icon'),
+            bg: cs.backgroundColor,
+            color: cs.color,
+            weight: cs.fontWeight,
+            text: el.textContent.trim(),
+            download: !!dl,
+            fits: el.scrollWidth <= el.clientWidth,
+            height: Math.round(r.height),
+        };
+    });
+    record(
+        'opened expired row: grey line with an hourglass, not red (#4043)',
+        opened.kind === 'expired' && opened.icon === 'hourglass' && opened.bg === 'rgb(236, 238, 243)' && opened.color === 'rgb(92, 98, 117)' && Number(opened.weight) < 600 && !opened.text.includes('⚠'),
+        JSON.stringify({ ...opened, text: undefined }),
+    );
+    record('opened expired row: keeps the download button, fits', opened.download && opened.fits, `text=${opened.text}`);
+    await page.locator(tid('classroom-board-row-c3')).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: resolve(SHOT_DIR, `issue-4043-board-expired-open-${LOCALE}.png`) });
+    if (DOCS_SHOTS) await page.screenshot({ path: resolve(DOCS_DIR, '0280-board-expired-open.png') });
 } finally {
     await browser.close();
 }

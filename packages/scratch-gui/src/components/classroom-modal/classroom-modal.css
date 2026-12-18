@@ -4383,8 +4383,10 @@ $seat-tile-min: 36px;
 /* --- Retention (auto-delete) alerts (issue #1052) --- */
 
 /* 残り 7 日以内（R4）の課題を開いた中に出す自動削除メッセージ + 全作品ダウンロード。
-   閉じた行には小さな淡い赤の札（.board-row-expiry-mark）だけを出す（#1301・#3903）。 */
-.board-row-retention-warning {
+   期限が近いものは赤の警告（.board-row-retention-warning）、切れたものは灰色の 1 行
+   （.board-row-retention-expired・#4043）。閉じた行には小さな札（.board-row-expiry-mark）だけを出す（#1301・#3903）。 */
+.board-row-retention-warning,
+.board-row-retention-expired {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -4398,8 +4400,24 @@ $seat-tile-min: 36px;
     color: hsla(10, 80%, 42%, 1);
 }
 
-.board-row-retention-mark {
+/* 保存期限の切れた課題を開いた中（#4043）。もう対処できないので赤にせず、閉じた行の札
+   （.board-row-expiry-mark-expired）と同じ灰色の地と砂時計の 1 行にする（R4）。強調しない（太字にしない）。 */
+.board-row-retention-expired {
+    margin: 0 0.3rem;
+    padding: 0.3rem 0.5rem;
+    border-radius: 0.4rem;
+    background: $color-expired-background;
+    color: $color-expired-text;
+    font-weight: normal;
+}
+
+.board-row-retention-mark,
+.board-row-retention-expired-mark {
     flex: 0 0 auto;
+}
+
+.board-row-retention-expired-mark {
+    display: inline-flex;
 }
 
 .board-row-retention-text {
@@ -4421,6 +4439,10 @@ $seat-tile-min: 36px;
 
 .board-row-retention-download:hover:not(:disabled) {
     background: hsla(10, 85%, 55%, 0.1);
+}
+
+.board-row-retention-expired .board-row-retention-download:hover:not(:disabled) {
+    background: $color-expired-row-background;
 }
 
 .board-row-retention-download:disabled {

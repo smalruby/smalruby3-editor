@@ -262,6 +262,45 @@ describe('TeacherAssignmentBoard — retention (B4: red only within 7 days)', ()
         expect(byTestId('classroom-board-row-c2').getAttribute('data-expired')).toBeNull();
     });
 
+    test('opening an expired row shows a grey line in the past tense, not the red warning (#4043)', () => {
+        const expiresAt = new Date(Date.now() - 60 * 1000).toISOString();
+        renderBoard({
+            classrooms: [
+                classroom({ classroomId: 'c1', expiresAt }),
+                classroom({ classroomId: 'c2', assignmentName: '課題2', expiresAt: inDays(5) }),
+            ],
+        });
+        openRow('c1');
+        const expired = byTestId('classroom-board-expiry-c1');
+        // 切れた = 灰色の 1 行と砂時計（札と同じ）。「{日付} に削除されます」の未来の形にしない。
+        expect(expired.getAttribute('data-expiry')).toBe('expired');
+        expect(expired.textContent).toContain('Past retention date');
+        expect(expired.textContent).toContain('deleted automatically soon');
+        expect(expired.textContent).not.toContain('will be deleted automatically on');
+        expect(expired.textContent).not.toContain('⚠');
+        expect(expired.querySelector('[data-icon="hourglass"]')).toBeInTheDocument();
+        // 行が消えるまでは提出の一覧を読めるので、［全作品ダウンロード］は残す。
+        expect(byTestId('classroom-board-download-c1')).toBeInTheDocument();
+        // 期限が近い行の赤い警告は変えない。
+        openRow('c2');
+        const near = byTestId('classroom-board-expiry-c2');
+        expect(near.getAttribute('data-expiry')).toBe('near');
+        expect(near.textContent).toContain('will be deleted automatically on');
+    });
+
+    test('the expired row download button still downloads that one assignment (#4043)', () => {
+        const onDownloadClassAll = jest.fn();
+        renderBoard({
+            classrooms: [classroom({ expiresAt: new Date(Date.now() - 60 * 1000).toISOString() })],
+            onDownloadClassAll,
+        });
+        openRow('c1');
+        fireEvent.click(byTestId('classroom-board-download-c1'));
+        expect(onDownloadClassAll).toHaveBeenCalledWith(expect.objectContaining({ groupId: 'g1' }), [
+            expect.objectContaining({ classroomId: 'c1' }),
+        ]);
+    });
+
     test('the warning download button downloads that one assignment', () => {
         const onDownloadClassAll = jest.fn();
         renderBoard({
