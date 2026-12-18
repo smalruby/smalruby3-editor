@@ -496,6 +496,10 @@ describe('describeRubyViolation (C3, C4)', () => {
         expect(words(event(Infinity, 'mod', 'NaN'))).toContain('0 で割った余り（%）は NaN になります。');
         expect(words(event(-Infinity, 'divide', '-Infinity'))).toContain('結果は -Infinity です。');
         expect(words(event(NaN, 'divide', 'NaN'), enIntl)).toContain('it divided by 0, so the result is NaN.');
+        // NaN on the right (`7 / (0.0 / 0)`): the block reads it as 0 and goes on with Infinity, Ruby gives NaN.
+        const nanRight = { ...event(7), values: { operation: 'divide', left: 7, right: NaN, result: 'Infinity' } };
+        expect(words(nanRight, jaIntl, false)).toContain('結果を Infinity として続けます。');
+        expect(words(nanRight, jaIntl, false)).not.toContain('結果は NaN です');
     });
 
     test('tells a calculation with a string and how to make it a number in Ruby', () => {

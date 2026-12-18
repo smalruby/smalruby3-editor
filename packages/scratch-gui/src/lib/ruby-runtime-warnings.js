@@ -538,8 +538,10 @@ DESCRIBERS.divisionByZero = (event) => {
     // warning does not say it "cannot divide" (issue #4105). The result is what Ruby gives, also when
     // the stop mode stopped before the block gave it: `/` and `%` of JavaScript give the same.
     // A number the block got that is not finite (`(7.5 / 0) / 0`) is Infinity or NaN, a Float of Ruby (issue #4175).
+    // Only on the left: NaN on the right (`7 / (0.0 / 0)`) is read as 0 by the block, which goes on with
+    // Infinity, while Ruby gives NaN, so it is not told as the same result.
     const isFloat = (value) => isRubyNumber(value) || typeof value === 'number';
-    const decimal = !stops && isFloat(left) && isFloat(right);
+    const decimal = !stops && isFloat(left) && isRubyNumber(right);
     const result = decimal
         ? String(operation === 'mod' ? Number(left) % Number(right) : Number(left) / Number(right))
         : String(event.values.result);
@@ -554,11 +556,12 @@ DESCRIBERS.divisionByZero = (event) => {
     let notNumberKind = null;
     if (isText(left) || isBoolean(left)) notNumber = 'left';
     else if (isText(right) || isBoolean(right)) notNumber = 'right';
-    if (notNumber) notNumberKind = isBoolean(notNumber === 'left' ? left : right) ? 'boolean' : 'string';
+    const notNumberValue = notNumber ? (notNumber === 'left' ? left : right) : null;
+    if (notNumber) notNumberKind = isBoolean(notNumberValue) ? 'boolean' : 'string';
     if (stops) note = { message: messages.rubyZeroDivisionError, values: { operation } };
     if (decimal) note = { message: messages.rubyDecimalDivision, values: { operation, result } };
     if (notNumberKind === 'boolean') {
-        const value = String(notNumber === 'left' ? left : right);
+        const value = String(notNumberValue);
         // `true / 0` and `true % 0` of Ruby stop with NoMethodError, `7 / false` with TypeError.
         note =
             notNumber === 'left'
@@ -586,7 +589,7 @@ DESCRIBERS.divisionByZero = (event) => {
         rubyStops,
         notNumber,
         notNumberKind,
-        notNumberValue: notNumber ? (notNumber === 'left' ? left : right) : null,
+        notNumberValue,
         operator: OPERATORS[operation],
         leftInteger: isRubyInteger(left),
     };
