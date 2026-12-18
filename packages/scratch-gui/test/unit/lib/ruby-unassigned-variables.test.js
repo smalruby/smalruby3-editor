@@ -150,6 +150,24 @@ describe('assignedOutsideCode', () => {
         expect(assigned('@score')).toBe(false);
     });
 
+    // "score を 1 ずつ変える" reads the variable before it gives a value, as `$score += 1` does: alone,
+    // it does not count as an assignment (Issue #4106).
+    test('is false for a variable of the stage another sprite only changes by', () => {
+        const stage = target({ id: 'stage', isStage: true });
+        const sprite = target({ id: 's' });
+        const other = target({ id: 'o', blocks: { b1: block('data_changevariableby', 'VARIABLE', 'score') } });
+        const both = target({
+            id: 'b',
+            blocks: {
+                b1: block('data_changevariableby', 'VARIABLE', 'hits'),
+                b2: block('data_setvariableto', 'VARIABLE', 'hits'),
+            },
+        });
+        const assigned = assignedOutsideCode(vmOf([stage, sprite, other, both]), sprite);
+        expect(assigned('$score')).toBe(false);
+        expect(assigned('$hits')).toBe(true);
+    });
+
     test('reads `_a_list_` as the list `a` too', () => {
         const stage = target({ id: 'stage', isStage: true, variables: { l1: { name: 'a', value: [1] } } });
         const sprite = target({ id: 's' });

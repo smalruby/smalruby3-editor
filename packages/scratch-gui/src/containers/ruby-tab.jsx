@@ -1814,11 +1814,17 @@ const RubyTab = (props) => {
             // Running shows the read mode, to follow the program by the line numbers (Issue #2380).
             if (isDncl && problemFormViewRef.current) problemFormViewRef.current.showReadMode();
             const targetLine = isDncl ? 1 : findExecutableLine(code, lineNumber);
+            // The cursor line has no script to run, and nothing starts: the warnings of the last run
+            // of the Ruby tab are not of this run, as when the conversion fails (Issue #4106).
+            const cannotExecute = () => {
+                if (!isDncl && rubyWarningsRef.current) rubyWarningsRef.current.forgetRun();
+                onShowAlert('cannotExecuteLine');
+            };
 
             if (!targetLine) {
                 // eslint-disable-next-line no-console
                 console.warn('[handleExecuteLine] No non-empty line found');
-                onShowAlert('cannotExecuteLine');
+                cannotExecute();
                 return;
             }
 
@@ -1954,7 +1960,7 @@ const RubyTab = (props) => {
                     if (!blockId) {
                         // eslint-disable-next-line no-console
                         console.warn(`[handleExecuteLine] No executable block at line ${targetLine}`);
-                        onShowAlert('cannotExecuteLine');
+                        cannotExecute();
                         return;
                     }
 
@@ -1962,7 +1968,7 @@ const RubyTab = (props) => {
                     if (!topBlockId) {
                         // eslint-disable-next-line no-console
                         console.warn(`[handleExecuteLine] No top-level block for ${blockId}`);
-                        onShowAlert('cannotExecuteLine');
+                        cannotExecute();
                         return;
                     }
 
