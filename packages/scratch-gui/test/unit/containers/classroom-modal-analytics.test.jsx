@@ -506,4 +506,50 @@ describe('ClassroomModal GA of the student flow (#1831)', () => {
             expect(eventsOf('welcome_view')).toHaveLength(1);
         });
     });
+
+    // #4146: 「出席番号がちがう」で 410 kicked が返ったら、セッションが参加コードを持っていても
+    // （leave の道）いなくても（verify の道）、同じ session_end kicked を 1 回送る。
+    describe('「出席番号がちがう」で退室させられていたとき（#4146）', () => {
+        const SESSION = {
+            role: 'student',
+            sessionToken: 'tok',
+            classroomId: 'c1',
+            joinCode: 'ABC123',
+            seatNumber: 3,
+        };
+        const KICKED = {
+            status: 410,
+            body: { reason: 'kicked', joinCode: 'ABC123', className: '1年1組', seatNumber: 3 },
+        };
+        const settle = async () => {
+            for (let i = 0; i < 8; i++) await Promise.resolve();
+        };
+
+        test.each([
+            ['leave の道（参加コードを持つ）', SESSION],
+            ['verify の道（参加コードを持たない）', { ...SESSION, joinCode: null }],
+        ])('%s: session_end kicked を送る', async (_name, session) => {
+            mockVerifySession.mockResolvedValue({
+                valid: true,
+                hasAssignment: false,
+                submission: null,
+                joinCode: 'ABC123',
+            });
+            mockLookupClassroom.mockResolvedValue(lookup());
+            renderModal(session);
+            await act(settle);
+            mockEvent.mockClear();
+            if (session.joinCode) {
+                mockLeaveClassroom.mockRejectedValueOnce(KICKED);
+            } else {
+                mockVerifySession.mockRejectedValueOnce(KICKED);
+            }
+            await act(async () => {
+                await mockProps.onWrongSeat();
+                await settle();
+            });
+            expect(mockProps.phase).toBe('student-seat');
+            expect(eventsOf('session_end')).toEqual([expect.objectContaining({ reason: 'kicked' })]);
+        });
+    });
 });

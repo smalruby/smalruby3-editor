@@ -996,8 +996,11 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // The session the server no longer takes (the welcome back check, or the check
     // 「出席番号がちがう」 asks for the join code, #3919): clear it and go on to where the
     // student can join again by themselves, without calling the teacher.
+    // `options.wrongSeat`: asked by 「出席番号がちがう」. The student said the seat is not theirs,
+    // so a removal goes on to the seat selection without the "you were removed" banner, the same
+    // screen as when the leave there answers 410 kicked (#4146).
     const endDeadSession = useCallback(
-        async (err) => {
+        async (err, options) => {
             const kick = extractKickReason(err);
             dispatch(clearClassroomSession());
             if (kick) {
@@ -1005,7 +1008,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 // classroom, and let the seat-selector show a "you were removed" banner so the
                 // student knows what happened instead of seeing the generic "session expired" alert.
                 track(GA.SESSION_END, { reason: 'kicked' });
-                setKickedNotice(kick);
+                if (!(options && options.wrongSeat)) setKickedNotice(kick);
                 // The freed seat was not this student's (a kick request was approved
                 // for it), so do not offer it as the previous seat (#1796).
                 if (!(await handleJoinWithCode(kick.joinCode, { forgetSeat: kick.seatNumber }))) {
@@ -1275,7 +1278,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                     if (isSessionDeadError(err)) {
                         if (sessionToken === sessionTokenRef.current) {
                             logSessionCleared('the check of 「出席番号がちがう」 answered', err);
-                            await endDeadSession(err);
+                            await endDeadSession(err, { wrongSeat: true });
                         }
                         return;
                     }
@@ -1305,6 +1308,8 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                         showError(translateError(intl, err), switchSeatTitle());
                         return;
                     }
+                    // The same session_end as when the check for the join code answers 410 kicked (#4146).
+                    if (extractKickReason(err)) track(GA.SESSION_END, { reason: 'kicked' });
                     seatFreed = false;
                 }
             }
@@ -1322,7 +1327,17 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             switchingSeatRef.current = false;
             setSwitchingSeat(false);
         });
-    }, [classroomState, clearError, showError, intl, switchSeatTitle, dispatch, showSeatSelection, endDeadSession]);
+    }, [
+        classroomState,
+        clearError,
+        showError,
+        intl,
+        switchSeatTitle,
+        dispatch,
+        showSeatSelection,
+        endDeadSession,
+        track,
+    ]);
 
     // The latest callbacks for the URL flow below: it is started once on mount and goes on after
     // the lookup answers, when the mount render's callbacks (and the state they read) are old.

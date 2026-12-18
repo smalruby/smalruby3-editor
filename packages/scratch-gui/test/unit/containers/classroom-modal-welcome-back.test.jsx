@@ -615,6 +615,9 @@ describe('ClassroomModal: wrong seat after moving to another assignment (#3871)'
         expect(mockLeaveClassroom).not.toHaveBeenCalled();
         expect(mockProps.phase).toBe('student-seat');
         expect(mockProps.previousSeat).toBeNull();
+        // The student pressed it saying the seat was not theirs: no "you were removed" banner,
+        // the same screen as when leaving answers 410 kicked (#4146).
+        expect(mockProps.kickedNotice).toBeNull();
     });
 
     test('goes to the join screen when the student was removed and the class cannot be looked up', async () => {
