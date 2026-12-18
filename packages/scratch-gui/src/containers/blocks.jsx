@@ -410,6 +410,14 @@ class Blocks extends React.Component {
                 // force workspace to redraw for the new stage size
                 window.dispatchEvent(new Event('resize'));
             }
+            // === Smalruby: Start of textbook layout ===
+            // The backpack under the blocks comes and goes with the handy features, so the
+            // workspace gets shorter or taller: redraw it, or the zoom buttons stay where
+            // they were and run into the backpack.
+            if (this.props.handyFeatures !== prevProps.handyFeatures) {
+                window.dispatchEvent(new Event('resize'));
+            }
+            // === Smalruby: End of textbook layout ===
             return;
         }
         // @todo hack to resize blockly manually in case resize happened while hidden

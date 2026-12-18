@@ -154,8 +154,7 @@ describe('Menu bar settings', () => {
 
         // === Smalruby: Start of help menu ===
         // 'Tutorials' is a "?" menu item in Smalruby, not a collapsible menu-bar label.
-        // 'Settings' shows only an icon (textbook layout), so it has no label to collapse.
-        const collapsibleMenus = ['File', 'Edit'];
+        const collapsibleMenus = ['Settings', 'File', 'Edit'];
         // === Smalruby: End of help menu ===
         for (const menu of collapsibleMenus) {
             const settingsMenu = await findByText(menu, scope.menuBar);
@@ -171,8 +170,7 @@ describe('Menu bar settings', () => {
 
         // === Smalruby: Start of help menu ===
         // 'Tutorials' is a "?" menu item in Smalruby, not a collapsible menu-bar label.
-        // 'Settings' shows only an icon (textbook layout), so it has no label to collapse.
-        const collapsibleMenus = ['File', 'Edit'];
+        const collapsibleMenus = ['Settings', 'File', 'Edit'];
         // === Smalruby: End of help menu ===
         for (const menu of collapsibleMenus) {
             const settingsMenu = await findByText(menu, scope.menuBar);

@@ -309,11 +309,11 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/menu-bar/settings-menu.jsx` | block display menu | 設定のメニューの「ブロックの表示...」の項目と、それを開く dispatch |
 | `src/components/menu-bar/settings-menu.jsx` | smalruby settings menu items | 上の機能のアイコンの import と、分割代入・propTypes のまとまり |
 | `src/components/menu-bar/settings-menu.jsx` | settings menu test id | 設定のメニューの `data-testid="settings-menu"` |
-| `src/components/menu-bar/settings-menu.jsx` | textbook layout | 設定を地球儀に見えるアイコンだけにする（歯車の import を外した注記・`icon--settings-globe.svg`・`alt` と `title` に「設定」）。便利な機能・クラスに参加・表示を最初に戻すの項目 `textbook-settings-items.jsx` を差しこむ（`docs/design-system/textbook-layout.md`・ADR 0011） |
+| `src/components/menu-bar/settings-menu.jsx` | textbook layout | 便利な機能・クラスに参加・表示を最初に戻すの項目 `textbook-settings-items.jsx` を差しこむ（import とメニューの最後の 2 ペア。`docs/design-system/textbook-layout.md`・ADR 0011） |
 | `src/components/menu-bar/menu-bar.jsx` | textbook layout | `isClassHours` の import と `classroomUsed` の propType（1 行のマーカー）。ようこその吹き出しを授業の時間に出さない条件と、「クラス」を一度使ってから出す条件は、それぞれ `welcome tooltip`・`classroom button` のペアの中 |
 | `src/components/gui/gui.jsx` | textbook layout | 「?」に「フィードバック」「プライバシーポリシー」を足す（メッセージと項目）。バックパックを便利な機能のときだけ出す。`handyFeatures` の分割代入・propType（1 行のマーカー）。コードの上は `legal links` のペアの中で「不具合を報告」だけをルビーと日本語のタブに出す |
 | `src/containers/gui.jsx` | textbook layout | `handyFeatures` を `mapStateToProps` に足す |
-| `src/containers/blocks.jsx` | textbook layout | `handyFeatures` の分割代入・propType・`mapStateToProps`。パレットをたたむ（`palette toggle`）とカメラ（`blocks screenshot`）はそれぞれのペアの中で便利な機能のときだけ出す |
+| `src/containers/blocks.jsx` | textbook layout | `handyFeatures` の分割代入・propType・`mapStateToProps`・`shouldComponentUpdate`（1 行のマーカー）・変わったら作業場を描きなおす `resize`。パレットをたたむ（`palette toggle`）とカメラ（`blocks screenshot`）はそれぞれのペアの中で便利な機能のときだけ出す |
 | `webpack.config.js` | class hours | ビルドの環境変数 `CLASS_HOURS`（授業の時間。`src/lib/class-hours.js`） |
 | `src/reducers/menus.js` | ruby version menu | 「Ruby のバージョン」のサブメニューの開閉（定数・rootMenu・initialState・open / close / selector・export） |
 | `src/reducers/menus.js` | menu toggle | メニューを押すたびに開閉する `TOGGLE_MENU`（reducer・`toggleMenu`・`toggleEditMenu` / `toggleFileMenu` / `toggleSettingsMenu`） |
