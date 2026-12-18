@@ -300,7 +300,7 @@ describe('StudentClassAssignments — same lesson date by the session number (#3
         todayAssignmentId: 'pin',
         assignments: [
             { classroomId: 'pin', name: '今日', topic: null, sortDate: '2026-12-16', status: 'todo' },
-            // 第 5 時を先に作った（サーバーは作った順で返す）。目録が無ければ、あとで作った第 3 時が新しいほう。
+            // 第 5 時を先に作った（サーバーは作った順で返す）。目録が無くても、名前の逆の順で第 5 時が先（#4140）。
             {
                 classroomId: 's5',
                 name: '第5時',
@@ -336,10 +336,11 @@ describe('StudentClassAssignments — same lesson date by the session number (#3
         expect(global.fetch.mock.calls[0][0]).toMatch(/index\.json$/);
     });
 
-    test('keeps the server order when the catalog cannot be read', async () => {
+    test('goes by the name (newest first) when the catalog cannot be read, like the teacher board (#4140)', async () => {
         global.fetch = jest.fn(() => Promise.reject(new Error('offline')));
         renderScreen({ classAssignments: sameDay, now: Date.parse('2026-12-16T03:00:00Z') });
         await waitFor(() => expect(global.fetch).toHaveBeenCalled());
-        expect(rowIds()).toEqual(['s3', 's5']);
+        // 第何時が分からなければ名前で比べ、過ぎた課題は逆の順（サーバーの順ではない）。
+        expect(rowIds()).toEqual(['s5', 's3']);
     });
 });
