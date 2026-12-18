@@ -99,3 +99,19 @@ test('learningInputFromDecision: 決定待ちの 1 件と答えから学びの�
     assert.ok(L.validateLearning(e).ok);
     assert.deepEqual(e.source, { epic: 9, issue: 5, question: 'Q1 どちらの形', recommendation: 'A 案', answer: 'B 案' });
 });
+
+test('persona の学び: 分野によらず 1 つの群にまとめ、ペルソナの docs の節に足す（#3911 の Q6）', () => {
+    const e = L.newLearningEntry({ kind: 'persona', areas: ['scratch-gui'], text: '先生は授業中に画面を切りかえない', reason: '授業中は説明に集中する' },
+        { nowMs: Date.parse('2026-12-17T00:00:00Z'), suffix: 'a' });
+    assert.equal(e.kind, 'persona');
+    assert.equal(L.validateLearning(e).ok, true);
+    const groups = L.groupLearningsByArea([e, entry('i1', ['scratch-gui'])]);
+    assert.deepEqual(groups.map((g) => [g.area, g.entries.length]), [['persona', 1], ['scratch-gui', 1]]);
+    assert.equal(L.learningTargetFile('persona'), 'docs/personas/README.md');
+    assert.equal(L.learningTargetFile('scratch-gui'), 'docs/autopilot/learned/scratch-gui.md');
+    const md = L.renderLearningsWorkFile([e]);
+    assert.match(md, /docs\/personas\/README\.md` の「人間の判断から分かったこと」の節/);
+    assert.match(md, /ペルソナ・次からはこう考える/);
+    assert.equal(L.learningInputFromDecision({ title: 'x' }, { kind: 'persona', text: 't', answer: 'b' }).kind, 'persona');
+    assert.equal(L.learningInputFromDecision({ title: 'x' }, { kind: 'weird', text: 't', answer: 'b' }).kind, 'intent');
+});

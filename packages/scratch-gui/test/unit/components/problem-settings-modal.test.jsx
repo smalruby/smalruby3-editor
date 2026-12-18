@@ -111,6 +111,13 @@ describe('ProblemSettingsBandItem', () => {
         fireEvent.click(byTestId(container, 'ruby-tab-problem-settings-change'));
         expect(props.onChange).toHaveBeenCalledTimes(1);
     });
+
+    // Issue #3556: in the green band, the rules are letters only; they are changed from the ⋯ menu.
+    test('without onChange, shows the rules only', () => {
+        const { container } = renderItem({ onChange: null });
+        expect(byTestId(container, 'ruby-tab-problem-settings')).toHaveTextContent('問題の約束: 添字は 0 から');
+        expect(byTestId(container, 'ruby-tab-problem-settings-change')).toBeNull();
+    });
 });
 
 describe('ProblemSettingsModal: asking for another rule', () => {
