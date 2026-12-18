@@ -374,6 +374,10 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - 道具は **headless の Playwright だけ**（Playwright MCP・ホストの Chrome は使わない）。1 つの画面なら
      `tools/autopilot/bin/pw-check`、操作が続くなら `tmp/release-check-verify-$N.js` に Playwright のスクリプトを書いて `node` で流す
      （`require('playwright')` は monorepo の node_modules から解ける。1 つのブラウザで通し、終わったら閉じる）。
+   - 「コンピューターに保存 / から読み込む」は、Chrome のファイルの画面（`showSaveFilePicker` / `showOpenFilePicker`）を
+     使うことがある。headless の Playwright は `navigator.webdriver` が true なのでダウンロードとファイルの選択の道になるが、
+     画面が出ずに止まったら、`.claude/rules/scratch-gui/e2e-test.md` の「「コンピューターに保存 / から読み込む」は
+     ファイルの画面を切ってから確かめる」に従う（ファイルの画面の道は確かめていないと `note` に書く）。
    - ログインが要るなら `?devlogin=<DEV_BYPASS_TOKEN>`（値は `.env` から読むだけ。手順と守ることは `autopilot-verify.md` の 3-B と同じ。
      **値を出力・コメント・結果ファイル・スクリプトのコミットに出さない**。スクリプトは env で受ける）。
    - 生徒の画面が要るなら、別の browser context で参加コードから入る。stg に作ったクラス・課題は、確認用の名前（`RC<N> …`）にする。

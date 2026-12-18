@@ -250,4 +250,9 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 - 拡張機能を使う確認は、URL に `tab=code` を付ける（日本語のタブで開くと、日本語モードの制限で拡張機能が出ないことがある）。
 - ほかの要素がクリックを奪う（`intercepts pointer events`）ときは、それも見つけたこととして残し、確認は `dispatchEvent('click')` で続ける。
 - ダウンロードの中身は `page.waitForEvent('download')` → `createReadStream()` で読む。
+- **「コンピューターに保存 / から読み込む」は、押す前に `window.showSaveFilePicker` と `window.showOpenFilePicker` を
+  `undefined` にする**（ページを読み込み直すたびに）。ホストの Chrome は `navigator.webdriver` が false なので、エディタが
+  OS のファイルの画面を出そうとし、その画面は AI にも人間にも見えず操作できない。消せばダウンロードと「ファイルを選ぶ」の道になる。
+  ファイルの画面の道は確かめていないことを、確認ページの見立てに書く（手順の正は `.claude/rules/scratch-gui/e2e-test.md` の
+  「『コンピューターに保存 / から読み込む』はファイルの画面を切ってから確かめる」）。
 - 終わったら、開いたタブを閉じる。
