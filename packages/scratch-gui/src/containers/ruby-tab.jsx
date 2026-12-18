@@ -1869,6 +1869,7 @@ const RubyTab = (props) => {
                             editorText: editorRef.current.getValue(),
                             ruby: regenerated,
                             dnclMode: dnclModeRef.current,
+                            runText: isDncl ? runJapanese : null,
                             toJapanese: (ruby) => rubyToDncl(ruby, rubyCodeTargetRef.current).dncl,
                         })
                     ) {

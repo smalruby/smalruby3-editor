@@ -27,6 +27,36 @@ describe('isRunProgramShown (Issue #4056)', () => {
         );
     });
 
+    test('is true when the Japanese tab still shows the Japanese the student ran, written in another way', () => {
+        expect(
+            isRunProgramShown({
+                editorText: 'x = 1\n',
+                ruby: '@x = 1\n',
+                dnclMode: true,
+                runText: 'x = 1\n',
+                toJapanese,
+            }),
+        ).toBe(true);
+    });
+
+    test('is false when the Japanese was written again after the run started', () => {
+        expect(
+            isRunProgramShown({
+                editorText: 'x = 2\n',
+                ruby: '@x = 1\n',
+                dnclMode: true,
+                runText: 'x = 1\n',
+                toJapanese,
+            }),
+        ).toBe(false);
+    });
+
+    test('does not look at the Japanese of the run in the Ruby tab', () => {
+        expect(
+            isRunProgramShown({ editorText: 'x', ruby: 'move(10)\n', dnclMode: false, runText: 'x', toJapanese }),
+        ).toBe(false);
+    });
+
     test('is false when the Ruby cannot be written in Japanese', () => {
         const fails = () => {
             throw new Error('cannot');
