@@ -1,4 +1,4 @@
-import { localizeServerError, serverErrorMessages } from '../lib/classroom-error-messages.js';
+import { localizeServerError, matchServerError, serverErrorMessages } from '../lib/classroom-error-messages.js';
 import { googleAuthErrorMessage } from '../lib/google-auth-error.js';
 import log from '../lib/log.js';
 
@@ -183,17 +183,16 @@ const translateError = (intl, err, context = 'general') => {
     }
     // The server answers in English; show the known sentences in the user's
     // language (unknown ones stay as they are).
-    const localized = msg && localizeServerError(intl, msg);
     // Every 5xx sentence of the classroom API has a translation, so an unknown one came from a
     // gateway or proxy in front of it (「Service temporarily unavailable, upstream timeout」).
     // Show the general sentence of a server problem instead of the English one, which would stick
     // to the localized text around it (#4197). The original stays in the console.
-    if (localized && localized === msg && typeof status === 'number' && status >= 500 && status < 600) {
+    if (msg && !matchServerError(msg) && typeof status === 'number' && status >= 500 && status < 600) {
         log.warn('[classroom] server error without a translation', { status, message: msg });
         return intl.formatMessage(serverErrorMessages.internalError);
     }
     return (
-        localized ||
+        (msg && localizeServerError(intl, msg)) ||
         intl.formatMessage({
             defaultMessage: 'An unexpected error occurred. Please try again.',
             description: 'Generic error message',
