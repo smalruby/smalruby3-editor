@@ -982,11 +982,18 @@ const RubyTab = (props) => {
     // code and change it (Issue #4054).
     const rubyWarningRowsRef = useRef(rubyWarningRows);
     rubyWarningRowsRef.current = rubyWarningRows;
+    // Set when a badge brings the Ruby tab up from another tab: the tab coming into view does not
+    // take the focus to the editor either (read once by the effect of the visibility below).
+    const keepFocusOffEditorOnShowRef = useRef(false);
     useEffect(() => {
         if (!runtimeWarningFocus || !rubyWarningsRef.current) return;
         const row = (rubyWarningRowsRef.current || []).find((r) => r.targetId === runtimeWarningFocus.targetId);
         if (!row) return;
-        if (activeTabIndexRef.current !== RUBY_TAB_INDEX) onActivateTab(RUBY_TAB_INDEX);
+        if (activeTabIndexRef.current !== RUBY_TAB_INDEX) {
+            // From the Japanese tab the editor is in view already: it does not come into view.
+            if (!isTextTabIndex(activeTabIndexRef.current)) keepFocusOffEditorOnShowRef.current = true;
+            onActivateTab(RUBY_TAB_INDEX);
+        }
         rubyWarningsRef.current.goToRow(row.key, { focus: false });
     }, [runtimeWarningFocus]);
 
@@ -2799,9 +2806,10 @@ const RubyTab = (props) => {
 
         if (isVisible && !prev.isVisible) {
             if (editorRef.current) {
-                editorRef.current.focus();
+                if (!keepFocusOffEditorOnShowRef.current) editorRef.current.focus();
                 editorRef.current.layout();
             }
+            keepFocusOffEditorOnShowRef.current = false;
             onMarkRubyTabUsed();
             try {
                 analytics.event({

@@ -9,7 +9,7 @@ import RubyHelper from '../helpers/ruby-helper';
 import SeleniumHelper from '../helpers/selenium-helper';
 
 const seleniumHelper = new SeleniumHelper();
-const { clickText, getDriver, loadUri } = seleniumHelper;
+const { clickText, findByXpath, getDriver, loadUri } = seleniumHelper;
 const rubyHelper = new RubyHelper(seleniumHelper);
 const { fillInRubyProgram } = rubyHelper;
 
@@ -177,6 +177,19 @@ describe('Runtime warnings of the Ruby tab (Issue #2915)', () => {
         // The arrow keys and the space of a game do not go into the code.
         await driver.actions().sendKeys(Key.ARROW_RIGHT, Key.ARROW_RIGHT, Key.SPACE).perform();
         expect(await driver.executeScript('return window.monacoEditor.getValue();')).toBe(code);
+
+        // From the Code tab, the badge brings the Ruby tab up, and the tab coming into view does
+        // not take the focus to the editor either.
+        await clickText('Code', '*[@role="tab"]');
+        await findByXpath('//li[@role="tab" and @aria-selected="true"]/span[text()="Code"]');
+        await driver.findElement(By.css('button[data-testid="stage-runtime-warning-badge"]')).click();
+        await findByXpath('//li[@role="tab" and @aria-selected="true"]/span[text()="Ruby"]');
+        await driver.sleep(500);
+        expect(await driver.executeScript('return window.monacoEditor.hasTextFocus();')).toBe(false);
+        expect(await driver.executeScript('return document.activeElement === document.body;')).toBe(true);
+        const shownCode = await driver.executeScript('return window.monacoEditor.getValue();');
+        await driver.actions().sendKeys(Key.ARROW_RIGHT, Key.ARROW_RIGHT, Key.SPACE).perform();
+        expect(await driver.executeScript('return window.monacoEditor.getValue();')).toBe(shownCode);
     });
 
     test('a row opens the values at that time and the methods it was called from (Issue #2919)', async () => {
