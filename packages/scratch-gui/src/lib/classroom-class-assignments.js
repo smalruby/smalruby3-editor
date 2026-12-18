@@ -201,8 +201,10 @@ const lessonDateLabel = (sortDate, timeZone) => {
  *   第何時が分からなければ名前順の後ろ。今日の課題の選び方と同じ順・#3901）。
  *   授業日が未定の課題は前回にしない。無ければ null（1 回目の授業）。その席で前回に取り組んだ記録が無い（状態が
  *   「まだ」。休んだ生徒・新しく座った席）ときも null（#3864）。いま開いている課題が、📌 で今日の課題にした課題より
- *   後の授業日のときも、その課題を前回にしない（null。「いまの課題」で出す・#3897）。同じ授業日の課題どうしも、
- *   いま開いている課題が今日の課題より後の時間（第何時）なら同じく前回にしない（#3901）。
+ *   後の授業日のときも、その課題を前回にしない（「いまの課題」で出す・#3897）。同じ授業日の課題どうしも、
+ *   いま開いている課題が今日の課題より後の時間（第何時）なら同じく前回にしない（#3901）。今日の課題より後の授業で
+ *   その席がまだ取り組んでいない課題も前回にしない。これらは先に候補から外し、残りでいちばん新しいものを前回にする
+ *   （今日より前に取り組んだ課題を前回に出す・#4141）。
  * - いまの課題（`current`・#3854）: いま開いている課題が今日の課題でも前回でもないときだけ、その課題。
  *   ほかのときは null（今日の課題・前回のカードが、いまの課題を出している）。いまの課題の保存期限が切れた
  *   （応答の `currentExpired`・#3877）ときも null。
@@ -241,29 +243,31 @@ const classStreamOf = (data, { currentClassroomId, joinedToday = false, now, tim
         made,
     });
     const isAfter = (a, b) => compareLessonRank(a, b) > 0;
+    const isTodo = (item) => !item.status || item.status === 'todo';
+    const todayEntry = orderOf(todayItem, data.assignments.indexOf(todayItem));
     let previous = null;
     data.assignments.forEach((item, order) => {
         if (!item || item.classroomId === todayItem.classroomId || isClassAssignmentDateUndecided(item)) return;
         const entry = orderOf(item, order);
         if (!entry.key || entry.key > todayKey) return;
+        // 今日の課題より後の授業の課題（#3897・#3901・#4141）: 先生が前の授業日の課題を 📌 で今日の課題にした、
+        // または同じ授業日の前の時間の課題が今日の課題になった（📌 でも、📌 が無く第何時の小さいほうを選んだときも）。
+        // - いま開いている課題なら「前回」ではないので候補から外し、下の「いまの課題」で出す。
+        // - その席でまだ取り組んでいない課題（同じ日の後の時間でまだ授業をしていないなど）も候補から外す。
+        // どちらも先に外してから、残りでいちばん新しいものを前回にする（外したあとに、今日より前に取り組んだ課題を
+        // 前回に出すため・#4141）。今日の課題の授業日が未定・読めない（鍵が null）ときは、後とは言えないので外さない。
+        if (
+            todayEntry.key &&
+            isAfter(entry, todayEntry) &&
+            (item.classroomId === currentClassroomId || isTodo(item))
+        ) {
+            return;
+        }
         if (!previous || isAfter(entry, previous)) previous = entry;
     });
     // その席で前回の課題に取り組んだ記録が無い（休んだ・新しく座った席。状態が「まだ」）なら、前回を出さない（#3864）。
-    // 出すと、今日の課題の前に、取り組んでいない前回を出さないといけないように見えるため。
-    if (previous && (!previous.item.status || previous.item.status === 'todo')) previous = null;
-    // いま開いている課題が、今日の課題より後の授業のとき（#3897・#3901）: 先生が前の授業日の課題を 📌 で今日の課題にした、
-    // または同じ授業日の前の時間の課題が今日の課題になった（📌 でも、📌 が無く第何時の小さいほうを選んだときも）。
-    // その課題は「前回」ではないので、前回にせず、下の「いまの課題」で出す（古い課題へも戻さない・#3864 と同じ）。
-    // 今日の課題の授業日が未定・読めない（鍵が null）ときは、後とは言えないので前回のまま。
-    const todayEntry = orderOf(todayItem, data.assignments.indexOf(todayItem));
-    if (
-        previous &&
-        previous.item.classroomId === currentClassroomId &&
-        todayEntry.key &&
-        isAfter(previous, todayEntry)
-    ) {
-        previous = null;
-    }
+    // 出すと、今日の課題の前に、取り組んでいない前回を出さないといけないように見えるため（さらに前の課題へもさかのぼらない）。
+    if (previous && isTodo(previous.item)) previous = null;
     const needsSubmitOf = (item) => item.status !== 'submitted' && item.status !== 'returned';
     // いま開いている課題が今日の課題でも前回でもないとき（#3854）: その課題も出さないと、続ける・出すができない。
     // 一覧に無い（アーカイブされた・読み違い）ときも、名前はセッションのもので出せるので classroomId だけで返す。
