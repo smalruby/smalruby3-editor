@@ -150,7 +150,8 @@ describe('a koshien AI written in the Japanese mode (#2732)', () => {
     const expectGoal = (state) => {
         expect(state.finished).toBe(true);
         expect(state.journal.filter((j) => j.kind === 'error')).toEqual([]);
-        expect(state.journal.some((j) => /ゴールしました/.test(j.text))).toBe(true);
+        // The VM has no language setting here, so the journal is in English (#4209).
+        expect(state.journal.some((j) => /Reached the goal!/.test(j.text))).toBe(true);
     };
 
     test.each(['meadow', 'canal', 'vault', 'maze'])(

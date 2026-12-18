@@ -11,7 +11,10 @@ const createMockRuntime = (mockConfig) => {
         getEditingTarget: () => ({
             getAllVariableNamesInScopeByType: () => [],
         }),
-        formatMessage: (messageData) => messageData.default || messageData.defaultMessage,
+        formatMessage: (messageData, values) =>
+            (messageData.default || messageData.defaultMessage).replace(/\{(\w+)\}/g, (all, key) =>
+                values && key in values ? String(values[key]) : all,
+            ),
         setup: () => ({
             locale: 'en',
             translations: {
@@ -291,7 +294,7 @@ test('Koshien Blocks', (t) => {
         blocks.getMapArea({ POSITION: '13:2' });
         const errors = journalOf(blocks).filter((e) => e.kind === 'error');
         st.equal(errors.length, before + 1, 'the over-limit call was journaled');
-        st.match(errors[errors.length - 1].text, /行動/);
+        st.match(errors[errors.length - 1].text, /no more actions/);
         blocks.turnOver({});
         blocks.getMapArea({ POSITION: '3:2' });
         st.equal(lastJournal(blocks).kind, 'action', 'the limit resets on turn over');
@@ -304,7 +307,7 @@ test('Koshien Blocks', (t) => {
         blocks.moveTo({ POSITION: '4:2' });
         blocks.moveTo({ POSITION: '5:2' });
         st.equal(lastJournal(blocks).kind, 'error');
-        st.match(lastJournal(blocks).text, /移動は1ターンに一度/);
+        st.match(lastJournal(blocks).text, /only one move per turn/);
         st.end();
     });
 
@@ -460,7 +463,7 @@ test('Koshien Blocks', (t) => {
         st.equal(state.game.turn, turn, 'the turn is kept');
         st.equal(state.stopped, true, 'the game is marked stopped');
         st.ok(journalOf(blocks).length > entries, 'the journal is kept (and says it was stopped)');
-        st.match(lastJournal(blocks).text, /止めました/);
+        st.match(lastJournal(blocks).text, /Stopped the AI/);
         st.notOk(blocks._client.isPracticeRunning(), 'the AI is not running any more');
 
         // A block clicked after the stop sends nothing, until the next game.
@@ -521,13 +524,13 @@ test('Koshien Blocks', (t) => {
             'no entry is numbered after turn 50',
         );
         st.notOk(
-            journal.some((e) => /ターン51/.test(e.text)),
-            'no entry says ターン51',
+            journal.some((e) => /turn 51/.test(e.text)),
+            'no entry says turn 51',
         );
         const last = journal.slice(-2);
-        st.match(last[0].text, /^ターン終了/, 'the last turn over is journaled');
+        st.match(last[0].text, /^End of turn/, 'the last turn over is journaled');
         st.equal(last[0].turn, 50);
-        st.match(last[1].text, /タイムアップ/, 'the time-up line comes last');
+        st.match(last[1].text, /time up/, 'the time-up line comes last');
         st.equal(last[1].turn, 50);
         st.end();
     });
@@ -541,7 +544,7 @@ test('Koshien Blocks', (t) => {
         pawn.y = 8;
         blocks.moveTo({ POSITION: '8:9' });
         blocks.turnOver({});
-        st.match(lastJournal(blocks).text, /ゴールしました/, 'the goal is journaled');
+        st.match(lastJournal(blocks).text, /Reached the goal/, 'the goal is journaled');
         const finishedAt = journalOf(blocks).length;
         const result = lastJournal(blocks).text;
         const game = JSON.stringify(blocks.runtime.koshienMockState.game);
@@ -554,7 +557,7 @@ test('Koshien Blocks', (t) => {
         }
         const added = journalOf(blocks).slice(finishedAt);
         st.equal(added.length, 1, 'only one line is added');
-        st.match(added[0].text, /ゲームは終わりました/);
+        st.match(added[0].text, /The game is over/);
         st.equal(added[0].kind, 'event');
         st.ok(added[0].turn <= 50);
         st.ok(
