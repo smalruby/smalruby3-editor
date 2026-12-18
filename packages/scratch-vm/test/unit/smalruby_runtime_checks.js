@@ -596,6 +596,11 @@ test('C7 judge: the n of 乱数(n) below 1', (t) => {
     t.same(judgeRandomBelowOne({ fromRandN: true, to: '-6' }), { n: -5, to: -6 }, '乱数(-5)');
     t.same(judgeRandomBelowOne({ fromRandN: true, to: 0.3 - 1 }), { n: 0.3, to: 0.3 - 1 }, '乱数(0.3): n is tidied');
     t.equal(judgeRandomBelowOne({ fromRandN: false, to: -1 }), null, 'a block not made from 乱数(n)');
+    // n of 1 or more that is not an integer: the block picks a decimal from 0 to n - 1, Ruby an integer (#4131).
+    t.same(judgeRandomBelowOne({ fromRandN: true, to: 0.5 }), { n: 1.5, to: 0.5 }, '乱数(1.5)');
+    t.same(judgeRandomBelowOne({ fromRandN: true, to: '1.5' }), { n: 2.5, to: 1.5 }, '乱数(2.5)');
+    t.same(judgeRandomBelowOne({ fromRandN: true, to: 1.2 - 1 }), { n: 1.2, to: 1.2 - 1 }, '乱数(1.2): n is tidied');
+    t.equal(judgeRandomBelowOne({ fromRandN: true, to: 10.0 - 1 }), null, '乱数(10.0) picks 0 to 9 as Ruby does');
     t.end();
 });
 
@@ -863,6 +868,8 @@ test('QUIET: the usual values take the short cut', (t) => {
     t.notOk(QUIET.operator_mathop({ OPERATOR: 'sqrt', NUM: -4 }, util));
     t.ok(QUIET.operator_random({ FROM: 1, TO: 10 }, util));
     t.notOk(QUIET.operator_random({ FROM: 0, TO: -1 }, util));
+    t.notOk(QUIET.operator_random({ FROM: 0, TO: 0.5 }, util), 'rand(1.5) takes the long way');
+    t.ok(QUIET.operator_random({ FROM: 1, TO: 1.5 }, util), 'not from 0: not rand(n)');
     t.ok(QUIET.operator_letter_of({ LETTER: '3', STRING: 'abc' }, util));
     t.notOk(QUIET.operator_letter_of({ LETTER: 4, STRING: 'abc' }, util));
     t.ok(QUIET.data_itemoflist({ INDEX: 3, LIST: list }, util));

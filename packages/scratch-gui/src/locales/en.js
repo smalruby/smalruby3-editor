@@ -1403,6 +1403,8 @@ export default {
         'with_screen_refresh do ... end can only be the only command in the body of until or while.\nPut it in a loop (until ... / while ...) with nothing else, or use 10.times.with_screen_refresh do / loop.with_screen_refresh do.',
     'gui.smalruby3.rubyToBlocksConverter.randomLiteralDecimal':
         'rand({ N }) cannot be used in Smalruby.\nThe n of rand(n) must be an integer of 1 or more (In Ruby, rand({ N }) gives a decimal from 0 up to 1).\nTo get a decimal, write rand.',
+    'gui.smalruby3.rubyToBlocksConverter.randomLiteralZero':
+        'rand({ N }) cannot be used in Smalruby.\nThe n of rand(n) must be an integer of 1 or more (In Ruby, rand({ N }) is always 0).',
     'gui.smalruby3.rubyToBlocksConverter.randomLiteralInteger':
         'rand({ N }) cannot be used in Smalruby.\nThe n of rand(n) must be an integer of 1 or more (In Ruby, rand({ N }) picks an integer from 0 to { TO }).',
     'gui.smalruby3.rubyToBlocksConverter.arrayLiteralReceiver':
@@ -2519,7 +2521,7 @@ export default {
     'gui.dnclRuntimeWarning.sqrtOfNegative':
         '{expression}: the square root of the negative number {value} cannot be found. It goes on with {result}.',
     'gui.dnclRuntimeWarning.randomBelowOne':
-        '{expression}: the n of 乱数(n) must be 1 or more. As n is {n}, it goes on with {range, select, pair {-1 or 0} integer {an integer from {to} to 0} other {a decimal from {to} to 0}}.',
+        '{expression}: the n of 乱数(n) must be an integer of 1 or more. As n is {n}, it goes on with {range, select, pair {-1 or 0} integer {an integer from {to} to 0} upper {a decimal from 0 to {to}} other {a decimal from {to} to 0}}.',
     'gui.dnclRuntimeWarning.cloneLimit':
         'There can be up to {limit} clones, and there are already {limit}. It goes on without making a clone.',
     'gui.dnclRuntimeWarning.nameNotFound':
@@ -2540,7 +2542,7 @@ export default {
     'gui.rubyRuntimeWarning.sqrtOfNegative':
         '{expression}: the square root of the negative number {value} cannot be found. {stopped, select, yes {It stopped here.} other {It goes on with {result}.}}',
     'gui.rubyRuntimeWarning.randomBelowOne':
-        '{expression}: in Smalruby, the n of rand(n) must be 1 or more. {stopped, select, yes {n is {n}. It stopped here.} other {As n is {n}, it goes on with {range, select, pair {-1 or 0} integer {an integer from {to} to 0} other {a decimal from {to} to 0}}.}}',
+        '{expression}: in Smalruby, the n of rand(n) must be an integer of 1 or more. {stopped, select, yes {n is {n}. It stopped here.} other {As n is {n}, it goes on with {range, select, pair {-1 or 0} integer {an integer from {to} to 0} upper {a decimal from 0 to {to}} other {a decimal from {to} to 0}}.}}',
     'gui.rubyRuntimeWarning.cloneLimit':
         '{expression}: there can be up to {limit} clones, and there are already {limit}. {stopped, select, yes {It stopped here.} other {It goes on without making a clone.}}',
     'gui.rubyRuntimeWarning.nameNotFound':
@@ -2571,14 +2573,14 @@ export default {
     'gui.rubyRuntimeWarning.rubyZeroDivisionError':
         'In Ruby, {operation, select, mod {%} other {/}} of an integer by 0 stops with ZeroDivisionError.',
     'gui.rubyRuntimeWarning.rubyDecimalDivision':
-        'In Ruby as well, {operation, select, mod {%} other {/}} of a decimal by 0 gives {result}.',
+        'In Ruby as well, {operation, select, mod {%} other {/}} by 0 gives {result} when a decimal is in it.',
     'gui.rubyRuntimeWarning.rubyTextNotNumber':
         'In Ruby, a string is not read as a number: make it a number with .to_i or .to_f before calculating.',
     'gui.rubyRuntimeWarning.rubyToI': 'In Ruby, it reads the digits at the start and gives {ruby}.',
     'gui.rubyRuntimeWarning.rubyNoMethodError': 'In Ruby, a string has no {method}, and it stops with NoMethodError.',
     'gui.rubyRuntimeWarning.rubyDomainError': 'In Ruby, it stops with Math::DomainError.',
     'gui.rubyRuntimeWarning.rubyRandom':
-        'In Ruby, rand({n}) {decimal, select, yes {gives a decimal from 0 up to 1.} other {picks an integer from 0 to {to}.}}',
+        'In Ruby, rand({n}) {kind, select, decimal {gives a decimal from 0 up to 1.} zero {gives 0.} pair {picks 0 or 1.} other {picks an integer from 0 to {to}.}}',
     'gui.rubyRuntimeWarning.stoppedRubyGoesOn':
         'It stopped because "Stop on violation" is on: Ruby does not stop here.',
     'gui.rubyRuntimeWarning.stoppedIndexError': 'IndexError is what fetch of Ruby raises for an index out of range.',

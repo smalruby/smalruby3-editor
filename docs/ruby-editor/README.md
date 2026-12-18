@@ -102,8 +102,8 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
 - **Ruby では正しいがブロックにできない直書きの `rand(n)`**: n を 1 以上の整数でない数で直書きした `rand(0)`・`rand(-5)`・`rand(0.5)`・`rand(1.5)` は、
   実行の前のブロックにするときに、一般の「命令がまちがっています」ではなく専用の文で知らせる
   （「rand(0) はスモウルビーでは使えません。rand(n) の n は 1 以上の整数にします（Ruby の rand(0) は 0 以上 1 未満の小数）。小数がほしいときは rand と書きます。」。
-  `rand(-5)` は「Ruby の rand(-5) は 0 から 4 までの整数」。翻訳キーは `gui.smalruby3.rubyToBlocksConverter.randomLiteralDecimal` / `randomLiteralInteger`）。
-  変数で渡した `rand(@n)` はブロックにして、実行したときに C7 で知らせる。
+  `rand(-5)` は「Ruby の rand(-5) は 0 から 4 までの整数」、`rand(1.5)`・`rand(-1.5)` は「Ruby の rand(1.5) はいつも 0」。翻訳キーは `gui.smalruby3.rubyToBlocksConverter.randomLiteralDecimal` / `randomLiteralZero` / `randomLiteralInteger`）。
+  変数で渡した `rand(@n)` はブロックにして、実行したときに C7 で知らせる（n が 1.5 のような 1 以上の小数のときも。ブロックは 0 から 0.5 までの小数を選ぶが、Ruby の `rand(1.5)` は 0）。
 - **入れる時**: ルビータブの実行ボタン、またはルビータブを開いているときの緑の旗。ハット（`when_flag_clicked` など）・
   メッセージ・クローンで動くスクリプトも、そのあいだは全部見張る。
 - **切る時**: 次の実行をほかのタブ（コード・コスチューム・日本語タブなど）で始めたとき、ルビータブを離れたとき、
@@ -240,7 +240,7 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
   （`ruby-runtime-warning-exception`。行の分からない警告もここで分かる）。
 - **止めたときの文**: 止まった行の文は、続け方（「結果を Infinity として続けます。」など）のところを「ここで止めました。」に替える
   （例: 「100 / 0: 0 で割ることはできません。ここで止めました。」）。何がまちがいかと、Ruby ではどうなるかの文はそのまま残す。
-  小数の 0 割り（`100.5 / 0`）は Ruby でも Infinity になるので「できません」と書かない（「100.5 / 0: 0 で割ったので、結果は Infinity です。ここで止めました。止めたのは…Ruby ではここで止まりません。Ruby でも、小数を 0 で割る（/）と Infinity になります。」）。
+  小数の 0 割り（`100.5 / 0`）は Ruby でも Infinity になるので「できません」と書かない（「100.5 / 0: 0 で割ったので、結果は Infinity です。ここで止めました。止めたのは…Ruby ではここで止まりません。Ruby でも、小数が入っていれば、0 で割る（/）と Infinity になります。」）。
   **Ruby では止まらないもの**（範囲の外を読む・`.to_i`・`rand(0)` など）は、止まったことと「Ruby では nil になります。」が
   食い違わないよう、「ここで止めました。」のあとに「止めたのは「違反で停止」がオンだからで、Ruby ではここで止まりません。」を
   入れてから Ruby ではどうなるかを続ける（例: 「@list[5]: 添字 5 は範囲の外です。…ここで止めました。止めたのは「違反で停止」が
@@ -261,7 +261,7 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
   | C4 計算に数でない文字列 | `TypeError` | — |
   | C5 数でない文字列を整数に | `RuntimeError`（Ruby の `.to_i` は止まらない）。`.floor` は `NoMethodError` | `.floor` は `undefined method 'floor' for an instance of String` |
   | C6 負の数の平方根 | `Math::DomainError` | `Numerical argument is out of domain - "sqrt"` |
-  | C7 `rand(n)` の n が 1 より小さい | `RuntimeError`（Ruby の `rand(n)` は止まらない） | — |
+  | C7 `rand(n)` の n が 1 以上の整数でない | `RuntimeError`（Ruby の `rand(n)` は止まらない） | — |
   | C8〜C10 | `RuntimeError` | — |
 
 ### 一度も代入していない変数・リスト

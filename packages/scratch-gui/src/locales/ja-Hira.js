@@ -1682,6 +1682,8 @@ export default {
         'with_screen_refresh do ... end は、until / while のなかにそれだけをかいたときにしかつかえません。\nuntil ... / while ... のなかにそれだけをかくか、10.times.with_screen_refresh do / loop.with_screen_refresh do をつかってください。',
     'gui.smalruby3.rubyToBlocksConverter.randomLiteralDecimal':
         'rand({ N }) はスモウルビーではつかえません。\nrand(n) の n は 1 いじょうのせいすうにします（Ruby の rand({ N }) は 0 いじょう 1 みまんのしょうすう）。\nしょうすうがほしいときは rand とかきます。',
+    'gui.smalruby3.rubyToBlocksConverter.randomLiteralZero':
+        'rand({ N }) はスモウルビーではつかえません。\nrand(n) の n は 1 いじょうのせいすうにします（Ruby の rand({ N }) はいつも 0）。',
     'gui.smalruby3.rubyToBlocksConverter.randomLiteralInteger':
         'rand({ N }) はスモウルビーではつかえません。\nrand(n) の n は 1 いじょうのせいすうにします（Ruby の rand({ N }) は 0 から { TO } までのせいすう）。',
     'gui.smalruby3.rubyToBlocksConverter.arrayLiteralReceiver':
@@ -2955,7 +2957,7 @@ export default {
     'gui.dnclRuntimeWarning.sqrtOfNegative':
         '{expression}: ふの かず {value} の へいほうこんは もとめられません。{result} として つづけます。',
     'gui.dnclRuntimeWarning.randomBelowOne':
-        '{expression}: 乱数(n) の n は 1 いじょうに します。n が {n} なので、{range, select, pair {-1 か 0 の どちらか} integer {{to} から 0 までの どれかの せいすう} other {{to} から 0 までの しょうすう}}に して つづけます。',
+        '{expression}: 乱数(n) の n は 1 いじょうの せいすうに します。n が {n} なので、{range, select, pair {-1 か 0 の どちらか} integer {{to} から 0 までの どれかの せいすう} upper {0 から {to} までの しょうすう} other {{to} から 0 までの しょうすう}}に して つづけます。',
     'gui.dnclRuntimeWarning.cloneLimit':
         'クローンは {limit} こまでです。もう {limit} こ あるので、クローンを つくらずに つづけます。',
     'gui.dnclRuntimeWarning.nameNotFound':
@@ -2976,7 +2978,7 @@ export default {
     'gui.rubyRuntimeWarning.sqrtOfNegative':
         '{expression}: ふの かず {value} の へいほうこんは もとめられません。{stopped, select, yes {ここで とめました。} other {{result} として つづけます。}}',
     'gui.rubyRuntimeWarning.randomBelowOne':
-        '{expression}: スモウルビーでは rand(n) の n は 1 いじょうに します。n が {n} なので、{stopped, select, yes {ここで とめました。} other {{range, select, pair {-1 か 0 の どちらか} integer {{to} から 0 までの どれかの せいすう} other {{to} から 0 までの しょうすう}}に して つづけます。}}',
+        '{expression}: スモウルビーでは rand(n) の n は 1 いじょうの せいすうに します。n が {n} なので、{stopped, select, yes {ここで とめました。} other {{range, select, pair {-1 か 0 の どちらか} integer {{to} から 0 までの どれかの せいすう} upper {0 から {to} までの しょうすう} other {{to} から 0 までの しょうすう}}に して つづけます。}}',
     'gui.rubyRuntimeWarning.cloneLimit':
         '{expression}: クローンは {limit} こまでです。もう {limit} こ あるので、{stopped, select, yes {ここで とめました。} other {クローンを つくらずに つづけます。}}',
     'gui.rubyRuntimeWarning.nameNotFound':
@@ -3007,7 +3009,7 @@ export default {
     'gui.rubyRuntimeWarning.rubyZeroDivisionError':
         'Ruby では、せいすうを 0 で {operation, select, mod {わった あまり（%）} other {わる（/）}}と ZeroDivisionError で とまります。',
     'gui.rubyRuntimeWarning.rubyDecimalDivision':
-        'Ruby でも、しょうすうを 0 で {operation, select, mod {わった あまり（%）は} other {わる（/）と}} {result} に なります。',
+        'Ruby でも、しょうすうが はいって いれば、0 で {operation, select, mod {わった あまり（%）は} other {わる（/）と}} {result} に なります。',
     'gui.rubyRuntimeWarning.rubyTextNotNumber':
         'Ruby では もじれつを かずとして よみません。.to_i や .to_f で かずに してから けいさんします。',
     'gui.rubyRuntimeWarning.rubyToI': 'Ruby では せんとうの すうじを よんで {ruby} に なります。',
@@ -3015,7 +3017,7 @@ export default {
         'Ruby では もじれつに {method} は なく、NoMethodError で とまります。',
     'gui.rubyRuntimeWarning.rubyDomainError': 'Ruby では Math::DomainError で とまります。',
     'gui.rubyRuntimeWarning.rubyRandom':
-        'Ruby では rand({n}) は {decimal, select, yes {0 いじょう 1 みまんの しょうすうに なります。} other {0 から {to} までの せいすうに なります。}}',
+        'Ruby では rand({n}) は {kind, select, decimal {0 いじょう 1 みまんの しょうすうに なります。} zero {0 に なります。} pair {0 か 1 の せいすうに なります。} other {0 から {to} までの せいすうに なります。}}',
     'gui.rubyRuntimeWarning.stoppedRubyGoesOn':
         'とめたのは「いはんでていし」が オンだからで、Ruby では ここで とまりません。',
     'gui.rubyRuntimeWarning.stoppedIndexError':
