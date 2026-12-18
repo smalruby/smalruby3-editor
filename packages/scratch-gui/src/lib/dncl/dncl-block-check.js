@@ -244,6 +244,57 @@ const randomLiteralOf = (line) => {
 };
 
 /**
+ * The id of the error for an array added to an array with `+=` (`Data += [3]`). The converter
+ * tells it in the words of Ruby (the `@_array_Data_.push(3)` of the Ruby tab, issue #4107); the
+ * Japanese tab tells to add the elements with `を追加する` instead.
+ */
+const LIST_PLUS_ASSIGN_ERROR_ID = 'listPlusAssign';
+
+const LIST_PLUS_ASSIGN_RE = new RegExp(`^(${NAME_PATTERN})\\s*\\+=\\s*(\\[.*\\])$`, 'u');
+
+/**
+ * The elements of an array literal, or null when the code is not one array literal
+ * (`[1] + [2]` is two).
+ * @param {string} code - The code, `[` first and `]` last.
+ * @returns {?Array<string>} The trimmed elements (none for `[]`).
+ */
+const arrayLiteralElements = (code) => {
+    let depth = 0;
+    let i = 0;
+    while (i < code.length) {
+        const end = stringEndAt(code, i);
+        if (end !== -1) {
+            i = end;
+            continue;
+        }
+        const ch = code[i];
+        if (ch === '(' || ch === '[') depth++;
+        else if (ch === ')' || ch === ']') {
+            depth--;
+            if (depth === 0 && i !== code.length - 1) return null;
+        }
+        i++;
+    }
+    return splitTopLevelCommas(code.substring(1, code.length - 1)).filter(Boolean);
+};
+
+/**
+ * How to add the first element of an array added to an array with `+=` on a line
+ * (`Data += [3, 4]` → `Data に 3 を追加する`), as the converter does not make a block of it.
+ * `Data += []` is left to the words of the converter, as the converter does.
+ * @param {string} line - A line of the Japanese.
+ * @returns {?{example: string}} The example, or null when the line does not add an array with
+ *     elements to an array with `+=`.
+ */
+const listPlusAssignExample = (line) => {
+    const match = jaCodeOfLine(line).match(LIST_PLUS_ASSIGN_RE);
+    if (!match) return null;
+    const elements = arrayLiteralElements(match[2]);
+    if (!elements || elements.length === 0) return null;
+    return { example: `${match[1]} に ${elements[0]} を追加する` };
+};
+
+/**
  * Give the id `stringPlusNumber` to the errors on a line that joins a string
  * literal and a number literal with `+`, and the `example` of how to write it
  * (`stringPlusNumberExample`), so the editor says how to write it.
@@ -262,8 +313,9 @@ const withStringPlusNumberIds = (errors, lines) =>
 /**
  * Give the errors of a line the id of the words the Japanese tab tells them in: a `+` of a
  * string and a number literal (`stringPlusNumber`) and several variables assigned at once
- * (`multipleAssignment`), with the `example` of how to write it, and `乱数(n)` with a number n that
- * is not an integer of 1 or more (`randomLiteral`, with `random` of `randomLiteralOf`). The other
+ * (`multipleAssignment`), with the `example` of how to write it, `乱数(n)` with a number n that
+ * is not an integer of 1 or more (`randomLiteral`, with `random` of `randomLiteralOf`) and an array
+ * added to an array with `+=` (`listPlusAssign`, with the `example` of `を追加する`). The other
  * errors keep the words of the converter.
  * @param {Array<object>} errors - Errors with `row` from 0 on the Japanese lines.
  * @param {Array<string>} lines - The lines of the Japanese.
@@ -276,7 +328,9 @@ const withJapaneseErrorIds = (errors, lines) =>
         const found = multipleAssignmentExample(line, lines.join('\n'));
         if (found) return { ...err, id: MULTIPLE_ASSIGNMENT_ERROR_ID, example: found.example };
         const random = randomLiteralOf(line);
-        return random ? { ...err, id: RANDOM_LITERAL_ERROR_ID, random } : err;
+        if (random) return { ...err, id: RANDOM_LITERAL_ERROR_ID, random };
+        const listPlus = listPlusAssignExample(line);
+        return listPlus ? { ...err, id: LIST_PLUS_ASSIGN_ERROR_ID, example: listPlus.example } : err;
     });
 
 /**
@@ -305,6 +359,8 @@ const japaneseBlockErrors = async (dncl, convert) => {
 export {
     japaneseBlockErrors,
     joinsStringAndNumber,
+    LIST_PLUS_ASSIGN_ERROR_ID,
+    listPlusAssignExample,
     MULTIPLE_ASSIGNMENT_ERROR_ID,
     multipleAssignmentExample,
     RANDOM_LITERAL_ERROR_ID,
