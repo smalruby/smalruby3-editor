@@ -5250,17 +5250,19 @@ $seat-tile-min: 36px;
 }
 
 /* 保存期限の切れた行: 名前・印・数・日付を薄くし、行の地を沈める（dim=on）。札と 📌 は薄くしない
-   （札は灰色で十分に沈み、📌 は押せないことを別に薄くして出している）。 */
+   （札は灰色で十分に沈み、📌 は押せないことを別に薄くして出している）。
+   薄くするのは閉じた行（.board-row-main）の中だけ。開いた中の参加コード・数（.board-row-detail の
+   .board-row-meta）は読むための値なので薄くしない。 */
 .board-row-expired .board-row-main {
     background: $color-expired-row-background;
 }
 
-.board-row-expired .board-row-name,
-.board-row-expired .board-row-lesson-mark,
-.board-row-expired .board-row-standard-mark,
-.board-row-expired .board-row-share-suggested,
-.board-row-expired .board-row-tags,
-.board-row-expired .board-row-meta {
+.board-row-expired .board-row-main .board-row-name,
+.board-row-expired .board-row-main .board-row-lesson-mark,
+.board-row-expired .board-row-main .board-row-standard-mark,
+.board-row-expired .board-row-main .board-row-share-suggested,
+.board-row-expired .board-row-main .board-row-tags,
+.board-row-expired .board-row-main .board-row-meta {
     opacity: 0.55;
 }
 
