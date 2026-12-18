@@ -107,7 +107,7 @@
     "throttled-queue": "^2.1.4",
     "tslog": "4.10.2",
     "util": "^0.12.5",
-    "uuid": "14.0.1",
+    "uuid": "14.0.2",
     "web-serial-binding": "github:jaz303/web-serial-binding"
   },
   "devDependencies": {

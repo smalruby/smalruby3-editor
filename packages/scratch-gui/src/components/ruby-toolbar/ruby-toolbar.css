@@ -13,6 +13,14 @@
     gap: $space;
 }
 
+/*
+ * 日本語タブ（Issue #3556）: ツールバーの中身の幅で、エディタの欄と右の列を押し広げない（1024×768 の iPad の横持ちで
+ * 右の列が画面からはみ出した）。中身が欄に入りきらないときは、ruby-toolbar.jsx が「問題の約束」を緑の帯と ⋯ メニューへ移す。
+ */
+.toolbarJapanese {
+    contain: inline-size;
+}
+
 .toolbarPart {
     display: flex;
     align-items: center;

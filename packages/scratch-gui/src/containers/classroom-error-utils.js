@@ -221,6 +221,22 @@ const switchSeatErrorTitle = (intl) =>
     });
 
 /**
+ * Error shown when 「出席番号がちがう」 cannot go back to the seat selection because the
+ * assignment the student is in has no join code (the teacher removed it, #3871): says why and
+ * what to do instead of doing nothing.
+ * @param {object} intl - react-intl intl object
+ * @returns {string} Localized message
+ */
+const switchSeatNoJoinCodeError = (intl) =>
+    intl.formatMessage({
+        defaultMessage:
+            'This assignment has no join code now, so you cannot pick your seat again here. Please tell your teacher your seat number.',
+        description:
+            'Error shown when a joined student pressed "Wrong seat number" but the assignment has no join code to go back to the seat selection with',
+        id: 'gui.classroom.error.switchSeatNoJoinCode',
+    });
+
+/**
  * If the error represents a kick (verify-session returned 410 with
  * reason='kicked'), return the kick context so the UI can navigate the
  * student back into seat selection for the same classroom. Returns null
@@ -241,5 +257,5 @@ const extractKickReason = (err) => {
     };
 };
 
-export { translateError, extractKickReason, joinErrorTitle, switchSeatErrorTitle };
+export { translateError, extractKickReason, joinErrorTitle, switchSeatErrorTitle, switchSeatNoJoinCodeError };
 export default translateError;
