@@ -845,6 +845,8 @@ class MockGame {
         return {
             mapId: this._mapId,
             turn: this._turn,
+            // the last turn of a match: the GUI shows "turn N / maxTurn" and keeps no copy of its own (#4094)
+            maxTurn: MAX_TURN,
             over: this._over,
             goal: this._goal.slice(),
             rows,
