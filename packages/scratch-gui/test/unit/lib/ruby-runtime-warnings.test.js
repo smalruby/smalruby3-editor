@@ -359,17 +359,38 @@ describe('describeRubyViolation (C3, C4)', () => {
         );
     });
 
-    test('adds no note when Ruby divides a decimal by 0 as well', () => {
-        const event = (left, right) => ({
+    test('tells that Ruby divides a decimal by 0 the same, not that it cannot divide (issue #4105)', () => {
+        const event = (left, right, operation = 'divide', result = 'Infinity') => ({
             checkId: 'C3',
             message: 'divisionByZero',
             blockId: 'div',
-            values: { operation: 'divide', left, right, result: 'Infinity' },
+            values: { operation, left, right, result },
         });
-        // `7.5 / 0` and `7 / 0.0` are Infinity in Ruby too.
-        expect(text(event('7.5', 0))).toBe('7.5 / 0: it cannot divide by 0. It goes on with Infinity as the result.');
-        expect(text(event(7, '0.0'))).not.toMatch(/In Ruby/);
+        // `7.5 / 0` and `7 / 0.0` are Infinity in Ruby too, `7.5 % 0` NaN: Ruby does not stop.
+        expect(text(event('7.5', 0))).toBe(
+            '7.5 / 0: it divided by 0, so the result is Infinity. In Ruby as well, / of a decimal by 0 gives Infinity.',
+        );
+        expect(text(event('7.5', 0), jaIntl)).toBe(
+            '7.5 / 0: 0 で割ったので、結果は Infinity です。Ruby でも、小数を 0 で割る（/）と Infinity になります。',
+        );
+        expect(text(event(7, '0.0'), jaIntl)).toBe(
+            '7 / 0.0: 0 で割ったので、結果は Infinity です。Ruby でも、小数を 0 で割る（/）と Infinity になります。',
+        );
+        expect(text(event('-7.5', 0, 'divide', '-Infinity'), jaIntl)).toMatch(
+            /結果は -Infinity です。.*と -Infinity になります。$/,
+        );
+        expect(text(event('7.5', 0, 'mod', 'NaN'), jaIntl)).toBe(
+            '7.5 % 0: 0 で割った余りは NaN です。Ruby でも、小数を 0 で割った余り（%）は NaN になります。',
+        );
+        expect(text(event('7.5', 0), jaHiraIntl)).toBe(
+            '7.5 / 0: 0 で わったので、けっかは Infinity です。Ruby でも、しょうすうを 0 で わる（/）と Infinity に なります。',
+        );
+        for (const words of [text(event('7.5', 0)), text(event('7.5', 0), jaIntl)]) {
+            expect(words).not.toMatch(/cannot|できません|ZeroDivisionError/);
+        }
         expect(text(event(7, '0'))).toMatch(/ZeroDivisionError/);
+        // Not a number: Ruby stops with TypeError (C4 tells it), so no word of how Ruby divides.
+        expect(text(event('abc', 0, 'divide', 'NaN'))).not.toMatch(/In Ruby/);
     });
 
     test('tells a calculation with a string and how to make it a number in Ruby', () => {
@@ -582,7 +603,7 @@ describe('describeRubyViolation', () => {
         const keys = (messages) => Object.keys(messages).filter((key) => key.startsWith('gui.rubyRuntimeWarning.'));
         expect(keys(ja).sort()).toEqual(keys(en).sort());
         expect(keys(jaHira).sort()).toEqual(keys(en).sort());
-        expect(keys(en)).toHaveLength(27);
+        expect(keys(en)).toHaveLength(28);
     });
 });
 
@@ -727,7 +748,11 @@ describe('rubyRuntimeWarningText (the stop mode)', () => {
         }
         // A decimal does not stop in Ruby: 100.5 / 0 is Infinity.
         const decimal = { ...events.C3, values: { ...events.C3.values, left: '100.5' } };
-        expect(stoppedText(decimal, jaIntl)).toContain('Ruby ではここで止まりません。');
+        expect(stoppedText(decimal, jaIntl)).toBe(
+            '100.5 / 0: 0 で割ったので、結果は Infinity です。ここで止めました。' +
+                '止めたのは「違反で停止」がオンだからで、Ruby ではここで止まりません。' +
+                'Ruby でも、小数を 0 で割る（/）と Infinity になります。',
+        );
         // Replacing far below the start stops in Ruby as well (`a[-4] = x` of 3 items).
         expect(stoppedText(listEvent('replace', -3, 3), jaIntl)).not.toContain('違反で停止');
         expect(stoppedText(listEvent('replace', -3, 3), jaIntl)).toMatch(

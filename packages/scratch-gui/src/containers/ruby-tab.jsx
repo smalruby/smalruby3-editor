@@ -33,6 +33,7 @@ import { findArrayIndexHints } from '../lib/dncl/dncl-array-index-hint';
 import {
     japaneseBlockErrors,
     MULTIPLE_ASSIGNMENT_ERROR_ID,
+    RANDOM_LITERAL_ERROR_ID,
     STRING_PLUS_NUMBER_ERROR_ID,
     withJapaneseErrorIds,
 } from '../lib/dncl/dncl-block-check';
@@ -544,9 +545,9 @@ const RubyTab = (props) => {
     };
 
     // The words of the errors on the Japanese lines. A `+` of a string and a number literal
-    // (Issue #2547) and several variables assigned at once (B21 of #1731) say how to write them,
-    // and a line with `//` tells to use `#` (Issue #1192); the others keep the words of the
-    // converter. The conversion of the Code tab and the check of the blocks while writing both
+    // (Issue #2547), several variables assigned at once (B21 of #1731) and `乱数(0)` (issue #4105)
+    // say how to write them, and a line with `//` tells to use `#` (Issue #1192); the others keep
+    // the words of the converter. The conversion of the Code tab and the check of the blocks while writing both
     // use it, so they say the same words.
     const withJapaneseErrorWords = (errors) => {
         const lines = editorRef.current.getModel().getLinesContent();
@@ -576,6 +577,16 @@ const RubyTab = (props) => {
                       defaultMessage:
                           'Several variables cannot be assigned at once with ",". Assign them one by one.',
                   });
+        // `乱数(0)` is told with `乱数`, not with the `rand(0)` of the converter (issue #4105).
+        const randomLiteral = ({ n, decimal }) =>
+            intlRef.current.formatMessage(
+                {
+                    id: 'gui.rubyTab.dnclRandomLiteralError',
+                    defaultMessage:
+                        '乱数({n}) cannot be used. The n of 乱数(n) must be an integer of 1 or more.{decimal, select, yes { To get a decimal, write 乱数().} other {}}',
+                },
+                { n, decimal: decimal ? 'yes' : 'no' },
+            );
         const hint = intlRef.current.formatMessage({
             id: 'gui.rubyTab.dnclDoubleSlashHint',
             defaultMessage: 'In Smalruby, // is not a comment (it is integer division). Use # for comments.',
@@ -583,6 +594,7 @@ const RubyTab = (props) => {
         const worded = withJapaneseErrorIds(errors, lines).map((err) => {
             if (err.id === STRING_PLUS_NUMBER_ERROR_ID) return { ...err, text: stringPlusNumber(err.example) };
             if (err.id === MULTIPLE_ASSIGNMENT_ERROR_ID) return { ...err, text: multipleAssignment(err.example) };
+            if (err.id === RANDOM_LITERAL_ERROR_ID) return { ...err, text: randomLiteral(err.random) };
             return err;
         });
         return withDoubleSlashHint(worded, lines, hint);

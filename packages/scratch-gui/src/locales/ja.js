@@ -1632,6 +1632,10 @@ export default {
         '「{ SOURCE }」は命令がまちがっています。\nつづりを確認するか、対応しているブロックを使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.withScreenRefreshOutsideLoop':
         'with_screen_refresh do ... end は、until / while の中にそれだけを書いたときにしか使えません。\nuntil ... / while ... の中にそれだけを書くか、10.times.with_screen_refresh do / loop.with_screen_refresh do を使ってください。',
+    'gui.smalruby3.rubyToBlocksConverter.randomLiteralDecimal':
+        'rand({ N }) はスモウルビーでは使えません。\nrand(n) の n は 1 以上の整数にします（Ruby の rand({ N }) は 0 以上 1 未満の小数）。\n小数がほしいときは rand と書きます。',
+    'gui.smalruby3.rubyToBlocksConverter.randomLiteralInteger':
+        'rand({ N }) はスモウルビーでは使えません。\nrand(n) の n は 1 以上の整数にします（Ruby の rand({ N }) は 0 から { TO } までの整数）。',
     'gui.smalruby3.rubyToBlocksConverter.arrayLiteralReceiver':
         '配列（[...]）に直接「{ METHOD }」は使えません。\n先に配列を変数に入れてから（例: a = [1, 2]）、a.{ METHOD } のように使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.hashValueNotSupported':
@@ -2588,6 +2592,8 @@ export default {
         '「{name}」は定義されていない関数です。「関数 {name}(…):」で定義してください。',
     'gui.rubyTab.dnclStringPlusNumberError':
         '文字列と数を「+」でつなぐときは、数を「文字列({number})」のように文字列にしてください（例: {fixed}）。数を「{inline}」のように文字列の中に書いてもかまいません。',
+    'gui.rubyTab.dnclRandomLiteralError':
+        '乱数({n}) は使えません。乱数(n) の n は 1 以上の整数にします。{decimal, select, yes {小数がほしいときは 乱数() と書きます。} other {}}',
     'gui.rubyTab.dnclMultipleAssignmentError':
         '「,」で区切って、いくつかの変数にまとめて代入することはできません。1 つずつ代入してください（例: {example}）。',
     'gui.rubyTab.dnclMultipleAssignmentErrorNoExample':
@@ -2890,7 +2896,7 @@ export default {
     'gui.rubyRuntimeWarning.listLimit':
         '{expression}: 配列の要素は {limit} 個までです。{name} はもう {length} 個なので、{stopped, select, yes {ここで止めました。} other {{result, select, add {追加せずに続けます。} item {挿入せずに続けます。} other {挿入して、最後の要素を消して続けます。}}}}',
     'gui.rubyRuntimeWarning.divisionByZero':
-        '{expression}: {operation, select, mod {0 で割った余りは求められません。} other {0 で割ることはできません。}}{stopped, select, yes {ここで止めました。} other {結果を {result} として続けます。}}',
+        '{expression}: {decimal, select, yes {{operation, select, mod {0 で割った余りは {result} です。} other {0 で割ったので、結果は {result} です。}}{stopped, select, yes {ここで止めました。} other {}}} other {{operation, select, mod {0 で割った余りは求められません。} other {0 で割ることはできません。}}{stopped, select, yes {ここで止めました。} other {結果を {result} として続けます。}}}}',
     'gui.rubyRuntimeWarning.textInCalculation':
         '{expression}: {count, select, two {{first} と {second} は} other {{first} は}}数ではありません。{stopped, select, yes {ここで止めました。} other {0 として計算して続けます。}}',
     'gui.rubyRuntimeWarning.textToInteger':
@@ -2928,6 +2934,8 @@ export default {
     'gui.rubyRuntimeWarning.rubyNoLimit': 'Ruby の配列には、この上限はありません。',
     'gui.rubyRuntimeWarning.rubyZeroDivisionError':
         'Ruby では、整数を 0 で{operation, select, mod {割った余り（%）} other {割る（/）}}と ZeroDivisionError で止まります。',
+    'gui.rubyRuntimeWarning.rubyDecimalDivision':
+        'Ruby でも、小数を 0 で{operation, select, mod {割った余り（%）は} other {割る（/）と}} {result} になります。',
     'gui.rubyRuntimeWarning.rubyTextNotNumber':
         'Ruby では文字列を数として読みません。.to_i や .to_f で数にしてから計算します。',
     'gui.rubyRuntimeWarning.rubyToI': 'Ruby では先頭の数字を読んで {ruby} になります。',
