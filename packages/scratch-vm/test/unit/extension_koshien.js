@@ -354,6 +354,41 @@ test('Koshien Blocks', (t) => {
         st.end();
     });
 
+    t.test('a refusal for a position not seen yet (null) names it, not "(null)" (#4036)', (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
+        connectDefault(blocks);
+        const notSeen = 'まだ見ていない座標（nil）';
+        blocks.moveTo({ POSITION: null });
+        st.equal(lastJournal(blocks).kind, 'error');
+        st.equal(lastJournal(blocks).text, `移動 (${notSeen}): 移動できない座標です`);
+        blocks.moveTo({ POSITION: null });
+        st.match(lastJournal(blocks).text, `移動 (${notSeen}): 移動は1ターンに一度`);
+        blocks.getMapArea({ POSITION: null });
+        st.equal(lastJournal(blocks).text, `マップ取得 (${notSeen}): 指定された座標はマップ上に存在しません`);
+        blocks.turnOver({});
+        blocks.setItem({ ITEM: 'dynamite', POSITION: null });
+        st.equal(lastJournal(blocks).text, `ダイナマイト設置 (${notSeen}): ダイナマイトを設置できない座標です`);
+        blocks.setItem({ ITEM: 'bomb', POSITION: null });
+        st.equal(lastJournal(blocks).text, `ばくだん設置 (${notSeen}): 爆弾を設置できない座標です`);
+        const state = blocks.runtime.koshienMockState;
+        st.notOk(state.halted, 'the AI is not stopped');
+        st.notOk(state.finished, 'the game goes on');
+        st.end();
+    });
+
+    t.test('a refusal for an ordinary out-of-range position still shows it as is (#4036)', (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
+        connectDefault(blocks);
+        blocks.getMapArea({ POSITION: '20:20' });
+        st.equal(lastJournal(blocks).text, 'マップ取得 (20:20): 指定された座標はマップ上に存在しません');
+        blocks.moveTo({ POSITION: 'a:b' });
+        st.equal(lastJournal(blocks).text, '移動 (a:b): 移動できない座標です');
+        blocks.turnOver({});
+        blocks.setItem({ ITEM: 'dynamite', POSITION: '-1:0' });
+        st.equal(lastJournal(blocks).text, 'ダイナマイト設置 (-1:0): ダイナマイトを設置できない座標です');
+        st.end();
+    });
+
     t.test('setItem places dynamite next to the player', (st) => {
         const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
         connectDefault(blocks);
