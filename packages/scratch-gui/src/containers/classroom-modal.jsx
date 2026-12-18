@@ -57,6 +57,8 @@ import {
     setSubmissionStatus,
     setRubyteeEnabled,
     clearStudentSubmitRequest,
+    setStudentJoinCodeDraft,
+    setStudentSeatDraft,
 } from '../reducers/classroom.js';
 import { reloadProgress, requestProgressSend } from '../reducers/lesson-mode.js';
 import { setProjectTitle } from '../reducers/project-title.js';
@@ -80,6 +82,17 @@ import { useStandardIndex } from './use-standard-source.js';
 import useStudentAssignment from './use-student-assignment.js';
 import useStudentSubmit from './use-student-submit.js';
 import useSwitchKickRequestPolling from './use-switch-kick-request-polling.js';
+
+/**
+ * The seat picked before a remount (#4144), if it can still be picked in the class looked up again.
+ * @param {?number} seat - the seat picked before, if any
+ * @param {{studentCount: number, takenSeats: Array<number>}} data - the lookup of the class
+ * @returns {?number} the seat to pick again, or null
+ */
+const restorableSeat = (seat, data) => {
+    if (!Number.isInteger(seat) || seat < 1 || seat > data.studentCount) return null;
+    return (data.takenSeats || []).includes(seat) ? null : seat;
+};
 
 const ClassroomModal = ({ targetCodeToBlocks }) => {
     const dispatch = useDispatch();
@@ -311,6 +324,20 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
 
     // --- Join with code ---
 
+    // What the student was entering, kept in redux outside <GUI> (#4144): a switch PC <-> mobile
+    // makes this container again, so its own state would start over. The join code typed so far
+    // goes to the join form; the seat selection on the way is looked up again on mount (below).
+    const joinCodeDraft = classroomState.studentJoinCodeDraft || '';
+    const handleJoinCodeDraftChange = useCallback((code) => dispatch(setStudentJoinCodeDraft(code)), [dispatch]);
+    // Read once: the seat selection this container was on before it was made again.
+    const remountSeatDraftRef = useRef(phase === 'student-join' ? classroomState.studentSeatDraft || null : null);
+    // The picked seat of the seat selection, if the lookup is the one kept for the remount.
+    const restoreOptionsFor = (joinCode) => {
+        const draft = remountSeatDraftRef.current;
+        remountSeatDraftRef.current = null;
+        return draft && draft.joinCode === joinCode ? { restoreSeat: draft.selectedSeat } : null;
+    };
+
     const joinErrorTitle = useCallback(() => formatJoinErrorTitle(intl), [intl]);
     // 「出席番号がちがう」failed: the student is still joined (#1924 Q1).
     const switchSeatTitle = useCallback(() => switchSeatErrorTitle(intl), [intl]);
@@ -339,7 +366,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             setPreviousSeat(loadLastSeat(seatKey, data.studentCount));
             setSeatCount(data.studentCount);
             setTakenSeats(data.takenSeats || []);
-            setSelectedSeat(null);
+            setSelectedSeat(restorableSeat(options && options.restoreSeat, data));
             setPhase('student-seat');
             // A remount (PC <-> mobile layout) looks the class up again: one view, timed from the first.
             const seatView = noteClassroomStudentView('seat', activeNow());
@@ -402,6 +429,24 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         },
         [clearError],
     );
+
+    // Keep the seat selection in redux while it is shown, and forget it once left (#4144).
+    const seatDraftPhaseRef = useRef(phase);
+    useEffect(() => {
+        // Made again somewhere else than the join screen (joined meanwhile, a seat change of a
+        // joined student): the seat selection kept before is not taken up, so it is not kept either.
+        if (!remountSeatDraftRef.current && classroomState.studentSeatDraft && phase !== 'student-seat') {
+            dispatch(setStudentSeatDraft(null));
+        }
+    }, []); // Run once on mount
+    useEffect(() => {
+        if (phase === 'student-seat' && pendingJoinCode) {
+            dispatch(setStudentSeatDraft({ joinCode: pendingJoinCode, selectedSeat }));
+        } else if (seatDraftPhaseRef.current === 'student-seat') {
+            dispatch(setStudentSeatDraft(null));
+        }
+        seatDraftPhaseRef.current = phase;
+    }, [dispatch, phase, pendingJoinCode, selectedSeat]);
 
     // --- Kick-request handlers ---
 
@@ -1397,6 +1442,14 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         }
     };
 
+    // A lookup on mount, picking again the seat kept for the remount (#4144). A failed one leaves
+    // the join screen, so the seat selection kept before is forgotten: otherwise a later remount
+    // would bring back the seat selection of a class the student has not been on since.
+    const lookUpOnMount = (joinCode) =>
+        handleJoinWithCode(joinCode, restoreOptionsFor(joinCode)).then((shown) => {
+            if (!shown) dispatch(setStudentSeatDraft(null));
+        });
+
     // --- Auto-join: classcode URL parameter / teacher's selected assignment ---
     useEffect(() => {
         const classcodeParams = getUrlParams();
@@ -1410,7 +1463,14 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             // while waiting): go straight back to that class's seat screen.
             const pending = loadPendingKickRequest();
             if (pending && pending.joinCode && !classroomState.sessionToken) {
-                handleJoinWithCode(pending.joinCode);
+                lookUpOnMount(pending.joinCode);
+                return;
+            }
+            // Made again (PC <-> mobile) while on the seat selection (#4144): look the class up
+            // again and pick the seat picked before. A failed lookup leaves the join screen.
+            const seatDraft = remountSeatDraftRef.current;
+            if (seatDraft && seatDraft.joinCode && !classroomState.sessionToken) {
+                lookUpOnMount(seatDraft.joinCode);
             }
             return;
         }
@@ -1420,7 +1480,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             // The teacher selected this assignment in class management: open
             // on its seat selection (#1199). Leaving another class already
             // happened when the teacher selected it.
-            handleJoinWithCode(code);
+            lookUpOnMount(code);
             return;
         }
 
@@ -1535,6 +1595,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             errorActionLabel={errorActionLabel}
             errorTitle={errorTitle}
             isLoading={isLoading || switchingSeat}
+            joinCodeDraft={joinCodeDraft}
             joinCodeHistory={joinCodeHistory}
             joinedInfo={joinedInfo}
             kickedNotice={kickedNotice}
@@ -1564,6 +1625,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             onConfirmSubmit={submit.handleConfirmSubmit}
             onDismissKickRequestRejectedNotice={handleDismissKickRequestRejectedNotice}
             onDismissKickedNotice={handleDismissKickedNotice}
+            onJoinCodeDraftChange={handleJoinCodeDraftChange}
             onJoinWithCode={handleJoinFromForm}
             onLeaveClassroom={handleLeaveClassroom}
             onRefreshStudentStatus={refreshStudentStatus}

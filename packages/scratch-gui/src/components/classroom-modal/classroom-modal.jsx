@@ -70,8 +70,10 @@ const ClassroomModal = ({
     errorActionLabel,
     errorTitle,
     isLoading,
+    joinCodeDraft,
     joinCodeHistory,
     onSelectTeacher,
+    onJoinCodeDraftChange,
     onJoinWithCode,
     onSelectSeat,
     onConfirmJoin,
@@ -395,9 +397,11 @@ const ClassroomModal = ({
                         errorActionHandler={errorActionHandler}
                         errorActionLabel={errorActionLabel}
                         errorTitle={errorTitle}
+                        initialCode={joinCodeDraft}
                         isLoading={isLoading}
                         joinCodeHistory={joinCodeHistory}
                         noBackButton
+                        onCodeChange={onJoinCodeDraftChange}
                         onJoin={onJoinWithCode}
                         onTeacherLink={onSelectTeacher}
                     />
@@ -644,6 +648,7 @@ ClassroomModal.propTypes = {
     errorActionLabel: PropTypes.string,
     errorTitle: PropTypes.string,
     isLoading: PropTypes.bool,
+    joinCodeDraft: PropTypes.string,
     joinCodeHistory: PropTypes.arrayOf(
         PropTypes.shape({
             joinCode: PropTypes.string.isRequired,
@@ -687,6 +692,7 @@ ClassroomModal.propTypes = {
     onConfirmSubmit: PropTypes.func.isRequired,
     onDismissKickRequestRejectedNotice: PropTypes.func,
     onDismissKickedNotice: PropTypes.func,
+    onJoinCodeDraftChange: PropTypes.func,
     onJoinWithCode: PropTypes.func.isRequired,
     onRequestKick: PropTypes.func,
     onLeaveClassroom: PropTypes.func.isRequired,
