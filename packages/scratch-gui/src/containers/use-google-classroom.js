@@ -262,6 +262,23 @@ const useGoogleClassroom = ({
         [idToken, googleAccessToken, setSelectedClassroom, setClassrooms, showTranslatedError],
     );
 
+    /**
+     * Get the Google token before anything else waits on the network (#3815). The consent popup
+     * opens only while the teacher's click still counts as user activation: asked for after the
+     * server calls of［今日の授業にする］, the browser may refuse to open it. A token that is still
+     * valid comes back from the cache without a popup, so the post afterwards does not ask again.
+     * @returns {Promise<?Error>} null when the token is ready, or the error (not shown yet)
+     */
+    const prepareGooglePost = useCallback(async () => {
+        if (googleAccessToken) return null;
+        try {
+            setGoogleAccessToken(await requestClassroomAccessToken());
+            return null;
+        } catch (err) {
+            return err;
+        }
+    }, [googleAccessToken]);
+
     const handlePostAssignment = useCallback(
         async (title, description) => {
             if (!selectedClassroom) return;
@@ -306,6 +323,8 @@ const useGoogleClassroom = ({
         handleShowCreateForm,
         handlePostAssignment,
         postAssignmentFor,
+        prepareGooglePost,
+        showGoogleError: showTranslatedError,
         handleShowPostAssignment,
         handleBackToDetail,
         clearSelectedCourse,
