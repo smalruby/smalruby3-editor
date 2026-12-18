@@ -104,6 +104,13 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
 - **切る時**: 次の実行をほかのタブ（コード・コスチューム・日本語タブなど）で始めたとき、ルビータブを離れたとき、
   日本語モードに入ったとき。ほかの作品を読み込んだときも切り、欄も消す（次の実行でまた出る）。
   ほかのタブやブロックだけの作品は、いまの Scratch と同じ動き（チェックしない）。
+- **ほかのタブへ移ったとき**: 実行ボタン（と「1 行ずつ」）で始めた作品は、ほかのタブへ移っても止めずに動き続ける
+  （コードタブの緑の旗で始めた作品がルビータブへ移っても動き続けるのと同じ。チェックと動いている行の光だけを切る）。
+  実行ボタンは、エディタの Ruby をブロックにしてから動かす。そのあとエディタがそのブロックの Ruby（日本語タブはその日本語か、
+  実行したときに書いてあった日本語のまま）を出していれば、「書きかえた」の印を下ろす（`ruby-tab/run-applied.js` の `isRunProgramShown`）。
+  日本語タブは、同じ意味になる書き方の揺れ（`=` と `←`、全角の数字など）をエディタに残すので、書いたままの日本語とも比べる。印が残っていると、
+  タブを離れるときに同じ Ruby からブロックを全部作り直し、動いていたスクリプトが黙って止まっていた。
+  実行のあとにまた書きかえたときは、これまでどおりタブを離れるときにブロックにする。
 - **欄を消す時**: 次の実行をほかのタブ・日本語モードで始めたとき（緑の旗・実行ボタン）と、ルビータブの実行が
   変換の誤りで始まらなかったとき（実行ボタン・緑の旗）は、欄と波線を消す。残すと、前の実行の警告を
   いまの実行のものと取りちがえる（`RubyRuntimeWarnings.forgetRun`）。日本語モードに入ったときも消す（日本語モードには自分の欄がある）。
@@ -371,6 +378,7 @@ opaque origin (`blob:null`) なので、`file://` で開いたページでは新
 | `packages/scratch-gui/src/containers/ruby-tab/ruby-runtime-warnings.js` | 実行時の警告（チェックを入れる・切る、行にまとめる、波線、行へ移る） |
 | `packages/scratch-gui/src/containers/ruby-tab/ruby-running-lines.js` | ルビータブで実行しているあいだ、いま動いている行を光らせる |
 | `packages/scratch-gui/src/containers/ruby-tab/ruby-step-run.js` | 「1 行ずつ」「つづける」（VM の `StepRun` に、どのスクリプトを追うかを渡す） |
+| `packages/scratch-gui/src/containers/ruby-tab/run-applied.js` | 実行ボタンでブロックにしたあと、エディタがそのブロックのプログラムを出しているか（出していれば「書きかえた」の印を下ろし、タブを移っても作品が止まらない） |
 | `packages/scratch-gui/src/lib/ruby-runtime-warning-details.js` | 実行時の警告の「そのときの値」（VM の写しを Ruby の名前・値・呼び出し元の行にする） |
 | `packages/scratch-gui/src/lib/ruby-runtime-warning-lines.js` | 実行時の警告の行の求め方（ブロックの組・行の追い方・クローンの元） |
 | `packages/scratch-gui/src/lib/ruby-runtime-warnings.js` | 実行時の警告の文（Ruby の書き方）と、止めるモードの例外の名前（`rubyExceptionOf`） |
