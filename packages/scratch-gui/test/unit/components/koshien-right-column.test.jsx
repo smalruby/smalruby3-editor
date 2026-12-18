@@ -188,8 +188,15 @@ describe('KoshienPracticeGame', () => {
     });
 
     test('the turn of a game going on or won is shown as it is', () => {
-        renderWithIntl(<KoshienPracticeGame snapshot={fakeSnapshot({ turn: 3 })} />);
+        const { unmount } = renderWithIntl(<KoshienPracticeGame snapshot={fakeSnapshot({ turn: 3 })} />);
         expect(screen.getByTestId('koshien-practice-game-turn')).toHaveTextContent(/ 3 \/ 50$/);
+        unmount();
+        renderWithIntl(
+            <KoshienPracticeGame
+                snapshot={fakeSnapshot({ turn: 13, over: true, pawns: [pawn({ status: 'completed' })] })}
+            />,
+        );
+        expect(screen.getByTestId('koshien-practice-game-turn')).toHaveTextContent(/ 13 \/ 50$/);
     });
 
     // 1300×600 with the middle stage: the body is 362 wide and about 460 high, so a board as wide as the
