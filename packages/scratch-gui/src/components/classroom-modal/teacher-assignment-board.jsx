@@ -367,7 +367,8 @@ const withCurrentSeats = (classroom, data) =>
 
 const formatShortDate = (intl, iso) => intl.formatDate(new Date(iso), { month: 'numeric', day: 'numeric' });
 // 開いた中の保存期限の 1 行は、課題詳細と同じ文なので、課題詳細と同じ年つきの書式（画面の言葉に従う）で書く
-// （#4138）。アーカイブ済みの行の保存期限も同じ書式にする（ブラウザの言葉の toLocaleDateString に従わない）。
+// （#4138）。期限まで 8 日より先の灰色の 1 行も、年をまたぐ期限の年が読めるように同じ書式にする（#4193）。
+// アーカイブ済みの行の保存期限も同じ書式にする（ブラウザの言葉の toLocaleDateString に従わない）。
 // 閉じた行の札は幅が狭いので formatShortDate の月/日のまま。
 const formatRetentionDate = (intl, iso) => intl.formatDate(new Date(iso));
 // A lesson date key (`YYYY-MM-DD`, the user's time zone) as「11/5」. Read as local midnight, so
@@ -872,7 +873,7 @@ const AssignmentRow = ({
                                     defaultMessage="Kept until {date}"
                                     description="Retention deadline shown on an archived assignment row"
                                     id="gui.classroom.board.archivedExpires"
-                                    values={{ date: formatShortDate(intl, classroom.expiresAt) }}
+                                    values={{ date: formatRetentionDate(intl, classroom.expiresAt) }}
                                 />
                             </span>
                         ) : null}
