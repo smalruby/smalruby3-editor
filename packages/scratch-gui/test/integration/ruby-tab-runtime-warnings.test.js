@@ -17,6 +17,12 @@ const uri = path.resolve(__dirname, '../../build/index.html');
 
 const PROGRAM = ['when_flag_clicked do', '  say(7 / 0)', 'end', ''].join('\n');
 
+// A comment line with nothing to run (Issue #4132). It is written as the run writes it again from the
+// blocks (the comment of the hat, on the line before it): the runs do not edit the editor, and an edit
+// takes the wavy lines away by itself. Written under the script, it went to the top with a blank line
+// after it, and the next run wrote it again without the blank line.
+const COMMENT_PROGRAM = ['# memo', 'when_flag_clicked do', '  say(7 / 0)', 'end', ''].join('\n');
+
 const METHOD_PROGRAM = [
     'def ratio(hits, shots)',
     '  say(hits / shots)',
@@ -472,20 +478,33 @@ describe('Runtime warnings of the Ruby tab (Issue #2915)', () => {
     // run are not taken for the warnings of this one, as for an error of the conversion (Issue #4106).
     test('the run button on a line with no script takes the rows of the last run away', async () => {
         await loadUri(`${uri}?tab=ruby&ruby_version=2`);
-        await fillInRubyProgram(PROGRAM);
-        await driver.executeScript('window.monacoEditor.setPosition({lineNumber: 2, column: 1});');
+        // The comment is written from the start: the run does not need an edit of the editor, which
+        // takes the wavy lines away by itself (Issue #4132).
+        await fillInRubyProgram(COMMENT_PROGRAM);
+        await driver.executeScript('window.monacoEditor.setPosition({lineNumber: 3, column: 1});');
         await clickByTestId(driver, 'ruby-toolbar-execute');
         await waitForRows(driver, 1);
         await driver.wait(
-            async () => (await runtimeMarkerLines(driver)).includes(2),
+            async () => (await runtimeMarkerLines(driver)).includes(3),
             10000,
-            'The wavy line was not put on line 2',
+            'The wavy line was not put on line 3',
         );
 
-        await driver.executeScript(
-            "const model = window.monacoEditor.getModel(); model.setValue('# memo\\n' + model.getValue());" +
-                'window.monacoEditor.setPosition({lineNumber: 1, column: 1});',
+        // Move the cursor only, to the comment line.
+        const editorText = () => driver.executeScript('return window.monacoEditor.getValue();');
+        const textBefore = await editorText();
+        const commentLine = await driver.executeScript(
+            'return window.monacoEditor.getModel().getLinesContent().findIndex(l => l.trim() === "# memo") + 1;',
         );
+        expect(commentLine).toBeGreaterThan(0);
+        await driver.executeScript(`window.monacoEditor.setPosition({lineNumber: ${commentLine}, column: 1});`);
+        expect((await runtimeMarkerLines(driver)).length).toBeGreaterThan(0);
+        expect(
+            await driver.executeScript(
+                'return Boolean(document.querySelector(\'[data-testid="ruby-runtime-warnings"]\'));',
+            ),
+        ).toBe(true);
+
         await clickByTestId(driver, 'ruby-toolbar-execute');
         await driver.wait(
             () =>
@@ -495,8 +514,14 @@ describe('Runtime warnings of the Ruby tab (Issue #2915)', () => {
             10000,
             'The rows of the last run stayed after a run that did not start',
         );
-        expect(await runtimeMarkerLines(driver)).toEqual([]);
+        await driver.wait(
+            async () => (await runtimeMarkerLines(driver)).length === 0,
+            10000,
+            'The wavy lines of the last run stayed after a run that did not start',
+        );
         await findByXpath('//*[contains(text(), "This line cannot be executed.")]');
+        // The press did not write the program again: the fix took the wavy lines away, not an edit.
+        expect(await editorText()).toBe(textBefore);
     });
 
     // Last: the switch is kept in the browser.
