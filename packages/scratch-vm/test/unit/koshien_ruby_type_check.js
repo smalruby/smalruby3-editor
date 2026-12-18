@@ -294,7 +294,7 @@ test('practice game: join (text) (player x) stops the AI and keeps the error in 
     t.match(errors[0].text, /つなぐ/);
     t.match(errors[0].text, /TypeError/);
     t.notOk(
-        journal.some((e) => e.kind === 'action' && /ターン/.test(e.text)),
+        journal.some((e) => e.kind === 'action' && /turn/.test(e.text)),
         'the blocks after the error did not run',
     );
     t.equal(vm.runtime.koshienMockState.game.turn, 1, 'the turn did not advance');
@@ -315,15 +315,15 @@ test('practice game: the command holding the error does not run either', async (
         'stopped at the join',
     );
     t.notOk(
-        journal.some((e) => e.kind === 'action' && /メッセージ/.test(e.text)),
+        journal.some((e) => e.kind === 'action' && /Message/.test(e.text)),
         'the message was not sent',
     );
-    t.match(journal[journal.length - 1].text, /エラーでAIを止めました/, 'nothing after the stop');
+    t.match(journal[journal.length - 1].text, /Stopped the AI because of an error/, 'nothing after the stop');
 
     // A block clicked after the stop is not sent either, until the next game.
     vm.runtime._primitives.koshien_setMessage({ MESSAGE: 'hello' });
     t.notOk(
-        journalOf(vm).some((e) => e.kind === 'action' && /メッセージ/.test(e.text)),
+        journalOf(vm).some((e) => e.kind === 'action' && /Message/.test(e.text)),
         'still nothing sent',
     );
     t.end();
@@ -381,6 +381,6 @@ test('green flag after a stop starts a clean game', async (t) => {
 
     vm.runtime.greenFlag();
     const first = journalOf(vm)[0];
-    t.match(first.text, /ゲーム開始/, 'a new game started from a clean journal');
+    t.match(first.text, /Game start/, 'a new game started from a clean journal');
     t.end();
 });

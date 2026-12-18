@@ -33,6 +33,38 @@ const setupTranslations = () => {
 const EXTENSION_ID = 'koshien';
 
 /**
+ * The practice game's journal lines, translated by id
+ * (`koshien.journal.<key>` in translations.json). They follow the language
+ * setting: kanji and kana for ja, hiragana for ja-Hira (#4209). Error
+ * messages that come from the mock game are inserted as they are.
+ * @type {{[key: string]: string}}
+ */
+const JOURNAL_MESSAGES = {
+    labelGetMapArea: 'get map',
+    labelMoveTo: 'move',
+    labelDynamite: 'place dynamite',
+    labelBomb: 'place bomb',
+    labelSetMessage: 'message',
+    labelTurnOver: 'turn over',
+    gameStart: 'Game start: map "{map}" / player {side} / rival AI: {strategy}',
+    haltedByError: 'Stopped the AI because of an error (the real game stops here, too)',
+    stoppedByUser: 'Stopped the AI because the stop button was pressed (press the green flag to start over)',
+    gameOver: 'The game is over (press the green flag to start over)',
+    notConnected: '{label}: run "connect game server with the player name [NAME]" first',
+    noMoreActions: '{label}: no more actions in this turn (up to {limit} actions per turn; run "turn over")',
+    mapArea: '{label} ({position})',
+    moveOnce: '{label} ({position}): only one move per turn (run "turn over")',
+    moveReserved: 'Move reserved ({position}): the player moves when the turn is over',
+    itemReserved: '{label} reserved ({position}): placed when the turn is over',
+    message: 'Message "{message}"',
+    turnOverNext: 'End of turn → turn {turn} (you: {position} / score {score})',
+    turnOverLast: 'End of turn (you: {position} / score {score})',
+    gotItem: 'Got item "{mark}" ({position})',
+    goal: 'Reached the goal! Final score {score}',
+    timeUp: 'Over {maxTurn} turns (time up, score {score})',
+};
+
+/**
  * Enum for item.
  * @readonly
  * @enum {string}
@@ -279,7 +311,7 @@ class MockClient extends KoshienClient {
      */
     haltWithError(message) {
         this._journalPush('error', message);
-        this._journalPush('event', 'エラーでAIを止めました（本番のゲームでも、ここで止まります）');
+        this._journalPush('event', this._t('haltedByError'));
         this._halted = true;
         this._emitState();
     }
@@ -295,10 +327,7 @@ class MockClient extends KoshienClient {
             return;
         }
         this._stopped = true;
-        this._journalPush(
-            'event',
-            '止めるを押したので、AIを止めました（もう一度緑の旗を押すと、最初から始まります）',
-        );
+        this._journalPush('event', this._t('stoppedByUser'));
         this._emitState();
     }
 
@@ -331,7 +360,7 @@ class MockClient extends KoshienClient {
         this._absorb(info);
         this._journalPush(
             'event',
-            `ゲーム開始: マップ「${map.name}」 / プレイヤー${this._side} / 相手AI: ${this._strategy}`,
+            this._t('gameStart', { map: map.name, side: String(this._side), strategy: this._strategy }),
         );
         this._emitState();
     }
@@ -354,6 +383,23 @@ class MockClient extends KoshienClient {
         if (info.status !== 'playing') {
             this._finished = true;
         }
+    }
+
+    /**
+     * Translate a journal line by the language setting.
+     * @param {string} key - a key of JOURNAL_MESSAGES.
+     * @param {object} [values] - the values put into the message.
+     * @returns {string} - the translated line.
+     */
+    _t(key, values) {
+        return formatMessage(
+            {
+                id: `koshien.journal.${key}`,
+                default: JOURNAL_MESSAGES[key],
+                description: `practice game journal: ${key}`,
+            },
+            values,
+        );
     }
 
     /**
@@ -422,7 +468,7 @@ class MockClient extends KoshienClient {
             // so the board, the scores and the state stay as they are.
             if (!this._endNoticed) {
                 this._endNoticed = true;
-                this._journalPush('event', 'ゲームは終わりました（もう一度緑の旗を押すと、最初から始まります）');
+                this._journalPush('event', this._t('gameOver'));
                 this._emitState();
             }
             return false;
@@ -430,10 +476,7 @@ class MockClient extends KoshienClient {
         if (this._session) {
             return true;
         }
-        this._journalPush(
-            'error',
-            `${label}: さきに「プレイヤー名を◯◯にしてゲームサーバーへ接続する」を実行してください`,
-        );
+        this._journalPush('error', this._t('notConnected', { label }));
         this._emitState();
         return false;
     }
@@ -446,10 +489,7 @@ class MockClient extends KoshienClient {
      */
     _spendClientAct(label) {
         if (this._sent >= ACT_LIMIT) {
-            this._journalPush(
-                'error',
-                `${label}: このターンではもう行動できません（行動は1ターンに${ACT_LIMIT}回まで。「ターンを終了する」を実行してください）`,
-            );
+            this._journalPush('error', this._t('noMoreActions', { label, limit: String(ACT_LIMIT) }));
             this._emitState();
             return false;
         }
@@ -471,21 +511,22 @@ class MockClient extends KoshienClient {
      * @param {string} position - the "x:y" center of the area to reveal.
      */
     getMapArea(position) {
-        if (!this._requireSession('マップ取得')) {
+        const label = this._t('labelGetMapArea');
+        if (!this._requireSession(label)) {
             return;
         }
-        if (!this._spendClientAct('マップ取得')) {
+        if (!this._spendClientAct(label)) {
             return;
         }
         const p = mapUtils.parsePosition(position);
         const res = this._session.scan(this._side, p.x, p.y);
         if (res.error) {
-            this._journalRefusal(`マップ取得 (${position})`, res.error);
+            this._journalRefusal(this._t('mapArea', { label, position }), res.error);
         } else {
             this._myMap = res.map;
             this._rivalPos = res.rivalSeen;
             this._fiend = res.fiend;
-            this._journalPush('action', `マップ取得 (${position})`);
+            this._journalPush('action', this._t('mapArea', { label, position }));
         }
         this._emitState();
     }
@@ -594,28 +635,26 @@ class MockClient extends KoshienClient {
      * @returns {Promise} - resolved once the reservation is recorded.
      */
     moveTo(position) {
-        if (!this._requireSession('移動')) {
+        const label = this._t('labelMoveTo');
+        if (!this._requireSession(label)) {
             return Promise.resolve();
         }
         if (this._stepped) {
-            this._journalPush(
-                'error',
-                `移動 (${position}): 移動は1ターンに一度しかできません（「ターンを終了する」を実行してください）`,
-            );
+            this._journalPush('error', this._t('moveOnce', { label, position }));
             this._emitState();
             return Promise.resolve();
         }
-        if (!this._spendClientAct('移動')) {
+        if (!this._spendClientAct(label)) {
             return Promise.resolve();
         }
         this._stepped = true;
         const p = mapUtils.parsePosition(position);
         const res = this._session.step(this._side, p.x, p.y);
         if (res.error) {
-            this._journalRefusal(`移動 (${position})`, res.error);
+            this._journalRefusal(this._t('mapArea', { label, position }), res.error);
         } else {
             this._absorb(res.info);
-            this._journalPush('action', `移動よやく (${position}) — ターンを終了すると移動します`);
+            this._journalPush('action', this._t('moveReserved', { position }));
         }
         this._emitState();
         return Promise.resolve();
@@ -628,7 +667,7 @@ class MockClient extends KoshienClient {
      */
     setItem(item, position) {
         const kind = item === 'bomb' ? 'bomb' : 'dynamite';
-        const label = kind === 'bomb' ? 'ばくだん設置' : 'ダイナマイト設置';
+        const label = this._t(kind === 'bomb' ? 'labelBomb' : 'labelDynamite');
         if (!this._requireSession(label)) {
             return;
         }
@@ -638,9 +677,9 @@ class MockClient extends KoshienClient {
         const p = mapUtils.parsePosition(position);
         const res = this._session.plant(this._side, kind, p.x, p.y);
         if (res.error) {
-            this._journalRefusal(`${label} (${position})`, res.error);
+            this._journalRefusal(this._t('mapArea', { label, position }), res.error);
         } else {
-            this._journalPush('action', `${label}よやく (${position}) — ターンを終了すると置かれます`);
+            this._journalPush('action', this._t('itemReserved', { label, position }));
         }
         this._emitState();
     }
@@ -651,14 +690,15 @@ class MockClient extends KoshienClient {
      * @returns {Promise} - resolved once recorded.
      */
     setMessage(message) {
-        if (!this._requireSession('メッセージ')) {
+        const label = this._t('labelSetMessage');
+        if (!this._requireSession(label)) {
             return Promise.resolve();
         }
         const res = this._session.say(this._side, message);
         if (res.error) {
-            this._journalRefusal('メッセージ', res.error);
+            this._journalRefusal(label, res.error);
         } else {
-            this._journalPush('action', `メッセージ「${res.ok ? String(message) : ''}」`);
+            this._journalPush('action', this._t('message', { message: res.ok ? String(message) : '' }));
         }
         this._emitState();
         return Promise.resolve();
@@ -672,7 +712,7 @@ class MockClient extends KoshienClient {
      *   the legacy synchronous behavior).
      */
     turnOver() {
-        if (!this._requireSession('ターン終了')) {
+        if (!this._requireSession(this._t('labelTurnOver'))) {
             return null;
         }
         if (!this._finished && !this._session.over) {
@@ -683,18 +723,27 @@ class MockClient extends KoshienClient {
         this._sent = 0;
         this._stepped = false;
         const snapshot = this._session.snapshot();
+        const position = mapUtils.formatPosition(info.x, info.y);
+        const score = String(info.score);
         // After turn 50 there is no next turn: do not say "→ ターン51" (#4093).
-        const next = snapshot.turn > MAX_TURN ? '' : ` → ターン${snapshot.turn}`;
-        this._journalPush('event', `ターン終了${next} (じぶん: ${info.x}:${info.y} / スコア ${info.score})`);
+        this._journalPush(
+            'event',
+            snapshot.turn > MAX_TURN
+                ? this._t('turnOverLast', { position, score })
+                : this._t('turnOverNext', { turn: String(snapshot.turn), position, score }),
+        );
         for (const [name, mark, x, y] of snapshot.events) {
             if (name === 'got_item') {
-                this._journalPush('event', `アイテム「${mark}」を取得 (${x}:${y})`);
+                this._journalPush(
+                    'event',
+                    this._t('gotItem', { mark: String(mark), position: mapUtils.formatPosition(x, y) }),
+                );
             }
         }
         if (info.status === 'completed') {
-            this._journalPush('event', `ゴールしました！ さいしゅうスコア ${info.score}`);
+            this._journalPush('event', this._t('goal', { score }));
         } else if (info.status === 'timeup') {
-            this._journalPush('event', `50ターンをすぎました（タイムアップ、スコア ${info.score}）`);
+            this._journalPush('event', this._t('timeUp', { maxTurn: String(MAX_TURN), score }));
         }
         this._emitState();
         // Sleep between turns so the path can be followed by eye. Only when a
