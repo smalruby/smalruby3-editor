@@ -771,13 +771,25 @@ describe('classStreamOf (#3810)', () => {
             }
         });
 
-        test('a later session today the seat worked on stays the previous line, as in #3897', () => {
-            // The seat worked on 第2時 and moved back to 第1時: 第2時 is the last one it worked on.
-            const stream = streamOf(sameDay, { currentClassroomId: 'd1', numberOf });
-            expect(stream.previous.assignment.classroomId).toBe('d2');
-            expect(stream.previous.dateLabel).toBe('10/27');
-            // Not submitted: the line's badge is まだ by design (only whether it was submitted, ui-ux.md).
-            expect(stream.previous.needsSubmit).toBe(true);
+        test('a later session today the seat worked on is not the previous line, pinned or not (#4195)', () => {
+            // The seat worked on 第2時 and moved back to 第1時 (today): 第2時 comes after today's lesson, so the
+            // previous is the worked lesson before today (第2時 of 10/20), whatever 第2時 of today's status is.
+            for (const status of ['inProgress', 'submitted', 'returned']) {
+                const data = {
+                    ...sameDay,
+                    assignments: sameDay.assignments.map((a) => (a.classroomId === 'd2' ? { ...a, status } : a)),
+                };
+                for (const todayAssignmentId of [null, 'd1']) {
+                    const stream = streamOf({ ...data, todayAssignmentId }, { currentClassroomId: 'd1', numberOf });
+                    expect(stream.today.assignment.classroomId).toBe('d1');
+                    expect(stream.previous.assignment.classroomId).toBe('c2');
+                    expect(stream.previous.dateLabel).toBe('10/20');
+                    // 取り組み中 (#4141): it still asks to submit.
+                    expect(stream.previous.needsSubmit).toBe(true);
+                    // 第2時 of today is reached from the list, not the stream.
+                    expect(stream.current).toBeNull();
+                }
+            }
         });
 
         test('the open earlier session stays the previous line when the later one is pinned as today', () => {
