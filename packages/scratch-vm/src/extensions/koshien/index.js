@@ -11,6 +11,7 @@ const {
     CHECKED_OPERATORS,
     NO_NILS,
     checkNilCoordinate,
+    describePosition,
     editorModeOf,
     isItemLetter,
     isNilListItem,
@@ -118,17 +119,6 @@ const RESTART_GAME_EVENT = 'KOSHIEN_RESTART_GAME';
  * @type {Array<string>}
  */
 const RIVAL_STRATEGIES = ['goal', 'item', 'stop', 'random'];
-
-/**
- * Write a position for a journal line. A position not seen yet is null in
- * the practice game (nil in the real game); name it in the same words as
- * the error lines instead of JavaScript's "null", so students can tell what
- * it is (#4036).
- * @param {?(string|number)} position - the "x:y" position, or null when
- *   not seen yet.
- * @returns {string} - the text to show between the parentheses.
- */
-const positionLabel = (position) => (position === null ? 'まだ見ていない座標（nil）' : `${position}`);
 
 /**
  * How many entries the mock journal keeps (actions, errors, turn events).
@@ -461,8 +451,9 @@ class MockClient extends KoshienClient {
     /**
      * Look around a position (counts as one of the two actions per turn).
      * @param {?string} position - the "x:y" center of the area to reveal, or null when not seen yet.
+     * @param {object} [how] - how the position was given, for the journal (see describePosition).
      */
-    getMapArea(position) {
+    getMapArea(position, how) {
         if (!this._requireSession('マップ取得')) {
             return;
         }
@@ -472,12 +463,12 @@ class MockClient extends KoshienClient {
         const p = mapUtils.parsePosition(position);
         const res = this._session.scan(this._side, p.x, p.y);
         if (res.error) {
-            this._journalRefusal(`マップ取得 (${positionLabel(position)})`, res.error);
+            this._journalRefusal(`マップ取得 (${describePosition(position, how)})`, res.error);
         } else {
             this._myMap = res.map;
             this._rivalPos = res.rivalSeen;
             this._fiend = res.fiend;
-            this._journalPush('action', `マップ取得 (${positionLabel(position)})`);
+            this._journalPush('action', `マップ取得 (${describePosition(position, how)})`);
         }
         this._emitState();
     }
@@ -583,16 +574,17 @@ class MockClient extends KoshienClient {
      * Reserve a move; the position only changes when the turn is over,
      * exactly like a real match.
      * @param {?string} position - the destination "x:y", or null when not seen yet.
+     * @param {object} [how] - how the position was given, for the journal (see describePosition).
      * @returns {Promise} - resolved once the reservation is recorded.
      */
-    moveTo(position) {
+    moveTo(position, how) {
         if (!this._requireSession('移動')) {
             return Promise.resolve();
         }
         if (this._stepped) {
             this._journalPush(
                 'error',
-                `移動 (${positionLabel(position)}): 移動は1ターンに一度しかできません（「ターンを終了する」を実行してください）`,
+                `移動 (${describePosition(position, how)}): 移動は1ターンに一度しかできません（「ターンを終了する」を実行してください）`,
             );
             this._emitState();
             return Promise.resolve();
@@ -604,10 +596,13 @@ class MockClient extends KoshienClient {
         const p = mapUtils.parsePosition(position);
         const res = this._session.step(this._side, p.x, p.y);
         if (res.error) {
-            this._journalRefusal(`移動 (${positionLabel(position)})`, res.error);
+            this._journalRefusal(`移動 (${describePosition(position, how)})`, res.error);
         } else {
             this._absorb(res.info);
-            this._journalPush('action', `移動よやく (${positionLabel(position)}) — ターンを終了すると移動します`);
+            this._journalPush(
+                'action',
+                `移動よやく (${describePosition(position, how)}) — ターンを終了すると移動します`,
+            );
         }
         this._emitState();
         return Promise.resolve();
@@ -617,8 +612,9 @@ class MockClient extends KoshienClient {
      * Place dynamite or a bomb (counts as one of the two actions per turn).
      * @param {string} item - the item kind (dynamite/bomb).
      * @param {?string} position - the "x:y" position, or null when not seen yet.
+     * @param {object} [how] - how the position was given, for the journal (see describePosition).
      */
-    setItem(item, position) {
+    setItem(item, position, how) {
         const kind = item === 'bomb' ? 'bomb' : 'dynamite';
         const label = kind === 'bomb' ? 'ばくだん設置' : 'ダイナマイト設置';
         if (!this._requireSession(label)) {
@@ -630,9 +626,12 @@ class MockClient extends KoshienClient {
         const p = mapUtils.parsePosition(position);
         const res = this._session.plant(this._side, kind, p.x, p.y);
         if (res.error) {
-            this._journalRefusal(`${label} (${positionLabel(position)})`, res.error);
+            this._journalRefusal(`${label} (${describePosition(position, how)})`, res.error);
         } else {
-            this._journalPush('action', `${label}よやく (${positionLabel(position)}) — ターンを終了すると置かれます`);
+            this._journalPush(
+                'action',
+                `${label}よやく (${describePosition(position, how)}) — ターンを終了すると置かれます`,
+            );
         }
         this._emitState();
     }
@@ -1057,7 +1056,7 @@ class KoshienBlocks {
                 if (this._client.isPracticeRunning()) {
                     const message = check(
                         args,
-                        this._rubyNils.get(args) || NO_NILS,
+                        this._nilsOf(args),
                         this._runMode(),
                         this._rubyMapItems.get(args) || NO_NILS,
                         util,
@@ -1147,7 +1146,7 @@ class KoshienBlocks {
                 ids.set(args, id);
             }
             if (this._isNilComparison(id, util)) {
-                const nils = (this._rubyNils && this._rubyNils.get(args)) || NO_NILS;
+                const nils = this._nilsOf(args);
                 return args.OPERAND1 === null || typeof args.OPERAND1 === 'undefined' || nils.has('OPERAND1');
             }
             return original(args, util);
@@ -1313,13 +1312,35 @@ class KoshienBlocks {
         if (!this._client.isPracticeRunning()) {
             return false;
         }
-        const nils = (this._rubyNils && this._rubyNils.get(args)) || NO_NILS;
+        const nils = this._nilsOf(args);
         const message = checkNilCoordinate(opcode, args, nils, this._runMode());
         if (!message) {
             return false;
         }
         this._haltOnRubyError(message);
         return true;
+    }
+
+    /**
+     * How the POSITION of moving, looking around or placing an item was given,
+     * for the refusal lines (describePosition): whether it is an item past the
+     * end of a list (nil in the real game, which does not stop there), and the
+     * mode the run was started from.
+     * @param {object} args - the block's arguments.
+     * @returns {{nilItem: boolean, mode: string}} - how it was given.
+     */
+    _positionGiven(args) {
+        return { nilItem: this._nilsOf(args).has('POSITION'), mode: this._runMode() };
+    }
+
+    /**
+     * The inputs of a block that hold an item past the end of a list (nil in
+     * the real game), as marked by _markListItem.
+     * @param {object} args - the block's arguments.
+     * @returns {Set<string>} - the names of the marked inputs.
+     */
+    _nilsOf(args) {
+        return (this._rubyNils && this._rubyNils.get(args)) || NO_NILS;
     }
 
     /**
@@ -1831,7 +1852,7 @@ class KoshienBlocks {
      * @returns {(Promise|undefined)} - resolves when fetched (remote); undefined for mock.
      */
     getMapArea(args) {
-        return this._client.getMapArea(args.POSITION);
+        return this._client.getMapArea(args.POSITION, this._positionGiven(args));
     }
 
     /**
@@ -1855,7 +1876,7 @@ class KoshienBlocks {
      * @returns {Promise} - promise
      */
     moveTo(args) {
-        return this._client.moveTo(args.POSITION);
+        return this._client.moveTo(args.POSITION, this._positionGiven(args));
     }
 
     /**
@@ -1899,7 +1920,7 @@ class KoshienBlocks {
      * @returns {(Promise|undefined)} - resolves when placed (remote); undefined for mock.
      */
     setItem(args) {
-        return this._client.setItem(args.ITEM, args.POSITION);
+        return this._client.setItem(args.ITEM, args.POSITION, this._positionGiven(args));
     }
 
     /**
