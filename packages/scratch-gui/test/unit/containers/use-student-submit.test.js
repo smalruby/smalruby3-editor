@@ -184,6 +184,30 @@ describe('useStudentSubmit — Ruby をブロックに直してから提出す�
         expect(hookDeps.setPhase).not.toHaveBeenCalled();
     });
 
+    // 「提出してから移る」で開いた確認の「やめる」は、モーダルを閉じずに移る前の画面へ戻す (#3848)。
+    test('cancelTo を付けて開いた確認の「やめる」は、その画面へ戻す', () => {
+        const hook = setup([target('t0', 'ねこ')]);
+        act(() => hook.result.current.handleStartSubmit({ cancelTo: 'student-class-assignments' }));
+        hookDeps.setPhase.mockClear();
+        act(() => hook.result.current.handleCancelSubmit());
+        expect(hookDeps.setPhase).toHaveBeenCalledWith('student-class-assignments');
+        expect(hookDeps.dispatch).not.toHaveBeenCalledWith(
+            expect.objectContaining({ type: 'scratch-gui/classroom/CLOSE_MODAL' }),
+        );
+    });
+
+    test('cancelTo は次の提出に持ちこさない', () => {
+        const hook = setup([target('t0', 'ねこ')]);
+        act(() => hook.result.current.handleStartSubmit({ cancelTo: 'student-status' }));
+        act(() => hook.result.current.handleStartSubmit());
+        hookDeps.setPhase.mockClear();
+        act(() => hook.result.current.handleCancelSubmit());
+        expect(hookDeps.dispatch).toHaveBeenCalledWith(
+            expect.objectContaining({ type: 'scratch-gui/classroom/CLOSE_MODAL' }),
+        );
+        expect(hookDeps.setPhase).not.toHaveBeenCalled();
+    });
+
     // #1795 M1/Q1: the send has its own flag (verify-session also sets isLoading),
     // and the menu bar's button is disabled through Redux while it runs.
     test('送信中だけ isSubmitting と studentSubmitting が立ち、終わったら戻る', async () => {

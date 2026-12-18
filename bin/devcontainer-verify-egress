@@ -2,7 +2,7 @@
 # bin/devcontainer-verify-egress — 起動のあとに、コンテナの外（ホスト）から、開発用のコンテナの
 # 外への規則が効いているかを確かめる。1 つでも外れたら 1 で終わる。
 #
-# **ホストで、ホスト用の clone から実行する。** bin/devpod-up-checked が `devpod up` のあとに呼ぶ。
+# **ホストで、ホスト用の clone から実行する。** bin/devc が `devcontainer up` のあとに呼ぶ。
 # 手で流し直してもよい（規則を変えたあと・Docker を上げたあと）。
 #
 # すること:
@@ -14,26 +14,20 @@
 #   3. ホスト用の clone の .devcontainer/verify-egress.sh を `docker exec -i` で app の中で流す
 #      （iptables・プロキシを通さない通信・DNS・ホストとゲートウェイ・プロキシの絞り・SSH のエージェント）。
 #      共有の checkout のスクリプトは使わない（コンテナから書きかえられるため）。
-#   4. devpod ssh（ホストのエージェントを渡さない形）で入ったシェルに、SSH のエージェントが無いことを
-#      確かめる（--id のとき）。
+#   4. ホストからの bind（/app と Claude の memory のほか）が読むだけであること。
 #   5. 人間が確かめること（Remote Control と、プロキシの拒否のログ）を案内する。
 #
 # Usage:
-#   bin/devcontainer-verify-egress [--workspace <共有の checkout>] [--id <devpod の workspace の名前>]
-#                                  [--no-ssh-check]
+#   bin/devcontainer-verify-egress [--workspace <共有の checkout>]
 #     既定の workspace: このホスト用の clone と同じ親ディレクトリの smalruby3-editor
 #
 # 手順の正は .devcontainer/README.md の「起動のあとの確認」。
 set -euo pipefail
 
 WORKSPACE=""
-DEVPOD_ID=""
-SSH_CHECK=1
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --workspace) WORKSPACE="$2"; shift ;;
-        --id) DEVPOD_ID="$2"; shift ;;
-        --no-ssh-check) SSH_CHECK=0 ;;
         *) echo "devcontainer-verify-egress: 知らない引数: $1" >&2; exit 2 ;;
     esac
     shift
@@ -67,7 +61,7 @@ for c in $(docker ps -q --filter label=com.docker.compose.service=app); do
     fi
 done
 [[ -n "${APP}" ]] || fail "${WS_REAL} を /app にマウントした compose の app のコンテナが動いていない
-  devcontainer.json が compose の形（dockerComposeFile）か、devpod up が済んだかを確かめる"
+  控えの devcontainer.json が compose の形（dockerComposeFile）か、bin/devc up が済んだかを確かめる"
 PROJECT=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "${APP}")
 PROXY=$(docker ps -q --filter "label=com.docker.compose.project=${PROJECT}" --filter label=com.docker.compose.service=proxy | head -1)
 [[ -n "${PROXY}" ]] || fail "プロジェクト ${PROJECT} の proxy のコンテナが動いていない（docker compose -p ${PROJECT} logs proxy で理由を見る）"
@@ -101,17 +95,17 @@ for net in $(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$
 done
 
 # 2b) プロキシが、いまの一覧と、共有の checkout の compose のファイルで動いているか。
-#     devpod は止めた workspace を起こすとき、イメージを作り直さない。そのため、許可の一覧を変えても、
-#     古いイメージの一覧のまま動き続けることがある（#3459）。
+#     止めたコンテナを起こすだけではイメージを作り直さない。そのため、許可の一覧を変えても、
+#     古いイメージの一覧のまま動き続けることがある（#3459。bin/devc up はプロキシを毎回作り直す）。
 WANT_ALLOW="${WORKSPACE}/.devcontainer/proxy/allowlist.txt"
 if [[ -f "${WANT_ALLOW}" ]]; then
     if docker exec "${PROXY}" cat /etc/squid/allowlist.txt 2>/dev/null | cmp -s - "${WANT_ALLOW}"; then
         ok "プロキシの許可の一覧が .devcontainer/proxy/allowlist.txt と同じ"
     else
-        ng "プロキシの許可の一覧が .devcontainer/proxy/allowlist.txt と違う（古いイメージのまま。bin/devpod-up-checked で起動し直す）"
+        ng "プロキシの許可の一覧が .devcontainer/proxy/allowlist.txt と違う（古いイメージのまま。bin/devc up で起動し直す）"
     fi
 fi
-#     compose のプロジェクトは、コンテナを作った compose のファイルを覚え、devpod は次の起動でそれを使う。
+#     compose のプロジェクトは、コンテナを作った compose のファイルを覚え、次の起動でそれを使う。
 #     プロキシだけを別の compose のファイル（ホスト用の clone のものなど）で作り直すと、次の起動で
 #     app の `..` がそのファイルのそばのディレクトリとして /app にマウントされてしまう。
 APP_FILES=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.config_files"}}' "${APP}")
@@ -119,7 +113,7 @@ PROXY_FILES=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.proj
 if [[ -n "${APP_FILES}" && "${PROXY_FILES%%,*}" == "${APP_FILES%%,*}" ]]; then
     ok "プロキシは app と同じ compose のファイル（${APP_FILES%%,*}）で作られた"
 else
-    ng "プロキシが app と違う compose のファイル（${PROXY_FILES%%,*}）で作られた。docker rm でプロキシのコンテナを消し、bin/devpod-up-checked で起動し直す"
+    ng "プロキシが app と違う compose のファイル（${PROXY_FILES%%,*}）で作られた。docker rm でプロキシのコンテナを消し、bin/devc up で起動し直す"
 fi
 
 # 3) コンテナの中で確かめる（ホスト用の clone のスクリプトを標準入力で渡す）
@@ -129,27 +123,20 @@ else
     FAILED=1
 fi
 
-# 4) devpod ssh で入ったシェルに、SSH のエージェントが無い（--id のとき）。
-#    ホストのエージェントを渡さない形（SSH_AUTH_SOCK を外し、--agent-forwarding=false）で入る。
-#    devpod は既定でエージェントを転送するので、ホストの SSH_AUTH_SOCK を付けたまま試すと、
-#    確かめるつもりでホストの鍵をコンテナに渡してしまう。ここで確かめるのは、コンテナの側
-#    （containerEnv・シェルの設定など）がエージェントのソケットを持ちこんでいないこと。
-if [[ "${SSH_CHECK}" -eq 1 && -n "${DEVPOD_ID}" ]]; then
-    if command -v devpod >/dev/null 2>&1; then
-        # 接続の終わりに出る "Error tunneling"（後片づけの表示で実害は無い）は標準エラーなので捨てる
-        out=$(env -u SSH_AUTH_SOCK devpod ssh "${DEVPOD_ID}" --agent-forwarding=false --start-services=false \
-            --command 'echo "SOCK=${SSH_AUTH_SOCK:-}"; ssh-add -l 2>/dev/null || true' </dev/null 2>/dev/null || true)
-        if ! grep -q '^SOCK=' <<<"${out}"; then
-            ng "devpod ssh ${DEVPOD_ID} で確かめられなかった（--id が workspace の名前と合っているかを devpod list で確かめる）"
-        elif grep -q '^SOCK=.' <<<"${out}" || [[ "$(grep -v '^SOCK=' <<<"${out}" | tr -d '[:space:]')" != "" ]]; then
-            ng "devpod ssh で入ったシェルに SSH のエージェントがある（コンテナの側が SSH_AUTH_SOCK を持ちこんでいる）"
-        else
-            ok "devpod ssh で入ったシェルに SSH のエージェントが無い"
-        fi
+# 4) 読むだけのはずのマウントが、読むだけになっている。
+#    devcontainer CLI（と VS Code）は compose の形で devcontainer.json の mounts の readonly を黙って捨てる。
+#    書けてよい bind は、共有の checkout（/app）と Claude の memory（/root/.claude/projects/-app）だけ。
+#    ほかの bind（ホストの ~/.gitconfig・~/ghq・~/.claude の設定など）が書けたら NG。
+RW_OK="/app /root/.claude/projects/-app"
+while read -r mtype dest rw; do
+    [[ "${mtype}" == bind ]] || continue
+    [[ " ${RW_OK} " != *" ${dest} "* ]] || continue
+    if [[ "${rw}" == true ]]; then
+        ng "ホストからの bind ${dest} が書ける（読むだけにする。compose.mounts.yml の read_only を確かめる）"
     else
-        echo "skip: devpod ssh の確認（devpod が無い）"
+        ok "ホストからの bind ${dest} は読むだけ"
     fi
-fi
+done < <(docker inspect -f '{{range .Mounts}}{{.Type}} {{.Destination}} {{.RW}}{{"\n"}}{{end}}' "${APP}")
 
 if [[ "${FAILED}" -ne 0 ]]; then
     echo "devcontainer-verify-egress: 外への規則が効いていない。NG の行を直すまで、このコンテナで作業しない" >&2
@@ -161,7 +148,7 @@ devcontainer-verify-egress: すべて ok
 
 人間が確かめること（コンテナの外から自動では確かめられないもの）:
   1. Remote Control で、別の端末（スマホなど）からコンテナの claude につながる。
-     シェルには env -u SSH_AUTH_SOCK devpod ssh で入る（devpod は既定で SSH のエージェントを転送する）。
+     シェルには bin/devc enter で入る。
   2. そのあと、プロキシの拒否のログに Anthropic の名前が出ていない:
        docker logs ${PROXY} 2>&1 | grep TCP_DENIED | grep -Ei 'anthropic|claude'
      出ていたら、その名前を .devcontainer/proxy/allowlist.txt に足す PR を出す（ワイルドカードにしない）。

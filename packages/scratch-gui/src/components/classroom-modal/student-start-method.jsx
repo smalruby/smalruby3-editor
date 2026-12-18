@@ -141,6 +141,8 @@ const StudentStartMethod = ({
     onTrack,
     now = activeNow,
     waitSeconds = 0,
+    otherAssignments = null,
+    classLinks = null,
 }) => {
     const intl = useIntl();
     const [othersOpen, setOthersOpen] = useState(false);
@@ -206,21 +208,26 @@ const StudentStartMethod = ({
                     labelFor(intl, method.main, false)
                 )}
             </StudentMainButton>
-            {others.length > 0 && (
+            {otherAssignments && <div className={styles.otherAssignments}>{otherAssignments}</div>}
+            {/* 導線の行（#3864）: 画面を移るリンク（課題の一覧）→ この課題の操作（ほかの始め方）の順 */}
+            {(others.length > 0 || classLinks) && (
                 <div className={styles.startOthers}>
-                    <button
-                        aria-controls={othersId}
-                        aria-expanded={othersOpen}
-                        className={styles.textLink}
-                        data-testid="classroom-start-others-toggle"
-                        disabled={isLoading || waiting}
-                        type="button"
-                        onClick={toggleOthers}
-                    >
-                        {intl.formatMessage(messages.others)}
-                        <span aria-hidden="true">{othersOpen ? ' ▴' : ' ▾'}</span>
-                    </button>
-                    {othersOpen && (
+                    {classLinks}
+                    {others.length > 0 && (
+                        <button
+                            aria-controls={othersId}
+                            aria-expanded={othersOpen}
+                            className={styles.textLink}
+                            data-testid="classroom-start-others-toggle"
+                            disabled={isLoading || waiting}
+                            type="button"
+                            onClick={toggleOthers}
+                        >
+                            {intl.formatMessage(messages.others)}
+                            <span aria-hidden="true">{othersOpen ? ' ▴' : ' ▾'}</span>
+                        </button>
+                    )}
+                    {othersOpen && others.length > 0 && (
                         <div className={styles.startOthersList} data-testid="classroom-start-others" id={othersId}>
                             {others.map((kind) => (
                                 <StudentTextLink
@@ -267,6 +274,10 @@ StudentStartMethod.propTypes = {
     now: PropTypes.func,
     // 参加した直後に読むのを待つ残りの秒（0 なら押せる。パネルが数える）
     waitSeconds: PropTypes.number,
+    // クラスのストリーム（#3864）: 主ボタンと導線の行のあいだに出す、今日以外の課題の行（前回）
+    otherAssignments: PropTypes.node,
+    // 導線の行の先頭に出す、画面を移るリンク（課題の一覧）
+    classLinks: PropTypes.node,
 };
 
 export { formatSubmittedAt, messages };
