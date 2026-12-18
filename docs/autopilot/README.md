@@ -1349,6 +1349,8 @@ worker は**非対話**で動くので、許可プロンプトで止まると運
 `monitor-answers.json` と同じ置き場）に残す。daemon は起動時、HTTP を立てる前・最初の tick より前に
 このファイルを読み、あれば **pause したまま**始める（`/status` の `pausedAt` に止めた時刻）。
 crash → `autopilot-supervise` の再起動で、人間の知らないうちに tick が回るのを防ぐため。
+起動のときの孤児の復帰（in-flight のまま worker のいない item の再ディスパッチ・`recoverOrphanedWorkers`）も、
+一時停止中（human・auth・usage のどれでも）は worker を起こさない。再開のあとの tick の `recoverStalledInFlightWorkers` が拾う。
 
 - ファイルを消すのは人間の再開（`POST /resume`・モニタの「再開」）だけ。起動待ちの間も、人間の pause の
   `/resume` だけは通す（ほかの pause の `/resume` は従来どおり `503 {booting:true}`）。
@@ -2093,6 +2095,16 @@ warn に出す（作業は止めない）。直し方は、ほかで `npm instal
 `npm ci` を 1 回流す（同時に走らせない）。ブランチで lock を変えた（依存を足した）ときは `--full` を使う。
 いつでも `bin/autopilot-worktree check-deps .` で確かめられる（ずれ = 終了コード 1）。
 
+daemon も見張る（#4088）。更新の確認（起動直後と 15 分ごと・origin/develop を fetch する）のあとに、main の
+`node_modules/.package-lock.json` と `origin/develop:package-lock.json` を同じ比べ方（`lockfile.js`）で比べ、
+ずれていればモニターの下の帯に「📦 依存のずれ（N 件）」の札を出す（判断は `src/deps-drift.js`、I/O は daemon の
+`checkDepsDrift`。`GET /board` と `GET /status` の `depsDrift`）。札を押すと、違う版の先頭と直し方が出る。
+lock の blob と入っている版の更新時刻が前回と同じなら比べ直さない。読めないときは前回の結果を残す。
+`npm ci` は**自動では流さない**（install を同時に走らせない決まりのため）。人間待ち（🙋）にもしない。
+ほかで install が走っていないときに、人間かセッションの AI が main で 1 回流すと、次の確認で札が消える。
+`npm ci` は main の作業ツリーの `package-lock.json` で入れるので、main が origin/develop より古い（lock を変えた PR が develop に
+入った直後など）ときは、先に main の develop で `git pull` する（古いまま流しても札は消えない。直し方の手順にも書いてある）。
+
 **root の node_modules には共有の置き場を作らない（#4089・人間の決め）**: infra のように lock の sha256 でキーにした
 置き場（下の「infra の共有の置き場」）を root の `node_modules` にも作る案は採らなかった。置き場 1 つで約 1.6 GB を使い、
 共有の `/app` のディスクに余裕が無いため。lock を変えるブランチ（依存を足す・上げる PR）は、これまでどおり
@@ -2283,6 +2295,8 @@ Addressing Comments / Running DoD）なのに worker が生存していない it
 再ディスパッチ**する（`selectStalledInFlightItems` 純粋関数）。生存判定は
 **in-memory running ∪ `tmux list-sessions`** のユニオン。これで手動 inject なしに復帰する。
 
+- 一時停止中（human・auth・usage）は、起動時の `recoverOrphanedWorkers` も tick と同じく何もしない（#4158）。
+  再開のあとの tick の `recoverStalledInFlightWorkers` が拾う。
 - 実作業系 AI Status は dispatch のみが設定するため、**🙋 HITL が付いていても**「人間の番」では
   なく異常終了の残渣とみなし再開する（#972 の固着解消）。人間の判断待ち HITL（Triaging /
   Decomposing / Discussing / Awaiting Continuation / EPIC Decomposed）はこの集合に入らないので

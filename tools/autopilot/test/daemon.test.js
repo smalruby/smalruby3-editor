@@ -10,7 +10,7 @@ const {
     applyLabelHealing, applyAfterWaitLabels, collectGateContexts, collectHitlAfterWaits, collectStaleWaits,
     applyDecomposeSubIssueSetup,
     updateClaudeUsage, boardResponse, statusResponse,
-    checkForUpdate, startUpdateChecks,
+    checkForUpdate, startUpdateChecks, checkDepsDrift,
     patchBoardCache, patchLaterCache, setLaterLabel,
     ensureCheckpointCommit, readContinuationFromWorktree, applyCheckpointHandling,
     collectContinuationContexts, checkpointEscalationBody,
@@ -891,6 +891,42 @@ test('recoverOrphanedWorkers: 起動時ラッパは items を fetch して core 
     });
     assert.deepEqual(recovered, [{ issue: 10, phase: 'implement', kind: 'stalled' }]);
     assert.deepEqual(dispatched, [{ issue: 10, phase: 'implement' }]);
+});
+
+for (const pausedBy of ['human', 'auth', 'usage']) {
+    test(`recoverOrphanedWorkers: 一時停止中（${pausedBy}）は in-flight の孤児がいても dispatch しない（#4158）`, async () => {
+        const items = [
+            { issue: 10, itemId: 'i10', status: 'In Progress', aiStatus: 'Self-Reviewing', hitlLabel: false },
+        ];
+        const logs = [];
+        let polled = false;
+        const recovered = await recoverOrphanedWorkers(makeCfg(), { running: new Map(), paused: true, pausedBy }, (m) => logs.push(m), {
+            listSessions: () => [],
+            getDirectives: NO_AFTER,
+            listItems: async () => { polled = true; return items; },
+            readToken: async () => 't',
+            dispatch: () => assert.fail('一時停止中は起こさない'),
+        });
+        assert.deepEqual(recovered, []);
+        assert.equal(polled, false);
+        assert.ok(logs.some((m) => /orphan recovery: paused/.test(m)));
+    });
+}
+
+test('recoverOrphanedWorkers: 一時停止していなければ Self-Reviewing の孤児を review へ再ディスパッチする（#4158）', async () => {
+    const items = [
+        { issue: 11, itemId: 'i11', status: 'In Progress', aiStatus: 'Self-Reviewing', hitlLabel: false },
+    ];
+    const dispatched = [];
+    const recovered = await recoverOrphanedWorkers(makeCfg(), { running: new Map(), paused: false, pausedBy: null }, () => {}, {
+        listSessions: () => [],
+        getDirectives: NO_AFTER,
+        listItems: async () => items,
+        readToken: async () => 't',
+        dispatch: (item) => dispatched.push({ issue: item.issue, phase: item.phase }),
+    });
+    assert.deepEqual(dispatched, [{ issue: 11, phase: 'review' }]);
+    assert.equal(recovered.length, 1);
 });
 
 test('recoverOrphanedWorkers: poll 失敗でも落ちず空配列を返す', async () => {
@@ -2663,6 +2699,63 @@ test('checkForUpdate: 失敗時は前回の available/behind を保持し error 
     assert.strictEqual(state.autopilotUpdate.checkedAt, 200);
 });
 
+// ---- 共有の node_modules と develop の lock のずれ（#4088） --------------------------------
+const depsLock = (v) => ({ packages: { '': {}, 'node_modules/a': { version: v } } });
+
+test('checkDepsDrift: ずれていれば state.depsDrift に出し、初めて見つけたときだけログ', async () => {
+    const state = { depsDrift: null };
+    const cfg = { repoRoot: '/app', updateBranch: 'develop', now: () => 50 };
+    const logs = [];
+    const deps = {
+        lockBlobId: async (ref) => { assert.strictEqual(ref, 'origin/develop'); return 'blob1'; },
+        readLock: async () => depsLock('2.0.0'),
+        installedMtime: () => 7,
+        readInstalled: () => depsLock('1.0.0'),
+    };
+    await checkDepsDrift(cfg, state, (m) => logs.push(m), deps);
+    assert.strictEqual(state.depsDrift.drift, true);
+    assert.strictEqual(state.depsDrift.count, 1);
+    assert.strictEqual(state.depsDrift.checkedAt, 50);
+    assert.strictEqual(logs.filter((m) => /deps drift/.test(m)).length, 1);
+    // 2 回目（同じ鍵）は lock を読み直さず、ログも出さない
+    let reads = 0;
+    await checkDepsDrift(cfg, state, (m) => logs.push(m), { ...deps, readLock: async () => { reads++; return depsLock('2.0.0'); } });
+    assert.strictEqual(reads, 0);
+    assert.strictEqual(logs.filter((m) => /deps drift/.test(m)).length, 1);
+});
+
+test('checkDepsDrift: 一致していれば drift=false', async () => {
+    const state = {};
+    const cfg = { repoRoot: '/app', now: () => 1 };
+    await checkDepsDrift(cfg, state, () => {}, {
+        lockBlobId: async () => 'b', readLock: async () => depsLock('1.0.0'),
+        installedMtime: () => 1, readInstalled: () => depsLock('1.0.0'),
+    });
+    assert.strictEqual(state.depsDrift.drift, false);
+});
+
+test('checkDepsDrift: lock が読めないときは前回の結果を残し、error だけ載せる（札を消さない）', async () => {
+    const state = { depsDrift: { drift: true, count: 3, reasons: ['x'], checkedAt: 1, error: null, key: 'k' } };
+    const cfg = { repoRoot: '/app', now: () => 9 };
+    await checkDepsDrift(cfg, state, () => {}, {
+        lockBlobId: async () => { throw new Error('fatal: no such path token=ghs_abcdefghijklmnopqrstuvwxyz0123456789'); },
+        readLock: async () => null, installedMtime: () => 1, readInstalled: () => null,
+    });
+    assert.strictEqual(state.depsDrift.drift, true);
+    assert.strictEqual(state.depsDrift.count, 3);
+    assert.match(state.depsDrift.error, /no such path/);
+    assert.doesNotMatch(state.depsDrift.error, /ghs_abcdefghij/);
+    assert.strictEqual(state.depsDrift.checkedAt, 9);
+});
+
+test('boardResponse/statusResponse: depsDrift を含める（無ければ null）', () => {
+    const cfg = { assignee: 'me', concurrency: 1 };
+    assert.strictEqual(boardResponse(cfg, { running: new Map() }).depsDrift, null);
+    const dd = { drift: true, count: 1, reasons: [], checkedAt: 1, error: null };
+    assert.deepStrictEqual(boardResponse(cfg, { running: new Map(), depsDrift: dd }).depsDrift, dd);
+    assert.deepStrictEqual(statusResponse(cfg, { running: new Map(), depsDrift: dd }).depsDrift, dd);
+});
+
 test('startUpdateChecks: 起動時に 1 回チェックし unref タイマーを張る', async () => {
     const state = { version: { commit: 'boot0' }, autopilotUpdate: null };
     const cfg = { repoRoot: '/app', updateBranch: 'develop', updateCheckMs: 999, now: () => 1 };
@@ -2671,8 +2764,11 @@ test('startUpdateChecks: 起動時に 1 回チェックし unref タイマーを
     let unrefed = false;
     let scheduledMs = null;
     const setInterval = (fn, ms) => { scheduledMs = ms; return { unref: () => { unrefed = true; } }; };
-    await startUpdateChecks(cfg, state, () => {}, { check, setInterval });
+    let depsCalls = 0;
+    const checkDeps = async () => { depsCalls++; };
+    await startUpdateChecks(cfg, state, () => {}, { check, setInterval, checkDeps });
     assert.strictEqual(checkCalls, 1); // 起動直後 1 回
+    assert.strictEqual(depsCalls, 1); // 依存のずれも続けて 1 回（#4088）
     assert.strictEqual(scheduledMs, 999);
     assert.strictEqual(unrefed, true);
 });
