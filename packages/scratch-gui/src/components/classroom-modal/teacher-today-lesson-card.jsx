@@ -313,16 +313,19 @@ const TeacherTodayLessonCard = ({
     const chooseRef = useRef(null);
     const choicesRef = useRef(null);
     const handleCloseList = useCallback(() => setListOpen(false), []);
+    // 一覧を開いたまま課題が無くなると、カードは何も出さない。そのとき Esc と外側のクリックを取らない
+    // （取ると、次の Esc がクラスの画面を閉じず、見えない一覧を閉じるだけになる）。
+    const listShown = listOpen && !!classroom;
     useEffect(() => {
-        if (!listOpen) return () => {};
+        if (!listShown) return () => {};
         const handleDown = (e) => {
             const inside = [chooseRef.current, choicesRef.current].some((el) => el && el.contains(e.target));
             if (!inside) setListOpen(false);
         };
         document.addEventListener('mousedown', handleDown);
         return () => document.removeEventListener('mousedown', handleDown);
-    }, [listOpen]);
-    useEscapeLayer(listOpen, handleCloseList, { opener: chooseRef });
+    }, [listShown]);
+    useEscapeLayer(listShown, handleCloseList, { opener: chooseRef });
     const handlePick = useCallback(
         (e) => {
             setListOpen(false);

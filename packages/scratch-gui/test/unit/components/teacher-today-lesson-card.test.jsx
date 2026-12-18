@@ -59,16 +59,17 @@ const renderCard = (over = {}, onCloseClass = jest.fn()) => {
         onShowFullscreen: jest.fn(),
         ...over,
     };
-    render(
+    const tree = (cardProps) => (
         <IntlProvider locale="en">
             <TeacherEscapeScope>
                 <ClassScreen onClose={onCloseClass}>
-                    <TeacherTodayLessonCard {...props} />
+                    <TeacherTodayLessonCard {...cardProps} />
                 </ClassScreen>
             </TeacherEscapeScope>
-        </IntlProvider>,
+        </IntlProvider>
     );
-    return props;
+    const { rerender } = render(tree(props));
+    return { ...props, rerenderWith: (more) => rerender(tree({ ...props, ...more })) };
 };
 
 describe('TeacherTodayLessonCard', () => {
@@ -116,6 +117,16 @@ describe('TeacherTodayLessonCard', () => {
         fireEvent.click(byTestId('classroom-today-lesson-choose'));
         fireEvent.mouseDown(byTestId('classroom-today-lesson-make'));
         expect(byTestId('classroom-today-lesson-choices')).not.toBeInTheDocument();
+    });
+
+    test('Escape closes the class screen once the card has nothing to show (#4098 review)', () => {
+        const onCloseClass = jest.fn();
+        const card = renderCard({}, onCloseClass);
+        fireEvent.click(byTestId('classroom-today-lesson-choose'));
+        card.rerenderWith({ suggestion: null, choices: [] });
+        expect(byTestId('classroom-today-lesson')).not.toBeInTheDocument();
+        pressEscape(fireEvent);
+        expect(onCloseClass).toHaveBeenCalledTimes(1);
     });
 
     test('pressing [Close the list] closes it', () => {
