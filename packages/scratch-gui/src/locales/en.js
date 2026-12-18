@@ -868,8 +868,7 @@ export default {
     'gui.classroom.board.archivedExpires': 'Kept until {date}',
     'gui.classroom.board.retentionExpired': 'Past retention date',
     'gui.classroom.board.retentionExpiredBanner':
-        'Past retention date ({date}). It will be deleted automatically soon. ' +
-        'Download the submissions to keep a copy.',
+        'Past retention date ({date}). It will be deleted automatically soon. Download them to keep a copy.',
     'gui.classroom.board.restore': 'Restore',
     'gui.classroom.board.downloadClass': 'Download all submissions',
     'gui.classroom.shared.levelElementary': 'Elementary school',

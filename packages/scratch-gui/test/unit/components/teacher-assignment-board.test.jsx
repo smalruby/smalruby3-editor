@@ -301,6 +301,38 @@ describe('TeacherAssignmentBoard — retention (B4: red only within 7 days)', ()
         ]);
     });
 
+    test('the opened line writes the date with the year in the UI language and the same hint (#4138)', () => {
+        const pastAt = new Date(Date.now() - 2 * DAY).toISOString();
+        const nearAt = inDays(5);
+        // 画面の言葉（ja）の書式で、年つきの日付。ブラウザの言葉（toLocaleDateString）に従わない。
+        const jaDate = (iso) => new Intl.DateTimeFormat('ja').format(new Date(iso));
+        const jaShortDate = (iso) => new Intl.DateTimeFormat('ja', { month: 'numeric', day: 'numeric' }).format(new Date(iso));
+        render(
+            <IntlProvider locale="ja">
+                <TeacherAssignmentBoard
+                    {...defaultProps()}
+                    classrooms={[
+                        classroom({ classroomId: 'c1', expiresAt: pastAt }),
+                        classroom({ classroomId: 'c2', assignmentName: '課題2', expiresAt: nearAt }),
+                    ]}
+                    initialTab="classwork"
+                />
+            </IntlProvider>,
+        );
+        openRow('c1');
+        const expired = byTestId('classroom-board-expiry-c1').textContent;
+        openRow('c2');
+        const near = byTestId('classroom-board-expiry-c2').textContent;
+        expect(expired).toContain(`(${jaDate(pastAt)})`);
+        expect(near).toContain(`on ${jaDate(nearAt)}.`);
+        // 近い方と切れた方で、ダウンロードのヒントの言い方をそろえる。
+        expect(expired).toContain('Download them to keep a copy.');
+        expect(near).toContain('Download them to keep a copy.');
+        expect(expired).not.toContain('Download the submissions');
+        // 閉じた行の札は幅が狭いので、月/日のまま。
+        expect(byTestId('classroom-board-expiry-mark-c2').textContent).toContain(jaShortDate(nearAt));
+    });
+
     test('the warning download button downloads that one assignment', () => {
         const onDownloadClassAll = jest.fn();
         renderBoard({

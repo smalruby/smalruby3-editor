@@ -366,6 +366,9 @@ const withCurrentSeats = (classroom, data) =>
         : data;
 
 const formatShortDate = (intl, iso) => intl.formatDate(new Date(iso), { month: 'numeric', day: 'numeric' });
+// 開いた中の保存期限の 1 行は、課題詳細と同じ文なので、課題詳細と同じ年つきの書式（画面の言葉に従う）で書く
+// （#4138）。閉じた行の札は幅が狭いので formatShortDate の月/日のまま。
+const formatRetentionDate = (intl, iso) => intl.formatDate(new Date(iso));
 // A lesson date key (`YYYY-MM-DD`, the user's time zone) as「11/5」. Read as local midnight, so
 // the day does not move in Japan time (#1960).
 const formatDateKey = (intl, key) => formatShortDate(intl, `${key}T00:00:00`);
@@ -942,11 +945,11 @@ const AssignmentRow = ({
                                     <FormattedMessage
                                         defaultMessage={
                                             'Past retention date ({date}). It will be deleted automatically soon. ' +
-                                            'Download the submissions to keep a copy.'
+                                            'Download them to keep a copy.'
                                         }
                                         description="Line inside an opened assignment row whose retention date has passed (#4043)"
                                         id="gui.classroom.board.retentionExpiredBanner"
-                                        values={{ date: formatShortDate(intl, classroom.expiresAt) }}
+                                        values={{ date: formatRetentionDate(intl, classroom.expiresAt) }}
                                     />
                                 ) : (
                                     <FormattedMessage
@@ -956,9 +959,7 @@ const AssignmentRow = ({
                                         }
                                         description="Inline retention warning on an assignment row"
                                         id="gui.classroom.teacherDetail.retentionBanner"
-                                        values={{
-                                            date: new Date(classroom.expiresAt).toLocaleDateString(),
-                                        }}
+                                        values={{ date: formatRetentionDate(intl, classroom.expiresAt) }}
                                     />
                                 )}
                             </span>
