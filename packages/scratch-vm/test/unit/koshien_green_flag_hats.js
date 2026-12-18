@@ -132,7 +132,7 @@ test('green flag runs the connect-game hat and the script under it', async (t) =
     t.ok(s2.myMap[2][3] !== -1, 'get-map-area under the hat revealed cells');
     t.equal(s2.game.turn, 2, 'turn-over under the hat resolved the turn');
     t.ok(
-        s2.journal.some((e) => e.kind === 'action' && e.text.includes('マップ取得')),
+        s2.journal.some((e) => e.kind === 'action' && e.text.includes('get map')),
         'the script was journaled',
     );
 
@@ -198,7 +198,7 @@ test('the stop button keeps the game; the next green flag starts over (#4042)', 
     t.equal(stopped.game.turn, 2, 'the turn is kept');
     t.equal(stopped.stopped, true, 'marked stopped');
     t.ok(
-        stopped.journal.some((e) => e.text.includes('マップ取得')),
+        stopped.journal.some((e) => e.text.includes('get map')),
         'the journal is kept',
     );
 
@@ -206,7 +206,7 @@ test('the stop button keeps the game; the next green flag starts over (#4042)', 
     const restarted = vm.runtime.koshienMockState;
     t.equal(restarted.stopped, false, 'running again');
     t.equal(restarted.game.turn, 1, 'a new game from turn 1');
-    t.match(restarted.journal[0].text, /ゲーム開始/, 'from a clean journal');
+    t.match(restarted.journal[0].text, /Game start/, 'from a clean journal');
 
     // Another project drops the old game.
     vm.runtime.stopAll();

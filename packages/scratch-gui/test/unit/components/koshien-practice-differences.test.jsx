@@ -149,20 +149,25 @@ describe('the text of the list', () => {
         });
     });
 
-    test('quotes the log line and the error of the real match as they are shown, in every language', () => {
-        // The log of the practice game and the error of the real match stay in kanji even when the
-        // language is hiragana, so the hiragana list quotes them in kanji too (#4127).
+    test('quotes the log line in the language of the list and the error of the real match as it is shown', () => {
+        // The log of the practice game follows the language setting (#4209), so each list quotes the
+        // line of its own language. The error of the real match stays in kanji even when the language
+        // is hiragana, so the hiragana list quotes it in kanji and adds the reading (#4127).
         const vmKoshien = path.resolve(__dirname, '../../../../scratch-vm/src/extensions/koshien');
-        const log = 'ゲームは終わりました';
+        const vmTranslations = JSON.parse(fs.readFileSync(path.join(vmKoshien, 'translations.json'), 'utf8'));
+        const logs = { en: 'The game is over', ja: 'ゲームは終わりました', jaHira: 'ゲームはおわりました' };
         const error = 'このラウンドではもう行動できません';
-        expect(fs.readFileSync(path.join(vmKoshien, 'index.js'), 'utf8')).toContain(`'${log}（`);
+        expect(fs.readFileSync(path.join(vmKoshien, 'index.js'), 'utf8')).toContain(`gameOver: '${logs.en} (`);
+        expect(vmTranslations.ja['koshien.journal.gameOver'].startsWith(`${logs.ja}（`)).toBe(true);
+        expect(vmTranslations['ja-Hira']['koshien.journal.gameOver'].startsWith(`${logs.jaHira}（`)).toBe(true);
         expect(fs.readFileSync(path.join(vmKoshien, 'mock-game.js'), 'utf8')).toContain(`'${error}'`);
         const id = differenceMessageId('item.commandAfterEnd.text');
+        expect(en[id]).toContain(`"${logs.en}"`);
+        expect(jaDifferences[id]).toContain(`「${logs.ja}」`);
+        expect(jaHira[id]).toContain(`「${logs.jaHira}」`);
         [en, jaDifferences, jaHira].forEach((messages) => {
-            expect(messages[id]).toContain(log);
             expect(messages[id]).toContain(error);
         });
-        expect(jaHira[id]).toContain(`「${log}」（ゲームはおわりました）`);
         expect(jaHira[id]).toContain(`「${error}」（このラウンドではもうこうどうできません）`);
     });
 
