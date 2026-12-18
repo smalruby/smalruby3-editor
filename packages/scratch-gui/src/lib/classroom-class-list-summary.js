@@ -101,12 +101,17 @@ const nextLessonFor = (classrooms, groupId, now) => {
 
 /**
  * クラスの、授業日が未定の課題の数（#3470。クラスのカードで「次の授業日は未定」と出すため）。
+ * 保存期限の切れた課題（`isAssignmentExpired`）は数えない（#4139）。ストリームのいまの課題のカードが
+ * 「保存期限の切れた課題しかありません」と出すときに、クラスのカードが「未定」と言って食い違わないため。
  * @param {Array<object>} classrooms - 先生の課題の一覧（active）
  * @param {string} groupId - クラスの id
+ * @param {number} [now] - いまの時刻（ms epoch）。省略するといま
  * @returns {number} 数
  */
-const undecidedLessonCountFor = (classrooms, groupId) =>
-    (classrooms || []).filter((c) => isActive(c) && c.groupId === groupId && isLessonDateUndecided(c)).length;
+const undecidedLessonCountFor = (classrooms, groupId, now = Date.now()) =>
+    (classrooms || []).filter(
+        (c) => isActive(c) && c.groupId === groupId && isLessonDateUndecided(c) && !isAssignmentExpired(c, now),
+    ).length;
 
 /**
  * 確認が必要な課題。アーカイブしていないクラスの課題のうち `unreturnedCount` が 1 以上のものを、
@@ -201,7 +206,9 @@ const currentAssignmentFor = (classrooms, now, { numberOf = {} } = {}) => {
 
 /**
  * 「いまの課題」が無いとき（`currentAssignmentFor` が null）に、その理由（#3918）。
- * - `undecided`: 保存期限の切れていない課題が残っていて、どれも授業日が未定（#3470）。
+ * - `undecided`: 保存期限の切れていない課題が残っていて、どれも授業日が決まっていない（#3470）。
+ *   授業日も作成日も読めない課題（`lessonDateKey` が null）も含める（#4139）。［授業］とクラスのカードには
+ *   その課題が出るので、「まだ課題がありません」「保存期限の切れた課題しかありません」とは言わない。
  * - `expired`: active な課題はあるが、どれも保存期限が切れている（#3875）。「まだ課題がありません」とは言わない。
  * - `none`: active な課題が無い。
  * @param {Array<object>} classrooms - そのクラスの課題の一覧
@@ -210,7 +217,7 @@ const currentAssignmentFor = (classrooms, now, { numberOf = {} } = {}) => {
  */
 const currentEmptyReason = (classrooms, now) => {
     const active = (classrooms || []).filter(isActive);
-    if (active.some((c) => !isAssignmentExpired(c, now) && isLessonDateUndecided(c))) return 'undecided';
+    if (active.some((c) => !isAssignmentExpired(c, now) && !lessonDateKey(c))) return 'undecided';
     if (active.some((c) => isAssignmentExpired(c, now))) return 'expired';
     return 'none';
 };
