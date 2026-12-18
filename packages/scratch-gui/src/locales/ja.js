@@ -2592,6 +2592,8 @@ export default {
         '「{name}」は定義されていない関数です。「関数 {name}(…):」で定義してください。',
     'gui.rubyTab.dnclStringPlusNumberError':
         '文字列と数を「+」でつなぐときは、数を「文字列({number})」のように文字列にしてください（例: {fixed}）。数を「{inline}」のように文字列の中に書いてもかまいません。',
+    'gui.rubyTab.dnclRandomLiteralError':
+        '乱数({n}) は使えません。乱数(n) の n は 1 以上の整数にします。{decimal, select, yes {小数がほしいときは 乱数() と書きます。} other {}}',
     'gui.rubyTab.dnclMultipleAssignmentError':
         '「,」で区切って、いくつかの変数にまとめて代入することはできません。1 つずつ代入してください（例: {example}）。',
     'gui.rubyTab.dnclMultipleAssignmentErrorNoExample':

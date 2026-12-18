@@ -2657,6 +2657,8 @@ export default {
         '「{name}」は、ていぎされていないかんすうです。「関数 {name}(…):」でていぎしてください。',
     'gui.rubyTab.dnclStringPlusNumberError':
         'もじれつとかずを「+」でつなぐときは、かずを「文字列({number})」のようにもじれつにしてください（れい: {fixed}）。かずを「{inline}」のようにもじれつのなかにかいてもかまいません。',
+    'gui.rubyTab.dnclRandomLiteralError':
+        '乱数({n}) は つかえません。乱数(n) の n は 1 いじょうの せいすうに します。{decimal, select, yes {しょうすうが ほしい ときは 乱数() と かきます。} other {}}',
     'gui.rubyTab.dnclMultipleAssignmentError':
         '「,」でくぎって、いくつかのへんすうにまとめてだいにゅうすることはできません。1 つずつだいにゅうしてください（れい: {example}）。',
     'gui.rubyTab.dnclMultipleAssignmentErrorNoExample':

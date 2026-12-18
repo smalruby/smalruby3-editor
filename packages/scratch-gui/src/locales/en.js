@@ -2264,6 +2264,8 @@ export default {
         '"{name}" is a function that is not defined. Define it with "関数 {name}(…):".',
     'gui.rubyTab.dnclStringPlusNumberError':
         'To join a string and a number with "+", make the number a string like "文字列({number})" (e.g. {fixed}). You may also write the number in the string, like {inline}.',
+    'gui.rubyTab.dnclRandomLiteralError':
+        '乱数({n}) cannot be used. The n of 乱数(n) must be an integer of 1 or more.{decimal, select, yes { To get a decimal, write 乱数().} other {}}',
     'gui.rubyTab.dnclMultipleAssignmentError':
         'Several variables cannot be assigned at once with ",". Assign them one by one (e.g. {example}).',
     'gui.rubyTab.dnclMultipleAssignmentErrorNoExample':

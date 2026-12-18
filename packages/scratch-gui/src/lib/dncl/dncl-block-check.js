@@ -220,6 +220,30 @@ const multipleAssignmentExample = (line, program = line) => {
 };
 
 /**
+ * The id of the error for `乱数(n)` with a number n that is not an integer of 1 or more
+ * (`乱数(0)`, `乱数(-5)`, `乱数(0.5)`). The converter tells it in the words of Ruby (`rand(0)`, "write
+ * rand") for the Ruby tab (issue #4105); the Japanese tab tells it with `乱数` instead.
+ */
+const RANDOM_LITERAL_ERROR_ID = 'randomLiteral';
+
+/**
+ * The first `乱数(n)` on a line whose n is a number literal that is not an integer of 1 or more,
+ * as the converter does not make a block of it (`operators-math.js`). Strings are skipped.
+ * @param {string} line - A line of the Japanese.
+ * @returns {?{n: string, decimal: boolean}} The n as written, and whether Ruby would give a decimal
+ *     for it (its integer part is 0, so `乱数()` is what picks a decimal), or null.
+ */
+const randomLiteralOf = (line) => {
+    const code = line.replace(/"(?:[^"\\]|\\.)*"/g, '""');
+    for (const [, n] of code.matchAll(/乱数\(\s*([+-]?\d+(?:\.\d+)?)\s*\)/g)) {
+        const value = Number(n);
+        if (!n.includes('.') && value >= 1) continue;
+        return { n, decimal: Math.trunc(Math.abs(value)) === 0 };
+    }
+    return null;
+};
+
+/**
  * Give the id `stringPlusNumber` to the errors on a line that joins a string
  * literal and a number literal with `+`, and the `example` of how to write it
  * (`stringPlusNumberExample`), so the editor says how to write it.
@@ -238,8 +262,9 @@ const withStringPlusNumberIds = (errors, lines) =>
 /**
  * Give the errors of a line the id of the words the Japanese tab tells them in: a `+` of a
  * string and a number literal (`stringPlusNumber`) and several variables assigned at once
- * (`multipleAssignment`), with the `example` of how to write it. The other errors keep the
- * words of the converter.
+ * (`multipleAssignment`), with the `example` of how to write it, and `乱数(n)` with a number n that
+ * is not an integer of 1 or more (`randomLiteral`, with `random` of `randomLiteralOf`). The other
+ * errors keep the words of the converter.
  * @param {Array<object>} errors - Errors with `row` from 0 on the Japanese lines.
  * @param {Array<string>} lines - The lines of the Japanese.
  * @returns {Array<object>} The errors, with the ids on such lines.
@@ -247,8 +272,11 @@ const withStringPlusNumberIds = (errors, lines) =>
 const withJapaneseErrorIds = (errors, lines) =>
     withStringPlusNumberIds(errors, lines).map((err) => {
         if (err.id) return err;
-        const found = multipleAssignmentExample(lines[err.row] || '', lines.join('\n'));
-        return found ? { ...err, id: MULTIPLE_ASSIGNMENT_ERROR_ID, example: found.example } : err;
+        const line = lines[err.row] || '';
+        const found = multipleAssignmentExample(line, lines.join('\n'));
+        if (found) return { ...err, id: MULTIPLE_ASSIGNMENT_ERROR_ID, example: found.example };
+        const random = randomLiteralOf(line);
+        return random ? { ...err, id: RANDOM_LITERAL_ERROR_ID, random } : err;
     });
 
 /**
@@ -279,6 +307,8 @@ export {
     joinsStringAndNumber,
     MULTIPLE_ASSIGNMENT_ERROR_ID,
     multipleAssignmentExample,
+    RANDOM_LITERAL_ERROR_ID,
+    randomLiteralOf,
     STRING_PLUS_NUMBER_ERROR_ID,
     stringPlusNumberExample,
     withJapaneseErrorIds,
