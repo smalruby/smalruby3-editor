@@ -213,6 +213,12 @@ describe('lesson dates left undecided (#3470)', () => {
         ).toBe(2);
         expect(undecidedLessonCountFor(null, 'g1')).toBe(0);
     });
+
+    test('does not count an undecided assignment whose keeping time is over (#4139)', () => {
+        const list = [undecided('a', { expiresAt: at(-1) }), undecided('b', { expiresAt: at(30) }), undecided('c')];
+        expect(undecidedLessonCountFor(list, 'g1', NOW)).toBe(2);
+        expect(undecidedLessonCountFor([undecided('a', { expiresAt: at(-1) })], 'g1', NOW)).toBe(0);
+    });
 });
 
 describe('isAssignmentExpired (#3875)', () => {
@@ -283,5 +289,22 @@ describe('currentEmptyReason (#3918)', () => {
             ),
         ).toBe('undecided');
         expect(currentEmptyReason([a('u', { lessonDateUndecided: true })], NOW)).toBe('undecided');
+    });
+
+    test('an assignment still kept without a readable date is "undecided", not "none" (#4139)', () => {
+        const noDate = (id, over = {}) => ({ classroomId: id, groupId: 'g1', assignmentName: id, ...over });
+        expect(currentEmptyReason([noDate('n')], NOW)).toBe('undecided');
+        expect(currentEmptyReason([noDate('n', { expiresAt: at(30) })], NOW)).toBe('undecided');
+        expect(currentEmptyReason([noDate('n', { sortDate: 'not a date' })], NOW)).toBe('undecided');
+    });
+
+    test('an unreadable assignment mixed with expired ones is "undecided", not "expired" (#4139)', () => {
+        const noDate = { classroomId: 'n', groupId: 'g1', assignmentName: 'n', expiresAt: at(30) };
+        expect(currentEmptyReason([a('x', { expiresAt: at(-1) }), noDate], NOW)).toBe('undecided');
+    });
+
+    test('an expired assignment without a readable date is still "expired" (#4139)', () => {
+        const noDate = { classroomId: 'n', groupId: 'g1', assignmentName: 'n', expiresAt: at(-1) };
+        expect(currentEmptyReason([noDate], NOW)).toBe('expired');
     });
 });
