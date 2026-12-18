@@ -83,6 +83,11 @@ $z-index-mobile-react-modal-overlay: 9999;
 $z-index-mobile-modal-overlay: 10000;
 /* 横向きにしてもらう画面。モーダルの幕と同じ層（横向きにするまで先へ進めない） */
 $z-index-mobile-orientation-gate: $z-index-mobile-modal-overlay;
+/* アラート（セッション切れの知らせなど）。モーダルの幕の上。PC の $z-index-alerts（520）のままでは、
+   10000 に上げたモーダルの幕の下に隠れる（#4143） */
+$z-index-mobile-alerts: 10050;
+/* トースト（操作の結果の知らせ）。PC と同じく、アラートの上 */
+$z-index-mobile-toast: 10060;
 
 /* ---- 外のライブラリをスマホのモーダルの上に出す層 ---- */
 
