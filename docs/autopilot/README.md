@@ -801,6 +801,23 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
   **AI の回が終わった次の round から**（人間の回）は観点をまとめて 🙋 で人間に渡し、
   セッションの AI が組ごとにホストの Chrome（headful）で画面を動かして人間に見せ、観点ごとに画面を撮って確認ページに載せる。
   人間はページで画面を見ながら判定する。手順の正は `.claude/skills/release-check/SKILL.md`。
+- **AI の回からのやり直し**（#3944・人間の決め 2026-12-17）: 人間の回に入った EPIC（古い決まりで AI の回を終えたものなど）を、
+  人間に相談する前に autopilot がやりきるよう、**AI の回からやり直せる**。
+  - **口**: モニターの行の ⋯「🔁 AI の回からやり直す」か、`tools/autopilot/bin/release-ai-redo <EPIC>`（動いている daemon の
+    `POST /release-check/ai-redo?issue=N` に頼む）。受けるのは、Release Check で 🙋 が付いた人間の回の EPIC だけ
+    （AI の回のあいだ・観点がまだ無い・worker が走っているときは断る）。
+  - **daemon がすること**: トラッカーに Bot の目印 `<!-- autopilot-release-ai-redo from=N -->`（N = いちばん新しい観点の round + 1）を書き、
+    🙋 を外す（書くのも外すのも daemon・単一ライター。同じ N の目印があれば書かない・`planReleaseAiRedo`）。目印は Bot が書いたものだけを読む。
+  - **そのあとの流れ**: round N から、上の AI の回をもう一度行う。`aiReleaseStartRound` が N を返し、`aiReleaseEndRound`・
+    `isAiReleaseRound`・`isHumanReleaseRound` は**目印より後の結果だけ**で判定する（目印より前の AI の結果の NG 0 では終わらない）。
+    上限は N から数えて `AI_RELEASE_MAX_ROUNDS` 回（`aiReleaseLastRound`）。round N の観点は、それまでの全部の観点（人間の回の観点を含む）を
+    引き継ぎ、AI で確かめられるものは全部 AI がペルソナの問いで確かめる。NG は後回しにせず直しの sub-issue にし、相談するものは
+    `bin/autopilot-ask` で聞く。AI の回が終わったら、人間の回の観点を 3 つ（相談するもの・AI では確かめられないもの・最後の通しの確認）に
+    まとめ直す。
+  - **答えの扱い**: 人間の回で**まだ送っていない**確認ページの答え（`answers/round-<N-1>` の draft）は使わない（`releaseCheckMode` が
+    round N の観点をまとめる段にする）。人間が**送った**答え・モニターの結果は、先に受けて（result の段）直しの sub-issue を作ってから
+    round N へ進む。やり直す前の人間の回の OK は引き継がない（`isValidCarryOver`）。
+  - 状態は増やさない（Release Check の 🙋 を外すだけ。state-machine の #16c → #16b）。
 - **AI の回では後回しを作らない**（#3911 の P1・P2。人間の決め・2026-12-17）: 既存の機能の直しは、不具合か UI・UX の改善なので、
   少しでも問題だと感じたところは直す。
   - AI は迷うもの・気になる点も NG にし、NG はすべて同じ EPIC の topic の直しの sub-issue にする（フォローアップの EPIC へ回すのは、

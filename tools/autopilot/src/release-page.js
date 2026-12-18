@@ -220,7 +220,7 @@ function draftReleasePageData(p) {
     const round = check ? check.round : null;
     const points = check ? check.points.map((pt) => ({ id: pt.id, title: pt.title, ...splitPointBody(pt.body) })) : [];
     // 引き継げるのは、人間の回で、それより前の人間の回の OK だけ（AI の回は全部を確かめ直す・#3888）
-    for (const pt of points) if (!isValidCarryOver(pt.carriedFrom, round, view.aiEndRound)) pt.carriedFrom = null;
+    for (const pt of points) if (!isValidCarryOver(pt.carriedFrom, round, view.aiEndRound, view.aiStartRound)) pt.carriedFrom = null;
     const asked = decisionIdsInPoints(points);
     // 2 回目からは、人間が観点ごとに 3 つの観点（機能性・安全性・操作性）で判定する（#3418・docs/personas/README.md）
     const personaRound = isPersonaRound(round);
