@@ -31,6 +31,32 @@ const errorsInPaste = (errors, range) => {
 };
 
 /**
+ * Whether a range has no text.
+ * @param {object} range - A range (`startLineNumber`, `startColumn`, `endLineNumber`, `endColumn`).
+ * @returns {boolean} True when it is empty.
+ */
+const isEmptyRange = (range) =>
+    range.startLineNumber === range.endLineNumber && range.startColumn === range.endColumn;
+
+/**
+ * The pasted range after lines were added above it: the setting of indices
+ * from 1 is written at the top of the program right after the paste
+ * (`offerDnclIndexSetting`), which moves the pasted lines down.
+ * @param {?object} range - The pasted range (`onDidPaste`).
+ * @param {number} lines - The lines added above it (0: none).
+ * @returns {?object} The range where the pasted text is now.
+ */
+const shiftRangeLines = (range, lines) => {
+    if (!range || !lines) return range;
+    return {
+        startLineNumber: range.startLineNumber + lines,
+        startColumn: range.startColumn,
+        endLineNumber: range.endLineNumber + lines,
+        endColumn: range.endColumn,
+    };
+};
+
+/**
  * Whether the editor is used in a class: a student joined to a classroom, or a
  * teacher logged in to the classroom. Then Smalruby does not ask (it must not
  * get in the way of the lesson); the link to report stays.
@@ -130,7 +156,9 @@ export {
     ROOM_FOR_NOTE,
     browserLabel,
     errorsInPaste,
+    isEmptyRange,
     isInClass,
     pasteReportDescription,
     pasteReportMode,
+    shiftRangeLines,
 };

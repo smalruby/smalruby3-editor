@@ -44,7 +44,7 @@ import {
 import { japaneseTextForRuby } from '../lib/dncl/dncl-display-sync';
 import { dnclTextBlob, dnclTextFilename } from '../lib/dncl/dncl-download';
 import { dropJapaneseDraft, japaneseDraftFor, keepJapaneseDraft } from '../lib/dncl/dncl-draft';
-import { errorsInPaste } from '../lib/dncl/dncl-paste-report';
+import { errorsInPaste, isEmptyRange, shiftRangeLines } from '../lib/dncl/dncl-paste-report';
 import { slashCommentRows, tidyPastedDncl, withDoubleSlashHint } from '../lib/dncl/dncl-paste-tidy';
 import { problemFormText } from '../lib/dncl/dncl-problem-form';
 import { rubyInScriptOrder } from '../lib/dncl/dncl-script-order';
@@ -773,12 +773,16 @@ const RubyTab = (props) => {
             if (!dnclModeRef.current) return;
             setTimeout(() => {
                 if (!dnclModeRef.current || editorRef.current !== editor) return;
-                offerDnclIndexSetting({
+                const lineCount = () => (editor.getModel() ? editor.getModel().getLineCount() : 0);
+                const linesBefore = lineCount();
+                const settingWritten = offerDnclIndexSetting({
                     editor,
                     range: event.range,
                     formatMessage: (descriptor, values) => intlRef.current.formatMessage(descriptor, values),
                 });
-                offerPasteReportRef.current(editor, event.range);
+                // The setting is written at the top: the pasted lines moved down by the lines it added.
+                const addedLines = settingWritten ? lineCount() - linesBefore : 0;
+                offerPasteReportRef.current(editor, shiftRangeLines(event.range, addedLines));
             }, 0);
         });
         shareThemeColorsWithContextMenu(editor);
@@ -1154,7 +1158,7 @@ const RubyTab = (props) => {
     const offerPasteReportRef = useRef(null);
     offerPasteReportRef.current = (editor, range) => {
         const model = editor.getModel();
-        if (!model || !range || range.isEmpty()) return;
+        if (!model || !range || isEmptyRange(range)) return;
         const text = model.getValue();
         const errors = errorsInPaste(dnclToRuby(text).errors || [], range);
         if (errors.length === 0) return;

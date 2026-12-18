@@ -3,9 +3,11 @@ import {
     ROOM_FOR_NOTE,
     browserLabel,
     errorsInPaste,
+    isEmptyRange,
     isInClass,
     pasteReportDescription,
     pasteReportMode,
+    shiftRangeLines,
 } from '../../../../src/lib/dncl/dncl-paste-report';
 
 const labels = {
@@ -27,6 +29,37 @@ describe('dncl-paste-report', () => {
 
         test('should give no errors without a range', () => {
             expect(errorsInPaste([{ line: 1 }], null)).toEqual([]);
+        });
+    });
+
+    describe('isEmptyRange', () => {
+        test('should be true for a range without text', () => {
+            expect(isEmptyRange({ startLineNumber: 2, startColumn: 3, endLineNumber: 2, endColumn: 3 })).toBe(true);
+        });
+
+        test('should be false for a range with text', () => {
+            expect(isEmptyRange({ startLineNumber: 2, startColumn: 1, endLineNumber: 4, endColumn: 1 })).toBe(false);
+        });
+    });
+
+    describe('shiftRangeLines', () => {
+        const range = { startLineNumber: 1, startColumn: 1, endLineNumber: 3, endColumn: 5 };
+
+        test('should keep the range when no lines were added', () => {
+            expect(shiftRangeLines(range, 0)).toBe(range);
+        });
+
+        test('should move the range down by the lines the setting added at the top', () => {
+            expect(shiftRangeLines(range, 1)).toEqual({
+                startLineNumber: 2,
+                startColumn: 1,
+                endLineNumber: 4,
+                endColumn: 5,
+            });
+        });
+
+        test('should give no range without a range', () => {
+            expect(shiftRangeLines(null, 1)).toBeNull();
         });
     });
 
