@@ -84,8 +84,26 @@ const koshienGameToRestart = (blocks, runtime) =>
                 ),
         );
 
+/**
+ * What running the Japanese program does with the scripts found to start.
+ * The green flag also starts the hat scripts of the other sprites: their runtime warnings are told
+ * even when the editing sprite has no Japanese program to run (Issue #4128). The run button with
+ * nothing to run tells that it cannot run.
+ * @param {object} options - The run.
+ * @param {boolean} options.greenFlag - Whether the green flag started the run.
+ * @param {number} options.scriptCount - How many scripts of the editing sprite are to start.
+ * @param {boolean} options.restartKoshien - Whether the koshien game is started over.
+ * @returns {string} 'run' to watch and start the scripts, 'watch' only to watch the scripts the
+ *     green flag started, or 'cannot' to tell that nothing can be run.
+ */
+const japaneseRunStart = ({ greenFlag, scriptCount, restartKoshien }) => {
+    if (scriptCount > 0 || restartKoshien) return 'run';
+    return greenFlag ? 'watch' : 'cannot';
+};
+
 export {
     japaneseGreenFlagRun,
+    japaneseRunStart,
     japaneseRunToKeep,
     japaneseScriptsToRun,
     japaneseScriptsToStart,
