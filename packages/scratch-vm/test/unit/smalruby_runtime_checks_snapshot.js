@@ -303,3 +303,31 @@ test('takeSnapshot: a method that calls itself deeply keeps only the innermost c
     t.equal(snapshot.calls[MAX_CALLS - 1].blockId, `call${MAX_CALLS + 4}`);
     t.end();
 });
+
+test('takeSnapshot: an argument read outside a call is the value the block read (0)', (t) => {
+    // The run button of the Ruby tab runs the script at the cursor: on the line of a `def`, it runs
+    // the body of the method without a call, and the argument reads 0 (Issue #4053).
+    const blocks = {
+        divide: {
+            id: 'divide',
+            opcode: 'operator_divide',
+            inputs: { NUM1: { block: 'ten' }, NUM2: { block: 'count' } },
+            fields: {},
+        },
+        ten: { id: 'ten', opcode: 'math_number', inputs: {}, fields: { NUM: { value: '10' } } },
+        count: {
+            id: 'count',
+            opcode: 'argument_reporter_string_number',
+            inputs: {},
+            fields: { VALUE: { value: 'count' } },
+        },
+    };
+    const container = { getBlock: (id) => blocks[id], getProcedureDefinition: () => null };
+    const target = { blocks: container, lookupVariableById: () => null };
+    const thread = { stack: ['def', 'divide'], blockContainer: container, topBlock: 'def', getParam: () => null };
+    const snapshot = takeSnapshot({ blockId: 'divide', target, thread });
+    t.same(snapshot.values, [{ kind: 'argument', name: 'count', value: 0, truncated: false }]);
+    t.same(snapshot.calls, []);
+    t.equal(snapshot.topBlockId, 'def');
+    t.end();
+});
