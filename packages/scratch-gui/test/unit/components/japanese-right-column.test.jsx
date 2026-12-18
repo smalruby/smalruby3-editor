@@ -114,12 +114,14 @@ describe('JapaneseRightColumn', () => {
         const longName = 'とてもとてもとてもながいなまえのスプライトですよ';
         renderColumn({ targetName: longName });
         const strip = screen.getByTestId('japanese-right-column-strip');
-        expect(strip.querySelector('b')).toHaveAttribute('title', longName);
+        // on the line that is cut (it draws the "…"), not only on the name
+        expect(strip.querySelector('[title]')).toHaveAttribute('title', longName);
+        expect(strip.querySelector('[title]')).toContainElement(strip.querySelector('b'));
     });
 
     test('no title on the name of the stage', () => {
         renderColumn({ isStage: true, targetName: 'Stage' });
-        expect(screen.getByTestId('japanese-right-column-strip').querySelector('b')).not.toHaveAttribute('title');
+        expect(screen.getByTestId('japanese-right-column-strip').querySelector('[title]')).toBeNull();
     });
 
     test('names the stage when the stage is edited', () => {

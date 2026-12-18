@@ -99,17 +99,15 @@ const JapaneseRightColumn = ({
             </div>
             {column ? (
                 <div className={styles.strip} data-testid="japanese-right-column-strip">
-                    <span className={styles.program}>
+                    <span
+                        className={styles.program}
+                        // the line is cut with "…" when the name is long (the "…" is drawn by this span, not by
+                        // the name): the title shows the whole name on all of it (#4117)
+                        title={isStage ? null : targetName || null}
+                    >
                         <FormattedMessage
                             {...messages.program}
-                            values={{
-                                // the name is cut with "…" when long: the title shows all of it (#4117)
-                                name: (
-                                    <b className={styles.name} title={isStage ? null : targetName || null}>
-                                        {name}
-                                    </b>
-                                ),
-                            }}
+                            values={{ name: <b className={styles.name}>{name}</b> }}
                         />
                     </span>
                     <button
