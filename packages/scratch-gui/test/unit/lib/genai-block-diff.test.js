@@ -268,6 +268,52 @@ describe('blockText', () => {
         expect(blockText({ opcode: 'ext_say', inputs: {}, fields: {} }, {}, appended)).toBe('話す ( ) !');
     });
 
+    test('leaves out the icon and the separator at the head of an extension block (#2659)', () => {
+        // scratch-vm defines an extension block as "%1 %2 <words>" with the icon and a separator first.
+        const extension = {
+            studuino_dcMotorSpeed: {
+                init() {
+                    this.jsonInit({
+                        message0: '%1 %2 %3 のDCモーターの速度を %4 (%) にする',
+                        args0: [
+                            { type: 'field_image', src: 'data:image/png;base64,AAAA', width: 40, height: 40 },
+                            { type: 'field_vertical_separator' },
+                            {
+                                type: 'field_dropdown',
+                                name: 'MOTOR',
+                                options: [
+                                    ['左', 'M1'],
+                                    ['右', 'M2'],
+                                ],
+                            },
+                            { type: 'input_value', name: 'SPEED' },
+                        ],
+                    });
+                },
+            },
+            math_number: {
+                init() {
+                    this.jsonInit({ message0: '%1', args0: [{ type: 'field_number', name: 'NUM' }] });
+                },
+            },
+        };
+        const blocks = {
+            motor: {
+                id: 'motor',
+                opcode: 'studuino_dcMotorSpeed',
+                fields: { MOTOR: { name: 'MOTOR', value: 'M1' } },
+                inputs: { SPEED: { name: 'SPEED', block: 'speed', shadow: 'speed' } },
+            },
+            speed: {
+                id: 'speed',
+                opcode: 'math_number',
+                shadow: true,
+                fields: { NUM: { name: 'NUM', value: '80' } },
+            },
+        };
+        expect(blockText(blocks.motor, blocks, extension)).toBe('[左] のDCモーターの速度を (80) (%) にする');
+    });
+
     test('falls back to the words of a block of the student’s own, then to the opcode', () => {
         const call = { opcode: 'procedures_call', mutation: { proccode: 'jump %s times' }, inputs: {}, fields: {} };
         expect(blockText(call, {}, definitions)).toBe('jump ( ) times');
