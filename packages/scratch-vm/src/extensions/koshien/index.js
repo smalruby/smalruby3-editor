@@ -1056,7 +1056,7 @@ class KoshienBlocks {
                 if (this._client.isPracticeRunning()) {
                     const message = check(
                         args,
-                        this._rubyNils.get(args) || NO_NILS,
+                        this._nilsOf(args),
                         this._runMode(),
                         this._rubyMapItems.get(args) || NO_NILS,
                         util,
@@ -1146,7 +1146,7 @@ class KoshienBlocks {
                 ids.set(args, id);
             }
             if (this._isNilComparison(id, util)) {
-                const nils = (this._rubyNils && this._rubyNils.get(args)) || NO_NILS;
+                const nils = this._nilsOf(args);
                 return args.OPERAND1 === null || typeof args.OPERAND1 === 'undefined' || nils.has('OPERAND1');
             }
             return original(args, util);
@@ -1312,7 +1312,7 @@ class KoshienBlocks {
         if (!this._client.isPracticeRunning()) {
             return false;
         }
-        const nils = (this._rubyNils && this._rubyNils.get(args)) || NO_NILS;
+        const nils = this._nilsOf(args);
         const message = checkNilCoordinate(opcode, args, nils, this._runMode());
         if (!message) {
             return false;
@@ -1330,8 +1330,17 @@ class KoshienBlocks {
      * @returns {{nilItem: boolean, mode: string}} - how it was given.
      */
     _positionGiven(args) {
-        const nils = (this._rubyNils && this._rubyNils.get(args)) || NO_NILS;
-        return { nilItem: nils.has('POSITION'), mode: this._runMode() };
+        return { nilItem: this._nilsOf(args).has('POSITION'), mode: this._runMode() };
+    }
+
+    /**
+     * The inputs of a block that hold an item past the end of a list (nil in
+     * the real game), as marked by _markListItem.
+     * @param {object} args - the block's arguments.
+     * @returns {Set<string>} - the names of the marked inputs.
+     */
+    _nilsOf(args) {
+        return (this._rubyNils && this._rubyNils.get(args)) || NO_NILS;
     }
 
     /**
