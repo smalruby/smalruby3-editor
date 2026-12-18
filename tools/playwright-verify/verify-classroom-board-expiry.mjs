@@ -1,0 +1,174 @@
+// The retention marks on the closed rows of［授業］(#3903) at the lesson PC size
+// (1300x600). The classroom API is stubbed with page.route, so no login or stg data
+// is needed — only the dev server.
+//
+// Checks that the near mark (pale red pill + ⚠) and the expired mark (grey pill +
+// hourglass) differ by colour and icon, that the expired rows are dimmed, that the
+// marks stay on one line and the rows keep the same height, and that the page does
+// not scroll (R6). Takes the docs screenshot with DOCS_SHOTS=1 (ja only).
+//
+//   node verify-classroom-board-expiry.mjs                  # headless, asserts (ja)
+//   LOCALE=ja-Hira node verify-classroom-board-expiry.mjs   # ひらがな
+//   LOCALE=en node verify-classroom-board-expiry.mjs        # English
+//   DOCS_SHOTS=1 node verify-classroom-board-expiry.mjs     # + docs/classroom/screenshots
+//   BASE=http://localhost:8621 node verify-classroom-board-expiry.mjs
+import { chromium } from 'playwright';
+import { mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const BASE = process.env.BASE || 'http://localhost:8601';
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const SHOT_DIR = process.env.SHOT_DIR || resolve(REPO_ROOT, 'tmp');
+const DOCS_DIR = resolve(REPO_ROOT, 'docs/classroom/screenshots');
+const LOCALE = process.env.LOCALE || 'ja';
+const DOCS_SHOTS = process.env.DOCS_SHOTS === '1' && LOCALE === 'ja';
+const VIEWPORT = { width: 1300, height: 600 };
+mkdirSync(SHOT_DIR, { recursive: true });
+
+const DAY = 24 * 60 * 60 * 1000;
+const now = Date.now();
+const iso = (ms) => new Date(ms).toISOString();
+const assignment = (over) => ({
+    className: '技術',
+    studentCount: 30,
+    googleClassroomCourseId: null,
+    coTeacherEmails: [],
+    groupId: 'g1',
+    topic: null,
+    hasAssignment: true,
+    status: 'active',
+    role: 'owner',
+    createdAt: iso(now - 90 * DAY),
+    expiresAt: iso(now + 80 * DAY),
+    ...over,
+});
+const classrooms = [
+    assignment({ classroomId: 'c1', assignmentName: 'ねこを動かそう', joinCode: 'abc234', sortDate: iso(now - 2 * DAY) }),
+    assignment({ classroomId: 'c2', assignmentName: 'くり返しで図形をかこう', joinCode: 'kx7p2m', sortDate: iso(now - 80 * DAY), expiresAt: iso(now + 5 * DAY), unreturnedCount: 2 }),
+    assignment({ classroomId: 'c3', assignmentName: '変数で点数を数えよう', joinCode: 'q8wz3e', sortDate: iso(now - 95 * DAY), expiresAt: iso(now - 2 * DAY) }),
+    assignment({ classroomId: 'c4', assignmentName: 'クイズを作ろう', joinCode: 'h2nd5r', topic: '第2回 クイズ', sortDate: iso(now - 1 * DAY) }),
+    assignment({ classroomId: 'c5', assignmentName: 'おしゃべりロボット', joinCode: 'r7tq4w', topic: '第2回 クイズ', sortDate: iso(now - 96 * DAY), expiresAt: iso(now - 1 * DAY) }),
+    assignment({ classroomId: 'c6', assignmentName: 'ボタンで切りかえよう', joinCode: 'm3vb8z', topic: '第2回 クイズ', sortDate: iso(now - 82 * DAY), expiresAt: iso(now + 3 * DAY) }),
+];
+
+const results = [];
+const record = (name, ok, detail) => {
+    results.push({ name, ok, detail });
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${detail}`);
+};
+
+const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'false' });
+const ctx = await browser.newContext({ viewport: VIEWPORT, locale: 'ja-JP' });
+const page = await ctx.newPage();
+page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+await page.route('**/notifications', (r) => r.fulfill({ json: { notifications: [], unreadCount: 0 } }));
+await page.route('**/kick-requests/pending', (r) => r.fulfill({ json: { requests: [] } }));
+await page.route('**/classroom-groups', (r) =>
+    r.fulfill({
+        json: {
+            groups: [{ groupId: 'g1', name: '技術', year: 2026, section: '2年1組', studentCount: 30, status: 'active', schemaVersion: 2, topics: ['第2回 クイズ'] }],
+        },
+    }),
+);
+await page.route('**/classroom-groups/migrate', (r) => r.fulfill({ json: { migrated: 0 } }));
+await page.route('**/classrooms?**', (r) => r.fulfill({ json: { classrooms } }));
+await page.route(/\/classrooms$/, (r) => r.fulfill({ json: { classrooms } }));
+await page.route(/\/classrooms\/c\d$/, (r) => {
+    const id = r.request().url().match(/classrooms\/(c\d)$/)[1];
+    return r.fulfill({ json: classrooms.find((c) => c.classroomId === id) || {} });
+});
+await page.route(/\/kick-requests/, (r) => r.fulfill({ json: { requests: [] } }));
+await page.route(/\/classrooms\/c\d\/members$/, (r) => r.fulfill({ json: { members: [] } }));
+await page.route(/\/classrooms\/c\d\/submissions$/, (r) => r.fulfill({ json: { submissions: [] } }));
+await page.route(/\/classrooms\/c\d\/assignment$/, (r) => r.fulfill({ json: { assignment: { pages: [{ text: '' }] } } }));
+
+const tid = (id) => `[data-testid="${id}"]`;
+
+try {
+    await page.goto(`${BASE}/?no_beforeunload=1&locale=${LOCALE}&devlogin=stub-token`, { waitUntil: 'load' });
+    await page.waitForTimeout(3000);
+    await page.addStyleTag({ content: '#webpack-dev-server-client-overlay { display: none !important; }' });
+    await page.$eval(tid('classroom-teacher-menu-button'), (el) => el.click());
+    await page.waitForTimeout(300);
+    await page.$eval(tid('classroom-teacher-menu-class-list'), (el) => el.click());
+    await page.waitForSelector(tid('classroom-class-open-g1'), { timeout: 20000 });
+    await page.locator(tid('classroom-class-open-g1')).click();
+    await page.waitForSelector(tid('classroom-board'), { timeout: 20000 });
+    await page.locator(tid('classroom-board-tab-classwork')).click();
+    await page.waitForSelector(tid('classroom-board-expiry-mark-c3'), { timeout: 10000 });
+    await page.waitForTimeout(500);
+
+    const m = await page.evaluate(() => {
+        const q = (id) => document.querySelector(`[data-testid="${id}"]`);
+        const mark = (id) => {
+            const el = q(`classroom-board-expiry-mark-${id}`);
+            if (!el) return null;
+            const cs = getComputedStyle(el);
+            const r = el.getBoundingClientRect();
+            return {
+                kind: el.getAttribute('data-expiry'),
+                icon: el.querySelector('[data-icon]')?.getAttribute('data-icon'),
+                bg: cs.backgroundColor,
+                color: cs.color,
+                radius: cs.borderRadius,
+                height: Math.round(r.height),
+                right: Math.round(r.right),
+                text: el.textContent.trim(),
+            };
+        };
+        const row = (id) => {
+            const li = q(`classroom-board-row-${id}`);
+            const main = q(`classroom-board-row-toggle-${id}`);
+            const name = main.querySelector('span');
+            return {
+                expired: li.getAttribute('data-expired'),
+                nameOpacity: getComputedStyle(name).opacity,
+                height: Math.round(main.getBoundingClientRect().height),
+                fits: main.scrollWidth <= main.clientWidth,
+            };
+        };
+        const btn = q('classroom-board-create-menu');
+        const body = q('classroom-board');
+        const se = document.scrollingElement;
+        return {
+            marks: { c2: mark('c2'), c3: mark('c3'), c5: mark('c5'), c6: mark('c6'), c1: mark('c1') },
+            rows: { c1: row('c1'), c2: row('c2'), c3: row('c3'), c4: row('c4'), c5: row('c5'), c6: row('c6') },
+            bottom: btn ? Math.round(btn.getBoundingClientRect().bottom) : null,
+            pageOk: se.scrollHeight <= se.clientHeight,
+            bodyOk: body ? body.scrollHeight <= body.clientHeight : false,
+        };
+    });
+    const { marks, rows } = m;
+    record(
+        'near marks: pale red pill with ⚠',
+        ['c2', 'c6'].every((id) => marks[id]?.kind === 'near' && marks[id].icon === 'warning' && marks[id].bg === 'rgb(255, 241, 242)' && marks[id].color === 'rgb(161, 18, 27)'),
+        `c2=${JSON.stringify(marks.c2)}`,
+    );
+    record(
+        'expired marks: grey pill with an hourglass',
+        ['c3', 'c5'].every((id) => marks[id]?.kind === 'expired' && marks[id].icon === 'hourglass' && marks[id].bg === 'rgb(236, 238, 243)' && marks[id].color === 'rgb(92, 98, 117)'),
+        `c3=${JSON.stringify(marks.c3)}`,
+    );
+    record('no mark on a far deadline', marks.c1 === null, `c1=${JSON.stringify(marks.c1)}`);
+    record(
+        'expired rows are dimmed, the others are not',
+        rows.c3.expired === 'true' && rows.c5.expired === 'true' && rows.c3.nameOpacity === '0.55' && rows.c2.nameOpacity === '1' && rows.c1.expired === null,
+        `c3 name opacity=${rows.c3.nameOpacity} c2=${rows.c2.nameOpacity}`,
+    );
+    const heights = Object.values(rows).map((r) => r.height);
+    record(
+        'marks on one line, rows keep one height, nothing overflows',
+        Object.values(marks).every((x) => x === null || x.height <= 22) && Math.max(...heights) - Math.min(...heights) <= 1 && Object.values(rows).every((r) => r.fits),
+        `mark heights=${Object.values(marks).map((x) => (x ? x.height : '-')).join(',')} row heights=${heights.join(',')}`,
+    );
+    record('R6: page does not scroll, create menu visible', m.bottom !== null && m.bottom <= VIEWPORT.height && m.pageOk && m.bodyOk, `create-menu bottom=${m.bottom}/${VIEWPORT.height} page=${m.pageOk ? 'no scroll' : 'SCROLLS'}`);
+
+    await page.screenshot({ path: resolve(SHOT_DIR, `issue-3903-board-expiry-${LOCALE}.png`) });
+    if (DOCS_SHOTS) await page.screenshot({ path: resolve(DOCS_DIR, '0279-board-expiry-marks.png') });
+} finally {
+    await browser.close();
+}
+const failed = results.filter((r) => !r.ok);
+console.log(`\n${results.length - failed.length}/${results.length} checks passed at ${VIEWPORT.width}x${VIEWPORT.height} (${LOCALE})`);
+process.exit(failed.length ? 1 : 0);

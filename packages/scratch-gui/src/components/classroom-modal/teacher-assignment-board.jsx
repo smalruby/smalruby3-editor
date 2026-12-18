@@ -364,6 +364,28 @@ const withCurrentSeats = (classroom, data) =>
         ? { ...data, capacity: classroom.studentCount }
         : data;
 
+// 保存期限の札の印（#3903）。色は札の文字の色（currentColor）を使う。
+// 絵文字の ⌛ は色つきで出て灰色の札に沈まないので、形を自前で描く。
+const WarningIcon = () => (
+    <svg aria-hidden="true" className={styles.boardRowExpiryIcon} data-icon="warning" viewBox="0 0 16 16">
+        <path d="M8 1.5 15 14H1z" fill="currentColor" />
+        <path d="M8 6v4" stroke="white" strokeWidth="1.6" />
+        <circle cx="8" cy="11.8" fill="white" r=".9" />
+    </svg>
+);
+
+const HourglassIcon = () => (
+    <svg aria-hidden="true" className={styles.boardRowExpiryIcon} data-icon="hourglass" viewBox="0 0 16 16">
+        <path
+            d="M4 1.5h8M4 14.5h8M4.5 1.5c0 4 7 4 7 6.5s-7 2.5-7 6.5M11.5 1.5c0 4-7 4-7 6.5s7 2.5 7 6.5"
+            fill="none"
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeWidth="1.5"
+        />
+    </svg>
+);
+
 const formatShortDate = (intl, iso) => intl.formatDate(new Date(iso), { month: 'numeric', day: 'numeric' });
 // A lesson date key (`YYYY-MM-DD`, the user's time zone) as「11/5」. Read as local midnight, so
 // the day does not move in Japan time (#1960).
@@ -610,7 +632,11 @@ const AssignmentRow = ({
 
     return (
         <li
-            className={isOpen ? styles.boardRowItemOpen : styles.boardRowItem}
+            className={classNames(
+                isOpen ? styles.boardRowItemOpen : styles.boardRowItem,
+                expired && styles.boardRowExpired,
+            )}
+            data-expired={expired ? 'true' : null}
             data-testid={`classroom-board-row-${id}`}
         >
             <div className={styles.boardRowControls}>
@@ -689,11 +715,14 @@ const AssignmentRow = ({
                         <RowCountTags classroom={classroom} data={loaded ? summary.data : null} nowCount={nowCount} />
                         {urgent ? (
                             // R5: the mark carries a visible label, not only a tooltip.
+                            // 近い札は淡い赤の地と ⚠（いま対処が要る・R4）、切れた札は灰色の地と砂時計
+                            // （もう対処できない）。言葉を読まなくても色と印で見分ける（#3903・案 A）。
                             <span
-                                className={styles.boardRowExpiryMark}
+                                className={expired ? styles.boardRowExpiryMarkExpired : styles.boardRowExpiryMark}
+                                data-expiry={expired ? 'expired' : 'near'}
                                 data-testid={`classroom-board-expiry-mark-${id}`}
                             >
-                                {'⚠ '}
+                                {expired ? <HourglassIcon /> : <WarningIcon />}
                                 {/* 期限が切れた課題は、日付ではなく切れたことを出す（#3896）。
                                     📌 が押せない理由が、行を見ただけで分かるようにする。 */}
                                 {expired ? (

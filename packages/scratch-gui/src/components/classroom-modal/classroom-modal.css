@@ -4368,7 +4368,7 @@ $seat-tile-min: 36px;
 /* --- Retention (auto-delete) alerts (issue #1052) --- */
 
 /* 残り 7 日以内（R4）の課題を開いた中に出す自動削除メッセージ + 全作品ダウンロード。
-   閉じた行には小さな赤い印（.board-row-expiry-mark）だけを出す（#1301）。 */
+   閉じた行には小さな淡い赤の札（.board-row-expiry-mark）だけを出す（#1301・#3903）。 */
 .board-row-retention-warning {
     display: flex;
     flex-wrap: wrap;
@@ -5206,7 +5206,7 @@ $seat-tile-min: 36px;
     border-color: transparent;
 }
 
-/* 閉じた行の小さな赤い印（残り 7 日以内だけ・R4）。 */
+/* 行の右端（数の札・保存期限の札・授業日）。 */
 .board-row-trailing {
     margin-left: auto;
     display: inline-flex;
@@ -5215,11 +5215,53 @@ $seat-tile-min: 36px;
     flex: none;
 }
 
-.board-row-expiry-mark {
-    color: hsla(10, 80%, 42%, 1);
-    font-size: 0.8rem;
-    font-weight: bold;
+/* 保存期限の札（#3903・案 A）。数の札（.board-row-tag-*）と同じ丸い形。
+   近い（残り 7 日以内）: 淡い赤の地と ⚠。いま対処が要る（R4 の赤）。
+   切れた: 灰色の地と砂時計。もう対処できないので赤にしない。点線は使わない（点線はプレースホルダーだけ）。 */
+.board-row-expiry-mark,
+.board-row-expiry-mark-expired {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    align-self: center;
+    padding: 0 0.5rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: $font-weight-bold;
     white-space: nowrap;
+}
+
+.board-row-expiry-mark {
+    border: 1px solid $color-error-border;
+    background: $color-error-background;
+    color: $color-error-strong;
+}
+
+.board-row-expiry-mark-expired {
+    border: 1px solid transparent;
+    background: $color-expired-background;
+    color: $color-expired-text;
+}
+
+.board-row-expiry-icon {
+    flex: none;
+    width: 0.875rem;
+    height: 0.875rem;
+}
+
+/* 保存期限の切れた行: 名前・印・数・日付を薄くし、行の地を沈める（dim=on）。札と 📌 は薄くしない
+   （札は灰色で十分に沈み、📌 は押せないことを別に薄くして出している）。 */
+.board-row-expired .board-row-main {
+    background: $color-expired-row-background;
+}
+
+.board-row-expired .board-row-name,
+.board-row-expired .board-row-lesson-mark,
+.board-row-expired .board-row-standard-mark,
+.board-row-expired .board-row-share-suggested,
+.board-row-expired .board-row-tags,
+.board-row-expired .board-row-meta {
+    opacity: 0.55;
 }
 
 /* 表示だけの値にも小さなラベルを付ける（R1・B3）。 */
