@@ -3,6 +3,7 @@ import {
     TODAY_LESSON_REASON,
     isPostedToGoogle,
     isTodayLessonApplied,
+    showsCurrentFullscreen,
     suggestTodayLesson,
     todayLessonDateChange,
     todayLessonTopicApplied,
@@ -139,6 +140,40 @@ describe('suggestTodayLesson', () => {
         expect(got.reason).toBe(TODAY_LESSON_REASON.CONTINUE_LAST);
     });
 
+    test('📌 (#4099): a pinned past assignment comes before the C3 suggestion, as the pinned reason', () => {
+        const pinnedPast = c('3', { sortDate: '2026-12-10', taught: true });
+        const list = [
+            c('1', { sortDate: '2026-12-07', taught: true }),
+            c('2', { sortDate: '2026-12-23' }),
+            pinnedPast,
+        ];
+        expect(suggest(list).classroom.classroomId).toBe('2');
+        const got = suggest(list, { todayId: '3' });
+        expect(got.classroom).toBe(pinnedPast);
+        expect(got.reason).toBe(TODAY_LESSON_REASON.PINNED);
+        expect(got.date).toBe('2026-12-10');
+        expect(got.previous).toBeNull();
+    });
+
+    test('📌 (#4099): a pinned assignment wins over another one dated today', () => {
+        const pinnedLater = c('3', { sortDate: '2026-12-21' });
+        const got = suggest([c('2', { sortDate: '2026-12-14' }), pinnedLater], { todayId: '3' });
+        expect(got.classroom).toBe(pinnedLater);
+        expect(got.reason).toBe(TODAY_LESSON_REASON.PINNED);
+    });
+
+    test('📌 (#4099): a pinned assignment dated today keeps the today reasons', () => {
+        const pinnedToday = c('2', { sortDate: '2026-12-14', googlePostedAt: '2026-12-14T08:00:00Z' });
+        const got = suggest([c('1', { sortDate: '2026-12-14' }), pinnedToday], { todayId: '2' });
+        expect(got.classroom).toBe(pinnedToday);
+        expect(got.reason).toBe(TODAY_LESSON_REASON.TODAY_POSTED);
+    });
+
+    test('📌 (#4099): a pinned id that is not a candidate (archived, expired) is ignored', () => {
+        const list = [c('2', { sortDate: '2026-12-23' }), c('3', { sortDate: '2026-12-10', status: 'archived' })];
+        expect(suggest(list, { todayId: '3' }).reason).toBe(TODAY_LESSON_REASON.NEXT_UNTAUGHT);
+    });
+
     test('skips archived and expired assignments', () => {
         const archived = c('2', { sortDate: '2026-12-14', status: 'archived' });
         const expired = c('3', { sortDate: '2026-12-14', expiresAt: '2026-12-01T00:00:00Z' });
@@ -211,5 +246,22 @@ describe('todayLessonTopicApplied (#3824)', () => {
     test('is true for a server that does not tell (older answer)', () => {
         expect(todayLessonTopicApplied('第1回', { alternateLink: 'https://classroom.google.com/x' })).toBe(true);
         expect(todayLessonTopicApplied('第1回', null)).toBe(true);
+    });
+});
+
+describe('showsCurrentFullscreen (#4099)', () => {
+    const a = c('2');
+    const b = c('3');
+    test("shows it when there is no today's lesson card", () => {
+        expect(showsCurrentFullscreen(null, { classroom: a })).toBe(true);
+    });
+    test('shows it when both cards show the same assignment', () => {
+        expect(showsCurrentFullscreen({ classroom: a }, { classroom: a })).toBe(true);
+    });
+    test('hides it while the two cards show different assignments', () => {
+        expect(showsCurrentFullscreen({ classroom: a }, { classroom: b })).toBe(false);
+    });
+    test('has nothing to show without the current assignment', () => {
+        expect(showsCurrentFullscreen({ classroom: a }, null)).toBe(false);
     });
 });

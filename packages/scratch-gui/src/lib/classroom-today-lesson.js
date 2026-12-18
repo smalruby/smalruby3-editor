@@ -34,6 +34,11 @@ const TODAY_LESSON_REASON = {
     CONTINUE_LAST: 'continueLast',
     /** 先生が［ほかの課題にする］で選んだ課題。 */
     CHOSEN: 'chosen',
+    /**
+     * 先生が 📌 で決めた今日の課題（授業日が今日でないもの。#4099）。「いまの課題」カードも 📌 を出すので、
+     * 2 つのカードが別の課題を出さないように、C1〜C6 より先にする。
+     */
+    PINNED: 'pinned',
 };
 
 const isActive = (classroom) => !!classroom && (!classroom.status || classroom.status === 'active');
@@ -63,7 +68,8 @@ const todayLessonCandidates = (classrooms, now) =>
  * @param {object} [options] - options
  * @param {number} [options.now] - いまの時刻（ms epoch）
  * @param {object} [options.numberOf] - classroomId → 単元の第何時（`standardTimeNumbers`）
- * @param {?string} [options.todayId] - 先生が 📌 で決めた今日の課題（同じ日の課題が 2 つあれば先にする）
+ * @param {?string} [options.todayId] - 先生が 📌 で決めた今日の課題。候補にあれば、いつもそれを出す
+ *   （授業日が今日なら C1・C2 の理由、今日でなければ `PINNED`。#4099）
  * @returns {?{classroom: object, reason: string, date: ?string, previous: ?object}}
  *   出す課題・理由・その授業日（未定なら null）。C3・C4 では `previous` に最後に授業をした課題を入れる
  *   （「前回は 第1時 12/7」と出すため）。候補が無ければ null
@@ -91,17 +97,18 @@ const suggestTodayLesson = (classrooms, { now = Date.now(), numberOf = {}, today
             .sort((a, b) => cmp(dateOf(b), dateOf(a)) || cmp(number(b), number(a)) || cmp(made(b), made(a)))[0] ||
         null;
 
-    // C1・C2: 授業日が今日。📌 の課題を先に、あとは単元の順。
-    const todays = decided
-        .filter((c) => dateOf(c) === today)
-        .sort(
-            (a, b) =>
-                cmp(a.classroomId === todayId ? 0 : 1, b.classroomId === todayId ? 0 : 1) || byLessonOrder(a, b),
-        );
-    if (todays.length > 0) {
-        const c = todays[0];
-        return result(c, isPostedToGoogle(c) ? TODAY_LESSON_REASON.TODAY_POSTED : TODAY_LESSON_REASON.TODAY);
+    const todayResult = (c) =>
+        result(c, isPostedToGoogle(c) ? TODAY_LESSON_REASON.TODAY_POSTED : TODAY_LESSON_REASON.TODAY);
+
+    // 📌: 先生が決めた今日の課題は、授業日によらずそれ（「いまの課題」カードと同じ課題にする・#4099）。
+    const pinned = todayId ? list.find((c) => c.classroomId === todayId) : null;
+    if (pinned) {
+        return dateOf(pinned) === today ? todayResult(pinned) : result(pinned, TODAY_LESSON_REASON.PINNED);
     }
+
+    // C1・C2: 授業日が今日。単元の順。
+    const todays = decided.filter((c) => dateOf(c) === today).sort(byLessonOrder);
+    if (todays.length > 0) return todayResult(todays[0]);
 
     // C4: 昨日の課題に、まだ生徒が 1 人も入っていない（授業をしていない）なら、それ。
     const yesterdayUntaught = decided.filter((c) => dateOf(c) === yesterday && !c.taught).sort(byLessonOrder);
@@ -131,6 +138,20 @@ const suggestTodayLesson = (classrooms, { now = Date.now(), numberOf = {}, today
         past.sort((a, b) => cmp(dateOf(b), dateOf(a)) || cmp(number(b), number(a)) || cmp(made(b), made(a)))[0] ||
         [...decided].sort(byLessonOrder)[0];
     return latest ? result(latest, TODAY_LESSON_REASON.CONTINUE_LAST) : null;
+};
+
+/**
+ * 「いまの課題」カードに［⛶ 全画面で映す］を出すか（#4099）。今日の授業のカードがあるあいだは、
+ * 2 つのカードが同じ課題を出すときだけ出す。別の課題を出すあいだに出すと、今日の授業でない課題の
+ * 参加コードを映してしまうため（参加コードはカードに残す）。
+ * @param {?{classroom: object}} suggestion - 今日の授業のカードの課題（`suggestTodayLesson`）。カードが無ければ null
+ * @param {?{classroom: object}} current - 「いまの課題」カードの課題（`streamTodayAssignment`）
+ * @returns {boolean} 出すなら true
+ */
+const showsCurrentFullscreen = (suggestion, current) => {
+    if (!current || !current.classroom) return false;
+    if (!suggestion || !suggestion.classroom) return true;
+    return suggestion.classroom.classroomId === current.classroom.classroomId;
 };
 
 /**
@@ -181,6 +202,7 @@ export {
     TODAY_LESSON_REASON,
     isPostedToGoogle,
     isTodayLessonApplied,
+    showsCurrentFullscreen,
     suggestTodayLesson,
     todayLessonCandidates,
     todayLessonDateChange,

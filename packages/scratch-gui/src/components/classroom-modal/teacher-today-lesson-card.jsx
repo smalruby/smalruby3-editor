@@ -66,6 +66,12 @@ const messages = defineMessages({
             "Why the today's lesson card shows the assignment: the teacher picked it with [Choose another] (#3815)",
         id: 'gui.classroom.todayLesson.reasonChosen',
     },
+    reasonPinned: {
+        defaultMessage: "You pinned this as today's assignment.",
+        description:
+            "Why the today's lesson card shows the assignment: the teacher pinned it as today's assignment (📌) (#4099)",
+        id: 'gui.classroom.todayLesson.reasonPinned',
+    },
     previous: {
         defaultMessage: '(last time: {name} {date})',
         description: "After the reason on the today's lesson card: the last taught assignment and its date (#3815)",
@@ -180,6 +186,7 @@ const REASON_MESSAGES = {
     [TODAY_LESSON_REASON.UNDECIDED_FIRST]: messages.reasonUndecidedFirst,
     [TODAY_LESSON_REASON.CONTINUE_LAST]: messages.reasonContinueLast,
     [TODAY_LESSON_REASON.CHOSEN]: messages.reasonChosen,
+    [TODAY_LESSON_REASON.PINNED]: messages.reasonPinned,
 };
 
 const nameOf = (classroom) => (classroom && (classroom.assignmentName || classroom.className)) || '';

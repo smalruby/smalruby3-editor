@@ -1979,6 +1979,43 @@ describe('TeacherAssignmentBoard — 「今日の授業」 card on the stream (#
         expect(byTestId('classroom-today-lesson-reason')).toHaveTextContent('You chose this assignment.');
     });
 
+    test('📌 on a past assignment: both cards show it, and both full-screen buttons project it (#4099)', () => {
+        const props = defaultProps();
+        renderStream({
+            group: { ...props.group, todayAssignmentId: 'c1' },
+            classrooms: [
+                classroom({ classroomId: 'c1', assignmentName: '第1時', sortDate: dateKey(-7), taught: true }),
+                classroom({ classroomId: 'c2', assignmentName: '第2時', sortDate: dateKey(1) }),
+            ],
+            onMakeTodayLesson: jest.fn(),
+            onSelectClassroom: props.onSelectClassroom,
+        });
+        expect(byTestId('classroom-today-lesson-name')).toHaveTextContent('第1時');
+        expect(byTestId('classroom-today-lesson-reason')).toHaveTextContent("You pinned this as today's assignment.");
+        expect(byTestId('classroom-today-lesson-make')).toBeInTheDocument();
+        expect(byTestId('classroom-board-current-name')).toHaveTextContent('第1時');
+        fireEvent.click(byTestId('classroom-board-current-fullscreen'));
+        expect(props.onSelectClassroom).toHaveBeenCalledWith('c1', { project: true });
+    });
+
+    test('while the two cards show different assignments, the current card has no full-screen button (#4099)', () => {
+        renderStream({
+            classrooms: [
+                classroom({ classroomId: 'c1', assignmentName: '第1時', sortDate: dateKey(-7), taught: true }),
+                classroom({ classroomId: 'c2', assignmentName: '第2時', sortDate: dateKey(1) }),
+            ],
+            onMakeTodayLesson: jest.fn(),
+        });
+        expect(byTestId('classroom-board-current-name')).toHaveTextContent('第2時');
+        expect(byTestId('classroom-board-current-fullscreen')).toBeInTheDocument();
+        fireEvent.click(byTestId('classroom-today-lesson-choose'));
+        fireEvent.click(byTestId('classroom-today-lesson-choice-c1'));
+        expect(byTestId('classroom-today-lesson-name')).toHaveTextContent('第1時');
+        expect(byTestId('classroom-today-lesson-fullscreen')).toBeInTheDocument();
+        expect(byTestId('classroom-board-current-code')).toBeInTheDocument();
+        expect(byTestId('classroom-board-current-fullscreen')).not.toBeInTheDocument();
+    });
+
     test('no card for a class without assignments', () => {
         renderStream({ classrooms: [] });
         expect(byTestId('classroom-today-lesson')).not.toBeInTheDocument();

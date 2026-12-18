@@ -33,7 +33,12 @@ import {
     pinnedTodayAssignment,
     streamTodayAssignment,
 } from '../../lib/classroom-today-assignment.js';
-import { TODAY_LESSON_REASON, suggestTodayLesson, todayLessonCandidates } from '../../lib/classroom-today-lesson.js';
+import {
+    TODAY_LESSON_REASON,
+    showsCurrentFullscreen,
+    suggestTodayLesson,
+    todayLessonCandidates,
+} from '../../lib/classroom-today-lesson.js';
 import isImeComposing from '../../lib/ime-composing.js';
 import { useHideStore, useKeptState } from '../../lib/kept-state.js';
 import ClassroomToast from '../classroom-toast/classroom-toast.jsx';
@@ -2316,7 +2321,10 @@ const TeacherAssignmentBoard = ({
                                 loading={!classroomsLoaded}
                                 summary={current ? summaries[current.classroom.classroomId] : null}
                                 onOpen={onSelectClassroom}
-                                onShowFullscreen={handleProjectCurrent}
+                                // 2 つのカードが別の課題を出すあいだは、今日の授業でない参加コードを映さない（#4099）。
+                                onShowFullscreen={
+                                    showsCurrentFullscreen(todaySuggestion, current) ? handleProjectCurrent : null
+                                }
                             />
                             <RetentionCard retention={retention} onOpen={handleOpenRetentionEntry} />
                         </div>

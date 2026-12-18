@@ -588,6 +588,7 @@ export default {
     'gui.classroom.todayLesson.reasonUndecidedFirst': 'The first session whose lesson date is not decided yet.',
     'gui.classroom.todayLesson.reasonContinueLast': 'The continuation of the last lesson.',
     'gui.classroom.todayLesson.reasonChosen': 'You chose this assignment.',
+    'gui.classroom.todayLesson.reasonPinned': "You pinned this as today's assignment.",
     'gui.classroom.todayLesson.previous': '(last time: {name} {date})',
     'gui.classroom.todayLesson.chooseOther': 'Choose another assignment',
     'gui.classroom.todayLesson.chooseClose': 'Close the list',

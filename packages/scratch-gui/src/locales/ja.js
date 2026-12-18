@@ -620,6 +620,7 @@ export default {
     'gui.classroom.todayLesson.reasonUndecidedFirst': '授業日が未定の時間のうち、いちばん前の時間です。',
     'gui.classroom.todayLesson.reasonContinueLast': '前回のつづきです（最後に授業をした課題）。',
     'gui.classroom.todayLesson.reasonChosen': '選んだ課題です。',
+    'gui.classroom.todayLesson.reasonPinned': '📌 で決めた今日の課題です。',
     'gui.classroom.todayLesson.previous': '（前回は{name} {date}）',
     'gui.classroom.todayLesson.chooseOther': 'ほかの課題にする',
     'gui.classroom.todayLesson.chooseClose': '一覧を閉じる',
