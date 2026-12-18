@@ -141,7 +141,7 @@ $language-band-height: 1.75rem;
 }
 
 .editorWrapperWithBand {
-    top: calc(3rem + $language-band-height);
+    top: calc(3rem + $language-band-height + var(--dncl-paste-report-height, 0px));
 }
 
 /* The command list (Issue #2777. docs/design-system/components/command-list.md): a column left of
@@ -157,7 +157,7 @@ $language-band-height: 1.75rem;
 }
 
 .commandListSlotWithBand {
-    top: calc(3rem + $language-band-height);
+    top: calc(3rem + $language-band-height + var(--dncl-paste-report-height, 0px));
 }
 
 .commandListSlotOverlay {

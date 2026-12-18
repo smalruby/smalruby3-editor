@@ -44,6 +44,7 @@ import {
 import { japaneseTextForRuby } from '../lib/dncl/dncl-display-sync';
 import { dnclTextBlob, dnclTextFilename } from '../lib/dncl/dncl-download';
 import { dropJapaneseDraft, japaneseDraftFor, keepJapaneseDraft } from '../lib/dncl/dncl-draft';
+import { errorsInPaste } from '../lib/dncl/dncl-paste-report';
 import { slashCommentRows, tidyPastedDncl, withDoubleSlashHint } from '../lib/dncl/dncl-paste-tidy';
 import { problemFormText } from '../lib/dncl/dncl-problem-form';
 import { rubyInScriptOrder } from '../lib/dncl/dncl-script-order';
@@ -122,6 +123,7 @@ import {
 import { setRubyVersion, dismissV1Prompt } from '../reducers/settings';
 import { isStuduinoMode } from '../reducers/studuino-mode';
 import { markRubyTabUsed } from '../reducers/tutorial-onboarding';
+import DnclPasteReport from './dncl-paste-report.jsx';
 import GenaiConcierge from './genai-concierge.jsx';
 import RubyDownloader from './ruby-downloader.jsx';
 import { applyAutoCorrection } from './ruby-tab/auto-correct-apply';
@@ -330,6 +332,11 @@ const RubyTab = (props) => {
     // Whether the Japanese text the student typed makes no Ruby. Such text is kept only in
     // the editor (dispatchCode does not send it), so it must not be left behind (Issue #2546).
     const dnclEditErrorRef = useRef(restoredJapaneseDraft !== null);
+    // A paste the Japanese tab could not read, offered to be reported (#2379), and the height of
+    // its band over the editor.
+    const [pasteReport, setPasteReport] = useState(null);
+    const pasteReportCountRef = useRef(0);
+    const [pasteReportHeight, setPasteReportHeight] = useState(0);
     // The HOC reads it from Redux to stop saving, submitting and running too (Issue #2560).
     const onSetJapaneseEditErrorRef = useRef(onSetJapaneseEditError);
     onSetJapaneseEditErrorRef.current = onSetJapaneseEditError;
@@ -337,6 +344,8 @@ const RubyTab = (props) => {
         const value = Boolean(error);
         // Text that makes Ruby, or that was given up, is not kept for a tab made anew (issue #2774).
         if (!value) dropJapaneseDraft();
+        // Japanese that makes Ruby again has no paste to report.
+        if (!value) setPasteReport(null);
         if (dnclEditErrorRef.current === value) return;
         dnclEditErrorRef.current = value;
         if (onSetJapaneseEditErrorRef.current) onSetJapaneseEditErrorRef.current(value);
@@ -769,6 +778,7 @@ const RubyTab = (props) => {
                     range: event.range,
                     formatMessage: (descriptor, values) => intlRef.current.formatMessage(descriptor, values),
                 });
+                offerPasteReportRef.current(editor, event.range);
             }, 0);
         });
         shareThemeColorsWithContextMenu(editor);
@@ -1137,6 +1147,36 @@ const RubyTab = (props) => {
         },
         [intl, dnclPostTestLoopErrorMessage, dnclValidationErrorMessage],
     );
+
+    // After a paste into the Japanese tab: when the pasted lines cannot be read, offer to report
+    // them (#2379). The pasted text is kept as it is: a shift of the spaces is not put right, it
+    // is an error the student sees (the errors are on their lines as markers).
+    const offerPasteReportRef = useRef(null);
+    offerPasteReportRef.current = (editor, range) => {
+        const model = editor.getModel();
+        if (!model || !range || range.isEmpty()) return;
+        const text = model.getValue();
+        const errors = errorsInPaste(dnclToRuby(text).errors || [], range);
+        if (errors.length === 0) return;
+        pasteReportCountRef.current += 1;
+        setPasteReport({
+            key: pasteReportCountRef.current,
+            pastedText: model.getValueInRange(range),
+            errors: errors.map((err) => {
+                const worded = dnclErrorText(err);
+                return {
+                    line: err.line,
+                    text: worded === dnclValidationErrorMessage ? err.message || worded : worded,
+                };
+            }),
+            patternId: dnclSettingsPatternId(text),
+            autoCorrect: !!autoCorrectEnabledRef.current,
+        });
+    };
+    // The paste is of the Japanese of this sprite: leaving the Japanese tab or the sprite takes it off.
+    useEffect(() => {
+        setPasteReport(null);
+    }, [dnclMode, editingTarget]);
 
     // Write the program in Japanese (enabling) or in Ruby. The tab decides it: the Japanese tab
     // calls it with true, the Ruby tab with false (docs/dncl/design.md 1 章). Resolves to whether
@@ -2613,7 +2653,12 @@ const RubyTab = (props) => {
 
     return (
         <>
-            <div ref={containerRef} className={styles.editorContainer}>
+            <div
+                ref={containerRef}
+                className={styles.editorContainer}
+                // The editor moves down by the band of a paste to report (#2379).
+                style={{ '--dncl-paste-report-height': `${dnclMode && pasteReport ? pasteReportHeight : 0}px` }}
+            >
                 <RubyToolbar
                     editingTarget={vm.editingTarget}
                     vm={vm}
@@ -2658,6 +2703,14 @@ const RubyTab = (props) => {
                             </span>
                         )}
                     </div>
+                )}
+                {dnclMode && pasteReport && (
+                    <DnclPasteReport
+                        report={pasteReport}
+                        top="calc(3rem + 1.75rem)"
+                        vm={vm}
+                        onHeightChange={setPasteReportHeight}
+                    />
                 )}
                 {commandListLanguage && commandListOpen && (
                     <div

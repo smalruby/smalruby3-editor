@@ -124,6 +124,8 @@ src/components/*
 !src/components/dncl-mode-notice/**
 !src/components/dncl-code-tab-problem/
 !src/components/dncl-code-tab-problem/**
+!src/components/dncl-paste-report/
+!src/components/dncl-paste-report/**
 !src/components/koshien-test-modal/
 !src/components/koshien-test-modal/**
 !src/components/koshien-settings-modal/
@@ -251,6 +253,7 @@ src/containers/*
 # Individual Smalruby files
 !src/containers/block-display-modal.jsx
 !src/containers/dncl-code-tab-problem.jsx
+!src/containers/dncl-paste-report.jsx
 !src/containers/bug-report-modal.jsx
 !src/containers/use-bug-report-submit.js
 !src/containers/use-before-unload-while.js
