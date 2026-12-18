@@ -1199,6 +1199,7 @@ function rememberHandOff(state, issue, intents) {
  * `state.running` を失う一方、tmux の worker セッションは別プロセスなので生き残りうる。
  * この関数は起動時に 1 度だけ呼ばれ、items を fetch してから
  * {@link recoverStalledInFlightWorkers}（定常 tick と共通の core）に委譲する。
+ * 一時停止中（`state.paused`）は何もしない（#4158）。
  * @param {object} cfg
  * @param {object} state daemon の可変状態
  * @param {function} log
@@ -1206,6 +1207,12 @@ function rememberHandOff(state, issue, intents) {
  * @returns {Promise<{issue:number, phase:string}[]>} 再ディスパッチした孤児
  */
 async function recoverOrphanedWorkers(cfg, state, log, deps = {}) {
+    // 一時停止中（human / auth / usage）は worker を起こさない（#4158）。tick の `if (state.paused) return` と同じ形。
+    // 再開のあとの tick の recoverStalledInFlightWorkers が拾うので、取りこぼしは無い。
+    if (state.paused) {
+        log(`orphan recovery: paused (${state.pausedBy || 'human'}) — 再ディスパッチしない（再開のあとの tick で拾う）`);
+        return [];
+    }
     const listItemsFn = deps.listItems || project.listItems;
     const readToken = deps.readToken || project.readToken;
     let items;
