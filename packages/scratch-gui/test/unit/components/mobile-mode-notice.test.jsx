@@ -115,6 +115,18 @@ describe('MobileModeNotice (Issue #865)', () => {
             expect(document.documentElement.style.getPropertyValue(NOTICE_OFFSET_VAR)).toBe('');
         });
 
+        test('removes the mark and the offset when lesson mode starts while the notice is shown', () => {
+            const { rerender } = renderWithIntl(<MobileModeNotice lessonModeActive={false} />);
+            expect(document.body.classList.contains(NOTICE_OPEN_CLASS)).toBe(true);
+            rerender(
+                <IntlProvider locale="en" messages={{}}>
+                    <MobileModeNotice lessonModeActive />
+                </IntlProvider>,
+            );
+            expect(document.body.classList.contains(NOTICE_OPEN_CLASS)).toBe(false);
+            expect(document.documentElement.style.getPropertyValue(NOTICE_OFFSET_VAR)).toBe('');
+        });
+
         test('does not mark the body when previously dismissed or in lesson mode', () => {
             window.localStorage.setItem(DISMISS_STORAGE_KEY, 'true');
             const first = renderWithIntl(<MobileModeNotice />);
