@@ -366,6 +366,30 @@ describe('school pages (school/src/build.mjs)', () => {
         });
     });
 
+    describe('the tables that scroll sideways on a phone', () => {
+        const pages = [
+            ['the setup page', readPage('index.html'), 2],
+            ['the mesh page', readPage('mesh', 'index.html'), 1],
+        ];
+        const HINT = '<p class="lbl swipe">表は横に動かせます →</p>';
+
+        test.each(pages)('%s puts the hint just above each wide table', (_name, html, count) => {
+            const wide = [...html.matchAll(/<div class="scroll"><table class="hosts/g)];
+            expect(wide).toHaveLength(count);
+            wide.forEach((m) => expect(html.slice(m.index - HINT.length - 1, m.index)).toBe(`${HINT}\n`));
+        });
+
+        test.each(pages)('%s shows the hint only on a narrow screen and not in print', (_name, html) => {
+            expect(html).toContain('.swipe{display:none');
+            expect(html).toMatch(/@media \(max-width:620px\)\{\.swipe\{display:block\}\}/);
+            expect(hiddenInPrint(html)).toContain('.swipe');
+        });
+
+        test.each(pages)('%s keeps the headings of the wide tables on one line', (_name, html) => {
+            expect(html).toContain('.hosts th{white-space:nowrap}');
+        });
+    });
+
     test('the help link of the mesh extension opens the mesh page', () => {
         const mesh = extensions.find((e) => e.extensionId === 'meshV2');
         expect(mesh.helpLink).toBe('https://smalruby.app/school/mesh/');

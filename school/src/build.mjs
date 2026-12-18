@@ -24,6 +24,10 @@ export const ROOT = path.resolve(HERE, '..');
 
 const BASE_URL = 'https://smalruby.app/school/';
 
+// Put above a table wider than a phone: on a narrow screen only the first columns show and the cut
+// falls on a column border, so teachers do not notice the other columns without this hint.
+const SWIPE_HINT = '<p class="lbl swipe">表は横に動かせます →</p>';
+
 // The parts the assignments pages do not have (made from their sizes and colors)
 const SCHOOL_STYLE = `
 h3{font-size:14px;font-weight:700;margin:16px 0 4px}
@@ -36,7 +40,9 @@ section>p,section>ul{max-width:52em}
 .blocks img{display:block;max-width:100%;height:auto}
 .shot{display:block;width:420px;max-width:100%;height:auto;border:1px solid var(--border);border-radius:.5rem;margin:8px 0}
 code{background:var(--bg);border-radius:3px;padding:0 3px}
-.hosts{min-width:560px}.hosts code{white-space:nowrap}
+.hosts{min-width:560px}.hosts code{white-space:nowrap}.hosts th{white-space:nowrap}
+.swipe{display:none;margin:8px 0 4px}
+@media (max-width:620px){.swipe{display:block}}
 table.net{min-width:780px}
 ul.settings{padding-left:1.2em;max-width:60em}ul.settings li{margin:0 0 8px}
 .pill.opt{background:var(--bg);color:var(--text);border:1px solid var(--border);font-weight:400}
@@ -55,7 +61,7 @@ ul.settings{padding-left:1.2em;max-width:60em}ul.settings li{margin:0 0 8px}
 button.btn{font-family:inherit;cursor:pointer}
 .copied{font-size:12px;font-weight:700;color:#0A8562;margin:0;padding:0 10px}.copied:empty{display:none}
 .mail pre{margin:0;padding:12px 14px;font:13px/1.6 Menlo,Consolas,"Noto Sans JP",monospace;white-space:pre-wrap;max-height:360px;overflow:auto}
-@media print{button,a.btn,.mail-btns,.copied,.entry,.card-foot{display:none}.mail pre{max-height:none}.chip input:not(:checked)+span{display:none}.head{-webkit-print-color-adjust:exact;print-color-adjust:exact}.toc{display:none}.cards{display:block}.card{break-inside:avoid;margin:0 0 8px}}
+@media print{button,a.btn,.mail-btns,.copied,.entry,.card-foot,.swipe{display:none}.mail pre{max-height:none}.chip input:not(:checked)+span{display:none}.head{-webkit-print-color-adjust:exact;print-color-adjust:exact}.toc{display:none}.cards{display:block}.card{break-inside:avoid;margin:0 0 8px}}
 `;
 
 const page = ({ depth, title, description, canonical, crumbs, body, script = '' }) => {
@@ -169,6 +175,7 @@ ${pic('domain-modal.png', 'メッシュの画面。「メッシュのホスト�
 <section>
 <h2 id="m-net">通信の要件</h2>
 <p>学校のネットワークで制限があるときは、次の通信を許可してください。どれも TCP の 443 番です。WebSocket が通らないときは、2 秒ごとに取りに行く方式でつながります。</p>
+${SWIPE_HINT}
 <div class="scroll"><table class="hosts">
 <tr><th scope="col">宛先（ホスト名）</th><th scope="col">方式</th><th scope="col">ポート</th><th scope="col">何に使うか</th></tr>
 ${hosts}
@@ -653,6 +660,7 @@ const renderSetup = () => {
 <section data-group="net">
 <h2 id="s-net">2. ネットワーク（通信を許可する宛先）</h2>
 <p class="lbl">外への通信は、どれも TCP の 443 番（HTTPS）です。WebSocket（wss）と書いたものは、同じ 443 番で WebSocket も通してください。通さないと、メッシュは 2 秒ごとに取りに行く遅い方式でつながります。ワイルドカード（<code>*.smalruby.app</code> など）で許可できるなら、それがいちばん漏れがありません。</p>
+${SWIPE_HINT}
 <div class="scroll"><table class="hosts net">
 <tr><th scope="col">宛先（ホスト名）</th><th scope="col">方式</th><th scope="col">ポート</th><th scope="col">何に使うか</th><th scope="col">要るとき</th></tr>
 ${hostRows}
@@ -677,6 +685,7 @@ ${none('google', GOOGLE)}
 <h2 id="s-chrome">4. Chromebook・Chrome のポリシー</h2>
 <p>どれも既定では「使うたびに聞く」なので、学校が止めていなければ設定は要りません。止めているときだけ、<code>https://smalruby.app</code> を許可の一覧に入れてください。</p>
 <p class="lbl">場所（管理コンソール）: ${esc(CHROME_WHERE)}</p>
+${SWIPE_HINT}
 <div class="scroll"><table class="hosts">
 <tr><th scope="col">ブラウザの機能</th><th scope="col">ポリシー</th><th scope="col">要るとき</th></tr>
 ${chromeRows}
