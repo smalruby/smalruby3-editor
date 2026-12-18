@@ -554,7 +554,7 @@ const ClassroomModal = ({
                         )}
                     </StudentLinkRow>
                 )}
-                {/* ストリームは、エラーを出す画面（おかえりなさい・参加の完了）に置きかわるので、その画面と同じく下に出す（#4145） */}
+                {/* ストリームは、エラーを出す画面（おかえりなさい・参加の完了・参加した直後の課題パネル）に置きかわるので、その画面と同じく下に出す（#4145） */}
                 {streamFull && (
                     <ErrorDisplay
                         actionLabel={errorActionLabel}
