@@ -191,10 +191,16 @@ const show = (value, kind) => {
 const describe = (value, kind) => `${kind === RubyKind.STRING ? '文字' : '数'}（${show(value, kind)}）`;
 
 /**
- * How an item past the end of a list is called in the messages.
- * @type {string}
+ * How an item past the end of a list is called in the messages. The Japanese
+ * mode calls nil 不定 (docs/dncl/koshien.md), so the students of the Japanese
+ * tab never see the word nil (#4069).
+ * @param {*} mode - the mode the run was started from (EditorMode).
+ * @returns {string} - the words.
  */
-const NIL_ITEM = 'リストの範囲の外の項目（Ruby では nil）';
+const nilItemOf = (mode) =>
+    editorModeOf(mode) === EditorMode.JAPANESE
+        ? 'リストの範囲の外の項目（不定）'
+        : 'リストの範囲の外の項目（Ruby では nil）';
 
 /**
  * Tell whether "item (index) of [list]" is nil in the generated Ruby, where it
@@ -285,10 +291,43 @@ const adviceForPair = (mapItem, key, mode) =>
     mapItem ? `${MAP_ITEM_NOTE[mapItem]}。${adviceFor('mapItem', mode)}` : adviceFor(key, mode);
 
 /**
- * Describe nil for a message.
- * @type {string}
+ * The word for nil in a mode: 不定 in the Japanese mode, nil otherwise.
+ * @param {*} mode - the mode the run was started from (EditorMode).
+ * @returns {string} - the word.
  */
-const NIL_DESCRIPTION = 'nil（まだ見ていない座標など、値の無いもの）';
+const nilWordOf = (mode) => (editorModeOf(mode) === EditorMode.JAPANESE ? '不定' : 'nil');
+
+/**
+ * Describe nil for a message.
+ * @param {*} mode - the mode the run was started from (EditorMode).
+ * @returns {string} - e.g. nil（まだ見ていない座標など、値の無いもの）.
+ */
+const nilDescriptionOf = (mode) => `${nilWordOf(mode)}（まだ見ていない座標など、値の無いもの）`;
+
+/**
+ * Write a position for a refusal line of the practice game (moving, looking
+ * around, placing an item), which goes on instead of stopping. A position
+ * not seen yet (null), an item past the end of a list and an empty value
+ * are named, so students can tell what was refused; any other value is shown
+ * as it is (#4036, #4069).
+ * @param {*} position - the "x:y" position, null when not seen yet.
+ * @param {object} [how] - how the position was given.
+ * @param {boolean} [how.nilItem] - true when it is an item past the end of a list.
+ * @param {*} [how.mode] - the mode the run was started from (EditorMode).
+ * @returns {string} - the text to show between the parentheses.
+ */
+const describePosition = (position, { nilItem = false, mode = EditorMode.BLOCKS } = {}) => {
+    if (nilItem) {
+        return nilItemOf(mode);
+    }
+    if (position === null) {
+        return `まだ見ていない座標（${nilWordOf(mode)}）`;
+    }
+    if (typeof position === 'undefined' || String(position).trim() === '') {
+        return '空の座標';
+    }
+    return `${position}`;
+};
 
 /**
  * Tell which error Ruby raises for `left op right` when one side is nil.
@@ -318,11 +357,12 @@ const nilErrorOf = (op, left, leftKind) => {
  * Describe a value with its kind, nil included.
  * @param {*} value - the value.
  * @param {string} kind - its RubyKind.
+ * @param {*} mode - the mode the run was started from (EditorMode).
  * @returns {string} - the description.
  */
-const describeAny = (value, kind) => {
+const describeAny = (value, kind, mode) => {
     if (value === null) {
-        return NIL_DESCRIPTION;
+        return nilDescriptionOf(mode);
     }
     if (kind === RubyKind.UNKNOWN) {
         return show(value);
@@ -357,7 +397,7 @@ const checkJoin = (args, nils = NO_NILS, mode = EditorMode.BLOCKS) => {
         // nil.to_s is "": only nil joined to something else stops.
         if ((leftNil && right !== '') || (rightNil && left !== '')) {
             const error = leftNil ? 'NoMethodError' : 'TypeError';
-            return `つなぐ: ${NIL_ITEM}はつなげません（本番の Ruby では ${error} で止まります）。${adviceFor(
+            return `つなぐ: ${nilItemOf(mode)}はつなげません（本番の Ruby では ${error} で止まります）。${adviceFor(
                 'nilItem',
                 mode,
             )}`;
@@ -370,7 +410,7 @@ const checkJoin = (args, nils = NO_NILS, mode = EditorMode.BLOCKS) => {
         // "3" and nil: "3" + nil and 3 + nil are both a TypeError.
         const error = nilErrorOf('+', left, lk === RubyKind.UNKNOWN ? RubyKind.NUMBER : lk);
         return (
-            `つなぐ: ${describeAny(left, lk)}に${describeAny(right, rk)}はつなげません` +
+            `つなぐ: ${describeAny(left, lk, mode)}に${describeAny(right, rk, mode)}はつなげません` +
             `（本番の Ruby では ${stopsWith(error)}）。${adviceFor('nil', mode)}`
         );
     }
@@ -424,7 +464,7 @@ const checkArithmetic = (op, args, nils = NO_NILS, mode = EditorMode.BLOCKS, map
         } else if (lk === RubyKind.UNKNOWN && (op === '-' || op === '/')) {
             error = 'TypeError か NoMethodError';
         }
-        return `${ARITHMETIC[op].mark}: ${NIL_ITEM}は計算に使えません（本番の Ruby では ${error} で止まります）。${adviceFor(
+        return `${ARITHMETIC[op].mark}: ${nilItemOf(mode)}は計算に使えません（本番の Ruby では ${error} で止まります）。${adviceFor(
             'nilItem',
             mode,
         )}`;
@@ -434,7 +474,7 @@ const checkArithmetic = (op, args, nils = NO_NILS, mode = EditorMode.BLOCKS, map
         const { mark, verb } = ARITHMETIC[op];
         const error = nilErrorOf(op, left, lk);
         return (
-            `${mark}: ${describeAny(left, lk)}と${describeAny(right, rk)}は${verb}` +
+            `${mark}: ${describeAny(left, lk, mode)}と${describeAny(right, rk, mode)}は${verb}` +
             `（本番の Ruby では ${stopsWith(error)}）。${adviceFor('nil', mode)}`
         );
     }
@@ -504,7 +544,7 @@ const checkCompare = (op, args, nils = NO_NILS, mode = EditorMode.BLOCKS, mapIte
     const mark = COMPARISON[op];
     if (nils.has('OPERAND1') || nils.has('OPERAND2')) {
         const error = nils.has('OPERAND1') ? 'NoMethodError' : 'ArgumentError';
-        return `${mark}: ${NIL_ITEM}は比べられません（本番の Ruby では ${error} で止まります）。${adviceFor('nilItem', mode)}`;
+        return `${mark}: ${nilItemOf(mode)}は比べられません（本番の Ruby では ${error} で止まります）。${adviceFor('nilItem', mode)}`;
     }
     const left = args.OPERAND1;
     const right = args.OPERAND2;
@@ -515,7 +555,7 @@ const checkCompare = (op, args, nils = NO_NILS, mode = EditorMode.BLOCKS, mapIte
         // of Integer with nil failed (a String, too).
         const error = left === null || typeof left === 'boolean' ? 'NoMethodError' : 'ArgumentError';
         return (
-            `${mark}: ${describeAny(left, lk)}と${describeAny(right, rk)}は比べられません` +
+            `${mark}: ${describeAny(left, lk, mode)}と${describeAny(right, rk, mode)}は比べられません` +
             `（本番の Ruby では ${error} で止まります）。${adviceFor('nil', mode)}`
         );
     }
@@ -555,7 +595,7 @@ const checkChangeVariable = (current, args, nils = NO_NILS, mode = EditorMode.BL
     const where = `ずつ変える: 変数「${name}」`;
     if (current === null) {
         return (
-            `${where}の値の${NIL_DESCRIPTION}には足せません` +
+            `${where}の値の${nilDescriptionOf(mode)}には足せません` +
             `（本番の Ruby では NoMethodError で止まります）。${adviceFor('nil', mode)}`
         );
     }
@@ -564,7 +604,7 @@ const checkChangeVariable = (current, args, nils = NO_NILS, mode = EditorMode.BL
         return null;
     }
     const error = typeof current === 'boolean' ? 'NoMethodError' : 'TypeError';
-    const what = nilItem ? NIL_ITEM : NIL_DESCRIPTION;
+    const what = nilItem ? nilItemOf(mode) : nilDescriptionOf(mode);
     return (
         `${where}に${what}は足せません` +
         `（本番の Ruby では ${error} で止まります）。${adviceFor(nilItem ? 'nilItem' : 'nil', mode)}`
@@ -625,7 +665,7 @@ const checkNilCoordinate = (opcode, args, nils = NO_NILS, mode = EditorMode.BLOC
     if (args[spec.input] !== null && !nilItem) {
         return null;
     }
-    const what = nilItem ? NIL_ITEM : NIL_DESCRIPTION;
+    const what = nilItem ? nilItemOf(mode) : nilDescriptionOf(mode);
     return (
         `${spec.where}に${what}は使えません` +
         `（本番の Ruby では ${spec.error} で止まります）。${adviceFor(nilItem ? 'nilItem' : 'nil', mode)}`
@@ -673,6 +713,7 @@ module.exports = {
     checkCompare,
     checkChangeVariable,
     checkNilCoordinate,
+    describePosition,
     isNilListItem,
     isItemLetter,
     CHECKED_OPERATORS,

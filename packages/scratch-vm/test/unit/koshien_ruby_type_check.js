@@ -20,6 +20,7 @@ const {
     checkCompare,
     checkChangeVariable,
     checkNilCoordinate,
+    describePosition,
     isNilListItem,
     isItemLetter,
     CHECKED_OPERATORS,
@@ -1956,5 +1957,160 @@ test('practice game: shortest path to an item of a list is not stopped', async (
     );
     t.notSame(routeOf(target), ['untouched'], 'the route was calculated');
     t.equal(vm.runtime.koshienMockState.game.turn, 2, 'the turn went on');
+    t.end();
+});
+
+// --- the words for nil in the refusal lines and the error lines (#4069) ---
+
+test('describePosition: an item past the end of a list and an empty position are named', (t) => {
+    t.equal(describePosition(null), 'まだ見ていない座標（nil）');
+    t.equal(describePosition(null, { mode: 'ruby' }), 'まだ見ていない座標（nil）');
+    t.equal(describePosition(null, { mode: 'japanese' }), 'まだ見ていない座標（不定）');
+    t.equal(describePosition('', { nilItem: true }), 'リストの範囲の外の項目（Ruby では nil）');
+    t.equal(describePosition('', { nilItem: true, mode: 'japanese' }), 'リストの範囲の外の項目（不定）');
+    t.equal(describePosition(''), '空の座標');
+    t.equal(describePosition(' '), '空の座標');
+    t.equal(describePosition(undefined), '空の座標');
+    t.equal(describePosition('20:20', { mode: 'japanese' }), '20:20', 'a position is shown as it is');
+    t.equal(describePosition('-1:0'), '-1:0');
+    t.equal(describePosition('a:b'), 'a:b');
+    t.end();
+});
+
+test('messages: the Japanese mode calls nil 不定 (#4069)', (t) => {
+    const ja = 'japanese';
+    const messages = [
+        checkNilCoordinate('calcRoute', { SRC: '0:0', DST: null }, NO_NILS, ja),
+        checkNilCoordinate('map', { POSITION: '' }, new Set(['POSITION']), ja),
+        checkJoin({ STRING1: 'x:', STRING2: null }, NO_NILS, ja),
+        checkJoin({ STRING1: '', STRING2: 'x:' }, new Set(['STRING1']), ja),
+        checkArithmetic('+', { NUM1: null, NUM2: 1 }, NO_NILS, ja),
+        checkArithmetic('+', { NUM1: 1, NUM2: '' }, new Set(['NUM2']), ja),
+        checkCompare('<', { OPERAND1: null, OPERAND2: 3 }, NO_NILS, ja),
+        checkCompare('<', { OPERAND1: '', OPERAND2: 3 }, new Set(['OPERAND1']), ja),
+        checkChangeVariable(null, { VALUE: 1, VARIABLE: { name: 'v' } }, NO_NILS, ja),
+        checkChangeVariable(1, { VALUE: null, VARIABLE: { name: 'v' } }, NO_NILS, ja),
+    ];
+    messages.forEach((message) => {
+        t.ok(message, 'stops');
+        t.notMatch(message, /nil/, `no nil: ${message}`);
+        t.match(message, /不定/);
+    });
+    t.match(messages[0], /最短経路: 終点の座標に不定（まだ見ていない座標など、値の無いもの）は使えません/);
+    t.match(messages[1], /マップ情報: 座標にリストの範囲の外の項目（不定）は使えません/);
+    t.end();
+});
+
+test('messages: the blocks and the Ruby tab still call it nil (#4069)', (t) => {
+    ['blocks', 'ruby'].forEach((mode) => {
+        t.match(
+            checkNilCoordinate('calcRoute', { SRC: '0:0', DST: null }, NO_NILS, mode),
+            /終点の座標にnil（まだ見ていない座標など、値の無いもの）は使えません/,
+        );
+        t.match(
+            checkArithmetic('+', { NUM1: 1, NUM2: '' }, new Set(['NUM2']), mode),
+            /リストの範囲の外の項目（Ruby では nil）/,
+        );
+    });
+    t.end();
+});
+
+// COMMAND (POSITION = item (3) of [items]); `fields` are the other fields.
+const commandWithListItem =
+    (opcode, index, fields = {}) =>
+    (b, id, parent) => {
+        b.createBlock(textShadow('shPos', '', id));
+        b.createBlock(numberShadow('shIdx', index, 'item'));
+        b.createBlock({
+            id: 'item',
+            opcode: 'data_itemoflist',
+            inputs: { INDEX: { name: 'INDEX', block: 'shIdx', shadow: 'shIdx' } },
+            fields: { LIST: { name: 'LIST', id: LIST_ID, value: 'items', variableType: 'list' } },
+            next: null,
+            parent: id,
+            shadow: false,
+            topLevel: false,
+        });
+        b.createBlock({
+            id,
+            opcode,
+            inputs: { POSITION: { name: 'POSITION', block: 'item', shadow: 'shPos' } },
+            fields,
+            next: 'turn',
+            parent,
+            shadow: false,
+            topLevel: false,
+        });
+    };
+
+const LIST_ITEM_COMMANDS = [
+    { opcode: 'koshien_moveTo', fields: {}, line: '移動 ({}): 移動できない座標です' },
+    { opcode: 'koshien_getMapArea', fields: {}, line: 'マップ取得 ({}): 指定された座標はマップ上に存在しません' },
+    {
+        opcode: 'koshien_setItem',
+        fields: { ITEM: { name: 'ITEM', value: 'dynamite' } },
+        line: 'ダイナマイト設置 ({}): ダイナマイトを設置できない座標です',
+    },
+    {
+        opcode: 'koshien_setItem',
+        fields: { ITEM: { name: 'ITEM', value: 'bomb' } },
+        line: 'ばくだん設置 ({}): 爆弾を設置できない座標です',
+    },
+];
+
+[
+    { mode: null, words: 'リストの範囲の外の項目（Ruby では nil）' },
+    { mode: 'ruby', words: 'リストの範囲の外の項目（Ruby では nil）' },
+    { mode: 'japanese', words: 'リストの範囲の外の項目（不定）' },
+].forEach(({ mode, words }) => {
+    LIST_ITEM_COMMANDS.forEach(({ opcode, fields, line }) => {
+        test(`practice game: ${opcode} ${fields.ITEM ? fields.ITEM.value : ''} given an item past the end of a list names it (${mode || 'blocks'}, #4069)`, async (t) => {
+            const vm = await makeVm();
+            if (mode) {
+                vm.runtime.getKoshienEditorMode = () => mode;
+            }
+            const target = buildCommandTarget(vm, commandWithListItem(opcode, '3', fields));
+            withList(target, ['3:4', '5:6']);
+
+            vm.runtime.greenFlag();
+            await drainThreads(vm);
+
+            const errors = journalOf(vm).filter((e) => e.kind === 'error');
+            t.same(
+                errors.map((e) => e.text),
+                [line.replace('{}', words)],
+                'one refusal line naming the item',
+            );
+            t.notOk(vm.runtime.koshienMockState.halted, 'the AI is not stopped');
+            t.equal(vm.runtime.koshienMockState.game.turn, 2, 'the turn went on');
+            t.end();
+        });
+    });
+});
+
+test('practice game: an item of a list given to move is shown as it is (#4069)', async (t) => {
+    const vm = await makeVm();
+    const target = buildCommandTarget(vm, commandWithListItem('koshien_moveTo', '1'));
+    withList(target, ['20:20', '5:6']);
+
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+
+    const errors = journalOf(vm).filter((e) => e.kind === 'error');
+    t.same(
+        errors.map((e) => e.text),
+        ['移動 (20:20): 移動できない座標です'],
+    );
+    t.end();
+});
+
+test('practice game: the Japanese mode calls a position not seen yet 不定 in the refusal lines (#4069)', async (t) => {
+    const vm = await makeVm();
+    vm.runtime.getKoshienEditorMode = () => 'japanese';
+    const prims = vm.runtime._primitives;
+    prims.koshien_connectGame({ NAME: 'p1' });
+    prims.koshien_moveTo({ POSITION: null });
+    const last = journalOf(vm)[journalOf(vm).length - 1];
+    t.equal(last.text, '移動 (まだ見ていない座標（不定）): 移動できない座標です');
     t.end();
 });

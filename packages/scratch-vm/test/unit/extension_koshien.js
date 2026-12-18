@@ -376,6 +376,20 @@ test('Koshien Blocks', (t) => {
         st.end();
     });
 
+    t.test('a refusal for an empty position says it is empty, not "()" (#4069)', (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
+        connectDefault(blocks);
+        blocks.moveTo({ POSITION: '' });
+        st.equal(lastJournal(blocks).text, '移動 (空の座標): 移動できない座標です');
+        blocks.getMapArea({ POSITION: '' });
+        st.equal(lastJournal(blocks).text, 'マップ取得 (空の座標): 指定された座標はマップ上に存在しません');
+        blocks.turnOver({});
+        blocks.setItem({ ITEM: 'bomb', POSITION: '' });
+        st.equal(lastJournal(blocks).text, 'ばくだん設置 (空の座標): 爆弾を設置できない座標です');
+        st.notOk(blocks.runtime.koshienMockState.halted, 'the AI is not stopped');
+        st.end();
+    });
+
     t.test('a refusal for an ordinary out-of-range position still shows it as is (#4036)', (st) => {
         const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
         connectDefault(blocks);
