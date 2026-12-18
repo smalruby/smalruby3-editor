@@ -356,13 +356,15 @@ const ClassroomModal = ({
                 )}
                 {/* ストリームは、エラーを出す画面（おかえりなさい・参加の完了・参加した直後の課題パネル）に置きかわるので、
                     エラーを出す（#4145）。スマホの横長（844×390）でも最初の画面で見えるよう、今日の課題の上に出す（#4197） */}
-                {streamFull && (
-                    <ErrorDisplay
-                        actionLabel={errorActionLabel}
-                        error={error}
-                        errorTitle={errorTitle}
-                        onAction={errorActionHandler}
-                    />
+                {streamFull && error && (
+                    <div className={partStyles.streamError}>
+                        <ErrorDisplay
+                            actionLabel={errorActionLabel}
+                            error={error}
+                            errorTitle={errorTitle}
+                            onAction={errorActionHandler}
+                        />
+                    </div>
                 )}
                 {streamLeave && (
                     <StudentLeaveConfirm
