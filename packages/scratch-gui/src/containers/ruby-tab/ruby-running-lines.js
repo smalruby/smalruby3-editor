@@ -242,11 +242,10 @@ class RubyRunningLines {
      * The lines the threads of the sprite the editor shows run now.
      * @param {object} editing - The target the editor shows.
      * @param {object} model - The model of the editor.
+     * @param {Set<string>} ran - The blocks the threads of the sprite ran in the last frame.
      * @returns {Array<number>} The lines in the editor.
      */
-    _runningLines(editing, model) {
-        const ran = this._ranTargetId === editing.id ? this._ran : new Set();
-        this._ran = new Set();
+    _runningLines(editing, model, ran) {
         const resolver = this._resolverOf(editing);
         if (!resolver) return [];
         const runtime = this.vm.runtime;
@@ -270,6 +269,11 @@ class RubyRunningLines {
 
     _handleStep() {
         if (!this._run) return;
+        // The blocks that ran since the last frame are looked at in this frame only, also when
+        // nothing is lit in it (the editor is not ready, another sprite is shown).
+        const ran = this._ran;
+        const ranTargetId = this._ranTargetId;
+        this._ran = new Set();
         const editor = this.getEditor();
         const monaco = this.getMonaco();
         const model = editor && editor.getModel();
@@ -286,9 +290,8 @@ class RubyRunningLines {
         const shown = this.getEditorTarget();
         let running = [];
         if (shown && shown.id === editing.id) {
-            running = this._runningLines(editing, model);
+            running = this._runningLines(editing, model, ranTargetId === editing.id ? ran : new Set());
         } else {
-            this._ran = new Set();
             this._resolverOf(editing);
         }
         for (const line of running) this._seen.set(line, now);

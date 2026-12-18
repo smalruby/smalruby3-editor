@@ -355,6 +355,21 @@ describe('RubyRunningLines', () => {
         expect(litLines()).toEqual([4]);
     });
 
+    test('the blocks that ran in a frame the editor was not ready are not lit in a later frame', async () => {
+        const { runtime, editor, running, thread, step, litLines, cat } = setup();
+        running.start();
+        await flushPromises();
+        const loop = thread(cat, 'flag', 'wait');
+        runtime.threads = [loop];
+        const getModel = editor.getModel;
+        editor.getModel = () => null;
+        runtime._smalrubyRanBlock(loop, 'move');
+        step();
+        editor.getModel = getModel;
+        step();
+        expect(litLines()).toEqual([4]);
+    });
+
     test('the blocks that ran of other sprites, the hats and the monitors are not lit', async () => {
         const { runtime, running, thread, step, editor, cat, ball } = setup();
         running.start();
