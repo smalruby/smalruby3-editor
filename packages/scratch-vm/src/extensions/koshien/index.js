@@ -120,6 +120,17 @@ const RESTART_GAME_EVENT = 'KOSHIEN_RESTART_GAME';
 const RIVAL_STRATEGIES = ['goal', 'item', 'stop', 'random'];
 
 /**
+ * Write a position for a journal line. A position not seen yet is null in
+ * the practice game (nil in the real game); name it in the same words as
+ * the error lines instead of JavaScript's "null", so students can tell what
+ * it is (#4036).
+ * @param {?(string|number)} position - the "x:y" position, or null when
+ *   not seen yet.
+ * @returns {string} - the text to show between the parentheses.
+ */
+const positionLabel = (position) => (position === null ? 'まだ見ていない座標（nil）' : `${position}`);
+
+/**
  * How many entries the mock journal keeps (actions, errors, turn events).
  * @type {number}
  */
@@ -449,7 +460,7 @@ class MockClient extends KoshienClient {
 
     /**
      * Look around a position (counts as one of the two actions per turn).
-     * @param {string} position - the "x:y" center of the area to reveal.
+     * @param {?string} position - the "x:y" center of the area to reveal, or null when not seen yet.
      */
     getMapArea(position) {
         if (!this._requireSession('マップ取得')) {
@@ -461,12 +472,12 @@ class MockClient extends KoshienClient {
         const p = mapUtils.parsePosition(position);
         const res = this._session.scan(this._side, p.x, p.y);
         if (res.error) {
-            this._journalRefusal(`マップ取得 (${position})`, res.error);
+            this._journalRefusal(`マップ取得 (${positionLabel(position)})`, res.error);
         } else {
             this._myMap = res.map;
             this._rivalPos = res.rivalSeen;
             this._fiend = res.fiend;
-            this._journalPush('action', `マップ取得 (${position})`);
+            this._journalPush('action', `マップ取得 (${positionLabel(position)})`);
         }
         this._emitState();
     }
@@ -571,7 +582,7 @@ class MockClient extends KoshienClient {
     /**
      * Reserve a move; the position only changes when the turn is over,
      * exactly like a real match.
-     * @param {string} position - the destination "x:y".
+     * @param {?string} position - the destination "x:y", or null when not seen yet.
      * @returns {Promise} - resolved once the reservation is recorded.
      */
     moveTo(position) {
@@ -581,7 +592,7 @@ class MockClient extends KoshienClient {
         if (this._stepped) {
             this._journalPush(
                 'error',
-                `移動 (${position}): 移動は1ターンに一度しかできません（「ターンを終了する」を実行してください）`,
+                `移動 (${positionLabel(position)}): 移動は1ターンに一度しかできません（「ターンを終了する」を実行してください）`,
             );
             this._emitState();
             return Promise.resolve();
@@ -593,10 +604,10 @@ class MockClient extends KoshienClient {
         const p = mapUtils.parsePosition(position);
         const res = this._session.step(this._side, p.x, p.y);
         if (res.error) {
-            this._journalRefusal(`移動 (${position})`, res.error);
+            this._journalRefusal(`移動 (${positionLabel(position)})`, res.error);
         } else {
             this._absorb(res.info);
-            this._journalPush('action', `移動よやく (${position}) — ターンを終了すると移動します`);
+            this._journalPush('action', `移動よやく (${positionLabel(position)}) — ターンを終了すると移動します`);
         }
         this._emitState();
         return Promise.resolve();
@@ -605,7 +616,7 @@ class MockClient extends KoshienClient {
     /**
      * Place dynamite or a bomb (counts as one of the two actions per turn).
      * @param {string} item - the item kind (dynamite/bomb).
-     * @param {string} position - the "x:y" position.
+     * @param {?string} position - the "x:y" position, or null when not seen yet.
      */
     setItem(item, position) {
         const kind = item === 'bomb' ? 'bomb' : 'dynamite';
@@ -619,9 +630,9 @@ class MockClient extends KoshienClient {
         const p = mapUtils.parsePosition(position);
         const res = this._session.plant(this._side, kind, p.x, p.y);
         if (res.error) {
-            this._journalRefusal(`${label} (${position})`, res.error);
+            this._journalRefusal(`${label} (${positionLabel(position)})`, res.error);
         } else {
-            this._journalPush('action', `${label}よやく (${position}) — ターンを終了すると置かれます`);
+            this._journalPush('action', `${label}よやく (${positionLabel(position)}) — ターンを終了すると置かれます`);
         }
         this._emitState();
     }
