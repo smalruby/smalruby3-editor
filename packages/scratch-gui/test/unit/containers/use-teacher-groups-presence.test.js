@@ -14,7 +14,7 @@ jest.mock('../../../src/lib/classroom-api.js', () => ({
         migrateGroups: () => Promise.resolve({}),
     },
 }));
-jest.mock('../../../src/lib/log.js', () => ({ error: jest.fn() }));
+jest.mock('../../../src/lib/log.js', () => ({ error: jest.fn(), warn: jest.fn() }));
 
 const makeProps = () => ({
     idToken: 'tok',
