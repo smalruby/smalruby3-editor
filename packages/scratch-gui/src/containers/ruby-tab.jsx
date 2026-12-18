@@ -11,6 +11,7 @@ import AutoCorrectModal from '../components/auto-correct-modal/auto-correct-moda
 import cameraIcon from '../components/blocks-screenshot-button/icon--camera.svg';
 import CommandList from '../components/command-list/command-list.jsx';
 import commandListMessages from '../components/command-list/messages';
+import ProblemSettingsBandItem from '../components/problem-settings-modal/problem-settings-band-item.jsx';
 import ProblemSettingsModal from '../components/problem-settings-modal/problem-settings-modal.jsx';
 import RubyRuntimeWarningsPanel, { isTallPanel } from '../components/ruby-runtime-warnings/ruby-runtime-warnings.jsx';
 import RubyScriptPreview from '../components/ruby-script-preview/ruby-script-preview.jsx';
@@ -143,6 +144,7 @@ import {
     DNCL_STRING_ARITHMETIC_OWNER,
     DNCL_BLOCKS_OWNER,
     RUBY_UNASSIGNED_VARIABLE_OWNER,
+    GREEN_FLAG_NOT_STARTED,
 } from './ruby-tab/constants';
 import updateDebugGlobals from './ruby-tab/debug-globals';
 import { createDnclAutoOutdent } from './ruby-tab/dncl-auto-outdent';
@@ -300,6 +302,9 @@ const RubyTab = (props) => {
     const [autoCorrectSettings, setAutoCorrectSettings] = useState(loadAutoCorrectSettings);
     const [showAutoCorrectModal, setShowAutoCorrectModal] = useState(false);
     const [showProblemSettingsModal, setShowProblemSettingsModal] = useState(false);
+    // Whether the toolbar of the Japanese tab is too narrow for the rules of the problem (Issue #3556): then the
+    // green band shows them as letters, and the ⋯ menu of the toolbar changes them.
+    const [problemSettingsInBand, setProblemSettingsInBand] = useState(false);
     const [showScriptPreview, setShowScriptPreview] = useState(false);
     const [previewCode, setPreviewCode] = useState('');
     const [dnclValidating, setDnclValidating] = useState(false);
@@ -1781,7 +1786,7 @@ const RubyTab = (props) => {
             // The checks of the Japanese tab watch only the Japanese program; the Ruby tab has its own
             // (Issue #2915), started below when the scripts start.
             if (!isDncl && runtimeWarningsRef.current) runtimeWarningsRef.current.stopChecks();
-            if (isDncl && rubyWarningsRef.current) rubyWarningsRef.current.stopChecks();
+            if (isDncl && rubyWarningsRef.current) rubyWarningsRef.current.forgetRun();
             if (isDncl && runningLinesRef.current) runningLinesRef.current.stop();
             // Running shows the read mode, to follow the program by the line numbers (Issue #2380).
             if (isDncl && problemFormViewRef.current) problemFormViewRef.current.showReadMode();
@@ -1798,6 +1803,9 @@ const RubyTab = (props) => {
             if (isStartedOver()) return;
 
             if (!converter.result) {
+                // The run did not start: the warnings of the last run of the Ruby tab are not of this
+                // program (Issue #4049).
+                if (!isDncl && rubyWarningsRef.current) rubyWarningsRef.current.forgetRun();
                 onShowAlert('convertRubyToBlocksError');
                 updateRubyCodeErrorsState(converter.errors);
                 showErrors(converter.errors);
@@ -2242,10 +2250,9 @@ const RubyTab = (props) => {
         if (runningLinesRef.current) runningLinesRef.current.stop();
         // The scripts stopped by "1 行ずつ" go on: the other tabs run as Scratch does (Issue #2922).
         if (stepRunRef.current) stepRunRef.current.resume();
-        if (dnclMode) {
-            rubyWarningsRef.current.clearMarkers();
-            setRubyWarningRows(null);
-        }
+        // The panel is not shown in the Japanese mode: forget the rows too, so a flush still waiting
+        // or a later wavy line does not bring them back on the Ruby tab (Issue #4049).
+        if (dnclMode) rubyWarningsRef.current.forgetRun();
     }, [dnclMode, activeTabIndex]);
 
     // The editor shows another sprite: put the wavy lines of its warnings on it.
@@ -2292,12 +2299,13 @@ const RubyTab = (props) => {
             greenFlagRunRef.current += 1;
             const state = { dnclMode: dnclModeRef.current, activeTabIndex: activeTabIndexRef.current };
             // The green flag on the Ruby tab runs with the runtime checks; on the other tabs the
-            // program runs as Scratch runs it (Issue #2915).
+            // program runs as Scratch runs it (Issue #2915), and the rows of the last run of the Ruby
+            // tab go: they are not the warnings of this run (Issue #4049).
             if (rubyWarningsRef.current) {
                 if (rubyRunWatched(state)) {
                     rubyWarningsRef.current.startRun();
                 } else {
-                    rubyWarningsRef.current.stopChecks();
+                    rubyWarningsRef.current.forgetRun();
                 }
             }
             // The lines running now are lit for the same runs (Issue #2921).
@@ -2318,6 +2326,16 @@ const RubyTab = (props) => {
         };
         vm.addListener('PROJECT_START', handleProjectStart);
         return () => vm.removeListener('PROJECT_START', handleProjectStart);
+    }, [vm]);
+
+    // The green flag did not start the program (the Ruby could not be converted): the warnings of
+    // the last run would be taken for those of this one (Issue #4049).
+    useEffect(() => {
+        const handleGreenFlagNotStarted = () => {
+            if (rubyWarningsRef.current && !dnclModeRef.current) rubyWarningsRef.current.forgetRun();
+        };
+        vm.addListener(GREEN_FLAG_NOT_STARTED, handleGreenFlagNotStarted);
+        return () => vm.removeListener(GREEN_FLAG_NOT_STARTED, handleGreenFlagNotStarted);
     }, [vm]);
 
     // Smalruby DNCL arrays start at index 0. A program written with 1-based
@@ -2858,6 +2876,7 @@ const RubyTab = (props) => {
                     onToggleReadMode={handleToggleReadMode}
                     problemSettingsPatternId={problemSettingsPatternId}
                     onOpenProblemSettings={handleOpenProblemSettings}
+                    onProblemSettingsPlaceChange={setProblemSettingsInBand}
                     commandListOpen={commandListOpen}
                     onToggleCommandList={commandListLanguage ? handleToggleCommandList : null}
                     stopOnViolation={stopOnViolation}
@@ -2871,6 +2890,11 @@ const RubyTab = (props) => {
                         <span className={styles.languageName}>
                             {intl.formatMessage(languageBandMessages.japanese)}
                         </span>
+                        {dnclMode && problemSettingsInBand && (
+                            <span className={styles.languageBandRules}>
+                                <ProblemSettingsBandItem patternId={problemSettingsPatternId} />
+                            </span>
+                        )}
                     </div>
                 )}
                 {commandListLanguage && commandListOpen && (

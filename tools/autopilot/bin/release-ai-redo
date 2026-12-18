@@ -1,0 +1,32 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+'use strict';
+// 人間の回に入ったリリース確認を、新しい決まりの AI の回からやり直す（#3944）。
+// 動いている daemon の `POST /release-check/ai-redo` に頼む。daemon がトラッカーに Bot の目印
+// （`<!-- autopilot-release-ai-redo from=N -->`）を書き、🙋 を外す（書くのも外すのも daemon・単一ライター）。
+// 人間の回で 🙋 が付いている Release Check の EPIC だけを受ける。
+//   tools/autopilot/bin/release-ai-redo <EPIC> [--port 8787]
+// 出力（1 行の JSON）: daemon の応答（{"ok":true,"issue":N,"from":R,"action":"post"|"skip"} か {"error":...}）。
+// 失敗（daemon が受けない・つながらない）は終了コード 1。
+const { postToDaemon, DEFAULT_PORT } = require('../src/ask');
+
+function arg(name) {
+    const i = process.argv.indexOf(name);
+    return i >= 0 ? process.argv[i + 1] : null;
+}
+
+async function main() {
+    // `--port` の値（数字）を EPIC の番号と取り違えないよう、オプションとその値を除いてから探す
+    const rest = process.argv.slice(2).filter((a, i, all) => a !== '--port' && all[i - 1] !== '--port');
+    const issue = rest.find((a) => /^#?\d+$/.test(a));
+    if (!issue) throw new Error('usage: tools/autopilot/bin/release-ai-redo <EPIC> [--port 8787]');
+    const port = /^\d+$/.test(String(arg('--port') || '')) ? Number(arg('--port')) : DEFAULT_PORT;
+    const r = await postToDaemon(port, {}, { path: `/release-check/ai-redo?issue=${issue.replace(/^#/, '')}`, timeout: 30000 });
+    process.stdout.write(`${JSON.stringify(r.body)}\n`);
+    if (r.status !== 200) process.exitCode = 1;
+}
+
+main().catch((e) => {
+    process.stderr.write(`release-ai-redo: ${e.message}\n`);
+    process.exit(1);
+});

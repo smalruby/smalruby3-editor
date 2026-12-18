@@ -175,12 +175,18 @@ const initialState = {
     classroomId: storedSession?.classroomId || null,
     className: storedSession?.className || null,
     classYear: typeof storedSession?.classYear === 'number' ? storedSession.classYear : null,
+    // The class (group) of the joined assignment (EPIC #2704): the student may open the
+    // list of the class's assignments. Null outside a class (and for sessions from before).
+    groupId: storedSession?.groupId || null,
     assignmentName: storedSession?.assignmentName || null,
     joinCode: storedSession?.joinCode || null,
     seatNumber: storedSession?.seatNumber || null,
     memberId: storedSession?.memberId || null,
     sessionToken: storedSession?.sessionToken || null,
     joinedAt: storedSession?.joinedAt || null,
+    // Moved here (POST /switch) after having worked on it before (#3810): the class stream keeps
+    // 「前回のつづき」 although the move set joinedAt to now. False for a join and for older sessions.
+    startedBefore: storedSession?.startedBefore === true,
     submissionStatus: storedSession?.submissionStatus || null,
     lastSubmittedAt: storedSession?.lastSubmittedAt || null,
     // Whether the student's class lets them use Rubytee (#1278), from the
@@ -286,12 +292,14 @@ const reducer = (state, action) => {
                 classroomId: action.classroomId,
                 className: action.className,
                 classYear: typeof action.classYear === 'number' ? action.classYear : null,
+                groupId: action.groupId || null,
                 assignmentName: action.assignmentName,
                 joinCode: action.joinCode,
                 seatNumber: action.seatNumber,
                 memberId: action.memberId,
                 sessionToken: action.sessionToken,
                 joinedAt: action.joinedAt || new Date().toISOString(),
+                startedBefore: action.startedBefore === true,
                 // Another class has its own setting; join / verify-session tells it.
                 studentGenai:
                     action.classroomId === state.classroomId ? state.studentGenai : normalizeStudentGenai(null),
@@ -328,12 +336,14 @@ const reducer = (state, action) => {
                 classroomId: null,
                 className: null,
                 classYear: null,
+                groupId: null,
                 assignmentName: null,
                 joinCode: null,
                 seatNumber: null,
                 memberId: null,
                 sessionToken: null,
                 joinedAt: null,
+                startedBefore: false,
                 submissionStatus: null,
                 lastSubmittedAt: null,
                 rubyteeEnabled: false,
@@ -531,12 +541,14 @@ const setClassroomSession = ({
     classroomId,
     className,
     classYear,
+    groupId,
     assignmentName,
     joinCode,
     seatNumber,
     memberId,
     sessionToken,
     joinedAt,
+    startedBefore,
     rubyteeEnabled,
 }) => ({
     type: SET_SESSION,
@@ -544,12 +556,14 @@ const setClassroomSession = ({
     classroomId,
     className,
     classYear,
+    groupId,
     assignmentName,
     joinCode,
     seatNumber,
     memberId,
     sessionToken,
     joinedAt,
+    startedBefore,
     rubyteeEnabled,
 });
 

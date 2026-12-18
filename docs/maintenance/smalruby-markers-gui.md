@@ -324,7 +324,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/lib/libraries/extensions/index.jsx` | smalruby extensions | スモウルボット・メッシュ・micro:bit More・甲子園のアイコンの import とエントリ（Mesh v1 は終わったので載せない） |
 | `src/lib/libraries/extensions/index.jsx` | hidden by default | upstream の拡張のうち、はじめは隠すもの（`defaultHidden: true`・6 か所） |
 | `src/lib/alerts/index.jsx` | ruby alerts | Ruby からブロックに変換できない・Ruby のバージョンを変えられない・この行は実行できない、の知らせ |
-| `src/containers/controls.jsx` | ruby to blocks before green flag | 緑の旗を押したら、先に Ruby をブロックに変換してから動かす（`async` の handler・`targetCodeToBlocks`・`intl`・`RubyToBlocksConverterHOC` と `injectIntl` で包む export）。upstream の形を注記 |
+| `src/containers/controls.jsx` | ruby to blocks before green flag | 緑の旗を押したら、先に Ruby をブロックに変換してから動かす（`async` の handler・`targetCodeToBlocks`・`intl`・`RubyToBlocksConverterHOC` と `injectIntl` で包む export）。変換の誤りで動かさなかったときは VM に `GREEN_FLAG_NOT_STARTED` を emit し、ルビータブが前の実行の警告の欄を消す。upstream の形を注記 |
 | `src/lib/backpack-api.js` | localStorage backpack | サーバーの代わりにブラウザの localStorage にバックパックを置く（読み書き・消す・アセットの URL・各 payload の import と export） |
 | `src/containers/backpack.jsx` | localStorage backpack | `host === 'localStorage'` のときはアセットサーバーへの事前保存をしない・token と username の既定値（upstream は null）を注記 |
 | `src/components/connection-modal/error-step.jsx` | update peripheral button | 接続のエラー画面にも「デバイスを更新」の案内とボタンを出す（import・案内・ボタン・propType） |
@@ -342,6 +342,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/lib/project-saver-hoc.jsx` | reject with error | アセットの保存の失敗を `new Error(response.code)` で reject する（upstream は文字列） |
 | `src/lib/sb-file-uploader-hoc.jsx` | load project with checks | 読み込みを `loadProjectWithChecks`（`project-loader-utils`）に通す（import・呼び出し・`hasMeshV1Project` の propType）。upstream の形を注記 |
 | `src/lib/sb-file-uploader-hoc.jsx` | open computer file | 「コンピューターから読み込む」を、使える環境では `showOpenFilePicker` で開き（`lib/open-computer-file.js`）、`.sb3` なら書きこみの許可を画面を出さずに確かめ（許可は「直ちに保存」を押したときに聞く）、読み込みを名乗って（`claimLoad`）、読み込みのあとにそのファイルにつなぐ（`connectLoadedComputerFile`）。import・`handleStartSelectingFileUpload` の分かれ道・`handlePickedComputerFile`・`onload` の名乗りとつなぎ・`removeFileObjects` の後片付け（`docs/computer-file/README.md`・ADR 0009） |
+| `src/lib/sb-file-uploader-hoc.jsx` | shared file upload owner | 小さい画面の引き出し（`mobile-drawer.jsx`）と `<GUI>` の両方に HOC があるので、読み込みを頼んだ HOC だけがファイルの読み込みの状態を扱い、ほかは取り消さない（モジュールの変数・`handleChange` で持ち主にする所・`handleFinishedLoadingUpload` で持ち主でなければ何もしない所・`removeFileObjects` で外す所の 4 ペア。`handleChange` の所は字下げが 2 段深い） |
 | `src/lib/sb-file-uploader-hoc.jsx` | skip file dialog in test mode | テストのときはファイルの選択画面を開かない（`isTest` の分岐・propType・mapStateToProps） |
 | `src/lib/sb-file-uploader-hoc.jsx` | studuino lesson load guard | 計測と制御のコース（通常モード専用）の途中に Studuino モードの作品を選んだら、置きかえる前に確かめる（#3111。import・bindAll・`handleChange` の「作品を置きかえますか」のあとの読みこみを `uploadUnlessStuduinoGuarded` で包む所（2 ペア）と、そのメソッド・propType・mapStateToProps・mapDispatchToProps・render の分割代入の 9 ペア）。包む所の中の `clear Google Drive state on file upload` と upstream の `requestProjectUpload` は字下げが 1 段深い |
 | `src/components/extension-button/extension-button.jsx` | extension button test id | `data-testid="extension-button"` |

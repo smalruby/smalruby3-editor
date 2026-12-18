@@ -15,7 +15,7 @@ import { setGoogleDriveFile } from '../reducers/google-drive-file';
 import { closeFileMenu } from '../reducers/menus';
 import { openLoadingProject, closeLoadingProject } from '../reducers/modals';
 import { setProjectUnchanged } from '../reducers/project-changed';
-import { LoadingStates, getIsLoadingUpload, onLoadedProject } from '../reducers/project-state';
+import { LoadingStates, onLoadedProject } from '../reducers/project-state';
 import { setProjectTitle } from '../reducers/project-title';
 
 const messages = defineMessages({
@@ -57,7 +57,6 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
             bindAll(this, [
                 'handleStartSelectingGoogleDrive',
                 'handlePickerCallback',
-                'handleFinishedLoadingUpload',
                 'getProjectTitleFromFilename',
                 'loadDownloadedProject',
             ]);
@@ -78,11 +77,10 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
             }
         }
 
-        componentDidUpdate(prevProps) {
-            if (this.props.isLoadingUpload && !prevProps.isLoadingUpload) {
-                this.handleFinishedLoadingUpload();
-            }
-        }
+        // A Google Drive load does not go through LOADING_VM_FILE_UPLOAD. That state belongs to
+        // SBFileUploaderHOC, so this HOC must not treat it as finished: doing so marked the project
+        // as shown before the file was read, which left it "changed" and dropped the previous
+        // project id when the file could not be loaded (#3670).
 
         /**
          * Start Google Drive file selection process
@@ -222,18 +220,10 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
             return filename.replace(/\.sb3$/, '');
         }
 
-        /**
-         * Handle finished loading upload
-         */
-        handleFinishedLoadingUpload() {
-            this.props.onLoadingFinished(this.props.loadingState, true);
-        }
-
         render() {
             const {
                 closeFileMenu: _closeFileMenuProp,
                 intl,
-                isLoadingUpload: _isLoadingUpload,
                 loadingState: _loadingState,
                 locale: _locale,
                 onCloseLoadingProject: _onCloseLoadingProject,
@@ -261,7 +251,6 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
     GoogleDriveLoaderComponent.propTypes = {
         closeFileMenu: PropTypes.func,
         intl: intlShape.isRequired,
-        isLoadingUpload: PropTypes.bool,
         loadingState: PropTypes.oneOf(LoadingStates),
         locale: PropTypes.string,
         onAskStuduinoLoad: PropTypes.func,
@@ -282,7 +271,6 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
     };
 
     const mapStateToProps = (state) => ({
-        isLoadingUpload: getIsLoadingUpload(state.scratchGui.projectState.loadingState),
         loadingState: state.scratchGui.projectState.loadingState,
         locale: state.locales.locale,
         projectTitle: state.scratchGui.projectTitle,

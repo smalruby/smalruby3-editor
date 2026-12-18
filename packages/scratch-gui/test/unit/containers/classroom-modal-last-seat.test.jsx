@@ -146,8 +146,63 @@ describe('ClassroomModal previous seat (#1796)', () => {
         await act(async () => {
             await mockProps.onConfirmJoin();
         });
-        expect(mockJoinClassroom).toHaveBeenCalledWith('ABC123', 5);
+        expect(mockJoinClassroom).toHaveBeenCalledWith('ABC123', 5, null, null);
         expect(storedSeats()).toEqual({ 'group:g1': 5 });
+    });
+
+    test.each([
+        [true, true],
+        [false, false],
+        [undefined, false],
+    ])('a join answering startedBefore %s keeps %s in the session (#3838)', async (answered, kept) => {
+        mockLookupClassroom.mockResolvedValue(lookup());
+        mockJoinClassroom.mockResolvedValue({ ...joined(5), startedBefore: answered });
+        const store = renderModal();
+        await act(async () => {
+            await mockProps.onJoinWithCode('ABC123');
+        });
+        act(() => mockProps.onSelectSeat(5));
+        await act(async () => {
+            await mockProps.onConfirmJoin();
+        });
+        const action = store.getActions().find((a) => a.type === 'scratch-gui/classroom/SET_SESSION');
+        expect(action.startedBefore).toBe(kept);
+    });
+
+    test('the class seat mark is kept and sent back only for the same seat (EPIC #2704)', async () => {
+        mockLookupClassroom.mockResolvedValue(lookup());
+        mockJoinClassroom.mockResolvedValue({ ...joined(5), classSeatId: 'mark-5' });
+        renderModal();
+        await act(async () => {
+            await mockProps.onJoinWithCode('ABC123');
+        });
+        act(() => mockProps.onSelectSeat(5));
+        await act(async () => {
+            await mockProps.onConfirmJoin();
+        });
+        expect(JSON.parse(window.localStorage.getItem('smalruby:classroom:classSeatIds'))).toEqual({
+            'group:g1': { seatNumber: 5, classSeatId: 'mark-5' },
+        });
+
+        mockJoinClassroom.mockClear();
+        await act(async () => {
+            await mockProps.onJoinWithCode('ABC123');
+        });
+        act(() => mockProps.onSelectSeat(5));
+        await act(async () => {
+            await mockProps.onConfirmJoin();
+        });
+        expect(mockJoinClassroom).toHaveBeenCalledWith('ABC123', 5, null, 'mark-5');
+
+        mockJoinClassroom.mockClear();
+        await act(async () => {
+            await mockProps.onJoinWithCode('ABC123');
+        });
+        act(() => mockProps.onSelectSeat(6));
+        await act(async () => {
+            await mockProps.onConfirmJoin();
+        });
+        expect(mockJoinClassroom).toHaveBeenCalledWith('ABC123', 6, null, null);
     });
 
     test('a failed join says「参加できませんでした」(#1924 FYI5)', async () => {
@@ -177,7 +232,7 @@ describe('ClassroomModal previous seat (#1796)', () => {
         mockJoinClassroom.mockResolvedValue(joined(7));
         renderModal();
         await flush();
-        expect(mockJoinClassroom).toHaveBeenCalledWith('ABC123', 7);
+        expect(mockJoinClassroom).toHaveBeenCalledWith('ABC123', 7, null, null);
         expect(storedSeats()).toEqual({ 'group:g1': 7 });
     });
 

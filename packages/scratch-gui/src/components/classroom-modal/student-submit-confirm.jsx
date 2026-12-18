@@ -116,7 +116,11 @@ const StudentSubmitConfirm = ({
                 <div className={styles.thumbnailPreview}>
                     <img
                         alt="Project thumbnail"
-                        className={styles.thumbnailImage}
+                        className={
+                            resubmit && teacherComment
+                                ? `${styles.thumbnailImage} ${styles.thumbnailImageCompact}`
+                                : styles.thumbnailImage
+                        }
                         data-testid="classroom-submit-preview"
                         src={thumbnailDataUrl}
                     />
@@ -141,29 +145,30 @@ const StudentSubmitConfirm = ({
                 <StudentTeacherNote compact dataTestId="classroom-submit-teacher-comment" text={teacherComment} />
             )}
             <div className={partStyles.submitActions}>
-                <StudentTextLink
-                    dataTestId="classroom-submit-cancel"
+                <StudentMainButton
+                    dataTestId="classroom-submit-confirm"
                     disabled={isSubmitting}
-                    onClick={onCancelSubmit}
+                    onClick={onConfirmSubmit}
                 >
-                    <FormattedMessage
-                        defaultMessage="Cancel"
-                        description="Cancel submit button"
-                        id="gui.classroom.submitConfirm.cancel"
+                    <SubmitButtonLabel
+                        isSubmitting={isSubmitting}
+                        resubmit={resubmit}
+                        submitProgress={submitProgress}
                     />
-                </StudentTextLink>
-                <div className={partStyles.submitActionsMain}>
-                    <StudentMainButton
-                        dataTestId="classroom-submit-confirm"
+                </StudentMainButton>
+                {/* 導線の行（#3864）: 主ボタンの下の左 */}
+                <div className={partStyles.submitActionsLinks}>
+                    <StudentTextLink
+                        dataTestId="classroom-submit-cancel"
                         disabled={isSubmitting}
-                        onClick={onConfirmSubmit}
+                        onClick={onCancelSubmit}
                     >
-                        <SubmitButtonLabel
-                            isSubmitting={isSubmitting}
-                            resubmit={resubmit}
-                            submitProgress={submitProgress}
+                        <FormattedMessage
+                            defaultMessage="Cancel"
+                            description="Cancel submit button"
+                            id="gui.classroom.submitConfirm.cancel"
                         />
-                    </StudentMainButton>
+                    </StudentTextLink>
                 </div>
             </div>
             <ErrorDisplay error={error} errorTitle={errorTitle} />

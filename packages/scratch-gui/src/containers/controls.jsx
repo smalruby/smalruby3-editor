@@ -16,6 +16,7 @@ import analytics from '../lib/analytics';
 
 // === Smalruby: Start of ruby to blocks before green flag ===
 import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
+import {GREEN_FLAG_NOT_STARTED} from './ruby-tab/constants';
 // === Smalruby: End of ruby to blocks before green flag ===
 
 class Controls extends React.Component {
@@ -36,6 +37,8 @@ class Controls extends React.Component {
         // Upstream runs the shift (turbo) / green flag branch right away, without converting Ruby.
         const converter = await this.props.targetCodeToBlocks(this.props.intl);
         if (!converter.result) {
+            // The program did not start: the Ruby tab forgets the warnings of the last run (Issue #4049).
+            this.props.vm.emit(GREEN_FLAG_NOT_STARTED);
             return;
         }
         const shiftKey = e.shiftKey;
