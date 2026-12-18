@@ -456,7 +456,8 @@ class MenuBar extends React.Component {
             pending: this.updatePending,
             projectChanged: !!this.props.projectChanged,
             studentInClass: isStudentInClass(this.props),
-            teacherLoggedIn: !!this.props.classroomTeacherLoggedIn
+            teacherLoggedIn: !!this.props.classroomTeacherLoggedIn,
+            classHours: isClassHours()
         };
     }
     applyUpdateNotification ({shown, pending}) {
