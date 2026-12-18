@@ -118,6 +118,12 @@ const messages = defineMessages({
         description:
             'Added to a runtime warning of the Ruby mode: Ruby stops when the index of an array is a string (check C2)',
     },
+    rubyIndexError: {
+        id: 'gui.rubyRuntimeWarning.rubyIndexError',
+        defaultMessage: 'In Ruby, it stops with an IndexError.',
+        description:
+            'Added to a runtime warning of the Ruby mode: Ruby stops when it replaces or inserts below the start of an array, such as @a[-4] = x of 3 items (check C1)',
+    },
     rubyIndexTruncate: {
         id: 'gui.rubyRuntimeWarning.rubyIndexTruncate',
         defaultMessage: 'In Ruby, a decimal index is rounded toward 0, so it is {name}[{index}].',
@@ -166,6 +172,18 @@ const messages = defineMessages({
             'In Ruby, rand({n}) {decimal, select, yes {gives a decimal from 0 up to 1.} other {picks an integer from 0 to {to}.}}',
         description:
             'Added to a runtime warning of the Ruby mode: what rand(n) of Ruby gives when n is less than 1 (check C7)',
+    },
+    stoppedRubyGoesOn: {
+        id: 'gui.rubyRuntimeWarning.stoppedRubyGoesOn',
+        defaultMessage: 'It stopped because "Stop on violation" is on: Ruby does not stop here.',
+        description:
+            'Added to a runtime warning of the Ruby mode when the stop mode (Stop on violation) stopped the program where Ruby itself goes on',
+    },
+    stoppedIndexError: {
+        id: 'gui.rubyRuntimeWarning.stoppedIndexError',
+        defaultMessage: 'IndexError is what fetch of Ruby raises for an index out of range.',
+        description:
+            'Added to a runtime warning of the Ruby mode when the stop mode stopped at an index out of range of an array: the exception IndexError it tells is the one of Array#fetch',
     },
 });
 
@@ -375,6 +393,16 @@ DESCRIBERS.indexOutOfRange = (event, { targets, version }) => {
     // Insert can add one past the end.
     const count = operation === 'insert' ? length + 1 : length;
     const shown = rubyIndex(index, indexBase);
+    // Ruby counts a negative index from the end, and stops only when a replace or an insert goes
+    // below the start (`a[-4] = x` of 3 items: IndexError). Reading out of range gives nil.
+    let minimum = null;
+    if (!isString && indexBase === 0 && Number.isInteger(Number(shown))) {
+        const lowest = operation === 'insert' ? -(length + 1) : -length;
+        // As Ruby writes it: `minimum: -0` for replacing in an empty array.
+        if ((operation === 'replace' || operation === 'insert') && Number(shown) < lowest) {
+            minimum = operation === 'insert' ? String(lowest) : `-${length}`;
+        }
+    }
     return {
         message: messages.indexOutOfRange,
         values: {
@@ -388,7 +416,13 @@ DESCRIBERS.indexOutOfRange = (event, { targets, version }) => {
         },
         name: nameOfIndexed(event, targets, version),
         index: shown,
-        note: indexOutOfRangeNote(event.values, shown),
+        // A note of how Ruby goes on does not fit where Ruby stops: tell that it stops, as C2 does.
+        note:
+            minimum === null
+                ? indexOutOfRangeNote(event.values, shown)
+                : { message: messages.rubyIndexError, values: {} },
+        rubyStops: minimum !== null,
+        minimum,
     };
 };
 
@@ -418,6 +452,7 @@ DESCRIBERS.indexNotInteger = (event, { targets, version }) => {
         name,
         index: shown,
         note,
+        rubyStops: Boolean(note && note.message === messages.rubyIndexTypeError),
     };
 };
 
@@ -460,15 +495,14 @@ const isRubyInteger = (value) =>
 DESCRIBERS.divisionByZero = (event) => {
     const { left, right } = event.values;
     const operation = event.values.operation === 'mod' ? 'mod' : 'divide';
+    const stops = isRubyInteger(left) && isRubyInteger(right);
     return {
         message: messages.divisionByZero,
         values: { operation, result: String(event.values.result) },
         expression: calculationText(event.values),
         // Only an integer stops: `7.5 / 0` and `7 / 0.0` are Infinity (`%` NaN) in Ruby as well.
-        note:
-            isRubyInteger(left) && isRubyInteger(right)
-                ? { message: messages.rubyZeroDivisionError, values: { operation } }
-                : null,
+        note: stops ? { message: messages.rubyZeroDivisionError, values: { operation } } : null,
+        rubyStops: stops,
     };
 };
 
@@ -491,6 +525,7 @@ DESCRIBERS.textInCalculation = (event, { targets, version }) => {
         values: { count: shown.length === 2 ? 'two' : 'one', first: shown[0], second: shown[1] || '' },
         expression: calculationText(event.values),
         note: { message: messages.rubyTextNotNumber, values: {} },
+        rubyStops: true,
     };
 };
 
@@ -522,6 +557,7 @@ DESCRIBERS.textToInteger = (event) => {
             ...described,
             expression: `${shown}.floor`,
             note: { message: messages.rubyNoMethodError, values: { method: 'floor' } },
+            rubyStops: true,
         };
     }
     const ruby = rubyToI(String(value));
@@ -539,6 +575,7 @@ DESCRIBERS.sqrtOfNegative = (event) => {
         values: { value: String(value), result: String(result) },
         expression: `Math.sqrt(${value})`,
         note: { message: messages.rubyDomainError, values: {} },
+        rubyStops: true,
     };
 };
 
@@ -611,9 +648,9 @@ DESCRIBERS.nameNotFound = (event) => {
  * @param {?object} [options.stage] - The stage (its variables and lists are `$` in Ruby).
  * @param {?string} [options.version] - The Ruby version the Ruby tab writes (`'1'`: an array is
  *     `list("$a")` and its indexes start at 1; v2 when it is not given).
- * @returns {?object} The warning (`checkId`, `blockId`, the message and its values, and `note`:
- *     how Ruby does it, or null), or null when the check has no words in the GUI or the block
- *     is a part of a hash (`isHashBlock`).
+ * @returns {?object} The warning (`checkId`, `blockId`, the message and its values, `note`:
+ *     how Ruby does it, or null, and `rubyStops`: whether Ruby itself stops there), or null when
+ *     the check has no words in the GUI or the block is a part of a hash (`isHashBlock`).
  */
 const describeRubyViolation = (event, { target = null, stage = null, version = null } = {}) => {
     const describe = event && DESCRIBERS[event.message];
@@ -621,6 +658,7 @@ const describeRubyViolation = (event, { target = null, stage = null, version = n
     return {
         checkId: event.checkId,
         blockId: event.blockId || null,
+        rubyStops: false,
         ...describe(event, { targets: { target, stage }, version }),
     };
 };
@@ -632,7 +670,8 @@ const describeRubyViolation = (event, { target = null, stage = null, version = n
  * @param {object} intl - The intl object of react-intl.
  * @param {object} [options] - The options.
  * @param {boolean} [options.stopped] - The stop mode (違反で停止) stopped the program at the warning:
- *     the words say it stopped there instead of how it goes on (Issue #2945).
+ *     the words say it stopped there instead of how it goes on (Issue #2945), and, where Ruby
+ *     itself goes on, that the stop mode stopped it (Issue #4052).
  * @returns {string} The words.
  */
 const rubyRuntimeWarningText = (described, intl, { stopped = false } = {}) => {
@@ -653,13 +692,19 @@ const rubyRuntimeWarningText = (described, intl, { stopped = false } = {}) => {
             expression: described.index === null ? name : `${name}[${described.index}]`,
         });
     }
+    const append = (warning, note) => intl.formatMessage(messages.withNote, { warning, note });
+    const goesOnInRuby = stopped && !described.rubyStops;
+    // "It stopped" and then "In Ruby, it is nil" would not agree without saying why it stopped.
+    if (goesOnInRuby) text = append(text, intl.formatMessage(messages.stoppedRubyGoesOn));
     const { note } = described;
-    if (!note) return text;
-    const name = described.name || intl.formatMessage(messages.aString);
-    return intl.formatMessage(messages.withNote, {
-        warning: text,
-        note: intl.formatMessage(note.message, { name, example: `${name}[-1]`, ...note.values }),
-    });
+    if (note) {
+        const name = described.name || intl.formatMessage(messages.aString);
+        text = append(text, intl.formatMessage(note.message, { name, example: `${name}[-1]`, ...note.values }));
+    }
+    if (goesOnInRuby && rubyExceptionOf(described).name === 'IndexError') {
+        text = append(text, intl.formatMessage(messages.stoppedIndexError));
+    }
+    return text;
 };
 
 /** What Ruby says when the program stops at a check that Ruby does not stop at (`raise "..."`). */
@@ -678,10 +723,20 @@ const rubyExceptionOf = (described) => {
     const { values = {} } = described;
     switch (described.checkId) {
         case 'C1': {
-            // As `Array#fetch` and `String#[]=` say it.
+            // `"abc"[5]` of Ruby is nil: a string has no `fetch` to name.
+            if (values.kind === 'string') return RUNTIME_ERROR;
+            if (described.rubyStops) {
+                // As `a[-4] = x` and `a.insert(-5, x)` of Ruby stop.
+                return {
+                    name: 'IndexError',
+                    message: `index ${described.index} too small for array; minimum: ${described.minimum}`,
+                };
+            }
+            // As `Array#fetch` says it: `a[5]` of Ruby is nil, `a.fetch(5)` stops.
             const length = Number(values.length);
-            if (values.kind === 'string')
-                return { name: 'IndexError', message: `index ${described.index} out of string` };
+            const index = Number(described.index);
+            // `a.fetch(-1)` of Ruby is the last item: fetch does not stop where Ruby counts from the end.
+            if (Number.isInteger(index) && index < 0 && index >= -length) return RUNTIME_ERROR;
             return {
                 name: 'IndexError',
                 message: `index ${described.index} outside of array bounds: ${-length}...${length}`,
@@ -693,7 +748,8 @@ const rubyExceptionOf = (described) => {
             }
             return RUNTIME_ERROR;
         case 'C3':
-            return { name: 'ZeroDivisionError', message: 'divided by 0' };
+            // A decimal does not stop: `7.5 / 0` of Ruby is Infinity.
+            return described.rubyStops ? { name: 'ZeroDivisionError', message: 'divided by 0' } : RUNTIME_ERROR;
         case 'C4':
             return { name: 'TypeError', message: null };
         case 'C5':

@@ -20,6 +20,32 @@ const fieldValueOf = (value) => {
 };
 
 /**
+ * The inputs of a block by the names the shape knows them by. The inputs of the definition of a
+ * method (its prototype) and of a call are named by the ids of the arguments, which are made again
+ * each time the Ruby is converted: they are known by the place of the argument instead (Issue #4053).
+ * @param {object} block - The block.
+ * @returns {Map<string, string>} The name in the shape -> the name of the input of the block.
+ */
+const inputNamesOf = (block) => {
+    const names = new Map();
+    let argumentIds = [];
+    const mutation = block.mutation;
+    if (mutation && typeof mutation.argumentids === 'string') {
+        try {
+            const parsed = JSON.parse(mutation.argumentids);
+            if (Array.isArray(parsed)) argumentIds = parsed;
+        } catch (e) {
+            argumentIds = [];
+        }
+    }
+    for (const name of Object.keys(block.inputs || {})) {
+        const index = argumentIds.indexOf(name);
+        names.set(index >= 0 ? `argument${index}` : name, name);
+    }
+    return names;
+};
+
+/**
  * The text a block and the blocks under it and after it are the same by: the opcode, the
  * values of the fields and the inputs, without the ids.
  * @param {function(string): ?object} getBlock - Gives a block by its id.
@@ -37,9 +63,10 @@ const shapeOf = (getBlock, id, memo) => {
     const fields = Object.keys(block.fields || {})
         .sort()
         .map((name) => `${name}=${fieldValueOf(block.fields[name].value)}`);
-    const inputs = Object.keys(block.inputs || {})
+    const names = inputNamesOf(block);
+    const inputs = [...names.keys()]
         .sort()
-        .map((name) => `${name}:(${shapeOf(getBlock, block.inputs[name].block, memo)})`);
+        .map((name) => `${name}:(${shapeOf(getBlock, block.inputs[names.get(name)].block, memo)})`);
     const shape = `${block.opcode}[${fields.join(',')}]{${inputs.join(',')}}>${shapeOf(getBlock, block.next, memo)}`;
     memo.set(id, shape);
     return shape;
@@ -71,9 +98,10 @@ const pairBlocks = (sprite, converted) => {
         const blockB = converted.getBlock(b);
         if (!blockA || !blockB) return;
         pairs.set(a, b);
-        for (const name of Object.keys(blockA.inputs || {})) {
-            const inputB = blockB.inputs && blockB.inputs[name];
-            if (inputB) walk(blockA.inputs[name].block, inputB.block);
+        const namesB = inputNamesOf(blockB);
+        for (const [name, nameA] of inputNamesOf(blockA)) {
+            const inputB = namesB.has(name) ? blockB.inputs[namesB.get(name)] : null;
+            if (inputB) walk(blockA.inputs[nameA].block, inputB.block);
         }
         walk(blockA.next, blockB.next);
     };

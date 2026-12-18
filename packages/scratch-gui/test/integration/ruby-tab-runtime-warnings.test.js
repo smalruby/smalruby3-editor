@@ -271,6 +271,57 @@ describe('Runtime warnings of the Ruby tab (Issue #2915)', () => {
         expect(details.callers[2]).toMatch(/^when_flag_clicked do/);
     });
 
+    test('the green flag tells the line, the values and the callers of a sprite with a method (Issue #4053)', async () => {
+        await loadUri(`${uri}?tab=ruby&ruby_version=2`);
+        await fillInRubyProgram(METHOD_PROGRAM);
+        // The run button makes the Ruby into blocks.
+        await driver.executeScript('window.monacoEditor.setPosition({lineNumber: 6, column: 1});');
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await waitForRows(driver, 1);
+        const firstName = await editingTargetName(driver);
+        // The other sprite finds its lines by converting the Ruby of its blocks again: the inputs of
+        // the method and its call are named by the ids of the arguments, made again each time.
+        await driver.executeScript(
+            'const vm = window.smalruby.vm; const first = vm.editingTarget.id;' +
+                'return vm.duplicateSprite(first).then(() => vm.setEditingTarget(first));',
+        );
+        await driver.wait(async () => (await editingTargetName(driver)) === firstName, 10000);
+
+        await driver.executeScript('window.smalruby.vm.greenFlag();');
+        await waitForRows(driver, 2);
+        const rows = await warningRows(driver);
+        // The sprite in the editor finds its line the same way on the green flag.
+        const first = rows.find((row) => row.sprite === firstName);
+        expect(first).toBeDefined();
+        expect(first.line).toBe('2');
+        const other = rows.find((row) => row.sprite !== firstName);
+        expect(other).toBeDefined();
+        expect(other.line).toBe('2');
+
+        const row = `[data-testid="ruby-runtime-warning-row"][data-sprite="${other.sprite}"]`;
+        await driver.executeScript(
+            `document.querySelector('${row} [data-testid="ruby-runtime-warning-values"]').click();`,
+        );
+        await driver.wait(
+            () =>
+                driver.executeScript(
+                    `return Boolean(document.querySelector('${row} [data-testid="ruby-runtime-warning-details"]'));`,
+                ),
+            10000,
+            'The values did not open',
+        );
+        const details = await driver.executeScript(
+            `const details = document.querySelector('${row} [data-testid="ruby-runtime-warning-details"]');` +
+                "return {values: [...details.querySelectorAll('td')].map((cell) => cell.textContent)," +
+                "callers: [...details.querySelectorAll('li')].map((li) => li.textContent)};",
+        );
+        expect(details.values).toEqual(['hits', '1', 'shots', '0']);
+        expect(details.callers).toHaveLength(3);
+        expect(details.callers[0]).toMatch(/^def ratio\(hits, shots\)/);
+        expect(details.callers[1]).toMatch(/^ratio\(1, @shots\)/);
+        expect(details.callers[2]).toMatch(/^when_flag_clicked do/);
+    });
+
     test('the green flag on the Ruby tab tells the warnings of every sprite', async () => {
         await loadUri(`${uri}?tab=ruby&ruby_version=2`);
         await fillInRubyProgram(PROGRAM);

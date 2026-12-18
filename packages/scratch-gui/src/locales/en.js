@@ -2554,6 +2554,7 @@ export default {
     'gui.rubyRuntimeWarning.rubyNil': 'In Ruby, it is nil.',
     'gui.rubyRuntimeWarning.rubyGrow': 'In Ruby, the array grows, filling the gap with nil.',
     'gui.rubyRuntimeWarning.rubyIndexTypeError': 'In Ruby, it stops with a TypeError.',
+    'gui.rubyRuntimeWarning.rubyIndexError': 'In Ruby, it stops with an IndexError.',
     'gui.rubyRuntimeWarning.rubyIndexTruncate':
         'In Ruby, a decimal index is rounded toward 0, so it is {name}[{index}].',
     'gui.rubyRuntimeWarning.rubyNoLimit': 'In Ruby, an array has no such limit.',
@@ -2566,6 +2567,9 @@ export default {
     'gui.rubyRuntimeWarning.rubyDomainError': 'In Ruby, it stops with Math::DomainError.',
     'gui.rubyRuntimeWarning.rubyRandom':
         'In Ruby, rand({n}) {decimal, select, yes {gives a decimal from 0 up to 1.} other {picks an integer from 0 to {to}.}}',
+    'gui.rubyRuntimeWarning.stoppedRubyGoesOn':
+        'It stopped because "Stop on violation" is on: Ruby does not stop here.',
+    'gui.rubyRuntimeWarning.stoppedIndexError': 'IndexError is what fetch of Ruby raises for an index out of range.',
     'gui.japaneseRightColumn.program': 'Program of {name}',
     'gui.japaneseRightColumn.stage': 'the stage',
     'gui.japaneseRightColumn.showTargets': 'See the sprites and backdrops',

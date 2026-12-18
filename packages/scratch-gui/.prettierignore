@@ -631,6 +631,7 @@ test/integration/*
 !test/integration/ruby-tab-furigana-zoom.test.js
 !test/integration/ruby-tab-ipad-keyboard.test.js
 !test/integration/ruby-tab-monitor-sync.test.js
+!test/integration/ruby-tab-run-tab-switch.test.js
 !test/integration/ruby-tab-runtime-warnings.test.js
 !test/integration/ruby-tab-step-run.test.js
 !test/integration/ruby-tab.test.js

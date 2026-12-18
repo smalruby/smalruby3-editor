@@ -104,6 +104,13 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
 - **切る時**: 次の実行をほかのタブ（コード・コスチューム・日本語タブなど）で始めたとき、ルビータブを離れたとき、
   日本語モードに入ったとき。ほかの作品を読み込んだときも切り、欄も消す（次の実行でまた出る）。
   ほかのタブやブロックだけの作品は、いまの Scratch と同じ動き（チェックしない）。
+- **ほかのタブへ移ったとき**: 実行ボタン（と「1 行ずつ」）で始めた作品は、ほかのタブへ移っても止めずに動き続ける
+  （コードタブの緑の旗で始めた作品がルビータブへ移っても動き続けるのと同じ。チェックと動いている行の光だけを切る）。
+  実行ボタンは、エディタの Ruby をブロックにしてから動かす。そのあとエディタがそのブロックの Ruby（日本語タブはその日本語か、
+  実行したときに書いてあった日本語のまま）を出していれば、「書きかえた」の印を下ろす（`ruby-tab/run-applied.js` の `isRunProgramShown`）。
+  日本語タブは、同じ意味になる書き方の揺れ（`=` と `←`、全角の数字など）をエディタに残すので、書いたままの日本語とも比べる。印が残っていると、
+  タブを離れるときに同じ Ruby からブロックを全部作り直し、動いていたスクリプトが黙って止まっていた。
+  実行のあとにまた書きかえたときは、これまでどおりタブを離れるときにブロックにする。
 - **欄を消す時**: 次の実行をほかのタブ・日本語モードで始めたとき（緑の旗・実行ボタン）と、ルビータブの実行が
   変換の誤りで始まらなかったとき（実行ボタン・緑の旗）は、欄と波線を消す。残すと、前の実行の警告を
   いまの実行のものと取りちがえる（`RubyRuntimeWarnings.forgetRun`）。日本語モードに入ったときも消す（日本語モードには自分の欄がある）。
@@ -116,14 +123,18 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
 - **行の求め方**: 実行ボタンで変換したスプライトは、その変換の `getLineForBlockId`（実行でブロックから Ruby を
   書き直したとき（`7 / 0` → `7 / 0.0` など）は、下のほかのスプライトと同じ求め方）。ほかのスプライト（と緑の旗）は、
   そのスプライトのブロックから Ruby を作り直して変換し（反映はしない）、ブロックの形で組にして行を求める
-  （`ruby-runtime-warning-lines.js` の `pairBlocks`）。書きかえたあとの行は、同じコードの一番近い行へ追う（`relocateRubyLine`）。
+  （`ruby-runtime-warning-lines.js` の `pairBlocks`）。メソッド（`def`）の定義と呼び出しの入力は、変換のたびに作り直す
+  引数の id で名前が付くので、形では引数の位置（何番目の引数か）で比べる。`def` を先に書いた作品も、ハットを先に書いた作品も、
+  緑の旗で動かしても、同じ行が出る。書きかえたあとの行は、同じコードの一番近い行へ追う（`relocateRubyLine`）。
 - **波線**: エディタに出ているスプライトの警告の行に Monaco の marker（Warning）。書きかえるか、次の実行で消える。
 - **そのときの値**: 警告の行の「▸ そのときの値」（`ruby-runtime-warning-values`）を押すと、その行の下に開く
   （`ruby-runtime-warning-details`。もう一度押すと「▾ 値を隠す」で閉じる）。中身は次の 2 つ。
   - **そのときの値**: 違反したブロック（とその中の式）が読んだ変数・リスト・メソッドの引数の名前と値。
     名前は Ruby の書き方（`@a`・`$a`・引数は `hit_count`）、値も Ruby の書き方（文字列は `"…"`、リストは `[1, "a"]`）。
+    呼ばれずに動いた引数（実行ボタンを `def` の行で押し、メソッドの中身だけが動いたとき）は、ブロックが読んだ `0` を出す。
   - **呼び出し元（上が内側）**: いちばん内側のメソッドの `def` の行、それを呼んだ行、…、スクリプトのハットの行。
-    行のコードと行の番号を並べる。
+    行のコードと行の番号を並べる。実行ボタンはカーソルの行のスクリプトを動かすので、`def` の行で押すと、
+    メソッドの中身だけが動き、呼び出し元は `def` の行だけになる（呼んだ行もハットも無いため）。
   - 値は、まとめた行のうち**最初の 1 回**のもの。VM（`runtime-checks/snapshot.js`）は、違反のイベントの
     `event.snapshot()` が呼ばれたときだけ値を集めるので、違反の無い実行も、同じブロックの 2 回目からの違反も重くならない。
   - 写しの大きさの上限: 値は 8 個まで、リストは先頭の 10 個まで（`[1, 2, …]（15 個）`）、文字列は 40 文字まで（後ろに `…`）。
@@ -221,6 +232,13 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
   （`ruby-runtime-warning-exception`。行の分からない警告もここで分かる）。
 - **止めたときの文**: 止まった行の文は、続け方（「結果を Infinity として続けます。」など）のところを「ここで止めました。」に替える
   （例: 「100 / 0: 0 で割ることはできません。ここで止めました。」）。何がまちがいかと、Ruby ではどうなるかの文はそのまま残す。
+  **Ruby では止まらないもの**（範囲の外を読む・`.to_i`・`rand(0)` など）は、止まったことと「Ruby では nil になります。」が
+  食い違わないよう、「ここで止めました。」のあとに「止めたのは「違反で停止」がオンだからで、Ruby ではここで止まりません。」を
+  入れてから Ruby ではどうなるかを続ける（例: 「@list[5]: 添字 5 は範囲の外です。…ここで止めました。止めたのは「違反で停止」が
+  オンだからで、Ruby ではここで止まりません。Ruby では nil になります。IndexError は、Ruby の fetch で範囲の外を指したときの例外です。」）。
+  配列の範囲の外の `IndexError` は、Ruby の `[]` ではなく `fetch` の例外なので、そのことを一言添える。
+  Ruby でも止まるもの（整数を 0 で割る・配列の添字が文字列・計算に文字列・`.floor`・負の数の平方根・配列の先頭より前への置きかえと挿入）
+  には、この一言を入れない（`describeRubyViolation` の `rubyStops`）。
   行の下に挟む帯・警告の欄の行・行の波線のヒントの 3 か所で同じ文を出す。文の型（`gui.rubyRuntimeWarning.*`）が
   `stopped` の選択を持ち、`rubyRuntimeWarningText(described, intl, { stopped: true })` で作る。
 - **例外の名前**（`rubyExceptionOf`）: 同じ間違いを Ruby で書いたときの例外。Ruby では止まらないものは、`raise "…"` と同じ
@@ -228,9 +246,9 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
 
   | チェック | 例外の名前 | Ruby のメッセージ |
   |---|---|---|
-  | C1 添字が範囲の外 | `IndexError` | `index 5 outside of array bounds: -3...3`（文字列は `index 5 out of string`） |
+  | C1 添字が範囲の外 | 配列は `IndexError`（`fetch` の例外）。先頭より前への置きかえ・挿入（`a[-4] = x`）は Ruby でも止まる `IndexError`。Ruby が後ろから数えて配列の中に入る負の添字（3 個の `a[-1]`。`fetch(-1)` も止まらない）と文字列は `RuntimeError`（Ruby の `"abc"[5]` は nil） | `index 5 outside of array bounds: -3...3`。先頭より前は `index -4 too small for array; minimum: -3`（空の配列への置きかえは `minimum: -0`） |
   | C2 添字が整数でない | 配列の添字が文字列なら `TypeError`、ほかは `RuntimeError` | `no implicit conversion of String into Integer` |
-  | C3 0 で割る | `ZeroDivisionError` | `divided by 0` |
+  | C3 0 で割る | 整数どうしは `ZeroDivisionError`。小数は `RuntimeError`（Ruby の `7.5 / 0` は Infinity） | `divided by 0` |
   | C4 計算に数でない文字列 | `TypeError` | — |
   | C5 数でない文字列を整数に | `RuntimeError`（Ruby の `.to_i` は止まらない）。`.floor` は `NoMethodError` | `.floor` は `undefined method 'floor' for an instance of String` |
   | C6 負の数の平方根 | `Math::DomainError` | `Numerical argument is out of domain - "sqrt"` |
@@ -362,6 +380,7 @@ opaque origin (`blob:null`) なので、`file://` で開いたページでは新
 | `packages/scratch-gui/src/containers/ruby-tab/ruby-runtime-warnings.js` | 実行時の警告（チェックを入れる・切る、行にまとめる、波線、行へ移る） |
 | `packages/scratch-gui/src/containers/ruby-tab/ruby-running-lines.js` | ルビータブで実行しているあいだ、いま動いている行を光らせる |
 | `packages/scratch-gui/src/containers/ruby-tab/ruby-step-run.js` | 「1 行ずつ」「つづける」（VM の `StepRun` に、どのスクリプトを追うかを渡す） |
+| `packages/scratch-gui/src/containers/ruby-tab/run-applied.js` | 実行ボタンでブロックにしたあと、エディタがそのブロックのプログラムを出しているか（出していれば「書きかえた」の印を下ろし、タブを移っても作品が止まらない） |
 | `packages/scratch-gui/src/lib/ruby-runtime-warning-details.js` | 実行時の警告の「そのときの値」（VM の写しを Ruby の名前・値・呼び出し元の行にする） |
 | `packages/scratch-gui/src/lib/ruby-runtime-warning-lines.js` | 実行時の警告の行の求め方（ブロックの組・行の追い方・クローンの元） |
 | `packages/scratch-gui/src/lib/ruby-runtime-warnings.js` | 実行時の警告の文（Ruby の書き方）と、止めるモードの例外の名前（`rubyExceptionOf`） |

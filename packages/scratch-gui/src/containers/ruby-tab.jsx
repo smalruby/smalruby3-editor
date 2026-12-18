@@ -116,6 +116,7 @@ import { getLessonAllowedBlocks, getLessonDnclModeAllowed, isLessonMode } from '
 import { closeFileMenu } from '../reducers/menus.js';
 import { setProjectChanged } from '../reducers/project-changed';
 import {
+    convertedRubyCode,
     rubyCodeShape,
     updateRubyCode,
     updateRubyCodeErrors,
@@ -179,6 +180,7 @@ import { RubyRunningLines } from './ruby-tab/ruby-running-lines';
 import { RubyRuntimeWarnings, rubyRunWatched } from './ruby-tab/ruby-runtime-warnings';
 import { RubyStepRun } from './ruby-tab/ruby-step-run';
 import styles from './ruby-tab/ruby-tab.css';
+import { isRunProgramShown } from './ruby-tab/run-applied';
 import { showBubble, dismissBubble, removeBubble } from './ruby-tab/visual-report-bubble';
 
 const languageBandMessages = defineMessages({
@@ -253,6 +255,7 @@ const RubyTab = (props) => {
         editingTarget,
         blocksTabVisible,
         onChange,
+        onConvertedRubyCode,
         updateRubyCodeErrorsState,
         updateRubyCodeTargetState,
         targetCodeToBlocks: targetCodeToBlocksHOC,
@@ -1881,6 +1884,24 @@ const RubyTab = (props) => {
                         }
                     }
 
+                    // The editor shows the program of the blocks the run made: the edit is made into
+                    // blocks, and leaving the tab must not make them again. Making them again stopped
+                    // the scripts the run started, while the green flag of the Code tab goes on in the
+                    // other tabs (Issue #4056).
+                    if (
+                        onConvertedRubyCode &&
+                        editorRef.current &&
+                        isRunProgramShown({
+                            editorText: editorRef.current.getValue(),
+                            ruby: regenerated,
+                            dnclMode: dnclModeRef.current,
+                            runText: isDncl ? runJapanese : null,
+                            toJapanese: (ruby) => rubyToDncl(ruby, rubyCodeTargetRef.current).dncl,
+                        })
+                    ) {
+                        onConvertedRubyCode();
+                    }
+
                     if (isDncl) {
                         // Execute the top-level scripts in the written order
                         const blocks = vm.editingTarget.blocks;
@@ -1972,7 +1993,16 @@ const RubyTab = (props) => {
                     onShowAlert('convertRubyToBlocksError');
                 });
         },
-        [vm, rubyCode, intl, rubyVersion, onShowAlert, updateRubyCodeErrorsState, onDismissAlert],
+        [
+            vm,
+            rubyCode,
+            intl,
+            rubyVersion,
+            onShowAlert,
+            updateRubyCodeErrorsState,
+            onDismissAlert,
+            onConvertedRubyCode,
+        ],
     );
     const handleExecuteLineRef = useRef(handleExecuteLine);
     handleExecuteLineRef.current = handleExecuteLine;
@@ -3093,6 +3123,7 @@ RubyTab.propTypes = {
     onRevertRubyVersion: PropTypes.func,
     onShowAlert: PropTypes.func,
     onDismissAlert: PropTypes.func,
+    onConvertedRubyCode: PropTypes.func,
     onMarkRubyTabUsed: PropTypes.func,
     rubyCode: rubyCodeShape,
     rubyVersion: PropTypes.string,
@@ -3146,6 +3177,7 @@ const mapDispatchToProps = (dispatch) => ({
         dispatch(updateRubyCode(code));
         dispatch(setProjectChanged());
     },
+    onConvertedRubyCode: () => dispatch(convertedRubyCode()),
     updateRubyCodeErrorsState: (errors) => dispatch(updateRubyCodeErrors(errors)),
     updateRubyCodeTargetState: (target, version, code) => dispatch(updateRubyCodeTarget(target, version, code)),
     onRevertRubyVersion: (version) => dispatch(setRubyVersion(version)),
