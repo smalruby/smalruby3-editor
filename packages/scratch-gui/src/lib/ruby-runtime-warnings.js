@@ -160,7 +160,7 @@ const messages = defineMessages({
         defaultMessage:
             'In Ruby, a string is not read as a number: make it a number with .to_i or .to_f before calculating.',
         description:
-            'Added to a runtime warning of the Ruby mode: Ruby does not read a string as a number in a calculation (check C4)',
+            'Added to a runtime warning of the Ruby mode: Ruby does not read a string as a number in a calculation (check C3, C4)',
     },
     rubyToI: {
         id: 'gui.rubyRuntimeWarning.rubyToI',
@@ -172,7 +172,7 @@ const messages = defineMessages({
         id: 'gui.rubyRuntimeWarning.rubyNoMethodError',
         defaultMessage: 'In Ruby, a string has no {method}, and it stops with NoMethodError.',
         description:
-            'Added to a runtime warning of the Ruby mode: a string of Ruby has no method such as floor (check C5)',
+            'Added to a runtime warning of the Ruby mode: a string of Ruby has no method such as floor or / (check C3, C5)',
     },
     rubyDomainError: {
         id: 'gui.rubyRuntimeWarning.rubyDomainError',
@@ -529,10 +529,12 @@ DESCRIBERS.divisionByZero = (event) => {
         : String(event.values.result);
     let note = null;
     let rubyStops = stops;
-    // The side that is not a number (`"abc" / 0`): Ruby does not divide it by 0 at all (issue #4129).
+    // The side that is a string not a number (`"abc" / 0`): Ruby does not divide it by 0 at all (issue #4129).
+    // Only a string: a number the block got is a Float of Ruby, also Infinity and NaN (`(7.5 / 0) / 0`).
+    const isText = (value) => typeof value === 'string' && !isRubyNumber(value);
     let notNumber = null;
-    if (!isRubyNumber(left)) notNumber = 'left';
-    else if (!isRubyNumber(right)) notNumber = 'right';
+    if (isText(left)) notNumber = 'left';
+    else if (isText(right)) notNumber = 'right';
     if (stops) note = { message: messages.rubyZeroDivisionError, values: { operation } };
     if (decimal) note = { message: messages.rubyDecimalDivision, values: { operation, result } };
     if (notNumber === 'left' && operation === 'divide') {

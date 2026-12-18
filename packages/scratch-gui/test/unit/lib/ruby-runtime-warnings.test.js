@@ -419,6 +419,13 @@ describe('describeRubyViolation (C3, C4)', () => {
         expect(format.rubyStops).toBe(false);
         expect(stopped(event('abc', 0, 'mod'))).toContain('Ruby ではここで止まりません。');
         expect(stopped(event('abc', 0, 'mod'))).not.toMatch(/Ruby でも|ZeroDivisionError/);
+        // A number the block got is a Float of Ruby, not a string: `Float::INFINITY / 0` goes on.
+        for (const left of [Infinity, NaN]) {
+            const described = describeRubyViolation(event(left, 0), targets);
+            expect(described.notNumber).toBeNull();
+            expect(described.rubyStops).toBe(false);
+            expect(stopped(event(left, 0))).not.toContain('NoMethodError');
+        }
     });
 
     test('tells a calculation with a string and how to make it a number in Ruby', () => {
@@ -890,6 +897,12 @@ describe('rubyExceptionOf (the stop mode)', () => {
             message: "String can't be coerced into Float",
         });
         expect(exceptionOf(event('mod', 'abc', 0))).toEqual({ name: 'RuntimeError', message: null });
+        // A number Infinity (`(7.5 / 0) / 0`) is not a string: Ruby gives Infinity and goes on.
+        expect(exceptionOf(event('divide', Infinity, 0))).toEqual({ name: 'RuntimeError', message: null });
+        expect(exceptionOf(event('divide', Infinity, 'abc'))).toEqual({
+            name: 'TypeError',
+            message: "String can't be coerced into Float",
+        });
     });
 
     test('a division by 0 is ZeroDivisionError', () => {
