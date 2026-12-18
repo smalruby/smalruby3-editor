@@ -215,6 +215,60 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
         });
     });
 
+    // 同じ課題の URL で戻ったのに、持っているセッションが確かめで 401（期限切れ・引き継がれた）と答えられたとき。
+    // URL が行き先を示すので、黙って入り直しの照会をする。その照会も失敗したら、セッションが無いおかえりなさい
+    // （「出席番号null」・#1797）に残さず、参加の画面でエラーを出す（#4147）。
+    describe('同じ課題の URL・確かめが 401・入り直しの照会が失敗 (#4147)', () => {
+        const dead = () => Object.assign(new Error('expired'), { status: 401 });
+
+        describe.each([
+            ['参加コードが無い（404）', () => Object.assign(new Error('nf'), { status: 404 })],
+            ['通信が届かない', () => Object.assign(new Error('Failed to fetch'), { isNetworkError: true })],
+        ])('照会が %s', (_label, makeError) => {
+            test('参加コードで入ったセッション: セッションを消して、参加の画面にエラーを出す', async () => {
+                mockClasscode = 'bbbbbb';
+                mockVerifySession.mockRejectedValue(dead());
+                mockLookupClassroom.mockRejectedValue(makeError());
+                const store = renderModal({ ...MOVED_SESSION, joinCode: 'bbbbbb' });
+                await flush();
+                await flush();
+                await flush();
+
+                expect(mockVerifySession).toHaveBeenCalledWith('tok-b');
+                // 入り直しの照会は URL の参加コードで 1 回だけ。
+                expect(mockLookupClassroom).toHaveBeenCalledTimes(1);
+                expect(mockLookupClassroom).toHaveBeenCalledWith('bbbbbb');
+                // 使えないセッションに席は残っていないので、leave しない。
+                expect(mockLeaveClassroom).not.toHaveBeenCalled();
+                expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
+                expect(mockProps.phase).toBe('student-join');
+                expect(mockProps.error).toBeTruthy();
+                // 入り直しの照会の失敗の見出し（セッション切れのアラートではない）。
+                expect(mockProps.errorTitle).toBe('Could not join');
+            });
+
+            test('課題を移ったセッション: いまの課題と分かったあと、同じく参加の画面にエラーを出す', async () => {
+                mockClasscode = 'bbbbbb';
+                mockVerifySession.mockRejectedValue(dead());
+                // 1 回目（いまの課題かを確かめる照会）は通り、2 回目（入り直しの照会）が失敗する。
+                mockLookupClassroom.mockResolvedValueOnce(lookup('c-b')).mockRejectedValueOnce(makeError());
+                const store = renderModal(MOVED_SESSION);
+                await flush();
+                await flush();
+                await flush();
+
+                expect(mockVerifySession).toHaveBeenCalledWith('tok-b');
+                expect(mockLookupClassroom).toHaveBeenCalledTimes(2);
+                expect(mockLookupClassroom).toHaveBeenNthCalledWith(2, 'bbbbbb');
+                expect(mockLeaveClassroom).not.toHaveBeenCalled();
+                expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
+                expect(mockProps.phase).toBe('student-join');
+                expect(mockProps.error).toBeTruthy();
+                expect(mockProps.errorTitle).toBe('Could not join');
+            });
+        });
+    });
+
     test('lookup の失敗で、いまの課題の名前が分からないときも、いまの課題のままだと伝える (#4145)', async () => {
         mockClasscode = 'xxxxxx';
         mockLookupClassroom.mockRejectedValue(Object.assign(new Error('API error 500'), { status: 500 }));
