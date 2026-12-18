@@ -107,12 +107,21 @@ const mapStateToProps = (state) => ({
     // the practice game of the Smalruby Koshien in the right column gives way to the console (#3640)
     alwaysShown: state.scratchGui.editorTab.activeTabIndex === JAPANESE_TAB_INDEX || isKoshienGameAvailable(state),
     isOpen: state.scratchGui.smalrubyConsole.visible,
+    koshienGame: isKoshienGameAvailable(state),
     unread: state.scratchGui.smalrubyConsole.unread,
 });
 
 const mapDispatchToProps = (dispatch) => ({
-    onToggle: () => dispatch(toggleSmalrubyConsole()),
+    onToggle: (koshienGame) => dispatch(toggleSmalrubyConsole({ koshienGame })),
 });
 
-export { SmalrubyConsoleButton };
-export default connect(mapStateToProps, mapDispatchToProps)(SmalrubyConsoleButton);
+// with the koshien practice game, closing the console brings the game back: the Japanese tab still shows the
+// console (#4041). `koshienGame` is not a prop of the button.
+const mergeProps = ({ koshienGame, ...stateProps }, dispatchProps, ownProps) => ({
+    ...ownProps,
+    ...stateProps,
+    onToggle: () => dispatchProps.onToggle(koshienGame),
+});
+
+export { SmalrubyConsoleButton, mergeProps as mergeSmalrubyConsoleButtonProps };
+export default connect(mapStateToProps, mapDispatchToProps, mergeProps)(SmalrubyConsoleButton);

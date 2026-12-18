@@ -4,7 +4,9 @@
 // (the `>_` button) when the Japanese tab shows it again, after the Code tab (B08).
 // the practice game of the Smalruby Koshien comes first (reducers/koshien-mock-panel.js `showKoshienGame`):
 // its button and menu hide the console (as the `>_` button does). `shownByDefault` marks the console the
-// Japanese tab showed (not the user): leaving the Japanese tab hides it again to bring the game back (#3741)
+// Japanese tab showed (not the user): leaving the Japanese tab hides it again to bring the game back (#3741).
+// With the game, hiding the console (`>_` or the game's button) brings the game back: it is not the user hiding
+// the console, so the Japanese tab shows it again (#4041).
 import { SHOW_KOSHIEN_GAME } from './koshien-mock-panel';
 
 const SET_VISIBLE = 'scratch-gui/smalruby-console/SET_VISIBLE';
@@ -60,7 +62,7 @@ const reducer = function (state, action) {
             return {
                 ...state,
                 visible: !state.visible,
-                hiddenByUser: state.visible,
+                hiddenByUser: state.visible && !action.koshienGame,
                 shownByDefault: false,
                 unread: state.visible ? state.unread : 0,
             };
@@ -87,7 +89,7 @@ const reducer = function (state, action) {
         }
         case SHOW_KOSHIEN_GAME:
             if (!state.visible) return state;
-            return { ...state, visible: false, hiddenByUser: true, shownByDefault: false };
+            return { ...state, visible: false, hiddenByUser: false, shownByDefault: false };
         case CLEAR:
             if (state.lines.length === 0 && state.unread === 0) return state;
             return { ...state, lines: [], unread: 0 };
@@ -128,9 +130,13 @@ const hideDefaultSmalrubyConsole = () => ({ type: HIDE_DEFAULT });
 
 /**
  * Show the console if hidden, hide it if shown (the button on the stage header).
+ * @param {object} [options] - The options.
+ * @param {boolean} [options.koshienGame] - Whether the koshien practice game is the right column (out of
+ *     the Japanese tab): hiding the console brings the game back, and the Japanese tab still shows the
+ *     console (not kept hidden by the user, B08, #4041).
  * @returns {object} The action.
  */
-const toggleSmalrubyConsole = () => ({ type: TOGGLE });
+const toggleSmalrubyConsole = ({ koshienGame = false } = {}) => ({ type: TOGGLE, koshienGame: Boolean(koshienGame) });
 
 /**
  * Add a line to the console.

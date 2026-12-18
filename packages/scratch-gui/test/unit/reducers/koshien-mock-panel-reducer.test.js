@@ -56,7 +56,8 @@ describe('koshien-mock-panel reducer', () => {
 
     test('the button and the menu hide the console', () => {
         const shown = { ...smalrubyConsoleInitialState, visible: true };
-        expect(consoleReducer(shown, showKoshienGame())).toMatchObject({ visible: false, hiddenByUser: true });
+        // bringing the game back is not hiding the console: the Japanese tab shows it (#4041)
+        expect(consoleReducer(shown, showKoshienGame())).toMatchObject({ visible: false, hiddenByUser: false });
         // the console is hidden already: nothing changes (the Japanese tab may show it by default)
         expect(consoleReducer(smalrubyConsoleInitialState, showKoshienGame())).toBe(smalrubyConsoleInitialState);
     });

@@ -56,6 +56,35 @@ describe('smalruby-console reducer', () => {
         expect(state).toMatchObject({ visible: true, hiddenByUser: false });
     });
 
+    test('with the koshien practice game, closing the console with `>_` does not keep it hidden (#4041)', () => {
+        // the Code tab: `>_` shows the console, `>_` again brings the practice game back
+        let state = reducer(undefined, toggleSmalrubyConsole({ koshienGame: true }));
+        expect(state.visible).toBe(true);
+        state = reducer(state, toggleSmalrubyConsole({ koshienGame: true }));
+        expect(state).toMatchObject({ visible: false, hiddenByUser: false });
+        // the Japanese tab shows the console, and leaving it brings the game back
+        state = reducer(state, showSmalrubyConsoleByDefault());
+        expect(state).toMatchObject({ visible: true, shownByDefault: true });
+        expect(reducer(state, hideDefaultSmalrubyConsole()).visible).toBe(false);
+    });
+
+    test('with the koshien practice game, closing forgets that the Japanese tab console was hidden (#4041)', () => {
+        let state = reducer(undefined, showSmalrubyConsoleByDefault());
+        state = reducer(state, toggleSmalrubyConsole());
+        expect(state.hiddenByUser).toBe(true);
+        state = reducer(state, toggleSmalrubyConsole({ koshienGame: true }));
+        state = reducer(state, toggleSmalrubyConsole({ koshienGame: true }));
+        expect(state.hiddenByUser).toBe(false);
+        expect(reducer(state, showSmalrubyConsoleByDefault()).visible).toBe(true);
+    });
+
+    test('without the koshien practice game, closing with `>_` keeps it hidden in the Japanese tab (B08)', () => {
+        let state = reducer(undefined, toggleSmalrubyConsole({ koshienGame: false }));
+        state = reducer(state, toggleSmalrubyConsole({ koshienGame: false }));
+        expect(state).toMatchObject({ visible: false, hiddenByUser: true });
+        expect(reducer(state, showSmalrubyConsoleByDefault()).visible).toBe(false);
+    });
+
     test('takes hiding with the close button as the user hiding it', () => {
         let state = reducer(undefined, setSmalrubyConsoleVisible(true));
         state = reducer(state, setSmalrubyConsoleVisible(false));
