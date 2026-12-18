@@ -2877,7 +2877,7 @@ export default {
     'gui.dnclRuntimeWarning.sqrtOfNegative':
         '{expression}: 負の数 {value} の平方根は求められません。{result} として続けます。',
     'gui.dnclRuntimeWarning.randomBelowOne':
-        '{expression}: 乱数(n) の n は 1 以上にします。n が {n} なので、0 から {to} までの乱数として続けます。',
+        '{expression}: 乱数(n) の n は 1 以上にします。n が {n} なので、{range, select, pair {-1 か 0 のどちらか} integer {{to} から 0 までのどれかの整数} other {{to} から 0 までの小数}}にして続けます。',
     'gui.dnclRuntimeWarning.cloneLimit':
         'クローンは {limit} 個までです。もう {limit} 個あるので、クローンを作らずに続けます。',
     'gui.dnclRuntimeWarning.nameNotFound':
@@ -2898,7 +2898,7 @@ export default {
     'gui.rubyRuntimeWarning.sqrtOfNegative':
         '{expression}: 負の数 {value} の平方根は求められません。{stopped, select, yes {ここで止めました。} other {{result} として続けます。}}',
     'gui.rubyRuntimeWarning.randomBelowOne':
-        '{expression}: スモウルビーでは rand(n) の n は 1 以上にします。n が {n} なので、{stopped, select, yes {ここで止めました。} other {0 から {to} までの乱数として続けます。}}',
+        '{expression}: スモウルビーでは rand(n) の n は 1 以上にします。n が {n} なので、{stopped, select, yes {ここで止めました。} other {{range, select, pair {-1 か 0 のどちらか} integer {{to} から 0 までのどれかの整数} other {{to} から 0 までの小数}}にして続けます。}}',
     'gui.rubyRuntimeWarning.cloneLimit':
         '{expression}: クローンは {limit} 個までです。もう {limit} 個あるので、{stopped, select, yes {ここで止めました。} other {クローンを作らずに続けます。}}',
     'gui.rubyRuntimeWarning.nameNotFound':

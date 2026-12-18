@@ -5,7 +5,15 @@
 // it in the Japanese mode (Issue #2782, docs/dncl/README.md): the words of each check,
 // the Japanese line of the block, and the key that puts the same warning on one row.
 import { defineMessages } from 'react-intl';
-import { indexEventOf, indexedByAddBlock, runtimeWarningKey, shownIndex, shownValue } from '../runtime-warnings';
+import {
+    indexEventOf,
+    indexedByAddBlock,
+    randomRangeOf,
+    runtimeWarningKey,
+    shownIndex,
+    shownRandomEnd,
+    shownValue,
+} from '../runtime-warnings';
 import { jaCodeOfLine } from './dncl-source-map';
 import { rubyVariable } from './ja-notation-table';
 
@@ -59,7 +67,7 @@ const messages = defineMessages({
     randomBelowOne: {
         id: 'gui.dnclRuntimeWarning.randomBelowOne',
         defaultMessage:
-            '{expression}: the n of 乱数(n) must be 1 or more. As n is {n}, it goes on picking a random number from 0 to {to}.',
+            '{expression}: the n of 乱数(n) must be 1 or more. As n is {n}, it goes on with {range, select, pair {-1 or 0} integer {an integer from {to} to 0} other {a decimal from {to} to 0}}.',
         description: 'A warning in the console when the n of 乱数(n) (a random number) is less than 1 (check C7)',
     },
     cloneLimit: {
@@ -245,7 +253,7 @@ DESCRIBERS.randomBelowOne = (event) => {
     const { n, to } = event.values;
     return {
         message: messages.randomBelowOne,
-        values: { n: String(n), to: String(to) },
+        values: { n: String(n), to: shownRandomEnd(to), range: randomRangeOf(to) },
         expression: `乱数(${n})`,
     };
 };

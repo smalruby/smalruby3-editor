@@ -51,7 +51,7 @@ describe('ruby-runtime-warning-lines', () => {
         });
 
         test('pairs the blocks when the Ruby written again from them writes a number in another way', async () => {
-            // Running writes `7 / 0` again from the blocks as `7 / 0.0` (Issue #2915).
+            // A number written in another way (`0` and `0.0`) is still the same block (Issue #2915).
             const sprite = await convert(['when_flag_clicked do', '  say(7 / 0)', 'end'].join('\n'));
             const again = await convert(['when_flag_clicked do', '  say(7 / 0.0)', 'end'].join('\n'));
             const pairs = pairBlocks(blocksOf(sprite), blocksOf(again));
