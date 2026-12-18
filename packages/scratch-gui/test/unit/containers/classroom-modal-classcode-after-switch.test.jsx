@@ -210,6 +210,8 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
             expect(mockProps.phase).toBe('student-status');
             expect(mockProps.error).toBeTruthy();
             expect(mockProps.errorTitle).toBeTruthy();
+            // URL の課題に入れず、いまの課題のままだと伝える (#4145)。
+            expect(mockProps.error).toContain('You are still in the current assignment (課題B)');
         });
     });
 
@@ -265,6 +267,18 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
                 expect(mockProps.errorTitle).toBe('Could not join');
             });
         });
+    });
+
+    test('lookup の失敗で、いまの課題の名前が分からないときも、いまの課題のままだと伝える (#4145)', async () => {
+        mockClasscode = 'xxxxxx';
+        mockLookupClassroom.mockRejectedValue(Object.assign(new Error('API error 500'), { status: 500 }));
+        renderModal({ ...MOVED_SESSION, assignmentName: null });
+        await flush();
+        await flush();
+
+        expect(mockProps.phase).toBe('student-status');
+        expect(mockProps.error).toContain('You are still in the current assignment.');
+        expect(mockProps.error).not.toContain('()');
     });
 
     // 同じクラスのほかの課題（移る前の課題 A など）の URL は、一覧から移るのと同じ switch で移る (#3607)。

@@ -474,6 +474,9 @@ export default {
     'gui.classroom.error.title': 'エラーがはっせいしました',
     'gui.classroom.error.joinTitle': 'さんかできませんでした',
     'gui.classroom.error.switchSeatTitle': 'せきをきりかえられませんでした',
+    'gui.classroom.error.urlJoinKept':
+        '{reason}いまのかだい（{assignmentName}）のままです。URLのかだいにははいれませんでした。',
+    'gui.classroom.error.urlJoinKeptNoName': '{reason}いまのかだいのままです。URLのかだいにははいれませんでした。',
     'gui.classroom.error.switchSeatNoJoinCode':
         'このかだいにはいまさんかコードがないので、ここではしゅっせきばんごうをえらびなおせません。せんせいにしゅっせきばんごうをつたえてください。',
     'gui.classroom.error.seatTaken': 'このせきはすでにつかわれています。べつのせきをえらんでください。',

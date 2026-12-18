@@ -159,7 +159,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 
 ### スマホの画面の層（下から上）
 
-スマホの画面（`body.smalruby-mobile-mode`。MobileGui。横長で使う）。上のバー・サイドレールなどを、タブの中身と PC の層（モーダルの 510・トーストの 600 も含む）の上に置く。
+スマホの画面（`body.smalruby-mobile-mode`。MobileGui。横長で使う）。上のバー・サイドレールなどを、タブの中身と PC の層（モーダルの 510・トーストの 600 も含む）の上に置く。モーダルの幕を 10000 に上げるので、PC でモーダルの上に出すアラートとトーストも、スマホのときだけ幕の上に上げる。
 
 | トークン | 値 | 何を出すか | なぜその順か |
 |---|---|---|---|
@@ -173,6 +173,8 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$z-index-mobile-react-modal-overlay` | `9999` | react-modal の幕（スマホのときだけ上流の 510 から上げる） | ドロワーの上 |
 | `$z-index-mobile-modal-overlay` | `10000` | 共有の Modal の幕・ウェルカム | モーダルのあいだはサイドレールを押せない |
 | `$z-index-mobile-orientation-gate` | `10000`（= `$z-index-mobile-modal-overlay`） | 横向きにしてもらう画面 | 横向きにするまで先へ進めない |
+| `$z-index-mobile-alerts` | `10050` | アラート（スマホのときだけ PC の 520 から上げる。`mobile-gui.css`） | セッション切れの知らせを、10000 に上げたモーダルの幕の上に出す |
+| `$z-index-mobile-toast` | `10060` | トースト（スマホのときだけ PC の 600 から上げる。`mobile-gui.css`） | PC と同じく、モーダルとアラートの上 |
 | `$z-index-google-picker-backdrop` / `$z-index-google-picker` | `10100` / `10101` | Google Picker の幕と Picker（スマホのときだけ） | モーダルから開くので、モーダルの幕の上 |
 
 ### 外のライブラリの層

@@ -24,6 +24,7 @@ import { canSubmitAssignment } from '../../lib/lessons/assignment-progress.js';
 import { activeNow } from '../../lib/lessons/lesson-analytics.js';
 import Box from '../box/box.jsx';
 import styles from './classroom-modal.css';
+import ErrorDisplay from './error-display.jsx';
 import StudentAssignmentPanel from './student-assignment-panel.jsx';
 import StudentClassAssignments from './student-class-assignments.jsx';
 import {
@@ -70,8 +71,10 @@ const ClassroomModal = ({
     errorActionLabel,
     errorTitle,
     isLoading,
+    joinCodeDraft,
     joinCodeHistory,
     onSelectTeacher,
+    onJoinCodeDraftChange,
     onJoinWithCode,
     onSelectSeat,
     onConfirmJoin,
@@ -395,9 +398,11 @@ const ClassroomModal = ({
                         errorActionHandler={errorActionHandler}
                         errorActionLabel={errorActionLabel}
                         errorTitle={errorTitle}
+                        initialCode={joinCodeDraft}
                         isLoading={isLoading}
                         joinCodeHistory={joinCodeHistory}
                         noBackButton
+                        onCodeChange={onJoinCodeDraftChange}
                         onJoin={onJoinWithCode}
                         onTeacherLink={onSelectTeacher}
                     />
@@ -553,6 +558,15 @@ const ClassroomModal = ({
                         )}
                     </StudentLinkRow>
                 )}
+                {/* ストリームは、エラーを出す画面（おかえりなさい・参加の完了・参加した直後の課題パネル）に置きかわるので、その画面と同じく下に出す（#4145） */}
+                {streamFull && (
+                    <ErrorDisplay
+                        actionLabel={errorActionLabel}
+                        error={error}
+                        errorTitle={errorTitle}
+                        onAction={errorActionHandler}
+                    />
+                )}
 
                 {/* Phase: student-submit-confirm */}
                 {phase === 'student-submit-confirm' && (
@@ -644,6 +658,7 @@ ClassroomModal.propTypes = {
     errorActionLabel: PropTypes.string,
     errorTitle: PropTypes.string,
     isLoading: PropTypes.bool,
+    joinCodeDraft: PropTypes.string,
     joinCodeHistory: PropTypes.arrayOf(
         PropTypes.shape({
             joinCode: PropTypes.string.isRequired,
@@ -687,6 +702,7 @@ ClassroomModal.propTypes = {
     onConfirmSubmit: PropTypes.func.isRequired,
     onDismissKickRequestRejectedNotice: PropTypes.func,
     onDismissKickedNotice: PropTypes.func,
+    onJoinCodeDraftChange: PropTypes.func,
     onJoinWithCode: PropTypes.func.isRequired,
     onRequestKick: PropTypes.func,
     onLeaveClassroom: PropTypes.func.isRequired,
