@@ -2445,14 +2445,24 @@ const RubyTab = (props) => {
                     startColumn: read.startColumn,
                     endLineNumber: read.line,
                     endColumn: read.endColumn,
-                    message: intl.formatMessage(
-                        {
-                            id: 'gui.rubyTab.unassignedVariableHint',
-                            defaultMessage:
-                                '{name}: {name} is never given a value. Is the name misspelled? Ruby in Smalruby reads a variable that is never given a value as 0 (a list as empty).',
-                        },
-                        { name: read.name },
-                    ),
+                    // `@sccore += 1` of a name that is never assigned otherwise (Issue #4051).
+                    message: read.operator
+                        ? intl.formatMessage(
+                              {
+                                  id: 'gui.rubyTab.unassignedOperatorWriteHint',
+                                  defaultMessage:
+                                      '{name}: {name} is never given a value before {operator}. Is the name misspelled? Ruby in Smalruby calculates from 0 for a variable that is never given a value.',
+                              },
+                              { name: read.name, operator: read.operator },
+                          )
+                        : intl.formatMessage(
+                              {
+                                  id: 'gui.rubyTab.unassignedVariableHint',
+                                  defaultMessage:
+                                      '{name}: {name} is never given a value. Is the name misspelled? Ruby in Smalruby reads a variable that is never given a value as 0 (a list as empty).',
+                              },
+                              { name: read.name },
+                          ),
                     severity: monacoRef.current.MarkerSeverity.Warning,
                 }));
             monacoRef.current.editor.setModelMarkers(model, RUBY_UNASSIGNED_VARIABLE_OWNER, markers);

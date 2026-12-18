@@ -58,6 +58,19 @@ describe('RubyRuntimeWarnings', () => {
         expect(container.querySelector('[data-testid="ruby-runtime-warnings-count"]')).toHaveTextContent('2');
     });
 
+    // The tag is the name only (no picture of the costume), so the row does not grow long in the
+    // narrow panel of a school PC (#4050). docs/design-system/components/runtime-warnings.md.
+    test('the tag of a sprite is its name only, without a picture', () => {
+        const { container } = renderPanel();
+        const tags = container.querySelectorAll('[data-testid="ruby-runtime-warning-sprite"]');
+        expect(tags).toHaveLength(2);
+        expect(tags[0].textContent).toBe('ネコ');
+        expect(tags[1].textContent).toBe('ステージ');
+        tags.forEach((tag) => {
+            expect(tag.querySelector('img, svg')).toBeNull();
+        });
+    });
+
     test('goes to the line of a row when its sprite or line is pressed', () => {
         const { getByText, onGoToRow } = renderPanel();
         fireEvent.click(getByText('ステージ'));

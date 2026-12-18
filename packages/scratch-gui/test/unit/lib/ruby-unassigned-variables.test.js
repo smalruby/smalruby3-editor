@@ -30,8 +30,32 @@ describe('findUnassignedReads', () => {
         );
     });
 
-    test('counts +=, ||=, &&= and a multiple assignment as an assignment', () => {
-        expect(names('@a += 1\n@b ||= 2\n@c &&= 3\n@d, $e = 1, 2\nsay(@a + @b + @c + @d + $e)\n')).toEqual([]);
+    test('counts ||=, &&= and a multiple assignment as an assignment', () => {
+        expect(names('@b ||= 2\n@c &&= 3\n@d, $e = 1, 2\nsay(@b + @c + @d + $e)\n')).toEqual([]);
+    });
+
+    test('counts += as an assignment when the name is assigned elsewhere in the code', () => {
+        expect(names('@a = 0\n@a += 1\n@b ||= 0\n@b -= 1\n@l.push(1)\n@l += [2]\nsay(@a + @b)\n')).toEqual([]);
+    });
+
+    test('tells += on a name that is never assigned otherwise (issue #4051)', () => {
+        const code = 'when_flag_clicked do\n  @score = 0\n  @sccore += 1\n  say(@sccore)\nend\n';
+        expect(findUnassignedReads(prism, code)).toEqual([
+            { name: '@sccore', operator: '+=', line: 3, startColumn: 3, endColumn: 10 },
+        ]);
+    });
+
+    test('tells every operator assignment of a name that is never assigned otherwise', () => {
+        const reads = findUnassignedReads(prism, '$cout -= 1\n$cout *= 2\n@x += 1\n');
+        expect(reads.map((read) => [read.name, read.operator, read.line])).toEqual([
+            ['$cout', '-=', 1],
+            ['$cout', '*=', 2],
+            ['@x', '+=', 3],
+        ]);
+    });
+
+    test('does not tell an operator assignment of a name given a value elsewhere', () => {
+        expect(names('$a += 1\n$b += 1\n', { assignedElsewhere: (name) => name === '$a' })).toEqual(['$b']);
     });
 
     test('counts a change of a list in place as an assignment', () => {
