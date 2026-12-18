@@ -183,3 +183,34 @@ test('green flag without a connect-game hat leaves the mock untouched', async (t
     t.equal(vm.runtime.koshienMockState.connected, false, 'still none');
     t.end();
 });
+
+test('the stop button keeps the game; the next green flag starts over (#4042)', async (t) => {
+    const vm = await makeVm();
+    buildAiTarget(vm);
+
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+    t.equal(vm.runtime.koshienMockState.game.turn, 2, 'played a turn');
+
+    vm.runtime.stopAll();
+    const stopped = vm.runtime.koshienMockState;
+    t.ok(stopped.game, 'the board is kept after the stop');
+    t.equal(stopped.game.turn, 2, 'the turn is kept');
+    t.equal(stopped.stopped, true, 'marked stopped');
+    t.ok(
+        stopped.journal.some((e) => e.text.includes('マップ取得')),
+        'the journal is kept',
+    );
+
+    vm.runtime.greenFlag();
+    const restarted = vm.runtime.koshienMockState;
+    t.equal(restarted.stopped, false, 'running again');
+    t.equal(restarted.game.turn, 1, 'a new game from turn 1');
+    t.match(restarted.journal[0].text, /ゲーム開始/, 'from a clean journal');
+
+    // Another project drops the old game.
+    vm.runtime.stopAll();
+    vm.runtime.dispose();
+    t.equal(vm.runtime.koshienMockState.game, null, 'gone with the old project');
+    t.end();
+});

@@ -171,6 +171,20 @@ describe('KoshienPracticeGame', () => {
         expect(gameStateOf(fakeSnapshot().game)).toBe('playing');
         expect(gameStateOf(fakeSnapshot({ over: true, pawns: [pawn({ status: 'completed' })] }).game)).toBe('goal');
         expect(gameStateOf(fakeSnapshot({ over: true, pawns: [pawn({ status: 'timeup' })] }).game)).toBe('stopped');
+        // the stop button (or an error) stopped the AI before the end of the game (#4042)
+        expect(gameStateOf(fakeSnapshot().game, true)).toBe('stopped');
+        expect(gameStateOf(fakeSnapshot({ over: true, pawns: [pawn({ status: 'completed' })] }).game, true)).toBe(
+            'goal',
+        );
+    });
+
+    test('after the stop button: the board, the turn and the journal stay, and it says stopped (#4042)', () => {
+        renderWithIntl(<KoshienPracticeGame snapshot={{ ...fakeSnapshot(), stopped: true }} />, ja, 'ja');
+        expect(screen.getByTestId('koshien-practice-game-canvas')).toBeInTheDocument();
+        expect(screen.getByTestId('koshien-practice-game')).toHaveTextContent('ターン 3 / 50');
+        expect(screen.getByTestId('koshien-practice-game-journal').children).toHaveLength(2);
+        expect(screen.getByTestId('koshien-practice-game-state')).toHaveTextContent('止めました');
+        expect(screen.queryByTestId('koshien-practice-game-not-started')).toBeNull();
     });
 
     // 1300×600 with the middle stage: the body is 362 wide and about 460 high, so a board as wide as the

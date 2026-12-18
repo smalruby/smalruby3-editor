@@ -215,6 +215,11 @@ class KoshienClient {
      * Stop the AI with an error, as the real game does.
      */
     haltWithError() {}
+
+    /**
+     * Stop the AI because the stop button was pressed.
+     */
+    stopByUser() {}
 }
 
 /**
@@ -260,6 +265,7 @@ class MockClient extends KoshienClient {
         this._stepped = false;
         this._finished = false;
         this._halted = false;
+        this._stopped = false;
         this._journal = [];
         this._emitState();
     }
@@ -268,7 +274,7 @@ class MockClient extends KoshienClient {
      * @returns {boolean} - true while the game runs and the AI was not stopped.
      */
     isPracticeRunning() {
-        return Boolean(this._session) && !this._halted;
+        return Boolean(this._session) && !this._halted && !this._stopped;
     }
 
     /**
@@ -288,6 +294,24 @@ class MockClient extends KoshienClient {
         this._journalPush('error', message);
         this._journalPush('event', 'エラーでAIを止めました（本番のゲームでも、ここで止まります）');
         this._halted = true;
+        this._emitState();
+    }
+
+    /**
+     * The stop button: keep the board, the scores and the journal as they are
+     * so the student can read how the AI moved, and mark the game stopped;
+     * the next green flag starts a new game (#4042). Before connecting, after
+     * an error, after the end of the game or a second stop, nothing changes.
+     */
+    stopByUser() {
+        if (!this._session || this._halted || this._stopped || this._finished || this._session.over) {
+            return;
+        }
+        this._stopped = true;
+        this._journalPush(
+            'event',
+            '止めるを押したので、AIを止めました（もう一度緑の旗を押すと、最初から始まります）',
+        );
         this._emitState();
     }
 
@@ -374,6 +398,9 @@ class MockClient extends KoshienClient {
             side: this._side,
             strategy: this._strategy,
             finished: this._finished,
+            // The AI does not run any more though the game is not over: the
+            // stop button was pressed, or the AI was stopped by an error.
+            stopped: this._stopped || this._halted,
             game: this._session ? this._session.snapshot() : null,
             // What the user's AI actually knows: its own (fog-of-war) map —
             // cells keep the value from when they were last scanned — and
@@ -393,9 +420,10 @@ class MockClient extends KoshienClient {
      * @returns {boolean} - true when connected.
      */
     _requireSession(label) {
-        if (this._halted) {
-            // The AI was stopped by an error: like the real game, the block
-            // that held the error (and any block clicked later) sends nothing.
+        if (this._halted || this._stopped) {
+            // The AI was stopped by an error or by the stop button: like the
+            // real game, the block that held the error (and any block clicked
+            // later) sends nothing.
             return false;
         }
         if (this._session) {
@@ -969,12 +997,12 @@ class KoshienBlocks {
         // game" moments, so a teacher can demonstrate the blocks, then start
         // over cleanly:
         //   - green flag (PROJECT_START): re-run the AI from the beginning
-        //   - stop (PROJECT_STOP_ALL): leave a clean slate for the next run
+        //   - another project (RUNTIME_DISPOSED): drop the old game
         // (connect_game also resets, see MockClient.connect.)
+        // The stop button (PROJECT_STOP_ALL) keeps the board, the scores and
+        // the journal, so the student can read how the AI moved (#4042).
         // The green flag also fires the connect-game hat: the AI script under
         // "connect to game server" runs from the start, like a real match.
-        // After the AI was stopped by an error, stop keeps the game and the
-        // journal so the student can read what went wrong.
         this._resetMockWorld = this._resetMockWorld.bind(this);
         this._handleProjectStart = this._handleProjectStart.bind(this);
         this._handleProjectStop = this._handleProjectStop.bind(this);
@@ -982,6 +1010,7 @@ class KoshienBlocks {
             this.runtime.on('PROJECT_START', this._handleProjectStart);
             this.runtime.on(RESTART_GAME_EVENT, this._handleProjectStart);
             this.runtime.on('PROJECT_STOP_ALL', this._handleProjectStop);
+            this.runtime.on('RUNTIME_DISPOSED', this._resetMockWorld);
         }
 
         this._installRubyTypeChecks();
@@ -1043,13 +1072,12 @@ class KoshienBlocks {
     }
 
     /**
-     * Stop: start over cleanly, unless the AI was just stopped by an error.
+     * Stop: keep the game as it is and mark it stopped (#4042).
      */
     _handleProjectStop() {
-        if (this._client && typeof this._client.isHalted === 'function' && this._client.isHalted()) {
-            return;
+        if (this._client && typeof this._client.stopByUser === 'function') {
+            this._client.stopByUser();
         }
-        this._resetMockWorld();
     }
 
     /**
