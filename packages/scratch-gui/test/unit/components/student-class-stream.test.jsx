@@ -330,6 +330,24 @@ describe('ClassroomModal with the class stream', () => {
         });
     });
 
+    // The stream replaces the welcome back screen, which shows the errors (#4145): a `?classcode=`
+    // lookup that failed must be seen on the stream too.
+    test.each(['student-status', 'student-joined'])('%s: the stream shows the error with its title', (phase) => {
+        renderModal({
+            phase,
+            classStream: { today: today(), previous: previous() },
+            error: 'You are still in the current assignment.',
+            errorTitle: 'Could not join',
+        });
+        expect(screen.getByTestId('classroom-error')).toHaveTextContent('Could not join');
+        expect(screen.getByTestId('classroom-error')).toHaveTextContent('You are still in the current assignment.');
+    });
+
+    test('the stream shows no error box without an error', () => {
+        renderModal({ classStream: { today: today(), previous: previous() } });
+        expect(screen.queryByTestId('classroom-error')).toBeNull();
+    });
+
     test('the welcome back stream keeps 「出席番号がちがう」', () => {
         renderModal({ classStream: { today: today(), previous: null } });
         expect(screen.getByTestId('classroom-stream-wrong-seat')).toBeInTheDocument();

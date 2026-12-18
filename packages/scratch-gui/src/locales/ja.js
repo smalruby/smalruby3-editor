@@ -460,6 +460,9 @@ export default {
     'gui.classroom.error.title': 'エラーが発生しました',
     'gui.classroom.error.joinTitle': '参加できませんでした',
     'gui.classroom.error.switchSeatTitle': '席を切りかえられませんでした',
+    'gui.classroom.error.urlJoinKept':
+        '{reason}いまの課題（{assignmentName}）のままです。URLの課題には入れませんでした。',
+    'gui.classroom.error.urlJoinKeptNoName': '{reason}いまの課題のままです。URLの課題には入れませんでした。',
     'gui.classroom.error.switchSeatNoJoinCode':
         'この課題にはいま参加コードがないので、ここでは出席番号を選びなおせません。先生に出席番号を伝えてください。',
     'gui.classroom.error.seatTaken': 'この席はすでに使われています。別の席を選んでください。',

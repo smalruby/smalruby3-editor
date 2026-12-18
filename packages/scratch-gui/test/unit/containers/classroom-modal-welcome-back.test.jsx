@@ -191,6 +191,35 @@ describe('ClassroomModal: wrong seat on the welcome back screen (#1794)', () => 
         expect(!!mockProps.error).toBe(showsError);
     });
 
+    // After the session was confirmed, a later step that throws must not drop what the screen sends
+    // (#4145): welcome_view (statusCheckedSeq) and the lesson progress to the class.
+    test('still counts the check and sends the progress when a later step throws after the session was confirmed (#4145)', async () => {
+        mockRefreshLesson = () => Promise.reject(new Error('boom'));
+        const store = renderModal(SESSION);
+        await act(async () => {
+            for (let i = 0; i < 8; i++) await Promise.resolve();
+        });
+        mockRefreshLesson = () => Promise.resolve();
+        expect(mockProps.statusCheckedSeq).toBe(1);
+        const types = store.getActions().map((a) => a.type);
+        expect(types).toContain('scratch-gui/lesson-mode/RELOAD_PROGRESS');
+        expect(types).toContain('scratch-gui/lesson-mode/REQUEST_PROGRESS_SEND');
+        expect(mockProps.isLoading).toBe(false);
+    });
+
+    // A check that did not get through counts nothing and sends nothing (the session may be dead).
+    test('neither counts the check nor sends the progress when the check fails (#4145)', async () => {
+        mockVerifySession.mockRejectedValue({ status: 500, body: {} });
+        const store = renderModal(SESSION);
+        await act(async () => {
+            for (let i = 0; i < 8; i++) await Promise.resolve();
+        });
+        expect(mockProps.statusCheckedSeq).toBe(0);
+        const types = store.getActions().map((a) => a.type);
+        expect(types).not.toContain('scratch-gui/lesson-mode/RELOAD_PROGRESS');
+        expect(types).not.toContain('scratch-gui/lesson-mode/REQUEST_PROGRESS_SEND');
+    });
+
     // ↻ after a check that failed: once the check gets through, its error goes away (#3907 review).
     test('clears the error of a failed check when ↻ gets through (#3907)', async () => {
         mockVerifySession.mockRejectedValueOnce({ status: 500, body: {} });

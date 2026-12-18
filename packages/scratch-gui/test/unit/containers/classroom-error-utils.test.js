@@ -3,6 +3,7 @@ import translateError, {
     isSessionDeadError,
     isJoinCodeRejectedError,
     joinErrorTitle,
+    urlJoinKeptError,
 } from '../../../src/containers/classroom-error-utils.js';
 
 // Minimal intl mock: substitutes {placeholders} from the values map into
@@ -291,5 +292,21 @@ describe('isSessionDeadError (#3907)', () => {
         [undefined, false],
     ])('%o -> %s', (err, expected) => {
         expect(isSessionDeadError(err)).toBe(expected);
+    });
+});
+
+// A `?classcode=` URL whose lookup failed keeps the student in the assignment they are in (#4145):
+// the error says so, so the student does not think they are in the URL's assignment.
+describe('urlJoinKeptError (#4145)', () => {
+    test('adds that the student is still in the current assignment, by its name', () => {
+        expect(urlJoinKeptError(intlMock, 'The server had a problem.', '第3時')).toBe(
+            'The server had a problem. You are still in the current assignment (第3時); the assignment of the link was not opened.',
+        );
+    });
+
+    test('without the name, still says the student stays', () => {
+        expect(urlJoinKeptError(intlMock, 'The server had a problem.', null)).toBe(
+            'The server had a problem. You are still in the current assignment. The assignment of the link was not opened.',
+        );
     });
 });
