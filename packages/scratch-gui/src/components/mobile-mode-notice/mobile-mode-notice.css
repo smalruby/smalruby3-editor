@@ -1,3 +1,5 @@
+@import '../../css/smalruby-z-index.css';
+
 .notice {
     position: fixed;
     top: max(8px, env(safe-area-inset-top, 8px));
@@ -8,7 +10,7 @@
      * サイドレール (9200) より上、ドロワー (9501) / 各種モーダル overlay (10000)
      * より下に重ねる。案内であって操作を塞がないので overlay にはしない。
      */
-    z-index: 9300;
+    z-index: $z-index-mobile-notice;
     display: flex;
     align-items: center;
     gap: 0.5rem;

@@ -79,8 +79,7 @@ test('the in-container iptables firewall is gone (the rules live in the proxy ou
         '.devcontainer/post-create.sh',
         'Dockerfile',
         '.gitignore',
-        'bin/devpod-up-checked',
-        '.claude/rules/devpod-workflow.md',
+        '.claude/rules/devcontainer-workflow.md',
         '.claude/rules/host-handoff.md',
         '.claude/skills/devcontainer-setup/SKILL.md',
     ]) {
@@ -110,6 +109,22 @@ test('the common allowlist has GitHub, npm, Anthropic (Remote Control), the prev
     // 本番の API には向けない（開発用のコンテナから本番のデータに触れない）
     for (const host of names) {
         assert.ok(!/(^|\.)api\.smalruby\.app$/.test(host) || host.startsWith('stg.'), `prod API: ${host}`);
+    }
+});
+
+test('the common allowlist has the stg S3 buckets the browser reaches with presigned URLs, and no prod bucket', () => {
+    const names = new Set(listNames(read(ALLOWLIST)));
+    for (const host of [
+        'smalruby-shared-assignments-stg.s3.ap-northeast-1.amazonaws.com',
+        'smalruby-classroom-submissions-stg.s3.ap-northeast-1.amazonaws.com',
+        'smalruby-bug-report-stg.s3.ap-northeast-1.amazonaws.com',
+    ]) {
+        assert.ok(names.has(host), `missing: ${host}`);
+    }
+    // S3 は stg のバケット（名前が -stg で終わる）だけ。本番のバケットには向けない
+    for (const host of names) {
+        if (!host.endsWith('.amazonaws.com')) continue;
+        assert.match(host, /^[a-z0-9-]+-stg\.s3\.ap-northeast-1\.amazonaws\.com$/, `not a stg bucket: ${host}`);
     }
 });
 
@@ -284,7 +299,7 @@ test('the dev container sits only on the internal network, without NET_ADMIN / N
     assert.doesNotMatch(app, /egress/);
     assert.match(app, /cap_drop:\n {6}- NET_ADMIN\n {6}- NET_RAW/);
     assert.doesNotMatch(app, /cap_add|privileged|network_mode|docker\.sock|pid:|ipc: host/);
-    assert.doesNotMatch(app, /^\s{4}ports:/m, 'ports are forwarded by devpod, not published');
+    assert.doesNotMatch(app, /^\s{4}ports:/m, 'ports are forwarded by bin/devc (tools/devc-tunnel.mjs), not published');
 });
 
 test('the dev container goes out only through the proxy', () => {
@@ -357,7 +372,14 @@ test('the shared named volumes stay external with their current names', () => {
 
 test('devcontainer.json.example uses the compose file and drops the in-container firewall', () => {
     const json = readJsonc(EXAMPLE);
-    assert.deepEqual(json.dockerComposeFile, ['compose.yml']);
+    // 1 つ目は共有の checkout の compose.yml（bin/devc は控えを --config で渡すので、workspace からの絶対パス）。
+    // 2 つ目は、ホストのファイルを read_only でマウントする個人の compose ファイル。
+    assert.deepEqual(json.dockerComposeFile, [
+        '${localWorkspaceFolder}/.devcontainer/compose.yml',
+        '${localEnv:HOME}/.config/smalruby-devcontainer/compose.mounts.yml',
+    ]);
+    // mounts は書かない（devcontainer CLI と VS Code は compose の形で readonly を黙って捨てる）
+    assert.equal(json.mounts, undefined);
     assert.equal(json.service, 'app');
     assert.deepEqual(json.runServices, ['app', 'proxy']);
     assert.equal(json.workspaceFolder, '/app');
@@ -381,7 +403,23 @@ test('post-create.sh moves git ssh URLs and apt sources to https (only CONNECT 4
 test('post-create.sh seeds the writable Claude settings from the read-only host copy only once', () => {
     const post = read(path.join(ROOT, '.devcontainer', 'post-create.sh'));
     assert.match(post, /if \[\[ -f "\$\{CLAUDE_SETTINGS_HOST\}" && ! -e "\$\{CLAUDE_SETTINGS\}" \]\]; then/);
-    assert.match(read(EXAMPLE), /target=\/root\/\.claude\/settings\.host\.json,type=bind,readonly/);
+    assert.match(
+        read(path.join(ROOT, '.devcontainer', 'compose.mounts.yml.example')),
+        /source: "\$\{HOME\}\/\.claude\/settings\.json", target: \/root\/\.claude\/settings\.host\.json, read_only: true/,
+    );
+});
+
+test('compose.mounts.yml.example mounts every host file read-only except the Claude memory', () => {
+    const text = read(path.join(ROOT, '.devcontainer', 'compose.mounts.yml.example'));
+    const entries = text.split('\n').filter(line => /type: bind/.test(line));
+    assert.ok(entries.length >= 8);
+    for (const line of entries) {
+        if (/target: \/root\/\.claude\/projects\/-app\}/.test(line)) {
+            assert.doesNotMatch(line, /read_only/);
+        } else {
+            assert.match(line, /read_only: true\}/, line);
+        }
+    }
 });
 
 test('shell scripts in .devcontainer brace a variable that is followed by a non-ASCII character', () => {

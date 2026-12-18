@@ -2,8 +2,9 @@ import path from 'path';
 import SeleniumHelper from '../helpers/selenium-helper';
 
 // The patterns of settings of the Japanese mode (Issue #1757, #2606): picking one in
-// the popup of 「問題の約束」 (「変える」 of the green band) writes the sentences at the
-// top and the same program by them.
+// the popup of 「問題の約束」 writes the sentences at the top and the same program by them.
+// The popup opens from 「変える」 of the toolbar, or, when the toolbar is too narrow for the
+// rules (a 1024px window, Issue #3556), from 「問題の約束を変える…」 of the ⋯ menu.
 // The program is written for this test; no question of the test is used.
 const seleniumHelper = new SeleniumHelper();
 const { getDriver, getLogs, loadUri } = seleniumHelper;
@@ -25,12 +26,27 @@ const bandText = (d) =>
     d.executeScript('return document.querySelector(\'[data-testid="ruby-tab-problem-settings"]\').textContent');
 
 /**
- * Open the popup from the green band, pick a pattern and decide.
+ * Open the popup of the rules: from 「変える」 of the toolbar when the rules are there,
+ * otherwise from the first item of the ⋯ menu.
+ * @param {object} d - The driver.
+ */
+const openProblemSettings = async (d) => {
+    if (await existsByTestId(d, 'ruby-tab-problem-settings-change')) {
+        await clickByTestId(d, 'ruby-tab-problem-settings-change');
+        return;
+    }
+    await clickByTestId(d, 'ruby-toolbar-more-menu');
+    await waitFor(d, () => existsByTestId(d, 'ruby-toolbar-menu-problem-settings'), 'The menu did not open');
+    await clickByTestId(d, 'ruby-toolbar-menu-problem-settings');
+};
+
+/**
+ * Open the popup of the rules, pick a pattern and decide.
  * @param {object} d - The driver.
  * @param {string} id - The pattern (`example`, `index-from-one`).
  */
 const pickPattern = async (d, id) => {
-    await clickByTestId(d, 'ruby-tab-problem-settings-change');
+    await openProblemSettings(d);
     const testId = `problem-settings-modal-pattern-${id}`;
     await waitFor(d, () => existsByTestId(d, testId), 'The popup did not open');
     await d.executeScript(`document.querySelector('[data-testid="${testId}"] input').click()`);
