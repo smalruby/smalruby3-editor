@@ -128,4 +128,24 @@ describe('JapaneseRightColumn', () => {
         renderColumn({ isStage: true, targetName: 'Stage' });
         expect(screen.getByTestId('japanese-right-column-strip')).toHaveTextContent('Program of the stage');
     });
+
+    // #4208: in the Japanese tab, the koshien practice game (or the stage its strip showed) is the column of the
+    // koshien (koshien-right-column.jsx): the sprites are given to it as they are, without the console strip
+    test('gives the column to the koshien practice game in the Japanese tab', () => {
+        const { rerender } = renderColumn({ koshienColumn: true });
+        expect(screen.getByTestId('targets')).toBeVisible();
+        expect(screen.queryByTestId('japanese-right-column-strip')).toBeNull();
+        expect(screen.queryByTestId('smalruby-console-slot')).toBeNull();
+        // the console shown again (`>_`): the console alone, as before
+        rerender(
+            <IntlProvider locale="en" messages={en}>
+                <JapaneseRightColumn active consoleVisible isStage={false} stageSize="large" targetName="Sprite1">
+                    <div data-testid="targets">sprites</div>
+                </JapaneseRightColumn>
+            </IntlProvider>,
+        );
+        expect(screen.getByTestId('targets')).not.toBeVisible();
+        expect(screen.getByTestId('smalruby-console-slot')).toBeInTheDocument();
+        expect(screen.getByTestId('japanese-right-column-strip')).toBeInTheDocument();
+    });
 });

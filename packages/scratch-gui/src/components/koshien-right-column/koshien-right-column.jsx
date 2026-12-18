@@ -47,7 +47,7 @@ const STAGE_BORDERS = '0.125rem';
  * fills the height of the column in place of the stage and the sprites. The sprites and backdrops (the
  * children) wait behind a strip under it; the strip shows the stage and the sprites, and the button next to
  * `>_` brings the game back (no strip then: the list is as usual). Without the extension, while the console is
- * shown, in the Japanese tab and in the full screen, the children are shown as they are; they keep their
+ * shown, in the Studuino mode and in the full screen, the children are shown as they are; they keep their
  * place in the tree, so the list is not mounted again.
  * @param {object} props - The props.
  * @param {boolean} props.gameInColumn - Whether the practice game fills the column.

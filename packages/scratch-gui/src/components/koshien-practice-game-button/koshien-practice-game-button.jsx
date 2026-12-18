@@ -29,7 +29,7 @@ const messages = defineMessages({
  * game is shown it looks pressed.
  * @param {object} props - The props.
  * @param {boolean} props.loaded - Whether the game can be shown (the koshien extension is loaded, out of the
- * Japanese tab and the Studuino mode).
+ * Studuino mode; the Japanese tab too, #4208).
  * @param {boolean} props.isShown - Whether the practice game is in the right column.
  * @param {Function} props.onShow - Shows the practice game.
  * @returns {?React.ReactElement} The button, or null.

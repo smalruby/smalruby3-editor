@@ -20,7 +20,7 @@ jest.mock('../../../src/lib/classroom-api', () => ({
 }));
 
 // The menu of the Smalruby Koshien (#3640): "Show the practice game" is only where the right column can show
-// the game. In the Japanese tab the column is the console, and the item would hide it without showing the game.
+// the game. The Japanese tab can show it too (its column is the console first, #4208).
 const buildStore = ({ activeTabIndex = 0 } = {}) => {
     const vm = new VM();
     vm.extensionManager.isExtensionLoaded = (id) => id === 'koshien';
@@ -74,8 +74,11 @@ describe('MenuBar koshien menu', () => {
         expect(store.getActions()).toContainEqual(showKoshienGame());
     });
 
-    test('has no "Show the practice game" in the Japanese tab (its column is the console)', () => {
-        const { container } = renderMenuBar({ activeTabIndex: JAPANESE_TAB_INDEX });
-        expect(container.querySelector('[data-testid="menu-bar-koshien-practice-game"]')).toBeFalsy();
+    test('has "Show the practice game" in the Japanese tab too (#4208)', () => {
+        const { container, store } = renderMenuBar({ activeTabIndex: JAPANESE_TAB_INDEX });
+        const item = container.querySelector('[data-testid="menu-bar-koshien-practice-game"]');
+        expect(item).toBeTruthy();
+        item.click();
+        expect(store.getActions()).toContainEqual(showKoshienGame());
     });
 });

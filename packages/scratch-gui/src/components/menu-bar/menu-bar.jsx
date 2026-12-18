@@ -1599,9 +1599,9 @@ class MenuBar extends React.Component {
                                         </MenuItem>
                                     </MenuSection>
                                     <MenuSection>
-                                        {/* Only where the right column can show the game (not in the Japanese
-                                            tab, whose column is the console, nor in the Studuino mode): the item
-                                            hides the console, as the button next to `>_` does (#3640) */}
+                                        {/* Only where the right column can show the game (not in the Studuino
+                                            mode; the Japanese tab too, #4208): the item hides the console, as
+                                            the button next to `>_` does (#3640) */}
                                         {this.props.koshienGameAvailable ? (
                                             <MenuItem
                                                 onClick={this.handleClickKoshienPracticeGame}
