@@ -379,6 +379,40 @@ describe('school pages (school/src/build.mjs)', () => {
         });
     });
 
+    describe('the tables that scroll sideways on a phone', () => {
+        const pages = [
+            ['the setup page', readPage('index.html'), 2],
+            ['the mesh page', readPage('mesh', 'index.html'), 1],
+        ];
+        const HINT = '<p class="lbl swipe" hidden>表は横に動かせます →</p>';
+
+        test.each(pages)('%s puts the hint just above each wide table', (_name, html, count) => {
+            const wide = [...html.matchAll(/<div class="scroll"><table class="hosts/g)];
+            expect(wide).toHaveLength(count);
+            wide.forEach((m) => expect(html.slice(m.index - HINT.length - 1, m.index)).toBe(`${HINT}\n`));
+        });
+
+        test.each(pages)('%s shows the hint only while the table moves sideways, and not in print', (_name, html) => {
+            // 幅を決め打ちにしない（iPad の縦向きでも、宛先の表 780px は横に動く）。表の幅を測って出す
+            expect(html).toContain('var swipeHintHidden = ');
+            expect(html).toContain("document.querySelectorAll('.swipe + .scroll')");
+            expect(html).toContain('new ResizeObserver(');
+            expect(html).toContain('.swipe{margin:8px 0 4px}');
+            expect(html).not.toMatch(/@media \(max-width:\d+px\)\{\.swipe/);
+            expect(hiddenInPrint(html)).toContain('.swipe');
+        });
+
+        test('the hint is hidden only when the table fits in its box', () => {
+            expect(
+                callBuild('[b.swipeHintHidden(780, 356), b.swipeHintHidden(780, 670), b.swipeHintHidden(802, 802)]'),
+            ).toEqual([false, false, true]);
+        });
+
+        test.each(pages)('%s keeps the headings of the wide tables on one line', (_name, html) => {
+            expect(html).toContain('.hosts th{white-space:nowrap}');
+        });
+    });
+
     test('the help link of the mesh extension opens the mesh page', () => {
         const mesh = extensions.find((e) => e.extensionId === 'meshV2');
         expect(mesh.helpLink).toBe('https://smalruby.app/school/mesh/');
