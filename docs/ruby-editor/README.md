@@ -250,6 +250,9 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
   配列の範囲の外の `IndexError` は、Ruby の `[]` ではなく `fetch` の例外なので、そのことを一言添える。
   Ruby でも止まるもの（整数を 0 で割る・配列の添字が文字列・計算に文字列・`.floor`・負の数の平方根・配列の先頭より前への置きかえと挿入）
   には、この一言を入れない（`describeRubyViolation` の `rubyStops`）。
+  数として読めない文字列の 0 割りも Ruby で止まる（`"abc" / 0` は文字列に `/` が無いので `NoMethodError`、`7 / "abc"` は `TypeError`）ので、
+  この一言を入れずに「Ruby では文字列に / は無く、NoMethodError で止まります。」などを続ける。`"abc" % 0` は Ruby では文字列の書式（`format`）になって
+  止まらないので、一言を入れる。
   行の下に挟む帯・警告の欄の行・行の波線のヒントの 3 か所で同じ文を出す。文の型（`gui.rubyRuntimeWarning.*`）が
   `stopped` の選択を持ち、`rubyRuntimeWarningText(described, intl, { stopped: true })` で作る。
 - **例外の名前**（`rubyExceptionOf`）: 同じ間違いを Ruby で書いたときの例外。Ruby では止まらないものは、`raise "…"` と同じ
@@ -259,7 +262,7 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
   |---|---|---|
   | C1 添字が範囲の外 | 配列は `IndexError`（`fetch` の例外）。先頭より前への置きかえ・挿入（`a[-4] = x`）は Ruby でも止まる `IndexError`。Ruby が後ろから数えて配列の中に入る負の添字（3 個の `a[-1]`。`fetch(-1)` も止まらない）と文字列は `RuntimeError`（Ruby の `"abc"[5]` は nil） | `index 5 outside of array bounds: -3...3`。先頭より前は `index -4 too small for array; minimum: -3`（空の配列への置きかえは `minimum: -0`） |
   | C2 添字が整数でない | 配列の添字が文字列なら `TypeError`、ほかは `RuntimeError` | `no implicit conversion of String into Integer` |
-  | C3 0 で割る | 整数どうしは `ZeroDivisionError`。小数は `RuntimeError`（Ruby の `7.5 / 0` は Infinity） | `divided by 0` |
+  | C3 0 で割る | 整数どうしは `ZeroDivisionError`。小数は `RuntimeError`（Ruby の `7.5 / 0` は Infinity）。割られる数が数でない文字列の `/` は `NoMethodError`（`%` は `RuntimeError`。Ruby の `"abc" % 0` は書式で `"abc"`）、割る数が数でない文字列は `TypeError` | `divided by 0`。文字列の `/` は `undefined method '/' for an instance of String`、割る数が文字列は `String can't be coerced into Integer`（割られる数が小数なら `Float`） |
   | C4 計算に数でない文字列 | `TypeError` | — |
   | C5 数でない文字列を整数に | `RuntimeError`（Ruby の `.to_i` は止まらない）。`.floor` は `NoMethodError` | `.floor` は `undefined method 'floor' for an instance of String` |
   | C6 負の数の平方根 | `Math::DomainError` | `Numerical argument is out of domain - "sqrt"` |

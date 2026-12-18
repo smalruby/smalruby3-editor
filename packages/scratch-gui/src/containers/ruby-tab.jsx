@@ -154,6 +154,7 @@ import { createDnclAutoOutdent } from './ruby-tab/dncl-auto-outdent';
 import {
     japaneseScriptsToRun,
     japaneseGreenFlagRun,
+    japaneseRunStart,
     japaneseRunToKeep,
     japaneseScriptsToStart,
     koshienGameToRestart,
@@ -1943,14 +1944,15 @@ const RubyTab = (props) => {
                         // Making the blocks again retired the koshien connect HAT the green flag
                         // had started: start the game over with the new blocks.
                         const restartKoshien = greenFlag && koshienGameToRestart(blocks, vm.runtime);
-                        if (allTopBlocks.length === 0 && !restartKoshien) {
-                            if (!greenFlag) onShowAlert('cannotExecuteLine');
+                        const start = japaneseRunStart({
+                            greenFlag,
+                            scriptCount: allTopBlocks.length,
+                            restartKoshien,
+                        });
+                        if (start === 'cannot') {
+                            onShowAlert('cannotExecuteLine');
                             return;
                         }
-
-                        // Highlight all lines
-                        const totalLines = code.split('\n').length;
-                        doHighlightLineRange(1, totalLines);
 
                         // Watch the blocks that silently give a wrong result, such as an index out
                         // of range, and tell them on the console and the editor (Issue #2782).
@@ -1963,6 +1965,13 @@ const RubyTab = (props) => {
                         // The green flag on the other tabs finds the lines through this run (Issue #2858).
                         lastJapaneseRunRef.current = { targetId: vm.editingTarget.id, ...warningsRun };
                         if (runtimeWarningsRef.current) runtimeWarningsRef.current.startRun(warningsRun);
+                        // The editing sprite has nothing to run, but the green flag started the scripts
+                        // of the other sprites: their warnings are told without a line (Issue #4128).
+                        if (start === 'watch') return;
+
+                        // Highlight all lines
+                        const totalLines = code.split('\n').length;
+                        doHighlightLineRange(1, totalLines);
 
                         // Running the whole program starts it over, as the green flag
                         // does: the lines of the last run are cleared (Issue #2557, B17-4).
@@ -2046,7 +2055,6 @@ const RubyTab = (props) => {
         const target = vm.editingTarget;
         if (!target) return;
         const scripts = japaneseScriptsToStart(target.blocks, vm.runtime);
-        if (scripts.length === 0) return;
         if (runtimeWarningsRef.current) {
             const last = lastJapaneseRunRef.current;
             runtimeWarningsRef.current.startRun(
@@ -2059,6 +2067,11 @@ const RubyTab = (props) => {
                           japanese: editorRef.current ? editorRef.current.getValue() : '',
                       },
             );
+        }
+        // With no program in the editing sprite, the checks still watch the scripts the green flag
+        // started in the other sprites (Issue #4128).
+        if (japaneseRunStart({ greenFlag: true, scriptCount: scripts.length, restartKoshien: false }) === 'watch') {
+            return;
         }
         stopJapaneseRun();
         japaneseRunRef.current = runScriptsInOrder(vm.runtime, scripts, (topBlockId) =>

@@ -389,8 +389,43 @@ describe('describeRubyViolation (C3, C4)', () => {
             expect(words).not.toMatch(/cannot|できません|ZeroDivisionError/);
         }
         expect(text(event(7, '0'))).toMatch(/ZeroDivisionError/);
-        // Not a number: Ruby stops with TypeError (C4 tells it), so no word of how Ruby divides.
-        expect(text(event('abc', 0, 'divide', 'NaN'))).not.toMatch(/In Ruby/);
+        // Not a number: Ruby does not divide it as a decimal, so no word of Infinity.
+        expect(text(event('abc', 0, 'divide', 'NaN'))).not.toMatch(/as well|Infinity/);
+    });
+
+    // `"abc" / 0` of Ruby is NoMethodError (a string has no /), `7 / "abc"` TypeError (issue #4129).
+    test('tells that Ruby stops where a side of a division by 0 is not a number', () => {
+        const event = (left, right, operation = 'divide', result = 'NaN') => ({
+            checkId: 'C3',
+            message: 'divisionByZero',
+            blockId: 'div',
+            values: { operation, left, right, result },
+        });
+        const stopped = (e, intl = jaIntl) =>
+            rubyRuntimeWarningText(describeRubyViolation(e, targets), intl, { stopped: true });
+        expect(stopped(event('abc', 0))).toBe(
+            '"abc" / 0: 0 で割ることはできません。ここで止めました。' +
+                'Ruby では文字列に / は無く、NoMethodError で止まります。',
+        );
+        expect(stopped(event('abc', 0), enIntl)).not.toMatch(/Stop on violation/);
+        expect(stopped(event(7, 'abc', 'divide', 'Infinity'))).toBe(
+            '7 / "abc": 0 で割ることはできません。ここで止めました。' +
+                'Ruby では文字列を数として読みません。.to_i や .to_f で数にしてから計算します。',
+        );
+        expect(stopped(event('7.5', 'abc', 'mod'))).not.toContain('違反で停止');
+        expect(describeRubyViolation(event('abc', 0), targets).rubyStops).toBe(true);
+        // `"abc" % 0` of Ruby is format: it gives "abc" and goes on.
+        const format = describeRubyViolation(event('abc', 0, 'mod'), targets);
+        expect(format.rubyStops).toBe(false);
+        expect(stopped(event('abc', 0, 'mod'))).toContain('Ruby ではここで止まりません。');
+        expect(stopped(event('abc', 0, 'mod'))).not.toMatch(/Ruby でも|ZeroDivisionError/);
+        // A number the block got is a Float of Ruby, not a string: `Float::INFINITY / 0` goes on.
+        for (const left of [Infinity, NaN]) {
+            const described = describeRubyViolation(event(left, 0), targets);
+            expect(described.notNumber).toBeNull();
+            expect(described.rubyStops).toBe(false);
+            expect(stopped(event(left, 0))).not.toContain('NoMethodError');
+        }
     });
 
     test('tells a calculation with a string and how to make it a number in Ruby', () => {
@@ -840,6 +875,34 @@ describe('rubyExceptionOf (the stop mode)', () => {
             message: 'no implicit conversion of String into Integer',
         });
         expect(exceptionOf(event(2.5, 2))).toEqual({ name: 'RuntimeError', message: null });
+    });
+
+    test('a division by 0 of a string is NoMethodError, by a string TypeError (issue #4129)', () => {
+        const event = (operation, left, right) => ({
+            checkId: 'C3',
+            message: 'divisionByZero',
+            blockId: 'div',
+            values: { operation, left, right, result: 'NaN' },
+        });
+        expect(exceptionOf(event('divide', 'abc', 0))).toEqual({
+            name: 'NoMethodError',
+            message: "undefined method '/' for an instance of String",
+        });
+        expect(exceptionOf(event('divide', 7, 'abc'))).toEqual({
+            name: 'TypeError',
+            message: "String can't be coerced into Integer",
+        });
+        expect(exceptionOf(event('mod', '7.5', 'abc'))).toEqual({
+            name: 'TypeError',
+            message: "String can't be coerced into Float",
+        });
+        expect(exceptionOf(event('mod', 'abc', 0))).toEqual({ name: 'RuntimeError', message: null });
+        // A number Infinity (`(7.5 / 0) / 0`) is not a string: Ruby gives Infinity and goes on.
+        expect(exceptionOf(event('divide', Infinity, 0))).toEqual({ name: 'RuntimeError', message: null });
+        expect(exceptionOf(event('divide', Infinity, 'abc'))).toEqual({
+            name: 'TypeError',
+            message: "String can't be coerced into Float",
+        });
     });
 
     test('a division by 0 is ZeroDivisionError', () => {
