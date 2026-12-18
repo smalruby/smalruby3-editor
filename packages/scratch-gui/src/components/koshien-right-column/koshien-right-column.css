@@ -1,0 +1,27 @@
+@import '../../css/smalruby-tokens.css';
+
+/* The strip under the practice game of the Smalruby Koshien (#4038): the strip of the console
+   (japanese-right-column.css) keeps its text on one line and cuts it with "…", but here the words
+   "the stage is hidden" are the point, so they wrap onto more lines when the column is narrow (the
+   middle and small stage). Only a very long name of a sprite is cut, so the strip stays in the column.
+   These classes stand in place of `.program` and `.name` of the console strip (not on top of them), so
+   the look does not hang on the order the CSS files are loaded in. */
+.program {
+    /* takes the room the link leaves; its own width (a long name) does not widen the column */
+    flex: 1 1 0;
+    min-width: 0;
+    contain: inline-size;
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.name {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: $font-weight-bold;
+    white-space: nowrap;
+    vertical-align: bottom;
+}
