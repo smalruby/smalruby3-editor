@@ -192,6 +192,56 @@ describe('Runtime warnings of the Ruby tab (Issue #2915)', () => {
         expect(await driver.executeScript('return window.monacoEditor.getValue();')).toBe(shownCode);
     });
 
+    test('pressing the badge of another sprite leaves the keys with the game too (Issue #4054)', async () => {
+        await loadUri(`${uri}?tab=ruby&ruby_version=2`);
+        await fillInRubyProgram(PROGRAM);
+        await driver.executeScript('window.monacoEditor.setPosition({lineNumber: 2, column: 1});');
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await waitForRows(driver, 1);
+        await driver.wait(
+            () => driver.executeScript('return window.smalruby.vm.editingTarget.blocks.getScripts().length === 1;'),
+            10000,
+            'The Ruby was not made into blocks',
+        );
+        const firstName = await editingTargetName(driver);
+        // A second sprite with the warned program; the first one gets a program without a warning.
+        await driver.executeScript(
+            'const vm = window.smalruby.vm; const first = vm.editingTarget.id;' +
+                'return vm.duplicateSprite(first).then(() => vm.setEditingTarget(first));',
+        );
+        await driver.wait(async () => (await editingTargetName(driver)) === firstName, 10000);
+        await fillInRubyProgram(['when_flag_clicked do', '  say(7 / 1)', 'end', ''].join('\n'));
+        await driver.executeScript('window.monacoEditor.setPosition({lineNumber: 2, column: 1});');
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await driver.wait(
+            async () => (await badges(driver)).length === 0,
+            10000,
+            'The badges stayed after a run without warnings',
+        );
+
+        await driver.executeScript('window.smalruby.vm.greenFlag();');
+        await waitForRows(driver, 1);
+        const [row] = await warningRows(driver);
+        expect(row.sprite).not.toBe(firstName);
+        await driver.wait(async () => (await badges(driver)).length === 2, 10000);
+        await driver.executeScript('window.monacoEditor.setPosition({lineNumber: 1, column: 1});');
+
+        // A press with the mouse on the badge of the other sprite: the editor switches to that
+        // sprite, and the errors cleared then do not take the focus to the editor either.
+        await driver.findElement(By.css('button[data-testid="stage-runtime-warning-badge"]')).click();
+        await driver.wait(
+            async () => (await editingTargetName(driver)) === row.sprite,
+            10000,
+            'Pressing the badge did not go to the other sprite',
+        );
+        // Longer than the wait of the Ruby tab for the line of the other sprite.
+        await driver.sleep(2500);
+        expect(await driver.executeScript('return window.monacoEditor.hasTextFocus();')).toBe(false);
+        const code = await driver.executeScript('return window.monacoEditor.getValue();');
+        await driver.actions().sendKeys(Key.ARROW_RIGHT, Key.ARROW_RIGHT, Key.SPACE).perform();
+        expect(await driver.executeScript('return window.monacoEditor.getValue();')).toBe(code);
+    });
+
     test('a row opens the values at that time and the methods it was called from (Issue #2919)', async () => {
         await loadUri(`${uri}?tab=ruby&ruby_version=2`);
         await fillInRubyProgram(METHOD_PROGRAM);

@@ -462,6 +462,9 @@ const RubyTab = (props) => {
     autoCorrectSettingsRef.current = autoCorrectSettings;
     const activeTabIndexRef = useRef(activeTabIndex);
     activeTabIndexRef.current = activeTabIndex;
+    // True while a badge on the stage goes to the line of another sprite (Issue #4054): the code of
+    // that sprite coming into the editor clears the errors, which must not take the focus either.
+    const goingFromStageBadgeRef = useRef(false);
     const onChangeRef = useRef(onChange);
     onChangeRef.current = onChange;
     const intlRef = useRef(intl);
@@ -517,7 +520,8 @@ const RubyTab = (props) => {
 
     // `focusEditor: false` leaves the focus where it is: the errors cleared after a save or a run
     // started outside the editor (Issue #3662).
-    const clearErrors = ({ focusEditor = true } = {}) => {
+    // A badge on the stage going to a line keeps the focus off the editor (Issue #4054).
+    const clearErrors = ({ focusEditor = !goingFromStageBadgeRef.current } = {}) => {
         if (editorRef.current && monacoRef.current) {
             monacoRef.current.editor.setModelMarkers(editorRef.current.getModel(), 'smalruby', []);
             // The Japanese mode keeps the focus where it is, so the run button shows the read mode (Issue #2553).
@@ -994,7 +998,12 @@ const RubyTab = (props) => {
             if (!isTextTabIndex(activeTabIndexRef.current)) keepFocusOffEditorOnShowRef.current = true;
             onActivateTab(RUBY_TAB_INDEX);
         }
-        rubyWarningsRef.current.goToRow(row.key, { focus: false });
+        // The badge of another sprite switches the editor to it: the errors cleared then keep the
+        // focus off the editor too, until the line is shown.
+        goingFromStageBadgeRef.current = true;
+        Promise.resolve(rubyWarningsRef.current.goToRow(row.key, { focus: false })).finally(() => {
+            goingFromStageBadgeRef.current = false;
+        });
     }, [runtimeWarningFocus]);
 
     const handleToggleRubyWarningValues = useCallback((key) => {
