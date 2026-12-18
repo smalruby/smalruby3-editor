@@ -289,9 +289,6 @@ export default {
     'gui.classroom.teacherLogin.description': 'Googleアカウントでログインして、クラスをかんりします。',
     'gui.classroom.teacherLogin.button': 'Googleでログイン',
     'gui.classroom.teacherDashboard.title': 'あなたのクラス',
-    'gui.classroom.teacherDashboard.empty': 'クラスがありません。つくってはじめましょう！',
-    'gui.classroom.teacherDashboard.details': 'しょうさい',
-    'gui.classroom.teacherDashboard.create': 'かだいをさくせい',
     'gui.classroom.teacherCreate.name': 'クラスめい',
     'gui.classroom.teacherCreate.count': 'にんずう',
     'gui.classroom.teacherCreate.submit': 'つくる',
@@ -422,8 +419,6 @@ export default {
     'gui.classroom.submitDone.continue': 'つづける',
     'gui.classroom.submitDone.backToToday': 'きょうの かだいに もどる',
     'gui.classroom.submitDone.backToTodayNote': '『{name}』',
-    'gui.classroom.teacherDashboard.logout': 'ログアウト',
-    'gui.classroom.teacherDashboard.studentCountSuffix': 'にん',
     'gui.classroom.teacherDetail.archive': 'アーカイブする',
     'gui.classroom.teacherDetail.archiveClassroom': 'かだいをアーカイブ',
     'gui.classroom.teacherDetail.archiveConfirm':
@@ -1122,7 +1117,6 @@ export default {
     'gui.classroom.statusIcon.occupied': 'しようちゅう',
     'gui.classroom.teacherDetail.assignmentNameLabel': 'かだいめい',
     'gui.classroom.teacherDetail.seatNumber': 'しゅっせきばんごう{number}',
-    'gui.classroom.teacherDashboard.expiresAt': 'ゆうこうきげん: {date}',
     'gui.classroom.teacherDetail.expiresAt': 'ほぞんきげん: {date}',
     'gui.classroom.teacherDetail.retentionExpiredInline':
         'ほぞんきげんぎれ（{date}）。まもなくじどうでさくじょされます。',

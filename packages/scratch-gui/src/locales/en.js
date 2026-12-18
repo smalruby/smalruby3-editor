@@ -260,9 +260,6 @@ export default {
     'gui.classroom.teacherLogin.description': 'Sign in with your Google account to manage classrooms.',
     'gui.classroom.teacherLogin.button': 'Sign in with Google',
     'gui.classroom.teacherDashboard.title': 'Your Classrooms',
-    'gui.classroom.teacherDashboard.empty': 'No classrooms yet. Create one to get started!',
-    'gui.classroom.teacherDashboard.details': 'Details',
-    'gui.classroom.teacherDashboard.create': 'Create an assignment',
     'gui.classroom.teacherCreate.name': 'Classroom Name',
     'gui.classroom.teacherCreate.count': 'Number of Students',
     'gui.classroom.teacherCreate.submit': 'Create',
@@ -394,8 +391,6 @@ export default {
     'gui.classroom.submitDone.continue': 'Continue',
     'gui.classroom.submitDone.backToToday': "Back to today's assignment",
     'gui.classroom.submitDone.backToTodayNote': '"{name}"',
-    'gui.classroom.teacherDashboard.logout': 'Logout',
-    'gui.classroom.teacherDashboard.studentCountSuffix': ' students',
     'gui.classroom.teacherDetail.archive': 'Archive',
     'gui.classroom.teacherDetail.archiveClassroom': 'Archive the assignment',
     'gui.classroom.teacherDetail.archiveConfirm':
@@ -1008,7 +1003,6 @@ export default {
     'gui.classroom.statusIcon.occupied': 'In use',
     'gui.classroom.teacherDetail.assignmentNameLabel': 'Assignment Name',
     'gui.classroom.teacherDetail.seatNumber': 'Seat {number}',
-    'gui.classroom.teacherDashboard.expiresAt': 'Expires: {date}',
     'gui.classroom.teacherDetail.expiresAt': 'Kept until: {date}',
     'gui.classroom.teacherDetail.retentionExpiredInline':
         'Past retention date ({date}). It will be deleted automatically soon.',
