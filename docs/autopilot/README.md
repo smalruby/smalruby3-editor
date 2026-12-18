@@ -1349,6 +1349,8 @@ worker は**非対話**で動くので、許可プロンプトで止まると運
 `monitor-answers.json` と同じ置き場）に残す。daemon は起動時、HTTP を立てる前・最初の tick より前に
 このファイルを読み、あれば **pause したまま**始める（`/status` の `pausedAt` に止めた時刻）。
 crash → `autopilot-supervise` の再起動で、人間の知らないうちに tick が回るのを防ぐため。
+起動のときの孤児の復帰（in-flight のまま worker のいない item の再ディスパッチ・`recoverOrphanedWorkers`）も、
+一時停止中（human・auth・usage のどれでも）は worker を起こさない。再開のあとの tick の `recoverStalledInFlightWorkers` が拾う。
 
 - ファイルを消すのは人間の再開（`POST /resume`・モニタの「再開」）だけ。起動待ちの間も、人間の pause の
   `/resume` だけは通す（ほかの pause の `/resume` は従来どおり `503 {booting:true}`）。
@@ -2277,6 +2279,8 @@ Addressing Comments / Running DoD）なのに worker が生存していない it
 再ディスパッチ**する（`selectStalledInFlightItems` 純粋関数）。生存判定は
 **in-memory running ∪ `tmux list-sessions`** のユニオン。これで手動 inject なしに復帰する。
 
+- 一時停止中（human・auth・usage）は、起動時の `recoverOrphanedWorkers` も tick と同じく何もしない（#4158）。
+  再開のあとの tick の `recoverStalledInFlightWorkers` が拾う。
 - 実作業系 AI Status は dispatch のみが設定するため、**🙋 HITL が付いていても**「人間の番」では
   なく異常終了の残渣とみなし再開する（#972 の固着解消）。人間の判断待ち HITL（Triaging /
   Decomposing / Discussing / Awaiting Continuation / EPIC Decomposed）はこの集合に入らないので

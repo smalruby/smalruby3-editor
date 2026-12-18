@@ -893,6 +893,42 @@ test('recoverOrphanedWorkers: 起動時ラッパは items を fetch して core 
     assert.deepEqual(dispatched, [{ issue: 10, phase: 'implement' }]);
 });
 
+for (const pausedBy of ['human', 'auth', 'usage']) {
+    test(`recoverOrphanedWorkers: 一時停止中（${pausedBy}）は in-flight の孤児がいても dispatch しない（#4158）`, async () => {
+        const items = [
+            { issue: 10, itemId: 'i10', status: 'In Progress', aiStatus: 'Self-Reviewing', hitlLabel: false },
+        ];
+        const logs = [];
+        let polled = false;
+        const recovered = await recoverOrphanedWorkers(makeCfg(), { running: new Map(), paused: true, pausedBy }, (m) => logs.push(m), {
+            listSessions: () => [],
+            getDirectives: NO_AFTER,
+            listItems: async () => { polled = true; return items; },
+            readToken: async () => 't',
+            dispatch: () => assert.fail('一時停止中は起こさない'),
+        });
+        assert.deepEqual(recovered, []);
+        assert.equal(polled, false);
+        assert.ok(logs.some((m) => /orphan recovery: paused/.test(m)));
+    });
+}
+
+test('recoverOrphanedWorkers: 一時停止していなければ Self-Reviewing の孤児を review へ再ディスパッチする（#4158）', async () => {
+    const items = [
+        { issue: 11, itemId: 'i11', status: 'In Progress', aiStatus: 'Self-Reviewing', hitlLabel: false },
+    ];
+    const dispatched = [];
+    const recovered = await recoverOrphanedWorkers(makeCfg(), { running: new Map(), paused: false, pausedBy: null }, () => {}, {
+        listSessions: () => [],
+        getDirectives: NO_AFTER,
+        listItems: async () => items,
+        readToken: async () => 't',
+        dispatch: (item) => dispatched.push({ issue: item.issue, phase: item.phase }),
+    });
+    assert.deepEqual(dispatched, [{ issue: 11, phase: 'review' }]);
+    assert.equal(recovered.length, 1);
+});
+
 test('recoverOrphanedWorkers: poll 失敗でも落ちず空配列を返す', async () => {
     const logs = [];
     const recovered = await recoverOrphanedWorkers(makeCfg(), { running: new Map() }, (m) => logs.push(m), {
