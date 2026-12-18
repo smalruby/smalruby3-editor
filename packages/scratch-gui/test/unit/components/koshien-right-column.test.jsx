@@ -367,33 +367,144 @@ describe('KoshienPracticeGame', () => {
         }
     });
 
-    test('stops scrolling the journal to the end once the game is over', () => {
-        const tree = (snapshot) => (
-            <IntlProvider locale="en">
-                <KoshienPracticeGame snapshot={snapshot} />
-            </IntlProvider>
-        );
-        const { rerender } = render(tree(fakeSnapshot()));
+    // follows the journal with the scrollTop of the element (scrollHeight is 999)
+    const followJournal = () => {
         const journal = screen.getByTestId('koshien-practice-game-journal');
-        let scrollWrites = 0;
+        const scroll = { writes: 0 };
         Object.defineProperty(journal, 'scrollTop', {
             configurable: true,
             get: () => 0,
             set: () => {
-                scrollWrites += 1;
+                scroll.writes += 1;
             },
         });
         Object.defineProperty(journal, 'scrollHeight', { configurable: true, get: () => 999 });
+        return scroll;
+    };
+    const gameTree = (snapshot) => (
+        <IntlProvider locale="en">
+            <KoshienPracticeGame snapshot={snapshot} />
+        </IntlProvider>
+    );
+    const withJournal = (snapshot, journal) => ({ ...snapshot, journal });
+    const goalLines = [
+        { turn: 13, kind: 'event', text: 'Goal! The final score is 96' },
+        { turn: 13, kind: 'event', text: 'The game is over' },
+    ];
 
-        rerender(tree(fakeSnapshot()));
-        expect(scrollWrites).toBeGreaterThan(0);
+    test('after the game is over, the journal is not pulled back while it is read', () => {
+        const { rerender } = render(gameTree(fakeSnapshot()));
+        const scroll = followJournal();
 
-        scrollWrites = 0;
-        rerender(tree(fakeSnapshot({ over: true })));
-        expect(scrollWrites).toBe(0);
+        rerender(gameTree(fakeSnapshot()));
+        expect(scroll.writes).toBeGreaterThan(0);
 
-        rerender(tree(fakeSnapshot()));
-        expect(scrollWrites).toBeGreaterThan(0);
+        const over = fakeSnapshot({ over: true });
+        rerender(gameTree(over));
+        scroll.writes = 0;
+        // the same journal comes again (a new snapshot of the same end): the reader is not pulled back
+        rerender(gameTree(fakeSnapshot({ over: true })));
+        rerender(gameTree({ ...over }));
+        expect(scroll.writes).toBe(0);
+
+        rerender(gameTree(fakeSnapshot()));
+        expect(scroll.writes).toBeGreaterThan(0);
+    });
+
+    // #4202: the lines added when the game ends (the goal, the game is over) were left under the bottom
+    test('scrolls to the lines added when the game ends (#4202)', () => {
+        const running = fakeSnapshot();
+        const { rerender } = render(gameTree(running));
+        const scroll = followJournal();
+        rerender(gameTree({ ...running }));
+        scroll.writes = 0;
+
+        rerender(gameTree(withJournal(fakeSnapshot({ over: true }), [...running.journal, ...goalLines])));
+        expect(scroll.writes).toBe(1);
+    });
+
+    test('scrolls to the lines added at the end even when the journal is full (#4202)', () => {
+        // the VM keeps only the last entries: the number of the entries does not change at the end
+        const full = withJournal(fakeSnapshot(), [
+            { turn: 12, kind: 'action', text: 'a' },
+            { turn: 12, kind: 'action', text: 'b' },
+        ]);
+        const { rerender } = render(gameTree(full));
+        const scroll = followJournal();
+        rerender(gameTree({ ...full }));
+        scroll.writes = 0;
+
+        rerender(gameTree(withJournal(fakeSnapshot({ over: true }), goalLines)));
+        expect(scroll.writes).toBe(1);
+    });
+
+    test('shows the last line when the game is shown again (#4202)', () => {
+        const over = withJournal(fakeSnapshot({ over: true }), goalLines);
+        // drawn again (the Ruby tab and back, the strip): the journal of the ended game starts at its last line
+        const writes = [];
+        const original = Object.getOwnPropertyDescriptor(window.HTMLElement.prototype, 'scrollTop');
+        Object.defineProperty(window.HTMLElement.prototype, 'scrollTop', {
+            configurable: true,
+            get: () => 0,
+            set(value) {
+                if (this.dataset && this.dataset.testid === 'koshien-practice-game-journal') writes.push(value);
+            },
+        });
+        try {
+            render(gameTree(over));
+            expect(writes.length).toBe(1);
+        } finally {
+            if (original) Object.defineProperty(window.HTMLElement.prototype, 'scrollTop', original);
+            else delete window.HTMLElement.prototype.scrollTop;
+        }
+    });
+
+    // in the Japanese tab the column is hidden (display: none) and the scroll goes back to the top
+    test('shows the last line when the hidden journal is shown again (#4202)', () => {
+        const observers = [];
+        const saved = global.ResizeObserver;
+        global.ResizeObserver = class {
+            constructor(callback) {
+                this.callback = callback;
+                this.targets = [];
+                observers.push(this);
+            }
+            observe(el) {
+                this.targets.push(el);
+            }
+            disconnect() {
+                this.targets = [];
+            }
+        };
+        try {
+            const over = withJournal(fakeSnapshot({ over: true }), goalLines);
+            render(gameTree(over));
+            const journal = screen.getByTestId('koshien-practice-game-journal');
+            const scroll = followJournal();
+            let height = 62;
+            Object.defineProperty(journal, 'clientHeight', { configurable: true, get: () => height });
+            const resize = () =>
+                act(() => {
+                    observers.filter((o) => o.targets.includes(journal)).forEach((o) => o.callback([]));
+                });
+            expect(observers.some((o) => o.targets.includes(journal))).toBe(true);
+            // jsdom lays out nothing: the journal is shown (62px) from here
+            resize();
+            scroll.writes = 0;
+
+            // resized while it is shown (the wide log): the reader is not pulled back
+            height = 120;
+            resize();
+            expect(scroll.writes).toBe(0);
+
+            height = 0;
+            resize();
+            height = 62;
+            resize();
+            expect(scroll.writes).toBe(1);
+        } finally {
+            global.ResizeObserver = saved;
+        }
     });
 });
 

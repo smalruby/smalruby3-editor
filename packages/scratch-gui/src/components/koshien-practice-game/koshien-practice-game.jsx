@@ -123,6 +123,18 @@ const lastTurnOf = (game) => (Number.isInteger(game.maxTurn) && game.maxTurn > 0
 const shownTurnOf = (game) => Math.min(game.turn, lastTurnOf(game));
 
 /**
+ * The last entry of the journal, to know whether entries were added: the VM keeps only the last entries, so the
+ * number of the entries does not tell it once the journal is full.
+ * @param {?object} snapshot - The latest mock state of the VM (or null).
+ * @returns {?string} The key of the last entry, or null when the journal is empty.
+ */
+const lastEntryKeyOf = (snapshot) => {
+    const journal = (snapshot && snapshot.journal) || [];
+    const last = journal[journal.length - 1];
+    return last ? `${journal.length}:${last.turn}:${last.kind}:${last.text}` : null;
+};
+
+/**
  * Follows the size of an element.
  * @param {object} ref - The ref of the element.
  * @returns {{width: number, height: number}} The width and the height in pixels.
@@ -236,12 +248,35 @@ const KoshienPracticeGame = ({ snapshot = null }) => {
             });
     }, [snapshot, game, view, tile]);
 
+    // the journal is drawn only with a game
+    const hasGame = Boolean(game);
+    // the last entry the journal was scrolled to (see lastEntryKeyOf)
+    const followedEntryRef = useRef(null);
     useEffect(() => {
-        // Keep the newest entry in view while the game runs; after the game, let the journal be read.
-        if (game && game.over) return;
+        // Keep the newest entry in view while the game runs. After the game, follow only the entries added at
+        // the end (the goal, the game is over), then let the journal be read: it is not pulled back (#4202).
         const el = journalRef.current;
-        if (el) el.scrollTop = el.scrollHeight;
+        if (!el) return;
+        const key = lastEntryKeyOf(snapshot);
+        if (game && game.over && key === followedEntryRef.current) return;
+        followedEntryRef.current = key;
+        el.scrollTop = el.scrollHeight;
     }, [snapshot, game]);
+
+    // In the Japanese tab the column is hidden and the scroll of the journal goes back to the top: when it is
+    // shown again, show the newest entry (#4202). A resize while it is shown (the wide log) does not move it.
+    useEffect(() => {
+        const el = journalRef.current;
+        if (!el || typeof ResizeObserver === 'undefined') return () => {};
+        let shown = el.clientHeight > 0;
+        const observer = new ResizeObserver(() => {
+            const now = el.clientHeight > 0;
+            if (now && !shown) el.scrollTop = el.scrollHeight;
+            shown = now;
+        });
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [hasGame]);
 
     const me = game && game.pawns.find((pawn) => pawn.isUser);
     const rival = game && game.pawns.find((pawn) => !pawn.isUser);
