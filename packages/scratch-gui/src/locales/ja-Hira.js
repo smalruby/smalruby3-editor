@@ -1684,6 +1684,8 @@ export default {
         'rand({ N }) はスモウルビーではつかえません。\nrand(n) の n は 1 いじょうのせいすうにします（Ruby の rand({ N }) は 0 いじょう 1 みまんのしょうすう）。\nしょうすうがほしいときは rand とかきます。',
     'gui.smalruby3.rubyToBlocksConverter.randomLiteralZero':
         'rand({ N }) はスモウルビーではつかえません。\nrand(n) の n は 1 いじょうのせいすうにします（Ruby の rand({ N }) はいつも 0）。',
+    'gui.smalruby3.rubyToBlocksConverter.randomLiteralPair':
+        'rand({ N }) はスモウルビーではつかえません。\nrand(n) の n は 1 いじょうのせいすうにします（Ruby の rand({ N }) は 0 か 1 のせいすう）。',
     'gui.smalruby3.rubyToBlocksConverter.randomLiteralInteger':
         'rand({ N }) はスモウルビーではつかえません。\nrand(n) の n は 1 いじょうのせいすうにします（Ruby の rand({ N }) は 0 から { TO } までのせいすう）。',
     'gui.smalruby3.rubyToBlocksConverter.arrayLiteralReceiver':

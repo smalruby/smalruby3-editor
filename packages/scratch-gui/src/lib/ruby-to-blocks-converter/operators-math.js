@@ -29,6 +29,9 @@ const randomLiteralError = (converter, node, arg) => {
     // `rand(1.5)` is always 0: say the value, not "an integer from 0 to 0" (#4131).
     if (max === 1)
         return new RubyToBlocksConverterError(node, converter._translator(messages.randomLiteralZero, { N: source }));
+    // `rand(2.5)` is 0 or 1: the words of the runtime warning and the spec, not "from 0 to 1" (#4176).
+    if (max === 2)
+        return new RubyToBlocksConverterError(node, converter._translator(messages.randomLiteralPair, { N: source }));
     return new RubyToBlocksConverterError(
         node,
         converter._translator(messages.randomLiteralInteger, { N: source, TO: String(max - 1) }),
