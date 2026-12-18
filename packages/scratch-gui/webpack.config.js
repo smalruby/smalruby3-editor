@@ -164,8 +164,6 @@ const baseConfig = new ScratchWebpackConfigBuilder(
         // === Smalruby: End of bug report API ===
         'process.env.MAX_USER_MESSAGE_LENGTH': `"${process.env.MAX_USER_MESSAGE_LENGTH || '250'}"`,
         'process.env.MIN_USER_MESSAGE_LENGTH': `"${process.env.MIN_USER_MESSAGE_LENGTH || '10'}"`,
-        // === Smalruby: version update notification ===
-        'process.env.COMMIT_SHA': `"${process.env.COMMIT_SHA || ''}"`,
         // === Smalruby: Start of self-hosted Monaco Editor (#1171) ===
         // 環境変数ではなくビルド時に monaco-editor の版から決まる値 (#1318)。CI への設定は不要。
         'process.env.MONACO_VS_SUBPATH': JSON.stringify(MONACO_VS_DEST)
