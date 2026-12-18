@@ -59,6 +59,8 @@ const BODY_GAPS = 4 * 6;
 const JOURNAL_MIN_HEIGHT = 48;
 const MIN_TILE = 4;
 const TIP_DELAY_MS = 300;
+// The turns of a match (the 50 turn limit of the published rules, MAX_TURN of the mock world in scratch-vm)
+const LAST_TURN = 50;
 
 /**
  * The size of a cell of the board: the board is as wide as the body, but not so high that the scores and
@@ -88,6 +90,14 @@ const gameStateOf = (game) => {
     const me = game.pawns.find((pawn) => pawn.isUser);
     return me && me.status === 'completed' ? 'goal' : 'stopped';
 };
+
+/**
+ * The turn shown under the board. Once the time is up the mock world has moved on to turn 51, but the
+ * match has only 50 turns: the label stops at the last turn (#4039). The world's turn is not changed.
+ * @param {object} game - The game of the snapshot.
+ * @returns {number} The turn to show, at most the last turn.
+ */
+const shownTurnOf = (game) => Math.min(game.turn, LAST_TURN);
 
 /**
  * Follows the size of an element.
@@ -305,7 +315,7 @@ const KoshienPracticeGame = ({ snapshot = null }) => {
                         </div>
                         <div className={styles.scoreRow} ref={scoreRef}>
                             <span data-testid="koshien-practice-game-turn">
-                                {`${intl.formatMessage(panelMessages.turn)} ${game.turn} / 50`}
+                                {`${intl.formatMessage(panelMessages.turn)} ${shownTurnOf(game)} / ${LAST_TURN}`}
                             </span>
                             <span className={styles.viewRow}>
                                 <button
@@ -424,5 +434,5 @@ KoshienPracticeGame.propTypes = {
     }),
 };
 
-export { boardTileSize, gameStateOf };
+export { boardTileSize, gameStateOf, shownTurnOf };
 export default KoshienPracticeGame;

@@ -11,6 +11,7 @@ import { KoshienPracticeGameButton } from '../../../src/components/koshien-pract
 import KoshienPracticeGame, {
     boardTileSize,
     gameStateOf,
+    shownTurnOf,
 } from '../../../src/components/koshien-practice-game/koshien-practice-game.jsx';
 import { KoshienRightColumn } from '../../../src/components/koshien-right-column/koshien-right-column.jsx';
 import ja from '../../../src/locales/ja';
@@ -171,6 +172,24 @@ describe('KoshienPracticeGame', () => {
         expect(gameStateOf(fakeSnapshot().game)).toBe('playing');
         expect(gameStateOf(fakeSnapshot({ over: true, pawns: [pawn({ status: 'completed' })] }).game)).toBe('goal');
         expect(gameStateOf(fakeSnapshot({ over: true, pawns: [pawn({ status: 'timeup' })] }).game)).toBe('stopped');
+    });
+
+    // after the time is up the mock world is on turn 51: the label must not go past the 50 turns (#4039)
+    test('the turn never goes past the last turn', () => {
+        expect(shownTurnOf(fakeSnapshot({ turn: 13 }).game)).toBe(13);
+        expect(shownTurnOf(fakeSnapshot({ turn: 50 }).game)).toBe(50);
+        expect(shownTurnOf(fakeSnapshot({ turn: 51, over: true }).game)).toBe(50);
+        renderWithIntl(
+            <KoshienPracticeGame
+                snapshot={fakeSnapshot({ turn: 51, over: true, pawns: [pawn({ status: 'timeup' })] })}
+            />,
+        );
+        expect(screen.getByTestId('koshien-practice-game-turn')).toHaveTextContent(/50 \/ 50$/);
+    });
+
+    test('the turn of a game going on or won is shown as it is', () => {
+        renderWithIntl(<KoshienPracticeGame snapshot={fakeSnapshot({ turn: 3 })} />);
+        expect(screen.getByTestId('koshien-practice-game-turn')).toHaveTextContent(/ 3 \/ 50$/);
     });
 
     // 1300×600 with the middle stage: the body is 362 wide and about 460 high, so a board as wide as the
