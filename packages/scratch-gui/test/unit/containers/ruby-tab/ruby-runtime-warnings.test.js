@@ -280,6 +280,19 @@ describe('RubyRuntimeWarnings', () => {
         expect(selectTarget).toHaveBeenCalledWith('ball');
         expect(editor.revealLineInCenter).toHaveBeenCalledWith(2);
         expect(editor.setPosition).toHaveBeenCalledWith({ lineNumber: 2, column: 1 });
+        expect(editor.focus).toHaveBeenCalled();
+    });
+
+    // A badge on the stage is pressed while a game runs (#4054): the keys stay with the game.
+    test('going to a row without the focus shows the line and leaves the keys where they are', async () => {
+        const { editor, randomBelowOne, warnings } = setup();
+        warnings.startRun();
+        randomBelowOne('clone');
+        await settle();
+        const [row] = warnings.rows;
+        await warnings.goToRow(row.key, { focus: false });
+        expect(editor.revealLineInCenter).toHaveBeenCalledWith(2);
+        expect(editor.focus).not.toHaveBeenCalled();
     });
 
     test('going to a row without a line only selects its sprite', async () => {

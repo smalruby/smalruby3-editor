@@ -470,6 +470,10 @@ const RubyTab = (props) => {
     autoCorrectSettingsRef.current = autoCorrectSettings;
     const activeTabIndexRef = useRef(activeTabIndex);
     activeTabIndexRef.current = activeTabIndex;
+    // Set while a badge on the stage goes to the line of another sprite (Issue #4054): the code of
+    // that sprite coming into the editor clears the errors, which must not take the focus either.
+    // It holds the press, so that the end of an earlier press does not clear a later one.
+    const goingFromStageBadgeRef = useRef(null);
     const onChangeRef = useRef(onChange);
     onChangeRef.current = onChange;
     const intlRef = useRef(intl);
@@ -525,7 +529,8 @@ const RubyTab = (props) => {
 
     // `focusEditor: false` leaves the focus where it is: the errors cleared after a save or a run
     // started outside the editor (Issue #3662).
-    const clearErrors = ({ focusEditor = true } = {}) => {
+    // A badge on the stage going to a line keeps the focus off the editor (Issue #4054).
+    const clearErrors = ({ focusEditor = !goingFromStageBadgeRef.current } = {}) => {
         if (editorRef.current && monacoRef.current) {
             monacoRef.current.editor.setModelMarkers(editorRef.current.getModel(), 'smalruby', []);
             // The Japanese mode keeps the focus where it is, so the run button shows the read mode (Issue #2553).
@@ -985,15 +990,30 @@ const RubyTab = (props) => {
     }, []);
 
     // A badge on the stage is pressed (Issue #2920): go to the first warning of its sprite, on the
-    // Ruby tab (the warnings come only from runs of the Ruby tab).
+    // Ruby tab (the warnings come only from runs of the Ruby tab). The line is shown and lit, but the
+    // focus stays off the editor: the arrow keys and the space of a running game would go into the
+    // code and change it (Issue #4054).
     const rubyWarningRowsRef = useRef(rubyWarningRows);
     rubyWarningRowsRef.current = rubyWarningRows;
+    // Set when a badge brings the Ruby tab up from another tab: the tab coming into view does not
+    // take the focus to the editor either (read once by the effect of the visibility below).
+    const keepFocusOffEditorOnShowRef = useRef(false);
     useEffect(() => {
         if (!runtimeWarningFocus || !rubyWarningsRef.current) return;
         const row = (rubyWarningRowsRef.current || []).find((r) => r.targetId === runtimeWarningFocus.targetId);
         if (!row) return;
-        if (activeTabIndexRef.current !== RUBY_TAB_INDEX) onActivateTab(RUBY_TAB_INDEX);
-        rubyWarningsRef.current.goToRow(row.key);
+        if (activeTabIndexRef.current !== RUBY_TAB_INDEX) {
+            // From the Japanese tab the editor is in view already: it does not come into view.
+            if (!isTextTabIndex(activeTabIndexRef.current)) keepFocusOffEditorOnShowRef.current = true;
+            onActivateTab(RUBY_TAB_INDEX);
+        }
+        // The badge of another sprite switches the editor to it: the errors cleared then keep the
+        // focus off the editor too, until the line is shown.
+        const press = runtimeWarningFocus;
+        goingFromStageBadgeRef.current = press;
+        Promise.resolve(rubyWarningsRef.current.goToRow(row.key, { focus: false })).finally(() => {
+            if (goingFromStageBadgeRef.current === press) goingFromStageBadgeRef.current = null;
+        });
     }, [runtimeWarningFocus]);
 
     const handleToggleRubyWarningValues = useCallback((key) => {
@@ -2855,9 +2875,10 @@ const RubyTab = (props) => {
 
         if (isVisible && !prev.isVisible) {
             if (editorRef.current) {
-                editorRef.current.focus();
+                if (!keepFocusOffEditorOnShowRef.current) editorRef.current.focus();
                 editorRef.current.layout();
             }
+            keepFocusOffEditorOnShowRef.current = false;
             onMarkRubyTabUsed();
             try {
                 analytics.event({

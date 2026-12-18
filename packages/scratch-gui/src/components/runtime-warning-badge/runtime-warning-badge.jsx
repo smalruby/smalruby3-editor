@@ -26,6 +26,10 @@ const RuntimeWarningBadge = ({ className, corner, count, style, targetId, onClic
     const handleClick = useCallback(
         (event) => {
             event.stopPropagation();
+            // A press with the mouse or a finger (detail > 0) lets go of the focus: the keys of a
+            // running game go to the stage only when nothing has the focus (Issue #4054). A press
+            // with the keyboard (detail 0) keeps it, so the keyboard does not lose its place.
+            if (event.detail > 0) event.currentTarget.blur();
             onClick(targetId);
         },
         [onClick, targetId],
