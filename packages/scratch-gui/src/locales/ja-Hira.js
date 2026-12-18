@@ -941,7 +941,7 @@ export default {
     'gui.classroom.board.archivedExpires': 'ほぞんきげん: {date}',
     'gui.classroom.board.retentionExpired': 'ほぞんきげんぎれ',
     'gui.classroom.board.retentionExpiredBanner':
-        'ほぞんきげんぎれ（{date}）。まもなくじどうでさくじょされます。のこしたいときはダウンロードしてください。',
+        'ほぞんきげんぎれ（{date}）。まもなくじどうでさくじょされます。ダウンロードしてほぞんしてください。',
     'gui.classroom.board.restore': 'もとにもどす',
     'gui.classroom.board.downloadClass': 'ぜんかだいのていしゅつぶつをダウンロード',
     'gui.classroom.shared.levelElementary': 'しょうがっこう',
