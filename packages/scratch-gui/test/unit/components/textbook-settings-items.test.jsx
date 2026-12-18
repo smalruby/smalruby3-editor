@@ -1,0 +1,69 @@
+import { fireEvent } from '@testing-library/react';
+import React from 'react';
+import { Provider } from 'react-redux';
+import configureStore from 'redux-mock-store';
+import TextbookSettingsItems from '../../../src/components/menu-bar/textbook-settings-items.jsx';
+import { renderWithIntl } from '../../helpers/intl-helpers.jsx';
+
+jest.mock('../../../src/lib/classroom-api', () => ({
+    __esModule: true,
+    default: {},
+    isClassroomConfigured: () => true,
+}));
+
+const buildStore = (textbookLayout) =>
+    configureStore()({
+        locales: { isRtl: false, locale: 'en', messagesByLocale: { en: {}, ja: {} } },
+        scratchGui: { textbookLayout },
+    });
+
+const renderItems = (textbookLayout = { handyFeatures: false, classroomUsed: false }) => {
+    const store = buildStore(textbookLayout);
+    const onRequestClose = jest.fn();
+    const view = renderWithIntl(
+        <Provider store={store}>
+            <TextbookSettingsItems onRequestClose={onRequestClose} />
+        </Provider>,
+    );
+    const types = () => store.getActions().map((action) => action.type);
+    return { ...view, store, types, onRequestClose };
+};
+
+const byTestId = (container, id) => container.querySelector(`[data-testid="${id}"]`);
+
+describe('TextbookSettingsItems', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    test('turns the handy features on', () => {
+        const { container, store, onRequestClose } = renderItems();
+        fireEvent.click(byTestId(container, 'settings-handy-features'));
+        expect(store.getActions()).toContainEqual({ type: 'scratch-gui/textbook-layout/SET_HANDY_FEATURES', on: true });
+        expect(onRequestClose).toHaveBeenCalled();
+    });
+
+    test('opens the palette again when the handy features are turned off', () => {
+        const { container, types } = renderItems({ handyFeatures: true, classroomUsed: false });
+        fireEvent.click(byTestId(container, 'settings-handy-features'));
+        expect(types()).toContain('scratch-gui/palette-visibility/SHOW_PALETTE');
+    });
+
+    test('offers joining a class only on a device that has not used a class', () => {
+        const fresh = renderItems();
+        fireEvent.click(byTestId(fresh.container, 'settings-join-classroom'));
+        expect(fresh.types()).toContain('scratch-gui/classroom/OPEN_MODAL');
+
+        const used = renderItems({ handyFeatures: false, classroomUsed: true });
+        expect(byTestId(used.container, 'settings-join-classroom')).toBeNull();
+    });
+
+    test('puts the look back only after the confirm', () => {
+        const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
+        const { container, types } = renderItems({ handyFeatures: true, classroomUsed: true });
+        fireEvent.click(byTestId(container, 'settings-reset-display'));
+        expect(types()).not.toContain('scratch-gui/StageSize/SET_STAGE_SIZE');
+
+        confirm.mockReturnValue(true);
+        fireEvent.click(byTestId(container, 'settings-reset-display'));
+        expect(types()).toContain('scratch-gui/StageSize/SET_STAGE_SIZE');
+    });
+});

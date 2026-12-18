@@ -171,6 +171,7 @@ import {
 // === Smalruby: Start of classroom button ===
 import {openClassroomModal} from '../../reducers/classroom';
 import {isClassroomConfigured} from '../../lib/classroom-api';
+import {isClassHours} from '../../lib/class-hours.js'; // === Smalruby: textbook layout ===
 import ClassroomMenuStatus from '../classroom-modal/classroom-menu-status.jsx';
 import ClassroomMenuSubmitButton from '../classroom-modal/classroom-menu-submit-button.jsx';
 import ClassroomTeacherMenu from '../../containers/classroom-teacher-menu.jsx';
@@ -830,8 +831,11 @@ class MenuBar extends React.Component {
                     a student is in a class, where it would cover 「提出する」 (#1795).
                     It also hides while "Save directly" or "Saving..." is shown on the
                     right of the menu bar, which it would cover (#3659). */}
+                {/* It also hides during class hours (CLASS_HOURS), so it does not
+                    cover what the textbook shows in class (textbook layout). */}
                 {this.props.classroomTeacherLoggedIn ||
                 this.props.lessonModeActive ||
+                isClassHours() ||
                 (this.props.classroomClassName && this.props.classroomSeatNumber) ? null : (
                     <WelcomeTooltip
                         saveStatusShown={isSaveStatusShown(this.props)}
@@ -1506,7 +1510,13 @@ class MenuBar extends React.Component {
                         })()}
                         {/* === Smalruby: End of smalrubot firmware menu === */}
                         {/* === Smalruby: Start of classroom button === */}
-                        {isClassroomConfigured() && (
+                        {/* Shown once the device has used a class (textbook layout). The
+                            first time, a student joins from the URL or 「クラスに参加...」 in
+                            the settings menu. */}
+                        {isClassroomConfigured() &&
+                            (this.props.classroomUsed ||
+                                this.props.classroomTeacherLoggedIn ||
+                                (this.props.classroomClassName && this.props.classroomSeatNumber)) && (
                             <React.Fragment>
                                 <div
                                     className={classNames(styles.menuBarItem, styles.noOffset, styles.hoverable)}
@@ -2002,6 +2012,7 @@ MenuBar.propTypes = {
     classroomClassName: PropTypes.string, // === Smalruby: classroom button ===
     classroomSeatNumber: PropTypes.number, // === Smalruby: classroom button ===
     classroomTeacherLoggedIn: PropTypes.bool, // === Smalruby: classroom teacher menu ===
+    classroomUsed: PropTypes.bool, // === Smalruby: textbook layout ===
     googleDriveSaveDialogVisible: PropTypes.bool,
     googleDriveSaveDirectStatus: PropTypes.string,
     googleDriveSaveStatus: PropTypes.string,
@@ -2194,6 +2205,7 @@ const mapStateToProps = (state, ownProps) => {
         classroomClassName: state.scratchGui.classroom ? state.scratchGui.classroom.className : null,
         classroomSeatNumber: state.scratchGui.classroom ? state.scratchGui.classroom.seatNumber : null,
         classroomTeacherLoggedIn: state.scratchGui.classroom ? !!state.scratchGui.classroom.teacherLoggedIn : false,
+        classroomUsed: state.scratchGui.textbookLayout ? !!state.scratchGui.textbookLayout.classroomUsed : false,
         // === Smalruby: End of classroom button ===
         extensionLoadCounter: state.scratchGui.koshienFile.extensionLoadCounter,
         aiSaveStatus: state.scratchGui.koshienFile.aiSaveStatus,

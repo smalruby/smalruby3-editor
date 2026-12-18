@@ -31,7 +31,9 @@ import menuBarStyles from './menu-bar.css';
 import styles from './settings-menu.css';
 
 import dropdownCaret from './dropdown-caret.svg';
-import settingsIcon from './icon--settings.svg';
+// === Smalruby: Start of textbook layout ===
+// The gear (icon--settings.svg) is replaced by the globe below.
+// === Smalruby: End of textbook layout ===
 import themeIcon from '../../lib/assets/icon--theme.svg';
 // === Smalruby: Start of smalruby settings menu items ===
 import rubyIcon from '../../containers/ruby-tab/icon--ruby.svg';
@@ -42,6 +44,10 @@ import {isClassroomConfigured} from '../../lib/classroom-api';
 import {openTeacherModal} from '../../reducers/classroom';
 import googleClassroomIcon from '../classroom-teacher-modal/google-classroom-icon.png';
 // === Smalruby: End of classroom management menu ===
+// === Smalruby: Start of textbook layout ===
+import TextbookSettingsItems from './textbook-settings-items.jsx';
+import settingsGlobeIcon from './icon--settings-globe.svg';
+// === Smalruby: End of textbook layout ===
 // === Smalruby: Start of v1 switch prevention ===
 import {isRubyV2Comment} from '../../lib/ruby-markers.js';
 // === Smalruby: End of v1 switch prevention ===
@@ -163,16 +169,17 @@ const SettingsMenu = ({
             // === Smalruby: End of settings menu test id ===
             onClick={onRequestOpen}
         >
+            {/* === Smalruby: Start of textbook layout === */}
+            {/*
+             * 文字を出さず、地球儀に見えるアイコンだけにする。最初期の教科書は「地球儀を押す」で
+             * 言語を選ぶので、どちらの教科書を見ても同じ所を押せる（docs/design-system/textbook-layout.md）。
+             */}
             <img
-                src={settingsIcon}
+                alt={intl.formatMessage({defaultMessage: 'Settings', description: 'Settings menu', id: 'gui.menuBar.settings'})}
+                src={settingsGlobeIcon}
+                title={intl.formatMessage({defaultMessage: 'Settings', description: 'Settings menu', id: 'gui.menuBar.settings'})}
             />
-            <span className={styles.dropdownLabel}>
-                <FormattedMessage
-                    defaultMessage="Settings"
-                    description="Settings menu"
-                    id="gui.menuBar.settings"
-                />
-            </span>
+            {/* === Smalruby: End of textbook layout === */}
             <img src={dropdownCaret} />
             <MenuBarMenu
                 className={menuBarStyles.menuBarMenu}
@@ -281,6 +288,9 @@ const SettingsMenu = ({
                         </MenuItem>
                     )}
                     {/* === Smalruby: End of classroom management menu === */}
+                    {/* === Smalruby: Start of textbook layout === */}
+                    <TextbookSettingsItems onRequestClose={onRequestClose} />
+                    {/* === Smalruby: End of textbook layout === */}
                 </MenuSection>
             </MenuBarMenu>
         </div>

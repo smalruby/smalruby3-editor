@@ -1400,6 +1400,9 @@ class Blocks extends React.Component {
             paletteVisible,
             onTogglePalette: _onTogglePalette,
             // === Smalruby: End of palette toggle ===
+            // === Smalruby: Start of textbook layout ===
+            handyFeatures,
+            // === Smalruby: End of textbook layout ===
             // === Smalruby: Start of blocks screenshot ===
             projectTitle: _projectTitle,
             // === Smalruby: End of blocks screenshot ===
@@ -1432,7 +1435,9 @@ class Blocks extends React.Component {
                     {...props}
                 />
                 {/* === Smalruby: Start of palette toggle === */}
-                {toolbox ? (
+                {/* Folding the palette and the camera show only with the handy features
+                    on, so the screen matches the textbook (textbook layout). */}
+                {toolbox && handyFeatures ? (
                     <PaletteToggle
                         paletteVisible={paletteVisible}
                         style={{left: `${toggleButtonLeft}px`}}
@@ -1441,7 +1446,7 @@ class Blocks extends React.Component {
                 ) : null}
                 {/* === Smalruby: End of palette toggle === */}
                 {/* === Smalruby: Start of blocks screenshot === */}
-                {toolbox ? (
+                {toolbox && handyFeatures ? (
                     <BlocksScreenshotButton
                         onClick={this.handleDownloadBlocksImage}
                     />
@@ -1543,6 +1548,7 @@ Blocks.propTypes = {
     }),
     // === Smalruby: Start of palette toggle ===
     paletteVisible: PropTypes.bool,
+    handyFeatures: PropTypes.bool, // === Smalruby: textbook layout ===
     onTogglePalette: PropTypes.func,
     // === Smalruby: End of palette toggle ===
     // === Smalruby: Start of blocks screenshot ===
@@ -1609,6 +1615,9 @@ const mapStateToProps = state => ({
     // === Smalruby: Start of palette toggle ===
     paletteVisible: state.scratchGui.paletteVisibility.paletteVisible,
     // === Smalruby: End of palette toggle ===
+    // === Smalruby: Start of textbook layout ===
+    handyFeatures: !!(state.scratchGui.textbookLayout && state.scratchGui.textbookLayout.handyFeatures),
+    // === Smalruby: End of textbook layout ===
     // === Smalruby: Start of blocks screenshot ===
     projectTitle: state.scratchGui.projectTitle
     // === Smalruby: End of blocks screenshot ===

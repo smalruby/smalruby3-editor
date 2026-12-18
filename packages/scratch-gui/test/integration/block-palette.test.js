@@ -26,6 +26,9 @@ let driver;
 describe('Block palette', () => {
     beforeAll(async () => {
         driver = await getDriver();
+        // Folding the palette and the backpack show only with the handy features on (textbook layout).
+        await loadUri(uri);
+        await driver.executeScript("localStorage.setItem('smalruby:handyFeatures', 'true')");
     });
 
     afterAll(async () => {
