@@ -2584,6 +2584,8 @@ export default {
         'スモウルビーでは // はコメントではありません（せいすうのわりざんです）。コメントには # をつかってください。',
     'gui.rubyTab.unassignedVariableHint':
         '{name}: {name} にはいちどもだいにゅうしていません。なまえをまちがえていませんか。スモウルビーの Ruby では、だいにゅうしていないへんすうは 0（リストはから）としてよみます。',
+    'gui.rubyTab.unassignedOperatorWriteHint':
+        '{name}: {name} には {operator} のまえにいちどもだいにゅうしていません。なまえをまちがえていませんか。スモウルビーの Ruby では、だいにゅうしていないへんすうは 0 からけいさんします。',
     'gui.rubyTab.dnclStringArithmeticHint':
         'もじれつと - * / をつかうと、ひだりからじゅんにけいさんされます。"a" + x - 1 は、もじれつ "a" + x から 1 をひきます。かずのけいさんは "a" + (x - 1) のようにかっこでかこんでください。',
     'gui.rubyTab.dnclArrayIndexHint':

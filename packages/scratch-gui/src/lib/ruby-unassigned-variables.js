@@ -9,11 +9,13 @@ import { forEachNode, nodeTypeName } from './ruby-to-blocks-converter/node-walk'
 
 const READ_TYPES = new Set(['InstanceVariableReadNode', 'GlobalVariableReadNode']);
 const WRITE_TYPES = new Set(
-    ['Write', 'OperatorWrite', 'OrWrite', 'AndWrite', 'Target'].flatMap((kind) => [
+    ['Write', 'OrWrite', 'AndWrite', 'Target'].flatMap((kind) => [
         `InstanceVariable${kind}Node`,
         `GlobalVariable${kind}Node`,
     ]),
 );
+// `@a += 1` reads `@a` before it gives a value: alone, it does not count as an assignment (issue #4051).
+const OPERATOR_WRITE_TYPES = new Set(['InstanceVariableOperatorWriteNode', 'GlobalVariableOperatorWriteNode']);
 // The methods that change a list (or a hash) in place: `@list.push(1)` gives the list its items.
 const CHANGING_METHODS = new Set([
     '<<',
@@ -107,15 +109,25 @@ const placeOf = (bytes, { startOffset, length }) => {
 };
 
 /**
+ * The operator of an operator assignment (`+=` of `@a += 1`).
+ * @param {object} node - An InstanceVariableOperatorWriteNode or a GlobalVariableOperatorWriteNode.
+ * @returns {string} The operator, e.g. '+='.
+ */
+const operatorOf = (node) => `${node.binaryOperator}=`;
+
+/**
  * The reads of an instance variable (`@a`) or a global variable (`$a`) that the code never assigns
- * (`@a = 1`, a multiple assignment, `@a += 1`, `@list.push(1)`, `attr_accessor :a`, `self.a = 1`).
+ * (`@a = 1`, a multiple assignment, `@a ||= 1`, `@list.push(1)`, `attr_accessor :a`, `self.a = 1`).
+ * An operator assignment (`@a += 1`) of a name that is never assigned otherwise is told too, with
+ * its operator: it reads the name first, and `@sccore += 1` is a misspelled `@score` (issue #4051).
  * @param {object} prism - The prism parser (`loadPrism`).
  * @param {string} code - The Ruby code.
  * @param {object} [options] - The options.
  * @param {function(string): boolean} [options.assignedElsewhere] - Whether a name (`@a`, `$a`) is
  *     given a value outside the code: another sprite sets it, or it already has a value.
  * @returns {Array<object>} `{name, line, startColumn, endColumn}` of each read, in the order of the
- *     code. Empty when the code cannot be read.
+ *     code, and `operator` (`+=`) for an operator assignment, whose place is the name. Empty when
+ *     the code cannot be read.
  */
 const findUnassignedReads = (prism, code, { assignedElsewhere = () => false } = {}) => {
     if (!prism || !code) return [];
@@ -131,10 +143,16 @@ const findUnassignedReads = (prism, code, { assignedElsewhere = () => false } = 
     // Reads that change a list in place (`@list.push(1)`, `koshien.calc_route(result: $route)`): they
     // assign, they are not told.
     const changing = new Set();
+    // The names an operator assignment gives a value (`@a += 1`): a read of them is not told, since
+    // the operator assignment is.
+    const selfAssigned = new Set();
     forEachNode(result.value, {
         enter(node, type) {
             if (WRITE_TYPES.has(type)) {
                 assigned.add(node.name);
+            } else if (OPERATOR_WRITE_TYPES.has(type)) {
+                reads.push(node);
+                selfAssigned.add(node.name);
             } else if (READ_TYPES.has(type)) {
                 reads.push(node);
             } else if (type === 'CallNode') {
@@ -162,7 +180,12 @@ const findUnassignedReads = (prism, code, { assignedElsewhere = () => false } = 
     const bytes = new TextEncoder().encode(code);
     return reads
         .filter((node) => !changing.has(node) && !assigned.has(node.name) && !assignedElsewhere(node.name))
-        .map((node) => ({ name: node.name, ...placeOf(bytes, node.location) }));
+        .filter((node) => node.nameLoc || !selfAssigned.has(node.name))
+        .map((node) =>
+            node.nameLoc
+                ? { name: node.name, operator: operatorOf(node), ...placeOf(bytes, node.nameLoc) }
+                : { name: node.name, ...placeOf(bytes, node.location) },
+        );
 };
 
 /**
