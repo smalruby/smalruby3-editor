@@ -2100,6 +2100,8 @@ daemon も見張る（#4088）。更新の確認（起動直後と 15 分ごと�
 lock の blob と入っている版の更新時刻が前回と同じなら比べ直さない。読めないときは前回の結果を残す。
 `npm ci` は**自動では流さない**（install を同時に走らせない決まりのため）。人間待ち（🙋）にもしない。
 ほかで install が走っていないときに、人間かセッションの AI が main で 1 回流すと、次の確認で札が消える。
+`npm ci` は main の作業ツリーの `package-lock.json` で入れるので、main が origin/develop より古い（lock を変えた PR が develop に
+入った直後など）ときは、先に main の develop で `git pull` する（古いまま流しても札は消えない。直し方の手順にも書いてある）。
 
 軽量モードは `.env` をコピーし `node_modules`/dist を main checkout へ symlink するので、
 `npm install` / `build:dev` 無しで即作業できる（`@smalruby/*` は main の dist に解決される）。

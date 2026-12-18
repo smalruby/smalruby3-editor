@@ -24,6 +24,7 @@ const MAX_REASONS = 10;
  */
 const DEPS_FIX_STEPS = Object.freeze([
     'ほかで npm install / npm ci が走っていないことを確かめる（worker の --full の worktree・人間の作業を含む。同時に走らせない）。',
+    'main checkout（/app）の package-lock.json が origin/develop と同じかを確かめる（git -C /app diff --quiet origin/develop -- package-lock.json）。違えば先に /app の develop で git pull する（npm ci は /app の lock で入れるので、/app が古いままだと札は消えない）。',
     'main checkout（/app）で npm ci を 1 回流す。',
     'bin/autopilot-worktree check-deps . で一致したことを確かめる（次の確認で札も消える）。',
 ]);

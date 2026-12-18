@@ -857,7 +857,7 @@ ${LEARN_TASKS_CSS}</style></head><body>
   </div>
 </div></div>
 <div id="updmodal"><div class="mbox">
-  <div class="mbox-h"><h3>⬆️ autopilot の更新</h3><button type="button" class="ibtn" id="updclose">✕ 閉じる</button></div>
+  <div class="mbox-h"><h3 id="updtitle">⬆️ autopilot の更新</h3><button type="button" class="ibtn" id="updclose">✕ 閉じる</button></div>
   <div class="body" id="updbody"></div>
 </div></div>
 <div id="apimodal" data-testid="api-usage-modal"><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="apititle">
@@ -1596,6 +1596,7 @@ function openUpdateModal() {
   const errBlock = u.error
     ? '<p class="muted">⚠️ 直近の更新チェックはエラーでした（前回値を表示）: ' + esc(u.error) + '</p>'
     : '';
+  document.getElementById('updtitle').textContent = '⬆️ autopilot の更新';
   document.getElementById('updbody').innerHTML =
     '<h3>autopilot の更新手順</h3>'
     + '<p><b>おすすめ:</b> Claude の autopilot セッションで次を指示してください:</p>'
@@ -1620,6 +1621,8 @@ function openDepsModal() {
   const errBlock = g.error
     ? '<p class="muted">⚠️ 直近の確認はエラーでした（前回の結果を表示）: ' + esc(g.error) + '</p>'
     : '';
+  // 更新のモーダルを借りるので、見出しも依存のずれに替える（開き直したとき openUpdateModal が戻す）
+  document.getElementById('updtitle').textContent = '📦 依存のずれ';
   document.getElementById('updbody').innerHTML =
     '<h3>共有の node_modules と ' + esc(g.ref || 'origin/develop') + ' の lock のずれ（' + (g.count || 0) + ' 件）</h3>'
     + '<p>このままテストを流すと、lock と違う版の結果になります。autopilot は自動では直しません（install を同時に走らせないため）。</p>'

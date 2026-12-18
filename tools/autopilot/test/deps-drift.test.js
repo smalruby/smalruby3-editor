@@ -51,6 +51,11 @@ test('DEPS_FIX_STEPS: 同時に走らせないことと npm ci を 1 回流す�
     const text = DEPS_FIX_STEPS.join('\n');
     assert.match(text, /npm ci/);
     assert.match(text, /同時に走らせない|走っていない/);
+    // npm ci は /app の作業ツリーの lock で入れるので、/app が origin/develop より古いと札は消えない（PR #4163 のレビュー M1）
+    const pull = DEPS_FIX_STEPS.findIndex((t) => /git pull/.test(t));
+    const ci = DEPS_FIX_STEPS.findIndex((t) => /で npm ci を 1 回流す/.test(t));
+    assert.ok(pull >= 0 && pull < ci, '/app の lock を origin/develop にそろえる手順が npm ci より前にある');
+    assert.match(DEPS_FIX_STEPS[pull], /origin\/develop -- package-lock\.json/);
 });
 
 test('depsDriftKey: lock の blob と入っている版の更新時刻が同じなら同じ鍵（比べ直さない）', () => {
@@ -65,4 +70,8 @@ test('モニター: 下の帯に依存のずれの札があり、depsDrift を�
     assert.match(MONITOR_HTML, /id="depsbadge"/);
     assert.match(MONITOR_HTML, /d\.depsDrift/);
     assert.match(MONITOR_HTML, /openDepsModal/);
+    // 更新のモーダルを借りるので、見出しを開くたびに替える（PR #4163 のレビュー FYI1）
+    assert.match(MONITOR_HTML, /id="updtitle"/);
+    assert.match(MONITOR_HTML, /updtitle'\)\.textContent = '📦 依存のずれ'/);
+    assert.match(MONITOR_HTML, /updtitle'\)\.textContent = '⬆️ autopilot の更新'/);
 });
