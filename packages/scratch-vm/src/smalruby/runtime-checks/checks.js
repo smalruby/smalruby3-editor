@@ -14,7 +14,7 @@
 const Cast = require('../../util/cast');
 const Scratch3DataBlocks = require('../../blocks/scratch3_data');
 const SmalrubyConsoleBlocks = require('../../extensions/smalruby_console');
-const { blockHasMarker } = require('./block-id');
+const { blockHasMarker, inputBlockOpcode } = require('./block-id');
 
 // The most items a Scratch list can have.
 const LIST_ITEM_LIMIT = Scratch3DataBlocks.LIST_ITEM_LIMIT;
@@ -184,7 +184,8 @@ const judgeSqrtOfNegative = (facts) => {
 const randomFromZeroIsOdd = (args) => {
     if (Cast.toNumber(args.FROM) !== 0) return false;
     const to = Cast.toNumber(args.TO);
-    return to < 0 || !Number.isInteger(to);
+    // Infinity is not a decimal: it was not told before #4131 and Ruby has no integer part for it.
+    return to < 0 || (Number.isFinite(to) && !Number.isInteger(to));
 };
 
 /**
@@ -202,7 +203,7 @@ const judgeRandomBelowOne = (facts) => {
     const n = Number((to + 1).toPrecision(12));
     // An integer n of 1 or more is right. A decimal n of 1 or more (`rand(1.5)`) is wrong too: the
     // block picks a decimal from 0 to n - 1, but Ruby takes the integer part (`rand(1.5)` is 0, #4131).
-    if (n >= 1 && Number.isInteger(n)) return null;
+    if (n >= 1 && (Number.isInteger(n) || !Number.isFinite(n))) return null;
     return { n, to };
 };
 
@@ -453,9 +454,15 @@ const CHECKS = [
         message: 'randomBelowOne',
         opcodes: {
             // Look for the marker only when the block picks from 0 to below 0 or to a decimal, which is rare.
+            // The "to" must still be the block "(n) - (1)": when the student typed a number there
+            // (`rand(10)` made "0 to 9", then 9 became 2.5), the Ruby is written as `rand(0..2.5)`,
+            // not `rand(n)` (#4131).
             operator_random: (args, util) => {
-                const suspicious = randomFromZeroIsOdd(args);
-                return { to: args.TO, fromRandN: suspicious && blockHasMarker(args, util, RAND_N_MARKER) };
+                const suspicious =
+                    randomFromZeroIsOdd(args) &&
+                    blockHasMarker(args, util, RAND_N_MARKER) &&
+                    inputBlockOpcode(args, util, 'TO') === 'operator_subtract';
+                return { to: args.TO, fromRandN: suspicious };
             },
         },
         judge: judgeRandomBelowOne,
