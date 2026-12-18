@@ -210,7 +210,7 @@ export default {
     'gui.classroom.studentStatus.peerView': 'みんなのさくひんをみる',
     'gui.classroom.studentStatus.peerViewLocked': 'ていしゅつするとみられます',
     'gui.menuBar.classroomJoined': 'クラス:しゅっせきばんごう{seatNumber}',
-    'gui.menuBar.classroomManagement': 'クラスかんり...',
+    'gui.menuBar.classroomManagement': 'クラス管理...',
     'gui.menuBar.classroomSubmit': 'ていしゅつする',
     'gui.menuBar.classroomSubmitted': 'ていしゅつずみ ✓',
     'gui.menuBar.classroomReturned': 'へんきゃくずみ ✓',
