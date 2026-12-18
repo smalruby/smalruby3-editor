@@ -21,7 +21,7 @@ const {
     planMonitorAnswerComments, renderMonitorAnswersForPrompt, sanitizeForSurface, HITL_LABEL,
     normalizeDelegateBody, planDelegate, delegateRefusalMessage, normalizeDelegateInstruction, planMonitorInstructionPost,
     renderMonitorInstructionComment, openPrNumber, reviewFindingsView,
-    normalizeQuestionsRegistration, planQuestionsRegistration, rateLimitSurfaceMessage,
+    normalizeQuestionsRegistration, planQuestionsRegistration, rateLimitSurfaceMessage, assistToQuestions,
 } = require('./phases');
 
 /** 既定の GitHub の I/O（テストは deps で差し替える。実 GitHub に触るテストを書かない） */
@@ -80,6 +80,8 @@ function createAnswerStore(opts = {}) {
             entries[issue] = {
                 issue, phase: q.phase || null, round: q.round, reason: q.reason || null,
                 questions: q.questions, askedAt: new Date(now()).toISOString(), status: 'open', drafts: {},
+                // worker の頼み（#3821）。モニターは「🤝 手伝ってほしい」の欄に出す
+                ...(q.assist ? { assist: q.assist } : {}),
             };
             save();
         },
@@ -256,7 +258,7 @@ function handleQuestionsHttp(req, res, url, ctx) {
 }
 
 /**
- * worker の hitl の結果に questions があれば、置き場に置き、Issue にマーカー付きで書く（冪等）。
+ * worker の hitl の結果に questions か assist（頼み・#3821）があれば、置き場に置き、Issue にマーカー付きで書く（冪等）。
  * Issue に書けなくても置き場には置く（モニターでは答えられる。答えのコメントは別に書く）。
  * @param {number} issue
  * @param {object} result 検証済みの結果
@@ -265,21 +267,23 @@ function handleQuestionsHttp(req, res, url, ctx) {
  * @returns {Promise<{recorded:boolean, round?:number, action?:string}>}
  */
 async function recordHitlQuestions(issue, result, ctx, deps = {}) {
-    if (!result || result.signal !== 'hitl' || !Array.isArray(result.questions) || !result.questions.length) {
-        return { recorded: false };
-    }
+    if (!result || result.signal !== 'hitl') return { recorded: false };
+    // 頼み（assist・#3821）は 1 問の質問として置く（「済んだ」もいまの答えの道を通る）
+    const assist = result.assist && typeof result.assist === 'object' ? result.assist : null;
+    const questions = assist ? assistToQuestions(assist) : result.questions;
+    if (!Array.isArray(questions) || !questions.length) return { recorded: false };
     const io = { ...defaultIo(), ...deps };
-    const opts = { phase: result.phase, reason: result.reason };
+    const opts = { phase: result.phase, reason: result.reason, ...(assist ? { assist } : {}) };
     let plan = null;
     try {
-        plan = await writeQuestionsComment(ctx.cfg.repo, issue, result.questions, opts, io, await io.botToken());
+        plan = await writeQuestionsComment(ctx.cfg.repo, issue, questions, opts, io, await io.botToken());
     } catch (e) {
         ctx.log(`#${issue}: monitor questions comment failed: ${sanitizeForSurface(e.message)}`);
     }
     // Issue に書けなかったときも置く（round は 1。答えのコメントの書き込みでもう一度確かめる）
     const round = plan ? plan.round : 1;
     ctx.store.setQuestions(issue, {
-        phase: result.phase, round, reason: sanitizeForSurface(result.reason || ''), questions: result.questions,
+        phase: result.phase, round, reason: sanitizeForSurface(result.reason || ''), questions, ...(assist ? { assist } : {}),
     });
     return { recorded: true, round, action: plan ? plan.action : 'failed' };
 }

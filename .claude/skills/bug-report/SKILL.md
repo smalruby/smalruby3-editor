@@ -19,7 +19,7 @@ argument-hint: "[サブコマンド: list | show <reportId> | issue <reportId> |
 
 ## 前提
 
-- AWS クレデンシャル (devpod ワークフローでは **ホスト側**で実行する)
+- AWS クレデンシャル (devcontainer ではなく **ホスト側**で実行する)
 - リージョン: `ap-northeast-1`
 - テーブル名 / バケット名はステージで変わる:
   | リソース | prod | stg |

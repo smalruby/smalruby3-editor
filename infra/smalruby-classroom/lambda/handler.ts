@@ -1837,7 +1837,7 @@ async function buildJoinedResponse(
     // the owning class is authoritative so renames follow; pre-v2
     // assignments fall back to their own snapshot with no year.
     className: (owningGroup && owningGroup.name) || classroom.className,
-    classYear: owningGroup && typeof owningGroup.year === 'number' ? owningGroup.year : null,
+    classYear: classYearOf(owningGroup),
     assignmentName: classroom.assignmentName || null,
     seatNumber: seat.seatNumber,
     memberId: seat.memberId,
@@ -2055,7 +2055,7 @@ async function handleLookupClassroom(sourceIp: string, body: Record<string, unkn
     body: JSON.stringify({
       classroomId: classroom.classroomId,
       className: (lookupGroup && lookupGroup.name) || classroom.className,
-      classYear: lookupGroup && typeof lookupGroup.year === 'number' ? lookupGroup.year : null,
+      classYear: classYearOf(lookupGroup),
       // The class (group) the assignment belongs to, so the student can recall
       // their seat number across assignments of the same class (issue #1800).
       groupId: (lookupGroup && (lookupGroup.groupId as string)) || null,
@@ -3990,6 +3990,15 @@ async function loadSeatClassAssignments(
   return { classroom, currentExpired, group, topics, active, rows };
 }
 
+/**
+ * 生徒に見せるクラスの年度（例: 2026）。クラスに属さない課題・年度の無いクラスは null。
+ * @param group - 課題の属するクラス（無ければ null）
+ * @returns 年度か null
+ */
+function classYearOf(group: Record<string, unknown> | null | undefined): number | null {
+  return group && typeof group.year === 'number' ? group.year : null;
+}
+
 /** 課題の一覧の 1 行（課題の id・名前・トピック・授業日・自分の状態）。 */
 function classAssignmentRowOf(item: Record<string, unknown>, status: string) {
   return {
@@ -4014,8 +4023,8 @@ async function handleListClassAssignments(
     return {
       statusCode: 200,
       body: JSON.stringify({
-        groupId: null, className: classroom.className || null, topics: [], todayAssignmentId: null, assignments: [],
-        currentExpired,
+        groupId: null, className: classroom.className || null, classYear: null, topics: [], todayAssignmentId: null,
+        assignments: [], currentExpired,
       }),
     };
   }
@@ -4024,6 +4033,8 @@ async function handleListClassAssignments(
     body: JSON.stringify({
       groupId: group.groupId,
       className: group.name || classroom.className || null,
+      // classYear: 一覧の見出しの年度（#3914・足すだけ）。参加の応答の classYear と同じ値。
+      classYear: classYearOf(group),
       topics,
       todayAssignmentId: resolveTodayAssignmentId(group, active.map(item => item.classroomId as string)),
       assignments: sortClassAssignments(
