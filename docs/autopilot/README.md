@@ -2279,6 +2279,8 @@ Addressing Comments / Running DoD）なのに worker が生存していない it
 再ディスパッチ**する（`selectStalledInFlightItems` 純粋関数）。生存判定は
 **in-memory running ∪ `tmux list-sessions`** のユニオン。これで手動 inject なしに復帰する。
 
+- 一時停止中（human・auth・usage）は、起動時の `recoverOrphanedWorkers` も tick と同じく何もしない（#4158）。
+  再開のあとの tick の `recoverStalledInFlightWorkers` が拾う。
 - 実作業系 AI Status は dispatch のみが設定するため、**🙋 HITL が付いていても**「人間の番」では
   なく異常終了の残渣とみなし再開する（#972 の固着解消）。人間の判断待ち HITL（Triaging /
   Decomposing / Discussing / Awaiting Continuation / EPIC Decomposed）はこの集合に入らないので
