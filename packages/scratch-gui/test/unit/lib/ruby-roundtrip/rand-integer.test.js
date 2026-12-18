@@ -115,6 +115,42 @@ describe('Ruby Roundtrip: rand(n) with an integer (issue #2042)', () => {
     ])('does not make a block from %s', async (_name, code) => {
         expect(await canConvert(code)).toBe(false);
     });
+
+    // A literal n below 1 or a decimal is right in Ruby, so the error tells why Smalruby does not
+    // take it, instead of "the wrong instruction" (issue #4105).
+    test.each([
+        [
+            '0',
+            'rand(0)',
+            /rand\(0\) cannot be used in Smalruby.*1 or more.*In Ruby, rand\(0\) gives a decimal from 0 up to 1\).*write rand/s,
+        ],
+        [
+            '-5',
+            'rand(-5)',
+            /rand\(-5\) cannot be used in Smalruby.*In Ruby, rand\(-5\) picks an integer from 0 to 4\)/s,
+        ],
+        ['0.5', 'rand(0.5)', /rand\(0\.5\) cannot be used.*In Ruby, rand\(0\.5\) gives a decimal from 0 up to 1\)/s],
+        ['1.5', 'rand(1.5)', /rand\(1\.5\) cannot be used.*In Ruby, rand\(1\.5\) picks an integer from 0 to 0\)/s],
+        [
+            '10.0',
+            'rand(10.0)',
+            /rand\(10\.0\) cannot be used.*In Ruby, rand\(10\.0\) picks an integer from 0 to 9\)/s,
+        ],
+    ])('tells why rand(%s) cannot be used', async (_name, call, text) => {
+        const { target, runtime } = makeSpriteTarget();
+        const converter = makeConverter(target, runtime, { version: '2' });
+        expect(await converter.targetCodeToBlocks(target, `@t = ${call}`)).toBe(false);
+        expect(converter.errors).toHaveLength(1);
+        expect(converter.errors[0].text).toMatch(text);
+        expect(converter.errors[0].text).not.toMatch(/wrong instruction/);
+    });
+
+    test('a decimal is written rand only where Ruby gives a decimal', async () => {
+        const { target, runtime } = makeSpriteTarget();
+        const converter = makeConverter(target, runtime, { version: '2' });
+        await converter.targetCodeToBlocks(target, 'say(rand(-5))');
+        expect(converter.errors[0].text).not.toMatch(/write rand/);
+    });
 });
 
 describe('Japanese mode: 乱数(n) (issue #2042)', () => {

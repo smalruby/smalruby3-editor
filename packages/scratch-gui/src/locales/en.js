@@ -1399,6 +1399,10 @@ export default {
         '"{ SOURCE }" is the wrong instruction.\nCheck the spelling or use a supported block.',
     'gui.smalruby3.rubyToBlocksConverter.withScreenRefreshOutsideLoop':
         'with_screen_refresh do ... end can only be the only command in the body of until or while.\nPut it in a loop (until ... / while ...) with nothing else, or use 10.times.with_screen_refresh do / loop.with_screen_refresh do.',
+    'gui.smalruby3.rubyToBlocksConverter.randomLiteralDecimal':
+        'rand({ N }) cannot be used in Smalruby.\nThe n of rand(n) must be an integer of 1 or more (In Ruby, rand({ N }) gives a decimal from 0 up to 1).\nTo get a decimal, write rand.',
+    'gui.smalruby3.rubyToBlocksConverter.randomLiteralInteger':
+        'rand({ N }) cannot be used in Smalruby.\nThe n of rand(n) must be an integer of 1 or more (In Ruby, rand({ N }) picks an integer from 0 to { TO }).',
     'gui.smalruby3.rubyToBlocksConverter.arrayLiteralReceiver':
         '"{ METHOD }" cannot be used directly on an array literal ([...]).\nPut the array in a variable first (e.g. a = [1, 2]), then use a.{ METHOD }.',
     'gui.smalruby3.rubyToBlocksConverter.hashValueNotSupported':
@@ -2522,7 +2526,7 @@ export default {
     'gui.rubyRuntimeWarning.listLimit':
         '{expression}: an array can have up to {limit} items. {name} already has {length} items{stopped, select, yes {. It stopped here.} other {, so {result, select, add {it goes on without adding.} item {it goes on without inserting.} other {it inserts and removes the last item.}}}}',
     'gui.rubyRuntimeWarning.divisionByZero':
-        '{expression}: {operation, select, mod {the remainder of dividing by 0 cannot be found.} other {it cannot divide by 0.}} {stopped, select, yes {It stopped here.} other {It goes on with {result} as the result.}}',
+        '{expression}: {decimal, select, yes {{operation, select, mod {the remainder of dividing by 0 is {result}.} other {it divided by 0, so the result is {result}.}}{stopped, select, yes { It stopped here.} other {}}} other {{operation, select, mod {the remainder of dividing by 0 cannot be found.} other {it cannot divide by 0.}} {stopped, select, yes {It stopped here.} other {It goes on with {result} as the result.}}}}',
     'gui.rubyRuntimeWarning.textInCalculation':
         '{expression}: {count, select, two {{first} and {second} are not numbers} other {{first} is not a number}}. {stopped, select, yes {It stopped here.} other {It goes on, calculating with 0.}}',
     'gui.rubyRuntimeWarning.textToInteger':
@@ -2560,6 +2564,8 @@ export default {
     'gui.rubyRuntimeWarning.rubyNoLimit': 'In Ruby, an array has no such limit.',
     'gui.rubyRuntimeWarning.rubyZeroDivisionError':
         'In Ruby, {operation, select, mod {%} other {/}} of an integer by 0 stops with ZeroDivisionError.',
+    'gui.rubyRuntimeWarning.rubyDecimalDivision':
+        'In Ruby as well, {operation, select, mod {%} other {/}} of a decimal by 0 gives {result}.',
     'gui.rubyRuntimeWarning.rubyTextNotNumber':
         'In Ruby, a string is not read as a number: make it a number with .to_i or .to_f before calculating.',
     'gui.rubyRuntimeWarning.rubyToI': 'In Ruby, it reads the digits at the start and gives {ruby}.',

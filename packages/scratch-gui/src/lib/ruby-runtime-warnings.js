@@ -46,8 +46,9 @@ const messages = defineMessages({
     divisionByZero: {
         id: 'gui.rubyRuntimeWarning.divisionByZero',
         defaultMessage:
-            '{expression}: {operation, select, mod {the remainder of dividing by 0 cannot be found.} other {it cannot divide by 0.}} {stopped, select, yes {It stopped here.} other {It goes on with {result} as the result.}}',
-        description: 'A warning in the console of the Ruby mode when a program divides by 0 with / or % (check C3)',
+            '{expression}: {decimal, select, yes {{operation, select, mod {the remainder of dividing by 0 is {result}.} other {it divided by 0, so the result is {result}.}}{stopped, select, yes { It stopped here.} other {}}} other {{operation, select, mod {the remainder of dividing by 0 cannot be found.} other {it cannot divide by 0.}} {stopped, select, yes {It stopped here.} other {It goes on with {result} as the result.}}}}',
+        description:
+            'A warning in the console of the Ruby mode when a program divides by 0 with / or % (check C3). decimal is yes when a decimal is divided, which Ruby divides by 0 as well (Infinity, NaN)',
     },
     textInCalculation: {
         id: 'gui.rubyRuntimeWarning.textInCalculation',
@@ -147,6 +148,12 @@ const messages = defineMessages({
         defaultMessage:
             'In Ruby, {operation, select, mod {%} other {/}} of an integer by 0 stops with ZeroDivisionError.',
         description: 'Added to a runtime warning of the Ruby mode: Ruby stops when it divides by 0 (check C3)',
+    },
+    rubyDecimalDivision: {
+        id: 'gui.rubyRuntimeWarning.rubyDecimalDivision',
+        defaultMessage: 'In Ruby as well, {operation, select, mod {%} other {/}} of a decimal by 0 gives {result}.',
+        description:
+            'Added to a runtime warning of the Ruby mode: Ruby divides a decimal by 0 the same, such as 7.5 / 0 is Infinity (check C3)',
     },
     rubyTextNotNumber: {
         id: 'gui.rubyRuntimeWarning.rubyTextNotNumber',
@@ -499,16 +506,35 @@ const calculationText = ({ operation, left, right }) =>
 const isRubyInteger = (value) =>
     typeof value === 'number' ? Number.isInteger(value) : /^\s*[+-]?\d+\s*$/.test(String(value));
 
+/**
+ * Whether a value is a number as Ruby writes it (`7`, `7.5`, `"-0.5"`), not a string such as `"abc"`.
+ * @param {*} value - The value a block got.
+ * @returns {boolean} true if it is a number.
+ */
+const isRubyNumber = (value) =>
+    typeof value === 'number'
+        ? Number.isFinite(value)
+        : /^\s*[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?\s*$/i.test(String(value));
+
 DESCRIBERS.divisionByZero = (event) => {
     const { left, right } = event.values;
     const operation = event.values.operation === 'mod' ? 'mod' : 'divide';
     const stops = isRubyInteger(left) && isRubyInteger(right);
+    // Only an integer stops: `7.5 / 0` and `7 / 0.0` are Infinity (`%` NaN) in Ruby as well, so the
+    // warning does not say it "cannot divide" (issue #4105). The result is what Ruby gives, also when
+    // the stop mode stopped before the block gave it: `/` and `%` of JavaScript give the same.
+    const decimal = !stops && isRubyNumber(left) && isRubyNumber(right);
+    const result = decimal
+        ? String(operation === 'mod' ? Number(left) % Number(right) : Number(left) / Number(right))
+        : String(event.values.result);
+    let note = null;
+    if (stops) note = { message: messages.rubyZeroDivisionError, values: { operation } };
+    if (decimal) note = { message: messages.rubyDecimalDivision, values: { operation, result } };
     return {
         message: messages.divisionByZero,
-        values: { operation, result: String(event.values.result) },
+        values: { operation, result, decimal: decimal ? 'yes' : 'no' },
         expression: calculationText(event.values),
-        // Only an integer stops: `7.5 / 0` and `7 / 0.0` are Infinity (`%` NaN) in Ruby as well.
-        note: stops ? { message: messages.rubyZeroDivisionError, values: { operation } } : null,
+        note,
         rubyStops: stops,
     };
 };
