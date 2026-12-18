@@ -37,8 +37,10 @@ const CHANGING_METHODS = new Set([
 const ATTRIBUTE_METHODS = new Set(['attr_accessor', 'attr_writer', 'attr_reader']);
 // The extensions whose methods put their result in the list of a keyword: `koshien.calc_route(result: $route)`.
 const RESULT_KEYWORDS = { koshien: new Set(['result']) };
-// The Scratch blocks that set a variable or change a list.
-const VARIABLE_WRITERS = new Set(['data_setvariableto', 'data_changevariableby']);
+// The Scratch blocks that set a variable or change a list. "score を 1 ずつ変える"
+// (data_changevariableby) reads the variable before it gives a value, as `$score += 1` does: alone,
+// it does not count as an assignment, as an operator assignment of the code does not (issue #4106).
+const VARIABLE_WRITERS = new Set(['data_setvariableto']);
 const LIST_WRITERS = new Set([
     'data_addtolist',
     'data_deleteoflist',
@@ -230,7 +232,7 @@ const scratchNamesOf = (name) => {
 /**
  * Whether a name of the Ruby of a target is given a value outside its code: the variable already
  * has a value (a run before, the slider of the stage), or, for a variable of the stage (`$a`),
- * another sprite's blocks set it or the mesh may.
+ * another sprite's blocks set it ("にする", not only "ずつ変える") or the mesh may.
  * @param {object} vm - The VM.
  * @param {object} target - The target the editor shows.
  * @returns {function(string): boolean} Whether a name (`@a`, `$a`) is given a value elsewhere.

@@ -468,6 +468,37 @@ describe('Runtime warnings of the Ruby tab (Issue #2915)', () => {
         expect(await runtimeMarkerLines(driver)).toEqual([]);
     });
 
+    // The cursor line has no script to run (a comment only): nothing starts, so the rows of the last
+    // run are not taken for the warnings of this one, as for an error of the conversion (Issue #4106).
+    test('the run button on a line with no script takes the rows of the last run away', async () => {
+        await loadUri(`${uri}?tab=ruby&ruby_version=2`);
+        await fillInRubyProgram(PROGRAM);
+        await driver.executeScript('window.monacoEditor.setPosition({lineNumber: 2, column: 1});');
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await waitForRows(driver, 1);
+        await driver.wait(
+            async () => (await runtimeMarkerLines(driver)).includes(2),
+            10000,
+            'The wavy line was not put on line 2',
+        );
+
+        await driver.executeScript(
+            "const model = window.monacoEditor.getModel(); model.setValue('# memo\\n' + model.getValue());" +
+                'window.monacoEditor.setPosition({lineNumber: 1, column: 1});',
+        );
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await driver.wait(
+            () =>
+                driver.executeScript(
+                    'return document.querySelector(\'[data-testid="ruby-runtime-warnings"]\') === null;',
+                ),
+            10000,
+            'The rows of the last run stayed after a run that did not start',
+        );
+        expect(await runtimeMarkerLines(driver)).toEqual([]);
+        await findByXpath('//*[contains(text(), "This line cannot be executed.")]');
+    });
+
     // Last: the switch is kept in the browser.
     test('the switch 違反で停止 stops every script at the violation and shows the exception under its line', async () => {
         await loadUri(`${uri}?tab=ruby&ruby_version=2`);
