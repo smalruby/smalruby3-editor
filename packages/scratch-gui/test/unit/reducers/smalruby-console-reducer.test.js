@@ -78,6 +78,17 @@ describe('smalruby-console reducer', () => {
         expect(reducer(state, showSmalrubyConsoleByDefault()).visible).toBe(true);
     });
 
+    test('with the koshien practice game, hiding the console from the strip does not keep it hidden (#4041)', () => {
+        let state = reducer(undefined, toggleSmalrubyConsole({ koshienGame: true }));
+        state = reducer(state, setSmalrubyConsoleVisible(false, { koshienGame: true }));
+        expect(state).toMatchObject({ visible: false, hiddenByUser: false });
+        expect(reducer(state, showSmalrubyConsoleByDefault()).visible).toBe(true);
+        // without the game (the Japanese tab, or no koshien), the strip hides it as the user (B08)
+        state = reducer(undefined, setSmalrubyConsoleVisible(true));
+        state = reducer(state, setSmalrubyConsoleVisible(false, { koshienGame: false }));
+        expect(state.hiddenByUser).toBe(true);
+    });
+
     test('without the koshien practice game, closing with `>_` keeps it hidden in the Japanese tab (B08)', () => {
         let state = reducer(undefined, toggleSmalrubyConsole({ koshienGame: false }));
         state = reducer(state, toggleSmalrubyConsole({ koshienGame: false }));
