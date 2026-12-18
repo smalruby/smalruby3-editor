@@ -679,6 +679,7 @@ class MockClient extends KoshienClient {
             // sleep only keeps an AI that loops on turn over from spinning.
             return this._turnInterval > 0 && !this._session.over ? this._sleep(this._turnInterval * 1000) : null;
         }
+        const rivalBefore = this._session.pawnAt(this._rivalSide()).state;
         if (!this._session.over) {
             playRivalTurn(this._session, this._rivalSide(), this._strategy);
         }
@@ -701,7 +702,7 @@ class MockClient extends KoshienClient {
         } else if (info.status === 'timeup') {
             this._journalPush('event', `50ターンをすぎました（タイムアップ、スコア ${info.score}）`);
         }
-        this._journalRivalFinish(null);
+        this._journalRivalFinish(rivalBefore);
         this._journalGameOver();
         this._emitState();
         if (this._finished) {
@@ -720,13 +721,13 @@ class MockClient extends KoshienClient {
     }
 
     /**
-     * Journal the rival finishing (goal or time up) on the turn it happens.
-     * @param {?string} before - the rival's status before the turn, or null
-     *   to compare with "playing".
+     * Journal the rival finishing (goal or time up) on the turn it happens
+     * (only once: a rival that finished earlier is not journaled again).
+     * @param {string} before - the rival's status before the turn.
      */
     _journalRivalFinish(before) {
         const rival = this._session.pawnAt(this._rivalSide());
-        if (rival.state === (before || 'playing')) {
+        if (before !== 'playing' || rival.state === 'playing') {
             return;
         }
         const score = this._session.stateOf(this._rivalSide()).score;

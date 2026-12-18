@@ -659,6 +659,21 @@ test('koshien practice game after the user reached the goal', (t) => {
         st.end();
     });
 
+    t.test('the rival goal is journaled once, not on every later user turn', (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
+        connectDefault(blocks);
+        const session = blocks._client._session;
+        const rivalPawn = session._pawns[blocks._client._rivalSide() - 1];
+        [rivalPawn.x, rivalPawn.y] = session.goal;
+        blocks.turnOver({});
+        st.equal(session.pawnAt(blocks._client._rivalSide()).state, 'completed', 'the rival reached the goal');
+        blocks.turnOver({});
+        blocks.turnOver({});
+        const texts = blocks.runtime.koshienMockState.journal.map((entry) => entry.text);
+        st.equal(texts.filter((text) => text.startsWith('相手がゴールしました')).length, 1, 'journaled once');
+        st.end();
+    });
+
     t.test('stop and the green flag stop the turns the game plays on its own', async (st) => {
         const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop', turnInterval: 1 }));
         connectDefault(blocks);
