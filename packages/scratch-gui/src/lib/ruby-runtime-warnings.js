@@ -160,7 +160,7 @@ const messages = defineMessages({
         defaultMessage:
             'In Ruby, a string is not read as a number: make it a number with .to_i or .to_f before calculating.',
         description:
-            'Added to a runtime warning of the Ruby mode: Ruby does not read a string as a number in a calculation (check C4)',
+            'Added to a runtime warning of the Ruby mode: Ruby does not read a string as a number in a calculation (check C3, C4)',
     },
     rubyToI: {
         id: 'gui.rubyRuntimeWarning.rubyToI',
@@ -172,7 +172,7 @@ const messages = defineMessages({
         id: 'gui.rubyRuntimeWarning.rubyNoMethodError',
         defaultMessage: 'In Ruby, a string has no {method}, and it stops with NoMethodError.',
         description:
-            'Added to a runtime warning of the Ruby mode: a string of Ruby has no method such as floor (check C5)',
+            'Added to a runtime warning of the Ruby mode: a string of Ruby has no method such as floor or / (check C3, C5)',
     },
     rubyDomainError: {
         id: 'gui.rubyRuntimeWarning.rubyDomainError',
@@ -528,14 +528,33 @@ DESCRIBERS.divisionByZero = (event) => {
         ? String(operation === 'mod' ? Number(left) % Number(right) : Number(left) / Number(right))
         : String(event.values.result);
     let note = null;
+    let rubyStops = stops;
+    // The side that is a string not a number (`"abc" / 0`): Ruby does not divide it by 0 at all (issue #4129).
+    // Only a string: a number the block got is a Float of Ruby, also Infinity and NaN (`(7.5 / 0) / 0`).
+    const isText = (value) => typeof value === 'string' && !isRubyNumber(value);
+    let notNumber = null;
+    if (isText(left)) notNumber = 'left';
+    else if (isText(right)) notNumber = 'right';
     if (stops) note = { message: messages.rubyZeroDivisionError, values: { operation } };
     if (decimal) note = { message: messages.rubyDecimalDivision, values: { operation, result } };
+    if (notNumber === 'left' && operation === 'divide') {
+        // A string has no `/`: `"abc" / 0` of Ruby stops with NoMethodError.
+        note = { message: messages.rubyNoMethodError, values: { method: '/' } };
+        rubyStops = true;
+    } else if (notNumber === 'right') {
+        // `7 / "abc"` of Ruby stops with TypeError: a number is not divided by a string.
+        note = { message: messages.rubyTextNotNumber, values: {} };
+        rubyStops = true;
+    }
+    // `"abc" % 0` of Ruby is format, which gives "abc" and goes on: it has no word of how Ruby does it.
     return {
         message: messages.divisionByZero,
         values: { operation, result, decimal: decimal ? 'yes' : 'no' },
         expression: calculationText(event.values),
         note,
-        rubyStops: stops,
+        rubyStops,
+        notNumber,
+        leftInteger: isRubyInteger(left),
     };
 };
 
@@ -781,6 +800,13 @@ const rubyExceptionOf = (described) => {
             }
             return RUNTIME_ERROR;
         case 'C3':
+            if (described.notNumber === 'left' && described.rubyStops) {
+                return { name: 'NoMethodError', message: "undefined method '/' for an instance of String" };
+            }
+            if (described.notNumber === 'right') {
+                const kind = described.leftInteger ? 'Integer' : 'Float';
+                return { name: 'TypeError', message: `String can't be coerced into ${kind}` };
+            }
             // A decimal does not stop: `7.5 / 0` of Ruby is Infinity.
             return described.rubyStops ? { name: 'ZeroDivisionError', message: 'divided by 0' } : RUNTIME_ERROR;
         case 'C4':
