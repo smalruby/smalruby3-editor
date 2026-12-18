@@ -12,6 +12,9 @@ const SET_KOSHIEN_LOADED = 'scratch-gui/koshien-mock-panel/SET_LOADED';
 const SHOW_KOSHIEN_GAME = 'scratch-gui/koshien-mock-panel/SHOW_GAME';
 // the `>_` button (reducers/smalruby-console.js): the game comes first, so closing the console brings it back
 const CONSOLE_TOGGLE = 'scratch-gui/smalruby-console/TOGGLE';
+// the strip under the console (reducers/smalruby-console.js `setSmalrubyConsoleVisible` with `showStage`): it hides
+// the console for the stage and the sprites, so the stage is shown, not the game (#4199)
+const CONSOLE_SET_VISIBLE = 'scratch-gui/smalruby-console/SET_VISIBLE';
 
 const initialState = {
     // the koshien extension is loaded: the right column shows the practice game
@@ -33,6 +36,9 @@ const reducer = function (state, action) {
         case CONSOLE_TOGGLE:
             if (!state.stageShown) return state;
             return { ...state, stageShown: false };
+        case CONSOLE_SET_VISIBLE:
+            if (action.visible || !action.koshienGame || !action.showStage || state.stageShown) return state;
+            return { ...state, stageShown: true };
         case SET_KOSHIEN_LOADED: {
             const loaded = Boolean(action.loaded);
             if (state.loaded === loaded) return state;

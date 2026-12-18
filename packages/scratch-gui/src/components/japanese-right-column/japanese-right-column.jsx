@@ -146,13 +146,19 @@ const mapStateToProps = (state) => {
     };
 };
 
+// the strip hides the console for the stage and the sprites: with the koshien practice game, the stage is shown in
+// place of the game (#4199). The `>_` button still brings the game back (#4041).
 const mapDispatchToProps = (dispatch) => ({
-    onHideConsole: (koshienGame) => dispatch(setSmalrubyConsoleVisible(false, { koshienGame })),
+    onHideConsole: (koshienGame) => dispatch(setSmalrubyConsoleVisible(false, { koshienGame, showStage: true })),
 });
 
 // with the koshien practice game, hiding the console from the strip is not the user hiding it: the Japanese tab
 // still shows the console (#4041). `koshienGame` is not a prop of the column.
 const mergeProps = mergePropsWithKoshienGame('onHideConsole');
 
-export { JapaneseRightColumn, mergeProps as mergeJapaneseRightColumnProps };
+export {
+    JapaneseRightColumn,
+    mapDispatchToProps as mapJapaneseRightColumnDispatchToProps,
+    mergeProps as mergeJapaneseRightColumnProps,
+};
 export default connect(mapStateToProps, mapDispatchToProps, mergeProps)(JapaneseRightColumn);
