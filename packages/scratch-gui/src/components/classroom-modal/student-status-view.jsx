@@ -160,6 +160,7 @@ const Separator = () => (
  * （1300×600 で 1 行に収めるため。全体は title で読める）。
  * @param {object} props - component props
  * @param {object} props.classroomState - 生徒のセッション
+ * @param {?string} props.classDisplayName - クラスの名前（無ければセッションの値・#4142）
  * @param {?number} props.classYear - クラスの年度（無ければセッションの値・#3915）
  * @param {boolean} props.showSubmission - 提出の状態を出すか（作品を提出しないレッスンの課題では出さない）
  * @param {boolean} props.isLoading - 読み込み中
@@ -168,13 +169,14 @@ const Separator = () => (
  */
 const InfoLine = ({
     classroomState,
+    classDisplayName = classroomState.className,
     classYear = studentClassYearOf(classroomState),
     showSubmission,
     isLoading,
     onRefreshStudentStatus,
 }) => {
     const intl = useIntl();
-    const className = formatStudentClassName(classroomState.className, classYear, intl);
+    const className = formatStudentClassName(classDisplayName, classYear, intl);
     return (
         <div className={partStyles.welcomeInfo} data-testid="classroom-status-info">
             <span className={partStyles.welcomeInfoText} data-testid="classroom-status-class-name" title={className}>
@@ -210,6 +212,7 @@ const InfoLine = ({
 };
 
 InfoLine.propTypes = {
+    classDisplayName: PropTypes.string,
     classYear: PropTypes.number,
     classroomState: PropTypes.object.isRequired,
     isLoading: PropTypes.bool,
@@ -330,6 +333,7 @@ ReloadWork.propTypes = {
 
 const StudentStatusView = ({
     classroomState,
+    classDisplayName,
     classYear,
     continueOptions = null,
     hasAssignment = false,
@@ -470,6 +474,7 @@ const StudentStatusView = ({
                 {todayBadge}
             </h2>
             <InfoLine
+                classDisplayName={classDisplayName}
                 classYear={classYear}
                 classroomState={classroomState}
                 isLoading={isLoading}
@@ -608,6 +613,7 @@ const submissionShape = PropTypes.shape({
 });
 
 StudentStatusView.propTypes = {
+    classDisplayName: PropTypes.string,
     // クラスの年度。クラスの課題の一覧を読んだら、その応答の年度（#3915）。渡さなければセッションの値
     classYear: PropTypes.number,
     classroomState: PropTypes.object.isRequired,
