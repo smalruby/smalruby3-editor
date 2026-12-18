@@ -675,6 +675,9 @@ ${TOKEN_META_EMPTY}
   footer .ver code { background: var(--ap-code-bg); padding: 0 .3rem; border-radius: .2rem; }
   footer .upd-badge { padding: .05rem .55rem; font-size: var(--ap-font-xs); border: 1px solid var(--ap-update-line); background: var(--ap-update);
                       color: var(--ap-on-solid); font-weight: 600; border-radius: .3rem; }
+  /* 共有の node_modules と develop の lock のずれ（#4088）。人間待ちではないので、更新の札より控えめにする */
+  footer .deps-badge { padding: .05rem .55rem; font-size: var(--ap-font-xs); border-radius: var(--ap-radius-sm); border: 1px solid var(--ap-usage-warn);
+                       background: transparent; color: var(--ap-usage-warn-ink); white-space: nowrap; cursor: pointer; }
   /* 読み取りのトークンを使い切って Bot で読んでいるあいだの帯（#2690） */
   footer .readfb { padding: .05rem .55rem; border-radius: var(--ap-radius-sm); border: 1px solid var(--ap-usage-warn); color: var(--ap-usage-warn-ink); white-space: nowrap; }
   /* daemon の動作ログの最新の行（#2668）。入りきらないときは … で切り、押すと全文 */
@@ -824,6 +827,7 @@ ${LEARN_TASKS_CSS}</style></head><body>
 <footer id="footer">
   <span id="version" class="ver" title="稼働中コード（起動時のブランチ @ コミット）"></span>
   <button type="button" id="updbadge" class="upd-badge" style="display:none" title="tools/autopilot に更新があります">⬆️ 更新あり</button>
+  <button type="button" id="depsbadge" class="deps-badge" style="display:none" title="共有の node_modules が develop の lock と違う版です">📦 依存のずれ</button>
   <span id="readfb" class="readfb" data-testid="read-fallback" role="status" hidden></span>
   <button type="button" id="dlog" class="dlog" data-testid="daemon-log" aria-expanded="false" aria-controls="dlogtip" aria-label="daemon のログ"></button>
   <span class="keyhint"><kbd>/</kbd> 探す · <kbd>[</kbd> 開け閉め · 数字キー <kbd>1</kbd> 作業机 <kbd>2</kbd> Issues <kbd>3</kbd> 実行履歴 <kbd>4</kbd> 学び・タスク</span>
@@ -1504,6 +1508,7 @@ function setApiPop(open) {
 
 // 稼働バージョン（起動時の branch @ shortCommit）+ 更新バッジ（#885）
 let lastUpdate = null;
+let lastDeps = null;
 function renderVersion(d) {
   const v = d.version || {};
   const el = document.getElementById('version');
@@ -1523,6 +1528,16 @@ function renderVersion(d) {
     badge.textContent = '⬆️ 更新あり（' + (lastUpdate.behind || 0) + ' 件）';
   } else {
     badge.style.display = 'none';
+  }
+  // 共有の node_modules と develop の lock のずれ（#4088）。直すのは人間（自動で npm ci しない）
+  lastDeps = d.depsDrift || null;
+  const deps = document.getElementById('depsbadge');
+  if (lastDeps && lastDeps.drift) {
+    deps.style.display = '';
+    deps.textContent = lastDeps.label || '📦 依存のずれ';
+    deps.title = lastDeps.title || '';
+  } else {
+    deps.style.display = 'none';
   }
 }
 
@@ -1593,6 +1608,26 @@ function openUpdateModal() {
     + '<li>再起動する:<span class="cmd">bash tmp/autopilot_up.sh</span></li>'
     + '</ol>'
     + commitBlock + errBlock;
+  document.getElementById('updmodal').classList.add('open');
+}
+// 依存のずれの直し方（#4088）。更新手順と同じモーダルに出す。実行はせず手順だけ
+function openDepsModal() {
+  const g = lastDeps || {};
+  const reasons = (g.reasons || []).map((r) => '<li><code>' + esc(r) + '</code></li>').join('');
+  const more = (g.count || 0) > (g.reasons || []).length
+    ? '<p class="muted">ほか ' + ((g.count || 0) - (g.reasons || []).length) + ' 件</p>' : '';
+  const steps = (g.steps || []).map((t) => '<li>' + esc(t) + '</li>').join('');
+  const errBlock = g.error
+    ? '<p class="muted">⚠️ 直近の確認はエラーでした（前回の結果を表示）: ' + esc(g.error) + '</p>'
+    : '';
+  document.getElementById('updbody').innerHTML =
+    '<h3>共有の node_modules と ' + esc(g.ref || 'origin/develop') + ' の lock のずれ（' + (g.count || 0) + ' 件）</h3>'
+    + '<p>このままテストを流すと、lock と違う版の結果になります。autopilot は自動では直しません（install を同時に走らせないため）。</p>'
+    + '<h3 style="margin-top:1rem">直し方</h3><ol>' + steps + '</ol>'
+    + '<span class="cmd">cd /app &amp;&amp; npm ci</span>'
+    + '<button class="primary" onclick="copyText(&quot;cd /app &amp;&amp; npm ci&quot;)">📋 コピー</button>'
+    + '<div class="commits"><b>違う版（先頭）</b><ul>' + reasons + '</ul>' + more + '</div>'
+    + errBlock;
   document.getElementById('updmodal').classList.add('open');
 }
 function closeUpdateModal() { document.getElementById('updmodal').classList.remove('open'); }
@@ -2980,6 +3015,7 @@ document.getElementById('failcopy').onclick = copyFailureRequest;
 document.getElementById('mreload').onclick = loadLog;
 document.getElementById('modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
 document.getElementById('updbadge').onclick = openUpdateModal;
+document.getElementById('depsbadge').onclick = openDepsModal;
 document.getElementById('updclose').onclick = closeUpdateModal;
 document.getElementById('apiusage').onclick = openApiUsage;
 document.getElementById('apiclose').onclick = closeApiUsage;

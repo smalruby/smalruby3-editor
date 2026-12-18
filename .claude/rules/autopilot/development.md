@@ -49,6 +49,7 @@ paths:
 | `src/api-ledger.js` | GitHub API の呼び出しの記録の**純粋関数**（gh の引数の書きかえ・応答の頭の読み取り・記録の 1 行・集計）。`renderApiUsageHtml` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない**（#2697） | I/O・時計を持ち込まない |
 | `src/project-rest.js` | Project の項目を REST＋ETag で読むための**純粋関数**（パス・Link・応答の頭の読み取り・REST の項目を item-list の形にする・#2698） | I/O を持ち込まない（gh の呼び出しと ETag の覚えは project.js の `listItemsRest`） |
 | `src/api-ledger-io.js` | 記録の I/O（gh を走らせて追記・`withApiScope` の文脈・`/api-usage` の読み取り）。`project.js` の `gh()` と daemon から呼ぶ | 判断を書かない（api-ledger.js へ）。記録の失敗で gh の呼び出しを止めない |
+| `src/deps-drift.js` | 共有の node_modules と develop の lock のずれの判断（比べ直しの鍵・モニターの札と直し方）の**純粋関数**（#4088）。比べ方は `lockfile.js` を使う | I/O・時計を持ち込まない（lock の読み取りと時刻は daemon の `checkDepsDrift` が渡す）。`npm ci` を自動で流す判断を足さない |
 | `src/usage.js` / `src/version.js` / `src/pw-check.js` | usage ファイル読取 / 稼働バージョン・更新検知 / headless UI 確認ヘルパー | — |
 | `src/learnings.js` / `src/tasks.js` | 学び（M6/R1）・タスク（E1）の判断の**純粋関数** | phases.js と同じ（I/O・時計・乱数なし） |
 | `src/fyi-skips.js` / `src/fyi-skips-io.js` | 見送った FYI の台帳（鍵 `<分野>/<種類>`・くり返しの数え方）の**純粋関数** / 置き場（main checkout の `tmp/autopilot-fyi-skips.jsonl`）の読み書き（#3911） | 純粋関数の側に I/O・時計を持ち込まない。鍵の種類を足したら `docs/autopilot/README.md` の「見送った FYI の台帳」も直す |
