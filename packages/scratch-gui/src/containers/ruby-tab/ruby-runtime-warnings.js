@@ -259,15 +259,24 @@ class RubyRuntimeWarnings {
     }
 
     /**
-     * Another project is loaded: the rows of the last run are of its sprites, so the checks stop
-     * and the panel goes until the next run of the Ruby tab.
+     * Forget the last run: the checks stop, and the rows, the wavy lines and the panel go until the
+     * next run of the Ruby tab. Called when the program runs on another tab or in the Japanese mode,
+     * and when a run of the Ruby tab does not start (an error of the conversion): the rows of the
+     * last run would be taken for the warnings of that run (Issue #4049).
      */
-    _handleProjectLoaded() {
+    forgetRun() {
         this.stopChecks();
         this._clearTimer();
         this._rows = new Map();
         this.clearMarkers();
         this.onChange(null);
+    }
+
+    /**
+     * Another project is loaded: the rows of the last run are of its sprites, so the run is forgotten.
+     */
+    _handleProjectLoaded() {
+        this.forgetRun();
     }
 
     /**

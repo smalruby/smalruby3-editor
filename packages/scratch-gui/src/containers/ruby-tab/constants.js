@@ -33,6 +33,9 @@ const RUBY_UNASSIGNED_VARIABLE_OWNER = 'smalruby-ruby-unassigned-variable';
 // The pale paper color of the Japanese tab's editor. The same value as the design token
 // $color-japanese-paper (src/css/smalruby-tokens.css): Monaco takes its theme colors in JS.
 const JAPANESE_PAPER_COLOR = '#fbf7ec';
+// What the VM emits when the green flag did not start the program, because the Ruby could not be
+// converted to blocks: the Ruby tab forgets the warnings of the last run (Issue #4049).
+const GREEN_FLAG_NOT_STARTED = 'SMALRUBY_GREEN_FLAG_NOT_STARTED';
 
 export {
     FONT_SIZES,
@@ -51,4 +54,5 @@ export {
     RUBY_RUNTIME_WARNING_OWNER,
     RUBY_UNASSIGNED_VARIABLE_OWNER,
     JAPANESE_PAPER_COLOR,
+    GREEN_FLAG_NOT_STARTED,
 };
