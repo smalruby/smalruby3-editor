@@ -94,6 +94,14 @@ describe('KoshienPracticeDifferencesModal', () => {
         expect(screen.getByText('（練習ゲームでは見分けられないもの）')).toBeInTheDocument();
     });
 
+    test('shows the commands after the goal or the time is up as a different result (#4118)', () => {
+        renderJa(<KoshienPracticeDifferencesModal onRequestClose={jest.fn()} />);
+        const section = screen.getByTestId('koshien-practice-differences-group-differentResult');
+        expect(section).toHaveTextContent('ゴール・時間切れのあとの命令');
+        expect(section).toHaveTextContent('このラウンドではもう行動できません');
+        expect(section).toHaveTextContent('ゲームは終わりました');
+    });
+
     test('shows the parts between backquotes as code', () => {
         renderJa(<KoshienPracticeDifferencesModal onRequestClose={jest.fn()} />);
         const code = screen.getByText('NoMethodError');
