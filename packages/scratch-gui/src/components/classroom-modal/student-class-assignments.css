@@ -9,8 +9,9 @@
     min-height: 0;
 }
 
-/* 低い窓では一覧の枠だけが縮む（#3863）。縮めても 2 行ほどは見えるようにする */
-.screen > .list {
+/* 低い窓では一覧の枠だけが縮む（#3863）。縮めても 2 行ほどは見えるようにする。
+   行が 3 行より少ない一覧には付けない（中身より高い枠になり、空白ができる。data-shrink-guard は jsx が付ける） */
+.screen > .list[data-shrink-guard='true'] {
     min-height: 4.5rem;
 }
 
