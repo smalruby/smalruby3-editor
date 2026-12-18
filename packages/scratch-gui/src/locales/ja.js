@@ -2922,6 +2922,7 @@ export default {
     'gui.rubyRuntimeWarning.rubyNil': 'Ruby では nil になります。',
     'gui.rubyRuntimeWarning.rubyGrow': 'Ruby では、間を nil で埋めて配列を広げます。',
     'gui.rubyRuntimeWarning.rubyIndexTypeError': 'Ruby では TypeError で止まります。',
+    'gui.rubyRuntimeWarning.rubyIndexError': 'Ruby では IndexError で止まります。',
     'gui.rubyRuntimeWarning.rubyIndexTruncate':
         'Ruby では小数の添字は 0 のほうへ切り捨てるので、{name}[{index}] になります。',
     'gui.rubyRuntimeWarning.rubyNoLimit': 'Ruby の配列には、この上限はありません。',
@@ -2934,6 +2935,9 @@ export default {
     'gui.rubyRuntimeWarning.rubyDomainError': 'Ruby では Math::DomainError で止まります。',
     'gui.rubyRuntimeWarning.rubyRandom':
         'Ruby では rand({n}) は {decimal, select, yes {0 以上 1 未満の小数になります。} other {0 から {to} までの整数になります。}}',
+    'gui.rubyRuntimeWarning.stoppedRubyGoesOn':
+        '止めたのは「違反で停止」がオンだからで、Ruby ではここで止まりません。',
+    'gui.rubyRuntimeWarning.stoppedIndexError': 'IndexError は、Ruby の fetch で範囲の外を指したときの例外です。',
     'gui.japaneseRightColumn.program': '{name} のプログラム',
     'gui.japaneseRightColumn.stage': 'ステージ',
     'gui.japaneseRightColumn.showTargets': 'スプライトと背景を見る',

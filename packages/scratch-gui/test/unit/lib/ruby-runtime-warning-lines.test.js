@@ -58,6 +58,42 @@ describe('ruby-runtime-warning-lines', () => {
             expect(pairs.get(idOf(sprite, 'operator_divide'))).toBe(idOf(again, 'operator_divide'));
         });
 
+        // The ids of the arguments of a method are new each time the Ruby is converted, and the
+        // inputs of its definition and its calls are named by them (Issue #4053).
+        test.each([
+            [
+                'the method first',
+                ['def hit(count)', '  @x = 10 / count', 'end', '', 'when_flag_clicked do', '  hit(0)', 'end'],
+                { divide: 2, call: 6, hat: 5, definition: 1 },
+            ],
+            [
+                'the script first',
+                ['when_flag_clicked do', '  hit(0)', 'end', '', 'def hit(count)', '  @x = 10 / count', 'end'],
+                { divide: 6, call: 2, hat: 1, definition: 5 },
+            ],
+        ])('pairs the blocks of a method and its calls (%s)', async (_name, lines, expected) => {
+            const code = lines.join('\n');
+            const sprite = await convert(code);
+            const again = await convert(code);
+            const pairs = pairBlocks(blocksOf(sprite), blocksOf(again));
+            const lineOf = blockLineFinder({
+                lineOf: (id) => (pairs.has(id) ? again.getLineForBlockId(pairs.get(id)) : null),
+                getBlock: (id) => sprite.blocks[id],
+            });
+            expect(lineOf(idOf(sprite, 'operator_divide'))).toBe(expected.divide);
+            const divide = idOf(sprite, 'operator_divide');
+            const count = Object.keys(sprite.blocks).find(
+                (id) =>
+                    sprite.blocks[id].opcode === 'argument_reporter_string_number' &&
+                    sprite.blocks[id].parent === divide,
+            );
+            expect(pairs.has(count)).toBe(true);
+            expect(lineOf(count)).toBe(expected.divide);
+            expect(lineOf(idOf(sprite, 'procedures_call'))).toBe(expected.call);
+            expect(lineOf(idOf(sprite, 'event_whenflagclicked'))).toBe(expected.hat);
+            expect(lineOf(idOf(sprite, 'procedures_definition'))).toBe(expected.definition);
+        });
+
         test('pairs two scripts of the same shape in order', () => {
             const make = (prefix) => {
                 const blocks = {

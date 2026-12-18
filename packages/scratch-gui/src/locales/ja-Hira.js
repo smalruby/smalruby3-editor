@@ -2990,6 +2990,7 @@ export default {
     'gui.rubyRuntimeWarning.rubyNil': 'Ruby では nil に なります。',
     'gui.rubyRuntimeWarning.rubyGrow': 'Ruby では、あいだを nil で うめて はいれつを ひろげます。',
     'gui.rubyRuntimeWarning.rubyIndexTypeError': 'Ruby では TypeError で とまります。',
+    'gui.rubyRuntimeWarning.rubyIndexError': 'Ruby では IndexError で とまります。',
     'gui.rubyRuntimeWarning.rubyIndexTruncate':
         'Ruby では しょうすうの そえじは 0 の ほうへ きりすてるので、{name}[{index}] に なります。',
     'gui.rubyRuntimeWarning.rubyNoLimit': 'Ruby の はいれつには、この じょうげんは ありません。',
@@ -3003,6 +3004,10 @@ export default {
     'gui.rubyRuntimeWarning.rubyDomainError': 'Ruby では Math::DomainError で とまります。',
     'gui.rubyRuntimeWarning.rubyRandom':
         'Ruby では rand({n}) は {decimal, select, yes {0 いじょう 1 みまんの しょうすうに なります。} other {0 から {to} までの せいすうに なります。}}',
+    'gui.rubyRuntimeWarning.stoppedRubyGoesOn':
+        'とめたのは「いはんでていし」が オンだからで、Ruby では ここで とまりません。',
+    'gui.rubyRuntimeWarning.stoppedIndexError':
+        'IndexError は、Ruby の fetch で はんいの そとを さしたときの れいがいです。',
     'gui.japaneseRightColumn.program': '{name} のプログラム',
     'gui.japaneseRightColumn.stage': 'ステージ',
     'gui.japaneseRightColumn.showTargets': 'スプライトとはいけいをみる',

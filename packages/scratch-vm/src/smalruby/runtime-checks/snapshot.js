@@ -68,8 +68,10 @@ const valuesOf = (blocks, blockId, target, thread) => {
         if (ARGUMENT_REPORTERS.has(block.opcode) && fields.VALUE && thread) {
             const name = fields.VALUE.value;
             add(`arg:${name}`, () => {
-                const value = thread.getParam(name);
-                return value === null ? null : { kind: 'argument', name, ...cutText(value) };
+                // Outside a call (the body of a method run by itself) the block reads 0, as
+                // scratch3_procedures does: tell the value the block read.
+                const param = thread.getParam(name);
+                return { kind: 'argument', name, ...cutText(param === null ? 0 : param) };
             });
         }
         for (const inputName of Object.keys(block.inputs || {})) {
