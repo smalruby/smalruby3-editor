@@ -2068,7 +2068,30 @@ bin/autopilot-worktree create <issue> --full        # npm install + build:dev �
 bin/autopilot-worktree path <issue>                 # パス表示
 bin/autopilot-worktree remove <issue> [--delete-branch]
 bin/autopilot-worktree list
+bin/autopilot-worktree check-deps [<worktree>]      # 共有の node_modules が lock と同じか
 ```
+
+**セッションの worktree（#4084）**: 人間と対話するセッションの AI・そのサブエージェントも、同じ軽量の worktree を
+Issue の番号なしで作る。素の `git worktree add` は node_modules が無く、単体テストを流せない（RED を確かめられない）ので使わない。
+
+```bash
+bin/autopilot-worktree create --name <名前>                         # origin/develop を detach で見る
+bin/autopilot-worktree create --name <名前> --detach <ref>          # ある commit を detach で見る
+bin/autopilot-worktree create --name <名前> --branch <既存ブランチ>  # PR の取りこみ・ぶつかりの解消
+bin/autopilot-worktree create --name <名前> -b <新ブランチ> [<base>] # 新しいブランチ（既定 base: origin/develop）
+bin/autopilot-worktree path --name <名前>
+bin/autopilot-worktree remove --name <名前> [--delete-branch]
+```
+
+置き場は `.autopilot-worktrees/<名前>`。名前は英数字で始まり英数字・`.`・`_`・`-` だけで、`issue-<N>`（worker の置き場）は使えない。
+用意するもの（node_modules・prepare の生成物・`.env` の写し・infra の依存）は worker と同じ。`--full` も使える。
+
+**共有の node_modules と lock のずれ（#4084）**: 軽量の worktree の root の `node_modules` は main checkout のもの（人間と共有）で、
+develop の lock より古いことがある。worktree を作るとき（worker・セッションとも）、main の `node_modules/.package-lock.json`
+（入っている版）と worktree の `package-lock.json` を `tools/autopilot/src/lockfile.js` で比べ、ずれていれば理由と直し方を
+warn に出す（作業は止めない）。直し方は、ほかで `npm install` / `npm ci` が走っていないことを確かめてから main で
+`npm ci` を 1 回流す（同時に走らせない）。ブランチで lock を変えた（依存を足した）ときは `--full` を使う。
+いつでも `bin/autopilot-worktree check-deps .` で確かめられる（ずれ = 終了コード 1）。
 
 軽量モードは `.env` をコピーし `node_modules`/dist を main checkout へ symlink するので、
 `npm install` / `build:dev` 無しで即作業できる（`@smalruby/*` は main の dist に解決される）。

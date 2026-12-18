@@ -70,6 +70,13 @@ tools/autopilot/bin/author-permissions --filter "${AUTOPILOT_REPO:-smalruby/smal
 - 変える分野の「人間から学んだこと」（`docs/autopilot/learned/<area>.md`。`learnedRuleFilesFor`・
   `tools/autopilot/src/learnings.js`。`general.md` はいつも）があれば先に読み、そこに書かれた意図に沿って決める。
 - プロジェクト規約（`CLAUDE.md` / `.claude/rules`）に従う。**[RED] テストを先に書き失敗を確認 → [GREEN] 実装 → [PASS]**。
+- **RED を飛ばさない・証拠を残す（#4084）**: テストを足したら、**実装の前に**そのテストファイルを流して落ちることを確かめ、
+  落ちたテストの名前（と落ちた理由を 1 行）を控える。控えは PR 本文の「## RED の確認」に書く
+  （例: `✖ create --name -b makes a named worktree ...（--name を知らない）`）。落ちなかったテストは、何も確かめていないので直す。
+  テストを流せないとき（node_modules が無い・lock とずれている）は、黙って飛ばさず、PR 本文にそう書く。
+  共有の node_modules が lock とずれているかは `bin/autopilot-worktree check-deps .` で分かる（worktree を作るときも warn が出る）。
+- **既にあるテストの期待値を変えたら、PR 本文の「## 期待値を変えたテスト」に、どのテストを・なぜ変えたかを書く**（#4084）。
+  実装に合わせてテストを曲げて GREEN にしない。期待値が誤っていた・仕様が変わった・作りを動かしただけ、のどれかを理由に書く。
 - ローカルで流すのは**関連する直接のテストファイルだけ** + lint（**`bin/lint-changed`** で変えたファイルだけ。ルートの `npm run lint` の全体は流さない・全体は CI）。ディレクトリ全体や `npm test` は流さない（`CLAUDE.md` の「ローカルで流すテストの範囲」。全体実行は PR の CI で。どうしても全体の結果が要るときだけ例外で、理由を書く）。
 - 重い処理は `.claude/rules/parallel-work.md` の「重い処理の一覧」を読んでから流す（jest は `npm exec jest -- --runInBand <file>` でファイルを指定、dev server を 2 つ立てない、終わったらブラウザ・webpack の残りを確かめる）。
 - **翻訳キーを足したら `en.js` / `ja.js` / `ja-Hira.js` の 3 ファイルすべてに入れる**
@@ -172,6 +179,7 @@ workflow のファイルは repo の secrets を使って CI で動く。worker 
 - **ベースブランチ**: `--base` は **`$AUTOPILOT_BASE_BRANCH`（既定 `develop`）** を使う。daemon が Issue 本文の
   `autopilot-base:` ディレクティブや「## ベースブランチ」宣言を読み、worktree もこの base から分岐させて渡す。
   EPIC のサブ Issue を親 epic ブランチに積むケースで使う。宣言が無ければ develop。
+- 本文に、上の「## RED の確認」（と、あれば「## 期待値を変えたテスト」）を入れる（#4084）。
 - 本文に **`Closes #<issue>`**（merge で leaf を自動 Close = merge-progression）。
   **ただし 🧱 infra の Issue は `Refs #<issue>`**（`Closes` / `Fixes` を書かない）。develop への
   merge では閉じず、prod デプロイの成功で `Deploy Infra` workflow が閉じる（閉じた時点で後続の
