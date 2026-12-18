@@ -42,7 +42,7 @@ section>p,section>ul{max-width:52em}
 .shot{display:block;width:420px;max-width:100%;height:auto;border:1px solid var(--border);border-radius:.5rem;margin:8px 0}
 code{background:var(--bg);border-radius:3px;padding:0 3px}
 .hosts{min-width:560px}.hosts code{white-space:nowrap}.hosts th{white-space:nowrap}
-.hosts code.wrap{white-space:normal;-webkit-box-decoration-break:clone;box-decoration-break:clone}.host span{white-space:nowrap}
+.hosts code.wrap{display:inline-block;white-space:normal;padding:0 3px 0 calc(1.5em + 3px);text-indent:-1.5em}.host span{white-space:nowrap}
 .hosts .use{min-width:12em}
 .nowrap{white-space:nowrap}
 .pill{white-space:nowrap}
@@ -71,6 +71,8 @@ button.btn{font-family:inherit;cursor:pointer}
 
 // A host name longer than this may wrap (the S3 buckets). The others stay on one line: splitting every host
 // let the column of the hosts get as narrow as its longest part, and short hosts broke ("assets.scratch.mit." / "edu").
+// A wrapped one is one box whose second line is indented (.hosts code.wrap), so its second line
+// ("ap-northeast-1.amazonaws.com") does not look like another host listed under it in the same cell.
 const WRAP_HOST_LENGTH = 40;
 
 /**
