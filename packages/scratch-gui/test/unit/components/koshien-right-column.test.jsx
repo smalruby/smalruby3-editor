@@ -75,6 +75,23 @@ describe('KoshienRightColumn', () => {
         expect(screen.getByTestId('koshien-right-column-game').style.minWidth).toBe('calc(360px + 0.125rem)');
     });
 
+    // #4038: the words and the name are in one box that wraps (koshien-right-column.css), and the link
+    // stays out of it, on its right
+    test('the words of the strip are in their own box, apart from the link', () => {
+        renderWithIntl(
+            <KoshienRightColumn gameInColumn stageSize="small" targetName="スプライト1">
+                <div>sprites</div>
+            </KoshienRightColumn>,
+            ja,
+            'ja',
+        );
+        const program = screen.getByTestId('koshien-right-column-program');
+        expect(program).toHaveTextContent('スプライト1・ステージは隠れています。');
+        expect(program.querySelector('b')).toHaveTextContent('スプライト1');
+        expect(program).not.toContainElement(screen.getByTestId('koshien-right-column-show-targets'));
+        expect(screen.getByTestId('koshien-right-column-strip')).toContainElement(program);
+    });
+
     test('the strip link shows the stage and the sprites', () => {
         const onShowStage = jest.fn();
         renderWithIntl(

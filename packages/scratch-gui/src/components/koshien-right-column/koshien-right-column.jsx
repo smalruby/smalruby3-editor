@@ -8,6 +8,7 @@ import { showKoshienStage, isKoshienGameInColumn } from '../../reducers/koshien-
 import stripStyles from '../japanese-right-column/japanese-right-column.css';
 import KoshienPracticeGame from '../koshien-practice-game/koshien-practice-game.jsx';
 import styles from '../studuino-right-column/studuino-right-column.css';
+import koshienStyles from './koshien-right-column.css';
 
 // the runtime event of the koshien extension on every change of the practice game (KoshienBlocks.MOCK_STATE_EVENT)
 const MOCK_STATE_EVENT = 'KOSHIEN_MOCK_STATE';
@@ -97,13 +98,13 @@ const KoshienRightColumn = ({
             </div>
             {gameInColumn ? (
                 <div className={stripStyles.strip} data-testid="koshien-right-column-strip">
-                    <span className={stripStyles.program}>
+                    <span className={koshienStyles.program} data-testid="koshien-right-column-program">
                         {isStage ? (
                             intl.formatMessage(messages.hiddenStage)
                         ) : (
                             <FormattedMessage
                                 {...messages.hidden}
-                                values={{ name: <b className={stripStyles.name}>{targetName || ''}</b> }}
+                                values={{ name: <b className={koshienStyles.name}>{targetName || ''}</b> }}
                             />
                         )}
                     </span>
