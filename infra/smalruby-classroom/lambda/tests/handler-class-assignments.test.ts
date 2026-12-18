@@ -836,6 +836,17 @@ describe('参加コードで同じクラスの別の課題に入ると、前の�
     expect(findRow('ClassroomMemberships', { classroomId: 'other', memberId: 'seat-05' })!.movedAt).toBeUndefined();
   });
 
+  test('生きていない課題（アーカイブ・TTL 切れ）の行には書かない', async () => {
+    tables.Classrooms.push(classroom('c5', { joinCode: 'abc238', ttl: Math.floor(Date.now() / 1000) - 60 }));
+    tables.ClassroomMemberships = [
+      member('c4', 5, { classSeatId: CSID }),
+      member('c5', 5, { classSeatId: CSID }),
+    ];
+    const res = await join({ joinCode: 'abc235', seatNumber: 5, classSeatId: CSID });
+    expect(res.status).toBe(200);
+    expect(moveRows()).toHaveLength(0);
+  });
+
   test('classSeatId を送らない（新しく作った）参加では、前の行を探さない', async () => {
     const res = await join({ joinCode: 'abc235', seatNumber: 5 });
     expect(res.status).toBe(200);

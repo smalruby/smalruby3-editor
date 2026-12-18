@@ -1765,11 +1765,8 @@ async function markClassSeatMovedElsewhere(
   classroom: Record<string, unknown>, classSeatId: string, now: string,
 ): Promise<void> {
   try {
-    const nowSec = Math.floor(Date.now() / 1000);
-    const siblings = (await listAssignmentsInGroups([classroom.groupId as string]))
-      .filter(item => item.classroomId !== classroom.classroomId && isLiveAssignment(item, nowSec))
-      .sort((a, b) => (assignmentRecency(a) < assignmentRecency(b) ? 1 : -1))
-      .slice(0, PENDING_KICK_MAX_ASSIGNMENTS);
+    const siblings = (await recentLiveAssignmentsInGroup(classroom.groupId as string))
+      .filter(item => item.classroomId !== classroom.classroomId);
     const rows = (await Promise.all(siblings.map(item => queryAll({
       TableName: MEMBERSHIPS_TABLE,
       KeyConditionExpression: 'classroomId = :cid',
@@ -2001,7 +1998,7 @@ async function handleListMembers(identity: TeacherIdentity, classroomId: string)
       role: item.role,
       joinedAt: item.joinedAt,
       lastActiveAt: item.lastActiveAt || null,
-      // 一覧から別の課題へ移った前の課題の行（#4030）。任意フィールド。GUI は着席に数えない
+      // 一覧から別の課題へ移った・参加コードで別の課題に入った前の課題の行（#4030・#4044）。任意フィールド。GUI は着席に数えない
       movedAt: typeof item.movedAt === 'string' ? item.movedAt : null,
       hasSubmission: !!submission,
       submissionStatus: submission?.status || null,
@@ -4232,7 +4229,8 @@ async function handleMakeTodayLesson(
 }
 
 /**
- * 一覧から別の課題へ移ったあと、前の課題の自分の行に「移った」印 `movedAt` を書く（#4030）。
+ * 一覧から別の課題へ移ったあと（#4030）・参加コードで同じクラスの別の課題に入ったあと（#4044）、
+ * 前の課題の自分の行に「移った」印 `movedAt` を書く。
  * 前の行とトークンは、同じ印（classSeatId）で戻れるように残すので、前の画面の verify-session が
  * `lastActiveAt` を新しくしても、［いまの様子］（presence）が前の課題に数えないようにする。
  * 印は、戻る移動・参加し直し（行をまるごと書き直す Put）と、席を立つ（行を消す）で自然に消える。
@@ -4415,16 +4413,26 @@ async function handleGetSwitchKickRequest(
   };
 }
 
+/**
+ * クラスの生きた課題のうち、直近に触れた 50 件（GET /kick-requests/pending と同じ上限）を新しい順に返す。
+ * ［いまの様子］（presence）が数える範囲で、参加コードで入ったときに「移った」印を書く範囲（#4044）も同じにする。
+ * @param groupId - クラス
+ * @returns 直近に触れた生きた課題（新しい順・最大 50 件）
+ */
+async function recentLiveAssignmentsInGroup(groupId: string): Promise<Record<string, unknown>[]> {
+  const nowSec = Math.floor(Date.now() / 1000);
+  return (await listAssignmentsInGroups([groupId]))
+    .filter(item => isLiveAssignment(item, nowSec))
+    .sort((a, b) => (assignmentRecency(a) < assignmentRecency(b) ? 1 : -1))
+    .slice(0, PENDING_KICK_MAX_ASSIGNMENTS);
+}
+
 async function handleGetGroupPresence(
   identity: TeacherIdentity, groupId: string,
 ): Promise<APIGatewayProxyStructuredResultV2> {
   await getManageableGroup(identity, groupId);
   // 30 秒ごとに読まれるので、直近に触れた課題 50 件まで（GET /kick-requests/pending と同じ上限）。
-  const nowSec = Math.floor(Date.now() / 1000);
-  const assignments = (await listAssignmentsInGroups([groupId]))
-    .filter(item => isLiveAssignment(item, nowSec))
-    .sort((a, b) => (assignmentRecency(a) < assignmentRecency(b) ? 1 : -1))
-    .slice(0, PENDING_KICK_MAX_ASSIGNMENTS);
+  const assignments = await recentLiveAssignmentsInGroup(groupId);
   const rows = (await Promise.all(assignments.map(item => queryAll({
     TableName: MEMBERSHIPS_TABLE,
     KeyConditionExpression: 'classroomId = :cid',
