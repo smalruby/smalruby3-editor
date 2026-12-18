@@ -1,8 +1,8 @@
 // The practice game of the Smalruby Koshien in the right column (#3640, docs/design-system/code-tab.md
 // 「甲子園の練習ゲームの右の列」): adding the extension makes the column the practice game, `>_` shows the
 // console alone and closing it brings the game back, the strip shows the stage and the button brings the game
-// back, and the green flag while the stage is shown shows the game. The Japanese tab shows the console, and
-// leaving it brings back what the column showed before (#3741).
+// back, and the green flag while the stage is shown shows the game. The Japanese tab shows the console first,
+// with the button of the game (#4208), and leaving it brings back what the column showed before (#3741).
 import path from 'path';
 import SeleniumHelper from '../helpers/selenium-helper';
 
@@ -37,13 +37,13 @@ const isTabSelected = (testId) =>
 const isCodeTabSelected = () =>
     driver.executeScript(`return document.querySelector('[role="tab"]')?.getAttribute('aria-selected') === 'true'`);
 
-// to the Japanese tab (its column is the console, with no button of the game) and back to the Code tab
+// to the Japanese tab (its column is the console first, with the button of the game #4208) and back to the Code tab
 const throughJapaneseTab = async () => {
     await clickByTestId('gui-tab-japanese');
     await waitFor(() => isTabSelected('gui-tab-japanese'), 'The Japanese tab was not opened');
     await waitFor(() => existsByTestId('smalruby-console'), 'The Japanese tab did not show the console');
     expect(await existsByTestId('koshien-right-column-game')).toBe(false);
-    expect(await existsByTestId('koshien-practice-game-button')).toBe(false);
+    expect(await existsByTestId('koshien-practice-game-button')).toBe(true);
     await driver.executeScript(`document.querySelector('[role="tab"]').click()`);
     await waitFor(() => isCodeTabSelected(), 'The Code tab was not opened');
     await sleep(500);
@@ -173,6 +173,50 @@ describe('Koshien practice game in the right column', () => {
         await throughJapaneseTab();
         expect(await existsByTestId('smalruby-console')).toBe(true);
         expect(await existsByTestId('koshien-right-column-game')).toBe(false);
+
+        expect(await getLogs()).toEqual([]);
+    });
+
+    // docs/design-system/code-tab.md「タブを移ったとき」: the Japanese tab shows the console first, and the button
+    // of the game turns its column into the practice game, as in the Code tab (#4208)
+    test('the button shows the practice game in the Japanese tab too', async () => {
+        await loadUri(`${uri}?locale=ja`);
+        await clickByTestId('extension-button');
+        await clickText('スモウルビー甲子園');
+        await sleep(1000);
+        await waitFor(() => existsByTestId('koshien-right-column-game'), 'The practice game is not in the column');
+
+        await clickByTestId('gui-tab-japanese');
+        await waitFor(() => isTabSelected('gui-tab-japanese'), 'The Japanese tab was not opened');
+        await waitFor(() => existsByTestId('smalruby-console'), 'The Japanese tab did not show the console');
+        expect(await existsByTestId('koshien-right-column-game')).toBe(false);
+
+        // the button: the practice game with the strip, in place of the console
+        await clickByTestId('koshien-practice-game-button');
+        await waitFor(
+            () => existsByTestId('koshien-right-column-game'),
+            'The button did not show the game in the Japanese tab',
+        );
+        expect(await existsByTestId('smalruby-console')).toBe(false);
+        expect(await existsByTestId('koshien-right-column-strip')).toBe(true);
+
+        // `>_`: the console alone; closing it brings the game back
+        await clickByTestId('smalruby-console-button');
+        await waitFor(() => existsByTestId('smalruby-console'), '`>_` did not show the console');
+        expect(await existsByTestId('koshien-right-column-game')).toBe(false);
+        await clickByTestId('smalruby-console-button');
+        await waitFor(
+            () => existsByTestId('koshien-right-column-game'),
+            'Closing the console did not bring the game',
+        );
+        expect(await existsByTestId('smalruby-console')).toBe(false);
+
+        // back to the Code tab: the game stays
+        await driver.executeScript(`document.querySelector('[role="tab"]').click()`);
+        await waitFor(() => isCodeTabSelected(), 'The Code tab was not opened');
+        await sleep(500);
+        expect(await existsByTestId('koshien-right-column-game')).toBe(true);
+        expect(await existsByTestId('smalruby-console')).toBe(false);
 
         expect(await getLogs()).toEqual([]);
     });
