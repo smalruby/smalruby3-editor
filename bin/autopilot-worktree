@@ -658,6 +658,12 @@ prepare_worktree() {
     fi
 }
 
+# オプションに値が続くかを確かめる（`require_value "$@"` の形で呼ぶ）。値が無いと、`set -e` のもとで
+# 次の `shift` が失敗して、何も出さずに終了コード 1 で終わるため（#4084 のレビュー）。
+require_value() {
+    [[ $# -ge 2 ]] || { echo "error: $1 needs a value" >&2; exit 2; }
+}
+
 # セッションの worktree の名前を確かめる（Issue #4084）。英数字で始まり、英数字・`.`・`_`・`-` だけ。
 # `issue-<N>` は worker の置き場と取り合うので断る。`/` や `..` でパスの外へ出さない。
 valid_session_name() {
@@ -685,11 +691,12 @@ cmd_create_session() {
     local name="" mode="detach" ref="origin/develop" new_branch="" full=false
     while [[ $# -gt 0 ]]; do
         case "$1" in
-            --name) name="${2-}"; shift ;;
-            --detach) mode="detach"; ref="${2-}"; shift ;;
-            --branch) mode="branch"; ref="${2-}"; shift ;;
+            --name) require_value "$@"; name="$2"; shift ;;
+            --detach) require_value "$@"; mode="detach"; ref="$2"; shift ;;
+            --branch) require_value "$@"; mode="branch"; ref="$2"; shift ;;
             -b)
-                mode="new"; new_branch="${2-}"; ref="origin/develop"; shift
+                require_value "$@"
+                mode="new"; new_branch="$2"; ref="origin/develop"; shift
                 if [[ $# -gt 1 && "${2}" != -* ]]; then ref="$2"; shift; fi
                 ;;
             --full) full=true ;;
@@ -842,7 +849,7 @@ cmd_remove() {
     local issue="" name="" del_branch=false
     while [[ $# -gt 0 ]]; do
         case "$1" in
-            --name) name="${2-}"; shift ;;
+            --name) require_value "$@"; name="$2"; shift ;;
             --delete-branch) del_branch=true ;;
             *) issue="$1" ;;
         esac

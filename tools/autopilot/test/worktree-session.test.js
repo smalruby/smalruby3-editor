@@ -199,3 +199,18 @@ test('check-deps exits 1 on drift and 0 when node_modules matches', (t) => {
     runOk(same.main, same.env, ['create', '--name', 's', '-b', 'fix/s']);
     assert.strictEqual(run(same.main, same.env, ['check-deps', path.join(same.root, 's')]).status, 0);
 });
+
+test('an option without its value is refused with a message, not a silent exit', (t) => {
+    const { main, env } = setup(t);
+    for (const args of [
+        ['create', '--name'],
+        ['create', '--name', 'x', '--detach'],
+        ['create', '--name', 'x', '--branch'],
+        ['create', '--name', 'x', '-b'],
+        ['remove', '--name'],
+    ]) {
+        const r = run(main, env, args);
+        assert.strictEqual(r.status, 2, `${args.join(' ')} should exit 2:\n${r.stderr}`);
+        assert.match(r.stderr, /needs a value/, `${args.join(' ')} should say what is missing`);
+    }
+});
