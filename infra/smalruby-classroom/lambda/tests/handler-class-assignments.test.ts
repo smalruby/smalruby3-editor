@@ -551,6 +551,14 @@ describe('POST /classrooms/{id}/switch', () => {
     expect(findRow('ClassroomMemberships', { classroomId: 'c2', memberId: 'seat-05' })!.movedAt).toEqual(expect.any(String));
   });
 
+  test('いまの課題へ「移る」と、いまの行に movedAt を書かない（トークンが新しくなり条件で断られる）', async () => {
+    const res = await sw('c1');
+    expect(res.status).toBe(200);
+    const row = findRow('ClassroomMemberships', { classroomId: 'c1', memberId: 'seat-05' })!;
+    expect(row.sessionToken).toBe(res.body.sessionToken);
+    expect(row.movedAt).toBeUndefined();
+  });
+
   test('前の課題の画面が verify-session を呼んでも movedAt は消えない', async () => {
     await sw('c2');
     const verify = await call('POST', '/classrooms/verify-session', { token: STUDENT });
