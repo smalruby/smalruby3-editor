@@ -37,7 +37,8 @@ const messages = defineMessages({
     stopped: {
         id: 'gui.koshienPracticeGame.stopped',
         defaultMessage: 'Stopped',
-        description: 'State of the practice game in its heading: the game is over without the goal',
+        description:
+            'State of the practice game in its heading: the game is over without the goal, or the stop button stopped the AI',
     },
     howToStart: {
         id: 'gui.koshienPracticeGame.howToStart',
@@ -59,6 +60,8 @@ const BODY_GAPS = 4 * 6;
 const JOURNAL_MIN_HEIGHT = 48;
 const MIN_TILE = 4;
 const TIP_DELAY_MS = 300;
+// The turns of a match (the 50 turn limit of the published rules, MAX_TURN of the mock world in scratch-vm)
+const LAST_TURN = 50;
 
 /**
  * The size of a cell of the board: the board is as wide as the body, but not so high that the scores and
@@ -80,14 +83,24 @@ const boardTileSize = ({ width, height, rest }, cells) => {
 /**
  * The state of the game for the small label in the heading.
  * @param {?object} game - The game of the snapshot.
+ * @param {boolean} [stopped] - The AI does not run any more though the game is not over (the stop button, or
+ *   an error): the board and the journal stay to be read until the next green flag (#4042).
  * @returns {string} One of notStarted, playing, goal, stopped.
  */
-const gameStateOf = (game) => {
+const gameStateOf = (game, stopped = false) => {
     if (!game) return 'notStarted';
-    if (!game.over) return 'playing';
+    if (!game.over) return stopped ? 'stopped' : 'playing';
     const me = game.pawns.find((pawn) => pawn.isUser);
     return me && me.status === 'completed' ? 'goal' : 'stopped';
 };
+
+/**
+ * The turn shown under the board. Once the time is up the mock world has moved on to turn 51, but the
+ * match has only 50 turns: the label stops at the last turn (#4039). The world's turn is not changed.
+ * @param {object} game - The game of the snapshot.
+ * @returns {number} The turn to show, at most the last turn.
+ */
+const shownTurnOf = (game) => Math.min(game.turn, LAST_TURN);
 
 /**
  * Follows the size of an element.
@@ -203,7 +216,7 @@ const KoshienPracticeGame = ({ snapshot = null }) => {
 
     const me = game && game.pawns.find((pawn) => pawn.isUser);
     const rival = game && game.pawns.find((pawn) => !pawn.isUser);
-    const state = gameStateOf(game);
+    const state = gameStateOf(game, Boolean(snapshot && snapshot.stopped));
 
     let tip = null;
     if (
@@ -305,7 +318,7 @@ const KoshienPracticeGame = ({ snapshot = null }) => {
                         </div>
                         <div className={styles.scoreRow} ref={scoreRef}>
                             <span data-testid="koshien-practice-game-turn">
-                                {`${intl.formatMessage(panelMessages.turn)} ${game.turn} / 50`}
+                                {`${intl.formatMessage(panelMessages.turn)} ${shownTurnOf(game)} / ${LAST_TURN}`}
                             </span>
                             <span className={styles.viewRow}>
                                 <button
@@ -424,5 +437,5 @@ KoshienPracticeGame.propTypes = {
     }),
 };
 
-export { boardTileSize, gameStateOf };
+export { boardTileSize, gameStateOf, shownTurnOf };
 export default KoshienPracticeGame;

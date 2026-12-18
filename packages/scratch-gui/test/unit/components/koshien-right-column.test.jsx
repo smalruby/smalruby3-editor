@@ -11,6 +11,7 @@ import { KoshienPracticeGameButton } from '../../../src/components/koshien-pract
 import KoshienPracticeGame, {
     boardTileSize,
     gameStateOf,
+    shownTurnOf,
 } from '../../../src/components/koshien-practice-game/koshien-practice-game.jsx';
 import { KoshienRightColumn } from '../../../src/components/koshien-right-column/koshien-right-column.jsx';
 import ja from '../../../src/locales/ja';
@@ -85,6 +86,23 @@ describe('KoshienRightColumn', () => {
         // its own width (the board, the scores, the texts) is not counted for the width of the column
         expect(game.style.contain).toBe('inline-size');
         expect(game.style.minWidth).toBe('calc(240px + 0.125rem)');
+    });
+
+    // #4038: the words and the name are in one box that wraps (koshien-right-column.css), and the link
+    // stays out of it, on its right
+    test('the words of the strip are in their own box, apart from the link', () => {
+        renderWithIntl(
+            <KoshienRightColumn gameInColumn stageSize="small" targetName="スプライト1">
+                <div>sprites</div>
+            </KoshienRightColumn>,
+            ja,
+            'ja',
+        );
+        const program = screen.getByTestId('koshien-right-column-program');
+        expect(program).toHaveTextContent('スプライト1・ステージは隠れています。');
+        expect(program.querySelector('b')).toHaveTextContent('スプライト1');
+        expect(program).not.toContainElement(screen.getByTestId('koshien-right-column-show-targets'));
+        expect(screen.getByTestId('koshien-right-column-strip')).toContainElement(program);
     });
 
     test('the strip link shows the stage and the sprites', () => {
@@ -183,6 +201,45 @@ describe('KoshienPracticeGame', () => {
         expect(gameStateOf(fakeSnapshot().game)).toBe('playing');
         expect(gameStateOf(fakeSnapshot({ over: true, pawns: [pawn({ status: 'completed' })] }).game)).toBe('goal');
         expect(gameStateOf(fakeSnapshot({ over: true, pawns: [pawn({ status: 'timeup' })] }).game)).toBe('stopped');
+        // the stop button (or an error) stopped the AI before the end of the game (#4042)
+        expect(gameStateOf(fakeSnapshot().game, true)).toBe('stopped');
+        expect(gameStateOf(fakeSnapshot({ over: true, pawns: [pawn({ status: 'completed' })] }).game, true)).toBe(
+            'goal',
+        );
+    });
+
+    test('after the stop button: the board, the turn and the journal stay, and it says stopped (#4042)', () => {
+        renderWithIntl(<KoshienPracticeGame snapshot={{ ...fakeSnapshot(), stopped: true }} />, ja, 'ja');
+        expect(screen.getByTestId('koshien-practice-game-canvas')).toBeInTheDocument();
+        expect(screen.getByTestId('koshien-practice-game')).toHaveTextContent('ターン 3 / 50');
+        expect(screen.getByTestId('koshien-practice-game-journal').children).toHaveLength(2);
+        expect(screen.getByTestId('koshien-practice-game-state')).toHaveTextContent('止めました');
+        expect(screen.queryByTestId('koshien-practice-game-not-started')).toBeNull();
+    });
+
+    // after the time is up the mock world is on turn 51: the label must not go past the 50 turns (#4039)
+    test('the turn never goes past the last turn', () => {
+        expect(shownTurnOf(fakeSnapshot({ turn: 13 }).game)).toBe(13);
+        expect(shownTurnOf(fakeSnapshot({ turn: 50 }).game)).toBe(50);
+        expect(shownTurnOf(fakeSnapshot({ turn: 51, over: true }).game)).toBe(50);
+        renderWithIntl(
+            <KoshienPracticeGame
+                snapshot={fakeSnapshot({ turn: 51, over: true, pawns: [pawn({ status: 'timeup' })] })}
+            />,
+        );
+        expect(screen.getByTestId('koshien-practice-game-turn')).toHaveTextContent(/50 \/ 50$/);
+    });
+
+    test('the turn of a game going on or won is shown as it is', () => {
+        const { unmount } = renderWithIntl(<KoshienPracticeGame snapshot={fakeSnapshot({ turn: 3 })} />);
+        expect(screen.getByTestId('koshien-practice-game-turn')).toHaveTextContent(/ 3 \/ 50$/);
+        unmount();
+        renderWithIntl(
+            <KoshienPracticeGame
+                snapshot={fakeSnapshot({ turn: 13, over: true, pawns: [pawn({ status: 'completed' })] })}
+            />,
+        );
+        expect(screen.getByTestId('koshien-practice-game-turn')).toHaveTextContent(/ 13 \/ 50$/);
     });
 
     // 1300×600 with the middle stage: the body is 362 wide and about 460 high, so a board as wide as the

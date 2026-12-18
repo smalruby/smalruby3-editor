@@ -4,6 +4,7 @@ import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import { STAGE_DISPLAY_SIZES } from '../../lib/layout-constants.js';
 import { getStageDimensions } from '../../lib/screen-utils.js';
+import { isKoshienGameAvailable } from '../../reducers/koshien-mock-panel.js';
 import { setSmalrubyConsoleVisible } from '../../reducers/smalruby-console.js';
 import { SmalrubyConsoleSlot } from '../smalruby-console/smalruby-console-slot.jsx';
 import styles from './japanese-right-column.css';
@@ -136,12 +137,21 @@ const mapStateToProps = (state) => {
         isStage: Boolean(stage && editingTarget && stage.id === editingTarget),
         targetName: sprite ? sprite.name : null,
         consoleVisible: state.scratchGui.smalrubyConsole.visible,
+        koshienGame: isKoshienGameAvailable(state),
     };
 };
 
 const mapDispatchToProps = (dispatch) => ({
-    onHideConsole: () => dispatch(setSmalrubyConsoleVisible(false)),
+    onHideConsole: (koshienGame) => dispatch(setSmalrubyConsoleVisible(false, { koshienGame })),
 });
 
-export { JapaneseRightColumn };
-export default connect(mapStateToProps, mapDispatchToProps)(JapaneseRightColumn);
+// with the koshien practice game, hiding the console from the strip is not the user hiding it: the Japanese tab
+// still shows the console (#4041). `koshienGame` is not a prop of the column.
+const mergeProps = ({ koshienGame, ...stateProps }, dispatchProps, ownProps) => ({
+    ...ownProps,
+    ...stateProps,
+    onHideConsole: () => dispatchProps.onHideConsole(koshienGame),
+});
+
+export { JapaneseRightColumn, mergeProps as mergeJapaneseRightColumnProps };
+export default connect(mapStateToProps, mapDispatchToProps, mergeProps)(JapaneseRightColumn);
