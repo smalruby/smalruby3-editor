@@ -141,6 +141,7 @@ const { readClaudeUsage } = require('./usage');
 const { teeDaemonLog, daemonLogSince } = require('./daemon-log');
 const scheduler = require('./scheduler');
 const { readVersion, checkAutopilotUpdate } = require('./version');
+const { depsDriftKey, depsDriftStatus } = require('./deps-drift');
 const project = require('./project');
 const apiLedgerIo = require('./api-ledger-io');
 // 学び（M6/R1）とタスク（E1）の I/O。daemon からは tick と HTTP の 2 か所でつなぐだけ（EPIC #2384）
@@ -154,6 +155,7 @@ const {
 const { epicTopicBranch } = require('./release-merge');
 // EPIC ごとの進み具合と現在地（#2388）。判断は epic-summary.js / current-status.js、I/O は current-status-job.js
 const { buildStatusMaterial, groupItemsByEpic } = require('./epic-summary');
+const { topicFastForwardPlan } = require('./epic-followup');
 const currentStatusJob = require('./current-status-job');
 // モニターで答える（ui-policy §8 の U1・U2）。判断は phases.js、置き場・HTTP・GitHub のつなぎは monitor-answers.js
 const monitorAnswers = require('./monitor-answers');
@@ -180,6 +182,39 @@ async function ensureWorktree(issue, pr, base) {
     await execFileP(WORKTREE_BIN, args, { maxBuffer: 16 * 1024 * 1024 });
     const { stdout } = await execFileP(WORKTREE_BIN, ['path', String(issue)], { encoding: 'utf8' });
     return stdout.trim();
+}
+
+/**
+ * 新しいブランチを topic から切る前に、topic を develop へ早送りする（#3905）。
+ * 「<EPIC> のフォローアップ」の topic は、元の EPIC が develop に入る前に develop から作るので、子に着手する
+ * （元の EPIC が develop に入った）ころには元の EPIC のコードが入っていない。topic に独自のコミットが無く
+ * develop より遅れているときだけ、Bot で fast-forward の push をする（判断は {@link topicFastForwardPlan}）。
+ * 失敗しても着手は止めない（ログに残し、いまの topic から切る）。
+ * @param {string|null} baseBranch 宣言 base
+ * @param {Function} log
+ * @param {object} [deps] { execFileP, botGitBin, cwd }（テスト用の差し替え）
+ * @returns {Promise<{action:string, reason:string}>}
+ */
+async function fastForwardTopicBase(baseBranch, log, deps = {}) {
+    const exec = deps.execFileP || execFileP;
+    const botGit = deps.botGitBin || BOT_GIT_BIN;
+    const opts = { cwd: deps.cwd || project.REPO_ROOT, maxBuffer: 16 * 1024 * 1024 };
+    if (typeof baseBranch !== 'string' || !baseBranch.startsWith('topic/')) return { action: 'none', reason: 'topic 宛てではない' };
+    try {
+        await exec('git', ['fetch', '-q', 'origin', DEFAULT_BASE_BRANCH, baseBranch], opts);
+        const { stdout } = await exec('git', ['rev-list', '--left-right', '--count',
+            `origin/${baseBranch}...origin/${DEFAULT_BASE_BRANCH}`], opts);
+        const [ahead, behind] = String(stdout).trim().split(/\s+/).map(Number);
+        const plan = topicFastForwardPlan({ base: baseBranch, defaultBase: DEFAULT_BASE_BRANCH, ahead, behind });
+        if (plan.action !== 'fast-forward') return plan;
+        // refspec に + を付けない（fast-forward でなければ GitHub が断る）
+        await exec(botGit, ['push', 'origin', `origin/${DEFAULT_BASE_BRANCH}:refs/heads/${baseBranch}`], opts);
+        log(`${baseBranch} を ${DEFAULT_BASE_BRANCH} へ早送りした（${plan.reason}）`);
+        return plan;
+    } catch (e) {
+        log(`${baseBranch} の早送りをしなかった: ${sanitizeForSurface(e.message)}`);
+        return { action: 'none', reason: 'error' };
+    }
 }
 
 /**
@@ -1165,6 +1200,7 @@ function rememberHandOff(state, issue, intents) {
  * `state.running` を失う一方、tmux の worker セッションは別プロセスなので生き残りうる。
  * この関数は起動時に 1 度だけ呼ばれ、items を fetch してから
  * {@link recoverStalledInFlightWorkers}（定常 tick と共通の core）に委譲する。
+ * 一時停止中（`state.paused`）は何もしない（#4158）。
  * @param {object} cfg
  * @param {object} state daemon の可変状態
  * @param {function} log
@@ -1172,6 +1208,12 @@ function rememberHandOff(state, issue, intents) {
  * @returns {Promise<{issue:number, phase:string}[]>} 再ディスパッチした孤児
  */
 async function recoverOrphanedWorkers(cfg, state, log, deps = {}) {
+    // 一時停止中（human / auth / usage）は worker を起こさない（#4158）。tick の `if (state.paused) return` と同じ形。
+    // 再開のあとの tick の recoverStalledInFlightWorkers が拾うので、取りこぼしは無い。
+    if (state.paused) {
+        log(`orphan recovery: paused (${state.pausedBy || 'human'}) — 再ディスパッチしない（再開のあとの tick で拾う）`);
+        return [];
+    }
     const listItemsFn = deps.listItems || project.listItems;
     const readToken = deps.readToken || project.readToken;
     let items;
@@ -1320,17 +1362,65 @@ async function checkForUpdate(cfg, state, log, deps = {}) {
 }
 
 /**
+ * 共有の node_modules（`<repoRoot>/node_modules/.package-lock.json`）と、origin の既定ブランチの
+ * `package-lock.json` を比べ、state.depsDrift に反映する（#4088）。判断は deps-drift.js の純粋関数。
+ * 更新の確認（checkForUpdate）が fetch したあとに呼ぶので、ここでは fetch しない。
+ * lock の blob と入っている版の更新時刻が前回と同じなら比べ直さない。読めないときは前回の結果を残し、
+ * error だけ載せる（一時的な失敗で札を消さない）。直すこと（npm ci）は自動で流さない。
+ * @param {object} cfg
+ * @param {object} state daemon の可変状態（state.depsDrift を書き換える）
+ * @param {function} log
+ * @param {object} [deps] { lockBlobId, readLock, installedMtime, readInstalled }（テスト用）
+ */
+async function checkDepsDrift(cfg, state, log, deps = {}) {
+    const ref = `origin/${cfg.updateBranch || DEFAULT_BASE_BRANCH}`;
+    const installedPath = path.join(cfg.repoRoot, 'node_modules', '.package-lock.json');
+    const git = (args) => execFileP('git', ['-C', cfg.repoRoot, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    const lockBlobId = deps.lockBlobId || (async (r) => (await git(['rev-parse', `${r}:package-lock.json`])).stdout.trim());
+    const readLock = deps.readLock || (async (r) => JSON.parse((await git(['show', `${r}:package-lock.json`])).stdout));
+    const installedMtime = deps.installedMtime || (() => {
+        try { return fs.statSync(installedPath).mtimeMs; } catch { return null; }
+    });
+    const readInstalled = deps.readInstalled || (() => {
+        try { return JSON.parse(fs.readFileSync(installedPath, 'utf8')); } catch { return null; }
+    });
+    const prev = state.depsDrift || null;
+    const checkedAt = nowOf(cfg);
+    try {
+        const key = depsDriftKey(await lockBlobId(ref), installedMtime());
+        if (key && prev && !prev.error && prev.key === key) {
+            state.depsDrift = { ...prev, checkedAt };
+            return;
+        }
+        const status = depsDriftStatus({ installed: readInstalled(), lock: await readLock(ref), checkedAt, ref });
+        state.depsDrift = { ...status, key };
+        if (status.drift && !(prev && prev.drift)) {
+            log(`deps drift: shared node_modules differs from ${ref} package-lock.json (${status.count} entries)`);
+        }
+    } catch (e) {
+        const error = sanitizeForSurface(e.message || String(e), 200);
+        state.depsDrift = prev
+            ? { ...prev, checkedAt, error }
+            : { ...depsDriftStatus({ installed: null, lock: null, checkedAt, ref, error }), key: null };
+    }
+}
+
+/**
  * 起動直後に 1 回 + 以降 UPDATE_CHECK_INTERVAL_MS 間隔で更新検知を回す（#885）。
  * タイマーは unref して daemon の終了を妨げない。deps はテスト用に差し替え可能。
  * @returns {Promise<object|undefined>} 生成したタイマー（テスト用）
  */
 async function startUpdateChecks(cfg, state, log, deps = {}) {
-    await checkForUpdate(cfg, state, log, deps).catch((e) => log(`update check error: ${e.message}`));
+    // 更新の確認が fetch した origin の lock で、共有の node_modules のずれも見る（#4088）
+    const checkDeps = deps.checkDeps || checkDepsDrift;
+    const once = async () => {
+        await checkForUpdate(cfg, state, log, deps).catch((e) => log(`update check error: ${e.message}`));
+        await checkDeps(cfg, state, log).catch((e) => log(`deps drift check error: ${e.message}`));
+    };
+    await once();
     const interval = cfg.updateCheckMs || UPDATE_CHECK_INTERVAL_MS;
     const setIntervalFn = deps.setInterval || setInterval;
-    const t = setIntervalFn(() => {
-        checkForUpdate(cfg, state, log, deps).catch((e) => log(`update check error: ${e.message}`));
-    }, interval);
+    const t = setIntervalFn(() => { once(); }, interval);
     if (t && t.unref) t.unref();
     return t;
 }
@@ -1587,6 +1677,8 @@ async function dispatchInScope(item, cfg, state, log) {
         let baseBranch = DEFAULT_BASE_BRANCH;
         const declared = directives.base;
         if (declared) { baseBranch = declared; log(`#${item.issue}: base branch = ${baseBranch} (declared)`); }
+        // 新しいブランチを topic から切るときは、独自のコミットの無い topic を develop へ早送りする（#3905）
+        if (!pr) await fastForwardTopicBase(baseBranch, (m) => log(`#${item.issue}: ${m}`));
         const cwd = await ensureWorktree(item.issue, pr, baseBranch);
         // base 追従（#950/#953）: 新ブランチ作業フェーズ（implement・pr なし）も PR ブランチ作業フェーズ
         // （review / address-review・pr あり）も、着手時に作業ブランチを最新 base へ merge して stale
@@ -3567,6 +3659,7 @@ function boardResponse(cfg, state) {
         usageOverrides: state.usageOverrides || {},
         version: state.version || null,
         autopilotUpdate: state.autopilotUpdate || null,
+        depsDrift: state.depsDrift || null,
         items: state.board ? state.board.items : [],
         history: state.history || [],
         // EPIC ごとのまとめと現在地（#2388）
@@ -3661,6 +3754,7 @@ function statusResponse(cfg, state) {
         usageOverrides: state.usageOverrides || {},
         version: state.version || null,
         autopilotUpdate: state.autopilotUpdate || null,
+        depsDrift: state.depsDrift || null,
         running: [...state.running.entries()].map(([issue, v]) => ({ issue, phase: v.phase })),
         monitorQuestions: state.answerStore ? state.answerStore.list() : [],
     };
@@ -4148,7 +4242,7 @@ async function main(opts = {}) {
         // issue → この daemon が直前に反映した結果の実作業系 AI Status（受け渡しと stalled の区別・#2582）
         handOffs: new Map(),
         usagePause: null, usageOverrides: {},
-        version: null, autopilotUpdate: null,
+        version: null, autopilotUpdate: null, depsDrift: null,
         daemonLog: logHolder.daemonLog,
     };
     // モニターの操作の失敗（#2873。直近の 50 件は再起動しても残し、daemon のログの該当の行を添える・#2875）と、
@@ -4273,6 +4367,7 @@ module.exports = {
     applyLabelHealing, applyAfterWaitLabels, collectHitlAfterWaits, collectStaleWaits, unresolvedAfterFor,
     applyDecomposeSubIssueSetup,
     applyFollowUpEnroll,
+    fastForwardTopicBase,
     isGateItem, collectGateContexts, checkAuthHealth, REAUTH_HINT, BOOT_REAUTH_HINT,
     bootProjectInfo, humanPauseFilePath, persistHumanPause, restoreHumanPause,
     recordAuthFailure, handleProcessError, installProcessSafetyNet,
@@ -4281,7 +4376,7 @@ module.exports = {
     updateClaudeUsage, applyUsagePause, forceResumeUsage, boardResponse, statusResponse, startHttp,
     httpTokenFilePath, writeHttpTokenFile, removeOwnedFile, portInUse,
     statusMaterialResponse,
-    checkForUpdate, startUpdateChecks,
+    checkForUpdate, startUpdateChecks, checkDepsDrift,
     ensureCheckpointCommit, readContinuationFromWorktree, applyCheckpointHandling,
     collectContinuationContexts, checkpointEscalationBody,
     followBaseBranch,

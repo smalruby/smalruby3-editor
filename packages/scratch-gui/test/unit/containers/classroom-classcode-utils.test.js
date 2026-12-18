@@ -2,6 +2,7 @@ import {
     initialStudentPhase,
     decideClasscodeAction,
     decideTeacherSelectionSync,
+    decideUrlLookupAction,
     resolveAutoJoinCode,
 } from '../../../src/containers/classroom-classcode-utils.js';
 
@@ -58,6 +59,19 @@ describe('decideClasscodeAction', () => {
             decideClasscodeAction({ sessionToken: 'tok', joinCode: 'oldcde', classroomId: null }, 'newcde'),
         ).toEqual({ type: 'fresh_join', code: 'newcde' });
     });
+
+    // 課題を移ったあとのセッションは参加コードを持たない（#3603）。URL の参加コードが
+    // いまの課題のものかは lookup の classroomId で確かめるまで分からない。
+    test('returns maybe_same_class when the session moved to another assignment (no joinCode)', () => {
+        expect(
+            decideClasscodeAction({ sessionToken: 'tok-b', joinCode: null, classroomId: 'cid-b' }, 'bbbbbb'),
+        ).toEqual({
+            type: 'maybe_same_class',
+            leaveSessionToken: 'tok-b',
+            leaveClassroomId: 'cid-b',
+            code: 'bbbbbb',
+        });
+    });
 });
 
 describe('decideTeacherSelectionSync (#1199)', () => {
@@ -81,6 +95,16 @@ describe('decideTeacherSelectionSync (#1199)', () => {
             type: 'leave',
             leaveSessionToken: 'tok-a',
             leaveClassroomId: 'cid-a',
+        });
+    });
+
+    test('leaves a session that moved to another assignment (no joinCode) as before', () => {
+        expect(
+            decideTeacherSelectionSync({ sessionToken: 'tok-b', joinCode: null, classroomId: 'cid-b' }, 'bbbbbb'),
+        ).toEqual({
+            type: 'leave',
+            leaveSessionToken: 'tok-b',
+            leaveClassroomId: 'cid-b',
         });
     });
 
@@ -136,5 +160,40 @@ describe('initialStudentPhase', () => {
     // 空けた直後に 401 が返り「セッションが無効になりました」が出てしまう。
     test('URL の参加コードが別のクラスなら、古いセッションを確かめずに参加画面から始める', () => {
         expect(initialStudentPhase(session, 'zzzzzz')).toBe('student-join');
+    });
+
+    // 移ったあとのセッションは、lookup で同じ課題と分かるまで確かめない（#3603）。
+    test('課題を移ったあとのセッション（参加コードなし）は、参加画面から始めて lookup で確かめる', () => {
+        expect(initialStudentPhase({ ...session, joinCode: null }, 'abcdef')).toBe('student-join');
+    });
+});
+
+// `?classcode=` の URL の課題を lookup したあと、いまのセッションでどうするか（#3603・#3607）。
+describe('decideUrlLookupAction', () => {
+    const session = { sessionToken: 'tok-b', classroomId: 'c-b', groupId: 'g1', joinCode: null };
+    const lookup = (classroomId, groupId = 'g1') => ({ classroomId, groupId, assignmentName: '課題A' });
+
+    test('いまの課題そのものなら return（おかえりなさいへ戻る）', () => {
+        expect(decideUrlLookupAction(session, lookup('c-b'))).toEqual({ type: 'return' });
+    });
+
+    test('同じクラスのほかの課題なら、席を空けずに switch で移る', () => {
+        expect(decideUrlLookupAction(session, lookup('c-a'))).toEqual({
+            type: 'switch',
+            to: { classroomId: 'c-a', name: '課題A' },
+        });
+    });
+
+    test('ほかのクラスの課題なら leave（席を空けて番号選び）', () => {
+        expect(decideUrlLookupAction(session, lookup('c-x', 'g2'))).toEqual({ type: 'leave' });
+    });
+
+    test('クラスが分からない（セッションか lookup に groupId が無い）なら leave', () => {
+        expect(decideUrlLookupAction({ ...session, groupId: null }, lookup('c-a'))).toEqual({ type: 'leave' });
+        expect(decideUrlLookupAction(session, lookup('c-a', null))).toEqual({ type: 'leave' });
+    });
+
+    test('lookup の答えが無いなら leave', () => {
+        expect(decideUrlLookupAction(session, null)).toEqual({ type: 'leave' });
     });
 });

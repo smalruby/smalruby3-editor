@@ -64,6 +64,7 @@ const BugReportModal = () => {
     const intl = useIntl();
     const modalVisible = useSelector((state) => state.scratchGui.bugReport?.modalVisible);
     const view = useSelector((state) => state.scratchGui.bugReport?.view);
+    const prefillDescription = useSelector((state) => state.scratchGui.bugReport?.prefillDescription);
     const vm = useSelector((state) => state.scratchGui.vm);
     const projectTitle = useSelector((state) => state.scratchGui.projectTitle);
     const scratchBlocks = useSelector((state) => state.scratchGui.blockDisplay?.scratchBlocks);
@@ -123,6 +124,8 @@ const BugReportModal = () => {
     useEffect(() => {
         if (!modalVisible) return;
         setError(null);
+        // The description another part of the editor wrote (the Japanese tab · #2379).
+        if (prefillDescription) setDescription(prefillDescription);
         const effectiveToken = idToken || getDevLoginToken();
         if (!hasConsent()) {
             setPhase('consent');

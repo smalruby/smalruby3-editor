@@ -11,7 +11,7 @@ import {fileURLToPath} from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = path.join(ROOT, '.devcontainer', 'smalruby-jp.sh');
-const EXAMPLE = path.join(ROOT, '.devcontainer', 'devcontainer.json.example');
+const EXAMPLE = path.join(ROOT, '.devcontainer', 'compose.mounts.yml.example');
 const POST_CREATE = path.join(ROOT, '.devcontainer', 'post-create.sh');
 const README = path.join(ROOT, '.devcontainer', 'README.md');
 
@@ -92,7 +92,8 @@ test('smalruby-jp.sh keeps the other settings and adds nothing twice', () => {
 
 test('the template, post-create.sh and README tell how to use /smalruby.jp', () => {
     const example = readFileSync(EXAMPLE, 'utf8');
-    assert.match(example, /^\s*\/\/ ,"source=\$\{localEnv:HOME\}\/smalruby\.github\.com,target=\/smalruby\.jp,type=bind"$/m);
+    // 書ける bind（read_only を付けない）。devcontainer.json の mounts には書かない（readonly が捨てられる・T14）
+    assert.match(example, /^\s*# - \{type: bind, source: "\$\{HOME\}\/smalruby\.github\.com", target: \/smalruby\.jp\}$/m);
     // 失敗しても post-create 全体を止めない（後ろのコミットのフックの設定まで進める）
     assert.match(readFileSync(POST_CREATE, 'utf8'), /\.devcontainer\/smalruby-jp\.sh \\\n\s*\|\| echo /);
     const readme = readFileSync(README, 'utf8');
