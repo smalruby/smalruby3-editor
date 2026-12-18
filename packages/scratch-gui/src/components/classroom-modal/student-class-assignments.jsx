@@ -7,7 +7,11 @@ import {
     isClassAssignmentDateUndecided,
     lessonDateLabel,
 } from '../../lib/classroom-class-assignments.js';
-import { classAssignmentsYearOf, formatStudentClassName } from '../../lib/classroom-class-label.js';
+import {
+    classAssignmentsClassNameOf,
+    classAssignmentsYearOf,
+    formatStudentClassName,
+} from '../../lib/classroom-class-label.js';
 import { standardTimeNumbers } from '../../lib/classroom-standard-assignments.js';
 import KickRequestConfirmDialog from './kick-request-confirm-dialog.jsx';
 import styles from './student-class-assignments.css';
@@ -69,6 +73,7 @@ StatusBadge.propTypes = { status: PropTypes.string };
  * 画面の決まりは docs/classroom/ui-ux.md の「クラスの課題を選ぶ」。
  * @param {object} props - component props
  * @param {?object} props.classAssignments - GET /classrooms/{id}/class-assignments の応答
+ * @param {?string} props.classDisplayName - クラスの名前（ストリーム・おかえりなさいと同じ値）。一覧の応答に名前があればそちらを使う（#4196）
  * @param {?number} props.classYear - クラスの年度（参加したときの値）。一覧の応答に年度があればそちらを使う（#3915）
  * @param {?string} props.currentClassroomId - いま開いている課題
  * @param {?string} props.currentName - いま開いている課題の名前（保存期限が切れたことを知らせる 1 行に出す・#3877）
@@ -92,6 +97,7 @@ StatusBadge.propTypes = { status: PropTypes.string };
  */
 const StudentClassAssignments = ({
     classAssignments,
+    classDisplayName = null,
     classYear = null,
     currentClassroomId,
     currentName = null,
@@ -266,8 +272,10 @@ const StudentClassAssignments = ({
         <div className={styles.screen} data-testid="student-class-assignments">
             <div className={partStyles.welcomeInfo}>
                 <span className={partStyles.welcomeInfoText}>
+                    {/* 一覧の応答に名前が無いとき（古い API・壊れた値）は、ストリーム・おかえりなさいと同じく
+                        参加したときの名前に戻す（見出しを空にしない・#4196） */}
                     {formatStudentClassName(
-                        classAssignments?.className || '',
+                        classAssignmentsClassNameOf(classAssignments, classDisplayName),
                         classAssignmentsYearOf(classAssignments, classYear),
                         intl,
                     )}
@@ -520,6 +528,8 @@ StudentClassAssignments.propTypes = {
         topics: PropTypes.arrayOf(PropTypes.string),
         assignments: PropTypes.arrayOf(PropTypes.object),
     }),
+    // クラスの名前（ストリーム・おかえりなさいと同じ値。一覧の応答に名前が無いときに使う・#4196）
+    classDisplayName: PropTypes.string,
     // クラスの年度（ほかの生徒の画面と同じく、クラス名の後ろに「2026年度」と付ける）
     classYear: PropTypes.number,
     currentClassroomId: PropTypes.string,

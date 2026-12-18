@@ -317,6 +317,22 @@ describe('ClassroomModal with the class stream', () => {
             expect(screen.getByTestId('student-class-assignments')).toHaveTextContent('6年1組 改 2027 school year');
         });
 
+        test('the class assignment list heading keeps the name from joining when the list returns none (#4196)', () => {
+            renderModal({
+                classroomState,
+                classAssignments: { groupId: 'g1', classYear: 2027, assignments: [] },
+                phase: 'student-class-assignments',
+                onBackFromClassAssignments: noop,
+                onCancelSwitch: noop,
+                onCancelSwitchKick: noop,
+                onConfirmSwitchKick: noop,
+                onSelectClassAssignment: noop,
+                onSubmitThenSwitch: noop,
+                onSwitchWithoutSubmit: noop,
+            });
+            expect(screen.getByTestId('student-class-assignments')).toHaveTextContent('6年1組 2027 school year');
+        });
+
         test('a list from an older API without a name keeps the name from joining', () => {
             renderModal({ classroomState, classAssignments: { groupId: 'g1', classYear: 2026, assignments: [] } });
             expect(screen.getByTestId('stub-status-view')).toHaveAttribute('data-class-name', '6年1組');
