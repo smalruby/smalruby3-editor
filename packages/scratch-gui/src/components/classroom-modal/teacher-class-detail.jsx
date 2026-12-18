@@ -2,7 +2,7 @@ import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { isLessonDateUndecided, localDateKey } from '../../lib/classroom-class-list-summary.js';
+import { isAssignmentExpired, isLessonDateUndecided, localDateKey } from '../../lib/classroom-class-list-summary.js';
 import { sanitizeEntryName } from '../../lib/classroom-download-utils.js';
 import {
     canVerifyGoogleShare,
@@ -43,6 +43,7 @@ import ClassroomStatusIcon, {
 import ClassroomTab from './classroom-tab.jsx';
 import ErrorDisplay from './error-display.jsx';
 import LessonSeatTile, { lessonSeatMessages } from './lesson-seat-tile.jsx';
+import { HourglassIcon } from './retention-icons.jsx';
 import SeatColorLegend, {
     LESSON_SEAT_COLOR_ITEMS,
     MEMBER_SEAT_COLOR_ITEMS,
@@ -365,6 +366,11 @@ const TeacherClassDetail = ({
     // Retention (issue #1052/#1049): red only within 7 days (R4 — same as the
     // board rows, #1301 B4). Further out the deadline is a small grey line.
     const retentionUrgent = retentionLevel(selectedClassroom && selectedClassroom.expiresAt) === 'warning';
+    // 期限の切れた課題（#4059）: もう対処できないので赤にせず、ボードの開いた中（#4043）と同じ
+    // 灰色の地と砂時計の 1 行にする。過ぎた日付を「期限を過ぎると」の未来の形で書かない。
+    const retentionExpired = retentionUrgent && isAssignmentExpired(selectedClassroom, Date.now());
+    // 日付は利用者の言葉（intl）の書式にそろえる（ボードと同じ。ブラウザのロケールを使わない）。
+    const expiresAtLabel = selectedClassroom.expiresAt ? intl.formatDate(new Date(selectedClassroom.expiresAt)) : '';
 
     // Google Classroom share is posted with this teacher's own Google account,
     // so a class co-teacher who is not a teacher of the linked course cannot
@@ -811,36 +817,54 @@ const TeacherClassDetail = ({
                     ) : null}
                     {/* 保存期限（#1303 D1・R4）: ふだんは灰色の小さな 1 行。
                                 残り 7 日以内のときだけ赤い警告と「全作品ダウンロード」を
-                                日付の右に出す（課題一覧の行と同じ扱い）。狭い幅では
+                                日付の右に出す（課題一覧の行と同じ扱い）。期限が切れたら
+                                赤にせず、灰色の地と砂時計の 1 行にする（#4059）。狭い幅では
                                 「ダウンロードして保存してください」を省略する。 */}
                     {selectedClassroom.expiresAt && (!compactHeader || retentionUrgent) && (
                         <div
                             className={classNames(styles.expiresAtText, {
-                                [styles.expiresAtWarning]: retentionUrgent,
+                                [styles.expiresAtWarning]: retentionUrgent && !retentionExpired,
+                                [styles.expiresAtExpired]: retentionExpired,
                             })}
+                            data-expiry={retentionExpired ? 'expired' : retentionUrgent ? 'near' : null}
                             data-testid="classroom-detail-expires-at"
                         >
-                            <span className={styles.expiresAtDate}>
-                                <FormattedMessage
-                                    defaultMessage="Kept until: {date}"
-                                    description="Retention deadline in assignment detail"
-                                    id="gui.classroom.teacherDetail.expiresAt"
-                                    values={{
-                                        date: new Date(selectedClassroom.expiresAt).toLocaleDateString(),
-                                    }}
-                                />
-                            </span>
+                            {retentionExpired ? null : (
+                                <span className={styles.expiresAtDate}>
+                                    <FormattedMessage
+                                        defaultMessage="Kept until: {date}"
+                                        description="Retention deadline in assignment detail"
+                                        id="gui.classroom.teacherDetail.expiresAt"
+                                        values={{ date: expiresAtLabel }}
+                                    />
+                                </span>
+                            )}
                             {retentionUrgent && (
                                 <span className={styles.expiresAtAlert} data-testid="classroom-retention-banner">
-                                    <span className={styles.expiresAtAlertMark}>{'⚠'}</span>
-                                    <FormattedMessage
-                                        defaultMessage={
-                                            'Once the deadline passes, this assignment ' +
-                                            'and its submissions are deleted automatically.'
-                                        }
-                                        description="Inline retention warning next to the deadline"
-                                        id="gui.classroom.teacherDetail.retentionInline"
-                                    />
+                                    {retentionExpired ? (
+                                        <span className={styles.expiresAtExpiredMark}>
+                                            <HourglassIcon />
+                                        </span>
+                                    ) : (
+                                        <span className={styles.expiresAtAlertMark}>{'⚠'}</span>
+                                    )}
+                                    {retentionExpired ? (
+                                        <FormattedMessage
+                                            defaultMessage="Past retention date ({date}). It will be deleted automatically soon."
+                                            description="Line in assignment detail whose retention date has passed (#4059)"
+                                            id="gui.classroom.teacherDetail.retentionExpiredInline"
+                                            values={{ date: expiresAtLabel }}
+                                        />
+                                    ) : (
+                                        <FormattedMessage
+                                            defaultMessage={
+                                                'Once the deadline passes, this assignment ' +
+                                                'and its submissions are deleted automatically.'
+                                            }
+                                            description="Inline retention warning next to the deadline"
+                                            id="gui.classroom.teacherDetail.retentionInline"
+                                        />
+                                    )}
                                     <span className={styles.expiresAtHint}>
                                         <FormattedMessage
                                             defaultMessage="Download them to keep a copy."
@@ -848,6 +872,7 @@ const TeacherClassDetail = ({
                                             id="gui.classroom.teacherDetail.retentionInlineHint"
                                         />
                                     </span>
+                                    {/* 先生の提出の一覧は ttl で絞らないので、行が消えるまではダウンロードできる（#4043）。 */}
                                     <button
                                         className={styles.expiresAtDownload}
                                         data-testid="classroom-retention-banner-download"

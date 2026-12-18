@@ -46,6 +46,7 @@ import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
 import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
 import ErrorDisplay from './error-display.jsx';
+import { HourglassIcon, WarningIcon } from './retention-icons.jsx';
 import SharedAssignmentCatalog from './shared-assignment-catalog.jsx';
 import { breadcrumbMessages } from './teacher-breadcrumbs.jsx';
 import { yearSectionLine } from './teacher-class-card.jsx';
@@ -363,28 +364,6 @@ const withCurrentSeats = (classroom, data) =>
     data && typeof classroom.studentCount === 'number' && classroom.studentCount !== data.capacity
         ? { ...data, capacity: classroom.studentCount }
         : data;
-
-// 保存期限の札の印（#3903）。色は札の文字の色（currentColor）を使う。
-// 絵文字の ⌛ は色つきで出て灰色の札に沈まないので、形を自前で描く。
-const WarningIcon = () => (
-    <svg aria-hidden="true" className={styles.boardRowExpiryIcon} data-icon="warning" viewBox="0 0 16 16">
-        <path d="M8 1.5 15 14H1z" fill="currentColor" />
-        <path d="M8 6v4" stroke="white" strokeWidth="1.6" />
-        <circle cx="8" cy="11.8" fill="white" r=".9" />
-    </svg>
-);
-
-const HourglassIcon = () => (
-    <svg aria-hidden="true" className={styles.boardRowExpiryIcon} data-icon="hourglass" viewBox="0 0 16 16">
-        <path
-            d="M4 1.5h8M4 14.5h8M4.5 1.5c0 4 7 4 7 6.5s-7 2.5-7 6.5M11.5 1.5c0 4-7 4-7 6.5s7 2.5 7 6.5"
-            fill="none"
-            stroke="currentColor"
-            strokeLinecap="round"
-            strokeWidth="1.5"
-        />
-    </svg>
-);
 
 const formatShortDate = (intl, iso) => intl.formatDate(new Date(iso), { month: 'numeric', day: 'numeric' });
 // A lesson date key (`YYYY-MM-DD`, the user's time zone) as「11/5」. Read as local midnight, so

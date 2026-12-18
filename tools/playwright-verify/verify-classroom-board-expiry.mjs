@@ -5,7 +5,8 @@
 // Checks that the near mark (pale red pill + ⚠) and the expired mark (grey pill +
 // hourglass) differ by colour and icon, that the expired rows are dimmed, that the
 // marks stay on one line and the rows keep the same height, and that the page does
-// not scroll (R6). Opens an expired row and checks the grey line inside (#4043). Takes the docs screenshot with DOCS_SHOTS=1 (ja only).
+// not scroll (R6). Opens an expired row and checks the grey line inside (#4043), then the
+// assignment detail of the same expired assignment (#4059). Takes the docs screenshot with DOCS_SHOTS=1 (ja only).
 //
 //   node verify-classroom-board-expiry.mjs                  # headless, asserts (ja)
 //   LOCALE=ja-Hira node verify-classroom-board-expiry.mjs   # ひらがな
@@ -198,6 +199,39 @@ try {
     await page.locator(tid('classroom-board-row-c3')).scrollIntoViewIfNeeded();
     await page.screenshot({ path: resolve(SHOT_DIR, `issue-4043-board-expired-open-${LOCALE}.png`) });
     if (DOCS_SHOTS) await page.screenshot({ path: resolve(DOCS_DIR, '0280-board-expired-open.png') });
+
+    // 期限の切れた課題の課題詳細（#4059）: 赤い ⚠ と「期限を過ぎると」の未来の形ではなく、
+    // ボードの開いた中と同じ灰色と砂時計の 1 行。［全作品ダウンロード］は残す。
+    await page.locator(tid('classroom-board-open-c3')).click();
+    await page.waitForSelector(tid('classroom-detail-expires-at'), { timeout: 10000 });
+    await page.waitForTimeout(500);
+    const detail = await page.evaluate(() => {
+        const line = document.querySelector('[data-testid="classroom-detail-expires-at"]');
+        const banner = document.querySelector('[data-testid="classroom-retention-banner"]');
+        const cs = getComputedStyle(line);
+        const bs = banner ? getComputedStyle(banner) : null;
+        const r = line.getBoundingClientRect();
+        const se = document.scrollingElement;
+        return {
+            kind: line.getAttribute('data-expiry'),
+            icon: line.querySelector('[data-icon]')?.getAttribute('data-icon'),
+            bg: cs.backgroundColor,
+            color: bs && bs.color,
+            weight: bs && bs.fontWeight,
+            text: line.textContent.trim(),
+            download: !!document.querySelector('[data-testid="classroom-retention-banner-download"]'),
+            height: Math.round(r.height),
+            pageOk: se.scrollHeight <= se.clientHeight,
+        };
+    });
+    record(
+        'detail of an expired assignment: grey line with an hourglass, not red (#4059)',
+        detail.kind === 'expired' && detail.icon === 'hourglass' && detail.bg === 'rgb(236, 238, 243)' && detail.color === 'rgb(92, 98, 117)' && Number(detail.weight) < 600 && !detail.text.includes('⚠'),
+        JSON.stringify({ ...detail, text: undefined }),
+    );
+    record('detail of an expired assignment: keeps the download button, one line, no page scroll', detail.download && detail.height <= 30 && detail.pageOk, `text=${detail.text}`);
+    await page.screenshot({ path: resolve(SHOT_DIR, `issue-4059-detail-expired-${LOCALE}.png`) });
+    if (DOCS_SHOTS) await page.screenshot({ path: resolve(DOCS_DIR, '0281-detail-expired-retention.png') });
 } finally {
     await browser.close();
 }

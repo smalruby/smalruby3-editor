@@ -1007,6 +1007,8 @@ export default {
     'gui.classroom.teacherDetail.seatNumber': 'Seat {number}',
     'gui.classroom.teacherDashboard.expiresAt': 'Expires: {date}',
     'gui.classroom.teacherDetail.expiresAt': 'Kept until: {date}',
+    'gui.classroom.teacherDetail.retentionExpiredInline':
+        'Past retention date ({date}). It will be deleted automatically soon.',
     'gui.classroom.teacherDetail.assignmentNameSaveHint': 'Press Enter or click outside the field to save',
     'gui.classroom.teacherDetail.assignmentNameSaved': 'Saved',
     'gui.classroom.teacherDetail.assignmentNameSaveFailed': "Couldn't save",
