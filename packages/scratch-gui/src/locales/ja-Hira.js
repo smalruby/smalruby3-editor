@@ -2977,6 +2977,10 @@ export default {
     'gui.rubyRuntimeWarning.rubyDomainError': 'Ruby では Math::DomainError で とまります。',
     'gui.rubyRuntimeWarning.rubyRandom':
         'Ruby では rand({n}) は {decimal, select, yes {0 いじょう 1 みまんの しょうすうに なります。} other {0 から {to} までの せいすうに なります。}}',
+    'gui.rubyRuntimeWarning.stoppedRubyGoesOn':
+        'とめたのは「いはんでていし」が オンだからで、Ruby では ここで とまりません。',
+    'gui.rubyRuntimeWarning.stoppedIndexError':
+        'IndexError は、Ruby の fetch で はんいの そとを さしたときの れいがいです。',
     'gui.japaneseRightColumn.program': '{name} のプログラム',
     'gui.japaneseRightColumn.stage': 'ステージ',
     'gui.japaneseRightColumn.showTargets': 'スプライトとはいけいをみる',

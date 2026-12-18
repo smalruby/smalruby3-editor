@@ -2908,6 +2908,9 @@ export default {
     'gui.rubyRuntimeWarning.rubyDomainError': 'Ruby では Math::DomainError で止まります。',
     'gui.rubyRuntimeWarning.rubyRandom':
         'Ruby では rand({n}) は {decimal, select, yes {0 以上 1 未満の小数になります。} other {0 から {to} までの整数になります。}}',
+    'gui.rubyRuntimeWarning.stoppedRubyGoesOn':
+        '止めたのは「違反で停止」がオンだからで、Ruby ではここで止まりません。',
+    'gui.rubyRuntimeWarning.stoppedIndexError': 'IndexError は、Ruby の fetch で範囲の外を指したときの例外です。',
     'gui.japaneseRightColumn.program': '{name} のプログラム',
     'gui.japaneseRightColumn.stage': 'ステージ',
     'gui.japaneseRightColumn.showTargets': 'スプライトと背景を見る',

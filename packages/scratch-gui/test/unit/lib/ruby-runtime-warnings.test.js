@@ -556,7 +556,7 @@ describe('describeRubyViolation', () => {
         const keys = (messages) => Object.keys(messages).filter((key) => key.startsWith('gui.rubyRuntimeWarning.'));
         expect(keys(ja).sort()).toEqual(keys(en).sort());
         expect(keys(jaHira).sort()).toEqual(keys(en).sort());
-        expect(keys(en)).toHaveLength(24);
+        expect(keys(en)).toHaveLength(26);
     });
 });
 
@@ -645,15 +645,66 @@ describe('rubyRuntimeWarningText (the stop mode)', () => {
             '100 / 0: it cannot divide by 0. It stopped here. ' +
                 'In Ruby, / of an integer by 0 stops with ZeroDivisionError.',
         );
-        expect(stoppedText(events.C1, jaIntl)).toBe(
-            '@items[5]: 添字 5 は範囲の外です。@items は要素が 3 個なので、添字は 0 から 2 までです。' +
-                'ここで止めました。Ruby では nil になります。',
-        );
         expect(stoppedText(events.C8, jaIntl)).toBe(
             '@items: 配列の要素は 200000 個までです。@items はもう 200000 個なので、ここで止めました。' +
+                '止めたのは「違反で停止」がオンだからで、Ruby ではここで止まりません。' +
                 'Ruby の配列には、この上限はありません。',
         );
         expect(stoppedText(events.C7, jaHiraIntl)).toMatch(/^rand\(0\): .*n が 0 なので、ここで とめました。/);
+    });
+
+    // What Ruby does not stop at says why it stopped, so that the words do not tell
+    // "it stopped" and "Ruby goes on" without a reason (Issue #4052).
+    test('says the stop mode stopped it where Ruby goes on', () => {
+        expect(stoppedText(events.C1, jaIntl)).toBe(
+            '@items[5]: 添字 5 は範囲の外です。@items は要素が 3 個なので、添字は 0 から 2 までです。' +
+                'ここで止めました。止めたのは「違反で停止」がオンだからで、Ruby ではここで止まりません。' +
+                'Ruby では nil になります。IndexError は、Ruby の fetch で範囲の外を指したときの例外です。',
+        );
+        expect(stoppedText(events.C1)).toBe(
+            '@items[5]: the index 5 is out of range. @items has 3 items, so the index goes from 0 to 2. ' +
+                'It stopped here. It stopped because "Stop on violation" is on: Ruby does not stop here. ' +
+                'In Ruby, it is nil. IndexError is what fetch of Ruby raises for an index out of range.',
+        );
+        const toI = {
+            checkId: 'C5',
+            message: 'textToInteger',
+            blockId: 'floor',
+            values: { source: 'to_i', value: '12abc', result: '0' },
+        };
+        expect(stoppedText(toI, jaIntl)).toBe(
+            '"12abc".to_i: "12abc" は数ではありません。ここで止めました。' +
+                '止めたのは「違反で停止」がオンだからで、Ruby ではここで止まりません。' +
+                'Ruby では先頭の数字を読んで 12 になります。',
+        );
+        expect(stoppedText(events.C7, jaIntl)).toBe(
+            'rand(0): スモウルビーでは rand(n) の n は 1 以上にします。n が 0 なので、ここで止めました。' +
+                '止めたのは「違反で停止」がオンだからで、Ruby ではここで止まりません。' +
+                'Ruby では rand(0) は 0 以上 1 未満の小数になります。',
+        );
+        expect(stoppedText(events.C7, jaHiraIntl)).toContain(
+            'とめたのは「いはんでていし」が オンだからで、Ruby では ここで とまりません。',
+        );
+        // No word of how Ruby goes on: it still says why it stopped.
+        expect(stoppedText(events.C5, jaIntl)).toBe(
+            'console.gets.to_i: 入力された "abc" は整数として読めません。ここで止めました。' +
+                '止めたのは「違反で停止」がオンだからで、Ruby ではここで止まりません。',
+        );
+    });
+
+    test('does not say Ruby goes on where Ruby stops too', () => {
+        for (const check of ['C2text', 'C3', 'C4', 'C6']) {
+            expect([check, stoppedText(events[check], jaIntl)]).not.toEqual([
+                check,
+                expect.stringContaining('違反で停止'),
+            ]);
+        }
+        // A decimal does not stop in Ruby: 100.5 / 0 is Infinity.
+        const decimal = { ...events.C3, values: { ...events.C3.values, left: '100.5' } };
+        expect(stoppedText(decimal, jaIntl)).toContain('Ruby ではここで止まりません。');
+        // Replacing far below the start stops in Ruby as well (`a[-4] = x` of 3 items).
+        expect(stoppedText(listEvent('replace', -3, 3), jaIntl)).not.toContain('違反で停止');
+        expect(stoppedText(listEvent('replace', -2, 3), jaIntl)).toContain('Ruby ではここで止まりません。');
     });
 
     test('goes on as before without the stop mode', () => {
@@ -667,7 +718,7 @@ describe('rubyRuntimeWarningText (the stop mode)', () => {
 describe('rubyExceptionOf (the stop mode)', () => {
     const exceptionOf = (event) => rubyExceptionOf(describeRubyViolation(event, { target: sprite, stage }));
 
-    test('an index out of range is IndexError, with the bounds as Ruby writes them', () => {
+    test('an index out of range of an array is IndexError of fetch, of a string RuntimeError (Ruby gives nil)', () => {
         expect(exceptionOf(listEvent('read', 6, 3))).toEqual({
             name: 'IndexError',
             message: 'index 5 outside of array bounds: -3...3',
@@ -679,7 +730,28 @@ describe('rubyExceptionOf (the stop mode)', () => {
                 blockId: 'letter',
                 values: { kind: 'string', operation: 'read', index: 9, length: 3 },
             }),
-        ).toEqual({ name: 'IndexError', message: 'index 8 out of string' });
+        ).toEqual({ name: 'RuntimeError', message: null });
+    });
+
+    test('replacing or inserting far below the start of an array is IndexError, as Ruby stops there', () => {
+        expect(exceptionOf(listEvent('replace', -3, 3))).toEqual({
+            name: 'IndexError',
+            message: 'index -4 too small for array; minimum: -3',
+        });
+        expect(exceptionOf({ ...listEvent('insert', -4, 3), opcode: 'data_insertatlist' })).toEqual({
+            name: 'IndexError',
+            message: 'index -5 too small for array; minimum: -4',
+        });
+    });
+
+    test('a division by 0 of a decimal is RuntimeError (Ruby gives Infinity)', () => {
+        const event = {
+            checkId: 'C3',
+            message: 'divisionByZero',
+            blockId: 'div',
+            values: { operation: 'divide', left: 7.5, right: 0, result: 'Infinity' },
+        };
+        expect(exceptionOf(event)).toEqual({ name: 'RuntimeError', message: null });
     });
 
     test('a string index of an array is TypeError, a decimal index RuntimeError', () => {

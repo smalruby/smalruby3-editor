@@ -215,6 +215,13 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
   （`ruby-runtime-warning-exception`。行の分からない警告もここで分かる）。
 - **止めたときの文**: 止まった行の文は、続け方（「結果を Infinity として続けます。」など）のところを「ここで止めました。」に替える
   （例: 「100 / 0: 0 で割ることはできません。ここで止めました。」）。何がまちがいかと、Ruby ではどうなるかの文はそのまま残す。
+  **Ruby では止まらないもの**（範囲の外を読む・`.to_i`・`rand(0)` など）は、止まったことと「Ruby では nil になります。」が
+  食い違わないよう、「ここで止めました。」のあとに「止めたのは「違反で停止」がオンだからで、Ruby ではここで止まりません。」を
+  入れてから Ruby ではどうなるかを続ける（例: 「@list[5]: 添字 5 は範囲の外です。…ここで止めました。止めたのは「違反で停止」が
+  オンだからで、Ruby ではここで止まりません。Ruby では nil になります。IndexError は、Ruby の fetch で範囲の外を指したときの例外です。」）。
+  配列の範囲の外の `IndexError` は、Ruby の `[]` ではなく `fetch` の例外なので、そのことを一言添える。
+  Ruby でも止まるもの（整数を 0 で割る・配列の添字が文字列・計算に文字列・`.floor`・負の数の平方根・配列の先頭より前への置きかえと挿入）
+  には、この一言を入れない（`describeRubyViolation` の `rubyStops`）。
   行の下に挟む帯・警告の欄の行・行の波線のヒントの 3 か所で同じ文を出す。文の型（`gui.rubyRuntimeWarning.*`）が
   `stopped` の選択を持ち、`rubyRuntimeWarningText(described, intl, { stopped: true })` で作る。
 - **例外の名前**（`rubyExceptionOf`）: 同じ間違いを Ruby で書いたときの例外。Ruby では止まらないものは、`raise "…"` と同じ
@@ -222,9 +229,9 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
 
   | チェック | 例外の名前 | Ruby のメッセージ |
   |---|---|---|
-  | C1 添字が範囲の外 | `IndexError` | `index 5 outside of array bounds: -3...3`（文字列は `index 5 out of string`） |
+  | C1 添字が範囲の外 | 配列は `IndexError`（`fetch` の例外）。先頭より前への置きかえ・挿入（`a[-4] = x`）は Ruby でも止まる `IndexError`。文字列は `RuntimeError`（Ruby の `"abc"[5]` は nil） | `index 5 outside of array bounds: -3...3`。先頭より前は `index -4 too small for array; minimum: -3` |
   | C2 添字が整数でない | 配列の添字が文字列なら `TypeError`、ほかは `RuntimeError` | `no implicit conversion of String into Integer` |
-  | C3 0 で割る | `ZeroDivisionError` | `divided by 0` |
+  | C3 0 で割る | 整数どうしは `ZeroDivisionError`。小数は `RuntimeError`（Ruby の `7.5 / 0` は Infinity） | `divided by 0` |
   | C4 計算に数でない文字列 | `TypeError` | — |
   | C5 数でない文字列を整数に | `RuntimeError`（Ruby の `.to_i` は止まらない）。`.floor` は `NoMethodError` | `.floor` は `undefined method 'floor' for an instance of String` |
   | C6 負の数の平方根 | `Math::DomainError` | `Numerical argument is out of domain - "sqrt"` |
