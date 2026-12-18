@@ -92,6 +92,54 @@ describe('version-checker', () => {
         expect(onUpdateAvailable).not.toHaveBeenCalled();
     });
 
+    describe('with a build id (#3887)', () => {
+        const run = async (current, remote) => {
+            global.fetch = jest.fn().mockResolvedValue({
+                ok: true,
+                json: () => Promise.resolve(remote),
+            });
+            const onUpdateAvailable = jest.fn();
+            await createVersionChecker({ ...current, onUpdateAvailable }).check();
+            return onUpdateAvailable;
+        };
+
+        test('does not notify when only the commit changed and the build id is the same', async () => {
+            const onUpdateAvailable = await run(
+                { currentCommitId: 'old-sha', currentBuildId: 'build-1' },
+                { commitId: 'new-sha', buildId: 'build-1' },
+            );
+            expect(onUpdateAvailable).not.toHaveBeenCalled();
+        });
+
+        test('notifies when the build id differs', async () => {
+            const onUpdateAvailable = await run(
+                { currentCommitId: 'old-sha', currentBuildId: 'build-1' },
+                { commitId: 'new-sha', buildId: 'build-2' },
+            );
+            expect(onUpdateAvailable).toHaveBeenCalled();
+        });
+
+        test('compares the commit when version.json has no build id', async () => {
+            expect(
+                await run({ currentCommitId: 'old-sha', currentBuildId: 'build-1' }, { commitId: 'new-sha' }),
+            ).toHaveBeenCalled();
+            expect(
+                await run({ currentCommitId: 'same-sha', currentBuildId: 'build-1' }, { commitId: 'same-sha' }),
+            ).not.toHaveBeenCalled();
+        });
+
+        test('checks with a build id alone (no commit)', async () => {
+            expect(await run({ currentBuildId: 'build-1' }, { buildId: 'build-2' })).toHaveBeenCalled();
+        });
+
+        test('does not fetch when there is neither a commit nor a build id', async () => {
+            global.fetch = jest.fn();
+            const onUpdateAvailable = jest.fn();
+            await createVersionChecker({ currentCommitId: '', currentBuildId: '', onUpdateAvailable }).check();
+            expect(global.fetch).not.toHaveBeenCalled();
+        });
+    });
+
     test('start should schedule initial check after delay and periodic checks', () => {
         global.fetch = jest.fn().mockResolvedValue({
             ok: true,
