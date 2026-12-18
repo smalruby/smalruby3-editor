@@ -767,7 +767,7 @@ erDiagram
   3. 同じ `classSeatId` の参加の行がある（kick の tombstone を除く） → `inProgress`
   4. どれも無い → `todo`
 - 列挙はほかのクラス単位の処理と同じく `groupId` 起点で、`queryAll` で最後のページまで辿る。
-- 移ったあとも、移る前の課題の行の `lastActiveAt` は残るので、その課題のメンバータブ・状況のパネルでは最長 1 時間「着席中」のままになる（着席の判定は目安で正確さは求めない前提のまま。行は変えない）。いまどの課題にいるかは［いまの様子］（上の `presence`。席ごとにいちばん新しい課題）で見る。
+- 移ると、移る前の課題の自分の行に「移った」印 `movedAt` が付く（行とトークンは残す）。members の API はこの値を返し、先生の画面の着席の判定（`isMemberSeated`）は `movedAt` のある行を「着席中」に数えない。そのため、移る前の課題のメンバータブ・状況のパネルでは、移ったすぐあとから「未着席」になる。移って戻る・参加し直すと行が書き直されて印は消える。いまどの課題にいるかは［いまの様子］（上の `presence`。席ごとにいちばん新しい課題。`movedAt` のある行は数えない）で見る。
 - `switch` の席の取り合いは、`join` と同じ条件付き書きこみ（`attribute_not_exists(memberId) OR kicked = :true OR classSeatId = :csid`）で行う。
 - 課題ごとの座席数・kick・退室依頼・提出のデータの形は変えない。退室依頼の記録（`ClassroomKickRequests`）の形も変えない。移る先への依頼は上の `switch/kick-request` で作る（参加コードを生徒に渡さないため）。
 
