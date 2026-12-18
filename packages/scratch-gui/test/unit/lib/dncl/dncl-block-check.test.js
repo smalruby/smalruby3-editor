@@ -7,6 +7,8 @@ import { createIntl } from 'react-intl';
 import {
     japaneseBlockErrors,
     joinsStringAndNumber,
+    LIST_PLUS_ASSIGN_ERROR_ID,
+    listPlusAssignExample,
     MULTIPLE_ASSIGNMENT_ERROR_ID,
     multipleAssignmentExample,
     RANDOM_LITERAL_ERROR_ID,
@@ -256,5 +258,50 @@ describe('randomLiteralOf', () => {
             id: RANDOM_LITERAL_ERROR_ID,
             random: { n: '0', decimal: true },
         });
+    });
+});
+
+// `Data += [3]` is told with `を追加する`, not with the `@_array_Data_.push(3)` of the converter (issue #4107).
+describe('listPlusAssignExample', () => {
+    test.each([
+        ['Data += [3]', 'Data に 3 を追加する'],
+        ['Data += [a + 1, 2]', 'Data に a + 1 を追加する'],
+        ['(02) ｜ Data += ["a", "b"]  # 足す', 'Data に "a" を追加する'],
+        ['Data += [配列[0]]', 'Data に 配列[0] を追加する'],
+    ])('%j', (line, example) => {
+        expect(listPlusAssignExample(line)).toEqual({ example });
+    });
+
+    test.each([['Data += []'], ['Data -= [3]'], ['Data += [1] + [2]'], ['a += 1'], ['Data = [3]']])(
+        '%j is not one',
+        (line) => {
+            expect(listPlusAssignExample(line)).toBeNull();
+        },
+    );
+
+    test('the error of the converter gets the id on its Japanese line, without the Ruby names', async () => {
+        const errors = await errorsOf('Data = [1, 2]\nData += [3]');
+        expect(errors).toHaveLength(1);
+        expect(errors[0]).toMatchObject({ row: 1, id: LIST_PLUS_ASSIGN_ERROR_ID, example: 'Data に 3 を追加する' });
+    });
+
+    test.each([
+        [
+            ja,
+            '「+=」では、配列に配列を足せません。要素を足すときは、「を追加する」で 1 つずつ足してください（例: Data に 3 を追加する）。',
+        ],
+        [
+            jaHira,
+            '「+=」では、はいれつにはいれつをたせません。ようそをたすときは、「を追加する」で 1 つずつたしてください（れい: Data に 3 を追加する）。',
+        ],
+        [
+            en,
+            'An array cannot be added to an array with "+=". To add an element, add the elements one by one with "を追加する" (e.g. Data に 3 を追加する).',
+        ],
+    ])('the words of the Japanese tab (%#)', (messages, words) => {
+        const id = 'gui.rubyTab.dnclListPlusAssignError';
+        expect(
+            createIntl({ locale: 'ja', messages }).formatMessage({ id }, { example: 'Data に 3 を追加する' }),
+        ).toBe(words);
     });
 });

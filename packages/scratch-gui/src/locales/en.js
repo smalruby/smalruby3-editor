@@ -1389,6 +1389,8 @@ export default {
         'The `{ KEYWORD }` on line { LINE } has no `end`.\nAfter the commands in it, write `end` with the same space on the left as the `{ KEYWORD }` line.',
     'gui.smalruby3.rubyToBlocksConverter.listArgumentNotArray':
         'Argument #{INDEX} of "{NAME}" gets an array in another call.\nPass a variable that holds an array here too.',
+    'gui.smalruby3.rubyToBlocksConverter.listPlusAssign':
+        '"{SOURCE}" cannot add a list to a list.\nTo add an item to a list, add the items one by one with push (e.g. {SUGGESTION}).',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument':
         '"{NAME}" is an argument, so it cannot be changed.\nCopy it to another variable and change that one (e.g. x = {NAME}).',
     'gui.smalruby3.rubyToBlocksConverter.couldNotConvertPrimitive':
@@ -2266,6 +2268,8 @@ export default {
         'To join a string and a number with "+", make the number a string like "文字列({number})" (e.g. {fixed}). You may also write the number in the string, like {inline}.',
     'gui.rubyTab.dnclRandomLiteralError':
         '乱数({n}) cannot be used. The n of 乱数(n) must be an integer of 1 or more.{decimal, select, yes { To get a decimal, write 乱数().} other {}}',
+    'gui.rubyTab.dnclListPlusAssignError':
+        'An array cannot be added to an array with "+=". To add an element, add the elements one by one with "を追加する" (e.g. {example}).',
     'gui.rubyTab.dnclMultipleAssignmentError':
         'Several variables cannot be assigned at once with ",". Assign them one by one (e.g. {example}).',
     'gui.rubyTab.dnclMultipleAssignmentErrorNoExample':

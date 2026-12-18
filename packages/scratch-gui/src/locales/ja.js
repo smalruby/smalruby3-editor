@@ -1709,6 +1709,8 @@ export default {
         '「{NAME}」の{INDEX}番目の引数には、ほかの呼び出しで配列を渡しています。\nここでも、配列を入れた変数を渡してください。',
     'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockArgumentType':
         'ブロック定義「{NAME}」の引数#{INDEX}の型がまちがっています。\n数値、文字列、またはブーリアンの値を使ってください。',
+    'gui.smalruby3.rubyToBlocksConverter.listPlusAssign':
+        '「{SOURCE}」では、リストにリストを足せません。\nリストに要素を足すときは、push で 1 つずつ足してください（例: {SUGGESTION}）。',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument':
         '「{NAME}」は引数なので、値を変えられません。\n別の変数に写してから、その変数を変えてください（例: x = {NAME}）。',
     'gui.smalruby3.rubyToBlocksConverter.spriteAndCostumesSoundsExclusive':
@@ -2594,6 +2596,8 @@ export default {
         '文字列と数を「+」でつなぐときは、数を「文字列({number})」のように文字列にしてください（例: {fixed}）。数を「{inline}」のように文字列の中に書いてもかまいません。',
     'gui.rubyTab.dnclRandomLiteralError':
         '乱数({n}) は使えません。乱数(n) の n は 1 以上の整数にします。{decimal, select, yes {小数がほしいときは 乱数() と書きます。} other {}}',
+    'gui.rubyTab.dnclListPlusAssignError':
+        '「+=」では、配列に配列を足せません。要素を足すときは、「を追加する」で 1 つずつ足してください（例: {example}）。',
     'gui.rubyTab.dnclMultipleAssignmentError':
         '「,」で区切って、いくつかの変数にまとめて代入することはできません。1 つずつ代入してください（例: {example}）。',
     'gui.rubyTab.dnclMultipleAssignmentErrorNoExample':

@@ -3,6 +3,7 @@ import { defineMessages } from 'react-intl';
 import { multiWritePairs } from '../analysis';
 import { messages as converterMessages } from '../converter-errors';
 import { RubyToBlocksConverterError } from '../errors';
+import { nodeTypeName } from '../node-walk';
 
 const messages = defineMessages({
     cannotChangeArgument: {
@@ -11,6 +12,14 @@ const messages = defineMessages({
             '\nCopy it to another variable and change that one (e.g. x = {NAME}).',
         description: 'Error message when an argument of a method (a function in DNCL) is assigned to',
         id: 'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument',
+    },
+    listPlusAssign: {
+        defaultMessage:
+            '"{SOURCE}" cannot add a list to a list.' +
+            '\nTo add an item to a list, add the items one by one with push (e.g. {SUGGESTION}).',
+        description:
+            'Error message for `@lst += [1]`: there is no block that adds a list to a list, so it tells to add the items with push',
+        id: 'gui.smalruby3.rubyToBlocksConverter.listPlusAssign',
     },
 });
 
@@ -149,6 +158,7 @@ const AssignmentHandlers = {
         let block = this._callConvertersHandler('onOpAsgn', lh, operator, rh);
         if (!block) {
             this._restoreContext(saved);
+            this._rejectListPlusAssign(name, operator, valueNode, node);
 
             block = this._createRubyStatementBlock(this._getSource(node), node);
         }
@@ -160,6 +170,23 @@ const AssignmentHandlers = {
             return [...preBlocks, block];
         }
         return block;
+    },
+
+    // `@lst += [1]` adds a list to a list, which no block does. Tell to add the items with push
+    // (`@lst.push(1)`, the block "add 1 to lst") instead of only "the wrong instruction" (issue #4107).
+    // Ruby version 1 has no `@lst.push(1)` (it writes `list("@lst")`), so it keeps "the wrong instruction".
+    _rejectListPlusAssign(name, operator, valueNode, node) {
+        if (String(this.version) === '1') return;
+        if (operator !== '+' || nodeTypeName(valueNode) !== 'ArrayNode' || valueNode.elements.length === 0) return;
+        // `@lst += [*@a]` has no item to push one by one.
+        if (nodeTypeName(valueNode.elements[0]) === 'SplatNode') return;
+        throw new RubyToBlocksConverterError(
+            node,
+            this._translator(messages.listPlusAssign, {
+                SOURCE: this._truncateSource(this._getSource(node)),
+                SUGGESTION: `${name}.push(${this._truncateSource(this._getSource(valueNode.elements[0]))})`,
+            }),
+        );
     },
 
     visitLocalVariableWriteNode(node) {

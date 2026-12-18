@@ -32,6 +32,7 @@ import { rubyLessonCommandLanguage } from '../lib/command-list/ruby-commands';
 import { findArrayIndexHints } from '../lib/dncl/dncl-array-index-hint';
 import {
     japaneseBlockErrors,
+    LIST_PLUS_ASSIGN_ERROR_ID,
     MULTIPLE_ASSIGNMENT_ERROR_ID,
     RANDOM_LITERAL_ERROR_ID,
     STRING_PLUS_NUMBER_ERROR_ID,
@@ -545,8 +546,8 @@ const RubyTab = (props) => {
     };
 
     // The words of the errors on the Japanese lines. A `+` of a string and a number literal
-    // (Issue #2547), several variables assigned at once (B21 of #1731) and `乱数(0)` (issue #4105)
-    // say how to write them, and a line with `//` tells to use `#` (Issue #1192); the others keep
+    // (Issue #2547), several variables assigned at once (B21 of #1731), `乱数(0)` (issue #4105) and
+    // an array added to an array with `+=` (issue #4107) say how to write them, and a line with `//` tells to use `#` (Issue #1192); the others keep
     // the words of the converter. The conversion of the Code tab and the check of the blocks while writing both
     // use it, so they say the same words.
     const withJapaneseErrorWords = (errors) => {
@@ -587,6 +588,16 @@ const RubyTab = (props) => {
                 },
                 { n, decimal: decimal ? 'yes' : 'no' },
             );
+        // `Data += [3]` is told with `を追加する`, not with the `push` of the converter (issue #4107).
+        const listPlusAssign = (example) =>
+            intlRef.current.formatMessage(
+                {
+                    id: 'gui.rubyTab.dnclListPlusAssignError',
+                    defaultMessage:
+                        'An array cannot be added to an array with "+=". To add an element, add the elements one by one with "を追加する" (e.g. {example}).',
+                },
+                { example },
+            );
         const hint = intlRef.current.formatMessage({
             id: 'gui.rubyTab.dnclDoubleSlashHint',
             defaultMessage: 'In Smalruby, // is not a comment (it is integer division). Use # for comments.',
@@ -595,6 +606,7 @@ const RubyTab = (props) => {
             if (err.id === STRING_PLUS_NUMBER_ERROR_ID) return { ...err, text: stringPlusNumber(err.example) };
             if (err.id === MULTIPLE_ASSIGNMENT_ERROR_ID) return { ...err, text: multipleAssignment(err.example) };
             if (err.id === RANDOM_LITERAL_ERROR_ID) return { ...err, text: randomLiteral(err.random) };
+            if (err.id === LIST_PLUS_ASSIGN_ERROR_ID) return { ...err, text: listPlusAssign(err.example) };
             return err;
         });
         return withDoubleSlashHint(worded, lines, hint);
