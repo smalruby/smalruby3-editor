@@ -24,13 +24,14 @@
 
 PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、daemon は `AUTOPILOT_EPIC_FLOW=1` を渡す。
 この Issue は EPIC の sub-issue で、**人間は EPIC の設計を承認済み**。確認は EPIC ごとにまとめて行うので、
-途中で `🙋 HITL` を出してよいのは次の 3 つだけ（結果ファイルの `hitlKind` に書く）:
+途中で `🙋 HITL` を出してよいのは次の 4 つだけ（結果ファイルの `hitlKind` に書く）:
 
 | `hitlKind` | いつ |
 |---|---|
 | `diverge` | **3 案以上**に分かれる判断（実装が発散する）。その sub-issue だけ止まる |
 | `must-exhausted` | 直しを 3 回しても Must が残る（daemon が自分で判定する。worker は使わない） |
 | `environment` | エラーで続けられない（認証・使用量・壊れた環境） |
+| `assist` | 人間のサポート・セッションでの共同作業が要る（下の「頼み」・`assist` と対で書く）。先に進められる部分は進めてから頼む。その sub-issue だけ止まる |
 
 それ以外の判断（仕様の小さな選択・命名・見送り）は **AI のおすすめで決めて進め**、結果ファイルの
 `decisions` に書く。daemon が EPIC の Issue の「決定待ち」まとめコメント
@@ -190,6 +191,22 @@ console.log(learnedRuleFilesFor(files).join("\n"));
 | **Must** | **自分で修正する**。まとめコメントの `handling` に `修正済み（<sha>）` を書く |
 | **Question** | **基本は自分で直す**（`phases.js` の既定方針 `fix-or-followup`）。**よほど大変・効果が小さい**と判断して見送るときも、何もしないで終わらせず **follow-up の sub-issue を作り**、`handling` に `見送り: <理由>。#<番号> で対応` と書く（作り方は下記）。**仕様・方針の選択が人間にしかできないもの**（どちらの挙動にするか、何を残すか）だけは直さず `人間の判断に委ねる: <選んでほしいこと>` と書く（Review フェーズはどのみち `🙋 HITL` で人間に渡るので、追加の HITL 分岐は不要） |
 | **FYI** | **簡単に直せるものは自分で直す**（既定方針 `fix-if-easy`）。ただし次のどれかに当たるものは直さず、`handling` に `見送り: <理由>` と書く: ① **振る舞いが変わる**（ユーザー・API 利用者から見える挙動や出力が変わる）② **設定値が増える**（env・settings・URL パラメータ・localStorage キーなど）③ **infra（`infra/**`）の変更が要る**。情報共有だけの FYI（確認したことの記録など）は直すものが無いので `見送り: 情報共有のみ` でよい |
+
+**見送った FYI は台帳に書く**（#3911 の P6。情報共有だけのものは除く）。大きめの FYI の見送りは人間に確かめてもらわず、
+リリース確認で同じような見送りが 2 回・3 回とくり返したときだけ人間の確認に載せる。そのために EPIC をまたいで数える。
+`FYI<n>` の ID はステップ 6 で振られるので、台帳には **ステップ 6 でまとめコメントの本文を作ったあと**（ID が決まってから）、
+その本文の ID で書く:
+
+```bash
+tools/autopilot/bin/autopilot-fyi-skip add --area <分野> --category <種類> --text "<指摘の要約・1 行>" \
+  --reason "<見送りの理由>" --issue "$AUTOPILOT_ISSUE" --pr <PR の番号> --ref FYI<n> [--epic <親の EPIC の番号>]
+```
+
+- 鍵は `<分野>/<種類>`（似たものをまとめる鍵）。分野は `.claude/rules/<area>/` と同じ名前（`scratch-gui` など。無ければ `general`）、
+  種類は `wording`・`layout`・`state`・`consistency`・`a11y`・`performance`・`error-handling`・`naming`・`refactor`・`test`・
+  `docs`・`security`・`other` から選ぶ（一覧の正は `tools/autopilot/src/fyi-skips.js` の `FYI_CATEGORIES`）。
+- 同じ PR の同じ指摘は二重に数えない（`--pr` と `--ref` で見分ける）ので、再レビューで書き直しても重ならない。
+- 書けなかった（コマンドが失敗した）ときもレビューは止めない。まとめコメントの `handling` はそのまま書く。
 
 **follow-up の sub-issue の作り方**（Question を見送るとき。**人間の操作なしで autopilot に乗る形にする**・#3785）:
 
@@ -353,6 +370,13 @@ daemon も run の終了時にこの worktree に残ったものを止める（�
   `"questions":[{"id":"q1","text":"<何を選んでほしいか>","options":[{"key":"a","label":"<案>","desc":"<一行の説明>"},{"key":"b","label":"<案>"}],"recommended":"a"}]`。
   `id` / `key` は英数字・`_`・`-` だけ。daemon が質問を Issue にマーカー付きで書き、モニターに出す（質問のコメントを自分で書かなくてよい）。
   形は `docs/autopilot/autonomous-contract.md` §2.3。新しい signal は作らない。
+- **頼む前に、AI のおすすめで進められる部分は先に進める**（#3821）。人間にしかできない短い操作（コンソールの設定・ログイン・実機・
+  権限の付与）や、セッションの AI と一緒に片づけるほうが早いこと（調べもの・人間のログインを借りた確認・方針の相談）が残るときは、
+  質問ではなく**頼み**で返す: `"hitlKind":"assist"` と `"assist":{"kind":"human"|"session","what":"<何を頼むか 1 行>",
+  "steps":["<してほしいこと>"],"verify":"<確かめ方>","doneSay":"<済んだら何をするか>","estimateMin":<分>,
+  "aheadDone":"<先に進めたこと>","fallback":"<頼まずに進める代わりの案（あれば）>"}`（`questions` とは一緒に書かない）。
+  daemon がモニターの「🤝 手伝ってほしい」に出し、人間の「済んだ」・「AI のおすすめで進めて」は答えのファイルで届く。
+  形は `docs/autopilot/autonomous-contract.md` §2.3.1。
 - 起動の指示に「人間がモニターで質問に答えています。先に … を Read し」とあれば、そのファイル（`AUTOPILOT_ANSWERS_FILE`）を
   最初に読み、答え（質問 ID・選んだ選択肢・メモ）に従って続ける。同じことをもう一度質問しない。Issue の
   `<!-- autopilot-monitor-answer ... -->` のコメントも同じ答え。
