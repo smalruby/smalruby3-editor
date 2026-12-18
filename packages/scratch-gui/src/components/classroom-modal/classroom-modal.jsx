@@ -268,7 +268,8 @@ const ClassroomModal = ({
     // 入った課題を続けられない（#3898。移ったのか参加コードで入ったのかで出し分けない）。
     // 提出の状態・レッスンはセッションのもの（一覧は開いたときに読んだもので、提出のあとに古くなる）。
     const streamCurrent = streamFull && stream.current ? stream.current : null;
-    const currentStatus = classroomState?.submissionStatus || 'todo';
+    // 開いている課題には参加しているので、出していなければ課題の一覧と同じ「取り組み中」（#4195）。
+    const currentStatus = classroomState?.submissionStatus || 'inProgress';
     const currentLesson = lessonStatus && studentLesson ? studentLesson : null;
     const currentLessonMain = !!currentLesson && !canSubmitAssignment(currentLesson, lessonStatus);
     const currentCanSubmit =

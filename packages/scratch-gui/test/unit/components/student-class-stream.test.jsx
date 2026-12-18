@@ -103,11 +103,12 @@ describe('StudentStreamToday', () => {
 });
 
 describe('StudentStreamPrevious (#3864: one line, a small link)', () => {
-    test('not submitted: 「まだ」 and the link 「前回の作品を出す」 (no button)', () => {
+    test('not submitted: the same badge as the list (取り組み中) and the link 「前回の作品を出す」 (#4195)', () => {
         const onSubmit = jest.fn();
         inIntl(<StudentStreamPrevious previous={previous()} onSubmit={onSubmit} />);
         expect(screen.getByTestId('classroom-stream-previous')).toHaveTextContent('Last time 10/20');
-        expect(screen.getByTestId('class-assignment-status')).toHaveTextContent('Not yet');
+        expect(screen.getByTestId('class-assignment-status')).toHaveTextContent('Working');
+        expect(screen.getByTestId('class-assignment-status')).toHaveAttribute('data-status', 'inProgress');
         const link = screen.getByTestId('classroom-stream-previous-submit');
         expect(link).toHaveTextContent('Submit the last work');
         fireEvent.click(link);
@@ -503,6 +504,10 @@ describe('ClassroomModal with the class stream', () => {
         expect(screen.getByTestId('classroom-stream-today-start')).toBeInTheDocument();
         expect(screen.getByTestId('classroom-stream-current')).toBeInTheDocument();
         expect(screen.getByTestId('classroom-stream-previous')).toBeInTheDocument();
+        // Not submitted in the session: the open assignment is 取り組み中, as in the list (#4195).
+        expect(
+            screen.getByTestId('classroom-stream-current').querySelector('[data-testid="class-assignment-status"]'),
+        ).toHaveAttribute('data-status', 'inProgress');
         fireEvent.click(screen.getByTestId('classroom-stream-current-continue'));
         expect(onClose).toHaveBeenCalled();
         fireEvent.click(screen.getByTestId('classroom-stream-current-submit'));
