@@ -52,7 +52,7 @@ const JOURNAL_MESSAGES = {
     gameOver: 'The game is over (press the green flag to start over)',
     notConnected: '{label}: run "connect game server with the player name [NAME]" first',
     noMoreActions: '{label}: no more actions in this turn (up to {limit} actions per turn; run "turn over")',
-    mapArea: '{label} ({position})',
+    actionAt: '{label} ({position})',
     moveOnce: '{label} ({position}): only one move per turn (run "turn over")',
     moveReserved: 'Move reserved ({position}): the player moves when the turn is over',
     itemReserved: '{label} reserved ({position}): placed when the turn is over',
@@ -521,12 +521,12 @@ class MockClient extends KoshienClient {
         const p = mapUtils.parsePosition(position);
         const res = this._session.scan(this._side, p.x, p.y);
         if (res.error) {
-            this._journalRefusal(this._t('mapArea', { label, position }), res.error);
+            this._journalRefusal(this._t('actionAt', { label, position }), res.error);
         } else {
             this._myMap = res.map;
             this._rivalPos = res.rivalSeen;
             this._fiend = res.fiend;
-            this._journalPush('action', this._t('mapArea', { label, position }));
+            this._journalPush('action', this._t('actionAt', { label, position }));
         }
         this._emitState();
     }
@@ -651,7 +651,7 @@ class MockClient extends KoshienClient {
         const p = mapUtils.parsePosition(position);
         const res = this._session.step(this._side, p.x, p.y);
         if (res.error) {
-            this._journalRefusal(this._t('mapArea', { label, position }), res.error);
+            this._journalRefusal(this._t('actionAt', { label, position }), res.error);
         } else {
             this._absorb(res.info);
             this._journalPush('action', this._t('moveReserved', { position }));
@@ -677,7 +677,7 @@ class MockClient extends KoshienClient {
         const p = mapUtils.parsePosition(position);
         const res = this._session.plant(this._side, kind, p.x, p.y);
         if (res.error) {
-            this._journalRefusal(this._t('mapArea', { label, position }), res.error);
+            this._journalRefusal(this._t('actionAt', { label, position }), res.error);
         } else {
             this._journalPush('action', this._t('itemReserved', { label, position }));
         }

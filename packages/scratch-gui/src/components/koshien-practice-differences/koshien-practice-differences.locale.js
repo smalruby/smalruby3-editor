@@ -61,8 +61,8 @@ export const en = {
     [`${P}item.commandAfterEnd.text`]:
         'If the program keeps giving commands after the goal or after the time is up, the real match gives ' +
         'the error "このラウンドではもう行動できません" (you cannot act any more in this round) for each command. ' +
-        'The practice game does not send the commands to the game and writes "ゲームは終わりました" ' +
-        '(the game is over) in the log only once.',
+        'The practice game does not send the commands to the game and writes "The game is over" ' +
+        'in the log only once.',
     [`${P}item.numericTextCompare.title`]: '< > with text that looks like a number',
     [`${P}item.numericTextCompare.text`]:
         'Comparing text that looks like a number (such as "answer") with text that does not by < or > ' +
@@ -160,10 +160,11 @@ export const jaHira = {
         'ほんばんはこうもくが 1 つのリストをかえします。れんしゅうゲームはゴールまでのけいろをかえします。',
     [`${P}item.commandAfterEnd.title`]: 'ゴール・じかんぎれのあとのめいれい',
     [`${P}item.commandAfterEnd.text`]:
-        // 練習ゲームのログと本番のエラーは、ひらがなの画面でも漢字で出るので、画面と同じ字で引き、読みをかっこで添える（#4127）。
+        // 本番のエラーは、ひらがなの画面でも漢字で出るので、画面と同じ字で引き、読みをかっこで添える（#4127）。
+        // 練習ゲームのログは言語の設定に合わせてひらがなで出るので、ひらがなのまま引く（#4209）。
         'ゴールやじかんぎれのあともめいれいをだしつづけると、ほんばんではめいれいのたびに' +
         '「このラウンドではもう行動できません」（このラウンドではもうこうどうできません）になります。' +
-        'れんしゅうゲームではめいれいをゲームにおくらず、ログに「ゲームは終わりました」（ゲームはおわりました）を 1 かいだけだします。',
+        'れんしゅうゲームではめいれいをゲームにおくらず、ログに「ゲームはおわりました」を 1 かいだけだします。',
     [`${P}item.numericTextCompare.title`]: 'かずにみえるもじの ＜ ＞',
     [`${P}item.numericTextCompare.text`]:
         '「こたえ」のようにかずにみえるもじを、かずにみえないもじと ＜ ＞ でくらべると、' +
