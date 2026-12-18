@@ -1225,6 +1225,20 @@ describe('TeacherClassDetail — a lesson date left undecided (#3470)', () => {
         });
     });
 
+    // 期限の切れた課題は今日にしても今日の課題に選ばれない（生徒の一覧にも出ない）ので、出さない（#4194）。
+    test('an undecided assignment past its retention date has no ［Set to today］ (#4194)', () => {
+        renderDetail({
+            selectedClassroom: classroom({
+                lessonDateUndecided: true,
+                standardSource: { id: 'x', version: '1' },
+                expiresAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+            }),
+            onUpdateAssignmentMeta: jest.fn(),
+        });
+        expect(document.querySelector('[data-testid="classroom-detail-lesson-date-today"]')).toBeNull();
+        expect(document.querySelector('[data-testid="classroom-detail-lesson-date-input"]')).toBeNull();
+    });
+
     test('nothing is shown when the lesson date is decided', () => {
         renderDetail({ onUpdateAssignmentMeta: jest.fn() });
         expect(document.querySelector('[data-testid="classroom-detail-lesson-date-undecided"]')).toBeNull();

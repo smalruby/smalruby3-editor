@@ -349,7 +349,10 @@ const TeacherClassDetail = ({
 
     // 授業日が未定の課題（標準課題から作ったもの・#3470）: 授業をする日に、ここで 1 回押して今日にする。
     // 日付は利用者の時間帯の 0 時で保存する（課題の行の ⋮ の日付の欄と同じ）。未定はサーバーでも外れる。
-    const lessonDateUndecided = isLessonDateUndecided(selectedClassroom);
+    // 保存期限の切れた課題は、今日にしてもいまの課題・今日の課題に選ばれず、生徒の一覧にも出ないので、
+    // ［今日にする］と日付の欄を出さない（#4194）。
+    const lessonDateUndecided =
+        isLessonDateUndecided(selectedClassroom) && !isAssignmentExpired(selectedClassroom, Date.now());
     const saveLessonDate = useCallback(
         (dateKey) => {
             if (!dateKey || !onUpdateAssignmentMeta) return;

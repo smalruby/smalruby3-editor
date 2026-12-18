@@ -206,19 +206,24 @@ const currentAssignmentFor = (classrooms, now, { numberOf = {} } = {}) => {
 
 /**
  * 「いまの課題」が無いとき（`currentAssignmentFor` が null）に、その理由（#3918）。
- * - `undecided`: 保存期限の切れていない課題が残っていて、どれも授業日が決まっていない（#3470）。
- *   授業日も作成日も読めない課題（`lessonDateKey` が null）も含める（#4139）。［授業］とクラスのカードには
- *   その課題が出るので、「まだ課題がありません」「保存期限の切れた課題しかありません」とは言わない。
+ * - `undecided`: 保存期限の切れていない、授業日が未定の課題（`isLessonDateUndecided`・#3470）がある。
+ *   その課題の課題詳細に［今日にする］があるので、それを押す案内を出す。
+ * - `unscheduled`: 未定の課題は無いが、保存期限の切れていない課題のうち授業日も作成日も読めない課題
+ *   （`lessonDateKey` が null）がある（#4139）。その課題には［今日にする］が無いので、未定と分けて、
+ *   行の 📌 で今日の課題を決める案内にする（#4194）。どちらも［授業］とクラスのカードには課題が出るので、
+ *   「まだ課題がありません」「保存期限の切れた課題しかありません」とは言わない。
  * - `expired`: active な課題はあるが、どれも保存期限が切れている（#3875）。「まだ課題がありません」とは言わない。
  * - `none`: active な課題が無い。
  * @param {Array<object>} classrooms - そのクラスの課題の一覧
  * @param {number} now - いまの時刻（ms epoch）
- * @returns {'undecided'|'expired'|'none'} 理由
+ * @returns {'undecided'|'unscheduled'|'expired'|'none'} 理由
  */
 const currentEmptyReason = (classrooms, now) => {
     const active = (classrooms || []).filter(isActive);
-    if (active.some((c) => !isAssignmentExpired(c, now) && !lessonDateKey(c))) return 'undecided';
-    if (active.some((c) => isAssignmentExpired(c, now))) return 'expired';
+    const live = active.filter((c) => !isAssignmentExpired(c, now));
+    if (live.some(isLessonDateUndecided)) return 'undecided';
+    if (live.some((c) => !lessonDateKey(c))) return 'unscheduled';
+    if (active.length > live.length) return 'expired';
     return 'none';
 };
 

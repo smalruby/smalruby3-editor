@@ -1171,6 +1171,8 @@ export default {
     'gui.classroom.teacherDetail.lessonDateToday': '今日にする',
     'gui.classroom.teacherDetail.lessonDatePick': '日付を選ぶ',
     'gui.classroom.classList.nextLessonUndecided': '次の授業日は未定（授業日が未定の課題 {count} 件）',
+    'gui.classroom.board.currentUnscheduled':
+        '今日の課題が決まっていません。［授業］で課題の 📌 を押して、今日の課題を決めます。',
     'gui.classroom.board.currentUndecided':
         '授業日が決まった課題はまだありません。授業をする日に、［授業］で課題を開いて［今日にする］を押します。',
     'gui.classroom.board.standardCreated':

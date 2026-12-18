@@ -1210,6 +1210,8 @@ export default {
     'gui.classroom.teacherDetail.lessonDatePick': 'ひづけを えらぶ',
     'gui.classroom.classList.nextLessonUndecided':
         'つぎの じゅぎょうびは みてい（じゅぎょうびが みていの かだい {count} こ）',
+    'gui.classroom.board.currentUnscheduled':
+        'きょうのかだいがきまっていません。［じゅぎょう］でかだいの 📌 をおして、きょうのかだいをきめます。',
     'gui.classroom.board.currentUndecided':
         'じゅぎょうびが きまった かだいは まだ ありません。じゅぎょうを する ひに、［じゅぎょう］で かだいを ひらいて［きょうに する］を おします。',
     'gui.classroom.board.standardCreated':
