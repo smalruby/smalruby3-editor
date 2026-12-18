@@ -4,6 +4,7 @@ import reducer, {
     clearSmalrubyConsole,
     hideDefaultSmalrubyConsole,
     MAX_CONSOLE_LINES,
+    mergePropsWithKoshienGame,
     resetSmalrubyConsole,
     setSmalrubyConsoleVisible,
     showSmalrubyConsoleByDefault,
@@ -183,5 +184,21 @@ describe('smalruby-console reducer', () => {
         expect(state.lines).toEqual([
             { text: 'w', kind: 'warning', key: 'C1:block:x', line: null, label: null, count: 1 },
         ]);
+    });
+});
+
+// the console button and the strip of the Japanese tab tell their handler whether the koshien practice game is
+// the right column, with the same mergeProps (#4041, #4094)
+describe('mergePropsWithKoshienGame', () => {
+    test('passes koshienGame to the handler and drops it from the props', () => {
+        const onHide = jest.fn();
+        const mergeProps = mergePropsWithKoshienGame('onHide');
+        const props = mergeProps({ isOpen: true, koshienGame: true }, { onHide }, { vm: null });
+        expect(props).not.toHaveProperty('koshienGame');
+        expect(props).toMatchObject({ isOpen: true, vm: null });
+        props.onHide();
+        expect(onHide).toHaveBeenCalledWith(true);
+        mergeProps({ koshienGame: false }, { onHide }, {}).onHide();
+        expect(onHide).toHaveBeenLastCalledWith(false);
     });
 });

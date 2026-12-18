@@ -11,6 +11,7 @@ import { KoshienPracticeGameButton } from '../../../src/components/koshien-pract
 import KoshienPracticeGame, {
     boardTileSize,
     gameStateOf,
+    lastTurnOf,
     shownTurnOf,
 } from '../../../src/components/koshien-practice-game/koshien-practice-game.jsx';
 import { KoshienRightColumn } from '../../../src/components/koshien-right-column/koshien-right-column.jsx';
@@ -228,6 +229,16 @@ describe('KoshienPracticeGame', () => {
             />,
         );
         expect(screen.getByTestId('koshien-practice-game-turn')).toHaveTextContent(/50 \/ 50$/);
+    });
+
+    // the last turn comes from the VM (the snapshot's maxTurn) and is kept only there (#4094)
+    test('the last turn is the one of the VM', () => {
+        expect(lastTurnOf(fakeSnapshot({ maxTurn: 30 }).game)).toBe(30);
+        expect(lastTurnOf(fakeSnapshot().game)).toBe(50);
+        expect(lastTurnOf(fakeSnapshot({ maxTurn: 0 }).game)).toBe(50);
+        expect(shownTurnOf(fakeSnapshot({ turn: 31, over: true, maxTurn: 30 }).game)).toBe(30);
+        renderWithIntl(<KoshienPracticeGame snapshot={fakeSnapshot({ turn: 3, maxTurn: 30 })} />);
+        expect(screen.getByTestId('koshien-practice-game-turn')).toHaveTextContent(/ 3 \/ 30$/);
     });
 
     test('the turn of a game going on or won is shown as it is', () => {

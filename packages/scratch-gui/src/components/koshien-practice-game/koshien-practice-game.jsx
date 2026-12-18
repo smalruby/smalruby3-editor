@@ -60,8 +60,9 @@ const BODY_GAPS = 4 * 6;
 const JOURNAL_MIN_HEIGHT = 48;
 const MIN_TILE = 4;
 const TIP_DELAY_MS = 300;
-// The turns of a match (the 50 turn limit of the published rules, MAX_TURN of the mock world in scratch-vm)
-const LAST_TURN = 50;
+// The turns of a match when the snapshot does not tell them (the 50 turn limit of the published rules). The VM's
+// snapshot has the last turn (`maxTurn`, MAX_TURN of the mock world in scratch-vm): that one is used (#4094).
+const DEFAULT_LAST_TURN = 50;
 
 /**
  * The size of a cell of the board: the board is as wide as the body, but not so high that the scores and
@@ -95,12 +96,20 @@ const gameStateOf = (game, stopped = false) => {
 };
 
 /**
- * The turn shown under the board. Once the time is up the mock world has moved on to turn 51, but the
- * match has only 50 turns: the label stops at the last turn (#4039). The world's turn is not changed.
+ * The last turn of the match: the one of the VM's snapshot, or 50 when the snapshot does not have it.
+ * @param {object} game - The game of the snapshot.
+ * @returns {number} The last turn of the match.
+ */
+const lastTurnOf = (game) => (Number.isInteger(game.maxTurn) && game.maxTurn > 0 ? game.maxTurn : DEFAULT_LAST_TURN);
+
+/**
+ * The turn shown under the board. Once the time is up the mock world has moved on to the turn after the last
+ * one, but the match has only so many turns: the label stops at the last turn (#4039). The world's turn is not
+ * changed.
  * @param {object} game - The game of the snapshot.
  * @returns {number} The turn to show, at most the last turn.
  */
-const shownTurnOf = (game) => Math.min(game.turn, LAST_TURN);
+const shownTurnOf = (game) => Math.min(game.turn, lastTurnOf(game));
 
 /**
  * Follows the size of an element.
@@ -318,7 +327,7 @@ const KoshienPracticeGame = ({ snapshot = null }) => {
                         </div>
                         <div className={styles.scoreRow} ref={scoreRef}>
                             <span data-testid="koshien-practice-game-turn">
-                                {`${intl.formatMessage(panelMessages.turn)} ${shownTurnOf(game)} / ${LAST_TURN}`}
+                                {`${intl.formatMessage(panelMessages.turn)} ${shownTurnOf(game)} / ${lastTurnOf(game)}`}
                             </span>
                             <span className={styles.viewRow}>
                                 <button
@@ -437,5 +446,5 @@ KoshienPracticeGame.propTypes = {
     }),
 };
 
-export { boardTileSize, gameStateOf, shownTurnOf };
+export { boardTileSize, gameStateOf, lastTurnOf, shownTurnOf };
 export default KoshienPracticeGame;
