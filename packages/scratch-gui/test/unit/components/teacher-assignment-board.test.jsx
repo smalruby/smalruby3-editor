@@ -240,6 +240,28 @@ describe('TeacherAssignmentBoard — retention (B4: red only within 7 days)', ()
         expect(byTestId('classroom-board-expiry-mark-c2').textContent).toContain('Kept until');
     });
 
+    test('the expired and the near marks differ by kind and icon, not only by words (#3903)', () => {
+        const expiresAt = new Date(Date.now() - 60 * 1000).toISOString();
+        renderBoard({
+            classrooms: [
+                classroom({ classroomId: 'c1', expiresAt }),
+                classroom({ classroomId: 'c2', assignmentName: '課題2', expiresAt: inDays(5) }),
+            ],
+        });
+        const expired = byTestId('classroom-board-expiry-mark-c1');
+        const near = byTestId('classroom-board-expiry-mark-c2');
+        // 近い = 淡い赤の札と ⚠、切れた = 灰色の札と砂時計（案 A）。
+        expect(expired.getAttribute('data-expiry')).toBe('expired');
+        expect(near.getAttribute('data-expiry')).toBe('near');
+        expect(expired.querySelector('[data-icon="hourglass"]')).toBeInTheDocument();
+        expect(expired.querySelector('[data-icon="warning"]')).not.toBeInTheDocument();
+        expect(near.querySelector('[data-icon="warning"]')).toBeInTheDocument();
+        expect(near.querySelector('[data-icon="hourglass"]')).not.toBeInTheDocument();
+        // 期限の切れた行だけ、名前と日付を薄くする（dim=on）。
+        expect(byTestId('classroom-board-row-c1').getAttribute('data-expired')).toBe('true');
+        expect(byTestId('classroom-board-row-c2').getAttribute('data-expired')).toBeNull();
+    });
+
     test('the warning download button downloads that one assignment', () => {
         const onDownloadClassAll = jest.fn();
         renderBoard({
