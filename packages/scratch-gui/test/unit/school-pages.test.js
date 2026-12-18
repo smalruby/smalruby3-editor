@@ -467,8 +467,11 @@ describe('school pages (school/src/build.mjs)', () => {
         test.each(pages)('%s lets only a long host name wrap, and only after a dot', (_name, html) => {
             // 区切りの中（ハイフンの後ろなど）では折り返さない。区切りの間（<wbr>）でだけ折り返す
             expect(html).toContain(
-                '.hosts code.wrap{white-space:normal;-webkit-box-decoration-break:clone;box-decoration-break:clone}.host span{white-space:nowrap}',
+                '.hosts code.wrap{display:inline-block;white-space:normal;padding:0 3px 0 calc(1.5em + 3px);text-indent:-1.5em}.host span{white-space:nowrap}',
             );
+            // 行ごとに地を付けると、2 行目（「ap-northeast-1.amazonaws.com」）が別のホストの札に見えた。
+            // 1 つの箱にして 2 行目から字下げし、1 つのセルに 2 つのホストを並べた行（左端がそろう）と見分ける
+            expect(html).not.toContain('box-decoration-break');
             // 短いホスト名は折り返さない（区切ると宛先の列が細くなり、「assets.scratch.mit.」／「edu」と割れた）
             const short = [...html.matchAll(/<code class="host">(.*?)<\/code>/g)].map((m) => m[1]);
             expect(short.length).toBeGreaterThan(0);
