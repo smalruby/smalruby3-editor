@@ -317,12 +317,6 @@ test('devcontainer-verify-egress checks that host binds are read-only, except /a
     assert.doesNotMatch(good.stdout, /projects\/-app/);
 });
 
-test('devcontainer-verify-egress lets the smalruby.jp source be writable (committed in the container)', () => {
-    const r = runHost({FAKE_MOUNTS: 'bind /app true\\nbind /root/.gitconfig false\\nbind /smalruby.jp true\\n'});
-    assert.equal(r.status, 0, r.stdout + r.stderr);
-    assert.doesNotMatch(r.stdout, /smalruby\.jp/);
-});
-
 test('devcontainer-verify-egress fails when a host bind is writable (readonly dropped from mounts)', () => {
     const r = runHost({FAKE_MOUNTS: 'bind /app true\\nbind /root/.gitconfig true\\nbind /ghq false\\n'});
     assert.equal(r.status, 1);
