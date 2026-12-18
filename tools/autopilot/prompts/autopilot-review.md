@@ -155,6 +155,11 @@ console.log(learnedRuleFilesFor(files).join("\n"));
     `Closes #` / `Fixes #` がある（`Refs #` にする）／**非互換な変更**（ルート・フィールド・
     リソースの削除や改名、必須化、レスポンス形の変更、既存リソースの置き換え）を含む
   - Issue が `🧱 infra` でないのに `infra/**` を変えている（infra の sub-issue に分ける）
+- **状態をその場で書き換える変更の影響**（`.claude/rules/state-change-impact.md`）: diff が既にある状態
+  （DynamoDB の行・属性、localStorage、Redux など）に印を足す・書きかえる・消すなら、その状態を読み書きする所を
+  自分でも grep し、PR 本文（か Issue）に**影響の表**（場所・読む / 書く属性・変わるか）と、値がいつ消えるか・残るかがあるかを見る。
+  同じ状態を別の経路で見ている画面・API があるのに**片方の経路だけ**を直していて、もう片方の扱い（別の Issue・受け入れる）が
+  書かれていなければ **[Must]**。表が無いだけなら **[Question]**。
 
 ### 4. 指摘を Must / Question / FYI に分類する
 
@@ -362,6 +367,10 @@ daemon も run の終了時にこの worktree に残ったものを止める（�
 
 ## 人間に選んでほしいことがあるとき（モニターで答える質問）
 
+- **その場で状態を書き換える案（移る・切りかえる・行に印を足す・値を書きかえる）を出すときは、先に影響の範囲を調べて案に添える**
+  （`.claude/rules/state-change-impact.md`）: その状態を読み書きする所を grep で洗い出した表（場所・読む / 書く属性・案で変わるか）、
+  書いた値がいつ消えるか・残るか、同じ状態を別の経路で見ている画面（片方だけを直す案になっていないか）、受け入れる振る舞い。
+  選択肢の `desc` にも影響の要約を入れる（例: `"desc":"前の行に印を足す。影響: presence とメンバー一覧の 2 経路。印は戻る移動の Put で消える"`）。
 - **`signal:"hitl"` には必ず `reason`（人間に何をしてほしいか）を書く**（書き漏れると daemon は `summary` で補うが、頼らない）。
   Bot のトークンが取れない（`bin/bot-token` が失敗する）ときは `"hitlKind":"environment"` にし、`reason` に
   「人間が Bot の鍵（`~/.config/smalruby-bot/private-key.pem`）を確かめ、無い・替えたときは新しい鍵を置き、`bin/bot-token --whoami` で確かめてから

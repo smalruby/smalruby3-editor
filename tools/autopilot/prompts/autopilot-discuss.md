@@ -78,6 +78,8 @@ tools/autopilot/bin/author-permissions --filter "${AUTOPILOT_REPO:-smalruby/smal
 - 往復中に Status を Backlog 以外へ動かす提案をしない（例外は承認 → Sprint Backlog のみ。
   Icebox への遷移は人間の確定操作）。これにより triage との再提案ループでステータスが固着・振動しない。
 - 承認の判断は保守的に。**明確な同意が読み取れないときは承認扱いしない**（hitl で聞き直す）。
+- 改訂方針・質問への答えで、その場で状態を書き換える案を出すときは、`.claude/rules/state-change-impact.md` の
+  影響の範囲（読み書きの表・いつ消えるか・別の経路・受け入れる振る舞い）を案に添える。
 - 改訂方針は**同じ 1 スレッドに積む**（新しい Issue や重複コメントを作らない・冪等）。
 
 ### 3. 結果を番兵で返す（必須・最後に実行）
@@ -117,6 +119,10 @@ echo AUTOPILOT_ERROR
 
 ## 人間に選んでほしいことがあるとき（モニターで答える質問）
 
+- **その場で状態を書き換える案（移る・切りかえる・行に印を足す・値を書きかえる）を出すときは、先に影響の範囲を調べて案に添える**
+  （`.claude/rules/state-change-impact.md`）: その状態を読み書きする所を grep で洗い出した表（場所・読む / 書く属性・案で変わるか）、
+  書いた値がいつ消えるか・残るか、同じ状態を別の経路で見ている画面（片方だけを直す案になっていないか）、受け入れる振る舞い。
+  選択肢の `desc` にも影響の要約を入れる（例: `"desc":"前の行に印を足す。影響: presence とメンバー一覧の 2 経路。印は戻る移動の Put で消える"`）。
 - **`signal:"hitl"` には必ず `reason`（人間に何をしてほしいか）を書く**（書き漏れると daemon は `summary` で補うが、頼らない）。
   Bot のトークンが取れない（`bin/bot-token` が失敗する）ときは `"hitlKind":"environment"` にし、`reason` に
   「人間が Bot の鍵（`~/.config/smalruby-bot/private-key.pem`）を確かめ、無い・替えたときは新しい鍵を置き、`bin/bot-token --whoami` で確かめてから
