@@ -191,6 +191,20 @@ describe('ClassroomModal: wrong seat on the welcome back screen (#1794)', () => 
         expect(!!mockProps.error).toBe(showsError);
     });
 
+    // A 5xx of the check with a sentence without a translation (a gateway answered, #4197): the error
+    // is the general sentence of a server problem, not the English sentence alone.
+    test('shows the general sentence of a server problem when the check answers a 5xx in English (#4197)', async () => {
+        mockVerifySession.mockRejectedValue(
+            Object.assign(new Error('Service temporarily unavailable, upstream timeout'), { status: 503 }),
+        );
+        const store = renderModal(SESSION);
+        await act(async () => {
+            for (let i = 0; i < 8; i++) await Promise.resolve();
+        });
+        expect(store.getActions().map((a) => a.type)).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(mockProps.error).toBe('Something went wrong on the server. Please wait a moment and try again.');
+    });
+
     // After the session was confirmed, a later step that throws must not drop what the screen sends
     // (#4145): welcome_view (statusCheckedSeq) and the lesson progress to the class.
     test('still counts the check and sends the progress when a later step throws after the session was confirmed (#4145)', async () => {

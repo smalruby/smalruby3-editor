@@ -360,6 +360,24 @@ describe('ClassroomModal with the class stream', () => {
         expect(screen.getByTestId('classroom-error')).toHaveTextContent('You are still in the current assignment.');
     });
 
+    // On a phone held sideways (844×390) the error box below the stream was out of sight, so the
+    // student saw only the title (#4197): it comes above the today card, right below the class line.
+    test('the stream shows the error above the today card (#4197)', () => {
+        renderModal({
+            phase: 'student-status',
+            classStream: { today: today(), previous: previous(), current: current() },
+            error: 'You are still in the current assignment.',
+            errorTitle: 'Could not join',
+        });
+        const order = ['classroom-stream-meta', 'classroom-error', 'classroom-stream-today'].map((id) =>
+            screen.getByTestId(id),
+        );
+        for (let i = 1; i < order.length; i++) {
+            // eslint-disable-next-line no-bitwise
+            expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        }
+    });
+
     test('the stream shows no error box without an error', () => {
         renderModal({ classStream: { today: today(), previous: previous() } });
         expect(screen.queryByTestId('classroom-error')).toBeNull();

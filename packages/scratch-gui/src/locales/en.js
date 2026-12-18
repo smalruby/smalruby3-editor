@@ -442,9 +442,9 @@ export default {
     'gui.classroom.error.joinTitle': 'Could not join',
     'gui.classroom.error.switchSeatTitle': 'Could not switch seats',
     'gui.classroom.error.urlJoinKept':
-        '{reason} You are still in the current assignment ({assignmentName}); the assignment of the link was not opened.',
+        'You are still in the current assignment ({assignmentName}). The assignment of the link could not be opened. {reason}',
     'gui.classroom.error.urlJoinKeptNoName':
-        '{reason} You are still in the current assignment. The assignment of the link was not opened.',
+        'You are still in the current assignment. The assignment of the link could not be opened. {reason}',
     'gui.classroom.error.switchSeatNoJoinCode':
         'This assignment has no join code now, so you cannot pick your seat again here. Please tell your teacher your seat number.',
     'gui.classroom.error.seatTaken': 'This seat is already taken. Please choose a different seat.',

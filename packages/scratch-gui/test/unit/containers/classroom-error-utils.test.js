@@ -295,18 +295,53 @@ describe('isSessionDeadError (#3907)', () => {
     });
 });
 
+// A server sentence without a translation that comes with a 5xx is not from the classroom API (every
+// 5xx sentence of the handler has one): a gateway or proxy answered in English. Show the general
+// sentence of a server problem instead, so it does not stick to the localized text (#4197).
+describe('translateError 5xx without a translation (#4197)', () => {
+    const SERVER_PROBLEM = 'Something went wrong on the server. Please wait a moment and try again.';
+
+    test.each([
+        [503, 'Service temporarily unavailable, upstream timeout'],
+        [502, 'Bad Gateway'],
+        [500, 'boom'],
+    ])('%i "%s" -> the general sentence of a server problem', (status, message) => {
+        const err = Object.assign(new Error(message), { status });
+        expect(translateError(intlMock, err, 'join')).toBe(SERVER_PROBLEM);
+        expect(translateError(intlMock, err)).toBe(SERVER_PROBLEM);
+    });
+
+    test('a 5xx sentence with a translation keeps its own', () => {
+        const err = Object.assign(new Error('AI_TIMEOUT'), { status: 504 });
+        expect(translateError(intlMock, err)).toBe(
+            'The AI took too long to answer. Please wait a moment and try again.',
+        );
+        const noBody = Object.assign(new Error('API error 500'), { status: 500 });
+        expect(translateError(intlMock, noBody, 'join')).toBe(
+            'The server answered with an error (500). Please wait a moment and try again.',
+        );
+    });
+
+    test('a 4xx sentence without a translation is still shown as it is', () => {
+        const err = Object.assign(new Error('Some new rule'), { status: 400 });
+        expect(translateError(intlMock, err)).toBe('Some new rule');
+    });
+});
+
 // A `?classcode=` URL whose lookup failed keeps the student in the assignment they are in (#4145):
 // the error says so, so the student does not think they are in the URL's assignment.
+// It says it first, then the reason (#4197): the reason is the longer part, and on a phone held
+// sideways the box may not show all of it.
 describe('urlJoinKeptError (#4145)', () => {
-    test('adds that the student is still in the current assignment, by its name', () => {
+    test('says first that the student is still in the current assignment, by its name', () => {
         expect(urlJoinKeptError(intlMock, 'The server had a problem.', '第3時')).toBe(
-            'The server had a problem. You are still in the current assignment (第3時); the assignment of the link was not opened.',
+            'You are still in the current assignment (第3時). The assignment of the link could not be opened. The server had a problem.',
         );
     });
 
     test('without the name, still says the student stays', () => {
         expect(urlJoinKeptError(intlMock, 'The server had a problem.', null)).toBe(
-            'The server had a problem. You are still in the current assignment. The assignment of the link was not opened.',
+            'You are still in the current assignment. The assignment of the link could not be opened. The server had a problem.',
         );
     });
 });

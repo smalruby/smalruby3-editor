@@ -1,4 +1,4 @@
-import { localizeServerError } from '../lib/classroom-error-messages.js';
+import { localizeServerError, matchServerError, serverErrorMessages } from '../lib/classroom-error-messages.js';
 import { googleAuthErrorMessage } from '../lib/google-auth-error.js';
 import log from '../lib/log.js';
 
@@ -183,6 +183,14 @@ const translateError = (intl, err, context = 'general') => {
     }
     // The server answers in English; show the known sentences in the user's
     // language (unknown ones stay as they are).
+    // Every 5xx sentence of the classroom API has a translation, so an unknown one came from a
+    // gateway or proxy in front of it (「Service temporarily unavailable, upstream timeout」).
+    // Show the general sentence of a server problem instead of the English one, which would stick
+    // to the localized text around it (#4197). The original stays in the console.
+    if (msg && !matchServerError(msg) && typeof status === 'number' && status >= 500 && status < 600) {
+        log.warn('[classroom] server error without a translation', { status, message: msg });
+        return intl.formatMessage(serverErrorMessages.internalError);
+    }
     return (
         (msg && localizeServerError(intl, msg)) ||
         intl.formatMessage({
@@ -223,8 +231,9 @@ const switchSeatErrorTitle = (intl) =>
 
 /**
  * Error shown when a `?classcode=` URL could not be looked up (the server was not reached or could
- * not answer) and the student stays in the assignment they are in (#3936, #4145). Adds to the reason
- * that the URL's assignment was not opened, so the student does not think they are in it now.
+ * not answer) and the student stays in the assignment they are in (#3936, #4145). Says first that
+ * the student stays and that the URL's assignment was not opened, then the reason (#4197): the
+ * reason is the longer part, and the student must not think they are in the URL's assignment now.
  * @param {object} intl - react-intl intl object
  * @param {string} reason - The translated error of the lookup
  * @param {?string} assignmentName - The name of the assignment the student is in (null if not known)
@@ -235,9 +244,9 @@ const urlJoinKeptError = (intl, reason, assignmentName) =>
         ? intl.formatMessage(
               {
                   defaultMessage:
-                      '{reason} You are still in the current assignment ({assignmentName}); the assignment of the link was not opened.',
+                      'You are still in the current assignment ({assignmentName}). The assignment of the link could not be opened. {reason}',
                   description:
-                      'Error shown on the welcome back screen when the join code of the opened link could not be looked up: the reason, then that the student stays in the named current assignment',
+                      'Error shown on the welcome back screen when the join code of the opened link could not be looked up: that the student stays in the named current assignment, then the reason',
                   id: 'gui.classroom.error.urlJoinKept',
               },
               { reason, assignmentName },
@@ -245,9 +254,9 @@ const urlJoinKeptError = (intl, reason, assignmentName) =>
         : intl.formatMessage(
               {
                   defaultMessage:
-                      '{reason} You are still in the current assignment. The assignment of the link was not opened.',
+                      'You are still in the current assignment. The assignment of the link could not be opened. {reason}',
                   description:
-                      'Error shown on the welcome back screen when the join code of the opened link could not be looked up and the current assignment has no name: the reason, then that the student stays',
+                      'Error shown on the welcome back screen when the join code of the opened link could not be looked up and the current assignment has no name: that the student stays, then the reason',
                   id: 'gui.classroom.error.urlJoinKeptNoName',
               },
               { reason },
