@@ -1,6 +1,6 @@
 /**
  * 先生の［ストリーム］のいちばん上の「今日の授業」のカード（EPIC #3811・#3815）。
- * 出す課題は `suggestTodayLesson`（C1〜C6）で決め、選んだ理由を 1 行出す。［ほかの課題にする］で選び直せる。
+ * 出す課題は `suggestTodayLesson`（📌・C1〜C6）で決め、選んだ理由を 1 行出す。［ほかの課題にする］で選び直せる。
  * ［今日の授業にする］は確かめのダイアログで、今日の課題（📌）にすることと授業日を今日にすることを
  * まとめて行う。Google でログインし、クラスが Google Classroom のクラスとつながっている先生には、
  * 「Google Classroom にも投稿する」を最初からチェックして出す（投稿済みなら「投稿済み」と出して送らない）。
@@ -66,6 +66,12 @@ const messages = defineMessages({
         description:
             "Why the today's lesson card shows the assignment: the teacher picked it with [Choose another] (#3815)",
         id: 'gui.classroom.todayLesson.reasonChosen',
+    },
+    reasonPinned: {
+        defaultMessage: "You pinned this as today's assignment.",
+        description:
+            "Why the today's lesson card shows the assignment: the teacher pinned it as today's assignment (📌) (#4099)",
+        id: 'gui.classroom.todayLesson.reasonPinned',
     },
     previous: {
         defaultMessage: '(last time: {name} {date})',
@@ -181,6 +187,7 @@ const REASON_MESSAGES = {
     [TODAY_LESSON_REASON.UNDECIDED_FIRST]: messages.reasonUndecidedFirst,
     [TODAY_LESSON_REASON.CONTINUE_LAST]: messages.reasonContinueLast,
     [TODAY_LESSON_REASON.CHOSEN]: messages.reasonChosen,
+    [TODAY_LESSON_REASON.PINNED]: messages.reasonPinned,
 };
 
 const nameOf = (classroom) => (classroom && (classroom.assignmentName || classroom.className)) || '';
