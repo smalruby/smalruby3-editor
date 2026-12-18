@@ -2392,6 +2392,8 @@ export default {
     'gui.koshienPracticeGame.stopped': '止めました',
     'gui.koshienPracticeGame.howToStart':
         '緑の旗を押すと、練習ゲームが始まります。（「ゲームサーバへ接続する」のブロックから動きます）',
+    'gui.koshienPracticeGame.wideJournal': '広いログ',
+    'gui.koshienPracticeGame.wideJournalTitle': 'ON にすると、ログの欄を縦に広げます',
     'gui.koshienPracticeGameButton.show': '練習ゲームを出す',
     'gui.koshienPracticeGameButton.shown': '練習ゲームを出しています',
     'gui.lessonHint.ariaLabel': 'ヒント',

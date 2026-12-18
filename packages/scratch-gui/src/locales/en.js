@@ -2073,6 +2073,8 @@ export default {
     'gui.koshienPracticeGame.stopped': 'Stopped',
     'gui.koshienPracticeGame.howToStart':
         'Press the green flag to start the practice game. (It starts from the "connect to the game server" block.)',
+    'gui.koshienPracticeGame.wideJournal': 'Wide log',
+    'gui.koshienPracticeGame.wideJournalTitle': 'When ON, the log is made higher',
     'gui.koshienPracticeGameButton.show': 'Show the practice game',
     'gui.koshienPracticeGameButton.shown': 'The practice game is shown',
     'gui.lessonHint.ariaLabel': 'Hint',
