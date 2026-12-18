@@ -62,6 +62,20 @@ describe('classroom-teacher-panel', () => {
             });
         });
 
+        test('does not count a member who moved to another assignment as seated (#3855)', () => {
+            const members = [
+                { memberId: 'seat-01', lastActiveAt: recent },
+                // moved from the list: the row stays (still joined) but is not seated here
+                { memberId: 'seat-02', lastActiveAt: recent, movedAt: recent },
+            ];
+            expect(summarizePanelStatus({ members, studentCount: 40, now: NOW })).toEqual({
+                seated: 1,
+                capacity: 40,
+                joined: 2,
+                submitted: 0,
+            });
+        });
+
         test('handles an empty class', () => {
             expect(summarizePanelStatus({ members: [], studentCount: 0, now: NOW })).toEqual({
                 seated: 0,
