@@ -596,12 +596,24 @@ test('C7 judge: the n of 乱数(n) below 1', (t) => {
     t.same(judgeRandomBelowOne({ fromRandN: true, to: '-6' }), { n: -5, to: -6 }, '乱数(-5)');
     t.same(judgeRandomBelowOne({ fromRandN: true, to: 0.3 - 1 }), { n: 0.3, to: 0.3 - 1 }, '乱数(0.3): n is tidied');
     t.equal(judgeRandomBelowOne({ fromRandN: false, to: -1 }), null, 'a block not made from 乱数(n)');
+    // n of 1 or more that is not an integer: the block picks a decimal from 0 to n - 1, Ruby an integer (#4131).
+    t.same(judgeRandomBelowOne({ fromRandN: true, to: 0.5 }), { n: 1.5, to: 0.5 }, '乱数(1.5)');
+    t.same(judgeRandomBelowOne({ fromRandN: true, to: '1.5' }), { n: 2.5, to: 1.5 }, '乱数(2.5)');
+    t.same(judgeRandomBelowOne({ fromRandN: true, to: 1.2 - 1 }), { n: 1.2, to: 1.2 - 1 }, '乱数(1.2): n is tidied');
+    t.equal(judgeRandomBelowOne({ fromRandN: true, to: 10.0 - 1 }), null, '乱数(10.0) picks 0 to 9 as Ruby does');
+    t.equal(judgeRandomBelowOne({ fromRandN: true, to: Infinity }), null, 'Infinity is not a decimal n');
+    t.same(judgeRandomBelowOne({ fromRandN: true, to: -Infinity }), { n: -Infinity, to: -Infinity }, '-Infinity');
     t.end();
 });
 
-// A util whose current block is `blockId` (a reporter found by its argument object).
-const utilWithBlock = (args, blockId, commentText) => {
-    const blocks = { [blockId]: { id: blockId, comment: commentText ? 'c1' : null } };
+// A util whose current block is `blockId` (a reporter found by its argument object). `inputs`
+// puts a block of the opcode in an input, such as the "(n) - (1)" of `rand(n)` in TO.
+const utilWithBlock = (args, blockId, commentText, inputs = {}) => {
+    const blocks = { [blockId]: { id: blockId, comment: commentText ? 'c1' : null, inputs: {} } };
+    for (const [name, opcode] of Object.entries(inputs)) {
+        blocks[`${blockId}-${name}`] = { id: `${blockId}-${name}`, opcode };
+        blocks[blockId].inputs[name] = { name, block: `${blockId}-${name}`, shadow: `${blockId}-${name}-shadow` };
+    }
     return {
         target: {
             id: 'sprite',
@@ -624,7 +636,8 @@ test('enabled: C3 to C7 are reported and the blocks keep their results', (t) => 
     const checks = new RuntimeChecks(runtime);
     checks.enable();
     const p = runtime._primitives;
-    const call = (opcode, args, comment) => p[opcode](args, utilWithBlock(args, `${opcode}-block`, comment));
+    const call = (opcode, args, comment, inputs) =>
+        p[opcode](args, utilWithBlock(args, `${opcode}-block`, comment, inputs));
 
     t.equal(call('operator_divide', { NUM1: 7, NUM2: 0 }), Infinity);
     t.ok(Number.isNaN(call('operator_mod', { NUM1: 7, NUM2: 0 })));
@@ -633,9 +646,14 @@ test('enabled: C3 to C7 are reported and the blocks keep their results', (t) => 
     t.equal(call('operator_mathop', { OPERATOR: 'floor', NUM: 'abc' }, 'note\n@ruby:method:to_i'), 0);
     t.equal(call('operator_mathop', { OPERATOR: 'floor', NUM: 'abc' }), 0);
     t.ok(Number.isNaN(call('operator_mathop', { OPERATOR: 'sqrt', NUM: -4 })));
-    const picked = call('operator_random', { FROM: 0, TO: -1 }, '@ruby:rand:n');
+    const picked = call('operator_random', { FROM: 0, TO: -1 }, '@ruby:rand:n', { TO: 'operator_subtract' });
     t.ok(picked === 0 || picked === -1, 'the block picks as it always does');
     call('operator_random', { FROM: 0, TO: -1 });
+    // The student typed 2.5 or -1 in "0 to 9" of `rand(10)`: the Ruby is `rand(0..2.5)`, not rand(n) (#4131).
+    call('operator_random', { FROM: 0, TO: 2.5 }, '@ruby:rand:n');
+    call('operator_random', { FROM: 0, TO: -1 }, '@ruby:rand:n');
+    // The "(n) - (1)" was changed to another block: the Ruby is a range as well.
+    call('operator_random', { FROM: 0, TO: 2.5 }, '@ruby:rand:n', { TO: 'operator_add' });
 
     t.same(
         events.map((e) => [e.checkId, e.message, e.opcode, e.blockId]),
@@ -797,7 +815,9 @@ test('QUIET: the short cut never skips a violation', (t) => {
                 // The blocks of a calculation carry the markers of 乱数(n) and 整数(x), so C7 and C5 can report them.
                 const utilsOf = opcode.startsWith('data_')
                     ? () => utils
-                    : (args) => [utilWithBlock(args, 'b', `${RAND_N_MARKER}\n${TO_I_MARKER}`)];
+                    : (args) => [
+                          utilWithBlock(args, 'b', `${RAND_N_MARKER}\n${TO_I_MARKER}`, { TO: 'operator_subtract' }),
+                      ];
                 const args = argsOf[opcode](a, b);
                 for (const util of utilsOf(args)) {
                     if (!QUIET[opcode](args, util)) continue;
@@ -863,6 +883,9 @@ test('QUIET: the usual values take the short cut', (t) => {
     t.notOk(QUIET.operator_mathop({ OPERATOR: 'sqrt', NUM: -4 }, util));
     t.ok(QUIET.operator_random({ FROM: 1, TO: 10 }, util));
     t.notOk(QUIET.operator_random({ FROM: 0, TO: -1 }, util));
+    t.notOk(QUIET.operator_random({ FROM: 0, TO: 0.5 }, util), 'rand(1.5) takes the long way');
+    t.ok(QUIET.operator_random({ FROM: 1, TO: 1.5 }, util), 'not from 0: not rand(n)');
+    t.ok(QUIET.operator_random({ FROM: 0, TO: Infinity }, util), 'Infinity is not a decimal n');
     t.ok(QUIET.operator_letter_of({ LETTER: '3', STRING: 'abc' }, util));
     t.notOk(QUIET.operator_letter_of({ LETTER: 4, STRING: 'abc' }, util));
     t.ok(QUIET.data_itemoflist({ INDEX: 3, LIST: list }, util));

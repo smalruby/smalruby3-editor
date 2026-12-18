@@ -37,6 +37,14 @@ const messages = defineMessages({
             'Error message when rand(n) is written with a number n below 1 in size, such as rand(0) or rand(0.5): right in Ruby (a decimal from 0 up to 1), but Smalruby has no block for it',
         id: 'gui.smalruby3.rubyToBlocksConverter.randomLiteralDecimal',
     },
+    randomLiteralZero: {
+        defaultMessage:
+            'rand({ N }) cannot be used in Smalruby.\nThe n of rand(n) must be an integer of 1 or more' +
+            ' (In Ruby, rand({ N }) is always 0).',
+        description:
+            'Error message when rand(n) is written with a decimal n whose integer part is 1 in size, such as rand(1.5) or rand(-1.5): right in Ruby (always 0), but Smalruby has no block for it',
+        id: 'gui.smalruby3.rubyToBlocksConverter.randomLiteralZero',
+    },
     randomLiteralInteger: {
         defaultMessage:
             'rand({ N }) cannot be used in Smalruby.\nThe n of rand(n) must be an integer of 1 or more' +

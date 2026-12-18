@@ -130,7 +130,10 @@ describe('Ruby Roundtrip: rand(n) with an integer (issue #2042)', () => {
             /rand\(-5\) cannot be used in Smalruby.*In Ruby, rand\(-5\) picks an integer from 0 to 4\)/s,
         ],
         ['0.5', 'rand(0.5)', /rand\(0\.5\) cannot be used.*In Ruby, rand\(0\.5\) gives a decimal from 0 up to 1\)/s],
-        ['1.5', 'rand(1.5)', /rand\(1\.5\) cannot be used.*In Ruby, rand\(1\.5\) picks an integer from 0 to 0\)/s],
+        // A size of 1 gives 0, not "an integer from 0 to 0" (#4131).
+        ['1.5', 'rand(1.5)', /rand\(1\.5\) cannot be used.*In Ruby, rand\(1\.5\) is always 0\)/s],
+        ['-1.5', 'rand(-1.5)', /rand\(-1\.5\) cannot be used.*In Ruby, rand\(-1\.5\) is always 0\)/s],
+        ['2.5', 'rand(2.5)', /rand\(2\.5\) cannot be used.*In Ruby, rand\(2\.5\) picks an integer from 0 to 1\)/s],
         [
             '10.0',
             'rand(10.0)',

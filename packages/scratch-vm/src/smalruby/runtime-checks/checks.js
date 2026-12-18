@@ -14,7 +14,7 @@
 const Cast = require('../../util/cast');
 const Scratch3DataBlocks = require('../../blocks/scratch3_data');
 const SmalrubyConsoleBlocks = require('../../extensions/smalruby_console');
-const { blockHasMarker } = require('./block-id');
+const { blockHasMarker, inputBlockOpcode } = require('./block-id');
 
 // The most items a Scratch list can have.
 const LIST_ITEM_LIMIT = Scratch3DataBlocks.LIST_ITEM_LIMIT;
@@ -176,18 +176,34 @@ const judgeSqrtOfNegative = (facts) => {
 };
 
 /**
- * C7: whether the n of `乱数(n)` is less than 1. The block "pick random (0) to (n - 1)" then
- * picks from 0 down to n - 1 (`乱数(0)` gives -1 or 0), where Ruby's `rand(0)` is a decimal
- * from 0 to 1 and `rand(-5)` is 0 to 4. Only the blocks made from `乱数(n)` are told.
+ * Whether "pick random (0) to (TO)" may be a `rand(n)` / `乱数(n)` that C7 reports: TO is below 0
+ * (n below 1) or not an integer (n is a decimal, #4131).
+ * @param {object} args - The arguments of the block.
+ * @returns {boolean} true if C7 must look at the block.
+ */
+const randomFromZeroIsOdd = (args) => {
+    if (Cast.toNumber(args.FROM) !== 0) return false;
+    const to = Cast.toNumber(args.TO);
+    // Infinity is not a decimal: it was not told before #4131 and Ruby has no integer part for it.
+    return to < 0 || (Number.isFinite(to) && !Number.isInteger(to));
+};
+
+/**
+ * C7: whether the n of `乱数(n)` is not an integer of 1 or more. The block "pick random (0) to
+ * (n - 1)" then picks from 0 down to n - 1 (`乱数(0)` gives -1 or 0) or a decimal from 0 to n - 1
+ * (`乱数(1.5)` gives 0 to 0.5), where Ruby's `rand(0)` is a decimal from 0 to 1, `rand(-5)` is 0
+ * to 4 and `rand(1.5)` is 0. Only the blocks made from `乱数(n)` are told.
  * @param {object} facts - Facts read before the block runs.
  * @returns {?object} The violation details (`n`, and `to`: the end the block used), or null.
  */
 const judgeRandomBelowOne = (facts) => {
     if (!facts.fromRandN) return null;
     const to = Cast.toNumber(facts.to);
-    if (to + 1 >= 1) return null;
     // `乱数(0.3)` reaches the block as 0.3 - 1: tidy the error of the decimals (not 0.30000000000000004).
     const n = Number((to + 1).toPrecision(12));
+    // An integer n of 1 or more is right. A decimal n of 1 or more (`rand(1.5)`) is wrong too: the
+    // block picks a decimal from 0 to n - 1, but Ruby takes the integer part (`rand(1.5)` is 0, #4131).
+    if (n >= 1 && (Number.isInteger(n) || !Number.isFinite(n))) return null;
     return { n, to };
 };
 
@@ -437,10 +453,16 @@ const CHECKS = [
         id: 'C7',
         message: 'randomBelowOne',
         opcodes: {
-            // Look for the marker only when the block picks below 0 from 0, which is rare.
+            // Look for the marker only when the block picks from 0 to below 0 or to a decimal, which is rare.
+            // The "to" must still be the block "(n) - (1)": when the student typed a number there
+            // (`rand(10)` made "0 to 9", then 9 became 2.5), the Ruby is written as `rand(0..2.5)`,
+            // not `rand(n)` (#4131).
             operator_random: (args, util) => {
-                const suspicious = Cast.toNumber(args.FROM) === 0 && Cast.toNumber(args.TO) < 0;
-                return { to: args.TO, fromRandN: suspicious && blockHasMarker(args, util, RAND_N_MARKER) };
+                const suspicious =
+                    randomFromZeroIsOdd(args) &&
+                    blockHasMarker(args, util, RAND_N_MARKER) &&
+                    inputBlockOpcode(args, util, 'TO') === 'operator_subtract';
+                return { to: args.TO, fromRandN: suspicious };
             },
         },
         judge: judgeRandomBelowOne,
@@ -506,7 +528,7 @@ const QUIET = {
         if (operator === 'sqrt') return !(Cast.toNumber(args.NUM) < 0);
         return true;
     },
-    operator_random: (args) => !(Cast.toNumber(args.FROM) === 0 && Cast.toNumber(args.TO) < 0),
+    operator_random: (args) => !randomFromZeroIsOdd(args),
     operator_letter_of: (args) => {
         const n = integerIndex(args.LETTER);
         return n >= 1 && n <= Cast.toString(args.STRING).length;

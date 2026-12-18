@@ -368,22 +368,22 @@ describe('describeRubyViolation (C3, C4)', () => {
         });
         // `7.5 / 0` and `7 / 0.0` are Infinity in Ruby too, `7.5 % 0` NaN: Ruby does not stop.
         expect(text(event('7.5', 0))).toBe(
-            '7.5 / 0: it divided by 0, so the result is Infinity. In Ruby as well, / of a decimal by 0 gives Infinity.',
+            '7.5 / 0: it divided by 0, so the result is Infinity. In Ruby as well, / by 0 gives Infinity when a decimal is in it.',
         );
         expect(text(event('7.5', 0), jaIntl)).toBe(
-            '7.5 / 0: 0 で割ったので、結果は Infinity です。Ruby でも、小数を 0 で割る（/）と Infinity になります。',
+            '7.5 / 0: 0 で割ったので、結果は Infinity です。Ruby でも、小数が入っていれば、0 で割る（/）と Infinity になります。',
         );
         expect(text(event(7, '0.0'), jaIntl)).toBe(
-            '7 / 0.0: 0 で割ったので、結果は Infinity です。Ruby でも、小数を 0 で割る（/）と Infinity になります。',
+            '7 / 0.0: 0 で割ったので、結果は Infinity です。Ruby でも、小数が入っていれば、0 で割る（/）と Infinity になります。',
         );
         expect(text(event('-7.5', 0, 'divide', '-Infinity'), jaIntl)).toMatch(
             /結果は -Infinity です。.*と -Infinity になります。$/,
         );
         expect(text(event('7.5', 0, 'mod', 'NaN'), jaIntl)).toBe(
-            '7.5 % 0: 0 で割った余りは NaN です。Ruby でも、小数を 0 で割った余り（%）は NaN になります。',
+            '7.5 % 0: 0 で割った余りは NaN です。Ruby でも、小数が入っていれば、0 で割った余り（%）は NaN になります。',
         );
         expect(text(event('7.5', 0), jaHiraIntl)).toBe(
-            '7.5 / 0: 0 で わったので、けっかは Infinity です。Ruby でも、しょうすうを 0 で わる（/）と Infinity に なります。',
+            '7.5 / 0: 0 で わったので、けっかは Infinity です。Ruby でも、しょうすうが はいって いれば、0 で わる（/）と Infinity に なります。',
         );
         for (const words of [text(event('7.5', 0)), text(event('7.5', 0), jaIntl)]) {
             expect(words).not.toMatch(/cannot|できません|ZeroDivisionError/);
@@ -502,18 +502,41 @@ describe('describeRubyViolation (C6, C7)', () => {
     test('writes rand(n) and tells what Ruby gives', () => {
         const event = (n, to) => ({ checkId: 'C7', message: 'randomBelowOne', blockId: 'rand', values: { n, to } });
         expect(text(event(0, -1))).toBe(
-            'rand(0): in Smalruby, the n of rand(n) must be 1 or more. As n is 0, it goes on with -1 or 0. ' +
+            'rand(0): in Smalruby, the n of rand(n) must be an integer of 1 or more. As n is 0, it goes on with -1 or 0. ' +
                 'In Ruby, rand(0) gives a decimal from 0 up to 1.',
         );
         // The words tell what it gives, not "a random number from 0 to -1" (Issue #4048).
         expect(text(event(0, -1), jaIntl)).toBe(
-            'rand(0): スモウルビーでは rand(n) の n は 1 以上にします。n が 0 なので、-1 か 0 のどちらかにして続けます。' +
+            'rand(0): スモウルビーでは rand(n) の n は 1 以上の整数にします。n が 0 なので、-1 か 0 のどちらかにして続けます。' +
                 'Ruby では rand(0) は 0 以上 1 未満の小数になります。',
         );
         expect(text(event(-5, -6), jaIntl)).toMatch(/n が -5 なので、-6 から 0 までのどれかの整数にして続けます。/);
         expect(text(event(0.3, -0.7), jaIntl)).toMatch(/n が 0\.3 なので、-0\.7 から 0 までの小数にして続けます。/);
         expect(text(event(-5, -6))).toMatch(/As n is -5, it goes on with an integer from -6 to 0\./);
         expect(text(event(0.3, -0.7))).toMatch(/As n is 0\.3, it goes on with a decimal from -0\.7 to 0\./);
+        // n of 1 or more that is not an integer: the block picks a decimal, Ruby the integer part (#4131).
+        expect(text(event(1.5, 0.5), jaIntl)).toBe(
+            'rand(1.5): スモウルビーでは rand(n) の n は 1 以上の整数にします。n が 1.5 なので、0 から 0.5 までの小数にして続けます。' +
+                'Ruby では rand(1.5) は 0 になります。',
+        );
+        expect(text(event(2.5, 1.5), jaIntl)).toBe(
+            'rand(2.5): スモウルビーでは rand(n) の n は 1 以上の整数にします。n が 2.5 なので、0 から 1.5 までの小数にして続けます。' +
+                'Ruby では rand(2.5) は 0 か 1 の整数になります。',
+        );
+        expect(text(event(3.5, 2.5), jaIntl)).toMatch(
+            /0 から 2\.5 までの小数にして続けます。Ruby では rand\(3\.5\) は 0 から 2 までの整数になります。$/,
+        );
+        expect(text(event(1.5, 0.5))).toBe(
+            'rand(1.5): in Smalruby, the n of rand(n) must be an integer of 1 or more. As n is 1.5, it goes on with a decimal from 0 to 0.5. ' +
+                'In Ruby, rand(1.5) gives 0.',
+        );
+        expect(text(event(2.5, 1.5))).toMatch(/In Ruby, rand\(2\.5\) picks 0 or 1\.$/);
+        expect(text(event(1.5, 0.5), jaHiraIntl)).toBe(
+            'rand(1.5): スモウルビーでは rand(n) の n は 1 いじょうの せいすうに します。n が 1.5 なので、0 から 0.5 までの しょうすうに して つづけます。' +
+                'Ruby では rand(1.5) は 0 に なります。',
+        );
+        // "0 to 0" is not said: an n of size 1 gives 0 (rand(-1.5) as well).
+        expect(text(event(-1.5, -2.5), jaIntl)).toMatch(/Ruby では rand\(-1\.5\) は 0 になります。$/);
         // n - 1 is tidied as the check tidies n (not -0.30000000000000004).
         expect(text(event(0.7, 0.7 - 1), jaIntl)).toMatch(
             /n が 0\.7 なので、-0\.3 から 0 までの小数にして続けます。/,
@@ -760,7 +783,7 @@ describe('rubyRuntimeWarningText (the stop mode)', () => {
                 'Ruby では先頭の数字を読んで 12 になります。',
         );
         expect(stoppedText(events.C7, jaIntl)).toBe(
-            'rand(0): スモウルビーでは rand(n) の n は 1 以上にします。n が 0 なので、ここで止めました。' +
+            'rand(0): スモウルビーでは rand(n) の n は 1 以上の整数にします。n が 0 なので、ここで止めました。' +
                 '止めたのは「違反で停止」がオンだからで、Ruby ではここで止まりません。' +
                 'Ruby では rand(0) は 0 以上 1 未満の小数になります。',
         );
@@ -786,7 +809,7 @@ describe('rubyRuntimeWarningText (the stop mode)', () => {
         expect(stoppedText(decimal, jaIntl)).toBe(
             '100.5 / 0: 0 で割ったので、結果は Infinity です。ここで止めました。' +
                 '止めたのは「違反で停止」がオンだからで、Ruby ではここで止まりません。' +
-                'Ruby でも、小数を 0 で割る（/）と Infinity になります。',
+                'Ruby でも、小数が入っていれば、0 で割る（/）と Infinity になります。',
         );
         // Replacing far below the start stops in Ruby as well (`a[-4] = x` of 3 items).
         expect(stoppedText(listEvent('replace', -3, 3), jaIntl)).not.toContain('違反で停止');

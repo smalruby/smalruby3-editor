@@ -41,4 +41,23 @@ const blockHasMarker = (args, util, marker) => {
     return Boolean(comment && typeof comment.text === 'string' && comment.text.split('\n').includes(marker));
 };
 
-module.exports = { blockHasMarker, findBlockId };
+/**
+ * The opcode of the block put in an input of the block running with `args` (not the number
+ * typed in the input), such as `operator_subtract` for the "(n) - (1)" of `rand(n)`.
+ * @param {object} args - The argument object passed to the primitive.
+ * @param {object} util - The block utility.
+ * @param {string} name - The name of the input.
+ * @returns {?string} The opcode, or null when a number or a text is typed in the input.
+ */
+const inputBlockOpcode = (args, util, name) => {
+    const target = util && util.target;
+    const blockId = findBlockId(args, util);
+    if (!target || !blockId || !target.blocks) return null;
+    const block = target.blocks.getBlock(blockId);
+    const input = block && block.inputs && block.inputs[name];
+    if (!input || !input.block || input.block === input.shadow) return null;
+    const inner = target.blocks.getBlock(input.block);
+    return inner ? inner.opcode : null;
+};
+
+module.exports = { blockHasMarker, findBlockId, inputBlockOpcode };

@@ -60,17 +60,19 @@ const shownRandomEnd = (to) => {
 };
 
 /**
- * What "pick random (0) to (to)" gives when the n of `rand(n)` / `乱数(n)` is below 1 (check C7),
- * to tell the result instead of "a random number from 0 to -1", which is hard to read (Issue #4048):
- * `pair` for -1 or 0, `integer` for an integer from `to` to 0, `decimal` when `to` is a decimal
- * (the block then picks a decimal).
+ * What "pick random (0) to (to)" gives when the n of `rand(n)` / `乱数(n)` is not an integer of 1
+ * or more (check C7), to tell the result instead of "a random number from 0 to -1", which is hard
+ * to read (Issue #4048): `pair` for -1 or 0, `integer` for an integer from `to` to 0, `decimal` when
+ * `to` is a decimal below 0 (the block then picks a decimal), `upper` for a decimal from 0 to `to`
+ * (n is a decimal of 1 or more, `rand(1.5)`, Issue #4131).
  * @param {*} to - The end the block used.
- * @returns {string} `pair`, `integer` or `decimal`.
+ * @returns {string} `pair`, `integer`, `decimal` or `upper`.
  */
 const randomRangeOf = (to) => {
     const number = Number(to);
     if (number === -1) return 'pair';
-    return Number.isInteger(number) ? 'integer' : 'decimal';
+    if (Number.isInteger(number)) return 'integer';
+    return number > 0 ? 'upper' : 'decimal';
 };
 
 /** The marker the conversion puts on the "+ 1" of an index counted from 0 (`variable-hash-ops.js`). */

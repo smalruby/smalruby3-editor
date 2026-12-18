@@ -67,8 +67,9 @@ const messages = defineMessages({
     randomBelowOne: {
         id: 'gui.dnclRuntimeWarning.randomBelowOne',
         defaultMessage:
-            '{expression}: the n of 乱数(n) must be 1 or more. As n is {n}, it goes on with {range, select, pair {-1 or 0} integer {an integer from {to} to 0} other {a decimal from {to} to 0}}.',
-        description: 'A warning in the console when the n of 乱数(n) (a random number) is less than 1 (check C7)',
+            '{expression}: the n of 乱数(n) must be an integer of 1 or more. As n is {n}, it goes on with {range, select, pair {-1 or 0} integer {an integer from {to} to 0} upper {a decimal from 0 to {to}} other {a decimal from {to} to 0}}.',
+        description:
+            'A warning in the console when the n of 乱数(n) (a random number) is not an integer of 1 or more (check C7)',
     },
     cloneLimit: {
         id: 'gui.dnclRuntimeWarning.cloneLimit',

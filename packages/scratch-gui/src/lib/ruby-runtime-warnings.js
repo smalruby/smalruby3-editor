@@ -74,8 +74,9 @@ const messages = defineMessages({
     randomBelowOne: {
         id: 'gui.rubyRuntimeWarning.randomBelowOne',
         defaultMessage:
-            '{expression}: in Smalruby, the n of rand(n) must be 1 or more. {stopped, select, yes {n is {n}. It stopped here.} other {As n is {n}, it goes on with {range, select, pair {-1 or 0} integer {an integer from {to} to 0} other {a decimal from {to} to 0}}.}}',
-        description: 'A warning in the console of the Ruby mode when the n of rand(n) is less than 1 (check C7)',
+            '{expression}: in Smalruby, the n of rand(n) must be an integer of 1 or more. {stopped, select, yes {n is {n}. It stopped here.} other {As n is {n}, it goes on with {range, select, pair {-1 or 0} integer {an integer from {to} to 0} upper {a decimal from 0 to {to}} other {a decimal from {to} to 0}}.}}',
+        description:
+            'A warning in the console of the Ruby mode when the n of rand(n) is not an integer of 1 or more (check C7)',
     },
     cloneLimit: {
         id: 'gui.rubyRuntimeWarning.cloneLimit',
@@ -151,9 +152,10 @@ const messages = defineMessages({
     },
     rubyDecimalDivision: {
         id: 'gui.rubyRuntimeWarning.rubyDecimalDivision',
-        defaultMessage: 'In Ruby as well, {operation, select, mod {%} other {/}} of a decimal by 0 gives {result}.',
+        defaultMessage:
+            'In Ruby as well, {operation, select, mod {%} other {/}} by 0 gives {result} when a decimal is in it.',
         description:
-            'Added to a runtime warning of the Ruby mode: Ruby divides a decimal by 0 the same, such as 7.5 / 0 is Infinity (check C3)',
+            'Added to a runtime warning of the Ruby mode: Ruby divides a decimal by 0 the same, such as 7.5 / 0 and 7 / 0.0 are Infinity: either number can be the decimal (check C3)',
     },
     rubyTextNotNumber: {
         id: 'gui.rubyRuntimeWarning.rubyTextNotNumber',
@@ -183,9 +185,9 @@ const messages = defineMessages({
     rubyRandom: {
         id: 'gui.rubyRuntimeWarning.rubyRandom',
         defaultMessage:
-            'In Ruby, rand({n}) {decimal, select, yes {gives a decimal from 0 up to 1.} other {picks an integer from 0 to {to}.}}',
+            'In Ruby, rand({n}) {kind, select, decimal {gives a decimal from 0 up to 1.} zero {gives 0.} pair {picks 0 or 1.} other {picks an integer from 0 to {to}.}}',
         description:
-            'Added to a runtime warning of the Ruby mode: what rand(n) of Ruby gives when n is less than 1 (check C7)',
+            'Added to a runtime warning of the Ruby mode: what rand(n) of Ruby gives when n is not an integer of 1 or more (check C7)',
     },
     stoppedRubyGoesOn: {
         id: 'gui.rubyRuntimeWarning.stoppedRubyGoesOn',
@@ -631,6 +633,9 @@ DESCRIBERS.sqrtOfNegative = (event) => {
     };
 };
 
+// What `rand(n)` of Ruby gives by the size of n: tell one value as the value, not "0 to 0" (#4131).
+const RUBY_RANDOM_KINDS = ['decimal', 'zero', 'pair'];
+
 DESCRIBERS.randomBelowOne = (event) => {
     const { n, to } = event.values;
     // Kernel#rand of Ruby takes the integer of the size of n: 0 gives a decimal, -5 gives 0 to 4.
@@ -641,7 +646,7 @@ DESCRIBERS.randomBelowOne = (event) => {
         expression: `rand(${n})`,
         note: {
             message: messages.rubyRandom,
-            values: { n: String(n), decimal: size === 0 ? 'yes' : 'no', to: String(size - 1) },
+            values: { n: String(n), kind: RUBY_RANDOM_KINDS[size] || 'integer', to: String(size - 1) },
         },
     };
 };

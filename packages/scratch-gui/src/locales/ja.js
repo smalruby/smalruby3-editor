@@ -1634,6 +1634,8 @@ export default {
         'with_screen_refresh do ... end は、until / while の中にそれだけを書いたときにしか使えません。\nuntil ... / while ... の中にそれだけを書くか、10.times.with_screen_refresh do / loop.with_screen_refresh do を使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.randomLiteralDecimal':
         'rand({ N }) はスモウルビーでは使えません。\nrand(n) の n は 1 以上の整数にします（Ruby の rand({ N }) は 0 以上 1 未満の小数）。\n小数がほしいときは rand と書きます。',
+    'gui.smalruby3.rubyToBlocksConverter.randomLiteralZero':
+        'rand({ N }) はスモウルビーでは使えません。\nrand(n) の n は 1 以上の整数にします（Ruby の rand({ N }) はいつも 0）。',
     'gui.smalruby3.rubyToBlocksConverter.randomLiteralInteger':
         'rand({ N }) はスモウルビーでは使えません。\nrand(n) の n は 1 以上の整数にします（Ruby の rand({ N }) は 0 から { TO } までの整数）。',
     'gui.smalruby3.rubyToBlocksConverter.arrayLiteralReceiver':
@@ -2887,7 +2889,7 @@ export default {
     'gui.dnclRuntimeWarning.sqrtOfNegative':
         '{expression}: 負の数 {value} の平方根は求められません。{result} として続けます。',
     'gui.dnclRuntimeWarning.randomBelowOne':
-        '{expression}: 乱数(n) の n は 1 以上にします。n が {n} なので、{range, select, pair {-1 か 0 のどちらか} integer {{to} から 0 までのどれかの整数} other {{to} から 0 までの小数}}にして続けます。',
+        '{expression}: 乱数(n) の n は 1 以上の整数にします。n が {n} なので、{range, select, pair {-1 か 0 のどちらか} integer {{to} から 0 までのどれかの整数} upper {0 から {to} までの小数} other {{to} から 0 までの小数}}にして続けます。',
     'gui.dnclRuntimeWarning.cloneLimit':
         'クローンは {limit} 個までです。もう {limit} 個あるので、クローンを作らずに続けます。',
     'gui.dnclRuntimeWarning.nameNotFound':
@@ -2908,7 +2910,7 @@ export default {
     'gui.rubyRuntimeWarning.sqrtOfNegative':
         '{expression}: 負の数 {value} の平方根は求められません。{stopped, select, yes {ここで止めました。} other {{result} として続けます。}}',
     'gui.rubyRuntimeWarning.randomBelowOne':
-        '{expression}: スモウルビーでは rand(n) の n は 1 以上にします。n が {n} なので、{stopped, select, yes {ここで止めました。} other {{range, select, pair {-1 か 0 のどちらか} integer {{to} から 0 までのどれかの整数} other {{to} から 0 までの小数}}にして続けます。}}',
+        '{expression}: スモウルビーでは rand(n) の n は 1 以上の整数にします。n が {n} なので、{stopped, select, yes {ここで止めました。} other {{range, select, pair {-1 か 0 のどちらか} integer {{to} から 0 までのどれかの整数} upper {0 から {to} までの小数} other {{to} から 0 までの小数}}にして続けます。}}',
     'gui.rubyRuntimeWarning.cloneLimit':
         '{expression}: クローンは {limit} 個までです。もう {limit} 個あるので、{stopped, select, yes {ここで止めました。} other {クローンを作らずに続けます。}}',
     'gui.rubyRuntimeWarning.nameNotFound':
@@ -2939,14 +2941,14 @@ export default {
     'gui.rubyRuntimeWarning.rubyZeroDivisionError':
         'Ruby では、整数を 0 で{operation, select, mod {割った余り（%）} other {割る（/）}}と ZeroDivisionError で止まります。',
     'gui.rubyRuntimeWarning.rubyDecimalDivision':
-        'Ruby でも、小数を 0 で{operation, select, mod {割った余り（%）は} other {割る（/）と}} {result} になります。',
+        'Ruby でも、小数が入っていれば、0 で{operation, select, mod {割った余り（%）は} other {割る（/）と}} {result} になります。',
     'gui.rubyRuntimeWarning.rubyTextNotNumber':
         'Ruby では文字列を数として読みません。.to_i や .to_f で数にしてから計算します。',
     'gui.rubyRuntimeWarning.rubyToI': 'Ruby では先頭の数字を読んで {ruby} になります。',
     'gui.rubyRuntimeWarning.rubyNoMethodError': 'Ruby では文字列に {method} は無く、NoMethodError で止まります。',
     'gui.rubyRuntimeWarning.rubyDomainError': 'Ruby では Math::DomainError で止まります。',
     'gui.rubyRuntimeWarning.rubyRandom':
-        'Ruby では rand({n}) は {decimal, select, yes {0 以上 1 未満の小数になります。} other {0 から {to} までの整数になります。}}',
+        'Ruby では rand({n}) は {kind, select, decimal {0 以上 1 未満の小数になります。} zero {0 になります。} pair {0 か 1 の整数になります。} other {0 から {to} までの整数になります。}}',
     'gui.rubyRuntimeWarning.stoppedRubyGoesOn':
         '止めたのは「違反で停止」がオンだからで、Ruby ではここで止まりません。',
     'gui.rubyRuntimeWarning.stoppedIndexError': 'IndexError は、Ruby の fetch で範囲の外を指したときの例外です。',

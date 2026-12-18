@@ -21,11 +21,17 @@ const MathE = '::Math::E';
 const randomLiteralError = (converter, node, arg) => {
     const max = globalThis.Math.abs(globalThis.Math.trunc(Number(arg.value)));
     const source = arg.node ? converter._getSource(arg.node) : String(arg.value);
+    if (max === 0)
+        return new RubyToBlocksConverterError(
+            node,
+            converter._translator(messages.randomLiteralDecimal, { N: source }),
+        );
+    // `rand(1.5)` is always 0: say the value, not "an integer from 0 to 0" (#4131).
+    if (max === 1)
+        return new RubyToBlocksConverterError(node, converter._translator(messages.randomLiteralZero, { N: source }));
     return new RubyToBlocksConverterError(
         node,
-        max === 0
-            ? converter._translator(messages.randomLiteralDecimal, { N: source })
-            : converter._translator(messages.randomLiteralInteger, { N: source, TO: String(max - 1) }),
+        converter._translator(messages.randomLiteralInteger, { N: source, TO: String(max - 1) }),
     );
 };
 
