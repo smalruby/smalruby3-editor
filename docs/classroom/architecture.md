@@ -479,12 +479,13 @@ erDiagram
 
 | 場所（関数） | 操作 | 書く属性 | 前にあった属性は |
 |---|---|---|---|
-| `handleJoinClassroom`（`POST /classrooms/join`） | Put（席が無い・kick の tombstone なら） | 行のすべて（`displayName`・`sessionToken`・`joinedAt`・`lastActiveAt`・`ttl`・`classSeatId`） | **消える**（行をまるごと書き直す） |
+| `handleJoinClassroom`（`POST /classrooms/join`） | Put（席が無い・kick の tombstone なら） | 行のすべて（`displayName`・`role`・`sessionToken`・`joinedAt`・`lastActiveAt`・`ttl`・`classSeatId`） | **消える**（行をまるごと書き直す） |
 | `handleSwitchClassroom`（`POST /classrooms/{id}/switch`） | 移る前の行: Update（`classSeatId` が無いときだけ足す）。移った先の行: Put | 移った先の行のすべて（同じ `classSeatId` の行を使い直すときは `joinedAt` だけ引き継ぐ） | 移った先の行は**消える**。移る前の行は**そのまま残る**（下） |
 | `touchMembershipActivity`（verify-session） | Update（条件: `sessionToken` が同じ・kick されていない） | `lastActiveAt`・`ttl` | **残る**（2 つを書きかえるだけ） |
 | `handleDeleteMember`（先生の kick） | Update で tombstone + 別の区画に kick marker を Put | `kicked`・`kickedAt`・`kickJoinCode`・`kickClassName`・`kickSeatNumber`・`ttl`（1 時間） | **残る**（tombstone として 1 時間。次の join / switch の Put で消える） |
 | `DELETE /classrooms/{id}/members/me`（生徒の自主退出・ルーターの中） | Delete | — | **消える**（行ごと） |
 | TTL | DynamoDB が消す | — | 課題の TTL を超えない（`ttlWithinClassroom`） |
+| 運用のスクリプト（`infra/smalruby-classroom/bin/`）の `extend-classroom-ttl.ts` / `restore-classroom.ts` | Update / Put | `ttl`（延ばすだけ） / 保管から行のすべて | 延長は**残る**。復元は保管の行で書き直す |
 
 **読む所**
 

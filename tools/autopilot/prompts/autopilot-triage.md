@@ -107,8 +107,9 @@ EOF
 - 既存仕様・他機能への影響が大きい
 
 開始方法: **実装方針の提案コメント**（方針・影響範囲・代替案・確認したい点）を 1 件投稿し、
-（その場で状態を書き換える方針なら、影響範囲に `.claude/rules/state-change-impact.md` の表・消える時・別の経路を入れる）
-結果を `signal=hitl` + `nextStatus: "Backlog"` + `nextAiStatus: "Discussing"` で返す:
+結果を `signal=hitl` + `nextStatus: "Backlog"` + `nextAiStatus: "Discussing"` で返す。
+その場で状態を書き換える方針なら、提案コメントの影響範囲に `.claude/rules/state-change-impact.md` の
+読み書きの表・いつ消えるか・別の経路・受け入れる振る舞いを入れる:
 
 ```bash
 cat > "$AUTOPILOT_RESULT_FILE" <<EOF
