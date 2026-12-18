@@ -128,6 +128,15 @@ describe('suggestTodayLesson', () => {
         expect(got.reason).toBe(TODAY_LESSON_REASON.CONTINUE_LAST);
     });
 
+    test('C6: only future assignments students already joined: the first session, not the API order', () => {
+        const got = suggest([
+            c('3', { sortDate: '2026-12-21', taught: true }),
+            c('2', { sortDate: '2026-12-15', taught: true }),
+        ]);
+        expect(got.classroom.classroomId).toBe('2');
+        expect(got.reason).toBe(TODAY_LESSON_REASON.CONTINUE_LAST);
+    });
+
     test('skips archived and expired assignments', () => {
         const archived = c('2', { sortDate: '2026-12-14', status: 'archived' });
         const expired = c('3', { sortDate: '2026-12-14', expiresAt: '2026-12-01T00:00:00Z' });

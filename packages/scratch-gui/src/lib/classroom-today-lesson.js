@@ -124,10 +124,12 @@ const suggestTodayLesson = (classrooms, { now = Date.now(), numberOf = {}, today
     }
 
     // C6: 過ぎた課題だけ。最後に授業をした課題（無ければ授業日のいちばん新しい課題）を「前回のつづき」。
+    // 過ぎた課題も無い（先の日付の課題に、もう生徒が入っている）ときは、単元のいちばん前の時間
+    // （サーバーの返した順に左右されないように）。
     const latest =
         lastTaught ||
         past.sort((a, b) => cmp(dateOf(b), dateOf(a)) || cmp(number(b), number(a)) || cmp(made(b), made(a)))[0] ||
-        decided[0];
+        [...decided].sort(byLessonOrder)[0];
     return latest ? result(latest, TODAY_LESSON_REASON.CONTINUE_LAST) : null;
 };
 
