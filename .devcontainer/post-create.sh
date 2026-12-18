@@ -25,6 +25,30 @@ if [[ -f "${CLAUDE_SETTINGS_HOST}" && ! -e "${CLAUDE_SETTINGS}" ]]; then
     echo "post-create: seeded ${CLAUDE_SETTINGS} from ${CLAUDE_SETTINGS_HOST}"
 fi
 
+# ----- Claude Code の status line -----
+# ホストから写した statusLine は、ホストのパスのスクリプトを指していてコンテナで動かないことがある。
+# スクリプトがコンテナに無ければ（または statusLine が無ければ）、.devcontainer/statusline.sh
+# （repo | branch | ctx:NN% | 5h:NN% 週:NN%）に差しかえる。動くものを指していれば触らない。
+# 失敗しても post-create 全体は止めない。
+CLAUDE_STATUSLINE="/app/.devcontainer/statusline.sh"
+if [[ -f "${CLAUDE_STATUSLINE}" ]] && command -v jq &>/dev/null; then
+    [[ -e "${CLAUDE_SETTINGS}" ]] || echo '{}' >"${CLAUDE_SETTINGS}"
+    statusline_command=$(jq -r '.statusLine.command // empty' "${CLAUDE_SETTINGS}" 2>/dev/null || true)
+    # "bash /path/to/script.sh" の形からスクリプトのパスを取り出す（"~/" はホームに読みかえる）
+    statusline_script=$(printf '%s' "${statusline_command}" | sed -E 's#^(bash|sh)[[:space:]]+##; s#[[:space:]].*$##; s#^~/#'"${HOME}"'/#')
+    if ! [[ -n "${statusline_script}" && -f "${statusline_script}" ]]; then
+        tmp_settings="$(mktemp)"
+        if jq --arg cmd "bash ${CLAUDE_STATUSLINE}" '.statusLine = {type: "command", command: $cmd}' \
+            "${CLAUDE_SETTINGS}" >"${tmp_settings}"; then
+            cat "${tmp_settings}" >"${CLAUDE_SETTINGS}"
+            echo "post-create: pointed the Claude Code status line to ${CLAUDE_STATUSLINE}"
+        else
+            echo "post-create: could not update the status line in ${CLAUDE_SETTINGS} (skipped)" >&2
+        fi
+        rm -f "${tmp_settings}"
+    fi
+fi
+
 # ----- ホストの Chrome の Playwright MCP (playwright-host) の登録 -----
 # local scope の登録は /root/.claude.json (コンテナの中) に入るので、作り直すと消える。
 # 作るたびに登録しなおす (すでにあれば何もしない)。サーバーとトンネルはホストの
