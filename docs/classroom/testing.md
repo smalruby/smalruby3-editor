@@ -190,6 +190,18 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `class-assignments-later-toggle` / `class-assignments-later` | button / div | 一覧のいちばん下の「これからの課題（N）」（`aria-expanded`。最初は閉じている）・開いたときの中身 |
 | `class-assignment-status` | span | 状態の札。`data-status` = `todo` / `inProgress` / `submitted` / `returned` |
 | `class-assignments-legend` / `class-assignments-back` | div / button | 凡例・［もどる］ |
+| `class-assignments-reflection` | button | 課題の一覧の右上の「▶ ふりかえり」（#3816） |
+| `student-reflection` | div | ふりかえり（#3816）。課題の一覧の代わりに出す |
+| `reflection-back` / `reflection-counter` | button / span | 「◀ 課題の一覧」・「1 / 5」 |
+| `reflection-loading` / `reflection-error` / `reflection-retry` / `reflection-empty` | div / div / button / div | 読みこみ中・読みこめない（課題が終わったときは「もう一度」を出さない）・もう一度・ふりかえる回が無い |
+| `reflection-slide` | div | いまの 1 枚の見出し（`data-classroom-id`） |
+| `reflection-session` / `reflection-date` | span | 「第1時」（第何時が分かるときだけ）・「授業日 12/7」 |
+| `reflection-stage-image` / `reflection-program-image` | img | ステージの画像・プログラムの画像 |
+| `reflection-sprite-{n}` | button | スプライトの名前の札（2 つ以上のとき。`aria-pressed`） |
+| `reflection-not-submitted` | div | 未提出の回の「未提出」 |
+| `reflection-teacher-comment` | div | 先生のコメント（返却のときだけ） |
+| `reflection-prev` / `reflection-next` | button | 「◀ 前へ」・［次へ ▶］ |
+| `reflection-strip` / `reflection-thumb-{i}` | ol / button | 下の全部の時間の小さな画像の列・1 つ（押すとそこへ飛ぶ。いまの 1 枚は `aria-current="true"`） |
 | `class-assignments-notice` / `class-assignments-kick-pending` / `class-assignments-error` | div | 1 行のお知らせ（席が無い・依頼が受理されなかった）・依頼中・エラー |
 | `class-assignments-expired` | div | いまの課題の保存期限が切れたことを知らせる 1 行（応答の `currentExpired`。「いまの課題「〜」は保存期限が過ぎました。ほかの課題を選んでください。」） |
 | `class-assignment-switch-confirm` | div | 移る前の確認 |

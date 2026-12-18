@@ -1,0 +1,311 @@
+@import '../../css/smalruby-tokens.css';
+
+/* 生徒の「ふりかえり」（#3816・docs/classroom/ui-ux.md の「ふりかえり」）。
+   1300x600 で本文もページもスクロールせず、［次へ］と下の小さな画像まで見える。画像の高さは画面の高さで決め、
+   プログラムの画像（縦に長いことがある）は枠の中だけでスクロールする。 */
+
+/* 画像の高さ: 画面の高さから、帯・見出し・下の小さな画像・余白の分を引いた残り */
+$reflection-image-height: clamp(4.5rem, calc(100vh - 24.5rem), 16rem);
+
+.screen {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+/* 開いたときにフォーカスを受ける（矢印のキーのため）。画面そのものに枠は出さない */
+.screen:focus {
+    outline: none;
+}
+
+.top {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.35rem;
+}
+
+.title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: $color-text;
+    font-weight: $font-weight-bold;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.title-topic {
+    color: #555f7c;
+    font-weight: normal;
+}
+
+.counter {
+    flex: none;
+    color: #555f7c;
+    font-size: 0.85rem;
+    font-weight: $font-weight-bold;
+}
+
+.message {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 1rem 0;
+    color: #3a4560;
+}
+
+.head {
+    margin-bottom: 0.4rem;
+}
+
+.meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem 0.6rem;
+    color: #555f7c;
+    font-size: 0.78rem;
+    font-weight: $font-weight-bold;
+}
+
+.name {
+    overflow: hidden;
+    color: $color-text;
+    font-size: 1.1rem;
+    font-weight: $font-weight-bold;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.description {
+    overflow: hidden;
+    color: #3a4560;
+    font-size: 0.85rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ステージとプログラムを横に並べる（狭い画面でも横のまま。画像の高さで収める） */
+.works {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: start;
+}
+
+.work {
+    min-width: 0;
+    margin: 0;
+}
+
+.work-label {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.3rem;
+    margin-bottom: 0.2rem;
+    overflow-x: auto;
+    color: $color-text;
+    font-size: 0.78rem;
+    font-weight: $font-weight-bold;
+    white-space: nowrap;
+}
+
+/* スプライトの名前の札（押すとそのスプライトのプログラムの画像にする） */
+.sprite-tab,
+.sprite-name {
+    flex: none;
+    padding: 0.05rem 0.55rem;
+    border: 1px solid #b0b5c6;
+    border-radius: 999px;
+    background: $color-surface;
+    color: #555f7c;
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: $font-weight-bold;
+}
+
+.sprite-tab {
+    cursor: pointer;
+}
+
+.sprite-tab[aria-pressed='true'] {
+    border-color: $color-action;
+    background-color: #e5f0ff;
+    color: $color-action;
+}
+
+.sprite-tab:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 1px;
+}
+
+.image {
+    display: block;
+    box-sizing: border-box;
+    max-width: 100%;
+    height: $reflection-image-height;
+    border: 1px solid #dfe3ec;
+    border-radius: 8px;
+    object-fit: contain;
+    background-color: $color-surface;
+}
+
+.program-frame {
+    box-sizing: border-box;
+    height: $reflection-image-height;
+    overflow: auto;
+    border: 1px solid #dfe3ec;
+    border-radius: 8px;
+    background-color: #f9f9fb;
+}
+
+.program-image {
+    display: block;
+    max-width: 100%;
+}
+
+.no-image {
+    box-sizing: border-box;
+    height: $reflection-image-height;
+    border: 1px dashed #dfe3ec;
+    border-radius: 8px;
+}
+
+/* 未提出: 画像の代わりに「未提出」と出すだけ */
+.not-submitted {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    height: $reflection-image-height;
+    border: 1px dashed #b0b5c6;
+    border-radius: 8px;
+    background-color: #f3f4f7;
+    color: #555f7c;
+    font-weight: $font-weight-bold;
+}
+
+.comment {
+    margin-top: 0.4rem;
+    padding: 0.35rem 0.75rem;
+    border: 1px solid #f0d4b0;
+    border-radius: 8px;
+    background-color: #fff8ef;
+}
+
+.comment-label {
+    color: #8a4b00;
+    font-size: 0.72rem;
+    font-weight: $font-weight-bold;
+}
+
+/* 長いコメントは 2 行分で止めて、中だけスクロールする */
+.comment-text {
+    max-height: 2.6rem;
+    overflow-y: auto;
+    color: $color-text;
+    font-size: 0.85rem;
+    line-height: 1.3rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.nav {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-top: 0.5rem;
+}
+
+.strip {
+    display: flex;
+    flex: 1 1 auto;
+    gap: 0.3rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0 0 0.15rem;
+    overflow-x: auto;
+    list-style: none;
+}
+
+.strip > li {
+    flex: none;
+}
+
+.thumb {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.1rem;
+    width: 4rem;
+    padding: 2px;
+    border: 2px solid transparent;
+    border-radius: 6px;
+    background: none;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.thumb[aria-current='true'] {
+    border-color: $color-action;
+}
+
+.thumb:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 1px;
+}
+
+.thumb-image,
+.thumb-empty {
+    box-sizing: border-box;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    border-radius: 4px;
+}
+
+.thumb-image {
+    object-fit: cover;
+    border: 1px solid #dfe3ec;
+}
+
+.thumb-empty {
+    display: grid;
+    place-items: center;
+    background-color: #eceef3;
+    color: #555f7c;
+    font-size: 0.6rem;
+    font-weight: $font-weight-bold;
+}
+
+.thumb-label {
+    max-width: 100%;
+    overflow: hidden;
+    color: #555f7c;
+    font-size: 0.65rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.next {
+    flex: none;
+    width: auto;
+    padding: 0.5rem 1rem;
+    font-size: 0.95rem;
+}
+
+/* 低い画面（スマホの横長など）: 説明の 1 行と下の画像の札を省いて、画像の高さを残す */
+@media (max-height: 480px) {
+    .description {
+        display: none;
+    }
+
+    .thumb {
+        width: 3rem;
+    }
+
+    .thumb-label {
+        display: none;
+    }
+}

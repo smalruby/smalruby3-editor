@@ -280,6 +280,20 @@ class ClassroomAPI {
     }
 
     /**
+     * The student's own latest submission per assignment of the class, for the reflection (#3814・#3816):
+     * presigned stage / program image URLs with sprite names, and the teacher's comment when returned.
+     * No .sb3 and no other seat.
+     * @param {string} sessionToken - Student session token
+     * @param {string} classroomId - The joined assignment
+     * @returns {Promise<object>} {groupId, className, topics, assignments: [{classroomId, name, topic, sortDate,
+     *     lessonDateUndecided, status, submission: ?{submittedAt, thumbnailUrl, screenshotUrls, screenshotLabels,
+     *     teacherComment}}]}
+     */
+    async listMyClassSubmissions(sessionToken, classroomId) {
+        return this._request('GET', `/classrooms/${classroomId}/my-class-submissions`, null, sessionToken);
+    }
+
+    /**
      * Move to another assignment of the same class with the same seat (EPIC #2704).
      * 409 `{reason: 'seat-taken'}` when someone else sits there.
      * @param {string} sessionToken - Student session token

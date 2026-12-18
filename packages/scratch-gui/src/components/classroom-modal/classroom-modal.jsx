@@ -21,6 +21,7 @@ import {
 import StudentJoinForm from './student-join-form.jsx';
 import StudentJoinedConfirmation from './student-joined-confirmation.jsx';
 import { StudentLeaveConfirm, StudentLeaveLink, useLeaveConfirm } from './student-leave-confirm.jsx';
+import StudentReflection from './student-reflection.jsx';
 import partStyles from './student-screen-parts.css';
 import StudentSeatSelector from './student-seat-selector.jsx';
 import StudentStatusView from './student-status-view.jsx';
@@ -109,6 +110,10 @@ const ClassroomModal = ({
     onCancelSwitchKick,
     onConfirmSwitchKick,
     onOpenClassAssignments,
+    reflection = null,
+    onCloseReflection,
+    onOpenReflection,
+    onRetryReflection,
     onSelectClassAssignment,
     onSubmitPrevious,
     onSubmitThenSwitch,
@@ -225,8 +230,19 @@ const ClassroomModal = ({
                     />
                 )}
 
+                {/* ふりかえり（#3816）: 課題の一覧の［▶ ふりかえり］で、一覧の代わりに出す */}
+                {phase === 'student-class-assignments' && reflection && (
+                    <StudentReflection
+                        error={reflection.error}
+                        isLoading={reflection.isLoading}
+                        slides={reflection.slides}
+                        onBack={onCloseReflection}
+                        onRetry={onRetryReflection}
+                    />
+                )}
+
                 {/* Phase: student-class-assignments (EPIC #2704) */}
-                {phase === 'student-class-assignments' && (
+                {phase === 'student-class-assignments' && !reflection && (
                     <StudentClassAssignments
                         classAssignments={classAssignments}
                         classYear={typeof classroomState?.classYear === 'number' ? classroomState.classYear : null}
@@ -245,6 +261,7 @@ const ClassroomModal = ({
                         onCancelSwitch={onCancelSwitch}
                         onCancelSwitchKick={onCancelSwitchKick}
                         onConfirmSwitchKick={onConfirmSwitchKick}
+                        onOpenReflection={onOpenReflection || null}
                         onSelect={onSelectClassAssignment}
                         onSubmitThenSwitch={onSubmitThenSwitch}
                         onSwitchWithoutSubmit={onSwitchWithoutSubmit}
@@ -457,6 +474,15 @@ ClassroomModal.propTypes = {
     onCancelSwitchKick: PropTypes.func,
     onConfirmSwitchKick: PropTypes.func,
     onOpenClassAssignments: PropTypes.func,
+    // ふりかえり（#3816）: 開いていれば {slides, isLoading, error}
+    reflection: PropTypes.shape({
+        slides: PropTypes.arrayOf(PropTypes.object),
+        isLoading: PropTypes.bool,
+        error: PropTypes.string,
+    }),
+    onCloseReflection: PropTypes.func,
+    onOpenReflection: PropTypes.func,
+    onRetryReflection: PropTypes.func,
     onSelectClassAssignment: PropTypes.func,
     // 「前回の作品を出す」「この作品を出す」 (previous / current)
     onSubmitPrevious: PropTypes.func,
