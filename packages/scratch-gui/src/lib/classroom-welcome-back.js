@@ -108,3 +108,14 @@ export const shouldOfferStarter = ({
     if (projectChanged || projectFromOutside || hasBlocks) return false;
     return !current && !submissionStatus;
 };
+
+/**
+ * The join code of the assignment the session is in, as the session check (verify-session)
+ * answers it (#3871): a session moved by the list, the stream or a URL holds none, and
+ * 「出席番号がちがう」 goes back to the seat selection with it. Null when the answer has none
+ * (an older server, or the assignment has no join code).
+ * @param {?object} result - The verify-session answer
+ * @returns {?string} The join code, or null
+ */
+export const verifiedJoinCodeFrom = (result) =>
+    result && typeof result.joinCode === 'string' && result.joinCode ? result.joinCode : null;

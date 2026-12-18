@@ -67,7 +67,7 @@ bin/bot-gh api repos/smalruby/smalruby3-editor/check-runs/<job id>/annotations \
 
 - ホストのプロキシの拒否のログ（`docker logs <プロキシのコンテナ> 2>&1 | grep TCP_DENIED`）で、弾かれた
   `productionresultssa<N>.blob.core.windows.net` の名前を確かめ、その名前をホストの
-  `~/.config/smalruby-devcontainer/proxy/allowlist.local` に足して `devpod stop` → `bin/devpod-up-checked` で反映する、
+  `~/.config/smalruby-devcontainer/proxy/allowlist.local` に足してホスト用の clone の `bin/devc up` で反映する、
   という手順を示す。一覧は完全一致でワイルドカードを書けず、`<N>` は毎回変わるので、確実には通らない。
 - 置き場は誰でも書ける Azure の blob なので、開けると外へ持ち出す道が広がる。**用が済んだらすぐ消してもらう**
   よう、終わった時点で人間に知らせる。

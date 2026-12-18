@@ -1,4 +1,4 @@
-// === Smalruby: This file is Smalruby-specific (the rules of the problem in the toolbar of the Japanese tab) ===
+// === Smalruby: This file is Smalruby-specific (the rules of the problem in the toolbar or the green band of the Japanese tab) ===
 import PropTypes from 'prop-types';
 import React from 'react';
 import { defineMessages, injectIntl } from 'react-intl';
@@ -40,16 +40,20 @@ const ProblemSettingsBandItem = ({ intl, patternId, onChange }) => (
                 rules: intl.formatMessage(messages[patternId] || messages.other),
             })}
         </span>
-        <button className={styles.change} data-testid="ruby-tab-problem-settings-change" onClick={onChange}>
-            {intl.formatMessage(messages.change)}
-        </button>
+        {/* Without onChange (in the green band, Issue #3556), the rules are letters only: they are changed
+            from the first item of the ⋯ menu, which keeps the height to press */}
+        {onChange && (
+            <button className={styles.change} data-testid="ruby-tab-problem-settings-change" onClick={onChange}>
+                {intl.formatMessage(messages.change)}
+            </button>
+        )}
     </span>
 );
 
 ProblemSettingsBandItem.propTypes = {
     intl: intlShape.isRequired,
     patternId: PropTypes.string,
-    onChange: PropTypes.func.isRequired,
+    onChange: PropTypes.func,
 };
 
 export default injectIntl(ProblemSettingsBandItem);

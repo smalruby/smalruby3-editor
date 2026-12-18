@@ -8,14 +8,7 @@ import log from '../lib/log';
 import { closeFileMenu } from '../reducers/menus';
 import { openLoadingProject, closeLoadingProject, openUrlLoaderModal, closeUrlLoaderModal } from '../reducers/modals';
 import { setProjectUnchanged } from '../reducers/project-changed';
-import {
-    LoadingStates,
-    doneLoadingUrlProject,
-    getIsLoadingUpload,
-    getIsShowingWithoutId,
-    onLoadedProject,
-    restoreProjectState,
-} from '../reducers/project-state';
+import { doneLoadingUrlProject, getIsShowingWithoutId, restoreProjectState } from '../reducers/project-state';
 import { setProjectTitle } from '../reducers/project-title';
 import intlShape from './intlShape';
 import { loadProjectWithChecks } from './project-loader-utils';
@@ -41,7 +34,6 @@ const URLLoaderHOC = function (WrappedComponent) {
                 'handleStartSelectingUrlLoad',
                 'handleUrlSubmit',
                 'loadScratchProjectFromUrl',
-                'handleFinishedLoadingUpload',
                 'clearLoadingReferences',
                 'confirmStuduinoLoad',
             ]);
@@ -54,14 +46,6 @@ const URLLoaderHOC = function (WrappedComponent) {
             // Drives the modal's loading UX (spinner + disabled controls). Mirrors
             // loadInFlight but goes through setState so the modal re-renders.
             this.state = { loading: false };
-        }
-
-        componentDidUpdate(prevProps) {
-            // A URL load no longer goes through LOADING_VM_FILE_UPLOAD (#3667), so
-            // this only reacts to the other loaders' uploads, as before.
-            if (this.props.isLoadingUpload && !prevProps.isLoadingUpload && !this.loadInFlight) {
-                this.handleFinishedLoadingUpload();
-            }
         }
 
         handleStartSelectingUrlLoad() {
@@ -107,11 +91,13 @@ const URLLoaderHOC = function (WrappedComponent) {
                 // failure. The modal is closed in `loadScratchProjectFromUrl`
                 // only after the project has loaded successfully.
                 //
-                // Start the load here instead of waiting for LOADING_VM_FILE_UPLOAD
-                // in componentDidUpdate. SBFileUploaderHOC wraps this HOC in gui.jsx
-                // and sees that state first: with no file to read, it cancels the
-                // upload in the same update, so this HOC never saw the change and the
-                // modal stayed on "Loading..." without fetching anything (#3667).
+                // Start the load here instead of going through LOADING_VM_FILE_UPLOAD.
+                // SBFileUploaderHOC wraps this HOC in gui.jsx and sees that state
+                // first: with no file to read, it cancels the upload in the same
+                // update, so the modal stayed on "Loading..." without fetching
+                // anything (#3667). The upload state belongs to SBFileUploaderHOC
+                // alone; this HOC must not cancel it either, or a file being read
+                // there goes back to the previous project's state (#3670).
                 this.loadScratchProjectFromUrl(this.projectIdToLoad);
             } else {
                 this.props.closeUrlLoaderModal();
@@ -119,10 +105,6 @@ const URLLoaderHOC = function (WrappedComponent) {
                 this.projectUrlToLoad = null;
                 this.urlLoaderErrorCallback = null;
             }
-        }
-
-        handleFinishedLoadingUpload() {
-            this.props.cancelFileUpload(this.props.loadingState);
         }
 
         loadScratchProjectFromUrl(projectId) {
@@ -233,13 +215,10 @@ const URLLoaderHOC = function (WrappedComponent) {
 
         render() {
             const {
-                cancelFileUpload: _cancelFileUpload,
                 closeFileMenu: _closeFileMenuProp,
                 closeUrlLoaderModal: _closeUrlLoaderModalProp,
                 intl: _intl,
-                isLoadingUpload: _isLoadingUpload,
                 isShowingWithoutId: _isShowingWithoutId,
-                loadingState: _loadingState,
                 onAskStuduinoLoad: _onAskStuduinoLoad,
                 onLoadedUrlProject: _onLoadedUrlProjectProp,
                 onLoadingFinished: _onLoadingFinished,
@@ -272,13 +251,10 @@ const URLLoaderHOC = function (WrappedComponent) {
 
     URLLoaderComponent.propTypes = {
         canSave: PropTypes.bool,
-        cancelFileUpload: PropTypes.func,
         closeFileMenu: PropTypes.func,
         closeUrlLoaderModal: PropTypes.func,
         intl: intlShape.isRequired,
-        isLoadingUpload: PropTypes.bool,
         isShowingWithoutId: PropTypes.bool,
-        loadingState: PropTypes.oneOf(LoadingStates),
         onAskStuduinoLoad: PropTypes.func,
         onLoadedUrlProject: PropTypes.func,
         onLoadingFinished: PropTypes.func,
@@ -306,9 +282,7 @@ const URLLoaderHOC = function (WrappedComponent) {
         const loadingState = state.scratchGui.projectState.loadingState;
         const user = state.session && state.session.session && state.session.session.user;
         return {
-            isLoadingUpload: getIsLoadingUpload(loadingState),
             isShowingWithoutId: getIsShowingWithoutId(loadingState),
-            loadingState: loadingState,
             projectChanged: state.scratchGui.projectChanged,
             reduxProjectId: state.scratchGui.projectState.projectId,
             storage: state.scratchGui.config.storage,
@@ -320,7 +294,6 @@ const URLLoaderHOC = function (WrappedComponent) {
     };
 
     const mapDispatchToProps = (dispatch) => ({
-        cancelFileUpload: (loadingState) => dispatch(onLoadedProject(loadingState, false, false)),
         closeFileMenu: () => dispatch(closeFileMenu()),
         closeUrlLoaderModal: () => dispatch(closeUrlLoaderModal()),
         onAskStuduinoLoad: (guard) => askStuduinoLoad(dispatch, guard),

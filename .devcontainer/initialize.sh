@@ -6,7 +6,7 @@
 #
 #   1. GH_TOKEN が export されていなければ案内を出す
 #      (コンテナには公開リポジトリを読むだけの PAT を渡す。ホスト用の clone の
-#      bin/devpod-up-checked が ~/.config/smalruby-gh/container-token から渡す)
+#      bin/devc が ~/.config/smalruby-gh/container-token から渡す)
 #   2. Claude Code を使う人向けに ~/.claude/projects/-app シンボリックリンクを
 #      作成 (per-project memory bridge)
 
@@ -18,7 +18,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 if [[ -z "${GH_TOKEN:-}" ]]; then
     cat <<'MSG' >&2
 warning: GH_TOKEN is not set in the host shell.
-Start the devcontainer from the host-only clone with bin/devpod-up-checked.
+Start the devcontainer from the host-only clone with bin/devc up.
 It passes a read-only token for public repositories
 (~/.config/smalruby-gh/container-token). Do not pass `gh auth token`.
 MSG

@@ -1386,6 +1386,33 @@ test('refreshBoard: 非終端 item を Board 順で enrich し state.board に�
     assert.equal(r5.tracker, true);
 });
 
+test('refreshBoard: 閉じた Issue の答え・質問をモニターの答えの置き場から片づける（#3786）', async () => {
+    const { refreshBoard } = require('../src/daemon');
+    const { createAnswerStore } = require('../src/monitor-answers');
+    const cfg = { ...makeCfg(), now: () => 0, statusOrder: [] };
+    const answerStore = createAnswerStore({ now: () => 0 });
+    const qs = [{ id: 'q1', text: 't', options: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], recommended: 'a' }];
+    answerStore.setQuestions(1, { phase: 'review', round: 2, questions: qs });
+    answerStore.markAnswered(1, {}, [{ q: 'q1', key: 'a' }]); // 閉じた・答え済み → 消す
+    answerStore.setQuestions(2, { phase: 'implement', round: 1, questions: qs });
+    answerStore.markAnswered(2, {}, [{ q: 'q1', key: 'a' }]); // 開いている・worker 待ち → 残す
+    answerStore.setQuestions(3, { phase: 'triage', round: 1, questions: qs }); // Project に無い → 残す
+    const logs = [];
+    const state = { running: new Map(), answerStore };
+    await refreshBoard(cfg, state, (m) => logs.push(m), {
+        token: 't',
+        listItems: () => [
+            { issue: 1, status: 'Close', kind: 'Issue', title: 'a', labels: [] },
+            { issue: 2, status: 'Sprint Backlog', kind: 'Issue', title: 'b', labels: [] },
+        ],
+        getBoardEnrichment: () => ({}),
+        listHeadPrs: () => [],
+        getHitlActivity: () => ({}),
+    });
+    assert.deepEqual(answerStore.list().map((q) => q.issue).sort(), [2, 3]);
+    assert.ok(logs.some((m) => /#1/.test(m) && /monitor answers/.test(m)));
+});
+
 test('refreshBoard: ⏳ の行だけに、tick が知ったまだ済んでいない先行 Issue（waitingOn）を載せる（#2934）', async () => {
     const { refreshBoard } = require('../src/daemon');
     const { WAITING_LABEL } = require('../src/phases');
