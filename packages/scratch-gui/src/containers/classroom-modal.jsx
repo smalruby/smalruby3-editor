@@ -47,7 +47,7 @@ import { openAssignmentLessonsLibrary } from '../lib/lessons/open-lessons-librar
 import log from '../lib/log.js';
 import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
 import { getUrlParams, clearClasscode } from '../lib/url-params.js';
-import { showAlertWithTimeout } from '../reducers/alerts.js';
+import { closeAlertsWithId, showAlertWithTimeout } from '../reducers/alerts.js';
 import {
     closeClassroomModal,
     openTeacherModal,
@@ -874,6 +874,9 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                         rubyteeEnabled: !!(data.rubytee && data.rubytee.enabled === true),
                     }),
                 );
+                // Joined again (#3863): the 「session expired」 notice is answered, so it goes away
+                // instead of staying over the class row.
+                dispatch(closeAlertsWithId('classroomSessionExpired'));
                 dispatch(setStudentGenai(data.genai));
                 try {
                     analytics.event({

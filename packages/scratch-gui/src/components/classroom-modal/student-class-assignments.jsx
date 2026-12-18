@@ -126,6 +126,11 @@ const StudentClassAssignments = ({
     // 「これからの課題」は閉じておく（生徒はいちばん上を押すので、先の課題を押せる位置に出さない）。
     const [laterOpen, setLaterOpen] = useState(false);
     const handleToggleLater = useCallback(() => setLaterOpen((open) => !open), []);
+    // 一覧の枠に並ぶ行（トピックの見出し・課題・「これからの課題」の行）の数。3 行以上あるときだけ、
+    // 低い窓で縮めても 2 行ほどは見えるよう min-height を付ける（#3863）。少ないときに付けると、PC でも枠の中に空白ができる。
+    const sectionLines = (sections) =>
+        sections.reduce((n, section) => n + (section.topic ? 1 : 0) + section.assignments.length, 0);
+    const listLines = sectionLines(past) + (laterCount > 0 ? 1 + (laterOpen ? sectionLines(later) : 0) : 0);
     const renderSections = (sections) =>
         sections.map((section) => (
             <section className={styles.section} key={section.topic || ''}>
@@ -378,7 +383,11 @@ const StudentClassAssignments = ({
                     )}
                 </div>
             )}
-            <div className={styles.list} data-testid="class-assignments-list">
+            <div
+                className={styles.list}
+                data-shrink-guard={listLines >= 3 ? 'true' : null}
+                data-testid="class-assignments-list"
+            >
                 {renderSections(past)}
                 {laterCount > 0 && (
                     <div className={styles.later}>

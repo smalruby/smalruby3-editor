@@ -14,6 +14,7 @@ import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import { combineReducers, createStore } from 'redux';
 import ClassroomTeacherModal from '../../../src/containers/classroom-teacher-modal.jsx';
+import alertsReducer, { showStandardAlert } from '../../../src/reducers/alerts.js';
 import classroomReducer, {
     setTeacherUnreadCount,
     requestTeacherNavigation,
@@ -74,7 +75,9 @@ const makeTeacher = () => ({
 
 const renderModal = () => {
     const store = createStore(
-        combineReducers({ scratchGui: combineReducers({ classroom: classroomReducer, vm: (s = null) => s }) }),
+        combineReducers({
+            scratchGui: combineReducers({ alerts: alertsReducer, classroom: classroomReducer, vm: (s = null) => s }),
+        }),
     );
     render(
         <Provider store={store}>
@@ -281,6 +284,18 @@ describe('ClassroomTeacherModal — the login expires (#1990 M1)', () => {
         rerenderWith(store, jwt('b@example.com'));
         expect(mockComponentProps.containerProps.phase).not.toBe('teacher-evaluation');
         expect(mockTeacher.setSelectedClassroom).toHaveBeenCalledWith(null);
+    });
+
+    test('logging in again closes the 「login expired」 notice (#3863)', () => {
+        mockTeacher.idToken = jwt('a@example.com');
+        const store = renderModal();
+        rerenderWith(store, null);
+        act(() => store.dispatch(showStandardAlert('classroomTeacherSessionExpired')));
+        const expiredShown = () =>
+            store.getState().scratchGui.alerts.alertsList.some((a) => a.alertId === 'classroomTeacherSessionExpired');
+        expect(expiredShown()).toBe(true);
+        rerenderWith(store, jwt('a@example.com'));
+        expect(expiredShown()).toBe(false);
     });
 
     test('a logout on purpose is not an expiry: no screen to come back to', () => {

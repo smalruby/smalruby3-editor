@@ -107,6 +107,26 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         expect(screen.queryByTestId('class-assignment-row-f1')).toBeNull();
     });
 
+    test('only a list of 3 lines or more keeps a minimum height when it shrinks (#3863)', () => {
+        // 過ぎた課題 a1（トピックなし）・a0（トピック「ゲーム」の見出し + 1 行）= 3 行
+        renderScreen();
+        expect(screen.getByTestId('class-assignments-list')).toHaveAttribute('data-shrink-guard', 'true');
+    });
+
+    test('a short list does not get the minimum height, so no blank space is left in it (#3863)', () => {
+        // 今日の課題（帯にだけ出る）と「これからの課題」1 つ: 枠の中は「これからの課題」の 1 行だけ
+        const assignments = [
+            { classroomId: 'a2', name: 'めいろ', topic: null, sortDate: '2026-10-27', status: 'todo' },
+            { classroomId: 'f1', name: 'シューティング', topic: null, sortDate: '2026-11-03', status: 'todo' },
+        ];
+        renderScreen({ classAssignments: { ...data, topics: [], assignments } });
+        const list = screen.getByTestId('class-assignments-list');
+        expect(list).not.toHaveAttribute('data-shrink-guard');
+        fireEvent.click(screen.getByTestId('class-assignments-later-toggle'));
+        // 開くと「これからの課題」の行 + シューティング = 2 行のまま
+        expect(list).not.toHaveAttribute('data-shrink-guard');
+    });
+
     test('no "Upcoming assignments" when every assignment has been taught', () => {
         renderScreen();
         expect(screen.queryByTestId('class-assignments-later-toggle')).toBeNull();

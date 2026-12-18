@@ -1,3 +1,4 @@
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
@@ -317,7 +318,13 @@ const ClassroomModal = ({
             id="classroomModal"
             onRequestClose={onDismiss || onClose}
         >
-            <Box className={`${styles.body} ${styles.studentBody}`} data-testid="classroom-modal">
+            <Box
+                className={classNames(styles.body, styles.studentBody, {
+                    // 課題の一覧は、本文の高さに合わせて一覧の枠だけが縮む（#3863・844x390）
+                    [styles.studentBodyFill]: phase === 'student-class-assignments',
+                })}
+                data-testid="classroom-modal"
+            >
                 {/* Where the student is (#1792): replaces the "what to do next" text. */}
                 <StudentStepBand
                     assignmentReopened={assignmentReopened}
