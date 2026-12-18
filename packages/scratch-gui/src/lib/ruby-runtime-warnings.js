@@ -525,7 +525,10 @@ DESCRIBERS.divisionByZero = (event) => {
     // Only an integer stops: `7.5 / 0` and `7 / 0.0` are Infinity (`%` NaN) in Ruby as well, so the
     // warning does not say it "cannot divide" (issue #4105). The result is what Ruby gives, also when
     // the stop mode stopped before the block gave it: `/` and `%` of JavaScript give the same.
-    const decimal = !stops && isRubyNumber(left) && isRubyNumber(right);
+    // A number the block got that is not finite (Infinity, -Infinity, NaN: `@inf = 7.5 / 0` then `@inf / 0`)
+    // is a Float of Ruby, which divides by 0 as a decimal does: `Float::INFINITY / 0` is Infinity (issue #4174).
+    const isRubyFloat = (value) => isRubyNumber(value) || typeof value === 'number';
+    const decimal = !stops && isRubyFloat(left) && isRubyFloat(right);
     const result = decimal
         ? String(operation === 'mod' ? Number(left) % Number(right) : Number(left) / Number(right))
         : String(event.values.result);
