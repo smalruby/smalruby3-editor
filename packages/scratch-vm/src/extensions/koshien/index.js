@@ -205,13 +205,6 @@ class KoshienClient {
     }
 
     /**
-     * @returns {boolean} - true after the AI was stopped by an error.
-     */
-    isHalted() {
-        return false;
-    }
-
-    /**
      * Stop the AI with an error, as the real game does.
      */
     haltWithError() {}
@@ -275,13 +268,6 @@ class MockClient extends KoshienClient {
      */
     isPracticeRunning() {
         return Boolean(this._session) && !this._halted && !this._stopped;
-    }
-
-    /**
-     * @returns {boolean} - true after the AI was stopped by an error.
-     */
-    isHalted() {
-        return this._halted;
     }
 
     /**
@@ -1075,7 +1061,7 @@ class KoshienBlocks {
      * Stop: keep the game as it is and mark it stopped (#4042).
      */
     _handleProjectStop() {
-        if (this._client && typeof this._client.stopByUser === 'function') {
+        if (this._client) {
             this._client.stopByUser();
         }
     }
