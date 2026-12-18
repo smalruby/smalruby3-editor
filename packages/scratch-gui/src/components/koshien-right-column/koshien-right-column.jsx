@@ -1,3 +1,4 @@
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
@@ -104,7 +105,10 @@ const KoshienRightColumn = ({
                 {children}
             </div>
             {gameInColumn ? (
-                <div className={stripStyles.strip} data-testid="koshien-right-column-strip">
+                <div
+                    className={classNames(stripStyles.strip, koshienStyles.strip)}
+                    data-testid="koshien-right-column-strip"
+                >
                     <span className={koshienStyles.program} data-testid="koshien-right-column-program">
                         {isStage ? (
                             intl.formatMessage(messages.hiddenStage)

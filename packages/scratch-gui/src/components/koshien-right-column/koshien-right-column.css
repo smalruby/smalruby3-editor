@@ -6,9 +6,20 @@
    middle and small stage). Only a very long name of a sprite is cut, so the strip stays in the column.
    These classes stand in place of `.program` and `.name` of the console strip (not on top of them), so
    the look does not hang on the order the CSS files are loaded in. */
+/* Put on top of `.strip` of the console strip (it sets no wrapping): when the words would have less than
+   their room on the line of the link (the small stage: the link takes about 150px of the 276px of the
+   column, and a long name broke the words on 4 lines, #4092), the link goes to the line under them and
+   stays on the right (`margin-left: auto` of `.link`). */
+.strip {
+    flex-wrap: wrap;
+}
+
 .program {
-    /* takes the room the link leaves; its own width (a long name) does not widen the column */
-    flex: 1 1 0;
+    /* takes the room the link leaves, at least 10rem (else the link wraps under it); its own width (a
+       long name) does not widen the column */
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 10rem;
     min-width: 0;
     contain: inline-size;
     overflow: visible;

@@ -57,7 +57,28 @@ describe('the strip under the practice game (#4038)', () => {
         // the box of the words takes the room the link leaves, and its own width does not count
         const program = declsOf(koshien, 'program');
         expect(program.contain).toBe('inline-size');
-        expect(program.flex).toBe('1 1 0');
+        expect(program['flex-grow']).toBe('1');
+        expect(program['flex-shrink']).toBe('1');
+    });
+
+    // #4092: with the small stage the link took most of the column and a long name broke the words on 4
+    // lines. When the words have less than their room, the link goes to the line under them.
+    test('in a narrow column the link goes under the words, on the right', () => {
+        const strip = declsOf(koshien, 'strip');
+        expect(strip['flex-wrap']).toBe('wrap');
+        // the words keep at least this room on the line of the link: the small stage (column 276px, the
+        // link about 150px) leaves less, the middle stage (column 364px) leaves more in Japanese (the
+        // longer link of hiragana and English goes under the words with the middle stage too)
+        const program = declsOf(koshien, 'program');
+        expect(program['flex-basis']).toBe('10rem');
+        // the link keeps one line and its place on the right (japanese-right-column.css)
+        const link = declsOf(japanese, 'link');
+        expect(link['flex-shrink']).toBe('0');
+        expect(link['margin-left']).toBe('auto');
+    });
+
+    test('the strip of the console in the Japanese tab does not wrap', () => {
+        expect(declsOf(japanese, 'strip')['flex-wrap']).toBeUndefined();
     });
 
     test('only a very long name is cut, so the strip stays in the column', () => {
