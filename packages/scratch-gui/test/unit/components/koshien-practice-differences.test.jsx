@@ -149,6 +149,23 @@ describe('the text of the list', () => {
         });
     });
 
+    test('quotes the log line and the error of the real match as they are shown, in every language', () => {
+        // The log of the practice game and the error of the real match stay in kanji even when the
+        // language is hiragana, so the hiragana list quotes them in kanji too (#4127).
+        const vmKoshien = path.resolve(__dirname, '../../../../scratch-vm/src/extensions/koshien');
+        const log = 'ゲームは終わりました';
+        const error = 'このラウンドではもう行動できません';
+        expect(fs.readFileSync(path.join(vmKoshien, 'index.js'), 'utf8')).toContain(`'${log}（`);
+        expect(fs.readFileSync(path.join(vmKoshien, 'mock-game.js'), 'utf8')).toContain(`'${error}'`);
+        const id = differenceMessageId('item.commandAfterEnd.text');
+        [en, jaDifferences, jaHira].forEach((messages) => {
+            expect(messages[id]).toContain(log);
+            expect(messages[id]).toContain(error);
+        });
+        expect(jaHira[id]).toContain(`「${log}」（ゲームはおわりました）`);
+        expect(jaHira[id]).toContain(`「${error}」（このラウンドではもうこうどうできません）`);
+    });
+
     test('has an even number of backquotes in every text (each code is closed)', () => {
         [en, jaDifferences, jaHira].forEach((messages) => {
             Object.values(messages).forEach((value) => {
