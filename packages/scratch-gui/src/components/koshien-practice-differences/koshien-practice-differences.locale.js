@@ -60,8 +60,9 @@ export const en = {
     [`${P}item.commandAfterEnd.title`]: 'Commands after the goal or the time is up',
     [`${P}item.commandAfterEnd.text`]:
         'If the program keeps giving commands after the goal or after the time is up, the real match gives ' +
-        'the error "You cannot act any more in this round" for each command. The practice game does not send ' +
-        'the commands to the game and writes "The game is over" in the log only once.',
+        'the error "このラウンドではもう行動できません" (you cannot act any more in this round) for each command. ' +
+        'The practice game does not send the commands to the game and writes "ゲームは終わりました" ' +
+        '(the game is over) in the log only once.',
     [`${P}item.numericTextCompare.title`]: '< > with text that looks like a number',
     [`${P}item.numericTextCompare.text`]:
         'Comparing text that looks like a number (such as "answer") with text that does not by < or > ' +
