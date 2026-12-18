@@ -241,7 +241,8 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
                 expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
                 expect(mockProps.phase).toBe('student-join');
                 expect(mockProps.error).toBeTruthy();
-                expect(mockProps.errorTitle).toBeTruthy();
+                // 入り直しの照会の失敗の見出し（セッション切れのアラートではない）。
+                expect(mockProps.errorTitle).toBe('Could not join');
             });
 
             test('課題を移ったセッション: いまの課題と分かったあと、同じく参加の画面にエラーを出す', async () => {
@@ -261,7 +262,7 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
                 expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
                 expect(mockProps.phase).toBe('student-join');
                 expect(mockProps.error).toBeTruthy();
-                expect(mockProps.errorTitle).toBeTruthy();
+                expect(mockProps.errorTitle).toBe('Could not join');
             });
         });
     });
