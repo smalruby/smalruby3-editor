@@ -65,7 +65,7 @@ const todayLessonCandidates = (classrooms, now) =>
  * @param {object} [options.numberOf] - classroomId → 単元の第何時（`standardTimeNumbers`）
  * @param {?string} [options.todayId] - 先生が 📌 で決めた今日の課題（同じ日の課題が 2 つあれば先にする）
  * @returns {?{classroom: object, reason: string, date: ?string, previous: ?object}}
- *   出す課題・理由・その授業日（未定なら null）。C3・C4 では `previous` に最後に授業をした課題を入れる
+ *   出す課題・理由・その授業日（未定なら null）。C3・C4・C5 では `previous` に最後に授業をした課題を入れる
  *   （「前回: 第1時 12/7」と出すため）。候補が無ければ null
  */
 const suggestTodayLesson = (classrooms, { now = Date.now(), numberOf = {}, todayId = null } = {}) => {
