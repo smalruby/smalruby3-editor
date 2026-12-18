@@ -274,8 +274,9 @@ const StudentClassAssignments = ({
                         values={{ seat: seatLabel }}
                     />
                 </span>
-                {/* ふりかえり（#3816）: 一覧の右上。自分の作品を第 1 時から 1 枚ずつ見る。主ボタンと並べないので文字のリンク */}
-                {onOpenReflection && assignmentItems.length > 0 && (
+                {/* ふりかえり（#3816）: 一覧の右上。自分の作品を第 1 時から 1 枚ずつ見る。主ボタンと並べないので文字のリンク。
+                    いまの課題の保存期限が切れたとき（#3877）は、口（my-class-submissions）がいまの課題から読めないので出さない */}
+                {onOpenReflection && assignmentItems.length > 0 && !classAssignments?.currentExpired && (
                     <span className={styles.reflectionLink}>
                         <StudentTextLink
                             dataTestId="class-assignments-reflection"

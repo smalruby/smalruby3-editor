@@ -189,6 +189,11 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
             expect(onSelect).toHaveBeenCalledWith(data.assignments[1]);
         });
 
+        test('hides the reflection link, which cannot read the own submissions from the expired assignment (#3816)', () => {
+            renderScreen({ classAssignments: live, currentName: 'はじめに', onOpenReflection: jest.fn() });
+            expect(screen.queryByTestId('class-assignments-reflection')).toBeNull();
+        });
+
         test('without the name of the current assignment, says it without the name', () => {
             renderScreen({ classAssignments: live, currentName: null });
             expect(screen.getByTestId('class-assignments-expired')).toHaveTextContent(

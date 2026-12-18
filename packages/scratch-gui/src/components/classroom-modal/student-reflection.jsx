@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import { reflectionProgramImages } from '../../lib/classroom-reflection.js';
 import { StatusBadge } from './student-class-assignments.jsx';
@@ -83,6 +83,12 @@ const StudentReflection = ({ error = null, isLoading = false, slides, onBack, on
     const intl = useIntl();
     const [index, setIndex] = useState(0);
     const [spriteKey, setSpriteKey] = useState(null);
+    // 開いたときに画面へフォーカスを移す。押した［▶ ふりかえり］は一覧と一緒に消えるので、そのままだと
+    // フォーカスが画面の外に出て、左右の矢印のキーが効かない。
+    const screenRef = useRef(null);
+    useEffect(() => {
+        if (screenRef.current) screenRef.current.focus();
+    }, []);
     const count = slides.length;
     const safeIndex = Math.min(index, Math.max(count - 1, 0));
     const slide = count > 0 ? slides[safeIndex] : null;
@@ -106,7 +112,13 @@ const StudentReflection = ({ error = null, isLoading = false, slides, onBack, on
 
     return (
         // 左右の矢印のキーでも移れるようにする（画面の中にフォーカスがあるとき）
-        <div className={styles.screen} data-testid="student-reflection" onKeyDown={handleKeyDown}>
+        <div
+            className={styles.screen}
+            data-testid="student-reflection"
+            ref={screenRef}
+            tabIndex={-1}
+            onKeyDown={handleKeyDown}
+        >
             <div className={styles.top}>
                 <StudentTextLink dataTestId="reflection-back" disabled={false} onClick={onBack}>
                     <FormattedMessage

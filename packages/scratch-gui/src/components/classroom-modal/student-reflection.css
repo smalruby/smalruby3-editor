@@ -13,7 +13,8 @@ $reflection-image-height: clamp(4.5rem, calc(100vh - 24.5rem), 16rem);
     min-height: 0;
 }
 
-.screen:focus-within {
+/* 開いたときにフォーカスを受ける（矢印のキーのため）。画面そのものに枠は出さない */
+.screen:focus {
     outline: none;
 }
 

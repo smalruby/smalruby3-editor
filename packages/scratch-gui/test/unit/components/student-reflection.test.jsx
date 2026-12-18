@@ -118,6 +118,8 @@ describe('StudentReflection (#3816)', () => {
 
     test('the arrow keys move between lessons', () => {
         renderScreen();
+        // 開いたときに画面がフォーカスを受ける（押したリンクは一覧と一緒に消えるため）
+        expect(screen.getByTestId('student-reflection')).toHaveFocus();
         fireEvent.keyDown(screen.getByTestId('student-reflection'), { key: 'ArrowRight' });
         expect(screen.getByTestId('reflection-counter')).toHaveTextContent('2 / 3');
         fireEvent.keyDown(screen.getByTestId('student-reflection'), { key: 'ArrowLeft' });
