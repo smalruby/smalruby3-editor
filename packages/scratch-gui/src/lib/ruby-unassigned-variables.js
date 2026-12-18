@@ -146,12 +146,15 @@ const findUnassignedReads = (prism, code, { assignedElsewhere = () => false } = 
     // The names an operator assignment gives a value (`@a += 1`): a read of them is not told, since
     // the operator assignment is.
     const selfAssigned = new Set();
+    // The operator assignments among the reads: they are told on the name, with the operator.
+    const operatorWrites = new Set();
     forEachNode(result.value, {
         enter(node, type) {
             if (WRITE_TYPES.has(type)) {
                 assigned.add(node.name);
             } else if (OPERATOR_WRITE_TYPES.has(type)) {
                 reads.push(node);
+                operatorWrites.add(node);
                 selfAssigned.add(node.name);
             } else if (READ_TYPES.has(type)) {
                 reads.push(node);
@@ -180,9 +183,9 @@ const findUnassignedReads = (prism, code, { assignedElsewhere = () => false } = 
     const bytes = new TextEncoder().encode(code);
     return reads
         .filter((node) => !changing.has(node) && !assigned.has(node.name) && !assignedElsewhere(node.name))
-        .filter((node) => node.nameLoc || !selfAssigned.has(node.name))
+        .filter((node) => operatorWrites.has(node) || !selfAssigned.has(node.name))
         .map((node) =>
-            node.nameLoc
+            operatorWrites.has(node)
                 ? { name: node.name, operator: operatorOf(node), ...placeOf(bytes, node.nameLoc) }
                 : { name: node.name, ...placeOf(bytes, node.location) },
         );
