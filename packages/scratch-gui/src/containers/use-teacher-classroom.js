@@ -149,6 +149,36 @@ const useTeacherClassroom = ({
         // probe per class selection.
     }, [selectedGroupId, handleCheckGoogleCourseAccess]);
 
+    // ［今日の授業にする］(#3815): 📌 と授業日を今日にし、頼まれたら Google Classroom にも投稿する。
+    // 投稿に失敗しても、今日の授業にしたことはそのまま（エラーは投稿の側が出す）。
+    // Google のトークン（同意のポップアップ）は、サーバーを待つ前に取る。待ったあとではクリックが
+    // ユーザーの操作と見なされず、ブラウザがポップアップを止めることがある。
+    const { handleMakeTodayLesson: makeTodayLesson } = groups;
+    const { postAssignmentFor, prepareGooglePost, showGoogleError } = google;
+    const handleMakeTodayLesson = useCallback(
+        async (classroom, { postToGoogle = false } = {}) => {
+            const tokenError = postToGoogle ? await prepareGooglePost() : null;
+            const result = await makeTodayLesson(classroom);
+            if (!result) return null;
+            if (!postToGoogle) return { ...result, posted: null };
+            if (tokenError) {
+                // 今日の授業にはした。投稿できなかったことだけを出す（makeTodayLesson が消したあとに）。
+                showGoogleError(tokenError);
+                return { ...result, posted: false };
+            }
+            setIsLoading(true);
+            try {
+                await postAssignmentFor(classroom, classroom.assignmentName || classroom.className || '', '');
+                return { ...result, posted: true };
+            } catch {
+                return { ...result, posted: false };
+            } finally {
+                setIsLoading(false);
+            }
+        },
+        [makeTodayLesson, postAssignmentFor, prepareGooglePost, showGoogleError, setIsLoading],
+    );
+
     const evaluation = useTeacherEvaluation({
         idToken: auth.idToken,
         classrooms: classrooms.classrooms,
@@ -439,6 +469,7 @@ const useTeacherClassroom = ({
         handleReuseAssignment: groups.handleReuseAssignment,
         handleCreateFromStandard: groups.handleCreateFromStandard,
         handleUpdateGroup: groups.handleUpdateGroup,
+        handleMakeTodayLesson,
         loadGroupPresence: groups.loadGroupPresence,
 
         // Google Classroom

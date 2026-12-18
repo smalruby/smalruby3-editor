@@ -155,6 +155,47 @@ const useTeacherGroups = ({
     );
 
     /**
+     * ［今日の授業にする］(#3815): make the assignment the class's today's assignment (📌) and set its
+     * lesson date to today in one call (`POST /classrooms/{id}/today-lesson`・#3812). The new lesson
+     * date goes into the assignment list at once, and the classes are read again for the 📌.
+     * @param {object} classroom - the assignment
+     * @returns {Promise<?object>} the server's answer (with `previousSortDate`), or null when it failed
+     */
+    const handleMakeTodayLesson = useCallback(
+        async (classroom) => {
+            clearError();
+            setIsLoading(true);
+            try {
+                const result = await classroomAPI.makeTodayLesson(idToken, classroom.classroomId);
+                const sortDate = (result && result.sortDate) || null;
+                setClassrooms((prev) =>
+                    prev.map((c) =>
+                        c.classroomId === classroom.classroomId
+                            ? { ...c, ...(sortDate ? { sortDate } : {}), lessonDateUndecided: false }
+                            : c,
+                    ),
+                );
+                const loaded = await loadGroups();
+                const fresh = loaded.find((g) => g.groupId === classroom.groupId);
+                if (fresh) {
+                    setSelectedGroup((prev) => (prev && prev.groupId === fresh.groupId ? fresh : prev));
+                }
+                return result || {};
+            } catch (err) {
+                if (err.status === 401) {
+                    handleTeacher401();
+                    return null;
+                }
+                showError(translateError(intl, err));
+                return null;
+            } finally {
+                setIsLoading(false);
+            }
+        },
+        [idToken, loadGroups, setClassrooms, clearError, showError, intl, setIsLoading, handleTeacher401],
+    );
+
+    /**
      * Where the students of a class are now (［いまの様子］・「いま N 人」・#2989). A failure stays
      * on the tab (null) instead of the screen-wide error: it is a glance, read again every 30 s.
      * @param {string} groupId - the class
@@ -534,6 +575,7 @@ const useTeacherGroups = ({
         handleReuseAssignment,
         handleCreateClassFromCourse,
         handleUpdateGroup,
+        handleMakeTodayLesson,
         loadGroupPresence,
     };
 };

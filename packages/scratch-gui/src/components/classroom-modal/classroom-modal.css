@@ -2337,7 +2337,7 @@ $seat-tile-min: 36px;
     border-radius: 8px;
     padding: 1.5rem;
     min-width: 280px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    box-shadow: $shadow-raised;
 }
 
 .student-count-dialog-title {
@@ -6063,6 +6063,166 @@ $seat-tile-min: 36px;
 
 .stream-band-line {
     font-size: $font-size-medium;
+}
+
+/* 「今日の授業」のカード（#3815）: ストリームのいちばん上。授業の直前にまず見るので、青い枠で目立たせる。
+   1300×600 で下の「いまの課題」「保存期限」のカードを画面の外へ押し出さないよう、左に名前と理由、
+   右にボタンの 2 列で低く組む（R6）。 */
+.today-lesson-card {
+    position: relative;
+    flex: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 1rem;
+    row-gap: 0.25rem;
+    padding: 0.5rem 1rem;
+    border: 2px solid $color-action;
+    border-radius: $radius-medium;
+    background: $color-info-background;
+    color: $color-text;
+}
+
+.today-lesson-head {
+    grid-column: 1;
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.today-lesson-title {
+    flex: none;
+    margin: 0;
+    font-size: $font-size-small;
+    font-weight: $font-weight-bold;
+    color: $color-text-muted;
+}
+
+.today-lesson-name {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: $color-text;
+    font-family: inherit;
+    font-size: $font-size-heading-small;
+    font-weight: $font-weight-bold;
+    text-align: left;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.today-lesson-name:hover {
+    text-decoration: underline;
+}
+
+.today-lesson-reason {
+    grid-column: 1;
+    margin: 0;
+    font-size: $font-size-small;
+}
+
+.today-lesson-applied {
+    flex: none;
+    font-size: $font-size-small;
+    color: $color-success;
+    font-weight: $font-weight-bold;
+}
+
+.today-lesson-link {
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: $color-action;
+    font-family: inherit;
+    font-size: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+/* ［ほかの課題にする］の一覧。カードの下に重ねて出し、ストリームを押し下げない（R6）。
+   課題が多いクラスでも、この枠の中だけがスクロールする（R6 の一覧の例外）。 */
+.today-lesson-choices {
+    position: absolute;
+    top: calc(100% + 0.25rem);
+    left: 1rem;
+    z-index: 5;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    width: min(28rem, calc(100% - 2rem));
+    max-height: 12rem;
+    overflow-y: auto;
+    border: 1px solid $color-border;
+    border-radius: $radius-medium;
+    background: $color-surface;
+    box-shadow: $shadow-raised;
+}
+
+.today-lesson-choice {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.375rem 0.75rem;
+    border: none;
+    border-bottom: 1px solid $color-border;
+    background: transparent;
+    color: $color-text;
+    font-family: inherit;
+    font-size: $font-size-small;
+    text-align: left;
+    cursor: pointer;
+}
+
+.today-lesson-choice:hover,
+.today-lesson-choice[aria-current='true'] {
+    background: $color-info-background;
+}
+
+.today-lesson-choice-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.today-lesson-choice-date {
+    flex: none;
+    color: $color-text-muted;
+}
+
+.today-lesson-buttons {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+
+.today-lesson-dialog-list {
+    margin: 0;
+    padding-left: 1.2em;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.today-lesson-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.375rem;
+    cursor: pointer;
+}
+
+.today-lesson-check input {
+    margin-top: 0.25rem;
 }
 
 .stream-columns {

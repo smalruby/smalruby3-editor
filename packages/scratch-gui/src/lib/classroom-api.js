@@ -815,6 +815,18 @@ class ClassroomAPI {
     }
 
     /**
+     * ［今日の授業にする］(#3812・#3815): make the assignment the class's today's assignment (📌) and
+     * set its lesson date to today (Japan time) in one call.
+     * @param {string} idToken - teacher ID token
+     * @param {string} classroomId - the assignment
+     * @returns {Promise<object>} `{classroomId, groupId, todayAssignmentId, sortDate, lessonDateUndecided,
+     *   previousSortDate, previousLessonDateUndecided}`
+     */
+    async makeTodayLesson(idToken, classroomId) {
+        return this._request('POST', `/classrooms/${classroomId}/today-lesson`, null, idToken);
+    }
+
+    /**
      * Post an assignment link to Google Classroom.
      * @param {string} idToken - Google ID token
      * @param {string} googleAccessToken - Google access token with Classroom scopes

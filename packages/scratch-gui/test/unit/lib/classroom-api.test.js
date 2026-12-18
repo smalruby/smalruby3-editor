@@ -559,3 +559,29 @@ describe('ClassroomAPI.getGroupPresence (#2989)', () => {
         expect(data).toEqual({ seats: [{ seatNumber: 3, classroomId: 'c1' }] });
     });
 });
+
+describe('ClassroomAPI.makeTodayLesson (#3815)', () => {
+    let classroomAPI;
+
+    beforeEach(() => {
+        jest.resetModules();
+        global.fetch = jest.fn();
+        classroomAPI = require('../../../src/lib/classroom-api.js').default;
+    });
+
+    afterEach(() => {
+        jest.clearAllMocks();
+    });
+
+    test('POSTs the today-lesson route with the teacher token and no body', async () => {
+        const body = { classroomId: 'c1', todayAssignmentId: 'c1', previousSortDate: '2026-12-15T00:00:00+09:00' };
+        global.fetch.mockResolvedValue({ ok: true, status: 200, json: jest.fn().mockResolvedValue(body) });
+        const data = await classroomAPI.makeTodayLesson('id-token', 'c1');
+        const [url, opts] = global.fetch.mock.calls[0];
+        expect(url).toContain('/classrooms/c1/today-lesson');
+        expect(opts.method).toBe('POST');
+        expect(opts.headers.Authorization).toBe('Bearer id-token');
+        expect(opts.body).toBeUndefined();
+        expect(data).toEqual(body);
+    });
+});

@@ -95,3 +95,38 @@ describe('useGoogleClassroom Google sign-in failures (#3458)', () => {
         expect(showError).toHaveBeenCalledWith(expect.stringContaining('administrator'));
     });
 });
+
+describe('useGoogleClassroom prepareGooglePost (#3815)', () => {
+    beforeEach(() => auth.requestClassroomAccessToken.mockReset());
+
+    test('asks for the token at once and keeps it, so the post afterwards does not ask again', async () => {
+        auth.requestClassroomAccessToken.mockResolvedValueOnce('gtoken');
+        const { result } = renderGoogle();
+        let got;
+        await act(async () => {
+            got = await result.current.prepareGooglePost();
+        });
+        expect(got).toBeNull();
+        expect(auth.requestClassroomAccessToken).toHaveBeenCalledTimes(1);
+        await act(async () => {
+            got = await result.current.prepareGooglePost();
+        });
+        expect(got).toBeNull();
+        expect(auth.requestClassroomAccessToken).toHaveBeenCalledTimes(1);
+    });
+
+    test('a refused token comes back as the error, not shown yet', async () => {
+        const err = new Error('Google Classroom authentication failed: popup_failed_to_open');
+        err.googleAuthError = 'popup_failed_to_open';
+        auth.requestClassroomAccessToken.mockRejectedValueOnce(err);
+        const { result, showError } = renderGoogle();
+        let got;
+        await act(async () => {
+            got = await result.current.prepareGooglePost();
+        });
+        expect(got).toBe(err);
+        expect(showError).not.toHaveBeenCalled();
+        act(() => result.current.showGoogleError(got));
+        expect(showError).toHaveBeenCalledWith(expect.stringContaining('pop-ups'));
+    });
+});
