@@ -3117,6 +3117,8 @@ export default {
     'gui.classroom.reflection.notSubmitted': '未提出',
     'gui.classroom.reflection.thumbNotSubmitted': '未提出',
     'gui.classroom.reflection.teacherComment': '先生のコメント',
+    'gui.classroom.reflection.commentOpen': '全部見る',
+    'gui.classroom.reflection.commentFold': 'たたむ',
     'gui.classroom.reflection.prev': '◀ 前へ',
     'gui.classroom.reflection.next': '次へ ▶',
     'gui.classroom.reflection.thumb': '{position}: {name}',

@@ -49,6 +49,17 @@ const messages = defineMessages({
         description: 'Reflection (#3816): the session or the assignment is gone',
         id: 'gui.classroom.reflection.errorEnded',
     },
+    commentOpen: {
+        defaultMessage: 'Show all',
+        description:
+            'Reflection (#4102): on a low screen the teacher comment is folded to one line; this opens the whole comment',
+        id: 'gui.classroom.reflection.commentOpen',
+    },
+    commentFold: {
+        defaultMessage: 'Fold',
+        description: 'Reflection (#4102): fold the opened teacher comment back to one line (low screens only)',
+        id: 'gui.classroom.reflection.commentFold',
+    },
     errorFailed: {
         defaultMessage: 'Could not load your work.',
         description: 'Reflection (#3816): loading failed (try again)',
@@ -83,6 +94,9 @@ const StudentReflection = ({ error = null, isLoading = false, slides, onBack, on
     const intl = useIntl();
     const [index, setIndex] = useState(0);
     const [spriteKey, setSpriteKey] = useState(null);
+    // 低い画面（スマホの横長）だけ、先生のコメントを 1 行にたたみ、［全部見る］で画像の上に広げる（#4102）。
+    // 開くボタンは CSS で低い画面だけに出すので、1300x600 では見た目が変わらない。
+    const [commentOpen, setCommentOpen] = useState(false);
     // 開いたときに画面へフォーカスを移す。押した［▶ ふりかえり］は一覧と一緒に消えるので、そのままだと
     // フォーカスが画面の外に出て、左右の矢印のキーが効かない。
     const screenRef = useRef(null);
@@ -93,7 +107,12 @@ const StudentReflection = ({ error = null, isLoading = false, slides, onBack, on
     const safeIndex = Math.min(index, Math.max(count - 1, 0));
     const slide = count > 0 ? slides[safeIndex] : null;
     // 1 枚を移ったら、プログラムの画像は最初のスプライトに戻す（前の課題のスプライトの名前は使えない）。
-    useEffect(() => setSpriteKey(null), [safeIndex]);
+    // コメントもたたんだ形に戻す。
+    useEffect(() => {
+        setSpriteKey(null);
+        setCommentOpen(false);
+    }, [safeIndex]);
+    const handleCommentToggle = useCallback(() => setCommentOpen((open) => !open), []);
     const handlePrev = useCallback(() => setIndex((i) => Math.max(0, Math.min(i, count - 1) - 1)), [count]);
     const handleNext = useCallback(() => setIndex((i) => Math.min(count - 1, i + 1)), [count]);
     const handleJump = useCallback((e) => setIndex(Number(e.currentTarget.dataset.index)), []);
@@ -270,7 +289,11 @@ const StudentReflection = ({ error = null, isLoading = false, slides, onBack, on
                     )}
 
                     {slide.submitted && slide.submission.teacherComment && (
-                        <div className={styles.comment} data-testid="reflection-teacher-comment">
+                        <div
+                            className={`${styles.comment} ${commentOpen ? styles.commentOpen : ''}`}
+                            data-expanded={commentOpen ? 'true' : 'false'}
+                            data-testid="reflection-teacher-comment"
+                        >
                             <div className={styles.commentLabel}>
                                 <FormattedMessage
                                     defaultMessage="Teacher's comment"
@@ -279,6 +302,15 @@ const StudentReflection = ({ error = null, isLoading = false, slides, onBack, on
                                 />
                             </div>
                             <div className={styles.commentText}>{slide.submission.teacherComment}</div>
+                            <button
+                                aria-expanded={commentOpen}
+                                className={styles.commentToggle}
+                                data-testid="reflection-comment-toggle"
+                                type="button"
+                                onClick={handleCommentToggle}
+                            >
+                                {intl.formatMessage(commentOpen ? messages.commentFold : messages.commentOpen)}
+                            </button>
                         </div>
                     )}
 

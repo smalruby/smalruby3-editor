@@ -3192,6 +3192,8 @@ export default {
     'gui.classroom.reflection.notSubmitted': 'みていしゅつ',
     'gui.classroom.reflection.thumbNotSubmitted': 'みていしゅつ',
     'gui.classroom.reflection.teacherComment': 'せんせいの コメント',
+    'gui.classroom.reflection.commentOpen': 'ぜんぶ みる',
+    'gui.classroom.reflection.commentFold': 'たたむ',
     'gui.classroom.reflection.prev': '◀ まえへ',
     'gui.classroom.reflection.next': 'つぎへ ▶',
     'gui.classroom.reflection.thumb': '{position}: {name}',
