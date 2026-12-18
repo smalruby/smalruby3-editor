@@ -67,7 +67,7 @@ bin/bot-gh api repos/smalruby/smalruby3-editor/check-runs/<job id>/annotations \
 
 - ホストのプロキシの拒否のログ（`docker logs <プロキシのコンテナ> 2>&1 | grep TCP_DENIED`）で、弾かれた
   `productionresultssa<N>.blob.core.windows.net` の名前を確かめ、その名前をホストの
-  `~/.config/smalruby-devcontainer/proxy/allowlist.local` に足して `devpod stop` → `bin/devpod-up-checked` で反映する、
+  `~/.config/smalruby-devcontainer/proxy/allowlist.local` に足してホスト用の clone の `bin/devc up` で反映する、
   という手順を示す。一覧は完全一致でワイルドカードを書けず、`<N>` は毎回変わるので、確実には通らない。
 - 置き場は誰でも書ける Azure の blob なので、開けると外へ持ち出す道が広がる。**用が済んだらすぐ消してもらう**
   よう、終わった時点で人間に知らせる。
@@ -85,3 +85,10 @@ bin/bot-gh api repos/smalruby/smalruby3-editor/check-runs/<job id>/annotations \
   `.github/actions/install-dependencies` で `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` を付けて回避。
 - **apt の取得の一時的な失敗**（libpango など）: 流し直すと通る。apt は node_modules の
   キャッシュが外れたとき（lock を変えた PR など）だけ走る。
+- **integration-test-gui の shard が 50 件以上まとめて落ちる（WebGL の案内の画面がクリックをふさぐ）**:
+  `ElementClickInterceptedError ... webgl-modal_modal-overlay`。GPU の無い runner で、新しい Chrome が
+  SwiftShader へ自動で切り替えず WebGL が使えないため、と見ている。`test/helpers/browser-webgl-args.js` の
+  `chromeWebglArgs` で `--enable-unsafe-swiftshader` を渡す。それでも出たときは、`loadUri` かクリックの失敗
+  （`enhanceError`）が `WebGL is not available in the test Chrome` と WebGL の様子をエラーに出す。
+  `--use-angle=swiftshader` は付けない（画面の合成まで SwiftShader に回って描画が 4 分の 1 ほどに落ち、
+  レッスンのテストの時間切れ・配置の読み取りのずれが出た。blocks のテストの `element not interactable` も同じ原因と見ている）。

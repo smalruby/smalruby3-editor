@@ -38,8 +38,8 @@ test('contract: followUps の不正な形を落とす', () => {
     assert.strictEqual(bad([{ number: 11, questions: [{ id: 'q1', text: 't', options: [{ key: 'a', label: 'A' }] }] }]), false);
 });
 
-test('FOLLOW_UP_MODES は autopilot / ask / human-task', () => {
-    assert.deepStrictEqual([...FOLLOW_UP_MODES], ['autopilot', 'ask', 'human-task']);
+test('FOLLOW_UP_MODES は autopilot / ask / human-task / epic', () => {
+    assert.deepStrictEqual([...FOLLOW_UP_MODES], ['autopilot', 'ask', 'human-task', 'epic']);
 });
 
 test('normalizeFollowUps: 正の整数の番号だけ・重複は前を残す・親の番号は除く', () => {

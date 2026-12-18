@@ -60,6 +60,18 @@ const DOC_SHOT_NAMES = {
     'student-lesson-progress-confirm-clear': ['0325-lesson-progress-confirm-clear.png'],
     'student-lessons-library-assignment': ['0321-lessons-library-assignment.png'],
     'student-lessons-library-assignment-cleared': ['0323-lessons-library-assignment-cleared.png'],
+    // クラスの課題を選ぶ (EPIC #2704・#3403)
+    'student-class-assignments': ['0367-student-class-assignments.png'],
+    'student-class-assignments-upcoming': ['0377-student-class-assignments-upcoming.png'],
+    'student-joined-stream': ['0368-student-joined-stream.png'],
+    'student-class-assignment-switch-confirm': ['0369-student-class-assignment-switch-confirm.png'],
+    'student-class-assignment-switch-kick': ['0370-student-class-assignment-switch-kick.png'],
+    'student-class-assignments-kick-pending': ['0371-student-class-assignments-kick-pending.png'],
+    'student-class-assignments-expired': ['0385-student-class-assignments-expired.png'],
+    'student-class-assignment-switch-confirm-expired': ['0386-student-class-assignment-switch-confirm-expired.png'],
+    'student-status-stream': ['0372-student-welcome-stream.png'],
+    'student-status-stream-current': ['0383-student-welcome-stream-current.png'],
+    'student-status-stream-leave': ['0384-student-welcome-stream-leave-confirm.png'],
     // みんなの作品パネル + ビューア (#1210) は peer viewer のブロックで撮る: 0318-student-peer-viewer.png
 };
 
@@ -529,6 +541,7 @@ for (const [label, continuable, shots] of [
 
 // ---------- student-assignment (長いページ + 画像 + 前回のコメント・#1793) ----------
 // 最初のページの主ボタンは「つぎのページ」。最後のページ (これも長い) で決めた始め方 + 「ほかの始め方」を開いた状態を測る。
+// クラスに属する課題で、今日の課題がこの課題: 見出しの行に「課題の一覧」が出る (#3846)。
 {
     const LONG_PAGE = `${'ねこを矢印キーで動かして、迷路の壁に当たったらはじめの場所にもどるようにしよう。'.repeat(6)}`;
     const IMAGE = `data:image/svg+xml,${encodeURIComponent(
@@ -537,6 +550,19 @@ for (const [label, continuable, shots] of [
     const { ctx, page } = await studentPage({
         routes: async (p) => {
             await routeContinuable(p);
+            await p.route('**/classrooms/c1/class-assignments', (r) =>
+                r.fulfill({
+                    json: {
+                        groupId: 'g1',
+                        className: LONG_CLASS,
+                        topics: [],
+                        todayAssignmentId: 'c1',
+                        assignments: [
+                            { classroomId: 'c1', name: LONG_ASSIGNMENT, topic: null, sortDate: new Date().toISOString(), status: 'todo' },
+                        ],
+                    },
+                }),
+            );
             await p.route('**/classrooms/c1/assignment', (r) =>
                 r.fulfill({
                     json: {
@@ -1024,7 +1050,8 @@ for (const [label, done, primary, returned, lesson = LESSON] of [
 }
 
 // レッスン表の課題の帯 (#1771): 1 行の文・丸なし。「はじめる」/「レッスンを続ける」で開いた課題のチャレンジだけの
-// レッスン表ではコースの進み具合 (バーと「n / 全部」) を出さない。メニューの「レッスン」(コース全体) では出す。
+// レッスン表ではコースの進み具合 (バーと「n / 全部」) を出さない。クラスに参加していないときのメニューの
+// 「レッスン」(コース全体) では出す (課題に参加中のメニューは課題だけの表・#3311)。
 // チャレンジの中の小さな帯は「あと N つ（★ R つ）」だけ。
 const bandInfo = (page) =>
     page.evaluate(() => {
@@ -1087,7 +1114,10 @@ for (const [label, done, shot] of [
     }
     await ctx.close();
 }
-// メニューの「レッスン」(コース全体): コースの進み具合は残し、帯は同じ 1 行の文
+// メニューの「レッスン」: 課題 (レッスン付き) に参加中は、「はじめる」と同じ課題だけの表で開く (#3311)。
+// 課題の帯は出し、コースの進み具合 (バーと「n / 全部」) は出さない。表に出るコースは課題のコースだけ。
+const courseCount = (page) =>
+    page.evaluate(() => document.querySelectorAll('[data-testid^="lessons-library-course-toggle-"]').length);
 {
     const { ctx, page } = await studentPage({
         storage: {
@@ -1111,15 +1141,38 @@ for (const [label, done, shot] of [
     await page.$eval('[data-testid="menu-bar-lessons"]', (el) => el.click());
     await page.locator('[data-testid="lesson-assignment-band"]').waitFor({ timeout: 10000 });
     await page.waitForTimeout(600);
-    const info = await bandInfo(page);
-    console.log(`  band (whole course): ${JSON.stringify(info)}`);
+    const info = { ...(await bandInfo(page)), courses: await courseCount(page) };
+    console.log(`  band (menu, in the assignment): ${JSON.stringify(info)}`);
     await judge(page, {
         who: 'student',
-        name: `lessons library (whole course from the menu) — course progress shown ${info.courseProgress > 0}`,
+        name: `lessons library (menu while in the assignment) — assignment only ${info.courses === 1}, no dots ${info.dots === 0}, no course progress ${info.courseProgress === 0}`,
+        body: '[data-testid="lessons-library"]',
+        shot: 'student-lessons-library-menu-assignment',
+    });
+    if (!(info.dots === 0 && info.courseProgress === 0 && info.courses === 1)) rows[rows.length - 1].ok = false;
+    await ctx.close();
+}
+// メニューの「レッスン」: クラスに参加していないときは、いままでどおりコース全体の表 (コースの進み具合を出す・課題の帯は無い)
+{
+    const { ctx, page } = await studentPage({
+        storage: {
+            'smalruby:lessonProgress': lessonRecords(LESSON_IDS.slice(0, 1)),
+        },
+        routes: routeContinuable,
+    });
+    await page.$eval('[data-testid="menu-bar-lessons"]', (el) => el.click());
+    // 進み具合そのものは待たない (出なくなる退行を、時間切れの例外ではなく FAIL の行で出すため)
+    await page.locator('[data-testid^="lessons-library-course-toggle-"]').first().waitFor({ timeout: 10000 });
+    await page.waitForTimeout(600);
+    const info = { ...(await bandInfo(page)), courses: await courseCount(page) };
+    console.log(`  band (menu, whole course): ${JSON.stringify(info)}`);
+    await judge(page, {
+        who: 'student',
+        name: `lessons library (whole course from the menu, not in a class) — all courses ${info.courses > 1}, course progress shown ${info.courseProgress > 0}, no band ${info.text === null}`,
         body: '[data-testid="lessons-library"]',
         shot: 'student-lessons-library-whole-course',
     });
-    if (!(info.dots === 0 && info.courseProgress > 0)) rows[rows.length - 1].ok = false;
+    if (!(info.courseProgress > 0 && info.text === null && info.courses > 1)) rows[rows.length - 1].ok = false;
     await ctx.close();
 }
 
@@ -1247,6 +1300,307 @@ for (const [label, done, shot] of [
     if (DOCS_SHOTS) {
         await page.screenshot({ path: resolve(REPO_ROOT, 'docs/classroom/screenshots/0318-student-peer-viewer.png') });
     }
+    await ctx.close();
+}
+
+// ---------- クラスの課題を選ぶ (EPIC #2704・#3403) ----------
+// 一番長い状態: 長い課題名の課題 10 個 (トピックなし・トピック 3 つ・📌 あり・状態 4 種)。
+// 課題の一覧は本文・ページともスクロールせず、一覧の枠 ([data-testid="class-assignments-list"]) の中だけが
+// スクロールすること、今日の課題の帯・凡例・［もどる］が見えることを測る。
+// 並びは「今日の課題」の帯 → 過ぎた課題の新しい順 → 閉じた「これからの課題（4）」(#3808)。いちばん長いのは
+// 「これからの課題」を開いたときなので、枠の中のスクロールは開いてから測る。
+const DAY = 24 * 60 * 60 * 1000;
+const lessonDay = (offset) => new Date(Date.now() + offset * DAY).toISOString();
+const CLASS_TOPICS = ['プログラミングの基本（順次・反復・分岐）', 'ゲームを作ろう（センサーと条件分岐）', '計測と制御'];
+const CLASS_ASSIGNMENTS = {
+    groupId: 'g1',
+    className: LONG_CLASS,
+    topics: CLASS_TOPICS,
+    todayAssignmentId: 'c4',
+    assignments: [
+        { classroomId: 'c0', name: 'はじめてのスモウルビー（ねこを動かそう）', topic: null, sortDate: lessonDay(-35), status: 'returned' },
+        { classroomId: 'c2', name: '順次：ねこに自己紹介をさせよう', topic: CLASS_TOPICS[0], sortDate: lessonDay(-28), status: 'returned' },
+        { classroomId: 'c3', name: '反復：ずっと動き回るアニメーションを作ろう', topic: CLASS_TOPICS[0], sortDate: lessonDay(-21), status: 'submitted' },
+        { classroomId: 'c5', name: '分岐：キーで向きを変えて歩かせよう', topic: CLASS_TOPICS[0], sortDate: lessonDay(-14), status: 'submitted' },
+        { classroomId: 'c1', name: LONG_ASSIGNMENT, topic: CLASS_TOPICS[1], sortDate: lessonDay(-7), status: 'inProgress' },
+        { classroomId: 'c4', name: 'ねこがりんごを集めるゲームを作ろう（得点とタイマーを付けて遊べるようにする）', topic: CLASS_TOPICS[1], sortDate: lessonDay(0), status: 'todo' },
+        { classroomId: 'c6', name: 'ゲームを友だちと遊んで改良しよう', topic: CLASS_TOPICS[1], sortDate: lessonDay(7), status: 'todo' },
+        { classroomId: 'c7', name: 'micro:bit の明るさセンサーで LED を光らせよう', topic: CLASS_TOPICS[2], sortDate: lessonDay(14), status: 'todo' },
+        { classroomId: 'c8', name: '温度センサーで熱中症の注意を知らせよう', topic: CLASS_TOPICS[2], sortDate: lessonDay(21), status: 'todo' },
+        { classroomId: 'c9', name: '自動で動く信号機を作ろう', topic: CLASS_TOPICS[2], sortDate: lessonDay(28), status: 'todo' },
+    ],
+};
+const routeClassAssignments = (p) =>
+    p.route('**/classrooms/c1/class-assignments', (r) => r.fulfill({ json: CLASS_ASSIGNMENTS }));
+
+/**
+ * 課題の一覧の枠と、見えていてほしい部品 (今日の課題の帯・凡例・［もどる］) の下端を測る。
+ * @param {import('playwright').Page} page - 対象ページ
+ * @returns {Promise<object>} 測定値
+ */
+const measureClassAssignments = (page) =>
+    page.evaluate(() => {
+        const bottom = (sel) => {
+            const el = document.querySelector(sel);
+            return el ? Math.round(el.getBoundingClientRect().bottom) : null;
+        };
+        const list = document.querySelector('[data-testid="class-assignments-list"]');
+        return {
+            vh: window.innerHeight,
+            listScroll: list ? list.scrollHeight : null,
+            listClient: list ? list.clientHeight : null,
+            today: bottom('[data-testid="class-assignments-today"]'),
+            legend: bottom('[data-testid="class-assignments-legend"]'),
+            back: bottom('[data-testid="class-assignments-back"]'),
+        };
+    });
+
+// 1. 参加完了の画面のクラスのストリーム (#3810。入った課題が今日の課題でない: 今日の課題の大きなカードと「前回」)
+{
+    const { ctx, page } = await studentPage({
+        routes: async (p) => {
+            await p.route('**/continuable-submissions', (r) => r.fulfill({ json: { previous: null, current: null } }));
+            await p.route('**/classrooms/c1/assignment', (r) =>
+                r.fulfill({ json: { assignment: { pages: [], starterUrl: 'https://example.invalid/starter.sb3' } } }),
+            );
+            await routeClassAssignments(p);
+            await p.route('**/classrooms/join', (r) =>
+                r.fulfill({
+                    json: {
+                        classroomId: 'c1',
+                        className: LONG_CLASS,
+                        classYear: 2026,
+                        assignmentName: LONG_ASSIGNMENT,
+                        seatNumber: 7,
+                        memberId: 'seat-07',
+                        sessionToken: 'stub',
+                        hasAssignment: true,
+                    },
+                }),
+            );
+        },
+    });
+    await openModal(page);
+    await page.locator('[data-testid="classroom-join-code-input"]').fill('abc234');
+    await page.locator('[data-testid="classroom-join-submit"]').click();
+    await page.locator('[data-testid="classroom-seat-7"]').click();
+    await page.locator('[data-testid="classroom-confirm-seat"]').click();
+    await page.locator('[data-testid="classroom-stream-today"]').waitFor({ timeout: 10000 });
+    await page.waitForTimeout(500);
+    await judge(page, {
+        who: 'student',
+        name: 'student-joined (class stream: today card + previous + assignment list link)',
+        shot: 'student-joined-stream',
+        // 導線の行の右端の「クラスから出る」(#3866) まで見えること
+        primary: '[data-testid="classroom-leave"]',
+    });
+    await ctx.close();
+}
+
+// 1b. おかえりなさいで、いまの課題が今日の課題でも前回でもない (#3854): 今日の課題・いまの課題・前回のカード
+{
+    // いまの課題 (c1) を 2 週前に、前回を c5 (1 週前) にする
+    const data = {
+        ...CLASS_ASSIGNMENTS,
+        assignments: CLASS_ASSIGNMENTS.assignments.map((a) => {
+            if (a.classroomId === 'c1') return { ...a, sortDate: lessonDay(-14) };
+            if (a.classroomId === 'c5') return { ...a, sortDate: lessonDay(-7), status: 'inProgress' };
+            return a;
+        }),
+    };
+    const { ctx, page } = await studentPage({
+        storage: { 'smalruby:classroom': session({ groupId: 'g1', classYear: 2026 }) },
+        routes: async (p) => {
+            await routeWelcomeBack(null)(p);
+            await p.route('**/classrooms/c1/class-assignments', (r) => r.fulfill({ json: data }));
+            await p.route('**/classrooms/verify-session', (r) =>
+                r.fulfill({ json: { valid: true, hasAssignment: true, submission: null, todayAssignmentId: 'c4' } }),
+            );
+        },
+    });
+    await addBlock(page);
+    await openModal(page);
+    await page.locator('[data-testid="classroom-stream-current"]').waitFor({ timeout: 10000 });
+    await page.waitForTimeout(800);
+    await judge(page, {
+        who: 'student',
+        name: 'student-status (welcome back: class stream + the open assignment that is neither today nor previous)',
+        shot: 'student-status-stream-current',
+        // 導線の行の右端の「クラスから出る」(#3866) まで見えること
+        primary: '[data-testid="classroom-leave"]',
+    });
+    // ストリームの画面の「クラスから出る」の確認 (#3866): カード・課題の行・導線の行を置きかえる
+    await page.locator('[data-testid="classroom-leave"]').click();
+    await page.locator('[data-testid="classroom-leave-dialog"]').waitFor({ timeout: 10000 });
+    await page.waitForTimeout(300);
+    await judge(page, {
+        who: 'student',
+        name: 'student-status (welcome back: class stream + leave confirm)',
+        shot: 'student-status-stream-leave',
+        primary: '[data-testid="classroom-leave-confirm"]',
+    });
+    await ctx.close();
+}
+
+// 2. おかえりなさいのクラスのストリーム → 課題の一覧 → 移る前の確認 → 移る先への退室依頼 → 依頼中の案内
+{
+    const { ctx, page } = await studentPage({
+        // クラスに属する課題なので、参加したときにクラスの年度も入る（見出しに「2026年度」が付く・#3583）
+        storage: { 'smalruby:classroom': session({ groupId: 'g1', classYear: 2026 }) },
+        routes: async (p) => {
+            await routeWelcomeBack(null)(p);
+            await routeClassAssignments(p);
+            // 後から張った route が先に当たる: 先生が今日の課題を c4 に決めている
+            await p.route('**/classrooms/verify-session', (r) =>
+                r.fulfill({ json: { valid: true, hasAssignment: true, submission: null, todayAssignmentId: 'c4' } }),
+            );
+            // 移る先 (c2) では出席番号 07 が使用中
+            await p.route('**/classrooms/c1/switch', (r) =>
+                r.fulfill({ status: 409, json: { error: 'Seat 7 is already taken', reason: 'seat-taken', seatNumber: 7 } }),
+            );
+            await p.route('**/classrooms/c1/switch/kick-request', (r) => r.fulfill({ json: { requestId: 'sk1' } }));
+            await p.route('**/classrooms/c1/switch/kick-request/**', (r) => r.fulfill({ json: { seatFree: false, requestActive: true } }));
+        },
+    });
+    await addBlock(page);
+    await openModal(page);
+    await page.locator('[data-testid="classroom-stream-today"]').waitFor({ timeout: 10000 });
+    await page.waitForTimeout(800);
+    await judge(page, {
+        who: 'student',
+        name: 'student-status (welcome back: class stream + assignment list link)',
+        shot: 'student-status-stream',
+        // 導線の行の右端の「クラスから出る」(#3866) まで見えること
+        primary: '[data-testid="classroom-leave"]',
+    });
+
+    await page.locator('[data-testid="classroom-open-class-assignments"]').click();
+    await page.locator('[data-testid="class-assignments-later-toggle"]').waitFor({ timeout: 10000 });
+    await page.waitForTimeout(500);
+    await judge(page, {
+        who: 'student',
+        name: 'student-class-assignments (10 assignments, 3 topics + no topic, 📌, long names, upcoming folded)',
+        shot: 'student-class-assignments',
+        primary: '[data-testid="class-assignments-back"]',
+    });
+    await page.locator('[data-testid="class-assignments-later-toggle"]').click();
+    await page.locator('[data-testid="class-assignment-row-c9"]').waitFor({ timeout: 10000 });
+    await page.locator('[data-testid="class-assignments-list"]').evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+    });
+    await page.waitForTimeout(300);
+    await judge(page, {
+        who: 'student',
+        name: 'student-class-assignments (upcoming opened, scrolled to the bottom)',
+        shot: 'student-class-assignments-upcoming',
+        primary: '[data-testid="class-assignments-back"]',
+    });
+    const ca = await measureClassAssignments(page);
+    await page.locator('[data-testid="class-assignments-list"]').evaluate((el) => {
+        el.scrollTop = 0;
+    });
+    const visible = [ca.today, ca.legend, ca.back].every((b) => b !== null && b <= ca.vh);
+    // 一覧が枠に収まらない件数なので、枠の中でスクロールしている (= 枠が伸びてページを押し出していない)
+    const listScrolls = ca.listScroll !== null && ca.listScroll > ca.listClient;
+    record({
+        who: 'student',
+        name: 'student-class-assignments: list scrolls inside, today band / legend / back visible',
+        ok: visible && listScrolls,
+        modal: '-',
+        body: `list ${ca.listScroll}/${ca.listClient}`,
+        page: '-',
+        note: `bottom: today ${ca.today} legend ${ca.legend} back ${ca.back} / ${ca.vh}`,
+    });
+
+    // 作品を変えているので、ほかの課題の行を押すと移る前の確認が出る
+    await page.locator('[data-testid="class-assignment-row-c2"]').click();
+    await page.locator('[data-testid="class-assignment-switch-confirm"]').waitFor({ timeout: 10000 });
+    await page.waitForTimeout(300);
+    await judge(page, {
+        who: 'student',
+        name: 'student-class-assignments (switch confirm)',
+        shot: 'student-class-assignment-switch-confirm',
+        primary: '[data-testid="class-assignment-submit-then-switch"]',
+    });
+
+    await page.locator('[data-testid="class-assignment-switch-without-submit"]').click();
+    await page.locator('[data-testid="kick-request-confirm-dialog"]').waitFor({ state: 'visible', timeout: 10000 });
+    await page.locator('[data-testid="kick-request-reason-input"]').fill('前の時間に別の人がこの番号で入ったかもしれません。');
+    await page.waitForTimeout(300);
+    await judge(page, {
+        who: 'student',
+        name: 'student-class-assignments (kick request to the assignment to move to)',
+        shot: 'student-class-assignment-switch-kick',
+        primary: '[data-testid="kick-request-submit"]',
+    });
+
+    await page.locator('[data-testid="kick-request-submit"]').click();
+    await page.locator('[data-testid="class-assignments-kick-pending"]').waitFor({ timeout: 10000 });
+    await page.waitForTimeout(500);
+    await judge(page, {
+        who: 'student',
+        name: 'student-class-assignments (kick request pending notice)',
+        shot: 'student-class-assignments-kick-pending',
+        primary: '[data-testid="class-assignments-back"]',
+    });
+    await ctx.close();
+}
+
+// 3. いまの課題 (c1) の保存期限が切れた (#3877): 一覧は期限内の課題だけで currentExpired。
+//    おかえりなさいに今日の課題のカード → 課題の一覧に理由の 1 行 → 移る前の確認 (提出を勧めない)
+{
+    const data = {
+        ...CLASS_ASSIGNMENTS,
+        currentExpired: true,
+        assignments: CLASS_ASSIGNMENTS.assignments.filter((a) => a.classroomId !== 'c1'),
+    };
+    const { ctx, page } = await studentPage({
+        storage: { 'smalruby:classroom': session({ groupId: 'g1', classYear: 2026 }) },
+        routes: async (p) => {
+            await routeWelcomeBack(null)(p);
+            await p.route('**/classrooms/c1/class-assignments', (r) => r.fulfill({ json: data }));
+            await p.route('**/classrooms/verify-session', (r) =>
+                r.fulfill({ json: { valid: true, hasAssignment: true, submission: null, todayAssignmentId: 'c4' } }),
+            );
+        },
+    });
+    await addBlock(page);
+    await openModal(page);
+    await page.locator('[data-testid="classroom-stream-today"]').waitFor({ timeout: 10000 });
+    await page.waitForTimeout(800);
+    const hasCurrent = await page.locator('[data-testid="classroom-stream-current"]').count();
+    record({
+        who: 'student',
+        name: 'welcome back (current assignment expired): no card of the expired assignment',
+        ok: hasCurrent === 0,
+        modal: '-',
+        body: '-',
+        page: '-',
+    });
+    await judge(page, {
+        who: 'student',
+        name: 'student-status (welcome back: current assignment expired, today card)',
+        shot: 'student-status-stream-expired',
+        primary: '[data-testid="classroom-leave"]',
+    });
+    await page.locator('[data-testid="classroom-open-class-assignments"]').click();
+    await page.locator('[data-testid="class-assignments-expired"]').waitFor({ timeout: 10000 });
+    await page.waitForTimeout(500);
+    await judge(page, {
+        who: 'student',
+        name: 'student-class-assignments (current assignment expired: 1-line reason + live assignments)',
+        shot: 'student-class-assignments-expired',
+        primary: '[data-testid="class-assignments-back"]',
+    });
+    await page.locator('[data-testid="class-assignment-row-c2"]').click();
+    await page.locator('[data-testid="class-assignment-switch-move"]').waitFor({ timeout: 10000 });
+    await page.waitForTimeout(300);
+    await judge(page, {
+        who: 'student',
+        name: 'student-class-assignments (switch confirm from an expired assignment)',
+        shot: 'student-class-assignment-switch-confirm-expired',
+        primary: '[data-testid="class-assignment-switch-move"]',
+    });
     await ctx.close();
 }
 
