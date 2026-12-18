@@ -125,10 +125,11 @@ const shownTurnOf = (game) => Math.min(game.turn, lastTurnOf(game));
 /**
  * Follows the size of an element.
  * @param {object} ref - The ref of the element.
- * @returns {{width: number, height: number}} The width and the height in pixels.
+ * @returns {{width: number, height: number, measured: boolean}} The width and the height in pixels, and
+ *   whether the element has been measured (false while it has no size: hidden, or before the first measure).
  */
 const useSize = (ref) => {
-    const [size, setSize] = useState({ width: DEFAULT_WIDTH, height: 0 });
+    const [size, setSize] = useState({ width: DEFAULT_WIDTH, height: 0, measured: false });
     useEffect(() => {
         const el = ref.current;
         if (!el) return () => {};
@@ -136,7 +137,11 @@ const useSize = (ref) => {
             if (el.clientWidth <= 0) return;
             const width = el.clientWidth;
             const height = el.clientHeight;
-            setSize((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
+            setSize((prev) =>
+                prev.measured && prev.width === width && prev.height === height
+                    ? prev
+                    : { width, height, measured: true },
+            );
         };
         measure();
         if (typeof ResizeObserver === 'undefined') return () => {};
@@ -224,17 +229,21 @@ const KoshienPracticeGame = ({ snapshot = null }) => {
     useEffect(() => () => clearTimeout(tipTimerRef.current), []);
 
     useEffect(() => {
-        if (!game) return;
+        // Not before the body is measured: the cell size would be the one of the default width, and the canvas
+        // would be drawn again at once with another size (#4203).
+        if (!game || !bodySize.measured) return () => {};
         const canvas = canvasRef.current;
         const sprites = getSprites();
-        drawGame(canvas, snapshot, sprites, view, tile);
-        // Redraw once more when the sprites finish loading the first time.
-        Object.values(sprites)
-            .filter((img) => img && !img.complete)
-            .forEach((img) => {
-                img.addEventListener('load', () => drawGame(canvas, snapshot, sprites, view, tile), { once: true });
-            });
-    }, [snapshot, game, view, tile]);
+        const draw = () => drawGame(canvas, snapshot, sprites, view, tile);
+        draw();
+        // Redraw once more when the sprites finish loading the first time. The listeners are removed when the
+        // board is drawn again: a listener left from an older render would draw with its older cell size over
+        // the canvas of the new size (back on the code tab after the Japanese tab, the board was drawn as its
+        // top left cells, magnified: #4203).
+        const loading = Object.values(sprites).filter((img) => img && !img.complete);
+        loading.forEach((img) => img.addEventListener('load', draw, { once: true }));
+        return () => loading.forEach((img) => img.removeEventListener('load', draw));
+    }, [snapshot, game, view, tile, bodySize.measured]);
 
     useEffect(() => {
         // Keep the newest entry in view while the game runs; after the game, let the journal be read.
