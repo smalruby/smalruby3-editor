@@ -42,7 +42,7 @@ section>p,section>ul{max-width:52em}
 .shot{display:block;width:420px;max-width:100%;height:auto;border:1px solid var(--border);border-radius:.5rem;margin:8px 0}
 code{background:var(--bg);border-radius:3px;padding:0 3px}
 .hosts{min-width:560px}.hosts code{white-space:nowrap}.hosts th{white-space:nowrap}
-.hosts code.host{white-space:normal;-webkit-box-decoration-break:clone;box-decoration-break:clone}.host span{white-space:nowrap}
+.hosts code.wrap{white-space:normal;-webkit-box-decoration-break:clone;box-decoration-break:clone}.host span{white-space:nowrap}
 .hosts .use{min-width:12em}
 .nowrap{white-space:nowrap}
 .pill{white-space:nowrap}
@@ -69,17 +69,24 @@ button.btn{font-family:inherit;cursor:pointer}
 @media print{button,a.btn,.mail-btns,.copied,.entry,.card-foot,.swipe{display:none}.mail pre{max-height:none}.chip input:not(:checked)+span{display:none}.head{-webkit-print-color-adjust:exact;print-color-adjust:exact}.toc{display:none}.cards{display:block}.card{break-inside:avoid;margin:0 0 8px}}
 `;
 
+// A host name longer than this may wrap (the S3 buckets). The others stay on one line: splitting every host
+// let the column of the hosts get as narrow as its longest part, and short hosts broke ("assets.scratch.mit." / "edu").
+const WRAP_HOST_LENGTH = 40;
+
 /**
- * A host name in a table: it may wrap only after its dots, never in the middle of a part (after a hyphen).
+ * A host name in a table. A long one may wrap only after its dots, never in the middle of a part (after a hyphen);
+ * a short one does not wrap.
  * The tags hold no text, so copying the host from the page gives the same letters.
  * @param {string} host - The host name.
  * @returns {string} The HTML of the host name.
  */
 export const hostCode = (host) =>
-    `<code class="host">${host
-        .split('.')
-        .map((part, i, parts) => `<span>${esc(part)}${i < parts.length - 1 ? '.' : ''}</span>`)
-        .join('<wbr>')}</code>`;
+    host.length <= WRAP_HOST_LENGTH
+        ? `<code class="host">${esc(host)}</code>`
+        : `<code class="host wrap">${host
+              .split('.')
+              .map((part, i, parts) => `<span>${esc(part)}${i < parts.length - 1 ? '.' : ''}</span>`)
+              .join('<wbr>')}</code>`;
 
 const page = ({ depth, title, description, canonical, crumbs, body, script = '' }) => {
     const up = '../'.repeat(depth);
@@ -703,7 +710,7 @@ const renderSetup = () => {
             }</li>`,
     ).join('\n');
     const scopeRows = SCOPES.map(
-        (s) => `<tr${dataF(s.f)}><td>${esc(s.use)}</td><td>${esc(s.scope)}</td></tr>`,
+        (s) => `<tr${dataF(s.f)}><td class="nowrap">${esc(s.use)}</td><td>${esc(s.scope)}</td></tr>`,
     ).join('\n');
     const chromeRows = CHROME.map(
         (c) => `<tr${dataF(c.f)}><td>${esc(c.text)}</td><td><code>${c.policy.split('・').map(esc).join('</code><br><code>')}</code></td><td>${when(c.f)}</td></tr>`,
@@ -735,7 +742,8 @@ ${hostRows}
 <ul class="settings">
 ${googleItems}
 </ul>
-<div class="scroll" data-f="drive classroom"${shown(['drive', 'classroom'])}><table>
+${SWIPE_HINT}
+<div class="scroll" data-f="drive classroom"${shown(['drive', 'classroom'])}><table class="hosts scopes">
 <tr><th scope="col">スモウルビーが求める権限</th><th scope="col">スコープ</th></tr>
 ${scopeRows}
 </table></div>
