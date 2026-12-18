@@ -202,6 +202,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `reflection-teacher-comment` | div | 先生のコメント（返却のときだけ） |
 | `reflection-prev` / `reflection-next` | button | 「◀ 前へ」・［次へ ▶］ |
 | `reflection-strip` / `reflection-thumb-{i}` | ol / button | 下の全部の時間の小さな画像の列・1 つ（押すとそこへ飛ぶ。いまの 1 枚は `aria-current="true"`） |
+| `reflection-thumb-label-{i}` | span | 小さな画像の札（「第1時」・授業日「12/8」・「未定」） |
 | `class-assignments-notice` / `class-assignments-kick-pending` / `class-assignments-error` | div | 1 行のお知らせ（席が無い・依頼が受理されなかった）・依頼中・エラー |
 | `class-assignments-expired` | div | いまの課題の保存期限が切れたことを知らせる 1 行（応答の `currentExpired`。「いまの課題「〜」は保存期限が過ぎました。ほかの課題を選んでください。」） |
 | `class-assignment-switch-confirm` | div | 移る前の確認 |

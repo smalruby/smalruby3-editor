@@ -4,6 +4,7 @@ import {
     reflectionErrorState,
     reflectionProgramImages,
     reflectionSlidesOf,
+    reflectionThumbLabel,
 } from '../../../src/lib/classroom-reflection.js';
 
 const TZ = 'Asia/Tokyo';
@@ -144,6 +145,47 @@ describe('reflectionSlidesOf (#3816)', () => {
         );
         expect(slides[0].submitted).toBe(true);
         expect(slides[0].submission.thumbnailUrl).toBeNull();
+    });
+});
+
+describe('reflectionThumbLabel (#4101)', () => {
+    test('the session number when the lesson has one', () => {
+        expect(reflectionThumbLabel({ number: 1, dateLabel: '12/7' })).toEqual({ kind: 'session', number: 1 });
+    });
+
+    test('the lesson date, not the position, when there is no session number', () => {
+        expect(reflectionThumbLabel({ number: null, dateLabel: '12/8' })).toEqual({ kind: 'date', date: '12/8' });
+    });
+
+    test('"undecided" when there is neither a session number nor a date', () => {
+        expect(reflectionThumbLabel({ number: null, dateLabel: null })).toEqual({ kind: 'undecided' });
+        expect(reflectionThumbLabel(null)).toEqual({ kind: 'undecided' });
+    });
+
+    test('in a unit that mixes standard and other assignments, no label reads like another session', () => {
+        const mixed = {
+            topics: ['単元1'],
+            assignments: [
+                { classroomId: 's1', name: '第1時', topic: '単元1', sortDate: '2026-12-01', status: 'todo' },
+                { classroomId: 's2', name: '第2時', topic: '単元1', sortDate: '2026-12-07', status: 'todo' },
+                { classroomId: 'x', name: 'おまけ', topic: '単元1', sortDate: '2026-12-08', status: 'todo' },
+                {
+                    classroomId: 'u',
+                    name: '未定',
+                    topic: '単元1',
+                    sortDate: '2026-12-01T00:00:00Z',
+                    lessonDateUndecided: true,
+                    status: 'inProgress',
+                },
+            ],
+        };
+        const slides = reflectionSlidesOf(mixed, { now: NOW, timeZone: TZ, numberOf: { s1: 1, s2: 2 } });
+        expect(slides.map(reflectionThumbLabel)).toEqual([
+            { kind: 'session', number: 1 },
+            { kind: 'session', number: 2 },
+            { kind: 'date', date: '12/8' },
+            { kind: 'undecided' },
+        ]);
     });
 });
 

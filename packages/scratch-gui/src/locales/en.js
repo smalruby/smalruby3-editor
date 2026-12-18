@@ -2755,6 +2755,7 @@ export default {
     'gui.classroom.reflection.prev': '◀ Previous',
     'gui.classroom.reflection.next': 'Next ▶',
     'gui.classroom.reflection.thumb': '{position}: {name}',
+    'gui.classroom.reflection.thumbUndecided': 'Undecided',
     'gui.classroom.classAssignments.back': 'Back',
     'gui.classroom.classAssignments.lessonDate': 'Lesson date {date}',
     'gui.classroom.classAssignments.lessonDateUndecided': 'Lesson date undecided',
