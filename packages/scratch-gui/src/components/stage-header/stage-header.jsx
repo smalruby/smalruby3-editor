@@ -107,7 +107,7 @@ const messages = defineMessages({
 const StageHeaderComponent = function (props) {
     const {
         // === Smalruby: Start of right column top ===
-        columnInUse,
+        asHighAsTabs,
         // === Smalruby: End of right column top ===
         isFullScreen,
         isPlayerOnly,
@@ -312,7 +312,7 @@ const StageHeaderComponent = function (props) {
         header = (
             <Box className={styles.stageHeaderWrapper}>
                 {/* === Smalruby: Start of right column top === */}
-                <Box className={classNames(styles.stageMenuWrapper, {[styles.columnInUse]: columnInUse})}>
+                <Box className={classNames(styles.stageMenuWrapper, {[styles.asHighAsTabs]: asHighAsTabs})}>
                 {/* === Smalruby: End of right column top === */}
                     {/* === Smalruby: Start of mesh status button === */}
                     <div className={meshStatusButtonStyles.controlsGroup}>
@@ -400,7 +400,7 @@ const StageHeaderComponent = function (props) {
 
 StageHeaderComponent.propTypes = {
     // === Smalruby: Start of right column top ===
-    columnInUse: PropTypes.bool,
+    asHighAsTabs: PropTypes.bool,
     // === Smalruby: End of right column top ===
     isFullScreen: PropTypes.bool.isRequired,
     isPlayerOnly: PropTypes.bool.isRequired,

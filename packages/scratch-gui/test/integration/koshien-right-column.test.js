@@ -55,6 +55,33 @@ const addKoshienExtension = async () => {
     await sleep(1000);
 };
 
+// the place (x, y) of the green flag, the stop button, `>_` and the button of the practice game (if any)
+const buttonPlaces = () =>
+    driver.executeScript(`
+        const at = (el) => {
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            return [Math.round(r.x), Math.round(r.y)];
+        };
+        return {
+            flag: at(document.querySelector('img[title="Go"]')),
+            stop: at(document.querySelector('img[title="Stop"]')),
+            console: at(document.querySelector('[data-testid="smalruby-console-button"]')),
+            game: at(document.querySelector('[data-testid="koshien-practice-game-button"]')),
+        };
+    `);
+
+const setStageSize = async (title) => {
+    await clickXpath(`//*[@title="${title}"]`);
+    await sleep(300);
+};
+
+const STAGE_SIZES = ['Switch to small stage', 'Switch to middle stage', 'Switch to large stage'];
+const WINDOWS = [
+    { width: 1280, height: 800 },
+    { width: 1300, height: 600 },
+];
+
 describe('Koshien practice game in the right column', () => {
     beforeAll(async () => {
         driver = await getDriver();
@@ -147,6 +174,79 @@ describe('Koshien practice game in the right column', () => {
         expect(await existsByTestId('smalruby-console')).toBe(true);
         expect(await existsByTestId('koshien-right-column-game')).toBe(false);
 
+        expect(await getLogs()).toEqual([]);
+    });
+
+    // docs/design-system/code-tab.md「右の列の幅」: the buttons next to the flag do not move (#4040)
+    test('switching the column does not move the buttons next to the flag', async () => {
+        await loadUri(uri);
+        await addKoshienExtension();
+        await waitFor(() => existsByTestId('koshien-right-column-game'), 'The practice game is not in the column');
+        for (const rect of WINDOWS) {
+            await driver.manage().window().setRect(rect);
+            await sleep(500);
+            for (const size of STAGE_SIZES) {
+                await setStageSize(size);
+                const where = `${rect.width}x${rect.height}, ${size}`;
+                const game = await buttonPlaces();
+                expect({ where, game: game.game }).toEqual({ where, game: expect.any(Array) });
+
+                await clickByTestId('koshien-right-column-show-targets');
+                await waitFor(async () => !(await stageHidden()), 'The strip did not show the stage');
+                await sleep(300);
+                expect({ where, stage: await buttonPlaces() }).toEqual({ where, stage: game });
+
+                await clickByTestId('smalruby-console-button');
+                await waitFor(() => existsByTestId('smalruby-console'), '`>_` did not show the console');
+                await sleep(300);
+                expect({ where, console: await buttonPlaces() }).toEqual({ where, console: game });
+
+                await clickByTestId('smalruby-console-button');
+                await waitFor(async () => !(await existsByTestId('smalruby-console')), 'The console was not closed');
+                await clickByTestId('koshien-practice-game-button');
+                await waitFor(() => existsByTestId('koshien-right-column-game'), 'The game did not come back');
+                await sleep(300);
+                expect({ where, back: await buttonPlaces() }).toEqual({ where, back: game });
+
+                // the board, the scores and the texts stay in the column (with the small stage too)
+                const fits = await driver.executeScript(`
+                    const column = document.querySelector('[data-testid="koshien-right-column-game"]');
+                    const game = document.querySelector('[data-testid="koshien-practice-game"]');
+                    return game.getBoundingClientRect().right <= column.getBoundingClientRect().right + 1 &&
+                        game.scrollWidth <= game.clientWidth + 1;
+                `);
+                expect({ where, fits }).toEqual({ where, fits: true });
+            }
+        }
+        expect(await getLogs()).toEqual([]);
+    });
+
+    test('without the Koshien, the console does not move the buttons next to the flag', async () => {
+        await loadUri(uri);
+        // the console extension shows `>_`
+        await clickXpath('//button[@title="Add Extension"]');
+        await clickXpath('//*[contains(@class, "library-item_library-item-name")][normalize-space(.)="Console"]');
+        await sleep(1000);
+        await waitFor(() => existsByTestId('smalruby-console-button'), '`>_` is not shown');
+        if (await existsByTestId('smalruby-console')) {
+            await clickByTestId('smalruby-console-button');
+            await waitFor(async () => !(await existsByTestId('smalruby-console')), 'The console was not closed');
+        }
+        for (const rect of WINDOWS) {
+            await driver.manage().window().setRect(rect);
+            await sleep(500);
+            for (const size of STAGE_SIZES) {
+                await setStageSize(size);
+                const where = `${rect.width}x${rect.height}, ${size}`;
+                const stage = await buttonPlaces();
+                await clickByTestId('smalruby-console-button');
+                await waitFor(() => existsByTestId('smalruby-console'), '`>_` did not show the console');
+                await sleep(300);
+                expect({ where, console: await buttonPlaces() }).toEqual({ where, console: stage });
+                await clickByTestId('smalruby-console-button');
+                await waitFor(async () => !(await existsByTestId('smalruby-console')), 'The console was not closed');
+            }
+        }
         expect(await getLogs()).toEqual([]);
     });
 });
