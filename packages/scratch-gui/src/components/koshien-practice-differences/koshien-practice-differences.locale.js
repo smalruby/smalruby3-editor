@@ -12,7 +12,7 @@ const P = 'gui.koshienPracticeDifferences.';
 export const DIFFERENCE_GROUPS = [
     { key: 'notReproduced', items: ['turnTimeLimit'] },
     { key: 'stopsOnlyInMatch', note: true, items: ['emptyJoin', 'listItemInVariable', 'paletteListItem'] },
-    { key: 'differentResult', items: ['routeFromUnseen'] },
+    { key: 'differentResult', items: ['routeFromUnseen', 'commandAfterEnd'] },
     { key: 'stopsOnlyInPractice', items: ['numericTextCompare'] },
     { key: 'blockValue', items: ['textTimesNumber', 'joinNumberVariables', 'outsideCoordinate'] },
 ];
@@ -57,6 +57,12 @@ export const en = {
     [`${P}item.routeFromUnseen.text`]:
         'When the start of the route is a coordinate not seen yet (no value), the real match returns a list ' +
         'with one item. The practice game returns the route to the goal.',
+    [`${P}item.commandAfterEnd.title`]: 'Commands after the goal or the time is up',
+    [`${P}item.commandAfterEnd.text`]:
+        'If the program keeps giving commands after the goal or after the time is up, the real match gives ' +
+        'the error "このラウンドではもう行動できません" (you cannot act any more in this round) for each command. ' +
+        'The practice game does not send the commands to the game and writes "ゲームは終わりました" ' +
+        '(the game is over) in the log only once.',
     [`${P}item.numericTextCompare.title`]: '< > with text that looks like a number',
     [`${P}item.numericTextCompare.text`]:
         'Comparing text that looks like a number (such as "answer") with text that does not by < or > ' +
@@ -102,6 +108,10 @@ export const ja = {
     [`${P}item.routeFromUnseen.text`]:
         '経路の計算の出発が、まだ見ていない座標（値が無い）のとき、本番は項目が 1 つのリストを返します。' +
         '練習ゲームはゴールまでの経路を返します。',
+    [`${P}item.commandAfterEnd.title`]: 'ゴール・時間切れのあとの命令',
+    [`${P}item.commandAfterEnd.text`]:
+        'ゴールや時間切れのあとも命令を出し続けると、本番では命令のたびに「このラウンドではもう行動できません」になります。' +
+        '練習ゲームでは命令をゲームに送らず、ログに「ゲームは終わりました」を 1 回だけ出します。',
     [`${P}item.numericTextCompare.title`]: '数に見える文字の ＜ ＞',
     [`${P}item.numericTextCompare.text`]:
         '「答え」のように数に見える文字を、数に見えない文字と ＜ ＞ で比べると、' +
@@ -148,6 +158,10 @@ export const jaHira = {
     [`${P}item.routeFromUnseen.text`]:
         'けいろのけいさんのしゅっぱつが、まだみていないざひょう（あたいがない）のとき、' +
         'ほんばんはこうもくが 1 つのリストをかえします。れんしゅうゲームはゴールまでのけいろをかえします。',
+    [`${P}item.commandAfterEnd.title`]: 'ゴール・じかんぎれのあとのめいれい',
+    [`${P}item.commandAfterEnd.text`]:
+        'ゴールやじかんぎれのあともめいれいをだしつづけると、ほんばんではめいれいのたびに「このラウンドではもうこうどうできません」になります。' +
+        'れんしゅうゲームではめいれいをゲームにおくらず、ログに「ゲームはおわりました」を 1 かいだけだします。',
     [`${P}item.numericTextCompare.title`]: 'かずにみえるもじの ＜ ＞',
     [`${P}item.numericTextCompare.text`]:
         '「こたえ」のようにかずにみえるもじを、かずにみえないもじと ＜ ＞ でくらべると、' +
