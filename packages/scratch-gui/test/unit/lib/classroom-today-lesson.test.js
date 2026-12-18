@@ -5,6 +5,7 @@ import {
     isTodayLessonApplied,
     suggestTodayLesson,
     todayLessonDateChange,
+    todayLessonTopicName,
 } from '../../../src/lib/classroom-today-lesson.js';
 
 // 2026-12-14（月）の 8:40（利用者の時間帯）。授業日は日付だけの文字列で書くので、時間帯によらない。
@@ -181,5 +182,17 @@ describe('isPostedToGoogle', () => {
         );
         expect(isPostedToGoogle(c('1'))).toBe(false);
         expect(isPostedToGoogle(null)).toBe(false);
+    });
+});
+
+describe('todayLessonTopicName (#3824)', () => {
+    test('is the topic of the assignment, trimmed', () => {
+        expect(todayLessonTopicName(c('1', { topic: ' 第1回 アニメーション ' }))).toBe('第1回 アニメーション');
+    });
+
+    test('is null when the assignment has no topic', () => {
+        expect(todayLessonTopicName(c('1'))).toBeNull();
+        expect(todayLessonTopicName(c('1', { topic: '  ' }))).toBeNull();
+        expect(todayLessonTopicName(null)).toBeNull();
     });
 });

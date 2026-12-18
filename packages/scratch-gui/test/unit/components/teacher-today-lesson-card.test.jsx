@@ -172,4 +172,31 @@ describe('TeacherTodayLessonCard', () => {
         fireEvent.click(byTestId('classroom-today-lesson-fullscreen'));
         expect(props.onShowFullscreen).toHaveBeenCalledWith(props.suggestion.classroom);
     });
+
+    test('says the post has no topic when Google did not let the topic be set (#3824)', async () => {
+        const props = renderCard({
+            canPostToGoogle: true,
+            showGoogleWords: true,
+            onMakeTodayLesson: jest.fn().mockResolvedValue({ posted: true, topicApplied: false }),
+        });
+        fireEvent.click(byTestId('classroom-today-lesson-make'));
+        await act(async () => {
+            fireEvent.click(byTestId('classroom-today-lesson-confirm'));
+        });
+        expect(props.onDone).toHaveBeenCalledWith(expect.stringContaining('without a topic'));
+    });
+
+    test('a post with its topic says only that it was posted (#3824)', async () => {
+        const props = renderCard({
+            canPostToGoogle: true,
+            showGoogleWords: true,
+            onMakeTodayLesson: jest.fn().mockResolvedValue({ posted: true, topicApplied: true }),
+        });
+        fireEvent.click(byTestId('classroom-today-lesson-make'));
+        await act(async () => {
+            fireEvent.click(byTestId('classroom-today-lesson-confirm'));
+        });
+        expect(props.onDone).toHaveBeenCalledWith(expect.not.stringContaining('without a topic'));
+        expect(props.onDone).toHaveBeenCalledWith(expect.stringContaining('posted it to Google Classroom'));
+    });
 });

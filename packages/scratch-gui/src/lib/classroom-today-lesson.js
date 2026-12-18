@@ -155,6 +155,16 @@ const todayLessonDateChange = (classroom, now = Date.now()) => {
 const isTodayLessonApplied = (classroom, todayId, now = Date.now()) =>
     !!classroom && !!todayId && classroom.classroomId === todayId && !todayLessonDateChange(classroom, now).changes;
 
+/**
+ * 今日の授業を Google Classroom に投稿するときのトピックの名前（課題の単元。#3824）。
+ * @param {?object} classroom - 課題
+ * @returns {?string} 単元の名前。単元の無い課題は null（トピックを送らない）
+ */
+const todayLessonTopicName = (classroom) => {
+    const topic = classroom && typeof classroom.topic === 'string' ? classroom.topic.trim() : '';
+    return topic || null;
+};
+
 export {
     TODAY_LESSON_REASON,
     isPostedToGoogle,
@@ -162,4 +172,5 @@ export {
     suggestTodayLesson,
     todayLessonCandidates,
     todayLessonDateChange,
+    todayLessonTopicName,
 };

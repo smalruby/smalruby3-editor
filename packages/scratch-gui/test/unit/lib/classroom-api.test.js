@@ -593,3 +593,32 @@ describe('ClassroomAPI.makeTodayLesson (#3815)', () => {
         expect(data).toEqual(body);
     });
 });
+
+describe('ClassroomAPI.postGoogleAssignment (#3824)', () => {
+    let classroomAPI;
+
+    beforeEach(() => {
+        jest.resetModules();
+        global.fetch = jest.fn().mockResolvedValue({
+            ok: true,
+            status: 201,
+            json: jest.fn().mockResolvedValue({ courseWorkId: 'cw1', topicApplied: true }),
+        });
+        classroomAPI = require('../../../src/lib/classroom-api.js').default;
+    });
+
+    test('sends the topic name when one is given', async () => {
+        await classroomAPI.postGoogleAssignment('id', 'g', 'c1', '第2時', 'https://smalruby.app/', '', {
+            topicName: '第1回 アニメーション',
+        });
+        const [url, opts] = global.fetch.mock.calls[0];
+        expect(url).toContain('/classrooms/c1/google-assignment');
+        expect(JSON.parse(opts.body)).toMatchObject({ title: '第2時', topicName: '第1回 アニメーション' });
+    });
+
+    test('does not send a topic name when there is none', async () => {
+        await classroomAPI.postGoogleAssignment('id', 'g', 'c1', '第2時', 'https://smalruby.app/', '');
+        const [, opts] = global.fetch.mock.calls[0];
+        expect(JSON.parse(opts.body)).not.toHaveProperty('topicName');
+    });
+});

@@ -197,3 +197,35 @@ describe('CLASSROOM_SCOPES', () => {
         expect(CLASSROOM_SCOPE_LIST).toContain(COURSEWORK_SCOPE);
     });
 });
+
+describe('classroom.topics scope (#3824)', () => {
+    const TOPICS_SCOPE = 'https://www.googleapis.com/auth/classroom.topics';
+
+    beforeEach(() => {
+        jest.resetModules();
+        process.env.GOOGLE_CLIENT_ID = 'test-client-id.apps.googleusercontent.com';
+    });
+
+    afterEach(() => {
+        delete window.google;
+    });
+
+    test('asks for the classroom.topics scope', () => {
+        const { CLASSROOM_SCOPE_LIST } = require('../../../src/lib/google-classroom-auth');
+        expect(CLASSROOM_SCOPE_LIST).toContain(TOPICS_SCOPE);
+    });
+
+    test('a teacher who unticked only classroom.topics is not asked again', async () => {
+        // Granted everything but the topics scope: posting still works (without a topic).
+        const checked = [];
+        const { requests } = installGis([{ access_token: 'no-topics', expires_in: 3600 }], (response, ...scopes) => {
+            checked.push(scopes);
+            return !scopes.includes(TOPICS_SCOPE);
+        });
+        const { requestClassroomAccessToken } = require('../../../src/lib/google-classroom-auth');
+        await expect(requestClassroomAccessToken()).resolves.toBe('no-topics');
+        expect(requests).toHaveLength(1);
+        expect(checked[0]).toContain(COURSEWORK_SCOPE);
+        expect(checked[0]).not.toContain(TOPICS_SCOPE);
+    });
+});

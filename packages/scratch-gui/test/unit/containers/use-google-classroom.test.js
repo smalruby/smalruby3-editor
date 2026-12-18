@@ -1,6 +1,7 @@
 /* eslint-env jest */
 import { act, renderHook } from '@testing-library/react';
 import useGoogleClassroom from '../../../src/containers/use-google-classroom.js';
+import classroomAPI from '../../../src/lib/classroom-api.js';
 import * as auth from '../../../src/lib/google-classroom-auth.js';
 
 jest.mock('../../../src/lib/google-classroom-auth.js', () => ({
@@ -128,5 +129,40 @@ describe('useGoogleClassroom prepareGooglePost (#3815)', () => {
         expect(showError).not.toHaveBeenCalled();
         act(() => result.current.showGoogleError(got));
         expect(showError).toHaveBeenCalledWith(expect.stringContaining('pop-ups'));
+    });
+});
+
+describe('useGoogleClassroom postAssignmentFor topic (#3824)', () => {
+    beforeEach(() => {
+        auth.requestClassroomAccessToken.mockReset();
+        auth.requestClassroomAccessToken.mockResolvedValue('gtoken');
+    });
+
+    afterEach(() => jest.restoreAllMocks());
+
+    test('passes the topic name to the server and returns its answer', async () => {
+        const post = jest
+            .spyOn(classroomAPI, 'postGoogleAssignment')
+            .mockResolvedValue({ alternateLink: 'https://classroom.google.com/x', topicApplied: false });
+        const { result } = renderGoogle();
+        let got;
+        await act(async () => {
+            got = await result.current.postAssignmentFor({ classroomId: 'c1', joinCode: 'ABC123' }, '第2時', '', {
+                topicName: '第1回',
+            });
+        });
+        expect(post).toHaveBeenCalledWith('token', 'gtoken', 'c1', '第2時', expect.any(String), '', {
+            topicName: '第1回',
+        });
+        expect(got.topicApplied).toBe(false);
+    });
+
+    test('sends no topic when none is given', async () => {
+        const post = jest.spyOn(classroomAPI, 'postGoogleAssignment').mockResolvedValue({});
+        const { result } = renderGoogle();
+        await act(async () => {
+            await result.current.postAssignmentFor({ classroomId: 'c1', joinCode: 'ABC123' }, '第2時', '');
+        });
+        expect(post).toHaveBeenCalledWith('token', 'gtoken', 'c1', '第2時', expect.any(String), '', {});
     });
 });
