@@ -234,6 +234,29 @@ describe('TeacherAssignmentBoard — retention (B4: red only within 7 days)', ()
         expect(byTestId('classroom-board-retention-c1').textContent).toContain('Kept until');
     });
 
+    test.each(['ja', 'ja-Hira', 'en'])(
+        'more than 7 days left: the grey line inside writes the date with the year in %s (#4193)',
+        (locale) => {
+            // 年をまたぐ期限でも年が読めるように、近い方・切れた方・課題詳細と同じ年つきの書式にする。
+            const expiresAt = inDays(20);
+            const date = new Date(expiresAt);
+            const withYear = new Intl.DateTimeFormat(locale).format(date);
+            render(
+                <IntlProvider locale={locale}>
+                    <TeacherAssignmentBoard
+                        {...defaultProps()}
+                        classrooms={[classroom({ expiresAt })]}
+                        initialTab="classwork"
+                    />
+                </IntlProvider>,
+            );
+            openRow('c1');
+            const line = byTestId('classroom-board-retention-c1').textContent;
+            expect(line).toContain(withYear);
+            expect(withYear).toContain(String(date.getFullYear()));
+        },
+    );
+
     test('within 7 days: a small red mark on the closed row and the warning inside', () => {
         renderBoard({ classrooms: [classroom({ expiresAt: inDays(5) })] });
         // R5: the meaning of the mark is visible on the row, not only in a tooltip.
