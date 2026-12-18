@@ -38,6 +38,13 @@ const printCss = (html) => {
 // 印刷で隠すセレクター（display:none の規則に並ぶもの）
 const hiddenInPrint = (html) =>
     [...printCss(html).matchAll(/([^{}]+)\{display:none\}/g)].flatMap((m) => m[1].split(',').map((x) => x.trim()));
+// ホスト名は、ドットの後ろで折り返せるように区切ってある（<code class="host"><span>a.</span><wbr><span>b</span></code>）。
+// 区切りを外して、コピーしたときの文字に戻す
+const plainHosts = (html) =>
+    html.replace(
+        /<code class="host">(.*?)<\/code>/g,
+        (_m, inner) => `<code>${inner.replace(/<\/?span>|<wbr>/g, '')}</code>`,
+    );
 
 describe('school pages (school/src/build.mjs)', () => {
     test('the pages on disk are built from the sources', () => {
@@ -82,8 +89,8 @@ describe('school pages (school/src/build.mjs)', () => {
         });
 
         test('lists the hosts the mesh talks to', () => {
-            expect(html).toContain('<code>graphql.api.smalruby.app</code>');
-            expect(html).toContain('<code>api.smalruby.app</code>');
+            expect(plainHosts(html)).toContain('<code>graphql.api.smalruby.app</code>');
+            expect(plainHosts(html)).toContain('<code>api.smalruby.app</code>');
             expect(html).toContain('WebSocket');
         });
 
@@ -152,7 +159,7 @@ describe('school pages (school/src/build.mjs)', () => {
                 'smalruby-bug-report.s3.ap-northeast-1.amazonaws.com',
                 'cdn.jsdelivr.net',
                 'device-manager.scratch.mit.edu',
-            ].forEach((h) => expect(html).toContain(`<code>${h}</code>`));
+            ].forEach((h) => expect(plainHosts(html)).toContain(`<code>${h}</code>`));
         });
 
         test('has the copy button, the mailto link and the hint when the mail app does not open', () => {
@@ -410,6 +417,51 @@ describe('school pages (school/src/build.mjs)', () => {
 
         test.each(pages)('%s keeps the headings of the wide tables on one line', (_name, html) => {
             expect(html).toContain('.hosts th{white-space:nowrap}');
+        });
+
+        // 表が横に動く前提なので、短い語は 1 語の途中で割らない（「メッシ／ュ」「HT／TP／S」「WebSoc／ket」が出ていた）
+        test.each(pages)(
+            '%s does not break the method, the port and the labels in the middle of a word',
+            (_name, html) => {
+                expect(html).toContain('.nowrap{white-space:nowrap}');
+                expect(html).toContain('.pill{white-space:nowrap}');
+                const rows = [...html.matchAll(/<tr[^>]*><td><code class="host">[\s\S]*?<\/tr>/g)].map((m) => m[0]);
+                expect(rows.length).toBeGreaterThan(0);
+                rows.forEach((row) => {
+                    const cells = [...row.matchAll(/<td([^>]*)>/g)].map((m) => m[1]);
+                    // 宛先・方式・ポート・何に使うか（・要るとき）
+                    expect(cells[1]).toBe(' class="nowrap"');
+                    expect(cells[2]).toBe(' class="nowrap"');
+                    expect(cells[3]).toBe(' class="use"');
+                });
+            },
+        );
+
+        test.each(pages)('%s lets a long host name wrap only after a dot', (_name, html) => {
+            // 区切りの中（ハイフンの後ろなど）では折り返さない。区切りの間（<wbr>）でだけ折り返す
+            expect(html).toContain(
+                '.hosts code.host{white-space:normal;-webkit-box-decoration-break:clone;box-decoration-break:clone}.host span{white-space:nowrap}',
+            );
+            const hosts = [...html.matchAll(/<code class="host">(.*?)<\/code>/g)].map((m) => m[1]);
+            expect(hosts.length).toBeGreaterThan(0);
+            hosts.forEach((inner) => expect(inner).toMatch(/^<span>[^<.]+(\.<\/span><wbr><span>[^<.]+)*<\/span>$/));
+        });
+
+        test('the label of "the others" is short, so the table fits on a wide screen when every feature is picked', () => {
+            const html = readPage('index.html');
+            expect(html).toContain('<span class="pill opt">そのほか</span>');
+            expect(html).not.toContain('<span class="pill opt">そのほか（');
+            expect(html).toContain('<span>そのほか（チュートリアルの動画・不具合の報告など）</span>');
+        });
+
+        test('the column of what the host is for keeps a width to read in', () => {
+            expect(readPage('index.html')).toContain('.hosts .use{min-width:12em}');
+        });
+
+        test('a long host name is split only after its dots', () => {
+            expect(callBuild("b.hostCode('smalruby-bug-report.s3.ap-northeast-1.amazonaws.com')")).toBe(
+                '<code class="host"><span>smalruby-bug-report.</span><wbr><span>s3.</span><wbr><span>ap-northeast-1.</span><wbr><span>amazonaws.</span><wbr><span>com</span></code>',
+            );
         });
     });
 
