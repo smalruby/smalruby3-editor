@@ -534,7 +534,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-today-lesson` | section | ［ストリーム］のいちばん上の「今日の授業」のカード（#3815。課題が無いクラスには出ない） |
 | `classroom-today-lesson-name` | button | 今日の授業の課題の名前（押すと課題詳細へ） |
 | `classroom-today-lesson-reason` | p | 選んだ理由の 1 行（`data-reason` に `today` / `todayPosted` / `nextUntaught` / `yesterdayUntaught` / `undecidedFirst` / `continueLast` / `chosen`） |
-| `classroom-today-lesson-choose` | button | ［ほかの課題にする］（もう一度押すと［一覧を閉じる］） |
+| `classroom-today-lesson-choose` | button | ［ほかの課題にする］（もう一度押すと［一覧を閉じる］。Esc・一覧の外のクリックでも閉じる） |
 | `classroom-today-lesson-choices` | ul | 選べる課題の一覧 |
 | `classroom-today-lesson-choice-{classroomId}` | button | 一覧の課題（押すとその課題に替える） |
 | `classroom-today-lesson-applied` | span | もう今日の授業のとき、名前の右の「✓ 今日の授業です。」 |
