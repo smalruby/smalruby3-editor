@@ -44,6 +44,8 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 | タグ「Google タグ」 | `G-94VC8N0J4K`。トリガー Initialization - All Pages |
 | タグ「GA4 - smalruby custom events」 | GA4 イベント。イベント名 `{{Event}}`。イベントパラメータは下の「項目の一覧」の全部（**25 個 = 上限**） |
 | トリガー「CE - smalruby custom events」 | カスタムイベント。イベント名が次の正規表現に一致 |
+| タグ「GA4 - school_setup」 | GA4 イベント。測定 ID `G-94VC8N0J4K`・イベント名 `{{Event}}`。イベントパラメータは `action`・`school_page`・`depth`・`feature`・`checked`・`features`・`from`・`result` の 8 個。トリガー「CE - school_setup」（共通のタグが 25 個で上限のため分けた） |
+| トリガー「CE - school_setup」 | カスタムイベント。イベント名が正規表現 `^school_setup$` に一致（共通のトリガーの正規表現には入れない） |
 | データレイヤー変数 | `dlv - <項目名>`（データレイヤーのバージョン 2・既定値なし）。項目ごとに 1 つ |
 
 トリガーの正規表現:
@@ -57,7 +59,7 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 | 項目 | 値 |
 |---|---|
 | プロパティ | smalruby.app（測定 ID `G-94VC8N0J4K`） |
-| カスタム ディメンション（イベント スコープ） | `action`・`label` と、下の「項目の一覧」でディメンションのもの（いま 23 個・上限 50） |
+| カスタム ディメンション（イベント スコープ） | `action`・`label` と、下の「項目の一覧」でディメンションのもの（いま 28 個・上限 50） |
 | カスタム指標（イベント スコープ） | `seconds`（単位: 秒）・`minutes`（単位: 分）（いま 2 個・上限 50） |
 | 探索 | 下の「探索」 |
 
@@ -76,7 +78,7 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 | `lessons` | `lib/lessons/lesson-analytics.js`（右クリックのアクティビティ図 `activity_diagram_open` は `containers/block-activity-diagram.jsx` から、関連する教材の `material_open` は `containers/lessons-library.jsx`・`containers/lesson-goal-watcher.jsx` から、`?lesson=` の URL で開いた `url_open` は `lib/lessons/lesson-url.js` から） | [`lessons/README.md`](../lessons/README.md) の「GA の計測」 | ✅ |
 | `welcome` | `components/welcome-tooltip/`・`containers/welcome-modal-hoc.jsx` | [`welcome/README.md`](../welcome/README.md) の「GA4 イベント」 | ✅ |
 | `tutorial_url` | `lib/tutorial-url-analytics.js`（`lib/tutorial-from-url.js` から） | [`tutorial/README.md`](../tutorial/README.md) の「GA の計測」 | ❌（トリガーの正規表現に足す人間の作業待ち） |
-| `school_setup` | `school/src/build.mjs`（静的なページ `smalruby.app/school/`・`/school/mesh/` の中のスクリプト。GTM はビルドのコピーで入れる・`school/src/gtm.cjs`） | [`school-setup/README.md`](../school-setup/README.md) の「GA の計測」 | ❌（専用のタグ「GA4 - school_setup」とトリガー「CE - school_setup」を作る人間の作業待ち。共通のタグは 25 個で上限のため、共通のトリガーの正規表現には**足さない**） |
+| `school_setup` | `school/src/build.mjs`（静的なページ `smalruby.app/school/`・`/school/mesh/` の中のスクリプト。GTM はビルドのコピーで入れる・`school/src/gtm.cjs`） | [`school-setup/README.md`](../school-setup/README.md) の「GA の計測」 | ✅（専用のタグ「GA4 - school_setup」とトリガー「CE - school_setup」。共通のタグは 25 個で上限のため、共通のトリガーの正規表現には**足さない**） |
 | `extensions` / `library` / `open_debug_modal` / `close_debug_modal` / `change_topic_debug_modal` | upstream のコード | — | ❌（upstream のイベント。数えていない） |
 
 ### 項目の一覧（データレイヤー変数 = タグのパラメータ = GA4 のカスタム定義）
