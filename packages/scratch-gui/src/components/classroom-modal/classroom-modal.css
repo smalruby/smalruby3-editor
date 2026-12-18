@@ -648,8 +648,10 @@ $teacher-screen-padding-top: $space-small;
     color: $color-expired-text;
 }
 
+/* hover の地は札と同じ灰色（白に約 1.16:1。期限が近いボタンの hover と同じくらいの差・#4137）。
+   $color-expired-row-background（#fafbfc）は白に約 1.04:1 で見分けられなかった。 */
 .expires-at-expired .expires-at-download:hover:not(:disabled) {
-    background: $color-expired-row-background;
+    background: $color-expired-background;
 }
 
 /* 幅が狭ければ「ダウンロードして保存してください」を省いて、保存期限と警告を 1 行に収める。
@@ -4465,12 +4467,15 @@ $seat-tile-min: 36px;
     white-space: nowrap;
 }
 
-.board-row-retention-download:hover:not(:disabled) {
+/* 期限が近い課題の［全作品ダウンロード］の hover。課題詳細のボタン（.expires-at-download）も同じにする（#4137）。 */
+.board-row-retention-download:hover:not(:disabled),
+.expires-at-download:hover:not(:disabled) {
     background: hsla(10, 85%, 55%, 0.1);
 }
 
+/* 期限の切れた課題の hover は札と同じ灰色（白に約 1.16:1・#4137）。 */
 .board-row-retention-expired .board-row-retention-download:hover:not(:disabled) {
-    background: $color-expired-row-background;
+    background: $color-expired-background;
 }
 
 .board-row-retention-download:disabled {
