@@ -301,7 +301,18 @@ describe('ClassroomModal with the class stream', () => {
         });
 
         test('the class assignment list heading reads the same name and year as the stream and welcome back', () => {
-            renderModal({ classroomState, classAssignments: renamed, phase: 'student-class-assignments' });
+            renderModal({
+                classroomState,
+                classAssignments: renamed,
+                phase: 'student-class-assignments',
+                onBackFromClassAssignments: noop,
+                onCancelSwitch: noop,
+                onCancelSwitchKick: noop,
+                onConfirmSwitchKick: noop,
+                onSelectClassAssignment: noop,
+                onSubmitThenSwitch: noop,
+                onSwitchWithoutSubmit: noop,
+            });
             expect(screen.getByTestId('student-class-assignments')).toHaveTextContent('6年1組 改 2027 school year');
         });
 
