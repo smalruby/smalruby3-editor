@@ -332,6 +332,49 @@ describe('RubyRuntimeWarnings', () => {
         expect(changes[changes.length - 1]).toBeNull();
     });
 
+    // A run on another tab or a run that did not start (an error of the conversion) is not the run
+    // the rows tell: they go, so they are not taken for the warnings of that run (Issue #4049).
+    test('forgetting the run takes the rows, the wavy lines and the panel away', async () => {
+        const { changes, divideByZero, monaco, runtime, warnings } = setup();
+        warnings.startRun();
+        divideByZero();
+        await settle();
+        jest.advanceTimersByTime(FLUSH_MS);
+        expect(changes[changes.length - 1]).toHaveLength(1);
+        warnings.forgetRun();
+        expect(RuntimeChecks.of(runtime).enabled).toBe(false);
+        expect(warnings.running).toBe(false);
+        expect(warnings.rows).toEqual([]);
+        expect(changes[changes.length - 1]).toBeNull();
+        expect(monaco.editor.setModelMarkers).toHaveBeenLastCalledWith(
+            expect.anything(),
+            RUBY_RUNTIME_WARNING_OWNER,
+            [],
+        );
+    });
+
+    test('a warning whose line is found after the run is forgotten adds no row', async () => {
+        const { changes, divideByZero, warnings } = setup();
+        warnings.startRun();
+        divideByZero();
+        warnings.forgetRun();
+        await settle();
+        jest.advanceTimersByTime(FLUSH_MS);
+        expect(warnings.rows).toEqual([]);
+        expect(changes[changes.length - 1]).toBeNull();
+    });
+
+    test('forgetting the run takes the exception of the stop mode away', async () => {
+        const { divideByZero, editor, warnings } = setup({ stopOnViolation: true });
+        warnings.startRun();
+        divideByZero('cat', true);
+        await settle();
+        await settle();
+        expect(editor.zones.size).toBe(1);
+        warnings.forgetRun();
+        expect(editor.zones.size).toBe(0);
+    });
+
     test('going to a row of a deleted sprite does nothing', async () => {
         const { randomBelowOne, runtime, selectTarget, warnings } = setup();
         warnings.startRun();

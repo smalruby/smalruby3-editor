@@ -129,7 +129,7 @@ class RubyRuntimeWarnings {
      * @param {function(): object} options.getIntl - The intl object of react-intl.
      * @param {function(): string} options.getVersion - The Ruby version.
      * @param {function(?Array<object>): void} options.onChange - Gets the rows when they change (null
-     *     when another project is loaded: no panel until the next run).
+     *     when the run is forgotten, `forgetRun`: no panel until the next run).
      * @param {function(string): void} options.selectTarget - Selects a target in the editor.
      * @param {function(object, object, string): Promise<object>} [options.resolveLines] - The
      *     lines of a target (`lineResolverFromBlocks`).
@@ -250,7 +250,8 @@ class RubyRuntimeWarnings {
     }
 
     /**
-     * Stop watching (the rows stay): a run starts on another tab or the Japanese mode is entered.
+     * Stop watching (the rows stay): the Ruby tab is left. A run on another tab forgets the rows
+     * (`forgetRun`).
      */
     stopChecks() {
         if (!this._run) return;
@@ -259,15 +260,24 @@ class RubyRuntimeWarnings {
     }
 
     /**
-     * Another project is loaded: the rows of the last run are of its sprites, so the checks stop
-     * and the panel goes until the next run of the Ruby tab.
+     * Forget the last run: the checks stop, and the rows, the wavy lines and the panel go until the
+     * next run of the Ruby tab. Called when the program runs on another tab or in the Japanese mode,
+     * and when a run of the Ruby tab does not start (an error of the conversion): the rows of the
+     * last run would be taken for the warnings of that run (Issue #4049).
      */
-    _handleProjectLoaded() {
+    forgetRun() {
         this.stopChecks();
         this._clearTimer();
         this._rows = new Map();
         this.clearMarkers();
         this.onChange(null);
+    }
+
+    /**
+     * Another project is loaded: the rows of the last run are of its sprites, so the run is forgotten.
+     */
+    _handleProjectLoaded() {
+        this.forgetRun();
     }
 
     /**

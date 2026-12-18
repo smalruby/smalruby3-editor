@@ -2,10 +2,13 @@
 /**
  * learnings.js — 人間の答えから学ぶしくみの判断ロジック（純粋関数のみ・EPIC #2384 の M6 / R1）。
  *
- * 学びは 2 種類:
+ * 学びは 3 種類:
  *  - `intent`（M6）: EPIC の決定ページで人間の答えが AI のおすすめと違ったとき、聞いた理由から
  *    読み取った「人間の意図」。次から AI が同じ場面で人間と同じほうを選べるようにする。
  *  - `review`（R1）: EPIC の前の人間との確認で分かった「レビューで見るべき観点」。
+ *  - `persona`（#3911 の Q6）: リリース確認で人間の答えが AI のおすすめと違ったときの「次からはこう考える」。
+ *    分野のファイルではなく、ペルソナの docs（{@link PERSONA_LEARNINGS_FILE}）の「人間の判断から分かったこと」に足す。
+ *    AI の回でペルソナを当てるときに読み、同じ相談を 2 度しないようにする。
  *
  * 学びは毎回コミットせず、gitignore された一時的な置き場（{@link LEARNINGS_DIR}）に
  * 1 件 1 ファイルでためる。一定量になったら、モニターの操作で worker に PR を作らせる
@@ -37,7 +40,13 @@ const LEARNED_RULES_DIR = 'docs/autopilot/learned';
 const GENERAL_AREA = 'general';
 
 /** 学びの種類 */
-const LEARNING_KINDS = ['intent', 'review'];
+const LEARNING_KINDS = ['intent', 'review', 'persona'];
+
+/** ペルソナの学びを足す先（repo 相対）と、その節の見出し（#3911 の Q6） */
+const PERSONA_LEARNINGS_FILE = 'docs/personas/README.md';
+const PERSONA_LEARNINGS_HEADING = '## 人間の判断から分かったこと';
+/** ペルソナの学びをまとめる群の名前（分野の名前とぶつからない・分野の形 {@link AREA_RE} を満たす） */
+const PERSONA_GROUP = 'persona';
 
 /** PR を作ってよい件数の既定（これ未満ではモニターのボタンを出さない） */
 const DEFAULT_LEARNINGS_PR_THRESHOLD = 5;
@@ -132,7 +141,17 @@ function learnedRuleFile(area) {
 }
 
 /**
+ * 群ごとの書き直す先（純粋関数）。ペルソナの群は {@link PERSONA_LEARNINGS_FILE}、ほかは分野のファイル。
+ * @param {string} group {@link groupLearningsByArea} の area
+ * @returns {string}
+ */
+function learningTargetFile(group) {
+    return group === PERSONA_GROUP ? PERSONA_LEARNINGS_FILE : learnedRuleFile(group);
+}
+
+/**
  * 分野ごとに学びを分ける（純粋関数）。2 つの分野を持つ学びは両方に入る。
+ * ペルソナの学びは分野によらず 1 つの群（{@link PERSONA_GROUP}）にまとめる（足す先が 1 つのため）。
  * 分野は名前順、中は古い順。
  * @param {object[]} entries
  * @returns {{area: string, entries: object[]}[]}
@@ -140,7 +159,7 @@ function learnedRuleFile(area) {
 function groupLearningsByArea(entries) {
     const map = new Map();
     for (const e of entries || []) {
-        for (const a of normalizeAreas(e.areas)) {
+        for (const a of e.kind === 'persona' ? [PERSONA_GROUP] : normalizeAreas(e.areas)) {
             if (!map.has(a)) map.set(a, []);
             map.get(a).push(e);
         }
@@ -244,10 +263,13 @@ function renderLearningsWorkFile(entries) {
         `学び ${entries.length} 件。分野ごとに、下の「書き直すファイル」へまとめ直す。`,
         '',
     ];
+    const kindLabel = { review: 'レビューの観点', persona: 'ペルソナ・次からはこう考える', intent: '人間の意図' };
     for (const g of groupLearningsByArea(entries)) {
-        lines.push(`## ${g.area}`, '', `書き直すファイル: \`${learnedRuleFile(g.area)}\``, '');
+        const target = `書き直すファイル: \`${learningTargetFile(g.area)}\``
+            + (g.area === PERSONA_GROUP ? ` の「${PERSONA_LEARNINGS_HEADING.replace(/^#+\s*/, '')}」の節（ほかの節は変えない）` : '');
+        lines.push(`## ${g.area}`, '', target, '');
         for (const e of g.entries) {
-            lines.push(`### ${e.id}（${e.kind === 'review' ? 'レビューの観点' : '人間の意図'}）`, '');
+            lines.push(`### ${e.id}（${kindLabel[e.kind] || kindLabel.intent}）`, '');
             lines.push(e.text, '');
             if (e.reason) lines.push(`- 人間の理由: ${e.reason}`);
             const s = e.source || {};
@@ -281,7 +303,7 @@ function learnedRuleFilesFor(files) {
 function learningInputFromDecision(d, a) {
     const dd = d || {};
     return {
-        kind: a.kind === 'review' ? 'review' : 'intent',
+        kind: LEARNING_KINDS.includes(a.kind) ? a.kind : 'intent',
         areas: a.areas || [],
         text: a.text,
         reason: a.reason || null,
@@ -302,6 +324,10 @@ module.exports = {
     LEARNED_RULES_DIR,
     GENERAL_AREA,
     LEARNING_KINDS,
+    PERSONA_LEARNINGS_FILE,
+    PERSONA_LEARNINGS_HEADING,
+    PERSONA_GROUP,
+    learningTargetFile,
     KNOWN_AREAS,
     DEFAULT_LEARNINGS_PR_THRESHOLD,
     DEFAULT_LEARNINGS_MAX_AGE_MS,
