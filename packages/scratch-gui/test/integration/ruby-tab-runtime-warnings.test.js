@@ -4,6 +4,7 @@
  * with wavy lines; a run started on the other tabs runs as Scratch runs it.
  */
 import path from 'path';
+import { By, Key } from 'selenium-webdriver';
 import RubyHelper from '../helpers/ruby-helper';
 import SeleniumHelper from '../helpers/selenium-helper';
 
@@ -147,6 +148,35 @@ describe('Runtime warnings of the Ruby tab (Issue #2915)', () => {
             10000,
             'The badges stayed after a run without warnings',
         );
+    });
+
+    test('pressing the badge on the stage leaves the keys with the game (Issue #4054)', async () => {
+        await loadUri(`${uri}?tab=ruby&ruby_version=2`);
+        await fillInRubyProgram(PROGRAM);
+        await driver.executeScript('window.monacoEditor.setPosition({lineNumber: 2, column: 1});');
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await waitForRows(driver, 1);
+        await driver.wait(
+            async () => (await badges(driver)).length === 2,
+            10000,
+            'The badges were not shown on the stage and in the sprite list',
+        );
+        const code = await driver.executeScript('return window.monacoEditor.getValue();');
+        await driver.executeScript('window.monacoEditor.setPosition({lineNumber: 1, column: 1});');
+
+        // A press with the mouse, as a student playing the game presses it.
+        await driver.findElement(By.css('button[data-testid="stage-runtime-warning-badge"]')).click();
+        await driver.wait(
+            () => driver.executeScript('return window.monacoEditor.getPosition().lineNumber === 2;'),
+            10000,
+            'Pressing the badge did not go to the line',
+        );
+        expect(await driver.executeScript('return window.monacoEditor.hasTextFocus();')).toBe(false);
+        expect(await driver.executeScript('return document.activeElement === document.body;')).toBe(true);
+
+        // The arrow keys and the space of a game do not go into the code.
+        await driver.actions().sendKeys(Key.ARROW_RIGHT, Key.ARROW_RIGHT, Key.SPACE).perform();
+        expect(await driver.executeScript('return window.monacoEditor.getValue();')).toBe(code);
     });
 
     test('a row opens the values at that time and the methods it was called from (Issue #2919)', async () => {

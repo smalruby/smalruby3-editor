@@ -977,7 +977,9 @@ const RubyTab = (props) => {
     }, []);
 
     // A badge on the stage is pressed (Issue #2920): go to the first warning of its sprite, on the
-    // Ruby tab (the warnings come only from runs of the Ruby tab).
+    // Ruby tab (the warnings come only from runs of the Ruby tab). The line is shown and lit, but the
+    // focus stays off the editor: the arrow keys and the space of a running game would go into the
+    // code and change it (Issue #4054).
     const rubyWarningRowsRef = useRef(rubyWarningRows);
     rubyWarningRowsRef.current = rubyWarningRows;
     useEffect(() => {
@@ -985,7 +987,7 @@ const RubyTab = (props) => {
         const row = (rubyWarningRowsRef.current || []).find((r) => r.targetId === runtimeWarningFocus.targetId);
         if (!row) return;
         if (activeTabIndexRef.current !== RUBY_TAB_INDEX) onActivateTab(RUBY_TAB_INDEX);
-        rubyWarningsRef.current.goToRow(row.key);
+        rubyWarningsRef.current.goToRow(row.key, { focus: false });
     }, [runtimeWarningFocus]);
 
     const handleToggleRubyWarningValues = useCallback((key) => {

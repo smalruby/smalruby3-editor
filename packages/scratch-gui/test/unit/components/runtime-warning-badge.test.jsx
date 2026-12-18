@@ -40,6 +40,23 @@ describe('RuntimeWarningBadge', () => {
         expect(onClick).toHaveBeenCalledWith('cat');
     });
 
+    // The keys of a game go to the stage only when nothing takes the focus (#4054).
+    test('lets go of the focus after a press with the mouse', () => {
+        renderBadge({ count: 2, targetId: 'cat', onClick: jest.fn() });
+        const badge = screen.getByRole('button', { name: '実行時の警告 2 回' });
+        badge.focus();
+        fireEvent.click(badge, { detail: 1 });
+        expect(badge).not.toHaveFocus();
+    });
+
+    test('keeps the focus after a press with the keyboard', () => {
+        renderBadge({ count: 2, targetId: 'cat', onClick: jest.fn() });
+        const badge = screen.getByRole('button', { name: '実行時の警告 2 回' });
+        badge.focus();
+        fireEvent.click(badge, { detail: 0 });
+        expect(badge).toHaveFocus();
+    });
+
     test('is not a button without a click', () => {
         renderBadge({ count: 2 });
         expect(screen.queryByRole('button')).toBeNull();

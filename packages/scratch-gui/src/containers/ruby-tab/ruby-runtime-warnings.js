@@ -312,9 +312,12 @@ class RubyRuntimeWarnings {
      * Go to the line of a row: select its sprite when the editor shows another one, then show
      * the line and light it for a moment (a row without a line only selects its sprite).
      * @param {string} key - The key of the row.
+     * @param {object} [options] - How to go.
+     * @param {boolean} [options.focus] - Put the focus on the editor (false from a badge on the
+     *     stage: the keys of a running game stay with the stage, Issue #4054).
      * @returns {Promise<void>} Resolves when the line is shown (or cannot be).
      */
-    async goToRow(key) {
+    async goToRow(key, { focus = true } = {}) {
         const row = this._rows.get(key);
         // The sprite may have been deleted since the run.
         if (!row || !this.vm.runtime.getTargetById(row.targetId)) return;
@@ -328,7 +331,7 @@ class RubyRuntimeWarnings {
         if (!editor || !line) return;
         editor.revealLineInCenter(line);
         editor.setPosition({ lineNumber: line, column: 1 });
-        editor.focus();
+        if (focus) editor.focus();
         this.showMarkers();
         this._flashLine(line);
     }
