@@ -152,3 +152,29 @@ describe('StudentJoinForm', () => {
         });
     });
 });
+
+describe('StudentJoinForm draft kept outside the form (#4144)', () => {
+    test('starts from initialCode', () => {
+        const { container } = renderForm({ initialCode: 'ab3' });
+        expect(getInput(container).value).toBe('ab3');
+    });
+
+    test('tells every change (normalized) to onCodeChange', () => {
+        const onCodeChange = jest.fn();
+        const { container } = renderForm({ onCodeChange });
+        fireEvent.change(getInput(container), { target: { value: 'AB３' } });
+        expect(onCodeChange).toHaveBeenLastCalledWith('ab3');
+    });
+
+    test('a code picked from the history is told to onCodeChange', () => {
+        const onCodeChange = jest.fn();
+        const { container } = renderForm({
+            onCodeChange,
+            joinCodeHistory: [{ joinCode: 'xyz789', className: '1年1組' }],
+        });
+        fireEvent.change(container.querySelector('[data-testid="classroom-join-history"]'), {
+            target: { value: 'xyz789' },
+        });
+        expect(onCodeChange).toHaveBeenLastCalledWith('xyz789');
+    });
+});
