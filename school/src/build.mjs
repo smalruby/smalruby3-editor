@@ -60,6 +60,7 @@ ul.settings{padding-left:1.2em;max-width:60em}ul.settings li{margin:0 0 8px}
 .mail-btns{display:flex;flex-wrap:wrap;gap:6px}
 button.btn{font-family:inherit;cursor:pointer}
 .copied{font-size:12px;font-weight:700;color:#0A8562;margin:0;padding:0 10px}.copied:empty{display:none}
+.copied.warn{background:#FEF3E5;color:#7A4D1F;font-weight:400;padding:6px 10px;overflow-wrap:anywhere}
 .mail pre{margin:0;padding:12px 14px;font:13px/1.6 Menlo,Consolas,"Noto Sans JP",monospace;white-space:pre-wrap;max-height:360px;overflow:auto}
 @media print{button,a.btn,.mail-btns,.copied,.entry,.card-foot,.swipe{display:none}.mail pre{max-height:none}.chip input:not(:checked)+span{display:none}.head{-webkit-print-color-adjust:exact;print-color-adjust:exact}.toc{display:none}.cards{display:block}.card{break-inside:avoid;margin:0 0 8px}}
 `;
@@ -454,6 +455,15 @@ export const mailBody = (picked, ids, data = MAIL_DATA) => {
 };
 
 /**
+ * The class of the notice under the head of the mail: green only when it went well,
+ * the colors of the note of the standard assignments when the teacher must look (a failure, a hint).
+ * The page runs the same function (it is copied into the page's script), so it uses nothing but its arguments.
+ * @param {string} kind - 'ok' or 'warn'.
+ * @returns {string} The class of the notice.
+ */
+export const noticeClass = (kind) => (kind === 'warn' ? 'copied warn' : 'copied');
+
+/**
  * The mailto: URL with the subject and the body (no address: the teacher writes it).
  * @param {string} subject - The subject.
  * @param {string} body - The body.
@@ -598,6 +608,7 @@ const SETUP_SCRIPT = `<script>
 var MAIL_DATA = ${JSON.stringify(MAIL_DATA).replace(/</g, '\\u003c')};
 var mailBody = ${mailBody.toString()};
 var mailtoUrl = ${mailtoUrl.toString()};
+var noticeClass = ${noticeClass.toString()};
 var SUBJECT = ${JSON.stringify(MAIL_SUBJECT)};
 var all = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
 var ids = {};
@@ -610,7 +621,10 @@ all('[data-cid]').forEach(function (el) {
 var track = window.smalrubySchoolTrack || function () {};
 var pickedNow = function () { return all('input[name="feature"]:checked').map(function (i) { return i.value; }); };
 var status = document.getElementById('copied');
-var say = function (text) { status.textContent = text; };
+var say = function (text, kind) {
+    status.className = noticeClass(kind);
+    status.textContent = text;
+};
 var render = function () {
     say('');
     var picked = pickedNow();
@@ -633,18 +647,18 @@ document.getElementById('copy').addEventListener('click', function () {
     var text = document.getElementById('mailbody').textContent;
     var features = pickedNow();
     var failed = function () {
-        say('コピーできませんでした。本文を選んでコピーしてください。');
+        say('コピーできませんでした。本文を選んでコピーしてください。', 'warn');
         track('copy', { features: features, result: 'error' });
     };
     var copied = navigator.clipboard && navigator.clipboard.writeText(text);
     if (!copied) return failed();
     copied.then(function () {
-        say('コピーしました');
+        say('コピーしました', 'ok');
         track('copy', { features: features, result: 'ok' });
     }, failed);
 });
 document.getElementById('mailto').addEventListener('click', function () {
-    say('メールの本文が最後（「よろしくお願いいたします。」）まで入っているかを確かめてください。開かないとき・途中で切れているときは、「本文をコピー」を押して、メールに貼りつけてください。');
+    say('メールの本文が最後（「よろしくお願いいたします。」）まで入っているかを確かめてください。開かないとき・途中で切れているときは、「本文をコピー」を押して、メールに貼りつけてください。', 'warn');
     track('mailto', { features: pickedNow() });
 });
 render();

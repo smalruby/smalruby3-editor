@@ -230,6 +230,31 @@ describe('school pages (school/src/build.mjs)', () => {
         });
     });
 
+    describe('the notice under the mail head (#copied)', () => {
+        const html = readPage('index.html');
+
+        test('the class follows the kind of the notice: green only when it went well', () => {
+            expect(callBuild(`b.noticeClass('ok')`)).toBe('copied');
+            expect(callBuild(`b.noticeClass('warn')`)).toBe('copied warn');
+        });
+
+        test('a warning has the colors of the note of the standard assignments', () => {
+            expect(html).toContain('.copied{font-size:12px;font-weight:700;color:#0A8562;');
+            expect(html).toMatch(/\.copied\.warn\{[^}]*background:#FEF3E5;color:#7A4D1F;font-weight:400/);
+        });
+
+        test('the failure of the copy and the hint after opening the mail are warnings, the copy is ok', () => {
+            expect(html).toContain("say('コピーしました', 'ok')");
+            expect(html).toContain("say('コピーできませんでした。本文を選んでコピーしてください。', 'warn')");
+            expect(html).toMatch(/say\('メールの本文が最後[^']*', 'warn'\)/);
+        });
+
+        test('there is still one live region', () => {
+            expect(html.match(/aria-live="polite"/g)).toHaveLength(1);
+            expect(html).toContain('<p class="copied" id="copied" aria-live="polite"></p>');
+        });
+    });
+
     describe('the GA events (gaEvent, category school_setup)', () => {
         const KEYS = ['event', 'action', 'school_page', 'depth', 'feature', 'checked', 'features', 'from', 'result'];
 
