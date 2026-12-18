@@ -4,7 +4,7 @@ const TargetType = require('../../extension-support/target-type');
 const Variable = require('../../engine/variable');
 const log = require('../../util/log');
 const mapUtils = require('./map-utils');
-const { MockGame, ACT_LIMIT } = require('./mock-game');
+const { MockGame, ACT_LIMIT, MAX_TURN } = require('./mock-game');
 const { findMockMap } = require('./mock-maps');
 const { playRivalTurn } = require('./mock-rival');
 const { CHECKED_OPERATORS } = require('./ruby-type-check');
@@ -259,6 +259,7 @@ class MockClient extends KoshienClient {
         this._finished = false;
         this._halted = false;
         this._stopped = false;
+        this._endNoticed = false;
         this._journal = [];
         this._emitState();
     }
@@ -362,7 +363,9 @@ class MockClient extends KoshienClient {
      */
     _journalPush(kind, text) {
         this._journal.push({
-            turn: this._session ? this._session.turn : 0,
+            // Resolving turn 50 moves the game to turn 51 only to mark it
+            // over: there is no turn 51, so the last lines stay at 50 (#4093).
+            turn: this._session ? Math.min(this._session.turn, MAX_TURN) : 0,
             kind,
             text,
         });
@@ -410,6 +413,18 @@ class MockClient extends KoshienClient {
             // The AI was stopped by an error or by the stop button: like the
             // real game, the block that held the error (and any block clicked
             // later) sends nothing.
+            return false;
+        }
+        if (this._session && this._finished) {
+            // The player reached the goal or ran out of turns, but a forever
+            // loop keeps sending commands: say once that the game is over
+            // instead of repeating the same refusals (#4093). Nothing is sent,
+            // so the board, the scores and the state stay as they are.
+            if (!this._endNoticed) {
+                this._endNoticed = true;
+                this._journalPush('event', 'ゲームは終わりました（もう一度緑の旗を押すと、最初から始まります）');
+                this._emitState();
+            }
             return false;
         }
         if (this._session) {
@@ -668,10 +683,9 @@ class MockClient extends KoshienClient {
         this._sent = 0;
         this._stepped = false;
         const snapshot = this._session.snapshot();
-        this._journalPush(
-            'event',
-            `ターン終了 → ターン${snapshot.turn} (じぶん: ${info.x}:${info.y} / スコア ${info.score})`,
-        );
+        // After turn 50 there is no next turn: do not say "→ ターン51" (#4093).
+        const next = snapshot.turn > MAX_TURN ? '' : ` → ターン${snapshot.turn}`;
+        this._journalPush('event', `ターン終了${next} (じぶん: ${info.x}:${info.y} / スコア ${info.score})`);
         for (const [name, mark, x, y] of snapshot.events) {
             if (name === 'got_item') {
                 this._journalPush('event', `アイテム「${mark}」を取得 (${x}:${y})`);

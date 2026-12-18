@@ -507,6 +507,64 @@ test('Koshien Blocks', (t) => {
         st.end();
     });
 
+    t.test('the journal of a time-up ends at turn 50, without "ターン51" (#4093)', (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
+        connectDefault(blocks);
+        for (let i = 0; i < 60 && !blocks._client._finished; i++) {
+            blocks.getMapArea({ POSITION: '3:2' });
+            blocks.turnOver({});
+        }
+        st.ok(blocks.runtime.koshienMockState.game.over, 'time up');
+        const journal = journalOf(blocks);
+        st.ok(
+            journal.every((e) => e.turn <= 50),
+            'no entry is numbered after turn 50',
+        );
+        st.notOk(
+            journal.some((e) => /ターン51/.test(e.text)),
+            'no entry says ターン51',
+        );
+        const last = journal.slice(-2);
+        st.match(last[0].text, /^ターン終了/, 'the last turn over is journaled');
+        st.equal(last[0].turn, 50);
+        st.match(last[1].text, /タイムアップ/, 'the time-up line comes last');
+        st.equal(last[1].turn, 50);
+        st.end();
+    });
+
+    t.test('commands after the end of the game add one notice, not repeated lines (#4093)', (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
+        connectDefault(blocks);
+        // Put the player next to the goal (8:9) and step onto it.
+        const pawn = blocks._client._session._pawn(1);
+        pawn.x = 8;
+        pawn.y = 8;
+        blocks.moveTo({ POSITION: '8:9' });
+        blocks.turnOver({});
+        st.match(lastJournal(blocks).text, /ゴールしました/, 'the goal is journaled');
+        const finishedAt = journalOf(blocks).length;
+        const result = lastJournal(blocks).text;
+        const game = JSON.stringify(blocks.runtime.koshienMockState.game);
+        for (let i = 0; i < 20; i++) {
+            blocks.getMapArea({ POSITION: '8:9' });
+            blocks.moveTo({ POSITION: '4:2' });
+            blocks.setItem({ ITEM: 'dynamite', POSITION: '4:2' });
+            blocks.setMessage({ MESSAGE: 'hi' });
+            blocks.turnOver({});
+        }
+        const added = journalOf(blocks).slice(finishedAt);
+        st.equal(added.length, 1, 'only one line is added');
+        st.match(added[0].text, /ゲームは終わりました/);
+        st.equal(added[0].kind, 'event');
+        st.ok(added[0].turn <= 50);
+        st.ok(
+            journalOf(blocks).some((e) => e.text === result),
+            'the result line stays in the journal',
+        );
+        st.equal(JSON.stringify(blocks.runtime.koshienMockState.game), game, 'the game does not change');
+        st.end();
+    });
+
     t.test('stop before connecting leaves a clean slate', (st) => {
         const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
         blocks._handleProjectStop();
