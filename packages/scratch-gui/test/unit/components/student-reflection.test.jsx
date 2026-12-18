@@ -116,6 +116,18 @@ describe('StudentReflection (#3816)', () => {
         expect(screen.getByTestId('reflection-thumb-1')).toHaveTextContent('Not submitted');
     });
 
+    test('a small image without a session number is labelled by its date or "Undecided", not its position (#4101)', () => {
+        const mixed = [slides[0], { ...slides[1], classroomId: 'x', number: null, dateLabel: '12/8' }, slides[2]];
+        renderScreen({ slides: mixed });
+        const label = (i) => screen.getByTestId(`reflection-thumb-label-${i}`).textContent;
+        expect(label(0)).toBe('Lesson 1');
+        expect(screen.getByTestId('reflection-thumb-0')).toHaveAttribute('aria-label', 'Lesson 1: ねこを動かそう');
+        expect(label(1)).toBe('12/8');
+        expect(screen.getByTestId('reflection-thumb-1')).toHaveAttribute('aria-label', '12/8: くりかえしで歩かせる');
+        expect(label(2)).toBe('Undecided');
+        expect(screen.getByTestId('reflection-thumb-2')).toHaveAttribute('aria-label', 'Undecided: もしものとき');
+    });
+
     test('the small images jump there; the last one disables Next and shows the undecided date', () => {
         renderScreen();
         fireEvent.click(screen.getByTestId('reflection-thumb-2'));

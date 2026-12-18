@@ -3197,6 +3197,7 @@ export default {
     'gui.classroom.reflection.prev': '◀ まえへ',
     'gui.classroom.reflection.next': 'つぎへ ▶',
     'gui.classroom.reflection.thumb': '{position}: {name}',
+    'gui.classroom.reflection.thumbUndecided': 'みてい',
     'gui.classroom.classAssignments.back': 'もどる',
     'gui.classroom.classAssignments.lessonDate': 'じゅぎょうび {date}',
     'gui.classroom.classAssignments.lessonDateUndecided': 'じゅぎょうび みてい',

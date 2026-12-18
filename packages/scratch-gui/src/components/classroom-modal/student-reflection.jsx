@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
-import { reflectionProgramImages } from '../../lib/classroom-reflection.js';
+import { reflectionProgramImages, reflectionThumbLabel } from '../../lib/classroom-reflection.js';
 import { StatusBadge } from './student-class-assignments.jsx';
 import styles from './student-reflection.css';
 import partStyles from './student-screen-parts.css';
@@ -39,6 +39,12 @@ const messages = defineMessages({
         description: 'Reflection (#3816): alt text of the program image of a sprite',
         id: 'gui.classroom.reflection.programAlt',
     },
+    thumbUndecided: {
+        defaultMessage: 'Undecided',
+        description:
+            'Reflection (#4101): label of a small image at the bottom when the lesson has neither a session number nor a date',
+        id: 'gui.classroom.reflection.thumbUndecided',
+    },
     thumb: {
         defaultMessage: '{position}: {name}',
         description: 'Reflection (#3816): label of a small image at the bottom that jumps to that slide',
@@ -68,14 +74,18 @@ const messages = defineMessages({
 });
 
 /**
- * スライドの小さい札（「第 1 時」・番号が分からなければ「1」）。
+ * スライドの小さい札（「第 1 時」・番号が分からなければ授業日「12/8」・それも無ければ「未定」）。
+ * 並びの位置の数は出さない（#4101。「第4時」の右の「5」が第5時に見えてしまう）。
  * @param {object} slide - reflectionSlidesOf の 1 枚
- * @param {number} index - 何枚目（0 から）
  * @param {object} intl - react-intl
  * @returns {string} 札
  */
-const positionLabelOf = (slide, index, intl) =>
-    slide.number ? intl.formatMessage(messages.session, { number: slide.number }) : String(index + 1);
+const positionLabelOf = (slide, intl) => {
+    const label = reflectionThumbLabel(slide);
+    if (label.kind === 'session') return intl.formatMessage(messages.session, { number: label.number });
+    if (label.kind === 'date') return label.date;
+    return intl.formatMessage(messages.thumbUndecided);
+};
 
 /**
  * 生徒の「ふりかえり」（EPIC #3811・#3816）。課題の一覧の［▶ ふりかえり］から開き、自分の作品（ステージの画像と
@@ -328,7 +338,7 @@ const StudentReflection = ({ error = null, isLoading = false, slides, onBack, on
                                     <button
                                         aria-current={i === safeIndex ? 'true' : null}
                                         aria-label={intl.formatMessage(messages.thumb, {
-                                            position: positionLabelOf(s, i, intl),
+                                            position: positionLabelOf(s, intl),
                                             name: s.name,
                                         })}
                                         className={styles.thumb}
@@ -357,7 +367,12 @@ const StudentReflection = ({ error = null, isLoading = false, slides, onBack, on
                                                 )}
                                             </span>
                                         )}
-                                        <span className={styles.thumbLabel}>{positionLabelOf(s, i, intl)}</span>
+                                        <span
+                                            className={styles.thumbLabel}
+                                            data-testid={`reflection-thumb-label-${i}`}
+                                        >
+                                            {positionLabelOf(s, intl)}
+                                        </span>
                                     </button>
                                 </li>
                             ))}
