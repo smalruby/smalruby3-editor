@@ -912,6 +912,8 @@ export default {
     'gui.classroom.board.laterToggle': 'これからの課題（{count}）',
     'gui.classroom.board.archivedExpires': '保存期限: {date}',
     'gui.classroom.board.retentionExpired': '保存期限切れ',
+    'gui.classroom.board.retentionExpiredBanner':
+        '保存期限切れ（{date}）。まもなく自動で削除されます。残したいときはダウンロードしてください。',
     'gui.classroom.board.restore': '元に戻す',
     'gui.classroom.board.downloadClass': '全課題の提出物をダウンロード',
     'gui.classroom.shared.levelElementary': '小学校',

@@ -940,6 +940,8 @@ export default {
     'gui.classroom.board.laterToggle': 'これからのかだい（{count}）',
     'gui.classroom.board.archivedExpires': 'ほぞんきげん: {date}',
     'gui.classroom.board.retentionExpired': 'ほぞんきげんぎれ',
+    'gui.classroom.board.retentionExpiredBanner':
+        'ほぞんきげんぎれ（{date}）。まもなくじどうでさくじょされます。のこしたいときはダウンロードしてください。',
     'gui.classroom.board.restore': 'もとにもどす',
     'gui.classroom.board.downloadClass': 'ぜんかだいのていしゅつぶつをダウンロード',
     'gui.classroom.shared.levelElementary': 'しょうがっこう',

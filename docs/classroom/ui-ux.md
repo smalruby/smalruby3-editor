@@ -712,6 +712,7 @@ Google または Microsoft アカウントでサインインする画面。先�
 
   - 期限切れの札に点線の枠を使わない（点線はプレースホルダーだけ。[`../design-system/README.md`](../design-system/README.md) の「点線の使いどころ」）。濃い赤の塗りで強めることもしない（もう対処できないものを強調しない）。
   - 印は絵文字ではなく、札の文字の色で描く（絵文字の ⌛ は色つきで出て、灰色の札に沈まない）。
+  - 期限の切れた課題を**開いた中**も、赤の警告にせず、札と同じ灰色の地と砂時計の 1 行にする（`.board-row-retention-expired`・地 `$color-expired-background`・文字 `$color-expired-text`。太字にしない）。文は「保存期限切れ（11/11）。まもなく自動で削除されます。残したいときはダウンロードしてください。」と、過ぎた日付を未来の形（「〜に削除されます」）で書かない。［全作品ダウンロード］は残す（DynamoDB の TTL で行が消えるまでは、先生の提出の一覧 `GET /classrooms/{id}/submissions` は ttl で絞らずに読めるため）。
   - 見た目はモックアップで人間と決めた（案 A。https://claude.ai/artifact/WPxeDXPNs9HMuN2AHpuCCj ・決めた値 `plan=a`・`dim=on`）。
 - **アーカイブ済みの課題**: 一覧の最下部に「アーカイブ済みの課題（{count}）」トグル（1 件以上のとき表示）。展開すると課題名・保存期限（TTL 由来の `expiresAt`）・「元に戻す」ボタンの行が日付降順に並ぶ。アーカイブしても保存期限は延長されない
 
@@ -722,6 +723,8 @@ Google または Microsoft アカウントでサインインする画面。先�
 ![開いた課題の行（保存期限 7 日以内）](screenshots/0213-board-expiry-badge-download.png)
 
 ![閉じた行の保存期限の札（期限が近い淡い赤の札と、期限の切れた灰色の札・薄くした行）](screenshots/0279-board-expiry-marks.png)
+
+![期限の切れた課題を開いた中（灰色の 1 行と砂時計・［全作品ダウンロード］は残す）](screenshots/0280-board-expired-open.png)
 
 ![アーカイブ済み課題の一覧と復元](screenshots/0217-board-archived-section.png)
 
