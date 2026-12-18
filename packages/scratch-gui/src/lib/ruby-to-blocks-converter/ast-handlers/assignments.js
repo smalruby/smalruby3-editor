@@ -174,8 +174,12 @@ const AssignmentHandlers = {
 
     // `@lst += [1]` adds a list to a list, which no block does. Tell to add the items with push
     // (`@lst.push(1)`, the block "add 1 to lst") instead of only "the wrong instruction" (issue #4107).
+    // Ruby version 1 has no `@lst.push(1)` (it writes `list("@lst")`), so it keeps "the wrong instruction".
     _rejectListPlusAssign(name, operator, valueNode, node) {
+        if (String(this.version) === '1') return;
         if (operator !== '+' || nodeTypeName(valueNode) !== 'ArrayNode' || valueNode.elements.length === 0) return;
+        // `@lst += [*@a]` has no item to push one by one.
+        if (nodeTypeName(valueNode.elements[0]) === 'SplatNode') return;
         throw new RubyToBlocksConverterError(
             node,
             this._translator(messages.listPlusAssign, {

@@ -2,8 +2,8 @@
 // to add the items with push, which the blocks have, instead of only "the wrong instruction" (issue #4107).
 import RubyToBlocksConverter from '../../../../src/lib/ruby-to-blocks-converter';
 
-const convert = async (code) => {
-    const converter = new RubyToBlocksConverter(null, { version: '2' });
+const convert = async (code, version = '2') => {
+    const converter = new RubyToBlocksConverter(null, { version });
     const ok = await converter.targetCodeToBlocks(null, code);
     return { ok, errors: converter.errors };
 };
@@ -26,8 +26,18 @@ describe('RubyToBlocksConverter/+= of an array', () => {
         expect(errors[0].row).toBe(1);
     });
 
-    test.each([['@lst += []'], ['@lst -= [1]']])('%j stays the wrong instruction', async (code) => {
-        const { errors } = await convert(code);
+    test.each([['@lst += []'], ['@lst -= [1]'], ['@lst += [*@a]']])(
+        '%j stays the wrong instruction',
+        async (code) => {
+            const { errors } = await convert(code);
+            expect(errors).toHaveLength(1);
+            expect(errors[0].text).toMatch(/is the wrong instruction/);
+        },
+    );
+
+    // Ruby version 1 has no `@lst.push(1)`, so the error does not tell it.
+    test('Ruby version 1 stays the wrong instruction', async () => {
+        const { errors } = await convert('@lst += [1]', '1');
         expect(errors).toHaveLength(1);
         expect(errors[0].text).toMatch(/is the wrong instruction/);
     });
