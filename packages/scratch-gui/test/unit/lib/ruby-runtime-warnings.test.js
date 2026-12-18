@@ -926,6 +926,13 @@ describe('rubyExceptionOf (the stop mode)', () => {
             values: { operation: 'divide', left: 7.5, right: 0, result: 'Infinity' },
         };
         expect(exceptionOf(event)).toEqual({ name: 'RuntimeError', message: null });
+        // `@inf = 7.5 / 0` then `@inf / 0`: Float::INFINITY / 0 of Ruby goes on as well (issue #4174).
+        for (const left of [Infinity, -Infinity, NaN]) {
+            expect(exceptionOf({ ...event, values: { ...event.values, left } })).toEqual({
+                name: 'RuntimeError',
+                message: null,
+            });
+        }
     });
 
     test('a string index of an array is TypeError, a decimal index RuntimeError', () => {
