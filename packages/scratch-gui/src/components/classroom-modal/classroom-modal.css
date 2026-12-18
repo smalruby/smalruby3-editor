@@ -4368,7 +4368,8 @@ $seat-tile-min: 36px;
 /* --- Retention (auto-delete) alerts (issue #1052) --- */
 
 /* 残り 7 日以内（R4）の課題を開いた中に出す自動削除メッセージ + 全作品ダウンロード。
-   閉じた行には小さな淡い赤の札（.board-row-expiry-mark）だけを出す（#1301・#3903）。 */
+   期限が近いものは赤の警告（.board-row-retention-warning）、切れたものは灰色の 1 行
+   （.board-row-retention-expired・#4043）。閉じた行には小さな札（.board-row-expiry-mark）だけを出す（#1301・#3903）。 */
 .board-row-retention-warning,
 .board-row-retention-expired {
     display: flex;
