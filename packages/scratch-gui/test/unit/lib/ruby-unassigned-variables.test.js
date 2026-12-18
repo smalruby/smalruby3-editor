@@ -54,6 +54,17 @@ describe('findUnassignedReads', () => {
         ]);
     });
 
+    // `@lst += [1]` cannot be a block: the error of the conversion tells how to add to a list, and the
+    // words of a number (`calculates from 0`) do not fit a list (issue #4107).
+    test('does not tell an operator assignment of an array, which the conversion tells', () => {
+        expect(names('@lst += [1]\n$all -= [1, 2]\n@e += []\nsay(@lst)\nsay($all)\n')).toEqual([]);
+    });
+
+    test('still tells an operator assignment of a number next to one of an array', () => {
+        const reads = findUnassignedReads(prism, '@lst += [1]\n@sccore += 1\n');
+        expect(reads.map((read) => [read.name, read.operator, read.line])).toEqual([['@sccore', '+=', 2]]);
+    });
+
     test('does not tell an operator assignment of a name given a value elsewhere', () => {
         expect(names('$a += 1\n$b += 1\n', { assignedElsewhere: (name) => name === '$a' })).toEqual(['$b']);
     });

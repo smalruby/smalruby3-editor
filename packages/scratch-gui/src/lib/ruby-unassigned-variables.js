@@ -120,6 +120,8 @@ const operatorOf = (node) => `${node.binaryOperator}=`;
  * (`@a = 1`, a multiple assignment, `@a ||= 1`, `@list.push(1)`, `attr_accessor :a`, `self.a = 1`).
  * An operator assignment (`@a += 1`) of a name that is never assigned otherwise is told too, with
  * its operator: it reads the name first, and `@sccore += 1` is a misspelled `@score` (issue #4051).
+ * An operator assignment of an array (`@lst += [1]`) is not told: it cannot be a block, and the error
+ * of the conversion is told on the line (issue #4107).
  * @param {object} prism - The prism parser (`loadPrism`).
  * @param {string} code - The Ruby code.
  * @param {object} [options] - The options.
@@ -153,9 +155,13 @@ const findUnassignedReads = (prism, code, { assignedElsewhere = () => false } = 
             if (WRITE_TYPES.has(type)) {
                 assigned.add(node.name);
             } else if (OPERATOR_WRITE_TYPES.has(type)) {
-                reads.push(node);
-                operatorWrites.add(node);
                 selfAssigned.add(node.name);
+                // `@lst += [1]` cannot be a block: the error of the conversion tells how to add to a list,
+                // and the words of a number (`calculates from 0`) do not fit a list (issue #4107).
+                if (nodeTypeName(node.value) !== 'ArrayNode') {
+                    reads.push(node);
+                    operatorWrites.add(node);
+                }
             } else if (READ_TYPES.has(type)) {
                 reads.push(node);
             } else if (type === 'CallNode') {
