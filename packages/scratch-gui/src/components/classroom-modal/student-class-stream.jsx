@@ -118,8 +118,9 @@ StudentStreamToday.propTypes = {
 const StudentStreamPrevious = ({ previous, isLoading, onSubmit }) => {
     const handleSubmit = useCallback(() => onSubmit(previous), [onSubmit, previous]);
     const { assignment } = previous;
-    // 前回は「提出したか」だけを見せる: 取り組み中も「まだ」。
-    const status = previous.needsSubmit ? 'todo' : assignment.status;
+    // 札は課題の一覧と同じ状態（取り組み中・提出済み・返却済み）にする（#4195）。前回はその席で取り組んだ課題なので、
+    // 状態が無いときだけ「取り組み中」とする。
+    const status = assignment.status || 'inProgress';
     return (
         <div className={styles.line} data-testid="classroom-stream-previous">
             <span className={styles.lineLabel}>
@@ -177,7 +178,7 @@ StudentStreamPrevious.propTypes = {
  * @param {object} props - component props
  * @param {object} props.current - classStreamOf の current
  * @param {?string} props.fallbackName - 一覧に名前が無いときの課題名（セッションのもの）
- * @param {string} props.status - 自分の状態（todo / submitted / returned。セッションの提出の状態から）
+ * @param {string} props.status - 自分の状態（inProgress / submitted / returned。セッションの提出の状態から）
  * @param {boolean} props.showStatus - 状態の札を出す（作品を出さないレッスンの課題では出さない。おかえりなさいと同じ）
  * @param {boolean} props.canSubmit - 「この作品を出す」を出す
  * @param {boolean} props.lessonMain - レッスンの目標がまだ（「このまま つづける」の代わりに「レッスンを続ける」）
