@@ -91,6 +91,25 @@ describe('TeacherAssignmentBoard — archived assignments section (issue #1051)'
         expect(byTestId('classroom-board-archived-row-c2').textContent).toContain('Kept until');
     });
 
+    test('the archived row writes the retention date in the UI language, not the browser language (#4138)', () => {
+        const expiresAt = '2026-09-29T00:00:00.000Z';
+        render(
+            <IntlProvider locale="ja">
+                <TeacherAssignmentBoard
+                    {...defaultProps()}
+                    archivedClassrooms={[
+                        classroom({ classroomId: 'c2', assignmentName: '課題2', status: 'archived', expiresAt }),
+                    ]}
+                    initialTab="classwork"
+                />
+            </IntlProvider>,
+        );
+        fireEvent.click(byTestId('classroom-board-archived-toggle'));
+        expect(byTestId('classroom-board-archived-row-c2').textContent).toContain(
+            new Intl.DateTimeFormat('ja').format(new Date(expiresAt)),
+        );
+    });
+
     test('restore button reports the classroomId to onRestoreClassroom', () => {
         const props = defaultProps();
         props.archivedClassrooms = [classroom({ classroomId: 'c2', status: 'archived' })];
@@ -329,8 +348,10 @@ describe('TeacherAssignmentBoard — retention (B4: red only within 7 days)', ()
         expect(expired).toContain('Download them to keep a copy.');
         expect(near).toContain('Download them to keep a copy.');
         expect(expired).not.toContain('Download the submissions');
-        // 閉じた行の札は幅が狭いので、月/日のまま。
-        expect(byTestId('classroom-board-expiry-mark-c2').textContent).toContain(jaShortDate(nearAt));
+        // 閉じた行の札は幅が狭いので、月/日のまま（年つきの日付にしない）。
+        const mark = byTestId('classroom-board-expiry-mark-c2').textContent;
+        expect(mark).toContain(jaShortDate(nearAt));
+        expect(mark).not.toContain(jaDate(nearAt));
     });
 
     test('the warning download button downloads that one assignment', () => {
