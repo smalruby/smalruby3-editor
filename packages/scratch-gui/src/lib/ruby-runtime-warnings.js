@@ -12,7 +12,14 @@ import encoding from './ruby-generator/encoding';
 import { toSnakeCaseLowercase } from './ruby-generator/procedure';
 import variableNames from './ruby-generator/variables';
 import { rubyMarkersOf } from './ruby-markers';
-import { indexEventOf, indexedByAddBlock, randomRangeOf, shownIndex, shownValue } from './runtime-warnings';
+import {
+    indexEventOf,
+    indexedByAddBlock,
+    randomRangeOf,
+    shownIndex,
+    shownRandomEnd,
+    shownValue,
+} from './runtime-warnings';
 
 const messages = defineMessages({
     indexOutOfRange: {
@@ -548,7 +555,7 @@ DESCRIBERS.randomBelowOne = (event) => {
     const size = Math.trunc(Math.abs(Number(n)));
     return {
         message: messages.randomBelowOne,
-        values: { n: String(n), to: String(to), range: randomRangeOf(to) },
+        values: { n: String(n), to: shownRandomEnd(to), range: randomRangeOf(to) },
         expression: `rand(${n})`,
         note: {
             message: messages.rubyRandom,

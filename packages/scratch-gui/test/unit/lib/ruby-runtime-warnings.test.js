@@ -445,6 +445,10 @@ describe('describeRubyViolation (C6, C7)', () => {
         expect(text(event(0.3, -0.7), jaIntl)).toMatch(/n が 0\.3 なので、-0\.7 から 0 までの小数にして続けます。/);
         expect(text(event(-5, -6))).toMatch(/As n is -5, it goes on with an integer from -6 to 0\./);
         expect(text(event(0.3, -0.7))).toMatch(/As n is 0\.3, it goes on with a decimal from -0\.7 to 0\./);
+        // n - 1 is tidied as the check tidies n (not -0.30000000000000004).
+        expect(text(event(0.7, 0.7 - 1), jaIntl)).toMatch(
+            /n が 0\.7 なので、-0\.3 から 0 までの小数にして続けます。/,
+        );
         expect(text(event(-5, -6))).toMatch(/In Ruby, rand\(-5\) picks an integer from 0 to 4\.$/);
         expect(text(event(0.3, -0.7), jaIntl)).toMatch(/Ruby では rand\(0\.3\) は 0 以上 1 未満の小数になります。$/);
     });

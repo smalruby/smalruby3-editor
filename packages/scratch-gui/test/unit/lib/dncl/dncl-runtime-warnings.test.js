@@ -504,6 +504,10 @@ describe('describeViolation (C7)', () => {
         expect(allLocales(describeViolation(calcEvent('C7', 'randomBelowOne', { n: 0.5, to: -0.5 })))[0]).toBe(
             '乱数(0.5): 乱数(n) の n は 1 以上にします。n が 0.5 なので、-0.5 から 0 までの小数にして続けます。',
         );
+        // n - 1 is tidied as the check tidies n (not -0.30000000000000004).
+        expect(allLocales(describeViolation(calcEvent('C7', 'randomBelowOne', { n: 0.7, to: 0.7 - 1 })))[0]).toBe(
+            '乱数(0.7): 乱数(n) の n は 1 以上にします。n が 0.7 なので、-0.3 から 0 までの小数にして続けます。',
+        );
     });
 });
 

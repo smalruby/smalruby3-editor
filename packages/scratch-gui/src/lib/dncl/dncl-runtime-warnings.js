@@ -11,6 +11,7 @@ import {
     randomRangeOf,
     runtimeWarningKey,
     shownIndex,
+    shownRandomEnd,
     shownValue,
 } from '../runtime-warnings';
 import { jaCodeOfLine } from './dncl-source-map';
@@ -252,7 +253,7 @@ DESCRIBERS.randomBelowOne = (event) => {
     const { n, to } = event.values;
     return {
         message: messages.randomBelowOne,
-        values: { n: String(n), to: String(to), range: randomRangeOf(to) },
+        values: { n: String(n), to: shownRandomEnd(to), range: randomRangeOf(to) },
         expression: `乱数(${n})`,
     };
 };
