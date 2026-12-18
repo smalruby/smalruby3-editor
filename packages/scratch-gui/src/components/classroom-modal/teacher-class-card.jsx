@@ -4,6 +4,8 @@
  *
  * - 上: クラスの色の帯（`classColorFor`）に名前と年度・セクション。
  * - 本文: 要約（課題の数・生徒の数）と次の授業日。共同管理・Google Classroom・生成 AI は小さな札。
+ *   課題を読み終わるまでは、本文の 2 行を「大きなまとまり」の読みこみ中の形にする（「課題 0 件」と
+ *   出さない・#3572・docs/design-system/components/loading.md）。
  * - 下: ［採点］［⚙ 設定］と ⋮。アーカイブは ⋮ の中（取り消せる操作なので赤にしない・R4）。
  *   アーカイブ済みのクラスは［元に戻す］だけ。
  */
@@ -12,6 +14,7 @@ import React, { useCallback } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { classColorStyle } from '../../lib/classroom-class-color.js';
 import { formatClassLabel, formatSchoolYear } from '../../lib/classroom-class-label.js';
+import { Skeleton } from '../loading/loading.jsx';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
 import ClassroomButton from './classroom-button.jsx';
 import ClassroomConfirmDialog from './classroom-confirm-dialog.jsx';
@@ -126,9 +129,62 @@ ArchiveClassDialog.propTypes = {
 };
 
 /**
+ * The two lines of a card body once the assignments arrived: the summary (assignments and
+ * students) and the next lesson.
+ * @param {object} props - component props
+ * @param {number} props.assignmentCount - assignments in the class
+ * @param {string} props.id - the class id (for the test ids)
+ * @param {object} props.intl - react-intl object
+ * @param {React.ReactNode} props.nextLine - the next lesson line
+ * @param {?number} props.studentCount - students (seat numbers) of the class
+ * @returns {React.ReactElement} the lines
+ */
+const ClassCardSummary = ({ assignmentCount, id, intl, nextLine, studentCount }) => (
+    <React.Fragment>
+        <span className={styles.classCardMeta} data-testid={`classroom-class-summary-${id}`}>
+            <span>
+                {intl.formatMessage(
+                    {
+                        defaultMessage: '{count} assignments',
+                        description: 'Assignment count on a class card',
+                        id: 'gui.classroom.classList.assignmentCount',
+                    },
+                    { count: assignmentCount },
+                )}
+            </span>
+            {typeof studentCount === 'number' ? (
+                <span>
+                    {intl.formatMessage(
+                        {
+                            defaultMessage: '{count} students',
+                            description: 'Student count (seat numbers) on a class card',
+                            id: 'gui.classroom.classList.studentCount',
+                        },
+                        { count: studentCount },
+                    )}
+                </span>
+            ) : null}
+        </span>
+        <span className={styles.classCardNext} data-testid={`classroom-class-next-${id}`}>
+            {nextLine}
+        </span>
+    </React.Fragment>
+);
+
+ClassCardSummary.propTypes = {
+    assignmentCount: PropTypes.number.isRequired,
+    id: PropTypes.string.isRequired,
+    intl: PropTypes.object.isRequired,
+    nextLine: PropTypes.node.isRequired,
+    studentCount: PropTypes.number,
+};
+
+/**
  * One class card.
  * @param {object} props - component props
  * @param {number} props.assignmentCount - assignments in the class
+ * @param {boolean} [props.assignmentsLoading] - the assignments have not arrived yet: the body
+ *     shows the loading shape instead of a count that would read 0 (#3572)
  * @param {object} props.group - the class
  * @param {Array<object>} props.groups - every class of the teacher (for the color)
  * @param {boolean} props.isLoading - whether a request is in flight
@@ -143,6 +199,7 @@ ArchiveClassDialog.propTypes = {
  */
 const ClassCard = ({
     assignmentCount,
+    assignmentsLoading = false,
     group,
     groups,
     isLoading,
@@ -230,34 +287,21 @@ const ClassCard = ({
                     <span className={styles.classCardName}>{group.name}</span>
                     <span className={styles.classCardSection}>{yearSectionLine(intl, group)}</span>
                 </span>
-                <span className={styles.classCardBody}>
-                    <span className={styles.classCardMeta} data-testid={`classroom-class-summary-${id}`}>
-                        <span>
-                            {intl.formatMessage(
-                                {
-                                    defaultMessage: '{count} assignments',
-                                    description: 'Assignment count on a class card',
-                                    id: 'gui.classroom.classList.assignmentCount',
-                                },
-                                { count: assignmentCount },
-                            )}
+                <span aria-busy={assignmentsLoading ? true : null} className={styles.classCardBody}>
+                    {assignmentsLoading ? (
+                        <span className={styles.classCardLoading} data-testid={`classroom-class-loading-${id}`}>
+                            <Skeleton className={styles.classCardLoadingMeta} variant="line" width="80%" />
+                            <Skeleton variant="line" width="60%" />
                         </span>
-                        {typeof group.studentCount === 'number' ? (
-                            <span>
-                                {intl.formatMessage(
-                                    {
-                                        defaultMessage: '{count} students',
-                                        description: 'Student count (seat numbers) on a class card',
-                                        id: 'gui.classroom.classList.studentCount',
-                                    },
-                                    { count: group.studentCount },
-                                )}
-                            </span>
-                        ) : null}
-                    </span>
-                    <span className={styles.classCardNext} data-testid={`classroom-class-next-${id}`}>
-                        {nextLine}
-                    </span>
+                    ) : (
+                        <ClassCardSummary
+                            assignmentCount={assignmentCount}
+                            id={id}
+                            intl={intl}
+                            nextLine={nextLine}
+                            studentCount={group.studentCount}
+                        />
+                    )}
                     <span className={styles.classCardBadges}>
                         {isArchived ? (
                             <span className={styles.classCardBadge}>
@@ -380,6 +424,7 @@ const ClassCard = ({
 
 ClassCard.propTypes = {
     assignmentCount: PropTypes.number.isRequired,
+    assignmentsLoading: PropTypes.bool,
     group: PropTypes.object.isRequired,
     groups: PropTypes.arrayOf(PropTypes.object).isRequired,
     isLoading: PropTypes.bool,

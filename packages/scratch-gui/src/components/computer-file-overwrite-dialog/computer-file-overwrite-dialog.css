@@ -1,0 +1,65 @@
+@import '../../css/smalruby-tokens.css';
+
+/* 幅は確認のダイアログの幅（docs/design-system/components/confirm.md・$size-dialog-width）。狭い画面では画面の幅 - 2rem */
+.modal-content {
+    width: $size-dialog-width;
+    max-width: calc(100vw - 2rem);
+}
+
+/* 青いオーバーレイが透けないよう、本文に不透明な背景（.claude/rules/scratch-gui/modals.md） */
+.body {
+    background-color: $color-surface;
+    padding: $space-dialog;
+    color: $color-text;
+}
+
+.question {
+    margin: 0 0 1.25rem;
+    font-size: $font-size-medium;
+    line-height: 1.6;
+}
+
+/* ボタンは右下。左に［キャンセル］（副ボタン）、右に決める方（主ボタン） */
+.buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+
+/* docs/design-system/components/README.md の「独自の画面で使う形」の主ボタン・副ボタン */
+.primary-button,
+.secondary-button {
+    padding: 0.75rem 1rem;
+    border-radius: $radius-small;
+    font-size: $font-size-dialog;
+    font-weight: $font-weight-bold;
+    cursor: pointer;
+}
+
+.primary-button {
+    background-color: $color-primary;
+    border: 1px solid $color-primary;
+    color: $color-surface;
+}
+
+.primary-button:active {
+    background-color: $color-primary-dark;
+    border-color: $color-primary-dark;
+}
+
+.secondary-button {
+    background-color: $color-surface;
+    border: 1px solid $color-border;
+    color: $color-text;
+}
+
+.secondary-button:active {
+    background-color: $color-background;
+}
+
+.primary-button:focus-visible,
+.secondary-button:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+}

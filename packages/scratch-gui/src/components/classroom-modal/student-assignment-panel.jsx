@@ -22,8 +22,10 @@ import AssignmentPageText from './assignment-page-text.jsx';
 import styles from './classroom-modal.css';
 import ErrorDisplay from './error-display.jsx';
 import StudentAssignmentGoal from './student-assignment-goal.jsx';
+import { StudentClassListLink } from './student-class-stream.jsx';
 import StudentMainButton from './student-main-button.jsx';
 import StudentPreviousComment from './student-previous-comment.jsx';
+import partStyles from './student-screen-parts.css';
 import StudentStartMethod from './student-start-method.jsx';
 import useReadCountdown from './use-read-countdown.js';
 
@@ -42,6 +44,7 @@ const StudentAssignmentPanel = ({
     onClose,
     onLoadSubmission,
     onNextPage,
+    onOpenClassAssignments = null,
     onPrevPage,
     onStartLesson,
     onTrack,
@@ -67,6 +70,11 @@ const StudentAssignmentPanel = ({
         : 0;
     const waitLeft = useReadCountdown(waitSeconds, showStart);
 
+    // 「課題の一覧」(#3846・#3864): 参加した直後・移った直後のクラスの課題で、主ボタンの下の導線の行の左に置く
+    // （右上には置かない。最後のページでは「ほかの始め方」と同じ行に並べ、行を増やさない）。
+    const classLinks = onOpenClassAssignments ? (
+        <StudentClassListLink isLoading={isLoading} onClick={onOpenClassAssignments} />
+    ) : null;
     return (
         <div data-testid="classroom-phase-student-assignment">
             {/* One header row (title + joined badge + pager) so the panel fits the
@@ -131,7 +139,14 @@ const StudentAssignmentPanel = ({
             <ErrorDisplay error={error} errorTitle={errorTitle} />
 
             {page && (
-                <div className={styles.assignmentViewPage} data-testid="classroom-assignment-view-page">
+                <div
+                    className={
+                        lessonNotice
+                            ? `${styles.assignmentViewPage} ${styles.assignmentViewPageShort}`
+                            : styles.assignmentViewPage
+                    }
+                    data-testid="classroom-assignment-view-page"
+                >
                     {page.imageUrl && (
                         <img
                             alt=""
@@ -164,6 +179,7 @@ const StudentAssignmentPanel = ({
                             id="gui.classroom.studentAssignment.mainNextPage"
                         />
                     </StudentMainButton>
+                    {classLinks && <div className={partStyles.welcomeLinks}>{classLinks}</div>}
                 </div>
             )}
             {showStart && (
@@ -177,6 +193,7 @@ const StudentAssignmentPanel = ({
                     onStartLesson={onStartLesson}
                     waitSeconds={waitLeft}
                     onTrack={onTrack}
+                    classLinks={classLinks}
                 />
             )}
             {isLastPage && !showStart && (
@@ -224,6 +241,7 @@ StudentAssignmentPanel.propTypes = {
     onClose: PropTypes.func.isRequired,
     onLoadSubmission: PropTypes.func,
     onNextPage: PropTypes.func.isRequired,
+    onOpenClassAssignments: PropTypes.func,
     onPrevPage: PropTypes.func.isRequired,
     onStartLesson: PropTypes.func,
     // sends a classroom_student GA event (#1831)

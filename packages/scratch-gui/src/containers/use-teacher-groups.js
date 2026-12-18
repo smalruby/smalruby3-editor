@@ -127,7 +127,12 @@ const useTeacherGroups = ({
             setIsLoading(true);
             try {
                 await classroomAPI.updateGroup(idToken, groupId, updates);
+                // The server writes a new class size down to the class's assignments, so the
+                // assignment list (each row's seats) is read again too (#3584).
+                const reloadAssignments =
+                    updates && 'studentCount' in updates && loadClassrooms ? loadClassrooms() : null;
                 const loaded = await loadGroups();
+                if (reloadAssignments) await reloadAssignments;
                 // The opened class follows what was saved (its name in the header, the
                 // assignment views, the share step), like handleUpdateGroupTopics (#1958).
                 const fresh = loaded.find((g) => g.groupId === groupId);
@@ -146,7 +151,30 @@ const useTeacherGroups = ({
                 setIsLoading(false);
             }
         },
-        [idToken, loadGroups, clearError, showError, intl, setIsLoading, handleTeacher401],
+        [idToken, loadGroups, loadClassrooms, clearError, showError, intl, setIsLoading, handleTeacher401],
+    );
+
+    /**
+     * Where the students of a class are now (［いまの様子］・「いま N 人」・#2989). A failure stays
+     * on the tab (null) instead of the screen-wide error: it is a glance, read again every 30 s.
+     * @param {string} groupId - the class
+     * @returns {Promise<?Array<object>>} the seats (`{seatNumber, classroomId, lastActiveAt}`), or null
+     */
+    const loadGroupPresence = useCallback(
+        async (groupId) => {
+            const read = async (token) => {
+                const data = await classroomAPI.getGroupPresence(token, groupId);
+                return Array.isArray(data && data.seats) ? data.seats : [];
+            };
+            try {
+                return await read(idToken);
+            } catch (err) {
+                if (err.status !== 401) return null;
+                const newToken = await handleTeacher401();
+                return newToken ? read(newToken).catch(() => null) : null;
+            }
+        },
+        [idToken, handleTeacher401],
     );
 
     /**
@@ -506,6 +534,7 @@ const useTeacherGroups = ({
         handleReuseAssignment,
         handleCreateClassFromCourse,
         handleUpdateGroup,
+        loadGroupPresence,
     };
 };
 

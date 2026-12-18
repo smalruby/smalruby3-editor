@@ -92,6 +92,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/gui/gui.jsx` | lesson goal watcher | レッスンモードのあいだ VM を見張り、チャレンジの「できた」を判定して記録・「できた！」を出す常時マウントのコンテナ（`containers/lesson-goal-watcher.jsx`）の import と配置 |
 | `src/components/gui/gui.jsx` | block activity diagram | ブロックを右クリック →「アクティビティ図」の項目をブロックのメニューに足し、そのスクリプトの図をパネルに描く常時マウントのコンテナ（`containers/block-activity-diagram.jsx`）の import と配置 |
 | `src/components/gui/gui.jsx` | studuino practice board | Studuino の拡張機能を読みこんだときだけ出す練習用の基板のパネル（`containers/studuino-practice-board.jsx`。document.body への portal。通常モードだけ。Studuino モードの基板は右の列）の import と配置。MobileGui には置かない |
+| `src/components/gui/gui.jsx` | save target | 保存先（パソコンのファイル・Google ドライブ）を VM につなぐ常時マウントのコンテナ（`containers/save-target-sync.jsx`。何も描かない。作品が差しかわったら保存先を外す・`docs/computer-file/README.md`）と、つながったパソコンのファイルへの自動保存（`containers/computer-file-auto-save.jsx`。何も描かない）、保存の知らせ（注意のアラート）と上書きの問い（確認のダイアログ）の受け手（`containers/computer-file-prompts.jsx`）の import と配置。MobileGui も中でこの GUI を描くので、スマホでも働く |
 | `src/components/gui/gui.jsx` | studuino mode | VM の Studuino の設定（extensionStorage）を redux（`studuinoMode`）へ写す常時マウントのコンテナ（`containers/studuino-mode-sync.jsx`。何も描かない）と入出力の設定のモーダル（`containers/studuino-port-settings-modal.jsx`。開いているときだけ描く）、使えないブロックの印と件数（`containers/studuino-unusable-blocks.jsx`）、切り替えられないときのダイアログ（`containers/studuino-mode-switch-dialog.jsx`）、書きこみのモーダル（`containers/studuino-write-modal.jsx`）の import と配置。MobileGui には置かない |
 | `src/components/gui/gui.jsx` | welcome modal | 初回訪問者向けウェルカムモーダル HOC の import と配置、`onShowWelcomeModal` prop |
 | `src/containers/gui.jsx` | welcome modal | `onShowWelcomeModal` を Redux `openWelcomeModal()` にマップ |
@@ -114,6 +115,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/gui/gui.css` | narrow-height vertical chrome compression | max-height: 800px で body-wrapper / tab-list の高さを圧縮 (issue #600) |
 | `src/components/menu-bar/menu-bar.css` | narrow-height menu bar compression | max-height: 800px で menu-bar 48→40px に圧縮 (issue #600) |
 | `src/components/menu-bar/menu-bar.css` | classroom teacher menu | 右端の「クラス管理」ボタンの余白 |
+| `src/components/menu-bar/menu-bar.css` | z-index tokens | スモウルビーの重なり順のトークン（`smalruby-z-index.css`）の `@import`。新しい版の知らせの吹き出し（version update notification マーカーの中）が `$z-index-menu-bar-balloon` を使う |
 | `src/playground/index.css` | narrow viewport vertical scroll lock | 狭幅画面で縦スクロールを overflow-y: clip で抑止 (issue #572 Phase 1) |
 | `src/playground/index.css` | iPad portrait min-width relax | 744〜1023px viewport の min-width: 1024px を緩めて横スクロールを抑止 (issue #572 Phase 3-C, #599 で 768→744 拡張) |
 | `src/containers/gui.jsx` | smalrubot firmware modal | SmalrubotS1 ファームウェアモーダル state マッピング |
@@ -153,6 +155,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/lib/blocks.js` | DNCL mathop menu import | 日本語モードの「数学の関数」のメニューを絞るモジュールの import (issue #2640) |
 | `src/lib/blocks.js` | DNCL mathop menu | `operator_mathop` の `init` をラップし、日本語モードのあいだはメニューを開いたときの選択肢を絶対値・切り下げ・切り上げ・平方根に絞る。値の検査と表示は全部の選択肢のまま (issue #2640) |
 | `src/containers/question.jsx` | IME composition guard | 「聞いて待つ」の回答欄で IME 変換確定の Enter が送信にならないようにする (issue #1167) |
+| `src/containers/prompt.jsx` | default local scope in Japanese mode | prop `defaultLocal` が真で範囲の選択肢を出すとき、「変数を作る」「リストを作る」の既定を「このスプライトのみ」にする（メッセージは全体のまま。日本語モードはステージの変数を書けない。`docs/dncl/README.md` の「関連ブロック」・issue #2641）。state の初期値と propTypes の 2 箇所 |
 | `src/containers/prompt.jsx` | IME composition guard | 変数・リスト・ブロック作成ダイアログで IME 変換確定の Enter が OK にならないようにする (issue #1167) |
 | `src/containers/slider-prompt.jsx` | IME composition guard | スライダー範囲設定で IME 変換確定の Enter が OK にならないようにする (issue #1167) |
 | `src/containers/list-monitor.jsx` | IME composition guard | ステージ上のリスト編集で IME 変換確定の Enter が新規項目挿入にならないようにする (issue #1167) |
@@ -189,6 +192,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/reducers/editor-tab.js` | initial tab from URL param | 初期タブ URL パラメーター |
 | `src/reducers/editor-tab.js` | Japanese tab | 日本語タブ `JAPANESE_TAB_INDEX`（4）と、Ruby タブか日本語タブかを見る `isTextTabIndex`（`docs/dncl/README.md`） |
 | `src/reducers/project-state.js` | restore project state after URL load failure (#972) | Scratch URL 読み込み失敗時に、直前プロジェクトの id + 表示状態へアトミックに復帰する `RESTORE_PROJECT_STATE` アクション/reducer case/`restoreProjectState` action creator（VM 復元内容と redux の projectId 不整合・ERROR 化を防ぐ。4 ペア） |
+| `src/reducers/project-state.js` | show a project loaded from a URL (#3667) | URL Loader が VM に読み込んだ作品を、`FETCHING_WITH_ID` を通らずに ID と `SHOWING_WITH_ID` で 1 回で表示する `DONE_LOADING_URL_PROJECT` アクション/reducer case/`doneLoadingUrlProject` action creator（`ProjectFetcherHOC` がトークン無しで取りに行って 403 で画面全体がエラーになるのを防ぐ。4 ペア） |
 | `src/reducers/settings.js` | URL params for Playwright | URL パラメーター import |
 | `src/reducers/settings.js` | ruby_version URL param | Ruby バージョン URL パラメーター |
 | `src/lib/url-params.js` | welcome URL param | `?welcome=1` でウェルカムモーダルを初回ロード時に自動表示 |
@@ -209,6 +213,8 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/blocks.jsx` | lesson mode | `getLessonAllowedBlocks` と `allowedBlocksToIds` / `filterDynamicCategoryXmlList` の import と、`mapStateToProps` の `tutorialAllowedBlocks` にレッスンモードのチャレンジの `allowedBlocks` を渡す（チュートリアルは上流のままでパレットを絞らない。`docs/lessons/README.md`） |
 | `src/containers/blocks.jsx` | lesson dynamic category filtering | 「変数」「ブロック定義」のカテゴリコールバックを `allowedBlocks` で絞り、`applyBlockDefaultsToElements` で初期値を入れるラッパー、`getTutorialAllowedBlockIds`、`getToolboxXML` で `onlyBlocks` と `makeToolboxXML` の最後の引数に渡す部分（`docs/lessons/README.md`） |
 | `src/containers/blocks.jsx` | DNCL dynamic category filtering | `getDynamicCategoryAllowedIds`。日本語モードでは「変数」「ブロック定義」のカテゴリコールバックも `DNCL_ALLOWED_BLOCKS` で絞る（日本語で書けないブロックを出さない。`docs/dncl/README.md` の「関連ブロック」） |
+| `src/containers/blocks.jsx` | DNCL stage variables in the palette | `getVariablesCategory`。日本語モードでは「変数」のカテゴリを `lib/dncl/dncl-variables-category.js` で作り、ステージの変数・リストを出さない（Studuino モードは upstream のまま。issue #2641）。import は DNCL block filtering の中 |
+| `src/containers/blocks.jsx` | default local scope in Japanese mode | `<Prompt>` に `defaultLocal`（日本語モードでスプライトを編集しているとき真）を渡す（issue #2641） |
 | `src/containers/blocks.jsx` | lesson palette block defaults | `lib/lessons/block-defaults.js` の import、`getTutorialBlockDefaults`（`allowedBlocks` に書いたブロックの初期値を locale で選ぶ）、`getToolboxXML` の戻り値に `applyBlockDefaultsToToolboxXml` で初期値を入れる部分（`docs/lessons/README.md`） |
 | `src/containers/blocks.jsx` | studuino mode palette | Studuino モードのとき、パレットを `lib/studuino-mode.js` の `STUDUINO_ALLOWED_BLOCKS` に絞る（`getTutorialAllowedBlockIds` と `getDynamicCategoryAllowedIds` の先頭で返し、DNCL・レッスンより優先。変数は数値の変数だけ・ブロック定義と拡張機能のカテゴリは隠す）。import・propType・`mapStateToProps` の `studuinoMode`・`shouldComponentUpdate` / `componentDidUpdate` の比較・`getTutorialBlockDefaults`・DNCL の `onlyBlocks`・`makeToolboxXML` の拡張機能を隠す引数（Studuino モードでは `HIDE_ALL_EXTENSIONS` でコンソールも隠す。その import はファイルの先頭の `makeToolboxXML` の import をマーカーで囲む）。パレットの先頭に「アーテックロボ」のカテゴリ（［入出力の設定］ボタン・callbackKey `STUDUINO_PORT_SETTINGS`）を入れる `getStuduinoCategoryXml` とボタンの登録・`onOpenStuduinoPortSettings`（`docs/studuino-mode/README.md`） |
 | `src/containers/custom-procedures.jsx` | cat-blocks theme for custom procedures | `setBlocks` で `workspaceConfig.scratchTheme` に catblocks/classic を設定し、定義モーダルのブロックをメインエディタと同じテーマにする (Issue #749 の v13.7.2 再整合で upstream の `workspaceConfig.theme = theme` 採用と共存) |
@@ -224,6 +230,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/lib/alerts/index.jsx` | classroom session expired alert | クラスルームのセッション失効アラートの定義 |
 | `src/lib/alerts/index.jsx` | Smalrubot S1 renamed alert | 移行期間の前の名前のカード（スモウルボットS1）を選んだときの、名前が変わったことの知らせ（`smalrubotS1Renamed`。2027-11-30 の期限のあとに消す） |
 | `src/lib/alerts/index.jsx` | studuino mode japanese alert | Studuino モード（書きこんで動かす）と日本語モードが重なったときの知らせ（`studuinoJapaneseUnavailable`。`containers/studuino-japanese-guard.jsx` が出す・`docs/studuino-mode/README.md`） |
+| `src/lib/alerts/index.jsx` | computer file alerts | パソコンのファイルの保存の知らせ（自動保存を止めた・書きこみを止めた端末でダウンロードにした・書けなかった。`computerFile*`。注意・閉じるボタン・時間では消さない）。`computerFileMessages` の import と、置きかえ合う id の一覧（`containers/computer-file-auto-save.jsx`・`containers/computer-file-prompts.jsx` が出す・`docs/computer-file/README.md`） |
 | `src/components/alerts/alert.jsx` | classroom session expired | セッション失効アラートの表示側 |
 | `src/containers/alert.jsx` | classroom session expired | セッション失効アラートのコンテナ側（3 ペア） |
 | `src/lib/libraries/extensions/index.jsx` | TM2Scratch extension / AkaDako extension / Ruby String extension / Console extension | 拡張機能ライブラリへの Smalruby 拡張エントリ（各 2 ペア。取り外し可能拡張の分離マーカーと同名系列） |
@@ -267,6 +274,8 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/stage-header/stage-header.jsx` | Hatti logo | ステージのヘッダーのロゴをハッチにする |
 | `src/components/menu-bar/menu-bar.jsx` | google drive / google drive save status / google drive and scratch url loading | Google ドライブの読み込み・保存（HOC・保存ダイアログ・保存中の表示・「直接保存」）と「Scratch から読み込む」のメニュー項目 |
 | `src/components/menu-bar/menu-bar.jsx` | koshien menu | スモウルビー甲子園のメニュー（AI の保存・テスト・練習パネル・設定・応募）と保存の状態の表示 |
+| `src/components/menu-bar/menu-bar.jsx` | save shortcut | Ctrl+S / ⌘S を `containers/project-save-shortcut.jsx` に任せる（つながったファイルへの上書き・Google ドライブの直ちに保存・「コンピューターに保存する」と同じ。upstream のサーバーへの保存が使えるときは `onClickSave`）。import・`SB3Downloader` で包んだ配置・upstream の `handleKeyPress` の中身を空にして注記（`docs/computer-file/README.md`・ADR 0009） |
+| `src/components/menu-bar/menu-bar.jsx` | computer file save status | メニューバーの右の、パソコンのファイルの「直ちに保存」と「保存中」「保存されました」（`containers/computer-file-save-status.jsx`。Google ドライブと同じボタン。押すと `SB3Downloader` の `downloadProject({overwrite: true})`）の import と配置（`docs/computer-file/README.md`） |
 | `src/components/menu-bar/menu-bar.jsx` | mesh v2 menu / extension menus | メッシュ・スモウルボット・甲子園などの拡張のメニューの開閉（Redux）と、メッシュの状態の表示・ドメインの同期 |
 | `src/components/menu-bar/menu-bar.jsx` | extension load tracking | 拡張の読み込み・接続のイベントを見てメニューバーを描きなおす（`extensionLoadCounter`） |
 | `src/components/menu-bar/menu-bar.jsx` | menu toggle / menu auto close | ファイル・編集・設定のメニューを押すたびに開閉する（`toggle*Menu`）。メニューは項目を押すと閉じるので、upstream の `onRequestClose*()` の呼び出しを消したところに注記 |
@@ -321,11 +330,14 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/connection-modal.jsx` | meshV2 initial step feature | `userChangedDomain`・`mapStateToProps` を関数の本体にした形（`mapStateToProps` 全体を 1 組で包み、upstream の形を注記。中に `meshV2 seat connect feature` のペア） |
 | `src/containers/menu.jsx` | menu item close on click | メニューの項目のクリックで閉じる（`data-close-on-click="false"` なら閉じない）・外のクリックは React の onClick のあとに閉じる。upstream の形を注記。中に `iPad menu item click fix` のペアがある |
 | `src/containers/sb3-downloader.jsx` | ruby to blocks before download | 保存の前に Ruby をブロックに変換する（import・`async downloadProject`・`intl` と `targetCodeToBlocks` の propType・export）。upstream の形を注記 |
+| `src/containers/sb3-downloader.jsx` | save to computer file | 「コンピューターに保存する」を、使える環境では保存先と名前を選ぶ画面にして、保存したファイルにつなぐ（`lib/save-project-to-computer.js`）。`downloadProject({overwrite: true})`（Ctrl+S）は、つながったファイルに上書きする。import・`downloadProject` の引数・`vm` の propType と mapStateToProps。upstream の形（`saveProjectSb3` → `downloadBlob`）を注記（`docs/computer-file/README.md`・ADR 0009） |
 | `src/lib/define-dynamic-block.js` | build interpolation args | 引数の組み立てを関数 `buildInterpolationArgs` に切り出した（関数全体を 1 組で包む。中に `menu field support` のペア） |
 | `src/lib/define-dynamic-block.js` | blockinfo attribute case | mutation の `blockinfo` 属性を XML の要素で書き、読むときは小文字にも対応する。upstream の形を注記 |
 | `src/lib/project-saver-hoc.jsx` | react 18 lifecycle rename | `componentWillMount` → `UNSAFE_componentWillMount` |
 | `src/lib/project-saver-hoc.jsx` | reject with error | アセットの保存の失敗を `new Error(response.code)` で reject する（upstream は文字列） |
 | `src/lib/sb-file-uploader-hoc.jsx` | load project with checks | 読み込みを `loadProjectWithChecks`（`project-loader-utils`）に通す（import・呼び出し・`hasMeshV1Project` の propType）。upstream の形を注記 |
+| `src/lib/sb-file-uploader-hoc.jsx` | open computer file | 「コンピューターから読み込む」を、使える環境では `showOpenFilePicker` で開き（`lib/open-computer-file.js`）、`.sb3` なら書きこみの許可を画面を出さずに確かめ（許可は「直ちに保存」を押したときに聞く）、読み込みを名乗って（`claimLoad`）、読み込みのあとにそのファイルにつなぐ（`connectLoadedComputerFile`）。import・`handleStartSelectingFileUpload` の分かれ道・`handlePickedComputerFile`・`onload` の名乗りとつなぎ・`removeFileObjects` の後片付け（`docs/computer-file/README.md`・ADR 0009） |
+| `src/lib/sb-file-uploader-hoc.jsx` | shared file upload owner | 小さい画面の引き出し（`mobile-drawer.jsx`）と `<GUI>` の両方に HOC があるので、読み込みを頼んだ HOC だけがファイルの読み込みの状態を扱い、ほかは取り消さない（モジュールの変数・`handleChange` で持ち主にする所・`handleFinishedLoadingUpload` で持ち主でなければ何もしない所・`removeFileObjects` で外す所の 4 ペア。`handleChange` の所は字下げが 2 段深い） |
 | `src/lib/sb-file-uploader-hoc.jsx` | skip file dialog in test mode | テストのときはファイルの選択画面を開かない（`isTest` の分岐・propType・mapStateToProps） |
 | `src/lib/sb-file-uploader-hoc.jsx` | studuino lesson load guard | 計測と制御のコース（通常モード専用）の途中に Studuino モードの作品を選んだら、置きかえる前に確かめる（#3111。import・bindAll・`handleChange` の「作品を置きかえますか」のあとの読みこみを `uploadUnlessStuduinoGuarded` で包む所（2 ペア）と、そのメソッド・propType・mapStateToProps・mapDispatchToProps・render の分割代入の 9 ペア）。包む所の中の `clear Google Drive state on file upload` と upstream の `requestProjectUpload` は字下げが 1 段深い |
 | `src/components/extension-button/extension-button.jsx` | extension button test id | `data-testid="extension-button"` |

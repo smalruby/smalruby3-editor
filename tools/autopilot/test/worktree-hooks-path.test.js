@@ -92,10 +92,14 @@ test('autopilot-worktree ensure_hooks_path sets .githooks once (unset → set, t
 
 test('autopilot-worktree calls ensure_hooks_path for every mode and no longer links .husky/_', () => {
     const src = fs.readFileSync(WORKTREE, 'utf8');
-    const create = shellFunction(src, 'cmd_create');
+    // The setup shared by `create <issue>` and `create --name` (#4084) lives in prepare_worktree.
+    for (const name of ['cmd_create', 'cmd_create_session']) {
+        assert.match(shellFunction(src, name), /prepare_worktree "\$\{wt\}"/, `${name} must call prepare_worktree`);
+    }
+    const create = shellFunction(src, 'prepare_worktree');
     const fullBranch = create.indexOf('bin/setup-worktree');
     const call = create.indexOf('ensure_hooks_path "${wt}"');
-    assert.notStrictEqual(call, -1, 'cmd_create must call ensure_hooks_path');
+    assert.notStrictEqual(call, -1, 'prepare_worktree must call ensure_hooks_path');
     assert.ok(call > fullBranch, 'call it after the --full npm install, which may run husky install');
     assert.doesNotMatch(src, /link_husky_helpers|\.husky\/_/);
 });

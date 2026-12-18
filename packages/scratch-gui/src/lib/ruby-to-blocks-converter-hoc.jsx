@@ -54,7 +54,16 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
             return state;
         }
 
-        async targetCodeToBlocks(intl) {
+        /**
+         * Converts the edited Ruby of the target to blocks.
+         * @param {object} intl - The intl for the messages of the conversion.
+         * @param {object} [options] - How to convert.
+         * @param {boolean} [options.silent] - On an error, only answer a converter with no result:
+         *   do not open the tab or show an alert (autosave to a computer file, Issue #3512).
+         * @returns {Promise<object>} The converter. Apply it when its result is true.
+         */
+        async targetCodeToBlocks(intl, options) {
+            const silent = Boolean(options && options.silent);
             const state = this.conversionState();
             let waited = false;
             // Check and take the place with no `await` in between, so that only one call
@@ -65,7 +74,7 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
                 await state.running;
             }
             if (this.props.dnclMode && this.props.japaneseEditError) {
-                return this.stopOnJapaneseEditError();
+                return silent ? JapaneseEditErrorConverter : this.stopOnJapaneseEditError();
             }
             if (!this.props.rubyCode.modified || (waited && this.isAppliedRuby(state))) {
                 return NullRubyToBlocksConverter;
@@ -91,7 +100,7 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
                 });
                 if (!converter.result) {
                     finish();
-                    return this.showConversionErrors(converter, target);
+                    return silent ? converter : this.showConversionErrors(converter, target);
                 }
                 return this.applyLater(converter, { target, code }, state, finish);
             } catch (error) {

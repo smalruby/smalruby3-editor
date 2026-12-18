@@ -66,7 +66,7 @@ jobs:
       ))
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           cache: 'npm'
           node-version-file: '.nvmrc'
@@ -89,7 +89,7 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=4000
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           cache: 'npm'
           node-version-file: '.nvmrc'
@@ -110,7 +110,7 @@ jobs:
       ))
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           cache: 'npm'
           node-version-file: '.nvmrc'
@@ -141,7 +141,7 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=4000
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           cache: 'npm'
           node-version-file: '.nvmrc'
@@ -199,7 +199,7 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=4000
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           cache: 'npm'
           node-version-file: '.nvmrc'
@@ -271,7 +271,7 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=4000
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           cache: 'npm'
           node-version-file: '.nvmrc'
@@ -346,7 +346,7 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=4000
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           cache: 'npm'
           node-version-file: '.nvmrc'
@@ -368,7 +368,7 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=4000
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           cache: 'npm'
           node-version-file: '.nvmrc'
@@ -419,7 +419,6 @@ jobs:
           MIN_USER_MESSAGE_LENGTH: ${{ vars.MIN_USER_MESSAGE_LENGTH }}
           GTM_ID: ${{ github.ref == 'refs/heads/develop' && secrets.GTM_ID || '' }}
           GTM_ENV_AUTH: ${{ github.ref == 'refs/heads/develop' && secrets.GTM_ENV_AUTH || '' }}
-          COMMIT_SHA: ${{ github.sha }}
           # Admin SPA (packages/admin — EPIC #1073). Register these in
           # Settings > Secrets and variables > Actions > Variables.
           ADMIN_API_ENDPOINT: ${{ vars.ADMIN_API_ENDPOINT }}
@@ -430,10 +429,15 @@ jobs:
           npm run build $(node -p "require('./package.json').workspaces
           .filter(w => !['packages/scratch-svg-renderer', 'packages/scratch-render', 'packages/scratch-vm'].includes(w))
           .map(w => '--workspace=' + w).join(' ')")
+      # version.json and the <meta> tags of index.html get the build id, a hash of the build's
+      # content, so a deploy that does not change the editor does not tell the users about a new
+      # version (#3887, scripts/build-id.mjs). commitId stays for editors built before that.
       - name: Generate version.json
         run: |
-          echo '{"commitId":"${{ github.sha }}"}' > packages/scratch-gui/build/version.json
-          echo '{"commitId":"${{ github.sha }}"}' > packages/scratch-gui/dist/version.json
+          set -euo pipefail
+          node --test scripts/build-id.test.mjs
+          node scripts/build-id.mjs --commit "${{ github.sha }}" \
+            packages/scratch-gui/build packages/scratch-gui/dist
       - name: Store Build Output
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -465,7 +469,7 @@ jobs:
           else
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         if: steps.site.outputs.enabled == 'true'
         with:
           role-to-assume: ${{ vars.SITE_DEPLOY_ROLE_ARN }}
@@ -617,7 +621,7 @@ jobs:
       BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           cache: 'npm'
           node-version-file: '.nvmrc'
@@ -725,7 +729,6 @@ jobs:
           MIN_USER_MESSAGE_LENGTH: ${{ vars.MIN_USER_MESSAGE_LENGTH }}
           GTM_ID: ''
           GTM_ENV_AUTH: ''
-          COMMIT_SHA: ${{ github.sha }}
         run: npm run clean --workspace=packages/scratch-gui && npm run build:dev --workspace=packages/scratch-gui
       # The build uses relative paths, and postbuild.mjs makes the fetch-worker paths absolute
       # for the subdirectory.
@@ -735,8 +738,8 @@ jobs:
           PUBLIC_PATH: /${{ steps.slug.outputs.slug }}/
         run: |
           cd packages/scratch-gui && npm exec node ./scripts/postbuild.mjs
-          echo '{"commitId":"${{ github.sha }}"}' > build/version.json
-      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+          cd ../.. && node scripts/build-id.mjs --commit "${{ github.sha }}" packages/scratch-gui/build
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         if: steps.check.outputs.enabled == 'true'
         with:
           role-to-assume: ${{ vars.PREVIEW_DEPLOY_ROLE_ARN }}

@@ -680,7 +680,7 @@ class RubyReader {
             const message = '後判定の繰り返しは日本語では書けません';
             const body = statementsOf(field(node, 'statements'));
             this.fail('post-test-loop', message, body[0] || node);
-            this.fail('post-test-loop', message, field(node, 'keywordLoc'));
+            this.fail('post-test-loop', message, field(node, until ? 'untilKeywordLoc' : 'whileKeywordLoc'));
             return yield this.rawStatement(node);
         }
         const negate = (condition) => ({
@@ -690,7 +690,7 @@ class RubyReader {
             line: condition.line,
             column: condition.column,
         });
-        const closing = field(node, 'closingLoc');
+        const closing = field(node, 'endKeywordLoc');
         if (!closing) {
             const body = statementsOf(field(node, 'statements'));
             const call = body.length === 1 ? callOf(body[0]) : null;
@@ -706,7 +706,7 @@ class RubyReader {
                 endLine: line,
             };
         }
-        const line = this.lineOf(field(node, 'keywordLoc'));
+        const line = this.lineOf(field(node, until ? 'untilKeywordLoc' : 'whileKeywordLoc'));
         const closeLine = this.lineOf(closing);
         const condition = yield this.expression(predicate);
         const comment = this.takeComments(line, this.endLineOf(predicate));
@@ -957,7 +957,7 @@ class RubyReader {
      */
     *countingLoop(init, loop) {
         if (!loop || typeOf(init) !== 'InstanceVariableWriteNode' || typeOf(loop) !== 'WhileNode') return null;
-        if (hasFlag(loop, 'isBeginModifier') || !field(loop, 'closingLoc')) return null;
+        if (hasFlag(loop, 'isBeginModifier') || !field(loop, 'endKeywordLoc')) return null;
         if (this.lineOf(loop) !== this.endLineOf(init) + 1) return null;
         const name = field(init, 'name');
         const condition = callOf(field(loop, 'predicate'));
@@ -968,7 +968,7 @@ class RubyReader {
         }
         const body = statementsOf(field(loop, 'statements'));
         const last = body[body.length - 1];
-        const closeLine = this.lineOf(field(loop, 'closingLoc'));
+        const closeLine = this.lineOf(field(loop, 'endKeywordLoc'));
         if (!last) return null;
         // A comment line after the increment would come before the end of the loop.
         if (this.ownComments.some((c) => c.line > this.endLineOf(last) && c.line < closeLine)) return null;
