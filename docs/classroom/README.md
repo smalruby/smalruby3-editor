@@ -75,9 +75,11 @@ Smalruby Classroom は、日本の学校の授業で Smalruby を使うための
 | 生徒の画面: 参加・席・課題・提出（`ClassroomModal`）・ピアのパネル・提出のリマインダー・メニューバーの「クラス」・生徒のセッション切れの帯 | `ja-Hira`（ひらがな） |
 | 先生が書きこむレッスンの説明（課題のページ 1 の文。生徒が読む） | エディタの言語のまま（`ja-Hira` ならひらがな） |
 | 標準課題の課題のページの見出し | `ja`（中身の題・めあてが漢字の文なので、そろえる） |
+| 先生の画面の「生徒に見える内容（プレビュー）」のゴールの欄（レッスンの課題・標準課題） | エディタの言語のまま（`ja-Hira` ならひらがな。生徒の画面のゴールと同じ文）。プレビューの先生向けの注記（「参加したとき: …」など）は `ja`（漢字） |
 
 - しくみ: 先生の部品を `ClassroomTeacherIntl`（`src/containers/classroom-teacher-intl.jsx`）で包む（先生のログイン切れの帯は、upstream のアラートのコンテナ `src/containers/alert.jsx` の中で包む）。`ja-Hira` のときだけ、locale `ja`・文言を `ja` にした `IntlProvider` で包み、ほかの言語ではそのまま出す。包むかの判断は `src/lib/classroom-teacher-intl.js` の `teacherIntlOverride`。
 - 包んだ中では `intl.locale` が `ja` になるので、生徒が読む文の言語（レッスンの説明）は `intl.locale` ではなく、エディタの本来の言語（Redux の `locales.locale`）で決める（`useTeacherAssignment` の `editorLocale`）。
+- 包んだ中の「生徒に見える部分」（プレビューのゴールの欄）は、`ClassroomStudentIntl`（`src/components/classroom-modal/classroom-student-intl.jsx`）で包みなおす。`ClassroomTeacherIntl` が包むときにエディタの本来の言語と文言を `EditorIntlContext` で渡し、`ClassroomStudentIntl` はその言語の `IntlProvider` で包む（包みなおしていないとき・ほかの言語ではそのまま出す）。
 - 先生が「先生の選んだ課題」から開く生徒の画面（`ClassroomModal`）は、生徒が見るものの確認なので包まない（ひらがなのまま）。
 - 訳の置き場: 先生の画面の訳は `ja.js`（漢字）と `en.js` に置き、`ja-Hira.js` には置かない（使わない訳をまちがえて直さないため）。`ja-Hira.js` に置く `gui.classroom*` の訳は、生徒の画面（包まない側）が使うものだけ。先生の画面の文を直すときは `ja.js` と `en.js` を直す。
 - 見張り: `test/unit/lib/classroom-ja-hira-catalog.test.js` が、アプリの入り口（`src/containers/gui.jsx`）から import をたどって生徒の画面が使う `gui.classroom*` のキーを集め（先生の画面の入り口の先はたどらない）、`ja-Hira.js` のキーと過不足なく一致するかを確かめる。先生の画面を置くファイルが `ClassroomTeacherIntl` で包んでいるかも確かめる。生徒の画面に文を足したら `ja-Hira.js` にも足し、先生の画面だけの文は足さない。

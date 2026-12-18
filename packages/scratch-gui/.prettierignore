@@ -751,6 +751,7 @@ test/unit/components/*
 !test/unit/components/student-assignment-goal.test.jsx
 !test/unit/components/lesson-number-input.test.jsx
 !test/unit/components/teacher-class-detail.test.jsx
+!test/unit/components/teacher-class-detail-preview-intl.test.jsx
 !test/unit/components/teacher-lesson-progress.test.jsx
 !test/unit/components/student-peer-view-button.test.jsx
 !test/unit/components/classroom-status-icon.test.jsx
