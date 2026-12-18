@@ -276,6 +276,8 @@ describe('ClassroomModal: wrong seat on the welcome back screen (#1794)', () => 
         // The seat was not freed by this session: another student may hold it now.
         expect(mockProps.takenSeats).toEqual([3, 5]);
         expect(mockProps.previousSeat).toBeNull();
+        // No "you were removed" banner, the same screen as when the check for the join code answers (#4146).
+        expect(mockProps.kickedNotice).toBeNull();
         expect(mockProps.isLoading).toBe(false);
     });
 

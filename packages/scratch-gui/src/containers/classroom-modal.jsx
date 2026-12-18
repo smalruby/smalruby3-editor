@@ -1308,8 +1308,8 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                         showError(translateError(intl, err), switchSeatTitle());
                         return;
                     }
-                    // The same session_end as when the check for the join code answers 410 kicked (#4146).
-                    if (extractKickReason(err)) track(GA.SESSION_END, { reason: 'kicked' });
+                    // The same session_end as when the check for the join code answers 401 / 410 (#4146).
+                    track(GA.SESSION_END, { reason: extractKickReason(err) ? 'kicked' : 'expired' });
                     seatFreed = false;
                 }
             }

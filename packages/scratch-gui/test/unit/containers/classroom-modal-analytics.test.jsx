@@ -551,5 +551,32 @@ describe('ClassroomModal GA of the student flow (#1831)', () => {
             expect(mockProps.phase).toBe('student-seat');
             expect(eventsOf('session_end')).toEqual([expect.objectContaining({ reason: 'kicked' })]);
         });
+
+        // 401（セッションが切れていた）も、どちらの道でも session_end expired を 1 回送る。
+        test.each([
+            ['leave の道（参加コードを持つ）', SESSION],
+            ['verify の道（参加コードを持たない）', { ...SESSION, joinCode: null }],
+        ])('%s: 401 なら session_end expired を送る', async (_name, session) => {
+            mockVerifySession.mockResolvedValue({
+                valid: true,
+                hasAssignment: false,
+                submission: null,
+                joinCode: 'ABC123',
+            });
+            mockLookupClassroom.mockResolvedValue(lookup());
+            renderModal(session);
+            await act(settle);
+            mockEvent.mockClear();
+            if (session.joinCode) {
+                mockLeaveClassroom.mockRejectedValueOnce({ status: 401, body: {} });
+            } else {
+                mockVerifySession.mockRejectedValueOnce({ status: 401, body: {} });
+            }
+            await act(async () => {
+                await mockProps.onWrongSeat();
+                await settle();
+            });
+            expect(eventsOf('session_end')).toEqual([expect.objectContaining({ reason: 'expired' })]);
+        });
     });
 });
