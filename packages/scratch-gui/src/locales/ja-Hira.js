@@ -2461,6 +2461,8 @@ export default {
     'gui.koshienPracticeGame.stopped': 'とめました',
     'gui.koshienPracticeGame.howToStart':
         'みどりのはたをおすと、れんしゅうゲームがはじまります。（「ゲームサーバへせつぞくする」のブロックからうごきます）',
+    'gui.koshienPracticeGame.wideJournal': 'ひろいログ',
+    'gui.koshienPracticeGame.wideJournalTitle': 'ON にすると、ログのらんをたてにひろげます',
     'gui.koshienPracticeGameButton.show': 'れんしゅうゲームをだす',
     'gui.koshienPracticeGameButton.shown': 'れんしゅうゲームをだしています',
     'gui.lessonHint.ariaLabel': 'ヒント',
