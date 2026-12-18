@@ -1,5 +1,6 @@
 import { getStageDimensions } from '../../../src/lib/screen-utils';
 import {
+    defaultSmalrubyConsoleAction,
     hideDefaultSmalrubyConsoleForKoshien,
     hideSmalrubyConsole,
     loadSmalrubyConsoleExtension,
@@ -84,6 +85,34 @@ describe('shouldShowSmalrubyConsoleByDefault with the koshien practice game', ()
                 false,
             );
         }
+    });
+});
+
+// #4208: the Japanese tab can show the practice game too. Choosing another sprite (the editing target changes)
+// must not bring the console back over the game the person chose with its button.
+describe('defaultSmalrubyConsoleAction', () => {
+    test('shows the console when the Japanese tab is opened, with the practice game too', () => {
+        expect(defaultSmalrubyConsoleAction({ showsConsoleByDefault: true, shownBefore: false })).toBe('show');
+        expect(
+            defaultSmalrubyConsoleAction({ showsConsoleByDefault: true, shownBefore: false, koshienGame: true }),
+        ).toBe('show');
+    });
+
+    test('shows the console again after a project is loaded, without the practice game', () => {
+        expect(defaultSmalrubyConsoleAction({ showsConsoleByDefault: true, shownBefore: true })).toBe('show');
+    });
+
+    test('leaves the practice game when another sprite is chosen in the Japanese tab', () => {
+        expect(
+            defaultSmalrubyConsoleAction({ showsConsoleByDefault: true, shownBefore: true, koshienGame: true }),
+        ).toBeNull();
+    });
+
+    test('hides the console the Japanese tab showed when it is left, with the practice game', () => {
+        expect(
+            defaultSmalrubyConsoleAction({ showsConsoleByDefault: false, shownBefore: true, koshienGame: true }),
+        ).toBe('hideDefault');
+        expect(defaultSmalrubyConsoleAction({ showsConsoleByDefault: false, shownBefore: true })).toBeNull();
     });
 });
 

@@ -4,7 +4,7 @@ import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import { STAGE_DISPLAY_SIZES } from '../../lib/layout-constants.js';
 import { getStageDimensions } from '../../lib/screen-utils.js';
-import { isKoshienGameAvailable } from '../../reducers/koshien-mock-panel.js';
+import { isKoshienColumnActive, isKoshienGameAvailable } from '../../reducers/koshien-mock-panel.js';
 import { mergePropsWithKoshienGame, setSmalrubyConsoleVisible } from '../../reducers/smalruby-console.js';
 import { SmalrubyConsoleSlot } from '../smalruby-console/smalruby-console-slot.jsx';
 import styles from './japanese-right-column.css';
@@ -42,10 +42,14 @@ const messages = defineMessages({
  * Japanese tab, where a program moves no character, the sprites stay behind the strip with the
  * console hidden too (the stage is shown), and the strip opens them in place. Elsewhere, with the
  * console hidden, the children are shown as they are; they keep their place in the tree, so the
- * list is not mounted again.
+ * list is not mounted again. With the koshien practice game (or the stage its strip showed) in the Japanese tab,
+ * the column is the column of the koshien (koshien-right-column.jsx), as in the Code tab: the children are shown
+ * as they are (#4208).
  * @param {object} props - The props.
  * @param {boolean} props.active - Whether the Japanese tab is open.
  * @param {boolean} props.consoleVisible - Whether the console is shown.
+ * @param {boolean} props.koshienColumn - Whether the right column is the koshien practice game (or the stage
+ * its strip showed): the console is hidden then.
  * @param {boolean} props.isStage - Whether the stage is edited.
  * @param {string} props.stageSize - The size of the stage: the console takes its width (the
  * column has no width of its own; the stage gives it).
@@ -58,6 +62,7 @@ const JapaneseRightColumn = ({
     active,
     consoleVisible = false,
     isStage = false,
+    koshienColumn = false,
     stageSize,
     targetName = null,
     onHideConsole = () => {},
@@ -65,10 +70,12 @@ const JapaneseRightColumn = ({
 }) => {
     const intl = useIntl();
     const [targetsOpen, setTargetsOpen] = useState(false);
+    // the Japanese tab gives the column to the koshien practice game while it is shown
+    const japaneseColumn = active && !koshienColumn;
     useEffect(() => {
         // the console is shown: only the console (it closes the sprites the strip opened)
-        if (!active || consoleVisible) setTargetsOpen(false);
-    }, [active, consoleVisible]);
+        if (!japaneseColumn || consoleVisible) setTargetsOpen(false);
+    }, [japaneseColumn, consoleVisible]);
     const handleToggleTargets = useCallback(() => {
         if (consoleVisible) {
             // the sprites are used with the stage, not with the console
@@ -78,8 +85,8 @@ const JapaneseRightColumn = ({
         }
         setTargetsOpen((open) => !open);
     }, [consoleVisible, onHideConsole]);
-    const column = active || consoleVisible;
-    const targetsShown = !consoleVisible && (!active || targetsOpen);
+    const column = japaneseColumn || consoleVisible;
+    const targetsShown = !consoleVisible && (!japaneseColumn || targetsOpen);
     const linkOpens = consoleVisible || !targetsOpen;
     const name = isStage ? intl.formatMessage(messages.stage) : targetName || '';
     return (
@@ -130,6 +137,7 @@ JapaneseRightColumn.propTypes = {
     children: PropTypes.node,
     consoleVisible: PropTypes.bool,
     isStage: PropTypes.bool,
+    koshienColumn: PropTypes.bool,
     stageSize: PropTypes.oneOf(Object.keys(STAGE_DISPLAY_SIZES)).isRequired,
     targetName: PropTypes.string,
     onHideConsole: PropTypes.func,
@@ -143,6 +151,7 @@ const mapStateToProps = (state) => {
         targetName: sprite ? sprite.name : null,
         consoleVisible: state.scratchGui.smalrubyConsole.visible,
         koshienGame: isKoshienGameAvailable(state),
+        koshienColumn: isKoshienColumnActive(state),
     };
 };
 

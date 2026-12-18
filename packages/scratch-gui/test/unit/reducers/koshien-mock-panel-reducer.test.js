@@ -124,8 +124,26 @@ describe('koshien-mock-panel selectors', () => {
         expect(isKoshienGameInColumn(state)).toBe(false);
     });
 
-    test('the Japanese tab, the full screen and the player keep their column', () => {
-        expect(isKoshienGameInColumn(makeState({ koshien: { loaded: true }, tab: JAPANESE_TAB_INDEX }))).toBe(false);
+    test('the Japanese tab can show the game too, the console first (#4208)', () => {
+        // the Japanese tab shows the console first: the console alone
+        const consoleShown = makeState({
+            koshien: { loaded: true },
+            console: { visible: true },
+            tab: JAPANESE_TAB_INDEX,
+        });
+        expect(isKoshienGameAvailable(consoleShown)).toBe(true);
+        expect(isKoshienColumnActive(consoleShown)).toBe(false);
+        expect(isKoshienGameInColumn(consoleShown)).toBe(false);
+        // the button next to `>_` hid the console: the game fills the column, as in the Code tab
+        const game = makeState({ koshien: { loaded: true }, tab: JAPANESE_TAB_INDEX });
+        expect(isKoshienGameAvailable(game)).toBe(true);
+        expect(isKoshienColumnActive(game)).toBe(true);
+        expect(isKoshienGameInColumn(game)).toBe(true);
+        // without the extension the Japanese tab is as before
+        expect(isKoshienGameAvailable(makeState({ tab: JAPANESE_TAB_INDEX }))).toBe(false);
+    });
+
+    test('the full screen and the player keep their column', () => {
         expect(isKoshienGameInColumn(makeState({ koshien: { loaded: true }, mode: { isFullScreen: true } }))).toBe(
             false,
         );
@@ -134,8 +152,8 @@ describe('koshien-mock-panel selectors', () => {
         );
     });
 
-    test('every other tab shows the game', () => {
-        [0, 1, 2, 3].forEach((tab) => {
+    test('every tab shows the game', () => {
+        [0, 1, 2, 3, JAPANESE_TAB_INDEX].forEach((tab) => {
             expect(isKoshienGameInColumn(makeState({ koshien: { loaded: true }, tab }))).toBe(true);
         });
     });

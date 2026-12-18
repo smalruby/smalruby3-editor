@@ -31,8 +31,8 @@ const showSmalrubyConsole = (dispatch) => {
  * @param {boolean} state.dnclMode - Whether the program is written in Japanese.
  * @param {boolean} [state.dnclModeLocked] - Whether a lesson does not allow the Japanese mode.
  * @param {number} state.activeTabIndex - The active tab.
- * @param {boolean} [state.koshienGame] - Whether the koshien practice game is the right column out of
- *     the Japanese tab (the extension is loaded, not in the Studuino mode).
+ * @param {boolean} [state.koshienGame] - Whether the koshien practice game can be the right column (the
+ *     extension is loaded, not in the Studuino mode): the Japanese tab shows the console first.
  * @returns {boolean} Whether to show the console.
  */
 const shouldShowSmalrubyConsoleByDefault = ({
@@ -45,6 +45,25 @@ const shouldShowSmalrubyConsoleByDefault = ({
     !dnclModeLocked &&
     activeTabIndex !== RUBY_TAB_INDEX &&
     (!koshienGame || activeTabIndex === JAPANESE_TAB_INDEX);
+
+/**
+ * What the editor does with the console when the tab, the Japanese mode, the koshien practice game or the
+ * editing target changes (containers/ruby-tab.jsx). The editing target changes after a project is loaded (the
+ * console comes back then), and when another sprite is chosen. With the koshien practice game, the Japanese
+ * tab shows the console when it is opened only: the person may have brought the game back with its button or
+ * `>_` (not hidden by the user, #4041), and choosing another sprite must not show the console over it (#4208).
+ * @param {object} state - The state of the editor.
+ * @param {boolean} state.showsConsoleByDefault - `shouldShowSmalrubyConsoleByDefault` now.
+ * @param {boolean} state.shownBefore - `shouldShowSmalrubyConsoleByDefault` the last time.
+ * @param {boolean} [state.koshienGame] - Whether the koshien practice game can be the right column (the
+ *     extension is loaded, not in the Studuino mode).
+ * @returns {?string} `'show'` (showSmalrubyConsole), `'hideDefault'` (hideDefaultSmalrubyConsoleForKoshien)
+ *     or null (nothing).
+ */
+const defaultSmalrubyConsoleAction = ({ showsConsoleByDefault, shownBefore, koshienGame = false }) => {
+    if (showsConsoleByDefault) return koshienGame && shownBefore ? null : 'show';
+    return koshienGame ? 'hideDefault' : null;
+};
 
 /**
  * Whether the console extension should be loaded: in the Japanese mode, the palette of the Code
@@ -107,6 +126,7 @@ const stageCanvasSize = (rect, stageSize) => {
 
 export {
     SMALRUBY_CONSOLE_EXTENSION_ID,
+    defaultSmalrubyConsoleAction,
     hideDefaultSmalrubyConsoleForKoshien,
     hideSmalrubyConsole,
     loadSmalrubyConsoleExtension,

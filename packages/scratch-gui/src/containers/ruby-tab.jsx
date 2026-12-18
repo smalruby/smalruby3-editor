@@ -83,6 +83,7 @@ import { targetCodeToBlocks } from '../lib/ruby-to-blocks-converter';
 import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
 import { containsV1Code } from '../lib/ruby-to-blocks-converter/v1-detection';
 import {
+    defaultSmalrubyConsoleAction,
     hideDefaultSmalrubyConsoleForKoshien,
     hideSmalrubyConsole,
     loadSmalrubyConsoleExtension,
@@ -2039,10 +2040,19 @@ const RubyTab = (props) => {
         activeTabIndex,
         koshienGame,
     });
+    // The Japanese tab can show the practice game too: choosing another sprite there does not show the console
+    // over the game the person brought back (#4208).
+    const consoleShownByDefaultRef = useRef(false);
     useEffect(() => {
-        if (showsConsoleByDefault) {
+        const action = defaultSmalrubyConsoleAction({
+            showsConsoleByDefault,
+            shownBefore: consoleShownByDefaultRef.current,
+            koshienGame,
+        });
+        consoleShownByDefaultRef.current = showsConsoleByDefault;
+        if (action === 'show') {
             onShowSmalrubyConsole?.();
-        } else if (koshienGame) {
+        } else if (action === 'hideDefault') {
             onHideDefaultSmalrubyConsole?.();
         }
     }, [showsConsoleByDefault, koshienGame, editingTarget]);

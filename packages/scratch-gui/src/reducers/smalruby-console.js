@@ -106,9 +106,9 @@ const reducer = function (state, action) {
  * or the program waiting for an answer in the Japanese tab).
  * @param {boolean} visible - Whether to show it.
  * @param {object} [options] - The options.
- * @param {boolean} [options.koshienGame] - Whether the koshien practice game is the right column (out of
- *     the Japanese tab): hiding the console is not kept hidden by the user (B08, #4041); it brings the game
- *     back, unless `showStage`.
+ * @param {boolean} [options.koshienGame] - Whether the koshien practice game is the right column (the
+ *     Japanese tab too, #4208): hiding the console is not kept hidden by the user (B08, #4041); it brings
+ *     the game back, unless `showStage`.
  * @param {boolean} [options.showStage] - Hiding the console for the stage and the sprites (the strip under the
  *     console): with the koshien practice game, the stage is shown in place of the game
  *     (reducers/koshien-mock-panel.js, #4199).
@@ -146,8 +146,8 @@ const hideDefaultSmalrubyConsole = () => ({ type: HIDE_DEFAULT });
 /**
  * Show the console if hidden, hide it if shown (the button on the stage header).
  * @param {object} [options] - The options.
- * @param {boolean} [options.koshienGame] - Whether the koshien practice game is the right column (out of
- *     the Japanese tab): hiding the console brings the game back, and the Japanese tab still shows the
+ * @param {boolean} [options.koshienGame] - Whether the koshien practice game is the right column (the
+ *     Japanese tab too, #4208): hiding the console brings the game back, and the Japanese tab still shows the
  *     console (not kept hidden by the user, B08, #4041).
  * @returns {object} The action.
  */

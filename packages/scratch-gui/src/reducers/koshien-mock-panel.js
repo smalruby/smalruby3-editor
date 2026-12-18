@@ -2,7 +2,6 @@
 // (docs/design-system/code-tab.md「甲子園の練習ゲームの右の列」, #3640).
 // `loaded` follows the VM (containers/koshien-mock-panel.jsx), `stageShown` is what the person chose:
 // the strip under the game shows the stage and the sprites, the button next to `>_` brings the game back.
-import { JAPANESE_TAB_INDEX } from './editor-tab';
 import { isStuduinoMode } from './studuino-mode';
 
 const HIDE_KOSHIEN_STAGE = 'scratch-gui/koshien-mock-panel/HIDE_STAGE';
@@ -94,16 +93,16 @@ const panelState = (state) => state.scratchGui.koshienMockPanel || initialState;
 const isKoshienLoaded = (state) => Boolean(panelState(state).loaded);
 
 /**
- * Whether the practice game can be shown in the right column: the extension is loaded, not in the Japanese
- * tab (its column is always the console), not in the Studuino mode (the practice board), and not in the full
- * screen or the player. The button next to `>_` is shown then.
+ * Whether the practice game can be shown in the right column: the extension is loaded, not in the Studuino
+ * mode (the practice board), and not in the full screen or the player. The button next to `>_` is shown then.
+ * The Japanese tab can show it too (#4208): its column is the console first (containers/ruby-tab.jsx shows
+ * it), and the button next to `>_` brings the game in its place, as in the Code tab.
  * @param {object} state - The redux state.
  * @returns {boolean} True when the game can be shown.
  */
 const isKoshienGameAvailable = (state) => {
     const gui = state.scratchGui;
     if (!gui || !isKoshienLoaded(state)) return false;
-    if (gui.editorTab && gui.editorTab.activeTabIndex === JAPANESE_TAB_INDEX) return false;
     if (gui.studuinoMode && isStuduinoMode(state)) return false;
     const mode = gui.mode || {};
     return !mode.isFullScreen && !mode.isPlayerOnly;
