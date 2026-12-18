@@ -82,6 +82,18 @@ const reflectionSlidesOf = (data, { now, timeZone = null, numberOf = {}, todayId
 };
 
 /**
+ * ふりかえりの下の小さな画像の札の中身（#4101）。標準課題の第何時が分かればそれ、分からなければ授業日、
+ * 授業日も未定なら「未定」。並びの位置の数は使わない（「第4時」の右の「5」が第5時に見えてしまうため）。
+ * @param {?object} slide - reflectionSlidesOf の 1 枚
+ * @returns {{kind: string, number?: number, date?: string}} kind は session / date / undecided
+ */
+const reflectionThumbLabel = (slide) => {
+    if (slide && Number.isInteger(slide.number)) return { kind: 'session', number: slide.number };
+    if (slide && slide.dateLabel) return { kind: 'date', date: slide.dateLabel };
+    return { kind: 'undecided' };
+};
+
+/**
  * プログラムの画像（スプライトごと）。名前が残っていない古い提出は `name` を null にし、画面が「スプライト N」と出す。
  * @param {?object} submission - 提出（`screenshotUrls` / `screenshotLabels`）
  * @returns {Array<{key: string, name: ?string, number: number, src: string}>} 画像
@@ -121,4 +133,10 @@ const reflectionErrorState = (err) => {
     return status === 401 || status === 404 ? 'ended' : 'failed';
 };
 
-export { descriptionFirstLine, reflectionErrorState, reflectionProgramImages, reflectionSlidesOf };
+export {
+    descriptionFirstLine,
+    reflectionErrorState,
+    reflectionProgramImages,
+    reflectionSlidesOf,
+    reflectionThumbLabel,
+};
