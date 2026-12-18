@@ -116,3 +116,21 @@ describe('ja-Hira classroom catalog (#3751)', () => {
         }
     });
 });
+
+// ⚙ 設定のメニューの「クラス管理...」は、生徒の画面のメニューにあるが先生の画面の入り口（押すと先生の
+// ログインに入る）。upstream の settings-menu.jsx を変えずに、ja-Hira の訳を ja と同じ漢字にして、
+// 右端の先生のメニュー（ClassroomTeacherIntl で包む）の「クラス管理」とそろえる（#4212）。
+// ほかの gui.menuBar.classroom* は生徒の画面なので、ひらがなのまま（#3751）。
+describe('ja-Hira teacher entry in the settings menu (#4212)', () => {
+    test('the settings menu item uses the same kanji text as ja', () => {
+        expect(jaHira['gui.menuBar.classroomManagement']).toEqual(ja['gui.menuBar.classroomManagement']);
+    });
+
+    test('the other menu bar classroom items stay in hiragana (differ from ja)', () => {
+        const others = Object.keys(ja).filter(
+            (k) => k.startsWith('gui.menuBar.classroom') && k !== 'gui.menuBar.classroomManagement' && k in jaHira,
+        );
+        expect(others.length).toBeGreaterThan(0);
+        expect(others.filter((k) => jaHira[k] === ja[k] && /[一-鿿]/.test(ja[k]))).toEqual([]);
+    });
+});
