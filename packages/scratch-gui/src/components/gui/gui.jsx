@@ -83,6 +83,11 @@ import LessonGoalWatcher from '../../containers/lesson-goal-watcher.jsx';
 // === Smalruby: Start of studuino practice board ===
 import StuduinoPracticeBoard from '../../containers/studuino-practice-board.jsx';
 // === Smalruby: End of studuino practice board ===
+// === Smalruby: Start of save target ===
+import SaveTargetSync from '../../containers/save-target-sync.jsx';
+import ComputerFileAutoSave from '../../containers/computer-file-auto-save.jsx';
+import ComputerFilePrompts from '../../containers/computer-file-prompts.jsx';
+// === Smalruby: End of save target ===
 // === Smalruby: Start of studuino mode ===
 import StuduinoModeSync from '../../containers/studuino-mode-sync.jsx';
 import StuduinoPortSettingsModal from '../../containers/studuino-port-settings-modal.jsx';
@@ -657,6 +662,14 @@ const GUIComponent = props => {
                     {/* Studuino の練習用の基板のパネル（拡張機能を読みこんだときだけ。document.body への portal） */}
                     <StuduinoPracticeBoard />
                     {/* === Smalruby: End of studuino practice board === */}
+                    {/* === Smalruby: Start of save target === */}
+                    {/* 保存先（パソコンのファイル・Google ドライブ）を作品の差しかわりで外す（何も描かない） */}
+                    <SaveTargetSync />
+                    {/* つながったパソコンのファイルへ自動保存する（#3512。何も描かない） */}
+                    <ComputerFileAutoSave />
+                    {/* パソコンのファイルの保存の知らせ（アラート）と上書きの問い（確認のダイアログ・#3665） */}
+                    <ComputerFilePrompts />
+                    {/* === Smalruby: End of save target === */}
                     {/* === Smalruby: Start of studuino mode === */}
                     {/* VM の Studuino の設定（extensionStorage）を redux へ写す（何も描かない） */}
                     <StuduinoModeSync />

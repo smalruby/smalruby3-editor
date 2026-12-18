@@ -1,4 +1,4 @@
-# .devcontainer/compose.yml — devcontainer（devpod / VS Code Dev Containers）の compose の形
+# .devcontainer/compose.yml — devcontainer（bin/devc = devcontainer CLI / VS Code Dev Containers）の compose の形
 #
 # 開発用のコンテナ（app）は、外へ出られないネットワーク（internal）だけに置く。
 # 外へ出られるのはプロキシ（proxy。.devcontainer/proxy/ の squid）だけで、名前で絞る。
@@ -11,7 +11,7 @@
 #
 # このファイルはホストの Docker が読む。privileged・docker.sock・cap_add を足すと、
 # コンテナの中からホストへ抜けられる（T14）。書きかえたら、ホスト用の clone の
-# bin/devpod-up-checked が origin/develop と比べて止める。
+# bin/devc が origin/develop と比べて止める。
 #
 # 字下げは 2 つの空白（scripts/devcontainer-proxy-config.test.mjs が字下げで読む）。
 

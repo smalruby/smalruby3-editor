@@ -1,0 +1,75 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+'use strict';
+// リリース確認の AI の回（verify）で、プレビューが無くて 🙋 で返す前に、トラッカーへ理由のコメントを 1 回だけ書く（#3599）。
+// 同じ round・同じ理由のコメントがあれば書かない（何度返しても重ねない）。gh はいつも bin/bot-gh で呼ぶ。
+//   tools/autopilot/bin/preview-status --pr <PR> --repo <repo> > tmp/preview-status-<N>.json
+//   tools/autopilot/bin/release-verify-blocked --issue <EPIC> --round <N> --preview tmp/preview-status-<N>.json \
+//     [--pr <topic → develop の PR>] [--waited-minutes <待った分>] [--repo owner/name] [--dry-run]
+// 出力（1 行の JSON）: {"action":"post"|"skip"|"ready","id":<コメントの id か null>,"state":"...","syncPr":<番号か null>}
+//   "ready" は取り直したプレビューができていたとき（書かない。🙋 で返さずに確かめへ進む）。
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const { renderReleaseVerifyBlockedComment, planReleaseVerifyBlockedPost } = require('../src/release-check');
+const { topicSyncBranch } = require('../src/epic-pr');
+
+const botGh = path.resolve(__dirname, '..', '..', '..', 'bin', 'bot-gh');
+
+function arg(name) {
+    const i = process.argv.indexOf(name);
+    return i >= 0 ? process.argv[i + 1] : null;
+}
+function posInt(v) { return /^\d+$/.test(String(v || '')) && Number(v) > 0 ? Number(v) : null; }
+function gh(args) { return execFileSync(botGh, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); }
+
+/** develop を topic に取りこむ開いた PR（あれば）。読めなければ null（理由のコメントは書く） */
+function findSyncPr(pr, repo) {
+    try {
+        const facts = JSON.parse(gh(['pr', 'view', String(pr), '--repo', repo, '--json', 'headRefName,baseRefName']));
+        const list = JSON.parse(gh(['pr', 'list', '--repo', repo, '--state', 'open', '--head',
+            topicSyncBranch(facts.headRefName, facts.baseRefName || 'develop'), '--json', 'number']));
+        return { syncPr: list.length ? list[0].number : null, base: facts.baseRefName || 'develop' };
+    } catch {
+        return { syncPr: null, base: 'develop' };
+    }
+}
+
+function main() {
+    const issue = posInt(arg('--issue'));
+    const round = posInt(arg('--round'));
+    const previewFile = arg('--preview');
+    if (!issue || !round || !previewFile) throw new Error('--issue <EPIC> --round <N> --preview <preview-status の出力> が要ります');
+    const repo = arg('--repo') || process.env.AUTOPILOT_REPO || 'smalruby/smalruby3-editor';
+    const pr = posInt(arg('--pr'));
+    const preview = JSON.parse(fs.readFileSync(previewFile, 'utf8'));
+    const state = String(preview.state || 'missing');
+    const { syncPr, base } = pr && state === 'conflict' ? findSyncPr(pr, repo) : { syncPr: null, base: 'develop' };
+
+    const comments = JSON.parse(gh(['api', `repos/${repo}/issues/${issue}/comments`, '--paginate', '--slurp'])).flat();
+    const plan = planReleaseVerifyBlockedPost(comments, { round, state });
+    if (plan.action !== 'post' || process.argv.includes('--dry-run')) {
+        process.stdout.write(`${JSON.stringify({ action: plan.action, id: plan.id ?? null, state, syncPr })}\n`);
+        return;
+    }
+    const body = renderReleaseVerifyBlockedComment({
+        round, state, text: preview.text, pr, syncPr, base, waitedMinutes: posInt(arg('--waited-minutes')),
+    });
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'release-verify-blocked-'));
+    const file = path.join(tmp, 'body.md');
+    fs.writeFileSync(file, body);
+    try {
+        const out = JSON.parse(gh(['api', '-X', 'POST', `repos/${repo}/issues/${issue}/comments`, '-F', `body=@${file}`]));
+        process.stdout.write(`${JSON.stringify({ action: 'post', id: out.id ?? null, state, syncPr })}\n`);
+    } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+    }
+}
+
+try {
+    main();
+} catch (e) {
+    process.stderr.write(`release-verify-blocked: ${e.message}\n`);
+    process.exit(1);
+}

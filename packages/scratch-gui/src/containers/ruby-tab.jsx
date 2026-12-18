@@ -11,6 +11,7 @@ import AutoCorrectModal from '../components/auto-correct-modal/auto-correct-moda
 import cameraIcon from '../components/blocks-screenshot-button/icon--camera.svg';
 import CommandList from '../components/command-list/command-list.jsx';
 import commandListMessages from '../components/command-list/messages';
+import ProblemSettingsBandItem from '../components/problem-settings-modal/problem-settings-band-item.jsx';
 import ProblemSettingsModal from '../components/problem-settings-modal/problem-settings-modal.jsx';
 import RubyScriptPreview from '../components/ruby-script-preview/ruby-script-preview.jsx';
 import rubyToolbarMessages from '../components/ruby-toolbar/messages.js';
@@ -44,6 +45,7 @@ import { japaneseTextForRuby } from '../lib/dncl/dncl-display-sync';
 import { dnclTextBlob, dnclTextFilename } from '../lib/dncl/dncl-download';
 import { dropJapaneseDraft, japaneseDraftFor, keepJapaneseDraft } from '../lib/dncl/dncl-draft';
 import { NIL_PLACEMENT_ERROR_ID } from '../lib/dncl/dncl-nil-placement';
+import { errorsInPaste, isEmptyRange, shiftRangeLines } from '../lib/dncl/dncl-paste-report';
 import { slashCommentRows, tidyPastedDncl, withDoubleSlashHint } from '../lib/dncl/dncl-paste-tidy';
 import { problemFormText } from '../lib/dncl/dncl-problem-form';
 import { rubyInScriptOrder } from '../lib/dncl/dncl-script-order';
@@ -122,6 +124,7 @@ import {
 import { setRubyVersion, dismissV1Prompt } from '../reducers/settings';
 import { isStuduinoMode } from '../reducers/studuino-mode';
 import { markRubyTabUsed } from '../reducers/tutorial-onboarding';
+import DnclPasteReport from './dncl-paste-report.jsx';
 import GenaiConcierge from './genai-concierge.jsx';
 import RubyDownloader from './ruby-downloader.jsx';
 import { applyAutoCorrection } from './ruby-tab/auto-correct-apply';
@@ -171,7 +174,7 @@ import {
     findExecutableLine,
 } from './ruby-tab/execution-highlighter';
 import FuriganaRenderer from './ruby-tab/furigana-renderer';
-import { closeMarkerNavigation } from './ruby-tab/marker-navigation';
+import { closeMarkerNavigation, isConvertedToBlocks } from './ruby-tab/marker-navigation';
 import QuickFixProvider from './ruby-tab/quick-fix-provider';
 import styles from './ruby-tab/ruby-tab.css';
 import { showBubble, dismissBubble, removeBubble } from './ruby-tab/visual-report-bubble';
@@ -281,6 +284,9 @@ const RubyTab = (props) => {
     const [autoCorrectSettings, setAutoCorrectSettings] = useState(loadAutoCorrectSettings);
     const [showAutoCorrectModal, setShowAutoCorrectModal] = useState(false);
     const [showProblemSettingsModal, setShowProblemSettingsModal] = useState(false);
+    // Whether the toolbar of the Japanese tab is too narrow for the rules of the problem (Issue #3556): then the
+    // green band shows them as letters, and the ⋯ menu of the toolbar changes them.
+    const [problemSettingsInBand, setProblemSettingsInBand] = useState(false);
     const [showScriptPreview, setShowScriptPreview] = useState(false);
     const [previewCode, setPreviewCode] = useState('');
     const [dnclValidating, setDnclValidating] = useState(false);
@@ -327,6 +333,11 @@ const RubyTab = (props) => {
     // Whether the Japanese text the student typed makes no Ruby. Such text is kept only in
     // the editor (dispatchCode does not send it), so it must not be left behind (Issue #2546).
     const dnclEditErrorRef = useRef(restoredJapaneseDraft !== null);
+    // A paste the Japanese tab could not read, offered to be reported (#2379), and the height of
+    // its band over the editor.
+    const [pasteReport, setPasteReport] = useState(null);
+    const pasteReportCountRef = useRef(0);
+    const [pasteReportHeight, setPasteReportHeight] = useState(0);
     // The HOC reads it from Redux to stop saving, submitting and running too (Issue #2560).
     const onSetJapaneseEditErrorRef = useRef(onSetJapaneseEditError);
     onSetJapaneseEditErrorRef.current = onSetJapaneseEditError;
@@ -334,6 +345,8 @@ const RubyTab = (props) => {
         const value = Boolean(error);
         // Text that makes Ruby, or that was given up, is not kept for a tab made anew (issue #2774).
         if (!value) dropJapaneseDraft();
+        // Japanese that makes Ruby again has no paste to report.
+        if (!value) setPasteReport(null);
         if (dnclEditErrorRef.current === value) return;
         dnclEditErrorRef.current = value;
         if (onSetJapaneseEditErrorRef.current) onSetJapaneseEditErrorRef.current(value);
@@ -472,11 +485,13 @@ const RubyTab = (props) => {
 
     // --- Helper functions ---
 
-    const clearErrors = () => {
+    // `focusEditor: false` leaves the focus where it is: the errors cleared after a save or a run
+    // started outside the editor (Issue #3662).
+    const clearErrors = ({ focusEditor = true } = {}) => {
         if (editorRef.current && monacoRef.current) {
             monacoRef.current.editor.setModelMarkers(editorRef.current.getModel(), 'smalruby', []);
             // The Japanese mode keeps the focus where it is, so the run button shows the read mode (Issue #2553).
-            closeMarkerNavigation(editorRef.current, { focusEditor: !dnclModeRef.current });
+            closeMarkerNavigation(editorRef.current, { focusEditor: focusEditor && !dnclModeRef.current });
         }
         if (rubyCode.errors.length > 0) {
             updateRubyCodeErrorsState([]);
@@ -759,11 +774,16 @@ const RubyTab = (props) => {
             if (!dnclModeRef.current) return;
             setTimeout(() => {
                 if (!dnclModeRef.current || editorRef.current !== editor) return;
-                offerDnclIndexSetting({
+                const lineCount = () => (editor.getModel() ? editor.getModel().getLineCount() : 0);
+                const linesBefore = lineCount();
+                const settingWritten = offerDnclIndexSetting({
                     editor,
                     range: event.range,
                     formatMessage: (descriptor, values) => intlRef.current.formatMessage(descriptor, values),
                 });
+                // The setting is written at the top: the pasted lines moved down by the lines it added.
+                const addedLines = settingWritten ? lineCount() - linesBefore : 0;
+                offerPasteReportRef.current(editor, shiftRangeLines(event.range, addedLines));
             }, 0);
         });
         shareThemeColorsWithContextMenu(editor);
@@ -1134,6 +1154,36 @@ const RubyTab = (props) => {
         },
         [intl, dnclPostTestLoopErrorMessage, dnclValidationErrorMessage],
     );
+
+    // After a paste into the Japanese tab: when the pasted lines cannot be read, offer to report
+    // them (#2379). The pasted text is kept as it is: a shift of the spaces is not put right, it
+    // is an error the student sees (the errors are on their lines as markers).
+    const offerPasteReportRef = useRef(null);
+    offerPasteReportRef.current = (editor, range) => {
+        const model = editor.getModel();
+        if (!model || !range || isEmptyRange(range)) return;
+        const text = model.getValue();
+        const errors = errorsInPaste(dnclToRuby(text).errors || [], range);
+        if (errors.length === 0) return;
+        pasteReportCountRef.current += 1;
+        setPasteReport({
+            key: pasteReportCountRef.current,
+            pastedText: model.getValueInRange(range),
+            errors: errors.map((err) => {
+                const worded = dnclErrorText(err);
+                return {
+                    line: err.line,
+                    text: worded === dnclValidationErrorMessage ? err.message || worded : worded,
+                };
+            }),
+            patternId: dnclSettingsPatternId(text),
+            autoCorrect: !!autoCorrectEnabledRef.current,
+        });
+    };
+    // The paste is of the Japanese of this sprite: leaving the Japanese tab or the sprite takes it off.
+    useEffect(() => {
+        setPasteReport(null);
+    }, [dnclMode, editingTarget]);
 
     // Write the program in Japanese (enabling) or in Ruby. The tab decides it: the Japanese tab
     // calls it with true, the Ruby tab with false (docs/dncl/design.md 1 章). Resolves to whether
@@ -2422,6 +2472,13 @@ const RubyTab = (props) => {
             clearErrors();
         }
 
+        // The edited code was made into blocks outside the tab (the autosave to a computer file, the
+        // save now, Ctrl+S, the green flag): its errors are out of date (Issue #3662). The flows of this tab clear
+        // them on their own; clearing again changes nothing.
+        if (isConvertedToBlocks(prev.rubyCode, rubyCode)) {
+            clearErrors({ focusEditor: false });
+        }
+
         // Error display
         if (rubyCode.errors !== prev.rubyCode.errors) {
             showErrors(rubyCode.errors);
@@ -2604,7 +2661,12 @@ const RubyTab = (props) => {
 
     return (
         <>
-            <div ref={containerRef} className={styles.editorContainer}>
+            <div
+                ref={containerRef}
+                className={styles.editorContainer}
+                // The editor moves down by the band of a paste to report (#2379).
+                style={{ '--dncl-paste-report-height': `${dnclMode && pasteReport ? pasteReportHeight : 0}px` }}
+            >
                 <RubyToolbar
                     editingTarget={vm.editingTarget}
                     vm={vm}
@@ -2631,6 +2693,7 @@ const RubyTab = (props) => {
                     onToggleReadMode={handleToggleReadMode}
                     problemSettingsPatternId={problemSettingsPatternId}
                     onOpenProblemSettings={handleOpenProblemSettings}
+                    onProblemSettingsPlaceChange={setProblemSettingsInBand}
                     commandListOpen={commandListOpen}
                     onToggleCommandList={commandListLanguage ? handleToggleCommandList : null}
                     locale={locale}
@@ -2642,7 +2705,15 @@ const RubyTab = (props) => {
                         <span className={styles.languageName}>
                             {intl.formatMessage(languageBandMessages.japanese)}
                         </span>
+                        {dnclMode && problemSettingsInBand && (
+                            <span className={styles.languageBandRules}>
+                                <ProblemSettingsBandItem patternId={problemSettingsPatternId} />
+                            </span>
+                        )}
                     </div>
+                )}
+                {dnclMode && pasteReport && (
+                    <DnclPasteReport report={pasteReport} vm={vm} onHeightChange={setPasteReportHeight} />
                 )}
                 {commandListLanguage && commandListOpen && (
                     <div

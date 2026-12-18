@@ -78,6 +78,7 @@ import {downloadBlocksAsImage} from '../lib/blocks-screenshot';
 // === Smalruby: End of blocks screenshot ===
 // === Smalruby: Start of DNCL block filtering ===
 import {DNCL_ALLOWED_BLOCKS} from '../lib/dncl/dncl-block-filter';
+import {getDnclVariablesCategory} from '../lib/dncl/dncl-variables-category';
 // === Smalruby: End of DNCL block filtering ===
 // === Smalruby: Start of studuino mode palette ===
 import {
@@ -249,7 +250,7 @@ class Blocks extends React.Component {
             'VARIABLE',
             ws => applyBlockDefaultsToElements(
                 filterDynamicCategoryXmlList(
-                    this.ScratchBlocks.ScratchVariables.getVariablesCategory(ws),
+                    this.getVariablesCategory(ws),
                     this.getDynamicCategoryAllowedIds()
                 ),
                 this.getTutorialBlockDefaults()
@@ -843,6 +844,21 @@ class Blocks extends React.Component {
     }
     // === Smalruby: End of DNCL dynamic category filtering ===
 
+    // === Smalruby: Start of DNCL stage variables in the palette ===
+    /**
+     * The contents of the Variables flyout. The Japanese mode does not show the stage variables / lists
+     * (the Japanese cannot write them, #2641). The Studuino mode keeps the upstream flyout.
+     * @param {object} ws - The Blockly workspace.
+     * @returns {Array.<Element>} the flyout contents.
+     */
+    getVariablesCategory (ws) {
+        const getVariablesCategory = this.ScratchBlocks.ScratchVariables.getVariablesCategory;
+        if (!this.props.dnclMode || this.props.studuinoMode) return getVariablesCategory(ws);
+        const target = this.props.vm.editingTarget;
+        return getDnclVariablesCategory(getVariablesCategory, ws, !!(target && target.isStage));
+    }
+    // === Smalruby: End of DNCL stage variables in the palette ===
+
     // === Smalruby: Start of lesson palette block defaults ===
     /**
      * The initial values (fields / inputs) of the blocks in the lesson challenge / tutorial palette, or null.
@@ -1433,6 +1449,9 @@ class Blocks extends React.Component {
                 {/* === Smalruby: End of blocks screenshot === */}
                 {this.state.prompt ? (
                     <Prompt
+                        // === Smalruby: Start of default local scope in Japanese mode ===
+                        defaultLocal={!!this.props.dnclMode && !vm.runtime.getEditingTarget().isStage}
+                        // === Smalruby: End of default local scope in Japanese mode ===
                         defaultValue={this.state.prompt.defaultValue}
                         isStage={vm.runtime.getEditingTarget().isStage}
                         showListMessage={this.state.prompt.varType === this.ScratchBlocks.LIST_VARIABLE_TYPE}

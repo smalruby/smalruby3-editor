@@ -65,7 +65,7 @@ docker compose run --rm -w /app/infra/smalruby-bug-report infra npm install
 # Unit + authz tests (mocked DynamoDB/S3, fast)
 docker compose run --rm -w /app/infra/smalruby-bug-report infra npm test
 
-# Synth / diff / deploy (requires AWS creds — run on host per devpod workflow)
+# Synth / diff / deploy (requires AWS creds — run on the host clone, not in the devcontainer)
 docker compose run --rm -w /app/infra/smalruby-bug-report infra npx cdk synth
 docker compose run --rm -w /app/infra/smalruby-bug-report infra npx cdk diff
 docker compose run --rm -w /app/infra/smalruby-bug-report infra npx cdk deploy

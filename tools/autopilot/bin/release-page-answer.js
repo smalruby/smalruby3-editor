@@ -5,7 +5,9 @@
  * 確認ページ（#2474）で送られた答えを、トラッカーにリリース確認の結果のコメントとして Bot で書く。
  * release-check の worker が ArtifactData で読んだ db の文書（`answers/round-N` の中身）を JSON ファイルで渡す。
  *
- *   release-page-answer.js --issue N --answer answer.json [--repo o/r]
+ *   release-page-answer.js --issue N --answer answer.json [--repo o/r] [--source ai]
+ *
+ * `--source ai` は、AI の回（`isAiReleaseRound`。NG が 0 になるまで・上限 4 回）で worker が自分で確かめた答え（同じ形のファイル）を、AI の結果として書く。
  *
  * 出力は 1 行の JSON（`{ok, action:'post'|'skip'|'none', round, ng}`）。action=none は送った答えが無い（下書き）。
  */
@@ -20,6 +22,7 @@ function arg(name) {
 const issue = Number(arg('issue'));
 const file = arg('answer');
 const repo = arg('repo') || process.env.AUTOPILOT_REPO || 'smalruby/smalruby3-editor';
+const source = arg('source') === 'ai' ? 'ai' : null;
 if (!Number.isInteger(issue) || issue <= 0 || !file) {
     process.stderr.write('usage: --issue <N> --answer <answer.json> [--repo o/r]\n');
     process.exit(2);
@@ -27,7 +30,7 @@ if (!Number.isInteger(issue) || issue <= 0 || !file) {
 const answer = JSON.parse(fs.readFileSync(file, 'utf8'));
 // 結果のコメントの「誰の確認か」はモニターと同じ担当（daemon の cfg.assignee と同じ env）
 const assignee = process.env.AUTOPILOT_ASSIGNEE || null;
-postReleasePageAnswer({ cfg: { repo, assignee } }, { issue, answer }).then((r) => {
+postReleasePageAnswer({ cfg: { repo, assignee } }, { issue, answer, source }).then((r) => {
     process.stdout.write(JSON.stringify(r) + '\n');
     process.exit(r.ok ? 0 : 1);
 }).catch((e) => {

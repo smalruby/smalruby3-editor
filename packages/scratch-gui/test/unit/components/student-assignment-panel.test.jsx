@@ -103,6 +103,42 @@ describe('StudentAssignmentPanel', () => {
         expect(queryByTestId('classroom-assignment-joined-notice')).not.toBeInTheDocument();
     });
 
+    // 「課題の一覧」は見出しの行に出す (#3846): パネルの下に行を足すと 1300×600 で縦にスクロールする。
+    test('「課題の一覧」 sits in the link row under the main button, not in the header row (#3864)', () => {
+        const onOpenClassAssignments = jest.fn();
+        const { getByTestId } = renderPanel({ joinedInfo: { seatNumber: 3 }, onOpenClassAssignments });
+        const link = getByTestId('classroom-open-class-assignments');
+        expect(link).toHaveTextContent('Assignment list');
+        // Not in the header row with the joined notice and the pager.
+        expect(getByTestId('classroom-assignment-joined-notice').parentElement).not.toContainElement(link);
+        fireEvent.click(link);
+        expect(onOpenClassAssignments).toHaveBeenCalledTimes(1);
+    });
+
+    test('on the last page 「課題の一覧」 shares the row with 「ほかの始め方」 (#3864)', () => {
+        const { getByTestId } = renderPanel({
+            joinedInfo: { seatNumber: 3 },
+            startMethod: { main: 'starter', others: ['keep'] },
+            assignment: { pages: [{ text: 'p1' }] },
+            onOpenClassAssignments: jest.fn(),
+        });
+        const link = getByTestId('classroom-open-class-assignments');
+        const toggle = getByTestId('classroom-start-others-toggle');
+        expect(link.parentElement).toBe(toggle.parentElement);
+        // eslint-disable-next-line no-bitwise
+        expect(link.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    test('no 「課題の一覧」 without the handler', () => {
+        const { queryByTestId } = renderPanel({ joinedInfo: { seatNumber: 3 } });
+        expect(queryByTestId('classroom-open-class-assignments')).not.toBeInTheDocument();
+    });
+
+    test('「課題の一覧」 cannot be pressed while loading', () => {
+        const { getByTestId } = renderPanel({ isLoading: true, onOpenClassAssignments: jest.fn() });
+        expect(getByTestId('classroom-open-class-assignments')).toBeDisabled();
+    });
+
     // 主ボタンは 1 つ (#1793): 最後のページまでは「つぎのページ」、最後のページで決めた始め方。
     test('最後のページより前の主ボタンは「つぎのページ」', () => {
         const onNextPage = jest.fn();

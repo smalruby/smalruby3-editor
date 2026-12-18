@@ -9,7 +9,7 @@ Claude が行う **コミット・push・PR 作成/マージ・Issue/PR コメ�
 
 ## 前提（コンテナ内・直接実行・人間と共有）
 
-devpod コンテナ内で作業しているので、コマンドは `docker compose run` / `bin/dx` で包まず
+devcontainer 内で作業しているので、コマンドは `docker compose run` / `bin/dx` で包まず
 直接実行する（`CLAUDE.md`「Development Environment」参照）。秘密は `~/.config/smalruby-bot/`
 に置く（`private-key.pem` + `config`。ホストのファイルを read-only でマウント）。`bin/bot-token` がトークンを発行・キャッシュする。
 
@@ -41,7 +41,7 @@ devpod コンテナ内で作業しているので、コマンドは `docker comp
 | 用途 | トークン | 使い方 |
 |---|---|---|
 | **名義が見える書き込み** (commit / PR / コメント / ラベル / Projects) | Bot (GitHub App) | `bin/bot-git` / `bin/bot-gh ...` |
-| **読み取り** (一覧・PR/Issue 情報。レート予算の分散) | 個人の**公開リポジトリを読むだけ**の PAT（コンテナの `GH_TOKEN`） | autopilot が `AUTOPILOT_READ_TOKEN` → `GH_TOKEN` → `gh auth token` の順で解決。人間の普段のトークンはコンテナに置かない（`.claude/rules/devpod-workflow.md`） |
+| **読み取り** (一覧・PR/Issue 情報。レート予算の分散) | 個人の**公開リポジトリを読むだけ**の PAT（コンテナの `GH_TOKEN`） | autopilot が `AUTOPILOT_READ_TOKEN` → `GH_TOKEN` → `gh auth token` の順で解決。人間の普段のトークンはコンテナに置かない（`.claude/rules/devcontainer-workflow.md`） |
 | **repo 設定の変更** (Actions の Variables / Secrets / Environments) | 個人 (admin) | **`bin/gh-admin` 経由のみ** |
 
 **なぜ admin を分けるか**: bot トークンでは repo 設定を変更できない

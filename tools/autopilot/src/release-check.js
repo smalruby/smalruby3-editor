@@ -23,8 +23,8 @@
 
 // AFTER_RELEASE_LABEL は人間待ちの理由（phases.js の humanWaitReason）でも使うので phases.js に置く
 const {
-    TRACKING_LABEL, TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, AFTER_RELEASE_LABEL, INFRA_LABEL, extractPreviewUrl, isTrustedAuthor, isAutopilotMarkerComment,
-    permissionOf, parseBaseBranch, toMs,
+    TRACKING_LABEL, HITL_LABEL, TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, AFTER_RELEASE_LABEL, INFRA_LABEL, extractPreviewUrl, isTrustedAuthor, isAutopilotMarkerComment,
+    permissionOf, parseBaseBranch, toMs, sanitizeForSurface,
 } = require('./phases');
 const { previewStatusText, issueFromHeadBranch } = require('./epic-pr');
 
@@ -41,27 +41,40 @@ const PERSONA_ASPECTS = [
 const PERSONA_VERDICTS = ['ok', 'ng', 'na'];
 /** ペルソナの問いを付ける最初の round（1 回目は AI が通しで主に機能性を見る・人間の決め 2026-12-10） */
 const PERSONA_MIN_ROUND = 2;
+/**
+ * autopilot が人間を待たずに確かめる round の上限（#3911・人間の決め 2026-12-17）。AI の回は決まった数にせず、
+ * AI の結果の NG が 0 になるまで続け、この数に届いたら人間の回へ進む。round 1 は AI が通しで主に機能性を、
+ * round 2 からは AI がペルソナの目で前の観点と直しと、その周りの状態を確かめ直す
+ * （.claude/skills/release-check/SKILL.md の「回ごとの進め方」）。どこで終わったかは {@link aiReleaseEndRound}。
+ */
+const AI_RELEASE_MAX_ROUNDS = 4;
 /** 観点 1 つに付ける問いの数（docs/personas/README.md の「2〜4 つ」） */
 const PERSONA_MIN_QUESTIONS = 2;
 const PERSONA_MAX_QUESTIONS = 4;
 const WHO_LABELS = { teacher: '先生', student: '生徒' };
 
 /**
- * ペルソナの問い（docs/personas/README.md の「3 つの観点」の表。表を直したら、ここも直す）。
+ * ペルソナの問い（docs/personas/README.md の「3 つの観点」の表。表を直したら、ここも直す。#3913 で授業の場面の問いを足した）。
  * key は worker が選ぶときの名前、label は観点のコメントに書く名前。
  */
 const PERSONA_QUESTIONS = [
-    { key: 'function-teacher', aspect: 'function', label: '機能性', who: 'teacher', text: '授業の準備と授業中にしたいことが、この機能でできるか。教科書の単元の流れに合うか。' },
-    { key: 'function-student', aspect: 'function', label: '機能性', who: 'student', text: '課題に参加して、作って、出すまでに要るものがそろっているか。' },
+    { key: 'function-teacher', aspect: 'function', label: '機能性', who: 'teacher', text: '授業の準備と授業中にしたいことが、この機能でできるか。教科書の単元の流れに合うか。授業の最初の数分で、全員を今日の課題に入れられるか（前回の未提出を先に出さない）。口で言った場所・名前（「上から 2 つ目」「第 3 時の課題」）が、生徒の画面と同じか。' },
+    { key: 'function-student', aspect: 'function', label: '機能性', who: 'student', text: '課題に参加して、作って、出すまでに要るものがそろっているか。先生が口で言った場所・名前が、自分の画面で同じ並び・同じ名前で見つかるか。' },
     { key: 'safety-teacher', aspect: 'safety', label: '安全性', who: 'teacher', text: 'まちがって生徒の名前・成績・連絡先などを、生徒や外から見える所に書けてしまわないか。公開の範囲（自分だけ・クラス・みんな）が画面で分かるか。先生だけのものが生徒に返らないか。' },
     { key: 'safety-student', aspect: 'safety', label: '安全性', who: 'student', text: '作品の名前や自由な入力欄に、自分や友だちの本名を書くよう誘っていないか。他人の作品や情報に届かないか。' },
-    { key: 'understand-teacher', aspect: 'usability', label: '操作性・分かる', who: 'teacher', text: '説明を読まずに、ボタンの言葉だけで何が起きるか分かるか。Windows の癖（右クリック・ダブルクリック）で迷わないか。' },
-    { key: 'understand-student', aspect: 'usability', label: '操作性・分かる', who: 'student', text: '最初の 3 分で「できた」があるか。言葉が中 2 に分かるか。入力の遅い生徒でも止まらないか。' },
-    { key: 'learn-teacher', aspect: 'usability', label: '操作性・慣れる', who: 'teacher', text: '2 回目・10 回目に、前より速くできるか。まとめて行う道（単元をまとめて作る など）に気づけるか。' },
-    { key: 'learn-student', aspect: 'usability', label: '操作性・慣れる', who: 'student', text: '2〜3 週あいても、次に何をするかが画面から分かるか。' },
+    { key: 'understand-teacher', aspect: 'usability', label: '操作性・分かる', who: 'teacher', text: '説明を読まずに、ボタンの言葉だけで何が起きるか分かるか。Windows の癖（右クリック・ダブルクリック）で迷わないか。札や状態を色だけで見分けさせていないか。' },
+    { key: 'understand-student', aspect: 'usability', label: '操作性・分かる', who: 'student', text: '最初の 3 分で「できた」があるか。言葉が中 2 に分かるか。入力の遅い生徒でも止まらないか。札や状態を色だけで見分けさせていないか。' },
+    { key: 'learn-teacher', aspect: 'usability', label: '操作性・慣れる', who: 'teacher', text: '2 回目・10 回目に、前より速くできるか。まとめて行う道（単元をまとめて作る など）に気づけるか。学期・年度をまたいだ課題や、保存期限が切れたあとの画面でも迷わないか。' },
+    { key: 'learn-student', aspect: 'usability', label: '操作性・慣れる', who: 'student', text: '2〜3 週あいても、次に何をするかが画面から分かるか。違うクラスに入った・違う課題へ移った・タブを閉じた・開き直したとき、先生を呼ばずに自分で戻れるか。' },
     { key: 'find-teacher', aspect: 'usability', label: '操作性・見つける', who: 'teacher', text: 'この機能があることを、どこで知るか（画面のお知らせ・研修・同僚・docs）。知ったあと、何回押せばたどり着くか。' },
     { key: 'find-student', aspect: 'usability', label: '操作性・見つける', who: 'student', text: '先生に言われなくても、次の一歩のボタンが目に入るか。' },
 ];
+
+/**
+ * 観点の本文の引き継ぎの行: `- 引き継ぎ: round N で OK`（#3888）。人間の回（AI の回が終わった次の round から）で、前の round で人間が OK と答え、
+ * そのあとの直しが画面に触れていない観点に worker が書く。確認ページはこの観点の答えを初めから OK で埋める。
+ */
+const CARRY_OVER_LINE_RE = /^\s*[-*]\s*引き継ぎ\s*[:：]\s*round\s*(\d{1,3})\s*で\s*OK\b.*$/i;
 
 /** 観点の本文の問いの行: `- 問い（先生・操作性・分かる）: <問い>` */
 const PERSONA_LINE_RE = /^\s*[-*]\s*問い[（(]\s*(先生|生徒)\s*・\s*([^）)]+?)\s*[）)]\s*[:：]\s*(.+?)\s*$/;
@@ -73,6 +86,8 @@ const REVIEW_RE = /<!--\s*autopilot-release-review\s+round=(\d+)\s*-->/;
 const RESULT_RE = /<!--\s*autopilot-release-result\s+round=(\d+)(?:\s+[^>]*?)?\s*-->/;
 /** 結果のコメントに埋める機械向けのデータ（人間向けの本文は別に書く） */
 const REVIEW_DATA_RE = /<!--\s*autopilot-release-review-data\s+([\s\S]*?)\s*-->/;
+/** 前の round の OK を引き継いだ答えのメモ（`release-page.js` の下書き）。後回しの候補にしない */
+const CARRY_NOTE_RE = /^round \d+ で OK・引き継ぎ$/;
 /** NG から作った sub-issue の本文に入れる目印（同じ round の同じ観点から二重に作らない） */
 const NG_RE = /<!--\s*autopilot-release-ng\s+epic=(\d+)\s+round=(\d+)\s+point=(R\d+|D\d+|C)\s*-->/g;
 
@@ -80,6 +95,12 @@ const NG_RE = /<!--\s*autopilot-release-ng\s+epic=(\d+)\s+round=(\d+)\s+point=(R
 const PR_RE = /<!--\s*autopilot-release-pr\s+epic=(\d+)\s+ref=((?:review|review-comment|comment)-\d+)\s*-->/g;
 /** 直すことが無かった PR のレビュー・コメント（感想・承認など）を、トラッカーの結果のコメントに残す目印 */
 const PR_SEEN_RE = /<!--\s*autopilot-release-pr-seen\s+refs=([a-z0-9,-]*)\s*-->/g;
+
+/**
+ * AI の回からやり直す指示の目印（#3944）。`from` はやり直しの最初の AI の回の round。書くのは daemon
+ * （`POST /release-check/ai-redo`・{@link planReleaseAiRedo}）。Bot が書いたものだけを読む（{@link roundsOf}）。
+ */
+const AI_REDO_RE = /<!--\s*autopilot-release-ai-redo\s+from=(\d+)\s*-->/;
 
 /** 観点 1 つのメモと全体のコメントの上限（GitHub のコメントの上限より十分小さく） */
 const MAX_RELEASE_NOTE = 2000;
@@ -94,8 +115,11 @@ const MAX_DECISION_ALT = 500;
  */
 const DECISION_CHOICES = ['recommended', 'alternative', 'comment'];
 /** 結果を送ったところ。monitor = モニターのダイアログ、page = 確認ページ（artifact） */
-const REVIEW_SOURCES = ['monitor', 'page'];
+// ai: autopilot の worker が AI の回（{@link isAiReleaseRound}）で自分で確かめた結果
+const REVIEW_SOURCES = ['monitor', 'page', 'ai'];
 
+/** @param {number} from やり直しの最初の AI の回の round @returns {string} */
+function releaseAiRedoMarker(from) { return `<!-- autopilot-release-ai-redo from=${from} -->`; }
 /** @param {number} round @returns {string} */
 function releaseCheckMarker(round) { return `<!-- autopilot-release-check round=${round} -->`; }
 /** @param {number} round @returns {string} */
@@ -244,11 +268,17 @@ function releaseCheckReady(tracker, boardItems, opts = {}) {
  * リリース確認に入れるトラッカーを選び、書く意図を添える（純粋関数）。書くのは daemon（単一ライター）。
  * @param {object[]} boardItems
  * @param {{afterOf?:function(number):(number[]|null|undefined)}} [opts] {@link releaseCheckReady} と同じ
- * @returns {Array<{item:object, intents:Array<{field:string, value:string}>}>}
+ * @returns {Array<{item:object, intents:Array<{field:string, value:string}>, releaseHitl:boolean}>} releaseHitl は 🙋 を外すか
  */
 function selectReleaseCheckEntries(boardItems, opts = {}) {
     return (boardItems || []).filter((it) => it && it.itemId && releaseCheckReady(it, boardItems, opts))
-        .map((item) => ({ item, intents: [{ field: 'AI Status', value: RELEASE_CHECK_AI_STATUS }] }));
+        .map((item) => ({
+            item,
+            intents: [{ field: 'AI Status', value: RELEASE_CHECK_AI_STATUS }],
+            // 分解済みの EPIC は 🙋 を付けたまま子を待つ。AI の回は autopilot が人間を待たずに確かめるので、
+            // 入れるときに 🙋 を外して release-check を起こす（人間の決め・2026-12-13。外すのは daemon）
+            releaseHitl: Boolean(item.hitlLabel || item.hitl || (Array.isArray(item.labels) && item.labels.includes(HITL_LABEL))),
+        }));
 }
 
 /**
@@ -257,6 +287,8 @@ function selectReleaseCheckEntries(boardItems, opts = {}) {
  * - いちばん新しい round の結果（review）があり、まだ受けていない（result が無い）→ result
  * - いちばん新しい round の結果をもう受けた → collect（次の round。NG の sub-issue が済んで戻ってきた）
  * - 観点はあるが結果が無い（人間が結果を書かずに 🙋 を外した）→ collect（同じ round を書き直す）
+ * - AI の回（{@link isAiReleaseRound}・{@link aiReleaseEndRound}）で、観点はあるが結果が無い → verify（worker がプレビューで確かめて、結果を書く）。
+ *   人間がモニターや確認ページで先に結果を書いていれば、上の result になる
  * - topic → develop の PR にまだ受けていない人間のレビュー・コメントがある（#2459）→ result（`prOnly`）。
  *   まだ受けていないモニターの結果があれば、その round で両方を受ける（`prOnly` は付かない）
  *
@@ -265,7 +297,7 @@ function selectReleaseCheckEntries(boardItems, opts = {}) {
  * モニターの結果をあとで書いても「もう受けた」と読まれて取りこぼす（受けた ref は sub-issue の本文と seen の目印に残る）。
  * @param {Array<{body?:string, user?:object}>} comments トラッカーの会話コメント
  * @param {{pendingPrFeedback?:number}} [opts] {@link selectPrFeedback} が選んだ数
- * @returns {{mode:'collect'|'result', round:number, prOnly?:boolean}}
+ * @returns {{mode:'collect'|'verify'|'result', round:number, prOnly?:boolean}}
  */
 function releaseCheckMode(comments, opts = {}) {
     const check = maxRound(roundsOf(comments, CHECK_RE));
@@ -275,7 +307,11 @@ function releaseCheckMode(comments, opts = {}) {
     let round = check;
     if (check === 0) round = 1;
     else if (result >= check) round = check + 1;
+    // AI の回からのやり直し（#3944）: 人間の答えを待っていた round は使わず、やり直しの最初の round の観点をまとめる
+    const start = aiReleaseStartRound(comments);
+    if (start > round) round = start;
     if (opts.pendingPrFeedback > 0) return { mode: 'result', round, prOnly: true };
+    if (check > 0 && round === check && isAiReleaseRound(check, aiReleaseEndRound(comments), start)) return { mode: 'verify', round };
     return { mode: 'collect', round };
 }
 
@@ -338,6 +374,177 @@ function parseReleaseCheckPoints(body) {
  * @returns {boolean}
  */
 function isPersonaRound(round) { return Number.isInteger(round) && round >= PERSONA_MIN_ROUND; }
+
+/**
+ * 確認の結果のコメントの書き手の種類（内部用）。データの `source` が無い古いコメントはモニター（人間）。
+ * @param {string} body
+ * @returns {string}
+ */
+function reviewSourceOf(body) {
+    const dm = String(body || '').match(REVIEW_DATA_RE);
+    if (!dm) return 'monitor';
+    try {
+        const d = JSON.parse(dm[1]);
+        return REVIEW_SOURCES.includes(d.source) ? d.source : 'monitor';
+    } catch (e) {
+        return 'monitor';
+    }
+}
+
+/**
+ * AI の回が終わった round（純粋関数・#3911）。round 1 から順に、その round の確認の結果を見る:
+ * - AI の結果で NG が 0 → その round で終わり（次の round から人間の回）
+ * - AI の結果で、上限（{@link AI_RELEASE_MAX_ROUNDS}）の round → その round で終わり（NG が残っていても人間の回へ進む）
+ * - 人間の結果（モニター・確認ページ）→ その前の round で終わり（人間がもう確かめ始めた。AI の回の 2 回だった
+ *   ころの EPIC も、round 3 からの人間の結果でここに当たり、人間の回のまま読める。ただし round 2 の AI の結果に NG があり、
+ *   round 3 の観点がまだ人間の結果を待っている EPIC は、新しい決まりどおり round 3 も AI の回（verify）として読む）
+ * - 結果がまだ無い → まだ終わっていない（null）
+ * 数えるのは観点ごとの NG（`results` の `ng`）だけ。AI は気になる点も NG にする（プロンプトの 1.5）。
+ * @param {Array<{body?:string, user?:object}>} comments トラッカーの会話コメント
+ * @returns {number|null} 最後の AI の回の round（0 は AI の回が無かった）。まだ終わっていなければ null
+ */
+function aiReleaseEndRound(comments) {
+    const reviews = roundsOf(comments, REVIEW_RE);
+    // AI の回からやり直したとき（#3944）は、やり直しの最初の round から数え直す（それより前の結果は見ない）
+    const start = aiReleaseStartRound(comments);
+    const last = aiReleaseLastRound(start);
+    for (let r = start; r <= last; r++) {
+        const same = reviews.filter((x) => x.round === r);
+        if (!same.length) return null;
+        const c = same[same.length - 1].comment;
+        if (reviewSourceOf(c.body) !== 'ai') return r - 1;
+        const review = parseReleaseReview(c.body);
+        const ng = review ? review.results.filter((x) => x && x.verdict === 'ng').length : 0;
+        if (ng === 0 || r === last) return r;
+    }
+    return last;
+}
+
+/**
+ * AI の回からやり直す指示の round（純粋関数・#3944）。Bot が書いた目印のうち、いちばん大きい `from`。無ければ null。
+ * @param {Array<{body?:string, user?:object}>} comments トラッカーの会話コメント
+ * @returns {number|null}
+ */
+function aiReleaseRedoFrom(comments) {
+    const from = maxRound(roundsOf(comments, AI_REDO_RE));
+    return from > 0 ? from : null;
+}
+
+/**
+ * AI の回の最初の round（純粋関数・#3944）。やり直しの指示が無ければ 1。
+ * @param {Array<{body?:string, user?:object}>} comments
+ * @returns {number}
+ */
+function aiReleaseStartRound(comments) { return aiReleaseRedoFrom(comments) || 1; }
+
+/**
+ * AI の回の上限の round（純粋関数・#3944）。最初の round から数えて {@link AI_RELEASE_MAX_ROUNDS} 回まで。
+ * @param {number} [startRound] {@link aiReleaseStartRound}
+ * @returns {number}
+ */
+function aiReleaseLastRound(startRound = 1) {
+    const start = Number.isInteger(startRound) && startRound >= 1 ? startRound : 1;
+    return start + AI_RELEASE_MAX_ROUNDS - 1;
+}
+
+/**
+ * AI の回からやり直す指示の目印を書くか（純粋関数・#3944）。やり直しの最初の round は、いちばん新しい観点の round の次
+ * （人間の答えを待っていた round は使わない。まだ受けていない人間の結果は、先に結果を受けてから次の round へ進む）。
+ * 同じ `from` の目印がもうあれば書かない（押し直しても重ねない）。観点がまだ無い EPIC は、もともと AI の回から始まるので書かない。
+ * いまが AI の回（終わっていない）なら、やり直す要が無いので書かない。
+ * @param {Array<{body?:string, user?:object}>} comments トラッカーの会話コメント
+ * @returns {{action:'post'|'skip', from:(number|null), reason?:string}}
+ */
+function planReleaseAiRedo(comments) {
+    const check = maxRound(roundsOf(comments, CHECK_RE));
+    if (!check) return { action: 'skip', from: null, reason: 'no-check' };
+    const start = aiReleaseStartRound(comments);
+    const end = aiReleaseEndRound(comments);
+    if (check >= start && isAiReleaseRound(check, end, start)) return { action: 'skip', from: start, reason: 'ai-round' };
+    const from = check + 1;
+    if (aiReleaseRedoFrom(comments) === from) return { action: 'skip', from, reason: 'already' };
+    return { action: 'post', from };
+}
+
+/**
+ * AI の回の終わり方のまとめ（純粋関数・#3911）。上限に届いて NG が残ったまま人間の回へ進んだとき、最初の人間の回の
+ * 観点のコメントの冒頭に、残っている NG（最後の AI の回の NG）を書くために使う。
+ * @param {Array<{body?:string, user?:object}>} comments
+ * @returns {{endRound:(number|null), reachedLimit:boolean, remainingNg:Array<{id:string, note:string}>}}
+ */
+function aiReleaseSummary(comments) {
+    const endRound = aiReleaseEndRound(comments);
+    if (!endRound) return { endRound, reachedLimit: false, remainingNg: [] };
+    const c = roundsOf(comments, REVIEW_RE).filter((x) => x.round === endRound).pop();
+    const review = c && reviewSourceOf(c.comment.body) === 'ai' ? parseReleaseReview(c.comment.body) : null;
+    const remainingNg = review ? review.results.filter((x) => x && x.verdict === 'ng')
+        .map((x) => ({ id: String(x.id), note: String(x.note || '') })) : [];
+    const last = aiReleaseLastRound(aiReleaseStartRound(comments));
+    return { endRound, reachedLimit: endRound >= last && remainingNg.length > 0, remainingNg };
+}
+
+/**
+ * autopilot が人間を待たずに確かめる round か（純粋関数・#3911）。AI の回は {@link aiReleaseEndRound} まで。
+ * まだ終わっていなければ（null・省略）上限（最初の round から {@link AI_RELEASE_MAX_ROUNDS} 回）まで。
+ * AI の回からやり直したとき（#3944）は、やり直しの最初の round（{@link aiReleaseStartRound}）から。
+ * @param {number} round
+ * @param {number|null} [endRound] {@link aiReleaseEndRound}
+ * @param {number} [startRound] {@link aiReleaseStartRound}
+ * @returns {boolean}
+ */
+function isAiReleaseRound(round, endRound = null, startRound = 1) {
+    const start = Number.isInteger(startRound) && startRound >= 1 ? startRound : 1;
+    const last = Number.isInteger(endRound) ? endRound : aiReleaseLastRound(start);
+    return Number.isInteger(round) && round >= start && round <= last;
+}
+
+/**
+ * 人間の回か（純粋関数・#3888・#3911）。AI の回が終わった次の round から。前の round の OK を引き継げるのはこの回だけ
+ * （AI の回は全部を確かめ直してよい）。
+ * @param {*} round
+ * @param {number|null} [endRound] {@link aiReleaseEndRound}
+ * @param {number} [startRound] {@link aiReleaseStartRound}
+ * @returns {boolean}
+ */
+function isHumanReleaseRound(round, endRound = null, startRound = 1) {
+    const start = Number.isInteger(startRound) && startRound >= 1 ? startRound : 1;
+    const last = Number.isInteger(endRound) ? endRound : aiReleaseLastRound(start);
+    // やり直しのあと（#3944）は、やり直しの AI の回が終わった次の round から。やり直す前の人間の回は数えない
+    return Number.isInteger(round) && round >= 1 && round > last && round >= start;
+}
+
+/**
+ * 引き継ぎの行を作る（純粋関数・#3888）。worker は手で書かずにこれで作る。
+ * @param {number} fromRound 人間が OK と答えた round
+ * @returns {string}
+ */
+function carryOverLine(fromRound) { return `- 引き継ぎ: round ${fromRound} で OK`; }
+
+/**
+ * 観点の本文の引き継ぎの行を読む（純粋関数・#3888）。無ければ null。
+ * @param {string} body 観点の本文（行 1 つでもよい）
+ * @returns {number|null} OK と答えた round
+ */
+function parseCarryOver(body) {
+    for (const line of String(body || '').split('\n')) {
+        const m = line.match(CARRY_OVER_LINE_RE);
+        if (m) return Number(m[1]);
+    }
+    return null;
+}
+
+/**
+ * 引き継いでよい行か（純粋関数・#3888）。人間の回で、それより前の人間の回の OK だけを引き継ぐ。
+ * AI の回の OK は人間がまだ見ていないので引き継がない。
+ * @param {number|null} fromRound {@link parseCarryOver}
+ * @param {number|null} round いまの観点の round
+ * @param {number|null} [endRound] {@link aiReleaseEndRound}
+ * @param {number} [startRound] {@link aiReleaseStartRound}（やり直す前の人間の回の OK は、AI が確かめ直したので引き継がない・#3944）
+ * @returns {boolean}
+ */
+function isValidCarryOver(fromRound, round, endRound = null, startRound = 1) {
+    return isHumanReleaseRound(round, endRound, startRound) && isHumanReleaseRound(fromRound, endRound, startRound) && fromRound < round;
+}
 
 /**
  * 選んだ問いを観点の本文の行にする（純粋関数・#3418）。worker は観点ごとに {@link PERSONA_QUESTIONS} の key を 2〜4 つ選んで渡す。
@@ -432,6 +639,91 @@ function releasePreviewUrl(body) {
     return extractPreviewUrl([{ body: text }]);
 }
 
+/** プレビューが無い理由（epic-pr.js の previewStatus の state のうち ready でないもの・#3599） */
+const VERIFY_BLOCKED_STATES = ['conflict', 'failed', 'no-ci', 'building', 'missing', 'no-pr'];
+/** @param {string} state @returns {string} 知らない state は `missing` にまとめる（目印の形を崩さない） */
+function verifyBlockedState(state) { return VERIFY_BLOCKED_STATES.includes(state) ? state : 'missing'; }
+/**
+ * AI の回（verify）でプレビューが無くて 🙋 で返すときの理由の目印（#3599）。理由（preview-status の state）ごとに分け、
+ * 同じ round・同じ理由では 1 回だけ書く。
+ * @param {{round:number, state:string}} p
+ * @returns {string}
+ */
+function releaseVerifyBlockedMarker({ round, state }) {
+    return `<!-- autopilot-release-verify-blocked round=${round} state=${verifyBlockedState(state)} -->`;
+}
+
+/**
+ * 人間がすれば先へ進むこと（内部用）。
+ * @param {string} state
+ * @param {{syncPr:(number|null), base:string, waitedMinutes:(number|null)}} p
+ * @returns {string[]}
+ */
+function verifyBlockedNextSteps(state, { syncPr, base, waitedMinutes }) {
+    switch (state) {
+    case 'conflict':
+        return syncPr
+            ? [`#${syncPr}（${base} を topic に取りこむ PR）の競合を直して topic にマージする。`,
+                'topic → develop の PR の CI が通り、プレビューができたら、このトラッカーの 🙋 を外す。']
+            : [`${base} を topic に取りこむ PR はまだありません。autopilot が作るのを待つか、topic に ${base} を取りこむ。`,
+                'topic → develop の PR の競合が消え、プレビューができたら、このトラッカーの 🙋 を外す。'];
+    case 'failed':
+        return ['topic → develop の PR の CI（preview-deploy）が落ちた理由を見て、直すか流し直す。',
+            'プレビューができたら、このトラッカーの 🙋 を外す。'];
+    case 'no-ci':
+    case 'no-pr':
+        return ['topic → develop の PR があり、CI が動いているかを確かめる（無ければ PR を作る・CI を流し直す）。',
+            'プレビューができたら、このトラッカーの 🙋 を外す。'];
+    default: {
+        const waited = Number.isInteger(waitedMinutes) && waitedMinutes > 0 ? `${waitedMinutes} 分待ってもできませんでした。` : '';
+        return [`${waited}CI（preview-deploy）が終わるのを待つ。`,
+            'プレビューができたら、このトラッカーの 🙋 を外す。'];
+    }
+    }
+}
+
+/**
+ * AI の回（verify）でプレビューが無くて 🙋 で返すときに、トラッカーへ書く理由のコメント（純粋関数・#3599）。
+ * 人間がトラッカーを見て、なぜ止まったのか・何をすれば先へ進むのかが分かるようにする。
+ * @param {{round:number, state:string, text?:string, pr?:(number|null), syncPr?:(number|null), base?:string,
+ *   waitedMinutes?:(number|null)}} p text は preview-status の text
+ * @returns {string}
+ */
+function renderReleaseVerifyBlockedComment({ round, state, text, pr = null, syncPr = null, base = 'develop', waitedMinutes = null }) {
+    const st = verifyBlockedState(state);
+    const reason = sanitizeForSurface(String(text || previewStatusText({ state: st }, base)), 300);
+    const lines = [
+        releaseVerifyBlockedMarker({ round, state: st }),
+        `## ⏸️ リリース確認（round ${round}）: プレビューが無いので、AI の確認を止めました`,
+        '',
+        `**理由**: ${reason}`,
+        `**topic → ${base} の PR**: ${Number.isInteger(pr) && pr > 0 ? `#${pr}` : '無し'}`,
+    ];
+    if (st === 'conflict') {
+        lines.push(`**${base} を topic に取りこむ PR**: ${Number.isInteger(syncPr) && syncPr > 0 ? `#${syncPr}` : 'まだありません'}`);
+    }
+    lines.push('', '**人間がすれば先へ進むこと**:');
+    verifyBlockedNextSteps(st, { syncPr: Number.isInteger(syncPr) && syncPr > 0 ? syncPr : null, base, waitedMinutes })
+        .forEach((s, i) => lines.push(`${i + 1}. ${s}`));
+    lines.push('', '🙋 を外すと、AI がプレビューを確かめるところからやり直します。');
+    return lines.join('\n');
+}
+
+/**
+ * 理由のコメントを書くかの計画（純粋関数・#3599）。同じ round・同じ理由の autopilot の Bot のコメントがあれば書かない
+ * （何度 🙋 で返しても重ねない）。目印は Bot が書いたものだけを信じる（#2900）。取り直したプレビューができていた
+ * （state が `ready`）ときは書かない（`ready`。🙋 で返さずに確かめへ進む）。
+ * @param {Array<{id?:(number|string), body?:string, user?:object}>} comments トラッカーの会話コメント
+ * @param {{round:number, state:string}} p
+ * @returns {{action:'post'}|{action:'ready'}|{action:'skip', id:(number|string|undefined)}}
+ */
+function planReleaseVerifyBlockedPost(comments, { round, state }) {
+    if (state === 'ready') return { action: 'ready' };
+    const marker = releaseVerifyBlockedMarker({ round, state });
+    const found = (comments || []).find((c) => isAutopilotMarkerComment(c) && String(c.body || '').includes(marker));
+    return found ? { action: 'skip', id: found.id } : { action: 'post' };
+}
+
 /**
  * 観点のコメントの `**プレビュー**:` の行（純粋関数・#2485）。プレビューができていなければ URL を書かず、
  * 理由を書く（人間に開けない URL を「確かめる場所」として渡さない）。
@@ -449,8 +741,10 @@ function releasePreviewLine(status, url, base = 'develop') {
  * モニターのダイアログに見せるもの（純粋関数）。いちばん新しい round の観点のコメントと、その round の
  * 結果を送ってあるか。観点のコメントが無ければ check は null。
  * @param {Array<{id:(number|string), body?:string, user?:object}>} comments トラッカーの会話コメント
- * @returns {{check:({round:number, id:(number|string|null), body:string, points:object[], previewUrl:(string|null)}|null),
- *   reviewed:boolean}}
+ * @returns {{check:({round:number, id:(number|string|null), body:string,
+ *   points:Array<{id:string, title:string, body:string, carriedFrom:(number|null)}>, previewUrl:(string|null)}|null),
+ *   reviewed:boolean, aiEndRound?:(number|null), aiStartRound?:number}} aiEndRound は {@link aiReleaseEndRound}、
+ *   aiStartRound は {@link aiReleaseStartRound}（どちらも観点のコメントがあるときだけ）
  */
 function releaseCheckView(comments) {
     const checks = roundsOf(comments, CHECK_RE);
@@ -459,9 +753,16 @@ function releaseCheckView(comments) {
     const c = checks.filter((x) => x.round === round).pop().comment;
     const body = String(c.body || '');
     const reviewed = roundsOf(comments, REVIEW_RE).some((x) => x.round === round);
+    const endRound = aiReleaseEndRound(comments);
+    const startRound = aiReleaseStartRound(comments);
+    // 引き継いだ観点（#3888）は、モニターの「確認の結果を書く」でも初めから OK にできるよう、正しい引き継ぎだけを carriedFrom に読む
+    const points = parseReleaseCheckPoints(body).map((pt) => {
+        const from = parseCarryOver(pt.body);
+        return { ...pt, carriedFrom: isValidCarryOver(from, round, endRound, startRound) ? from : null };
+    });
     return {
-        check: { round, id: c.id == null ? null : c.id, body, points: parseReleaseCheckPoints(body), previewUrl: releasePreviewUrl(body) },
-        reviewed,
+        check: { round, id: c.id == null ? null : c.id, body, points, previewUrl: releasePreviewUrl(body) },
+        reviewed, aiEndRound: endRound, aiStartRound: startRound,
     };
 }
 
@@ -562,12 +863,13 @@ function renderReleaseReviewComment({ round, results, comment, login, decisions,
     const ds = decisions || [];
     const data = { round, results: results || [], comment: comment || '' };
     if (ds.length) data.decisions = ds;
-    if (source === 'page') data.source = 'page';
-    const from = source === 'page' ? '📄 確認ページから' : '🖥️ モニターから';
+    if (source === 'page' || source === 'ai') data.source = source;
+    const from = source === 'page' ? '📄 確認ページから' : source === 'ai' ? '🤖' : '🖥️ モニターから';
     const lines = [
         releaseReviewMarker(round),
         `<!-- autopilot-release-review-data ${encodeData(data)} -->`,
-        `${from} ${who} のリリース確認の結果（round ${round}・autopilot が代わりに投稿しています）`,
+        source === 'ai' ? `${from} AI（autopilot）がプレビューで確かめたリリース確認の結果（round ${round}・人間はまだ見ていません）`
+            : `${from} ${who} のリリース確認の結果（round ${round}・autopilot が代わりに投稿しています）`,
         '',
         `OK **${ok}** / NG **${ng}**` + (ds.length ? ` ・決定待ち **${ds.length}**（推奨でよい ${ds.filter((x) => x.choice === 'recommended').length}）` : ''),
         '',
@@ -597,7 +899,8 @@ function renderReleaseReviewComment({ round, results, comment, login, decisions,
 /**
  * 確認の結果のコメントを読み戻す（純粋関数）。{@link renderReleaseReviewComment} の逆。
  * @param {string} body
- * @returns {{round:number, results:object[], comment:string, decisions?:object[]}|null} decisions は答えがあったときだけ
+ * @returns {{round:number, results:object[], comment:string, decisions?:object[], source?:string}|null} decisions は答えが
+ *   あったときだけ。source は確認ページ（`page`）か AI の回（`ai`）のときだけ
  */
 function parseReleaseReview(body) {
     const s = String(body || '');
@@ -608,6 +911,7 @@ function parseReleaseReview(body) {
         const d = JSON.parse(dm[1]);
         const out = { round: Number(rm[1]), results: Array.isArray(d.results) ? d.results : [], comment: String(d.comment || '') };
         if (Array.isArray(d.decisions) && d.decisions.length) out.decisions = d.decisions;
+        if (d.source === 'page' || d.source === 'ai') out.source = d.source;
         return out;
     } catch (e) {
         return null;
@@ -636,10 +940,17 @@ function planReleaseReviewPost(comments, round) {
  *
  * 決定待ちの答え（確認ページ・#2474）で「推奨でよい」以外のものも、直しが要るかをプロンプトが読んで決める
  * （`decisions`。point は `D1` など。`made` はもうその目印の sub-issue があるか）。
+ *
+ * OK にメモのある観点（`later`・#3905）は「OK・気になる点は後回しの Issue にする」（スキルの `Rn: ok (a)`）の候補。
+ * 後で直してほしいことかをプロンプトが読んで決め、そうなら「<EPIC> のフォローアップ」の EPIC の子にする
+ * （`bin/epic-followup add`）。この EPIC の確認は止めないので `allOk` には数えない。AI の回の答え（`source:"ai"`）と
+ * 前の round からの引き継ぎのメモは観察の記録なので入れない。目印は NG と同じ形（観点ごとに OK か NG のどちらか）で、
+ * `existingBodies` にフォローアップの EPIC の子の本文も入れれば `made` が分かる。
  * @param {{epic:number, round:number, review:({results:object[], comment:string, decisions?:object[]}|null), points?:object[],
  *   existingBodies?:string[], prFeedback?:object[]}} p existingBodies は EPIC の sub-issue の本文
  * @returns {{allOk:boolean, create:Array<{point:string, title:string, note:string, ngAspects:string[], marker:string}>,
  *   existing:string[], comment:string, commentDone:boolean, prFeedback:object[],
+ *   later:Array<{point:string, title:string, note:string, marker:string, made:boolean}>,
  *   decisions:Array<{point:string, title:string, choice:string, alternative:string, note:string, marker:string, made:boolean}>}}
  *   commentDone は全体のコメントから作った sub-issue（point=C）があるか
  */
@@ -667,9 +978,18 @@ function planReleaseResult({ epic, round, review, points, existingBodies, prFeed
         point: d.id, title: d.title || d.id, choice: d.choice, alternative: d.alternative || '', note: d.note || '',
         marker: releaseNgMarker({ epic, round, point: d.id }), made: made.has(d.id),
     }));
+    const later = [];
+    if (review && review.source !== 'ai') {
+        for (const r of review.results || []) {
+            const note = String((r && r.note) || '').trim();
+            if (!r || r.verdict !== 'ok' || !note || CARRY_NOTE_RE.test(note)) continue;
+            later.push({ point: r.id, title: titleOf[r.id] || r.id, note,
+                marker: releaseNgMarker({ epic, round, point: r.id }), made: made.has(r.id) });
+        }
+    }
     return {
         allOk: ngCount === 0 && !comment && !pr.length && !decisions.length,
-        create, existing, comment, commentDone: made.has('C'), prFeedback: pr, decisions,
+        create, existing, comment, commentDone: made.has('C'), prFeedback: pr, decisions, later,
     };
 }
 
@@ -848,12 +1168,30 @@ module.exports = {
     PERSONA_ASPECTS,
     PERSONA_VERDICTS,
     PERSONA_MIN_ROUND,
+    AI_RELEASE_MAX_ROUNDS,
     PERSONA_QUESTIONS,
     isPersonaRound,
+    isAiReleaseRound,
+    AI_REDO_RE,
+    releaseAiRedoMarker,
+    aiReleaseRedoFrom,
+    aiReleaseStartRound,
+    aiReleaseLastRound,
+    planReleaseAiRedo,
+    isHumanReleaseRound,
+    aiReleaseEndRound,
+    aiReleaseSummary,
+    carryOverLine,
+    parseCarryOver,
+    isValidCarryOver,
+    CARRY_OVER_LINE_RE,
     personaQuestionLines,
     parsePersonaQuestions,
     missingPersonaQuestions,
     releasePreviewLine,
+    releaseVerifyBlockedMarker,
+    renderReleaseVerifyBlockedComment,
+    planReleaseVerifyBlockedPost,
     RELEASE_PAGE_UNANSWERED_TEXT,
     releasePageUnanswered,
     AFTER_RELEASE_LABEL,
