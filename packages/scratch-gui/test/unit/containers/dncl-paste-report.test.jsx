@@ -2,8 +2,7 @@
 /**
  * 日本語タブで読めなかった貼り付けを、報告するよう促す帯（#2379）。
  */
-import { act, fireEvent, render, screen } from '@testing-library/react';
-import { EventEmitter } from 'events';
+import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
@@ -26,10 +25,19 @@ const report = (key = 1) => ({
     autoCorrect: true,
 });
 
-const renderReport = ({ classroom = {}, props = {} } = {}) => {
+// A VM whose project is loaded anew by giving it a new stage.
+const makeVm = () => {
+    let stage = { isStage: true };
+    return {
+        runtime: { getTargetForStage: () => stage },
+        loadAnew: () => {
+            stage = { isStage: true };
+        },
+    };
+};
+
+const renderReport = ({ classroom = {}, props = {}, vm = makeVm() } = {}) => {
     const store = mockStore({ scratchGui: { classroom } });
-    const runtime = new EventEmitter();
-    const vm = { runtime };
     const onHeightChange = jest.fn();
     const ui = (p) => (
         <Provider store={store}>
@@ -39,7 +47,7 @@ const renderReport = ({ classroom = {}, props = {} } = {}) => {
         </Provider>
     );
     const utils = render(ui(props));
-    return { store, runtime, onHeightChange, rerender: (p) => utils.rerender(ui(p)) };
+    return { store, vm, onHeightChange, rerender: (p) => utils.rerender(ui(p)), unmount: utils.unmount };
 };
 
 describe('DnclPasteReport (#2379)', () => {
@@ -64,14 +72,29 @@ describe('DnclPasteReport (#2379)', () => {
         expect(screen.getByTestId('dncl-paste-report-link')).toBeTruthy();
     });
 
-    test('a project loaded anew is asked again', () => {
-        const { runtime, rerender } = renderReport();
+    test('the band gone and back (the error put right, then a new paste) does not ask again', () => {
+        const vm = makeVm();
+        const first = renderReport({ vm });
         fireEvent.click(screen.getByTestId('dncl-paste-report-band-later'));
-        act(() => {
-            runtime.emit('PROJECT_LOADED');
-        });
+        first.unmount();
+        renderReport({ vm, props: { report: report(2) } });
+        expect(screen.queryByTestId('dncl-paste-report-band')).toBeNull();
+        expect(screen.getByTestId('dncl-paste-report-link')).toBeTruthy();
+    });
+
+    test('a project loaded anew is asked again', () => {
+        const { vm, rerender } = renderReport();
+        fireEvent.click(screen.getByTestId('dncl-paste-report-band-later'));
+        vm.loadAnew();
         rerender({ report: report(2) });
         expect(screen.getByTestId('dncl-paste-report-band')).toBeTruthy();
+    });
+
+    test('a VM without a stage still asks only once in the band', () => {
+        const { rerender } = renderReport({ vm: {} });
+        fireEvent.click(screen.getByTestId('dncl-paste-report-band-later'));
+        rerender({ report: report(2) });
+        expect(screen.getByTestId('dncl-paste-report-link')).toBeTruthy();
     });
 
     test('"yes" opens the bug report with the paste written in its description', () => {

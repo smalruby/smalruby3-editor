@@ -11,6 +11,9 @@
 // text area of the bug report).
 const MAX_DESCRIPTION_LENGTH = 2000;
 
+// The room left in the description for what the student writes before sending.
+const ROOM_FOR_NOTE = 200;
+
 // At most this many errors are written in the report.
 const MAX_REPORTED_ERRORS = 5;
 
@@ -80,8 +83,8 @@ const browserLabel = (userAgent) => {
 
 /**
  * The description of the bug report for a paste the Japanese tab cannot read.
- * The pasted text is cut so that the description is not longer than the
- * report takes.
+ * The pasted text is cut so that the description leaves room for what the
+ * student writes (`ROOM_FOR_NOTE`) within what the report takes.
  * @param {object} options - Options.
  * @param {object} options.labels - The words: `intro`, `pasted`, `errors`,
  *   `settings`, `browser`, `omitted` and `line` (a function of the line number).
@@ -89,7 +92,7 @@ const browserLabel = (userAgent) => {
  * @param {Array<object>} options.errors - The errors (`line`, `text`).
  * @param {string} options.settings - The settings of the Japanese mode.
  * @param {string} options.browser - The browser.
- * @param {number} [options.maxLength] - The longest description.
+ * @param {number} [options.maxLength] - The longest description (room for a note left).
  * @returns {string} The description.
  */
 const pasteReportDescription = ({
@@ -98,7 +101,7 @@ const pasteReportDescription = ({
     errors,
     settings,
     browser,
-    maxLength = MAX_DESCRIPTION_LENGTH,
+    maxLength = MAX_DESCRIPTION_LENGTH - ROOM_FOR_NOTE,
 }) => {
     const errorLines = errors.slice(0, MAX_REPORTED_ERRORS).map((err) => `${labels.line(err.line)}: ${err.text}`);
     if (errors.length > MAX_REPORTED_ERRORS) errorLines.push(labels.omitted);
@@ -124,6 +127,7 @@ const pasteReportDescription = ({
 export {
     MAX_DESCRIPTION_LENGTH,
     MAX_REPORTED_ERRORS,
+    ROOM_FOR_NOTE,
     browserLabel,
     errorsInPaste,
     isInClass,

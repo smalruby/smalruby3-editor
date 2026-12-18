@@ -1,4 +1,6 @@
 import {
+    MAX_DESCRIPTION_LENGTH,
+    ROOM_FOR_NOTE,
     browserLabel,
     errorsInPaste,
     isInClass,
@@ -129,6 +131,18 @@ describe('dncl-paste-report', () => {
             expect(description.length).toBeLessThanOrEqual(300);
             expect(description).toContain('（以下略）\n\n【誤り】\n1 行目: 誤り');
             expect(description.endsWith('【ブラウザ】Chrome 131 / Windows')).toBe(true);
+        });
+
+        test('should leave room for a note of the student in a long paste', () => {
+            const description = pasteReportDescription({
+                labels,
+                pastedText: 'あ'.repeat(5000),
+                errors: [{ line: 1, text: '誤り' }],
+                settings: '例示',
+                browser: 'Chrome 131 / Windows',
+            });
+            expect(description.length).toBeLessThanOrEqual(MAX_DESCRIPTION_LENGTH - ROOM_FOR_NOTE);
+            expect(description).toContain('（以下略）');
         });
 
         test('should write at most 5 errors', () => {

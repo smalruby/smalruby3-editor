@@ -40,13 +40,12 @@ const messages = defineMessages({
  * sits over the editor, which moves down by its height (`onHeightChange`).
  * @param {object} props - Props.
  * @param {string} props.mode - `ask` or `link`.
- * @param {string} props.top - The CSS top of the slot.
  * @param {function(number): void} props.onHeightChange - Gets the height in px.
  * @param {function(): void} props.onReport - Opens the bug report.
  * @param {function(): void} props.onDecline - The student said no.
  * @returns {React.ReactElement} The band.
  */
-const DnclPasteReport = ({ mode, top, onHeightChange, onReport, onDecline }) => {
+const DnclPasteReport = ({ mode, onHeightChange, onReport, onDecline }) => {
     const intl = useIntl();
     const ref = useRef(null);
     const onHeightChangeRef = useRef(onHeightChange);
@@ -68,7 +67,7 @@ const DnclPasteReport = ({ mode, top, onHeightChange, onReport, onDecline }) => 
     }, []);
 
     return (
-        <div ref={ref} className={styles.slot} style={{ top }} data-testid="dncl-paste-report">
+        <div ref={ref} className={styles.slot} data-testid="dncl-paste-report">
             {mode === 'ask' ? (
                 <SuggestionBanner
                     actionLabel={intl.formatMessage(messages.yes)}
@@ -97,7 +96,6 @@ DnclPasteReport.propTypes = {
     onDecline: PropTypes.func.isRequired,
     onHeightChange: PropTypes.func.isRequired,
     onReport: PropTypes.func.isRequired,
-    top: PropTypes.string,
 };
 
 export default DnclPasteReport;

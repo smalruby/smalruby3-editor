@@ -1,6 +1,6 @@
 // === Smalruby: This file is Smalruby-specific (ask to report a paste the Japanese tab cannot read) ===
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import { useDispatch, useSelector } from 'react-redux';
 import DnclPasteReportComponent from '../components/dncl-paste-report/dncl-paste-report.jsx';
@@ -13,6 +13,20 @@ import { openBugReportModal, VIEW_REPORT } from '../reducers/bug-report';
 // (a joined student, a logged-in teacher), only the link to report stays.
 // Nothing is sent here: "yes" opens the bug report with the description
 // written, and the student sends it from there.
+
+// The projects whose student answered the band, by their stage target. A
+// project loaded anew has a new stage, so it is asked again. It is kept out of
+// the component: the band goes away (the error put right, the tab left) and
+// comes back with the next paste, and must not ask again then.
+const answeredStages = new WeakSet();
+
+/**
+ * The stage of the project in the VM, or null.
+ * @param {?object} vm - The VM.
+ * @returns {?object} The stage target.
+ */
+const stageOf = (vm) =>
+    vm && vm.runtime && typeof vm.runtime.getTargetForStage === 'function' ? vm.runtime.getTargetForStage() : null;
 
 const messages = defineMessages({
     intro: {
@@ -87,25 +101,24 @@ const PATTERN_MESSAGES = {
  * @param {object} props - Props.
  * @param {?object} props.report - The paste: `key` (new for each paste),
  *   `pastedText`, `errors` (`line`, `text`), `patternId` and `autoCorrect`; or null.
- * @param {object} props.vm - The VM (a project loaded anew is asked again).
- * @param {string} props.top - The CSS top of the band.
+ * @param {object} props.vm - The VM (a project loaded anew, with a new stage, is asked again).
  * @param {function(number): void} props.onHeightChange - Gets the height of the band in px.
  * @returns {?React.ReactElement} The band, or null.
  */
-const DnclPasteReport = ({ report, vm, top, onHeightChange }) => {
+const DnclPasteReport = ({ report, vm, onHeightChange }) => {
     const intl = useIntl();
     const dispatch = useDispatch();
     const inClass = useSelector((state) => isInClass(state.scratchGui.classroom));
-    // Whether the student answered the band in this project.
-    const [asked, setAsked] = useState(false);
+    // Whether the student answered the band in this project (a VM without a stage: in this band).
+    const [answeredHere, setAnsweredHere] = useState(false);
     // The paste the student chose to report (it is not offered again).
     const [reportedKey, setReportedKey] = useState(null);
-
-    useEffect(() => {
-        if (!vm || !vm.runtime) return () => {};
-        const reset = () => setAsked(false);
-        vm.runtime.on('PROJECT_LOADED', reset);
-        return () => vm.runtime.removeListener('PROJECT_LOADED', reset);
+    const stage = stageOf(vm);
+    const asked = stage ? answeredStages.has(stage) : answeredHere;
+    const markAnswered = useCallback(() => {
+        const answered = stageOf(vm);
+        if (answered) answeredStages.add(answered);
+        setAnsweredHere(true);
     }, [vm]);
 
     const handleReport = useCallback(() => {
@@ -130,19 +143,16 @@ const DnclPasteReport = ({ report, vm, top, onHeightChange }) => {
             settings,
             browser: browserLabel(typeof navigator === 'undefined' ? '' : navigator.userAgent),
         });
-        setAsked(true);
+        markAnswered();
         setReportedKey(report.key);
         dispatch(openBugReportModal(VIEW_REPORT, { description }));
-    }, [report, intl, dispatch]);
-
-    const handleDecline = useCallback(() => setAsked(true), []);
+    }, [report, intl, dispatch, markAnswered]);
 
     if (!report || report.key === reportedKey || !isBugReportConfigured()) return null;
     return (
         <DnclPasteReportComponent
             mode={pasteReportMode({ inClass, asked })}
-            top={top}
-            onDecline={handleDecline}
+            onDecline={markAnswered}
             onHeightChange={onHeightChange}
             onReport={handleReport}
         />
@@ -158,7 +168,6 @@ DnclPasteReport.propTypes = {
         pastedText: PropTypes.string.isRequired,
         patternId: PropTypes.string,
     }),
-    top: PropTypes.string,
     vm: PropTypes.object,
 };
 

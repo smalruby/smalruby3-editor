@@ -2705,12 +2705,7 @@ const RubyTab = (props) => {
                     </div>
                 )}
                 {dnclMode && pasteReport && (
-                    <DnclPasteReport
-                        report={pasteReport}
-                        top="calc(3rem + 1.75rem)"
-                        vm={vm}
-                        onHeightChange={setPasteReportHeight}
-                    />
+                    <DnclPasteReport report={pasteReport} vm={vm} onHeightChange={setPasteReportHeight} />
                 )}
                 {commandListLanguage && commandListOpen && (
                     <div

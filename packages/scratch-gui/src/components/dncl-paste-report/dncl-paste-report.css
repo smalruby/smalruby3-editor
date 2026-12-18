@@ -4,6 +4,7 @@
 
 .slot {
     position: absolute;
+    top: var(--dncl-paste-report-top, 4.75rem);
     left: 0;
     right: 0;
     z-index: 5;

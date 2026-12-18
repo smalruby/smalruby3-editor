@@ -73,6 +73,8 @@ $arrow-rounding: 0.125rem;
 }
 
 .editorContainer {
+    /* The band of a paste to report sits under the language band (dncl-paste-report.css). */
+    --dncl-paste-report-top: calc(3rem + $language-band-height);
     border: 1px solid hsla(0, 0%, 0%, 0.15);
     border-bottom-right-radius: 0.5rem;
     border-top-right-radius: 0.5rem;
