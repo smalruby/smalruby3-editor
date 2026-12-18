@@ -1733,12 +1733,57 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
   // become occupied: a submission already on it counts again (#1972).
   await adjustUnreturnedCountOnOccupancy(classroom.classroomId as string, memberId, false, true);
 
+  // Joining another assignment of the class with the class seat mark the GUI
+  // kept: mark this student's rows in the other assignments as moved (#4044),
+  // as the switch does (#4030). A freshly made mark has no earlier rows.
+  const [joined] = await Promise.all([
+    buildJoinedResponse(classroom, owningGroup, {
+      sessionToken, seatNumber, memberId, classSeatId: classSeatId || null,
+    }, previousRow),
+    classSeatId && isValidClassSeatId(body.classSeatId)
+      ? markClassSeatMovedElsewhere(classroom, classSeatId, now)
+      : Promise.resolve(),
+  ]);
+
   return {
     statusCode: 200,
-    body: JSON.stringify(await buildJoinedResponse(classroom, owningGroup, {
-      sessionToken, seatNumber, memberId, classSeatId: classSeatId || null,
-    }, previousRow)),
+    body: JSON.stringify(joined),
   };
+}
+
+/**
+ * 参加コードで同じクラスの別の課題に入ったとき、ほかの課題の自分の行（同じ classSeatId・kick されていない・
+ * まだ印の無い行）に「移った」印 `movedAt` を書く（#4044）。join は前の課題のトークンを受け取らないので、
+ * 席番号ではなく classSeatId で前の行を見分ける（席番号が違うこともある）。
+ * 探すのは［いまの様子］（presence）と同じく、直近に触れた生きた課題 50 件まで。
+ * 付随の書き込みなので fail-open: 読み書きが失敗してもログだけ残し、参加そのものは成功として返す。
+ * @param classroom - 入った課題
+ * @param classSeatId - クラスの席の印
+ * @param now - 入った時刻（ISO 8601）
+ */
+async function markClassSeatMovedElsewhere(
+  classroom: Record<string, unknown>, classSeatId: string, now: string,
+): Promise<void> {
+  try {
+    const nowSec = Math.floor(Date.now() / 1000);
+    const siblings = (await listAssignmentsInGroups([classroom.groupId as string]))
+      .filter(item => item.classroomId !== classroom.classroomId && isLiveAssignment(item, nowSec))
+      .sort((a, b) => (assignmentRecency(a) < assignmentRecency(b) ? 1 : -1))
+      .slice(0, PENDING_KICK_MAX_ASSIGNMENTS);
+    const rows = (await Promise.all(siblings.map(item => queryAll({
+      TableName: MEMBERSHIPS_TABLE,
+      KeyConditionExpression: 'classroomId = :cid',
+      ExpressionAttributeValues: { ':cid': item.classroomId },
+      ProjectionExpression: 'classroomId, memberId, sessionToken, classSeatId, kicked, movedAt',
+    })))).flat();
+    const own = rows.filter(row => row.classSeatId === classSeatId && row.kicked !== true
+      && (row.movedAt === undefined || row.movedAt === null) && typeof row.sessionToken === 'string');
+    await Promise.all(own.map(row => markMembershipMoved(
+      row.classroomId as string, row.memberId as string, row.sessionToken as string, now,
+    )));
+  } catch (err) {
+    console.error('movedAt on join failed (ignored):', err);
+  }
 }
 
 /**
