@@ -470,6 +470,80 @@ describe('describeRubyViolation (C3, C4)', () => {
         }
     });
 
+    // `true / 0` of Ruby is NoMethodError (true has no /), `7 / false` TypeError (issue #4175).
+    test('tells that Ruby stops where a side of a division by 0 is true or false', () => {
+        const event = (left, right, operation = 'divide', result = 'Infinity') => ({
+            checkId: 'C3',
+            message: 'divisionByZero',
+            blockId: 'div',
+            values: { operation, left, right, result },
+        });
+        const words = (e, intl = jaIntl, stopped = true) =>
+            rubyRuntimeWarningText(describeRubyViolation(e, targets), intl, { stopped });
+        expect(words(event(true, 0))).toBe(
+            'true / 0: 0 で割ることはできません。ここで止めました。' +
+                'Ruby では true に / は無く、NoMethodError で止まります。',
+        );
+        expect(words(event(true, 0), enIntl)).toBe(
+            'true / 0: it cannot divide by 0. It stopped here. ' +
+                'In Ruby, true has no /, and it stops with NoMethodError.',
+        );
+        expect(words(event(true, 0), jaHiraIntl)).toContain(
+            'Ruby では true に / は なく、NoMethodError で とまります。',
+        );
+        // `true % 0` of Ruby is NoMethodError as well: true is not a string, which has % as format.
+        expect(words(event(true, 0, 'mod', 'NaN'))).toContain(
+            'Ruby では true に % は無く、NoMethodError で止まります。',
+        );
+        expect(words(event(false, 0, 'divide', 'NaN'))).toContain('Ruby では false に / は無く');
+        // Off: the same word of how Ruby does it.
+        expect(words(event(true, 0), jaIntl, false)).toContain(
+            'Ruby では true に / は無く、NoMethodError で止まります。',
+        );
+        expect(words(event(7, false))).toBe(
+            '7 / false: 0 で割ることはできません。ここで止めました。' +
+                'Ruby では数を false で割れず、TypeError で止まります。',
+        );
+        expect(words(event(7, false), enIntl)).toContain(
+            'In Ruby, a number is not divided by false, and it stops with TypeError.',
+        );
+        expect(words(event(7, false), jaHiraIntl)).toContain(
+            'Ruby では かずを false で われず、TypeError で とまります。',
+        );
+        for (const e of [event(true, 0), event(true, 0, 'mod', 'NaN'), event(7, false), event('7.5', false, 'mod')]) {
+            expect(describeRubyViolation(e, targets).rubyStops).toBe(true);
+            expect(words(e)).not.toContain('違反で停止');
+            expect(words(e)).not.toMatch(/Ruby でも|ZeroDivisionError/);
+        }
+        // A string on the left is told first: `"abc" / false` has no / either.
+        expect(words(event('abc', false, 'divide', 'NaN'))).toContain('Ruby では文字列に / は無く');
+    });
+
+    // `(7.5 / 0) / 0` of Ruby is Infinity: a number Infinity or NaN is a Float, divided as a decimal (issue #4175).
+    test('tells a division by 0 of Infinity and NaN as a decimal', () => {
+        const event = (left, operation = 'divide', result = 'Infinity') => ({
+            checkId: 'C3',
+            message: 'divisionByZero',
+            blockId: 'div',
+            values: { operation, left, right: 0, result },
+        });
+        const words = (e, intl = jaIntl, stopped = true) =>
+            rubyRuntimeWarningText(describeRubyViolation(e, targets), intl, { stopped });
+        expect(words(event(Infinity))).toBe(
+            'Infinity / 0: 0 で割ったので、結果は Infinity です。ここで止めました。' +
+                '止めたのは「違反で停止」がオンだからで、Ruby ではここで止まりません。' +
+                'Ruby でも、小数が入っていれば、0 で割る（/）と Infinity になります。',
+        );
+        expect(words(event(Infinity), jaIntl, false)).not.toContain('できません');
+        expect(words(event(Infinity, 'mod', 'NaN'))).toContain('0 で割った余り（%）は NaN になります。');
+        expect(words(event(-Infinity, 'divide', '-Infinity'))).toContain('結果は -Infinity です。');
+        expect(words(event(NaN, 'divide', 'NaN'), enIntl)).toContain('it divided by 0, so the result is NaN.');
+        // NaN on the right (`7 / (0.0 / 0)`): the block reads it as 0 and goes on with Infinity, Ruby gives NaN.
+        const nanRight = { ...event(7), values: { operation: 'divide', left: 7, right: NaN, result: 'Infinity' } };
+        expect(words(nanRight, jaIntl, false)).toContain('結果を Infinity として続けます。');
+        expect(words(nanRight, jaIntl, false)).not.toContain('結果は NaN です');
+    });
+
     test('tells a calculation with a string and how to make it a number in Ruby', () => {
         const event = {
             checkId: 'C4',
@@ -703,7 +777,7 @@ describe('describeRubyViolation', () => {
         const keys = (messages) => Object.keys(messages).filter((key) => key.startsWith('gui.rubyRuntimeWarning.'));
         expect(keys(ja).sort()).toEqual(keys(en).sort());
         expect(keys(jaHira).sort()).toEqual(keys(en).sort());
-        expect(keys(en)).toHaveLength(28);
+        expect(keys(en)).toHaveLength(30);
     });
 });
 
@@ -974,6 +1048,31 @@ describe('rubyExceptionOf (the stop mode)', () => {
         expect(exceptionOf(event('divide', Infinity, 'abc'))).toEqual({
             name: 'TypeError',
             message: "String can't be coerced into Float",
+        });
+    });
+
+    test('a division by 0 of true is NoMethodError, by false TypeError (issue #4175)', () => {
+        const event = (operation, left, right) => ({
+            checkId: 'C3',
+            message: 'divisionByZero',
+            blockId: 'div',
+            values: { operation, left, right, result: 'NaN' },
+        });
+        expect(exceptionOf(event('divide', true, 0))).toEqual({
+            name: 'NoMethodError',
+            message: "undefined method '/' for true",
+        });
+        expect(exceptionOf(event('mod', false, 0))).toEqual({
+            name: 'NoMethodError',
+            message: "undefined method '%' for false",
+        });
+        expect(exceptionOf(event('divide', 7, false))).toEqual({
+            name: 'TypeError',
+            message: "false can't be coerced into Integer",
+        });
+        expect(exceptionOf(event('mod', 7.5, false))).toEqual({
+            name: 'TypeError',
+            message: "false can't be coerced into Float",
         });
     });
 

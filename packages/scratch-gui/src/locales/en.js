@@ -2580,6 +2580,10 @@ export default {
         'In Ruby, a string is not read as a number: make it a number with .to_i or .to_f before calculating.',
     'gui.rubyRuntimeWarning.rubyToI': 'In Ruby, it reads the digits at the start and gives {ruby}.',
     'gui.rubyRuntimeWarning.rubyNoMethodError': 'In Ruby, a string has no {method}, and it stops with NoMethodError.',
+    'gui.rubyRuntimeWarning.rubyBooleanNoMethodError':
+        'In Ruby, {value} has no {method}, and it stops with NoMethodError.',
+    'gui.rubyRuntimeWarning.rubyBooleanTypeError':
+        'In Ruby, a number is not divided by {value}, and it stops with TypeError.',
     'gui.rubyRuntimeWarning.rubyDomainError': 'In Ruby, it stops with Math::DomainError.',
     'gui.rubyRuntimeWarning.rubyRandom':
         'In Ruby, rand({n}) {kind, select, decimal {gives a decimal from 0 up to 1.} zero {gives 0.} pair {picks 0 or 1.} other {picks an integer from 0 to {to}.}}',

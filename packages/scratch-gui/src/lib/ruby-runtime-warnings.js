@@ -176,6 +176,18 @@ const messages = defineMessages({
         description:
             'Added to a runtime warning of the Ruby mode: a string of Ruby has no method such as floor or / (check C3, C5)',
     },
+    rubyBooleanNoMethodError: {
+        id: 'gui.rubyRuntimeWarning.rubyBooleanNoMethodError',
+        defaultMessage: 'In Ruby, {value} has no {method}, and it stops with NoMethodError.',
+        description:
+            'Added to a runtime warning of the Ruby mode: true and false of Ruby have no / and %, such as true / 0 (check C3)',
+    },
+    rubyBooleanTypeError: {
+        id: 'gui.rubyRuntimeWarning.rubyBooleanTypeError',
+        defaultMessage: 'In Ruby, a number is not divided by {value}, and it stops with TypeError.',
+        description:
+            'Added to a runtime warning of the Ruby mode: Ruby does not divide a number by true or false, such as 7 / false (check C3)',
+    },
     rubyDomainError: {
         id: 'gui.rubyRuntimeWarning.rubyDomainError',
         defaultMessage: 'In Ruby, it stops with Math::DomainError.',
@@ -525,10 +537,12 @@ DESCRIBERS.divisionByZero = (event) => {
     // Only an integer stops: `7.5 / 0` and `7 / 0.0` are Infinity (`%` NaN) in Ruby as well, so the
     // warning does not say it "cannot divide" (issue #4105). The result is what Ruby gives, also when
     // the stop mode stopped before the block gave it: `/` and `%` of JavaScript give the same.
-    // A number the block got that is not finite (Infinity, -Infinity, NaN: `@inf = 7.5 / 0` then `@inf / 0`)
-    // is a Float of Ruby, which divides by 0 as a decimal does: `Float::INFINITY / 0` is Infinity (issue #4174).
-    const isRubyFloat = (value) => isRubyNumber(value) || typeof value === 'number';
-    const decimal = !stops && isRubyFloat(left) && isRubyFloat(right);
+    // A number the block got that is not finite (Infinity, -Infinity, NaN: `(7.5 / 0) / 0`, `@inf = 7.5 / 0` then
+    // `@inf / 0`) is a Float of Ruby, which divides by 0 as a decimal does: `Float::INFINITY / 0` is Infinity
+    // (issues #4174, #4175). Only on the left: NaN on the right (`7 / (0.0 / 0)`) is read as 0 by the block,
+    // which goes on with Infinity, while Ruby gives NaN, so it is not told as the same result.
+    const isFloat = (value) => isRubyNumber(value) || typeof value === 'number';
+    const decimal = !stops && isFloat(left) && isRubyNumber(right);
     const result = decimal
         ? String(operation === 'mod' ? Number(left) % Number(right) : Number(left) / Number(right))
         : String(event.values.result);
@@ -537,12 +551,28 @@ DESCRIBERS.divisionByZero = (event) => {
     // The side that is a string not a number (`"abc" / 0`): Ruby does not divide it by 0 at all (issue #4129).
     // Only a string: a number the block got is a Float of Ruby, also Infinity and NaN (`(7.5 / 0) / 0`).
     const isText = (value) => typeof value === 'string' && !isRubyNumber(value);
+    // true and false (`(1 < 2) / 0`) are not numbers in Ruby either, and have neither / nor % (issue #4175).
+    const isBoolean = (value) => typeof value === 'boolean';
     let notNumber = null;
-    if (isText(left)) notNumber = 'left';
-    else if (isText(right)) notNumber = 'right';
+    let notNumberKind = null;
+    if (isText(left) || isBoolean(left)) notNumber = 'left';
+    else if (isText(right) || isBoolean(right)) notNumber = 'right';
+    const notNumberValue = notNumber ? (notNumber === 'left' ? left : right) : null;
+    if (notNumber) notNumberKind = isBoolean(notNumberValue) ? 'boolean' : 'string';
     if (stops) note = { message: messages.rubyZeroDivisionError, values: { operation } };
     if (decimal) note = { message: messages.rubyDecimalDivision, values: { operation, result } };
-    if (notNumber === 'left' && operation === 'divide') {
+    if (notNumberKind === 'boolean') {
+        const value = String(notNumberValue);
+        // `true / 0` and `true % 0` of Ruby stop with NoMethodError, `7 / false` with TypeError.
+        note =
+            notNumber === 'left'
+                ? {
+                      message: messages.rubyBooleanNoMethodError,
+                      values: { value, method: OPERATORS[operation] },
+                  }
+                : { message: messages.rubyBooleanTypeError, values: { value } };
+        rubyStops = true;
+    } else if (notNumber === 'left' && operation === 'divide') {
         // A string has no `/`: `"abc" / 0` of Ruby stops with NoMethodError.
         note = { message: messages.rubyNoMethodError, values: { method: '/' } };
         rubyStops = true;
@@ -559,6 +589,9 @@ DESCRIBERS.divisionByZero = (event) => {
         note,
         rubyStops,
         notNumber,
+        notNumberKind,
+        notNumberValue,
+        operator: OPERATORS[operation],
         leftInteger: isRubyInteger(left),
     };
 };
@@ -808,6 +841,17 @@ const rubyExceptionOf = (described) => {
             }
             return RUNTIME_ERROR;
         case 'C3':
+            if (described.notNumberKind === 'boolean') {
+                const value = String(described.notNumberValue);
+                if (described.notNumber === 'left') {
+                    return {
+                        name: 'NoMethodError',
+                        message: `undefined method '${described.operator}' for ${value}`,
+                    };
+                }
+                const kind = described.leftInteger ? 'Integer' : 'Float';
+                return { name: 'TypeError', message: `${value} can't be coerced into ${kind}` };
+            }
             if (described.notNumber === 'left' && described.rubyStops) {
                 return { name: 'NoMethodError', message: "undefined method '/' for an instance of String" };
             }

@@ -2948,6 +2948,9 @@ export default {
         'Ruby では文字列を数として読みません。.to_i や .to_f で数にしてから計算します。',
     'gui.rubyRuntimeWarning.rubyToI': 'Ruby では先頭の数字を読んで {ruby} になります。',
     'gui.rubyRuntimeWarning.rubyNoMethodError': 'Ruby では文字列に {method} は無く、NoMethodError で止まります。',
+    'gui.rubyRuntimeWarning.rubyBooleanNoMethodError':
+        'Ruby では {value} に {method} は無く、NoMethodError で止まります。',
+    'gui.rubyRuntimeWarning.rubyBooleanTypeError': 'Ruby では数を {value} で割れず、TypeError で止まります。',
     'gui.rubyRuntimeWarning.rubyDomainError': 'Ruby では Math::DomainError で止まります。',
     'gui.rubyRuntimeWarning.rubyRandom':
         'Ruby では rand({n}) は {kind, select, decimal {0 以上 1 未満の小数になります。} zero {0 になります。} pair {0 か 1 の整数になります。} other {0 から {to} までの整数になります。}}',

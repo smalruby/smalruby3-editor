@@ -3017,6 +3017,9 @@ export default {
     'gui.rubyRuntimeWarning.rubyToI': 'Ruby では せんとうの すうじを よんで {ruby} に なります。',
     'gui.rubyRuntimeWarning.rubyNoMethodError':
         'Ruby では もじれつに {method} は なく、NoMethodError で とまります。',
+    'gui.rubyRuntimeWarning.rubyBooleanNoMethodError':
+        'Ruby では {value} に {method} は なく、NoMethodError で とまります。',
+    'gui.rubyRuntimeWarning.rubyBooleanTypeError': 'Ruby では かずを {value} で われず、TypeError で とまります。',
     'gui.rubyRuntimeWarning.rubyDomainError': 'Ruby では Math::DomainError で とまります。',
     'gui.rubyRuntimeWarning.rubyRandom':
         'Ruby では rand({n}) は {kind, select, decimal {0 いじょう 1 みまんの しょうすうに なります。} zero {0 に なります。} pair {0 か 1 の せいすうに なります。} other {0 から {to} までの せいすうに なります。}}',
