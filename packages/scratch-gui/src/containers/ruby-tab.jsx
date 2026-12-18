@@ -470,9 +470,10 @@ const RubyTab = (props) => {
     autoCorrectSettingsRef.current = autoCorrectSettings;
     const activeTabIndexRef = useRef(activeTabIndex);
     activeTabIndexRef.current = activeTabIndex;
-    // True while a badge on the stage goes to the line of another sprite (Issue #4054): the code of
+    // Set while a badge on the stage goes to the line of another sprite (Issue #4054): the code of
     // that sprite coming into the editor clears the errors, which must not take the focus either.
-    const goingFromStageBadgeRef = useRef(false);
+    // It holds the press, so that the end of an earlier press does not clear a later one.
+    const goingFromStageBadgeRef = useRef(null);
     const onChangeRef = useRef(onChange);
     onChangeRef.current = onChange;
     const intlRef = useRef(intl);
@@ -1008,9 +1009,10 @@ const RubyTab = (props) => {
         }
         // The badge of another sprite switches the editor to it: the errors cleared then keep the
         // focus off the editor too, until the line is shown.
-        goingFromStageBadgeRef.current = true;
+        const press = runtimeWarningFocus;
+        goingFromStageBadgeRef.current = press;
         Promise.resolve(rubyWarningsRef.current.goToRow(row.key, { focus: false })).finally(() => {
-            goingFromStageBadgeRef.current = false;
+            if (goingFromStageBadgeRef.current === press) goingFromStageBadgeRef.current = null;
         });
     }, [runtimeWarningFocus]);
 
