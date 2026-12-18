@@ -153,6 +153,8 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 
 ### (4) 人間の答えを受けて反映する
 
+- 直しの Issue の本文に NG の直し方の案を書くとき、その案がその場で状態を書き換えるもの（移る・切りかえる・行に印を足す）なら、
+  影響の範囲（読み書きする所・いつ消えるか・別の経路・受け入れる振る舞い）も書く（`.claude/rules/state-change-impact.md`）。
 - 直しの Issue が要るなら、**その場で AI が作る**（`bin/bot-gh issue create`）:
   - **NG（(b)）**: この EPIC の topic 宛て。本文の行頭に `autopilot-base: <topic>`、EPIC の sub-issue にする（GraphQL の `addSubIssue`）。
   - **後回し（(a)）**: 本文に「EPIC #N のリリース確認の Rn で見つけた」と書いて Issue を作り（`autopilot-base:` は書かない）、

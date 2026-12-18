@@ -169,7 +169,9 @@ export function todayLessonSortDate(
 /**
  * ［いまの様子］: 参加の行を席番号ごとにまとめ、1 時間以内でいちばん新しい課題を返す。
  * ニックネームは返さない（出席番号だけ）。
- * @param rows - クラスの課題の参加の行（classroomId / memberId / lastActiveAt / kicked）
+ * 一覧から別の課題へ移った前の課題の行（`movedAt` あり・#4030）は数えない。前の課題のトークンは生きているので、
+ * 別のブラウザの前の画面が verify-session を呼ぶと、その行の `lastActiveAt` が新しくなるため。
+ * @param rows - クラスの課題の参加の行（classroomId / memberId / lastActiveAt / kicked / movedAt）
  * @param nowMs - いまの時刻（ミリ秒）
  * @returns 席番号の順の `{seatNumber, classroomId, lastActiveAt}`
  */
@@ -180,6 +182,7 @@ export function latestPresenceBySeat(
   const bySeat = new Map<number, { seatNumber: number; classroomId: string; lastActiveAt: string }>();
   for (const row of rows) {
     if (row.kicked === true) continue;
+    if (row.movedAt !== undefined && row.movedAt !== null) continue;
     const m = /^seat-(\d+)$/.exec(String(row.memberId || ''));
     if (!m) continue;
     const lastActiveAt = typeof row.lastActiveAt === 'string' ? row.lastActiveAt : '';

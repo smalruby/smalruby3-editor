@@ -118,6 +118,8 @@ bin/bot-gh pr edit <PR> --repo smalruby/smalruby3-editor --remove-label "🙋 HI
   PR のブランチ `topic/autopilot-<N>` の差分を読む:
   `git -C <wt> log --oneline origin/<base>..HEAD`・`git -C <wt> diff origin/<base>...HEAD`。
   worker の途中の結果（`tmp/autopilot-result-<N>.json`・`tmp/autopilot-continuation-<N>.md`）があれば読む。
+- 人間に案・質問を出すとき、その案がその場で状態を書き換えるもの（移る・切りかえる・行に印を足す）なら、先に影響の範囲を
+  調べて添える（`.claude/rules/state-change-impact.md`）。worker の出した案に無ければ、ここで調べて足す。
 - 直しは TDD（RED → GREEN）。ローカルで流すのは関係するテストファイルだけと `bin/lint-changed`
   （`CLAUDE.md` の「ローカルで流すテストの範囲」・`.claude/rules/parallel-work.md`）。
 - コミットと push は Bot: `bin/bot-git commit ...`・`bin/autopilot-push --base <base>`（workflow のファイルを含むなら

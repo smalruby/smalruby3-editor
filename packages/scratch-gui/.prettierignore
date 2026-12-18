@@ -497,6 +497,7 @@ src/lib/*
 !src/lib/use-extension-loaded.js
 !src/lib/use-is-narrow-screen.js
 !src/lib/version-checker.js
+!src/lib/build-info.js
 !src/lib/update-notification.js
 !src/lib/tutorial-url-analytics.js
 !src/lib/url-query.js
@@ -1093,6 +1094,7 @@ test/unit/lib/*
 !test/unit/lib/smalruby-original-sprites.test.js
 !test/unit/lib/setup-prism.js
 !test/unit/lib/version-checker.test.js
+!test/unit/lib/build-info.test.js
 !test/unit/lib/audio-buffer-player.test.js
 !test/unit/lib/tutorial-from-url-analytics.test.js
 !test/unit/lib/tutorial-url-analytics.test.js

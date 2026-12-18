@@ -1956,6 +1956,8 @@ async function handleListMembers(identity: TeacherIdentity, classroomId: string)
       role: item.role,
       joinedAt: item.joinedAt,
       lastActiveAt: item.lastActiveAt || null,
+      // 一覧から別の課題へ移った前の課題の行（#4030）。任意フィールド。GUI は着席に数えない
+      movedAt: typeof item.movedAt === 'string' ? item.movedAt : null,
       hasSubmission: !!submission,
       submissionStatus: submission?.status || null,
       submittedAt: submission?.submittedAt || null,
@@ -4184,6 +4186,35 @@ async function handleMakeTodayLesson(
   };
 }
 
+/**
+ * 一覧から別の課題へ移ったあと、前の課題の自分の行に「移った」印 `movedAt` を書く（#4030）。
+ * 前の行とトークンは、同じ印（classSeatId）で戻れるように残すので、前の画面の verify-session が
+ * `lastActiveAt` を新しくしても、［いまの様子］（presence）が前の課題に数えないようにする。
+ * 印は、戻る移動・参加し直し（行をまるごと書き直す Put）と、席を立つ（行を消す）で自然に消える。
+ * 付随の書き込みなので fail-open: 条件で断られた（そのあいだに席を立った・kick された・別の生徒が座った）
+ * ときは何もせず、ほかの失敗もログだけ残して、移動そのものは成功として返す。
+ * @param classroomId - 前の課題
+ * @param memberId - 席（seat-NN）
+ * @param sessionToken - 前の課題のセッション
+ * @param now - 移った時刻（ISO 8601）
+ */
+async function markMembershipMoved(
+  classroomId: string, memberId: string, sessionToken: string, now: string,
+): Promise<void> {
+  try {
+    await docClient.send(new UpdateCommand({
+      TableName: MEMBERSHIPS_TABLE,
+      Key: { classroomId, memberId },
+      UpdateExpression: 'SET movedAt = :now',
+      ConditionExpression: 'sessionToken = :st AND (attribute_not_exists(kicked) OR kicked <> :true)',
+      ExpressionAttributeValues: { ':now': now, ':st': sessionToken, ':true': true },
+    }));
+  } catch (err: unknown) {
+    if ((err as { name?: string })?.name === 'ConditionalCheckFailedException') return;
+    console.error('movedAt update failed (ignored):', err);
+  }
+}
+
 async function handleSwitchClassroom(
   sessionToken: string, classroomId: string, body: Record<string, unknown>,
 ): Promise<APIGatewayProxyStructuredResultV2> {
@@ -4262,6 +4293,7 @@ async function handleSwitchClassroom(
   }
   const wasOccupied = !!old && old.kicked !== true;
   await adjustUnreturnedCountOnOccupancy(targetId, memberId, wasOccupied, true);
+  await markMembershipMoved(classroomId, memberId, sessionToken, now);
 
   return {
     statusCode: 200,
@@ -4352,7 +4384,7 @@ async function handleGetGroupPresence(
     TableName: MEMBERSHIPS_TABLE,
     KeyConditionExpression: 'classroomId = :cid',
     ExpressionAttributeValues: { ':cid': item.classroomId },
-    ProjectionExpression: 'classroomId, memberId, lastActiveAt, kicked',
+    ProjectionExpression: 'classroomId, memberId, lastActiveAt, kicked, movedAt',
   })))).flat();
   return {
     statusCode: 200,
