@@ -26,7 +26,7 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 | **人間の回**（AI の回が終わった次の round から） | **人間とセッションの AI が組ごとに**進める（このスキルの「1.」〜「3.」）。AI がホストの Chrome（headful）で画面を動かして人間に見せながら、**観点ごとに画面を撮って確認ページに載せる**。人間は確認ページで、画面を見ながら観点を判定する | **相談するもの・AI では確かめられないもの・最後の通しの確認**の 3 つだけ。AI が直して確かめたものは仕様として扱い、載せない。上限に届いて終わったときは、残っている NG を冒頭に書く | 人間の目での最終の確認 |
 
 - 「回」は autopilot の round（観点のコメントの `round=N`）と同じ数。AI の回かどうかは `release-check.js` の `isAiReleaseRound`
-  （`aiReleaseEndRound` が、AI の結果の NG が 0 の round か上限の round を返す）。
+  （`aiReleaseEndRound` が、AI の結果の NG が 0 の round か上限の round を返す。AI の回からやり直したときは、目印の round から数える・#3944）。
   仕組みの正は `tools/autopilot/prompts/autopilot-release-check.md` の「1.5 AI が確かめる」と `docs/autopilot/README.md` の「回ごとの進め方」。
   相談するか AI のおすすめで進めるかの線引きの正は `docs/autopilot/README.md` の「リリース確認の線引き」。
 - 人間の回の 2 回目より後（人間の回で NG が出て直したあと）は、同じ形で進める。ただし、前の回で人間が OK と答え、そのあとの直しが
@@ -40,6 +40,16 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
   下の「autopilot を使えないとき」の形で AI の回を代わりに行ってよい。
 - 人間の回を始める前に、AI の回の結果（トラッカーの「AI（autopilot）がプレビューで確かめた」のコメント）と、観点のコメントの
   冒頭にある「人間に見てほしいこと」「直しきれなかった NG」を読み、組の予告に入れる。
+- **AI の回からやり直す**（#3944）: 人間の回に入った EPIC で、AI でも確かめられる観点が多く残っている・古い決まり（後回しあり）で
+  AI の回を終えた、などのときは、人間に相談する前に AI の回からやり直させる。セッションの AI は次の手順で行う:
+  1. モニターで EPIC が Release Check・🙋 あり・人間の回であることと、worker が走っていないことを確かめる。
+  2. `tools/autopilot/bin/release-ai-redo <EPIC>` を流す（daemon の `POST /release-check/ai-redo`。モニターの行の ⋯
+     「🔁 AI の回からやり直す」と同じ）。daemon がトラッカーに `<!-- autopilot-release-ai-redo from=N -->` を書いて 🙋 を外す。
+     出力の `from` が、やり直しの最初の AI の回の round。
+  3. 人間にまだ**送っていない**確認ページの答えがあれば、やり直しでは使わないことを伝える（送った答えは引き継ぐ）。
+     送りたい答えがあれば、2. の前に送ってもらう。
+  4. あとは autopilot が AI の回を NG が 0 になるまで（上限は N から 4 回）進め、人間の回の観点を 3 つにまとめ直して 🙋 で返す。
+     そのあいだ、このスキルで AI の回の答えを書かない。
 - 人間の答えが AI のおすすめと違ったときは、理由を「次からはこう考える」の 1 行にして、ペルソナの学びとしてためる
   （`tools/autopilot/bin/autopilot-learn --root /app --kind persona ...`。たまったらモニターの「📚 学び」で
   `docs/personas/README.md` の「人間の判断から分かったこと」に PR で足す・#3911 の Q6）。

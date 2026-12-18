@@ -5017,6 +5017,7 @@ function findMonitorQuestionsComments(comments, issue) {
  */
 function renderMonitorQuestionsComment(issue, round, questions, opts = {}) {
     const qs = questions || [];
+    if (opts.assist) return renderAssistComment(issue, round, qs, opts);
     const lines = [
         monitorQuestionsMarker(issue, round),
         `**🙋 autopilot からの質問**（${sanitizeForSurface(opts.phase || '', 40) || '-'}・${qs.length} 問）`,
@@ -5030,6 +5031,73 @@ function renderMonitorQuestionsComment(issue, round, questions, opts = {}) {
             const desc = o.desc ? ` — ${sanitizeForSurface(o.desc, 300)}` : '';
             const rec = q.recommended === o.key ? ' **（おすすめ）**' : '';
             lines.push(`- \`${o.key}\` ${sanitizeForSurface(o.label, 200)}${desc}${rec}`);
+        }
+    }
+    return lines.join('\n');
+}
+
+/** 頼み（assist）を質問の置き場に載せるときの質問 ID（#3821） */
+const ASSIST_QUESTION_ID = 'assist';
+
+/** 頼みの種類の名前（Issue のコメント・モニター・答えのファイルで同じ言い方にする） */
+const ASSIST_KIND_LABELS = { human: '人間の手が要る', session: 'セッションで一緒に' };
+
+/**
+ * worker の頼み（結果の `assist`）を、質問の置き場に載せる 1 問の質問にする（純粋関数・#3821）。
+ * 状態を増やさず、「済んだ」「AI のおすすめで進めて」をいまの答えの道（POST /answer → 🙋 を外す →
+ * 次の worker に AUTOPILOT_ANSWERS_FILE）でそのまま通すため。推奨は付けない（人間が済ませる前に
+ * 「AI の推奨で進める」で進まないように）。
+ * @param {object} assist 検証済みの assist
+ * @returns {object[]} questions
+ */
+function assistToQuestions(assist) {
+    const a = assist || {};
+    const options = [{
+        key: 'done',
+        label: a.kind === 'session' ? 'セッションで済ませた' : '済んだ（人間が済ませた）',
+        ...(a.doneSay ? { desc: a.doneSay } : {}),
+    }];
+    if (a.fallback) options.push({ key: 'fallback', label: 'AI のおすすめで進めて', desc: a.fallback });
+    return [{ id: ASSIST_QUESTION_ID, text: a.what || '', options }];
+}
+
+/**
+ * 頼みのまとめコメントの本文（純粋関数・#3821）。マーカーは質問と同じ（round の数え方と冪等をそろえる）。
+ * worker が書いた文字列は {@link sanitizeForSurface} を通す。
+ * @param {number} issue
+ * @param {number} round
+ * @param {object[]} qs {@link assistToQuestions} の結果
+ * @param {object} opts { phase, reason, assist }
+ * @returns {string}
+ */
+function renderAssistComment(issue, round, qs, opts) {
+    const a = opts.assist;
+    const s = (t, n) => sanitizeForSurface(t || '', n);
+    const kind = ASSIST_KIND_LABELS[a.kind] || a.kind;
+    const est = a.estimateMin ? `・約 ${a.estimateMin} 分` : '';
+    const lines = [
+        monitorQuestionsMarker(issue, round),
+        `**🤝 autopilot から手伝いの頼み**（${s(opts.phase, 40) || '-'}・${kind}${est}）`,
+        '',
+        a.kind === 'session'
+            ? 'モニターの「セッションで一緒にやる」で引き継ぎの文をコピーし、Claude のセッションに貼ってください。セッションの AI が済ませたら、Issue を Sprint Backlog・🙋 なしに戻します。'
+            : 'モニターの「済んだ」で、worker が続きから進めます。GitHub で済ませたときは、済んだことをコメントしてから 🙋 を外してください。',
+        '',
+        `頼み: ${s(a.what)}`,
+    ];
+    if (opts.reason) lines.push(`理由: ${s(opts.reason)}`);
+    if (a.aheadDone) lines.push(`先に進めたこと: ${s(a.aheadDone)}`);
+    if (Array.isArray(a.steps) && a.steps.length) {
+        lines.push('', '### してほしいこと');
+        a.steps.forEach((t, i) => lines.push(`${i + 1}. ${s(t, 300)}`));
+    }
+    if (a.verify) lines.push('', `確かめ方: ${s(a.verify)}`);
+    if (a.doneSay) lines.push(`済んだら: ${s(a.doneSay)}`);
+    for (const q of qs) {
+        lines.push('', `### ${q.id}. 答え方`);
+        for (const o of q.options || []) {
+            const desc = o.desc ? ` — ${s(o.desc, 300)}` : '';
+            lines.push(`- \`${o.key}\` ${s(o.label, 200)}${desc}`);
         }
     }
     return lines.join('\n');
@@ -5347,6 +5415,7 @@ function renderMonitorAnswersForPrompt(issue, entry) {
         '人間がモニターの「答えて先へ進める」で答えました（Issue にも同じ答えのコメントがあります）。',
         'この答えに従って続けてください。もう一度同じことを質問しないでください。',
     ];
+    if (entry.assist) lines.push('', ...assistAnswerLines(entry));
     for (const r of entry.records || []) {
         const q = byId.get(r.q) || { text: '' };
         lines.push('', `## ${r.q}. ${q.text}`);
@@ -5354,6 +5423,22 @@ function renderMonitorAnswersForPrompt(issue, entry) {
         if (r.note) lines.push(`- メモ: ${r.note.replace(/\n/g, '\n  ')}`);
     }
     return `${lines.join('\n')}\n`;
+}
+
+/**
+ * 頼み（assist）への答えを worker に伝える文（純粋関数・#3821）。
+ * @param {object} entry { assist, records }
+ * @returns {string[]}
+ */
+function assistAnswerLines(entry) {
+    const a = entry.assist;
+    const r = (entry.records || []).find((x) => x.q === ASSIST_QUESTION_ID) || {};
+    const kind = ASSIST_KIND_LABELS[a.kind] || a.kind;
+    if (r.key === 'fallback') {
+        return [`頼み（${kind}）は取り下げになりました。頼まずに、AI のおすすめの案で進めてください: ${a.fallback || ''}`];
+    }
+    return [`人間が頼み（${kind}）を済ませました: ${a.what}`,
+        a.verify ? `確かめ方（${a.verify}）で、済んでいるかを先に確かめてから続きを進めてください。` : '済んでいるかを先に確かめてから続きを進めてください。'];
 }
 
 /**
@@ -5366,7 +5451,7 @@ function monitorQuestionsView(entries) {
     return Object.values(entries || {}).filter((e) => e && Array.isArray(e.questions)).map((e) => {
         const answers = e.status === 'answered' ? (e.records || []) : Object.entries(e.drafts || {}).map(([q, d]) => ({ q, ...d }));
         return {
-            issue: e.issue, phase: e.phase || null, round: e.round, reason: e.reason || null,
+            issue: e.issue, phase: e.phase || null, round: e.round, reason: e.reason || null, assist: e.assist || null,
             askedAt: e.askedAt || null, status: e.status || 'open', answeredAt: e.answeredAt || null,
             questions: e.questions, answers,
             answered: answers.length, total: e.questions.length,
@@ -5715,7 +5800,7 @@ function containerGuard(input = {}) {
         inside: false,
         reason: 'autopilot は devcontainer の中でだけ起動します。ここはコンテナの外（ホスト）なので起動しません' +
             '（/.dockerenv も DEVPOD_COMPOSE_PROJECT_NAME も REMOTE_CONTAINERS=true もありません）。' +
-            'devpod ssh でコンテナに入ってから起動してください（.claude/rules/host-handoff.md の「コンテナとホストの役割」）。',
+            'ホスト用の clone の bin/devc enter でコンテナに入ってから起動してください（.claude/rules/host-handoff.md の「コンテナとホストの役割」）。',
     };
 }
 
@@ -5729,7 +5814,7 @@ module.exports = {
     monitorQuestionsMarker,
     monitorAnswerMarker,
     findMonitorQuestionsComments,
-    renderMonitorQuestionsComment,
+    renderMonitorQuestionsComment, assistToQuestions, ASSIST_QUESTION_ID, ASSIST_KIND_LABELS,
     planMonitorQuestionsComment,
     normalizeAskInput,
     normalizeQuestionsRegistration,
