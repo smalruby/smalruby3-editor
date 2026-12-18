@@ -196,7 +196,12 @@ describe('Runtime warnings of the Ruby tab (Issue #2915)', () => {
 
         await driver.executeScript('window.smalruby.vm.greenFlag();');
         await waitForRows(driver, 2);
-        const other = (await warningRows(driver)).find((row) => row.sprite !== firstName);
+        const rows = await warningRows(driver);
+        // The sprite in the editor finds its line the same way on the green flag.
+        const first = rows.find((row) => row.sprite === firstName);
+        expect(first).toBeDefined();
+        expect(first.line).toBe('2');
+        const other = rows.find((row) => row.sprite !== firstName);
         expect(other).toBeDefined();
         expect(other.line).toBe('2');
 
