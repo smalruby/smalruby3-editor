@@ -470,6 +470,49 @@ erDiagram
 
 **着席判定（`lastActiveAt`）:** `lastActiveAt` を更新するのは参加と verify-session（生徒がページを開いたとき・クラスのモーダルを開いたとき）だけで、定期的なハートビートは**送らない**（通信量を増やさないため）。先生の画面は `lastActiveAt` が **1 時間以内**なら「着席中」と表示する目安で、正確さは求めない。席を空ける依頼（kick request）は、先生が教室で本人に確かめてから承認する前提。しきい値は `packages/scratch-gui/src/lib/classroom-presence.js` の 1 か所にまとめてある。verify-session の更新は「行がまだそのセッションのもので kick されていない」ことを条件にしており、退出・kick の直後に届いても行を作り直したり tombstone の TTL を延ばしたりしない（条件を満たさなければ 401）。
 
+### 参加の行のライフサイクルと、読み書きする所
+
+参加の行（`ClassroomMemberships` の `classroomId` + `seat-NN`）に印を足す・書きかえる案を考えるときは、この表で影響の範囲を確かめる
+（決まりは `.claude/rules/state-change-impact.md`）。関数は `infra/smalruby-classroom/lambda/handler.ts` のもの。
+
+**書く所**
+
+| 場所（関数） | 操作 | 書く属性 | 前にあった属性は |
+|---|---|---|---|
+| `handleJoinClassroom`（`POST /classrooms/join`） | Put（席が無い・kick の tombstone なら） | 行のすべて（`displayName`・`sessionToken`・`joinedAt`・`lastActiveAt`・`ttl`・`classSeatId`） | **消える**（行をまるごと書き直す） |
+| `handleSwitchClassroom`（`POST /classrooms/{id}/switch`） | 移る前の行: Update（`classSeatId` が無いときだけ足す）。移った先の行: Put | 移った先の行のすべて（同じ `classSeatId` の行を使い直すときは `joinedAt` だけ引き継ぐ） | 移った先の行は**消える**。移る前の行は**そのまま残る**（下） |
+| `touchMembershipActivity`（verify-session） | Update（条件: `sessionToken` が同じ・kick されていない） | `lastActiveAt`・`ttl` | **残る**（2 つを書きかえるだけ） |
+| `handleDeleteMember`（先生の kick） | Update で tombstone + 別の区画に kick marker を Put | `kicked`・`kickedAt`・`kickJoinCode`・`kickClassName`・`kickSeatNumber`・`ttl`（1 時間） | **残る**（tombstone として 1 時間。次の join / switch の Put で消える） |
+| `DELETE /classrooms/{id}/members/me`（生徒の自主退出・ルーターの中） | Delete | — | **消える**（行ごと） |
+| TTL | DynamoDB が消す | — | 課題の TTL を超えない（`ttlWithinClassroom`） |
+
+**読む所**
+
+| 場所（関数） | 読む属性 | 何に使うか |
+|---|---|---|
+| `verifySessionToken`（GSI `sessionToken-index`） | `sessionToken`・`kicked` など | セッションの確かめ（kick なら 410） |
+| `handleListMembers`（`GET /classrooms/{id}/members`） | `lastActiveAt`・`kicked` ほか | 先生のメンバー一覧。GUI の `isMemberSeated`（`packages/scratch-gui/src/lib/classroom-presence.js`）が `lastActiveAt` で「着席」を決める |
+| `handleGetGroupPresence` → `latestPresenceBySeat`（`class-assignments-lib.ts`） | `lastActiveAt`・`kicked` | 先生の［いまの様子］。席ごとに `lastActiveAt` がいちばん新しい行の課題を出す |
+| `handleLookupClassroom` | `memberId`（`kicked` を除く） | 参加の画面の使用中の席 |
+| `findClassroomWithSeatOccupied` | 行があるか・`kicked` | 退室依頼を出せるか |
+| `handleListPendingKickRequests` | `displayName`・`kicked` | 退室依頼の一覧の、いま座っている生徒 |
+| `handleCreateSwitchKickRequest`・`handleGetSwitchKickRequest` | 行があるか・`kicked` | 移る先の席の退室依頼と、その見張り |
+| `adjustUnreturnedCountOnOccupancy`・`handleUpdateSubmission`（返却） | 行があるか・`kicked`（`isSeatOccupied`） | 返していない数 |
+| `loadSeatClassAssignments`（`GET /classrooms/{id}/class-assignments`） | `classSeatId`・`kicked` | 生徒の課題の一覧の `inProgress` |
+| `hasTaughtAssignment` | 件数（`kicked` を除く） | 授業をしたか（`taught`） |
+| `handleListLessonProgress` | `memberId`・`kicked`・`ttl` | レッスンの進み具合 |
+| smalruby-rubytee-relay の `seat-session.ts` | GSI で `classroomId`・`memberId`・`kicked` | AI の席の確かめ |
+| smalruby-admin の handler | 件数 | 管理画面の課題の詳細 |
+| archiver | 行のすべて | 削除のスナップショット（`kicked#` の区画は飛ばす） |
+
+**課題を移ったあとも、移る前の行とトークンは生きて残る**。同じ `classSeatId` で戻ってきたときに行を使い直すため。
+そのため、移る前の課題のトークンを持つ画面（別のブラウザ・開いたままのタブ）が verify-session を呼ぶと、
+`touchMembershipActivity` が移る前の行の `lastActiveAt` を新しくし、presence とメンバー一覧の両方で移る前の課題に「いる」ように読まれうる。
+移る前の行に何かを足す・変えるときは、**presence とメンバー一覧の 2 つの経路**の両方を見る（片方だけを直すと、もう片方に古い状態が残る）。
+
+**verify-session が呼ばれるとき**: 生徒がページを開いたとき・クラスの画面（モーダル）を開いたとき・提出するとき。定期的には呼ばない。
+そのため `lastActiveAt` は「最後に画面を開いた時刻」の目安で、開いたままの画面が使われ続けているかは分からない。
+
 ### ClassroomKickRequests テーブル (Issue #692)
 
 ```mermaid

@@ -170,6 +170,20 @@ Bot のトークンが取れない（鍵のファイルが無い）など、環�
    "recommended":"a"}]}
 ```
 
+**その場で状態を書き換える案**（移る・切りかえる・行に印を足す・値を書きかえる）を選んでもらうときは、出す前に影響の範囲を調べ
+（`.claude/rules/state-change-impact.md`）、`reason` か Issue の本文に読み書きの表を書き、選択肢の `desc` に**影響の要約**を入れる。
+worker の結果の `questions` も同じ:
+
+```json
+{"reason":"一覧から移ったあと前の課題に「いま」が出る。直し方を決めたい（参加の行を読み書きする所の表は Issue の本文）",
+ "questions":[{"id":"q1","text":"前の課題の参加の行をどう扱いますか",
+   "options":[{"key":"a","label":"前の行に「移った」印を足す",
+     "desc":"影響: presence とメンバー一覧の 2 経路で印を読む。印は戻る移動・入り直しの Put で消える。前の画面は使い続けられる"},
+    {"key":"b","label":"前のトークンを外す",
+     "desc":"影響: 前の画面の verify-session が 401 になる。同じ classSeatId で戻る道が無くなる"}],
+   "recommended":"a"}]}
+```
+
 道具は worker の結果と同じ質問のコメントを Bot 名義で書き（同じ中身は書かない・round は続ける）、daemon の
 `POST /questions`（body `{issue, round, questions, phase, reason, replace?}`）で置き場に載せる。答えたあとの流れは worker の質問と同じ。
 `replace: true`（`bin/autopilot-ask --replace`）は、答え済みでまだ worker に渡していない質問も置き換えてよいと明示する
