@@ -615,6 +615,7 @@ $teacher-screen-padding-top: $space-small;
     cursor: pointer;
 }
 
+/* hover の地はボードの［全作品ダウンロード］と同じ規則にまとめてある（.board-row-retention-download:hover・#4137）。 */
 .expires-at-download:disabled {
     opacity: 0.5;
     cursor: default;
