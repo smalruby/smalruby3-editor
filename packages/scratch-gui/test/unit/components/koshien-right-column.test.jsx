@@ -106,6 +106,27 @@ describe('KoshienRightColumn', () => {
         expect(screen.getByTestId('koshien-right-column-strip')).toContainElement(program);
     });
 
+    // #4117: a long name is cut with "…" in the strip; the title shows the whole name on hover
+    test('the name in the strip has the whole name as its title', () => {
+        const longName = 'とてもとてもとてもながいなまえのスプライトですよ';
+        renderWithIntl(
+            <KoshienRightColumn gameInColumn stageSize="small" targetName={longName}>
+                <div>sprites</div>
+            </KoshienRightColumn>,
+        );
+        const program = screen.getByTestId('koshien-right-column-program');
+        expect(program.querySelector('b')).toHaveAttribute('title', longName);
+    });
+
+    test('no title on the strip while the stage is edited', () => {
+        renderWithIntl(
+            <KoshienRightColumn gameInColumn isStage stageSize="small" targetName="Stage">
+                <div>sprites</div>
+            </KoshienRightColumn>,
+        );
+        expect(screen.getByTestId('koshien-right-column-program').querySelector('[title]')).toBeNull();
+    });
+
     test('the strip link shows the stage and the sprites', () => {
         const onShowStage = jest.fn();
         renderWithIntl(
