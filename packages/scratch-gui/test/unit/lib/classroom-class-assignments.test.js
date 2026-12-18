@@ -555,8 +555,9 @@ describe('classStreamOf (#3810)', () => {
         const stream = streamOf({ ...lessons, todayAssignmentId: 'c2' }, { currentClassroomId: 'c1' });
         expect(stream.today.assignment.classroomId).toBe('c2');
         expect(stream.today.kind).toBe('continue');
-        // c3 (todo) has no record in this seat (#3864): no previous line.
-        expect(stream.previous).toBeNull();
+        // c3 (todo, after the pinned today) is skipped; the lesson before today, 第1時, is the previous (#4141).
+        expect(stream.previous.assignment.classroomId).toBe('c1');
+        expect(stream.previous.isCurrent).toBe(true);
         const worked = {
             ...lessons,
             todayAssignmentId: 'c2',
@@ -578,7 +579,9 @@ describe('classStreamOf (#3810)', () => {
         test('the open assignment after the pinned one is the current line, not the previous one', () => {
             const stream = streamOf(pinnedEarlier, { currentClassroomId: 'c3' });
             expect(stream.today.assignment.classroomId).toBe('c2');
-            expect(stream.previous).toBeNull();
+            // The open c3 is skipped; the worked lesson before the pinned today is the previous (#4141).
+            expect(stream.previous.assignment.classroomId).toBe('c1');
+            expect(stream.previous.isCurrent).toBe(false);
             expect(stream.current).toEqual({
                 assignment: pinnedEarlier.assignments[2],
                 isCurrent: true,
@@ -650,7 +653,9 @@ describe('classStreamOf (#3810)', () => {
         test('the open later session is the current line when the earlier one is pinned as today', () => {
             const stream = streamOf({ ...sameDay, todayAssignmentId: 'd1' }, { currentClassroomId: 'd2', numberOf });
             expect(stream.today.assignment.classroomId).toBe('d1');
-            expect(stream.previous).toBeNull();
+            // The open d2 is skipped, and the seat's worked 第2時 (10/20) before today is the previous line (#4141).
+            expect(stream.previous.assignment.classroomId).toBe('c2');
+            expect(stream.previous.dateLabel).toBe('10/20');
             expect(stream.current.assignment.classroomId).toBe('d2');
             expect(stream.current.dateLabel).toBe('10/27');
         });
@@ -658,7 +663,7 @@ describe('classStreamOf (#3810)', () => {
         test('without a pin, the open later session is the current line, not the previous one', () => {
             const stream = streamOf(sameDay, { currentClassroomId: 'd2', numberOf });
             expect(stream.today.assignment.classroomId).toBe('d1');
-            expect(stream.previous).toBeNull();
+            expect(stream.previous.assignment.classroomId).toBe('c2');
             expect(stream.current.assignment.classroomId).toBe('d2');
         });
 
@@ -666,8 +671,46 @@ describe('classStreamOf (#3810)', () => {
             // By the name 第1時 (d1) comes first and is today, though the server lists it last.
             const stream = streamOf(sameDay, { currentClassroomId: 'd2' });
             expect(stream.today.assignment.classroomId).toBe('d1');
-            expect(stream.previous).toBeNull();
+            expect(stream.previous.assignment.classroomId).toBe('c2');
             expect(stream.current.assignment.classroomId).toBe('d2');
+        });
+
+        test('the open later session skipped, a todo assignment before today still gives no previous (#3864)', () => {
+            // 第2時 (10/20) was not worked on in this seat: no previous line, no going back to 第1時 (10/13).
+            const data = {
+                ...sameDay,
+                assignments: sameDay.assignments.map((a) => (a.classroomId === 'c2' ? { ...a, status: 'todo' } : a)),
+            };
+            for (const todayAssignmentId of [null, 'd1']) {
+                const stream = streamOf({ ...data, todayAssignmentId }, { currentClassroomId: 'd2', numberOf });
+                expect(stream.previous).toBeNull();
+                expect(stream.current.assignment.classroomId).toBe('d2');
+            }
+        });
+
+        test('a later session today not worked on yet is skipped for the worked lesson before today (#4141)', () => {
+            // The seat opens 第1時 (today). 第2時 of the same day is not held yet (todo): the previous is 10/20.
+            const data = {
+                ...sameDay,
+                assignments: sameDay.assignments.map((a) => (a.classroomId === 'd2' ? { ...a, status: 'todo' } : a)),
+            };
+            for (const todayAssignmentId of [null, 'd1']) {
+                const stream = streamOf({ ...data, todayAssignmentId }, { currentClassroomId: 'd1', numberOf });
+                expect(stream.today.assignment.classroomId).toBe('d1');
+                expect(stream.today.isCurrent).toBe(true);
+                expect(stream.previous.assignment.classroomId).toBe('c2');
+                expect(stream.previous.dateLabel).toBe('10/20');
+                expect(stream.current).toBeNull();
+            }
+        });
+
+        test('a later session today the seat worked on stays the previous line, as in #3897', () => {
+            // The seat worked on 第2時 and moved back to 第1時: 第2時 is the last one it worked on.
+            const stream = streamOf(sameDay, { currentClassroomId: 'd1', numberOf });
+            expect(stream.previous.assignment.classroomId).toBe('d2');
+            expect(stream.previous.dateLabel).toBe('10/27');
+            // Not submitted: the line's badge is まだ by design (only whether it was submitted, ui-ux.md).
+            expect(stream.previous.needsSubmit).toBe(true);
         });
 
         test('the open earlier session stays the previous line when the later one is pinned as today', () => {
