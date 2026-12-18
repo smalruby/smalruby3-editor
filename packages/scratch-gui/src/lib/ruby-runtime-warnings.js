@@ -722,6 +722,9 @@ const rubyExceptionOf = (described) => {
             }
             // As `Array#fetch` says it: `a[5]` of Ruby is nil, `a.fetch(5)` stops.
             const length = Number(values.length);
+            const index = Number(described.index);
+            // `a.fetch(-1)` of Ruby is the last item: fetch does not stop where Ruby counts from the end.
+            if (Number.isInteger(index) && index < 0 && index >= -length) return RUNTIME_ERROR;
             return {
                 name: 'IndexError',
                 message: `index ${described.index} outside of array bounds: ${-length}...${length}`,

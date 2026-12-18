@@ -744,6 +744,21 @@ describe('rubyExceptionOf (the stop mode)', () => {
         });
     });
 
+    // `a.fetch(-1)` of Ruby is the last item: a negative index within the array is not IndexError.
+    test('a negative index that Ruby counts from the end is RuntimeError, without the word of fetch', () => {
+        expect(exceptionOf(listEvent('read', 0, 3))).toEqual({ name: 'RuntimeError', message: null });
+        expect(exceptionOf(listEvent('replace', -2, 3))).toEqual({ name: 'RuntimeError', message: null });
+        expect(exceptionOf(listEvent('read', -3, 3))).toEqual({
+            name: 'IndexError',
+            message: 'index -4 outside of array bounds: -3...3',
+        });
+        const words = rubyRuntimeWarningText(describeRubyViolation(listEvent('read', 0, 3), targets), jaIntl, {
+            stopped: true,
+        });
+        expect(words).toContain('Ruby ではここで止まりません。');
+        expect(words).not.toContain('fetch');
+    });
+
     test('a division by 0 of a decimal is RuntimeError (Ruby gives Infinity)', () => {
         const event = {
             checkId: 'C3',
