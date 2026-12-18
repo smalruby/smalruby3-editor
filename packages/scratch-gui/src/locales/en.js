@@ -1405,6 +1405,8 @@ export default {
         'rand({ N }) cannot be used in Smalruby.\nThe n of rand(n) must be an integer of 1 or more (In Ruby, rand({ N }) gives a decimal from 0 up to 1).\nTo get a decimal, write rand.',
     'gui.smalruby3.rubyToBlocksConverter.randomLiteralZero':
         'rand({ N }) cannot be used in Smalruby.\nThe n of rand(n) must be an integer of 1 or more (In Ruby, rand({ N }) is always 0).',
+    'gui.smalruby3.rubyToBlocksConverter.randomLiteralPair':
+        'rand({ N }) cannot be used in Smalruby.\nThe n of rand(n) must be an integer of 1 or more (In Ruby, rand({ N }) picks 0 or 1).',
     'gui.smalruby3.rubyToBlocksConverter.randomLiteralInteger':
         'rand({ N }) cannot be used in Smalruby.\nThe n of rand(n) must be an integer of 1 or more (In Ruby, rand({ N }) picks an integer from 0 to { TO }).',
     'gui.smalruby3.rubyToBlocksConverter.arrayLiteralReceiver':

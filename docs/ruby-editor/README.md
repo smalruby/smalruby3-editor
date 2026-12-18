@@ -101,10 +101,10 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
     `go_to("x")`・`touching?("x")` など）か、メッセージを受け取るスクリプトが無い（`broadcast("x")`。メッシュを読み込んだ作品では、ほかのコンピューターが受け取ることがあるので知らせない）。
   - 文の例: `switch_costume("ない名前"): コスチューム "ない名前" はありません。何もせずに続けます。`・
     `create_clone("_myself_"): クローンは 300 個までです。もう 300 個あるので、クローンを作らずに続けます。`
-- **Ruby では正しいがブロックにできない直書きの `rand(n)`**: n を 1 以上の整数でない数で直書きした `rand(0)`・`rand(-5)`・`rand(0.5)`・`rand(1.5)` は、
+- **Ruby では正しいがブロックにできない直書きの `rand(n)`**: n を 1 以上の整数でない数で直書きした `rand(0)`・`rand(-5)`・`rand(0.5)`・`rand(1.5)`・`rand(2.5)` は、
   実行の前のブロックにするときに、一般の「命令がまちがっています」ではなく専用の文で知らせる
   （「rand(0) はスモウルビーでは使えません。rand(n) の n は 1 以上の整数にします（Ruby の rand(0) は 0 以上 1 未満の小数）。小数がほしいときは rand と書きます。」。
-  `rand(-5)` は「Ruby の rand(-5) は 0 から 4 までの整数」、`rand(1.5)`・`rand(-1.5)` は「Ruby の rand(1.5) はいつも 0」。翻訳キーは `gui.smalruby3.rubyToBlocksConverter.randomLiteralDecimal` / `randomLiteralZero` / `randomLiteralInteger`）。
+  `rand(-5)` は「Ruby の rand(-5) は 0 から 4 までの整数」、`rand(1.5)`・`rand(-1.5)` は「Ruby の rand(1.5) はいつも 0」、`rand(2.5)`・`rand(-2)` は実行したときの C7 の文と同じく「Ruby の rand(2.5) は 0 か 1 の整数」。翻訳キーは `gui.smalruby3.rubyToBlocksConverter.randomLiteralDecimal` / `randomLiteralZero` / `randomLiteralPair` / `randomLiteralInteger`）。
   変数で渡した `rand(@n)` はブロックにして、実行したときに C7 で知らせる（n が 1.5 のような 1 以上の小数のときも。ブロックは 0 から 0.5 までの小数を選ぶが、Ruby の `rand(1.5)` は 0）。
 - **入れる時**: ルビータブの実行ボタン、またはルビータブを開いているときの緑の旗。ハット（`when_flag_clicked` など）・
   メッセージ・クローンで動くスクリプトも、そのあいだは全部見張る。

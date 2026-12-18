@@ -9,6 +9,9 @@ import { dnclToRuby } from '../../../../src/lib/dncl/dncl-to-ruby';
 import { rubyToDncl } from '../../../../src/lib/dncl/ruby-to-dncl';
 import { loadPrism } from '../../../../src/lib/prism-parser';
 import RubyGenerator from '../../../../src/lib/ruby-generator';
+import en from '../../../../src/locales/en';
+import ja from '../../../../src/locales/ja';
+import jaHira from '../../../../src/locales/ja-Hira';
 import {
     blockTrees,
     makeSpriteTarget,
@@ -133,7 +136,12 @@ describe('Ruby Roundtrip: rand(n) with an integer (issue #2042)', () => {
         // A size of 1 gives 0, not "an integer from 0 to 0" (#4131).
         ['1.5', 'rand(1.5)', /rand\(1\.5\) cannot be used.*In Ruby, rand\(1\.5\) is always 0\)/s],
         ['-1.5', 'rand(-1.5)', /rand\(-1\.5\) cannot be used.*In Ruby, rand\(-1\.5\) is always 0\)/s],
-        ['2.5', 'rand(2.5)', /rand\(2\.5\) cannot be used.*In Ruby, rand\(2\.5\) picks an integer from 0 to 1\)/s],
+        // A size of 2 gives 0 or 1: the same words as the runtime warning and the spec (#4176).
+        ['2.5', 'rand(2.5)', /rand\(2\.5\) cannot be used.*In Ruby, rand\(2\.5\) picks 0 or 1\)/s],
+        ['-2.5', 'rand(-2.5)', /rand\(-2\.5\) cannot be used.*In Ruby, rand\(-2\.5\) picks 0 or 1\)/s],
+        ['-2', 'rand(-2)', /rand\(-2\) cannot be used.*In Ruby, rand\(-2\) picks 0 or 1\)/s],
+        ['2.0', 'rand(2.0)', /rand\(2\.0\) cannot be used.*In Ruby, rand\(2\.0\) picks 0 or 1\)/s],
+        ['3.5', 'rand(3.5)', /rand\(3\.5\) cannot be used.*In Ruby, rand\(3\.5\) picks an integer from 0 to 2\)/s],
         [
             '10.0',
             'rand(10.0)',
@@ -153,6 +161,20 @@ describe('Ruby Roundtrip: rand(n) with an integer (issue #2042)', () => {
         const converter = makeConverter(target, runtime, { version: '2' });
         await converter.targetCodeToBlocks(target, 'say(rand(-5))');
         expect(converter.errors[0].text).not.toMatch(/write rand/);
+    });
+});
+
+describe('the words of rand(n) whose n has 2 as the size of its integer part (issue #4176)', () => {
+    // The runtime warning says "0 か 1 の整数" (`pair` of gui.rubyRuntimeWarnings), so the error of
+    // a literal says the same in every language, not "an integer from 0 to 1".
+    test.each([
+        ['en', en, /picks 0 or 1\)/],
+        ['ja', ja, /（Ruby の rand\(\{ N \}\) は 0 か 1 の整数）。$/],
+        ['ja-Hira', jaHira, /（Ruby の rand\(\{ N \}\) は 0 か 1 のせいすう）。$/],
+    ])('%s', (_name, locale, text) => {
+        const message = locale['gui.smalruby3.rubyToBlocksConverter.randomLiteralPair'];
+        expect(message).toMatch(text);
+        expect(message).not.toMatch(/\{ TO \}/);
     });
 });
 

@@ -1636,6 +1636,8 @@ export default {
         'rand({ N }) はスモウルビーでは使えません。\nrand(n) の n は 1 以上の整数にします（Ruby の rand({ N }) は 0 以上 1 未満の小数）。\n小数がほしいときは rand と書きます。',
     'gui.smalruby3.rubyToBlocksConverter.randomLiteralZero':
         'rand({ N }) はスモウルビーでは使えません。\nrand(n) の n は 1 以上の整数にします（Ruby の rand({ N }) はいつも 0）。',
+    'gui.smalruby3.rubyToBlocksConverter.randomLiteralPair':
+        'rand({ N }) はスモウルビーでは使えません。\nrand(n) の n は 1 以上の整数にします（Ruby の rand({ N }) は 0 か 1 の整数）。',
     'gui.smalruby3.rubyToBlocksConverter.randomLiteralInteger':
         'rand({ N }) はスモウルビーでは使えません。\nrand(n) の n は 1 以上の整数にします（Ruby の rand({ N }) は 0 から { TO } までの整数）。',
     'gui.smalruby3.rubyToBlocksConverter.arrayLiteralReceiver':
