@@ -37,12 +37,12 @@ description: autopilot の総合サポート。初期設定（必要情報のイ
 **認証が有効なら Claude が自分で daemon を起動する**（Bot の鍵を置くのだけは人間 —
 末尾「起動/再起動は Claude が実行してよい」を参照）。
 
-> **ホストでは起動しない**（#2923）: autopilot は devcontainer（devpod）の中でだけ動かす。
+> **ホストでは起動しない**（#2923）: autopilot は devcontainer の中でだけ動かす。
 > ホストには本番のデータ・admin の権限・`cdk deploy` の資格があるので、公開リポジトリの文を読んで動く
 > autopilot を置かない（決まりの正は `.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
 > `cli.js`（`daemon`・各フェーズ）・`autopilot-supervise`・下の `tmp/autopilot_up.sh` は、
 > `/.dockerenv` も `DEVPOD_COMPOSE_PROJECT_NAME` も `REMOTE_CONTAINERS=true` も無ければ理由を出して止まる。外せる口は無い。
-> ホストで頼まれたら、起動せずに `devpod ssh` でコンテナに入ってからにするよう返す。
+> ホストで頼まれたら、起動せずに、ホスト用の clone の `bin/devc enter` でコンテナに入ってからにするよう返す。
 
 ### A-1. 前提チェック（揃っているものはスキップ）
 

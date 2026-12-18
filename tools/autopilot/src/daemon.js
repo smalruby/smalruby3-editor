@@ -154,6 +154,7 @@ const {
 const { epicTopicBranch } = require('./release-merge');
 // EPIC ごとの進み具合と現在地（#2388）。判断は epic-summary.js / current-status.js、I/O は current-status-job.js
 const { buildStatusMaterial, groupItemsByEpic } = require('./epic-summary');
+const { topicFastForwardPlan } = require('./epic-followup');
 const currentStatusJob = require('./current-status-job');
 // モニターで答える（ui-policy §8 の U1・U2）。判断は phases.js、置き場・HTTP・GitHub のつなぎは monitor-answers.js
 const monitorAnswers = require('./monitor-answers');
@@ -180,6 +181,39 @@ async function ensureWorktree(issue, pr, base) {
     await execFileP(WORKTREE_BIN, args, { maxBuffer: 16 * 1024 * 1024 });
     const { stdout } = await execFileP(WORKTREE_BIN, ['path', String(issue)], { encoding: 'utf8' });
     return stdout.trim();
+}
+
+/**
+ * 新しいブランチを topic から切る前に、topic を develop へ早送りする（#3905）。
+ * 「<EPIC> のフォローアップ」の topic は、元の EPIC が develop に入る前に develop から作るので、子に着手する
+ * （元の EPIC が develop に入った）ころには元の EPIC のコードが入っていない。topic に独自のコミットが無く
+ * develop より遅れているときだけ、Bot で fast-forward の push をする（判断は {@link topicFastForwardPlan}）。
+ * 失敗しても着手は止めない（ログに残し、いまの topic から切る）。
+ * @param {string|null} baseBranch 宣言 base
+ * @param {Function} log
+ * @param {object} [deps] { execFileP, botGitBin, cwd }（テスト用の差し替え）
+ * @returns {Promise<{action:string, reason:string}>}
+ */
+async function fastForwardTopicBase(baseBranch, log, deps = {}) {
+    const exec = deps.execFileP || execFileP;
+    const botGit = deps.botGitBin || BOT_GIT_BIN;
+    const opts = { cwd: deps.cwd || project.REPO_ROOT, maxBuffer: 16 * 1024 * 1024 };
+    if (typeof baseBranch !== 'string' || !baseBranch.startsWith('topic/')) return { action: 'none', reason: 'topic 宛てではない' };
+    try {
+        await exec('git', ['fetch', '-q', 'origin', DEFAULT_BASE_BRANCH, baseBranch], opts);
+        const { stdout } = await exec('git', ['rev-list', '--left-right', '--count',
+            `origin/${baseBranch}...origin/${DEFAULT_BASE_BRANCH}`], opts);
+        const [ahead, behind] = String(stdout).trim().split(/\s+/).map(Number);
+        const plan = topicFastForwardPlan({ base: baseBranch, defaultBase: DEFAULT_BASE_BRANCH, ahead, behind });
+        if (plan.action !== 'fast-forward') return plan;
+        // refspec に + を付けない（fast-forward でなければ GitHub が断る）
+        await exec(botGit, ['push', 'origin', `origin/${DEFAULT_BASE_BRANCH}:refs/heads/${baseBranch}`], opts);
+        log(`${baseBranch} を ${DEFAULT_BASE_BRANCH} へ早送りした（${plan.reason}）`);
+        return plan;
+    } catch (e) {
+        log(`${baseBranch} の早送りをしなかった: ${sanitizeForSurface(e.message)}`);
+        return { action: 'none', reason: 'error' };
+    }
 }
 
 /**
@@ -1587,6 +1621,8 @@ async function dispatchInScope(item, cfg, state, log) {
         let baseBranch = DEFAULT_BASE_BRANCH;
         const declared = directives.base;
         if (declared) { baseBranch = declared; log(`#${item.issue}: base branch = ${baseBranch} (declared)`); }
+        // 新しいブランチを topic から切るときは、独自のコミットの無い topic を develop へ早送りする（#3905）
+        if (!pr) await fastForwardTopicBase(baseBranch, (m) => log(`#${item.issue}: ${m}`));
         const cwd = await ensureWorktree(item.issue, pr, baseBranch);
         // base 追従（#950/#953）: 新ブランチ作業フェーズ（implement・pr なし）も PR ブランチ作業フェーズ
         // （review / address-review・pr あり）も、着手時に作業ブランチを最新 base へ merge して stale
@@ -4273,6 +4309,7 @@ module.exports = {
     applyLabelHealing, applyAfterWaitLabels, collectHitlAfterWaits, collectStaleWaits, unresolvedAfterFor,
     applyDecomposeSubIssueSetup,
     applyFollowUpEnroll,
+    fastForwardTopicBase,
     isGateItem, collectGateContexts, checkAuthHealth, REAUTH_HINT, BOOT_REAUTH_HINT,
     bootProjectInfo, humanPauseFilePath, persistHumanPause, restoreHumanPause,
     recordAuthFailure, handleProcessError, installProcessSafetyNet,
