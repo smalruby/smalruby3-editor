@@ -6120,10 +6120,23 @@ $seat-tile-min: 36px;
     text-decoration: underline;
 }
 
-.today-lesson-reason {
+.today-lesson-reason-row {
     grid-column: 1;
-    margin: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    min-width: 0;
     font-size: $font-size-small;
+}
+
+/* 理由の文は 1 行で省略し（全文は title）、カードの高さを変えない（#4100）。 */
+.today-lesson-reason {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .today-lesson-applied {
@@ -6134,6 +6147,8 @@ $seat-tile-min: 36px;
 }
 
 .today-lesson-link {
+    flex: none;
+    white-space: nowrap;
     padding: 0;
     border: none;
     background: transparent;

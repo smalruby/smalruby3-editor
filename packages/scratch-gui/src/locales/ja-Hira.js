@@ -645,7 +645,7 @@ export default {
     'gui.classroom.todayLesson.reasonContinueLast': 'ぜんかいのつづきです（さいごにじゅぎょうをしたかだい）。',
     'gui.classroom.todayLesson.reasonChosen': 'えらんだかだいです。',
     'gui.classroom.todayLesson.reasonPinned': '📌 できめたきょうのかだいです。',
-    'gui.classroom.todayLesson.previous': '（ぜんかいは{name} {date}）',
+    'gui.classroom.todayLesson.previous': 'ぜんかい: {name} {date}',
     'gui.classroom.todayLesson.chooseOther': 'ほかのかだいにする',
     'gui.classroom.todayLesson.chooseClose': 'いちらんをとじる',
     'gui.classroom.todayLesson.undecided': 'みてい',

@@ -74,7 +74,7 @@ const messages = defineMessages({
         id: 'gui.classroom.todayLesson.reasonPinned',
     },
     previous: {
-        defaultMessage: '(last time: {name} {date})',
+        defaultMessage: 'Last time: {name} {date}',
         description: "After the reason on the today's lesson card: the last taught assignment and its date (#3815)",
         id: 'gui.classroom.todayLesson.previous',
     },
@@ -366,6 +366,14 @@ const TeacherTodayLessonCard = ({
     const previous = suggestion.previous;
     const canMake = !!onMakeTodayLesson && (!applied || (canPostToGoogle && !posted));
     const date = lessonDateKey(classroom);
+    let reasonText = intl.formatMessage(REASON_MESSAGES[reason]);
+    if (previous && reason !== TODAY_LESSON_REASON.CHOSEN) {
+        const last = intl.formatMessage(messages.previous, {
+            name: nameOf(previous),
+            date: shortDate(intl, lessonDateKey(previous)),
+        });
+        reasonText = `${reasonText} ・ ${last}`;
+    }
     return (
         <section className={styles.todayLessonCard} data-testid="classroom-today-lesson">
             {/* 1300×600 でストリームの左の列を押し出さないよう、題・名前・今日の授業の印を 1 行にする（R6）。 */}
@@ -388,30 +396,30 @@ const TeacherTodayLessonCard = ({
                     </span>
                 ) : null}
             </div>
-            <p className={styles.todayLessonReason} data-testid="classroom-today-lesson-reason" data-reason={reason}>
-                {intl.formatMessage(REASON_MESSAGES[reason])}
-                {previous && reason !== TODAY_LESSON_REASON.CHOSEN
-                    ? ` ${intl.formatMessage(messages.previous, {
-                          name: nameOf(previous),
-                          date: shortDate(intl, lessonDateKey(previous)),
-                      })}`
-                    : null}
+            {/* 理由の行は 1 行に収める（#4100）: 文は省略して title に全文を入れ、［ほかの課題にする］は文の外の右に置いて
+                折り返さない。1300×600 でカードを低く（およそ 65px）保つため。 */}
+            <div className={styles.todayLessonReasonRow}>
+                <p
+                    className={styles.todayLessonReason}
+                    data-reason={reason}
+                    data-testid="classroom-today-lesson-reason"
+                    title={reasonText}
+                >
+                    {reasonText}
+                </p>
                 {choices.length > 1 ? (
-                    <React.Fragment>
-                        {' ・ '}
-                        <button
-                            aria-expanded={listOpen}
-                            className={styles.todayLessonLink}
-                            data-testid="classroom-today-lesson-choose"
-                            ref={chooseRef}
-                            type="button"
-                            onClick={handleToggleList}
-                        >
-                            {intl.formatMessage(listOpen ? messages.chooseClose : messages.chooseOther)}
-                        </button>
-                    </React.Fragment>
+                    <button
+                        aria-expanded={listOpen}
+                        className={styles.todayLessonLink}
+                        data-testid="classroom-today-lesson-choose"
+                        ref={chooseRef}
+                        type="button"
+                        onClick={handleToggleList}
+                    >
+                        {intl.formatMessage(listOpen ? messages.chooseClose : messages.chooseOther)}
+                    </button>
                 ) : null}
-            </p>
+            </div>
             {listOpen ? (
                 <ul
                     className={styles.todayLessonChoices}
