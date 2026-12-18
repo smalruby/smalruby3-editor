@@ -97,7 +97,7 @@ fi
 # 端末のある対話ログインのときだけ、tmux の work セッションに入る（無ければ作る）。
 # devpod ssh は SSH_TTY を設定しないので、親が devpod の ssh-server かでも見る。
 # `devpod ssh --command ...` のような端末の無い実行や、autopilot の worker の端末
-# （親が ssh-server ではない）には干渉しない。bin/devpod-up-checked --ssh は、
+# （親が ssh-server ではない）には干渉しない。bin/devc enter（docker exec で tmux に入る）は、
 # この tmux に付いているクライアントの数で「すでに入っているか」を見る。
 # 古い形の設定が残っていれば、消してから書き直す。
 BASH_PROFILE="${HOME}/.bash_profile"

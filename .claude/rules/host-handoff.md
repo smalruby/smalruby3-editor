@@ -33,7 +33,7 @@
 
 - コンテナには AWS の認証を置かない（`aws sso login` をしない）。Bot の鍵は取られることを受け入れ、そのかわりすぐに替えられるようにする。
   乗っ取りを疑わなくても、Bot の鍵は定期的に替える（目安は 90 日ごと。読むだけの PAT の期限と同じ日）。
-- 終わったら、コンテナを作り直す（`devpod delete` → `bin/devpod-up-checked`。中に仕込まれたものを残さない）。
+- 終わったら、コンテナを作り直す（ホスト用の clone の `bin/devc down` → `bin/devc up`。中に仕込まれたものを残さない）。
 - ホストへ抜けていないかも確かめる。共有の checkout の `.devcontainer/`・`.githooks/`・`.husky/`・`.claude/settings.json`・`bin/` を、
   ホスト用の clone の origin/develop と比べる。
 
@@ -41,7 +41,7 @@
 
 | 場所 | すること | しないこと |
 |---|---|---|
-| **コンテナ**（devpod / devcontainer。autopilot が動く） | 開発・テスト・PR、autopilot の daemon と worker | **本番のデータを見る**（DynamoDB・S3・CloudWatch のログなど）、admin の権限が要る操作（repo の secrets・ルールセット・`cdk deploy`）。AWS の認証は持たない（Bot の鍵はローカルのファイル） |
+| **コンテナ**（devcontainer。autopilot が動く） | 開発・テスト・PR、autopilot の daemon と worker | **本番のデータを見る**（DynamoDB・S3・CloudWatch のログなど）、admin の権限が要る操作（repo の secrets・ルールセット・`cdk deploy`）。AWS の認証は持たない（Bot の鍵はローカルのファイル） |
 | **ホスト**（人間の Mac） | 本番のデータの確認（`/bug-report`・`/rubytee-monitor`）、admin の操作、`cdk deploy`。ホストの Claude はこの指示書の流れで動く | **autopilot を絶対に動かさない**（daemon も worker も）。公開リポジトリの文を読んで動くものを、admin と本番のデータに届く場所に置かない |
 
 - なぜ: autopilot の worker は公開リポジトリの文を読み、root で動く。操られたときに届く範囲を、コンテナの中（Bot の権限）に閉じこめる。
@@ -50,15 +50,15 @@
 ## ホスト用の clone（2026-12-04 に人間と決めた・脅威の洗い出しの Q8）
 
 コンテナと共有している checkout（ホストの `path/to/smalruby3-editor`。コンテナでは `/app`）は、
-コンテナの中の root（autopilot の worker）が書きかえられる。ホストでそこの git・Claude・`devpod up` を動かすと、
+コンテナの中の root（autopilot の worker）が書きかえられる。ホストでそこの git・Claude・`devcontainer up` を動かすと、
 書きかえられた hooks（`.githooks/`・`.husky/`・`.claude/settings.json`）や `.git/config`（`core.fsmonitor` など）・`initialize.sh` が
 **ホストで**動く（T14）。そこで、ホストの作業は**コンテナにマウントしない別の clone**で行う。
 
 | 置き場（ホスト） | 使いかた |
 |---|---|
-| `path/to/smalruby3-editor-host` | ホストの Claude・admin の操作・`cdk deploy`・`bin/devpod-up-checked`（人間が起動して入るときは `--ssh`。ホストの devpod は v0.26 以上で、SSH エージェントの転送と git・docker の認証の注入を止めておく。`.devcontainer/README.md` の「ホストの devpod」）。devpod にマウントしない |
-| ホストの `education` の checkout | private の `education`。**ホストだけ**で扱い、devpod にマウントしない・`/app` の中に置かない（`.claude/rules/education-content.md`） |
-| `path/to/smalruby3-editor`（共有） | **ホストでは何も動かさない**（git・Claude・npm・`devpod up` の直接実行をしない）。読むのは指示書（sha256 を確かめる）と、下の取り込みだけ |
+| `path/to/smalruby3-editor-host` | ホストの Claude・admin の操作・`cdk deploy`・`bin/devc`（起動して入るときは `bin/devc up --enter`。`.devcontainer/README.md` の「起動方法」）。コンテナにマウントしない |
+| ホストの `education` の checkout | private の `education`。**ホストだけ**で扱い、コンテナにマウントしない・`/app` の中に置かない（`.claude/rules/education-content.md`） |
+| `path/to/smalruby3-editor`（共有） | **ホストでは何も動かさない**（git・Claude・npm・`devcontainer up` の直接実行をしない）。読むのは指示書（sha256 を確かめる）と、下の取り込みだけ |
 
 - **共有の checkout の変更をホストへ持ってくる**ときは、ホスト用の clone から取りこむ。Bot が push できない
   workflow のファイル（`.github/workflows/`・`.github/actions/`）の変更がこれにあたる。コンテナの AI がブランチをコミットまで作り、

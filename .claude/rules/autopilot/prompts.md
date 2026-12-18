@@ -60,10 +60,10 @@ review / verify などのプロンプトから **`/code-review` / `/security-rev
 する（FYI でも「直して」なら直す）。旧形式（1 コメント 1 マーカーの `**[Must]**` 等）も
 `countReviewFindings` が合算する（後方互換）。
 
-## EPIC の流れでは 🙋 を 3 つに限る
+## EPIC の流れでは 🙋 を決まった理由に限る
 
 `AUTOPILOT_EPIC_FLOW=1`（PR の base が `topic/...`）のとき、プロンプトは 🙋（`signal:"hitl"`）を
-`hitlKind` の `diverge` / `environment` に限り、ほかの判断は AI のおすすめで決めて結果の `decisions` に書く
+`hitlKind` の `diverge` / `environment` / `assist`（人間のサポート・セッションでの共同作業の頼み・#3821）に限り、ほかの判断は AI のおすすめで決めて結果の `decisions` に書く
 （`autonomous-contract.md` §2.6）。review は `mustCount` と `round` を必ず書く。EPIC の「決定待ち」まとめコメントを
 プロンプトが直接書くのは逸脱（daemon だけが書く）。
 
@@ -133,7 +133,7 @@ Issue 本文のディレクティブは **行頭のみ**で発火する（`phase
 
 - Issue ごとの隔離作業場は **`bin/autopilot-worktree create <issue>`**。
   置き場所は `<main checkout>/.autopilot-worktrees/issue-<N>`（gitignore 済み・
-  devpod では /app 配下 = bind mount で rebuild 後も永続。`$HOME` 配下は ephemeral で
+  devcontainer では /app 配下 = bind mount で rebuild 後も永続。`$HOME` 配下は ephemeral で
   stale 登録事故を起こした旧仕様なので戻さない）。
 - ブランチ名は **`topic/autopilot-<issue>`**。この接頭辞は
   `bin/autopilot-worktree`（`AUTOPILOT_BRANCH_PREFIX`）と `phases.js`
