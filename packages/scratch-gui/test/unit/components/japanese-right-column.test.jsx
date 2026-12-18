@@ -8,6 +8,7 @@ import React from 'react';
 import { IntlProvider } from 'react-intl';
 import {
     JapaneseRightColumn,
+    mapJapaneseRightColumnDispatchToProps,
     mergeJapaneseRightColumnProps,
 } from '../../../src/components/japanese-right-column/japanese-right-column.jsx';
 import en from '../../../src/locales/en';
@@ -107,6 +108,14 @@ describe('JapaneseRightColumn', () => {
             {},
         ).onHideConsole();
         expect(onHideConsole).toHaveBeenLastCalledWith(false);
+    });
+
+    test('the strip hides the console for the stage and the sprites (#4199)', () => {
+        const dispatch = jest.fn();
+        mapJapaneseRightColumnDispatchToProps(dispatch).onHideConsole(true);
+        expect(dispatch).toHaveBeenCalledWith(
+            expect.objectContaining({ visible: false, koshienGame: true, showStage: true }),
+        );
     });
 
     // #4117: a long name is cut with "…" in the strip; the title shows the whole name on hover
