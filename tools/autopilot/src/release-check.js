@@ -96,6 +96,12 @@ const PR_RE = /<!--\s*autopilot-release-pr\s+epic=(\d+)\s+ref=((?:review|review-
 /** 直すことが無かった PR のレビュー・コメント（感想・承認など）を、トラッカーの結果のコメントに残す目印 */
 const PR_SEEN_RE = /<!--\s*autopilot-release-pr-seen\s+refs=([a-z0-9,-]*)\s*-->/g;
 
+/**
+ * AI の回からやり直す指示の目印（#3944）。`from` はやり直しの最初の AI の回の round。書くのは daemon
+ * （`POST /release-check/ai-redo`・{@link planReleaseAiRedo}）。Bot が書いたものだけを読む（{@link roundsOf}）。
+ */
+const AI_REDO_RE = /<!--\s*autopilot-release-ai-redo\s+from=(\d+)\s*-->/;
+
 /** 観点 1 つのメモと全体のコメントの上限（GitHub のコメントの上限より十分小さく） */
 const MAX_RELEASE_NOTE = 2000;
 const MAX_RELEASE_COMMENT = 4000;
@@ -112,6 +118,8 @@ const DECISION_CHOICES = ['recommended', 'alternative', 'comment'];
 // ai: autopilot の worker が AI の回（{@link isAiReleaseRound}）で自分で確かめた結果
 const REVIEW_SOURCES = ['monitor', 'page', 'ai'];
 
+/** @param {number} from やり直しの最初の AI の回の round @returns {string} */
+function releaseAiRedoMarker(from) { return `<!-- autopilot-release-ai-redo from=${from} -->`; }
 /** @param {number} round @returns {string} */
 function releaseCheckMarker(round) { return `<!-- autopilot-release-check round=${round} -->`; }
 /** @param {number} round @returns {string} */
@@ -299,8 +307,11 @@ function releaseCheckMode(comments, opts = {}) {
     let round = check;
     if (check === 0) round = 1;
     else if (result >= check) round = check + 1;
+    // AI の回からのやり直し（#3944）: 人間の答えを待っていた round は使わず、やり直しの最初の round の観点をまとめる
+    const start = aiReleaseStartRound(comments);
+    if (start > round) round = start;
     if (opts.pendingPrFeedback > 0) return { mode: 'result', round, prOnly: true };
-    if (check > 0 && round === check && isAiReleaseRound(check, aiReleaseEndRound(comments))) return { mode: 'verify', round };
+    if (check > 0 && round === check && isAiReleaseRound(check, aiReleaseEndRound(comments), start)) return { mode: 'verify', round };
     return { mode: 'collect', round };
 }
 
@@ -394,16 +405,65 @@ function reviewSourceOf(body) {
  */
 function aiReleaseEndRound(comments) {
     const reviews = roundsOf(comments, REVIEW_RE);
-    for (let r = 1; r <= AI_RELEASE_MAX_ROUNDS; r++) {
+    // AI の回からやり直したとき（#3944）は、やり直しの最初の round から数え直す（それより前の結果は見ない）
+    const start = aiReleaseStartRound(comments);
+    const last = aiReleaseLastRound(start);
+    for (let r = start; r <= last; r++) {
         const same = reviews.filter((x) => x.round === r);
         if (!same.length) return null;
         const c = same[same.length - 1].comment;
         if (reviewSourceOf(c.body) !== 'ai') return r - 1;
         const review = parseReleaseReview(c.body);
         const ng = review ? review.results.filter((x) => x && x.verdict === 'ng').length : 0;
-        if (ng === 0 || r === AI_RELEASE_MAX_ROUNDS) return r;
+        if (ng === 0 || r === last) return r;
     }
-    return AI_RELEASE_MAX_ROUNDS;
+    return last;
+}
+
+/**
+ * AI の回からやり直す指示の round（純粋関数・#3944）。Bot が書いた目印のうち、いちばん大きい `from`。無ければ null。
+ * @param {Array<{body?:string, user?:object}>} comments トラッカーの会話コメント
+ * @returns {number|null}
+ */
+function aiReleaseRedoFrom(comments) {
+    const from = maxRound(roundsOf(comments, AI_REDO_RE));
+    return from > 0 ? from : null;
+}
+
+/**
+ * AI の回の最初の round（純粋関数・#3944）。やり直しの指示が無ければ 1。
+ * @param {Array<{body?:string, user?:object}>} comments
+ * @returns {number}
+ */
+function aiReleaseStartRound(comments) { return aiReleaseRedoFrom(comments) || 1; }
+
+/**
+ * AI の回の上限の round（純粋関数・#3944）。最初の round から数えて {@link AI_RELEASE_MAX_ROUNDS} 回まで。
+ * @param {number} [startRound] {@link aiReleaseStartRound}
+ * @returns {number}
+ */
+function aiReleaseLastRound(startRound = 1) {
+    const start = Number.isInteger(startRound) && startRound >= 1 ? startRound : 1;
+    return start + AI_RELEASE_MAX_ROUNDS - 1;
+}
+
+/**
+ * AI の回からやり直す指示の目印を書くか（純粋関数・#3944）。やり直しの最初の round は、いちばん新しい観点の round の次
+ * （人間の答えを待っていた round は使わない。まだ受けていない人間の結果は、先に結果を受けてから次の round へ進む）。
+ * 同じ `from` の目印がもうあれば書かない（押し直しても重ねない）。観点がまだ無い EPIC は、もともと AI の回から始まるので書かない。
+ * いまが AI の回（終わっていない）なら、やり直す要が無いので書かない。
+ * @param {Array<{body?:string, user?:object}>} comments トラッカーの会話コメント
+ * @returns {{action:'post'|'skip', from:(number|null), reason?:string}}
+ */
+function planReleaseAiRedo(comments) {
+    const check = maxRound(roundsOf(comments, CHECK_RE));
+    if (!check) return { action: 'skip', from: null, reason: 'no-check' };
+    const start = aiReleaseStartRound(comments);
+    const end = aiReleaseEndRound(comments);
+    if (check >= start && isAiReleaseRound(check, end, start)) return { action: 'skip', from: start, reason: 'ai-round' };
+    const from = check + 1;
+    if (aiReleaseRedoFrom(comments) === from) return { action: 'skip', from, reason: 'already' };
+    return { action: 'post', from };
 }
 
 /**
@@ -419,19 +479,23 @@ function aiReleaseSummary(comments) {
     const review = c && reviewSourceOf(c.comment.body) === 'ai' ? parseReleaseReview(c.comment.body) : null;
     const remainingNg = review ? review.results.filter((x) => x && x.verdict === 'ng')
         .map((x) => ({ id: String(x.id), note: String(x.note || '') })) : [];
-    return { endRound, reachedLimit: endRound >= AI_RELEASE_MAX_ROUNDS && remainingNg.length > 0, remainingNg };
+    const last = aiReleaseLastRound(aiReleaseStartRound(comments));
+    return { endRound, reachedLimit: endRound >= last && remainingNg.length > 0, remainingNg };
 }
 
 /**
  * autopilot が人間を待たずに確かめる round か（純粋関数・#3911）。AI の回は {@link aiReleaseEndRound} まで。
- * まだ終わっていなければ（null・省略）上限 {@link AI_RELEASE_MAX_ROUNDS} まで。
+ * まだ終わっていなければ（null・省略）上限（最初の round から {@link AI_RELEASE_MAX_ROUNDS} 回）まで。
+ * AI の回からやり直したとき（#3944）は、やり直しの最初の round（{@link aiReleaseStartRound}）から。
  * @param {number} round
  * @param {number|null} [endRound] {@link aiReleaseEndRound}
+ * @param {number} [startRound] {@link aiReleaseStartRound}
  * @returns {boolean}
  */
-function isAiReleaseRound(round, endRound = null) {
-    const last = Number.isInteger(endRound) ? endRound : AI_RELEASE_MAX_ROUNDS;
-    return Number.isInteger(round) && round >= 1 && round <= last;
+function isAiReleaseRound(round, endRound = null, startRound = 1) {
+    const start = Number.isInteger(startRound) && startRound >= 1 ? startRound : 1;
+    const last = Number.isInteger(endRound) ? endRound : aiReleaseLastRound(start);
+    return Number.isInteger(round) && round >= start && round <= last;
 }
 
 /**
@@ -439,11 +503,14 @@ function isAiReleaseRound(round, endRound = null) {
  * （AI の回は全部を確かめ直してよい）。
  * @param {*} round
  * @param {number|null} [endRound] {@link aiReleaseEndRound}
+ * @param {number} [startRound] {@link aiReleaseStartRound}
  * @returns {boolean}
  */
-function isHumanReleaseRound(round, endRound = null) {
-    const last = Number.isInteger(endRound) ? endRound : AI_RELEASE_MAX_ROUNDS;
-    return Number.isInteger(round) && round >= 1 && round > last;
+function isHumanReleaseRound(round, endRound = null, startRound = 1) {
+    const start = Number.isInteger(startRound) && startRound >= 1 ? startRound : 1;
+    const last = Number.isInteger(endRound) ? endRound : aiReleaseLastRound(start);
+    // やり直しのあと（#3944）は、やり直しの AI の回が終わった次の round から。やり直す前の人間の回は数えない
+    return Number.isInteger(round) && round >= 1 && round > last && round >= start;
 }
 
 /**
@@ -472,10 +539,11 @@ function parseCarryOver(body) {
  * @param {number|null} fromRound {@link parseCarryOver}
  * @param {number|null} round いまの観点の round
  * @param {number|null} [endRound] {@link aiReleaseEndRound}
+ * @param {number} [startRound] {@link aiReleaseStartRound}（やり直す前の人間の回の OK は、AI が確かめ直したので引き継がない・#3944）
  * @returns {boolean}
  */
-function isValidCarryOver(fromRound, round, endRound = null) {
-    return isHumanReleaseRound(round, endRound) && isHumanReleaseRound(fromRound, endRound) && fromRound < round;
+function isValidCarryOver(fromRound, round, endRound = null, startRound = 1) {
+    return isHumanReleaseRound(round, endRound, startRound) && isHumanReleaseRound(fromRound, endRound, startRound) && fromRound < round;
 }
 
 /**
@@ -675,7 +743,8 @@ function releasePreviewLine(status, url, base = 'develop') {
  * @param {Array<{id:(number|string), body?:string, user?:object}>} comments トラッカーの会話コメント
  * @returns {{check:({round:number, id:(number|string|null), body:string,
  *   points:Array<{id:string, title:string, body:string, carriedFrom:(number|null)}>, previewUrl:(string|null)}|null),
- *   reviewed:boolean, aiEndRound?:(number|null)}} aiEndRound は {@link aiReleaseEndRound}（観点のコメントがあるときだけ）
+ *   reviewed:boolean, aiEndRound?:(number|null), aiStartRound?:number}} aiEndRound は {@link aiReleaseEndRound}、
+ *   aiStartRound は {@link aiReleaseStartRound}（どちらも観点のコメントがあるときだけ）
  */
 function releaseCheckView(comments) {
     const checks = roundsOf(comments, CHECK_RE);
@@ -685,14 +754,15 @@ function releaseCheckView(comments) {
     const body = String(c.body || '');
     const reviewed = roundsOf(comments, REVIEW_RE).some((x) => x.round === round);
     const endRound = aiReleaseEndRound(comments);
+    const startRound = aiReleaseStartRound(comments);
     // 引き継いだ観点（#3888）は、モニターの「確認の結果を書く」でも初めから OK にできるよう、正しい引き継ぎだけを carriedFrom に読む
     const points = parseReleaseCheckPoints(body).map((pt) => {
         const from = parseCarryOver(pt.body);
-        return { ...pt, carriedFrom: isValidCarryOver(from, round, endRound) ? from : null };
+        return { ...pt, carriedFrom: isValidCarryOver(from, round, endRound, startRound) ? from : null };
     });
     return {
         check: { round, id: c.id == null ? null : c.id, body, points, previewUrl: releasePreviewUrl(body) },
-        reviewed, aiEndRound: endRound,
+        reviewed, aiEndRound: endRound, aiStartRound: startRound,
     };
 }
 
@@ -1102,6 +1172,12 @@ module.exports = {
     PERSONA_QUESTIONS,
     isPersonaRound,
     isAiReleaseRound,
+    AI_REDO_RE,
+    releaseAiRedoMarker,
+    aiReleaseRedoFrom,
+    aiReleaseStartRound,
+    aiReleaseLastRound,
+    planReleaseAiRedo,
     isHumanReleaseRound,
     aiReleaseEndRound,
     aiReleaseSummary,

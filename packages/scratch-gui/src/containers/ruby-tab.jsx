@@ -11,6 +11,7 @@ import AutoCorrectModal from '../components/auto-correct-modal/auto-correct-moda
 import cameraIcon from '../components/blocks-screenshot-button/icon--camera.svg';
 import CommandList from '../components/command-list/command-list.jsx';
 import commandListMessages from '../components/command-list/messages';
+import ProblemSettingsBandItem from '../components/problem-settings-modal/problem-settings-band-item.jsx';
 import ProblemSettingsModal from '../components/problem-settings-modal/problem-settings-modal.jsx';
 import RubyScriptPreview from '../components/ruby-script-preview/ruby-script-preview.jsx';
 import rubyToolbarMessages from '../components/ruby-toolbar/messages.js';
@@ -280,6 +281,9 @@ const RubyTab = (props) => {
     const [autoCorrectSettings, setAutoCorrectSettings] = useState(loadAutoCorrectSettings);
     const [showAutoCorrectModal, setShowAutoCorrectModal] = useState(false);
     const [showProblemSettingsModal, setShowProblemSettingsModal] = useState(false);
+    // Whether the toolbar of the Japanese tab is too narrow for the rules of the problem (Issue #3556): then the
+    // green band shows them as letters, and the ⋯ menu of the toolbar changes them.
+    const [problemSettingsInBand, setProblemSettingsInBand] = useState(false);
     const [showScriptPreview, setShowScriptPreview] = useState(false);
     const [previewCode, setPreviewCode] = useState('');
     const [dnclValidating, setDnclValidating] = useState(false);
@@ -2636,6 +2640,7 @@ const RubyTab = (props) => {
                     onToggleReadMode={handleToggleReadMode}
                     problemSettingsPatternId={problemSettingsPatternId}
                     onOpenProblemSettings={handleOpenProblemSettings}
+                    onProblemSettingsPlaceChange={setProblemSettingsInBand}
                     commandListOpen={commandListOpen}
                     onToggleCommandList={commandListLanguage ? handleToggleCommandList : null}
                     locale={locale}
@@ -2647,6 +2652,11 @@ const RubyTab = (props) => {
                         <span className={styles.languageName}>
                             {intl.formatMessage(languageBandMessages.japanese)}
                         </span>
+                        {dnclMode && problemSettingsInBand && (
+                            <span className={styles.languageBandRules}>
+                                <ProblemSettingsBandItem patternId={problemSettingsPatternId} />
+                            </span>
+                        )}
                     </div>
                 )}
                 {commandListLanguage && commandListOpen && (
