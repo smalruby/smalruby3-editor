@@ -66,7 +66,7 @@ describe('RubyRuntimeWarnings', () => {
         expect(tags).toHaveLength(2);
         expect(tags[0].textContent).toBe('ネコ');
         expect(tags[1].textContent).toBe('ステージ');
-        tags.forEach(tag => {
+        tags.forEach((tag) => {
             expect(tag.querySelector('img, svg')).toBeNull();
         });
     });
