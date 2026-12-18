@@ -267,6 +267,72 @@ describe('classAssignmentGroups', () => {
             expect(board.current[0].classroomId).toBe('t2');
         });
 
+        test('without session numbers, same-day lessons go by the name, then the id, on both sides (#4140)', () => {
+            const noon = Date.UTC(2026, 11, 14, 12, 0);
+            // サーバーの順（sortClassAssignments）は同じ日なら classroomId の順。名前の順とは食い違う。
+            const assignments = [
+                item('c1', '2026-12-14', { name: 'け' }),
+                item('c2', '2026-12-14', { name: 'あ' }),
+                item('c3', '2026-12-14', { name: 'い' }),
+                item('c4', '2026-12-14', { name: 'さ' }),
+                item('p1', '2026-12-10', { name: 'お' }),
+                item('p2', '2026-12-10', { name: 'か' }),
+                item('p3', '2026-12-10', { name: 'き' }),
+                item('q1', '2026-12-07', { name: 'く' }),
+                item('q2', '2026-12-07', { name: 'く' }),
+            ];
+            // 先生の画面の課題は名前を assignmentName に持つ。/classrooms の応答の順はサーバーの順と違ってよい。
+            const teacherClassrooms = assignments
+                .map((a) => ({ ...a, groupId: 'g1', assignmentName: a.name, status: 'active' }))
+                .reverse();
+            const teacherToday = streamTodayAssignment({ groupId: 'g1' }, teacherClassrooms, noon, { numberOf: {} });
+            const [board] = buildAssignmentSections(teacherClassrooms, [], { numberOf: {}, now: noon });
+            const student = classAssignmentGroups({ ...base(assignments), todayAssignmentId: null }, noon, tz, {
+                numberOf: {},
+            });
+            // 今日の課題は名前の順（いまの課題の決め方と同じ）、過ぎた日は名前の逆の順、名前も同じなら classroomId の逆の順。
+            expect(board.current.map((c) => c.classroomId)).toEqual([
+                'c2',
+                'c3',
+                'c1',
+                'c4',
+                'p3',
+                'p2',
+                'p1',
+                'q2',
+                'q1',
+            ]);
+            // 先生の［授業］の今日のまとまりの先頭は、いまの課題（生徒の帯）と同じ。
+            expect(teacherToday.classroom.classroomId).toBe('c2');
+            expect(student.today.assignment.classroomId).toBe('c2');
+            expect(ids(student.past)).toEqual([
+                [null, board.current.map((c) => c.classroomId).filter((id) => id !== 'c2')],
+            ]);
+            // 📌 で別の課題を今日にしても、授業日が今日の課題は先生と生徒で同じ順。
+            const pinned = [item('pin', '2026-12-14', { name: 'ん' }), ...assignments];
+            const [pinnedBoard] = buildAssignmentSections(
+                pinned.map((a) => ({ ...a, groupId: 'g1', assignmentName: a.name, status: 'active' })).reverse(),
+                [],
+                { numberOf: {}, now: noon, todayId: 'pin' },
+            );
+            const pinnedStudent = classAssignmentGroups(base(pinned), noon, tz, { numberOf: {} });
+            expect(pinnedBoard.current.map((c) => c.classroomId)).toEqual([
+                'pin',
+                'c2',
+                'c3',
+                'c1',
+                'c4',
+                'p3',
+                'p2',
+                'p1',
+                'q2',
+                'q1',
+            ]);
+            expect(ids(pinnedStudent.past)).toEqual([
+                [null, pinnedBoard.current.map((c) => c.classroomId).filter((id) => id !== 'pin')],
+            ]);
+        });
+
         test('upcoming: same day goes by the smaller session number first; undecided by the session number', () => {
             const data = base([
                 pin,
@@ -298,10 +364,11 @@ describe('classAssignmentGroups', () => {
             // 先生と同じ: 番号の無いものは番号のあるものの後ろ（過ぎた課題は向きが逆なので前）、その中は作った順。
             expect(ids(groups.past)).toEqual([[null, ['x2', 'x1', 's4', 's2']]]);
             expect(ids(groups.later)).toEqual([[null, ['t3', 'y1', 'y2', 'w1', 'v1', 'v2']]]);
-            // 目録が読めない（番号が 1 つも無い）ときは、いままでの順。
+            // 目録が読めない（番号が 1 つも無い）ときは、同じ日は名前の順（過ぎた課題は逆の順・先生の［授業］と同じ・#4140）。
+            // 授業日が未定の課題は作った順のまま。
             const noIndex = classAssignmentGroups(data, now, tz);
-            expect(ids(noIndex.past)).toEqual([[null, ['s2', 'x2', 's4', 'x1']]]);
-            expect(ids(noIndex.later)).toEqual([[null, ['y1', 't3', 'y2', 'v1', 'w1', 'v2']]]);
+            expect(ids(noIndex.past)).toEqual([[null, ['x2', 'x1', 's4', 's2']]]);
+            expect(ids(noIndex.later)).toEqual([[null, ['t3', 'y1', 'y2', 'v1', 'w1', 'v2']]]);
         });
     });
 });

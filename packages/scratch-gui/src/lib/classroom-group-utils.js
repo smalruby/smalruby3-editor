@@ -81,22 +81,30 @@ const buildSidebarSections = (classrooms, groups) => {
 };
 
 /**
- * 同じまとまりの中で 2 つの課題を比べる（先生の［授業］と生徒の課題の一覧で同じ決まりにする・#3874）。
- * - `past`（過ぎた課題）: 授業日の新しい順、同じ日は第何時の大きい順、その次は作った順の新しい順。
- * - `upcoming`（今日・先の課題）: 授業日の近い順、同じ日は第何時の小さい順、その次は作った順。
- * - `undecided`（授業日が未定）: 第何時の順、その次は作った順。
+ * 同じまとまりの中で 2 つの課題を比べる（先生の［授業］と生徒の課題の一覧で同じ決まりにする・#3874・#4140）。
+ * - `upcoming`（今日・先の課題）: 授業日の近い順、同じ日は第何時の小さい順、名前の順、作った順、`classroomId` の順。
+ *   第何時と名前の順は、いまの課題の決め方（`currentAssignmentFor`）と同じなので、今日のまとまりの先頭はいまの課題になる。
+ * - `past`（過ぎた課題）: `upcoming` と同じ鍵をすべて逆の向きで（新しい順、同じ日は第何時の大きい順・名前の逆の順）。
+ * - `undecided`（授業日が未定）: 第何時の順、作った順、`classroomId` の順（名前は使わない）。
  * 第何時が分からない課題（標準課題でない・目録が読めない）は `number` を `Infinity` にする（番号のある課題の後ろ。
  * 過ぎた課題は向きが逆なので前）。`made` は作った順を表す値（先生は sortDate、生徒はサーバーの順）。
+ * 最後の `id`（`classroomId`）の段で、先生（/classrooms の応答の順）と生徒（サーバーの順）の違いに左右されずに決まる。
  * @param {string} kind - past / upcoming / undecided
- * @param {{date: string, number: number, made: (string|number)}} a - 比べる課題の鍵
- * @param {{date: string, number: number, made: (string|number)}} b - 比べる課題の鍵
+ * @param {{date: string, number: number, name: string, made: (string|number), id: string}} a - 比べる課題の鍵
+ * @param {{date: string, number: number, name: string, made: (string|number), id: string}} b - 比べる課題の鍵
  * @returns {number} a が先なら負
  */
 const compareLessonOrder = (kind, a, b) => {
     const cmp = (x, y) => (x === y ? 0 : x < y ? -1 : 1);
-    if (kind === 'past') return cmp(b.date, a.date) || cmp(b.number, a.number) || cmp(b.made, a.made);
-    if (kind === 'upcoming') return cmp(a.date, b.date) || cmp(a.number, b.number) || cmp(a.made, b.made);
-    return cmp(a.number, b.number) || cmp(a.made, b.made);
+    const lesson = (x, y) =>
+        cmp(x.date, y.date) ||
+        cmp(x.number, y.number) ||
+        cmp(x.name, y.name) ||
+        cmp(x.made, y.made) ||
+        cmp(x.id, y.id);
+    if (kind === 'past') return lesson(b, a);
+    if (kind === 'upcoming') return lesson(a, b);
+    return cmp(a.number, b.number) || cmp(a.made, b.made) || cmp(a.id, b.id);
 };
 
 /**
@@ -129,7 +137,14 @@ const buildAssignmentSections = (classrooms, topics, { numberOf = {}, now = Date
     const keyOf = (c) => String(c.sortDate || c.createdAt || '');
     const dateOf = (c) => String(lessonDateKey(c) || '');
     const number = (c) => (Number.isInteger(numberOf[c.classroomId]) ? numberOf[c.classroomId] : Infinity);
-    const keysOf = (c) => ({ date: dateOf(c), number: number(c), made: keyOf(c) });
+    // 名前は、いまの課題の決め方（`currentAssignmentFor`）と同じ値（#4140）。
+    const keysOf = (c) => ({
+        date: dateOf(c),
+        number: number(c),
+        name: c.assignmentName || c.className || '',
+        made: keyOf(c),
+        id: String(c.classroomId || ''),
+    });
     // 0 = 今日（📌 か授業日が今日）、1 = 過ぎた課題、2 = 先の日付、3 = 未定。
     // 保存期限の切れた課題は授業日が今日でも今日にしない（生徒の一覧に出ないため・#3875）。行には残す。
     const groupOf = (c) => {
