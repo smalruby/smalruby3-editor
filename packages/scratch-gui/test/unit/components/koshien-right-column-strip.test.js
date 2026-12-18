@@ -67,7 +67,8 @@ describe('the strip under the practice game (#4038)', () => {
         const strip = declsOf(koshien, 'strip');
         expect(strip['flex-wrap']).toBe('wrap');
         // the words keep at least this room on the line of the link: the small stage (column 276px, the
-        // link about 150px) leaves less, the middle stage (column 364px) leaves more
+        // link about 150px) leaves less, the middle stage (column 364px) leaves more in Japanese (the
+        // longer link of hiragana and English goes under the words with the middle stage too)
         const program = declsOf(koshien, 'program');
         expect(program['flex-basis']).toBe('10rem');
         // the link keeps one line and its place on the right (japanese-right-column.css)
