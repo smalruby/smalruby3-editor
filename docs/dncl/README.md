@@ -438,7 +438,7 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 - `packages/scratch-gui/src/containers/ruby-tab/command-list-monaco.js` — 選んだ命令を Monaco に入れる・Tab で次の `□` へ（空欄の `□` があるあいだだけの文脈キー `smalrubyCommandListBlank`。どの `□` が空欄かは言語が渡す。日本語タブは `findBlanks`）
 - `packages/scratch-gui/src/lib/command-list/ja-commands.js` — 日本語タブの命令の表。ブロックと組み込み関数の書く形は `src/lib/dncl/dncl-snippets.js` から作り（二重に持たない）、カテゴリ・値か文か・ひらがなの読みを足す。論理は標準の形の `and` / `or` / `not` で入れる
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-auto-outdent.js` — 書くときの字下げの戻し（`そうでなければ` / `そうでなくもし` を対応する `もし` の深さへ、終わりの行を閉じるブロックの深さへ。`outdentIndent` / `createDnclAutoOutdent`）
-- `packages/scratch-gui/src/containers/ruby-tab/dncl-green-flag.js` — 日本語タブのあいだ、緑の旗でも日本語のプログラムを動かす判断と、動かすスクリプトの選び方（関数の定義を除く。緑の旗では、ハットのスクリプトと動いているものも除く。`shouldRunJapaneseOnGreenFlag` / `japaneseScriptsToRun` / `japaneseScriptsToStart`）
+- `packages/scratch-gui/src/containers/ruby-tab/dncl-green-flag.js` — 日本語タブのあいだ、緑の旗でも日本語のプログラムを動かす判断と、動かすスクリプトの選び方（関数の定義を除く。緑の旗では、ハットのスクリプトと動いているものも除く。`shouldRunJapaneseOnGreenFlag` / `japaneseScriptsToRun` / `japaneseScriptsToStart`）と、動かすものが無いときにチェックだけを入れるかの判断（`japaneseRunStart`）
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-run-in-order.js` — 日本語のプログラムのスクリプトを、書いた順に 1 つずつ動かす（前のスレッドが終わってから次を始める。止めると残りを始めない。`runScriptsInOrder` / `isScriptRunning`）。ツールバーの停止（入力の待ちも消す）は `stopFromToolbar`
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-problem-form-view.js` — 読むモードを Monaco に描く（罫線のデコレーション、行番号 `(01)` の `lineNumbers`、読むモードと書くモードの切りかえ `createProblemFormView`: フォーカス・クリック・入力・5 秒の待ち・貼り付け・`showReadMode` / `toggle`）
 - `packages/scratch-gui/src/containers/ruby-tab/auto-correct-apply.js` — 自動置換した文を、書きかえがモデルのすべての受け手に届いてから入れる（`applyAutoCorrection`。受け手の中から入れると、エディタのワーカーが例外を出すため）。ルビータブも同じ
@@ -478,6 +478,10 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
 | `packages/scratch-gui/src/components/smalruby-console/smalruby-console.jsx` / `src/reducers/smalruby-console.js` | 警告の行（[`docs/extension-smalruby-console/README.md`](../extension-smalruby-console/README.md)） |
 
 - **流れ**: 実行ボタン（と日本語タブの緑の旗）でブロックを作ったあと、スクリプトを始める前に `startRun` でチェックを入れる。
+  緑の旗では、編集中のスプライトに動かす日本語のプログラムが無くても（空のとき・ハットのスクリプトだけのとき）チェックを入れる。
+  緑の旗はほかのスプライトの「緑の旗が押されたとき」も動かすので、そこでの違反（無いスプライトへの `create_clone`・
+  受け手の無いメッセージなど）を、どのタブでも、編集中のスプライトのプログラムのあるなしによらず行番号なしで出す
+  （`dncl-green-flag.js` の `japaneseRunStart`）。実行ボタンは、動かすものが無ければ「実行できません」を出してチェックを入れない。
   日本語タブ以外の緑の旗（ブロックを作り直さない）は、同じスプライトで最後に日本語からブロックを作ったとき
   （日本語タブでの実行か、日本語タブを離れるときの変換。どちらもブロックの id が新しくなる）の対応で行を求め、
   その対応が無いか、そのあとで足したブロックで行が見つからなければ、行番号なしで出す。
