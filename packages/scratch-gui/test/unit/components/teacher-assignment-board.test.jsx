@@ -2016,6 +2016,21 @@ describe('TeacherAssignmentBoard — 「今日の授業」 card on the stream (#
         expect(byTestId('classroom-board-current-fullscreen')).not.toBeInTheDocument();
     });
 
+    test('C3 with an earlier session already taught: the current card hides its full-screen button (#4099)', () => {
+        renderStream({
+            classrooms: [
+                classroom({ classroomId: 'c1', assignmentName: '第1時', sortDate: dateKey(1), taught: true }),
+                classroom({ classroomId: 'c2', assignmentName: '第2時', sortDate: dateKey(3) }),
+            ],
+            onMakeTodayLesson: jest.fn(),
+        });
+        expect(byTestId('classroom-today-lesson-name')).toHaveTextContent('第2時');
+        expect(byTestId('classroom-board-current-name')).toHaveTextContent('第1時');
+        expect(byTestId('classroom-board-current-code')).toBeInTheDocument();
+        expect(byTestId('classroom-board-current-fullscreen')).not.toBeInTheDocument();
+        expect(byTestId('classroom-today-lesson-fullscreen')).toBeInTheDocument();
+    });
+
     test('no card for a class without assignments', () => {
         renderStream({ classrooms: [] });
         expect(byTestId('classroom-today-lesson')).not.toBeInTheDocument();

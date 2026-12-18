@@ -63,7 +63,7 @@ const todayLessonCandidates = (classrooms, now) =>
     (classrooms || []).filter((c) => isActive(c) && !isAssignmentExpired(c, now));
 
 /**
- * 今日の授業のカードに出す課題を決める（C1〜C6）。
+ * 今日の授業のカードに出す課題を決める（📌・C1〜C6）。
  * @param {Array<object>} classrooms - そのクラスの課題（`sortDate`・`lessonDateUndecided`・`taught`・`googlePostedAt`）
  * @param {object} [options] - options
  * @param {number} [options.now] - いまの時刻（ms epoch）
