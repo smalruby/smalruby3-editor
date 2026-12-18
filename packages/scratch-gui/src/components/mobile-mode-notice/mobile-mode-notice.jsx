@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { defineMessages, FormattedMessage, injectIntl } from 'react-intl';
 import intlShape from '../../lib/intlShape';
@@ -15,6 +15,17 @@ import styles from './mobile-mode-notice.css';
  * なので、繰り返し出して邪魔しないよう永続的に dismiss を記録する。
  */
 const DISMISS_STORAGE_KEY = 'smalruby:mobileModeNoticeDismissed';
+
+/**
+ * お知らせが出ているあいだ body に付けるクラスと、お知らせの下端（+ すき間）の高さを入れる CSS 変数 (Issue #4130)。
+ *
+ * お知らせは fixed で画面の上に出るので、スマホの横向きではルビー（日本語）タブのツールバー
+ * （実行・1 行ずつ・違反で停止）を覆って押せなくする。mobile-gui.css がこの 2 つを見て、
+ * お知らせが出ているあいだだけエディタの欄をお知らせの下へ下げる。
+ */
+const NOTICE_OPEN_CLASS = 'smalruby-mobile-notice-open';
+const NOTICE_OFFSET_VAR = '--smalruby-mobile-notice-offset';
+const NOTICE_GAP_PX = 8;
 
 const messages = defineMessages({
     body: {
@@ -66,6 +77,34 @@ const wasDismissed = () => {
  */
 const MobileModeNoticeComponent = ({ intl, lessonModeActive }) => {
     const [visible, setVisible] = useState(() => !wasDismissed());
+    const noticeRef = useRef(null);
+    const shown = visible && !lessonModeActive;
+
+    // 出ているあいだ、お知らせの下端の高さを CSS 変数で出す（文が折り返して高さが変わるので測り直す）。
+    useLayoutEffect(() => {
+        if (!shown || typeof document === 'undefined') return () => {};
+        const root = document.documentElement;
+        const measure = () => {
+            const el = noticeRef.current;
+            if (!el) return;
+            const bottom = Math.ceil(el.getBoundingClientRect().bottom);
+            root.style.setProperty(NOTICE_OFFSET_VAR, `${bottom + NOTICE_GAP_PX}px`);
+        };
+        measure();
+        document.body.classList.add(NOTICE_OPEN_CLASS);
+        window.addEventListener('resize', measure);
+        let observer = null;
+        if (typeof window.ResizeObserver === 'function' && noticeRef.current) {
+            observer = new window.ResizeObserver(measure);
+            observer.observe(noticeRef.current);
+        }
+        return () => {
+            window.removeEventListener('resize', measure);
+            if (observer) observer.disconnect();
+            document.body.classList.remove(NOTICE_OPEN_CLASS);
+            root.style.removeProperty(NOTICE_OFFSET_VAR);
+        };
+    }, [shown]);
 
     const dismiss = useCallback(() => {
         if (typeof window !== 'undefined' && window.localStorage) {
@@ -90,7 +129,7 @@ const MobileModeNoticeComponent = ({ intl, lessonModeActive }) => {
     }
 
     return createPortal(
-        <div className={styles.notice} role="status" data-testid="mobile-mode-notice">
+        <div ref={noticeRef} className={styles.notice} role="status" data-testid="mobile-mode-notice">
             <span className={styles.body}>
                 <FormattedMessage {...messages.body} />
             </span>
@@ -138,4 +177,4 @@ MobileModeNoticeComponent.defaultProps = {
 const MobileModeNotice = injectIntl(MobileModeNoticeComponent);
 
 export default MobileModeNotice;
-export { MobileModeNoticeComponent, DISMISS_STORAGE_KEY };
+export { MobileModeNoticeComponent, DISMISS_STORAGE_KEY, NOTICE_OFFSET_VAR, NOTICE_OPEN_CLASS };
