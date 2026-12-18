@@ -55,6 +55,10 @@ $arrow-size: 0.5rem;
 $arrow-inset: -0.25rem;
 $arrow-rounding: 0.125rem;
 
+/* The height of the language band of the Japanese tab (.languageBand). Defined before
+   .editorContainer, which uses it: postcss-simple-vars needs a variable before its first use. */
+$language-band-height: 1.75rem;
+
 .tooltip:after {
     content: '';
     border-top: 1px solid hsla(0, 0%, 0%, 0.1) !important;
@@ -95,8 +99,6 @@ $arrow-rounding: 0.125rem;
 
 /* The Japanese tab (docs/dncl/design.md 1 章): the name of the language in a green band over
    the editor, and the editor moves down by the band. */
-$language-band-height: 1.75rem;
-
 .languageBand {
     position: absolute;
     top: 3rem; /* under the toolbar */
