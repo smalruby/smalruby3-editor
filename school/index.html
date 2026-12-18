@@ -388,7 +388,7 @@ document.getElementById('copy').addEventListener('click', function () {
     }, failed);
 });
 document.getElementById('mailto').addEventListener('click', function () {
-    say('メールの本文が最後（「よろしくお願いいたします。」）まで入っているかを確かめてください。開かないとき・途中で切れているときは、「本文をコピー」で貼りつけてください。');
+    say('メールの本文が最後（「よろしくお願いいたします。」）まで入っているかを確かめてください。開かないとき・途中で切れているときは、「本文をコピー」を押して、メールに貼りつけてください。');
     track('mailto', { features: pickedNow() });
 });
 render();

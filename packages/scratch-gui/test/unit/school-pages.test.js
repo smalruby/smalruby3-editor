@@ -158,13 +158,13 @@ describe('school pages (school/src/build.mjs)', () => {
         test('has the copy button, the mailto link and the hint when the mail app does not open', () => {
             expect(html).toContain('id="copy"');
             expect(html).toMatch(/id="mailto" href="mailto:\?subject=/);
-            expect(html).toContain('本文をコピー」で貼りつけてください');
+            expect(html).toContain('「本文をコピー」を押して、メールに貼りつけてください');
         });
 
         test('the hint after opening the mail tells how to notice that the body was cut', () => {
             expect(html).toContain(
                 'メールの本文が最後（「よろしくお願いいたします。」）まで入っているかを確かめてください。' +
-                    '開かないとき・途中で切れているときは、「本文をコピー」で貼りつけてください。',
+                    '開かないとき・途中で切れているときは、「本文をコピー」を押して、メールに貼りつけてください。',
             );
             expect(html).not.toContain('メールのアプリが開かないときは、本文をコピーしてください。');
         });
