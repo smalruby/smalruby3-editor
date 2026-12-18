@@ -369,6 +369,7 @@ const ClassroomModal = ({
                 {phase === 'student-class-assignments' && (
                     <StudentClassAssignments
                         classAssignments={classAssignments}
+                        classDisplayName={studentClassName || null}
                         classYear={studentClassYear}
                         currentClassroomId={classroomState?.classroomId || null}
                         currentName={classroomState?.assignmentName || null}
