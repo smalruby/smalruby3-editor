@@ -2093,6 +2093,12 @@ warn に出す（作業は止めない）。直し方は、ほかで `npm instal
 `npm ci` を 1 回流す（同時に走らせない）。ブランチで lock を変えた（依存を足した）ときは `--full` を使う。
 いつでも `bin/autopilot-worktree check-deps .` で確かめられる（ずれ = 終了コード 1）。
 
+**root の node_modules には共有の置き場を作らない（#4089・人間の決め）**: infra のように lock の sha256 でキーにした
+置き場（下の「infra の共有の置き場」）を root の `node_modules` にも作る案は採らなかった。置き場 1 つで約 1.6 GB を使い、
+共有の `/app` のディスクに余裕が無いため。lock を変えるブランチ（依存を足す・上げる PR）は、これまでどおり
+`--full`（worktree ごとに `npm install` + `build:dev`）で作る。使い終わった `--full` の worktree は早めに
+`remove` して、ディスクを空ける。
+
 軽量モードは `.env` をコピーし `node_modules`/dist を main checkout へ symlink するので、
 `npm install` / `build:dev` 無しで即作業できる（`@smalruby/*` は main の dist に解決される）。
 単一パッケージのソース編集を想定。クロスパッケージのソース編集は `--full`。
