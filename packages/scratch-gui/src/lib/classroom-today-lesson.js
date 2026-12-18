@@ -165,6 +165,18 @@ const todayLessonTopicName = (classroom) => {
     return topic || null;
 };
 
+/**
+ * 投稿がトピックの中に入ったか（#3824）。サーバーは入れられなかったときに `topicApplied: false` を返す
+ * （`classroom.topics` の権限が無いなど）。`topicApplied` を返さない古いサーバーは、入ったものとして扱う。
+ * @param {?string} topicName - 頼んだトピックの名前（`todayLessonTopicName`）
+ * @param {?object} answer - `postGoogleAssignment` の応答
+ * @returns {?boolean} トピックを頼まなかったときは null。頼んで入らなかったときだけ false
+ */
+const todayLessonTopicApplied = (topicName, answer) => {
+    if (!topicName) return null;
+    return !(answer && answer.topicApplied === false);
+};
+
 export {
     TODAY_LESSON_REASON,
     isPostedToGoogle,
@@ -172,5 +184,6 @@ export {
     suggestTodayLesson,
     todayLessonCandidates,
     todayLessonDateChange,
+    todayLessonTopicApplied,
     todayLessonTopicName,
 };

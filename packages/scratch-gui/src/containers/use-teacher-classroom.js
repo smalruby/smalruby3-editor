@@ -6,7 +6,7 @@
  * a single return object consumed by {@link ClassroomModal}.
  */
 import { useCallback, useEffect, useRef } from 'react';
-import { todayLessonTopicName } from '../lib/classroom-today-lesson.js';
+import { todayLessonTopicApplied, todayLessonTopicName } from '../lib/classroom-today-lesson.js';
 import useGoogleClassroom from './use-google-classroom.js';
 import useSharedAssignments from './use-shared-assignments.js';
 import useTeacherAssignment from './use-teacher-assignment.js';
@@ -177,9 +177,7 @@ const useTeacherClassroom = ({
                     '',
                     { topicName },
                 );
-                // トピックを頼んだのに付かなかった（classroom.topics の権限が無いなど）ときだけ false。
-                const topicApplied = topicName ? !(posted && posted.topicApplied === false) : null;
-                return { ...result, posted: true, topicApplied };
+                return { ...result, posted: true, topicApplied: todayLessonTopicApplied(topicName, posted) };
             } catch {
                 return { ...result, posted: false };
             } finally {

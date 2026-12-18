@@ -5,6 +5,7 @@ import {
     isTodayLessonApplied,
     suggestTodayLesson,
     todayLessonDateChange,
+    todayLessonTopicApplied,
     todayLessonTopicName,
 } from '../../../src/lib/classroom-today-lesson.js';
 
@@ -194,5 +195,21 @@ describe('todayLessonTopicName (#3824)', () => {
         expect(todayLessonTopicName(c('1'))).toBeNull();
         expect(todayLessonTopicName(c('1', { topic: '  ' }))).toBeNull();
         expect(todayLessonTopicName(null)).toBeNull();
+    });
+});
+
+describe('todayLessonTopicApplied (#3824)', () => {
+    test('is null when no topic was asked for', () => {
+        expect(todayLessonTopicApplied(null, { topicApplied: false })).toBeNull();
+    });
+
+    test('is false only when the server says the topic was not set', () => {
+        expect(todayLessonTopicApplied('第1回', { topicApplied: false })).toBe(false);
+        expect(todayLessonTopicApplied('第1回', { topicApplied: true })).toBe(true);
+    });
+
+    test('is true for a server that does not tell (older answer)', () => {
+        expect(todayLessonTopicApplied('第1回', { alternateLink: 'https://classroom.google.com/x' })).toBe(true);
+        expect(todayLessonTopicApplied('第1回', null)).toBe(true);
     });
 });
