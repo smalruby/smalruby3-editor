@@ -50,7 +50,8 @@ const STAGE_BORDERS = '0.125rem';
  * @param {object} props - The props.
  * @param {boolean} props.gameInColumn - Whether the practice game fills the column.
  * @param {boolean} props.isStage - Whether the stage is edited.
- * @param {string} props.stageSize - The size of the stage: the game takes at least its width.
+ * @param {string} props.stageSize - The size of the stage: the game takes at least its width, and its contents
+ * do not make the column wider than with the stage.
  * @param {?string} props.targetName - The name of the edited sprite.
  * @param {object} props.vm - The VM: the game follows the state the extension sends.
  * @param {Function} props.onShowStage - Shows the stage and the sprites in place of the game.
@@ -84,7 +85,13 @@ const KoshienRightColumn = ({
     return (
         <React.Fragment>
             {gameInColumn ? (
-                <div className={styles.board} data-testid="koshien-right-column-game" style={{ minWidth: width }}>
+                <div
+                    className={styles.board}
+                    data-testid="koshien-right-column-game"
+                    // the width of the board, the scores and the texts does not widen the column: it is as wide
+                    // as with the stage, so the buttons next to the flag do not move (#4040)
+                    style={{ minWidth: width, contain: 'inline-size' }}
+                >
                     <KoshienPracticeGame snapshot={snapshot} />
                 </div>
             ) : null}

@@ -75,6 +75,18 @@ describe('KoshienRightColumn', () => {
         expect(screen.getByTestId('koshien-right-column-game').style.minWidth).toBe('calc(360px + 0.125rem)');
     });
 
+    test('the game does not widen the column: the buttons next to the flag do not move (#4040)', () => {
+        renderWithIntl(
+            <KoshienRightColumn gameInColumn stageSize="small" targetName="Cat">
+                <div>sprites</div>
+            </KoshienRightColumn>,
+        );
+        const game = screen.getByTestId('koshien-right-column-game');
+        // its own width (the board, the scores, the texts) is not counted for the width of the column
+        expect(game.style.contain).toBe('inline-size');
+        expect(game.style.minWidth).toBe('calc(240px + 0.125rem)');
+    });
+
     test('the strip link shows the stage and the sprites', () => {
         const onShowStage = jest.fn();
         renderWithIntl(
