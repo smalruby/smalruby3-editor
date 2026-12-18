@@ -154,6 +154,19 @@ describe('describeRubyViolation (C1)', () => {
         );
     });
 
+    // `a[-4] = x` of 3 items stops in Ruby as well: it is not "counted from the end".
+    test('tells that Ruby stops when it replaces or inserts below the start of an array', () => {
+        expect(text(listEvent('replace', -3, 3))).toBe(
+            '@items[-4]: the index -4 is out of range. @items has 3 items, so the index goes from 0 to 2. ' +
+                'It goes on without doing anything. In Ruby, it stops with an IndexError.',
+        );
+        expect(text({ ...listEvent('insert', -4, 3), opcode: 'data_insertatlist' }, jaHiraIntl)).toMatch(
+            /Ruby では IndexError で とまります。$/,
+        );
+        // Within the array from the end, Ruby goes on: the note of counting from the end stays.
+        expect(text(listEvent('replace', -2, 3), jaIntl)).toContain('後ろから数えます');
+    });
+
     test('tells that Ruby makes the array longer when it replaces or inserts out of range', () => {
         expect(text(listEvent('replace', 6, 3))).toMatch(
             /It goes on without doing anything\. In Ruby, the array grows/,
@@ -556,7 +569,7 @@ describe('describeRubyViolation', () => {
         const keys = (messages) => Object.keys(messages).filter((key) => key.startsWith('gui.rubyRuntimeWarning.'));
         expect(keys(ja).sort()).toEqual(keys(en).sort());
         expect(keys(jaHira).sort()).toEqual(keys(en).sort());
-        expect(keys(en)).toHaveLength(26);
+        expect(keys(en)).toHaveLength(27);
     });
 });
 
@@ -704,6 +717,9 @@ describe('rubyRuntimeWarningText (the stop mode)', () => {
         expect(stoppedText(decimal, jaIntl)).toContain('Ruby ではここで止まりません。');
         // Replacing far below the start stops in Ruby as well (`a[-4] = x` of 3 items).
         expect(stoppedText(listEvent('replace', -3, 3), jaIntl)).not.toContain('違反で停止');
+        expect(stoppedText(listEvent('replace', -3, 3), jaIntl)).toMatch(
+            /ここで止めました。Ruby では IndexError で止まります。$/,
+        );
         expect(stoppedText(listEvent('replace', -2, 3), jaIntl)).toContain('Ruby ではここで止まりません。');
     });
 
@@ -741,6 +757,11 @@ describe('rubyExceptionOf (the stop mode)', () => {
         expect(exceptionOf({ ...listEvent('insert', -4, 3), opcode: 'data_insertatlist' })).toEqual({
             name: 'IndexError',
             message: 'index -5 too small for array; minimum: -4',
+        });
+        // Ruby writes `minimum: -0` for an empty array (`[][-1] = x`).
+        expect(exceptionOf(listEvent('replace', 0, 0))).toEqual({
+            name: 'IndexError',
+            message: 'index -1 too small for array; minimum: -0',
         });
     });
 

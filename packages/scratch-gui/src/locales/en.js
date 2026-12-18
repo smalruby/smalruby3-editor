@@ -2528,6 +2528,7 @@ export default {
     'gui.rubyRuntimeWarning.rubyNil': 'In Ruby, it is nil.',
     'gui.rubyRuntimeWarning.rubyGrow': 'In Ruby, the array grows, filling the gap with nil.',
     'gui.rubyRuntimeWarning.rubyIndexTypeError': 'In Ruby, it stops with a TypeError.',
+    'gui.rubyRuntimeWarning.rubyIndexError': 'In Ruby, it stops with an IndexError.',
     'gui.rubyRuntimeWarning.rubyIndexTruncate':
         'In Ruby, a decimal index is rounded toward 0, so it is {name}[{index}].',
     'gui.rubyRuntimeWarning.rubyNoLimit': 'In Ruby, an array has no such limit.',

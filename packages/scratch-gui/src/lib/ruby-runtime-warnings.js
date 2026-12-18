@@ -118,6 +118,12 @@ const messages = defineMessages({
         description:
             'Added to a runtime warning of the Ruby mode: Ruby stops when the index of an array is a string (check C2)',
     },
+    rubyIndexError: {
+        id: 'gui.rubyRuntimeWarning.rubyIndexError',
+        defaultMessage: 'In Ruby, it stops with an IndexError.',
+        description:
+            'Added to a runtime warning of the Ruby mode: Ruby stops when it replaces or inserts below the start of an array, such as @a[-4] = x of 3 items (check C1)',
+    },
     rubyIndexTruncate: {
         id: 'gui.rubyRuntimeWarning.rubyIndexTruncate',
         defaultMessage: 'In Ruby, a decimal index is rounded toward 0, so it is {name}[{index}].',
@@ -392,7 +398,10 @@ DESCRIBERS.indexOutOfRange = (event, { targets, version }) => {
     let minimum = null;
     if (!isString && indexBase === 0 && Number.isInteger(Number(shown))) {
         const lowest = operation === 'insert' ? -(length + 1) : -length;
-        if ((operation === 'replace' || operation === 'insert') && Number(shown) < lowest) minimum = lowest;
+        // As Ruby writes it: `minimum: -0` for replacing in an empty array.
+        if ((operation === 'replace' || operation === 'insert') && Number(shown) < lowest) {
+            minimum = operation === 'insert' ? String(lowest) : `-${length}`;
+        }
     }
     return {
         message: messages.indexOutOfRange,
@@ -407,8 +416,11 @@ DESCRIBERS.indexOutOfRange = (event, { targets, version }) => {
         },
         name: nameOfIndexed(event, targets, version),
         index: shown,
-        // A note of how Ruby goes on does not fit where Ruby stops.
-        note: minimum === null ? indexOutOfRangeNote(event.values, shown) : null,
+        // A note of how Ruby goes on does not fit where Ruby stops: tell that it stops, as C2 does.
+        note:
+            minimum === null
+                ? indexOutOfRangeNote(event.values, shown)
+                : { message: messages.rubyIndexError, values: {} },
         rubyStops: minimum !== null,
         minimum,
     };

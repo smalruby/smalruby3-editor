@@ -2896,6 +2896,7 @@ export default {
     'gui.rubyRuntimeWarning.rubyNil': 'Ruby では nil になります。',
     'gui.rubyRuntimeWarning.rubyGrow': 'Ruby では、間を nil で埋めて配列を広げます。',
     'gui.rubyRuntimeWarning.rubyIndexTypeError': 'Ruby では TypeError で止まります。',
+    'gui.rubyRuntimeWarning.rubyIndexError': 'Ruby では IndexError で止まります。',
     'gui.rubyRuntimeWarning.rubyIndexTruncate':
         'Ruby では小数の添字は 0 のほうへ切り捨てるので、{name}[{index}] になります。',
     'gui.rubyRuntimeWarning.rubyNoLimit': 'Ruby の配列には、この上限はありません。',
