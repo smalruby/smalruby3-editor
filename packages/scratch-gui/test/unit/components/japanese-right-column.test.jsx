@@ -6,7 +6,10 @@ import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
-import { JapaneseRightColumn } from '../../../src/components/japanese-right-column/japanese-right-column.jsx';
+import {
+    JapaneseRightColumn,
+    mergeJapaneseRightColumnProps,
+} from '../../../src/components/japanese-right-column/japanese-right-column.jsx';
 import en from '../../../src/locales/en';
 
 const renderColumn = (props) =>
@@ -85,6 +88,25 @@ describe('JapaneseRightColumn', () => {
         renderColumn({ active: false, consoleVisible: true, onHideConsole });
         fireEvent.click(screen.getByTestId('japanese-right-column-show-targets'));
         expect(onHideConsole).toHaveBeenCalledTimes(1);
+    });
+
+    test('tells hiding the console whether the koshien practice game is the right column (#4041)', () => {
+        const onHideConsole = jest.fn();
+        const props = mergeJapaneseRightColumnProps(
+            { consoleVisible: true, isStage: false, koshienGame: true, targetName: 'Sprite1' },
+            { onHideConsole },
+            { active: false, stageSize: 'large' },
+        );
+        expect(props).not.toHaveProperty('koshienGame');
+        expect(props).toMatchObject({ active: false, consoleVisible: true, stageSize: 'large' });
+        props.onHideConsole();
+        expect(onHideConsole).toHaveBeenCalledWith(true);
+        mergeJapaneseRightColumnProps(
+            { consoleVisible: true, koshienGame: false },
+            { onHideConsole },
+            {},
+        ).onHideConsole();
+        expect(onHideConsole).toHaveBeenLastCalledWith(false);
     });
 
     test('names the stage when the stage is edited', () => {
