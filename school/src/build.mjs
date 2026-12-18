@@ -24,9 +24,10 @@ export const ROOT = path.resolve(HERE, '..');
 
 const BASE_URL = 'https://smalruby.app/school/';
 
-// Put above a table wider than a phone: on a narrow screen only the first columns show and the cut
+// Put above a table that can be wider than the page: when it is, only the first columns show and the cut
 // falls on a column border, so teachers do not notice the other columns without this hint.
-const SWIPE_HINT = '<p class="lbl swipe">表は横に動かせます →</p>';
+// SWIPE_SCRIPT shows it only while the table is wider than its box (a phone, a tablet held upright).
+const SWIPE_HINT = '<p class="lbl swipe" hidden>表は横に動かせます →</p>';
 
 // The parts the assignments pages do not have (made from their sizes and colors)
 const SCHOOL_STYLE = `
@@ -41,8 +42,7 @@ section>p,section>ul{max-width:52em}
 .shot{display:block;width:420px;max-width:100%;height:auto;border:1px solid var(--border);border-radius:.5rem;margin:8px 0}
 code{background:var(--bg);border-radius:3px;padding:0 3px}
 .hosts{min-width:560px}.hosts code{white-space:nowrap}.hosts th{white-space:nowrap}
-.swipe{display:none;margin:8px 0 4px}
-@media (max-width:620px){.swipe{display:block}}
+.swipe{margin:8px 0 4px}
 table.net{min-width:780px}
 ul.settings{padding-left:1.2em;max-width:60em}ul.settings li{margin:0 0 8px}
 .pill.opt{background:var(--bg);color:var(--text);border:1px solid var(--border);font-weight:400}
@@ -195,7 +195,7 @@ ${hosts}
         canonical: `${BASE_URL}mesh/`,
         crumbs: [{ text: '学校で導入する', href: '../', ga: 'to_setup' }, { text: 'メッシュ' }],
         body,
-        script: gaScript('mesh'),
+        script: gaScript('mesh') + SWIPE_SCRIPT,
     });
 };
 
@@ -505,6 +505,35 @@ export const gaEvent = (action, fields, data = GA_DATA) => {
     };
 };
 
+/**
+ * Whether the hint above a table is hidden: it is shown only while the table is wider than its box.
+ * The page runs the same function (it is copied into the page's script), so it uses nothing but its arguments.
+ * @param {number} scrollWidth - The width of the table in the box.
+ * @param {number} clientWidth - The width of the box.
+ * @returns {boolean} True when the table fits, so the hint is hidden.
+ */
+export const swipeHintHidden = (scrollWidth, clientWidth) => scrollWidth <= clientWidth;
+
+// The script of both pages: show the hint above a table while the table moves sideways.
+// The width changes with the window and with the rows of the picked features, so it is measured again then.
+const SWIPE_SCRIPT = `<script>
+(function () {
+var swipeHintHidden = ${swipeHintHidden.toString()};
+var boxes = [].slice.call(document.querySelectorAll('.swipe + .scroll'));
+var fit = function (box) { box.previousElementSibling.hidden = swipeHintHidden(box.scrollWidth, box.clientWidth); };
+boxes.forEach(fit);
+if (!window.ResizeObserver) return;
+var observer = new ResizeObserver(function (entries) {
+    entries.forEach(function (e) { fit(e.target.closest('.scroll')); });
+});
+boxes.forEach(function (box) {
+    observer.observe(box);
+    observer.observe(box.firstElementChild);
+});
+})();
+</script>
+`;
+
 // The script of both pages: the page was opened, how far it was read, and the links with data-ga.
 // The setup page's script sends the rest through window.smalrubySchoolTrack.
 const gaScript = (schoolPage) => `<script>
@@ -726,7 +755,7 @@ ${none('ms', [MICROSOFT])}
         canonical: BASE_URL,
         crumbs: [{ text: '学校で導入する' }],
         body,
-        script: gaScript('setup') + SETUP_SCRIPT,
+        script: gaScript('setup') + SETUP_SCRIPT + SWIPE_SCRIPT,
     });
 };
 
