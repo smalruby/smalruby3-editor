@@ -37,7 +37,8 @@ const messages = defineMessages({
     stopped: {
         id: 'gui.koshienPracticeGame.stopped',
         defaultMessage: 'Stopped',
-        description: 'State of the practice game in its heading: the game is over without the goal',
+        description:
+            'State of the practice game in its heading: the game is over without the goal, or the stop button stopped the AI',
     },
     howToStart: {
         id: 'gui.koshienPracticeGame.howToStart',
@@ -82,11 +83,13 @@ const boardTileSize = ({ width, height, rest }, cells) => {
 /**
  * The state of the game for the small label in the heading.
  * @param {?object} game - The game of the snapshot.
+ * @param {boolean} [stopped] - The AI does not run any more though the game is not over (the stop button, or
+ *   an error): the board and the journal stay to be read until the next green flag (#4042).
  * @returns {string} One of notStarted, playing, goal, stopped.
  */
-const gameStateOf = (game) => {
+const gameStateOf = (game, stopped = false) => {
     if (!game) return 'notStarted';
-    if (!game.over) return 'playing';
+    if (!game.over) return stopped ? 'stopped' : 'playing';
     const me = game.pawns.find((pawn) => pawn.isUser);
     return me && me.status === 'completed' ? 'goal' : 'stopped';
 };
@@ -213,7 +216,7 @@ const KoshienPracticeGame = ({ snapshot = null }) => {
 
     const me = game && game.pawns.find((pawn) => pawn.isUser);
     const rival = game && game.pawns.find((pawn) => !pawn.isUser);
-    const state = gameStateOf(game);
+    const state = gameStateOf(game, Boolean(snapshot && snapshot.stopped));
 
     let tip = null;
     if (

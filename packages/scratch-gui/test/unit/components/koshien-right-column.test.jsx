@@ -189,6 +189,20 @@ describe('KoshienPracticeGame', () => {
         expect(gameStateOf(fakeSnapshot().game)).toBe('playing');
         expect(gameStateOf(fakeSnapshot({ over: true, pawns: [pawn({ status: 'completed' })] }).game)).toBe('goal');
         expect(gameStateOf(fakeSnapshot({ over: true, pawns: [pawn({ status: 'timeup' })] }).game)).toBe('stopped');
+        // the stop button (or an error) stopped the AI before the end of the game (#4042)
+        expect(gameStateOf(fakeSnapshot().game, true)).toBe('stopped');
+        expect(gameStateOf(fakeSnapshot({ over: true, pawns: [pawn({ status: 'completed' })] }).game, true)).toBe(
+            'goal',
+        );
+    });
+
+    test('after the stop button: the board, the turn and the journal stay, and it says stopped (#4042)', () => {
+        renderWithIntl(<KoshienPracticeGame snapshot={{ ...fakeSnapshot(), stopped: true }} />, ja, 'ja');
+        expect(screen.getByTestId('koshien-practice-game-canvas')).toBeInTheDocument();
+        expect(screen.getByTestId('koshien-practice-game')).toHaveTextContent('ターン 3 / 50');
+        expect(screen.getByTestId('koshien-practice-game-journal').children).toHaveLength(2);
+        expect(screen.getByTestId('koshien-practice-game-state')).toHaveTextContent('止めました');
+        expect(screen.queryByTestId('koshien-practice-game-not-started')).toBeNull();
     });
 
     // after the time is up the mock world is on turn 51: the label must not go past the 50 turns (#4039)
