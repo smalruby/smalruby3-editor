@@ -27,9 +27,9 @@ jest.mock('../../../src/containers/modal.jsx', () => ({
 const stubWelcomeTrack = jest.fn();
 const slotNode = (slot) => (typeof slot === 'function' ? slot(stubWelcomeTrack) : slot);
 const slots = (testId) =>
-    function Stub({ todayBadge, otherAssignments, classLinks, classYear }) {
+    function Stub({ todayBadge, otherAssignments, classLinks, classYear, classDisplayName }) {
         return (
-            <div data-class-year={String(classYear)} data-testid={testId}>
+            <div data-class-name={String(classDisplayName)} data-class-year={String(classYear)} data-testid={testId}>
                 {todayBadge}
                 {slotNode(otherAssignments)}
                 {slotNode(classLinks)}
@@ -266,6 +266,67 @@ describe('ClassroomModal with the class stream', () => {
         test('a list left over from another class (before the new one is read) does not give its year', () => {
             renderModal({ classroomState, classAssignments: { groupId: 'g0', classYear: 2030, assignments: [] } });
             expect(screen.getByTestId('stub-status-view')).toHaveAttribute('data-class-year', '2026');
+        });
+    });
+
+    describe('the class name follows the class assignment list (#4142)', () => {
+        const classroomState = {
+            classroomId: 'c1',
+            groupId: 'g1',
+            className: '6年1組',
+            classYear: 2026,
+            seatNumber: 12,
+        };
+        const renamed = { groupId: 'g1', className: '6年1組 改', classYear: 2027, assignments: [] };
+
+        test('the stream heading shows the name and year the list returns, not the ones from joining', () => {
+            renderModal({
+                classroomState,
+                classAssignments: renamed,
+                classStream: { today: today(), previous: previous() },
+            });
+            const meta = screen.getByTestId('classroom-stream-meta');
+            expect(meta).toHaveTextContent('6年1組 改 2027 school year');
+            expect(meta).not.toHaveTextContent('2026');
+        });
+
+        test('welcome back gets the same name; the one from joining until the list is read', () => {
+            renderModal({ classroomState, classAssignments: renamed });
+            const view = screen.getByTestId('stub-status-view');
+            expect(view).toHaveAttribute('data-class-name', '6年1組 改');
+            expect(view).toHaveAttribute('data-class-year', '2027');
+            cleanup();
+            renderModal({ classroomState });
+            expect(screen.getByTestId('stub-status-view')).toHaveAttribute('data-class-name', '6年1組');
+        });
+
+        test('the class assignment list heading reads the same name and year as the stream and welcome back', () => {
+            renderModal({
+                classroomState,
+                classAssignments: renamed,
+                phase: 'student-class-assignments',
+                onBackFromClassAssignments: noop,
+                onCancelSwitch: noop,
+                onCancelSwitchKick: noop,
+                onConfirmSwitchKick: noop,
+                onSelectClassAssignment: noop,
+                onSubmitThenSwitch: noop,
+                onSwitchWithoutSubmit: noop,
+            });
+            expect(screen.getByTestId('student-class-assignments')).toHaveTextContent('6年1組 改 2027 school year');
+        });
+
+        test('a list from an older API without a name keeps the name from joining', () => {
+            renderModal({ classroomState, classAssignments: { groupId: 'g1', classYear: 2026, assignments: [] } });
+            expect(screen.getByTestId('stub-status-view')).toHaveAttribute('data-class-name', '6年1組');
+        });
+
+        test('a list left over from another class (before the new one is read) does not give its name', () => {
+            renderModal({
+                classroomState,
+                classAssignments: { groupId: 'g0', className: '別のクラス', classYear: 2030, assignments: [] },
+            });
+            expect(screen.getByTestId('stub-status-view')).toHaveAttribute('data-class-name', '6年1組');
         });
     });
 

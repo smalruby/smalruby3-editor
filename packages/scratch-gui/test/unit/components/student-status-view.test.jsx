@@ -103,6 +103,24 @@ describe('StudentStatusView: おかえりなさい (#1794)', () => {
         expect(screen.getByTestId('classroom-status-class-name')).toHaveTextContent('1年1組 2027 school year');
     });
 
+    test('the class name shows the given name over the one from joining (#4142)', () => {
+        renderView({
+            classroomState: baseState({ classYear: 2026 }),
+            classDisplayName: '1年1組 改',
+            classYear: 2027,
+        });
+        expect(screen.getByTestId('classroom-status-class-name')).toHaveTextContent('1年1組 改 2027 school year');
+        expect(screen.getByTestId('classroom-status-class-name')).toHaveAttribute(
+            'title',
+            '1年1組 改 2027 school year',
+        );
+    });
+
+    test('without a given name, the class name keeps the one from joining (#4142)', () => {
+        renderView({ classroomState: baseState({ classYear: 2026 }) });
+        expect(screen.getByTestId('classroom-status-class-name')).toHaveTextContent('1年1組 2026 school year');
+    });
+
     test('without a given school year, the class name keeps the one from joining (#3915)', () => {
         renderView({ classroomState: baseState({ classYear: 2026 }) });
         expect(screen.getByTestId('classroom-status-class-name')).toHaveTextContent('1年1組 2026 school year');

@@ -1,5 +1,6 @@
 import { createIntl } from 'react-intl';
 import {
+    classAssignmentsClassNameOf,
     classAssignmentsYearOf,
     formatClassLabel,
     formatStudentClassName,
@@ -76,5 +77,20 @@ describe('classAssignmentsYearOf (#3915)', () => {
         expect(classAssignmentsYearOf({ className: '技術' }, 2026)).toBe(2026);
         expect(classAssignmentsYearOf(null, 2026)).toBe(2026);
         expect(classAssignmentsYearOf(undefined, null)).toBeNull();
+    });
+});
+
+describe('classAssignmentsClassNameOf (#4142)', () => {
+    test('uses the class name the class assignment list returns over the one from joining', () => {
+        expect(classAssignmentsClassNameOf({ className: '6年1組 改' }, '6年1組')).toBe('6年1組 改');
+    });
+
+    test('falls back to the name from joining when the list has no name (older API, broken value) or is not loaded', () => {
+        expect(classAssignmentsClassNameOf({ classYear: 2027 }, '6年1組')).toBe('6年1組');
+        expect(classAssignmentsClassNameOf({ className: '' }, '6年1組')).toBe('6年1組');
+        expect(classAssignmentsClassNameOf({ className: null }, '6年1組')).toBe('6年1組');
+        expect(classAssignmentsClassNameOf({ className: 3 }, '6年1組')).toBe('6年1組');
+        expect(classAssignmentsClassNameOf(null, '6年1組')).toBe('6年1組');
+        expect(classAssignmentsClassNameOf(undefined, undefined)).toBe('');
     });
 });
