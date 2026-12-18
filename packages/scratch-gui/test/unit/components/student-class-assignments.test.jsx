@@ -271,6 +271,29 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         expect(screen.getByTestId('student-class-assignments').textContent).not.toContain('school year');
     });
 
+    test('the heading falls back to the session class name when the list returns none (#4196)', () => {
+        const { className: _omit, ...withoutName } = data;
+        renderScreen({
+            classAssignments: { ...withoutName, classYear: 2027 },
+            classDisplayName: '6年2組',
+            classYear: 2026,
+        });
+        const text = screen.getByTestId('student-class-assignments').textContent;
+        expect(text).toContain('6年2組 2027 school year');
+    });
+
+    test('the heading falls back to the session class name and year before the list is loaded (#4196)', () => {
+        renderScreen({ classAssignments: null, classDisplayName: '6年2組', classYear: 2026 });
+        expect(screen.getByTestId('student-class-assignments').textContent).toContain('6年2組 2026 school year');
+    });
+
+    test('the heading prefers the name the list returns over the session name (#4142)', () => {
+        renderScreen({ classDisplayName: '旧6年1組', classYear: 2026 });
+        const text = screen.getByTestId('student-class-assignments').textContent;
+        expect(text).toContain('6年1組 2026 school year');
+        expect(text).not.toContain('旧6年1組');
+    });
+
     test('a taken seat opens the kick request dialog', () => {
         renderScreen({ switchKickDialog: { seatNumber: 3 } });
         expect(screen.getByTestId('kick-request-confirm-dialog')).toBeInTheDocument();
