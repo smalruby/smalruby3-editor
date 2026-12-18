@@ -848,13 +848,17 @@ class ClassroomAPI {
      * @param {string} title - Assignment title
      * @param {string} link - Assignment URL
      * @param {string} [description] - Assignment description
-     * @returns {Promise<object>} Created courseWork data
+     * @param {object} [options] - Extra fields
+     * @param {string} [options.topicName] - Google Classroom topic to post into (#3824); not sent when empty
+     * @returns {Promise<object>} Created courseWork data (`topicApplied` says whether the topic was set)
      */
-    async postGoogleAssignment(idToken, googleAccessToken, classroomId, title, link, description) {
+    async postGoogleAssignment(idToken, googleAccessToken, classroomId, title, link, description, options = {}) {
+        const body = { title, link, description };
+        if (options.topicName) body.topicName = options.topicName;
         return this._request(
             'POST',
             `/classrooms/${classroomId}/google-assignment`,
-            { title, link, description },
+            body,
             idToken,
             googleAccessToken,
         );

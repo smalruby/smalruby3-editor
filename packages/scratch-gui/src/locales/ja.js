@@ -638,6 +638,8 @@ export default {
     'gui.classroom.todayLesson.cancel': 'キャンセル',
     'gui.classroom.todayLesson.done': '「{name}」を今日の授業にしました。',
     'gui.classroom.todayLesson.donePosted': '「{name}」を今日の授業にし、Google Classroomに投稿しました。',
+    'gui.classroom.todayLesson.donePostedNoTopic':
+        '「{name}」を今日の授業にし、トピックなしでGoogle Classroomに投稿しました（Google Classroomのトピックの権限が無いため）。',
     'gui.classroom.projection.open': '映す',
     'gui.classroom.projection.title': 'プロジェクターに映す画面',
     'gui.classroom.projection.close': '閉じる',

@@ -163,6 +163,13 @@ const messages = defineMessages({
         description: "Toast after [Make it today's lesson] that also posted to Google Classroom (#3815)",
         id: 'gui.classroom.todayLesson.donePosted',
     },
+    donePostedNoTopic: {
+        defaultMessage:
+            'Made "{name}" today\'s lesson and posted it to Google Classroom without a topic (no permission for Google Classroom topics).',
+        description:
+            "Toast after [Make it today's lesson] that posted to Google Classroom but could not put it in the topic (#3824)",
+        id: 'gui.classroom.todayLesson.donePostedNoTopic',
+    },
 });
 
 const REASON_MESSAGES = {
@@ -317,9 +324,10 @@ const TeacherTodayLessonCard = ({
             setConfirming(false);
             if (!result) return;
             onChoose(null);
-            onDone(
-                intl.formatMessage(result.posted ? messages.donePosted : messages.done, { name: nameOf(classroom) }),
-            );
+            let message = messages.done;
+            if (result.posted)
+                message = result.topicApplied === false ? messages.donePostedNoTopic : messages.donePosted;
+            onDone(intl.formatMessage(message, { name: nameOf(classroom) }));
         },
         [onMakeTodayLesson, onChoose, onDone, classroom, intl],
     );

@@ -5,6 +5,8 @@ import {
     isTodayLessonApplied,
     suggestTodayLesson,
     todayLessonDateChange,
+    todayLessonTopicApplied,
+    todayLessonTopicName,
 } from '../../../src/lib/classroom-today-lesson.js';
 
 // 2026-12-14（月）の 8:40（利用者の時間帯）。授業日は日付だけの文字列で書くので、時間帯によらない。
@@ -181,5 +183,33 @@ describe('isPostedToGoogle', () => {
         );
         expect(isPostedToGoogle(c('1'))).toBe(false);
         expect(isPostedToGoogle(null)).toBe(false);
+    });
+});
+
+describe('todayLessonTopicName (#3824)', () => {
+    test('is the topic of the assignment, trimmed', () => {
+        expect(todayLessonTopicName(c('1', { topic: ' 第1回 アニメーション ' }))).toBe('第1回 アニメーション');
+    });
+
+    test('is null when the assignment has no topic', () => {
+        expect(todayLessonTopicName(c('1'))).toBeNull();
+        expect(todayLessonTopicName(c('1', { topic: '  ' }))).toBeNull();
+        expect(todayLessonTopicName(null)).toBeNull();
+    });
+});
+
+describe('todayLessonTopicApplied (#3824)', () => {
+    test('is null when no topic was asked for', () => {
+        expect(todayLessonTopicApplied(null, { topicApplied: false })).toBeNull();
+    });
+
+    test('is false only when the server says the topic was not set', () => {
+        expect(todayLessonTopicApplied('第1回', { topicApplied: false })).toBe(false);
+        expect(todayLessonTopicApplied('第1回', { topicApplied: true })).toBe(true);
+    });
+
+    test('is true for a server that does not tell (older answer)', () => {
+        expect(todayLessonTopicApplied('第1回', { alternateLink: 'https://classroom.google.com/x' })).toBe(true);
+        expect(todayLessonTopicApplied('第1回', null)).toBe(true);
     });
 });

@@ -607,6 +607,8 @@ export default {
     'gui.classroom.todayLesson.cancel': 'Cancel',
     'gui.classroom.todayLesson.done': 'Made "{name}" today\'s lesson.',
     'gui.classroom.todayLesson.donePosted': 'Made "{name}" today\'s lesson and posted it to Google Classroom.',
+    'gui.classroom.todayLesson.donePostedNoTopic':
+        'Made "{name}" today\'s lesson and posted it to Google Classroom without a topic (no permission for Google Classroom topics).',
     'gui.classroom.projection.open': 'Project',
     'gui.classroom.projection.title': 'Screen for the projector',
     'gui.classroom.projection.close': 'Close',

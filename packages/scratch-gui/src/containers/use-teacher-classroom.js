@@ -6,6 +6,7 @@
  * a single return object consumed by {@link ClassroomModal}.
  */
 import { useCallback, useEffect, useRef } from 'react';
+import { todayLessonTopicApplied, todayLessonTopicName } from '../lib/classroom-today-lesson.js';
 import useGoogleClassroom from './use-google-classroom.js';
 import useSharedAssignments from './use-shared-assignments.js';
 import useTeacherAssignment from './use-teacher-assignment.js';
@@ -168,8 +169,15 @@ const useTeacherClassroom = ({
             }
             setIsLoading(true);
             try {
-                await postAssignmentFor(classroom, classroom.assignmentName || classroom.className || '', '');
-                return { ...result, posted: true };
+                // 課題の単元を Google Classroom のトピックにする（#3824）。単元の無い課題は送らない。
+                const topicName = todayLessonTopicName(classroom);
+                const posted = await postAssignmentFor(
+                    classroom,
+                    classroom.assignmentName || classroom.className || '',
+                    '',
+                    { topicName },
+                );
+                return { ...result, posted: true, topicApplied: todayLessonTopicApplied(topicName, posted) };
             } catch {
                 return { ...result, posted: false };
             } finally {

@@ -155,6 +155,28 @@ const todayLessonDateChange = (classroom, now = Date.now()) => {
 const isTodayLessonApplied = (classroom, todayId, now = Date.now()) =>
     !!classroom && !!todayId && classroom.classroomId === todayId && !todayLessonDateChange(classroom, now).changes;
 
+/**
+ * 今日の授業を Google Classroom に投稿するときのトピックの名前（課題の単元。#3824）。
+ * @param {?object} classroom - 課題
+ * @returns {?string} 単元の名前。単元の無い課題は null（トピックを送らない）
+ */
+const todayLessonTopicName = (classroom) => {
+    const topic = classroom && typeof classroom.topic === 'string' ? classroom.topic.trim() : '';
+    return topic || null;
+};
+
+/**
+ * 投稿がトピックの中に入ったか（#3824）。サーバーは入れられなかったときに `topicApplied: false` を返す
+ * （`classroom.topics` の権限が無いなど）。`topicApplied` を返さない古いサーバーは、入ったものとして扱う。
+ * @param {?string} topicName - 頼んだトピックの名前（`todayLessonTopicName`）
+ * @param {?object} answer - `postGoogleAssignment` の応答
+ * @returns {?boolean} トピックを頼まなかったときは null。頼んで入らなかったときだけ false
+ */
+const todayLessonTopicApplied = (topicName, answer) => {
+    if (!topicName) return null;
+    return !(answer && answer.topicApplied === false);
+};
+
 export {
     TODAY_LESSON_REASON,
     isPostedToGoogle,
@@ -162,4 +184,6 @@ export {
     suggestTodayLesson,
     todayLessonCandidates,
     todayLessonDateChange,
+    todayLessonTopicApplied,
+    todayLessonTopicName,
 };

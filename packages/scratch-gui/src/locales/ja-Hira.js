@@ -664,6 +664,8 @@ export default {
     'gui.classroom.todayLesson.done': '「{name}」をきょうのじゅぎょうにしました。',
     'gui.classroom.todayLesson.donePosted':
         '「{name}」をきょうのじゅぎょうにし、Google Classroomにとうこうしました。',
+    'gui.classroom.todayLesson.donePostedNoTopic':
+        '「{name}」をきょうのじゅぎょうにし、トピックなしでGoogle Classroomにとうこうしました（Google Classroomのトピックのけんげんがないため）。',
     'gui.classroom.projection.open': 'うつす',
     'gui.classroom.projection.title': 'プロジェクターにうつすがめん',
     'gui.classroom.projection.close': 'とじる',

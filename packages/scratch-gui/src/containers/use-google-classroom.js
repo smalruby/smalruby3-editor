@@ -213,10 +213,12 @@ const useGoogleClassroom = ({
      * @param {object} classroom - the assignment
      * @param {string} title - title of the course work
      * @param {string} description - description of the course work
+     * @param {object} [options] - extra fields of the post
+     * @param {?string} [options.topicName] - Google Classroom topic to post into (#3824)
      * @returns {Promise<object>} the server's answer; rejects (after showing the error) on failure
      */
     const postAssignmentFor = useCallback(
-        async (classroom, title, description) => {
+        async (classroom, title, description, options = {}) => {
             try {
                 let accessToken = googleAccessToken;
                 if (!accessToken) {
@@ -231,6 +233,7 @@ const useGoogleClassroom = ({
                     title,
                     link,
                     description,
+                    options.topicName ? { topicName: options.topicName } : {},
                 );
                 if (result && result.alternateLink) {
                     const posted = {
