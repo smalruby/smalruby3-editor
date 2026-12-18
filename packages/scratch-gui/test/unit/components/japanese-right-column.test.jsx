@@ -109,6 +109,19 @@ describe('JapaneseRightColumn', () => {
         expect(onHideConsole).toHaveBeenLastCalledWith(false);
     });
 
+    // #4117: a long name is cut with "…" in the strip; the title shows the whole name on hover
+    test('the name in the strip has the whole name as its title', () => {
+        const longName = 'とてもとてもとてもながいなまえのスプライトですよ';
+        renderColumn({ targetName: longName });
+        const strip = screen.getByTestId('japanese-right-column-strip');
+        expect(strip.querySelector('b')).toHaveAttribute('title', longName);
+    });
+
+    test('no title on the name of the stage', () => {
+        renderColumn({ isStage: true, targetName: 'Stage' });
+        expect(screen.getByTestId('japanese-right-column-strip').querySelector('b')).not.toHaveAttribute('title');
+    });
+
     test('names the stage when the stage is edited', () => {
         renderColumn({ isStage: true, targetName: 'Stage' });
         expect(screen.getByTestId('japanese-right-column-strip')).toHaveTextContent('Program of the stage');

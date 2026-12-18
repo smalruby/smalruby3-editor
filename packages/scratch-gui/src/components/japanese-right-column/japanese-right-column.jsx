@@ -102,7 +102,14 @@ const JapaneseRightColumn = ({
                     <span className={styles.program}>
                         <FormattedMessage
                             {...messages.program}
-                            values={{ name: <b className={styles.name}>{name}</b> }}
+                            values={{
+                                // the name is cut with "…" when long: the title shows all of it (#4117)
+                                name: (
+                                    <b className={styles.name} title={isStage ? null : targetName || null}>
+                                        {name}
+                                    </b>
+                                ),
+                            }}
                         />
                     </span>
                     <button

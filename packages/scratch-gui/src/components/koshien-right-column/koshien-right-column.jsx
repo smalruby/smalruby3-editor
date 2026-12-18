@@ -115,7 +115,14 @@ const KoshienRightColumn = ({
                         ) : (
                             <FormattedMessage
                                 {...messages.hidden}
-                                values={{ name: <b className={koshienStyles.name}>{targetName || ''}</b> }}
+                                values={{
+                                    // the name is cut with "…" when long: the title shows all of it (#4117)
+                                    name: (
+                                        <b className={koshienStyles.name} title={targetName || null}>
+                                            {targetName || ''}
+                                        </b>
+                                    ),
+                                }}
                             />
                         )}
                     </span>
