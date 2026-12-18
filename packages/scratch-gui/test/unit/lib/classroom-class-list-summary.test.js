@@ -291,16 +291,29 @@ describe('currentEmptyReason (#3918)', () => {
         expect(currentEmptyReason([a('u', { lessonDateUndecided: true })], NOW)).toBe('undecided');
     });
 
-    test('an assignment still kept without a readable date is "undecided", not "none" (#4139)', () => {
+    // 日付の読めない課題には［今日にする］が無いので、未定（undecided）と分ける（#4194）。
+    test('an assignment still kept without a readable date is "unscheduled", not "none" (#4139・#4194)', () => {
         const noDate = (id, over = {}) => ({ classroomId: id, groupId: 'g1', assignmentName: id, ...over });
-        expect(currentEmptyReason([noDate('n')], NOW)).toBe('undecided');
-        expect(currentEmptyReason([noDate('n', { expiresAt: at(30) })], NOW)).toBe('undecided');
-        expect(currentEmptyReason([noDate('n', { sortDate: 'not a date' })], NOW)).toBe('undecided');
+        expect(currentEmptyReason([noDate('n')], NOW)).toBe('unscheduled');
+        expect(currentEmptyReason([noDate('n', { expiresAt: at(30) })], NOW)).toBe('unscheduled');
+        expect(currentEmptyReason([noDate('n', { sortDate: 'not a date' })], NOW)).toBe('unscheduled');
     });
 
-    test('an unreadable assignment mixed with expired ones is "undecided", not "expired" (#4139)', () => {
+    test('an unreadable assignment mixed with expired ones is "unscheduled", not "expired" (#4139・#4194)', () => {
         const noDate = { classroomId: 'n', groupId: 'g1', assignmentName: 'n', expiresAt: at(30) };
-        expect(currentEmptyReason([a('x', { expiresAt: at(-1) }), noDate], NOW)).toBe('undecided');
+        expect(currentEmptyReason([a('x', { expiresAt: at(-1) }), noDate], NOW)).toBe('unscheduled');
+    });
+
+    test('an undecided assignment still kept wins over an unreadable one (#4194)', () => {
+        const noDate = { classroomId: 'n', groupId: 'g1', assignmentName: 'n', expiresAt: at(30) };
+        expect(currentEmptyReason([noDate, a('u', { lessonDateUndecided: true })], NOW)).toBe('undecided');
+        expect(
+            currentEmptyReason([a('x', { expiresAt: at(-1) }), noDate, a('u', { lessonDateUndecided: true })], NOW),
+        ).toBe('undecided');
+        // An expired undecided one does not count: only the unreadable one is left.
+        expect(currentEmptyReason([noDate, a('u', { lessonDateUndecided: true, expiresAt: at(-1) })], NOW)).toBe(
+            'unscheduled',
+        );
     });
 
     test('an expired assignment without a readable date is still "expired" (#4139)', () => {

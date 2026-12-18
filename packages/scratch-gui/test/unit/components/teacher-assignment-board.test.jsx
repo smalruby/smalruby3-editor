@@ -1120,6 +1120,26 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
         expect(byTestId('classroom-board-current-undecided')).toHaveTextContent('[Set to today]');
     });
 
+    test('only assignments without a readable date: tells to press 📌, not [Set to today] (#4194)', () => {
+        const noDate = { classroomId: 'n1', groupId: 'g1', assignmentName: '日付なし', status: 'active' };
+        const { unmount } = renderStream({ classrooms: [noDate] });
+        expect(byTestId('classroom-board-current-empty')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-current-undecided')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-current-unscheduled')).toHaveTextContent('📌');
+        expect(byTestId('classroom-board-current-unscheduled')).not.toHaveTextContent('[Set to today]');
+        unmount();
+
+        // Mixed with an expired one: still the 📌 words, not "past their retention date".
+        renderStream({
+            classrooms: [
+                classroom({ sortDate: localNoon(0), expiresAt: new Date(Date.now() - DAY).toISOString() }),
+                noDate,
+            ],
+        });
+        expect(byTestId('classroom-board-current-expired')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-current-unscheduled')).toHaveTextContent('📌');
+    });
+
     test('only expired assignments: says they are past retention, not "no assignments" (#3918)', () => {
         renderStream({
             classrooms: [classroom({ sortDate: localNoon(0), expiresAt: new Date(Date.now() - DAY).toISOString() })],

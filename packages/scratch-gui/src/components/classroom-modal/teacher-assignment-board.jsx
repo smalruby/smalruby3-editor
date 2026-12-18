@@ -1203,8 +1203,8 @@ BoardLoading.propTypes = {
  * @param {Function} props.onOpen - (classroomId) => void, opens the assignment
  * @param {?Function} props.onShowFullscreen - (classroom) => void; null hides the button
  * @param {?object} props.summary - its summary (`{data}` / `{failed}` / `{loading}`)
- * @param {'undecided'|'expired'|'none'} [props.emptyReason] - why there is no current assignment
- *     (`currentEmptyReason`: lesson dates undecided #3470 / all past retention #3918 / none)
+ * @param {'undecided'|'unscheduled'|'expired'|'none'} [props.emptyReason] - why there is no current assignment
+ *     (`currentEmptyReason`: lesson dates undecided #3470 / no readable date #4194 / all past retention #3918 / none)
  * @param {boolean} [props.loading] - the assignments have not arrived yet (#3572)
  * @returns {React.ReactElement} the card
  */
@@ -1260,6 +1260,19 @@ const CurrentAssignmentCard = ({
                             }
                             description="Stream card when every assignment of the class has its lesson date undecided (#3470)"
                             id="gui.classroom.board.currentUndecided"
+                        />
+                    </p>
+                ) : emptyReason === 'unscheduled' ? (
+                    // 授業日の読めない課題しか無いとき（#4194）: その課題には［今日にする］が無いので、
+                    // 行の 📌 で今日の課題を決める案内にする（📌 の課題は授業日によらず今日の課題になる）。
+                    <p className={styles.streamCardMuted} data-testid="classroom-board-current-unscheduled">
+                        <FormattedMessage
+                            defaultMessage={
+                                "Today's assignment is not decided yet. On the Classwork tab, press 📌 on an " +
+                                "assignment to make it today's assignment."
+                            }
+                            description="Stream card when the assignments of the class have no readable lesson date and no [Set to today] (#4194)"
+                            id="gui.classroom.board.currentUnscheduled"
                         />
                     </p>
                 ) : emptyReason === 'expired' ? (
@@ -1382,7 +1395,7 @@ CurrentAssignmentCard.propTypes = {
         date: PropTypes.string.isRequired,
         pinned: PropTypes.bool,
     }),
-    emptyReason: PropTypes.oneOf(['undecided', 'expired', 'none']),
+    emptyReason: PropTypes.oneOf(['undecided', 'unscheduled', 'expired', 'none']),
     /** The assignments have not arrived yet (#3572): the loading shape, not 「まだ課題がありません」. */
     loading: PropTypes.bool,
     onOpen: PropTypes.func.isRequired,

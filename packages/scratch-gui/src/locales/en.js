@@ -1097,6 +1097,8 @@ export default {
     'gui.classroom.teacherDetail.lessonDatePick': 'Pick a date',
     'gui.classroom.classList.nextLessonUndecided':
         'Next lesson undecided ({count, plural, one {# assignment} other {# assignments}} without a lesson date)',
+    'gui.classroom.board.currentUnscheduled':
+        "Today's assignment is not decided yet. On the Classwork tab, press 📌 on an assignment to make it today's assignment.",
     'gui.classroom.board.currentUndecided':
         'No assignment has a lesson date yet. On the day of the lesson, open the assignment on the Classwork tab and press [Set to today].',
     'gui.classroom.board.standardCreated':
