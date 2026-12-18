@@ -393,6 +393,48 @@ describe('describeRubyViolation (C3, C4)', () => {
         expect(text(event('abc', 0, 'divide', 'NaN'))).not.toMatch(/as well|Infinity/);
     });
 
+    // `@inf = 7.5 / 0` then `@inf / 0`: Float::INFINITY / 0 of Ruby is Infinity and goes on (issue #4174).
+    test('tells Infinity, -Infinity and NaN divided by 0 as a decimal, not that it cannot divide', () => {
+        const event = (left, operation = 'divide', result = String(left)) => ({
+            checkId: 'C3',
+            message: 'divisionByZero',
+            blockId: 'div',
+            values: { operation, left, right: 0, result },
+        });
+        expect(text(event(Infinity), jaIntl)).toBe(
+            'Infinity / 0: 0 で割ったので、結果は Infinity です。Ruby でも、小数が入っていれば、0 で割る（/）と Infinity になります。',
+        );
+        expect(text(event(Infinity))).toBe(
+            'Infinity / 0: it divided by 0, so the result is Infinity. In Ruby as well, / by 0 gives Infinity when a decimal is in it.',
+        );
+        expect(text(event(Infinity), jaHiraIntl)).toBe(
+            'Infinity / 0: 0 で わったので、けっかは Infinity です。Ruby でも、しょうすうが はいって いれば、0 で わる（/）と Infinity に なります。',
+        );
+        expect(text(event(-Infinity), jaIntl)).toMatch(/^-Infinity \/ 0: 0 で割ったので、結果は -Infinity です。/);
+        expect(text(event(NaN), jaIntl)).toMatch(/^NaN \/ 0: 0 で割ったので、結果は NaN です。Ruby でも、/);
+        expect(text(event(Infinity, 'mod', 'NaN'), jaIntl)).toBe(
+            'Infinity % 0: 0 で割った余りは NaN です。Ruby でも、小数が入っていれば、0 で割った余り（%）は NaN になります。',
+        );
+        // The stop mode on: Ruby goes on, so the warning says it stopped only for the stop mode.
+        const stopped = rubyRuntimeWarningText(describeRubyViolation(event(Infinity), targets), jaIntl, {
+            stopped: true,
+        });
+        expect(stopped).toBe(
+            'Infinity / 0: 0 で割ったので、結果は Infinity です。ここで止めました。' +
+                '止めたのは「違反で停止」がオンだからで、Ruby ではここで止まりません。' +
+                'Ruby でも、小数が入っていれば、0 で割る（/）と Infinity になります。',
+        );
+        for (const left of [Infinity, -Infinity, NaN]) {
+            for (const intl of [enIntl, jaIntl, jaHiraIntl]) {
+                expect(text(event(left), intl)).not.toMatch(/cannot|できません|できない|ZeroDivisionError/);
+            }
+        }
+        // A string "Infinity" is a String of Ruby: it has no `/` (NoMethodError), as before.
+        expect(describeRubyViolation(event('Infinity'), targets).note.message.id).toBe(
+            'gui.rubyRuntimeWarning.rubyNoMethodError',
+        );
+    });
+
     // `"abc" / 0` of Ruby is NoMethodError (a string has no /), `7 / "abc"` TypeError (issue #4129).
     test('tells that Ruby stops where a side of a division by 0 is not a number', () => {
         const event = (left, right, operation = 'divide', result = 'NaN') => ({
