@@ -42,6 +42,10 @@ section>p,section>ul{max-width:52em}
 .shot{display:block;width:420px;max-width:100%;height:auto;border:1px solid var(--border);border-radius:.5rem;margin:8px 0}
 code{background:var(--bg);border-radius:3px;padding:0 3px}
 .hosts{min-width:560px}.hosts code{white-space:nowrap}.hosts th{white-space:nowrap}
+.hosts code.host{white-space:normal;-webkit-box-decoration-break:clone;box-decoration-break:clone}.host span{white-space:nowrap}
+.hosts .use{min-width:12em}
+.nowrap{white-space:nowrap}
+.pill{white-space:nowrap}
 .swipe{margin:8px 0 4px}
 table.net{min-width:780px}
 ul.settings{padding-left:1.2em;max-width:60em}ul.settings li{margin:0 0 8px}
@@ -64,6 +68,18 @@ button.btn{font-family:inherit;cursor:pointer}
 .mail pre{margin:0;padding:12px 14px;font:13px/1.6 Menlo,Consolas,"Noto Sans JP",monospace;white-space:pre-wrap;max-height:360px;overflow:auto}
 @media print{button,a.btn,.mail-btns,.copied,.entry,.card-foot,.swipe{display:none}.mail pre{max-height:none}.chip input:not(:checked)+span{display:none}.head{-webkit-print-color-adjust:exact;print-color-adjust:exact}.toc{display:none}.cards{display:block}.card{break-inside:avoid;margin:0 0 8px}}
 `;
+
+/**
+ * A host name in a table: it may wrap only after its dots, never in the middle of a part (after a hyphen).
+ * The tags hold no text, so copying the host from the page gives the same letters.
+ * @param {string} host - The host name.
+ * @returns {string} The HTML of the host name.
+ */
+export const hostCode = (host) =>
+    `<code class="host">${host
+        .split('.')
+        .map((part, i, parts) => `<span>${esc(part)}${i < parts.length - 1 ? '.' : ''}</span>`)
+        .join('<wbr>')}</code>`;
 
 const page = ({ depth, title, description, canonical, crumbs, body, script = '' }) => {
     const up = '../'.repeat(depth);
@@ -124,7 +140,7 @@ const renderMesh = (images) => {
     const pic = (name, alt, cls) => img(name, alt, size(name).width, size(name).height, cls);
     const hosts = MESH_HOSTS.map(
         (h) =>
-            `<tr><td><code>${esc(h.host)}</code></td><td class="nowrap">${esc(h.method)}</td><td class="nowrap">443</td><td>${esc(
+            `<tr><td>${hostCode(h.host)}</td><td class="nowrap">${esc(h.method)}</td><td class="nowrap">443</td><td class="use">${esc(
                 h.use,
             )}</td></tr>`,
     ).join('\n');
@@ -211,7 +227,8 @@ const FEATURES = [
     { id: 'rubytee', name: 'ルビティー（AI に相談）' },
     { id: 'device', name: 'micro:bit などの機器' },
     { id: 'camera', name: 'カメラ・マイク' },
-    { id: 'other', name: 'そのほか（チュートリアルの動画・不具合の報告など）' },
+    // The label in the tables is short: a label does not wrap, and the long one made the table wider than a wide screen
+    { id: 'other', name: 'そのほか（チュートリアルの動画・不具合の報告など）', label: 'そのほか' },
 ];
 
 // The features picked when the page opens: the mesh is the main reason schools set up Smalruby.
@@ -590,10 +607,11 @@ document.addEventListener('click', function (e) {
 `;
 
 const featureName = (id) => FEATURES.find((f) => f.id === id).name;
+const featureLabel = (id) => FEATURES.find((f) => f.id === id).label || featureName(id);
 const when = (f) =>
     f.includes('base')
         ? '<span class="pill">必須</span>'
-        : f.map((id) => `<span class="pill opt">${esc(featureName(id))}</span>`).join(' ');
+        : f.map((id) => `<span class="pill opt">${esc(featureLabel(id))}</span>`).join(' ');
 const shown = (f) => (f.some((id) => DEFAULT_PICKED.includes(id)) ? '' : ' hidden');
 const dataF = (f) => ` data-f="${f.join(' ')}"${shown(f)}`;
 const none = (group, items) =>
@@ -674,9 +692,9 @@ const renderSetup = () => {
     }).join('');
     const hostRows = HOSTS.map(
         (r) =>
-            `<tr${dataF(r.f)}><td>${r.hosts.map((h) => `<code>${esc(h)}</code>`).join('<br>')}</td><td>${esc(
+            `<tr${dataF(r.f)}><td>${r.hosts.map(hostCode).join('<br>')}</td><td class="nowrap">${esc(
                 r.method,
-            )}</td><td class="nowrap">${esc(r.port)}</td><td>${esc(r.use)}</td><td>${when(r.f)}</td></tr>`,
+            )}</td><td class="nowrap">${esc(r.port)}</td><td class="use">${esc(r.use)}</td><td>${when(r.f)}</td></tr>`,
     ).join('\n');
     const googleItems = GOOGLE.map(
         (g) =>

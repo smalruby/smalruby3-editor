@@ -75,6 +75,10 @@ section>p,section>ul{max-width:52em}
 .shot{display:block;width:420px;max-width:100%;height:auto;border:1px solid var(--border);border-radius:.5rem;margin:8px 0}
 code{background:var(--bg);border-radius:3px;padding:0 3px}
 .hosts{min-width:560px}.hosts code{white-space:nowrap}.hosts th{white-space:nowrap}
+.hosts code.host{white-space:normal;-webkit-box-decoration-break:clone;box-decoration-break:clone}.host span{white-space:nowrap}
+.hosts .use{min-width:12em}
+.nowrap{white-space:nowrap}
+.pill{white-space:nowrap}
 .swipe{margin:8px 0 4px}
 table.net{min-width:780px}
 ul.settings{padding-left:1.2em;max-width:60em}ul.settings li{margin:0 0 8px}
@@ -149,8 +153,8 @@ button.btn{font-family:inherit;cursor:pointer}
 <p class="lbl swipe" hidden>表は横に動かせます →</p>
 <div class="scroll"><table class="hosts">
 <tr><th scope="col">宛先（ホスト名）</th><th scope="col">方式</th><th scope="col">ポート</th><th scope="col">何に使うか</th></tr>
-<tr><td><code>graphql.api.smalruby.app</code></td><td class="nowrap">HTTPS・WebSocket（wss）</td><td class="nowrap">443</td><td>メッシュの通信</td></tr>
-<tr><td><code>api.smalruby.app</code></td><td class="nowrap">HTTPS</td><td class="nowrap">443</td><td>学校のネットワークから、つながる範囲（ドメイン）を決める</td></tr>
+<tr><td><code class="host"><span>graphql.</span><wbr><span>api.</span><wbr><span>smalruby.</span><wbr><span>app</span></code></td><td class="nowrap">HTTPS・WebSocket（wss）</td><td class="nowrap">443</td><td class="use">メッシュの通信</td></tr>
+<tr><td><code class="host"><span>api.</span><wbr><span>smalruby.</span><wbr><span>app</span></code></td><td class="nowrap">HTTPS</td><td class="nowrap">443</td><td class="use">学校のネットワークから、つながる範囲（ドメイン）を決める</td></tr>
 </table></div>
 <p class="lbl">エディターそのもの（<code>smalruby.app</code>）など、メッシュのほかに要る設定は「<a data-ga="to_setup" data-ga-from="network" href="../">学校で導入する</a>」にまとめています。</p>
 </section>
