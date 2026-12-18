@@ -11,7 +11,7 @@ import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import { createStore } from 'redux';
 import ClassroomModal from '../../../src/containers/classroom-modal.jsx';
-import { clearPendingKickRequest } from '../../../src/lib/classroom-kick-request-storage.js';
+import { clearPendingKickRequest, savePendingKickRequest } from '../../../src/lib/classroom-kick-request-storage.js';
 import classroomReducer, { classroomInitialState } from '../../../src/reducers/classroom.js';
 
 const mockLookupClassroom = jest.fn();
@@ -206,6 +206,17 @@ describe('ClassroomModal keeps what the student was entering through a remount (
         await flush();
         expect(mockProps.phase).not.toBe('student-seat');
         expect(mockLookupClassroom).not.toHaveBeenCalled();
+        expect(store.getState().scratchGui.classroom.studentSeatDraft).toBeNull();
+    });
+
+    test('a failed lookup while a kick request is pending forgets the seat selection too', async () => {
+        savePendingKickRequest({ requestId: 'r1', joinCode: 'abc123', seatNumber: 7 });
+        mockLookupClassroom.mockRejectedValue(new Error('network'));
+        const store = makeStore({ studentSeatDraft: { joinCode: 'abc123', selectedSeat: 5 } });
+        renderModal(store);
+        await flush();
+        expect(mockLookupClassroom).toHaveBeenLastCalledWith('abc123');
+        expect(mockProps.phase).toBe('student-join');
         expect(store.getState().scratchGui.classroom.studentSeatDraft).toBeNull();
     });
 });

@@ -1442,6 +1442,14 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         }
     };
 
+    // A lookup on mount, picking again the seat kept for the remount (#4144). A failed one leaves
+    // the join screen, so the seat selection kept before is forgotten: otherwise a later remount
+    // would bring back the seat selection of a class the student has not been on since.
+    const lookUpOnMount = (joinCode) =>
+        handleJoinWithCode(joinCode, restoreOptionsFor(joinCode)).then((shown) => {
+            if (!shown) dispatch(setStudentSeatDraft(null));
+        });
+
     // --- Auto-join: classcode URL parameter / teacher's selected assignment ---
     useEffect(() => {
         const classcodeParams = getUrlParams();
@@ -1455,16 +1463,14 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             // while waiting): go straight back to that class's seat screen.
             const pending = loadPendingKickRequest();
             if (pending && pending.joinCode && !classroomState.sessionToken) {
-                handleJoinWithCode(pending.joinCode, restoreOptionsFor(pending.joinCode));
+                lookUpOnMount(pending.joinCode);
                 return;
             }
             // Made again (PC <-> mobile) while on the seat selection (#4144): look the class up
             // again and pick the seat picked before. A failed lookup leaves the join screen.
             const seatDraft = remountSeatDraftRef.current;
             if (seatDraft && seatDraft.joinCode && !classroomState.sessionToken) {
-                handleJoinWithCode(seatDraft.joinCode, restoreOptionsFor(seatDraft.joinCode)).then((shown) => {
-                    if (!shown) dispatch(setStudentSeatDraft(null));
-                });
+                lookUpOnMount(seatDraft.joinCode);
             }
             return;
         }
@@ -1474,7 +1480,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             // The teacher selected this assignment in class management: open
             // on its seat selection (#1199). Leaving another class already
             // happened when the teacher selected it.
-            handleJoinWithCode(code, restoreOptionsFor(code));
+            lookUpOnMount(code);
             return;
         }
 
