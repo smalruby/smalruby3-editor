@@ -9,12 +9,16 @@ import {
     joinsStringAndNumber,
     MULTIPLE_ASSIGNMENT_ERROR_ID,
     multipleAssignmentExample,
+    RANDOM_LITERAL_ERROR_ID,
+    randomLiteralOf,
     stringPlusNumberExample,
     STRING_PLUS_NUMBER_ERROR_ID,
     withStringPlusNumberIds,
 } from '../../../../src/lib/dncl/dncl-block-check';
 import { loadPrism } from '../../../../src/lib/prism-parser';
+import en from '../../../../src/locales/en';
 import ja from '../../../../src/locales/ja';
+import jaHira from '../../../../src/locales/ja-Hira';
 import { makeConverter, makeSpriteTarget } from '../../helpers/ruby-roundtrip-helper';
 
 beforeAll(() => loadPrism());
@@ -194,5 +198,63 @@ describe('multipleAssignmentExample', () => {
 
     test.each(['a = 1', '表示する(a, b)', 'もし a == b ならば:', 'a, b == c'])('%s is not one', (line) => {
         expect(multipleAssignmentExample(line)).toBeNull();
+    });
+});
+
+// `乱数(0)` is right in Ruby (`rand(0)`), but has no block: the Japanese tab tells it with `乱数`,
+// not with the `rand(0)` and "write rand" of the converter (issue #4105).
+describe('randomLiteralOf', () => {
+    test.each([
+        ['表示する(乱数(0))', { n: '0', decimal: true }],
+        ['表示する(乱数(0.5))', { n: '0.5', decimal: true }],
+        ['表示する(乱数(-0.5))', { n: '-0.5', decimal: true }],
+        ['a = 乱数(-5)', { n: '-5', decimal: false }],
+        ['a = 乱数(1.5)', { n: '1.5', decimal: false }],
+        ['a = 乱数(10.0)', { n: '10.0', decimal: false }],
+        ['a = 乱数(10) + 乱数( 0 )', { n: '0', decimal: true }],
+    ])('%s', (line, found) => {
+        expect(randomLiteralOf(line)).toEqual(found);
+    });
+
+    test.each([['a = 乱数(10)'], ['a = 乱数(n)'], ['a = 乱数()'], ['表示する("乱数(0)")'], ['a = 乱数(1..10)']])(
+        'not %s',
+        (line) => {
+            expect(randomLiteralOf(line)).toBeNull();
+        },
+    );
+
+    test.each([
+        [
+            ja,
+            '0',
+            'yes',
+            '乱数(0) は使えません。乱数(n) の n は 1 以上の整数にします。小数がほしいときは 乱数() と書きます。',
+        ],
+        [ja, '-5', 'no', '乱数(-5) は使えません。乱数(n) の n は 1 以上の整数にします。'],
+        [
+            jaHira,
+            '0',
+            'yes',
+            '乱数(0) は つかえません。乱数(n) の n は 1 いじょうの せいすうに します。しょうすうが ほしい ときは 乱数() と かきます。',
+        ],
+        [
+            en,
+            '0',
+            'yes',
+            '乱数(0) cannot be used. The n of 乱数(n) must be an integer of 1 or more. To get a decimal, write 乱数().',
+        ],
+    ])('the words of the Japanese tab (%#)', (messages, n, decimal, words) => {
+        const id = 'gui.rubyTab.dnclRandomLiteralError';
+        expect(createIntl({ locale: 'ja', messages }).formatMessage({ id }, { n, decimal })).toBe(words);
+    });
+
+    test('the error of the converter gets the id on its Japanese line', async () => {
+        const errors = await errorsOf('a = 1\n表示する(乱数(0))');
+        expect(errors).toHaveLength(1);
+        expect(errors[0]).toMatchObject({
+            row: 1,
+            id: RANDOM_LITERAL_ERROR_ID,
+            random: { n: '0', decimal: true },
+        });
     });
 });

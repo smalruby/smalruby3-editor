@@ -29,6 +29,22 @@ const messages = defineMessages({
         description: 'Error message when an array method is called on an array literal such as [1, 2].each',
         id: 'gui.smalruby3.rubyToBlocksConverter.arrayLiteralReceiver',
     },
+    randomLiteralDecimal: {
+        defaultMessage:
+            'rand({ N }) cannot be used in Smalruby.\nThe n of rand(n) must be an integer of 1 or more' +
+            ' (In Ruby, rand({ N }) gives a decimal from 0 up to 1).\nTo get a decimal, write rand.',
+        description:
+            'Error message when rand(n) is written with a number n below 1 in size, such as rand(0) or rand(0.5): right in Ruby (a decimal from 0 up to 1), but Smalruby has no block for it',
+        id: 'gui.smalruby3.rubyToBlocksConverter.randomLiteralDecimal',
+    },
+    randomLiteralInteger: {
+        defaultMessage:
+            'rand({ N }) cannot be used in Smalruby.\nThe n of rand(n) must be an integer of 1 or more' +
+            ' (In Ruby, rand({ N }) picks an integer from 0 to { TO }).',
+        description:
+            'Error message when rand(n) is written with a negative integer or a decimal n, such as rand(-5) or rand(1.5): right in Ruby (an integer from 0 to TO), but Smalruby has no block for it',
+        id: 'gui.smalruby3.rubyToBlocksConverter.randomLiteralInteger',
+    },
     withScreenRefreshOutsideLoop: {
         defaultMessage:
             'with_screen_refresh do ... end can only be the only command in the body of until or while.' +

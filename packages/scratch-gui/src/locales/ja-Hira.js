@@ -1680,6 +1680,10 @@ export default {
         '「{ SOURCE }」はめいれいがまちがっています。\nつづりをかくにんするか、たいおうしているブロックをつかってください。',
     'gui.smalruby3.rubyToBlocksConverter.withScreenRefreshOutsideLoop':
         'with_screen_refresh do ... end は、until / while のなかにそれだけをかいたときにしかつかえません。\nuntil ... / while ... のなかにそれだけをかくか、10.times.with_screen_refresh do / loop.with_screen_refresh do をつかってください。',
+    'gui.smalruby3.rubyToBlocksConverter.randomLiteralDecimal':
+        'rand({ N }) はスモウルビーではつかえません。\nrand(n) の n は 1 いじょうのせいすうにします（Ruby の rand({ N }) は 0 いじょう 1 みまんのしょうすう）。\nしょうすうがほしいときは rand とかきます。',
+    'gui.smalruby3.rubyToBlocksConverter.randomLiteralInteger':
+        'rand({ N }) はスモウルビーではつかえません。\nrand(n) の n は 1 いじょうのせいすうにします（Ruby の rand({ N }) は 0 から { TO } までのせいすう）。',
     'gui.smalruby3.rubyToBlocksConverter.arrayLiteralReceiver':
         'はいれつ（[...]）にちょくせつ「{ METHOD }」はつかえません。\nさきにはいれつをへんすうにいれてから（れい: a = [1, 2]）、a.{ METHOD } のようにつかってください。',
     'gui.smalruby3.rubyToBlocksConverter.hashValueNotSupported':
@@ -2653,6 +2657,8 @@ export default {
         '「{name}」は、ていぎされていないかんすうです。「関数 {name}(…):」でていぎしてください。',
     'gui.rubyTab.dnclStringPlusNumberError':
         'もじれつとかずを「+」でつなぐときは、かずを「文字列({number})」のようにもじれつにしてください（れい: {fixed}）。かずを「{inline}」のようにもじれつのなかにかいてもかまいません。',
+    'gui.rubyTab.dnclRandomLiteralError':
+        '乱数({n}) は つかえません。乱数(n) の n は 1 いじょうの せいすうに します。{decimal, select, yes {しょうすうが ほしい ときは 乱数() と かきます。} other {}}',
     'gui.rubyTab.dnclMultipleAssignmentError':
         '「,」でくぎって、いくつかのへんすうにまとめてだいにゅうすることはできません。1 つずつだいにゅうしてください（れい: {example}）。',
     'gui.rubyTab.dnclMultipleAssignmentErrorNoExample':
@@ -2958,7 +2964,7 @@ export default {
     'gui.rubyRuntimeWarning.listLimit':
         '{expression}: はいれつの ようそは {limit} こまでです。{name} は もう {length} こなので、{stopped, select, yes {ここで とめました。} other {{result, select, add {ついか せずに つづけます。} item {そうにゅう せずに つづけます。} other {そうにゅうして、さいごの ようそを けして つづけます。}}}}',
     'gui.rubyRuntimeWarning.divisionByZero':
-        '{expression}: {operation, select, mod {0 で わった あまりは もとめられません。} other {0 で わる ことは できません。}}{stopped, select, yes {ここで とめました。} other {けっかを {result} として つづけます。}}',
+        '{expression}: {decimal, select, yes {{operation, select, mod {0 で わった あまりは {result} です。} other {0 で わったので、けっかは {result} です。}}{stopped, select, yes {ここで とめました。} other {}}} other {{operation, select, mod {0 で わった あまりは もとめられません。} other {0 で わる ことは できません。}}{stopped, select, yes {ここで とめました。} other {けっかを {result} として つづけます。}}}}',
     'gui.rubyRuntimeWarning.textInCalculation':
         '{expression}: {count, select, two {{first} と {second} は} other {{first} は}} かずでは ありません。{stopped, select, yes {ここで とめました。} other {0 として けいさんして つづけます。}}',
     'gui.rubyRuntimeWarning.textToInteger':
@@ -2996,6 +3002,8 @@ export default {
     'gui.rubyRuntimeWarning.rubyNoLimit': 'Ruby の はいれつには、この じょうげんは ありません。',
     'gui.rubyRuntimeWarning.rubyZeroDivisionError':
         'Ruby では、せいすうを 0 で {operation, select, mod {わった あまり（%）} other {わる（/）}}と ZeroDivisionError で とまります。',
+    'gui.rubyRuntimeWarning.rubyDecimalDivision':
+        'Ruby でも、しょうすうを 0 で {operation, select, mod {わった あまり（%）は} other {わる（/）と}} {result} に なります。',
     'gui.rubyRuntimeWarning.rubyTextNotNumber':
         'Ruby では もじれつを かずとして よみません。.to_i や .to_f で かずに してから けいさんします。',
     'gui.rubyRuntimeWarning.rubyToI': 'Ruby では せんとうの すうじを よんで {ruby} に なります。',
