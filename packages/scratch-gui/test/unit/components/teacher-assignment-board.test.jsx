@@ -91,6 +91,25 @@ describe('TeacherAssignmentBoard — archived assignments section (issue #1051)'
         expect(byTestId('classroom-board-archived-row-c2').textContent).toContain('Kept until');
     });
 
+    test('the archived row writes the retention date in the UI language, not the browser language (#4138)', () => {
+        const expiresAt = '2026-09-29T00:00:00.000Z';
+        render(
+            <IntlProvider locale="ja">
+                <TeacherAssignmentBoard
+                    {...defaultProps()}
+                    archivedClassrooms={[
+                        classroom({ classroomId: 'c2', assignmentName: '課題2', status: 'archived', expiresAt }),
+                    ]}
+                    initialTab="classwork"
+                />
+            </IntlProvider>,
+        );
+        fireEvent.click(byTestId('classroom-board-archived-toggle'));
+        expect(byTestId('classroom-board-archived-row-c2').textContent).toContain(
+            new Intl.DateTimeFormat('ja').format(new Date(expiresAt)),
+        );
+    });
+
     test('restore button reports the classroomId to onRestoreClassroom', () => {
         const props = defaultProps();
         props.archivedClassrooms = [classroom({ classroomId: 'c2', status: 'archived' })];
@@ -299,6 +318,40 @@ describe('TeacherAssignmentBoard — retention (B4: red only within 7 days)', ()
         expect(onDownloadClassAll).toHaveBeenCalledWith(expect.objectContaining({ groupId: 'g1' }), [
             expect.objectContaining({ classroomId: 'c1' }),
         ]);
+    });
+
+    test('the opened line writes the date with the year in the UI language and the same hint (#4138)', () => {
+        const pastAt = new Date(Date.now() - 2 * DAY).toISOString();
+        const nearAt = inDays(5);
+        // 画面の言葉（ja）の書式で、年つきの日付。ブラウザの言葉（toLocaleDateString）に従わない。
+        const jaDate = (iso) => new Intl.DateTimeFormat('ja').format(new Date(iso));
+        const jaShortDate = (iso) => new Intl.DateTimeFormat('ja', { month: 'numeric', day: 'numeric' }).format(new Date(iso));
+        render(
+            <IntlProvider locale="ja">
+                <TeacherAssignmentBoard
+                    {...defaultProps()}
+                    classrooms={[
+                        classroom({ classroomId: 'c1', expiresAt: pastAt }),
+                        classroom({ classroomId: 'c2', assignmentName: '課題2', expiresAt: nearAt }),
+                    ]}
+                    initialTab="classwork"
+                />
+            </IntlProvider>,
+        );
+        openRow('c1');
+        const expired = byTestId('classroom-board-expiry-c1').textContent;
+        openRow('c2');
+        const near = byTestId('classroom-board-expiry-c2').textContent;
+        expect(expired).toContain(`(${jaDate(pastAt)})`);
+        expect(near).toContain(`on ${jaDate(nearAt)}.`);
+        // 近い方と切れた方で、ダウンロードのヒントの言い方をそろえる。
+        expect(expired).toContain('Download them to keep a copy.');
+        expect(near).toContain('Download them to keep a copy.');
+        expect(expired).not.toContain('Download the submissions');
+        // 閉じた行の札は幅が狭いので、月/日のまま（年つきの日付にしない）。
+        const mark = byTestId('classroom-board-expiry-mark-c2').textContent;
+        expect(mark).toContain(jaShortDate(nearAt));
+        expect(mark).not.toContain(jaDate(nearAt));
     });
 
     test('the warning download button downloads that one assignment', () => {
