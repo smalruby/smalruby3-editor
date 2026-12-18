@@ -8,8 +8,8 @@
 #
 # devcontainer.json の mounts に書かないのは、devcontainer CLI（と VS Code）が compose の形で mounts の
 # readonly を黙って捨てるため（読むだけのはずのマウントがコンテナの root から書ける。T14）。
-# ここでは compose の read_only: true がそのまま効く。書けてよいのは Claude の memory（-app）と smalruby.jp のソースだけ。
-# bin/devcontainer-verify-egress は、/app・/root/.claude/projects/-app・/smalruby.jp のほかに書ける bind があれば NG にする。
+# ここでは compose の read_only: true がそのまま効く。書けてよいのは Claude の memory（-app）だけ。
+# bin/devcontainer-verify-egress は、/app と /root/.claude/projects/-app のほかに書ける bind があれば NG にする。
 #
 # 中身を変えたら bin/devc up --rebuild で作り直す（既にあるコンテナには効かない。bin/devc up が知らせる）。
 services:
@@ -22,12 +22,6 @@ services:
       # ----- 個人マウント (必要なものだけコメントを外す) -----
       # 関連 OSS の参照 (smalruby/ruby-sdl2, scratchfoundation/scratch-editor 等)
       # - {type: bind, source: "${HOME}/ghq", target: /ghq, read_only: true}
-
-      # smalruby.jp のソース（公開の smalruby/smalruby.github.com）。書ける（コンテナで commit する）。
-      # ホストで clone してからコメントを外す（置き場に合わせて source を書きかえる）。post-create.sh が git と
-      # Claude Code で扱えるようにする。ホストではこの clone で git・Claude を動かさない（コンテナの root が
-      # .git/hooks を書きかえられるため）。手順は .devcontainer/README.md の「smalruby.jp のソースを扱う」。
-      # - {type: bind, source: "${HOME}/smalruby.github.com", target: /smalruby.jp}
 
       # GitHub App bot の設定と秘密鍵（docs/github-app-bot/README.md）
       # - {type: bind, source: "${HOME}/.config/smalruby-bot", target: /root/.config/smalruby-bot, read_only: true}

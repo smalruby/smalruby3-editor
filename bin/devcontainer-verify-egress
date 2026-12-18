@@ -125,10 +125,9 @@ fi
 
 # 4) 読むだけのはずのマウントが、読むだけになっている。
 #    devcontainer CLI（と VS Code）は compose の形で devcontainer.json の mounts の readonly を黙って捨てる。
-#    書けてよい bind は、共有の checkout（/app）と Claude の memory（/root/.claude/projects/-app）と
-#    smalruby.jp のソース（/smalruby.jp。コンテナで commit する。.devcontainer/README.md の「smalruby.jp のソースを扱う」）だけ。
+#    書けてよい bind は、共有の checkout（/app）と Claude の memory（/root/.claude/projects/-app）だけ。
 #    ほかの bind（ホストの ~/.gitconfig・~/ghq・~/.claude の設定など）が書けたら NG。
-RW_OK="/app /root/.claude/projects/-app /smalruby.jp"
+RW_OK="/app /root/.claude/projects/-app"
 while read -r mtype dest rw; do
     [[ "${mtype}" == bind ]] || continue
     [[ " ${RW_OK} " != *" ${dest} "* ]] || continue

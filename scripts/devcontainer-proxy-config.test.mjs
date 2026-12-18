@@ -456,13 +456,12 @@ test('statusline.sh colors the context use from 70% (yellow) and 85% (red)', () 
     assert.match(color(85), /\x1b\[31mctx:85%/);
 });
 
-test('compose.mounts.yml.example mounts every host file read-only except the Claude memory and the smalruby.jp source', () => {
+test('compose.mounts.yml.example mounts every host file read-only except the Claude memory', () => {
     const text = read(path.join(ROOT, '.devcontainer', 'compose.mounts.yml.example'));
     const entries = text.split('\n').filter(line => /type: bind/.test(line));
     assert.ok(entries.length >= 8);
     for (const line of entries) {
-        // 書けてよいのは、bin/devcontainer-verify-egress の RW_OK と同じもの（/app は compose.yml に書く）
-        if (/target: (\/root\/\.claude\/projects\/-app|\/smalruby\.jp)\}/.test(line)) {
+        if (/target: \/root\/\.claude\/projects\/-app\}/.test(line)) {
             assert.doesNotMatch(line, /read_only/);
         } else {
             assert.match(line, /read_only: true\}/, line);
