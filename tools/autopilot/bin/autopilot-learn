@@ -24,7 +24,7 @@ for (let i = 0; i < argv.length; i++) {
     else o[k] = v;
 }
 if (!o.text) {
-    process.stderr.write('usage: autopilot-learn --kind intent|review --areas <a,b> --text <rule> [--reason ...]\n');
+    process.stderr.write('usage: autopilot-learn --kind intent|review|persona --areas <a,b> --text <rule> [--reason ...]\n');
     process.exit(2);
 }
 const root = o.root ? path.resolve(o.root) : path.resolve(__dirname, '..', '..', '..');

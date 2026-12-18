@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import classroomAPI from '../lib/classroom-api.js';
 import { summarizeAssignmentRow } from '../lib/classroom-assignment-utils.js';
+import { seatMemberId } from '../lib/classroom-lesson-progress.js';
 import { lessonClearedCount } from '../lib/classroom-lesson-summary.js';
 import { findCourse } from '../lib/lessons/courses.js';
 import translateError from './classroom-error-utils.js';
@@ -270,6 +271,7 @@ const useTeacherClassrooms = ({
         return bySeat;
     };
 
+    const loadedMembersRef = useRef([]);
     const fetchClassroomDetail = useCallback(async (token, classroomId) => {
         // The API answers 404 from getClassroom for an assignment that is gone (or archived),
         // but 401 from the other calls for the same id. Wait for all of them and report
@@ -285,8 +287,11 @@ const useTeacherClassrooms = ({
         if (failed) throw failed.reason;
         const [classroomData, membersData, submissionsData, kickRequestsData] = results.map((r) => r.value);
         setSelectedClassroom(classroomData);
-        setMembers(enrichMembers(membersData, submissionsData));
+        const enriched = enrichMembers(membersData, submissionsData);
+        setMembers(enriched);
         setKickRequestsBySeat(groupKickRequestsBySeat(kickRequestsData));
+        // ［いまの様子］の席から開いたとき、その席のメンバーを選ぶのに使う (#2989)。
+        loadedMembersRef.current = enriched;
     }, []);
 
     const loadClassroomDetail = useCallback(
@@ -372,6 +377,8 @@ const useTeacherClassrooms = ({
      * @param {string} [options.tab] - force the tab it opens on ('members' | 'description')
      * @param {boolean} [options.project] - open it on the［⛶ 映す］screen (the stream's
      *   ［⛶ 全画面で映す］, #1961). The seats need the members tab's refresh, so it opens there.
+     * @param {number} [options.seatNumber] - open the members tab with this seat's detail
+     *   (a seat of［いまの様子］, #2989). A seat nobody joined opens the tab without a selection.
      * @returns {Promise<boolean>} whether the detail opened
      */
     const handleSelectClassroom = useCallback(
@@ -382,10 +389,16 @@ const useTeacherClassrooms = ({
             if (success) {
                 const tab = pickDetailEntryTab({
                     classroomId,
-                    requestedTab: options.project ? 'members' : options.tab,
+                    requestedTab: options.project || Number.isInteger(options.seatNumber) ? 'members' : options.tab,
                     freshlyCreatedIds: freshlyCreatedIdsRef.current,
                 });
                 freshlyCreatedIdsRef.current.delete(classroomId);
+                if (Number.isInteger(options.seatNumber)) {
+                    // メンバーの一覧には seatNumber が無く、席は memberId（seat-NN）で分かる (#3581)。
+                    const memberId = seatMemberId(options.seatNumber);
+                    const member = loadedMembersRef.current.find((m) => m.memberId === memberId);
+                    setSelectedMember(member ? memberId : null);
+                }
                 setDetailEntry((prev) => ({ tab, project: Boolean(options.project), seq: prev.seq + 1 }));
                 setDetailTab(tab);
                 setPhase('teacher-class-detail');
