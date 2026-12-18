@@ -143,6 +143,24 @@ describe('TeacherTodayLessonCard', () => {
         expect(byTestId('classroom-today-lesson-make')).toHaveTextContent('Post to Google Classroom');
     });
 
+    test('already today\'s lesson: the dialog\'s button posts, with no checkbox to untick', async () => {
+        const today = lesson('2', { sortDate: '2026-12-14' });
+        const props = renderCard({
+            canPostToGoogle: true,
+            showGoogleWords: true,
+            todayId: '2',
+            suggestion: { classroom: today, reason: TODAY_LESSON_REASON.TODAY, previous: null },
+        });
+        fireEvent.click(byTestId('classroom-today-lesson-make'));
+        expect(byTestId('classroom-today-lesson-confirm')).toHaveTextContent('Post to Google Classroom');
+        expect(byTestId('classroom-today-lesson-post')).not.toBeInTheDocument();
+        expect(byTestId('classroom-today-lesson-post-line')).toBeInTheDocument();
+        await act(async () => {
+            fireEvent.click(byTestId('classroom-today-lesson-confirm'));
+        });
+        expect(props.onMakeTodayLesson).toHaveBeenCalledWith(today, { postToGoogle: true });
+    });
+
     test('the posted reason (C1) is said without Google Classroom to a Microsoft teacher', () => {
         const today = lesson('2', { sortDate: '2026-12-14', googlePostedAt: '2026-12-14T00:00:00Z' });
         renderCard({ suggestion: { classroom: today, reason: TODAY_LESSON_REASON.TODAY_POSTED, previous: null } });

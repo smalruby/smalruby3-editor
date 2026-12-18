@@ -189,6 +189,7 @@ const shortDate = (intl, key) =>
 /**
  * The confirmation of［今日の授業にする］.
  * @param {object} props - component props
+ * @param {boolean} props.applied - it is today's lesson already: the dialog only posts to Google Classroom
  * @param {object} props.classroom - the assignment
  * @param {boolean} props.canPostToGoogle - a Google teacher whose class is linked to a Google Classroom course
  * @param {boolean} props.isLoading - a request is in flight
@@ -197,14 +198,15 @@ const shortDate = (intl, key) =>
  * @param {Function} props.onConfirm - ({postToGoogle}) => void
  * @returns {React.ReactElement} the dialog
  */
-const TodayLessonDialog = ({ canPostToGoogle, classroom, isLoading, now, onCancel, onConfirm }) => {
+const TodayLessonDialog = ({ applied = false, canPostToGoogle, classroom, isLoading, now, onCancel, onConfirm }) => {
     const intl = useIntl();
     const posted = isPostedToGoogle(classroom);
     const [post, setPost] = useState(canPostToGoogle && !posted);
     const handleChange = useCallback((e) => setPost(e.target.checked), []);
+    // もう今日の授業なら、押したのは［Google Classroom に投稿する］なので、投稿はいつもする（外すチェックを出さない）。
     const handleConfirm = useCallback(
-        () => onConfirm({ postToGoogle: canPostToGoogle && !posted && post }),
-        [onConfirm, canPostToGoogle, posted, post],
+        () => onConfirm({ postToGoogle: canPostToGoogle && !posted && (applied || post) }),
+        [onConfirm, canPostToGoogle, posted, applied, post],
     );
     const change = todayLessonDateChange(classroom, now);
     const to = shortDate(intl, change.to);
@@ -217,7 +219,7 @@ const TodayLessonDialog = ({ canPostToGoogle, classroom, isLoading, now, onCance
         <ClassroomConfirmDialog
             cancelLabel={intl.formatMessage(messages.cancel)}
             cancelTestId="classroom-today-lesson-cancel"
-            confirmLabel={intl.formatMessage(messages.make)}
+            confirmLabel={intl.formatMessage(applied ? messages.postOnly : messages.make)}
             confirmTestId="classroom-today-lesson-confirm"
             isLoading={isLoading}
             testId="classroom-today-lesson-dialog"
@@ -231,7 +233,10 @@ const TodayLessonDialog = ({ canPostToGoogle, classroom, isLoading, now, onCance
                 {canPostToGoogle && posted ? (
                     <li data-testid="classroom-today-lesson-posted">{intl.formatMessage(messages.confirmPosted)}</li>
                 ) : null}
-                {canPostToGoogle && !posted ? (
+                {canPostToGoogle && !posted && applied ? (
+                    <li data-testid="classroom-today-lesson-post-line">{intl.formatMessage(messages.confirmPost)}</li>
+                ) : null}
+                {canPostToGoogle && !posted && !applied ? (
                     <li>
                         <label className={styles.todayLessonCheck}>
                             <input
@@ -250,6 +255,7 @@ const TodayLessonDialog = ({ canPostToGoogle, classroom, isLoading, now, onCance
 };
 
 TodayLessonDialog.propTypes = {
+    applied: PropTypes.bool,
     canPostToGoogle: PropTypes.bool,
     classroom: PropTypes.object.isRequired,
     isLoading: PropTypes.bool,
@@ -328,16 +334,26 @@ const TeacherTodayLessonCard = ({
     const date = lessonDateKey(classroom);
     return (
         <section className={styles.todayLessonCard} data-testid="classroom-today-lesson">
-            <h3 className={styles.todayLessonTitle}>{intl.formatMessage(messages.title)}</h3>
-            <button
-                className={styles.todayLessonName}
-                data-testid="classroom-today-lesson-name"
-                title={nameOf(classroom)}
-                type="button"
-                onClick={handleOpen}
-            >
-                {nameOf(classroom)}
-            </button>
+            {/* 1300×600 でストリームの左の列を押し出さないよう、題・名前・今日の授業の印を 1 行にする（R6）。 */}
+            <div className={styles.todayLessonHead}>
+                <h3 className={styles.todayLessonTitle}>{intl.formatMessage(messages.title)}</h3>
+                <button
+                    className={styles.todayLessonName}
+                    data-testid="classroom-today-lesson-name"
+                    title={nameOf(classroom)}
+                    type="button"
+                    onClick={handleOpen}
+                >
+                    {nameOf(classroom)}
+                </button>
+                {applied ? (
+                    <span className={styles.todayLessonApplied} data-testid="classroom-today-lesson-applied">
+                        {intl.formatMessage(messages.applied)}
+                        {date ? ` ${shortDate(intl, date)}` : null}
+                        {showGoogleWords && posted ? ` ・ ${intl.formatMessage(messages.posted)}` : null}
+                    </span>
+                ) : null}
+            </div>
             <p className={styles.todayLessonReason} data-testid="classroom-today-lesson-reason" data-reason={reason}>
                 {intl.formatMessage(REASON_MESSAGES[reason])}
                 {previous && reason !== TODAY_LESSON_REASON.CHOSEN
@@ -385,13 +401,6 @@ const TeacherTodayLessonCard = ({
                     })}
                 </ul>
             ) : null}
-            {applied ? (
-                <p className={styles.todayLessonApplied} data-testid="classroom-today-lesson-applied">
-                    {intl.formatMessage(messages.applied)}
-                    {date ? ` ${shortDate(intl, date)}` : null}
-                    {showGoogleWords && posted ? ` ・ ${intl.formatMessage(messages.posted)}` : null}
-                </p>
-            ) : null}
             <div className={styles.todayLessonButtons}>
                 {canMake ? (
                     <ClassroomButton
@@ -416,6 +425,7 @@ const TeacherTodayLessonCard = ({
             </div>
             {confirming ? (
                 <TodayLessonDialog
+                    applied={applied}
                     canPostToGoogle={canPostToGoogle}
                     classroom={classroom}
                     isLoading={isLoading}

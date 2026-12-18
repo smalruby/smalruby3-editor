@@ -1161,6 +1161,7 @@ BoardLoading.propTypes = {
  * screen: join code, seats and counts). Joined / submitted come from the same summary as the opened row.
  * @param {object} props - component props
  * @param {?{classroom: object, date: string}} props.current - the current assignment
+ * @param {string} [props.fullscreenVariant] - secondary when the「今日の授業」card above has the main button (R2)
  * @param {Function} props.onOpen - (classroomId) => void, opens the assignment
  * @param {?Function} props.onShowFullscreen - (classroom) => void; null hides the button
  * @param {?object} props.summary - its summary (`{data}` / `{failed}` / `{loading}`)
@@ -1168,7 +1169,15 @@ BoardLoading.propTypes = {
  * @param {boolean} [props.loading] - the assignments have not arrived yet (#3572)
  * @returns {React.ReactElement} the card
  */
-const CurrentAssignmentCard = ({ current, hasUndecided, loading = false, onOpen, onShowFullscreen, summary }) => {
+const CurrentAssignmentCard = ({
+    current,
+    fullscreenVariant = 'primary',
+    hasUndecided,
+    loading = false,
+    onOpen,
+    onShowFullscreen,
+    summary,
+}) => {
     const intl = useIntl();
     const classroom = current ? current.classroom : null;
     const handleOpen = useCallback(() => onOpen(classroom.classroomId), [onOpen, classroom]);
@@ -1299,7 +1308,7 @@ const CurrentAssignmentCard = ({ current, hasUndecided, loading = false, onOpen,
                 <ClassroomButton
                     className={styles.streamCardButton}
                     dataTestId="classroom-board-current-fullscreen"
-                    variant="primary"
+                    variant={fullscreenVariant}
                     onClick={handleFullscreen}
                 >
                     <span aria-hidden="true">{'⛶ '}</span>
@@ -1323,6 +1332,8 @@ CurrentAssignmentCard.propTypes = {
         date: PropTypes.string.isRequired,
         pinned: PropTypes.bool,
     }),
+    /** The「今日の授業」card above has the stream's main button (R2・#3815): then this one is secondary. */
+    fullscreenVariant: PropTypes.oneOf(['primary', 'secondary']),
     hasUndecided: PropTypes.bool,
     /** The assignments have not arrived yet (#3572): the loading shape, not 「まだ課題がありません」. */
     loading: PropTypes.bool,
@@ -2300,6 +2311,7 @@ const TeacherAssignmentBoard = ({
                         <div className={styles.streamSide}>
                             <CurrentAssignmentCard
                                 current={current}
+                                fullscreenVariant={todaySuggestion ? 'secondary' : 'primary'}
                                 hasUndecided={(classrooms || []).some(isLessonDateUndecided)}
                                 loading={!classroomsLoaded}
                                 summary={current ? summaries[current.classroom.classroomId] : null}
