@@ -222,6 +222,38 @@ const switchSeatErrorTitle = (intl) =>
     });
 
 /**
+ * Error shown when a `?classcode=` URL could not be looked up (the server was not reached or could
+ * not answer) and the student stays in the assignment they are in (#3936, #4145). Adds to the reason
+ * that the URL's assignment was not opened, so the student does not think they are in it now.
+ * @param {object} intl - react-intl intl object
+ * @param {string} reason - The translated error of the lookup
+ * @param {?string} assignmentName - The name of the assignment the student is in (null if not known)
+ * @returns {string} Localized message
+ */
+const urlJoinKeptError = (intl, reason, assignmentName) =>
+    assignmentName
+        ? intl.formatMessage(
+              {
+                  defaultMessage:
+                      '{reason} You are still in the current assignment ({assignmentName}); the assignment of the link was not opened.',
+                  description:
+                      'Error shown on the welcome back screen when the join code of the opened link could not be looked up: the reason, then that the student stays in the named current assignment',
+                  id: 'gui.classroom.error.urlJoinKept',
+              },
+              { reason, assignmentName },
+          )
+        : intl.formatMessage(
+              {
+                  defaultMessage:
+                      '{reason} You are still in the current assignment. The assignment of the link was not opened.',
+                  description:
+                      'Error shown on the welcome back screen when the join code of the opened link could not be looked up and the current assignment has no name: the reason, then that the student stays',
+                  id: 'gui.classroom.error.urlJoinKeptNoName',
+              },
+              { reason },
+          );
+
+/**
  * Error shown when 「出席番号がちがう」 cannot go back to the seat selection because the
  * assignment the student is in has no join code (the teacher removed it, #3871): says why and
  * what to do instead of doing nothing.
@@ -310,5 +342,6 @@ export {
     joinErrorTitle,
     switchSeatErrorTitle,
     switchSeatNoJoinCodeError,
+    urlJoinKeptError,
 };
 export default translateError;

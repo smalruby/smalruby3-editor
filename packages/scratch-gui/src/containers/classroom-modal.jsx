@@ -73,6 +73,7 @@ import translateError, {
     joinErrorTitle as formatJoinErrorTitle,
     logSessionCleared,
     switchSeatErrorTitle,
+    urlJoinKeptError,
     switchSeatNoJoinCodeError,
 } from './classroom-error-utils.js';
 import useKickRequestPolling from './use-kick-request-polling.js';
@@ -1070,15 +1071,6 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 studentAssignment.refreshLesson(),
                 classroomState.groupId ? refreshClassStream(token, classroomState.classroomId) : Promise.resolve(),
             ]);
-            if (token !== sessionTokenRef.current) return;
-            setStatusCheckedSeq((n) => n + 1);
-            // The lesson progress row is built from the device's lesson records
-            // (#1599); take in what another tab wrote. Opening this screen is also
-            // a moment to send the progress to the class (#1600): catches up what
-            // failed to send earlier. Asked after the lesson is re-read so a changed
-            // lesson is sent as it is now.
-            dispatch(reloadProgress());
-            dispatch(requestProgressSend());
         } catch (err) {
             if (token !== sessionTokenRef.current) return;
             if (verified || !isSessionDeadError(err)) {
@@ -1111,6 +1103,18 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 await endDeadSession(err);
             }
         } finally {
+            if (verified && token === sessionTokenRef.current) {
+                // The session was confirmed: count the check (welcome_view, GA #1831) and send the
+                // progress even when a later step threw (#4145), as only the session decides them.
+                setStatusCheckedSeq((n) => n + 1);
+                // The lesson progress row is built from the device's lesson records
+                // (#1599); take in what another tab wrote. Opening this screen is also
+                // a moment to send the progress to the class (#1600): catches up what
+                // failed to send earlier. Asked after the lesson is re-read so a changed
+                // lesson is sent as it is now.
+                dispatch(reloadProgress());
+                dispatch(requestProgressSend());
+            }
             setIsLoading(false);
             setStatusChecking(false);
         }
@@ -1361,8 +1365,16 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             // the seat would stay taken (#3936). Stay in the class the student is in: back to its
             // welcome back screen with the error. The URL's code is dropped, not kept as the
             // session's join code (it is not the assignment the student is in).
+            // Says that the student stays in the assignment they are in (#4145).
             setPhase('student-status');
-            showError(translateError(intl, lookupError, 'join'), joinErrorTitle());
+            showError(
+                urlJoinKeptError(
+                    intl,
+                    translateError(intl, lookupError, 'join'),
+                    classroomState.assignmentName || null,
+                ),
+                joinErrorTitle(),
+            );
             return;
         }
         const next = decideUrlLookupAction(classroomState, data);

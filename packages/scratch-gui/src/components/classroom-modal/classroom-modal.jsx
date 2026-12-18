@@ -24,6 +24,7 @@ import { canSubmitAssignment } from '../../lib/lessons/assignment-progress.js';
 import { activeNow } from '../../lib/lessons/lesson-analytics.js';
 import Box from '../box/box.jsx';
 import styles from './classroom-modal.css';
+import ErrorDisplay from './error-display.jsx';
 import StudentAssignmentPanel from './student-assignment-panel.jsx';
 import StudentClassAssignments from './student-class-assignments.jsx';
 import {
@@ -552,6 +553,15 @@ const ClassroomModal = ({
                             </StudentTextLink>
                         )}
                     </StudentLinkRow>
+                )}
+                {/* ストリームは、エラーを出す画面（おかえりなさい・参加の完了）に置きかわるので、その画面と同じく下に出す（#4145） */}
+                {streamFull && (
+                    <ErrorDisplay
+                        actionLabel={errorActionLabel}
+                        error={error}
+                        errorTitle={errorTitle}
+                        onAction={errorActionHandler}
+                    />
                 )}
 
                 {/* Phase: student-submit-confirm */}
