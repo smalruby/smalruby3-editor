@@ -5,8 +5,11 @@
 // the editor shows run now are lit: the background of the line, a bar left of the line number and
 // the bold line number (docs/design-system/components/runtime-warnings.md, 動いている行).
 //
-// The threads are looked at once a frame (the BEFORE_STEP of the runtime), so the lines move with
-// the frames, not with every block. The decorations are set only when the lit lines change, and a
+// The lines are looked at once a frame (the BEFORE_STEP of the runtime): the lines of the blocks
+// the threads ran in the last frame (the sequencer tells each block it runs to
+// runtime._smalrubyRanBlock), and the lines the threads wait on now. A loop without a wait runs its
+// inner blocks within a frame and waits on the loop between the frames: its inner lines are lit as
+// the lines running now too. The decorations are set only when the lit lines change, and a
 // line stays lit for HOLD_MS after its thread moves on: a fast loop keeps its lines lit instead of
 // making them flicker. A clone is lit on the lines of its sprite.
 import { blockLineFinder, originalTargetOf, relocateRubyLine } from '../../lib/ruby-runtime-warning-lines';
@@ -66,7 +69,11 @@ class RubyRunningLines {
         // block id -> the line in the editor, while the target and the text of the editor stay.
         this._lineCache = new Map();
         this._lineCacheKey = null;
+        // The blocks the threads of the sprite the editor shows ran since the last frame.
+        this._ran = new Set();
+        this._ranTargetId = null;
         this._handleStep = this._handleStep.bind(this);
+        this._handleRanBlock = this._handleRanBlock.bind(this);
         this._handleProjectLoaded = this._handleProjectLoaded.bind(this);
         vm.runtime.on(PROJECT_LOADED, this._handleProjectLoaded);
     }
@@ -106,6 +113,7 @@ class RubyRunningLines {
         }
         this._run = { resolvers };
         this.vm.runtime.on(BEFORE_STEP, this._handleStep);
+        this.vm.runtime._smalrubyRanBlock = this._handleRanBlock;
         if (editing) this._resolverOf(editing);
     }
 
@@ -114,7 +122,10 @@ class RubyRunningLines {
      */
     stop() {
         if (this._run) this.vm.runtime.removeListener(BEFORE_STEP, this._handleStep);
+        if (this.vm.runtime._smalrubyRanBlock === this._handleRanBlock) delete this.vm.runtime._smalrubyRanBlock;
         this._run = null;
+        this._ran = new Set();
+        this._ranTargetId = null;
         this._seen = new Map();
         this._seenTargetId = null;
         this._lit = [];
@@ -125,6 +136,36 @@ class RubyRunningLines {
         this._editorVersion = null;
         this._lineCache = new Map();
         this._lineCacheKey = null;
+    }
+
+    /**
+     * A block a thread runs now (told by the sequencer, for every block: kept cheap).
+     * @param {object} thread - The thread.
+     * @param {string} blockId - The block.
+     */
+    _handleRanBlock(thread, blockId) {
+        const editing = this.vm.editingTarget;
+        const target = thread.target;
+        if (!editing || !target || thread.updateMonitor) return;
+        // A clone shares the sprite of the target the editor shows.
+        if (target !== editing && !(target.sprite && target.sprite === editing.sprite)) return;
+        if (this._ranTargetId !== editing.id) {
+            this._ran = new Set();
+            this._ranTargetId = editing.id;
+        }
+        this._ran.add(blockId);
+    }
+
+    /**
+     * Whether a block is a hat (an edge-activated hat runs every frame while it waits).
+     * @param {object} target - The target of the block.
+     * @param {string} blockId - The block.
+     * @returns {boolean} true when it is.
+     */
+    _isHat(target, blockId) {
+        const runtime = this.vm.runtime;
+        const block = target.blocks.getBlock(blockId);
+        return !!(block && runtime.getIsHat && runtime.getIsHat(block.opcode));
     }
 
     _handleProjectLoaded() {
@@ -201,22 +242,25 @@ class RubyRunningLines {
      * The lines the threads of the sprite the editor shows run now.
      * @param {object} editing - The target the editor shows.
      * @param {object} model - The model of the editor.
+     * @param {Set<string>} ran - The blocks the threads of the sprite ran in the last frame.
      * @returns {Array<number>} The lines in the editor.
      */
-    _runningLines(editing, model) {
+    _runningLines(editing, model, ran) {
         const resolver = this._resolverOf(editing);
         if (!resolver) return [];
         const runtime = this.vm.runtime;
         const lines = [];
+        for (const blockId of ran) {
+            if (this._isHat(editing, blockId)) continue;
+            const line = this._lineOf(blockId, resolver, editing, model);
+            if (line) lines.push(line);
+        }
         for (const thread of runtime.threads || []) {
             if (thread.isKilled || originalTargetOf(thread.target) !== editing) continue;
             const blockId = thread.peekStack();
             if (!blockId) continue;
             // A hat that waits for its event (an edge-activated hat is looked at every frame).
-            if (blockId === thread.topBlock) {
-                const block = editing.blocks.getBlock(blockId);
-                if (block && runtime.getIsHat && runtime.getIsHat(block.opcode)) continue;
-            }
+            if (blockId === thread.topBlock && this._isHat(editing, blockId)) continue;
             const line = this._lineOf(blockId, resolver, editing, model);
             if (line) lines.push(line);
         }
@@ -225,6 +269,11 @@ class RubyRunningLines {
 
     _handleStep() {
         if (!this._run) return;
+        // The blocks that ran since the last frame are looked at in this frame only, also when
+        // nothing is lit in it (the editor is not ready, another sprite is shown).
+        const ran = this._ran;
+        const ranTargetId = this._ranTargetId;
+        this._ran = new Set();
         const editor = this.getEditor();
         const monaco = this.getMonaco();
         const model = editor && editor.getModel();
@@ -241,7 +290,7 @@ class RubyRunningLines {
         const shown = this.getEditorTarget();
         let running = [];
         if (shown && shown.id === editing.id) {
-            running = this._runningLines(editing, model);
+            running = this._runningLines(editing, model, ranTargetId === editing.id ? ran : new Set());
         } else {
             this._resolverOf(editing);
         }

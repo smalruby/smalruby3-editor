@@ -67,6 +67,31 @@ describe('Step run of the Ruby tab (Issue #2922)', () => {
         expect(await getLogs()).toEqual([]);
     });
 
+    test('a loop without a wait lights its inner lines, not only the line of the loop (Issue #4055)', async () => {
+        const program = [
+            'when_flag_clicked do',
+            '  loop do',
+            '    move(1)',
+            '    turn_right(1)',
+            '  end',
+            'end',
+            '',
+        ].join('\n');
+        await loadUri(`${uri}?tab=ruby&ruby_version=2`);
+        await fillInRubyProgram(program);
+        await driver.executeScript('window.monacoEditor.setPosition({lineNumber: 2, column: 1});');
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await waitForLit(driver, '3');
+        // Looked at many times: the inner lines are lit together with the loop, every time.
+        for (let i = 0; i < 10; i++) {
+            const lit = await litLines(driver);
+            expect(lit).toEqual(expect.arrayContaining(['3', '4']));
+            await driver.sleep(50);
+        }
+        await driver.executeScript('window.smalruby.vm.stopAll();');
+        expect(await getLogs()).toEqual([]);
+    });
+
     test('the stop button stops a script stopped by 1 行ずつ', async () => {
         await loadUri(`${uri}?tab=ruby&ruby_version=2`);
         await fillInRubyProgram(PROGRAM);

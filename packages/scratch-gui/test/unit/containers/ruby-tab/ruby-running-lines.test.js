@@ -327,6 +327,80 @@ describe('RubyRunningLines', () => {
         expect(lineOf).toHaveBeenCalledTimes(1);
     });
 
+    test('the lines of the blocks that ran in the frame are lit: the inner lines of a fast loop', async () => {
+        const { runtime, running, thread, step, litLines, cat } = setup();
+        running.start();
+        await flushPromises();
+        // A loop without a wait: between the frames the thread is always on the loop.
+        const loop = thread(cat, 'flag', 'forever');
+        runtime.threads = [loop];
+        runtime._smalrubyRanBlock(loop, 'forever');
+        runtime._smalrubyRanBlock(loop, 'move');
+        runtime._smalrubyRanBlock(loop, 'wait');
+        step();
+        expect(litLines()).toEqual([2, 3, 4]);
+    });
+
+    test('the blocks that ran are looked at once: the next frame lights only what ran in it', async () => {
+        const { runtime, running, thread, step, litLines, cat } = setup();
+        running.start();
+        await flushPromises();
+        const loop = thread(cat, 'flag', 'wait');
+        runtime.threads = [loop];
+        runtime._smalrubyRanBlock(loop, 'move');
+        step();
+        expect(litLines()).toEqual([3, 4]);
+        // The thread waits on the wait: the move line goes off after the hold.
+        step(HOLD_MS);
+        expect(litLines()).toEqual([4]);
+    });
+
+    test('the blocks that ran in a frame the editor was not ready are not lit in a later frame', async () => {
+        const { runtime, editor, running, thread, step, litLines, cat } = setup();
+        running.start();
+        await flushPromises();
+        const loop = thread(cat, 'flag', 'wait');
+        runtime.threads = [loop];
+        const getModel = editor.getModel;
+        editor.getModel = () => null;
+        runtime._smalrubyRanBlock(loop, 'move');
+        step();
+        editor.getModel = getModel;
+        step();
+        expect(litLines()).toEqual([4]);
+    });
+
+    test('the blocks that ran of other sprites, the hats and the monitors are not lit', async () => {
+        const { runtime, running, thread, step, editor, cat, ball } = setup();
+        running.start();
+        await flushPromises();
+        runtime._smalrubyRanBlock(thread(ball, 'hat', 'sleep'), 'sleep');
+        runtime._smalrubyRanBlock(thread(cat, 'clicked', 'clicked'), 'clicked');
+        runtime._smalrubyRanBlock({ ...thread(cat, 'flag', 'move'), updateMonitor: true }, 'move');
+        step();
+        expect(editor.collection.set).not.toHaveBeenCalled();
+    });
+
+    test('a block a clone ran is lit on the lines of its sprite', async () => {
+        const { runtime, vm, editor, running, thread, step, litLines, ball, clone } = setup();
+        vm.editingTarget = ball;
+        editor.setValue(BALL_RUBY);
+        running.start();
+        await flushPromises();
+        runtime._smalrubyRanBlock(thread(clone, 'hat', 'sleep'), 'sleep');
+        step();
+        expect(litLines()).toEqual([2]);
+    });
+
+    test('the blocks that ran are told only while a run is watched', async () => {
+        const { runtime, running } = setup();
+        expect(runtime._smalrubyRanBlock).toBeUndefined();
+        running.start();
+        expect(typeof runtime._smalrubyRanBlock).toBe('function');
+        running.stop();
+        expect(runtime._smalrubyRanBlock).toBeUndefined();
+    });
+
     test('a new project stops the lines', async () => {
         const { runtime, editor, running, thread, step, cat } = setup();
         running.start();

@@ -199,6 +199,13 @@ class Sequencer {
                 return;
             }
             // === Smalruby: End of step run ===
+            // === Smalruby: Start of ran blocks ===
+            // The Ruby tab lights the lines of the blocks that ran in a frame, not only the blocks
+            // the threads wait on between the frames (a loop without a wait runs its inner blocks
+            // within a frame).
+            const ranBlock = this.runtime._smalrubyRanBlock;
+            if (ranBlock) ranBlock(thread, currentBlockId);
+            // === Smalruby: End of ran blocks ===
             let isWarpMode = thread.peekStackFrame().warpMode;
             if (isWarpMode && !thread.warpTimer) {
                 // Initialize warp-mode timer if it hasn't been already.
