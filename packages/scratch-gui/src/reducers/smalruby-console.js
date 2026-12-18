@@ -5,8 +5,9 @@
 // the practice game of the Smalruby Koshien comes first (reducers/koshien-mock-panel.js `showKoshienGame`):
 // its button and menu hide the console (as the `>_` button does). `shownByDefault` marks the console the
 // Japanese tab showed (not the user): leaving the Japanese tab hides it again to bring the game back (#3741).
-// With the game, hiding the console (`>_`, the strip under the console or the game's button) brings the game
-// back: it is not the user hiding the console, so the Japanese tab shows it again (#4041).
+// With the game, hiding the console (`>_`, the strip under the console or the game's button) is not the user
+// hiding the console, so the Japanese tab shows it again (#4041). `>_` and the game's button bring the game back;
+// the strip under the console shows the stage and the sprites (`showStage`, #4199).
 import { SHOW_KOSHIEN_GAME } from './koshien-mock-panel';
 
 const SET_VISIBLE = 'scratch-gui/smalruby-console/SET_VISIBLE';
@@ -106,7 +107,8 @@ const reducer = function (state, action) {
  * @param {boolean} visible - Whether to show it.
  * @param {object} [options] - The options.
  * @param {boolean} [options.koshienGame] - Whether the koshien practice game is the right column (out of
- *     the Japanese tab): hiding the console brings the game back, not kept hidden by the user (B08, #4041).
+ *     the Japanese tab): hiding the console is not kept hidden by the user (B08, #4041); it brings the game
+ *     back, unless `showStage`.
  * @param {boolean} [options.showStage] - Hiding the console for the stage and the sprites (the strip under the
  *     console): with the koshien practice game, the stage is shown in place of the game
  *     (reducers/koshien-mock-panel.js, #4199).
