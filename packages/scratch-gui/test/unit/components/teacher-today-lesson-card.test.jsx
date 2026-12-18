@@ -5,7 +5,8 @@ import React from 'react';
 import { IntlProvider } from 'react-intl';
 import TeacherTodayLessonCard from '../../../src/components/classroom-modal/teacher-today-lesson-card.jsx';
 import { TODAY_LESSON_REASON } from '../../../src/lib/classroom-today-lesson.js';
-import TeacherEscapeScope from '../../helpers/teacher-escape-scope.jsx';
+import useEscapeLayer from '../../../src/components/classroom-modal/use-escape-layer.js';
+import TeacherEscapeScope, { pressEscape } from '../../helpers/teacher-escape-scope.jsx';
 
 // 2026-12-14 の 8:40（利用者の時間帯）。
 const NOW = new Date(2026, 11, 14, 8, 40).getTime();
@@ -22,7 +23,25 @@ const lesson = (id, over = {}) => ({
 
 const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
 
-const renderCard = (over = {}) => {
+/**
+ * Stands for the class screen around the card: an open part that Escape would close.
+ * @param {object} props - component props
+ * @param {Function} props.onClose - closes the class screen
+ * @param {React.ReactNode} props.children - the card
+ * @returns {React.ReactElement} the class screen
+ */
+// eslint-disable-next-line react/prop-types
+const ClassScreen = ({ onClose, children }) => {
+    useEscapeLayer(true, onClose);
+    return (
+        <div>
+            <p data-testid="outside">stream</p>
+            {children}
+        </div>
+    );
+};
+
+const renderCard = (over = {}, onCloseClass = jest.fn()) => {
     const second = lesson('2', { sortDate: '2026-12-15' });
     const props = {
         choices: [lesson('1', { sortDate: '2026-12-07', taught: true }), second],
@@ -40,14 +59,17 @@ const renderCard = (over = {}) => {
         onShowFullscreen: jest.fn(),
         ...over,
     };
-    render(
+    const tree = (cardProps) => (
         <IntlProvider locale="en">
             <TeacherEscapeScope>
-                <TeacherTodayLessonCard {...props} />
+                <ClassScreen onClose={onCloseClass}>
+                    <TeacherTodayLessonCard {...cardProps} />
+                </ClassScreen>
             </TeacherEscapeScope>
-        </IntlProvider>,
+        </IntlProvider>
     );
-    return props;
+    const { rerender } = render(tree(props));
+    return { ...props, rerenderWith: (more) => rerender(tree({ ...props, ...more })) };
 };
 
 describe('TeacherTodayLessonCard', () => {
@@ -70,6 +92,51 @@ describe('TeacherTodayLessonCard', () => {
         fireEvent.click(byTestId('classroom-today-lesson-choose'));
         fireEvent.click(byTestId('classroom-today-lesson-choice-1'));
         expect(props.onChoose).toHaveBeenCalledWith('1');
+        expect(byTestId('classroom-today-lesson-choices')).not.toBeInTheDocument();
+    });
+
+    test('Escape closes only the list and puts the focus back on [Choose another] (#4098)', () => {
+        const onCloseClass = jest.fn();
+        renderCard({}, onCloseClass);
+        fireEvent.click(byTestId('classroom-today-lesson-choose'));
+        byTestId('classroom-today-lesson-choice-1').focus();
+        pressEscape(fireEvent);
+        expect(byTestId('classroom-today-lesson-choices')).not.toBeInTheDocument();
+        expect(onCloseClass).not.toHaveBeenCalled();
+        expect(byTestId('classroom-today-lesson-choose')).toHaveFocus();
+    });
+
+    test('a click outside the list closes it; a click in it does not (#4098)', () => {
+        const props = renderCard();
+        fireEvent.click(byTestId('classroom-today-lesson-choose'));
+        fireEvent.mouseDown(byTestId('classroom-today-lesson-choices'));
+        expect(byTestId('classroom-today-lesson-choices')).toBeInTheDocument();
+        fireEvent.mouseDown(byTestId('outside'));
+        expect(byTestId('classroom-today-lesson-choices')).not.toBeInTheDocument();
+        expect(props.onChoose).not.toHaveBeenCalled();
+        fireEvent.click(byTestId('classroom-today-lesson-choose'));
+        fireEvent.mouseDown(byTestId('classroom-today-lesson-make'));
+        expect(byTestId('classroom-today-lesson-choices')).not.toBeInTheDocument();
+    });
+
+    test('Escape closes the class screen once the card has nothing to show (#4098 review)', () => {
+        const onCloseClass = jest.fn();
+        const card = renderCard({}, onCloseClass);
+        fireEvent.click(byTestId('classroom-today-lesson-choose'));
+        card.rerenderWith({ suggestion: null, choices: [] });
+        expect(byTestId('classroom-today-lesson')).not.toBeInTheDocument();
+        pressEscape(fireEvent);
+        expect(onCloseClass).toHaveBeenCalledTimes(1);
+    });
+
+    test('pressing [Close the list] closes it', () => {
+        renderCard();
+        const toggle = byTestId('classroom-today-lesson-choose');
+        fireEvent.mouseDown(toggle);
+        fireEvent.click(toggle);
+        expect(byTestId('classroom-today-lesson-choices')).toBeInTheDocument();
+        fireEvent.mouseDown(toggle);
+        fireEvent.click(toggle);
         expect(byTestId('classroom-today-lesson-choices')).not.toBeInTheDocument();
     });
 

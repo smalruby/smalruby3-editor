@@ -8,7 +8,7 @@
  * 画面の決まりは docs/classroom/ui-ux.md の「今日の授業にする」。
  */
 import PropTypes from 'prop-types';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { lessonDateKey } from '../../lib/classroom-class-list-summary.js';
 import {
@@ -20,6 +20,7 @@ import {
 import ClassroomButton from './classroom-button.jsx';
 import ClassroomConfirmDialog from './classroom-confirm-dialog.jsx';
 import styles from './classroom-modal.css';
+import useEscapeLayer from './use-escape-layer.js';
 
 const messages = defineMessages({
     title: {
@@ -307,6 +308,24 @@ const TeacherTodayLessonCard = ({
     const [confirming, setConfirming] = useState(false);
     const classroom = suggestion ? suggestion.classroom : null;
     const handleToggleList = useCallback(() => setListOpen((open) => !open), []);
+    // ほかのメニューと同じく、Esc と一覧の外のクリックで閉じる（#4098）。［ほかの課題にする］の上の
+    // クリックは外に数えない（数えると、閉じたあとの click でまた開く）。
+    const chooseRef = useRef(null);
+    const choicesRef = useRef(null);
+    const handleCloseList = useCallback(() => setListOpen(false), []);
+    // 一覧を開いたまま課題が無くなると、カードは何も出さない。そのとき Esc と外側のクリックを取らない
+    // （取ると、次の Esc がクラスの画面を閉じず、見えない一覧を閉じるだけになる）。
+    const listShown = listOpen && !!classroom;
+    useEffect(() => {
+        if (!listShown) return () => {};
+        const handleDown = (e) => {
+            const inside = [chooseRef.current, choicesRef.current].some((el) => el && el.contains(e.target));
+            if (!inside) setListOpen(false);
+        };
+        document.addEventListener('mousedown', handleDown);
+        return () => document.removeEventListener('mousedown', handleDown);
+    }, [listShown]);
+    useEscapeLayer(listShown, handleCloseList, { opener: chooseRef });
     const handlePick = useCallback(
         (e) => {
             setListOpen(false);
@@ -377,6 +396,7 @@ const TeacherTodayLessonCard = ({
                             aria-expanded={listOpen}
                             className={styles.todayLessonLink}
                             data-testid="classroom-today-lesson-choose"
+                            ref={chooseRef}
                             type="button"
                             onClick={handleToggleList}
                         >
@@ -386,7 +406,11 @@ const TeacherTodayLessonCard = ({
                 ) : null}
             </p>
             {listOpen ? (
-                <ul className={styles.todayLessonChoices} data-testid="classroom-today-lesson-choices">
+                <ul
+                    className={styles.todayLessonChoices}
+                    data-testid="classroom-today-lesson-choices"
+                    ref={choicesRef}
+                >
                     {choices.map((c) => {
                         const key = lessonDateKey(c);
                         return (
