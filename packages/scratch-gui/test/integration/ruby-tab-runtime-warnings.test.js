@@ -278,6 +278,34 @@ describe('Runtime warnings of the Ruby tab (Issue #2915)', () => {
         expect(await runtimeMarkerLines(driver)).toEqual([]);
     });
 
+    test('the green flag that does not start for an error of the conversion takes the rows away', async () => {
+        await loadUri(`${uri}?tab=ruby&ruby_version=2`);
+        await fillInRubyProgram(PROGRAM);
+        await driver.executeScript('window.monacoEditor.setPosition({lineNumber: 2, column: 1});');
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await waitForRows(driver, 1);
+        await driver.wait(
+            () => driver.executeScript('return window.smalruby.vm.editingTarget.blocks.getScripts().length === 1;'),
+            10000,
+            'The Ruby was not made into blocks',
+        );
+
+        // The green flag converts the Ruby first (controls.jsx): `go_to(@x)` stops it there.
+        await driver.executeScript(
+            "const model = window.monacoEditor.getModel(); model.setValue(model.getValue() + 'go_to(@x)\\n');",
+        );
+        await driver.findElement({ css: '[class*="green-flag_green-flag_"]' }).click();
+        await driver.wait(
+            () =>
+                driver.executeScript(
+                    'return document.querySelector(\'[data-testid="ruby-runtime-warnings"]\') === null;',
+                ),
+            10000,
+            'The rows of the last run stayed after the green flag did not start',
+        );
+        expect(await runtimeMarkerLines(driver)).toEqual([]);
+    });
+
     // Last: the switch is kept in the browser.
     test('the switch 違反で停止 stops every script at the violation and shows the exception under its line', async () => {
         await loadUri(`${uri}?tab=ruby&ruby_version=2`);

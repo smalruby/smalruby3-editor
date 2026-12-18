@@ -129,7 +129,7 @@ class RubyRuntimeWarnings {
      * @param {function(): object} options.getIntl - The intl object of react-intl.
      * @param {function(): string} options.getVersion - The Ruby version.
      * @param {function(?Array<object>): void} options.onChange - Gets the rows when they change (null
-     *     when another project is loaded: no panel until the next run).
+     *     when the run is forgotten, `forgetRun`: no panel until the next run).
      * @param {function(string): void} options.selectTarget - Selects a target in the editor.
      * @param {function(object, object, string): Promise<object>} [options.resolveLines] - The
      *     lines of a target (`lineResolverFromBlocks`).
@@ -250,7 +250,8 @@ class RubyRuntimeWarnings {
     }
 
     /**
-     * Stop watching (the rows stay): a run starts on another tab or the Japanese mode is entered.
+     * Stop watching (the rows stay): the Ruby tab is left. A run on another tab forgets the rows
+     * (`forgetRun`).
      */
     stopChecks() {
         if (!this._run) return;

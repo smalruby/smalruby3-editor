@@ -2246,10 +2246,9 @@ const RubyTab = (props) => {
         if (runningLinesRef.current) runningLinesRef.current.stop();
         // The scripts stopped by "1 行ずつ" go on: the other tabs run as Scratch does (Issue #2922).
         if (stepRunRef.current) stepRunRef.current.resume();
-        if (dnclMode) {
-            rubyWarningsRef.current.clearMarkers();
-            setRubyWarningRows(null);
-        }
+        // The panel is not shown in the Japanese mode: forget the rows too, so a flush still waiting
+        // or a later wavy line does not bring them back on the Ruby tab (Issue #4049).
+        if (dnclMode) rubyWarningsRef.current.forgetRun();
     }, [dnclMode, activeTabIndex]);
 
     // The editor shows another sprite: put the wavy lines of its warnings on it.
