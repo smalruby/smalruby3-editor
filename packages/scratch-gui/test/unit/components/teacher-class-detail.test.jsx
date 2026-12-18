@@ -250,6 +250,41 @@ describe('TeacherClassDetail — retention banner (issue #1052)', () => {
         expect(onDownloadAll).toHaveBeenCalled();
     });
 
+    test('marks a near deadline as data-expiry="near" with the red ⚠ (#4059)', () => {
+        renderDetail({ selectedClassroom: classroom({ expiresAt: inDays(5) }) });
+        const line = byTestId('classroom-detail-expires-at');
+        expect(line.getAttribute('data-expiry')).toBe('near');
+        expect(byTestId('classroom-retention-banner').textContent).toContain('⚠');
+    });
+
+    test('an expired assignment shows a grey past-tense line with an hourglass, not the red ⚠ (#4059)', () => {
+        const onDownloadAll = jest.fn();
+        const expiresAt = new Date(Date.now() - 2 * DAY).toISOString();
+        renderDetail({ selectedClassroom: classroom({ expiresAt }), onDownloadAll });
+        const line = byTestId('classroom-detail-expires-at');
+        expect(line.getAttribute('data-expiry')).toBe('expired');
+        const banner = byTestId('classroom-retention-banner');
+        expect(banner.textContent).not.toContain('⚠');
+        expect(banner.textContent).not.toContain('Once the deadline passes');
+        expect(banner.textContent).toContain('Past retention date');
+        expect(banner.querySelector('[data-icon="hourglass"]')).toBeInTheDocument();
+        // The future-tense "Kept until: {date}" is not shown next to a passed date.
+        expect(line.textContent).not.toContain('Kept until');
+        // The submissions can still be read until the TTL removes them, so download stays.
+        fireEvent.click(byTestId('classroom-retention-banner-download'));
+        expect(onDownloadAll).toHaveBeenCalled();
+    });
+
+    test('formats the deadline with the intl locale, not the browser locale (#4059)', () => {
+        const expiresAt = '2027-03-05T12:00:00.000Z';
+        render(
+            <IntlProvider locale="ja">
+                <TeacherClassDetail {...defaultProps()} selectedClassroom={classroom({ expiresAt })} />
+            </IntlProvider>,
+        );
+        expect(byTestId('classroom-detail-expires-at').textContent).toContain('2027/3/5');
+    });
+
     test('共有推奨バナー (#1106): フラグ + 中身ありのときだけ出て CTA が動く', () => {
         const onOpenShareSuggestion = jest.fn();
         const { unmount } = renderDetail({

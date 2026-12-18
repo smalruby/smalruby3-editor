@@ -624,6 +624,34 @@ $teacher-screen-padding-top: $space-small;
     align-self: center;
 }
 
+/* 保存期限の切れた課題（#4059）。もう対処できないので赤にせず、ボードの開いた中
+   （.board-row-retention-expired・#4043）と同じ灰色の地と砂時計の 1 行にする（R4）。太字にしない。 */
+.expires-at-expired {
+    padding: 0.2rem 0.5rem;
+    border-radius: 0.4rem;
+    background: $color-expired-background;
+    color: $color-expired-text;
+}
+
+.expires-at-expired .expires-at-alert {
+    font-weight: normal;
+    color: $color-expired-text;
+}
+
+.expires-at-expired-mark {
+    display: inline-flex;
+    align-self: center;
+}
+
+.expires-at-expired .expires-at-download {
+    border-color: $color-expired-text;
+    color: $color-expired-text;
+}
+
+.expires-at-expired .expires-at-download:hover:not(:disabled) {
+    background: $color-expired-row-background;
+}
+
 /* 幅が狭ければ「ダウンロードして保存してください」を省いて、保存期限と警告を 1 行に収める。
    2 行に折り返すと説明タブの本文が縦に伸び、1300×600 で本文がスクロールする（R6・#1774）。
    1300 幅の課題詳細（左の列 約 800px）では省く。 */

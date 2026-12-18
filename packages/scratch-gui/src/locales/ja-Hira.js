@@ -1121,6 +1121,8 @@ export default {
     'gui.classroom.teacherDetail.seatNumber': 'しゅっせきばんごう{number}',
     'gui.classroom.teacherDashboard.expiresAt': 'ゆうこうきげん: {date}',
     'gui.classroom.teacherDetail.expiresAt': 'ほぞんきげん: {date}',
+    'gui.classroom.teacherDetail.retentionExpiredInline':
+        'ほぞんきげんぎれ（{date}）。まもなくじどうでさくじょされます。',
     'gui.classroom.teacherDetail.assignmentNameSaveHint': 'Enter か、らんのそとをクリックでほぞん',
     'gui.classroom.teacherDetail.assignmentNameSaved': 'ほぞんしました',
     'gui.classroom.teacherDetail.assignmentNameSaveFailed': 'ほぞんできませんでした',

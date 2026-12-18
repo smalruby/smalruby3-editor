@@ -1085,6 +1085,7 @@ export default {
     'gui.classroom.teacherDetail.seatNumber': '出席番号{number}',
     'gui.classroom.teacherDashboard.expiresAt': '有効期限: {date}',
     'gui.classroom.teacherDetail.expiresAt': '保存期限: {date}',
+    'gui.classroom.teacherDetail.retentionExpiredInline': '保存期限切れ（{date}）。まもなく自動で削除されます。',
     'gui.classroom.teacherDetail.assignmentNameSaveHint': 'Enter か欄の外をクリックで保存',
     'gui.classroom.teacherDetail.assignmentNameSaved': '保存しました',
     'gui.classroom.teacherDetail.assignmentNameSaveFailed': '保存できませんでした',
