@@ -99,12 +99,30 @@ describe('Runtime warnings of the Ruby tab (Issue #2915)', () => {
         await waitForRows(driver, 1);
         const [row] = await warningRows(driver);
         expect(row.line).toBe('2');
-        // Running writes the Ruby again from the blocks (`7 / 0.0`): the line is still found.
+        // `7 / 0` is not written again as `7 / 0.0` (Issue #4048), and the line is found.
         await driver.wait(
             async () => (await runtimeMarkerLines(driver)).includes(2),
             10000,
             'The wavy line was not put on line 2',
         );
+    });
+
+    test('running twice keeps 7 / 0 and how Ruby does it (Issue #4048)', async () => {
+        await loadUri(`${uri}?tab=ruby&ruby_version=2`);
+        await fillInRubyProgram(PROGRAM);
+        const rowText = () =>
+            driver.executeScript(
+                'const row = document.querySelector(\'[data-testid="ruby-runtime-warning-row"]\');' +
+                    'return row ? row.textContent : null;',
+            );
+        for (let run = 0; run < 2; run++) {
+            await driver.executeScript('window.monacoEditor.setPosition({lineNumber: 2, column: 1});');
+            await clickByTestId(driver, 'ruby-toolbar-execute');
+            await waitForRows(driver, 1);
+            await driver.wait(async () => /ZeroDivisionError/.test((await rowText()) || ''), 10000);
+        }
+        // Running does not write the divisor again as 0.0.
+        expect(await driver.executeScript('return window.monacoEditor.getValue();')).toContain('say(7 / 0)');
     });
 
     test('the stage and the sprite list show a badge on the sprite warned about (Issue #2920)', async () => {

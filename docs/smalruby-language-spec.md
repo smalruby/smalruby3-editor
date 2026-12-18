@@ -60,11 +60,11 @@ The words are made by `packages/scratch-gui/src/lib/ruby-runtime-warnings.js` (t
 |---|---|
 | C1 | `@list[5]: the index 5 is out of range. @list has 3 items, so the index goes from 0 to 2. It goes on with an empty value. In Ruby, it is nil.` (a negative index adds "In Ruby, a negative index counts from the end", replacing or inserting out of range adds "In Ruby, the array grows, filling the gap with nil.") |
 | C2 | `@list[1.5]: the index 1.5 is not an integer. ...` (a string index of an array, `@list["x"]`, adds "In Ruby, it stops with a TypeError."; a decimal index below 0, `@list[-0.5]`, adds "In Ruby, a decimal index is rounded toward 0, so it is @list[0].") |
-| C3 | `7 / 0: it cannot divide by 0. It goes on with Infinity as the result. In Ruby, / of an integer by 0 stops with ZeroDivisionError.` (no note for a decimal, `7.5 / 0` or `7 / 0.0`, which is Infinity or NaN in Ruby as well) |
+| C3 | `7 / 0: it cannot divide by 0. It goes on with Infinity as the result. In Ruby, / of an integer by 0 stops with ZeroDivisionError.` (no note for a decimal, `7.5 / 0` or `7 / 0.0`, which is Infinity or NaN in Ruby as well. Running writes the Ruby again from the blocks, but `7 / 0` is not written as `7 / 0.0`) |
 | C4 | `"abc" - 1: "abc" is not a number. It goes on, calculating with 0. In Ruby, a string is not read as a number: make it a number with .to_i or .to_f before calculating.` |
 | C5 | `"12abc".to_i: "12abc" is not a number. It goes on with 0. In Ruby, it reads the digits at the start and gives 12.` (nothing is added when Ruby gives 0 as well: `"abc".to_i`, `console.gets.to_i`) |
 | C6 | `Math.sqrt(-4): the square root of the negative number -4 cannot be found. It goes on with NaN. In Ruby, it stops with Math::DomainError.` |
-| C7 | `rand(0): in Smalruby, the n of rand(n) must be 1 or more. ... In Ruby, rand(0) gives a decimal from 0 up to 1.` (`rand(-5)`: "picks an integer from 0 to 4.") |
+| C7 | `rand(0): in Smalruby, the n of rand(n) must be 1 or more. As n is 0, it goes on with -1 or 0. In Ruby, rand(0) gives a decimal from 0 up to 1.` (`rand(-5)`: "picks an integer from 0 to 4.") |
 | C8 | `@list: an array can have up to 200000 items. ... In Ruby, an array has no such limit.` |
 | C9 | `create_clone("_myself_"): there can be up to 300 clones, and there are already 300. It goes on without making a clone.` (`clone` when it was made with `clone`) |
 | C10 | `switch_costume("no name"): there is no costume "no name". It goes on without doing anything.` (the same for a backdrop, a sound and a sprite; a reporter: `touching?("Dog"): there is no sprite "Dog". It goes on with false.`; a message: `broadcast("x"): no script receives the message "x". ...`) |

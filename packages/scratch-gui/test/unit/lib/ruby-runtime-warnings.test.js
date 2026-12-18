@@ -433,9 +433,18 @@ describe('describeRubyViolation (C6, C7)', () => {
     test('writes rand(n) and tells what Ruby gives', () => {
         const event = (n, to) => ({ checkId: 'C7', message: 'randomBelowOne', blockId: 'rand', values: { n, to } });
         expect(text(event(0, -1))).toBe(
-            'rand(0): in Smalruby, the n of rand(n) must be 1 or more. As n is 0, it goes on picking a random number ' +
-                'from 0 to -1. In Ruby, rand(0) gives a decimal from 0 up to 1.',
+            'rand(0): in Smalruby, the n of rand(n) must be 1 or more. As n is 0, it goes on with -1 or 0. ' +
+                'In Ruby, rand(0) gives a decimal from 0 up to 1.',
         );
+        // The words tell what it gives, not "a random number from 0 to -1" (Issue #4048).
+        expect(text(event(0, -1), jaIntl)).toBe(
+            'rand(0): スモウルビーでは rand(n) の n は 1 以上にします。n が 0 なので、-1 か 0 のどちらかにして続けます。' +
+                'Ruby では rand(0) は 0 以上 1 未満の小数になります。',
+        );
+        expect(text(event(-5, -6), jaIntl)).toMatch(/n が -5 なので、-6 から 0 までのどれかの整数にして続けます。/);
+        expect(text(event(0.3, -0.7), jaIntl)).toMatch(/n が 0\.3 なので、-0\.7 から 0 までの小数にして続けます。/);
+        expect(text(event(-5, -6))).toMatch(/As n is -5, it goes on with an integer from -6 to 0\./);
+        expect(text(event(0.3, -0.7))).toMatch(/As n is 0\.3, it goes on with a decimal from -0\.7 to 0\./);
         expect(text(event(-5, -6))).toMatch(/In Ruby, rand\(-5\) picks an integer from 0 to 4\.$/);
         expect(text(event(0.3, -0.7), jaIntl)).toMatch(/Ruby では rand\(0\.3\) は 0 以上 1 未満の小数になります。$/);
     });

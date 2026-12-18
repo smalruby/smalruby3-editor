@@ -2483,7 +2483,7 @@ export default {
     'gui.dnclRuntimeWarning.sqrtOfNegative':
         '{expression}: the square root of the negative number {value} cannot be found. It goes on with {result}.',
     'gui.dnclRuntimeWarning.randomBelowOne':
-        '{expression}: the n of 乱数(n) must be 1 or more. As n is {n}, it goes on picking a random number from 0 to {to}.',
+        '{expression}: the n of 乱数(n) must be 1 or more. As n is {n}, it goes on with {range, select, pair {-1 or 0} integer {an integer from {to} to 0} other {a decimal from {to} to 0}}.',
     'gui.dnclRuntimeWarning.cloneLimit':
         'There can be up to {limit} clones, and there are already {limit}. It goes on without making a clone.',
     'gui.dnclRuntimeWarning.nameNotFound':
@@ -2504,7 +2504,7 @@ export default {
     'gui.rubyRuntimeWarning.sqrtOfNegative':
         '{expression}: the square root of the negative number {value} cannot be found. {stopped, select, yes {It stopped here.} other {It goes on with {result}.}}',
     'gui.rubyRuntimeWarning.randomBelowOne':
-        '{expression}: in Smalruby, the n of rand(n) must be 1 or more. {stopped, select, yes {n is {n}. It stopped here.} other {As n is {n}, it goes on picking a random number from 0 to {to}.}}',
+        '{expression}: in Smalruby, the n of rand(n) must be 1 or more. {stopped, select, yes {n is {n}. It stopped here.} other {As n is {n}, it goes on with {range, select, pair {-1 or 0} integer {an integer from {to} to 0} other {a decimal from {to} to 0}}.}}',
     'gui.rubyRuntimeWarning.cloneLimit':
         '{expression}: there can be up to {limit} clones, and there are already {limit}. {stopped, select, yes {It stopped here.} other {It goes on without making a clone.}}',
     'gui.rubyRuntimeWarning.nameNotFound':

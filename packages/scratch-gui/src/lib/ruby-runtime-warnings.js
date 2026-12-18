@@ -12,7 +12,7 @@ import encoding from './ruby-generator/encoding';
 import { toSnakeCaseLowercase } from './ruby-generator/procedure';
 import variableNames from './ruby-generator/variables';
 import { rubyMarkersOf } from './ruby-markers';
-import { indexEventOf, indexedByAddBlock, shownIndex, shownValue } from './runtime-warnings';
+import { indexEventOf, indexedByAddBlock, randomRangeOf, shownIndex, shownValue } from './runtime-warnings';
 
 const messages = defineMessages({
     indexOutOfRange: {
@@ -66,7 +66,7 @@ const messages = defineMessages({
     randomBelowOne: {
         id: 'gui.rubyRuntimeWarning.randomBelowOne',
         defaultMessage:
-            '{expression}: in Smalruby, the n of rand(n) must be 1 or more. {stopped, select, yes {n is {n}. It stopped here.} other {As n is {n}, it goes on picking a random number from 0 to {to}.}}',
+            '{expression}: in Smalruby, the n of rand(n) must be 1 or more. {stopped, select, yes {n is {n}. It stopped here.} other {As n is {n}, it goes on with {range, select, pair {-1 or 0} integer {an integer from {to} to 0} other {a decimal from {to} to 0}}.}}',
         description: 'A warning in the console of the Ruby mode when the n of rand(n) is less than 1 (check C7)',
     },
     cloneLimit: {
@@ -548,7 +548,7 @@ DESCRIBERS.randomBelowOne = (event) => {
     const size = Math.trunc(Math.abs(Number(n)));
     return {
         message: messages.randomBelowOne,
-        values: { n: String(n), to: String(to) },
+        values: { n: String(n), to: String(to), range: randomRangeOf(to) },
         expression: `rand(${n})`,
         note: {
             message: messages.rubyRandom,

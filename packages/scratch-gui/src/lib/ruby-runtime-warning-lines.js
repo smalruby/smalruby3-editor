@@ -8,7 +8,7 @@
 
 /**
  * The value of a field as the shape keeps it: a number is kept as the number, since the Ruby written
- * again from the blocks may write it in another way (`7 / 0` is written again as `7 / 0.0`).
+ * again from the blocks may write it in another way than the student did.
  * @param {*} value - The value of the field.
  * @returns {string} The value in the shape.
  */

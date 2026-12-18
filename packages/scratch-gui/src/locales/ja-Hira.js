@@ -2919,7 +2919,7 @@ export default {
     'gui.dnclRuntimeWarning.sqrtOfNegative':
         '{expression}: ふの かず {value} の へいほうこんは もとめられません。{result} として つづけます。',
     'gui.dnclRuntimeWarning.randomBelowOne':
-        '{expression}: 乱数(n) の n は 1 いじょうに します。n が {n} なので、0 から {to} までの らんすうとして つづけます。',
+        '{expression}: 乱数(n) の n は 1 いじょうに します。n が {n} なので、{range, select, pair {-1 か 0 の どちらか} integer {{to} から 0 までの どれかの せいすう} other {{to} から 0 までの しょうすう}}に して つづけます。',
     'gui.dnclRuntimeWarning.cloneLimit':
         'クローンは {limit} こまでです。もう {limit} こ あるので、クローンを つくらずに つづけます。',
     'gui.dnclRuntimeWarning.nameNotFound':
@@ -2940,7 +2940,7 @@ export default {
     'gui.rubyRuntimeWarning.sqrtOfNegative':
         '{expression}: ふの かず {value} の へいほうこんは もとめられません。{stopped, select, yes {ここで とめました。} other {{result} として つづけます。}}',
     'gui.rubyRuntimeWarning.randomBelowOne':
-        '{expression}: スモウルビーでは rand(n) の n は 1 いじょうに します。n が {n} なので、{stopped, select, yes {ここで とめました。} other {0 から {to} までの らんすうとして つづけます。}}',
+        '{expression}: スモウルビーでは rand(n) の n は 1 いじょうに します。n が {n} なので、{stopped, select, yes {ここで とめました。} other {{range, select, pair {-1 か 0 の どちらか} integer {{to} から 0 までの どれかの せいすう} other {{to} から 0 までの しょうすう}}に して つづけます。}}',
     'gui.rubyRuntimeWarning.cloneLimit':
         '{expression}: クローンは {limit} こまでです。もう {limit} こ あるので、{stopped, select, yes {ここで とめました。} other {クローンを つくらずに つづけます。}}',
     'gui.rubyRuntimeWarning.nameNotFound':

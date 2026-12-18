@@ -47,6 +47,20 @@ const shownValue = (value, quote = plainQuote) => {
     return text === '' || Number.isNaN(Number(text)) ? quote(value) : text;
 };
 
+/**
+ * What "pick random (0) to (to)" gives when the n of `rand(n)` / `乱数(n)` is below 1 (check C7),
+ * to tell the result instead of "a random number from 0 to -1", which is hard to read (Issue #4048):
+ * `pair` for -1 or 0, `integer` for an integer from `to` to 0, `decimal` when `to` is a decimal
+ * (the block then picks a decimal).
+ * @param {*} to - The end the block used.
+ * @returns {string} `pair`, `integer` or `decimal`.
+ */
+const randomRangeOf = (to) => {
+    const number = Number(to);
+    if (number === -1) return 'pair';
+    return Number.isInteger(number) ? 'integer' : 'decimal';
+};
+
 /** The marker the conversion puts on the "+ 1" of an index counted from 0 (`variable-hash-ops.js`). */
 const ARRAY_INDEX_MARKER = '@ruby:array:index';
 
@@ -101,4 +115,12 @@ const indexEventOf = (indexed, index) => ({
 const runtimeWarningKey = ({ checkId, line, blockId }) =>
     line ? `${checkId}:line:${line}` : `${checkId}:block:${blockId}`;
 
-export { ARRAY_INDEX_MARKER, indexEventOf, indexedByAddBlock, runtimeWarningKey, shownIndex, shownValue };
+export {
+    ARRAY_INDEX_MARKER,
+    indexEventOf,
+    indexedByAddBlock,
+    randomRangeOf,
+    runtimeWarningKey,
+    shownIndex,
+    shownValue,
+};
