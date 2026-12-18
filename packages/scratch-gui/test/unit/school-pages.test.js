@@ -38,11 +38,11 @@ const printCss = (html) => {
 // 印刷で隠すセレクター（display:none の規則に並ぶもの）
 const hiddenInPrint = (html) =>
     [...printCss(html).matchAll(/([^{}]+)\{display:none\}/g)].flatMap((m) => m[1].split(',').map((x) => x.trim()));
-// ホスト名は、ドットの後ろで折り返せるように区切ってある（<code class="host"><span>a.</span><wbr><span>b</span></code>）。
+// 長いホスト名は、ドットの後ろで折り返せるように区切ってある（<code class="host wrap"><span>a.</span><wbr><span>b</span></code>）。
 // 区切りを外して、コピーしたときの文字に戻す
 const plainHosts = (html) =>
     html.replace(
-        /<code class="host">(.*?)<\/code>/g,
+        /<code class="host(?: wrap)?">(.*?)<\/code>/g,
         (_m, inner) => `<code>${inner.replace(/<\/?span>|<wbr>/g, '')}</code>`,
     );
 
@@ -450,7 +450,9 @@ describe('school pages (school/src/build.mjs)', () => {
             (_name, html) => {
                 expect(html).toContain('.nowrap{white-space:nowrap}');
                 expect(html).toContain('.pill{white-space:nowrap}');
-                const rows = [...html.matchAll(/<tr[^>]*><td><code class="host">[\s\S]*?<\/tr>/g)].map((m) => m[0]);
+                const rows = [...html.matchAll(/<tr[^>]*><td><code class="host[^"]*">[\s\S]*?<\/tr>/g)].map(
+                    (m) => m[0],
+                );
                 expect(rows.length).toBeGreaterThan(0);
                 rows.forEach((row) => {
                     const cells = [...row.matchAll(/<td([^>]*)>/g)].map((m) => m[1]);
@@ -462,14 +464,41 @@ describe('school pages (school/src/build.mjs)', () => {
             },
         );
 
-        test.each(pages)('%s lets a long host name wrap only after a dot', (_name, html) => {
+        test.each(pages)('%s lets only a long host name wrap, and only after a dot', (_name, html) => {
             // 区切りの中（ハイフンの後ろなど）では折り返さない。区切りの間（<wbr>）でだけ折り返す
             expect(html).toContain(
-                '.hosts code.host{white-space:normal;-webkit-box-decoration-break:clone;box-decoration-break:clone}.host span{white-space:nowrap}',
+                '.hosts code.wrap{white-space:normal;-webkit-box-decoration-break:clone;box-decoration-break:clone}.host span{white-space:nowrap}',
             );
-            const hosts = [...html.matchAll(/<code class="host">(.*?)<\/code>/g)].map((m) => m[1]);
-            expect(hosts.length).toBeGreaterThan(0);
-            hosts.forEach((inner) => expect(inner).toMatch(/^<span>[^<.]+(\.<\/span><wbr><span>[^<.]+)*<\/span>$/));
+            // 短いホスト名は折り返さない（区切ると宛先の列が細くなり、「assets.scratch.mit.」／「edu」と割れた）
+            const short = [...html.matchAll(/<code class="host">(.*?)<\/code>/g)].map((m) => m[1]);
+            expect(short.length).toBeGreaterThan(0);
+            short.forEach((inner) => {
+                expect(inner).toMatch(/^[^<]+$/);
+                expect(inner.length).toBeLessThanOrEqual(40);
+            });
+            const long = [...html.matchAll(/<code class="host wrap">(.*?)<\/code>/g)].map((m) => m[1]);
+            long.forEach((inner) => expect(inner).toMatch(/^<span>[^<.]+(\.<\/span><wbr><span>[^<.]+)*<\/span>$/));
+        });
+
+        test('the setup page splits the long host names of the S3 buckets', () => {
+            expect(readPage('index.html')).toMatch(
+                /<code class="host wrap"><span>smalruby-bug-report\.<\/span><wbr>/,
+            );
+        });
+
+        test('the table of the permissions keeps its headings and its first column on one line', () => {
+            // 390px で「スモウルビーが求め／る権限」「読み込／み」と割れた。横に動く表（.hosts）にする
+            const html = readPage('index.html');
+            const at = html.indexOf('<table class="hosts scopes">');
+            expect(at).toBeGreaterThan(0);
+            const before = html.slice(0, at);
+            expect(before.slice(before.lastIndexOf('<p class="lbl swipe"'))).toMatch(
+                /^<p class="lbl swipe" hidden>表は横に動かせます →<\/p>\n<div class="scroll" data-f="drive classroom"[^>]*>$/,
+            );
+            const table = html.slice(at, html.indexOf('</table>', at));
+            const rows = [...table.matchAll(/<tr[^>]*><td([^>]*)>/g)];
+            expect(rows.length).toBe(3);
+            rows.forEach((m) => expect(m[1]).toBe(' class="nowrap"'));
         });
 
         test('the label of "the others" is short, so the table fits on a wide screen when every feature is picked', () => {
@@ -483,9 +512,18 @@ describe('school pages (school/src/build.mjs)', () => {
             expect(readPage('index.html')).toContain('.hosts .use{min-width:12em}');
         });
 
+        test('a short host name is not split', () => {
+            expect(
+                callBuild("[b.hostCode('assets.scratch.mit.edu'), b.hostCode('teachablemachine.withgoogle.com')]"),
+            ).toEqual([
+                '<code class="host">assets.scratch.mit.edu</code>',
+                '<code class="host">teachablemachine.withgoogle.com</code>',
+            ]);
+        });
+
         test('a long host name is split only after its dots', () => {
             expect(callBuild("b.hostCode('smalruby-bug-report.s3.ap-northeast-1.amazonaws.com')")).toBe(
-                '<code class="host"><span>smalruby-bug-report.</span><wbr><span>s3.</span><wbr><span>ap-northeast-1.</span><wbr><span>amazonaws.</span><wbr><span>com</span></code>',
+                '<code class="host wrap"><span>smalruby-bug-report.</span><wbr><span>s3.</span><wbr><span>ap-northeast-1.</span><wbr><span>amazonaws.</span><wbr><span>com</span></code>',
             );
         });
     });
