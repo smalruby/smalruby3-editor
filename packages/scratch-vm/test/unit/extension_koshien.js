@@ -600,3 +600,92 @@ test('Koshien Blocks', (t) => {
 
     t.end();
 });
+
+// --- After the user's goal: the game plays the rival's turns on its own ---
+// Put the user's pawn on the goal and end the turn, so it is "completed".
+const reachGoal = (blocks) => {
+    const session = blocks._client._session;
+    const me = session._pawns[blocks._client._side - 1];
+    [me.x, me.y] = session.goal;
+    return blocks.turnOver({});
+};
+
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+test('koshien practice game after the user reached the goal', (t) => {
+    t.test('with turnInterval=0 the rest of the round is played at once', (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
+        connectDefault(blocks);
+        st.equal(reachGoal(blocks), null, 'no wait for the user that finished');
+        const game = blocks.runtime.koshienMockState.game;
+        const me = game.pawns.find((pawn) => pawn.isUser);
+        const rival = game.pawns.find((pawn) => !pawn.isUser);
+        st.equal(me.status, 'completed', 'the user is at the goal');
+        st.ok(game.over, 'the game is over');
+        st.equal(game.turn, 51, 'the rival played until turn 50');
+        st.equal(rival.status, 'timeup', 'the rival timed up');
+        st.ok(rival.score <= -70, 'the -70 penalty is in the rival score');
+        const texts = blocks.runtime.koshienMockState.journal.map((entry) => entry.text);
+        st.ok(
+            texts.some((text) => text.includes('ゲーム終了') && text.includes(String(rival.score))),
+            'the final scores are journaled',
+        );
+        st.end();
+    });
+
+    t.test('with turnInterval>0 the rival turns go on one per interval', async (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop', turnInterval: 1 }));
+        connectDefault(blocks);
+        const sleeps = [];
+        blocks._client._sleep = (ms) =>
+            new Promise((resolve) => {
+                sleeps.push({ ms, resolve });
+            });
+        st.equal(reachGoal(blocks), null, 'the user that finished does not wait');
+        const turnAtGoal = blocks.runtime.koshienMockState.game.turn;
+        st.notOk(blocks.runtime.koshienMockState.game.over, 'not over yet');
+        st.equal(sleeps.length, 1, 'waits one interval before the next turn');
+        st.equal(sleeps[0].ms, 1000);
+        sleeps.shift().resolve();
+        await flush();
+        st.equal(blocks.runtime.koshienMockState.game.turn, turnAtGoal + 1, 'one rival turn per interval');
+        while (sleeps.length > 0) {
+            sleeps.shift().resolve();
+            await flush();
+        }
+        const game = blocks.runtime.koshienMockState.game;
+        st.ok(game.over, 'the game ends');
+        st.equal(game.turn, 51);
+        st.end();
+    });
+
+    t.test('stop and the green flag stop the turns the game plays on its own', async (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop', turnInterval: 1 }));
+        connectDefault(blocks);
+        const sleeps = [];
+        blocks._client._sleep = () =>
+            new Promise((resolve) => {
+                sleeps.push(resolve);
+            });
+        reachGoal(blocks);
+        st.equal(sleeps.length, 1);
+        blocks._handleProjectStop();
+        sleeps.shift()();
+        await flush();
+        st.equal(blocks.runtime.koshienMockState.game, null, 'nothing runs after stop');
+        st.equal(sleeps.length, 0, 'no further wait is scheduled');
+
+        connectDefault(blocks);
+        reachGoal(blocks);
+        const pending = sleeps.shift();
+        blocks._handleProjectStart(); // the green flag starts a new game
+        connectDefault(blocks);
+        pending();
+        await flush();
+        st.equal(blocks.runtime.koshienMockState.game.turn, 1, 'the new game is not advanced by the old loop');
+        st.equal(sleeps.length, 0);
+        st.end();
+    });
+
+    t.end();
+});

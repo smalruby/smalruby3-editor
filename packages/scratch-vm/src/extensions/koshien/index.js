@@ -253,6 +253,10 @@ class MockClient extends KoshienClient {
      * Drop the current game session (a new one starts on connect).
      */
     reset() {
+        // A new generation stops the turns the game plays on its own after
+        // the user's goal (see _playRestOfRound): stop, the green flag and
+        // connect all come through here.
+        this._generation = (this._generation || 0) + 1;
         this._session = null;
         this._isConnected = false;
         this._playerName = null;
@@ -268,6 +272,7 @@ class MockClient extends KoshienClient {
         this._stepped = false;
         this._finished = false;
         this._halted = false;
+        this._overJournaled = false;
         this._journal = [];
         this._emitState();
     }
@@ -658,15 +663,23 @@ class MockClient extends KoshienClient {
     /**
      * End the turn: the rival AI takes its turn and the whole turn resolves
      * (moves apply, items are picked up, the fiend moves, scores update).
+     * When this turn finishes the user's pawn (goal or time up) while the
+     * rival still plays, the game goes on by itself, like the real game
+     * server: see _playRestOfRound.
      * @returns {?Promise} - a delay promise when a per-turn sleep is
-     *   configured and the game is still running; null otherwise (no wait,
+     *   configured and the user's AI still has turns; null otherwise (no wait,
      *   the legacy synchronous behavior).
      */
     turnOver() {
         if (!this._requireSession('ターン終了')) {
             return null;
         }
-        if (!this._finished && !this._session.over) {
+        if (this._finished) {
+            // The real game ignores turn over from a finished player; the
+            // sleep only keeps an AI that loops on turn over from spinning.
+            return this._turnInterval > 0 && !this._session.over ? this._sleep(this._turnInterval * 1000) : null;
+        }
+        if (!this._session.over) {
             playRivalTurn(this._session, this._rivalSide(), this._strategy);
         }
         const { info } = this._session.finishTurn(this._side);
@@ -688,7 +701,13 @@ class MockClient extends KoshienClient {
         } else if (info.status === 'timeup') {
             this._journalPush('event', `50ターンをすぎました（タイムアップ、スコア ${info.score}）`);
         }
+        this._journalRivalFinish(null);
+        this._journalGameOver();
         this._emitState();
+        if (this._finished) {
+            this._playRestOfRound();
+            return null;
+        }
         // Sleep between turns so the path can be followed by eye. Only when a
         // positive interval is configured and the game is still running (no
         // next turn once it is over). interval=0 keeps the legacy no-wait
@@ -698,6 +717,84 @@ class MockClient extends KoshienClient {
             return this._sleep(this._turnInterval * 1000);
         }
         return null;
+    }
+
+    /**
+     * Journal the rival finishing (goal or time up) on the turn it happens.
+     * @param {?string} before - the rival's status before the turn, or null
+     *   to compare with "playing".
+     */
+    _journalRivalFinish(before) {
+        const rival = this._session.pawnAt(this._rivalSide());
+        if (rival.state === (before || 'playing')) {
+            return;
+        }
+        const score = this._session.stateOf(this._rivalSide()).score;
+        if (rival.state === 'completed') {
+            this._journalPush('event', `相手がゴールしました（スコア ${score}）`);
+        } else if (rival.state === 'timeup') {
+            this._journalPush('event', `相手は50ターンをすぎました（タイムアップ、スコア ${score}）`);
+        }
+    }
+
+    /**
+     * Journal the final scores once, when the round is over.
+     */
+    _journalGameOver() {
+        if (!this._session.over || this._overJournaled) {
+            return;
+        }
+        this._overJournaled = true;
+        const mine = this._session.stateOf(this._side).score;
+        const theirs = this._session.stateOf(this._rivalSide()).score;
+        this._journalPush('event', `ゲーム終了: さいしゅうスコア じぶん ${mine} / 相手 ${theirs}`);
+    }
+
+    /**
+     * After the user's pawn finished, play the rival's (and the fiend's)
+     * remaining turns by itself, one per turn interval, until the round is
+     * over: the real game server goes on until both players are done or the
+     * 50 turns pass. Stop, the green flag and connect end it (reset starts a
+     * new generation), and so does an error that halted the AI.
+     */
+    _playRestOfRound() {
+        const generation = this._generation;
+        const session = this._session;
+        const alive = () => generation === this._generation && !this._halted && !session.over;
+        const playOne = () => {
+            if (!alive()) {
+                return false;
+            }
+            const before = session.pawnAt(this._rivalSide()).state;
+            playRivalTurn(session, this._rivalSide(), this._strategy);
+            session.advanceTurn();
+            const rival = session.stateOf(this._rivalSide());
+            this._journalPush(
+                'event',
+                `相手のターン → ターン${session.turn} (相手: ${rival.x}:${rival.y} / スコア ${rival.score})`,
+            );
+            this._journalRivalFinish(before);
+            this._journalGameOver();
+            this._emitState();
+            return alive();
+        };
+        if (!(this._turnInterval > 0)) {
+            while (playOne()) {
+                // the rest of the round at once (the legacy no-wait setting)
+            }
+            return;
+        }
+        const next = () => {
+            if (!alive()) {
+                return;
+            }
+            this._sleep(this._turnInterval * 1000).then(() => {
+                if (playOne()) {
+                    next();
+                }
+            });
+        };
+        next();
     }
 }
 
