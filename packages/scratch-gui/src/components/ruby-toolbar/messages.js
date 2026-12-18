@@ -132,6 +132,12 @@ const messages = defineMessages({
         defaultMessage: 'Copy with line numbers and rules',
         description: 'More menu item of the Japanese mode: copy the program with line numbers and rules',
     },
+    changeProblemSettings: {
+        id: 'gui.rubyToolbar.changeProblemSettings',
+        defaultMessage: 'Change the rules of the problem…',
+        description:
+            'More menu item of the Japanese tab when the toolbar is too narrow for the rules of the problem: open the popup of the rules',
+    },
     commandList: {
         id: 'gui.rubyToolbar.commandList',
         defaultMessage: 'Command list',

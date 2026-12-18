@@ -1,0 +1,38 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT (see tools/autopilot/LICENSE)
+'use strict';
+/**
+ * autopilot-fyi-skip — 見送った FYI を台帳にためる・くり返しを数える（#3911 の P6）。
+ *
+ *   tools/autopilot/bin/autopilot-fyi-skip add --area scratch-gui --category wording \
+ *     --text "<見送った指摘の要約>" --reason "<見送った理由>" [--epic 2704] [--issue 3900] [--pr 3901] [--ref FYI2] [--root <repo>]
+ *   tools/autopilot/bin/autopilot-fyi-skip count [--epic 2704] [--min 2] [--root <repo>]
+ *
+ * 鍵は `<分野>/<種類>`（種類の一覧は src/fyi-skips.js の FYI_CATEGORIES）。置き場は main checkout の
+ * `tmp/autopilot-fyi-skips.jsonl`（gitignore 済み）。count は 1 行の JSON（`{file, recurring:[...], total}`）を出す。
+ */
+const path = require('path');
+const F = require('../src/fyi-skips');
+const { mainRootOf, readFyiSkips, addFyiSkip, fyiSkipsPath } = require('../src/fyi-skips-io');
+
+const [cmd, ...argv] = process.argv.slice(2);
+const o = {};
+for (let i = 0; i < argv.length; i++) o[argv[i].replace(/^--/, '')] = argv[++i];
+const root = o.root ? path.resolve(o.root) : mainRootOf(process.cwd());
+
+if (cmd === 'add') {
+    const r = addFyiSkip(root, {
+        area: o.area, category: o.category, text: o.text, reason: o.reason,
+        epic: o.epic, issue: o.issue, pr: o.pr, ref: o.ref,
+    }, Date.now());
+    if (!r.ok) { process.stderr.write(`autopilot-fyi-skip: ${r.errors.join('; ')}\n`); process.exit(1); }
+    process.stdout.write(`${JSON.stringify({ ok: true, key: r.entry.key, file: fyiSkipsPath(root) })}\n`);
+} else if (cmd === 'count') {
+    const entries = readFyiSkips(root);
+    const recurring = F.recurringFyiSkips(entries, { threshold: o.min ? Number(o.min) : undefined, epic: o.epic ? Number(o.epic) : undefined });
+    process.stdout.write(`${JSON.stringify({ file: fyiSkipsPath(root), total: entries.length, recurring })}\n`);
+} else {
+    process.stderr.write('usage: autopilot-fyi-skip add --area <a> --category <c> --text <t> [--reason ..] [--epic N] [--issue N] [--pr N] [--ref FYI1]\n'
+        + `       autopilot-fyi-skip count [--epic N] [--min 2]\n  categories: ${F.FYI_CATEGORIES.join(', ')}\n`);
+    process.exit(2);
+}

@@ -23,6 +23,9 @@ const StudentJoinedConfirmation = ({
     onLoadSubmission,
     onStartLesson,
     onTrack,
+    todayBadge = null,
+    otherAssignments = null,
+    classLinks = null,
 }) => {
     const intl = useIntl();
     // A lesson assignment without pages starts here, so the goal card is read before 「はじめる」 like the
@@ -47,6 +50,7 @@ const StudentJoinedConfirmation = ({
                             }}
                         />
                     </span>
+                    {todayBadge}
                 </div>
                 {joinedInfo.assignmentName && (
                     <div className={styles.successAssignment} data-testid="classroom-joined-assignment">
@@ -77,6 +81,8 @@ const StudentJoinedConfirmation = ({
                 onStartLesson={onStartLesson}
                 onTrack={onTrack}
                 waitSeconds={waitLeft}
+                otherAssignments={otherAssignments}
+                classLinks={classLinks}
             />
         </div>
     );
@@ -110,6 +116,12 @@ StudentJoinedConfirmation.propTypes = {
     onStartLesson: PropTypes.func,
     // sends a classroom_student GA event (#1831)
     onTrack: PropTypes.func,
+    // クラスのストリーム（#3810・#3864）: クラスの行に添える今日の課題の札
+    todayBadge: PropTypes.node,
+    // 主ボタンと導線の行のあいだに出す、今日以外の課題の行（前回）
+    otherAssignments: PropTypes.node,
+    // 導線の行の先頭に出す、画面を移るリンク（課題の一覧）
+    classLinks: PropTypes.node,
 };
 
 export default StudentJoinedConfirmation;
