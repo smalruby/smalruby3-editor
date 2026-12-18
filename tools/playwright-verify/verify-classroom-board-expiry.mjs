@@ -6,7 +6,9 @@
 // hourglass) differ by colour and icon, that the expired rows are dimmed, that the
 // marks stay on one line and the rows keep the same height, and that the page does
 // not scroll (R6). Opens an expired row and checks the grey line inside (#4043), then the
-// assignment detail of the same expired assignment (#4059). Takes the docs screenshot with DOCS_SHOTS=1 (ja only).
+// assignment detail of the same expired assignment (#4059), and that the download buttons
+// (expired and near, on the board and in the detail) change their background on hover so
+// it can be told from white (#4137). Takes the docs screenshot with DOCS_SHOTS=1 (ja only).
 //
 //   node verify-classroom-board-expiry.mjs                  # headless, asserts (ja)
 //   LOCALE=ja-Hira node verify-classroom-board-expiry.mjs   # ひらがな
@@ -86,7 +88,40 @@ await page.route(/\/classrooms\/c\d\/assignment$/, (r) => r.fulfill({ json: { as
 
 const tid = (id) => `[data-testid="${id}"]`;
 
-try {
+// 白（ふだんの地）とのコントラスト比。hover の地が見分けられるかを数で確かめる（#4137）。
+// 半透明の色は白の上に重ねた色で比べる。
+const parseRgb = (s) => {
+    const [r, g, b, a = 1] = s.match(/[\d.]+/g).map(Number);
+    return [r, g, b].map((c) => c * a + 255 * (1 - a));
+};
+const luminance = (rgb) => {
+    const [r, g, b] = rgb.map((c) => {
+        const v = c / 255;
+        return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrastWithWhite = (s) => Math.round((1.05 / (luminance(parseRgb(s)) + 0.05)) * 100) / 100;
+// 近い行の hover（hsla(10, 85%, 55%, 0.1)）は白に約 1.14:1。期限切れもこれと同じくらいの差にする。
+const HOVER_MIN_CONTRAST = 1.1;
+const NEAR_HOVER = 'rgba(238, 75, 43, 0.1)';
+const EXPIRED_HOVER = 'rgb(236, 238, 243)';
+
+// ボタンのふだんの地と hover の地を読む（#4137）。
+const hoverColors = async (selector) => {
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(100);
+    const before = await page.$eval(selector, (el) => getComputedStyle(el).backgroundColor);
+    await page.hover(selector);
+    await page.waitForTimeout(100);
+    const after = await page.$eval(selector, (el) => getComputedStyle(el).backgroundColor);
+    await page.mouse.move(0, 0);
+    return { before, after, contrast: contrastWithWhite(after) };
+};
+const recordHover = (name, h, expected) =>
+    record(name, h.before === 'rgb(255, 255, 255)' && h.after === expected && h.contrast >= HOVER_MIN_CONTRAST, JSON.stringify(h));
+
+const openClasswork = async () => {
     await page.goto(`${BASE}/?no_beforeunload=1&locale=${LOCALE}&devlogin=stub-token`, { waitUntil: 'load' });
     await page.waitForTimeout(3000);
     await page.addStyleTag({ content: '#webpack-dev-server-client-overlay { display: none !important; }' });
@@ -99,6 +134,10 @@ try {
     await page.locator(tid('classroom-board-tab-classwork')).click();
     await page.waitForSelector(tid('classroom-board-expiry-mark-c3'), { timeout: 10000 });
     await page.waitForTimeout(500);
+};
+
+try {
+    await openClasswork();
 
     const m = await page.evaluate(() => {
         const q = (id) => document.querySelector(`[data-testid="${id}"]`);
@@ -196,6 +235,8 @@ try {
         JSON.stringify({ ...opened, text: undefined }),
     );
     record('opened expired row: keeps the download button, fits', opened.download && opened.fits, `text=${opened.text}`);
+    // 期限の切れた行の［全作品ダウンロード］の hover が、白い地と見分けられる（#4137）。
+    recordHover('opened expired row: download hover differs from white (#4137)', await hoverColors(tid('classroom-board-download-c3')), EXPIRED_HOVER);
     await page.locator(tid('classroom-board-row-c3')).scrollIntoViewIfNeeded();
     await page.screenshot({ path: resolve(SHOT_DIR, `issue-4043-board-expired-open-${LOCALE}.png`) });
     if (DOCS_SHOTS) await page.screenshot({ path: resolve(DOCS_DIR, '0280-board-expired-open.png') });
@@ -232,6 +273,18 @@ try {
     record('detail of an expired assignment: keeps the download button, one line, no page scroll', detail.download && detail.height <= 30 && detail.pageOk, `text=${detail.text}`);
     await page.screenshot({ path: resolve(SHOT_DIR, `issue-4059-detail-expired-${LOCALE}.png`) });
     if (DOCS_SHOTS) await page.screenshot({ path: resolve(DOCS_DIR, '0281-detail-expired-retention.png') });
+    recordHover('detail of an expired assignment: download hover differs from white (#4137)', await hoverColors(tid('classroom-retention-banner-download')), EXPIRED_HOVER);
+
+    // 期限が近い行と課題詳細の［全作品ダウンロード］は、ボードと同じ淡い赤の hover（#4137）。
+    await openClasswork();
+    await page.locator(tid('classroom-board-row-toggle-c2')).click();
+    await page.waitForSelector(tid('classroom-board-download-c2'), { timeout: 10000 });
+    await page.waitForTimeout(300);
+    recordHover('opened near row: download hover is pale red (#4137)', await hoverColors(tid('classroom-board-download-c2')), NEAR_HOVER);
+    await page.locator(tid('classroom-board-open-c2')).click();
+    await page.waitForSelector(tid('classroom-retention-banner-download'), { timeout: 10000 });
+    await page.waitForTimeout(500);
+    recordHover('detail of a near assignment: download hover is pale red like the board (#4137)', await hoverColors(tid('classroom-retention-banner-download')), NEAR_HOVER);
 } finally {
     await browser.close();
 }
