@@ -44,6 +44,16 @@
 #   bin/autopilot-worktree remove <issue> [--delete-branch]
 #   bin/autopilot-worktree list
 #   bin/autopilot-worktree prune-infra-store            # 使われていない infra の共有置き場を消す
+#   bin/autopilot-worktree check-deps [<worktree>]      # 共有の node_modules が lock と同じか（#4084）
+#
+# セッション（人間と対話する AI・サブエージェント）向け（Issue 番号なし・#4084）:
+#   bin/autopilot-worktree create --name <名前>                         # origin/develop を detach で見る
+#   bin/autopilot-worktree create --name <名前> --detach <ref>          # ある commit を detach で見る
+#   bin/autopilot-worktree create --name <名前> --branch <既存ブランチ>  # 既存ブランチ（PR の取りこみなど）
+#   bin/autopilot-worktree create --name <名前> -b <新ブランチ> [<base>] # 新しいブランチ（既定 base: origin/develop）
+#   bin/autopilot-worktree path --name <名前> / remove --name <名前> [--delete-branch]
+#   置き場は <WT_ROOT>/<名前>。`issue-<N>` は worker のものなので使えない。
+#   作るとき、共有の node_modules が worktree の lock とずれていれば warn を出す（worker の create も同じ）。
 #
 # 環境変数:
 #   AUTOPILOT_WORKTREE_ROOT  worktree を作る親dir
@@ -578,7 +588,181 @@ prune_infra_store() {
     done
 }
 
+# lock の比較処理（tools/autopilot/src/lockfile.js）のパス。このスクリプトと同じ checkout のものを使い、
+# 無ければ worktree 側。どちらも無ければ空。
+lockfile_compare_js() {
+    local wt="$1" compare
+    compare="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/tools/autopilot/src/lockfile.js"
+    [[ -f "${compare}" ]] || compare="${wt}/tools/autopilot/src/lockfile.js"
+    [[ -f "${compare}" ]] && echo "${compare}"
+    return 0
+}
+
+# 共有の root の node_modules（main）が、worktree の package-lock.json と同じ版かを確かめる（Issue #4084）。
+# 理由: 軽量の worktree は root の node_modules を main へ symlink する。main は人間と共有で、
+# develop の lock より古いことがある（2026-12-18 に `@ruby/prism` が 1.9.0・lock は 2.2.0）。
+# そのままテストを流すと lock と違う版で結果が出て、当てにならない。黙って流させず、ずれと直し方を出す。
+# 一致 = 0、ずれ = 1、確かめられない（lock・比較処理が無い）= 0（作業は止めない）。
+check_root_deps() {
+    local wt="$1" compare why
+    local lock="${wt}/package-lock.json"
+    local installed="${MAIN_CHECKOUT}/node_modules/.package-lock.json"
+    [[ -f "${lock}" ]] || return 0
+    compare=$(lockfile_compare_js "${wt}")
+    [[ -n "${compare}" ]] || return 0
+    if why=$(node "${compare}" "${installed}" "${lock}" 2>&1); then
+        return 0
+    fi
+    {
+        echo "warn: the shared node_modules (${MAIN_CHECKOUT}/node_modules) does not match ${lock}:"
+        echo "      ${why}"
+        echo "      共有の node_modules が lock と違う版です。このままテストを流すと、lock と違う版の結果になります。"
+        echo "      直し方: ほかで npm install / npm ci が走っていないことを確かめてから、main（${MAIN_CHECKOUT}）で"
+        echo "      \`npm ci\` を 1 回流す（node_modules は全 worktree で共有。同時に走らせない）。"
+        echo "      このブランチで lock を変えている（依存を足した）ときは、\`--full\` で worktree に入れる。"
+    } >&2
+    return 1
+}
+
+# worktree の中身を用意する（worker の `create <issue>` とセッションの `create --name` で共通）。
+prepare_worktree() {
+    local wt="$1" full="$2"
+    if [[ "${full}" == "true" ]]; then
+        echo "=== full setup (npm install + build:dev) in ${wt} ==="
+        ( cd "${wt}" && bin/setup-worktree )
+    else
+        # lightweight: copy .env.* + symlink root node_modules（sync-worktree-env）
+        ( cd "${wt}" && "${MAIN_CHECKOUT}/bin/sync-worktree-env" )
+        # 各 package の node_modules も symlink
+        link_package_node_modules "${wt}"
+        # scratch-gui の prepare 生成物（microbit hex 等）も main へ symlink（#1001）
+        link_prepare_artifacts "${wt}"
+        # infra の依存は worktree の lock に合わせる（一致すれば symlink・違えば npm ci。#1454）
+        link_infra_node_modules "${wt}"
+        # ブランチにだけある新しいワークスペースのパッケージを worktree の中でリンク（#2610）
+        link_new_workspace_packages "${wt}"
+    fi
+
+    # ブランチにまだ無い Bot 名義のコマンドを main へ symlink（--full でも同じ。#2534）
+    link_bot_helpers "${wt}"
+
+    # コミットのフックは .githooks/（node だけで動く。--full でも同じ。#3073）
+    ensure_hooks_path "${wt}"
+
+    # symlink した node_modules / prepare 生成物を確実に無視させる保険（base が古くても効く）
+    exclude_node_modules "${wt}"
+
+    # 共有の node_modules が lock とずれていれば知らせる（軽量モードだけ。#4084）
+    if [[ "${full}" != "true" ]]; then
+        check_root_deps "${wt}" || true
+    fi
+}
+
+# セッションの worktree の名前を確かめる（Issue #4084）。英数字で始まり、英数字・`.`・`_`・`-` だけ。
+# `issue-<N>` は worker の置き場と取り合うので断る。`/` や `..` でパスの外へ出さない。
+valid_session_name() {
+    local name="$1"
+    [[ "${name}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || return 1
+    [[ "${name}" != *..* ]] || return 1
+    [[ ! "${name}" =~ ^issue-[0-9]+$ ]] || return 1
+    return 0
+}
+
+session_wt_path() { echo "${WT_ROOT}/$1"; }
+
+# origin/<branch> の形の ref なら、そのブランチを fetch する（失敗しても続ける）
+fetch_origin_ref() {
+    local ref="$1"
+    [[ "${ref}" == origin/* ]] || return 0
+    git -C "${MAIN_CHECKOUT}" fetch origin "${ref#origin/}" >/dev/null 2>&1 || true
+}
+
+# セッション（人間と対話する AI・そのサブエージェント）の worktree を作る（Issue #4084）。
+# worker と同じ軽量の用意（node_modules・prepare の生成物・.env の写し）をし、Issue の番号なしで作れる。
+#   create --name <名前> [--detach <ref> | --branch <既存ブランチ> | -b <新ブランチ> [<base>]] [--full]
+# ref の指定が無ければ origin/develop を detach で見る。
+cmd_create_session() {
+    local name="" mode="detach" ref="origin/develop" new_branch="" full=false
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --name) name="${2-}"; shift ;;
+            --detach) mode="detach"; ref="${2-}"; shift ;;
+            --branch) mode="branch"; ref="${2-}"; shift ;;
+            -b)
+                mode="new"; new_branch="${2-}"; ref="origin/develop"; shift
+                if [[ $# -gt 1 && "${2}" != -* ]]; then ref="$2"; shift; fi
+                ;;
+            --full) full=true ;;
+            *) echo "error: unknown argument: $1" >&2; exit 2 ;;
+        esac
+        shift
+    done
+    if ! valid_session_name "${name}"; then
+        echo "error: invalid worktree name: '${name}' (letters, digits, . _ -; not issue-<N>)" >&2
+        exit 2
+    fi
+    [[ -n "${ref}" ]] || { echo "error: missing ref" >&2; exit 2; }
+
+    local wt
+    wt=$(session_wt_path "${name}")
+    mkdir -p "${WT_ROOT}"
+    git -C "${MAIN_CHECKOUT}" worktree prune >/dev/null 2>&1 || true
+    git -C "${MAIN_CHECKOUT}" fetch -p origin develop >/dev/null 2>&1 || true
+
+    if is_registered_worktree "${wt}"; then
+        echo "info: worktree already exists: ${wt} (re-preparing)"
+    elif [[ -e "${wt}" ]]; then
+        echo "error: ${wt} exists but is not a worktree; refusing to overwrite it" >&2
+        exit 1
+    else
+        case "${mode}" in
+            detach)
+                fetch_origin_ref "${ref}"
+                git_wt_add_retry --detach "${wt}" "${ref}"
+                ;;
+            branch)
+                git -C "${MAIN_CHECKOUT}" fetch origin "${ref}" >/dev/null 2>&1 || true
+                if git -C "${MAIN_CHECKOUT}" show-ref --verify --quiet "refs/heads/${ref}"; then
+                    git_wt_add_retry "${wt}" "${ref}"
+                elif git -C "${MAIN_CHECKOUT}" show-ref --verify --quiet "refs/remotes/origin/${ref}"; then
+                    git_wt_add_retry -b "${ref}" "${wt}" "origin/${ref}"
+                else
+                    echo "error: branch not found locally or on origin: ${ref}" >&2; exit 1
+                fi
+                ;;
+            new)
+                [[ -n "${new_branch}" ]] || { echo "error: -b needs a branch name" >&2; exit 2; }
+                if git -C "${MAIN_CHECKOUT}" show-ref --verify --quiet "refs/heads/${new_branch}"; then
+                    echo "error: branch already exists: ${new_branch} (use --branch)" >&2; exit 1
+                fi
+                fetch_origin_ref "${ref}"
+                git_wt_add_retry -b "${new_branch}" "${wt}" "${ref}"
+                ;;
+        esac
+    fi
+
+    prepare_worktree "${wt}" "${full}"
+
+    echo ""
+    echo "ready: ${wt}"
+    echo "branch: $(git -C "${wt}" rev-parse --abbrev-ref HEAD)"
+}
+
+# 共有の node_modules が worktree の lock と同じかを確かめる（Issue #4084）。一致 = 0・ずれ = 1。
+cmd_check_deps() {
+    local wt="${1:-$(git rev-parse --show-toplevel)}"
+    if check_root_deps "${wt}"; then
+        echo "ok: the shared node_modules matches ${wt}/package-lock.json"
+        return 0
+    fi
+    return 1
+}
+
 cmd_create() {
+    local arg
+    for arg in "$@"; do
+        if [[ "${arg}" == "--name" ]]; then cmd_create_session "$@"; return; fi
+    done
     local issue="$1"; shift || true
     local base="origin/develop"
     local full=false
@@ -636,30 +820,7 @@ cmd_create() {
         git_wt_add_retry -b "${branch}" "${wt}" "${base}"
     fi
 
-    if [[ "${full}" == "true" ]]; then
-        echo "=== full setup (npm install + build:dev) in ${wt} ==="
-        ( cd "${wt}" && bin/setup-worktree )
-    else
-        # lightweight: copy .env.* + symlink root node_modules（sync-worktree-env）
-        ( cd "${wt}" && "${MAIN_CHECKOUT}/bin/sync-worktree-env" )
-        # 各 package の node_modules も symlink
-        link_package_node_modules "${wt}"
-        # scratch-gui の prepare 生成物（microbit hex 等）も main へ symlink（#1001）
-        link_prepare_artifacts "${wt}"
-        # infra の依存は worktree の lock に合わせる（一致すれば symlink・違えば npm ci。#1454）
-        link_infra_node_modules "${wt}"
-        # ブランチにだけある新しいワークスペースのパッケージを worktree の中でリンク（#2610）
-        link_new_workspace_packages "${wt}"
-    fi
-
-    # ブランチにまだ無い Bot 名義のコマンドを main へ symlink（--full でも同じ。#2534）
-    link_bot_helpers "${wt}"
-
-    # コミットのフックは .githooks/（node だけで動く。--full でも同じ。#3073）
-    ensure_hooks_path "${wt}"
-
-    # symlink した node_modules / prepare 生成物を確実に無視させる保険（base が古くても効く）
-    exclude_node_modules "${wt}"
+    prepare_worktree "${wt}" "${full}"
 
     echo ""
     echo "ready: ${wt}"
@@ -667,24 +828,42 @@ cmd_create() {
 }
 
 cmd_path() {
+    if [[ "${1:-}" == "--name" ]]; then
+        valid_session_name "${2:-}" || { echo "error: invalid worktree name: '${2:-}'" >&2; exit 2; }
+        session_wt_path "$2"
+        return
+    fi
     local issue="$1"
     [[ -n "${issue}" ]] || { echo "usage: autopilot-worktree path <issue>" >&2; exit 2; }
     wt_path "${issue}"
 }
 
 cmd_remove() {
-    local issue="$1"; shift || true
-    local del_branch=false
-    [[ "${1:-}" == "--delete-branch" ]] && del_branch=true
-    [[ -n "${issue}" ]] || { echo "usage: autopilot-worktree remove <issue> [--delete-branch]" >&2; exit 2; }
+    local issue="" name="" del_branch=false
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --name) name="${2-}"; shift ;;
+            --delete-branch) del_branch=true ;;
+            *) issue="$1" ;;
+        esac
+        shift
+    done
     local wt branch
-    wt=$(wt_path "${issue}")
-    branch=$(wt_branch "${issue}")
+    if [[ -n "${name}" ]]; then
+        valid_session_name "${name}" || { echo "error: invalid worktree name: '${name}'" >&2; exit 2; }
+        wt=$(session_wt_path "${name}")
+        # セッションの worktree はブランチ名が自由なので、消す前に worktree から読む（detach なら空）
+        branch=$(git -C "${wt}" symbolic-ref --quiet --short HEAD 2>/dev/null || true)
+    else
+        [[ -n "${issue}" ]] || { echo "usage: autopilot-worktree remove <issue>|--name <name> [--delete-branch]" >&2; exit 2; }
+        wt=$(wt_path "${issue}")
+        branch=$(wt_branch "${issue}")
+    fi
     git -C "${MAIN_CHECKOUT}" worktree remove --force "${wt}" 2>/dev/null \
         && echo "removed worktree: ${wt}" || echo "info: worktree not found: ${wt}"
     # どこからも使われなくなった infra の共有置き場を掃除する（#1456）
     prune_infra_store || true
-    if [[ "${del_branch}" == "true" ]]; then
+    if [[ "${del_branch}" == "true" && -n "${branch}" ]]; then
         git -C "${MAIN_CHECKOUT}" branch -D "${branch}" 2>/dev/null \
             && echo "deleted branch: ${branch}" || echo "info: branch not found: ${branch}"
     fi
@@ -700,11 +879,14 @@ case "${1:-}" in
     remove) shift; cmd_remove "$@" ;;
     list)   shift; cmd_list "$@" ;;
     prune-infra-store) shift; prune_infra_store ;;
+    check-deps) shift; cmd_check_deps "$@" ;;
     *)
-        echo "usage: autopilot-worktree {create|path|remove|list|prune-infra-store} ..." >&2
+        echo "usage: autopilot-worktree {create|path|remove|list|prune-infra-store|check-deps} ..." >&2
         echo "  create <issue> [base-ref] [--full] [--branch <name>] [--pr <n>]" >&2
-        echo "  path <issue>" >&2
-        echo "  remove <issue> [--delete-branch]" >&2
+        echo "  create --name <name> [--detach <ref> | --branch <name> | -b <new-branch> [<base>]] [--full]" >&2
+        echo "  path <issue> | path --name <name>" >&2
+        echo "  remove <issue> [--delete-branch] | remove --name <name> [--delete-branch]" >&2
+        echo "  check-deps [<worktree>]" >&2
         echo "  list" >&2
         echo "  prune-infra-store" >&2
         exit 2
