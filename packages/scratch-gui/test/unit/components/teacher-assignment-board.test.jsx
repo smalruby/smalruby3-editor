@@ -1976,7 +1976,7 @@ describe('TeacherAssignmentBoard — 「今日の授業」 card on the stream (#
         fireEvent.click(byTestId('classroom-today-lesson-choose'));
         fireEvent.click(byTestId('classroom-today-lesson-choice-c1'));
         expect(byTestId('classroom-today-lesson-name')).toHaveTextContent('第1時');
-        expect(byTestId('classroom-today-lesson-reason')).toHaveTextContent('You chose this assignment.');
+        expect(byTestId('classroom-today-lesson-reason')).toHaveTextContent('You chose this');
     });
 
     test('[Choose another] tells the container, and the chosen assignment comes back after a remount (#4268)', () => {
@@ -1993,7 +1993,7 @@ describe('TeacherAssignmentBoard — 「今日の授業」 card on the stream (#
         first.unmount();
         renderStream({ classrooms, onMakeTodayLesson: jest.fn(), onChosenTodayChange, initialChosenTodayId: 'c1' });
         expect(byTestId('classroom-today-lesson-name')).toHaveTextContent('第1時');
-        expect(byTestId('classroom-today-lesson-reason')).toHaveTextContent('You chose this assignment.');
+        expect(byTestId('classroom-today-lesson-reason')).toHaveTextContent('You chose this');
     });
 
     test('📌 on a past assignment: both cards show it, and both full-screen buttons project it (#4099)', () => {
@@ -2008,7 +2008,7 @@ describe('TeacherAssignmentBoard — 「今日の授業」 card on the stream (#
             onSelectClassroom: props.onSelectClassroom,
         });
         expect(byTestId('classroom-today-lesson-name')).toHaveTextContent('第1時');
-        expect(byTestId('classroom-today-lesson-reason')).toHaveTextContent("You pinned this as today's assignment.");
+        expect(byTestId('classroom-today-lesson-reason')).toHaveTextContent('Pinned for today');
         expect(byTestId('classroom-today-lesson-make')).toBeInTheDocument();
         expect(byTestId('classroom-board-current-name')).toHaveTextContent('第1時');
         fireEvent.click(byTestId('classroom-board-current-fullscreen'));

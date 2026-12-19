@@ -29,8 +29,9 @@ const messages = defineMessages({
         id: 'gui.classroom.todayLesson.title',
     },
     reasonToday: {
-        defaultMessage: 'The lesson date is today.',
-        description: "Why the today's lesson card shows the assignment: its lesson date is today (#3815)",
+        defaultMessage: 'Dated today',
+        description:
+            "Why the today's lesson card shows the assignment: its lesson date is today (#3815). Keep it a short phrase: it must fit the narrow card even on 844×390 (#4349)",
         id: 'gui.classroom.todayLesson.reasonToday',
     },
     reasonTodayPosted: {
@@ -64,15 +65,15 @@ const messages = defineMessages({
         id: 'gui.classroom.todayLesson.reasonContinueLast',
     },
     reasonChosen: {
-        defaultMessage: 'You chose this assignment.',
+        defaultMessage: 'You chose this',
         description:
-            "Why the today's lesson card shows the assignment: the teacher picked it with [Choose another] (#3815)",
+            "Why the today's lesson card shows the assignment: the teacher picked it with [Choose another] (#3815). Keep it a short phrase: it must fit the narrow card even on 844×390 (#4349)",
         id: 'gui.classroom.todayLesson.reasonChosen',
     },
     reasonPinned: {
-        defaultMessage: "You pinned this as today's assignment.",
+        defaultMessage: 'Pinned for today',
         description:
-            "Why the today's lesson card shows the assignment: the teacher pinned it as today's assignment (📌) (#4099)",
+            "Why the today's lesson card shows the assignment: the teacher pinned it as today's assignment (📌) (#4099). Keep it a short phrase: it must fit the narrow card even on 844×390 (#4349)",
         id: 'gui.classroom.todayLesson.reasonPinned',
     },
     previous: {
@@ -218,6 +219,41 @@ const nameOf = (classroom) => (classroom && (classroom.assignmentName || classro
  */
 const shortDate = (intl, key) =>
     key ? intl.formatDate(new Date(`${key}T00:00:00`), { month: 'numeric', day: 'numeric' }) : '';
+
+/**
+ * 理由の行の部品を、句（縮めない）と、そのほかの文字（区切りと前回。まとめて省ける span）に分ける（#4349）。
+ * @param {Array<React.ReactNode>} parts - `formatMessage` に句の要素を渡して返った部品
+ * @param {React.ReactElement} phrase - 句の要素（部品の中の要素の代わりに置く）
+ * @returns {Array<React.ReactNode>} 句と、省ける span の並び
+ */
+const groupAroundPhrase = (parts, phrase) => {
+    const nodes = [];
+    let run = '';
+    const flush = () => {
+        if (!run) return;
+        nodes.push(
+            <span
+                className={styles.todayLessonReasonPrevious}
+                data-testid="classroom-today-lesson-reason-previous"
+                key={`previous-${nodes.length}`}
+            >
+                {run}
+            </span>,
+        );
+        run = '';
+    };
+    for (const part of parts) {
+        // react-intl は要素の key を付け直して返すので、要素かどうかで句を見分ける（渡す要素は句だけ）。
+        if (React.isValidElement(part)) {
+            flush();
+            nodes.push(phrase);
+        } else {
+            run += String(part);
+        }
+    }
+    flush();
+    return nodes;
+};
 
 /**
  * The confirmation of［今日の授業にする］.
@@ -375,14 +411,31 @@ const TeacherTodayLessonCard = ({
     const previous = suggestion.previous;
     const canMake = !!onMakeTodayLesson && (!applied || (canPostToGoogle && !posted));
     const date = lessonDateKey(classroom);
-    let reasonText = intl.formatMessage(REASON_MESSAGES[reason]);
+    const reasonPhrase = intl.formatMessage(REASON_MESSAGES[reason]);
+    let reasonText = reasonPhrase;
+    const phraseNode = (
+        <span
+            className={styles.todayLessonReasonPhrase}
+            data-testid="classroom-today-lesson-reason-phrase"
+            key="reason"
+        >
+            {reasonPhrase}
+        </span>
+    );
+    let reasonNodes = [phraseNode];
     if (previous && reason !== TODAY_LESSON_REASON.CHOSEN) {
         const last = intl.formatMessage(messages.previous, {
             name: nameOf(previous),
             date: shortDate(intl, lessonDateKey(previous)),
         });
         // 区切りは言語ごとに違うので、翻訳の文に入れる（英語に全角の「・」を混ぜない・#4269）。
-        reasonText = intl.formatMessage(messages.reasonWithPrevious, { reason: reasonText, previous: last });
+        reasonText = intl.formatMessage(messages.reasonWithPrevious, { reason: reasonPhrase, previous: last });
+        // 狭い画面でも理由の句は切らず、句の外（区切りと前回）だけを「…」で省く（#4349）。句は要素で渡し、
+        // 翻訳の文の残りの文字をまとめて省ける span に入れる（区切りだけが句の後ろに残らないように）。
+        reasonNodes = groupAroundPhrase(
+            [].concat(intl.formatMessage(messages.reasonWithPrevious, { reason: phraseNode, previous: last })),
+            phraseNode,
+        );
     }
     let appliedText = intl.formatMessage(messages.applied);
     if (date) appliedText = `${appliedText} ${shortDate(intl, date)}`;
@@ -422,7 +475,7 @@ const TeacherTodayLessonCard = ({
                     data-testid="classroom-today-lesson-reason"
                     title={reasonText}
                 >
-                    {reasonText}
+                    {reasonNodes}
                 </p>
                 {choices.length > 1 ? (
                     <button

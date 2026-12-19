@@ -536,7 +536,9 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-stream-band` | div | ［ストリーム］の上のクラスの色の帯（クラス名・年度・セクション・人数） |
 | `classroom-today-lesson` | section | ［ストリーム］のいちばん上の「今日の授業」のカード（#3815。課題が無いクラスには出ない） |
 | `classroom-today-lesson-name` | button | 今日の授業の課題の名前（押すと課題詳細へ） |
-| `classroom-today-lesson-reason` | p | 選んだ理由の 1 行（`data-reason` に `today` / `todayPosted` / `nextUntaught` / `yesterdayUntaught` / `undecidedFirst` / `continueLast` / `chosen`） |
+| `classroom-today-lesson-reason` | p | 選んだ理由の 1 行（`data-reason` に `today` / `todayPosted` / `nextUntaught` / `yesterdayUntaught` / `undecidedFirst` / `continueLast` / `chosen` / `pinned`） |
+| `classroom-today-lesson-reason-phrase` | span | 理由の句（縮めない。欄より長いときだけ「…」） |
+| `classroom-today-lesson-reason-previous` | span | 句の後ろの区切りと前回（狭いときはここだけを「…」で省く。前回が無いときは無い） |
 | `classroom-today-lesson-choose` | button | ［ほかの課題にする］（もう一度押すと［一覧を閉じる］。Esc・一覧の外のクリックでも閉じる） |
 | `classroom-today-lesson-choices` | ul | 選べる課題の一覧 |
 | `classroom-today-lesson-choice-{classroomId}` | button | 一覧の課題（押すとその課題に替える） |
