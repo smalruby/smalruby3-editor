@@ -55,6 +55,7 @@ paths:
 | `src/fyi-skips.js` / `src/fyi-skips-io.js` | 見送った FYI の台帳（鍵 `<分野>/<種類>`・くり返しの数え方）の**純粋関数** / 置き場（main checkout の `tmp/autopilot-fyi-skips.jsonl`）の読み書き（#3911） | 純粋関数の側に I/O・時計を持ち込まない。鍵の種類を足したら `docs/autopilot/README.md` の「見送った FYI の台帳」も直す |
 | `src/credentials.js` | Bot の鍵と読むだけの PAT の期限の見張りの判断の**純粋関数**（応答の頭・日付の読み取り・知らせの段・Issue の文・`credentialAlertPlan`・#3355） | phases.js と同じ（I/O・時計・乱数なし）。トークンや鍵の中身を入力にしない |
 | `src/seo-monthly.js` | 「SEO の月次」の人間待ちの Issue の判断の**純粋関数**（JST の月・その月の Issue の見分け・本文・`seoMonthlyPlan`・#4238）。実行は `learn-tasks.js` の `runSeoMonthly` | phases.js と同じ（I/O・時計・乱数なし） |
+| `src/recheck.js` | 外のものを待つ Issue の確かめ直しの判断の**純粋関数**（本文の `autopilot-recheck:`・Bot の目印・次の日と間隔・選び方・結果ごとの計画・#4287）。実行は `learn-tasks.js` の `runRecheck` | phases.js と同じ（I/O・時計・乱数なし）。次の日・回数を daemon の状態ファイルに持たない（Bot の目印が正） |
 | `src/credentials-io.js` | 期限の事実を集める I/O（応答の頭・`rotated-at`・鍵のファイルの更新日時）と `bin/credential-expiry` の本体 | 判断を書かない（credentials.js へ）。`.pem` の中身・トークンの値を読まない・出さない。PAT の頭は `gh` の `exactToken` で読む（Bot へ切りかえない） |
 | `src/learn-tasks.js` | 学び・タスクの I/O（`tmp/` の置き場・Issue に結びつかない worker・`/learnings*` `/tasks*`）。daemon からは tick と startHttp の 2 か所でだけ呼ぶ | 判断を書かない（learnings.js / tasks.js へ）。GitHub は project.js 経由 |
 

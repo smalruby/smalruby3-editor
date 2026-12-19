@@ -21,12 +21,13 @@ const { promisify } = require('util');
 
 const project = require('./project');
 const { readResultFile } = require('./contract');
-const { sanitizeForSurface, HITL_LABEL } = require('./phases');
+const { sanitizeForSurface, HITL_LABEL, ownsItem, issueTrustPlan, issueTrustLogins } = require('./phases');
 const L = require('./learnings');
 const T = require('./tasks');
 const C = require('./credentials');
 const credentialsIo = require('./credentials-io');
 const SEO = require('./seo-monthly');
+const R = require('./recheck');
 
 const execFileP = promisify(execFile);
 
@@ -340,7 +341,7 @@ async function runTask(def, reason, cfg, state, log, deps = {}) {
     try {
         if (def.builtin) {
             // 組み込みのタスクは worker を起こさずに daemon が行う（#3355）
-            const r = await runBuiltinTask(def, cfg, loadTaskState(root)[def.id], log, deps);
+            const r = await runBuiltinTask(def, cfg, loadTaskState(root)[def.id], log, deps, state);
             outcome = r.signal;
             summary = r.summary;
             extra = r.record;
@@ -386,9 +387,10 @@ async function runTask(def, reason, cfg, state, log, deps = {}) {
  * 組み込みのタスクを daemon の中で行う（#3355）。
  * @returns {Promise<{signal: string, summary: string, record?: object}>} record はタスクの記録に足す値
  */
-async function runBuiltinTask(def, cfg, prevState, log, deps = {}) {
+async function runBuiltinTask(def, cfg, prevState, log, deps = {}, state = {}) {
     if (def.builtin === 'credential-expiry') return runCredentialExpiryCheck(cfg, prevState, log, deps);
     if (def.builtin === 'seo-monthly') return runSeoMonthly(def, cfg, prevState, log, deps);
+    if (def.builtin === 'recheck') return runRecheck(def, cfg, state, log, deps);
     return { signal: 'error', summary: `unknown builtin: ${def.builtin}` };
 }
 
@@ -507,6 +509,106 @@ async function runSeoMonthly(def, cfg, prevState, log, deps = {}) {
     return { signal: 'done', summary: SEO.seoMonthlySummary(plan, number), record: { seoMonthly: record } };
 }
 
+/** worker が続けて失敗したら人間に返す回数（使用量の上限など一時的な失敗では返さないため 1 回にしない） */
+const RECHECK_FAILURES_BEFORE_HITL = 3;
+
+/**
+ * 確かめ直す日が来た Issue を、軽い worker で 1 件ずつ確かめる（#4287）。判断は recheck.js の純粋関数。
+ * 候補は、tick の Project の一覧（`state.itemsCache`）のうち Status が Icebox / Backlog で自分の担当のものと、
+ * 本文に `autopilot-recheck` を含む開いた Issue（検索の API 1 回）の重なり。コメント（目印）は本文の日が来たものだけ読む。
+ * 書くのは daemon（単一ライター）: 目印付きのコメント・Status（Sprint Backlog へ）・🙋。worker は結果を返すだけ。
+ * 信用しない書き手の Issue は、本文の条件を worker に渡さずに飛ばす（#2901）。
+ * @param {object} def タスクの定義
+ * @param {object} cfg { repo, owner, project, projectId, fields, assignee, now }
+ * @param {object} state daemon の状態（`itemsCache` と、続けて失敗した回数 `learnTasks.recheckFailures`）
+ * @param {function} log
+ * @param {object} [deps] テスト用（io・runWorker）と worker の起動（workerCommand）
+ * @returns {Promise<{signal: string, summary: string}>}
+ */
+async function runRecheck(def, cfg, state, log, deps = {}) {
+    const io = { ...project, ...(deps.io || {}) };
+    const name = `task ${def.id}`;
+    const nowMs = cfg.now();
+    const s = lt(state);
+    if (!s.recheckFailures) s.recheckFailures = new Map();
+    const items = (state.itemsCache && state.itemsCache.items) || [];
+    if (!items.length) return { signal: 'done', summary: 'Project の一覧がまだ無いので、次の回に確かめる' };
+    const byIssue = new Map(items
+        .filter((it) => it && R.RECHECK_STATUSES.includes(it.status) && ownsItem(it, cfg.assignee))
+        .map((it) => [it.issue, it]));
+    if (!byIssue.size) return { signal: 'done', summary: R.recheckSummary([]) };
+    const readTok = await io.readToken();
+    const found = await io.searchOpenIssuesByText(cfg.repo, 'autopilot-recheck', readTok);
+    const candidates = [];
+    for (const f of found) {
+        const item = byIssue.get(f.number);
+        const directive = item ? R.parseRecheckDirective(f.body) : null;
+        // 目印の日はいつも本文の日より後なので、本文の日が来ていなければコメントを読まない（API を節約）
+        if (!directive || !R.isRecheckDue(directive.at, nowMs)) continue;
+        const comments = await io.listIssueComments(cfg.repo, f.number, readTok);
+        candidates.push({ issue: f.number, status: item.status, itemId: item.itemId, title: f.title, directive,
+            schedule: R.recheckSchedule(directive, R.latestRecheckRecord(comments)) });
+    }
+    const results = [];
+    for (const c of R.selectDueRechecks(candidates, nowMs)) {
+        const authorship = await io.getIssueAuthorship(cfg.repo, c.issue, readTok);
+        const permissions = authorship
+            ? await io.resolvePermissions(cfg.repo, issueTrustLogins(authorship).map((login) => ({ login })), readTok) : {};
+        if (issueTrustPlan(authorship, permissions).action !== 'ok') {
+            log(`${name}: #${c.issue} は書き手を信用できない（または確かめられない）ので確かめ直さない`);
+            continue;
+        }
+        let res;
+        try {
+            const r = await (deps.runWorker || runRecheckWorker)(c, cfg, state, log, deps);
+            if (!r.ok) throw new Error(r.reason || 'worker failed');
+            res = R.normalizeRecheckResult(r.result);
+            s.recheckFailures.delete(c.issue);
+        } catch (e) {
+            const n = (s.recheckFailures.get(c.issue) || 0) + 1;
+            s.recheckFailures.set(c.issue, n);
+            log(`${name}: #${c.issue} の確かめに失敗（${n} 回目）: ${sanitizeForSurface(e.message || String(e), 200)}`);
+            if (n < RECHECK_FAILURES_BEFORE_HITL) { results.push({ issue: c.issue, action: 'failed' }); continue; }
+            s.recheckFailures.delete(c.issue);
+            res = { outcome: 'unknown', findings: `worker が ${n} 回続けて失敗した: ${e.message || e}` };
+        }
+        const plan = R.recheckOutcomePlan(c.schedule, res, nowMs);
+        const token = await io.botToken();
+        await io.postIssueComment(cfg.repo, c.issue, plan.comment, token);
+        if (plan.intents.length) {
+            await io.applyIntents({ projectId: cfg.projectId, fields: cfg.fields }, c.itemId, plan.intents, token);
+        }
+        if (plan.addHitl) await io.editLabels(cfg.repo, c.issue, 'issue', { add: [HITL_LABEL] }, token);
+        log(`${name}: #${c.issue} → ${plan.action}${plan.nextAt ? `（次は ${plan.nextAt}）` : ''}`);
+        results.push({ issue: c.issue, action: plan.action, nextAt: plan.nextAt });
+    }
+    return { signal: 'done', summary: R.recheckSummary(results) };
+}
+
+/**
+ * 確かめ直しの worker を 1 つ走らせる（`autopilot-recheck`）。worktree は `recheck-<N>`、develop にそろえて始める。
+ * @returns {Promise<{ok: boolean, result?: object, reason?: string}>}
+ */
+async function runRecheckWorker(c, cfg, state, log, deps = {}) {
+    const promptRel = `tmp/autopilot-recheck-${c.issue}.md`;
+    return runDetachedWorker({
+        key: `recheck-${c.issue}`, phase: 'recheck', skill: 'autopilot-recheck', cfg, log, state,
+        env: { AUTOPILOT_RECHECK_ISSUE: String(c.issue), AUTOPILOT_RECHECK_PROMPT_FILE: promptRel },
+        prepare: async (cwd) => {
+            const exec = deps.execFileP || execFileP;
+            try {
+                const { stdout } = await exec('git', ['status', '--porcelain'], { cwd, encoding: 'utf8' });
+                if (!String(stdout).trim()) {
+                    await exec('git', ['fetch', '-q', 'origin', 'develop'], { cwd });
+                    await exec('git', ['checkout', '-q', '--detach', 'origin/develop'], { cwd });
+                }
+            } catch (e) { log(`recheck #${c.issue}: develop へそろえられませんでした（続けます）: ${e.message}`); }
+            fs.mkdirSync(path.join(cwd, 'tmp'), { recursive: true });
+            fs.writeFileSync(path.join(cwd, promptRel), R.recheckPromptText({ issue: c.issue, title: c.title, what: c.directive.what }));
+        },
+    }, deps);
+}
+
 /**
  * 並列の計画に数える、Issue に結びつかない実行中の worker（タスクと学びの PR）。
  * @returns {{issue: string, weight: string}[]}
@@ -613,6 +715,7 @@ module.exports = {
     runBuiltinTask,
     runCredentialExpiryCheck,
     runSeoMonthly,
+    runRecheck,
     runDetachedWorker,
     runningWorkers,
     handleLearnTasksHttp,

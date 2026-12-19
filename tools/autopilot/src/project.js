@@ -927,6 +927,27 @@ async function listOpenIssuesByLabel(repo, q, token, deps = {}) {
 }
 
 /**
+ * 本文に文字列を含む開いた Issue を、検索の API で 1 回だけ探す（読み取り・#4287）。
+ * 確かめ直す日（`autopilot-recheck:`）を書いた Issue を、Icebox / Backlog の Issue の本文を 1 件ずつ読まずに見つけるため。
+ * 検索は語で当たるので、呼び出し側が本文を読み直して確かめる（ここでは絞らない）。PR は除く。100 件まで。
+ * @param {string} repo `owner/name`
+ * @param {string} text 本文に含む文字列
+ * @param {string} token 読み取りのトークン
+ * @param {{gh?: Function}} [deps]
+ * @returns {Promise<{number: number, title: string, body: string}[]>}
+ */
+async function searchOpenIssuesByText(repo, text, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const q = `repo:${repo} is:issue is:open in:body "${String(text).replace(/"/g, '')}"`;
+    const out = await ghFn(
+        ['api', '--method', 'GET', 'search/issues', '-f', `q=${q}`, '-f', 'per_page=100',
+            '--jq', '.items[] | select(.pull_request | not) | {number, title, body: (.body // "")} | tojson'],
+        { token, caller: 'searchOpenIssuesByText' },
+    );
+    return String(out || '').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+}
+
+/**
  * Issue にプレーンなコメントを投稿する（bot 名義）。
  * daemon が run 失敗で Blocked にするとき「何が起きたか・人間は何をすべきか」を残すのに使う
  * （#816。コメント無しで 🙋 だけ付くと人間が状況を把握できない）。
@@ -1548,7 +1569,7 @@ module.exports = {
     getIssueAuthorship,
     resolvePermissions,
     setTrustLog,
-    postIssueComment, createIssue, listOpenIssuesByLabel, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
+    postIssueComment, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
     getBoardEnrichment, getHitlActivity, getHitlUnlabels, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,

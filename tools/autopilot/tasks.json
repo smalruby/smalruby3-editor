@@ -20,6 +20,13 @@
       "builtin": "seo-monthly",
       "weight": "light",
       "schedule": { "type": "cron", "cron": "0 9 1 * *", "tz": "+09:00" }
+    },
+    {
+      "id": "recheck",
+      "title": "外のものを待つ Issue の確かめ直し",
+      "builtin": "recheck",
+      "weight": "light",
+      "schedule": { "type": "cron", "cron": "20 * * * *", "tz": "+09:00" }
     }
   ]
 }

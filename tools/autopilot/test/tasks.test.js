@@ -131,3 +131,14 @@ test('tasks.json: seo-monthly は毎月 1 日（JST）の軽い組み込みの�
     assert.equal(T.nextCronRun(T.parseCron(t.schedule.cron), Date.parse('2026-12-19T00:00:00Z'), 540),
         Date.parse('2027-01-01T00:00:00Z'));
 });
+
+test('tasks.json: recheck は毎時 20 分の軽い組み込みのタスク（#4287）', () => {
+    const defs = require('../tasks.json').tasks;
+    const { tasks, invalid } = T.mergeTaskDefs(defs, []);
+    assert.deepEqual(invalid, []);
+    const t = tasks.find((d) => d.id === 'recheck');
+    assert.equal(t.builtin, 'recheck');
+    assert.equal(T.taskWeight(t), 'light');
+    assert.equal(T.nextCronRun(T.parseCron(t.schedule.cron), Date.parse('2026-12-19T00:00:00Z'), 540),
+        Date.parse('2026-12-19T00:20:00Z'));
+});
