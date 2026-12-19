@@ -422,9 +422,16 @@ describe('course "スモウルビー甲子園にちょうせん" (#3326)', () =>
             .filter((id) => /^gui\.lessons\.challenge\.koshien-/.test(id))
             .map((id) => ({ id, text: en[id] }));
         texts.forEach(({ id, text }) => {
-            [...text.matchAll(/rival AI (?:is (?:now )?|to )?"([^"]+)"/g)].forEach(([, name]) =>
-                expect({ id, rival: name, known: rivals.includes(name) }).toEqual({ id, rival: name, known: true }),
-            );
+            // 「rival AI to "A" or "B"」の B も確かめる
+            [...text.matchAll(/rival AI (?:is (?:now )?|to )?"([^"]+)"(?: or "([^"]+)")?/g)]
+                .flatMap(([, first, second]) => [first, second].filter(Boolean))
+                .forEach((name) =>
+                    expect({ id, rival: name, known: rivals.includes(name) }).toEqual({
+                        id,
+                        rival: name,
+                        known: true,
+                    }),
+                );
             [...text.matchAll(/"([^"]+)"/g)]
                 .map(([, name]) => name)
                 .filter((name) => maps.includes(name.toLowerCase()))
