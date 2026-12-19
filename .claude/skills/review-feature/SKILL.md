@@ -170,7 +170,7 @@ Phase 1 の回答に基づいて、必要なコンテキストファイルを読
 - `docker compose up app` が起動していることを確認（起動していなければ起動を依頼）
 - `http://localhost:8601?no_beforeunload=1` を使用
 - 先生ログインは `?classrole=teacher&devlogin=<DEV_BYPASS_TOKEN>` でバイパス
-- はじめて開いた端末は教科書と同じ画面（メニューバーの「クラス」・◀・カメラ・バックパック・コードの上のリンク・吹き出しが無い）。入り方は `.claude/rules/scratch-gui/e2e-test.md` の「教科書にそろえた最初の画面での入り方」 に従う
+- はじめて開いた端末は教科書と同じ画面（メニューバーの「クラス」・◀・カメラ・バックパック・コードの上のリンク・吹き出しが無い）。入り方は `.claude/rules/scratch-gui/e2e-test.md` の「教科書にそろえた最初の画面での入り方」に従う
 - DEV_BYPASS_TOKEN は `infra/smalruby-classroom/.env.stg` から読み取る
 
 ---
