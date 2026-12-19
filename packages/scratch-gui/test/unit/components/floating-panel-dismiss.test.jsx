@@ -133,3 +133,11 @@ test('the lesson panel still tells the editor it closed, after a click outside (
     fireEvent.mouseDown(screen.getByTestId('outside'));
     expect(onClose).toHaveBeenCalledTimes(1);
 });
+
+test('the lesson panel still tells the editor it closed, after Escape (#1780)', () => {
+    const onClose = jest.fn();
+    renderLesson(onClose);
+    fireEvent.click(screen.getByTestId('classroom-lesson-toggle'));
+    pressEscape(fireEvent);
+    expect(onClose).toHaveBeenCalledTimes(1);
+});
