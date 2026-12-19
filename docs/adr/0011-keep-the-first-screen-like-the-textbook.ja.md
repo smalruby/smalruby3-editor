@@ -1,7 +1,7 @@
 # Keep the first screen like the textbook and show added features only when needed
 
 - User Story: smalruby/smalruby3-editor#4192
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-18
 - Upstream: packages/scratch-gui/src/components/menu-bar/settings-menu.jsx, packages/scratch-gui/src/components/menu-bar/menu-bar.jsx, packages/scratch-gui/src/components/gui/gui.jsx, packages/scratch-gui/src/containers/gui.jsx, packages/scratch-gui/src/containers/blocks.jsx
 

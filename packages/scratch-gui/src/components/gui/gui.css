@@ -82,32 +82,12 @@
 /* === Smalruby: End of Ruby tab list container === */
 
 /* === Smalruby: Start of legal links === */
-/* privacy policy / feedback / bug report links on the right of the tabs */
+/* the bug report link on the right of the tabs (Ruby and Japanese tabs only).
+   The privacy policy and feedback are in the "?" menu (docs/design-system/textbook-layout.md). */
 .legal-links {
     margin-left: auto;
     display: flex;
     align-items: flex-end;
-}
-
-.privacy-link {
-    padding: 0 0.5rem 0.25rem;
-    font-size: 0.65rem;
-    color: $text-primary-transparent;
-    text-decoration: none;
-    white-space: nowrap;
-    align-self: flex-end;
-}
-
-.privacy-link:hover {
-    color: $text-primary;
-    text-decoration: underline;
-}
-
-.link-separator {
-    padding: 0 0 0.25rem;
-    font-size: 0.65rem;
-    color: $text-primary-transparent;
-    align-self: flex-end;
 }
 
 .feedback-link {
@@ -125,8 +105,7 @@
 }
 
 @media (max-width: 743px) {
-    .feedback-link,
-    .link-separator {
+    .feedback-link {
         display: none;
     }
 }
@@ -135,15 +114,11 @@
 /* === Smalruby: Start of iPad portrait legal links cleanup === */
 /*
     iPad mini / iPad portrait (744〜1023px) ではタブ列が狭く、
-    legal-links がタブ列に重なってプライバシーポリシーの先頭文字が
-    隠れる。すべてのリンク (privacy + separator + feedback) を非表示
-    にして整理する。これらは iPad landscape (1024+) や PC では引き続き
-    表示される。プライバシーポリシーは smalruby.app のフッターからも
-    アクセス可能。
+    legal-links がタブ列に重なる。コードの上のリンク（いまは「不具合を報告」
+    だけ）を非表示にして整理する。iPad landscape (1024+) や PC では引き続き
+    表示される。不具合の報告は「?」のメニューの「不具合を知らせる」からも開ける。
 */
 @media (min-width: 744px) and (max-width: 1023px) {
-    .privacy-link,
-    .link-separator,
     .feedback-link {
         display: none;
     }

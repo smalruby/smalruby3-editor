@@ -111,7 +111,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/gui/gui.jsx` | url loader loading state (#972) | URL ローダーモーダルのローディング状態 `urlLoaderLoading`（URLLoaderHOC 注入）を destructure し、`<URLLoaderModal loading>` 2 箇所へ伝播 + propType。ロード中に「開く」/入力を無効化しスピナー表示する UX 用（1 行インライン ×4） |
 | `src/components/gui/gui.jsx` | iPad portrait narrow desktop stage size | 744〜1023px viewport で stage を small に強制 (issue #572 Phase 3-C, #599 で 768→744 拡張) |
 | `src/components/gui/gui.css` | iPad portrait narrow desktop layout | 744〜1023px viewport で editor-wrapper の flex-basis を緩める (issue #572 Phase 3-C, #599 で 768→744 拡張) |
-| `src/components/gui/gui.css` | iPad portrait legal links cleanup | 744〜1023px viewport でフィードバックリンク + セパレータを非表示 (issue #600, #599 で 768→744 拡張) |
+| `src/components/gui/gui.css` | iPad portrait legal links cleanup | 744〜1023px viewport でコードの上のリンク（いまは「不具合を報告」だけ。`.feedback-link`）を非表示 (issue #600, #599 で 768→744 拡張) |
 | `src/components/gui/gui.css` | narrow-height vertical chrome compression | max-height: 800px で body-wrapper / tab-list の高さを圧縮 (issue #600) |
 | `src/components/menu-bar/menu-bar.css` | narrow-height menu bar compression | max-height: 800px で menu-bar 48→40px に圧縮 (issue #600) |
 | `src/components/menu-bar/menu-bar.css` | classroom teacher menu | 右端の「クラス管理」ボタンの余白 |
@@ -265,7 +265,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/menu-bar/menu-bar.css` | lessons button | 幅 1024px 以下で文字を消す規則の `.tutorials-label` を、レッスンのボタンの `.learn-label` にする |
 | `src/components/menu-bar/menu-bar.css` | Google Drive save status | Google ドライブへの保存の状態 `.save-status`・`.save-status-spinner` |
 | `src/components/gui/gui.css` | Ruby tab list container | Ruby タブを含むタブの並びと右のリンクを包む `.tab-list-container` |
-| `src/components/gui/gui.css` | legal links | タブの右のプライバシーポリシー・フィードバック・不具合の報告のリンク（`.legal-links`・`.privacy-link`・`.link-separator`・`.feedback-link`、幅 743px 以下でフィードバックを消す規則） |
+| `src/components/gui/gui.css` | legal links | タブの右の「不具合を報告」のリンク（`.legal-links`・`.feedback-link`、幅 743px 以下で消す規則）。プライバシーポリシー・フィードバックは「?」のメニューに移した（`docs/design-system/textbook-layout.md`） |
 | `src/lib/layout-constants.js` | middle stage size | 「中」のステージ: `STAGE_SIZE_MODES.middle`・`STAGE_DISPLAY_SIZES.middle`・倍率 0.75（3 か所） |
 | `src/lib/screen-utils.js` | middle stage size | `resolveStageSize` が「中」を返す |
 | `src/reducers/stage-size.js` | middle stage size | ステージの大きさの既定を「中」にする（上流は「大」） |
@@ -294,9 +294,8 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/blocks.jsx` | sensing_online Japanese translation / messages prop type | 「オンライン?」の日本語訳、`messages` の prop type に object を足す |
 | `src/components/gui/gui.jsx` | url loader / koshien / ruby tab / block display modal / tips library close | URL ローダー・甲子園のモーダルとパネル・Ruby タブ・ブロック表示のモーダル・チュートリアルを閉じるアクション（import・props・propTypes・JSX）。ruby tab には日本語タブ（`gui-tab-japanese`。Ruby タブのパネルを共有し、日本語タブのパネルは空で隠す）と、言葉の色（`language-tabs.css`）も入る |
 | `src/components/gui/gui.jsx` | Japanese tab | 日本語タブのツールチップの文言（`japaneseTabMessages`） |
-| `src/components/gui/gui.jsx` | legal links / feedback link confirm | 画面の下のプライバシーポリシー・フィードバックのリンクと、フィードバックの前の確認 |
-| `src/components/gui/gui.jsx` | external link icon | タブの右のプライバシーポリシー・フィードバックのリンクに付ける外部リンクのアイコン（`ExternalLinkIcon`）の import |
-| `src/components/gui/gui.jsx` | feedback form URL | 「フィードバックを送信」のリンク先に使う `FEEDBACK_FORM_URL`（`lib/feedback-form.js`）の import。リンクの `href` は legal links の中で `${FEEDBACK_FORM_URL}?usp=dialog` にする |
+| `src/components/gui/gui.jsx` | legal links / feedback link confirm | コードの上の「不具合を報告」のリンク（ルビー・日本語のタブだけ）と、フィードバックの前の確認（「?」のメニューの「フィードバックを送信」が使う） |
+| `src/components/gui/gui.jsx` | feedback form URL | 「?」のメニューの「フィードバックを送信」で開く `FEEDBACK_FORM_URL`（`lib/feedback-form.js`）の import。開く先は textbook layout の中で `${FEEDBACK_FORM_URL}?usp=dialog` にする |
 | `src/components/gui/gui.jsx` | iPad portrait narrow desktop stage size | `STAGE_DISPLAY_SIZES` の import と、内側の `MediaQuery` を閉じるところ |
 | `src/components/gui/gui.jsx` | tab list container style / new feature callouts removal | タブの並びの `className`、upstream の `showNewFeatureCallouts` を消したところの注記 |
 | `src/containers/gui.jsx` | tab activation handler / onSetPlatform prop rename / set theme | タブ切りかえのハンドラー、`setPlatform` を `onSetPlatform` にした名前、テーマの設定 |
