@@ -8431,6 +8431,155 @@ const info1H5Lesson1 = defineLesson({
     ],
 });
 
+// 高校の情報Ⅰのコース H9「甲子園の AI をつくろう」（#3688・EPIC #3617）。日本語タブで、スモウルビー甲子園の AI を書き、
+// 練習ゲームで動かす（日本語で書ける甲子園の命令は docs/dncl/koshien.md）。ゴールへ進む（経路の添字）→ アイテムを取る（もし）→
+// 減点のマスをよける（最短経路の 3 つ目）→ 作戦を関数に分けて、別のマップでも確かめる（発展）の順。
+// 判定は練習ゲームの状態（ゴールしたか・取ったアイテム）で見る。相手は止まる AI にして、アイテムを取り合わない（毎回同じ結果）。
+// すいろのプレイヤー 2 は、アイテムを取りに行くと爆弾（D）も踏み、よけると和菓子（b）だけを取ってゴールする（1-2 → 1-3 の流れ）。
+// 共通テストの問題は写さず、表記をまねた自作のプログラムだけにする（#3617 の Q6）。知識はふりかえりのクイズで確かめる（Q9）
+const H9_KOSHIEN = { mapId: 'canal', side: 2, rival: 'stop', turnInterval: 0.5 };
+// 行ごとに pad だけ字下げする（空の行は落とす）
+const h9Indent = (text, pad) =>
+    text
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => `${pad}${line}\n`)
+        .join('');
+// 接続の HAT と、ゴールに着くまでの繰り返し。中の文（`body`・字下げなし）を、繰り返しの中に字下げして入れる
+const H9_AI_HEAD = 'koshien.when_connect_game(name: "player1") do\n  while koshien.player != koshien.goal\n';
+const h9Ai = (body) =>
+    `${H9_AI_HEAD}    koshien.get_map_area(koshien.player)\n${h9Indent(body, '    ')}    koshien.turn_over\n  end\nend\n`;
+// ゴールまでの最短経路の index 番目へ移動する（0 番目はいまいるマス、1 番目が次のマス）
+const h9GoalCode = (index) => h9Ai(`koshien.calc_route(result: @経路)\nkoshien.move_to(@経路[${index}])`);
+const H9_ITEMS_FIND =
+    'koshien.locate_objects(result: @アイテムの一覧, sq_size: 5, cent: koshien.player, objects: "abcde")';
+const H9_AVOID_FIND =
+    'koshien.locate_objects(result: @避ける座標の一覧, sq_size: 5, cent: koshien.player, objects: "ABCD")';
+// まわりに加点のアイテムがあれば一覧の 0 番目へ、なければゴールへ。avoid なら、減点のアイテムのマスを通らない
+const h9Choose = (avoid) => {
+    const except = avoid ? '@避ける座標の一覧' : 'nil';
+    return [
+        ...(avoid ? [H9_AVOID_FIND] : []),
+        H9_ITEMS_FIND,
+        'if @アイテムの一覧.length > 0',
+        `  koshien.calc_route(result: @経路, src: koshien.player, dst: @アイテムの一覧[0], except_cells: ${except})`,
+        'else',
+        avoid
+            ? '  koshien.calc_route(result: @経路, src: koshien.player, dst: koshien.goal, except_cells: @避ける座標の一覧)'
+            : '  koshien.calc_route(result: @経路)',
+        'end',
+    ].join('\n');
+};
+const H9_GOAL_START = h9GoalCode(0);
+const H9_GOAL_CODE = h9GoalCode(1);
+const H9_ITEMS_CODE = h9Ai(`${h9Choose(false)}\nkoshien.move_to(@経路[1])`);
+const H9_AVOID_CODE = h9Ai(`${h9Choose(true)}\nkoshien.move_to(@経路[1])`);
+// 発展: 行き先を決めるところを関数 行き先を決める に分ける（日本語タブ → Ruby の形。def は HAT の外に出る）
+const H9_FUNCTION_CALL = h9Ai('行き先を決める()\nkoshien.move_to(@経路[1])');
+const H9_FUNCTION_CODE = `${H9_FUNCTION_CALL}\ndef 行き先を決める()\n${h9Indent(h9Choose(true), '  ')}end`;
+// 吹き出しに出す日本語（答えのプログラムを日本語タブで見た形）
+const H9_JA_HEAD =
+    'ゲームに接続する("player1")\n自分の座標() != ゴールの座標() の間繰り返す:\n    マップ情報を取得する(自分の座標())\n';
+const H9_JA_TAIL = '    移動する(経路[1])\n    ターンを終了する()\n';
+const h9ChooseJa = (avoid, pad) =>
+    [
+        ...(avoid ? ['避ける座標の一覧 = 範囲内の地形・アイテム(自分の座標(), 5, "ABCD")'] : []),
+        'アイテムの一覧 = 範囲内の地形・アイテム(自分の座標(), 5, "abcde")',
+        'もし 要素数(アイテムの一覧) > 0 ならば:',
+        `    経路 = 最短経路(自分の座標(), アイテムの一覧[0], ${avoid ? '避ける座標の一覧' : '[]'})`,
+        'そうでなければ:',
+        avoid
+            ? '    経路 = 最短経路(自分の座標(), ゴールの座標(), 避ける座標の一覧)'
+            : '    経路 = ゴールまでの最短経路()',
+    ]
+        .map((line) => `${pad}${line}\n`)
+        .join('');
+const H9_GOAL_JA = `${H9_JA_HEAD}    経路 = ゴールまでの最短経路()\n${H9_JA_TAIL}`;
+const H9_ITEMS_JA = `${H9_JA_HEAD}${h9ChooseJa(false, '    ')}${H9_JA_TAIL}`;
+const H9_AVOID_JA = `${H9_JA_HEAD}${h9ChooseJa(true, '    ')}${H9_JA_TAIL}`;
+const H9_FUNCTION_JA_DEF = h9ChooseJa(true, '    ').replace(/\n$/, '');
+const H9_FUNCTION_JA = `${H9_JA_HEAD}    行き先を決める()\n${H9_JA_TAIL}\n関数 行き先を決める():\n${H9_FUNCTION_JA_DEF}`;
+
+const info1H9Lesson1 = defineLesson({
+    id: 'info1-h9-l1',
+    // 日本語タブで書くレッスン（setup で日本語モードにするので、日本語タブを使ってよい）
+    allowDnclMode: true,
+    challenges: [
+        // 1-1 ゴールへ進もう: 経路[0]（いまいるマス）へ移動していて動かない。経路[1]（次のマス）に直して、ゴールに着いた
+        {
+            id: 'info1-h9-l1-goal',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('info1-h9-l1-goal', 'task'),
+            setup: { code: H9_GOAL_START },
+            steps: withTitles('info1-h9-l1-goal', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(4), ruby: H9_GOAL_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(5), ruby: H9_GOAL_JA },
+                H0_RUN,
+            ]),
+            debug: debugTips('info1-h9-l1-goal', 2),
+            goal: [{ type: 'koshien', goal: true }],
+            quiz: challengeQuiz('info1-h9-l1-goal', 1),
+            code: H9_GOAL_CODE,
+        },
+        // 1-2 アイテムを取ろう: まわりに加点のアイテムがあればそこへ、なければゴールへ進む（もし）。加点のアイテムを取ってゴールした。
+        // すいろのプレイヤー 2 では、爆弾（D）も踏む（次の 1-3 でよける）
+        {
+            id: 'info1-h9-l1-items',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('info1-h9-l1-items', 'task'),
+            setup: { code: H9_GOAL_CODE },
+            steps: withTitles('info1-h9-l1-items', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(4), ruby: H9_ITEMS_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(5), ruby: H9_ITEMS_JA },
+                H0_RUN,
+            ]),
+            debug: debugTips('info1-h9-l1-items', 2),
+            goal: [{ type: 'koshien', goal: true, itemCount: { gte: 1 } }],
+            quiz: challengeQuiz('info1-h9-l1-items', 2),
+            code: H9_ITEMS_CODE,
+        },
+        // 1-3 減点のマスをよけよう: 減点のアイテムの座標を集め、最短経路の 3 つ目（通らない座標）に渡す。
+        // 加点のアイテムを取り、減点のアイテムを取らずにゴールした
+        {
+            id: 'info1-h9-l1-avoid',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('info1-h9-l1-avoid', 'task'),
+            setup: { code: H9_ITEMS_CODE },
+            steps: withTitles('info1-h9-l1-avoid', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(4), ruby: H9_AVOID_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(7), ruby: H9_AVOID_JA },
+                H0_RUN,
+            ]),
+            debug: debugTips('info1-h9-l1-avoid', 2),
+            goal: [{ type: 'koshien', goal: true, itemCount: { gte: 1 }, noPenaltyItems: true }],
+            quiz: challengeQuiz('info1-h9-l1-avoid', 0),
+            code: H9_AVOID_CODE,
+        },
+        // 1-4 作戦を関数に分けよう（発展）: 行き先を決めるところを 関数 行き先を決める に分け、くらのマップでも確かめる。
+        // 自分で定義した関数を呼び、加点のアイテムを 2 つ以上取り、減点のアイテムを取らずにゴールした（関数に分けない
+        // もとのプログラムも、くらで同じ結果になるので、関数を呼んだことも見る）
+        {
+            id: 'info1-h9-l1-function',
+            advanced: true,
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('info1-h9-l1-function', 'task'),
+            setup: { code: H9_AVOID_CODE, koshien: { ...H9_KOSHIEN, mapId: 'vault' } },
+            steps: withTitles('info1-h9-l1-function', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(4), ruby: H9_FUNCTION_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(8), ruby: H9_FUNCTION_JA },
+                H0_RUN,
+            ]),
+            debug: debugTips('info1-h9-l1-function', 2),
+            goal: [
+                { type: 'koshien', goal: true, itemCount: { gte: 2 }, noPenaltyItems: true },
+                { type: 'uses', blocks: ['procedures_call'] },
+            ],
+            quiz: challengeQuiz('info1-h9-l1-function', 1),
+            code: H9_FUNCTION_CODE,
+        },
+    ],
+});
+
 export const COURSES = [
     defineCourse({
         id: 'kyou-kara-programmer',
@@ -8646,6 +8795,16 @@ export const COURSES = [
         // 「表示する」はコンソールの拡張機能のブロック。答えのプログラムを入れる前に読み込んでおく
         setup: { extensions: ['smalrubyConsole'] },
         lessons: [info1H5Lesson1],
+    }),
+    defineCourse({
+        id: 'info1-h9-koshien-ai',
+        language: LANGUAGES.DNCL,
+        category: COURSE_CATEGORIES.APPS_AND_GAMES,
+        // 高校の情報Ⅰのコース H9（高 1・#3617 の分け方の #15。情報I (3) ア(イ)・イ(イ)）
+        audience: { grades: [10, 10], subject: SUBJECTS.INFORMATICS },
+        // 甲子園の拡張機能を読み込み、練習ゲームの設定（すいろ・プレイヤー 2・止まる相手）を入れる。1-4 はマップだけ変える
+        setup: { extensions: ['koshien'], koshien: H9_KOSHIEN },
+        lessons: [info1H9Lesson1],
     }),
 ];
 

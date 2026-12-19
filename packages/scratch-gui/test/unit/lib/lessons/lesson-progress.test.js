@@ -819,6 +819,8 @@ describe('required and advanced challenges (#2793)', () => {
         'info1-h4-function',
         // 高校の情報Ⅰのコース H5 のレッスン 1（1-4 は発展・#3684）
         'info1-h5-random-simulation',
+        // 高校の情報Ⅰのコース H9 のレッスン 1（1-4 は発展・#3688）
+        'info1-h9-koshien-ai',
     ];
 
     test('only the new courses have advanced challenges (the others stay all required)', () => {
