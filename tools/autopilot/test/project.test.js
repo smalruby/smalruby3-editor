@@ -374,6 +374,8 @@ test('searchIssuesByTitle: 開いた・閉じた Issue を題の句で search AP
     assert.deepEqual(out.map((i) => [i.number, i.state, i.firstLine]), [[10, 'closed', '<!-- x -->']]);
     assert.equal(captured.opts.caller, 'searchIssuesByTitle');
     assert.equal(captured.opts.token, 'tok');
+    // search の別枠の上限で、読み取りのトークン全体を「使い切り」にしない
+    assert.equal(captured.opts.exactToken, true);
     const a = captured.args;
     assert.deepEqual(a.slice(0, 4), ['api', '-X', 'GET', 'search/issues']);
     assert.ok(a.includes('q=repo:o/r is:issue in:title "SEO の月次"'));

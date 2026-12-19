@@ -484,13 +484,16 @@ async function runSeoMonthly(def, cfg, prevState, log, deps = {}) {
             ['開いた人間待ちの Issue', async () => io.listOpenIssuesByLabel(cfg.repo, { label: HITL_LABEL }, await io.readToken())],
             ['題が月次の Issue', async () => io.searchIssuesByTitle(cfg.repo, SEO.SEO_MONTHLY_SEARCH_PHRASE, await io.readToken())],
         ];
+        let failed = 0;
         for (const [what, fn] of lookups) {
             try {
                 candidates.push(...((await fn()) || []));
             } catch (e) {
+                failed += 1;
                 log(`${name}: ${what}を探せませんでした: ${sanitizeForSurface(e.message, 200)}`);
             }
         }
+        if (failed === lookups.length) log(`${name}: その月の Issue を探せませんでした（作ります）`);
         plan = SEO.seoMonthlyPlan(nowMs, prev, {
             issue: SEO.findSeoMonthlyIssue(candidates, plan.month),
             prevIssue: SEO.findSeoMonthlyIssue(candidates, SEO.previousMonthKey(plan.month)),

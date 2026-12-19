@@ -944,7 +944,9 @@ async function searchIssuesByTitle(repo, phrase, token, deps = {}) {
         ['api', '-X', 'GET', 'search/issues', '-f', `q=${q}`, '-f', 'sort=created', '-f', 'order=desc', '-f', 'per_page=50',
             '--jq', '.items[] | select(.pull_request | not) | {number, title, state, '
                 + 'firstLine: ((.body // "") | split("\\n")[0]), user: {login: .user.login, type: .user.type, id: .user.id}} | tojson'],
-        { token, caller: 'searchIssuesByTitle' },
+        // search は別枠の上限（30 回/分）。ここで上限に当たっても、読み取りのトークン全体を「使い切り」と覚えて
+        // 1 時間 Bot へ切りかえないよう、渡したトークンだけで流す（落ちたら呼ぶ側が開いた一覧だけで探す）
+        { token, caller: 'searchIssuesByTitle', exactToken: true },
     );
     return String(out || '').split('\n').filter(Boolean).map((l) => JSON.parse(l));
 }

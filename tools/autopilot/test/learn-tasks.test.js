@@ -332,7 +332,9 @@ test('タスク: seo-monthly は開いた Issue を探せなくても作る（�
         listOpenIssuesByLabel: async () => { throw new Error('rate limited'); },
         searchIssuesByTitle: async () => { throw new Error('rate limited'); },
     };
-    await LT.applyDueTasks(cfg, {}, log, deps);
+    const lines = [];
+    await LT.applyDueTasks(cfg, {}, (l) => lines.push(l), deps);
     assert.deepEqual(io, ['create']);
+    assert.ok(lines.some((l) => /探せませんでした（作ります）/.test(l)), lines.join('\n'));
     assert.deepEqual(LT.loadTaskState(root)['seo-monthly'].seoMonthly, { issues: { '2026-11': 9 } });
 });
