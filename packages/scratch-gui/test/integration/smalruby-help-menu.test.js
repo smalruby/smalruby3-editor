@@ -27,14 +27,23 @@ describe('Menu bar help ("?") menu', () => {
         await driver.quit();
     });
 
-    test('menu bar has no Tutorials / Debug buttons', async () => {
+    // Issue #4323: Tutorials is a menu bar button again (the textbook's order); Debug stays in "?"
+    test('menu bar has a Tutorials button but no Debug button', async () => {
         await loadUri(uri);
         await waitForLoadingFinished();
 
-        const tutorialsButtons = await driver.findElements({ xpath: '//*[@aria-label="Tutorials"]' });
+        const tutorialsButtons = await driver.findElements({ xpath: '//*[@data-testid="menu-bar-tutorials"]' });
         const debugButtons = await driver.findElements({ xpath: '//*[@aria-label="Debug"]' });
-        expect(tutorialsButtons.length).toBe(0);
+        expect(tutorialsButtons.length).toBe(1);
         expect(debugButtons.length).toBe(0);
+    });
+
+    test('the menu bar Tutorials button opens the tutorial library', async () => {
+        await loadUri(uri);
+        await waitForLoadingFinished();
+
+        await clickXpath('//*[@data-testid="menu-bar-tutorials"]');
+        await findByText('Choose a Tutorial', scope.modal);
     });
 
     test('help items are hidden until the "?" menu is opened', async () => {

@@ -17,6 +17,7 @@
 | メニューバーの「クラス」は、その端末が一度クラスを使ってから出す | `textbookLayout.classroomUsed`（`smalruby:classroomUsed`） | 教科書に「クラス」は無い。初めては URL か、設定のメニューの「クラスに参加...」から入る |
 | 自分から出てくる案内の吹き出し（ようこそ・新しい版の知らせ）は、授業の時間には出さない。新しい版の知らせは、授業の時間のあとに出す | `CLASS_HOURS`（既定 `mon-fri 08:00-17:00`・端末のローカルの時刻） | 教科書が示す所にかぶる。新しい版の知らせを押すと読み直して作りかけが消える。家や授業の外では出す。授業で使うための吹き出し（提出しよう・AI の案内・レッスンのヒント・クラス管理の説明）は、授業の時間にも出す |
 | コードの上には「不具合を報告」だけを、ルビーと日本語のタブのときだけ出す | — | 教科書のコードの上にリンクは無い。フィードバックとプライバシーポリシーは「?」のメニューに置く |
+| メニューバーの「レッスン」の右に「チュートリアル」を置く（「?」のメニューの「チュートリアル」も残す）。デバッグは「?」のメニューだけ | `menu-bar-tutorials`（`lessons button` の中の `tutorials button`） | 教科書のメニューは「設定／ファイル／編集／作品名／チュートリアル」。教科書の手順で「チュートリアル」を探す生徒・先生が止まらないようにする。アイコンは教科書と同じ電球。幅 1024px 以下は、ほかのボタンと同じく文字を消してアイコンだけにする |
 | 設定は、歯車のアイコンと「設定」の文字のままにする | — | 最初期の教科書の「地球儀」とは違うが、いまは地球儀のアイコンだけのほうが違和感が大きい（人間の判断・2026-12-18） |
 | この表に無いもの（舞台の既定「中」・スプライトの欄・日本語のタブ・レッスン・色）は変えない | — | Chromebook は縦が 600 しかない。色は紫のまま |
 
@@ -33,6 +34,7 @@ iPad（幅 744〜1023）は PC と同じ画面なので、PC の決まりに従�
 
 次の跡が 1 つでもあれば使ったとみなし、`smalruby:classroomUsed` に `true` を書く。**一度書いたら消さない**
 （クラスから抜けても・ログアウトしても・「表示を最初に戻す」でも消さない）。キーは、それぞれの置き場のモジュールの定数を使う。
+reducer が React の hooks や UI の部品を読みこまないように、hooks・パネルのキーは、キーだけのモジュール（`lib/classroom-teacher-storage-keys.js`）に置く。
 
 | 跡 | 置き場 | だれ | いつ消えるか | 定数の場所 |
 |---|---|---|---|---|
@@ -43,12 +45,12 @@ iPad（幅 744〜1023）は PC と同じ画面なので、PC の決まりに従�
 | `smalruby:lessonAssignmentConsent`（課題のレッスン） | localStorage | 生徒 | 残る（上限 50） | `lib/lessons/lesson-progress-sync.js` |
 | `smalruby:classroomTeacher`（先生のログインの記録） | localStorage | 先生 | ログアウト・復元の失敗で消える | `lib/classroom-teacher-session.js` |
 | `smalruby:classroomTeacherToken` | sessionStorage | 先生 | タブを閉じると消える | `lib/classroom-teacher-session.js` |
-| `smalruby:classroomTeacherPanelPosition` | localStorage | 先生 | 残る | `lib/classroom-teacher-panel.js` |
-| `smalruby:classroomNotifications` | localStorage | 先生 | 残る | `containers/use-teacher-notifications.js` |
+| `smalruby:classroomTeacherPanelPosition` | localStorage | 先生 | 残る | `lib/classroom-teacher-storage-keys.js` |
+| `smalruby:classroomNotifications` | localStorage | 先生 | 残る | `lib/classroom-teacher-storage-keys.js` |
 | `smalruby:sharedAuthorProfile` | localStorage | 先生 | 残る | `lib/shared-author-profile.js` |
 | `smalruby:classroom:standardSchool`（標準課題の学校の種類） | localStorage | 先生 | 残る | `lib/classroom-standard-school-storage.js` |
 | `smalruby:classroom:sharedRecommendLater`（推薦の［あとで］） | localStorage | 先生 | 残る | `lib/shared-recommend-later-storage.js` |
-| `smalruby:classroomOverallGrade:<クラス>`（総合の評価の設定） | localStorage | 先生 | 残る | `containers/use-overall-grade-settings.js` |
+| `smalruby:classroomOverallGrade:<クラス>`（総合の評価の設定） | localStorage | 先生 | 残る | `lib/classroom-teacher-storage-keys.js` |
 | URL の `?classcode=` | URL | 生徒 | 参加で消費 | — |
 
 開いたあとは、生徒の参加（`SET_SESSION`）と先生のログイン（`SET_TEACHER_LOGGED_IN`）でも記録する。

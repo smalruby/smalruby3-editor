@@ -394,6 +394,7 @@ src/lib/*
 !src/lib/classroom-class-assignments.js
 !src/lib/classroom-today-assignment.js
 !src/lib/classroom-class-seat-ids-storage.js
+!src/lib/classroom-teacher-storage-keys.js
 !src/lib/classroom-class-list-summary.js
 !src/lib/classroom-group-utils.js
 !src/lib/classroom-genai-settings.js
@@ -985,6 +986,7 @@ test/unit/lib/*
 !test/unit/lib/classroom-standard-assignments.test.js
 !test/unit/lib/classroom-standard-messages.test.js
 !test/unit/lib/classroom-standard-school-storage.test.js
+!test/unit/lib/classroom-teacher-storage-keys.test.js
 !test/unit/lib/classroom-course-picker.test.js
 !test/unit/lib/classroom-lesson-progress.test.js
 !test/unit/lib/classroom-lesson-summary.test.js
