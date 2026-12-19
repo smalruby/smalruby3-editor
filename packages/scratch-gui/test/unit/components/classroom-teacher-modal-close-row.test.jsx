@@ -141,3 +141,55 @@ describe('ClassroomTeacherModal — the class tab is kept while hidden (#3232)',
         expect(mockBoardProps.initialTab).toBe('stream');
     });
 });
+
+describe('ClassroomTeacherModal — the assignment chosen for today is kept in the class (#4268)', () => {
+    beforeEach(() => {
+        mockBoardProps = null;
+        mockDetailProps = null;
+    });
+
+    test('projecting the chosen assignment and coming back keeps it', () => {
+        const { rerender } = renderModal({ phase: 'teacher-dashboard' });
+        expect(mockBoardProps.initialChosenTodayId).toBe(null);
+        act(() => mockBoardProps.onChosenTodayChange('c2'));
+        // ［⛶ 全画面で映す］opens the assignment's screen; Esc / the close button comes back.
+        rerender({ phase: 'teacher-class-detail', selectedClassroom: classroom });
+        act(() => mockDetailProps.onClose());
+        rerender({ phase: 'teacher-dashboard', selectedClassroom: null });
+        expect(mockBoardProps.initialChosenTodayId).toBe('c2');
+    });
+
+    test('changing the tab keeps it', () => {
+        renderModal({ phase: 'teacher-dashboard' });
+        act(() => mockBoardProps.onChosenTodayChange('c2'));
+        act(() => mockBoardProps.onTabChange('classwork'));
+        act(() => mockBoardProps.onTabChange('stream'));
+        expect(mockBoardProps.initialChosenTodayId).toBe('c2');
+    });
+
+    test('going back to the suggestion forgets it', () => {
+        renderModal({ phase: 'teacher-dashboard' });
+        act(() => mockBoardProps.onChosenTodayChange('c2'));
+        act(() => mockBoardProps.onChosenTodayChange(null));
+        expect(mockBoardProps.initialChosenTodayId).toBe(null);
+    });
+
+    test('leaving the class forgets it', () => {
+        const { rerender } = renderModal({ phase: 'teacher-dashboard' });
+        act(() => mockBoardProps.onChosenTodayChange('c2'));
+        rerender({ phase: 'teacher-class-list', selectedGroup: null });
+        rerender({ phase: 'teacher-dashboard', selectedGroup: group });
+        expect(mockBoardProps.initialChosenTodayId).toBe(null);
+    });
+
+    test('another class does not get it', () => {
+        const other = { groupId: 'g2', name: '情報', year: 2026, topics: [] };
+        const { rerender } = renderModal({ phase: 'teacher-dashboard', groups: [group, other] });
+        act(() => mockBoardProps.onChosenTodayChange('c2'));
+        rerender({ phase: 'teacher-dashboard', selectedGroup: other });
+        expect(mockBoardProps.initialChosenTodayId).toBe(null);
+        // Coming back to the first class does not bring it back either.
+        rerender({ phase: 'teacher-dashboard', selectedGroup: group });
+        expect(mockBoardProps.initialChosenTodayId).toBe(null);
+    });
+});

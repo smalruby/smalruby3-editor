@@ -1979,6 +1979,23 @@ describe('TeacherAssignmentBoard — 「今日の授業」 card on the stream (#
         expect(byTestId('classroom-today-lesson-reason')).toHaveTextContent('You chose this assignment.');
     });
 
+    test('[Choose another] tells the container, and the chosen assignment comes back after a remount (#4268)', () => {
+        const onChosenTodayChange = jest.fn();
+        const classrooms = [
+            classroom({ classroomId: 'c1', assignmentName: '第1時', sortDate: dateKey(-7), taught: true }),
+            classroom({ classroomId: 'c2', assignmentName: '第2時', sortDate: dateKey(1) }),
+        ];
+        const first = renderStream({ classrooms, onMakeTodayLesson: jest.fn(), onChosenTodayChange });
+        fireEvent.click(byTestId('classroom-today-lesson-choose'));
+        fireEvent.click(byTestId('classroom-today-lesson-choice-c1'));
+        expect(onChosenTodayChange).toHaveBeenLastCalledWith('c1');
+        // Projecting it moves to the assignment's screen, which unmounts the board.
+        first.unmount();
+        renderStream({ classrooms, onMakeTodayLesson: jest.fn(), onChosenTodayChange, initialChosenTodayId: 'c1' });
+        expect(byTestId('classroom-today-lesson-name')).toHaveTextContent('第1時');
+        expect(byTestId('classroom-today-lesson-reason')).toHaveTextContent('You chose this assignment.');
+    });
+
     test('📌 on a past assignment: both cards show it, and both full-screen buttons project it (#4099)', () => {
         const props = defaultProps();
         renderStream({
