@@ -439,6 +439,35 @@ describe('LessonCompletedToast: the readiness check result', () => {
         expect(getByTestId('lesson-readiness-result-score')).toHaveTextContent(`${correctCount} of ${total} right`);
     });
 
+    // 1300×600 でまちがいが多いと帯が画面の下まで伸びる。ボタンの行を帯の下に固定し、中身だけをスクロールする（#4278）
+    test.each([
+        [0, 4],
+        [1, 4],
+    ])('%i of %i right: the buttons are pinned to the bottom of the toast', (correctCount, total) => {
+        const { getByTestId } = readinessDone({ allCorrect: false, correctCount, total, recommended });
+        const actions = getByTestId('lesson-completed-toast-actions');
+        expect(actions).toHaveAttribute('data-pinned', 'true');
+        expect(actions).toContainElement(getByTestId('lesson-completed-toast-next'));
+        expect(actions).toContainElement(getByTestId('lesson-completed-toast-close'));
+    });
+
+    test('a toast without a quiz or a readiness check does not pin the buttons', () => {
+        const { getByTestId } = renderToast({ action: 'next' });
+        expect(getByTestId('lesson-completed-toast-actions')).toHaveAttribute('data-pinned', 'false');
+    });
+
+    test('the pinned buttons stay at the bottom of the scrolling toast (CSS)', () => {
+        const css = fs.readFileSync(
+            path.join(__dirname, '../../../src/components/lesson-completed-toast/lesson-completed-toast.css'),
+            'utf8',
+        );
+        const rule = css.match(/\.with-quiz \.actions\s*\{([^}]*)\}/);
+        expect(rule).not.toBeNull();
+        expect(rule[1]).toMatch(/position:\s*sticky/);
+        expect(rule[1]).toMatch(/bottom:/);
+        expect(rule[1]).toMatch(/background-color:/);
+    });
+
     test('all right keeps "Lesson 0 complete!" with the trophy', () => {
         const { getByTestId } = readinessDone({ allCorrect: true, correctCount: 4, total: 4, recommended: [] });
         const toast = getByTestId('lesson-completed-toast');
