@@ -35,6 +35,7 @@ const publishedHtml = () =>
     [
         ...walk(path.join(REPO, 'assignments')),
         ...walk(path.join(REPO, 'school')),
+        ...walk(path.join(REPO, 'guide')),
         ...fs
             .readdirSync(path.join(REPO, 'packages/scratch-gui/pages'))
             .filter((n) => n.endsWith('.html'))
