@@ -9,7 +9,10 @@
  *   クラスの跡（下の CLASSROOM_TRACES）が 1 つでもあれば使ったとみなし、`smalruby:classroomUsed` に記録して
  *   消さない（クラスから抜けても・「表示を最初に戻す」でも消さない）。
  *
- * 既定（はじめて開いた端末）は両方 false で、教科書と同じ画面になる。
+ * - `mobileGui`: いまスマホの画面（MobileGui）か。端末に覚えず、MobileGui が出ているあいだだけ true。
+ *   スマホの画面は教科書に無く、設定の切りかえも無いので、便利な機能をいつも出す（`selectHandyFeaturesShown`）。
+ *
+ * 既定（はじめて開いた端末）はどれも false で、教科書と同じ画面になる。
  * 跡の一覧と理由は docs/design-system/textbook-layout.md の「状態の読み書き」。
  */
 import { STORAGE_PREFIX as OVERALL_GRADE_STORAGE_PREFIX } from '../containers/use-overall-grade-settings.js';
@@ -32,8 +35,10 @@ import {
     CLASSROOM_SET_SESSION,
     CLASSROOM_SET_TEACHER_LOGGED_IN,
 } from './classroom.js';
+import { showPalette } from './palette-visibility.js';
 
 const SET_HANDY_FEATURES = 'scratch-gui/textbook-layout/SET_HANDY_FEATURES';
+const SET_MOBILE_GUI = 'scratch-gui/textbook-layout/SET_MOBILE_GUI';
 // クラスの参加（CLASSROOM_SET_SESSION）と先生のログイン（CLASSROOM_SET_TEACHER_LOGGED_IN）も、ここで聞く。
 
 const HANDY_FEATURES_KEY = 'smalruby:handyFeatures';
@@ -149,7 +154,7 @@ const detectTextbookLayout = () => ({
     classroomUsed: detectClassroomUsed(),
 });
 
-const initialState = detectTextbookLayout();
+const initialState = { ...detectTextbookLayout(), mobileGui: false };
 
 const markClassroomUsed = (state) => {
     if (state.classroomUsed) return state;
@@ -165,6 +170,8 @@ const reducer = function (state, action) {
             persistHandyFeatures(on);
             return { ...state, handyFeatures: on };
         }
+        case SET_MOBILE_GUI:
+            return { ...state, mobileGui: !!action.on };
         case CLASSROOM_SET_SESSION:
             return markClassroomUsed(state);
         case CLASSROOM_SET_TEACHER_LOGGED_IN:
@@ -175,12 +182,37 @@ const reducer = function (state, action) {
 };
 
 const setHandyFeatures = (on) => ({ type: SET_HANDY_FEATURES, on });
+const setMobileGui = (on) => ({ type: SET_MOBILE_GUI, on });
+
+/**
+ * スマホの画面を抜けるとき（PC モードに切りかえた・画面を広げた）に出す action。
+ * スマホの画面ではパレットをたたむ ◀ がいつも出るが、便利な機能が切の PC の画面には ◀ も ▶ も無い。
+ * たたんだまま抜けると開けなくなるので、そのときはパレットを開く。
+ * @param {boolean} handyFeatures - 「便利な機能を使ってみる」が入か。
+ * @returns {Array<object>} 順に dispatch する action。
+ */
+const leaveMobileGuiActions = (handyFeatures) =>
+    handyFeatures ? [setMobileGui(false)] : [setMobileGui(false), showPalette()];
+
+/**
+ * パレットをたたむ ◀・カメラ・バックパックを出すか。PC の画面では「便利な機能を使ってみる」が入のときだけ、
+ * スマホの画面ではいつも出す（教科書に無く、パレットをたたんでコードの場所を空けるため）。
+ * @param {object} state - Redux の state。
+ * @returns {boolean} 出すなら true。
+ */
+const selectHandyFeaturesShown = (state) => {
+    const layout = state.scratchGui.textbookLayout;
+    return !!(layout && (layout.handyFeatures || layout.mobileGui));
+};
 
 export {
     reducer as default,
     initialState as textbookLayoutInitialState,
     detectTextbookLayout,
+    leaveMobileGuiActions,
+    selectHandyFeaturesShown,
     setHandyFeatures,
+    setMobileGui,
     persistHandyFeatures,
     HANDY_FEATURES_KEY,
     CLASSROOM_USED_KEY,

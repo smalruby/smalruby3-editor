@@ -122,6 +122,7 @@ import {
 } from '../reducers/ruby-code';
 import { setRubyVersion, dismissV1Prompt } from '../reducers/settings';
 import { isStuduinoMode } from '../reducers/studuino-mode';
+import { selectHandyFeaturesShown } from '../reducers/textbook-layout.js';
 import { markRubyTabUsed } from '../reducers/tutorial-onboarding';
 import DnclPasteReport from './dncl-paste-report.jsx';
 import GenaiConcierge from './genai-concierge.jsx';
@@ -258,6 +259,7 @@ const RubyTab = (props) => {
         lessonMode,
         lessonAllowedBlocks,
         studuinoMode,
+        handyFeatures,
         onClearExitDnclModeRequest,
         onActivateTab,
         onShowSmalrubyConsole,
@@ -2796,19 +2798,21 @@ const RubyTab = (props) => {
                 {renderDownloaderChildren}
             </RubyDownloader>
             <div className={styles.zoomControlsWrapper}>
-                <button
-                    className={styles.zoomButton}
-                    data-testid="ruby-screenshot"
-                    title="Rubyコードを画像として保存"
-                    onClick={handleScreenshot}
-                >
-                    <img
-                        alt="Rubyコードを画像として保存"
-                        className={styles.zoomIcon}
-                        draggable={false}
-                        src={cameraIcon}
-                    />
-                </button>
+                {handyFeatures && (
+                    <button
+                        className={styles.zoomButton}
+                        data-testid="ruby-screenshot"
+                        title="Rubyコードを画像として保存"
+                        onClick={handleScreenshot}
+                    >
+                        <img
+                            alt="Rubyコードを画像として保存"
+                            className={styles.zoomIcon}
+                            draggable={false}
+                            src={cameraIcon}
+                        />
+                    </button>
+                )}
                 <button className={styles.zoomButton} data-testid="ruby-zoom-in" onClick={handleZoomIn}>
                     <img src="./static/blocks-media/default/zoom-in.svg" className={styles.zoomIcon} />
                 </button>
@@ -2878,6 +2882,7 @@ RubyTab.propTypes = {
     lessonMode: PropTypes.bool,
     lessonAllowedBlocks: PropTypes.object,
     studuinoMode: PropTypes.bool,
+    handyFeatures: PropTypes.bool,
     onClearExitDnclModeRequest: PropTypes.func,
     onActivateTab: PropTypes.func,
     onShowSmalrubyConsole: PropTypes.func,
@@ -2898,6 +2903,8 @@ const mapStateToProps = (state) => ({
     // A lesson that does not allow the Japanese mode (#1741), and the Studuino mode (#3084)
     dnclModeLocked: !getLessonDnclModeAllowed(state) || isStuduinoMode(state),
     studuinoMode: isStuduinoMode(state),
+    // The camera shows only with the handy features on, like the one above the blocks (textbook layout)
+    handyFeatures: selectHandyFeaturesShown(state),
     // The command list of a lesson in the Ruby tab (#3041); the same reference while the challenge is open
     lessonMode: isLessonMode(state),
     lessonAllowedBlocks: getLessonAllowedBlocks(state),

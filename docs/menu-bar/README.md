@@ -39,7 +39,7 @@
 
 設定メニューには **言語 / カラーモード / ルビー (バージョン切替) / 表示モード / ブロック表示 / クラス管理 / 便利な機能を使ってみる / クラスに参加 / 表示を最初に戻す** が並ぶ。言語より下は Smalruby 独自追加。
 
-- **便利な機能を使ってみる**（`settings-handy-features`）: 入にすると、パレットをたたむ（◀）・カメラ・バックパックが出る。切にすると、たたんだパレットを開く。
+- **便利な機能を使ってみる**（`settings-handy-features`）: 入にすると、パレットをたたむ（◀）・カメラ（コードの場所と、ルビー・日本語のタブ）・バックパックが出る。切にすると、たたんだパレットを開く。スマホの画面では切でもいつも出る。
 - **クラスに参加...**（`settings-join-classroom`）: クラスをまだ使っていない端末だけに出る。生徒の参加の画面を開く。
 - **表示を最初に戻す**（`settings-reset-display`）: 確かめてから、作品は残して表示の設定だけを最初に戻す（`src/lib/reset-display.js`）。
 
@@ -169,7 +169,7 @@ upstream ではチュートリアルとデバッグはメニューバーのボ�
 
 - `menus.js` — メニュー開閉状態（「?」メニューは `aboutMenu`）
 - `locales.js` — 言語設定
-- `textbook-layout.js` — 便利な機能（`handyFeatures`）と、その端末がクラスを使ったか（`classroomUsed`）
+- `textbook-layout.js` — 便利な機能（`handyFeatures`）と、その端末がクラスを使ったか（`classroomUsed`）、いまスマホの画面か（`mobileGui`）。出すかは `selectHandyFeaturesShown` で決める
 
 ### localStorage
 

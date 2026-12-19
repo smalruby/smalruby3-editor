@@ -1,8 +1,12 @@
+import { showPalette } from '../../../src/reducers/palette-visibility.js';
 import reducer, {
     CLASSROOM_USED_KEY,
     HANDY_FEATURES_KEY,
     detectTextbookLayout,
+    leaveMobileGuiActions,
+    selectHandyFeaturesShown,
     setHandyFeatures,
+    setMobileGui,
 } from '../../../src/reducers/textbook-layout.js';
 
 describe('textbook-layout reducer', () => {
@@ -116,5 +120,42 @@ describe('textbook-layout reducer', () => {
             reducer({ handyFeatures: true, classroomUsed: false }, setHandyFeatures(false));
             expect(detectTextbookLayout().handyFeatures).toBe(false);
         });
+    });
+
+    test('notes the phone screen without keeping it on the device', () => {
+        const state = reducer({ handyFeatures: false, classroomUsed: false, mobileGui: false }, setMobileGui(true));
+        expect(state.mobileGui).toBe(true);
+        expect(window.localStorage.length).toBe(0);
+        expect(reducer(state, setMobileGui(false)).mobileGui).toBe(false);
+    });
+});
+
+describe('selectHandyFeaturesShown', () => {
+    const stateOf = (textbookLayout) => ({ scratchGui: { textbookLayout } });
+
+    test('hides the handy features on the PC screen until they are turned on', () => {
+        expect(selectHandyFeaturesShown(stateOf({ handyFeatures: false, mobileGui: false }))).toBe(false);
+        expect(selectHandyFeaturesShown(stateOf({ handyFeatures: true, mobileGui: false }))).toBe(true);
+    });
+
+    test('always shows them on the phone screen, which is not in the textbook', () => {
+        // The phone screen has no settings switch, and folding the palette is how it makes room for the code.
+        expect(selectHandyFeaturesShown(stateOf({ handyFeatures: false, mobileGui: true }))).toBe(true);
+    });
+
+    test('hides them when the state is not there yet', () => {
+        expect(selectHandyFeaturesShown({ scratchGui: {} })).toBe(false);
+    });
+});
+
+describe('leaveMobileGuiActions', () => {
+    test('opens the folded palette when the PC screen has no handle to open it', () => {
+        // Folded on the phone screen, then the PC mode is chosen with the handy features off:
+        // the PC screen hides the handle, so the palette would stay folded.
+        expect(leaveMobileGuiActions(false)).toEqual([setMobileGui(false), showPalette()]);
+    });
+
+    test('leaves the palette as it is when the PC screen shows the handle', () => {
+        expect(leaveMobileGuiActions(true)).toEqual([setMobileGui(false)]);
     });
 });
