@@ -166,6 +166,15 @@ npm run lint                        # そのまま動く
 npm start                           # dev server をここで起動 → トンネルでホストの localhost:8601 に出る
 ```
 
+入らずに、コンテナの中でコマンドを 1 つ流すとき（ホストの Claude が確かめを流すときもこれ）:
+
+```bash
+bin/devc exec -- bin/bot-token --whoami    # /app で流す。GH_TOKEN を名前だけで渡し、終了コードをそのまま返す
+```
+
+- tmux を使わない。`-t` は端末があるときだけ付く。コンテナが動いていなければ止まる（起動はしない）。
+- 例: `rotate-credentials` のスキルで、PAT を替えたあとの確かめ（`gh auth status`・`bin/bot-token --whoami`）と daemon の起動を、ホストの Claude が流す。
+
 ### 4. 終了 / 一時停止
 
 ```bash
