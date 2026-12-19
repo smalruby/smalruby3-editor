@@ -3176,6 +3176,7 @@ export default {
     'gui.classroom.classAssignments.reflection': '▶ ふりかえり',
     'gui.classroom.reflection.back': '◀ かだいの いちらん',
     'gui.classroom.reflection.title': 'ふりかえり',
+    'gui.classroom.reflection.titleWithTopic': '{title} ・ {topic}',
     'gui.classroom.reflection.loading': 'さくひんを よみこんでいます…',
     'gui.classroom.reflection.errorEnded': 'この かだいは おわりました。さくひんを みることは できません。',
     'gui.classroom.reflection.errorFailed': 'さくひんを よみこめませんでした。',

@@ -193,6 +193,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `class-assignments-reflection` | button | 課題の一覧の右上の「▶ ふりかえり」（#3816） |
 | `student-reflection` | div | ふりかえり（#3816）。課題の一覧の代わりに出す |
 | `reflection-back` / `reflection-counter` | button / span | 「◀ 課題の一覧」・「1 / 5」 |
+| `reflection-title` | span | 上の行の見出し「ふりかえり」・トピックがあれば「ふりかえり ・ 〈トピック〉」（区切りは翻訳の文の中。英語は「Reflection — 〈トピック〉」） |
 | `reflection-loading` / `reflection-error` / `reflection-retry` / `reflection-empty` | div / div / button / div | 読みこみ中・読みこめない（課題が終わったときは「もう一度」を出さない）・もう一度・ふりかえる回が無い |
 | `reflection-slide` | div | いまの 1 枚の見出し（`data-classroom-id`） |
 | `reflection-session` / `reflection-date` | span | 「第1時」（第何時が分かるときだけ）・「授業日 12/7」 |

@@ -3103,6 +3103,7 @@ export default {
     'gui.classroom.classAssignments.reflection': '▶ ふりかえり',
     'gui.classroom.reflection.back': '◀ 課題の一覧',
     'gui.classroom.reflection.title': 'ふりかえり',
+    'gui.classroom.reflection.titleWithTopic': '{title} ・ {topic}',
     'gui.classroom.reflection.loading': '作品を読み込んでいます…',
     'gui.classroom.reflection.errorEnded': 'この課題は終わりました。作品を見ることはできません。',
     'gui.classroom.reflection.errorFailed': '作品を読み込めませんでした。',

@@ -13,6 +13,17 @@ import partStyles from './student-screen-parts.css';
 import StudentTextLink from './student-text-link.jsx';
 
 const messages = defineMessages({
+    title: {
+        defaultMessage: 'Reflection',
+        description: 'Reflection (#3816): heading of the screen to look back at your own work one by one',
+        id: 'gui.classroom.reflection.title',
+    },
+    titleWithTopic: {
+        defaultMessage: '{title} — {topic}',
+        description:
+            'Reflection (#4336): the heading with the topic (unit) of the assignment, e.g. "Reflection — Unit 1". Put the separator that fits the language here',
+        id: 'gui.classroom.reflection.titleWithTopic',
+    },
     session: {
         defaultMessage: 'Lesson {number}',
         description:
@@ -201,13 +212,17 @@ const StudentReflection = ({
                         id="gui.classroom.reflection.back"
                     />
                 </StudentTextLink>
-                <span className={styles.title}>
-                    <FormattedMessage
-                        defaultMessage="Reflection"
-                        description="Reflection (#3816): heading of the screen to look back at your own work one by one"
-                        id="gui.classroom.reflection.title"
-                    />
-                    {slide && slide.topic && <span className={styles.titleTopic}>{` ・ ${slide.topic}`}</span>}
+                <span className={styles.title} data-testid="reflection-title">
+                    {slide && slide.topic
+                        ? intl.formatMessage(messages.titleWithTopic, {
+                              title: intl.formatMessage(messages.title),
+                              topic: (
+                                  <span className={styles.titleTopic} key="topic">
+                                      {slide.topic}
+                                  </span>
+                              ),
+                          })
+                        : intl.formatMessage(messages.title)}
                 </span>
                 {count > 0 && (
                     <span className={styles.counter} data-testid="reflection-counter">
