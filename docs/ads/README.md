@@ -81,12 +81,13 @@
 
 | 広告グループ | 語（フレーズ一致） | 飛び先 |
 |---|---|---|
-| 1. Blocks to text | block to text programming, block based to text coding, ruby for kids, ruby programming for kids | `https://smalruby.jp/en/`（仮） |
+| 1. Blocks to text | block to text programming, block based to text coding, teach ruby programming, ruby for students | `https://smalruby.jp/en/`（仮） |
 | 2. Lesson plans | free programming lesson plans, coding lesson plans middle school, free coding curriculum ruby | `https://smalruby.jp/en/`（仮） |
 | 3. Name | smalruby, smalruby editor, smalruby ruby | `https://smalruby.jp/en/`（仮） |
 
 - 英語の教材はまだ少ない。英語の LP が「Ruby とブロックの両方・オープンソース・日本の学校での使われ方」に答える形になってから出す
   （smalruby.jp の `_docs/personas.md` の P4）。それまでは英語のキャンペーンを作らない。
+- 「for kids」を含む語・文は使わない。保護者と子どもが打つ語で、先生に向ける方針（上の「概要」）とクリック率 5% の決まりに合わない。
 
 ## 広告の文
 
@@ -120,7 +121,7 @@
 
 1. Free School Coding Lessons
 2. From Blocks to Ruby Code
-3. Free Ruby Coding for Kids
+3. Free Ruby Coding for Schools
 4. Open-Source & Browser-Based
 5. Lesson Plans and Worksheets
 6. Made by a Japanese Nonprofit
@@ -152,7 +153,7 @@
 
 - 日本語: **`https://smalruby.jp/teachers/`**（公開済み）。先生の「教材はどこ・導入は簡単か・信頼できるか・相談できるか」に 1 ページで答える。
   広告の URL には `utm_source=google&utm_medium=cpc&utm_campaign=teachers_ja` を付ける（GA4 で自然の検索と分ける）。
-- 英語: `https://smalruby.jp/en/`（#3730 で作る。URL が決まったらこの表を直す）。`utm_campaign=teachers_en`。
+- 英語: `https://smalruby.jp/en/`（仮。英語の LP の URL が決まったらこの表を直す）。`utm_campaign=teachers_en`。
 
 ### 計測
 
@@ -200,8 +201,10 @@ smalruby.jp の計測は GTM（`GTM-NSWL8QGH`）→ GA4（smalruby.jp のプロ�
 2. 通ったら、Google for Nonprofits の画面から Ad Grants を有効にし、Ad Grants 用の Google 広告のアカウントを作る（ふつうのアカウントとは別）。
    団体のサイトに `https://smalruby.jp/` を入れる。
 3. GA4（smalruby.jp）で、上の「計測」の 3 つのイベントを作ってキーイベントにする。Google 広告と GA4 をつなぎ、キーイベントを取りこむ。
-4. キャンペーン「先生・日本」を作る: 検索のみ・地域は日本・言語は日本語・入札は「コンバージョン数の最大化」・予算は 1 日 330 米ドル（月の上限の目安）。
+4. キャンペーン「先生・日本」を作る: 検索のみ・地域は日本・言語は日本語・入札は「コンバージョン数の最大化」・予算は 1 日 329 米ドル（Ad Grants の 1 日の上限。月 10,000 米ドルを日割りした値）。
 5. 上の「狙う語」の広告グループ（名前の広告グループは、人間が出すと決めたときだけ）・除外する語・「広告の文」・サイトリンクを入れる。
+   決まりのとおり、広告グループごとにレスポンシブ検索広告を 2 つ作る（上の見出しと説明文から、そのグループの語に近いものを選び、
+   2 つの広告で見出しの組み合わせを変える）。
    広告の URL に utm のパラメータを付ける。
 6. 公開し、1 週間後にクリック率・品質スコア・コンバージョンを見る。品質スコアが 1・2 の語は止める。
 7. 英語の LP ができたら、キャンペーン「Teachers・英語圏」を同じ形で足す（地域は米国・英国・カナダ・オーストラリアなど、言語は英語）。
@@ -220,7 +223,7 @@ smalruby.jp の計測は GTM（`GTM-NSWL8QGH`）→ GA4（smalruby.jp のプロ�
 | 1 | 出すか・どの道で出すか（A / B / C） | A（Ad Grants）。通らなければ C（SEO だけ）で、B は数を見てから |
 | 2 | 予算（B のとき） | 月 1 万円 × 3 か月 |
 | 3 | 名前（「スモウルビー」）の広告グループを出すか | 出さない（自然の検索で smalruby.app が 1 番目なので、広告で smalruby.jp に流さない） |
-| 4 | 英語のキャンペーンをいつ出すか | 英語の LP（#3730）ができてから |
+| 4 | 英語のキャンペーンをいつ出すか | 英語の LP ができてから |
 | 5 | 広告の運用を毎月の「SEO の月次」に入れるか | 入れる（同じ GA4・Search Console を見るので） |
 
 ## 決めたこと
