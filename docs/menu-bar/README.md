@@ -82,6 +82,19 @@ upstream ではチュートリアルとデバッグはメニューバーのボ�
 新しい版を公開すると、ロゴがハッチに変わり、吹き出し「新しいスモウルビーを使ってみよう！」が出る。押すと確かめのダイアログのあとで読み直す。
 版の確かめ（`src/lib/version-checker.js`）は、開いてから 5 秒後と 1 時間ごとに `version.json` を見る（「?」メニューの「バージョン」を押したときも見る）。
 
+版は **ビルドの中身のハッシュ（`buildId`）** で比べる。エディタが変わらないデプロイ（`.github/**`・`scripts/**`・docs だけの変更など）では
+`buildId` が同じなので、知らせは出ない。
+
+- CI（本番の `build-and-deploy` とブランチのプレビュー）は、ビルドのあとに `scripts/build-id.mjs` を流す。ビルドの出力の全ファイル（パスと中身）の
+  sha-256 を `buildId` にし、`version.json`（`{"commitId": "<sha>", "buildId": "<hash>"}`）と、`index.html` の
+  `<meta name="smalruby-commit-id">`・`<meta name="smalruby-build-id">` に書く。ハッシュからは `version.json`・その meta・
+  あとで作る `.br` / `.gz` を外す。
+- コミットの sha は JS に埋めこまない（埋めこむとコミットごとに JS が変わり、`buildId` も変わる）。エディタは
+  `src/lib/build-info.js` で meta から読む。「?」メニューの「バージョン」の 7 文字も、この meta の sha。
+- `version.json` に `buildId` が無いとき（この形より前の版へ戻したとき）は、これまでどおり `commitId` で比べる。
+  `commitId` だけを比べる古いエディタのために、`commitId` も残す（移り変わりのデプロイでは、古いエディタに 1 回だけ知らせが出る）。
+- 手元のビルド（meta が無い）では、版を確かめない。
+
 知らせを出すか・待つかは `src/lib/update-notification.js` の純粋関数で決める。
 
 | 状況 | 知らせ |
@@ -110,6 +123,8 @@ upstream ではチュートリアルとデバッグはメニューバーのボ�
 | `packages/scratch-gui/src/lib/help-menu.js` | 「?」メニューの並びと区切り（`HELP_MENU_SECTIONS`）・バージョンの表示（`shortVersion`）|
 | `packages/scratch-gui/src/components/language-selector/` | 言語選択 |
 | `packages/scratch-gui/src/lib/version-checker.js` | バージョン更新確認（Smalruby 独自）|
+| `packages/scratch-gui/src/lib/build-info.js` | このエディタのコミットの sha と `buildId` を `index.html` の meta から読む（Smalruby 独自）|
+| `scripts/build-id.mjs` | ビルドの中身から `buildId` を作り、`version.json` と `index.html` の meta に書く（CI で使う。テストは `scripts/build-id.test.mjs`）|
 | `packages/scratch-gui/src/lib/update-notification.js` | 新しい版の知らせを出すか・待つかの判断（保存していない変更・生徒のクラスへの参加。Smalruby 独自）|
 
 #### Smalruby マーカー (upstream への埋め込み)

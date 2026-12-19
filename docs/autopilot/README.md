@@ -801,6 +801,23 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
   **AI の回が終わった次の round から**（人間の回）は観点をまとめて 🙋 で人間に渡し、
   セッションの AI が組ごとにホストの Chrome（headful）で画面を動かして人間に見せ、観点ごとに画面を撮って確認ページに載せる。
   人間はページで画面を見ながら判定する。手順の正は `.claude/skills/release-check/SKILL.md`。
+- **AI の回からのやり直し**（#3944・人間の決め 2026-12-17）: 人間の回に入った EPIC（古い決まりで AI の回を終えたものなど）を、
+  人間に相談する前に autopilot がやりきるよう、**AI の回からやり直せる**。
+  - **口**: モニターの行の ⋯「🔁 AI の回からやり直す」か、`tools/autopilot/bin/release-ai-redo <EPIC>`（動いている daemon の
+    `POST /release-check/ai-redo?issue=N` に頼む）。受けるのは、Release Check で 🙋 が付いた人間の回の EPIC だけ
+    （AI の回のあいだ・観点がまだ無い・worker が走っているときは断る）。
+  - **daemon がすること**: トラッカーに Bot の目印 `<!-- autopilot-release-ai-redo from=N -->`（N = いちばん新しい観点の round + 1）を書き、
+    🙋 を外す（書くのも外すのも daemon・単一ライター。同じ N の目印があれば書かない・`planReleaseAiRedo`）。目印は Bot が書いたものだけを読む。
+  - **そのあとの流れ**: round N から、上の AI の回をもう一度行う。`aiReleaseStartRound` が N を返し、`aiReleaseEndRound`・
+    `isAiReleaseRound`・`isHumanReleaseRound` は**目印より後の結果だけ**で判定する（目印より前の AI の結果の NG 0 では終わらない）。
+    上限は N から数えて `AI_RELEASE_MAX_ROUNDS` 回（`aiReleaseLastRound`）。round N の観点は、それまでの全部の観点（人間の回の観点を含む）を
+    引き継ぎ、AI で確かめられるものは全部 AI がペルソナの問いで確かめる。NG は後回しにせず直しの sub-issue にし、相談するものは
+    `bin/autopilot-ask` で聞く。AI の回が終わったら、人間の回の観点を 3 つ（相談するもの・AI では確かめられないもの・最後の通しの確認）に
+    まとめ直す。
+  - **答えの扱い**: 人間の回で**まだ送っていない**確認ページの答え（`answers/round-<N-1>` の draft）は使わない（`releaseCheckMode` が
+    round N の観点をまとめる段にする）。人間が**送った**答え・モニターの結果は、先に受けて（result の段）直しの sub-issue を作ってから
+    round N へ進む。やり直す前の人間の回の OK は引き継がない（`isValidCarryOver`）。
+  - 状態は増やさない（Release Check の 🙋 を外すだけ。state-machine の #16c → #16b）。
 - **AI の回では後回しを作らない**（#3911 の P1・P2。人間の決め・2026-12-17）: 既存の機能の直しは、不具合か UI・UX の改善なので、
   少しでも問題だと感じたところは直す。
   - AI は迷うもの・気になる点も NG にし、NG はすべて同じ EPIC の topic の直しの sub-issue にする（フォローアップの EPIC へ回すのは、
@@ -1332,6 +1349,8 @@ worker は**非対話**で動くので、許可プロンプトで止まると運
 `monitor-answers.json` と同じ置き場）に残す。daemon は起動時、HTTP を立てる前・最初の tick より前に
 このファイルを読み、あれば **pause したまま**始める（`/status` の `pausedAt` に止めた時刻）。
 crash → `autopilot-supervise` の再起動で、人間の知らないうちに tick が回るのを防ぐため。
+起動のときの孤児の復帰（in-flight のまま worker のいない item の再ディスパッチ・`recoverOrphanedWorkers`）も、
+一時停止中（human・auth・usage のどれでも）は worker を起こさない。再開のあとの tick の `recoverStalledInFlightWorkers` が拾う。
 
 - ファイルを消すのは人間の再開（`POST /resume`・モニタの「再開」）だけ。起動待ちの間も、人間の pause の
   `/resume` だけは通す（ほかの pause の `/resume` は従来どおり `503 {booting:true}`）。
@@ -2051,7 +2070,46 @@ bin/autopilot-worktree create <issue> --full        # npm install + build:dev �
 bin/autopilot-worktree path <issue>                 # パス表示
 bin/autopilot-worktree remove <issue> [--delete-branch]
 bin/autopilot-worktree list
+bin/autopilot-worktree check-deps [<worktree>]      # 共有の node_modules が lock と同じか
 ```
+
+**セッションの worktree（#4084）**: 人間と対話するセッションの AI・そのサブエージェントも、同じ軽量の worktree を
+Issue の番号なしで作る。素の `git worktree add` は node_modules が無く、単体テストを流せない（RED を確かめられない）ので使わない。
+
+```bash
+bin/autopilot-worktree create --name <名前>                         # origin/develop を detach で見る
+bin/autopilot-worktree create --name <名前> --detach <ref>          # ある commit を detach で見る
+bin/autopilot-worktree create --name <名前> --branch <既存ブランチ>  # PR の取りこみ・ぶつかりの解消
+bin/autopilot-worktree create --name <名前> -b <新ブランチ> [<base>] # 新しいブランチ（既定 base: origin/develop）
+bin/autopilot-worktree path --name <名前>
+bin/autopilot-worktree remove --name <名前> [--delete-branch]
+```
+
+置き場は `.autopilot-worktrees/<名前>`。名前は英数字で始まり英数字・`.`・`_`・`-` だけで、`issue-<N>`（worker の置き場）は使えない。
+用意するもの（node_modules・prepare の生成物・`.env` の写し・infra の依存）は worker と同じ。`--full` も使える。
+
+**共有の node_modules と lock のずれ（#4084）**: 軽量の worktree の root の `node_modules` は main checkout のもの（人間と共有）で、
+develop の lock より古いことがある。worktree を作るとき（worker・セッションとも）、main の `node_modules/.package-lock.json`
+（入っている版）と worktree の `package-lock.json` を `tools/autopilot/src/lockfile.js` で比べ、ずれていれば理由と直し方を
+warn に出す（作業は止めない）。直し方は、ほかで `npm install` / `npm ci` が走っていないことを確かめてから main で
+`npm ci` を 1 回流す（同時に走らせない）。ブランチで lock を変えた（依存を足した）ときは `--full` を使う。
+いつでも `bin/autopilot-worktree check-deps .` で確かめられる（ずれ = 終了コード 1）。
+
+daemon も見張る（#4088）。更新の確認（起動直後と 15 分ごと・origin/develop を fetch する）のあとに、main の
+`node_modules/.package-lock.json` と `origin/develop:package-lock.json` を同じ比べ方（`lockfile.js`）で比べ、
+ずれていればモニターの下の帯に「📦 依存のずれ（N 件）」の札を出す（判断は `src/deps-drift.js`、I/O は daemon の
+`checkDepsDrift`。`GET /board` と `GET /status` の `depsDrift`）。札を押すと、違う版の先頭と直し方が出る。
+lock の blob と入っている版の更新時刻が前回と同じなら比べ直さない。読めないときは前回の結果を残す。
+`npm ci` は**自動では流さない**（install を同時に走らせない決まりのため）。人間待ち（🙋）にもしない。
+ほかで install が走っていないときに、人間かセッションの AI が main で 1 回流すと、次の確認で札が消える。
+`npm ci` は main の作業ツリーの `package-lock.json` で入れるので、main が origin/develop より古い（lock を変えた PR が develop に
+入った直後など）ときは、先に main の develop で `git pull` する（古いまま流しても札は消えない。直し方の手順にも書いてある）。
+
+**root の node_modules には共有の置き場を作らない（#4089・人間の決め）**: infra のように lock の sha256 でキーにした
+置き場（下の「infra の共有の置き場」）を root の `node_modules` にも作る案は採らなかった。置き場 1 つで約 1.6 GB を使い、
+共有の `/app` のディスクに余裕が無いため。lock を変えるブランチ（依存を足す・上げる PR）は、これまでどおり
+`--full`（worktree ごとに `npm install` + `build:dev`）で作る。使い終わった `--full` の worktree は早めに
+`remove` して、ディスクを空ける。
 
 軽量モードは `.env` をコピーし `node_modules`/dist を main checkout へ symlink するので、
 `npm install` / `build:dev` 無しで即作業できる（`@smalruby/*` は main の dist に解決される）。
@@ -2237,6 +2295,8 @@ Addressing Comments / Running DoD）なのに worker が生存していない it
 再ディスパッチ**する（`selectStalledInFlightItems` 純粋関数）。生存判定は
 **in-memory running ∪ `tmux list-sessions`** のユニオン。これで手動 inject なしに復帰する。
 
+- 一時停止中（human・auth・usage）は、起動時の `recoverOrphanedWorkers` も tick と同じく何もしない（#4158）。
+  再開のあとの tick の `recoverStalledInFlightWorkers` が拾う。
 - 実作業系 AI Status は dispatch のみが設定するため、**🙋 HITL が付いていても**「人間の番」では
   なく異常終了の残渣とみなし再開する（#972 の固着解消）。人間の判断待ち HITL（Triaging /
   Decomposing / Discussing / Awaiting Continuation / EPIC Decomposed）はこの集合に入らないので

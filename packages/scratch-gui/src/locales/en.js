@@ -2730,4 +2730,22 @@ export default {
         'The Google sign-in window could not be opened. Please allow pop-ups for this site and try again.',
     'gui.googleAuthError.other':
         'Could not sign in to Google. In your Google account, open "Third-party apps & services" ({url}), remove Smalruby\'s access, and then try again.',
+    'gui.dnclPasteReport.heading': 'Smalruby could not read the pasted program.',
+    'gui.dnclPasteReport.text':
+        'May we have this example to make Smalruby better? You can read what is sent before you send it.',
+    'gui.dnclPasteReport.yes': 'Yes, show me',
+    'gui.dnclPasteReport.no': 'No',
+    'gui.dnclPasteReport.link': 'Report this paste to Smalruby',
+    'gui.dnclPasteReport.descriptionIntro': 'The Japanese tab could not read the program I pasted.',
+    'gui.dnclPasteReport.descriptionPasted': 'Pasted text',
+    'gui.dnclPasteReport.descriptionErrors': 'Errors',
+    'gui.dnclPasteReport.descriptionSettings': 'Settings of the Japanese mode',
+    'gui.dnclPasteReport.descriptionBrowser': 'Browser',
+    'gui.dnclPasteReport.descriptionOmitted': '(the rest is left out)',
+    'gui.dnclPasteReport.descriptionLine': 'Line {line}',
+    'gui.dnclPasteReport.patternExample': 'Rules of the example',
+    'gui.dnclPasteReport.patternIndexFromOne': 'Array indices start at 1',
+    'gui.dnclPasteReport.patternOther': 'Other rules',
+    'gui.dnclPasteReport.autoCorrectOn': 'Auto replace: on',
+    'gui.dnclPasteReport.autoCorrectOff': 'Auto replace: off',
 };

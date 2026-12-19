@@ -43,7 +43,7 @@ const arrangeHelpMenu = (items, sections = HELP_MENU_SECTIONS) => {
 
 /**
  * ビルドのコミットの sha から、メニューに出す短い版を作る。
- * @param {string} [commitSha] - `process.env.COMMIT_SHA`（本番とプレビューのビルドにだけ入る）。
+ * @param {string} [commitSha] - `getCommitId()`（`lib/build-info.js`。本番とプレビューのビルドにだけ入る）。
  * @returns {?string} 7 文字の版。sha が無いとき（手元のビルド）は null。
  */
 const shortVersion = (commitSha) =>
