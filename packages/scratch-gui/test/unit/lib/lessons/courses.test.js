@@ -3404,6 +3404,17 @@ describe('lm course lesson 5 "学習してかしこくしよう" (#2112)', () =>
             'when_key_pressed("b") do\n  ask("質問を入れてね")\n  @質問 = answer.to_s\n  ask("返事を入れてね")\n' +
                 '  @教科書.push(@質問 + answer)\n  学習する\nend\n',
         );
+        // en は英文なので、質問と返事のあいだに空白をはさむ（「Favorite food? Curry.」・#4010）。5-3・5-4 の始めも同じ
+        const enAdd = '  @textbook.push(@question + " " + answer)\n  learn\nend\n';
+        expect(script(localizeCode(challenge('lm-l5-reply').code, 'en'), 'when_key_pressed("b") do')).toContain(
+            enAdd,
+        );
+        ['lm-l5-mine', 'lm-l5-review'].forEach((id) =>
+            expect(script(localizeCode(challenge(id).setup.code, 'en'), 'when_key_pressed("b") do')).toContain(enAdd),
+        );
+        expect(script(localizeCode(challenge('lm-l5-reply').code, 'ja-Hira'), 'when_key_pressed("b") do')).toContain(
+            '  @きょうかしょ.push(@しつもん + answer)\n',
+        );
         const said = challenge('lm-l5-reply').goal.find((g) => g.type === 'said');
         expect(said).toEqual(
             expect.objectContaining({
@@ -3418,7 +3429,7 @@ describe('lm course lesson 5 "学習してかしこくしよう" (#2112)', () =>
     test.each([
         ['ja', '好きな食べ物は？カレーです。', '好きな色は？'],
         ['ja-Hira', 'すきなたべものは？カレーです。', 'すきないろは？'],
-        ['en', 'Your food?Curry.', 'Your mood?'],
+        ['en', 'Your food? Curry.', 'Your mood?'],
     ])('the quiz of 5-2 (%s): the reply to another question can be the taught one', (locale, taught, asked) => {
         const pairs = pairsOf([...LM_TEXTBOOK[locale], taught], 2);
         const candidates = candidatesFor(
@@ -3430,6 +3441,8 @@ describe('lm course lesson 5 "学習してかしこくしよう" (#2112)', () =>
         expect(candidates).toEqual([taught[taught.search(/[?？]/) + 1]]);
         const quiz = challenge('lm-l5-reply').quiz;
         expect(LOCALES[locale][quiz.question.id]).toContain(asked);
+        // クイズの文も、b キーで教える文と同じ形（en は空白つき・#4010）
+        expect(LOCALES[locale][quiz.question.id]).toContain(taught);
     });
 
     test('5-3 is the own work: all the scripts are in, the palette is not limited and the goal is small', () => {
