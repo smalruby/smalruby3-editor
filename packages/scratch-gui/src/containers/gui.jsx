@@ -287,6 +287,9 @@ const mapStateToProps = (state, ownProps) => {
     return {
         storage: state.scratchGui.config.storage,
         activeTabIndex: state.scratchGui.editorTab.activeTabIndex,
+        // === Smalruby: Start of textbook layout ===
+        handyFeatures: !!(state.scratchGui.textbookLayout && state.scratchGui.textbookLayout.handyFeatures),
+        // === Smalruby: End of textbook layout ===
         alertsVisible: state.scratchGui.alerts.visible,
         backdropLibraryVisible: state.scratchGui.modals.backdropLibrary,
         blocksTabVisible: state.scratchGui.editorTab.activeTabIndex === BLOCKS_TAB_INDEX,

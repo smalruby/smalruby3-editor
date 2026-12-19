@@ -42,6 +42,9 @@ import {isClassroomConfigured} from '../../lib/classroom-api';
 import {openTeacherModal} from '../../reducers/classroom';
 import googleClassroomIcon from '../classroom-teacher-modal/google-classroom-icon.png';
 // === Smalruby: End of classroom management menu ===
+// === Smalruby: Start of textbook layout ===
+import TextbookSettingsItems from './textbook-settings-items.jsx';
+// === Smalruby: End of textbook layout ===
 // === Smalruby: Start of v1 switch prevention ===
 import {isRubyV2Comment} from '../../lib/ruby-markers.js';
 // === Smalruby: End of v1 switch prevention ===
@@ -281,6 +284,9 @@ const SettingsMenu = ({
                         </MenuItem>
                     )}
                     {/* === Smalruby: End of classroom management menu === */}
+                    {/* === Smalruby: Start of textbook layout === */}
+                    <TextbookSettingsItems onRequestClose={onRequestClose} />
+                    {/* === Smalruby: End of textbook layout === */}
                 </MenuSection>
             </MenuBarMenu>
         </div>
