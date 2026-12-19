@@ -33,6 +33,7 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'info1-h4-function',
         'info1-h5-random-simulation',
         'info1-h6-list-data',
+        'info1-h9-koshien-ai',
     ]),
     lessons: Object.freeze([
         'blocks-l0',
@@ -78,6 +79,7 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'info1-h4-l1',
         'info1-h5-l1',
         'info1-h6-l1',
+        'info1-h9-l1',
     ]),
     challenges: Object.freeze([
         'blocks-l0-where',
@@ -256,6 +258,10 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'info1-h6-l1-missing',
         'info1-h6-l1-median',
         'info1-h6-l1-quartile',
+        'info1-h9-l1-goal',
+        'info1-h9-l1-items',
+        'info1-h9-l1-avoid',
+        'info1-h9-l1-function',
     ]),
 });
 
