@@ -512,7 +512,7 @@ async function runSeoMonthly(def, cfg, prevState, log, deps = {}) {
 /**
  * 確かめ直す日が来た Issue を、軽い worker で 1 件ずつ確かめる（#4287）。判断は recheck.js の純粋関数。
  * 候補は、tick の Project の一覧（`state.itemsCache`）のうち Status が Icebox / Backlog で自分の担当のものと、
- * 本文に `autopilot-recheck` を含む開いた Issue（検索の API 1 回）の重なり。コメント（目印）は本文の日が来たものだけ読む。
+ * 本文に `autopilot-recheck` を含む `🤖 autopilot` の開いた Issue（検索の API 1 回）の重なり。コメント（目印）は本文の日が来たものだけ読む。
  * 書くのは daemon（単一ライター）: 目印付きのコメント・Status（Sprint Backlog へ）・🙋。worker は結果を返すだけ。
  * 信用しない書き手の Issue は、本文の条件を worker に渡さずに飛ばす（#2901）。
  * @param {object} def タスクの定義

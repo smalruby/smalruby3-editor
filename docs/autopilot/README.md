@@ -309,7 +309,7 @@ autopilot-recheck-what: 直った tar 8.0.2 以上を同梱した npm と、tar 
 
 - **対象**: Status が **Icebox か Backlog** で、自分の daemon の担当（`ownsItem`）の開いた Issue。ほかの Status では確かめない。
 - **いつ**: 組み込みのタスク `recheck`（`tools/autopilot/tasks.json`・毎時 20 分）が、JST の今日がその日以後のものを選ぶ
-  （1 回に 3 件まで・日の古い順）。本文に `autopilot-recheck` を含む開いた Issue を検索の API で 1 回だけ探し、tick の Project の一覧と重ねる。
+  （1 回に 3 件まで・日の古い順）。本文に `autopilot-recheck` を含む `🤖 autopilot` の開いた Issue を検索の API で 1 回だけ探し、tick の Project の一覧と重ねる。
 - **確かめる**: Issue ごとに軽い worker（`tools/autopilot/prompts/autopilot-recheck.md`・worktree は `recheck-<N>`）が、読むだけの操作
   （`npm view` など）で条件を確かめ、`ready`（進められる）/ `not-yet`（まだ）/ `unknown`（確かめられない）を結果で返す。
   worker は書きこまない。書き手を信用できない Issue（#2901）は worker に渡さない。

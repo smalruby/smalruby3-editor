@@ -358,3 +358,19 @@ test('closeIssue: runs `gh issue close` for the given issue (#843)', async () =>
     await closeIssue('o/r', 839, 'tok', { gh: (args) => { captured = args; return ''; } });
     assert.deepEqual(captured, ['issue', 'close', '839', '--repo', 'o/r']);
 });
+
+test('searchOpenIssuesByText: 🤖 autopilot の開いた Issue の本文を検索の API 1 回で探す（#4287）', async () => {
+    const { searchOpenIssuesByText } = require('../src/project');
+    const calls = [];
+    const gh = async (args, opts) => {
+        calls.push({ args, opts });
+        return `${JSON.stringify({ number: 4266, title: 't', body: 'autopilot-recheck: 2026-12-23' })}\n`;
+    };
+    const out = await searchOpenIssuesByText('o/r', 'autopilot-"recheck', 'read', { gh });
+    assert.deepStrictEqual(out, [{ number: 4266, title: 't', body: 'autopilot-recheck: 2026-12-23' }]);
+    assert.strictEqual(calls.length, 1);
+    const q = calls[0].args.find((a) => a.startsWith('q='));
+    assert.strictEqual(q, `q=repo:o/r is:issue is:open label:"${AUTOPILOT_LABEL}" in:body "autopilot-recheck"`);
+    assert.strictEqual(calls[0].opts.caller, 'searchOpenIssuesByText');
+    assert.strictEqual(calls[0].opts.token, 'read');
+});
