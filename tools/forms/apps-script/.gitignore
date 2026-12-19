@@ -1,0 +1,4 @@
+# Form ids and the clasp project link stay on the host. definitions.gen.js is made by forms-build.
+config.js
+.clasp.json
+definitions.gen.js

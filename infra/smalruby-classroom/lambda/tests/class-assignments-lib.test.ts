@@ -12,6 +12,8 @@ import {
   sortClassAssignments,
   resolveTodayAssignmentId,
   latestPresenceBySeat,
+  todayLessonSortDate,
+  seatStartedBefore,
 } from '../class-assignments-lib';
 
 describe('isValidClassSeatId', () => {
@@ -153,5 +155,91 @@ describe('latestPresenceBySeat', () => {
       { seatNumber: 1, classroomId: 'c1', lastActiveAt: '2026-12-10T09:10:00.000Z' },
       { seatNumber: 3, classroomId: 'c2', lastActiveAt: '2026-12-10T09:50:00.000Z' },
     ]);
+  });
+});
+
+describe('latestPresenceBySeat の movedAt（#4030）', () => {
+  const now = Date.parse('2026-12-10T10:00:00.000Z');
+
+  test('movedAt のある行（一覧から別の課題へ移った前の課題の行）は数えない', () => {
+    expect(latestPresenceBySeat([
+      { classroomId: 'c1', memberId: 'seat-03', lastActiveAt: '2026-12-10T09:30:00.000Z', movedAt: '2026-12-10T09:20:00.000Z' },
+    ], now)).toEqual([]);
+  });
+
+  test('移ったあとに前の行の lastActiveAt が新しくなっても、移った先を返す', () => {
+    expect(latestPresenceBySeat([
+      // 移った先
+      { classroomId: 'c2', memberId: 'seat-03', lastActiveAt: '2026-12-10T09:20:00.000Z' },
+      // 前の課題の画面が verify-session を呼んで lastActiveAt が新しくなった
+      { classroomId: 'c1', memberId: 'seat-03', lastActiveAt: '2026-12-10T09:55:00.000Z', movedAt: '2026-12-10T09:20:00.000Z' },
+    ], now)).toEqual([
+      { seatNumber: 3, classroomId: 'c2', lastActiveAt: '2026-12-10T09:20:00.000Z' },
+    ]);
+  });
+});
+
+describe('todayLessonSortDate（今日の授業にする・#3812）', () => {
+  // 2026-12-15 09:00 JST = 2026-12-15T00:00:00Z
+  const now = Date.parse('2026-12-15T00:00:00.000Z');
+
+  test('授業日を日本時間の今日の 0 時（GUI が日付から作る値と同じ形）にする', () => {
+    expect(todayLessonSortDate(now, { sortDate: '2026-12-10T15:00:00.000Z' }))
+      .toBe('2026-12-14T15:00:00.000Z');
+  });
+
+  test('日本時間の日付の境目: UTC の 14:59 はまだ前の日、15:00 から次の日', () => {
+    expect(todayLessonSortDate(Date.parse('2026-12-15T14:59:59.999Z'), {}))
+      .toBe('2026-12-14T15:00:00.000Z');
+    expect(todayLessonSortDate(Date.parse('2026-12-15T15:00:00.000Z'), {}))
+      .toBe('2026-12-15T15:00:00.000Z');
+  });
+
+  test('もう今日（日本時間）の授業日なら、いまの値を残す（同じ日の並びを崩さない）', () => {
+    expect(todayLessonSortDate(now, { sortDate: '2026-12-15T02:30:00.000Z' }))
+      .toBe('2026-12-15T02:30:00.000Z');
+  });
+
+  test('授業日が未定なら、sortDate が今日でも今日の 0 時にする', () => {
+    expect(todayLessonSortDate(now, { sortDate: '2026-12-15T02:30:00.000Z', lessonDateUndecided: true }))
+      .toBe('2026-12-14T15:00:00.000Z');
+  });
+
+  test('sortDate が無い・読めないときは今日の 0 時', () => {
+    expect(todayLessonSortDate(now, { sortDate: 'bad' })).toBe('2026-12-14T15:00:00.000Z');
+    expect(todayLessonSortDate(now, undefined)).toBe('2026-12-14T15:00:00.000Z');
+  });
+});
+
+describe('seatStartedBefore（#3844）', () => {
+  const CSID = '0b6f9a4e-3c2d-4e1f-9a8b-7c6d5e4f3a2b';
+  const nowSec = 1_800_000_000;
+
+  test('前の行も提出も無ければ false', () => {
+    expect(seatStartedBefore({ previousRow: undefined, classSeatId: CSID, submissions: [], nowSec })).toBe(false);
+  });
+
+  test('前の行が同じ classSeatId なら true（kick の tombstone も含む）', () => {
+    expect(seatStartedBefore({
+      previousRow: { classSeatId: CSID, kicked: true }, classSeatId: CSID, submissions: [], nowSec,
+    })).toBe(true);
+  });
+
+  test('前の行の classSeatId がちがう・自分の印が無いときは、行では true にしない', () => {
+    expect(seatStartedBefore({
+      previousRow: { classSeatId: 'other', kicked: true }, classSeatId: CSID, submissions: [], nowSec,
+    })).toBe(false);
+    expect(seatStartedBefore({
+      previousRow: { kicked: true }, classSeatId: null, submissions: [], nowSec,
+    })).toBe(false);
+  });
+
+  test('確定した提出があれば true。アップロード中・TTL が切れたものは数えない', () => {
+    const base = { previousRow: undefined, classSeatId: CSID, nowSec };
+    expect(seatStartedBefore({ ...base, submissions: [{ status: 'submitted', submittedAt: 'a' }] })).toBe(true);
+    expect(seatStartedBefore({ ...base, submissions: [{ status: 'uploading', submittedAt: 'a' }] })).toBe(false);
+    expect(seatStartedBefore({
+      ...base, submissions: [{ status: 'returned', submittedAt: 'a', ttl: nowSec - 1 }],
+    })).toBe(false);
   });
 });

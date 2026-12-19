@@ -268,3 +268,13 @@
     justify-content: flex-end;
     margin-bottom: 0.5rem;
 }
+
+/*
+    In a lesson the panel starts against the right edge (over the stage column),
+    under the task bar, so it hides neither the task bar nor the hint card
+    (koshienPanelDefaultPosition in koshien-mock-panel.jsx gives the top).
+    It can still be dragged anywhere.
+*/
+.panel-container-in-lesson {
+    right: 0.5rem;
+}

@@ -21,6 +21,14 @@ the main checkout's image and `node_modules` named volume — no rebuild needed.
 
 ### Creating a worktree
 
+**devcontainer の中（既定）**: AI（セッション・サブエージェント）も人間も、**`bin/autopilot-worktree create --name <名前>`**
+で `.autopilot-worktrees/<名前>` に作る（`-b <branch> [<base>]` / `--branch <branch>` / `--detach <ref>`。消すのは
+`remove --name <名前> [--delete-branch]`）。node_modules を main から symlink するので、数秒で作れて、関係する単体テストを
+そのまま流せる。素の `git worktree add` は使わない（node_modules が無く、テストを流せない）。共有の node_modules が lock と
+ずれていると warn が出る。手順の正は `.claude/rules/working-practices.md` と `docs/autopilot/README.md` の「セッションの worktree」。
+
+以下は、ホストから docker compose で動かす旧ワークフローの手順。
+
 **推奨**: `bin/setup-worktree` を一度実行するだけで、env ファイルのコピー、
 node_modules のセットアップ、ワークスペースパッケージのビルドまで一括で
 完了する。

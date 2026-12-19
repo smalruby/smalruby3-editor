@@ -1,4 +1,5 @@
 @import '../../css/colors.css';
+@import '../../css/smalruby-z-index.css';
 
 /*
     画面全体に重ねるが、pointer-events を通す（出したままでもドラッグ・クリックを邪魔しない。小さな部分の札だけは押せる）。
@@ -8,7 +9,7 @@
 .overlay {
     position: fixed;
     inset: 0;
-    z-index: 489;
+    z-index: $z-index-lesson-part-names;
     pointer-events: none;
 }
 

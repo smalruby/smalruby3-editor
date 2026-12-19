@@ -124,15 +124,17 @@ describe('MenuBar help ("?") menu', () => {
     });
 
     describe('with a commit sha in the build', () => {
-        const savedSha = process.env.COMMIT_SHA;
         const savedFetch = global.fetch;
         beforeEach(() => {
-            process.env.COMMIT_SHA = '0123456789abcdef0123456789abcdef01234567';
+            // CI writes these into index.html after the build (scripts/build-id.mjs, #3887).
+            const meta = document.createElement('meta');
+            meta.setAttribute('name', 'smalruby-commit-id');
+            meta.setAttribute('content', '0123456789abcdef0123456789abcdef01234567');
+            document.head.appendChild(meta);
             global.fetch = jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({}) }));
         });
         afterEach(() => {
-            if (typeof savedSha === 'undefined') delete process.env.COMMIT_SHA;
-            else process.env.COMMIT_SHA = savedSha;
+            document.head.querySelectorAll('meta[name="smalruby-commit-id"]').forEach((el) => el.remove());
             global.fetch = savedFetch;
         });
 

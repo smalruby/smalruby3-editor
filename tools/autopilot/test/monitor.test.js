@@ -526,6 +526,8 @@ test('MONITOR_HTML: 「確認の結果を書く」は観点ごとに OK / NG を
     assert.match(MONITOR_HTML, /wait\.release \? openRelease\(issue\)/);
     assert.match(MONITOR_HTML, /else if \(w\.act === 'release'\) \{ if \(wurl !== '#'\) window\.open\(wurl, '_blank', 'noopener'\); openRelease\(issue\); \}/);
     assert.match(MONITOR_HTML, /fetch\('\/release-check\?issue=' \+ issue\)/);
+    // 前の人間の回の OK を引き継いだ観点は初めから OK（#3888）
+    assert.ok(MONITOR_HTML.includes("if (!j.reviewed) for (const p of j.check.points) if (Number.isInteger(p.carriedFrom)) setRelVerdict(p.id, 'ok');"));
     assert.match(MONITOR_HTML, /runOp\(\{ op: 'release-check\/review', issue, btn: document\.getElementById\('relsend'\), background: true/);
     for (const id of ['release-modal', 'release-points', 'release-note', 'release-send', 'release-cancel']) {
         assert.ok(MONITOR_HTML.includes(`data-testid="${id}"`), id);

@@ -4,7 +4,9 @@ import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 // eslint-disable-next-line import/first
-import KoshienMockPanel from '../../../src/components/koshien-mock-panel/koshien-mock-panel.jsx';
+import KoshienMockPanel, {
+    koshienPanelDefaultPosition,
+} from '../../../src/components/koshien-mock-panel/koshien-mock-panel.jsx';
 
 const renderPanel = (props) =>
     render(
@@ -205,5 +207,56 @@ describe('KoshienMockPanel', () => {
         expect(getByTestId('koshien-mock-panel-canvas')).toBeInTheDocument();
         fireEvent.click(getByTestId('koshien-mock-panel-view-all'));
         expect(getByTestId('koshien-mock-panel-view-all')).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    test('outside a lesson the panel starts at its old place (under the menu bar, board-width from the right)', () => {
+        const { getByTestId } = renderPanel({ snapshot: null });
+        const panel = getByTestId('koshien-mock-panel');
+        const x = Math.max(0, window.innerWidth - (17 * 22 + 300));
+        expect(panel.style.transform).toBe(`translate(${x}px,56px)`);
+        expect(panel).toHaveAttribute('data-placement', 'free');
+    });
+
+    test('in a lesson the panel starts in the right column, under the task bar', () => {
+        const { getByTestId } = renderPanel({ snapshot: null, inLesson: true });
+        const panel = getByTestId('koshien-mock-panel');
+        const { y } = koshienPanelDefaultPosition({
+            inLesson: true,
+            viewportWidth: window.innerWidth,
+            viewportHeight: window.innerHeight,
+            boardSize: 17 * 22,
+        });
+        expect(panel.style.transform).toBe(`translate(0px,${y}px)`);
+        // The CSS anchors the lesson panel to the right edge (x is measured from there).
+        expect(panel).toHaveAttribute('data-placement', 'lesson');
+    });
+});
+
+describe('koshienPanelDefaultPosition', () => {
+    test('outside a lesson: board-width from the right, 8px under the menu bar', () => {
+        expect(
+            koshienPanelDefaultPosition({
+                inLesson: false,
+                viewportWidth: 1300,
+                viewportHeight: 600,
+                boardSize: 374,
+            }),
+        ).toEqual({ x: 626, y: 56 });
+        expect(
+            koshienPanelDefaultPosition({ inLesson: false, viewportWidth: 500, viewportHeight: 600, boardSize: 374 }),
+        ).toEqual({ x: 0, y: 56 });
+    });
+
+    test('in a lesson on the class PC (1300x600): 8px under the task bar (menu bar 2.5rem + task bar 2.5rem)', () => {
+        // The task bar spans y 40-80 at 1300x600 (menu bar shrinks to 2.5rem when the height is 800px or less).
+        expect(
+            koshienPanelDefaultPosition({ inLesson: true, viewportWidth: 1300, viewportHeight: 600, boardSize: 374 }),
+        ).toEqual({ x: 0, y: 88 });
+    });
+
+    test('in a lesson on a taller screen (1400x900): menu bar 3rem + task bar 2.5rem + 8px', () => {
+        expect(
+            koshienPanelDefaultPosition({ inLesson: true, viewportWidth: 1400, viewportHeight: 900, boardSize: 374 }),
+        ).toEqual({ x: 0, y: 96 });
     });
 });

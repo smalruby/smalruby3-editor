@@ -92,7 +92,8 @@ test('links only the workspace packages that main does not have, and they resolv
 
 test('bin/autopilot-worktree calls the linker in the lightweight mode and excludes packages/node_modules', () => {
     const src = fs.readFileSync(SCRIPT, 'utf8');
-    const create = shellFunction(src, 'cmd_create');
+    // The setup shared by `create <issue>` and `create --name` (#4084) lives in prepare_worktree.
+    const create = shellFunction(src, 'prepare_worktree');
     const lightweight = create.slice(create.indexOf('else'), create.indexOf('link_bot_helpers'));
     assert.ok(/link_new_workspace_packages\s+"\$\{wt\}"/.test(lightweight), 'lightweight mode must call the linker');
     const lines = shellFunction(src, 'exclude_node_modules')
