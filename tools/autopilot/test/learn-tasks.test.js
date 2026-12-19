@@ -200,3 +200,87 @@ test('タスク: 組み込みの credential-expiry は worker を起こさず、
     assert.deepEqual(io, [['list']]);
     assert.deepEqual(LT.loadTaskState(root)['credential-expiry-check'].credentialAlert, { issue: 90, stage: 'week', ids: ['bot-key'] });
 });
+
+test('タスク: 組み込みの seo-monthly は worker を起こさず、その月の人間待ちの Issue を 1 度だけ作る', async () => {
+    const { root, cfg, deps, calls, setNow } = setup();
+    const S = require('../src/seo-monthly');
+    const P = require('../src/phases');
+    Object.assign(cfg, { owner: 'o', project: 4, projectId: 'P', fields: {}, assignee: 'alice' });
+    fs.mkdirSync(path.join(root, 'tools/autopilot'), { recursive: true });
+    fs.writeFileSync(path.join(root, LT.TASKS_REPO_FILE), JSON.stringify({ tasks: [
+        { id: 'seo-monthly', title: 'SEO の月次', builtin: 'seo-monthly', schedule: { type: 'once' } },
+    ] }));
+    setNow(Date.parse('2026-12-31T15:00:00Z')); // 2027-01-01 0:00 JST
+    const io = [];
+    let listed = [{ number: 4300, firstLine: S.seoMonthlyMarker('2026-12'), title: S.seoMonthlyTitle('2026-12'),
+        user: { login: P.getAutopilotBot().login, type: 'Bot' } }];
+    let nextNumber = 4400;
+    deps.io = {
+        botToken: async () => 'bot', readToken: async () => 'read',
+        createIssue: async (repo, issue) => { io.push(['create', issue.title, issue.labels, issue.assignees, issue.body]); return nextNumber; },
+        addIssue: async (...a) => { io.push(['addIssue', a[3]]); return 'ITEM'; },
+        applyIntents: async (ctx, itemId, intents) => { io.push(['intents', itemId, intents.map((i) => `${i.field}=${i.value}`)]); },
+        listOpenIssuesByLabel: async (repo, q) => { io.push(['list', q.label, q.assignee]); return listed; },
+    };
+    const state = {};
+    await LT.applyDueTasks(cfg, state, log, deps);
+    assert.ok(!calls.some((c) => c[0] === 'runPhase'));
+    assert.deepEqual(io.map((x) => x.slice(0, 4)), [
+        ['list', '🙋 HITL', undefined],
+        ['create', 'chore(seo): SEO の月次（2027-01）', ['🙋 HITL'], ['alice']],
+        ['addIssue', 4400],
+        ['intents', 'ITEM', ['Status=Backlog', 'Kind=Issue']],
+    ]);
+    assert.match(io[1][4], /^<!-- autopilot-seo-monthly month=2027-01 -->/);
+    assert.match(io[1][4], /#4300/);
+    let st = LT.loadTaskState(root)['seo-monthly'];
+    assert.equal(st.lastOutcome, 'done');
+    assert.deepEqual(st.seoMonthly, { issues: { '2027-01': 4400 } });
+    assert.match(st.lastSummary, /#4400/);
+
+    // 同じ月にもう一度動いても作らない（閉じられていても）
+    const run = async () => { await LT.runTask(LT.loadTasks(root).tasks[0], 'forced', cfg, state, log, deps); };
+    io.length = 0;
+    listed = [];
+    await run();
+    assert.deepEqual(io, []);
+
+    // 記録が消えても、Bot が作ったその月の開いた Issue があれば作らない（ほかの開発者の daemon が作ったものも）
+    fs.writeFileSync(path.join(root, 'tmp/autopilot-tasks-state.json'), '{}');
+    listed = [{ number: 4401, firstLine: S.seoMonthlyMarker('2027-01'), title: S.seoMonthlyTitle('2027-01'),
+        user: { login: P.getAutopilotBot().login, type: 'Bot' } }];
+    await run();
+    assert.deepEqual(io.map((x) => x[0]), ['list']);
+    assert.deepEqual(LT.loadTaskState(root)['seo-monthly'].seoMonthly, { issues: { '2027-01': 4401 } });
+
+    // 次の月は作る（先月の Issue を本文に入れる）
+    io.length = 0;
+    listed = [];
+    nextNumber = 4500;
+    setNow(Date.parse('2027-01-31T15:00:00Z'));
+    await run();
+    assert.deepEqual(io.map((x) => x[0]), ['list', 'create', 'addIssue', 'intents']);
+    assert.match(io[1][4], /先月（2027-01）の月次: #4401/);
+    st = LT.loadTaskState(root)['seo-monthly'];
+    assert.deepEqual(st.seoMonthly, { issues: { '2027-01': 4401, '2027-02': 4500 } });
+});
+
+test('タスク: seo-monthly は開いた Issue を探せなくても作る（月 1 回なので逃さない）', async () => {
+    const { root, cfg, deps } = setup();
+    Object.assign(cfg, { owner: 'o', project: 4, projectId: 'P', fields: {}, assignee: 'alice' });
+    fs.mkdirSync(path.join(root, 'tools/autopilot'), { recursive: true });
+    fs.writeFileSync(path.join(root, LT.TASKS_REPO_FILE), JSON.stringify({ tasks: [
+        { id: 'seo-monthly', title: 'SEO の月次', builtin: 'seo-monthly', schedule: { type: 'once' } },
+    ] }));
+    const io = [];
+    deps.io = {
+        botToken: async () => 'bot', readToken: async () => 'read',
+        createIssue: async () => { io.push('create'); return 9; },
+        addIssue: async () => { throw new Error('project down'); },
+        applyIntents: async () => { io.push('intents'); },
+        listOpenIssuesByLabel: async () => { throw new Error('rate limited'); },
+    };
+    await LT.applyDueTasks(cfg, {}, log, deps);
+    assert.deepEqual(io, ['create']);
+    assert.deepEqual(LT.loadTaskState(root)['seo-monthly'].seoMonthly, { issues: { '2026-11': 9 } });
+});

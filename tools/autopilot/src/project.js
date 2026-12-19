@@ -903,7 +903,7 @@ async function listOpenIssuesByLabel(repo, q, token, deps = {}) {
     if (q.assignee) params.push(`assignee=${encodeURIComponent(q.assignee)}`);
     const out = await ghFn(
         ['api', `repos/${repo}/issues?${params.join('&')}`,
-            '--jq', '.[] | select(.pull_request | not) | {number, firstLine: ((.body // "") | split("\\n")[0]), '
+            '--jq', '.[] | select(.pull_request | not) | {number, title, firstLine: ((.body // "") | split("\\n")[0]), '
                 + 'user: {login: .user.login, type: .user.type, id: .user.id}} | tojson'],
         { token, caller: 'listOpenIssuesByLabel' },
     );

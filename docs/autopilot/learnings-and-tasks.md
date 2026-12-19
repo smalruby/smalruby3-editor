@@ -92,6 +92,7 @@ worker を起こさず、daemon が自分で行うタスク。定義に `prompt`
 | `builtin` | すること |
 |---|---|
 | `credential-expiry` | Bot の鍵と読むだけの PAT の期限の見張り（下） |
+| `seo-monthly` | 毎月 1 日に「SEO の月次」の人間待ちの Issue を作る（下） |
 
 #### 鍵と読むだけの PAT の期限の見張り（`credential-expiry-check`）
 
@@ -113,6 +114,25 @@ worker を起こさず、daemon が自分で行うタスク。定義に `prompt`
 - 開発者ごとに daemon が動き、鍵も人ごとに別なので、それぞれの daemon が自分の鍵と PAT だけを見る（本文の 1 行目の目印
   `<!-- autopilot-credential-rotation assignee=<担当> -->` で分ける）。
 - 判断は `credentials.js` の `credentialAlertPlan`（純粋関数）。手で確かめるときは `bin/credential-expiry`（`--json` もある）。
+
+#### SEO の月次（`seo-monthly`）
+
+- `tools/autopilot/tasks.json` の `seo-monthly`。毎月 1 日 9:00（JST）・軽い。smalruby.jp と smalruby.app の SEO を、毎月 1 回
+  「測る → 読む → 決める → 直す」で 1 年回す（人間の決定・2026-12-19）。記録は smalruby3-editor の Issue に置く。
+- その月（JST）の人間待ちの Issue を作る。題は `chore(seo): SEO の月次（YYYY-MM）`。Project #4 に入れて「人間がする作業」の形
+  （Status=Backlog・Kind=Issue・🙋 HITL・担当は `AUTOPILOT_ASSIGNEE`）にする。
+- 本文はチェックリスト:
+  - **測る**（ホストの Claude）: Search Console の語・ページごとの表示・クリック・順位、GA4 の検索から来た人・申し込みのリンクの押された数。
+    Search Console と GA4 はホストでしか読めない（コンテナには Google のログインが無く、外への通信も絞っている）。
+  - **読む**: 先月の直しが効いたか（先月の月次の Issue へのリンク）。
+  - **決める**: 次に入れる案を 1〜3 個。人間は採否だけ。
+  - **直す**: smalruby.jp は smalruby.github.com の PR、smalruby.app は smalruby3-editor の Issue。
+  - 検索の数は公開の Issue に書いてよい。**個人を特定する値は書かない**（どちらも人間の答え・2026-12-19）。
+- 同じ月の Issue は 1 つだけ。月ごとの Issue の番号は `tmp/autopilot-tasks-state.json` のこのタスクの `seoMonthly.issues` に持つ
+  （13 か月分。先月の Issue へのリンクにも使う）。その月の記録があれば、閉じられていても作り直さない。記録が無いときは、
+  Bot が作った開いた人間待ちの Issue を、本文の 1 行目の目印 `<!-- autopilot-seo-monthly month=YYYY-MM -->` か題で探し、あれば作らない。
+  開発者ごとに daemon が動いても月に 1 つにするため、目印に担当を入れず、探すときも担当で絞らない。探せなかったときは作る（逃すと次は来月）。
+- 判断は `seo-monthly.js` の `seoMonthlyPlan`（純粋関数）。
 
 ## HTTP
 
