@@ -195,5 +195,5 @@ const clearClasscode = () => {
     }
 };
 
-export { getUrlParams, clearClasscode, removeUrlParam };
+export { getUrlParams, clearClasscode, parseUrlParams, removeUrlParam };
 export default getUrlParams;

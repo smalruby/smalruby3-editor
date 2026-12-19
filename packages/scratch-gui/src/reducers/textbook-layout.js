@@ -26,13 +26,15 @@ import {
 import { LESSON_PROGRESS_CONSENT_STORAGE_KEY } from '../lib/lessons/lesson-progress-sync.js';
 import { SHARED_AUTHOR_PROFILE_STORAGE_KEY } from '../lib/shared-author-profile.js';
 import { RECOMMEND_LATER_STORAGE_KEY } from '../lib/shared-recommend-later-storage.js';
-import { CLASSROOM_SESSION_STORAGE_KEY } from './classroom.js';
+import { parseUrlParams } from '../lib/url-params.js';
+import {
+    CLASSROOM_SESSION_STORAGE_KEY,
+    CLASSROOM_SET_SESSION,
+    CLASSROOM_SET_TEACHER_LOGGED_IN,
+} from './classroom.js';
 
 const SET_HANDY_FEATURES = 'scratch-gui/textbook-layout/SET_HANDY_FEATURES';
-
-// クラスの reducer（reducers/classroom.js）の action。参加と先生のログインを、ここでも聞く。
-const CLASSROOM_SET_SESSION = 'scratch-gui/classroom/SET_SESSION';
-const CLASSROOM_SET_TEACHER_LOGGED_IN = 'scratch-gui/classroom/SET_TEACHER_LOGGED_IN';
+// クラスの参加（CLASSROOM_SET_SESSION）と先生のログイン（CLASSROOM_SET_TEACHER_LOGGED_IN）も、ここで聞く。
 
 const HANDY_FEATURES_KEY = 'smalruby:handyFeatures';
 const CLASSROOM_USED_KEY = 'smalruby:classroomUsed';
@@ -110,15 +112,9 @@ const hasTrace = (trace) =>
     trace.prefix ? hasKeyWithPrefix(trace.prefix, trace.storage) : !!safeGet(trace.key, trace.storage);
 
 // 招待のリンク（?classcode=）から開いた生徒。url-params.js の getUrlParams() はここでは呼ばない
-// （呼ぶと devlogin を URL から外す時が早まる）。参加でリンクの値が消えても、上の記録が残る。
-const hasClasscodeInUrl = () => {
-    if (typeof window === 'undefined' || !window.location) return false;
-    try {
-        return !!(new URLSearchParams(window.location.search).get('classcode') || '').trim();
-    } catch {
-        return false;
-    }
-};
+// （呼ぶと devlogin を URL から外す時が早まり、その時の値をキャッシュする）。副作用の無い parseUrlParams() で読む。
+// 参加でリンクの値が消えても、上の記録が残る。
+const hasClasscodeInUrl = () => !!parseUrlParams().classcode;
 
 /**
  * 便利な機能の入・切を覚える。切も 'false' として覚え、バックパックの跡より優先させる。
