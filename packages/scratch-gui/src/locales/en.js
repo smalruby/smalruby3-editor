@@ -2739,6 +2739,7 @@ export default {
     'gui.classroom.classAssignments.reflection': '▶ Reflection',
     'gui.classroom.reflection.back': '◀ Assignment list',
     'gui.classroom.reflection.title': 'Reflection',
+    'gui.classroom.reflection.titleWithTopic': '{title} — {topic}',
     'gui.classroom.reflection.loading': 'Loading your work…',
     'gui.classroom.reflection.errorEnded': 'This assignment has ended. Your work cannot be shown.',
     'gui.classroom.reflection.errorFailed': 'Could not load your work.',

@@ -4,6 +4,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import StudentReflection from '../../../src/components/classroom-modal/student-reflection.jsx';
+import jaHiraMessages from '../../../src/locales/ja-Hira.js';
+import jaMessages from '../../../src/locales/ja.js';
 
 const slides = [
     {
@@ -63,6 +65,36 @@ const renderScreen = (props = {}) =>
     );
 
 describe('StudentReflection (#3816)', () => {
+    // 見出しの「 ・ 〈トピック〉」の区切りは翻訳の文に入れる（#4336）。英語に全角の中黒を混ぜない。
+    describe('the heading with the topic (#4336)', () => {
+        const renderIn = (locale, messages, props = {}) =>
+            render(
+                <IntlProvider locale={locale} messages={messages}>
+                    <StudentReflection slides={slides} onBack={noop} onRetry={noop} {...props} />
+                </IntlProvider>,
+            );
+
+        test('English uses an em dash, not the full-width middle dot', () => {
+            renderIn('en');
+            const title = screen.getByTestId('reflection-title');
+            expect(title).toHaveTextContent('Reflection — 単元1');
+            expect(title.textContent).not.toContain('・');
+        });
+
+        test('Japanese and hiragana keep " ・ "', () => {
+            const { unmount } = renderIn('ja', jaMessages);
+            expect(screen.getByTestId('reflection-title')).toHaveTextContent('ふりかえり ・ 単元1');
+            unmount();
+            renderIn('ja-Hira', jaHiraMessages);
+            expect(screen.getByTestId('reflection-title')).toHaveTextContent('ふりかえり ・ 単元1');
+        });
+
+        test('without a topic the heading is only the title', () => {
+            renderIn('en', undefined, { slides: slides.map((s) => ({ ...s, topic: null })) });
+            expect(screen.getByTestId('reflection-title').textContent).toBe('Reflection');
+        });
+    });
+
     test('starts at the first lesson with the stage, the program and the teacher comment', () => {
         renderScreen();
         expect(screen.getByTestId('reflection-counter')).toHaveTextContent('1 / 3');
