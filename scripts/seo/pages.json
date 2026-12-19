@@ -16,6 +16,9 @@
         { "path": "/assignments/sensor-control/teacher/", "source": "assignments/sensor-control/teacher/index.html" },
         { "path": "/school/", "source": "school/index.html" },
         { "path": "/school/mesh/", "source": "school/mesh/index.html" },
+        { "path": "/guide/", "source": "guide/index.html" },
+        { "path": "/guide/blocks-and-ruby/", "source": "guide/blocks-and-ruby/index.html" },
+        { "path": "/guide/artec-robo/", "source": "guide/artec-robo/index.html" },
         { "path": "/mesh-self-sensor.html", "source": "packages/scratch-gui/pages/mesh-self-sensor.html" }
     ],
     "exclude": [

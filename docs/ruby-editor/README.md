@@ -282,7 +282,7 @@ debounceMs = Math.max(50, lastRenderMs * 2);
 
 ## 関連ドキュメント
 
-- [`blocks-and-ruby.ja.md`](blocks-and-ruby.ja.md) — ブロックと Ruby の対応（先生と学習者向け）
+- [`blocks-and-ruby.ja.md`](blocks-and-ruby.ja.md) — ブロックと Ruby の対応（先生と学習者向け）。`https://smalruby.app/guide/blocks-and-ruby/` に公開している（`docs/docs-site/README.md`）
 - [`docs/furigana/`](../furigana/) — ふりがな機能（Ruby エディタ上の表示モード）
 - [`docs/dncl/`](../dncl/) — 日本語プログラミングモード
 - [`docs/rubytee/`](../rubytee/) — ルビティー（「生成AI に相談」の［ルビティーにまかせる］）

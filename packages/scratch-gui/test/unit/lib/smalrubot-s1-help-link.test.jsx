@@ -6,11 +6,11 @@ import {
     withLegacyCards,
 } from '../../../src/lib/libraries/extensions/smalrubot-s1/legacy-card.jsx';
 
-// The help page moved from the archived smalruby3-gui wiki to docs/ in smalruby3-editor (#3723).
-const GUIDE_URL = 'https://github.com/smalruby/smalruby3-editor/blob/develop/docs/extension-smalrubot-s1/guide.ja.md';
+// The help page moved from the archived smalruby3-gui wiki to docs/ (#3723), and is published on smalruby.app (#3729).
+const GUIDE_URL = 'https://smalruby.app/guide/artec-robo/';
 
 describe('ArtecRobo help link', () => {
-    test('should open the guide in docs/', () => {
+    test('should open the published guide', () => {
         const card = extensionLibraryContent.find((item) => item.extensionId === SMALRUBOT_S1_EXTENSION_ID);
         expect(card.helpLink).toBe(GUIDE_URL);
     });

@@ -674,6 +674,7 @@ test/unit/*
 !test/unit/setup.js
 !test/unit/standard-assignments.test.js
 !test/unit/school-pages.test.js
+!test/unit/guide-pages.test.js
 !test/unit/seo-pages.test.js
 
 # Level 3: test/unit/components/*

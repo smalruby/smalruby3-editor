@@ -426,8 +426,24 @@ const buildConfig = baseConfig.clone()
                         ) :
                         content
                 )
-            }
+            },
             // === Smalruby: End of school pages ===
+            // === Smalruby: Start of guide pages ===
+            // Publish the repository's guide/ at smalruby.app/guide/ (the guides for teachers and learners,
+            // built from docs/ by guide/src/build.mjs). guide/src/ holds the build script and is not published.
+            // GTM of this build (GTM_ID, only on develop) goes into every page (school/src/gtm.cjs).
+            {
+                from: '**/*',
+                context: path.resolve(__dirname, '../../guide'),
+                to: 'guide',
+                globOptions: { ignore: ['**/README.md', 'src/**'] },
+                transform: (content, absoluteFrom) => (
+                    absoluteFrom.endsWith('.html') ?
+                        require('../../school/src/gtm.cjs').injectGtm(content.toString(), process.env) :
+                        content
+                )
+            }
+            // === Smalruby: End of guide pages ===
         ]
     }));
 

@@ -530,7 +530,7 @@ Ruby タブのふりがなでは、`studuino` の上に「アーテックロボ�
 
 ## 関連ドキュメント
 
-- [`guide.ja.md`](guide.ja.md) — アーテックロボの使い方（先生と学習者向け）。拡張機能ライブラリのカードの「?」（`helpLink`）はこのページを開く
+- [`guide.ja.md`](guide.ja.md) — アーテックロボの使い方（先生と学習者向け）。`https://smalruby.app/guide/artec-robo/` に公開している（`docs/docs-site/README.md`）。拡張機能ライブラリのカードの「?」（`helpLink`）は公開したページを開く
 - [`docs/smalruby-language-spec-extensions.ja.md`](../smalruby-language-spec-extensions.ja.md) — 拡張機能の Ruby 表現
 - [`docs/device-connection/`](../device-connection/) — connection-modal 共通基盤
 - `docs/maintenance/smalruby-markers-gui.md` — upstream マーカー一覧

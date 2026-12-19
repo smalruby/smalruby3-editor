@@ -2,7 +2,7 @@
 
 > **🆕 Smalruby 独自** — upstream に存在しない、Smalruby のために新規追加された機能
 
-smalruby.app の静的なページ（標準課題・学校で導入する・紹介のページ）を、先生・学校が検索で見つけられるようにするための決まり。
+smalruby.app の静的なページ（標準課題・学校で導入する・使い方・紹介のページ）を、先生・学校が検索で見つけられるようにするための決まり。
 どのページを検索に載せるか、ページごとにどの語を狙うか、`<head>` に何を書くか、sitemap・robots.txt・Search Console・GA4 での確かめ方をまとめる。
 毎月の振り返り（検索の数を見て、題名・説明・ページを直す）は、「SEO の月次」の人間待ちの Issue で行う（毎月 1 日に autopilot が作る。その定期タスクは #4238 で作る）。
 
@@ -26,6 +26,9 @@ smalruby.app の静的なページ（標準課題・学校で導入する・紹�
 | `/assignments/sensor-control/teacher/` | 計測・制御（先生用） | 計測・制御 プログラミング 授業、技術科 センサー モーター 教材 | — | D(3) の題材で探した先生 |
 | `/school/` | 学校で導入する | プログラミング ソフト 学校 導入 設定、スモウルビー フィルタリング 許可、Chromebook プログラミング 設定 | — | 導入の準備をしている先生・管理業者 |
 | `/school/mesh/` | メッシュの説明 | プログラミング 通信 複数 PC、スモウルビー メッシュ、Scratch 通信 授業 | Smalruby mesh | 端末どうしの通信を授業で使いたい先生 |
+| `/guide/` | 使い方（一覧） | スモウルビー 使い方、スモウルビー Ruby 書き方 | Smalruby guide | 使い方を探している先生・学習者。各ページへ |
+| `/guide/blocks-and-ruby/` | ブロックと Ruby の対応 | Scratch Ruby 変換、ブロック Ruby 対応表、ブロックからテキスト プログラミング | Scratch blocks to Ruby | ブロックから Ruby へ進みたい先生・学習者 |
+| `/guide/artec-robo/` | アーテックロボの使い方 | アーテックロボ プログラミング、Studuino Ruby、Studuino ブラウザ、計測・制御 ライントレーサー | Studuino Ruby | アーテックロボを授業で使う技術科の先生 |
 | `/mesh-self-sensor.html` | メッシュの変更のお知らせ | スモウルビー メッシュ センサーの値 | — | 使っている先生への知らせ |
 
 - 英語の語は、いまは英語のページが無いので、GitHub の英語の README（`docs/github-presence/`）が受ける。英語のページを作るときに、この表を直す。
@@ -59,7 +62,7 @@ smalruby.jp（`smalruby/smalruby.github.com`・GitHub Pages）の作業は**ホ�
 | GTM | `<head>` の先頭に GTM の置き場（`<!--__SMALRUBY_GTM__-->`）を置く。ビルドのコピーがビルドの GTM に置きかえる（下の「GA4 で確かめる」） |
 
 - OGP の tag は **`scripts/seo/meta.mjs` の `seoMeta`** が作る。標準課題（`assignments/src/pages/build.mjs`・`assignments/src/unit-page.mjs`）と
-  学校で導入する（`school/src/build.mjs`）の生成スクリプトが使う。共有のときの画像は `https://smalruby.app/assets/hatti-greeting.png`（`about.html` と同じ）。
+  学校で導入する（`school/src/build.mjs`）・使い方（`guide/src/build.mjs`）の生成スクリプトが使う。共有のときの画像は `https://smalruby.app/assets/hatti-greeting.png`（`about.html` と同じ）。
 - 手で書いたページ（`packages/scratch-gui/pages/about.html`・`mesh-self-sensor.html`）とエディター（`src/playground/index.ejs`・マーカー `search and share meta`）は、同じ tag を手で書く。
 
 ## sitemap と robots.txt
@@ -98,8 +101,8 @@ smalruby.jp（`smalruby/smalruby.github.com`・GitHub Pages）の作業は**ホ�
 
 ## GA4 で確かめる（検索から来た人が数えられているか）
 
-- 検索に載せるページは、どれもビルドで GTM が入る。エディターは `index.ejs`、学校で導入するは `school/src/gtm.cjs`、
-  標準課題と `pages/` の HTML も同じ `school/src/gtm.cjs` でビルドのコピー（`webpack.config.js` のマーカー `standard assignments`・`GTM in static pages`）が置きかえる。
+- 検索に載せるページは、どれもビルドで GTM が入る。エディターは `index.ejs`、学校で導入すると使い方（`/guide/`）は `school/src/gtm.cjs`、
+  標準課題と `pages/` の HTML も同じ `school/src/gtm.cjs` でビルドのコピー（`webpack.config.js` のマーカー `standard assignments`・`GTM in static pages`・`school pages`・`guide pages`）が置きかえる。
   `GTM_ID` は develop のビルド（本番）にだけあるので、プレビューと dev server のページには入らない。
 - 数えるのは GTM の GA4 の設定のタグが送るページの表示（`page_view`）。新しいイベントは足していないので、`docs/analytics/README.md` の category の一覧は変わらない。
 - 確かめ方（人間・GA4）:
