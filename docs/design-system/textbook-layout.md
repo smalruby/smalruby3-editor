@@ -12,6 +12,7 @@
 |---|---|---|
 | 最初の画面に出すものは、教科書に近づける。増えた機能は、要るときだけ出す | 便利な機能は既定で切（`smalruby:handyFeatures` が無い） | 教科書より多いボタンは、生徒と先生が探す手間になる |
 | パレットをたたむ（◀）・カメラ・バックパックは、設定のメニューの「便利な機能を使ってみる」が入のときだけ出す | `textbookLayout.handyFeatures` | 主に説明の資料を作るときに使う。授業では出さなくても困らない |
+| すでに使っている人の画面から、使っているものを消さない。クラス・便利な機能の跡がある端末は、前の画面で始める | 下の「状態の読み書き」の跡 | 版を上げただけで、授業で使っている「クラス」やバックパックの中身が見えなくなると困る |
 | メニューバーの「クラス」は、その端末が一度クラスを使ってから出す | `textbookLayout.classroomUsed`（`smalruby:classroomUsed`） | 教科書に「クラス」は無い。初めては URL か、設定のメニューの「クラスに参加...」から入る |
 | 自分から出てくる案内の吹き出し（ようこそ・新しい版の知らせ）は、授業の時間には出さない。新しい版の知らせは、授業の時間のあとに出す | `CLASS_HOURS`（既定 `mon-fri 08:00-17:00`・JST） | 教科書が示す所にかぶる。新しい版の知らせを押すと読み直して作りかけが消える。家や授業の外では出す。授業で使うための吹き出し（提出しよう・AI の案内・レッスンのヒント・クラス管理の説明）は、授業の時間にも出す |
 | コードの上には「不具合を報告」だけを、ルビーと日本語のタブのときだけ出す | — | 教科書のコードの上にリンクは無い。フィードバックとプライバシーポリシーは「?」のメニューに置く |
@@ -20,12 +21,49 @@
 
 入・切は、設定のメニューのほかの項目と同じチェックの印にする（`check.svg`。[`components/menus.md`](components/menus.md)）。新しい形は作らない。
 
+## 状態の読み書き
+
+状態は `reducers/textbook-layout.js` がページを開いたときに決める。跡から入にしたものは記録して、次からはその記録で決める。
+
+### クラスを使ったことがある（`textbookLayout.classroomUsed`）
+
+次の跡が 1 つでもあれば使ったとみなし、`smalruby:classroomUsed` に `true` を書く。**一度書いたら消さない**
+（クラスから抜けても・ログアウトしても・「表示を最初に戻す」でも消さない）。キーは、それぞれの置き場のモジュールの定数を使う。
+
+| 跡 | 置き場 | だれ | いつ消えるか | 定数の場所 |
+|---|---|---|---|---|
+| `smalruby:classroomUsed` | localStorage | 生徒・先生 | 消さない | `reducers/textbook-layout.js` |
+| `smalruby:classroom`（参加中の記録） | localStorage（古い版は sessionStorage） | 生徒 | クラスから抜けると消える | `reducers/classroom.js` |
+| `smalruby:classroom:classSeatIds`（クラスごとの出席番号） | localStorage | 生徒 | 抜けても残る | `lib/classroom-class-seat-ids-storage.js` |
+| `smalruby:classroom:lastSeats`（前に座った席） | localStorage | 生徒 | 抜けても残る | `lib/classroom-last-seats-storage.js` |
+| `smalruby:lessonAssignmentConsent`（課題のレッスン） | localStorage | 生徒 | 残る（上限 50） | `lib/lessons/lesson-progress-sync.js` |
+| `smalruby:classroomTeacher`（先生のログインの記録） | localStorage | 先生 | ログアウト・復元の失敗で消える | `lib/classroom-teacher-session.js` |
+| `smalruby:classroomTeacherToken` | sessionStorage | 先生 | タブを閉じると消える | `lib/classroom-teacher-session.js` |
+| `smalruby:classroomTeacherPanelPosition` | localStorage | 先生 | 残る | `lib/classroom-teacher-panel.js` |
+| `smalruby:classroomNotifications` | localStorage | 先生 | 残る | `containers/use-teacher-notifications.js` |
+| `smalruby:sharedAuthorProfile` | localStorage | 先生 | 残る | `lib/shared-author-profile.js` |
+| `smalruby:classroom:standardSchool`（標準課題の学校の種類） | localStorage | 先生 | 残る | `lib/classroom-standard-school-storage.js` |
+| `smalruby:classroom:sharedRecommendLater`（推薦の［あとで］） | localStorage | 先生 | 残る | `lib/shared-recommend-later-storage.js` |
+| `smalruby:classroomOverallGrade:<クラス>`（総合の評価の設定） | localStorage | 先生 | 残る | `containers/use-overall-grade-settings.js` |
+| URL の `?classcode=` | URL | 生徒 | 参加で消費 | — |
+
+開いたあとは、生徒の参加（`SET_SESSION`）と先生のログイン（`SET_TEACHER_LOGGED_IN`）でも記録する。
+
+### 便利な機能（`textbookLayout.handyFeatures`）
+
+| `smalruby:handyFeatures` | バックパック（`smalrubyBackpack`。`lib/backpack-local-storage.js`） | 始めの状態 |
+|---|---|---|
+| `true` | どれでも | 入 |
+| `false` | どれでも | 切（人間が切にした・「表示を最初に戻す」。跡より優先する） |
+| 無い | 中身がある | 入。`true` を書く |
+| 無い | 空・無い | 切 |
+
 ## 困ったとき
 
 設定のメニューの「表示を最初に戻す」で、ひとつの操作で最初の画面に戻せる。
 
 - 戻すもの: 言語（ブラウザの言語）・色のモードとテーマ・ルビーのバージョン（v2）・表示モード（自動）・舞台の大きさ（中）・
-  ルビーのタブの文字の大きさ・命令一覧の開け閉め・便利な機能（切）・たたんだパレット（開く）。
+  ルビーのタブの文字の大きさ・命令一覧の開け閉め・便利な機能（切。`smalruby:handyFeatures` に `false` を書き、バックパックの跡で入に戻らないようにする）・たたんだパレット（開く）。
 - 残すもの: 作品・クラスの記録とログイン・ブロックの表示・自動置換・レッスンの進み。
 - 戻す前に確かめる（`window.confirm`）。
 

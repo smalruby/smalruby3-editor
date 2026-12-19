@@ -4,8 +4,7 @@ import costumePayload from './backpack/costume-payload';
 import soundPayload from './backpack/sound-payload';
 import spritePayload from './backpack/sprite-payload';
 import codePayload from './backpack/code-payload';
-
-const STORAGE_KEY = 'smalrubyBackpack';
+import {BACKPACK_STORAGE_KEY as STORAGE_KEY} from './backpack-local-storage';
 
 const includeLocalStorageUrls = item => Object.assign({}, item, {
     // scratch-storage uses `body` to determine the file type from its file extension

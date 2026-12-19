@@ -778,4 +778,5 @@ export {
     dismissSubmitReminder,
     selectRubyteeAvailable,
     selectStudentLesson,
+    STORAGE_KEY as CLASSROOM_SESSION_STORAGE_KEY,
 };

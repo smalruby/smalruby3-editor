@@ -6,7 +6,8 @@
  * localStorage so a teacher types it once.
  */
 
-const STORAGE_KEY = 'smalruby:sharedAuthorProfile';
+export const SHARED_AUTHOR_PROFILE_STORAGE_KEY = 'smalruby:sharedAuthorProfile';
+const STORAGE_KEY = SHARED_AUTHOR_PROFILE_STORAGE_KEY;
 
 /**
  * Load the remembered author profile.

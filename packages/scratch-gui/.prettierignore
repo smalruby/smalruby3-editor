@@ -358,6 +358,7 @@ src/lib/*
 !src/lib/auto-correct.js
 !src/lib/feedback-form.js
 !src/lib/backpack-mesh-v1-migration.js
+!src/lib/backpack-local-storage.js
 !src/lib/bug-report-api.js
 !src/lib/koshien-mock-config.js
 !src/lib/koshien-test-url.js
