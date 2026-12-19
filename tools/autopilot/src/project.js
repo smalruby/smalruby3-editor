@@ -927,6 +927,29 @@ async function listOpenIssuesByLabel(repo, q, token, deps = {}) {
 }
 
 /**
+ * 題に句を含む Issue を、開いた・閉じたの両方から search API で探す（読み取り・#4244）。
+ * ラベルに頼らないので、🙋 を外した・閉じた Issue も見つかる。新しいものから最大 50 件。PR は除き、本文は 1 行目
+ * （目印）だけを残す。search の索引は作ってからしばらく遅れるので、作ったばかりの Issue は
+ * {@link listOpenIssuesByLabel} と合わせて探す。句は言葉で当たるので、呼ぶ側で題か目印の完全一致で絞る。
+ * @param {string} repo `owner/name`
+ * @param {string} phrase 題に入る句（`"` を含めない）
+ * @param {string} token
+ * @param {{gh?: Function}} [deps]
+ * @returns {Promise<{number: number, title: string, state: string, firstLine: string, user: object}[]>}
+ */
+async function searchIssuesByTitle(repo, phrase, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const q = `repo:${repo} is:issue in:title "${String(phrase).replace(/"/g, '')}"`;
+    const out = await ghFn(
+        ['api', '-X', 'GET', 'search/issues', '-f', `q=${q}`, '-f', 'sort=created', '-f', 'order=desc', '-f', 'per_page=50',
+            '--jq', '.items[] | select(.pull_request | not) | {number, title, state, '
+                + 'firstLine: ((.body // "") | split("\\n")[0]), user: {login: .user.login, type: .user.type, id: .user.id}} | tojson'],
+        { token, caller: 'searchIssuesByTitle' },
+    );
+    return String(out || '').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+}
+
+/**
  * Issue にプレーンなコメントを投稿する（bot 名義）。
  * daemon が run 失敗で Blocked にするとき「何が起きたか・人間は何をすべきか」を残すのに使う
  * （#816。コメント無しで 🙋 だけ付くと人間が状況を把握できない）。
@@ -1548,7 +1571,7 @@ module.exports = {
     getIssueAuthorship,
     resolvePermissions,
     setTrustLog,
-    postIssueComment, createIssue, listOpenIssuesByLabel, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
+    postIssueComment, createIssue, listOpenIssuesByLabel, searchIssuesByTitle, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
     getBoardEnrichment, getHitlActivity, getHitlUnlabels, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,
