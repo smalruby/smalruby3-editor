@@ -5,7 +5,7 @@
 - **値の正は上流の CSS**（`git show v13.7.2:packages/scratch-gui/src/components/<部品>/<部品>.css`）。
 - 「実測」は撮影スクリプト（`tools/playwright-verify/capture-design-system.mjs` の `menu-bar`・`menu-file`・`menu-edit`・`menu-help`）で 1366×1024 の画面から取った計算済みの値。上流の CSS と同じなら「一致」と書く。
 - 項目・メニューの状態（ホバー・開いている・押せない）は共通部品の [`components/menus.md`](components/menus.md) に書いた。ここには並びと、メニューバーだけの部品を書く。
-- 見本: [`0101-menu-bar.png`](screenshots/0101-menu-bar.png)（スモウルビーの画面。「レッスン」「クラス」はスモウルビーの追加、「設定」の中身もスモウルビーで変えている。下の「スモウルビーの追加」）
+- 見本: [`0101-menu-bar.png`](screenshots/0101-menu-bar.png)（スモウルビーの、はじめて開いた端末の画面。「レッスン」はスモウルビーの追加。「クラス」もスモウルビーの追加だが、その端末が一度クラスを使ってから出るので、この見本には写らない（[`textbook-layout.md`](textbook-layout.md)）。「設定」の中身もスモウルビーで変えている。下の「スモウルビーの追加」）
 
 ## 上流の並び（`menu-bar/menu-bar.jsx`）
 
@@ -113,12 +113,12 @@
 | 追加 | 中身 | ファイル | マーカー |
 |---|---|---|---|
 | ロゴ | 画像をスモウルビーのロゴに替える（大きさは上流のまま）。日付でロゴを替える上流の仕組みを止める | `menu-bar.jsx` | `replace Scratch logos with Smalruby logo`・`remove time-travel logo switching` |
-| 設定の中身 | クラス管理・表示モード・v1 への切り替えなど | `settings-menu.jsx` | `classroom management menu`・`display mode menu`・`v1 switch prevention` |
-| 「?」のメニュー | チュートリアル・デバッグはメニューバーに並べず「?」のメニューの先頭に入れる。区切りで分けた 3 つのまとまり（チュートリアル・デバッグ / 不具合を知らせる / ウェルカム・スモウルビーについて・バージョン）。並びは `lib/help-menu.js` の `HELP_MENU_SECTIONS`（[`../menu-bar/README.md`](../menu-bar/README.md)）。「?」はいつも出す | `menu-bar.jsx`・`gui.jsx` | `help menu`・`about menu` |
+| 設定の中身 | クラス管理・表示モード・v1 への切り替え・便利な機能を使ってみる・クラスに参加・表示を最初に戻すなど（足した 3 つは `textbook-settings-items.jsx`） | `settings-menu.jsx` | `classroom management menu`・`display mode menu`・`v1 switch prevention` |
+| 「?」のメニュー | チュートリアル・デバッグはメニューバーに並べず「?」のメニューの先頭に入れる。区切りで分けた 3 つのまとまり（チュートリアル・デバッグ / 不具合を知らせる・フィードバック / ウェルカム・スモウルビーについて・プライバシーポリシー・バージョン）。並びは `lib/help-menu.js` の `HELP_MENU_SECTIONS`（[`../menu-bar/README.md`](../menu-bar/README.md)）。「?」はいつも出す | `menu-bar.jsx`・`gui.jsx` | `help menu`・`about menu` |
 | レッスン | 上流のチュートリアルの場所（区切りの間）に、同じ形（`.menu-bar-item.no-offset.hoverable` + `.help-icon`）で置く。文字のクラスは `.learn-label`（上流の `.tutorials-label` の名前を変えたもの。`@media (max-width: 1024px)` の規則も同じ） | `menu-bar.jsx`・`menu-bar.css` | `lessons button` |
 | 2 本目の区切りと右のまとまり | レッスンのあとに 2 本目の `Divider` を置き、その後ろに新しい `.file-group` を作って、下のメッシュ・smalrubot・クラス・甲子園を並べる | `menu-bar.jsx` | マーカー無し |
 | メッシュ | メッシュの拡張を読み込んだときだけ出るメニュー。2 本目の区切りのあとの `.file-group` に、チュートリアル・デバッグと同じ `.menu-bar-item.no-offset.hoverable`（余白 `0 0.25rem`）で置く（`.mesh-icon` 21px・余白は上流の `.help-icon` と同じ `0 .25rem 0 0`・`.mesh-v2-domain` など） | `menu-bar.jsx`・`menu-bar.css` | `meshV2 menu`（`menu-bar.css`。`menu-bar.jsx` はマーカー無し） |
-| クラス・先生のメニュー | クラスのボタン（同じ `.file-group` の中の `.menu-bar-item.no-offset.hoverable`。余白 `0 0.25rem` で、となりのメッシュ・smalrubot とそろえる）と、先生がログインしているときのメニュー（`.teacher-menu`: 外の余白 `0 .25rem`・余白 `0 0.5rem`） | `menu-bar.jsx`・`menu-bar.css` | `classroom button`・`classroom teacher menu` |
+| クラス・先生のメニュー | クラスのボタン（その端末が一度クラスを使ってから出す。同じ `.file-group` の中の `.menu-bar-item.no-offset.hoverable`。余白 `0 0.25rem` で、となりのメッシュ・smalrubot とそろえる）と、先生がログインしているときのメニュー（`.teacher-menu`: 外の余白 `0 .25rem`・余白 `0 0.5rem`） | `menu-bar.jsx`・`menu-bar.css` | `classroom button`・`classroom teacher menu` |
 | 保存の状態 | `.save-status`（0.75rem・白・不透明度 0.9）。Google ドライブの保存の失敗は `.save-directly-button-auth-error`（オレンジで点滅） | `menu-bar.css` | `Google Drive save status`・`improved auth_error UX` |
 | 読み取り専用の題 | Google ドライブの読み取り専用のプロジェクトでは題を押せない（`.title-field:disabled`: 枠を実線・不透明度 0.7） | `project-title-input.css` | `read-only project title for Google Drive` |
 | 新しい版のお知らせ | 緑の吹き出し（`.update-tooltip`: 地 `$ui-green`・ホバー `$ui-green-2`・角丸 0.5rem） | `menu-bar.css` | `version update notification` |

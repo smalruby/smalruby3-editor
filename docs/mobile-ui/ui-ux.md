@@ -50,7 +50,7 @@ const NARROW_SCREEN_QUERY = '(max-width: 743px), (max-width: 950px) and (max-hei
 | ----------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------ |
 | `src/playground/index.css`                      | iPad portrait min-width relax                | `body` の `min-width: 1024px` を 744〜1023px で解除し、横スクロールを抑止 |
 | `src/components/gui/gui.css`                    | iPad portrait narrow desktop layout          | `editor-wrapper` の `flex-basis` を緩めて、stage 列が 250px 程度に収まるようにする |
-| `src/components/gui/gui.css`                    | iPad portrait legal links cleanup            | フィードバックリンク + セパレータを非表示にして上部メニューの幅を確保     |
+| `src/components/gui/gui.css`                    | iPad portrait legal links cleanup            | コードの上のリンク（いまは「不具合を報告」だけ）を非表示にして上部メニューの幅を確保 |
 | `src/components/gui/gui.jsx`                    | iPad portrait narrow desktop stage size      | `stageSize` を `'small'` に強制                                          |
 | `src/components/gui/gui.css`                    | narrow-height vertical chrome compression    | `max-height: 800px` (= iPad landscape など) で `body-wrapper` を 2.5rem 圧縮、`tab-list` を 36px に下げる |
 | `src/components/menu-bar/menu-bar.css`          | narrow-height menu bar compression           | `max-height: 800px` で menu-bar を 48→40px に圧縮                        |
@@ -311,7 +311,7 @@ iPad は `useIsNarrowScreen` の閾値超え (短辺 ≥ 744 かつ高さ > 500)
 
 - `min-width: 1024px` の制約を解除し、横スクロール禁止
 - `editor-wrapper` の flex を緩めて stage 列 (~250px) に収める
-- フィードバックリンクなど狭幅で破綻するメニュー上の付帯リンクは隠す
+- コードの上の付帯リンク（いまは「不具合を報告」だけ。フィードバックとプライバシーポリシーは「?」メニュー）は狭幅で破綻するので隠す
 - `stageSize` は `'small'` 強制 (gui.jsx 内の Smalruby マーカー)
 
 → ブロック編集 + スプライト + ステージの三分割が、横スクロールなしで成立する。
