@@ -170,6 +170,7 @@ const TeacherNotifications = ({
     isOpen,
     notifications,
     unreadCount,
+    onClose,
     onMarkAllRead,
     onOpenLink,
     onShowAll,
@@ -180,16 +181,11 @@ const TeacherNotifications = ({
     // 外側のクリックと Esc で閉じる。ほかのメニューと同じ use-dismiss-menu.js に寄せる（#4335）。
     // Esc ではフォーカスをベルへ戻し、⋮ のメニューが開いていれば先にそちらを閉じる（#3484）。
     // ベルとパネルは並んで置くので（包む要素を足すと見た目が変わる）、2 つの ref を渡す。
-    // 開け閉めは親の isOpen / onToggle なので、閉じるときだけ onToggle を呼ぶ関数を setOpen の代わりに渡す。
+    // 開け閉めは親の isOpen なので、setOpen の代わりに親の閉じる関数（onClose）を渡す。
+    // 何度呼ばれても閉じたままになる（onToggle だと、続けて呼ばれたときに開き直す）。
     const bellRef = useRef(null);
     const panelRef = useRef(null);
-    const setOpen = useCallback(
-        (next) => {
-            if (!next && isOpen) onToggle();
-        },
-        [isOpen, onToggle],
-    );
-    useDismissMenu(isOpen, setOpen, [bellRef, panelRef], { opener: bellRef });
+    useDismissMenu(isOpen, onClose, [bellRef, panelRef], { opener: bellRef });
 
     return (
         <React.Fragment>
@@ -249,6 +245,7 @@ TeacherNotifications.propTypes = {
     isOpen: PropTypes.bool.isRequired,
     notifications: PropTypes.arrayOf(PropTypes.object).isRequired,
     unreadCount: PropTypes.number.isRequired,
+    onClose: PropTypes.func.isRequired,
     onMarkAllRead: PropTypes.func.isRequired,
     onOpenLink: PropTypes.func.isRequired,
     onShowAll: PropTypes.func.isRequired,

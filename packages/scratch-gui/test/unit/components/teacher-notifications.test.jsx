@@ -21,6 +21,7 @@ const defaultProps = () => ({
     isOpen: false,
     notifications: [],
     unreadCount: 0,
+    onClose: jest.fn(),
     onMarkAllRead: jest.fn(),
     onOpenLink: jest.fn(),
     onShowAll: jest.fn(),
@@ -136,6 +137,7 @@ describe('TeacherNotifications (EPIC #1111)', () => {
                             isOpen={isOpen}
                             notifications={many(1)}
                             unreadCount={1}
+                            onClose={() => setOpen(false)}
                             onToggle={() => setOpen((v) => !v)}
                         />
                     </TeacherEscapeScope>
@@ -186,6 +188,7 @@ describe('TeacherNotifications (EPIC #1111)', () => {
                         isOpen={isOpen}
                         notifications={many(2)}
                         unreadCount={2}
+                        onClose={() => setOpen(false)}
                         onToggle={() => setOpen((v) => !v)}
                     />
                 </div>
@@ -213,10 +216,21 @@ describe('TeacherNotifications (EPIC #1111)', () => {
         expect(screen.queryByTestId('classroom-notifications-panel')).toBeNull();
     });
 
-    test('閉じているときの外側のクリックでは onToggle を呼ばない (#4335)', () => {
+    test('閉じているときの外側のクリックでは onClose も onToggle も呼ばない (#4335)', () => {
+        const onClose = jest.fn();
         const onToggle = jest.fn();
-        renderNotifications({ onToggle });
+        renderNotifications({ onClose, onToggle });
         fireEvent.mouseDown(document.body);
+        expect(onClose).not.toHaveBeenCalled();
+        expect(onToggle).not.toHaveBeenCalled();
+    });
+
+    test('外側のクリックでは onToggle ではなく onClose を呼ぶ (#4335)', () => {
+        const onClose = jest.fn();
+        const onToggle = jest.fn();
+        renderNotifications({ isOpen: true, onClose, onToggle });
+        fireEvent.mouseDown(document.body);
+        expect(onClose).toHaveBeenCalledTimes(1);
         expect(onToggle).not.toHaveBeenCalled();
     });
 });
