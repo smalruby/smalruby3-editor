@@ -455,7 +455,13 @@ const LessonCompletedToast = ({
                         {intl.formatMessage(messages.skipDetail, { number: skip.lessonNumber })}
                     </div>
                 )}
-                <div className={styles.actions}>
+                {/* クイズ・じゅんびチェックの帯は中がスクロールする。ボタンの行は帯の下に固定し、まちがいが多くて帯が
+                    伸びても「次のレッスンへ」「もう少し見る」が初めから見えるようにする（#4278・CSS の .with-quiz .actions） */}
+                <div
+                    className={styles.actions}
+                    data-testid="lesson-completed-toast-actions"
+                    data-pinned={quiz || readiness ? 'true' : 'false'}
+                >
                     {assignmentCleared && onSubmitAssignment ? (
                         <button
                             type="button"
