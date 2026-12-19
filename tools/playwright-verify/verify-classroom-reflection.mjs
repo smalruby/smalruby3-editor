@@ -4,6 +4,7 @@
  * 課題の一覧の［▶ ふりかえり］から開き、提出済み・返却（長いコメント）・未提出が混ざった単元で、
  *   - モーダルがビューポートに収まり、本文とページがスクロールしないか
  *   - ［次へ］と下の小さな画像の列の下端がビューポートの中か
+ *   - ステージの画像（未提出は「未提出」の枠）の高さが 140px 以上か（844x390 の返却の回でも・#4102）
  * を測る。生徒の画面なので 1 つでも超えたら exit 1。
  * classroom API は route interception でスタブするので、dev server だけが前提。スクショは tmp/classroom-reflection-*.png。
  *
@@ -26,6 +27,9 @@ const VIEWPORTS = (process.env.VIEWPORTS || '1300x600,844x390').split(',').map((
     const [width, height] = v.split('x').map(Number);
     return { width, height };
 });
+
+// ステージとプログラムの画像に残す高さの下限（844x390 の返却の回でも作品が見える・#4102）
+const MIN_IMAGE_HEIGHT = 140;
 
 const DAY = 24 * 60 * 60 * 1000;
 const lessonDay = (offset) => new Date(Date.now() + offset * DAY).toISOString();
@@ -122,6 +126,15 @@ const measure = (page) =>
             page: [se.scrollHeight, se.clientHeight],
             next: bottom('[data-testid="reflection-next"]'),
             strip: bottom('[data-testid="reflection-strip"]'),
+            // 本文（classroom-modal）の下端。外の枠が画面に収まっても、本文がはみ出すことがある（#4102 で 6px 出ていた）
+            bodyBottom: Math.round(modal.getBoundingClientRect().bottom),
+            // ステージの画像（未提出なら「未提出」の枠）の高さ
+            image: (() => {
+                const el = document.querySelector(
+                    '[data-testid="reflection-stage-image"], [data-testid="reflection-not-submitted"]',
+                );
+                return el ? Math.round(el.getBoundingClientRect().height) : null;
+            })(),
         };
     });
 
@@ -131,6 +144,10 @@ const judge = async (page, name, shot, docName) => {
     const ok =
         m.frame.top >= 0 &&
         m.frame.bottom <= m.vh &&
+        m.bodyBottom <= m.vh &&
+        // 低い画面（844x390）でも作品が見える高さを残す（#4102）
+        m.image !== null &&
+        m.image >= MIN_IMAGE_HEIGHT &&
         m.frame.right <= m.vw &&
         m.body[0] <= m.body[1] &&
         m.page[0] <= m.page[1] &&
@@ -140,8 +157,8 @@ const judge = async (page, name, shot, docName) => {
         m.strip <= m.vh;
     if (!ok) failed++;
     console.log(
-        `${ok ? 'PASS' : 'FAIL'} ${m.vw}x${m.vh} ${name} — modal ${m.frame.top}-${m.frame.bottom} ` +
-            `body(classroom-modal) ${m.body.join('/')} page ${m.page.join('/')} next ${m.next} strip ${m.strip}`,
+        `${ok ? 'PASS' : 'FAIL'} ${m.vw}x${m.vh} ${name} — modal ${m.frame.top}-${m.frame.bottom} (body bottom ${m.bodyBottom}) ` +
+            `body(classroom-modal) ${m.body.join('/')} page ${m.page.join('/')} next ${m.next} strip ${m.strip} image ${m.image}`,
     );
     await page.screenshot({ path: resolve(SHOT_DIR, `classroom-reflection-${m.vw}x${m.vh}-${shot}.png`) });
     if (DOCS_SHOTS && docName && m.vw === 1300) {
@@ -185,6 +202,15 @@ for (const viewport of VIEWPORTS) {
     await page.locator('[data-testid="reflection-stage-image"]').waitFor({ timeout: 10000 });
     await page.waitForTimeout(500);
     await judge(page, 'returned (stage + program + long comment)', 'returned', '0387-student-reflection.png');
+    // 低い画面では、たたんだコメントを［全部見る］で開いても、画面の高さは変わらない（全文は画像の上に重ねる）
+    const toggle = page.locator('[data-testid="reflection-comment-toggle"]');
+    if (await toggle.isVisible()) {
+        await toggle.click();
+        await page.waitForTimeout(200);
+        await judge(page, 'returned (comment opened)', 'returned-comment-open', null);
+        await toggle.click();
+        await page.waitForTimeout(200);
+    }
     await page.locator('[data-testid="reflection-sprite-1"]').click();
     await page.waitForTimeout(200);
     await judge(page, 'returned (second sprite)', 'returned-sprite', null);

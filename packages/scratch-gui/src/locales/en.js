@@ -2753,6 +2753,8 @@ export default {
     'gui.classroom.reflection.notSubmitted': 'Not submitted',
     'gui.classroom.reflection.thumbNotSubmitted': 'Not submitted',
     'gui.classroom.reflection.teacherComment': "Teacher's comment",
+    'gui.classroom.reflection.commentOpen': 'Show all',
+    'gui.classroom.reflection.commentFold': 'Show less',
     'gui.classroom.reflection.prev': '◀ Previous',
     'gui.classroom.reflection.next': 'Next ▶',
     'gui.classroom.reflection.thumb': '{position}: {name}',
