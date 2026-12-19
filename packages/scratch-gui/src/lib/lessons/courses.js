@@ -8557,7 +8557,7 @@ const info1H6Lesson1 = defineLesson({
             task: challengeMessage('info1-h6-l1-join', 'task'),
             setup: { code: H6_JOIN_START },
             steps: withTitles('info1-h6-l1-join', [
-                { target: HINT_TARGETS.RUBY_EDITOR, focus: h6RubyLine(8), ruby: H6_JOIN_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h6RubyLine(2), ruby: H6_JOIN_START_JA },
                 { target: HINT_TARGETS.RUBY_EDITOR, focus: h6RubyLine(8), ruby: H6_JOIN_JA },
                 H6_RUN,
             ]),

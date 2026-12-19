@@ -39,7 +39,7 @@ export const ja = {
     [`${JOIN}task`]:
         'いまのプログラムは、冊数がいちばん多い町を表示するよ。でも人口の多い町は、冊数も多くなりやすい。\n人口の表 Jinko を町の番号で引いて、1 人あたりの冊数がいちばん多い町を表示しよう',
     [`${JOIN}step1`]:
-        'Jinko[1] は町 1 の人口（千人）。人口の表は町の番号の順、貸し出しの記録は別の順なので、i 件目の町の人口は Jinko[i] ではなく Jinko[Machi[i]] で引くよ。',
+        '(02) の Jinko は町 1〜5 の人口（千人）で、Jinko[1] が町 1。人口の表は町の番号の順、貸し出しの記録は別の順なので、i 件目の町の人口は Jinko[i] ではなく Jinko[Machi[i]] で引くよ。',
     [`${JOIN}step2`]:
         '(08) に hitori = Kashi[i] / Jinko[Machi[i]] を入れ、もし と saidai = の行の Kashi[i] を hitori に書きかえよう。',
     [`${JOIN}step3`]: '▶ を押して動かそう。町 3 の 3 が表示されたらできた。',
@@ -133,7 +133,7 @@ export const jaHira = {
     [`${JOIN}task`]:
         'いまの プログラムは、さっすうが いちばん おおい まちを ひょうじするよ。でも じんこうの おおい まちは、さっすうも おおく なりやすい。\nじんこうの ひょう Jinko を まちの ばんごうで ひいて、1 にん あたりの さっすうが いちばん おおい まちを ひょうじしよう',
     [`${JOIN}step1`]:
-        'Jinko[1] は まち 1 の じんこう（せんにん）。じんこうの ひょうは まちの ばんごうの じゅん、かしだしの きろくは べつの じゅんなので、i けんめの まちの じんこうは Jinko[i] では なく Jinko[Machi[i]] で ひくよ。',
+        '(02) の Jinko は まち 1〜5 の じんこう（せんにん）で、Jinko[1] が まち 1。じんこうの ひょうは まちの ばんごうの じゅん、かしだしの きろくは べつの じゅんなので、i けんめの まちの じんこうは Jinko[i] では なく Jinko[Machi[i]] で ひくよ。',
     [`${JOIN}step2`]:
         '(08) に hitori = Kashi[i] / Jinko[Machi[i]] を いれ、もし と saidai = の ぎょうの Kashi[i] を hitori に かきかえよう。',
     [`${JOIN}step3`]: '▶ を おして うごかそう。まち 3 の 3 が ひょうじされたら できた。',
@@ -230,7 +230,7 @@ export const en = {
     [`${JOIN}task`]:
         'This program shows the town that lent the most books. But a town with more people tends to lend more books.\nLook up the population table Jinko by the town number, and show the town that lent the most books per person',
     [`${JOIN}step1`]:
-        'Jinko[1] is the population of town 1 (thousands). The population table is in town order but the records are not, so the population of the town of the i-th record is Jinko[Machi[i]], not Jinko[i].',
+        'Jinko in line (02) holds the population of towns 1 to 5 (thousands), and Jinko[1] is town 1. The population table is in town order but the records are not, so the population of the town of the i-th record is Jinko[Machi[i]], not Jinko[i].',
     [`${JOIN}step2`]:
         'Put hitori = Kashi[i] / Jinko[Machi[i]] in line (08), and change Kashi[i] in the もし line and the saidai = line to hitori.',
     [`${JOIN}step3`]: 'Press ▶ to run it. When it shows 3 (town 3), you have done it.',

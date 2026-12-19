@@ -133,7 +133,7 @@ describe('情報Ⅰ H6 "リストでデータを探して整理しよう" (#3685
     test.each([
         ['info1-h6-l1-search', 0, '表示する(Kashi[3])'],
         ['info1-h6-l1-search', 1, 'もし Machi[i] == 3 ならば:'],
-        ['info1-h6-l1-join', 0, 'もし Kashi[i] > saidai ならば:'],
+        ['info1-h6-l1-join', 0, 'Jinko = [20, 50, 10, 40, 30]'],
         ['info1-h6-l1-join', 1, 'hitori = Kashi[i] / Jinko[Machi[i]]'],
         ['info1-h6-l1-missing', 0, 'Akarusa = [30, 40, -1, 50, -1, 40]'],
         ['info1-h6-l1-missing', 1, 'もし Akarusa[i] != -1 ならば:'],
