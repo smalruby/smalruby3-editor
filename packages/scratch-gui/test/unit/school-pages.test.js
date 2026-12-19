@@ -402,6 +402,52 @@ describe('school pages (school/src/build.mjs)', () => {
             expect(printCss(html)).toContain('.mail pre{max-height:none}');
         });
 
+        // 印刷では表を横に動かせないので、紙の幅（A4 縦で約 620px）に収める。宛先の表は min-width:780px で、
+        // 全部の機能を選ぶと約 973px あり、右の列（「何に使うか」「要るとき」）が切れていた
+        test.each(pages)('%s fits the wide tables in the width of the paper', (_name, html) => {
+            const css = printCss(html);
+            expect(css).toContain('.scroll{overflow:visible}');
+            expect(css).toContain('table.net,.hosts{min-width:0}');
+            expect(css).not.toContain('@page');
+        });
+
+        test.each(pages)('%s lets the method and the port wrap only between words in print', (_name, html) => {
+            const css = printCss(html);
+            expect(css).toContain('.hosts td.nowrap{white-space:normal}');
+            expect(css).toContain('.hosts .word{white-space:nowrap}');
+            // 画面では 1 行のまま（印刷の CSS の外で .nowrap を外さない）
+            expect(html).toContain('.nowrap{white-space:nowrap}');
+            const rows = [...html.matchAll(/<tr[^>]*><td><code class="host[^"]*">[\s\S]*?<\/tr>/g)].map((m) => m[0]);
+            expect(rows.length).toBeGreaterThan(0);
+            rows.forEach((row) => {
+                const cells = [...row.matchAll(/<td class="nowrap">(.*?)<\/td>/g)].map((m) => m[1]);
+                expect(cells).toHaveLength(2);
+                cells.forEach((inner) =>
+                    expect(inner).toMatch(
+                        /^<span class="word">[^<]+<\/span>(<wbr><span class="word">[^<]+<\/span>)*$/,
+                    ),
+                );
+            });
+        });
+
+        test('the method and the port are split after a 「・」 and before a 「（」, keeping the letters', () => {
+            const out = callBuild(
+                "['HTTPS', 'HTTPS・WebSocket（wss）', '20110・20111', 'WebSocket（パソコンの中だけ）'].map(b.wordsHtml)",
+            );
+            expect(out).toEqual([
+                '<span class="word">HTTPS</span>',
+                '<span class="word">HTTPS・</span><wbr><span class="word">WebSocket</span><wbr><span class="word">（wss）</span>',
+                '<span class="word">20110・</span><wbr><span class="word">20111</span>',
+                '<span class="word">WebSocket</span><wbr><span class="word">（パソコンの中だけ）</span>',
+            ]);
+            expect(out.map((h) => h.replace(/<[^>]+>/g, ''))).toEqual([
+                'HTTPS',
+                'HTTPS・WebSocket（wss）',
+                '20110・20111',
+                'WebSocket（パソコンの中だけ）',
+            ]);
+        });
+
         test('the setup page keeps the words of the inquiry when the button is not printed', () => {
             const html = readPage('index.html');
             expect(html).toContain(
