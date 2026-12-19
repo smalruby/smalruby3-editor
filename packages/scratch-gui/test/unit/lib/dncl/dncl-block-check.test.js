@@ -7,14 +7,20 @@ import { createIntl } from 'react-intl';
 import {
     japaneseBlockErrors,
     joinsStringAndNumber,
+    LIST_PLUS_ASSIGN_ERROR_ID,
+    listPlusAssignExample,
     MULTIPLE_ASSIGNMENT_ERROR_ID,
     multipleAssignmentExample,
+    RANDOM_LITERAL_ERROR_ID,
+    randomLiteralOf,
     stringPlusNumberExample,
     STRING_PLUS_NUMBER_ERROR_ID,
     withStringPlusNumberIds,
 } from '../../../../src/lib/dncl/dncl-block-check';
 import { loadPrism } from '../../../../src/lib/prism-parser';
+import en from '../../../../src/locales/en';
 import ja from '../../../../src/locales/ja';
+import jaHira from '../../../../src/locales/ja-Hira';
 import { makeConverter, makeSpriteTarget } from '../../helpers/ruby-roundtrip-helper';
 
 beforeAll(() => loadPrism());
@@ -194,5 +200,108 @@ describe('multipleAssignmentExample', () => {
 
     test.each(['a = 1', '表示する(a, b)', 'もし a == b ならば:', 'a, b == c'])('%s is not one', (line) => {
         expect(multipleAssignmentExample(line)).toBeNull();
+    });
+});
+
+// `乱数(0)` is right in Ruby (`rand(0)`), but has no block: the Japanese tab tells it with `乱数`,
+// not with the `rand(0)` and "write rand" of the converter (issue #4105).
+describe('randomLiteralOf', () => {
+    test.each([
+        ['表示する(乱数(0))', { n: '0', decimal: true }],
+        ['表示する(乱数(0.5))', { n: '0.5', decimal: true }],
+        ['表示する(乱数(-0.5))', { n: '-0.5', decimal: true }],
+        ['a = 乱数(-5)', { n: '-5', decimal: false }],
+        ['a = 乱数(1.5)', { n: '1.5', decimal: false }],
+        ['a = 乱数(10.0)', { n: '10.0', decimal: false }],
+        ['a = 乱数(10) + 乱数( 0 )', { n: '0', decimal: true }],
+    ])('%s', (line, found) => {
+        expect(randomLiteralOf(line)).toEqual(found);
+    });
+
+    test.each([['a = 乱数(10)'], ['a = 乱数(n)'], ['a = 乱数()'], ['表示する("乱数(0)")'], ['a = 乱数(1..10)']])(
+        'not %s',
+        (line) => {
+            expect(randomLiteralOf(line)).toBeNull();
+        },
+    );
+
+    test.each([
+        [
+            ja,
+            '0',
+            'yes',
+            '乱数(0) は使えません。乱数(n) の n は 1 以上の整数にします。小数がほしいときは 乱数() と書きます。',
+        ],
+        [ja, '-5', 'no', '乱数(-5) は使えません。乱数(n) の n は 1 以上の整数にします。'],
+        [
+            jaHira,
+            '0',
+            'yes',
+            '乱数(0) は つかえません。乱数(n) の n は 1 いじょうの せいすうに します。しょうすうが ほしい ときは 乱数() と かきます。',
+        ],
+        [
+            en,
+            '0',
+            'yes',
+            '乱数(0) cannot be used. The n of 乱数(n) must be an integer of 1 or more. To get a decimal, write 乱数().',
+        ],
+    ])('the words of the Japanese tab (%#)', (messages, n, decimal, words) => {
+        const id = 'gui.rubyTab.dnclRandomLiteralError';
+        expect(createIntl({ locale: 'ja', messages }).formatMessage({ id }, { n, decimal })).toBe(words);
+    });
+
+    test('the error of the converter gets the id on its Japanese line', async () => {
+        const errors = await errorsOf('a = 1\n表示する(乱数(0))');
+        expect(errors).toHaveLength(1);
+        expect(errors[0]).toMatchObject({
+            row: 1,
+            id: RANDOM_LITERAL_ERROR_ID,
+            random: { n: '0', decimal: true },
+        });
+    });
+});
+
+// `Data += [3]` is told with `を追加する`, not with the `@_array_Data_.push(3)` of the converter (issue #4107).
+describe('listPlusAssignExample', () => {
+    test.each([
+        ['Data += [3]', 'Data に 3 を追加する'],
+        ['Data += [a + 1, 2]', 'Data に a + 1 を追加する'],
+        ['(02) ｜ Data += ["a", "b"]  # 足す', 'Data に "a" を追加する'],
+        ['Data += [配列[0]]', 'Data に 配列[0] を追加する'],
+    ])('%j', (line, example) => {
+        expect(listPlusAssignExample(line)).toEqual({ example });
+    });
+
+    test.each([['Data += []'], ['Data -= [3]'], ['Data += [1] + [2]'], ['a += 1'], ['Data = [3]']])(
+        '%j is not one',
+        (line) => {
+            expect(listPlusAssignExample(line)).toBeNull();
+        },
+    );
+
+    test('the error of the converter gets the id on its Japanese line, without the Ruby names', async () => {
+        const errors = await errorsOf('Data = [1, 2]\nData += [3]');
+        expect(errors).toHaveLength(1);
+        expect(errors[0]).toMatchObject({ row: 1, id: LIST_PLUS_ASSIGN_ERROR_ID, example: 'Data に 3 を追加する' });
+    });
+
+    test.each([
+        [
+            ja,
+            '「+=」では、配列に配列を足せません。要素を足すときは、「を追加する」で 1 つずつ足してください（例: Data に 3 を追加する）。',
+        ],
+        [
+            jaHira,
+            '「+=」では、はいれつにはいれつをたせません。ようそをたすときは、「を追加する」で 1 つずつたしてください（れい: Data に 3 を追加する）。',
+        ],
+        [
+            en,
+            'An array cannot be added to an array with "+=". To add an element, add the elements one by one with "を追加する" (e.g. Data に 3 を追加する).',
+        ],
+    ])('the words of the Japanese tab (%#)', (messages, words) => {
+        const id = 'gui.rubyTab.dnclListPlusAssignError';
+        expect(
+            createIntl({ locale: 'ja', messages }).formatMessage({ id }, { example: 'Data に 3 を追加する' }),
+        ).toBe(words);
     });
 });

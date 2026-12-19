@@ -190,6 +190,22 @@ class Sequencer {
         }
         // Save the current block ID to notice if we did control flow.
         while ((currentBlockId = thread.peekStack())) {
+            // === Smalruby: Start of step run ===
+            // The step run of the Ruby tab (src/smalruby/step-run) stops a thread before its next
+            // block: it yields for the tick without running the block.
+            const stepRun = this.runtime._smalrubyStepRun;
+            if (stepRun && stepRun.active && !stepRun.beforeBlock(thread, currentBlockId)) {
+                thread.status = Thread.STATUS_YIELD_TICK;
+                return;
+            }
+            // === Smalruby: End of step run ===
+            // === Smalruby: Start of ran blocks ===
+            // The Ruby tab lights the lines of the blocks that ran in a frame, not only the blocks
+            // the threads wait on between the frames (a loop without a wait runs its inner blocks
+            // within a frame).
+            const ranBlock = this.runtime._smalrubyRanBlock;
+            if (ranBlock) ranBlock(thread, currentBlockId);
+            // === Smalruby: End of ran blocks ===
             let isWarpMode = thread.peekStackFrame().warpMode;
             if (isWarpMode && !thread.warpTimer) {
                 // Initialize warp-mode timer if it hasn't been already.

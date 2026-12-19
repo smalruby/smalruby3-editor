@@ -190,6 +190,15 @@ describe('DnclRuntimeWarnings', () => {
         notRun.warnings.dispose();
     });
 
+    test('keeps the checks a run of the Ruby tab turned on when it watches no run (#2915)', () => {
+        const { runtime, warnings } = setup();
+        RuntimeChecks.of(runtime).enable();
+        warnings.stopChecks();
+        expect(RuntimeChecks.of(runtime).enabled).toBe(true);
+        RuntimeChecks.of(runtime).disable();
+        warnings.dispose();
+    });
+
     test('takes the wavy lines off when cleared and draws them again on the next violation', () => {
         const { converter, monaco, ruby, sourceMap, violate, warnings } = setup();
         warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM });

@@ -5,6 +5,8 @@ import React from 'react';
 import { IntlProvider } from 'react-intl';
 import MobileModeNotice, {
     DISMISS_STORAGE_KEY,
+    NOTICE_OFFSET_VAR,
+    NOTICE_OPEN_CLASS,
 } from '../../../src/components/mobile-mode-notice/mobile-mode-notice.jsx';
 
 const renderWithIntl = (ui) =>
@@ -74,5 +76,65 @@ describe('MobileModeNotice (Issue #865)', () => {
         );
         expect(queryByTestId('mobile-mode-notice')).not.toBeInTheDocument();
         expect(window.localStorage.getItem(DISMISS_STORAGE_KEY)).toBe('true');
+    });
+
+    // Issue #4130: お知らせは fixed で画面の上に出るので、ルビー（日本語）タブのツールバーを覆う。
+    // 出ているあいだは body に印と、お知らせの下端の高さを CSS 変数で出し、mobile-gui.css がエディタを下げる。
+    describe('offset for the editor under the notice (Issue #4130)', () => {
+        afterEach(() => {
+            document.body.classList.remove(NOTICE_OPEN_CLASS);
+            document.documentElement.style.removeProperty(NOTICE_OFFSET_VAR);
+        });
+
+        test('marks the body and sets the offset from the bottom of the notice while shown', () => {
+            const spy = jest
+                .spyOn(window.HTMLElement.prototype, 'getBoundingClientRect')
+                .mockReturnValue({ top: 8, bottom: 60.4, left: 0, right: 0, width: 0, height: 52.4 });
+            try {
+                renderWithIntl(<MobileModeNotice />);
+                expect(document.body.classList.contains(NOTICE_OPEN_CLASS)).toBe(true);
+                // 下端（61px に切り上げ）+ すき間 8px
+                expect(document.documentElement.style.getPropertyValue(NOTICE_OFFSET_VAR)).toBe('69px');
+            } finally {
+                spy.mockRestore();
+            }
+        });
+
+        test('removes the mark and the offset when the notice is dismissed', () => {
+            const { getByTestId } = renderWithIntl(<MobileModeNotice />);
+            expect(document.body.classList.contains(NOTICE_OPEN_CLASS)).toBe(true);
+            fireEvent.click(getByTestId('mobile-mode-notice-close'));
+            expect(document.body.classList.contains(NOTICE_OPEN_CLASS)).toBe(false);
+            expect(document.documentElement.style.getPropertyValue(NOTICE_OFFSET_VAR)).toBe('');
+        });
+
+        test('removes the mark when unmounted (leaving smartphone mode)', () => {
+            const { unmount } = renderWithIntl(<MobileModeNotice />);
+            unmount();
+            expect(document.body.classList.contains(NOTICE_OPEN_CLASS)).toBe(false);
+            expect(document.documentElement.style.getPropertyValue(NOTICE_OFFSET_VAR)).toBe('');
+        });
+
+        test('removes the mark and the offset when lesson mode starts while the notice is shown', () => {
+            const { rerender } = renderWithIntl(<MobileModeNotice lessonModeActive={false} />);
+            expect(document.body.classList.contains(NOTICE_OPEN_CLASS)).toBe(true);
+            rerender(
+                <IntlProvider locale="en" messages={{}}>
+                    <MobileModeNotice lessonModeActive />
+                </IntlProvider>,
+            );
+            expect(document.body.classList.contains(NOTICE_OPEN_CLASS)).toBe(false);
+            expect(document.documentElement.style.getPropertyValue(NOTICE_OFFSET_VAR)).toBe('');
+        });
+
+        test('does not mark the body when previously dismissed or in lesson mode', () => {
+            window.localStorage.setItem(DISMISS_STORAGE_KEY, 'true');
+            const first = renderWithIntl(<MobileModeNotice />);
+            expect(document.body.classList.contains(NOTICE_OPEN_CLASS)).toBe(false);
+            first.unmount();
+            window.localStorage.clear();
+            renderWithIntl(<MobileModeNotice lessonModeActive />);
+            expect(document.body.classList.contains(NOTICE_OPEN_CLASS)).toBe(false);
+        });
     });
 });

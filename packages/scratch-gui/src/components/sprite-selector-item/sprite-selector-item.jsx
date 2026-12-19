@@ -7,6 +7,9 @@ import contextMenuStyles from '../context-menu/context-menu.css';
 import {DangerousMenuItem, MenuItem} from '../context-menu/context-menu.jsx';
 import {FormattedMessage} from 'react-intl';
 import * as ContextMenu from '@radix-ui/react-context-menu';
+// === Smalruby: Start of runtime warning badges ===
+import RuntimeWarningBadge from '../runtime-warning-badge/runtime-warning-badge.jsx';
+// === Smalruby: End of runtime warning badges ===
 
 const SpriteSelectorItem = props => {
     useEffect(() => {
@@ -61,6 +64,12 @@ const SpriteSelectorItem = props => {
                             <div className={styles.spriteDetails}>{props.details}</div>
                         ) : null}
                     </div>
+                    {/* === Smalruby: Start of runtime warning badges === */}
+                    <RuntimeWarningBadge
+                        corner
+                        count={props.runtimeWarningCount}
+                    />
+                    {/* === Smalruby: End of runtime warning badges === */}
                     {(props.selected && props.onDeleteButtonClick) ? (
                         <DeleteButton
                             className={styles.deleteButton}
@@ -126,6 +135,9 @@ SpriteSelectorItem.propTypes = {
     onPointerEnter: PropTypes.func,
     onPointerLeave: PropTypes.func,
     preventContextMenu: PropTypes.bool,
+    // === Smalruby: Start of runtime warning badges ===
+    runtimeWarningCount: PropTypes.number,
+    // === Smalruby: End of runtime warning badges ===
     selected: PropTypes.bool.isRequired,
     isDeleteConfirmationModalOpened: PropTypes.bool
 };

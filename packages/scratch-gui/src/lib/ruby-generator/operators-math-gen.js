@@ -102,11 +102,10 @@ export default function (Generator) {
         const leftSideOrder = order + 0.5;
         registerLeftAssocOverride(Generator, leftSideOrder, order);
         const num1 = Generator.valueToCode(block, 'NUM1', leftSideOrder) || 0;
-        let num2 = Generator.valueToCode(block, 'NUM2', order) || 0.0;
-        // guard 0 deviding.
-        if (Number(num2) === 0) {
-            num2 = '0.0';
-        }
+        // The divisor is written as it is (`7 / 0` stays `7 / 0`, not `7 / 0.0`): writing it again
+        // as a decimal changed the program of the student on each run, and the runtime warning could
+        // no longer tell that Ruby stops with ZeroDivisionError there (Issue #4048).
+        const num2 = Generator.valueToCode(block, 'NUM2', order) || 0;
         return [`${num1} / ${num2}`, order];
     };
 

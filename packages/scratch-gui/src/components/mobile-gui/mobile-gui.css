@@ -150,6 +150,21 @@
     display: none !important;
 }
 
+/*
+ * 3-ruby-notice. スマホモードのお知らせ（MobileModeNotice）が出ているあいだ、
+ * ルビー（日本語）タブのエディタの欄をお知らせの下へ下げる (Issue #4130)。
+ *
+ * お知らせは fixed で画面の上に出るので、横向き（844×390）ではツールバーの
+ * 実行・「1 行ずつ」・「違反で停止」を覆って、閉じるまで押せなかった。
+ * お知らせが body に `smalruby-mobile-notice-open` を付け、下端（+ すき間）の高さを
+ * `--smalruby-mobile-notice-offset` に入れる。欄ごと margin で下げるので、
+ * 中の absolute（エディタ・緑の帯）もいっしょに下がる。閉じると元に戻る。
+ */
+:global(body.smalruby-mobile-mode.smalruby-mobile-notice-open [class*='ruby-tab_editorContainer']) {
+    margin-top: var(--smalruby-mobile-notice-offset, 0px);
+    height: calc(100% - var(--smalruby-mobile-notice-offset, 0px));
+}
+
 /* ------------------------------------------------------------ */
 /* 3c. upstream の <Backpack> はデフォルトで非表示                  */
 /* バックパックは画面下部に常駐する横長エリアで縦サイズを 50px 取る */

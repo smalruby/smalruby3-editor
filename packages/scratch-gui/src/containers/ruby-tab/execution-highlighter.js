@@ -11,31 +11,6 @@ const clearDecoration = (decoration) => {
 };
 
 /**
- * Highlight a single executing line in the editor.
- * @param {object} editor - Monaco editor instance.
- * @param {object} monaco - Monaco namespace.
- * @param {number} lineNumber - The line number to highlight.
- * @param {object|null} existingDecoration - Existing decoration to clear first.
- * @returns {object} New decoration collection.
- */
-const highlightLine = (editor, monaco, lineNumber, existingDecoration) => {
-    clearDecoration(existingDecoration);
-
-    const decoration = editor.createDecorationsCollection([
-        {
-            range: new monaco.Range(lineNumber, 1, lineNumber, 1),
-            options: {
-                isWholeLine: true,
-                className: 'executing-line',
-            },
-        },
-    ]);
-
-    editor.revealLineInCenter(lineNumber);
-    return decoration;
-};
-
-/**
  * Highlight a range of executing lines in the editor.
  * @param {object} editor - Monaco editor instance.
  * @param {object} monaco - Monaco namespace.
@@ -82,4 +57,4 @@ const findExecutableLine = (code, lineNumber) => {
     return null;
 };
 
-export { clearDecoration, highlightLine, highlightLineRange, findExecutableLine };
+export { clearDecoration, highlightLineRange, findExecutableLine };

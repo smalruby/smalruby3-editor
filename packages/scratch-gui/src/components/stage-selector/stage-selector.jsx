@@ -13,6 +13,9 @@ import fileUploadIcon from '../action-menu/icon--file-upload.svg';
 import paintIcon from '../action-menu/icon--paint.svg';
 import surpriseIcon from '../action-menu/icon--surprise.svg';
 import searchIcon from '../action-menu/icon--search.svg';
+// === Smalruby: Start of runtime warning badges ===
+import RuntimeWarningBadge from '../runtime-warning-badge/runtime-warning-badge.jsx';
+// === Smalruby: End of runtime warning badges ===
 
 const messages = defineMessages({
     addBackdropFromLibrary: {
@@ -46,6 +49,9 @@ const StageSelector = props => {
         // === Smalruby: Start of middle stage selector without header ===
         hideHeader,
         // === Smalruby: End of middle stage selector without header ===
+        // === Smalruby: Start of runtime warning badges ===
+        runtimeWarningCount,
+        // === Smalruby: End of runtime warning badges ===
         selected,
         raised,
         receivedBlocks,
@@ -94,6 +100,12 @@ const StageSelector = props => {
                 </div>
             )}
             {/* === Smalruby: End of middle stage selector without header === */}
+            {/* === Smalruby: Start of runtime warning badges === */}
+            <RuntimeWarningBadge
+                corner
+                count={runtimeWarningCount}
+            />
+            {/* === Smalruby: End of runtime warning badges === */}
             {url ? (
                 <img
                     className={styles.costumeCanvas}
@@ -161,6 +173,9 @@ StageSelector.propTypes = {
     onSurpriseBackdropClick: PropTypes.func,
     raised: PropTypes.bool.isRequired,
     receivedBlocks: PropTypes.bool.isRequired,
+    // === Smalruby: Start of runtime warning badges ===
+    runtimeWarningCount: PropTypes.number,
+    // === Smalruby: End of runtime warning badges ===
     selected: PropTypes.bool.isRequired,
     url: PropTypes.string
 };

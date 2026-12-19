@@ -178,6 +178,11 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/direction-picker.jsx` | compact middle sprite info | `labelIcon` prop をコンポーネントへ渡す（propType も） |
 | `src/components/stage-selector/stage-selector.jsx` | middle stage selector without header | `hideHeader` prop: 渡されたら見出し「ステージ」（`.header`）を描かず、`.no-header` のクラスを付ける（分割代入・className・render・propType の 4 ペア。`docs/stage/README.md`） |
 | `src/components/stage-selector/stage-selector.css` | middle stage selector without header | 見出しが無いときの背景の絵の上の余白（`.no-header .costume-canvas`） |
+| `src/components/stage/stage.jsx` | runtime warning badges | ステージの上に、ルビータブの実行時の警告が出たスプライトの「⚠ 回数」の札（`containers/stage-runtime-warning-badges.jsx`）を重ねる。import と render の 2 ペア（`docs/ruby-editor/README.md` の「ステージの上の印」） |
+| `src/components/sprite-selector-item/sprite-selector-item.jsx` | runtime warning badges | スプライトの一覧の項目の左上に「⚠ 回数」の札（`RuntimeWarningBadge`）。import・render・propType の 3 ペア |
+| `src/containers/sprite-selector-item.jsx` | runtime warning badges | `runtimeWarningCount` をスプライトの項目（`dragType` が `SPRITE`）にだけマップ。import と mapStateToProps の 2 ペア |
+| `src/components/stage-selector/stage-selector.jsx` | runtime warning badges | ステージの項目の左上に「⚠ 回数」の札。import・分割代入・render・propType の 4 ペア |
+| `src/containers/stage-selector.jsx` | runtime warning badges | ステージの `runtimeWarningCount` をマップ。import と mapStateToProps の 2 ペア |
 | `src/components/target-pane/target-pane.jsx` | middle stage selector without header | 中サイズのステージ（`STAGE_DISPLAY_SIZES.middle`）のとき StageSelector に `hideHeader` を渡す。SP のスプライトのパネルは `keepStageSelectorHeader` で見出しを残す（分割代入・JSX・propType の 3 ペア） |
 | `test/integration/backdrops.test.js` / `test/integration/sounds.test.js` | middle stage selector without header | 中サイズのステージ（既定）では見出し「Stage」が無いので、ステージを選ぶのに見出しの代わりに列の「Backdrops」の行（`.label`）を押す |
 | `src/components/target-pane/target-pane.jsx` | mobile-sprite-panel suppress-library | MobileSpritePanel が同一ツリーで TargetPane を再描画する際の SpriteLibrary 二重表示を `hideSpriteLibrary` prop で抑止 (issue #572 Phase 2-F) |
@@ -320,7 +325,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/lib/libraries/extensions/index.jsx` | smalruby extensions | スモウルボット・メッシュ・micro:bit More・甲子園のアイコンの import とエントリ（Mesh v1 は終わったので載せない） |
 | `src/lib/libraries/extensions/index.jsx` | hidden by default | upstream の拡張のうち、はじめは隠すもの（`defaultHidden: true`・6 か所） |
 | `src/lib/alerts/index.jsx` | ruby alerts | Ruby からブロックに変換できない・Ruby のバージョンを変えられない・この行は実行できない、の知らせ |
-| `src/containers/controls.jsx` | ruby to blocks before green flag | 緑の旗を押したら、先に Ruby をブロックに変換してから動かす（`async` の handler・`targetCodeToBlocks`・`intl`・`RubyToBlocksConverterHOC` と `injectIntl` で包む export）。upstream の形を注記 |
+| `src/containers/controls.jsx` | ruby to blocks before green flag | 緑の旗を押したら、先に Ruby をブロックに変換してから動かす（`async` の handler・`targetCodeToBlocks`・`intl`・`RubyToBlocksConverterHOC` と `injectIntl` で包む export）。変換の誤りで動かさなかったときは VM に `GREEN_FLAG_NOT_STARTED` を emit し、ルビータブが前の実行の警告の欄を消す。upstream の形を注記 |
 | `src/lib/backpack-api.js` | localStorage backpack | サーバーの代わりにブラウザの localStorage にバックパックを置く（読み書き・消す・アセットの URL・各 payload の import と export） |
 | `src/containers/backpack.jsx` | localStorage backpack | `host === 'localStorage'` のときはアセットサーバーへの事前保存をしない・token と username の既定値（upstream は null）を注記 |
 | `src/components/connection-modal/error-step.jsx` | update peripheral button | 接続のエラー画面にも「デバイスを更新」の案内とボタンを出す（import・案内・ボタン・propType） |

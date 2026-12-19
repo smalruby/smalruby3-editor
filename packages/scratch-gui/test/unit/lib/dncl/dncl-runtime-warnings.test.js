@@ -489,10 +489,31 @@ describe('describeViolation (C7)', () => {
     test('tells the n of 乱数(n) below 1', () => {
         const described = describeViolation(calcEvent('C7', 'randomBelowOne', { n: 0, to: -1 }));
         expect(allLocales(described)).toEqual([
-            '乱数(0): 乱数(n) の n は 1 以上にします。n が 0 なので、0 から -1 までの乱数として続けます。',
-            '乱数(0): 乱数(n) の n は 1 いじょうに します。n が 0 なので、0 から -1 までの らんすうとして つづけます。',
-            '乱数(0): the n of 乱数(n) must be 1 or more. As n is 0, it goes on picking a random number from 0 to -1.',
+            '乱数(0): 乱数(n) の n は 1 以上の整数にします。n が 0 なので、-1 か 0 のどちらかにして続けます。',
+            '乱数(0): 乱数(n) の n は 1 いじょうの せいすうに します。n が 0 なので、-1 か 0 の どちらかに して つづけます。',
+            '乱数(0): the n of 乱数(n) must be an integer of 1 or more. As n is 0, it goes on with -1 or 0.',
         ]);
+    });
+
+    test('tells what 乱数(n) gives when n is a negative number or a decimal (Issue #4048)', () => {
+        expect(allLocales(describeViolation(calcEvent('C7', 'randomBelowOne', { n: -5, to: -6 })))).toEqual([
+            '乱数(-5): 乱数(n) の n は 1 以上の整数にします。n が -5 なので、-6 から 0 までのどれかの整数にして続けます。',
+            '乱数(-5): 乱数(n) の n は 1 いじょうの せいすうに します。n が -5 なので、-6 から 0 までの どれかの せいすうに して つづけます。',
+            '乱数(-5): the n of 乱数(n) must be an integer of 1 or more. As n is -5, it goes on with an integer from -6 to 0.',
+        ]);
+        expect(allLocales(describeViolation(calcEvent('C7', 'randomBelowOne', { n: 0.5, to: -0.5 })))[0]).toBe(
+            '乱数(0.5): 乱数(n) の n は 1 以上の整数にします。n が 0.5 なので、-0.5 から 0 までの小数にして続けます。',
+        );
+        // n of 1 or more that is not an integer: the block picks a decimal from 0 to n - 1 (#4131).
+        expect(allLocales(describeViolation(calcEvent('C7', 'randomBelowOne', { n: 1.5, to: 0.5 })))).toEqual([
+            '乱数(1.5): 乱数(n) の n は 1 以上の整数にします。n が 1.5 なので、0 から 0.5 までの小数にして続けます。',
+            '乱数(1.5): 乱数(n) の n は 1 いじょうの せいすうに します。n が 1.5 なので、0 から 0.5 までの しょうすうに して つづけます。',
+            '乱数(1.5): the n of 乱数(n) must be an integer of 1 or more. As n is 1.5, it goes on with a decimal from 0 to 0.5.',
+        ]);
+        // n - 1 is tidied as the check tidies n (not -0.30000000000000004).
+        expect(allLocales(describeViolation(calcEvent('C7', 'randomBelowOne', { n: 0.7, to: 0.7 - 1 })))[0]).toBe(
+            '乱数(0.7): 乱数(n) の n は 1 以上の整数にします。n が 0.7 なので、-0.3 から 0 までの小数にして続けます。',
+        );
     });
 });
 
@@ -549,5 +570,40 @@ describe('relocateLine', () => {
     test('gives null when the line is gone', () => {
         expect(relocateLine(2, before, ['回数 = 0', '回数 += 1'])).toBeNull();
         expect(relocateLine(null, before, before)).toBeNull();
+    });
+});
+
+describe('the clone limit and a name that is not there (C9, C10)', () => {
+    // The Japanese mode cannot write these blocks, but the other sprites of a project can
+    // have them: the words do not write the block in Japanese.
+    test('tells them without writing the block', () => {
+        const clone = describeViolation({
+            checkId: 'C9',
+            message: 'cloneLimit',
+            blockId: 'b',
+            values: { name: 'Cat', limit: 300 },
+        });
+        expect(runtimeWarningText(clone, jaIntl)).toBe(
+            'クローンは 300 個までです。もう 300 個あるので、クローンを作らずに続けます。',
+        );
+        const name = describeViolation({
+            checkId: 'C10',
+            message: 'nameNotFound',
+            blockId: 'b',
+            values: { kind: 'sprite', name: 'Dog', result: false },
+        });
+        expect(runtimeWarningText(name, jaIntl)).toBe('スプライト "Dog" はありません。false として続けます。');
+        const message = describeViolation({
+            checkId: 'C10',
+            message: 'nameNotFound',
+            blockId: 'b',
+            values: { kind: 'message', name: 'start' },
+        });
+        expect(runtimeWarningText(message, intlOf('en', en))).toBe(
+            'No script receives the message "start". It goes on without doing anything.',
+        );
+        expect(runtimeWarningText(message, intlOf('ja-Hira', jaHira))).toBe(
+            'メッセージ "start" を うけとる スクリプトが ありません。なにも せずに つづけます。',
+        );
     });
 });

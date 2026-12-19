@@ -24,6 +24,7 @@ import lessonModeReducer, { lessonModeInitialState } from './lesson-mode';
 import meshV2Reducer, { meshV2InitialState } from './mesh-v2';
 import paletteVisibilityReducer, { initialState as paletteVisibilityInitialState } from './palette-visibility';
 import rubyCodeReducer, { rubyCodeInitialState } from './ruby-code';
+import rubyRuntimeWarningBadgesReducer, { rubyRuntimeWarningBadgesInitialState } from './ruby-runtime-warning-badges';
 import saveTargetReducer, { saveTargetInitialState } from './save-target';
 import smalrubotFirmwareReducer, { smalrubotFirmwareInitialState } from './smalrubot-firmware';
 import smalrubyConsoleReducer, { smalrubyConsoleInitialState } from './smalruby-console';
@@ -44,6 +45,7 @@ export const smalrubyReducers = {
     koshienFile: koshienFileReducer,
     koshienMockPanel: koshienMockPanelReducer,
     rubyCode: rubyCodeReducer,
+    rubyRuntimeWarningBadges: rubyRuntimeWarningBadgesReducer,
     saveTarget: saveTargetReducer,
     smalrubotFirmware: smalrubotFirmwareReducer,
     studuinoMode: studuinoModeReducer,
@@ -68,6 +70,7 @@ export const smalrubyInitialState = {
     koshienFile: koshienFileInitialState,
     koshienMockPanel: koshienMockPanelInitialState,
     rubyCode: rubyCodeInitialState,
+    rubyRuntimeWarningBadges: rubyRuntimeWarningBadgesInitialState,
     saveTarget: saveTargetInitialState,
     smalrubotFirmware: smalrubotFirmwareInitialState,
     studuinoMode: studuinoModeInitialState,

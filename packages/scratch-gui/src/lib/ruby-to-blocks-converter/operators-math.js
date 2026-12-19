@@ -1,10 +1,42 @@
 // === Smalruby: This file is Smalruby-specific (arithmetic operators and math function handlers) ===
 import _ from 'lodash';
+import { messages } from './converter-errors';
+import { RubyToBlocksConverterError } from './errors';
 import Primitive from './primitive';
 import { numberArg, registerSendTable } from './send-table';
 
 const Math = '::Math';
 const MathE = '::Math::E';
+
+/**
+ * The error of `rand(n)` with a number n that is not an integer of 1 or more (`rand(0)`, `rand(-5)`,
+ * `rand(1.5)`). It is right in Ruby, so "the wrong instruction" would not tell what is wrong (issue
+ * #4105): tell what n Smalruby takes and what Ruby gives. Kernel#rand takes `max.to_i.abs`, and gives a
+ * float when that is 0, as the runtime warning of C7 says (`rubyRandom` of ruby-runtime-warnings.js).
+ * @param {object} converter - The converter.
+ * @param {object} node - The node of the call of rand.
+ * @param {Primitive} arg - The number n.
+ * @returns {RubyToBlocksConverterError} The error.
+ */
+const randomLiteralError = (converter, node, arg) => {
+    const max = globalThis.Math.abs(globalThis.Math.trunc(Number(arg.value)));
+    const source = arg.node ? converter._getSource(arg.node) : String(arg.value);
+    if (max === 0)
+        return new RubyToBlocksConverterError(
+            node,
+            converter._translator(messages.randomLiteralDecimal, { N: source }),
+        );
+    // `rand(1.5)` is always 0: say the value, not "an integer from 0 to 0" (#4131).
+    if (max === 1)
+        return new RubyToBlocksConverterError(node, converter._translator(messages.randomLiteralZero, { N: source }));
+    // `rand(2.5)` is 0 or 1: the words of the runtime warning and the spec, not "from 0 to 1" (#4176).
+    if (max === 2)
+        return new RubyToBlocksConverterError(node, converter._translator(messages.randomLiteralPair, { N: source }));
+    return new RubyToBlocksConverterError(
+        node,
+        converter._translator(messages.randomLiteralInteger, { N: source, TO: String(max - 1) }),
+    );
+};
 
 /** Marker on "(0) - (X)" that came from `-X` (the generator reads it to write `-X` back). */
 const UNARY_MINUS_COMMENT = '@ruby:unary_minus';
@@ -114,9 +146,10 @@ const OperatorsMath = {
             // is 0 to 9, `rand(-5)` is 0 to 4) and gives a float only for `rand(0)` or when the
             // absolute value is below 1. Only an integer literal of 1 or more becomes a block here:
             // the other forms would not come back as the same Ruby.
-            if (converter._isPrimitive(args[0]) && args[0].type === 'int') {
+            if (converter._isPrimitive(args[0]) && (args[0].type === 'int' || args[0].type === 'float')) {
                 const n = Number(args[0].value);
-                if (!Number.isSafeInteger(n) || n < 1) return null;
+                if (args[0].type === 'float' || n < 1) throw randomLiteralError(converter, params.node, args[0]);
+                if (!Number.isSafeInteger(n)) return null;
                 const block = converter._createBlock('operator_random', 'value');
                 converter._addNumberInput(block, 'FROM', 'math_number', 0, 1);
                 converter._addNumberInput(block, 'TO', 'math_number', n - 1, 10);
