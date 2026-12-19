@@ -95,7 +95,8 @@ export const ja = {
         '(10) を 表示する(Jikan[2]) にし、次の行に 表示する(Jikan[6]) を書こう。前半の真ん中は 2 番目、後半の真ん中は 6 番目。',
     [`${QUARTILE}step3`]: '▶ を押して動かそう。40 と 120 が表示されたらできた。',
     [`${QUARTILE}debug1`]: '並べ替えの (04)〜(09) を消していないか見よう。四分位数は小さい順に並べてから求める。',
-    [`${QUARTILE}debug2`]: '第 1 四分位数の 40 を先に、第 3 四分位数の 120 をあとに表示しているか見よう。',
+    [`${QUARTILE}debug2`]:
+        '後半の真ん中は Jikan[6]。後半の始めの Jikan[5]（90）や、中央値の Jikan[4] にしていないか見よう。',
     [`${QUARTILE}quiz.question`]: 'このデータの四分位範囲（第 3 四分位数 − 第 1 四分位数）はいくつ？',
     [`${QUARTILE}quiz.choice1`]: '170',
     [`${QUARTILE}quiz.choice2`]: '45',
@@ -193,7 +194,7 @@ export const jaHira = {
     [`${QUARTILE}debug1`]:
         'ならべかえの (04)〜(09) を けしていないか みよう。しぶんいすうは ちいさい じゅんに ならべてから もとめる。',
     [`${QUARTILE}debug2`]:
-        'だい 1 しぶんいすうの 40 を さきに、だい 3 しぶんいすうの 120 を あとに ひょうじしているか みよう。',
+        'こうはんの まんなかは Jikan[6]。こうはんの はじめの Jikan[5]（90）や、ちゅうおうちの Jikan[4] に していないか みよう。',
     [`${QUARTILE}quiz.question`]:
         'この データの しぶんいはんい（だい 3 しぶんいすう − だい 1 しぶんいすう）は いくつ？',
     [`${QUARTILE}quiz.choice1`]: '170',
@@ -287,7 +288,8 @@ export const en = {
         'Make line (10) 表示する(Jikan[2]) and write 表示する(Jikan[6]) on the next line. The middle of the first half is the 2nd, and of the second half the 6th.',
     [`${QUARTILE}step3`]: 'Press ▶ to run it. When it shows 40 and 120, you have done it.',
     [`${QUARTILE}debug1`]: 'Check that you kept the sort in lines (04) to (09). Find the quartiles after sorting.',
-    [`${QUARTILE}debug2`]: 'Check that you show the 1st quartile, 40, first and the 3rd quartile, 120, after it.',
+    [`${QUARTILE}debug2`]:
+        'The middle of the second half is Jikan[6]. Check that you did not use Jikan[5] (90), the start of the second half, or the median Jikan[4].',
     [`${QUARTILE}quiz.question`]: 'What is the interquartile range (3rd quartile − 1st quartile) of this data?',
     [`${QUARTILE}quiz.choice1`]: '170',
     [`${QUARTILE}quiz.choice2`]: '45',
