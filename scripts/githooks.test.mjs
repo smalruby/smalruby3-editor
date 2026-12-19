@@ -21,6 +21,7 @@ const COPIED = [
     '.husky/pre-commit',
     'scripts/check-dev-bypass-token.mjs',
     'scripts/check-education-content.mjs',
+    'scripts/check-guide-sources.mjs',
 ];
 
 /**

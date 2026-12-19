@@ -10,8 +10,14 @@
 
 - 文の原本は `docs/` の Markdown。**公開のページ（`guide/**/index.html`）は手で直さない**。
   原本を直したら `node guide/src/build.mjs` で作り直し、原本と作ったページを同じコミットに入れる。
-- `guide/src/build.mjs --check` は、ディスクのページが原本とずれていたら落ちる（`packages/scratch-gui/test/unit/guide-pages.test.js` が呼ぶ）。
-  原本だけを直してページを作り直し忘れると、CI の unit テストで落ちる。
+- 作り直し忘れは 2 つの検査で止める。
+  - **コミット前のフック**（`.githooks/pre-commit`）の `scripts/check-guide-sources.mjs --staged`。ビルドは各ページの頭のコメントに
+    原本のパスと sha256 を書く（`sourceStamp`）。検査は stage した原本の sha256 と比べ、ずれていればコミットを止める。
+    node だけで動く（`marked` も node_modules も要らない）。ルートの `npm run lint`（`lint:guide`）でも流れる。
+  - **CI の unit テスト**（`packages/scratch-gui/test/unit/guide-pages.test.js`）が `guide/src/build.mjs --check` を呼び、
+    ページを丸ごと作り直して比べる（`build.mjs` の変更・リンクの先のファイルが消えたことも捕まえる）。
+  - `ci-cd.yml` は `docs/**` だけを変えた PR では動かない（paths-ignore）。原本だけを直した PR は unit テストが流れないので、
+    フックの検査が頼り。
 - 変換は `marked`（scratch-gui の依存にあるもの）で行う。原本の `# 見出し`（h1）は使わず、ページの題名に置きかえる。
 
 ## 公開しているページ
@@ -58,6 +64,8 @@
 | ファイル | 役割 |
 |---|---|
 | `guide/src/build.mjs` | `docs/` の原本から公開のページを作る（`--check` で確かめる） |
+| `scripts/check-guide-sources.mjs` | ページの頭の sha256 と原本を比べる（node だけ。コミット前のフックと `npm run lint:guide`） |
 | `guide/index.html`・`guide/<dir>/index.html` | 作ったもの。smalruby.app の `/guide/` に出る |
 | `packages/scratch-gui/webpack.config.js`（マーカー `guide pages`） | `guide/` を `guide/` へコピーし、GTM を差しこむ（`guide/src/` は出さない） |
 | `packages/scratch-gui/test/unit/guide-pages.test.js` | ページが原本から作られていること・見た目・題名・リンクの付けかえを確かめる |
+| `scripts/check-guide-sources.test.mjs` | 原本の sha256 の検査のテスト（`node --test`） |

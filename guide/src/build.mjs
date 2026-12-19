@@ -16,6 +16,7 @@ import { fileURLToPath } from 'url';
 import { marked } from 'marked';
 import { esc, EXT, STYLE } from '../../assignments/src/pages/build.mjs';
 import gtm from '../../school/src/gtm.cjs';
+import { sourceStamp } from '../../scripts/check-guide-sources.mjs';
 import { seoMeta } from '../../scripts/seo/meta.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -112,13 +113,13 @@ export const renderMarkdown = (markdown, source, dir) =>
         headerIds: true,
     });
 
-const page = ({ depth, title, description, canonical, crumbs, body, footer }) => {
+const page = ({ depth, title, description, canonical, crumbs, body, footer, stamp }) => {
     const up = '../'.repeat(depth);
     const crumbHtml = crumbs
         .map((c, i) => (i === crumbs.length - 1 ? `<b>${esc(c.text)}</b>` : `<a href="${c.href}">${esc(c.text)}</a>`))
         .join(' › ');
     return `<!DOCTYPE html>
-<!-- Built by guide/src/build.mjs from docs/. Do not edit by hand. -->
+${stamp || '<!-- Built by guide/src/build.mjs. Do not edit by hand. -->'}
 <html lang="ja">
 <head>
 ${gtm.PLACEHOLDER}
@@ -151,6 +152,8 @@ const renderGuide = (guide) => {
         canonical: `${BASE_URL}${guide.dir}/`,
         crumbs: [{ text: '使い方', href: '../' }, { text: guide.title }],
         body: `<div class="title"><h1>${esc(guide.title)}</h1></div>\n${renderMarkdown(markdown, guide.source, guide.dir)}`,
+        // scripts/check-guide-sources.mjs compares it with the source, with node only (the commit hook)
+        stamp: sourceStamp(guide.source, markdown),
         footer: `このページは、スモウルビーのいまの作りに合わせて更新します。原本は ${extAnchor(
             `${GITHUB_BLOB}${guide.source}`,
             'GitHub の docs/',
