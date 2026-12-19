@@ -14,14 +14,17 @@ const local = (iso) => {
 // jest の中では TZ を変えても Date に効かないので、TZ を変えた子の node で判定を流す。
 const SOURCE = path.resolve(__dirname, '../../../src/lib/class-hours.js');
 const isClassHoursInTimeZone = (timeZone, isoTimes) => {
-    const code = `${fs.readFileSync(SOURCE, 'utf8').replace(/^export .*$/m, '')}
+    const code = `${fs.readFileSync(SOURCE, 'utf8').replace(/^export\s*\{[^}]*\};?$/m, '')}
 const times = ${JSON.stringify(isoTimes)}.map((iso) => {
     const [date, time] = iso.split('T');
     const [y, mo, d] = date.split('-').map(Number);
     const [h, mi] = time.split(':').map(Number);
     return new Date(y, mo - 1, d, h, mi);
 });
-process.stdout.write(JSON.stringify(times.map((t) => isClassHours(t, 'mon-fri 08:00-17:00'))));
+process.stdout.write(JSON.stringify({
+    offset: times[0].getTimezoneOffset(),
+    results: times.map((t) => isClassHours(t, 'mon-fri 08:00-17:00')),
+}));
 `;
     const out = execFileSync(process.execPath, ['-e', code], { env: { PATH: process.env.PATH, TZ: timeZone } });
     return JSON.parse(out.toString());
@@ -67,10 +70,11 @@ describe('class-hours', () => {
             '2026-12-18T17:00',
             '2026-12-19T10:00',
         ];
-        const expected = [true, true, false, false, false];
-        expect(isClassHoursInTimeZone('America/New_York', times)).toEqual(expected);
-        expect(isClassHoursInTimeZone('Europe/London', times)).toEqual(expected);
-        expect(isClassHoursInTimeZone('Asia/Tokyo', times)).toEqual(expected);
+        const results = [true, true, false, false, false];
+        // offset は子の node の時間帯が本当に変わったことの確かめ（12 月なので夏時間ではない）
+        expect(isClassHoursInTimeZone('America/New_York', times)).toEqual({ offset: 300, results });
+        expect(isClassHoursInTimeZone('Europe/London', times)).toEqual({ offset: 0, results });
+        expect(isClassHoursInTimeZone('Asia/Tokyo', times)).toEqual({ offset: -540, results });
     });
 
     describe('the override on the device', () => {
