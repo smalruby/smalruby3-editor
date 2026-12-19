@@ -24,6 +24,13 @@ const callBuild = (expr) =>
         ),
     );
 
+// HTML の文字だけを取り出す（タグを正規表現で消すと、CodeQL が不完全な取りのぞきと見るので DOM に読ませる）
+const textOf = (html) => {
+    const el = document.createElement('div');
+    el.innerHTML = html;
+    return el.textContent;
+};
+
 // 印刷の CSS（@media print{...} の中身）を取り出す
 const printCss = (html) => {
     const start = html.indexOf('@media print{');
@@ -451,7 +458,7 @@ describe('school pages (school/src/build.mjs)', () => {
                 '<span class="word">20110・</span><wbr><span class="word">20111</span>',
                 '<span class="word">WebSocket</span><wbr><span class="word">（パソコンの中だけ）</span>',
             ]);
-            expect(out.map((h) => h.replace(/<[^>]+>/g, ''))).toEqual([
+            expect(out.map(textOf)).toEqual([
                 'HTTPS',
                 'HTTPS・WebSocket（wss）',
                 '20110・20111',
