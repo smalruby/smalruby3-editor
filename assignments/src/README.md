@@ -29,6 +29,7 @@ node assignments/src/check-public.mjs
 | [`d2-bidirectional-content-8h/`](d2-bidirectional-content-8h/) | `chat`（中学校 技術 D(2) 双方向性のあるコンテンツ） | `worksheet.html`・`rubric.html` | [`WORKFLOW.md`](d2-bidirectional-content-8h/WORKFLOW.md) |
 | [`first-step/`](first-step/) | `kyou-kara-programmer` の `first-step`（小学校 はじめの一歩） | `map.html`（スモウルビーの地図）・`script.html`（最初の 5 分の台本） | このファイル |
 | [`es-lesson-plan/`](es-lesson-plan/) | 小学生向けのコースの標準課題（指導案。まだ公開していない） | `template.html`（雛形）・`math5-polygon.html`（見本: 算数 5 年「正多角形と円」）・`music3-rhythm.html`（音楽 3 年「リズムをつくろう」）・`social4-region.html`（社会 4 年「都道府県の様子」）・`science6-microbit.html`（理科 6 年「電気の利用」）・`class5-catch-game.html`（学級活動・総合 5 年「キャッチゲームをつくろう」）・`lesson-plan.css` | 下の「小学生向けの指導案」 |
+| [`hs-kyotsu-practice/`](hs-kyotsu-practice/) | 高校 情報I の練習問題（共通テストの形の自作の練習問題。まだ公開していない） | `problems.json`（問題のデータ）→ `practice.html`・`answers.html`（`build.mjs` が作る） | 下の「共通テストの形の練習問題」 |
 
 ## 小学生向けの指導案
 
@@ -43,6 +44,29 @@ node assignments/src/check-public.mjs
 - 書籍の指導案の文は写しません（項目の形だけを参考にします）。参考には書名と章名だけを書きます。
 - PDF は `node assignments/src/es-lesson-plan/render.mjs`（ファイル名を渡すとそれだけ）で `es-lesson-plan/out/` にできます。
   公開（`assignments/<単元>/` に置く）は、コースができてレッスンの ID が決まってから、そのコースの Issue で行います。それまでは目録の `upcoming`（準備中）に載せます。
+
+## 共通テストの形の練習問題
+
+高校の情報I で、大学入学共通テストのプログラミングの問題と同じ表記（共通テスト用プログラム表記）で書いた、自作の練習問題です。
+大学入試センターの問題は写さず、表記と問い方の形（行番号・空欄・解答群・問題の約束）だけをまねています。
+
+- 1 セットは A4 縦 1 枚で、「1 手で解く（トレース表・実行回数・出力）→ 2 空欄を埋める → 3 広げる」の 3 段です。
+  実行回数は、トレースの機能を使わずに「手で数える」問いにしています。
+- 問題のデータは [`hs-kyotsu-practice/problems.json`](hs-kyotsu-practice/problems.json)。セットごとに、問題文・問題の約束・
+  用意された関数・プログラム（空欄は `【ア】`）・空欄の解答群と答え・3 段の問い・解説を書きます。問いの種類（`kind`）は
+  `trace`（その行を実行する直前の値の表）・`count`（その行の実行回数）・`output`（データを変えたときの出力）・`blanks`・
+  `extend`（プログラムを足す・替える・用意された関数を自分で定義する）・`count-formula`（実行回数を表す式）です。
+- 生徒用の [`practice.html`](hs-kyotsu-practice/practice.html) と先生用の [`answers.html`](hs-kyotsu-practice/answers.html) は
+  `build.mjs` が `problems.json` から作ります。手で直さず、`problems.json` を直して作り直します。
+- `packages/scratch-gui/test/unit/lib/dncl/dncl-kyotsu-practice.test.js` が、日本語モードと同じ道で VM で動かして、
+  答えを入れたプログラムが問題の出力を表示すること・**ほかの選択肢では同じ出力にならない（答えが 1 つに決まる）**こと・
+  トレース表と実行回数の答えが実際と同じことを確かめます。問題を足したら、このテストで答えを確かめます
+  （ほかの選択肢がたまたま同じ出力になることがあるので、そのときは選択肢かデータを替えます）。
+
+```bash
+node assignments/src/hs-kyotsu-practice/build.mjs    # problems.json → practice.html・answers.html
+node assignments/src/hs-kyotsu-practice/render.mjs   # out/ に PDF 2 つと out/preview/ に PNG（1 枚に収まらなければ止まる）
+```
 
 ## 生徒向けの単元の入口
 
