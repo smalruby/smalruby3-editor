@@ -74,6 +74,7 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 | `ruby-toolbar-menu-insert-class` | div | クラス挿入（ルビータブのみ） |
 | `ruby-toolbar-menu-preview` | div | プレビュー（日本語タブでは「ルビーに直したものを確認」） |
 | `ruby-toolbar-menu-download-japanese` | div | 日本語のプログラムを保存（.txt）。日本語タブのときだけ |
+| `ruby-toolbar-menu-rules` | div | 「行番号と罫線」のスイッチの項目（日本語タブで、問題の約束を外してもツールバーが入りきらないときだけ。`role="switch"`・`aria-checked`） |
 | `ruby-toolbar-menu-auto-correct-settings` | div | 自動置換設定 |
 
 日本語モードは、ルビータブのボタンではなく**日本語タブ**（`gui-tab-japanese`）で開く（URL は `?tab=japanese`）。ルビータブのツールバーは、ふりがな・Ruby の 2 つ。

@@ -17,7 +17,7 @@ import iconUndo from './icon--undo.svg';
 import messages from './messages.js';
 import styles from './ruby-toolbar.css';
 import TargetSelector from './target-selector.jsx';
-import { nextMiddleOut } from './toolbar-fit.js';
+import { nextFitLevel } from './toolbar-fit.js';
 
 const RubyToolbar = (props) => {
     const intl = useIntl();
@@ -26,43 +26,50 @@ const RubyToolbar = (props) => {
     const moreMenuRef = useRef(null);
     const toolbarRef = useRef(null);
 
-    // The middle part of the toolbar leaves it when the toolbar is wider than its column (toolbar-fit.js):
-    // - Issue #3556: the rules of the problem of the Japanese tab (a middle or large stage on a 1024px screen).
-    //   The green band shows them as letters and the ⋯ menu changes them
-    //   (docs/dncl/README.md の「設定（冒頭の説明文）」).
-    // - Issue #4326: the sprite selector of the Ruby tab (a 768px iPad held upright). The sprites are still
-    //   chosen from the sprite pane beside the stage.
-    const [middleOutOfToolbar, setMiddleOutOfToolbar] = useState(false);
-    const middleOutRef = useRef(false);
-    const middleFullWidthRef = useRef(0);
+    // Parts of the toolbar leave it one by one when the toolbar is wider than its column (toolbar-fit.js):
+    // 1. The middle part.
+    //    - Issue #3556: the rules of the problem of the Japanese tab (a middle or large stage on a 1024px
+    //      screen). The green band shows them as letters and the ⋯ menu changes them
+    //      (docs/dncl/README.md の「設定（冒頭の説明文）」).
+    //    - Issue #4326: the sprite selector of the Ruby tab (a 768px iPad held upright). The sprites are still
+    //      chosen from the sprite pane beside the stage.
+    // 2. Issue #4345: the switch of the line numbers and the rules of the Japanese tab (a 768px iPad held
+    //    upright). It is a switch item of the ⋯ menu then.
+    const [fitLevel, setFitLevel] = useState(0);
+    const fitLevelRef = useRef(0);
+    const fullWidthsRef = useRef([]);
     const { dnclMode, problemSettingsPatternId, onProblemSettingsPlaceChange } = props;
+    const maxFitLevel = dnclMode ? 2 : 1;
+    const middleOutOfToolbar = fitLevel >= 1;
+    const rulesOutOfToolbar = !!dnclMode && fitLevel >= 2;
     // Parts that change the width of the toolbar of the Ruby tab
     const hasCommandList = !!props.onToggleCommandList;
 
-    const placeMiddle = useCallback((out) => {
-        if (middleOutRef.current === out) return;
-        middleOutRef.current = out;
-        setMiddleOutOfToolbar(out);
+    const placeParts = useCallback((level) => {
+        if (fitLevelRef.current === level) return;
+        fitLevelRef.current = level;
+        setFitLevel(level);
     }, []);
 
     const measureMiddle = useCallback(() => {
         const toolbar = toolbarRef.current;
         if (!toolbar) return;
-        const next = nextMiddleOut({
-            out: middleOutRef.current,
+        const next = nextFitLevel({
+            level: fitLevelRef.current,
+            max: maxFitLevel,
             scrollWidth: toolbar.scrollWidth,
             clientWidth: toolbar.clientWidth,
-            fullWidth: middleFullWidthRef.current,
+            fullWidths: fullWidthsRef.current,
         });
-        middleFullWidthRef.current = next.fullWidth;
-        placeMiddle(next.out);
-    }, [placeMiddle]);
+        fullWidthsRef.current = next.fullWidths;
+        placeParts(next.level);
+    }, [placeParts, maxFitLevel]);
 
-    // Measure again with the middle part in the toolbar when it or the locale changes: its width changes.
+    // Measure again with every part in the toolbar when they or the locale change: their widths change.
     useLayoutEffect(() => {
-        middleFullWidthRef.current = 0;
-        placeMiddle(false);
-    }, [dnclMode, problemSettingsPatternId, intl.locale, hasCommandList, placeMiddle]);
+        fullWidthsRef.current = [];
+        placeParts(0);
+    }, [dnclMode, problemSettingsPatternId, intl.locale, hasCommandList, placeParts]);
 
     // Before the paint, so that the toolbar is never seen too wide; again after the middle part has moved, and
     // when the letters change (the pattern is read from the editor text while the student writes, and the
@@ -70,7 +77,7 @@ const RubyToolbar = (props) => {
     // see it.
     useLayoutEffect(() => {
         measureMiddle();
-    }, [dnclMode, middleOutOfToolbar, problemSettingsPatternId, intl.locale, hasCommandList, measureMiddle]);
+    }, [dnclMode, fitLevel, problemSettingsPatternId, intl.locale, hasCommandList, measureMiddle]);
 
     useEffect(() => {
         const toolbar = toolbarRef.current;
@@ -278,6 +285,11 @@ const RubyToolbar = (props) => {
         if (props.onToggleReadMode) props.onToggleReadMode();
     }, [props]);
 
+    const handleToggleReadModeFromMenu = useCallback(() => {
+        setShowMoreMenu(false);
+        if (props.onToggleReadMode) props.onToggleReadMode();
+    }, [props]);
+
     // Keep the focus where it is: a press that blurred the editor would show
     // the read mode before the click toggles it away again.
     const handleReadModeMouseDown = useCallback((e) => {
@@ -476,7 +488,7 @@ const RubyToolbar = (props) => {
             )}
             {/* The switch of the line numbers and the rules: the read mode / the write mode of
                 the Japanese tab (Issue #2380, #2453. docs/design-system/components/buttons.md の「スイッチ」) */}
-            {props.dnclMode && (
+            {props.dnclMode && !rulesOutOfToolbar && (
                 <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
                     <button
                         className={styles.switch}
@@ -542,17 +554,35 @@ const RubyToolbar = (props) => {
                     {showMoreMenu && props.dnclMode && (
                         <div className={styles.moreMenu}>
                             {middleOutOfToolbar && props.onOpenProblemSettings && (
-                                <>
-                                    <div
-                                        className={styles.moreMenuItem}
-                                        data-testid="ruby-toolbar-menu-problem-settings"
-                                        onClick={handleChangeProblemSettings}
-                                    >
-                                        <span className={styles.moreMenuIcon}>{'✎'}</span>
-                                        {intl.formatMessage(messages.changeProblemSettings)}
-                                    </div>
-                                    <div className={styles.moreMenuSeparator} role="separator" />
-                                </>
+                                <div
+                                    className={styles.moreMenuItem}
+                                    data-testid="ruby-toolbar-menu-problem-settings"
+                                    onClick={handleChangeProblemSettings}
+                                >
+                                    <span className={styles.moreMenuIcon}>{'✎'}</span>
+                                    {intl.formatMessage(messages.changeProblemSettings)}
+                                </div>
+                            )}
+                            {/* Issue #4345: the switch of the line numbers and the rules, when it is out of the
+                                toolbar. The same track as the switch, so that ON / OFF can be seen */}
+                            {rulesOutOfToolbar && (
+                                <div
+                                    className={`${styles.moreMenuItem} ${styles.moreMenuSwitchItem}`}
+                                    data-testid="ruby-toolbar-menu-rules"
+                                    role="switch"
+                                    aria-checked={!!props.readMode}
+                                    onClick={handleToggleReadModeFromMenu}
+                                    onMouseDown={handleReadModeMouseDown}
+                                    title={intl.formatMessage(messages.rulesSwitchTitle)}
+                                >
+                                    <span className={styles.switchTrack} aria-hidden="true">
+                                        <span className={styles.switchThumb} />
+                                    </span>
+                                    {intl.formatMessage(messages.rulesSwitch)}
+                                </div>
+                            )}
+                            {(rulesOutOfToolbar || (middleOutOfToolbar && props.onOpenProblemSettings)) && (
+                                <div className={styles.moreMenuSeparator} role="separator" />
                             )}
                             <div
                                 className={styles.moreMenuItem}
