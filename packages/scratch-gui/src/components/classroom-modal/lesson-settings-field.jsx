@@ -28,7 +28,7 @@ import styles from './classroom-modal.css';
 import LessonCoursePicker from './lesson-course-picker.jsx';
 import LessonNumberInput from './lesson-number-input.jsx';
 import PanelCloseButton from './panel-close-button.jsx';
-import useEscapeLayer from './use-escape-layer.js';
+import useDismissMenu from './use-dismiss-menu.js';
 
 export const lessonMessages = defineMessages({
     title: {
@@ -210,17 +210,10 @@ const LessonSettingsField = ({ autoOpen, disabled, draft, saved, onAutoOpened, o
             if (frame) frame.removeEventListener('scroll', place);
         };
     }, [open]);
-    // Same as「詳しい設定」: a click outside closes the floating panel.
-    // Escape closes it the same as ✕ (#3484).
-    useEscapeLayer(open, handleClose);
-    useEffect(() => {
-        if (!open) return () => {};
-        const handleDown = (e) => {
-            if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false);
-        };
-        document.addEventListener('mousedown', handleDown);
-        return () => document.removeEventListener('mousedown', handleDown);
-    }, [open]);
+    // Same as「詳しい設定」and the menus (#4337): a click outside closes the
+    // floating panel, Escape too and puts the focus back on the toggle. The
+    // effect above still tells the editor it closed.
+    useDismissMenu(open, setOpen, rootRef, { opener: toggleRef });
 
     const course = draft ? findCourse(draft.courseId) : null;
     const changed = lessonChanges(draft, saved);

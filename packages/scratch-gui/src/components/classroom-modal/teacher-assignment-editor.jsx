@@ -30,7 +30,7 @@ import LessonSettingsField from './lesson-settings-field.jsx';
 import MeshGroupLimitField, { meshGroupLimitMessages } from './mesh-group-limit-field.jsx';
 import PanelCloseButton from './panel-close-button.jsx';
 import StandardFileList from './standard-file-list.jsx';
-import useEscapeLayer from './use-escape-layer.js';
+import useDismissMenu from './use-dismiss-menu.js';
 
 const messages = defineMessages({
     peerViewNone: {
@@ -598,17 +598,9 @@ const TeacherAssignmentEditor = ({
         setShowAdvanced(false);
         if (advancedToggleRef.current) advancedToggleRef.current.focus();
     }, []);
-    // The open panel floats over the pages, so a click elsewhere closes it.
-    // Escape closes it the same as ✕ (#3484).
-    useEffect(() => {
-        if (!showAdvanced) return () => {};
-        const handleDown = (e) => {
-            if (advancedRef.current && !advancedRef.current.contains(e.target)) setShowAdvanced(false);
-        };
-        document.addEventListener('mousedown', handleDown);
-        return () => document.removeEventListener('mousedown', handleDown);
-    }, [showAdvanced]);
-    useEscapeLayer(showAdvanced, handleCloseAdvanced);
+    // The open panel floats over the pages: it closes like the menus (#4337),
+    // on a click outside and on Escape, which puts the focus back on the toggle.
+    useDismissMenu(showAdvanced, setShowAdvanced, advancedRef, { opener: advancedToggleRef });
     const hasAdvanced = Boolean(onChangePeerView || onChangeMeshGroupLimit);
     // With many settings it is easy to lose track of which values are still
     // unsaved, so a value that differs from the saved one is coloured (in the
