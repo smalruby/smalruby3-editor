@@ -13,6 +13,13 @@
       "builtin": "credential-expiry",
       "weight": "light",
       "schedule": { "type": "cron", "cron": "30 8 * * 1", "tz": "+09:00" }
+    },
+    {
+      "id": "seo-monthly",
+      "title": "SEO の月次の Issue を作る",
+      "builtin": "seo-monthly",
+      "weight": "light",
+      "schedule": { "type": "cron", "cron": "0 9 1 * *", "tz": "+09:00" }
     }
   ]
 }
