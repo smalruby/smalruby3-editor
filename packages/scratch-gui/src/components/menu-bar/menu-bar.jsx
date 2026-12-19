@@ -1365,6 +1365,25 @@ class MenuBar extends React.Component {
                                 </span>
                             </div>
                         </div>
+                        {/* === Smalruby: Start of tutorials button === */}
+                        {/* The textbook's menu bar ends with "Tutorials", so it sits next to
+                            Lessons too (it also stays in the "?" menu). See
+                            docs/design-system/textbook-layout.md. */}
+                        <div
+                            aria-label={this.props.intl.formatMessage(ariaMessages.tutorials)}
+                            className={classNames(styles.menuBarItem, styles.noOffset, styles.hoverable)}
+                            data-testid="menu-bar-tutorials"
+                            onClick={this.props.onOpenTipsLibrary}
+                        >
+                            <img
+                                className={styles.helpIcon}
+                                src={lessonsIcon}
+                            />
+                            <span className={styles.learnLabel}>
+                                <FormattedMessage {...ariaMessages.tutorials} />
+                            </span>
+                        </div>
+                        {/* === Smalruby: End of tutorials button === */}
                     </div>
                     {/* === Smalruby: End of lessons button === */}
                     {/* === Smalruby: Start of mesh v2 menu === */}
