@@ -17,7 +17,7 @@ import iconUndo from './icon--undo.svg';
 import messages from './messages.js';
 import styles from './ruby-toolbar.css';
 import TargetSelector from './target-selector.jsx';
-import { nextRulesInMenu } from './toolbar-fit.js';
+import { nextMiddleOut } from './toolbar-fit.js';
 
 const RubyToolbar = (props) => {
     const intl = useIntl();
@@ -26,63 +26,64 @@ const RubyToolbar = (props) => {
     const moreMenuRef = useRef(null);
     const toolbarRef = useRef(null);
 
-    // Issue #3556: when the toolbar of the Japanese tab is wider than its column (a middle or large stage on
-    // a 1024px screen), the rules of the problem leave it. The green band shows them as letters and the ⋯ menu
-    // changes them (docs/dncl/README.md の「設定（冒頭の説明文）」).
-    // Issue #4326: the Ruby tab does the same with the sprite selector in the middle (a 768px iPad held
-    // upright); the sprites are still chosen from the sprite pane beside the stage.
-    // `rulesInMenu` is whether the middle part is out of the toolbar, in either tab.
-    const [rulesInMenu, setRulesInMenu] = useState(false);
-    const rulesInMenuRef = useRef(false);
-    const rulesFullWidthRef = useRef(0);
+    // The middle part of the toolbar leaves it when the toolbar is wider than its column (toolbar-fit.js):
+    // - Issue #3556: the rules of the problem of the Japanese tab (a middle or large stage on a 1024px screen).
+    //   The green band shows them as letters and the ⋯ menu changes them
+    //   (docs/dncl/README.md の「設定（冒頭の説明文）」).
+    // - Issue #4326: the sprite selector of the Ruby tab (a 768px iPad held upright). The sprites are still
+    //   chosen from the sprite pane beside the stage.
+    const [middleOutOfToolbar, setMiddleOutOfToolbar] = useState(false);
+    const middleOutRef = useRef(false);
+    const middleFullWidthRef = useRef(0);
     const { dnclMode, problemSettingsPatternId, onProblemSettingsPlaceChange } = props;
     // Parts that change the width of the toolbar of the Ruby tab
     const hasCommandList = !!props.onToggleCommandList;
 
-    const placeRules = useCallback((inMenu) => {
-        if (rulesInMenuRef.current === inMenu) return;
-        rulesInMenuRef.current = inMenu;
-        setRulesInMenu(inMenu);
+    const placeMiddle = useCallback((out) => {
+        if (middleOutRef.current === out) return;
+        middleOutRef.current = out;
+        setMiddleOutOfToolbar(out);
     }, []);
 
-    const measureRules = useCallback(() => {
+    const measureMiddle = useCallback(() => {
         const toolbar = toolbarRef.current;
         if (!toolbar) return;
-        const next = nextRulesInMenu({
-            inMenu: rulesInMenuRef.current,
+        const next = nextMiddleOut({
+            out: middleOutRef.current,
             scrollWidth: toolbar.scrollWidth,
             clientWidth: toolbar.clientWidth,
-            fullWidth: rulesFullWidthRef.current,
+            fullWidth: middleFullWidthRef.current,
         });
-        rulesFullWidthRef.current = next.fullWidth;
-        placeRules(next.inMenu);
-    }, [placeRules]);
+        middleFullWidthRef.current = next.fullWidth;
+        placeMiddle(next.out);
+    }, [placeMiddle]);
 
-    // Measure again with the rules in the toolbar when they or the locale change: their width changes.
+    // Measure again with the middle part in the toolbar when it or the locale changes: its width changes.
     useLayoutEffect(() => {
-        rulesFullWidthRef.current = 0;
-        placeRules(false);
-    }, [dnclMode, problemSettingsPatternId, intl.locale, hasCommandList, placeRules]);
+        middleFullWidthRef.current = 0;
+        placeMiddle(false);
+    }, [dnclMode, problemSettingsPatternId, intl.locale, hasCommandList, placeMiddle]);
 
-    // Before the paint, so that the toolbar is never seen too wide; again after the rules have moved, and when
-    // the letters change (the pattern is read from the editor text while the student writes, and the locale).
-    // The toolbar is contained, so a wider content does not resize it and the ResizeObserver does not see it.
+    // Before the paint, so that the toolbar is never seen too wide; again after the middle part has moved, and
+    // when the letters change (the pattern is read from the editor text while the student writes, and the
+    // locale). The toolbar is contained, so a wider content does not resize it and the ResizeObserver does not
+    // see it.
     useLayoutEffect(() => {
-        measureRules();
-    }, [dnclMode, rulesInMenu, problemSettingsPatternId, intl.locale, hasCommandList, measureRules]);
+        measureMiddle();
+    }, [dnclMode, middleOutOfToolbar, problemSettingsPatternId, intl.locale, hasCommandList, measureMiddle]);
 
     useEffect(() => {
         const toolbar = toolbarRef.current;
         if (!toolbar || typeof ResizeObserver === 'undefined') return () => {};
-        const observer = new ResizeObserver(() => measureRules());
+        const observer = new ResizeObserver(() => measureMiddle());
         observer.observe(toolbar);
         return () => observer.disconnect();
-    }, [measureRules]);
+    }, [measureMiddle]);
 
     // Only the rules of the problem of the Japanese tab go to the green band
     useEffect(() => {
-        if (onProblemSettingsPlaceChange) onProblemSettingsPlaceChange(!!dnclMode && rulesInMenu);
-    }, [dnclMode, rulesInMenu, onProblemSettingsPlaceChange]);
+        if (onProblemSettingsPlaceChange) onProblemSettingsPlaceChange(!!dnclMode && middleOutOfToolbar);
+    }, [dnclMode, middleOutOfToolbar, onProblemSettingsPlaceChange]);
 
     // Track Monaco focus so the keyboard toggle button reflects whether the
     // software keyboard is shown (editor focused) on touch devices.
@@ -416,7 +417,7 @@ const RubyToolbar = (props) => {
 
             {/* Center: Navigation. The Japanese tab has no sprite selector (Issue #2453); it shows the rules
                 of the problem there instead, where 「変える」 gets the whole height of the toolbar (#1731 D104) */}
-            {!rulesInMenu && (
+            {!middleOutOfToolbar && (
                 <div className={`${styles.toolbarPart} ${styles.modDashedBorder} ${styles.modCenter}`}>
                     {props.dnclMode ? (
                         props.onOpenProblemSettings && (
@@ -540,7 +541,7 @@ const RubyToolbar = (props) => {
                     {/* The menu of the Japanese tab: the items for the Japanese program only (Issue #2453) */}
                     {showMoreMenu && props.dnclMode && (
                         <div className={styles.moreMenu}>
-                            {rulesInMenu && props.onOpenProblemSettings && (
+                            {middleOutOfToolbar && props.onOpenProblemSettings && (
                                 <>
                                     <div
                                         className={styles.moreMenuItem}
