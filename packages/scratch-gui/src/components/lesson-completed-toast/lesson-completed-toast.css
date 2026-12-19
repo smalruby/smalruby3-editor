@@ -24,7 +24,9 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
     gap: 14px;
     width: max-content;
     max-width: min(92vw, 560px);
-    padding: 14px 20px 16px 16px;
+    /* 下の padding は、固定したボタンの行（.with-quiz .actions）が帯の下端まで地を敷くのにも使う */
+    --toast-padding-bottom: 16px;
+    padding: 14px 20px var(--toast-padding-bottom) 16px;
     /* 地の色。固定したボタンの行（.with-quiz .actions）も同じ地を敷く */
     --toast-bg: rgba(255, 255, 255, 0.98);
     background-color: var(--toast-bg);
@@ -160,14 +162,15 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
 
 /* クイズ・じゅんびチェックの帯（中がスクロールする）: ボタンの行を帯の下に固定する（#4278）。1300×600 でじゅんびチェックを
    まちがえると、おすすめ・教材で帯が画面の下まで伸び、ボタンがスクロールしないと見えなかった。
-   bottom と margin-bottom を帯の下の padding（16px）ぶん負にし、同じだけ padding-bottom を足す: 帯の下端まで地を敷いて、
-   後ろの中身が透けないようにする。帯が伸びないときは、いまと同じ位置・同じ見た目（margin-top を padding-top に移しただけ） */
+   bottom と margin-bottom を帯の下の padding（--toast-padding-bottom）ぶん負にし、同じだけ padding-bottom を足す: 帯の下端まで
+   地を敷いて、後ろの中身が透けないようにする。帯が伸びないときは、いまと同じ位置・同じ見た目（margin-top を padding-top に
+   移しただけ） */
 .with-quiz .actions {
     position: sticky;
-    bottom: -16px;
+    bottom: calc(-1 * var(--toast-padding-bottom));
     margin-top: 0;
-    margin-bottom: -16px;
-    padding: 12px 0 16px;
+    margin-bottom: calc(-1 * var(--toast-padding-bottom));
+    padding: 12px 0 var(--toast-padding-bottom);
     background-color: var(--toast-bg);
 }
 

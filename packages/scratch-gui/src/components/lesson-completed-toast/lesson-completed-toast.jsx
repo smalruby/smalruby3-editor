@@ -305,11 +305,13 @@ const LessonCompletedToast = ({
     // テーマを選ぶレッスン・発展が残っているレッスンは「ぜんぶ」と言わない
     else if (lessonDone)
         titleMessage = remaining > 0 || advancedRemaining > 0 ? messages.lessonTitleSome : messages.lessonTitle;
+    // クイズ・じゅんびチェックの帯は幅を決め、中をスクロールし、ボタンの行を帯の下に固定する（CSS の .with-quiz）
+    const withQuiz = Boolean(quiz || readiness);
     return (
         <div
             className={classNames(styles.toast, {
                 [styles.lessonDone]: celebrate,
-                [styles.withQuiz]: quiz || readiness,
+                [styles.withQuiz]: withQuiz,
             })}
             role="status"
             hidden={hidden}
@@ -460,7 +462,7 @@ const LessonCompletedToast = ({
                 <div
                     className={styles.actions}
                     data-testid="lesson-completed-toast-actions"
-                    data-pinned={quiz || readiness ? 'true' : 'false'}
+                    data-pinned={withQuiz ? 'true' : 'false'}
                 >
                     {assignmentCleared && onSubmitAssignment ? (
                         <button
