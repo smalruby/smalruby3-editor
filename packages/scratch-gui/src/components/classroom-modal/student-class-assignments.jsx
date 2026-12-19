@@ -35,6 +35,12 @@ const messages = defineMessages({
         description: 'Status badge of an assignment in the student class assignment list: returned by the teacher',
         id: 'gui.classroom.classAssignments.status.returned',
     },
+    notSubmitted: {
+        defaultMessage: 'Not submitted',
+        description:
+            'Status badge in the student reflection (#4270): the student did not submit the work of this lesson (gray)',
+        id: 'gui.classroom.classAssignments.status.notSubmitted',
+    },
     noTopic: {
         defaultMessage: 'No topic',
         description: 'Heading of the assignments without a topic in the student class assignment list',
@@ -42,12 +48,12 @@ const messages = defineMessages({
     },
 });
 
-const STATUS_KEYS = ['todo', 'inProgress', 'submitted', 'returned'];
+const STATUS_KEYS = ['todo', 'inProgress', 'submitted', 'returned', 'notSubmitted'];
 
 /**
  * 状態の札（色だけで伝えないよう文字を入れる）。
  * @param {object} props - component props
- * @param {string} props.status - todo / inProgress / submitted / returned
+ * @param {string} props.status - todo / inProgress / submitted / returned / notSubmitted（ふりかえりだけ・#4270）
  * @returns {React.ReactElement} the badge
  */
 const StatusBadge = ({ status }) => {
