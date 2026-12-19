@@ -188,7 +188,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `class-assignments-list` | div | 一覧の枠（この中だけスクロール） |
 | `class-assignment-row-{classroomId}` | button | 一覧の行。いま開いている課題は `data-current="true"` で押せない |
 | `class-assignments-later-toggle` / `class-assignments-later` | button / div | 一覧のいちばん下の「これからの課題（N）」（`aria-expanded`。最初は閉じている）・開いたときの中身 |
-| `class-assignment-status` | span | 状態の札。`data-status` = `todo` / `inProgress` / `submitted` / `returned` |
+| `class-assignment-status` | span | 状態の札。`data-status` = `todo` / `inProgress` / `submitted` / `returned`（ふりかえりの見出しだけ `notSubmitted` も・#4270） |
 | `class-assignments-legend` / `class-assignments-back` | div / button | 凡例・［もどる］ |
 | `class-assignments-reflection` | button | 課題の一覧の右上の「▶ ふりかえり」（#3816） |
 | `student-reflection` | div | ふりかえり（#3816）。課題の一覧の代わりに出す |
