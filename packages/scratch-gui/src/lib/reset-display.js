@@ -7,7 +7,7 @@ import { showPalette } from '../reducers/palette-visibility.js';
 import { updateRubyFontSize } from '../reducers/ruby-code.js';
 import { setColorMode, setTheme, setRubyVersion } from '../reducers/settings.js';
 import { setStageSize } from '../reducers/stage-size.js';
-import { HANDY_FEATURES_KEY, setHandyFeatures } from '../reducers/textbook-layout.js';
+import { persistHandyFeatures, setHandyFeatures } from '../reducers/textbook-layout.js';
 import { STAGE_DISPLAY_SIZES } from './layout-constants.js';
 import { DEFAULT_MODE } from './settings/color-mode/index.js';
 import { persistColorMode } from './settings/color-mode/persistence.js';
@@ -24,8 +24,10 @@ const DEFAULT_RUBY_FONT_SIZE = 16;
 /**
  * Keys of localStorage that only change how the editor looks. They are
  * removed so the next load starts from the first screen too.
+ * The handy features are not removed but kept as off: a device with things in
+ * its backpack would turn them on again from that trace (reducers/textbook-layout.js).
  */
-const DISPLAY_STORAGE_KEYS = ['smalruby:rubyFontSize', 'smalruby:commandListOpen', HANDY_FEATURES_KEY];
+const DISPLAY_STORAGE_KEYS = ['smalruby:rubyFontSize', 'smalruby:commandListOpen'];
 
 /**
  * Put the look of the editor back to the first screen.
@@ -41,6 +43,7 @@ const resetDisplay = (dispatch, locale) => {
         if (typeof window !== 'undefined' && window.localStorage) {
             DISPLAY_STORAGE_KEYS.forEach((key) => window.localStorage.removeItem(key));
         }
+        persistHandyFeatures(false);
     } catch (_e) {
         // A browser that keeps nothing still gets the first screen now.
     }
