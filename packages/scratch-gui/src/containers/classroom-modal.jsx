@@ -71,6 +71,7 @@ import translateError, {
 } from './classroom-error-utils.js';
 import useKickRequestPolling from './use-kick-request-polling.js';
 import useStudentAssignment from './use-student-assignment.js';
+import useStudentReflection from './use-student-reflection.js';
 import useStudentSubmit from './use-student-submit.js';
 import useSwitchKickRequestPolling from './use-switch-kick-request-polling.js';
 
@@ -526,6 +527,19 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         clearError();
         setPhase(classAssignmentsBackPhase);
     }, [clearError, classAssignmentsBackPhase]);
+
+    // ふりかえり（#3816）: 課題の一覧の［▶ ふりかえり］で開き、課題の一覧を離れたら閉じる。
+    const {
+        reflection: studentReflection,
+        open: handleOpenReflection,
+        close: handleCloseReflection,
+        retry: handleRetryReflection,
+    } = useStudentReflection({
+        sessionToken: classroomState.sessionToken,
+        classroomId: classroomState.classroomId,
+        classAssignments,
+        active: phase === 'student-class-assignments',
+    });
 
     // A `?classcode=` URL of another assignment of the class moves with the same seat (#3607).
     // When the held session is no longer alive (kicked or expired: 401 / 410), it cannot move:
@@ -1414,6 +1428,10 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             onCancelSwitchKick={handleCancelSwitchKick}
             onConfirmSwitchKick={handleConfirmSwitchKick}
             onOpenClassAssignments={handleOpenClassAssignments}
+            reflection={studentReflection}
+            onCloseReflection={handleCloseReflection}
+            onOpenReflection={handleOpenReflection}
+            onRetryReflection={handleRetryReflection}
             onSelectClassAssignment={handleSelectClassAssignment}
             onSubmitPrevious={handleSubmitPrevious}
             backToToday={backToToday}

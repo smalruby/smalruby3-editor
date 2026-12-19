@@ -511,6 +511,14 @@ describe('ClassroomAPI class assignments (EPIC #2704)', () => {
         expect(options.headers.Authorization).toBe('Bearer tok');
     });
 
+    test('listMyClassSubmissions reads the own submissions with the session (#3816)', async () => {
+        await classroomAPI.listMyClassSubmissions('tok', 'c1');
+        const { url, options } = lastCall();
+        expect(url).toMatch(/\/classrooms\/c1\/my-class-submissions$/);
+        expect(options.method).toBe('GET');
+        expect(options.headers.Authorization).toBe('Bearer tok');
+    });
+
     test('switchClassroom posts the target', async () => {
         await classroomAPI.switchClassroom('tok', 'c1', 'c2');
         const { url, body } = lastCall();
@@ -557,5 +565,60 @@ describe('ClassroomAPI.getGroupPresence (#2989)', () => {
         expect(opts.method).toBe('GET');
         expect(opts.headers.Authorization).toBe('Bearer id-token');
         expect(data).toEqual({ seats: [{ seatNumber: 3, classroomId: 'c1' }] });
+    });
+});
+
+describe('ClassroomAPI.makeTodayLesson (#3815)', () => {
+    let classroomAPI;
+
+    beforeEach(() => {
+        jest.resetModules();
+        global.fetch = jest.fn();
+        classroomAPI = require('../../../src/lib/classroom-api.js').default;
+    });
+
+    afterEach(() => {
+        jest.clearAllMocks();
+    });
+
+    test('POSTs the today-lesson route with the teacher token and no body', async () => {
+        const body = { classroomId: 'c1', todayAssignmentId: 'c1', previousSortDate: '2026-12-15T00:00:00+09:00' };
+        global.fetch.mockResolvedValue({ ok: true, status: 200, json: jest.fn().mockResolvedValue(body) });
+        const data = await classroomAPI.makeTodayLesson('id-token', 'c1');
+        const [url, opts] = global.fetch.mock.calls[0];
+        expect(url).toContain('/classrooms/c1/today-lesson');
+        expect(opts.method).toBe('POST');
+        expect(opts.headers.Authorization).toBe('Bearer id-token');
+        expect(opts.body).toBeUndefined();
+        expect(data).toEqual(body);
+    });
+});
+
+describe('ClassroomAPI.postGoogleAssignment (#3824)', () => {
+    let classroomAPI;
+
+    beforeEach(() => {
+        jest.resetModules();
+        global.fetch = jest.fn().mockResolvedValue({
+            ok: true,
+            status: 201,
+            json: jest.fn().mockResolvedValue({ courseWorkId: 'cw1', topicApplied: true }),
+        });
+        classroomAPI = require('../../../src/lib/classroom-api.js').default;
+    });
+
+    test('sends the topic name when one is given', async () => {
+        await classroomAPI.postGoogleAssignment('id', 'g', 'c1', '第2時', 'https://smalruby.app/', '', {
+            topicName: '第1回 アニメーション',
+        });
+        const [url, opts] = global.fetch.mock.calls[0];
+        expect(url).toContain('/classrooms/c1/google-assignment');
+        expect(JSON.parse(opts.body)).toMatchObject({ title: '第2時', topicName: '第1回 アニメーション' });
+    });
+
+    test('does not send a topic name when there is none', async () => {
+        await classroomAPI.postGoogleAssignment('id', 'g', 'c1', '第2時', 'https://smalruby.app/', '');
+        const [, opts] = global.fetch.mock.calls[0];
+        expect(JSON.parse(opts.body)).not.toHaveProperty('topicName');
     });
 });

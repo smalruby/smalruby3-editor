@@ -40,6 +40,16 @@ const renderScreen = (props = {}) =>
     );
 
 describe('StudentClassAssignments (EPIC #2704)', () => {
+    test('the reflection link at the top right opens the reflection, and is hidden without the handler (#3816)', () => {
+        const onOpenReflection = jest.fn();
+        const { unmount } = renderScreen({ onOpenReflection });
+        fireEvent.click(screen.getByTestId('class-assignments-reflection'));
+        expect(onOpenReflection).toHaveBeenCalled();
+        unmount();
+        renderScreen();
+        expect(screen.queryByTestId('class-assignments-reflection')).toBeNull();
+    });
+
     test('shows the pinned assignment above the list and moves to it', () => {
         const onSelect = jest.fn();
         renderScreen({ onSelect });
@@ -177,6 +187,11 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
             expect(onSelect).toHaveBeenCalledWith(data.assignments[2]);
             fireEvent.click(screen.getByTestId('class-assignments-today-open'));
             expect(onSelect).toHaveBeenCalledWith(data.assignments[1]);
+        });
+
+        test('hides the reflection link, which cannot read the own submissions from the expired assignment (#3816)', () => {
+            renderScreen({ classAssignments: live, currentName: 'はじめに', onOpenReflection: jest.fn() });
+            expect(screen.queryByTestId('class-assignments-reflection')).toBeNull();
         });
 
         test('without the name of the current assignment, says it without the name', () => {

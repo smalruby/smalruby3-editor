@@ -280,6 +280,20 @@ class ClassroomAPI {
     }
 
     /**
+     * The student's own latest submission per assignment of the class, for the reflection (#3814・#3816):
+     * presigned stage / program image URLs with sprite names, and the teacher's comment when returned.
+     * No .sb3 and no other seat.
+     * @param {string} sessionToken - Student session token
+     * @param {string} classroomId - The joined assignment
+     * @returns {Promise<object>} {groupId, className, topics, assignments: [{classroomId, name, topic, sortDate,
+     *     lessonDateUndecided, status, submission: ?{submittedAt, thumbnailUrl, screenshotUrls, screenshotLabels,
+     *     teacherComment}}]}
+     */
+    async listMyClassSubmissions(sessionToken, classroomId) {
+        return this._request('GET', `/classrooms/${classroomId}/my-class-submissions`, null, sessionToken);
+    }
+
+    /**
      * Move to another assignment of the same class with the same seat (EPIC #2704).
      * 409 `{reason: 'seat-taken'}` when someone else sits there.
      * @param {string} sessionToken - Student session token
@@ -815,6 +829,18 @@ class ClassroomAPI {
     }
 
     /**
+     * ［今日の授業にする］(#3812・#3815): make the assignment the class's today's assignment (📌) and
+     * set its lesson date to today (Japan time) in one call.
+     * @param {string} idToken - teacher ID token
+     * @param {string} classroomId - the assignment
+     * @returns {Promise<object>} `{classroomId, groupId, todayAssignmentId, sortDate, lessonDateUndecided,
+     *   previousSortDate, previousLessonDateUndecided}`
+     */
+    async makeTodayLesson(idToken, classroomId) {
+        return this._request('POST', `/classrooms/${classroomId}/today-lesson`, null, idToken);
+    }
+
+    /**
      * Post an assignment link to Google Classroom.
      * @param {string} idToken - Google ID token
      * @param {string} googleAccessToken - Google access token with Classroom scopes
@@ -822,13 +848,17 @@ class ClassroomAPI {
      * @param {string} title - Assignment title
      * @param {string} link - Assignment URL
      * @param {string} [description] - Assignment description
-     * @returns {Promise<object>} Created courseWork data
+     * @param {object} [options] - Extra fields
+     * @param {string} [options.topicName] - Google Classroom topic to post into (#3824); not sent when empty
+     * @returns {Promise<object>} Created courseWork data (`topicApplied` says whether the topic was set)
      */
-    async postGoogleAssignment(idToken, googleAccessToken, classroomId, title, link, description) {
+    async postGoogleAssignment(idToken, googleAccessToken, classroomId, title, link, description, options = {}) {
+        const body = { title, link, description };
+        if (options.topicName) body.topicName = options.topicName;
         return this._request(
             'POST',
             `/classrooms/${classroomId}/google-assignment`,
-            { title, link, description },
+            body,
             idToken,
             googleAccessToken,
         );

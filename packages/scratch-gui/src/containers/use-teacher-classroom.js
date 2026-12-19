@@ -6,6 +6,7 @@
  * a single return object consumed by {@link ClassroomModal}.
  */
 import { useCallback, useEffect, useRef } from 'react';
+import { todayLessonTopicApplied, todayLessonTopicName } from '../lib/classroom-today-lesson.js';
 import useGoogleClassroom from './use-google-classroom.js';
 import useSharedAssignments from './use-shared-assignments.js';
 import useTeacherAssignment from './use-teacher-assignment.js';
@@ -148,6 +149,43 @@ const useTeacherClassroom = ({
         // object on every list refresh, and keying on its id keeps this to one
         // probe per class selection.
     }, [selectedGroupId, handleCheckGoogleCourseAccess]);
+
+    // ［今日の授業にする］(#3815): 📌 と授業日を今日にし、頼まれたら Google Classroom にも投稿する。
+    // 投稿に失敗しても、今日の授業にしたことはそのまま（エラーは投稿の側が出す）。
+    // Google のトークン（同意のポップアップ）は、サーバーを待つ前に取る。待ったあとではクリックが
+    // ユーザーの操作と見なされず、ブラウザがポップアップを止めることがある。
+    const { handleMakeTodayLesson: makeTodayLesson } = groups;
+    const { postAssignmentFor, prepareGooglePost, showGoogleError } = google;
+    const handleMakeTodayLesson = useCallback(
+        async (classroom, { postToGoogle = false } = {}) => {
+            const tokenError = postToGoogle ? await prepareGooglePost() : null;
+            const result = await makeTodayLesson(classroom);
+            if (!result) return null;
+            if (!postToGoogle) return { ...result, posted: null };
+            if (tokenError) {
+                // 今日の授業にはした。投稿できなかったことだけを出す（makeTodayLesson が消したあとに）。
+                showGoogleError(tokenError);
+                return { ...result, posted: false };
+            }
+            setIsLoading(true);
+            try {
+                // 課題の単元を Google Classroom のトピックにする（#3824）。単元の無い課題は送らない。
+                const topicName = todayLessonTopicName(classroom);
+                const posted = await postAssignmentFor(
+                    classroom,
+                    classroom.assignmentName || classroom.className || '',
+                    '',
+                    { topicName },
+                );
+                return { ...result, posted: true, topicApplied: todayLessonTopicApplied(topicName, posted) };
+            } catch {
+                return { ...result, posted: false };
+            } finally {
+                setIsLoading(false);
+            }
+        },
+        [makeTodayLesson, postAssignmentFor, prepareGooglePost, showGoogleError, setIsLoading],
+    );
 
     const evaluation = useTeacherEvaluation({
         idToken: auth.idToken,
@@ -439,6 +477,7 @@ const useTeacherClassroom = ({
         handleReuseAssignment: groups.handleReuseAssignment,
         handleCreateFromStandard: groups.handleCreateFromStandard,
         handleUpdateGroup: groups.handleUpdateGroup,
+        handleMakeTodayLesson,
         loadGroupPresence: groups.loadGroupPresence,
 
         // Google Classroom

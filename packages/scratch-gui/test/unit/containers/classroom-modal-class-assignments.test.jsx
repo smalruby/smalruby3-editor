@@ -21,6 +21,7 @@ const mockApi = {
     switchClassroom: jest.fn(),
     createSwitchKickRequest: jest.fn(),
     getSwitchKickRequest: jest.fn(),
+    listMyClassSubmissions: jest.fn(),
 };
 jest.mock('../../../src/lib/classroom-api.js', () => ({
     __esModule: true,
@@ -138,6 +139,60 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
         expect(mockProps.phase).toBe('student-class-assignments');
         expect(mockApi.listClassAssignments).toHaveBeenCalledWith('tok1', 'a1');
         expect(mockProps.classAssignments).toEqual(list);
+    });
+
+    test('the reflection reads the own submissions, shows the slides and closes when the list is left (#3816)', async () => {
+        mockApi.listMyClassSubmissions.mockResolvedValue({
+            groupId: 'g1',
+            topics: [],
+            assignments: [
+                {
+                    classroomId: 'a1',
+                    name: 'はじめに',
+                    topic: null,
+                    sortDate: '2026-10-20',
+                    status: 'submitted',
+                    submission: {
+                        thumbnailUrl: 'u',
+                        screenshotUrls: [],
+                        screenshotLabels: null,
+                        teacherComment: null,
+                    },
+                },
+            ],
+        });
+        renderModal();
+        await act(async () => {
+            await mockProps.onOpenClassAssignments();
+        });
+        expect(mockProps.reflection).toBeNull();
+        await act(async () => {
+            await mockProps.onOpenReflection();
+        });
+        expect(mockApi.listMyClassSubmissions).toHaveBeenCalledWith('tok1', 'a1');
+        expect(mockProps.reflection.isLoading).toBe(false);
+        expect(mockProps.reflection.slides.map((x) => x.classroomId)).toEqual(['a1']);
+        act(() => mockProps.onCloseReflection());
+        expect(mockProps.reflection).toBeNull();
+        // 開いたまま一覧を離れたら閉じる（次に一覧を開いたときは一覧から）
+        await act(async () => {
+            await mockProps.onOpenReflection();
+        });
+        expect(mockProps.reflection).not.toBeNull();
+        act(() => mockProps.onBackFromClassAssignments());
+        expect(mockProps.reflection).toBeNull();
+    });
+
+    test('a failed read of the reflection is shown as an error to retry (#3816)', async () => {
+        mockApi.listMyClassSubmissions.mockRejectedValue(Object.assign(new Error('x'), { status: 500 }));
+        renderModal();
+        await act(async () => {
+            await mockProps.onOpenClassAssignments();
+        });
+        await act(async () => {
+            await mockProps.onOpenReflection();
+        });
+        expect(mockProps.reflection).toEqual({ slides: [], isLoading: false, error: 'failed' });
     });
 
     test('the welcome back screen reads the class stream: today is the pinned one, previous is the joined one (#3810)', async () => {

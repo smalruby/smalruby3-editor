@@ -27,6 +27,7 @@ smalruby3-editor/
 │   │   │   │   ├── student-seat-selector.jsx ← 生徒の席選択（番号入力・案内・参加確認・依頼中表示）
 │   │   │   │   ├── student-step-band.jsx ← 生徒の画面の上の進む順の帯（① 参加〜⑤ 提出・済み/いま/まだ）
 │   │   │   │   ├── student-class-assignments.jsx ← 生徒の「課題の一覧」（クラスの課題を選ぶ・今日の課題の帯・状態の札・凡例・移る前の確認・移る先への退室依頼）EPIC #2704
+│   │   │   │   ├── student-reflection.jsx ← 生徒の「ふりかえり」（自分の作品を第 1 時から 1 枚ずつ見る）#3816
 │   │   │   │   ├── student-main-button.jsx ← 生徒の画面の主ボタン（大きい青・説明の小さい字つき・画面に 1 つ）
 │   │   │   │   ├── student-text-link.jsx ← 生徒の画面の小さな文字のリンク（主ボタン以外の操作）
 │   │   │   │   ├── student-screen-parts.css ← 上の 3 つの部品のスタイル
@@ -91,6 +92,7 @@ smalruby3-editor/
 │   │   │   ├── use-overall-grade-settings.js ← 総合評価の設定（クラスごとに localStorage）
 │   │   │   ├── use-grading-rubric.js ← 採点の［基準］のタブ（スターター・まとまりと代表・describe/fairness/rubric・基準の保存とコピー）
 │   │   │   ├── use-student-submit.js  ← 生徒提出フロー
+│   │   │   ├── use-student-reflection.js ← 生徒の「ふりかえり」の読みこみ（my-class-submissions）#3816
 │   │   │   ├── use-student-assignment.js ← 課題パネル・スターター・続きに使える提出物の読み込み (#1201)
 │   │   │   ├── use-kick-request-polling.js ← 退室依頼の承認待ちポーリング（依頼中・タブ表示中・未参加のみ）
 │   │   │   ├── use-switch-kick-request-polling.js ← 課題を移るときの退室依頼の承認待ちポーリング（依頼中・タブ表示中・参加中のみ）
@@ -135,7 +137,9 @@ smalruby3-editor/
 │   │   │   ├── classroom-evaluation/ ← sb3-analyzer（静的解析）+ evaluation-utils（総合評価/CSV）+ robot-humanize（ロボットのブロックを日本語に）+ starter-diff（スターターに足したスクリプト）+ grouping（まとまり分け・代表・少ないブロック）+ overall-grade（重み付きの総合評価）+ overall-view（総合評価の画面の表と書き出しの可否）+ grading-csv（採点の CSV の行）+ grading-ai（［基準］のタブの AI の依頼・送る観点・小手順の状態・保存する基準・同じまとまりの直しの計画・例の無い評価） + grade-distribution（課題ごとの評価の分布と目安 `GRADE_TARGETS`）+ overall-chart（総合評価のグラフの帯・点の位置・区切りの線の動かし方） + grade-consistency（全員の採点の形の署名・まとまりの間の例の引き継ぎ・同じ形で評価が違う作品の照合）+ shape-tags（作品の形の札・形ごとのまとめ）
 │   │   │   ├── classroom-kick-request-storage.js ← 退室依頼の localStorage 永続化 (#692)。課題を移るときの依頼は `joinCode` の代わりに `toClassroomId`
 │   │   │   ├── classroom-class-assignments.js ← 生徒の「課題の一覧」の判断（トピックごとの節・今日の課題・今日 → 過ぎた課題の新しい順 → これからの課題の並び・授業日の「月/日」・移る前に確かめるか・退室依頼の見張りの答え・classSeatId の読み書きの形。純粋）EPIC #2704
+│   │   │   ├── classroom-reflection.js ← 生徒の「ふりかえり」の判断（出す回と並び・プログラムの画像・説明の 1 行目。純粋）#3816
 │   │   │   ├── classroom-today-assignment.js ← 先生の 📌（今日の課題）と［いまの様子］の判断（決めた課題が有効か・ストリームのカードの課題・「いま N 人」・座席の格子・凡例の色・［授業］で行を開かずに数を読む課題。純粋）EPIC #2704
+│   │   │   ├── classroom-today-lesson.js ← ストリームの「今日の授業」のカードに出す課題（C1〜C6・`suggestTodayLesson`）・授業日の変わり方・投稿済みか・投稿のトピック（`todayLessonTopicName`・`todayLessonTopicApplied`）（純粋）#3815
 │   │   │   ├── classroom-class-seat-ids-storage.js ← クラスごとの classSeatId（`smalruby:classroom:classSeatIds`）の localStorage 永続化 EPIC #2704
 │   │   │   ├── classroom-seat-selection.js ← 席選択の純粋ロジック（番号入力の検証・ポーリング判定・定数）
 │   │   │   ├── classroom-continue-options.js ← 続きに使える提出物の正規化・参加したあとの始め方を 1 つに決める decideStartMethod（純粋）#1201 #1202 #1793
@@ -306,6 +310,7 @@ GOOGLE_ID_TOKEN=eyJ... docker compose run --rm -w /app/infra/smalruby-classroom 
 | `classroom-modal/teacher-standard-assignments.jsx` | 「標準課題から作成」のサブ画面（#3036）。学校の種類の絞り込み・単元と時間の一覧（単元ごと・時間ごとのチェック）・右の中身・［作成］／［N 件を作成］。`index.json` と、選んだ課題の `assignment.json` を読み、［作成］で `buildStandardCreations` の結果を `onCreate` に渡す。作るのは `use-teacher-groups.js` の `handleCreateFromStandard`（課題を作り、`PUT /assignment` でページ・レッスン・`standardSource` を入れる） |
 | `classroom-modal/teacher-class-tabs.jsx` | `TeacherClassTabs`（クラスの中のタブ［ストリーム］［授業］［いまの様子］［採点］と、tablist の外の［⚙ クラスの設定］）。クラスの画面と採点の画面で使う。`classTabMessages` |
 | `classroom-modal/teacher-presence-tab.jsx` | `TeacherPresenceTab`（クラスの［いまの様子］のタブ。座席ごとにいま開いている課題を色と名前で出し、凡例を付ける。席を押すとその課題のメンバータブでその席を開く）。`PRESENCE_REFRESH_MS`（30 秒）。EPIC #2704 |
+| `classroom-modal/teacher-today-lesson-card.jsx` | `TeacherTodayLessonCard`（［ストリーム］のいちばん上の「今日の授業」のカード。理由の 1 行・［ほかの課題にする］・［今日の授業にする］の確かめのダイアログ。Google の先生には投稿のチェック、Microsoft の先生には Google Classroom の言葉を出さない）。処理は `use-teacher-classroom.js` の `handleMakeTodayLesson`（`use-teacher-groups.js` の同名で `POST /classrooms/{id}/today-lesson`、`use-google-classroom.js` の `postAssignmentFor` で投稿。課題の単元を `topicName` として送る（`classroom-today-lesson.js` の `todayLessonTopicName`）。応答の `topicApplied` が false（`todayLessonTopicApplied`）なら「トピックなしで投稿しました」の知らせ #3824）。#3815 |
 | `classroom-teacher-modal/teacher-header.jsx` | `TeacherHeader`（紫のヘッダー「← エディタに戻る｜いまいる所」＋ 右にベル・アバター）。いまいる所はポータルで運び込まれる要素（`slotRef`）。共有 `Modal` のヘッダーは隠す |
 | `classroom-modal/class-ai-settings.jsx` | クラス設定の「このクラスで使う AI」欄。「学校の生成AI に相談」（使わない / Gemini / ChatGPT / その他）とルビティー（トグル）の 2 行に、それぞれ生徒の画面に起こることを書く。生成AI を選ぶとその行の下に条件・必須の確認・URL を、ルビティーをオンにするとその行の下に条件・必須の確認を開く。下書きは親のクラス設定フォームが持ち、「保存」で変わった項目だけ送る |
 | `classroom-modal/class-ai-student-preview.jsx` | クラス設定フォームの右に出す「生徒の画面はこうなります」の見本（CSS だけで描く）。未保存の入力に合わせて、コード・Ruby 両方の「AI に相談」の顔と、顔のパネルの［ルビティーにまかせる］の有無を変える。幅 1100px 未満では出さない |

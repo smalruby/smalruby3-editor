@@ -1,0 +1,282 @@
+/* eslint-env jest */
+import '@testing-library/jest-dom';
+import { act, fireEvent, render } from '@testing-library/react';
+import React from 'react';
+import { IntlProvider } from 'react-intl';
+import TeacherTodayLessonCard from '../../../src/components/classroom-modal/teacher-today-lesson-card.jsx';
+import { TODAY_LESSON_REASON } from '../../../src/lib/classroom-today-lesson.js';
+import useEscapeLayer from '../../../src/components/classroom-modal/use-escape-layer.js';
+import TeacherEscapeScope, { pressEscape } from '../../helpers/teacher-escape-scope.jsx';
+
+// 2026-12-14 の 8:40（利用者の時間帯）。
+const NOW = new Date(2026, 11, 14, 8, 40).getTime();
+
+const lesson = (id, over = {}) => ({
+    classroomId: id,
+    assignmentName: `第${id}時`,
+    className: '技術',
+    groupId: 'g1',
+    joinCode: 'abc234',
+    status: 'active',
+    ...over,
+});
+
+const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
+
+/**
+ * Stands for the class screen around the card: an open part that Escape would close.
+ * @param {object} props - component props
+ * @param {Function} props.onClose - closes the class screen
+ * @param {React.ReactNode} props.children - the card
+ * @returns {React.ReactElement} the class screen
+ */
+// eslint-disable-next-line react/prop-types
+const ClassScreen = ({ onClose, children }) => {
+    useEscapeLayer(true, onClose);
+    return (
+        <div>
+            <p data-testid="outside">stream</p>
+            {children}
+        </div>
+    );
+};
+
+const renderCard = (over = {}, onCloseClass = jest.fn()) => {
+    const second = lesson('2', { sortDate: '2026-12-15' });
+    const props = {
+        choices: [lesson('1', { sortDate: '2026-12-07', taught: true }), second],
+        now: NOW,
+        suggestion: {
+            classroom: second,
+            reason: TODAY_LESSON_REASON.NEXT_UNTAUGHT,
+            previous: lesson('1', { sortDate: '2026-12-07' }),
+        },
+        todayId: null,
+        onChoose: jest.fn(),
+        onDone: jest.fn(),
+        onMakeTodayLesson: jest.fn().mockResolvedValue({ posted: null }),
+        onOpen: jest.fn(),
+        onShowFullscreen: jest.fn(),
+        ...over,
+    };
+    const tree = (cardProps) => (
+        <IntlProvider locale="en">
+            <TeacherEscapeScope>
+                <ClassScreen onClose={onCloseClass}>
+                    <TeacherTodayLessonCard {...cardProps} />
+                </ClassScreen>
+            </TeacherEscapeScope>
+        </IntlProvider>
+    );
+    const { rerender } = render(tree(props));
+    return { ...props, rerenderWith: (more) => rerender(tree({ ...props, ...more })) };
+};
+
+describe('TeacherTodayLessonCard', () => {
+    test('shows the suggested assignment, the reason and the last lesson', () => {
+        renderCard();
+        expect(byTestId('classroom-today-lesson-name')).toHaveTextContent('第2時');
+        expect(byTestId('classroom-today-lesson-reason')).toHaveTextContent('The first session not taught yet.');
+        expect(byTestId('classroom-today-lesson-reason')).toHaveTextContent('第1時');
+        expect(byTestId('classroom-today-lesson-make')).toBeInTheDocument();
+        expect(byTestId('classroom-today-lesson-fullscreen')).toBeInTheDocument();
+    });
+
+    test('keeps the reason on one line: the short last lesson, the full text in title, the link apart (#4100)', () => {
+        renderCard();
+        const reason = byTestId('classroom-today-lesson-reason');
+        const full = 'The first session not taught yet. ・ Last time: 第1時 12/7';
+        expect(reason).toHaveTextContent(full);
+        // 1 行で省略しても全文を読めるように、title に全文を入れる。
+        expect(reason).toHaveAttribute('title', full);
+        // ［ほかの課題にする］は省略する文の外に置き、単独で 2 行目に落ちないようにする。
+        const choose = byTestId('classroom-today-lesson-choose');
+        expect(reason).not.toContainElement(choose);
+        expect(choose.parentElement).toBe(reason.parentElement);
+    });
+
+    test('renders nothing without a suggestion', () => {
+        renderCard({ suggestion: null, choices: [] });
+        expect(byTestId('classroom-today-lesson')).not.toBeInTheDocument();
+    });
+
+    test('[Choose another] lists the assignments and picks one', () => {
+        const props = renderCard();
+        fireEvent.click(byTestId('classroom-today-lesson-choose'));
+        fireEvent.click(byTestId('classroom-today-lesson-choice-1'));
+        expect(props.onChoose).toHaveBeenCalledWith('1');
+        expect(byTestId('classroom-today-lesson-choices')).not.toBeInTheDocument();
+    });
+
+    test('Escape closes only the list and puts the focus back on [Choose another] (#4098)', () => {
+        const onCloseClass = jest.fn();
+        renderCard({}, onCloseClass);
+        fireEvent.click(byTestId('classroom-today-lesson-choose'));
+        byTestId('classroom-today-lesson-choice-1').focus();
+        pressEscape(fireEvent);
+        expect(byTestId('classroom-today-lesson-choices')).not.toBeInTheDocument();
+        expect(onCloseClass).not.toHaveBeenCalled();
+        expect(byTestId('classroom-today-lesson-choose')).toHaveFocus();
+    });
+
+    test('a click outside the list closes it; a click in it does not (#4098)', () => {
+        const props = renderCard();
+        fireEvent.click(byTestId('classroom-today-lesson-choose'));
+        fireEvent.mouseDown(byTestId('classroom-today-lesson-choices'));
+        expect(byTestId('classroom-today-lesson-choices')).toBeInTheDocument();
+        fireEvent.mouseDown(byTestId('outside'));
+        expect(byTestId('classroom-today-lesson-choices')).not.toBeInTheDocument();
+        expect(props.onChoose).not.toHaveBeenCalled();
+        fireEvent.click(byTestId('classroom-today-lesson-choose'));
+        fireEvent.mouseDown(byTestId('classroom-today-lesson-make'));
+        expect(byTestId('classroom-today-lesson-choices')).not.toBeInTheDocument();
+    });
+
+    test('Escape closes the class screen once the card has nothing to show (#4098 review)', () => {
+        const onCloseClass = jest.fn();
+        const card = renderCard({}, onCloseClass);
+        fireEvent.click(byTestId('classroom-today-lesson-choose'));
+        card.rerenderWith({ suggestion: null, choices: [] });
+        expect(byTestId('classroom-today-lesson')).not.toBeInTheDocument();
+        pressEscape(fireEvent);
+        expect(onCloseClass).toHaveBeenCalledTimes(1);
+    });
+
+    test('pressing [Close the list] closes it', () => {
+        renderCard();
+        const toggle = byTestId('classroom-today-lesson-choose');
+        fireEvent.mouseDown(toggle);
+        fireEvent.click(toggle);
+        expect(byTestId('classroom-today-lesson-choices')).toBeInTheDocument();
+        fireEvent.mouseDown(toggle);
+        fireEvent.click(toggle);
+        expect(byTestId('classroom-today-lesson-choices')).not.toBeInTheDocument();
+    });
+
+    test('the dialog says the date changes; a Microsoft teacher sees no Google Classroom words', async () => {
+        const props = renderCard();
+        fireEvent.click(byTestId('classroom-today-lesson-make'));
+        const dialog = byTestId('classroom-today-lesson-dialog');
+        expect(byTestId('classroom-today-lesson-date-change')).toHaveTextContent('12/15');
+        expect(byTestId('classroom-today-lesson-date-change')).toHaveTextContent('12/14');
+        expect(dialog).not.toHaveTextContent('Google Classroom');
+        expect(byTestId('classroom-today-lesson-post')).not.toBeInTheDocument();
+        await act(async () => {
+            fireEvent.click(byTestId('classroom-today-lesson-confirm'));
+        });
+        expect(props.onMakeTodayLesson).toHaveBeenCalledWith(props.suggestion.classroom, { postToGoogle: false });
+        expect(props.onChoose).toHaveBeenCalledWith(null);
+        expect(props.onDone).toHaveBeenCalledWith(expect.stringContaining('第2時'));
+        expect(byTestId('classroom-today-lesson-dialog')).not.toBeInTheDocument();
+    });
+
+    test('a Google teacher: posting is checked at first and can be unchecked', async () => {
+        const props = renderCard({ canPostToGoogle: true, showGoogleWords: true });
+        fireEvent.click(byTestId('classroom-today-lesson-make'));
+        expect(byTestId('classroom-today-lesson-post')).toBeChecked();
+        await act(async () => {
+            fireEvent.click(byTestId('classroom-today-lesson-confirm'));
+        });
+        expect(props.onMakeTodayLesson).toHaveBeenCalledWith(props.suggestion.classroom, { postToGoogle: true });
+
+        fireEvent.click(byTestId('classroom-today-lesson-make'));
+        fireEvent.click(byTestId('classroom-today-lesson-post'));
+        await act(async () => {
+            fireEvent.click(byTestId('classroom-today-lesson-confirm'));
+        });
+        expect(props.onMakeTodayLesson).toHaveBeenLastCalledWith(props.suggestion.classroom, {
+            postToGoogle: false,
+        });
+    });
+
+    test('a Google teacher: an assignment posted already says so and is not posted again', async () => {
+        const posted = lesson('2', { sortDate: '2026-12-15', googlePostedAt: '2026-12-13T00:00:00Z' });
+        const props = renderCard({
+            canPostToGoogle: true,
+            showGoogleWords: true,
+            suggestion: { classroom: posted, reason: TODAY_LESSON_REASON.NEXT_UNTAUGHT, previous: null },
+        });
+        fireEvent.click(byTestId('classroom-today-lesson-make'));
+        expect(byTestId('classroom-today-lesson-posted')).toBeInTheDocument();
+        expect(byTestId('classroom-today-lesson-post')).not.toBeInTheDocument();
+        await act(async () => {
+            fireEvent.click(byTestId('classroom-today-lesson-confirm'));
+        });
+        expect(props.onMakeTodayLesson).toHaveBeenCalledWith(posted, { postToGoogle: false });
+    });
+
+    test('already today\'s lesson (pinned, dated today): no button for a Microsoft teacher', () => {
+        const today = lesson('2', { sortDate: '2026-12-14' });
+        renderCard({ todayId: '2', suggestion: { classroom: today, reason: TODAY_LESSON_REASON.TODAY, previous: null } });
+        expect(byTestId('classroom-today-lesson-applied')).toBeInTheDocument();
+        expect(byTestId('classroom-today-lesson-make')).not.toBeInTheDocument();
+    });
+
+    test('already today\'s lesson but not posted: a Google teacher can still post it', () => {
+        const today = lesson('2', { sortDate: '2026-12-14' });
+        renderCard({
+            canPostToGoogle: true,
+            showGoogleWords: true,
+            todayId: '2',
+            suggestion: { classroom: today, reason: TODAY_LESSON_REASON.TODAY, previous: null },
+        });
+        expect(byTestId('classroom-today-lesson-make')).toHaveTextContent('Post to Google Classroom');
+    });
+
+    test('already today\'s lesson: the dialog\'s button posts, with no checkbox to untick', async () => {
+        const today = lesson('2', { sortDate: '2026-12-14' });
+        const props = renderCard({
+            canPostToGoogle: true,
+            showGoogleWords: true,
+            todayId: '2',
+            suggestion: { classroom: today, reason: TODAY_LESSON_REASON.TODAY, previous: null },
+        });
+        fireEvent.click(byTestId('classroom-today-lesson-make'));
+        expect(byTestId('classroom-today-lesson-confirm')).toHaveTextContent('Post to Google Classroom');
+        expect(byTestId('classroom-today-lesson-post')).not.toBeInTheDocument();
+        expect(byTestId('classroom-today-lesson-post-line')).toBeInTheDocument();
+        await act(async () => {
+            fireEvent.click(byTestId('classroom-today-lesson-confirm'));
+        });
+        expect(props.onMakeTodayLesson).toHaveBeenCalledWith(today, { postToGoogle: true });
+    });
+
+    test('the posted reason (C1) is said without Google Classroom to a Microsoft teacher', () => {
+        const today = lesson('2', { sortDate: '2026-12-14', googlePostedAt: '2026-12-14T00:00:00Z' });
+        renderCard({ suggestion: { classroom: today, reason: TODAY_LESSON_REASON.TODAY_POSTED, previous: null } });
+        expect(byTestId('classroom-today-lesson')).not.toHaveTextContent('Google Classroom');
+    });
+
+    test('[⛶ Show on the full screen] opens the assignment\'s projection', () => {
+        const props = renderCard();
+        fireEvent.click(byTestId('classroom-today-lesson-fullscreen'));
+        expect(props.onShowFullscreen).toHaveBeenCalledWith(props.suggestion.classroom);
+    });
+
+    test('says the post has no topic when Google did not let the topic be set (#3824)', async () => {
+        const props = renderCard({
+            canPostToGoogle: true,
+            showGoogleWords: true,
+            onMakeTodayLesson: jest.fn().mockResolvedValue({ posted: true, topicApplied: false }),
+        });
+        fireEvent.click(byTestId('classroom-today-lesson-make'));
+        await act(async () => {
+            fireEvent.click(byTestId('classroom-today-lesson-confirm'));
+        });
+        expect(props.onDone).toHaveBeenCalledWith(expect.stringContaining('without a topic'));
+    });
+
+    test('a post with its topic says only that it was posted (#3824)', async () => {
+        const props = renderCard({
+            canPostToGoogle: true,
+            showGoogleWords: true,
+            onMakeTodayLesson: jest.fn().mockResolvedValue({ posted: true, topicApplied: true }),
+        });
+        fireEvent.click(byTestId('classroom-today-lesson-make'));
+        await act(async () => {
+            fireEvent.click(byTestId('classroom-today-lesson-confirm'));
+        });
+        expect(props.onDone).toHaveBeenCalledWith(expect.not.stringContaining('without a topic'));
+        expect(props.onDone).toHaveBeenCalledWith(expect.stringContaining('posted it to Google Classroom'));
+    });
+});
