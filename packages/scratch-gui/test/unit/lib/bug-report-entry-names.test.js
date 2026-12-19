@@ -4,7 +4,7 @@ import ja from '../../../src/locales/ja.js';
 
 // 不具合の報告の入り口は 3 つある（「?」のメニュー・ルビーと日本語のタブのコードの上・スマホのドロワーの「ヘルプ」）。
 // 「?」のメニューは gui.menuBar.reportBug、コードの上とドロワーは gui.smalruby3.gui.bugReport を使う。
-// 「不具合を報告を押して」と言われた生徒がどの入り口でも探せるよう、名前をそろえる（docs/design-system/textbook-layout.md）。
+// 「不具合を報告を押して」と言われた生徒がどの入り口でも探せるよう、名前をそろえる（docs/menu-bar/README.md の「「?」メニュー（ヘルプ）」）。
 describe('bug report entry names', () => {
     test.each([
         ['en', en],
