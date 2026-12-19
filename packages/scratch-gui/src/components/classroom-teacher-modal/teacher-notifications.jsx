@@ -10,7 +10,6 @@ import PropTypes from 'prop-types';
 import React, { useCallback, useRef, useState } from 'react';
 import { defineMessages, useIntl, FormattedMessage } from 'react-intl';
 import useDismissMenu from '../classroom-modal/use-dismiss-menu.js';
-import useEscapeLayer from '../classroom-modal/use-escape-layer.js';
 import styles from './classroom-teacher-modal.css';
 
 const PANEL_PREVIEW_COUNT = 5;
@@ -178,9 +177,19 @@ const TeacherNotifications = ({
 }) => {
     const intl = useIntl();
     const preview = notifications.slice(0, PANEL_PREVIEW_COUNT);
-    // Esc はパネルを閉じ、フォーカスをベルへ戻す（#3484）。⋮ のメニューが開いていれば、先にそちらを閉じる。
+    // 外側のクリックと Esc で閉じる。ほかのメニューと同じ use-dismiss-menu.js に寄せる（#4335）。
+    // Esc ではフォーカスをベルへ戻し、⋮ のメニューが開いていれば先にそちらを閉じる（#3484）。
+    // ベルとパネルは並んで置くので（包む要素を足すと見た目が変わる）、2 つの ref を渡す。
+    // 開け閉めは親の isOpen / onToggle なので、閉じるときだけ onToggle を呼ぶ関数を setOpen の代わりに渡す。
     const bellRef = useRef(null);
-    useEscapeLayer(isOpen, onToggle, { opener: bellRef });
+    const panelRef = useRef(null);
+    const setOpen = useCallback(
+        (next) => {
+            if (!next && isOpen) onToggle();
+        },
+        [isOpen, onToggle],
+    );
+    useDismissMenu(isOpen, setOpen, [bellRef, panelRef], { opener: bellRef });
 
     return (
         <React.Fragment>
@@ -200,7 +209,7 @@ const TeacherNotifications = ({
                 )}
             </button>
             {isOpen && (
-                <div className={styles.notificationsPanel} data-testid="classroom-notifications-panel">
+                <div className={styles.notificationsPanel} data-testid="classroom-notifications-panel" ref={panelRef}>
                     <div className={styles.notificationsHeader}>
                         <span>
                             <FormattedMessage
