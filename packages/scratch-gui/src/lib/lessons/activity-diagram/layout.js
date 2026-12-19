@@ -65,8 +65,24 @@ const charWidth = (ch, size) => (/[⺀-￿]/.test(ch) ? size : size * 0.6);
 export const textWidth = (text, size = FONT_SIZE) =>
     Array.from(text).reduce((sum, ch) => sum + charWidth(ch, size), 0);
 
+// 比べる・計算する記号（labels.js の SYMBOL_OPERATORS。前後に空白を入れて書く）。記号と右の値を別の行に分けると、
+// 「[人感センサーの値 =」「1]」のように条件の式が切れて見えるので、記号の直後の空白では折らない（記号の前で折る）
+const OPERATOR_WORDS = new Set(['=', '<', '>', '+', '-', '×', '÷', 'mod']);
+
+// 折ってよい空白のうち最も後ろの位置（無ければ -1）。行の頭の空白では折らない
+const breakableSpace = (text) => {
+    for (let i = text.length - 1; i > 0; i--) {
+        if (text[i] === ' ') {
+            const before = text.slice(0, i);
+            if (!OPERATOR_WORDS.has(before.slice(before.lastIndexOf(' ') + 1))) return i;
+        }
+    }
+    return -1;
+};
+
 /**
  * 文を幅に収まるように行に分ける（日本語はどこでも、英語はできるだけ空白で切る）。
+ * 比べる・計算する記号と、その右の値は同じ行に残す。行の頭に空白を残さない。
  * @param {string} text - 文。
  * @param {number} maxWidth - 1 行の幅の上限。
  * @param {number} [size] - 字の大きさ。
@@ -79,8 +95,9 @@ export const wrapText = (text, maxWidth, size = FONT_SIZE) => {
     Array.from(text).forEach((ch) => {
         const w = charWidth(ch, size);
         if (line !== '' && width + w > maxWidth) {
-            const space = line.lastIndexOf(' ');
-            if (space > 0 && ch !== ' ') {
+            // あふれた字が空白なら、その空白（行の終わり）でも折れる
+            const space = breakableSpace(ch === ' ' ? `${line} ` : line);
+            if (space > 0) {
                 lines.push(line.slice(0, space));
                 line = line.slice(space + 1);
             } else {
@@ -88,6 +105,7 @@ export const wrapText = (text, maxWidth, size = FONT_SIZE) => {
                 line = '';
             }
             width = textWidth(line, size);
+            if (line === '' && ch === ' ') return;
         }
         line += ch;
         width += w;

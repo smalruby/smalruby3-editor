@@ -18,6 +18,7 @@ import {
     MIN_DIAGRAM_SCALE,
     RECEIVE_NOTCH,
     SMALL_FONT_SIZE,
+    wrapText,
 } from '../../../../src/lib/lessons/activity-diagram/layout';
 import {
     buildActivityModel,
@@ -1236,5 +1237,42 @@ describe('diagramScaleFor (the smallest scale keeps the text readable)', () => {
         // 1 本の短い答え（4 ブロック）は入る
         const { challenge } = findChallenge('blocks-l1-quiz');
         expect(diagramScaleFor(layoutActivityDiagram(await modelOf(challenge.code.ja)), FULL_TEXT).fits).toBe(true);
+    });
+});
+
+describe('wrapText (a comparison is not cut after its symbol)', () => {
+    // 枝のガードと同じ幅と字の大きさ（layout.js の GUARD_MAX_TEXT）
+    const GUARD = 110;
+
+    test('ja: the symbol and the value stay together', () => {
+        expect(wrapText('[人感センサーの値 = 1]', GUARD, SMALL_FONT_SIZE)).toEqual(['[人感センサーの値', '= 1]']);
+    });
+
+    test('ja-Hira: breaks at a space between words, and the next line does not start with a space', () => {
+        expect(wrapText('[じんかんセンサーの あたい = 1]', GUARD, SMALL_FONT_SIZE)).toEqual([
+            '[じんかんセンサーの',
+            'あたい = 1]',
+        ]);
+    });
+
+    test('en: breaks between words', () => {
+        expect(wrapText('[motion sensor value = 1]', GUARD, SMALL_FONT_SIZE)).toEqual([
+            '[motion sensor',
+            'value = 1]',
+        ]);
+    });
+
+    test.each(['<', '>', '+', '-', '×', '÷', 'mod'])('never ends a line with "%s"', (symbol) => {
+        for (let width = 30; width <= 200; width += 5) {
+            const lines = wrapText(`[abcdefgh ${symbol} 12345]`, width, SMALL_FONT_SIZE);
+            lines.forEach((line) => {
+                expect(line.endsWith(` ${symbol}`)).toBe(false);
+                expect(line.startsWith(' ')).toBe(false);
+            });
+        }
+    });
+
+    test('a label that fits stays on one line', () => {
+        expect(wrapText('[A = 1]', GUARD, SMALL_FONT_SIZE)).toEqual(['[A = 1]']);
     });
 });
