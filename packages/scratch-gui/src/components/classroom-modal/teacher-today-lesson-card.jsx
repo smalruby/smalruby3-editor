@@ -40,18 +40,18 @@ const messages = defineMessages({
         id: 'gui.classroom.todayLesson.reasonTodayPosted',
     },
     reasonNextUntaught: {
-        defaultMessage: 'The first session not taught yet.',
+        defaultMessage: 'First session not taught yet',
         description:
             "Why the today's lesson card shows the assignment: the earliest session no student joined yet (#3815)",
         id: 'gui.classroom.todayLesson.reasonNextUntaught',
     },
     reasonYesterdayUntaught: {
-        defaultMessage: "No student joined yesterday's assignment yet (no lesson was held).",
+        defaultMessage: 'No student joined yesterday (no lesson)',
         description: "Why the today's lesson card shows yesterday's assignment: nobody joined it (#3815)",
         id: 'gui.classroom.todayLesson.reasonYesterdayUntaught',
     },
     reasonUndecidedFirst: {
-        defaultMessage: 'The first session whose lesson date is not decided yet.',
+        defaultMessage: 'First session with no lesson date',
         description: "Why the today's lesson card shows the assignment: the earliest undecided session (#3815)",
         id: 'gui.classroom.todayLesson.reasonUndecidedFirst',
     },
@@ -74,9 +74,18 @@ const messages = defineMessages({
         id: 'gui.classroom.todayLesson.reasonPinned',
     },
     previous: {
-        defaultMessage: 'Last time: {name} {date}',
-        description: "After the reason on the today's lesson card: the last taught assignment and its date (#3815)",
+        defaultMessage: 'Last time {date} {name}',
+        description:
+            "After the reason on the today's lesson card: the date and the name of the last taught assignment. " +
+            'The date comes first so that it stays visible when the line is cut short (#3815・#4269)',
         id: 'gui.classroom.todayLesson.previous',
+    },
+    reasonWithPrevious: {
+        defaultMessage: '{reason} — {previous}',
+        description:
+            "The reason line of the today's lesson card with the last lesson after it. " +
+            'Put the separator that fits the language between them (#4269)',
+        id: 'gui.classroom.todayLesson.reasonWithPrevious',
     },
     chooseOther: {
         defaultMessage: 'Choose another assignment',
@@ -114,6 +123,13 @@ const messages = defineMessages({
         defaultMessage: 'Posted to Google Classroom',
         description: "Line on the today's lesson card when the assignment is posted to Google Classroom (#3815)",
         id: 'gui.classroom.todayLesson.posted',
+    },
+    appliedWithPosted: {
+        defaultMessage: '{applied} — {posted}',
+        description:
+            'The line on the today\'s lesson card that says it is today\'s lesson, with "posted" after it. ' +
+            'Put the separator that fits the language between them (#4269)',
+        id: 'gui.classroom.todayLesson.appliedWithPosted',
     },
     fullscreen: {
         defaultMessage: 'Show on the full screen',
@@ -372,7 +388,17 @@ const TeacherTodayLessonCard = ({
             name: nameOf(previous),
             date: shortDate(intl, lessonDateKey(previous)),
         });
-        reasonText = `${reasonText} ・ ${last}`;
+        // 区切りは言語ごとに違うので、翻訳の文に入れる（英語に全角の「・」を混ぜない・#4269）。
+        reasonText = intl.formatMessage(messages.reasonWithPrevious, { reason: reasonText, previous: last });
+    }
+    let appliedText = intl.formatMessage(messages.applied);
+    if (date) appliedText = `${appliedText} ${shortDate(intl, date)}`;
+    if (showGoogleWords && posted) {
+        // 理由の行と同じく、区切りを翻訳の文に入れる（#4269 のレビュー）。
+        appliedText = intl.formatMessage(messages.appliedWithPosted, {
+            applied: appliedText,
+            posted: intl.formatMessage(messages.posted),
+        });
     }
     return (
         <section className={styles.todayLessonCard} data-testid="classroom-today-lesson">
@@ -390,9 +416,7 @@ const TeacherTodayLessonCard = ({
                 </button>
                 {applied ? (
                     <span className={styles.todayLessonApplied} data-testid="classroom-today-lesson-applied">
-                        {intl.formatMessage(messages.applied)}
-                        {date ? ` ${shortDate(intl, date)}` : null}
-                        {showGoogleWords && posted ? ` ・ ${intl.formatMessage(messages.posted)}` : null}
+                        {appliedText}
                     </span>
                 ) : null}
             </div>
