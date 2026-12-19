@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>高校 情報Ⅰ 研修用教材とスモウルビーの教材の対応表</title>
+<!--
+  文部科学省「高等学校情報科『情報Ⅰ』教員研修用教材」の章・学習と、スモウルビーのワークシート（このディレクトリの w*.html）・
+  日本語モードのコースとの対応表（A4 横・CC0）。ワークシートを足したら、この表にも行かリンクを足す。
+  研修用教材の本文・図は写さない。章と学習の名前・番号だけを使う。
+-->
+<link rel="stylesheet" href="worksheet.css">
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+@media print { .doc { padding: 0; max-width: none; } }
+</style>
+</head>
+<body>
+<main class="doc">
+  <h1>高校 情報Ⅰ　研修用教材とスモウルビーの教材の対応表</h1>
+  <p>文部科学省の「高等学校情報科『情報Ⅰ』教員研修用教材」（序章と 4 章・24 の学習）の順に、スモウルビーで使える教材を並べました。
+    教科書の章立ては会社ごとに違うので、研修用教材の章と学習で対応をとります。</p>
+  <ul>
+    <li><span class="tag ws">ワークシート</span> … プログラミング以外の単元を、紙と表計算で扱う（このページと同じ置き場の w1〜w5。1 枚 = 50 分）。</li>
+    <li><span class="tag course">コース</span> … スモウルビーの日本語モード（共通テスト用プログラム表記）で学ぶレッスンのコース。順に公開します。</li>
+    <li><span class="tag none">雛形で作る</span> … まだ教材がありません。雛形（template.html）を写して、学校で作れます。</li>
+  </ul>
+  <p class="note">項目の書き方: いまの学習指導要領は平成 30 年告示の情報Ⅰ（(1)〜(4)）、次の情報Ⅰ（仮称）は文部科学省の審議の資料の (1)〜(5)、
+    情報処理学会は「初等中等教育における情報教育モデルカリキュラム」のテーマ。
+    学習の番号を書いていない行は、章の中のどの学習かを示し、番号は研修用教材の目次で確かめてください。</p>
+
+  <h2>第 1 章〜第 4 章</h2>
+  <table>
+    <tr>
+      <th style="width:14%">研修用教材</th><th style="width:22%">主な内容</th><th style="width:11%">いまの学習指導要領</th>
+      <th style="width:10%">次の情報Ⅰ（仮称）</th><th style="width:8%">情報処理学会</th><th>スモウルビーで使える教材</th>
+    </tr>
+
+    <tr>
+      <td class="ch" rowspan="2">第 1 章<br>情報社会の問題解決<br>（学習 1〜5）</td>
+      <td>問題を見つけて解決する方法、情報技術が人や社会に果たす役割と影響</td>
+      <td>(1) ア(ア)・ア(ウ)</td><td>(1)</td><td>柱 1</td>
+      <td><span class="tag course">コース</span>AI に頼んで作り、確かめて直す（妥当性の検討・責任をもった判断）<br><span class="tag none">雛形で作る</span>問題解決の手順</td>
+    </tr>
+    <tr>
+      <td>法規や制度、情報セキュリティ、個人の責任</td>
+      <td>(1) ア(イ)</td><td>(1)</td><td>柱 1</td>
+      <td><span class="tag ws">ワークシート</span><a href="w03-open-data.html">3 オープンデータ</a>（ライセンスと出典）<br><span class="tag none">雛形で作る</span>著作権・個人情報・情報セキュリティ</td>
+    </tr>
+
+    <tr>
+      <td class="ch" rowspan="2">第 2 章<br>コミュニケーションと情報デザイン<br>（学習 6〜10）</td>
+      <td>学習 6: 情報のデジタル化（2 進法・16 進法など）</td>
+      <td>(2) ア(ア)・(3) ア(ア)</td><td>(1)</td><td>柱 1</td>
+      <td><span class="tag ws">ワークシート</span><a href="w01-binary.html">1-1 2 進法と 16 進法で数を表す</a></td>
+    </tr>
+    <tr>
+      <td>メディアとコミュニケーション、情報デザインの考え方と方法</td>
+      <td>(2) ア(ア)〜(ウ)・イ</td><td>(2)</td><td>—</td>
+      <td><span class="tag ws">ワークシート</span><a href="w02-data-analysis.html">2-1 グラフの選び方</a>（伝わる表し方の一部）<br><span class="tag none">雛形で作る</span>情報デザイン（レイアウト・配色・アイコン）</td>
+    </tr>
+
+    <tr>
+      <td class="ch" rowspan="7">第 3 章<br>コンピュータと<br>プログラミング<br>（学習 11〜17）</td>
+      <td>学習 11: コンピュータの仕組み（論理回路・2 進数の加算・誤差）</td>
+      <td>(3) ア(ア)</td><td>(1)</td><td>柱 1</td>
+      <td><span class="tag ws">ワークシート</span><a href="w01-binary.html">1-1 2 進法（加算・あふれ）</a>・<a href="w01-binary.html">1-2 ビットの演算</a></td>
+    </tr>
+    <tr>
+      <td>学習 12: 外部装置との接続</td>
+      <td>(3) ア(ア)</td><td>(4)</td><td>2-2</td>
+      <td><span class="tag course">コース</span>はかって動かす（センサとモーター）</td>
+    </tr>
+    <tr>
+      <td>学習 13: 基本的プログラム（変数・分岐・反復）</td>
+      <td>(3) ア(イ)・イ(イ)</td><td>(4)①</td><td>2-2</td>
+      <td><span class="tag course">コース</span>日本語タブをたんけんしよう・順に・もし・くり返し（手で書くトレース表）</td>
+    </tr>
+    <tr>
+      <td>学習 14: 応用的プログラム（配列・乱数・関数・Web API）</td>
+      <td>(3) ア(イ)・イ(イ)</td><td>(4)①③</td><td>2-2・2-3</td>
+      <td><span class="tag course">コース</span>配列で合計・平均・最大・最小・関数で整理し、テストで確かめる</td>
+    </tr>
+    <tr>
+      <td>学習 15: アルゴリズムの比較（探索・整列）</td>
+      <td>(3) ア(イ)・内容の取扱い</td><td>(4)①</td><td>2-2</td>
+      <td><span class="tag course">コース</span>探す・並べる・くらべる（実行回数）</td>
+    </tr>
+    <tr>
+      <td>学習 16: 確定モデルと確率モデル</td>
+      <td>(3) ア(ウ)・イ(ウ)</td><td>(3)②</td><td>3-2</td>
+      <td><span class="tag ws">ワークシート</span><a href="w05-random-simulation.html">5 表計算で乱数のシミュレーション</a><br><span class="tag course">コース</span>乱数でシミュレーション</td>
+    </tr>
+    <tr>
+      <td>学習 17: 自然現象のモデル化とシミュレーション</td>
+      <td>(3) ア(ウ)・イ(ウ)</td><td>(3)②</td><td>3-2</td>
+      <td><span class="tag none">雛形で作る</span>ワークシート 5 の考え方を、時間とともに変わる現象へ広げる</td>
+    </tr>
+
+    <tr>
+      <td class="ch" rowspan="4">第 4 章<br>情報通信ネットワークと<br>データの活用<br>（学習 18〜24）</td>
+      <td>情報通信ネットワークの仕組み（プロトコル・誤りの検出）</td>
+      <td>(4) ア(ア)・イ(ア)</td><td>(1)</td><td>2-1</td>
+      <td><span class="tag ws">ワークシート</span><a href="w01-binary.html">1-2 誤りを見つけるしくみ</a><br><span class="tag course">コース</span>メッシュでデータを集め、つながりを図にする</td>
+    </tr>
+    <tr>
+      <td>情報システムとデータベース</td>
+      <td>(4) ア(イ)・イ(イ)</td><td>(1)・(4)</td><td>柱 1</td>
+      <td><span class="tag ws">ワークシート</span><a href="w04-information-system.html">4 情報システムの流れを図にする</a><br><span class="tag course">コース</span>リストでデータを探して整理する</td>
+    </tr>
+    <tr>
+      <td>データの表現・収集・整理・分析</td>
+      <td>(4) ア(ウ)・イ(ウ)</td><td>(3)①③</td><td>3-1</td>
+      <td><span class="tag ws">ワークシート</span><a href="w02-data-analysis.html">2-1 尺度とグラフ</a>・<a href="w02-data-analysis.html">2-2 相関と因果・回帰と残差・欠けている値</a>・<a href="w03-open-data.html">3 オープンデータ</a><br><span class="tag course">コース</span>リストでデータを探して整理する</td>
+    </tr>
+    <tr>
+      <td>情報セキュリティを守る技術（暗号・認証）</td>
+      <td>(4) ア(ア)</td><td>(1)</td><td>柱 1</td>
+      <td><span class="tag ws">ワークシート</span><a href="w01-binary.html">1-2 XOR で元にもどる</a>（暗号の入口）<br><span class="tag none">雛形で作る</span>暗号・認証</td>
+    </tr>
+  </table>
+
+  <h2>使い方</h2>
+  <ul>
+    <li>プログラミングの単元（第 3 章の学習 12〜15）は、スモウルビーのコースで扱います。ワークシートは、それ以外の単元と、
+      第 3 章のうちコンピュータの仕組みとモデル化・シミュレーションを扱います。</li>
+    <li>ワークシートは画面の上の「先生用」で、答え（赤字）と教員用メモに切り替わります。表計算は、Google スプレッドシートと
+      Microsoft Excel のどちらでも同じに動く関数だけを使っています。</li>
+    <li>共通テストでも、プログラムの大問のほかに、デジタル化・ネットワーク・データの活用の問いが出ます。ワークシートの「考えよう」は、
+      「手で解く → 空欄をうめる → 条件を変えて広げる」の形にしています（問題は写さず、形だけをまねて作りました）。</li>
+  </ul>
+
+  <p class="note">スモウルビー https://smalruby.app ／ この対応表とワークシートは <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）。<br>
+    研修用教材: 文部科学省「高等学校情報科『情報Ⅰ』教員研修用教材」https://www.mext.go.jp/a_menu/shotou/zyouhou/detail/1416756.htm</p>
+</main>
+</body>
+</html>
