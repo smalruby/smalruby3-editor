@@ -34,7 +34,8 @@ paths:
 - **Project フィールド・🙋 ラベルを直接書かない**（単一ライター。
   `.claude/rules/autopilot/state-and-labels.md`）。
 - `signal=hitl` の `nextStatus` に **Icebox / Close / Done を提案しない**（不変条件 I4）。
-- 作業は割り当てられた worktree（cwd）内・割り当てられた 1 Issue/PR のみ。
+- 作業は割り当てられた worktree（cwd）内・割り当てられた 1 Issue/PR のみ。例外は、ホストへの頼み（`assist.kind:"host"`）の
+  指示書を共有の checkout の `notes/host-handoff/<名前>/` に書く・読む・消すことだけ（`.claude/rules/host-handoff.md` の「autopilot の worker から頼む」）。
 - 末尾に MIT License セクションを踏襲する。
 
 ## 動的 Workflow / Skill を起動しない（#893）

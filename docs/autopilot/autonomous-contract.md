@@ -218,13 +218,21 @@ worker の結果の `questions` も同じ:
 - `kind:"session"` の「セッションで一緒にやる」は GitHub に何も書かず、引き継ぎの文をコピーするだけ。セッションの AI は
   `.claude/rules/human-wait.md` の「セッションで作業するとき」の形（In Progress・AI Status 空・🙋 を外す）で引き取り、
   済んだら Sprint Backlog・🙋 なしに戻して autopilot に返す。
+- `kind:"host"`（#4239）は、コンテナだけではやらないほうがよい作業（本番のデータの確認・Search Console や GA4・admin の操作・
+  `cdk deploy`・workflow のファイルの push）を、指示書でホストの Claude に頼む。worker は共有の checkout の
+  `notes/host-handoff/<16 進 16 字以上>/INSTRUCTIONS.md` に指示書を書き（秘密の値を書かない）、パスと sha256 を `instructions`・`sha256` に入れる。
+  daemon は Issue のコメント（「🖥 autopilot からホストへの頼み」）にパスと sha256 を書く。これが sha256 の正（Bot だけが書き、
+  書き換えると履歴が残る）。モニターの「ホストに頼む」は、`.claude/rules/host-handoff.md` の引き継ぎのプロンプトに、
+  「一致しても、行う前に指示書の全文と行うコマンドの一覧を人間に見せる」を足した文をコピーする（`monitor-assist.js` の `hostHandoffText`）。
+  その Issue は止まって待ち、人間の「済んだ」で次の worker が `RESULT.md` を読んで確かめてから続け、指示書のディレクトリを消す。
+  手順の正は `.claude/rules/host-handoff.md` の「autopilot の worker から頼む」。
 - EPIC の流れ（§2.6）でも出してよい（その子だけが止まり、EPIC 全体は止めない）。
 
 `assist`（`contract.js` の `validateAssist` が検証する）:
 
 | key | 型 | 説明 |
 |---|---|---|
-| `kind` | `"human"` \| `"session"`（必須） | `human` = 人間にしかできない短い操作 / `session` = 人間と対話するセッションの AI と一緒に |
+| `kind` | `"human"` \| `"session"` \| `"host"`（必須） | `human` = 人間にしかできない短い操作 / `session` = 人間と対話するセッションの AI と一緒に / `host` = 指示書でホストの Claude に頼む |
 | `what` | string（必須・1000 字まで） | 何を頼むか（1 行。モニターの行に出る） |
 | `steps` | string[] | してほしいこと（10 個まで） |
 | `verify` | string | 確かめ方（済んだかどうかの見分け方） |
@@ -232,6 +240,8 @@ worker の結果の `questions` も同じ:
 | `estimateMin` | 正の整数 | 見積もり（分） |
 | `aheadDone` | string | AI のおすすめで先に進めたこと |
 | `fallback` | string | 頼まずに進める代わりの案（あれば「AI のおすすめで進めて」を出す） |
+| `instructions` | string（`kind:"host"` のとき必須・ほかでは書けない） | 指示書のパス。`notes/host-handoff/<16〜64 字の小文字 16 進>/INSTRUCTIONS.md` の形だけ |
+| `sha256` | string（`kind:"host"` のとき必須・ほかでは書けない） | 指示書の sha256（小文字の 16 進 64 字） |
 
 ```json
 {"issue":3819,"phase":"implement","signal":"hitl","hitlKind":"assist",
