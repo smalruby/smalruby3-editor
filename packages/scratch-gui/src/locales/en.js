@@ -580,7 +580,7 @@ export default {
     'gui.classroom.board.currentCountsLesson': 'Joined {joined} of {capacity} · Cleared {cleared}',
     'gui.classroom.board.currentFullscreen': 'Show on the full screen',
     'gui.classroom.todayLesson.title': "Today's lesson",
-    'gui.classroom.todayLesson.reasonToday': 'Dated today',
+    'gui.classroom.todayLesson.reasonToday': 'Lesson date today',
     'gui.classroom.todayLesson.reasonTodayPosted': 'The lesson date is today, and it is posted to Google Classroom.',
     'gui.classroom.todayLesson.reasonNextUntaught': 'Next to teach',
     'gui.classroom.todayLesson.reasonYesterdayUntaught': 'No one yesterday',

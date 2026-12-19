@@ -156,7 +156,7 @@ describe('TeacherTodayLessonCard', () => {
         // #4334 で替えていなかった句も、844×390 の欄に収まる長さにする（#4349）。
         [TODAY_LESSON_REASON.PINNED, 'Pinned for today', '📌 できめたかだい', '📌 で決めた今日の課題です。'],
         [TODAY_LESSON_REASON.CHOSEN, 'You chose this', 'えらんだかだい', '選んだ課題です。'],
-        [TODAY_LESSON_REASON.TODAY, 'Dated today', 'じゅぎょうびがきょう', '授業日が今日の課題です。'],
+        [TODAY_LESSON_REASON.TODAY, 'Lesson date today', 'じゅぎょうびがきょう', '授業日が今日の課題です。'],
     ];
     test.each(SHORT_REASONS)('the reason %s is a short phrase in English and hiragana (#4334)', (reason, en, hira, ja) => {
         const suggestion = { classroom: lesson('2', { sortDate: '2026-12-15' }), reason, previous: null };

@@ -29,7 +29,7 @@ const messages = defineMessages({
         id: 'gui.classroom.todayLesson.title',
     },
     reasonToday: {
-        defaultMessage: 'Dated today',
+        defaultMessage: 'Lesson date today',
         description:
             "Why the today's lesson card shows the assignment: its lesson date is today (#3815). Keep it a short phrase: it must fit the narrow card even on 844×390 (#4349)",
         id: 'gui.classroom.todayLesson.reasonToday',
