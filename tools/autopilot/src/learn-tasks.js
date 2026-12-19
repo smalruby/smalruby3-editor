@@ -28,6 +28,7 @@ const C = require('./credentials');
 const credentialsIo = require('./credentials-io');
 const J = require('./judgment-ledger');
 const judgmentIo = require('./judgment-ledger-io');
+const SEO = require('./seo-monthly');
 
 const execFileP = promisify(execFile);
 
@@ -390,6 +391,7 @@ async function runTask(def, reason, cfg, state, log, deps = {}) {
 async function runBuiltinTask(def, cfg, prevState, log, deps = {}) {
     if (def.builtin === 'credential-expiry') return runCredentialExpiryCheck(cfg, prevState, log, deps);
     if (def.builtin === 'judgment-check') return runJudgmentCheck(cfg, prevState, log, deps);
+    if (def.builtin === 'seo-monthly') return runSeoMonthly(def, cfg, prevState, log, deps);
     return { signal: 'error', summary: `unknown builtin: ${def.builtin}` };
 }
 
@@ -514,6 +516,56 @@ async function runJudgmentCheck(cfg, prevState, log, deps = {}) {
 }
 
 /**
+ * その月の「SEO の月次」の人間待ちの Issue を作る（#4238）。判断は seo-monthly.js の `seoMonthlyPlan`。
+ * Issue を作る・Project に入れる・🙋 を付けるのは daemon（単一ライター）。月ごとの Issue の番号は
+ * タスクの記録（`tmp/autopilot-tasks-state.json`）の `seoMonthly` に持つ。記録が無いときは、Bot が作った
+ * 開いた人間待ちの Issue を目印か題で探す（開発者ごとに daemon が動いても、月に 1 つにするため担当で絞らない）。
+ * @param {object} def タスクの定義（ログの名前に使う）
+ * @param {object} cfg { repo, owner, project, projectId, fields, assignee, now }
+ * @param {object} prevState このタスクの前の記録
+ * @param {function} log
+ * @param {object} [deps] テスト用（io）
+ * @returns {Promise<{signal: string, summary: string, record: {seoMonthly: object}}>}
+ */
+async function runSeoMonthly(def, cfg, prevState, log, deps = {}) {
+    const io = { ...project, ...(deps.io || {}) };
+    const name = `task ${def.id}`;
+    const prev = (prevState && prevState.seoMonthly) || null;
+    const nowMs = cfg.now();
+    let plan = SEO.seoMonthlyPlan(nowMs, prev);
+    if (plan.action === 'create') {
+        try {
+            const open = await io.listOpenIssuesByLabel(cfg.repo, { label: HITL_LABEL }, await io.readToken());
+            plan = SEO.seoMonthlyPlan(nowMs, prev, {
+                openIssue: SEO.findSeoMonthlyIssue(open, plan.month),
+                prevOpenIssue: SEO.findSeoMonthlyIssue(open, SEO.previousMonthKey(plan.month)),
+            });
+        } catch (e) {
+            // 探せなくても作る（月 1 回なので、逃すと次は来月になる）
+            log(`${name}: 開いた Issue を探せませんでした（作ります）: ${sanitizeForSurface(e.message, 200)}`);
+        }
+    }
+    let record = plan.record;
+    let number = plan.issue;
+    if (plan.action === 'create') {
+        const token = await io.botToken();
+        number = await io.createIssue(cfg.repo, {
+            title: plan.title, body: plan.body, labels: [HITL_LABEL],
+            assignees: cfg.assignee ? [cfg.assignee] : [],
+        }, token);
+        record = SEO.recordSeoMonthlyIssue(plan.record, plan.month, number);
+        try {
+            const itemId = await io.addIssue(cfg.owner, cfg.project, cfg.repo, number, token);
+            await io.applyIntents({ projectId: cfg.projectId, fields: cfg.fields }, itemId, SEO.seoMonthlyIntents(), token);
+        } catch (e) {
+            log(`${name}: #${number} を Project に入れられませんでした: ${sanitizeForSurface(e.message, 200)}`);
+        }
+        log(`${name}: 人間待ちの Issue #${number} を作りました（${plan.month}）`);
+    }
+    return { signal: 'done', summary: SEO.seoMonthlySummary(plan, number), record: { seoMonthly: record } };
+}
+
+/**
  * 並列の計画に数える、Issue に結びつかない実行中の worker（タスクと学びの PR）。
  * @returns {{issue: string, weight: string}[]}
  */
@@ -619,6 +671,7 @@ module.exports = {
     runBuiltinTask,
     runCredentialExpiryCheck,
     runJudgmentCheck,
+    runSeoMonthly,
     runDetachedWorker,
     runningWorkers,
     handleLearnTasksHttp,

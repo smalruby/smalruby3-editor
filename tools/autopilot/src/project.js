@@ -24,6 +24,7 @@ const {
 const { topicSyncBranch } = require('./epic-pr');
 const projectRest = require('./project-rest');
 const apiLedgerIo = require('./api-ledger-io');
+const ciFailuresIo = require('./ci-failures-io');
 
 const execFileP = promisify(execFile);
 
@@ -602,6 +603,21 @@ async function getGateContext(repo, issueNumber, token) {
 }
 
 /**
+ * PR の落ちた CI をまとめて worktree の tmp/ に書く（#4258）。落ちたものが無ければ null（古いファイルは消す）。
+ * address-review の worker に `AUTOPILOT_CI_FAILURES_FILE` で渡す。集め方と形は `ci-failures-io.js` / `ci-failures.js`。
+ * @param {string} repo
+ * @param {number} prNumber
+ * @param {string} cwd worktree
+ * @param {number} issue
+ * @param {string} [token] 読み取りのトークン
+ * @returns {Promise<string|null>}
+ */
+async function deliverCiFailures(repo, prNumber, cwd, issue, token) {
+    const ghJson = async (args, caller) => JSON.parse((await gh(args, { token, caller })) || 'null');
+    return ciFailuresIo.deliverCiFailures(repo, prNumber, cwd, issue, { ghJson, fs: require('fs') });
+}
+
+/**
  * PR の現在の面状態（Draft かどうか + ラベル名配列）を返す。投影の差分計算に使う。
  * @returns {{isDraft:boolean, labels:string[]}}
  */
@@ -895,7 +911,7 @@ async function createIssue(repo, issue, token, deps = {}) {
  * @param {{label: string, assignee?: string}} q
  * @param {string} token
  * @param {{gh?: Function}} [deps]
- * @returns {Promise<{number: number, firstLine: string, user: object}[]>}
+ * @returns {Promise<{number: number, title: string, firstLine: string, user: object}[]>}
  */
 async function listOpenIssuesByLabel(repo, q, token, deps = {}) {
     const ghFn = deps.gh || gh;
@@ -903,7 +919,7 @@ async function listOpenIssuesByLabel(repo, q, token, deps = {}) {
     if (q.assignee) params.push(`assignee=${encodeURIComponent(q.assignee)}`);
     const out = await ghFn(
         ['api', `repos/${repo}/issues?${params.join('&')}`,
-            '--jq', '.[] | select(.pull_request | not) | {number, firstLine: ((.body // "") | split("\\n")[0]), '
+            '--jq', '.[] | select(.pull_request | not) | {number, title, firstLine: ((.body // "") | split("\\n")[0]), '
                 + 'user: {login: .user.login, type: .user.type, id: .user.id}} | tojson'],
         { token, caller: 'listOpenIssuesByLabel' },
     );
@@ -1520,7 +1536,7 @@ async function listOpenTopicPrs(repo, base, token, deps = {}) {
 
 module.exports = {
     getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, findMergedTopicPr, findOpenPr, listOpenTopicPrs,
-    botToken, readToken, boardToken, gh, tokenKindOf, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
+    botToken, readToken, boardToken, gh, tokenKindOf, deliverCiFailures, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
     getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, archiveItem, normalizeProjectItem, findItemId, addIssue, setField, applyIntents, branchExists, addAssignees, updateIssueBody,
     setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber,
     botIdentity, findPrForIssue, selectClosingPr, selectHeadPr, hasMergedHeadPr,

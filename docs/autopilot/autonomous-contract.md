@@ -447,6 +447,7 @@ PR の base が `topic/...` の Issue（EPIC の sub-issue）では、daemon が
 | `AUTOPILOT_AI_STATUS` | dispatch 時点の AI Status。address-review は `In Progress` + `Addressing Comments` のとき「Must の自動の直し」（EPIC の流れ） |
 | `AUTOPILOT_EPIC_FLOW` | base が `topic/...` のとき `1`（それ以外は空）。§2.6 の EPIC の流れ |
 | `AUTOPILOT_ANSWERS_FILE` | モニターで人間が答えた答えのファイル（worktree の `tmp/autopilot-answers-<issue>.md`。無ければ空）。§2.3 の `questions` の答え（質問 ID・選んだ選択肢・メモ） |
+| `AUTOPILOT_CI_FAILURES_FILE` | address-review のときだけ。PR の落ちた CI のまとめ（worktree の `tmp/autopilot-ci-failures-<issue>.md`。落ちた check-run の output・注釈・落ちた段・流し直しと手元で再現するコマンド。落ちたものが無ければ空・#4258）。形は `tools/autopilot/bin/ci-failures` と同じ |
 
 ---
 
