@@ -11,6 +11,7 @@
 import fs from 'fs';
 import path from 'path';
 
+import gtm from '../../school/src/gtm.cjs';
 import { seoMeta } from '../../scripts/seo/meta.mjs';
 
 const escapeHtml = (value) =>
@@ -220,7 +221,7 @@ export const renderUnitPage = (unit) => {
     return `<!DOCTYPE html>
 <html lang="ja">
 <head>
-    <!--__SMALRUBY_GTM__-->
+    ${gtm.PLACEHOLDER}
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>${title} — スモウルビー標準課題</title>

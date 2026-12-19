@@ -7,6 +7,7 @@
 // 決まりの正は docs/seo/README.md。
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 
 const xmlEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -40,7 +41,7 @@ export const renderRobots = (config) =>
     ].join('\n');
 
 const main = (argv) => {
-    const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+    const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
     const config = JSON.parse(fs.readFileSync(path.join(repo, 'scripts/seo/pages.json'), 'utf8'));
     const out = path.join(repo, 'packages/scratch-gui/pages');
     const files = { 'sitemap.xml': renderSitemap(config), 'robots.txt': renderRobots(config) };

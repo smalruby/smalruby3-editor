@@ -4,7 +4,7 @@
 
 smalruby.app の静的なページ（標準課題・学校で導入する・紹介のページ）を、先生・学校が検索で見つけられるようにするための決まり。
 どのページを検索に載せるか、ページごとにどの語を狙うか、`<head>` に何を書くか、sitemap・robots.txt・Search Console・GA4 での確かめ方をまとめる。
-毎月の振り返り（検索の数を見て、題名・説明・ページを直す）は、毎月 1 日に作られる「SEO の月次」の人間待ちの Issue で行う。
+毎月の振り返り（検索の数を見て、題名・説明・ページを直す）は、「SEO の月次」の人間待ちの Issue で行う（毎月 1 日に autopilot が作る。その定期タスクは #4238 で作る）。
 
 ## 検索に載せるページ
 
@@ -51,7 +51,7 @@ smalruby.jp（`smalruby/smalruby.github.com`・GitHub Pages）の作業は**ホ�
 
 | もの | 決まり |
 |---|---|
-| `<title>` | `<ページの名前> \| <サイトの名前>`。標準課題は `… \| スモウルビー標準課題`、ほかは `… \| スモウルビー`。狙う語のいちばん大事なものを前に置く |
+| `<title>` | `<ページの名前> \| <サイトの名前>`。標準課題は `… \| スモウルビー標準課題`、ほかは `… \| スモウルビー`。狙う語のいちばん大事なものを前に置く。例外: エディター（`/`）はタブの名前を兼ねるので `Smalruby` のまま（説明と OGP で日本語の名前を出す）、`/about.html` はサイトの名前を前に置く、標準課題の入口（`/assignments/`）はサイトの名前だけ |
 | `meta description` | 120 字くらいまで。「誰の・何のページか」と「何ができるか」を 1〜2 文で。検索の結果の説明に出る |
 | `link rel="canonical"` | `https://smalruby.app<URL>` の絶対の URL。ブランチのプレビュー（`preview.smalruby.app/<slug>/`）でも本番の URL を指す（プレビューが検索に載らないように） |
 | OGP | `og:title`・`og:description`・`og:type`（`website` か `article`）・`og:url`（canonical と同じ）・`og:image`・`og:site_name`（`スモウルビー`）・`og:locale`（`ja_JP`）。`twitter:card` は `summary` |
