@@ -248,7 +248,7 @@ export default {
     'gui.classroom.submitReminder.text': 'そろそろ作品を提出してみよう（途中でも出し直せるよ）',
     'gui.classroom.submitReminder.close': '閉じる',
     'gui.menuBar.aboutSmalruby': 'スモウルビーについて',
-    'gui.menuBar.reportBug': '不具合を知らせる',
+    'gui.menuBar.reportBug': '不具合を報告',
     'gui.menuBar.version': 'バージョン: {version}',
     'gui.menuBar.versionDevelopment': '開発版',
     'gui.menuBar.debug': 'デバッグ',
