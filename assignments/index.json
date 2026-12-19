@@ -373,6 +373,66 @@
                     "contentVersion": "1.0.0"
                 }
             ]
+        },
+        {
+            "name": "koshien",
+            "version": "1.0.0",
+            "title": "スモウルビー甲子園にちょうせん（高校 2 時間の特別授業）",
+            "schoolType": "hs",
+            "grade": 1,
+            "subject": "特別授業（プログラミング）",
+            "curriculum": [
+                {
+                    "edition": "2018",
+                    "item": "情報I (3)",
+                    "title": "コンピュータとプログラミング"
+                }
+            ],
+            "order": 3,
+            "hours": 2,
+            "files": [],
+            "times": [
+                {
+                    "id": "koshien-search-goal",
+                    "name": "search-goal",
+                    "number": 1,
+                    "title": "1 時間目 調べてゴールへ進む AI を作ろう",
+                    "hours": 1,
+                    "files": [
+                        {
+                            "file": "student/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "student"
+                        },
+                        {
+                            "file": "teacher/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "teacher"
+                        }
+                    ],
+                    "contentVersion": "1.0.0"
+                },
+                {
+                    "id": "koshien-strategy",
+                    "name": "strategy",
+                    "number": 2,
+                    "title": "2 時間目 作戦を立てて対戦しよう",
+                    "hours": 1,
+                    "files": [
+                        {
+                            "file": "student/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "student"
+                        },
+                        {
+                            "file": "teacher/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "teacher"
+                        }
+                    ],
+                    "contentVersion": "1.0.0"
+                }
+            ]
         }
     ],
     "upcoming": [

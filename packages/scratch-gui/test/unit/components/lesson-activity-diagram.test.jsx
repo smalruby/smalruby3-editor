@@ -4,7 +4,12 @@ import { render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import LessonActivityDiagram from '../../../src/components/lesson-activity-diagram/lesson-activity-diagram.jsx';
-import { layoutActivityDiagram, MIN_DIAGRAM_SCALE } from '../../../src/lib/lessons/activity-diagram/layout';
+import {
+    layoutActivityDiagram,
+    linesWithBreakSpaces,
+    MIN_DIAGRAM_SCALE,
+    wrapText,
+} from '../../../src/lib/lessons/activity-diagram/layout';
 import { NODE_KINDS } from '../../../src/lib/lessons/activity-diagram/model';
 import ja from '../../../src/locales/ja';
 
@@ -122,5 +127,47 @@ describe('LessonActivityDiagram', () => {
         first.unmount();
         const fixed = renderDiagram(layout, { scale: 0.95 }).getByTestId('lesson-activity-diagram');
         expect(parseFloat(fixed.style.height)).toBeCloseTo(layout.height * 0.95);
+    });
+
+    test('keeps the spaces of the English text at the line breaks, read as text (#3620)', () => {
+        const label = 'store terrain and items within range (center player of position range 5)';
+        const layout = layoutActivityDiagram(
+            model([lane(null, [{ start: 'when flag clicked', body: [{ kind: NODE_KINDS.ACTION, label }] }])]),
+        );
+        const action = layout.shapes.find((shape) => shape.type === 'action');
+        expect(action.lines.length).toBeGreaterThan(1);
+        const { container } = renderDiagram(layout);
+        const text = container.querySelector('[data-shape="action"] text');
+        expect(text.textContent).toBe(label);
+        // 画面の行は、これまでどおり空白で始まらない
+        Array.from(text.querySelectorAll('tspan')).forEach((tspan) => expect(tspan.textContent).not.toMatch(/^ /));
+    });
+});
+
+describe('linesWithBreakSpaces (#3620)', () => {
+    test('puts back the space dropped at each line break', () => {
+        const text = 'connect game server with the player name "player1"';
+        const lines = wrapText(text, 120);
+        expect(lines.length).toBeGreaterThan(1);
+        expect(linesWithBreakSpaces(text, lines).join('')).toBe(text);
+    });
+
+    test('adds no space to Japanese lines broken between letters, nor without the text', () => {
+        const text = 'プレイヤー名を「player1」にして、ゲームサーバへ接続する';
+        const lines = wrapText(text, 80);
+        expect(lines.length).toBeGreaterThan(1);
+        expect(linesWithBreakSpaces(text, lines).join('')).toBe(text);
+        expect(linesWithBreakSpaces(null, ['a', 'b'])).toEqual(['a', 'b']);
+    });
+
+    test('adds no second space when the next line starts with the space (broken just at the space)', () => {
+        // 空白のところであふれると、wrapText は次の行を空白から始める
+        const text = Array.from({ length: 40 }, (_, k) => `${'a'.repeat(k + 1)} b`).find((one) =>
+            wrapText(one, 120)
+                .slice(1)
+                .some((line) => line.startsWith(' ')),
+        );
+        expect(text).toBeDefined();
+        expect(linesWithBreakSpaces(text, wrapText(text, 120)).join('')).toBe(text);
     });
 });

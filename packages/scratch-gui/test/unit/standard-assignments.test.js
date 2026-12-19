@@ -374,6 +374,7 @@ describe('standard assignments (assignments/)', () => {
                 ],
             ],
             ['sensor-control', ['intro', 'sensor-led', 'auto-light', 'motor', 'iot', 'problem-solving']],
+            ['koshien', ['search-goal', 'strategy']],
         ]);
     });
 
@@ -436,7 +437,7 @@ describe('standard assignments (assignments/)', () => {
             });
         });
 
-        test('the high school page shows the two upcoming units of 情報I', () => {
+        test('the high school page shows the two upcoming units of 情報I and the koshien special class', () => {
             const hs = index.upcoming.filter((u) => u.schoolType === 'hs');
             // プログラミングの単元は (3) の細かい項目まで書く。メッシュの単元は、データを集めて分析する活動・
             // つながりを設計する活動を足すまでは (3) と (4) の両方を書く（#3617 の Q8・Q10）
@@ -444,7 +445,7 @@ describe('standard assignments (assignments/)', () => {
                 ['情報I (3) ア(イ)・イ(イ)'],
                 ['情報I (3) ア(イ)', '情報I (4)'],
             ]);
-            expect(index.units.filter((u) => u.schoolType === 'hs')).toEqual([]);
+            expect(index.units.filter((u) => u.schoolType === 'hs').map((u) => u.name)).toEqual(['koshien']);
         });
 
         test('the pages call the exam notation 共通テスト用プログラム表記, not DNCL', () => {
@@ -804,6 +805,41 @@ describe('standard assignments (assignments/)', () => {
                     JSON.parse(fs.readFileSync(path.join(tmp, 'new-unit/v1.0.0/a/assignment.json'), 'utf8')).title,
                 ).toBe('other');
             });
+        });
+    });
+
+    // 高校生向け・2 時間の甲子園の特別授業（#3329）。1 時間 = 1 課題で、ワークシートは 3〜6 ページの「便利な道具」
+    test('the koshien special class for high school takes 2 hours with 3 to 6 worksheet pages', () => {
+        const unit = readJson('koshien', 'unit.json');
+        expect(unit.schoolType).toBe('hs');
+        expect(unit.hours).toBe(2);
+        expect(unit.times).toEqual(['search-goal', 'strategy']);
+        const [first, second] = unit.times.map((name) => readJson('koshien', name, 'assignment.json'));
+        expect(first.lessons).toEqual([
+            {
+                course: 'koshien-ni-chousen',
+                lessons: ['koshien-l1', 'koshien-l2', 'koshien-l3', 'koshien-l4', 'koshien-l5', 'koshien-l6'],
+            },
+        ]);
+        expect(second.lessons).toEqual([
+            {
+                course: 'koshien-ni-chousen',
+                lessons: ['koshien-l7', 'koshien-l8', 'koshien-l9', 'koshien-l10', 'koshien-l11'],
+            },
+        ]);
+        const pages = [...first.worksheetPages, ...second.worksheetPages];
+        expect(new Set(pages).size).toBe(pages.length);
+        expect(pages.length).toBeGreaterThanOrEqual(3);
+        expect(pages.length).toBeLessThanOrEqual(6);
+        // 2 時間目に作戦シートを提出し、作品は「AI を保存」の .rb
+        expect(second.submit.worksheet).toBe(true);
+        expect(second.submit.project.endsWith('.rb')).toBe(true);
+    });
+
+    test('the koshien courses link to the worksheet of the special class', () => {
+        ['koshien-ni-chousen', 'koshien-ni-chousen-ruby'].forEach((id) => {
+            const course = COURSES.find((c) => c.id === id);
+            expect(course.materials.map((m) => m.url)).toContain(`${ASSIGNMENTS_URL}koshien/`);
         });
     });
 

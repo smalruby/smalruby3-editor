@@ -31,6 +31,8 @@ const SLOW_TESTS = {
     'test/unit/lib/lessons/challenge-goals-per-locale-rhythm.test.js': 57,
     'test/unit/lib/lessons/challenge-goals-per-locale-polygon.test.js': 48,
     'test/unit/util/project-saver-hoc.test.jsx': 38,
+    // Estimated locally (--runInBand): loads the koshien extension in a VM and draws every koshien diagram in 3 locales.
+    'test/unit/lib/lessons/koshien-activity-diagram.test.js': 34,
     'test/unit/lib/dncl/dncl-koshien-practice-game.test.js': 10,
     // Integration tests (Selenium), measured with 4 workers per shard.
     'test/integration/sprites.test.js': 126,
