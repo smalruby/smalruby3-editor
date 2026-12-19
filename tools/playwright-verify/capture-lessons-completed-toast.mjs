@@ -1,4 +1,5 @@
-// Retake the「できた！」(completed toast) screenshots of docs/lessons at the lesson PC size (1300x600).
+// Retake the「できた！」(completed toast) screenshots of docs/lessons at the lesson PC size (1300x600),
+// and a few other lesson screens (the じゅんびチェック panel and its offer: 1107・1109).
 // Only the dev server is needed: each shot opens a fresh page (empty lesson record), opens the
 // challenge and marks challenges done through the debug hook `window.smalruby.lessonGoal`.
 //
@@ -81,6 +82,29 @@ const SHOTS = [
         file: '0902-ctrl-readiness-result-recommended-1300x600.png',
         open: 'ctrl-l0-readiness',
         readiness: [0, 0, 2, 1],
+    },
+    // ことばを予想する AI をつくろう. Not a toast: the first question of the じゅんびチェック answered wrong (the right answer and the explanation show).
+    {
+        id: '1107',
+        file: '1107-lm-readiness-check-wrong-1300x600.png',
+        open: 'lm-l0-readiness',
+        readinessWrong: 0,
+        library: 'kotoba-yosou-ai/lm-l0',
+    },
+    // The answers are 1, 2, 0, 1 → wrong on くり返し and 変数 (くり返そう 1-4・数えよう 3-1).
+    {
+        id: '1108',
+        file: '1108-lm-readiness-result-recommended-1300x600.png',
+        open: 'lm-l0-readiness',
+        readiness: [0, 2, 1, 1],
+    },
+    // Not a toast: 1-1 opened from its card in the lesson table with an empty record asks「先にじゅんびチェックをする？」.
+    {
+        id: '1109',
+        file: '1109-lm-readiness-offer-1300x600.png',
+        open: 'lm-l1-make',
+        offer: true,
+        library: 'kotoba-yosou-ai/lm-l1',
     },
     // Not a toast: the lesson table opened from a class lesson assignment (チャットをつくろう レッスン 1, all 4,
     // 1-1 done) with its「おさらい（課題の外）」. The じゅんびチェック missed 数えよう and なかまに合図しよう.
@@ -246,6 +270,32 @@ for (const shot of SHOTS) {
             await page.waitForTimeout(4000);
         } else {
             await page.waitForTimeout(1500);
+        }
+        if (shot.offer || shot.readinessWrong !== undefined) {
+            if (shot.offer) {
+                await page.locator('[data-testid="lesson-readiness-offer"]').waitFor({ timeout: 10000 });
+            } else {
+                const panel = page.locator('[data-testid="lesson-readiness-check"][data-index="0"]');
+                await panel.waitFor({ timeout: 10000 });
+                await page.locator('[data-testid="lesson-readiness-check-blocks"] svg').first().waitFor({ timeout: 10000 });
+                await panel.locator(`[data-testid="lesson-quiz-choice"][data-index="${shot.readinessWrong}"]`).click();
+                await page.waitForTimeout(400);
+                // The answer and the explanation are below the blocks: scroll the box down to them (like 0901).
+                await panel.evaluate((el) => {
+                    for (let p = el; p; p = p.parentElement) {
+                        if (p.scrollHeight > p.clientHeight + 1) p.scrollTop = p.scrollHeight;
+                    }
+                });
+            }
+            await page.mouse.move(1290, 590);
+            await page.waitForTimeout(800);
+            const selector = shot.offer ? 'lesson-readiness-offer' : 'lesson-readiness-check';
+            const text = (await page.locator(`[data-testid="${selector}"]`).innerText()).replace(/\s+/g, ' ');
+            console.log(`${shot.id}: ${text}`);
+            await page.screenshot({ path: resolve(SHOT_DIR, shot.file) });
+            if (DOCS_SHOTS) await page.screenshot({ path: resolve(DOCS_DIR, shot.file) });
+            await ctx.close();
+            continue;
         }
         // The first challenge of some courses offers the readiness check first: start without it.
         const skip = page.locator('[data-testid="lesson-readiness-offer-skip"]');
