@@ -14,6 +14,7 @@ import {
     loadPendingKickRequest,
     savePendingKickRequest,
 } from '../../../src/lib/classroom-kick-request-storage.js';
+import { forgetStudentView } from '../../../src/lib/classroom-student-view-memory.js';
 
 const mockApi = {
     verifySession: jest.fn(),
@@ -129,6 +130,8 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
         mockApi.listClassAssignments.mockResolvedValue(list);
         window.localStorage.clear();
         clearPendingKickRequest();
+        // 作り直しの覚え（#4271）はモジュールの中にあり、開いたまま外したテストのあとに残る。テストごとに忘れる
+        forgetStudentView();
     });
 
     test('opens the list and reads it with the session', async () => {
