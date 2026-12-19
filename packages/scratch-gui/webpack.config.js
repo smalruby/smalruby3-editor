@@ -390,8 +390,28 @@ const buildConfig = baseConfig.clone()
                 context: path.resolve(__dirname, '../../assignments'),
                 to: 'assignments',
                 globOptions: { ignore: ['**/README.md', 'src/**'] }
-            }
+            },
             // === Smalruby: End of standard assignments ===
+            // === Smalruby: Start of school pages ===
+            // Publish the repository's school/ at smalruby.app/school/ (the pages for schools).
+            // school/src/ holds the build script and is not published.
+            // The OAuth client ids of this build go into the setup page (school/src/client-ids.cjs), and
+            // GTM of this build (GTM_ID, only on develop) into every page (school/src/gtm.cjs).
+            {
+                from: '**/*',
+                context: path.resolve(__dirname, '../../school'),
+                to: 'school',
+                globOptions: { ignore: ['**/README.md', 'src/**'] },
+                transform: (content, absoluteFrom) => (
+                    absoluteFrom.endsWith('.html') ?
+                        require('../../school/src/gtm.cjs').injectGtm(
+                            require('../../school/src/client-ids.cjs').injectClientIds(content.toString(), process.env),
+                            process.env
+                        ) :
+                        content
+                )
+            }
+            // === Smalruby: End of school pages ===
         ]
     }));
 
