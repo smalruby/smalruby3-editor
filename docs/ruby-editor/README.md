@@ -260,7 +260,7 @@ window.smalruby.sprite    // 現在編集中の RenderedTarget
 window.smalruby.blocks    // 現在のブロック
 window.smalruby.runtime   // VM runtime
 
-monaco.editor.getEditors()[0]  // Monaco エディタインスタンス
+window.monacoEditor      // Ruby タブの Monaco エディタ（getEditors()[0] は使わない）
 ```
 
 詳細は `packages/scratch-gui/src/containers/ruby-tab/debug-globals.js` 参照。

@@ -246,7 +246,7 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 
 - **確かめは 1 つのブラウザのセッションで通す**。観点ごとにブラウザを立ち上げ直してログインし直すと、それだけで何分もかかる
   （headless の確認も同じ。言語を変えるときだけ立ち上げ直す）。終わったら閉じ、残ったプロセスが無いかを確かめる。
-- `browser_run_code_unsafe` で、まとまった操作を 1 回で行うと速い。エディタは `window.smalruby.vm`・`monaco.editor.getEditors()[0]` が使える（`CLAUDE.md` の Debug Globals）。
+- `browser_run_code_unsafe` で、まとまった操作を 1 回で行うと速い。エディタは `window.smalruby.vm`・`window.monacoEditor` が使える。Ruby タブにプログラムを入れるときは `.claude/rules/scratch-gui/e2e-test.md` の「Monaco Editor の操作」の手順に従う（`ruby_version=2`・今の書き方・`window.monacoEditor.setValue`・タブを切りかえたら応答を確かめる）。
 - 拡張機能を使う確認は、URL に `tab=code` を付ける（日本語のタブで開くと、日本語モードの制限で拡張機能が出ないことがある）。
 - ほかの要素がクリックを奪う（`intercepts pointer events`）ときは、それも見つけたこととして残し、確認は `dispatchEvent('click')` で続ける。
 - ダウンロードの中身は `page.waitForEvent('download')` → `createReadStream()` で読む。
