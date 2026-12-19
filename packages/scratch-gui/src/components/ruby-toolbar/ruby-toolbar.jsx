@@ -29,10 +29,15 @@ const RubyToolbar = (props) => {
     // Issue #3556: when the toolbar of the Japanese tab is wider than its column (a middle or large stage on
     // a 1024px screen), the rules of the problem leave it. The green band shows them as letters and the ⋯ menu
     // changes them (docs/dncl/README.md の「設定（冒頭の説明文）」).
+    // Issue #4326: the Ruby tab does the same with the sprite selector in the middle (a 768px iPad held
+    // upright); the sprites are still chosen from the sprite pane beside the stage.
+    // `rulesInMenu` is whether the middle part is out of the toolbar, in either tab.
     const [rulesInMenu, setRulesInMenu] = useState(false);
     const rulesInMenuRef = useRef(false);
     const rulesFullWidthRef = useRef(0);
     const { dnclMode, problemSettingsPatternId, onProblemSettingsPlaceChange } = props;
+    // Parts that change the width of the toolbar of the Ruby tab
+    const hasCommandList = !!props.onToggleCommandList;
 
     const placeRules = useCallback((inMenu) => {
         if (rulesInMenuRef.current === inMenu) return;
@@ -57,26 +62,27 @@ const RubyToolbar = (props) => {
     useLayoutEffect(() => {
         rulesFullWidthRef.current = 0;
         placeRules(false);
-    }, [dnclMode, problemSettingsPatternId, intl.locale, placeRules]);
+    }, [dnclMode, problemSettingsPatternId, intl.locale, hasCommandList, placeRules]);
 
     // Before the paint, so that the toolbar is never seen too wide; again after the rules have moved, and when
     // the letters change (the pattern is read from the editor text while the student writes, and the locale).
     // The toolbar is contained, so a wider content does not resize it and the ResizeObserver does not see it.
     useLayoutEffect(() => {
-        if (dnclMode) measureRules();
-    }, [dnclMode, rulesInMenu, problemSettingsPatternId, intl.locale, measureRules]);
+        measureRules();
+    }, [dnclMode, rulesInMenu, problemSettingsPatternId, intl.locale, hasCommandList, measureRules]);
 
     useEffect(() => {
         const toolbar = toolbarRef.current;
-        if (!dnclMode || !toolbar || typeof ResizeObserver === 'undefined') return () => {};
+        if (!toolbar || typeof ResizeObserver === 'undefined') return () => {};
         const observer = new ResizeObserver(() => measureRules());
         observer.observe(toolbar);
         return () => observer.disconnect();
-    }, [dnclMode, measureRules]);
+    }, [measureRules]);
 
+    // Only the rules of the problem of the Japanese tab go to the green band
     useEffect(() => {
-        if (onProblemSettingsPlaceChange) onProblemSettingsPlaceChange(rulesInMenu);
-    }, [rulesInMenu, onProblemSettingsPlaceChange]);
+        if (onProblemSettingsPlaceChange) onProblemSettingsPlaceChange(!!dnclMode && rulesInMenu);
+    }, [dnclMode, rulesInMenu, onProblemSettingsPlaceChange]);
 
     // Track Monaco focus so the keyboard toggle button reflects whether the
     // software keyboard is shown (editor focused) on touch devices.
@@ -298,11 +304,7 @@ const RubyToolbar = (props) => {
 
     return (
         // The data-testid is where the hint of a lesson points at (lib/lessons/hint-targets.js RUBY_TOOLBAR)
-        <div
-            className={props.dnclMode ? `${styles.toolbar} ${styles.toolbarJapanese}` : styles.toolbar}
-            data-testid="ruby-toolbar"
-            ref={toolbarRef}
-        >
+        <div className={styles.toolbar} data-testid="ruby-toolbar" ref={toolbarRef}>
             {/* Run Part */}
             <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
                 <button
@@ -414,7 +416,7 @@ const RubyToolbar = (props) => {
 
             {/* Center: Navigation. The Japanese tab has no sprite selector (Issue #2453); it shows the rules
                 of the problem there instead, where 「変える」 gets the whole height of the toolbar (#1731 D104) */}
-            {!(props.dnclMode && rulesInMenu) && (
+            {!rulesInMenu && (
                 <div className={`${styles.toolbarPart} ${styles.modDashedBorder} ${styles.modCenter}`}>
                     {props.dnclMode ? (
                         props.onOpenProblemSettings && (

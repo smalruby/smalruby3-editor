@@ -6,6 +6,10 @@
  * editor, and 「問題の約束を変える…」 is the first item of the ⋯ menu. The toolbar is measured with the
  * rules in it (`scrollWidth`); the width is remembered while they are out, and they come back when the
  * toolbar is that wide again.
+ *
+ * The Ruby tab uses the same measure for its sprite selector in the middle (Issue #4326, a 768px iPad held
+ * upright): the selector leaves the toolbar, and the sprites are chosen from the sprite pane beside the stage.
+ * There "the rules" below read as the sprite selector.
  * @param {object} state - The state and the measures of the toolbar.
  * @param {boolean} state.inMenu - Whether the rules are out of the toolbar now.
  * @param {number} state.scrollWidth - The width of the contents of the toolbar.
