@@ -376,7 +376,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-lesson-description-question` | div | 「ページの説明をレッスンの説明で上書きしますか？」（レッスン欄を閉じたとき、変えたレッスンの説明文と 1 ページめが違うときだけ） |
 | `classroom-lesson-description-yes` / `-no` | button | 上の［はい］（1 ページめの文を説明文にする）/［いいえ］（そのまま） |
 | `classroom-lesson-course` | div | コースの選び方（絞り込みのチップとコースの一覧） |
-| `classroom-lesson-course-audience-{all\|elementary-middle\|elementary-upper\|junior-high}` | button | 対象のチップ「すべて／小 3〜4／小 5〜6／中学」（`aria-pressed`。学年の範囲が重なるコースを出す） |
+| `classroom-lesson-course-audience-{all\|elementary-middle\|elementary-upper\|junior-high\|high-school}` | button | 対象のチップ「すべて／小 3〜4／小 5〜6／中学／高校」（`aria-pressed`。学年の範囲が重なるコースを出す） |
 | `classroom-lesson-course-category-{all\|basics\|sound-and-shapes\|apps-and-games\|hardware}` | button | カテゴリのチップ（`aria-pressed`） |
 | `classroom-lesson-course-none` | button | 「レッスンを使わない」（`aria-pressed` = レッスンを選んでいない） |
 | `classroom-lesson-course-list` | div | コースの一覧の枠（この枠の中だけスクロールする。選んだコースはいつも先頭） |
