@@ -53,6 +53,7 @@ paths:
 | `src/usage.js` / `src/version.js` / `src/pw-check.js` | usage ファイル読取 / 稼働バージョン・更新検知 / headless UI 確認ヘルパー | — |
 | `src/learnings.js` / `src/tasks.js` | 学び（M6/R1）・タスク（E1）の判断の**純粋関数** | phases.js と同じ（I/O・時計・乱数なし） |
 | `src/fyi-skips.js` / `src/fyi-skips-io.js` | 見送った FYI の台帳（鍵 `<分野>/<種類>`・くり返しの数え方）の**純粋関数** / 置き場（main checkout の `tmp/autopilot-fyi-skips.jsonl`）の読み書き（#3911） | 純粋関数の側に I/O・時計を持ち込まない。鍵の種類を足したら `docs/autopilot/README.md` の「見送った FYI の台帳」も直す |
+| `src/judgment-ledger.js` / `src/judgment-ledger-io.js` | AI が迷った判断・見送りの判断の台帳（鍵 `<分野>/<種類>`・しきい値・確かめの質問と Issue の計画）の**純粋関数** / 置き場（main checkout の `tmp/autopilot-judgments.jsonl`）の読み書き（#4281）。人間に聞くのは daemon の組み込みのタスク `judgment-check`（`learn-tasks.js`） | 純粋関数の側に I/O・時計を持ち込まない。種類・しきい値を変えたら `docs/autopilot/README.md` の「迷った判断の台帳」も直す |
 | `src/credentials.js` | Bot の鍵と読むだけの PAT の期限の見張りの判断の**純粋関数**（応答の頭・日付の読み取り・知らせの段・Issue の文・`credentialAlertPlan`・#3355） | phases.js と同じ（I/O・時計・乱数なし）。トークンや鍵の中身を入力にしない |
 | `src/credentials-io.js` | 期限の事実を集める I/O（応答の頭・`rotated-at`・鍵のファイルの更新日時）と `bin/credential-expiry` の本体 | 判断を書かない（credentials.js へ）。`.pem` の中身・トークンの値を読まない・出さない。PAT の頭は `gh` の `exactToken` で読む（Bot へ切りかえない） |
 | `src/learn-tasks.js` | 学び・タスクの I/O（`tmp/` の置き場・Issue に結びつかない worker・`/learnings*` `/tasks*`）。daemon からは tick と startHttp の 2 か所でだけ呼ぶ | 判断を書かない（learnings.js / tasks.js へ）。GitHub は project.js 経由 |

@@ -200,3 +200,44 @@ test('タスク: 組み込みの credential-expiry は worker を起こさず、
     assert.deepEqual(io, [['list']]);
     assert.deepEqual(LT.loadTaskState(root)['credential-expiry-check'].credentialAlert, { issue: 90, stage: 'week', ids: ['bot-key'] });
 });
+
+test('タスク: 組み込みの judgment-check は、台帳がたまったら確かめの Issue と質問を 1 度だけ出し、聞いた印を残す（#4281）', async () => {
+    const { root, cfg, deps, calls } = setup();
+    Object.assign(cfg, { owner: 'o', project: 4, projectId: 'P', fields: {}, assignee: 'alice' });
+    fs.mkdirSync(path.join(root, 'tools/autopilot'), { recursive: true });
+    fs.writeFileSync(path.join(root, LT.TASKS_REPO_FILE), JSON.stringify({ tasks: [
+        { id: 'judgment-check', title: '迷った判断', builtin: 'judgment-check', schedule: { type: 'once' } },
+    ] }));
+    const Jio = require('../src/judgment-ledger-io');
+    for (const ref of ['Q1', 'Q2', 'Q3']) {
+        Jio.addJudgment(root, { kind: 'unsure', area: 'scratch-gui', category: 'wording', title: `札 ${ref}`, pr: 5, ref }, 1);
+    }
+    const io = [];
+    let open = true;
+    deps.io = {
+        botToken: async () => 'bot', readToken: async () => 'read',
+        createIssue: async (repo, issue) => { io.push(['create', issue.labels, issue.assignees, issue.body.split('\n')[0]]); return 88; },
+        addIssue: async (...a) => { io.push(['addIssue', a[3]]); return 'ITEM'; },
+        applyIntents: async (ctx, itemId, intents) => { io.push(['intents', intents.map((i) => `${i.field}=${i.value}`)]); },
+        getIssueMeta: async () => ({ state: open ? 'OPEN' : 'CLOSED' }),
+    };
+    deps.recordQuestions = async (n, r) => { io.push(['questions', n, r.questions.length, r.signal]); };
+    const state = {};
+    await LT.applyDueTasks(cfg, state, log, deps);
+    assert.ok(!calls.some((c) => c[0] === 'runPhase'));
+    assert.deepEqual(io, [
+        ['create', ['🙋 HITL'], ['alice'], '<!-- autopilot-judgment-check keys=scratch-gui/wording -->'],
+        ['addIssue', 88],
+        ['intents', ['Status=Sprint Backlog', 'Kind=Issue']],
+        ['questions', 88, 1, 'hitl'],
+    ]);
+    const st = LT.loadTaskState(root)['judgment-check'];
+    assert.deepEqual(st.judgmentCheck, { issue: 88, keys: ['scratch-gui/wording'] });
+    assert.equal(Jio.readJudgments(root).filter((e) => e.type === 'asked').length, 1);
+    // 開いているあいだも、聞いた印のあとも、もう出さない
+    io.length = 0;
+    await LT.runTask(LT.loadTasks(root).tasks[0], 'forced', cfg, state, log, deps);
+    open = false;
+    await LT.runTask(LT.loadTasks(root).tasks[0], 'forced', cfg, state, log, deps);
+    assert.deepEqual(io, []);
+});

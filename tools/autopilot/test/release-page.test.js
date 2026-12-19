@@ -290,3 +290,20 @@ test('テンプレートの initialAnswers は prefill の OK だけを答えの
     assert.deepEqual(JSON.parse(JSON.stringify(ctx.f({ prefill: { results: { R1: { verdict: 'ng' }, x: { verdict: 'ok' } } } }))), {});
     assert.deepEqual(JSON.parse(JSON.stringify(ctx.f(null))), {});
 });
+
+test('draftReleasePageData: AI が決めたこと（ai-decision）は確認ページに出さない。番号は詰めず、観点で聞いているものだけ出す（#4281）', () => {
+    const body = renderEpicDecisionsComment([
+        normalizeDecision({ kind: 'ai-decision', issue: 12, pr: 34, title: '名前の付け方', recommendation: 'A', alternatives: ['B'] }),
+        normalizeDecision({ kind: 'not-adopted', issue: 12, pr: 34, title: '色を変える指摘', recommendation: '今のまま' }),
+        normalizeDecision({ kind: 'ai-decision', issue: 13, title: '並べる順', recommendation: '新しい順', alternatives: ['古い順'] }),
+        normalizeDecision({ kind: 'question', issue: 13, title: '添字の始まり', recommendation: '0 から' }),
+    ]);
+    const check = CHECK.replace('補足の行', '人間の判断: D3 を見てください');
+    const d = rp.draftReleasePageData({ epic: 10, comments: [{ id: 1, body, user: bot }, { id: 3, body: check, user: bot }] });
+    assert.deepEqual(d.decisions.map((x) => [x.id, x.kind, x.tier]), [
+        ['D2', 'not-adopted', 'any'],
+        ['D3', 'ai-decision', 'now'],
+        ['D4', 'question', 'now'],
+    ]);
+    assert.equal(d.hiddenAiDecisions, 1, '外した ai-decision の数をページに残す');
+});

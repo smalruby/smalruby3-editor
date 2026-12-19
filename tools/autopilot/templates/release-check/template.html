@@ -710,6 +710,12 @@ function render() {
 
   if (!decisions().length) { const dec = el('section', 'section'); dec.append(el('h2', null, '決定待ち'), el('p', 'muted', '決定待ちはありません。')); app.append(dec); }
   for (const k of TIER_KEYS) { const sec = renderTier(k); if (sec) app.append(sec); }
+  // AI が決めて入れたもの（ai-decision）はページに出さない。記録の場所と数だけを 1 行で出す（#4281）
+  const hiddenAi = Number(DATA && DATA.hiddenAiDecisions) || 0;
+  if (hiddenAi > 0) {
+    const p = el('p', 'why', 'AI が決めて入れたこと ' + hiddenAi + ' 件は、ここに出していません（記録は PR と EPIC のまとめコメント。AI が迷ったものは台帳にためて、たまったら別に確かめます）');
+    p.dataset.testid = 'release-page-hidden-ai-decisions'; app.append(p);
+  }
 
   const all = el('section', 'section'); all.append(el('h2', null, '全体のコメント'));
   all.append(noteBox(ans.comment, '観点に入らない気づき（直してほしいことは sub-issue になります）', (v) => { ans.comment = v; }));

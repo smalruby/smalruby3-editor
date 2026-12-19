@@ -156,7 +156,8 @@ function decisionIdsInPoints(points) {
 }
 
 /**
- * 決定待ちの群。AI が決めきれなかったもの（diverge / question）と観点で聞いているものは `now`、
+ * 決定待ちの群。AI が決めて入れたもの（ai-decision）は、観点で聞いていなければページに出さない（`draftReleasePageData`・#4281）。
+ * AI が決めきれなかったもの（diverge / question）と観点で聞いているものは `now`、
  * それ以外（AI が決めて入れたもの・採用しなかった指摘）は `any`（はじめから閉じて数だけを出す・記録として残す）。
  * 採用しなかった指摘（大きめの FYI の見送り）は人間に確かめてもらわない（人間の判断・#3911 の P6）。同じような見送りが
  * くり返したものは、見送りの台帳（`fyi-skips.js`）で数え、worker が観点（`now`）にして人間に聞く。
@@ -225,6 +226,11 @@ function draftReleasePageData(p) {
     // 2 回目からは、人間が観点ごとに 3 つの観点（機能性・安全性・操作性）で判定する（#3418・docs/personas/README.md）
     const personaRound = isPersonaRound(round);
     for (const d of decisions) d.tier = decisionTier(d, asked);
+    // AI が決めて入れたもの（ai-decision）は確認ページに出さない（人間の決め・#4281）。記録は PR と EPIC のまとめコメントに残り、
+    // AI が迷ったものは判断の台帳（judgment-ledger.js）で数えて、たまったら人間に確かめる。観点で聞いているものだけは残す。
+    // 番号（D<n>）は外す前の並びで振ったままにする（観点の本文と答えが番号で指すため）。
+    const shown = decisions.filter((d) => d.kind !== 'ai-decision' || d.tier === 'now');
+    const hiddenAiDecisions = decisions.length - shown.length;
     return {
         schema: RELEASE_PAGE_SCHEMA,
         epic: p.epic,
@@ -243,7 +249,8 @@ function draftReleasePageData(p) {
         personaRound,
         aspects: personaRound ? PERSONA_ASPECTS.map((a) => ({ ...a })) : null,
         points,
-        decisions,
+        decisions: shown,
+        hiddenAiDecisions,
         prefill: { results: carriedOverAnswers(points, personaRound) },
     };
 }

@@ -858,6 +858,27 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
   - 同じ鍵の見送りが **2 回以上**（`DEFAULT_FYI_RECUR_THRESHOLD`）くり返したら、release-check が `autopilot-fyi-skip count --epic <N>`
     （`recurringFyiSkips`）で見つけ、「やること」として観点にする（相談するものとして人間の回に載せる）。同じ PR の同じ指摘の
     二重の記録は 1 回に数える。
+- **迷った判断の台帳**（#4281。人間の決め・2026-12-19）: AI が決めて入れたもの（`ai-decision`）は確認ページに出さない
+  （`release-page.js` の `draftReleasePageData`。観点で聞いているものだけ残す。外した数はページに 1 行で出す・`hiddenAiDecisions`）。
+  記録は PR と EPIC の「決定待ち」まとめコメントに残る。そのかわり、AI が**迷った判断**と**見送りの判断**を台帳にため、たまったら人間に確かめる。
+  - review・address-review の worker が `tools/autopilot/bin/autopilot-judgment add`（`--kind unsure|not-adopted`）で、main checkout の
+    `tmp/autopilot-judgments.jsonl`（gitignore 済み）に 1 行ためる。判断は `tools/autopilot/src/judgment-ledger.js`（純粋関数）。
+  - 鍵は FYI の台帳と同じ `<分野>/<種類>`。種類は `FYI_CATEGORIES` に `spec`（仕様の選択）・`behavior`（振る舞い）・
+    `fyi-skip`・`question-skip`（過去の EPIC から取り込んだ見送り）を足した `JUDGMENT_CATEGORIES`。同じ PR の同じ指摘は 1 回に数える。
+  - **しきい値**: 1 つの鍵でまだ聞いていない判断が **3 件**（`DEFAULT_JUDGMENT_ASK_THRESHOLD`）、または台帳の合計が **10 件**
+    （`DEFAULT_JUDGMENT_TOTAL_THRESHOLD`）に達したら聞く。1 回に聞く鍵は 5 つまで、1 問に並べる具体例は 3 件まで。
+  - **聞き方**: daemon の組み込みのタスク `judgment-check`（`tools/autopilot/tasks.json`・平日 16:30 JST）が、確かめの Issue
+    （本文の 1 行目 `<!-- autopilot-judgment-check keys=... -->`・Sprint Backlog・🙋）を作り、鍵ごとの質問（「AI の判断で合っている /
+    人間なら別の案 / 場合による」）をモニターの「答える」に出す。聞いた判断は台帳に `type:"asked"` の印を足して、次から数えない。
+    前の確かめの Issue が開いているあいだは、次を出さない。
+  - **人間の答え → 手本**: 人間が答えて 🙋 を外すと、その Issue の worker が答えを `docs/autopilot/judgment-persona.md`
+    （人間の判断の手本）に「次からはこう考える」の形で書き足して PR にする。review・address-review は判断の前にこの文書を読む。
+  - **過去の EPIC の取り込み**（一度だけ）: `autopilot-judgment import --epic <N> --file <EPIC のコメントの JSON>` で、EPIC の
+    「決定待ち」まとめコメントの見送り（`not-adopted`）を取り込む（何度流しても二重にならない）。`ai-decision` は迷ったかが記録に無いので取り込まない。
+- **振る舞いを変える直しは入れる前に人間に聞く**（#4281）: review・address-review は、指摘への直し・おすすめの案が利用者から見える
+  振る舞い（画面の表示・言葉・操作の流れ・既定値・保存されるデータ・出力）を、Issue・docs・設計の承認で決まっていない形に変えるとき、
+  入れずに `signal:"hitl"` + `hitlKind:"behavior"` + `questions` で止まる（EPIC の子でも出してよい 🙋。その子だけが止まる）。
+  Issue・docs・観点が決めている動きに合わせる直し（不具合の修正）は当たらない。迷うものは「変える」側に倒す。
 - **前の人間の回で解決済みの観点は聞き直さない**（#3888。人間の決め・2026-12-16）: 前の round が人間の回のときは、
   worker が前の round の結果と、その NG から作った直しの PR の変えたファイルを読み、観点を次のように分ける。
   - 前の round で OK で、直しが画面に触れていない観点は、OK を引き継ぐ。観点の本文に `- 引き継ぎ: round R で OK` の行
