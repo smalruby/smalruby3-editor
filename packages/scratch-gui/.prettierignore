@@ -1015,6 +1015,7 @@ test/unit/lib/*
 !test/unit/lib/url-loader-hoc.test.jsx
 !test/unit/lib/project-loader-utils.test.js
 !test/unit/lib/save-target.test.js
+!test/unit/lib/scratch-blocks-comment-icon-patch.test.js
 !test/unit/reducers/save-target-reducer.test.js
 !test/unit/lib/computer-file.test.js
 !test/unit/lib/save-project-to-computer.test.js

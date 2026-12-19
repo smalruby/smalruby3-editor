@@ -468,8 +468,13 @@ class Blocks {
                     return;
                 }
                 const comment = currTarget.comments[e.commentId];
+                // === Smalruby: Start of unchanged comment events ===
+                // scratch-blocks redraws comments with the values the VM already has
+                // (switching sprites, coming back to the Code tab). Not a change.
+                const textChanged = comment.text !== e.newContents_;
                 comment.text = e.newContents_;
-                this.emitProjectChanged();
+                if (textChanged) this.emitProjectChanged();
+                // === Smalruby: End of unchanged comment events ===
             }
             break;
         case 'block_comment_move':
@@ -482,10 +487,13 @@ class Blocks {
                 }
                 const comment = currTarget.comments[e.commentId];
                 const newCoord = e.newCoordinate_;
+                // === Smalruby: Start of unchanged comment events ===
+                const moved = comment.x !== newCoord.x || comment.y !== newCoord.y;
                 comment.x = newCoord.x;
                 comment.y = newCoord.y;
 
-                this.emitProjectChanged();
+                if (moved) this.emitProjectChanged();
+                // === Smalruby: End of unchanged comment events ===
             }
             break;
         case 'block_comment_collapse':
@@ -505,8 +513,11 @@ class Blocks {
                     return;
                 }
                 const comment = currTarget.comments[e.commentId];
+                // === Smalruby: Start of unchanged comment events ===
+                const collapseChanged = comment.minimized !== e.newCollapsed;
                 comment.minimized = e.newCollapsed;
-                this.emitProjectChanged();
+                if (collapseChanged) this.emitProjectChanged();
+                // === Smalruby: End of unchanged comment events ===
             }
             break;
         case 'block_comment_resize':
@@ -526,9 +537,12 @@ class Blocks {
                     return;
                 }
                 const comment = currTarget.comments[e.commentId];
+                // === Smalruby: Start of unchanged comment events ===
+                const resized = comment.width !== e.newSize.width || comment.height !== e.newSize.height;
                 comment.width = e.newSize.width;
                 comment.height = e.newSize.height;
-                this.emitProjectChanged();
+                if (resized) this.emitProjectChanged();
+                // === Smalruby: End of unchanged comment events ===
             }
             break;
         case 'block_comment_delete':

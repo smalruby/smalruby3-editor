@@ -474,3 +474,105 @@ test('Moving a comment should emit a project changed event', t => {
     t.equal(projectChanged, true);
     t.end();
 });
+
+// === Smalruby: Start of unchanged comment events ===
+// scratch-blocks redraws block comments on every workspaceUpdate (switching sprites, coming
+// back to the Code tab) and fires comment_move / comment_collapse with the values the VM
+// already has. They must not mark the project as changed (smalruby3-editor #3832).
+const createTestComment = () => {
+    blockContainer.blocklyListen({
+        type: 'comment_create',
+        blockId: null,
+        commentId: 'a new comment',
+        json: {
+            x: -40,
+            y: 27,
+            height: 250,
+            width: 400
+        },
+        minimized: false,
+        text: 'comment'
+    });
+    projectChanged = false;
+};
+
+test('Moving a comment to where it already is should not emit a project changed event', t => {
+    createTestComment();
+    blockContainer.blocklyListen({
+        type: 'block_comment_move',
+        blockId: null,
+        commentId: 'a new comment',
+        oldCoordinate_: {x: 10, y: 10},
+        newCoordinate_: {x: -40, y: 27}
+    });
+    const comment = vm.editingTarget.comments['a new comment'];
+    t.equal(comment.x, -40);
+    t.equal(comment.y, 27);
+    t.equal(projectChanged, false);
+    t.end();
+});
+
+test('Collapsing a comment to the state it already has should not emit a project changed event', t => {
+    createTestComment();
+    blockContainer.blocklyListen({
+        type: 'block_comment_collapse',
+        blockId: null,
+        commentId: 'a new comment',
+        newCollapsed: false
+    });
+    t.equal(projectChanged, false);
+    t.end();
+});
+
+test('Collapsing a comment should emit a project changed event', t => {
+    createTestComment();
+    blockContainer.blocklyListen({
+        type: 'block_comment_collapse',
+        blockId: null,
+        commentId: 'a new comment',
+        newCollapsed: true
+    });
+    t.equal(vm.editingTarget.comments['a new comment'].minimized, true);
+    t.equal(projectChanged, true);
+    t.end();
+});
+
+test('Resizing a comment to the size it already has should not emit a project changed event', t => {
+    createTestComment();
+    blockContainer.blocklyListen({
+        type: 'block_comment_resize',
+        blockId: null,
+        commentId: 'a new comment',
+        newSize: {width: 400, height: 250}
+    });
+    t.equal(projectChanged, false);
+    t.end();
+});
+
+test('Resizing a comment should emit a project changed event', t => {
+    createTestComment();
+    blockContainer.blocklyListen({
+        type: 'block_comment_resize',
+        blockId: null,
+        commentId: 'a new comment',
+        newSize: {width: 300, height: 250}
+    });
+    t.equal(projectChanged, true);
+    t.end();
+});
+
+test('Changing a comment to the text it already has should not emit a project changed event', t => {
+    createTestComment();
+    const comment = vm.editingTarget.comments['a new comment'];
+    comment.text = 'same text';
+    blockContainer.blocklyListen({
+        type: 'block_comment_change',
+        blockId: null,
+        commentId: 'a new comment',
+        oldContents_: '',
+        newContents_: 'same text'
+    });
+    t.equal(projectChanged, false);
+    t.end();
+});
+// === Smalruby: End of unchanged comment events ===
