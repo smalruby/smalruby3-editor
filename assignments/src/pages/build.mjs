@@ -16,23 +16,28 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { qrSvg } from './qrcode.mjs';
+import { seoMeta } from '../../../scripts/seo/meta.mjs';
+import gtm from '../../../school/src/gtm.cjs';
+
+// GTM の置き場。ビルドのコピー（webpack.config.js のマーカー `standard assignments`）が GTM のスニペットに置きかえる
+const GTM_PLACEHOLDER = gtm.PLACEHOLDER;
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(HERE, '../..');
 
 const readJson = (...p) => JSON.parse(fs.readFileSync(path.join(...p), 'utf8'));
 
-const esc = (s) =>
+export const esc = (s) =>
     String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 // The external link icon of the editor (components/external-link-icon). "↗" is not used.
-const EXT =
+export const EXT =
     '<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor"' +
     ' stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false">' +
     '<path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/>' +
     '<path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span>';
 
-const extLink = (href, text, cls = '') =>
+export const extLink = (href, text, cls = '') =>
     `<a${cls ? ` class="${cls}"` : ''} href="${esc(href)}" target="_blank" rel="noopener">${esc(text)}${EXT}</a>`;
 
 // Labels of the files by kind and audience
@@ -45,7 +50,7 @@ const FILE_LABELS = {
 };
 const fileLabel = (f) => (FILE_LABELS[f.kind] || {})[f.audience] || f.file;
 
-const STYLE = `
+export const STYLE = `
 :root{--text:#575E75;--action:#3373CC;--action-dark:#2F6ABC;--border:rgba(0,0,0,.15);--bg:#F9F9F9}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:#fff;color:var(--text);font:14px/1.6 "Helvetica Neue",Helvetica,Arial,"Hiragino Kaku Gothic ProN","Noto Sans JP",Meiryo,sans-serif;overflow-wrap:anywhere}
@@ -110,11 +115,13 @@ const page = ({ depth, title, description, canonical, crumbs, body, script = '' 
 <!-- Built by assignments/src/pages/build.mjs from the catalog. Do not edit by hand. -->
 <html lang="ja">
 <head>
+${GTM_PLACEHOLDER}
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${esc(canonical)}">
+${seoMeta({ title, description, url: canonical })}
 <link rel="shortcut icon" href="${up}../static/favicon.ico">
 <style>${STYLE}</style>
 </head>
