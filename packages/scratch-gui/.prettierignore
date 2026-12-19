@@ -673,6 +673,7 @@ test/unit/*
 !test/unit/jest-sequencer.test.js
 !test/unit/setup.js
 !test/unit/standard-assignments.test.js
+!test/unit/standard-assignments-hs-programs.test.js
 !test/unit/school-pages.test.js
 
 # Level 3: test/unit/components/*

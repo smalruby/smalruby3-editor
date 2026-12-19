@@ -398,26 +398,30 @@ console.puts(@goukei)</pre>
 <pre class="ja"><span class="ln">(01)</span># すべての配列の添字は 1 から始まる。
 <span class="ln">(02)</span>Kion = [12, 15, 14, 18, 21, 19]
 <span class="ln">(03)</span>sagasu = 21
-<span class="ln">(04)</span>i = 1
-<span class="ln">(05)</span>i &lt;= 要素数(Kion) and Kion[i] != sagasu の間繰り返す:
-<span class="ln">(06)</span>⎿ i = i + 1
-<span class="ln">(07)</span>もし i &lt;= 要素数(Kion) ならば:
-<span class="ln">(08)</span>｜ 表示する(i)
-<span class="ln">(09)</span>そうでなければ:
-<span class="ln">(10)</span>⎿ 表示する("見つからない")</pre>
+<span class="ln">(04)</span>basho = 0
+<span class="ln">(05)</span>i = 1
+<span class="ln">(06)</span>i &lt;= 要素数(Kion) and basho == 0 の間繰り返す:
+<span class="ln">(07)</span>｜ もし Kion[i] == sagasu ならば:
+<span class="ln">(08)</span>｜ ⎿ basho = i
+<span class="ln">(09)</span>⎿ i = i + 1
+<span class="ln">(10)</span>もし basho &gt; 0 ならば:
+<span class="ln">(11)</span>｜ 表示する(basho)
+<span class="ln">(12)</span>そうでなければ:
+<span class="ln">(13)</span>⎿ 表示する("見つからない")</pre>
       <div>
-        <p>(06) が実行される回数は（ <span class="ans-in"><span class="ans">4</span></span> ）回、表示は（ <span class="ans-in"><span class="ans">5</span></span> ）。</p>
-        <p><code>sagasu = 30</code> のとき、(06) は（ <span class="ans-in"><span class="ans">6</span></span> ）回、表示は（ <span class="ans-in"><span class="ans s">見つからない</span></span> ）。</p>
+        <p>(09) が実行される回数は（ <span class="ans-in"><span class="ans">5</span></span> ）回、表示は（ <span class="ans-in"><span class="ans">5</span></span> ）。</p>
+        <p><code>sagasu = 30</code> のとき、(09) は（ <span class="ans-in"><span class="ans">6</span></span> ）回、表示は（ <span class="ans-in"><span class="ans s">見つからない</span></span> ）。</p>
       </div>
     </div>
-    <div class="ask"><p class="q">★ (05) の <code>and</code> の左右を入れかえると困るのはなぜか。</p>
-      <p class="ex"><span class="ans s">例：and は左が偽なら右を調べない。入れかえると、i が 7 になったとき先に Kion[7]（無い要素）を読んでしまう。</span></p>
+    <div class="ask"><p class="q">★ (06) の <code>and basho == 0</code> を取ると、どう変わるか。</p>
+      <p class="ex"><span class="ans s">例：見つかったあとも最後まで調べ続けるので、(09) が 6 回になる。同じ値が 2 つあると後ろの添字が表示され、「はじめて出てくる添字」にならない。</span></p>
       <div class="rules"><div></div></div>
     </div>
 
     <div class="task"><span class="tno">課題 ⑤</span><div class="tbody">気温が<b>前の日より 3 度以上</b>上がった日の添字をすべて表示する。作品名 <b>05_さがす</b>　表示：<span class="blank w3"><span class="ans s">2 と 4 と 5</span></span></div></div>
 
-    <div class="teacher-note"><b>指導メモ</b>：1 つ前の要素を使う式（<code>X[i - 1]</code>）と、<code>and</code> で途中で止める条件の繰り返しへの書きかえは、共通テストの形の問題で問われている。課題⑤は (05) を <code>Kion[i] - Kion[i - 1] &gt;= 3</code> にして (06) で i を表示する。差は 3・-1・4・3・-2 なので、答えは 2・4・5。<b>「3 度以上」は <code>&gt;= 3</code></b> で、<code>&gt; 3</code> と取りちがえると 4 だけになる。境目の値の確かめ（第 2 時）を思い出させる。</div>
+    <div class="teacher-note"><b>指導メモ</b>：1 つ前の要素を使う式（<code>X[i - 1]</code>）と、<code>and</code> で途中で止める条件の繰り返しへの書きかえは、共通テストの形の問題で問われている。課題⑤は (05) を <code>Kion[i] - Kion[i - 1] &gt;= 3</code> にして (06) で i を表示する。差は 3・-1・4・3・-2 なので、答えは 2・4・5。<b>「3 度以上」は <code>&gt;= 3</code></b> で、<code>&gt; 3</code> と取りちがえると 4 だけになる。境目の値の確かめ（第 2 時）を思い出させる。
+      スモウルビーは <code>and</code> の左右を<b>両方とも計算する</b>ので、条件に <code>Kion[i]</code> を入れると、i が 7 のときに範囲の外を読んで警告が出る。そのため探索は、見つけた添字を <code>basho</code> に入れて止める形にしてある。</div>
     <div class="foot-eval">
       <div class="reflect"><span class="lbl">ふりかえり</span>　できた度 <span class="stars">1 ・ 2 ・ 3 ・ 4 ・ 5</span><div class="rules"><div></div></div></div>
       <div class="teacher"><b>先生のチェック</b><div class="sp"></div></div>
@@ -512,14 +516,15 @@ console.puts(@goukei)</pre>
 <span class="ln">(04)</span>｜ i を 1 から 要素数(Data) まで 1 ずつ増やしながら繰り返す:
 <span class="ln">(05)</span>｜ ⎿ goukei = goukei + Data[i]
 <span class="ln">(06)</span>⎿ goukei / 要素数(Data) を返す
-<span class="ln">(07)</span>表示する(heikin([2, 4, 6]))</pre>
+<span class="ln">(07)</span>Atai = [2, 4, 6]
+<span class="ln">(08)</span>表示する(heikin(Atai))</pre>
       <div>
         <p>引数は（ <span class="ans-in"><span class="ans">Data</span></span> ）、戻り値は（ <span class="ans-in"><span class="ans s">goukei / 要素数(Data)</span></span> ）。</p>
-        <p class="note">関数にすると、同じ処理を何度でも、ちがうデータで使える。</p>
+        <p class="note">関数にすると、同じ処理を何度でも、ちがうデータで使える。配列は (07) のように<b>変数に入れてから</b>渡す。</p>
       </div>
     </div>
 
-    <h2 class="sec">2. テストの表を作ろう（期待する値を先に書く）</h2>
+    <h2 class="sec">2. テストの表を作ろう（期待する値を先に書く・(07) の Atai を変えて試す）</h2>
     <table>
       <tr><th style="width:30mm">入力</th><th style="width:24mm">期待する値</th><th style="width:24mm">結果</th><th>合っていたか・気づいたこと</th></tr>
       <tr><td>[2, 4, 6]</td><td style="text-align:center"><span class="ans">4</span></td><td style="text-align:center"><span class="ans">4</span></td><td><span class="ans s">合っていた</span></td></tr>
@@ -528,7 +533,7 @@ console.puts(@goukei)</pre>
       <tr><td>[ ]（空）</td><td style="text-align:center"><span class="ans">—</span></td><td style="text-align:center"><span class="ans s">0 で割る</span></td><td><span class="ans s">要素数が 0 で割り算できない。決めておく必要がある</span></td></tr>
     </table>
     <div class="ask"><p class="q">★ 空の配列のときに 0 を返すようにするには、関数のどこに何を足すか。</p>
-      <p class="ex"><span class="ans s">例：(03) の前に「もし 要素数(Data) == 0 ならば: 0 を返す」を足す。</span></p>
+      <p class="ex"><span class="ans s">例：(03) の前に「もし 要素数(Data) == 0 ならば:」と、その中に「0 を返す」を足す。</span></p>
       <div class="rules"><div></div></div>
     </div>
 

@@ -605,8 +605,6 @@ describe('standard assignments (assignments/)', () => {
         });
     });
 
-    // 名前を変えたら、古い名前の置き場にある版のフォルダを、新しい名前の置き場へも写す（#3454）。
-    // クラス管理は課題に残した id を目録の `moved` でたどり、新しい名前の置き場の残した版を読むため。
     // 高校の 2 単元の原本（ワークシート・記入例・評価規準・指導計画）。コースのレッスンができるまでは
     // 目録の upcoming に置いたまま、原本だけを assignments/src/hs-info1/ に置く（#3690）
     describe('the sources of the high school units (assignments/src/hs-info1/)', () => {
@@ -664,6 +662,8 @@ describe('standard assignments (assignments/)', () => {
         });
     });
 
+    // 名前を変えたら、古い名前の置き場にある版のフォルダを、新しい名前の置き場へも写す（#3454）。
+    // クラス管理は課題に残した id を目録の `moved` でたどり、新しい名前の置き場の残した版を読むため。
     describe('renamed names (moved)', () => {
         // 置き場（root）の、古い名前の版のフォルダの時間ごとに、新しい名前の置き場の写しを確かめる
         // 古い版の時間の id は、クラス管理と同じ findStandardTime で `moved` をたどる
