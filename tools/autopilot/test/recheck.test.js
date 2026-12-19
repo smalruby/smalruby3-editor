@@ -213,6 +213,10 @@ test('recheckChoice: recheck の付いた選択肢を選んだときだけ返す
     // 日数が正しくないものは選ばれても使わない（置き場の古い形・手で書いたもの）
     const bad = { questions: [{ id: 'q1', text: 't', options: [{ key: 'p', label: 'l', recheck: { days: 0 } }] }] };
     assert.strictEqual(R.recheckChoice(bad, [{ q: 'q1', key: 'p' }]), null);
+    // worker の書いた確かめ方は、本文に書く前に秘密を伏せる（GitHub に出す文は sanitizeForSurface を通す）
+    const leak = { questions: [{ id: 'q1', text: 't', options: [{ key: 'p', label: 'l',
+        recheck: { days: 3, what: 'ghp_abcdefghijklmnopqrstuvwxyz0123 で読めるか' } }] }] };
+    assert.strictEqual(R.recheckChoice(leak, [{ q: 'q1', key: 'p' }]).what, '[REDACTED] で読めるか');
 });
 
 test('withRecheckDirective: 本文の末尾に日と条件を書き、前の行は置きかえる', () => {

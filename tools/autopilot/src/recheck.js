@@ -275,7 +275,8 @@ function recheckChoice(entry, records) {
         const o = q && (q.options || []).find((x) => x.key === r.key);
         const rc = o && o.recheck;
         if (!rc || !Number.isInteger(rc.days) || rc.days < 1) continue;
-        const what = typeof rc.what === 'string' && rc.what.trim() ? rc.what.trim() : null;
+        // what は worker が書いたもので、daemon が本文とコメントに書く。GitHub に出す前に秘密を伏せる
+        const what = typeof rc.what === 'string' && rc.what.trim() ? sanitizeForSurface(rc.what.trim(), 500) : null;
         return { q: r.q, key: r.key, days: rc.days, what };
     }
     return null;
