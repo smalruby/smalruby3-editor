@@ -32,6 +32,21 @@ jest.mock('../../../src/components/classroom-modal/teacher-assignment-board.jsx'
     },
 }));
 
+// The class list and the grading screen are only passed through here (#4268).
+jest.mock('../../../src/components/classroom-modal/teacher-class-list.jsx', () => ({
+    __esModule: true,
+    default: () => <div data-testid="mock-class-list" />,
+}));
+
+let mockEvaluationProps = null;
+jest.mock('../../../src/components/classroom-modal/teacher-evaluation.jsx', () => ({
+    __esModule: true,
+    default: (props) => {
+        mockEvaluationProps = props;
+        return <div data-testid="mock-evaluation" />;
+    },
+}));
+
 const group = { groupId: 'g1', name: '技術', year: 2026, topics: [] };
 const classroom = { classroomId: 'c2', groupId: 'g1', assignmentName: '課題2', joinCode: 'abc234' };
 
@@ -180,6 +195,33 @@ describe('ClassroomTeacherModal — the assignment chosen for today is kept in t
         rerender({ phase: 'teacher-class-list', selectedGroup: null });
         rerender({ phase: 'teacher-dashboard', selectedGroup: group });
         expect(mockBoardProps.initialChosenTodayId).toBe(null);
+    });
+
+    test('hiding class management and showing it again keeps it', () => {
+        const boardTabMemoryRef = { current: null };
+        const first = renderModal({ phase: 'teacher-dashboard' }, boardTabMemoryRef);
+        act(() => mockBoardProps.onChosenTodayChange('c2'));
+        first.unmount();
+        renderModal({ phase: 'teacher-dashboard' }, boardTabMemoryRef);
+        expect(mockBoardProps.initialChosenTodayId).toBe('c2');
+    });
+
+    test('coming back from the grading screen of the same class keeps it', () => {
+        mockEvaluationProps = null;
+        const evaluation = {
+            evalGroup: group,
+            handleBackFromEvaluation: jest.fn(),
+            handleRequestLeave: jest.fn((action) => action()),
+        };
+        const { props, rerender } = renderModal({ phase: 'teacher-dashboard', evaluation });
+        act(() => mockBoardProps.onChosenTodayChange('c2'));
+        rerender({ phase: 'teacher-evaluation' });
+        // ［ストリーム］of the class tabs on the grading screen.
+        act(() => mockEvaluationProps.tabs.props.onSelect('stream'));
+        expect(props.onSelectGroup).toHaveBeenCalledWith(group);
+        rerender({ phase: 'teacher-dashboard' });
+        expect(mockBoardProps.initialTab).toBe('stream');
+        expect(mockBoardProps.initialChosenTodayId).toBe('c2');
     });
 
     test('another class does not get it', () => {
