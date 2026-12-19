@@ -1,7 +1,31 @@
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
 import { CLASS_HOURS_OVERRIDE_KEY, isClassHours, parseClassHours } from '../../../src/lib/class-hours.js';
 
-// JST の時刻を UTC の Date にする（JST = UTC+9）
-const jst = (iso) => new Date(`${iso}+09:00`);
+// 端末のローカルの時刻（壁の時計）で Date を作る。テストを流す時間帯によらず、同じ壁の時計の時刻になる。
+const local = (iso) => {
+    const [date, time] = iso.split('T');
+    const [y, mo, d] = date.split('-').map(Number);
+    const [h, mi] = time.split(':').map(Number);
+    return new Date(y, mo - 1, d, h, mi);
+};
+
+// jest の中では TZ を変えても Date に効かないので、TZ を変えた子の node で判定を流す。
+const SOURCE = path.resolve(__dirname, '../../../src/lib/class-hours.js');
+const isClassHoursInTimeZone = (timeZone, isoTimes) => {
+    const code = `${fs.readFileSync(SOURCE, 'utf8').replace(/^export .*$/m, '')}
+const times = ${JSON.stringify(isoTimes)}.map((iso) => {
+    const [date, time] = iso.split('T');
+    const [y, mo, d] = date.split('-').map(Number);
+    const [h, mi] = time.split(':').map(Number);
+    return new Date(y, mo - 1, d, h, mi);
+});
+process.stdout.write(JSON.stringify(times.map((t) => isClassHours(t, 'mon-fri 08:00-17:00'))));
+`;
+    const out = execFileSync(process.execPath, ['-e', code], { env: { PATH: process.env.PATH, TZ: timeZone } });
+    return JSON.parse(out.toString());
+};
 
 describe('class-hours', () => {
     test('parses a weekday range and a time range', () => {
@@ -18,20 +42,35 @@ describe('class-hours', () => {
         expect(parseClassHours('mon-fri 17:00-08:00')).toBeNull();
     });
 
-    test('is class hours on a weekday between 8:00 and 17:00 JST by default', () => {
-        expect(isClassHours(jst('2026-12-18T08:00:00'))).toBe(true); // 金曜
-        expect(isClassHours(jst('2026-12-18T16:59:00'))).toBe(true);
+    test('is class hours on a weekday between 8:00 and 17:00 on the local clock by default', () => {
+        expect(isClassHours(local('2026-12-18T08:00:00'))).toBe(true); // 金曜
+        expect(isClassHours(local('2026-12-18T16:59:00'))).toBe(true);
     });
 
     test('is not class hours before 8:00, from 17:00, or on the weekend', () => {
-        expect(isClassHours(jst('2026-12-18T07:59:00'))).toBe(false);
-        expect(isClassHours(jst('2026-12-18T17:00:00'))).toBe(false);
-        expect(isClassHours(jst('2026-12-19T10:00:00'))).toBe(false); // 土曜
+        expect(isClassHours(local('2026-12-18T07:59:00'))).toBe(false);
+        expect(isClassHours(local('2026-12-18T17:00:00'))).toBe(false);
+        expect(isClassHours(local('2026-12-19T10:00:00'))).toBe(false); // 土曜
     });
 
     test('reads the hours from the given value, falling back to the default when unreadable', () => {
-        expect(isClassHours(jst('2026-12-19T10:00:00'), 'sat 09:00-12:00')).toBe(true);
-        expect(isClassHours(jst('2026-12-18T10:00:00'), 'broken')).toBe(true);
+        expect(isClassHours(local('2026-12-19T10:00:00'), 'sat 09:00-12:00')).toBe(true);
+        expect(isClassHours(local('2026-12-18T10:00:00'), 'broken')).toBe(true);
+    });
+
+    test('reads the hours on the local clock of the device, outside Japan too', () => {
+        // 金曜の 8:00・16:59 は授業の時間、7:59・17:00・土曜の 10:00 は授業の外（その土地の時刻で）
+        const times = [
+            '2026-12-18T08:00',
+            '2026-12-18T16:59',
+            '2026-12-18T07:59',
+            '2026-12-18T17:00',
+            '2026-12-19T10:00',
+        ];
+        const expected = [true, true, false, false, false];
+        expect(isClassHoursInTimeZone('America/New_York', times)).toEqual(expected);
+        expect(isClassHoursInTimeZone('Europe/London', times)).toEqual(expected);
+        expect(isClassHoursInTimeZone('Asia/Tokyo', times)).toEqual(expected);
     });
 
     describe('the override on the device', () => {
@@ -39,13 +78,13 @@ describe('class-hours', () => {
 
         test('turns class hours off with "off"', () => {
             window.localStorage.setItem(CLASS_HOURS_OVERRIDE_KEY, 'off');
-            expect(isClassHours(jst('2026-12-18T10:00:00'))).toBe(false);
+            expect(isClassHours(local('2026-12-18T10:00:00'))).toBe(false);
         });
 
         test('uses the hours written on the device', () => {
             window.localStorage.setItem(CLASS_HOURS_OVERRIDE_KEY, 'sat 09:00-12:00');
-            expect(isClassHours(jst('2026-12-19T10:00:00'))).toBe(true);
-            expect(isClassHours(jst('2026-12-18T10:00:00'))).toBe(false);
+            expect(isClassHours(local('2026-12-19T10:00:00'))).toBe(true);
+            expect(isClassHours(local('2026-12-18T10:00:00'))).toBe(false);
         });
     });
 });
