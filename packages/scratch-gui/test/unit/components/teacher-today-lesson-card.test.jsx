@@ -82,6 +82,19 @@ describe('TeacherTodayLessonCard', () => {
         expect(byTestId('classroom-today-lesson-fullscreen')).toBeInTheDocument();
     });
 
+    test('keeps the reason on one line: the short last lesson, the full text in title, the link apart (#4100)', () => {
+        renderCard();
+        const reason = byTestId('classroom-today-lesson-reason');
+        const full = 'The first session not taught yet. ・ Last time: 第1時 12/7';
+        expect(reason).toHaveTextContent(full);
+        // 1 行で省略しても全文を読めるように、title に全文を入れる。
+        expect(reason).toHaveAttribute('title', full);
+        // ［ほかの課題にする］は省略する文の外に置き、単独で 2 行目に落ちないようにする。
+        const choose = byTestId('classroom-today-lesson-choose');
+        expect(reason).not.toContainElement(choose);
+        expect(choose.parentElement).toBe(reason.parentElement);
+    });
+
     test('renders nothing without a suggestion', () => {
         renderCard({ suggestion: null, choices: [] });
         expect(byTestId('classroom-today-lesson')).not.toBeInTheDocument();

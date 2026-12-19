@@ -621,7 +621,7 @@ export default {
     'gui.classroom.todayLesson.reasonContinueLast': '前回のつづきです（最後に授業をした課題）。',
     'gui.classroom.todayLesson.reasonChosen': '選んだ課題です。',
     'gui.classroom.todayLesson.reasonPinned': '📌 で決めた今日の課題です。',
-    'gui.classroom.todayLesson.previous': '（前回は{name} {date}）',
+    'gui.classroom.todayLesson.previous': '前回: {name} {date}',
     'gui.classroom.todayLesson.chooseOther': 'ほかの課題にする',
     'gui.classroom.todayLesson.chooseClose': '一覧を閉じる',
     'gui.classroom.todayLesson.undecided': '未定',
