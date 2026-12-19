@@ -16,7 +16,8 @@ describe('reset-display', () => {
         expect(window.localStorage.getItem('smalruby:rubyVersion')).toBe('2');
         expect(window.localStorage.getItem('smalruby:displayMode')).toBeNull();
         expect(window.localStorage.getItem('smalruby:rubyFontSize')).toBeNull();
-        expect(window.localStorage.getItem('smalruby:handyFeatures')).toBeNull();
+        // 「切」を書いて、バックパックの跡があっても次に開いたとき入にしない
+        expect(window.localStorage.getItem('smalruby:handyFeatures')).toBe('false');
         expect(window.localStorage.getItem('smalruby:classroom')).toBe('{"role":"student"}');
         const types = dispatch.mock.calls.map(([action]) => action.type);
         expect(types).toEqual(

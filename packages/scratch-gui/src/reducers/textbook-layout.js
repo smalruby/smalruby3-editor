@@ -2,34 +2,84 @@
  * 教科書の画面にそろえるための、画面の出し入れの状態。
  *
  * - `handyFeatures`: 設定の「便利な機能を使ってみる」。オンのときだけ、パレットをたたむ ◀・
- *   コードの場所のカメラ・バックパックを出す。端末ごとに localStorage に覚える。
+ *   コードの場所のカメラ・バックパックを出す。端末ごとに localStorage に覚える（入は 'true'、切は 'false'）。
+ *   覚えた値が無く、バックパックに中身がある端末（すでに使っている人）は、入で始めて 'true' を覚える。
+ *   人間が切にしたとき・「表示を最初に戻す」では 'false' を覚え、バックパックの跡より優先する。
  * - `classroomUsed`: この端末でクラスを一度でも使ったか。使ったら、メニューバーに「クラス」を出す。
- *   クラスに参加できたとき・先生がログインしたときに記録し、消さない（「表示を最初に戻す」でも消さない）。
+ *   クラスの跡（下の CLASSROOM_TRACES）が 1 つでもあれば使ったとみなし、`smalruby:classroomUsed` に記録して
+ *   消さない（クラスから抜けても・「表示を最初に戻す」でも消さない）。
  *
  * - `mobileGui`: いまスマホの画面（MobileGui）か。端末に覚えず、MobileGui が出ているあいだだけ true。
  *   スマホの画面は教科書に無く、設定の切りかえも無いので、便利な機能をいつも出す（`selectHandyFeaturesShown`）。
  *
  * 既定（はじめて開いた端末）はどれも false で、教科書と同じ画面になる。
+ * 跡の一覧と理由は docs/design-system/textbook-layout.md の「状態の読み書き」。
  */
+import { STORAGE_PREFIX as OVERALL_GRADE_STORAGE_PREFIX } from '../containers/use-overall-grade-settings.js';
+import { TEACHER_NOTIFICATIONS_STORAGE_KEY } from '../containers/use-teacher-notifications.js';
+import { BACKPACK_STORAGE_KEY, hasBackpackContents } from '../lib/backpack-local-storage.js';
+import { CLASS_SEAT_IDS_STORAGE_KEY } from '../lib/classroom-class-seat-ids-storage.js';
+import { LAST_SEATS_STORAGE_KEY } from '../lib/classroom-last-seats-storage.js';
+import { STANDARD_SCHOOL_STORAGE_KEY } from '../lib/classroom-standard-school-storage.js';
+import { POSITION_STORAGE_KEY as TEACHER_PANEL_POSITION_STORAGE_KEY } from '../lib/classroom-teacher-panel.js';
+import {
+    STORAGE_KEY as TEACHER_SESSION_STORAGE_KEY,
+    TOKEN_STORAGE_KEY as TEACHER_TOKEN_STORAGE_KEY,
+} from '../lib/classroom-teacher-session.js';
+import { LESSON_PROGRESS_CONSENT_STORAGE_KEY } from '../lib/lessons/lesson-progress-sync.js';
+import { SHARED_AUTHOR_PROFILE_STORAGE_KEY } from '../lib/shared-author-profile.js';
+import { RECOMMEND_LATER_STORAGE_KEY } from '../lib/shared-recommend-later-storage.js';
+import { parseUrlParams } from '../lib/url-params.js';
+import {
+    CLASSROOM_SESSION_STORAGE_KEY,
+    CLASSROOM_SET_SESSION,
+    CLASSROOM_SET_TEACHER_LOGGED_IN,
+} from './classroom.js';
 import { showPalette } from './palette-visibility.js';
 
 const SET_HANDY_FEATURES = 'scratch-gui/textbook-layout/SET_HANDY_FEATURES';
 const SET_MOBILE_GUI = 'scratch-gui/textbook-layout/SET_MOBILE_GUI';
-
-// クラスの reducer（reducers/classroom.js）の action。参加と先生のログインを、ここでも聞く。
-const CLASSROOM_SET_SESSION = 'scratch-gui/classroom/SET_SESSION';
-const CLASSROOM_SET_TEACHER_LOGGED_IN = 'scratch-gui/classroom/SET_TEACHER_LOGGED_IN';
+// クラスの参加（CLASSROOM_SET_SESSION）と先生のログイン（CLASSROOM_SET_TEACHER_LOGGED_IN）も、ここで聞く。
 
 const HANDY_FEATURES_KEY = 'smalruby:handyFeatures';
 const CLASSROOM_USED_KEY = 'smalruby:classroomUsed';
-// 前からある記録。どれかがあれば、この端末でクラスを使ったことがある。
-const CLASSROOM_SESSION_KEY = 'smalruby:classroom';
-const CLASSROOM_TEACHER_TOKEN_KEY = 'smalruby:classroomTeacherToken';
 
-const storage = () => (typeof window !== 'undefined' && window.localStorage ? window.localStorage : null);
+/**
+ * クラスを使ったことがある跡。どれかがあれば、この端末の人はクラスを使っている
+ * （生徒はクラスから抜けると参加の記録が消えるが、出席番号などは残る。先生はログアウトで記録が消えるが、
+ * パネルの位置などは残る）。置き場ごとに、キーそのもの（key）か、キーの頭（prefix）で見る。
+ */
+const CLASSROOM_TRACES = [
+    { storage: 'local', key: CLASSROOM_USED_KEY },
+    // 生徒
+    { storage: 'local', key: CLASSROOM_SESSION_STORAGE_KEY },
+    // 古い版は参加の記録を sessionStorage に置いていた（reducers/classroom.js が localStorage へ移す）
+    { storage: 'session', key: CLASSROOM_SESSION_STORAGE_KEY },
+    { storage: 'local', key: CLASS_SEAT_IDS_STORAGE_KEY },
+    { storage: 'local', key: LAST_SEATS_STORAGE_KEY },
+    { storage: 'local', key: LESSON_PROGRESS_CONSENT_STORAGE_KEY },
+    // 先生
+    { storage: 'local', key: TEACHER_SESSION_STORAGE_KEY },
+    { storage: 'session', key: TEACHER_TOKEN_STORAGE_KEY },
+    { storage: 'local', key: TEACHER_PANEL_POSITION_STORAGE_KEY },
+    { storage: 'local', key: TEACHER_NOTIFICATIONS_STORAGE_KEY },
+    { storage: 'local', key: SHARED_AUTHOR_PROFILE_STORAGE_KEY },
+    { storage: 'local', key: STANDARD_SCHOOL_STORAGE_KEY },
+    { storage: 'local', key: RECOMMEND_LATER_STORAGE_KEY },
+    { storage: 'local', prefix: OVERALL_GRADE_STORAGE_PREFIX },
+];
 
-const safeGet = (key) => {
-    const s = storage();
+const storageOf = (kind) => {
+    if (typeof window === 'undefined') return null;
+    try {
+        return (kind === 'session' ? window.sessionStorage : window.localStorage) || null;
+    } catch {
+        return null;
+    }
+};
+
+const safeGet = (key, kind = 'local') => {
+    const s = storageOf(kind);
     if (!s) return null;
     try {
         return s.getItem(key);
@@ -39,7 +89,7 @@ const safeGet = (key) => {
 };
 
 const safeSet = (key, value) => {
-    const s = storage();
+    const s = storageOf('local');
     if (!s) return;
     try {
         if (value === null) s.removeItem(key);
@@ -49,15 +99,54 @@ const safeSet = (key, value) => {
     }
 };
 
-const detectHandyFeatures = () => safeGet(HANDY_FEATURES_KEY) === 'true';
+const hasKeyWithPrefix = (prefix, kind) => {
+    const s = storageOf(kind);
+    if (!s) return false;
+    try {
+        for (let i = 0; i < s.length; i++) {
+            const key = s.key(i);
+            if (key && key.startsWith(prefix)) return true;
+        }
+    } catch {
+        // 読めない置き場は跡なしとみなす
+    }
+    return false;
+};
 
-const detectClassroomUsed = () =>
-    safeGet(CLASSROOM_USED_KEY) === 'true' ||
-    !!safeGet(CLASSROOM_SESSION_KEY) ||
-    !!safeGet(CLASSROOM_TEACHER_TOKEN_KEY);
+const hasTrace = (trace) =>
+    trace.prefix ? hasKeyWithPrefix(trace.prefix, trace.storage) : !!safeGet(trace.key, trace.storage);
+
+// 招待のリンク（?classcode=）から開いた生徒。url-params.js の getUrlParams() はここでは呼ばない
+// （呼ぶと devlogin を URL から外す時が早まり、その時の値をキャッシュする）。副作用の無い parseUrlParams() で読む。
+// 参加でリンクの値が消えても、上の記録が残る。
+const hasClasscodeInUrl = () => !!parseUrlParams().classcode;
 
 /**
- * 端末に覚えた値から、はじめの状態を作る。
+ * 便利な機能の入・切を覚える。切も 'false' として覚え、バックパックの跡より優先させる。
+ * @param {boolean} on - 入なら true。
+ */
+const persistHandyFeatures = (on) => safeSet(HANDY_FEATURES_KEY, on ? 'true' : 'false');
+
+const detectHandyFeatures = () => {
+    const stored = safeGet(HANDY_FEATURES_KEY);
+    if (stored === 'true') return true;
+    if (stored === 'false') return false;
+    if (hasBackpackContents(safeGet(BACKPACK_STORAGE_KEY))) {
+        persistHandyFeatures(true);
+        return true;
+    }
+    return false;
+};
+
+const detectClassroomUsed = () => {
+    if (safeGet(CLASSROOM_USED_KEY) === 'true') return true;
+    if (!CLASSROOM_TRACES.some(hasTrace) && !hasClasscodeInUrl()) return false;
+    safeSet(CLASSROOM_USED_KEY, 'true');
+    return true;
+};
+
+/**
+ * 端末に覚えた値と跡から、はじめの状態を作る。跡から入にしたものは、端末に記録する。
  * @returns {{handyFeatures: boolean, classroomUsed: boolean}} はじめの状態。
  */
 const detectTextbookLayout = () => ({
@@ -78,7 +167,7 @@ const reducer = function (state, action) {
     switch (action.type) {
         case SET_HANDY_FEATURES: {
             const on = !!action.on;
-            safeSet(HANDY_FEATURES_KEY, on ? 'true' : null);
+            persistHandyFeatures(on);
             return { ...state, handyFeatures: on };
         }
         case SET_MOBILE_GUI:
@@ -124,6 +213,7 @@ export {
     selectHandyFeaturesShown,
     setHandyFeatures,
     setMobileGui,
+    persistHandyFeatures,
     HANDY_FEATURES_KEY,
     CLASSROOM_USED_KEY,
 };

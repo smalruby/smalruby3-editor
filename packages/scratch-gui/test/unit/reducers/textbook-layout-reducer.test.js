@@ -10,19 +10,25 @@ import reducer, {
 } from '../../../src/reducers/textbook-layout.js';
 
 describe('textbook-layout reducer', () => {
-    beforeEach(() => window.localStorage.clear());
+    beforeEach(() => {
+        window.localStorage.clear();
+        window.sessionStorage.clear();
+        window.history.replaceState({}, '', '/');
+    });
 
     test('starts with the textbook screen on a new device', () => {
         expect(detectTextbookLayout()).toEqual({ handyFeatures: false, classroomUsed: false });
+        expect(window.localStorage.getItem(CLASSROOM_USED_KEY)).toBeNull();
+        expect(window.localStorage.getItem(HANDY_FEATURES_KEY)).toBeNull();
     });
 
-    test('remembers the handy features switch on the device', () => {
+    test('remembers the handy features switch on the device, off included', () => {
         const on = reducer({ handyFeatures: false, classroomUsed: false }, setHandyFeatures(true));
         expect(on.handyFeatures).toBe(true);
         expect(window.localStorage.getItem(HANDY_FEATURES_KEY)).toBe('true');
         const off = reducer(on, setHandyFeatures(false));
         expect(off.handyFeatures).toBe(false);
-        expect(window.localStorage.getItem(HANDY_FEATURES_KEY)).toBeNull();
+        expect(window.localStorage.getItem(HANDY_FEATURES_KEY)).toBe('false');
     });
 
     test('marks the class as used when a student joins', () => {
@@ -42,9 +48,78 @@ describe('textbook-layout reducer', () => {
         ).toBe(true);
     });
 
-    test('treats a device with an earlier class session as having used the class', () => {
-        window.localStorage.setItem('smalruby:classroom', '{"role":"student"}');
-        expect(detectTextbookLayout().classroomUsed).toBe(true);
+    describe('a device that has used the class keeps the class menu', () => {
+        const localTraces = [
+            ['the class was used before', 'smalruby:classroomUsed', 'true'],
+            ['a student in a class', 'smalruby:classroom', '{"role":"student"}'],
+            ['a student who left a class (seat ids)', 'smalruby:classroom:classSeatIds', '{"abc":"s1"}'],
+            ['a student who left a class (last seats)', 'smalruby:classroom:lastSeats', '{"abc":3}'],
+            ['a student with an assignment lesson', 'smalruby:lessonAssignmentConsent', '["a1"]'],
+            ['a teacher who logged in', 'smalruby:classroomTeacher', '{"provider":"google"}'],
+            ['a teacher who moved the panel', 'smalruby:classroomTeacherPanelPosition', '{"x":1,"y":2}'],
+            ['a teacher with notices', 'smalruby:classroomNotifications', '{"date":"2026-12-19"}'],
+            ['a teacher who shared an assignment', 'smalruby:sharedAuthorProfile', '{"name":"t"}'],
+            ['a teacher who chose a school type', 'smalruby:classroom:standardSchool', 'jhs'],
+            ['a teacher who put off a recommendation', 'smalruby:classroom:sharedRecommendLater', '["p1"]'],
+            ['a teacher with overall grade settings', 'smalruby:classroomOverallGrade:g1', '{}'],
+        ];
+        test.each(localTraces)('%s (localStorage %s)', (_name, key, value) => {
+            window.localStorage.setItem(key, value);
+            expect(detectTextbookLayout().classroomUsed).toBe(true);
+            expect(window.localStorage.getItem(CLASSROOM_USED_KEY)).toBe('true');
+        });
+
+        test('a teacher with only the token in sessionStorage', () => {
+            window.sessionStorage.setItem('smalruby:classroomTeacherToken', 'id-token');
+            expect(detectTextbookLayout().classroomUsed).toBe(true);
+            expect(window.localStorage.getItem(CLASSROOM_USED_KEY)).toBe('true');
+        });
+
+        test('a student whose session is still in the old sessionStorage place', () => {
+            window.sessionStorage.setItem('smalruby:classroom', '{"role":"student"}');
+            expect(detectTextbookLayout().classroomUsed).toBe(true);
+        });
+
+        test('a student opening an invite link', () => {
+            window.history.replaceState({}, '', '/?classcode=abc123');
+            expect(detectTextbookLayout().classroomUsed).toBe(true);
+        });
+
+        test('keeps the record after the student leaves the class', () => {
+            window.localStorage.setItem('smalruby:classroom', '{"role":"student"}');
+            detectTextbookLayout();
+            window.localStorage.removeItem('smalruby:classroom');
+            expect(detectTextbookLayout().classroomUsed).toBe(true);
+        });
+
+        test('does not count other settings as using the class', () => {
+            window.localStorage.setItem('smalruby:rubyVersion', '2');
+            window.localStorage.setItem('smalruby:classroomUsedNot', 'x');
+            window.history.replaceState({}, '', '/?tab=ruby');
+            expect(detectTextbookLayout().classroomUsed).toBe(false);
+        });
+    });
+
+    describe('a device that already uses the handy features keeps them', () => {
+        test('turns them on when the backpack has something in it, and remembers it', () => {
+            window.localStorage.setItem('smalrubyBackpack', '[{"id":"x","type":"script"}]');
+            expect(detectTextbookLayout().handyFeatures).toBe(true);
+            expect(window.localStorage.getItem(HANDY_FEATURES_KEY)).toBe('true');
+        });
+
+        test('keeps them off when the backpack is empty or broken', () => {
+            window.localStorage.setItem('smalrubyBackpack', '[]');
+            expect(detectTextbookLayout().handyFeatures).toBe(false);
+            window.localStorage.setItem('smalrubyBackpack', '{not json');
+            expect(detectTextbookLayout().handyFeatures).toBe(false);
+            expect(window.localStorage.getItem(HANDY_FEATURES_KEY)).toBeNull();
+        });
+
+        test('keeps them off once the person turned them off, even with a backpack', () => {
+            window.localStorage.setItem('smalrubyBackpack', '[{"id":"x","type":"script"}]');
+            reducer({ handyFeatures: true, classroomUsed: false }, setHandyFeatures(false));
+            expect(detectTextbookLayout().handyFeatures).toBe(false);
+        });
     });
 
     test('notes the phone screen without keeping it on the device', () => {

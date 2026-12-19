@@ -150,5 +150,5 @@ const useTeacherNotifications = ({ idToken, handleTeacher401 }) => {
     };
 };
 
-export { loadDailyNotifications };
+export { loadDailyNotifications, STORAGE_KEY as TEACHER_NOTIFICATIONS_STORAGE_KEY };
 export default useTeacherNotifications;
