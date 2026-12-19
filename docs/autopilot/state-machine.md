@@ -219,7 +219,7 @@ Project に入れる（`applyFollowUpEnroll`）。新しい状態は無く、次
 | 17 | PR 後の非終端（leaf・Status が In Progress / Blocked / Review / DoD）/ 任意 / 任意 | — | H: PR merge → **D: merge-progression**（🙋 の有無を問わない。🙋 は face sync が両面から外す） | Close（GitHub issue も close。**`🧱 infra` の Issue は閉じない**: prod デプロイ成功で `Deploy Infra` workflow が閉じる・`shouldCloseIssueOnMerge`） |
 | 18 | 任意の非終端 | — | H: Issue close → **D: closed-reconcile**。GitHub で閉じた Issue は、拾う判定（`selectActionable`・stalled 復帰）の前に外す（`excludeClosedItems`）。フェーズが Issue を閉じて done で終えたときは、daemon が GitHub の状態を見て Status=Close・AI Status 空にする（`closedRunIntents`。`nextStatus` が空でも New Item に戻らない） | Close |
 | 19 | In Progress / —（AI Status 空） / 任意 | 人間が手動で置いた作業中 | H: Status 移動（autopilot は所有しない） | 人間の決定 |
-| 20 | Icebox / Close / Done | 終端・保留 | H: Status 移動（再開は人間のみ。例外は下の確かめ直し）。Icebox（と Backlog）で本文に `autopilot-recheck:` の日がある Issue は、その日が来たら **D: 確かめ直し**（組み込みのタスク `recheck`・#4287）: 進められる → Sprint Backlog（#7。もとから 🙋 が付いていれば #8）/ まだ → 次の日の目印を書いて Icebox のまま / 確かめられない → 🙋 を付けて Backlog へ（Icebox の 🙋 はモニターの人間待ちに出ないため。#5。Backlog はそのまま。人間が本文の日を書きかえるか Status を動かす）。Close / Done で GitHub でも閉じてから 7 日たった項目は、**D: 自動のアーカイブ**（`selectArchivableItems`・状態は変えず Project の一覧から外すだけ。人間が戻した項目は 30 日は外さない） | — |
+| 20 | Icebox / Close / Done | 終端・保留 | H: Status 移動（再開は人間のみ。例外は下の確かめ直し）。モニターの答えの「Icebox に置き、N 日後に確かめ直す」（#4299）でも、ここに来て日が本文に書かれる。Icebox（と Backlog）で本文に `autopilot-recheck:` の日がある Issue は、その日が来たら **D: 確かめ直し**（組み込みのタスク `recheck`・#4287）: 進められる → Sprint Backlog（#7。もとから 🙋 が付いていれば #8）/ まだ → 次の日の目印を書いて Icebox のまま / 確かめられない → 🙋 を付けて Backlog へ（Icebox の 🙋 はモニターの人間待ちに出ないため。#5。Backlog はそのまま。人間が本文の日を書きかえるか Status を動かす）。Close / Done で GitHub でも閉じてから 7 日たった項目は、**D: 自動のアーカイブ**（`selectArchivableItems`・状態は変えず Project の一覧から外すだけ。人間が戻した項目は 30 日は外さない） | — |
 | 21 | 🧭 tracking ラベル付き（全状態） | トラッカー | #16〜#18 のみ（フェーズは #16b の release-check だけ） | — |
 | 22 | In Progress / **Awaiting Continuation** / **あり** | 協調的チェックポイント（EPIC #906）: soft-limit で worker が安全に中断し継続待ち | H: 解除 → **A: 元フェーズへ再 dispatch**（continuation ファイルの marker から復元。不明なら implement） | #10 の元フェーズへ戻る（実行中の run の扱いは #10 と同じ） |
 | 23 | Review / — / なし（Issue と PR のどちらかの 🙋 が外れている。PR の base が `topic/...`・EPIC の流れ） | review の Must が 0。topic への自動マージ待ち | **D: 自動マージ**（`applyEpicAutoMerge`。CI 通過（チェックが 0 件なら Actions が起動していないとみなし、マージせずに待つ）・コンフリクト無し・まだ対応していない Request changes 無しでマージ → #17 で Close + Issue を閉じる）。コンフリクトは resolve-conflict（worktree が汚れて追従できなければ Blocked + 🙋・#14・#3841）、CI 失敗・Request changes は #24 へ | Close / #24 / #14 |
@@ -240,7 +240,9 @@ Project に入れる（`applyFollowUpEnroll`）。新しい状態は無く、次
   起きない、を許さない）。Blocked も PR の有無に応じて address-review / triage に必ず落ちる（モニターで解除した実作業の判断待ちは元のフェーズ・#3596）。
 - **I4（提案で退避系へ動かさない）**: hitl 提案（signal=hitl）で Status を Icebox / Close へ
   動かさない（プロンプト規約）。提案段階で退避系へ動かすと、人間がラベルだけ外したときに
-  出口の無い状態に落ちるため。Icebox への遷移は人間の確定操作のみ。
+  出口の無い状態に落ちるため。Icebox への遷移は人間の確定操作のみ。モニターで人間が質問の選択肢
+  「Icebox に置き、N 日後に確かめ直す」（選択肢の `recheck`・#4299）を選んで「答えて先へ進める」を押したときは、人間の確定操作として
+  daemon が本文に `autopilot-recheck:` の日を書いて Icebox に移し 🙋 を外す。出口は #20 の確かめ直し（D）がある。
 - **Release Check の出口**: 🧭 トラッカーの Release Check は、🙋 なしなら必ず release-check に進み、🙋 ありは人間の番。
   トラッカーでない item に Release Check が付いたときは出口が無いので、stuck 検知（`isStuckCandidate`）で Blocked へ回す。
   リリース確認の観点・結果・結果を受けたことは、トラッカーの目印付きコメント（`autopilot-release-check` / `autopilot-release-review` /

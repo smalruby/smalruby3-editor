@@ -755,3 +755,56 @@ test('normalizeMonitorAnswerBody: q が無いときの誤りの文で正しい�
     assert.ok(r.error.startsWith('answers[0].q (string) required'), r.error);
     assert.ok(r.error.includes('{q: "<質問の id>", key: "<選択肢の key>"}'), r.error);
 });
+
+// ---- 「Icebox に置き、N 日後に確かめ直す」（#4299）
+const PARK_QS = [{ id: 'q1', text: '外のものを待ちます', options: [
+    { key: 'park', label: 'Icebox に置き、7 日後に確かめ直す', recheck: { days: 7, what: 'tap の新しい版' } },
+    { key: 'go', label: 'いまの版で進める' }] }];
+
+test('proceedMonitorAnswer: 確かめ直しを選ぶと、本文に日を書き、Icebox へ移し、目印を書いて 🙋 を外す', async () => {
+    const calls = [];
+    const state = { running: new Map(), board: { items: [{ issue: 7, itemId: 'I7', status: 'In Progress', hitlLabel: true }] } };
+    const io = {
+        ...fakeIo(calls),
+        getIssueBody: async () => '本文',
+        updateIssueBody: async (repo, n, body) => { calls.push(['body', n, body]); },
+        postIssueComment: async (repo, n, body) => { calls.push(['comment', n, body]); },
+        applyIntents: async (c, itemId, intents) => { calls.push(['intents', itemId, intents.map((i) => `${i.field}=${i.value}`)]); },
+    };
+    const e = entry({ questions: PARK_QS });
+    const plan = { records: [{ q: 'q1', key: 'park', label: 'Icebox に置き、7 日後に確かめ直す', note: null }] };
+    const now = () => Date.parse('2026-12-23T00:00:00Z');
+    const r = await proceedMonitorAnswer(7, e, plan, { cfg: { repo: 'o/r', projectId: 'P', fields: {} }, state, log: () => {}, now }, io);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.recheck.at, '2026-12-30');
+    assert.deepEqual(calls.map((c) => c[0]), ['comments', 'body', 'comment', 'intents', 'labels', 'labels']);
+    assert.match(calls[1][2], /^autopilot-recheck: 2026-12-30$/m);
+    assert.match(calls[2][2], /^<!-- autopilot-recheck at=2026-12-30 from=2026-12-30 attempt=0 state=waiting -->/);
+    assert.deepEqual(calls[3], ['intents', 'I7', ['Status=Icebox', 'AI Status=null']]);
+    assert.equal(state.board.items[0].status, 'Icebox');
+});
+
+test('proceedMonitorAnswer: 確かめ直しでも Project の項目が分からなければ書かずに断る', async () => {
+    const calls = [];
+    const state = { running: new Map(), board: { items: [] } };
+    const io = { ...fakeIo(calls), getIssueBody: async () => '', updateIssueBody: async () => { calls.push(['body']); } };
+    const plan = { records: [{ q: 'q1', key: 'park', label: 'x', note: null }] };
+    const r = await proceedMonitorAnswer(7, entry({ questions: PARK_QS }), plan, { cfg: { repo: 'o/r' }, state, log: () => {}, now: () => 1 }, io);
+    assert.equal(r.status, 409);
+    assert.deepEqual(calls, []);
+});
+
+test('answerOnce: 確かめ直しに置いたら、答えを次の worker に渡さない（置き場から消す）', async () => {
+    const store = createAnswerStore();
+    store.setQuestions(7, { phase: 'implement', round: 1, questions: PARK_QS });
+    const ctx = { store, onProceed: async () => ({ status: 200, body: { released: true, recheck: { at: '2026-12-30' } } }) };
+    const r = await answerOnce(ctx, { issue: 7, answers: [{ q: 'q1', key: 'park' }], proceed: true });
+    assert.equal(r.status, 200);
+    assert.equal(store.get(7), null);
+});
+
+test('questions comment: 確かめ直しの選択肢には何が起きるかを書く（#4299）', () => {
+    const body = renderMonitorQuestionsComment(7, 1, PARK_QS, { phase: 'implement' });
+    assert.match(body, /`park` Icebox に置き、7 日後に確かめ直す（🔁 選ぶと Icebox に置き、7 日後に AI が確かめ直す）/);
+    assert.ok(!/`go` .*🔁/.test(body));
+});

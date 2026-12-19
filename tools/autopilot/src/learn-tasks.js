@@ -291,7 +291,19 @@ function tasksResponse(cfg, state) {
         // まだ tick が見ていない新しい定義も「次の実行」を出せるよう、記録には書かずに種を足して見せる
         tasks: T.taskRows(tasks, T.seedTaskState(tasks, loadTaskState(root), cfg.now()).state, { running: [...s.taskRuns.keys()], forced: s.forced }),
         invalid,
+        // 確かめ直しを待つ Issue と次の日（組み込みのタスク recheck が前の回に残したもの・#4299）
+        rechecks: rechecksFromTaskState(tasks, loadTaskState(root)),
     };
+}
+
+/**
+ * タスクの記録から、確かめ直しを待つ一覧を取り出す。組み込みの recheck のタスクが無ければ空。
+ * @returns {object[]}
+ */
+function rechecksFromTaskState(tasks, st) {
+    const def = (tasks || []).find((t) => t && t.builtin === 'recheck');
+    const rows = def && st && st[def.id] && st[def.id].recheckWaiting;
+    return Array.isArray(rows) ? rows : [];
 }
 
 /**
@@ -533,18 +545,27 @@ async function runRecheck(def, cfg, state, log, deps = {}) {
     const byIssue = new Map(items
         .filter((it) => it && R.RECHECK_STATUSES.includes(it.status) && ownsItem(it, cfg.assignee))
         .map((it) => [it.issue, it]));
-    if (!byIssue.size) return { signal: 'done', summary: R.recheckSummary([]) };
+    // 確かめ直しを待つ Issue と次の日（モニターのタスクの欄に出す・#4299）。タスクの記録に残す
+    if (!byIssue.size) return { signal: 'done', summary: R.recheckSummary([]), record: { recheckWaiting: [] } };
     const readTok = await io.readToken();
     const found = await io.searchOpenIssuesByText(cfg.repo, 'autopilot-recheck', readTok);
     const candidates = [];
+    const waiting = [];
     for (const f of found) {
         const item = byIssue.get(f.number);
         const directive = item ? R.parseRecheckDirective(f.body) : null;
-        // 目印の日はいつも本文の日より後なので、本文の日が来ていなければコメントを読まない（API を節約）
-        if (!directive || !R.isRecheckDue(directive.at, nowMs)) continue;
+        if (!directive) continue;
+        // 目印の日はいつも本文の日より後なので、本文の日が来ていなければコメントを読まない（API を節約）。
+        // そのときの予定は本文の日のまま（目印はまだ無い）
+        if (!R.isRecheckDue(directive.at, nowMs)) {
+            waiting.push({ issue: f.number, title: f.title, status: item.status, what: directive.what, schedule: R.recheckSchedule(directive, null) });
+            continue;
+        }
         const comments = await io.listIssueComments(cfg.repo, f.number, readTok);
-        candidates.push({ issue: f.number, status: item.status, hitlLabel: Boolean(item.hitlLabel), itemId: item.itemId, title: f.title, directive,
-            schedule: R.recheckSchedule(directive, R.latestRecheckRecord(comments)) });
+        const c = { issue: f.number, status: item.status, hitlLabel: Boolean(item.hitlLabel), itemId: item.itemId, title: f.title, directive,
+            schedule: R.recheckSchedule(directive, R.latestRecheckRecord(comments)) };
+        candidates.push(c);
+        waiting.push({ issue: c.issue, title: c.title, status: c.status, what: directive.what, schedule: c.schedule });
     }
     const results = [];
     for (const c of R.selectDueRechecks(candidates, nowMs)) {
@@ -578,8 +599,15 @@ async function runRecheck(def, cfg, state, log, deps = {}) {
         if (plan.addHitl) await io.editLabels(cfg.repo, c.issue, 'issue', { add: [HITL_LABEL] }, token);
         log(`${name}: #${c.issue} → ${plan.action}${plan.nextAt ? `（次は ${plan.nextAt}）` : ''}`);
         results.push({ issue: c.issue, action: plan.action, nextAt: plan.nextAt });
+        // 確かめた結果で予定を進める（まだなら次の日・済んだ / 人間に返したなら一覧から外す。失敗はそのまま）
+        const w = waiting.find((x) => x.issue === c.issue);
+        if (w) {
+            w.schedule = plan.action === 'reschedule'
+                ? { ...c.schedule, at: plan.nextAt, attempt: (c.schedule.attempt || 0) + 1, active: true }
+                : { ...c.schedule, active: false };
+        }
     }
-    return { signal: 'done', summary: R.recheckSummary(results) };
+    return { signal: 'done', summary: R.recheckSummary(results), record: { recheckWaiting: R.recheckWaitingList(waiting) } };
 }
 
 /**

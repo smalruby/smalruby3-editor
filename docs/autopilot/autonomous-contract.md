@@ -147,7 +147,7 @@ Bot のトークンが取れない（鍵のファイルが無い）など、環�
 |---|---|---|
 | `id` | string（英数字・`_`・`-`、32 字まで） | 質問 ID（例 `q1`）。同じ結果の中で重ならない |
 | `text` | string（必須） | 何を選んでほしいか |
-| `options` | object[]（1 件以上） | 選択肢 `{key, label, desc?}`。`key` は英数字・`_`・`-`（16 字まで）、`label` は短い名前、`desc` は一行の説明 |
+| `options` | object[]（1 件以上） | 選択肢 `{key, label, desc?, recheck?}`。`key` は英数字・`_`・`-`（16 字まで）、`label` は短い名前、`desc` は一行の説明。`recheck` は任意の `{days: 1〜90 の整数, what?: 1 行（500 字まで）}`（#4299）: 人間がこの選択肢を選ぶと、daemon が本文に `autopilot-recheck:`（JST の今日から days 日後）と `autopilot-recheck-what:`（what）を書き、Status を Icebox にして 🙋 を外す（README の「外のものを待つ Issue の確かめ直し」）。1 問に 1 つまで |
 | `recommended` | string \| 省略 | AI の推奨（`options` の `key` のどれか） |
 
 人間がモニターの「答えて先へ進める」で答えると、daemon が答えを Issue に書き、🙋 を外し、次に worker を起こすとき

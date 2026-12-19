@@ -253,6 +253,93 @@ function recheckSummary(results) {
     }).join('・');
 }
 
+// ---- モニターの答えから「Icebox に置き、N 日後に確かめ直す」（#4299）
+//
+// worker の質問の選択肢に `recheck: {days, what?}` を付けると（形の検証は contract.js の questionListErrors）、
+// 人間がモニターでその選択肢を選んで「答えて先へ進める」を押したとき、daemon（monitor-answers.js の
+// proceedMonitorAnswer）が本文に日と確かめ方を書き、Status を Icebox にし、🙋 を外す。あとは上の確かめ直しが拾う。
+
+/** 本文のディレクティブの行（消して置きかえる） */
+const RECHECK_LINE_RE = /^(?:<!--\s*)?autopilot-recheck(?:-what)?:[^\n]*\n?/gim;
+
+/**
+ * 答えの中から、`recheck` の付いた選択肢を選んだものを返す（純粋関数）。日数が正しくないものは使わない。
+ * @param {{questions: object[]}|null} entry 質問の置き場の 1 件
+ * @param {{q: string, key: (string|null)}[]} records 答え
+ * @returns {{q: string, key: string, days: number, what: (string|null)}|null}
+ */
+function recheckChoice(entry, records) {
+    const byId = new Map(((entry && entry.questions) || []).map((q) => [q.id, q]));
+    for (const r of records || []) {
+        const q = r && r.key != null ? byId.get(r.q) : null;
+        const o = q && (q.options || []).find((x) => x.key === r.key);
+        const rc = o && o.recheck;
+        if (!rc || !Number.isInteger(rc.days) || rc.days < 1) continue;
+        const what = typeof rc.what === 'string' && rc.what.trim() ? rc.what.trim() : null;
+        return { q: r.q, key: r.key, days: rc.days, what };
+    }
+    return null;
+}
+
+/**
+ * 本文の `autopilot-recheck:` / `autopilot-recheck-what:` の行を消し、末尾に新しい行を書く（純粋関数）。
+ * what が無ければ前の本文の条件を残す。どちらも無ければ what の行を書かない。改行は空白にまとめる。
+ * @param {string|null} body
+ * @param {{at: string, what: (string|null)}} d
+ * @returns {string}
+ */
+function withRecheckDirective(body, d) {
+    const prev = parseRecheckDirective(body);
+    const what = String(d.what || (prev && prev.what) || '').replace(/\s*[\r\n]+\s*/g, ' ').trim().slice(0, 500);
+    const rest = String(body || '').replace(RECHECK_LINE_RE, '').replace(/\s+$/, '');
+    const lines = [`autopilot-recheck: ${d.at}`, ...(what ? [`autopilot-recheck-what: ${what}`] : [])];
+    return `${rest ? `${rest}\n\n` : ''}${lines.join('\n')}\n`;
+}
+
+/**
+ * 「Icebox に置き、N 日後に確かめ直す」を選んだときに daemon がすること（純粋関数）。
+ * 目印は waiting の 0 回目（from = at）を書く。前に同じ日で済んだ（ready / unknown）記録があっても、
+ * Bot の最後の目印が新しい予定になるので、確かめ直しが止まらない。
+ * @param {{days: number, what: (string|null)}} choice {@link recheckChoice}
+ * @param {string|null} body いまの本文
+ * @param {number} nowMs
+ * @returns {{at: string, what: (string|null), body: string, intents: object[], comment: string}}
+ */
+function planRecheckPark(choice, body, nowMs) {
+    const at = addDays(jstDateKey(nowMs), choice.days);
+    const nextBody = withRecheckDirective(body, { at, what: choice.what });
+    const what = parseRecheckDirective(nextBody).what;
+    return {
+        at, what, body: nextBody,
+        intents: [{ field: 'Status', value: 'Icebox' }, { field: 'AI Status', value: null }],
+        comment: [recheckMarker({ at, from: at, attempt: 0, state: 'waiting' }),
+            '## 🔁 確かめ直しを待つ',
+            '',
+            `モニターの答えで、Icebox に置きました。**${at}** から AI が確かめ直します（本文の \`autopilot-recheck:\`）。`,
+            what ? `確かめること: ${sanitizeForSurface(what, 500)}` : '確かめること: 本文から AI が読み取ります。',
+            '',
+            '進められると分かったら Sprint Backlog に戻します。日を変えるときは本文の `autopilot-recheck:` を書きかえてください。',
+        ].join('\n'),
+    };
+}
+
+/** モニターに出す確かめ直しの待ちの上限（モニターの欄が長くならないため） */
+const RECHECK_WAITING_MAX = 50;
+
+/**
+ * 確かめ直しを待っている Issue の一覧（モニター用・純粋関数）。生きている予定だけを、次の日の早い順に。
+ * @param {{issue: number, title: string, status: string, what: (string|null), schedule: object|null}[]} entries
+ * @returns {{issue: number, title: string, status: string, at: string, attempt: number, what: (string|null)}[]}
+ */
+function recheckWaitingList(entries) {
+    return (entries || [])
+        .filter((e) => e && e.schedule && e.schedule.active)
+        .sort((a, b) => (a.schedule.at < b.schedule.at ? -1 : a.schedule.at > b.schedule.at ? 1 : a.issue - b.issue))
+        .slice(0, RECHECK_WAITING_MAX)
+        .map((e) => ({ issue: e.issue, title: String(e.title || '').slice(0, 200), status: e.status,
+            at: e.schedule.at, attempt: e.schedule.attempt || 0, what: e.what || null }));
+}
+
 module.exports = {
     RECHECK_TZ_MIN,
     RECHECK_STATUSES,
@@ -274,4 +361,8 @@ module.exports = {
     recheckOutcomePlan,
     recheckPromptText,
     recheckSummary,
+    recheckChoice,
+    withRecheckDirective,
+    planRecheckPark,
+    recheckWaitingList,
 };
