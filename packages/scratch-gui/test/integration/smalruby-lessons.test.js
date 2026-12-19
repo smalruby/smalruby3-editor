@@ -57,7 +57,7 @@ describe('Smalruby Lessons', () => {
 
         // 課題の 1 行と「何個め / レッスンの中の数」
         const position = await findByXpath(byTestId('lesson-task-bar-position'));
-        expect(await position.getText()).toBe('3 of 4');
+        expect(await position.getText()).toBe('3 of 5');
         const task = await findByXpath(byTestId('lesson-task-bar-task'));
         expect(await task.getText()).toBe(
             'Add a costume you like to the cat, and make it say "Hello!" and change its look when it is clicked',
@@ -91,6 +91,45 @@ describe('Smalruby Lessons', () => {
         expect(await textExists('My Blocks', scope.blocksTab)).toBe(true);
 
         // 既知の無害なログ (Google Drive の初期化失敗など) は getLogs() が除く
+        expect(await getLogs()).toEqual([]);
+    });
+
+    // 先生が配る `?lesson=` の URL で開いても、レッスン表から開いたときと同じスプライトで始まる（#3772）。
+    // 起動時の既定の作品の読み込みと重なって、準備が 2 回走り、ネコが残ってスプライトが 2 つずつ入っていた
+    const readSprites = async () => {
+        await findByXpath(byTestId('lesson-task-bar'));
+        // 準備が 2 回走っていたときにあとから足されるスプライト・プログラムも待つ
+        await driver.sleep(3000);
+        return driver.executeScript(`
+            const names = Array.from(document.querySelectorAll('[class*="sprite-selector-item_sprite-name"]'))
+                .map(e => e.textContent).sort();
+            // vm が無いときは落とす（null どうしを比べて、プログラムの数を確かめないまま通らないように）
+            const vm = window.smalruby.vm;
+            const scripts = Object.fromEntries(vm.runtime.targets
+                .filter(t => !t.isStage && t.isOriginal)
+                .map(t => [t.getName(), t.blocks.getScripts().length]));
+            return { names, scripts };
+        `);
+    };
+
+    test.each([
+        ['guidebook-wo-tsukurou/guide-l1/guide-l1-intro', ['Arrow1', 'Buildings', 'Tree1']],
+        ['guidebook-wo-tsukurou/guide-l1/guide-l1-signal', ['Arrow1', 'Buildings', 'Tree1']],
+        ['catch-game-wo-tsukurou/catch-l1/catch-l1-bowl', ['Apple', 'Bowl']],
+    ])('opening %s from the URL starts like opening it from the menu (#3772)', async (lesson, names) => {
+        // メニューから開いたとき（起動の読み込みが済んでから始める）
+        await loadUri(`${uri}?no_beforeunload=1`);
+        await waitForLoadingFinished();
+        await startChallenge(driver, lesson.split('/')[2]);
+        const fromMenu = await readSprites();
+        expect(fromMenu.names).toEqual(names);
+
+        // URL で開いたとき: スプライトもプログラム（setup.code / setup.spriteCodes）も同じで、1 回だけ入る
+        await loadUri(`${uri}?no_beforeunload=1&lesson=${lesson}`);
+        await waitForLoadingFinished();
+        const fromUrl = await readSprites();
+        expect(fromUrl.names).toEqual(names);
+        expect(fromUrl.scripts).toEqual(fromMenu.scripts);
         expect(await getLogs()).toEqual([]);
     });
 

@@ -3,7 +3,7 @@
  * 純粋関数を守る: ブロック → 図のモデル（`buildActivityModel`）と、モデル → 置き方（`layoutActivityDiagram`）。
  * ブロックは本物の Ruby → ブロック変換で作る（チャレンジの答えと同じ入り方）。
  */
-import { en, ja } from '../../../../src/lib/lessons/activity-diagram/activity-diagram.locale';
+import { en, ja, jaHira } from '../../../../src/lib/lessons/activity-diagram/activity-diagram.locale';
 import {
     activityDiagramLanes,
     challengeActivityDiagram,
@@ -25,7 +25,7 @@ import {
     NODE_KINDS,
     partnerLane,
 } from '../../../../src/lib/lessons/activity-diagram/model';
-import { defineChallenge, findChallenge } from '../../../../src/lib/lessons/courses';
+import { defineChallenge, findChallenge, findCourse } from '../../../../src/lib/lessons/courses';
 import { ROLES, challengeForRole } from '../../../../src/lib/lessons/role-swap';
 import RubyToBlocksConverter from '../../../../src/lib/ruby-to-blocks-converter';
 
@@ -80,6 +80,44 @@ describe('buildActivityModel', () => {
             'DC motor (M1) forward for 0.5 seconds',
             'stop the car',
         ].forEach((text) => expect(enText).toContain(text));
+    });
+
+    test('the AkaDako blocks read in words, not opcodes (#3771)', async () => {
+        const code =
+            'when_flag_clicked do\n  loop do\n    if akadako.motion_sensor_value == 1\n' +
+            '      akadako.neopixel_fill_color("7", "0xff, 0, 0", 50)\n      akadako.neopixel_show\n' +
+            '    else\n      akadako.neopixel_clear("7")\n    end\n' +
+            '    if akadako.digital_high?("A")\n      akadako.neopixel_set_color("7", 2, "0, 0, 0xff", 50)\n    end\n' +
+            '    if akadako.analog_brightness < 30\n      say(akadako.analog_level_b2)\n    end\n' +
+            '  end\nend\n';
+        const labels = (model) => JSON.stringify(onlyScript(model).body);
+        const jaText = labels(await modelOf(code));
+        [
+            '人感センサーの値 = 1',
+            'カラーLEDを赤にする',
+            'カラーLEDを光らせる',
+            'カラーLEDを消す',
+            'Aボタンが1',
+            'カラーLEDの2番を青にする',
+            '明るさ < 30',
+            'B2の値',
+        ].forEach((text) => expect(jaText).toContain(text));
+        expect(jaText).not.toContain('g2s_');
+        const hiraText = labels(await modelOf(code, { format: formatFromTable(jaHira) }));
+        ['じんかんセンサーの あたい = 1', 'カラーLEDを あかに する', 'カラーLEDを ひからせる'].forEach((text) =>
+            expect(hiraText).toContain(text),
+        );
+        expect(hiraText).not.toContain('g2s_');
+        const enText = labels(await modelOf(code, { format: formatEn }));
+        [
+            'motion sensor value = 1',
+            'set the color LED to red',
+            'light the color LED',
+            'turn the color LED off',
+            'button A is 1',
+            'brightness < 30',
+        ].forEach((text) => expect(enText).toContain(text));
+        expect(enText).not.toContain('g2s_');
     });
 
     test('a hat becomes the start label and the stack becomes actions in order', async () => {
@@ -800,6 +838,33 @@ describe('challenge definition', () => {
         expect(diagram.layout.shapes.some((s) => s.type === DIAGRAM_SHAPES.MERGE)).toBe(true);
         expect(diagram.layout.shapes.some((s) => s.type === DIAGRAM_SHAPES.DECISION)).toBe(true);
         expect(diagram.layout.width).toBeGreaterThan(0);
+    });
+
+    test('the diagrams of the sensor course read in words in every locale (#3771)', async () => {
+        const course = findCourse('sensor-robot-wo-ugokasou');
+        const challenges = course.lessons
+            .flatMap((lesson) => lesson.challenges)
+            .filter((challenge) => showsActivityDiagram(challenge));
+        expect(challenges.length).toBeGreaterThan(0);
+        for (const challenge of challenges) {
+            for (const [locale, format] of [
+                ['ja', formatJa],
+                ['ja-Hira', formatFromTable(jaHira)],
+                ['en', formatEn],
+            ]) {
+                const diagram = await challengeActivityDiagram(challenge, {
+                    locale,
+                    format,
+                    toBlocks: (source) => toBlocks(source.code),
+                });
+                const text = JSON.stringify(diagram.model);
+                expect({ id: challenge.id, locale, opcode: /g2s_|microbitMore_/.test(text) }).toEqual({
+                    id: challenge.id,
+                    locale,
+                    opcode: false,
+                });
+            }
+        }
     });
 
     test('names the sprites when the answer has programs of 2 or more sprites', async () => {

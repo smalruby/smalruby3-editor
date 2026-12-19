@@ -138,6 +138,8 @@ const LessonMode = ({
     //    作品ができる前に別のチャレンジに変わっても二度は頼まない（できた作品で
     //    そのチャレンジを開く）。ref は pendingChallengeId が無くなるときに消す
     const startedForRef = useRef(null);
+    // 作品を作っている途中だったか（2 で「作成中 → 表示中」を見つけるのに使う。1 で新しい作品を頼むときに忘れる）
+    const wasCreatingRef = useRef(isAnyCreatingNewState);
     // 最後にチャレンジを開いたときのステージの target とチャレンジ（#3350）。いまのステージがこれと同じなら、いまの
     // 作品はレッスンのチャレンジのために作った作品なので、次のチャレンジへ移るときに置きかえの確認を出さない。
     // チャレンジは、「ほかのチャレンジへ」などでレッスンを閉じたあとに同じチャレンジを選びなおしたとき、始めなおしとして
@@ -177,6 +179,10 @@ const LessonMode = ({
         // 絞り込みが重なり、チャレンジで使うブロックが出てこない（#1735）。レッスンに入ると決まって
         // から（作品の置きかえを断ったときは変えない）、ふりがなモードに戻す
         if (dnclMode) onExitDnclMode();
+        // 頼む前から作っていた作品（`?lesson=` の URL で開いたときの、起動時の既定の作品・#3772）ができたことを、
+        // これから頼む作品ができたことと取り違えない。取り違えると、準備が古い作品と新しい作品で 2 回走り、
+        // ネコが残ってスプライトが 2 つずつ入る。2 の effect は同じ描画でこのあとに走るので、ここで忘れさせる
+        wasCreatingRef.current = false;
         onRequestNewProject();
     }, [
         pendingChallengeId,
@@ -195,7 +201,6 @@ const LessonMode = ({
 
     // 2. 新しい作品ができたら setup を適用してレッスンモードに入る（titled-hoc と同じ
     //    「作成中 → 表示中」の遷移で検出する）
-    const wasCreatingRef = useRef(isAnyCreatingNewState);
     const pendingRef = useRef(pendingChallengeId);
     pendingRef.current = pendingChallengeId;
     // setup のプログラムの変換に使う（effect をこれらの変化で走らせ直さないよう ref で持つ）

@@ -32,6 +32,8 @@ const SLOW_TESTS = {
     'test/unit/lib/lessons/challenge-goals-per-locale-polygon.test.js': 48,
     'test/unit/util/project-saver-hoc.test.jsx': 38,
     'test/unit/lib/dncl/dncl-koshien-practice-game.test.js': 10,
+    // Estimated from a local run (7.3 s): it waits in the real VM for the rhythm with the bug not to satisfy the goal.
+    'test/unit/lib/lessons/fix-challenges.test.js': 8,
     // Integration tests (Selenium), measured with 4 workers per shard.
     'test/integration/sprites.test.js': 126,
     'test/integration/blocks.test.js': 124,
@@ -58,7 +60,7 @@ const SLOW_TESTS = {
     'test/integration/lesson-goal.test.js': 33,
     'test/integration/v1-detection-prompt.test.js': 33,
     'test/integration/smalruby-help-menu.test.js': 32,
-    'test/integration/smalruby-lessons.test.js': 32,
+    'test/integration/smalruby-lessons.test.js': 62,
     'test/integration/project-state.test.js': 31,
     'test/integration/smalruby-lesson0.test.js': 30,
     'test/integration/localization.test.js': 29,

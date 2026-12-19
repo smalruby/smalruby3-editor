@@ -60,13 +60,20 @@ const allowedOpcodes = (challenge) =>
 
 const LOCALES = { en, ja, 'ja-Hira': jaHira };
 
-// 13 のチャレンジを 3 つのレッスンに分ける（#1529）。番号はレッスンの中の番号。「おいかけよう」「つかまえよう」は
+// 13 の必須のチャレンジと発展の「まちがいをなおそう」（#3704）を 3 つのレッスンに分ける（#1529）。番号はレッスンの中の番号。「おいかけよう」「つかまえよう」は
 // 書籍の第 1 章で抜けていたもの（#2805）
 const LESSONS = [
     {
         id: 'blocks-l1',
         names: { ja: 'うごかしてみよう', 'ja-Hira': 'うごかしてみよう', en: "Let's Move" },
-        challenges: ['1 キーで音を鳴らそう', '2 矢印キーで動かそう', '3 押したら話そう', '4 くり返そう'],
+        challenges: [
+            '1 キーで音を鳴らそう',
+            '2 矢印キーで動かそう',
+            '3 押したら話そう',
+            '4 くり返そう',
+            // 発展（#3704）
+            '5 まちがいをなおそう',
+        ],
     },
     {
         id: 'blocks-l2',
@@ -164,6 +171,8 @@ describe('reflection quiz (#1639)', () => {
             'blocks-l0-flag',
             'blocks-l1-key-sound',
             'blocks-l1-repeat',
+            // 予想 → 実行 → 照らし合わせ → 直す（#3704）
+            'blocks-l1-fix-arrow',
             'blocks-l1-if',
             'blocks-l1-ask-answer',
             'blocks-l1-count',
@@ -380,6 +389,8 @@ describe('lesson courses', () => {
             'motion',
             'looks',
             'control',
+            // まちがいをなおそう（#3704）
+            'motion',
             'motion',
             'control',
             'sensing',
@@ -2467,7 +2478,7 @@ describe('courseSize (#1888)', () => {
             lessonCount: course.lessons.length,
             challengeCount: course.lessons.reduce((sum, lesson) => sum + lesson.challenges.length, 0),
         });
-        expect(courseSize(course)).toEqual({ lessonCount: 3, challengeCount: 13 });
+        expect(courseSize(course)).toEqual({ lessonCount: 3, challengeCount: 14 });
     });
 });
 
@@ -2475,13 +2486,14 @@ describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => 
     const course = findCourse('kyou-kara-programmer');
     const lesson0 = findLesson('blocks-l0');
 
-    test('is the warmup lesson at the start of the course, outside the 13 of the course', () => {
+    test('is the warmup lesson at the start of the course, outside the count of the course', () => {
         expect(lesson0.warmup).toBe(true);
         expect(course.warmupLessons).toEqual([lesson0]);
         expect(courseLessons(course).map((l) => l.id)).toEqual(['blocks-l0', 'blocks-l1', 'blocks-l2', 'blocks-l3']);
-        // コースの数（課題・進みぐあい・クラスの画面の n / 13）は変えない
+        // レッスン 0 はコースの数（課題・進みぐあい・クラスの画面の n / 13・チャレンジの数）に入れない。
+        // チャレンジの数の 14 は、必須 13 と発展の「まちがいをなおそう」（#3704）
         expect(course.lessons).not.toContain(lesson0);
-        expect(courseSize(course)).toEqual({ lessonCount: 3, challengeCount: 13 });
+        expect(courseSize(course)).toEqual({ lessonCount: 3, challengeCount: 14 });
         expect(lessonNumberOf(course, lesson0)).toBe(0);
         expect(lessonNumberOf(course, findLesson('blocks-l1'))).toBe(1);
         expect(findChallenge('blocks-l0-where')).toEqual({

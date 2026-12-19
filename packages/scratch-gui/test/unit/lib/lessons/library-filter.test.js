@@ -204,15 +204,32 @@ describe('groupStatusesByCategory (#2792)', () => {
         const blocks = COURSES.filter((c) => c.language === LANGUAGES.BLOCKS);
         const statuses = filterCourseStatuses(sortCoursesByCategory(blocks), emptyProgress(), '', nameOf);
         expect(ids(groupStatusesByCategory(statuses))).toEqual([
-            { category: 'basics', courses: ['kyou-kara-programmer'] },
+            // 小 3〜 → 小 5〜6 → 小 6（#3700・#3701・#3703）
+            {
+                category: 'basics',
+                courses: [
+                    'kyou-kara-programmer',
+                    'ai-ni-miwakesaseyou',
+                    'narabekae-sagasu',
+                    'ai-ni-soudan-shite-tsukurou',
+                ],
+            },
             { category: 'sound-and-shapes', courses: ['rizumu-wo-tsukurou', 'seitakakkei-wo-kakou'] },
             {
                 category: 'apps-and-games',
-                // 小 4 → 小 5〜6 → 中 2
-                courses: ['chihou-quiz-wo-tsukurou', 'catch-game-wo-tsukurou', 'chat-wo-tsukurou'],
+                // 小 4 → 小 5〜6 → 小 6 → 中 2（#3702）
+                courses: [
+                    'chihou-quiz-wo-tsukurou',
+                    'catch-game-wo-tsukurou',
+                    'guidebook-wo-tsukurou',
+                    'chat-wo-tsukurou',
+                ],
             },
-            // 小 6 → 中 3
-            { category: 'hardware', courses: ['manpokei-wo-tsukurou', 'jidou-sensor-motor'] },
+            // 小 4〜6 → 小 6 → 中 3
+            {
+                category: 'hardware',
+                courses: ['sensor-robot-wo-ugokasou', 'manpokei-wo-tsukurou', 'jidou-sensor-motor'],
+            },
         ]);
     });
 });

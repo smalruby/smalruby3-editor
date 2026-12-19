@@ -813,6 +813,11 @@ const blocksLesson0 = defineLesson({
 // 変えても変わらない名前にする（番号を入れない）。中身（仕様）は EPIC #1466 の sub-issue。
 // レッスンの id（blocks-l1 / blocks-l2 / blocks-l3）とチャレンジ id は別のもの。チャレンジ id に
 // 入っている「l1」は、11 のチャレンジが 1 つのレッスンだったころの名残で、記録のキーなので変えない（#1529）。
+// 「まちがいをなおそう」（#3704）の矢印キーのプログラム。始めるときは下向き矢印キーも +10（上へ動く）にしておく
+const FIX_ARROW_UP = 'when_key_pressed("up arrow") do\n  self.y += 10\nend\n';
+const FIX_ARROW_DOWN_BUG = 'when_key_pressed("down arrow") do\n  self.y += 10\nend\n';
+const FIX_ARROW_DOWN = 'when_key_pressed("down arrow") do\n  self.y += -10\nend\n';
+
 const blocksLesson1 = defineLesson({
     id: 'blocks-l1',
     challenges: [
@@ -990,6 +995,42 @@ const blocksLesson1 = defineLesson({
             code:
                 'when_key_pressed("1") do\n  3.times do\n    switch_backdrop("Canyon")\n    sleep(1)\n' +
                 '    switch_backdrop("Arctic")\n    sleep(1)\n  end\nend\n',
+        },
+        // 5（発展）まちがいをなおそう（#3704）: 下向き矢印キーでも上へ動いてしまうプログラムから始め、
+        // 予想 → 実行 → 照らし合わせ → 直す をする（小学校から高校まで通す柱の入口）。2 のプログラムに、
+        // 数の向き（マイナス）を書き忘れたまちがいを 1 つ入れておく。判定は 2 と同じ（なおすまで満たさない）
+        {
+            id: 'blocks-l1-fix-arrow',
+            advanced: true,
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('blocks-l1-fix-arrow', 'task'),
+            setup: { code: `${FIX_ARROW_UP}\n${FIX_ARROW_DOWN_BUG}` },
+            allowedBlocks: {
+                event: [{ opcode: 'event_whenkeypressed', fields: { KEY_OPTION: 'up arrow' } }],
+                motion: ['motion_changeyby'],
+            },
+            steps: withTitles('blocks-l1-fix-arrow', [
+                // 読んで予想し、キーを押して確かめる（試すヒントは最後だけなので、同じページに書く）
+                { target: HINT_TARGETS.CODE_AREA, spotlight: true },
+                // 予想・動かしたい向きと、ちがったところをなおす
+                { target: HINT_TARGETS.CODE_AREA, blocks: FIX_ARROW_DOWN },
+                { target: HINT_TARGETS.KEYBOARD },
+            ]),
+            debug: debugTips('blocks-l1-fix-arrow', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenkeypressed', key: 'up arrow' },
+                    blocks: [{ opcode: 'motion_changeyby', args: { DY: { gt: 0 } } }],
+                },
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenkeypressed', key: 'down arrow' },
+                    blocks: [{ opcode: 'motion_changeyby', args: { DY: { lt: 0 } } }],
+                },
+            ],
+            quiz: challengeQuiz('blocks-l1-fix-arrow', 1),
+            code: `${FIX_ARROW_UP}\n${FIX_ARROW_DOWN}`,
         },
     ],
 });
@@ -4906,6 +4947,782 @@ const mbitLesson1 = defineLesson({
     ],
 });
 
+// コース「センサーでロボットを動かそう」（小学 4〜6 年・#3699。小学校の情報の領域の EPIC #3698 の B1）。
+// 次の学習指導要領の案の小 4「センサやスイッチで動く機器」・小 5「センサーの値で条件分岐」に当たり、中 3 の計測・制御の
+// じゅんびになる。道具は AkaDako（拡張機能 `g2s`。Ruby は `akadako.`）の内蔵の部品（A ボタン・人感センサー・光センサー・
+// カラー LED）。ボタンと LED（入力 → 出力）→ 暗くなったらつく（入力 → 判断 → 出力）→ 「なおそう」（予想 → 実行 → 図で
+// 照らし合わせ → 直す）の順に進む。発展は、明るさで色を変える（判断を 2 つ重ねる）と、暗くて人が来たときだけつく（かつ）。
+// 判定はブロックの記録で見る（LED が光ったかは見られない）。ボタン・明るさ・LED は micro:bit More のブロックで作っても
+// 「できた」にする（micro:bit でも作れるように）。センサーは実機をつながないと値が変わらないので、確かめには実機が要る
+const SENSOR_EXTENSION = 'g2s';
+const SENSOR_START = Object.freeze({ extensions: [SENSOR_EXTENSION] });
+const g2sOpcode = (name) => `${SENSOR_EXTENSION}_${name}`;
+const SENSOR_FLAG = Object.freeze({ hat: 'event_whenflagclicked' });
+// 内蔵のカラー LED の ▼ の値（「内蔵」）と、ボタンの ▼ の値（「A ボタン(内蔵)」）
+const SENSOR_LED = '"7"';
+// どの部品で作ってもよいブロック（AkaDako のほかの ▼・micro:bit More でもよい）。ハット（`digitalLevelChanged`）は
+// 旗の実行の中では動かないので入れない（判定は旗の 1 回の実行の中で見る）
+const SENSOR_BUTTON = [g2sOpcode('digitalIsHigh'), 'microbitMore_isButtonPressed'];
+const SENSOR_LIGHT = [
+    g2sOpcode('getAnalogBrightness'),
+    g2sOpcode('getBrightness'),
+    g2sOpcode('analogLevelB2'),
+    'microbitMore_getLightLevel',
+];
+// 人感センサー（「人感(内蔵)の値」・「[人感(内蔵)] が 1 である」）
+const SENSOR_MOTION = [g2sOpcode('motionSensorValue'), g2sOpcode('digitalLevelB2'), g2sOpcode('digitalIsHigh')];
+const SENSOR_LED_ON = [
+    g2sOpcode('neoPixelFillColor'),
+    g2sOpcode('neoPixelSetColor'),
+    'microbitMore_displayMatrix',
+    'microbitMore_display',
+    'microbitMore_displayText',
+];
+// 光らせる: Akadako は色を決めただけでは光らない（「カラー LED を光らせる」が要る）。micro:bit More は表示すれば光る
+const SENSOR_LED_SHOW = [
+    g2sOpcode('neoPixelShow'),
+    'microbitMore_displayMatrix',
+    'microbitMore_display',
+    'microbitMore_displayText',
+];
+const SENSOR_LED_OFF = [g2sOpcode('neoPixelClear'), 'microbitMore_displayClear'];
+const SENSOR_COMPARE = ['operator_lt', 'operator_gt'];
+// カラー LED は、色を決めたあと「カラー LED を光らせる」で光る（「消す」はすぐ消える）
+const sensorLedOn = (color) => `akadako.neopixel_fill_color(${SENSOR_LED}, "${color}", 50)\nakadako.neopixel_show\n`;
+const SENSOR_LED_CLEAR = `akadako.neopixel_clear(${SENSOR_LED})\n`;
+const SENSOR_RED = '0xff, 0, 0';
+const SENSOR_WHITE = '0xff, 0xff, 0xff';
+const SENSOR_BLUE = '0, 0, 0xff';
+const SENSOR_YELLOW = '0xff, 0xff, 0';
+const indentLines = (code, depth) => code.replace(/^(?=.)/gm, '  '.repeat(depth));
+// 旗 → ずっと → もし〈条件〉なら〔つける〕でなければ〔消す〕
+const sensorSwitch = (condition, color) =>
+    `when_flag_clicked do\n  loop do\n    if ${condition}\n${indentLines(sensorLedOn(color), 3)}    else\n` +
+    `${indentLines(SENSOR_LED_CLEAR, 3)}    end\n  end\nend\n`;
+const SENSOR_BUTTON_CODE = sensorSwitch('akadako.digital_high?("A")', SENSOR_RED);
+// さかい目の 30 は答えの値。教室の明るさで変わるので、判定は値そのものを見ない
+const SENSOR_DARK = 'akadako.analog_brightness < 30';
+const SENSOR_NIGHT_CODE = sensorSwitch(SENSOR_DARK, SENSOR_WHITE);
+const SENSOR_SAY_LIGHT = 'when_flag_clicked do\n  loop do\n    say(akadako.analog_brightness)\n  end\nend\n';
+const SENSOR_MOTION_IF = 'akadako.motion_sensor_value == 1';
+// 「なおそう」の始めのプログラム: 1 回しか調べないので、人が来ても光らない（「ずっと」が無い）
+const SENSOR_FIX_BUGGY =
+    `when_flag_clicked do\n  if ${SENSOR_MOTION_IF}\n${indentLines(sensorLedOn(SENSOR_BLUE), 2)}  else\n` +
+    `${indentLines(SENSOR_LED_CLEAR, 2)}  end\nend\n`;
+const SENSOR_FIX_CODE = sensorSwitch(SENSOR_MOTION_IF, SENSOR_BLUE);
+const SENSOR_COLORS_CODE =
+    'when_flag_clicked do\n  loop do\n    if akadako.analog_brightness < 30\n' +
+    `${indentLines(sensorLedOn(SENSOR_WHITE), 3)}    else\n      if akadako.analog_brightness < 60\n` +
+    `${indentLines(sensorLedOn(SENSOR_YELLOW), 4)}      else\n${indentLines(SENSOR_LED_CLEAR, 4)}      end\n` +
+    '    end\n  end\nend\n';
+const SENSOR_AND_CODE = sensorSwitch(`${SENSOR_DARK} && ${SENSOR_MOTION_IF}`, SENSOR_WHITE);
+// どのチャレンジも、旗の 1 回の実行の中で「ずっと」とセンサーと LED をつける（色を決めて光らせる）・消すが動いた（together）。
+// 「ずっと」が無いと 1 回しか調べないので、つけるも消すも動くのは、動かしているあいだにようすが変わったときだけ
+const sensorGoal = (blocks) => [
+    {
+        type: 'uses',
+        trigger: SENSOR_FLAG,
+        together: true,
+        blocks: [
+            'control_forever',
+            ...blocks,
+            { opcode: SENSOR_LED_ON },
+            { opcode: SENSOR_LED_SHOW },
+            { opcode: SENSOR_LED_OFF },
+        ],
+    },
+];
+const SENSOR_PALETTE = Object.freeze({
+    event: ['event_whenflagclicked'],
+    control: ['control_forever', 'control_if', 'control_if_else'],
+    // 拡張機能のカテゴリはパレットを絞っても全部出る（make-toolbox-xml）。ここは使うブロックの記録
+    [SENSOR_EXTENSION]: [
+        g2sOpcode('digitalIsHigh'),
+        g2sOpcode('getAnalogBrightness'),
+        g2sOpcode('motionSensorValue'),
+        g2sOpcode('neoPixelFillColor'),
+        g2sOpcode('neoPixelShow'),
+        g2sOpcode('neoPixelClear'),
+    ],
+});
+
+const sensorLesson1 = defineLesson({
+    id: 'sensor-l1',
+    challenges: [
+        // 1 ボタンで LED をつけよう（入力 → 出力）: A ボタンを押しているあいだだけ、カラー LED を赤く光らせる。
+        // 最初に AkaDako をつなぐ
+        {
+            id: 'sensor-l1-button',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('sensor-l1-button', 'task'),
+            setup: SENSOR_START,
+            allowedBlocks: SENSOR_PALETTE,
+            steps: withTitles('sensor-l1-button', [
+                { target: HINT_TARGETS.PALETTE, spotlight: true },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: 'when_flag_clicked do\n  loop do\n    if akadako.digital_high?("A")\n    else\n    end\n  end\nend\n',
+                },
+                { target: HINT_TARGETS.CODE_AREA, blocks: SENSOR_BUTTON_CODE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('sensor-l1-button', 2),
+            goal: sensorGoal(['control_if_else', { opcode: SENSOR_BUTTON }]),
+            quiz: challengeQuiz('sensor-l1-button', 0),
+            code: SENSOR_BUTTON_CODE,
+        },
+        // 2 暗くなったらつけよう（入力 → 判断 → 出力）: 明るさをはかってさかい目を決め、暗いときだけ白く光らせる
+        {
+            id: 'sensor-l1-night-light',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('sensor-l1-night-light', 'task'),
+            setup: SENSOR_START,
+            allowedBlocks: {
+                ...SENSOR_PALETTE,
+                looks: ['looks_say'],
+                operators: [{ opcode: 'operator_lt', inputs: { OPERAND2: 30 } }, 'operator_gt'],
+            },
+            steps: withTitles('sensor-l1-night-light', [
+                // まず明るさを言わせて、明るいとき・手でおおったときの値を調べる（予想 → 実行 → 照らし合わせ）
+                { target: HINT_TARGETS.PALETTE, blocks: SENSOR_SAY_LIGHT, spotlight: true },
+                { target: HINT_TARGETS.CODE_AREA, blocks: SENSOR_NIGHT_CODE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('sensor-l1-night-light', 2),
+            goal: sensorGoal(['control_if_else', { opcode: SENSOR_LIGHT }, { opcode: SENSOR_COMPARE }]),
+            quiz: challengeQuiz('sensor-l1-night-light', 1),
+            code: SENSOR_NIGHT_CODE,
+        },
+        // 3 なおそう: 人が来たら知らせるライト。始めのプログラムは 1 回しか調べないので光らない。動きを予想し、
+        // 動かして、アクティビティ図と照らし合わせて、「ずっと」を足して直す
+        {
+            id: 'sensor-l1-fix',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.CONTROL },
+            task: challengeMessage('sensor-l1-fix', 'task'),
+            setup: { ...SENSOR_START, code: SENSOR_FIX_BUGGY },
+            allowedBlocks: {
+                ...SENSOR_PALETTE,
+                operators: [{ opcode: 'operator_equals', inputs: { OPERAND2: 1 } }],
+            },
+            activityDiagram: true,
+            steps: withDiagramFirst('sensor-l1-fix', [
+                // 始めのプログラム（帽子のブロックを描く）を読んで、動きを予想する
+                { target: HINT_TARGETS.CODE_AREA, blocks: SENSOR_FIX_BUGGY },
+                { target: HINT_TARGETS.CODE_AREA, blocks: SENSOR_FIX_CODE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('sensor-l1-fix', 2),
+            goal: sensorGoal([{ opcode: ['control_if_else', 'control_if'] }, { opcode: SENSOR_MOTION }]),
+            quiz: challengeQuiz('sensor-l1-fix', 0),
+            code: SENSOR_FIX_CODE,
+        },
+        // 4（発展）明るさで色を変えよう: とても暗いと白、少し暗いと黄色、明るいと消す（判断を 2 つ重ねる）
+        {
+            id: 'sensor-l1-colors',
+            advanced: true,
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.CONTROL },
+            task: challengeMessage('sensor-l1-colors', 'task'),
+            setup: SENSOR_START,
+            allowedBlocks: {
+                ...SENSOR_PALETTE,
+                operators: [{ opcode: 'operator_lt', inputs: { OPERAND2: 30 } }, 'operator_gt'],
+            },
+            steps: withTitles('sensor-l1-colors', [
+                { target: HINT_TARGETS.PALETTE, blocks: SENSOR_NIGHT_CODE, spotlight: true },
+                { target: HINT_TARGETS.CODE_AREA, blocks: SENSOR_COLORS_CODE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('sensor-l1-colors', 2),
+            // 2 つの「もし」と、2 つの色（ちがう色でつけた）
+            goal: [
+                ...sensorGoal([
+                    { opcode: 'control_if_else', count: 2 },
+                    { opcode: SENSOR_LIGHT },
+                    { opcode: SENSOR_COMPARE },
+                ]),
+                {
+                    type: 'uses',
+                    trigger: SENSOR_FLAG,
+                    blocks: [{ opcode: g2sOpcode('neoPixelFillColor'), distinct: 'COLOR', count: 2 }],
+                },
+            ],
+            code: SENSOR_COLORS_CODE,
+        },
+        // 5（発展）暗くて人が来たときだけつけよう: 「〜かつ〜」で 2 つのセンサーを合わせる（中 3 の計測・制御へ）
+        {
+            id: 'sensor-l1-and',
+            advanced: true,
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.OPERATORS },
+            task: challengeMessage('sensor-l1-and', 'task'),
+            setup: SENSOR_START,
+            allowedBlocks: {
+                ...SENSOR_PALETTE,
+                operators: [
+                    'operator_and',
+                    { opcode: 'operator_lt', inputs: { OPERAND2: 30 } },
+                    { opcode: 'operator_equals', inputs: { OPERAND2: 1 } },
+                ],
+            },
+            steps: withTitles('sensor-l1-and', [
+                { target: HINT_TARGETS.PALETTE, blocks: SENSOR_NIGHT_CODE, spotlight: true },
+                { target: HINT_TARGETS.CODE_AREA, blocks: SENSOR_AND_CODE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('sensor-l1-and', 2),
+            goal: sensorGoal([
+                'control_if_else',
+                'operator_and',
+                { opcode: SENSOR_LIGHT },
+                { opcode: SENSOR_MOTION },
+            ]),
+            code: SENSOR_AND_CODE,
+        },
+    ],
+});
+
+// コース「ならべかえ・さがす」（小学 6 年・#3700。小学校の情報の領域の EPIC #3698 の B2）。次の学習指導要領の案の
+// 小 6「手作業とコンピュータで同じ並べ替え・検索」に当たり、高校の「探す・並べる・くらべる」（#3617 の H3）につながる。
+// 道具はリストと変数。カードの数をリストに入れる → 1 枚ずつ順にさがす → めくった回数を数える（「なおそう」。予想 →
+// 実行 → 手で数えた回数と照らし合わせ → 直す）の順に進む。発展は、となりどうしをくらべて入れかえて並べかえる
+// （バブルソート）と、並んだカードをまん中からさがす（二分探索。回数を 1 枚ずつとくらべる）。
+// 判定は言ったとき（そのときの変数と答え）とリストの中身で見る。カードは 8・3・7・1・5（並べると 1・3・5・7・8）
+const SORT_FLAG = Object.freeze({ hat: 'event_whenflagclicked' });
+const SORT_CARDS = [8, 3, 7, 1, 5];
+const SORT_SORTED = [...SORT_CARDS].sort((a, b) => a - b);
+// 2 でさがすカード（3 番目）
+const SORT_TARGET = 7;
+const SORT_WORDS = {
+    ja: {
+        cards: '$カード',
+        number: '$番号',
+        count: '$回数',
+        keep: '$とっておく',
+        left: '$左',
+        right: '$右',
+        middle: '$まん中',
+        ask: 'さがす数は？',
+        foundAt: (v) => `"みつけた！ " + ${v} + " 番目"`,
+        foundIn: (v) => `"めくった回数: " + ${v}`,
+    },
+    'ja-Hira': {
+        cards: '$カード',
+        number: '$ばんごう',
+        count: '$かいすう',
+        keep: '$とっておく',
+        left: '$ひだり',
+        right: '$みぎ',
+        middle: '$まんなか',
+        ask: 'さがす かずは？',
+        foundAt: (v) => `"みつけた！ " + ${v} + " ばんめ"`,
+        foundIn: (v) => `"めくった かいすう: " + ${v}`,
+    },
+    en: {
+        cards: '$cards',
+        number: '$number',
+        count: '$count',
+        keep: '$keep',
+        left: '$left',
+        right: '$right',
+        middle: '$middle',
+        ask: 'Which number?',
+        foundAt: (v) => `"Found it at place " + ${v}`,
+        foundIn: (v) => `"Found it in " + ${v} + " looks"`,
+    },
+};
+const sortCode = (make) =>
+    Object.fromEntries(Object.entries(SORT_WORDS).map(([locale, words]) => [locale, make(words)]));
+// どの locale の名前でも（判定は、locale をまたいだ作品のためにどれでも通す）。変数・リストの名前は `$` を外す
+const sortNames = (key) => [...new Set(Object.values(SORT_WORDS).map((words) => words[key].replace(/^\$/, '')))];
+const sortScript = (body) => `when_flag_clicked do\n${body.replace(/^(?=.)/gm, '  ')}end\n`;
+const sortBlock = (head, body) => `${head}\n${body.replace(/^(?=.)/gm, '  ')}end\n`;
+const sortFill = (w, cards = SORT_CARDS) =>
+    `${w.cards}.clear\n${cards.map((n) => `${w.cards}.push(${n})\n`).join('')}`;
+const sortItem = (w, index) => `${w.cards}[${index} - 1]`;
+// 1 の答え: 旗でリスト「カード」を空にして、カードを 5 枚入れる
+const SORT_LIST = sortCode((w) => sortScript(sortFill(w)));
+// 2 の答え: 1 番目から、さがすカード（7）が出るまで 1 枚ずつ番号をふやし、何番目にあったかを言う
+const sortSearch = (w) =>
+    `${w.number} = 1\n${sortBlock(
+        `until ${sortItem(w, w.number)} == ${SORT_TARGET}`,
+        `${w.number} += 1\n`,
+    )}say(${w.foundAt(w.number)})\n`;
+const SORT_SEARCH = sortCode((w) => sortScript(sortFill(w) + sortSearch(w)));
+// 3 の答え: さがす数を聞いて、めくった回数を数えて言う。はじめのプログラムは回数を 0 から数えるので、1 回少ない
+// （1 枚目をめくった分を数えていない）。手で数えた回数と照らし合わせて、1 から数えるように直す
+const sortCount = (w, first) =>
+    `ask("${w.ask}")\n${w.number} = 1\n${w.count} = ${first}\n${sortBlock(
+        `until ${sortItem(w, w.number)} == answer`,
+        `${w.number} += 1\n${w.count} += 1\n`,
+    )}say(${w.foundIn(w.count)})\n`;
+const SORT_COUNT_BUGGY = sortCode((w) => sortScript(sortFill(w) + sortCount(w, 0)));
+const SORT_COUNT = sortCode((w) => sortScript(sortFill(w) + sortCount(w, 1)));
+// 4 の答え: となりどうしをくらべて、左が大きければ入れかえる。これを 4 回くり返す（バブルソート）
+const sortSwap = (w) =>
+    sortBlock(
+        `if ${sortItem(w, w.number)} > ${sortItem(w, `${w.number} + 1`)}`,
+        `${w.keep} = ${sortItem(w, w.number)}\n` +
+            `${sortItem(w, w.number)} = ${sortItem(w, `${w.number} + 1`)}\n` +
+            `${sortItem(w, `${w.number} + 1`)} = ${w.keep}\n`,
+    );
+const sortPass = (w) => `${w.number} = 1\n${sortBlock('4.times do', `${sortSwap(w)}${w.number} += 1\n`)}`;
+const SORT_PASS = sortCode((w) => sortScript(sortFill(w) + sortPass(w)));
+const SORT_BUBBLE = sortCode((w) => sortScript(sortFill(w) + sortBlock('4.times do', sortPass(w))));
+// 5 の答え: 並んだカードのまん中を見て、さがす数より小さければ右半分、大きければ左半分にしぼる（二分探索）
+const sortMiddle = (w) => `${w.middle} = ((${w.left} + ${w.right}) / 2).floor\n`;
+const sortBinary = (w) =>
+    `ask("${w.ask}")\n${w.left} = 1\n${w.right} = ${w.cards}.length\n${w.count} = 1\n${sortMiddle(w)}${sortBlock(
+        `until ${sortItem(w, w.middle)} == answer`,
+        `if ${sortItem(w, w.middle)} < answer\n  ${w.left} = ${w.middle} + 1\nelse\n` +
+            `  ${w.right} = ${w.middle} - 1\nend\n${sortMiddle(w)}${w.count} += 1\n`,
+    )}say(${w.foundIn(w.count)})\n`;
+const SORT_BINARY = sortCode((w) => sortScript(sortFill(w, SORT_SORTED) + sortBinary(w)));
+const SORT_ASK_BLOCK = { opcode: 'sensing_askandwait', inputs: { QUESTION: sortCode((w) => w.ask) } };
+const SORT_PALETTE = Object.freeze({
+    event: ['event_whenflagclicked'],
+    // 変数・リストのカテゴリと中のブロックもこの allowedBlocks で絞る（lesson-dynamic-categories.js）
+    data: [
+        'data_setvariableto',
+        'data_changevariableby',
+        'data_variable',
+        'data_deletealloflist',
+        'data_addtolist',
+        'data_itemoflist',
+    ],
+    looks: ['looks_say'],
+});
+const SORT_SEARCH_PALETTE = Object.freeze({
+    ...SORT_PALETTE,
+    control: ['control_repeat_until'],
+    operators: ['operator_equals', 'operator_join'],
+});
+const SORT_ASK_PALETTE = Object.freeze({
+    ...SORT_SEARCH_PALETTE,
+    sensing: [SORT_ASK_BLOCK, 'sensing_answer'],
+});
+// 言ったときに、そのときの変数（`variable`）がその値で、そのとき入力していた答えが `answer` だった
+const sortSaidCount = (answer, value) => ({
+    type: 'said',
+    trigger: SORT_FLAG,
+    answer: new RegExp(`^\\s*${answer}\\s*$`),
+    variable: { name: sortNames('count'), value },
+});
+
+const sortLesson1 = defineLesson({
+    id: 'sort-l1',
+    challenges: [
+        // 1 カードをリストに入れよう: 旗でリスト「カード」を空にして、カード 8・3・7・1・5 を入れる。手で並べるときに
+        // していること（1 枚ずつ見て、くらべる）をふりかえる
+        {
+            id: 'sort-l1-list',
+            card: { category: CATEGORIES.LISTS, main: CATEGORIES.LISTS },
+            task: challengeMessage('sort-l1-list', 'task'),
+            allowedBlocks: SORT_PALETTE,
+            steps: withTitles('sort-l1-list', [
+                { target: HINT_TARGETS.PALETTE, spotlight: true },
+                { target: HINT_TARGETS.PALETTE, blocks: sortCode((w) => sortScript(`${w.cards}.clear\n`)) },
+                { target: HINT_TARGETS.CODE_AREA, blocks: SORT_LIST },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('sort-l1-list', 2),
+            goal: [
+                { type: 'list', name: sortNames('cards'), length: { gte: SORT_CARDS.length } },
+                {
+                    type: 'uses',
+                    trigger: SORT_FLAG,
+                    together: true,
+                    blocks: ['data_deletealloflist', { opcode: 'data_addtolist', count: SORT_CARDS.length }],
+                },
+            ],
+            quiz: challengeQuiz('sort-l1-list', 0),
+            code: SORT_LIST,
+        },
+        // 2 ひとつずつさがそう: 1 番目から順に、7 が出るまで番号を 1 ずつふやし、何番目にあったかを言う（線形探索）。
+        // 判定は、言ったときの番号が 3（7 は 3 番目）
+        {
+            id: 'sort-l1-search',
+            card: { category: CATEGORIES.LISTS, main: CATEGORIES.CONTROL },
+            task: challengeMessage('sort-l1-search', 'task'),
+            allowedBlocks: SORT_SEARCH_PALETTE,
+            steps: withTitles('sort-l1-search', [
+                { target: HINT_TARGETS.PALETTE, blocks: SORT_LIST, spotlight: true },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: sortCode(
+                        (w) =>
+                            `${w.number} = 1\n${sortBlock(
+                                `until ${sortItem(w, w.number)} == ${SORT_TARGET}`,
+                                `${w.number} += 1\n`,
+                            )}`,
+                    ),
+                },
+                { target: HINT_TARGETS.CODE_AREA, blocks: SORT_SEARCH },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('sort-l1-search', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: SORT_FLAG,
+                    together: true,
+                    blocks: ['control_repeat_until', 'data_itemoflist', 'data_changevariableby'],
+                },
+                {
+                    type: 'said',
+                    trigger: SORT_FLAG,
+                    variable: { name: sortNames('number'), value: SORT_CARDS.indexOf(SORT_TARGET) + 1 },
+                },
+            ],
+            quiz: challengeQuiz('sort-l1-search', 0),
+            code: SORT_SEARCH,
+        },
+        // 3 なおそう: 何回でみつかる？ さがす数を聞いて、めくった回数を言うプログラム（回数を 0 から数えるので 1 回少ない）。
+        // 7 と 1 で、手で数えた回数を予想してから動かし、図と照らし合わせて直す。判定は、7 のとき 3 回・1 のとき 4 回と言った
+        {
+            id: 'sort-l1-count',
+            card: { category: CATEGORIES.LISTS, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('sort-l1-count', 'task'),
+            setup: { code: SORT_COUNT_BUGGY },
+            allowedBlocks: SORT_ASK_PALETTE,
+            activityDiagram: true,
+            steps: withDiagramFirst('sort-l1-count', [
+                // 始めのプログラムを読んで、7 と 1 のときに何回と言うか予想する
+                { target: HINT_TARGETS.CODE_AREA, blocks: SORT_COUNT_BUGGY },
+                { target: HINT_TARGETS.CODE_AREA, blocks: SORT_COUNT },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('sort-l1-count', 2),
+            goal: [
+                sortSaidCount(SORT_TARGET, SORT_CARDS.indexOf(SORT_TARGET) + 1),
+                sortSaidCount(1, SORT_CARDS.indexOf(1) + 1),
+            ],
+            quiz: challengeQuiz('sort-l1-count', 0),
+            code: SORT_COUNT,
+        },
+        // 4（発展）ならべかえよう: となりどうしをくらべて、左が大きければ入れかえる。これを 4 回くり返して小さい順にする。
+        // 判定は、リストが小さい順になったことと、入れかえのブロックが動いたこと
+        {
+            id: 'sort-l1-sort',
+            advanced: true,
+            card: { category: CATEGORIES.LISTS, main: CATEGORIES.OPERATORS },
+            task: challengeMessage('sort-l1-sort', 'task'),
+            allowedBlocks: {
+                ...SORT_PALETTE,
+                control: ['control_repeat', 'control_if'],
+                operators: ['operator_gt', 'operator_add'],
+                data: [...SORT_PALETTE.data, 'data_replaceitemoflist'],
+            },
+            steps: withTitles('sort-l1-sort', [
+                { target: HINT_TARGETS.PALETTE, blocks: SORT_LIST, spotlight: true },
+                { target: HINT_TARGETS.PALETTE, blocks: sortCode(sortSwap) },
+                { target: HINT_TARGETS.CODE_AREA, blocks: SORT_PASS },
+                { target: HINT_TARGETS.CODE_AREA, blocks: SORT_BUBBLE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('sort-l1-sort', 2),
+            goal: [
+                { type: 'list', name: sortNames('cards'), length: { gte: SORT_CARDS.length }, ascending: true },
+                {
+                    type: 'uses',
+                    trigger: SORT_FLAG,
+                    together: true,
+                    blocks: ['control_repeat', 'operator_gt', { opcode: 'data_replaceitemoflist', count: 2 }],
+                },
+            ],
+            code: SORT_BUBBLE,
+        },
+        // 5（発展）まん中からさがそう: 並んだカードのまん中を見て、半分ずつしぼってさがす（二分探索）。1 枚ずつなら 5 回
+        // かかる 8 を、3 回以内でみつけたら「できた」
+        {
+            id: 'sort-l1-binary',
+            advanced: true,
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.OPERATORS },
+            task: challengeMessage('sort-l1-binary', 'task'),
+            allowedBlocks: {
+                ...SORT_ASK_PALETTE,
+                control: ['control_repeat_until', 'control_if_else'],
+                operators: [
+                    'operator_equals',
+                    'operator_lt',
+                    'operator_join',
+                    'operator_add',
+                    'operator_subtract',
+                    'operator_divide',
+                    { opcode: 'operator_mathop', fields: { OPERATOR: 'floor' } },
+                ],
+                data: [...SORT_PALETTE.data, 'data_lengthoflist'],
+            },
+            steps: withTitles('sort-l1-binary', [
+                { target: HINT_TARGETS.PALETTE, blocks: SORT_COUNT, spotlight: true },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: sortCode(
+                        (w) =>
+                            `${sortFill(w, SORT_SORTED)}${w.left} = 1\n${w.right} = ${w.cards}.length\n${sortMiddle(w)}`,
+                    ),
+                },
+                { target: HINT_TARGETS.CODE_AREA, blocks: SORT_BINARY },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('sort-l1-binary', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: SORT_FLAG,
+                    together: true,
+                    // 回数をふやすブロックも見る（ふやし忘れると回数が 1 のままで「3 回以内」に入ってしまう）
+                    blocks: [
+                        'control_repeat_until',
+                        'control_if_else',
+                        'operator_lt',
+                        'data_itemoflist',
+                        'data_changevariableby',
+                    ],
+                },
+                sortSaidCount(SORT_SORTED[SORT_SORTED.length - 1], { lte: 3 }),
+            ],
+            code: SORT_BINARY,
+        },
+    ],
+});
+
+// コース「AI に見分けさせよう」（小学 5〜6 年・#3701。小学校の情報の領域の EPIC #3698 の B3）。次の学習指導要領の案の
+// 小 5「画像判定 AI」に当たり、中 3 の AI の認識・高校の H8 につながる。道具は TM2Scratch とカメラ。
+// Teachable Machine（ブラウザで動く学習のサイト）で 2 種類（グーとパー）の写真をとって学習させ、できたモデルの URL を
+// TM2Scratch に入れる → 見分けたら話す → まちがえる場合（手が無いとき）を予想して確かめ、「なし」の写真を足して直す
+// （予想 → 実行 → 照らし合わせ → 直す。直すのはプログラムではなく学習のデータ）。発展は、AI の確度（どれくらい自信が
+// あるか）を見ることと、確度が低いときは「わからない」と言うこと。
+// 判定はブロックの記録と言ったこと（AI が何を見分けたかは見られない）。学習はサイトで子どもがするので、答えのプログラムの
+// モデルの URL は拡張機能の見本のもの（子どもは自分のモデルの URL に入れかえる）
+const TM_EXTENSION = 'tm2scratch';
+const TM_START = Object.freeze({ extensions: [TM_EXTENSION] });
+const tmOpcode = (name) => `${TM_EXTENSION}_${name}`;
+const TM_FLAG = Object.freeze({ hat: 'event_whenflagclicked' });
+const TM_RECEIVED = Object.freeze({ hat: tmOpcode('whenReceived') });
+const TM_SET_URL = tmOpcode('setImageClassificationModelURL');
+const TM_LABEL = tmOpcode('getImageLabel');
+const TM_CONFIDENCE = tmOpcode('imageLabelConfidence');
+// 拡張機能の見本のモデル（scratch3_tm2scratch の image_classification_sample_model_url）
+const TM_SAMPLE_URL = 'https://teachablemachine.withgoogle.com/models/0rX_3hoH/';
+const TM_MODEL_URL_PATTERN = '^\\s*https://teachablemachine\\.withgoogle\\.com/models/[^/\\s]+/?\\s*$';
+const TM_SAY = ['looks_say', 'looks_sayforsecs'];
+// クラス（Teachable Machine で子どもがつける名前）と言う文。判定は、どの locale の名前でも通す
+const TM_WORDS = {
+    ja: {
+        rock: 'グー',
+        paper: 'パー',
+        none: 'なし',
+        sayRock: 'グーだね！',
+        sayPaper: 'パーだね！',
+        sayNone: '手を見せてね',
+        unsure: 'わからない',
+    },
+    'ja-Hira': {
+        rock: 'グー',
+        paper: 'パー',
+        none: 'なし',
+        sayRock: 'グーだね！',
+        sayPaper: 'パーだね！',
+        sayNone: 'てを みせてね',
+        unsure: 'わからない',
+    },
+    en: {
+        rock: 'rock',
+        paper: 'paper',
+        none: 'nothing',
+        sayRock: "It's rock!",
+        sayPaper: "It's paper!",
+        sayNone: 'Show me your hand',
+        unsure: 'Not sure',
+    },
+};
+const tmCode = (make) => Object.fromEntries(Object.entries(TM_WORDS).map(([locale, words]) => [locale, make(words)]));
+// 言った文が、どれかの locale のその言葉を含む（大文字小文字は問わない）
+const tmSaid = (key) =>
+    new RegExp(
+        [...new Set(Object.values(TM_WORDS).map((words) => words[key]))]
+            .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+            .join('|'),
+        'i',
+    );
+const tmIndent = (code) => code.replace(/^(?=.)/gm, '  ');
+const TM_SET_URL_CODE = `tm.set_image_classification_model_url("${TM_SAMPLE_URL}")\n`;
+const tmFlag = (body) => `when_flag_clicked do\n${tmIndent(TM_SET_URL_CODE + body)}end\n`;
+const tmLoop = (body) => `loop do\n${tmIndent(body)}end\n`;
+const tmWhen = (label, text) => `tm.when_image_label_received("${label}") do\n  say("${text}")\nend\n`;
+// 1 の答え: 旗でモデルの URL を入れ、見分けたクラスの名前をずっと言う
+const TM_SEE = tmCode(() => tmFlag(tmLoop('say(tm.image_label)\n')));
+// 2 の答え: 旗でモデルの URL を入れ、グーとパーを受け取ったときにそれぞれちがうことを言う
+const tmTwo = (w) => `${tmFlag('')}\n${tmWhen(w.rock, w.sayRock)}\n${tmWhen(w.paper, w.sayPaper)}`;
+const TM_TWO = tmCode(tmTwo);
+// 3 の答え: 「なし」（手が無い）のクラスを足したモデルにして、なしを受け取ったら「手を見せてね」と言う
+const TM_NONE = tmCode((w) => `${tmTwo(w)}\n${tmWhen(w.none, w.sayNone)}`);
+// 4 の答え: グーの確度（0〜1）をずっと言う
+const TM_CONFIDENCE_CODE = tmCode((w) => tmFlag(tmLoop(`say(tm.image_label_confidence("${w.rock}"))\n`)));
+// 5 の答え: 見分けたクラスの確度が 0.9 より大きいときだけクラスの名前を言い、そうでなければ「わからない」と言う
+const TM_UNSURE = tmCode((w) =>
+    tmFlag(
+        tmLoop(
+            `if tm.image_label_confidence(tm.image_label) > 0.9\n  say(tm.image_label)\nelse\n  say("${w.unsure}")\nend\n`,
+        ),
+    ),
+);
+const TM_PALETTE = Object.freeze({
+    event: ['event_whenflagclicked'],
+    control: ['control_forever'],
+    looks: ['looks_say'],
+    // 拡張機能のカテゴリはパレットを絞っても全部出る（make-toolbox-xml）。ここは使うブロックの記録
+    [TM_EXTENSION]: [TM_SET_URL, TM_LABEL, tmOpcode('whenReceived'), TM_CONFIDENCE],
+});
+// 旗の 1 回の実行で、モデルの URL（Teachable Machine のモデル）を入れた
+const TM_URL_BLOCK = { opcode: TM_SET_URL, args: { URL: { matches: TM_MODEL_URL_PATTERN } } };
+// 3 の「手を見せてね」（言い方は少しちがってもよい）
+const TM_SHOW_HAND = /見せて|みせて|show/i;
+// 「〜を受け取ったとき」のスクリプトで、その言葉を含む文を言った
+const tmSaidWhenReceived = (key) => ({ type: 'said', trigger: TM_RECEIVED, text: tmSaid(key) });
+
+const tmLesson1 = defineLesson({
+    id: 'tm-l1',
+    challenges: [
+        // 1 AI に 2 しゅるいを教えよう: Teachable Machine でグーとパーの写真をとって学習させ、モデルの URL を TM2Scratch に
+        // 入れて、ネコに見分けたものを言わせる。拡張機能は子どもがヒント 1 で足す（setup.extensions では入れない）
+        {
+            id: 'tm-l1-teach',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('tm-l1-teach', 'task'),
+            allowedBlocks: TM_PALETTE,
+            steps: withTitles('tm-l1-teach', [
+                { target: HINT_TARGETS.EXTENSION_BUTTON, spotlight: true },
+                // Teachable Machine（別のサイト）で学習させるページは、課題を指す
+                { target: HINT_TARGETS.TASK_BAR },
+                { target: HINT_TARGETS.PALETTE, blocks: tmFlag('') },
+                { target: HINT_TARGETS.CODE_AREA, blocks: TM_SEE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('tm-l1-teach', 2),
+            goal: [
+                { type: 'extension', id: TM_EXTENSION },
+                {
+                    type: 'uses',
+                    trigger: TM_FLAG,
+                    together: true,
+                    blocks: [TM_URL_BLOCK, 'control_forever', TM_LABEL, { opcode: TM_SAY }],
+                },
+            ],
+            quiz: challengeQuiz('tm-l1-teach', 1),
+            // 拡張機能を足す前に入れても、変換が TM2Scratch を読み込む（target-applier）
+            code: TM_SEE,
+        },
+        // 2 見分けたら話そう: グーを受け取ったとき・パーを受け取ったときに、ちがうことを言う（入力 → 判断 → 出力）
+        {
+            id: 'tm-l1-say',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.LOOKS },
+            task: challengeMessage('tm-l1-say', 'task'),
+            setup: TM_START,
+            allowedBlocks: TM_PALETTE,
+            steps: withTitles('tm-l1-say', [
+                { target: HINT_TARGETS.PALETTE, blocks: tmCode(() => tmFlag('')), spotlight: true },
+                { target: HINT_TARGETS.PALETTE, blocks: tmCode((w) => tmWhen(w.rock, w.sayRock)) },
+                { target: HINT_TARGETS.CODE_AREA, blocks: TM_TWO },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('tm-l1-say', 2),
+            goal: [
+                { type: 'uses', trigger: TM_FLAG, blocks: [TM_URL_BLOCK] },
+                tmSaidWhenReceived('rock'),
+                tmSaidWhenReceived('paper'),
+            ],
+            quiz: challengeQuiz('tm-l1-say', 2),
+            code: TM_TWO,
+        },
+        // 3 なおそう: 手をかくしたら AI は何と言う？ 予想してから確かめると、知っている 2 種類のどちらかを言ってしまう。
+        // Teachable Machine に「なし」（手の無い写真）のクラスを足して学習し直し、新しいモデルの URL に入れかえて、なしを
+        // 受け取ったら「手を見せてね」と言う。直すのはプログラムではなく学習のデータ
+        {
+            id: 'tm-l1-fix',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EVENTS },
+            task: challengeMessage('tm-l1-fix', 'task'),
+            setup: TM_START,
+            allowedBlocks: TM_PALETTE,
+            steps: withTitles('tm-l1-fix', [
+                // 予想 → 実行 → 照らし合わせ（いまのプログラムを動かして手をかくす）
+                { target: HINT_TARGETS.TASK_BAR, spotlight: true },
+                { target: HINT_TARGETS.CODE_AREA, blocks: TM_TWO },
+                // 直す: Teachable Machine（別のサイト）で学習のデータを足して、新しいモデルにする
+                { target: HINT_TARGETS.TASK_BAR },
+                { target: HINT_TARGETS.CODE_AREA, blocks: TM_NONE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('tm-l1-fix', 2),
+            goal: [
+                { type: 'uses', trigger: TM_FLAG, blocks: [TM_URL_BLOCK] },
+                { type: 'said', trigger: TM_RECEIVED, text: TM_SHOW_HAND },
+            ],
+            quiz: challengeQuiz('tm-l1-fix', 1),
+            code: TM_NONE,
+        },
+        // 4（発展）どれくらい自信がある？: グーの確度（0〜1）をずっと言わせ、手をゆっくり開くと数がどう変わるか予想して確かめる
+        {
+            id: 'tm-l1-confidence',
+            advanced: true,
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('tm-l1-confidence', 'task'),
+            setup: TM_START,
+            allowedBlocks: TM_PALETTE,
+            steps: withTitles('tm-l1-confidence', [
+                { target: HINT_TARGETS.PALETTE, spotlight: true },
+                { target: HINT_TARGETS.CODE_AREA, blocks: TM_CONFIDENCE_CODE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('tm-l1-confidence', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: TM_FLAG,
+                    together: true,
+                    blocks: [TM_URL_BLOCK, 'control_forever', TM_CONFIDENCE, { opcode: TM_SAY }],
+                },
+            ],
+            code: TM_CONFIDENCE_CODE,
+        },
+        // 5（発展）自信がないときは「わからない」: 見分けたクラスの確度が 0.9 より大きいときだけその名前を言い、そうで
+        // なければ「わからない」と言う
+        {
+            id: 'tm-l1-unsure',
+            advanced: true,
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.OPERATORS },
+            task: challengeMessage('tm-l1-unsure', 'task'),
+            setup: TM_START,
+            allowedBlocks: {
+                ...TM_PALETTE,
+                control: ['control_forever', 'control_if_else'],
+                operators: [{ opcode: 'operator_gt', inputs: { OPERAND2: 0.9 } }, 'operator_lt'],
+            },
+            steps: withTitles('tm-l1-unsure', [
+                { target: HINT_TARGETS.PALETTE, blocks: TM_CONFIDENCE_CODE, spotlight: true },
+                { target: HINT_TARGETS.CODE_AREA, blocks: TM_UNSURE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('tm-l1-unsure', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: TM_FLAG,
+                    together: true,
+                    blocks: [
+                        TM_URL_BLOCK,
+                        'control_forever',
+                        'control_if_else',
+                        TM_CONFIDENCE,
+                        { opcode: ['operator_gt', 'operator_lt'] },
+                    ],
+                },
+                { type: 'said', trigger: TM_FLAG, text: tmSaid('unsure') },
+            ],
+            code: TM_UNSURE,
+        },
+    ],
+});
+
 // コース「リズムをつくろう」（音楽・小学 3 年・書籍の第 2 章「音楽をつくろう！」への入り口・#2796）。
 // 書籍とは題材を変える: 書籍はメロディ（電子オルガン）から入るが、ここはドラムのリズムから入り、メロディは発展の 5 だけ。
 // 拍は Scratch の数え方のまま（4 分音符 = 1 拍・8 分音符 = 0.5 拍）。書籍の Ruby は 4 分音符を 0.25 と書くので、
@@ -4932,6 +5749,8 @@ const RHYTHM_LAST_MEASURE =
     rhythmRest(1);
 const RHYTHM_ONE = rhythmScript(RHYTHM_MEASURE);
 const RHYTHM_FOUR = rhythmScript(rhythmRepeat(4, RHYTHM_MEASURE));
+// 「まちがいをなおそう」（#3704）の始めのプログラム。4 小節のつもりが、3 回しかくり返していない
+const RHYTHM_THREE = rhythmScript(rhythmRepeat(3, RHYTHM_MEASURE));
 const RHYTHM_ENDING = rhythmScript(rhythmRepeat(3, RHYTHM_MEASURE) + RHYTHM_LAST_MEASURE);
 // 旗のスクリプトを 2 本: バスドラムは 1 拍ずつ、ハイハットは 8 分音符で刻む（どちらも 4 小節）
 const RHYTHM_BASS_SCRIPT = rhythmScript(rhythmRepeat(16, rhythmDrum(RHYTHM_BASS, 1)));
@@ -5040,7 +5859,33 @@ const rhythmLesson1 = defineLesson({
             quiz: challengeQuiz('rhythm-l1-ending', 1),
             code: RHYTHM_ENDING,
         },
-        // 4（発展）2 つの楽器をいっしょに: 旗のスクリプトを 2 本にして、バスドラムとハイハットを同時に鳴らす
+        // 4（発展）まちがいをなおそう（#3704）: 4 小節鳴らしたいのに「繰り返す」が 3 回のプログラムから始め、
+        // 予想 → 実行 → 照らし合わせ → 直す をする（何小節鳴るかを予想して、数えながら聞く）。判定は 2 と同じ
+        {
+            id: 'rhythm-l1-fix',
+            advanced: true,
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.CONTROL },
+            task: challengeMessage('rhythm-l1-fix', 'task'),
+            setup: { ...RHYTHM_START, code: RHYTHM_THREE },
+            allowedBlocks: { ...RHYTHM_EVENT, ...RHYTHM_REPEAT, ...RHYTHM_DRUMS },
+            steps: withTitles('rhythm-l1-fix', [
+                { target: HINT_TARGETS.CODE_AREA, spotlight: true },
+                { target: HINT_TARGETS.CODE_AREA, blocks: RHYTHM_FOUR },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('rhythm-l1-fix', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: RHYTHM_FLAG,
+                    together: true,
+                    blocks: ['control_repeat', { opcode: 'music_playDrumForBeats', count: 12 }],
+                },
+            ],
+            quiz: challengeQuiz('rhythm-l1-fix', 1),
+            code: RHYTHM_FOUR,
+        },
+        // 5（発展）2 つの楽器をいっしょに: 旗のスクリプトを 2 本にして、バスドラムとハイハットを同時に鳴らす
         {
             id: 'rhythm-l1-together',
             advanced: true,
@@ -5067,7 +5912,7 @@ const rhythmLesson1 = defineLesson({
             ],
             code: RHYTHM_TWO_DRUMS,
         },
-        // 5（発展）キーでメロディ: 1・2・3 のキーでド・レ・ミを、えらんだ楽器で鳴らす
+        // 6（発展）キーでメロディ: 1・2・3 のキーでド・レ・ミを、えらんだ楽器で鳴らす
         {
             id: 'rhythm-l1-melody',
             advanced: true,
@@ -5711,6 +6556,431 @@ const catchLesson1 = defineLesson({
             ],
             code: CATCH_L5_CODE,
             spriteCodes: CATCH_SPRITE_CODES,
+        },
+    ],
+});
+
+// コース「AI に相談してつくろう」（小学 6 年・生成AI・プログラミング的思考の見直し・#3703）。作りたいことを自分のことばで
+// 書いて「生成AI に相談」（docs/genai-consult/）で Gemini に相談し、返ってきたブロックを読んで予想してから入れ、動かして
+// 確かめ、ちがえば直す（「予想 → 実行 → 照らし合わせ → 直す」の柱）。判定は動いたプログラムだけを見るので、AI に
+// 相談できない（顔が出ない）ときも、ヒントのブロックを見て自分で組めば進める。どのチャレンジも新しい作品のネコで始める
+const AI_WORDS = Object.freeze({
+    ja: Object.freeze({ hello: 'こんにちは！', ask: 'すきな食べ物は？', like: (a) => `${a} + "が好きなんだね"` }),
+    'ja-Hira': Object.freeze({
+        hello: 'こんにちは！',
+        ask: 'すきな たべものは？',
+        like: (a) => `${a} + "が すきなんだね"`,
+    }),
+    en: Object.freeze({ hello: 'Hello!', ask: 'What food do you like?', like: (a) => `"You like " + ${a}` }),
+});
+const aiLocalized = (make) =>
+    Object.fromEntries(Object.entries(AI_WORDS).map(([locale, words]) => [locale, make(words)]));
+const AI_FLAG = { hat: 'event_whenflagclicked' };
+const AI_CLICK = { hat: 'event_whenthisspriteclicked' };
+// 1 の答え（3 の始めの「AI の答え」でもある）: 10 歩ずつ 10 回歩く。右の端までは届かない
+const AI_WALK_CODE = 'when_flag_clicked do\n  10.times do\n    move(10)\n  end\nend\n';
+// 2: 押したら「こんにちは！」と 2 秒言って、15 度ずつ 24 回（1 回転）まわる
+const AI_GREET_CODE = aiLocalized(
+    (w) => `when_clicked do\n  say("${w.hello}", 2)\n  24.times do\n    turn_right(15)\n  end\nend\n`,
+);
+// 3: 左に寄せてから、右の端に触れるまで歩く。-150 は、ネコが左の端に触れない位置
+const AI_FIX_CODE =
+    'when_flag_clicked do\n  go_to([-150, 0])\n  until touching?("_edge_")\n    move(10)\n  end\nend\n';
+// 4: 押したら食べ物を聞いて、答えにことばをつなげて言う
+const AI_ASK_CODE = aiLocalized((w) => `when_clicked do\n  ask("${w.ask}")\n  say(${w.like('answer')}, 2)\nend\n`);
+// 5: ずっと、マウスのポインターに触れていたら色を変える
+const AI_TOUCH_CODE =
+    'when_flag_clicked do\n  loop do\n    if touching?("_mouse_")\n      change_effect_by("color", 25)\n    end\n  end\nend\n';
+
+const aiLesson1 = defineLesson({
+    id: 'ai-l1',
+    challenges: [
+        // 1 AI に相談して歩かせよう: 相談のしかた（書く → コピーして送る → 貼る → 予想を書いて入れる → 確かめる）を覚える
+        {
+            id: 'ai-l1-walk',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ai-l1-walk', 'task'),
+            steps: withTitles('ai-l1-walk', [
+                { target: HINT_TARGETS.GENAI, spotlight: true },
+                { target: HINT_TARGETS.GENAI },
+                { target: HINT_TARGETS.GENAI, blocks: AI_WALK_CODE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ai-l1-walk', 2),
+            goal: [
+                { type: 'uses', trigger: AI_FLAG, together: true, blocks: ['control_repeat', 'motion_movesteps'] },
+            ],
+            quiz: challengeQuiz('ai-l1-walk', 1),
+            code: AI_WALK_CODE,
+        },
+        // 2 予想してから確かめよう: 入れる前に、何度まわるかを数で予想する（15 × 24 = 360 度）
+        {
+            id: 'ai-l1-greet',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ai-l1-greet', 'task'),
+            steps: withTitles('ai-l1-greet', [
+                { target: HINT_TARGETS.GENAI, spotlight: true },
+                { target: HINT_TARGETS.GENAI, blocks: AI_GREET_CODE },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('ai-l1-greet', 3),
+            goal: [
+                { type: 'uses', trigger: AI_CLICK, together: true, blocks: ['control_repeat', 'motion_turnright'] },
+                { type: 'said', text: /^(こんにちは|hello)/i },
+            ],
+            quiz: challengeQuiz('ai-l1-greet', 2),
+            code: AI_GREET_CODE,
+        },
+        // 3 AI の答えを直そう: 「右の端まで歩く」と相談した AI の答え（10 回だけ歩く）から始め、動かして確かめて直す
+        {
+            id: 'ai-l1-fix',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.SENSING },
+            task: challengeMessage('ai-l1-fix', 'task'),
+            setup: { code: AI_WALK_CODE },
+            steps: withTitles('ai-l1-fix', [
+                { target: HINT_TARGETS.CODE_AREA, blocks: AI_WALK_CODE, spotlight: true },
+                // 試した結果（端に届かない）を、AI の答えのブロックと見くらべる。試すヒント（旗）は最後だけ
+                { target: HINT_TARGETS.CODE_AREA },
+                { target: HINT_TARGETS.GENAI },
+                { target: HINT_TARGETS.CODE_AREA, blocks: AI_FIX_CODE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ai-l1-fix', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: AI_FLAG,
+                    together: true,
+                    blocks: [
+                        'control_repeat_until',
+                        { opcode: 'sensing_touchingobject', args: { TOUCHINGOBJECTMENU: '_edge_' } },
+                        'motion_movesteps',
+                    ],
+                },
+            ],
+            quiz: challengeQuiz('ai-l1-fix', 0),
+            code: AI_FIX_CODE,
+        },
+        // 4（発展）質問するプログラムをつくろう: 聞いて、答えにことばをつなげて言う。答えを予想してから確かめる
+        {
+            id: 'ai-l1-ask',
+            advanced: true,
+            card: { category: CATEGORIES.SENSING, main: CATEGORIES.OPERATORS },
+            task: challengeMessage('ai-l1-ask', 'task'),
+            steps: withTitles('ai-l1-ask', [
+                { target: HINT_TARGETS.GENAI, spotlight: true },
+                { target: HINT_TARGETS.GENAI, blocks: AI_ASK_CODE },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('ai-l1-ask', 3),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: AI_CLICK,
+                    together: true,
+                    blocks: ['sensing_askandwait', 'operator_join'],
+                },
+                { type: 'said', text: /(好きなんだね|すきなんだね|you like)/i },
+            ],
+            code: AI_ASK_CODE,
+        },
+        // 5（発展）さわると色が変わるネコ: ずっと・もし・マウスに触れた・色の効果。AI の答えのどこが合っていたかを見直す
+        {
+            id: 'ai-l1-touch',
+            advanced: true,
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL },
+            task: challengeMessage('ai-l1-touch', 'task'),
+            steps: withTitles('ai-l1-touch', [
+                { target: HINT_TARGETS.GENAI, spotlight: true },
+                { target: HINT_TARGETS.GENAI, blocks: AI_TOUCH_CODE },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('ai-l1-touch', 3),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: AI_FLAG,
+                    together: true,
+                    blocks: [
+                        'control_forever',
+                        'control_if',
+                        { opcode: 'sensing_touchingobject', args: { TOUCHINGOBJECTMENU: '_mouse_' } },
+                        'looks_changeeffectby',
+                    ],
+                },
+            ],
+            code: AI_TOUCH_CODE,
+        },
+    ],
+});
+
+// コース「ガイドブックをつくろう」（小学 6 年・#3702。小学校の情報の領域の EPIC #3698 の B4）。次の学習指導要領の案の
+// 小 6「特定の動作に反応して複数のプログラム」に当たり、中 2「チャットをつくろう」（合図・メッセージ）につながる。
+// 町のガイドブックを作る: 場所（スプライト）を押したら紹介する → 矢印を押したら合図「つぎへ」を送り、建物と木が
+// それぞれ受け取って、ページ（見えている場所）を切りかえる → 友達に使ってもらって、見つかったまちがいを直す
+// （「予想 → 実行 → 照らし合わせ → 直す」の柱）。発展は、もどるボタン（2 つめの合図）と、場所をふやす。
+// どのチャレンジも新しい作品で、ネコをライブラリの Buildings（町）・Tree1（公園）・Arrow1（つぎへのボタン）に置きかえて
+// 始める。判定は動いた結果（押したスクリプトで言った・合図を受け取ったスクリプトで隠した／出した）で見る
+const GUIDE_TOWN = 'Buildings';
+const GUIDE_PARK = 'Tree1';
+const GUIDE_NEXT_BUTTON = 'Arrow1';
+const GUIDE_BACK_BUTTON = 'Button2';
+const GUIDE_SHOP = 'Bananas';
+const GUIDE_SPRITES = Object.freeze([GUIDE_TOWN, GUIDE_PARK, GUIDE_NEXT_BUTTON]);
+// 言語ごとの言葉（紹介の文・合図の名前）。nextTypo は 3 の友達が見つけるまちがい（木が待つ合図の名前がちがう）
+const GUIDE_WORDS = Object.freeze({
+    ja: Object.freeze({
+        town: ['ここは 駅前の 町だよ', 'お店が たくさん あるよ'],
+        park: ['ここは 公園だよ', '大きな 木が あるよ'],
+        shop: ['ここは くだもの屋さんだよ', 'あまい バナナが あるよ'],
+        next: 'つぎへ',
+        nextTypo: 'つぎ',
+        back: 'もどる',
+    }),
+    'ja-Hira': Object.freeze({
+        town: ['ここは えきまえの まちだよ', 'おみせが たくさん あるよ'],
+        park: ['ここは こうえんだよ', 'おおきな きが あるよ'],
+        shop: ['ここは くだものやさんだよ', 'あまい バナナが あるよ'],
+        next: 'つぎへ',
+        nextTypo: 'つぎ',
+        back: 'もどる',
+    }),
+    en: Object.freeze({
+        town: ['This is the town by the station', 'There are many shops'],
+        park: ['This is the park', 'There is a big tree'],
+        shop: ['This is the fruit shop', 'We have sweet bananas'],
+        next: 'next',
+        nextTypo: 'nxt',
+        back: 'back',
+    }),
+});
+const guideLocalized = (make) =>
+    Object.fromEntries(Object.entries(GUIDE_WORDS).map(([locale, words]) => [locale, make(words)]));
+const guideNames = (key) => [...new Set(Object.values(GUIDE_WORDS).map((words) => words[key]))];
+const GUIDE_CLICK = Object.freeze({ hat: 'event_whenthisspriteclicked' });
+// 合図を受け取ったとき（ほかのスプライトが送った合図。名前はどの locale のものでも通す）
+const guideReceived = (key) => ({
+    hat: 'event_whenbroadcastreceived',
+    message: guideNames(key),
+    target: 'sprite',
+    sentBy: 'other',
+});
+const GUIDE_SEND = { opcode: ['event_broadcast', 'event_broadcastandwait'] };
+const GUIDE_SAY = ['looks_sayforsecs', 'looks_say'];
+const GUIDE_PARK_TEXT = /(公園|こうえん|park)/i;
+// 5 で足した場所の紹介（町と公園の紹介の文そのものではない文。空白の有無は問わない）。課題が「公園といっしょに
+// 出てくる」と言うので、「公園の となりの パン屋さんだよ」のように公園・駅などの語を含む自分の紹介は通す
+const GUIDE_OLD_LINES = [...new Set(Object.values(GUIDE_WORDS).flatMap((words) => [...words.town, ...words.park]))];
+const GUIDE_NEW_PLACE_TEXT = new RegExp(
+    `^(?!\\s*(${GUIDE_OLD_LINES.map((line) => escapeRegExp(line).replace(/ +/g, '\\s*')).join('|')})\\s*$)[\\s\\S]*\\S`,
+    'i',
+);
+const guideSayLines = (lines) => lines.map((text) => `  say("${text}", 2)\n`).join('');
+const guideIntro = (lines) => `when_clicked do\n${guideSayLines(lines)}end\n`;
+const guideOnFlag = (action) => `when_flag_clicked do\n  ${action}\nend\n`;
+const guideOnReceive = (name, action) => `when_receive("${name}") do\n  ${action}\nend\n`;
+const guideSend = (name) => `when_clicked do\n  broadcast("${name}")\nend\n`;
+const guideJoin = (...scripts) => scripts.join('\n');
+// 1 の答え（建物）: 押したら町の紹介を 2 つ言う
+const GUIDE_TOWN_INTRO = guideLocalized((w) => guideIntro(w.town));
+// 2 の答え: 矢印を押したら「つぎへ」を送る。建物は旗で出て「つぎへ」で隠れ、木は旗で隠れて「つぎへ」で出る
+const GUIDE_TOWN_PAGE = guideLocalized((w) =>
+    guideJoin(guideIntro(w.town), guideOnFlag('show'), guideOnReceive(w.next, 'hide')),
+);
+const GUIDE_PARK_PAGE = guideLocalized((w) => guideJoin(guideOnFlag('hide'), guideOnReceive(w.next, 'show')));
+const GUIDE_NEXT_SEND = guideLocalized((w) => guideSend(w.next));
+// 3 の始め（友達に使ってもらう前のガイドブック）: 木の紹介が旗のスクリプトに入っていて、木の待つ合図の名前がちがう
+const GUIDE_PARK_BUGGY = guideLocalized((w) =>
+    guideJoin(
+        guideOnFlag('hide'),
+        guideOnReceive(w.nextTypo, 'show'),
+        `when_flag_clicked do\n${guideSayLines(w.park)}end\n`,
+    ),
+);
+// 3 の答え（木）: 押したら公園の紹介を言い、「つぎへ」で出る
+const GUIDE_PARK_FIXED = guideLocalized((w) =>
+    guideJoin(guideOnFlag('hide'), guideOnReceive(w.next, 'show'), guideIntro(w.park)),
+);
+// 4 の答え: ボタンを押したら「もどる」を送り、建物は出て、木は隠れる
+const GUIDE_TOWN_BACK = guideLocalized((w) =>
+    guideJoin(
+        guideIntro(w.town),
+        guideOnFlag('show'),
+        guideOnReceive(w.next, 'hide'),
+        guideOnReceive(w.back, 'show'),
+    ),
+);
+const GUIDE_PARK_BACK = guideLocalized((w) =>
+    guideJoin(
+        guideOnFlag('hide'),
+        guideOnReceive(w.next, 'show'),
+        guideIntro(w.park),
+        guideOnReceive(w.back, 'hide'),
+    ),
+);
+const GUIDE_BACK_SEND = guideLocalized((w) => guideSend(w.back));
+// 5 の答え（足した場所）: 公園といっしょに「つぎへ」で出て、押したら紹介する
+const GUIDE_SHOP_PAGE = guideLocalized((w) =>
+    guideJoin(guideOnFlag('hide'), guideOnReceive(w.next, 'show'), guideIntro(w.shop)),
+);
+// 2 からの始め（前の段の答え）と、3 からの始め
+const GUIDE_SIGNAL_START = Object.freeze({ sprites: GUIDE_SPRITES, code: GUIDE_TOWN_INTRO });
+const GUIDE_FIXED_START = Object.freeze({
+    sprites: GUIDE_SPRITES,
+    code: GUIDE_TOWN_PAGE,
+    spriteCodes: [
+        { sprite: GUIDE_PARK, code: GUIDE_PARK_FIXED },
+        { sprite: GUIDE_NEXT_BUTTON, code: GUIDE_NEXT_SEND },
+    ],
+});
+
+const guideLesson1 = defineLesson({
+    id: 'guide-l1',
+    challenges: [
+        // 1 場所を押したら紹介しよう: 建物を押したら、町の紹介を 2 つ言う
+        {
+            id: 'guide-l1-intro',
+            card: { category: CATEGORIES.LOOKS, main: CATEGORIES.LOOKS },
+            task: challengeMessage('guide-l1-intro', 'task'),
+            setup: { sprites: GUIDE_SPRITES },
+            steps: withTitles('guide-l1-intro', [
+                { target: HINT_TARGETS.SPRITE_LIST, spotlight: true },
+                { target: HINT_TARGETS.PALETTE, blocks: GUIDE_TOWN_INTRO },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('guide-l1-intro', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: GUIDE_CLICK,
+                    blocks: [{ opcode: GUIDE_SAY, distinct: 'MESSAGE', count: 2 }],
+                },
+            ],
+            quiz: challengeQuiz('guide-l1-intro', 1),
+            code: GUIDE_TOWN_INTRO,
+        },
+        // 2 合図でページを切りかえよう: 矢印を押す（1 つの動作）と、合図「つぎへ」を受け取った建物と木が、それぞれの
+        // プログラムで動く（建物は隠れ、木は出る）。旗で始めのページ（建物だけ）にもどす
+        {
+            id: 'guide-l1-signal',
+            card: { category: CATEGORIES.EVENTS, main: CATEGORIES.EVENTS },
+            task: challengeMessage('guide-l1-signal', 'task'),
+            setup: GUIDE_SIGNAL_START,
+            steps: withTitles('guide-l1-signal', [
+                { target: HINT_TARGETS.SPRITE_LIST, spotlight: true },
+                { target: HINT_TARGETS.PALETTE, blocks: GUIDE_NEXT_SEND },
+                // 文言が「つなげよう」と言うので、つなぐ相手といっしょの 1 つのかたまりだけを描く
+                { target: HINT_TARGETS.SPRITE_LIST, blocks: guideLocalized((w) => guideOnReceive(w.next, 'hide')) },
+                { target: HINT_TARGETS.SPRITE_LIST, blocks: GUIDE_PARK_PAGE },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('guide-l1-signal', 2),
+            goal: [
+                { type: 'uses', trigger: GUIDE_CLICK, blocks: [GUIDE_SEND] },
+                { type: 'uses', trigger: guideReceived('next'), blocks: ['looks_hide'] },
+                { type: 'uses', trigger: guideReceived('next'), blocks: ['looks_show'] },
+            ],
+            quiz: challengeQuiz('guide-l1-signal', 2),
+            code: GUIDE_TOWN_PAGE,
+            spriteCodes: [
+                { sprite: GUIDE_PARK, code: GUIDE_PARK_PAGE },
+                { sprite: GUIDE_NEXT_BUTTON, code: GUIDE_NEXT_SEND },
+            ],
+        },
+        // 3 友達に使ってもらって直そう: 木の紹介を足したガイドブックを友達に使ってもらうと、「木を押しても何も言わない」
+        // 「つぎへを押しても木が出ない」と言われた。予想してから確かめ、ブロックと見くらべて直す（きっかけのハットと
+        // 合図の名前のまちがい）
+        {
+            id: 'guide-l1-fix',
+            card: { category: CATEGORIES.EVENTS, main: CATEGORIES.EVENTS },
+            task: challengeMessage('guide-l1-fix', 'task'),
+            setup: {
+                sprites: GUIDE_SPRITES,
+                code: GUIDE_TOWN_PAGE,
+                spriteCodes: [
+                    { sprite: GUIDE_PARK, code: GUIDE_PARK_BUGGY },
+                    { sprite: GUIDE_NEXT_BUTTON, code: GUIDE_NEXT_SEND },
+                ],
+            },
+            steps: withTitles('guide-l1-fix', [
+                // 試す前に予想する（試すヒントは最後だけ）
+                { target: HINT_TARGETS.CODE_AREA, spotlight: true },
+                { target: HINT_TARGETS.SPRITE_LIST },
+                { target: HINT_TARGETS.CODE_AREA, blocks: GUIDE_PARK_BUGGY },
+                { target: HINT_TARGETS.CODE_AREA, blocks: GUIDE_PARK_FIXED },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('guide-l1-fix', 2),
+            goal: [
+                { type: 'said', trigger: GUIDE_CLICK, text: GUIDE_PARK_TEXT },
+                { type: 'uses', trigger: guideReceived('next'), blocks: ['looks_show'] },
+            ],
+            quiz: challengeQuiz('guide-l1-fix', 0),
+            code: GUIDE_TOWN_PAGE,
+            spriteCodes: [
+                { sprite: GUIDE_PARK, code: GUIDE_PARK_FIXED },
+                { sprite: GUIDE_NEXT_BUTTON, code: GUIDE_NEXT_SEND },
+            ],
+        },
+        // 4（発展）もどれるようにしよう: ボタンを足し、押したら 2 つめの合図「もどる」を送る。建物は出て、木は隠れる
+        {
+            id: 'guide-l1-back',
+            advanced: true,
+            card: { category: CATEGORIES.EVENTS, main: CATEGORIES.EVENTS },
+            task: challengeMessage('guide-l1-back', 'task'),
+            setup: GUIDE_FIXED_START,
+            steps: withTitles('guide-l1-back', [
+                { target: HINT_TARGETS.SPRITE_LIST, spotlight: true },
+                { target: HINT_TARGETS.PALETTE, blocks: GUIDE_BACK_SEND },
+                { target: HINT_TARGETS.SPRITE_LIST, blocks: guideLocalized((w) => guideOnReceive(w.back, 'show')) },
+                { target: HINT_TARGETS.SPRITE_LIST, blocks: guideLocalized((w) => guideOnReceive(w.back, 'hide')) },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('guide-l1-back', 2),
+            goal: [
+                { type: 'sprites', min: 4 },
+                // ボタンを押したスクリプトで「もどる」を送った（旗などで送ったものは数えない）
+                {
+                    type: 'uses',
+                    trigger: GUIDE_CLICK,
+                    blocks: [{ ...GUIDE_SEND, args: { BROADCAST_OPTION: messageMatcher(guideNames('back')) } }],
+                },
+                { type: 'uses', trigger: guideReceived('back'), blocks: ['looks_show'] },
+                { type: 'uses', trigger: guideReceived('back'), blocks: ['looks_hide'] },
+            ],
+            code: GUIDE_TOWN_BACK,
+            spriteCodes: [
+                { sprite: GUIDE_PARK, code: GUIDE_PARK_BACK },
+                { sprite: GUIDE_NEXT_BUTTON, code: GUIDE_NEXT_SEND },
+                { sprite: GUIDE_BACK_BUTTON, code: GUIDE_BACK_SEND },
+            ],
+        },
+        // 5（発展）場所をふやそう: 場所のスプライトを 1 つ足し、公園といっしょに「つぎへ」で出て、押したら紹介する
+        {
+            id: 'guide-l1-more',
+            advanced: true,
+            card: { category: CATEGORIES.LOOKS, main: CATEGORIES.EVENTS },
+            task: challengeMessage('guide-l1-more', 'task'),
+            setup: GUIDE_FIXED_START,
+            steps: withTitles('guide-l1-more', [
+                { target: HINT_TARGETS.SPRITE_LIST, spotlight: true },
+                { target: HINT_TARGETS.PALETTE, blocks: GUIDE_SHOP_PAGE },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('guide-l1-more', 2),
+            // 足したスプライト（始めの作品にいなかったもの）が、押されたら新しい紹介を言い、「つぎへ」で出る。始めからいる
+            // 木が「つぎへ」で出る・建物の紹介の文を変えただけでは満たさない（#3767）
+            goal: [
+                { type: 'sprites', min: 4 },
+                { type: 'said', trigger: { ...GUIDE_CLICK, target: 'added' }, text: GUIDE_NEW_PLACE_TEXT },
+                { type: 'uses', trigger: { ...guideReceived('next'), target: 'added' }, blocks: ['looks_show'] },
+            ],
+            code: GUIDE_TOWN_PAGE,
+            spriteCodes: [
+                { sprite: GUIDE_PARK, code: GUIDE_PARK_FIXED },
+                { sprite: GUIDE_NEXT_BUTTON, code: GUIDE_NEXT_SEND },
+                { sprite: GUIDE_SHOP, code: GUIDE_SHOP_PAGE },
+            ],
         },
     ],
 });
@@ -7605,6 +8875,24 @@ export const COURSES = [
         materials: [{ id: 'kirakira-ruby-ch6', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
     }),
     defineCourse({
+        id: 'sensor-robot-wo-ugokasou',
+        language: LANGUAGES.BLOCKS,
+        category: COURSE_CATEGORIES.HARDWARE,
+        // 小学校の情報の領域（次の学習指導要領の案の小 4「センサやスイッチで動く機器」・小 5「センサーの値で条件分岐」・#3699）。
+        // 中 3 の「自動でセンサーとモーターでうごかそう」のじゅんび
+        audience: { grades: [4, 6], subject: SUBJECTS.GENERAL },
+        lessons: [sensorLesson1],
+    }),
+    defineCourse({
+        id: 'narabekae-sagasu',
+        language: LANGUAGES.BLOCKS,
+        category: COURSE_CATEGORIES.BASICS,
+        // 小学校の情報の領域（次の学習指導要領の案の小 6「手作業とコンピュータで同じ並べ替え・検索」・#3700）。
+        // 高校の「探す・並べる・くらべる」につながる
+        audience: { grades: [6, 6], subject: SUBJECTS.GENERAL },
+        lessons: [sortLesson1],
+    }),
+    defineCourse({
         id: 'chihou-quiz-wo-tsukurou',
         language: LANGUAGES.BLOCKS,
         category: COURSE_CATEGORIES.APPS_AND_GAMES,
@@ -7624,6 +8912,34 @@ export const COURSES = [
         lessons: [catchLesson1],
         // 書籍の第 4 章（このあとシューティングゲームを作れる）。リンクは出版社の紹介ページ（KIRAKIRA_RUBY_URL）
         materials: [{ id: 'kirakira-ruby-ch4', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
+    }),
+    defineCourse({
+        id: 'guidebook-wo-tsukurou',
+        language: LANGUAGES.BLOCKS,
+        // 場所を押したら紹介するアプリ（ガイドブック）を作るので、アプリ・ゲーム（#3702）
+        category: COURSE_CATEGORIES.APPS_AND_GAMES,
+        // 小学校の情報の領域（次の学習指導要領の案の小 6「特定の動作に反応して複数のプログラム」）。総合や各教科で使う。
+        // 中 2「チャットをつくろう」（合図・メッセージ）につながる
+        audience: { grades: [6, 6], subject: SUBJECTS.GENERAL },
+        lessons: [guideLesson1],
+    }),
+    defineCourse({
+        id: 'ai-ni-soudan-shite-tsukurou',
+        language: LANGUAGES.BLOCKS,
+        // 作るものではなく、AI と作るときの進め方（予想 → 実行 → 照らし合わせ → 直す）を学ぶので、きほん（#3703）
+        category: COURSE_CATEGORIES.BASICS,
+        // 小学 6 年の生成AI・プログラミング的思考の見直し（次の学習指導要領の案の小学校「情報の領域」）。総合や各教科で使う
+        audience: { grades: [6, 6], subject: SUBJECTS.GENERAL },
+        lessons: [aiLesson1],
+    }),
+    defineCourse({
+        id: 'ai-ni-miwakesaseyou',
+        language: LANGUAGES.BLOCKS,
+        // AI のしくみ（学習のデータで見分け方が決まる）を知るので、きほん（#3701）
+        category: COURSE_CATEGORIES.BASICS,
+        // 小学校の情報の領域（次の学習指導要領の案の小 5「画像判定 AI」・#3701）。中 3 の AI の認識、高校の H8 につながる
+        audience: { grades: [5, 6], subject: SUBJECTS.GENERAL },
+        lessons: [tmLesson1],
     }),
     defineCourse({
         id: 'kyou-kara-programmer-ruby',
