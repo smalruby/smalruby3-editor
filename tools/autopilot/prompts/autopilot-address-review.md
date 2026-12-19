@@ -61,13 +61,32 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
 **Must の自動の直し**（review が Must を残した・CI が落ちた・まだ対応していない Request changes がある）:
 
 1. 最新の review のまとめコメントで、`handling` が `修正済み` でない Must をすべて直す。
-   CI が落ちていればその原因も直す（ログが取れないときは `.claude/rules/ci-failure-logs.md`。直せなければ
-   `signal:"hitl"` + `"hitlKind":"environment"`）。まだ対応していない Request changes があれば手順 2 と同じく対応する。
+   CI が落ちていればその原因も直す（下の「CI が落ちていれば」）。まだ対応していない Request changes があれば手順 2 と同じく対応する。
 2. まとめコメントを 1 件残す（手順 3 と同じ形）。
 3. `{"signal":"done","nextStatus":"In Progress","nextAiStatus":"Self-Reviewing","hitl":false}` で返す
    （daemon がもう一度 review を起動する。直した回数は review の round で数える）。
 
 人間ゲート（Review / DoD / Blocked）から来たときは従来どおり。どちらでも、見送ったものは 🙋 にせず `decisions` に書く。
+
+### CI が落ちていれば（#4258）
+
+ジョブのログの本文はコンテナから取れない（`.claude/rules/ci-failure-logs.md`）。読めるものから順に試す:
+
+1. **まず `AUTOPILOT_CI_FAILURES_FILE` を読む**（空でなければ。daemon が集めた、落ちた check-run の output・注釈・落ちた段・
+   流し直しと手元で再現するコマンド）。空なら、または push のあとに読み直すときは `tools/autopilot/bin/ci-failures "$PR"` で同じものを出す。
+2. **CodeQL**: 注釈の場所（path:line）と規則（例 `Bad HTML filtering regexp`）に従って直す。テストの中の誤判定でも
+   **dismiss しない**（Bot は code-scanning の API を使えない）。書き方を変えて警告を消す。
+3. **注釈に中身があるジョブ**（scratch-gui の jest など）: 注釈の message（期待値と実際の値の差・スタック）から直す。
+4. **「（中身なし）」のジョブ**（注釈が `Process completed with exit code N.` だけ）:
+   - (a) 一時的な失敗を疑い、**1 回だけ**流し直す: まとめにある `bin/bot-gh run rerun <run> --failed --repo "$AUTOPILOT_REPO"`。
+     流し直したら `bin/bot-gh pr checks "$PR" --repo "$AUTOPILOT_REPO" --watch` で結果を待つ（通ればそれで済む）。
+     同じ run を 2 回以上流し直さない（PR のコメントやまとめに流し直したことを書く）。
+   - (b) 落ちた段に当たるコマンドを手元で、**変えたファイルに絞って**流して再現する（まとめの「手元で再現」。対応は
+     `tools/autopilot/src/ci-failures.js` の `STEP_REPRO_RULES`。例 `Lint` → `bin/lint-changed`、
+     `Run scratch-gui Unit Tests` → `cd packages/scratch-gui && npm exec jest -- --runInBand <変えたファイルのテスト>`）。
+     ディレクトリ全体・`npm test` は流さない。再現したら直して push する。
+5. それでも原因が分からないときだけ `signal:"hitl"` + `"hitlKind":"environment"` で人間に返す。`reason` に
+   **どのジョブのどの段のログが要るか**（ジョブの URL・段の名前）と、(a)(b) で試したことを書く。
 
 ## 前提: 既存 PR ブランチで作業する
 
