@@ -1749,6 +1749,18 @@ async function dispatchInScope(item, cfg, state, log) {
         const answersFile = monitorAnswers.deliverMonitorAnswers(item.issue, cwd, state);
         env.AUTOPILOT_ANSWERS_FILE = answersFile || '';
         if (answersFile) log(`#${item.issue}: monitor answers -> ${answersFile}`);
+        // address-review には、落ちた CI のまとめ（check-run の output・注釈・落ちた段）を渡す（#4258）。
+        // worker はログの本文を取れないので、daemon が読める情報を先に集めて置く。失敗しても worker は起こす
+        let ciFailuresFile = null;
+        if (phase === 'address-review' && pr) {
+            try {
+                ciFailuresFile = await project.deliverCiFailures(cfg.repo, pr, cwd, item.issue, await project.readToken());
+            } catch (e) {
+                log(`#${item.issue}: 落ちた CI のまとめに失敗（続ける）: ${sanitizeForSurface(e.message || '')}`);
+            }
+        }
+        env.AUTOPILOT_CI_FAILURES_FILE = ciFailuresFile || '';
+        if (ciFailuresFile) log(`#${item.issue}: CI failures -> ${ciFailuresFile}`);
         const { command, promptDir } = workerCommand(cfg, phase, cwd);
         log(`#${item.issue}: run ${phase} (${meta.skill})`);
         const res = await runPhase({

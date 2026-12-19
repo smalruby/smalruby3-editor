@@ -1229,6 +1229,15 @@ daemon 側の実行は `src/epic-merge.js`。
   （sub-issue の `<!-- autopilot-must-exhausted -->` のコメントと決定待ちの両方。判断は `fixExhaustedEscalation`・
   `failedCheckNames`）。人間が見る所が、レビューのまとめではなく CI になるため。
   🙋 は Issue と PR のどちらかを外せば外れた扱い（PR の 🙋 だけを外しても自動マージの候補になる）。
+  - **CI の失敗を読む**（#4258）: worker はジョブのログの本文を取れない（`.claude/rules/ci-failure-logs.md`）。そこで daemon は
+    address-review を起こす前に、PR の head の落ちた check-run の `output`（CodeQL の「N new alerts」など）・注釈（path:line・規則・message）・
+    落ちた段の名前を集め、worktree の `tmp/autopilot-ci-failures-<issue>.md` に書いて `AUTOPILOT_CI_FAILURES_FILE` で渡す
+    （落ちたものが無ければ空。集めるのに失敗しても worker は起こす）。注釈が `Process completed with exit code N.` だけのものは
+    「中身なし」と印を付け、流し直しのコマンドと、落ちた段 → 手元で再現するコマンド（`ci-failures.js` の `STEP_REPRO_RULES`。
+    `Lint` → `bin/lint-changed` など）を添える。worker は CodeQL を注釈の規則に従って直し（dismiss しない）、中身なしは 1 回だけ流し直すか
+    手元で再現してから、それでも分からないときだけ `hitlKind:"environment"` で人間に渡す。
+    同じまとめは **`tools/autopilot/bin/ci-failures <PR>`**（Bot のトークンで読む。`--out <file>` で書き出す）で、セッションの AI も出せる。
+    判断と整形は `src/ci-failures.js`、集めるのは `src/ci-failures-io.js`。段を足した・名前を変えたときは `STEP_REPRO_RULES` も直す。
 - **人間が 🙋 を外したら直しの回数を数え直す**（tick ステップ `applyEpicHumanReleases`）: CI のログ待ちや直しの上限で
   止めた sub-issue の 🙋 を人間が外すと、daemon が PR に `<!-- autopilot-fix-reset round=N -->` のコメントを書く。
   直した回数は印の round を 1 回目として数え直す（直せる回数は最初と同じ 3 回）ので、人間の答えのあとにもう一度直せる

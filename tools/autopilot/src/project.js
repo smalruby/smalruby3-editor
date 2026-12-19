@@ -24,6 +24,7 @@ const {
 const { topicSyncBranch } = require('./epic-pr');
 const projectRest = require('./project-rest');
 const apiLedgerIo = require('./api-ledger-io');
+const ciFailuresIo = require('./ci-failures-io');
 
 const execFileP = promisify(execFile);
 
@@ -599,6 +600,21 @@ async function getGateContext(repo, issueNumber, token) {
         // EPIC の流れ（topic 宛ての PR は daemon が自動マージ・#2385）の判定に使う
         prBase: pr.base || null,
     };
+}
+
+/**
+ * PR の落ちた CI をまとめて worktree の tmp/ に書く（#4258）。落ちたものが無ければ null（古いファイルは消す）。
+ * address-review の worker に `AUTOPILOT_CI_FAILURES_FILE` で渡す。集め方と形は `ci-failures-io.js` / `ci-failures.js`。
+ * @param {string} repo
+ * @param {number} prNumber
+ * @param {string} cwd worktree
+ * @param {number} issue
+ * @param {string} [token] 読み取りのトークン
+ * @returns {Promise<string|null>}
+ */
+async function deliverCiFailures(repo, prNumber, cwd, issue, token) {
+    const ghJson = async (args, caller) => JSON.parse((await gh(args, { token, caller })) || 'null');
+    return ciFailuresIo.deliverCiFailures(repo, prNumber, cwd, issue, { ghJson, fs: require('fs') });
 }
 
 /**
@@ -1520,7 +1536,7 @@ async function listOpenTopicPrs(repo, base, token, deps = {}) {
 
 module.exports = {
     getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, findMergedTopicPr, findOpenPr, listOpenTopicPrs,
-    botToken, readToken, boardToken, gh, tokenKindOf, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
+    botToken, readToken, boardToken, gh, tokenKindOf, deliverCiFailures, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
     getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, archiveItem, normalizeProjectItem, findItemId, addIssue, setField, applyIntents, branchExists, addAssignees, updateIssueBody,
     setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber,
     botIdentity, findPrForIssue, selectClosingPr, selectHeadPr, hasMergedHeadPr,
