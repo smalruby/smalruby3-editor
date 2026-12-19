@@ -12,6 +12,7 @@
 //   高さまで下げる。
 // スクリプトは横に並べ、スプライトが 2 つ以上ならスプライトの名前を上に書く。レーンが 2 つ以上
 // （メッシュの練習相手がいるとき）は見出しつきのスイムレーンにする。
+import { OPERATOR_SYMBOLS } from './labels';
 import { messageKey, NODE_KINDS } from './model';
 
 export const DIAGRAM_SHAPES = Object.freeze({
@@ -65,9 +66,9 @@ const charWidth = (ch, size) => (/[⺀-￿]/.test(ch) ? size : size * 0.6);
 export const textWidth = (text, size = FONT_SIZE) =>
     Array.from(text).reduce((sum, ch) => sum + charWidth(ch, size), 0);
 
-// 比べる・計算する記号（labels.js の SYMBOL_OPERATORS。前後に空白を入れて書く）。記号と右の値を別の行に分けると、
+// 比べる・計算する記号（labels.js の OPERATOR_SYMBOLS）。記号と右の値を別の行に分けると、
 // 「[人感センサーの値 =」「1]」のように条件の式が切れて見えるので、記号の直後の空白では折らない（記号の前で折る）
-const OPERATOR_WORDS = new Set(['=', '<', '>', '+', '-', '×', '÷', 'mod']);
+const OPERATOR_WORDS = new Set(OPERATOR_SYMBOLS);
 
 // 折ってよい空白のうち最も後ろの位置（無ければ -1）。行の頭の空白では折らない
 const breakableSpace = (text) => {
