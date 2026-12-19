@@ -261,7 +261,8 @@ test('hostHandoffText: the prompt for the host Claude checks sha256 and shows th
 
 test('monitor: the assist row has the host button and copies hostHandoffText for kind=host', () => {
     const { MONITOR_HTML } = require('../src/monitor');
-    const script = MONITOR_HTML.match(/<script>([\s\S]*)<\/script>/)[1];
+    // 自前の HTML から script の中身を切り出す（正規表現で HTML を読まない）
+    const script = MONITOR_HTML.slice(MONITOR_HTML.indexOf('<script>') + '<script>'.length, MONITOR_HTML.lastIndexOf('</script>'));
     assert.match(script, /data-testid="inbox-assist-host">ホストに頼む</);
     assert.match(script, /function hostHandoffText/);
     assert.match(script, /kind === 'host' \? hostHandoffText : assistHandoffText/);
