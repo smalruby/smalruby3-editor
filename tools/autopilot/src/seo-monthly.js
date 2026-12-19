@@ -24,6 +24,9 @@ const SEO_MONTHLY_KEEP_MONTHS = 13;
 /** 本文の 1 行目の目印。開発者ごとに daemon が動いても月に 1 つにするため、担当を入れない */
 const SEO_MONTHLY_MARKER_PREFIX = '<!-- autopilot-seo-monthly';
 
+/** 閉じた Issue も探すときの search API の句。どの月の題（{@link seoMonthlyTitle}）にも入る */
+const SEO_MONTHLY_SEARCH_PHRASE = 'SEO の月次';
+
 const MONTH_RE = /^(\d{4})-(\d{2})$/;
 
 /**
@@ -111,7 +114,7 @@ function renderSeoMonthlyIssue(month, opts = {}) {
 }
 
 /**
- * 開いた Issue の一覧から、その月の月次の Issue を選ぶ。Bot が作ったもので、本文の 1 行目が目印か、
+ * Issue の一覧（開いた人間待ちの一覧と、閉じたものも含む search の結果）から、その月の月次の Issue を選ぶ。Bot が作ったもので、本文の 1 行目が目印か、
  * 題がその月の題のもの（人間が本文を書きかえても見分けられるように）。書いた人は Bot だけを信じる。
  * @param {{number: number, firstLine?: string, title?: string, user?: object}[]} issues
  * @param {string} month
@@ -143,11 +146,13 @@ function recordSeoMonthlyIssue(prev, month, issue) {
 /**
  * すること。
  *  - その月にもう作った記録がある → none（閉じられていても作り直さない。月に 1 つ）
- *  - 記録は無いが、その月の開いた Issue がある → none（記録に足す。ほかの開発者の daemon が作ったものも）
- *  - それ以外 → create（先月の Issue は記録か、開いた先月の Issue から）
+ *  - 記録は無いが、その月の Issue がある → none（記録に足す。ほかの開発者の daemon が作ったもの、
+ *    閉じたもの・🙋 を外したものも）
+ *  - それ以外 → create（先月の Issue は記録か、見つけた先月の Issue から）
  * @param {number} nowMs
  * @param {{issues?: object}|null} prev タスクの記録の `seoMonthly`
- * @param {{openIssue?: number|null, prevOpenIssue?: number|null}} [found] 開いた Issue から見つけたもの（daemon が探す）
+ * @param {{issue?: number|null, prevIssue?: number|null}} [found] Issue の一覧から見つけたもの（daemon が
+ *   開いた人間待ちの一覧と search で探す。閉じたものも入る）
  * @returns {{action: 'none'|'create', month: string, issue?: number, prevIssue?: number|null,
  *   title?: string, body?: string, record: {issues: object}}}
  */
@@ -157,12 +162,12 @@ function seoMonthlyPlan(nowMs, prev, found = {}) {
     if (Number.isInteger(issues[month])) {
         return { action: 'none', month, issue: issues[month], record: recordSeoMonthlyIssue(prev, month, issues[month]) };
     }
-    if (Number.isInteger(found.openIssue)) {
-        return { action: 'none', month, issue: found.openIssue, record: recordSeoMonthlyIssue(prev, month, found.openIssue) };
+    if (Number.isInteger(found.issue)) {
+        return { action: 'none', month, issue: found.issue, record: recordSeoMonthlyIssue(prev, month, found.issue) };
     }
     const prevMonth = previousMonthKey(month);
     const prevIssue = Number.isInteger(issues[prevMonth]) ? issues[prevMonth]
-        : (Number.isInteger(found.prevOpenIssue) ? found.prevOpenIssue : null);
+        : (Number.isInteger(found.prevIssue) ? found.prevIssue : null);
     const { title, body } = renderSeoMonthlyIssue(month, { prevIssue });
     return { action: 'create', month, prevIssue, title, body, record: { issues: { ...issues } } };
 }
@@ -185,6 +190,7 @@ module.exports = {
     SEO_MONTHLY_TZ_MIN,
     SEO_MONTHLY_KEEP_MONTHS,
     SEO_MONTHLY_MARKER_PREFIX,
+    SEO_MONTHLY_SEARCH_PHRASE,
     seoMonthKey,
     previousMonthKey,
     seoMonthlyMarker,

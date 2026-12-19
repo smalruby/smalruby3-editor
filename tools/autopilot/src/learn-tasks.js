@@ -463,7 +463,8 @@ async function runCredentialExpiryCheck(cfg, prevState, log, deps = {}) {
  * その月の「SEO の月次」の人間待ちの Issue を作る（#4238）。判断は seo-monthly.js の `seoMonthlyPlan`。
  * Issue を作る・Project に入れる・🙋 を付けるのは daemon（単一ライター）。月ごとの Issue の番号は
  * タスクの記録（`tmp/autopilot-tasks-state.json`）の `seoMonthly` に持つ。記録が無いときは、Bot が作った
- * 開いた人間待ちの Issue を目印か題で探す（開発者ごとに daemon が動いても、月に 1 つにするため担当で絞らない）。
+ * その月の Issue を目印か題で探す。開いた人間待ちの一覧に加えて、題の search で閉じた・🙋 を外したものも探す
+ * （開発者ごとに daemon が動いても、月に 1 つにするため担当で絞らない・#4244）。
  * @param {object} def タスクの定義（ログの名前に使う）
  * @param {object} cfg { repo, owner, project, projectId, fields, assignee, now }
  * @param {object} prevState このタスクの前の記録
@@ -478,16 +479,27 @@ async function runSeoMonthly(def, cfg, prevState, log, deps = {}) {
     const nowMs = cfg.now();
     let plan = SEO.seoMonthlyPlan(nowMs, prev);
     if (plan.action === 'create') {
-        try {
-            const open = await io.listOpenIssuesByLabel(cfg.repo, { label: HITL_LABEL }, await io.readToken());
-            plan = SEO.seoMonthlyPlan(nowMs, prev, {
-                openIssue: SEO.findSeoMonthlyIssue(open, plan.month),
-                prevOpenIssue: SEO.findSeoMonthlyIssue(open, SEO.previousMonthKey(plan.month)),
-            });
-        } catch (e) {
-            // 探せなくても作る（月 1 回なので、逃すと次は来月になる）
-            log(`${name}: 開いた Issue を探せませんでした（作ります）: ${sanitizeForSurface(e.message, 200)}`);
+        // 開いた人間待ちの一覧（search の索引の遅れを補う）と、閉じた・🙋 を外したものも含む search の両方で探す（#4244）。
+        // どちらかが落ちても、もう片方で探す。両方とも落ちたら作る（月 1 回なので、逃すと次は来月になる）
+        const candidates = [];
+        const lookups = [
+            ['開いた人間待ちの Issue', async () => io.listOpenIssuesByLabel(cfg.repo, { label: HITL_LABEL }, await io.readToken())],
+            ['題が月次の Issue', async () => io.searchIssuesByTitle(cfg.repo, SEO.SEO_MONTHLY_SEARCH_PHRASE, await io.readToken())],
+        ];
+        let failed = 0;
+        for (const [what, fn] of lookups) {
+            try {
+                candidates.push(...((await fn()) || []));
+            } catch (e) {
+                failed += 1;
+                log(`${name}: ${what}を探せませんでした: ${sanitizeForSurface(e.message, 200)}`);
+            }
         }
+        if (failed === lookups.length) log(`${name}: その月の Issue を探せませんでした（作ります）`);
+        plan = SEO.seoMonthlyPlan(nowMs, prev, {
+            issue: SEO.findSeoMonthlyIssue(candidates, plan.month),
+            prevIssue: SEO.findSeoMonthlyIssue(candidates, SEO.previousMonthKey(plan.month)),
+        });
     }
     let record = plan.record;
     let number = plan.issue;

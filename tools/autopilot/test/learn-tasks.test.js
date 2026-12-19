@@ -221,6 +221,7 @@ test('タスク: 組み込みの seo-monthly は worker を起こさず、その
         addIssue: async (...a) => { io.push(['addIssue', a[3]]); return 'ITEM'; },
         applyIntents: async (ctx, itemId, intents) => { io.push(['intents', itemId, intents.map((i) => `${i.field}=${i.value}`)]); },
         listOpenIssuesByLabel: async (repo, q) => { io.push(['list', q.label, q.assignee]); return listed; },
+        searchIssuesByTitle: async () => [],
     };
     const state = {};
     await LT.applyDueTasks(cfg, state, log, deps);
@@ -265,6 +266,56 @@ test('タスク: 組み込みの seo-monthly は worker を起こさず、その
     assert.deepEqual(st.seoMonthly, { issues: { '2027-01': 4401, '2027-02': 4500 } });
 });
 
+test('タスク: seo-monthly は、閉じた・🙋 を外したその月の Issue も search で見つけて作らない（ほかの daemon が作ったもの）', async () => {
+    const { root, cfg, deps } = setup();
+    const S = require('../src/seo-monthly');
+    const P = require('../src/phases');
+    Object.assign(cfg, { owner: 'o', project: 4, projectId: 'P', fields: {}, assignee: 'alice' });
+    fs.mkdirSync(path.join(root, 'tools/autopilot'), { recursive: true });
+    fs.writeFileSync(path.join(root, LT.TASKS_REPO_FILE), JSON.stringify({ tasks: [
+        { id: 'seo-monthly', title: 'SEO の月次', builtin: 'seo-monthly', schedule: { type: 'once' } },
+    ] }));
+    const bot = { login: P.getAutopilotBot().login, type: 'Bot' };
+    const io = [];
+    let searched = [
+        // その月（2026-11）の閉じた Issue。本文の目印は人間が消したが、題で分かる
+        { number: 4310, state: 'closed', firstLine: '', title: S.seoMonthlyTitle('2026-11'), user: bot },
+        // Bot でない人が同じ題で作ったものは信じない
+        { number: 4320, state: 'open', firstLine: S.seoMonthlyMarker('2026-11'), title: S.seoMonthlyTitle('2026-11'),
+            user: { login: 'mallory', type: 'User' } },
+    ];
+    deps.io = {
+        botToken: async () => 'bot', readToken: async () => 'read',
+        createIssue: async () => { io.push(['create']); return 9; },
+        addIssue: async () => 'ITEM',
+        applyIntents: async () => {},
+        listOpenIssuesByLabel: async () => { io.push(['list']); return []; },
+        searchIssuesByTitle: async (repo, phrase, token) => { io.push(['search', phrase, token]); return searched; },
+    };
+    await LT.applyDueTasks(cfg, {}, log, deps);
+    assert.deepEqual(io, [['list'], ['search', S.SEO_MONTHLY_SEARCH_PHRASE, 'read']]);
+    assert.deepEqual(LT.loadTaskState(root)['seo-monthly'].seoMonthly, { issues: { '2026-11': 4310 } });
+
+    // 次の月は作り、先月の閉じた Issue を本文に入れる。search が落ちても、開いた一覧だけで進める
+    const run = async () => { await LT.runTask(LT.loadTasks(root).tasks[0], 'forced', cfg, {}, log, deps); };
+    io.length = 0;
+    fs.writeFileSync(path.join(root, 'tmp/autopilot-tasks-state.json'), '{}');
+    cfg.now = () => Date.parse('2026-12-01T00:00:00Z');
+    deps.io.createIssue = async (repo, issue) => { io.push(['create', issue.body]); return 4400; };
+    await run();
+    assert.deepEqual(io.map((x) => x[0]), ['list', 'search', 'create']);
+    assert.match(io[2][1], /先月（2026-11）の月次: #4310/);
+
+    io.length = 0;
+    fs.writeFileSync(path.join(root, 'tmp/autopilot-tasks-state.json'), '{}');
+    deps.io.searchIssuesByTitle = async () => { io.push(['search']); throw new Error('search limited'); };
+    deps.io.listOpenIssuesByLabel = async () => { io.push(['list']); return [
+        { number: 4400, firstLine: S.seoMonthlyMarker('2026-12'), title: S.seoMonthlyTitle('2026-12'), user: bot }]; };
+    await run();
+    assert.deepEqual(io.map((x) => x[0]), ['list', 'search']);
+    assert.deepEqual(LT.loadTaskState(root)['seo-monthly'].seoMonthly, { issues: { '2026-12': 4400 } });
+});
+
 test('タスク: seo-monthly は開いた Issue を探せなくても作る（月 1 回なので逃さない）', async () => {
     const { root, cfg, deps } = setup();
     Object.assign(cfg, { owner: 'o', project: 4, projectId: 'P', fields: {}, assignee: 'alice' });
@@ -279,9 +330,12 @@ test('タスク: seo-monthly は開いた Issue を探せなくても作る（�
         addIssue: async () => { throw new Error('project down'); },
         applyIntents: async () => { io.push('intents'); },
         listOpenIssuesByLabel: async () => { throw new Error('rate limited'); },
+        searchIssuesByTitle: async () => { throw new Error('rate limited'); },
     };
-    await LT.applyDueTasks(cfg, {}, log, deps);
+    const lines = [];
+    await LT.applyDueTasks(cfg, {}, (l) => lines.push(l), deps);
     assert.deepEqual(io, ['create']);
+    assert.ok(lines.some((l) => /探せませんでした（作ります）/.test(l)), lines.join('\n'));
     assert.deepEqual(LT.loadTaskState(root)['seo-monthly'].seoMonthly, { issues: { '2026-11': 9 } });
 });
 

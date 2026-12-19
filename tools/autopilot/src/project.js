@@ -943,7 +943,33 @@ async function searchOpenIssuesByText(repo, text, token, deps = {}) {
     const out = await ghFn(
         ['api', '--method', 'GET', 'search/issues', '-f', `q=${q}`, '-f', 'per_page=100',
             '--jq', '.items[] | select(.pull_request | not) | {number, title, body: (.body // "")} | tojson'],
-        { token, caller: 'searchOpenIssuesByText' },
+        // search は別枠の上限（30 回/分）。上限に当たっても読み取りのトークン全体を「使い切り」にしない（#4284 と同じ）
+        { token, caller: 'searchOpenIssuesByText', exactToken: true },
+    );
+    return String(out || '').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+}
+
+/**
+ * 題に句を含む Issue を、開いた・閉じたの両方から search API で探す（読み取り・#4244）。
+ * ラベルに頼らないので、🙋 を外した・閉じた Issue も見つかる。新しいものから最大 50 件。PR は除き、本文は 1 行目
+ * （目印）だけを残す。search の索引は作ってからしばらく遅れるので、作ったばかりの Issue は
+ * {@link listOpenIssuesByLabel} と合わせて探す。句は言葉で当たるので、呼ぶ側で題か目印の完全一致で絞る。
+ * @param {string} repo `owner/name`
+ * @param {string} phrase 題に入る句（`"` を含めない）
+ * @param {string} token
+ * @param {{gh?: Function}} [deps]
+ * @returns {Promise<{number: number, title: string, state: string, firstLine: string, user: object}[]>}
+ */
+async function searchIssuesByTitle(repo, phrase, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const q = `repo:${repo} is:issue in:title "${String(phrase).replace(/"/g, '')}"`;
+    const out = await ghFn(
+        ['api', '-X', 'GET', 'search/issues', '-f', `q=${q}`, '-f', 'sort=created', '-f', 'order=desc', '-f', 'per_page=50',
+            '--jq', '.items[] | select(.pull_request | not) | {number, title, state, '
+                + 'firstLine: ((.body // "") | split("\\n")[0]), user: {login: .user.login, type: .user.type, id: .user.id}} | tojson'],
+        // search は別枠の上限（30 回/分）。ここで上限に当たっても、読み取りのトークン全体を「使い切り」と覚えて
+        // 1 時間 Bot へ切りかえないよう、渡したトークンだけで流す（落ちたら呼ぶ側が開いた一覧だけで探す）
+        { token, caller: 'searchIssuesByTitle', exactToken: true },
     );
     return String(out || '').split('\n').filter(Boolean).map((l) => JSON.parse(l));
 }
@@ -1570,7 +1596,7 @@ module.exports = {
     getIssueAuthorship,
     resolvePermissions,
     setTrustLog,
-    postIssueComment, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
+    postIssueComment, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, searchIssuesByTitle, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
     getBoardEnrichment, getHitlActivity, getHitlUnlabels, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,
