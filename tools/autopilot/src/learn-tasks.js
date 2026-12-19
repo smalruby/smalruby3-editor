@@ -467,6 +467,7 @@ async function runCredentialExpiryCheck(cfg, prevState, log, deps = {}) {
  * @param {object} prevState このタスクの前の記録
  * @param {function} log
  * @param {object} [deps] テスト用（io）
+ * @returns {Promise<{signal: string, summary: string, record: {seoMonthly: object}}>}
  */
 async function runSeoMonthly(def, cfg, prevState, log, deps = {}) {
     const io = { ...project, ...(deps.io || {}) };

@@ -895,7 +895,7 @@ async function createIssue(repo, issue, token, deps = {}) {
  * @param {{label: string, assignee?: string}} q
  * @param {string} token
  * @param {{gh?: Function}} [deps]
- * @returns {Promise<{number: number, firstLine: string, user: object}[]>}
+ * @returns {Promise<{number: number, title: string, firstLine: string, user: object}[]>}
  */
 async function listOpenIssuesByLabel(repo, q, token, deps = {}) {
     const ghFn = deps.gh || gh;
