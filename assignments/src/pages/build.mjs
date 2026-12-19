@@ -16,6 +16,11 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { qrSvg } from './qrcode.mjs';
+import { seoMeta } from '../../../scripts/seo/meta.mjs';
+import gtm from '../../../school/src/gtm.cjs';
+
+// GTM の置き場。ビルドのコピー（webpack.config.js のマーカー `standard assignments`）が GTM のスニペットに置きかえる
+const GTM_PLACEHOLDER = gtm.PLACEHOLDER;
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(HERE, '../..');
@@ -110,11 +115,13 @@ const page = ({ depth, title, description, canonical, crumbs, body, script = '' 
 <!-- Built by assignments/src/pages/build.mjs from the catalog. Do not edit by hand. -->
 <html lang="ja">
 <head>
+${GTM_PLACEHOLDER}
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${esc(canonical)}">
+${seoMeta({ title, description, url: canonical })}
 <link rel="shortcut icon" href="${up}../static/favicon.ico">
 <style>${STYLE}</style>
 </head>

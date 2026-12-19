@@ -1,0 +1,32 @@
+{
+    "origin": "https://smalruby.app",
+    "disallow": [
+        { "path": "/auth-redirect.html", "reason": "ログインの戻り先。中身が無い" },
+        { "path": "/admin/", "reason": "管理の画面。管理者だけが使う" }
+    ],
+    "pages": [
+        { "path": "/", "source": "packages/scratch-gui/src/playground/index.ejs" },
+        { "path": "/about.html", "source": "packages/scratch-gui/pages/about.html" },
+        { "path": "/assignments/", "source": "assignments/index.html" },
+        { "path": "/assignments/es/", "source": "assignments/es/index.html" },
+        { "path": "/assignments/jhs/", "source": "assignments/jhs/index.html" },
+        { "path": "/assignments/hs/", "source": "assignments/hs/index.html" },
+        { "path": "/assignments/kyou-kara-programmer/teacher/", "source": "assignments/kyou-kara-programmer/teacher/index.html" },
+        { "path": "/assignments/chat/teacher/", "source": "assignments/chat/teacher/index.html" },
+        { "path": "/assignments/sensor-control/teacher/", "source": "assignments/sensor-control/teacher/index.html" },
+        { "path": "/school/", "source": "school/index.html" },
+        { "path": "/school/mesh/", "source": "school/mesh/index.html" },
+        { "path": "/mesh-self-sensor.html", "source": "packages/scratch-gui/pages/mesh-self-sensor.html" }
+    ],
+    "exclude": [
+        { "path": "/assignments/kyou-kara-programmer/", "reason": "生徒向けの単元の入口。先生が配る URL から開くもので、検索の着地は先生用のページにする" },
+        { "path": "/assignments/chat/", "reason": "生徒向けの単元の入口。先生が配る URL から開くもので、検索の着地は先生用のページにする" },
+        { "path": "/assignments/sensor-control/", "reason": "生徒向けの単元の入口。先生が配る URL から開くもので、検索の着地は先生用のページにする" },
+        { "path": "/404.html", "reason": "見つからないときのページ（noindex）" },
+        { "path": "/auth-redirect.html", "reason": "ログインの戻り先（robots.txt で止める）" },
+        { "path": "/privacy-policy.html", "reason": "法的な文書。検索で集める対象ではない（止めはしない）" },
+        { "path": "/privacy-policy-en.html", "reason": "法的な文書。検索で集める対象ではない（止めはしない）" },
+        { "path": "/privacy-policy-kids.html", "reason": "法的な文書。検索で集める対象ではない（止めはしない）" },
+        { "path": "/terms-of-service.html", "reason": "法的な文書。検索で集める対象ではない（止めはしない）" }
+    ]
+}
