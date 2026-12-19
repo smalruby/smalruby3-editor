@@ -118,6 +118,14 @@ const reflectionThumbLabels = (slides) => {
 };
 
 /**
+ * 同じ授業日の何個目かの印（#4272）。①〜⑳ は丸数字、それより多いときは「(21)」。
+ * @param {number} ordinal - 何個目か（1 から）
+ * @returns {string} 印
+ */
+const reflectionOrdinalMark = (ordinal) =>
+    ordinal >= 1 && ordinal <= 20 ? String.fromCharCode(0x2460 + ordinal - 1) : `(${ordinal})`;
+
+/**
  * 見出しの状態の札（#4270）。作品を出したかで決める: 出していない回は、本文と下の小さな画像と同じ「未提出」
  * （授業日が過ぎて参加だけした回・今日の課題（📌）で取り組み中の回も「取り組み中」「まだ」にしない。
  * ふりかえりは出した作品を見る画面なので、出したかどうかだけを伝える）。出した回は状態（提出済み・返却）のまま。
@@ -170,6 +178,7 @@ export {
     descriptionFirstLine,
     reflectionBadgeStatus,
     reflectionErrorState,
+    reflectionOrdinalMark,
     reflectionProgramImages,
     reflectionSlidesOf,
     reflectionThumbLabel,

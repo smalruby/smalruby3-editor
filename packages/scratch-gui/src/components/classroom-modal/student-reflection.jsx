@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import {
     reflectionBadgeStatus,
+    reflectionOrdinalMark,
     reflectionProgramImages,
     reflectionThumbLabels,
 } from '../../lib/classroom-reflection.js';
@@ -78,14 +79,6 @@ const messages = defineMessages({
 });
 
 /**
- * 同じ授業日の何個目かの印（#4272）。①〜⑳ は丸数字、それより多いときは「(21)」。
- * @param {number} ordinal - 何個目か（1 から）
- * @returns {string} 印
- */
-const ordinalMark = (ordinal) =>
-    ordinal >= 1 && ordinal <= 20 ? String.fromCharCode(0x2460 + ordinal - 1) : `(${ordinal})`;
-
-/**
  * スライドの小さい札（「第 1 時」・番号が分からなければ授業日「12/8」・それも無ければ「未定」）。
  * 並びの位置の数は出さない（#4101。「第4時」の右の「5」が第5時に見えてしまう）。
  * 第n時の無い回が同じ授業日に 2 つ以上あれば、その日の何個目かを足す（「12/14 ①」「12/14 ②」・#4272）。
@@ -96,7 +89,7 @@ const ordinalMark = (ordinal) =>
 const positionLabelOf = (label, intl) => {
     if (label.kind === 'session') return intl.formatMessage(messages.session, { number: label.number });
     if (label.kind === 'date') {
-        return Number.isInteger(label.ordinal) ? `${label.date} ${ordinalMark(label.ordinal)}` : label.date;
+        return Number.isInteger(label.ordinal) ? `${label.date} ${reflectionOrdinalMark(label.ordinal)}` : label.date;
     }
     return intl.formatMessage(messages.thumbUndecided);
 };
@@ -348,52 +341,50 @@ const StudentReflection = ({ error = null, isLoading = false, slides, onBack, on
                             />
                         </StudentTextLink>
                         <ol className={styles.strip} data-testid="reflection-strip">
-                            {slides.map((s, i) => (
-                                <li key={s.classroomId}>
-                                    <button
-                                        aria-current={i === safeIndex ? 'true' : null}
-                                        aria-label={intl.formatMessage(messages.thumb, {
-                                            position: positionLabelOf(thumbLabels[i], intl),
-                                            name: s.name,
-                                        })}
-                                        className={styles.thumb}
-                                        data-index={i}
-                                        data-testid={`reflection-thumb-${i}`}
-                                        title={intl.formatMessage(messages.thumb, {
-                                            position: positionLabelOf(thumbLabels[i], intl),
-                                            name: s.name,
-                                        })}
-                                        type="button"
-                                        onClick={handleJump}
-                                    >
-                                        {s.submitted && s.submission.thumbnailUrl ? (
-                                            <img
-                                                alt=""
-                                                className={styles.thumbImage}
-                                                src={s.submission.thumbnailUrl}
-                                            />
-                                        ) : (
-                                            <span className={styles.thumbEmpty}>
-                                                {s.submitted ? (
-                                                    ''
-                                                ) : (
-                                                    <FormattedMessage
-                                                        defaultMessage="Not submitted"
-                                                        description="Reflection (#3816): the small box of a lesson whose work was not submitted"
-                                                        id="gui.classroom.reflection.thumbNotSubmitted"
-                                                    />
-                                                )}
-                                            </span>
-                                        )}
-                                        <span
-                                            className={styles.thumbLabel}
-                                            data-testid={`reflection-thumb-label-${i}`}
+                            {slides.map((s, i) => {
+                                const position = positionLabelOf(thumbLabels[i], intl);
+                                const thumbText = intl.formatMessage(messages.thumb, { position, name: s.name });
+                                return (
+                                    <li key={s.classroomId}>
+                                        <button
+                                            aria-current={i === safeIndex ? 'true' : null}
+                                            aria-label={thumbText}
+                                            className={styles.thumb}
+                                            data-index={i}
+                                            data-testid={`reflection-thumb-${i}`}
+                                            title={thumbText}
+                                            type="button"
+                                            onClick={handleJump}
                                         >
-                                            {positionLabelOf(thumbLabels[i], intl)}
-                                        </span>
-                                    </button>
-                                </li>
-                            ))}
+                                            {s.submitted && s.submission.thumbnailUrl ? (
+                                                <img
+                                                    alt=""
+                                                    className={styles.thumbImage}
+                                                    src={s.submission.thumbnailUrl}
+                                                />
+                                            ) : (
+                                                <span className={styles.thumbEmpty}>
+                                                    {s.submitted ? (
+                                                        ''
+                                                    ) : (
+                                                        <FormattedMessage
+                                                            defaultMessage="Not submitted"
+                                                            description="Reflection (#3816): the small box of a lesson whose work was not submitted"
+                                                            id="gui.classroom.reflection.thumbNotSubmitted"
+                                                        />
+                                                    )}
+                                                </span>
+                                            )}
+                                            <span
+                                                className={styles.thumbLabel}
+                                                data-testid={`reflection-thumb-label-${i}`}
+                                            >
+                                                {position}
+                                            </span>
+                                        </button>
+                                    </li>
+                                );
+                            })}
                         </ol>
                         <button
                             className={`${partStyles.mainButton} ${styles.next}`}

@@ -5,6 +5,7 @@ import {
     reflectionErrorState,
     reflectionProgramImages,
     reflectionSlidesOf,
+    reflectionOrdinalMark,
     reflectionThumbLabel,
     reflectionThumbLabels,
 } from '../../../src/lib/classroom-reflection.js';
@@ -239,6 +240,15 @@ describe('reflectionThumbLabels (#4272)', () => {
     test('no slides gives no labels', () => {
         expect(reflectionThumbLabels([])).toEqual([]);
         expect(reflectionThumbLabels(null)).toEqual([]);
+    });
+});
+
+describe('reflectionOrdinalMark (#4272)', () => {
+    test('1 to 20 are circled numbers, and from 21 the number goes in parentheses', () => {
+        expect(reflectionOrdinalMark(1)).toBe('①');
+        expect(reflectionOrdinalMark(2)).toBe('②');
+        expect(reflectionOrdinalMark(20)).toBe('⑳');
+        expect(reflectionOrdinalMark(21)).toBe('(21)');
     });
 });
 
