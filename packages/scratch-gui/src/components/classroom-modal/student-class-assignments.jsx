@@ -48,7 +48,9 @@ const messages = defineMessages({
     },
 });
 
-const STATUS_KEYS = ['todo', 'inProgress', 'submitted', 'returned', 'notSubmitted'];
+// 課題の一覧の状態（凡例に並べる）。札は、ふりかえりの見出しだけで使う「未提出」も描ける（#4270）。
+const LIST_STATUS_KEYS = ['todo', 'inProgress', 'submitted', 'returned'];
+const STATUS_KEYS = [...LIST_STATUS_KEYS, 'notSubmitted'];
 
 /**
  * 状態の札（色だけで伝えないよう文字を入れる）。
@@ -435,7 +437,7 @@ const StudentClassAssignments = ({
                     description="Label of the legend of the status badges in the student class assignment list"
                     id="gui.classroom.classAssignments.legend"
                 />
-                {STATUS_KEYS.map((key) => (
+                {LIST_STATUS_KEYS.map((key) => (
                     <StatusBadge key={key} status={key} />
                 ))}
                 <span>
