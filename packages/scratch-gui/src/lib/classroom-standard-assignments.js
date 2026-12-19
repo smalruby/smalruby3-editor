@@ -367,7 +367,8 @@ export const standardTopicsFor = (ordered) =>
 /**
  * まとめて作るとき、並べる鍵（sortDate）を単元の順に 1 秒ずつ進める。標準課題から作った課題は授業日が
  * 未定（`lessonDateUndecided`・#3470）で、未定の課題はトピックの中のいちばん下に sortDate の古い順
- * （= 何時間目の順）で並ぶ（生徒の一覧はサーバーの sortClassAssignments・先生の一覧は buildAssignmentSections）。
+ * （= 何時間目の順）で並ぶ（サーバーの sortClassAssignments の順。画面では先生の一覧も生徒の一覧も、目録が読めれば第何時の順・
+ * `compareLessonOrder`）。
  */
 const SORT_DATE_STEP_MS = 1000;
 

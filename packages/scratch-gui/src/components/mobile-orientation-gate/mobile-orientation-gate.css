@@ -1,3 +1,5 @@
+@import '../../css/smalruby-z-index.css';
+
 .overlay {
     position: fixed;
     inset: 0;
@@ -5,7 +7,7 @@
      * MobileTopBar / MobileBottomTabs (z-index: 9000) や、ドロワー (9501) より
      * も上に重ねて操作不能にする (横向きにするまで先に進めない)。
      */
-    z-index: 10000;
+    z-index: $z-index-mobile-orientation-gate;
     background: linear-gradient(180deg, #855cd6 0%, #5b3a99 100%);
     color: white;
     display: flex;

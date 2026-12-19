@@ -1,6 +1,7 @@
 /* eslint-env jest */
 import {
     currentAssignmentFor,
+    isAssignmentExpired,
     isLessonDateUndecided,
     lessonDateKey,
     localDateKey,
@@ -192,5 +193,48 @@ describe('lesson dates left undecided (#3470)', () => {
             ),
         ).toBe(2);
         expect(undecidedLessonCountFor(null, 'g1')).toBe(0);
+    });
+});
+
+describe('isAssignmentExpired (#3875)', () => {
+    test('is expired when expiresAt is before now, like the server isLiveAssignment', () => {
+        expect(isAssignmentExpired({ expiresAt: at(-1) }, NOW)).toBe(true);
+        expect(isAssignmentExpired({ expiresAt: new Date(NOW - 1).toISOString() }, NOW)).toBe(true);
+    });
+
+    test('is not expired at or after now, without expiresAt, or with a broken value', () => {
+        expect(isAssignmentExpired({ expiresAt: new Date(NOW).toISOString() }, NOW)).toBe(false);
+        expect(isAssignmentExpired({ expiresAt: at(1) }, NOW)).toBe(false);
+        expect(isAssignmentExpired({ expiresAt: null }, NOW)).toBe(false);
+        expect(isAssignmentExpired({}, NOW)).toBe(false);
+        expect(isAssignmentExpired({ expiresAt: 'not a date' }, NOW)).toBe(false);
+        expect(isAssignmentExpired(null, NOW)).toBe(false);
+    });
+});
+
+describe('currentAssignmentFor skips expired assignments (#3875)', () => {
+    const c = (id, days, over = {}) => ({
+        classroomId: id,
+        groupId: 'g1',
+        assignmentName: id,
+        sortDate: at(days),
+        expiresAt: at(30),
+        ...over,
+    });
+
+    test('an expired assignment is not chosen even when its lesson date is today', () => {
+        const current = currentAssignmentFor([c('cat', 0, { expiresAt: at(-0.25) }), c('second', 2)], NOW);
+        expect(current.classroom.classroomId).toBe('second');
+        expect(current.isToday).toBe(false);
+    });
+
+    test('a live assignment of today is chosen, the same as the student today assignment', () => {
+        const current = currentAssignmentFor([c('cat', 0, { expiresAt: at(-1) }), c('live', 0)], NOW);
+        expect(current.classroom.classroomId).toBe('live');
+        expect(current.isToday).toBe(true);
+    });
+
+    test('returns null when every assignment has expired', () => {
+        expect(currentAssignmentFor([c('cat', 0, { expiresAt: at(-1) })], NOW)).toBeNull();
     });
 });

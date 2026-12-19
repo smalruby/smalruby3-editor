@@ -3,18 +3,24 @@
 ## 共有の /app のブランチを切りかえない
 
 - `/app`（人間と共有の main checkout）のブランチを `git checkout` / `git switch` で切りかえない。
-- ブランチが要る作業（docs の PR・調べもの用のブランチを含む）は、worktree で行う（`bin/autopilot-worktree` や `git worktree add`）。
+- ブランチが要る作業（docs の PR・調べもの用のブランチを含む）は、worktree で行う（`bin/autopilot-worktree create --name <名前>`。下の節）。
 - `/app` では、読み取り（`git fetch` / `git show origin/...` / `git log`）と `bin/` のスクリプトの実行だけにする。
   サブエージェントにも同じことを伝える。
 - なぜ: 同じ checkout で動くほかのセッションや人間の作業ツリーが、知らないうちに別のブランチに乗ってしまう。
 
 ## worktree は `.autopilot-worktrees/` に作る（`.claude/worktrees/` に作らない）
 
-- セッションの worktree は `.autopilot-worktrees/<名前>` に作る（`git worktree add .autopilot-worktrees/<名前> -b <branch> origin/develop`）。
+- セッションの worktree は **`bin/autopilot-worktree create --name <名前>`** で `.autopilot-worktrees/<名前>` に作る
+  （新しいブランチは `-b <branch> [<base>]`、既存ブランチは `--branch <branch>`、ある commit を見るだけなら `--detach <ref>`）。
+  node_modules・prepare の生成物・`.env` を main から用意するので、`npm install` なしで関係するテストを流せる。
+  **素の `git worktree add` を使わない**（node_modules が無く、テストを先に流して落ちるのを確かめられない）。
+  消すときは `bin/autopilot-worktree remove --name <名前> [--delete-branch]`。使い方の正は `docs/autopilot/README.md` の「セッションの worktree」。
+- 作るときに「共有の node_modules が lock と違う」と warn が出たら、そのままテストの結果を信用しない。
+  ほかで install が走っていないことを確かめてから main で `npm ci` を 1 回流す（`bin/autopilot-worktree check-deps .` で確かめなおせる）。
 - サブエージェントに `isolation: "worktree"` を付けない。`EnterWorktree` も使わない。どちらも `.claude/worktrees/` に worktree を作る。
 - なぜ: `.claude/worktrees/` の中の古い checkout には、古い `.claude/rules` と docs が残る。grep が古い決まりに当たって、AI がまちがえる。
   また、片づけの目が届かず、何百 MB の checkout が残り続ける。
-- 終わった worktree は `git worktree remove` で消し、取り込み済みのブランチも消す。
+- 終わった worktree は `bin/autopilot-worktree remove --name <名前>` で消し、取り込み済みのブランチも消す（`--delete-branch`）。
 
 ## 確認中に infra の不具合を見つけたら
 

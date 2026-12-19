@@ -7,15 +7,8 @@ import { GUIStoragePropType } from '../gui-config';
 import log from '../lib/log';
 import { closeFileMenu } from '../reducers/menus';
 import { openLoadingProject, closeLoadingProject, openUrlLoaderModal, closeUrlLoaderModal } from '../reducers/modals';
-import {
-    LoadingStates,
-    getIsLoadingUpload,
-    getIsShowingWithoutId,
-    onLoadedProject,
-    restoreProjectState,
-    setProjectId,
-    requestProjectUpload,
-} from '../reducers/project-state';
+import { setProjectUnchanged } from '../reducers/project-changed';
+import { doneLoadingUrlProject, getIsShowingWithoutId, restoreProjectState } from '../reducers/project-state';
 import { setProjectTitle } from '../reducers/project-title';
 import intlShape from './intlShape';
 import { loadProjectWithChecks } from './project-loader-utils';
@@ -41,7 +34,6 @@ const URLLoaderHOC = function (WrappedComponent) {
                 'handleStartSelectingUrlLoad',
                 'handleUrlSubmit',
                 'loadScratchProjectFromUrl',
-                'handleFinishedLoadingUpload',
                 'clearLoadingReferences',
                 'confirmStuduinoLoad',
             ]);
@@ -56,19 +48,13 @@ const URLLoaderHOC = function (WrappedComponent) {
             this.state = { loading: false };
         }
 
-        componentDidUpdate(prevProps) {
-            if (this.props.isLoadingUpload && !prevProps.isLoadingUpload) {
-                this.handleFinishedLoadingUpload();
-            }
-        }
-
         handleStartSelectingUrlLoad() {
             this.props.openUrlLoaderModal();
             this.props.closeFileMenu();
         }
 
         handleUrlSubmit(url, errorCallback) {
-            const { intl, isShowingWithoutId, loadingState, projectChanged, userOwnsProject } = this.props;
+            const { intl, isShowingWithoutId, projectChanged, userOwnsProject } = this.props;
 
             // Ignore repeated submits while a load is in flight. The modal also
             // disables its controls, but this guards the programmatic path (e.g.
@@ -104,29 +90,35 @@ const URLLoaderHOC = function (WrappedComponent) {
                 // can post the error back into the *same* modal instance on
                 // failure. The modal is closed in `loadScratchProjectFromUrl`
                 // only after the project has loaded successfully.
-                this.props.requestProjectUpload(loadingState);
+                //
+                // Start the load here instead of going through LOADING_VM_FILE_UPLOAD.
+                // SBFileUploaderHOC wraps this HOC in gui.jsx and sees that state
+                // first: with no file to read, it cancels the upload in the same
+                // update, so the modal stayed on "Loading..." without fetching
+                // anything (#3667). The upload state belongs to SBFileUploaderHOC
+                // alone; this HOC must not cancel it either, or a file being read
+                // there goes back to the previous project's state (#3670).
+                this.loadScratchProjectFromUrl(this.projectIdToLoad);
             } else {
                 this.props.closeUrlLoaderModal();
+                this.projectIdToLoad = null;
+                this.projectUrlToLoad = null;
                 this.urlLoaderErrorCallback = null;
             }
         }
 
-        handleFinishedLoadingUpload() {
-            if (this.projectIdToLoad) {
-                this.loadScratchProjectFromUrl(this.projectIdToLoad);
-            } else {
-                this.props.cancelFileUpload(this.props.loadingState);
-            }
-        }
-
         loadScratchProjectFromUrl(projectId) {
-            // Capture the project id we are showing *before* setProjectId() moves
-            // it to the target id. If the load fails, loadProjectWithChecks
-            // restores the VM to this previous project, so we must restore redux
-            // to the same id to keep app state and VM content consistent (#972).
+            // Do not move redux to the target id (setProjectId → FETCHING_WITH_ID)
+            // while loading. ProjectFetcherHOC would then fetch the same project
+            // again *without* the project token, get 403 from
+            // projects.scratch.mit.edu and put the whole editor into ERROR (#3667).
+            // Redux keeps showing the current project until the load succeeds;
+            // then doneLoadingUrlProject shows the new one under its id at once.
             const previousProjectId = this.props.reduxProjectId;
+            // Loading the project into the VM reports PROJECT_CHANGED. Keep the
+            // flag the user had if the load fails (the VM is restored to this project).
+            const previousProjectChanged = this.props.projectChanged;
             this.props.onLoadingStarted();
-            this.props.setProjectId(projectId.toString());
 
             fetchProjectInfo(SCRATCH_API_PROXY_ENDPOINT, projectId)
                 .then((data) => {
@@ -152,7 +144,7 @@ const URLLoaderHOC = function (WrappedComponent) {
                 .then(() => {
                     const projectTitle = `Project ${this.projectIdToLoad}`;
                     this.props.onSetProjectTitle(projectTitle);
-                    this.props.onLoadedProject(this.props.loadingState, true, true);
+                    this.props.onLoadedUrlProject(projectId.toString());
                     // Close the modal only after a successful load.
                     this.props.closeUrlLoaderModal();
                 })
@@ -167,11 +159,12 @@ const URLLoaderHOC = function (WrappedComponent) {
                     // vm.loadProject() disposes the current project before it
                     // deserializes, so a failed load empties the runtime.
                     // loadProjectWithChecks has already restored the previous
-                    // project into the VM; restore redux to that same project
-                    // (id + showing state) instead of leaving the failed target
-                    // id in a fatal ERROR / mismatched state, which would make
-                    // gui.jsx throw and reset the whole editor (#972).
+                    // project into the VM; keep redux on that same project
+                    // (id + showing state) so it never ends in a fatal ERROR /
+                    // mismatched state, which would make gui.jsx throw and reset
+                    // the whole editor (#972).
                     this.props.restorePreviousProjectState(previousProjectId);
+                    if (!previousProjectChanged) this.props.onProjectUnchanged();
                     const message = formatLoadError(error, this.props.intl);
                     if (this.urlLoaderErrorCallback) {
                         // The modal is still mounted (we did not close it on
@@ -222,24 +215,20 @@ const URLLoaderHOC = function (WrappedComponent) {
 
         render() {
             const {
-                cancelFileUpload: _cancelFileUpload,
                 closeFileMenu: _closeFileMenuProp,
                 closeUrlLoaderModal: _closeUrlLoaderModalProp,
                 intl: _intl,
-                isLoadingUpload: _isLoadingUpload,
                 isShowingWithoutId: _isShowingWithoutId,
-                loadingState: _loadingState,
                 onAskStuduinoLoad: _onAskStuduinoLoad,
-                onLoadedProject: _onLoadedProjectProp,
+                onLoadedUrlProject: _onLoadedUrlProjectProp,
                 onLoadingFinished: _onLoadingFinished,
                 onLoadingStarted: _onLoadingStarted,
+                onProjectUnchanged: _onProjectUnchangedProp,
                 onSetProjectTitle: _onSetProjectTitle,
                 openUrlLoaderModal: _openUrlLoaderModalProp,
                 projectChanged: _projectChanged,
                 reduxProjectId: _reduxProjectId,
-                requestProjectUpload: _requestProjectUploadProp,
                 restorePreviousProjectState: _restorePreviousProjectStateProp,
-                setProjectId: _setProjectIdProp,
                 studuinoLessonCourseId: _studuinoLessonCourseId,
                 userOwnsProject: _userOwnsProject,
                 vm,
@@ -262,25 +251,21 @@ const URLLoaderHOC = function (WrappedComponent) {
 
     URLLoaderComponent.propTypes = {
         canSave: PropTypes.bool,
-        cancelFileUpload: PropTypes.func,
         closeFileMenu: PropTypes.func,
         closeUrlLoaderModal: PropTypes.func,
         intl: intlShape.isRequired,
-        isLoadingUpload: PropTypes.bool,
         isShowingWithoutId: PropTypes.bool,
-        loadingState: PropTypes.oneOf(LoadingStates),
         onAskStuduinoLoad: PropTypes.func,
-        onLoadedProject: PropTypes.func,
+        onLoadedUrlProject: PropTypes.func,
         onLoadingFinished: PropTypes.func,
         onLoadingStarted: PropTypes.func,
+        onProjectUnchanged: PropTypes.func,
         onSetProjectTitle: PropTypes.func,
         onStartSelectingUrlLoad: PropTypes.func,
         openUrlLoaderModal: PropTypes.func,
         projectChanged: PropTypes.bool,
         reduxProjectId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-        requestProjectUpload: PropTypes.func,
         restorePreviousProjectState: PropTypes.func,
-        setProjectId: PropTypes.func,
         storage: GUIStoragePropType,
         studuinoLessonCourseId: PropTypes.string,
         userOwnsProject: PropTypes.bool,
@@ -297,9 +282,7 @@ const URLLoaderHOC = function (WrappedComponent) {
         const loadingState = state.scratchGui.projectState.loadingState;
         const user = state.session && state.session.session && state.session.session.user;
         return {
-            isLoadingUpload: getIsLoadingUpload(loadingState),
             isShowingWithoutId: getIsShowingWithoutId(loadingState),
-            loadingState: loadingState,
             projectChanged: state.scratchGui.projectChanged,
             reduxProjectId: state.scratchGui.projectState.projectId,
             storage: state.scratchGui.config.storage,
@@ -311,12 +294,15 @@ const URLLoaderHOC = function (WrappedComponent) {
     };
 
     const mapDispatchToProps = (dispatch) => ({
-        cancelFileUpload: (loadingState) => dispatch(onLoadedProject(loadingState, false, false)),
         closeFileMenu: () => dispatch(closeFileMenu()),
         closeUrlLoaderModal: () => dispatch(closeUrlLoaderModal()),
         onAskStuduinoLoad: (guard) => askStuduinoLoad(dispatch, guard),
-        onLoadedProject: (loadingState, canSave, success) =>
-            dispatch(onLoadedProject(loadingState, canSave, success)),
+        onLoadedUrlProject: (projectId) => {
+            dispatch(doneLoadingUrlProject(projectId));
+            // A project just loaded has no changes yet (the other loaders get this
+            // from ProjectFetcherHOC when the state moves back to showing).
+            dispatch(setProjectUnchanged());
+        },
         onLoadingFinished: () => {
             dispatch(closeLoadingProject());
             dispatch(closeFileMenu());
@@ -324,9 +310,8 @@ const URLLoaderHOC = function (WrappedComponent) {
         onLoadingStarted: () => dispatch(openLoadingProject()),
         onSetProjectTitle: (title) => dispatch(setProjectTitle(title)),
         openUrlLoaderModal: () => dispatch(openUrlLoaderModal()),
-        requestProjectUpload: (loadingState) => dispatch(requestProjectUpload(loadingState)),
         restorePreviousProjectState: (projectId) => dispatch(restoreProjectState(projectId)),
-        setProjectId: (projectId) => dispatch(setProjectId(projectId)),
+        onProjectUnchanged: () => dispatch(setProjectUnchanged()),
     });
 
     const mergeProps = (stateProps, dispatchProps, ownProps) =>

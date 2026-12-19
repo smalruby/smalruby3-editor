@@ -46,13 +46,15 @@ const { TOPLINE_CLIENT_FNS } = require('./monitor-topline');
 const { FAILURE_CLIENT_FNS } = require('./monitor-failures');
 // 優先度を変えたあと、読み直さずに帯と ⋯ の値を変える（#3025）
 const { PRIORITY_CLIENT_FNS } = require('./scheduler');
+// worker の頼み（🤝 手伝ってほしい）の札と引き継ぎの文（#3821）
+const { ASSIST_CLIENT_FNS } = require('./monitor-assist');
 
 // ブラウザへ埋め込むクライアント共有の純粋関数（自己完結。later.test.js / spike.test.js / monitor-inbox.test.js で単独評価を担保）
 const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     canResolveConflict,
     ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS, ...TOPLINE_CLIENT_FNS,
-    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS,
+    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS,
 ]
     .map(String).join('\n');
 
@@ -549,6 +551,15 @@ ${TOKEN_META_EMPTY}
   .fy-confirm { margin-top: 4px; background: var(--ap-surface-2); border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md);
                 padding: 8px 10px; font-size: var(--ap-font-sm); display: flex; flex-direction: column; gap: 6px; }
   .fy-confirm .cbtns { display: flex; flex-wrap: wrap; gap: 6px; }
+  /* ---- 🤝 手伝ってほしい（worker の頼み・#3821・docs/autopilot/design-system.md） ---- */
+  .as-ahead { font-size: var(--ap-font-sm); background: var(--ap-done-wash); color: var(--ap-done); border-radius: var(--ap-radius-sm); padding: 2px 8px; overflow-wrap: anywhere; }
+  .as-detail { margin: 4px 0 0; padding-top: 6px; border-top: 1px dashed var(--ap-line); font-size: var(--ap-font-sm); overflow-wrap: anywhere; }
+  .as-detail dt { font-size: var(--ap-font-xs); font-weight: 600; color: var(--ap-muted); margin-top: 4px; }
+  .as-detail dd { margin: 0; }
+  .as-detail ol { margin: 2px 0; padding-left: 20px; }
+  .as-tog { align-self: flex-start; border: 0; background: none; padding: 0; min-height: 24px; font-size: var(--ap-font-xs); color: var(--ap-muted); text-decoration: underline; }
+  .as-pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow: auto; font: var(--ap-font-xs)/1.5 var(--ap-font-mono, ui-monospace, monospace);
+            background: var(--ap-surface); border: 1px solid var(--ap-line-soft); border-radius: var(--ap-radius-sm); padding: 8px; }
   .fy-fold > summary { cursor: pointer; padding: 8px 16px; font-size: var(--ap-font-sm); color: var(--ap-muted); }
   /* ---- 「作業机」の開け閉めと仕切り（幅の広い画面だけ・#2681） ---- */
   .paneltoggle { display: none; padding: 2px 5px; margin-left: -4px; color: var(--ap-muted); }
@@ -664,6 +675,9 @@ ${TOKEN_META_EMPTY}
   footer .ver code { background: var(--ap-code-bg); padding: 0 .3rem; border-radius: .2rem; }
   footer .upd-badge { padding: .05rem .55rem; font-size: var(--ap-font-xs); border: 1px solid var(--ap-update-line); background: var(--ap-update);
                       color: var(--ap-on-solid); font-weight: 600; border-radius: .3rem; }
+  /* 共有の node_modules と develop の lock のずれ（#4088）。人間待ちではないので、更新の札より控えめにする */
+  footer .deps-badge { padding: .05rem .55rem; font-size: var(--ap-font-xs); border-radius: var(--ap-radius-sm); border: 1px solid var(--ap-usage-warn);
+                       background: transparent; color: var(--ap-usage-warn-ink); white-space: nowrap; cursor: pointer; }
   /* 読み取りのトークンを使い切って Bot で読んでいるあいだの帯（#2690） */
   footer .readfb { padding: .05rem .55rem; border-radius: var(--ap-radius-sm); border: 1px solid var(--ap-usage-warn); color: var(--ap-usage-warn-ink); white-space: nowrap; }
   /* daemon の動作ログの最新の行（#2668）。入りきらないときは … で切り、押すと全文 */
@@ -813,6 +827,7 @@ ${LEARN_TASKS_CSS}</style></head><body>
 <footer id="footer">
   <span id="version" class="ver" title="稼働中コード（起動時のブランチ @ コミット）"></span>
   <button type="button" id="updbadge" class="upd-badge" style="display:none" title="tools/autopilot に更新があります">⬆️ 更新あり</button>
+  <button type="button" id="depsbadge" class="deps-badge" style="display:none" title="共有の node_modules が develop の lock と違う版です">📦 依存のずれ</button>
   <span id="readfb" class="readfb" data-testid="read-fallback" role="status" hidden></span>
   <button type="button" id="dlog" class="dlog" data-testid="daemon-log" aria-expanded="false" aria-controls="dlogtip" aria-label="daemon のログ"></button>
   <span class="keyhint"><kbd>/</kbd> 探す · <kbd>[</kbd> 開け閉め · 数字キー <kbd>1</kbd> 作業机 <kbd>2</kbd> Issues <kbd>3</kbd> 実行履歴 <kbd>4</kbd> 学び・タスク</span>
@@ -842,7 +857,7 @@ ${LEARN_TASKS_CSS}</style></head><body>
   </div>
 </div></div>
 <div id="updmodal"><div class="mbox">
-  <div class="mbox-h"><h3>⬆️ autopilot の更新</h3><button type="button" class="ibtn" id="updclose">✕ 閉じる</button></div>
+  <div class="mbox-h"><h3 id="updtitle">⬆️ autopilot の更新</h3><button type="button" class="ibtn" id="updclose">✕ 閉じる</button></div>
   <div class="body" id="updbody"></div>
 </div></div>
 <div id="apimodal" data-testid="api-usage-modal"><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="apititle">
@@ -1493,6 +1508,7 @@ function setApiPop(open) {
 
 // 稼働バージョン（起動時の branch @ shortCommit）+ 更新バッジ（#885）
 let lastUpdate = null;
+let lastDeps = null;
 function renderVersion(d) {
   const v = d.version || {};
   const el = document.getElementById('version');
@@ -1512,6 +1528,16 @@ function renderVersion(d) {
     badge.textContent = '⬆️ 更新あり（' + (lastUpdate.behind || 0) + ' 件）';
   } else {
     badge.style.display = 'none';
+  }
+  // 共有の node_modules と develop の lock のずれ（#4088）。直すのは人間（自動で npm ci しない）
+  lastDeps = d.depsDrift || null;
+  const deps = document.getElementById('depsbadge');
+  if (lastDeps && lastDeps.drift) {
+    deps.style.display = '';
+    deps.textContent = lastDeps.label || '📦 依存のずれ';
+    deps.title = lastDeps.title || '';
+  } else {
+    deps.style.display = 'none';
   }
 }
 
@@ -1570,6 +1596,7 @@ function openUpdateModal() {
   const errBlock = u.error
     ? '<p class="muted">⚠️ 直近の更新チェックはエラーでした（前回値を表示）: ' + esc(u.error) + '</p>'
     : '';
+  document.getElementById('updtitle').textContent = '⬆️ autopilot の更新';
   document.getElementById('updbody').innerHTML =
     '<h3>autopilot の更新手順</h3>'
     + '<p><b>おすすめ:</b> Claude の autopilot セッションで次を指示してください:</p>'
@@ -1582,6 +1609,28 @@ function openUpdateModal() {
     + '<li>再起動する:<span class="cmd">bash tmp/autopilot_up.sh</span></li>'
     + '</ol>'
     + commitBlock + errBlock;
+  document.getElementById('updmodal').classList.add('open');
+}
+// 依存のずれの直し方（#4088）。更新手順と同じモーダルに出す。実行はせず手順だけ
+function openDepsModal() {
+  const g = lastDeps || {};
+  const reasons = (g.reasons || []).map((r) => '<li><code>' + esc(r) + '</code></li>').join('');
+  const more = (g.count || 0) > (g.reasons || []).length
+    ? '<p class="muted">ほか ' + ((g.count || 0) - (g.reasons || []).length) + ' 件</p>' : '';
+  const steps = (g.steps || []).map((t) => '<li>' + esc(t) + '</li>').join('');
+  const errBlock = g.error
+    ? '<p class="muted">⚠️ 直近の確認はエラーでした（前回の結果を表示）: ' + esc(g.error) + '</p>'
+    : '';
+  // 更新のモーダルを借りるので、見出しも依存のずれに替える（開き直したとき openUpdateModal が戻す）
+  document.getElementById('updtitle').textContent = '📦 依存のずれ';
+  document.getElementById('updbody').innerHTML =
+    '<h3>共有の node_modules と ' + esc(g.ref || 'origin/develop') + ' の lock のずれ（' + (g.count || 0) + ' 件）</h3>'
+    + '<p>このままテストを流すと、lock と違う版の結果になります。autopilot は自動では直しません（install を同時に走らせないため）。</p>'
+    + '<h3 style="margin-top:1rem">直し方</h3><ol>' + steps + '</ol>'
+    + '<span class="cmd">cd /app &amp;&amp; npm ci</span>'
+    + '<button class="primary" onclick="copyText(&quot;cd /app &amp;&amp; npm ci&quot;)">📋 コピー</button>'
+    + '<div class="commits"><b>違う版（先頭）</b><ul>' + reasons + '</ul>' + more + '</div>'
+    + errBlock;
   document.getElementById('updmodal').classList.add('open');
 }
 function closeUpdateModal() { document.getElementById('updmodal').classList.remove('open'); }
@@ -1803,9 +1852,81 @@ function questionCard(entry, open) {
     + '<button type="button" class="btn" data-act="ans-save" data-issue="' + issue + '" data-testid="inbox-answer-save">メモだけ保存</button>'
     + '<span class="small">答えたのは ' + (entry.questions.length - chosen.missing.length) + ' / ' + entry.questions.length + '</span></div></div>';
 }
+// 🤝 手伝ってほしい（worker の頼み・#3821）。行の中身は質問の置き場の 1 件（entry.assist が頼み）。
+// 「済んだ」「AI のおすすめで進めて」は行の中で確かめてから POST /answer（質問と同じ道）、
+// 「セッションで一緒にやる」は GitHub に何も書かず、引き継ぎの文を見せてからコピーする
+let asOpen = {};          // 頼みの中身を開いているか（issue → bool。無ければ 1 件目だけ開く）
+let asConfirm = null;     // 確かめている頼み { issue, key: 'done' | 'fallback' }
+let asHandoff = null;     // 引き継ぎの文を見せている Issue
+function assistCard(entry, idx) {
+  const issue = entry.issue;
+  const a = entry.assist || {};
+  const sm = assistSummary(a);
+  const it = findItem(issue);
+  const title = it ? it.title : '#' + issue;
+  const open = asOpen[issue] != null ? asOpen[issue] : idx === 0;
+  const session = a.kind === 'session';
+  const main = session
+    ? '<button type="button" class="vbtn a-check" data-act="as-sess" data-issue="' + issue + '" data-testid="inbox-assist-session">セッションで一緒にやる</button>'
+    : '<button type="button" class="vbtn a-hand" data-act="as-done" data-issue="' + issue + '" data-testid="inbox-assist-done">済んだ</button>';
+  const fb = a.fallback ? goBtn('AI のおすすめで進めて', 'data-act="as-fb" data-issue="' + issue + '" data-testid="inbox-assist-fallback"') : '';
+  const happens = session ? '押すと: セッションに貼る引き継ぎの文を見せる（GitHub には書かない）'
+    : '押すと: 済んだことを Issue に書き、🙋 を外す。worker が続きから進める';
+  const detail = open ? '<dl class="as-detail" data-testid="inbox-assist-detail">'
+    + ((a.steps || []).length ? '<dt>してほしいこと</dt><dd><ol>' + a.steps.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ol></dd>' : '')
+    + (a.verify ? '<dt>確かめ方</dt><dd>' + esc(a.verify) + '</dd>' : '')
+    + (a.doneSay ? '<dt>済んだら</dt><dd>' + esc(a.doneSay) + '</dd>' : '')
+    + (a.fallback ? '<dt>頼まずに進める案（AI のおすすめ）</dt><dd>' + esc(a.fallback) + '</dd>' : '')
+    + (entry.reason ? '<dt>理由</dt><dd>' + esc(entry.reason) + '</dd>' : '') + '</dl>' : '';
+  const c = asConfirm && asConfirm.issue === issue ? asConfirm.key : null;
+  const confirm = c ? '<div class="fy-confirm" role="status" data-testid="inbox-assist-confirm"><span>これを行います: '
+    + (c === 'done' ? '#' + issue + ' に「人間が済ませた」と書き、🙋 を外します。worker が続きから進めます'
+      : '「' + esc(a.fallback) + '」を答えとして #' + issue + ' に書き、🙋 を外します。頼みは取り下げます')
+    + '</span><span class="cbtns">'
+    + (c === 'done' ? '<button type="button" class="vbtn a-hand" data-act="as-do" data-k="done" data-issue="' + issue + '" data-testid="inbox-assist-do">行う</button>'
+      : goBtn('行う', 'data-act="as-do" data-k="fallback" data-issue="' + issue + '" data-testid="inbox-assist-do"'))
+    + '<button type="button" class="ibtn" data-act="as-cancel" data-testid="inbox-assist-cancel">やめる</button></span></div>' : '';
+  const handoff = asHandoff === issue ? '<div class="fy-confirm" role="dialog" aria-label="セッションに渡す引き継ぎの文" data-testid="inbox-assist-handoff">'
+    + '<span>この文を Claude のセッションに貼ると、セッションの AI が引き取ります。押しても GitHub には何も書きません。</span>'
+    + '<pre class="as-pre">' + esc(assistHandoffText({ issue, title: it ? it.title : '', assist: a })) + '</pre><span class="cbtns">'
+    + '<button type="button" class="vbtn a-check" data-act="as-copy" data-issue="' + issue + '" data-testid="inbox-assist-copy">コピーする</button>'
+    + '<button type="button" class="ibtn" data-act="as-close" data-testid="inbox-assist-close">閉じる</button></span></div>' : '';
+  return '<div class="fy-row a-' + sm.tone + '" style="border-left:3px solid var(--c)" data-testid="inbox-assist" data-issue="' + issue + '" data-assist-kind="' + esc(a.kind || '') + '">'
+    + '<div class="fy-title">' + tipTitle('span', 'as:' + issue, { issue, title, status: it && it.status, tag: { label: '手伝ってほしい' } }, shortTitle(title)) + '</div>'
+    + '<div class="fy-meta">' + ilink(issue, it && it.url) + busyBadge(issue)
+    + (it && it.parent != null ? '<span class="epicchip">EPIC ' + ilink(it.parent) + '</span>' : '')
+    + '<span class="kind" data-testid="inbox-assist-chip">' + esc(sm.chip) + '</span><span class="sp"></span>' + fb + main + '</div>'
+    + '<div class="fy-state">' + esc(a.what || '') + '<span class="small"> · ' + esc([sm.estimate, sm.who].filter(Boolean).join(' · ')) + '</span></div>'
+    + (a.aheadDone ? '<div class="as-ahead" data-testid="inbox-assist-ahead">先に進めたこと: ' + esc(a.aheadDone) + '</div>' : '')
+    + '<div class="fy-happens">' + happens + '</div>' + detail
+    + '<button type="button" class="as-tog" data-act="as-tog" data-issue="' + issue + '">' + (open ? '頼みの中身を畳む' : '頼みの中身を開く') + '</button>'
+    + confirm + handoff + '</div>';
+}
+function assistEntry(issue) { return (lastInbox.assists || []).find((q) => q.issue === issue) || null; }
+async function assistAction(act, issue, t) {
+  const entry = assistEntry(issue);
+  if (act === 'as-cancel') { asConfirm = null; }
+  else if (act === 'as-close') { asHandoff = null; }
+  else if (!entry) return;
+  else if (act === 'as-tog') { asOpen[issue] = !(asOpen[issue] != null ? asOpen[issue] : (lastInbox.assists || [])[0] === entry); }
+  else if (act === 'as-done') { asConfirm = { issue, key: 'done' }; }
+  else if (act === 'as-fb') { asConfirm = { issue, key: 'fallback' }; }
+  else if (act === 'as-sess') { asHandoff = issue; }
+  else if (act === 'as-copy') {
+    const it = findItem(issue);
+    if (await copyText(assistHandoffText({ issue, title: it ? it.title : '', assist: entry.assist }))) toast('#' + issue + ' の引き継ぎの文をコピーしました');
+    asHandoff = null;
+  } else if (act === 'as-do') {
+    asConfirm = null;
+    sendAnswer(issue, [{ q: 'assist', key: t.dataset.k === 'fallback' ? 'fallback' : 'done' }], true, t);
+    return;
+  }
+  lastQuestionsHtml = '';
+  rerender();
+}
 let openQuestion = null;   // いま開いている質問の Issue（null なら 1 件目）
 let lastQuestionsHtml = '';
-let lastInbox = { questions: [], answered: [], learn: [], waits: [] };
+let lastInbox = { questions: [], assists: [], answered: [], learn: [], waits: [] };
 let lastForYou = { sections: [], idle: [], start: [], counts: { total: 0, check: 0, answer: 0, go: 0, hand: 0 } };
 let fyConfirm = null;     // 「これを行います」と確かめている行の Issue
 let fyHandOver = null;    // 人間の作業を AI に渡すかを確かめている行の Issue（⋯ の「AI に始めてもらう」・#3167）
@@ -1822,7 +1943,11 @@ function renderInbox(d) {
   const typing = document.activeElement && qEl.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA';
   const first = m.questions.length ? m.questions[0].issue : null;
   const qOpen = m.questions.some((q) => q.issue === openQuestion) ? openQuestion : first;
-  const qHtml = (m.questions.length ? '<div class="feed-h">答えが要る · ' + m.questions.length + '</div>' : '')
+  // 🤝 手伝ってほしい は「答えが要る」の上（モックアップで決めた置き場所・#3821）
+  const asHtml = (m.assists || []).length
+    ? '<div class="fy-sec a-hand" data-testid="inbox-assists"><div class="feed-h">🤝 手伝ってほしい · ' + m.assists.length + '</div>'
+      + m.assists.map((q, i) => assistCard(q, i)).join('') + '</div>' : '';
+  const qHtml = asHtml + (m.questions.length ? '<div class="feed-h">答えが要る · ' + m.questions.length + '</div>' : '')
     + m.questions.map((q) => '<div class="fi-q">' + questionCard(q, q.issue === qOpen) + '</div>').join('')
     + m.answered.map((q) => '<div class="fi"><span class="kind c-done">答えた</span><span class="t">' + ilink(q.issue)
       + ' <span class="small">worker が答えを読んで先へ進めるのを待っています</span></span></div>').join('');
@@ -1904,7 +2029,7 @@ function renderInbox(d) {
         + fy.start.length + '（いまは進めないと置いたもの。始めてよければ AI に渡す）</summary>' + fy.start.map(fyRow).join('') + '</details>' : '')
     : '';
   renderRail(m);
-  const total = m.questions.length + m.learn.length + fy.counts.total;
+  const total = inboxAskCount(m) + m.learn.length + fy.counts.total;
   document.getElementById('inboxcount').textContent = total + ' 件';
   document.getElementById('inbox-empty').hidden = total > 0 || m.answered.length > 0;
   restoreTipFocus(focusTip);
@@ -2245,7 +2370,7 @@ window.addEventListener('ap-desk-read', (ev) => {
 // 閉じた帯の件数（答え・学び・人間待ち）。0 件も薄く出して「無い」ことが分かるようにする
 function renderRail(m) {
   const b = (cls, n, label, tip) => '<span class="rb ' + cls + (n ? '' : ' zero') + '" title="' + esc(tip + ' ' + n + ' 件') + '"><b>' + n + '</b><span>' + label + '</span></span>';
-  document.getElementById('railbadges').innerHTML = b('c-human', m.questions.length, '答え', '答えが要る')
+  document.getElementById('railbadges').innerHTML = b('c-human', inboxAskCount(m), '答え', '答えが要る・手伝ってほしい')
     + b('c-notice', m.learn.length, '学び', '確かめてほしい学び') + b('c-idle', lastForYou.counts.total, 'すること', '人間がすること');
 }
 const wideLayout = () => window.matchMedia('(min-width: 900px)').matches;
@@ -2256,7 +2381,7 @@ function renderTabs() {
   const d = lastBoard || {};
   const m = lastInbox;
   const counts = {
-    inbox: m.questions.length + m.learn.length + lastForYou.counts.total,
+    inbox: inboxAskCount(m) + m.learn.length + lastForYou.counts.total,
     board: (d.epicGroups || []).length,
     hist: (d.history || []).length,
     tasks: (lastTasks && lastTasks.tasks ? lastTasks.tasks.length : 0) + (lastLearn ? lastLearn.count || 0 : 0),
@@ -2363,6 +2488,11 @@ function openRowMenu(anchor, issue) {
     entries.push({ label: '📄 確認ページを開く', href: it.releasePageUrl });
     entries.push({ label: '✨ 確認ページの答えを AI に渡す', note: '🙋 を外す', act: () => delegateIssue(issue) });
   }
+  // 人間の回のリリース確認を、新しい決まりの AI の回からやり直す（#3944）。まだ送っていない確認ページの答えは使わない
+  if (wait && wait.release) {
+    entries.push(busyOps.has(opKey('release-check/ai-redo', issue)) ? { label: '⏳ 依頼中', disabled: true }
+      : { label: '🔁 AI の回からやり直す', note: '送っていない答えは使わない', act: () => redoReleaseAi(issue) });
+  }
   if (wait && wait.goLabel) {
     entries.push({ label: '✨ ' + wait.goLabel, act: () => (wait.release ? openRelease(issue) : wait.fix ? openFix(issue) : delegateIssue(issue)) });
   }
@@ -2448,6 +2578,13 @@ async function checkMergeEpic(w, btn) {
       return 'EPIC #' + w.issue + ': GitHub で開く前の確かめが通りません: ' + m;
     } });
   rerender();
+}
+// 「AI の回からやり直す」（#3944）: daemon がトラッカーに目印を書いて 🙋 を外す（POST /release-check/ai-redo）
+async function redoReleaseAi(issue, btn) {
+  await runOp({ op: 'release-check/ai-redo', issue, btn, query: { issue }, body: {},
+    ok: (j) => 'EPIC #' + issue + ' のリリース確認を round ' + j.from + ' から AI の回でやり直します',
+    err: (m) => 'EPIC #' + issue + ' を AI の回からやり直せませんでした: ' + m });
+  await refresh();
 }
 // 「EPIC を閉じる」（#2544 の予備の口）: topic → develop の PR はマージ済みなのに開いたままの EPIC。daemon が PR を読み直してから閉じる
 async function closeEpic(w, btn) {
@@ -2611,6 +2748,8 @@ async function openRelease(issue) {
         + '<button type="button" class="ibtn ng" data-act="rel-v" data-id="' + esc(p.id) + '" data-v="ng" aria-pressed="false">NG</button></span></div>'
         + '<div class="md">' + renderMiniMarkdown(p.body) + '</div>'
         + '<textarea data-rel-note="' + esc(p.id) + '" aria-label="' + esc(p.id) + ' のコメント" placeholder="コメント（任意）"></textarea></div>').join('');
+    // 前の人間の回の OK を引き継いだ観点（#3888）は、確認ページと同じく初めから OK にする（変えたいときだけ変える）
+    if (!j.reviewed) for (const p of j.check.points) if (Number.isInteger(p.carriedFrom)) setRelVerdict(p.id, 'ok');
   } catch (e) {
     if (relIssue === issue) box.innerHTML = '<div class="muted">観点を読み込めませんでした: ' + esc(e.message) + '</div>';
   }
@@ -2879,6 +3018,7 @@ document.getElementById('failcopy').onclick = copyFailureRequest;
 document.getElementById('mreload').onclick = loadLog;
 document.getElementById('modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
 document.getElementById('updbadge').onclick = openUpdateModal;
+document.getElementById('depsbadge').onclick = openDepsModal;
 document.getElementById('updclose').onclick = closeUpdateModal;
 document.getElementById('apiusage').onclick = openApiUsage;
 document.getElementById('apiclose').onclick = closeApiUsage;
@@ -3029,6 +3169,7 @@ document.addEventListener('click', (ev) => {
   if (act === 'rel-collect') { closeRelease(); delegateIssue(issue, t); return; }
   if (act === 'rel-v') { setRelVerdict(t.dataset.id, t.dataset.v); return; }
   if (act === 'q-open') { openQuestion = issue; lastQuestionsHtml = ''; rerender(); return; }
+  if (act && act.indexOf('as-') === 0) { assistAction(act, issue, t); return; }
   if (act === 'pick') {
     const picks = qPick[issue] || (qPick[issue] = {});
     picks[t.dataset.q] = t.dataset.k;

@@ -327,7 +327,7 @@ test('getIssueMeta: REST 1 回で body/labels/state を返す', async () => {
         return JSON.stringify({ body: 'b', labels: [{ name: '🤖 autopilot' }], state: 'open' });
     };
     const meta = await getIssueMeta('o/r', 5, 't', { gh: fakeGh });
-    assert.deepEqual(meta, { body: 'b', labels: ['🤖 autopilot'], state: 'OPEN', parent: null });
+    assert.deepEqual(meta, { body: 'b', labels: ['🤖 autopilot'], state: 'OPEN', assignees: [], parent: null });
     assert.deepEqual(captured, ['api', 'repos/o/r/issues/5']);
 });
 

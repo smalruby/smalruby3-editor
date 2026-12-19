@@ -1,5 +1,5 @@
 /**
- * The tabs inside a class: ［ストリーム］［授業］［採点］ (#1956 Q3), with
+ * The tabs inside a class: ［ストリーム］［授業］［いまの様子］［採点］ (#1956 Q3・#2989), with
  * ［⚙ クラスの設定］ at the right end of the row.
  *
  * The board (stream / classwork) and the grading screen are different phases,
@@ -26,6 +26,11 @@ export const classTabMessages = defineMessages({
         description: 'Tab of a class: the assignment list, like Google Classroom',
         id: 'gui.classroom.board.tabClasswork',
     },
+    now: {
+        defaultMessage: 'Now',
+        description: 'Tab of a class: which assignment each seat has open now (EPIC #2704)',
+        id: 'gui.classroom.board.tabNow',
+    },
     grading: {
         defaultMessage: 'Grading',
         description: 'Tab of a class: the grading screen (grade book), like Google Classroom',
@@ -38,9 +43,9 @@ export const classTabMessages = defineMessages({
     },
 });
 
-const TAB_ORDER = ['stream', 'classwork', 'grading'];
+const TAB_ORDER = ['stream', 'classwork', 'now', 'grading'];
 
-const TeacherClassTabs = ({ end, selected, showGrading = true, onOpenSettings, onSelect }) => {
+const TeacherClassTabs = ({ end, selected, showGrading = true, showNow = false, onOpenSettings, onSelect }) => {
     const handleClick = useCallback(
         (event) => {
             const tab = event.currentTarget.dataset.tab;
@@ -48,9 +53,9 @@ const TeacherClassTabs = ({ end, selected, showGrading = true, onOpenSettings, o
         },
         [selected, onSelect],
     );
-    const tabs = showGrading ? TAB_ORDER : TAB_ORDER.filter((tab) => tab !== 'grading');
+    const tabs = TAB_ORDER.filter((tab) => (tab !== 'grading' || showGrading) && (tab !== 'now' || showNow));
     // ［⚙ クラスの設定］ is a button, not a tab: it sits in the same row but outside the
-    // tablist, so the arrow keys and screen readers see only the three tabs (#1958 Q3).
+    // tablist, so the arrow keys and screen readers see only the tabs (#1958 Q3).
     return (
         <div className={styles.classTabsRow}>
             <div className={styles.tabList} data-testid="classroom-class-tabs" role="tablist">
@@ -90,9 +95,11 @@ TeacherClassTabs.propTypes = {
     selected: PropTypes.oneOf(TAB_ORDER).isRequired,
     /** ［採点］を出すか（採点の機能が無いときは出さない）。 */
     showGrading: PropTypes.bool,
+    /** ［いまの様子］を出すか（#2989。読み込みの関数が無いときは出さない）。 */
+    showNow: PropTypes.bool,
     /** ［⚙ クラスの設定］。渡さなければ出さない（採点のタブ）。 */
     onOpenSettings: PropTypes.func,
-    /** 選んだタブ（`'stream'` / `'classwork'` / `'grading'`）で呼ぶ。 */
+    /** 選んだタブ（`'stream'` / `'classwork'` / `'now'` / `'grading'`）で呼ぶ。 */
     onSelect: PropTypes.func.isRequired,
 };
 

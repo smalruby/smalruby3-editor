@@ -1,0 +1,77 @@
+/* eslint-env jest */
+/**
+ * 課題の一覧を読み終わったかを返す（#3572）。クラスのカードは、読み終わるまで「課題 0 件」を出さない。
+ */
+import { act, renderHook } from '@testing-library/react';
+import useTeacherClassrooms from '../../../src/containers/use-teacher-classrooms.js';
+
+const mockListClassrooms = jest.fn();
+jest.mock('../../../src/lib/classroom-api.js', () => ({
+    __esModule: true,
+    default: {
+        listClassrooms: (...args) => mockListClassrooms(...args),
+    },
+}));
+
+const deps = (overrides = {}) => ({
+    idToken: 'id-token',
+    handleTeacher401: jest.fn(),
+    mode: 'teacher',
+    phase: 'teacher-class-list',
+    setPhase: jest.fn(),
+    clearError: jest.fn(),
+    showError: jest.fn(),
+    intl: { formatMessage: (m) => m.defaultMessage || '' },
+    setIsLoading: jest.fn(),
+    ...overrides,
+});
+
+describe('useTeacherClassrooms — classroomsLoaded (#3572)', () => {
+    beforeEach(() => {
+        mockListClassrooms.mockReset();
+    });
+
+    test('is false until the assignment list arrives, then true', async () => {
+        let resolve;
+        mockListClassrooms.mockReturnValue(
+            new Promise((r) => {
+                resolve = r;
+            }),
+        );
+        // The deps are made once: new functions on every render would reload the list again and again.
+        const d = deps();
+        const hook = renderHook(() => useTeacherClassrooms(d));
+        expect(hook.result.current.classroomsLoaded).toBe(false);
+        await act(async () => {
+            resolve({ classrooms: [{ classroomId: 'c1', groupId: 'g1' }] });
+        });
+        expect(hook.result.current.classroomsLoaded).toBe(true);
+        expect(hook.result.current.classrooms).toHaveLength(1);
+    });
+
+    test('is true after a failed load too (the error is shown instead of waiting forever)', async () => {
+        mockListClassrooms.mockRejectedValue(Object.assign(new Error('x'), { status: 500 }));
+        const d = deps();
+        const hook = renderHook(() => useTeacherClassrooms(d));
+        await act(async () => {});
+        expect(d.showError).toHaveBeenCalled();
+        expect(hook.result.current.classroomsLoaded).toBe(true);
+    });
+
+    test('is false again after a logout reset', async () => {
+        mockListClassrooms.mockResolvedValue({ classrooms: [] });
+        const d = deps();
+        const hook = renderHook(() => useTeacherClassrooms(d));
+        await act(async () => {});
+        expect(hook.result.current.classroomsLoaded).toBe(true);
+        act(() => hook.result.current.resetClassrooms());
+        expect(hook.result.current.classroomsLoaded).toBe(false);
+    });
+
+    test('is false without a login', () => {
+        const d = deps({ idToken: null });
+        const hook = renderHook(() => useTeacherClassrooms(d));
+        expect(hook.result.current.classroomsLoaded).toBe(false);
+        expect(mockListClassrooms).not.toHaveBeenCalled();
+    });
+});
