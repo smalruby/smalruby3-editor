@@ -15,7 +15,7 @@ README（[`github-presence/`](../github-presence/README.md)）と LP（smalruby.
 どの場に出すときも守る。
 
 1. **Scratch の fork であることと、感謝を書く**。fork 元は Scratch Foundation の Scratch 3.0（`scratchfoundation/scratch-editor`）。
-2. **Scratch の名前を宣伝の文句にしない**。題名・1 行目のキャッチコピー・画像の大きな文字に「Scratch」を使わない
+2. **Scratch の名前を宣伝の文句にしない**。題名・1 行目のキャッチコピー・画像の大きな文字に「Scratch」を使わない（「Scratch-style」のような形容も同じ）
    （`TRADEMARK` は、Scratch の名前やロゴを派生物の推奨・宣伝に使うことを許していない）。本文の「fork 元・感謝」としては書く。
    長い文には「Scratch Foundation とは関係がなく、推奨も受けていない」を入れる（README と同じ）。
 3. **場の決まりを先に読む**。下の表の「載せる条件・投稿の形」は、AI が調べた時点（2026-12）のもの。GitHub の awesome リストは
@@ -44,6 +44,8 @@ README（[`github-presence/`](../github-presence/README.md)）と LP（smalruby.
   - `<場の名前>` は下の表の「id」（英小文字と `_`）。`<種類>` は `list`（awesome リスト・一覧）・`article`（記事）・`social`（SNS）・`forum`（掲示板・コミュニティ）・`newsletter`。
   - 例: `https://smalruby.jp/en/?utm_source=reddit_ruby&utm_medium=forum&utm_campaign=outreach`
   - 個人を特定する値は入れない。
+  - **awesome リストの 1 行と PR の本文には付けない**。一覧は長く残り、保守する人が追跡の値の付いたリンクを嫌うことがあるため。
+    awesome リストから来た人は、GA4 の参照元（`github.com`）で見る。
 - **GitHub へのリンクには UTM を付けない**（GitHub は読まない）。GitHub の Insights → Traffic の「Referring sites」で見る。
   14 日で消えるので、毎日の記録（[`repo-stats/`](../repo-stats/README.md)）の参照元を見る。
 - smalruby.jp の中のボタンを押した数は、`data-ga` の付いたリンクの `cta_click`（`cta` = 名前）で見る（smalruby.jp の `_docs/pages.md` の「計測」）。

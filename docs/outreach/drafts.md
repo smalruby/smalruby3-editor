@@ -37,6 +37,7 @@ used in schools in Japan, from elementary school to high school.
 It is a fork of Scratch 3.0, and it converts blocks to Ruby code and back,
 so students can move from blocks to text programming at their own pace.
 No installation or account is needed. Source: https://github.com/smalruby/smalruby3-editor
+Smalruby is not affiliated with or endorsed by the Scratch Foundation.
 
 I am one of the maintainers. Thank you for maintaining this list!
 ```
@@ -50,7 +51,7 @@ Smalruby: from blocks to Ruby code.
 
 A free, open-source programming environment for schools. Write a program with blocks, switch to Ruby, and back again — it runs in the browser, no account needed.
 
-Try it: https://smalruby.app
+Try it: https://smalruby.app<UTM>
 ⭐ https://github.com/smalruby/smalruby3-editor
 ```
 
@@ -62,7 +63,7 @@ Students start with blocks, then write the same program in #Ruby. Blocks and Rub
 
 It is a fork of Scratch 3.0 — many thanks to the Scratch team for sharing it as open source.
 
-Try it in your browser: https://smalruby.app
+Try it in your browser: https://smalruby.app<UTM>
 Source (a ⭐ helps us a lot): https://github.com/smalruby/smalruby3-editor
 
 #EdTech #OpenSource #CSEd
@@ -75,7 +76,7 @@ Source (a ⭐ helps us a lot): https://github.com/smalruby/smalruby3-editor
 2/ Blocks ⇄ Ruby: write Ruby in a full code editor and switch to blocks at any time. The conversion goes both ways.
 3/ For classrooms: lessons with challenges, a class tool for teachers, and Mesh to connect several computers in real time.
 4/ Devices: micro:bit, LEGO, and school robots.
-5/ Built on Scratch 3.0, with thanks to the Scratch team. Try it: https://smalruby.app
+5/ Built on Scratch 3.0, with thanks to the Scratch team. Try it: https://smalruby.app<UTM>
 ```
 
 ### 掲示板・ニュースレターの紹介文
@@ -95,7 +96,7 @@ The two views are converted both ways:
 
 It is a fork of Scratch 3.0 (we keep following upstream). Not affiliated with the Scratch Foundation.
 
-Try it (no account): https://smalruby.app
+Try it (no account): https://smalruby.app<UTM>
 Source: https://github.com/smalruby/smalruby3-editor
 
 We would love feedback from Rubyists — especially on which Ruby idioms are worth teaching first.
@@ -111,10 +112,11 @@ Smalruby lets students build a program with blocks and then see and edit the sam
 The conversion goes both ways, so students can check their typed code as blocks.
 
 It runs in the browser (Chromebooks are fine), needs no account, and includes step-by-step lessons
-and a class tool for teachers. It is open source and a fork of Scratch 3.0.
+and a class tool for teachers. It is open source and a fork of Scratch 3.0
+(not affiliated with or endorsed by the Scratch Foundation).
 
 Overview for teachers: <EN_LP><UTM>
-Editor: https://smalruby.app
+Editor: https://smalruby.app<UTM>
 
 How do you handle the step from blocks to text in your classes?
 ```
@@ -126,9 +128,9 @@ Title: Show HN: Smalruby – Blocks and Ruby, converted both ways, in the browse
 
 Smalruby is an open-source programming environment for schools in Japan. It is a fork of Scratch 3.0.
 You can write a program with blocks, switch to a code editor and see it as Ruby, edit the Ruby, and switch back.
-Ruby is parsed in the browser with Prism compiled to WebAssembly.
+Ruby is parsed in the browser with Prism compiled to WebAssembly. Not affiliated with the Scratch Foundation.
 
-Try it without an account: https://smalruby.app
+Try it without an account: https://smalruby.app<UTM>
 Code: https://github.com/smalruby/smalruby3-editor
 
 Happy to answer questions about keeping a long-lived fork in sync with upstream, and about round-tripping code and blocks.
@@ -137,7 +139,7 @@ Happy to answer questions about keeping a long-lived fork in sync with upstream,
 **Ruby Weekly・RubyFlow**（dev.to の記事を出したあと）
 
 ```text
-Smalruby: converting Scratch-style blocks to Ruby and back in the browser
+Smalruby: converting visual programming blocks to Ruby and back in the browser
 How a school programming environment in Japan uses Prism (WebAssembly) to turn students' Ruby into blocks,
 and generates Ruby from blocks. <dev.to の記事の URL>
 ```
@@ -154,7 +156,7 @@ and generates Ruby from blocks. <dev.to の記事の URL>
 6. Scratch への感謝と、関係がないこと。
 7. 試す・★ のお願い・意見を聞かせてほしいこと。
 
-タグ: `ruby` `education` `opensource` `showdev`。最後のリンクは `https://smalruby.app` とリポジトリ。
+タグ: `ruby` `education` `opensource` `showdev`。最後のリンクは `https://smalruby.app<UTM>` とリポジトリ。
 
 ## 日本語
 
@@ -171,7 +173,7 @@ https://smalruby.jp/teachers/<UTM>
 
 ```text
 ブロック ⇄ Ruby を、ブラウザーの中で両方向に変換するプログラミング環境「スモウルビー」を作っています。Ruby の構文解析は Prism（WebAssembly）。Scratch 3.0 の fork です。
-試す: https://smalruby.app
+試す: https://smalruby.app<UTM>
 ★ をいただけるとうれしいです: https://github.com/smalruby/smalruby3-editor
 ```
 
@@ -190,7 +192,7 @@ https://smalruby.jp/teachers/<UTM>
 - micro:bit や学校のロボットにもつなげます。
 
 授業で使える教材と、学校で導入するための準備: https://smalruby.jp/teachers/<UTM>
-すぐに試す: https://smalruby.app
+すぐに試す: https://smalruby.app<UTM>
 
 スモウルビーは、Scratch Foundation の Scratch 3.0 の fork です。Scratch を公開している Scratch のチームに感謝しています（Scratch Foundation とは関係がなく、推奨も受けていません）。
 開発: NPO 法人 Ruby プログラミング少年団
