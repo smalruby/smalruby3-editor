@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
-import { reflectionProgramImages, reflectionThumbLabel } from '../../lib/classroom-reflection.js';
+import { reflectionProgramImages, reflectionThumbLabels } from '../../lib/classroom-reflection.js';
 import { StatusBadge } from './student-class-assignments.jsx';
 import styles from './student-reflection.css';
 import partStyles from './student-screen-parts.css';
@@ -74,16 +74,26 @@ const messages = defineMessages({
 });
 
 /**
+ * 同じ授業日の何個目かの印（#4272）。①〜⑳ は丸数字、それより多いときは「(21)」。
+ * @param {number} ordinal - 何個目か（1 から）
+ * @returns {string} 印
+ */
+const ordinalMark = (ordinal) =>
+    ordinal >= 1 && ordinal <= 20 ? String.fromCharCode(0x2460 + ordinal - 1) : `(${ordinal})`;
+
+/**
  * スライドの小さい札（「第 1 時」・番号が分からなければ授業日「12/8」・それも無ければ「未定」）。
  * 並びの位置の数は出さない（#4101。「第4時」の右の「5」が第5時に見えてしまう）。
- * @param {object} slide - reflectionSlidesOf の 1 枚
+ * 第n時の無い回が同じ授業日に 2 つ以上あれば、その日の何個目かを足す（「12/14 ①」「12/14 ②」・#4272）。
+ * @param {object} label - reflectionThumbLabels の 1 つ
  * @param {object} intl - react-intl
  * @returns {string} 札
  */
-const positionLabelOf = (slide, intl) => {
-    const label = reflectionThumbLabel(slide);
+const positionLabelOf = (label, intl) => {
     if (label.kind === 'session') return intl.formatMessage(messages.session, { number: label.number });
-    if (label.kind === 'date') return label.date;
+    if (label.kind === 'date') {
+        return Number.isInteger(label.ordinal) ? `${label.date} ${ordinalMark(label.ordinal)}` : label.date;
+    }
     return intl.formatMessage(messages.thumbUndecided);
 };
 
@@ -114,6 +124,7 @@ const StudentReflection = ({ error = null, isLoading = false, slides, onBack, on
         if (screenRef.current) screenRef.current.focus();
     }, []);
     const count = slides.length;
+    const thumbLabels = reflectionThumbLabels(slides);
     const safeIndex = Math.min(index, Math.max(count - 1, 0));
     const slide = count > 0 ? slides[safeIndex] : null;
     // 1 枚を移ったら、プログラムの画像は最初のスプライトに戻す（前の課題のスプライトの名前は使えない）。
@@ -338,13 +349,16 @@ const StudentReflection = ({ error = null, isLoading = false, slides, onBack, on
                                     <button
                                         aria-current={i === safeIndex ? 'true' : null}
                                         aria-label={intl.formatMessage(messages.thumb, {
-                                            position: positionLabelOf(s, intl),
+                                            position: positionLabelOf(thumbLabels[i], intl),
                                             name: s.name,
                                         })}
                                         className={styles.thumb}
                                         data-index={i}
                                         data-testid={`reflection-thumb-${i}`}
-                                        title={s.name}
+                                        title={intl.formatMessage(messages.thumb, {
+                                            position: positionLabelOf(thumbLabels[i], intl),
+                                            name: s.name,
+                                        })}
                                         type="button"
                                         onClick={handleJump}
                                     >
@@ -371,7 +385,7 @@ const StudentReflection = ({ error = null, isLoading = false, slides, onBack, on
                                             className={styles.thumbLabel}
                                             data-testid={`reflection-thumb-label-${i}`}
                                         >
-                                            {positionLabelOf(s, intl)}
+                                            {positionLabelOf(thumbLabels[i], intl)}
                                         </span>
                                     </button>
                                 </li>

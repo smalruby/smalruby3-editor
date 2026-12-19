@@ -128,6 +128,22 @@ describe('StudentReflection (#3816)', () => {
         expect(screen.getByTestId('reflection-thumb-2')).toHaveAttribute('aria-label', 'Undecided: もしものとき');
     });
 
+    test('two lessons without a session number on the same date are told apart by their position (#4272)', () => {
+        const sameDay = [
+            slides[0],
+            { ...slides[1], classroomId: 'a', name: '同じ日の課題 A', number: null, dateLabel: '12/14' },
+            { ...slides[1], classroomId: 'b', name: '同じ日の課題 B', number: null, dateLabel: '12/14' },
+        ];
+        renderScreen({ slides: sameDay });
+        const label = (i) => screen.getByTestId(`reflection-thumb-label-${i}`).textContent;
+        expect(label(0)).toBe('Lesson 1');
+        expect(label(1)).toBe('12/14 ①');
+        expect(label(2)).toBe('12/14 ②');
+        expect(screen.getByTestId('reflection-thumb-1')).toHaveAttribute('aria-label', '12/14 ①: 同じ日の課題 A');
+        expect(screen.getByTestId('reflection-thumb-2')).toHaveAttribute('aria-label', '12/14 ②: 同じ日の課題 B');
+        expect(screen.getByTestId('reflection-thumb-2')).toHaveAttribute('title', '12/14 ②: 同じ日の課題 B');
+    });
+
     test('the small images jump there; the last one disables Next and shows the undecided date', () => {
         renderScreen();
         fireEvent.click(screen.getByTestId('reflection-thumb-2'));

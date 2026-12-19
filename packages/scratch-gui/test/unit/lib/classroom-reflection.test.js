@@ -5,6 +5,7 @@ import {
     reflectionProgramImages,
     reflectionSlidesOf,
     reflectionThumbLabel,
+    reflectionThumbLabels,
 } from '../../../src/lib/classroom-reflection.js';
 
 const TZ = 'Asia/Tokyo';
@@ -186,6 +187,57 @@ describe('reflectionThumbLabel (#4101)', () => {
             { kind: 'date', date: '12/8' },
             { kind: 'undecided' },
         ]);
+    });
+});
+
+describe('reflectionThumbLabels (#4272)', () => {
+    test('lessons without a session number on the same date get their position among that date', () => {
+        const slides = [
+            { number: null, dateLabel: '12/14' },
+            { number: null, dateLabel: '12/14' },
+        ];
+        expect(reflectionThumbLabels(slides)).toEqual([
+            { kind: 'date', date: '12/14', ordinal: 1 },
+            { kind: 'date', date: '12/14', ordinal: 2 },
+        ]);
+    });
+
+    test('a date that appears only once keeps the plain label', () => {
+        expect(
+            reflectionThumbLabels([
+                { number: null, dateLabel: '12/14' },
+                { number: null, dateLabel: '12/15' },
+            ]),
+        ).toEqual([
+            { kind: 'date', date: '12/14' },
+            { kind: 'date', date: '12/15' },
+        ]);
+    });
+
+    test('sessions and undecided lessons are unchanged, and do not count toward the same date', () => {
+        const slides = [
+            { number: 1, dateLabel: '12/14' },
+            { number: null, dateLabel: '12/14' },
+            { number: null, dateLabel: null },
+            { number: null, dateLabel: null },
+            { number: null, dateLabel: '12/8' },
+            { number: null, dateLabel: '12/14' },
+            { number: null, dateLabel: '12/14' },
+        ];
+        expect(reflectionThumbLabels(slides)).toEqual([
+            { kind: 'session', number: 1 },
+            { kind: 'date', date: '12/14', ordinal: 1 },
+            { kind: 'undecided' },
+            { kind: 'undecided' },
+            { kind: 'date', date: '12/8' },
+            { kind: 'date', date: '12/14', ordinal: 2 },
+            { kind: 'date', date: '12/14', ordinal: 3 },
+        ]);
+    });
+
+    test('no slides gives no labels', () => {
+        expect(reflectionThumbLabels([])).toEqual([]);
+        expect(reflectionThumbLabels(null)).toEqual([]);
     });
 });
 
