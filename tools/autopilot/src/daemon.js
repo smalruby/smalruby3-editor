@@ -4086,7 +4086,7 @@ function startHttp(cfg, state, log, hooks = {}) {
         }
         send(404, { error: 'not found' });
     }
-    // コンテナの 127.0.0.1 だけで待つ（devpod のポート転送はコンテナ内の localhost へつなぐ）。
+    // コンテナの 127.0.0.1 だけで待つ（bin/devc のトンネルはコンテナ内の localhost へつなぐ）。
     // 必要なら cfg.httpHost（env AUTOPILOT_HTTP_HOST）で変える。
     const host = cfg.httpHost || DEFAULT_HTTP_HOST;
     // 待ち受けに失敗したら（同じポートで別の daemon が動いているなど）、合言葉のファイルを書かずに呼び手へ返す（#2940）
