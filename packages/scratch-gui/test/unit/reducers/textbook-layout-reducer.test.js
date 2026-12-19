@@ -2,7 +2,9 @@ import reducer, {
     CLASSROOM_USED_KEY,
     HANDY_FEATURES_KEY,
     detectTextbookLayout,
+    selectHandyFeaturesShown,
     setHandyFeatures,
+    setMobileGui,
 } from '../../../src/reducers/textbook-layout.js';
 
 describe('textbook-layout reducer', () => {
@@ -41,5 +43,30 @@ describe('textbook-layout reducer', () => {
     test('treats a device with an earlier class session as having used the class', () => {
         window.localStorage.setItem('smalruby:classroom', '{"role":"student"}');
         expect(detectTextbookLayout().classroomUsed).toBe(true);
+    });
+
+    test('notes the phone screen without keeping it on the device', () => {
+        const state = reducer({ handyFeatures: false, classroomUsed: false, mobileGui: false }, setMobileGui(true));
+        expect(state.mobileGui).toBe(true);
+        expect(window.localStorage.length).toBe(0);
+        expect(reducer(state, setMobileGui(false)).mobileGui).toBe(false);
+    });
+});
+
+describe('selectHandyFeaturesShown', () => {
+    const stateOf = (textbookLayout) => ({ scratchGui: { textbookLayout } });
+
+    test('hides the handy features on the PC screen until they are turned on', () => {
+        expect(selectHandyFeaturesShown(stateOf({ handyFeatures: false, mobileGui: false }))).toBe(false);
+        expect(selectHandyFeaturesShown(stateOf({ handyFeatures: true, mobileGui: false }))).toBe(true);
+    });
+
+    test('always shows them on the phone screen, which is not in the textbook', () => {
+        // The phone screen has no settings switch, and folding the palette is how it makes room for the code.
+        expect(selectHandyFeaturesShown(stateOf({ handyFeatures: false, mobileGui: true }))).toBe(true);
+    });
+
+    test('hides them when the state is not there yet', () => {
+        expect(selectHandyFeaturesShown({ scratchGui: {} })).toBe(false);
     });
 });

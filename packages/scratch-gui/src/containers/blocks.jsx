@@ -90,6 +90,9 @@ import {
 } from '../lib/studuino-mode';
 import {getStuduinoModeSettings, isStuduinoMode, openStuduinoPortSettings} from '../reducers/studuino-mode';
 // === Smalruby: End of studuino mode palette ===
+// === Smalruby: Start of textbook layout ===
+import {selectHandyFeaturesShown} from '../reducers/textbook-layout.js';
+// === Smalruby: End of textbook layout ===
 // === Smalruby: Start of stale block delete event guard ===
 import {createStaleBlockDeleteGuard} from '../lib/stale-block-delete-guard';
 // === Smalruby: End of stale block delete event guard ===
@@ -1625,7 +1628,7 @@ const mapStateToProps = state => ({
     paletteVisible: state.scratchGui.paletteVisibility.paletteVisible,
     // === Smalruby: End of palette toggle ===
     // === Smalruby: Start of textbook layout ===
-    handyFeatures: !!(state.scratchGui.textbookLayout && state.scratchGui.textbookLayout.handyFeatures),
+    handyFeatures: selectHandyFeaturesShown(state),
     // === Smalruby: End of textbook layout ===
     // === Smalruby: Start of blocks screenshot ===
     projectTitle: state.scratchGui.projectTitle

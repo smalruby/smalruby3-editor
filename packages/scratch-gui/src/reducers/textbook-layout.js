@@ -6,10 +6,14 @@
  * - `classroomUsed`: この端末でクラスを一度でも使ったか。使ったら、メニューバーに「クラス」を出す。
  *   クラスに参加できたとき・先生がログインしたときに記録し、消さない（「表示を最初に戻す」でも消さない）。
  *
- * 既定（はじめて開いた端末）は両方 false で、教科書と同じ画面になる。
+ * - `mobileGui`: いまスマホの画面（MobileGui）か。端末に覚えず、MobileGui が出ているあいだだけ true。
+ *   スマホの画面は教科書に無く、設定の切りかえも無いので、便利な機能をいつも出す（`selectHandyFeaturesShown`）。
+ *
+ * 既定（はじめて開いた端末）はどれも false で、教科書と同じ画面になる。
  */
 
 const SET_HANDY_FEATURES = 'scratch-gui/textbook-layout/SET_HANDY_FEATURES';
+const SET_MOBILE_GUI = 'scratch-gui/textbook-layout/SET_MOBILE_GUI';
 
 // クラスの reducer（reducers/classroom.js）の action。参加と先生のログインを、ここでも聞く。
 const CLASSROOM_SET_SESSION = 'scratch-gui/classroom/SET_SESSION';
@@ -60,7 +64,7 @@ const detectTextbookLayout = () => ({
     classroomUsed: detectClassroomUsed(),
 });
 
-const initialState = detectTextbookLayout();
+const initialState = { ...detectTextbookLayout(), mobileGui: false };
 
 const markClassroomUsed = (state) => {
     if (state.classroomUsed) return state;
@@ -76,6 +80,8 @@ const reducer = function (state, action) {
             safeSet(HANDY_FEATURES_KEY, on ? 'true' : null);
             return { ...state, handyFeatures: on };
         }
+        case SET_MOBILE_GUI:
+            return { ...state, mobileGui: !!action.on };
         case CLASSROOM_SET_SESSION:
             return markClassroomUsed(state);
         case CLASSROOM_SET_TEACHER_LOGGED_IN:
@@ -86,12 +92,26 @@ const reducer = function (state, action) {
 };
 
 const setHandyFeatures = (on) => ({ type: SET_HANDY_FEATURES, on });
+const setMobileGui = (on) => ({ type: SET_MOBILE_GUI, on });
+
+/**
+ * パレットをたたむ ◀・カメラ・バックパックを出すか。PC の画面では「便利な機能を使ってみる」が入のときだけ、
+ * スマホの画面ではいつも出す（教科書に無く、パレットをたたんでコードの場所を空けるため）。
+ * @param {object} state - Redux の state。
+ * @returns {boolean} 出すなら true。
+ */
+const selectHandyFeaturesShown = (state) => {
+    const layout = state.scratchGui.textbookLayout;
+    return !!(layout && (layout.handyFeatures || layout.mobileGui));
+};
 
 export {
     reducer as default,
     initialState as textbookLayoutInitialState,
     detectTextbookLayout,
+    selectHandyFeaturesShown,
     setHandyFeatures,
+    setMobileGui,
     HANDY_FEATURES_KEY,
     CLASSROOM_USED_KEY,
 };

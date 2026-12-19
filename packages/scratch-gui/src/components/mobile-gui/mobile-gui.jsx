@@ -8,6 +8,7 @@ import ConnectedIntlProvider from '../../lib/connected-intl-provider.jsx';
 import { COSTUMES_TAB_INDEX, JAPANESE_TAB_INDEX } from '../../reducers/editor-tab.js';
 import { isLessonMode } from '../../reducers/lesson-mode.js';
 import { setFullScreen } from '../../reducers/mode.js';
+import { setMobileGui } from '../../reducers/textbook-layout.js';
 import MobileDrawer from '../mobile-drawer/mobile-drawer.jsx';
 import MobileModeNotice from '../mobile-mode-notice/mobile-mode-notice.jsx';
 import MobileOrientationGate from '../mobile-orientation-gate/mobile-orientation-gate.jsx';
@@ -41,9 +42,16 @@ const MobileGui = ({
     isFullScreen,
     lessonModeActive,
     onOpenPlayView,
+    onSetMobileGui,
     vm,
     ...props
 }) => {
+    // スマホの画面は教科書に無いので、パレットをたたむ ◀・カメラ・バックパックを
+    // 便利な機能の切りかえによらず出す（docs/design-system/textbook-layout.md）。
+    useEffect(() => {
+        onSetMobileGui(true);
+        return () => onSetMobileGui(false);
+    }, [onSetMobileGui]);
     const [drawerOpen, setDrawerOpen] = useState(false);
     const [spriteTabActive, setSpriteTabActive] = useState(false);
     const [paintToolbarCollapsed, setPaintToolbarCollapsed] = useState(false);
@@ -349,6 +357,7 @@ MobileGui.propTypes = {
     isFullScreen: PropTypes.bool.isRequired,
     lessonModeActive: PropTypes.bool,
     onOpenPlayView: PropTypes.func.isRequired,
+    onSetMobileGui: PropTypes.func.isRequired,
     vm: PropTypes.object,
 };
 
@@ -362,6 +371,7 @@ const mapStateToProps = (state) => ({
 
 const mapDispatchToProps = (dispatch) => ({
     onOpenPlayView: () => dispatch(setFullScreen(true)),
+    onSetMobileGui: (on) => dispatch(setMobileGui(on)),
 });
 
 export default connect(mapStateToProps, mapDispatchToProps)(MobileGui);
