@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>日本語の表記と Python の対応表</title>
+<!--
+  日本語の表記と Python の対応表（高校 情報I・A4 縦・CC0）。
+  このファイルは build.mjs が table.json から作る。手で直さない。PDF は render.mjs が作る。
+-->
+<style>
+    @page { size: A4; margin: 0; }
+    :root {
+        --ink: #1f2430;
+        --muted: #5a6070;
+        --line: #d9dce3;
+        --accent: #774dcb;
+        --ja: #0b8e69;
+        --py: #3373cc;
+        --head: #f3f0fb;
+        --note: #fff7e6;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+        color: var(--ink);
+        font-family: "Noto Sans CJK JP", "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+        font-size: 11.5px;
+        line-height: 1.4;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    .sheet { position: relative; width: 794px; height: 1123px; padding: 28px 34px 40px; overflow: hidden; page-break-after: always; }
+    .sheet:last-child { page-break-after: auto; }
+    h1 { margin: 0; font-size: 22px; line-height: 1.25; }
+    h1 small { font-size: 13px; color: var(--muted); font-weight: normal; margin-left: 8px; }
+    .lead { margin: 4px 0 10px; color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 6px; }
+    caption { text-align: left; font-weight: bold; font-size: 14px; color: var(--accent); padding: 2px 0 3px; }
+    th, td { border: 1px solid var(--line); padding: 2px 6px; vertical-align: top; text-align: left; }
+    thead th { background: var(--head); font-size: 11px; }
+    thead th.ja { color: var(--ja); }
+    thead th.py { color: var(--py); }
+    col.title { width: 92px; }
+    col.ja { width: 290px; }
+    col.py { width: 238px; }
+    th.title { font-weight: bold; }
+    pre {
+        margin: 0;
+        font-family: "Noto Sans Mono CJK JP", "Noto Sans Mono", "Source Han Code JP", Menlo, Consolas, monospace;
+        font-size: 11px;
+        line-height: 1.3;
+        white-space: pre;
+    }
+    td.out pre { color: var(--muted); }
+    td.note { background: var(--note); font-size: 10.5px; line-height: 1.3; padding: 1px 6px; }
+    td.note::before { content: "気をつける  "; font-weight: bold; color: #b35c00; }
+    .footnotes { margin: 6px 0 0; padding-left: 1.2em; color: var(--muted); font-size: 11px; }
+    .foot { position: absolute; left: 34px; right: 34px; bottom: 16px; display: flex; justify-content: space-between; color: var(--muted); font-size: 10px; }
+</style>
+</head>
+<body>
+<section class="sheet">
+<h1>日本語の表記と Python の対応表<small>情報I・プログラミング</small></h1>
+<p class="lead">スモウルビーの日本語モード（共通テスト用プログラム表記）で書いたプログラムを、Python ではどう書くかを並べた表です。左右のプログラムは、どちらも右端の「出力」を表示します。</p>
+<table>
+<caption>表示・代入・入力</caption>
+<colgroup><col class="title"><col class="ja"><col class="py"><col class="out"></colgroup>
+<thead><tr><th>項目</th><th class="ja">日本語の表記（スモウルビー）</th><th class="py">Python</th><th>出力</th></tr></thead>
+<tbody>
+<tr><th class="title" scope="row">表示する</th><td class="ja"><pre>表示する(&quot;こんにちは&quot;)</pre></td><td class="py"><pre>print(&quot;こんにちは&quot;)</pre></td><td class="out"><pre>こんにちは</pre></td></tr>
+<tr><th class="title" scope="row" rowspan="2">つなげて表示する</th><td class="ja"><pre>x = 80
+表示する(x, &quot;点&quot;)</pre></td><td class="py"><pre>x = 80
+print(str(x) + &quot;点&quot;)</pre></td><td class="out"><pre>80点</pre></td></tr>
+<tr><td class="note" colspan="3">Python の print(x, &quot;点&quot;) は、あいだに空白が入る（80 点）。</td></tr>
+<tr><th class="title" scope="row" rowspan="2">1 行に 2 つの代入</th><td class="ja"><pre>a = 1, b = 2
+表示する(a + b)</pre></td><td class="py"><pre>a, b = 1, 2
+print(a + b)</pre></td><td class="out"><pre>3</pre></td></tr>
+<tr><td class="note" colspan="3">Python では a = 1, b = 2 とは書けない。</td></tr>
+<tr><th class="title" scope="row" rowspan="2">整数を入力する</th><td class="ja"><pre>n = 【整数を入力】
+表示する(n * 2)</pre></td><td class="py"><pre>n = int(input())
+print(n * 2)</pre></td><td class="out"><pre>42</pre></td></tr>
+<tr><td class="note" colspan="3">21 を入力したとき。【外部からの入力】は input()（文字列のまま）。</td></tr>
+</tbody>
+</table>
+<table>
+<caption>計算</caption>
+<colgroup><col class="title"><col class="ja"><col class="py"><col class="out"></colgroup>
+<tbody>
+<tr><th class="title" scope="row">割り算</th><td class="ja"><pre>表示する(7 / 2)</pre></td><td class="py"><pre>print(7 / 2)</pre></td><td class="out"><pre>3.5</pre></td></tr>
+<tr><th class="title" scope="row" rowspan="2">商の整数値</th><td class="ja"><pre>表示する(7 ÷ 2)
+表示する(-7 ÷ 2)</pre></td><td class="py"><pre>print(7 // 2)
+print(-7 // 2)</pre></td><td class="out"><pre>3
+-4</pre></td></tr>
+<tr><td class="note" colspan="3">÷ は Python の //。どちらも小さいほうの整数にする。</td></tr>
+<tr><th class="title" scope="row" rowspan="2">余り</th><td class="ja"><pre>表示する(7 ％ 2)</pre></td><td class="py"><pre>print(7 % 2)</pre></td><td class="out"><pre>1</pre></td></tr>
+<tr><td class="note" colspan="3">％ は Python の %（半角）。</td></tr>
+<tr><th class="title" scope="row" rowspan="2">整数にする</th><td class="ja"><pre>表示する(整数(3.7))
+表示する(整数(-3.5))</pre></td><td class="py"><pre>import math
+print(math.floor(3.7))
+print(math.floor(-3.5))</pre></td><td class="out"><pre>3
+-4</pre></td></tr>
+<tr><td class="note" colspan="3">Python の int(-3.5) は -3（0 のほうへ丸める）。小さいほうへ丸めるのは math.floor。</td></tr>
+<tr><th class="title" scope="row" rowspan="2">四捨五入</th><td class="ja"><pre>表示する(四捨五入(2.5))</pre></td><td class="py"><pre>import math
+print(math.floor(2.5 + 0.5))</pre></td><td class="out"><pre>3</pre></td></tr>
+<tr><td class="note" colspan="3">Python の round(2.5) は 2（ちょうど半分は偶数のほうへ丸める）。</td></tr>
+<tr><th class="title" scope="row">文字列にする</th><td class="ja"><pre>x = 5
+表示する(&quot;残り&quot; + 文字列(x))</pre></td><td class="py"><pre>x = 5
+print(&quot;残り&quot; + str(x))</pre></td><td class="out"><pre>残り5</pre></td></tr>
+<tr><th class="title" scope="row" rowspan="2">乱数</th><td class="ja"><pre>r = 乱数(6)
+もし r &gt;= 0 and r &lt; 6 ならば:
+    表示する(&quot;0 から 5&quot;)</pre></td><td class="py"><pre>import random
+r = random.randrange(6)
+if r &gt;= 0 and r &lt; 6:
+    print(&quot;0 から 5&quot;)</pre></td><td class="out"><pre>0 から 5</pre></td></tr>
+<tr><td class="note" colspan="3">乱数(6) は 0 以上 6 未満の整数。</td></tr>
+</tbody>
+</table>
+<table>
+<caption>条件</caption>
+<colgroup><col class="title"><col class="ja"><col class="py"><col class="out"></colgroup>
+<tbody>
+<tr><th class="title" scope="row" rowspan="2">もし〜ならば</th><td class="ja"><pre>ten = 75
+もし ten &gt;= 80 ならば:
+    表示する(&quot;A&quot;)
+そうでなくもし ten &gt;= 60 ならば:
+    表示する(&quot;B&quot;)
+そうでなければ:
+    表示する(&quot;C&quot;)</pre></td><td class="py"><pre>ten = 75
+if ten &gt;= 80:
+    print(&quot;A&quot;)
+elif ten &gt;= 60:
+    print(&quot;B&quot;)
+else:
+    print(&quot;C&quot;)</pre></td><td class="out"><pre>B</pre></td></tr>
+<tr><td class="note" colspan="3">字下げでまとまりを表すのは同じ。</td></tr>
+<tr><th class="title" scope="row" rowspan="2">比べる・組み合わせる</th><td class="ja"><pre>a = 3
+もし a ≧ 1 and not a == 2 ならば:
+    表示する(&quot;OK&quot;)</pre></td><td class="py"><pre>a = 3
+if a &gt;= 1 and not a == 2:
+    print(&quot;OK&quot;)</pre></td><td class="out"><pre>OK</pre></td></tr>
+<tr><td class="note" colspan="3">≦ ≧ は &lt;= &gt;=。== != and or not は同じ。</td></tr>
+<tr><th class="title" scope="row" rowspan="2">真と偽</th><td class="ja"><pre>f = 真
+もし f ならば:
+    表示する(&quot;はい&quot;)</pre></td><td class="py"><pre>f = True
+if f:
+    print(&quot;はい&quot;)</pre></td><td class="out"><pre>はい</pre></td></tr>
+<tr><td class="note" colspan="3">Python は True・False（頭が大文字）。</td></tr>
+</tbody>
+</table>
+<div class="foot"><span>スモウルビー https://smalruby.app/ ・ CC0 1.0</span><span>1 / 2</span></div>
+</section>
+<section class="sheet">
+<h1>日本語の表記と Python の対応表<small>（つづき）</small></h1>
+<table>
+<caption>繰り返し</caption>
+<colgroup><col class="title"><col class="ja"><col class="py"><col class="out"></colgroup>
+<thead><tr><th>項目</th><th class="ja">日本語の表記（スモウルビー）</th><th class="py">Python</th><th>出力</th></tr></thead>
+<tbody>
+<tr><th class="title" scope="row">〜の間繰り返す</th><td class="ja"><pre>x = 1
+x &lt; 20 の間繰り返す:
+    x = x * 3
+表示する(x)</pre></td><td class="py"><pre>x = 1
+while x &lt; 20:
+    x = x * 3
+print(x)</pre></td><td class="out"><pre>27</pre></td></tr>
+<tr><th class="title" scope="row" rowspan="2">増やしながら繰り返す</th><td class="ja"><pre>s = 0
+i を 1 から 5 まで 1 ずつ増やしながら繰り返す:
+    s = s + i
+表示する(s)</pre></td><td class="py"><pre>s = 0
+for i in range(1, 6):
+    s = s + i
+print(s)</pre></td><td class="out"><pre>15</pre></td></tr>
+<tr><td class="note" colspan="3">range(1, 6) の 6 は含まない。終わりの値に 1 を足して書く。</td></tr>
+<tr><th class="title" scope="row" rowspan="2">減らしながら繰り返す</th><td class="ja"><pre>i を 5 から 1 まで 2 ずつ減らしながら繰り返す:
+    表示する(i)</pre></td><td class="py"><pre>for i in range(5, 0, -2):
+    print(i)</pre></td><td class="out"><pre>5
+3
+1</pre></td></tr>
+<tr><td class="note" colspan="3">3 つ目に増やす量を書く（減らすときは負の数）。終わりの値は含まないので、1 つ先の 0 を書く。</td></tr>
+</tbody>
+</table>
+<table>
+<caption>配列</caption>
+<colgroup><col class="title"><col class="ja"><col class="py"><col class="out"></colgroup>
+<tbody>
+<tr><th class="title" scope="row" rowspan="2">配列と添字</th><td class="ja"><pre>Data = [3, 5, 8]
+表示する(Data[0])
+Data[2] = 9
+表示する(Data[2])</pre></td><td class="py"><pre>Data = [3, 5, 8]
+print(Data[0])
+Data[2] = 9
+print(Data[2])</pre></td><td class="out"><pre>3
+9</pre></td></tr>
+<tr><td class="note" colspan="3">Python では配列をリストと呼ぶ。</td></tr>
+<tr><th class="title" scope="row" rowspan="2">要素数・追加する</th><td class="ja"><pre>Data = [3, 5]
+Data に 8 を追加する
+表示する(要素数(Data))</pre></td><td class="py"><pre>Data = [3, 5]
+Data.append(8)
+print(len(Data))</pre></td><td class="out"><pre>3</pre></td></tr>
+<tr><td class="note" colspan="3">文字列の長さも len で求める。</td></tr>
+<tr><th class="title" scope="row" rowspan="2">添字が 1 から始まる問題</th><td class="ja"><pre># すべての配列の添字は 1 から始まる。
+Ten = [7, 3, 9]
+i を 1 から 3 まで 1 ずつ増やしながら繰り返す:
+    表示する(Ten[i])</pre></td><td class="py"><pre>Ten = [7, 3, 9]
+for i in range(1, 4):
+    print(Ten[i - 1])</pre></td><td class="out"><pre>7
+3
+9</pre></td></tr>
+<tr><td class="note" colspan="3">Python の添字はいつも 0 から。問題文が 1 から数えるときは、1 を引いて読む。</td></tr>
+</tbody>
+</table>
+<table>
+<caption>関数</caption>
+<colgroup><col class="title"><col class="ja"><col class="py"><col class="out"></colgroup>
+<tbody>
+<tr><th class="title" scope="row" rowspan="2">関数をつくる</th><td class="ja"><pre>関数 nibai(x):
+    x * 2 を返す
+表示する(nibai(4))</pre></td><td class="py"><pre>def nibai(x):
+    return x * 2
+print(nibai(4))</pre></td><td class="out"><pre>8</pre></td></tr>
+<tr><td class="note" colspan="3">値を返すときは、Python では return を前に書く。</td></tr>
+</tbody>
+</table>
+<ul class="footnotes">
+<li>共通テストの問題文では、プログラムに行番号と罫線（｜ や ⎿）が付きます。スモウルビーの日本語モードは、行番号と罫線があってもなくても動きます。</li>
+<li>コメントは、どちらも # から行の終わりまでです。</li>
+<li>Python は 3 の版で書いています。</li>
+</ul>
+<div class="foot"><span>スモウルビー https://smalruby.app/ ・ CC0 1.0</span><span>2 / 2</span></div>
+</section>
+</body>
+</html>

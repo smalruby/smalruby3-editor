@@ -29,6 +29,7 @@ node assignments/src/check-public.mjs
 | [`d2-bidirectional-content-8h/`](d2-bidirectional-content-8h/) | `chat`（中学校 技術 D(2) 双方向性のあるコンテンツ） | `worksheet.html`・`rubric.html` | [`WORKFLOW.md`](d2-bidirectional-content-8h/WORKFLOW.md) |
 | [`first-step/`](first-step/) | `kyou-kara-programmer` の `first-step`（小学校 はじめの一歩） | `map.html`（スモウルビーの地図）・`script.html`（最初の 5 分の台本） | このファイル |
 | [`es-lesson-plan/`](es-lesson-plan/) | 小学生向けのコースの標準課題（指導案。まだ公開していない） | `template.html`（雛形）・`math5-polygon.html`（見本: 算数 5 年「正多角形と円」）・`music3-rhythm.html`（音楽 3 年「リズムをつくろう」）・`social4-region.html`（社会 4 年「都道府県の様子」）・`science6-microbit.html`（理科 6 年「電気の利用」）・`class5-catch-game.html`（学級活動・総合 5 年「キャッチゲームをつくろう」）・`lesson-plan.css` | 下の「小学生向けの指導案」 |
+| [`hs-ja-python/`](hs-ja-python/) | 高校 情報I のワークシートの資料（日本語の表記と Python の対応表。まだ公開していない） | `table.json`（表のデータ）→ `table.html`（`build.mjs` が作る） | 下の「日本語の表記と Python の対応表」 |
 
 ## 小学生向けの指導案
 
@@ -43,6 +44,24 @@ node assignments/src/check-public.mjs
 - 書籍の指導案の文は写しません（項目の形だけを参考にします）。参考には書名と章名だけを書きます。
 - PDF は `node assignments/src/es-lesson-plan/render.mjs`（ファイル名を渡すとそれだけ）で `es-lesson-plan/out/` にできます。
   公開（`assignments/<単元>/` に置く）は、コースができてレッスンの ID が決まってから、そのコースの Issue で行います。それまでは目録の `upcoming`（準備中）に載せます。
+
+## 日本語の表記と Python の対応表
+
+高校の情報I で、スモウルビーの日本語モード（共通テスト用プログラム表記）で書いたプログラムを、Python ではどう書くかを
+並べた表です（A4 縦・2 枚）。高校の単元のワークシートに資料として載せます。
+
+- 表のデータは [`hs-ja-python/table.json`](hs-ja-python/table.json)。1 行は、項目・日本語のプログラム・Python のプログラム・出力・
+  気をつけること（Python とのちがい）の組です。`page` で、その表を何枚目に載せるかを決めます。
+- 原本の [`table.html`](hs-ja-python/table.html) は `build.mjs` が `table.json` から作ります。手で直さず、`table.json` を直して作り直します。
+- どの行も、日本語のプログラムを日本語モードで動かしたときと、Python のプログラムを python3 で動かしたときに「出力」を表示することを、
+  `packages/scratch-gui/test/unit/lib/dncl/dncl-python-table.test.js` が確かめます（`table.html` が作り直しと同じかも確かめます）。
+  入力のある行（`stdin`）は、日本語のほうは Ruby への変換だけを確かめます。
+- 日本語のプログラムは、日本語モードが書き出す標準の形（字下げと行末の `:`）で書きます。共通テストの問題は写しません（記法をまねた自作の例だけ）。
+
+```bash
+node assignments/src/hs-ja-python/build.mjs    # table.json → table.html
+node assignments/src/hs-ja-python/render.mjs   # out/hs-ja-python.pdf と out/preview/page-<N>.png（2 枚に収まらなければ止まる）
+```
 
 ## 生徒向けの単元の入口
 
