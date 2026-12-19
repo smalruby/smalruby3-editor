@@ -113,6 +113,7 @@ smalruby3-editor の機能ドキュメントは **ユーザーストーリー単
 - [`github-presence/`](github-presence/) — GitHub のリポジトリの見た目（英語と日本語の README の画像・説明・topics・social preview の案と撮り直し方）
 - [`discussions/`](discussions/) — GitHub Discussions（Feedback・Announcements・ADR・General）の使いかた・id・ラベル。置き場は smalruby3-editor だけ
 - [`seo/`](seo/) — 検索から人を集める（検索に載せるページの一覧・狙う検索語・`<head>` の決まり・sitemap と robots.txt・Search Console・GA4 での確かめ方）
+- [`ads/`](ads/) — Google 検索広告を出すかの検討の材料（Ad Grants の条件・狙う語・広告の文・飛び先と計測・費用と効果の見込み・設定の手順）
 - [`docs-site/`](docs-site/) — `docs/` の先生と学習者向けのページを smalruby.app の「使い方」（`/guide/`）として公開するしくみ（ビルド・URL・リンクの付けかえ）
 - [`school-setup/`](school-setup/) — 学校で導入するときの設定（通信を許可する宛先・Google の管理コンソール・Chrome のポリシー・Microsoft Entra ID）。学校の管理者に伝える表
 - [`architecture-overview.md`](architecture-overview.md) — モノレポ全体のアーキテクチャ概要 (パッケージ・インフラ・gem の関係 1 枚図)
