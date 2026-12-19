@@ -855,9 +855,10 @@ class MenuBar extends React.Component {
                     onRequestClose={this.props.onRequestCloseAbout}
                 >
                     {/* === Smalruby: Start of help menu === */}
-                    {/* Tutorials / Debug live here instead of as menu-bar buttons so
-                        they stay out of sight until someone looks for help. The order
-                        and the dividers come from HELP_MENU_SECTIONS (lib/help-menu.js). */}
+                    {/* Tutorials / Debug live here instead of as upstream's menu-bar
+                        buttons (Tutorials also has a button next to Lessons, like the
+                        textbook). The order and the dividers come from
+                        HELP_MENU_SECTIONS (lib/help-menu.js). */}
                     {arrangeHelpMenu(this.buildHelpMenuItems(onClickAbout)).map(section => (
                         <MenuSection key={section[0].id || section[0].title}>
                             {section.map(itemProps => (
@@ -1343,7 +1344,8 @@ class MenuBar extends React.Component {
                     {/* === Smalruby: Start of help menu === */}
                     {/* upstream renders the Tutorials and Debug buttons here (between two
                         dividers). Smalruby moves both into the "?" menu (buildAboutMenu),
-                        so this group and its leading divider are intentionally omitted. */}
+                        so this group and its leading divider are intentionally omitted.
+                        Tutorials comes back next to Lessons (tutorials button below). */}
                     {/* === Smalruby: End of help menu === */}
                     {/* === Smalruby: Start of lessons button === */}
                     {/* The Lessons button takes the place of upstream's Tutorials button. */}

@@ -77,6 +77,7 @@ upstream ではチュートリアルとデバッグはメニューバーのボ�
 | data-testid | 要素 | 説明 |
 |---|---|---|
 | `menu-bar-lessons` | div | 「レッスン」ボタン（レッスン表を開く） |
+| `menu-bar-tutorials` | div | 「チュートリアル」ボタン（「レッスン」の右。チュートリアル一覧を開く） |
 | `menu-bar-about` | div | 「?」ボタン（押すとメニューが開く） |
 | `menu-bar-help-tutorials` | li (`MenuItem`) | チュートリアル一覧を開く |
 | `menu-bar-help-debug` | li (`MenuItem`) | デバッグ画面を開く |
