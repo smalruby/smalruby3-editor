@@ -651,6 +651,7 @@ export default {
     'gui.classroom.todayLesson.postOnly': 'Google Classroomにとうこうする',
     'gui.classroom.todayLesson.applied': '✓ きょうのじゅぎょうです。',
     'gui.classroom.todayLesson.posted': 'Google Classroomにとうこうずみ',
+    'gui.classroom.todayLesson.appliedWithPosted': '{applied} ・ {posted}',
     'gui.classroom.todayLesson.confirmTitle': '「{name}」をきょうのじゅぎょうにしますか？',
     'gui.classroom.todayLesson.confirmPin': 'きょうのかだい（📌）にします。',
     'gui.classroom.todayLesson.confirmDate': 'じゅぎょうびを{from} → きょう{to}にかえます。',

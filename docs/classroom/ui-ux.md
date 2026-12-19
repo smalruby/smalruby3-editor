@@ -1596,6 +1596,7 @@ GTM のタグが、dataLayer の `event`（= `classroom_student`）を GA4 の�
   「…にし、トピックなしでGoogle Classroomに投稿しました（Google Classroomのトピックの権限が無いため）。」）。投稿だけ失敗したときは、今日の授業にしたことは残し、
   投稿のエラーをいつものエラーの欄に出す。
 - もう今日の授業になっている（📌 が付いていて授業日が今日）ときは、名前の右に「✓ 今日の授業です。12/14」と出し、［今日の授業にする］は出さない。
+  Google Classroom に投稿済みなら後ろに「 ・ Google Classroomに投稿済み」を足す（区切りは理由の行と同じく翻訳の文 `gui.classroom.todayLesson.appliedWithPosted` に入れ、英語は「 — 」）。
   Google の先生でまだ投稿していなければ、かわりに［Google Classroomに投稿する］を出す。押すと同じダイアログで、確定のボタンも
   ［Google Classroomに投稿する］になり、投稿は外せない（チェックのかわりに投稿する旨の行を出す）。
 - 左の「いまの課題」カード（参加コードと参加・提出の数）はそのまま残す。

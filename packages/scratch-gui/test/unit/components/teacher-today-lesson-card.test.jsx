@@ -229,6 +229,30 @@ describe('TeacherTodayLessonCard', () => {
         expect(byTestId('classroom-today-lesson-make')).not.toBeInTheDocument();
     });
 
+    const postedToday = () => ({
+        showGoogleWords: true,
+        todayId: '2',
+        suggestion: {
+            classroom: lesson('2', { sortDate: '2026-12-14', googlePostedAt: '2026-12-13T00:00:00Z' }),
+            reason: TODAY_LESSON_REASON.TODAY_POSTED,
+            previous: null,
+        },
+    });
+
+    test('already today\'s lesson and posted: the separator before "posted" is in the translation (R16)', () => {
+        renderCard(postedToday());
+        const applied = byTestId('classroom-today-lesson-applied');
+        expect(applied).toHaveTextContent("✓ This is today's lesson. 12/14 — Posted to Google Classroom");
+        expect(applied.textContent).not.toContain('・');
+    });
+
+    test('already today\'s lesson and posted: Japanese keeps its separator (R16)', () => {
+        renderCard(postedToday(), jest.fn(), { locale: 'ja', messages: jaMessages });
+        expect(byTestId('classroom-today-lesson-applied')).toHaveTextContent(
+            '✓ 今日の授業です。 12/14 ・ Google Classroomに投稿済み',
+        );
+    });
+
     test('already today\'s lesson but not posted: a Google teacher can still post it', () => {
         const today = lesson('2', { sortDate: '2026-12-14' });
         renderCard({

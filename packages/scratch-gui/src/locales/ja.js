@@ -629,6 +629,7 @@ export default {
     'gui.classroom.todayLesson.postOnly': 'Google Classroomに投稿する',
     'gui.classroom.todayLesson.applied': '✓ 今日の授業です。',
     'gui.classroom.todayLesson.posted': 'Google Classroomに投稿済み',
+    'gui.classroom.todayLesson.appliedWithPosted': '{applied} ・ {posted}',
     'gui.classroom.todayLesson.confirmTitle': '「{name}」を今日の授業にしますか？',
     'gui.classroom.todayLesson.confirmPin': '今日の課題（📌）にします。',
     'gui.classroom.todayLesson.confirmDate': '授業日を{from} → 今日{to}に変えます。',

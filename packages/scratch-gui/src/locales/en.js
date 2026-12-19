@@ -597,6 +597,7 @@ export default {
     'gui.classroom.todayLesson.postOnly': 'Post to Google Classroom',
     'gui.classroom.todayLesson.applied': "✓ This is today's lesson.",
     'gui.classroom.todayLesson.posted': 'Posted to Google Classroom',
+    'gui.classroom.todayLesson.appliedWithPosted': '{applied} — {posted}',
     'gui.classroom.todayLesson.confirmTitle': 'Make "{name}" today\'s lesson?',
     'gui.classroom.todayLesson.confirmPin': "It becomes today's assignment (📌).",
     'gui.classroom.todayLesson.confirmDate': 'The lesson date changes from {from} to today, {to}.',

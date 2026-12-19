@@ -124,6 +124,13 @@ const messages = defineMessages({
         description: "Line on the today's lesson card when the assignment is posted to Google Classroom (#3815)",
         id: 'gui.classroom.todayLesson.posted',
     },
+    appliedWithPosted: {
+        defaultMessage: '{applied} — {posted}',
+        description:
+            'The line on the today\'s lesson card that says it is today\'s lesson, with "posted" after it. ' +
+            'Put the separator that fits the language between them (#4269)',
+        id: 'gui.classroom.todayLesson.appliedWithPosted',
+    },
     fullscreen: {
         defaultMessage: 'Show on the full screen',
         description: 'Stream card button: shows the join code on the full screen for the class',
@@ -384,6 +391,15 @@ const TeacherTodayLessonCard = ({
         // 区切りは言語ごとに違うので、翻訳の文に入れる（英語に全角の「・」を混ぜない・#4269）。
         reasonText = intl.formatMessage(messages.reasonWithPrevious, { reason: reasonText, previous: last });
     }
+    let appliedText = intl.formatMessage(messages.applied);
+    if (date) appliedText = `${appliedText} ${shortDate(intl, date)}`;
+    if (showGoogleWords && posted) {
+        // 理由の行と同じく、区切りを翻訳の文に入れる（#4269 のレビュー）。
+        appliedText = intl.formatMessage(messages.appliedWithPosted, {
+            applied: appliedText,
+            posted: intl.formatMessage(messages.posted),
+        });
+    }
     return (
         <section className={styles.todayLessonCard} data-testid="classroom-today-lesson">
             {/* 1300×600 でストリームの左の列を押し出さないよう、題・名前・今日の授業の印を 1 行にする（R6）。 */}
@@ -400,9 +416,7 @@ const TeacherTodayLessonCard = ({
                 </button>
                 {applied ? (
                     <span className={styles.todayLessonApplied} data-testid="classroom-today-lesson-applied">
-                        {intl.formatMessage(messages.applied)}
-                        {date ? ` ${shortDate(intl, date)}` : null}
-                        {showGoogleWords && posted ? ` ・ ${intl.formatMessage(messages.posted)}` : null}
+                        {appliedText}
                     </span>
                 ) : null}
             </div>
