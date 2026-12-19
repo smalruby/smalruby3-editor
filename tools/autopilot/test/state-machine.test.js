@@ -133,6 +133,14 @@ test('I1(release-check): 🧭 トラッカーの Release Check は 🙋 を外�
     }
 });
 
+test('I3(release-check): トラッカーのリリース確認の区切り（Awaiting Continuation）は 🙋 を外すと release-check へ戻る（#4353）', () => {
+    const item = { issue: 1, status: 'In Progress', aiStatus: 'Awaiting Continuation', kind: 'EPIC', hitlLabel: true, labels: [TRACKING_LABEL] };
+    assert.equal(phaseForItem(item, {}), null, '🙋 の間は人間の番');
+    assert.equal(phaseForItem({ ...item, hitlLabel: false }, { continuation: { phase: 'release-check' } }), 'release-check');
+    assert.equal(phaseForItem({ ...item, hitlLabel: false }, {}), 'release-check');
+    assert.equal(isStuckCandidate({ ...item, hitlLabel: false }), false);
+});
+
 test('I2(release-check): 子が残る EPIC Decomposed のトラッカーは 🙋 を外しても動かない（PR のレビューはリリース確認で受ける・#2459）', () => {
     // 合図はトラッカーの 🙋 だけで、Release Check に入るまでは何もしない。子が残っているあいだに人間が
     // topic → develop の PR に書いたレビューは、目印で未対応だけを選ぶので、リリース確認の結果を受ける段で取りこぼさない

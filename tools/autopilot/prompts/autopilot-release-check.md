@@ -71,6 +71,53 @@ topic → develop の PR に人間が直接書いたレビュー・コメント�
   topic の無い EPIC の topic ブランチ（develop から作るだけ。2. の 2.・#3003）だけ。
 - 判断の純粋関数は `tools/autopilot/src/release-check.js`。目印の形はそこに合わせる。
 
+## 続きからの再開と区切り（時間契約・#4353）
+
+**最初に、続きのファイル `tmp/autopilot-continuation-$AUTOPILOT_ISSUE.md` があるかを見る。** あれば前の run が区切りで止まったので、
+先に読み、「完了済み」に書いた観点・確認・作った sub-issue・書いたコメントを**繰り返さない**（目印付きのコメントと sub-issue は
+GitHub にもう書いてある。0. で読み直して、二重に書かないことを確かめる）。「残タスク」と「次の一手」から続ける。
+続きのファイルが無ければ、いつもどおり 0. から始める。
+
+このフェーズの**実行上限は約60分**（soft-limit 52分）。soft-limit を過ぎると runner が「⏰ 残り約8分 …」の信号を 1 回だけ送る。
+受け取ったら（または自分で残りが僅かと判断したら）、新しい大きな作業（次の観点の確認・プレビューの通しの操作）を始めず、
+安全な区切りで止まる。最後まで済ませられる見込みがあれば、そのまま終えてよい（区切りは強制ではない）。
+
+区切りで止まるときは（形の正は `docs/autopilot/autonomous-contract.md` §2.5。implement・address-review と同じ）:
+
+1. 書きかけのコメント・sub-issue があれば、書き終えるか、書かずに「残タスク」へ回す（半分だけ書いたものを残さない）。
+2. `tmp/autopilot-continuation-$AUTOPILOT_ISSUE.md` を次の形で書く（既にあれば `iteration` を前回 +1 にする）。
+   このフェーズはコミットしない（`tmp/` は git の外。worktree に残り、次の run と daemon が読む）。
+
+   ```
+   <!-- autopilot-continuation issue=<N> phase=release-check iteration=<1 から> -->
+   ## 完了済み
+   - round <R> の観点のコメントを書いた / R1〜R3 を確かめた（OK 2・NG 1）/ #<sub-issue> を作った など
+
+   ## 残タスク
+   - R4〜R6 を確かめる / 結果のコメントを書く など
+
+   ## 次の一手
+   round <R> の <段（collect / verify / result）> の続き。<何から始めるか>
+
+   ## 継続して安全か
+   はい: <理由>
+   ```
+
+3. 区切りの結果を返す（daemon は 🙋 を付けずに、続きから release-check をもう一度始める。続けて区切った回数が上限を超えると Blocked）:
+
+   ```bash
+   cat > "$AUTOPILOT_RESULT_FILE" <<EOF
+   {"issue":$AUTOPILOT_ISSUE,"phase":"release-check","signal":"hitl",
+   "reason":"soft-limit でチェックポイント。tmp/autopilot-continuation-$AUTOPILOT_ISSUE.md に残タスクを記載。",
+   "summary":"チェックポイント: <ひとこと>","nextAiStatus":"Awaiting Continuation"}
+   EOF
+   echo AUTOPILOT_HITL
+   ```
+
+**区切らずに終えるとき**（`AUTOPILOT_DONE` / 人間の番の `AUTOPILOT_HITL` / `AUTOPILOT_ERROR`）は、結果ファイルを書く前に
+続きのファイルを消す（`rm -f tmp/autopilot-continuation-$AUTOPILOT_ISSUE.md`）。残すと、次の round の区切りで古い続きを読み、
+区切った回数も前の round から数えてしまう。
+
 ## 0. どちらの段かを決める
 
 topic → develop の PR に人間が直接書いたレビュー・コメントも、結果として受ける（#2459）。先に PR を探し、

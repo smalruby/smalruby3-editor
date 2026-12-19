@@ -171,6 +171,12 @@ function humanAction(it, ctx) {
             'AI が分解案をコメントに書いた。読んでよければゴーサイン（直してほしいときはコメントしてから）',
             delegateOk ? 'delegate' : 'open', delegateOk ? null : issueUrl, delegateOk ? [it.issue] : []), { proposalUrl: issueUrl });
     }
+    // リリース確認の区切り（#4353）: 分解済みの EPIC でも、🙋 の付いた継続待ちは「続きを始めてもらう」（planDelegate が受ける）
+    if (ai === 'Awaiting Continuation' && it.hitl && decomposed) {
+        return phase('final-check', r('go', '続きを始めてもらう', '🙋 を外す。AI がリリース確認を続きから進める',
+            'リリース確認を時間切れで区切った。続けてよいかのゴーサイン待ち',
+            delegateOk ? 'delegate' : 'open', delegateOk ? null : issueUrl, delegateOk ? [it.issue] : []));
+    }
     if (decomposed) {
         const go = kids.filter(goKid).sort((a, b) => a.issue - b.issue);
         const done = (sub.completed || 0) + '/' + (sub.total || 0);

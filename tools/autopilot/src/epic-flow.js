@@ -144,7 +144,8 @@ function mustFixPlan({ mustCount, round = 1, maxFixes = MAX_MUST_FIX_ROUNDS }) {
  *   🙋 なし（address-review が直す）/ `escalate` = Blocked + 🙋（`escalation` を返す）
  * - **address-review の自動の直し**（着手前が In Progress + Addressing Comments）で done →
  *   In Progress + Self-Reviewing + 🙋 なし（もう一度 review）
- * - **checkpoint**（Awaiting Continuation）→ 🙋 なしで続きを自動で再開（反復上限は既存のまま）
+ * - **checkpoint**（Awaiting Continuation）→ 🙋 なしで続きを自動で再開（反復上限は既存のまま）。
+ *   トラッカーのリリース確認（phase=release-check）の checkpoint は、EPIC の流れでなくても同じ（#4353）
  * - **想定外の 🙋**（EPIC の子の triage / discuss / decompose / review で `hitlKind` が許可外）→
  *   🙋 は残す（安全側）が `warnings` に `unexpected-hitl` を足す（daemon が決定待ちに載せる）
  * @param {object} result 検証済み結果
@@ -159,6 +160,12 @@ function resolveRunOutcome(result, ctx = {}) {
         phase: result && result.phase, priorStatus: ctx.priorStatus, priorAiStatus: ctx.priorAiStatus,
     });
     const base = { intents, hitl: hitlDesireFromResult(result), escalation: null, warnings: [], plan: null };
+    // トラッカーのリリース確認の区切り（#4353）: トラッカー自身の base は develop なので EPIC の流れには
+    // 入らないが、リリース確認の AI の回は人間を待たずに進める段なので、🙋 なしで続きを再開する
+    // （反復の上限は checkpoint の後処理のまま）
+    if (result && result.phase === 'release-check' && isCheckpointResult(result)) {
+        return { ...base, plan: 'continue', hitl: false };
+    }
     if (!result || !ctx.epicFlow) return base;
     const set = (pairs) => pairs.map(([field, value]) => ({ field, value }));
     if (result.phase === 'review' && result.signal === 'done' && Number.isInteger(result.mustCount)) {
