@@ -8,7 +8,7 @@ import { PLATFORM } from '../../../src/lib/platform';
 import { DEFAULT_MODE } from '../../../src/lib/settings/color-mode';
 import { lessonModeInitialState } from '../../../src/reducers/lesson-mode';
 import { menuInitialState } from '../../../src/reducers/menus';
-import { openLessonsLibrary } from '../../../src/reducers/modals';
+import { openLessonsLibrary, openTipsLibrary } from '../../../src/reducers/modals';
 import { LoadingState } from '../../../src/reducers/project-state';
 import { markTutorialSeen } from '../../../src/reducers/tutorial-onboarding';
 import { renderWithIntl } from '../../helpers/intl-helpers.jsx';
@@ -72,6 +72,28 @@ describe('MenuBar Lessons button', () => {
         container.querySelector('[data-testid="menu-bar-lessons"]').click();
         expect(store.getActions()).toContainEqual(markTutorialSeen());
         expect(store.getActions()).toContainEqual(openLessonsLibrary());
+    });
+
+    // Issue #4323: 教科書のメニューの並び（… 作品名／チュートリアル）にそろえ、レッスンの隣に置く
+    test('renders the Tutorials button right after the Lessons button', () => {
+        const { container } = renderMenuBar();
+        const lessons = container.querySelector('[data-testid="menu-bar-lessons"]');
+        const tutorials = container.querySelector('[data-testid="menu-bar-tutorials"]');
+        expect(tutorials).toBeTruthy();
+        expect(tutorials.getAttribute('aria-label')).toBe('Tutorials');
+        expect(tutorials.textContent).toBe('Tutorials');
+        expect(lessons.compareDocumentPosition(tutorials) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    test('opens the tutorial library when the Tutorials button is clicked', () => {
+        const store = buildStore();
+        const { container } = renderWithIntl(
+            <Provider store={store}>
+                <MenuBar onClickAbout={aboutItems} onOpenTipsLibrary={() => store.dispatch(openTipsLibrary())} />
+            </Provider>,
+        );
+        container.querySelector('[data-testid="menu-bar-tutorials"]').click();
+        expect(store.getActions()).toContainEqual(openTipsLibrary());
     });
 
     // Issue #1512: 「レッスンをはじめよう！」の吹き出しはどの端末にも出さない（はじめての人でも）

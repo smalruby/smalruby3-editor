@@ -1,7 +1,7 @@
 # メニューバー
 
 > **🔧 upstream 改良** — upstream にあるが Smalruby で機能を改良・拡張している
-> **改良点**: ① **Smalruby ロゴ**に置換（upstream の Scratch ロゴから）。② **クラスルーム** ボタン追加。③ **Smalrubot ファームウェア** メニュー追加。④ **バージョン更新通知** バナー追加。⑤ **設定** メニューにクラスルーム管理を追加。⑥ **チュートリアル / デバッグ** のボタンをメニューバーから外し、右上の **「?」メニュー** の項目にした。⑦ 最初の画面を教科書にそろえる（「クラス」は一度使ってから・授業の時間はようこその吹き出しを出さない。[`docs/design-system/textbook-layout.md`](../design-system/textbook-layout.md)）。
+> **改良点**: ① **Smalruby ロゴ**に置換（upstream の Scratch ロゴから）。② **クラスルーム** ボタン追加。③ **Smalrubot ファームウェア** メニュー追加。④ **バージョン更新通知** バナー追加。⑤ **設定** メニューにクラスルーム管理を追加。⑥ **チュートリアル / デバッグ** を右上の **「?」メニュー** の項目にした（チュートリアルは、教科書にそろえて「レッスン」の右のボタンにも置く）。⑦ 最初の画面を教科書にそろえる（「クラス」は一度使ってから・授業の時間はようこその吹き出しを出さない。[`docs/design-system/textbook-layout.md`](../design-system/textbook-layout.md)）。
 
 ## 概要
 
@@ -31,7 +31,7 @@
 | 共有 / 見る ボタン | upstream の Scratch アカウント機能（Smalruby では削減）|
 | バージョン更新通知 | 新バージョン検出時にバナー表示（Smalruby 独自）|
 | レッスン ボタン | レッスン表を開く（Smalruby 独自。upstream の「チュートリアル」ボタンの場所。[`docs/lessons/`](../lessons/)）|
-| 「?」メニュー（右端） | チュートリアル / デバッグ / 不具合を知らせる / フィードバックを送信 / ウェルカムをもう一度見る / スモウルビーについて / プライバシーポリシー / バージョン（Smalruby 独自構成。upstream はチュートリアル・デバッグをメニューバーのボタンとして出す）|
+| 「?」メニュー（右端） | チュートリアル / デバッグ / 不具合を知らせる / フィードバックを送信 / ウェルカムをもう一度見る / スモウルビーについて / プライバシーポリシー / バージョン（Smalruby 独自構成。upstream はチュートリアル・デバッグをメニューバーのボタンとして出す。Smalruby はチュートリアルだけ、メニューバーの「レッスン」の右にもボタンを置く）|
 
 ### 設定メニュー
 
@@ -67,7 +67,7 @@
 - **よく使うヘルプを上に**: 「?」を開く人は困っていることが多いので、チュートリアル・デバッグを一番上に置く。
 - **不具合を知らせるは別のまとまり**: ヘルプとは目的が違い、押しまちがえると画面が開くので、区切り線で分ける。
 - **スモウルビーのことは下に、バージョンは一番下**: ふだんは使わない情報なので下にまとめる。バージョンは不具合を知らせるときに見る情報なので、ほかのアプリと同じく一番下に置く。
-upstream ではチュートリアルとデバッグはメニューバーのボタン（「編集」の右）だが、Smalruby はふだん目に入らないよう「?」の中に置く（レッスン機能がチュートリアルの役目を引き継ぐため。`docs/lessons/` 参照）。押したときの動きは upstream のボタンと同じ（チュートリアル一覧 `tips-library` / デバッグ画面 `debug-modal` を開く）。
+upstream ではチュートリアルとデバッグはメニューバーのボタン（「編集」の右）だが、Smalruby はふだん目に入らないよう「?」の中に置く（レッスン機能がチュートリアルの役目を引き継ぐため。`docs/lessons/` 参照）。ただしチュートリアルは、教科書のメニューの並び（設定／ファイル／編集／作品名／チュートリアル）にそろえるため、メニューバーの「レッスン」の右にもボタン（`menu-bar-tutorials`）を置く（[`docs/design-system/textbook-layout.md`](../design-system/textbook-layout.md)）。押したときの動きは upstream のボタンと同じ（チュートリアル一覧 `tips-library` / デバッグ画面 `debug-modal` を開く）。
 
 - `?tutorial=<urlId>` で直接チュートリアルを開く経路はそのまま動く（[`docs/tutorial/`](../tutorial/)）。
 - SP / iPad の `MobileGui` にはもともとチュートリアル / デバッグのボタンは無い（ドロワーの「ヘルプ」は「スモウルビーについて」「ウェルカムをもう一度見る」「不具合を報告」のみ）。
@@ -77,6 +77,7 @@ upstream ではチュートリアルとデバッグはメニューバーのボ�
 | data-testid | 要素 | 説明 |
 |---|---|---|
 | `menu-bar-lessons` | div | 「レッスン」ボタン（レッスン表を開く） |
+| `menu-bar-tutorials` | div | 「チュートリアル」ボタン（「レッスン」の右。チュートリアル一覧を開く） |
 | `menu-bar-about` | div | 「?」ボタン（押すとメニューが開く） |
 | `menu-bar-help-tutorials` | li (`MenuItem`) | チュートリアル一覧を開く |
 | `menu-bar-help-debug` | li (`MenuItem`) | デバッグ画面を開く |
@@ -131,7 +132,7 @@ upstream ではチュートリアルとデバッグはメニューバーのボ�
 | `packages/scratch-gui/src/components/menu-bar/menu-bar.jsx` | メニューバー本体（Smalruby マーカー多数）|
 | `packages/scratch-gui/src/components/menu-bar/menu-bar.css` | スタイル（mobile-ui 用 `max-height: 800px` 圧縮も含む）|
 | `packages/scratch-gui/src/components/menu-bar/settings-menu.jsx` | 設定メニュー（Smalruby のクラスルーム管理を含む）|
-| `packages/scratch-gui/src/containers/menu-bar-hoc.jsx` | メニューバー HOC（「?」メニューのチュートリアル項目用 `onOpenTipsLibrary`、「レッスン」ボタン用 `onOpenLessonsLibrary` / `lessonModeActive` を供給）|
+| `packages/scratch-gui/src/containers/menu-bar-hoc.jsx` | メニューバー HOC（「?」メニューのチュートリアル項目とメニューバーの「チュートリアル」ボタン用 `onOpenTipsLibrary`、「レッスン」ボタン用 `onOpenLessonsLibrary` / `lessonModeActive` を供給）|
 | `packages/scratch-gui/src/components/gui/gui.jsx` | 「?」メニューの「スモウルビーについて」「ウェルカムをもう一度見る」「不具合を知らせる」の定義（about menu マーカー）|
 | `packages/scratch-gui/src/lib/help-menu.js` | 「?」メニューの並びと区切り（`HELP_MENU_SECTIONS`）・バージョンの表示（`shortVersion`）|
 | `packages/scratch-gui/src/components/language-selector/` | 言語選択 |
