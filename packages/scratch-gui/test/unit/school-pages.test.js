@@ -413,7 +413,10 @@ describe('school pages (school/src/build.mjs)', () => {
 
         test.each(pages)('%s lets the method and the port wrap only between words in print', (_name, html) => {
             const css = printCss(html);
-            expect(css).toContain('.hosts td.nowrap{white-space:normal}');
+            // 折り返してよいのは wordsHtml で語を包んだセルだけ。Google の権限の表の 1 列目（td.nowrap）は印刷でも
+            // 折り返さない（「（先生だ／け）」と割れないように）
+            expect(css).toContain('.hosts td.nowrap:has(.word){white-space:normal}');
+            expect(css).not.toContain('.hosts td.nowrap{white-space:normal}');
             expect(css).toContain('.hosts .word{white-space:nowrap}');
             // 画面では 1 行のまま（印刷の CSS の外で .nowrap を外さない）
             expect(html).toContain('.nowrap{white-space:nowrap}');

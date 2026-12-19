@@ -66,7 +66,7 @@ button.btn{font-family:inherit;cursor:pointer}
 .copied{font-size:12px;font-weight:700;color:#0A8562;margin:0;padding:0 10px}.copied:empty{display:none}
 .copied.warn{background:#FEF3E5;color:#7A4D1F;font-weight:400;padding:6px 10px;overflow-wrap:anywhere}
 .mail pre{margin:0;padding:12px 14px;font:13px/1.6 Menlo,Consolas,"Noto Sans JP",monospace;white-space:pre-wrap;max-height:360px;overflow:auto}
-@media print{button,a.btn,.mail-btns,.copied,.entry,.card-foot,.swipe{display:none}.mail pre{max-height:none}.chip input:not(:checked)+span{display:none}.head{-webkit-print-color-adjust:exact;print-color-adjust:exact}.toc{display:none}.cards{display:block}.card{break-inside:avoid;margin:0 0 8px}.scroll{overflow:visible}table.net,.hosts{min-width:0}.hosts{font-size:11px}.hosts th{font-size:11px}.hosts code{font-size:10px}.hosts th,.hosts td{padding:5px 4px}.hosts .use{min-width:8em}.hosts .pill{font-size:10px;padding:1px 6px}.hosts td.nowrap{white-space:normal}.hosts .word{white-space:nowrap}}
+@media print{button,a.btn,.mail-btns,.copied,.entry,.card-foot,.swipe{display:none}.mail pre{max-height:none}.chip input:not(:checked)+span{display:none}.head{-webkit-print-color-adjust:exact;print-color-adjust:exact}.toc{display:none}.cards{display:block}.card{break-inside:avoid;margin:0 0 8px}.scroll{overflow:visible}table.net,.hosts{min-width:0}.hosts{font-size:11px}.hosts th{font-size:11px}.hosts code{font-size:10px}.hosts th,.hosts td{padding:5px 4px}.hosts .use{min-width:8em}.hosts .pill{font-size:10px;padding:1px 6px}.hosts td.nowrap:has(.word){white-space:normal}.hosts .word{white-space:nowrap}}
 `;
 
 // A host name longer than this may wrap (the S3 buckets). The others stay on one line: splitting every host
