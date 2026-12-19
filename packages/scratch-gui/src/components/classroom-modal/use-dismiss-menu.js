@@ -13,7 +13,8 @@ import useEscapeLayer from './use-escape-layer.js';
  * outside, or the click after the close opens it again), and pass the toggle as
  * `options.opener` for the focus.
  * @param {boolean} open - whether the menu is open
- * @param {Function} setOpen - state setter of `open`
+ * @param {Function} setOpen - state setter of `open`, or a function that closes the menu when
+ *     called with `false` (when the parent owns the open state, e.g. the notification panel)
  * @param {object|Array<object>} refs - ref of the element holding the toggle and the list, or refs of the parts
  * @param {object} [options] - options
  * @param {?(object|Function)} [options.opener] - what gets the focus after Escape (default: the
