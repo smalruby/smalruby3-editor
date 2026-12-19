@@ -194,7 +194,14 @@ describe('共通テストの形の練習問題', () => {
                 for (let k = 0; k < b.choices.length; k++) {
                     if (k === b.answer) continue;
                     const src = sourceOf(set, { program: fill(set.program, set.blanks, { [b.key]: k }) });
-                    expect({ key: b.key, choice: b.choices[k], out: await runJa(join(src)) }).not.toEqual({
+                    const out = await runJa(join(src));
+                    // 選択肢も、日本語モードで動かして確かめられるプログラムにする（変換できないものを素通りさせない）
+                    expect({ key: b.key, choice: b.choices[k], converts: out !== null }).toEqual({
+                        key: b.key,
+                        choice: b.choices[k],
+                        converts: true,
+                    });
+                    expect({ key: b.key, choice: b.choices[k], out }).not.toEqual({
                         key: b.key,
                         choice: b.choices[k],
                         out: set.output,
@@ -240,6 +247,11 @@ describe('共通テストの形の練習問題', () => {
                     for (let k = 0; k < b.choices.length; k++) {
                         if (k === b.answer) continue;
                         const out = await runJa(join(extendSource(set, item, { [b.key]: k })));
+                        expect({ key: b.key, choice: b.choices[k], converts: out !== null }).toEqual({
+                            key: b.key,
+                            choice: b.choices[k],
+                            converts: true,
+                        });
                         expect({ key: b.key, choice: b.choices[k], out }).not.toEqual({
                             key: b.key,
                             choice: b.choices[k],
