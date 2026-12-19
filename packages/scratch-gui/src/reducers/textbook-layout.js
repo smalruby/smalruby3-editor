@@ -11,6 +11,7 @@
  *
  * 既定（はじめて開いた端末）はどれも false で、教科書と同じ画面になる。
  */
+import { showPalette } from './palette-visibility.js';
 
 const SET_HANDY_FEATURES = 'scratch-gui/textbook-layout/SET_HANDY_FEATURES';
 const SET_MOBILE_GUI = 'scratch-gui/textbook-layout/SET_MOBILE_GUI';
@@ -95,6 +96,16 @@ const setHandyFeatures = (on) => ({ type: SET_HANDY_FEATURES, on });
 const setMobileGui = (on) => ({ type: SET_MOBILE_GUI, on });
 
 /**
+ * スマホの画面を抜けるとき（PC モードに切りかえた・画面を広げた）に出す action。
+ * スマホの画面ではパレットをたたむ ◀ がいつも出るが、便利な機能が切の PC の画面には ◀ も ▶ も無い。
+ * たたんだまま抜けると開けなくなるので、そのときはパレットを開く。
+ * @param {boolean} handyFeatures - 「便利な機能を使ってみる」が入か。
+ * @returns {Array<object>} 順に dispatch する action。
+ */
+const leaveMobileGuiActions = (handyFeatures) =>
+    handyFeatures ? [setMobileGui(false)] : [setMobileGui(false), showPalette()];
+
+/**
  * パレットをたたむ ◀・カメラ・バックパックを出すか。PC の画面では「便利な機能を使ってみる」が入のときだけ、
  * スマホの画面ではいつも出す（教科書に無く、パレットをたたんでコードの場所を空けるため）。
  * @param {object} state - Redux の state。
@@ -109,6 +120,7 @@ export {
     reducer as default,
     initialState as textbookLayoutInitialState,
     detectTextbookLayout,
+    leaveMobileGuiActions,
     selectHandyFeaturesShown,
     setHandyFeatures,
     setMobileGui,

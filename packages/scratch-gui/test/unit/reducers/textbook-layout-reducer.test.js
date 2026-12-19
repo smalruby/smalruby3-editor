@@ -1,7 +1,9 @@
+import { showPalette } from '../../../src/reducers/palette-visibility.js';
 import reducer, {
     CLASSROOM_USED_KEY,
     HANDY_FEATURES_KEY,
     detectTextbookLayout,
+    leaveMobileGuiActions,
     selectHandyFeaturesShown,
     setHandyFeatures,
     setMobileGui,
@@ -68,5 +70,17 @@ describe('selectHandyFeaturesShown', () => {
 
     test('hides them when the state is not there yet', () => {
         expect(selectHandyFeaturesShown({ scratchGui: {} })).toBe(false);
+    });
+});
+
+describe('leaveMobileGuiActions', () => {
+    test('opens the folded palette when the PC screen has no handle to open it', () => {
+        // Folded on the phone screen, then the PC mode is chosen with the handy features off:
+        // the PC screen hides the handle, so the palette would stay folded.
+        expect(leaveMobileGuiActions(false)).toEqual([setMobileGui(false), showPalette()]);
+    });
+
+    test('leaves the palette as it is when the PC screen shows the handle', () => {
+        expect(leaveMobileGuiActions(true)).toEqual([setMobileGui(false)]);
     });
 });
