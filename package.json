@@ -63,7 +63,7 @@
     "dotenv": "^17.2.3",
     "globals": "16.5.0",
     "husky": "8.0.3",
-    "npm": "12.2.1",
+    "npm": "12.2.3",
     "serialport": "^13.0.0",
     "ts-node": "10.9.2"
   },
@@ -77,6 +77,10 @@
     "postcss-simple-vars": "7.0.1",
     "monaco-editor": {
       "dompurify": "3.5.1"
+    },
+    "format-message-cli": {
+      "flatted": "3.4.4",
+      "tmp": "0.2.7"
     }
   }
 }
