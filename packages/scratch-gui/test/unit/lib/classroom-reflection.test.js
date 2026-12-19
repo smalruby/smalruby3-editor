@@ -1,6 +1,7 @@
 /* eslint-env jest */
 import {
     descriptionFirstLine,
+    reflectionBadgeStatus,
     reflectionErrorState,
     reflectionProgramImages,
     reflectionSlidesOf,
@@ -221,5 +222,23 @@ describe('reflectionErrorState (#3816)', () => {
         expect(reflectionErrorState({ status: 404 })).toBe('ended');
         expect(reflectionErrorState({ status: 500 })).toBe('failed');
         expect(reflectionErrorState(new Error('x'))).toBe('failed');
+    });
+});
+
+// 見出しの札は、作品を出したかで決める（#4270）。出していない回は、本文と下の小さな画像と同じ「未提出」にそろえ、
+// 授業日が過ぎた回も今日の課題（📌）も「取り組み中」「まだ」を出さない。出した回は状態のまま。
+describe('reflectionBadgeStatus (#4270)', () => {
+    test('a lesson without a submission reads "not submitted", whether joined or not, past or today', () => {
+        expect(reflectionBadgeStatus({ status: 'inProgress', submitted: false })).toBe('notSubmitted');
+        expect(reflectionBadgeStatus({ status: 'todo', submitted: false })).toBe('notSubmitted');
+    });
+
+    test('a submitted or returned lesson keeps its status', () => {
+        expect(reflectionBadgeStatus({ status: 'submitted', submitted: true })).toBe('submitted');
+        expect(reflectionBadgeStatus({ status: 'returned', submitted: true })).toBe('returned');
+    });
+
+    test('no slide reads "not submitted"', () => {
+        expect(reflectionBadgeStatus(null)).toBe('notSubmitted');
     });
 });

@@ -2709,6 +2709,7 @@ export default {
     'gui.classroom.classAssignments.status.inProgress': 'Working',
     'gui.classroom.classAssignments.status.submitted': 'Submitted',
     'gui.classroom.classAssignments.status.returned': 'Returned',
+    'gui.classroom.classAssignments.status.notSubmitted': 'Not submitted',
     'gui.classroom.classAssignments.noTopic': 'No topic',
     'gui.classroom.classAssignments.confirm.title': 'Move to “{name}”?',
     'gui.classroom.classAssignments.confirm.body':
