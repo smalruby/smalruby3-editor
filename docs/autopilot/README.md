@@ -480,6 +480,10 @@ worker が自分だけでは進められないもの（Google Cloud のコンソ
     `.claude/rules/human-wait.md` の「セッションで作業するとき」の形（In Progress・AI Status 空・🙋 を外す）で引き取り、
     済んだら Sprint Backlog・🙋 なしに戻して autopilot に返す。
   - **✨ AI のおすすめで進めて**（worker が `fallback` を書いたときだけ）: 頼みを取り下げ、代わりの案を答えとして渡して 🙋 を外す。
+  - **ホストに頼む**（`kind:"host"`・人間の作業の黄土の札「🖥 ホストに頼む」・#4239）: コンテナだけではやらないほうがよい作業を、
+    指示書（`notes/host-handoff/<名前>/INSTRUCTIONS.md`）でホストの Claude に頼む。Issue のコメントに指示書のパスと sha256 が出る。
+    「ホストに頼む」でホストの Claude に貼るプロンプト（sha256 を照らす・指示書の全文と行うコマンドを先に人間に見せる）を見せてコピーし、
+    ホストで `RESULT.md` ができたら「済んだ」を押す。それまでその Issue は止まる。手順の正は `.claude/rules/host-handoff.md` の「autopilot の worker から頼む」。
 - 判断は `contract.js`（`validateAssist`）・`phases.js`（`assistToQuestions` / `renderAssistComment` / `assistAnswerLines`）・
   `monitor-inbox.js`（`inboxModel` の `assists`）・`monitor-assist.js`（札と引き継ぎの文）。見た目は `design-system.md` の「🤝 手伝ってほしい」。
 
