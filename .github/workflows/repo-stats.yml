@@ -1,0 +1,106 @@
+name: repo-stats
+
+# smalruby3-editor の star と訪問（views・clones・参照元・よく見られるページ）を毎日取り、
+# repo-stats ブランチの stats.json に貯める。GitHub の traffic の API は 14 日分しか残らないため。
+# 集計は scripts/repo-stats/repo-stats.mjs（ローカルでも動く）。詳細は docs/repo-stats/README.md。
+#
+# traffic の API は「Administration: read」の権限が要る。GITHUB_TOKEN と Bot（GitHub App）では読めないので、
+# smalruby3-editor だけを読む fine-grained PAT を secret の REPO_STATS_TOKEN に置く。
+# 無いときは star だけを記録する。
+
+on:
+  schedule:
+    # 毎日 20:30 UTC = 05:30 JST
+    - cron: '30 20 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/repo-stats/**'
+      - '.github/workflows/repo-stats.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "${{ github.workflow }} @ ${{ github.event_name == 'pull_request' && github.head_ref || 'collect' }}"
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Test the repo-stats script
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+      - name: Test
+        run: node --test scripts/repo-stats/repo-stats.test.mjs
+
+  collect:
+    name: Record the stars and the traffic
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-26.04
+    permissions:
+      # repo-stats ブランチへの push（ルールセットは develop にだけ掛かる）
+      contents: write
+      # 失敗したときの知らせの Issue
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Prepare the data branch
+        id: prepare
+        run: |
+          if git ls-remote --exit-code --heads origin repo-stats >/dev/null; then
+            git fetch --depth=1 origin repo-stats:refs/remotes/origin/repo-stats
+            git worktree add -B repo-stats stats-data origin/repo-stats
+          else
+            # 初回: データだけを持つ、develop と履歴を共有しないブランチを作る
+            git worktree add --orphan -b repo-stats stats-data
+          fi
+
+      - name: Collect
+        env:
+          GH_TOKEN: ${{ secrets.REPO_STATS_TOKEN }}
+        run: node scripts/repo-stats/repo-stats.mjs collect stats-data/stats.json
+
+      # traffic で失敗しても、取れた star は残す
+      - name: Write the summary and push
+        if: always() && steps.prepare.outcome == 'success'
+        working-directory: stats-data
+        run: |
+          [ -f stats.json ] || { echo "stats.json was not written"; exit 0; }
+          node ../scripts/repo-stats/repo-stats.mjs summary stats.json > README.md
+          git add stats.json README.md
+          if git diff --cached --quiet; then
+            echo "No change"
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -q -m "chore(stats): record $(date -u +%F)"
+          git push origin repo-stats
+
+      - name: Open or update the alert issue
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TITLE="[repo-stats] star と訪問の記録に失敗した"
+          REPO="${{ github.repository }}"
+          RUN_URL="${{ github.server_url }}/$REPO/actions/runs/${{ github.run_id }}"
+          BODY="repo-stats の workflow が失敗した: $RUN_URL
+
+          よくある原因は、secret の REPO_STATS_TOKEN（fine-grained PAT）の期限切れ・権限の不足（Administration: read）。
+          直し方は docs/repo-stats/README.md の「トークン」。traffic の API は 14 日分しか残らないので、早めに直す。"
+          NUMBER=$(gh issue list --repo "$REPO" --state open --search "\"$TITLE\" in:title" --json number -q '.[0].number')
+          if [ -n "$NUMBER" ]; then
+            gh issue comment "$NUMBER" --repo "$REPO" --body "$BODY"
+          else
+            gh issue create --repo "$REPO" --title "$TITLE" --body "$BODY"
+          fi

@@ -602,7 +602,7 @@ const ControlFlowHandlers = {
      */
     _loopForm(node) {
         return {
-            modifier: !node.closingLoc && !node.isBeginModifier(),
+            modifier: !node.endKeywordLoc && !node.isBeginModifier(),
             doKeyword: !!node.doKeywordLoc,
         };
     },

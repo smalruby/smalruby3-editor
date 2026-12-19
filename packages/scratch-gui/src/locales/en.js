@@ -2,6 +2,22 @@ import { en as activityDiagramMessages } from '../lib/lessons/activity-diagram/a
 import { en as lessonsMessages } from '../lib/lessons/lessons.locale.js';
 
 export default {
+    'gui.computerFile.writeBlocked':
+        'This computer does not allow saving directly to files, so the project will be downloaded instead. From now on, "Save to your computer" downloads the project in this browser.',
+    'gui.computerFile.saveFailed': 'Could not save the project to the file. Your project has not been saved yet.',
+    'gui.computerFile.overwriteConflict':
+        'The file was changed somewhere else (in another tab or app). Do you want to overwrite it with this project?',
+    'gui.computerFile.autoSaveConflict':
+        'The file was changed somewhere else (in another tab or app), so automatic saving has stopped. To overwrite the file, click "Save directly". To keep both, use "Save to your computer".',
+    'gui.computerFile.autoSaveMissing':
+        'The file was not found (it may have been moved, renamed or deleted), so automatic saving has stopped. Use "Save to your computer" to save the project.',
+    'gui.computerFile.autoSaveFailed':
+        'Could not save the project to the file, so automatic saving has stopped. Your project has not been saved yet. Click "Save directly" to try again, or use "Save to your computer".',
+    'gui.computerFile.needsPermission': 'Click to allow saving to the file and save the project.',
+    'gui.computerFile.autoSaveStopped': 'Automatic saving has stopped. Click to save the project now.',
+    'gui.computerFile.overwriteTitle': 'Overwrite the file',
+    'gui.computerFile.overwriteButton': 'Overwrite',
+    'gui.computerFile.overwriteCancel': 'Cancel',
     'gui.sharedMessages.meshV1AutoMigrated':
         'The legacy Mesh service has ended. The blocks in this project have been automatically replaced with the new Mesh blocks. Please verify that it works as expected.',
     'gui.sharedMessages.meshV1BackpackAutoMigrated':
@@ -376,6 +392,8 @@ export default {
     'gui.classroom.submitConfirm.resubmit': 'Submit again',
     'gui.classroom.submitDone.title': 'Your project is submitted ✓',
     'gui.classroom.submitDone.continue': 'Continue',
+    'gui.classroom.submitDone.backToToday': "Back to today's assignment",
+    'gui.classroom.submitDone.backToTodayNote': '"{name}"',
     'gui.classroom.teacherDashboard.logout': 'Logout',
     'gui.classroom.teacherDashboard.studentCountSuffix': ' students',
     'gui.classroom.teacherDetail.archive': 'Archive',
@@ -429,6 +447,8 @@ export default {
     'gui.classroom.error.title': 'An error occurred',
     'gui.classroom.error.joinTitle': 'Could not join',
     'gui.classroom.error.switchSeatTitle': 'Could not switch seats',
+    'gui.classroom.error.switchSeatNoJoinCode':
+        'This assignment has no join code now, so you cannot pick your seat again here. Please tell your teacher your seat number.',
     'gui.classroom.error.seatTaken': 'This seat is already taken. Please choose a different seat.',
     'gui.classroom.error.sessionExpired': 'Your session has expired. Please rejoin the classroom.',
     'gui.classroom.sessionExpiredBanner': 'Session expired.',
@@ -469,6 +489,10 @@ export default {
         'Something went wrong on the server. Please wait a moment and try again.',
     'gui.classroom.serverError.httpStatus':
         'The server answered with an error ({status}). Please wait a moment and try again.',
+    'gui.classroom.notifications.classroomNotFound':
+        'The assignment in this notification could not be found. It may have been deleted, or you may no longer manage it.',
+    'gui.classroom.notifications.classroomArchived':
+        'The assignment in this notification is archived. Restore it from the archive to open it.',
     'gui.classroom.error.goToLogin': 'Go to login screen',
     'gui.classroom.error.goToJoin': 'Go to join screen',
     'gui.classroom.teacherDetail.openSubmission': 'Open in Smalruby',
@@ -534,6 +558,23 @@ export default {
     'gui.classroom.board.tagCleared': 'Cleared {cleared}',
     'gui.classroom.board.tagUnreturned': 'Not returned {count}',
     'gui.classroom.board.currentTitle': 'Current assignment',
+    'gui.classroom.board.tagNow': 'Now {count}',
+    'gui.classroom.board.pin': "Make it today's assignment",
+    'gui.classroom.board.pinExpired': "An assignment past its retention date cannot be today's assignment",
+    'gui.classroom.board.unpin': "Stop making it today's assignment",
+    'gui.classroom.board.pinToday': 'Today',
+    'gui.classroom.board.legendPin': "📌 = today's assignment (press to set, press again to unset)",
+    'gui.classroom.board.legendNow': 'Now N = students who have the assignment open (within an hour)',
+    'gui.classroom.board.pinnedToast': 'Today\'s assignment is now "{name}"',
+    'gui.classroom.board.unpinnedToast': "Today's assignment is no longer set",
+    'gui.classroom.board.todayTitle': "Today's assignment",
+    'gui.classroom.board.tabNow': 'Now',
+    'gui.classroom.board.nowLead':
+        'Which assignment each seat has open now (within an hour). Press a seat to see it.',
+    'gui.classroom.board.nowFailed': 'Could not read where the students are. It is read again in 30 seconds.',
+    'gui.classroom.board.nowSeat': 'Seat {seat}',
+    'gui.classroom.board.nowLegendEntry': '{name} ({count})',
+    'gui.classroom.board.nowLegendNone': '— = not open',
     'gui.classroom.board.currentEmpty': 'No assignments yet. Create one with "+ Create" on the Classwork tab.',
     'gui.classroom.board.currentCounts': 'Joined {joined} of {capacity} · Submitted {submitted}',
     'gui.classroom.board.currentCountsLesson': 'Joined {joined} of {capacity} · Cleared {cleared}',
@@ -821,7 +862,9 @@ export default {
     'gui.classroom.classSettings.archiveConfirmYes': 'Yes, archive',
     'gui.classroom.classSettings.archiveConfirmNo': 'Keep the class',
     'gui.classroom.board.archivedToggle': 'Archived assignments ({count})',
+    'gui.classroom.board.laterToggle': 'Upcoming assignments ({count})',
     'gui.classroom.board.archivedExpires': 'Kept until {date}',
+    'gui.classroom.board.retentionExpired': 'Past retention date',
     'gui.classroom.board.restore': 'Restore',
     'gui.classroom.board.downloadClass': 'Download all submissions',
     'gui.classroom.shared.levelElementary': 'Elementary school',
@@ -2173,6 +2216,7 @@ export default {
     'gui.rubyTab.dnclArrayIndexHint':
         '{access} reads past the end of the array. In the Japanese tab of Smalruby, array indices start at 0 (the first element is {array}[0] and the last is {array}[{last}]). If the problem counts from 1, shift the index by 1, like {fixed}, or write "すべての配列の添字は 1 から始まる。" at the top of the program (the menu "A problem whose indices start at 1" writes it).',
     'gui.rubyToolbar.copyProblemForm': 'Copy with line numbers and rules',
+    'gui.rubyToolbar.changeProblemSettings': 'Change the rules of the problem…',
     'gui.rubyToolbar.autoCorrectSwitch': 'Auto-correct',
     'gui.rubyToolbar.rulesSwitch': 'Line numbers and rules',
     'gui.rubyToolbar.rulesSwitchTitle': 'Show the line numbers and the rules, in the form of the test questions',
@@ -2629,6 +2673,55 @@ export default {
     'gui.commandList.category.sensing': 'Sensing',
     'gui.commandList.lessonNote': 'Only the commands of this challenge are shown.',
     'gui.commandList.category.koshien': 'Smalruby Koshien',
+    'gui.classroom.stepBand.chooseAssignment': '③ Choose an assignment',
+    'gui.classroom.classAssignments.status.todo': 'Not yet',
+    'gui.classroom.classAssignments.status.inProgress': 'Working',
+    'gui.classroom.classAssignments.status.submitted': 'Submitted',
+    'gui.classroom.classAssignments.status.returned': 'Returned',
+    'gui.classroom.classAssignments.noTopic': 'No topic',
+    'gui.classroom.classAssignments.confirm.title': 'Move to “{name}”?',
+    'gui.classroom.classAssignments.confirm.body':
+        'You have not submitted your work for “{name}”. If you move, your current work will be closed.',
+    'gui.classroom.classAssignments.confirm.bodySubmitted':
+        'The changes to your work for “{name}” since you submitted it are not submitted yet. If you move, your current work will be closed.',
+    'gui.classroom.classAssignments.confirm.bodyExpired':
+        'The work for “{name}” cannot be submitted because its storage period has ended. To keep it, save it with [File] → [Save to your computer] before you move. If you move, your current work will be closed.',
+    'gui.classroom.classAssignments.confirm.move': 'Move',
+    'gui.classroom.classAssignments.currentExpired':
+        'The storage period of your current assignment “{name}” has ended. Choose another assignment.',
+    'gui.classroom.classAssignments.currentExpiredNoName':
+        'The storage period of your current assignment has ended. Choose another assignment.',
+    'gui.classroom.classAssignments.confirm.cancel': 'Cancel',
+    'gui.classroom.classAssignments.confirm.withoutSubmit': 'Move without submitting',
+    'gui.classroom.classAssignments.confirm.submitThenSwitch': 'Submit, then move',
+    'gui.classroom.classAssignments.seat': 'Seat No.{seat}',
+    'gui.classroom.classAssignments.kickPending':
+        'Asked the teacher to free seat {seat} of “{name}”. You can keep working while you wait.',
+    'gui.classroom.classAssignments.todayPinned': "Today's assignment set by the teacher",
+    'gui.classroom.classAssignments.today': "Today's assignment",
+    'gui.classroom.classAssignments.todayCurrent': 'You are working on it now',
+    'gui.classroom.classAssignments.todayOpen': 'Work on this assignment',
+    'gui.classroom.classAssignments.legend': 'Your status:',
+    'gui.classroom.classAssignments.legendPin': "📌 = today's assignment set by the teacher",
+    'gui.classroom.classAssignments.back': 'Back',
+    'gui.classroom.classAssignments.lessonDate': 'Lesson date {date}',
+    'gui.classroom.classAssignments.lessonDateUndecided': 'Lesson date undecided',
+    'gui.classroom.classAssignments.later': 'Upcoming assignments ({count})',
+    'gui.classroom.classAssignments.noSeat': 'This assignment has no seat No.{seat}. Please tell your teacher.',
+    'gui.classroom.classAssignments.kickRejected': 'Your request for seat {seat} was not accepted.',
+    'gui.classroom.classAssignments.open': 'Assignment list',
+    'gui.classroom.stream.today': "Today's assignment",
+    'gui.classroom.stream.kindNew': 'New assignment',
+    'gui.classroom.stream.kindContinue': 'Continued from last time',
+    'gui.classroom.stream.start': 'Start',
+    'gui.classroom.stream.previous': 'Last time',
+    'gui.classroom.stream.previousWithDate': 'Last time {date}',
+    'gui.classroom.stream.current': 'Current assignment',
+    'gui.classroom.stream.currentWithDate': 'Current assignment {date}',
+    'gui.classroom.stream.continueLesson': 'Continue the lesson',
+    'gui.classroom.stream.submitPrevious': 'Submit the last work',
+    'gui.classroom.stream.continueAsIs': 'Keep working as is',
+    'gui.classroom.stream.submitCurrent': 'Submit this work',
     'gui.commandList.category.music': 'Music',
     'gui.commandList.category.pen': 'Pen',
     'gui.googleAuthError.adminPolicy':
@@ -2637,4 +2730,22 @@ export default {
         'The Google sign-in window could not be opened. Please allow pop-ups for this site and try again.',
     'gui.googleAuthError.other':
         'Could not sign in to Google. In your Google account, open "Third-party apps & services" ({url}), remove Smalruby\'s access, and then try again.',
+    'gui.dnclPasteReport.heading': 'Smalruby could not read the pasted program.',
+    'gui.dnclPasteReport.text':
+        'May we have this example to make Smalruby better? You can read what is sent before you send it.',
+    'gui.dnclPasteReport.yes': 'Yes, show me',
+    'gui.dnclPasteReport.no': 'No',
+    'gui.dnclPasteReport.link': 'Report this paste to Smalruby',
+    'gui.dnclPasteReport.descriptionIntro': 'The Japanese tab could not read the program I pasted.',
+    'gui.dnclPasteReport.descriptionPasted': 'Pasted text',
+    'gui.dnclPasteReport.descriptionErrors': 'Errors',
+    'gui.dnclPasteReport.descriptionSettings': 'Settings of the Japanese mode',
+    'gui.dnclPasteReport.descriptionBrowser': 'Browser',
+    'gui.dnclPasteReport.descriptionOmitted': '(the rest is left out)',
+    'gui.dnclPasteReport.descriptionLine': 'Line {line}',
+    'gui.dnclPasteReport.patternExample': 'Rules of the example',
+    'gui.dnclPasteReport.patternIndexFromOne': 'Array indices start at 1',
+    'gui.dnclPasteReport.patternOther': 'Other rules',
+    'gui.dnclPasteReport.autoCorrectOn': 'Auto replace: on',
+    'gui.dnclPasteReport.autoCorrectOff': 'Auto replace: off',
 };

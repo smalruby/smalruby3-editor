@@ -63,6 +63,21 @@ const lessonDateKey = (classroom, timeZone) => {
 const isActive = (classroom) => !!classroom && (!classroom.status || classroom.status === 'active');
 
 /**
+ * 課題の保存期限（`expiresAt`）が切れているか（#3875）。境目はサーバーの `isLiveAssignment` と同じで、
+ * 期限がいまより前なら切れている。サーバーは期限の切れた課題を生徒の一覧に返さないので、先生の
+ * 「いまの課題」・📌 の今日の課題もこれで外し、先生と生徒で今日の課題を食い違わせない。
+ * 期限が無い・読めない課題は切れていないものとして扱う。
+ * @param {?object} classroom - 課題（`{expiresAt}`。ISO の時刻）
+ * @param {number} now - いまの時刻（ms epoch）
+ * @returns {boolean} 切れていれば true
+ */
+const isAssignmentExpired = (classroom, now) => {
+    if (!classroom || !classroom.expiresAt) return false;
+    const ms = Date.parse(classroom.expiresAt);
+    return !Number.isNaN(ms) && ms < now;
+};
+
+/**
  * クラスの次の授業日の課題。今日かそれより後の授業日でいちばん近いもの（同じ日なら名前順）。
  * @param {Array<object>} classrooms - 先生の課題の一覧（active）
  * @param {string} groupId - クラスの id
@@ -141,7 +156,8 @@ const dayNumber = (key) => {
 };
 
 /**
- * ストリームの「いまの課題」（#1960・Q8）。そのクラスの active な課題のうち、
+ * ストリームの「いまの課題」（#1960・Q8）。そのクラスの active で保存期限の切れていない課題
+ * （`isAssignmentExpired`・#3875）のうち、
  * 1. 授業日（無ければ作成日）が今日のもの。
  * 2. 無ければ、授業日がいちばん近いもの（前でも後でも日数の差が小さいもの。差が同じなら
  *    これからの授業を先にする）。
@@ -154,7 +170,7 @@ const currentAssignmentFor = (classrooms, now) => {
     const today = dayNumber(localDateKey(now));
     let best = null;
     for (const c of classrooms || []) {
-        if (!isActive(c)) continue;
+        if (!isActive(c) || isAssignmentExpired(c, now)) continue;
         const date = lessonDateKey(c);
         if (!date) continue;
         const diff = dayNumber(date) - today;
@@ -172,6 +188,7 @@ const currentAssignmentFor = (classrooms, now) => {
 
 export {
     currentAssignmentFor,
+    isAssignmentExpired,
     isLessonDateUndecided,
     lessonDateKey,
     localDateKey,
