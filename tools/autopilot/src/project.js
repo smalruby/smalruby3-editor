@@ -895,7 +895,7 @@ async function createIssue(repo, issue, token, deps = {}) {
  * @param {{label: string, assignee?: string}} q
  * @param {string} token
  * @param {{gh?: Function}} [deps]
- * @returns {Promise<{number: number, firstLine: string, user: object}[]>}
+ * @returns {Promise<{number: number, title: string, firstLine: string, user: object}[]>}
  */
 async function listOpenIssuesByLabel(repo, q, token, deps = {}) {
     const ghFn = deps.gh || gh;
@@ -903,7 +903,7 @@ async function listOpenIssuesByLabel(repo, q, token, deps = {}) {
     if (q.assignee) params.push(`assignee=${encodeURIComponent(q.assignee)}`);
     const out = await ghFn(
         ['api', `repos/${repo}/issues?${params.join('&')}`,
-            '--jq', '.[] | select(.pull_request | not) | {number, firstLine: ((.body // "") | split("\\n")[0]), '
+            '--jq', '.[] | select(.pull_request | not) | {number, title, firstLine: ((.body // "") | split("\\n")[0]), '
                 + 'user: {login: .user.login, type: .user.type, id: .user.id}} | tojson'],
         { token, caller: 'listOpenIssuesByLabel' },
     );
