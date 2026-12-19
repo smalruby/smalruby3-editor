@@ -1342,7 +1342,8 @@ export const en = {
     'gui.lessons.completed.title': 'You did it!',
     'gui.lessons.completed.remaining': '{count} more in this lesson',
     'gui.lessons.completed.lessonTitle': 'Lesson {number} complete!',
-    'gui.lessons.completed.lessonDetail': 'You finished all {count} challenges of "{name}".',
+    'gui.lessons.completed.lessonDetail':
+        '{count, plural, one {You finished the challenge of "{name}".} other {You finished all # challenges of "{name}".}}',
     'gui.lessons.completed.lessonTitleSome': 'Lesson {number} cleared!',
     'gui.lessons.completed.lessonDetailSome':
         'You finished {count} of the challenges of "{name}". That is enough for this lesson.',

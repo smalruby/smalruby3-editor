@@ -189,6 +189,21 @@ test('Koshien Blocks', (t) => {
         st.end();
     });
 
+    t.test('the first log line names the rival AI as the practice settings show it (#4279)', (st) => {
+        const labels = { goal: 'ゴール優先', item: 'アイテム優先', stop: '停止', random: 'ランダム' };
+        Object.keys(labels).forEach((rival) => {
+            const blocks = new KoshienBlocks(createMockRuntime({ mapId: 'meadow', rival }));
+            connectDefault(blocks);
+            const first = journalOf(blocks)[0];
+            st.equal(
+                first.text,
+                `ゲーム開始: マップ「そうげん (meadow)」 / プレイヤー1 / 相手AI: ${labels[rival]}`,
+                `rival ${rival}`,
+            );
+        });
+        st.end();
+    });
+
     t.test('connecting broadcasts the mock state for the GUI panel', (st) => {
         const rt = createMockRuntime();
         const blocks = new KoshienBlocks(rt);

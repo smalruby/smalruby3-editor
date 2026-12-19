@@ -412,6 +412,29 @@ describe('course "スモウルビー甲子園にちょうせん" (#3326)', () =>
         );
     });
 
+    test('the English texts of the blocks and Ruby courses name the rival AI and the map as the practice settings do (#4279)', () => {
+        // 練習設定の画面（gui.koshienSettingsModal.rival*）の表示名と、マップの名前（mock-maps の id。小文字）
+        const rivals = ['rivalGoal', 'rivalItem', 'rivalStop', 'rivalRandom'].map(
+            (key) => en[`gui.koshienSettingsModal.${key}`],
+        );
+        const maps = ['meadow', 'canal', 'vault', 'maze'];
+        const texts = Object.keys(en)
+            .filter((id) => /^gui\.lessons\.challenge\.koshien-/.test(id))
+            .map((id) => ({ id, text: en[id] }));
+        texts.forEach(({ id, text }) => {
+            [...text.matchAll(/rival AI (?:is (?:now )?|to )?"([^"]+)"/g)].forEach(([, name]) =>
+                expect({ id, rival: name, known: rivals.includes(name) }).toEqual({ id, rival: name, known: true }),
+            );
+            [...text.matchAll(/"([^"]+)"/g)]
+                .map(([, name]) => name)
+                .filter((name) => maps.includes(name.toLowerCase()))
+                .forEach((name) => expect({ id, map: name }).toEqual({ id, map: name.toLowerCase() }));
+        });
+        const all = texts.map(({ text }) => text).join('\n');
+        expect(all).not.toMatch(/Items first/);
+        expect(all).not.toMatch(/rival AI "stop"/);
+    });
+
     test('every message of the course is in en / ja / ja-Hira, and ja-Hira has no kanji', () => {
         const ids = Object.keys(ja).filter((id) =>
             /^gui\.lessons\.(course\.koshien-ni-chousen|lesson\.koshien-|challenge\.koshien-)/.test(id),

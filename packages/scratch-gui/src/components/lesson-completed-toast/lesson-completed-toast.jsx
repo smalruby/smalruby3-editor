@@ -27,7 +27,8 @@ const messages = defineMessages({
     },
     lessonDetail: {
         id: 'gui.lessons.completed.lessonDetail',
-        defaultMessage: 'You finished all {count} challenges of "{name}".',
+        defaultMessage:
+            '{count, plural, one {You finished the challenge of "{name}".} other {You finished all # challenges of "{name}".}}',
         description:
             'Second line of the completed toast when every challenge of the lesson is done and the course has ' +
             'another lesson to do. {name} is the lesson name, {count} the number of its challenges',

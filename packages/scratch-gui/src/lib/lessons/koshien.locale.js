@@ -654,7 +654,7 @@ export const en = {
     [`${C}koshien-l1-connect.step3`]:
         'Put "connect game server with the player name (player1)" in the code area, and attach "turn over" under it.',
     [`${C}koshien-l1-connect.step4`]:
-        'Learn to read the panel. The log shows every action and error. "All" and "My AI" switch between the real game and what your AI knows. Put the mouse on a cell to see its coordinate and what is there. In the menu "Smalruby Koshien > Practice settings", you can change the map, the rival AI and the turn interval (this challenge uses the map "meadow", the rival AI "stop" and a turn interval of 1 second).',
+        'Learn to read the panel. The log shows every action and error. "All" and "My AI" switch between the real game and what your AI knows. Put the mouse on a cell to see its coordinate and what is there. In the menu "Smalruby Koshien > Practice settings", you can change the map, the rival AI and the turn interval (this challenge uses the map "meadow", the rival AI "Stands still" and a turn interval of 1 second).',
     [`${C}koshien-l1-connect.step5`]:
         'Click the green flag. The blocks under the connect block run, and "Turn" on the practice game panel goes from 1 to 2. Use the stop button to stop. The panel also has a green flag and a stop button.',
     [`${C}koshien-l1-connect.debug1`]:

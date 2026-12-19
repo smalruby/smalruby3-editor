@@ -113,6 +113,14 @@ const RESTART_GAME_EVENT = 'KOSHIEN_RESTART_GAME';
 const RIVAL_STRATEGIES = ['goal', 'item', 'stop', 'random'];
 
 /**
+ * The names of the rival strategies in the log, as the practice settings of
+ * the GUI show them (gui.koshienSettingsModal.rival* in ja.js). The log is
+ * written in Japanese only.
+ * @type {{[key: string]: string}}
+ */
+const RIVAL_LABELS = Object.freeze({ goal: 'ゴール優先', item: 'アイテム優先', stop: '停止', random: 'ランダム' });
+
+/**
  * How many entries the mock journal keeps (actions, errors, turn events).
  * @type {number}
  */
@@ -320,7 +328,7 @@ class MockClient extends KoshienClient {
         this._absorb(info);
         this._journalPush(
             'event',
-            `ゲーム開始: マップ「${map.name}」 / プレイヤー${this._side} / 相手AI: ${this._strategy}`,
+            `ゲーム開始: マップ「${map.name}」 / プレイヤー${this._side} / 相手AI: ${RIVAL_LABELS[this._strategy]}`,
         );
         this._emitState();
     }

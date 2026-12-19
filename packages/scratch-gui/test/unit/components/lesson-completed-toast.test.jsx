@@ -203,6 +203,19 @@ describe('LessonCompletedToast', () => {
         expect(getByTestId('lesson-completed-toast-next')).toHaveTextContent('Go to the lessons');
     });
 
+    test('a lesson of 1 challenge does not say "all 1 challenges" (#4279)', () => {
+        const props = { action: 'otherLessons', challenges: [{ id: 'a', completed: true }], challengeId: 'a' };
+        const { getByTestId } = renderToast(props);
+        expect(getByTestId('lesson-completed-toast-detail')).toHaveTextContent(
+            'You finished the challenge of "Let\'s Move".',
+        );
+        expect(getByTestId('lesson-completed-toast-detail')).not.toHaveTextContent('all 1 challenges');
+        const ja1 = renderToast(props, { locale: 'ja', messages: ja });
+        expect(ja1.getAllByTestId('lesson-completed-toast-detail')[1]).toHaveTextContent(
+            '「うごかしてみよう」の 1 こ、全部できました',
+        );
+    });
+
     test('omits the next button without onNextChallenge but keeps "Keep looking"', () => {
         const { getByTestId, queryByTestId } = renderToast({ onNextChallenge: undefined });
         expect(queryByTestId('lesson-completed-toast-next')).not.toBeInTheDocument();
