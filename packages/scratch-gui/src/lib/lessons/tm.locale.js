@@ -18,7 +18,7 @@ export const ja = {
     [`${C}tm-l1-teach.step1`]:
         '左下の「拡張機能を追加」を押して、「TM2Scratch」を選ぼう。ステージにカメラの映像が出るよ。',
     [`${C}tm-l1-teach.step2`]:
-        'Teachable Machine（https://teachablemachine.withgoogle.com/）で「画像プロジェクト」を作ろう。クラスの名前を「グー」と「パー」にして、それぞれカメラで写真を 30 枚くらいとり、「トレーニング」を押そう。「モデルをエクスポート」→「アップロード」で出る URL をコピーしよう。',
+        'Teachable Machine（https://teachablemachine.withgoogle.com/）で「画像プロジェクト」を作ろう。クラスの名前を「グー」と「パー」にして、顔が写らないように手だけを写して、それぞれ写真を 30 枚くらいとり、「トレーニング」を押そう。「モデルをエクスポート」→「アップロード」で出る URL をコピーしよう。',
     [`${C}tm-l1-teach.step3`]:
         '「緑の旗が押されたとき」の下に「画像分類モデルURL」を入れて、コピーした URL に入れかえよう。',
     [`${C}tm-l1-teach.step4`]: '「ずっと」の中で、「(画像ラベル) と言う」にしよう。',
@@ -58,9 +58,9 @@ export const ja = {
     [`${C}tm-l1-fix.step1`]:
         'カメラに何も見せないとき、ネコは何と言うと思う？ 予想を考えよう。AI は、グーとパーの 2 つしか教わっていないね。',
     [`${C}tm-l1-fix.step2`]:
-        '緑の旗を押して、手をかくそう。予想と同じだったかな？ グーやパーと言ってしまったら、AI のまちがいだよ。',
+        'はじめのプログラムには、見本のモデルの URL が入っているよ。「画像分類モデルURL」の URL を、1 で作った自分のモデルの URL に入れかえよう。緑の旗を押して、手をかくそう。予想と同じだったかな？ グーやパーと言ってしまったら、AI のまちがいだよ。',
     [`${C}tm-l1-fix.step3`]:
-        'Teachable Machine で「クラスを追加」して、名前を「なし」にし、手が写っていない写真を 30 枚くらいとろう。もう一度「トレーニング」して「アップロード」し、新しい URL に入れかえよう。',
+        'Teachable Machine で「クラスを追加」して、名前を「なし」にし、手が写っていない写真を 30 枚くらいとろう。顔が写らないように、机やかべを写そう。もう一度「トレーニング」して「アップロード」し、新しい URL に入れかえよう。',
     [`${C}tm-l1-fix.step4`]: '「画像ラベル (なし) を受け取ったとき」に「(手を見せてね) と言う」を入れよう。',
     [`${C}tm-l1-fix.step5`]: '緑の旗を押して、手をかくそう。今度は「手を見せてね」と言うかな？',
     [`${C}tm-l1-fix.debug1`]:
@@ -110,7 +110,7 @@ export const jaHira = {
     [`${C}tm-l1-teach.step1`]:
         'ひだりしたの「かくちょうきのうを ついか」を おして、「TM2Scratch」を えらぼう。ステージに カメラの えいぞうが でるよ。',
     [`${C}tm-l1-teach.step2`]:
-        'Teachable Machine（https://teachablemachine.withgoogle.com/）で「がぞう プロジェクト」を つくろう。クラスの なまえを「グー」と「パー」に して、それぞれ カメラで しゃしんを 30 まいくらい とり、「トレーニング」を おそう。「モデルを エクスポート」→「アップロード」で でる URL を コピーしよう。',
+        'Teachable Machine（https://teachablemachine.withgoogle.com/）で「がぞう プロジェクト」を つくろう。クラスの なまえを「グー」と「パー」に して、かおが うつらないように てだけを うつして、それぞれ しゃしんを 30 まいくらい とり、「トレーニング」を おそう。「モデルを エクスポート」→「アップロード」で でる URL を コピーしよう。',
     [`${C}tm-l1-teach.step3`]:
         '「みどりのはたが おされたとき」の したに「がぞうぶんるいモデル」を いれて、コピーした URL に いれかえよう。',
     [`${C}tm-l1-teach.step4`]: '「ずっと」の なかで、「(がぞうラベル) と いう」に しよう。',
@@ -152,9 +152,9 @@ export const jaHira = {
     [`${C}tm-l1-fix.step1`]:
         'カメラに なにも みせない とき、ネコは なんと いうと おもう？ よそうを かんがえよう。AI は、グーと パーの 2 つしか おそわって いないね。',
     [`${C}tm-l1-fix.step2`]:
-        'みどりの はたを おして、てを かくそう。よそうと おなじだったかな？ グーや パーと いって しまったら、AI の まちがいだよ。',
+        'はじめの プログラムには、みほんの モデルの URL が はいって いるよ。「がぞうぶんるいモデル」の URL を、1 で つくった じぶんの モデルの URL に いれかえよう。みどりの はたを おして、てを かくそう。よそうと おなじだったかな？ グーや パーと いって しまったら、AI の まちがいだよ。',
     [`${C}tm-l1-fix.step3`]:
-        'Teachable Machine で「クラスを ついか」して、なまえを「なし」に し、てが うつって いない しゃしんを 30 まいくらい とろう。もういちど「トレーニング」して「アップロード」し、あたらしい URL に いれかえよう。',
+        'Teachable Machine で「クラスを ついか」して、なまえを「なし」に し、てが うつって いない しゃしんを 30 まいくらい とろう。かおが うつらないように、つくえや かべを うつそう。もういちど「トレーニング」して「アップロード」し、あたらしい URL に いれかえよう。',
     [`${C}tm-l1-fix.step4`]: '「がぞうラベル (なし) を うけとったとき」に「(てを みせてね) と いう」を いれよう。',
     [`${C}tm-l1-fix.step5`]: 'みどりの はたを おして、てを かくそう。こんどは「てを みせてね」と いうかな？',
     [`${C}tm-l1-fix.debug1`]:
@@ -205,7 +205,7 @@ export const en = {
     [`${C}tm-l1-teach.step1`]:
         'Click "Add Extension" at the bottom left and choose "TM2Scratch". The camera video shows on the stage.',
     [`${C}tm-l1-teach.step2`]:
-        'In Teachable Machine (https://teachablemachine.withgoogle.com/), make an "Image Project". Name the classes "rock" and "paper", take about 30 photos of each with the camera, and click "Train Model". Click "Export Model" → "Upload" and copy the URL.',
+        'In Teachable Machine (https://teachablemachine.withgoogle.com/), make an "Image Project". Name the classes "rock" and "paper", take about 30 photos of each with the camera (only your hand, no face), and click "Train Model". Click "Export Model" → "Upload" and copy the URL.',
     [`${C}tm-l1-teach.step3`]:
         'Put "image classification model URL" under "when green flag clicked", and change it to the URL you copied.',
     [`${C}tm-l1-teach.step4`]: 'In "forever", use "say (image label)".',
@@ -247,9 +247,9 @@ export const en = {
     [`${C}tm-l1-fix.step1`]:
         'What do you think the cat says when the camera sees no hand? Make a prediction. The AI learned only rock and paper.',
     [`${C}tm-l1-fix.step2`]:
-        'Click the green flag and hide your hand. Was your prediction right? If the cat says rock or paper, the AI made a mistake.',
+        'The program starts with the URL of a sample model. Change the URL in "image classification model URL" to the URL of your own model from 1. Click the green flag and hide your hand. Was your prediction right? If the cat says rock or paper, the AI made a mistake.',
     [`${C}tm-l1-fix.step3`]:
-        'In Teachable Machine, "Add a class", name it "nothing", and take about 30 photos with no hand. Train and upload again, and change to the new URL.',
+        'In Teachable Machine, "Add a class", name it "nothing", and take about 30 photos with no hand and no face: point the camera at a desk or a wall. Train and upload again, and change to the new URL.',
     [`${C}tm-l1-fix.step4`]: 'Put "say (Show me your hand)" under "when received image label: (nothing)".',
     [`${C}tm-l1-fix.step5`]: 'Click the green flag and hide your hand. Does the cat say "Show me your hand" now?',
     [`${C}tm-l1-fix.debug1`]:

@@ -91,6 +91,28 @@ describe('course "AI に見分けさせよう" (#3701)', () => {
         IDS.slice(1).forEach((id) => expect(challenge(id).setup.extensions).toEqual(['tm2scratch']));
     });
 
+    test('3 なおそう starts with the answer of 2 (the sample model URL), so the flag works from the start (#4355)', () => {
+        const fix = challenge('tm-l1-fix');
+        expect(fix.setup.code).toBe(challenge('tm-l1-say').code);
+        ['ja', 'ja-Hira', 'en'].forEach((locale) =>
+            expect(localizeCode(fix.setup.code, locale)).toContain('tm.set_image_classification_model_url("https://'),
+        );
+        // the hint tells the child to change the URL to their own model
+        const step = fix.steps[1].title.id;
+        expect(ja[step]).toMatch(/自分のモデルの URL に入れかえよう/);
+        expect(jaHira[step]).toMatch(/じぶんの モデルの URL に いれかえよう/);
+        expect(en[step]).toMatch(/your own model/);
+    });
+
+    test('the hints to take photos tell the child to keep faces out of them (#4355)', () => {
+        ['tm-l1-teach.step2', 'tm-l1-fix.step3'].forEach((key) => {
+            const id = `gui.lessons.challenge.${key}`;
+            expect(ja[id]).toMatch(/顔が写らない/);
+            expect(jaHira[id]).toMatch(/かおが うつらない/);
+            expect(en[id]).toMatch(/no face/i);
+        });
+    });
+
     test('the classes are グー・パー・なし (ja / ja-Hira) and rock・paper・nothing (en)', () => {
         const fix = challenge('tm-l1-fix').code;
         expect(localizeCode(fix, 'ja')).toContain('tm.when_image_label_received("なし")');
