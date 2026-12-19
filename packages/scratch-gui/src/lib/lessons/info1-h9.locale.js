@@ -28,12 +28,12 @@ export const ja = {
     [`${GOAL}debug1`]: '(05) の行が 移動する(経路[1]) になっているか見よう。',
     [`${GOAL}debug2`]:
         '50 ターンたってもゴールに着かないと、ゲームが終わるよ。終わったあとも繰り返しが続くので、ログに赤い行が出る。直してから、もう一度 ▶ を押そう。',
-    [`${GOAL}quiz.question`]: '経路 が ["15:15", "15:14", "14:14"] のとき、移動する(経路[2]) はどのマスへ移動する？',
+    [`${GOAL}quiz.question`]: '経路 が ["15:15", "15:14", "14:14"] のとき、経路[2] はどのマス？',
     [`${GOAL}quiz.choice1`]: '"15:14"',
     [`${GOAL}quiz.choice2`]: '"14:14"',
     [`${GOAL}quiz.choice3`]: '"15:15"',
     [`${GOAL}quiz.explanation`]:
-        '添字は 0 から始まるので、経路[0] が "15:15"、経路[1] が "15:14"、経路[2] が "14:14"。ただし、1 ターンに進めるのは 1 マスだけ。',
+        '添字は 0 から始まるので、経路[0] が "15:15"、経路[1] が "15:14"、経路[2] が "14:14"。移動する で進めるのは隣の 1 マスだけなので、毎ターン 経路[1] へ移動する。',
 
     [`${ITEMS}name`]: 'アイテムを取ろう',
     [`${ITEMS}task`]:
@@ -107,13 +107,12 @@ export const jaHira = {
     [`${GOAL}debug1`]: '(05) の ぎょうが 移動する(経路[1]) に なっているか みよう。',
     [`${GOAL}debug2`]:
         '50 ターン たっても ゴールに つかないと、ゲームが おわるよ。おわった あとも くりかえしが つづくので、ログに あかい ぎょうが でる。なおしてから、もう いちど ▶ を おそう。',
-    [`${GOAL}quiz.question`]:
-        'けいろ が ["15:15", "15:14", "14:14"] の とき、けいろ[2] へ いどうすると、どの マスへ いく？',
+    [`${GOAL}quiz.question`]: '経路 が ["15:15", "15:14", "14:14"] の とき、経路[2] は どの マス？',
     [`${GOAL}quiz.choice1`]: '"15:14"',
     [`${GOAL}quiz.choice2`]: '"14:14"',
     [`${GOAL}quiz.choice3`]: '"15:15"',
     [`${GOAL}quiz.explanation`]:
-        'そえじは 0 から はじまるので、けいろ[0] が "15:15"、けいろ[1] が "15:14"、けいろ[2] が "14:14"。ただし、1 ターンに すすめるのは 1 マスだけ。',
+        'そえじは 0 から はじまるので、経路[0] が "15:15"、経路[1] が "15:14"、経路[2] が "14:14"。移動する で すすめるのは となりの 1 マス だけ なので、まいターン 経路[1] へ いどうする。',
 
     [`${ITEMS}name`]: 'アイテムを とろう',
     [`${ITEMS}task`]:
@@ -189,12 +188,12 @@ export const en = {
     [`${GOAL}debug1`]: 'Check that line (05) is 移動する(経路[1]).',
     [`${GOAL}debug2`]:
         'If the AI does not reach the goal in 50 turns, the game ends. The loop goes on after that, so red lines appear in the log. Fix the program and press ▶ again.',
-    [`${GOAL}quiz.question`]: 'When 経路 is ["15:15", "15:14", "14:14"], which cell does 移動する(経路[2]) move to?',
+    [`${GOAL}quiz.question`]: 'When 経路 is ["15:15", "15:14", "14:14"], which cell is 経路[2]?',
     [`${GOAL}quiz.choice1`]: '"15:14"',
     [`${GOAL}quiz.choice2`]: '"14:14"',
     [`${GOAL}quiz.choice3`]: '"15:15"',
     [`${GOAL}quiz.explanation`]:
-        'The index starts from 0, so 経路[0] is "15:15", 経路[1] is "15:14" and 経路[2] is "14:14". But you can move only one cell a turn.',
+        'The index starts from 0, so 経路[0] is "15:15", 経路[1] is "15:14" and 経路[2] is "14:14". 移動する moves only to a next cell, so the AI moves to 経路[1] every turn.',
 
     [`${ITEMS}name`]: 'Pick up items',
     [`${ITEMS}task`]:
