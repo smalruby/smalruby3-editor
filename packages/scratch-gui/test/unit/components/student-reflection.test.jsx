@@ -180,6 +180,16 @@ describe('StudentReflection (#3816)', () => {
         expect(screen.getByTestId('reflection-counter')).toHaveTextContent('1 / 3');
     });
 
+    test('starts at the slide given and tells which slide is shown (kept when the screen is made again, #4271)', () => {
+        const onIndexChange = jest.fn();
+        renderScreen({ initialIndex: 2, onIndexChange });
+        expect(screen.getByTestId('reflection-counter')).toHaveTextContent('3 / 3');
+        expect(screen.getByTestId('reflection-slide')).toHaveTextContent('もしものとき');
+        fireEvent.click(screen.getByTestId('reflection-prev'));
+        expect(screen.getByTestId('reflection-counter')).toHaveTextContent('2 / 3');
+        expect(onIndexChange).toHaveBeenLastCalledWith(1);
+    });
+
     test('back goes to the list', () => {
         const onBack = jest.fn();
         renderScreen({ onBack });

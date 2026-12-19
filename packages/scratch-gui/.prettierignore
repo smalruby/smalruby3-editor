@@ -415,6 +415,7 @@ src/lib/*
 !src/lib/classroom-teacher-reauth.js
 !src/lib/classroom-peer-view.js
 !src/lib/classroom-reflection.js
+!src/lib/classroom-student-view-memory.js
 !src/lib/google-classroom-auth.js
 !src/lib/block-utils.js
 !src/lib/blocks-gesture-recovery.js
@@ -969,6 +970,7 @@ test/unit/lib/*
 !test/unit/lib/classroom-teacher-reauth.test.js
 !test/unit/lib/classroom-peer-view.test.js
 !test/unit/lib/classroom-reflection.test.js
+!test/unit/lib/classroom-student-view-memory.test.js
 !test/unit/lib/classroom-assignment-templates.test.js
 !test/unit/lib/classroom-assignment-utils.test.js
 !test/unit/lib/classroom-assignment-text.test.js

@@ -1417,6 +1417,9 @@ GTM のタグが、dataLayer の `event`（= `classroom_student`）を GA4 の�
   判断は `reflectionBadgeStatus`。札の「未提出」（`data-status="notSubmitted"`）はふりかえりだけで使う。
 - **説明の 1 行目**: いまの口（`my-class-submissions`・`class-assignments`）は課題の説明を返さないので、出していない。口が `description` を返すようになれば、その 1 行目を課題名の下に出す（画面の側は対応済み）。
 - 判断は `lib/classroom-reflection.js`（純粋）、読みこみは `containers/use-student-reflection.js`、画面は `components/classroom-modal/student-reflection.jsx`。
+- **画面の大きさを変えても続きから**: 大きさを変えて PC の画面とスマホの画面（`ResponsiveGui`・高さ 500px 以下かつ幅 950px 以下など）が入れかわると、GUI ごと作り直され、クラスのモーダルも作り直される。
+  課題の一覧（とその中のふりかえり）にいるあいだは、その画面（一覧の中身・もどる先・ふりかえりの中身・見ていた回）を覚えておき、作り直したモーダルは続きから出す（読み直さない・おかえりなさいへ戻さない・セッションを確かめ直さない）。
+  閉じてから開き直したときと、ほかの画面にいたときは、これまでどおりおかえりなさいから始まる。覚えはページを開いているあいだだけ（`lib/classroom-student-view-memory.js`）。
 
 **1300×600 での測り方:** `tools/playwright-verify/verify-classroom-reflection.mjs` が、提出済み・返却（長いコメント）・未提出が混ざった単元（API はスタブ）で
 ふりかえりを開いて測る。授業 PC の 1300×600（ステージは中）で、いちばん長い返却の回（コメントあり）のとき、モーダル（`[data-testid="classroom-modal"]`）の
