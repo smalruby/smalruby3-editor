@@ -337,7 +337,8 @@ const LessonCompletedToast = ({
                           : intl.formatMessage(titleMessage, { number: lessonNumber })}
                 </div>
                 <div className={styles.progress}>
-                    {total > 0 && (
+                    {/* まちがえたときは説明の行を出さないので、丸だけが「できた」の印に見えないよう丸も出さない（#4280） */}
+                    {total > 0 && !readinessMissed && (
                         <span className={styles.dots} data-testid="lesson-completed-toast-dots" aria-hidden="true">
                             {dots.map((c) => (
                                 <span

@@ -1631,7 +1631,7 @@ scratch-vm には「ブロックが動いた」を知らせるイベントが無
 |------------|------|------|
 | `lesson-completed-toast` | div | 「できた！」の toast。`data-action` が場面（`next` / `otherLessons` / `library`）、`data-challenge-id` ができたチャレンジ（名前は出さないので、テストはこれで見る） |
 | `lesson-completed-toast-title` | div | 「できた！」／「レッスン n ぜんぶできた！」／「レッスン n クリア！」／「レッスン n 発展まで ぜんぶできた！」 |
-| `lesson-completed-toast-dots` | span | レッスンの中のできた数の丸 |
+| `lesson-completed-toast-dots` | span | レッスンの中のできた数の丸（じゅんびチェックでまちがえたとき＝`data-readiness-missed="true"` は出さない。説明の行の無い丸が「できた」の印に見えないため） |
 | `lesson-completed-toast-dot` | span | 丸 1 つ（`data-completed` = できたか、`data-current` = いまできたものか、`data-advanced` = 発展か（点線の丸）） |
 | `lesson-completed-toast-remaining` | span | 「このレッスンは、あと n こ」（レッスンの途中だけ。必須だけを数える） |
 | `lesson-completed-toast-advanced` | div | 発展の行（発展のあるレッスンの必須が全部できたときだけ・課題クリアでは出さない）。`data-all-done` が `false` なら「☆ 発展の n こにも挑戦できます」、`true` なら「☆ 発展の n こもできました。すごい！」 |
@@ -2940,7 +2940,7 @@ partner: {
   答えたら「次の問いへ」（最後は「結果を見る」）で進む。最後まで進むと goal の `readinessCheck`（`count: 4`）を満たし、
   パネルを閉じて「できた！」に結果を出す。
 - **帯の題**: 全部 1 回で正解なら、ほかのレッスンと同じ「🏆 レッスン 0 ぜんぶできた！」（お祝いのオレンジ）。まちがえた問いが
-  あるときは、🏆・「ぜんぶできた！」・レッスン名の行を出さず、「📝 じゅんびチェック おわり」（「できた！」と同じ青）にして、下の
+  あるときは、🏆・「ぜんぶできた！」・レッスン名の行と進み具合の丸（`lesson-completed-toast-dots`）を出さず、「📝 じゅんびチェック おわり」（「できた！」と同じ青）にして、下の
   正解の数と「おすすめ」を主にする（生徒が 🏆 を見て、おすすめを読まずに先へ進まないように）。課題クリアのときは「課題クリア！」が
   優先。進み具合（レッスン 0 は数に入らない）とおすすめの出し方は変わらない。
 - **結果**（「できた！」の中）: 全部 1 回で正解なら「じゅんび OK！」。ほかは「n / 4 問 正解」と、まちがえた問いのチャレンジを
