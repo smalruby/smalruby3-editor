@@ -260,6 +260,18 @@ node scripts/hosting/zone-merge-check.mjs --parent smalruby.app \
 - 読むだけ（`aws route53 list-hosted-zones-by-name` と `list-resource-record-sets`）。ホストで走らせる（`aws sso login` が要る。コンテナでは AWS にログインしない）。
 - 比べ方・出力・終了コードは [`verify-scripts.md`](verify-scripts.md) の「ゾーンをまとめる前の照合」。
 
+## 本番へ出す時間
+
+`CI/CD` の `build-and-deploy` は、本番（S3）へ上げる直前に `scripts/release-gate.mjs --window` で時刻を見て、
+授業の時間（repo の Variables の `CLASS_HOURS`。既定 `mon-fri 08:00-17:00`・日本時間）には上げない
+（`docs/adr/0011-deploy-to-production-outside-class-hours.ja.md`）。
+
+- 授業の時間に develop へマージしたとき: ビルドだけして、ジョブの要約に「マージしたが、まだ出していない」と書く。
+- 毎時の定期実行（`release-gate` のジョブ）: 授業の時間の外なら、本番の `version.json` の `commitId` と develop の最新の差を
+  `release-gate.mjs` で分け、エディタが変わる変更があるときだけ develop の最新をビルドして出す。無ければ何もしない。
+- 急ぐとき: 人間が `CI/CD` を develop で手動起動し、`deploy_during_class_hours` を付けると、授業の時間でも出す。
+- お昼の休みには出さない。
+
 ## キャッシュ
 
 本番（`build-and-deploy`）とブランチのプレビュー（`preview-deploy`）は、どちらも **`scripts/cache-policy.mjs`** でビルドを分けて置く（判定はこのファイルの 1 か所だけ。テストは `scripts/cache-policy.test.mjs`）。
