@@ -32,6 +32,7 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'info1-h2-array',
         'info1-h4-function',
         'info1-h5-random-simulation',
+        'info1-h6-list-data',
     ]),
     lessons: Object.freeze([
         'blocks-l0',
@@ -76,6 +77,7 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'info1-h2-l1',
         'info1-h4-l1',
         'info1-h5-l1',
+        'info1-h6-l1',
     ]),
     challenges: Object.freeze([
         'blocks-l0-where',
@@ -249,6 +251,11 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'info1-h5-l1-count',
         'info1-h5-l1-queue',
         'info1-h5-l1-compare',
+        'info1-h6-l1-search',
+        'info1-h6-l1-join',
+        'info1-h6-l1-missing',
+        'info1-h6-l1-median',
+        'info1-h6-l1-quartile',
     ]),
 });
 
