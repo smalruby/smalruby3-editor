@@ -106,7 +106,7 @@ const AlertComponent = ({
             {/* === Smalruby: Start of classroom session expired === */}
             {showRejoin && (
                 <button
-                    className={styles.alertConnectionButton}
+                    className={classNames(styles.alertConnectionButton, styles.alertRejoinButton)}
                     onClick={onRejoin}
                 >
                     {showRejoin === 'teacher' ? (

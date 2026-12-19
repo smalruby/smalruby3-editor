@@ -39,6 +39,8 @@ import reducer, {
     openTeacherModal,
     closeTeacherModal,
     teacherLoggedOut,
+    setStudentJoinCodeDraft,
+    setStudentSeatDraft,
 } from '../../../src/reducers/classroom';
 
 const STORAGE_KEY = 'smalruby:classroom';
@@ -878,6 +880,52 @@ describe('classroom reducer', () => {
         test('クラスから出るとしまう', () => {
             const state = reducer(classroomInitialState, setSubmitReminderVisible(true));
             expect(reducer(state, clearClassroomSession()).submitReminderVisible).toBe(false);
+        });
+    });
+
+    describe('drafts of the student join screen (#4144)', () => {
+        const withDrafts = () =>
+            reducer(
+                reducer(
+                    reducer(undefined, setStudentJoinCodeDraft('abc123')),
+                    setStudentSeatDraft({ joinCode: 'abc123', selectedSeat: 5 }),
+                ),
+                openClassroomModal(),
+            );
+
+        test('start empty', () => {
+            const state = reducer(undefined, { type: 'unknown' });
+            expect(state.studentJoinCodeDraft).toBe('');
+            expect(state.studentSeatDraft).toBeNull();
+        });
+
+        test('are kept', () => {
+            const state = withDrafts();
+            expect(state.studentJoinCodeDraft).toBe('abc123');
+            expect(state.studentSeatDraft).toEqual({ joinCode: 'abc123', selectedSeat: 5 });
+        });
+
+        test('are forgotten when the modal closes', () => {
+            const state = reducer(withDrafts(), closeClassroomModal());
+            expect(state.studentJoinCodeDraft).toBe('');
+            expect(state.studentSeatDraft).toBeNull();
+        });
+
+        test('are forgotten when the student joins', () => {
+            const state = reducer(
+                withDrafts(),
+                setClassroomSession({ role: 'student', classroomId: 'c1', sessionToken: 'tok', seatNumber: 5 }),
+            );
+            expect(state.studentJoinCodeDraft).toBe('');
+            expect(state.studentSeatDraft).toBeNull();
+        });
+
+        test('are not saved to localStorage', () => {
+            reducer(
+                withDrafts(),
+                setClassroomSession({ role: 'student', classroomId: 'c1', sessionToken: 'tok', seatNumber: 5 }),
+            );
+            expect(window.localStorage.getItem(STORAGE_KEY)).not.toContain('Draft');
         });
     });
 });

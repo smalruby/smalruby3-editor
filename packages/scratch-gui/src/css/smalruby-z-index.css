@@ -54,6 +54,9 @@ $z-index-teacher-notifications-panel: 1001;
 $z-index-teacher-notifications-popup: 1002;
 /* ［⛶ 映す］の画面（教室の前に映す）。画面全体をおおう。上流のコンテキストメニューと同じ層 */
 $z-index-classroom-projection: $z-index-context-menu;
+/* エディタの外に置いたクラス管理が落ちたときの再読み込みの画面（#3878）。画面全体をおおう。
+   全画面のステージ（5000）・スマホのバー・サイドレール・ドロワー（9000 台）の上 */
+$z-index-classroom-crash: $z-index-context-menu;
 
 /* ---- スマホの画面（body.smalruby-mobile-mode。横長の 844×390 など） ---- */
 
@@ -80,6 +83,11 @@ $z-index-mobile-react-modal-overlay: 9999;
 $z-index-mobile-modal-overlay: 10000;
 /* 横向きにしてもらう画面。モーダルの幕と同じ層（横向きにするまで先へ進めない） */
 $z-index-mobile-orientation-gate: $z-index-mobile-modal-overlay;
+/* アラート（セッション切れの知らせなど）。モーダルの幕の上。PC の $z-index-alerts（520）のままでは、
+   10000 に上げたモーダルの幕の下に隠れる（#4143） */
+$z-index-mobile-alerts: 10050;
+/* トースト（操作の結果の知らせ）。PC と同じく、アラートの上 */
+$z-index-mobile-toast: 10060;
 
 /* ---- 外のライブラリをスマホのモーダルの上に出す層 ---- */
 

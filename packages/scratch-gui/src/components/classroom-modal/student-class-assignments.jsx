@@ -7,7 +7,11 @@ import {
     isClassAssignmentDateUndecided,
     lessonDateLabel,
 } from '../../lib/classroom-class-assignments.js';
-import { formatStudentClassName } from '../../lib/classroom-class-label.js';
+import {
+    classAssignmentsClassNameOf,
+    classAssignmentsYearOf,
+    formatStudentClassName,
+} from '../../lib/classroom-class-label.js';
 import { standardTimeNumbers } from '../../lib/classroom-standard-assignments.js';
 import KickRequestConfirmDialog from './kick-request-confirm-dialog.jsx';
 import styles from './student-class-assignments.css';
@@ -69,7 +73,8 @@ StatusBadge.propTypes = { status: PropTypes.string };
  * 画面の決まりは docs/classroom/ui-ux.md の「クラスの課題を選ぶ」。
  * @param {object} props - component props
  * @param {?object} props.classAssignments - GET /classrooms/{id}/class-assignments の応答
- * @param {?number} props.classYear - クラスの年度（参加したときの値。無ければクラス名だけ）
+ * @param {?string} props.classDisplayName - クラスの名前（ストリーム・おかえりなさいと同じ値）。一覧の応答に名前があればそちらを使う（#4196）
+ * @param {?number} props.classYear - クラスの年度（参加したときの値）。一覧の応答に年度があればそちらを使う（#3915）
  * @param {?string} props.currentClassroomId - いま開いている課題
  * @param {?string} props.currentName - いま開いている課題の名前（保存期限が切れたことを知らせる 1 行に出す・#3877）
  * @param {?string} props.error - エラーの文
@@ -92,6 +97,7 @@ StatusBadge.propTypes = { status: PropTypes.string };
  */
 const StudentClassAssignments = ({
     classAssignments,
+    classDisplayName = null,
     classYear = null,
     currentClassroomId,
     currentName = null,
@@ -126,6 +132,11 @@ const StudentClassAssignments = ({
     // 「これからの課題」は閉じておく（生徒はいちばん上を押すので、先の課題を押せる位置に出さない）。
     const [laterOpen, setLaterOpen] = useState(false);
     const handleToggleLater = useCallback(() => setLaterOpen((open) => !open), []);
+    // 一覧の枠に並ぶ行（トピックの見出し・課題・「これからの課題」の行）の数。3 行以上あるときだけ、
+    // 低い窓で縮めても 2 行ほどは見えるよう min-height を付ける（#3863）。少ないときに付けると、PC でも枠の中に空白ができる。
+    const sectionLines = (sections) =>
+        sections.reduce((n, section) => n + (section.topic ? 1 : 0) + section.assignments.length, 0);
+    const listLines = sectionLines(past) + (laterCount > 0 ? 1 + (laterOpen ? sectionLines(later) : 0) : 0);
     const renderSections = (sections) =>
         sections.map((section) => (
             <section className={styles.section} key={section.topic || ''}>
@@ -261,7 +272,13 @@ const StudentClassAssignments = ({
         <div className={styles.screen} data-testid="student-class-assignments">
             <div className={partStyles.welcomeInfo}>
                 <span className={partStyles.welcomeInfoText}>
-                    {formatStudentClassName(classAssignments?.className || '', classYear, intl)}
+                    {/* 一覧の応答に名前が無いとき（古い API・壊れた値）は、ストリーム・おかえりなさいと同じく
+                        参加したときの名前に戻す（見出しを空にしない・#4196） */}
+                    {formatStudentClassName(
+                        classAssignmentsClassNameOf(classAssignments, classDisplayName),
+                        classAssignmentsYearOf(classAssignments, classYear),
+                        intl,
+                    )}
                 </span>
                 <span className={partStyles.welcomeInfoSeparator}>・</span>
                 <span className={partStyles.welcomeInfoFixed}>
@@ -374,7 +391,11 @@ const StudentClassAssignments = ({
                     )}
                 </div>
             )}
-            <div className={styles.list} data-testid="class-assignments-list">
+            <div
+                className={styles.list}
+                data-shrink-guard={listLines >= 3 ? 'true' : null}
+                data-testid="class-assignments-list"
+            >
                 {renderSections(past)}
                 {laterCount > 0 && (
                     <div className={styles.later}>
@@ -507,6 +528,8 @@ StudentClassAssignments.propTypes = {
         topics: PropTypes.arrayOf(PropTypes.string),
         assignments: PropTypes.arrayOf(PropTypes.object),
     }),
+    // クラスの名前（ストリーム・おかえりなさいと同じ値。一覧の応答に名前が無いときに使う・#4196）
+    classDisplayName: PropTypes.string,
     // クラスの年度（ほかの生徒の画面と同じく、クラス名の後ろに「2026年度」と付ける）
     classYear: PropTypes.number,
     currentClassroomId: PropTypes.string,

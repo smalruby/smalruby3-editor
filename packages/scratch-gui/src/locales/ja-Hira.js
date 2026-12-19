@@ -288,10 +288,6 @@ export default {
     'gui.classroom.teacherLogin.prompt': 'Googleでログイン',
     'gui.classroom.teacherLogin.description': 'Googleアカウントでログインして、クラスをかんりします。',
     'gui.classroom.teacherLogin.button': 'Googleでログイン',
-    'gui.classroom.teacherDashboard.title': 'あなたのクラス',
-    'gui.classroom.teacherDashboard.empty': 'クラスがありません。つくってはじめましょう！',
-    'gui.classroom.teacherDashboard.details': 'しょうさい',
-    'gui.classroom.teacherDashboard.create': 'かだいをさくせい',
     'gui.classroom.teacherCreate.name': 'クラスめい',
     'gui.classroom.teacherCreate.count': 'にんずう',
     'gui.classroom.teacherCreate.submit': 'つくる',
@@ -422,8 +418,6 @@ export default {
     'gui.classroom.submitDone.continue': 'つづける',
     'gui.classroom.submitDone.backToToday': 'きょうの かだいに もどる',
     'gui.classroom.submitDone.backToTodayNote': '『{name}』',
-    'gui.classroom.teacherDashboard.logout': 'ログアウト',
-    'gui.classroom.teacherDashboard.studentCountSuffix': 'にん',
     'gui.classroom.teacherDetail.archive': 'アーカイブする',
     'gui.classroom.teacherDetail.archiveClassroom': 'かだいをアーカイブ',
     'gui.classroom.teacherDetail.archiveConfirm':
@@ -474,6 +468,9 @@ export default {
     'gui.classroom.error.title': 'エラーがはっせいしました',
     'gui.classroom.error.joinTitle': 'さんかできませんでした',
     'gui.classroom.error.switchSeatTitle': 'せきをきりかえられませんでした',
+    'gui.classroom.error.urlJoinKept':
+        'いまのかだい（{assignmentName}）のままです。URLのかだいはひらけませんでした。{reason}',
+    'gui.classroom.error.urlJoinKeptNoName': 'いまのかだいのままです。URLのかだいはひらけませんでした。{reason}',
     'gui.classroom.error.switchSeatNoJoinCode':
         'このかだいにはいまさんかコードがないので、ここではしゅっせきばんごうをえらびなおせません。せんせいにしゅっせきばんごうをつたえてください。',
     'gui.classroom.error.seatTaken': 'このせきはすでにつかわれています。べつのせきをえらんでください。',
@@ -568,7 +565,6 @@ export default {
     'gui.classroom.teacherCreate.assignmentName': 'かだいめい',
     'gui.classroom.teacherCreate.importSource': 'インポートもと: {source}',
     'gui.classroom.teacherCreate.footerHint': '',
-    'gui.classroom.googleImport': 'Google Classroom からインポート',
     'gui.classroom.googleCourses.title': 'Google Classroom のクラス',
     'gui.classroom.googleCourses.import': 'インポート',
     'gui.classroom.googleCourses.empty': 'クラスがみつかりません',
@@ -630,6 +626,8 @@ export default {
     'gui.classroom.board.nowLegendEntry': '{name}（{count} にん）',
     'gui.classroom.board.nowLegendNone': '— = ひらいていない',
     'gui.classroom.board.currentEmpty': 'まだかだいがありません。［じゅぎょう］の［＋ さくせい ▾］からつくれます。',
+    'gui.classroom.board.currentExpired':
+        'ほぞんきげんのきれたかだいしかありません。［じゅぎょう］の［＋ さくせい ▾］からあたらしいかだいをつくれます。',
     'gui.classroom.board.currentCounts': 'さんか {joined} / {capacity}・ていしゅつ {submitted}',
     'gui.classroom.board.currentCountsLesson': 'さんか {joined} / {capacity}・クリア {cleared}',
     'gui.classroom.board.currentFullscreen': 'ぜんがめんでうつす',
@@ -938,6 +936,8 @@ export default {
     'gui.classroom.board.laterToggle': 'これからのかだい（{count}）',
     'gui.classroom.board.archivedExpires': 'ほぞんきげん: {date}',
     'gui.classroom.board.retentionExpired': 'ほぞんきげんぎれ',
+    'gui.classroom.board.retentionExpiredBanner':
+        'ほぞんきげんぎれ（{date}）。まもなくじどうでさくじょされます。ダウンロードしてほぞんしてください。',
     'gui.classroom.board.restore': 'もとにもどす',
     'gui.classroom.board.downloadClass': 'ぜんかだいのていしゅつぶつをダウンロード',
     'gui.classroom.shared.levelElementary': 'しょうがっこう',
@@ -1086,7 +1086,6 @@ export default {
     'gui.classroom.management.microsoftLoginButton': 'Microsoftでログイン',
     'gui.classroom.management.sidebarTitle': 'あなたのクラス・かだい',
     'gui.classroom.management.loading': 'よみこみちゅう...',
-    'gui.classroom.management.googleImport': 'GC からインポート',
     'gui.classroom.management.logout': 'ログアウト',
     'gui.classroom.management.googleCoursesTitle': 'Google Classroomからインポート',
     'gui.classroom.management.noCourses': 'クラスがみつかりません',
@@ -1115,8 +1114,9 @@ export default {
     'gui.classroom.statusIcon.occupied': 'しようちゅう',
     'gui.classroom.teacherDetail.assignmentNameLabel': 'かだいめい',
     'gui.classroom.teacherDetail.seatNumber': 'しゅっせきばんごう{number}',
-    'gui.classroom.teacherDashboard.expiresAt': 'ゆうこうきげん: {date}',
     'gui.classroom.teacherDetail.expiresAt': 'ほぞんきげん: {date}',
+    'gui.classroom.teacherDetail.retentionExpiredInline':
+        'ほぞんきげんぎれ（{date}）。まもなくじどうでさくじょされます。',
     'gui.classroom.teacherDetail.assignmentNameSaveHint': 'Enter か、らんのそとをクリックでほぞん',
     'gui.classroom.teacherDetail.assignmentNameSaved': 'ほぞんしました',
     'gui.classroom.teacherDetail.assignmentNameSaveFailed': 'ほぞんできませんでした',
@@ -1201,6 +1201,8 @@ export default {
     'gui.classroom.teacherDetail.lessonDatePick': 'ひづけを えらぶ',
     'gui.classroom.classList.nextLessonUndecided':
         'つぎの じゅぎょうびは みてい（じゅぎょうびが みていの かだい {count} こ）',
+    'gui.classroom.board.currentUnscheduled':
+        'きょうのかだいがきまっていません。［じゅぎょう］でかだいの 📌 をおして、きょうのかだいをきめます。',
     'gui.classroom.board.currentUndecided':
         'じゅぎょうびが きまった かだいは まだ ありません。じゅぎょうを する ひに、［じゅぎょう］で かだいを ひらいて［きょうに する］を おします。',
     'gui.classroom.board.standardCreated':

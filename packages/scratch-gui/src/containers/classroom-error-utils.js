@@ -1,5 +1,6 @@
-import { localizeServerError } from '../lib/classroom-error-messages.js';
+import { localizeServerError, matchServerError, serverErrorMessages } from '../lib/classroom-error-messages.js';
 import { googleAuthErrorMessage } from '../lib/google-auth-error.js';
+import log from '../lib/log.js';
 
 /**
  * Translate a Google Classroom proxy failure (`reason` starting with `google`)
@@ -182,6 +183,14 @@ const translateError = (intl, err, context = 'general') => {
     }
     // The server answers in English; show the known sentences in the user's
     // language (unknown ones stay as they are).
+    // Every 5xx sentence of the classroom API has a translation, so an unknown one came from a
+    // gateway or proxy in front of it (「Service temporarily unavailable, upstream timeout」).
+    // Show the general sentence of a server problem instead of the English one, which would stick
+    // to the localized text around it (#4197). The original stays in the console.
+    if (msg && !matchServerError(msg) && typeof status === 'number' && status >= 500 && status < 600) {
+        log.warn('[classroom] server error without a translation', { status, message: msg });
+        return intl.formatMessage(serverErrorMessages.internalError);
+    }
     return (
         (msg && localizeServerError(intl, msg)) ||
         intl.formatMessage({
@@ -221,6 +230,39 @@ const switchSeatErrorTitle = (intl) =>
     });
 
 /**
+ * Error shown when a `?classcode=` URL could not be looked up (the server was not reached or could
+ * not answer) and the student stays in the assignment they are in (#3936, #4145). Says first that
+ * the student stays and that the URL's assignment was not opened, then the reason (#4197): the
+ * reason is the longer part, and the student must not think they are in the URL's assignment now.
+ * @param {object} intl - react-intl intl object
+ * @param {string} reason - The translated error of the lookup
+ * @param {?string} assignmentName - The name of the assignment the student is in (null if not known)
+ * @returns {string} Localized message
+ */
+const urlJoinKeptError = (intl, reason, assignmentName) =>
+    assignmentName
+        ? intl.formatMessage(
+              {
+                  defaultMessage:
+                      'You are still in the current assignment ({assignmentName}). The assignment of the link could not be opened. {reason}',
+                  description:
+                      'Error shown on the welcome back screen when the join code of the opened link could not be looked up: that the student stays in the named current assignment, then the reason',
+                  id: 'gui.classroom.error.urlJoinKept',
+              },
+              { reason, assignmentName },
+          )
+        : intl.formatMessage(
+              {
+                  defaultMessage:
+                      'You are still in the current assignment. The assignment of the link could not be opened. {reason}',
+                  description:
+                      'Error shown on the welcome back screen when the join code of the opened link could not be looked up and the current assignment has no name: that the student stays, then the reason',
+                  id: 'gui.classroom.error.urlJoinKeptNoName',
+              },
+              { reason },
+          );
+
+/**
  * Error shown when 「出席番号がちがう」 cannot go back to the seat selection because the
  * assignment the student is in has no join code (the teacher removed it, #3871): says why and
  * what to do instead of doing nothing.
@@ -257,5 +299,58 @@ const extractKickReason = (err) => {
     };
 };
 
-export { translateError, extractKickReason, joinErrorTitle, switchSeatErrorTitle, switchSeatNoJoinCodeError };
+/**
+ * Whether a failed join-code lookup is the server's answer that the code leads to no assignment
+ * (#3936): 404 (no such code, or the assignment has ended) or another 4xx such as a malformed
+ * code. A failure that says nothing about the code is not: the server was not reached, a 5xx,
+ * a 429 that ran out of retries or a 408. The `?classcode=` URL flow leaves the class the student
+ * is in only on the server's answer; otherwise the leave would not reach the server either and the
+ * seat would stay taken, so joining again would find the student's own seat in use.
+ * @param {*} err - Value thrown from `lookupClassroom`
+ * @returns {boolean} True when the server rejected the join code
+ */
+const isJoinCodeRejectedError = (err) => {
+    if (!err || typeof err !== 'object' || err.isNetworkError) return false;
+    const status = err.status;
+    if (typeof status !== 'number' || status < 400 || status >= 500) return false;
+    return status !== 408 && status !== 429;
+};
+
+/**
+ * Whether a failed session check means the student session is gone (#3907).
+ * Only the server's answer that the token is no longer valid counts: 401 (unknown,
+ * expired or taken over) and 410 (removed by the teacher). A check that could not
+ * tell (the request did not reach the server or was aborted on reload, a 5xx, a
+ * 429 after retries, an error in the screen's own code) keeps the session: the
+ * seat stays taken on the server, so throwing the session away would make the
+ * student's own seat read 「使用中」.
+ * @param {*} err - Error thrown by the session check
+ * @returns {boolean} True when the session must be cleared.
+ */
+const isSessionDeadError = (err) => !!err && typeof err === 'object' && (err.status === 401 || err.status === 410);
+
+/**
+ * Leave in the console why the student session was thrown away (#3907), so that a session
+ * that disappears can be traced. Only the status and the reason: never the token.
+ * @param {string} where - Which check or action answered that the session is dead
+ * @param {*} err - Error the server answered with (401 / 410)
+ */
+const logSessionCleared = (where, err) => {
+    log.warn(`[classroom] classroom session cleared: ${where}`, {
+        status: err && err.status,
+        reason: (err && err.body && err.body.reason) || null,
+    });
+};
+
+export {
+    translateError,
+    extractKickReason,
+    isSessionDeadError,
+    logSessionCleared,
+    isJoinCodeRejectedError,
+    joinErrorTitle,
+    switchSeatErrorTitle,
+    switchSeatNoJoinCodeError,
+    urlJoinKeptError,
+};
 export default translateError;

@@ -23,6 +23,11 @@ jest.mock('../../../src/lib/blocks-screenshot.js', () => ({
     renderBlocksToCanvas: (...args) => mockRender(...args),
 }));
 jest.mock('../../../src/lib/analytics', () => ({ __esModule: true, default: { event: jest.fn() } }));
+const mockLogWarn = jest.fn();
+jest.mock('../../../src/lib/log.js', () => ({
+    __esModule: true,
+    default: { warn: (...args) => mockLogWarn(...args) },
+}));
 
 const target = (id, name) => ({
     id,
@@ -303,6 +308,24 @@ describe('useStudentSubmit — GA の submit_result (#1831)', () => {
         act(() => hook.result.current.handleStartSubmit());
         await confirm(hook);
         expect(track).toHaveBeenCalledWith('submit_result', expect.objectContaining({ result: 'error' }));
+    });
+
+    // セッションを消すときは、理由をコンソールに残す (#3907)。
+    test('401 なら expired で、セッションを消し、理由をコンソールに残す', async () => {
+        mockCreateSubmission.mockRejectedValue({ status: 401, body: {} });
+        mockLogWarn.mockClear();
+        const track = jest.fn();
+        const hook = setup([target('t0', 'ねこ')], { track });
+        act(() => hook.result.current.handleStartSubmit());
+        await confirm(hook);
+        expect(track).toHaveBeenCalledWith('submit_result', expect.objectContaining({ result: 'expired' }));
+        expect(hookDeps.dispatch).toHaveBeenCalledWith(
+            expect.objectContaining({ type: 'scratch-gui/classroom/CLEAR_SESSION' }),
+        );
+        expect(mockLogWarn).toHaveBeenCalledWith(
+            expect.stringContaining('classroom session cleared'),
+            expect.objectContaining({ status: 401 }),
+        );
     });
 
     test('「やめる」は cancel', () => {

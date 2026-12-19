@@ -147,6 +147,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$z-index-stage-header` など | `1010`〜`5000` | ドラッグ中・色を選ぶ・全画面のステージ（上流） | |
 | `$z-index-context-menu` | `10000` | 右クリックのメニュー（上流） | いつも一番上 |
 | `$z-index-classroom-projection` | `10000`（= `$z-index-context-menu`） | クラス管理の［⛶ 映す］の画面 | 画面全体をおおう |
+| `$z-index-classroom-crash` | `10000`（= `$z-index-context-menu`） | エディタの外に置いたクラス管理が落ちたときの再読み込みの画面 | 画面全体をおおう。全画面のステージ・スマホのバー・サイドレール・ドロワーの上 |
 
 モーダルの中だけの重なり（全体ではモーダルの 510 の中に収まる）:
 
@@ -158,7 +159,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 
 ### スマホの画面の層（下から上）
 
-スマホの画面（`body.smalruby-mobile-mode`。MobileGui。横長で使う）。上のバー・サイドレールなどを、タブの中身と PC の層（モーダルの 510・トーストの 600 も含む）の上に置く。
+スマホの画面（`body.smalruby-mobile-mode`。MobileGui。横長で使う）。上のバー・サイドレールなどを、タブの中身と PC の層（モーダルの 510・トーストの 600 も含む）の上に置く。モーダルの幕を 10000 に上げるので、PC でモーダルの上に出すアラートとトーストも、スマホのときだけ幕の上に上げる。
 
 | トークン | 値 | 何を出すか | なぜその順か |
 |---|---|---|---|
@@ -172,6 +173,8 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$z-index-mobile-react-modal-overlay` | `9999` | react-modal の幕（スマホのときだけ上流の 510 から上げる） | ドロワーの上 |
 | `$z-index-mobile-modal-overlay` | `10000` | 共有の Modal の幕・ウェルカム | モーダルのあいだはサイドレールを押せない |
 | `$z-index-mobile-orientation-gate` | `10000`（= `$z-index-mobile-modal-overlay`） | 横向きにしてもらう画面 | 横向きにするまで先へ進めない |
+| `$z-index-mobile-alerts` | `10050` | アラート（スマホのときだけ PC の 520 から上げる。`mobile-gui.css`） | セッション切れの知らせを、10000 に上げたモーダルの幕の上に出す |
+| `$z-index-mobile-toast` | `10060` | トースト（スマホのときだけ PC の 600 から上げる。`mobile-gui.css`） | PC と同じく、モーダルとアラートの上 |
 | `$z-index-google-picker-backdrop` / `$z-index-google-picker` | `10100` / `10101` | Google Picker の幕と Picker（スマホのときだけ） | モーダルから開くので、モーダルの幕の上 |
 
 ### 外のライブラリの層
@@ -267,6 +270,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$color-dialog-backdrop` | `hsla(215, 30%, 20%, 0.35)` | クラス管理の確認のダイアログ（とクラスを作成のダイアログ）の後ろのおおい。画面を暗くしすぎない灰色の青（[`components/confirm.md`](components/confirm.md) の「クラス管理の確認」） |
 | `$color-error` | `#c62828` | **入力の誤り**（バリデーションのエラー）の赤: 欄の下のエラーの文と、誤りのある入力欄の枠（[`components/inputs.md`](components/inputs.md) の「入力の誤り」）。操作が失敗して対処が要るときの 1 行のエラーの文（クラス管理の `.error-text`・`.assignment-name-save-error`・`.kick-request-dialog-error`）にも使う。白に 5.6:1・エラーの囲みの地に 5.1:1。入力の誤りは確定できない（いま直す必要がある）ので赤でよい（クラス管理の R4） |
 | `$color-error-background` / `$color-error-border` / `$color-error-strong` | `#fff1f2` / `#f2a7ac` / `#a1121b` | エラーの囲み（クラス管理の `classroom-modal.css` の `.error-box`。参加できなかったときなど）の地・枠・見出しの文字。見出しは地に 7.3:1・白に 8.0:1。枠は飾りなので文字のコントラストの対象にしない |
+| `$color-expired-background` / `$color-expired-text` / `$color-expired-row-background` | `#eceef3` / `#5c6275` / `#fafbfc` | クラス管理の［授業］の行の、保存期限の切れた課題の灰色の札（砂時計の印）と、その行の地。期限の切れた課題の［全作品ダウンロード］（ボードの開いた中と課題詳細）の hover の地にも `$color-expired-background` を使う（白に約 1.16:1。`$color-expired-row-background` は白に約 1.04:1 で hover に使わない）（[`../classroom/ui-ux.md`](../classroom/ui-ux.md) の「保存期限」）。もう対処できないので赤にしない（R4）。点線の枠は使わない（[`README.md`](README.md) の「点線の使いどころ」）。文字は地に 5.2:1・白に 6.1:1 |
 | `$color-attention-action` | `#b35900` | 白い文字を載せるオレンジの塗り（退室依頼の［承認］: トースト・状況のパネル・メンバー詳細）。上流の `$error-primary`（`#FF8C1A`）は白に 2.3:1 で白い文字が読めないので、同じ色相で白に 4.8:1 の濃さをここで持つ |
 | `$color-language-ruby` / `$color-language-japanese` | `#cc342d` / `#0a7d5c` | 言葉の色: ルビータブ（赤）と日本語タブ（緑）の選ばれたタブの文字と上の線、日本語タブのエディタの上の帯の地。どちらも白に 5.1:1。ルビーは Ruby のロゴの赤 |
 | `$color-japanese-paper` | `#fbf7ec` | 日本語タブのエディタの地（淡い紙の色）。Monaco のテーマは JS で色を持つので、`containers/ruby-tab/constants.js` の `JAPANESE_PAPER_COLOR` と同じ値にする（unit テストで確かめる） |

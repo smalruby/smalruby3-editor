@@ -107,6 +107,26 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         expect(screen.queryByTestId('class-assignment-row-f1')).toBeNull();
     });
 
+    test('only a list of 3 lines or more keeps a minimum height when it shrinks (#3863)', () => {
+        // 過ぎた課題 a1（トピックなし）・a0（トピック「ゲーム」の見出し + 1 行）= 3 行
+        renderScreen();
+        expect(screen.getByTestId('class-assignments-list')).toHaveAttribute('data-shrink-guard', 'true');
+    });
+
+    test('a short list does not get the minimum height, so no blank space is left in it (#3863)', () => {
+        // 今日の課題（帯にだけ出る）と「これからの課題」1 つ: 枠の中は「これからの課題」の 1 行だけ
+        const assignments = [
+            { classroomId: 'a2', name: 'めいろ', topic: null, sortDate: '2026-10-27', status: 'todo' },
+            { classroomId: 'f1', name: 'シューティング', topic: null, sortDate: '2026-11-03', status: 'todo' },
+        ];
+        renderScreen({ classAssignments: { ...data, topics: [], assignments } });
+        const list = screen.getByTestId('class-assignments-list');
+        expect(list).not.toHaveAttribute('data-shrink-guard');
+        fireEvent.click(screen.getByTestId('class-assignments-later-toggle'));
+        // 開くと「これからの課題」の行 + シューティング = 2 行のまま
+        expect(list).not.toHaveAttribute('data-shrink-guard');
+    });
+
     test('no "Upcoming assignments" when every assignment has been taught', () => {
         renderScreen();
         expect(screen.queryByTestId('class-assignments-later-toggle')).toBeNull();
@@ -239,6 +259,41 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         expect(text).not.toContain('school year');
     });
 
+    test('the heading follows the school year the list returns when the teacher changed it (#3915)', () => {
+        renderScreen({ classAssignments: { ...data, classYear: 2027 }, classYear: 2026 });
+        const text = screen.getByTestId('student-class-assignments').textContent;
+        expect(text).toContain('6年1組 2027 school year');
+        expect(text).not.toContain('2026 school year');
+    });
+
+    test('the heading drops the year when the list says the class has none (#3915)', () => {
+        renderScreen({ classAssignments: { ...data, classYear: null }, classYear: 2026 });
+        expect(screen.getByTestId('student-class-assignments').textContent).not.toContain('school year');
+    });
+
+    test('the heading falls back to the session class name when the list returns none (#4196)', () => {
+        const { className: _omit, ...withoutName } = data;
+        renderScreen({
+            classAssignments: { ...withoutName, classYear: 2027 },
+            classDisplayName: '6年2組',
+            classYear: 2026,
+        });
+        const text = screen.getByTestId('student-class-assignments').textContent;
+        expect(text).toContain('6年2組 2027 school year');
+    });
+
+    test('the heading falls back to the session class name and year before the list is loaded (#4196)', () => {
+        renderScreen({ classAssignments: null, classDisplayName: '6年2組', classYear: 2026 });
+        expect(screen.getByTestId('student-class-assignments').textContent).toContain('6年2組 2026 school year');
+    });
+
+    test('the heading prefers the name the list returns over the session name (#4142)', () => {
+        renderScreen({ classDisplayName: '旧6年1組', classYear: 2026 });
+        const text = screen.getByTestId('student-class-assignments').textContent;
+        expect(text).toContain('6年1組 2026 school year');
+        expect(text).not.toContain('旧6年1組');
+    });
+
     test('a taken seat opens the kick request dialog', () => {
         renderScreen({ switchKickDialog: { seatNumber: 3 } });
         expect(screen.getByTestId('kick-request-confirm-dialog')).toBeInTheDocument();
@@ -268,7 +323,7 @@ describe('StudentClassAssignments — same lesson date by the session number (#3
         todayAssignmentId: 'pin',
         assignments: [
             { classroomId: 'pin', name: '今日', topic: null, sortDate: '2026-12-16', status: 'todo' },
-            // 第 5 時を先に作った（サーバーは作った順で返す）。目録が無ければ、あとで作った第 3 時が新しいほう。
+            // 第 5 時を先に作った（サーバーは作った順で返す）。目録が無くても、名前の逆の順で第 5 時が先（#4140）。
             {
                 classroomId: 's5',
                 name: '第5時',
@@ -304,10 +359,11 @@ describe('StudentClassAssignments — same lesson date by the session number (#3
         expect(global.fetch.mock.calls[0][0]).toMatch(/index\.json$/);
     });
 
-    test('keeps the server order when the catalog cannot be read', async () => {
+    test('goes by the name (newest first) when the catalog cannot be read, like the teacher board (#4140)', async () => {
         global.fetch = jest.fn(() => Promise.reject(new Error('offline')));
         renderScreen({ classAssignments: sameDay, now: Date.parse('2026-12-16T03:00:00Z') });
         await waitFor(() => expect(global.fetch).toHaveBeenCalled());
-        expect(rowIds()).toEqual(['s3', 's5']);
+        // 第何時が分からなければ名前で比べ、過ぎた課題は逆の順（サーバーの順ではない）。
+        expect(rowIds()).toEqual(['s5', 's3']);
     });
 });

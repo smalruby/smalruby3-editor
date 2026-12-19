@@ -422,6 +422,21 @@
 }
 
 /*
+ * アラート（「セッションが無効になりました。」など）とトーストは、PC ではモーダル（510）の上に出す層
+ * （520・600）にある。スマホでは上でモーダルの幕を 10000 に上げたので、そのままではモーダルの下に隠れ、
+ * 生徒は理由の分からないまま参加コードの画面に戻される（#4143）。スマホのときだけ、モーダルの幕より上に上げる。
+ * トーストの置き場は、モーダルが開いているあいだはモーダルの中に移る（classroom-toast.jsx）ので、
+ * ここで上げて効くのはモーダルが無いとき（<body> の子のとき）。上のバー・サイドレール（9000〜9200）の下に隠れないようにする。
+ */
+:global(body.smalruby-mobile-mode [class*='gui_alerts-container']) {
+    z-index: $z-index-mobile-alerts !important;
+}
+
+:global(body.smalruby-mobile-mode [class*='classroom-toast_region']) {
+    z-index: $z-index-mobile-toast !important;
+}
+
+/*
  * Google Picker（フォルダ・ファイルを選ぶ画面）は Google の既定の z-index（およそ 1001）で
  * body 直下に出る。上でモーダルの背景を 10000 に上げたので、モーダル（「Googleドライブに
  * コピーを保存」のダイアログ）から「フォルダを選ぶ」で開くと、Picker がモーダルの下に隠れる。

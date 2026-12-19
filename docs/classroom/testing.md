@@ -62,14 +62,14 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | data-testid | 要素 | 説明 |
 |------------|------|------|
 | `classroom-detail-assignment-name` | input[type=text] | 課題名（1 行・blur / Enter で保存） |
-| `classroom-detail-lesson-date-undecided` | div | 授業日が未定の課題の「授業日 未定 ［今日にする］ 日付を選ぶ [日付]」の行（左ペインの上・#3470） |
+| `classroom-detail-lesson-date-undecided` | div | 授業日が未定の課題の「授業日 未定 ［今日にする］ 日付を選ぶ [日付]」の行（左ペインの上・#3470）。保存期限の切れた課題には出ない（#4194） |
 | `classroom-detail-lesson-date-today` | button | ［今日にする］（1 回で今日を授業日にする） |
 | `classroom-detail-lesson-date-input` | input[type=date] | 「日付を選ぶ」の欄（選ぶとその日を授業日にする） |
 | `classroom-detail-assignment-name-save-hint` | div | 課題名の欄の下の「Enter か欄の外をクリックで保存」（欄にカーソルがある間だけ） |
 | `classroom-detail-assignment-name-saved` | span | 課題名の欄の横の「✓ 保存しました」（`role="status"`・保存後 2 秒ほど） |
 | `classroom-detail-assignment-name-save-error` | span | 課題名の欄の横の赤い「保存できませんでした」（`role="alert"`・保存に失敗したとき） |
 | `classroom-detail-two-pane` | div | 課題詳細の「✕ ＋ 課題名」の行より下（左の列と右の列）。［説明］のタブではこの枠 1 本だけがスクロールする（#3434） |
-| `classroom-detail-expires-at` | div | 保存期限（ふだんは灰色。残り 7 日以内は `classroom-retention-banner` を含む） |
+| `classroom-detail-expires-at` | div | 保存期限（ふだんは灰色。残り 7 日以内は `classroom-retention-banner` を含む。`data-expiry="near"`（残り 7 日以内）/ `"expired"`（期限切れ）） |
 | `classroom-detail-project` | button | タブの行の右の［⛶ 映す］（tablist の外）。`classroom-projection` を開く |
 | `classroom-detail-more-menu` | button | タブの行の右端の⋮（tablist の外。一覧は `classroom-detail-more-menu-list`） |
 | `classroom-download-progress` | span | ⋮の左の全作品ダウンロードの進み具合（`n/m`・ダウンロード中のみ） |
@@ -528,6 +528,8 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-current-counts-{classroomId}` | span | いまの課題の「参加 N / N・提出 N」（レッスンの課題は「クリア N」）。読み込み中は「読み込み中…」、失敗は「-」 |
 | `classroom-board-current-empty` | p | 課題が無いクラスのいまの課題カードの案内 |
 | `classroom-board-current-undecided` | p | 授業日が未定の課題しか無いクラスのいまの課題カードの案内（#3470） |
+| `classroom-board-current-unscheduled` | p | 期限内の課題が授業日の読めない課題だけ（期限切れと混ざるときも）のクラスのいまの課題カードの案内。［今日にする］ではなく行の 📌 を押す案内（#4194） |
+| `classroom-board-current-expired` | p | 保存期限の切れた課題しか無いクラスのいまの課題カードの案内（#3918） |
 | `classroom-board-retention-card` | section | ストリームの左の「保存期限」カード。`data-urgent="true"` は 7 日以内に消える課題があるとき（赤） |
 | `classroom-board-retention-card-item-{classroomId}` | button | 7 日以内に消える課題（押すとストリームの行と同じく［授業］でその課題へ） |
 | `classroom-board-retention-card-none` | p | 「7 日以内に消える課題はありません。」（灰色） |
@@ -605,7 +607,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-now-seat-{seatNumber}` | button / li | 席。開いている課題があれば button（押すとその課題のメンバータブでその席を開く）、無ければ「—」の li |
 | `classroom-board-now-legend` / `classroom-board-now-legend-{classroomId}` | ul / li | 凡例（課題名と人数・「— = 開いていない」） |
 | `classroom-board-now-loading` / `classroom-board-now-failed` | p | 読み込み中・読めなかったときの 1 行 |
-| `classroom-board-expiry-mark-{classroomId}` | span | 閉じた行の小さな赤い印（⚠ +「保存期限: 日付」。保存期限 7 日以内のときだけ。期限が切れた課題は ⚠ +「保存期限切れ」） |
+| `classroom-board-expiry-mark-{classroomId}` | span | 閉じた行の保存期限の札（保存期限 7 日以内のときだけ）。`data-expiry="near"` は淡い赤の札（⚠ +「保存期限: 日付」・印は `data-icon="warning"`）、`data-expiry="expired"` は期限の切れた灰色の札（砂時計 +「保存期限切れ」・印は `data-icon="hourglass"`）。期限の切れた行の `classroom-board-row-{classroomId}` には `data-expired="true"` が付く（名前と日付を薄くする） |
 | `classroom-board-row-menu-{classroomId}` | button | 課題行の ⋮（中にトピック・授業日・共有） |
 | `classroom-board-topic-{classroomId}` | select | ⋮ の「トピック」 |
 | `classroom-board-date-{classroomId}` | input | ⋮ の「授業日」（並び順キー） |
@@ -623,10 +625,10 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-archived-list` | ul | アーカイブ済み課題の行一覧 |
 | `classroom-board-archived-row-{classroomId}` | li | アーカイブ済み課題行（保存期限を表示） |
 | `classroom-board-restore-{classroomId}` | button | アーカイブ済み課題の「元に戻す」 |
-| `classroom-board-expiry-{classroomId}` | div | 開いた中の自動削除の警告（保存期限 7 日以内のときだけ・赤） |
-| `classroom-board-download-{classroomId}` | button | 警告の「全作品ダウンロード」（その課題だけ） |
+| `classroom-board-expiry-{classroomId}` | div | 開いた中の保存期限の 1 行（保存期限 7 日以内のときだけ）。`data-expiry="near"` は赤の自動削除の警告（⚠ +「{日付} に自動で削除されます」）、`data-expiry="expired"` は期限の切れた課題の灰色の 1 行（砂時計 +「保存期限切れ（{日付}）。まもなく自動で削除されます」・印は `data-icon="hourglass"`） |
+| `classroom-board-download-{classroomId}` | button | 開いた中の「全作品ダウンロード」（その課題だけ。期限の切れた課題でも出る） |
 | `classroom-board-download-class` | button (menuitem) | ⋮の「全課題の提出物をダウンロード」（active + アーカイブ済みを 1 つの zip に） |
-| `classroom-retention-banner` | div | 課題詳細の保存期限の赤い警告（残り 7 日以内のときだけ・保存期限の右） |
+| `classroom-retention-banner` | div | 課題詳細の保存期限の赤い警告（残り 7 日以内のときだけ・保存期限の右）。期限が切れた課題では赤にせず、灰色の地と砂時計（`[data-icon="hourglass"]`）の「保存期限切れ（{日付}）。まもなく自動で削除されます。」 |
 | `classroom-retention-banner-download` | button | 警告の中の「全作品ダウンロード」 |
 | `classroom-share-assignment` | button | 課題詳細の「この課題を共有」（みんなの課題フォームを開く） |
 | `shared-form` | form | みんなの課題の共有フォーム |

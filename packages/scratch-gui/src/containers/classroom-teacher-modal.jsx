@@ -19,7 +19,7 @@ import {
 } from '../lib/classroom-teacher-work.js';
 import { useForgetIfMovedWhileHidden } from '../lib/kept-state.js';
 import { getUrlParams } from '../lib/url-params.js';
-import { showAlertWithTimeout } from '../reducers/alerts.js';
+import { closeAlertsWithId, showAlertWithTimeout } from '../reducers/alerts.js';
 import {
     closeTeacherModal,
     clearClassroomSession,
@@ -185,6 +185,9 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         if (teacherIdToken) {
             dispatch(setTeacherLoggedIn(true));
             saveTeacherLogin(teacherAuthProvider);
+            // Logged in from the login screen without pressing the notice's 「ログインしなおす」 (#3863):
+            // the 「login expired」 notice is answered, so it goes away instead of staying over the screen.
+            if (!prevToken) dispatch(closeAlertsWithId('classroomTeacherSessionExpired'));
             // Logged in again after the login expired (#1990).
             const resume = sessionResumeRef.current;
             sessionResumeRef.current = null;

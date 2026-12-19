@@ -259,10 +259,6 @@ export default {
     'gui.classroom.teacherLogin.prompt': 'Sign in with Google',
     'gui.classroom.teacherLogin.description': 'Sign in with your Google account to manage classrooms.',
     'gui.classroom.teacherLogin.button': 'Sign in with Google',
-    'gui.classroom.teacherDashboard.title': 'Your Classrooms',
-    'gui.classroom.teacherDashboard.empty': 'No classrooms yet. Create one to get started!',
-    'gui.classroom.teacherDashboard.details': 'Details',
-    'gui.classroom.teacherDashboard.create': 'Create an assignment',
     'gui.classroom.teacherCreate.name': 'Classroom Name',
     'gui.classroom.teacherCreate.count': 'Number of Students',
     'gui.classroom.teacherCreate.submit': 'Create',
@@ -394,8 +390,6 @@ export default {
     'gui.classroom.submitDone.continue': 'Continue',
     'gui.classroom.submitDone.backToToday': "Back to today's assignment",
     'gui.classroom.submitDone.backToTodayNote': '"{name}"',
-    'gui.classroom.teacherDashboard.logout': 'Logout',
-    'gui.classroom.teacherDashboard.studentCountSuffix': ' students',
     'gui.classroom.teacherDetail.archive': 'Archive',
     'gui.classroom.teacherDetail.archiveClassroom': 'Archive the assignment',
     'gui.classroom.teacherDetail.archiveConfirm':
@@ -447,6 +441,10 @@ export default {
     'gui.classroom.error.title': 'An error occurred',
     'gui.classroom.error.joinTitle': 'Could not join',
     'gui.classroom.error.switchSeatTitle': 'Could not switch seats',
+    'gui.classroom.error.urlJoinKept':
+        'You are still in the current assignment ({assignmentName}). The assignment of the link could not be opened. {reason}',
+    'gui.classroom.error.urlJoinKeptNoName':
+        'You are still in the current assignment. The assignment of the link could not be opened. {reason}',
     'gui.classroom.error.switchSeatNoJoinCode':
         'This assignment has no join code now, so you cannot pick your seat again here. Please tell your teacher your seat number.',
     'gui.classroom.error.seatTaken': 'This seat is already taken. Please choose a different seat.',
@@ -517,7 +515,6 @@ export default {
     'gui.classroom.teacherCreate.assignmentName': 'Assignment Name',
     'gui.classroom.teacherCreate.importSource': 'Importing from: {source}',
     'gui.classroom.teacherCreate.footerHint': '',
-    'gui.classroom.googleImport': 'Import from Google Classroom',
     'gui.classroom.googleCourses.title': 'Google Classroom Courses',
     'gui.classroom.googleCourses.import': 'Import',
     'gui.classroom.googleCourses.empty': 'No courses found',
@@ -576,6 +573,8 @@ export default {
     'gui.classroom.board.nowLegendEntry': '{name} ({count})',
     'gui.classroom.board.nowLegendNone': '— = not open',
     'gui.classroom.board.currentEmpty': 'No assignments yet. Create one with "+ Create" on the Classwork tab.',
+    'gui.classroom.board.currentExpired':
+        'All assignments are past their retention date. Create a new one with "+ Create" on the Classwork tab.',
     'gui.classroom.board.currentCounts': 'Joined {joined} of {capacity} · Submitted {submitted}',
     'gui.classroom.board.currentCountsLesson': 'Joined {joined} of {capacity} · Cleared {cleared}',
     'gui.classroom.board.currentFullscreen': 'Show on the full screen',
@@ -865,6 +864,8 @@ export default {
     'gui.classroom.board.laterToggle': 'Upcoming assignments ({count})',
     'gui.classroom.board.archivedExpires': 'Kept until {date}',
     'gui.classroom.board.retentionExpired': 'Past retention date',
+    'gui.classroom.board.retentionExpiredBanner':
+        'Past retention date ({date}). It will be deleted automatically soon. Download them to keep a copy.',
     'gui.classroom.board.restore': 'Restore',
     'gui.classroom.board.downloadClass': 'Download all submissions',
     'gui.classroom.shared.levelElementary': 'Elementary school',
@@ -974,7 +975,6 @@ export default {
     'gui.classroom.management.microsoftLoginButton': 'Sign in with Microsoft',
     'gui.classroom.management.sidebarTitle': 'Your Classes & Assignments',
     'gui.classroom.management.loading': 'Loading...',
-    'gui.classroom.management.googleImport': 'GC Import',
     'gui.classroom.management.logout': 'Logout',
     'gui.classroom.management.googleCoursesTitle': 'Import from Google Classroom',
     'gui.classroom.management.noCourses': 'No classes found',
@@ -1000,8 +1000,9 @@ export default {
     'gui.classroom.statusIcon.occupied': 'In use',
     'gui.classroom.teacherDetail.assignmentNameLabel': 'Assignment Name',
     'gui.classroom.teacherDetail.seatNumber': 'Seat {number}',
-    'gui.classroom.teacherDashboard.expiresAt': 'Expires: {date}',
     'gui.classroom.teacherDetail.expiresAt': 'Kept until: {date}',
+    'gui.classroom.teacherDetail.retentionExpiredInline':
+        'Past retention date ({date}). It will be deleted automatically soon.',
     'gui.classroom.teacherDetail.assignmentNameSaveHint': 'Press Enter or click outside the field to save',
     'gui.classroom.teacherDetail.assignmentNameSaved': 'Saved',
     'gui.classroom.teacherDetail.assignmentNameSaveFailed': "Couldn't save",
@@ -1087,6 +1088,8 @@ export default {
     'gui.classroom.teacherDetail.lessonDatePick': 'Pick a date',
     'gui.classroom.classList.nextLessonUndecided':
         'Next lesson undecided ({count, plural, one {# assignment} other {# assignments}} without a lesson date)',
+    'gui.classroom.board.currentUnscheduled':
+        "Today's assignment is not decided yet. On the Classwork tab, press 📌 on an assignment to make it today's assignment.",
     'gui.classroom.board.currentUndecided':
         'No assignment has a lesson date yet. On the day of the lesson, open the assignment on the Classwork tab and press [Set to today].',
     'gui.classroom.board.standardCreated':

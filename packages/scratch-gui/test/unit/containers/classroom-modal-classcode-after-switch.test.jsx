@@ -185,6 +185,124 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
         expect(mockVerifySession).not.toHaveBeenCalled();
     });
 
+    // 照会が届かない・サーバーが答えられない失敗は、参加コードが無いという答えではない (#3936)。
+    // 出ると、leave も届かずにサーバーに席が残り、入り直すと自分の番号が「使用中」になる。
+    describe.each([
+        ['通信が届かない', () => Object.assign(new Error('Failed to fetch'), { isNetworkError: true })],
+        ['サーバーのエラー（500）', () => Object.assign(new Error('API error 500'), { status: 500 })],
+        ['混みあって再試行を使い切った（429）', () => Object.assign(new Error('API error 429'), { status: 429 })],
+    ])('lookup が %s で失敗したとき (#3936)', (_label, makeError) => {
+        test.each([
+            ['課題を移ったセッション', MOVED_SESSION],
+            ['参加コードで入ったセッション', { ...MOVED_SESSION, joinCode: 'bbbbbb' }],
+        ])('%s: 席を空けずセッションを残して、おかえりなさいにエラーを出す', async (_l, session) => {
+            mockClasscode = 'xxxxxx';
+            mockLookupClassroom.mockRejectedValue(makeError());
+            const store = renderModal(session);
+            await flush();
+            await flush();
+
+            expect(mockLeaveClassroom).not.toHaveBeenCalled();
+            const types = store.getActions().map((a) => a.type);
+            expect(types).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
+            // URL の参加コードはセッションに入れない（いまの課題の参加コードではない）。
+            expect(types).not.toContain('scratch-gui/classroom/SET_SESSION');
+            expect(mockProps.phase).toBe('student-status');
+            expect(mockProps.error).toBeTruthy();
+            expect(mockProps.errorTitle).toBeTruthy();
+            // URL の課題に入れず、いまの課題のままだと伝える (#4145)。
+            expect(mockProps.error).toContain('You are still in the current assignment (課題B)');
+        });
+    });
+
+    // 同じ課題の URL で戻ったのに、持っているセッションが確かめで 401（期限切れ・引き継がれた）と答えられたとき。
+    // URL が行き先を示すので、黙って入り直しの照会をする。その照会も失敗したら、セッションが無いおかえりなさい
+    // （「出席番号null」・#1797）に残さず、参加の画面でエラーを出す（#4147）。
+    describe('同じ課題の URL・確かめが 401・入り直しの照会が失敗 (#4147)', () => {
+        const dead = () => Object.assign(new Error('expired'), { status: 401 });
+
+        describe.each([
+            ['参加コードが無い（404）', () => Object.assign(new Error('nf'), { status: 404 })],
+            ['通信が届かない', () => Object.assign(new Error('Failed to fetch'), { isNetworkError: true })],
+        ])('照会が %s', (_label, makeError) => {
+            test('参加コードで入ったセッション: セッションを消して、参加の画面にエラーを出す', async () => {
+                mockClasscode = 'bbbbbb';
+                mockVerifySession.mockRejectedValue(dead());
+                mockLookupClassroom.mockRejectedValue(makeError());
+                const store = renderModal({ ...MOVED_SESSION, joinCode: 'bbbbbb' });
+                await flush();
+                await flush();
+                await flush();
+
+                expect(mockVerifySession).toHaveBeenCalledWith('tok-b');
+                // 入り直しの照会は URL の参加コードで 1 回だけ。
+                expect(mockLookupClassroom).toHaveBeenCalledTimes(1);
+                expect(mockLookupClassroom).toHaveBeenCalledWith('bbbbbb');
+                // 使えないセッションに席は残っていないので、leave しない。
+                expect(mockLeaveClassroom).not.toHaveBeenCalled();
+                expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
+                expect(mockProps.phase).toBe('student-join');
+                expect(mockProps.error).toBeTruthy();
+                // 入り直しの照会の失敗の見出し（セッション切れのアラートではない）。
+                expect(mockProps.errorTitle).toBe('Could not join');
+            });
+
+            test('課題を移ったセッション: いまの課題と分かったあと、同じく参加の画面にエラーを出す', async () => {
+                mockClasscode = 'bbbbbb';
+                mockVerifySession.mockRejectedValue(dead());
+                // 1 回目（いまの課題かを確かめる照会）は通り、2 回目（入り直しの照会）が失敗する。
+                mockLookupClassroom.mockResolvedValueOnce(lookup('c-b')).mockRejectedValueOnce(makeError());
+                const store = renderModal(MOVED_SESSION);
+                await flush();
+                await flush();
+                await flush();
+
+                expect(mockVerifySession).toHaveBeenCalledWith('tok-b');
+                expect(mockLookupClassroom).toHaveBeenCalledTimes(2);
+                expect(mockLookupClassroom).toHaveBeenNthCalledWith(2, 'bbbbbb');
+                expect(mockLeaveClassroom).not.toHaveBeenCalled();
+                expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
+                expect(mockProps.phase).toBe('student-join');
+                expect(mockProps.error).toBeTruthy();
+                expect(mockProps.errorTitle).toBe('Could not join');
+            });
+        });
+    });
+
+    test('lookup の失敗で、いまの課題の名前が分からないときも、いまの課題のままだと伝える (#4145)', async () => {
+        mockClasscode = 'xxxxxx';
+        mockLookupClassroom.mockRejectedValue(Object.assign(new Error('API error 500'), { status: 500 }));
+        renderModal({ ...MOVED_SESSION, assignmentName: null });
+        await flush();
+        await flush();
+
+        expect(mockProps.phase).toBe('student-status');
+        expect(mockProps.error).toContain('You are still in the current assignment.');
+        expect(mockProps.error).not.toContain('()');
+    });
+
+    // ゲートウェイなどが訳の無い英語の文で 5xx を返したとき (#4197)。その文をくっつけず、
+    // いまの課題のままの文を先に、サーバーの問題の一般の文を後に出す。
+    test('lookup の 5xx が訳の無い文のとき、その文を出さず、いまの課題のままの文を先に出す (#4197)', async () => {
+        mockClasscode = 'xxxxxx';
+        mockLookupClassroom.mockRejectedValue(
+            Object.assign(new Error('Service temporarily unavailable, upstream timeout'), { status: 503 }),
+        );
+        renderModal(MOVED_SESSION);
+        await flush();
+        await flush();
+
+        expect(mockProps.phase).toBe('student-status');
+        expect(mockProps.errorTitle).toBe('Could not join');
+        expect(mockProps.error).not.toContain('Service temporarily unavailable');
+        expect(mockProps.error).toBe(
+            'You are still in the current assignment (課題B). The assignment of the link could not be opened. ' +
+                'Something went wrong on the server. Please wait a moment and try again.',
+        );
+        // 参加コードを文に入れない。
+        expect(mockProps.error).not.toContain('xxxxxx');
+    });
+
     // 同じクラスのほかの課題（移る前の課題 A など）の URL は、一覧から移るのと同じ switch で移る (#3607)。
     // leave して番号選びにすると、A に残っている自分の行で席が「使用中」になり、自分の席への退室依頼になってしまう。
     describe('同じクラスのほかの課題の参加コード (#3607)', () => {

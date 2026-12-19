@@ -41,21 +41,34 @@ const StudentJoinForm = ({
     errorActionLabel,
     errorActionHandler,
     errorTitle,
+    initialCode,
     isLoading,
     joinCodeHistory,
     noBackButton,
     onBack,
+    onCodeChange,
     onJoin,
     onTeacherLink,
 }) => {
     const intl = useIntl();
-    const [code, setCode] = React.useState('');
+    // Starts from the code kept outside <GUI> (#4144): a switch PC <-> mobile makes this form again.
+    const [code, setCodeState] = React.useState(() => initialCode || '');
+    const setCode = useCallback(
+        (next) => {
+            setCodeState(next);
+            if (onCodeChange) onCodeChange(next);
+        },
+        [onCodeChange],
+    );
     const inputId = useId();
     const historyId = useId();
 
-    const handleCodeChange = useCallback((e) => {
-        setCode(normalizeJoinCodeInput(e.target.value));
-    }, []);
+    const handleCodeChange = useCallback(
+        (e) => {
+            setCode(normalizeJoinCodeInput(e.target.value));
+        },
+        [setCode],
+    );
 
     const handleSubmit = useCallback(() => {
         if (code.trim().length === 6) {
@@ -74,12 +87,15 @@ const StudentJoinForm = ({
         [code, onJoin],
     );
 
-    const handleHistorySelect = useCallback((e) => {
-        const selectedCode = e.target.value;
-        if (selectedCode) {
-            setCode(selectedCode);
-        }
-    }, []);
+    const handleHistorySelect = useCallback(
+        (e) => {
+            const selectedCode = e.target.value;
+            if (selectedCode) {
+                setCode(selectedCode);
+            }
+        },
+        [setCode],
+    );
 
     const hasHistory = Array.isArray(joinCodeHistory) && joinCodeHistory.length > 0;
 
@@ -233,6 +249,7 @@ StudentJoinForm.propTypes = {
     errorActionHandler: PropTypes.func,
     errorActionLabel: PropTypes.string,
     errorTitle: PropTypes.string,
+    initialCode: PropTypes.string,
     isLoading: PropTypes.bool,
     joinCodeHistory: PropTypes.arrayOf(
         PropTypes.shape({
@@ -245,6 +262,7 @@ StudentJoinForm.propTypes = {
     ),
     noBackButton: PropTypes.bool,
     onBack: PropTypes.func,
+    onCodeChange: PropTypes.func,
     onJoin: PropTypes.func.isRequired,
     onTeacherLink: PropTypes.func,
 };

@@ -1,4 +1,8 @@
-import { buildAssignmentSections, buildSidebarSections } from '../../../src/lib/classroom-group-utils';
+import {
+    buildAssignmentSections,
+    buildSidebarSections,
+    compareLessonOrder,
+} from '../../../src/lib/classroom-group-utils';
 
 describe('buildSidebarSections', () => {
     const groups = [
@@ -56,6 +60,47 @@ describe('buildSidebarSections', () => {
     test('handles empty inputs', () => {
         expect(buildSidebarSections([], [])).toEqual([]);
         expect(buildSidebarSections(null, null)).toEqual([]);
+    });
+});
+
+describe('compareLessonOrder (#4140)', () => {
+    const key = (over) => ({ date: '2026-12-10', number: Infinity, name: '', made: 0, id: '', ...over });
+    const sorted = (kind, list) =>
+        list
+            .slice()
+            .sort((a, b) => compareLessonOrder(kind, a, b))
+            .map((k) => k.id);
+
+    test('upcoming: date, session number, name, then the id, all ascending', () => {
+        const list = [
+            key({ id: 'z', name: 'あ', date: '2026-12-11' }),
+            key({ id: 'b', name: 'い', made: 1 }),
+            key({ id: 'a', name: 'い', made: 1 }),
+            key({ id: 'c', name: 'う', number: 1 }),
+            key({ id: 'd', name: 'あ', made: 9 }),
+        ];
+        expect(sorted('upcoming', list)).toEqual(['c', 'd', 'a', 'b', 'z']);
+    });
+
+    test('past: the same keys, all the other way', () => {
+        const list = [
+            key({ id: 'z', name: 'あ', date: '2026-12-11' }),
+            key({ id: 'b', name: 'い', made: 1 }),
+            key({ id: 'a', name: 'い', made: 1 }),
+            key({ id: 'c', name: 'う', number: 1 }),
+            key({ id: 'd', name: 'あ', made: 9 }),
+        ];
+        expect(sorted('past', list)).toEqual(['z', 'b', 'a', 'd', 'c']);
+    });
+
+    test('undecided: session number, the time made, then the id (not the name)', () => {
+        const list = [
+            key({ id: 'b', name: 'あ', made: 2 }),
+            key({ id: 'y', name: 'い', made: 1 }),
+            key({ id: 'x', name: 'う', made: 1 }),
+            key({ id: 'n', name: 'え', number: 3, made: 5 }),
+        ];
+        expect(sorted('undecided', list)).toEqual(['n', 'x', 'y', 'b']);
     });
 });
 

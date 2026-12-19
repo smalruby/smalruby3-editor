@@ -18,7 +18,12 @@ import { useStandardIndex } from '../../containers/use-standard-source.js';
 import { DEFAULT_MESH_GROUP_LIMIT } from '../../lib/classroom-assignment-utils.js';
 import { classColorStyle } from '../../lib/classroom-class-color.js';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
-import { isAssignmentExpired, isLessonDateUndecided, lessonDateKey } from '../../lib/classroom-class-list-summary.js';
+import {
+    currentEmptyReason,
+    isAssignmentExpired,
+    isLessonDateUndecided,
+    lessonDateKey,
+} from '../../lib/classroom-class-list-summary.js';
 import { buildAssignmentSections } from '../../lib/classroom-group-utils.js';
 import { retentionLevel } from '../../lib/classroom-retention.js';
 import {
@@ -41,6 +46,7 @@ import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
 import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
 import ErrorDisplay from './error-display.jsx';
+import { HourglassIcon, WarningIcon } from './retention-icons.jsx';
 import SharedAssignmentCatalog from './shared-assignment-catalog.jsx';
 import { breadcrumbMessages } from './teacher-breadcrumbs.jsx';
 import { yearSectionLine } from './teacher-class-card.jsx';
@@ -360,6 +366,11 @@ const withCurrentSeats = (classroom, data) =>
         : data;
 
 const formatShortDate = (intl, iso) => intl.formatDate(new Date(iso), { month: 'numeric', day: 'numeric' });
+// 開いた中の保存期限の 1 行は、課題詳細と同じ文なので、課題詳細と同じ年つきの書式（画面の言葉に従う）で書く
+// （#4138）。期限まで 8 日より先の灰色の 1 行も、年をまたぐ期限の年が読めるように同じ書式にする（#4193）。
+// アーカイブ済みの行の保存期限も同じ書式にする（ブラウザの言葉の toLocaleDateString に従わない）。
+// 閉じた行の札は幅が狭いので formatShortDate の月/日のまま。
+const formatRetentionDate = (intl, iso) => intl.formatDate(new Date(iso));
 // A lesson date key (`YYYY-MM-DD`, the user's time zone) as「11/5」. Read as local midnight, so
 // the day does not move in Japan time (#1960).
 const formatDateKey = (intl, key) => formatShortDate(intl, `${key}T00:00:00`);
@@ -605,7 +616,11 @@ const AssignmentRow = ({
 
     return (
         <li
-            className={isOpen ? styles.boardRowItemOpen : styles.boardRowItem}
+            className={classNames(
+                isOpen ? styles.boardRowItemOpen : styles.boardRowItem,
+                expired && styles.boardRowExpired,
+            )}
+            data-expired={expired ? 'true' : null}
             data-testid={`classroom-board-row-${id}`}
         >
             <div className={styles.boardRowControls}>
@@ -684,11 +699,14 @@ const AssignmentRow = ({
                         <RowCountTags classroom={classroom} data={loaded ? summary.data : null} nowCount={nowCount} />
                         {urgent ? (
                             // R5: the mark carries a visible label, not only a tooltip.
+                            // 近い札は淡い赤の地と ⚠（いま対処が要る・R4）、切れた札は灰色の地と砂時計
+                            // （もう対処できない）。言葉を読まなくても色と印で見分ける（#3903・案 A）。
                             <span
-                                className={styles.boardRowExpiryMark}
+                                className={expired ? styles.boardRowExpiryMarkExpired : styles.boardRowExpiryMark}
+                                data-expiry={expired ? 'expired' : 'near'}
                                 data-testid={`classroom-board-expiry-mark-${id}`}
                             >
-                                {'⚠ '}
+                                {expired ? <HourglassIcon /> : <WarningIcon />}
                                 {/* 期限が切れた課題は、日付ではなく切れたことを出す（#3896）。
                                     📌 が押せない理由が、行を見ただけで分かるようにする。 */}
                                 {expired ? (
@@ -855,7 +873,7 @@ const AssignmentRow = ({
                                     defaultMessage="Kept until {date}"
                                     description="Retention deadline shown on an archived assignment row"
                                     id="gui.classroom.board.archivedExpires"
-                                    values={{ date: formatShortDate(intl, classroom.expiresAt) }}
+                                    values={{ date: formatRetentionDate(intl, classroom.expiresAt) }}
                                 />
                             </span>
                         ) : null}
@@ -909,20 +927,43 @@ const AssignmentRow = ({
                         </p>
                     ) : null}
                     {urgent ? (
-                        <div className={styles.boardRowRetentionWarning} data-testid={`classroom-board-expiry-${id}`}>
-                            <span className={styles.boardRowRetentionMark}>{'⚠'}</span>
+                        // 期限の切れた課題は、もう対処できないので赤にしない（R4・#4043）。閉じた行の札と同じ
+                        // 灰色と砂時計にし、過ぎた日付を「削除されます」の未来の形で書かない。DynamoDB の TTL で
+                        // 行が消えるまでは提出の一覧を読めるので、［全作品ダウンロード］は残す。
+                        <div
+                            className={expired ? styles.boardRowRetentionExpired : styles.boardRowRetentionWarning}
+                            data-expiry={expired ? 'expired' : 'near'}
+                            data-testid={`classroom-board-expiry-${id}`}
+                        >
+                            {expired ? (
+                                <span className={styles.boardRowRetentionExpiredMark}>
+                                    <HourglassIcon />
+                                </span>
+                            ) : (
+                                <span className={styles.boardRowRetentionMark}>{'⚠'}</span>
+                            )}
                             <span className={styles.boardRowRetentionText}>
-                                <FormattedMessage
-                                    defaultMessage={
-                                        'This assignment and its submissions will be deleted ' +
-                                        'automatically on {date}. Download them to keep a copy.'
-                                    }
-                                    description="Inline retention warning on an assignment row"
-                                    id="gui.classroom.teacherDetail.retentionBanner"
-                                    values={{
-                                        date: new Date(classroom.expiresAt).toLocaleDateString(),
-                                    }}
-                                />
+                                {expired ? (
+                                    <FormattedMessage
+                                        defaultMessage={
+                                            'Past retention date ({date}). It will be deleted automatically soon. ' +
+                                            'Download them to keep a copy.'
+                                        }
+                                        description="Line inside an opened assignment row whose retention date has passed (#4043)"
+                                        id="gui.classroom.board.retentionExpiredBanner"
+                                        values={{ date: formatRetentionDate(intl, classroom.expiresAt) }}
+                                    />
+                                ) : (
+                                    <FormattedMessage
+                                        defaultMessage={
+                                            'This assignment and its submissions will be deleted ' +
+                                            'automatically on {date}. Download them to keep a copy.'
+                                        }
+                                        description="Inline retention warning on an assignment row"
+                                        id="gui.classroom.teacherDetail.retentionBanner"
+                                        values={{ date: formatRetentionDate(intl, classroom.expiresAt) }}
+                                    />
+                                )}
                             </span>
                             <button
                                 className={styles.boardRowRetentionDownload}
@@ -1162,11 +1203,19 @@ BoardLoading.propTypes = {
  * @param {Function} props.onOpen - (classroomId) => void, opens the assignment
  * @param {?Function} props.onShowFullscreen - (classroom) => void; null hides the button
  * @param {?object} props.summary - its summary (`{data}` / `{failed}` / `{loading}`)
- * @param {boolean} [props.hasUndecided] - some assignments have their lesson date undecided (#3470)
+ * @param {'undecided'|'unscheduled'|'expired'|'none'} [props.emptyReason] - why there is no current assignment
+ *     (`currentEmptyReason`: lesson dates undecided #3470 / no readable date #4194 / all past retention #3918 / none)
  * @param {boolean} [props.loading] - the assignments have not arrived yet (#3572)
  * @returns {React.ReactElement} the card
  */
-const CurrentAssignmentCard = ({ current, hasUndecided, loading = false, onOpen, onShowFullscreen, summary }) => {
+const CurrentAssignmentCard = ({
+    current,
+    emptyReason = 'none',
+    loading = false,
+    onOpen,
+    onShowFullscreen,
+    summary,
+}) => {
     const intl = useIntl();
     const classroom = current ? current.classroom : null;
     const handleOpen = useCallback(() => onOpen(classroom.classroomId), [onOpen, classroom]);
@@ -1201,7 +1250,7 @@ const CurrentAssignmentCard = ({ current, hasUndecided, loading = false, onOpen,
         return (
             <section className={styles.streamCard} data-testid="classroom-board-current">
                 {title}
-                {hasUndecided ? (
+                {emptyReason === 'undecided' ? (
                     // 授業日が未定の課題しか無いとき（#3470）: 「まだ課題がありません」とは言わない。
                     <p className={styles.streamCardMuted} data-testid="classroom-board-current-undecided">
                         <FormattedMessage
@@ -1211,6 +1260,31 @@ const CurrentAssignmentCard = ({ current, hasUndecided, loading = false, onOpen,
                             }
                             description="Stream card when every assignment of the class has its lesson date undecided (#3470)"
                             id="gui.classroom.board.currentUndecided"
+                        />
+                    </p>
+                ) : emptyReason === 'unscheduled' ? (
+                    // 授業日の読めない課題しか無いとき（#4194）: その課題には［今日にする］が無いので、
+                    // 行の 📌 で今日の課題を決める案内にする（📌 の課題は授業日によらず今日の課題になる）。
+                    <p className={styles.streamCardMuted} data-testid="classroom-board-current-unscheduled">
+                        <FormattedMessage
+                            defaultMessage={
+                                "Today's assignment is not decided yet. On the Classwork tab, press 📌 on an " +
+                                "assignment to make it today's assignment."
+                            }
+                            description="Stream card when the assignments of the class have no readable lesson date and no [Set to today] (#4194)"
+                            id="gui.classroom.board.currentUnscheduled"
+                        />
+                    </p>
+                ) : emptyReason === 'expired' ? (
+                    // 保存期限の切れた課題しか無いとき（#3918）: 課題はあるので「まだ課題がありません」とは言わない。
+                    <p className={styles.streamCardMuted} data-testid="classroom-board-current-expired">
+                        <FormattedMessage
+                            defaultMessage={
+                                'All assignments are past their retention date. Create a new one with ' +
+                                '"+ Create" on the Classwork tab.'
+                            }
+                            description="Stream card when every assignment of the class is past its retention date (#3918)"
+                            id="gui.classroom.board.currentExpired"
                         />
                     </p>
                 ) : (
@@ -1321,7 +1395,7 @@ CurrentAssignmentCard.propTypes = {
         date: PropTypes.string.isRequired,
         pinned: PropTypes.bool,
     }),
-    hasUndecided: PropTypes.bool,
+    emptyReason: PropTypes.oneOf(['undecided', 'unscheduled', 'expired', 'none']),
     /** The assignments have not arrived yet (#3572): the loading shape, not 「まだ課題がありません」. */
     loading: PropTypes.bool,
     onOpen: PropTypes.func.isRequired,
@@ -1494,8 +1568,10 @@ const TeacherAssignmentBoard = ({
     const pinnedId = pinned ? pinned.classroomId : null;
     // 並びは生徒の課題の一覧と同じ（#3809）: 今日 → 過ぎた課題の新しい順 →「これからの課題」。
     // 同じ日の課題と授業日が未定の課題は、何時間目の順（#3470）。
+    // 同じ日の課題の並びと「いまの課題」は、どちらも標準課題の第何時で決める（#3470・#3920）。
+    const timeNumbers = standardTimeNumbers(classrooms, standardIndex);
     const sections = buildAssignmentSections(classrooms, topics, {
-        numberOf: standardTimeNumbers(classrooms, standardIndex),
+        numberOf: timeNumbers,
         todayId: pinnedId,
     });
     // 「これからの課題」は先生の画面では開いておく（準備で触るため・#3809）。閉じたトピックだけを覚える。
@@ -1768,7 +1844,8 @@ const TeacherAssignmentBoard = ({
     // row, an archived one in the expanded archived section (its［復元］).
     const streamEvents = tab === 'stream' ? buildStreamEvents(classrooms, archivedClassrooms) : [];
     // The stream's left column (#1960): the current assignment and the deadlines.
-    const current = tab === 'stream' ? streamTodayAssignment(group, classrooms, Date.now()) : null;
+    const current =
+        tab === 'stream' ? streamTodayAssignment(group, classrooms, Date.now(), { numberOf: timeNumbers }) : null;
     const currentId = current ? current.classroom.classroomId : null;
     const retention = tab === 'stream' ? retentionSummary(classrooms, archivedClassrooms) : null;
     useEffect(() => {
@@ -1889,7 +1966,7 @@ const TeacherAssignmentBoard = ({
     // 一覧のほかの行は、これまでどおり開いたときに読む。［いまの様子］の 30 秒ごとの読み直しでは読まない。
     useEffect(() => {
         if (presence.readFor !== 'classwork' || tab !== 'classwork') return;
-        const today = streamTodayAssignment(group, classrooms, Date.now());
+        const today = streamTodayAssignment(group, classrooms, Date.now(), { numberOf: timeNumbers });
         boardSummaryTargets(classrooms, presence.seats, today ? today.classroom : null).forEach((classroom) =>
             ensureSummary(classroom, { refresh: true }),
         );
@@ -2263,7 +2340,7 @@ const TeacherAssignmentBoard = ({
                         <div className={styles.streamSide}>
                             <CurrentAssignmentCard
                                 current={current}
-                                hasUndecided={(classrooms || []).some(isLessonDateUndecided)}
+                                emptyReason={current ? 'none' : currentEmptyReason(classrooms, Date.now())}
                                 loading={!classroomsLoaded}
                                 summary={current ? summaries[current.classroom.classroomId] : null}
                                 onOpen={onSelectClassroom}
@@ -2659,9 +2736,10 @@ const TeacherAssignmentBoard = ({
                                                                       id: 'gui.classroom.board.archivedExpires',
                                                                   },
                                                                   {
-                                                                      date: new Date(
+                                                                      date: formatRetentionDate(
+                                                                          intl,
                                                                           classroom.expiresAt,
-                                                                      ).toLocaleDateString(),
+                                                                      ),
                                                                   },
                                                               )
                                                             : null}

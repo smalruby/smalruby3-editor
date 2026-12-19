@@ -39,6 +39,21 @@ $teacher-screen-padding-top: $space-small;
     max-height: calc(100vh - 5.125rem - 8px);
 }
 
+/* 課題の一覧（#3863）: 本文を縦の flex にして、窓が低い（スマホの横長 844x390）ときは
+   一覧の枠（min-height 4.5rem まで。student-class-assignments.css）だけを縮める。帯・今日の課題の帯・凡例・［もどる］は
+   中身の高さのまま残り、本文はスクロールしない。 */
+.student-body-fill {
+    display: flex;
+    flex-direction: column;
+}
+
+/* スマホ（MobileGui）は mobile-gui.css が本文の max-height を外し、モーダルの外枠をスクロールさせる。
+   課題の一覧では、本文を窓の高さから見出し（3.125rem・sticky）を引いた高さに収めて、一覧の枠だけを
+   スクロールさせる。mobile-gui.css の規則（!important）に勝つよう、クラスを重ねて詳細度を上げる。 */
+:global(body.smalruby-mobile-mode) .student-body.student-body-fill.student-body-fill {
+    max-height: calc(100dvh - $library-header-height) !important;
+}
+
 /* Seat screen: the grid (or, once a seat is picked, the confirmation with
    Join) on the left, notices on the right. When stacked, notices move above
    the grid so a student reads why they are back here before picking a seat. */
@@ -600,6 +615,7 @@ $teacher-screen-padding-top: $space-small;
     cursor: pointer;
 }
 
+/* hover の地はボードの［全作品ダウンロード］と同じ規則にまとめてある（.board-row-retention-download:hover・#4137）。 */
 .expires-at-download:disabled {
     opacity: 0.5;
     cursor: default;
@@ -607,6 +623,36 @@ $teacher-screen-padding-top: $space-small;
 
 .expires-at-alert-mark {
     align-self: center;
+}
+
+/* 保存期限の切れた課題（#4059）。もう対処できないので赤にせず、ボードの開いた中
+   （.board-row-retention-expired・#4043）と同じ灰色の地と砂時計の 1 行にする（R4）。太字にしない。 */
+.expires-at-expired {
+    padding: 0.2rem 0.5rem;
+    border-radius: 0.4rem;
+    background: $color-expired-background;
+    color: $color-expired-text;
+}
+
+.expires-at-expired .expires-at-alert {
+    font-weight: normal;
+    color: $color-expired-text;
+}
+
+.expires-at-expired-mark {
+    display: inline-flex;
+    align-self: center;
+}
+
+.expires-at-expired .expires-at-download {
+    border-color: $color-expired-text;
+    color: $color-expired-text;
+}
+
+/* hover の地は札と同じ灰色（白に約 1.16:1。期限が近いボタンの hover と同じくらいの差・#4137）。
+   $color-expired-row-background（#fafbfc）は白に約 1.04:1 で見分けられなかった。 */
+.expires-at-expired .expires-at-download:hover:not(:disabled) {
+    background: $color-expired-background;
 }
 
 /* 幅が狭ければ「ダウンロードして保存してください」を省いて、保存期限と警告を 1 行に収める。
@@ -4368,8 +4414,10 @@ $seat-tile-min: 36px;
 /* --- Retention (auto-delete) alerts (issue #1052) --- */
 
 /* 残り 7 日以内（R4）の課題を開いた中に出す自動削除メッセージ + 全作品ダウンロード。
-   閉じた行には小さな赤い印（.board-row-expiry-mark）だけを出す（#1301）。 */
-.board-row-retention-warning {
+   期限が近いものは赤の警告（.board-row-retention-warning）、切れたものは灰色の 1 行
+   （.board-row-retention-expired・#4043）。閉じた行には小さな札（.board-row-expiry-mark）だけを出す（#1301・#3903）。 */
+.board-row-retention-warning,
+.board-row-retention-expired {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -4383,8 +4431,24 @@ $seat-tile-min: 36px;
     color: hsla(10, 80%, 42%, 1);
 }
 
-.board-row-retention-mark {
+/* 保存期限の切れた課題を開いた中（#4043）。もう対処できないので赤にせず、閉じた行の札
+   （.board-row-expiry-mark-expired）と同じ灰色の地と砂時計の 1 行にする（R4）。強調しない（太字にしない）。 */
+.board-row-retention-expired {
+    margin: 0 0.3rem;
+    padding: 0.3rem 0.5rem;
+    border-radius: 0.4rem;
+    background: $color-expired-background;
+    color: $color-expired-text;
+    font-weight: normal;
+}
+
+.board-row-retention-mark,
+.board-row-retention-expired-mark {
     flex: 0 0 auto;
+}
+
+.board-row-retention-expired-mark {
+    display: inline-flex;
 }
 
 .board-row-retention-text {
@@ -4404,8 +4468,15 @@ $seat-tile-min: 36px;
     white-space: nowrap;
 }
 
-.board-row-retention-download:hover:not(:disabled) {
+/* 期限が近い課題の［全作品ダウンロード］の hover。課題詳細のボタン（.expires-at-download）も同じにする（#4137）。 */
+.board-row-retention-download:hover:not(:disabled),
+.expires-at-download:hover:not(:disabled) {
     background: hsla(10, 85%, 55%, 0.1);
+}
+
+/* 期限の切れた課題の hover は札と同じ灰色（白に約 1.16:1・#4137）。 */
+.board-row-retention-expired .board-row-retention-download:hover:not(:disabled) {
+    background: $color-expired-background;
 }
 
 .board-row-retention-download:disabled {
@@ -5206,7 +5277,7 @@ $seat-tile-min: 36px;
     border-color: transparent;
 }
 
-/* 閉じた行の小さな赤い印（残り 7 日以内だけ・R4）。 */
+/* 行の右端（数の札・保存期限の札・授業日）。 */
 .board-row-trailing {
     margin-left: auto;
     display: inline-flex;
@@ -5215,11 +5286,55 @@ $seat-tile-min: 36px;
     flex: none;
 }
 
-.board-row-expiry-mark {
-    color: hsla(10, 80%, 42%, 1);
-    font-size: 0.8rem;
-    font-weight: bold;
+/* 保存期限の札（#3903・案 A）。数の札（.board-row-tag-*）と同じ丸い形。
+   近い（残り 7 日以内）: 淡い赤の地と ⚠。いま対処が要る（R4 の赤）。
+   切れた: 灰色の地と砂時計。もう対処できないので赤にしない。点線は使わない（点線はプレースホルダーだけ）。 */
+.board-row-expiry-mark,
+.board-row-expiry-mark-expired {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    align-self: center;
+    padding: 0 0.5rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: $font-weight-bold;
     white-space: nowrap;
+}
+
+.board-row-expiry-mark {
+    border: 1px solid $color-error-border;
+    background: $color-error-background;
+    color: $color-error-strong;
+}
+
+.board-row-expiry-mark-expired {
+    border: 1px solid transparent;
+    background: $color-expired-background;
+    color: $color-expired-text;
+}
+
+.board-row-expiry-icon {
+    flex: none;
+    width: 0.875rem;
+    height: 0.875rem;
+}
+
+/* 保存期限の切れた行: 名前・印・数・日付を薄くし、行の地を沈める（dim=on）。札と 📌 は薄くしない
+   （札は灰色で十分に沈み、📌 は押せないことを別に薄くして出している）。
+   薄くするのは閉じた行（.board-row-main）の中だけ。開いた中の参加コード・数（.board-row-detail の
+   .board-row-meta）は読むための値なので薄くしない。 */
+.board-row-expired .board-row-main {
+    background: $color-expired-row-background;
+}
+
+.board-row-expired .board-row-main .board-row-name,
+.board-row-expired .board-row-main .board-row-lesson-mark,
+.board-row-expired .board-row-main .board-row-standard-mark,
+.board-row-expired .board-row-main .board-row-share-suggested,
+.board-row-expired .board-row-main .board-row-tags,
+.board-row-expired .board-row-main .board-row-meta {
+    opacity: 0.55;
 }
 
 /* 表示だけの値にも小さなラベルを付ける（R1・B3）。 */

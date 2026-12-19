@@ -14,6 +14,7 @@ import {
     StudentStreamTodayBadge,
 } from '../../../src/components/classroom-modal/student-class-stream.jsx';
 import StudentSubmitDone from '../../../src/components/classroom-modal/student-submit-done.jsx';
+import { resetClassroomStudentViews } from '../../../src/lib/classroom-student-analytics.js';
 
 jest.mock('../../../src/containers/modal.jsx', () => ({
     __esModule: true,
@@ -21,13 +22,17 @@ jest.mock('../../../src/containers/modal.jsx', () => ({
 }));
 // The screens put the stream's badge, the previous line and 「課題の一覧」 in their own places (#3864).
 /* eslint-disable react/prop-types */
+// おかえりなさい（StudentStatusView）は、前回の行と「課題の一覧」を、計測の関数を受け取って要素を返す関数で受け取る（#3933）。
+// 受け取った関数は stubWelcomeTrack を渡して描く。
+const stubWelcomeTrack = jest.fn();
+const slotNode = (slot) => (typeof slot === 'function' ? slot(stubWelcomeTrack) : slot);
 const slots = (testId) =>
-    function Stub({ todayBadge, otherAssignments, classLinks }) {
+    function Stub({ todayBadge, otherAssignments, classLinks, classYear, classDisplayName }) {
         return (
-            <div data-testid={testId}>
+            <div data-class-name={String(classDisplayName)} data-class-year={String(classYear)} data-testid={testId}>
                 {todayBadge}
-                {otherAssignments}
-                {classLinks}
+                {slotNode(otherAssignments)}
+                {slotNode(classLinks)}
             </div>
         );
     };
@@ -70,7 +75,6 @@ const current = (over = {}) => ({
     assignment: { classroomId: 'c1', name: '第1時 はじめに', status: 'inProgress' },
     isCurrent: true,
     dateLabel: '10/13',
-    needsSubmit: true,
     ...over,
 });
 
@@ -99,11 +103,12 @@ describe('StudentStreamToday', () => {
 });
 
 describe('StudentStreamPrevious (#3864: one line, a small link)', () => {
-    test('not submitted: 「まだ」 and the link 「前回の作品を出す」 (no button)', () => {
+    test('not submitted: the same badge as the list (取り組み中) and the link 「前回の作品を出す」 (#4195)', () => {
         const onSubmit = jest.fn();
         inIntl(<StudentStreamPrevious previous={previous()} onSubmit={onSubmit} />);
         expect(screen.getByTestId('classroom-stream-previous')).toHaveTextContent('Last time 10/20');
-        expect(screen.getByTestId('class-assignment-status')).toHaveTextContent('Not yet');
+        expect(screen.getByTestId('class-assignment-status')).toHaveTextContent('Working');
+        expect(screen.getByTestId('class-assignment-status')).toHaveAttribute('data-status', 'inProgress');
         const link = screen.getByTestId('classroom-stream-previous-submit');
         expect(link).toHaveTextContent('Submit the last work');
         fireEvent.click(link);
@@ -230,6 +235,153 @@ describe('ClassroomModal with the class stream', () => {
             expect(screen.getByTestId('classroom-open-class-assignments')).toBeInTheDocument();
         },
     );
+
+    describe('the school year follows the class assignment list (#3915)', () => {
+        const classroomState = {
+            classroomId: 'c1',
+            groupId: 'g1',
+            className: '6年1組',
+            classYear: 2026,
+            seatNumber: 12,
+        };
+
+        test('the stream heading shows the year the list returns, not the one from joining', () => {
+            renderModal({
+                classroomState,
+                classAssignments: { groupId: 'g1', classYear: 2027, assignments: [] },
+                classStream: { today: today(), previous: previous() },
+            });
+            const meta = screen.getByTestId('classroom-stream-meta');
+            expect(meta).toHaveTextContent('6年1組 2027 school year');
+            expect(meta).not.toHaveTextContent('2026');
+        });
+
+        test('welcome back gets the same year; the one from joining until the list is read', () => {
+            renderModal({ classroomState, classAssignments: { groupId: 'g1', classYear: 2027, assignments: [] } });
+            expect(screen.getByTestId('stub-status-view')).toHaveAttribute('data-class-year', '2027');
+            cleanup();
+            renderModal({ classroomState });
+            expect(screen.getByTestId('stub-status-view')).toHaveAttribute('data-class-year', '2026');
+        });
+
+        test('a list left over from another class (before the new one is read) does not give its year', () => {
+            renderModal({ classroomState, classAssignments: { groupId: 'g0', classYear: 2030, assignments: [] } });
+            expect(screen.getByTestId('stub-status-view')).toHaveAttribute('data-class-year', '2026');
+        });
+    });
+
+    describe('the class name follows the class assignment list (#4142)', () => {
+        const classroomState = {
+            classroomId: 'c1',
+            groupId: 'g1',
+            className: '6年1組',
+            classYear: 2026,
+            seatNumber: 12,
+        };
+        const renamed = { groupId: 'g1', className: '6年1組 改', classYear: 2027, assignments: [] };
+
+        test('the stream heading shows the name and year the list returns, not the ones from joining', () => {
+            renderModal({
+                classroomState,
+                classAssignments: renamed,
+                classStream: { today: today(), previous: previous() },
+            });
+            const meta = screen.getByTestId('classroom-stream-meta');
+            expect(meta).toHaveTextContent('6年1組 改 2027 school year');
+            expect(meta).not.toHaveTextContent('2026');
+        });
+
+        test('welcome back gets the same name; the one from joining until the list is read', () => {
+            renderModal({ classroomState, classAssignments: renamed });
+            const view = screen.getByTestId('stub-status-view');
+            expect(view).toHaveAttribute('data-class-name', '6年1組 改');
+            expect(view).toHaveAttribute('data-class-year', '2027');
+            cleanup();
+            renderModal({ classroomState });
+            expect(screen.getByTestId('stub-status-view')).toHaveAttribute('data-class-name', '6年1組');
+        });
+
+        test('the class assignment list heading reads the same name and year as the stream and welcome back', () => {
+            renderModal({
+                classroomState,
+                classAssignments: renamed,
+                phase: 'student-class-assignments',
+                onBackFromClassAssignments: noop,
+                onCancelSwitch: noop,
+                onCancelSwitchKick: noop,
+                onConfirmSwitchKick: noop,
+                onSelectClassAssignment: noop,
+                onSubmitThenSwitch: noop,
+                onSwitchWithoutSubmit: noop,
+            });
+            expect(screen.getByTestId('student-class-assignments')).toHaveTextContent('6年1組 改 2027 school year');
+        });
+
+        test('the class assignment list heading keeps the name from joining when the list returns none (#4196)', () => {
+            renderModal({
+                classroomState,
+                classAssignments: { groupId: 'g1', classYear: 2027, assignments: [] },
+                phase: 'student-class-assignments',
+                onBackFromClassAssignments: noop,
+                onCancelSwitch: noop,
+                onCancelSwitchKick: noop,
+                onConfirmSwitchKick: noop,
+                onSelectClassAssignment: noop,
+                onSubmitThenSwitch: noop,
+                onSwitchWithoutSubmit: noop,
+            });
+            expect(screen.getByTestId('student-class-assignments')).toHaveTextContent('6年1組 2027 school year');
+        });
+
+        test('a list from an older API without a name keeps the name from joining', () => {
+            renderModal({ classroomState, classAssignments: { groupId: 'g1', classYear: 2026, assignments: [] } });
+            expect(screen.getByTestId('stub-status-view')).toHaveAttribute('data-class-name', '6年1組');
+        });
+
+        test('a list left over from another class (before the new one is read) does not give its name', () => {
+            renderModal({
+                classroomState,
+                classAssignments: { groupId: 'g0', className: '別のクラス', classYear: 2030, assignments: [] },
+            });
+            expect(screen.getByTestId('stub-status-view')).toHaveAttribute('data-class-name', '6年1組');
+        });
+    });
+
+    // The stream replaces the welcome back screen, which shows the errors (#4145): a `?classcode=`
+    // lookup that failed must be seen on the stream too.
+    test.each(['student-status', 'student-joined'])('%s: the stream shows the error with its title', (phase) => {
+        renderModal({
+            phase,
+            classStream: { today: today(), previous: previous() },
+            error: 'You are still in the current assignment.',
+            errorTitle: 'Could not join',
+        });
+        expect(screen.getByTestId('classroom-error')).toHaveTextContent('Could not join');
+        expect(screen.getByTestId('classroom-error')).toHaveTextContent('You are still in the current assignment.');
+    });
+
+    // On a phone held sideways (844×390) the error box below the stream was out of sight, so the
+    // student saw only the title (#4197): it comes above the today card, right below the class line.
+    test('the stream shows the error above the today card (#4197)', () => {
+        renderModal({
+            phase: 'student-status',
+            classStream: { today: today(), previous: previous(), current: current() },
+            error: 'You are still in the current assignment.',
+            errorTitle: 'Could not join',
+        });
+        const order = ['classroom-stream-meta', 'classroom-error', 'classroom-stream-today'].map((id) =>
+            screen.getByTestId(id),
+        );
+        for (let i = 1; i < order.length; i++) {
+            // eslint-disable-next-line no-bitwise
+            expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        }
+    });
+
+    test('the stream shows no error box without an error', () => {
+        renderModal({ classStream: { today: today(), previous: previous() } });
+        expect(screen.queryByTestId('classroom-error')).toBeNull();
+    });
 
     test('the welcome back stream keeps 「出席番号がちがう」', () => {
         renderModal({ classStream: { today: today(), previous: null } });
@@ -386,6 +538,10 @@ describe('ClassroomModal with the class stream', () => {
         expect(screen.getByTestId('classroom-stream-today-start')).toBeInTheDocument();
         expect(screen.getByTestId('classroom-stream-current')).toBeInTheDocument();
         expect(screen.getByTestId('classroom-stream-previous')).toBeInTheDocument();
+        // Not submitted in the session: the open assignment is 取り組み中, as in the list (#4195).
+        expect(
+            screen.getByTestId('classroom-stream-current').querySelector('[data-testid="class-assignment-status"]'),
+        ).toHaveAttribute('data-status', 'inProgress');
         fireEvent.click(screen.getByTestId('classroom-stream-current-continue'));
         expect(onClose).toHaveBeenCalled();
         fireEvent.click(screen.getByTestId('classroom-stream-current-submit'));
@@ -509,6 +665,164 @@ describe('ClassroomModal with the class stream', () => {
             expect(screen.getByTestId('stub-assignment-panel')).toBeInTheDocument();
             expect(screen.queryByTestId('classroom-stream-today')).toBeNull();
             expect(screen.queryByTestId('classroom-open-class-assignments')).toBeNull();
+        });
+    });
+
+    describe('GA on the welcome back stream (#3917)', () => {
+        beforeEach(() => resetClassroomStudentViews());
+
+        const welcomeCalls = (onTrack, action) => onTrack.mock.calls.filter(([a]) => a === action);
+        // The welcome back stream, its status check answered once (statusCheckedSeq 0 → 1).
+        const renderChecked = (props = {}) => {
+            const onTrack = jest.fn();
+            const clock = { t: 1000 };
+            const now = () => clock.t;
+            const base = {
+                classStream: { today: today(), previous: previous(), current: current() },
+                classroomState: { classroomId: 'c1', groupId: 'g1', className: '6年1組', seatNumber: 12 },
+                now,
+                onTrack,
+                ...props,
+            };
+            const modal = (over = {}) => (
+                <IntlProvider locale="en">
+                    <ClassroomModal
+                        joinedInfo={null}
+                        phase="student-status"
+                        statusCheckedSeq={0}
+                        onCancelSubmit={noop}
+                        onClose={noop}
+                        onConfirmJoin={noop}
+                        onConfirmSubmit={noop}
+                        onJoinWithCode={noop}
+                        onLeaveClassroom={noop}
+                        onOpenClassAssignments={noop}
+                        onRefreshStudentStatus={noop}
+                        onSelectClassAssignment={noop}
+                        onSelectSeat={noop}
+                        onSubmitPrevious={noop}
+                        onWrongSeat={noop}
+                        {...base}
+                        {...over}
+                    />
+                </IntlProvider>
+            );
+            const view = render(modal());
+            const rerender = (over) => view.rerender(modal(over));
+            return { onTrack, clock, rerender };
+        };
+
+        test('welcome_view once the status check made after it came up has succeeded (main=today)', () => {
+            const { onTrack, rerender } = renderChecked({ isLoading: true });
+            expect(welcomeCalls(onTrack, 'welcome_view')).toHaveLength(0);
+            rerender({ isLoading: false, statusCheckedSeq: 1 });
+            expect(welcomeCalls(onTrack, 'welcome_view')).toEqual([['welcome_view', { main: 'today' }]]);
+            // Another check on the same screen does not send it again.
+            rerender({ isLoading: false, statusCheckedSeq: 2 });
+            expect(welcomeCalls(onTrack, 'welcome_view')).toHaveLength(1);
+        });
+
+        test('no welcome_view before the check answers (a dead session never saw this screen)', () => {
+            const { onTrack, rerender } = renderChecked();
+            rerender({ isLoading: false });
+            expect(welcomeCalls(onTrack, 'welcome_view')).toHaveLength(0);
+        });
+
+        test('the stream that replaces the join complete screen is not the welcome back', () => {
+            const { onTrack, rerender } = renderChecked({
+                phase: 'student-joined',
+                joinedInfo: { className: '6年1組', seatNumber: 12, assignmentName: '第1時' },
+            });
+            rerender({
+                phase: 'student-joined',
+                joinedInfo: { className: '6年1組', seatNumber: 12, assignmentName: '第1時' },
+                statusCheckedSeq: 1,
+            });
+            fireEvent.click(screen.getByTestId('classroom-stream-today-start'));
+            expect(welcomeCalls(onTrack, 'welcome_view')).toHaveLength(0);
+            expect(welcomeCalls(onTrack, 'welcome_action')).toHaveLength(0);
+        });
+
+        test.each([
+            ['classroom-stream-today-start', 'today'],
+            ['classroom-stream-current-continue', 'continue_as_is'],
+            ['classroom-stream-current-submit', 'submit_current'],
+            ['classroom-stream-previous-submit', 'submit_previous'],
+            ['classroom-open-class-assignments', 'class_list'],
+            ['classroom-stream-wrong-seat', 'wrong_seat'],
+            ['classroom-leave', 'leave'],
+        ])('%s sends welcome_action button=%s with the seconds since it came up', (testId, button) => {
+            const { onTrack, clock, rerender } = renderChecked();
+            rerender({ statusCheckedSeq: 1 });
+            clock.t = 6000;
+            fireEvent.click(screen.getByTestId(testId));
+            expect(welcomeCalls(onTrack, 'welcome_action')).toEqual([
+                ['welcome_action', { button, main: 'today', seconds: 5 }],
+            ]);
+        });
+
+        test('a lesson not cleared yet: 「レッスンを続ける」 is button=lesson', () => {
+            const { onTrack, rerender } = renderChecked({
+                lessonStatus: { cleared: false },
+                studentLesson: { submitWork: true, challenges: [{ id: 'x' }] },
+                onStartLesson: noop,
+            });
+            rerender({ statusCheckedSeq: 1 });
+            fireEvent.click(screen.getByTestId('classroom-stream-current-continue'));
+            expect(welcomeCalls(onTrack, 'welcome_action')[0][1]).toMatchObject({ button: 'lesson', main: 'today' });
+        });
+
+        // 今日の課題がいまの課題のおかえりなさい（ストリームに置きかわらない）でも、前回の行と「課題の一覧」は
+        // おかえりなさいの welcome_action で数える（#3933）。送るのはおかえりなさい（StudentStatusView）の計測の関数で、
+        // ストリームの計測では送らない（二重に数えない）。
+        test.each([
+            ['classroom-stream-previous-submit', 'submit_previous'],
+            ['classroom-open-class-assignments', 'class_list'],
+        ])('today open: %s goes through the welcome back’s track as %s', (testId, button) => {
+            stubWelcomeTrack.mockClear();
+            const onSubmitPrevious = jest.fn();
+            const onOpenClassAssignments = jest.fn();
+            const { onTrack, rerender } = renderChecked({
+                classStream: { today: today({ isCurrent: true }), previous: previous() },
+                onSubmitPrevious,
+                onOpenClassAssignments,
+            });
+            rerender({
+                classStream: { today: today({ isCurrent: true }), previous: previous() },
+                onSubmitPrevious,
+                onOpenClassAssignments,
+                statusCheckedSeq: 1,
+            });
+            fireEvent.click(screen.getByTestId(testId));
+            expect(stubWelcomeTrack.mock.calls).toEqual([[button]]);
+            expect(welcomeCalls(onTrack, 'welcome_action')).toHaveLength(0);
+            if (button === 'submit_previous') expect(onSubmitPrevious).toHaveBeenCalledWith(previous());
+            else expect(onOpenClassAssignments).toHaveBeenCalled();
+        });
+
+        test('the join complete screen with today open does not count them as the welcome back', () => {
+            stubWelcomeTrack.mockClear();
+            renderChecked({
+                phase: 'student-joined',
+                joinedInfo: { className: '6年1組', seatNumber: 12, assignmentName: '第1時' },
+                classStream: { today: today({ isCurrent: true }), previous: previous() },
+            });
+            fireEvent.click(screen.getByTestId('classroom-stream-previous-submit'));
+            fireEvent.click(screen.getByTestId('classroom-open-class-assignments'));
+            expect(stubWelcomeTrack).not.toHaveBeenCalled();
+        });
+
+        test('the handlers still run', () => {
+            const onSelectClassAssignment = jest.fn();
+            const onSubmitPrevious = jest.fn();
+            const onOpenClassAssignments = jest.fn();
+            renderChecked({ onSelectClassAssignment, onSubmitPrevious, onOpenClassAssignments });
+            fireEvent.click(screen.getByTestId('classroom-stream-today-start'));
+            fireEvent.click(screen.getByTestId('classroom-stream-previous-submit'));
+            fireEvent.click(screen.getByTestId('classroom-open-class-assignments'));
+            expect(onSelectClassAssignment).toHaveBeenCalledWith(today().assignment);
+            expect(onSubmitPrevious).toHaveBeenCalledWith(previous());
+            expect(onOpenClassAssignments).toHaveBeenCalled();
         });
     });
 });
