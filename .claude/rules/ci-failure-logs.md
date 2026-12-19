@@ -19,16 +19,24 @@ CI（GitHub Actions）のジョブが落ちて原因を調べるとき、**コ�
   （`productionresultssa<N>.blob.core.windows.net`。`<N>` は毎回変わる）へ転送される。
   この置き場は devcontainer の外への通信を絞るプロキシの許可の一覧（`.devcontainer/proxy/allowlist.txt`）に無いので、
   プロキシに接続を切られてつながらない。
-- `gh api .../check-runs/<id>/annotations` は、注釈を出すようにした段（下の scratch-gui の jest）のほかは
+- `gh api .../check-runs/<id>/annotations` は、注釈を出すようにした段（下の「まず check-run の注釈を読む」）のほかは
   `Process completed with exit code 1.` しか返さない。
 - 読めるのは、ジョブ・段（step）の名前と成否まで:
   `gh run view <run> --json jobs -q '.jobs[]|.name+" "+(.conclusion//"")+" "+([.steps[]|select(.conclusion=="failure")|.name]|join(","))'`
 
-## まず check-run の注釈を読む（scratch-gui の jest）
+## まず check-run の注釈を読む（どのジョブも）
 
-scratch-gui の unit / integration テストは、jest の `github-actions` reporter で、落ちたテストを
-check-run の注釈（annotation）に出している（`.github/workflows/ci-cd.yml`）。注釈は api.github.com から
-読めるので、**ログを人間に頼む前に注釈を読む**。
+注釈（annotation）は api.github.com から読めるので、**ログを人間に頼む前に注釈を読む**。
+
+- scratch-gui の unit / integration テストは、jest の `github-actions` reporter で、落ちたテストを注釈に出す（`.github/workflows/ci-cd.yml`）。
+- CodeQL は、新しい警告のファイル・行・規則名を注釈に、件数を check-run の `output.summary` に出す
+  （code-scanning の API は Bot では 403。注釈を読む）。
+- jest 以外の段（lint・scratch-vm の tap・ja-notation・ビルド・ruby・infra の test / build / cdk synth / audit・
+  autopilot のテスト・repo-checks）は、`scripts/ci-annotate-failure.mjs` で包んであり、落ちると次の注釈を出す。
+  - `<段>: eslint` — eslint の error 1 件ごと（ファイルと行つき・8 件まで。GitHub は 1 つの段で 10 件までしか残さないため）。
+  - `<段>: failure lines` — 出力のどこかにある失敗らしい行（`not ok`・`[warn]`（prettier）・`error TS`・`ERROR in`・`npm error`・`Error:`）。
+  - `<段>: exit N, last 80 lines` — 出力の最後の 80 行（色を外したもの）。
+  - GitHub は job の secrets を注釈でも `***` に伏せる。デプロイの段は包まない。
 
 ```bash
 # 1. 落ちたジョブ（= check-run）の id
@@ -46,8 +54,8 @@ bin/bot-gh api repos/smalruby/smalruby3-editor/check-runs/<job id>/annotations \
   「List failed scratch-gui ... Tests」が、落ちたテストとテストファイルを全部並べた注釈を 1 件足す
   （`title` が `jest: N failed (jest-results.json)`。`scripts/jest-failures-annotation.mjs`）。
   11 件目からは名前だけが分かる。
-- 注釈が `Process completed with exit code 1.` だけのときは、jest より前の段で落ちているか、
-  jest 以外のジョブ（scratch-vm の tap・lint・ビルド）。そのときは下の手順でログを頼む。
+- 注釈が `Process completed with exit code 1.` だけのときは、包んでいない段（依存の取得・デプロイなど）で落ちている。
+  まず 1 回流し直し、それでも同じなら下の手順でログを頼む。
 
 ## 人間に頼むこと（この順で）
 
