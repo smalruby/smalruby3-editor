@@ -112,6 +112,7 @@ smalruby3-editor の機能ドキュメントは **ユーザーストーリー単
 - [`personas/`](personas/) — ペルソナ（技術の先生・中 2 の生徒）と、機能を見る 3 つの観点（機能性・安全性・操作性）。設計・レビュー・リリース確認の 2 回目で使う
 - [`github-presence/`](github-presence/) — GitHub のリポジトリの見た目（英語と日本語の README の画像・説明・topics・social preview の案と撮り直し方）
 - [`discussions/`](discussions/) — GitHub Discussions（Feedback・Announcements・ADR・General）の使いかた・id・ラベル。置き場は smalruby3-editor だけ
+- [`outreach/`](outreach/) — 発信の候補（awesome リスト・記事・SNS・Ruby と教育のコミュニティ）の一覧と決まり、英語と日本語の文案。投稿は人間がする
 - [`seo/`](seo/) — 検索から人を集める（検索に載せるページの一覧・狙う検索語・`<head>` の決まり・sitemap と robots.txt・Search Console・GA4 での確かめ方）
 - [`ads/`](ads/) — Google 検索広告を出すかの検討の材料（Ad Grants の条件・狙う語・広告の文・飛び先と計測・費用と効果の見込み・設定の手順）
 - [`docs-site/`](docs-site/) — `docs/` の先生と学習者向けのページを smalruby.app の「使い方」（`/guide/`）として公開するしくみ（ビルド・URL・リンクの付けかえ）
