@@ -1356,6 +1356,7 @@ class MenuBar extends React.Component {
                                 aria-label={this.props.intl.formatMessage(ariaMessages.lessons)}
                                 className={classNames(styles.menuBarItem, styles.noOffset, styles.hoverable)}
                                 data-testid="menu-bar-lessons"
+                                title={this.props.intl.formatMessage(ariaMessages.lessons)}
                                 onClick={this.props.onOpenLessonsLibrary}
                             >
                                 <img
@@ -1375,6 +1376,7 @@ class MenuBar extends React.Component {
                             aria-label={this.props.intl.formatMessage(ariaMessages.tutorials)}
                             className={classNames(styles.menuBarItem, styles.noOffset, styles.hoverable)}
                             data-testid="menu-bar-tutorials"
+                            title={this.props.intl.formatMessage(ariaMessages.tutorials)}
                             onClick={this.props.onOpenTipsLibrary}
                         >
                             <img

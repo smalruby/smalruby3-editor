@@ -85,6 +85,15 @@ describe('MenuBar Lessons button', () => {
         expect(lessons.compareDocumentPosition(tutorials) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
+    // Issue #4344: 幅 1024 以下では文字が消えるので、ポインタを当てたときに名前を出す
+    test('gives the Lessons and Tutorials buttons a title for the pointer', () => {
+        const { container } = renderMenuBar();
+        const lessons = container.querySelector('[data-testid="menu-bar-lessons"]');
+        const tutorials = container.querySelector('[data-testid="menu-bar-tutorials"]');
+        expect(lessons.getAttribute('title')).toBe('Lessons');
+        expect(tutorials.getAttribute('title')).toBe('Tutorials');
+    });
+
     test('opens the tutorial library when the Tutorials button is clicked', () => {
         const store = buildStore();
         const { container } = renderWithIntl(
