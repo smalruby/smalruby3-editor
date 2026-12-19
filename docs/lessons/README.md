@@ -752,7 +752,7 @@ design.md の「中 2 のコース」。コースの ✓ もこれで数える�
 
 ![ことばを予想する AI をつくろう のじゅんびチェック（くり返しの問いをまちがえて、正しい答えと解説が出たところ・1300×600）](screenshots/1107-lm-readiness-check-wrong-1300x600.png)
 
-![じゅんびチェックの結果（くり返しと変数をまちがえて「おすすめ」が出たところ・1300×600）](screenshots/1108-lm-readiness-result-recommended-1300x600.png)
+![ことばを予想する AI をつくろう のじゅんびチェックの結果（くり返しと変数をまちがえて「おすすめ」が出たところ・1300×600）](screenshots/1108-lm-readiness-result-recommended-1300x600.png)
 
 ![ことばを予想する AI 1-1 をはじめて開いたときの「先にじゅんびチェックをする？」（1300×600）](screenshots/1109-lm-readiness-offer-1300x600.png)
 

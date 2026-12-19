@@ -83,20 +83,20 @@ const SHOTS = [
         open: 'ctrl-l0-readiness',
         readiness: [0, 0, 2, 1],
     },
-    // ことばを予想する AI をつくろう: the answers are 1, 2, 0, 1 → wrong on くり返し and 変数 (くり返そう 1-4・数えよう 3-1).
-    {
-        id: '1108',
-        file: '1108-lm-readiness-result-recommended-1300x600.png',
-        open: 'lm-l0-readiness',
-        readiness: [0, 2, 1, 1],
-    },
-    // Not a toast: the first question of the じゅんびチェック answered wrong (the right answer and the explanation show).
+    // ことばを予想する AI をつくろう. Not a toast: the first question of the じゅんびチェック answered wrong (the right answer and the explanation show).
     {
         id: '1107',
         file: '1107-lm-readiness-check-wrong-1300x600.png',
         open: 'lm-l0-readiness',
         readinessWrong: 0,
         library: 'kotoba-yosou-ai/lm-l0',
+    },
+    // The answers are 1, 2, 0, 1 → wrong on くり返し and 変数 (くり返そう 1-4・数えよう 3-1).
+    {
+        id: '1108',
+        file: '1108-lm-readiness-result-recommended-1300x600.png',
+        open: 'lm-l0-readiness',
+        readiness: [0, 2, 1, 1],
     },
     // Not a toast: 1-1 opened from its card in the lesson table with an empty record asks「先にじゅんびチェックをする？」.
     {
