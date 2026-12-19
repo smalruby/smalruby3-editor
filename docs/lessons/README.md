@@ -750,6 +750,12 @@ design.md の「中 2 のコース」。コースの ✓ もこれで数える�
 | 3 | `blocks-l1-count` 数えよう（3-1） | 旗で（回数）を 0 にする ／ 押されたら（回数）を 1 ずつ変えて（回数）と言う | 緑の旗を押してから、ネコを 3 回押した。ネコは何と言う？ | ①3 と言う |
 | 4 | `blocks-l1-message-list` メッセージをためよう | 旗で「トーク」のすべてを削除する ／ 押されたら「メッセージは？」と聞いて待ち、（答え）を「トーク」に追加する | 緑の旗を押して、ネコを 2 回押し「おはよう」「やあ」と答えた。リスト「トーク」の中身は？ | ②「おはよう」と「やあ」 |
 
+![ことばを予想する AI をつくろう のじゅんびチェック（くり返しの問いをまちがえて、正しい答えと解説が出たところ・1300×600）](screenshots/1107-lm-readiness-check-wrong-1300x600.png)
+
+![じゅんびチェックの結果（くり返しと変数をまちがえて「おすすめ」が出たところ・1300×600）](screenshots/1108-lm-readiness-result-recommended-1300x600.png)
+
+![ことばを予想する AI 1-1 をはじめて開いたときの「先にじゅんびチェックをする？」（1300×600）](screenshots/1109-lm-readiness-offer-1300x600.png)
+
 - **始め方**: どのチャレンジも、ネコを **Retro Robot**（ライブラリ）に置きかえ、できあがりの AI（4 つの定義ブロック・
   `without_screen_refresh def`）と旗のスクリプト（「学習する」）を `setup.code` で、教科書（`lm-textbook.js` の 30 文）と
   空の「まえ」「つぎ」「こうほ」を `setup.lists` で入れる（`courses.js` の `lmSetup`）。`setup.warpProcedures` にも 3 locale の名前を並べる。
@@ -3220,6 +3226,9 @@ partner: {
 | `screenshots/1104-lm-l3-pick-hint1-1300x600.png` | ことばを予想する AI 3-2 の始め（自動で開いたヒント 1。c キーのスクリプトは入れてある） |
 | `screenshots/1105-lm-l4-two-hint1-1300x600.png` | ことばを予想する AI 4-1 の始め（自動で開いたヒント 1。「学習する」はもう「文脈を作る」を呼ぶ） |
 | `screenshots/1106-lm-l5-measure-hint1-1300x600.png` | ことばを予想する AI 5-1 の始め（自動で開いたヒント 1。t キーのスクリプトは入れてある） |
+| `screenshots/1107-lm-readiness-check-wrong-1300x600.png` | ことばを予想する AI のじゅんびチェック（くり返しの問いをまちがえて、正しい答えと解説が出たところ） |
+| `screenshots/1108-lm-readiness-result-recommended-1300x600.png` | ことばを予想する AI のじゅんびチェックの結果（くり返しと変数をまちがえて「おすすめ」が出たところ） |
+| `screenshots/1109-lm-readiness-offer-1300x600.png` | ことばを予想する AI 1-1 をはじめて開いたときの「先にじゅんびチェックをする？」 |
 
 ### チャレンジ 9〜11 のメモ
 
