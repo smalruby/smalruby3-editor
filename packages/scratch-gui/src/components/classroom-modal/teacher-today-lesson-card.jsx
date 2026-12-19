@@ -8,7 +8,7 @@
  * 画面の決まりは docs/classroom/ui-ux.md の「今日の授業にする」。
  */
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { lessonDateKey } from '../../lib/classroom-class-list-summary.js';
 import {
@@ -20,7 +20,7 @@ import {
 import ClassroomButton from './classroom-button.jsx';
 import ClassroomConfirmDialog from './classroom-confirm-dialog.jsx';
 import styles from './classroom-modal.css';
-import useEscapeLayer from './use-escape-layer.js';
+import useDismissMenu from './use-dismiss-menu.js';
 
 const messages = defineMessages({
     title: {
@@ -40,18 +40,18 @@ const messages = defineMessages({
         id: 'gui.classroom.todayLesson.reasonTodayPosted',
     },
     reasonNextUntaught: {
-        defaultMessage: 'The first session not taught yet.',
+        defaultMessage: 'First session not taught yet',
         description:
             "Why the today's lesson card shows the assignment: the earliest session no student joined yet (#3815)",
         id: 'gui.classroom.todayLesson.reasonNextUntaught',
     },
     reasonYesterdayUntaught: {
-        defaultMessage: "No student joined yesterday's assignment yet (no lesson was held).",
+        defaultMessage: 'No student joined yesterday (no lesson)',
         description: "Why the today's lesson card shows yesterday's assignment: nobody joined it (#3815)",
         id: 'gui.classroom.todayLesson.reasonYesterdayUntaught',
     },
     reasonUndecidedFirst: {
-        defaultMessage: 'The first session whose lesson date is not decided yet.',
+        defaultMessage: 'First session with no lesson date',
         description: "Why the today's lesson card shows the assignment: the earliest undecided session (#3815)",
         id: 'gui.classroom.todayLesson.reasonUndecidedFirst',
     },
@@ -74,9 +74,18 @@ const messages = defineMessages({
         id: 'gui.classroom.todayLesson.reasonPinned',
     },
     previous: {
-        defaultMessage: 'Last time: {name} {date}',
-        description: "After the reason on the today's lesson card: the last taught assignment and its date (#3815)",
+        defaultMessage: 'Last time {date} {name}',
+        description:
+            "After the reason on the today's lesson card: the date and the name of the last taught assignment. " +
+            'The date comes first so that it stays visible when the line is cut short (#3815・#4269)',
         id: 'gui.classroom.todayLesson.previous',
+    },
+    reasonWithPrevious: {
+        defaultMessage: '{reason} — {previous}',
+        description:
+            "The reason line of the today's lesson card with the last lesson after it. " +
+            'Put the separator that fits the language between them (#4269)',
+        id: 'gui.classroom.todayLesson.reasonWithPrevious',
     },
     chooseOther: {
         defaultMessage: 'Choose another assignment',
@@ -114,6 +123,13 @@ const messages = defineMessages({
         defaultMessage: 'Posted to Google Classroom',
         description: "Line on the today's lesson card when the assignment is posted to Google Classroom (#3815)",
         id: 'gui.classroom.todayLesson.posted',
+    },
+    appliedWithPosted: {
+        defaultMessage: '{applied} — {posted}',
+        description:
+            'The line on the today\'s lesson card that says it is today\'s lesson, with "posted" after it. ' +
+            'Put the separator that fits the language between them (#4269)',
+        id: 'gui.classroom.todayLesson.appliedWithPosted',
     },
     fullscreen: {
         defaultMessage: 'Show on the full screen',
@@ -315,24 +331,15 @@ const TeacherTodayLessonCard = ({
     const [confirming, setConfirming] = useState(false);
     const classroom = suggestion ? suggestion.classroom : null;
     const handleToggleList = useCallback(() => setListOpen((open) => !open), []);
-    // ほかのメニューと同じく、Esc と一覧の外のクリックで閉じる（#4098）。［ほかの課題にする］の上の
-    // クリックは外に数えない（数えると、閉じたあとの click でまた開く）。
+    // ほかのメニューと同じく、Esc と一覧の外のクリックで閉じる（#4098）。閉じ方は use-dismiss-menu.js に
+    // まとめてある。［ほかの課題にする］と一覧は離れているので、両方の ref を渡す（［ほかの課題にする］の上の
+    // クリックは外に数えない。数えると、閉じたあとの click でまた開く）。
     const chooseRef = useRef(null);
     const choicesRef = useRef(null);
-    const handleCloseList = useCallback(() => setListOpen(false), []);
     // 一覧を開いたまま課題が無くなると、カードは何も出さない。そのとき Esc と外側のクリックを取らない
     // （取ると、次の Esc がクラスの画面を閉じず、見えない一覧を閉じるだけになる）。
     const listShown = listOpen && !!classroom;
-    useEffect(() => {
-        if (!listShown) return () => {};
-        const handleDown = (e) => {
-            const inside = [chooseRef.current, choicesRef.current].some((el) => el && el.contains(e.target));
-            if (!inside) setListOpen(false);
-        };
-        document.addEventListener('mousedown', handleDown);
-        return () => document.removeEventListener('mousedown', handleDown);
-    }, [listShown]);
-    useEscapeLayer(listShown, handleCloseList, { opener: chooseRef });
+    useDismissMenu(listShown, setListOpen, [chooseRef, choicesRef], { opener: chooseRef });
     const handlePick = useCallback(
         (e) => {
             setListOpen(false);
@@ -372,7 +379,17 @@ const TeacherTodayLessonCard = ({
             name: nameOf(previous),
             date: shortDate(intl, lessonDateKey(previous)),
         });
-        reasonText = `${reasonText} ・ ${last}`;
+        // 区切りは言語ごとに違うので、翻訳の文に入れる（英語に全角の「・」を混ぜない・#4269）。
+        reasonText = intl.formatMessage(messages.reasonWithPrevious, { reason: reasonText, previous: last });
+    }
+    let appliedText = intl.formatMessage(messages.applied);
+    if (date) appliedText = `${appliedText} ${shortDate(intl, date)}`;
+    if (showGoogleWords && posted) {
+        // 理由の行と同じく、区切りを翻訳の文に入れる（#4269 のレビュー）。
+        appliedText = intl.formatMessage(messages.appliedWithPosted, {
+            applied: appliedText,
+            posted: intl.formatMessage(messages.posted),
+        });
     }
     return (
         <section className={styles.todayLessonCard} data-testid="classroom-today-lesson">
@@ -390,9 +407,7 @@ const TeacherTodayLessonCard = ({
                 </button>
                 {applied ? (
                     <span className={styles.todayLessonApplied} data-testid="classroom-today-lesson-applied">
-                        {intl.formatMessage(messages.applied)}
-                        {date ? ` ${shortDate(intl, date)}` : null}
-                        {showGoogleWords && posted ? ` ・ ${intl.formatMessage(messages.posted)}` : null}
+                        {appliedText}
                     </span>
                 ) : null}
             </div>

@@ -94,6 +94,38 @@ const reflectionThumbLabel = (slide) => {
 };
 
 /**
+ * 下の小さな画像の札を、並び全部について決める（#4272）。中身は reflectionThumbLabel と同じで、
+ * 第n時の無い回が同じ授業日に 2 つ以上あるときだけ、その日の中で何個目か（並びの順・1 から）を `ordinal` に足す。
+ * 札がどれも「12/14」だと、先生が「12/14 の 2 つ目」と言っても札だけでは見分けられないため。
+ * 第n時のある回と未定の回は数えない（札が日付でないので重ならない）。
+ * @param {?Array<object>} slides - reflectionSlidesOf の結果
+ * @returns {Array<{kind: string, number?: number, date?: string, ordinal?: number}>} 1 枚ずつの札
+ */
+const reflectionThumbLabels = (slides) => {
+    if (!Array.isArray(slides)) return [];
+    const labels = slides.map(reflectionThumbLabel);
+    const counts = new Map();
+    labels.forEach((label) => {
+        if (label.kind === 'date') counts.set(label.date, (counts.get(label.date) || 0) + 1);
+    });
+    const seen = new Map();
+    return labels.map((label) => {
+        if (label.kind !== 'date' || counts.get(label.date) < 2) return label;
+        const ordinal = (seen.get(label.date) || 0) + 1;
+        seen.set(label.date, ordinal);
+        return { ...label, ordinal };
+    });
+};
+
+/**
+ * 同じ授業日の何個目かの印（#4272）。①〜⑳ は丸数字、それより多いときは「(21)」。
+ * @param {number} ordinal - 何個目か（1 から）
+ * @returns {string} 印
+ */
+const reflectionOrdinalMark = (ordinal) =>
+    ordinal >= 1 && ordinal <= 20 ? String.fromCharCode(0x2460 + ordinal - 1) : `(${ordinal})`;
+
+/**
  * 見出しの状態の札（#4270）。作品を出したかで決める: 出していない回は、本文と下の小さな画像と同じ「未提出」
  * （授業日が過ぎて参加だけした回・今日の課題（📌）で取り組み中の回も「取り組み中」「まだ」にしない。
  * ふりかえりは出した作品を見る画面なので、出したかどうかだけを伝える）。出した回は状態（提出済み・返却）のまま。
@@ -146,7 +178,9 @@ export {
     descriptionFirstLine,
     reflectionBadgeStatus,
     reflectionErrorState,
+    reflectionOrdinalMark,
     reflectionProgramImages,
     reflectionSlidesOf,
     reflectionThumbLabel,
+    reflectionThumbLabels,
 };

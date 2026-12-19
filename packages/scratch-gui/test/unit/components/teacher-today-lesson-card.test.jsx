@@ -4,6 +4,8 @@ import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import TeacherTodayLessonCard from '../../../src/components/classroom-modal/teacher-today-lesson-card.jsx';
+import jaHiraMessages from '../../../src/locales/ja-Hira.js';
+import jaMessages from '../../../src/locales/ja.js';
 import { TODAY_LESSON_REASON } from '../../../src/lib/classroom-today-lesson.js';
 import useEscapeLayer from '../../../src/components/classroom-modal/use-escape-layer.js';
 import TeacherEscapeScope, { pressEscape } from '../../helpers/teacher-escape-scope.jsx';
@@ -41,7 +43,7 @@ const ClassScreen = ({ onClose, children }) => {
     );
 };
 
-const renderCard = (over = {}, onCloseClass = jest.fn()) => {
+const renderCard = (over = {}, onCloseClass = jest.fn(), intl = { locale: 'en' }) => {
     const second = lesson('2', { sortDate: '2026-12-15' });
     const props = {
         choices: [lesson('1', { sortDate: '2026-12-07', taught: true }), second],
@@ -60,7 +62,7 @@ const renderCard = (over = {}, onCloseClass = jest.fn()) => {
         ...over,
     };
     const tree = (cardProps) => (
-        <IntlProvider locale="en">
+        <IntlProvider locale={intl.locale} messages={intl.messages}>
             <TeacherEscapeScope>
                 <ClassScreen onClose={onCloseClass}>
                     <TeacherTodayLessonCard {...cardProps} />
@@ -76,7 +78,7 @@ describe('TeacherTodayLessonCard', () => {
     test('shows the suggested assignment, the reason and the last lesson', () => {
         renderCard();
         expect(byTestId('classroom-today-lesson-name')).toHaveTextContent('第2時');
-        expect(byTestId('classroom-today-lesson-reason')).toHaveTextContent('The first session not taught yet.');
+        expect(byTestId('classroom-today-lesson-reason')).toHaveTextContent('First session not taught yet');
         expect(byTestId('classroom-today-lesson-reason')).toHaveTextContent('第1時');
         expect(byTestId('classroom-today-lesson-make')).toBeInTheDocument();
         expect(byTestId('classroom-today-lesson-fullscreen')).toBeInTheDocument();
@@ -85,7 +87,8 @@ describe('TeacherTodayLessonCard', () => {
     test('keeps the reason on one line: the short last lesson, the full text in title, the link apart (#4100)', () => {
         renderCard();
         const reason = byTestId('classroom-today-lesson-reason');
-        const full = 'The first session not taught yet. ・ Last time: 第1時 12/7';
+        // 区切りは翻訳の文の中にある（英語に全角の「・」を混ぜない・R16）。前回は日付を先にし、名前が長くても日付を消さない（R8）。
+        const full = 'First session not taught yet — Last time 12/7 第1時';
         expect(reason).toHaveTextContent(full);
         // 1 行で省略しても全文を読めるように、title に全文を入れる。
         expect(reason).toHaveAttribute('title', full);
@@ -93,6 +96,20 @@ describe('TeacherTodayLessonCard', () => {
         const choose = byTestId('classroom-today-lesson-choose');
         expect(reason).not.toContainElement(choose);
         expect(choose.parentElement).toBe(reason.parentElement);
+    });
+
+    test('the reason line uses the separator of the language (R16)', () => {
+        renderCard({}, jest.fn(), { locale: 'ja', messages: jaMessages });
+        expect(byTestId('classroom-today-lesson-reason')).toHaveTextContent(
+            'まだ授業をしていない最初の時間 ・ 前回 12/7 第1時',
+        );
+    });
+
+    test('the reason line in hiragana keeps the Japanese separator (R16)', () => {
+        renderCard({}, jest.fn(), { locale: 'ja-Hira', messages: jaHiraMessages });
+        expect(byTestId('classroom-today-lesson-reason')).toHaveTextContent(
+            'まだじゅぎょうをしていないさいしょのじかん ・ ぜんかい 12/7 第1時',
+        );
     });
 
     test('renders nothing without a suggestion', () => {
@@ -210,6 +227,30 @@ describe('TeacherTodayLessonCard', () => {
         renderCard({ todayId: '2', suggestion: { classroom: today, reason: TODAY_LESSON_REASON.TODAY, previous: null } });
         expect(byTestId('classroom-today-lesson-applied')).toBeInTheDocument();
         expect(byTestId('classroom-today-lesson-make')).not.toBeInTheDocument();
+    });
+
+    const postedToday = () => ({
+        showGoogleWords: true,
+        todayId: '2',
+        suggestion: {
+            classroom: lesson('2', { sortDate: '2026-12-14', googlePostedAt: '2026-12-13T00:00:00Z' }),
+            reason: TODAY_LESSON_REASON.TODAY_POSTED,
+            previous: null,
+        },
+    });
+
+    test('already today\'s lesson and posted: the separator before "posted" is in the translation (R16)', () => {
+        renderCard(postedToday());
+        const applied = byTestId('classroom-today-lesson-applied');
+        expect(applied).toHaveTextContent("✓ This is today's lesson. 12/14 — Posted to Google Classroom");
+        expect(applied.textContent).not.toContain('・');
+    });
+
+    test('already today\'s lesson and posted: Japanese keeps its separator (R16)', () => {
+        renderCard(postedToday(), jest.fn(), { locale: 'ja', messages: jaMessages });
+        expect(byTestId('classroom-today-lesson-applied')).toHaveTextContent(
+            '✓ 今日の授業です。 12/14 ・ Google Classroomに投稿済み',
+        );
     });
 
     test('already today\'s lesson but not posted: a Google teacher can still post it', () => {

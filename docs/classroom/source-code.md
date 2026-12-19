@@ -51,7 +51,7 @@ smalruby3-editor/
 │   │   │   │   ├── lesson-scoring-field.jsx ← 「詳しい設定」の中のレッスンの点（満点・必須の点）
 │   │   │   │   ├── lesson-number-input.jsx ← レッスン欄の数の欄（打っている途中は直さず、欄を出る・Enter で確定）
 │   │   │   │   ├── board-menu.jsx ← 小さなドロップダウン（［＋ 作成 ▾］・⋮・課題詳細の ⋮ で共用）
-│   │   │   │   ├── use-dismiss-menu.js ← ドロップダウンを外のクリック・Esc で閉じる（hook。Esc は先生の画面だけ。アバター・お知らせの ⋮ でも共用）
+│   │   │   │   ├── use-dismiss-menu.js ← ドロップダウンを外のクリック・Esc で閉じる（hook。Esc は先生の画面だけ。アバター・お知らせの ⋮・採点の［書き出し ▾］と、今日の授業の［ほかの課題にする］の一覧でも共用。開くボタンと一覧が離れているときは複数の ref と opener を渡す）
 │   │   │   │   ├── use-escape-layer.js ← 開いている間、Esc で閉じるものとして登録する（hook と置き場の context）#3484
 │   │   │   │   ├── use-reveal-on-expand.js ← 開け閉めする部品を人が開いたら、見出しをスクロールする枠の上へ寄せる（hook。ui-ux.md の「共通: 開け閉めする部品」）
 │   │   │   │   ├── mesh-group-limit-field.jsx ← 「メッシュのグループの人数」の選択（作成画面と課題エディタで共用・#1257）
@@ -138,6 +138,7 @@ smalruby3-editor/
 │   │   │   ├── classroom-kick-request-storage.js ← 退室依頼の localStorage 永続化 (#692)。課題を移るときの依頼は `joinCode` の代わりに `toClassroomId`
 │   │   │   ├── classroom-class-assignments.js ← 生徒の「課題の一覧」の判断（トピックごとの節・今日の課題・今日 → 過ぎた課題の新しい順 → これからの課題の並び・授業日の「月/日」・移る前に確かめるか・退室依頼の見張りの答え・classSeatId の読み書きの形。純粋）EPIC #2704
 │   │   │   ├── classroom-reflection.js ← 生徒の「ふりかえり」の判断（出す回と並び・プログラムの画像・説明の 1 行目。純粋）#3816
+│   │   │   ├── classroom-student-view-memory.js ← 生徒のモーダルが閉じられずに作り直されたとき（画面の大きさの変更）に、課題の一覧とふりかえりの続きから出す覚え #4271
 │   │   │   ├── classroom-today-assignment.js ← 先生の 📌（今日の課題）と［いまの様子］の判断（決めた課題が有効か・ストリームのカードの課題・「いま N 人」・座席の格子・凡例の色・［授業］で行を開かずに数を読む課題。純粋）EPIC #2704
 │   │   │   ├── classroom-today-lesson.js ← ストリームの「今日の授業」のカードに出す課題（C1〜C6・`suggestTodayLesson`）・授業日の変わり方・投稿済みか・投稿のトピック（`todayLessonTopicName`・`todayLessonTopicApplied`）（純粋）#3815
 │   │   │   ├── classroom-class-seat-ids-storage.js ← クラスごとの classSeatId（`smalruby:classroom:classSeatIds`）の localStorage 永続化 EPIC #2704

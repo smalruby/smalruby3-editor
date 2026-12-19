@@ -176,6 +176,22 @@ describe('StudentReflection (#3816)', () => {
         expect(screen.getByTestId('reflection-thumb-2')).toHaveAttribute('aria-label', 'Undecided: もしものとき');
     });
 
+    test('two lessons without a session number on the same date are told apart by their position (#4272)', () => {
+        const sameDay = [
+            slides[0],
+            { ...slides[1], classroomId: 'a', name: '同じ日の課題 A', number: null, dateLabel: '12/14' },
+            { ...slides[1], classroomId: 'b', name: '同じ日の課題 B', number: null, dateLabel: '12/14' },
+        ];
+        renderScreen({ slides: sameDay });
+        const label = (i) => screen.getByTestId(`reflection-thumb-label-${i}`).textContent;
+        expect(label(0)).toBe('Lesson 1');
+        expect(label(1)).toBe('12/14 ①');
+        expect(label(2)).toBe('12/14 ②');
+        expect(screen.getByTestId('reflection-thumb-1')).toHaveAttribute('aria-label', '12/14 ①: 同じ日の課題 A');
+        expect(screen.getByTestId('reflection-thumb-2')).toHaveAttribute('aria-label', '12/14 ②: 同じ日の課題 B');
+        expect(screen.getByTestId('reflection-thumb-2')).toHaveAttribute('title', '12/14 ②: 同じ日の課題 B');
+    });
+
     test('the small images jump there; the last one disables Next and shows the undecided date', () => {
         renderScreen();
         fireEvent.click(screen.getByTestId('reflection-thumb-2'));
@@ -202,6 +218,16 @@ describe('StudentReflection (#3816)', () => {
         expect(screen.getByTestId('reflection-counter')).toHaveTextContent('2 / 3');
         fireEvent.keyDown(screen.getByTestId('student-reflection'), { key: 'ArrowLeft' });
         expect(screen.getByTestId('reflection-counter')).toHaveTextContent('1 / 3');
+    });
+
+    test('starts at the slide given and tells which slide is shown (kept when the screen is made again, #4271)', () => {
+        const onIndexChange = jest.fn();
+        renderScreen({ initialIndex: 2, onIndexChange });
+        expect(screen.getByTestId('reflection-counter')).toHaveTextContent('3 / 3');
+        expect(screen.getByTestId('reflection-slide')).toHaveTextContent('もしものとき');
+        fireEvent.click(screen.getByTestId('reflection-prev'));
+        expect(screen.getByTestId('reflection-counter')).toHaveTextContent('2 / 3');
+        expect(onIndexChange).toHaveBeenLastCalledWith(1);
     });
 
     test('back goes to the list', () => {

@@ -415,6 +415,7 @@ src/lib/*
 !src/lib/classroom-teacher-reauth.js
 !src/lib/classroom-peer-view.js
 !src/lib/classroom-reflection.js
+!src/lib/classroom-student-view-memory.js
 !src/lib/google-classroom-auth.js
 !src/lib/block-utils.js
 !src/lib/blocks-gesture-recovery.js
@@ -678,6 +679,7 @@ test/unit/components/*
 !test/unit/components/classroom-toast.test.jsx
 !test/unit/components/classroom-session-expired-alert.test.jsx
 !test/unit/components/board-menu.test.jsx
+!test/unit/components/use-dismiss-menu.test.jsx
 !test/unit/components/use-escape-to-close.test.jsx
 !test/unit/components/action-menu.test.jsx
 !test/unit/components/ask-ai.test.jsx
@@ -969,6 +971,7 @@ test/unit/lib/*
 !test/unit/lib/classroom-teacher-reauth.test.js
 !test/unit/lib/classroom-peer-view.test.js
 !test/unit/lib/classroom-reflection.test.js
+!test/unit/lib/classroom-student-view-memory.test.js
 !test/unit/lib/classroom-assignment-templates.test.js
 !test/unit/lib/classroom-assignment-utils.test.js
 !test/unit/lib/classroom-assignment-text.test.js
