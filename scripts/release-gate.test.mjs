@@ -56,6 +56,26 @@ test('readPathsIgnore fails loudly when the list is missing', () => {
     assert.throws(() => readPathsIgnore('on:\n  push:\n    branches: [develop]\n'), /paths-ignore/);
 });
 
+test('readPathsIgnore looks for push only inside the on: block', () => {
+    const yaml = [
+        'on:',
+        '  workflow_dispatch:',
+        'jobs:',
+        '  a:',
+        '    push:',
+        '      paths-ignore:',
+        "        - 'docs/**'"
+    ].join('\n');
+    assert.throws(() => readPathsIgnore(yaml), /no on\.push/);
+});
+
+test('readPathsIgnore rejects patterns that matchesGlob does not support', () => {
+    for (const p of ['docs/?.md', 'docs+/**', 'docs/[ab].md']) {
+        const yaml = `on:\n  push:\n    paths-ignore:\n      - '${p}'\n`;
+        assert.throws(() => readPathsIgnore(yaml), /unsupported pattern/, p);
+    }
+});
+
 test('matchesGlob follows the GitHub filter pattern rules', () => {
     assert.ok(matchesGlob('docs/a/b.md', 'docs/**'));
     assert.ok(matchesGlob('README.md', 'README.md'));
@@ -66,6 +86,10 @@ test('matchesGlob follows the GitHub filter pattern rules', () => {
     assert.ok(!matchesGlob('docsx/a.md', 'docs/**'));
     assert.ok(matchesGlob('.claude/rules/x.md', '.claude/**'));
     assert.ok(!matchesGlob('xclaude/rules/x.md', '.claude/**'));
+    // `**/` also matches no directory at all.
+    assert.ok(matchesGlob('README.md', '**/README.md'));
+    assert.ok(matchesGlob('a/b/README.md', '**/README.md'));
+    assert.ok(!matchesGlob('a/xREADME.md', '**/README.md'));
 });
 
 // ---- classification -----------------------------------------------------------------------
@@ -242,4 +266,17 @@ test('CLI reads files from stdin, and CLASS_HOURS from the environment', () => {
 
 test('CLI rejects an unreadable --now', () => {
     assert.throws(() => execFileSync(process.execPath, [SCRIPT, '--now', 'yesterday', 'a'], {stdio: 'pipe'}));
+});
+
+test('CLI rejects an option without a value', () => {
+    for (const args of [['a', '--now'], ['a', '--workflow']]) {
+        assert.throws(() => execFileSync(process.execPath, [SCRIPT, ...args], {stdio: 'pipe'}),
+            e => /needs a value/.test(String(e.stderr)), args.join(' '));
+    }
+});
+
+test('CLI fails on an empty list of changed files (not "any time")', () => {
+    assert.throws(() => execFileSync(process.execPath, [SCRIPT, '--now', '2026-12-21T10:00:00+09:00'], {
+        input: '\n  \n', stdio: 'pipe'
+    }), e => /no changed files/.test(String(e.stderr)));
 });

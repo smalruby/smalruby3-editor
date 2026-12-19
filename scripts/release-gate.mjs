@@ -16,7 +16,7 @@
 //
 // CLI:
 //   node scripts/release-gate.mjs [--now <ISO time>] [--workflow <ci-cd.yml>] [<file>...]
-//   (no files as arguments: newline-separated files from stdin)
+//   (no files as arguments: newline-separated files from stdin; an empty list is an error)
 // Prints the decision as JSON (see `releaseDecision`).
 import {readFileSync} from 'node:fs';
 import path from 'node:path';
@@ -50,7 +50,10 @@ const unquote = s => {
 export const readPathsIgnore = yaml => {
     const lines = yaml.split(/\r?\n/);
     const on = lines.findIndex(l => /^on:\s*$/.test(l));
-    const push = on < 0 ? -1 : lines.findIndex((l, i) => i > on && /^\s+push:\s*$/.test(l));
+    // The `on:` block ends at the next top-level key (`jobs:` etc.); look for `push:` only inside it.
+    let onEnd = on < 0 ? -1 : lines.findIndex((l, i) => i > on && /^\S/.test(l) && !l.startsWith('#'));
+    if (onEnd < 0) onEnd = lines.length;
+    const push = on < 0 ? -1 : lines.findIndex((l, i) => i > on && i < onEnd && /^\s+push:\s*$/.test(l));
     if (push < 0) throw new Error('release-gate: no on.push in the workflow (paths-ignore not found)');
     const pushIndent = indentOf(lines[push]);
     const patterns = [];
@@ -79,6 +82,12 @@ export const readPathsIgnore = yaml => {
     if (patterns.some(p => p.startsWith('!'))) {
         throw new Error('release-gate: negated patterns (!) in paths-ignore are not supported');
     }
+    // `?` and `+` (zero-or-one / one-or-more of the preceding character) and `[...]` are not
+    // supported by matchesGlob. Fail loudly rather than sort a deploying file into A.
+    const unsupported = patterns.find(p => /[?+[\]]/.test(p));
+    if (unsupported) {
+        throw new Error(`release-gate: unsupported pattern in paths-ignore: ${unsupported}`);
+    }
     return patterns;
 };
 
@@ -86,7 +95,8 @@ const escapeRegExp = s => s.replace(/[.+^${}()|[\]\\]/g, '\\$&');
 
 /**
  * Whether a path matches a GitHub Actions filter pattern (`*` = any characters but `/`,
- * `**` = any characters, `?` = one character).
+ * `**` = any characters, `**` followed by `/` = any directories including none).
+ * `?`, `+` and `[...]` are not supported (readPathsIgnore rejects them).
  * @param {string} file - Path from the repository root.
  * @param {string} pattern - The filter pattern.
  * @returns {boolean} True when it matches.
@@ -95,13 +105,15 @@ export const matchesGlob = (file, pattern) => {
     let re = '';
     for (let i = 0; i < pattern.length; i++) {
         const c = pattern[i];
-        if (c === '*' && pattern[i + 1] === '*') {
+        if (c === '*' && pattern[i + 1] === '*' && pattern[i + 2] === '/') {
+            // `**/README.md` also matches `README.md` at the root.
+            re += '(?:.*/)?';
+            i += 2;
+        } else if (c === '*' && pattern[i + 1] === '*') {
             re += '.*';
             i++;
         } else if (c === '*') {
             re += '[^/]*';
-        } else if (c === '?') {
-            re += '[^/]';
         } else {
             re += escapeRegExp(c);
         }
@@ -243,14 +255,20 @@ export const releaseDecision = ({files, now, classHours, pathsIgnore}) => {
 
 // ---- CLI ----------------------------------------------------------------------------------
 
+const optionValue = (argv, i) => {
+    const v = argv[i + 1];
+    if (v === undefined || v === '') throw new Error(`release-gate: ${argv[i]} needs a value`);
+    return v;
+};
+
 const parseArgs = argv => {
     const files = [];
     let now = null;
     let workflow = DEFAULT_WORKFLOW;
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i];
-        if (a === '--now') now = argv[++i];
-        else if (a === '--workflow') workflow = argv[++i];
+        if (a === '--now') now = optionValue(argv, i++);
+        else if (a === '--workflow') workflow = optionValue(argv, i++);
         else if (a === '--') {
             files.push(...argv.slice(i + 1));
             break;
@@ -264,6 +282,11 @@ const main = () => {
     const now = args.now ? new Date(args.now) : new Date();
     if (Number.isNaN(now.getTime())) throw new Error(`release-gate: cannot read --now ${args.now}`);
     const files = args.files.length > 0 ? args.files : readFileSync(0, 'utf8').split(/\r?\n/);
+    // An empty list would be A ("any time"). From the CLI it most likely means that the caller
+    // failed to list the changed files, so fail rather than allow a release during class hours.
+    if (files.every(f => String(f).trim() === '')) {
+        throw new Error('release-gate: no changed files were given');
+    }
     const pathsIgnore = readPathsIgnore(readFileSync(args.workflow, 'utf8'));
     const decision = releaseDecision({files, now, classHours: process.env.CLASS_HOURS, pathsIgnore});
     process.stdout.write(`${JSON.stringify(decision, null, 2)}\n`);
