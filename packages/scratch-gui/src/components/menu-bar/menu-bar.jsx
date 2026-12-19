@@ -106,7 +106,7 @@ import {
     setAiSaveStatus,
     clearAiSaveStatus
 } from '../../reducers/koshien-file';
-import {openKoshienMockPanel} from '../../reducers/koshien-mock-panel';
+import {isKoshienGameAvailable, showKoshienGame} from '../../reducers/koshien-mock-panel';
 // === Smalruby: End of google drive and koshien state ===
 import {
     openAboutMenu,
@@ -378,7 +378,7 @@ class MenuBar extends React.Component {
             'handleExtensionAdded',
             'handleClickKoshienEntryForm',
             'handleClickKoshienSettings',
-            'handleClickKoshienMockPanel',
+            'handleClickKoshienPracticeGame',
             'handleMeshV2MenuClick',
             'handleChooseStuduinoMode', // === Smalruby: studuino mode menu ===
             'handleOpenStuduinoPortSettings', // === Smalruby: studuino mode menu ===
@@ -630,9 +630,9 @@ class MenuBar extends React.Component {
         this.props.onRequestCloseKoshien();
         this.props.onOpenKoshienSettingsModal();
     }
-    handleClickKoshienMockPanel () {
+    handleClickKoshienPracticeGame () {
         this.props.onRequestCloseKoshien();
-        this.props.onOpenKoshienMockPanel();
+        this.props.onShowKoshienGame();
     }
     // === Smalruby: End of koshien menu ===
     // === Smalruby: Start of welcome tooltip ===
@@ -1631,15 +1631,22 @@ class MenuBar extends React.Component {
                                         </MenuItem>
                                     </MenuSection>
                                     <MenuSection>
-                                        <MenuItem
-                                            onClick={this.handleClickKoshienMockPanel}
-                                        >
-                                            <FormattedMessage
-                                                defaultMessage="Practice game panel"
-                                                description="Menu bar item to reopen the Smalruby Koshien practice game panel"
-                                                id="gui.menuBar.koshienMockPanel"
-                                            />
-                                        </MenuItem>
+                                        {/* Only where the right column can show the game (not in the Studuino
+                                            mode; the Japanese tab too, #4208): the item hides the console, as
+                                            the button next to `>_` does (#3640) */}
+                                        {this.props.koshienGameAvailable ? (
+                                            <MenuItem
+                                                onClick={this.handleClickKoshienPracticeGame}
+                                            >
+                                                <span data-testid="menu-bar-koshien-practice-game">
+                                                    <FormattedMessage
+                                                        defaultMessage="Show the practice game"
+                                                        description="Menu bar item to show the Smalruby Koshien practice game in the right column"
+                                                        id="gui.menuBar.koshienMockPanel"
+                                                    />
+                                                </span>
+                                            </MenuItem>
+                                        ) : null}
                                         <MenuItem
                                             onClick={this.handleClickKoshienSettings}
                                         >
@@ -2095,7 +2102,8 @@ MenuBar.propTypes = {
     // === Smalruby: Start of koshien menu ===
     onOpenKoshienTestModal: PropTypes.func,
     onOpenKoshienSettingsModal: PropTypes.func,
-    onOpenKoshienMockPanel: PropTypes.func,
+    onShowKoshienGame: PropTypes.func,
+    koshienGameAvailable: PropTypes.bool,
     // === Smalruby: End of koshien menu ===
     onProjectTelemetryEvent: PropTypes.func,
     onRequestCloseAbout: PropTypes.func,
@@ -2180,6 +2188,7 @@ const mapStateToProps = (state, ownProps) => {
         editMenuOpen: editMenuOpen(state),
         // === Smalruby: Start of smalruby menu state ===
         koshienMenuOpen: koshienMenuOpen(state),
+        koshienGameAvailable: isKoshienGameAvailable(state),
         meshV2Domain: state.scratchGui.meshV2 ? state.scratchGui.meshV2.domain : null,
         meshV2MenuOpen: meshV2MenuOpen(state),
         smalrubotS1MenuOpen: smalrubotS1MenuOpen(state), // === Smalruby: smalrubot firmware menu ===
@@ -2322,7 +2331,7 @@ const mapDispatchToProps = (dispatch, ownProps) => ({
     onClickSaveAsCopy: () => dispatch(saveProjectAsCopy()),
     // === Smalruby: Start of smalruby menu dispatch ===
     onExtensionLoaded: () => dispatch(incrementExtensionLoad()),
-    onOpenKoshienMockPanel: () => dispatch(openKoshienMockPanel()),
+    onShowKoshienGame: () => dispatch(showKoshienGame()),
     onSetMeshV2Domain: domain => dispatch(setMeshV2Domain(domain)),
     onSetAiSaveStatus: status => dispatch(setAiSaveStatus(status)),
     onClearAiSaveStatus: () => dispatch(clearAiSaveStatus()),

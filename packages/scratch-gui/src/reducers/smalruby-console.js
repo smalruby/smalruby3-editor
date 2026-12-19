@@ -2,10 +2,18 @@
 // whether the stage shows the console, and the lines it shows. The lines are
 // not saved with the project. `hiddenByUser` keeps the console hidden by the user
 // (the `>_` button) when the Japanese tab shows it again, after the Code tab (B08).
+// the practice game of the Smalruby Koshien comes first (reducers/koshien-mock-panel.js `showKoshienGame`):
+// its button and menu hide the console (as the `>_` button does). `shownByDefault` marks the console the
+// Japanese tab showed (not the user): leaving the Japanese tab hides it again to bring the game back (#3741).
+// With the game, hiding the console (`>_`, the strip under the console or the game's button) is not the user
+// hiding the console, so the Japanese tab shows it again (#4041). `>_` and the game's button bring the game back;
+// the strip under the console shows the stage and the sprites (`showStage`, #4199).
+import { SHOW_KOSHIEN_GAME } from './koshien-mock-panel';
 
 const SET_VISIBLE = 'scratch-gui/smalruby-console/SET_VISIBLE';
 const SHOW_BY_DEFAULT = 'scratch-gui/smalruby-console/SHOW_BY_DEFAULT';
 const RESET = 'scratch-gui/smalruby-console/RESET';
+const HIDE_DEFAULT = 'scratch-gui/smalruby-console/HIDE_DEFAULT';
 const TOGGLE = 'scratch-gui/smalruby-console/TOGGLE';
 const ADD_LINE = 'scratch-gui/smalruby-console/ADD_LINE';
 const CLEAR = 'scratch-gui/smalruby-console/CLEAR';
@@ -23,6 +31,8 @@ const CONSOLE_LINE_KINDS = { output: 'output', input: 'input', warning: 'warning
 const initialState = {
     visible: false,
     hiddenByUser: false,
+    // the console was shown by the Japanese tab (SHOW_BY_DEFAULT), not by the user
+    shownByDefault: false,
     lines: [],
     // The lines printed while the console was hidden (the button shows how many).
     unread: 0,
@@ -31,25 +41,32 @@ const initialState = {
 const reducer = function (state, action) {
     if (typeof state === 'undefined') state = initialState;
     switch (action.type) {
-        case SET_VISIBLE:
-            if (state.visible === action.visible && state.hiddenByUser === !action.visible) return state;
+        case SET_VISIBLE: {
+            const hiddenByUser = !action.visible && !action.koshienGame;
+            if (state.visible === action.visible && state.hiddenByUser === hiddenByUser) return state;
             return {
                 ...state,
                 visible: action.visible,
-                hiddenByUser: !action.visible,
+                hiddenByUser,
+                shownByDefault: false,
                 unread: action.visible ? 0 : state.unread,
             };
+        }
         case SHOW_BY_DEFAULT:
             if (state.visible || state.hiddenByUser) return state;
-            return { ...state, visible: true, unread: 0 };
+            return { ...state, visible: true, shownByDefault: true, unread: 0 };
         case RESET:
             if (!state.visible && !state.hiddenByUser) return state;
-            return { ...state, visible: false, hiddenByUser: false };
+            return { ...state, visible: false, hiddenByUser: false, shownByDefault: false };
+        case HIDE_DEFAULT:
+            if (!state.visible || !state.shownByDefault) return state;
+            return { ...state, visible: false, hiddenByUser: false, shownByDefault: false };
         case TOGGLE:
             return {
                 ...state,
                 visible: !state.visible,
-                hiddenByUser: state.visible,
+                hiddenByUser: state.visible && !action.koshienGame,
+                shownByDefault: false,
                 unread: state.visible ? state.unread : 0,
             };
         case ADD_LINE: {
@@ -73,6 +90,9 @@ const reducer = function (state, action) {
             if (lines.length > MAX_CONSOLE_LINES) lines.splice(0, lines.length - MAX_CONSOLE_LINES);
             return { ...state, lines, unread: state.visible ? 0 : state.unread + 1 };
         }
+        case SHOW_KOSHIEN_GAME:
+            if (!state.visible) return state;
+            return { ...state, visible: false, hiddenByUser: false, shownByDefault: false };
         case CLEAR:
             if (state.lines.length === 0 && state.unread === 0) return state;
             return { ...state, lines: [], unread: 0 };
@@ -85,9 +105,21 @@ const reducer = function (state, action) {
  * Show or hide the console in place of the stage, as the user asks (the close button,
  * or the program waiting for an answer in the Japanese tab).
  * @param {boolean} visible - Whether to show it.
+ * @param {object} [options] - The options.
+ * @param {boolean} [options.koshienGame] - Whether the koshien practice game is the right column (the
+ *     Japanese tab too, #4208): hiding the console is not kept hidden by the user (B08, #4041); it brings
+ *     the game back, unless `showStage`.
+ * @param {boolean} [options.showStage] - Hiding the console for the stage and the sprites (the strip under the
+ *     console): with the koshien practice game, the stage is shown in place of the game
+ *     (reducers/koshien-mock-panel.js, #4199).
  * @returns {object} The action.
  */
-const setSmalrubyConsoleVisible = (visible) => ({ type: SET_VISIBLE, visible: Boolean(visible) });
+const setSmalrubyConsoleVisible = (visible, { koshienGame = false, showStage = false } = {}) => ({
+    type: SET_VISIBLE,
+    visible: Boolean(visible),
+    koshienGame: Boolean(koshienGame),
+    showStage: Boolean(showStage),
+});
 
 /**
  * Show the console unless the user hid it. The Japanese tab shows it (the console is
@@ -104,10 +136,22 @@ const showSmalrubyConsoleByDefault = () => ({ type: SHOW_BY_DEFAULT });
 const resetSmalrubyConsole = () => ({ type: RESET });
 
 /**
- * Show the console if hidden, hide it if shown (the button on the stage header).
+ * Hide the console if the Japanese tab showed it (not the user), as if it had not been shown: the
+ * koshien practice game comes back when the Japanese tab is left (#3741). The console the user showed
+ * with `>_` stays.
  * @returns {object} The action.
  */
-const toggleSmalrubyConsole = () => ({ type: TOGGLE });
+const hideDefaultSmalrubyConsole = () => ({ type: HIDE_DEFAULT });
+
+/**
+ * Show the console if hidden, hide it if shown (the button on the stage header).
+ * @param {object} [options] - The options.
+ * @param {boolean} [options.koshienGame] - Whether the koshien practice game is the right column (the
+ *     Japanese tab too, #4208): hiding the console brings the game back, and the Japanese tab still shows the
+ *     console (not kept hidden by the user, B08, #4041).
+ * @returns {object} The action.
+ */
+const toggleSmalrubyConsole = ({ koshienGame = false } = {}) => ({ type: TOGGLE, koshienGame: Boolean(koshienGame) });
 
 /**
  * Add a line to the console.
@@ -142,6 +186,21 @@ const addSmalrubyConsoleWarning = ({ key, text, line = null, label = null, count
  */
 const clearSmalrubyConsole = () => ({ type: CLEAR });
 
+/**
+ * The mergeProps of a component that shows or hides the console: the handler is told whether the koshien
+ * practice game is the right column (the state prop `koshienGame`), so that closing the console brings the game
+ * back (#4041). `koshienGame` is not a prop of the component.
+ * @param {string} handlerName - The name of the handler in the dispatch props, called with `koshienGame`.
+ * @returns {Function} The mergeProps for `connect`.
+ */
+const mergePropsWithKoshienGame =
+    (handlerName) =>
+    ({ koshienGame, ...stateProps }, dispatchProps, ownProps) => ({
+        ...ownProps,
+        ...stateProps,
+        [handlerName]: () => dispatchProps[handlerName](koshienGame),
+    });
+
 export {
     reducer as default,
     initialState as smalrubyConsoleInitialState,
@@ -150,6 +209,8 @@ export {
     addSmalrubyConsoleLine,
     addSmalrubyConsoleWarning,
     clearSmalrubyConsole,
+    hideDefaultSmalrubyConsole,
+    mergePropsWithKoshienGame,
     resetSmalrubyConsole,
     setSmalrubyConsoleVisible,
     showSmalrubyConsoleByDefault,
