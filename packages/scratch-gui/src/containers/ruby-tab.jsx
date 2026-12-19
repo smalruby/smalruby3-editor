@@ -74,7 +74,6 @@ import intlShape from '../lib/intlShape.js';
 import { FURIGANA_SETTING_EVENT } from '../lib/lessons/apply-setup';
 import { emitRubyEditApplied } from '../lib/lessons/goal-monitor';
 import { isJapaneseLocale } from '../lib/locale-utils';
-import { syncModules } from '../lib/module-sync';
 import { loadMonacoLocale } from '../lib/monaco-i18n-helper';
 import { getPrism, loadPrism } from '../lib/prism-parser';
 import RubyGenerator from '../lib/ruby-generator';
@@ -1656,16 +1655,9 @@ const RubyTab = (props) => {
             if (converter.result) {
                 converter
                     .apply()
-                    .then(async () => {
+                    .then(() => {
                         clearErrors();
-                        if (rubyCode.target && String(newVersion) === '2') {
-                            try {
-                                await syncModules(vm, rubyCode.target, intl, newVersion);
-                            } catch (e) {
-                                // eslint-disable-next-line no-console
-                                console.error('Module sync error:', e);
-                            }
-                        }
+                        // The HOC synced the modules to the other sprites in the apply (v2, Issue #3562)
                         updateRubyCodeTargetState(vm.editingTarget, newVersion);
                     })
                     .catch((error) => {
@@ -2508,7 +2500,7 @@ const RubyTab = (props) => {
                     targetCodeToBlocksHOC(intl)
                         .then((converter) => {
                             if (converter.result) {
-                                return converter.apply().then(async () => {
+                                return converter.apply().then(() => {
                                     modified = false;
                                     clearErrors();
                                     // Leaving the Japanese tab makes the blocks again (new ids): the green
@@ -2522,14 +2514,8 @@ const RubyTab = (props) => {
                                             japanese: editorRef.current ? editorRef.current.getValue() : '',
                                         });
                                     }
-                                    if (rubyCode.target && String(rubyVersion) === '2') {
-                                        try {
-                                            await syncModules(vm, rubyCode.target, intl, rubyVersion);
-                                        } catch (e) {
-                                            // eslint-disable-next-line no-console
-                                            console.error('Module sync error:', e);
-                                        }
-                                    }
+                                    // The HOC synced the modules to the other sprites in the apply
+                                    // (v2, Issue #3562)
                                     if (!modified) {
                                         const etChanged = editingTarget && editingTarget !== prev.editingTarget;
                                         if ((isVisible && !prev.isVisible) || etChanged) {

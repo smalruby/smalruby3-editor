@@ -14,6 +14,8 @@ export default {
     'gui.computerFile.autoSaveFailed':
         'ファイルにほぞんできなかったため、じどうほぞんをとめました。さくひんはまだほぞんされていません。「ただちにほぞん」でもういちどほぞんするか、「コンピューターにほぞんする」をつかってください。',
     'gui.computerFile.needsPermission': 'おすと、ファイルにほぞんしてよいかをきいてからほぞんします。',
+    'gui.computerFile.openRetry':
+        'ファイルをえらぶがめんをひらけませんでした。もういちど「コンピューターからよみこむ」をおしてください。',
     'gui.computerFile.autoSaveStopped': 'じどうほぞんをとめています。おすと、いまほぞんします。',
     'gui.computerFile.overwriteTitle': 'ファイルのうわがき',
     'gui.computerFile.overwriteButton': 'うわがきする',

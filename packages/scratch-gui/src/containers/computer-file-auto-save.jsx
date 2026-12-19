@@ -1,8 +1,8 @@
 // パソコンのファイルへの自動保存をつなぐ（#3388・#3512）。何も描かない。gui.jsx に置く。
 //   - 変更が止まってから 30 秒・タブが隠れたときに、つながったファイルへ上書きする（lib/computer-file-autosave.js）。
 //   - 書く前に Ruby をブロックへ変える（ダウンロードと同じ下ごしらえ・F1）。変えられないときは画面を出さずに見送る（F2）。
-//     変えると Ruby の「変更あり」が消え、Ruby タブを離れるときの変換とモジュールの同期が走らなくなるので、
-//     Ruby タブと同じくここでモジュールを同期する（v2）。
+//     変えると Ruby の「変更あり」が消え、Ruby タブを離れるときの変換が走らなくなるが、
+//     モジュールの同期は変換の HOC が apply のあとに行う（v2・#3562）。
 //   - 自動保存が止まったら（競合・ファイルが無い・書きこみの失敗）、1 回だけ画面の上の注意のアラートで知らせる（#3665）。
 import PropTypes from 'prop-types';
 import { useEffect, useRef } from 'react';
@@ -12,7 +12,6 @@ import { ComputerFileAutoSaver } from '../lib/computer-file-autosave';
 import { COMPUTER_FILE_ALERT_IDS } from '../lib/computer-file-prompts';
 import intlShape from '../lib/intlShape.js';
 import log from '../lib/log';
-import { syncModules } from '../lib/module-sync';
 import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
 import { attachSaveTarget } from '../lib/save-target';
 import { showStandardAlert } from '../reducers/alerts';
@@ -28,23 +27,17 @@ const ComputerFileAutoSave = ({ intl, targetCodeToBlocks, vm }) => {
         const controller = attachSaveTarget(vm, store);
         const save = async ({ generation }) => {
             try {
-                const { rubyCode, settings } = store.getState().scratchGui;
-                const editedTarget = rubyCode && rubyCode.modified ? rubyCode.target : null;
-                const rubyVersion = settings && settings.rubyVersion;
                 const converter = await latest.current.targetCodeToBlocks(latest.current.intl, { silent: true });
                 // Ruby・日本語に誤りがある: 画面を出さずに見送り、「変更あり」を残す（F2）
                 if (!converter.result) return { written: false, reason: 'ruby-error' };
-                if (controller.generation !== generation) return { written: false, reason: 'stale' };
-                await converter.apply();
-                // Ruby タブがタブを離れるときにすることと同じ: ほかのスプライトの同じモジュールにも写す（v2）
-                // 同期の失敗では保存をやめない（Ruby タブも記録して進む）
-                if (editedTarget && String(rubyVersion) === '2') {
-                    try {
-                        await syncModules(vm, editedTarget, latest.current.intl, rubyVersion);
-                    } catch (error) {
-                        log.warn('[ComputerFileAutoSave] module sync failed:', error);
-                    }
+                if (controller.generation !== generation) {
+                    // apply しないときは、変換のロックを外す。外さないと、あとの変換（タブを離れる・緑の旗・保存・提出）が
+                    // ページを読み込み直すまで待ち続ける（#3664）。「変更あり」は残るので、あとの変換がもう一度変える
+                    if (converter.release) converter.release();
+                    return { written: false, reason: 'stale' };
                 }
+                // ほかのスプライトの同じモジュールへの写しも、apply の中で HOC が行う（v2）
+                await converter.apply();
             } catch (error) {
                 log.warn('[ComputerFileAutoSave] Ruby to blocks failed:', error);
                 return { written: false, reason: 'ruby-error' };

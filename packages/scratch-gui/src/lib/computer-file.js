@@ -58,6 +58,12 @@ const messages = defineMessages({
         defaultMessage: 'Click to allow saving to the file and save the project.',
         description: 'Tooltip of the Save directly button when the browser has not allowed writing to the file',
     },
+    openRetry: {
+        id: 'gui.computerFile.openRetry',
+        defaultMessage: 'Could not open the window to choose a file. Click "Load from your computer" again.',
+        description:
+            'Shown when the file chooser was blocked or failed and the browser did not show the other file chooser',
+    },
     autoSaveStopped: {
         id: 'gui.computerFile.autoSaveStopped',
         defaultMessage: 'Automatic saving has stopped. Click to save the project now.',
@@ -164,10 +170,11 @@ const isBlockedError = (error) =>
 
 /**
  * 人の操作の続きか（選ぶ画面は人の操作の続きでないと出せない）。分からないブラウザでは続きとみなす。
- * @param {object} w - 窓。
+ * @param {object} [win] - window の代わり。
  * @returns {boolean} 続きなら true。
  */
-const hasUserActivation = (w) => {
+const hasUserActivation = (win) => {
+    const w = getWindow(win);
     const activation = w && w.navigator && w.navigator.userActivation;
     if (!activation || typeof activation.isActive !== 'boolean') return true;
     return activation.isActive;

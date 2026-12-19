@@ -4,6 +4,8 @@ import PropTypes from 'prop-types';
 import React from 'react';
 import { connect } from 'react-redux';
 import { emitRubyEditApplied } from '../lib/lessons/goal-monitor';
+import log from '../lib/log';
+import { syncModules } from '../lib/module-sync';
 import { NullRubyToBlocksConverter, targetCodeToBlocks } from '../lib/ruby-to-blocks-converter';
 import { showAlertWithTimeout } from '../reducers/alerts';
 import { activateTab, JAPANESE_TAB_INDEX, RUBY_TAB_INDEX } from '../reducers/editor-tab';
@@ -60,7 +62,8 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
          * @param {object} [options] - How to convert.
          * @param {boolean} [options.silent] - On an error, only answer a converter with no result:
          *   do not open the tab or show an alert (autosave to a computer file, Issue #3512).
-         * @returns {Promise<object>} The converter. Apply it when its result is true.
+         * @returns {Promise<object>} The converter. Apply it when its result is true, or call its
+         *   `release()` (when it has one) to end the conversion without the apply.
          */
         async targetCodeToBlocks(intl, options) {
             const silent = Boolean(options && options.silent);
@@ -102,7 +105,7 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
                     finish();
                     return silent ? converter : this.showConversionErrors(converter, target);
                 }
-                return this.applyLater(converter, { target, code }, state, finish);
+                return this.applyLater(converter, { target, code, intl }, state, finish);
             } catch (error) {
                 finish();
                 throw error;
@@ -157,9 +160,13 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
 
         /**
          * Makes the apply of the converter end the conversion. The caller applies the converter
-         * when its result is true: the next call of the HOC waits until then.
+         * when its result is true: the next call of the HOC waits until then. A caller that
+         * decides not to apply it calls `converter.release()` instead (Issue #3664: autosave to a
+         * computer file when the project was replaced during the conversion). Otherwise the next
+         * conversion on the VM waits until the page is loaded again.
          * @param {object} converter - The converter whose result is true.
-         * @param {{target: object, code: string}} ruby - The Ruby it was made from.
+         * @param {{target: object, code: string, intl: object}} ruby - The Ruby it was made from,
+         *   and the intl for the messages of the module sync.
          * @param {{applied: ?object}} state - The conversion state of the VM.
          * @param {function(): void} finish - Lets the next call of the HOC go on.
          * @returns {object} The converter.
@@ -171,20 +178,43 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
             // re-conversion on the next tab switch when apply fails and
             // silently lose the user's edits (issue #710).
             const originalApply = converter.apply;
+            // Ends the conversion without the apply. The Ruby stays modified and is not the applied
+            // one, so a waiting call converts it again. `finish` does nothing for a later conversion.
+            converter.release = finish;
             converter.apply = async (...args) => {
                 try {
                     const applied = await originalApply(...args);
-                    state.applied = ruby;
+                    state.applied = { target: ruby.target, code: ruby.code };
                     this.props.convertedRubyCodeState();
                     // The lessons count "edited in the Ruby tab and run" (Issue #3042): the
                     // program written in Japanese is not the Ruby tab.
                     if (!this.props.dnclMode) emitRubyEditApplied(this.props.vm);
+                    await this.syncModulesOf(ruby);
                     return applied;
                 } finally {
                     finish();
                 }
             };
             return converter;
+        }
+
+        /**
+         * Copies the modules of the applied Ruby to the other sprites that include them, as the
+         * Ruby tab does when it is left (v2). The apply cleared the modified flag, so leaving the
+         * Ruby tab after saving or the green flag converts nothing and would not sync (Issue
+         * #3562). The Ruby tab, the autosave and the other callers leave the sync to this. Runs
+         * before the next call of the HOC goes on; a failed sync does not fail the apply.
+         * @param {{target: object, intl: object}} ruby - The applied Ruby.
+         * @returns {Promise<void>} Resolves when the modules were synced.
+         */
+        async syncModulesOf({ target, intl }) {
+            const version = this.props.rubyVersion;
+            if (!target || String(version) !== '2') return;
+            try {
+                await syncModules(this.props.vm, target, intl, version);
+            } catch (error) {
+                log.warn('[RubyToBlocksConverterHOC] module sync failed:', error);
+            }
         }
 
         render() {

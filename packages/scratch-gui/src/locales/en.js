@@ -14,6 +14,8 @@ export default {
     'gui.computerFile.autoSaveFailed':
         'Could not save the project to the file, so automatic saving has stopped. Your project has not been saved yet. Click "Save directly" to try again, or use "Save to your computer".',
     'gui.computerFile.needsPermission': 'Click to allow saving to the file and save the project.',
+    'gui.computerFile.openRetry':
+        'Could not open the window to choose a file. Click "Load from your computer" again.',
     'gui.computerFile.autoSaveStopped': 'Automatic saving has stopped. Click to save the project now.',
     'gui.computerFile.overwriteTitle': 'Overwrite the file',
     'gui.computerFile.overwriteButton': 'Overwrite',

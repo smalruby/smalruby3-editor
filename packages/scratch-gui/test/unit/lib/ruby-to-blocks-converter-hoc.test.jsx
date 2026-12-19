@@ -9,7 +9,12 @@ jest.mock('../../../src/lib/ruby-to-blocks-converter', () => ({
     targetCodeToBlocks: jest.fn(),
 }));
 
+jest.mock('../../../src/lib/module-sync', () => ({
+    syncModules: jest.fn(async () => {}),
+}));
+
 const { targetCodeToBlocks } = require('../../../src/lib/ruby-to-blocks-converter');
+const { syncModules } = require('../../../src/lib/module-sync');
 
 // Issue #2560: Japanese lines that make no Ruby stay only in the editor. Saving, submitting
 // and the green flag go through the HOC, which used to see only `rubyCode.modified` and saved
@@ -19,14 +24,14 @@ describe('RubyToBlocksConverterHOC', () => {
     const target = { id: 'sprite1', isStage: false };
     let vm;
 
-    const renderHOC = (dnclState, rubyCode = { modified: false, target, code: '' }) => {
+    const renderHOC = (dnclState, rubyCode = { modified: false, target, code: '' }, rubyVersion = '2') => {
         vm = { setEditingTarget: jest.fn(), runtime: { emit: jest.fn() } };
         const store = mockStore({
             scratchGui: {
                 dnclMode: dnclState,
                 targets: { editingTarget: 'sprite1' },
                 rubyCode,
-                settings: { rubyVersion: '2' },
+                settings: { rubyVersion },
                 vm,
             },
         });
@@ -42,6 +47,8 @@ describe('RubyToBlocksConverterHOC', () => {
 
     beforeEach(() => {
         targetCodeToBlocks.mockReset();
+        syncModules.mockReset();
+        syncModules.mockImplementation(async () => {});
     });
 
     test('stops on the Japanese tab when the Japanese program has lines with an error', async () => {
@@ -59,7 +66,7 @@ describe('RubyToBlocksConverterHOC', () => {
         expect(store.getActions()).toEqual(
             expect.arrayContaining([expect.objectContaining({ alertId: 'convertJapaneseError' })]),
         );
-        expect(types).not.toContain('scratch-gui/ruby-code/CONVERTED_RUBY_CODE');
+        expect(types).not.toContain('smalruby3-gui/ruby-code/CONVERTED_RUBYCODE');
     });
 
     test('stops even when the Ruby code is modified', async () => {
@@ -134,6 +141,109 @@ describe('RubyToBlocksConverterHOC', () => {
             const converter = await targetCodeToBlocksProp(null);
             await converter.apply();
             expect(vm.runtime.emit).not.toHaveBeenCalled();
+        });
+    });
+
+    // Issue #3562: saving, the green flag and the other callers convert the edited Ruby through
+    // the HOC and clear its modified flag. Leaving the Ruby tab then converts nothing, so the HOC
+    // syncs the modules to the other sprites, as the Ruby tab does when it is left (v2).
+    describe('syncs the modules of the edited Ruby to the other sprites', () => {
+        const modifiedRuby = { modified: true, target, code: 'module M\nend' };
+        const intl = { formatMessage: jest.fn() };
+
+        test('after the edited Ruby was applied (v2)', async () => {
+            const apply = jest.fn(() => Promise.resolve());
+            targetCodeToBlocks.mockResolvedValue({ result: true, errors: [], apply });
+            const { store, targetCodeToBlocksProp } = renderHOC({ dnclMode: false }, modifiedRuby);
+            const converter = await targetCodeToBlocksProp(intl);
+            expect(syncModules).not.toHaveBeenCalled();
+            await converter.apply();
+            expect(syncModules).toHaveBeenCalledTimes(1);
+            expect(syncModules).toHaveBeenCalledWith(vm, target, intl, '2');
+            expect(apply.mock.invocationCallOrder[0]).toBeLessThan(syncModules.mock.invocationCallOrder[0]);
+            expect(store.getActions().map((a) => a.type)).toContain('smalruby3-gui/ruby-code/CONVERTED_RUBYCODE');
+        });
+
+        test('also for the program written in Japanese', async () => {
+            targetCodeToBlocks.mockResolvedValue({
+                result: true,
+                errors: [],
+                apply: jest.fn(() => Promise.resolve()),
+            });
+            const { targetCodeToBlocksProp } = renderHOC({ dnclMode: true, japaneseEditError: false }, modifiedRuby);
+            await (await targetCodeToBlocksProp(intl)).apply();
+            expect(syncModules).toHaveBeenCalledTimes(1);
+        });
+
+        test('not for Ruby v1', async () => {
+            targetCodeToBlocks.mockResolvedValue({
+                result: true,
+                errors: [],
+                apply: jest.fn(() => Promise.resolve()),
+            });
+            const { targetCodeToBlocksProp } = renderHOC({ dnclMode: false }, modifiedRuby, '1');
+            await (await targetCodeToBlocksProp(intl)).apply();
+            expect(syncModules).not.toHaveBeenCalled();
+        });
+
+        test('not when the Ruby is not modified', async () => {
+            const { targetCodeToBlocksProp } = renderHOC({ dnclMode: false });
+            await (await targetCodeToBlocksProp(intl)).apply();
+            expect(syncModules).not.toHaveBeenCalled();
+        });
+
+        test('not when the apply failed', async () => {
+            targetCodeToBlocks.mockResolvedValue({
+                result: true,
+                errors: [],
+                apply: jest.fn(() => Promise.reject(new Error('apply failed'))),
+            });
+            const { targetCodeToBlocksProp } = renderHOC({ dnclMode: false }, modifiedRuby);
+            await expect((await targetCodeToBlocksProp(intl)).apply()).rejects.toThrow('apply failed');
+            expect(syncModules).not.toHaveBeenCalled();
+        });
+
+        test('a failed sync does not fail the apply', async () => {
+            targetCodeToBlocks.mockResolvedValue({
+                result: true,
+                errors: [],
+                apply: jest.fn(() => Promise.resolve()),
+            });
+            syncModules.mockImplementation(async () => {
+                throw new Error('sync failed');
+            });
+            const { store, targetCodeToBlocksProp } = renderHOC({ dnclMode: false }, modifiedRuby);
+            await expect((await targetCodeToBlocksProp(intl)).apply()).resolves.toBeUndefined();
+            expect(store.getActions().map((a) => a.type)).toContain('smalruby3-gui/ruby-code/CONVERTED_RUBYCODE');
+        });
+
+        test('a call during the sync waits for the sync to end', async () => {
+            let endSync;
+            syncModules.mockImplementation(
+                () =>
+                    new Promise((resolve) => {
+                        endSync = resolve;
+                    }),
+            );
+            const apply = jest.fn(() => Promise.resolve());
+            targetCodeToBlocks.mockResolvedValueOnce({ result: true, errors: [], apply });
+            const { targetCodeToBlocksProp } = renderHOC({ dnclMode: false }, modifiedRuby);
+
+            const applied = (await targetCodeToBlocksProp(intl)).apply();
+            let secondDone = false;
+            const second = targetCodeToBlocksProp(intl).then((converter) => {
+                secondDone = true;
+                return converter;
+            });
+            for (let i = 0; i < 5; i++) await Promise.resolve();
+            expect(syncModules).toHaveBeenCalledTimes(1);
+            expect(secondDone).toBe(false);
+
+            endSync();
+            await applied;
+            await (await second).apply();
+            expect(targetCodeToBlocks).toHaveBeenCalledTimes(1);
+            expect(syncModules).toHaveBeenCalledTimes(1);
         });
     });
 
@@ -294,6 +404,55 @@ describe('RubyToBlocksConverterHOC', () => {
             expect(targetCodeToBlocks).toHaveBeenCalledTimes(3);
             await thirdConverter.apply();
             expect(thirdApply).toHaveBeenCalledTimes(1);
+        });
+
+        // #3664: autosave to a computer file does not apply a conversion made for a project that
+        // was replaced meanwhile. Releasing the converter lets the waiting calls go on, and they
+        // convert again: the Ruby was not applied.
+        test('a call after the converter was released without the apply converts again', async () => {
+            const firstApply = jest.fn(() => Promise.resolve());
+            const secondApply = jest.fn(() => Promise.resolve());
+            targetCodeToBlocks
+                .mockResolvedValueOnce({ result: true, errors: [], apply: firstApply })
+                .mockResolvedValueOnce({ result: true, errors: [], apply: secondApply });
+            const { targetCodeToBlocksProp } = renderHOC({ dnclMode: false }, modifiedRuby);
+
+            const firstConverter = await targetCodeToBlocksProp(null);
+            const second = targetCodeToBlocksProp(null);
+            firstConverter.release();
+            const secondConverter = await second;
+            expect(targetCodeToBlocks).toHaveBeenCalledTimes(2);
+            expect(firstApply).not.toHaveBeenCalled();
+            await secondConverter.apply();
+            expect(secondApply).toHaveBeenCalledTimes(1);
+        });
+
+        test('a release after the apply does not let a later conversion run beside another', async () => {
+            const conversion = deferred();
+            const apply = jest.fn(() => Promise.resolve());
+            targetCodeToBlocks
+                .mockResolvedValueOnce({ result: true, errors: [], apply })
+                .mockReturnValueOnce(conversion.promise);
+            const { targetCodeToBlocksProp } = renderHOC({ dnclMode: false }, modifiedRuby);
+
+            const firstConverter = await targetCodeToBlocksProp(null);
+            await firstConverter.apply();
+            // the Ruby is still modified in the mock store: the next call converts again
+            const second = targetCodeToBlocksProp(null);
+            await Promise.resolve();
+            firstConverter.release();
+            let thirdStarted = false;
+            const third = targetCodeToBlocksProp(null).then((converter) => {
+                thirdStarted = true;
+                return converter;
+            });
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(thirdStarted).toBe(false);
+            conversion.resolve({ result: true, errors: [], apply });
+            await (await second).apply();
+            await third;
+            expect(thirdStarted).toBe(true);
         });
 
         test('three calls at the same time make one conversion', async () => {

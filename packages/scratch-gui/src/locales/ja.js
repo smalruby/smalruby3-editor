@@ -14,6 +14,8 @@ export default {
     'gui.computerFile.autoSaveFailed':
         'ファイルに保存できなかったため、自動保存を止めました。作品はまだ保存されていません。「直ちに保存」でもう一度保存するか、「コンピューターに保存する」を使ってください。',
     'gui.computerFile.needsPermission': '押すと、ファイルに保存してよいかを聞いてから保存します。',
+    'gui.computerFile.openRetry':
+        'ファイルを選ぶ画面を開けませんでした。もう一度「コンピューターから読み込む」を押してください。',
     'gui.computerFile.autoSaveStopped': '自動保存を止めています。押すと、いま保存します。',
     'gui.computerFile.overwriteTitle': 'ファイルの上書き',
     'gui.computerFile.overwriteButton': '上書きする',

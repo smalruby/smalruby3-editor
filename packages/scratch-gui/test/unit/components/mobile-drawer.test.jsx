@@ -90,6 +90,9 @@ const baseProps = () => ({
     onOpenWelcomeModal: jest.fn(),
     onOpenLessonsLibrary: jest.fn(),
     onReportBug: jest.fn(),
+    onShowGoogleDriveSavingAlert: jest.fn(),
+    onShowGoogleDriveSavedAlert: jest.fn(),
+    onCloseGoogleDriveSavingAlert: jest.fn(),
     intl: fakeIntl,
 });
 
@@ -472,5 +475,66 @@ describe('MobileDrawer', () => {
         isClassroomConfigured.mockReturnValue(false);
         const { queryByTestId } = renderWithIntl();
         expect(queryByTestId('classroom-menu-submit')).toBeNull();
+    });
+
+    // #3766: スマホにはメニューバーの「保存中…」「保存しました」が無いので、アラートで知らせる
+    describe('Google Drive save notices', () => {
+        const renderStatuses = (statuses) => {
+            const props = { ...baseProps(), googleDriveSaveStatus: 'idle', googleDriveSaveDirectStatus: 'idle' };
+            const draw = (next) => (
+                <IntlProvider locale="en" messages={{}}>
+                    <MobileDrawerComponent {...props} {...next} />
+                </IntlProvider>
+            );
+            const result = render(draw(statuses));
+            return { props, update: (next) => result.rerender(draw(next)), unmount: result.unmount };
+        };
+
+        test('closes the "saving" notice when the drawer goes away while saving', () => {
+            const { props, update, unmount } = renderStatuses({});
+            update({ googleDriveSaveStatus: 'saving' });
+            unmount();
+            expect(props.onCloseGoogleDriveSavingAlert).toHaveBeenCalledTimes(1);
+        });
+
+        test('does not touch the alerts when the drawer goes away while idle', () => {
+            const { props, unmount } = renderStatuses({});
+            unmount();
+            expect(props.onCloseGoogleDriveSavingAlert).not.toHaveBeenCalled();
+        });
+
+        test('shows nothing while idle', () => {
+            const { props } = renderStatuses({});
+            expect(props.onShowGoogleDriveSavingAlert).not.toHaveBeenCalled();
+            expect(props.onShowGoogleDriveSavedAlert).not.toHaveBeenCalled();
+            expect(props.onCloseGoogleDriveSavingAlert).not.toHaveBeenCalled();
+        });
+
+        test('shows "saving" then "saved" while saving a copy', () => {
+            const { props, update } = renderStatuses({});
+            update({ googleDriveSaveStatus: 'saving' });
+            expect(props.onShowGoogleDriveSavingAlert).toHaveBeenCalledTimes(1);
+            update({ googleDriveSaveStatus: 'saved' });
+            expect(props.onShowGoogleDriveSavedAlert).toHaveBeenCalledTimes(1);
+            update({ googleDriveSaveStatus: 'idle' });
+            expect(props.onCloseGoogleDriveSavingAlert).not.toHaveBeenCalled();
+            expect(props.onShowGoogleDriveSavingAlert).toHaveBeenCalledTimes(1);
+        });
+
+        test('shows "saving" then "saved" for "Save" (save directly)', () => {
+            const { props, update } = renderStatuses({});
+            update({ googleDriveSaveDirectStatus: 'saving' });
+            expect(props.onShowGoogleDriveSavingAlert).toHaveBeenCalledTimes(1);
+            update({ googleDriveSaveDirectStatus: 'saved' });
+            expect(props.onShowGoogleDriveSavedAlert).toHaveBeenCalledTimes(1);
+        });
+
+        test('closes the "saving" notice when the save fails', () => {
+            const { props, update } = renderStatuses({});
+            update({ googleDriveSaveDirectStatus: 'saving' });
+            update({ googleDriveSaveDirectStatus: 'auth_error' });
+            expect(props.onCloseGoogleDriveSavingAlert).toHaveBeenCalledTimes(1);
+            expect(props.onShowGoogleDriveSavedAlert).not.toHaveBeenCalled();
+        });
     });
 });
