@@ -1449,6 +1449,7 @@ implement・review・address-review・resolve-conflict のプロンプトは **`
 - **リポジトリ root**: `npm run lint:secrets` と `npm run lint:rules`（`.claude/rules` の paths の検査）はいつも、`npm run test:hosting-scripts` は
   `scripts/hosting/`・`scripts/precompress-assets*` を変えたときだけ。教材の単元（`assignments/src/<単元>/`）のファイルを変えたときは、
   その単元のディレクトリの直下の `*.test.mjs`（ワークシートの形の検査など）を `node --test` で流す（テストのある単元だけ）。
+  `assignments/src/` の直下の共有のファイル（`check-public.mjs` など。単元の検査が import する）を変えたときは、全部の単元の検査を流す。
 - 変えたファイルが無ければ何もせず 0。どれかが失敗したら 1 で終わり、失敗したパッケージとコマンドを出す。
 - `--dry-run` で流すコマンドだけを出す。
 - 判断（振り分け・コマンドの組み立て）は `tools/autopilot/src/lint-changed.js` の純粋関数。

@@ -14,6 +14,7 @@
 # リポジトリ root では `npm run lint:secrets` と `npm run lint:rules` をいつも、`npm run test:hosting-scripts` は
 # scripts/hosting/・scripts/precompress-assets* を変えたときだけ流す。教材の単元（assignments/src/<単元>/）を変えたときは、
 # その単元のディレクトリの直下の *.test.mjs（形の検査）を node --test で流す（テストのある単元だけ）。
+# assignments/src/ の直下の共有のファイル（check-public.mjs など）を変えたときは、全部の単元の検査を流す。
 #
 # Usage:
 #   bin/lint-changed [--base <ref>] [--dry-run]

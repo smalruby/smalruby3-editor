@@ -33,6 +33,9 @@ const Z_INDEX_CHECK_RE = /^packages\/scratch-gui\/(src\/.*\.css|scripts\/check-z
 // 教材の単元（assignments/src/<単元>/）の形の検査（#4307）。単元のディレクトリの直下の *.test.mjs を、
 // その単元のファイルを変えたときだけ node --test で流す（公開してはいけない語の検査は lint:secrets が流す）
 const ASSIGNMENT_UNIT_RE = /^(assignments\/src\/[^/]+)\//;
+// assignments/src/ の直下の共有のファイル（check-public.mjs など）。単元の検査が import するので、
+// 変えたときは全部の単元の検査を流す
+const ASSIGNMENT_SHARED_RE = /^assignments\/src\/[^/]+$/;
 const ASSIGNMENT_TEST_RE = /\.test\.mjs$/;
 
 /**
@@ -178,15 +181,18 @@ function packageCommands(dir, files, info) {
 
 /**
  * 変えたファイルが属する教材の単元のディレクトリ（`assignments/src/<単元>`）。重複を除いて並べる。
- * `assignments/src/` の直下のファイル（check-public.mjs など）は単元に属さない。
+ * `assignments/src/` の直下のファイル（check-public.mjs など）は単元に属さないが、単元の検査が import するので、
+ * 変えたときは全部の単元（`allUnits`）を返す。
  * @param {string[]} files リポジトリ root からの相対パス
+ * @param {string[]} [allUnits] いまある単元のディレクトリ（root からの相対パス）
  * @returns {string[]}
  */
-function assignmentUnitDirs(files) {
+function assignmentUnitDirs(files, allUnits = []) {
     const dirs = new Set();
     for (const file of files || []) {
         const m = ASSIGNMENT_UNIT_RE.exec(file);
         if (m) dirs.add(m[1]);
+        else if (ASSIGNMENT_SHARED_RE.test(file)) for (const dir of allUnits || []) dirs.add(dir);
     }
     return [...dirs].sort();
 }
@@ -352,8 +358,26 @@ function readAssignmentTestFiles(repoRoot, dir) {
 }
 
 /**
+ * いまある教材の単元のディレクトリ（`assignments/src/` の直下のディレクトリ）。無ければ空。
+ * @param {string} repoRoot
+ * @returns {string[]} root からの相対パス
+ */
+function readAssignmentUnits(repoRoot) {
+    let entries;
+    try {
+        entries = fs.readdirSync(path.join(repoRoot, 'assignments/src'), { withFileTypes: true });
+    } catch {
+        return [];
+    }
+    return entries
+        .filter(e => e.isDirectory())
+        .map(e => `assignments/src/${e.name}`)
+        .sort();
+}
+
+/**
  * @param {string[]} argv
- * @param {object} [deps] テスト用の差し替え（changedFiles / packageInfo / assignmentTestFiles / run / log）
+ * @param {object} [deps] テスト用の差し替え（changedFiles / packageInfo / assignmentUnits / assignmentTestFiles / run / log）
  * @returns {number} 終了コード
  */
 function main(argv, deps = {}) {
@@ -374,6 +398,7 @@ function main(argv, deps = {}) {
         (deps.changedFiles ? '.' : execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim());
     const changedFiles = deps.changedFiles || (() => gitChangedFiles(repoRoot, baseCandidates(opts.base, process.env)));
     const packageInfo = deps.packageInfo || (dir => readPackageInfo(repoRoot, dir));
+    const assignmentUnits = deps.assignmentUnits || (() => readAssignmentUnits(repoRoot));
     const assignmentTestFiles = deps.assignmentTestFiles || (dir => readAssignmentTestFiles(repoRoot, dir));
     const run =
         deps.run ||
@@ -395,7 +420,10 @@ function main(argv, deps = {}) {
     }
     const infos = {};
     for (const dir of Object.keys(groupByPackage(files).packages)) infos[dir] = packageInfo(dir);
-    const assignmentTests = assignmentUnitDirs(files).flatMap(dir => assignmentTestFiles(dir));
+    const sharedChanged = files.some(f => ASSIGNMENT_SHARED_RE.test(f));
+    const assignmentTests = assignmentUnitDirs(files, sharedChanged ? assignmentUnits() : []).flatMap(dir =>
+        assignmentTestFiles(dir),
+    );
     const cmds = planCommands(files, infos, assignmentTests);
     if (opts.dryRun) {
         for (const cmd of cmds) log(formatCommand(cmd));
@@ -437,5 +465,6 @@ module.exports = {
     gitChangedFiles,
     readPackageInfo,
     readAssignmentTestFiles,
+    readAssignmentUnits,
     main,
 };
