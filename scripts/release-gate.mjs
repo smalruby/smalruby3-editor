@@ -1,0 +1,279 @@
+// Release gate: decide, from the changed files and the time, when a change may go to production.
+//
+// Categories (from the changed files):
+//   A  nothing deploys. Every file is in the `paths-ignore` of `.github/workflows/ci-cd.yml`
+//      (read from the workflow itself, so the list is kept in one place).
+//   B  infra only. No update notice in the editor. `infra/smalruby-mesh-v2/**` and
+//      `infra/smalruby-web-hosting/**` (the mesh used in class, and the hosting itself) are
+//      "protected": they must not go out during class hours.
+//   C  the editor changes (CI/CD deploys and the editor shows the update notice). Must not go
+//      out during class hours.
+//
+// Class hours come only from the environment variable `CLASS_HOURS` ("days times", e.g.
+// `mon-fri 08:00-17:00`), the same format as the editor's `packages/scratch-gui/src/lib/class-hours.js`.
+// Unset or unreadable: the default `mon-fri 08:00-17:00`. CI runs in UTC, so the time is read on
+// the Asia/Tokyo wall clock. There is no lunch window, and holidays count as weekdays (safe side).
+//
+// CLI:
+//   node scripts/release-gate.mjs [--now <ISO time>] [--workflow <ci-cd.yml>] [<file>...]
+//   (no files as arguments: newline-separated files from stdin)
+// Prints the decision as JSON (see `releaseDecision`).
+import {readFileSync} from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+export const DEFAULT_CLASS_HOURS = 'mon-fri 08:00-17:00';
+export const TIME_ZONE = 'Asia/Tokyo';
+export const PROTECTED_INFRA_DIRS = ['infra/smalruby-mesh-v2/', 'infra/smalruby-web-hosting/'];
+
+const INFRA_DIR = 'infra/';
+const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DEFAULT_WORKFLOW = path.join(ROOT, '.github/workflows/ci-cd.yml');
+
+// ---- paths-ignore -------------------------------------------------------------------------
+
+const indentOf = line => line.length - line.trimStart().length;
+
+const unquote = s => {
+    const t = s.replace(/\s+#.*$/, '').trim();
+    const m = /^(['"])(.*)\1$/.exec(t);
+    return m ? m[2] : t;
+};
+
+/**
+ * Read `on.push.paths-ignore` from the text of a workflow file.
+ * Only the block list form (`- 'pattern'`) that ci-cd.yml uses is supported.
+ * @param {string} yaml - The workflow file.
+ * @returns {Array<string>} The patterns.
+ */
+export const readPathsIgnore = yaml => {
+    const lines = yaml.split(/\r?\n/);
+    const on = lines.findIndex(l => /^on:\s*$/.test(l));
+    const push = on < 0 ? -1 : lines.findIndex((l, i) => i > on && /^\s+push:\s*$/.test(l));
+    if (push < 0) throw new Error('release-gate: no on.push in the workflow (paths-ignore not found)');
+    const pushIndent = indentOf(lines[push]);
+    const patterns = [];
+    let inList = false;
+    let listIndent = -1;
+    for (let i = push + 1; i < lines.length; i++) {
+        const line = lines[i];
+        if (line.trim() === '' || line.trim().startsWith('#')) continue;
+        const indent = indentOf(line);
+        if (indent <= pushIndent) break;
+        if (!inList) {
+            if (/^\s+paths-ignore:\s*$/.test(line)) {
+                inList = true;
+                listIndent = indent;
+            }
+            continue;
+        }
+        const item = /^\s+-\s+(.*)$/.exec(line);
+        // The list ends at the next key (`branches:` etc.) or at a shallower line.
+        if (!item || indent < listIndent) break;
+        patterns.push(unquote(item[1]));
+    }
+    if (!inList || patterns.length === 0) {
+        throw new Error('release-gate: on.push.paths-ignore is missing or empty in the workflow');
+    }
+    if (patterns.some(p => p.startsWith('!'))) {
+        throw new Error('release-gate: negated patterns (!) in paths-ignore are not supported');
+    }
+    return patterns;
+};
+
+const escapeRegExp = s => s.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Whether a path matches a GitHub Actions filter pattern (`*` = any characters but `/`,
+ * `**` = any characters, `?` = one character).
+ * @param {string} file - Path from the repository root.
+ * @param {string} pattern - The filter pattern.
+ * @returns {boolean} True when it matches.
+ */
+export const matchesGlob = (file, pattern) => {
+    let re = '';
+    for (let i = 0; i < pattern.length; i++) {
+        const c = pattern[i];
+        if (c === '*' && pattern[i + 1] === '*') {
+            re += '.*';
+            i++;
+        } else if (c === '*') {
+            re += '[^/]*';
+        } else if (c === '?') {
+            re += '[^/]';
+        } else {
+            re += escapeRegExp(c);
+        }
+    }
+    return new RegExp(`^${re}$`).test(file);
+};
+
+const normalizeFiles = files =>
+    files.map(f => String(f).trim().replace(/^\.\//, '')).filter(f => f !== '');
+
+/**
+ * Sort the changed files into A / B / C.
+ * @param {Array<string>} files - Changed files from the repository root.
+ * @param {Array<string>} pathsIgnore - `paths-ignore` of ci-cd.yml.
+ * @returns {{category: string, deployedFiles: Array<string>, infraFiles: Array<string>,
+ *     protectedInfraFiles: Array<string>}} The category and the files that decided it.
+ */
+export const classifyFiles = (files, pathsIgnore) => {
+    const list = normalizeFiles(files);
+    const deployedFiles = list.filter(f => !pathsIgnore.some(p => matchesGlob(f, p)));
+    const infraFiles = list.filter(f => f.startsWith(INFRA_DIR));
+    const protectedInfraFiles = infraFiles.filter(f => PROTECTED_INFRA_DIRS.some(d => f.startsWith(d)));
+    let category = 'A';
+    if (deployedFiles.length > 0) category = 'C';
+    else if (infraFiles.length > 0) category = 'B';
+    return {category, deployedFiles, infraFiles, protectedInfraFiles};
+};
+
+// ---- CLASS_HOURS (keep in step with packages/scratch-gui/src/lib/class-hours.js) -----------
+
+const toMinutes = hhmm => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
+    if (!m) return null;
+    const hours = Number(m[1]);
+    const minutes = Number(m[2]);
+    if (hours > 24 || minutes > 59 || (hours === 24 && minutes > 0)) return null;
+    return (hours * 60) + minutes;
+};
+
+/**
+ * Read a `CLASS_HOURS` value.
+ * @param {string} text - E.g. `mon-fri 08:00-17:00`.
+ * @returns {?{days: Array<number>, start: number, end: number}} Days (0 is Sunday) and minutes
+ *     from midnight; null when it cannot be read.
+ */
+export const parseClassHours = text => {
+    if (typeof text !== 'string') return null;
+    const m = /^\s*([a-z]{3})(?:-([a-z]{3}))?\s+(\d{1,2}:\d{2})-(\d{1,2}:\d{2})\s*$/i.exec(text);
+    if (!m) return null;
+    const from = DAYS.indexOf(m[1].toLowerCase());
+    const to = DAYS.indexOf((m[2] || m[1]).toLowerCase());
+    const start = toMinutes(m[3]);
+    const end = toMinutes(m[4]);
+    if (from < 0 || to < 0 || start === null || end === null || start >= end) return null;
+    const days = [];
+    for (let d = from; ; d = (d + 1) % 7) {
+        days.push(d);
+        if (d === to) break;
+    }
+    return {days, start, end};
+};
+
+/**
+ * The `CLASS_HOURS` value that is used: the given one if it can be read, else the default.
+ * @param {string} [text] - The `CLASS_HOURS` value.
+ * @returns {string} The setting in use.
+ */
+export const effectiveClassHours = text => (parseClassHours(text) ? text.trim() : DEFAULT_CLASS_HOURS);
+
+/**
+ * The day of the week and the minutes from midnight on a wall clock.
+ * @param {Date} date - The time.
+ * @param {string} [timeZone] - IANA time zone.
+ * @returns {{day: number, minutes: number}} Day (0 is Sunday) and minutes from midnight.
+ */
+export const wallClock = (date, timeZone = TIME_ZONE) => {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+        timeZone, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    }).formatToParts(date).map(p => [p.type, p.value]));
+    return {
+        day: DAYS.indexOf(parts.weekday.toLowerCase()),
+        minutes: (Number(parts.hour) * 60) + Number(parts.minute)
+    };
+};
+
+/**
+ * Whether a time is in class hours (on the Asia/Tokyo wall clock).
+ * @param {Date} now - The time.
+ * @param {string} [text] - The `CLASS_HOURS` value; unset or unreadable means the default.
+ * @returns {boolean} True in class hours.
+ */
+export const isClassHours = (now, text) => {
+    const hours = parseClassHours(effectiveClassHours(text));
+    const {day, minutes} = wallClock(now);
+    return hours.days.includes(day) && minutes >= hours.start && minutes < hours.end;
+};
+
+// ---- decision -----------------------------------------------------------------------------
+
+/**
+ * Decide whether the changed files may go to production now.
+ * @param {object} options - Options.
+ * @param {Array<string>} options.files - Changed files.
+ * @param {Date} options.now - The time.
+ * @param {string} [options.classHours] - The `CLASS_HOURS` value.
+ * @param {Array<string>} options.pathsIgnore - `paths-ignore` of ci-cd.yml.
+ * @returns {object} `category` (A / B / C), `timing` (`anytime` / `after-school`),
+ *     `classHours` (now is in class hours), `canReleaseNow`, `reason`, `now`,
+ *     `classHoursSetting`, and the files that decided the category.
+ */
+export const releaseDecision = ({files, now, classHours, pathsIgnore}) => {
+    const c = classifyFiles(files, pathsIgnore);
+    const afterSchool = c.category === 'C' || c.protectedInfraFiles.length > 0;
+    const inClass = isClassHours(now, classHours);
+    const canReleaseNow = !afterSchool || !inClass;
+    let reason;
+    if (c.category === 'A') reason = 'デプロイされない変更だけなので、いつでも出してよい';
+    else if (!afterSchool) reason = 'infra だけ（メッシュ・配信を含まない）なので、いつでも出してよい';
+    else {
+        const what = c.category === 'C' ? 'エディタが変わる' : 'メッシュか配信の infra を変える';
+        reason = inClass ?
+            `${what}ので、授業の時間には出さない（授業の時間の外まで待つ）` :
+            `${what}が、いまは授業の時間の外なので出してよい`;
+    }
+    return {
+        category: c.category,
+        timing: afterSchool ? 'after-school' : 'anytime',
+        classHours: inClass,
+        canReleaseNow,
+        reason,
+        now: now.toISOString(),
+        classHoursSetting: effectiveClassHours(classHours),
+        timeZone: TIME_ZONE,
+        deployedFiles: c.deployedFiles,
+        infraFiles: c.infraFiles,
+        protectedInfraFiles: c.protectedInfraFiles
+    };
+};
+
+// ---- CLI ----------------------------------------------------------------------------------
+
+const parseArgs = argv => {
+    const files = [];
+    let now = null;
+    let workflow = DEFAULT_WORKFLOW;
+    for (let i = 0; i < argv.length; i++) {
+        const a = argv[i];
+        if (a === '--now') now = argv[++i];
+        else if (a === '--workflow') workflow = argv[++i];
+        else if (a === '--') {
+            files.push(...argv.slice(i + 1));
+            break;
+        } else files.push(a);
+    }
+    return {files, now, workflow};
+};
+
+const main = () => {
+    const args = parseArgs(process.argv.slice(2));
+    const now = args.now ? new Date(args.now) : new Date();
+    if (Number.isNaN(now.getTime())) throw new Error(`release-gate: cannot read --now ${args.now}`);
+    const files = args.files.length > 0 ? args.files : readFileSync(0, 'utf8').split(/\r?\n/);
+    const pathsIgnore = readPathsIgnore(readFileSync(args.workflow, 'utf8'));
+    const decision = releaseDecision({files, now, classHours: process.env.CLASS_HOURS, pathsIgnore});
+    process.stdout.write(`${JSON.stringify(decision, null, 2)}\n`);
+};
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+    try {
+        main();
+    } catch (e) {
+        process.stderr.write(`${e.message}\n`);
+        process.exitCode = 1;
+    }
+}

@@ -1,0 +1,245 @@
+// node --test scripts/release-gate.test.mjs
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {existsSync, readFileSync} from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import {fileURLToPath, pathToFileURL} from 'node:url';
+
+import {
+    DEFAULT_CLASS_HOURS,
+    classifyFiles,
+    isClassHours,
+    matchesGlob,
+    parseClassHours,
+    readPathsIgnore,
+    releaseDecision,
+    wallClock
+} from './release-gate.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CI_CD = readFileSync(path.join(ROOT, '.github/workflows/ci-cd.yml'), 'utf8');
+const PATHS_IGNORE = readPathsIgnore(CI_CD);
+
+// JST is UTC+9 all year (no daylight saving time).
+const jst = (isoLocal) => new Date(`${isoLocal}+09:00`);
+
+// ---- paths-ignore -------------------------------------------------------------------------
+
+test('readPathsIgnore reads the push trigger list of ci-cd.yml', () => {
+    for (const p of ['infra/**', 'docs/**', 'tools/**', 'bin/**', 'ruby/**', '.claude/**', 'README.md']) {
+        assert.ok(PATHS_IGNORE.includes(p), `${p} is in paths-ignore`);
+    }
+    assert.ok(!PATHS_IGNORE.includes('packages/**'));
+});
+
+test('readPathsIgnore takes the push list, not the pull_request list', () => {
+    const yaml = [
+        'name: x',
+        'on:',
+        '  pull_request:',
+        '    paths-ignore:',
+        "      - 'pr-only/**'",
+        '  push:',
+        '    branches: [develop]',
+        '    paths-ignore:',
+        "      - 'docs/**'",
+        '      - "bin/**"',
+        '      - README.md # comment',
+        '  workflow_dispatch:',
+        'jobs: {}'
+    ].join('\n');
+    assert.deepEqual(readPathsIgnore(yaml), ['docs/**', 'bin/**', 'README.md']);
+});
+
+test('readPathsIgnore fails loudly when the list is missing', () => {
+    assert.throws(() => readPathsIgnore('on:\n  push:\n    branches: [develop]\n'), /paths-ignore/);
+});
+
+test('matchesGlob follows the GitHub filter pattern rules', () => {
+    assert.ok(matchesGlob('docs/a/b.md', 'docs/**'));
+    assert.ok(matchesGlob('README.md', 'README.md'));
+    assert.ok(!matchesGlob('packages/scratch-gui/README.md', 'README.md'));
+    assert.ok(matchesGlob('a.md', '*.md'));
+    assert.ok(!matchesGlob('dir/a.md', '*.md'));
+    assert.ok(matchesGlob('dir/a.md', '**.md'));
+    assert.ok(!matchesGlob('docsx/a.md', 'docs/**'));
+    assert.ok(matchesGlob('.claude/rules/x.md', '.claude/**'));
+    assert.ok(!matchesGlob('xclaude/rules/x.md', '.claude/**'));
+});
+
+// ---- classification -----------------------------------------------------------------------
+
+test('A: only files that do not deploy', () => {
+    const r = classifyFiles(['docs/x.md', 'tools/autopilot/src/a.js', '.claude/rules/y.md'], PATHS_IGNORE);
+    assert.equal(r.category, 'A');
+    assert.deepEqual(r.deployedFiles, []);
+    assert.deepEqual(r.infraFiles, []);
+    assert.deepEqual(r.protectedInfraFiles, []);
+});
+
+test('A: an empty list deploys nothing', () => {
+    assert.equal(classifyFiles([], PATHS_IGNORE).category, 'A');
+});
+
+test('B: infra only (not mesh-v2 / web-hosting) is not protected', () => {
+    const r = classifyFiles(['infra/smalruby-classroom/lambda/a.ts', 'docs/classroom/README.md'], PATHS_IGNORE);
+    assert.equal(r.category, 'B');
+    assert.deepEqual(r.infraFiles, ['infra/smalruby-classroom/lambda/a.ts']);
+    assert.deepEqual(r.protectedInfraFiles, []);
+});
+
+test('B: mesh-v2 and web-hosting are protected infra', () => {
+    for (const f of ['infra/smalruby-mesh-v2/lib/stack.ts', 'infra/smalruby-web-hosting/lib/x.ts']) {
+        const r = classifyFiles([f], PATHS_IGNORE);
+        assert.equal(r.category, 'B');
+        assert.deepEqual(r.protectedInfraFiles, [f]);
+    }
+    // Only the exact project directory: a project whose name starts the same is not protected.
+    assert.deepEqual(classifyFiles(['infra/smalruby-mesh-v2x/a.ts'], PATHS_IGNORE).protectedInfraFiles, []);
+});
+
+test('C: any file outside paths-ignore changes the editor', () => {
+    const r = classifyFiles(['docs/x.md', 'packages/scratch-gui/src/a.js', 'infra/smalruby-mesh-v2/a.ts'], PATHS_IGNORE);
+    assert.equal(r.category, 'C');
+    assert.deepEqual(r.deployedFiles, ['packages/scratch-gui/src/a.js']);
+    assert.deepEqual(r.protectedInfraFiles, ['infra/smalruby-mesh-v2/a.ts']);
+    // .github/** and scripts/** are not in paths-ignore, so they deploy (and notify).
+    assert.equal(classifyFiles(['.github/workflows/ci-cd.yml'], PATHS_IGNORE).category, 'C');
+    assert.equal(classifyFiles(['scripts/release-gate.mjs'], PATHS_IGNORE).category, 'C');
+});
+
+test('classifyFiles drops blank lines and a leading ./', () => {
+    const r = classifyFiles(['', '  ', './docs/x.md'], PATHS_IGNORE);
+    assert.equal(r.category, 'A');
+});
+
+// ---- CLASS_HOURS --------------------------------------------------------------------------
+
+test('parseClassHours reads "days times"', () => {
+    assert.deepEqual(parseClassHours('mon-fri 08:00-17:00'), {days: [1, 2, 3, 4, 5], start: 480, end: 1020});
+    assert.deepEqual(parseClassHours('sat 9:30-12:00'), {days: [6], start: 570, end: 720});
+    assert.deepEqual(parseClassHours('fri-mon 08:00-24:00'), {days: [5, 6, 0, 1], start: 480, end: 1440});
+    assert.deepEqual(parseClassHours(' MON-FRI 08:00-17:00 '), {days: [1, 2, 3, 4, 5], start: 480, end: 1020});
+});
+
+test('parseClassHours returns null for what it cannot read', () => {
+    for (const v of [undefined, null, '', 'off', 'mon-fri', 'mon-fri 17:00-08:00', 'mon-fri 08:00-08:00',
+        'xyz 08:00-17:00', 'mon-fri 25:00-26:00', 'mon-fri 08:60-17:00', 'mon-fri 24:30-24:45']) {
+        assert.equal(parseClassHours(v), null, String(v));
+    }
+});
+
+const CLASS_HOURS_JS = path.join(ROOT, 'packages/scratch-gui/src/lib/class-hours.js');
+
+test('parseClassHours gives the same result as the editor (class-hours.js)', {
+    skip: existsSync(CLASS_HOURS_JS) ? false : 'class-hours.js is not on this branch yet'
+}, async () => {
+    const editor = await import(pathToFileURL(CLASS_HOURS_JS).href);
+    assert.equal(editor.DEFAULT_CLASS_HOURS, DEFAULT_CLASS_HOURS);
+    for (const v of ['mon-fri 08:00-17:00', 'sat 9:30-12:00', 'fri-mon 08:00-24:00', ' MON-FRI 08:00-17:00 ',
+        '', 'off', 'mon-fri', 'mon-fri 17:00-08:00', 'xyz 08:00-17:00', 'mon-fri 25:00-26:00', 'sun-sat 0:00-23:59']) {
+        assert.deepEqual(parseClassHours(v), editor.parseClassHours(v), v);
+    }
+});
+
+test('wallClock reads the time in Asia/Tokyo', () => {
+    // 2026-12-21 (Mon) 08:00 JST is 2026-12-20 (Sun) 23:00 UTC.
+    assert.deepEqual(wallClock(new Date('2026-12-20T23:00:00Z')), {day: 1, minutes: 480});
+    assert.deepEqual(wallClock(new Date('2026-12-20T14:59:00Z')), {day: 0, minutes: 23 * 60 + 59});
+    assert.deepEqual(wallClock(new Date('2026-12-20T15:00:00Z')), {day: 1, minutes: 0});
+});
+
+test('isClassHours: the edges of the default (weekdays 8:00-17:00 JST)', () => {
+    assert.equal(isClassHours(jst('2026-12-21T07:59:59')), false);
+    assert.equal(isClassHours(jst('2026-12-21T08:00:00')), true);
+    assert.equal(isClassHours(jst('2026-12-21T16:59:59')), true);
+    assert.equal(isClassHours(jst('2026-12-21T17:00:00')), false);
+    assert.equal(isClassHours(jst('2026-12-25T12:00:00')), true); // Friday
+    assert.equal(isClassHours(jst('2026-12-26T12:00:00')), false); // Saturday
+    assert.equal(isClassHours(jst('2026-12-27T12:00:00')), false); // Sunday
+});
+
+test('isClassHours: there is no lunch window', () => {
+    assert.equal(isClassHours(jst('2026-12-21T12:50:00')), true);
+    assert.equal(isClassHours(jst('2026-12-21T13:00:00')), true);
+});
+
+test('isClassHours: holidays are treated like weekdays', () => {
+    // 2027-01-11 is Coming of Age Day (a Monday holiday).
+    assert.equal(isClassHours(jst('2027-01-11T10:00:00')), true);
+});
+
+test('isClassHours: CLASS_HOURS overrides, and unreadable values fall back to the default', () => {
+    assert.equal(isClassHours(jst('2026-12-26T10:00:00'), 'sat 09:00-12:00'), true);
+    assert.equal(isClassHours(jst('2026-12-21T10:00:00'), 'sat 09:00-12:00'), false);
+    assert.equal(isClassHours(jst('2026-12-21T10:00:00'), 'garbage'), true);
+    assert.equal(isClassHours(jst('2026-12-21T10:00:00'), undefined), true);
+    assert.equal(isClassHours(jst('2026-12-21T10:00:00'), 'off'), true);
+});
+
+// ---- decision -----------------------------------------------------------------------------
+
+const decide = (files, at, classHours) =>
+    releaseDecision({files, now: jst(at), classHours, pathsIgnore: PATHS_IGNORE});
+
+test('releaseDecision: A and unprotected B may go any time', () => {
+    for (const files of [['docs/x.md'], ['infra/smalruby-classroom/a.ts']]) {
+        const d = decide(files, '2026-12-21T10:00:00');
+        assert.equal(d.timing, 'anytime');
+        assert.equal(d.classHours, true);
+        assert.equal(d.canReleaseNow, true);
+    }
+});
+
+test('releaseDecision: C and protected B wait for after school', () => {
+    for (const files of [['packages/scratch-gui/src/a.js'], ['infra/smalruby-mesh-v2/a.ts']]) {
+        const during = decide(files, '2026-12-21T10:00:00');
+        assert.equal(during.timing, 'after-school');
+        assert.equal(during.canReleaseNow, false);
+        assert.match(during.reason, /授業の時間/);
+        const after = decide(files, '2026-12-21T17:00:00');
+        assert.equal(after.canReleaseNow, true);
+        const weekend = decide(files, '2026-12-26T10:00:00');
+        assert.equal(weekend.canReleaseNow, true);
+    }
+});
+
+test('releaseDecision reports the CLASS_HOURS that it used', () => {
+    assert.equal(decide([], '2026-12-21T10:00:00').classHoursSetting, DEFAULT_CLASS_HOURS);
+    assert.equal(decide([], '2026-12-21T10:00:00', 'garbage').classHoursSetting, DEFAULT_CLASS_HOURS);
+    assert.equal(decide([], '2026-12-21T10:00:00', 'sat 09:00-12:00').classHoursSetting, 'sat 09:00-12:00');
+});
+
+// ---- CLI ----------------------------------------------------------------------------------
+
+const SCRIPT = path.join(ROOT, 'scripts/release-gate.mjs');
+const runCli = (args, {input = '', env = {}} = {}) => {
+    const cleanEnv = {...process.env};
+    delete cleanEnv.CLASS_HOURS;
+    return JSON.parse(execFileSync(process.execPath, [SCRIPT, ...args], {
+        input, env: {...cleanEnv, ...env}, encoding: 'utf8'
+    }));
+};
+
+test('CLI reads files from arguments', () => {
+    const out = runCli(['--now', '2026-12-21T10:00:00+09:00', 'packages/scratch-gui/src/a.js']);
+    assert.equal(out.category, 'C');
+    assert.equal(out.canReleaseNow, false);
+    assert.equal(out.now, '2026-12-21T01:00:00.000Z');
+});
+
+test('CLI reads files from stdin, and CLASS_HOURS from the environment', () => {
+    const out = runCli(['--now', '2026-12-21T10:00:00+09:00'], {
+        input: 'docs/x.md\npackages/scratch-gui/src/a.js\n',
+        env: {CLASS_HOURS: 'sat 09:00-12:00'}
+    });
+    assert.equal(out.category, 'C');
+    assert.equal(out.classHours, false);
+    assert.equal(out.canReleaseNow, true);
+    assert.equal(out.classHoursSetting, 'sat 09:00-12:00');
+});
+
+test('CLI rejects an unreadable --now', () => {
+    assert.throws(() => execFileSync(process.execPath, [SCRIPT, '--now', 'yesterday', 'a'], {stdio: 'pipe'}));
+});
