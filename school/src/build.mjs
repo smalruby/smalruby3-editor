@@ -45,6 +45,7 @@ code{background:var(--bg);border-radius:3px;padding:0 3px}
 .hosts code.wrap{display:inline-block;white-space:normal;padding:0 3px 0 calc(1.5em + 3px);text-indent:-1.5em}.host span{white-space:nowrap}
 .hosts .use{min-width:12em}
 .nowrap{white-space:nowrap}
+@media screen{.hosts td.nowrap wbr{display:none}}
 .pill{white-space:nowrap}
 .swipe{margin:8px 0 4px}
 table.net{min-width:780px}
@@ -66,7 +67,7 @@ button.btn{font-family:inherit;cursor:pointer}
 .copied{font-size:12px;font-weight:700;color:#0A8562;margin:0;padding:0 10px}.copied:empty{display:none}
 .copied.warn{background:#FEF3E5;color:#7A4D1F;font-weight:400;padding:6px 10px;overflow-wrap:anywhere}
 .mail pre{margin:0;padding:12px 14px;font:13px/1.6 Menlo,Consolas,"Noto Sans JP",monospace;white-space:pre-wrap;max-height:360px;overflow:auto}
-@media print{button,a.btn,.mail-btns,.copied,.entry,.card-foot,.swipe{display:none}.mail pre{max-height:none}.chip input:not(:checked)+span{display:none}.head{-webkit-print-color-adjust:exact;print-color-adjust:exact}.toc{display:none}.cards{display:block}.card{break-inside:avoid;margin:0 0 8px}}
+@media print{button,a.btn,.mail-btns,.copied,.entry,.card-foot,.swipe{display:none}.mail pre{max-height:none}.chip input:not(:checked)+span{display:none}.head{-webkit-print-color-adjust:exact;print-color-adjust:exact}.toc{display:none}.cards{display:block}.card{break-inside:avoid;margin:0 0 8px}.scroll{overflow:visible}table.net,.hosts{min-width:0}.hosts{font-size:11px}.hosts th{font-size:11px}.hosts code{font-size:10px}.hosts th,.hosts td{padding:5px 4px}.hosts .use{min-width:8em}.hosts .pill{font-size:10px;padding:1px 6px}.hosts td.nowrap:has(.word){white-space:normal}.hosts .word{white-space:nowrap}}
 `;
 
 // A host name longer than this may wrap (the S3 buckets). The others stay on one line: splitting every host
@@ -89,6 +90,20 @@ export const hostCode = (host) =>
               .split('.')
               .map((part, i, parts) => `<span>${esc(part)}${i < parts.length - 1 ? '.' : ''}</span>`)
               .join('<wbr>')}</code>`;
+
+/**
+ * The method or the port of a host (「HTTPS・WebSocket（wss）」「20110・20111」). On the screen the cell stays on one line
+ * (td.nowrap); only in print may it wrap, and only after a 「・」 or before a 「（」, so the table fits the paper.
+ * Each part stays on one line (.hosts .word), so a word is never split (「WebSoc／ket」「HT／TPS」「パソ／コン」).
+ * The tags hold no text, so copying the cell from the page gives the same letters.
+ * @param {string} text - The method or the port.
+ * @returns {string} The HTML of the cell.
+ */
+export const wordsHtml = (text) =>
+    text
+        .split(/(?<=・)|(?=（)/)
+        .map((part) => `<span class="word">${esc(part)}</span>`)
+        .join('<wbr>');
 
 const page = ({ depth, title, description, canonical, crumbs, body, script = '' }) => {
     const up = '../'.repeat(depth);
@@ -149,7 +164,7 @@ const renderMesh = (images) => {
     const pic = (name, alt, cls) => img(name, alt, size(name).width, size(name).height, cls);
     const hosts = MESH_HOSTS.map(
         (h) =>
-            `<tr><td>${hostCode(h.host)}</td><td class="nowrap">${esc(h.method)}</td><td class="nowrap">443</td><td class="use">${esc(
+            `<tr><td>${hostCode(h.host)}</td><td class="nowrap">${wordsHtml(h.method)}</td><td class="nowrap">${wordsHtml('443')}</td><td class="use">${esc(
                 h.use,
             )}</td></tr>`,
     ).join('\n');
@@ -701,9 +716,7 @@ const renderSetup = () => {
     }).join('');
     const hostRows = HOSTS.map(
         (r) =>
-            `<tr${dataF(r.f)}><td>${r.hosts.map(hostCode).join('<br>')}</td><td class="nowrap">${esc(
-                r.method,
-            )}</td><td class="nowrap">${esc(r.port)}</td><td class="use">${esc(r.use)}</td><td>${when(r.f)}</td></tr>`,
+            `<tr${dataF(r.f)}><td>${r.hosts.map(hostCode).join('<br>')}</td><td class="nowrap">${wordsHtml(r.method)}</td><td class="nowrap">${wordsHtml(r.port)}</td><td class="use">${esc(r.use)}</td><td>${when(r.f)}</td></tr>`,
     ).join('\n');
     const googleItems = GOOGLE.map(
         (g) =>
