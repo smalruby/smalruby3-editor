@@ -535,6 +535,9 @@ test('humanAction: リリース確認の区切りで 🙋 の付いたトラッ�
     assert.deepStrictEqual([r.kind, r.button, r.act, r.targets], ['go', '続きを始めてもらう', 'delegate', [3820]]);
     // 🙋 が無い（daemon が続きから再開する）ときは人間の番にしない
     assert.notStrictEqual(humanAction(Object.assign({}, it, { hitl: false, labels: ['🧭 tracking'] }), { repoUrl: REPO }).button, '続きを始めてもらう');
+    // 区切りの回数の上限で Blocked になったもの（planDelegate は受けない）は「続きを始めてもらう」にしない
+    const blocked = humanAction(Object.assign({}, it, { status: 'Blocked', delegate: { ok: false, code: 'tracker' } }), { repoUrl: REPO });
+    assert.notStrictEqual(blocked.button, '続きを始めてもらう');
 });
 
 // === 🙋 があっても依存（autopilot-after）が解けていなければ依存待ち（#2970） ===

@@ -113,7 +113,8 @@ Status / AI Status / ラベルの集合を変更したら、**必ず次の 3 つ
 - **専用の signal 値を作らない**。checkpoint は既存の `signal:"hitl"` に
   `nextAiStatus:"Awaiting Continuation"` を乗せた形で表現する（`isCheckpointResult`）。
   `contract.js` の `SIGNALS` / `TOKENS` / `validateResult` に checkpoint 分岐を足すのは逸脱。
-- `nextStatus` は付けない（Status は In Progress のまま）。checkpoint は**常に HITL**。
+- `nextStatus` は付けない（Status は In Progress のまま）。checkpoint は**既定で HITL**。例外（🙋 なしで続ける）は
+  EPIC の流れの子と 🧭 トラッカーのリリース確認だけで、判断は `epic-flow.js` の `resolveRunOutcome` の 1 か所に置く（#4353）。
 - continuation ファイルは `tmp/autopilot-continuation-<issue>.md`（`continuationFilePath`）。
   冒頭マーカー `<!-- autopilot-continuation issue=N phase=P iteration=I -->` +
   見出しは **「完了済み / 残タスク / 次の一手 / 継続して安全か」の日本語 4 つ固定**

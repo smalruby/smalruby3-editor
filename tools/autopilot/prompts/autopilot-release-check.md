@@ -114,6 +114,11 @@ GitHub にもう書いてある。0. で読み直して、二重に書かない�
    echo AUTOPILOT_HITL
    ```
 
+   この run で確認ページを作った・更新した、またはプレビューの URL が分かったときは、同じ結果に
+   `"artifactUrl":"<確認ページの URL>","round":<R>` と `"previewUrl":"<プレビューの URL>"` も足す
+   （daemon は release-check の結果なら signal によらず覚え、次の run の `AUTOPILOT_ARTIFACT_URL` に渡す。
+   書かないと、続きの run が確認ページをもう 1 つ作ってしまう）。続きのファイルの「完了済み」にも URL を書く。
+
 **区切らずに終えるとき**（`AUTOPILOT_DONE` / 人間の番の `AUTOPILOT_HITL` / `AUTOPILOT_ERROR`）は、結果ファイルを書く前に
 続きのファイルを消す（`rm -f tmp/autopilot-continuation-$AUTOPILOT_ISSUE.md`）。残すと、次の round の区切りで古い続きを読み、
 区切った回数も前の round から数えてしまう。
