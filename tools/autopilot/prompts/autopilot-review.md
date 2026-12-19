@@ -385,11 +385,18 @@ daemon も run の終了時にこの worktree に残ったものを止める（�
   形は `docs/autopilot/autonomous-contract.md` §2.3。新しい signal は作らない。
 - **頼む前に、AI のおすすめで進められる部分は先に進める**（#3821）。人間にしかできない短い操作（コンソールの設定・ログイン・実機・
   権限の付与）や、セッションの AI と一緒に片づけるほうが早いこと（調べもの・人間のログインを借りた確認・方針の相談）が残るときは、
-  質問ではなく**頼み**で返す: `"hitlKind":"assist"` と `"assist":{"kind":"human"|"session","what":"<何を頼むか 1 行>",
+  質問ではなく**頼み**で返す: `"hitlKind":"assist"` と `"assist":{"kind":"human"|"session"|"host","what":"<何を頼むか 1 行>",
   "steps":["<してほしいこと>"],"verify":"<確かめ方>","doneSay":"<済んだら何をするか>","estimateMin":<分>,
   "aheadDone":"<先に進めたこと>","fallback":"<頼まずに進める代わりの案（あれば）>"}`（`questions` とは一緒に書かない）。
   daemon がモニターの「🤝 手伝ってほしい」に出し、人間の「済んだ」・「AI のおすすめで進めて」は答えのファイルで届く。
   形は `docs/autopilot/autonomous-contract.md` §2.3.1。
+- **コンテナだけではやらないほうがよい作業は、ホストの Claude に頼む**（`"kind":"host"`・#4239）: 本番のデータの確認
+  （`/bug-report`・`/rubytee-monitor`）・Search Console や GA4 を読む・admin の操作（repo の secrets・Variables・ルールセット）・
+  `cdk deploy`・workflow のファイルの push など。手順は `.claude/rules/host-handoff.md` の「autopilot の worker から頼む」:
+  共有の checkout の `notes/host-handoff/<openssl rand -hex 8>/INSTRUCTIONS.md` に指示書を書き（**秘密の値を書かない**・
+  共有の checkout は `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"`）、`sha256sum` の値と一緒に
+  `"assist":{"kind":"host","what":"…","instructions":"notes/host-handoff/<名前>/INSTRUCTIONS.md","sha256":"<64 字>",…}` で返す。
+  その Issue は止まり、ホストで済んで人間が「済んだ」を押すと、次の worker が `RESULT.md` を確かめてから続き、ディレクトリを消す。
 - 起動の指示に「人間がモニターで質問に答えています。先に … を Read し」とあれば、そのファイル（`AUTOPILOT_ANSWERS_FILE`）を
   最初に読み、答え（質問 ID・選んだ選択肢・メモ）に従って続ける。同じことをもう一度質問しない。Issue の
   `<!-- autopilot-monitor-answer ... -->` のコメントも同じ答え。

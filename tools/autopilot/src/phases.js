@@ -5040,7 +5040,13 @@ function renderMonitorQuestionsComment(issue, round, questions, opts = {}) {
 const ASSIST_QUESTION_ID = 'assist';
 
 /** 頼みの種類の名前（Issue のコメント・モニター・答えのファイルで同じ言い方にする） */
-const ASSIST_KIND_LABELS = { human: '人間の手が要る', session: 'セッションで一緒に' };
+const ASSIST_KIND_LABELS = { human: '人間の手が要る', session: 'セッションで一緒に', host: 'ホストに頼む' };
+
+/**
+ * ホストから見た共有の checkout の置き場（`.claude/rules/host-handoff.md`）。人間の環境のパスは書かず、
+ * `path/to/` のまま出して人間が読みかえる（monitor-assist.js の hostHandoffText も同じ書き方）。
+ */
+const HOST_CHECKOUT_PREFIX = 'path/to/smalruby3-editor/';
 
 /**
  * worker の頼み（結果の `assist`）を、質問の置き場に載せる 1 問の質問にする（純粋関数・#3821）。
@@ -5054,7 +5060,8 @@ function assistToQuestions(assist) {
     const a = assist || {};
     const options = [{
         key: 'done',
-        label: a.kind === 'session' ? 'セッションで済ませた' : '済んだ（人間が済ませた）',
+        label: a.kind === 'session' ? 'セッションで済ませた'
+            : a.kind === 'host' ? 'ホストで済んだ（RESULT.md を書いた）' : '済んだ（人間が済ませた）',
         ...(a.doneSay ? { desc: a.doneSay } : {}),
     }];
     if (a.fallback) options.push({ key: 'fallback', label: 'AI のおすすめで進めて', desc: a.fallback });
@@ -5075,17 +5082,28 @@ function renderAssistComment(issue, round, qs, opts) {
     const s = (t, n) => sanitizeForSurface(t || '', n);
     const kind = ASSIST_KIND_LABELS[a.kind] || a.kind;
     const est = a.estimateMin ? `・約 ${a.estimateMin} 分` : '';
+    const host = a.kind === 'host';
     const lines = [
         monitorQuestionsMarker(issue, round),
-        `**🤝 autopilot から手伝いの頼み**（${s(opts.phase, 40) || '-'}・${kind}${est}）`,
+        host ? `**🖥 autopilot からホストへの頼み**（${s(opts.phase, 40) || '-'}・${kind}${est}）`
+            : `**🤝 autopilot から手伝いの頼み**（${s(opts.phase, 40) || '-'}・${kind}${est}）`,
         '',
         a.kind === 'session'
             ? 'モニターの「セッションで一緒にやる」で引き継ぎの文をコピーし、Claude のセッションに貼ってください。セッションの AI が済ませたら、Issue を Sprint Backlog・🙋 なしに戻します。'
-            : 'モニターの「済んだ」で、worker が続きから進めます。GitHub で済ませたときは、済んだことをコメントしてから 🙋 を外してください。',
+            : host
+                ? 'コンテナだけではやらないほうがよい作業を、ホストの Claude に頼みます。モニターの「ホストに頼む」で引き継ぎのプロンプトをコピーし、ホスト用の clone の Claude に貼ってください（`.claude/rules/host-handoff.md`）。ホストの Claude が RESULT.md を書いたら、モニターの「済んだ」で worker が結果を確かめて続けます。それまでこの Issue は止まります。'
+                : 'モニターの「済んだ」で、worker が続きから進めます。GitHub で済ませたときは、済んだことをコメントしてから 🙋 を外してください。',
         '',
         `頼み: ${s(a.what)}`,
     ];
     if (opts.reason) lines.push(`理由: ${s(opts.reason)}`);
+    if (host) {
+        // sha256 はこのコメント（Bot だけが書き、書き換えると履歴が残る）が正。ホストの Claude は指示書と照らし、
+        // 一致しても、手順を行う前に指示書の全文と行うコマンドの一覧を人間に見せて承認を得る（#4239 の q2）
+        lines.push('', `指示書: \`${HOST_CHECKOUT_PREFIX}${s(a.instructions, 200)}\``, `sha256: \`${s(a.sha256, 64)}\``, '',
+            'ホストの Claude は、sha256 がこのコメントの値と一致しなければ何もせずに止まり、一致しても、行う前に指示書の全文と行うコマンドの一覧を人間に見せて承認を得ます。'
+            + '終わったら同じディレクトリに RESULT.md を書きます（秘密の値は書かない）。');
+    }
     if (a.aheadDone) lines.push(`先に進めたこと: ${s(a.aheadDone)}`);
     if (Array.isArray(a.steps) && a.steps.length) {
         lines.push('', '### してほしいこと');
@@ -5436,6 +5454,13 @@ function assistAnswerLines(entry) {
     const kind = ASSIST_KIND_LABELS[a.kind] || a.kind;
     if (r.key === 'fallback') {
         return [`頼み（${kind}）は取り下げになりました。頼まずに、AI のおすすめの案で進めてください: ${a.fallback || ''}`];
+    }
+    if (a.kind === 'host') {
+        const dir = String(a.instructions || '').replace(/\/INSTRUCTIONS\.md$/, '');
+        return [`ホストの Claude が頼み（${kind}）を済ませました: ${a.what}`,
+            `共有の checkout の ${dir}/RESULT.md を読み、${a.verify ? `確かめ方（${a.verify}）と、` : ''}API などで確かめられるものを確かめてから続きを進めてください。`
+            + 'RESULT.md が無い・頼んだことが済んでいないときは、続けずに人間へ返してください。',
+            `確かめたら、指示書を残さないよう ${dir}/ をディレクトリごと消してください（.claude/rules/host-handoff.md の「流れ」の 4）。`];
     }
     return [`人間が頼み（${kind}）を済ませました: ${a.what}`,
         a.verify ? `確かめ方（${a.verify}）で、済んでいるかを先に確かめてから続きを進めてください。` : '済んでいるかを先に確かめてから続きを進めてください。'];

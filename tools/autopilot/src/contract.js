@@ -123,15 +123,25 @@ function questionListErrors(qs) {
     return errors;
 }
 
-/** 頼み（`assist`）の種類: human = 人間にしかできない短い操作 / session = 人間と対話するセッションの AI と一緒に（#3821） */
-const VALID_ASSIST_KINDS = ['human', 'session'];
+/**
+ * 頼み（`assist`）の種類: human = 人間にしかできない短い操作 / session = 人間と対話するセッションの AI と一緒に（#3821）/
+ * host = コンテナだけではやらないほうがよい作業を、指示書でホストの Claude に頼む（#4239・`.claude/rules/host-handoff.md`）
+ */
+const VALID_ASSIST_KINDS = ['human', 'session', 'host'];
+/**
+ * ホストへの指示書のパス（共有の checkout の中・git の外の `notes/`）。名前は推測できない 16 進（`openssl rand -hex 8` 以上）。
+ * 決まった形だけを通すのは、Issue のコメントとホストへのプロンプトに worker の書いたパスをそのまま出すため。
+ */
+const HOST_INSTRUCTIONS_RE = /^notes\/host-handoff\/[0-9a-f]{16,64}\/INSTRUCTIONS\.md$/;
+const SHA256_RE = /^[0-9a-f]{64}$/;
 /** 頼みの文の上限（モニターの 1 行と Issue のコメントに出す量） */
 const MAX_ASSIST_TEXT = 1000;
 const MAX_ASSIST_STEPS = 10;
 
 /**
  * `signal=hitl` の任意項目 `assist`（worker が人間のサポートやセッションでの共同作業を頼む・#3821）を検証する。
- * 形: `{kind:'human'|'session', what, steps?:string[], verify?, doneSay?, estimateMin?, aheadDone?, fallback?}`。
+ * 形: `{kind:'human'|'session'|'host', what, steps?:string[], verify?, doneSay?, estimateMin?, aheadDone?, fallback?,
+ *   instructions?, sha256?}`。`instructions`（指示書のパス）と `sha256` は `kind:'host'` のときだけ書け、そのときは必須。
  * 状態は増やさない（Blocked + 🙋 のまま）ので、`hitlKind:"assist"` と対で書く（片方だけは不正）。
  * 質問（`questions`）とは一緒に出さない（モニターの札が 1 つに決まるように）。
  * @param {object} obj
@@ -161,6 +171,15 @@ function validateAssist(obj, errors) {
     }
     if (a.estimateMin != null && !(Number.isInteger(a.estimateMin) && a.estimateMin > 0)) {
         errors.push('assist.estimateMin must be a positive integer');
+    }
+    if (a.kind === 'host') {
+        if (typeof a.instructions !== 'string' || !HOST_INSTRUCTIONS_RE.test(a.instructions)) {
+            errors.push(`assist.instructions must match ${HOST_INSTRUCTIONS_RE} when kind=host`);
+        }
+        if (typeof a.sha256 !== 'string' || !SHA256_RE.test(a.sha256)) errors.push('assist.sha256 must be 64 lowercase hex chars when kind=host');
+    } else {
+        if (a.instructions != null) errors.push('assist.instructions is allowed only when kind=host');
+        if (a.sha256 != null) errors.push('assist.sha256 is allowed only when kind=host');
     }
 }
 
@@ -311,5 +330,5 @@ function detectToken(paneText) {
 }
 
 module.exports = {
-    TOKENS, SIGNALS, QUESTION_ID_RE, OPTION_KEY_RE, MAX_QUESTIONS, MAX_OPTIONS, VALID_SIZES, VALID_KINDS, VALID_HITL_KINDS, VALID_DECISION_KINDS, VALID_ASSIST_KINDS, VALID_FOLLOW_UP_MODES, validateResult, normalizeResult, questionListErrors, readResultFile, detectToken,
+    TOKENS, SIGNALS, QUESTION_ID_RE, OPTION_KEY_RE, MAX_QUESTIONS, MAX_OPTIONS, VALID_SIZES, VALID_KINDS, VALID_HITL_KINDS, VALID_DECISION_KINDS, VALID_ASSIST_KINDS, HOST_INSTRUCTIONS_RE, VALID_FOLLOW_UP_MODES, validateResult, normalizeResult, questionListErrors, readResultFile, detectToken,
 };

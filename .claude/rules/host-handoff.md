@@ -102,6 +102,25 @@
    - 確かめたら、**ディレクトリごと消す**（`notes/host-handoff/<名前>/`）。指示書を残さない。
    - 残っている古いディレクトリを見つけたら、中身を人間に確かめてから消す。
 
+## autopilot の worker から頼む（2026-12-19 に人間が決めた・#4239）
+
+autopilot の worker も、コンテナだけではやらないほうがよい作業（本番のデータの確認・Search Console や GA4 を読む・
+admin の操作・`cdk deploy`・workflow のファイルの push など）を、上の「流れ」でホストの Claude に頼める。
+形は既にある頼み（`hitlKind:"assist"`）の `kind:"host"`（`docs/autopilot/autonomous-contract.md` §2.3.1）。
+
+1. **worker が指示書を書く**: 共有の checkout の `notes/host-handoff/<openssl rand -hex 8>/INSTRUCTIONS.md`
+   （worker の worktree の外だが、これだけは書いてよい。共有の checkout は `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"`）。
+   中身は上の「流れ」の 1 と同じで、**秘密の値を書かない**。`sha256sum` を取る。
+2. **worker が頼みで返す**: `"assist":{"kind":"host","what":…,"instructions":"notes/host-handoff/<名前>/INSTRUCTIONS.md","sha256":…}`。
+   daemon が Issue に「🖥 autopilot からホストへの頼み」のコメント（何を・なぜ・指示書のパス・sha256）を Bot で書き、🙋 で止める。
+   モニターの「🤝 手伝ってほしい」に「🖥 ホストに頼む」の行が出る。
+3. **人間がホストに貼る**: モニターの「ホストに頼む」で引き継ぎのプロンプトをコピーし、ホスト用の clone の Claude に貼る。
+4. **ホストの Claude が確かめる**: sha256 が一致しなければ何もしない。sha256 の正は Issue のコメント（Bot だけが書き、書き換えると
+   履歴が残る）。**一致しても、行う前に指示書の全文と行うコマンドの一覧を人間に見せて承認を得る**（worker が最初から悪い指示書を
+   書いたときを止めるため）。終わったら `RESULT.md` を書く。
+5. **その Issue は止まって待つ**: 頼みを出したあと、worker は結果に関係しない部分も先に進めない。人間がモニターの「済んだ」を押すと、
+   次の worker が答えのファイルで知らされ、`RESULT.md` を読んで確かめてから続け、ディレクトリごと消す。
+
 ## 引き継ぎのプロンプトの形
 
 ```
