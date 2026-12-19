@@ -1,0 +1,289 @@
+/* ============================================================
+   スモウルビー標準課題 高校「情報I」のワークシートの共通の見た目。
+   中学校の標準ワークシート（d2・d3）の紙面の型を引き継ぐ:
+   1 ページ = 1 時間 / ページ全体を枠で囲む / 右上にシリーズ名 / 記名欄 / フッタに出典と CC0。
+   既定は生徒用。body.teacher で先生用（記入例が赤字・指導メモが出る）に切り替わる。
+   ============================================================ */
+@page { size: A4 portrait; margin: 0; }
+
+:root{
+  --ink:#1a1a1a; --line:#333; --thin:#888;
+  --in:#e3f2d9;      /* 入力 = 緑 */
+  --proc:#dce8f6;    /* 処理 = 青 */
+  --out:#fdebd2;     /* 出力 = 橙 */
+  --hl:#fff59d;      /* 具体例のハイライト = 黄 */
+  --ask:#e8f4fb;     /* 問いかけ枠 */
+  --teach:#eef7ee;   /* 教員用メモ */
+}
+
+*{ box-sizing:border-box; }
+html{ background:#e9e9ec; }
+body{
+  margin:0; color:var(--ink);
+  font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",Meiryo,sans-serif;
+  font-size:9.6pt; line-height:1.4;
+}
+
+/* ---------- 1 枚のワークシート ---------- */
+.sheet{
+  position:relative;
+  width:210mm; min-height:297mm;
+  margin:8mm auto; padding:7mm 7mm 14mm;
+  background:#fff; border:1px solid #bbb;
+  box-shadow:0 2px 10px rgba(0,0,0,.18);
+  page-break-after:always; break-after:page;
+}
+.sheet::before{ /* ページ全体を囲む細枠 */
+  content:""; position:absolute; inset:4mm; border:1.2pt solid var(--line);
+  pointer-events:none;
+}
+.sheet > *{ position:relative; }
+.sheet-inner{ padding:2mm 3mm 0; }
+.sheet.dense{ font-size:8.9pt; }
+
+/* ---------- ヘッダ ---------- */
+.banner{
+  display:flex; align-items:center; justify-content:space-between;
+  font-size:8.4pt; font-weight:700; letter-spacing:.02em; line-height:1.1;
+  padding:.6mm 2mm 0;
+}
+/* 単元名のチップ。2 つの単元のワークシートを印刷したとき、
+   どちらのものか**左上**でひと目で分かるようにする */
+.banner .unit{
+  background:var(--line); color:#fff;
+  padding:.4mm 2.4mm; border-radius:1mm;
+  font-size:8.8pt; letter-spacing:.06em;
+}
+.head{ display:flex; align-items:flex-end; gap:3mm; margin:1mm 0 0; }
+.num{
+  flex:0 0 auto; width:9.5mm; height:9.5mm; border:1.6pt solid var(--line);
+  border-radius:50%; display:flex; align-items:center; justify-content:center;
+  font-size:13pt; font-weight:700; line-height:1;
+}
+.title{ flex:1 1 auto; font-size:13.5pt; font-weight:700; letter-spacing:.01em;
+  border-bottom:2.2pt solid var(--line); padding-bottom:.5mm; }
+.hour{ font-size:9pt; font-weight:400; margin-left:2mm; white-space:nowrap; }
+.name-line{ text-align:right; font-size:10pt; margin:1.5mm 0 1.2mm; line-height:1; }
+/* 記入欄は自筆できる高さを確保する（下線の上に書くスペースを取る） */
+.name-line span{ display:inline-block; border-bottom:1pt solid var(--line);
+  min-width:12mm; height:7mm; margin:0 1mm; vertical-align:bottom; }
+.name-line .nm{ min-width:40mm; }
+/* 参加コードは 6 文字の半角英数字。授業中にスライドから転記するので氏名と同程度の幅を取る */
+.name-line .cd{ min-width:36mm; }
+
+/* ---------- 見出し ---------- */
+h2.sec{ font-size:10.6pt; margin:2.4mm 0 1mm; font-weight:700; }
+h3.sub{ font-size:10.5pt; margin:2.5mm 0 1mm; font-weight:700; }
+.lead{ margin:0 0 1.4mm; }
+
+/* ---------- 記入欄 ---------- */
+.write{ border:1pt solid var(--line); min-height:16mm; padding:1.2mm 2mm; }
+.write.sm{ min-height:12mm; }
+.write.lg{ min-height:28mm; }
+.write.xl{ min-height:45mm; }
+.rules{ margin:1mm 0 0; }
+/* 自筆できる行の高さ（1 行 8.4mm ≒ 従来の 1.5 倍） */
+.rules div{ border-bottom:1pt dotted var(--thin); height:8.4mm; }
+.blank{ display:inline-block; border-bottom:1pt solid var(--line); min-width:22mm;
+  height:6.6mm; vertical-align:bottom; text-align:center; }
+.blank.w1{ min-width:15mm; } .blank.w3{ min-width:44mm; } .blank.w4{ min-width:60mm; }
+/* 空欄を含む行は行送りを広げる（下線の上に書けるように） */
+.terms .t{ line-height:2.0; }
+
+/* 「★ やってみよう」枠 */
+.ask{ border:1.2pt solid #4d9fd0; border-radius:2.5mm; background:var(--ask);
+  padding:1.4mm 2.5mm; margin:1.2mm 0 1.8mm; }
+.ask .q{ font-weight:700; }
+.ask .rules div{ border-bottom:1pt dotted #7ab; }
+
+/* ---------- 課題 + 先生のチェック欄 ---------- */
+.task{ display:flex; align-items:center; gap:2mm; border:1.2pt solid var(--line);
+  background:#f7f7f7; padding:1mm 2mm; margin:1.8mm 0 1.2mm; }
+.task .tno{ font-weight:700; white-space:nowrap; }
+.task .tbody{ flex:1 1 auto; }
+
+/* ---------- 3 段対応表（動作の言語化 → 図 → プログラム） ---------- */
+table{ border-collapse:collapse; width:100%; }
+th,td{ border:1pt solid var(--line); padding:1mm 1.6mm; vertical-align:top; }
+th{ background:#f0f0f0; font-size:8.8pt; text-align:center; }
+.three th{ width:33.33%; }
+.three td{ height:auto; }
+.three .cap{ font-size:8.4pt; }
+
+
+/* ---------- 設計シート（7 ページ） ---------- */
+.sekkei th{ text-align:left; background:#dce8f6; width:34mm; font-weight:700; }
+.sekkei .sn{ display:inline-block; width:4.2mm; height:4.2mm; line-height:4.2mm; border-radius:50%;
+  background:#333; color:#fff; text-align:center; font-size:7.5pt; margin-right:1mm; }
+.sekkei .io th{ text-align:center; width:auto; }
+.sekkei .io th.i{ background:var(--in); } .sekkei .io th.p{ background:var(--proc); }
+.sekkei .io th.o{ background:var(--out); }
+.sekkei td.free{ height:12mm; }
+.sekkei td.cond{ line-height:1.7; }
+.sekkei .design th, .sekkei .friends th{ background:#dce8f6; text-align:center; width:auto; }
+.sekkei .friends th{ background:#f0f0f0; }
+.sekkei .design td{ height:52mm; }
+.sekkei .friends td{ height:15mm; }
+/* ---------- 問題解決の流れの帯（7・8 ページ） ---------- */
+.steps{ display:flex; flex-wrap:wrap; align-items:center; gap:.6mm 0; margin:1mm 0 1.2mm; font-size:8.4pt; }
+.steps .st{ border:1pt solid #999; border-radius:1.5mm; padding:.5mm 1.6mm; color:#666; background:#fff; }
+.steps .st b{ margin-right:.8mm; }
+.steps .st.now{ border-color:#222; background:var(--hl); color:#111; font-weight:700; }
+.steps .ar{ margin:0 1mm; color:#888; }
+.steps .loop{ flex-basis:100%; font-size:7.6pt; color:#555; }
+/* ---------- 図・画像 ---------- */
+figure{ margin:0; }
+figure img{ display:block; max-width:100%; height:auto; border:1pt solid #ccc; }
+.annot img{ max-height:50mm; width:auto; }
+.blocks img, .two img, .two3 img{ max-height:34mm; width:auto; }
+.two img.big{ max-height:38mm; }
+/* 6 ページ: 改良の例 Ａ・Ｂ のプログラム。高さ上限で縛ると印刷で判読できないので、
+   列の中で上限幅を決めて中央に置く（元画像は高解像度なので拡大にはならない） */
+.two.progpair img{ width:100%; max-width:50mm; max-height:none; margin:0 auto; }
+.two.compact img{ max-height:19mm; }
+/* スプライトの絵つきの説明ブロック（4 ページ ①欄） */
+.who{ display:flex; gap:2mm; align-items:flex-start; margin-bottom:2.5mm; }
+.who img{ flex:0 0 auto; width:11mm; height:auto; border:0; }
+.who > div{ flex:1 1 auto; }
+figcaption{ font-size:8pt; margin-top:.6mm; color:#333; }
+.blocks img{ border:1pt solid #ccc; background:#fafafa; }
+/* 画面図への番号ふきだし */
+.annot{ position:relative; display:inline-block; line-height:0; }
+.names td{ height:8.5mm; }
+.flow td{ line-height:1.9; }
+.names img.ico{ display:inline-block; vertical-align:-1.2mm; height:4.6mm; width:auto;
+  border:1pt solid #ddd; margin-right:1.2mm; }
+.annot .mk.sm{ width:4.2mm; height:4.2mm; font-size:7pt; }
+.names td:nth-child(1), .names td:nth-child(4){ text-align:center; font-weight:700; }
+.names td:nth-child(2), .names td:nth-child(5){ background:#fbfbfb; }
+.annot .mk{
+  position:absolute; width:5.4mm; height:5.4mm; border-radius:50%;
+  background:#d32f2f; color:#fff; font-size:8.2pt; font-weight:700;
+  display:flex; align-items:center; justify-content:center;
+  border:.8pt solid #fff; box-shadow:0 0 0 .5pt #d32f2f;
+}
+.two{ display:grid; grid-template-columns:1fr 1fr; gap:2.5mm; }
+/* 5 ページ: 端末 2 台 × プログラム 2 本 = 実質 4 列。
+   印刷しても読める大きさにするため、画像は max-height で縛らず列幅いっぱいに広げる
+   （2 列 × 縦 2 段だと 1 本あたり 31mm 幅にしかならず、印刷で判読できなかった） */
+.terminals{ display:grid; grid-template-columns:1fr 1fr; gap:3mm; margin:1.2mm 0 0; }
+.terminals > div{ border:1pt solid var(--line); padding:0 1.5mm 1.5mm; }
+.terminals .cap{ text-align:center; background:#f0f0f0; margin:0 -1.5mm 1.5mm;
+  padding:.9mm 1mm; font-size:9pt; border-bottom:1pt solid var(--line); }
+.terminals .pair{ display:grid; grid-template-columns:1fr 1fr; gap:2mm; align-items:start; }
+.terminals .pair img{ width:100%; height:auto; max-height:none; }
+.terminals figcaption{ text-align:center; }
+.two3{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:2.5mm; }
+pre.ruby{ background:#f6f6f4; border:1pt solid #ccc; padding:1.2mm 1.8mm; margin:.8mm 0 0;
+  font-family:"SFMono-Regular",Consolas,"Courier New",monospace; font-size:7.9pt;
+  line-height:1.3; white-space:pre; overflow-x:auto; }
+
+/* ---------- 用語・具体例 ---------- */
+.kw{ background:var(--hl); padding:0 .6mm; font-weight:700; }
+.terms{ display:grid; grid-template-columns:1fr 1fr; gap:1.2mm 2.5mm; margin:1.2mm 0; }
+.terms .t{ border:1pt solid var(--line); padding:1mm 1.6mm; }
+/* 見出しになるのは先頭の <b> だけ。全部の <b> をブロックにすると
+   文中の強調まで改行され、句点だけが行頭に落ちる */
+.terms .t > b:first-child{ display:block; font-size:9pt; }
+.note{ font-size:8.2pt; color:#444; }
+.warn{ border-left:3pt solid #d9534f; background:#fdf1f0; padding:1.2mm 2.2mm; margin:1.4mm 0; font-size:9pt; }
+
+/* ---------- めあて / ふりかえり ---------- */
+.goal, .reflect{ border:1.2pt solid var(--line); padding:1.2mm 2.2mm; margin:1.8mm 0 0; }
+.goal{ background:#f4f8fc; }
+.goal .lbl, .reflect .lbl{ font-weight:700; font-size:9pt; }
+.stars{ font-size:9pt; white-space:nowrap; }
+
+/* ---------- スモウルビーのレッスン（#1646。ワークシート → レッスンの片方向） ---------- */
+.lesson{ display:flex; align-items:center; gap:2mm; border:1.2pt dashed #6a3fb5; background:#f6f1fd;
+  padding:0.8mm 2.2mm; margin:1.2mm 0 0; font-size:8.8pt; line-height:1.45; }
+.lesson .lbl{ font-weight:700; color:#5a2ea6; white-space:nowrap; }
+.lesson .lbody{ flex:1 1 auto; }
+.lesson .chk{ white-space:nowrap; font-size:8.5pt; }
+.lesson .path{ font-size:8pt; color:#444; }
+/* 先生用だけ「終わった □」に赤の ✓ を重ねる（.ans なので生徒用では出ない） */
+.chk-box{ position:relative; }
+.lesson .chk-box{ display:inline-block; }
+.chk-tick{ position:absolute; left:0.1em; top:-0.25em; font-size:1.3em; line-height:1; }
+.p3-row{ display:flex; gap:2.5mm; align-items:stretch; }
+.p3-row pre.ruby{ flex:0 0 70mm; margin:0; }
+.p3-extra{ flex:1 1 auto; border:1pt solid var(--line); padding:1mm 1.6mm; font-size:8.4pt; line-height:1.4; }
+.p3-extra .imgs{ display:flex; align-items:center; gap:3mm; margin-top:0.8mm; }
+.p3-extra img{ height:9mm; }
+.p3-extra img.tall{ height:14mm; }
+.foot-eval{ display:flex; gap:2mm; align-items:stretch; margin-top:1.8mm; }
+.foot-eval .reflect{ flex:1 1 auto; margin:0; }
+.foot-eval .teacher{ flex:0 0 30mm; border:1.2pt solid var(--line); text-align:center;
+  font-size:8.5pt; padding:1.5mm 1mm; }
+.foot-eval .teacher b{ display:block; font-size:8.5pt; }
+.foot-eval .teacher .sp{ height:11mm; }
+
+/* ---------- 教員用メモ（画面のみ・印刷しない） ---------- */
+.teacher-note{
+  background:var(--teach); border:1pt dashed #4c8c4a; border-left:3pt solid #4c8c4a;
+  padding:1.2mm 2.2mm; margin:1.4mm 0 0; font-size:7.7pt; line-height:1.3;
+}
+.teacher-note b{ color:#2f6b2d; }
+/* 既定は生徒用。先生用に切り替えるとふりかえり枠と入れ替わり、答えが赤字で出る */
+.teacher-note{ display:none; }
+body.teacher .teacher-note{ display:block; }
+body.teacher .foot-eval{ display:none; }
+/* 括弧の中の記入欄（先生用では答えが赤字で入る） */
+.ans-in{ display:inline-block; min-width:16mm; height:6.6mm; vertical-align:bottom;
+  text-align:center; border-bottom:1pt dotted var(--thin); }
+.ans{ display:none; }
+body.teacher .ans{ display:inline; color:#d32f2f; font-weight:700; }
+body.teacher .ans.s{ font-size:7.6pt; line-height:1.35; font-weight:600; }
+/* 記入欄の記入例（先生用だけ。罫線の代わりに赤字の例を出す） */
+.ex{ margin:0; }
+body.teacher .ex{ margin:0.4mm 0 0.6mm; line-height:1.35; }
+body.teacher .ex + .rules{ display:none; }
+/* 丸を付ける選択肢（先生用だけ赤で囲む） */
+body.teacher .pick{ color:#d32f2f; font-weight:700; border:1.2pt solid #d32f2f; border-radius:3mm; padding:0 1mm; }
+/* 先生用は「読む紙」なので、生徒の記入スペースは詰めて指導メモの場所を作る */
+body.teacher .rules div{ height:5.2mm; }
+body.teacher .write{ min-height:10mm; }
+body.teacher .write.sm{ min-height:8mm; }
+body.teacher .write.lg{ min-height:12mm; }
+body.teacher .write.xl{ min-height:16mm; }
+body.teacher .names td{ height:7mm; }
+/* 先生用は読む紙なので、記入用の空セルも詰める */
+body.teacher table td[style*="height"]{ height:auto !important; }
+body.hide-notes .teacher-note{ display:none; }
+
+/* ---------- フッタ（出典・ライセンス） ---------- */
+.foot{
+  position:absolute; left:8mm; right:8mm; bottom:5.5mm;
+  text-align:center; font-size:7.4pt; line-height:1.35; color:#333;
+}
+
+/* ---------- 画面操作（印刷しない） ---------- */
+.toolbar{
+  position:fixed; top:0; left:0; right:0; z-index:50;
+  background:#22303c; color:#fff; padding:6px 12px; font-size:13px;
+  display:flex; gap:14px; align-items:center; flex-wrap:wrap;
+}
+.toolbar b{ font-size:13px; }
+.toolbar label{ cursor:pointer; }
+.toolbar .sp{ flex:1 1 auto; }
+.toolbar a{ color:#8ecbff; }
+body{ padding-top:38px; }
+@media print{ .toolbar{ display:none; } body{ padding-top:0; }
+  html{ background:#fff; }
+  .sheet{ margin:0; border:0; box-shadow:none; width:auto; min-height:auto; }
+}
+
+/* ---------- 高校の単元で足すもの ---------- */
+/* 共通テスト用プログラム表記のプログラム（行番号つき） */
+pre.ja{ background:#f7faf5; border:1pt solid #9bbf8a; padding:1.2mm 1.8mm; margin:.8mm 0 0;
+  font-family:"SFMono-Regular",Consolas,"Courier New",monospace; font-size:8.4pt;
+  line-height:1.42; white-space:pre; overflow-x:auto; }
+pre.ja .ln{ color:#888; margin-right:1.6mm; }
+pre.ja .bl{ display:inline-block; min-width:22mm; border-bottom:1pt solid var(--line);
+  text-align:center; font-family:inherit; }
+/* 手で埋めるトレース表 */
+table.trace td, table.trace th{ text-align:center; padding:.6mm 1mm; }
+table.trace td{ height:6.4mm; }
+body.teacher table.trace td{ height:auto; }
+.code-row{ display:grid; grid-template-columns:1fr 1fr; gap:2.5mm; align-items:start; }
+.code-row.w{ grid-template-columns:1.15fr .85fr; }

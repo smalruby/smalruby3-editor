@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>アルゴリズムとプログラミング（日本語の表記とRuby） 標準ワークシート（案）</title>
+<!-- 標準課題（assignments/）の原本。CC0 で公開する。プログラムはすべて共通テスト用プログラム表記をまねた自作のもの。
+     大学入試センターの問題・教科書の本文は写さない（.claude/rules/education-content.md）。 -->
+<link rel="stylesheet" href="../worksheet.css">
+</head>
+<body>
+
+<div class="toolbar">
+  <b>アルゴリズムとプログラミング 標準ワークシート（案）</b>
+  <label><input type="checkbox" id="tg"> <b>先生用</b>（記入例・指導メモを表示／ふりかえり枠と入れ替え）</label>
+  <span class="sp"></span>
+  <span>A4 縦・全 9 ページ／印刷は「背景のグラフィック」を ON。<b>チェックを外した状態が生徒用</b></span>
+  <a href="#" onclick="window.print();return false;">印刷</a>
+</div>
+<script>
+document.getElementById('tg').addEventListener('change', function(){
+  document.body.classList.toggle('teacher', this.checked);
+});
+</script>
+
+<!-- ===================================================================
+     0 ページ: 単元の見通し
+     =================================================================== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">アルゴリズム</span>スモウルビー・オン・高校　情報I</div>
+  <div class="head">
+    <div class="num">0</div>
+    <div class="title">この単元でやること<span class="hour">（第 1 時のはじめ）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <p class="lead">この単元では、スモウルビーの<b>日本語タブ</b>で、<b>共通テスト用プログラム表記</b>に合わせた書き方のプログラムを読み、動かし、直します。
+    いつも <b>「予想 → 実行 → 照らし合わせ → 直す」</b>の順に進めます。動かす前に、紙の上で値の変化を追う（<b>トレース</b>）のが、この単元でいちばん大事な力です。</p>
+
+    <h2 class="sec">1. 8 時間の流れ</h2>
+    <table>
+      <tr><th style="width:12mm">時間</th><th>やること</th><th style="width:58mm">できるようになること</th><th style="width:15mm">終わった</th></tr>
+      <tr><td style="text-align:center">1</td><td>日本語タブを開き、<b>順次</b>のプログラムを読む・トレースする</td><td>1 行ずつ変数の値を表に書ける</td><td style="text-align:center"><span class="ans">✓</span></td></tr>
+      <tr><td style="text-align:center">2</td><td><b>分岐</b>（もし〜ならば）で場合分けする</td><td>境目の値（<code>&lt;</code> と <code>&lt;=</code>）を確かめられる</td><td style="text-align:center"><span class="ans">✓</span></td></tr>
+      <tr><td style="text-align:center">3</td><td><b>反復</b>の 2 つの書き方と、<b>Ruby</b> での書き方を比べる</td><td>初期化と増分の置き場所を説明できる</td><td style="text-align:center"><span class="ans">✓</span></td></tr>
+      <tr><td style="text-align:center">4</td><td><b>配列</b>で合計・平均・最大の値の<b>添字</b>を求める</td><td>同じ値のときの扱いを決められる</td><td style="text-align:center"><span class="ans">✓</span></td></tr>
+      <tr><td style="text-align:center">5</td><td><b>1 つ前の要素</b>を使う式と、<b>探す</b>アルゴリズム</td><td><code>X[i - 1]</code> と条件の繰り返しが読める</td><td style="text-align:center"><span class="ans">✓</span></td></tr>
+      <tr><td style="text-align:center">6</td><td><b>並べる</b>アルゴリズムと<b>実行回数</b></td><td>データの数と回数の関係を説明できる</td><td style="text-align:center"><span class="ans">✓</span></td></tr>
+      <tr><td style="text-align:center">7</td><td><b>関数</b>で整理し、<b>テスト</b>で確かめる</td><td>期待する値と比べて誤りを見つけられる</td><td style="text-align:center"><span class="ans">✓</span></td></tr>
+      <tr><td style="text-align:center">8</td><td><b>乱数</b>でシミュレーションする／単元のまとめ</td><td>回数を変えて結果を比べられる</td><td style="text-align:center"><span class="ans">✓</span></td></tr>
+    </table>
+
+    <h2 class="sec">2. この単元で使うもの</h2>
+    <div class="terms">
+      <div class="t"><b>スモウルビー</b>https://smalruby.app <span class="note">（ブラウザで開く。インストールしない）</span></div>
+      <div class="t"><b>日本語タブ</b>画面の上の「日本語」。行番号と罫線つきで表示され、そのまま動かせる</div>
+      <div class="t"><b>トレース表</b>行ごとに変数の値を書く表。「どの行で・どの変数が・いくつになったか」を書く</div>
+      <div class="t"><b>ルビータブ</b>同じプログラムを Ruby で見られる。日本語タブとブロックと Ruby は、いつでも行き来できる</div>
+    </div>
+
+    <h2 class="sec">3. 用語（この単元で使う言葉）</h2>
+    <div class="terms">
+      <div class="t terms-t"><b>アルゴリズム</b>問題を解くための<span class="blank w3"><span class="ans">手順</span></span>。同じ問題にも、いくつものアルゴリズムがある</div>
+      <div class="t"><b>順次・分岐・反復</b>プログラムの 3 つの<span class="blank w3"><span class="ans">基本の構造</span></span>。どんなアルゴリズムも組み合わせで表せる</div>
+      <div class="t"><b>変数・配列</b>値に名前を付けて覚えておく箱。配列は、番号（<span class="blank w1"><span class="ans">添字</span></span>）で区別される箱の並び</div>
+      <div class="t"><b>関数</b>まとまった処理に名前を付けたもの。値（引数）を受け取り、値（<span class="blank w1"><span class="ans">戻り値</span></span>）を返す</div>
+    </div>
+
+    <div class="goal"><span class="lbl">単元のめあて（自分の言葉で）</span>
+      <p class="ex"><span class="ans s">例：動かす前に結果を予想できるようになる。予想と違ったら、トレース表で原因の行を見つけて直せるようになる。</span></p>
+      <div class="rules"><div></div><div></div></div>
+    </div>
+    <div class="teacher-note"><b>指導メモ</b>：第 1 時の最初の 10 分で、このページの 1〜3 を読ませる。中学校でブロックを学んだ生徒と、初めての生徒が混ざる前提にする。初めての生徒には、日本語タブの「ブロック」との行き来を見せて、<b>同じものの別の見え方</b>だと伝える。
+      めあては第 8 時のまとめ（8 ページ）で見返すので、短くてよいので必ず書かせる。</div>
+  </div>
+  <div class="foot">スモウルビー標準課題 高校 情報I「アルゴリズムとプログラミング」／ https://smalruby.app/assignments/ ／ この資料は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）</div>
+</section>
+
+<!-- ===================================================================
+     1 ページ: 順次とトレース（第 1 時）
+     =================================================================== -->
+<section class="sheet">
+  <div class="banner"><span class="unit">アルゴリズム</span>スモウルビー・オン・高校　情報I</div>
+  <div class="head">
+    <div class="num">1</div>
+    <div class="title">順次とトレース<span class="hour">（第 1 時）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <div class="goal"><span class="lbl">めあて</span>　プログラムを 1 行ずつ読み、変数の値の変化をトレース表に書ける。</div>
+
+    <h2 class="sec">1. 日本語タブを開こう</h2>
+    <p class="lead">スモウルビーを開き、画面の上の<b>「日本語」</b>を押す。次のプログラムを入れる（行番号と罫線はスモウルビーが描くので、打たなくてよい）。</p>
+
+    <div class="code-row">
+      <div>
+<pre class="ja"><span class="ln">(01)</span>a = 3
+<span class="ln">(02)</span>b = 5
+<span class="ln">(03)</span>a = a + b
+<span class="ln">(04)</span>b = a - b
+<span class="ln">(05)</span>a = a - b
+<span class="ln">(06)</span>表示する(a)
+<span class="ln">(07)</span>表示する(b)</pre>
+        <p class="note">「=」は「等しい」ではなく、<b>右の値を左の変数に入れる</b>（代入）という意味。</p>
+      </div>
+      <div>
+        <h3 class="sub" style="margin-top:0">2. 動かす前に、トレース表を埋めよう（予想）</h3>
+        <table class="trace">
+          <tr><th style="width:16mm">行</th><th>a</th><th>b</th></tr>
+          <tr><td>(01)</td><td><span class="ans">3</span></td><td><span class="ans">—</span></td></tr>
+          <tr><td>(02)</td><td><span class="ans">3</span></td><td><span class="ans">5</span></td></tr>
+          <tr><td>(03)</td><td><span class="ans">8</span></td><td><span class="ans">5</span></td></tr>
+          <tr><td>(04)</td><td><span class="ans">8</span></td><td><span class="ans">3</span></td></tr>
+          <tr><td>(05)</td><td><span class="ans">5</span></td><td><span class="ans">3</span></td></tr>
+        </table>
+        <p>表示されるのは（ <span class="ans-in"><span class="ans">5</span></span> ）と（ <span class="ans-in"><span class="ans">3</span></span> ）</p>
+      </div>
+    </div>
+
+    <h2 class="sec">3. 動かして、照らし合わせよう</h2>
+    <p class="lead">緑の旗（または「実行」）を押す。表示された値と、予想を比べる。</p>
+    <p>予想は　<span class="pick">合っていた</span>　・　違っていた　（丸を付ける）</p>
+    <div class="ask"><p class="q">★ このプログラムは、全体として何をするプログラムか。一言で書こう。</p>
+      <p class="ex"><span class="ans s">例：a と b の値を入れかえる（3 と 5 が 5 と 3 になる）。</span></p>
+      <div class="rules"><div></div></div>
+    </div>
+
+    <div class="task"><span class="tno">課題 ①</span><div class="tbody">(01) を <code>a = 10</code>、(02) を <code>b = 4</code> に変えて、<b>先に予想を書いてから</b>動かす。予想：a = <span class="blank w1"><span class="ans">4</span></span>　b = <span class="blank w1"><span class="ans">10</span></span>。作品名 <b>01_じゅんじ</b></div></div>
+
+    <div class="ask"><p class="q">★ (03)〜(05) の 3 行の順番を入れかえると、結果はどうなるか。1 つ試して書こう。</p>
+      <p class="ex"><span class="ans s">例：(04) と (03) を入れかえると、b = 3 - 5 = -2 になり、入れかえにならない。順次の構造では、行の順番が結果を決める。</span></p>
+      <div class="rules"><div></div><div></div></div>
+    </div>
+
+    <div class="lesson"><span class="lbl">レッスン</span><span class="lbody">情報I のコース「日本語タブをたんけんしよう」<span class="path">（ヒントを見ながら、日本語タブの操作を練習する）</span></span><span class="chk">終わった <span class="chk-box">□<span class="ans chk-tick">✓</span></span></span></div>
+
+    <div class="teacher-note"><b>指導メモ</b>：トレース表は<b>必ず実行の前に</b>書かせる（予想が先）。値の変わらない欄も書かせ、「その行の後の値」を書く約束をそろえる。
+      (01) の b はまだ値が無いので「—」。入れかえは 2 つの値の和を使う方法で、ふつうは 3 つめの変数 <code>tmp</code> を使う（第 6 時の並べかえで再び出る）。早く終わった生徒には「<code>tmp</code> を使って同じことをするプログラム」を書かせる。</div>
+    <div class="foot-eval">
+      <div class="reflect"><span class="lbl">ふりかえり</span>　できた度 <span class="stars">1 ・ 2 ・ 3 ・ 4 ・ 5</span><div class="rules"><div></div></div></div>
+      <div class="teacher"><b>先生のチェック</b><div class="sp"></div></div>
+    </div>
+  </div>
+  <div class="foot">スモウルビー標準課題 高校 情報I「アルゴリズムとプログラミング」／ この資料は <b>CC0 1.0（パブリックドメイン）</b>です</div>
+</section>
+
+<!-- ===================================================================
+     2 ページ: 分岐（第 2 時）
+     =================================================================== -->
+<section class="sheet">
+  <div class="banner"><span class="unit">アルゴリズム</span>スモウルビー・オン・高校　情報I</div>
+  <div class="head">
+    <div class="num">2</div>
+    <div class="title">分岐と境目の値<span class="hour">（第 2 時）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <div class="goal"><span class="lbl">めあて</span>　条件によって処理を分けるプログラムを読み、<b>境目の値</b>で正しく動くかを確かめられる。</div>
+
+    <h2 class="sec">1. 入館料を決めるプログラム</h2>
+    <p class="lead">ある施設の入館料は、<b>12 歳以下は 500 円、65 歳以上は 800 円、それ以外は 1200 円</b>です。</p>
+    <div class="code-row w">
+<pre class="ja"><span class="ln">(01)</span>nenrei = 13
+<span class="ln">(02)</span>もし nenrei &lt; 13 ならば:
+<span class="ln">(03)</span>｜ ryoukin = 500
+<span class="ln">(04)</span>そうでなくもし nenrei &gt;= 65 ならば:
+<span class="ln">(05)</span>｜ ryoukin = 800
+<span class="ln">(06)</span>そうでなければ:
+<span class="ln">(07)</span>⎿ ryoukin = 1200
+<span class="ln">(08)</span>表示する(ryoukin)</pre>
+      <div>
+        <h3 class="sub" style="margin-top:0">2. (01) の値を変えて予想しよう</h3>
+        <table class="trace">
+          <tr><th>nenrei</th><th>通る行</th><th>予想</th><th>結果</th></tr>
+          <tr><td>8</td><td><span class="ans">(03)</span></td><td><span class="ans">500</span></td><td><span class="ans">500</span></td></tr>
+          <tr><td>12</td><td><span class="ans">(03)</span></td><td><span class="ans">500</span></td><td><span class="ans">500</span></td></tr>
+          <tr><td>13</td><td><span class="ans">(07)</span></td><td><span class="ans">1200</span></td><td><span class="ans">1200</span></td></tr>
+          <tr><td>64</td><td><span class="ans">(07)</span></td><td><span class="ans">1200</span></td><td><span class="ans">1200</span></td></tr>
+          <tr><td>65</td><td><span class="ans">(05)</span></td><td><span class="ans">800</span></td><td><span class="ans">800</span></td></tr>
+        </table>
+      </div>
+    </div>
+
+    <h2 class="sec">3. 境目の値を確かめよう</h2>
+    <p class="lead">上の表で、12 と 13、64 と 65 を選んだのはなぜか。<b>条件が変わる境目</b>を試すと、誤りを見つけやすい。</p>
+    <div class="ask"><p class="q">★ (02) を <code>nenrei &lt;= 13</code> と書きまちがえたとき、誤った料金になる年齢はいくつか。</p>
+      <p>（ <span class="ans-in"><span class="ans">13</span></span> ）歳　→　（ <span class="ans-in"><span class="ans">500</span></span> ）円になってしまう</p>
+    </div>
+    <div class="ask"><p class="q">★ (02)〜(05) の順番を入れかえ、先に「65 歳以上」を調べるようにしても、結果は変わらないか。理由も書こう。</p>
+      <p class="ex"><span class="ans s">例：変わらない。2 つの条件に両方あてはまる年齢が無いので、どちらを先に調べても同じ。重なる条件のときは、順番で結果が変わる。</span></p>
+      <div class="rules"><div></div><div></div></div>
+    </div>
+
+    <div class="task"><span class="tno">課題 ②</span><div class="tbody">「<b>6 歳以下は無料（0 円）</b>」を足す。どこに何行足すかを先に下に書き、境目の 6 と 7 で確かめる。作品名 <b>02_ぶんき</b></div></div>
+    <div class="write sm"><p class="ex"><span class="ans s">例：(02) の前に「もし nenrei &lt;= 6 ならば: ryoukin = 0」を置き、(02) を「そうでなくもし nenrei &lt; 13 ならば:」にする。6 → 0 円、7 → 500 円。</span></p></div>
+
+    <div class="lesson"><span class="lbl">レッスン</span><span class="lbody">情報I のコース「順に・もし・くり返し」の前半</span><span class="chk">終わった <span class="chk-box">□<span class="ans chk-tick">✓</span></span></span></div>
+
+    <div class="teacher-note"><b>指導メモ</b>：日本語タブの「問題の約束」は既定のままでよい。<code>&lt;</code> と <code>&lt;=</code> の取りちがえは、共通テストの形の問題でもよく問われる。
+      「通る行」の欄で、<b>そうでなくもし は前の条件が偽のときだけ調べる</b>ことを確かめさせる。課題②は、「無料」の条件を後ろに置くと 500 円の条件に先に当たってしまうことに気づかせたい（境目の 6 で確かめると分かる）。</div>
+    <div class="foot-eval">
+      <div class="reflect"><span class="lbl">ふりかえり</span>　できた度 <span class="stars">1 ・ 2 ・ 3 ・ 4 ・ 5</span><div class="rules"><div></div></div></div>
+      <div class="teacher"><b>先生のチェック</b><div class="sp"></div></div>
+    </div>
+  </div>
+  <div class="foot">スモウルビー標準課題 高校 情報I「アルゴリズムとプログラミング」／ この資料は <b>CC0 1.0（パブリックドメイン）</b>です</div>
+</section>
+
+<!-- ===================================================================
+     3 ページ: 反復と Ruby（第 3 時）
+     =================================================================== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">アルゴリズム</span>スモウルビー・オン・高校　情報I</div>
+  <div class="head">
+    <div class="num">3</div>
+    <div class="title">反復の 2 つの書き方と Ruby<span class="hour">（第 3 時）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <div class="goal"><span class="lbl">めあて</span>　数える繰り返しと条件の繰り返しを書きかえ、<b>初期化</b>と<b>増分</b>を置く場所を説明できる。</div>
+
+    <h2 class="sec">1. 1 から 5 までの合計（数える繰り返し）</h2>
+    <div class="code-row">
+<pre class="ja"><span class="ln">(01)</span>goukei = 0
+<span class="ln">(02)</span>i を 1 から 5 まで 1 ずつ増やしながら繰り返す:
+<span class="ln">(03)</span>⎿ goukei = goukei + i
+<span class="ln">(04)</span>表示する(goukei)</pre>
+      <table class="trace">
+        <tr><th>回</th><th>i</th><th>(03) の後の goukei</th></tr>
+        <tr><td>1</td><td><span class="ans">1</span></td><td><span class="ans">1</span></td></tr>
+        <tr><td>2</td><td><span class="ans">2</span></td><td><span class="ans">3</span></td></tr>
+        <tr><td>3</td><td><span class="ans">3</span></td><td><span class="ans">6</span></td></tr>
+        <tr><td>4</td><td><span class="ans">4</span></td><td><span class="ans">10</span></td></tr>
+        <tr><td>5</td><td><span class="ans">5</span></td><td><span class="ans">15</span></td></tr>
+      </table>
+    </div>
+
+    <h2 class="sec">2. 同じことを条件の繰り返しで書こう（空欄を埋める）</h2>
+    <div class="code-row">
+<pre class="ja"><span class="ln">(01)</span>goukei = 0
+<span class="ln">(02)</span>i = <span class="bl"><span class="ans">1</span></span>
+<span class="ln">(03)</span><span class="bl"><span class="ans">i &lt;= 5</span></span> の間繰り返す:
+<span class="ln">(04)</span>｜ goukei = goukei + i
+<span class="ln">(05)</span>⎿ <span class="bl"><span class="ans">i = i + 1</span></span>
+<span class="ln">(06)</span>表示する(goukei)</pre>
+      <div>
+        <p><b>初期化</b>（はじめの値を入れる）は（ <span class="ans-in"><span class="ans">(02)</span></span> ）行め、<b>増分</b>（次の値へ進める）は（ <span class="ans-in"><span class="ans">(05)</span></span> ）行め。</p>
+        <p class="note">数える繰り返しでは、この 2 つを 1 行にまとめて書いている。</p>
+      </div>
+    </div>
+    <div class="ask"><p class="q">★ 次のように置きまちがえると、どうなるか。予想してから試そう。</p>
+      <table>
+        <tr><th style="width:62mm">置きまちがい</th><th>どうなるか</th></tr>
+        <tr><td>(02) の <code>i = 1</code> を繰り返しの中（(04) の前）に入れる</td><td><span class="ans s">毎回 i が 1 に戻るので、終わらない（無限ループ）。止めるボタンで止める</span></td></tr>
+        <tr><td>(05) を (04) の前に入れる</td><td><span class="ans s">2 + 3 + 4 + 5 + 6 = 20 になる（足す前に進めてしまう）</span></td></tr>
+      </table>
+    </div>
+
+    <h2 class="sec">3. ルビータブで Ruby を見よう</h2>
+    <p class="lead">日本語タブで書いたまま、<b>「Ruby」タブ</b>を開く。おおよそ次のような Ruby になっている（変数の前に <code>@</code> が付く）。</p>
+<pre class="ruby">@goukei = 0
+@i = 1
+while @i &lt;= 5
+  @goukei = @goukei + @i
+  @i = @i + 1
+end
+console.puts(@goukei)</pre>
+    <div class="ask"><p class="q">★ 日本語の表記と Ruby で、同じ意味のところを線で結ぶつもりで、対応を 2 つ書こう。</p>
+      <p class="ex"><span class="ans s">例：「の間繰り返す:」と「while」／字下げで終わる所と「end」／「表示する」と「console.puts」</span></p>
+      <div class="rules"><div></div></div>
+    </div>
+
+    <div class="task"><span class="tno">課題 ③</span><div class="tbody"><b>1 から 100 までの偶数の合計</b>を、2 つの書き方の両方で作る。答え（ <span class="ans-in"><span class="ans">2550</span></span> ）。作品名 <b>03_くりかえし</b></div></div>
+
+    <div class="teacher-note"><b>指導メモ</b>：共通テストの形の問題では、数える繰り返しを条件の繰り返しに書きかえさせる問いが出る。初期化と増分の置き場所は、<b>空欄にして問う</b>のが定番。
+      課題③は「2 から 100 まで 2 ずつ増やす」でも「もし i % 2 == 0 ならば」でもよい。両方の書き方が出たら、比べて<b>繰り返す回数</b>の違い（50 回と 100 回）を話題にすると第 6 時につながる。無限ループは止めるボタンで止められることを先に見せておく。</div>
+    <div class="foot-eval">
+      <div class="reflect"><span class="lbl">ふりかえり</span>　できた度 <span class="stars">1 ・ 2 ・ 3 ・ 4 ・ 5</span><div class="rules"><div></div></div></div>
+      <div class="teacher"><b>先生のチェック</b><div class="sp"></div></div>
+    </div>
+  </div>
+  <div class="foot">スモウルビー標準課題 高校 情報I「アルゴリズムとプログラミング」／ この資料は <b>CC0 1.0（パブリックドメイン）</b>です</div>
+</section>
+
+<!-- ===================================================================
+     4 ページ: 配列（第 4 時）
+     =================================================================== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">アルゴリズム</span>スモウルビー・オン・高校　情報I</div>
+  <div class="head">
+    <div class="num">4</div>
+    <div class="title">配列で合計・平均・最大の値の添字<span class="hour">（第 4 時）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <div class="goal"><span class="lbl">めあて</span>　配列の要素を繰り返しで調べ、合計・平均と、<b>最大の値がある添字</b>を求められる。</div>
+
+    <h2 class="sec">1. 添字の始まりは「問題の約束」で決まる</h2>
+    <p class="lead">配列 <code>Tokuten</code> に 5 人の得点が入っている。この単元の配列は、<b>添字が 1 から始まる</b>約束にする（日本語タブの「問題の約束」で選ぶと、冒頭に 1 行目のコメントが入る）。</p>
+    <table>
+      <tr><th style="width:22mm">添字</th><td style="text-align:center">1</td><td style="text-align:center">2</td><td style="text-align:center">3</td><td style="text-align:center">4</td><td style="text-align:center">5</td></tr>
+      <tr><th>Tokuten</th><td style="text-align:center">62</td><td style="text-align:center">85</td><td style="text-align:center">70</td><td style="text-align:center">85</td><td style="text-align:center">54</td></tr>
+    </table>
+
+    <h2 class="sec">2. 合計と平均（空欄を埋める）</h2>
+<pre class="ja"><span class="ln">(01)</span># すべての配列の添字は 1 から始まる。
+<span class="ln">(02)</span>Tokuten = [62, 85, 70, 85, 54]
+<span class="ln">(03)</span>goukei = 0
+<span class="ln">(04)</span>i を 1 から <span class="bl"><span class="ans">要素数(Tokuten)</span></span> まで 1 ずつ増やしながら繰り返す:
+<span class="ln">(05)</span>⎿ goukei = goukei + <span class="bl"><span class="ans">Tokuten[i]</span></span>
+<span class="ln">(06)</span>表示する(goukei / 要素数(Tokuten))</pre>
+    <p>合計は（ <span class="ans-in"><span class="ans">356</span></span> ）、表示される平均は（ <span class="ans-in"><span class="ans">71.2</span></span> ）。</p>
+
+    <h2 class="sec">3. 最大の値がある添字</h2>
+    <div class="code-row w">
+<pre class="ja"><span class="ln">(01)</span># すべての配列の添字は 1 から始まる。
+<span class="ln">(02)</span>Tokuten = [62, 85, 70, 85, 54]
+<span class="ln">(03)</span>saidai = 1
+<span class="ln">(04)</span>i を 2 から 要素数(Tokuten) まで 1 ずつ増やしながら繰り返す:
+<span class="ln">(05)</span>｜ もし Tokuten[i] &gt; Tokuten[saidai] ならば:
+<span class="ln">(06)</span>⎿ ⎿ saidai = i
+<span class="ln">(07)</span>表示する(saidai)</pre>
+      <table class="trace">
+        <tr><th>i</th><th>(05) は</th><th>saidai</th></tr>
+        <tr><td>2</td><td><span class="ans">真</span></td><td><span class="ans">2</span></td></tr>
+        <tr><td>3</td><td><span class="ans">偽</span></td><td><span class="ans">2</span></td></tr>
+        <tr><td>4</td><td><span class="ans">偽</span></td><td><span class="ans">2</span></td></tr>
+        <tr><td>5</td><td><span class="ans">偽</span></td><td><span class="ans">2</span></td></tr>
+      </table>
+    </div>
+    <p class="note"><code>saidai</code> には<b>値</b>ではなく<b>添字</b>を入れている。最大の値そのものは <code>Tokuten[saidai]</code> で取り出せる。</p>
+    <div class="ask"><p class="q">★ 85 点が 2 人いる。<b>後ろの人（添字 4）</b>を表示するには、(05) をどう変えるか。</p>
+      <p>(05) の <code>&gt;</code> を（ <span class="ans-in"><span class="ans">&gt;=</span></span> ）にする。表示は（ <span class="ans-in"><span class="ans">4</span></span> ）。</p>
+    </div>
+    <div class="ask"><p class="q">★ (03) を <code>saidai = 0</code> にすると、どうなるか。理由も書こう。</p>
+      <p class="ex"><span class="ans s">例：添字は 1 から始まるので Tokuten[0] は無い。比べる相手が無くなって正しく動かない（スモウルビーは注意を出す）。</span></p>
+      <div class="rules"><div></div></div>
+    </div>
+
+    <div class="task"><span class="tno">課題 ④</span><div class="tbody"><b>最小の値の添字</b>を求めるプログラムを作り、同じ値のときは前の人を出すようにする。作品名 <b>04_はいれつ</b></div></div>
+
+    <div class="lesson"><span class="lbl">レッスン</span><span class="lbody">情報I のコース「配列で合計・平均・最大・最小」</span><span class="chk">終わった <span class="chk-box">□<span class="ans chk-tick">✓</span></span></span></div>
+
+    <div class="teacher-note"><b>指導メモ</b>：共通テストの形の問題では、添字が 1 から始まる 1 次元の配列と、<b>最小（最大）の値の添字</b>が続けて問われている。値と添字の取りちがえが多いので、トレース表の saidai に「値ではなく番号」を書かせる。
+      <code>/</code> は小数まで出る。整数の商は <code>÷</code>。課題④は (05) の <code>&gt;</code> を <code>&lt;</code> にするだけでよい（同じ値で前の人のまま＝<code>&lt;=</code> にしない）。</div>
+    <div class="foot-eval">
+      <div class="reflect"><span class="lbl">ふりかえり</span>　できた度 <span class="stars">1 ・ 2 ・ 3 ・ 4 ・ 5</span><div class="rules"><div></div></div></div>
+      <div class="teacher"><b>先生のチェック</b><div class="sp"></div></div>
+    </div>
+  </div>
+  <div class="foot">スモウルビー標準課題 高校 情報I「アルゴリズムとプログラミング」／ この資料は <b>CC0 1.0（パブリックドメイン）</b>です</div>
+</section>
+
+<!-- ===================================================================
+     5 ページ: 1 つ前の要素と探す（第 5 時）
+     =================================================================== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">アルゴリズム</span>スモウルビー・オン・高校　情報I</div>
+  <div class="head">
+    <div class="num">5</div>
+    <div class="title">1 つ前の要素を使う・探す<span class="hour">（第 5 時）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <div class="goal"><span class="lbl">めあて</span>　<code>X[i - 1]</code> のように 1 つ前の要素を使う式と、<code>and</code> で途中で止める条件の繰り返しが読める。</div>
+
+    <h2 class="sec">1. 前の日より気温が上がった日を数える</h2>
+    <div class="code-row w">
+<pre class="ja"><span class="ln">(01)</span># すべての配列の添字は 1 から始まる。
+<span class="ln">(02)</span>Kion = [12, 15, 14, 18, 21, 19]
+<span class="ln">(03)</span>kazu = 0
+<span class="ln">(04)</span>i を 2 から 要素数(Kion) まで 1 ずつ増やしながら繰り返す:
+<span class="ln">(05)</span>｜ もし Kion[i] &gt; Kion[i - 1] ならば:
+<span class="ln">(06)</span>⎿ ⎿ kazu = kazu + 1
+<span class="ln">(07)</span>表示する(kazu)</pre>
+      <table class="trace">
+        <tr><th>i</th><th>Kion[i - 1]</th><th>Kion[i]</th><th>kazu</th></tr>
+        <tr><td>2</td><td><span class="ans">12</span></td><td><span class="ans">15</span></td><td><span class="ans">1</span></td></tr>
+        <tr><td>3</td><td><span class="ans">15</span></td><td><span class="ans">14</span></td><td><span class="ans">1</span></td></tr>
+        <tr><td>4</td><td><span class="ans">14</span></td><td><span class="ans">18</span></td><td><span class="ans">2</span></td></tr>
+        <tr><td>5</td><td><span class="ans">18</span></td><td><span class="ans">21</span></td><td><span class="ans">3</span></td></tr>
+        <tr><td>6</td><td><span class="ans">21</span></td><td><span class="ans">19</span></td><td><span class="ans">3</span></td></tr>
+      </table>
+    </div>
+    <div class="ask"><p class="q">★ (04) を「i を 1 から」にすると、どうなるか。</p>
+      <p class="ex"><span class="ans s">例：i が 1 のとき Kion[0] を読むことになるが、添字は 1 から始まるので無い。1 つ前を使うときは 2 から始める。</span></p>
+      <div class="rules"><div></div></div>
+    </div>
+
+    <h2 class="sec">2. 探す（線形探索）</h2>
+    <p class="lead">配列 <code>Kion</code> の中から、<code>sagasu</code> と同じ値が<b>はじめて出てくる添字</b>を探す。</p>
+    <div class="code-row w">
+<pre class="ja"><span class="ln">(01)</span># すべての配列の添字は 1 から始まる。
+<span class="ln">(02)</span>Kion = [12, 15, 14, 18, 21, 19]
+<span class="ln">(03)</span>sagasu = 21
+<span class="ln">(04)</span>i = 1
+<span class="ln">(05)</span>i &lt;= 要素数(Kion) and Kion[i] != sagasu の間繰り返す:
+<span class="ln">(06)</span>⎿ i = i + 1
+<span class="ln">(07)</span>もし i &lt;= 要素数(Kion) ならば:
+<span class="ln">(08)</span>｜ 表示する(i)
+<span class="ln">(09)</span>そうでなければ:
+<span class="ln">(10)</span>⎿ 表示する("見つからない")</pre>
+      <div>
+        <p>(06) が実行される回数は（ <span class="ans-in"><span class="ans">4</span></span> ）回、表示は（ <span class="ans-in"><span class="ans">5</span></span> ）。</p>
+        <p><code>sagasu = 30</code> のとき、(06) は（ <span class="ans-in"><span class="ans">6</span></span> ）回、表示は（ <span class="ans-in"><span class="ans s">見つからない</span></span> ）。</p>
+      </div>
+    </div>
+    <div class="ask"><p class="q">★ (05) の <code>and</code> の左右を入れかえると困るのはなぜか。</p>
+      <p class="ex"><span class="ans s">例：and は左が偽なら右を調べない。入れかえると、i が 7 になったとき先に Kion[7]（無い要素）を読んでしまう。</span></p>
+      <div class="rules"><div></div></div>
+    </div>
+
+    <div class="task"><span class="tno">課題 ⑤</span><div class="tbody">気温が<b>前の日より 3 度以上</b>上がった日の添字をすべて表示する。作品名 <b>05_さがす</b>　表示：<span class="blank w3"><span class="ans s">2 と 4 と 5</span></span></div></div>
+
+    <div class="teacher-note"><b>指導メモ</b>：1 つ前の要素を使う式（<code>X[i - 1]</code>）と、<code>and</code> で途中で止める条件の繰り返しへの書きかえは、共通テストの形の問題で問われている。課題⑤は (05) を <code>Kion[i] - Kion[i - 1] &gt;= 3</code> にして (06) で i を表示する。差は 3・-1・4・3・-2 なので、答えは 2・4・5。<b>「3 度以上」は <code>&gt;= 3</code></b> で、<code>&gt; 3</code> と取りちがえると 4 だけになる。境目の値の確かめ（第 2 時）を思い出させる。</div>
+    <div class="foot-eval">
+      <div class="reflect"><span class="lbl">ふりかえり</span>　できた度 <span class="stars">1 ・ 2 ・ 3 ・ 4 ・ 5</span><div class="rules"><div></div></div></div>
+      <div class="teacher"><b>先生のチェック</b><div class="sp"></div></div>
+    </div>
+  </div>
+  <div class="foot">スモウルビー標準課題 高校 情報I「アルゴリズムとプログラミング」／ この資料は <b>CC0 1.0（パブリックドメイン）</b>です</div>
+</section>
+
+<!-- ===================================================================
+     6 ページ: 並べる・実行回数（第 6 時）
+     =================================================================== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">アルゴリズム</span>スモウルビー・オン・高校　情報I</div>
+  <div class="head">
+    <div class="num">6</div>
+    <div class="title">並べる・実行回数をくらべる<span class="hour">（第 6 時）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <div class="goal"><span class="lbl">めあて</span>　二重の繰り返しで並べかえるプログラムを読み、データの数と<b>実行回数</b>の関係を説明できる。</div>
+
+    <h2 class="sec">1. まず手で並べよう</h2>
+    <p class="lead">カード 4 枚（4・2・5・1）を、<b>となりどうしを比べて、大きいほうを右へ</b>のルールだけで、小さい順に並べる。比べた回数を数える。</p>
+    <p>比べた回数（ <span class="ans-in"><span class="ans">6</span></span> ）回</p>
+
+    <h2 class="sec">2. プログラムで並べよう（交換法）</h2>
+<pre class="ja"><span class="ln">(01)</span># すべての配列の添字は 1 から始まる。
+<span class="ln">(02)</span>Data = [4, 2, 5, 1]
+<span class="ln">(03)</span>kaisuu = 0
+<span class="ln">(04)</span>i を 1 から 要素数(Data) - 1 まで 1 ずつ増やしながら繰り返す:
+<span class="ln">(05)</span>｜ j を 1 から 要素数(Data) - i まで 1 ずつ増やしながら繰り返す:
+<span class="ln">(06)</span>｜ ｜ kaisuu = kaisuu + 1
+<span class="ln">(07)</span>｜ ｜ もし Data[j] &gt; Data[j + 1] ならば:
+<span class="ln">(08)</span>｜ ｜ ｜ tmp = Data[j]
+<span class="ln">(09)</span>｜ ｜ ｜ Data[j] = Data[j + 1]
+<span class="ln">(10)</span>⎿ ⎿ ⎿ Data[j + 1] = tmp
+<span class="ln">(11)</span>表示する(Data)
+<span class="ln">(12)</span>表示する(kaisuu)</pre>
+    <table class="trace" style="margin-top:1.2mm">
+        <tr><th>i</th><th>内側が終わった後の Data</th></tr>
+        <tr><td>1</td><td><span class="ans">[2, 4, 1, 5]</span></td></tr>
+        <tr><td>2</td><td><span class="ans">[2, 1, 4, 5]</span></td></tr>
+        <tr><td>3</td><td><span class="ans">[1, 2, 4, 5]</span></td></tr>
+      </table>
+    <p>i = 1 のとき (06) は（ <span class="ans-in"><span class="ans">3</span></span> ）回、i = 2 のとき（ <span class="ans-in"><span class="ans">2</span></span> ）回、i = 3 のとき（ <span class="ans-in"><span class="ans">1</span></span> ）回。合計（ <span class="ans-in"><span class="ans">6</span></span> ）回。</p>
+
+    <h2 class="sec">3. データの数を増やすと、回数はどうなるか</h2>
+    <table>
+      <tr><th style="width:36mm">要素数</th><th>4</th><th>10</th><th>100</th><th>n</th></tr>
+      <tr><th>(06) の回数（予想）</th><td style="text-align:center"><span class="ans">6</span></td><td style="text-align:center"><span class="ans">45</span></td><td style="text-align:center"><span class="ans">4950</span></td><td style="text-align:center"><span class="ans">n(n - 1) ÷ 2</span></td></tr>
+    </table>
+    <div class="ask"><p class="q">★ 要素数が 10 倍になると、回数はおよそ何倍になるか。そう考えた理由も書こう。</p>
+      <p class="ex"><span class="ans s">例：およそ 100 倍。外側も内側もデータの数に比例して増えるので、回数は数の 2 乗に比例する。</span></p>
+      <div class="rules"><div></div></div>
+    </div>
+
+    <div class="task"><span class="tno">課題 ⑥</span><div class="tbody">(02) を 10 個の値にして動かし、kaisuu が予想どおりかを確かめる。<b>すでに並んでいる</b>ときも回数は同じか。作品名 <b>06_ならべる</b>　<span class="ans s">同じ（このプログラムは並び方によらず比べる）</span></div></div>
+
+    <div class="lesson"><span class="lbl">レッスン</span><span class="lbody">情報I のコース「探す・並べる・くらべる」</span><span class="chk">終わった <span class="chk-box">□<span class="ans chk-tick">✓</span></span></span></div>
+
+    <div class="teacher-note"><b>指導メモ</b>：小学校・中学校で「手で並べる」活動をした生徒は、それを思い出させてから入る。二重の繰り返しと<b>実行回数</b>は共通テストの形の問題で続けて問われている。
+      (06) の回数は「手で数える」ことを先にさせ、表示した kaisuu で照らし合わせる。早く終わった生徒には「1 回も交換しなかったら止める」改良（条件の繰り返しへの書きかえ）を考えさせる。</div>
+    <div class="foot-eval">
+      <div class="reflect"><span class="lbl">ふりかえり</span>　できた度 <span class="stars">1 ・ 2 ・ 3 ・ 4 ・ 5</span><div class="rules"><div></div></div></div>
+      <div class="teacher"><b>先生のチェック</b><div class="sp"></div></div>
+    </div>
+  </div>
+  <div class="foot">スモウルビー標準課題 高校 情報I「アルゴリズムとプログラミング」／ この資料は <b>CC0 1.0（パブリックドメイン）</b>です</div>
+</section>
+
+<!-- ===================================================================
+     7 ページ: 関数とテスト（第 7 時）
+     =================================================================== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">アルゴリズム</span>スモウルビー・オン・高校　情報I</div>
+  <div class="head">
+    <div class="num">7</div>
+    <div class="title">関数で整理し、テストで確かめる<span class="hour">（第 7 時）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <div class="goal"><span class="lbl">めあて</span>　処理を関数にまとめ、<b>期待する値と比べるテスト</b>で正しさを確かめられる。</div>
+
+    <h2 class="sec">1. 平均を返す関数</h2>
+    <p class="lead">問題文に「<b>平均(Data) は、配列 Data の値の平均を返す関数である</b>」と書いてあることがある。スモウルビーでは、そうした<b>用意された関数</b>を自分で定義して動かせる。</p>
+    <div class="code-row w">
+<pre class="ja"><span class="ln">(01)</span># すべての配列の添字は 1 から始まる。
+<span class="ln">(02)</span>関数 heikin(Data):
+<span class="ln">(03)</span>｜ goukei = 0
+<span class="ln">(04)</span>｜ i を 1 から 要素数(Data) まで 1 ずつ増やしながら繰り返す:
+<span class="ln">(05)</span>｜ ⎿ goukei = goukei + Data[i]
+<span class="ln">(06)</span>⎿ goukei / 要素数(Data) を返す
+<span class="ln">(07)</span>表示する(heikin([2, 4, 6]))</pre>
+      <div>
+        <p>引数は（ <span class="ans-in"><span class="ans">Data</span></span> ）、戻り値は（ <span class="ans-in"><span class="ans s">goukei / 要素数(Data)</span></span> ）。</p>
+        <p class="note">関数にすると、同じ処理を何度でも、ちがうデータで使える。</p>
+      </div>
+    </div>
+
+    <h2 class="sec">2. テストの表を作ろう（期待する値を先に書く）</h2>
+    <table>
+      <tr><th style="width:30mm">入力</th><th style="width:24mm">期待する値</th><th style="width:24mm">結果</th><th>合っていたか・気づいたこと</th></tr>
+      <tr><td>[2, 4, 6]</td><td style="text-align:center"><span class="ans">4</span></td><td style="text-align:center"><span class="ans">4</span></td><td><span class="ans s">合っていた</span></td></tr>
+      <tr><td>[5]</td><td style="text-align:center"><span class="ans">5</span></td><td style="text-align:center"><span class="ans">5</span></td><td><span class="ans s">1 個でも動く</span></td></tr>
+      <tr><td>[1, 2]</td><td style="text-align:center"><span class="ans">1.5</span></td><td style="text-align:center"><span class="ans">1.5</span></td><td><span class="ans s">小数になる（÷ だと 1 になる）</span></td></tr>
+      <tr><td>[ ]（空）</td><td style="text-align:center"><span class="ans">—</span></td><td style="text-align:center"><span class="ans s">0 で割る</span></td><td><span class="ans s">要素数が 0 で割り算できない。決めておく必要がある</span></td></tr>
+    </table>
+    <div class="ask"><p class="q">★ 空の配列のときに 0 を返すようにするには、関数のどこに何を足すか。</p>
+      <p class="ex"><span class="ans s">例：(03) の前に「もし 要素数(Data) == 0 ならば: 0 を返す」を足す。</span></p>
+      <div class="rules"><div></div></div>
+    </div>
+
+    <h2 class="sec">3. 自分で関数を作る</h2>
+    <div class="task"><span class="tno">課題 ⑦</span><div class="tbody">「<b>差分(a, b) は、a と b の差（大きいほうから小さいほうを引いた値）を返す</b>」関数を定義し、テストの表を 3 行以上作って確かめる。作品名 <b>07_かんすう</b></div></div>
+    <table>
+      <tr><th style="width:30mm">入力</th><th style="width:24mm">期待する値</th><th style="width:24mm">結果</th><th>テストした理由</th></tr>
+      <tr><td style="height:7mm"><span class="ans s">差分(7, 3)</span></td><td style="text-align:center"><span class="ans">4</span></td><td style="text-align:center"><span class="ans">4</span></td><td><span class="ans s">ふつうの場合</span></td></tr>
+      <tr><td style="height:7mm"><span class="ans s">差分(3, 7)</span></td><td style="text-align:center"><span class="ans">4</span></td><td style="text-align:center"><span class="ans">4</span></td><td><span class="ans s">順番が逆の場合</span></td></tr>
+      <tr><td style="height:7mm"><span class="ans s">差分(5, 5)</span></td><td style="text-align:center"><span class="ans">0</span></td><td style="text-align:center"><span class="ans">0</span></td><td><span class="ans s">境目（同じ値）</span></td></tr>
+    </table>
+
+    <div class="lesson"><span class="lbl">レッスン</span><span class="lbody">情報I のコース「関数で整理し、テストで確かめる」</span><span class="chk">終わった <span class="chk-box">□<span class="ans chk-tick">✓</span></span></span></div>
+
+    <div class="teacher-note"><b>指導メモ</b>：共通テストの形の問題では「問題文で用意された関数」が出る。定義されていない関数を呼ぶと、スモウルビーは「関数 差分(…): で定義してください」と案内するので、それを手がかりに定義させる。
+      テストは<b>期待する値を先に</b>書かせる（第 1 時の「予想が先」と同じ）。テストの理由に「ふつう・逆・境目・空」が書けていれば、テストを設計する力が見られる。関数の引数には代入できない（ほかの変数に写す）ことにも触れる。</div>
+    <div class="foot-eval">
+      <div class="reflect"><span class="lbl">ふりかえり</span>　できた度 <span class="stars">1 ・ 2 ・ 3 ・ 4 ・ 5</span><div class="rules"><div></div></div></div>
+      <div class="teacher"><b>先生のチェック</b><div class="sp"></div></div>
+    </div>
+  </div>
+  <div class="foot">スモウルビー標準課題 高校 情報I「アルゴリズムとプログラミング」／ この資料は <b>CC0 1.0（パブリックドメイン）</b>です</div>
+</section>
+
+<!-- ===================================================================
+     8 ページ: 乱数とシミュレーション・単元のまとめ（第 8 時）
+     =================================================================== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">アルゴリズム</span>スモウルビー・オン・高校　情報I</div>
+  <div class="head">
+    <div class="num">8</div>
+    <div class="title">乱数でシミュレーション・まとめ<span class="hour">（第 8 時）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <div class="goal"><span class="lbl">めあて</span>　乱数でさいころを何回も振るシミュレーションをし、<b>回数を変えて結果を比べられる</b>。</div>
+
+    <h2 class="sec">1. さいころを 600 回振る</h2>
+    <div class="code-row w">
+<pre class="ja"><span class="ln">(01)</span># すべての配列の添字は 1 から始まる。
+<span class="ln">(02)</span>Kaisuu = [0, 0, 0, 0, 0, 0]
+<span class="ln">(03)</span>kai = 600
+<span class="ln">(04)</span>k を 1 から kai まで 1 ずつ増やしながら繰り返す:
+<span class="ln">(05)</span>｜ me = 乱数(1..6)
+<span class="ln">(06)</span>⎿ Kaisuu[me] = Kaisuu[me] + 1
+<span class="ln">(07)</span>表示する(Kaisuu)</pre>
+      <div>
+        <p><code>乱数(1..6)</code> は、1 以上 6 以下の整数を 1 つ返す。</p>
+        <p>(06) では、出た目（ <span class="ans-in"><span class="ans">me</span></span> ）を<b>添字</b>にして、その目の回数を 1 増やしている。</p>
+      </div>
+    </div>
+    <table>
+      <tr><th style="width:30mm">kai（振る回数）</th><th>予想</th><th>結果（1 の目〜6 の目）</th><th style="width:30mm">気づいたこと</th></tr>
+      <tr><td>60</td><td><span class="ans s">各 10 回くらい</span></td><td><span class="ans s">例：[7, 13, 9, 12, 8, 11]</span></td><td><span class="ans s">ばらつきが大きい</span></td></tr>
+      <tr><td>600</td><td><span class="ans s">各 100 回くらい</span></td><td><span class="ans s">例：[96, 104, 99, 101, 108, 92]</span></td><td><span class="ans s">近づいてきた</span></td></tr>
+      <tr><td>6000</td><td><span class="ans s">各 1000 回くらい</span></td><td><span class="ans s">例：[1003, 987, 1012, 995, 1009, 994]</span></td><td><span class="ans s">割合はほぼ 1/6</span></td></tr>
+    </table>
+    <div class="ask"><p class="q">★ 回数を増やすと、結果はどう変わったか。<b>実際にさいころを振る</b>のとくらべて、シミュレーションのよいところと注意することを書こう。</p>
+      <p class="ex"><span class="ans s">例：回数を増やすほど、それぞれの割合が 1/6 に近づいた。何千回でもすぐ試せるのがよい。ただし、モデル（どの目も同じ確率）が現実と合っていないと、結果も現実と合わない。</span></p>
+      <div class="rules"><div></div><div></div></div>
+    </div>
+    <div class="task"><span class="tno">課題 ⑧</span><div class="tbody">さいころを <b>2 つ</b>振って、目の<b>和</b>（2〜12）の回数を数える。どの和がいちばん多いかを予想してから試す。作品名 <b>08_らんすう</b>　予想・結果：<span class="blank w3"><span class="ans s">7 がいちばん多い</span></span></div></div>
+
+    <h2 class="sec">2. 単元のまとめ</h2>
+    <div class="ask"><p class="q">★ 0 ページの「単元のめあて」を見返そう。この単元で、<b>動かす前に結果を予想する</b>ことは、どう役に立ったか。</p>
+      <p class="ex"><span class="ans s">例：第 5 時で、予想と違ったとき、トレース表で (04) の始まりが原因だと分かった。予想を先に書くと、どこから違ったかが分かる。</span></p>
+      <div class="rules"><div></div><div></div></div>
+    </div>
+    <p>この単元の自己評価：できた度 <span class="stars">1 ・ 2 ・ 3 ・ 4 ・ 5</span>　　いちばん分かるようになったこと：<span class="blank w4"><span class="ans s">例：最大の値の添字の求め方</span></span></p>
+
+    <div class="teacher-note"><b>指導メモ</b>：乱数を使うと結果が毎回変わるので、<b>結果の例は班で違ってよい</b>。比べる観点は「回数を増やすと割合が近づく」こと。課題⑧は配列の要素を 11 個（または 12 個）にして、添字を和にする。7 が多いことは、組み合わせの数（6 通り）で説明させるとよい。
+      このページのまとめは、ルーブリックの「主体的に学習に取り組む態度」の材料になる。</div>
+    <div class="foot-eval">
+      <div class="reflect"><span class="lbl">ふりかえり</span>　できた度 <span class="stars">1 ・ 2 ・ 3 ・ 4 ・ 5</span><div class="rules"><div></div></div></div>
+      <div class="teacher"><b>先生のチェック</b><div class="sp"></div></div>
+    </div>
+  </div>
+  <div class="foot">スモウルビー標準課題 高校 情報I「アルゴリズムとプログラミング」／ この資料は <b>CC0 1.0（パブリックドメイン）</b>です</div>
+</section>
+
+</body>
+</html>
