@@ -99,7 +99,7 @@ button.btn{font-family:inherit;cursor:pointer}
 .copied{font-size:12px;font-weight:700;color:#0A8562;margin:0;padding:0 10px}.copied:empty{display:none}
 .copied.warn{background:#FEF3E5;color:#7A4D1F;font-weight:400;padding:6px 10px;overflow-wrap:anywhere}
 .mail pre{margin:0;padding:12px 14px;font:13px/1.6 Menlo,Consolas,"Noto Sans JP",monospace;white-space:pre-wrap;max-height:360px;overflow:auto}
-@media print{button,a.btn,.mail-btns,.copied,.entry,.card-foot,.swipe{display:none}.mail pre{max-height:none}.chip input:not(:checked)+span{display:none}.head{-webkit-print-color-adjust:exact;print-color-adjust:exact}.toc{display:none}.cards{display:block}.card{break-inside:avoid;margin:0 0 8px}}
+@media print{button,a.btn,.mail-btns,.copied,.entry,.card-foot,.swipe{display:none}.mail pre{max-height:none}.chip input:not(:checked)+span{display:none}.head{-webkit-print-color-adjust:exact;print-color-adjust:exact}.toc{display:none}.cards{display:block}.card{break-inside:avoid;margin:0 0 8px}.scroll{overflow:visible}table.net,.hosts{min-width:0}.hosts{font-size:11px}.hosts th{font-size:11px}.hosts code{font-size:10px}.hosts th,.hosts td{padding:5px 4px}.hosts .use{min-width:8em}.hosts .pill{font-size:10px;padding:1px 6px}.hosts td.nowrap:has(.word){white-space:normal}.hosts .word{white-space:nowrap}}
 </style>
 </head>
 <body>
@@ -153,8 +153,8 @@ button.btn{font-family:inherit;cursor:pointer}
 <p class="lbl swipe" hidden>表は横に動かせます →</p>
 <div class="scroll"><table class="hosts">
 <tr><th scope="col">宛先（ホスト名）</th><th scope="col">方式</th><th scope="col">ポート</th><th scope="col">何に使うか</th></tr>
-<tr><td><code class="host">graphql.api.smalruby.app</code></td><td class="nowrap">HTTPS・WebSocket（wss）</td><td class="nowrap">443</td><td class="use">メッシュの通信</td></tr>
-<tr><td><code class="host">api.smalruby.app</code></td><td class="nowrap">HTTPS</td><td class="nowrap">443</td><td class="use">学校のネットワークから、つながる範囲（ドメイン）を決める</td></tr>
+<tr><td><code class="host">graphql.api.smalruby.app</code></td><td class="nowrap"><span class="word">HTTPS・</span><wbr><span class="word">WebSocket</span><wbr><span class="word">（wss）</span></td><td class="nowrap"><span class="word">443</span></td><td class="use">メッシュの通信</td></tr>
+<tr><td><code class="host">api.smalruby.app</code></td><td class="nowrap"><span class="word">HTTPS</span></td><td class="nowrap"><span class="word">443</span></td><td class="use">学校のネットワークから、つながる範囲（ドメイン）を決める</td></tr>
 </table></div>
 <p class="lbl">エディターそのもの（<code>smalruby.app</code>）など、メッシュのほかに要る設定は「<a data-ga="to_setup" data-ga-from="network" href="../">学校で導入する</a>」にまとめています。</p>
 </section>
