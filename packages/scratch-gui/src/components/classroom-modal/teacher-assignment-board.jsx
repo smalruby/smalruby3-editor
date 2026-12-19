@@ -1452,10 +1452,12 @@ const TeacherAssignmentBoard = ({
     error,
     errorTitle,
     group,
+    initialChosenTodayId = null,
     initialOpenId,
     initialTab,
     isLoading,
     onCreateAssignmentInClass,
+    onChosenTodayChange,
     onCreateFromStandard,
     onDownloadClassAll,
     onLoadAssignmentSummary,
@@ -1520,7 +1522,16 @@ const TeacherAssignmentBoard = ({
         todayId: pinnedId,
     });
     // 「今日の授業」のカード（#3815）: C1〜C6 で決めた課題。［ほかの課題にする］で選んだ課題があればそれ。
-    const [chosenTodayId, setChosenTodayId] = useState(null);
+    // 選んだ課題はコンテナが覚える（#4268）: ［⛶ 全画面で映す］は課題の画面へ移ってボードを外すので、
+    // ボードの中だけに持つと、映して戻ったときにおすすめへ戻ってしまう。
+    const [chosenTodayId, setChosenTodayIdState] = useState(initialChosenTodayId);
+    const setChosenTodayId = useCallback(
+        (id) => {
+            setChosenTodayIdState(id);
+            if (onChosenTodayChange) onChosenTodayChange(id);
+        },
+        [onChosenTodayChange],
+    );
     const todayNow = Date.now();
     const todayChoices = todayLessonCandidates(
         sections.flatMap((section) => section.classrooms),
@@ -2783,11 +2794,15 @@ TeacherAssignmentBoard.propTypes = {
     error: PropTypes.string,
     errorTitle: PropTypes.string,
     group: PropTypes.object.isRequired,
+    /** The assignment chosen with［ほかの課題にする］, kept by the container (#4268). */
+    initialChosenTodayId: PropTypes.string,
     /** The assignment row to open when the board mounts (back from its detail with ✕). */
     initialOpenId: PropTypes.string,
     initialTab: PropTypes.oneOf(['stream', 'classwork', 'now']),
     isLoading: PropTypes.bool,
     onCreateAssignmentInClass: PropTypes.func.isRequired,
+    /** (classroomId|null) => void: the assignment chosen for「今日の授業」changed (#4268). */
+    onChosenTodayChange: PropTypes.func,
     /** 標準課題から作る (#3036): (group, creations) => Promise<number>。渡さなければメニューに出さない。 */
     onCreateFromStandard: PropTypes.func,
     onDownloadClassAll: PropTypes.func,
