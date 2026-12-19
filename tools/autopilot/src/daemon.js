@@ -309,6 +309,10 @@ async function unmergedFiles(cwd, exec) {
  * env AUTOPILOT_CLAUDE_CMD が最優先（従来互換・その場合は worktree 内のプロンプトを使う）。無ければ
  * settings からフェーズ別に組み立て、スナップショットのプロンプトを --add-dir で許可して使う
  * （checkout のブランチ切り替えに非依存）。
+ * ホストへの頼み（`assist.kind:"host"`）の指示書の置き場（共有の checkout の `notes/host-handoff/`）は、
+ * worktree の外だが `--add-dir` に足さない。`--permission-mode auto` の worker で、Write ツール・Bash の
+ * リダイレクトでの書きこみと `rm -rf` でのディレクトリごとの削除が、確認なしで通ることを確かめた（#4245）。
+ * すべての worker に共有の checkout の一部を足すと書ける範囲が広がるので、止まると分かってから足す。
  * @returns {{command: string, promptDir: string|undefined}}
  */
 function workerCommand(cfg, phase, cwd) {
