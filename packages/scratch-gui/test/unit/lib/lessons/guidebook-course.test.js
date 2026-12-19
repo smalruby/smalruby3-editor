@@ -137,6 +137,13 @@ describe('course "ガイドブックをつくろう" (#3702)', () => {
                 .sort(),
         ).toEqual(ids.filter((id) => /^gui\.lessons\.challenge\.guide-/.test(id)).sort());
     });
+
+    test('the hint of 5 tells not to write the address or the name (#4356)', () => {
+        const id = 'gui.lessons.challenge.guide-l1-more.step2';
+        expect(ja[id]).toMatch(/住所や自分の名前は書かないでね。/);
+        expect(jaHira[id]).toMatch(/じゅうしょや じぶんの なまえは かかないでね。/);
+        expect(en[id]).toMatch(/Do not write your address or your name\./);
+    });
 });
 
 describe('the goals of the course "ガイドブックをつくろう" (#3702)', () => {
