@@ -1563,6 +1563,7 @@ export default {
     'gui.koshienMockPanel.statusPlaying': 'プレイちゅう',
     'gui.koshienMockPanel.statusCompleted': 'ゴール！',
     'gui.koshienMockPanel.statusTimeup': 'タイムアップ',
+    'gui.koshienMockPanel.statusHalted': 'エラーでていし',
     'gui.koshienMockPanel.greenFlag': 'スタート（みどりのはた）',
     'gui.koshienMockPanel.stopAll': 'とめる',
     'gui.koshienMockPanel.tipCoordinate': 'ざひょう',

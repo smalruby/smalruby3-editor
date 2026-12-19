@@ -162,8 +162,31 @@ describe('a koshien AI written in the Japanese mode (#2732)', () => {
         60000,
     );
 
+    test('a position not seen yet is 不定 in the practice game, as nil is in the real game (#3141)', async () => {
+        await loadJapanese(
+            [
+                'ゲームに接続する("player1")',
+                'もし 相手の座標() == 不定 ならば:',
+                '⎿  メッセージを出す("まだ見ていない")',
+                'もし 相手の座標() != 不定 ならば:',
+                '⎿  メッセージを出す("見た")',
+                'もし 自分の座標() == 不定 ならば:',
+                '⎿  メッセージを出す("自分が不定")',
+                '自分の座標() != ゴールの座標() の間繰り返す:',
+                '｜  マップ情報を取得する(自分の座標())',
+                '｜  経路 = ゴールまでの最短経路()',
+                '｜  移動する(経路[1])',
+                '⎿  ターンを終了する()',
+            ].join('\n'),
+        );
+        const state = await play('meadow');
+        expectGoal(state);
+        const messages = state.journal.filter((j) => /メッセージ/.test(j.text)).map((j) => j.text);
+        expect(messages).toEqual(['メッセージ「まだ見ていない」']);
+    }, 60000);
+
     test('the docs have the example AIs (#2735)', () => {
-        expect(docsExamples().map(([name]) => name)).toEqual(['goal', 'items', 'functions']);
+        expect(docsExamples().map(([name]) => name)).toEqual(['goal', 'items', 'functions', 'avoid']);
     });
 
     describe.each(docsExamples())('the example AI "%s" of the docs (#2735)', (name, japanese) => {

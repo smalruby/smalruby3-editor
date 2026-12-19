@@ -1,5 +1,6 @@
 // === Smalruby: This file is Smalruby-specific (DNCL to Ruby transpiler) ===
 import { jaToRuby } from '@smalruby/ja-notation';
+import { misplacedNils } from './dncl-nil-placement';
 import { DnclSourceMap } from './dncl-source-map';
 import { findBlanks } from './dncl-validator';
 import { jaNotationErrors } from './ja-notation-errors';
@@ -45,6 +46,9 @@ const dnclToRuby = (source) => {
     if (result.ruby === null) {
         return { ruby: null, errors: jaNotationErrors(source, result.errors), sourceMap: null };
     }
+    // `不定` written where the blocks cannot have it (`x = 不定`) is told at the `不定` (issue #3371).
+    const nils = misplacedNils(result.program);
+    if (nils.length > 0) return { ruby: null, errors: nils, sourceMap: null };
     // A koshien program starts at the connect HAT (`ゲームに接続する`, issue #2728).
     const { ruby, jaLines, errors } = wrapConnectGame(result.program, result.ruby, result.jaLines) || result;
     if (ruby === null) return { ruby: null, errors, sourceMap: null };

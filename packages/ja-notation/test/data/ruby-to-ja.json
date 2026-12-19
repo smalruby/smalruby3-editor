@@ -567,6 +567,13 @@
             "ruby": "def f\n  return 1\nend\nx = f\nf",
             "ja": "関数 f():\n    1 を返す\nx = f()\nf()",
             "errors": []
+        },
+        {
+            "title": "nil is 不定 (#3141)",
+            "table": "none",
+            "ruby": "a = 0\nif a == nil\n  a = 1\nend\nb = nil != a",
+            "ja": "a = 0\nもし a == 不定 ならば:\n    a = 1\nb = 不定 != a",
+            "errors": []
         }
     ]
 }

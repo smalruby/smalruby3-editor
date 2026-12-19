@@ -17,6 +17,8 @@ const DNCL_KEYWORDS = new Set([
     '平方根',
     '真',
     '偽',
+    // Ruby's `nil` (#3141).
+    '不定',
     'かつ',
     'または',
     'でない',

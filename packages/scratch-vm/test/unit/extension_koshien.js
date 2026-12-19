@@ -126,6 +126,23 @@ test('Koshien Blocks', (t) => {
         st.end();
     });
 
+    t.test('positionOf: a position not seen yet (null) is nil, as in Ruby (#3653)', (st) => {
+        const mockRuntime = createMockRuntime();
+        const blocks = new KoshienBlocks(mockRuntime);
+        st.equal(blocks.positionOf({ POSITION: null, COORDINATE: 'x' }), null);
+        st.equal(blocks.positionOf({ POSITION: null, COORDINATE: 'y' }), null);
+        st.end();
+    });
+
+    t.test('positionOf: a value that is not text does not throw (#3653)', (st) => {
+        const mockRuntime = createMockRuntime();
+        const blocks = new KoshienBlocks(mockRuntime);
+        st.doesNotThrow(() => blocks.positionOf({ POSITION: undefined, COORDINATE: 'x' }));
+        st.equal(blocks.positionOf({ POSITION: 34, COORDINATE: 'x' }), 34);
+        st.equal(blocks.positionOf({ POSITION: '', COORDINATE: 'x' }), 0);
+        st.end();
+    });
+
     t.test('object', (st) => {
         const mockRuntime = createMockRuntime();
         const blocks = new KoshienBlocks(mockRuntime);
@@ -337,6 +354,55 @@ test('Koshien Blocks', (t) => {
         st.end();
     });
 
+    t.test('a refusal for a position not seen yet (null) names it, not "(null)" (#4036)', (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
+        connectDefault(blocks);
+        const notSeen = 'まだ見ていない座標（nil）';
+        blocks.moveTo({ POSITION: null });
+        st.equal(lastJournal(blocks).kind, 'error');
+        st.equal(lastJournal(blocks).text, `移動 (${notSeen}): 移動できない座標です`);
+        blocks.moveTo({ POSITION: null });
+        st.match(lastJournal(blocks).text, `移動 (${notSeen}): 移動は1ターンに一度`);
+        blocks.getMapArea({ POSITION: null });
+        st.equal(lastJournal(blocks).text, `マップ取得 (${notSeen}): 指定された座標はマップ上に存在しません`);
+        blocks.turnOver({});
+        blocks.setItem({ ITEM: 'dynamite', POSITION: null });
+        st.equal(lastJournal(blocks).text, `ダイナマイト設置 (${notSeen}): ダイナマイトを設置できない座標です`);
+        blocks.setItem({ ITEM: 'bomb', POSITION: null });
+        st.equal(lastJournal(blocks).text, `ばくだん設置 (${notSeen}): 爆弾を設置できない座標です`);
+        const state = blocks.runtime.koshienMockState;
+        st.notOk(state.halted, 'the AI is not stopped');
+        st.notOk(state.finished, 'the game goes on');
+        st.end();
+    });
+
+    t.test('a refusal for an empty position says it is empty, not "()" (#4069)', (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
+        connectDefault(blocks);
+        blocks.moveTo({ POSITION: '' });
+        st.equal(lastJournal(blocks).text, '移動 (空の座標): 移動できない座標です');
+        blocks.getMapArea({ POSITION: '' });
+        st.equal(lastJournal(blocks).text, 'マップ取得 (空の座標): 指定された座標はマップ上に存在しません');
+        blocks.turnOver({});
+        blocks.setItem({ ITEM: 'bomb', POSITION: '' });
+        st.equal(lastJournal(blocks).text, 'ばくだん設置 (空の座標): 爆弾を設置できない座標です');
+        st.notOk(blocks.runtime.koshienMockState.halted, 'the AI is not stopped');
+        st.end();
+    });
+
+    t.test('a refusal for an ordinary out-of-range position still shows it as is (#4036)', (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
+        connectDefault(blocks);
+        blocks.getMapArea({ POSITION: '20:20' });
+        st.equal(lastJournal(blocks).text, 'マップ取得 (20:20): 指定された座標はマップ上に存在しません');
+        blocks.moveTo({ POSITION: 'a:b' });
+        st.equal(lastJournal(blocks).text, '移動 (a:b): 移動できない座標です');
+        blocks.turnOver({});
+        blocks.setItem({ ITEM: 'dynamite', POSITION: '-1:0' });
+        st.equal(lastJournal(blocks).text, 'ダイナマイト設置 (-1:0): ダイナマイトを設置できない座標です');
+        st.end();
+    });
+
     t.test('setItem places dynamite next to the player', (st) => {
         const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
         connectDefault(blocks);
@@ -529,6 +595,110 @@ test('Koshien Blocks', (t) => {
         blocks._client._session._over = true;
         st.equal(blocks.turnOver({}), null, 'returns no delay promise when over');
         st.notOk(slept, 'does not sleep after the game ends');
+        st.end();
+    });
+
+    t.end();
+});
+
+// --- After the user's goal: the game plays the rival's turns on its own ---
+// Put the user's pawn on the goal and end the turn, so it is "completed".
+const reachGoal = (blocks) => {
+    const session = blocks._client._session;
+    const me = session._pawns[blocks._client._side - 1];
+    [me.x, me.y] = session.goal;
+    return blocks.turnOver({});
+};
+
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+test('koshien practice game after the user reached the goal', (t) => {
+    t.test('with turnInterval=0 the rest of the round is played at once', (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
+        connectDefault(blocks);
+        st.equal(reachGoal(blocks), null, 'no wait for the user that finished');
+        const game = blocks.runtime.koshienMockState.game;
+        const me = game.pawns.find((pawn) => pawn.isUser);
+        const rival = game.pawns.find((pawn) => !pawn.isUser);
+        st.equal(me.status, 'completed', 'the user is at the goal');
+        st.ok(game.over, 'the game is over');
+        st.equal(game.turn, 51, 'the rival played until turn 50');
+        st.equal(rival.status, 'timeup', 'the rival timed up');
+        st.ok(rival.score <= -70, 'the -70 penalty is in the rival score');
+        const texts = blocks.runtime.koshienMockState.journal.map((entry) => entry.text);
+        st.ok(
+            texts.some((text) => text.includes('ゲーム終了') && text.includes(String(rival.score))),
+            'the final scores are journaled',
+        );
+        st.end();
+    });
+
+    t.test('with turnInterval>0 the rival turns go on one per interval', async (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop', turnInterval: 1 }));
+        connectDefault(blocks);
+        const sleeps = [];
+        blocks._client._sleep = (ms) =>
+            new Promise((resolve) => {
+                sleeps.push({ ms, resolve });
+            });
+        st.equal(reachGoal(blocks), null, 'the user that finished does not wait');
+        const turnAtGoal = blocks.runtime.koshienMockState.game.turn;
+        st.notOk(blocks.runtime.koshienMockState.game.over, 'not over yet');
+        st.equal(sleeps.length, 1, 'waits one interval before the next turn');
+        st.equal(sleeps[0].ms, 1000);
+        sleeps.shift().resolve();
+        await flush();
+        st.equal(blocks.runtime.koshienMockState.game.turn, turnAtGoal + 1, 'one rival turn per interval');
+        while (sleeps.length > 0) {
+            sleeps.shift().resolve();
+            await flush();
+        }
+        const game = blocks.runtime.koshienMockState.game;
+        st.ok(game.over, 'the game ends');
+        st.equal(game.turn, 51);
+        st.end();
+    });
+
+    t.test('the rival goal is journaled once, not on every later user turn', (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
+        connectDefault(blocks);
+        const session = blocks._client._session;
+        const rivalPawn = session._pawns[blocks._client._rivalSide() - 1];
+        [rivalPawn.x, rivalPawn.y] = session.goal;
+        blocks.turnOver({});
+        st.equal(session.pawnAt(blocks._client._rivalSide()).state, 'completed', 'the rival reached the goal');
+        blocks.turnOver({});
+        blocks.turnOver({});
+        const texts = blocks.runtime.koshienMockState.journal.map((entry) => entry.text);
+        st.equal(texts.filter((text) => text.startsWith('相手がゴールしました')).length, 1, 'journaled once');
+        st.end();
+    });
+
+    t.test('stop and the green flag stop the turns the game plays on its own', async (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop', turnInterval: 1 }));
+        connectDefault(blocks);
+        const sleeps = [];
+        blocks._client._sleep = () =>
+            new Promise((resolve) => {
+                sleeps.push(resolve);
+            });
+        reachGoal(blocks);
+        st.equal(sleeps.length, 1);
+        blocks._handleProjectStop();
+        sleeps.shift()();
+        await flush();
+        st.equal(blocks.runtime.koshienMockState.game, null, 'nothing runs after stop');
+        st.equal(sleeps.length, 0, 'no further wait is scheduled');
+
+        connectDefault(blocks);
+        reachGoal(blocks);
+        const pending = sleeps.shift();
+        blocks._handleProjectStart(); // the green flag starts a new game
+        connectDefault(blocks);
+        pending();
+        await flush();
+        st.equal(blocks.runtime.koshienMockState.game.turn, 1, 'the new game is not advanced by the old loop');
+        st.equal(sleeps.length, 0);
         st.end();
     });
 

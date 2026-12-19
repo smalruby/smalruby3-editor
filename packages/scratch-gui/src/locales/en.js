@@ -1657,6 +1657,7 @@ export default {
     'gui.koshienMockPanel.statusPlaying': 'playing',
     'gui.koshienMockPanel.statusCompleted': 'GOAL!',
     'gui.koshienMockPanel.statusTimeup': 'time up',
+    'gui.koshienMockPanel.statusHalted': 'stopped by an error',
     'gui.koshienMockPanel.greenFlag': 'Go (green flag)',
     'gui.koshienMockPanel.stopAll': 'Stop',
     'gui.koshienMockPanel.tipCoordinate': 'Cell',

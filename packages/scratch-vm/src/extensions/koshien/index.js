@@ -7,7 +7,15 @@ const mapUtils = require('./map-utils');
 const { MockGame, ACT_LIMIT } = require('./mock-game');
 const { findMockMap } = require('./mock-maps');
 const { playRivalTurn } = require('./mock-rival');
-const { CHECKED_OPERATORS } = require('./ruby-type-check');
+const {
+    CHECKED_OPERATORS,
+    NO_NILS,
+    checkNilCoordinate,
+    describePosition,
+    editorModeOf,
+    isItemLetter,
+    isNilListItem,
+} = require('./ruby-type-check');
 
 /**
  * Icon svg to be displayed at the left edge of each extension block, encoded as a data URI.
@@ -245,6 +253,10 @@ class MockClient extends KoshienClient {
      * Drop the current game session (a new one starts on connect).
      */
     reset() {
+        // A new generation stops the turns the game plays on its own after
+        // the user's goal (see _playRestOfRound): stop, the green flag and
+        // connect all come through here.
+        this._generation = (this._generation || 0) + 1;
         this._session = null;
         this._isConnected = false;
         this._playerName = null;
@@ -260,6 +272,7 @@ class MockClient extends KoshienClient {
         this._stepped = false;
         this._finished = false;
         this._halted = false;
+        this._overJournaled = false;
         this._journal = [];
         this._emitState();
     }
@@ -374,6 +387,9 @@ class MockClient extends KoshienClient {
             side: this._side,
             strategy: this._strategy,
             finished: this._finished,
+            // The AI was stopped by an error (haltWithError): the panel shows
+            // the player as stopped instead of still playing.
+            halted: this._halted,
             game: this._session ? this._session.snapshot() : null,
             // What the user's AI actually knows: its own (fog-of-war) map —
             // cells keep the value from when they were last scanned — and
@@ -439,9 +455,10 @@ class MockClient extends KoshienClient {
 
     /**
      * Look around a position (counts as one of the two actions per turn).
-     * @param {string} position - the "x:y" center of the area to reveal.
+     * @param {?string} position - the "x:y" center of the area to reveal, or null when not seen yet.
+     * @param {object} [how] - how the position was given, for the journal (see describePosition).
      */
-    getMapArea(position) {
+    getMapArea(position, how) {
         if (!this._requireSession('マップ取得')) {
             return;
         }
@@ -451,12 +468,12 @@ class MockClient extends KoshienClient {
         const p = mapUtils.parsePosition(position);
         const res = this._session.scan(this._side, p.x, p.y);
         if (res.error) {
-            this._journalRefusal(`マップ取得 (${position})`, res.error);
+            this._journalRefusal(`マップ取得 (${describePosition(position, how)})`, res.error);
         } else {
             this._myMap = res.map;
             this._rivalPos = res.rivalSeen;
             this._fiend = res.fiend;
-            this._journalPush('action', `マップ取得 (${position})`);
+            this._journalPush('action', `マップ取得 (${describePosition(position, how)})`);
         }
         this._emitState();
     }
@@ -561,17 +578,18 @@ class MockClient extends KoshienClient {
     /**
      * Reserve a move; the position only changes when the turn is over,
      * exactly like a real match.
-     * @param {string} position - the destination "x:y".
+     * @param {?string} position - the destination "x:y", or null when not seen yet.
+     * @param {object} [how] - how the position was given, for the journal (see describePosition).
      * @returns {Promise} - resolved once the reservation is recorded.
      */
-    moveTo(position) {
+    moveTo(position, how) {
         if (!this._requireSession('移動')) {
             return Promise.resolve();
         }
         if (this._stepped) {
             this._journalPush(
                 'error',
-                `移動 (${position}): 移動は1ターンに一度しかできません（「ターンを終了する」を実行してください）`,
+                `移動 (${describePosition(position, how)}): 移動は1ターンに一度しかできません（「ターンを終了する」を実行してください）`,
             );
             this._emitState();
             return Promise.resolve();
@@ -583,10 +601,13 @@ class MockClient extends KoshienClient {
         const p = mapUtils.parsePosition(position);
         const res = this._session.step(this._side, p.x, p.y);
         if (res.error) {
-            this._journalRefusal(`移動 (${position})`, res.error);
+            this._journalRefusal(`移動 (${describePosition(position, how)})`, res.error);
         } else {
             this._absorb(res.info);
-            this._journalPush('action', `移動よやく (${position}) — ターンを終了すると移動します`);
+            this._journalPush(
+                'action',
+                `移動よやく (${describePosition(position, how)}) — ターンを終了すると移動します`,
+            );
         }
         this._emitState();
         return Promise.resolve();
@@ -595,9 +616,10 @@ class MockClient extends KoshienClient {
     /**
      * Place dynamite or a bomb (counts as one of the two actions per turn).
      * @param {string} item - the item kind (dynamite/bomb).
-     * @param {string} position - the "x:y" position.
+     * @param {?string} position - the "x:y" position, or null when not seen yet.
+     * @param {object} [how] - how the position was given, for the journal (see describePosition).
      */
-    setItem(item, position) {
+    setItem(item, position, how) {
         const kind = item === 'bomb' ? 'bomb' : 'dynamite';
         const label = kind === 'bomb' ? 'ばくだん設置' : 'ダイナマイト設置';
         if (!this._requireSession(label)) {
@@ -609,9 +631,12 @@ class MockClient extends KoshienClient {
         const p = mapUtils.parsePosition(position);
         const res = this._session.plant(this._side, kind, p.x, p.y);
         if (res.error) {
-            this._journalRefusal(`${label} (${position})`, res.error);
+            this._journalRefusal(`${label} (${describePosition(position, how)})`, res.error);
         } else {
-            this._journalPush('action', `${label}よやく (${position}) — ターンを終了すると置かれます`);
+            this._journalPush(
+                'action',
+                `${label}よやく (${describePosition(position, how)}) — ターンを終了すると置かれます`,
+            );
         }
         this._emitState();
     }
@@ -638,15 +663,24 @@ class MockClient extends KoshienClient {
     /**
      * End the turn: the rival AI takes its turn and the whole turn resolves
      * (moves apply, items are picked up, the fiend moves, scores update).
+     * When this turn finishes the user's pawn (goal or time up) while the
+     * rival still plays, the game goes on by itself, like the real game
+     * server: see _playRestOfRound.
      * @returns {?Promise} - a delay promise when a per-turn sleep is
-     *   configured and the game is still running; null otherwise (no wait,
+     *   configured and the user's AI still has turns; null otherwise (no wait,
      *   the legacy synchronous behavior).
      */
     turnOver() {
         if (!this._requireSession('ターン終了')) {
             return null;
         }
-        if (!this._finished && !this._session.over) {
+        if (this._finished) {
+            // The real game ignores turn over from a finished player; the
+            // sleep only keeps an AI that loops on turn over from spinning.
+            return this._turnInterval > 0 && !this._session.over ? this._sleep(this._turnInterval * 1000) : null;
+        }
+        const rivalBefore = this._session.pawnAt(this._rivalSide()).state;
+        if (!this._session.over) {
             playRivalTurn(this._session, this._rivalSide(), this._strategy);
         }
         const { info } = this._session.finishTurn(this._side);
@@ -668,7 +702,13 @@ class MockClient extends KoshienClient {
         } else if (info.status === 'timeup') {
             this._journalPush('event', `50ターンをすぎました（タイムアップ、スコア ${info.score}）`);
         }
+        this._journalRivalFinish(rivalBefore);
+        this._journalGameOver();
         this._emitState();
+        if (this._finished) {
+            this._playRestOfRound();
+            return null;
+        }
         // Sleep between turns so the path can be followed by eye. Only when a
         // positive interval is configured and the game is still running (no
         // next turn once it is over). interval=0 keeps the legacy no-wait
@@ -679,7 +719,100 @@ class MockClient extends KoshienClient {
         }
         return null;
     }
+
+    /**
+     * Journal the rival finishing (goal or time up) on the turn it happens
+     * (only once: a rival that finished earlier is not journaled again).
+     * @param {string} before - the rival's status before the turn.
+     */
+    _journalRivalFinish(before) {
+        const rival = this._session.pawnAt(this._rivalSide());
+        if (before !== 'playing' || rival.state === 'playing') {
+            return;
+        }
+        const score = this._session.stateOf(this._rivalSide()).score;
+        if (rival.state === 'completed') {
+            this._journalPush('event', `相手がゴールしました（スコア ${score}）`);
+        } else if (rival.state === 'timeup') {
+            this._journalPush('event', `相手は50ターンをすぎました（タイムアップ、スコア ${score}）`);
+        }
+    }
+
+    /**
+     * Journal the final scores once, when the round is over.
+     */
+    _journalGameOver() {
+        if (!this._session.over || this._overJournaled) {
+            return;
+        }
+        this._overJournaled = true;
+        const mine = this._session.stateOf(this._side).score;
+        const theirs = this._session.stateOf(this._rivalSide()).score;
+        this._journalPush('event', `ゲーム終了: さいしゅうスコア じぶん ${mine} / 相手 ${theirs}`);
+    }
+
+    /**
+     * After the user's pawn finished, play the rival's (and the fiend's)
+     * remaining turns by itself, one per turn interval, until the round is
+     * over: the real game server goes on until both players are done or the
+     * 50 turns pass. Stop, the green flag and connect end it (reset starts a
+     * new generation), and so does an error that halted the AI.
+     */
+    _playRestOfRound() {
+        const generation = this._generation;
+        const session = this._session;
+        const alive = () => generation === this._generation && !this._halted && !session.over;
+        const playOne = () => {
+            if (!alive()) {
+                return false;
+            }
+            const before = session.pawnAt(this._rivalSide()).state;
+            playRivalTurn(session, this._rivalSide(), this._strategy);
+            session.advanceTurn();
+            const rival = session.stateOf(this._rivalSide());
+            this._journalPush(
+                'event',
+                `相手のターン → ターン${session.turn} (相手: ${rival.x}:${rival.y} / スコア ${rival.score})`,
+            );
+            this._journalRivalFinish(before);
+            this._journalGameOver();
+            this._emitState();
+            return alive();
+        };
+        if (!(this._turnInterval > 0)) {
+            while (playOne()) {
+                // the rest of the round at once (the legacy no-wait setting)
+            }
+            return;
+        }
+        const next = () => {
+            if (!alive()) {
+                return;
+            }
+            this._sleep(this._turnInterval * 1000).then(() => {
+                if (playOne()) {
+                    next();
+                }
+            });
+        };
+        next();
+    }
 }
+
+/**
+ * The `@ruby:*` markers of a comment, read as the GUI reads them
+ * (scratch-gui `src/lib/ruby-markers.js`): the lines that start with
+ * `@ruby:` hold the markers, joined with `,` or spaces.
+ * @param {?string} text - the comment text.
+ * @returns {Array<string>} - the markers.
+ */
+const rubyMarkersOf = (text) =>
+    [].concat(
+        ...String(text || '')
+            .split('\n')
+            .filter((line) => line.startsWith('@ruby:'))
+            .map((line) => line.split(/,(?=@ruby:)|\s+(?=@ruby:)/)),
+    );
 
 /**
  * Scratch 3.0 blocks to make Smalruby Koshien AI.
@@ -965,6 +1098,10 @@ class KoshienBlocks {
         this._mockClient = new MockClient(this.runtime, KoshienBlocks.EXTENSION_ID);
         this._client = this._mockClient;
 
+        // The mode (blocks, Ruby or Japanese) the green flag was clicked in, for
+        // the advice of the type errors; null when no run was started by it.
+        this._startedMode = null;
+
         // Reset the mock world back to its initial state at the natural "new
         // game" moments, so a teacher can demonstrate the blocks, then start
         // over cleanly:
@@ -988,20 +1125,26 @@ class KoshienBlocks {
     }
 
     /**
-     * While the practice game runs, check "join" and "+ - * /" the way the
-     * real game runs them (as Ruby), and stop the AI where Ruby would stop.
+     * While the practice game runs, check "join", "+ - * /", "< >" and "change
+     * [variable] by" the way the real game runs them (as Ruby), and stop the AI
+     * where Ruby would stop.
      *
-     * The operator primitives are wrapped here instead of changing the
-     * upstream operators: outside the practice game the wrapper only calls
+     * The primitives are wrapped here instead of changing the upstream
+     * blocks: outside the practice game the wrapper only calls
      * the original. A second instance on the same runtime re-wraps the
-     * original, so only one check runs.
+     * original, so only one check runs. ("=" with `@ruby:nil` is `a == nil`
+     * also outside the practice game: it is what the block means, see
+     * _installNilComparison.)
      */
     _installRubyTypeChecks() {
+        // Inputs of a block (by its arguments object) holding an item straight
+        // from the map (see _markMapItem).
+        this._rubyMapItems = new WeakMap();
         const primitives = this.runtime && this.runtime._primitives;
         if (!primitives) {
             return;
         }
-        CHECKED_OPERATORS.forEach(({ opcode, check }) => {
+        CHECKED_OPERATORS.forEach(({ opcode, check, command }) => {
             const current = primitives[opcode];
             if (typeof current !== 'function') {
                 return;
@@ -1009,9 +1152,18 @@ class KoshienBlocks {
             const original = current._koshienOriginal || current;
             const checked = (args, util) => {
                 if (this._client.isPracticeRunning()) {
-                    const message = check(args);
+                    const message = check(
+                        args,
+                        this._nilsOf(args),
+                        this._runMode(),
+                        this._rubyMapItems.get(args) || NO_NILS,
+                        util,
+                    );
                     if (message) {
                         this._haltOnRubyError(message);
+                        if (command) {
+                            return;
+                        }
                     }
                 }
                 return original(args, util);
@@ -1019,6 +1171,8 @@ class KoshienBlocks {
             checked._koshienOriginal = original;
             primitives[opcode] = checked;
         });
+        this._installListItemTracking(primitives);
+        this._installNilComparison(primitives);
         // Blocks already run keep the function they looked up: forget it
         // (the sprites' scripts and the blocks clicked in the palette).
         const containers = (this.runtime.targets || []).map((target) => target.blocks);
@@ -1028,6 +1182,263 @@ class KoshienBlocks {
                 blocks.resetCache();
             }
         });
+    }
+
+    /**
+     * Mark the inputs that get an item past the end of a list.
+     *
+     * "item (n) of [list]" gives "" past the end, as an empty item does, but
+     * the real game gives nil (`list[n - 1]`), which stops at the next "join",
+     * "+ - * /", "< >" or "change [variable] by". While the practice game runs,
+     * the input of the block the item goes into is marked in this._rubyNils
+     * (keyed by that block's arguments), so its check can tell nil from "".
+     * @param {object} primitives - the runtime's block functions.
+     */
+    _installListItemTracking(primitives) {
+        // Inputs of a block (by its arguments object) holding nil in Ruby.
+        this._rubyNils = new WeakMap();
+        const current = primitives.data_itemoflist;
+        if (typeof current !== 'function') {
+            return;
+        }
+        const original = current._koshienOriginal || current;
+        const tracked = (args, util) => {
+            const value = original(args, util);
+            if (this._client.isPracticeRunning()) {
+                this._markListItem(args, util);
+            }
+            return value;
+        };
+        tracked._koshienOriginal = original;
+        primitives.data_itemoflist = tracked;
+    }
+
+    /**
+     * Run "(a) = ()" made from Ruby's `a == nil` as `a == nil` (issue #3141).
+     *
+     * There is no block for nil, so the converter makes `a == nil` an empty
+     * right side with `@ruby:nil` on the "=" block (the Japanese mode writes
+     * `相手 == 不定`). A position not seen yet is null here and nil in the real
+     * game, and Scratch's "=" tells null from "": the marked block is true when
+     * the left side is null (or an item past the end of a list), as Ruby is.
+     * Without the marker, or after the right side was changed, it is the
+     * Scratch "=". The id of the block is kept by its arguments object; the
+     * comment is read each time, because changing or deleting a comment
+     * does not reset the execute cache.
+     * @param {object} primitives - the runtime's block functions.
+     */
+    _installNilComparison(primitives) {
+        const current = primitives.operator_equals;
+        if (typeof current !== 'function') {
+            return;
+        }
+        const original = current._koshienOriginal || current;
+        const ids = new WeakMap();
+        const compared = (args, util) => {
+            if (args.OPERAND2 !== '') {
+                return original(args, util);
+            }
+            let id = ids.get(args);
+            if (typeof id === 'undefined') {
+                id = this._runningBlockId(args, util);
+                ids.set(args, id);
+            }
+            if (this._isNilComparison(id, util)) {
+                const nils = this._nilsOf(args);
+                return args.OPERAND1 === null || typeof args.OPERAND1 === 'undefined' || nils.has('OPERAND1');
+            }
+            return original(args, util);
+        };
+        compared._koshienOriginal = original;
+        primitives.operator_equals = compared;
+    }
+
+    /**
+     * Tell whether the "=" block compares with nil: `@ruby:nil` is in its
+     * comment and its right side is still the empty text the converter put
+     * there.
+     * @param {?string} id - the id of the operator_equals block.
+     * @param {object} util - the block utility.
+     * @returns {boolean} - true when it is `a == nil`.
+     */
+    _isNilComparison(id, util) {
+        const blocks = util && util.target && util.target.blocks;
+        const block = id && blocks && blocks.getBlock(id);
+        // A clone shares the blocks of its sprite but has no comments: they are on the original.
+        const sprite = util && util.target && util.target.sprite;
+        const owner = (sprite && sprite.clones && sprite.clones.find((c) => c.isOriginal)) || util.target;
+        const comment = block && block.comment && owner.comments && owner.comments[block.comment];
+        if (!comment || !rubyMarkersOf(comment.text).includes('@ruby:nil')) {
+            return false;
+        }
+        const input = block.inputs && block.inputs.OPERAND2;
+        const right = input && blocks.getBlock(input.block);
+        return !!right && right.opcode === 'text' && right.fields.TEXT.value === '';
+    }
+
+    /**
+     * Find the id of the block running with these arguments, from the
+     * thread's execute cache (the same objects execute() fills).
+     * @param {object} args - the arguments of the block.
+     * @param {object} util - the block utility.
+     * @returns {?string} - the block id, or null when it cannot be found.
+     */
+    _runningBlockId(args, util) {
+        const op = this._cachedOpOf(args, util);
+        return op && op.id ? op.id : null;
+    }
+
+    /**
+     * Find the cached op of a block by its arguments object.
+     * @param {object} args - the arguments of the block.
+     * @param {object} util - the block utility.
+     * @returns {?object} - the op, or null when it cannot be found.
+     */
+    _cachedOpOf(args, util) {
+        const thread = util && util.thread;
+        if (!thread || !thread.blockContainer || typeof thread.peekStack !== 'function') {
+            return null;
+        }
+        const cache = thread.blockContainer._cache && thread.blockContainer._cache._executeCached;
+        const cached = cache && cache[thread.peekStack()];
+        const ops = cached && cached._ops;
+        if (!Array.isArray(ops)) {
+            return null;
+        }
+        return ops.find((o) => o._argValues === args) || null;
+    }
+
+    /**
+     * Mark (or unmark) the input that "item (n) of [list]" reports to.
+     * @param {object} args - the arguments of the data_itemoflist block.
+     * @param {object} util - the block utility.
+     */
+    _markListItem(args, util) {
+        const input = this._reportedInput(args, util);
+        if (!input || !util.target || !args.LIST) {
+            return;
+        }
+        const list = util.target.lookupOrCreateList(args.LIST.id, args.LIST.name);
+        this._markInput(this._rubyNils, input, isNilListItem(args.INDEX, list.value.length));
+    }
+
+    /**
+     * Mark (or unmark) the input that "map at (position)" or "map at
+     * (position) from [map]" reports to, when the cell is an item ("a"):
+     * the error messages can then say that the value is an item of the map.
+     * Only while the practice game runs.
+     * @param {(number|string)} value - the value the block reports.
+     * @param {object} args - the arguments of the block.
+     * @param {object} util - the block utility.
+     */
+    _markMapItem(value, args, util) {
+        if (!this._rubyMapItems || !this._client.isPracticeRunning()) {
+            return;
+        }
+        const input = this._reportedInput(args, util);
+        if (input) {
+            this._markInput(this._rubyMapItems, input, isItemLetter(value));
+        }
+    }
+
+    /**
+     * Add or remove the name of an input in a store of marks.
+     * @param {WeakMap<object, Set<string>>} store - the marks, by the
+     *   arguments object of the block.
+     * @param {{parentValues: object, key: string}} input - the input.
+     * @param {boolean} on - true to mark it, false to unmark it.
+     */
+    _markInput(store, input, on) {
+        let keys = store.get(input.parentValues);
+        if (on) {
+            if (!keys) {
+                keys = new Set();
+                store.set(input.parentValues, keys);
+            }
+            keys.add(input.key);
+        } else if (keys) {
+            keys.delete(input.key);
+        }
+    }
+
+    /**
+     * Find where a reporter's value goes: the arguments object of the parent
+     * block and the input's name, from the thread's execute cache (the same
+     * objects execute() fills). null when it cannot be found.
+     * @param {object} args - the arguments of the reporter.
+     * @param {object} util - the block utility.
+     * @returns {?{parentValues: object, key: string}} - the input.
+     */
+    _reportedInput(args, util) {
+        const op = this._cachedOpOf(args, util);
+        if (!op || !op._parentValues || !op._parentKey) {
+            return null;
+        }
+        return { parentValues: op._parentValues, key: op._parentKey };
+    }
+
+    /**
+     * The mode (blocks, Ruby or Japanese) the GUI is editing in now, from
+     * runtime.getKoshienEditorMode (set by the GUI). The blocks without it.
+     * @returns {string} - one of EditorMode.
+     */
+    _currentEditorMode() {
+        const getMode = this.runtime && this.runtime.getKoshienEditorMode;
+        return editorModeOf(typeof getMode === 'function' ? getMode() : null);
+    }
+
+    /**
+     * The mode the run was started from: the error messages tell how to fix
+     * it in that mode, even after the student moved to another tab. A block
+     * clicked without the green flag uses the mode of now.
+     * @returns {string} - one of EditorMode.
+     */
+    _runMode() {
+        return this._startedMode || this._currentEditorMode();
+    }
+
+    /**
+     * While the practice game runs, stop the AI when a coordinate the real
+     * game stops on is nil (a position not seen yet, or an item past the end
+     * of a list): the end of "shortest path", "map at", "map at ... from [map]"
+     * and the center of "objects within range". See checkNilCoordinate.
+     * @param {string} opcode - the koshien block.
+     * @param {object} args - the block's arguments.
+     * @returns {boolean} - true when the AI was stopped.
+     */
+    _haltOnNilCoordinate(opcode, args) {
+        if (!this._client.isPracticeRunning()) {
+            return false;
+        }
+        const nils = this._nilsOf(args);
+        const message = checkNilCoordinate(opcode, args, nils, this._runMode());
+        if (!message) {
+            return false;
+        }
+        this._haltOnRubyError(message);
+        return true;
+    }
+
+    /**
+     * How the POSITION of moving, looking around or placing an item was given,
+     * for the refusal lines (describePosition): whether it is an item past the
+     * end of a list (nil in the real game, which does not stop there), and the
+     * mode the run was started from.
+     * @param {object} args - the block's arguments.
+     * @returns {{nilItem: boolean, mode: string}} - how it was given.
+     */
+    _positionGiven(args) {
+        return { nilItem: this._nilsOf(args).has('POSITION'), mode: this._runMode() };
+    }
+
+    /**
+     * The inputs of a block that hold an item past the end of a list (nil in
+     * the real game), as marked by _markListItem.
+     * @param {object} args - the block's arguments.
+     * @returns {Set<string>} - the names of the marked inputs.
+     */
+    _nilsOf(args) {
+        return (this._rubyNils && this._rubyNils.get(args)) || NO_NILS;
     }
 
     /**
@@ -1046,6 +1457,7 @@ class KoshienBlocks {
      * Stop: start over cleanly, unless the AI was just stopped by an error.
      */
     _handleProjectStop() {
+        this._startedMode = null;
         if (this._client && typeof this._client.isHalted === 'function' && this._client.isHalted()) {
             return;
         }
@@ -1061,6 +1473,7 @@ class KoshienBlocks {
      * the client already connected, report false and retire their thread.
      */
     _handleProjectStart() {
+        this._startedMode = this._currentEditorMode();
         this._resetMockWorld();
         if (this.runtime && typeof this.runtime.startHats === 'function') {
             const threads = this.runtime.startHats(`${EXTENSION_ID}_connectGame`) || [];
@@ -1537,17 +1950,21 @@ class KoshienBlocks {
      * @returns {(Promise|undefined)} - resolves when fetched (remote); undefined for mock.
      */
     getMapArea(args) {
-        return this._client.getMapArea(args.POSITION);
+        return this._client.getMapArea(args.POSITION, this._positionGiven(args));
     }
 
     /**
      * map at position
      * @param {object} args - the block's arguments.
      * @param {string} args.POSITION - position.
+     * @param {object} util - the block utility.
      * @returns {number} - map information.
      */
-    map(args) {
-        return this._client.map(args.POSITION);
+    map(args, util) {
+        this._haltOnNilCoordinate('map', args);
+        const value = this._client.map(args.POSITION);
+        this._markMapItem(value, args, util);
+        return value;
     }
 
     /**
@@ -1557,7 +1974,7 @@ class KoshienBlocks {
      * @returns {Promise} - promise
      */
     moveTo(args) {
-        return this._client.moveTo(args.POSITION);
+        return this._client.moveTo(args.POSITION, this._positionGiven(args));
     }
 
     /**
@@ -1581,6 +1998,9 @@ class KoshienBlocks {
      * @param {object} util - the block utility.
      */
     calcRoute(args, util) {
+        if (this._haltOnNilCoordinate('calcRoute', args)) {
+            return;
+        }
         const exceptCells = this._readListByName(util, args.EXCEPT_CELLS);
         const route = this._client.calcRoute({
             src: args.SRC,
@@ -1598,7 +2018,7 @@ class KoshienBlocks {
      * @returns {(Promise|undefined)} - resolves when placed (remote); undefined for mock.
      */
     setItem(args) {
-        return this._client.setItem(args.ITEM, args.POSITION);
+        return this._client.setItem(args.ITEM, args.POSITION, this._positionGiven(args));
     }
 
     /**
@@ -1610,8 +2030,11 @@ class KoshienBlocks {
      * @returns {number} - map information.
      */
     mapFrom(args, util) {
+        this._haltOnNilCoordinate('mapFrom', args);
         const mapString = this._readVariableByName(util, args.MAP);
-        return this._client.mapFrom(args.POSITION, mapString);
+        const value = this._client.mapFrom(args.POSITION, mapString);
+        this._markMapItem(value, args, util);
+        return value;
     }
 
     /**
@@ -1632,6 +2055,9 @@ class KoshienBlocks {
      * @param {object} util - the block utility.
      */
     locateObjects(args, util) {
+        if (this._haltOnNilCoordinate('locateObjects', args)) {
+            return;
+        }
         const positions = this._client.locateObjects({
             position: args.POSITION,
             sqSize: args.SQ_SIZE,
@@ -1677,10 +2103,13 @@ class KoshienBlocks {
      * @param {object} args - the block's arguments.
      * @param {string} args.POSITION - position.
      * @param {string} args.COORDINATE - coordinate.
-     * @returns {number} - position of x or y
+     * @returns {?number} - position of x or y; null when the position is not seen yet (null),
+     *   as `koshien.position_of_x(nil)` is nil in the game server. Using it in a calculation
+     *   or a comparison then stops the AI (ruby-type-check.js).
      */
     positionOf(args) {
-        const position = args.POSITION.split(':');
+        if (args.POSITION === null) return null;
+        const position = String(args.POSITION).split(':');
         return Number(args.COORDINATE === 'x' ? position[0] : position[1]);
     }
 

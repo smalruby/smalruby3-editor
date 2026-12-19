@@ -6,12 +6,28 @@ import { connect } from 'react-redux';
 import KoshienMockPanelComponent from '../components/koshien-mock-panel/koshien-mock-panel.jsx';
 import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
 import { runGreenFlagWithChangedCode } from '../lib/run-green-flag.js';
+import { BLOCKS_TAB_INDEX, JAPANESE_TAB_INDEX, RUBY_TAB_INDEX } from '../reducers/editor-tab';
 import { closeKoshienMockPanel, openKoshienMockPanel } from '../reducers/koshien-mock-panel';
 
 // Runtime event the koshien VM extension emits on every mock state change
 // (KoshienBlocks.MOCK_STATE_EVENT). The latest snapshot is also kept on
 // vm.runtime.koshienMockState.
 const MOCK_STATE_EVENT = 'KOSHIEN_MOCK_STATE';
+
+/**
+ * The editing mode of a tab, for the advice of the practice game's errors
+ * (EditorMode of the koshien extension's ruby-type-check.js). The costumes
+ * and sounds tabs keep the mode of the code tab before them.
+ * @param {number} tabIndex - The active tab.
+ * @param {?string} previous - The mode before.
+ * @returns {string} 'blocks', 'ruby' or 'japanese'.
+ */
+const editorModeOfTab = (tabIndex, previous) => {
+    if (tabIndex === RUBY_TAB_INDEX) return 'ruby';
+    if (tabIndex === JAPANESE_TAB_INDEX) return 'japanese';
+    if (tabIndex === BLOCKS_TAB_INDEX) return 'blocks';
+    return previous || 'blocks';
+};
 
 /**
  * Container keeping the Koshien practice game panel in sync with the VM.
@@ -31,6 +47,8 @@ class KoshienMockPanel extends React.Component {
         this.handleExtensionAdded = this.handleExtensionAdded.bind(this);
         this.handleGreenFlag = this.handleGreenFlag.bind(this);
         this.handleStopAll = this.handleStopAll.bind(this);
+        this.getEditorMode = this.getEditorMode.bind(this);
+        this.editorMode = editorModeOfTab(props.activeTabIndex, null);
     }
 
     componentDidMount() {
@@ -38,13 +56,29 @@ class KoshienMockPanel extends React.Component {
         if (!runtime) return;
         runtime.on(MOCK_STATE_EVENT, this.handleMockState);
         runtime.on('EXTENSION_ADDED', this.handleExtensionAdded);
+        // The koshien extension reads the mode when a run starts, to tell how
+        // to fix an error in that mode (blocks, Ruby or Japanese).
+        runtime.getKoshienEditorMode = this.getEditorMode;
+    }
+
+    componentDidUpdate(prevProps) {
+        if (prevProps.activeTabIndex !== this.props.activeTabIndex) {
+            this.editorMode = editorModeOfTab(this.props.activeTabIndex, this.editorMode);
+        }
     }
 
     componentWillUnmount() {
         const runtime = this.props.vm && this.props.vm.runtime;
         if (!runtime) return;
+        if (runtime.getKoshienEditorMode === this.getEditorMode) {
+            delete runtime.getKoshienEditorMode;
+        }
         runtime.removeListener(MOCK_STATE_EVENT, this.handleMockState);
         runtime.removeListener('EXTENSION_ADDED', this.handleExtensionAdded);
+    }
+
+    getEditorMode() {
+        return this.editorMode;
     }
 
     handleMockState(snapshot) {
@@ -95,6 +129,7 @@ class KoshienMockPanel extends React.Component {
 }
 
 KoshienMockPanel.propTypes = {
+    activeTabIndex: PropTypes.number,
     intl: PropTypes.object,
     onClose: PropTypes.func.isRequired,
     onOpen: PropTypes.func.isRequired,
@@ -109,6 +144,7 @@ KoshienMockPanel.propTypes = {
 };
 
 const mapStateToProps = (state) => ({
+    activeTabIndex: state.scratchGui.editorTab.activeTabIndex,
     visible: state.scratchGui.koshienMockPanel.visible,
 });
 
@@ -117,6 +153,6 @@ const mapDispatchToProps = (dispatch) => ({
     onClose: () => dispatch(closeKoshienMockPanel()),
 });
 
-export { KoshienMockPanel };
+export { KoshienMockPanel, editorModeOfTab };
 
 export default RubyToBlocksConverterHOC(injectIntl(connect(mapStateToProps, mapDispatchToProps)(KoshienMockPanel)));
