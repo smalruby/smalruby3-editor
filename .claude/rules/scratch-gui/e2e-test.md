@@ -20,7 +20,7 @@ paths:
 - classroom → `smoke-teacher-dashboard.mjs` / `verify-co-teacher.mjs`
 - iPad キーボード → `verify-issue-727-ipad-keyboard.mjs`
 
-**コンテナ（devpod）は画面が無いので headless で実行**（`HEADLESS=false CHANNEL=chrome` はホスト側で目視するとき）。`xvfb-run` は使わない。Playwright MCP でホストの Chrome を直接操作するとき（リリース確認で人間が見守るなど）は、コンテナの Claude の `playwright-host`（`mcp__playwright-host__*`）を使う。登録はコンテナを作るたびに `.devcontainer/post-create.sh` が自動で行うので、手で `claude mcp add` しなくてよい。人間がホスト用の clone で `tools/host-playwright-mcp.sh` を起動しているあいだだけつながる（コンテナで `curl -s -o /dev/null -w '%{http_code}' localhost:8931/mcp` が `400`）。手順の正は `.devcontainer/README.md` の「ホストで headful に見たい場合」。
+**コンテナ（devcontainer）は画面が無いので headless で実行**（`HEADLESS=false CHANNEL=chrome` はホスト側で目視するとき）。`xvfb-run` は使わない。Playwright MCP でホストの Chrome を直接操作するとき（リリース確認で人間が見守るなど）は、コンテナの Claude の `playwright-host`（`mcp__playwright-host__*`）を使う。登録はコンテナを作るたびに `.devcontainer/post-create.sh` が自動で行うので、手で `claude mcp add` しなくてよい。人間がホスト用の clone で `tools/host-playwright-mcp.sh` を起動しているあいだだけつながる（コンテナで `curl -s -o /dev/null -w '%{http_code}' localhost:8931/mcp` が `400`）。スクリーンショットなどのファイルは、MCP が返すホストのパスではなく、コンテナの `/app/tmp/to-ai-files/playwright/<同じファイル名>` で読む（1〜2 秒で届く）。撮るときは `filename` を付けない（付けるとホストで `/app/...` に書こうとして失敗する。名前を付けなければ自動の名前で届く）。手順の正は `.devcontainer/README.md` の「ホストで headful に見たい場合」。
 
 ## data-testid Convention
 
@@ -166,6 +166,28 @@ await page.evaluate(() => {
 // または Playwright のロケーターを使う
 await page.getByTestId('gui-tab-japanese').click();
 ```
+
+## 「コンピューターに保存 / から読み込む」はファイルの画面を切ってから確かめる
+
+エディタは、使える環境では OS のファイルの画面（File System Access API の `showSaveFilePicker`・`showOpenFilePicker`）で
+保存・読み込みをする（`packages/scratch-gui/src/lib/computer-file.js`・決まりの正は `docs/computer-file/README.md`）。
+自動操作のブラウザ（`navigator.webdriver` が true）ではダウンロードと `<input type=file>` に戻るが、
+**Playwright MCP のブラウザ（ホストの Chrome の `playwright-host` を含む）は `navigator.webdriver` が false** なので、
+ファイルの画面を出そうとする。その画面は Playwright にも、ホストの画面を見ている人間にも出ず、操作できない
+（押しても何も起きない・ダウンロードも始まらない）。
+
+- 保存・読み込みを押す**前に**、その窓で 2 つを消す（ページを読み込み直すと戻るので、読み込み直すたびに行う）:
+  ```javascript
+  await page.evaluate(() => { window.showSaveFilePicker = undefined; window.showOpenFilePicker = undefined; });
+  ```
+  これで保存はダウンロード（`page.waitForEvent('download')`）、読み込みは「ファイルを選ぶ」（`browser_file_upload` /
+  `fileChooser.setFiles`）になる。`playwright-host` では、ダウンロードはホストの MCP の出力先に入るので、
+  読み込みには `browser_file_upload` にそのホストのパス（MCP の出力に出る `Downloaded file ... to "<パス>"`）を渡す。
+- この道で確かめられるのは、作品の中身が保存・読み込みで元どおりになるところまで。**ファイルの画面の道（名前を選ぶ・上書き保存・
+  書きこみの許可）は確かめていない**ので、報告・確認ページにそう書く。その道を確かめる要があるなら、人間に実機
+  （ふだんの Chrome）で頼む。
+- headless の `playwright` パッケージ（`tools/autopilot/bin/pw-check`・`tools/playwright-verify/`）と Selenium は
+  `navigator.webdriver` が true なので、そのままダウンロードの道になる（消さなくてよい）。
 
 ## スクリーンショット / 一時ファイルの保存先は `tmp/` 配下
 

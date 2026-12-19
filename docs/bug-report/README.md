@@ -29,6 +29,8 @@ Google / Microsoft アカウントでログインし、開発者 (管理者) が
 3. **Google または Microsoft でログイン**（画面を開くと最初から Google のボタンが出る。1 回押せばログインできる。ボタンの形はクラス管理と同じ、デザインシステムの「外部アカウントでログインするボタン」）
 4. 不具合の説明 (何をした / どうなった / どうなってほしかった) を入力して送信。
    今編集している作品 (sb3)・サムネイル・ブロックのスクリーンショットが自動添付される
+   （日本語タブに貼り付けたプログラムが読めなかったときは、帯の「はい、中身を見る」から開くと、
+   説明の欄に貼り付けた文字・誤り・日本語モードの設定・ブラウザが入った状態になる。`docs/dncl/README.md` の「読めなかった貼り付けの報告」）
 5. 後日、同じアカウントでログインして **「わたしの不具合報告」** を開くと、状態
    (受付ました / 対応中 / 直りました / 対応終了) と開発者からの返信を確認できる
 6. 各報告の **✗（一覧からかくす）** で、不要になった報告を自分の一覧から消せる。✗ を押すと
@@ -109,7 +111,8 @@ API では削除できない。
 | `src/lib/bug-report-api.js` | API クライアント |
 | `src/lib/teacher-auth.js` | Google/Microsoft ログイン (classroom と共用) |
 | `src/components/sign-in-button/sign-in-button.jsx` | Google / Microsoft のログインのボタン (classroom と共用) |
-| `src/reducers/bug-report.js` | モーダル表示状態・ビュー |
+| `src/reducers/bug-report.js` | モーダル表示状態・ビュー・開いたときの説明の欄（`openBugReportModal(view, { description })`。日本語タブの読めなかった貼り付けが使う） |
+| `src/containers/dncl-paste-report.jsx` | 日本語タブで読めなかった貼り付けを報告するよう促す帯（`docs/dncl/README.md` の「読めなかった貼り付けの報告」） |
 
 ### バックエンド (`infra/smalruby-bug-report`)
 

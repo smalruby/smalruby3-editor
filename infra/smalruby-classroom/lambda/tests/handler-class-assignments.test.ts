@@ -49,14 +49,15 @@ const findRow = (table: string, key: Row) => (tables[table] || []).find(r => sam
 /** 条件式のうち、このファイルで使う形だけを評価する。 */
 const conditionHolds = (expr: string | undefined, old: Row | undefined, values: Row = {}): boolean => {
   if (!expr) return true;
+  // 自分の行への書き込み（トークンが合い、kick されていない）。AND の後ろの OR ごと 1 つの条件として読む。
+  if (expr.startsWith('sessionToken = :st')) {
+    return !!old && old.sessionToken === values[':st'] && old.kicked !== true;
+  }
   return expr.split(' OR ').some((part) => {
     const p = part.trim();
     if (p === 'attribute_not_exists(memberId)') return !old;
     const m = /^(\w+) = (:\w+)$/.exec(p);
     if (m) return !!old && old[m[1]] === values[m[2]];
-    if (p.startsWith('sessionToken = :st')) {
-      return !!old && old.sessionToken === values[':st'] && old.kicked !== true;
-    }
     if (p === 'attribute_exists(groupId)') return !!old;
     throw new Error(`unsupported condition: ${p}`);
   });
@@ -110,6 +111,8 @@ const fakeSend = (cmd: { constructor: { name: string }; input: Row }) => {
       items = items.filter(r => r.classroomId === values[':cid'] && r.memberId === values[':mid']);
     } else if (values[':cid'] !== undefined) items = items.filter(r => r.classroomId === values[':cid']);
     else items = [];
+    // 授業をしたか（#3812）を数える問い合わせ。外された行は数えない。
+    if (input.Select === 'COUNT') return Promise.resolve({ Count: items.filter(r => r.kicked !== true).length });
     return Promise.resolve({ Items: items.map(r => ({ ...r })) });
   }
   return Promise.resolve({});
@@ -220,11 +223,30 @@ describe('GET /classrooms/{id}/class-assignments', () => {
     expect(res.body.topics).toEqual(['A', 'B']);
     expect(res.body.todayAssignmentId).toBe('c3');
     expect(res.body.assignments).toEqual([
-      { classroomId: 'c1', name: '課題 c1', topic: 'A', sortDate: '2026-10-01', lessonDateUndecided: false, status: 'inProgress' },
-      { classroomId: 'c2', name: '課題 c2', topic: 'A', sortDate: '2026-10-08', lessonDateUndecided: false, status: 'returned' },
-      { classroomId: 'c3', name: '課題 c3', topic: 'B', sortDate: '2026-11-01', lessonDateUndecided: false, status: 'todo' },
+      { classroomId: 'c1', name: '課題 c1', topic: 'A', sortDate: '2026-10-01', lessonDateUndecided: false, status: 'inProgress', taught: true, standardSource: null },
+      { classroomId: 'c2', name: '課題 c2', topic: 'A', sortDate: '2026-10-08', lessonDateUndecided: false, status: 'returned', taught: false, standardSource: null },
+      { classroomId: 'c3', name: '課題 c3', topic: 'B', sortDate: '2026-11-01', lessonDateUndecided: false, status: 'todo', taught: false, standardSource: null },
     ]);
     expect(JSON.stringify(res.body)).not.toContain('abc23');
+  });
+
+  test('各行に標準課題の id と版（standardSource）を付け、無ければ null（#3882）', async () => {
+    findRow('Classrooms', { classroomId: 'c2' })!.standardSource = { id: 'g2-03', version: '1.2.0' };
+    const res = await list();
+    expect(res.status).toBe(200);
+    const byId = Object.fromEntries(res.body.assignments.map((a: Row) => [a.classroomId, a.standardSource]));
+    expect(byId).toEqual({ c1: null, c2: { id: 'g2-03', version: '1.2.0' }, c3: null });
+  });
+
+  test('クラスの年度（classYear）を返す。年度の無いクラスは null（#3914）', async () => {
+    expect((await list()).body.classYear).toBe(2026);
+    delete tables.ClassroomGroups[0].year;
+    expect((await list()).body.classYear).toBeNull();
+  });
+
+  test('クラスの年度が変わると一覧の classYear も変わる（#3914）', async () => {
+    tables.ClassroomGroups[0].year = 2027;
+    expect((await list()).body.classYear).toBe(2027);
   });
 
   test('授業日が未定の課題は lessonDateUndecided: true で、トピックのいちばん下に並ぶ（#3481）', async () => {
@@ -262,7 +284,7 @@ describe('GET /classrooms/{id}/class-assignments', () => {
     tables.ClassroomMemberships.push(member('solo', 2));
     const res = await list('solo', 'tok-solo-2');
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ groupId: null, assignments: [] });
+    expect(res.body).toMatchObject({ groupId: null, classYear: null, assignments: [] });
   });
 
   test('課題が非 active なら 404', async () => {
@@ -305,6 +327,91 @@ describe('POST /classrooms/join の classSeatId', () => {
   test('classSeatId があっても使用中の席は取れない（409）', async () => {
     tables.ClassroomMemberships.push(member('c2', 7, { classSeatId: CSID }));
     expect((await join({ joinCode: 'abc235', seatNumber: 7, classSeatId: CSID })).status).toBe(409);
+  });
+});
+
+describe('参加の応答の startedBefore（#3844）', () => {
+  const join = (body: Row) => call('POST', '/classrooms/join', { body });
+  const submission = (over: Row = {}): Row => ({
+    classroomId: 'c2', submissionId: 's1', memberId: 'seat-07', status: 'submitted',
+    submittedAt: '2026-10-08T01:00:00.000Z', ttl: FUTURE(), ...over,
+  });
+
+  test('初めての参加は false', async () => {
+    const res = await join({ joinCode: 'abc235', seatNumber: 7, classSeatId: CSID });
+    expect(res.status).toBe(200);
+    expect(res.body.startedBefore).toBe(false);
+  });
+
+  test('同じ classSeatId の参加の行（kick の tombstone）があった席に入り直すと true', async () => {
+    tables.ClassroomMemberships.push(member('c2', 7, { classSeatId: CSID, kicked: true }));
+    const res = await join({ joinCode: 'abc235', seatNumber: 7, classSeatId: CSID });
+    expect(res.status).toBe(200);
+    expect(res.body.startedBefore).toBe(true);
+  });
+
+  test('別の classSeatId の tombstone の席に入っても false', async () => {
+    tables.ClassroomMemberships.push(member('c2', 7, { classSeatId: OTHER_CSID, kicked: true }));
+    const res = await join({ joinCode: 'abc235', seatNumber: 7, classSeatId: CSID });
+    expect(res.status).toBe(200);
+    expect(res.body.startedBefore).toBe(false);
+  });
+
+  test('提出だけがある席（席を立って行が消えた）に入り直すと true', async () => {
+    tables.ClassroomSubmissions.push(submission());
+    const res = await join({ joinCode: 'abc235', seatNumber: 7 });
+    expect(res.status).toBe(200);
+    expect(res.body.startedBefore).toBe(true);
+  });
+
+  test('返却済みの提出も true', async () => {
+    tables.ClassroomSubmissions.push(submission({ status: 'returned' }));
+    expect((await join({ joinCode: 'abc235', seatNumber: 7 })).body.startedBefore).toBe(true);
+  });
+
+  test('アップロード中の提出・TTL が切れた提出・ほかの席の提出は数えない', async () => {
+    tables.ClassroomSubmissions.push(
+      submission({ submissionId: 's1', status: 'uploading' }),
+      submission({ submissionId: 's2', ttl: Math.floor(Date.now() / 1000) - 10 }),
+      submission({ submissionId: 's3', memberId: 'seat-08' }),
+    );
+    expect((await join({ joinCode: 'abc235', seatNumber: 7 })).body.startedBefore).toBe(false);
+  });
+
+  test('クラスに属さない課題でも、提出があれば true', async () => {
+    tables.ClassroomSubmissions.push(submission({ classroomId: 'solo', memberId: 'seat-03' }));
+    const res = await join({ joinCode: 'cde234', seatNumber: 3 });
+    expect(res.status).toBe(200);
+    expect(res.body.startedBefore).toBe(true);
+  });
+
+  test('提出を読めなくても参加は成功し、false', async () => {
+    tables.ClassroomSubmissions.push(submission());
+    mockSend.mockImplementation((cmd: { constructor: { name: string }; input: Row }) => {
+      if (cmd.input.TableName === 'ClassroomSubmissions' && cmd.constructor.name === 'QueryCommand'
+        && cmd.input.ProjectionExpression === undefined) {
+        return Promise.reject(new Error('ProvisionedThroughputExceededException'));
+      }
+      return fakeSend(cmd);
+    });
+    const res = await join({ joinCode: 'abc235', seatNumber: 7 });
+    expect(res.status).toBe(200);
+    expect(res.body.startedBefore).toBe(false);
+  });
+
+  test('移る API も startedBefore を返す（戻ってきたときは true、初めては false）', async () => {
+    const first = await call('POST', '/classrooms/c1/switch', {
+      token: STUDENT, body: { toClassroomId: 'c3' }, pathParameters: { classroomId: 'c1' },
+    });
+    expect(first.status).toBe(200);
+    expect(first.body.startedBefore).toBe(false);
+
+    tables.ClassroomMemberships.push(member('c2', 5, { classSeatId: CSID, sessionToken: 'old' }));
+    const back = await call('POST', '/classrooms/c1/switch', {
+      token: STUDENT, body: { toClassroomId: 'c2' }, pathParameters: { classroomId: 'c1' },
+    });
+    expect(back.status).toBe(200);
+    expect(back.body.startedBefore).toBe(true);
   });
 });
 
@@ -383,6 +490,82 @@ describe('POST /classrooms/{id}/switch', () => {
     expect((await sw('c2')).status).toBe(404);
   });
 
+  test('移ったら、前の課題の自分の行に movedAt を書く（移った先の行には書かない）', async () => {
+    const res = await sw('c2');
+    expect(res.status).toBe(200);
+    const prev = findRow('ClassroomMemberships', { classroomId: 'c1', memberId: 'seat-05' })!;
+    expect(prev.movedAt).toEqual(expect.any(String));
+    expect(prev.sessionToken).toBe(STUDENT);
+    expect(findRow('ClassroomMemberships', { classroomId: 'c2', memberId: 'seat-05' })!.movedAt).toBeUndefined();
+  });
+
+  test('movedAt はトークンが合い kick されていない行にだけ、条件付きで書く', async () => {
+    await sw('c2');
+    const update = mockSend.mock.calls.map(([cmd]) => cmd)
+      .find(cmd => cmd.constructor.name === 'UpdateCommand' && /movedAt/.test(cmd.input.UpdateExpression));
+    expect(update.input).toMatchObject({
+      Key: { classroomId: 'c1', memberId: 'seat-05' },
+      ConditionExpression: 'sessionToken = :st AND (attribute_not_exists(kicked) OR kicked <> :true)',
+    });
+    expect(update.input.ExpressionAttributeValues).toMatchObject({ ':st': STUDENT, ':true': true });
+  });
+
+  test('movedAt の書き込みが条件で断られても、移動は 200（前の行は変えない）', async () => {
+    mockSend.mockImplementation((cmd: { constructor: { name: string }; input: Row }) => {
+      if (cmd.constructor.name === 'UpdateCommand' && /movedAt/.test(cmd.input.UpdateExpression)) {
+        // そのあいだに同じ席へ別の生徒が座った
+        const row = findRow('ClassroomMemberships', { classroomId: 'c1', memberId: 'seat-05' })!;
+        row.sessionToken = 'tok-someone-else';
+      }
+      return fakeSend(cmd);
+    });
+    const res = await sw('c2');
+    expect(res.status).toBe(200);
+    expect(res.body.classroomId).toBe('c2');
+    expect(findRow('ClassroomMemberships', { classroomId: 'c1', memberId: 'seat-05' })!.movedAt).toBeUndefined();
+  });
+
+  test('movedAt の書き込みが失敗しても、移動は 200（fail-open）', async () => {
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    mockSend.mockImplementation((cmd: { constructor: { name: string }; input: Row }) => {
+      if (cmd.constructor.name === 'UpdateCommand' && /movedAt/.test(cmd.input.UpdateExpression)) {
+        return Promise.reject(Object.assign(new Error('throttled'), { name: 'ProvisionedThroughputExceededException' }));
+      }
+      return fakeSend(cmd);
+    });
+    const res = await sw('c2');
+    expect(res.status).toBe(200);
+    expect(res.body.sessionToken).toEqual(expect.any(String));
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  test('前の課題へ戻ると、戻った先の行の movedAt は消える', async () => {
+    const there = await sw('c2');
+    expect(there.status).toBe(200);
+    const back = await call('POST', '/classrooms/c2/switch', {
+      token: there.body.sessionToken, body: { toClassroomId: 'c1' }, pathParameters: { classroomId: 'c2' },
+    });
+    expect(back.status).toBe(200);
+    expect(findRow('ClassroomMemberships', { classroomId: 'c1', memberId: 'seat-05' })!.movedAt).toBeUndefined();
+    expect(findRow('ClassroomMemberships', { classroomId: 'c2', memberId: 'seat-05' })!.movedAt).toEqual(expect.any(String));
+  });
+
+  test('いまの課題へ「移る」と、いまの行に movedAt を書かない（トークンが新しくなり条件で断られる）', async () => {
+    const res = await sw('c1');
+    expect(res.status).toBe(200);
+    const row = findRow('ClassroomMemberships', { classroomId: 'c1', memberId: 'seat-05' })!;
+    expect(row.sessionToken).toBe(res.body.sessionToken);
+    expect(row.movedAt).toBeUndefined();
+  });
+
+  test('前の課題の画面が verify-session を呼んでも movedAt は消えない', async () => {
+    await sw('c2');
+    const verify = await call('POST', '/classrooms/verify-session', { token: STUDENT });
+    expect(verify.status).toBe(200);
+    expect(findRow('ClassroomMemberships', { classroomId: 'c1', memberId: 'seat-05' })!.movedAt).toEqual(expect.any(String));
+  });
+
   test('classSeatId の無い自分の行（デプロイ前の参加）なら作って両方に書く', async () => {
     tables.ClassroomMemberships.push(member('c3', 9));
     const res = await call('POST', '/classrooms/c3/switch', {
@@ -452,6 +635,18 @@ describe('GET /classroom-groups/{groupId}/presence', () => {
     expect(JSON.stringify(res.body)).not.toContain('たろう');
   });
 
+  test('移ったあと、前の課題の画面が verify-session を呼んでも、移った先を返す', async () => {
+    const moved = await call('POST', '/classrooms/c1/switch', {
+      token: STUDENT, body: { toClassroomId: 'c2' }, pathParameters: { classroomId: 'c1' },
+    });
+    expect(moved.status).toBe(200);
+    await new Promise(resolve => setTimeout(resolve, 5));
+    expect((await call('POST', '/classrooms/verify-session', { token: STUDENT })).status).toBe(200);
+    const res = await presence();
+    expect(res.status).toBe(200);
+    expect(res.body.seats).toEqual([expect.objectContaining({ seatNumber: 5, classroomId: 'c2' })]);
+  });
+
   test('管理できないクラスは見られない', async () => {
     tables.ClassroomGroups[0].teacherSub = 'someone-else';
     const res = await presence();
@@ -472,5 +667,227 @@ describe('POST /classrooms/verify-session の todayAssignmentId', () => {
     expect((await verify()).body.todayAssignmentId).toBeNull();
     tables.ClassroomGroups[0].todayAssignmentId = 'other';
     expect((await verify()).body.todayAssignmentId).toBeNull();
+  });
+});
+
+describe('POST /classrooms/verify-session の joinCode（#3882）', () => {
+  const verify = () => call('POST', '/classrooms/verify-session', { token: STUDENT });
+
+  test('いまの課題の参加コードを返し、作り直したら新しい値を返す', async () => {
+    const res = await verify();
+    expect(res.status).toBe(200);
+    expect(res.body.joinCode).toBe('abc234');
+    findRow('Classrooms', { classroomId: 'c1' })!.joinCode = 'xyz789';
+    expect((await verify()).body.joinCode).toBe('xyz789');
+  });
+
+  test('参加コードの無い課題は null', async () => {
+    delete findRow('Classrooms', { classroomId: 'c1' })!.joinCode;
+    const res = await verify();
+    expect(res.status).toBe(200);
+    expect(res.body.joinCode).toBeNull();
+  });
+});
+
+describe('期限の切れた課題のセッションから（#3876）', () => {
+  const PAST = () => Math.floor(Date.now() / 1000) - 10;
+  // 席の行の TTL は課題の TTL を上限にする（#3280）ので、課題と一緒に切れる。DynamoDB が消すまでのあいだを再現する。
+  const expireC1 = () => {
+    tables.Classrooms.find(c => c.classroomId === 'c1')!.ttl = PAST();
+    tables.ClassroomMemberships.filter(m => m.classroomId === 'c1').forEach(m => { m.ttl = PAST(); });
+  };
+  const list = () =>
+    call('GET', '/classrooms/c1/class-assignments', { token: STUDENT, pathParameters: { classroomId: 'c1' } });
+  const sw = (toClassroomId: unknown) => call('POST', '/classrooms/c1/switch', {
+    token: STUDENT, body: { toClassroomId }, pathParameters: { classroomId: 'c1' },
+  });
+
+  test('一覧は 200 で、期限内の課題だけを返し、currentExpired: true を付ける', async () => {
+    expireC1();
+    const res = await list();
+    expect(res.status).toBe(200);
+    expect(res.body.groupId).toBe('g1');
+    expect(res.body.currentExpired).toBe(true);
+    expect(res.body.assignments.map((a: Row) => a.classroomId)).toEqual(['c2', 'c3']);
+  });
+
+  test('期限内の課題のセッションでは currentExpired: false', async () => {
+    const res = await list();
+    expect(res.status).toBe(200);
+    expect(res.body.currentExpired).toBe(false);
+  });
+
+  test('クラスに属さない課題は、期限が切れても空の一覧（currentExpired: true）', async () => {
+    tables.Classrooms.find(c => c.classroomId === 'solo')!.ttl = PAST();
+    tables.ClassroomMemberships.push(member('solo', 2));
+    const res = await call('GET', '/classrooms/solo/class-assignments', {
+      token: 'tok-solo-2', pathParameters: { classroomId: 'solo' },
+    });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ groupId: null, assignments: [], currentExpired: true });
+  });
+
+  test('アーカイブした課題のセッションは今までどおり 404', async () => {
+    tables.Classrooms.find(c => c.classroomId === 'c1')!.status = 'archived';
+    tables.Classrooms.find(c => c.classroomId === 'c1')!.ttl = PAST();
+    expect((await list()).status).toBe(404);
+  });
+
+  test('自分の提出のふりかえり（my-class-submissions）は今までどおり 404', async () => {
+    expireC1();
+    const res = await call('GET', '/classrooms/c1/my-class-submissions', {
+      token: STUDENT, pathParameters: { classroomId: 'c1' },
+    });
+    expect(res.status).toBe(404);
+  });
+
+  test('同じクラスの期限内の課題へ移れる', async () => {
+    expireC1();
+    const res = await sw('c2');
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ classroomId: 'c2', seatNumber: 5, classSeatId: CSID });
+  });
+
+  test('別のクラス・アーカイブ・期限切れの課題へは移れない（404）', async () => {
+    expireC1();
+    tables.Classrooms.find(c => c.classroomId === 'c3')!.ttl = PAST();
+    expect((await sw('other')).status).toBe(404);
+    expect((await sw('c4')).status).toBe(404);
+    expect((await sw('c3')).status).toBe(404);
+  });
+
+  test('期限切れの課題への提出は断る（404）', async () => {
+    expireC1();
+    const res = await call('POST', '/classrooms/c1/submissions', {
+      token: STUDENT, pathParameters: { classroomId: 'c1' }, body: { projectName: 'p' },
+    });
+    expect(res.status).toBe(404);
+    expect(res.body.error).toContain('no longer active');
+    expect(tables.ClassroomSubmissions).toEqual([]);
+  });
+});
+
+describe('GET /classrooms/{id}/members の movedAt（#4030）', () => {
+  const members = () => call('GET', '/classrooms/c1/members', {
+    token: 'dummy-bypass', pathParameters: { classroomId: 'c1' },
+  });
+
+  test('移った行は movedAt を、そうでない行は null を返す', async () => {
+    tables.ClassroomMemberships.push(member('c1', 6, { movedAt: '2026-12-10T09:00:00.000Z' }));
+    const res = await members();
+    expect(res.status).toBe(200);
+    const bySeat = Object.fromEntries(res.body.members.map((m: Row) => [m.memberId, m.movedAt]));
+    expect(bySeat).toEqual({ 'seat-05': null, 'seat-06': '2026-12-10T09:00:00.000Z' });
+  });
+});
+
+describe('参加し直すと movedAt は消える（#4030）', () => {
+  test('前の課題の行が kick された席に参加し直すと、新しい行に movedAt は無い', async () => {
+    tables.ClassroomMemberships = [member('c1', 5, { classSeatId: CSID, movedAt: '2026-12-10T09:00:00.000Z', kicked: true })];
+    const res = await call('POST', '/classrooms/join', { body: { joinCode: 'abc234', seatNumber: 5, displayName: 'じろう' } });
+    expect(res.status).toBe(200);
+    const row = findRow('ClassroomMemberships', { classroomId: 'c1', memberId: 'seat-05' })!;
+    expect(row.kicked).toBeUndefined();
+    expect(row.movedAt).toBeUndefined();
+  });
+});
+
+describe('参加コードで同じクラスの別の課題に入ると、前の課題の行に movedAt を書く（#4044）', () => {
+  const join = (body: Row) => call('POST', '/classrooms/join', { body });
+  const moveRows = () => mockSend.mock.calls.map(c => c[0])
+    .filter(cmd => cmd.constructor.name === 'UpdateCommand' && /movedAt/.test(cmd.input.UpdateExpression));
+
+  test('同じ classSeatId の前の課題の行に movedAt を書き、トークンは残す（入った先の行には書かない）', async () => {
+    const res = await join({ joinCode: 'abc235', seatNumber: 5, classSeatId: CSID });
+    expect(res.status).toBe(200);
+    const prev = findRow('ClassroomMemberships', { classroomId: 'c1', memberId: 'seat-05' })!;
+    expect(prev.movedAt).toEqual(expect.any(String));
+    expect(prev.sessionToken).toBe(STUDENT);
+    expect(findRow('ClassroomMemberships', { classroomId: 'c2', memberId: 'seat-05' })!.movedAt).toBeUndefined();
+  });
+
+  test('席番号が違っても、同じ classSeatId の行に書く', async () => {
+    const res = await join({ joinCode: 'abc235', seatNumber: 9, classSeatId: CSID });
+    expect(res.status).toBe(200);
+    expect(findRow('ClassroomMemberships', { classroomId: 'c1', memberId: 'seat-05' })!.movedAt)
+      .toEqual(expect.any(String));
+  });
+
+  test('movedAt はトークンが合い kick されていない行にだけ、条件付きで書く', async () => {
+    await join({ joinCode: 'abc235', seatNumber: 5, classSeatId: CSID });
+    const updates = moveRows();
+    expect(updates).toHaveLength(1);
+    expect(updates[0].input.Key).toEqual({ classroomId: 'c1', memberId: 'seat-05' });
+    expect(updates[0].input.ConditionExpression).toContain('sessionToken = :st');
+    expect(updates[0].input.ExpressionAttributeValues[':st']).toBe(STUDENT);
+  });
+
+  test('別の classSeatId・kick された行・印の済んだ行・別のクラスの行には書かない', async () => {
+    tables.ClassroomMemberships = [
+      member('c1', 5, { classSeatId: OTHER_CSID }),
+      member('c3', 6, { classSeatId: CSID, kicked: true }),
+      member('c3', 7, { classSeatId: CSID, movedAt: '2026-12-10T09:00:00.000Z' }),
+      member('other', 5, { classSeatId: CSID }),
+    ];
+    const res = await join({ joinCode: 'abc235', seatNumber: 5, classSeatId: CSID });
+    expect(res.status).toBe(200);
+    expect(moveRows()).toHaveLength(0);
+    expect(findRow('ClassroomMemberships', { classroomId: 'c1', memberId: 'seat-05' })!.movedAt).toBeUndefined();
+    expect(findRow('ClassroomMemberships', { classroomId: 'other', memberId: 'seat-05' })!.movedAt).toBeUndefined();
+  });
+
+  test('生きていない課題（アーカイブ・TTL 切れ）の行には書かない', async () => {
+    tables.Classrooms.push(classroom('c5', { joinCode: 'abc238', ttl: Math.floor(Date.now() / 1000) - 60 }));
+    tables.ClassroomMemberships = [
+      member('c4', 5, { classSeatId: CSID }),
+      member('c5', 5, { classSeatId: CSID }),
+    ];
+    const res = await join({ joinCode: 'abc235', seatNumber: 5, classSeatId: CSID });
+    expect(res.status).toBe(200);
+    expect(moveRows()).toHaveLength(0);
+  });
+
+  test('classSeatId を送らない（新しく作った）参加では、前の行を探さない', async () => {
+    const res = await join({ joinCode: 'abc235', seatNumber: 5 });
+    expect(res.status).toBe(200);
+    const memberQueries = mockSend.mock.calls.map(c => c[0]).filter(cmd => cmd.constructor.name === 'QueryCommand'
+      && cmd.input.TableName === 'ClassroomMemberships' && !cmd.input.IndexName);
+    expect(memberQueries).toHaveLength(0);
+    expect(findRow('ClassroomMemberships', { classroomId: 'c1', memberId: 'seat-05' })!.movedAt).toBeUndefined();
+  });
+
+  test('前の行を探す読み込みが失敗しても、参加は 200（fail-open）', async () => {
+    mockSend.mockImplementation((cmd) => {
+      if (cmd.constructor.name === 'QueryCommand' && cmd.input.TableName === 'ClassroomMemberships'
+        && !cmd.input.IndexName) {
+        return Promise.reject(new Error('throttled'));
+      }
+      return fakeSend(cmd);
+    });
+    const res = await join({ joinCode: 'abc235', seatNumber: 5, classSeatId: CSID });
+    expect(res.status).toBe(200);
+    expect(findRow('ClassroomMemberships', { classroomId: 'c2', memberId: 'seat-05' })).toBeDefined();
+  });
+
+  test('movedAt の書き込みが失敗しても、参加は 200（fail-open）', async () => {
+    mockSend.mockImplementation((cmd) => {
+      if (cmd.constructor.name === 'UpdateCommand' && /movedAt/.test(cmd.input.UpdateExpression)) {
+        return Promise.reject(new Error('throttled'));
+      }
+      return fakeSend(cmd);
+    });
+    const res = await join({ joinCode: 'abc235', seatNumber: 5, classSeatId: CSID });
+    expect(res.status).toBe(200);
+  });
+
+  test('入ったあと、前の課題の画面が verify-session を呼んでも、presence は入った先を返す', async () => {
+    expect((await join({ joinCode: 'abc235', seatNumber: 5, classSeatId: CSID })).status).toBe(200);
+    await new Promise(resolve => setTimeout(resolve, 5));
+    expect((await call('POST', '/classrooms/verify-session', { token: STUDENT })).status).toBe(200);
+    const res = await call('GET', '/classroom-groups/g1/presence', {
+      token: 'dummy-bypass', pathParameters: { groupId: 'g1' },
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.seats).toEqual([expect.objectContaining({ seatNumber: 5, classroomId: 'c2' })]);
   });
 });

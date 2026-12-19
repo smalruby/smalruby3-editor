@@ -31,6 +31,7 @@ import {
 import classroomIconMessages from './classroom-icon-messages.js';
 import styles from './classroom-modal.css';
 import ErrorDisplay from './error-display.jsx';
+import { StudentLeaveConfirm, StudentLeaveLink, useLeaveConfirm } from './student-leave-confirm.jsx';
 import StudentMainButton from './student-main-button.jsx';
 import StudentPeerViewButton from './student-peer-view-button.jsx';
 import partStyles from './student-screen-parts.css';
@@ -70,21 +71,6 @@ const messages = defineMessages({
         description:
             'Welcome back screen: small link that closes without loading anything, when the main button opens the submission or the starter',
         id: 'gui.classroom.studentStatus.continueAsIs',
-    },
-    leaveQuestion: {
-        defaultMessage: 'Leave the class? The projects you submitted stay.',
-        description: 'Welcome back screen: confirm before leaving the class',
-        id: 'gui.classroom.studentStatus.leaveQuestion',
-    },
-    leaveConfirm: {
-        defaultMessage: 'Leave',
-        description: 'Welcome back screen: confirm button that leaves the class',
-        id: 'gui.classroom.studentStatus.leaveConfirm',
-    },
-    leaveCancel: {
-        defaultMessage: 'Cancel',
-        description: 'Welcome back screen: small link that keeps the student in the class',
-        id: 'gui.classroom.studentStatus.leaveCancel',
     },
 });
 
@@ -334,62 +320,6 @@ ReloadWork.propTypes = {
     onLoad: PropTypes.func.isRequired,
 };
 
-/**
- * 「クラスから出る」の確認。確認の間は「出る」がこの画面のただ 1 つの主ボタン。
- * 開いたら「出る」にフォーカスを移す（押したリンクが消えてフォーカスが迷子にならないように）。
- * Esc は確認だけを閉じる（モーダルごと閉じない）。
- * @param {object} props - component props
- * @param {boolean} props.isLoading - 読み込み中
- * @param {Function} props.onCancel - 「やめる」・Esc
- * @param {Function} props.onConfirm - 「出る」
- * @returns {React.ReactElement} the confirm
- */
-const LeaveConfirm = ({ isLoading, onCancel, onConfirm }) => {
-    const intl = useIntl();
-    const questionId = useId();
-    const ref = useRef(null);
-    useEffect(() => {
-        ref.current?.querySelector('[data-testid="classroom-leave-confirm"]')?.focus();
-    }, []);
-    const handleKeyDown = useCallback(
-        (e) => {
-            if (e.key !== 'Escape') return;
-            // react-modal closes the whole modal on Esc from its content's onKeyDown.
-            e.stopPropagation();
-            onCancel();
-        },
-        [onCancel],
-    );
-    return (
-        <div
-            aria-labelledby={questionId}
-            className={partStyles.welcomeLeaveDialog}
-            data-testid="classroom-leave-dialog"
-            ref={ref}
-            role="alertdialog"
-            onKeyDown={handleKeyDown}
-        >
-            <div className={partStyles.welcomeLeaveQuestion} id={questionId}>
-                {intl.formatMessage(messages.leaveQuestion)}
-            </div>
-            <StudentMainButton dataTestId="classroom-leave-confirm" disabled={isLoading} onClick={onConfirm}>
-                {intl.formatMessage(messages.leaveConfirm)}
-            </StudentMainButton>
-            <div className={partStyles.welcomeLinks}>
-                <StudentTextLink dataTestId="classroom-leave-cancel" disabled={isLoading} onClick={onCancel}>
-                    {intl.formatMessage(messages.leaveCancel)}
-                </StudentTextLink>
-            </div>
-        </div>
-    );
-};
-
-LeaveConfirm.propTypes = {
-    isLoading: PropTypes.bool,
-    onCancel: PropTypes.func.isRequired,
-    onConfirm: PropTypes.func.isRequired,
-};
-
 const StudentStatusView = ({
     classroomState,
     continueOptions = null,
@@ -416,22 +346,13 @@ const StudentStatusView = ({
     onWrongSeat,
     statusCheckedSeq = 0,
     now = activeNow,
+    todayBadge = null,
+    otherAssignments = null,
+    classLinks = null,
 }) => {
     const intl = useIntl();
-    const [confirmingLeave, setConfirmingLeave] = useState(false);
     // After 「やめる」 the focus goes back to 「クラスから出る」 (it was unmounted meanwhile).
-    const [refocusLeave, setRefocusLeave] = useState(false);
-    const leaveRef = useRef(null);
-    const askLeave = useCallback(() => setConfirmingLeave(true), []);
-    const cancelLeave = useCallback(() => {
-        setConfirmingLeave(false);
-        setRefocusLeave(true);
-    }, []);
-    useEffect(() => {
-        if (!refocusLeave || confirmingLeave) return;
-        setRefocusLeave(false);
-        leaveRef.current?.querySelector('[data-testid="classroom-leave"]')?.focus();
-    }, [refocusLeave, confirmingLeave]);
+    const { confirmingLeave, leaveRef, askLeave, cancelLeave } = useLeaveConfirm();
     const lesson = lessonStatus && studentLesson ? studentLesson : null;
     // A lesson assignment shows its submission only when it also asks for a work (#1599).
     const showSubmission = !lesson || lesson.submitWork;
@@ -533,6 +454,7 @@ const StudentStatusView = ({
                     description="Student status title"
                     id="gui.classroom.studentStatus.title"
                 />
+                {todayBadge}
             </h2>
             <InfoLine
                 classroomState={classroomState}
@@ -551,7 +473,11 @@ const StudentStatusView = ({
                 </div>
             )}
             {confirmingLeave ? (
-                <LeaveConfirm isLoading={isLoading} onCancel={handleCancelLeave} onConfirm={handleConfirmLeave} />
+                <StudentLeaveConfirm
+                    isLoading={isLoading}
+                    onCancel={handleCancelLeave}
+                    onConfirm={handleConfirmLeave}
+                />
             ) : (
                 <div className={partStyles.welcomeMain}>
                     {mainIsLesson && (
@@ -597,7 +523,25 @@ const StudentStatusView = ({
                             {intl.formatMessage(messages.continue)}
                         </StudentMainButton>
                     )}
+                    {otherAssignments && <div className={partStyles.otherAssignments}>{otherAssignments}</div>}
+                    {/* 導線の行（#3864）: 画面を移るもの → この課題の操作。「クラスから出る」だけ右端に離す
+                        （押しまちがえないよう、ほかのリンクから離す）。 */}
                     <div className={partStyles.welcomeLinks}>
+                        {classLinks}
+                        {hasAssignment && onOpenAssignment && (
+                            <StudentTextLink
+                                dataTestId="classroom-view-assignment-button"
+                                disabled={isLoading}
+                                onClick={handleOpenAssignment}
+                            >
+                                <FormattedMessage
+                                    defaultMessage="View Assignment"
+                                    description="Open the assignment panel from the student status view"
+                                    id="gui.classroom.studentAssignment.viewButton"
+                                />
+                            </StudentTextLink>
+                        )}
+                        <StudentPeerViewButton disabled={isLoading} onOpen={handlePeer} />
                         {(mainIsCurrent || mainIsStarter) && (
                             <StudentTextLink
                                 dataTestId="classroom-status-continue-as-is"
@@ -616,20 +560,6 @@ const StudentStatusView = ({
                                 {continueLessonLabel}
                             </StudentTextLink>
                         )}
-                        {hasAssignment && onOpenAssignment && (
-                            <StudentTextLink
-                                dataTestId="classroom-view-assignment-button"
-                                disabled={isLoading}
-                                onClick={handleOpenAssignment}
-                            >
-                                <FormattedMessage
-                                    defaultMessage="View Assignment"
-                                    description="Open the assignment panel from the student status view"
-                                    id="gui.classroom.studentAssignment.viewButton"
-                                />
-                            </StudentTextLink>
-                        )}
-                        <StudentPeerViewButton disabled={isLoading} onOpen={handlePeer} />
                         <StudentTextLink
                             dataTestId="classroom-status-wrong-seat"
                             disabled={isLoading}
@@ -640,16 +570,9 @@ const StudentStatusView = ({
                         {reloadKinds.length > 0 && (
                             <ReloadWork isLoading={isLoading} kinds={reloadKinds} onLoad={handleReload} />
                         )}
-                    </div>
-                    {/* Away from the other links (right, bottom) so it is not pressed by mistake. */}
-                    <div className={partStyles.welcomeLeave} ref={leaveRef}>
-                        <StudentTextLink dataTestId="classroom-leave" disabled={isLoading} onClick={handleAskLeave}>
-                            <FormattedMessage
-                                defaultMessage="Leave the class"
-                                description="Small link on the welcome back screen; asks before leaving"
-                                id="gui.classroom.studentStatus.leave"
-                            />
-                        </StudentTextLink>
+                        <span className={partStyles.linkRowEnd} ref={leaveRef}>
+                            <StudentLeaveLink isLoading={isLoading} onClick={handleAskLeave} />
+                        </span>
                     </div>
                 </div>
             )}
@@ -706,6 +629,12 @@ StudentStatusView.propTypes = {
     statusCheckedSeq: PropTypes.number,
     // テスト用: タブが裏にあった時間を引いた時計
     now: PropTypes.func,
+    // クラスのストリーム（#3810・#3864）: 見出しに添える今日の課題の札
+    todayBadge: PropTypes.node,
+    // 主ボタンと導線の行のあいだに出す、今日以外の課題の行（前回）
+    otherAssignments: PropTypes.node,
+    // 導線の行の先頭に出す、画面を移るリンク（課題の一覧）
+    classLinks: PropTypes.node,
     // 「出席番号がちがう」: いまの席を空けて同じ課題の番号選びへ
     onWrongSeat: PropTypes.func.isRequired,
 };

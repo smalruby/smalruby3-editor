@@ -13,7 +13,7 @@
 
 @import './colors.css';
 @import './units.css';
-@import './z-index.css';
+@import './smalruby-z-index.css';
 
 /* ---- 色 ---- */
 
@@ -111,6 +111,22 @@ $color-seat-returned-text: #7a3e00;
 $color-seat-not-started: #eceef3;
 $color-seat-not-started-text: $text-primary;
 
+/* ［いまの様子］の課題の色（#3581）。課題ごとに［授業］の並びの順で 6 色をくり返す。席を押すとメンバータブへ移るので、
+   座席の状態の色（参加済み=青・提出済み=緑・返却=だいだい・始めていない=灰）と同じ色・近い色を使わない
+   （色相を 20° 以上離す・はっきり色を付ける）。紫・赤紫・桃・黄・黄緑・水色の淡い地に濃い文字（文字は地に 6.9:1 以上） */
+$color-presence-1: #e8dcfa;
+$color-presence-1-text: #4b2a8a;
+$color-presence-2: #f6dcf9;
+$color-presence-2-text: #6e1f7a;
+$color-presence-3: #fcdde8;
+$color-presence-3-text: #8a1f4b;
+$color-presence-4: #f9f3a8;
+$color-presence-4-text: #5a4a00;
+$color-presence-5: #e6f3c4;
+$color-presence-5-text: #3f5208;
+$color-presence-6: #d2f0f2;
+$color-presence-6-text: #0d5660;
+
 /* 押せないボタンの地と文字（クラス管理のボタン）。押せない部品は WCAG 1.4.3 の対象外なので、
    はっきり淡くして「押せない」ことを示す */
 $color-disabled: #eceef3;
@@ -198,10 +214,22 @@ $size-dialog-width: 28rem;
    消えるまでの時間（5 秒・ボタン付きは 10 秒）は JS が持つ（lib/classroom-toast.js） */
 $space-toast-edge: 1.5rem;
 $size-toast-width: 24rem;
-/* トーストの重なり順: クラス管理のモーダル（$z-index-modal 510）と上流のアラート（$z-index-alerts 520）の上 */
-$z-index-toast: 600;
 /* トーストが出るときの動き（下から 0.5rem 浮かび上がる）の時間。動きを減らす設定では動かさない */
 $duration-toast-enter: 0.2s;
+/* 読みこみ中の形（docs/design-system/components/loading.md・#3572）。
+   スケルトン（まだ無いものの場所に置く灰色の棒・板）の地: 本文の文字の色（#575E75）を 13% に薄めたもの。
+   白い地・淡い青の地のどちらでも見え、文字より弱い。光が流れる動きの光は白 70% */
+$color-skeleton: rgba(87, 94, 117, 0.13);
+$color-skeleton-highlight: rgba(255, 255, 255, 0.7);
+/* 一部の文字の棒の高さ（文字の 0.8 倍。行の高さを変えない） */
+$size-skeleton-text: 0.8em;
+/* 全体の形の輪の大きさ 28px と線の太さ 3px */
+$size-loading-ring: 1.75rem;
+$size-loading-ring-line: 3px;
+/* 光が流れる動きの 1 回の時間（速いとせかされ、遅いと止まって見える） */
+$duration-skeleton: 1.4s;
+/* 読みこみ中の形を出すまでの待ち。これより速く読み終わると形を出さない（一瞬だけ出てちらつかない） */
+$delay-loading-show: 0.2s;
 /* 指で押す所の最小の大きさ 44px（スマホ・狭い幅の引き出しの行とボタン。WCAG 2.5.5） */
 $size-touch-target: 2.75rem;
 

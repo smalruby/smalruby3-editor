@@ -79,6 +79,32 @@ describe('RubyToBlocksConverterHOC', () => {
         expect(vm.setEditingTarget).not.toHaveBeenCalled();
     });
 
+    // Issue #3512: autosave converts the Ruby too, but must not open a tab or show an alert.
+    describe('silent (autosave)', () => {
+        test('stops quietly when the Japanese program has lines with an error', async () => {
+            const { store, targetCodeToBlocksProp } = renderHOC({ dnclMode: true, japaneseEditError: true });
+            const converter = await targetCodeToBlocksProp(null, { silent: true });
+            expect(converter.result).toBe(false);
+            expect(vm.setEditingTarget).not.toHaveBeenCalled();
+            expect(store.getActions()).toEqual([]);
+        });
+
+        test('stops quietly when the Ruby has an error', async () => {
+            targetCodeToBlocks.mockResolvedValueOnce({ result: false, errors: [{ row: 1 }], apply: jest.fn() });
+            const { store, targetCodeToBlocksProp } = renderHOC(
+                { dnclMode: false },
+                { modified: true, target, code: 'move(' },
+            );
+            const converter = await targetCodeToBlocksProp(null, { silent: true });
+            expect(converter.result).toBe(false);
+            expect(vm.setEditingTarget).not.toHaveBeenCalled();
+            expect(store.getActions()).toEqual([]);
+            // 次の呼び出しは待たずに変換する
+            targetCodeToBlocks.mockResolvedValueOnce({ result: true, errors: [], apply: jest.fn() });
+            expect((await targetCodeToBlocksProp(null)).result).toBe(true);
+        });
+    });
+
     // Issue #3042: the lessons count "edited in the Ruby tab and run". Applying the edited Ruby
     // tells the runtime, so that the goal monitor sees the scripts run after it.
     describe('tells the runtime that the edited Ruby became blocks', () => {

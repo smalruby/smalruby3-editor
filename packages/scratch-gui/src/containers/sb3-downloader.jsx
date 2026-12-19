@@ -12,6 +12,9 @@ import downloadBlob from '../lib/download-blob';
 // === Smalruby: Start of ruby to blocks before download ===
 import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
 // === Smalruby: End of ruby to blocks before download ===
+// === Smalruby: Start of save to computer file ===
+import {saveProjectToComputer} from '../lib/save-project-to-computer';
+// === Smalruby: End of save to computer file ===
 
 /**
  * Project saver component passes a downloadProject function to its child.
@@ -36,19 +39,33 @@ class SB3Downloader extends React.Component {
     }
     // === Smalruby: Start of ruby to blocks before download ===
     // Upstream: downloadProject () saves the sb3 and downloads it without converting Ruby.
-    async downloadProject () {
+    // === Smalruby: Start of save to computer file ===
+    // Where File System Access works, this asks where to save and connects the file (#3511).
+    // With {overwrite: true} (Ctrl+S), it writes to the connected file instead.
+    // Callers pass an event or nothing; only a plain options object with overwrite counts.
+    async downloadProject (options) {
+        const overwrite = Boolean(options && options.overwrite === true);
+        // === Smalruby: End of save to computer file ===
         const converter = await this.props.targetCodeToBlocks(this.props.intl);
         if (!converter.result) {
             return;
         }
-        converter.apply().then(() => {
-            this.props.saveProjectSb3().then(content => {
-                if (this.props.onSaveFinished) {
+        converter.apply().then(() =>
+            // === Smalruby: Start of save to computer file ===
+            // Upstream: saveProjectSb3().then(content => { onSaveFinished(); downloadBlob(...) })
+            saveProjectToComputer({
+                vm: this.props.vm,
+                projectFilename: this.props.projectFilename,
+                getContent: this.props.saveProjectSb3,
+                download: downloadBlob,
+                overwrite
+            }).then(result => {
+                if (result.saved && this.props.onSaveFinished) {
                     this.props.onSaveFinished();
                 }
-                downloadBlob(this.props.projectFilename, content);
-            });
-        })
+            })
+            // === Smalruby: End of save to computer file ===
+        )
             .catch(error => {
                 // apply() failed and rolled the target's blocks back
                 // (issue #710); log instead of an unhandled rejection.
@@ -86,8 +103,11 @@ SB3Downloader.propTypes = {
     projectFilename: PropTypes.string,
     saveProjectSb3: PropTypes.func,
     // === Smalruby: Start of ruby to blocks before download ===
-    targetCodeToBlocks: PropTypes.func
+    targetCodeToBlocks: PropTypes.func,
     // === Smalruby: End of ruby to blocks before download ===
+    // === Smalruby: Start of save to computer file ===
+    vm: PropTypes.object
+    // === Smalruby: End of save to computer file ===
 };
 SB3Downloader.defaultProps = {
     className: ''
@@ -95,7 +115,10 @@ SB3Downloader.defaultProps = {
 
 const mapStateToProps = state => ({
     saveProjectSb3: state.scratchGui.vm.saveProjectSb3.bind(state.scratchGui.vm),
-    projectFilename: getProjectFilename(state.scratchGui.projectTitle, projectTitleInitialState)
+    projectFilename: getProjectFilename(state.scratchGui.projectTitle, projectTitleInitialState),
+    // === Smalruby: Start of save to computer file ===
+    vm: state.scratchGui.vm
+    // === Smalruby: End of save to computer file ===
 });
 
 // === Smalruby: Start of ruby to blocks before download ===

@@ -272,8 +272,8 @@ PC のルビーツールバーには「スプライトを名前で検索」入�
 | Google Drive から開く                   | `mobile-drawer-open-google-drive`                 | Google Drive 選択                                                  |
 | パソコンから開く                        | `mobile-drawer-open-device`                       | upstream `SBFileUploaderHOC` 起動                                  |
 | Scratch から開く                        | `mobile-drawer-open-scratch`                      | Scratch URL 入力                                                   |
-| 保存                                    | `mobile-drawer-save`                              | upstream `SB3Downloader` 起動                                      |
-| 名前を付けて保存                        | `mobile-drawer-save-as`                           | 別名保存                                                           |
+| 保存                                    | `mobile-drawer-save`                              | PC の「直ちに保存」・Ctrl+S と同じ（つながり先へ保存。無ければ「コンピューターに保存する」） |
+| 名前を付けて保存                        | `mobile-drawer-save-as`                           | 新しいファイルに保存（Google ドライブの作品はドライブにコピー、それ以外は「コンピューターに保存する」） |
 | ターボモード                            | `mobile-drawer-turbo-mode`                        | turbo mode の on/off                                               |
 | クラスルーム                            | `mobile-drawer-classroom`                         | 生徒モードでクラスルーム参加                                       |
 | メッシュ                                | `mobile-drawer-mesh`                              | Mesh v2 接続                                                       |

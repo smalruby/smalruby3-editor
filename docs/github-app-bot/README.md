@@ -15,7 +15,7 @@ Claude Code が行うコミット・push・PR 作成/マージ・Issue 操作を
 
 ## 重要: 人間と Bot の使い分け（共有設定は人間のまま）
 
-同じ devpod コンテナ / checkout を人間と Claude が共有するため、**git の共有設定
+同じ devcontainer / checkout を人間と Claude が共有するため、**git の共有設定
 （`.git/config`）は人間（`Kouji Takao` / takaokouji）のまま**にする。Bot 名義は
 **Claude が操作するときだけ、その実行に限って明示的に注入**する。
 
@@ -301,9 +301,9 @@ App の持ち主が、ホストですること:
    chmod 600 ~/.config/smalruby-bot/private-key.pem && rm bot-key-<login>.pem.age
    ```
 9. `~/.config/smalruby-bot/config` を、上の「セットアップ手順」の 1 と同じ値で作る（App ID などは秘密ではない）。
-10. このディレクトリを **read-only** でコンテナに渡す行を、ホストの控え（`~/.config/smalruby-devcontainer/devcontainer.json`）の
-    mounts に足し、同じものを共有の checkout の `.devcontainer/devcontainer.json` に写す（`bin/devpod-up-checked` は 2 つが同じかを確かめる）。
-    コンテナを起動しなおし、コンテナで `bin/bot-token --whoami` を確かめる。
+10. このディレクトリを **read-only** でコンテナに渡す行を、ホストの控え `~/.config/smalruby-devcontainer/compose.mounts.yml` に
+    `read_only: true` で書く（`devcontainer.json` の `mounts` には書かない。compose の形で `readonly` が捨てられる）。
+    ホスト用の clone の `bin/devc up --rebuild` で起動しなおし、コンテナで `bin/bot-token --whoami` を確かめる。
 11. autopilot は自分の login を担当にして起動する（`AUTOPILOT_ASSIGNEE=<login>`）。autopilot に任せる Issue は、自分を担当にする。
 
 ### 替える・止める
@@ -341,4 +341,4 @@ App の持ち主が、ホストですること:
 
 - 運用ルール（Claude 向け要約）: `.claude/rules/github-app-bot.md`
 - 実装: `bin/bot-token`
-- 開発環境（直接実行の前提）: `CLAUDE.md`「Development Environment」/ `.claude/rules/devpod-workflow.md`
+- 開発環境（直接実行の前提）: `CLAUDE.md`「Development Environment」/ `.claude/rules/devcontainer-workflow.md`

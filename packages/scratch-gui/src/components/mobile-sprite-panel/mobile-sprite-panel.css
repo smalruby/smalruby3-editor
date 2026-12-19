@@ -1,3 +1,5 @@
+@import '../../css/smalruby-z-index.css';
+
 .panel {
     position: fixed;
     /* top / left / width / height は JS (visualViewport) で動的に設定する。 */
@@ -13,7 +15,7 @@
      * 見える (drop ターゲットとして使える)。
      * drawer (9501) や modal overlay (10000) よりも当然下。
      */
-    z-index: 100;
+    z-index: $z-index-mobile-sprite-panel;
     overflow: auto;
     -webkit-overflow-scrolling: touch;
     box-sizing: border-box;
@@ -50,5 +52,5 @@
  * mobile-gui.css でさらに 10000 に上がる。
  */
 :global(body.smalruby-mobile-mode .ReactModal__Overlay) {
-    z-index: 9999 !important;
+    z-index: $z-index-mobile-react-modal-overlay !important;
 }
