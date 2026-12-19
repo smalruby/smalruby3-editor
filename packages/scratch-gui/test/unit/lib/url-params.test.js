@@ -88,3 +88,28 @@ describe('url-params lesson', () => {
         expect(loadFresh().getUrlParams().lesson).toBeNull();
     });
 });
+
+describe('url-params handy features', () => {
+    afterEach(() => {
+        window.history.replaceState(null, '', '/');
+    });
+
+    test('is off without the features param', () => {
+        const { parseUrlParams } = loadFresh();
+        expect(parseUrlParams().handyFeatures).toBe(false);
+    });
+
+    test('turns on with ?features=handy, next to other features', () => {
+        window.history.replaceState(null, '', '/?features=classroom,Handy');
+        const { parseUrlParams } = loadFresh();
+        const params = parseUrlParams();
+        expect(params.handyFeatures).toBe(true);
+        expect(params.features).toEqual(['classroom', 'handy']);
+    });
+
+    test('stays off with other features only', () => {
+        window.history.replaceState(null, '', '/?features=classroom');
+        const { parseUrlParams } = loadFresh();
+        expect(parseUrlParams().handyFeatures).toBe(false);
+    });
+});

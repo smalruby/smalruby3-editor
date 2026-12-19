@@ -20,15 +20,15 @@ const {
 } = new SeleniumHelper();
 
 const uri = path.resolve(__dirname, '../../build/index.html');
+// Folding the palette shows only with the handy features on (textbook layout).
+// The URL turns them on for the screen without writing them to localStorage.
+const handyUri = `${uri}?features=handy`;
 
 let driver;
 
 describe('Block palette', () => {
     beforeAll(async () => {
         driver = await getDriver();
-        // Folding the palette and the backpack show only with the handy features on (textbook layout).
-        await loadUri(uri);
-        await driver.executeScript("localStorage.setItem('smalruby:handyFeatures', 'true')");
     });
 
     afterAll(async () => {
@@ -37,7 +37,7 @@ describe('Block palette', () => {
 
     describe('Palette toggle', () => {
         test('◀ button is visible when palette is open', async () => {
-            await loadUri(uri);
+            await loadUri(handyUri);
             await clickText('Code');
             await findByXpath('//button[@title="ブロックパレットを隠す"]');
             const logs = await getLogs();
@@ -45,7 +45,7 @@ describe('Block palette', () => {
         });
 
         test('clicking ◀ hides the palette and shows ▶', async () => {
-            await loadUri(uri);
+            await loadUri(handyUri);
             await clickText('Code');
             await clickXpath('//button[@title="ブロックパレットを隠す"]');
             await findByXpath('//button[@title="ブロックパレットを表示する"]');
@@ -62,7 +62,7 @@ describe('Block palette', () => {
         });
 
         test('clicking ▶ shows the palette again', async () => {
-            await loadUri(uri);
+            await loadUri(handyUri);
             await clickText('Code');
             await clickXpath('//button[@title="ブロックパレットを隠す"]');
             await findByXpath('//button[@title="ブロックパレットを表示する"]');
@@ -77,7 +77,7 @@ describe('Block palette', () => {
         });
 
         test('palette toggle works after switching sprite', async () => {
-            await loadUri(uri);
+            await loadUri(handyUri);
             await clickText('Code');
             await clickXpath('//button[@title="ブロックパレットを隠す"]');
             await findByXpath('//button[@title="ブロックパレットを表示する"]');
@@ -92,8 +92,14 @@ describe('Block palette', () => {
     });
 
     describe('Handy features (textbook layout)', () => {
-        afterAll(async () => {
-            await driver.executeScript("localStorage.setItem('smalruby:handyFeatures', 'true')");
+        test('?features=handy shows the palette toggle without remembering it on the device', async () => {
+            await loadUri(uri);
+            await driver.executeScript("localStorage.removeItem('smalruby:handyFeatures')");
+            await loadUri(handyUri);
+            await clickText('Code');
+            await findByXpath('//button[@title="ブロックパレットを隠す"]');
+            expect(await driver.executeScript("return localStorage.getItem('smalruby:handyFeatures')")).toBeNull();
+            expect(await getLogs()).toEqual([]);
         });
 
         test('the settings menu shows and hides the palette toggle and the camera', async () => {

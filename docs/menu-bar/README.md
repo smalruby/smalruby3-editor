@@ -175,7 +175,7 @@ upstream ではチュートリアルとデバッグはメニューバーのボ�
 
 | キー | 値 | 書く所 | 消える時 |
 |---|---|---|---|
-| `smalruby:handyFeatures` | `'true'`（切のときは消す） | `reducers/textbook-layout.js` の `SET_HANDY_FEATURES` | 切にしたとき・「表示を最初に戻す」 |
+| `smalruby:handyFeatures` | `'true'` / `'false'`（切も覚えて、バックパックの跡より優先する） | `reducers/textbook-layout.js` の `SET_HANDY_FEATURES`（URL の `?features=handy` で入にしたときは書かない） | 消さない（切にしたとき・「表示を最初に戻す」では `'false'` を書く） |
 | `smalruby:classroomUsed` | `'true'` | `reducers/textbook-layout.js`（生徒の参加 `SET_SESSION`・先生のログイン `SET_TEACHER_LOGGED_IN`） | 消さない（「表示を最初に戻す」でも残す） |
 | `smalruby:classHours` | `off` か `mon-fri 08:00-17:00` の形 | 人間が画面の確認・テストのために書く | 書いた人が消す |
 

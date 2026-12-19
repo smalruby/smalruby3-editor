@@ -121,6 +121,27 @@ describe('textbook-layout reducer', () => {
             expect(detectTextbookLayout().handyFeatures).toBe(false);
         });
     });
+    describe('the URL turns the handy features on for this screen only', () => {
+        test('turns them on with ?features=handy without remembering it on the device', () => {
+            window.history.replaceState({}, '', '/?features=handy');
+            expect(detectTextbookLayout().handyFeatures).toBe(true);
+            expect(window.localStorage.getItem(HANDY_FEATURES_KEY)).toBeNull();
+        });
+
+        test('wins over the remembered off, and keeps the remembered value', () => {
+            window.localStorage.setItem(HANDY_FEATURES_KEY, 'false');
+            window.history.replaceState({}, '', '/?features=handy');
+            expect(detectTextbookLayout().handyFeatures).toBe(true);
+            expect(window.localStorage.getItem(HANDY_FEATURES_KEY)).toBe('false');
+        });
+
+        test('does not remember the backpack trace while the URL turns them on', () => {
+            window.localStorage.setItem('smalrubyBackpack', '[{"id":"x","type":"script"}]');
+            window.history.replaceState({}, '', '/?features=handy');
+            expect(detectTextbookLayout().handyFeatures).toBe(true);
+            expect(window.localStorage.getItem(HANDY_FEATURES_KEY)).toBeNull();
+        });
+    });
 
     test('notes the phone screen without keeping it on the device', () => {
         const state = reducer({ handyFeatures: false, classroomUsed: false, mobileGui: false }, setMobileGui(true));

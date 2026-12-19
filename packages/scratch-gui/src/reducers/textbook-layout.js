@@ -5,6 +5,8 @@
  *   コードの場所のカメラ・バックパックを出す。端末ごとに localStorage に覚える（入は 'true'、切は 'false'）。
  *   覚えた値が無く、バックパックに中身がある端末（すでに使っている人）は、入で始めて 'true' を覚える。
  *   人間が切にしたとき・「表示を最初に戻す」では 'false' を覚え、バックパックの跡より優先する。
+ *   URL の `?features=handy` で開いたときは、覚えた値より優先して入で始め、localStorage には書かない
+ *   （テスト・確かめの道具・先生が配る URL を一度開いただけで、端末の既定が変わらないように）。
  * - `classroomUsed`: この端末でクラスを一度でも使ったか。使ったら、メニューバーに「クラス」を出す。
  *   クラスの跡（下の CLASSROOM_TRACES）が 1 つでもあれば使ったとみなし、`smalruby:classroomUsed` に記録して
  *   消さない（クラスから抜けても・「表示を最初に戻す」でも消さない）。
@@ -128,6 +130,9 @@ const hasClasscodeInUrl = () => !!parseUrlParams().classcode;
 const persistHandyFeatures = (on) => safeSet(HANDY_FEATURES_KEY, on ? 'true' : 'false');
 
 const detectHandyFeatures = () => {
+    // URL で入にしたときは、その画面のあいだだけ入にする。覚えた値もバックパックの跡も書かない
+    // （配った URL を一度開いただけで、端末の既定が変わらないように）
+    if (parseUrlParams().handyFeatures) return true;
     const stored = safeGet(HANDY_FEATURES_KEY);
     if (stored === 'true') return true;
     if (stored === 'false') return false;

@@ -31,6 +31,8 @@ const RUBY_ALIASES = ['ruby'];
  * - welcome=1          — auto-open the welcome modal on load
  * - genai_idle=10      — idle seconds before the genai concierge nudges (testing)
  * - lesson=<course>/<lesson>/<challenge> — open a lesson or a challenge (lib/lessons/lesson-url.js)
+ * - features=<a>,<b>   — comma-separated feature flags. `handy` turns the handy features
+ *                        (◀ / camera / backpack) on for this screen only (reducers/textbook-layout.js)
  * @returns {object} parsed parameters
  */
 const parseUrlParams = () => {
@@ -41,6 +43,7 @@ const parseUrlParams = () => {
             rubyVersion: null,
             rubyMode: null,
             features: [],
+            handyFeatures: false,
             classcode: null,
             devlogin: false,
             showWelcome: false,
@@ -59,6 +62,7 @@ const parseUrlParams = () => {
             rubyVersion: null,
             rubyMode: null,
             features: [],
+            handyFeatures: false,
             classcode: null,
             devlogin: false,
             showWelcome: false,
@@ -104,6 +108,10 @@ const parseUrlParams = () => {
         .split(',')
         .map((f) => f.trim().toLowerCase())
         .filter((f) => f.length > 0);
+    // handy: the handy features (◀ / camera / backpack) for tests and URLs that teachers hand out.
+    // reducers/textbook-layout.js does not write it to localStorage, so opening such a URL
+    // once does not change the device's setting
+    const handyFeatures = features.includes('handy');
 
     // classcode: auto-join a classroom via invite link
     const classcode = (params.get('classcode') || '').trim().toLowerCase() || null;
@@ -134,6 +142,7 @@ const parseUrlParams = () => {
         rubyVersion,
         rubyMode,
         features,
+        handyFeatures,
         classcode,
         devlogin,
         showWelcome,

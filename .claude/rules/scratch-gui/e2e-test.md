@@ -221,7 +221,7 @@ http://localhost:8601?no_beforeunload=1&tab=ruby&ruby_version=2&rubyMode=ruby
 | `tab` | `ruby`, `japanese` | Ruby タブ / 日本語タブを初期表示 |
 | `ruby_version` | `2` | Ruby バージョン |
 | `rubyMode` | `ruby`, `furigana` | Ruby タブの初期モード（前からの `?tab=ruby&rubyMode=dncl` は日本語タブで開く） |
-| `features` | カンマ区切り | 隠し機能の有効化（現在は未使用） |
+| `features` | カンマ区切り（`handy` など） | 機能の旗。`handy` は便利な機能（◀・カメラ・バックパック）をその画面のあいだだけ入にする（localStorage に書かない） |
 
 ### ✅ `?tab=sounds` で直接アクセスしてよい（issue #633 で crash 修正済み）
 

@@ -11,16 +11,15 @@ const {
     waitForLoadingFinished
 } = new SeleniumHelper();
 
-const uri = path.resolve(__dirname, '../../build/index.html');
+// Folding the palette and the backpack show only with the handy features on (textbook layout).
+// The URL turns them on for the screen without writing them to localStorage.
+const uri = path.resolve(__dirname, '../../build/index.html?features=handy');
 
 let driver;
 
 describe('Backpack with localStorage', () => {
     beforeAll(async () => {
         driver = await getDriver();
-        // Folding the palette and the backpack show only with the handy features on (textbook layout).
-        await loadUri(uri);
-        await driver.executeScript("localStorage.setItem('smalruby:handyFeatures', 'true')");
     });
 
     afterAll(async () => {
