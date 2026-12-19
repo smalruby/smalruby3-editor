@@ -445,9 +445,11 @@ describe('LessonCompletedToast: the readiness check result', () => {
         [1, 4],
         [3, 4],
     ])('%i of %i right: no progress dots under the title', (correctCount, total) => {
-        const { queryByTestId } = readinessDone({ allCorrect: false, correctCount, total, recommended });
+        const { getByTestId, queryByTestId } = readinessDone({ allCorrect: false, correctCount, total, recommended });
         expect(queryByTestId('lesson-completed-toast-dots')).not.toBeInTheDocument();
         expect(queryByTestId('lesson-completed-toast-dot')).not.toBeInTheDocument();
+        // 丸の行ごと出さない（中の無い行で題の下に余白だけが残らない）
+        expect(getByTestId('lesson-completed-toast-title').nextElementSibling).not.toBeEmptyDOMElement();
     });
 
     // 1300×600 でまちがいが多いと帯が画面の下まで伸びる。ボタンの行を帯の下に固定し、中身だけをスクロールする（#4278）

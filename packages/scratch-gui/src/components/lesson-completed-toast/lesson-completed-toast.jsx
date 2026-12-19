@@ -336,43 +336,48 @@ const LessonCompletedToast = ({
                           ? intl.formatMessage(messages.readinessDoneTitle)
                           : intl.formatMessage(titleMessage, { number: lessonNumber })}
                 </div>
-                <div className={styles.progress}>
-                    {/* まちがえたときは説明の行を出さないので、丸だけが「できた」の印に見えないよう丸も出さない（#4280） */}
-                    {total > 0 && !readinessMissed && (
-                        <span className={styles.dots} data-testid="lesson-completed-toast-dots" aria-hidden="true">
-                            {dots.map((c) => (
-                                <span
-                                    key={c.id}
-                                    className={classNames(styles.dot, {
-                                        [styles.dotRequired]: c.required,
-                                        [styles.dotAdvanced]: c.advanced && !c.required,
-                                        [styles.dotCompleted]: c.completed,
-                                        [styles.dotCurrent]: c.id === challengeId,
-                                    })}
-                                    data-testid="lesson-completed-toast-dot"
-                                    data-completed={c.completed ? 'true' : 'false'}
-                                    data-current={c.id === challengeId ? 'true' : 'false'}
-                                    data-advanced={c.advanced ? 'true' : 'false'}
-                                >
-                                    {c.required ? '★' : null}
-                                </span>
-                            ))}
-                        </span>
-                    )}
-                    {readinessMissed
-                        ? null
-                        : lessonDone
-                          ? detail && (
-                                <span className={styles.detail} data-testid="lesson-completed-toast-detail">
-                                    {detail}
-                                </span>
-                            )
-                          : total > 0 && (
-                                <span className={styles.detail} data-testid="lesson-completed-toast-remaining">
-                                    {intl.formatMessage(messages.remaining, { count: remaining })}
-                                </span>
-                            )}
-                </div>
+                {/* まちがえたときは説明の行を出さないので、丸だけが「できた」の印に見えないよう丸も出さない（#4280）。
+                    中の無い行で題の下に余白だけが残らないよう、行ごと出さない */}
+                {!readinessMissed && (
+                    <div className={styles.progress}>
+                        {total > 0 && (
+                            <span
+                                className={styles.dots}
+                                data-testid="lesson-completed-toast-dots"
+                                aria-hidden="true"
+                            >
+                                {dots.map((c) => (
+                                    <span
+                                        key={c.id}
+                                        className={classNames(styles.dot, {
+                                            [styles.dotRequired]: c.required,
+                                            [styles.dotAdvanced]: c.advanced && !c.required,
+                                            [styles.dotCompleted]: c.completed,
+                                            [styles.dotCurrent]: c.id === challengeId,
+                                        })}
+                                        data-testid="lesson-completed-toast-dot"
+                                        data-completed={c.completed ? 'true' : 'false'}
+                                        data-current={c.id === challengeId ? 'true' : 'false'}
+                                        data-advanced={c.advanced ? 'true' : 'false'}
+                                    >
+                                        {c.required ? '★' : null}
+                                    </span>
+                                ))}
+                            </span>
+                        )}
+                        {lessonDone
+                            ? detail && (
+                                  <span className={styles.detail} data-testid="lesson-completed-toast-detail">
+                                      {detail}
+                                  </span>
+                              )
+                            : total > 0 && (
+                                  <span className={styles.detail} data-testid="lesson-completed-toast-remaining">
+                                      {intl.formatMessage(messages.remaining, { count: remaining })}
+                                  </span>
+                              )}
+                    </div>
+                )}
                 {showAdvanced && (
                     <div
                         className={styles.advancedLine}
