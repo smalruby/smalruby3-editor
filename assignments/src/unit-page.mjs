@@ -11,6 +11,9 @@
 import fs from 'fs';
 import path from 'path';
 
+import gtm from '../../school/src/gtm.cjs';
+import { seoMeta } from '../../scripts/seo/meta.mjs';
+
 const escapeHtml = (value) =>
     String(value).replace(
         /[&<>"']/g,
@@ -213,13 +216,18 @@ export const renderUnitPage = (unit) => {
         return row;
     });
     const title = escapeHtml(unit.title);
+    const url = `https://smalruby.app/assignments/${unit.name}/`;
+    const description = `スモウルビーの標準課題「${unit.title}」の生徒用の入口。時間を選ぶと、その時間のワークシートが開きます。`;
     return `<!DOCTYPE html>
 <html lang="ja">
 <head>
+    ${gtm.PLACEHOLDER}
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>${title} — スモウルビー標準課題</title>
-    <link rel="canonical" href="https://smalruby.app/assignments/${escapeHtml(unit.name)}/">
+    <meta name="description" content="${escapeHtml(description)}">
+    <link rel="canonical" href="${escapeHtml(url)}">
+${seoMeta({ title: `${unit.title} — スモウルビー標準課題`, description, url }).replace(/^/gm, '    ')}
     <link rel="shortcut icon" href="../../static/favicon.ico">
     <style>${STYLE}
     </style>

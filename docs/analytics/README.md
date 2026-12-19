@@ -28,7 +28,7 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 ```
 
 - **GA4 のイベント名は category**（`lessons`・`classroom_student` など）。`action` はイベントのパラメータ。
-- **エディタのほかの静的なページ**（学校の導入のページ `school/`）は、html-webpack-plugin を通らないので、ページの `<head>` の先頭に置き場（`<!--__SMALRUBY_GTM__-->`）を書き、webpack のコピーが同じ GTM のスニペットに置きかえる（`school/src/gtm.cjs`。`GTM_ID` が無ければ何も入れない）。ページのスクリプトは `window.dataLayer` に直接 push する（`analytics.js` は通らない）。
+- **エディタのほかの静的なページ**（学校の導入のページ `school/`・標準課題 `assignments/`・`pages/` の `about.html` などの検索に載せるページ）は、html-webpack-plugin を通らないので、ページの `<head>` の先頭に置き場（`<!--__SMALRUBY_GTM__-->`）を書き、webpack のコピーが同じ GTM のスニペットに置きかえる（`school/src/gtm.cjs`。`GTM_ID` が無ければ何も入れない）。学校の導入のページのスクリプトは `window.dataLayer` に直接 push する（`analytics.js` は通らない）。標準課題と `pages/` のページはイベントを送らず、GA4 の設定のタグのページの表示だけが数えられる（検索から来た人を数えるため・[`seo/README.md`](../seo/README.md)）。
 - **GTM が読み込まれるのは本番（develop のビルド）だけ**。`GTM_ID` は `.github/workflows/ci-cd.yml` で develop のときだけ渡す。ブランチのプレビュー（`preview.smalruby.app`）と開発サーバーには GTM が無いので、GA4 には送られない（`docs/infra/stg-prod-differences.md`）。
 - 追加の項目は、`label` に詰めずに dataLayer の項目として同じ push に入れる。GTM の data layer は前の push の値を上書きされるまで覚えているため、`analytics.js` は前のイベントで入れた項目を、それを入れないあとのイベントで `undefined` に戻す。
 - category ごとに「いつも同じ項目を全部入れ、使わない項目は `undefined` にする」決まりにしている（`lessons` は 6 個、`classroom_student` は 18 個）。同じ category の中で前の値が残らないようにするため。

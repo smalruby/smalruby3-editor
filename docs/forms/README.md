@@ -110,6 +110,6 @@ npx -y @google/clasp@3.4.1 open-script   # エディタで applyToTest_<name> �
 ## 回答の扱い
 
 - 「フィードバックを送信」の回答は、つながったスプレッドシートから `/feedback` スキル（`.claude/skills/feedback/SKILL.md`）で
-  GitHub Discussions の Feedback に転記する。転記はメールアドレスを伏せる。
+  smalruby3-editor の GitHub Discussions の Feedback に転記する（`docs/discussions/README.md`）。転記はメールアドレスを伏せる。
 - 「学校での導入・設定の相談（公開しません）」は転記しない。人間がメールで返す。
 - 回答のスプレッドシートは、ホストと Google だけで扱う（利用者のメールアドレスを含む）。
