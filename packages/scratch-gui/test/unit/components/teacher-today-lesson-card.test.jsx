@@ -4,6 +4,7 @@ import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import TeacherTodayLessonCard from '../../../src/components/classroom-modal/teacher-today-lesson-card.jsx';
+import enMessages from '../../../src/locales/en.js';
 import jaHiraMessages from '../../../src/locales/ja-Hira.js';
 import jaMessages from '../../../src/locales/ja.js';
 import { TODAY_LESSON_REASON } from '../../../src/lib/classroom-today-lesson.js';
@@ -78,7 +79,7 @@ describe('TeacherTodayLessonCard', () => {
     test('shows the suggested assignment, the reason and the last lesson', () => {
         renderCard();
         expect(byTestId('classroom-today-lesson-name')).toHaveTextContent('第2時');
-        expect(byTestId('classroom-today-lesson-reason')).toHaveTextContent('First session not taught yet');
+        expect(byTestId('classroom-today-lesson-reason')).toHaveTextContent('Next to teach');
         expect(byTestId('classroom-today-lesson-reason')).toHaveTextContent('第1時');
         expect(byTestId('classroom-today-lesson-make')).toBeInTheDocument();
         expect(byTestId('classroom-today-lesson-fullscreen')).toBeInTheDocument();
@@ -88,7 +89,7 @@ describe('TeacherTodayLessonCard', () => {
         renderCard();
         const reason = byTestId('classroom-today-lesson-reason');
         // 区切りは翻訳の文の中にある（英語に全角の「・」を混ぜない・R16）。前回は日付を先にし、名前が長くても日付を消さない（R8）。
-        const full = 'First session not taught yet — Last time 12/7 第1時';
+        const full = 'Next to teach — Last time 12/7 第1時';
         expect(reason).toHaveTextContent(full);
         // 1 行で省略しても全文を読めるように、title に全文を入れる。
         expect(reason).toHaveAttribute('title', full);
@@ -108,8 +109,49 @@ describe('TeacherTodayLessonCard', () => {
     test('the reason line in hiragana keeps the Japanese separator (R16)', () => {
         renderCard({}, jest.fn(), { locale: 'ja-Hira', messages: jaHiraMessages });
         expect(byTestId('classroom-today-lesson-reason')).toHaveTextContent(
-            'まだじゅぎょうをしていないさいしょのじかん ・ ぜんかい 12/7 第1時',
+            'つぎのじかん ・ ぜんかい 12/7 第1時',
         );
+    });
+
+    // 英語とひらがなは理由の欄が狭い（ボタンの言葉が長い）ので、844×390 でも切れない短い句にする（R16・#4334）。
+    // 日本語の文は変えない。
+    const SHORT_REASONS = [
+        [TODAY_LESSON_REASON.NEXT_UNTAUGHT, 'Next to teach', 'つぎのじかん', 'まだ授業をしていない最初の時間'],
+        [TODAY_LESSON_REASON.YESTERDAY_UNTAUGHT, 'No one yesterday', 'きのうは0にん', '昨日は生徒0人（授業なし）'],
+        [TODAY_LESSON_REASON.UNDECIDED_FIRST, 'Earliest undated', 'みていのさいしょ', '授業日が未定の最初の時間'],
+        [
+            TODAY_LESSON_REASON.CONTINUE_LAST,
+            'Continue last time',
+            'ぜんかいのつづき',
+            '前回のつづきです（最後に授業をした課題）。',
+        ],
+    ];
+    test.each(SHORT_REASONS)('the reason %s is a short phrase in English and hiragana (#4334)', (reason, en, hira, ja) => {
+        const suggestion = { classroom: lesson('2', { sortDate: '2026-12-15' }), reason, previous: null };
+        const cases = [
+            [enMessages, 'en', en],
+            [undefined, 'en', en],
+            [jaHiraMessages, 'ja-Hira', hira],
+            [jaMessages, 'ja', ja],
+        ];
+        for (const [messages, locale, text] of cases) {
+            const { unmount } = render(
+                <IntlProvider locale={locale} messages={messages}>
+                    <TeacherTodayLessonCard
+                        choices={[suggestion.classroom]}
+                        now={NOW}
+                        suggestion={suggestion}
+                        todayId={null}
+                        onChoose={jest.fn()}
+                        onDone={jest.fn()}
+                        onOpen={jest.fn()}
+                        onShowFullscreen={jest.fn()}
+                    />
+                </IntlProvider>,
+            );
+            expect(byTestId('classroom-today-lesson-reason').textContent).toBe(text);
+            unmount();
+        }
     });
 
     test('renders nothing without a suggestion', () => {

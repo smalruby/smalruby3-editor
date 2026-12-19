@@ -40,25 +40,27 @@ const messages = defineMessages({
         id: 'gui.classroom.todayLesson.reasonTodayPosted',
     },
     reasonNextUntaught: {
-        defaultMessage: 'First session not taught yet',
+        defaultMessage: 'Next to teach',
         description:
-            "Why the today's lesson card shows the assignment: the earliest session no student joined yet (#3815)",
+            "Why the today's lesson card shows the assignment: the earliest session no student joined yet (#3815). Keep it a short phrase: it must fit the narrow card even on 844×390 (#4334)",
         id: 'gui.classroom.todayLesson.reasonNextUntaught',
     },
     reasonYesterdayUntaught: {
-        defaultMessage: 'No student joined yesterday (no lesson)',
-        description: "Why the today's lesson card shows yesterday's assignment: nobody joined it (#3815)",
+        defaultMessage: 'No one yesterday',
+        description:
+            "Why the today's lesson card shows yesterday's assignment: nobody joined it (#3815). Keep it a short phrase: it must fit the narrow card even on 844×390 (#4334)",
         id: 'gui.classroom.todayLesson.reasonYesterdayUntaught',
     },
     reasonUndecidedFirst: {
-        defaultMessage: 'First session with no lesson date',
-        description: "Why the today's lesson card shows the assignment: the earliest undecided session (#3815)",
+        defaultMessage: 'Earliest undated',
+        description:
+            "Why the today's lesson card shows the assignment: the earliest undecided session (#3815). Keep it a short phrase: it must fit the narrow card even on 844×390 (#4334)",
         id: 'gui.classroom.todayLesson.reasonUndecidedFirst',
     },
     reasonContinueLast: {
-        defaultMessage: 'The continuation of the last lesson.',
+        defaultMessage: 'Continue last time',
         description:
-            "Why the today's lesson card shows the assignment: only past ones, so the last taught one (#3815)",
+            "Why the today's lesson card shows the assignment: only past ones, so the last taught one (#3815). Keep it a short phrase: it must fit the narrow card even on 844×390 (#4334)",
         id: 'gui.classroom.todayLesson.reasonContinueLast',
     },
     reasonChosen: {
