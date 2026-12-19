@@ -6129,14 +6129,30 @@ $seat-tile-min: 36px;
     font-size: $font-size-small;
 }
 
-/* 理由の文は 1 行で省略し（全文は title）、カードの高さを変えない（#4100）。 */
+/* 理由の文は 1 行で省略し（全文は title）、カードの高さを変えない（#4100）。
+   省くのは句の後ろ（区切りと前回）だけにし、理由の句は切らない（#4349）。句が欄より長いときだけ句も省く。 */
 .today-lesson-reason {
     flex: 0 1 auto;
+    display: flex;
     min-width: 0;
     margin: 0;
     overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.today-lesson-reason-phrase {
+    flex: none;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.today-lesson-reason-previous {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: pre;
 }
 
 .today-lesson-applied {

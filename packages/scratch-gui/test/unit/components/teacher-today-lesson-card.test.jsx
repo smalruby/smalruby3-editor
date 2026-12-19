@@ -99,6 +99,34 @@ describe('TeacherTodayLessonCard', () => {
         expect(choose.parentElement).toBe(reason.parentElement);
     });
 
+    // 狭い画面でも理由の句は切らず、後ろの「区切り + 前回」だけを省く（R16・#4349）。
+    test('keeps the reason phrase whole and lets only the last lesson be cut (#4349)', () => {
+        renderCard();
+        const reason = byTestId('classroom-today-lesson-reason');
+        const phrase = byTestId('classroom-today-lesson-reason-phrase');
+        const previous = byTestId('classroom-today-lesson-reason-previous');
+        expect(phrase.textContent).toBe('Next to teach');
+        // 区切りは省く側に入れる（句の後ろに区切りだけが残らないように）。
+        expect(previous.textContent).toBe(' — Last time 12/7 第1時');
+        expect(reason).toContainElement(phrase);
+        expect(reason).toContainElement(previous);
+        expect(phrase).not.toContainElement(previous);
+        expect(reason).toHaveAttribute('title', 'Next to teach — Last time 12/7 第1時');
+    });
+
+    test('keeps the phrase and the last lesson apart in Japanese and hiragana too (#4349)', () => {
+        renderCard({}, jest.fn(), { locale: 'ja-Hira', messages: jaHiraMessages });
+        expect(byTestId('classroom-today-lesson-reason-phrase').textContent).toBe('つぎのじかん');
+        expect(byTestId('classroom-today-lesson-reason-previous').textContent).toBe(' ・ ぜんかい 12/7 第1時');
+    });
+
+    test('a reason without the last lesson is the phrase alone (#4349)', () => {
+        const suggestion = { classroom: lesson('2'), reason: TODAY_LESSON_REASON.CHOSEN, previous: lesson('1') };
+        renderCard({ suggestion });
+        expect(byTestId('classroom-today-lesson-reason-phrase').textContent).toBe('You chose this');
+        expect(byTestId('classroom-today-lesson-reason-previous')).not.toBeInTheDocument();
+    });
+
     test('the reason line uses the separator of the language (R16)', () => {
         renderCard({}, jest.fn(), { locale: 'ja', messages: jaMessages });
         expect(byTestId('classroom-today-lesson-reason')).toHaveTextContent(
@@ -125,6 +153,10 @@ describe('TeacherTodayLessonCard', () => {
             'ぜんかいのつづき',
             '前回のつづきです（最後に授業をした課題）。',
         ],
+        // #4334 で替えていなかった句も、844×390 の欄に収まる長さにする（#4349）。
+        [TODAY_LESSON_REASON.PINNED, 'Pinned for today', '📌 できめたかだい', '📌 で決めた今日の課題です。'],
+        [TODAY_LESSON_REASON.CHOSEN, 'You chose this', 'えらんだかだい', '選んだ課題です。'],
+        [TODAY_LESSON_REASON.TODAY, 'Lesson date today', 'じゅぎょうびがきょう', '授業日が今日の課題です。'],
     ];
     test.each(SHORT_REASONS)('the reason %s is a short phrase in English and hiragana (#4334)', (reason, en, hira, ja) => {
         const suggestion = { classroom: lesson('2', { sortDate: '2026-12-15' }), reason, previous: null };
