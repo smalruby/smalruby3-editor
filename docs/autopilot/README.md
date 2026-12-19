@@ -1447,7 +1447,8 @@ implement・review・address-review・resolve-conflict のプロンプトは **`
     `src/<dir>/<file>.js` にだけ合う（全体の lint もそれより深いファイルを見ない。深いファイルにかけると古いパーサーが
     `?.` や `import()` で落ち、CI は通るのに手元だけ落ちる）
 - **リポジトリ root**: `npm run lint:secrets` と `npm run lint:rules`（`.claude/rules` の paths の検査）はいつも、`npm run test:hosting-scripts` は
-  `scripts/hosting/`・`scripts/precompress-assets*` を変えたときだけ。
+  `scripts/hosting/`・`scripts/precompress-assets*` を変えたときだけ。教材の単元（`assignments/src/<単元>/`）のファイルを変えたときは、
+  その単元のディレクトリの直下の `*.test.mjs`（ワークシートの形の検査など）を `node --test` で流す（テストのある単元だけ）。
 - 変えたファイルが無ければ何もせず 0。どれかが失敗したら 1 で終わり、失敗したパッケージとコマンドを出す。
 - `--dry-run` で流すコマンドだけを出す。
 - 判断（振り分け・コマンドの組み立て）は `tools/autopilot/src/lint-changed.js` の純粋関数。
