@@ -789,11 +789,11 @@ export const en = {
     'gui.lessons.lesson.koshien-ruby-l8.name': 'Avoid the penalty items',
     [`${C}koshien-ruby-l8-avoid.name`]: 'Avoid the penalty items',
     [`${C}koshien-ruby-l8-avoid.task`]:
-        'On the map "Maze", a penalty item is on the shortest route to the goal. Collect the positions of the penalty items in the array $avoid and reach the goal by a route that does not pass them.\nReach the goal without taking a penalty item and it is done!',
+        'On the map "maze", a penalty item is on the shortest route to the goal. Collect the positions of the penalty items in the array $avoid and reach the goal by a route that does not pass them.\nReach the goal without taking a penalty item and it is done!',
     [`${C}koshien-ruby-l8-avoid.step1`]:
         'Read the task and the activity diagram. Each turn, look around, collect the penalty items, make a route that avoids them, and move 1 cell.',
     [`${C}koshien-ruby-l8-avoid.step2`]:
-        'The challenge starts with the connect program only. First write the program of lesson 6, run it on "Maze", and see with "All" in the panel whether you pass a penalty item (A to D).',
+        'The challenge starts with the connect program only. First write the program of lesson 6, run it on "maze", and see with "All" in the panel whether you pass a penalty item (A to D).',
     [`${C}koshien-ruby-l8-avoid.step3`]:
         'objects: "ABCD" collects the penalty items, and the center "8:8" with the size 17 covers the whole map.',
     [`${C}koshien-ruby-l8-avoid.step4`]: 'except_cells: $avoid makes those cells like walls when you make the route.',
@@ -807,11 +807,11 @@ export const en = {
     'gui.lessons.lesson.koshien-ruby-l9.name': 'Count the turns',
     [`${C}koshien-ruby-l9-count.name`]: 'Count the turns',
     [`${C}koshien-ruby-l9-count.task`]:
-        'Count the turns in the variable $turn. Before turn 20, go for the nearest items; from turn 20, go for the goal. Avoid the penalty items.\nOn the map "Vault", take 2 or more items and reach the goal by turn 45 and it is done!',
+        'Count the turns in the variable $turn. Before turn 20, go for the nearest items; from turn 20, go for the goal. Avoid the penalty items.\nOn the map "vault", take 2 or more items and reach the goal by turn 45 and it is done!',
     [`${C}koshien-ruby-l9-count.step1`]:
         'Read the task and the activity diagram. You put lessons 7 and 8 together, and if decides whether to look for items.',
     [`${C}koshien-ruby-l9-count.step2`]:
-        'First write the program of lesson 7 and run it on "Vault". If you keep taking items, you reach the goal on turn 49.',
+        'First write the program of lesson 7 and run it on "vault". If you keep taking items, you reach the goal on turn 49.',
     [`${C}koshien-ruby-l9-count.step3`]: 'Write $turn = 0 before loop do, and $turn += 1 first in loop do.',
     [`${C}koshien-ruby-l9-count.step4`]:
         'Set $target to the goal first, and look for the nearest item and change $target only in if $turn < 20.',
@@ -825,7 +825,7 @@ export const en = {
     'gui.lessons.lesson.koshien-ruby-l10.name': 'Take turns looking',
     [`${C}koshien-ruby-l10-alternate.name`]: 'Take turns looking',
     [`${C}koshien-ruby-l10-alternate.task`]:
-        'The rival AI is "Items first" and comes for the items. On odd turns, look around your target; on even turns, look around you. Take 1 or more items and reach the goal and it is done!\nThe map is "Canal"',
+        'The rival AI is "Hunts for items" and comes for the items. On odd turns, look around your target; on even turns, look around you. Take 1 or more items and reach the goal and it is done!\nThe map is "canal"',
     [`${C}koshien-ruby-l10-alternate.step1`]:
         'Read the task and the activity diagram. Write the program of lesson 9 and change where you look by the turn.',
     [`${C}koshien-ruby-l10-alternate.step2`]:
@@ -843,7 +843,7 @@ export const en = {
     'gui.lessons.lesson.koshien-ruby-l11.name': 'Wrap-up',
     [`${C}koshien-ruby-l11-final.name`]: 'Finish your Koshien AI',
     [`${C}koshien-ruby-l11-final.task`]:
-        'On the map "Maze" with the rival AI "Items first", avoid the penalty items, take items, and reach the goal. Take 2 or more items without a penalty item and it is done!\nThen "Save AI" lets you enter the real Koshien',
+        'On the map "maze" with the rival AI "Hunts for items", avoid the penalty items, take items, and reach the goal. Take 2 or more items without a penalty item and it is done!\nThen "Save AI" lets you enter the real Koshien',
     [`${C}koshien-ruby-l11-final.step1`]:
         'Read the task and the activity diagram. It is the AI of all the lessons put together.',
     [`${C}koshien-ruby-l11-final.step2`]:
