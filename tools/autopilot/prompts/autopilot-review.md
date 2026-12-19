@@ -153,7 +153,9 @@ console.log(learnedRuleFilesFor(files).join("\n"));
   （`.claude/rules/working-practices.md`。マーカーで囲んで機能を足すだけのものは対象外）。
 - **翻訳カタログの揃い**: diff で追加された翻訳キー（`packages/scratch-gui/src/locales/`）が
   `en.js` / `ja.js` / `ja-Hira.js` の **3 ファイルすべて**にあるか。1 つでも欠けていれば **[Must]**
-  （特に `en.js` は「`defaultMessage` があるから不要」と漏れやすい）。
+  （特に `en.js` は「`defaultMessage` があるから不要」と漏れやすい）。例外: クラス管理の先生の画面だけが使う
+  `gui.classroom*` のキーは `en.js` / `ja.js` だけで揃い、`ja-Hira.js` にあれば逆に **[Must]**
+  （`.claude/rules/scratch-gui/development.md` の i18n 節）。
 - **infra-first**（`.claude/rules/infra/development.md`）。次はどれも **[Must]**:
   - Issue が `🧱 infra` なのに、`infra/**`（と関連 docs）以外を変えている／PR 本文に
     `Closes #` / `Fixes #` がある（`Refs #` にする）／**非互換な変更**（ルート・フィールド・

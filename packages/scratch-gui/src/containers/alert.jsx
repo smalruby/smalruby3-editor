@@ -10,6 +10,7 @@ import {manualUpdateProject} from '../reducers/project-state';
 // === Smalruby: Start of classroom session expired ===
 import {openClassroomModal, openTeacherModal, requestRelogin} from '../reducers/classroom';
 import {closeAlertsWithId} from '../reducers/alerts';
+import ClassroomTeacherIntl from './classroom-teacher-intl.jsx';
 // === Smalruby: End of classroom session expired ===
 
 class Alert extends React.Component {
@@ -50,6 +51,20 @@ class Alert extends React.Component {
             showRejoin, // === Smalruby: classroom session expired ===
             showSaveNow
         } = this.props;
+        // === Smalruby: Start of classroom session expired ===
+        // The teacher's login-expired alert is part of the teacher screen: shown in ja even when the
+        // editor is ja-Hira, like the other teacher screens (ClassroomTeacherIntl, #3750).
+        if (showRejoin === 'teacher' && !this.props.inTeacherIntl) {
+            return (
+                <ClassroomTeacherIntl>
+                    <Alert
+                        {...this.props}
+                        inTeacherIntl
+                    />
+                </ClassroomTeacherIntl>
+            );
+        }
+        // === Smalruby: End of classroom session expired ===
         return (
             <SB3Downloader>{(_, downloadProject) => (
                 <AlertComponent
@@ -106,6 +121,7 @@ Alert.propTypes = {
     extensionName: PropTypes.oneOfType([PropTypes.string, PropTypes.element]),
     iconSpinner: PropTypes.bool,
     iconURL: PropTypes.string,
+    inTeacherIntl: PropTypes.bool, // === Smalruby: classroom session expired === (already in ClassroomTeacherIntl)
     index: PropTypes.number,
     level: PropTypes.string.isRequired,
     message: PropTypes.string,

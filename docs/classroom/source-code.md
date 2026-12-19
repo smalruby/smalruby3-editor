@@ -35,6 +35,7 @@ smalruby3-editor/
 │   │   │   │   ├── student-start-method.jsx ← 参加したあとの始め方（主ボタン 1 つ + 「ほかの始め方」）#1793
 │   │   │   │   ├── assignment-page-text.jsx ← 課題のページの文を書式（見出し・マーカー・箇条書き・ラベル）にして React の要素で出す
 │   │   │   │   ├── student-assignment-goal.jsx ← レッスンの課題の「ゴール」のカード（チャレンジを N こクリア・★・レッスン・提出）
+│   │   │   │   ├── classroom-student-intl.jsx ← 先生の画面の中の「生徒に見える部分」（プレビューのゴールの欄）を、エディタ本来の言語（ja-Hira ならひらがな）で包みなおす（EditorIntlContext）
 │   │   │   │   ├── use-read-countdown.js ← 参加した直後の「よく読もう… 3」の秒読み（hook。unmount で止める）
 │   │   │   │   ├── teacher-class-detail.jsx ← 先生の課題詳細 (退室リクエストバッジ + 退室通知バナー)
 │   │   │   │   ├── teacher-member-detail.jsx ← メンバー詳細パネル (承認/却下ボタン)
@@ -81,6 +82,7 @@ smalruby3-editor/
 │   │   │   ├── use-teacher-classroom.js ← 先生用フック統合（他フックを束ねる）
 │   │   │   ├── use-teacher-notifications.js ← お知らせセンター (EPIC #1111)
 │   │   │   ├── classroom-teacher-menu.jsx ← 先生メニューのコンテナ（リロード時のログイン復元・ナビ要求）#1199
+│   │   │   ├── classroom-teacher-intl.jsx ← 先生の画面を包み、ja-Hira のときだけ ja の文言で出す（lib/classroom-teacher-intl.js の teacherIntlOverride で判断）。包むときはエディタ本来の言語を EditorIntlContext で渡す #3750
 │   │   │   ├── use-teacher-auth.js    ← 認証フック（Google/Microsoft 共通）
 │   │   │   ├── use-teacher-classrooms.js ← 課題 CRUD + 自動リフレッシュ
 │   │   │   ├── use-teacher-submissions.js ← 提出管理・一括ダウンロード
@@ -153,7 +155,7 @@ smalruby3-editor/
 │   │   │   └── alerts.js             ← Alert 状態管理（showRejoin 対応）
 │   │   └── locales/
 │   │       ├── ja.js                  ← 日本語
-│   │       ├── ja-Hira.js             ← ひらがな
+│   │       ├── ja-Hira.js             ← ひらがな（クラス管理は生徒の画面の訳だけ。先生の画面は ja を使う）
 │   │       └── en.js                  ← 英語
 │   └── test/
 │       └── unit/reducers/
