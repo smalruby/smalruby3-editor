@@ -256,7 +256,7 @@ export default {
     'gui.classroom.submitReminder.text': 'そろそろ さくひんを ていしゅつして みよう（とちゅうでも だしなおせるよ）',
     'gui.classroom.submitReminder.close': 'とじる',
     'gui.menuBar.aboutSmalruby': 'スモウルビーについて',
-    'gui.menuBar.reportBug': 'ふぐあいをしらせる',
+    'gui.menuBar.reportBug': 'ふぐあいをほうこく',
     'gui.menuBar.version': 'バージョン: {version}',
     'gui.menuBar.versionDevelopment': 'かいはつばん',
     'gui.menuBar.debug': 'デバッグ',

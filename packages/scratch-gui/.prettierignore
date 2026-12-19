@@ -948,6 +948,7 @@ test/unit/lib/*
 !test/unit/lib/backpack-mesh-v1-migration.test.js
 !test/unit/lib/block-display-initialization.test.js
 !test/unit/lib/bug-report-api.test.js
+!test/unit/lib/bug-report-entry-names.test.js
 !test/unit/lib/koshien-mock-config.test.js
 !test/unit/lib/koshien-test-url.test.js
 !test/unit/lib/blockly-private-api.test.js

@@ -116,7 +116,7 @@
     iPad mini / iPad portrait (744〜1023px) ではタブ列が狭く、
     legal-links がタブ列に重なる。コードの上のリンク（いまは「不具合を報告」
     だけ）を非表示にして整理する。iPad landscape (1024+) や PC では引き続き
-    表示される。不具合の報告は「?」のメニューの「不具合を知らせる」からも開ける。
+    表示される。不具合の報告は「?」のメニューの「不具合を報告」からも開ける。
 */
 @media (min-width: 744px) and (max-width: 1023px) {
     .feedback-link {

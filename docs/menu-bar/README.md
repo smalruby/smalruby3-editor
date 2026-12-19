@@ -31,7 +31,7 @@
 | 共有 / 見る ボタン | upstream の Scratch アカウント機能（Smalruby では削減）|
 | バージョン更新通知 | 新バージョン検出時にバナー表示（Smalruby 独自）|
 | レッスン ボタン | レッスン表を開く（Smalruby 独自。upstream の「チュートリアル」ボタンの場所。[`docs/lessons/`](../lessons/)）|
-| 「?」メニュー（右端） | チュートリアル / デバッグ / 不具合を知らせる / フィードバックを送信 / ウェルカムをもう一度見る / スモウルビーについて / プライバシーポリシー / バージョン（Smalruby 独自構成。upstream はチュートリアル・デバッグをメニューバーのボタンとして出す）|
+| 「?」メニュー（右端） | チュートリアル / デバッグ / 不具合を報告 / フィードバックを送信 / ウェルカムをもう一度見る / スモウルビーについて / プライバシーポリシー / バージョン（Smalruby 独自構成。upstream はチュートリアル・デバッグをメニューバーのボタンとして出す）|
 
 ### 設定メニュー
 
@@ -55,7 +55,7 @@
 |---|---|---|
 | 1. 困ったとき | チュートリアル | チュートリアル一覧（upstream の `tips-library`）を開く |
 | | デバッグ | デバッグ画面（upstream の `debug-modal`）を開く |
-| 2. 知らせる | 不具合を知らせる | 不具合の報告の画面を開く（`BUG_REPORT_API_ENDPOINT` のあるビルドだけ。ルビー・日本語のタブの右の「不具合を報告」と同じ） |
+| 2. 知らせる | 不具合を報告 | 不具合の報告の画面を開く（`BUG_REPORT_API_ENDPOINT` のあるビルドだけ。ルビー・日本語のタブの右の「不具合を報告」・スマホのドロワーの「不具合を報告」と同じ名前にそろえる） |
 | | フィードバックを送信 | 確かめてから、フィードバックのフォームを新しいタブで開く |
 | 3. スモウルビーのこと | ウェルカムをもう一度見る | はじめのウェルカムをもう一度出す |
 | | スモウルビーについて | `about.html` を新しいタブで開く |
@@ -65,8 +65,8 @@
 並べ方の考え（並びと区切りは `src/lib/help-menu.js` の `HELP_MENU_SECTIONS` だけで決まる。並べかえるときはそこを書きかえる）:
 
 - **よく使うヘルプを上に**: 「?」を開く人は困っていることが多いので、チュートリアル・デバッグを一番上に置く。
-- **不具合を知らせるは別のまとまり**: ヘルプとは目的が違い、押しまちがえると画面が開くので、区切り線で分ける。
-- **スモウルビーのことは下に、バージョンは一番下**: ふだんは使わない情報なので下にまとめる。バージョンは不具合を知らせるときに見る情報なので、ほかのアプリと同じく一番下に置く。
+- **不具合を報告は別のまとまり**: ヘルプとは目的が違い、押しまちがえると画面が開くので、区切り線で分ける。
+- **スモウルビーのことは下に、バージョンは一番下**: ふだんは使わない情報なので下にまとめる。バージョンは不具合を報告するときに見る情報なので、ほかのアプリと同じく一番下に置く。
 upstream ではチュートリアルとデバッグはメニューバーのボタン（「編集」の右）だが、Smalruby はふだん目に入らないよう「?」の中に置く（レッスン機能がチュートリアルの役目を引き継ぐため。`docs/lessons/` 参照）。押したときの動きは upstream のボタンと同じ（チュートリアル一覧 `tips-library` / デバッグ画面 `debug-modal` を開く）。
 
 - `?tutorial=<urlId>` で直接チュートリアルを開く経路はそのまま動く（[`docs/tutorial/`](../tutorial/)）。
@@ -132,7 +132,7 @@ upstream ではチュートリアルとデバッグはメニューバーのボ�
 | `packages/scratch-gui/src/components/menu-bar/menu-bar.css` | スタイル（mobile-ui 用 `max-height: 800px` 圧縮も含む）|
 | `packages/scratch-gui/src/components/menu-bar/settings-menu.jsx` | 設定メニュー（Smalruby のクラスルーム管理を含む）|
 | `packages/scratch-gui/src/containers/menu-bar-hoc.jsx` | メニューバー HOC（「?」メニューのチュートリアル項目用 `onOpenTipsLibrary`、「レッスン」ボタン用 `onOpenLessonsLibrary` / `lessonModeActive` を供給）|
-| `packages/scratch-gui/src/components/gui/gui.jsx` | 「?」メニューの「スモウルビーについて」「ウェルカムをもう一度見る」「不具合を知らせる」の定義（about menu マーカー）|
+| `packages/scratch-gui/src/components/gui/gui.jsx` | 「?」メニューの「スモウルビーについて」「ウェルカムをもう一度見る」「不具合を報告」の定義（about menu マーカー）|
 | `packages/scratch-gui/src/lib/help-menu.js` | 「?」メニューの並びと区切り（`HELP_MENU_SECTIONS`）・バージョンの表示（`shortVersion`）|
 | `packages/scratch-gui/src/components/language-selector/` | 言語選択 |
 | `packages/scratch-gui/src/lib/version-checker.js` | バージョン更新確認（Smalruby 独自）|
