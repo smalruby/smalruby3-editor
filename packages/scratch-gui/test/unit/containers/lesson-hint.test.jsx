@@ -191,6 +191,18 @@ describe('LessonHint container', () => {
         expect(getByTestId('lesson-hint-blocks')).toBeInTheDocument();
     });
 
+    // 「ことばを予想する AI」3-3: 途中の形の絵は、前提の Ruby（`given`）で「文」「文字」が文字と分かるように変換する（#3633）
+    test('passes the given Ruby of the step in the locale to the conversion', async () => {
+        const current = findChallenge('lm-l3-make');
+        const step = current.challenge.steps[1];
+        const hint = { ...hintFor(1, { step }), count: current.challenge.steps.length + 1 };
+        renderContainer({ ...baseProps(), current, hint }, 'ja');
+        await flush();
+        expect(rubyToBlocksXml).toHaveBeenCalledTimes(1);
+        expect(rubyToBlocksXml.mock.calls[0][2]).toContain('@文 = @文 + @文字');
+        expect(rubyToBlocksXml.mock.calls[0][4]).toEqual({ version: '2', given: '@文 = ""\n@文字 = ""\n' });
+    });
+
     test('does not convert again for a step already converted', async () => {
         const props = baseProps();
         const { rerender } = renderContainer(props);

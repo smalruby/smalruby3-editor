@@ -90,7 +90,11 @@ const OperatorsMath = {
                 if (rh.length !== 1) return null;
                 rh = rh[0];
             }
-            if (!converter._isStringVariable(variable) && !converter._isJoinedWithStringLiteral(variable, rh)) {
+            if (
+                !converter._isStringVariable(variable) &&
+                !converter._isJoinedWithStringLiteral(variable, rh) &&
+                !converter._isJoinedWithStringVariable(variable, rh)
+            ) {
                 return null;
             }
 

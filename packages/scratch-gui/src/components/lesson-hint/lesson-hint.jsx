@@ -664,7 +664,8 @@ LessonHint.propTypes = {
     onInsertCode: PropTypes.func,
     onNext: PropTypes.func.isRequired,
     onPrev: PropTypes.func.isRequired,
-    // ブロックの絵と並べる Ruby（チャレンジの `steps[].ruby`。Ruby のコース）
+    // ブロックの絵と並べる Ruby（チャレンジの `steps[].ruby`。Ruby のコース。「ことばを予想する AI」の「Ruby で読む」のページは、
+    // そのページの `blocks`）
     ruby: PropTypes.string,
     scratchBlocks: PropTypes.object,
     spotlight: PropTypes.bool,
