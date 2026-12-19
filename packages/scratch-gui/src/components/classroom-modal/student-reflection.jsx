@@ -55,6 +55,11 @@ const messages = defineMessages({
         description: 'Reflection (#3816): the session or the assignment is gone',
         id: 'gui.classroom.reflection.errorEnded',
     },
+    errorFailed: {
+        defaultMessage: 'Could not load your work.',
+        description: 'Reflection (#3816): loading failed (try again)',
+        id: 'gui.classroom.reflection.errorFailed',
+    },
     commentOpen: {
         defaultMessage: 'Show all',
         description:
@@ -62,14 +67,9 @@ const messages = defineMessages({
         id: 'gui.classroom.reflection.commentOpen',
     },
     commentFold: {
-        defaultMessage: 'Fold',
+        defaultMessage: 'Show less',
         description: 'Reflection (#4102): fold the opened teacher comment back to one line (low screens only)',
         id: 'gui.classroom.reflection.commentFold',
-    },
-    errorFailed: {
-        defaultMessage: 'Could not load your work.',
-        description: 'Reflection (#3816): loading failed (try again)',
-        id: 'gui.classroom.reflection.errorFailed',
     },
 });
 

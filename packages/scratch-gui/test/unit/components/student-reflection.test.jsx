@@ -87,7 +87,7 @@ describe('StudentReflection (#3816)', () => {
         expect(screen.getByTestId('reflection-sprite-1')).toHaveAttribute('aria-pressed', 'true');
     });
 
-    // 低い画面（844x390 など）では、コメントを 1 行にたたみ、［開く］で上に広げる（#4102）。
+    // 低い画面（844x390 など）では、コメントを 1 行にたたみ、［全部見る］で上に広げる（#4102）。
     // 開くボタンは CSS で低い画面だけに出す。状態は 1 枚を移ると、たたんだ形に戻す。
     test('the teacher comment opens with its toggle and folds again on moving (#4102)', () => {
         renderScreen();
@@ -97,7 +97,7 @@ describe('StudentReflection (#3816)', () => {
         expect(toggle).toHaveTextContent('Show all');
         fireEvent.click(toggle);
         expect(toggle).toHaveAttribute('aria-expanded', 'true');
-        expect(toggle).toHaveTextContent('Fold');
+        expect(toggle).toHaveTextContent('Show less');
         expect(comment).toHaveAttribute('data-expanded', 'true');
         fireEvent.click(screen.getByTestId('reflection-next'));
         fireEvent.click(screen.getByTestId('reflection-prev'));
