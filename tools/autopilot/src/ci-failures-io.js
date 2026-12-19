@@ -10,6 +10,12 @@
 
 const ciFailures = require('./ci-failures');
 
+/** check-run の一覧の 1 ページの件数（REST の上限）。 */
+const CHECK_RUNS_PER_PAGE = 100;
+
+/** check-run の一覧をめくる上限（1 つの commit に 1000 を超える check は来ない見込み）。 */
+const MAX_CHECK_RUN_PAGES = 10;
+
 /**
  * PR の落ちた CI を集める。
  * @param {string} repo owner/name
@@ -22,10 +28,17 @@ async function collectCiFailures(repo, pr, deps) {
     const info = await ghJson(['api', `repos/${repo}/pulls/${pr}`], 'ciFailuresPr');
     const headSha = (info && info.head && info.head.sha) || '';
     if (!headSha) return { repo, pr, headSha: '', checks: [] };
-    const pages = await ghJson(['api', '--paginate', '--slurp', `repos/${repo}/commits/${headSha}/check-runs?per_page=100`],
-        'ciFailuresCheckRuns');
-    const runs = (Array.isArray(pages) ? pages : [pages])
-        .flatMap((p) => (p && Array.isArray(p.check_runs) ? p.check_runs : []));
+    // ページは自分でめくる。`--paginate --slurp` は daemon の記録つきの gh（`--include` を足す）と一緒に使うと、
+    // 出力が `[` + 応答の頭 + 本文になって JSON として読めない（#4258 のレビュー）
+    const runs = [];
+    for (let page = 1; page <= MAX_CHECK_RUN_PAGES; page++) {
+        const p = await ghJson(['api', `repos/${repo}/commits/${headSha}/check-runs?per_page=${CHECK_RUNS_PER_PAGE}&page=${page}`],
+            'ciFailuresCheckRuns');
+        const list = p && Array.isArray(p.check_runs) ? p.check_runs : [];
+        runs.push(...list);
+        const total = Number(p && p.total_count);
+        if (list.length < CHECK_RUNS_PER_PAGE || (Number.isFinite(total) && runs.length >= total)) break;
+    }
     const checks = [];
     for (const run of ciFailures.failedCheckRuns(runs)) {
         let annotations = [];

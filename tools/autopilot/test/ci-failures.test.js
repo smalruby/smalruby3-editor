@@ -46,9 +46,26 @@ test('hasOnlyEmptyAnnotations: exit code の決まり文句だけ・0 件なら�
 test('reproForStep: 段の名前から手元のコマンドを引く', () => {
     assert.equal(cf.reproForStep('Lint').command, 'bin/lint-changed');
     assert.match(cf.reproForStep('Run scratch-gui Unit Tests').command, /jest -- --runInBand/);
-    assert.match(cf.reproForStep('Run unit tests').command, /tools\/autopilot && node --test/);
     assert.equal(cf.reproForStep('Install Dependencies').transient, true);
     assert.equal(cf.reproForStep('Upload to the S3 site bucket'), null);
+});
+
+test('reproForStep: 同じ名前の段（Run unit tests）は check の名前で見分ける', () => {
+    assert.match(cf.reproForStep('Run unit tests', 'Test tools/autopilot').command, /tools\/autopilot && node --test/);
+    assert.match(cf.reproForStep('Run unit tests', '[smalruby3] Unit Tests (Ruby 3.4)').command, /ruby\/smalruby3 && bundle exec rake test/);
+    assert.match(cf.reproForStep('Run unit tests', '[mesh-v2] Ruby Unit Tests & Lint').command, /bundle exec rspec/);
+    assert.match(cf.reproForStep('Run unit tests', '[smalruby-api] Unit Tests').command, /^cd infra\/.* && npm test$/);
+    // check が分からないときは、取り違えたコマンドを出さない
+    assert.equal(cf.reproForStep('Run unit tests'), null);
+    assert.equal(cf.reproForStep('Run unit tests', 'build'), null);
+});
+
+test('renderCiFailuresMarkdown: 落ちた段の再現は check の名前も見て引く', () => {
+    const infraRun = { ...lintRun, name: '[rubytee-relay] Unit Tests' };
+    const c = cf.summarizeFailedCheck(infraRun, { steps: [{ name: 'Run unit tests', conclusion: 'failure' }] });
+    const md = cf.renderCiFailuresMarkdown({ repo: 'o/r', pr: 5, checks: [c] });
+    assert.match(md, /手元で再現: `cd infra\/.* && npm test`/);
+    assert.doesNotMatch(md, /tools\/autopilot && node --test/);
 });
 
 test('renderCiFailuresMarkdown: CodeQL は output と注釈（path:line・規則）を出す', () => {
@@ -112,7 +129,7 @@ test('collectCiFailures: 落ちたものだけ注釈と段を読む・呼び出�
     const okRun = { ...lintRun, id: 33, name: 'unit-test-gui', conclusion: 'success' };
     const { ghJson, calls } = fakeGh({
         'repos/o/r/pulls/5': { head: { sha: 'sha1' } },
-        'repos/o/r/commits/sha1/check-runs': [{ check_runs: [codeqlRun, lintRun, okRun] }],
+        'repos/o/r/commits/sha1/check-runs': { total_count: 3, check_runs: [codeqlRun, lintRun, okRun] },
         'repos/o/r/check-runs/11/annotations': [{ path: 'a.js', start_line: 3, title: 'Rule', message: 'm' }],
         'repos/o/r/check-runs/22/annotations': [{ message: 'Process completed with exit code 1.' }],
         'repos/o/r/actions/jobs/22': { steps: [{ name: 'Lint', conclusion: 'failure' }] },
@@ -125,10 +142,28 @@ test('collectCiFailures: 落ちたものだけ注釈と段を読む・呼び出�
     assert.ok(!calls.some((c) => c.path.includes('/33/')));
 });
 
+test('collectCiFailures: check-run の一覧は自分でページをめくる（--slurp を使わない）', async () => {
+    const many = Array.from({ length: 100 }, (_, i) => ({ ...lintRun, id: 1000 + i, name: `job-${i}`, conclusion: 'success' }));
+    const seen = [];
+    const ghJson = async (args) => {
+        assert.ok(!args.includes('--slurp') && !args.includes('--paginate'), args.join(' '));
+        const p = args.find((a) => a.startsWith('repos/'));
+        seen.push(p);
+        if (p === 'repos/o/r/pulls/5') return { head: { sha: 'sha1' } };
+        if (p.endsWith('&page=1')) return { total_count: 101, check_runs: many };
+        if (p.endsWith('&page=2')) return { total_count: 101, check_runs: [codeqlRun] };
+        if (p.startsWith('repos/o/r/check-runs/11/annotations')) return [];
+        throw new Error(`unexpected ${p}`);
+    };
+    const facts = await cfio.collectCiFailures('o/r', 5, { ghJson });
+    assert.deepEqual(facts.checks.map((c) => c.name), ['CodeQL']);
+    assert.equal(seen.filter((p) => p.includes('/check-runs?')).length, 2);
+});
+
 test('collectCiFailures: 注釈・段が読めなくても名前と結果は渡す', async () => {
     const { ghJson } = fakeGh({
         'repos/o/r/pulls/5': { head: { sha: 'sha1' } },
-        'repos/o/r/commits/sha1/check-runs': [{ check_runs: [lintRun] }],
+        'repos/o/r/commits/sha1/check-runs': { total_count: 1, check_runs: [lintRun] },
         'repos/o/r/check-runs/22/annotations': new Error('403'),
         'repos/o/r/actions/jobs/22': new Error('404'),
     });
@@ -145,7 +180,7 @@ test('deliverCiFailures: 落ちたものがあればファイルを書き、無�
     };
     const failing = fakeGh({
         'repos/o/r/pulls/5': { head: { sha: 'sha1' } },
-        'repos/o/r/commits/sha1/check-runs': [{ check_runs: [codeqlRun] }],
+        'repos/o/r/commits/sha1/check-runs': { total_count: 1, check_runs: [codeqlRun] },
         'repos/o/r/check-runs/11/annotations': [],
     });
     const file = await cfio.deliverCiFailures('o/r', 5, '/w', 7, { ghJson: failing.ghJson, fs: fsx });
@@ -153,7 +188,7 @@ test('deliverCiFailures: 落ちたものがあればファイルを書き、無�
     assert.match(written[file], /## CodeQL/);
     const green = fakeGh({
         'repos/o/r/pulls/5': { head: { sha: 'sha1' } },
-        'repos/o/r/commits/sha1/check-runs': [{ check_runs: [{ ...lintRun, conclusion: 'success' }] }],
+        'repos/o/r/commits/sha1/check-runs': { total_count: 1, check_runs: [{ ...lintRun, conclusion: 'success' }] },
     });
     assert.equal(await cfio.deliverCiFailures('o/r', 5, '/w', 7, { ghJson: green.ghJson, fs: fsx }), null);
     assert.deepEqual(removed, ['/w/tmp/autopilot-ci-failures-7.md']);

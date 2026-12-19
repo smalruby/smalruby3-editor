@@ -27,6 +27,8 @@ const MAX_ANNOTATIONS = 30;
 
 /**
  * 落ちた段の名前 → 手元で再現するコマンド（#4258）。段の名前は `.github/workflows/*.yml` の `- name:`。
+ * `check` があれば、check-run の名前（ジョブの `name:`）もその正規表現に合うときだけ使う。
+ * `Run unit tests` のように、別の workflow で同じ名前の段があるため（autopilot・infra・Ruby の gem）。上から順に見る。
  * `transient: true` は、まず一時的な失敗を疑う段（流し直しで通ることが多い）。
  * 段を足した・名前を変えたときはここも直す（docs/autopilot/README.md の「CI の失敗を読む」も同じ表を指す）。
  */
@@ -39,20 +41,27 @@ const STEP_REPRO_RULES = [
     { re: /^Run ja-notation Unit Tests$/, command: 'cd packages/ja-notation && node --test' },
     { re: /^Run scratch-gui Unit Tests$/, command: 'cd packages/scratch-gui && npm exec jest -- --runInBand <変えたファイルのテスト>' },
     { re: /^Run scratch-gui Integration Tests$/, command: 'cd packages/scratch-gui && npm exec jest -- --runInBand <関係する test/integration のファイル>' },
-    { re: /^Run unit tests$/, command: 'cd tools/autopilot && node --test test/<関係するファイル>' },
+    { re: /^Run unit tests$/, check: /^Test tools\/autopilot$/, command: 'cd tools/autopilot && node --test test/<関係するファイル>' },
+    { re: /^Run unit tests$/, check: /^\[smalruby3\]/, command: 'cd ruby/smalruby3 && bundle exec rake test' },
+    { re: /^Run unit tests$/, check: /^\[[^\]]+\] Ruby Unit Tests/, command: 'cd infra/<check の名前の [ ] に当たる project> && bundle exec rspec spec/unit/' },
+    { re: /^Run unit tests$/, check: /^\[[^\]]+\]/, command: 'cd infra/<check の名前の [ ] に当たる project> && npm test' },
     { re: /^(Build dependency packages|Build packages|Run Build)/, command: 'npm run build:dev（重い。`.claude/rules/parallel-work.md`）' },
     { re: /^Install Dependencies$/, command: null, transient: true },
 ];
 
 /**
- * 段の名前から、手元で再現するコマンドを引く。
+ * 段の名前（と check-run の名前）から、手元で再現するコマンドを引く。
  * @param {string} stepName
+ * @param {string} [checkName] check-run の名前（ジョブの `name:`）。規則に `check` があるときに見る
  * @returns {{command: (string|null), transient: boolean}|null} 対応が無ければ null
  */
-function reproForStep(stepName) {
+function reproForStep(stepName, checkName = '') {
     const name = String(stepName || '').trim();
+    const check = String(checkName || '').trim();
     for (const r of STEP_REPRO_RULES) {
-        if (r.re.test(name)) return { command: r.command || null, transient: !!r.transient };
+        if (!r.re.test(name)) continue;
+        if (r.check && !r.check.test(check)) continue;
+        return { command: r.command || null, transient: !!r.transient };
     }
     return null;
 }
@@ -198,7 +207,7 @@ function renderCiFailuresMarkdown(facts) {
         if (c.failedSteps.length) {
             lines.push(`- 落ちた段: ${c.failedSteps.map((s) => `\`${oneLine(s)}\``).join('、')}`);
             for (const s of c.failedSteps) {
-                const r = reproForStep(s);
+                const r = reproForStep(s, c.name);
                 if (!r) continue;
                 if (r.command) lines.push(`  - 手元で再現: \`${r.command}\`（\`${oneLine(s)}\`）`);
                 if (r.transient) lines.push(`  - \`${oneLine(s)}\` はまず一時的な失敗を疑う（1 回だけ流し直す）`);
