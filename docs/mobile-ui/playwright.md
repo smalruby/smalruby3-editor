@@ -8,6 +8,10 @@
 2. **viewport プリセットを共有**: 「iPad mini」「iPhone 14 横」など実機サイズの代表値を一箇所にまとめる。
 3. **MobileGui / desktop GUI どちらが出るかを事前に判断できる**: ui-ux.md §1 の切替表とセットで使う。
 
+> **はじめて開いた端末の画面（メニューバーの「クラス」・◀・カメラ・バックパック・コードの上のリンク・吹き出しが無い）での入り方**は、
+> [`.claude/rules/scratch-gui/e2e-test.md`](../../.claude/rules/scratch-gui/e2e-test.md) の「教科書にそろえた最初の画面での入り方」が正。
+> スマホの画面（`MobileGui`）では ◀・カメラ・バックパックがいつも出る。
+
 ---
 
 ## 1. URL パラメータ
