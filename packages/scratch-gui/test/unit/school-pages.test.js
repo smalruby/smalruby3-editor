@@ -433,6 +433,14 @@ describe('school pages (school/src/build.mjs)', () => {
             });
         });
 
+        // Chromium は white-space:nowrap の中でも <wbr> で折り返すので、画面では「方式」「ポート」のセルの <wbr> を消す。
+        // 長いホスト名（code.wrap）の <wbr> は画面でも効かせるので、td.nowrap の中だけにする
+        test.each(pages)('%s does not let the <wbr> in the method and the port wrap on the screen', (_name, html) => {
+            expect(html).toContain('@media screen{.hosts td.nowrap wbr{display:none}}');
+            expect(html).not.toMatch(/\.hosts code[^{]*wbr\{display:none\}/);
+            expect(printCss(html)).not.toContain('wbr{display:none}');
+        });
+
         test('the method and the port are split after a 「・」 and before a 「（」, keeping the letters', () => {
             const out = callBuild(
                 "['HTTPS', 'HTTPS・WebSocket（wss）', '20110・20111', 'WebSocket（パソコンの中だけ）'].map(b.wordsHtml)",
