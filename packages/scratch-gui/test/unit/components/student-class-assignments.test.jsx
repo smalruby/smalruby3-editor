@@ -77,6 +77,17 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         expect(screen.getByTestId('class-assignment-row-a0')).toHaveTextContent('10/13');
     });
 
+    // 「未提出」の札はふりかえりの見出しだけで使う。課題の一覧の凡例は 4 つの状態のまま（#4270）
+    test('the legend lists the four statuses of the list, without "Not submitted" of the reflection (#4270)', () => {
+        renderScreen();
+        const legend = screen.getByTestId('class-assignments-legend');
+        const statuses = Array.from(legend.querySelectorAll('[data-testid="class-assignment-status"]')).map((el) =>
+            el.getAttribute('data-status'),
+        );
+        expect(statuses).toEqual(['todo', 'inProgress', 'submitted', 'returned']);
+        expect(legend).not.toHaveTextContent('Not submitted');
+    });
+
     test("today's assignment is only in the band; past rows come newest first (#3808)", () => {
         const assignments = data.assignments.map((a) => ({ ...a, topic: null }));
         renderScreen({ classAssignments: { ...data, topics: [], todayAssignmentId: null, assignments } });

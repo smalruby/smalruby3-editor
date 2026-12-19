@@ -156,6 +156,14 @@ describe('StudentReflection (#3816)', () => {
         expect(screen.getByTestId('reflection-thumb-1')).toHaveTextContent('Not submitted');
     });
 
+    // 授業日が過ぎて参加だけした回（取り組み中）でも、見出しの札は本文と同じ灰色の「未提出」（#4270）
+    test('the badge of a lesson joined but not submitted reads "Not submitted", not "Working" (#4270)', () => {
+        renderScreen({ slides: [{ ...slides[1], status: 'inProgress' }] });
+        const badge = screen.getByTestId('class-assignment-status');
+        expect(badge).toHaveTextContent('Not submitted');
+        expect(badge).toHaveAttribute('data-status', 'notSubmitted');
+    });
+
     test('a small image without a session number is labelled by its date or "Undecided", not its position (#4101)', () => {
         const mixed = [slides[0], { ...slides[1], classroomId: 'x', number: null, dateLabel: '12/8' }, slides[2]];
         renderScreen({ slides: mixed });

@@ -1,7 +1,11 @@
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
-import { reflectionProgramImages, reflectionThumbLabel } from '../../lib/classroom-reflection.js';
+import {
+    reflectionBadgeStatus,
+    reflectionProgramImages,
+    reflectionThumbLabel,
+} from '../../lib/classroom-reflection.js';
 import { StatusBadge } from './student-class-assignments.jsx';
 import styles from './student-reflection.css';
 import partStyles from './student-screen-parts.css';
@@ -242,7 +246,7 @@ const StudentReflection = ({ error = null, isLoading = false, slides, onBack, on
                                     ? intl.formatMessage(messages.lessonDate, { date: slide.dateLabel })
                                     : intl.formatMessage(messages.lessonDateUndecided)}
                             </span>
-                            <StatusBadge status={slide.status} />
+                            <StatusBadge status={reflectionBadgeStatus(slide)} />
                         </div>
                         <div className={styles.name} title={slide.name}>
                             {slide.name}

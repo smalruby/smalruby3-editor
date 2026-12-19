@@ -200,7 +200,8 @@
     font-size: 0.75rem;
 }
 
-/* 状態の札: まだ = 灰色の枠、取り組み中 = 青、提出済み = 緑、返却 = だいだい（文字も入れる） */
+/* 状態の札: まだ = 灰色の枠、取り組み中 = 青、提出済み = 緑、返却 = だいだい（文字も入れる）。
+   未提出（ふりかえりだけ）= 灰色の地（下の小さな画像の「未提出」と同じ灰色） */
 .status-badge {
     flex: none;
     padding: 0.05rem 0.5rem;
@@ -229,6 +230,11 @@
 .status-badge[data-status='returned'] {
     background-color: #fdebd3;
     color: #8a4b00;
+}
+
+.status-badge[data-status='notSubmitted'] {
+    background-color: #eceef3;
+    color: #555f7c;
 }
 
 .legend {

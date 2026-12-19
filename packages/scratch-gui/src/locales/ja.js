@@ -3073,6 +3073,7 @@ export default {
     'gui.classroom.classAssignments.status.inProgress': '取り組み中',
     'gui.classroom.classAssignments.status.submitted': '提出済み',
     'gui.classroom.classAssignments.status.returned': '返却',
+    'gui.classroom.classAssignments.status.notSubmitted': '未提出',
     'gui.classroom.classAssignments.noTopic': 'トピックなし',
     'gui.classroom.classAssignments.confirm.title': '「{name}」へ移りますか？',
     'gui.classroom.classAssignments.confirm.body':
