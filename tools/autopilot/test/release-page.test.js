@@ -307,3 +307,17 @@ test('draftReleasePageData: AI が決めたこと（ai-decision）は確認ペ�
     ]);
     assert.equal(d.hiddenAiDecisions, 1, '外した ai-decision の数をページに残す');
 });
+
+test('draftReleasePageData: verify が書く「headful の確認が要る」は ai-decision でも外さない（EPIC の確認でまとめて見る・#4281 のレビュー）', () => {
+    const body = renderEpicDecisionsComment([
+        normalizeDecision({ kind: 'ai-decision', issue: 12, pr: 34, title: 'headful の確認が要る: 音が鳴るか', recommendation: 'EPIC の確認でまとめて見る' }),
+        normalizeDecision({ kind: 'ai-decision', issue: 13, title: '並べる順', recommendation: '新しい順' }),
+    ]);
+    const d = rp.draftReleasePageData({ epic: 10, comments: [{ id: 1, body, user: bot }, { id: 3, body: CHECK, user: bot }] });
+    assert.deepEqual(d.decisions.map((x) => [x.id, x.title]), [['D1', 'headful の確認が要る: 音が鳴るか']]);
+    assert.equal(d.hiddenAiDecisions, 1);
+    assert.equal(rp.isHiddenAiDecision({ kind: 'ai-decision', title: 'headful の確認が要る: 音', tier: 'any' }), false);
+    assert.equal(rp.isHiddenAiDecision({ kind: 'ai-decision', title: '並べる順', tier: 'any' }), true);
+    assert.equal(rp.isHiddenAiDecision({ kind: 'ai-decision', title: '並べる順', tier: 'now' }), false);
+    assert.equal(rp.isHiddenAiDecision({ kind: 'not-adopted', title: '並べる順', tier: 'any' }), false);
+});

@@ -485,7 +485,7 @@ async function runJudgmentCheck(cfg, prevState, log, deps = {}) {
             log(`task judgment-check: #${prev.issue} の状態を確かめられませんでした: ${sanitizeForSurface(e.message, 200)}`);
         }
     }
-    const plan = J.judgmentCheckPlan(entries, prev, { issueOpen, assignee: cfg.assignee });
+    const plan = J.judgmentCheckPlan(entries, prev, { issueOpen });
     if (plan.action === 'wait') return { signal: 'done', summary: `確かめの #${plan.issue} の答え待ち（まだ聞いていない判断 ${plan.pending} 件）` };
     if (plan.action === 'none') return { signal: 'done', summary: `まだ聞くほどたまっていない（まだ聞いていない判断 ${plan.pending} 件）` };
     const token = await io.botToken();

@@ -865,7 +865,7 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
     （`recurringFyiSkips`）で見つけ、「やること」として観点にする（相談するものとして人間の回に載せる）。同じ PR の同じ指摘の
     二重の記録は 1 回に数える。
 - **迷った判断の台帳**（#4281。人間の決め・2026-12-19）: AI が決めて入れたもの（`ai-decision`）は確認ページに出さない
-  （`release-page.js` の `draftReleasePageData`。観点で聞いているものだけ残す。外した数はページに 1 行で出す・`hiddenAiDecisions`）。
+  （`release-page.js` の `draftReleasePageData` / `isHiddenAiDecision`。観点で聞いているものと、verify が書く「headful の確認が要る: …」は残す。外した数はページに 1 行で出す・`hiddenAiDecisions`）。
   記録は PR と EPIC の「決定待ち」まとめコメントに残る。そのかわり、AI が**迷った判断**と**見送りの判断**を台帳にため、たまったら人間に確かめる。
   - review・address-review の worker が `tools/autopilot/bin/autopilot-judgment add`（`--kind unsure|not-adopted`）で、main checkout の
     `tmp/autopilot-judgments.jsonl`（gitignore 済み）に 1 行ためる。判断は `tools/autopilot/src/judgment-ledger.js`（純粋関数）。

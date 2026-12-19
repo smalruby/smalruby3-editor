@@ -241,7 +241,7 @@ function judgmentQuestions(groups) {
  * 確かめのタスクの計画（純粋関数）。前に出した確かめの Issue が開いていれば待つ（二重に聞かない）。
  * @param {object[]} entries 台帳
  * @param {{issue?:number, keys?:string[]}|null} prev 前の確かめの記録
- * @param {{issueOpen?:boolean, threshold?:number, totalThreshold?:number, assignee?:string}} [opts]
+ * @param {{issueOpen?:boolean, threshold?:number, totalThreshold?:number}} [opts]
  * @returns {{action:'none'|'wait'|'create', issue?:number, title?:string, body?:string, questions?:object[],
  *   asked?:Array<{key:string, ids:string[]}>, keys?:string[], pending:number}}
  */

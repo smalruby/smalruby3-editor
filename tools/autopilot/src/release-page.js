@@ -172,6 +172,22 @@ function decisionTier(d, askedInPoints) {
 }
 
 /**
+ * verify が headful でしか確かめられないもの（音など）を、EPIC の確認でまとめて見るために書く決定待ちの題の頭
+ * （`autopilot-verify.md`。kind は ai-decision）。人間が見るためのものなので、ai-decision でも確認ページから外さない。
+ */
+const HEADFUL_CHECK_TITLE_RE = /^headful の確認が要る/;
+
+/**
+ * 確認ページから外す決定待ちか（純粋関数・#4281）。AI が決めて入れたもの（ai-decision）は外す。ただし、観点で聞いているもの
+ * （tier が now）と、verify の「headful の確認が要る」（人間が確かめるために残したもの）は残す。
+ * @param {{kind:string, title?:string, tier?:string}} d {@link decisionTier} を振ったあとの決定待ち
+ * @returns {boolean}
+ */
+function isHiddenAiDecision(d) {
+    return d.kind === 'ai-decision' && d.tier !== 'now' && !HEADFUL_CHECK_TITLE_RE.test(String(d.title || ''));
+}
+
+/**
  * 引き継いだ観点の、初めから埋める答え（#3888）。人間はそのまま送れて、変えたいときだけ変える。
  * 3 つの観点で判定する回（2 回目から）は、3 つとも OK にする（テンプレートの verdictFromAspects が OK になる形）。
  * 形は db の答えの results の 1 件と同じ（release-check.js の normalizeReleaseReviewBody が通す形）。
@@ -227,9 +243,10 @@ function draftReleasePageData(p) {
     const personaRound = isPersonaRound(round);
     for (const d of decisions) d.tier = decisionTier(d, asked);
     // AI が決めて入れたもの（ai-decision）は確認ページに出さない（人間の決め・#4281）。記録は PR と EPIC のまとめコメントに残り、
-    // AI が迷ったものは判断の台帳（judgment-ledger.js）で数えて、たまったら人間に確かめる。観点で聞いているものだけは残す。
+    // AI が迷ったものは判断の台帳（judgment-ledger.js）で数えて、たまったら人間に確かめる。観点で聞いているものと、
+    // verify の「headful の確認が要る」は残す（isHiddenAiDecision）。
     // 番号（D<n>）は外す前の並びで振ったままにする（観点の本文と答えが番号で指すため）。
-    const shown = decisions.filter((d) => d.kind !== 'ai-decision' || d.tier === 'now');
+    const shown = decisions.filter((d) => !isHiddenAiDecision(d));
     const hiddenAiDecisions = decisions.length - shown.length;
     return {
         schema: RELEASE_PAGE_SCHEMA,
@@ -326,6 +343,8 @@ module.exports = {
     releaseMonitorUrl,
     decisionIdsInPoints,
     decisionTier,
+    HEADFUL_CHECK_TITLE_RE,
+    isHiddenAiDecision,
     splitPointBody,
     carriedOverAnswers,
     draftReleasePageData,

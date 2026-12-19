@@ -188,7 +188,7 @@ let lastSavedAt = 0;
 const TIERS = {
   now: { name: '先に答えてほしい', color: 'var(--ap-stop)', why: 'AI が決めきれなかったもの・観点で人間の判断を聞いているもの。観点とここに答えれば送れます。' },
   soon: { name: 'できれば見てほしい', color: 'var(--ap-notice)', why: 'AI がレビューの指摘を採らなかったもの。推奨でよければ触らなくて構いません（送ると推奨のまま扱います）。' },
-  any: { name: 'おまかせでよい', color: 'var(--ap-idle)', why: 'AI が決めて、もう入れたもの・見送った指摘の記録。答えなくても送れます。気になるものだけ開いてください。' },
+  any: { name: 'おまかせでよい', color: 'var(--ap-idle)', why: 'AI が見送った指摘などの記録（AI が決めて入れたことは、headful の確認のほかは出していません）。答えなくても送れます。気になるものだけ開いてください。' },
 };
 const TIER_KEYS = ['now', 'soon', 'any'];
 const askedInPoints = new Set();
@@ -713,7 +713,7 @@ function render() {
   // AI が決めて入れたもの（ai-decision）はページに出さない。記録の場所と数だけを 1 行で出す（#4281）
   const hiddenAi = Number(DATA && DATA.hiddenAiDecisions) || 0;
   if (hiddenAi > 0) {
-    const p = el('p', 'why', 'AI が決めて入れたこと ' + hiddenAi + ' 件は、ここに出していません（記録は PR と EPIC のまとめコメント。AI が迷ったものは台帳にためて、たまったら別に確かめます）');
+    const p = el('p', 'muted', 'AI が決めて入れたこと ' + hiddenAi + ' 件は、ここに出していません（記録は PR と EPIC のまとめコメント。AI が迷ったものは台帳にためて、たまったら別に確かめます）');
     p.dataset.testid = 'release-page-hidden-ai-decisions'; app.append(p);
   }
 
