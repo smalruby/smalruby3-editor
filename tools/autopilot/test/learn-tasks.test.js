@@ -344,9 +344,10 @@ test('確かめ直し: 進められるなら Sprint Backlog に戻す', async ()
     ]);
 });
 
-test('確かめ直し: 確かめられなければ 🙋 を付ける', async () => {
+test('確かめ直し: 確かめられなければ 🙋 を付け、Icebox なら Backlog へ移す', async () => {
     const { cfg, deps, io, state } = recheckSetup({ outcome: 'unknown' });
     await LT.applyDueTasks(cfg, state, log, deps);
+    assert.deepEqual(io.find((x) => x[0] === 'intents'), ['intents', 'I4266', ['Status=Backlog', 'AI Status=null']]);
     assert.deepEqual(io.at(-1), ['labels', 4266, ['🙋 HITL']]);
 });
 

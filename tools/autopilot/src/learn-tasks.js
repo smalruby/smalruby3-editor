@@ -509,9 +509,6 @@ async function runSeoMonthly(def, cfg, prevState, log, deps = {}) {
     return { signal: 'done', summary: SEO.seoMonthlySummary(plan, number), record: { seoMonthly: record } };
 }
 
-/** worker が続けて失敗したら人間に返す回数（使用量の上限など一時的な失敗では返さないため 1 回にしない） */
-const RECHECK_FAILURES_BEFORE_HITL = 3;
-
 /**
  * 確かめ直す日が来た Issue を、軽い worker で 1 件ずつ確かめる（#4287）。判断は recheck.js の純粋関数。
  * 候補は、tick の Project の一覧（`state.itemsCache`）のうち Status が Icebox / Backlog で自分の担当のものと、
@@ -546,7 +543,7 @@ async function runRecheck(def, cfg, state, log, deps = {}) {
         // 目印の日はいつも本文の日より後なので、本文の日が来ていなければコメントを読まない（API を節約）
         if (!directive || !R.isRecheckDue(directive.at, nowMs)) continue;
         const comments = await io.listIssueComments(cfg.repo, f.number, readTok);
-        candidates.push({ issue: f.number, status: item.status, itemId: item.itemId, title: f.title, directive,
+        candidates.push({ issue: f.number, status: item.status, hitlLabel: Boolean(item.hitlLabel), itemId: item.itemId, title: f.title, directive,
             schedule: R.recheckSchedule(directive, R.latestRecheckRecord(comments)) });
     }
     const results = [];
@@ -568,11 +565,11 @@ async function runRecheck(def, cfg, state, log, deps = {}) {
             const n = (s.recheckFailures.get(c.issue) || 0) + 1;
             s.recheckFailures.set(c.issue, n);
             log(`${name}: #${c.issue} の確かめに失敗（${n} 回目）: ${sanitizeForSurface(e.message || String(e), 200)}`);
-            if (n < RECHECK_FAILURES_BEFORE_HITL) { results.push({ issue: c.issue, action: 'failed' }); continue; }
+            if (n < R.RECHECK_FAILURES_BEFORE_HITL) { results.push({ issue: c.issue, action: 'failed' }); continue; }
             s.recheckFailures.delete(c.issue);
             res = { outcome: 'unknown', findings: `worker が ${n} 回続けて失敗した: ${e.message || e}` };
         }
-        const plan = R.recheckOutcomePlan(c.schedule, res, nowMs);
+        const plan = R.recheckOutcomePlan(c.schedule, res, nowMs, { status: c.status, hitlLabel: c.hitlLabel });
         const token = await io.botToken();
         await io.postIssueComment(cfg.repo, c.issue, plan.comment, token);
         if (plan.intents.length) {

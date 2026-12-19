@@ -146,6 +146,25 @@ test('recheckOutcomePlan: 確かめられない → 🙋 で人間に返す', ()
     assert.strictEqual(R.parseRecheckMarker(p.comment).state, 'unknown');
 });
 
+test('recheckOutcomePlan: Icebox で人間に返すときは Backlog へ移す（Icebox の 🙋 はモニターの人間待ちに出ない）', () => {
+    const sched = { at: '2026-12-23', from: '2026-12-23', attempt: 0 };
+    const ice = R.recheckOutcomePlan(sched, { outcome: 'unknown', findings: '読めない' }, DEC23_JST_9, { status: 'Icebox' });
+    assert.strictEqual(ice.action, 'hitl');
+    assert.deepStrictEqual(ice.intents, [{ field: 'Status', value: 'Backlog' }, { field: 'AI Status', value: null }]);
+    assert.match(ice.comment, /Backlog/);
+    const back = R.recheckOutcomePlan(sched, { outcome: 'unknown', findings: '読めない' }, DEC23_JST_9, { status: 'Backlog' });
+    assert.deepStrictEqual(back.intents, []);
+});
+
+test('recheckOutcomePlan: 進められるが 🙋 が付いているなら、🙋 を外すと着手すると書く', () => {
+    const sched = { at: '2026-12-23', from: '2026-12-23', attempt: 0 };
+    const withHitl = R.recheckOutcomePlan(sched, { outcome: 'ready', findings: '出ている' }, DEC23_JST_9, { status: 'Backlog', hitlLabel: true });
+    assert.match(withHitl.comment, /🙋 を外すと/);
+    assert.doesNotMatch(withHitl.comment, /（autopilot が着手します）/);
+    const noHitl = R.recheckOutcomePlan(sched, { outcome: 'ready', findings: '出ている' }, DEC23_JST_9, { status: 'Icebox', hitlLabel: false });
+    assert.match(noHitl.comment, /（autopilot が着手します）/);
+});
+
 test('recheckOutcomePlan: 回数の上限に達したら、まだでも人間に返す', () => {
     const p = R.recheckOutcomePlan({ at: '2027-03-01', from: '2026-12-23', attempt: R.RECHECK_MAX_ATTEMPTS - 1 },
         { outcome: 'not-yet', findings: 'まだ' }, DEC23_JST_9);

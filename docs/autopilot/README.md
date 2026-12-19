@@ -317,9 +317,9 @@ autopilot-recheck-what: 直った tar 8.0.2 以上を同梱した npm と、tar 
 
 | 結果 | daemon がすること |
 |---|---|
-| `ready` | Status を **Sprint Backlog**・AI Status を空にする（autopilot が着手する）。確かめた結果をコメント |
+| `ready` | Status を **Sprint Backlog**・AI Status を空にする（autopilot が着手する。もとから 🙋 が付いていればゴーサイン待ちになり、コメントに「🙋 を外すと着手する」と書く）。確かめた結果をコメント |
 | `not-yet` | 次の日を決めてコメント（間隔は 3 → 6 → 12 → 24 → 30 日、以後 30 日） |
-| `unknown`・回数の上限（8 回）・worker が 3 回続けて失敗 | 🙋 を付け、確かめた結果をコメント（Status は動かさない） |
+| `unknown`・回数の上限（8 回）・worker が 3 回続けて失敗 | 🙋 を付け、確かめた結果をコメント。**Icebox なら Backlog へ移す**（Icebox の 🙋 はモニターの人間待ちに出ないため。Backlog + 🙋 は「人間の作業」の行に出る）。Backlog はそのまま |
 
 - 次の日と回数は、**Bot が書いた最後の目印が正**（daemon の状態ファイルに持たない。再起動・開発者ごとの daemon に左右されない）。
   目印の `from` と本文の日が違えば、人間が日を書きかえたとみなして本文の日から数え直す。`ready` と `unknown` のあとは、

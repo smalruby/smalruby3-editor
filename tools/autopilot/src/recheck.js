@@ -32,6 +32,9 @@ const RECHECK_MAX_PER_RUN = 3;
 /** 確かめる回数の上限（これに達したら、まだでも人間に返す。間隔の和で約 5 か月） */
 const RECHECK_MAX_ATTEMPTS = 8;
 
+/** worker が続けて失敗したら人間に返す回数（使用量の上限など一時的な失敗では返さないため 1 回にしない） */
+const RECHECK_FAILURES_BEFORE_HITL = 3;
+
 /** 間隔（日）の最初と上限 */
 const RECHECK_FIRST_INTERVAL_DAYS = 3;
 const RECHECK_MAX_INTERVAL_DAYS = 30;
@@ -175,12 +178,16 @@ function normalizeRecheckResult(result) {
 
 /**
  * 確かめた結果から、daemon がすることを決める（純粋関数）。
+ * 人間に返すとき、Icebox のままだと 🙋 を付けてもモニターの人間待ち（`humanWaitReason`・`humanAction`）に出ないので、
+ * Backlog（🙋 付きで「人間の作業」の行に出る）へ移す。進められるときに 🙋 が残っている（Backlog の人間の作業など）なら、
+ * Sprint Backlog + 🙋（ゴーサイン待ち）になるので、🙋 を外すと着手すると書く。
  * @param {{at: string, from: string, attempt: number}} schedule
  * @param {{outcome: string, findings: string}} res {@link normalizeRecheckResult}
  * @param {number} nowMs
+ * @param {{status?: string, hitlLabel?: boolean}} [item] いまの Project の項目（Status・🙋 の有無）
  * @returns {{action: 'ready'|'reschedule'|'hitl', intents: object[], addHitl: boolean, comment: string, nextAt?: string}}
  */
-function recheckOutcomePlan(schedule, res, nowMs) {
+function recheckOutcomePlan(schedule, res, nowMs, item = {}) {
     const attempt = (schedule.attempt || 0) + 1;
     const today = jstDateKey(nowMs);
     const findings = sanitizeForSurface(res.findings || '（結果の説明なし）', 1500);
@@ -191,7 +198,10 @@ function recheckOutcomePlan(schedule, res, nowMs) {
             action: 'ready', addHitl: false,
             intents: [{ field: 'Status', value: 'Sprint Backlog' }, { field: 'AI Status', value: null }],
             comment: [recheckMarker({ at: today, from: schedule.from, attempt, state: 'ready' }), head, '',
-                '**進められます**。Status を Sprint Backlog に戻しました（autopilot が着手します）。', '', findings].join('\n'),
+                item.hitlLabel
+                    ? '**進められます**。Status を Sprint Backlog に戻しました。🙋 が付いているので、🙋 を外すと autopilot が着手します。'
+                    : '**進められます**。Status を Sprint Backlog に戻しました（autopilot が着手します）。',
+                '', findings].join('\n'),
         };
     }
     if (res.outcome === 'not-yet' && attempt < RECHECK_MAX_ATTEMPTS) {
@@ -205,10 +215,13 @@ function recheckOutcomePlan(schedule, res, nowMs) {
     const why = res.outcome === 'not-yet'
         ? `確かめる回数の上限（${RECHECK_MAX_ATTEMPTS} 回）に達しました。まだ進められません。`
         : '**確かめられませんでした**（条件が読めない・調べられない）。';
+    const fromIcebox = item.status === 'Icebox';
     return {
-        action: 'hitl', addHitl: true, intents: [],
+        action: 'hitl', addHitl: true,
+        intents: fromIcebox ? [{ field: 'Status', value: 'Backlog' }, { field: 'AI Status', value: null }] : [],
         comment: [recheckMarker({ at: today, from: schedule.from, attempt, state: 'unknown' }), head, '',
-            `${why}人間の判断を待ちます（🙋）。${howToRestart}`, '', findings].join('\n'),
+            `${why}人間の判断を待ちます（🙋${fromIcebox ? '・モニターの人間待ちに出すため Icebox から Backlog へ移しました' : ''}）。${howToRestart}`,
+            '', findings].join('\n'),
     };
 }
 
@@ -245,6 +258,7 @@ module.exports = {
     RECHECK_STATUSES,
     RECHECK_MAX_PER_RUN,
     RECHECK_MAX_ATTEMPTS,
+    RECHECK_FAILURES_BEFORE_HITL,
     RECHECK_MARKER_PREFIX,
     parseRecheckDirective,
     recheckMarker,
