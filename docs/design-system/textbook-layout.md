@@ -33,6 +33,7 @@ iPad（幅 744〜1023）は PC と同じ画面なので、PC の決まりに従�
 
 次の跡が 1 つでもあれば使ったとみなし、`smalruby:classroomUsed` に `true` を書く。**一度書いたら消さない**
 （クラスから抜けても・ログアウトしても・「表示を最初に戻す」でも消さない）。キーは、それぞれの置き場のモジュールの定数を使う。
+reducer が React の hooks や UI の部品を読みこまないように、hooks・パネルのキーは、キーだけのモジュール（`lib/classroom-teacher-storage-keys.js`）に置く。
 
 | 跡 | 置き場 | だれ | いつ消えるか | 定数の場所 |
 |---|---|---|---|---|
@@ -43,12 +44,12 @@ iPad（幅 744〜1023）は PC と同じ画面なので、PC の決まりに従�
 | `smalruby:lessonAssignmentConsent`（課題のレッスン） | localStorage | 生徒 | 残る（上限 50） | `lib/lessons/lesson-progress-sync.js` |
 | `smalruby:classroomTeacher`（先生のログインの記録） | localStorage | 先生 | ログアウト・復元の失敗で消える | `lib/classroom-teacher-session.js` |
 | `smalruby:classroomTeacherToken` | sessionStorage | 先生 | タブを閉じると消える | `lib/classroom-teacher-session.js` |
-| `smalruby:classroomTeacherPanelPosition` | localStorage | 先生 | 残る | `lib/classroom-teacher-panel.js` |
-| `smalruby:classroomNotifications` | localStorage | 先生 | 残る | `containers/use-teacher-notifications.js` |
+| `smalruby:classroomTeacherPanelPosition` | localStorage | 先生 | 残る | `lib/classroom-teacher-storage-keys.js` |
+| `smalruby:classroomNotifications` | localStorage | 先生 | 残る | `lib/classroom-teacher-storage-keys.js` |
 | `smalruby:sharedAuthorProfile` | localStorage | 先生 | 残る | `lib/shared-author-profile.js` |
 | `smalruby:classroom:standardSchool`（標準課題の学校の種類） | localStorage | 先生 | 残る | `lib/classroom-standard-school-storage.js` |
 | `smalruby:classroom:sharedRecommendLater`（推薦の［あとで］） | localStorage | 先生 | 残る | `lib/shared-recommend-later-storage.js` |
-| `smalruby:classroomOverallGrade:<クラス>`（総合の評価の設定） | localStorage | 先生 | 残る | `containers/use-overall-grade-settings.js` |
+| `smalruby:classroomOverallGrade:<クラス>`（総合の評価の設定） | localStorage | 先生 | 残る | `lib/classroom-teacher-storage-keys.js` |
 | URL の `?classcode=` | URL | 生徒 | 参加で消費 | — |
 
 開いたあとは、生徒の参加（`SET_SESSION`）と先生のログイン（`SET_TEACHER_LOGGED_IN`）でも記録する。

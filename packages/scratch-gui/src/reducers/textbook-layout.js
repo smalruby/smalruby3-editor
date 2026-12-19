@@ -17,17 +17,19 @@
  * 既定（はじめて開いた端末）はどれも false で、教科書と同じ画面になる。
  * 跡の一覧と理由は docs/design-system/textbook-layout.md の「状態の読み書き」。
  */
-import { STORAGE_PREFIX as OVERALL_GRADE_STORAGE_PREFIX } from '../containers/use-overall-grade-settings.js';
-import { TEACHER_NOTIFICATIONS_STORAGE_KEY } from '../containers/use-teacher-notifications.js';
 import { BACKPACK_STORAGE_KEY, hasBackpackContents } from '../lib/backpack-local-storage.js';
 import { CLASS_SEAT_IDS_STORAGE_KEY } from '../lib/classroom-class-seat-ids-storage.js';
 import { LAST_SEATS_STORAGE_KEY } from '../lib/classroom-last-seats-storage.js';
 import { STANDARD_SCHOOL_STORAGE_KEY } from '../lib/classroom-standard-school-storage.js';
-import { POSITION_STORAGE_KEY as TEACHER_PANEL_POSITION_STORAGE_KEY } from '../lib/classroom-teacher-panel.js';
 import {
     STORAGE_KEY as TEACHER_SESSION_STORAGE_KEY,
     TOKEN_STORAGE_KEY as TEACHER_TOKEN_STORAGE_KEY,
 } from '../lib/classroom-teacher-session.js';
+import {
+    OVERALL_GRADE_STORAGE_PREFIX,
+    TEACHER_NOTIFICATIONS_STORAGE_KEY,
+    TEACHER_PANEL_POSITION_STORAGE_KEY,
+} from '../lib/classroom-teacher-storage-keys.js';
 import { LESSON_PROGRESS_CONSENT_STORAGE_KEY } from '../lib/lessons/lesson-progress-sync.js';
 import { SHARED_AUTHOR_PROFILE_STORAGE_KEY } from '../lib/shared-author-profile.js';
 import { RECOMMEND_LATER_STORAGE_KEY } from '../lib/shared-recommend-later-storage.js';
