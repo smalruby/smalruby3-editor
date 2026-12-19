@@ -96,13 +96,23 @@ const positionLabelOf = (slide, intl) => {
  * @param {?string} props.error - 読みこみの失敗（ended / failed）
  * @param {boolean} props.isLoading - 読みこみ中
  * @param {Array<object>} props.slides - reflectionSlidesOf の結果
+ * @param {number} [props.initialIndex] - 最初に見せる回（画面が作り直されたときに、見ていた回から続ける・#4271）
  * @param {Function} props.onBack - 課題の一覧へもどる
+ * @param {?Function} [props.onIndexChange] - 見ている回が変わった（作り直しに備えて覚える・#4271）
  * @param {Function} props.onRetry - もう一度読む
  * @returns {React.ReactElement} the screen
  */
-const StudentReflection = ({ error = null, isLoading = false, slides, onBack, onRetry }) => {
+const StudentReflection = ({
+    error = null,
+    initialIndex = 0,
+    isLoading = false,
+    slides,
+    onBack,
+    onIndexChange = null,
+    onRetry,
+}) => {
     const intl = useIntl();
-    const [index, setIndex] = useState(0);
+    const [index, setIndex] = useState(initialIndex);
     const [spriteKey, setSpriteKey] = useState(null);
     // 低い画面（スマホの横長）だけ、先生のコメントを 1 行にたたみ、［全部見る］で画像の上に広げる（#4102）。
     // 開くボタンは CSS で低い画面だけに出すので、1300x600 では見た目が変わらない。
@@ -122,6 +132,9 @@ const StudentReflection = ({ error = null, isLoading = false, slides, onBack, on
         setSpriteKey(null);
         setCommentOpen(false);
     }, [safeIndex]);
+    useEffect(() => {
+        if (onIndexChange) onIndexChange(safeIndex);
+    }, [safeIndex, onIndexChange]);
     const handleCommentToggle = useCallback(() => setCommentOpen((open) => !open), []);
     const handlePrev = useCallback(() => setIndex((i) => Math.max(0, Math.min(i, count - 1) - 1)), [count]);
     const handleNext = useCallback(() => setIndex((i) => Math.min(count - 1, i + 1)), [count]);
@@ -400,6 +413,7 @@ const StudentReflection = ({ error = null, isLoading = false, slides, onBack, on
 StudentReflection.propTypes = {
     // 読みこみの失敗: ended（課題が終わった・セッションが切れた）/ failed（もう一度で直る）
     error: PropTypes.oneOf(['ended', 'failed']),
+    initialIndex: PropTypes.number,
     isLoading: PropTypes.bool,
     slides: PropTypes.arrayOf(
         PropTypes.shape({
@@ -415,6 +429,7 @@ StudentReflection.propTypes = {
         }),
     ).isRequired,
     onBack: PropTypes.func.isRequired,
+    onIndexChange: PropTypes.func,
     onRetry: PropTypes.func.isRequired,
 };
 

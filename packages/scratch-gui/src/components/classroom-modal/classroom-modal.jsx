@@ -111,7 +111,9 @@ const ClassroomModal = ({
     onConfirmSwitchKick,
     onOpenClassAssignments,
     reflection = null,
+    reflectionInitialIndex = 0,
     onCloseReflection,
+    onReflectionIndexChange,
     onOpenReflection,
     onRetryReflection,
     onSelectClassAssignment,
@@ -234,9 +236,11 @@ const ClassroomModal = ({
                 {phase === 'student-class-assignments' && reflection && (
                     <StudentReflection
                         error={reflection.error}
+                        initialIndex={reflectionInitialIndex}
                         isLoading={reflection.isLoading}
                         slides={reflection.slides}
                         onBack={onCloseReflection}
+                        onIndexChange={onReflectionIndexChange || null}
                         onRetry={onRetryReflection}
                     />
                 )}
@@ -482,6 +486,8 @@ ClassroomModal.propTypes = {
     }),
     onCloseReflection: PropTypes.func,
     onOpenReflection: PropTypes.func,
+    onReflectionIndexChange: PropTypes.func,
+    reflectionInitialIndex: PropTypes.number,
     onRetryReflection: PropTypes.func,
     onSelectClassAssignment: PropTypes.func,
     // 「前回の作品を出す」「この作品を出す」 (previous / current)

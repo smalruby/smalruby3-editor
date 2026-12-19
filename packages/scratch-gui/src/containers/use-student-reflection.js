@@ -14,11 +14,23 @@ import { useStandardIndex } from './use-standard-source.js';
  * @param {?string} params.classroomId - いまの課題
  * @param {?object} params.classAssignments - class-assignments の応答（第何時と今日の課題に使う）
  * @param {boolean} params.active - 課題の一覧の画面にいる（離れたら閉じる）
+ * @param {?{state: ?object, index: number}} [params.restored] - モーダルが閉じられずに作り直されたとき（#4271）の、
+ *   前のふりかえりの中身（読みこんだ応答）と見ていた回。読みこみの途中だったときは読み直す
  * @returns {{reflection: ?{slides: Array<object>, isLoading: boolean, error: ?string}, open: Function,
- *   close: Function, retry: Function}} 画面に渡すもの（閉じていれば reflection は null）と操作
+ *   close: Function, retry: Function, state: ?object, initialIndex: number, setIndex: Function,
+ *   currentIndex: Function}} 画面に渡すもの（閉じていれば reflection は null）と操作。
+ *   state・initialIndex・setIndex・currentIndex は作り直しに備えて覚えるもの
  */
-const useStudentReflection = ({ sessionToken, classroomId, classAssignments, active }) => {
-    const [state, setState] = useState(null);
+const useStudentReflection = ({ sessionToken, classroomId, classAssignments, active, restored = null }) => {
+    const [state, setState] = useState(() =>
+        restored && restored.state && !restored.state.isLoading ? restored.state : null,
+    );
+    // 見ている回（画面が作り直されても同じ回から見せる・#4271）。開き直したら最初から。ふりかえりの画面は
+    // 出たときにだけこの値を読む（initialIndex）ので、描画のたびに状態を変えずに ref で持つ。
+    const indexRef = useRef((restored && restored.state && restored.index) || 0);
+    const setIndex = useCallback((index) => {
+        indexRef.current = index;
+    }, []);
     // 読みこみの途中で閉じた・開き直したときに、古い応答で上書きしない
     const requestRef = useRef(0);
     const assignments = useMemo(
@@ -30,6 +42,7 @@ const useStudentReflection = ({ sessionToken, classroomId, classAssignments, act
     const load = useCallback(async () => {
         if (!sessionToken || !classroomId) return;
         const id = ++requestRef.current;
+        indexRef.current = 0;
         setState({ data: null, isLoading: true, error: null });
         try {
             const data = await classroomAPI.listMyClassSubmissions(sessionToken, classroomId);
@@ -43,8 +56,17 @@ const useStudentReflection = ({ sessionToken, classroomId, classAssignments, act
 
     const close = useCallback(() => {
         requestRef.current++;
+        indexRef.current = 0;
         setState(null);
     }, []);
+
+    // 作り直したときに読みこみの途中だったなら、読み直す（前の読みこみの答えは前のモーダルに届いて捨てられる）
+    const restoredLoadingRef = useRef(!!(restored && restored.state && restored.state.isLoading));
+    useEffect(() => {
+        if (!restoredLoadingRef.current) return;
+        restoredLoadingRef.current = false;
+        load();
+    }, [load]);
 
     useEffect(() => {
         if (!active && state) close();
@@ -62,7 +84,18 @@ const useStudentReflection = ({ sessionToken, classroomId, classAssignments, act
         return { slides, isLoading: state.isLoading, error: state.error };
     }, [state, assignments, standardIndex, classAssignments]);
 
-    return { reflection, open: load, close, retry: load };
+    const currentIndex = useCallback(() => indexRef.current, []);
+
+    return {
+        reflection,
+        open: load,
+        close,
+        retry: load,
+        state,
+        initialIndex: indexRef.current,
+        setIndex,
+        currentIndex,
+    };
 };
 
 export default useStudentReflection;

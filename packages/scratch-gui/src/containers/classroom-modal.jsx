@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import React, { useCallback, useMemo, useRef, useState, useEffect } from 'react';
 import { useIntl } from 'react-intl';
-import { useDispatch, useSelector } from 'react-redux';
+import { useDispatch, useSelector, useStore } from 'react-redux';
 import ClassroomModalComponent from '../components/classroom-modal/classroom-modal.jsx';
 import analytics from '../lib/analytics';
 import classroomAPI from '../lib/classroom-api.js';
@@ -32,6 +32,13 @@ import {
     sendClassroomStudentEvent,
     submitOpenState,
 } from '../lib/classroom-student-analytics.js';
+import {
+    forgetStudentView,
+    peekStudentView,
+    rememberReflectionIndex,
+    rememberStudentView,
+    studentViewToRemember,
+} from '../lib/classroom-student-view-memory.js';
 import {
     projectHasBlocks,
     shouldOfferCurrentSubmission,
@@ -94,6 +101,10 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // Determine initial phase from persisted session (a `?classcode=` URL for
     // another class skips verifying the old session; see initialStudentPhase)
     const getInitialPhase = () => initialStudentPhase(classroomState, getUrlParams().classcode);
+    // The modal made again while it stays open (#4271): switching between the PC screen and the
+    // phone screen by resizing makes the whole GUI again (ResponsiveGui). Go on from the list or the
+    // reflection the student was on, instead of starting over at the welcome back screen.
+    const [restoredView] = useState(() => peekStudentView(classroomState));
 
     // GA of the student's flow (#1831, docs/classroom/ui-ux.md 「GA の計測」). Nothing is sent
     // while a teacher is logged in; failures are swallowed. Seconds leave out hidden-tab time.
@@ -114,7 +125,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     const kickSentAtRef = useRef(null);
 
     // UI state
-    const [phase, setPhase] = useState(getInitialPhase);
+    const [phase, setPhase] = useState(() => (restoredView ? restoredView.phase : getInitialPhase()));
     const [error, setError] = useState(null);
     const [errorTitle, setErrorTitle] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
@@ -122,7 +133,9 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     const [errorActionHandler, setErrorActionHandler] = useState(null);
     // The assignment panel opened from 「課題を見る」 rather than right after
     // joining: the step band shows ④ instead of ③ (#1792).
-    const [assignmentReopened, setAssignmentReopened] = useState(false);
+    const [assignmentReopened, setAssignmentReopened] = useState(() =>
+        restoredView ? !!restoredView.assignmentReopened : false,
+    );
 
     const showError = useCallback((message, title = null) => {
         setError(message);
@@ -454,9 +467,13 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // --- Class assignments (EPIC #2704, docs/classroom/ui-ux.md 「クラスの課題を選ぶ」) ---
 
     // GET /classrooms/{id}/class-assignments (read when the list opens, never periodically).
-    const [classAssignments, setClassAssignments] = useState(null);
+    const [classAssignments, setClassAssignments] = useState(() =>
+        restoredView ? restoredView.classAssignments : null,
+    );
     // Where 「もどる」 of the list goes.
-    const [classAssignmentsBackPhase, setClassAssignmentsBackPhase] = useState('student-status');
+    const [classAssignmentsBackPhase, setClassAssignmentsBackPhase] = useState(() =>
+        restoredView ? restoredView.classAssignmentsBackPhase : 'student-status',
+    );
     const [classAssignmentsNotice, setClassAssignmentsNotice] = useState(null);
     const [switchConfirm, setSwitchConfirm] = useState(null);
     const [switchKickDialog, setSwitchKickDialog] = useState(null);
@@ -514,6 +531,14 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         }
     }, [classroomState.sessionToken, classroomState.classroomId, intl, showError]);
 
+    // Made again while the list was still being read (#4271): the answer went to the old modal, read it again.
+    const restoredListUnreadRef = useRef(!!restoredView && !restoredView.classAssignments);
+    useEffect(() => {
+        if (!restoredListUnreadRef.current) return;
+        restoredListUnreadRef.current = false;
+        loadClassAssignments();
+    }, [loadClassAssignments]);
+
     const handleOpenClassAssignments = useCallback(() => {
         clearError();
         setClassAssignmentsNotice(null);
@@ -534,12 +559,50 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         open: handleOpenReflection,
         close: handleCloseReflection,
         retry: handleRetryReflection,
+        state: reflectionState,
+        initialIndex: reflectionInitialIndex,
+        setIndex: setReflectionIndex,
+        currentIndex: currentReflectionIndex,
     } = useStudentReflection({
         sessionToken: classroomState.sessionToken,
         classroomId: classroomState.classroomId,
         classAssignments,
         active: phase === 'student-class-assignments',
+        restored: restoredView ? { state: restoredView.reflection, index: restoredView.reflectionIndex } : null,
     });
+
+    // Remember the list and the reflection on every render (#4271): when the modal is made again,
+    // the new one renders before the old one is cleaned up, so remembering on clean-up is too late.
+    // Forget it when the modal goes away closed: opening it again starts as before.
+    const handleReflectionIndexChange = useCallback(
+        (index) => {
+            setReflectionIndex(index);
+            rememberReflectionIndex(index);
+        },
+        [setReflectionIndex],
+    );
+    const store = useStore();
+    useEffect(() => {
+        rememberStudentView(
+            studentViewToRemember({
+                sessionToken: classroomState.sessionToken,
+                classroomId: classroomState.classroomId,
+                phase,
+                assignmentReopened,
+                classAssignments,
+                classAssignmentsBackPhase,
+                reflection: reflectionState,
+                reflectionIndex: currentReflectionIndex(),
+            }),
+        );
+    });
+    useEffect(
+        () => () => {
+            const now = store.getState().scratchGui.classroom;
+            if (!(now && now.modalVisible)) forgetStudentView();
+        },
+        [store],
+    );
 
     // A `?classcode=` URL of another assignment of the class moves with the same seat (#3607).
     // When the held session is no longer alive (kicked or expired: 401 / 410), it cannot move:
@@ -1429,7 +1492,9 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             onConfirmSwitchKick={handleConfirmSwitchKick}
             onOpenClassAssignments={handleOpenClassAssignments}
             reflection={studentReflection}
+            reflectionInitialIndex={reflectionInitialIndex}
             onCloseReflection={handleCloseReflection}
+            onReflectionIndexChange={handleReflectionIndexChange}
             onOpenReflection={handleOpenReflection}
             onRetryReflection={handleRetryReflection}
             onSelectClassAssignment={handleSelectClassAssignment}
