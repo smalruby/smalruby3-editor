@@ -252,6 +252,23 @@ http://localhost:8601?no_beforeunload=1&tab=ruby&ruby_version=2&rubyMode=ruby
 
 クラスルーム機能は `CLASSROOM_API_ENDPOINT` 環境変数が設定されていれば常に有効です（`?features=classroom` は不要）。
 
+## 教科書にそろえた最初の画面での入り方
+
+はじめて開いた端末（Playwright の新しい context・Selenium の新しいプロファイル）は、教科書と同じ画面になる
+（決まりの正は [`docs/design-system/textbook-layout.md`](../../../docs/design-system/textbook-layout.md)）。
+確かめの手順・道具・テストは、次の前提で書く。**手順の docs はここを参照し、同じことを書き写さない。**
+
+| 最初の画面に無いもの | 確かめで入る・出す方法 |
+|---|---|
+| メニューバーの「クラス」（`classroom-menu-button`） | 生徒は `?classcode=<参加コード>` で開く、または localStorage に参加の記録（`smalruby:classroom`）を入れてから開く（どちらもクラスの跡なので「クラス」が出る）。跡の無い端末で参加の画面を開くときは、設定のメニュー（`settings-menu`）の「クラスに参加...」（`settings-join-classroom`）。メニューバーに出したいだけなら `smalruby:classroomUsed` に `'true'` |
+| 先生のログインの入り口 | 設定のメニュー（`settings-menu`）→「クラス管理...」（`settings-classroom-management`）。`?devlogin=<DEV_BYPASS_TOKEN>` でログインしたあとは、メニューバーに「クラス」と「クラス管理」（`classroom-teacher-menu-button`）が出る |
+| パレットをたたむ ◀（`palette-toggle-button`）・コードの場所とルビー・日本語のタブのカメラ・バックパック | URL に `?features=handy`（その画面のあいだだけ。localStorage に書かない）。端末に覚えさせるときだけ `smalruby:handyFeatures` に `'true'`。スマホの画面（`MobileGui`）ではいつも出る |
+| コードの上の「不具合を報告」（`bug-report-link`） | ルビー・日本語のタブのときだけ出る。`?tab=ruby`（または `?tab=japanese`）で開く。フィードバックとプライバシーポリシーは「?」のメニュー（`menu-bar-about`）の中 |
+| ようこその吹き出し・新しい版の知らせ | 授業の時間（既定 平日 8:00〜17:00。端末のローカルの時刻で読む）には出ない。吹き出しを確かめるときは、開く前に localStorage の `smalruby:classHours` に `'off'`（授業の時間を無くす）。出したくないときは、`smalruby:classHours` にいまを含む時間（例 `'sun-sat 00:00-24:00'`）を書く。曜日・時刻で結果が変わらないようにする |
+
+- localStorage は、ページを開く**前に**入れる（Playwright は `context.addInitScript`。状態は開いたときに決まる）。
+- 授業の時間・「クラス」・便利な機能に関係しない確かめは、何も入れずに開いてよい（それがはじめての人の画面）。
+
 ### ブロックパレットの文字化け回避
 
 Playwright でルビータブ（またはコスチューム/音タブ）からコードタブに切り替えると、ブロックパレットの文字が乱れることがある。これはコードタブ非表示中に Blockly が SVG を再構築する際、`getBBox()` が `0` を返すためブロックパスの幅が最小値で固定されることが原因。
