@@ -170,6 +170,11 @@ Issue 本文のディレクティブは **行頭のみ**で発火する（`phase
   ブランチが追跡しているときは触らない。追跡されたファイルが merge で来ると、無視している symlink は上書きされる。
 - 既存 PR ブランチでの作業（review / address-review）は `--pr <number>`（daemon の
   `ensureWorktree` が使う経路）。
+- セッション（人間と対話する AI・サブエージェント）の worktree は `create --name <名前>`（#4084）。置き場は
+  `.autopilot-worktrees/<名前>`、用意するものは worker と同じ。名前に `issue-<N>` を許さない（worker の置き場と取り合う）。
+  worker の `create <issue>` とセッションの `create --name` は、用意の手順を `prepare_worktree` 1 つで共有する（片方にだけ足さない）。
+- 軽量モードは作るとき、root の `node_modules/.package-lock.json`（main）と worktree の `package-lock.json` を
+  `lockfile.js` で比べ、ずれていれば warn を出す（`check_root_deps`・#4084。作業は止めない。`check-deps` でも確かめられる）。
 - worktree 内では node_modules（`infra/*/node_modules`・`packages/node_modules` を含む）/ prepare 生成物 / `bin/bot-gh` symlink の
   誤ステージ防止を `git-common-dir` の `info/exclude` で担保している（Issue #801 / #1001 / #1454 / #2534 / #2610）。
   この保険を外さない。

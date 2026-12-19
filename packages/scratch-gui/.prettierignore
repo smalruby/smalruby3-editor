@@ -124,6 +124,8 @@ src/components/*
 !src/components/dncl-mode-notice/**
 !src/components/dncl-code-tab-problem/
 !src/components/dncl-code-tab-problem/**
+!src/components/dncl-paste-report/
+!src/components/dncl-paste-report/**
 !src/components/koshien-test-modal/
 !src/components/koshien-test-modal/**
 !src/components/koshien-settings-modal/
@@ -251,6 +253,7 @@ src/containers/*
 # Individual Smalruby files
 !src/containers/block-display-modal.jsx
 !src/containers/dncl-code-tab-problem.jsx
+!src/containers/dncl-paste-report.jsx
 !src/containers/bug-report-modal.jsx
 !src/containers/use-bug-report-submit.js
 !src/containers/use-before-unload-while.js
@@ -497,6 +500,7 @@ src/lib/*
 !src/lib/use-extension-loaded.js
 !src/lib/use-is-narrow-screen.js
 !src/lib/version-checker.js
+!src/lib/build-info.js
 !src/lib/update-notification.js
 !src/lib/tutorial-url-analytics.js
 !src/lib/url-query.js
@@ -586,6 +590,7 @@ test/helpers/*
 !test/helpers/expect-to-equal-blocks.js
 !test/helpers/ignorable-severe-logs.js
 !test/helpers/browser-proxy-args.js
+!test/helpers/browser-webgl-args.js
 !test/helpers/menu-xpaths.js
 !test/helpers/ruby-helper.js
 !test/helpers/smalruby-mock-state.js
@@ -668,6 +673,7 @@ test/unit/*
 !test/unit/jest-sequencer.test.js
 !test/unit/setup.js
 !test/unit/standard-assignments.test.js
+!test/unit/school-pages.test.js
 
 # Level 3: test/unit/components/*
 test/unit/components/*
@@ -1091,6 +1097,7 @@ test/unit/lib/*
 !test/unit/lib/smalruby-original-sprites.test.js
 !test/unit/lib/setup-prism.js
 !test/unit/lib/version-checker.test.js
+!test/unit/lib/build-info.test.js
 !test/unit/lib/audio-buffer-player.test.js
 !test/unit/lib/tutorial-from-url-analytics.test.js
 !test/unit/lib/tutorial-url-analytics.test.js

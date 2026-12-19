@@ -206,6 +206,7 @@ import meshDisconnectedIcon from './icon--mesh-disconnected.png';
 import smalrubyLogo from './hatti.svg';
 import hattiGreeting from './hatti-greeting.png';
 import {createVersionChecker} from '../../lib/version-checker';
+import {getBuildId, getCommitId} from '../../lib/build-info';
 import {
     isStudentInClass,
     nextUpdateNotification,
@@ -393,7 +394,8 @@ class MenuBar extends React.Component {
         };
         this.updatePending = false;
         this.versionChecker = createVersionChecker({
-            currentCommitId: process.env.COMMIT_SHA,
+            currentCommitId: getCommitId(),
+            currentBuildId: getBuildId(),
             onUpdateAvailable: this.handleUpdateAvailable
         });
         // === Smalruby: End of version update notification ===
@@ -872,7 +874,7 @@ class MenuBar extends React.Component {
     }
     // === Smalruby: Start of help menu ===
     buildHelpMenuItems (onClickAbout) {
-        const version = shortVersion(process.env.COMMIT_SHA);
+        const version = shortVersion(getCommitId());
         return [
             {
                 id: 'tutorials',

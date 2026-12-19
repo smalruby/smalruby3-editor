@@ -205,7 +205,7 @@ case "$1" in
   inspect)
     case "$*" in
       *'{{.Type}} {{.Destination}} {{.RW}}'*) printf '%b' "\${FAKE_MOUNTS:-bind /app true\\nbind /root/.gitconfig false\\nbind /root/.claude/projects/-app true\\nvolume /app/node_modules true\\n}" ;;
-      *config_files*) if [ "$last" = c-proxy ]; then echo "\${FAKE_PROXY_FILES:-/ws/.devcontainer/compose.yml,/devpod/build.yml}"; else echo /ws/.devcontainer/compose.yml,/devpod/build.yml; fi ;;
+      *config_files*) if [ "$last" = c-proxy ]; then echo "\${FAKE_PROXY_FILES:-/ws/.devcontainer/compose.yml,/features/build.yml}"; else echo /ws/.devcontainer/compose.yml,/features/build.yml; fi ;;
       *'"/app"'*) if [ "$last" = c-app ]; then echo "\${FAKE_SRC_PREFIX:-}$FAKE_WS"; else echo /somewhere/else; fi ;;
       *com.docker.compose.project*) echo proj ;;
       *Privileged*) echo "\${FAKE_PRIVILEGED:-false} [\${FAKE_CAPADD:-}]" ;;
@@ -303,7 +303,7 @@ test('devcontainer-verify-egress checks that the proxy runs the current allowlis
 });
 
 test('devcontainer-verify-egress fails when the proxy was made from another compose file', () => {
-    // ホスト用の clone の compose.yml で作り直したプロキシ。次の devpod up が app の `..` を取りちがえる
+    // ホスト用の clone の compose.yml で作り直したプロキシ。次の bin/devc up が app の `..` を取りちがえる
     const r = runHost({FAKE_PROXY_FILES: '/host-clone/.devcontainer/compose.yml'});
     assert.equal(r.status, 1);
     assert.match(r.stdout, /^NG: プロキシが app と違う compose のファイル/m);

@@ -28,6 +28,7 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 ```
 
 - **GA4 のイベント名は category**（`lessons`・`classroom_student` など）。`action` はイベントのパラメータ。
+- **エディタのほかの静的なページ**（学校の導入のページ `school/`）は、html-webpack-plugin を通らないので、ページの `<head>` の先頭に置き場（`<!--__SMALRUBY_GTM__-->`）を書き、webpack のコピーが同じ GTM のスニペットに置きかえる（`school/src/gtm.cjs`。`GTM_ID` が無ければ何も入れない）。ページのスクリプトは `window.dataLayer` に直接 push する（`analytics.js` は通らない）。
 - **GTM が読み込まれるのは本番（develop のビルド）だけ**。`GTM_ID` は `.github/workflows/ci-cd.yml` で develop のときだけ渡す。ブランチのプレビュー（`preview.smalruby.app`）と開発サーバーには GTM が無いので、GA4 には送られない（`docs/infra/stg-prod-differences.md`）。
 - 追加の項目は、`label` に詰めずに dataLayer の項目として同じ push に入れる。GTM の data layer は前の push の値を上書きされるまで覚えているため、`analytics.js` は前のイベントで入れた項目を、それを入れないあとのイベントで `undefined` に戻す。
 - category ごとに「いつも同じ項目を全部入れ、使わない項目は `undefined` にする」決まりにしている（`lessons` は 6 個、`classroom_student` は 18 個）。同じ category の中で前の値が残らないようにするため。
@@ -43,6 +44,8 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 | タグ「Google タグ」 | `G-94VC8N0J4K`。トリガー Initialization - All Pages |
 | タグ「GA4 - smalruby custom events」 | GA4 イベント。イベント名 `{{Event}}`。イベントパラメータは下の「項目の一覧」の全部（**25 個 = 上限**） |
 | トリガー「CE - smalruby custom events」 | カスタムイベント。イベント名が次の正規表現に一致 |
+| タグ「GA4 - school_setup」 | GA4 イベント。測定 ID `G-94VC8N0J4K`・イベント名 `{{Event}}`。イベントパラメータは `action`・`school_page`・`depth`・`feature`・`checked`・`features`・`from`・`result` の 8 個。トリガー「CE - school_setup」（共通のタグが 25 個で上限のため分けた） |
+| トリガー「CE - school_setup」 | カスタムイベント。イベント名が正規表現 `^school_setup$` に一致（共通のトリガーの正規表現には入れない） |
 | データレイヤー変数 | `dlv - <項目名>`（データレイヤーのバージョン 2・既定値なし）。項目ごとに 1 つ |
 
 トリガーの正規表現:
@@ -56,7 +59,7 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 | 項目 | 値 |
 |---|---|
 | プロパティ | smalruby.app（測定 ID `G-94VC8N0J4K`） |
-| カスタム ディメンション（イベント スコープ） | `action`・`label` と、下の「項目の一覧」でディメンションのもの（いま 23 個・上限 50） |
+| カスタム ディメンション（イベント スコープ） | `action`・`label` と、下の「項目の一覧」でディメンションのもの（いま 28 個・上限 50） |
 | カスタム指標（イベント スコープ） | `seconds`（単位: 秒）・`minutes`（単位: 分）（いま 2 個・上限 50） |
 | 探索 | 下の「探索」 |
 
@@ -75,6 +78,7 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 | `lessons` | `lib/lessons/lesson-analytics.js`（右クリックのアクティビティ図 `activity_diagram_open` は `containers/block-activity-diagram.jsx` から、関連する教材の `material_open` は `containers/lessons-library.jsx`・`containers/lesson-goal-watcher.jsx` から、`?lesson=` の URL で開いた `url_open` は `lib/lessons/lesson-url.js` から） | [`lessons/README.md`](../lessons/README.md) の「GA の計測」 | ✅ |
 | `welcome` | `components/welcome-tooltip/`・`containers/welcome-modal-hoc.jsx` | [`welcome/README.md`](../welcome/README.md) の「GA4 イベント」 | ✅ |
 | `tutorial_url` | `lib/tutorial-url-analytics.js`（`lib/tutorial-from-url.js` から） | [`tutorial/README.md`](../tutorial/README.md) の「GA の計測」 | ❌（トリガーの正規表現に足す人間の作業待ち） |
+| `school_setup` | `school/src/build.mjs`（静的なページ `smalruby.app/school/`・`/school/mesh/` の中のスクリプト。GTM はビルドのコピーで入れる・`school/src/gtm.cjs`） | [`school-setup/README.md`](../school-setup/README.md) の「GA の計測」 | ✅（専用のタグ「GA4 - school_setup」とトリガー「CE - school_setup」。共通のタグは 25 個で上限のため、共通のトリガーの正規表現には**足さない**） |
 | `extensions` / `library` / `open_debug_modal` / `close_debug_modal` / `change_topic_debug_modal` | upstream のコード | — | ❌（upstream のイベント。数えていない） |
 
 ### 項目の一覧（データレイヤー変数 = タグのパラメータ = GA4 のカスタム定義）
@@ -86,7 +90,9 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 | `course_id` / `lesson_id` / `challenge_id` / `from_assignment` / `page` | `lessons` | ディメンション |
 | `seconds` | `lessons`・`classroom_student` | **指標**（秒） |
 | `minutes` | `classroom_student` | **指標**（分） |
-| `result` / `previous_seat` / `previous_taken` / `is_previous` / `after_guide` / `main` / `others_count` / `kind` / `via` / `others_opened` / `button` / `from` / `state` / `reason` / `step` / `first` | `classroom_student` | ディメンション |
+| `school_page` / `depth` / `feature` / `checked` / `features` | `school_setup`（専用のタグ「GA4 - school_setup」だけに入れる） | ディメンション |
+| `from` / `result` | `classroom_student`・`school_setup`（同じ意味で共有する） | ディメンション |
+| `previous_seat` / `previous_taken` / `is_previous` / `after_guide` / `main` / `others_count` / `kind` / `via` / `others_opened` / `button` / `state` / `reason` / `step` / `first` | `classroom_student` | ディメンション |
 
 - 同じ名前の項目は category をまたいで 1 つの変数・1 つのカスタム定義を共有する（`seconds` など）。意味が同じものだけを同じ名前にする。
 - 種類の少ない数（`page`・`others_count`）は、内訳に使えるようにディメンションにした。時間（`seconds`・`minutes`）は種類が多いので指標にした。
@@ -147,6 +153,13 @@ PR の本文の「人間の作業」に、次のうち要るものを書く。GT
 
 ホストの Chrome を Playwright MCP で headful に操作する（構成は `.claude/rules/scratch-gui/e2e-test.md` の Playwright MCP の節）。**ログインは人間**、それ以外は人間に確かめながら AI が操作する。**GTM の公開の前**には人間に確認する。
 
+- **ホストの Claude が使う Playwright**: ホスト用の clone の local スコープに、画面の出る・毎回まっさらなプロファイルの MCP を入れる（一度だけ）。
+  ```bash
+  claude mcp add --scope local playwright-gtm -- npx -y @playwright/mcp@0.0.86 --browser chrome --isolated
+  ```
+  - プロジェクトの `.mcp.json` の `playwright` は、ホストでも headless なので使わない。`tools/host-playwright-mcp.sh`（コンテナの AI がホストの Chrome を使うためのもの）とも別。
+  - `--isolated` なので、ログインは毎回人間が行う。GTM・GA4 にログインしたままの Chrome が残らない。
+  - 足したら `/mcp` でつなぐ（または Claude Code を起動し直す）。
 - **使うアカウント**: GTM・GA4 の権限があるアカウント（smalruby.jp）。松江市の教育アカウントでは GTM・GA が使えない（「サービスが許可されていません」になる）。
 - **ファイルの受け渡しは人間経由**: Playwright から、ホストの Chrome がダウンロードしたファイルの中身は読めず、ファイルの選択もできない。
   - 人間 → AI: リポジトリの `tmp/to-ai-files/` に置いてもらう（コンテナからは `/app/tmp/to-ai-files/`）。
@@ -156,6 +169,16 @@ PR の本文の「人間の作業」に、次のうち要るものを書く。GT
   2. AI が JSON に変数（既存の `dlv - action` をひな形に、`variableId` を新しい番号に）・タグのパラメータ（`eventSettingsTable`）・トリガーの正規表現を足し、`tmp/from-ai-files/` に置く。元との差分を人間に見せる。
   3. 人間が管理 →［コンテナをインポート］で選ぶ。ワークスペースは**既存**の Default Workspace、オプションは**統合** →**矛盾するタグ、トリガー、変数を上書きする**。
   4. AI がワークスペースの変更数と、タグ・トリガー・変数の中身を読んで確かめる。
+- **GTM の画面のこつ**（変数・トリガー・タグを画面で 1 つずつ作るとき）:
+  - 「〜タイプを選択して設定を開始」は、上に重なった層がクリックを横取りする。先に設定の欄（「Section edit button, click to enable edit mode for this section」）を押してから、種類を選ぶ。
+  - 名前（「無題の変数」など）は、押すと編集できる欄（contenteditable）になる。全選択して打ちかえる。
+  - データレイヤー変数の既定は、バージョン 2・既定値なし。何も変えなくてよい。
+  - GA4 イベントのタグは「Google アナリティクス」→「Google アナリティクス: GA4 イベント」。パラメータは「パラメータを追加」で行を足し、名前と値の欄を順に埋める。
+  - プレビューの Tag Assistant で［リンク］を押しても、新しい窓が開かないことがある。少し試してだめなら、人間に押してもらう。開いたあとの「接続しました」のダイアログは［続行］で閉じる。
+  - 公開の画面に、バージョン名・説明と「ワークスペースの変更」の一覧が出る。公開の前に、この一覧を人間に見せる。
+- **GA4 の画面のこつ**:
+  - カスタム ディメンションの一覧は 25 行ずつ出る。全部の数は、表の下の「1～25/28」のような表示で見る。
+  - レポートの「イベント」でイベント名を押すと、登録済みのカスタム ディメンションの値ごとの数がカードで出る。探索を作らずに内訳を見られる。
 - **GA4 のカスタム定義の作成フォーム**:［カスタム ディメンションを作成］→ ディメンション名・説明・イベント パラメータ（自由に入力できる）→［保存］。**`Escape` を押すとフォームごと閉じて保存されない**。入力欄から抜けるときは見出しを押す。
 - **GA4 のファネルの条件**:
   - まだデータの無いイベント名は、候補に出ない。検索して「イベントを作成: "<名前>"」を選ぶ（探索の条件に名前を使うだけで、GA4 にイベントは作られない）。
