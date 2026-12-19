@@ -94,6 +94,9 @@ import {isTeacherWorkBarVisible} from '../lib/classroom-teacher-work.js';
 // === Smalruby: Start of studuino mode extension button ===
 import {isStuduinoMode} from '../reducers/studuino-mode';
 // === Smalruby: End of studuino mode extension button ===
+// === Smalruby: Start of textbook layout ===
+import {selectHandyFeaturesShown} from '../reducers/textbook-layout.js';
+// === Smalruby: End of textbook layout ===
 
 import GUIComponent from '../components/gui/gui.jsx';
 import {GUIStoragePropType} from '../gui-config';
@@ -287,6 +290,9 @@ const mapStateToProps = (state, ownProps) => {
     return {
         storage: state.scratchGui.config.storage,
         activeTabIndex: state.scratchGui.editorTab.activeTabIndex,
+        // === Smalruby: Start of textbook layout ===
+        handyFeatures: selectHandyFeaturesShown(state),
+        // === Smalruby: End of textbook layout ===
         alertsVisible: state.scratchGui.alerts.visible,
         backdropLibraryVisible: state.scratchGui.modals.backdropLibrary,
         blocksTabVisible: state.scratchGui.editorTab.activeTabIndex === BLOCKS_TAB_INDEX,

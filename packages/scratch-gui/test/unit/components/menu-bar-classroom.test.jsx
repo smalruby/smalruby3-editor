@@ -28,7 +28,7 @@ jest.mock('../../../src/containers/classroom-teacher-menu.jsx', () => {
     return { __esModule: true, default: Stub };
 });
 
-const buildStore = (classroom) =>
+const buildStore = (classroom, textbookLayout = { handyFeatures: false, classroomUsed: true }) =>
     configureStore()({
         locales: { isRtl: false, locale: 'en-US' },
         scratchGui: {
@@ -47,6 +47,7 @@ const buildStore = (classroom) =>
             tutorialOnboarding: tutorialOnboardingInitialState,
             lessonMode: lessonModeInitialState,
             classroom: { className: null, seatNumber: null, ...classroom },
+            textbookLayout,
             projectChanged: false,
             projectTitle: 'Untitled',
         },
@@ -64,6 +65,16 @@ const renderMenuBar = (classroom, props = {}) =>
     );
 
 describe('MenuBar classroom entries (#1199)', () => {
+    // Textbook layout: a device that has never used a class does not show 「クラス」.
+    test('hides the class button on a device that has never used a class', () => {
+        const { container } = renderWithIntl(
+            <Provider store={buildStore({ teacherLoggedIn: false }, { handyFeatures: false, classroomUsed: false })}>
+                <MenuBar />
+            </Provider>,
+        );
+        expect(container.querySelector('[data-testid="classroom-menu-button"]')).toBeFalsy();
+    });
+
     test('shows only the student button when no teacher is logged in', () => {
         const { container } = renderMenuBar({ teacherLoggedIn: false });
         expect(container.querySelector('[data-testid="classroom-menu-button"]')).toBeTruthy();

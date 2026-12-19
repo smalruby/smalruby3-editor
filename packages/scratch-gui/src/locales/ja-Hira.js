@@ -243,6 +243,11 @@ export default {
     'gui.classroomTeacherPanel.kickCount': 'たいしついらい {count}',
     'gui.menuBar.classroomJoined': 'クラス:しゅっせきばんごう{seatNumber}',
     'gui.menuBar.classroomManagement': 'クラスかんり...',
+    'gui.textbookLayout.handyFeatures': 'べんりなきのうをつかってみる',
+    'gui.textbookLayout.joinClassroom': 'クラスにさんか...',
+    'gui.textbookLayout.resetDisplay': 'ひょうじをさいしょにもどす',
+    'gui.textbookLayout.resetConfirm':
+        'ひょうじをさいしょのがめんにもどしますか？ さくひんはそのままのこります。げんご・いろ・ルビーのバージョン・ステージのおおきさ・べんりなきのうがさいしょにもどります。',
     'gui.menuBar.classroomSubmit': 'ていしゅつする',
     'gui.menuBar.classroomSubmitted': 'ていしゅつずみ ✓',
     'gui.menuBar.classroomReturned': 'へんきゃくずみ ✓',

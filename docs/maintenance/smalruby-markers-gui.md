@@ -124,7 +124,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/menu-bar/menu-bar.jsx` | classroom button | クラスルームボタンの import、レンダリング、Redux 接続。ラベルの横の印は `ClassroomMenuStatus`（レッスンの課題の進み具合の ○ / 2/4 / ✓ だけ。ふつうの課題では何も出さない）。その右に参加中はいつも `ClassroomMenuSubmitButton`（「提出する」/「提出済み ✓」/「返却済み ✓」。提出の状態はこのボタンで表す） |
 | `src/components/menu-bar/menu-bar.jsx` | classroom teacher menu | 先生用「クラス管理」メニューを右端（? の左）に置く。先生ログイン中はウェルカムの吹き出しを出さない（welcome tooltip マーカー内）・`classroomTeacherLoggedIn` の Redux 接続 |
 | `src/components/menu-bar/menu-bar.jsx` | welcome tooltip | About (`?`) ボタンの左隣にウェルカムバルーンを描画。`buildAboutMenu` 内に `WelcomeTooltip` 配置 + `position: relative` 化、`handleClickWelcomeTooltip` ハンドラ追加、`onShowWelcomeModal` 用 mapDispatchToProps 追加。先生ログイン中・レッスンモード中・生徒がクラスに参加中は吹き出しを出さない（参加中は iPad の幅で「提出する」を覆うため） |
-| `src/components/menu-bar/menu-bar.jsx` | version update notification / version update notification messages / version update notification UI | 新しい版の知らせ（ロゴのハッチと吹き出し）。`createVersionChecker` で版を確かめ、出すか・待つかは `lib/update-notification.js`（保存していない変更があるときと、生徒がクラスに参加しているあいだは待つ。先生のログイン中は止めない）。`updateNotificationState` / `applyUpdateNotification` / `handleUpdateAvailable` / `handleUpdateNotificationClick`。import は replace Scratch logos with Smalruby logo マーカーの中 |
+| `src/components/menu-bar/menu-bar.jsx` | version update notification / version update notification messages / version update notification UI | 新しい版の知らせ（ロゴのハッチと吹き出し）。`createVersionChecker` で版を確かめ、出すか・待つかは `lib/update-notification.js`（保存していない変更があるとき・生徒がクラスに参加しているあいだ・先生のログイン中・授業の時間（`isClassHours`）は待つ）。`updateNotificationState` / `applyUpdateNotification` / `handleUpdateAvailable` / `handleUpdateNotificationClick`。import は replace Scratch logos with Smalruby logo マーカーの中 |
 | `src/components/menu-bar/menu-bar.jsx` | help menu | 「チュートリアル」「デバッグ」をメニューバーのボタンから「?」メニューの項目へ移す。`buildHelpMenuItems`（チュートリアル `menu-bar-help-tutorials`・デバッグ `menu-bar-help-debug`・バージョン `menu-bar-help-version` と `onClickAbout` の項目）を `lib/help-menu.js` の `arrangeHelpMenu` で `HELP_MENU_SECTIONS` の並びのまとまりに分け、まとまりごとに `MenuSection` で描く（upstream の `onClickAbout.map` の置きかえ）。`ariaMessages.version` / `versionDevelopment`、`handleClickVersion`（`versionChecker.check()`）、import。`?` の div に `data-testid="menu-bar-about"`、upstream のボタン群（と先頭の `Divider`）・`helpIcon` / `debugIcon` import を削除 |
 | `src/components/menu/menu.jsx` | menu item data-testid | `MenuItem` が `data-testid` prop を `<li>` に渡す（props の分割代入・`<li>` の属性・propTypes の 3 箇所）。integration テスト / Playwright がメニュー項目を直接指せるようにする |
 | `src/containers/menu-bar-hoc.jsx` | help menu | 「?」メニューのチュートリアル項目用に `onOpenTipsLibrary` を mapDispatchToProps で供給（upstream は menu-bar.jsx 側で直接 dispatch） |
@@ -310,6 +310,12 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/menu-bar/settings-menu.jsx` | block display menu | 設定のメニューの「ブロックの表示...」の項目と、それを開く dispatch |
 | `src/components/menu-bar/settings-menu.jsx` | smalruby settings menu items | 上の機能のアイコンの import と、分割代入・propTypes のまとまり |
 | `src/components/menu-bar/settings-menu.jsx` | settings menu test id | 設定のメニューの `data-testid="settings-menu"` |
+| `src/components/menu-bar/settings-menu.jsx` | textbook layout | 便利な機能・クラスに参加・表示を最初に戻すの項目 `textbook-settings-items.jsx` を差しこむ（import とメニューの最後の 2 ペア。`docs/design-system/textbook-layout.md`・ADR 0011） |
+| `src/components/menu-bar/menu-bar.jsx` | textbook layout | `isClassHours` の import と `classroomUsed` の propType（1 行のマーカー）。ようこその吹き出しを授業の時間に出さない条件と、「クラス」を一度使ってから出す条件は、それぞれ `welcome tooltip`・`classroom button` のペアの中 |
+| `src/components/gui/gui.jsx` | textbook layout | 「?」に「フィードバック」「プライバシーポリシー」を足す（メッセージと項目）。バックパックを便利な機能のときだけ出す。`handyFeatures` の分割代入・propType（1 行のマーカー）。コードの上は `legal links` のペアの中で「不具合を報告」だけをルビーと日本語のタブに出す |
+| `src/containers/gui.jsx` | textbook layout | `selectHandyFeaturesShown` の import と、`handyFeatures` を `mapStateToProps` に足す（スマホの画面ではいつも true） |
+| `src/containers/blocks.jsx` | textbook layout | `selectHandyFeaturesShown` の import、`handyFeatures` の分割代入・propType・`mapStateToProps`・`shouldComponentUpdate`（1 行のマーカー）・変わったら作業場を描きなおす `resize`。パレットをたたむ（`palette toggle`）とカメラ（`blocks screenshot`）はそれぞれのペアの中で便利な機能のときだけ出す |
+| `webpack.config.js` | class hours | ビルドの環境変数 `CLASS_HOURS`（授業の時間。`src/lib/class-hours.js`） |
 | `src/reducers/menus.js` | ruby version menu | 「Ruby のバージョン」のサブメニューの開閉（定数・rootMenu・initialState・open / close / selector・export） |
 | `src/reducers/menus.js` | menu toggle | メニューを押すたびに開閉する `TOGGLE_MENU`（reducer・`toggleMenu`・`toggleEditMenu` / `toggleFileMenu` / `toggleSettingsMenu`） |
 | `src/reducers/menus.js` | extension menus | 甲子園・メッシュ・スモウルボットのメニューの開閉（定数・rootMenu・initialState・open / close / selector・export） |
@@ -321,7 +327,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/lib/libraries/extensions/index.jsx` | hidden by default | upstream の拡張のうち、はじめは隠すもの（`defaultHidden: true`・6 か所） |
 | `src/lib/alerts/index.jsx` | ruby alerts | Ruby からブロックに変換できない・Ruby のバージョンを変えられない・この行は実行できない、の知らせ |
 | `src/containers/controls.jsx` | ruby to blocks before green flag | 緑の旗を押したら、先に Ruby をブロックに変換してから動かす（`async` の handler・`targetCodeToBlocks`・`intl`・`RubyToBlocksConverterHOC` と `injectIntl` で包む export）。upstream の形を注記 |
-| `src/lib/backpack-api.js` | localStorage backpack | サーバーの代わりにブラウザの localStorage にバックパックを置く（読み書き・消す・アセットの URL・各 payload の import と export） |
+| `src/lib/backpack-api.js` | localStorage backpack | サーバーの代わりにブラウザの localStorage にバックパックを置く（読み書き・消す・アセットの URL・各 payload の import と export。キーは `lib/backpack-local-storage.js` から import） |
 | `src/containers/backpack.jsx` | localStorage backpack | `host === 'localStorage'` のときはアセットサーバーへの事前保存をしない・token と username の既定値（upstream は null）を注記 |
 | `src/components/connection-modal/error-step.jsx` | update peripheral button | 接続のエラー画面にも「デバイスを更新」の案内とボタンを出す（import・案内・ボタン・propType） |
 | `src/components/connection-modal/unavailable-step.jsx` | update peripheral button | 接続できない画面にも「デバイスを更新」の案内とボタンを出す（import・案内・ボタン・propType） |

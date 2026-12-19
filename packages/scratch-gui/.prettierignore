@@ -242,6 +242,8 @@ src/components/connection-modal/*
 
 # Level 3: src/components/menu-bar/*
 src/components/menu-bar/*
+!src/components/menu-bar/textbook-settings-items.jsx
+!test/unit/components/textbook-settings-items.test.jsx
 
 # ============================================================
 # Level 2: src/containers/*
@@ -356,11 +358,14 @@ src/lib/*
 !src/lib/auto-correct.js
 !src/lib/feedback-form.js
 !src/lib/backpack-mesh-v1-migration.js
+!src/lib/backpack-local-storage.js
 !src/lib/bug-report-api.js
 !src/lib/koshien-mock-config.js
 !src/lib/koshien-test-url.js
 !src/lib/avatar-initials.js
 !src/lib/classroom-api.js
+!src/lib/class-hours.js
+!src/lib/reset-display.js
 !src/lib/classroom-assignment-utils.js
 !src/lib/classroom-assignment-text.js
 !src/lib/classroom-assignment-goal.js
@@ -553,6 +558,7 @@ src/reducers/*
 !src/reducers/block-display.js
 !src/reducers/bug-report.js
 !src/reducers/classroom.js
+!src/reducers/textbook-layout.js
 !src/reducers/classroom-tutorial.js
 !src/reducers/dncl-mode.js
 !src/reducers/extension-filter.js
@@ -951,6 +957,8 @@ test/unit/lib/*
 !test/unit/lib/scratch-blocks-ime-patch.test.js
 !test/unit/lib/avatar-initials.test.js
 !test/unit/lib/classroom-api.test.js
+!test/unit/lib/class-hours.test.js
+!test/unit/lib/reset-display.test.js
 !test/unit/lib/classroom-standard-created.test.js
 !test/unit/lib/ruby-to-blocks-converter-hoc.test.jsx
 !test/unit/lib/classroom-error-messages.test.js
@@ -1109,6 +1117,7 @@ test/unit/lib/*
 # Level 3: test/unit/reducers/*
 test/unit/reducers/*
 !test/unit/reducers/bug-report-reducer.test.js
+!test/unit/reducers/textbook-layout-reducer.test.js
 !test/unit/reducers/koshien-mock-panel-reducer.test.js
 !test/unit/reducers/smalruby-console-reducer.test.js
 !test/unit/reducers/ruby-code-reducer.test.js

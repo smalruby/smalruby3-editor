@@ -90,6 +90,9 @@ import {
 } from '../lib/studuino-mode';
 import {getStuduinoModeSettings, isStuduinoMode, openStuduinoPortSettings} from '../reducers/studuino-mode';
 // === Smalruby: End of studuino mode palette ===
+// === Smalruby: Start of textbook layout ===
+import {selectHandyFeaturesShown} from '../reducers/textbook-layout.js';
+// === Smalruby: End of textbook layout ===
 // === Smalruby: Start of stale block delete event guard ===
 import {createStaleBlockDeleteGuard} from '../lib/stale-block-delete-guard';
 // === Smalruby: End of stale block delete event guard ===
@@ -358,6 +361,7 @@ class Blocks extends React.Component {
             this.props.selectedBlocks !== nextProps.selectedBlocks ||
             this.props.tutorialAllowedBlocks !== nextProps.tutorialAllowedBlocks ||
             this.props.paletteVisible !== nextProps.paletteVisible ||
+            this.props.handyFeatures !== nextProps.handyFeatures || // === Smalruby: textbook layout ===
             this.props.dnclMode !== nextProps.dnclMode || // === Smalruby: DNCL block filtering ===
             this.props.studuinoMode !== nextProps.studuinoMode ||
             this.props.studuinoSettings !== nextProps.studuinoSettings // === Smalruby: studuino mode palette ===
@@ -409,6 +413,14 @@ class Blocks extends React.Component {
                 // force workspace to redraw for the new stage size
                 window.dispatchEvent(new Event('resize'));
             }
+            // === Smalruby: Start of textbook layout ===
+            // The backpack under the blocks comes and goes with the handy features, so the
+            // workspace gets shorter or taller: redraw it, or the zoom buttons stay where
+            // they were and run into the backpack.
+            if (this.props.handyFeatures !== prevProps.handyFeatures) {
+                window.dispatchEvent(new Event('resize'));
+            }
+            // === Smalruby: End of textbook layout ===
             return;
         }
         // @todo hack to resize blockly manually in case resize happened while hidden
@@ -1400,6 +1412,9 @@ class Blocks extends React.Component {
             paletteVisible,
             onTogglePalette: _onTogglePalette,
             // === Smalruby: End of palette toggle ===
+            // === Smalruby: Start of textbook layout ===
+            handyFeatures,
+            // === Smalruby: End of textbook layout ===
             // === Smalruby: Start of blocks screenshot ===
             projectTitle: _projectTitle,
             // === Smalruby: End of blocks screenshot ===
@@ -1432,7 +1447,9 @@ class Blocks extends React.Component {
                     {...props}
                 />
                 {/* === Smalruby: Start of palette toggle === */}
-                {toolbox ? (
+                {/* Folding the palette and the camera show only with the handy features
+                    on, so the screen matches the textbook (textbook layout). */}
+                {toolbox && handyFeatures ? (
                     <PaletteToggle
                         paletteVisible={paletteVisible}
                         style={{left: `${toggleButtonLeft}px`}}
@@ -1441,7 +1458,7 @@ class Blocks extends React.Component {
                 ) : null}
                 {/* === Smalruby: End of palette toggle === */}
                 {/* === Smalruby: Start of blocks screenshot === */}
-                {toolbox ? (
+                {toolbox && handyFeatures ? (
                     <BlocksScreenshotButton
                         onClick={this.handleDownloadBlocksImage}
                     />
@@ -1543,6 +1560,7 @@ Blocks.propTypes = {
     }),
     // === Smalruby: Start of palette toggle ===
     paletteVisible: PropTypes.bool,
+    handyFeatures: PropTypes.bool, // === Smalruby: textbook layout ===
     onTogglePalette: PropTypes.func,
     // === Smalruby: End of palette toggle ===
     // === Smalruby: Start of blocks screenshot ===
@@ -1609,6 +1627,9 @@ const mapStateToProps = state => ({
     // === Smalruby: Start of palette toggle ===
     paletteVisible: state.scratchGui.paletteVisibility.paletteVisible,
     // === Smalruby: End of palette toggle ===
+    // === Smalruby: Start of textbook layout ===
+    handyFeatures: selectHandyFeaturesShown(state),
+    // === Smalruby: End of textbook layout ===
     // === Smalruby: Start of blocks screenshot ===
     projectTitle: state.scratchGui.projectTitle
     // === Smalruby: End of blocks screenshot ===

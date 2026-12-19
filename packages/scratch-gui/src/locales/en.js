@@ -232,6 +232,11 @@ export default {
     'gui.classroomTeacherPanel.kickCount': 'Kick requests {count}',
     'gui.menuBar.classroomJoined': 'Class: Seat {seatNumber}',
     'gui.menuBar.classroomManagement': 'Class Management...',
+    'gui.textbookLayout.handyFeatures': 'Try the handy features',
+    'gui.textbookLayout.joinClassroom': 'Join a class...',
+    'gui.textbookLayout.resetDisplay': 'Put the look back to the start',
+    'gui.textbookLayout.resetConfirm':
+        'Put the look of the editor back to the first screen? Your work is kept. The language, colors, Ruby version, stage size and handy features go back to the start.',
     'gui.menuBar.classroomSubmit': 'Submit',
     'gui.menuBar.classroomSubmitted': 'Submitted ✓',
     'gui.menuBar.classroomReturned': 'Returned ✓',

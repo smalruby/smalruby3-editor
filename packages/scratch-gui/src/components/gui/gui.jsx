@@ -24,9 +24,6 @@ import Watermark from '../../containers/watermark.jsx';
 
 import Backpack from '../../containers/backpack.jsx';
 import ExtensionsButton from '../extension-button/extension-button.jsx';
-// === Smalruby: Start of external link icon ===
-import ExternalLinkIcon from '../external-link-icon/external-link-icon.jsx';
-// === Smalruby: End of external link icon ===
 // === Smalruby: Start of DNCL mode notice ===
 import DnclModeNotice from '../dncl-mode-notice/dncl-mode-notice.jsx';
 // === Smalruby: End of DNCL mode notice ===
@@ -185,7 +182,19 @@ const aboutMenuMessages = defineMessages({
         id: 'gui.menuBar.reportBug',
         defaultMessage: 'Report a bug',
         description: 'Menu item in the "?" menu that opens the bug report window'
+    },
+    // === Smalruby: Start of textbook layout ===
+    privacyPolicy: {
+        id: 'gui.smalruby3.gui.privacyPolicy',
+        defaultMessage: 'Privacy Policy',
+        description: 'Link to privacy policy'
+    },
+    feedback: {
+        id: 'gui.smalruby3.gui.feedback',
+        defaultMessage: 'Send feedback',
+        description: 'Link to send feedback'
     }
+    // === Smalruby: End of textbook layout ===
 });
 // === Smalruby: End of about menu ===
 
@@ -267,6 +276,7 @@ const GUIComponent = props => {
         backpackConfigured,
         backpackHost,
         backpackVisible,
+        handyFeatures, // === Smalruby: textbook layout ===
         // === Smalruby: Start of block display modal ===
         blockDisplayModalVisible,
         // === Smalruby: End of block display modal ===
@@ -741,7 +751,33 @@ const GUIComponent = props => {
                                 testId: 'menu-bar-help-bug-report',
                                 title: intl.formatMessage(aboutMenuMessages.reportBug),
                                 onClick: onOpenBugReportModal
-                            }] : [])
+                            }] : []),
+                            // === Smalruby: Start of textbook layout ===
+                            // The links that were above the code area live here, so the
+                            // screen matches the textbook (docs/design-system/textbook-layout.md).
+                            {
+                                id: 'feedback',
+                                testId: 'menu-bar-help-feedback',
+                                title: intl.formatMessage(aboutMenuMessages.feedback),
+                                onClick: () => {
+                                    const event = {preventDefault: () => {
+                                        event.cancelled = true;
+                                    }};
+                                    handleFeedbackClick(event);
+                                    if (!event.cancelled) {
+                                        window.open(`${FEEDBACK_FORM_URL}?usp=dialog`, '_blank', 'noopener,noreferrer');
+                                    }
+                                }
+                            },
+                            {
+                                id: 'privacy',
+                                testId: 'menu-bar-help-privacy',
+                                title: intl.formatMessage(aboutMenuMessages.privacyPolicy),
+                                onClick: () => {
+                                    window.open('/privacy-policy.html', '_blank', 'noopener,noreferrer');
+                                }
+                            }
+                            // === Smalruby: End of textbook layout ===
                         ]}
                         // === Smalruby: End of about menu ===
                         onClickAccountNav={onClickAccountNav}
@@ -921,55 +957,31 @@ const GUIComponent = props => {
                                         {/* === Smalruby: End of ruby tab === */}
                                     </TabList>
                                     {/* === Smalruby: Start of legal links === */}
-                                    <div className={styles.legalLinks}>
-                                        <a
-                                            className={styles.privacyLink}
-                                            href="/privacy-policy.html"
-                                            rel="noopener noreferrer"
-                                            target="_blank"
-                                        >
-                                            <FormattedMessage
-                                                defaultMessage="Privacy Policy"
-                                                description="Link to privacy policy"
-                                                id="gui.smalruby3.gui.privacyPolicy"
-                                            />
-                                            <ExternalLinkIcon />
-                                        </a>
-                                        <span className={styles.linkSeparator}>{'|'}</span>
-                                        <a
-                                            className={styles.feedbackLink}
-                                            href={`${FEEDBACK_FORM_URL}?usp=dialog`}
-                                            rel="noopener noreferrer"
-                                            target="_blank"
-                                            onClick={handleFeedbackClick}
-                                        >
-                                            <FormattedMessage
-                                                defaultMessage="Send feedback"
-                                                description="Link to send feedback"
-                                                id="gui.smalruby3.gui.feedback"
-                                            />
-                                            <ExternalLinkIcon />
-                                        </a>
-                                        {/* === Smalruby: Start of bug report modal === */}
-                                        {isBugReportConfigured() ? (
-                                            <React.Fragment>
-                                                <span className={styles.linkSeparator}>{'|'}</span>
-                                                <a
-                                                    className={styles.feedbackLink}
-                                                    href="#"
-                                                    data-testid="bug-report-link"
-                                                    onClick={handleBugReportClick}
-                                                >
-                                                    <FormattedMessage
-                                                        defaultMessage="Report a bug"
-                                                        description="Link to report a program bug"
-                                                        id="gui.smalruby3.gui.bugReport"
-                                                    />
-                                                </a>
-                                            </React.Fragment>
-                                        ) : null}
-                                        {/* === Smalruby: End of bug report modal === */}
-                                    </div>
+                                    {/*
+                                     * Only 「不具合を報告」 stays above the code, and only on the Ruby and
+                                     * Japanese tabs, where a student most often finds a bug of the
+                                     * converter. The privacy policy and feedback are in the "?" menu
+                                     * (textbook layout: docs/design-system/textbook-layout.md).
+                                     */}
+                                    {isBugReportConfigured() &&
+                                    (activeTabIndex === RUBY_TAB_INDEX || activeTabIndex === JAPANESE_TAB_INDEX) ? (
+                                        <div className={styles.legalLinks}>
+                                            {/* === Smalruby: Start of bug report modal === */}
+                                            <a
+                                                className={styles.feedbackLink}
+                                                href="#"
+                                                data-testid="bug-report-link"
+                                                onClick={handleBugReportClick}
+                                            >
+                                                <FormattedMessage
+                                                    defaultMessage="Report a bug"
+                                                    description="Link to report a program bug"
+                                                    id="gui.smalruby3.gui.bugReport"
+                                                />
+                                            </a>
+                                            {/* === Smalruby: End of bug report modal === */}
+                                        </div>
+                                    ) : null}
                                     {/* === Smalruby: End of legal links === */}
                                 </Box>
                                 <TabPanel
@@ -1061,7 +1073,10 @@ const GUIComponent = props => {
                                 />
                                 {/* === Smalruby: End of ruby tab === */}
                             </Tabs>
-                            {backpackVisible && backpackConfigured ? (
+                            {/* === Smalruby: Start of textbook layout === */}
+                            {/* The backpack shows only with the handy features on. */}
+                            {backpackVisible && backpackConfigured && handyFeatures ? (
+                            /* === Smalruby: End of textbook layout === */
                                 <Backpack
                                     host={backpackHost}
                                     ariaRole="region"
@@ -1146,6 +1161,7 @@ GUIComponent.propTypes = {
     backpackConfigured: PropTypes.bool,
     backpackHost: PropTypes.string,
     backpackVisible: PropTypes.bool,
+    handyFeatures: PropTypes.bool, // === Smalruby: textbook layout ===
     basePath: PropTypes.string,
     // === Smalruby: Start of block display modal ===
     blockDisplayModalVisible: PropTypes.bool,

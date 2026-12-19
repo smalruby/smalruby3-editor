@@ -150,6 +150,11 @@ const baseConfig = new ScratchWebpackConfigBuilder(
         // === Smalruby: Start of scratch api proxy endpoint ===
         'process.env.SCRATCH_API_PROXY_ENDPOINT': `"${process.env.SCRATCH_API_PROXY_ENDPOINT || 'https://api.smalruby.app'}"`,
         // === Smalruby: End of scratch api proxy endpoint ===
+        // === Smalruby: Start of class hours ===
+        // When the welcome balloon stays hidden (src/lib/class-hours.js). Empty uses the
+        // default, weekdays 8:00-17:00 JST.
+        'process.env.CLASS_HOURS': `"${process.env.CLASS_HOURS || ''}"`,
+        // === Smalruby: End of class hours ===
         // === Smalruby: Start of classroom API ===
         'process.env.CLASSROOM_API_ENDPOINT': `"${process.env.CLASSROOM_API_ENDPOINT || ''}"`,
         'process.env.CLASSROOM_REFRESH_INTERVAL_MS': `"${process.env.CLASSROOM_REFRESH_INTERVAL_MS || '30000'}"`,

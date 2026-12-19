@@ -235,6 +235,11 @@ export default {
     'gui.classroomTeacherPanel.kickCount': '退室依頼 {count}',
     'gui.menuBar.classroomJoined': 'クラス:出席番号{seatNumber}',
     'gui.menuBar.classroomManagement': 'クラス管理...',
+    'gui.textbookLayout.handyFeatures': '便利な機能を使ってみる',
+    'gui.textbookLayout.joinClassroom': 'クラスに参加...',
+    'gui.textbookLayout.resetDisplay': '表示を最初に戻す',
+    'gui.textbookLayout.resetConfirm':
+        '表示を最初の画面に戻しますか？ 作品はそのまま残ります。言語・色・ルビーのバージョン・ステージの大きさ・便利な機能が最初に戻ります。',
     'gui.menuBar.classroomSubmit': '提出する',
     'gui.menuBar.classroomSubmitted': '提出済み ✓',
     'gui.menuBar.classroomReturned': '返却済み ✓',

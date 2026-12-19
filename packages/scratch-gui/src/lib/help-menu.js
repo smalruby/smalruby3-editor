@@ -5,12 +5,14 @@
 // ウェルカム・不具合を知らせる）が付ける。docs/menu-bar/README.md に並びの理由を書いている。
 //
 // 1. 困ったときにすぐ使うもの（チュートリアル・デバッグ）を上に置く。
-// 2. 不具合を知らせるは、ヘルプとは別のまとまりにする（押しまちがえないように）。
-// 3. スモウルビーのこと（ウェルカム・スモウルビーについて・バージョン）は下にまとめ、バージョンを一番下にする。
+// 2. 不具合を知らせる・フィードバックは、ヘルプとは別のまとまりにする（押しまちがえないように）。
+// 3. スモウルビーのこと（ウェルカム・スモウルビーについて・プライバシーポリシー・バージョン）は下にまとめ、
+//    バージョンを一番下にする。フィードバックとプライバシーポリシーは、教科書の画面にそろえるため
+//    コードの上から移した（docs/design-system/textbook-layout.md）。
 const HELP_MENU_SECTIONS = Object.freeze([
     Object.freeze(['tutorials', 'debug']),
-    Object.freeze(['bugReport']),
-    Object.freeze(['welcome', 'about', 'version']),
+    Object.freeze(['bugReport', 'feedback']),
+    Object.freeze(['welcome', 'about', 'privacy', 'version']),
 ]);
 
 /**
