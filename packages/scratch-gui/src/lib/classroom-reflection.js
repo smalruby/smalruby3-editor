@@ -94,6 +94,15 @@ const reflectionThumbLabel = (slide) => {
 };
 
 /**
+ * 見出しの状態の札（#4270）。作品を出したかで決める: 出していない回は、本文と下の小さな画像と同じ「未提出」
+ * （授業日が過ぎて参加だけした回・今日の課題（📌）で取り組み中の回も「取り組み中」「まだ」にしない。
+ * ふりかえりは出した作品を見る画面なので、出したかどうかだけを伝える）。出した回は状態（提出済み・返却）のまま。
+ * @param {?object} slide - reflectionSlidesOf の 1 枚
+ * @returns {string} notSubmitted / submitted / returned（出した回は slide.status）
+ */
+const reflectionBadgeStatus = (slide) => (slide && slide.submitted ? slide.status : 'notSubmitted');
+
+/**
  * プログラムの画像（スプライトごと）。名前が残っていない古い提出は `name` を null にし、画面が「スプライト N」と出す。
  * @param {?object} submission - 提出（`screenshotUrls` / `screenshotLabels`）
  * @returns {Array<{key: string, name: ?string, number: number, src: string}>} 画像
@@ -135,6 +144,7 @@ const reflectionErrorState = (err) => {
 
 export {
     descriptionFirstLine,
+    reflectionBadgeStatus,
     reflectionErrorState,
     reflectionProgramImages,
     reflectionSlidesOf,

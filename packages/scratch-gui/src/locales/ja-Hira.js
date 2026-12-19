@@ -3148,6 +3148,7 @@ export default {
     'gui.classroom.classAssignments.status.inProgress': 'とりくみちゅう',
     'gui.classroom.classAssignments.status.submitted': 'ていしゅつずみ',
     'gui.classroom.classAssignments.status.returned': 'へんきゃく',
+    'gui.classroom.classAssignments.status.notSubmitted': 'みていしゅつ',
     'gui.classroom.classAssignments.noTopic': 'トピックなし',
     'gui.classroom.classAssignments.confirm.title': '「{name}」へ うつりますか？',
     'gui.classroom.classAssignments.confirm.body':
