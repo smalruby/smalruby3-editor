@@ -124,7 +124,7 @@
                     "ja": ["a = 3", "もし a ≧ 1 and not a == 2 ならば:", "    表示する(\"OK\")"],
                     "python": ["a = 3", "if a >= 1 and not a == 2:", "    print(\"OK\")"],
                     "output": ["OK"],
-                    "note": "≦ ≧ は <= >=。== != and or not は同じ。"
+                    "note": "≦ ≧ は Python では <= >=（日本語モードはどちらも読む）。== != and or not は同じ。"
                 },
                 {
                     "title": "真と偽",
