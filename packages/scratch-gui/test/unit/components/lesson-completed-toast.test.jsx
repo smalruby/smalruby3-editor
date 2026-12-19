@@ -439,6 +439,19 @@ describe('LessonCompletedToast: the readiness check result', () => {
         expect(getByTestId('lesson-readiness-result-score')).toHaveTextContent(`${correctCount} of ${total} right`);
     });
 
+    // 説明の行の無い丸が 1 つだけ残ると「できた」の印に見えるので、まちがえたときは丸の行を出さない（#4280）
+    test.each([
+        [0, 4],
+        [1, 4],
+        [3, 4],
+    ])('%i of %i right: no progress dots under the title', (correctCount, total) => {
+        const { getByTestId, queryByTestId } = readinessDone({ allCorrect: false, correctCount, total, recommended });
+        expect(queryByTestId('lesson-completed-toast-dots')).not.toBeInTheDocument();
+        expect(queryByTestId('lesson-completed-toast-dot')).not.toBeInTheDocument();
+        // 丸の行ごと出さない（中の無い行で題の下に余白だけが残らない）
+        expect(getByTestId('lesson-completed-toast-title').nextElementSibling).not.toBeEmptyDOMElement();
+    });
+
     // 1300×600 でまちがいが多いと帯が画面の下まで伸びる。ボタンの行を帯の下に固定し、中身だけをスクロールする（#4278）
     test.each([
         [0, 4],
@@ -476,6 +489,9 @@ describe('LessonCompletedToast: the readiness check result', () => {
         expect(getByTestId('lesson-completed-toast-title')).toHaveTextContent('Lesson 0 complete!');
         expect(toast).toHaveTextContent('🏆');
         expect(getByTestId('lesson-completed-toast-detail')).toBeInTheDocument();
+        const dots = getByTestId('lesson-completed-toast-dots').children;
+        expect(dots).toHaveLength(1);
+        expect(dots[0]).toHaveAttribute('data-completed', 'true');
     });
 
     test('a cleared assignment still wins over a missed readiness check', () => {
