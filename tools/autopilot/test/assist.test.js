@@ -266,3 +266,26 @@ test('monitor: the assist row has the host button and copies hostHandoffText for
     assert.match(script, /function hostHandoffText/);
     assert.match(script, /kind === 'host' \? hostHandoffText : assistHandoffText/);
 });
+
+test('host request: RESULT.md must not carry production data or personal information into the container', () => {
+    // RESULT.md はコンテナの中（共有の checkout の notes/）に置かれ、worker が読む。本番のデータ・個人情報を写すと、
+    // 「コンテナでは本番のデータを見ない」（.claude/rules/host-handoff.md）を破る
+    const t = hostHandoffText({ issue: 4239, title: 'SEO の月次', assist: HOST });
+    assert.match(t, /本番のデータ/);
+    assert.match(t, /個人情報/);
+    const body = renderMonitorQuestionsComment(4239, 1, assistToQuestions(HOST), { phase: 'implement', assist: HOST });
+    assert.match(body, /本番のデータ/);
+    assert.match(body, /個人情報/);
+});
+
+test('renderMonitorAnswersForPrompt: the host answer tells where the shared checkout is, and the fallback removes the directory too', () => {
+    const done = renderMonitorAnswersForPrompt(4239, { round: 1, phase: 'implement', assist: HOST, questions: assistToQuestions(HOST),
+        records: [{ q: 'assist', key: 'done', label: 'x', note: null }] });
+    assert.match(done, /git rev-parse --path-format=absolute --git-common-dir/);
+    const withFb = { ...HOST, fallback: 'ホストに頼まず、測る段を次の月へ回す' };
+    const fb = renderMonitorAnswersForPrompt(4239, { round: 1, phase: 'implement', assist: withFb, questions: assistToQuestions(withFb),
+        records: [{ q: 'assist', key: 'fallback', label: 'x', note: null }] });
+    assert.match(fb, /取り下げ/);
+    assert.match(fb, /notes\/host-handoff\/0123456789abcdef\//);
+    assert.match(fb, /ディレクトリごと消/);
+});

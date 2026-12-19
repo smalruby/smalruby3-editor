@@ -5102,7 +5102,8 @@ function renderAssistComment(issue, round, qs, opts) {
         // 一致しても、手順を行う前に指示書の全文と行うコマンドの一覧を人間に見せて承認を得る（#4239 の q2）
         lines.push('', `指示書: \`${HOST_CHECKOUT_PREFIX}${s(a.instructions, 200)}\``, `sha256: \`${s(a.sha256, 64)}\``, '',
             'ホストの Claude は、sha256 がこのコメントの値と一致しなければ何もせずに止まり、一致しても、行う前に指示書の全文と行うコマンドの一覧を人間に見せて承認を得ます。'
-            + '終わったら同じディレクトリに RESULT.md を書きます（秘密の値は書かない）。');
+            + '終わったら同じディレクトリに RESULT.md を書きます。RESULT.md はコンテナから読めるので、秘密の値・本番のデータ・個人情報（報告の本文・生徒の名前や作品など）を写さず、'
+            + '件数・成否・作った Issue の番号のような要約だけを書きます。');
     }
     if (a.aheadDone) lines.push(`先に進めたこと: ${s(a.aheadDone)}`);
     if (Array.isArray(a.steps) && a.steps.length) {
@@ -5452,13 +5453,18 @@ function assistAnswerLines(entry) {
     const a = entry.assist;
     const r = (entry.records || []).find((x) => x.q === ASSIST_QUESTION_ID) || {};
     const kind = ASSIST_KIND_LABELS[a.kind] || a.kind;
+    // ホストへの頼み（#4239）の指示書は、共有の checkout（worktree の外）の notes/ にある。済んでも取り下げても消す
+    const hostDir = a.kind === 'host' ? String(a.instructions || '').replace(/\/INSTRUCTIONS\.md$/, '') : '';
+    const hostWhere = '共有の checkout は `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"`';
     if (r.key === 'fallback') {
-        return [`頼み（${kind}）は取り下げになりました。頼まずに、AI のおすすめの案で進めてください: ${a.fallback || ''}`];
+        const lines = [`頼み（${kind}）は取り下げになりました。頼まずに、AI のおすすめの案で進めてください: ${a.fallback || ''}`];
+        if (hostDir) lines.push(`指示書を残さないよう、共有の checkout の ${hostDir}/ をディレクトリごと消してください（${hostWhere}）。`);
+        return lines;
     }
     if (a.kind === 'host') {
-        const dir = String(a.instructions || '').replace(/\/INSTRUCTIONS\.md$/, '');
+        const dir = hostDir;
         return [`ホストの Claude が頼み（${kind}）を済ませました: ${a.what}`,
-            `共有の checkout の ${dir}/RESULT.md を読み、${a.verify ? `確かめ方（${a.verify}）と、` : ''}API などで確かめられるものを確かめてから続きを進めてください。`
+            `共有の checkout の ${dir}/RESULT.md を読み（${hostWhere}）、${a.verify ? `確かめ方（${a.verify}）と、` : ''}API などで確かめられるものを確かめてから続きを進めてください。`
             + 'RESULT.md が無い・頼んだことが済んでいないときは、続けずに人間へ返してください。',
             `確かめたら、指示書を残さないよう ${dir}/ をディレクトリごと消してください（.claude/rules/host-handoff.md の「流れ」の 4）。`];
     }
