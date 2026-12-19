@@ -8431,6 +8431,194 @@ const info1H5Lesson1 = defineLesson({
     ],
 });
 
+// 高校の情報Ⅰのコース H6「リストでデータを探して整理しよう」（#3685・EPIC #3617）。日本語タブ（共通テスト用プログラム表記）で、
+// 配列（リスト）に入れた表のデータを探して整理する（データベースの入口・#3617 の Q14）。対象は高 1。必須の 3 つで、
+// 番号で探す（3 件目の記録と、町の番号が 3 の記録はちがう）・2 つの表を番号で対応づけて人口でわってくらべる・
+// 欠ける値（記録できなかった -1）を除いて平均を出す（中 3 のコースで赤外線センサーではかった明るさ）を、発展の 2 つで、
+// 用意された並べ替えのあとに中央値と四分位数を出す、を学ぶ。表は、同じ添字の要素を 1 行とする配列の組で表す（2 次元配列は
+// 発展の扱いなので使わない・#3617 の分け方の直し）。
+// 判定は H2 と同じく結果（コンソールに何を表示したか）で見る。書きかえる前のプログラムが表示しない値にし、探す・わる・
+// 並べ替える命令が動いたことも見て、値だけを書いて表示してもできたにならないようにする。共通テストの問題は写さず、表記を
+// まねた自作の問題だけにする（#3617 の Q6）。知識はふりかえりのクイズで確かめる（Q9）
+const H6_PRINT = 'smalrubyConsole_print';
+const h6Print = (text) => ({ opcode: H6_PRINT, args: { TEXT: text } });
+const h6RubyLine = (line) => ({ kind: HINT_FOCUS.RUBY_LINE, line });
+const H6_RUN = { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_RUN } };
+// 日本語タブの ▶・緑の旗は、ハットの無いプログラムを押して動かす（どちらも `click: 'any'` で数える）
+const H6_CLICK = { click: 'any' };
+// `もし` で分けて（`そうでなければ` つきでもよい）、ほかに `blocks` を動かし、決めた値を表示した
+const h6PrintInIf = (value, blocks = []) => ({
+    type: 'anyOf',
+    options: ['control_if', 'control_if_else'].map((opcode) => [
+        { type: 'uses', trigger: H6_CLICK, blocks: [opcode, ...blocks, h6Print(value)] },
+    ]),
+});
+// 並べ替えで、要素の入れかえ（配列の要素の置きかえ）を 10 回以上動かした（このデータでは 11 回入れかえ、置きかえは 22 回）
+const H6_SORTED = { opcode: 'data_replaceitemoflist', count: 10 };
+// 冒頭の説明文（共通テストと同じ。H2 とそろえる）
+const H6_NOTE = '# すべての配列の添字は 1 から始まる。\n';
+// 町 1〜5 の人口（千人）の表と、図書館の貸し出しの記録（町の番号と冊数（千冊）。記録の順は町の番号の順ではない）。
+// 町ごとの冊数は 町 1 が 60・町 2 が 100・町 3 が 40・町 4 が 80・町 5 が 45。1 人あたりは 3・2・4・2・1.5 で、
+// 冊数でくらべると町 2、人口でわってくらべると町 3。人口を記録の順（Jinko[i]）で引くと町 5 になる
+const H6_JINKO = '@_array_Jinko_ = [20, 50, 10, 40, 30]\n';
+const H6_JINKO_JA = 'Jinko = [20, 50, 10, 40, 30]\n';
+const H6_KIROKU = '@_array_Machi_ = [3, 1, 5, 2, 4]\n@_array_Kashi_ = [40, 60, 45, 100, 80]\n';
+const H6_KIROKU_JA = 'Machi = [3, 1, 5, 2, 4]\nKashi = [40, 60, 45, 100, 80]\n';
+// 1-1: 3 件目の記録（町 5 の 45）を表示している。町の番号が 3 の記録を探すと 40
+const H6_SEARCH_START = `${H6_NOTE}${H6_KIROKU}console.puts(@_array_Kashi_[2])\n`;
+const H6_SEARCH_START_JA = `${H6_NOTE}${H6_KIROKU_JA}表示する(Kashi[3])\n`;
+const H6_SEARCH_CODE =
+    `${H6_NOTE}${H6_KIROKU}@i = 1\nwhile @i <= @_array_Machi_.length\n  if @_array_Machi_[@i - 1] == 3\n` +
+    '    console.puts(@_array_Kashi_[@i - 1])\n  end\n  @i += 1\nend\n';
+const H6_SEARCH_JA =
+    `${H6_NOTE}${H6_KIROKU_JA}i を 1 から 要素数(Machi) まで 1 ずつ増やしながら繰り返す:\n` +
+    '    もし Machi[i] == 3 ならば:\n        表示する(Kashi[i])\n';
+// 1-2: 冊数がいちばん多い町（2）を表示している。人口の表を町の番号で引いて 1 人あたりにすると町 3
+const H6_JOIN_HEAD = `${H6_NOTE}${H6_JINKO}${H6_KIROKU}@ichiban = 0\n@saidai = 0\n@i = 1\nwhile @i <= @_array_Machi_.length\n`;
+const H6_JOIN_HEAD_JA =
+    `${H6_NOTE}${H6_JINKO_JA}${H6_KIROKU_JA}ichiban = 0\nsaidai = 0\n` +
+    'i を 1 から 要素数(Machi) まで 1 ずつ増やしながら繰り返す:\n';
+const H6_JOIN_TAIL = '    @ichiban = @_array_Machi_[@i - 1]\n  end\n  @i += 1\nend\nconsole.puts(@ichiban)\n';
+const H6_JOIN_TAIL_JA = '        ichiban = Machi[i]\n表示する(ichiban)\n';
+const H6_JOIN_START = `${H6_JOIN_HEAD}  if @_array_Kashi_[@i - 1] > @saidai\n    @saidai = @_array_Kashi_[@i - 1]\n${H6_JOIN_TAIL}`;
+const H6_JOIN_START_JA = `${H6_JOIN_HEAD_JA}    もし Kashi[i] > saidai ならば:\n        saidai = Kashi[i]\n${H6_JOIN_TAIL_JA}`;
+const H6_JOIN_CODE =
+    `${H6_JOIN_HEAD}  @hitori = @_array_Kashi_[@i - 1] / @_array_Jinko_[@_array_Machi_[@i - 1] - 1]\n` +
+    `  if @hitori > @saidai\n    @saidai = @hitori\n${H6_JOIN_TAIL}`;
+const H6_JOIN_JA =
+    `${H6_JOIN_HEAD_JA}    hitori = Kashi[i] / Jinko[Machi[i]]\n    もし hitori > saidai ならば:\n` +
+    `        saidai = hitori\n${H6_JOIN_TAIL_JA}`;
+// 1-3: 中 3 のコースで、天井に向けた赤外線センサーで 1 時間ごとにはかった教室の明るさ。記録できなかった時は -1。
+// -1 も入れて平均すると 158 / 6（約 26.3）、除くと 160 / 4 = 40
+const H6_AKARUSA = '@_array_Akarusa_ = [30, 40, -1, 50, -1, 40]\n';
+const H6_AKARUSA_JA = 'Akarusa = [30, 40, -1, 50, -1, 40]\n';
+const H6_MISSING_START =
+    `${H6_NOTE}${H6_AKARUSA}@goukei = 0\n@i = 1\nwhile @i <= @_array_Akarusa_.length\n` +
+    '  @goukei = @goukei + @_array_Akarusa_[@i - 1]\n  @i += 1\nend\n@heikin = @goukei / @_array_Akarusa_.length\n' +
+    'console.puts(@heikin)\n';
+const H6_MISSING_START_JA =
+    `${H6_NOTE}${H6_AKARUSA_JA}goukei = 0\ni を 1 から 要素数(Akarusa) まで 1 ずつ増やしながら繰り返す:\n` +
+    '    goukei = goukei + Akarusa[i]\nheikin = goukei / 要素数(Akarusa)\n表示する(heikin)\n';
+const H6_MISSING_CODE =
+    `${H6_NOTE}${H6_AKARUSA}@goukei = 0\n@kosu = 0\n@i = 1\nwhile @i <= @_array_Akarusa_.length\n` +
+    '  if @_array_Akarusa_[@i - 1] != -1\n    @goukei = @goukei + @_array_Akarusa_[@i - 1]\n    @kosu = @kosu + 1\n' +
+    '  end\n  @i += 1\nend\n@heikin = @goukei / @kosu\nconsole.puts(@heikin)\n';
+const H6_MISSING_JA =
+    `${H6_NOTE}${H6_AKARUSA_JA}goukei = 0\nkosu = 0\ni を 1 から 要素数(Akarusa) まで 1 ずつ増やしながら繰り返す:\n` +
+    '    もし Akarusa[i] != -1 ならば:\n        goukei = goukei + Akarusa[i]\n        kosu = kosu + 1\n' +
+    'heikin = goukei / kosu\n表示する(heikin)\n';
+// 1-4・1-5: 7 人の 1 週間の読書の時間（分）を、用意された並べ替え（となりどうしをくらべて入れかえる）で小さい順にする。
+// 並べ替えると 30, 40, 60, 75, 90, 120, 200。中央値は 4 番目の 75（平均は約 87.9。200 分の人に引っぱられる）、
+// 第 1 四分位数は前半 3 つの真ん中の 40、第 3 四分位数は後半 3 つの真ん中の 120。並べ替えないと 4 番目は 200
+const H6_SORT =
+    '@_array_Jikan_ = [120, 30, 60, 200, 90, 40, 75]\n@n = @_array_Jikan_.length\n@i = 1\nwhile @i <= @n - 1\n' +
+    '  @j = 1\n  while @j <= @n - @i\n    if @_array_Jikan_[@j - 1] > @_array_Jikan_[@j]\n' +
+    '      @kari = @_array_Jikan_[@j - 1]\n      @_array_Jikan_[@j - 1] = @_array_Jikan_[@j]\n' +
+    '      @_array_Jikan_[@j] = @kari\n    end\n    @j += 1\n  end\n  @i += 1\nend\n';
+const H6_SORT_JA =
+    'Jikan = [120, 30, 60, 200, 90, 40, 75]\nn = 要素数(Jikan)\ni を 1 から n - 1 まで 1 ずつ増やしながら繰り返す:\n' +
+    '    j を 1 から n - i まで 1 ずつ増やしながら繰り返す:\n        もし Jikan[j] > Jikan[j + 1] ならば:\n' +
+    '            kari = Jikan[j]\n            Jikan[j] = Jikan[j + 1]\n            Jikan[j + 1] = kari\n';
+const H6_MEDIAN_START = `${H6_NOTE}${H6_SORT}console.puts(@_array_Jikan_[0])\n`;
+const H6_MEDIAN_START_JA = `${H6_NOTE}${H6_SORT_JA}表示する(Jikan[1])\n`;
+const H6_MEDIAN_CODE = `${H6_NOTE}${H6_SORT}console.puts(@_array_Jikan_[((@n + 1) / 2).to_i - 1])\n`;
+const H6_MEDIAN_JA = `${H6_NOTE}${H6_SORT_JA}表示する(Jikan[(n + 1) ÷ 2])\n`;
+const H6_QUARTILE_CODE = `${H6_NOTE}${H6_SORT}console.puts(@_array_Jikan_[1])\nconsole.puts(@_array_Jikan_[5])\n`;
+const H6_QUARTILE_JA = `${H6_NOTE}${H6_SORT_JA}表示する(Jikan[2])\n表示する(Jikan[6])\n`;
+const H6_CARD = { category: CATEGORIES.LISTS, main: CATEGORIES.LISTS };
+// 1-3〜1-5 は合計・個数・並べ替えの添字と入れかえで、変数のブロックがいちばん多い（覚えるメインは配列）
+const H6_CARD_VARIABLES = { category: CATEGORIES.VARIABLES, main: CATEGORIES.LISTS };
+
+const info1H6Lesson1 = defineLesson({
+    id: 'info1-h6-l1',
+    // 日本語タブで書くレッスン（setup で日本語モードにするので、日本語タブを使ってよい）
+    allowDnclMode: true,
+    challenges: [
+        // 1-1 番号で探そう: 3 件目の記録を表示しているプログラムを、町の番号が 3 の記録を探して冊数 40 を表示するように直した
+        {
+            id: 'info1-h6-l1-search',
+            card: H6_CARD,
+            task: challengeMessage('info1-h6-l1-search', 'task'),
+            setup: { code: H6_SEARCH_START },
+            steps: withTitles('info1-h6-l1-search', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h6RubyLine(4), ruby: H6_SEARCH_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h6RubyLine(5), ruby: H6_SEARCH_JA },
+                H6_RUN,
+            ]),
+            debug: debugTips('info1-h6-l1-search', 2),
+            goal: [h6PrintInIf(40)],
+            quiz: challengeQuiz('info1-h6-l1-search', 1),
+            code: H6_SEARCH_CODE,
+        },
+        // 1-2 2 つの表を対応づけよう: 冊数がいちばん多い町を、人口の表を町の番号で引いて 1 人あたりの冊数でくらべ、町 3 を表示した
+        {
+            id: 'info1-h6-l1-join',
+            card: H6_CARD,
+            task: challengeMessage('info1-h6-l1-join', 'task'),
+            setup: { code: H6_JOIN_START },
+            steps: withTitles('info1-h6-l1-join', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h6RubyLine(2), ruby: H6_JOIN_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h6RubyLine(8), ruby: H6_JOIN_JA },
+                H6_RUN,
+            ]),
+            debug: debugTips('info1-h6-l1-join', 2),
+            goal: [h6PrintInIf(3, ['operator_divide'])],
+            quiz: challengeQuiz('info1-h6-l1-join', 2),
+            code: H6_JOIN_CODE,
+        },
+        // 1-3 欠けた値を除こう: 記録できなかった -1 も入れて平均しているプログラムを、-1 を除いて平均 40 を表示するように直した
+        {
+            id: 'info1-h6-l1-missing',
+            card: H6_CARD_VARIABLES,
+            task: challengeMessage('info1-h6-l1-missing', 'task'),
+            setup: { code: H6_MISSING_START },
+            steps: withTitles('info1-h6-l1-missing', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h6RubyLine(2), ruby: H6_MISSING_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h6RubyLine(6), ruby: H6_MISSING_JA },
+                H6_RUN,
+            ]),
+            debug: debugTips('info1-h6-l1-missing', 2),
+            goal: [h6PrintInIf(40)],
+            quiz: challengeQuiz('info1-h6-l1-missing', 0),
+            code: H6_MISSING_CODE,
+        },
+        // 1-4 中央値を出そう（発展）: 並べ替えたあとの最小を表示しているプログラムを、真ん中の値 75 を表示するように直した
+        {
+            id: 'info1-h6-l1-median',
+            advanced: true,
+            card: H6_CARD_VARIABLES,
+            task: challengeMessage('info1-h6-l1-median', 'task'),
+            setup: { code: H6_MEDIAN_START },
+            steps: withTitles('info1-h6-l1-median', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h6RubyLine(6), ruby: H6_MEDIAN_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h6RubyLine(10), ruby: H6_MEDIAN_JA },
+                H6_RUN,
+            ]),
+            debug: debugTips('info1-h6-l1-median', 2),
+            goal: [h6PrintInIf(75, [H6_SORTED])],
+            quiz: challengeQuiz('info1-h6-l1-median', 1),
+            code: H6_MEDIAN_CODE,
+        },
+        // 1-5 四分位数を出そう（発展）: 中央値を表示しているプログラムを、第 1 四分位数 40 と第 3 四分位数 120 を表示するように直した
+        {
+            id: 'info1-h6-l1-quartile',
+            advanced: true,
+            card: H6_CARD_VARIABLES,
+            task: challengeMessage('info1-h6-l1-quartile', 'task'),
+            setup: { code: H6_MEDIAN_CODE },
+            steps: withTitles('info1-h6-l1-quartile', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h6RubyLine(10), ruby: H6_MEDIAN_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h6RubyLine(10), ruby: H6_QUARTILE_JA },
+                H6_RUN,
+            ]),
+            debug: debugTips('info1-h6-l1-quartile', 2),
+            goal: [h6PrintInIf(120, [H6_SORTED, h6Print(40)])],
+            quiz: challengeQuiz('info1-h6-l1-quartile', 2),
+            code: H6_QUARTILE_CODE,
+        },
+    ],
+});
+
 // 高校の情報Ⅰのコース H9「甲子園の AI をつくろう」（#3688・EPIC #3617）。日本語タブで、スモウルビー甲子園の AI を書き、
 // 練習ゲームで動かす（日本語で書ける甲子園の命令は docs/dncl/koshien.md）。ゴールへ進む（経路の添字）→ アイテムを取る（もし）→
 // 減点のマスをよける（最短経路の 3 つ目）→ 作戦を関数に分けて、別のマップでも確かめる（発展）の順。
@@ -8795,6 +8983,16 @@ export const COURSES = [
         // 「表示する」はコンソールの拡張機能のブロック。答えのプログラムを入れる前に読み込んでおく
         setup: { extensions: ['smalrubyConsole'] },
         lessons: [info1H5Lesson1],
+    }),
+    defineCourse({
+        id: 'info1-h6-list-data',
+        language: LANGUAGES.DNCL,
+        category: COURSE_CATEGORIES.BASICS,
+        // 高校の情報Ⅰのコース H6（高 1・#3617 の分け方の #12。情報I (4) ア(ウ)）。リストでデータを探して整理する
+        audience: { grades: [10, 10], subject: SUBJECTS.INFORMATICS },
+        // 「表示する」はコンソールの拡張機能のブロック。答えのプログラムを入れる前に読み込んでおく
+        setup: { extensions: ['smalrubyConsole'] },
+        lessons: [info1H6Lesson1],
     }),
     defineCourse({
         id: 'info1-h9-koshien-ai',
