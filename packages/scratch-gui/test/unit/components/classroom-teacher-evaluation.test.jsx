@@ -18,6 +18,7 @@ import TeacherEvaluation, {
     pickDetailCell,
 } from '../../../src/components/classroom-modal/teacher-evaluation.jsx';
 import { COURSES } from '../../../src/lib/lessons/courses.js';
+import TeacherEscapeScope, { pressEscape } from '../../helpers/teacher-escape-scope.jsx';
 
 const LESSONS = [{ classroomId: 'c1', assignmentName: '迷路' }];
 
@@ -259,6 +260,20 @@ describe('TeacherEvaluation export menu (V1)', () => {
         fireEvent.click(getByTestId('classroom-eval-export-menu'));
         fireEvent.mouseDown(getByTestId('classroom-phase-teacher-evaluation'));
         expect(queryByTestId('classroom-eval-export')).toBeNull();
+    });
+
+    test('Escape closes the menu and puts the focus back on the toggle (use-dismiss-menu.js)', () => {
+        const handlers = { ...baseHandlers(), onConfirmGrades: jest.fn(), onVisitRubric: jest.fn() };
+        const { getByTestId, queryByTestId } = render(
+            <TeacherEscapeScope>
+                {evaluationElement({ seats: [1], getCell: () => ({ submitted: true, grade: 'A' }) }, handlers)}
+            </TeacherEscapeScope>,
+        );
+        fireEvent.click(getByTestId('classroom-eval-export-menu'));
+        getByTestId('classroom-eval-export').focus();
+        pressEscape(fireEvent);
+        expect(queryByTestId('classroom-eval-export')).toBeNull();
+        expect(getByTestId('classroom-eval-export-menu')).toHaveFocus();
     });
 
     test('the export menu cannot open before submissions are loaded', () => {
