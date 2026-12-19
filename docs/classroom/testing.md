@@ -200,7 +200,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `reflection-sprite-{n}` | button | スプライトの名前の札（2 つ以上のとき。`aria-pressed`） |
 | `reflection-not-submitted` | div | 未提出の回の「未提出」 |
 | `reflection-teacher-comment` | div | 先生のコメント（返却のときだけ。低い画面で全文を開いているときは `data-expanded="true"`） |
-| `reflection-comment-toggle` | button | 先生のコメントの［全部見る］/［たたむ］（低い画面だけに見える。`aria-expanded`） |
+| `reflection-comment-toggle` | button | 先生のコメントの［全部見る］/［たたむ］（低い画面だけに見える。たたんだ 1 行がはみ出すとき（`scrollWidth > clientWidth`）か、開いているときだけ描く。`aria-expanded`） |
 | `reflection-prev` / `reflection-next` | button | 「◀ 前へ」・［次へ ▶］ |
 | `reflection-strip` / `reflection-thumb-{i}` | ol / button | 下の全部の時間の小さな画像の列・1 つ（押すとそこへ飛ぶ。いまの 1 枚は `aria-current="true"`） |
 | `reflection-thumb-label-{i}` | span | 小さな画像の札（「第1時」・授業日「12/8」・「未定」） |

@@ -89,20 +89,60 @@ describe('StudentReflection (#3816)', () => {
 
     // 低い画面（844x390 など）では、コメントを 1 行にたたみ、［全部見る］で上に広げる（#4102）。
     // 開くボタンは CSS で低い画面だけに出す。状態は 1 枚を移ると、たたんだ形に戻す。
-    test('the teacher comment opens with its toggle and folds again on moving (#4102)', () => {
-        renderScreen();
-        const comment = screen.getByTestId('reflection-teacher-comment');
-        const toggle = screen.getByTestId('reflection-comment-toggle');
-        expect(toggle).toHaveAttribute('aria-expanded', 'false');
-        expect(toggle).toHaveTextContent('Show all');
-        fireEvent.click(toggle);
-        expect(toggle).toHaveAttribute('aria-expanded', 'true');
-        expect(toggle).toHaveTextContent('Show less');
-        expect(comment).toHaveAttribute('data-expanded', 'true');
-        fireEvent.click(screen.getByTestId('reflection-next'));
-        fireEvent.click(screen.getByTestId('reflection-prev'));
-        expect(screen.getByTestId('reflection-comment-toggle')).toHaveAttribute('aria-expanded', 'false');
-        expect(screen.getByTestId('reflection-teacher-comment')).toHaveAttribute('data-expanded', 'false');
+    // ボタンは、たたんだ行がはみ出したとき（scrollWidth > clientWidth）だけ出す（#4273）。
+    // jsdom は幅を測らないので、コメントの本文の幅を文字数から決める（30 字で行の幅 600px）。
+    describe('the folded teacher comment', () => {
+        const longComment =
+            'ねこが端で止まらずに歩き続けるところまでできています。次は「もし端に着いたら」を使って向きを変えてみよう。';
+        const longSlides = slides.map((s, i) =>
+            i === 0 ? { ...s, submission: { ...s.submission, teacherComment: longComment } } : s,
+        );
+        let scrollWidth;
+        let clientWidth;
+        beforeEach(() => {
+            scrollWidth = jest.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function () {
+                return (this.textContent || '').length * 20;
+            });
+            clientWidth = jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => 600);
+        });
+        afterEach(() => {
+            scrollWidth.mockRestore();
+            clientWidth.mockRestore();
+        });
+
+        test('a comment that fits in the folded line has no "Show all" (#4273)', () => {
+            renderScreen();
+            expect(screen.getByTestId('reflection-teacher-comment')).toHaveTextContent('動きがなめらかでよいです。');
+            expect(screen.queryByTestId('reflection-comment-toggle')).toBeNull();
+        });
+
+        test('a long comment opens with its toggle and folds again on moving (#4102)', () => {
+            renderScreen({ slides: longSlides });
+            const comment = screen.getByTestId('reflection-teacher-comment');
+            const toggle = screen.getByTestId('reflection-comment-toggle');
+            expect(toggle).toHaveAttribute('aria-expanded', 'false');
+            expect(toggle).toHaveTextContent('Show all');
+            fireEvent.click(toggle);
+            expect(toggle).toHaveAttribute('aria-expanded', 'true');
+            expect(toggle).toHaveTextContent('Show less');
+            expect(comment).toHaveAttribute('data-expanded', 'true');
+            fireEvent.click(screen.getByTestId('reflection-next'));
+            fireEvent.click(screen.getByTestId('reflection-prev'));
+            expect(screen.getByTestId('reflection-comment-toggle')).toHaveAttribute('aria-expanded', 'false');
+            expect(screen.getByTestId('reflection-teacher-comment')).toHaveAttribute('data-expanded', 'false');
+        });
+
+        test('moving from a long comment to a short one hides the toggle (#4273)', () => {
+            const mixed = [
+                longSlides[0],
+                { ...slides[0], classroomId: 'l1b', number: 2, submission: { ...slides[0].submission } },
+            ];
+            renderScreen({ slides: mixed });
+            expect(screen.getByTestId('reflection-comment-toggle')).toBeInTheDocument();
+            fireEvent.click(screen.getByTestId('reflection-next'));
+            expect(screen.getByTestId('reflection-teacher-comment')).toHaveTextContent('動きがなめらかでよいです。');
+            expect(screen.queryByTestId('reflection-comment-toggle')).toBeNull();
+        });
     });
 
     test('a lesson not submitted only says so (no image)', () => {

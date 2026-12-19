@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import {
     reflectionBadgeStatus,
@@ -122,7 +122,7 @@ const StudentReflection = ({
     const [index, setIndex] = useState(initialIndex);
     const [spriteKey, setSpriteKey] = useState(null);
     // 低い画面（スマホの横長）だけ、先生のコメントを 1 行にたたみ、［全部見る］で画像の上に広げる（#4102）。
-    // 開くボタンは CSS で低い画面だけに出すので、1300x600 では見た目が変わらない。
+    // 開くボタンは CSS で低い画面だけに出すので、1300x600 では見た目が変わらない。はみ出すときだけ出す（下）。
     const [commentOpen, setCommentOpen] = useState(false);
     // 開いたときに画面へフォーカスを移す。押した［▶ ふりかえり］は一覧と一緒に消えるので、そのままだと
     // フォーカスが画面の外に出て、左右の矢印のキーが効かない。
@@ -143,6 +143,30 @@ const StudentReflection = ({
     useEffect(() => {
         if (onIndexChange) onIndexChange(safeIndex);
     }, [safeIndex, onIndexChange]);
+    // ［全部見る］は、たたんだ 1 行がはみ出したとき（scrollWidth > clientWidth）だけ出す（#4273）。1 行に収まる
+    // コメントで押しても同じ文が出るだけなので。開いている間は全文が折り返して測れないので、たたんだときの値を残す。
+    // 1300x600 では本文を折り返すので、はみ出さず、ボタンも出ない（もともと CSS で隠している）。
+    const commentTextRef = useRef(null);
+    const [commentOverflows, setCommentOverflows] = useState(false);
+    const teacherComment = slide && slide.submitted && slide.submission ? slide.submission.teacherComment : null;
+    useLayoutEffect(() => {
+        const el = commentTextRef.current;
+        let observer = null;
+        if (!el) {
+            setCommentOverflows(false);
+        } else if (!commentOpen) {
+            const measure = () => setCommentOverflows(el.scrollWidth > el.clientWidth);
+            measure();
+            // 画面の向きや大きさが変わると、はみ出すかどうかも変わる
+            if (typeof ResizeObserver !== 'undefined') {
+                observer = new ResizeObserver(measure);
+                observer.observe(el);
+            }
+        }
+        return () => {
+            if (observer) observer.disconnect();
+        };
+    }, [teacherComment, commentOpen]);
     const handleCommentToggle = useCallback(() => setCommentOpen((open) => !open), []);
     const handlePrev = useCallback(() => setIndex((i) => Math.max(0, Math.min(i, count - 1) - 1)), [count]);
     const handleNext = useCallback(() => setIndex((i) => Math.min(count - 1, i + 1)), [count]);
@@ -332,16 +356,20 @@ const StudentReflection = ({
                                     id="gui.classroom.reflection.teacherComment"
                                 />
                             </div>
-                            <div className={styles.commentText}>{slide.submission.teacherComment}</div>
-                            <button
-                                aria-expanded={commentOpen}
-                                className={styles.commentToggle}
-                                data-testid="reflection-comment-toggle"
-                                type="button"
-                                onClick={handleCommentToggle}
-                            >
-                                {intl.formatMessage(commentOpen ? messages.commentFold : messages.commentOpen)}
-                            </button>
+                            <div className={styles.commentText} ref={commentTextRef}>
+                                {slide.submission.teacherComment}
+                            </div>
+                            {(commentOpen || commentOverflows) && (
+                                <button
+                                    aria-expanded={commentOpen}
+                                    className={styles.commentToggle}
+                                    data-testid="reflection-comment-toggle"
+                                    type="button"
+                                    onClick={handleCommentToggle}
+                                >
+                                    {intl.formatMessage(commentOpen ? messages.commentFold : messages.commentOpen)}
+                                </button>
+                            )}
                         </div>
                     )}
 

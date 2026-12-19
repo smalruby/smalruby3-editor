@@ -203,8 +203,15 @@ for (const viewport of VIEWPORTS) {
     await page.waitForTimeout(500);
     await judge(page, 'returned (stage + program + long comment)', 'returned', '0387-student-reflection.png');
     // 低い画面では、たたんだコメントを［全部見る］で開いても、画面の高さは変わらない（全文は画像の上に重ねる）
+    // 長いコメントは低い画面（高さ 480px 以下）でたたんだ 1 行からはみ出すので、［全部見る］が出るはず（#4273）。
+    // 出ないときは、はみ出しの判定が壊れているので落とす（下の開いたときの確認も飛ばさない）。
     const toggle = page.locator('[data-testid="reflection-comment-toggle"]');
-    if (await toggle.isVisible()) {
+    const toggleShown = await toggle.isVisible();
+    if (viewport.height <= 480 && !toggleShown) {
+        failed++;
+        console.log(`FAIL ${viewport.width}x${viewport.height} the long comment has no "Show all" toggle`);
+    }
+    if (toggleShown) {
         await toggle.click();
         await page.waitForTimeout(200);
         await judge(page, 'returned (comment opened)', 'returned-comment-open', null);
