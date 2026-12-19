@@ -281,28 +281,23 @@ await page.waitForTimeout(500);
 
 ## 6. Monaco Editor の操作
 
-ルビータブの Monaco エディタを操作する場合:
+ルビータブにプログラムを入れる手順は、`.claude/rules/scratch-gui/e2e-test.md` の「Monaco Editor の操作（Ruby タブにプログラムを入れる）」が正。要点:
+
+- `?tab=ruby&ruby_version=2&no_beforeunload=1` で開き、`window.monacoEditor` が出るまで待つ。
+- 入れるのは今の書き方（`when_flag_clicked do`）のプログラムだけ。
+- 書きこみは `window.monacoEditor.setValue(...)`。`monaco.editor.getEditors()[0]` は使わない。
+- タブを切りかえたあとは、毎回 8 秒ほどで区切って応答を確かめ、止まったらタブを閉じて報告する。
 
 ```js
+await page.waitForFunction(() => typeof window.monacoEditor !== "undefined");
+
 // 値を設定
 await page.evaluate(() => {
-    monaco.editor.getEditors()[0].setValue('move(10)\n');
+    window.monacoEditor.setValue("when_flag_clicked do\n  move(10)\nend\n");
 });
 
 // 値を取得
-const code = await page.evaluate(() =>
-    monaco.editor.getEditors()[0].getValue()
-);
-
-// エラーマーカーを取得
-const markers = await page.evaluate(() => {
-    const model = monaco.editor.getEditors()[0].getModel();
-    return monaco.editor.getModelMarkers({ resource: model.uri }).map(m => ({
-        line: m.startLineNumber,
-        message: m.message,
-        severity: m.severity,
-    }));
-});
+const code = await page.evaluate(() => window.monacoEditor.getValue());
 ```
 
 ---

@@ -295,22 +295,37 @@ await page.waitForTimeout(500);
 - ライブの workspace 状態をログしたい → 既存の **公開 listener フック点** (`workspace.addChangeListener`) を使う。`flyout.show` などの内部メソッドは触らない。
 - イベント順序を観測したい → addChangeListener + 配列 push で十分。原関数は wrap しない。
 
-## Monaco Editor の操作
+## Monaco Editor の操作（Ruby タブにプログラムを入れる）
+
+Playwright で Ruby タブにプログラムを入れてブロックへ切りかえると、ページが止まることが何度もあった
+（ホストの AI が smalruby.app で試したとき）。原因は調べず、次の手順だけで入れる（人間の判断）。
+
+1. **URL に `ruby_version=2` を付けて開く**（`?tab=ruby&ruby_version=2&no_beforeunload=1`）。
+   `window.monacoEditor` が出るまで待つ。
+2. **入れるのは今の書き方のプログラムだけ**（`when_flag_clicked do` … `end`）。古い書き方（`self.when(:flag_clicked)` …）は、
+   古い書き方そのものを確かめるときだけ使う。
+3. **書きこむときは `window.monacoEditor.setValue(...)` を使う**。integration テストの
+   `packages/scratch-gui/test/helpers/ruby-helper.js` の `fillInRubyProgram` と同じ道。
+   `monaco.editor.getEditors()[0]` は使わない（ページに Monaco がいくつもあると、Ruby タブのものとは限らない）。
+4. **タブを切りかえたあとは、毎回、時間を区切ってページが応答するかを確かめる**（例: `Promise.race` で 8 秒）。
+   止まったら、そのタブを閉じる。同じ手順をくり返さず、報告に書く。
 
 ```javascript
-// エディタの内容を設定
+// 1. ruby_version=2 で開き、Ruby タブのエディタが出るまで待つ
+await page.goto('http://localhost:8601/?tab=ruby&ruby_version=2&no_beforeunload=1');
+await page.waitForFunction(() => typeof window.monacoEditor !== 'undefined', null, { timeout: 30000 });
+
+// 2・3. 今の書き方のプログラムを window.monacoEditor.setValue で入れる
 await page.evaluate(() => {
-    monaco.editor.getEditors()[0].setValue('move(10)\n');
+    window.monacoEditor.setValue('when_flag_clicked do\n  move(10)\nend\n');
 });
 
-// エディタの内容を取得
-const content = await page.evaluate(() => {
-    return monaco.editor.getEditors()[0].getValue();
-});
+// 内容を取得
+const content = await page.evaluate(() => window.monacoEditor.getValue());
 
 // エラーマーカーを取得
 const markers = await page.evaluate(() => {
-    const model = monaco.editor.getEditors()[0].getModel();
+    const model = window.monacoEditor.getModel();
     return monaco.editor.getModelMarkers({ resource: model.uri }).map(m => ({
         line: m.startLineNumber,
         message: m.message,
@@ -319,10 +334,22 @@ const markers = await page.evaluate(() => {
 });
 
 // エディタの言語を取得
-const lang = await page.evaluate(() => {
-    return monaco.editor.getEditors()[0].getModel().getLanguageId();
-});
+const lang = await page.evaluate(() => window.monacoEditor.getModel().getLanguageId());
+
+// 4. タブを切りかえたら、時間を区切って応答を確かめる（止まったらタブを閉じて報告する）
+await page.getByRole('tab').first().click(); // 最初のタブ＝コード（ブロック）へ
+const alive = await Promise.race([
+    page.evaluate(() => true),
+    new Promise(resolve => setTimeout(() => resolve(false), 8000))
+]);
+if (!alive) {
+    await page.close();
+    throw new Error('タブを切りかえたあと、ページが 8 秒応答しない');
+}
 ```
+
+Playwright MCP で操作するときも同じ。`browser_evaluate` で `window.monacoEditor.setValue(...)` を呼び、
+タブを切りかえたあとの確かめは、短い `browser_evaluate`（`() => true`）が返るかで見る。返らないときは、そのタブを閉じる。
 
 ## ブラウザ・dev server の後片付け（コンテナのメモリを守る）
 
