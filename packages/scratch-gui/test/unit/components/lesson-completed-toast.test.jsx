@@ -397,6 +397,60 @@ describe('LessonCompletedToast: the readiness check result', () => {
         expect(onOpenRecommended).toHaveBeenCalledWith('blocks-l1-count');
     });
 
+    // じゅんびチェックのレッスン（レッスン 0 の 1 こ）を終えた「できた！」（#4006）
+    const readinessDone = (readiness, props = {}) =>
+        renderToast({
+            action: 'otherLessons',
+            challengeId: 'r',
+            challenges: [{ id: 'r', completed: true }],
+            lessonNumber: 0,
+            readiness,
+            onOpenRecommended: jest.fn(),
+            ...props,
+        });
+
+    test.each([
+        [0, 4],
+        [1, 4],
+        [3, 4],
+    ])('%i of %i right: no "complete!" and no trophy, the score is the main', (correctCount, total) => {
+        const { getByTestId, queryByTestId } = readinessDone({ allCorrect: false, correctCount, total, recommended });
+        const toast = getByTestId('lesson-completed-toast');
+        expect(toast).toHaveAttribute('data-readiness-missed', 'true');
+        expect(toast).toHaveAttribute('data-lesson-done', 'false');
+        expect(getByTestId('lesson-completed-toast-title')).toHaveTextContent('Readiness check done');
+        expect(toast).not.toHaveTextContent('🏆');
+        expect(toast).not.toHaveTextContent('complete!');
+        expect(queryByTestId('lesson-completed-toast-detail')).not.toBeInTheDocument();
+        expect(queryByTestId('lesson-completed-toast-remaining')).not.toBeInTheDocument();
+        expect(getByTestId('lesson-readiness-result-score')).toHaveTextContent(`${correctCount} of ${total} right`);
+    });
+
+    test('all right keeps "Lesson 0 complete!" with the trophy', () => {
+        const { getByTestId } = readinessDone({ allCorrect: true, correctCount: 4, total: 4, recommended: [] });
+        const toast = getByTestId('lesson-completed-toast');
+        expect(toast).toHaveAttribute('data-readiness-missed', 'false');
+        expect(toast).toHaveAttribute('data-lesson-done', 'true');
+        expect(getByTestId('lesson-completed-toast-title')).toHaveTextContent('Lesson 0 complete!');
+        expect(toast).toHaveTextContent('🏆');
+        expect(getByTestId('lesson-completed-toast-detail')).toBeInTheDocument();
+    });
+
+    test('a cleared assignment still wins over a missed readiness check', () => {
+        const { getByTestId } = readinessDone(
+            { allCorrect: false, correctCount: 1, total: 4, recommended },
+            { assignmentCleared: true },
+        );
+        expect(getByTestId('lesson-completed-toast')).toHaveAttribute('data-readiness-missed', 'false');
+        expect(getByTestId('lesson-completed-toast-title')).toHaveTextContent('Assignment cleared!');
+    });
+
+    test('the "readiness check done" title is in ja, ja-Hira and en', () => {
+        expect(ja['gui.lessons.readiness.doneTitle']).toBe('じゅんびチェック おわり');
+        expect(jaHira['gui.lessons.readiness.doneTitle']).toBe('じゅんびチェック おわり');
+        expect(en['gui.lessons.readiness.doneTitle']).toBe('Readiness check done');
+    });
+
     test('no readiness, no result', () => {
         const { queryByTestId } = renderToast();
         expect(queryByTestId('lesson-readiness-result')).not.toBeInTheDocument();

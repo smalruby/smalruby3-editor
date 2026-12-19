@@ -418,6 +418,7 @@ export const ja = {
     'gui.lessons.readiness.finish': '結果を見る',
     'gui.lessons.readiness.ok': 'じゅんび OK！',
     'gui.lessons.readiness.okDetail': '{count} 問とも 1 回で正解。このコースの土台はばっちりだね。',
+    'gui.lessons.readiness.doneTitle': 'じゅんびチェック おわり',
     'gui.lessons.readiness.score': '{correct} / {count} 問 正解',
     'gui.lessons.readiness.recommended': 'おすすめ',
     'gui.lessons.readiness.recommendedDetail':
@@ -900,6 +901,7 @@ export const jaHira = {
     'gui.lessons.readiness.finish': 'けっかを みる',
     'gui.lessons.readiness.ok': 'じゅんび OK！',
     'gui.lessons.readiness.okDetail': '{count} もんとも 1 かいで せいかい。この コースの どだいは ばっちりだね。',
+    'gui.lessons.readiness.doneTitle': 'じゅんびチェック おわり',
     'gui.lessons.readiness.score': '{correct} / {count} もん せいかい',
     'gui.lessons.readiness.recommended': 'おすすめ',
     'gui.lessons.readiness.recommendedDetail':
@@ -1368,6 +1370,7 @@ export const en = {
     'gui.lessons.readiness.finish': 'See the result',
     'gui.lessons.readiness.ok': 'Ready to go!',
     'gui.lessons.readiness.okDetail': 'All {count} right on the first try. You know the basics of this course.',
+    'gui.lessons.readiness.doneTitle': 'Readiness check done',
     'gui.lessons.readiness.score': '{correct} of {count} right',
     'gui.lessons.readiness.recommended': 'Recommended',
     'gui.lessons.readiness.recommendedDetail':

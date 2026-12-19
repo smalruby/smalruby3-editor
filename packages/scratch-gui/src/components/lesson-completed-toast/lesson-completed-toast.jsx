@@ -144,6 +144,13 @@ const messages = defineMessages({
         defaultMessage: 'All {count} right on the first try. You know the basics of this course.',
         description: 'Line under "Ready to go!" of the readiness check. {count} is the number of questions',
     },
+    readinessDoneTitle: {
+        id: 'gui.lessons.readiness.doneTitle',
+        defaultMessage: 'Readiness check done',
+        description:
+            'Title of the completed toast of the readiness check when some questions were missed (instead of ' +
+            '"Lesson n complete!": the score and the recommended challenges are the main part)',
+    },
     readinessScore: {
         id: 'gui.lessons.readiness.score',
         defaultMessage: '{correct} of {count} right',
@@ -251,6 +258,11 @@ const LessonCompletedToast = ({
     );
     // 課題クリア（#1599）: 段 1 の「レッスン n ぜんぶできた！」より優先。同じお祝いの形で、丸は課題のチャレンジ
     const lessonDone = assignmentCleared || action !== COMPLETED_ACTIONS.NEXT;
+    // じゅんびチェックでまちがえた問いがある（#4006）: 「ぜんぶできた！」と 🏆・お祝いの色を出さず、
+    // 「じゅんびチェック おわり」＋正解の数とおすすめを主にする（生徒がおすすめを読まずに先へ進まないように）。
+    // 課題クリアは先生の決めた課題の話なので、そちらを優先する
+    const readinessMissed = Boolean(readiness && !readiness.allCorrect && !assignmentCleared);
+    const celebrate = lessonDone && !readinessMissed;
     const dots = assignmentCleared ? assignmentChallenges : challenges;
     const total = dots.length;
     // 「あと n こ」と「全部できた」は必須だけで数える（印の無いレッスンは全部が必須）
@@ -296,7 +308,7 @@ const LessonCompletedToast = ({
     return (
         <div
             className={classNames(styles.toast, {
-                [styles.lessonDone]: lessonDone,
+                [styles.lessonDone]: celebrate,
                 [styles.withQuiz]: quiz || readiness,
             })}
             role="status"
@@ -307,15 +319,19 @@ const LessonCompletedToast = ({
             data-assignment-cleared={assignmentCleared ? 'true' : 'false'}
             data-challenge-id={challengeId}
             data-has-quiz={quiz ? 'true' : 'false'}
+            data-lesson-done={celebrate ? 'true' : 'false'}
+            data-readiness-missed={readinessMissed ? 'true' : 'false'}
         >
             <span className={styles.icon} aria-hidden="true">
-                {lessonDone ? '🏆' : '🎉'}
+                {readinessMissed ? '📝' : celebrate ? '🏆' : '🎉'}
             </span>
             <div className={styles.body}>
                 <div className={styles.title} data-testid="lesson-completed-toast-title">
                     {assignmentCleared
                         ? intl.formatMessage(messages.assignmentTitle)
-                        : intl.formatMessage(titleMessage, { number: lessonNumber })}
+                        : readinessMissed
+                          ? intl.formatMessage(messages.readinessDoneTitle)
+                          : intl.formatMessage(titleMessage, { number: lessonNumber })}
                 </div>
                 <div className={styles.progress}>
                     {total > 0 && (
@@ -339,17 +355,19 @@ const LessonCompletedToast = ({
                             ))}
                         </span>
                     )}
-                    {lessonDone
-                        ? detail && (
-                              <span className={styles.detail} data-testid="lesson-completed-toast-detail">
-                                  {detail}
-                              </span>
-                          )
-                        : total > 0 && (
-                              <span className={styles.detail} data-testid="lesson-completed-toast-remaining">
-                                  {intl.formatMessage(messages.remaining, { count: remaining })}
-                              </span>
-                          )}
+                    {readinessMissed
+                        ? null
+                        : lessonDone
+                          ? detail && (
+                                <span className={styles.detail} data-testid="lesson-completed-toast-detail">
+                                    {detail}
+                                </span>
+                            )
+                          : total > 0 && (
+                                <span className={styles.detail} data-testid="lesson-completed-toast-remaining">
+                                    {intl.formatMessage(messages.remaining, { count: remaining })}
+                                </span>
+                            )}
                 </div>
                 {showAdvanced && (
                     <div
