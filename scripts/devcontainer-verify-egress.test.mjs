@@ -14,7 +14,7 @@ import {fileURLToPath} from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const INNER = path.join(ROOT, '.devcontainer', 'verify-egress.sh');
 const HOST = path.join(ROOT, 'bin', 'devcontainer-verify-egress');
-const UP_CHECKED = path.join(ROOT, 'bin', 'devpod-up-checked');
+const DEVC = path.join(ROOT, 'bin', 'devc');
 
 const writeExec = (dir, name, body) => {
     const file = path.join(dir, name);
@@ -204,6 +204,7 @@ case "$1" in
     esac ;;
   inspect)
     case "$*" in
+      *'{{.Type}} {{.Destination}} {{.RW}}'*) printf '%b' "\${FAKE_MOUNTS:-bind /app true\\nbind /root/.gitconfig false\\nbind /root/.claude/projects/-app true\\nvolume /app/node_modules true\\n}" ;;
       *config_files*) if [ "$last" = c-proxy ]; then echo "\${FAKE_PROXY_FILES:-/ws/.devcontainer/compose.yml,/devpod/build.yml}"; else echo /ws/.devcontainer/compose.yml,/devpod/build.yml; fi ;;
       *'"/app"'*) if [ "$last" = c-app ]; then echo "\${FAKE_SRC_PREFIX:-}$FAKE_WS"; else echo /somewhere/else; fi ;;
       *com.docker.compose.project*) echo proj ;;
@@ -225,7 +226,7 @@ case "$1" in
 esac
 `;
 
-const runHost = (env = {}, args = ['--no-ssh-check']) => {
+const runHost = (env = {}, args = []) => {
     const dir = mkdtempSync(path.join(tmpdir(), 'verify-egress-host-'));
     try {
         const bin = path.join(dir, 'bin');
@@ -239,7 +240,6 @@ const runHost = (env = {}, args = ['--no-ssh-check']) => {
         writeFileSync(path.join(ws, '.devcontainer', 'proxy', 'allowlist.txt'), 'api.github.com\nwww.google.com\n');
         const proxyAllow = path.join(dir, 'proxy-allowlist.txt');
         writeFileSync(proxyAllow, env.PROXY_ALLOWLIST ?? 'api.github.com\nwww.google.com\n');
-        if (env.FAKE_DEVPOD !== undefined) writeExec(bin, 'devpod', env.FAKE_DEVPOD);
         return spawnSync(HOST, ['--workspace', ws, ...args], {
             encoding: 'utf8',
             env: {
@@ -309,90 +309,163 @@ test('devcontainer-verify-egress fails when the proxy was made from another comp
     assert.match(r.stdout, /^NG: プロキシが app と違う compose のファイル/m);
 });
 
-// 偽の devpod。呼ばれ方（SSH_AUTH_SOCK・--agent-forwarding）を記録し、FAKE_DEVPOD_OUT を返す。
-const FAKE_DEVPOD = `
-echo "SSH_AUTH_SOCK=\${SSH_AUTH_SOCK:-} ARGS=$*" >> "$FAKE_DEVPOD_LOG"
-printf '%s\\n' "$FAKE_DEVPOD_OUT"
-`;
-
-test('devcontainer-verify-egress checks devpod ssh without forwarding the host agent', () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'verify-egress-devpod-'));
-    try {
-        const log = path.join(dir, 'devpod.log');
-        const r = runHost(
-            {
-                FAKE_DEVPOD,
-                FAKE_DEVPOD_LOG: log,
-                FAKE_DEVPOD_OUT: 'SOCK=',
-                SSH_AUTH_SOCK: '/tmp/host-agent.sock',
-            },
-            ['--id', 'smalruby3-editor'],
-        );
-        assert.equal(r.status, 0, r.stdout + r.stderr);
-        assert.match(r.stdout, /^ok: devpod ssh/m);
-        const called = readFileSync(log, 'utf8');
-        // ホストのエージェントを渡さない（確かめるつもりで鍵を渡さない）
-        assert.match(called, /^SSH_AUTH_SOCK= /m);
-        assert.match(called, /--agent-forwarding=false/);
-    } finally {
-        rmSync(dir, {recursive: true, force: true});
-    }
+test('devcontainer-verify-egress checks that host binds are read-only, except /app and the Claude memory', () => {
+    const good = runHost();
+    assert.equal(good.status, 0, good.stdout + good.stderr);
+    assert.match(good.stdout, /^ok: ホストからの bind \/root\/\.gitconfig は読むだけ/m);
+    assert.doesNotMatch(good.stdout, /bind \/app /);
+    assert.doesNotMatch(good.stdout, /projects\/-app/);
 });
 
-test('devcontainer-verify-egress fails when the devpod ssh shell has an SSH agent', () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'verify-egress-devpod-'));
-    try {
-        const r = runHost(
-            {
-                FAKE_DEVPOD,
-                FAKE_DEVPOD_LOG: path.join(dir, 'devpod.log'),
-                FAKE_DEVPOD_OUT: 'SOCK=/tmp/auth-agent1/listener.sock',
-            },
-            ['--id', 'smalruby3-editor'],
-        );
-        assert.equal(r.status, 1);
-        assert.match(r.stdout, /^NG: devpod ssh/m);
-    } finally {
-        rmSync(dir, {recursive: true, force: true});
-    }
+test('devcontainer-verify-egress fails when a host bind is writable (readonly dropped from mounts)', () => {
+    const r = runHost({FAKE_MOUNTS: 'bind /app true\\nbind /root/.gitconfig true\\nbind /ghq false\\n'});
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /^NG: ホストからの bind \/root\/\.gitconfig が書ける/m);
+    assert.match(r.stdout, /^ok: ホストからの bind \/ghq は読むだけ/m);
 });
 
-// --- bin/devpod-up-checked ----------------------------------------------------------
+// --- bin/devc（devcontainer CLI） ---------------------------------------------------
 
-test('devpod-up-checked stops the workspace before checking, and verifies after devpod up', () => {
-    const s = readFileSync(UP_CHECKED, 'utf8');
-    const stop = s.indexOf('if devpod stop');
-    const fetch = s.indexOf('fetch -q origin develop');
-    const up = s.search(/\n\s*devpod up /);
-    const verify = s.lastIndexOf('devcontainer-verify-egress');
-    assert.ok(stop > 0 && stop < fetch, 'devpod stop comes before the checks');
-    assert.ok(up > fetch, 'devpod up comes after the checks');
-    assert.ok(verify > up, 'the verification runs after devpod up');
-    assert.doesNotMatch(s, /exec devpod up/, 'devpod up must return so that the verification runs');
+test('devc stops the container before checking, and verifies after devcontainer up', () => {
+    const s = readFileSync(DEVC, 'utf8');
+    const body = s.slice(s.indexOf('cmd_up() {'));
+    const stop = body.indexOf('docker compose -p "${PROJECT}" stop');
+    const check = body.indexOf('check_shared_checkout\n');
+    const up = body.indexOf('"${DEVC_CLI}" "${up_args[@]}"');
+    const verify = body.indexOf('bin/devcontainer-verify-egress');
+    assert.ok(stop > 0 && stop < check, 'the container is stopped before the checks');
+    assert.ok(up > check, 'devcontainer up comes after the checks');
+    assert.ok(verify > up, 'the verification runs after devcontainer up');
 });
 
-test('devpod-up-checked compares the files the host Docker reads (compose, the proxy, the image)', () => {
-    const s = readFileSync(UP_CHECKED, 'utf8');
-    // .devcontainer/ の全部（compose.yml・proxy/ を含む）と、compose の build が読むリポジトリ直下の Dockerfile
-    assert.match(s, /ls-tree -r --name-only origin\/develop -- \.devcontainer/);
+test('devc compares the files the host Docker reads and uses the trusted host config', () => {
+    const s = readFileSync(DEVC, 'utf8');
+    // 比べる先は既定で origin/develop（--ref で develop に入った古い版も選べる）
+    assert.match(s, /ls-tree -r --name-only "\$\{c\}" -- \.devcontainer/);
+    assert.match(s, /rev-parse --verify -q origin\/develop/);
     assert.match(s, /\bDockerfile\b/);
     assert.match(s, /\.dockerignore/);
+    // 共有の checkout の devcontainer.json は使わず、ホストの控えを --config で渡す
+    assert.match(s, /TRUSTED_JSON="\$\{CONF_DIR\}\/devcontainer\.json"/);
+    assert.match(s, /--config "\$\{TRUSTED_JSON\}"/);
+    // 控えに mounts や runArgs があれば止める
+    assert.match(s, /mounts がある/);
+    assert.match(s, /"runArgs", "capAdd", "privileged"/);
 });
 
-test('devpod-up-checked rebuilds the proxy image from origin/develop before devpod up, without docker compose', () => {
-    const s = readFileSync(UP_CHECKED, 'utf8');
-    const build = s.indexOf('docker build');
-    const up = s.search(/\n\s*devpod up /);
-    assert.ok(build > 0 && build < up, 'the proxy image is built before devpod up');
+test('devc rebuilds the proxy image and removes the proxy container before devcontainer up', () => {
+    const s = readFileSync(DEVC, 'utf8');
+    const body = s.slice(s.indexOf('cmd_up() {'));
+    const build = body.indexOf('docker build');
+    const rm = body.indexOf('docker rm -f');
+    const up = body.indexOf('"${DEVC_CLI}" "${up_args[@]}"');
+    assert.ok(build > 0 && build < rm && rm < up);
     assert.match(s, /git -C "\$\{HOST_CLONE\}" archive --format=tar origin\/develop:\.devcontainer\/proxy/);
-    assert.match(s, /-t "\$\{PROJECT\}-proxy"/); // compose が使うイメージの名前
-    // ホスト用の clone の compose.yml で compose を動かすと、プロジェクトがそのファイルを覚えてしまう
-    assert.doesNotMatch(s, /^[^#]*docker compose/m);
+    assert.match(s, /-t "\$\{PROJECT\}-proxy"/);
+    // compose はプロジェクト名だけで動かす（ホスト用の clone の compose ファイルを覚えさせない）
+    assert.doesNotMatch(s, /^[^#]*docker compose[^\n]* -f /m);
 });
 
-test('devpod-up-checked follows the new place of the personal allowlist', () => {
-    const s = readFileSync(UP_CHECKED, 'utf8');
-    assert.match(s, /smalruby-devcontainer\/proxy\/allowlist\.local/);
-    assert.match(s, /--check/); // 起動の前に、プロキシと同じ検査をホストで流す
-    assert.doesNotMatch(s, /TRUSTED_ALLOW=/); // 共有の checkout の個人の一覧は使わない
+test('devc asks for --rebuild when the config changed after the container was made', () => {
+    const s = readFileSync(DEVC, 'utf8');
+    assert.match(s, /config_fingerprint\(\)/);
+    assert.match(s, /bin\/devc up --rebuild で作り直す/);
+    assert.match(s, /--frozen-lockfile/);
+});
+
+test('devc passes GH_TOKEN by name only, so its value is not on the host process list', () => {
+    const s = readFileSync(DEVC, 'utf8');
+    assert.match(s, /docker exec -it -e GH_TOKEN -w \/app/);
+    assert.doesNotMatch(s, /-e GH_TOKEN=/);
+    // devcontainer exec は remoteEnv を -e NAME=VALUE で渡す（ps に出る）ので使わない
+    assert.doesNotMatch(s, /^[^#]*\$\{DEVC_CLI\}" exec/m);
+    assert.match(s, /^unset SSH_AUTH_SOCK$/m);
+});
+
+// bin/devc check を、本物の git で動かす。ホスト用の clone・origin・共有の checkout を一時ディレクトリに作る。
+const gitEnv = {
+    ...process.env,
+    GIT_AUTHOR_NAME: 't',
+    GIT_AUTHOR_EMAIL: 't@example.com',
+    GIT_COMMITTER_NAME: 't',
+    GIT_COMMITTER_EMAIL: 't@example.com',
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_CONFIG_NOSYSTEM: '1',
+};
+const git = (cwd, ...args) => {
+    const r = spawnSync('git', args, {cwd, env: gitEnv, encoding: 'utf8'});
+    assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`);
+    return r.stdout.trim();
+};
+
+const setupCheck = (t) => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'devc-check-'));
+    t.after(() => rmSync(dir, {recursive: true, force: true}));
+    const origin = path.join(dir, 'origin.git');
+    const seed = path.join(dir, 'seed');
+    const host = path.join(dir, 'host');
+    const ws = path.join(dir, 'ws');
+    const home = path.join(dir, 'home');
+    mkdirSync(home);
+    git(dir, 'init', '-q', '--bare', origin);
+    git(dir, 'init', '-q', '-b', 'develop', seed);
+    mkdirSync(path.join(seed, '.devcontainer'));
+    writeFileSync(path.join(seed, '.devcontainer', 'compose.yml'), 'v1\n');
+    writeFileSync(path.join(seed, 'Dockerfile'), 'FROM x\n');
+    git(seed, 'add', '.');
+    git(seed, 'commit', '-q', '-m', 'a');
+    git(seed, 'push', '-q', origin, 'develop');
+    const a = git(seed, 'rev-parse', 'HEAD');
+    git(dir, 'clone', '-q', '-b', 'develop', origin, host);
+    mkdirSync(path.join(host, 'bin'));
+    writeFileSync(path.join(host, 'bin', 'devc'), readFileSync(DEVC));
+    chmodSync(path.join(host, 'bin', 'devc'), 0o755);
+    // 共有の checkout（git ではない。中身だけ）
+    mkdirSync(path.join(ws, '.devcontainer'), {recursive: true});
+    writeFileSync(path.join(ws, '.devcontainer', 'compose.yml'), 'v1\n');
+    writeFileSync(path.join(ws, 'Dockerfile'), 'FROM x\n');
+    const check = (...args) =>
+        spawnSync(path.join(host, 'bin', 'devc'), ['check', '--workspace', ws, ...args], {
+            env: {...gitEnv, HOME: home},
+            encoding: 'utf8',
+        });
+    const advance = () => {
+        writeFileSync(path.join(seed, '.devcontainer', 'compose.yml'), 'v2\n');
+        git(seed, 'commit', '-q', '-am', 'b');
+        git(seed, 'push', '-q', origin, 'develop');
+    };
+    return {host, a, check, advance};
+};
+
+test('devc check passes when the shared checkout matches origin/develop', (t) => {
+    const {check} = setupCheck(t);
+    const r = check();
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /origin\/develop と同じ/);
+});
+
+test('devc check right after a .devcontainer merge: fails, names the older develop, and --ref accepts it', (t) => {
+    const {a, check, advance} = setupCheck(t);
+    advance();
+    const r = check();
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /origin\/develop と違う: \.devcontainer\/compose\.yml/);
+    assert.match(r.stderr, new RegExp(`bin/devc up --ref ${a.slice(0, 10)}`));
+    const ok = check('--ref', a.slice(0, 10));
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.match(ok.stdout, /と比べる/);
+});
+
+test('devc check --ref refuses a commit that is not on develop', (t) => {
+    const {host, check} = setupCheck(t);
+    git(host, 'checkout', '-q', '-b', 'side');
+    writeFileSync(path.join(host, 'Dockerfile'), 'FROM evil\n');
+    git(host, 'commit', '-q', '-am', 'side');
+    const side = git(host, 'rev-parse', 'HEAD');
+    const r = check('--ref', side);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /first-parent の祖先でない/);
+    const r2 = check('--ref', 'no-such-ref');
+    assert.equal(r2.status, 1);
+    assert.match(r2.stderr, /--ref の commit が無い/);
 });

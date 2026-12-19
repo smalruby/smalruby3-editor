@@ -7,7 +7,7 @@
  *
  *   release-page-answer.js --issue N --answer answer.json [--repo o/r] [--source ai]
  *
- * `--source ai` は、AI の回（round 1・2）で worker が自分で確かめた答え（同じ形のファイル）を、AI の結果として書く。
+ * `--source ai` は、AI の回（`isAiReleaseRound`。NG が 0 になるまで・上限 4 回）で worker が自分で確かめた答え（同じ形のファイル）を、AI の結果として書く。
  *
  * 出力は 1 行の JSON（`{ok, action:'post'|'skip'|'none', round, ng}`）。action=none は送った答えが無い（下書き）。
  */

@@ -28,4 +28,20 @@ const closeMarkerNavigation = (editor, { focusEditor = true } = {}) => {
     editor.trigger('source', 'closeMarkersNavigation');
 };
 
-export { MARKER_CONTROLLER_ID, closeMarkerNavigation };
+/**
+ * Whether the edited code of the tab was made into blocks outside the tab: the autosave to a
+ * computer file, the save now, Ctrl+S, the green flag (Issue #3662). The code did not change, but
+ * it is not edited any more. The errors the editor shows are then out of date, and so is the
+ * error widget: Monaco keeps it open (stale) when its markers go away.
+ * @param {?object} prevRubyCode - The `rubyCode` of the store before.
+ * @param {object} rubyCode - The `rubyCode` of the store now.
+ * @returns {boolean} True when the errors of the editor are to be cleared.
+ */
+const isConvertedToBlocks = (prevRubyCode, rubyCode) =>
+    Boolean(prevRubyCode && rubyCode) &&
+    prevRubyCode.modified === true &&
+    !rubyCode.modified &&
+    prevRubyCode.code === rubyCode.code &&
+    prevRubyCode.target === rubyCode.target;
+
+export { MARKER_CONTROLLER_ID, closeMarkerNavigation, isConvertedToBlocks };

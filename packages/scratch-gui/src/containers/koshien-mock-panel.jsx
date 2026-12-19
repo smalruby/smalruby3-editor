@@ -85,6 +85,7 @@ class KoshienMockPanel extends React.Component {
         if (!this.props.visible) return null;
         return (
             <KoshienMockPanelComponent
+                inLesson={this.props.inLesson}
                 snapshot={this.state.snapshot}
                 onClose={this.props.onClose}
                 onGreenFlag={this.handleGreenFlag}
@@ -95,6 +96,7 @@ class KoshienMockPanel extends React.Component {
 }
 
 KoshienMockPanel.propTypes = {
+    inLesson: PropTypes.bool,
     intl: PropTypes.object,
     onClose: PropTypes.func.isRequired,
     onOpen: PropTypes.func.isRequired,
@@ -108,7 +110,15 @@ KoshienMockPanel.propTypes = {
     }).isRequired,
 };
 
+// A lesson is open, or being opened: the koshien challenges add the extension
+// (and so open the panel) while the challenge is still pending.
+const isInLesson = (state) => {
+    const lessonMode = state.scratchGui.lessonMode;
+    return Boolean(lessonMode && (lessonMode.challengeId || lessonMode.pendingChallengeId));
+};
+
 const mapStateToProps = (state) => ({
+    inLesson: isInLesson(state),
     visible: state.scratchGui.koshienMockPanel.visible,
 });
 
@@ -117,6 +127,6 @@ const mapDispatchToProps = (dispatch) => ({
     onClose: () => dispatch(closeKoshienMockPanel()),
 });
 
-export { KoshienMockPanel };
+export { KoshienMockPanel, mapStateToProps };
 
 export default RubyToBlocksConverterHOC(injectIntl(connect(mapStateToProps, mapDispatchToProps)(KoshienMockPanel)));

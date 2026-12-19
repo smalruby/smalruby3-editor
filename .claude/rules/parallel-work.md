@@ -23,6 +23,9 @@ unit テスト全体を 4 ワーカーで流し（約 4.3 GB）、同時に別�
   scratch-vm の tap も関係するファイルだけ。
 - **サブエージェントに頼むときは、上の 2 つ（関係するテストだけ・重いものを重ねない）を指示に書く。**
   エージェントは親の状況を知らないので、書かないと全体を流しがち。
+- **サブエージェントに worktree を作らせるときは、`bin/autopilot-worktree create --name <名前> ...` を使うよう指示に書く**
+  （素の `git worktree add` は node_modules が無く、テストを流せない・`.claude/rules/working-practices.md`）。
+  テストを足したら、実装の前に流して落ちることを確かめるよう（RED）も書く。
 
 ## 重い処理の一覧
 

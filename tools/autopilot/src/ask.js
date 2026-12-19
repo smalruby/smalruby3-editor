@@ -63,17 +63,19 @@ function tokenFile(port) {
 }
 
 /**
- * daemon の `POST /questions` に送る。
+ * daemon の `POST /questions` に送る。ほかの口（`tools/autopilot/bin/release-ai-redo` の `POST /release-check/ai-redo`・#3944）も
+ * `opts.path` で同じ形で送る（合言葉の付け方を 1 か所にする）。
  * @param {number} port
  * @param {object} body
+ * @param {{path?:string, timeout?:number}} [opts] path はクエリを含めてよい。timeout は ms（既定 10 秒）
  * @returns {Promise<{status:number, body:object}>}
  */
-function postToDaemon(port, body) {
+function postToDaemon(port, body, opts = {}) {
     const token = fs.readFileSync(tokenFile(port), 'utf8').trim();
     const data = JSON.stringify(body);
     return new Promise((resolve, reject) => {
         const req = http.request({
-            host: '127.0.0.1', port, path: '/questions', method: 'POST', timeout: 10000,
+            host: '127.0.0.1', port, path: opts.path || '/questions', method: 'POST', timeout: opts.timeout || 10000,
             headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(data), 'x-autopilot-token': token },
         }, (res) => {
             let raw = '';
@@ -177,4 +179,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { parseAskArgs, ask, main, tokenFile, DEFAULT_PORT };
+module.exports = { parseAskArgs, ask, main, tokenFile, postToDaemon, DEFAULT_PORT };

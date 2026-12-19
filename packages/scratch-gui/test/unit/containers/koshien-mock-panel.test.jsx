@@ -3,7 +3,7 @@ import '@testing-library/jest-dom';
 import { fireEvent, render, waitFor } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
-import { KoshienMockPanel } from '../../../src/containers/koshien-mock-panel.jsx';
+import { KoshienMockPanel, mapStateToProps } from '../../../src/containers/koshien-mock-panel.jsx';
 
 const makeVm = (order = []) => ({
     runtime: { on: jest.fn(), removeListener: jest.fn() },
@@ -54,5 +54,30 @@ describe('KoshienMockPanel (container)', () => {
         const { getByTestId } = renderPanel({ vm, targetCodeToBlocks: jest.fn() });
         fireEvent.click(getByTestId('koshien-mock-panel-stop-all'));
         expect(vm.stopAll).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('KoshienMockPanel (container) mapStateToProps', () => {
+    const state = (lessonMode) => ({ scratchGui: { koshienMockPanel: { visible: true }, lessonMode } });
+
+    test('レッスンの外では inLesson は false', () => {
+        expect(mapStateToProps(state({ challengeId: null, pendingChallengeId: null })).inLesson).toBe(false);
+    });
+
+    test('チャレンジを開いているときは inLesson は true', () => {
+        expect(mapStateToProps(state({ challengeId: 'koshien-l1-connect', pendingChallengeId: null })).inLesson).toBe(
+            true,
+        );
+    });
+
+    test('チャレンジを開く途中（準備で拡張機能が入ってパネルが開くとき）も inLesson は true', () => {
+        expect(mapStateToProps(state({ challengeId: null, pendingChallengeId: 'koshien-l1-connect' })).inLesson).toBe(
+            true,
+        );
+    });
+
+    test('inLesson をパネルに渡す', () => {
+        const { getByTestId } = renderPanel({ vm: makeVm(), targetCodeToBlocks: jest.fn(), inLesson: true });
+        expect(getByTestId('koshien-mock-panel')).toHaveAttribute('data-placement', 'lesson');
     });
 });
