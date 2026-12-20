@@ -996,7 +996,8 @@ async function listMergedPullRequests(repo, q, token, deps = {}) {
     for (let page = 0; page < maxPages; page++) {
         const args = ['api', 'graphql', '-f', `query=${query}`, '-f', `q=${search}`];
         if (after) args.push('-f', `after=${after}`);
-        // search は別枠の上限。ここで上限に当たっても、読み取りのトークン全体を「使い切り」にしない
+        // GraphQL の search は GraphQL の点数を使い、search の二次の上限にも当たりうる。週 1 回の材料のために
+        // 読み取りのトークン全体を 1 時間「使い切り」にしないよう、渡したトークンだけで流す（落ちたら決まった文案で作る）
         const raw = await ghFn(args, { token, caller: 'listMergedPullRequests', exactToken: true });
         const res = JSON.parse(String(raw || '{}'));
         const s = (res.data && res.data.search) || {};
