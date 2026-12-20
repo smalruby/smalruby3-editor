@@ -104,6 +104,44 @@ describe('DnclProjectModeSync', () => {
         expect(p.onOpenJapanese).not.toHaveBeenCalled();
     });
 
+    test('印のある作品を開こうとして日本語にできなかったら（日本語で書いていない）、印を消す', () => {
+        const vm = makeVm();
+        const p = props();
+        const { rerender } = render(<DnclProjectModeSync vm={vm} {...p} />);
+        vm.runtime.extensionStorage = marked();
+        vm.runtime.emit('PROJECT_LOADED');
+        expect(p.onOpenJapanese).toHaveBeenCalledTimes(1);
+        // 日本語のタブへ移り、日本語にできずにコードタブ（またはルビータブ）へ戻る
+        rerender(<DnclProjectModeSync vm={vm} {...p} japaneseTabActive />);
+        expect(hasJapaneseModeMark(vm.runtime)).toBe(true);
+        rerender(<DnclProjectModeSync vm={vm} {...p} japaneseTabActive={false} />);
+        expect(hasJapaneseModeMark(vm.runtime)).toBe(false);
+    });
+
+    test('印のある作品を日本語で開けたら、あとで日本語のタブを離れても印は残す', () => {
+        const vm = makeVm();
+        const p = props();
+        const { rerender } = render(<DnclProjectModeSync vm={vm} {...p} />);
+        vm.runtime.extensionStorage = marked();
+        vm.runtime.emit('PROJECT_LOADED');
+        rerender(<DnclProjectModeSync vm={vm} {...p} japaneseTabActive />);
+        rerender(<DnclProjectModeSync vm={vm} {...p} japaneseTabActive dnclMode />);
+        // コードタブへ移っても、日本語で書いているあいだは印を残す
+        rerender(<DnclProjectModeSync vm={vm} {...p} japaneseTabActive={false} dnclMode />);
+        expect(hasJapaneseModeMark(vm.runtime)).toBe(true);
+    });
+
+    test('日本語で書いたまま開こうとして日本語にできなかったら、日本語のままなので印は残す', () => {
+        const vm = makeVm();
+        const p = props({ dnclMode: true });
+        const { rerender } = render(<DnclProjectModeSync vm={vm} {...p} />);
+        vm.runtime.extensionStorage = marked();
+        vm.runtime.emit('PROJECT_LOADED');
+        rerender(<DnclProjectModeSync vm={vm} {...p} japaneseTabActive />);
+        rerender(<DnclProjectModeSync vm={vm} {...p} japaneseTabActive={false} />);
+        expect(hasJapaneseModeMark(vm.runtime)).toBe(true);
+    });
+
     test('外したあとは、読みこみに反応しない', () => {
         const vm = makeVm();
         const p = props();

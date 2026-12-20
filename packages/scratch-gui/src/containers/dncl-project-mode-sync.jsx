@@ -41,11 +41,29 @@ const DnclProjectModeSync = ({
         prevDnclModeRef.current = dnclMode;
     }, [vm, dnclMode]);
 
+    // 印のある作品を開いて日本語のタブへ移ろうとしたが、日本語にできずに日本語のタブを離れた（日本語で書いていない）ら、
+    // 印を消す。日本語にできないブロックのある作品が、ふつうのモードで直して保存したあとも、開くたびに日本語のタブへ
+    // 移ろうとして段を出し続けないようにする。日本語で書いたまま（コードタブの通知が残る）なら、印は残す。
+    const openingRef = useRef(false);
+    const prevTabActiveRef = useRef(japaneseTabActive);
+    useEffect(() => {
+        const leftJapaneseTab = prevTabActiveRef.current && !japaneseTabActive;
+        prevTabActiveRef.current = japaneseTabActive;
+        if (!openingRef.current) return;
+        if (dnclMode) {
+            openingRef.current = false;
+        } else if (leftJapaneseTab) {
+            openingRef.current = false;
+            setJapaneseModeMark(vm && vm.runtime, false);
+        }
+    }, [vm, dnclMode, japaneseTabActive]);
+
     useEffect(() => {
         if (!vm || !vm.runtime) return () => {};
         const runtime = vm.runtime;
         const handleLoaded = () => {
             const state = stateRef.current;
+            openingRef.current = false;
             const marked = hasJapaneseModeMark(runtime);
             if (
                 shouldOpenJapaneseTab({
@@ -57,6 +75,7 @@ const DnclProjectModeSync = ({
                     japaneseTabActive: state.japaneseTabActive,
                 })
             ) {
+                openingRef.current = true;
                 state.onOpenJapanese();
                 return;
             }
