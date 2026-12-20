@@ -17,6 +17,7 @@ import { openClassroomModal } from '../../reducers/classroom';
 import { selectHandyFeaturesLocked, toggleHandyFeaturesActions } from '../../reducers/textbook-layout.js';
 import { MenuItem } from '../menu/menu.jsx';
 import check from './check.svg';
+import menuBarStyles from './menu-bar.css';
 import styles from './settings-menu.css';
 
 // スマホのドロワー（mobile-drawer.jsx）も同じ文言を使う。
@@ -44,10 +45,6 @@ const messages = defineMessages({
         id: 'gui.textbookLayout.handyFeaturesLocked',
     },
 });
-
-// 押せない項目は、メニューのほかの押せないもの（.disabled）と同じく不透明度 0.5 にする
-// （docs/design-system/components/menus.md）。押しても何もせず、メニューも閉じない。
-const DISABLED_STYLE = { opacity: 0.5, cursor: 'default' };
 
 // The check sits in a box as wide as the icons of the other items, so the words line up.
 const CheckSlot = ({ checked }) => (
@@ -99,10 +96,12 @@ const TextbookSettingsItems = ({
         onResetDisplay();
     }, [handyFeaturesLocked, intl, onRequestClose, onResetDisplay, onResetKeptForBackpack]);
 
-    // 押せないあいだは、ホバーのツールチップ（title）で理由を出す（アラートは出さない）
+    // 押せないあいだは、メニューのほかの押せない項目（menu-bar.jsx の <MenuItem className={styles.disabled}>）と
+    // 同じ形にする: <li> に .disabled（不透明度 0.5）と、理由のツールチップ（title）を付ける
+    // （docs/design-system/components/menus.md）。押しても何もせず、メニューも閉じない。アラートは出さない。
     const lockedProps = {
         'aria-disabled': true,
-        style: DISABLED_STYLE,
+        className: menuBarStyles.disabled,
         title: intl.formatMessage(messages.handyFeaturesLocked),
     };
 
@@ -112,13 +111,9 @@ const TextbookSettingsItems = ({
                 analyticsId="settings_handy_features"
                 closeOnClick={!handyFeaturesLocked}
                 onClick={handleToggle}
+                {...(handyFeaturesLocked ? lockedProps : {})}
             >
-                <div
-                    className={styles.option}
-                    data-testid="settings-handy-features"
-                    aria-checked={handyFeatures}
-                    {...(handyFeaturesLocked ? lockedProps : {})}
-                >
+                <div className={styles.option} data-testid="settings-handy-features" aria-checked={handyFeatures}>
                     <CheckSlot checked={handyFeatures} />
                     <FormattedMessage {...messages.handyFeatures} />
                 </div>
