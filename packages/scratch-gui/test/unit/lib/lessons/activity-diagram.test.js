@@ -1276,3 +1276,56 @@ describe('wrapText (a comparison is not cut after its symbol)', () => {
         expect(wrapText('[A = 1]', GUARD, SMALL_FONT_SIZE)).toEqual(['[A = 1]']);
     });
 });
+
+describe('wrapText (characters that do not start a line)', () => {
+    const GUARD = 110;
+    // 行の頭に置かない字（行頭禁則）
+    const NO_START = [
+        'ー',
+        '々',
+        'ぁ',
+        'っ',
+        'ゃ',
+        'ょ',
+        'ァ',
+        'ッ',
+        'ャ',
+        'ョ',
+        'ヶ',
+        '、',
+        '。',
+        '）',
+        '」',
+        '』',
+        '】',
+        ']',
+    ];
+
+    test('ja-Hira ctrl-l1-threshold: the long-vowel mark does not start a line', () => {
+        expect(wrapText('[せきがいせんセンサー (A4)の あたい > 250]', GUARD, SMALL_FONT_SIZE)).toEqual([
+            '[せきがいせんセン',
+            'サー (A4)の あたい',
+            '> 250]',
+        ]);
+    });
+
+    test.each(NO_START)('never starts a line with "%s"', (ch) => {
+        for (let width = 30; width <= 200; width += 5) {
+            const lines = wrapText(`[あいうえおかきくけこ${ch}さしすせそ${ch}たちつてと]`, width, SMALL_FONT_SIZE);
+            expect(lines.join('')).toBe(`[あいうえおかきくけこ${ch}さしすせそ${ch}たちつてと]`);
+            lines.slice(1).forEach((line) => {
+                expect(line.startsWith(ch)).toBe(false);
+                expect(line.startsWith(' ')).toBe(false);
+            });
+        }
+    });
+
+    test('a run of characters that do not start a line moves together', () => {
+        // 「ッー」の前で折る（どちらも行の頭に置かない）
+        const lines = wrapText('[あいうえおかきくけッーさし]', GUARD, SMALL_FONT_SIZE);
+        lines.slice(1).forEach((line) => {
+            expect(NO_START.includes(Array.from(line)[0])).toBe(false);
+        });
+        expect(lines.join('')).toBe('[あいうえおかきくけッーさし]');
+    });
+});

@@ -81,9 +81,26 @@ const breakableSpace = (text) => {
     return -1;
 };
 
+// 行の頭に置かない字（行頭禁則）。字の境で折るときに、これが次の行の頭に来るなら、前の行の最後の字も
+// いっしょに送る。ひらがなで読む子には、「センサ」「ー」のように折ると別の語に見えるため
+const NO_LINE_START = new Set(
+    Array.from(
+        'ー々ゝゞヽヾぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ、。，．,.・：；:;！？!?）」』】〕〉》］｝)]}',
+    ),
+);
+
+// 字の境で折るときの、前の行に残す字の数（line の字の列のうち先頭から）。次の行の頭（chars[cut]、
+// 最後まで残すときは次の字 next）が行頭禁則の字なら、前の行の字を 1 つずつ次の行へ送る。前の行には 1 字は残す
+const charBreak = (chars, next) => {
+    let cut = chars.length;
+    while (cut > 1 && NO_LINE_START.has(cut === chars.length ? next : chars[cut])) cut--;
+    return cut;
+};
+
 /**
  * 文を幅に収まるように行に分ける（日本語はどこでも、英語はできるだけ空白で切る）。
- * 比べる・計算する記号と、その右の値は同じ行に残す。行の頭に空白を残さない。
+ * 比べる・計算する記号と、その右の値は同じ行に残す。行の頭に空白と、長音記号・小さい字・くり返しの記号・
+ * 句読点・閉じかっこ（行頭禁則の字）を置かない。
  * @param {string} text - 文。
  * @param {number} maxWidth - 1 行の幅の上限。
  * @param {number} [size] - 字の大きさ。
@@ -102,8 +119,10 @@ export const wrapText = (text, maxWidth, size = FONT_SIZE) => {
                 lines.push(line.slice(0, space));
                 line = line.slice(space + 1);
             } else {
-                lines.push(line);
-                line = '';
+                const chars = Array.from(line);
+                const cut = charBreak(chars, ch);
+                lines.push(chars.slice(0, cut).join('').trimEnd());
+                line = chars.slice(cut).join('').trimStart();
             }
             width = textWidth(line, size);
             if (line === '' && ch === ' ') return;
