@@ -75,6 +75,8 @@ const PERSONA_QUESTIONS = [
  * そのあとの直しが画面に触れていない観点に worker が書く。確認ページはこの観点の答えを初めから OK で埋める。
  */
 const CARRY_OVER_LINE_RE = /^\s*[-*]\s*引き継ぎ\s*[:：]\s*round\s*(\d{1,3})\s*で\s*OK\b.*$/i;
+/** 人間が「解決済み・次から聞かない」にした観点の引き継ぎの行の終わり（#4564・{@link carryOverLine}） */
+const RESOLVED_CARRY_SUFFIX = '（解決済み・次から聞かない）';
 
 /** 観点の本文の問いの行: `- 問い（先生・操作性・分かる）: <問い>` */
 const PERSONA_LINE_RE = /^\s*[-*]\s*問い[（(]\s*(先生|生徒)\s*・\s*([^）)]+?)\s*[）)]\s*[:：]\s*(.+?)\s*$/;
@@ -518,7 +520,20 @@ function isHumanReleaseRound(round, endRound = null, startRound = 1) {
  * @param {number} fromRound 人間が OK と答えた round
  * @returns {string}
  */
-function carryOverLine(fromRound) { return `- 引き継ぎ: round ${fromRound} で OK`; }
+function carryOverLine(fromRound, opts = {}) {
+    return `- 引き継ぎ: round ${fromRound} で OK${opts && opts.resolved ? RESOLVED_CARRY_SUFFIX : ''}`;
+}
+
+/**
+ * 引き継ぎの行が、人間が「解決済み・次から聞かない」にした観点か（純粋関数・#4564）。
+ * worker は、前の round で人間が解決済みにした観点（{@link previousHumanAnswers} の `resolved`）に
+ * `carryOverLine(R, {resolved:true})` を書く。確認ページはこの観点を「引き継ぎ・解決済み」の欄に畳む。
+ * @param {string} body 観点の本文（行 1 つでもよい）
+ * @returns {boolean}
+ */
+function isResolvedCarryOver(body) {
+    return String(body || '').split('\n').some((line) => CARRY_OVER_LINE_RE.test(line) && line.includes(RESOLVED_CARRY_SUFFIX));
+}
 
 /**
  * 観点の本文の引き継ぎの行を読む（純粋関数・#3888）。無ければ null。
@@ -798,7 +813,12 @@ function normalizeReleaseReviewBody(body) {
         // 2 回目からの確認ページは、観点ごとに 3 つの観点（機能性・安全性・操作性）でも判定する（#3418）
         const aspects = normalizeAspects(r.aspects, r.verdict);
         if (aspects.error) return { ok: false, error: aspects.error };
-        results.push(aspects.value ? { id: r.id, verdict: r.verdict, note, aspects: aspects.value } : { id: r.id, verdict: r.verdict, note });
+        // 人間が「解決済み・次から聞かない」にした観点（#4564）。OK の観点だけに付けられる
+        if (r.resolved != null && typeof r.resolved !== 'boolean') return { ok: false, error: 'results[].resolved must be a boolean' };
+        if (r.resolved && r.verdict !== 'ok') return { ok: false, error: 'results[].resolved needs verdict ok' };
+        const out = aspects.value ? { id: r.id, verdict: r.verdict, note, aspects: aspects.value } : { id: r.id, verdict: r.verdict, note };
+        if (r.resolved) out.resolved = true;
+        results.push(out);
     }
     if (body.comment != null && typeof body.comment !== 'string') return { ok: false, error: 'comment must be a string' };
     const comment = String(body.comment || '').replace(/\r\n?/g, '\n').trim();
@@ -877,7 +897,8 @@ function renderReleaseReviewComment({ round, results, comment, login, decisions,
     for (const r of results || []) {
         const mark = { ok: '✅', ng: '❌', na: '—' };
         const as = r.aspects ? PERSONA_ASPECTS.filter((a) => r.aspects[a.key]).map((a) => `${a.label} ${mark[r.aspects[a.key]] || ''}`) : [];
-        lines.push(`- **${r.id}**: ${r.verdict === 'ng' ? '❌ NG' : '✅ OK'}${as.length ? `（${as.join('・')}）` : ''}`);
+        lines.push(`- **${r.id}**: ${r.verdict === 'ng' ? '❌ NG' : '✅ OK'}${as.length ? `（${as.join('・')}）` : ''}`
+            + (r.resolved ? ' 🗂 解決済み（次から聞かない）' : ''));
         if (r.note) for (const l of r.note.split('\n')) lines.push(`  > ${l}`);
     }
     if (ds.length) {
@@ -916,6 +937,86 @@ function parseReleaseReview(body) {
     } catch (e) {
         return null;
     }
+}
+
+/**
+ * 前の人間の回の答え（純粋関数・#4564）。いまの round より前の人間の回（{@link isHumanReleaseRound}）の、人間の結果
+ * （モニター・確認ページ。AI の回の結果は入れない）を round の順に読む。同じ round に結果が 2 つあれば新しいほう。
+ * - `decisions`: 決定待ちの番号ごとの、いちばん新しい答え（確認ページの初めの値にする・{@link draftReleasePageData}）
+ * - `points`: 観点ごとの答え（題はその round の観点のコメントから）。worker は観点の本文を書く前に、`note` で決まった小問を読む
+ * - `resolved`: 人間が「解決済み・次から聞かない」にした観点。次の round では {@link carryOverLine} の `resolved` で引き継ぐ
+ * @param {Array<object>} comments トラッカーの会話コメント
+ * @param {number} round いまの round
+ * @returns {{rounds:number[], lastRound:(number|null),
+ *   points:Array<{round:number, id:string, title:string, verdict:string, note:string, resolved:boolean}>,
+ *   decisions:Object<string, {round:number, title:string, choice:string, alternative:string, note:string}>,
+ *   resolved:Array<{round:number, id:string, title:string, note:string}>}}
+ */
+function previousHumanAnswers(comments, round) {
+    const endRound = aiReleaseEndRound(comments);
+    const startRound = aiReleaseStartRound(comments);
+    const checks = roundsOf(comments, CHECK_RE);
+    const byRound = new Map();
+    for (const x of roundsOf(comments, REVIEW_RE)) {
+        if (!(x.round < round) || !isHumanReleaseRound(x.round, endRound, startRound)) continue;
+        if (reviewSourceOf(x.comment.body) === 'ai') continue;
+        const review = parseReleaseReview(x.comment.body);
+        if (review) byRound.set(x.round, review);
+    }
+    const rounds = [...byRound.keys()].sort((a, b) => a - b);
+    const out = { rounds, lastRound: rounds.length ? rounds[rounds.length - 1] : null, points: [], decisions: {}, resolved: [] };
+    for (const r of rounds) {
+        const review = byRound.get(r);
+        const c = checks.filter((x) => x.round === r).pop();
+        const titles = new Map(c ? parseReleaseCheckPoints(c.comment.body).map((p) => [p.id, p.title]) : []);
+        for (const x of review.results) {
+            if (!x || typeof x.id !== 'string') continue;
+            const p = { round: r, id: x.id, title: titles.get(x.id) || '', verdict: String(x.verdict || ''), note: String(x.note || ''),
+                resolved: x.resolved === true && x.verdict === 'ok' };
+            out.points.push(p);
+            if (p.resolved) out.resolved.push({ round: r, id: p.id, title: p.title, note: p.note });
+        }
+        for (const d of review.decisions || []) {
+            if (!d || typeof d.id !== 'string' || !/^D\d+$/.test(d.id) || !DECISION_CHOICES.includes(d.choice)) continue;
+            out.decisions[d.id] = { round: r, title: String(d.title || ''), choice: d.choice,
+                alternative: String(d.alternative || ''), note: String(d.note || '') };
+        }
+    }
+    return out;
+}
+
+/** 観点の本文で人間に判断を求める言い方（{@link carryOverProblems}） */
+const ASK_AGAIN_RE = /(決めて|選んで|答えて)(ください|ほしい)|人間の判断\s*[:：]/;
+
+/**
+ * 観点のコメントを書く前の検査（純粋関数・#4564）。前の人間の回で決まったことを、次の round で聞き直していないかを見る。
+ * - `resolvedNotCarried`: 人間が「解決済み・次から聞かない」にした観点（題が同じもの）に、引き継ぎの行が無い
+ * - `reaskedDecisions`: 前の人間の回で答えた決定待ち（D<n>）を、引き継いでいない観点の行で、判断を求める言い方で聞いている
+ * worker は観点のコメントを書く前にこれで確かめ、どちらも空になるまで直す（決まったことは `- 決まったこと:` の行で短く書く）。
+ * @param {Array<{id:string, title:string, body:string}>} points {@link parseReleaseCheckPoints} の結果
+ * @param {({resolved?:object[], decisions?:object}|null)} prev {@link previousHumanAnswers}
+ * @returns {{resolvedNotCarried:Array<{id:string, title:string, round:number}>,
+ *   reaskedDecisions:Array<{id:string, decision:string, round:number}>}}
+ */
+function carryOverProblems(points, prev) {
+    const out = { resolvedNotCarried: [], reaskedDecisions: [] };
+    if (!prev) return out;
+    const norm = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+    const resolved = new Map((prev.resolved || []).map((r) => [norm(r.title), r]));
+    for (const p of points || []) {
+        const carried = parseCarryOver(p.body) != null;
+        const r = resolved.get(norm(p.title));
+        if (r && norm(p.title) && !carried) out.resolvedNotCarried.push({ id: p.id, title: p.title, round: r.round });
+        if (carried) continue;
+        for (const line of String(p.body || '').split('\n')) {
+            if (!ASK_AGAIN_RE.test(line)) continue;
+            for (const m of line.matchAll(/\bD(\d+)\b/g)) {
+                const a = prev.decisions && prev.decisions[`D${m[1]}`];
+                if (a) out.reaskedDecisions.push({ id: p.id, decision: `D${m[1]}`, round: a.round });
+            }
+        }
+    }
+    return out;
 }
 
 /**
@@ -1182,6 +1283,10 @@ module.exports = {
     aiReleaseEndRound,
     aiReleaseSummary,
     carryOverLine,
+    isResolvedCarryOver,
+    RESOLVED_CARRY_SUFFIX,
+    previousHumanAnswers,
+    carryOverProblems,
     parseCarryOver,
     isValidCarryOver,
     CARRY_OVER_LINE_RE,
