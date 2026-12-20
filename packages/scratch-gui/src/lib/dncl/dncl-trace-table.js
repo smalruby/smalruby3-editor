@@ -109,10 +109,16 @@ const dnclTraceTable = (records, { lineText, targetId = null, maxRows = DEFAULT_
     const emit = (row) => {
         if (rows.length >= maxRows) {
             truncated = true;
-            return;
+            return null;
         }
-        rows.push({ ...row, values: new Map(state) });
+        const emitted = { ...row, values: new Map(state) };
+        rows.push(emitted);
+        return emitted;
     };
+    // The table without a loop: the row of the line that ran last, and that line.
+    let lineRow = null;
+    let lastLine = null;
+    let lineBlocks = new Set();
     // What decided a value in a row: the line of its last change, and the value before the row.
     const applyChange = (row, change, line = null) => {
         const key = variableKey(change);
@@ -159,14 +165,31 @@ const dnclTraceTable = (records, { lineText, targetId = null, maxRows = DEFAULT_
             continue;
         }
         if (mode === 'line') {
+            // The statements of one line (`a ← 1, b ← 2`) are one row: the blocks of the line that
+            // ran one after another. The line run again (a function called twice, a block of the line
+            // that runs again) is a new row.
+            const sameLine = lineRow !== null && r.jaLine && lastLine === r.jaLine && !lineBlocks.has(r.blockId);
+            if (!sameLine) lineBlocks = new Set();
+            lineBlocks.add(r.blockId);
+            lastLine = r.jaLine || null;
             const outputs = PRINT_OPCODES.has(r.opcode) ? [formatTraceValue(r.inputs && r.inputs.TEXT)] : [];
-            if ((r.changes || []).length === 0 && outputs.length === 0) continue;
+            if ((r.changes || []).length === 0 && outputs.length === 0) {
+                if (!sameLine) lineRow = null;
+                continue;
+            }
+            if (sameLine) {
+                for (const change of r.changes || []) applyChange(lineRow, change, r.jaLine);
+                lineRow.values = new Map(state);
+                lineRow.outputs.push(...outputs);
+                if (outputs.length > 0) lineRow.outputLine = r.jaLine;
+                continue;
+            }
             const row = newRow({ kind: 'line', text: r.jaLine ? lineLabel(r.jaLine) : '' });
             row.line = r.jaLine || null;
-            for (const change of r.changes) applyChange(row, change, r.jaLine || null);
+            for (const change of r.changes || []) applyChange(row, change, r.jaLine || null);
             row.outputs = outputs;
             if (outputs.length > 0) row.outputLine = r.jaLine || null;
-            emit(row);
+            lineRow = emit(row);
             continue;
         }
         if (loopLines.has(r.jaLine)) {
