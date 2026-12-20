@@ -5636,12 +5636,14 @@ const tmLesson1 = defineLesson({
         },
         // 3 なおそう: 手をかくしたら AI は何と言う？ 予想してから確かめると、知っている 2 種類のどちらかを言ってしまう。
         // Teachable Machine に「なし」（手の無い写真）のクラスを足して学習し直し、新しいモデルの URL に入れかえて、なしを
-        // 受け取ったら「手を見せてね」と言う。直すのはプログラムではなく学習のデータ
+        // 受け取ったら「手を見せてね」と言う。直すのはプログラムではなく学習のデータ。
+        // 2 の答え（見本のモデルの URL）で始め、旗を押せばすぐ見分けが動くようにする（空の作品だとヒント 2 で止まる・#4355）。
+        // URL を自分のモデルに入れかえるのはヒント 2 で案内する
         {
             id: 'tm-l1-fix',
             card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EVENTS },
             task: challengeMessage('tm-l1-fix', 'task'),
-            setup: TM_START,
+            setup: { ...TM_START, code: TM_TWO },
             allowedBlocks: TM_PALETTE,
             steps: withTitles('tm-l1-fix', [
                 // 予想 → 実行 → 照らし合わせ（いまのプログラムを動かして手をかくす）
