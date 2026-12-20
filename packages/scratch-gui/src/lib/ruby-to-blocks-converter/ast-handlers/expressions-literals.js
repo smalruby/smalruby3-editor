@@ -58,9 +58,11 @@ const ExpressionsLiterals = {
             if (Array.isArray(value) || !this._isNumberOrStringOrBlock(value)) {
                 throw this._wrongInstructionError(node);
             }
-            // A number is a part of the text: `"#{1}"` is the string "1".
+            // A number is a part of the text: `"#{1}"` is the string "1", and `"#{1.0}"` is "1.0" as Ruby makes it.
             if (this._isNumber(value)) {
-                pushText(String(this._isPrimitive(value) ? value.value : value));
+                const number = this._isPrimitive(value) ? value.value : value;
+                const isWholeFloat = this._isPrimitive(value) && value.type === 'float' && Number.isInteger(number);
+                pushText(isWholeFloat ? `${number}.0` : String(number));
                 return;
             }
             parts.push({ value });

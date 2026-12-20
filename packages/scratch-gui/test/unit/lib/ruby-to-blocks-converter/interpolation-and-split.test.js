@@ -91,6 +91,27 @@ describe('RubyToBlocksConverter/the interpolation of a string', () => {
         }
     });
 
+    // A text block with `#{` in it is not an interpolation: it comes back escaped, and stays a text.
+    test.each([['say("\\#{@x}")'], ['say("a\\#@x\\#$y")'], ['@b = "\\#{1}:\\#{2}"']])(
+        'the text %s with #{ in it comes back escaped',
+        async (code) => {
+            const { target, converter } = setup();
+            await expectRoundTrip(converter, target, code);
+        },
+    );
+
+    test('a text block with #{ in it is a text, not a join', async () => {
+        const { ok, trees } = await convert('say("\\#{@x}")');
+        expect(ok).toBe(true);
+        expect(trees[0].inputs.MESSAGE).toEqual({ ...text('#{@x}') });
+    });
+
+    test('a float in #{} is the text Ruby makes of it', async () => {
+        const { ok, trees } = await convert('say("#{1.0}:#{2.5}:#{3}")');
+        expect(ok).toBe(true);
+        expect(trees[0].inputs.MESSAGE).toEqual(text('1.0:2.5:3'));
+    });
+
     test('two statements in #{} are the wrong instruction', async () => {
         const code = 'say("#{@x; @y}")';
         const { ok, errors } = await convert(code);

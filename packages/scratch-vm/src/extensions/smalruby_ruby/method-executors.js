@@ -78,8 +78,12 @@ const executeStringMethod = (args, util, setReturnValue) => {
                 // The items are joined with a space, the form the array methods read. They are also kept
                 // on the thread, so `[n]` of the return value takes the n-th item even when an item has a
                 // space in it (issue #4461).
+                // As Ruby: " " splits at the runs of white space and skips them at both ends, and the
+                // empty items at the end are dropped ("a:b::".split(":") is ["a", "b"]).
                 const separator = String(arg1 === undefined ? ' ' : arg1);
-                const items = string === '' ? [] : string.split(separator);
+                const items =
+                    separator === ' ' ? string.trim().split(/\s+/) : string === '' ? [] : string.split(separator);
+                while (items.length > 0 && items[items.length - 1] === '') items.pop();
                 result = items.join(' ');
                 if (util.thread) util.thread._smalrubyReturnItems = { value: result, items };
                 break;

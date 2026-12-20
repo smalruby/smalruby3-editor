@@ -257,8 +257,8 @@ export default function (Generator) {
 
     /**
      * A string with `#{...}` from the chain of joins the converter made (each marked `@ruby:interpolation`,
-     * nested to the right: join(x, join(":", y)) is `"#{x}:#{y}"`). A text in the chain is written as it is,
-     * with `#{`, `#@` and `#$` escaped; any other value is written in `#{...}`.
+     * nested to the right: join(x, join(":", y)) is `"#{x}:#{y}"`). A text in the chain is written as it is
+     * (`quote_` escapes `#{`, `#@` and `#$`); any other value is written in `#{...}`.
      * @param {object} block - The outer operator_join block with the mark.
      * @returns {string} The Ruby string.
      */
@@ -270,11 +270,7 @@ export default function (Generator) {
             if (!child) return;
             if (child.opcode === 'text') {
                 const value = String(Generator.getFieldValue(child, 'TEXT') || '');
-                parts.push(
-                    Generator.quote_(value)
-                        .slice(1, -1)
-                        .replace(/#(?=[{@$])/g, '\\#'),
-                );
+                parts.push(Generator.quote_(value).slice(1, -1));
                 return;
             }
             const code = Generator.valueToCode(owner, name, Generator.ORDER_NONE) || '';

@@ -463,11 +463,12 @@ The value of a string, array or hash method (`"ab".reverse`, `"ab" * 3`, `@a.sor
 ### String interpolation and split
 
 - Interpolation `"#{@x}:#{@y}"` becomes "join" blocks nested to the right (`@x` joined with `":"` joined with `@y`). Back to Ruby, it is the interpolation as written.
-  `#{ }` holds one value (two statements such as `#{@a; @b}` are an error on the line). A number alone (`"#{1}"`) becomes the string `"1"`.
+  `#{ }` holds one value (two statements such as `#{@a; @b}` are an error on the line). A number alone (`"#{1}"`) becomes the string `"1"` (`"#{1.0}"` is `"1.0"`). To put `#{` in a text without interpolation, write `"\#{a}"`: it stays `\#` back in Ruby.
   Interpolation in a symbol `:"a#{@x}"`, a regular expression `/a#{@x}/` and a command `` `a#{@x}` `` stays an error on the line.
 - `"8:9".split(":")` becomes the "method" block of a string of the Ruby extension (`split`), read with the "return value" block. Write one separator (`split` alone is an error).
   `[0]` of what it gives (`"10:3".split(":")[0]` is `"10"`) becomes the "method" block `[]` of an array: it takes the n-th item, not the n-th letter.
   `"8:9".split(":")[1].to_i` comes back as written.
+  It splits as Ruby does: the empty items at the end are dropped (`"a:b::".split(":")` gives 2), and `" "` splits at the runs of white space.
 - Put in a variable (`@b = "8:9".split(":")`), it is the items joined with a space (`"8 9"`), not a list.
 
 ```ruby

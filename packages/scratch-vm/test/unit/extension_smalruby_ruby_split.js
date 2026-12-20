@@ -52,3 +52,24 @@ test('[] out of the items is empty', (t) => {
     t.equal(util.thread._smalrubyReturnValue, '');
     t.end();
 });
+
+// Ruby の split に合わせる: 後ろの空の項目は捨てる・区切りが " " なら空白の並びで分けて前後の空白を無視する
+const itemsOf = (receiver, separator) => {
+    const util = makeUtil('smalrubyRuby_returnValue');
+    executeStringMethod({ METHOD: 'split', RECEIVER: receiver, ARG1: separator }, util, setReturnValue);
+    return util.thread._smalrubyReturnItems.items;
+};
+
+test('split drops the empty items at the end, as Ruby does', (t) => {
+    t.same(itemsOf('a:b::', ':'), ['a', 'b']);
+    t.same(itemsOf('a::b', ':'), ['a', '', 'b']);
+    t.same(itemsOf(':a', ':'), ['', 'a']);
+    t.same(itemsOf(':::', ':'), []);
+    t.end();
+});
+
+test('split with " " splits at the runs of white space and skips them at both ends, as Ruby does', (t) => {
+    t.same(itemsOf('  a  b c ', ' '), ['a', 'b', 'c']);
+    t.same(itemsOf('   ', ' '), []);
+    t.end();
+});

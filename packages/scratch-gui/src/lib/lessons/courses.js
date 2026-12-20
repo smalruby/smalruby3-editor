@@ -8378,7 +8378,7 @@ const koshienRubyLesson3 = defineLesson({
     challenges: [
         koshienRubyChallenge({
             id: 'koshien-ruby-l3-join',
-            card: { category: CATEGORIES.OPERATORS, main: CATEGORIES.EXTENSIONS },
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
             steps: [
                 krRuby('"3" + "4"   # => "34"\n3 + 4       # => 7\n', '"3" + "4"\n3 + 4\n'),
                 krRuby(`${KOSHIEN_RIGHT_BY_JOIN}\n`),
@@ -8392,7 +8392,7 @@ const koshienRubyLesson3 = defineLesson({
         }),
         koshienRubyChallenge({
             id: 'koshien-ruby-l3-split',
-            card: { category: CATEGORIES.OPERATORS, main: CATEGORIES.EXTENSIONS },
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
             steps: [
                 krRuby(
                     'koshien.goal.split(":")[0]        # => "8"\nkoshien.goal.split(":")[1]        # => "9"\n',
