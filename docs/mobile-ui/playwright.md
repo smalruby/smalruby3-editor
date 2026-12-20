@@ -154,6 +154,7 @@ active 状態は `[data-active="true"]` 属性で表現される。
 | data-testid                  | 要素 | 役割                     |
 | ---------------------------- | ---- | ------------------------ |
 | `mobile-orientation-gate`    | div  | 縦持ち警告オーバーレイ   |
+| `mobile-orientation-gate-dismiss` | button | 「このまま使う」（そのタブのあいだ出さない） |
 
 ### 3.8 MobilePaintToolbarToggle (`mobile-paint-toolbar-toggle.jsx`)
 
