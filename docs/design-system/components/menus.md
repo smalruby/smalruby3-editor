@@ -11,7 +11,7 @@
 | ふつう | 文字 白・余白 `0 0.25rem`（ファイルのまとまりの中は `0 0.75rem`・間 0.25rem） | `$color-surface` | 一致（余白 0 12px） |
 | ホバー（`.hoverable:hover`） | 地 `$ui-black-transparent` | `$color-border`（同じ値。意味は「暗く重ねる」） | 一致（`rgba(0, 0, 0, 0.15)`） |
 | 選ばれた（`.active`。メニューを開いている間） | 地 `$ui-black-transparent` | 同上 | 一致 |
-| 押せない（`.disabled`） | 不透明度 0.5。`<li>`（`MenuItem` の `className`）に付ける。理由は `<li>` の `title`（ツールチップ）と `aria-disabled` | | （撮っていない） |
+| 押せない（`.disabled`） | 不透明度 0.5。`<li>`（`MenuItem` の `className`）に付ける。押せない理由を出すときは、`<li>` に `title`（ツールチップ）と `aria-disabled` も付ける（設定の「便利な機能を使ってみる」） | | （撮っていない） |
 | 押した・フォーカス | — | | |
 
 ## メニュー（`menu/menu.css`）
