@@ -330,6 +330,23 @@ describe('DnclSourceMap', () => {
             expect([1, 2, 3, 4, 5].map((line) => map.rubyLineToDnclLine(line))).toEqual([1, 1, 1, 2, 3]);
         });
 
+        test('the lines of a long program are matched in their order', () => {
+            // 2100 × 2100 lines are past the pairs `matchLines` compares: a line that is the same at
+            // the same place keeps its Japanese line, and a changed line takes the line above.
+            const lines = Array.from({ length: 2100 }, (_, i) => `@l${i} = ${i}`);
+            const long = new DnclSourceMap(
+                lines.map((_, i) => i + 1),
+                lines.length,
+                { ruby: lines.join('\n') },
+            );
+            const ruby = lines.map((line, i) => (i === 1000 ? '@other = 0' : line)).join('\n');
+            const map = long.forRuby(ruby);
+            expect(map.isOfRuby(ruby)).toBe(true);
+            expect([1, 1000, 1001, 1002, 2100].map((line) => map.rubyLineToDnclLine(line))).toEqual([
+                1, 1000, 1000, 1002, 2100,
+            ]);
+        });
+
         test('a map without the Ruby it was made from has none for another Ruby', () => {
             expect(new DnclSourceMap([1], 1).forRuby('@a = 1')).toBeNull();
         });
