@@ -20,7 +20,8 @@ const LIGHT = 'light';
 
 /**
  * フェーズごとの重さの既定。implement・verify はテスト・ビルド・ブラウザを動かすので重い。
- * 読む・書くだけのフェーズは軽い。ここに無いフェーズは {@link DEFAULT_PHASE_WEIGHT}。
+ * release-check も headless の Playwright でプレビューを確かめるので重い（同時に始まるリリース確認を
+ * 重いの上限で絞る・#4370。人間が「既定で重い」を選んだ）。読む・書くだけのフェーズは軽い。ここに無いフェーズは {@link DEFAULT_PHASE_WEIGHT}。
  */
 const PHASE_WEIGHTS = {
     triage: LIGHT,
@@ -33,6 +34,7 @@ const PHASE_WEIGHTS = {
     'resolve-conflict': LIGHT,
     implement: HEAVY,
     verify: HEAVY,
+    'release-check': HEAVY,
 };
 const DEFAULT_PHASE_WEIGHT = LIGHT;
 
