@@ -66,15 +66,23 @@ const KEYS = { id: 'k1', name: '_hash_h_keys_' };
 const VALUES = { id: 'v1', name: '_hash_h_values_' };
 const LOCAL_KEYS = { id: 'k2', name: '__hash_g_keys__1_' };
 const LOCAL_VALUES = { id: 'v2', name: '__hash_g_values__1_' };
-// `@a` is never made a hash: `@a = [1, 2]` then `@a[:x]`.
+// `@a` is never made a hash: `@a = 5` then `@a[:x]`. `@n` is never set at all: `@n[:x]` (`@n = {}` is forgotten).
 const A_KEYS = { id: 'k3', name: '_hash_a_keys_' };
 const A_VALUES = { id: 'v3', name: '_hash_a_values_' };
+const A_VARIABLE = { id: 'a1', name: 'a', type: '' };
+const N_KEYS = { id: 'k4', name: '_hash_n_keys_' };
+const N_VALUES = { id: 'v4', name: '_hash_n_values_' };
+const N_VARIABLE = { id: 'n1', name: 'n', type: '' };
 
 const listsOf = (...lists) => Object.fromEntries(lists.map((list) => [list.id, { ...list, type: 'list' }]));
 
 const sprite = {
     isStage: false,
-    variables: listsOf(KEYS, VALUES, LOCAL_KEYS, LOCAL_VALUES, A_KEYS, A_VALUES),
+    variables: {
+        ...listsOf(KEYS, VALUES, LOCAL_KEYS, LOCAL_VALUES, A_KEYS, A_VALUES, N_KEYS, N_VALUES),
+        a1: A_VARIABLE,
+        n1: N_VARIABLE,
+    },
     comments: {
         cGet: { text: '@ruby:hash:get:sym' },
         cGetStr: { text: '@ruby:hash:get:str' },
@@ -107,6 +115,15 @@ const sprite = {
         ...hashGet('getStr', { keys: KEYS, values: VALUES, key: 'x', comment: 'cGetStr' }),
         ...hashGet('getLocal', { keys: LOCAL_KEYS, values: LOCAL_VALUES, key: ':x', comment: 'cLocal' }),
         ...hashGet('getA', { keys: A_KEYS, values: A_VALUES, key: ':x', comment: 'cGet' }),
+        ...hashGet('getN', { keys: N_KEYS, values: N_VALUES, key: ':x', comment: 'cGet' }),
+        ...hashGet('getQuoted', { keys: KEYS, values: VALUES, key: ':a b', comment: 'cGet' }),
+        // `@a = 5`.
+        setA: {
+            id: 'setA',
+            opcode: 'data_setvariableto',
+            parent: null,
+            fields: { VARIABLE: { name: 'VARIABLE', id: A_VARIABLE.id, value: 'a' } },
+        },
         // `@h[:y] = 1`: delete the old pair, then push the key and the value.
         setFirst: {
             id: 'setFirst',
@@ -180,7 +197,7 @@ describe('describeRubyViolation in a hash', () => {
         );
     });
 
-    test('tells a variable that is never made a hash (`@a = [1, 2]` then `@a[:x]`), where Ruby stops', () => {
+    test('tells a variable that is never made a hash (`@a = 5` then `@a[:x]`), where Ruby stops', () => {
         const event = readEvent('getA', A_VALUES.name, 0);
         expect(text(event, jaIntl)).toBe(
             '@a[:x]: @a にはハッシュが入っていません（@a = {} のように入れます）。空の値として続けます。' +
@@ -193,6 +210,26 @@ describe('describeRubyViolation in a hash', () => {
         const described = describeRubyViolation(event, targets);
         expect(described.rubyStops).toBe(true);
         expect(rubyExceptionOf(described)).toEqual({ name: 'TypeError', message: null });
+    });
+
+    test('names NoMethodError for a variable that is never set (`@n[:x]` without `@n = {}`): it is nil[:x]', () => {
+        const event = readEvent('getN', N_VALUES.name, 0);
+        expect(text(event)).toBe(
+            '@n[:x]: no hash is put in @n (put one in such as @n = {}). It goes on with an empty value. ' +
+                'In Ruby, a key used on a value that is not a hash (an array, a number, nil, ...) stops with TypeError or NoMethodError.',
+        );
+        const described = describeRubyViolation(event, targets);
+        expect(described.rubyStops).toBe(true);
+        expect(rubyExceptionOf(described)).toEqual({
+            name: 'NoMethodError',
+            message: "undefined method '[]' for nil",
+        });
+    });
+
+    test('writes a symbol that needs quotes as Ruby does (`:"a b"`)', () => {
+        expect(text(readEvent('getQuoted'))).toBe(
+            '@h[:"a b"]: @h has no key :"a b". It goes on with an empty value. In Ruby, it is nil.',
+        );
     });
 
     test('takes a hash of the stage (`$h`) as made: another sprite can make it', () => {
@@ -241,6 +278,34 @@ describe('describeRubyViolation in a hash', () => {
                 'Ruby の ハッシュには、この じょうげんは ありません。',
         );
         expect(describeRubyViolation(full('pushValue', VALUES.name), targets)).toBeNull();
+    });
+
+    test('takes the kind of the key of `@h[...] = 1` from the marker of its first block', () => {
+        const chain = (setComment, key) => ({
+            ...sprite,
+            comments: { ...sprite.comments, cSetStr: { text: '@ruby:hash:set:str' } },
+            blocks: blocksOf({
+                setFirst: { ...sprite.blocks._blocks.setFirst, comment: setComment },
+                deleteKey: sprite.blocks._blocks.deleteKey,
+                ...hashPushKey('pushKey', { keys: KEYS, key, comment: 'cPushKey' }),
+            }),
+        });
+        const event = {
+            checkId: 'C8',
+            message: 'listLimit',
+            opcode: 'data_addtolist',
+            blockId: 'pushKey',
+            values: { operation: 'add', length: 200000, limit: 200000, name: KEYS.name },
+        };
+        const pushedUnder = (target) => {
+            target.blocks._blocks.deleteKey = { ...target.blocks._blocks.deleteKey, parent: 'setFirst' };
+            target.blocks._blocks.pushKey.parent = 'deleteKey';
+            return rubyRuntimeWarningText(describeRubyViolation(event, { target, stage }), enIntl);
+        };
+        // `@h[":y"] = 2`: a string that looks like a symbol.
+        expect(pushedUnder(chain('cSetStr', ':y'))).toMatch(/^@h\[":y"\] = …: /);
+        // `@h[:"a b"] = 1`.
+        expect(pushedUnder(chain('cSetFirst', ':a b'))).toMatch(/^@h\[:"a b"\] = …: /);
     });
 
     test('keeps the words of an array that is not a hash', () => {

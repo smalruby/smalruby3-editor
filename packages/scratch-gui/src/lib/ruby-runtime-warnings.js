@@ -786,8 +786,12 @@ const inputBlockOf = (blocks, block, name) => {
     return input && input.block ? blocks.getBlock(input.block) : null;
 };
 
+/** A symbol Ruby writes without quotes (`:x`, `:ok?`). */
+const PLAIN_SYMBOL = /^:[\p{L}_][\p{L}\p{N}_]*[?!]?$/u;
+
 /**
- * A key of a hash as Ruby writes it: `:x` for a symbol (the lists keep it as the text `:x`), `"x"` for a string.
+ * A key of a hash as Ruby writes it: `:x` for a symbol (the lists keep it as the text `:x`; `:"a b"` when it
+ * needs quotes), `"x"` for a string.
  * @param {?object} block - The `text` block of the key.
  * @param {?boolean} isSymbol - Whether the conversion marked the key a symbol (null when it is not marked).
  * @returns {?string} The key, or null when it is not a text written in the code.
@@ -796,8 +800,49 @@ const rubyHashKey = (block, isSymbol) => {
     const field = block && block.opcode === 'text' && block.fields && block.fields.TEXT;
     if (!field) return null;
     const key = String(field.value);
-    const symbol = isSymbol === null ? /^:[\p{L}_][\p{L}\p{N}_]*[?!]?$/u.test(key) : isSymbol;
-    return symbol ? key : rubyQuote(key);
+    const symbol = isSymbol === null ? PLAIN_SYMBOL.test(key) : isSymbol;
+    if (!symbol) return rubyQuote(key);
+    return PLAIN_SYMBOL.test(key) || !key.startsWith(':') ? key : `:${rubyQuote(key.slice(1))}`;
+};
+
+/**
+ * Whether `@h[:k] = v` writes a symbol key: the first of its blocks (the delete of the old value, two blocks
+ * before the push of the key) is marked `@ruby:hash:set:sym` or `@ruby:hash:set:str`.
+ * @param {object} target - The target the block ran on.
+ * @param {object} pushKey - The block that pushes the key (`@ruby:hash:set:push:key`).
+ * @returns {?boolean} true for a symbol, false for a string, null when it is not known.
+ */
+const isSymbolKeyOfSet = (target, pushKey) => {
+    let block = pushKey;
+    for (let i = 0; i < 2 && block && block.parent; i++) block = target.blocks.getBlock(block.parent);
+    const set = markersOfBlock(target, block)
+        .map((marker) => /^@ruby:hash:set:(sym|str)$/.exec(marker))
+        .find(Boolean);
+    return set ? set[1] === 'sym' : null;
+};
+
+/**
+ * Whether the program puts a value in the variable of the name of a hash (`@a = 5`): then Ruby's `@a[:x]`
+ * stops with TypeError, and with NoMethodError when `@a` is never set (nil).
+ * @param {?object} owner - The target the hash is on.
+ * @param {string} name - The name of the variable, without `@`.
+ * @returns {boolean} true when a block sets the variable.
+ */
+const isVariableSet = (owner, name) => {
+    const all = owner && owner.blocks && owner.blocks._blocks;
+    const variables = (owner && owner.variables) || {};
+    const ids = Object.values(variables)
+        .filter((v) => v && v.type === '' && v.name === name)
+        .map((v) => v.id);
+    if (!all || ids.length === 0) return false;
+    return Object.values(all).some(
+        (block) =>
+            block &&
+            (block.opcode === 'data_setvariableto' || block.opcode === 'data_changevariableby') &&
+            block.fields &&
+            block.fields.VARIABLE &&
+            ids.includes(block.fields.VARIABLE.id),
+    );
 };
 
 /**
@@ -870,7 +915,8 @@ const describeHashViolation = (event, targets, block, markers) => {
                 name: hash.name,
                 note: { message: messages.rubyNotAHash, values: {} },
                 rubyStops: true,
-                notAHash: true,
+                // `@a = 5` then `@a[:x]` is TypeError; `@a[:x]` with `@a` never set is `nil[:x]`, NoMethodError.
+                notAHash: isVariableSet(hash.owner, hash.name.slice(1)) ? 'value' : 'nil',
             };
         }
         return {
@@ -883,7 +929,7 @@ const describeHashViolation = (event, targets, block, markers) => {
         };
     }
     if (marker === '@ruby:hash:set:push:key' && event.message === 'listLimit') {
-        const key = rubyHashKey(inputBlockOf(blocks, block, 'ITEM'), null);
+        const key = rubyHashKey(inputBlockOf(blocks, block, 'ITEM'), isSymbolKeyOfSet(targets.target, block));
         const hash = block.fields && block.fields.LIST ? hashOfList(targets, block.fields.LIST, markers) : null;
         if (key === null || !hash) return null;
         const { length, limit } = event.values;
@@ -993,7 +1039,9 @@ const rubyExceptionOf = (described) => {
         case 'C1': {
             // `@h[:x]` of Ruby is nil, `@h.fetch(:x)` stops: as IndexError of an array.
             if (described.hashKey) return { name: 'KeyError', message: `key not found: ${described.hashKey}` };
-            // `[1, 2][:x]` and `5[:x]` stop with TypeError, `nil[:x]` with NoMethodError.
+            // `5[:x]` and `"abc"[:x]` stop with TypeError, `nil[:x]` (a variable never set) with NoMethodError.
+            if (described.notAHash === 'nil')
+                return { name: 'NoMethodError', message: "undefined method '[]' for nil" };
             if (described.notAHash) return { name: 'TypeError', message: null };
             // `"abc"[5]` of Ruby is nil: a string has no `fetch` to name.
             if (values.kind === 'string') return RUNTIME_ERROR;
