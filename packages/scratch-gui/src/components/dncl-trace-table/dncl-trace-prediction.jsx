@@ -209,7 +209,8 @@ const isFilled = (prediction) =>
 
 const DnclTracePrediction = ({ phase, prediction, trace, pickedRow, onChange, onMake, onPhase, onPickLine }) => {
     const intl = useIntl();
-    const [fill, setFill] = useState('all');
+    // The panel is made again when it is shown again: what to fill starts from the table made.
+    const [fill, setFill] = useState(prediction ? prediction.shape.fill : 'all');
     const [decided, setDecided] = useState(null);
     const table = trace && !trace.stale ? trace.table : null;
     const ran = !!(table && table.rows.length > 0);

@@ -86,6 +86,13 @@ describe('DnclTracePrediction', () => {
         expect(onMake).toHaveBeenCalledWith('output');
     });
 
+    test('what to fill shows the one of the table made, also after the panel is shown again', () => {
+        const shape = predictionShape(LINES, { fill: 'output' });
+        renderIt({ prediction: { shape, rows: initialPredictionRows(shape) } });
+        expect(screen.getByTestId('dncl-trace-fill-output').checked).toBe(true);
+        expect(screen.getByTestId('dncl-trace-fill-all').checked).toBe(false);
+    });
+
     test('the learner writes in the table, and the loop variable is written already', () => {
         const onChange = jest.fn();
         renderIt({ prediction: prediction(), onChange });
