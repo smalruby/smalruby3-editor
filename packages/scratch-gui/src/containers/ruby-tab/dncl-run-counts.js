@@ -127,6 +127,12 @@ class DnclRunCounts {
         // The badges drawn: [{line, count}], in the order of the decorations.
         this._badges = [];
         this._stale = false;
+        // Outside the Japanese tab the badges and the table of the last run are kept as they are,
+        // and nothing is recorded (`suspend`); the Japanese written when it was left.
+        this._suspended = false;
+        this._suspendedText = null;
+        // The run is over: the counts are not read again (after coming back to the Japanese tab).
+        this._frozen = false;
         this._collection = null;
         this._collectionEditor = null;
         this._style = null;
@@ -154,6 +160,58 @@ class DnclRunCounts {
      */
     get stale() {
         return this._stale;
+    }
+
+    /**
+     * Whether the badges and the table are kept while the Japanese tab is not shown.
+     * @returns {boolean} True from `suspend` until `resume` or `stopRecording`.
+     */
+    get suspended() {
+        return this._suspended;
+    }
+
+    /**
+     * The sprite whose program the badges and the table are of.
+     * @returns {?string} Its id, or null when there is no run.
+     */
+    get runTargetId() {
+        return this._run ? this._run.targetId : null;
+    }
+
+    /**
+     * The Japanese tab was left for another tab of the sprite (the Code, Costumes or Sounds tab):
+     * keep the badges and the table of the last run, to come back to them (docs/dncl/README.md).
+     * Nothing run outside the Japanese tab is counted; its green flag and stop take nothing away.
+     * A run stepped one line at a time stops stepping (the caller stops its scripts).
+     * @param {string} text - The Japanese in the editor when the tab was left.
+     */
+    suspend(text) {
+        if (!this._run || this._suspended) return;
+        this.refresh();
+        this._stopStepping();
+        ExecutionTrace.of(this.vm.runtime).disable();
+        this._suspended = true;
+        this._frozen = true;
+        this._suspendedText = text;
+        this.highlightLine(null);
+        this._draw();
+    }
+
+    /**
+     * The Japanese tab is shown again, with the program written in Japanese again: show the
+     * badges and the table kept. A program changed meanwhile (in the Code tab) keeps them faint.
+     * @param {string} text - The Japanese in the editor now.
+     */
+    resume(text) {
+        if (!this._suspended) return;
+        this._suspended = false;
+        const changed = text !== this._suspendedText;
+        this._suspendedText = null;
+        if (changed && !this._stale) {
+            this._stale = true;
+            if (this._trace) this._tellTrace({ ...this._trace, stale: true });
+        }
+        this._draw();
     }
 
     /**
@@ -204,6 +262,9 @@ class DnclRunCounts {
             targetId: target ? target.id : null,
         };
         this._stale = false;
+        this._suspended = false;
+        this._suspendedText = null;
+        this._frozen = false;
         this._traceRecords = -1;
         this._traceShape = null;
         this.highlightLine(null);
@@ -275,6 +336,9 @@ class DnclRunCounts {
         ExecutionTrace.of(this.vm.runtime).disable();
         this._run = null;
         this._stale = false;
+        this._suspended = false;
+        this._suspendedText = null;
+        this._frozen = false;
         this._badges = [];
         this._draw();
         this.highlightLine(null);
@@ -317,7 +381,9 @@ class DnclRunCounts {
      *     program written again from the blocks): the badges then lost their lines.
      */
     textChanged({ isFlush }) {
-        if (!this._run) return;
+        // Outside the Japanese tab the editor is written in Ruby and in Japanese again: `resume`
+        // compares the program.
+        if (!this._run || this._suspended) return;
         if (isFlush) {
             this.stopRecording();
             return;
@@ -344,7 +410,7 @@ class DnclRunCounts {
      * Read the counts again and draw them.
      */
     refresh() {
-        if (!this._run || this._stale) return;
+        if (!this._run || this._stale || this._frozen) return;
         this._lastRefresh = Date.now();
         const trace = ExecutionTrace.of(this.vm.runtime);
         const byLine = runCountsByLine(trace.counts, this._run.lineOf);
@@ -393,6 +459,7 @@ class DnclRunCounts {
     }
 
     _handleRunStop() {
+        if (this._suspended) return;
         // The program ended: it no longer steps (a later script of the program runs on).
         if (this._stepping) this.runToEnd();
         this.refresh();
@@ -460,7 +527,8 @@ class DnclRunCounts {
     // The stop button (and the green flag, which stops everything before it starts the program
     // again) starts the counts over.
     _handleStopAll() {
-        if (this._run) this.stopRecording();
+        // The green flag and the stop outside the Japanese tab keep the last run (docs/dncl/README.md).
+        if (this._run && !this._suspended) this.stopRecording();
     }
 
     // The lines that have a statement of the program: they get a badge, 0 when they did not run.
@@ -492,7 +560,7 @@ class DnclRunCounts {
         const editor = this.getEditor();
         if (!editor) return;
         const collection = this._collectionOf(editor);
-        const visible = this._shown && this.isActive() && this._badges.length > 0;
+        const visible = this._shown && this.isActive() && !this._suspended && this._badges.length > 0;
         if (!visible) {
             collection.clear();
             return;
