@@ -264,7 +264,8 @@ describe('Leaving the Japanese tab without making anything (Issue #4404)', () =>
         await openJapaneseTab(driver);
         await openCodeTab(driver);
         expect(await noticeShown(driver)).toBe(true);
-        // The student leaves the Japanese mode with the "use all blocks" of the band.
+        // The student leaves the Japanese mode with the "use all blocks" of the band (and says OK to its question).
+        await driver.executeScript('window.confirm = () => true');
         await clickByTestId(driver, 'dncl-mode-notice-exit-button');
         await driver.wait(async () => !(await noticeShown(driver)), 10000, 'The band was not closed');
 
