@@ -261,4 +261,7 @@ ConsoleChart.propTypes = {
     }).isRequired,
 };
 
-export { ConsoleChart, chartListName };
+// A chart row never changes once drawn, so it is not drawn again for each line the console adds.
+const MemoConsoleChart = React.memo(ConsoleChart);
+
+export { MemoConsoleChart as ConsoleChart, chartListName };
