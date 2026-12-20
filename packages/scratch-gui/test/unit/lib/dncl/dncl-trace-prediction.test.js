@@ -3,6 +3,7 @@ import {
     givenValue,
     initialPredictionRows,
     normalizePredicted,
+    phaseAfterRun,
     predictionShape,
 } from '../../../../src/lib/dncl/dncl-trace-prediction';
 import { dnclTraceTable } from '../../../../src/lib/dncl/dncl-trace-table';
@@ -180,5 +181,19 @@ describe('comparePrediction', () => {
         expect(result.cells[end][key('i')]).toMatchObject({ status: 'ok', actual: '2' });
         // Nothing is shown after the loop.
         expect(result.cells[end].output).toMatchObject({ status: 'ok', actual: '' });
+    });
+});
+
+describe('phaseAfterRun', () => {
+    test('without a prediction, a run made in the step to predict shows its trace table in the step to run', () => {
+        expect(phaseAfterRun('predict', false)).toBe('run');
+        expect(phaseAfterRun('run', false)).toBe('run');
+        expect(phaseAfterRun('fix', false)).toBe('fix');
+    });
+
+    test('with a prediction, a run made in the step to run goes on to comparing', () => {
+        expect(phaseAfterRun('run', true)).toBe('compare');
+        expect(phaseAfterRun('predict', true)).toBe('predict');
+        expect(phaseAfterRun('fix', true)).toBe('fix');
     });
 });

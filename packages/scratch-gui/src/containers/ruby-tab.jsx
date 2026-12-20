@@ -52,7 +52,7 @@ import { rubyInScriptOrder } from '../lib/dncl/dncl-script-order';
 import { dnclSettingsPatternId, dnclWithSettingsPattern } from '../lib/dncl/dncl-settings';
 import { stringArithmeticRows } from '../lib/dncl/dncl-string-arithmetic-hint';
 import { dnclToRuby, rubyForLeavingDncl } from '../lib/dncl/dncl-to-ruby';
-import { initialPredictionRows, predictionShape } from '../lib/dncl/dncl-trace-prediction';
+import { initialPredictionRows, phaseAfterRun, predictionShape } from '../lib/dncl/dncl-trace-prediction';
 import {
     BLANK_ERROR_ID,
     FORBIDDEN_PREFIX_ERROR_ID,
@@ -1999,9 +1999,10 @@ const RubyTab = (props) => {
             isActive: () => dnclModeRef.current,
             onTraceChange: (trace) => {
                 setDnclTrace(trace);
-                // A run after a prediction goes on to comparing it.
-                if (trace && !trace.stale && trace.table.rows.length > 0 && tracePredictionRef.current) {
-                    setTracePhase((phase) => (phase === 'run' ? 'compare' : phase));
+                // A run after a prediction goes on to comparing it; a run without one shows its table.
+                if (trace && !trace.stale && trace.table.rows.length > 0) {
+                    const hasPrediction = !!tracePredictionRef.current;
+                    setTracePhase((phase) => phaseAfterRun(phase, hasPrediction));
                 }
                 // A new run, an edit or a stop takes the light of the picked row away.
                 if (!trace || trace.stale || trace.table.rows.length === 0) setTracePickedRow(null);
