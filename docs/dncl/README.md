@@ -60,7 +60,7 @@
 ![「スプライトと背景を見る」を押したあと（コンソールを隠し、ステージとスプライト・背景の一覧を出す）](screenshots/0109-right-column-targets-1024x768.png)
 
 - **ルビータブを開くと**: いつも Ruby で見える（日本語タブで書いたプログラムは Ruby になる）。ふりがなは、ルビータブの設定（`smalruby:furiganaEnabled`）のまま。
-- **日本語タブを開いて何もせずに戻ったら**（開いたときの文を一度も書きかえず、実行もしていない）、ルビー・コード・コスチューム・音のどのタブへ移っても、ふつうのモードに戻す。コードタブのパレットは、日本語タブを開く前のカテゴリとスクロールの位置に戻る。足されたコンソール拡張機能は残る。ページを日本語タブで開いたとき（`?tab=japanese`）とレッスンのあいだは、何もしなくても日本語のまま（決まりの正は [`../design-system/textbook-layout.md`](../design-system/textbook-layout.md) の「何もせずに戻ったら日本語モードを抜ける」）。
+- **日本語タブを開いて何もせずに戻ったら**（開いたときの文を一度も書きかえず、実行もしていない）、ルビー・コード・コスチューム・音のどのタブへ移っても、ふつうのモードに戻す。コードタブのパレットは、日本語タブを開く前のカテゴリとスクロールの位置に戻り、右の列はコンソールを隠してステージに戻る。足されたコンソール拡張機能は残る。ページを日本語タブで開いたとき（`?tab=japanese`）とレッスンのあいだは、何もしなくても日本語のまま（決まりの正は [`../design-system/textbook-layout.md`](../design-system/textbook-layout.md) の「何もせずに戻ったら日本語モードを抜ける」）。
 - **日本語タブで書きかえた・実行したあと、コード・コスチューム・音のタブに移っても**、日本語で書いている続きとして扱い、コードタブのブロックは日本語で書けるものだけに絞る（下の「ブロック制限の通知」）。ルビータブを開くか、コードタブの通知の「すべてのブロックを使う」を押すと戻る。日本語タブを開くと、また絞る。日本語タブを開くとプログラムを日本語に直せるかを確かめるが、確かめ終わる前にコードタブへ移っても日本語で書いている続きとして扱う（通知と絞り込みは消えない。直せなかったときだけ外す）。日本語タブの `表示する` / `入力する` でコンソール拡張機能が足されても、通知と絞り込みはそのまま。
 - 日本語タブは**日本語の表示（`ja` / `ja-Hira`）のときだけ**出す。ほかの言葉の表示では隠し、日本語タブにいたらルビータブに移る。
 - **レッスン**: レッスンの `allowDnclMode`（既定 false）が false のあいだは、日本語タブを押せない（薄く出し、ツールチップで「このレッスンでは日本語タブを使えません」）。日本語タブにいるときにそういうレッスンが始まったら、ルビータブに移る。DNCL のコースのチャレンジは日本語タブで始まる（`setupForChallenge` の既定が `tab: 'japanese'`。前の形の setup `tab: 'ruby', rubyMode: 'dncl'` も日本語タブを開く）。
@@ -956,7 +956,7 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
   - `packages/scratch-gui/test/unit/components/dncl-mode-notice.test.jsx` — 通知バナー
   - `packages/scratch-gui/test/unit/lib/dncl/dncl-code-tab-problems.test.js` / `dncl-value-block-alone.test.js` — 日本語にできないブロックの見分けと文言、単体の値のブロックの表
   - `packages/scratch-gui/test/unit/components/dncl-code-tab-problem.test.jsx` / `test/unit/containers/dncl-code-tab-problem.test.jsx` — 段の文言・「次へ」・ブロックへ動かして光らせる・消したブロックの段を消す
-- 結合テスト: `packages/scratch-gui/test/integration/dncl-mode-validation.test.js`（DNCL バリデーション + 通知バナー/confirm フロー + コードタブから単体の「入力する」で日本語タブを開くとコードタブに留まり段が出ること）、`dncl-code-tab-script-order.test.js`（コードタブを通ったときの並びと、ルビータブに移らないこと）、`dncl-leave-untouched.test.js`（日本語タブを開いて何もせずにコード・ルビーのタブへ戻ると、ふつうのモードとパレットの場所に戻ること。書きかえたあとは日本語のまま）
+- 結合テスト: `packages/scratch-gui/test/integration/dncl-mode-validation.test.js`（DNCL バリデーション + 通知バナー/confirm フロー + コードタブから単体の「入力する」で日本語タブを開くとコードタブに留まり段が出ること）、`dncl-code-tab-script-order.test.js`（コードタブを通ったときの並びと、ルビータブに移らないこと）、`dncl-leave-untouched.test.js`（日本語タブを開いて何もせずにコード・ルビーのタブへ戻ると、ふつうのモードとパレットの場所に戻り、コンソールが隠れること。ルビータブの元に戻すで日本語の文に戻らないこと。書きかえた・実行したあとは日本語のまま）
 - 結合テスト: `packages/scratch-gui/test/integration/dncl-empty-target.test.js`（プログラムの無いステージを選ぶとエディタが空になり、そこに書いたものがステージだけに入ること）
 
 ## 関連ドキュメント

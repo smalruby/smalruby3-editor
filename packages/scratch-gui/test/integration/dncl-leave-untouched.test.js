@@ -97,11 +97,21 @@ const waitForPalette = async (d) => {
 const noticeShown = (d) =>
     d.executeScript(`return Boolean(document.querySelector('[data-testid="dncl-mode-notice"]'))`);
 
+// The console the Japanese tab showed in place of the stage.
+const consoleShown = (d) =>
+    d.executeScript(`return Boolean(document.querySelector('[data-testid="smalruby-console"]'))`);
+
 const openJapaneseTab = async (d) => {
     await clickByTestId(d, 'gui-tab-japanese');
     await d.wait(() => isTabSelected(d, 'gui-tab-japanese'), 10000, 'The Japanese tab was not opened');
     await waitForMonacoLanguage(d, 'dncl');
     // The Japanese of the program is written once the Ruby is ready.
+    await pause(500);
+};
+
+const waitForRubyTab = async (d) => {
+    await d.wait(() => isTabSelected(d, 'gui-tab-ruby'), 10000, 'The Ruby tab was not opened');
+    await waitForMonacoLanguage(d, 'smalruby');
     await pause(500);
 };
 
@@ -131,9 +141,12 @@ describe('Leaving the Japanese tab without making anything (Issue #4404)', () =>
         expect(before.category).toBe('見た目');
 
         await openJapaneseTab(driver);
+        expect(await consoleShown(driver)).toBe(true);
         await openCodeTab(driver);
 
         expect(await noticeShown(driver)).toBe(false);
+        // The usual mode shows the stage again.
+        expect(await consoleShown(driver)).toBe(false);
         expect(await driver.executeScript(`return localStorage.getItem('smalruby:dnclMode')`)).toBe('false');
         const after = await readPalette(driver);
         expect(after.category).toBe(before.category);
@@ -159,6 +172,31 @@ describe('Leaving the Japanese tab without making anything (Issue #4404)', () =>
         expect(Math.abs(after.viewTop - before.viewTop)).toBeLessThanOrEqual(2);
     });
 
+    test('back on the Ruby tab through the Code tab, the undo does not bring the Japanese back', async () => {
+        await loadUri(START_URI);
+        await driver.wait(() => isCodeTabSelected(driver), 10000, 'The Code tab was not shown');
+        await pause(1000);
+        // A program written in the Japanese tab, and made into Ruby by the Ruby tab.
+        await openJapaneseTab(driver);
+        await fillInRubyProgram('x = 3\n');
+        await clickByTestId(driver, 'gui-tab-ruby');
+        await waitForRubyTab(driver);
+        await openCodeTab(driver);
+
+        await openJapaneseTab(driver);
+        const japanese = await driver.executeScript('return window.monacoEditor.getModel().getValue()');
+        expect(japanese).toContain('x');
+        await openCodeTab(driver);
+        await clickByTestId(driver, 'gui-tab-ruby');
+        await waitForRubyTab(driver);
+        const ruby = await driver.executeScript('return window.monacoEditor.getModel().getValue()');
+        expect(ruby).toContain('x = 3');
+
+        await driver.executeScript(`window.monacoEditor.trigger('test', 'undo', null)`);
+        await pause(300);
+        expect(await driver.executeScript('return window.monacoEditor.getModel().getValue()')).toBe(ruby);
+    });
+
     test('rewritten in the Japanese tab, the Code tab stays in the Japanese mode', async () => {
         await loadUri(START_URI);
         await driver.wait(() => isCodeTabSelected(driver), 10000, 'The Code tab was not shown');
@@ -166,6 +204,20 @@ describe('Leaving the Japanese tab without making anything (Issue #4404)', () =>
 
         await openJapaneseTab(driver);
         await fillInRubyProgram('x = 3\n');
+        await openCodeTab(driver);
+
+        expect(await noticeShown(driver)).toBe(true);
+        expect(await driver.executeScript(`return localStorage.getItem('smalruby:dnclMode')`)).toBe('true');
+    });
+
+    test('run in the Japanese tab, the Code tab stays in the Japanese mode', async () => {
+        await loadUri(START_URI);
+        await driver.wait(() => isCodeTabSelected(driver), 10000, 'The Code tab was not shown');
+        await pause(1000);
+
+        await openJapaneseTab(driver);
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await pause(1000);
         await openCodeTab(driver);
 
         expect(await noticeShown(driver)).toBe(true);

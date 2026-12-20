@@ -1577,7 +1577,8 @@ const RubyTab = (props) => {
     // The Japanese tab was left for a tab other than the Ruby tab without making anything: the usual
     // mode comes back, as if the student had never opened it (docs/design-system/textbook-layout.md).
     // Nothing was rewritten, so the Ruby and the blocks are those of before: only the editor goes back
-    // to Ruby. The console extension the Japanese mode added stays.
+    // to Ruby. The console extension the Japanese mode added stays; the console the Japanese tab showed
+    // gives the stage back, as the Ruby tab does.
     const leaveJapaneseModeUntouched = useCallback(() => {
         dnclModeRef.current = false;
         dnclSourceMapRef.current = null;
@@ -1589,13 +1590,20 @@ const RubyTab = (props) => {
             }
         }
         if (editorRef.current && monacoRef.current) {
-            monacoRef.current.editor.setModelLanguage(editorRef.current.getModel(), 'smalruby');
+            const model = editorRef.current.getModel();
+            monacoRef.current.editor.setModelLanguage(model, 'smalruby');
+            // Set the Ruby as switchLanguage does, which starts the undo history anew: left to the editor
+            // prop, the Ruby is an edit that the undo of the Ruby tab takes back to the Japanese.
+            isModeSwitchRef.current = true;
+            model.setValue(rubyCodeCodeRef.current || '');
+            isModeSwitchRef.current = false;
         }
         setDnclEditError(false);
         setDnclDisplayCode('');
         setDnclMode(false);
         onSetDnclMode(false);
-    }, [onSetDnclMode]);
+        onHideSmalrubyConsole?.();
+    }, [onSetDnclMode, onHideSmalrubyConsole]);
 
     const handleToggleFurigana = useCallback(() => {
         setFuriganaEnabled((prev) => {
@@ -1758,6 +1766,11 @@ const RubyTab = (props) => {
         async (lineNumber, { greenFlag = false } = {}) => {
             const greenFlagRun = greenFlagRunRef.current;
             const isStartedOver = () => greenFlag && greenFlagRunRef.current !== greenFlagRun;
+            // A run of the Japanese tab keeps the Japanese mode. PROJECT_RUN_START does not tell it when
+            // threads are running already (an edge-activated hat is started every frame).
+            if (activeTabIndexRef.current === JAPANESE_TAB_INDEX) {
+                japaneseVisitRef.current = noteJapaneseRun(japaneseVisitRef.current);
+            }
             // Between two scripts of the Japanese program no script glows: the run tells it runs.
             const japaneseRun = japaneseRunRef.current;
             if (!greenFlag && (runningBlockIdRef.current || (japaneseRun && japaneseRun.isRunning()))) {
