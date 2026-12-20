@@ -1226,7 +1226,7 @@ async function getHitlUnlabels(repo, target, token, deps = {}) {
  * @param {number} issue
  * @param {string} token 読み取りのトークン
  * @param {{gh?:Function}} [deps]
- * @returns {Promise<Array<{at:number, human:boolean}>>}
+ * @returns {Promise<Array<{at:number}>>}
  */
 async function getIssueHitlUnlabels(repo, issue, token, deps = {}) {
     const ghFn = deps.gh || gh;
@@ -1237,7 +1237,8 @@ async function getIssueHitlUnlabels(repo, issue, token, deps = {}) {
         + '... on UnlabeledEvent{ createdAt label{name} actor{ __typename login } } }} } }}';
     const res = JSON.parse(await ghFn(['api', 'graphql', '-f', `query=${query}`], { token, caller: 'getIssueHitlUnlabels' }));
     const node = (res.data && res.data.repository && res.data.repository.i) || null;
-    return normalizeHitlUnlabels(node, {});
+    // 書いた人の権限は問わないので、human（権限を引かないと決まらない）は返さない
+    return normalizeHitlUnlabels(node, {}).map(({ at }) => ({ at }));
 }
 
 /**

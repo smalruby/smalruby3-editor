@@ -496,12 +496,13 @@ bin/autopilot-ask <issue> tmp/questions-<issue>.json   # --repo owner/name / --p
   409 がずっと続くので、そう分かっているときだけ **`--replace`** を付けて流す（`POST /questions` の body に `replace: true`）。
   答え済みの項目を新しい質問で置き換える（前の答えは Issue の答えのコメントに残る）。worker が動いている Issue は `--replace` でも受けない（409）。
   daemon に届かないときはコメントだけ書いて終了コード 2 で終わる。daemon を起こしてからもう一度流せば、コメントは書き直さずに載る。
-- **答えの無い質問がある Issue には着手しない**（#4410）: Issue に手をつける段（triage・implement・decompose）を始める前に、daemon が
+- **答えの無い質問がある Issue には着手しない**（#4410）: Issue に手をつける段（triage・implement・decompose）を New Item / Sprint Backlog から
+  始める前に、daemon が
   いちばん新しい round の質問に答えがあるかを確かめる（`daemon.js` の `checkPendingQuestions`・判断は `phases.js` の
   `pendingMonitorQuestions` / `questionsHoldPlan`）。答え（モニターの答えのコメント・質問より後の人間のコメント・質問より後に 🙋 を外した記録）が
   無ければ、worker を起こさず Status は変えずに 🙋 を付け、説明のコメント（`<!-- autopilot-questions-hold issue=N round=R -->`）を round ごとに
   1 度だけ書く。質問を出したのに 🙋 が付かなかった Issue（道具で質問だけ出した・Project に入れた順が逆になった）でも、答えを待たずに進まない。
-  答えずに AI のおすすめで進めてよいときは、🙋 を外すだけで着手する。
+  答えずに AI のおすすめで進めてよいときは、🙋 を外すだけで着手する。🙋 を外して開いた段（Blocked など）は、外したことが人間の合図なので確かめない。
 - 載った質問は、Status（Sprint Backlog・Backlog・Blocked など）・⏳ 待ちによらず「答える」になる（`humanAction`）。
   ゴーサインにはしない。EPIC の子でも隠さない: 子は「答えが要る」の欄に出て、EPIC の行は段階によらずそれを指す
   （Release Check の行は「確認ページを開く」のまま、一文に「子 #N に答え待ちの質問があります」を足す。任せる前の

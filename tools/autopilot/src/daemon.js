@@ -127,7 +127,7 @@ const {
     watchdogFromSettings,
     selectArchivableItems, archiveBookkeeping, archiveAfterDays,
     issueTrustLogins, issueTrustPlan, untrustedIssueBody, hasUntrustedIssueComment,
-    QUESTIONS_HOLD_PHASES, pendingMonitorQuestions, questionsHoldPlan, HITL_LABEL,
+    needsPendingQuestionsCheck, pendingMonitorQuestions, questionsHoldPlan, HITL_LABEL,
     getAutopilotBot, setAutopilotBot, botIdentityMismatchLine, chooseAutopilotBot,
 } = require('./phases');
 const { readResultFile } = require('./contract');
@@ -1603,13 +1603,14 @@ async function checkIssueTrust(item, cfg, state, log, deps = {}) {
  * 作業を始める前の門（#4410）: Issue に、まだ答えの無い質問のコメント（`bin/autopilot-ask`・worker の結果・follow-up の
  * `mode:"ask"` が書く形）が残っていないか確かめる。残っていれば worker を起こさず、Status は変えずに 🙋 を付け、
  * 説明を round ごとに 1 度だけ書く（Sprint Backlog + 🙋 など、出口のある人間待ちの形になる）。
- * どの道で作られた Issue でも止まるよう、Issue に手をつける段（QUESTIONS_HOLD_PHASES）で毎回確かめる。
+ * どの道で作られた Issue でも止まるよう、Issue に手をつける段を New Item / Sprint Backlog から始めるとき
+ * （`needsPendingQuestionsCheck`）に毎回確かめる。🙋 を外して開いた段（Blocked など）は、外したことが人間の合図なので確かめない。
  * timeline（🙋 を外した記録）は、答えの無い質問が見つかったときだけ読む。判断は phases.js の
  * `pendingMonitorQuestions` / `questionsHoldPlan`。読めなかったときは Status に触らずこの回を見送る（fail-closed）。
  * @returns {Promise<('ok'|'unavailable'|'hold')>}
  */
 async function checkPendingQuestions(item, cfg, state, log, deps = {}) {
-    if (!QUESTIONS_HOLD_PHASES.has(item.phase)) return 'ok';
+    if (!needsPendingQuestionsCheck(item)) return 'ok';
     const io = {
         readToken: project.readToken, botToken: project.botToken, listIssueComments: project.listIssueComments,
         getIssueHitlUnlabels: project.getIssueHitlUnlabels, postIssueComment: project.postIssueComment,
@@ -1618,20 +1619,22 @@ async function checkPendingQuestions(item, cfg, state, log, deps = {}) {
     };
     let comments;
     let plan;
+    let token;
     try {
-        const token = await io.readToken();
-        comments = await io.listIssueComments(cfg.repo, item.issue, token);
+        const readToken = await io.readToken();
+        comments = await io.listIssueComments(cfg.repo, item.issue, readToken);
         const pending = pendingMonitorQuestions(comments, item.issue);
         if (!pending) return 'ok';
-        const unlabels = await io.getIssueHitlUnlabels(cfg.repo, item.issue, token);
+        const unlabels = await io.getIssueHitlUnlabels(cfg.repo, item.issue, readToken);
         plan = questionsHoldPlan(pending, unlabels, comments, item.issue);
+        // 止めるときだけ Bot のトークンを使う。取れなければ 🙋 を付けられないので、着手もせずにこの回を見送る
+        if (plan.action !== 'ok') token = await io.botToken();
     } catch (e) {
         log(`#${item.issue}: 答えの無い質問を確かめられないため ${item.phase} の dispatch を見送り: ${sanitizeForSurface(e.message || '')}`);
         return 'unavailable';
     }
     if (plan.action === 'ok') return 'ok';
     log(`#${item.issue}: 答えの無い質問（round ${plan.round}）があるので ${item.phase} に着手せず 🙋`);
-    const token = await io.botToken();
     if (plan.body) {
         try { await io.postIssueComment(cfg.repo, item.issue, plan.body, token); }
         catch (e) { log(`#${item.issue}: 質問待ちの説明を書けない: ${e.message}`); }

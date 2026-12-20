@@ -8,7 +8,7 @@ const assert = require('node:assert');
 
 const {
     monitorQuestionsMarker, monitorAnswerMarker, pendingMonitorQuestions, questionsHoldPlan,
-    questionsHoldMarker, QUESTIONS_HOLD_PHASES, setAutopilotBot, HITL_LABEL,
+    questionsHoldMarker, QUESTIONS_HOLD_PHASES, needsPendingQuestionsCheck, setAutopilotBot, HITL_LABEL,
 } = require('../src/phases');
 const daemon = require('../src/daemon');
 
@@ -98,6 +98,19 @@ test('止める確かめは、Issue に手をつける段（triage・implement�
     assert.deepStrictEqual([...QUESTIONS_HOLD_PHASES].sort(), ['decompose', 'implement', 'triage']);
 });
 
+test('確かめるのは New Item / Sprint Backlog から始めるときだけ（🙋 を外して開いた段は、外したことが人間の合図）', () => {
+    assert.strictEqual(needsPendingQuestionsCheck({ phase: 'triage' }), true);
+    assert.strictEqual(needsPendingQuestionsCheck({ phase: 'triage', status: 'New Item' }), true);
+    assert.strictEqual(needsPendingQuestionsCheck({ phase: 'implement', status: 'Sprint Backlog' }), true);
+    assert.strictEqual(needsPendingQuestionsCheck({ phase: 'decompose', status: 'Sprint Backlog' }), true);
+    // Blocked・In Progress は面の同期の対象で、止めて付けた 🙋 を同じ tick の古い item が外し、その記録で進んでしまう
+    assert.strictEqual(needsPendingQuestionsCheck({ phase: 'implement', status: 'Blocked' }), false);
+    assert.strictEqual(needsPendingQuestionsCheck({ phase: 'triage', status: 'In Progress' }), false);
+    assert.strictEqual(needsPendingQuestionsCheck({ phase: 'decompose', status: 'In Progress' }), false);
+    assert.strictEqual(needsPendingQuestionsCheck({ phase: 'review', status: 'In Progress' }), false);
+    assert.strictEqual(needsPendingQuestionsCheck(null), false);
+});
+
 // ---- daemon の I/O（deps の差し替え）----
 
 const cfg = { repo: 'smalruby/smalruby3-editor' };
@@ -134,6 +147,19 @@ test('checkPendingQuestions: ほかの段（review など）は確かめない',
     const r = await daemon.checkPendingQuestions({ issue: 10, phase: 'review' }, cfg, {}, () => {}, ioFor([q(10, 1, '2026-12-20T00:00:00Z')], [], calls));
     assert.strictEqual(r, 'ok');
     assert.deepStrictEqual(calls, []);
+});
+
+test('checkPendingQuestions: 🙋 を外して開いた段（Blocked から）は確かめない', async () => {
+    const calls = [];
+    const r = await daemon.checkPendingQuestions({ issue: 10, phase: 'implement', status: 'Blocked' }, cfg, {}, () => {}, ioFor([q(10, 1, '2026-12-20T00:00:00Z')], [], calls));
+    assert.strictEqual(r, 'ok');
+    assert.deepStrictEqual(calls, []);
+});
+
+test('checkPendingQuestions: Bot のトークンが取れなければ unavailable（例外で Blocked にしない）', async () => {
+    const io = { ...ioFor([q(10, 1, '2026-12-20T00:00:00Z')]), botToken: async () => { throw new Error('no key'); } };
+    const r = await daemon.checkPendingQuestions({ issue: 10, phase: 'implement' }, cfg, {}, () => {}, io);
+    assert.strictEqual(r, 'unavailable');
 });
 
 test('checkPendingQuestions: コメントを読めなければ unavailable（この回は見送る）', async () => {

@@ -5152,6 +5152,25 @@ function planMonitorQuestionsComment(comments, issue, questions, opts = {}) {
 const QUESTIONS_HOLD_PHASES = new Set(['triage', 'implement', 'decompose']);
 
 /**
+ * 確かめる Status（🙋 の解除ではなく、Status だけで着手する形）。Blocked・In Progress（Triaging・Decomposing・
+ * Awaiting Continuation）から来る段は、人間が 🙋 を外したこと（答えた・答えずに進める）が合図なので確かめない。
+ * また、そこは面の同期（PR_SYNC_STATUSES）の対象で、止めて付けた 🙋 を同じ tick の古い item が外してしまい、
+ * その「外した記録」で次の tick に進んでしまう（#4410 のレビュー）。
+ */
+const QUESTIONS_HOLD_STATUSES = new Set(['New Item', 'Sprint Backlog']);
+
+/**
+ * 答えの無い質問を確かめる item か（純粋関数・#4410）。段が {@link QUESTIONS_HOLD_PHASES} で、
+ * Status が {@link QUESTIONS_HOLD_STATUSES}（空は New Item）のときだけ。
+ * @param {{phase?:string, status?:string}|null} item
+ * @returns {boolean}
+ */
+function needsPendingQuestionsCheck(item) {
+    if (!item || !QUESTIONS_HOLD_PHASES.has(item.phase)) return false;
+    return QUESTIONS_HOLD_STATUSES.has(item.status || 'New Item');
+}
+
+/**
  * 答えを待つために止めたときの説明コメントのマーカー（round ごとに 1 つ・#4410）。
  * @param {number} issue
  * @param {number} round
@@ -5924,6 +5943,8 @@ module.exports = {
     monitorAnswerMarker,
     findMonitorQuestionsComments,
     QUESTIONS_HOLD_PHASES,
+    QUESTIONS_HOLD_STATUSES,
+    needsPendingQuestionsCheck,
     questionsHoldMarker,
     pendingMonitorQuestions,
     questionsHoldPlan,
