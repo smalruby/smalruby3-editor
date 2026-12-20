@@ -411,7 +411,8 @@ jobs:
               build=true
               why="本番の commit（${prod:0:10}）が見つからないので、develop の最新（${HEAD_SHA:0:10}）を出す"
             else
-              files="$(git diff --name-only "${prod}" "${HEAD_SHA}")"
+              # 名前を変えたファイルは前のパスも本番に効く（消えた側）。release-gate.yml の previous_filename と同じ。
+              files="$(git diff --name-only --no-renames "${prod}" "${HEAD_SHA}")"
               if [ -z "${files}" ]; then
                 why="本番（${prod:0:10}）と develop の最新に、ファイルの違いがない"
               elif [ "$(printf '%s\n' "${files}" | node scripts/release-gate.mjs | jq -r .category)" = C ]; then

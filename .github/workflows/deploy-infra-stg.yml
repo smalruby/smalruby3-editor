@@ -116,13 +116,25 @@ jobs:
             names=()
             for pr in ${candidates}; do
               merge_sha="$(gh pr view "${pr}" --repo "${REPO}" --json mergeCommit --jq '.mergeCommit.oid // ""')"
+              # gh pr view の files は初めの 100 ファイルしか返さないので、全部を読む。名前を変えた前のパスも入れる。
+              # 先に変数へ読む: API が失敗したら段ごと止める（ファイルが無いと見なしてラベルを外さない。次の定期実行でやり直す）。
+              pr_files="$(gh api --paginate "repos/${REPO}/pulls/${pr}/files" \
+                --jq '.[] | .filename, (.previous_filename // empty)')"
               pr_names=()
               while IFS= read -r name; do
                 for p in "${protected[@]}"; do
                   [ "${name}" = "${p}" ] && pr_names+=("${name}")
                 done
-              done < <(gh pr view "${pr}" --repo "${REPO}" --json files --jq '.files[].path' \
-                | grep '^infra/' | cut -d/ -f2 | sort -u)
+              done < <(printf '%s\n' "${pr_files}" | grep '^infra/' | cut -d/ -f2 | sort -u)
+              if [ "${#pr_names[@]}" -eq 0 ]; then
+                # 出すものが無いまま待たせると、deploy-prod が動かず、ラベルが外れずに毎時の定期実行が空回りする。
+                printf '⚠️ この PR のファイルに、授業の時間の外に出すメッシュ・配信の infra が見つかりませんでした（%s）。定期実行では出すものが無いので、`%s` を外します。\n\nこの PR が参照する 🧱 infra の Issue は、prod に出ているかを人間が確かめてから閉じてください。\n' \
+                  "${RUN_URL}" "${HOLD_LABEL}" > "${RUNNER_TEMP}/none-${pr}.md"
+                gh pr comment "${pr}" --repo "${REPO}" --body-file "${RUNNER_TEMP}/none-${pr}.md"
+                gh api --method DELETE "repos/${REPO}/issues/${pr}/labels/$(jq -rn --arg l "${HOLD_LABEL}" '$l|@uri')" > /dev/null || true
+                echo "出さない: PR #${pr}（メッシュ・配信のファイルが無い）"
+                continue
+              fi
               changed=()
               for name in "${pr_names[@]}"; do
                 if [ -z "${merge_sha}" ] || ! git cat-file -e "${merge_sha}^{commit}" 2>/dev/null ||
@@ -416,6 +428,8 @@ jobs:
           name: prod-result-${{ matrix.project }}
           path: ${{ runner.temp }}/prod-result/${{ matrix.project }}
           retention-days: 1
+          # 「Re-run failed jobs」で流し直すと、前の試みの同じ名前の artifact とぶつかるため。
+          overwrite: true
 
       - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         if: steps.window.outputs.hold != 'true'

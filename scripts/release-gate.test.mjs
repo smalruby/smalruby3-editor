@@ -344,3 +344,74 @@ test('CLI --projects without --window is an error', () => {
     assert.throws(() => execFileSync(process.execPath, [SCRIPT, '--projects', 'a', 'b'], {stdio: 'pipe'}),
         e => /--projects needs --window/.test(String(e.stderr)));
 });
+
+// ---- the scheduled runs read every changed path (#4504) -----------------------------------
+
+const DEPLOY_INFRA = readFileSync(path.join(ROOT, '.github/workflows/deploy-infra-stg.yml'), 'utf8');
+
+/**
+ * Cut the text of one top-level job out of a workflow file.
+ * @param {string} yaml - The workflow file.
+ * @param {string} job - The job id under `jobs:`.
+ * @returns {string} The lines of the job.
+ */
+const jobText = (yaml, job) => {
+    const start = yaml.indexOf(`\n  ${job}:\n`);
+    assert.ok(start >= 0, `job ${job} exists`);
+    const rest = yaml.slice(start + 1);
+    const next = rest.slice(1).search(/\n {2}[a-z][\w-]*:\n/);
+    return next < 0 ? rest : rest.slice(0, next + 1);
+};
+
+test('git diff --name-only --no-renames lists both paths of a renamed file', (t) => {
+    const dir = path.join(ROOT, 'tmp', `release-gate-rename-${process.pid}`);
+    t.after(() => execFileSync('rm', ['-rf', dir]));
+    const git = (...args) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com',
+        '-c', 'commit.gpgsign=false', '-c', 'diff.renames=true', ...args], {encoding: 'utf8'});
+    execFileSync('mkdir', ['-p', path.join(dir, 'packages/scratch-gui/src')]);
+    git('init', '-q');
+    execFileSync('sh', ['-c', `seq 1 50 > ${dir}/packages/scratch-gui/src/a.js`]);
+    git('add', '.');
+    git('commit', '-q', '-m', 'add');
+    const before = git('rev-parse', 'HEAD').trim();
+    execFileSync('mkdir', ['-p', path.join(dir, 'docs')]);
+    git('mv', 'packages/scratch-gui/src/a.js', 'docs/a.js');
+    git('commit', '-q', '-m', 'move');
+    const renamed = git('diff', '--name-only', before, 'HEAD').trim().split('\n');
+    assert.deepEqual(renamed, ['docs/a.js'], 'the default drops the old path');
+    const both = git('diff', '--name-only', '--no-renames', before, 'HEAD').trim().split('\n').sort();
+    assert.deepEqual(both, ['docs/a.js', 'packages/scratch-gui/src/a.js']);
+    assert.equal(classifyFiles(both, PATHS_IGNORE).category, 'C');
+});
+
+test('ci-cd.yml release-gate lists the changes since prod with --no-renames', () => {
+    const job = jobText(CI_CD, 'release-gate');
+    assert.match(job, /git diff --name-only --no-renames "\$\{prod\}" "\$\{HEAD_SHA\}"/);
+    assert.doesNotMatch(job, /git diff --name-only "\$\{prod\}"/);
+});
+
+test('deploy-infra-stg.yml deploy-prod overwrites the prod-result artifact on a re-run', () => {
+    const job = jobText(DEPLOY_INFRA, 'deploy-prod');
+    const upload = job.slice(job.indexOf('name: prod-result-'));
+    assert.match(upload.split(/\n\s+- /)[0], /overwrite: true/);
+});
+
+test('deploy-infra-stg.yml select reads every file of a held PR, old paths included', () => {
+    const job = jobText(DEPLOY_INFRA, 'select');
+    assert.doesNotMatch(job, /--json files/, 'gh pr view --json files stops at 100 files');
+    assert.match(job, /gh api --paginate "repos\/\$\{REPO\}\/pulls\/\$\{pr\}\/files"/);
+    assert.match(job, /\.previous_filename \/\/ empty/);
+});
+
+test('deploy-infra-stg.yml select drops a held PR without mesh / delivery files', () => {
+    const job = jobText(DEPLOY_INFRA, 'select');
+    assert.match(job, /if \[ "\$\{#pr_names\[@\]\}" -eq 0 \]; then/);
+    assert.match(job, /none-\$\{pr\}\.md/);
+});
+
+test('deploy-infra-stg.yml select stops instead of dropping a held PR when the file list cannot be read', () => {
+    const job = jobText(DEPLOY_INFRA, 'select');
+    // A failed read inside a process substitution is ignored, and would look like "no mesh / delivery files".
+    assert.match(job, /pr_files="\$\(gh api --paginate "repos\/\$\{REPO\}\/pulls\/\$\{pr\}\/files"/);
+    assert.doesNotMatch(job, /done < <\(gh api/);
+});
