@@ -419,18 +419,25 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
 
         // Write the program again and run it on the Japanese tab, as a student does: the run and leaving
         // the tab make the blocks again with new ids, and the green flag on the Code tab still tells the line.
+        // A run of the Japanese tab stops at the violation (Issue #4432), so it never prints "さいご".
         await clickJapaneseTab(driver);
         await waitForMonacoLanguage(driver, 'dncl');
         await fillInRubyProgram(
             '回数 = 0\n言う内容 = "abc"\n表示する("はじめ")\n表示する(言う内容[回数 - 1])\n表示する("おわり")\n表示する("さいご")\n',
         );
         await waitForEditorValue(driver, '表示する("さいご")');
+        const warningTexts = () =>
+            driver.executeScript(
+                'return [...document.querySelectorAll(\'[data-testid="smalruby-console-warning"]\')]' +
+                    '.map((e) => e.textContent)',
+            );
         await clickByTestId(driver, 'ruby-toolbar-execute');
         await driver.wait(
-            async () => (await consoleLines()).some((line) => line.includes('さいご')),
+            async () => (await warningTexts()).some((text) => text.includes('ここで止めました')),
             10000,
-            'The run button did not run the Japanese program',
+            'The run button did not run the Japanese program to the violation',
         );
+        expect((await consoleLines()).some((line) => line.includes('さいご'))).toBe(false);
         await clickCodeTab(driver);
         await runOnCodeTab('The second green flag did not run the Japanese program on the Code tab');
         const numbers = await warningLineNumbers();

@@ -2945,25 +2945,25 @@ export default {
     'gui.smalrubyConsole.warningCount': '（{count} かい）',
     'gui.smalrubyConsole.goToLine': '{label} のぎょうへ うつる',
     'gui.dnclRuntimeWarning.indexOutOfRange':
-        '{expression}: そえじ {index} は はんいの そとです。{kind, select, string {{name} は {length} もじなので、} other {{name} は ようそが {length} こなので、}}{empty, select, yes {つかえる そえじは ありません。} other {そえじは {first} から {last} までです。}}{operation, select, read {{kind, select, string {からの もじ} other {からの あたい}}として つづけます。} other {なにも せずに つづけます。}}',
+        '{expression}: そえじ {index} は はんいの そとです。{kind, select, string {{name} は {length} もじなので、} other {{name} は ようそが {length} こなので、}}{empty, select, yes {つかえる そえじは ありません。} other {そえじは {first} から {last} までです。}}{stopped, select, yes {ここで とめました。} other {{operation, select, read {{kind, select, string {からの もじ} other {からの あたい}}として つづけます。} other {なにも せずに つづけます。}}}}',
     'gui.dnclRuntimeWarning.indexNotInteger':
-        '{expression}: そえじ {index} は {reason, select, notNumber {かずでは ありません。0 として よみ、} other {せいすうでは ありません。しょうすうてんより したを きりすてて、}}そえじ {used} として つづけます。',
+        '{expression}: そえじ {index} は {reason, select, notNumber {かずでは ありません。} other {せいすうでは ありません。}}{stopped, select, yes {ここで とめました。} other {{reason, select, notNumber {0 として よみ、} other {しょうすうてんより したを きりすてて、}}そえじ {used} として つづけます。}}',
     'gui.dnclRuntimeWarning.listLimit':
-        '{expression}: はいれつの ようそは {limit} こまでです。{name} は もう {length} こなので、{result, select, add {ついか せずに つづけます。} item {そうにゅう せずに つづけます。} other {そうにゅうして、さいごの ようそを けして つづけます。}}',
+        '{expression}: はいれつの ようそは {limit} こまでです。{name} は もう {length} こ{stopped, select, yes {です。ここで とめました。} other {なので、{result, select, add {ついか せずに つづけます。} item {そうにゅう せずに つづけます。} other {そうにゅうして、さいごの ようそを けして つづけます。}}}}',
     'gui.dnclRuntimeWarning.divisionByZero':
-        '{expression}: {operation, select, mod {0 で わった あまりは もとめられません。} other {0 で わる ことは できません。}}けっかを {result} として つづけます。',
+        '{expression}: {operation, select, mod {0 で わった あまりは もとめられません。} other {0 で わる ことは できません。}}{stopped, select, yes {ここで とめました。} other {けっかを {result} として つづけます。}}',
     'gui.dnclRuntimeWarning.textInCalculation':
-        '{expression}: {count, select, two {{first} と {second} は} other {{first} は}} かずでは ありません。0 として けいさんして つづけます。',
+        '{expression}: {count, select, two {{first} と {second} は} other {{first} は}} かずでは ありません。{stopped, select, yes {ここで とめました。} other {0 として けいさんして つづけます。}}',
     'gui.dnclRuntimeWarning.textToInteger':
-        '{expression}: {source, select, input {にゅうりょく された {value} は せいすうとして よめません。} other {{value} は かずでは ありません。}}0 として つづけます。',
+        '{expression}: {source, select, input {にゅうりょく された {value} は せいすうとして よめません。} other {{value} は かずでは ありません。}}{stopped, select, yes {ここで とめました。} other {0 として つづけます。}}',
     'gui.dnclRuntimeWarning.sqrtOfNegative':
-        '{expression}: ふの かず {value} の へいほうこんは もとめられません。{result} として つづけます。',
+        '{expression}: ふの かず {value} の へいほうこんは もとめられません。{stopped, select, yes {ここで とめました。} other {{result} として つづけます。}}',
     'gui.dnclRuntimeWarning.randomBelowOne':
-        '{expression}: 乱数(n) の n は 1 いじょうの せいすうに します。n が {n} なので、{range, select, pair {-1 か 0 の どちらか} integer {{to} から 0 までの どれかの せいすう} upper {0 から {to} までの しょうすう} other {{to} から 0 までの しょうすう}}に して つづけます。',
+        '{expression}: 乱数(n) の n は 1 いじょうの せいすうに します。n が {n} なので、{stopped, select, yes {ここで とめました。} other {{range, select, pair {-1 か 0 の どちらか} integer {{to} から 0 までの どれかの せいすう} upper {0 から {to} までの しょうすう} other {{to} から 0 までの しょうすう}}に して つづけます。}}',
     'gui.dnclRuntimeWarning.cloneLimit':
-        'クローンは {limit} こまでです。もう {limit} こ あるので、クローンを つくらずに つづけます。',
+        'クローンは {limit} こまでです。もう {limit} こ あるので、{stopped, select, yes {ここで とめました。} other {クローンを つくらずに つづけます。}}',
     'gui.dnclRuntimeWarning.nameNotFound':
-        '{kind, select, message {メッセージ {name} を うけとる スクリプトが ありません。} costume {コスチューム {name} は ありません。} backdrop {はいけい {name} は ありません。} sound {おと {name} は ありません。} other {スプライト {name} は ありません。}}{result, select, none {なにも せずに つづけます。} other {{value} として つづけます。}}',
+        '{kind, select, message {メッセージ {name} を うけとる スクリプトが ありません。} costume {コスチューム {name} は ありません。} backdrop {はいけい {name} は ありません。} sound {おと {name} は ありません。} other {スプライト {name} は ありません。}}{stopped, select, yes {ここで とめました。} other {{result, select, none {なにも せずに つづけます。} other {{value} として つづけます。}}}}',
     'gui.dnclRuntimeWarning.aString': 'もじれつ',
     'gui.rubyRuntimeWarning.indexOutOfRange':
         '{expression}: そえじ {index} は はんいの そとです。{kind, select, string {{name} は {length} もじなので、} other {{name} は ようそが {length} こなので、}}{empty, select, yes {つかえる そえじは ありません。} other {そえじは {first} から {last} までです。}}{stopped, select, yes {ここで とめました。} other {{operation, select, read {{kind, select, string {からの もじ} other {からの あたい}}として つづけます。} other {なにも せずに つづけます。}}}}',
@@ -3033,7 +3033,7 @@ export default {
     'gui.rubyRuntimeWarning.rubyRandom':
         'Ruby では rand({n}) は {kind, select, decimal {0 いじょう 1 みまんの しょうすうに なります。} zero {0 に なります。} pair {0 か 1 の せいすうに なります。} other {0 から {to} までの せいすうに なります。}}',
     'gui.rubyRuntimeWarning.stoppedRubyGoesOn':
-        'とめたのは「いはんでていし」が オンだからで、Ruby では ここで とまりません。',
+        'とめたのは ルビーの タブで じっこうしたからで、Ruby では ここで とまりません。',
     'gui.rubyRuntimeWarning.stoppedIndexError':
         'IndexError は、Ruby の fetch で はんいの そとを さしたときの れいがいです。',
     'gui.rubyRuntimeWarning.stoppedKeyError': 'KeyError は、Ruby の fetch で ない キーを さしたときの れいがいです。',
@@ -3188,9 +3188,6 @@ export default {
     'gui.rubyToolbar.stepTitle': '1ぎょうだけすすめてとめる',
     'gui.rubyToolbar.continueRun': 'つづける',
     'gui.rubyToolbar.continueRunTitle': 'とめたところからつづける',
-    'gui.rubyToolbar.stopOnViolation': 'いはんでていし',
-    'gui.rubyToolbar.stopOnViolationTitle':
-        'ON: いはんしたところで Ruby のようにとめて、れいがいのなまえとぎょうをだす',
     'gui.rubyRuntimeStop.where': '（{stage, select, yes {ステージ} other {{sprite}}}・{line} ぎょう）',
     'gui.commandList.title': 'めいれいいちらん',
     'gui.commandList.close': 'めいれいいちらんをとじる',

@@ -4,6 +4,8 @@
 // wrong result (scratch-vm/src/smalruby/runtime-checks/). Each violation is told on the
 // console, one row for the same check on the same line with a count (D3), and the line
 // gets a wavy line in the editor until it is edited or the program is run again (D5).
+// A run started on the Japanese tab (its run button or its green flag) stops at the first violation it
+// tells, as the Ruby tab does; a run started on another tab goes on as Scratch does (Issue #4432).
 // docs/dncl/README.md has the whole flow.
 import { settingsOfSource } from '@smalruby/ja-notation';
 import RuntimeChecks from '@smalruby/scratch-vm/src/smalruby/runtime-checks';
@@ -44,6 +46,7 @@ class DnclRuntimeWarnings {
         this._timer = null;
         this._handleViolation = this._handleViolation.bind(this);
         this._handleGoToLine = this._handleGoToLine.bind(this);
+        this._stopsAt = this._stopsAt.bind(this);
         vm.runtime.on(RuntimeChecks.RUNTIME_CHECK_VIOLATION, this._handleViolation);
         vm.runtime.on(GO_TO_LINE_EVENT, this._handleGoToLine);
     }
@@ -63,8 +66,10 @@ class DnclRuntimeWarnings {
      * @param {string} run.code - The Ruby the blocks were made from.
      * @param {?object} run.sourceMap - The `DnclSourceMap` of the Japanese of the editor.
      * @param {string} run.japanese - The Japanese of the editor.
+     * @param {boolean} [run.stopOnViolation] - The run was started on the Japanese tab: it stops at a
+     *     violation it tells. A run started on another tab goes on.
      */
-    startRun({ converter, code, sourceMap, japanese }) {
+    startRun({ converter, code, sourceMap, japanese, stopOnViolation = false }) {
         this._dropPending();
         this.clearMarkers();
         // The lines of another Ruby (the function definitions put in the written order) do not
@@ -89,7 +94,30 @@ class DnclRuntimeWarnings {
             // key of a row -> {key, text, line, label}.
             warnings: new Map(),
         };
-        RuntimeChecks.of(this.vm.runtime).enable();
+        const checks = RuntimeChecks.of(this.vm.runtime);
+        checks.enable();
+        checks.setStopOnViolation(stopOnViolation ? this._stopsAt : null);
+    }
+
+    /**
+     * Go on at the violations from now, still telling them: nothing runs on another tab, so the next run
+     * there goes on as Scratch does (Issue #4432).
+     */
+    endStopMode() {
+        if (!this._run) return;
+        RuntimeChecks.of(this.vm.runtime).setStopOnViolation(null);
+    }
+
+    /**
+     * Whether a violation stops the run: only one the console tells, so the program never stops
+     * without saying why.
+     * @param {object} event - The violation.
+     * @returns {boolean} true to stop.
+     */
+    _stopsAt(event) {
+        const run = this._run;
+        if (!run || !this.isActive() || !event) return false;
+        return this._describe(run, event) !== null;
     }
 
     /**
@@ -168,17 +196,7 @@ class DnclRuntimeWarnings {
      * @returns {?string} The key of its row, or null when it is not told.
      */
     _newWarning(run, event) {
-        const runtime = this.vm.runtime;
-        const target =
-            (event.targetId &&
-                typeof runtime.getTargetById === 'function' &&
-                runtime.getTargetById(event.targetId)) ||
-            this.vm.editingTarget;
-        const described = describeViolation(event, {
-            indexBase: run.indexBase,
-            blocks: target ? target.blocks : null,
-            comments: target ? target.comments : null,
-        });
+        const described = this._describe(run, event);
         if (!described) return null;
         const current = this._editorText(run);
         const line = this._lineInEditor(run, event.blockId, current);
@@ -186,12 +204,28 @@ class DnclRuntimeWarnings {
         if (!run.warnings.has(key)) {
             run.warnings.set(key, {
                 key,
-                text: runtimeWarningText(described, this.getIntl()),
+                text: runtimeWarningText(described, this.getIntl(), { stopped: Boolean(event.stopped) }),
+                // The console tells the row it stopped at (Issue #4432).
+                ...(event.stopped ? { stopped: true } : {}),
                 line,
                 label: line ? problemFormLabel(line, numberedLineCount(current)) : null,
             });
         }
         return key;
+    }
+
+    _describe(run, event) {
+        const runtime = this.vm.runtime;
+        const target =
+            (event.targetId &&
+                typeof runtime.getTargetById === 'function' &&
+                runtime.getTargetById(event.targetId)) ||
+            this.vm.editingTarget;
+        return describeViolation(event, {
+            indexBase: run.indexBase,
+            blocks: target ? target.blocks : null,
+            comments: target ? target.comments : null,
+        });
     }
 
     _editorText(run) {

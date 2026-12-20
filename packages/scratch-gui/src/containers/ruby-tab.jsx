@@ -138,7 +138,6 @@ import {
     DEFAULT_FONT_SIZE,
     FURIGANA_ENABLED_KEY,
     AUTO_CORRECT_ENABLED_KEY,
-    RUBY_STOP_ON_VIOLATION_KEY,
     AUTO_CORRECT_SETTINGS_KEY,
     DNCL_MODE_KEY,
     DNCL_INDEX_HINT_OWNER,
@@ -184,6 +183,12 @@ import { RubyRuntimeWarnings, rubyRunWatched } from './ruby-tab/ruby-runtime-war
 import { RubyStepRun } from './ruby-tab/ruby-step-run';
 import styles from './ruby-tab/ruby-tab.css';
 import { isRunProgramShown } from './ruby-tab/run-applied';
+import {
+    checksAfterLeavingRubyTab,
+    endsStopModeAtStep,
+    isProgramRunning,
+    japaneseStopModeAfterLeaving,
+} from './ruby-tab/run-stop-mode';
 import { showBubble, dismissBubble, removeBubble } from './ruby-tab/visual-report-bubble';
 
 const languageBandMessages = defineMessages({
@@ -201,17 +206,6 @@ const loadBool = (key, defaultVal) => {
         return window.localStorage.getItem(key) !== 'false';
     }
     return defaultVal;
-};
-
-// The switch 違反で停止 is off unless it was turned on (Issue #2918): loadBool reads a missing key as on.
-const loadStopOnViolation = () => {
-    try {
-        return typeof window !== 'undefined' && window.localStorage
-            ? window.localStorage.getItem(RUBY_STOP_ON_VIOLATION_KEY) === 'true'
-            : false;
-    } catch (_e) {
-        return false;
-    }
 };
 
 const loadAutoCorrectSettings = () => {
@@ -374,10 +368,6 @@ const RubyTab = (props) => {
     useEffect(() => {
         if (onSetRuntimeWarningCounts) onSetRuntimeWarningCounts(warningCountsOf(rubyWarningRows));
     }, [rubyWarningRows, onSetRuntimeWarningCounts]);
-    // The stop mode: stop the program where a check is broken, as Ruby does (Issue #2918).
-    const [stopOnViolation, setStopOnViolation] = useState(loadStopOnViolation);
-    const stopOnViolationRef = useRef(stopOnViolation);
-    stopOnViolationRef.current = stopOnViolation;
     // Whether the Japanese text the student typed makes no Ruby. Such text is kept only in
     // the editor (dispatchCode does not send it), so it must not be left behind (Issue #2546).
     const dnclEditErrorRef = useRef(restoredJapaneseDraft !== null);
@@ -938,21 +928,6 @@ const RubyTab = (props) => {
     // "⏵ つづける": the scripts go on as usual.
     const handleContinue = useCallback(() => {
         if (stepRunRef.current) stepRunRef.current.resume();
-    }, []);
-
-    const handleToggleStopOnViolation = useCallback(() => {
-        const enabled = !stopOnViolationRef.current;
-        stopOnViolationRef.current = enabled;
-        setStopOnViolation(enabled);
-        try {
-            if (typeof window !== 'undefined' && window.localStorage) {
-                window.localStorage.setItem(RUBY_STOP_ON_VIOLATION_KEY, String(enabled));
-            }
-        } catch (_e) {
-            /* the switch still works for this page */
-        }
-        // Also for the run being watched now.
-        if (rubyWarningsRef.current) rubyWarningsRef.current.setStopOnViolation(enabled);
     }, []);
 
     const handleToggleCommandList = useCallback(() => {
@@ -1962,9 +1937,13 @@ const RubyTab = (props) => {
                             sourceMap: runSourceMap,
                             japanese: runJapanese,
                         };
+                        // Only a run started on the Japanese tab stops at a violation (Issue #4432).
+                        const stopOnViolation = activeTabIndexRef.current === JAPANESE_TAB_INDEX;
                         // The green flag on the other tabs finds the lines through this run (Issue #2858).
                         lastJapaneseRunRef.current = { targetId: vm.editingTarget.id, ...warningsRun };
-                        if (runtimeWarningsRef.current) runtimeWarningsRef.current.startRun(warningsRun);
+                        if (runtimeWarningsRef.current) {
+                            runtimeWarningsRef.current.startRun({ ...warningsRun, stopOnViolation });
+                        }
                         // The editing sprite has nothing to run, but the green flag started the scripts
                         // of the other sprites: their warnings are told without a line (Issue #4128).
                         if (start === 'watch') return;
@@ -2102,7 +2081,6 @@ const RubyTab = (props) => {
             getVersion: () => rubyVersionRef.current,
             onChange: setRubyWarningRows,
             selectTarget: (targetId) => vm.setEditingTarget(targetId),
-            getStopOnViolation: () => stopOnViolationRef.current,
         });
 
         runningLinesRef.current = new RubyRunningLines({
@@ -2333,13 +2311,19 @@ const RubyTab = (props) => {
         if (problemFormViewRef.current) problemFormViewRef.current.sync();
     }, [dnclMode]);
 
-    // The runtime checks of the Ruby tab watch only the runs started on the Ruby tab (Issue #2915):
-    // leaving the Ruby tab or entering the Japanese mode stops them. The Japanese mode has its own
-    // warnings, so the panel is not shown there.
+    // The runtime checks of the Ruby tab watch only the runs started on the Ruby tab (Issue #2915).
+    // A run started there keeps stopping at a violation on the other tabs while it runs (Issue #4432):
+    // the rule is decided when the run starts. Leaving the Ruby tab with nothing running, or entering
+    // the Japanese mode, stops them. The Japanese mode has its own warnings, so the panel is not shown there.
     useEffect(() => {
         if (!rubyWarningsRef.current) return;
         if (rubyRunWatched({ dnclMode, activeTabIndex })) return;
-        rubyWarningsRef.current.stopChecks();
+        const checks = checksAfterLeavingRubyTab({
+            dnclMode,
+            activeTabIndex,
+            programRunning: isProgramRunning(vm.runtime.threads, japaneseRunRef.current),
+        });
+        if (checks === 'stop') rubyWarningsRef.current.stopChecks();
         if (runningLinesRef.current) runningLinesRef.current.stop();
         // The scripts stopped by "1 行ずつ" go on: the other tabs run as Scratch does (Issue #2922).
         if (stepRunRef.current) stepRunRef.current.resume();
@@ -2362,6 +2346,34 @@ const RubyTab = (props) => {
         runtimeWarningsRef.current.stopChecks();
         runtimeWarningsRef.current.clearMarkers();
     }, [dnclMode]);
+
+    // A run of the Japanese tab keeps stopping at a violation on the other tabs while it runs; with
+    // nothing running, the other tabs run as Scratch does (Issue #4432). The warnings are still told.
+    useEffect(() => {
+        if (!dnclMode || !runtimeWarningsRef.current) return;
+        const programRunning = isProgramRunning(vm.runtime.threads, japaneseRunRef.current);
+        if (!japaneseStopModeAfterLeaving({ activeTabIndex, programRunning })) {
+            runtimeWarningsRef.current.endStopMode();
+        }
+    }, [dnclMode, activeTabIndex]);
+
+    // A run that starts on another tab (a block clicked or a key pressed on the Code tab) goes on at a
+    // violation, as Scratch does, even when the last run of the Ruby tab or the Japanese tab stopped
+    // (Issue #4432): the stop mode ends at the first step with nothing running on another tab, which
+    // comes before the scripts of the next run step. The green flag is told by PROJECT_START below.
+    useEffect(() => {
+        const handleBeforeStep = () => {
+            const ends = endsStopModeAtStep({
+                activeTabIndex: activeTabIndexRef.current,
+                programRunning: isProgramRunning(vm.runtime.threads, japaneseRunRef.current),
+            });
+            if (!ends) return;
+            if (rubyWarningsRef.current) rubyWarningsRef.current.stopChecks();
+            if (runtimeWarningsRef.current) runtimeWarningsRef.current.endStopMode();
+        };
+        vm.runtime.on('BEFORE_STEP', handleBeforeStep);
+        return () => vm.runtime.removeListener('BEFORE_STEP', handleBeforeStep);
+    }, [vm]);
 
     // A key or a click on the stage right after editing the Ruby runs the edited program, as the
     // green flag does: the Ruby becomes blocks before the press reaches the VM (Issue #3043).
@@ -2983,8 +2995,6 @@ const RubyTab = (props) => {
                     onProblemSettingsPlaceChange={setProblemSettingsInBand}
                     commandListOpen={commandListOpen}
                     onToggleCommandList={commandListLanguage ? handleToggleCommandList : null}
-                    stopOnViolation={stopOnViolation}
-                    onToggleStopOnViolation={handleToggleStopOnViolation}
                     locale={locale}
                 />
                 {/* The name of the language over the editor of the Japanese tab

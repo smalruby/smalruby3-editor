@@ -7,8 +7,9 @@
 // sprite. The line of the sprite the editor shows gets a wavy line until it is edited or the
 // program is run again (D5). docs/ruby-editor/README.md has the whole flow.
 //
-// With the stop mode (the switch 違反で停止, Issue #2918) the first violation the panel tells stops
-// every script, as Ruby stops at an exception: the name of the exception of Ruby, what Ruby says,
+// A run started on the Ruby tab (the run button, "1 行ずつ" or the green flag there) stops every script
+// at the first violation the panel tells, as Ruby stops at an exception (Issues #2918, #4432; there is
+// no switch: a run started on another tab goes on as Scratch does): the name of the exception of Ruby, what Ruby says,
 // the sprite and the line are put under that line of the editor (a view zone of Monaco).
 //
 // A row also keeps the values the block read the first time it was told, and the methods it was
@@ -133,19 +134,8 @@ class RubyRuntimeWarnings {
      * @param {function(string): void} options.selectTarget - Selects a target in the editor.
      * @param {function(object, object, string): Promise<object>} [options.resolveLines] - The
      *     lines of a target (`lineResolverFromBlocks`).
-     * @param {function(): boolean} [options.getStopOnViolation] - Whether the switch 違反で停止 is on.
      */
-    constructor({
-        vm,
-        getEditor,
-        getMonaco,
-        getIntl,
-        getVersion,
-        onChange,
-        selectTarget,
-        resolveLines,
-        getStopOnViolation,
-    }) {
+    constructor({ vm, getEditor, getMonaco, getIntl, getVersion, onChange, selectTarget, resolveLines }) {
         this.vm = vm;
         this.getEditor = getEditor;
         this.getMonaco = getMonaco;
@@ -154,7 +144,6 @@ class RubyRuntimeWarnings {
         this.onChange = onChange;
         this.selectTarget = selectTarget;
         this.resolveLines = resolveLines || lineResolverFromBlocks;
-        this.getStopOnViolation = getStopOnViolation || (() => false);
         this._run = null;
         // The row the program stopped at (the stop mode), and the view zone that shows it.
         this._stop = null;
@@ -190,7 +179,8 @@ class RubyRuntimeWarnings {
 
     /**
      * Start watching a run of the Ruby tab: the run button or the green flag on the Ruby tab.
-     * Call it before the scripts start. The rows of the last run are cleared.
+     * Call it before the scripts start. The rows of the last run are cleared, and the run stops at
+     * a violation the panel tells (`stopChecks` ends that: a run on another tab goes on).
      * @param {object} [run] - The run.
      * @param {?object} [run.converter] - The converter the blocks of the editing target were
      *     just made with (the run button), or null when the blocks run as they are.
@@ -222,21 +212,12 @@ class RubyRuntimeWarnings {
         this.clearMarkers();
         const checks = RuntimeChecks.of(this.vm.runtime);
         checks.enable();
-        checks.setStopOnViolation(this.getStopOnViolation() ? this._stopsAt : null);
+        checks.setStopOnViolation(this._stopsAt);
         this.onChange([]);
     }
 
     /**
-     * Turn the stop mode on or off, also for the run being watched now.
-     * @param {boolean} on - Whether to stop at a violation.
-     */
-    setStopOnViolation(on) {
-        if (!this._run) return;
-        RuntimeChecks.of(this.vm.runtime).setStopOnViolation(on ? this._stopsAt : null);
-    }
-
-    /**
-     * Whether the stop mode stops the program at a violation: only one the panel tells, so the
+     * Whether the run stops at a violation: only one the panel tells, so the
      * program never stops without saying why.
      * @param {object} event - The violation.
      * @returns {boolean} true to stop.
@@ -250,8 +231,8 @@ class RubyRuntimeWarnings {
     }
 
     /**
-     * Stop watching (the rows stay): the Ruby tab is left. A run on another tab forgets the rows
-     * (`forgetRun`).
+     * Stop watching (the rows stay): nothing runs on another tab, so the next run there goes on as
+     * Scratch does (`run-stop-mode.js`). The green flag on another tab forgets the rows (`forgetRun`).
      */
     stopChecks() {
         if (!this._run) return;

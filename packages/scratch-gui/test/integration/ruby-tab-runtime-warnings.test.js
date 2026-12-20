@@ -35,7 +35,7 @@ const METHOD_PROGRAM = [
     '',
 ].join('\n');
 
-// Loops for ever when it goes on, so a run that stops shows that the stop mode stopped it.
+// Loops for ever when it goes on, so a run that stops shows that it stopped at the violation.
 const STOP_PROGRAM = ['when_flag_clicked do', '  forever do', '    say(7 / 0)', '  end', 'end', ''].join('\n');
 
 const stopText = (d) =>
@@ -50,10 +50,10 @@ const warningException = (d) =>
             'return name ? name.textContent : null;',
     );
 
-const stopSwitchChecked = (d) =>
-    d.executeScript(
-        'return document.querySelector(\'[data-testid="ruby-toolbar-stop-on-violation"]\').getAttribute("aria-checked");',
-    );
+const threadCount = (d) => d.executeScript('return window.smalruby.vm.runtime.threads.length;');
+
+const waitForStopped = (d, message) =>
+    d.wait(async () => (await threadCount(d)) === 0 && (await stopText(d)) !== null, 10000, message);
 
 const clickByTestId = (d, testId) => d.executeScript(`document.querySelector('[data-testid="${testId}"]').click()`);
 
@@ -524,48 +524,27 @@ describe('Runtime warnings of the Ruby tab (Issue #2915)', () => {
         expect(await editorText()).toBe(textBefore);
     });
 
-    // Last: the switch is kept in the browser.
-    test('the switch 違反で停止 stops every script at the violation and shows the exception under its line', async () => {
+    // There is no switch 違反で停止: a run started on the Ruby tab always stops (Issue #4432).
+    test('a run of the Ruby tab stops every script at the violation and shows the exception under its line', async () => {
         await loadUri(`${uri}?tab=ruby&ruby_version=2`);
         await fillInRubyProgram(STOP_PROGRAM);
         await driver.wait(
             () => driver.executeScript('return Boolean(window.smalruby && window.smalruby.vm.editingTarget);'),
             10000,
         );
-        // The browser keeps the switch: a retry of this test (jest.retryTimes) finds it on already, and
-        // pressing it again turned it off. Press it only when it is off. The window (1024px) is narrow, so
-        // the switch is in the more menu, not on the toolbar.
-        if ((await stopSwitchChecked(driver)) !== 'true') {
-            await clickByTestId(driver, 'ruby-toolbar-more-menu');
-            await driver.wait(
-                () =>
-                    driver.executeScript(
-                        'const item = document.querySelector(\'[data-testid="ruby-toolbar-menu-stop-on-violation"]\');' +
-                            'return Boolean(item && item.offsetParent);',
-                    ),
-                5000,
-                'The switch 違反で停止 is not shown in the more menu',
-            );
-            await clickByTestId(driver, 'ruby-toolbar-menu-stop-on-violation');
-        }
-        await driver.wait(
-            async () => (await stopSwitchChecked(driver)) === 'true',
-            10000,
-            'The switch 違反で停止 was not turned on',
-        );
+        await clickByTestId(driver, 'ruby-toolbar-more-menu');
+        expect(
+            await driver.executeScript(
+                'return document.querySelectorAll(\'[data-testid="ruby-toolbar-stop-on-violation"],' +
+                    ' [data-testid="ruby-toolbar-menu-stop-on-violation"]\').length;',
+            ),
+        ).toBe(0);
+        await clickByTestId(driver, 'ruby-toolbar-more-menu');
 
         await driver.executeScript('window.monacoEditor.setPosition({lineNumber: 1, column: 1});');
         await clickByTestId(driver, 'ruby-toolbar-execute');
-        await driver.wait(
-            () =>
-                driver.executeScript(
-                    'return Boolean(document.querySelector(\'[data-testid="ruby-runtime-stop"]\'));',
-                ),
-            10000,
-            'The exception was not shown under the line',
-        );
+        await waitForStopped(driver, 'The run button did not stop at the violation');
         expect(await stopText(driver)).toMatch(/^ZeroDivisionError/);
-        expect(await driver.executeScript('return window.smalruby.vm.runtime.threads.length;')).toBe(0);
         // The panel shows the rows a moment after the zone (FLUSH_MS and a render of React).
         await driver.wait(
             async () => (await warningException(driver)) !== null,
@@ -574,15 +553,86 @@ describe('Runtime warnings of the Ruby tab (Issue #2915)', () => {
         );
         expect(await warningException(driver)).toBe('ZeroDivisionError');
 
-        // It can run again, and stops there again.
+        // The green flag on the Ruby tab stops there again.
         await driver.executeScript('window.smalruby.vm.greenFlag();');
-        await driver.wait(
-            async () =>
-                (await driver.executeScript('return window.smalruby.vm.runtime.threads.length;')) === 0 &&
-                (await stopText(driver)) !== null,
-            10000,
-            'The green flag did not stop at the violation again',
-        );
+        await waitForStopped(driver, 'The green flag did not stop at the violation again');
         expect(await stopText(driver)).toMatch(/^ZeroDivisionError/);
+    });
+
+    test('the green flag on the code tab does not stop at the violation', async () => {
+        await loadUri(`${uri}?tab=ruby&ruby_version=2`);
+        await fillInRubyProgram(STOP_PROGRAM);
+        await clickText('Code', '*[@role="tab"]');
+        await driver.executeScript('window.smalruby.vm.greenFlag();');
+        await driver.sleep(1000);
+        expect(await threadCount(driver)).toBeGreaterThan(0);
+        await driver.executeScript('window.smalruby.vm.stopAll();');
+    });
+
+    // The rule is decided when the run starts (b09 of EPIC #2859).
+    test('a run started on the Ruby tab still stops after moving to the code tab', async () => {
+        await loadUri(`${uri}?tab=ruby&ruby_version=2`);
+        // It breaks the check a moment after it starts, when the code tab is open.
+        await fillInRubyProgram(
+            ['when_flag_clicked do', '  sleep(1.5)', '  forever do', '    say(7 / 0)', '  end', 'end', ''].join('\n'),
+        );
+        await driver.executeScript('window.smalruby.vm.greenFlag();');
+        await clickText('Code', '*[@role="tab"]');
+        await driver.wait(
+            async () => (await threadCount(driver)) === 0,
+            10000,
+            'The run of the Ruby tab did not stop on the code tab',
+        );
+    });
+
+    // The stop mode ends once nothing runs on the code tab. A script clicked there that breaks a check
+    // in its first step goes on: PROJECT_RUN_START comes only after that step.
+    test('a script clicked on the code tab after the run of the Ruby tab stopped there does not stop', async () => {
+        await loadUri(`${uri}?tab=ruby&ruby_version=2`);
+        await fillInRubyProgram(
+            [
+                'when_flag_clicked do',
+                '  sleep(1.5)',
+                '  say(7 / 0)',
+                'end',
+                '',
+                'when_clicked do',
+                '  forever do',
+                '    say(7 / 0)',
+                '  end',
+                'end',
+                '',
+            ].join('\n'),
+        );
+        await driver.executeScript('window.smalruby.vm.greenFlag();');
+        await clickText('Code', '*[@role="tab"]');
+        await driver.wait(
+            async () => (await threadCount(driver)) === 0,
+            10000,
+            'The run of the Ruby tab did not end on the code tab',
+        );
+        await driver.sleep(500);
+        await driver.executeScript(
+            'const vm = window.smalruby.vm; const target = vm.editingTarget;' +
+                'const topId = target.blocks.getScripts().find(' +
+                "(id) => target.blocks.getBlock(id).opcode === 'event_whenthisspriteclicked');" +
+                'vm.runtime.toggleScript(topId, {target, stackClick: true});',
+        );
+        await driver.sleep(1000);
+        expect(await threadCount(driver)).toBeGreaterThan(0);
+        await driver.executeScript('window.smalruby.vm.stopAll();');
+    });
+
+    test('a run started on the code tab does not stop after moving to the Ruby tab', async () => {
+        await loadUri(`${uri}?tab=ruby&ruby_version=2`);
+        await fillInRubyProgram(
+            ['when_flag_clicked do', '  sleep(1.5)', '  forever do', '    say(7 / 0)', '  end', 'end', ''].join('\n'),
+        );
+        await clickText('Code', '*[@role="tab"]');
+        await driver.executeScript('window.smalruby.vm.greenFlag();');
+        await openRubyTab(driver);
+        await driver.sleep(2500);
+        expect(await threadCount(driver)).toBeGreaterThan(0);
+        await driver.executeScript('window.smalruby.vm.stopAll();');
     });
 });

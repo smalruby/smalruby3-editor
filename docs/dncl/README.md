@@ -478,6 +478,7 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
 | `packages/scratch-gui/src/components/smalruby-console/smalruby-console.jsx` / `src/reducers/smalruby-console.js` | 警告の行（[`docs/extension-smalruby-console/README.md`](../extension-smalruby-console/README.md)） |
 
 - **流れ**: 実行ボタン（と日本語タブの緑の旗）でブロックを作ったあと、スクリプトを始める前に `startRun` でチェックを入れる。
+- **違反で止める**: 日本語タブを開いているときに実行ボタンか緑の旗で始めた実行は、コンソールに出す違反の最初の 1 つで全部のスクリプトを止める（`startRun` の `stopOnViolation`。ルビータブと同じ VM の `setStopOnViolation`）。止めた警告は、続け方を「ここで止めました。」に替える（`runtimeWarningText` の `stopped`）。ほかのタブの緑の旗で動かす日本語のプログラムは止めない。決まりと実行の経路の表は [`docs/ruby-editor/README.md`](../ruby-editor/README.md) の「違反で止める」。
   緑の旗では、編集中のスプライトに動かす日本語のプログラムが無くても（空のとき・ハットのスクリプトだけのとき）チェックを入れる。
   緑の旗はほかのスプライトの「緑の旗が押されたとき」も動かすので、そこでの違反（無いスプライトへの `create_clone`・
   受け手の無いメッセージなど）を、どのタブでも、編集中のスプライトのプログラムのあるなしによらず行番号なしで出す
@@ -518,7 +519,7 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
 | ファイル | 役割 |
 |---|---|
 | `packages/scratch-vm/src/smalruby/runtime-checks/checks.js` | **チェックの表**。1 行 = 1 つのチェック（`id`・文の型の id `message`・見張るブロックの opcode ごとの `facts`・違反の判定の純粋関数 `judge`） |
-| `packages/scratch-vm/src/smalruby/runtime-checks/index.js` | 包む部品 `RuntimeChecks`。`RuntimeChecks.of(runtime)` で 1 つを取り、`setEnabled(true / false)` で入り切りする。違反はイベントで知らせる。`setStopOnViolation(predicate)` で、predicate が受けた違反で全部のスクリプトを止める（ルビータブの止めるモード。`disable` で切れる） |
+| `packages/scratch-vm/src/smalruby/runtime-checks/index.js` | 包む部品 `RuntimeChecks`。`RuntimeChecks.of(runtime)` で 1 つを取り、`setEnabled(true / false)` で入り切りする。違反はイベントで知らせる。`setStopOnViolation(predicate)` で、predicate が受けた違反で全部のスクリプトを止める（ルビーのタブ・日本語のタブで始めた実行。`disable` で切れる） |
 | `packages/scratch-vm/src/smalruby/runtime-checks/snapshot.js` | 違反したときの値の写し `takeSnapshot`（ブロックが読んだ変数・リスト・引数と、呼び出し元のカスタムブロック）。違反のイベントの `snapshot()` が呼ばれたときだけ集める（ルビータブの「そのときの値」。日本語モードは使わない） |
 | `packages/scratch-vm/src/smalruby/runtime-checks/block-id.js` | 動いているブロックの id を探す `findBlockId` と、そのブロックのコメントに変換の目印（`@ruby:rand:n` など）があるかを見る `blockHasMarker` |
 
@@ -534,7 +535,7 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
   `facts` と `judge` を飛ばして元の関数だけを動かす。言えないとき（文字・0 で割る・範囲の外・特別な添字など）は、いつもの流れで判定する。
   近道は違反を見逃してはいけない（unit テストが、いろいろな値の組で `judge` と食い違わないことを確かめる）。
 - **イベント** `SMALRUBY_RUNTIME_CHECK_VIOLATION`（`RuntimeChecks.RUNTIME_CHECK_VIOLATION`）:
-  `{checkId, message, opcode, blockId, targetId, values, stopped, snapshot}`（`stopped` は止めるモードで止めたとき true。`snapshot()` はそのときの値の写しを返す関数・`snapshot.js`）。`blockId` は、値のブロック（「〜番目」など）でもそのブロックの id
+  `{checkId, message, opcode, blockId, targetId, values, stopped, snapshot}`（`stopped` は違反で止めたとき true。`snapshot()` はそのときの値の写しを返す関数・`snapshot.js`）。`blockId` は、値のブロック（「〜番目」など）でもそのブロックの id
   （見つからないときは、それを含む文のブロックの id）。
   `values.index` はブロックが受け取った **VM の添字（1 から始まる）** のまま。添字の始まりが 0 の設定では、
   `L[i]` は `i + 1` のブロックになるので、人に見せるときは GUI が添字の始まりに合わせて直す。

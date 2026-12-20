@@ -268,7 +268,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$color-error` | `#c62828` | **入力の誤り**（バリデーションのエラー）の赤: 欄の下のエラーの文と、誤りのある入力欄の枠（[`components/inputs.md`](components/inputs.md) の「入力の誤り」）。操作が失敗して対処が要るときの 1 行のエラーの文（クラス管理の `.error-text`・`.assignment-name-save-error`・`.kick-request-dialog-error`）にも使う。白に 5.6:1・エラーの囲みの地に 5.1:1。入力の誤りは確定できない（いま直す必要がある）ので赤でよい（クラス管理の R4） |
 | `$color-error-background` / `$color-error-border` / `$color-error-strong` | `#fff1f2` / `#f2a7ac` / `#a1121b` | エラーの囲み（クラス管理の `classroom-modal.css` の `.error-box`。参加できなかったときなど）の地・枠・見出しの文字。見出しは地に 7.3:1・白に 8.0:1。枠は飾りなので文字のコントラストの対象にしない |
 | `$color-attention-action` | `#b35900` | 白い文字を載せるオレンジの塗り（退室依頼の［承認］: トースト・状況のパネル・メンバー詳細）。上流の `$error-primary`（`#FF8C1A`）は白に 2.3:1 で白い文字が読めないので、同じ色相で白に 4.8:1 の濃さをここで持つ |
-| `$color-runtime-stop` / `$color-runtime-stop-background` | `#b3261e` / `#fdecea` | ルビータブの止めるモードで、止まった行の下に挟む帯の左の線・例外の名前と、その地（[`components/runtime-warnings.md`](components/runtime-warnings.md)） |
+| `$color-runtime-stop` / `$color-runtime-stop-background` | `#b3261e` / `#fdecea` | ルビータブで違反で止まった行の下に挟む帯の左の線・例外の名前と、その地（[`components/runtime-warnings.md`](components/runtime-warnings.md)） |
 | `$color-line-flash` | `#ffe28a` | ルビータブの実行時の警告からその行へ移ったとき、1.2 秒だけ光らせる行の地（[`components/runtime-warnings.md`](components/runtime-warnings.md)） |
 | `$color-line-running` / `$color-line-running-bar` | `#fff6b8` / `#e6b800` | ルビータブで実行しているあいだ、いま動いている行の地と、行番号の左の 3px の帯（[`components/runtime-warnings.md`](components/runtime-warnings.md)）。本文の文字は地に 5.9:1 |
 | `$color-language-ruby` / `$color-language-japanese` | `#cc342d` / `#0a7d5c` | 言葉の色: ルビータブ（赤）と日本語タブ（緑）の選ばれたタブの文字と上の線、日本語タブのエディタの上の帯の地。どちらも白に 5.1:1。ルビーは Ruby のロゴの赤 |
