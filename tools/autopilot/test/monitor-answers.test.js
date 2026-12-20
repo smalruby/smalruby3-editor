@@ -298,6 +298,10 @@ test('planDelegate: per item kind', () => {
     assert.equal(planDelegate(wait({ status: 'Backlog', aiStatus: 'Discussing' })).nextPhase, 'discuss');
     assert.equal(planDelegate(wait({ status: 'In Progress', aiStatus: 'Decomposing', kind: 'EPIC' })).nextPhase, 'decompose');
     assert.equal(planDelegate(wait({ status: 'New Item' })).nextPhase, 'triage');
+    // 🧭 トラッカーの継続待ち（リリース確認の checkpoint・#4446）は 🙋 を外して release-check を続ける
+    assert.equal(planDelegate(wait({
+        status: 'In Progress', aiStatus: 'Awaiting Continuation', kind: 'EPIC', labels: [HITL_LABEL, '🧭 tracking'],
+    })).nextPhase, 'release-check');
     // 受けないもの
     const code = (it, o) => planDelegate(it, o).code;
     assert.equal(planDelegate(null).status, 404);

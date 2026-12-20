@@ -71,6 +71,59 @@ topic → develop の PR に人間が直接書いたレビュー・コメント�
   topic の無い EPIC の topic ブランチ（develop から作るだけ。2. の 2.・#3003）だけ。
 - 判断の純粋関数は `tools/autopilot/src/release-check.js`。目印の形はそこに合わせる。
 
+## 0a. checkpoint からの再開と、途中で止まるとき（#4446）
+
+このフェーズも実行上限は約 60 分（soft-limit 52 分。`autopilot-implement.md` の 1.5 と同じ時間の契約・契約 §2.5）。
+1.5 の確かめ（観点が 20 件を超える・ログインが要る）は長く、soft-limit に届きやすい。
+
+**再開（はじめに見る）**: `tmp/autopilot-continuation-$AUTOPILOT_ISSUE.md` があれば、前の run が checkpoint で止まったところ。
+先に読み、「完了済み / 残タスク / 次の一手」から続ける。
+
+- **確かめ直さない**: 完了済みの観点は、`tmp/release-check-ai-answer-$AUTOPILOT_ISSUE.json`（途中の結果）に入っている判定を使う。
+  0. で段（`releaseCheckMode`）を決め直すのは同じ（コメントは前の run のあとに増えているかもしれない）。
+- **topic の head が変わっていたら**（continuation ファイルに書いた head の SHA と、いまの PR の head が違う）、
+  そのあいだの差分（`git diff <前の SHA> <いまの SHA> --stat`）で動きが変わりうる観点だけを確かめ直す。ほかは途中の結果を使う。
+- 途中の結果がもう結果のコメントになっている（同じ round の AI の結果のコメントがある）なら、1.5 の 4. は済んでいる。2. から続ける。
+- 最後まで済んだら、continuation ファイルを消す（`rm tmp/autopilot-continuation-$AUTOPILOT_ISSUE.md`）。`tmp/` はコミットしないので、
+  コミットは要らない。
+
+**止まるとき**（soft-limit の信号を受けた、または残りの時間が足りない）: 新しい観点の確かめを始めず、次の安全な区切りで止まる。
+
+- 安全な区切り: 1.5 の 3. で、**観点 1 つを確かめ終え、その判定を `tmp/release-check-ai-answer-$AUTOPILOT_ISSUE.json` に足したとき**
+  （確かめた観点ごとに、このファイルへ書き足していく。`status` は `"draft"` のままにし、全部確かめてから `"submitted"` にして 4. へ進む）。
+  1.5 の 4.（結果のコメント）・2. の sub-issue 作成の途中では止まらない（どちらも冪等だが、途中で止めると人間が読みにくい）。
+- 起動したブラウザ・dev server を止め（`tools/autopilot/bin/cleanup-leftovers`。dev server は `autopilot-verify.md` の「dev server の起動と停止」の形で止める）、continuation ファイルを書く（既にあれば `iteration` を前回 +1）:
+
+  ```markdown
+  <!-- autopilot-continuation issue=<N> phase=release-check iteration=<I> -->
+  ## 完了済み
+  - round <R> の観点 R1〜R12 を確かめた（途中の結果は tmp/release-check-ai-answer-<N>.json）
+  - topic の head: <SHA>
+
+  ## 残タスク
+  - R13〜R26 を確かめる
+  - 結果のコメントを書き、NG を sub-issue にする（2.）
+
+  ## 次の一手
+  R13 から確かめる。
+
+  ## 継続して安全か
+  はい: 途中の結果はファイルにあり、GitHub にはまだ何も書いていない
+  ```
+
+- 結果は checkpoint の形で返す（`nextStatus` は書かない）:
+
+  ```bash
+  cat > "$AUTOPILOT_RESULT_FILE" <<EOF
+  {"issue":$AUTOPILOT_ISSUE,"phase":"release-check","signal":"hitl",
+  "reason":"soft-limit でチェックポイント。tmp/autopilot-continuation-$AUTOPILOT_ISSUE.md に残タスクを記載。",
+  "summary":"チェックポイント: <ひとこと>","nextAiStatus":"Awaiting Continuation"}
+  EOF
+  echo AUTOPILOT_HITL
+  ```
+
+  daemon は AI Status を Awaiting Continuation にし、次の run でこのフェーズへ戻す（`phaseForItem`・state-machine の #22b）。
+
 ## 0. どちらの段かを決める
 
 topic → develop の PR に人間が直接書いたレビュー・コメントも、結果として受ける（#2459）。先に PR を探し、
@@ -391,7 +444,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      `note` の先頭に「相談: 」と書いて案を並べる。2. でその sub-issue を作り、`bin/autopilot-ask` で人間に質問を出す
      （モックアップが要るものは `.claude/rules/ui-mockup-first.md`）。答えを待つあいだも、ほかの直しは進める。
    - **状態の表**（1. の 3.5）の組み合わせを全部開いて確かめる。直したところの周りの状態（同じ画面の、ほかの組み合わせ）も見る。
-4. **結果を書く**: 確認ページの答えと同じ形のファイルを作り、AI の結果としてトラッカーに書く:
+4. **結果を書く**: 確認ページの答えと同じ形のファイルを作り、AI の結果としてトラッカーに書く
+   （3. で観点ごとに書き足してきたファイル（0a）があれば、作り直さずに `status` を `"submitted"` にして使う）:
 
    ```bash
    cat > tmp/release-check-ai-answer-$N.json <<'EOF2'

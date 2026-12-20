@@ -133,6 +133,30 @@ test('I1(release-check): 🧭 トラッカーの Release Check は 🙋 を外�
     }
 });
 
+test('I1(release-check): 🧭 トラッカーの継続待ち（Awaiting Continuation）は 🙋 が無ければ release-check へ戻る（#4446）', () => {
+    for (const kind of KINDS) {
+        for (const hitl of [false, true]) {
+            const item = {
+                issue: 1, status: 'In Progress', aiStatus: 'Awaiting Continuation', kind, hitlLabel: hitl, labels: [TRACKING_LABEL],
+            };
+            const exits = [];
+            if (phaseForItem(item, {})) exits.push('phase');
+            if (phaseForItem({ ...item, hitlLabel: false }, {})) exits.push('phase-after-label-release');
+            if (hasDaemonExit(item)) exits.push('daemon');
+            assert.notDeepEqual(exits, [], `kind=${kind} hitl=${hitl}: 出口が無い`);
+        }
+        const item = { issue: 1, status: 'In Progress', aiStatus: 'Awaiting Continuation', kind, hitlLabel: false, labels: [TRACKING_LABEL] };
+        // continuation ファイルが読めない（元のフェーズが分からない）ときは release-check（トラッカーの唯一の段）
+        assert.equal(phaseForItem(item, {}), 'release-check');
+        assert.equal(phaseForItem(item, { continuation: { phase: 'release-check' } }), 'release-check');
+        // 🙋 の間は人間の番（解除・モニターの「答えて先へ進める」で開く）
+        assert.equal(phaseForItem({ ...item, hitlLabel: true }, {}), null);
+        assert.equal(phaseForItem({ ...item, hitlLabel: true }, { monitorReleased: true }), 'release-check');
+        // 継続待ちは stuck ではない（Blocked へ回さない）
+        assert.equal(isStuckCandidate(item), false);
+    }
+});
+
 test('I2(release-check): 子が残る EPIC Decomposed のトラッカーは 🙋 を外しても動かない（PR のレビューはリリース確認で受ける・#2459）', () => {
     // 合図はトラッカーの 🙋 だけで、Release Check に入るまでは何もしない。子が残っているあいだに人間が
     // topic → develop の PR に書いたレビューは、目印で未対応だけを選ぶので、リリース確認の結果を受ける段で取りこぼさない

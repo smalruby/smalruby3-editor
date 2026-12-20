@@ -1787,6 +1787,13 @@ function phaseForItem(item, ctx = {}) {
     if (hasTrackingLabel(item) && item.status === 'In Progress' && item.aiStatus === RELEASE_CHECK_AI_STATUS) {
         return isGateReleased(item, ctx) ? 'release-check' : null;
     }
+    // リリース確認の worker が soft-limit で checkpoint を返した継続待ち（#4446）。トラッカーの段は
+    // release-check だけなので、continuation ファイルの元のフェーズが読めなければ release-check へ戻す
+    // （下の汎用の継続待ちは implement に倒すが、トラッカーで implement を起こしてはいけない）。
+    if (hasTrackingLabel(item) && item.status === 'In Progress' && item.aiStatus === AWAITING_CONTINUATION_STATUS) {
+        if (!isGateReleased(item, ctx)) return null;
+        return (ctx.continuation && ctx.continuation.phase) || 'release-check';
+    }
     // 🧭 tracking ラベル付き = 分解済みの親トラッカー。作業 item ではないので何もしない
     // （完了は closed-reconcile が拾う）。Kind=EPIC でも未分解なら decompose 対象なので
     // ここではラベルだけを見る。
@@ -5722,6 +5729,11 @@ function planDelegate(item, opts = {}) {
     // リリース確認（#2430）の 🙋 を外すと、release-check が結果を受ける（結果が無ければ観点をまとめ直す）
     if (hasTrackingLabel(item) && status === 'In Progress' && item.aiStatus === RELEASE_CHECK_AI_STATUS) {
         return { ok: true, status: 200, action: 'release', intents: [], nextPhase: 'release-check' };
+    }
+    // リリース確認の継続待ち（#4446）も、🙋 を外すと release-check が続ける（phaseForItem と同じ）
+    if (hasTrackingLabel(item) && status === 'In Progress' && item.aiStatus === AWAITING_CONTINUATION_STATUS) {
+        const nextPhase = phaseForItem({ ...item, hitlLabel: false, hitl: false }, { monitorReleased: true });
+        return { ok: true, status: 200, action: 'release', intents: [], nextPhase };
     }
     if (hasTrackingLabel(item) || (status === 'In Progress' && item.aiStatus === 'EPIC Decomposed')) {
         return no(409, 'tracker', 'decomposed EPIC: close it when all sub-issues are done');
