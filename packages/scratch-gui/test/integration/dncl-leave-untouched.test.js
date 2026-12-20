@@ -172,6 +172,28 @@ describe('Leaving the Japanese tab without making anything (Issue #4404)', () =>
         expect(Math.abs(after.viewTop - before.viewTop)).toBeLessThanOrEqual(2);
     });
 
+    test('Ruby edited before the Japanese tab, the palette comes back where it was on the Code tab', async () => {
+        await loadUri(START_URI);
+        await driver.wait(() => isCodeTabSelected(driver), 10000, 'The Code tab was not shown');
+        await pause(1500);
+        await waitForPalette(driver);
+        const before = await scrollIntoLooks(driver);
+
+        // The edited Ruby is made into blocks on the way to the Code tab, through the Japanese tab.
+        await clickByTestId(driver, 'gui-tab-ruby');
+        await waitForRubyTab(driver);
+        await fillInRubyProgram('x = 3\n');
+        await openJapaneseTab(driver);
+        await openCodeTab(driver);
+
+        expect(await noticeShown(driver)).toBe(false);
+        expect(await consoleShown(driver)).toBe(false);
+        expect(await driver.executeScript(`return localStorage.getItem('smalruby:dnclMode')`)).toBe('false');
+        const after = await readPalette(driver);
+        expect(after.category).toBe(before.category);
+        expect(Math.abs(after.viewTop - before.viewTop)).toBeLessThanOrEqual(2);
+    });
+
     test('back on the Ruby tab through the Code tab, the undo does not bring the Japanese back', async () => {
         await loadUri(START_URI);
         await driver.wait(() => isCodeTabSelected(driver), 10000, 'The Code tab was not shown');

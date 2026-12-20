@@ -2474,8 +2474,14 @@ const RubyTab = (props) => {
         }
         // A visit of the Japanese tab (docs/design-system/textbook-layout.md の「何もせずに戻ったら日本語モードを
         // 抜ける」): it starts when the tab is opened from another tab, and leaving it without making anything
-        // gives the usual mode back. A switch asked from outside (a lesson, the notice) is not a visit.
-        if (prev.activeTabIndex !== JAPANESE_TAB_INDEX && activeTabIndex === JAPANESE_TAB_INDEX) {
+        // gives the usual mode back. A switch asked from outside (a lesson, the notice) is not a visit, nor is
+        // the way back while the Ruby edited before is made into blocks (the bounce below): the visit was
+        // already judged, and the palette is still to be put back.
+        if (
+            prev.activeTabIndex !== JAPANESE_TAB_INDEX &&
+            activeTabIndex === JAPANESE_TAB_INDEX &&
+            pendingDestinationTabRef.current === null
+        ) {
             japaneseVisitRef.current = null;
             japaneseVisitPendingRef.current = true;
             onClearPaletteRestoreRequest?.();
