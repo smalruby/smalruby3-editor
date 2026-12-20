@@ -129,7 +129,8 @@ describe('classAssignmentGroups', () => {
             ],
         };
         const groups = classAssignmentGroups(data, now, tz);
-        expect(groups.today).toEqual({ assignment: data.assignments[2], pinned: true });
+        // 📌 の課題の授業日は今日でないので、帯に授業日を添える（#4364）。
+        expect(groups.today).toEqual({ assignment: data.assignments[2], pinned: true, dateLabel: '12/21' });
         expect(ids(groups.past)).toEqual([[null, ['d1214', 'd1207']]]);
         expect(ids(groups.later)).toEqual([[null, ['undecided']]]);
         expect(groups.laterCount).toBe(1);
@@ -208,6 +209,41 @@ describe('classAssignmentGroups', () => {
             });
             expect(unpinnedGroups.today.assignment.classroomId).toBe('t2');
             expect(ids(unpinnedGroups.past)).toEqual([[null, ['t3', 't5', 's1']]]);
+        });
+
+        test('no lesson today: the band and the rows keep the same order as the teacher board (#4364)', () => {
+            // 今日の授業日の課題が無い日。いちばん近い 12/10 の第 1 時がいまの課題（生徒の帯）。先生の［授業］も
+            // いまの課題をいちばん上に置くので、同じ日の第 1 時と第 2 時の上下が先生と生徒で同じになる。
+            const noon = Date.UTC(2026, 11, 14, 12, 0);
+            const assignments = [
+                item('s2', '2026-12-10'),
+                item('s1', '2026-12-10'),
+                item('s0', '2026-12-07'),
+                item('u3', '2026-12-21'),
+            ];
+            const numberOf = { s0: 3, s1: 1, s2: 2, u3: 3 };
+            const group = { groupId: 'g1', todayAssignmentId: null };
+            // 先生の課題の status はアーカイブの印（生徒の一覧の status は自分の状態）。
+            const teacherList = assignments.map((a) => ({
+                ...a,
+                assignmentName: a.name,
+                groupId: 'g1',
+                status: 'active',
+            }));
+            const current = streamTodayAssignment(group, teacherList, noon, { numberOf });
+            const [teacher] = buildAssignmentSections(teacherList, [], {
+                numberOf,
+                now: noon,
+                currentId: current.classroom.classroomId,
+            });
+            const student = classAssignmentGroups({ ...base(assignments), todayAssignmentId: null }, noon, tz, {
+                numberOf,
+            });
+            expect(student.today.assignment.classroomId).toBe('s1');
+            expect(teacher.current.map((c) => c.classroomId)).toEqual(['s1', 's2', 's0']);
+            expect([student.today.assignment.classroomId, ...ids(student.past)[0][1]]).toEqual(
+                teacher.current.map((c) => c.classroomId),
+            );
         });
 
         test('today and past: the student list keeps the same order as the teacher board (#3908)', () => {
@@ -370,6 +406,38 @@ describe('classAssignmentGroups', () => {
             expect(ids(noIndex.past)).toEqual([[null, ['x2', 'x1', 's4', 's2']]]);
             expect(ids(noIndex.later)).toEqual([[null, ['t3', 'y1', 'y2', 'v1', 'w1', 'v2']]]);
         });
+    });
+});
+
+describe('classAssignmentGroups — the lesson date of the band (#4364)', () => {
+    const now = Date.UTC(2026, 11, 14, 3, 0);
+    const tz = 'Asia/Tokyo';
+    const item = (classroomId, sortDate) => ({
+        classroomId,
+        name: classroomId,
+        topic: null,
+        sortDate,
+        status: 'todo',
+    });
+
+    test('the band has the lesson date when it is not today', () => {
+        const data = { groupId: 'g1', topics: [], todayAssignmentId: null, assignments: [item('a', '2026-12-10')] };
+        expect(classAssignmentGroups(data, now, tz).today.dateLabel).toBe('12/10');
+    });
+
+    test('a pinned assignment of another day also has its lesson date', () => {
+        const data = {
+            groupId: 'g1',
+            topics: [],
+            todayAssignmentId: 'b',
+            assignments: [item('a', '2026-12-14'), item('b', '2026-12-21')],
+        };
+        expect(classAssignmentGroups(data, now, tz).today.dateLabel).toBe('12/21');
+    });
+
+    test('no lesson date when the band is a lesson of today', () => {
+        const data = { groupId: 'g1', topics: [], todayAssignmentId: null, assignments: [item('a', '2026-12-14')] };
+        expect(classAssignmentGroups(data, now, tz).today.dateLabel).toBeNull();
     });
 });
 

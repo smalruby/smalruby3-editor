@@ -586,6 +586,7 @@ export default {
     'gui.classroom.board.tagCleared': 'クリア {cleared}',
     'gui.classroom.board.tagUnreturned': '返却していない {count}',
     'gui.classroom.board.currentTitle': 'いまの課題',
+    'gui.classroom.board.currentMark': 'いまの課題',
     'gui.classroom.board.tagNow': 'いま {count} 人',
     'gui.classroom.board.pin': '今日の課題にする',
     'gui.classroom.board.pinExpired': '保存期限の切れた課題は、今日の課題にできません',

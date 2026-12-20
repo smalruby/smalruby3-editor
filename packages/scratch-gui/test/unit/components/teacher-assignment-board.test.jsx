@@ -2114,3 +2114,37 @@ describe('TeacherAssignmentBoard — the same order as the student list (#3809)'
         expect(byTestId('classroom-board-later-toggle-none')).not.toBeInTheDocument();
     });
 });
+
+describe('TeacherAssignmentBoard — the current assignment with no lesson today (#4364)', () => {
+    // 3 日前の授業日（利用者の時間帯の 0 時）。今日の授業日の課題は無い。
+    const daysAgo = (n) => {
+        const d = new Date();
+        d.setHours(0, 0, 0, 0);
+        d.setDate(d.getDate() - n);
+        return d.toISOString();
+    };
+    const rowIds = () =>
+        [...document.querySelectorAll('[data-testid^="classroom-board-row-"]')]
+            .map((el) => el.dataset.testid)
+            .filter((id) => /^classroom-board-row-c\d$/.test(id));
+    const classrooms = [
+        classroom({ classroomId: 'c1', assignmentName: 'い', sortDate: daysAgo(3) }),
+        classroom({ classroomId: 'c2', assignmentName: 'あ', sortDate: daysAgo(3) }),
+        classroom({ classroomId: 'c3', assignmentName: 'う', sortDate: daysAgo(7) }),
+    ];
+
+    test('the current one is first with the「Current assignment」mark, like the band of the student list', () => {
+        renderBoard({ classrooms });
+        // いまの課題は、同じ日なら名前の順で先のあ（生徒の帯と同じ）。残りは過ぎた課題の新しい順。
+        expect(rowIds()).toEqual(['classroom-board-row-c2', 'classroom-board-row-c1', 'classroom-board-row-c3']);
+        expect(byTestId('classroom-board-current-mark-c2')).toHaveTextContent('Current assignment');
+        expect(byTestId('classroom-board-current-mark-c1')).toBeNull();
+        expect(byTestId('classroom-board-current-mark-c3')).toBeNull();
+    });
+
+    test('with 📌 there is no「Current assignment」mark, and the pinned one is first', () => {
+        renderBoard({ classrooms, group: { ...defaultProps().group, todayAssignmentId: 'c3' } });
+        expect(rowIds()).toEqual(['classroom-board-row-c3', 'classroom-board-row-c1', 'classroom-board-row-c2']);
+        expect(document.querySelector('[data-testid^="classroom-board-current-mark-"]')).toBeNull();
+    });
+});

@@ -77,6 +77,21 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         expect(rows).toEqual(['class-assignment-row-a1', 'class-assignment-row-a0']);
     });
 
+    test('the band shows its lesson date when it is not today, and none when it is today (#4364)', () => {
+        renderScreen();
+        // 📌 のめいろは授業日が今日（10/27）なので、帯に授業日を出さない。
+        expect(screen.queryByTestId('class-assignments-today-date')).toBeNull();
+    });
+
+    test('with no lesson today, the band of the nearest lesson says its lesson date (#4364)', () => {
+        const assignments = data.assignments
+            .filter((a) => a.classroomId !== 'a2')
+            .map((a) => ({ ...a, topic: null }));
+        renderScreen({ classAssignments: { ...data, topics: [], todayAssignmentId: null, assignments } });
+        expect(screen.getByTestId('class-assignments-today')).toHaveTextContent('はじめに');
+        expect(screen.getByTestId('class-assignments-today-date')).toHaveTextContent('Lesson date 10/20');
+    });
+
     test('later and undecided assignments are folded in "Upcoming assignments (N)" at the bottom (#3808)', () => {
         const later = [
             { classroomId: 'f1', name: 'シューティング', topic: 'ゲーム', sortDate: '2026-11-03', status: 'todo' },

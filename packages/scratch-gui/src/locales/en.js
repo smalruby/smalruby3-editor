@@ -555,6 +555,7 @@ export default {
     'gui.classroom.board.tagCleared': 'Cleared {cleared}',
     'gui.classroom.board.tagUnreturned': 'Not returned {count}',
     'gui.classroom.board.currentTitle': 'Current assignment',
+    'gui.classroom.board.currentMark': 'Current assignment',
     'gui.classroom.board.tagNow': 'Now {count}',
     'gui.classroom.board.pin': "Make it today's assignment",
     'gui.classroom.board.pinExpired': "An assignment past its retention date cannot be today's assignment",
