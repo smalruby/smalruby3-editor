@@ -148,4 +148,37 @@ describe('comparePrediction', () => {
         const result = comparePrediction(shape, rows, actual());
         expect(result.cells[4].output).toMatchObject({ status: 'ng', actual: '' });
     });
+
+    test('when nothing changes after the loop, the end row is compared with the values at the end', () => {
+        // (01) x = 1 / (02) i を 1 から 2 まで 1 ずつ増やしながら繰り返す: / (03) ｜ x = x * 2 / (04) ⎿ 表示する(x)
+        // The loop sets i when a time round starts, so the run changes nothing after the loop and
+        // its table has no end row.
+        const lines = ['x = 1', 'i を 1 から 2 まで 1 ずつ増やしながら繰り返す:', '｜ x = x * 2', '⎿ 表示する(x)'];
+        const out = [set(1, 'x', 1)];
+        let x = 1;
+        for (let i = 1; i <= 2; i++) {
+            out.push(
+                rec(2, { blockId: 'loop', opcode: 'control_for', branch: 1, loop: true, changes: [change('i', i)] }),
+            );
+            x *= 2;
+            out.push(set(3, 'x', x));
+            out.push(rec(4, { opcode: 'smalrubyConsole_print', inputs: { TEXT: String(x) } }));
+        }
+        out.push(rec(2, { blockId: 'loop', opcode: 'control_for', loop: true }));
+        const table = dnclTraceTable(out, { lineText: (line) => lines[line - 1] || '' });
+        expect(table.rows.map((row) => row.label.kind)).not.toContain('end');
+
+        const shape = predictionShape(lines);
+        const rows = initialPredictionRows(shape);
+        const end = rows.length - 1;
+        const key = (name) => shape.columns.find((c) => c.name === name).key;
+        rows[end].cells[key('x')] = '4';
+        rows[end].cells[key('i')] = '2';
+        const result = comparePrediction(shape, rows, table);
+        expect(rows[end].label.kind).toBe('end');
+        expect(result.cells[end][key('x')]).toMatchObject({ status: 'ok', actual: '4', from: null });
+        expect(result.cells[end][key('i')]).toMatchObject({ status: 'ok', actual: '2' });
+        // Nothing is shown after the loop.
+        expect(result.cells[end].output).toMatchObject({ status: 'ok', actual: '' });
+    });
 });

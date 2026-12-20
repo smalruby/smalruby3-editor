@@ -182,15 +182,30 @@ const normalizePredicted = (text) =>
         .replace(/[、]/g, ',')
         .replace(/\s+/g, '');
 
+// When nothing changes after the loop, the run makes no end row: the values at the end are the
+// ones of its last row, nothing changed in it and nothing is shown.
+const endRowOf = (table) => {
+    const last = table.rows[table.rows.length - 1];
+    if (!last) return null;
+    const cells = {};
+    for (const column of table.columns) {
+        const cell = last.cells[column.key];
+        cells[column.key] = {
+            text: column.kind === 'variable' && cell ? cell.text : '',
+            changed: false,
+        };
+    }
+    return { label: { kind: 'end', text: null }, line: null, cells };
+};
+
 const actualRowOf = (shape, table, row, index) => {
     if (!table) return null;
     if (shape.mode !== 'iteration' || table.mode !== 'iteration') return table.rows[index] || null;
-    return (
-        table.rows.find(
-            (actual) =>
-                actual.label.kind === row.label.kind && (actual.label.text || null) === (row.label.text || null),
-        ) || null
+    const found = table.rows.find(
+        (actual) => actual.label.kind === row.label.kind && (actual.label.text || null) === (row.label.text || null),
     );
+    if (found) return found;
+    return row.label.kind === 'end' ? endRowOf(table) : null;
 };
 
 /**
