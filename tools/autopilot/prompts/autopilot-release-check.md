@@ -80,6 +80,8 @@ topic → develop の PR に人間が直接書いたレビュー・コメント�
 先に読み、「完了済み / 残タスク / 次の一手」から続ける。
 
 - **確かめ直さない**: 完了済みの観点は、`tmp/release-check-ai-answer-$AUTOPILOT_ISSUE.json`（途中の結果）に入っている判定を使う。
+  使うのは、そのファイルの `round` が continuation ファイルに書いた round と同じで、`status` が `"draft"` のときだけ。
+  round が違う・`"submitted"` のファイルは前の round の結果なので使わない（同じ `R1` などの ID で、前の round の判定を使い回してしまう）。
   0. で段（`releaseCheckMode`）を決め直すのは同じ（コメントは前の run のあとに増えているかもしれない）。
 - **topic の head が変わっていたら**（continuation ファイルに書いた head の SHA と、いまの PR の head が違う）、
   そのあいだの差分（`git diff <前の SHA> <いまの SHA> --stat`）で動きが変わりうる観点だけを確かめ直す。ほかは途中の結果を使う。
@@ -424,6 +426,9 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    topic も PR も無い EPIC（子が develop へ直接入った）の round 1 は、ローカルの dev server で確かめてよい
    （手順は `autopilot-verify.md` の「dev server の起動と停止」。起動したものは必ず止める）。
 3. **確かめる**: 観点ごとに「開く・する・OK」のとおりに画面を動かし、OK の条件に当たる値（文言・状態・数）を DOM から読んで判定する。
+   - **観点を 1 つ確かめるごとに、判定を `tmp/release-check-ai-answer-$N.json` に書き足す**（0a の安全な区切り）。書き始めるとき、
+     ファイルが無い・`round` がこの round と違う・`status` が `"submitted"` なら、
+     `{"schema":1,"round":<この round>,"status":"draft","results":[],"decisions":[],"comment":""}` で作り直す（前の round の結果に足さない）。
    - 道具は **headless の Playwright だけ**（Playwright MCP・ホストの Chrome は使わない）。1 つの画面なら
      `tools/autopilot/bin/pw-check`、操作が続くなら `tmp/release-check-verify-$N.js` に Playwright のスクリプトを書いて `node` で流す
      （`require('playwright')` は monorepo の node_modules から解ける。1 つのブラウザで通し、終わったら閉じる）。
@@ -445,7 +450,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      （モックアップが要るものは `.claude/rules/ui-mockup-first.md`）。答えを待つあいだも、ほかの直しは進める。
    - **状態の表**（1. の 3.5）の組み合わせを全部開いて確かめる。直したところの周りの状態（同じ画面の、ほかの組み合わせ）も見る。
 4. **結果を書く**: 確認ページの答えと同じ形のファイルを作り、AI の結果としてトラッカーに書く
-   （3. で観点ごとに書き足してきたファイル（0a）があれば、作り直さずに `status` を `"submitted"` にして使う）:
+   （3. で観点ごとに書き足してきたこの round の `"draft"` のファイル（0a）を、作り直さずに `status` を `"submitted"` にして使う）:
 
    ```bash
    cat > tmp/release-check-ai-answer-$N.json <<'EOF2'
