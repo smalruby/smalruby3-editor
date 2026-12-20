@@ -3068,6 +3068,8 @@ describe('courses that do not show the answer (hideAnswer・#4437)', () => {
         expect(lesson.hideAnswer).toBeNull();
         expect(lesson.challenges[0].hideAnswer).toBeNull();
         expect(defineChallenge({ id: 'y' }).hideAnswer).toBeNull();
+        expect(defineChallenge({ id: 'y', hideAnswer: 1 }).hideAnswer).toBe(true);
+        expect(defineChallenge({ id: 'y', hideAnswer: undefined }).hideAnswer).toBeNull();
     });
 
     test('the challenge overrides the lesson, and the lesson overrides the course', () => {
