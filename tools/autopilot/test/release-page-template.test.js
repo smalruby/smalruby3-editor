@@ -328,3 +328,12 @@ test('テンプレート: 理由が 2 件以上なら全部並べ、多ければ
     assert.equal(all.length, 6, '5 件と「ほか N 件」');
     assert.match(all[5], /ほか 3 件/);
 });
+
+test('テンプレート: 外した AI の判断（hiddenAiDecisions）の数を 1 行で出し、無ければ出さない（#4281）', async () => {
+    const note = (page) => page.find(page.doc.getElementById('app'), (n) => n.dataset.testid === 'release-page-hidden-ai-decisions');
+    const p1 = await openPage({ ...round1Data(), hiddenAiDecisions: 7 }, makeDb());
+    assert.ok(note(p1), '数の行がある');
+    assert.match(note(p1).textContent, /7 件/);
+    const p2 = await openPage(round1Data(), makeDb());
+    assert.equal(note(p2), undefined);
+});

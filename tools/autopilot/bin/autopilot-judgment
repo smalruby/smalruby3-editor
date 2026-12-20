@@ -1,0 +1,51 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT (see tools/autopilot/LICENSE)
+'use strict';
+/**
+ * autopilot-judgment — AI が迷った判断・見送りの判断を台帳にためる・数える・過去の EPIC から取り込む（#4281）。
+ *
+ *   tools/autopilot/bin/autopilot-judgment add --kind unsure|not-adopted --area scratch-gui --category wording \
+ *     --title "<何を決めたか>" --chosen "<AI が選んだ案>" --alternatives "<ほかの案>|<ほかの案>" --reason "<迷った理由>" \
+ *     [--epic 2704] [--issue 3900] [--pr 3901] [--ref Q2] [--root <repo>]
+ *   tools/autopilot/bin/autopilot-judgment count [--min 3] [--root <repo>]
+ *   tools/autopilot/bin/autopilot-judgment import --epic <N> --file <EPIC のコメントの JSON>   # 見送り（not-adopted）だけを取り込む
+ *
+ * 鍵は `<分野>/<種類>`（種類の一覧は src/judgment-ledger.js の JUDGMENT_CATEGORIES）。置き場は main checkout の
+ * `tmp/autopilot-judgments.jsonl`（gitignore 済み）。たまったら daemon の組み込みのタスク `judgment-check` が人間に聞く。
+ */
+const fs = require('fs');
+const path = require('path');
+const J = require('../src/judgment-ledger');
+const { mainRootOf } = require('../src/fyi-skips-io');
+const io = require('../src/judgment-ledger-io');
+
+const [cmd, ...argv] = process.argv.slice(2);
+const o = {};
+for (let i = 0; i < argv.length; i++) o[argv[i].replace(/^--/, '')] = argv[++i];
+const root = o.root ? path.resolve(o.root) : mainRootOf(process.cwd());
+
+if (cmd === 'add') {
+    const r = io.addJudgment(root, {
+        kind: o.kind, area: o.area, category: o.category, title: o.title, chosen: o.chosen, alternatives: o.alternatives,
+        reason: o.reason, epic: o.epic, issue: o.issue, pr: o.pr, ref: o.ref,
+    }, Date.now());
+    if (!r.ok) { process.stderr.write(`autopilot-judgment: ${r.errors.join('; ')}\n`); process.exit(1); }
+    process.stdout.write(`${JSON.stringify({ ok: true, key: r.entry.key, id: r.entry.id, file: io.judgmentsPath(root) })}\n`);
+} else if (cmd === 'count') {
+    const entries = io.readJudgments(root);
+    const pending = J.pendingJudgmentGroups(entries).map((g) => ({ key: g.key, count: g.count, epics: g.epics }));
+    const due = J.dueJudgmentGroups(entries, { threshold: o.min ? Number(o.min) : undefined }).map((g) => g.key);
+    process.stdout.write(`${JSON.stringify({ file: io.judgmentsPath(root), pending, due })}\n`);
+} else if (cmd === 'import') {
+    const epic = Number(o.epic);
+    if (!Number.isInteger(epic) || epic <= 0 || !o.file) { process.stderr.write('autopilot-judgment import: --epic N --file comments.json\n'); process.exit(2); }
+    const comments = JSON.parse(fs.readFileSync(o.file, 'utf8'));
+    const r = io.importJudgments(root, J.decisionsToJudgments(Array.isArray(comments) ? comments : [], { epic }), Date.now());
+    process.stdout.write(`${JSON.stringify({ epic, ...r, file: io.judgmentsPath(root) })}\n`);
+} else {
+    process.stderr.write('usage: autopilot-judgment add --kind unsure|not-adopted --area <a> --category <c> --title <t> [--chosen ..] [--alternatives "a|b"] [--reason ..] [--epic N] [--issue N] [--pr N] [--ref Q1]\n'
+        + '       autopilot-judgment count [--min 3]\n'
+        + '       autopilot-judgment import --epic N --file comments.json\n'
+        + `  categories: ${J.JUDGMENT_CATEGORIES.join(', ')}\n`);
+    process.exit(2);
+}

@@ -26,6 +26,8 @@ const L = require('./learnings');
 const T = require('./tasks');
 const C = require('./credentials');
 const credentialsIo = require('./credentials-io');
+const J = require('./judgment-ledger');
+const judgmentIo = require('./judgment-ledger-io');
 const SEO = require('./seo-monthly');
 
 const execFileP = promisify(execFile);
@@ -340,7 +342,7 @@ async function runTask(def, reason, cfg, state, log, deps = {}) {
     try {
         if (def.builtin) {
             // 組み込みのタスクは worker を起こさずに daemon が行う（#3355）
-            const r = await runBuiltinTask(def, cfg, loadTaskState(root)[def.id], log, deps);
+            const r = await runBuiltinTask(def, cfg, loadTaskState(root)[def.id], log, { daemonState: state, ...deps });
             outcome = r.signal;
             summary = r.summary;
             extra = r.record;
@@ -388,6 +390,7 @@ async function runTask(def, reason, cfg, state, log, deps = {}) {
  */
 async function runBuiltinTask(def, cfg, prevState, log, deps = {}) {
     if (def.builtin === 'credential-expiry') return runCredentialExpiryCheck(cfg, prevState, log, deps);
+    if (def.builtin === 'judgment-check') return runJudgmentCheck(cfg, prevState, log, deps);
     if (def.builtin === 'seo-monthly') return runSeoMonthly(def, cfg, prevState, log, deps);
     return { signal: 'error', summary: `unknown builtin: ${def.builtin}` };
 }
@@ -455,6 +458,61 @@ async function runCredentialExpiryCheck(cfg, prevState, log, deps = {}) {
     }
     const summary = C.credentialSummary(report, plan);
     return { signal: 'done', summary, record: { credentialAlert: record } };
+}
+
+/**
+ * AI の迷った判断・見送りの台帳（main checkout の `tmp/autopilot-judgments.jsonl`）がたまったら、確かめの Issue を作り、
+ * 鍵ごとの質問をモニターの「答える」に出す（#4281）。判断は judgment-ledger.js の `judgmentCheckPlan`。
+ * Issue を作る・Project に入れる・🙋 を付けるのは daemon（単一ライター）。前の確かめは記録の `judgmentCheck` に持ち、
+ * その Issue が開いているあいだは次を出さない（人間に同じことを重ねて聞かない）。聞いた判断は台帳に印（`asked`）を足して数えない。
+ * 人間が答えて 🙋 を外すと、worker が答えを手本の文書（`JUDGMENT_PERSONA_DOC`）に書いて PR にする（Issue の本文の手順）。
+ * @param {object} cfg { repo, owner, project, projectId, fields, assignee, now, repoRoot }
+ * @param {object} prevState このタスクの前の記録
+ * @param {function} log
+ * @param {object} [deps] テスト用（io / recordQuestions）。daemonState は runTask が渡す daemon の状態（質問の置き場）
+ */
+async function runJudgmentCheck(cfg, prevState, log, deps = {}) {
+    const io = { ...project, ...(deps.io || {}) };
+    const root = rootOf(cfg);
+    const entries = judgmentIo.readJudgments(root);
+    const prev = (prevState && prevState.judgmentCheck) || null;
+    let issueOpen = false;
+    if (prev && Number.isInteger(prev.issue)) {
+        try {
+            issueOpen = (await io.getIssueMeta(cfg.repo, prev.issue, await io.readToken())).state === 'OPEN';
+        } catch (e) {
+            issueOpen = true; // 確かめられないときは開いているとみなす（二重に聞かない側に倒す）
+            log(`task judgment-check: #${prev.issue} の状態を確かめられませんでした: ${sanitizeForSurface(e.message, 200)}`);
+        }
+    }
+    const plan = J.judgmentCheckPlan(entries, prev, { issueOpen });
+    if (plan.action === 'wait') return { signal: 'done', summary: `確かめの #${plan.issue} の答え待ち（まだ聞いていない判断 ${plan.pending} 件）` };
+    if (plan.action === 'none') return { signal: 'done', summary: `まだ聞くほどたまっていない（まだ聞いていない判断 ${plan.pending} 件）` };
+    const token = await io.botToken();
+    const number = await io.createIssue(cfg.repo, {
+        title: plan.title, body: plan.body, labels: [HITL_LABEL], assignees: cfg.assignee ? [cfg.assignee] : [],
+    }, token);
+    // 聞いた印は Issue を作れたらすぐ足す（質問の書き込みに失敗しても、Issue の本文に具体例があるので同じことを二重に聞かない）
+    judgmentIo.appendAsked(root, plan.asked.map((a) => ({ ...a, issue: number })), cfg.now());
+    try {
+        const itemId = await io.addIssue(cfg.owner, cfg.project, cfg.repo, number, token);
+        await io.applyIntents({ projectId: cfg.projectId, fields: cfg.fields }, itemId, J.judgmentCheckIntents(), token);
+    } catch (e) {
+        log(`task judgment-check: #${number} を Project に入れられませんでした: ${sanitizeForSurface(e.message, 200)}`);
+    }
+    const result = { signal: 'hitl', phase: 'session', reason: 'AI の迷った判断がたまったので、人間の判断を確かめたい', questions: plan.questions };
+    try {
+        const record = deps.recordQuestions || ((n, r) => {
+            const store = deps.daemonState && deps.daemonState.answerStore;
+            if (!store) return null;
+            return require('./monitor-answers').recordHitlQuestions(n, r, { cfg, store, log });
+        });
+        await record(number, result);
+    } catch (e) {
+        log(`task judgment-check: #${number} に質問を出せませんでした: ${sanitizeForSurface(e.message, 200)}`);
+    }
+    log(`task judgment-check: 確かめの Issue #${number} を作りました（${plan.keys.join(', ')}）`);
+    return { signal: 'done', summary: `確かめの Issue #${number} を作った（${plan.keys.join('・')}）`, record: { judgmentCheck: { issue: number, keys: plan.keys } } };
 }
 
 /**
@@ -624,6 +682,7 @@ module.exports = {
     runTask,
     runBuiltinTask,
     runCredentialExpiryCheck,
+    runJudgmentCheck,
     runSeoMonthly,
     runDetachedWorker,
     runningWorkers,
