@@ -1,0 +1,218 @@
+// === Smalruby: This file is Smalruby-specific (trace table of the Japanese mode) ===
+//
+// The trace table of the Japanese tab (docs/dncl/design.md, "8. トレースと実行回数"): the changes
+// of the variables in the form of the table a learner fills by hand in the common test.
+//
+// - With a loop, one row each time a loop goes round (the inner loop when they are nested,
+//   numbered `outer-inner`), a start row before the first loop and an end row after it. The
+//   values of a row are the ones at the end of that time round, except what the line of the loop
+//   itself changes: the first value of the loop variable (set before the loop) and the step added
+//   at the end of each time belong to the next row, so the loop variable shows its value of that
+//   time round, as in a hand-filled table.
+// - Without a loop, one row for each line that changed a value or showed something.
+//
+// Columns: the label (回 / 行), the variables (the loop variables first, then in the order they
+// first changed), the conditions of the `もし` in a loop (真 / 偽), and what was shown (表示).
+
+/** The most rows of a table: a long run is cut, and the table says so. */
+const DEFAULT_MAX_ROWS = 500;
+
+const PRINT_OPCODES = new Set(['smalrubyConsole_print']);
+const IF_OPCODES = new Set(['control_if', 'control_if_else']);
+
+/**
+ * A value of a variable or a list, as the table writes it.
+ * @param {*} value - The value.
+ * @returns {string} The text (a list in brackets).
+ */
+const formatTraceValue = (value) => {
+    if (Array.isArray(value)) return `[${value.map((item) => String(item)).join(', ')}]`;
+    if (value === null || typeof value === 'undefined') return '';
+    return String(value);
+};
+
+/**
+ * The line number as the problem form writes it: `(05)`.
+ * @param {number} line - The 1-based line.
+ * @returns {string} The label.
+ */
+const lineLabel = (line) => `(${String(line).padStart(2, '0')})`;
+
+const toBoolean = (value) => value === true || value === 'true' || value === 1 || value === '1';
+
+/**
+ * The words of the condition of a `もし` line, for the head of its column.
+ * @param {string} text - The Japanese line.
+ * @returns {?string} The condition, or null when the line has no `もし … ならば`.
+ */
+const conditionOf = (text) => {
+    const match = /もし\s*(.+?)\s*ならば/.exec(text || '');
+    return match ? match[1] : null;
+};
+
+const variableKey = (change) => `var:${change.targetId}:${change.id}`;
+
+/**
+ * The trace table of a run.
+ * @param {Array<object>} records - The records of the run with their Japanese lines
+ *     (`traceRowsWithLines`).
+ * @param {object} options - The options.
+ * @param {function(number): string} options.lineText - The text of a Japanese line.
+ * @param {?string} [options.targetId] - Only the records of this target (the sprite of the program).
+ * @param {number} [options.maxRows] - The most rows.
+ * @returns {{mode: string, columns: Array<object>, rows: Array<object>, truncated: boolean}} The
+ *     table. `mode` is `iteration` or `line`. A column is `{key, kind, name}` (`kind`: label,
+ *     variable, condition, output; `name` is null for label and output). A row is
+ *     `{label: {kind, text}, line, cells}` (`label.kind`: start, iteration, end, line), and
+ *     `cells[key]` is `{text, changed}`.
+ */
+const dnclTraceTable = (records, { lineText, targetId = null, maxRows = DEFAULT_MAX_ROWS } = {}) => {
+    const own = (records || []).filter((r) => !targetId || r.targetId === targetId);
+    const loopLines = new Set(own.filter((r) => r.loop && r.jaLine).map((r) => r.jaLine));
+    const mode = own.some((r) => r.loop && r.branch !== null) ? 'iteration' : 'line';
+
+    // The variables: the loop variables (changed on the line of a loop) first.
+    const variables = new Map();
+    const addVariable = (change) => {
+        const key = variableKey(change);
+        if (!variables.has(key)) variables.set(key, { key, kind: 'variable', name: change.name });
+    };
+    for (const r of own) {
+        if (!r.loop && loopLines.has(r.jaLine)) (r.changes || []).forEach(addVariable);
+    }
+    for (const r of own) (r.changes || []).forEach(addVariable);
+    const conditions = new Map();
+
+    const state = new Map();
+    const rows = [];
+    let truncated = false;
+    let pending = [];
+    let current = null;
+    const stack = [];
+
+    const newRow = (label, carried = null) => ({
+        label,
+        line: carried ? carried.line : null,
+        changed: carried ? new Set(carried.changed) : new Set(),
+        conditions: carried ? new Map(carried.conditions) : new Map(),
+        outputs: carried ? carried.outputs.slice() : [],
+        ownRecords: 0,
+    });
+    const hasContent = (row) => row.changed.size > 0 || row.outputs.length > 0 || row.conditions.size > 0;
+    const emit = (row) => {
+        if (rows.length >= maxRows) {
+            truncated = true;
+            return;
+        }
+        rows.push({ ...row, values: new Map(state) });
+    };
+    const applyChange = (row, change) => {
+        state.set(variableKey(change), change.value);
+        row.changed.add(variableKey(change));
+    };
+    const applyPending = (row) => {
+        pending.forEach((change) => applyChange(row, change));
+        pending = [];
+    };
+    // A row that only got what the line of a loop changed goes on into the next row: the outer loop
+    // of nested loops, before its inner loop starts.
+    const startRow = (label) => {
+        let carried = null;
+        if (current && current.ownRecords === 0) {
+            carried = current;
+        } else if (current && hasContent(current)) {
+            emit(current);
+        }
+        current = newRow(label, carried);
+        applyPending(current);
+    };
+    const iterationLabel = () => ({ kind: 'iteration', text: stack.map((loop) => loop.count).join('-') });
+
+    current = newRow(mode === 'iteration' ? { kind: 'start', text: null } : null);
+    for (const r of own) {
+        if (mode === 'iteration' && r.loop) {
+            const at = stack.findIndex((loop) => loop.blockId === r.blockId);
+            if (r.branch === null) {
+                if (at >= 0) stack.length = at;
+                startRow(stack.length > 0 ? iterationLabel() : { kind: 'end', text: null });
+            } else {
+                if (at >= 0) {
+                    stack.length = at + 1;
+                    stack[at].count++;
+                } else {
+                    stack.push({ blockId: r.blockId, count: 1 });
+                }
+                startRow(iterationLabel());
+            }
+            for (const change of r.changes || []) applyChange(current, change);
+            continue;
+        }
+        if (mode === 'line') {
+            const outputs = PRINT_OPCODES.has(r.opcode) ? [formatTraceValue(r.inputs && r.inputs.TEXT)] : [];
+            if ((r.changes || []).length === 0 && outputs.length === 0) continue;
+            const row = newRow({ kind: 'line', text: r.jaLine ? lineLabel(r.jaLine) : '' });
+            row.line = r.jaLine || null;
+            for (const change of r.changes) applyChange(row, change);
+            row.outputs = outputs;
+            emit(row);
+            continue;
+        }
+        if (loopLines.has(r.jaLine)) {
+            pending.push(...(r.changes || []));
+            continue;
+        }
+        current.ownRecords++;
+        if (r.jaLine) current.line = r.jaLine;
+        for (const change of r.changes || []) applyChange(current, change);
+        if (PRINT_OPCODES.has(r.opcode)) current.outputs.push(formatTraceValue(r.inputs && r.inputs.TEXT));
+        if (IF_OPCODES.has(r.opcode) && stack.length > 0 && r.inputs && 'CONDITION' in r.inputs) {
+            const key = `cond:${r.jaLine}`;
+            if (!conditions.has(key)) {
+                const name = conditionOf(lineText ? lineText(r.jaLine) : '') || lineLabel(r.jaLine);
+                conditions.set(key, { key, kind: 'condition', name });
+            }
+            current.conditions.set(key, toBoolean(r.inputs.CONDITION));
+        }
+    }
+    if (mode === 'iteration') {
+        applyPending(current);
+        if (hasContent(current)) emit(current);
+    }
+
+    if (rows.length === 0) return { mode, columns: [], rows: [], truncated };
+    const columns = [
+        { key: 'label', kind: 'label', name: null },
+        ...variables.values(),
+        ...conditions.values(),
+        { key: 'output', kind: 'output', name: null },
+    ];
+    return {
+        mode,
+        columns,
+        truncated,
+        rows: rows.map((row) => {
+            const cells = {};
+            for (const column of columns) {
+                if (column.kind === 'label') {
+                    cells.label = { text: (row.label && row.label.text) || '', changed: false };
+                } else if (column.kind === 'variable') {
+                    cells[column.key] = {
+                        text: row.values.has(column.key) ? formatTraceValue(row.values.get(column.key)) : '',
+                        changed: row.changed.has(column.key),
+                    };
+                } else if (column.kind === 'condition') {
+                    const has = row.conditions.has(column.key);
+                    cells[column.key] = {
+                        text: has ? (row.conditions.get(column.key) ? '真' : '偽') : '',
+                        changed: has,
+                    };
+                } else {
+                    cells.output = { text: row.outputs.join(' / '), changed: row.outputs.length > 0 };
+                }
+            }
+            return { label: row.label, line: row.line, cells };
+        }),
+    };
+};
+
+export { DEFAULT_MAX_ROWS, dnclTraceTable, formatTraceValue, lineLabel };

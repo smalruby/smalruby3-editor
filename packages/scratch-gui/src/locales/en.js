@@ -2223,6 +2223,18 @@ export default {
     'gui.rubyToolbar.runCountsSwitch': 'Run counts and trace',
     'gui.rubyToolbar.runCountsSwitchTitle':
         'Show how many times each line ran beside its line number, and the changes of the variables in a table',
+    'gui.dnclTraceTable.label': 'Trace table',
+    'gui.dnclTraceTable.iteration': 'Time',
+    'gui.dnclTraceTable.line': 'Line',
+    'gui.dnclTraceTable.output': 'Shown',
+    'gui.dnclTraceTable.start': 'Start',
+    'gui.dnclTraceTable.end': 'End',
+    'gui.dnclTraceTable.notRun': 'Not run yet. Press ▶ Run, and the changes of the variables come here.',
+    'gui.dnclTraceTable.noChanges': 'No line changed a value or showed something.',
+    'gui.dnclTraceTable.stale': 'The program has changed. Run it again to make the table new.',
+    'gui.dnclTraceTable.truncated': 'The run was long: the table has only its first part.',
+    'gui.dnclTraceTable.legend':
+        'Bold: the values that changed in that row. Press a row to light up its line in the editor.',
     'gui.problemSettingsModal.title': 'Rules of the problem',
     'gui.problemSettingsModal.explanation':
         'A problem of the common test first tells its rules (whether the indices of the arrays start at 0 or at 1, and so on). Pick the rules of the problem you solve.',

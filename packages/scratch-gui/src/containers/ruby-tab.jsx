@@ -11,6 +11,7 @@ import AutoCorrectModal from '../components/auto-correct-modal/auto-correct-moda
 import cameraIcon from '../components/blocks-screenshot-button/icon--camera.svg';
 import CommandList from '../components/command-list/command-list.jsx';
 import commandListMessages from '../components/command-list/messages';
+import DnclTraceTable from '../components/dncl-trace-table/dncl-trace-table.jsx';
 import ProblemSettingsBandItem from '../components/problem-settings-modal/problem-settings-band-item.jsx';
 import ProblemSettingsModal from '../components/problem-settings-modal/problem-settings-modal.jsx';
 import RubyScriptPreview from '../components/ruby-script-preview/ruby-script-preview.jsx';
@@ -338,6 +339,10 @@ const RubyTab = (props) => {
     // How many times each line ran, right of its line number (docs/dncl/design.md の「実行回数」).
     const runCountsRef = useRef(null);
     const [runCountsShown, setRunCountsShown] = useState(loadRunCountsShown);
+    // The trace table of the last run (docs/dncl/design.md の「トレース表に 1 行を足すとき」), and the
+    // row of it pressed (its line is lit up in the editor).
+    const [dnclTrace, setDnclTrace] = useState(null);
+    const [tracePickedRow, setTracePickedRow] = useState(null);
     // Whether the Japanese text the student typed makes no Ruby. Such text is kept only in
     // the editor (dispatchCode does not send it), so it must not be left behind (Issue #2546).
     const dnclEditErrorRef = useRef(restoredJapaneseDraft !== null);
@@ -881,6 +886,11 @@ const RubyTab = (props) => {
             saveRunCountsShown(!shown);
             return !shown;
         });
+    }, []);
+
+    const handlePickTraceLine = useCallback((line, row) => {
+        setTracePickedRow(row);
+        if (runCountsRef.current) runCountsRef.current.highlightLine(line);
     }, []);
 
     const handleToggleCommandList = useCallback(() => {
@@ -1973,6 +1983,11 @@ const RubyTab = (props) => {
             vm,
             getEditor: () => editorRef.current,
             isActive: () => dnclModeRef.current,
+            onTraceChange: (trace) => {
+                setDnclTrace(trace);
+                // A new run, an edit or a stop takes the light of the picked row away.
+                if (!trace || trace.stale || trace.table.rows.length === 0) setTracePickedRow(null);
+            },
         });
 
         window.smalruby = window.smalruby || {};
@@ -2697,6 +2712,8 @@ const RubyTab = (props) => {
     // --- Render ---
 
     const { code, fontSize } = rubyCode;
+    // The trace stays shown in the write mode too (docs/dncl/design.md の「出し入れ」).
+    const traceShown = dnclMode && runCountsShown;
 
     return (
         <>
@@ -2761,6 +2778,7 @@ const RubyTab = (props) => {
                         className={classNames(styles.commandListSlot, {
                             [styles.commandListSlotWithBand]: dnclMode || dnclValidating,
                             [styles.commandListSlotOverlay]: commandListOverlay,
+                            [styles.commandListSlotWithTrace]: traceShown && !narrowScreen,
                         })}
                     >
                         <CommandList
@@ -2782,6 +2800,8 @@ const RubyTab = (props) => {
                         [styles.editorWrapperWithBand]: dnclMode || dnclValidating,
                         [styles.editorWrapperWithCommandList]:
                             commandListLanguage && commandListOpen && !commandListOverlay,
+                        [styles.editorWrapperWithTrace]: traceShown && !narrowScreen,
+                        [styles.editorWrapperWithTraceBeside]: traceShown && narrowScreen,
                     })}
                     // レッスンのヒントがエディタと行を指すときの目印（lib/lessons/hint-targets.js の RUBY_EDITOR）
                     data-testid="ruby-editor"
@@ -2834,6 +2854,21 @@ const RubyTab = (props) => {
                         createAdapter={genaiAdapterRef.current}
                     />
                 </div>
+                {/* The trace table under the editor (beside it on a phone held sideways): the
+                    changes of the variables of the last run (docs/dncl/design.md の「8. トレースと実行回数」) */}
+                {traceShown && (
+                    <div
+                        className={classNames(styles.tracePanel, {
+                            [styles.tracePanelBeside]: narrowScreen,
+                        })}
+                    >
+                        <DnclTraceTable
+                            trace={dnclTrace}
+                            pickedRow={tracePickedRow}
+                            onPickLine={handlePickTraceLine}
+                        />
+                    </div>
+                )}
             </div>
             {/* Hidden RubyDownloader for storing download callback */}
             <RubyDownloader
@@ -2843,7 +2878,12 @@ const RubyTab = (props) => {
             >
                 {renderDownloaderChildren}
             </RubyDownloader>
-            <div className={styles.zoomControlsWrapper}>
+            <div
+                className={classNames(styles.zoomControlsWrapper, {
+                    [styles.zoomControlsWithTrace]: traceShown && !narrowScreen,
+                    [styles.zoomControlsWithTraceBeside]: traceShown && narrowScreen,
+                })}
+            >
                 <button
                     className={styles.zoomButton}
                     data-testid="ruby-screenshot"

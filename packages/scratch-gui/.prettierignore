@@ -126,6 +126,8 @@ src/components/*
 !src/components/dncl-code-tab-problem/**
 !src/components/dncl-paste-report/
 !src/components/dncl-paste-report/**
+!src/components/dncl-trace-table/
+!src/components/dncl-trace-table/**
 !src/components/koshien-test-modal/
 !src/components/koshien-test-modal/**
 !src/components/koshien-settings-modal/
@@ -677,6 +679,7 @@ test/unit/*
 
 # Level 3: test/unit/components/*
 test/unit/components/*
+!test/unit/components/dncl-trace-table.test.jsx
 !test/unit/components/classroom-toast.test.jsx
 !test/unit/components/classroom-session-expired-alert.test.jsx
 !test/unit/components/board-menu.test.jsx

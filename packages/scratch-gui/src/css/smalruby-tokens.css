@@ -87,6 +87,12 @@ $color-language-japanese: #0a7d5c;
 /* 日本語タブのエディタの地: 淡い紙の色（文字 $text-primary に 6:1 以上）。
    Monaco のテーマは JS で色を持つので、containers/ruby-tab/constants.js の JAPANESE_PAPER_COLOR と同じ値にする */
 $color-japanese-paper: #fbf7ec;
+/* 日本語タブのトレース表（docs/design-system/code-tab.md の「日本語タブのトレースと実行回数」）。
+   見出しの地は日本語タブの緑の淡い色、表の行を押して光らせたエディタの行は紙の色の濃い色、
+   回・行番号の列の文字は灰色（白と紙の色の上で 4.5:1 以上。モックアップの #9a937f は 2.9:1 で小さい文字に薄い） */
+$color-trace-head: #e3f3ed;
+$color-trace-pick: #f3ecd9;
+$color-trace-muted: #6f6955;
 
 /* 座席の色（クラス管理: 生徒の番号選び・先生のメンバータブ・状況のパネル・レッスンの座席）。
    どの画面でも同じ意味: 空いている席は白地に点線の枠、人が来た席は色が付き、進むほど濃くなる。

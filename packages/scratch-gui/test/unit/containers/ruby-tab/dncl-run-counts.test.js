@@ -9,6 +9,7 @@ import {
     RUN_COUNT_HIDDEN_CLASS,
     RUN_COUNT_STALE_CLASS,
     RUN_COUNT_ZERO_CLASS,
+    TRACE_PICK_CLASS,
 } from '../../../../src/containers/ruby-tab/dncl-run-counts';
 import { DnclSourceMap } from '../../../../src/lib/dncl/dncl-source-map';
 
@@ -35,22 +36,33 @@ const blocksOf = (extra = {}) => {
     return { _blocks: all, getBlock: (id) => all[id], resetCache: () => {} };
 };
 
+// Each collection of decorations keeps its own: the first is the one of the badges.
 const makeEditor = () => {
     const sets = [];
-    let current = [];
+    const collections = [];
+    const revealed = [];
     return {
         sets,
-        current: () => current,
-        createDecorationsCollection: () => ({
-            set: (decorations) => {
-                current = decorations;
-                sets.push(decorations);
-            },
-            clear: () => {
-                current = [];
-            },
-            getRanges: () => current.map((d) => d.range),
-        }),
+        revealed,
+        collections,
+        current: () => (collections[0] ? collections[0].decorations : []),
+        getModel: () => ({ getLineContent: (line) => ja.split('\n')[line - 1] || '' }),
+        revealLineInCenterIfOutsideViewport: (line) => revealed.push(line),
+        createDecorationsCollection: () => {
+            const collection = {
+                decorations: [],
+                set: (decorations) => {
+                    collection.decorations = decorations;
+                    if (collection === collections[0]) sets.push(decorations);
+                },
+                clear: () => {
+                    collection.decorations = [];
+                },
+                getRanges: () => collection.decorations.map((d) => d.range),
+            };
+            collections.push(collection);
+            return collection;
+        },
     };
 };
 
@@ -62,7 +74,13 @@ const setup = ({ active = true, extraBlocks } = {}) => {
     runtime.targets = [target];
     const vm = { runtime, editingTarget: target };
     const editor = makeEditor();
-    const view = new DnclRunCounts({ vm, getEditor: () => editor, isActive: () => active });
+    const traces = [];
+    const view = new DnclRunCounts({
+        vm,
+        getEditor: () => editor,
+        isActive: () => active,
+        onTraceChange: (value) => traces.push(value),
+    });
     const converter = { getLineForBlockId: (id) => RUBY_LINES[id] || null };
     const trace = ExecutionTrace.of(runtime);
     const run = () => view.startRun({ converter, code: ruby, sourceMap });
@@ -75,7 +93,7 @@ const setup = ({ active = true, extraBlocks } = {}) => {
         editor
             .current()
             .map((d) => ({ line: d.range.startLineNumber, className: d.options.linesDecorationsClassName }));
-    return { runtime, view, editor, trace, run, ran, badges };
+    return { runtime, view, editor, trace, run, ran, badges, traces };
 };
 
 const classOf = (count, ...more) => [RUN_COUNT_CLASS, `${RUN_COUNT_CLASS}-${count}`, ...more].join(' ');
@@ -166,7 +184,7 @@ describe('DnclRunCounts', () => {
                 endLineNumber: d.range.endLineNumber + 1,
             },
         }));
-        editor.createDecorationsCollection().set(moved);
+        editor.collections[0].set(moved);
         view.textChanged({ isFlush: false });
         view.setReadMode(true);
         expect(badges()[0]).toEqual({ line: 2, className: classOf(1, RUN_COUNT_STALE_CLASS) });
@@ -181,7 +199,7 @@ describe('DnclRunCounts', () => {
         view.setReadMode(false);
         // Two edits, each putting a line in at the top: the editor moves the decorations each time.
         const moveDown = () =>
-            editor.createDecorationsCollection().set(
+            editor.collections[0].set(
                 editor.current().map((d) => ({
                     ...d,
                     range: {
@@ -250,7 +268,7 @@ describe('DnclRunCounts', () => {
                 endLineNumber: d.range.endLineNumber + 1,
             },
         }));
-        editor.createDecorationsCollection().set(moved);
+        editor.collections[0].set(moved);
         view.textChanged({ isFlush: false });
         expect(view.stale).toBe(true);
         expect(badges()[0]).toEqual({ line: 2, className: classOf(1, RUN_COUNT_STALE_CLASS) });
@@ -322,5 +340,122 @@ describe('DnclRunCounts', () => {
         expect(runtime.listenerCount('PROJECT_STOP_ALL')).toBe(0);
         expect(runtime.listenerCount('BEFORE_STEP')).toBe(0);
         expect(document.head.querySelector('style[data-dncl-run-counts]')).toBeNull();
+    });
+
+    test('tells the trace table of the run, with the lines of the Japanese program', () => {
+        const { view, trace, run, ran, traces } = setup();
+        view.setShown(true);
+        run();
+        const goukei = (value, previous) => ({
+            targetId: 'sprite',
+            id: 'g',
+            name: 'goukei',
+            type: '',
+            value,
+            previous,
+        });
+        trace.records.push(
+            {
+                blockId: 'set',
+                opcode: 'data_setvariableto',
+                targetId: 'sprite',
+                inputs: {},
+                branch: null,
+                loop: false,
+                changes: [goukei(0, null)],
+            },
+            {
+                blockId: 'repeat',
+                opcode: 'control_repeat',
+                targetId: 'sprite',
+                inputs: {},
+                branch: 1,
+                loop: true,
+                changes: [],
+            },
+            {
+                blockId: 'change',
+                opcode: 'data_setvariableto',
+                targetId: 'sprite',
+                inputs: {},
+                branch: null,
+                loop: false,
+                changes: [goukei(1, 0)],
+            },
+        );
+        ran({ set: 1, repeat: 1, change: 1 });
+        const last = traces[traces.length - 1];
+        expect(last.stale).toBe(false);
+        expect(last.truncated).toBe(false);
+        expect(last.table.mode).toBe('iteration');
+        expect(last.table.rows.map((r) => [r.label.kind, r.line, r.cells['var:sprite:g'].text])).toEqual([
+            ['start', 1, '0'],
+            ['iteration', 3, '1'],
+        ]);
+    });
+
+    test('does not tell the table again while the records grow without changing it', () => {
+        const { view, trace, run, ran, traces } = setup();
+        view.setShown(true);
+        run();
+        const record = (blockId, changes) => ({
+            blockId,
+            opcode: 'data_setvariableto',
+            targetId: 'sprite',
+            inputs: {},
+            branch: null,
+            loop: false,
+            changes,
+        });
+        const goukei = (value) => ({ targetId: 'sprite', id: 'g', name: 'goukei', type: '', value, previous: null });
+        trace.records.push(record('set', [goukei(0)]));
+        ran({ set: 1 });
+        const told = traces.length;
+        // A block that changed nothing (a wait, a check) is a record, but not a row of the table.
+        trace.records.push(record('set', []));
+        ran({ set: 2 });
+        expect(traces.length).toBe(told);
+        trace.records.push(record('set', [goukei(1)]));
+        ran({ set: 3 });
+        expect(traces.length).toBe(told + 1);
+        expect(traces[traces.length - 1].table.rows).toHaveLength(2);
+    });
+
+    test('an edit keeps the table of the last run, marked as stale; stopping takes it away', () => {
+        const { view, trace, run, ran, traces } = setup();
+        view.setShown(true);
+        run();
+        trace.records.push({
+            blockId: 'set',
+            opcode: 'data_setvariableto',
+            targetId: 'sprite',
+            inputs: {},
+            branch: null,
+            loop: false,
+            changes: [{ targetId: 'sprite', id: 'g', name: 'goukei', type: '', value: 0, previous: null }],
+        });
+        ran({ set: 1 });
+        const table = traces[traces.length - 1].table;
+        view.textChanged({ isFlush: false });
+        expect(traces[traces.length - 1]).toEqual({ table, stale: true, truncated: false });
+        view.stopRecording();
+        expect(traces[traces.length - 1]).toBeNull();
+    });
+
+    test('highlights the line of a row of the table, and the next run takes it away', () => {
+        const { view, editor, run } = setup();
+        view.setShown(true);
+        run();
+        view.highlightLine(3);
+        const picked = editor.collections.find((c) => c.decorations.some((d) => d.options.className));
+        expect(picked.decorations).toEqual([
+            {
+                range: { startLineNumber: 3, startColumn: 1, endLineNumber: 3, endColumn: 1 },
+                options: { isWholeLine: true, className: TRACE_PICK_CLASS },
+            },
+        ]);
+        expect(editor.revealed).toEqual([3]);
+        run();
+        expect(picked.decorations).toEqual([]);
     });
 });
