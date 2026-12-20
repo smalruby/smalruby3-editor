@@ -74,4 +74,18 @@ const runCountsByLine = (counts, lineOf) => {
     return new Map([...byLine.entries()].sort((a, b) => a[0] - b[0]));
 };
 
-export { executionTraceLines, runCountsByLine, traceRowsWithLines };
+/**
+ * The badges of the run counts, right of the line numbers (docs/dncl/design.md, "実行回数"):
+ * each line of the program gets the count of its run, and a line that did not run gets 0.
+ * @param {Map<number, number>} countsByLine - The counts by 1-based line (`runCountsByLine`).
+ * @param {Iterable<number>} programLines - The lines that have a statement of the program.
+ * @returns {Array<{line: number, count: number}>} The badges, in the order of the lines.
+ */
+const runCountBadges = (countsByLine, programLines) => {
+    const byLine = new Map();
+    for (const line of programLines) byLine.set(line, 0);
+    for (const [line, count] of countsByLine) byLine.set(line, count);
+    return [...byLine.entries()].sort((a, b) => a[0] - b[0]).map(([line, count]) => ({ line, count }));
+};
+
+export { executionTraceLines, runCountBadges, runCountsByLine, traceRowsWithLines };

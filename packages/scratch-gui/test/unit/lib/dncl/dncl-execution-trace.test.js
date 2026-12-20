@@ -1,5 +1,6 @@
 import {
     executionTraceLines,
+    runCountBadges,
     runCountsByLine,
     traceRowsWithLines,
 } from '../../../../src/lib/dncl/dncl-execution-trace';
@@ -85,5 +86,30 @@ describe('runCountsByLine', () => {
 
     test('takes the counts as a plain object too', () => {
         expect(runCountsByLine({ change: 2 }, lines.jaLineOf)).toEqual(new Map([[4, 2]]));
+    });
+});
+
+describe('runCountBadges', () => {
+    test('gives the count of each line that ran, and 0 to a line of the program that did not run', () => {
+        const counts = new Map([
+            [1, 1],
+            [3, 3],
+            [4, 3],
+        ]);
+        expect(runCountBadges(counts, [1, 2, 3, 4, 5])).toEqual([
+            { line: 1, count: 1 },
+            { line: 2, count: 0 },
+            { line: 3, count: 3 },
+            { line: 4, count: 3 },
+            { line: 5, count: 0 },
+        ]);
+    });
+
+    test('a line counted but not in the program still gets its badge, in the order of the lines', () => {
+        expect(runCountBadges(new Map([[7, 2]]), [3, 3, 1])).toEqual([
+            { line: 1, count: 0 },
+            { line: 3, count: 0 },
+            { line: 7, count: 2 },
+        ]);
     });
 });

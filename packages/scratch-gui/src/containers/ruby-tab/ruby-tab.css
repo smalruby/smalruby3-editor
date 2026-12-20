@@ -236,6 +236,46 @@ $language-band-height: 1.75rem;
     pointer-events: none;
 }
 
+/* The run counts of the Japanese tab: a badge right of the line number of each line of the program
+   (docs/design-system/code-tab.md の「日本語タブのトレースと実行回数」). The number is written by the
+   style sheet of dncl-run-counts.js (one rule for each number). */
+.editorWrapper :global(.dncl-run-count)::before {
+    position: absolute;
+    top: 50%;
+    left: 4px;
+    min-width: 30px;
+    height: 16px;
+    padding: 0 4px;
+    box-sizing: border-box;
+    transform: translateY(-50%);
+    border-radius: 8px;
+    background-color: $looks-light-transparent;
+    color: $looks-secondary;
+    font-size: 11px;
+    font-weight: bold;
+    line-height: 16px;
+    text-align: center;
+    pointer-events: none;
+}
+
+.editorWrapper :global(.dncl-run-count-zero)::before {
+    opacity: 0.35;
+}
+
+/* After the program was changed, until the next run: the counts of the last run, faint. */
+.editorWrapper :global(.dncl-run-count-stale)::before {
+    opacity: 0.5;
+}
+
+.editorWrapper :global(.dncl-run-count-zero.dncl-run-count-stale)::before {
+    opacity: 0.2;
+}
+
+/* The write mode has no badges (they stay as decorations to move with the edited lines). */
+.editorWrapper :global(.dncl-run-count-hidden)::before {
+    display: none;
+}
+
 /* Value report bubble */
 .valueReportBubble {
     position: fixed;

@@ -271,6 +271,10 @@ const RubyToolbar = (props) => {
         if (props.onToggleReadMode) props.onToggleReadMode();
     }, [props]);
 
+    const handleToggleRunCounts = useCallback(() => {
+        if (props.onToggleRunCounts) props.onToggleRunCounts();
+    }, [props]);
+
     // Keep the focus where it is: a press that blurred the editor would show
     // the read mode before the click toggles it away again.
     const handleReadModeMouseDown = useCallback((e) => {
@@ -492,6 +496,27 @@ const RubyToolbar = (props) => {
                     </button>
                 </div>
             )}
+            {/* The switch of the run counts (and the trace): how many times each line ran, right of
+                its line number (docs/dncl/design.md の「8. トレースと実行回数」) */}
+            {props.dnclMode && (
+                <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
+                    <button
+                        className={styles.switch}
+                        data-testid="ruby-toolbar-run-counts"
+                        type="button"
+                        role="switch"
+                        aria-checked={!!props.runCountsShown}
+                        onClick={handleToggleRunCounts}
+                        onMouseDown={handleReadModeMouseDown}
+                        title={intl.formatMessage(messages.runCountsSwitchTitle)}
+                    >
+                        <span className={styles.switchTrack} aria-hidden="true">
+                            <span className={styles.switchThumb} />
+                        </span>
+                        <span className={styles.switchLabel}>{intl.formatMessage(messages.runCountsSwitch)}</span>
+                    </button>
+                </div>
+            )}
             {/* === Smalruby: End of mode toggle group === */}
 
             {/* More Menu Part */}
@@ -608,7 +633,9 @@ RubyToolbar.propTypes = {
     onPreviewRubyScript: PropTypes.func,
     onCopyProblemForm: PropTypes.func,
     readMode: PropTypes.bool,
+    runCountsShown: PropTypes.bool,
     onToggleReadMode: PropTypes.func,
+    onToggleRunCounts: PropTypes.func,
     problemSettingsPatternId: PropTypes.string,
     onOpenProblemSettings: PropTypes.func,
     onProblemSettingsPlaceChange: PropTypes.func,

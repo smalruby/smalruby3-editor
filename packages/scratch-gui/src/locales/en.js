@@ -2220,6 +2220,9 @@ export default {
     'gui.rubyToolbar.autoCorrectSwitch': 'Auto-correct',
     'gui.rubyToolbar.rulesSwitch': 'Line numbers and rules',
     'gui.rubyToolbar.rulesSwitchTitle': 'Show the line numbers and the rules, in the form of the test questions',
+    'gui.rubyToolbar.runCountsSwitch': 'Run counts and trace',
+    'gui.rubyToolbar.runCountsSwitchTitle':
+        'Show how many times each line ran beside its line number, and the changes of the variables in a table',
     'gui.problemSettingsModal.title': 'Rules of the problem',
     'gui.problemSettingsModal.explanation':
         'A problem of the common test first tells its rules (whether the indices of the arrays start at 0 or at 1, and so on). Pick the rules of the problem you solve.',
