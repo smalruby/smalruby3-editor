@@ -1,0 +1,80 @@
+name: Release Gate
+
+# PR の変えたファイルから、本番へ出してよい時間を分類して（scripts/release-gate.mjs）、
+# チェックの要約に出し、ラベル（🕘 release: anytime / 🏫 release: after-school）を付ける。
+# 人間・セッションの AI・autopilot が、develop へのマージの前に一目で分かるようにする。
+#   A いつでも可（デプロイされない） / B infra だけ / C エディタが変わる
+# ラベルは変えたファイルだけで決まる。「いま授業の時間か」は要約に、このチェックが動いた時刻で出す。
+# このチェックはマージを止めない（分類を見せるだけ）。本番へ出す時間はデプロイの側で守る（#3886）。
+# どの PR でも動かすので、paths / paths-ignore を付けない。node の標準の機能だけで動くので、npm ci はしない。
+on:
+  pull_request:
+    # edited: base を付け替えたときに、変えたファイルの一覧が変わるため
+    types: [opened, synchronize, reopened, edited]
+
+concurrency:
+  group: "${{ github.workflow }} @ ${{ github.event.pull_request.number }}"
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  classify:
+    name: Release category
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+      # 名前を変えたファイルは、前の名前も入れる（消えた側も本番に効くため）
+      - name: List changed files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh api --paginate "repos/$REPO/pulls/$PR/files" \
+            --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/changed-files.txt"
+          wc -l < "$RUNNER_TEMP/changed-files.txt"
+      - name: Classify
+        env:
+          CLASS_HOURS: ${{ vars.CLASS_HOURS }}
+        run: |
+          node scripts/release-gate.mjs < "$RUNNER_TEMP/changed-files.txt" > "$RUNNER_TEMP/decision.json"
+          node scripts/release-gate-pr.mjs summary < "$RUNNER_TEMP/decision.json" >> "$GITHUB_STEP_SUMMARY"
+          node scripts/release-gate-pr.mjs labels < "$RUNNER_TEMP/decision.json" > "$RUNNER_TEMP/labels.json"
+          cat "$RUNNER_TEMP/decision.json"
+      # fork からの PR は GITHUB_TOKEN が読むだけなので、ラベルを付けない（要約だけ出す）
+      - name: Update release labels
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          ANYTIME='🕘 release: anytime'
+          AFTER_SCHOOL='🏫 release: after-school'
+          ADD=$(jq -r '.add' "$RUNNER_TEMP/labels.json")
+          # PR の中のスクリプトの出力なので、決まった 2 つのラベルのほかは付けない
+          case "$ADD" in
+            "$ANYTIME") REMOVE="$AFTER_SCHOOL" ;;
+            "$AFTER_SCHOOL") REMOVE="$ANYTIME" ;;
+            *) echo "::error::unexpected label: $ADD"; exit 1 ;;
+          esac
+          # ラベルが無ければ作る（あれば色と説明をそろえる）
+          gh label create "$ANYTIME" --repo "$REPO" --force --color 0E8A16 \
+            --description 'リリースの分類: いつでも本番へ出してよい（A・メッシュと配信を含まない B）'
+          gh label create "$AFTER_SCHOOL" --repo "$REPO" --force --color D93F0B \
+            --description 'リリースの分類: 授業の時間には本番へ出さない（C・メッシュか配信の B）'
+          gh api --method POST "repos/$REPO/issues/$PR/labels" -f "labels[]=$ADD" > /dev/null
+          ENCODED=$(jq -rn --arg l "$REMOVE" '$l|@uri')
+          # 付いていなければ 404 になるので、無視する
+          gh api --method DELETE "repos/$REPO/issues/$PR/labels/$ENCODED" > /dev/null 2>&1 || true
+          echo "added: $ADD / removed: $REMOVE"
