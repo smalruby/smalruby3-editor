@@ -170,6 +170,25 @@ describe('Leaving the Japanese tab without making anything (Issue #4404)', () =>
         expect(await getLogs()).toEqual([]);
     });
 
+    test('with no category selected yet (just opened), the palette does not run off to the console (Issue #4501)', async () => {
+        // A new page: the console extension is not loaded yet, and no category is selected.
+        await loadUri(START_URI);
+        await driver.wait(() => isCodeTabSelected(driver), 10000, 'The Code tab was not shown');
+        await pause(1500);
+        await waitForPalette(driver);
+        const before = await readPalette(driver);
+        expect(before.category).toBeNull();
+
+        await openJapaneseTab(driver);
+        await openCodeTab(driver);
+
+        expect(await noticeShown(driver)).toBe(false);
+        const after = await readPalette(driver);
+        expect(after.category).not.toBe('コンソール');
+        expect(Math.abs(after.viewTop - before.viewTop)).toBeLessThanOrEqual(2);
+        expect(await getLogs()).toEqual([]);
+    });
+
     test('back on the Ruby tab the palette is where it was when the Code tab is opened again', async () => {
         await loadUri(START_URI);
         await driver.wait(() => isCodeTabSelected(driver), 10000, 'The Code tab was not shown');
