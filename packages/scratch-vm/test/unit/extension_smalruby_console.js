@@ -19,6 +19,10 @@ test('getInfo has the blocks of the console', (t) => {
             ['print', 'command'],
             ['input', 'reporter'],
             ['inputInteger', 'reporter'],
+            ['makeTable', 'command'],
+            ['tableItem', 'reporter'],
+            ['setTableItem', 'command'],
+            ['tableColumns', 'reporter'],
             ['histogram', 'command'],
             ['chart', 'command'],
         ],
@@ -133,5 +137,70 @@ test('the extension is registered as a builtin', (t) => {
     const builtins = {};
     require('../../src/extension-support/smalruby-extensions')(builtins);
     t.equal(builtins.smalrubyConsole(), SmalrubyConsoleBlocks);
+    t.end();
+});
+
+// The table blocks (issue #3675): one list read as rows of the same number of columns.
+const makeTableRuntime = () => {
+    const { runtime, blocks } = makeRuntime();
+    const Sprite = require('../../src/sprites/sprite');
+    const RenderedTarget = require('../../src/sprites/rendered-target');
+    const stage = new RenderedTarget(new Sprite(null, runtime), runtime);
+    stage.isStage = true;
+    const sprite = new RenderedTarget(new Sprite(null, runtime), runtime);
+    runtime.targets = [stage, sprite];
+    runtime.setEditingTarget(sprite);
+    stage.createVariable('list-id', '点数', 'list');
+    const list = stage.lookupVariableById('list-id');
+    return { runtime, blocks, util: { target: sprite }, list };
+};
+
+test('makeTable makes one row of zeros and remembers the columns', (t) => {
+    const { blocks, util, list } = makeTableRuntime();
+    list.value = [1, 2];
+    blocks.makeTable({ LIST: '点数', COLUMNS: 3 }, util);
+    t.same(list.value, [0, 0, 0]);
+    t.equal(blocks.tableColumns({ LIST: '点数' }, util), 3);
+    t.end();
+});
+
+test('tableItem reads the row and the column of the rows of the list', (t) => {
+    const { blocks, util, list } = makeTableRuntime();
+    blocks.makeTable({ LIST: '点数', COLUMNS: 3 }, util);
+    list.value = [80, 72, 91, 65, 88, 70];
+    t.equal(blocks.tableItem({ LIST: '点数', ROW: 2, COLUMN: 3 }, util), 70);
+    t.equal(blocks.tableItem({ LIST: '点数', ROW: 1, COLUMN: 1 }, util), 80);
+    t.end();
+});
+
+test('tableItem is empty out of the table, or before makeTable', (t) => {
+    const { blocks, util, list } = makeTableRuntime();
+    list.value = [80, 72, 91];
+    t.equal(blocks.tableItem({ LIST: '点数', ROW: 1, COLUMN: 1 }, util), '');
+    blocks.makeTable({ LIST: '点数', COLUMNS: 3 }, util);
+    list.value = [80, 72, 91];
+    t.equal(blocks.tableItem({ LIST: '点数', ROW: 1, COLUMN: 4 }, util), '');
+    t.equal(blocks.tableItem({ LIST: '点数', ROW: 2, COLUMN: 1 }, util), '');
+    t.equal(blocks.tableItem({ LIST: '点数', ROW: 0, COLUMN: 1 }, util), '');
+    t.equal(blocks.tableItem({ LIST: 'ない', ROW: 1, COLUMN: 1 }, util), '');
+    t.end();
+});
+
+test('setTableItem writes in the table and does nothing out of it', (t) => {
+    const { blocks, util, list } = makeTableRuntime();
+    blocks.makeTable({ LIST: '点数', COLUMNS: 2 }, util);
+    list.value = [0, 0, 0, 0];
+    blocks.setTableItem({ LIST: '点数', ROW: 2, COLUMN: 1, VALUE: 5 }, util);
+    t.same(list.value, [0, 0, 5, 0]);
+    blocks.setTableItem({ LIST: '点数', ROW: 3, COLUMN: 1, VALUE: 9 }, util);
+    blocks.setTableItem({ LIST: '点数', ROW: 1, COLUMN: 3, VALUE: 9 }, util);
+    t.same(list.value, [0, 0, 5, 0]);
+    t.end();
+});
+
+test('the list menu has the lists of the sprite and the stage', (t) => {
+    const { blocks, runtime } = makeTableRuntime();
+    runtime.getEditingTarget().createVariable('own-id', 'メモ', 'list');
+    t.same(blocks.getListMenu(), ['メモ', '点数']);
     t.end();
 });

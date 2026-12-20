@@ -6,7 +6,7 @@ import { RubyToBlocksConverterError } from './errors';
 
 // How the code uses a name (`variables.uses` of the analysis, `analysis.js`). `string` / `notString`:
 // set to a String / to another value.
-const EMPTY_USE = { list: false, scalar: false, hash: false, string: false, notString: false };
+const EMPTY_USE = { list: false, scalar: false, hash: false, string: false, notString: false, table: false };
 // List blocks of Ruby that a String also has (`length` / `[i]` / `include?`), and the read of a list.
 const LIST_OPCODES_ALSO_FOR_STRINGS = new Set([
     'data_lengthoflist',

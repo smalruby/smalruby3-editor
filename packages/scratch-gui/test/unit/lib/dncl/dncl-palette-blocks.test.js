@@ -55,6 +55,11 @@ const PALETTE = {
     smalrubyConsole_print: 'console.puts(@a)',
     smalrubyConsole_input: '@a = console.gets',
     smalrubyConsole_inputInteger: '@a = console.gets.to_i',
+    // The table blocks (#3675): the Japanese writes the array of arrays as it is (`L[0][1]`).
+    smalrubyConsole_makeTable: '@L = [[0, 0, 0]]',
+    smalrubyConsole_tableItem: '@L = [[0, 0, 0]]\n@a = @L[1][2]',
+    smalrubyConsole_setTableItem: '@L = [[0, 0, 0]]\n@L[1][2] = 5',
+    smalrubyConsole_tableColumns: '@L = [[0, 0, 0]]\n@a = @L[0].length',
     // The chart blocks name the list (a menu of the list names) (#3694).
     smalrubyConsole_histogram: '@L = [1, 2]\nconsole.histogram(@L, 1)',
     smalrubyConsole_chart: '@L = [1, 2]\nconsole.line_chart(@L)',
