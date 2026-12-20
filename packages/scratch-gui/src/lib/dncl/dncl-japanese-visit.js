@@ -1,0 +1,51 @@
+/**
+ * A visit of the Japanese tab: whether the student made a program there
+ * (docs/design-system/textbook-layout.md の「何もせずに戻ったら日本語モードを抜ける」).
+ *
+ * A student who came to the Japanese tab by following the textbook, and goes back to the
+ * Ruby tab or the Code tab without making anything, gets the usual mode back. "Without making
+ * anything" is: the text of the opening was never rewritten and nothing was run.
+ */
+
+/**
+ * Start a visit when the Japanese tab is opened from another tab.
+ * @param {object} options - The visit.
+ * @param {string} options.text - The Japanese the tab opened with.
+ * @param {boolean} [options.keepJapanese] - The Japanese mode stays whatever the student does
+ *   (a lesson that writes in Japanese, a project made in Japanese).
+ * @returns {{text: string, touched: boolean, keepJapanese: boolean}} The visit.
+ */
+const startJapaneseVisit = ({ text, keepJapanese = false }) => ({
+    text: typeof text === 'string' ? text : '',
+    touched: false,
+    keepJapanese: Boolean(keepJapanese),
+});
+
+/**
+ * The text of the Japanese tab changed. Once rewritten the visit stays touched, also when the
+ * text is put back as it was.
+ * @param {?object} visit - The visit, or null when there is none.
+ * @param {string} text - The text now.
+ * @returns {?object} The visit.
+ */
+const noteJapaneseEdit = (visit, text) => {
+    if (!visit || visit.touched || text === visit.text) return visit;
+    return { ...visit, touched: true };
+};
+
+/**
+ * Something was run while the Japanese tab was open.
+ * @param {?object} visit - The visit, or null when there is none.
+ * @returns {?object} The visit.
+ */
+const noteJapaneseRun = (visit) => (visit && !visit.touched ? { ...visit, touched: true } : visit);
+
+/**
+ * Whether leaving the Japanese tab gives the usual mode back. With no visit (the page opened in
+ * the Japanese tab) the Japanese mode stays.
+ * @param {?object} visit - The visit, or null when there is none.
+ * @returns {boolean} True to leave the Japanese mode.
+ */
+const leavesJapaneseMode = (visit) => Boolean(visit && !visit.touched && !visit.keepJapanese);
+
+export { leavesJapaneseMode, noteJapaneseEdit, noteJapaneseRun, startJapaneseVisit };
