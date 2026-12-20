@@ -1592,10 +1592,9 @@ const TeacherAssignmentBoard = ({
     // 📌 が無いときは、いまの課題（［ストリーム］の「いまの課題」・生徒の一覧の帯と同じ決め方）を
     // いちばん上に置き、行に「いまの課題」の札を付ける。今日の授業日の課題が無い日も、同じ日の課題の上下が
     // 生徒の一覧とそろう（#4364）。
-    const boardCurrent = pinnedId
-        ? null
-        : streamTodayAssignment(group, classrooms, Date.now(), { numberOf: timeNumbers });
-    const boardCurrentId = boardCurrent ? boardCurrent.classroom.classroomId : null;
+    // ［ストリーム］の左のカードも同じ課題を出す（`current`）。
+    const boardToday = streamTodayAssignment(group, classrooms, Date.now(), { numberOf: timeNumbers });
+    const boardCurrentId = boardToday && !boardToday.pinned ? boardToday.classroom.classroomId : null;
     const sections = buildAssignmentSections(classrooms, topics, {
         numberOf: timeNumbers,
         todayId: pinnedId,
@@ -1871,8 +1870,7 @@ const TeacherAssignmentBoard = ({
     // row, an archived one in the expanded archived section (its［復元］).
     const streamEvents = tab === 'stream' ? buildStreamEvents(classrooms, archivedClassrooms) : [];
     // The stream's left column (#1960): the current assignment and the deadlines.
-    const current =
-        tab === 'stream' ? streamTodayAssignment(group, classrooms, Date.now(), { numberOf: timeNumbers }) : null;
+    const current = tab === 'stream' ? boardToday : null;
     const currentId = current ? current.classroom.classroomId : null;
     const retention = tab === 'stream' ? retentionSummary(classrooms, archivedClassrooms) : null;
     useEffect(() => {

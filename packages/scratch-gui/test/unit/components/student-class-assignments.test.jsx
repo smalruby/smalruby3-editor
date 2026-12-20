@@ -77,7 +77,7 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         expect(rows).toEqual(['class-assignment-row-a1', 'class-assignment-row-a0']);
     });
 
-    test('the band shows its lesson date when it is not today, and none when it is today (#4364)', () => {
+    test('the band has no lesson date when it is a lesson of today (#4364)', () => {
         renderScreen();
         // 📌 のめいろは授業日が今日（10/27）なので、帯に授業日を出さない。
         expect(screen.queryByTestId('class-assignments-today-date')).toBeNull();
