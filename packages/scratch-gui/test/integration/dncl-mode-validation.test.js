@@ -131,6 +131,29 @@ const waitForMonacoLanguage = (d, expected) =>
     );
 
 /**
+ * Wait until the visit of the Japanese tab opened from another tab has started: it starts once its
+ * Japanese is written (`window.smalruby.japaneseVisitStarted` of ruby-tab.jsx).
+ * @param {import('selenium-webdriver').WebDriver} d - WebDriver instance.
+ */
+const waitForJapaneseVisit = (d) =>
+    d.wait(
+        () => d.executeScript('return Boolean(window.smalruby?.japaneseVisitStarted?.())'),
+        10000,
+        'The visit of the Japanese tab did not start',
+    );
+
+/**
+ * Wait until no script of the project runs any more, so that nothing more is printed.
+ * @param {import('selenium-webdriver').WebDriver} d - WebDriver instance.
+ */
+const waitForThreadsDone = (d) =>
+    d.wait(
+        () => d.executeScript('return window.smalruby.vm.runtime.threads.length === 0'),
+        10000,
+        'The program did not end',
+    );
+
+/**
  * Rewrite the program of the Japanese tab and put it back, as a student who writes there. Leaving the
  * Japanese tab untouched gives the usual mode back (Issue #4404): the tests of what the Japanese mode
  * does on the other tabs write in the Japanese tab first.
@@ -138,8 +161,7 @@ const waitForMonacoLanguage = (d, expected) =>
  */
 const touchJapaneseTab = async (d) => {
     await waitForMonacoLanguage(d, 'dncl');
-    // The visit of the Japanese tab starts once its Japanese is written
-    await d.sleep(500);
+    await waitForJapaneseVisit(d);
     await d.executeScript(
         'const text = window.monacoEditor.getValue();' +
             "window.monacoEditor.setValue(text + '\\n');" +
@@ -230,7 +252,7 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         await clickCodeTab(driver);
         await clickJapaneseTab(driver);
         await waitForMonacoLanguage(driver, 'dncl');
-        await driver.sleep(500);
+        await waitForJapaneseVisit(driver);
         expect(await existsByTestId(driver, 'smalruby-console')).toBe(false);
 
         await clickByTestId(driver, 'smalruby-console-button');
@@ -382,7 +404,7 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
             10000,
             'The second green flag did not run the Japanese program',
         );
-        await driver.sleep(500);
+        await waitForThreadsDone(driver);
         expect((await consoleLines()).filter((line) => line.includes('こんにちは'))).toHaveLength(1);
     });
 
@@ -481,7 +503,7 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         const waitForThreeLines = (message) =>
             driver.wait(async () => (await consoleLines()).length >= 3, 10000, message);
         const expectWrittenOrder = async () => {
-            await driver.sleep(500);
+            await waitForThreadsDone(driver);
             const lines = await consoleLines();
             expect(lines).toHaveLength(3);
             expect(lines[0]).toContain('6');
@@ -797,8 +819,7 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         await loadInRubyMode(driver);
         await clickJapaneseTab(driver);
         await waitForMonacoLanguage(driver, 'dncl');
-        // The visit of the Japanese tab starts once its Japanese is written
-        await driver.sleep(500);
+        await waitForJapaneseVisit(driver);
         await fillInRubyProgram('表示する("こんにちは")\n');
         await waitForEditorValue(driver, '表示する("こんにちは")');
         await clickCodeTab(driver);
