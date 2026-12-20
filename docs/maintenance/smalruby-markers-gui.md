@@ -320,6 +320,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/menu-bar/settings-menu.jsx` | settings menu test id | 設定のメニューの `data-testid="settings-menu"` |
 | `src/components/menu-bar/settings-menu.jsx` | textbook layout | 便利な機能・クラスに参加・表示を最初に戻すの項目 `textbook-settings-items.jsx`（`TextbookSettingsItems`・`TextbookJoinItem`）の import（1 ペア。差しこむ所は `settings menu order` のペアの中。`docs/design-system/textbook-layout.md`・ADR 0011） |
 | `src/components/menu-bar/settings-menu.jsx` | settings menu order | 表示モードの下から最後まで。使う人で分けた並び（生徒 → 便利な機能 → 先生 → 使っていないもの）と、区切りの `MenuSection`。クラスに参加・便利な機能と表示を最初に戻すを差しこみ、クラス管理・ルビー・ブロック表示のペアをこの中に入れる（ブロック表示に `data-testid="settings-block-display"`）。`docs/design-system/textbook-layout.md` の「設定のメニューの並び」 |
+| `src/components/menu-bar/preference-menu.jsx` | settings menu order | `PreferenceMenu` が `className` を受けて `MenuItem`（`<li>`）に渡す（分割代入・`MenuItem` の prop・propTypes の 3 ペア）。区切りの `MenuSection` が先頭の項目に付ける線を、先頭がサブメニュー（ルビー）のときも出すため |
 | `src/components/menu-bar/menu-bar.jsx` | textbook layout | `isClassHours` の import と `classroomUsed` の propType（1 行のマーカー）。ようこその吹き出しを授業の時間に出さない条件と、「クラス」を一度使ってから出す条件は、それぞれ `welcome tooltip`・`classroom button` のペアの中 |
 | `src/components/gui/gui.jsx` | textbook layout | 「?」に「フィードバック」「プライバシーポリシー」を足す（メッセージと項目）。バックパックを便利な機能のときだけ出す。`handyFeatures` の分割代入・propType（1 行のマーカー）。コードの上は `legal links` のペアの中で「不具合を報告」だけをルビーと日本語のタブに出す |
 | `test/playwright/backpack-drag-over.spec.js`・`test/playwright/editor-loads.spec.js` | textbook layout | バックパックは便利な機能のときだけ出るので、`?features=handy` を付けて開く（それぞれ 1 ペア） |

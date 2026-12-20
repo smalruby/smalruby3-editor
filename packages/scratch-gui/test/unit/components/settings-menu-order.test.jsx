@@ -28,10 +28,8 @@ jest.mock('../../../src/components/menu-bar/language-menu.jsx', () => ({
     default: ({ className }) => <li className={className} data-testid="language" />,
 }));
 
-jest.mock('../../../src/components/menu-bar/preference-menu.jsx', () => ({
-    __esModule: true,
-    default: ({ analyticsId, className }) => <li className={className} data-testid={analyticsId} />,
-}));
+// The submenus (color mode, display mode, Ruby) are the real PreferenceMenu, so the divider class
+// must reach its <li> (a mock that takes className would hide a missing divider).
 
 const buildStore = (textbookLayout) =>
     configureStore()({
@@ -46,13 +44,13 @@ const buildStore = (textbookLayout) =>
 
 const NAMES = {
     language: 'language',
-    settings_color_mode: 'color',
-    settings_display_mode: 'display',
+    'Color Mode': 'color',
+    'Display mode': 'display',
+    Ruby: 'ruby',
     'settings-join-classroom': 'join',
     'settings-handy-features': 'handy',
     'settings-reset-display': 'reset',
     'settings-classroom-management': 'teacher',
-    settings_ruby_version: 'ruby',
     'settings-block-display': 'blocks',
 };
 
@@ -72,7 +70,11 @@ const readMenu = (textbookLayout = { handyFeatures: false, classroomUsed: false 
     );
     const items = Array.from(getByTestId('settings-menu-list').children);
     return items.flatMap((li, index) => {
-        const id = li.dataset.testid || li.querySelector('[data-testid]')?.dataset.testid;
+        // A submenu is named by its label (the first child of the <li>), not by its items.
+        const id =
+            li.dataset.testid ||
+            li.querySelector('[data-testid]')?.dataset.testid ||
+            li.firstElementChild?.textContent;
         const name = NAMES[id] || id || li.textContent;
         const starts = index > 0 && li.className.split(' ').includes('menu-section');
         return starts ? ['---', name] : [name];
