@@ -80,6 +80,53 @@ test('histogramData widens the classes when there would be too many', (t) => {
     t.end();
 });
 
+test('histogramData puts a value of a decimal width in its own class', (t) => {
+    // 0.7 / 0.1 is 6.999999999999999 in floating point: 0.7 is still in [0.7, 0.8).
+    const data = histogramData([0.1, 0.3, 0.7, 0.7], 0.1);
+    t.same(
+        data.bins.map((b) => [b.from, b.to, b.count]),
+        [
+            [0.1, 0.2, 1],
+            [0.2, 0.3, 0],
+            [0.3, 0.4, 1],
+            [0.4, 0.5, 0],
+            [0.5, 0.6, 0],
+            [0.6, 0.7, 0],
+            [0.7, 0.8, 2],
+        ],
+    );
+    t.end();
+});
+
+test('histogramData counts a list of the most items a list can have', (t) => {
+    // 200000 is the most items of a list (LIST_ITEM_LIMIT): too many arguments for Math.min(...).
+    const values = Array.from({ length: 200000 }, (_, i) => (i % 6) + 1);
+    const data = histogramData(values, 1);
+    t.equal(data.count, 200000);
+    t.same(
+        data.bins.map((b) => b.count),
+        [33334, 33334, 33333, 33333, 33333, 33333],
+    );
+    t.end();
+});
+
+test('histogramData does not throw for a width far smaller than the values', (t) => {
+    const data = histogramData([1e300, 2e300], 1e-10);
+    t.ok(data.bins.length <= MAX_BINS);
+    t.equal(
+        data.bins.reduce((sum, b) => sum + b.count, 0),
+        2,
+    );
+    t.end();
+});
+
+test('seriesData takes a list of the most items a list can have', (t) => {
+    const data = seriesData(Array.from({ length: 200000 }, (_, i) => i));
+    t.equal(data.count, 200000);
+    t.ok(data.values.length <= MAX_POINTS);
+    t.end();
+});
+
 test('histogramData has no classes when there are no numbers', (t) => {
     const data = histogramData(['a', ''], 1);
     t.same(data.bins, []);

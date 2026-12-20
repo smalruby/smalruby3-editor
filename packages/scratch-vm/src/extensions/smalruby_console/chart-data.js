@@ -54,6 +54,38 @@ const toBinWidth = (width) => {
 };
 
 /**
+ * A number with the error of floating point taken away (`0.7 / 0.1` is 6.999999999999999):
+ * rounded to 12 significant digits, which is far more than a class or its label needs.
+ * @param {number} n - The number.
+ * @returns {number} The number.
+ */
+const round = (n) => Number(n.toPrecision(12));
+
+/**
+ * The class a number is in, as the index of its class from 0 (the multiple of the width).
+ * @param {number} n - The number.
+ * @param {number} width - The width of a class.
+ * @returns {number} The class.
+ */
+const classOf = (n, width) => Math.floor(round(n / width));
+
+/**
+ * The least and the greatest of numbers. A loop, as a list can have 200000 items, which are too
+ * many arguments for `Math.min(...numbers)`.
+ * @param {Array<number>} numbers - The numbers (one or more).
+ * @returns {{min: number, max: number}} The least and the greatest.
+ */
+const minMax = (numbers) => {
+    let min = numbers[0];
+    let max = numbers[0];
+    numbers.forEach((n) => {
+        if (n < min) min = n;
+        if (n > max) max = n;
+    });
+    return { min, max };
+};
+
+/**
  * The frequency distribution of a list: the classes `[from, to)` from a multiple of the width
  * below the least number to the greatest, and how many numbers are in each. With the width 1
  * and integers (the dice), each class is one value. When there would be more than MAX_BINS
@@ -67,19 +99,23 @@ const histogramData = (values, width) => {
     const { numbers, skipped } = toNumbers(values);
     let binWidth = toBinWidth(width);
     if (numbers.length === 0) return { bins: [], binWidth, count: 0, skipped };
-    const min = Math.min(...numbers);
-    const max = Math.max(...numbers);
-    const span = (w) => Math.floor(max / w) - Math.floor(min / w) + 1;
+    const { min, max } = minMax(numbers);
+    const span = (w) => classOf(max, w) - classOf(min, w) + 1;
+    // A width far smaller than the numbers has classes past what a number can count.
+    if (!Number.isFinite(span(binWidth))) binWidth = 1;
     if (span(binWidth) > MAX_BINS) binWidth *= Math.ceil(span(binWidth) / MAX_BINS);
     while (span(binWidth) > MAX_BINS) binWidth *= 2;
-    const first = Math.floor(min / binWidth);
+    if (!Number.isFinite(binWidth) || !Number.isFinite(span(binWidth))) {
+        return { bins: [], binWidth: toBinWidth(width), count: numbers.length, skipped };
+    }
+    const first = classOf(min, binWidth);
     const bins = Array.from({ length: span(binWidth) }, (_, i) => ({
-        from: (first + i) * binWidth,
-        to: (first + i + 1) * binWidth,
+        from: round((first + i) * binWidth),
+        to: round((first + i + 1) * binWidth),
         count: 0,
     }));
     numbers.forEach((n) => {
-        bins[Math.floor(n / binWidth) - first].count++;
+        bins[classOf(n, binWidth) - first].count++;
     });
     return { bins, binWidth, count: numbers.length, skipped };
 };
