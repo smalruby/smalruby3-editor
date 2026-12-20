@@ -104,10 +104,8 @@ describe('an integer divided by 0 stops a run of the Ruby and Japanese tabs (#44
         return found ? String(found.value) : null;
     };
 
-    // A run of the Ruby tab: the warnings watch it, as the run button and the green flag there do.
-    const runOnRubyTab = async (code) => {
-        const sprite = await loadSprite();
-        const converter = await convert(sprite, code);
+    // The warnings of the Ruby tab. `rows()` gives the rows they told last.
+    const rubyWarnings = (code) => {
         let rows = [];
         const warnings = new RubyRuntimeWarnings({
             vm,
@@ -120,13 +118,21 @@ describe('an integer divided by 0 stops a run of the Ruby and Japanese tabs (#44
             },
             selectTarget: () => {},
         });
+        return { warnings, rows: () => rows };
+    };
+
+    // A run of the Ruby tab: the warnings watch it, as the run button and the green flag there do.
+    const runOnRubyTab = async (code) => {
+        const sprite = await loadSprite();
+        const converter = await convert(sprite, code);
+        const { warnings, rows } = rubyWarnings(code);
         warnings.startRun({ converter, code });
         vm.start();
         vm.greenFlag();
         await sleep(300);
         warnings.flush();
         warnings.dispose();
-        return { sprite, rows };
+        return { sprite, rows: rows() };
     };
 
     // A run of the Code tab: no run of the Ruby tab is watched, so the blocks run as Scratch runs them.
@@ -183,6 +189,30 @@ describe('an integer divided by 0 stops a run of the Ruby and Japanese tabs (#44
         const { sprite } = await runOnCodeTab(program(`${AFTER} = 0`, '@zero = 0', '@result = 7 / @zero'));
         expect(variable(sprite, 'after')).toBe('1');
         expect(variable(sprite, 'result')).toBe('Infinity');
+    }, 20000);
+
+    test('the Code tab goes on with Infinity after a run of the Ruby tab stopped at the division', async () => {
+        const code = program(`${AFTER} = 0`, '@zero = 0', '@result = 7 / @zero');
+        const sprite = await loadSprite();
+        const converter = await convert(sprite, code);
+        const { warnings, rows } = rubyWarnings(code);
+        warnings.startRun({ converter, code });
+        vm.start();
+        vm.greenFlag();
+        await sleep(300);
+        warnings.flush();
+        expect(variable(sprite, 'after')).toBe('0');
+        expect(rows()[0].stopped).toBe(true);
+
+        // The green flag on the Code tab forgets the run of the Ruby tab (`forgetRun` in ruby-tab.jsx),
+        // so the same blocks run as Scratch runs them.
+        warnings.forgetRun();
+        vm.greenFlag();
+        await sleep(300);
+        warnings.dispose();
+        expect(variable(sprite, 'after')).toBe('1');
+        expect(variable(sprite, 'result')).toBe('Infinity');
+        expect(rows()).toEqual([]);
     }, 20000);
 
     test('a decimal divided by 0 keeps its words: Ruby gives Infinity as well', async () => {
