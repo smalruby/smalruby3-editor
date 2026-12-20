@@ -65,10 +65,11 @@ const renderMenuBar = (storeOptions, props = {}) => {
 };
 
 describe('MenuBar help ("?") menu', () => {
-    // Issue #4323: Tutorials is back in the menu bar (the textbook's order); Debug stays in "?"
-    test('renders Tutorials but not Debug as a menu bar button', () => {
+    test('does not render the Tutorials and Debug buttons in the menu bar', () => {
         const { container } = renderMenuBar();
-        expect(container.querySelector('[aria-label="Tutorials"]')).toBeTruthy();
+        expect(container.querySelector('[aria-label="Tutorials"]')).toBeFalsy();
+        // Issue #4399: no Tutorials button next to Lessons either (it lives only in "?")
+        expect(container.querySelector('[data-testid="menu-bar-tutorials"]')).toBeFalsy();
         expect(container.querySelector('[aria-label="Debug"]')).toBeFalsy();
     });
 
