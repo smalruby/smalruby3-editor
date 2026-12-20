@@ -252,6 +252,54 @@ describe('Leaving the Japanese tab without making anything (Issue #4404)', () =>
         expect(await getLogs()).toEqual([]);
     });
 
+    test('a project made in the Japanese mode, left with "use all blocks", leaves when left untouched (Issue #4470)', async () => {
+        await loadUri(START_URI);
+        await driver.wait(() => isCodeTabSelected(driver), 10000, 'The Code tab was not shown');
+        await pause(1000);
+        await clickByTestId(driver, 'gui-tab-ruby');
+        await waitForRubyTab(driver);
+        await openCodeTab(driver);
+        await reloadAsMadeInJapanese(driver);
+
+        await openJapaneseTab(driver);
+        await openCodeTab(driver);
+        expect(await noticeShown(driver)).toBe(true);
+        // The student leaves the Japanese mode with the "use all blocks" of the band (and says OK to its question).
+        await driver.executeScript('window.confirm = () => true');
+        await clickByTestId(driver, 'dncl-mode-notice-exit-button');
+        await driver.wait(async () => !(await noticeShown(driver)), 10000, 'The band was not closed');
+
+        await openJapaneseTab(driver);
+        await openCodeTab(driver);
+
+        expect(await noticeShown(driver)).toBe(false);
+        expect(await driver.executeScript(`return localStorage.getItem('smalruby:dnclMode')`)).toBe('false');
+        expect(await getLogs()).toEqual([]);
+    });
+
+    test('a project made in the Japanese mode, left with the Ruby tab, leaves when left untouched (Issue #4470)', async () => {
+        await loadUri(START_URI);
+        await driver.wait(() => isCodeTabSelected(driver), 10000, 'The Code tab was not shown');
+        await pause(1000);
+        await clickByTestId(driver, 'gui-tab-ruby');
+        await waitForRubyTab(driver);
+        await openCodeTab(driver);
+        await reloadAsMadeInJapanese(driver);
+
+        await openJapaneseTab(driver);
+        // The Ruby tab writes the program in Ruby: the student left the Japanese mode.
+        await clickByTestId(driver, 'gui-tab-ruby');
+        await waitForRubyTab(driver);
+        await openCodeTab(driver);
+
+        await openJapaneseTab(driver);
+        await openCodeTab(driver);
+
+        expect(await noticeShown(driver)).toBe(false);
+        expect(await driver.executeScript(`return localStorage.getItem('smalruby:dnclMode')`)).toBe('false');
+        expect(await getLogs()).toEqual([]);
+    });
+
     test('rewritten in the Japanese tab, the Code tab stays in the Japanese mode', async () => {
         await loadUri(START_URI);
         await driver.wait(() => isCodeTabSelected(driver), 10000, 'The Code tab was not shown');

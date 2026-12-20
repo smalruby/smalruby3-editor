@@ -142,6 +142,9 @@ URL の `?features=handy` で開いたときは、上の表より優先して入
   - 受け持ち: 印を読む側（この例外と、下の「使える時刻」）はこの決まりの `containers/ruby-tab.jsx` と `lib/japanese-tab-lock.js`
     が受け持つ。作品を開いたとき（VM の runtime の `PROJECT_LOADED`）に印を読み、次の作品を開くまでの訪れを抜けないものにする。
     日本語のタブを開くと印が書き直されるので、印は開いたときにだけ読む。日本語のタブを開いているあいだに印のある作品を開いたときも、その訪れを抜けないものにする。
+  - 生徒が自分で日本語モードを抜けたら（帯の「すべてのブロックを使う」・ルビーのタブ・拡張機能のボタン）、例外を下ろす。
+    次の作品を開くまで、ふだんの「何もせずに戻ったら抜ける」にそろえる（作品を開いた直後に何もせずに往復したときは、これまでどおり抜けない）。
+    日本語モードを使うレッスンは、抜けたあとも例外のまま。
   - 作り手: 印を書く・消すのは、日本語モードで作った作品を開くと日本語のタブに移る機能（`lib/dncl/dncl-project-mark.js`）。
     印の無いあいだは、この例外も使える時刻も働かない（どちらが先に入っても害が無い）。
   - 1 つにまとめる: `lib/japanese-tab-lock.js` の `JAPANESE_MODE_PROJECT_KEY`・`projectMadeInJapanese` は、
@@ -158,7 +161,7 @@ URL の `?features=handy` で開いたときは、上の表より優先して入
 | 読み書きする所 | 読む / 書く | この決まりで変わるか |
 |---|---|---|
 | `reducers/dncl-mode.js`（`dnclMode`・`smalruby:dnclMode`） | 書く | 何もせずに離れると `false` を書く（ルビーのタブへ移ったときは、いままでどおり `switchLanguage`） |
-| `containers/ruby-tab.jsx`（`japaneseVisitRef`・`projectMadeInJapaneseRef`・`leaveJapaneseModeUntouched`） | 読む・書く | 作品を開いたときに印を読んで覚え、印のある作品の訪れは抜けない（`keepJapanese`）。日本語のタブを別のタブから開いたときに訪れを始め、文の書きかえと実行（実行のボタン・緑の旗の `handleExecuteLine` と `PROJECT_RUN_START`）を記録する。コードなどのタブへ移ったときはエディタの文を Ruby に戻す（元に戻すの履歴も始めなおす）。ルビーのタブで書きかえた Ruby をブロックにするために日本語のタブへ一度戻るときは、新しい訪れにしない（パレットを戻す頼みを残す） |
+| `containers/ruby-tab.jsx`（`japaneseVisitRef`・`projectMadeInJapaneseRef`・`leaveJapaneseModeUntouched`） | 読む・書く | 作品を開いたときに印を読んで覚え、印のある作品の訪れは抜けない（`keepJapanese`）。生徒が自分で日本語モードを抜けたら（外から抜ける頼み・日本語モードのままルビーのタブを開いた）、覚えた印を下ろす。日本語のタブを別のタブから開いたときに訪れを始め、文の書きかえと実行（実行のボタン・緑の旗の `handleExecuteLine` と `PROJECT_RUN_START`）を記録する。コードなどのタブへ移ったときはエディタの文を Ruby に戻す（元に戻すの履歴も始めなおす）。ルビーのタブで書きかえた Ruby をブロックにするために日本語のタブへ一度戻るときは、新しい訪れにしない（パレットを戻す頼みを残す） |
 | `containers/blocks.jsx`（パレットの絞り込み・`_keepPaletteBeforeHide`・`_restorePaletteIfRequested`） | 読む・書く | コードのタブを離れるときに場所を覚え、`paletteRestoreRequested` があればふつうのパレットに戻ったあとに戻し、頼みを消す（`clearPaletteRestoreRequest`）。拡張機能を足したときのスクロールより優先する |
 | `components/dncl-mode-notice/`（コードのタブの帯） | 読む | `dnclMode` が `false` になるので出ない |
 | `containers/extension-library.jsx`（日本語モードで足せる拡張機能の制限） | 読む | `dnclMode` が `false` になるので制限が外れる |

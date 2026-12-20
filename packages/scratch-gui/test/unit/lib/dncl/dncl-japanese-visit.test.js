@@ -1,6 +1,7 @@
 import {
     leavesJapaneseMode,
     noteJapaneseEdit,
+    noteJapaneseModeLeft,
     noteJapaneseRun,
     startJapaneseVisit,
 } from '../../../../src/lib/dncl/dncl-japanese-visit';
@@ -42,5 +43,25 @@ describe('a visit of the Japanese tab', () => {
         expect(leavesJapaneseMode(null)).toBe(false);
         expect(noteJapaneseEdit(null, 'x')).toBeNull();
         expect(noteJapaneseRun(null)).toBeNull();
+    });
+
+    test('the student left the Japanese mode, a visit of a project made in Japanese no longer keeps it (Issue #4470)', () => {
+        const visit = noteJapaneseModeLeft(startJapaneseVisit({ text: 'x = 1', keepJapanese: true }));
+        expect(leavesJapaneseMode(visit)).toBe(true);
+    });
+
+    test('the student left the Japanese mode, a lesson that writes in Japanese still keeps it', () => {
+        const visit = noteJapaneseModeLeft(startJapaneseVisit({ text: 'x = 1', keepJapanese: true }), {
+            lesson: true,
+        });
+        expect(leavesJapaneseMode(visit)).toBe(false);
+    });
+
+    test('the student left the Japanese mode, a visit already touched stays touched', () => {
+        const visit = noteJapaneseModeLeft(
+            noteJapaneseRun(startJapaneseVisit({ text: 'x = 1', keepJapanese: true })),
+        );
+        expect(leavesJapaneseMode(visit)).toBe(false);
+        expect(noteJapaneseModeLeft(null)).toBeNull();
     });
 });

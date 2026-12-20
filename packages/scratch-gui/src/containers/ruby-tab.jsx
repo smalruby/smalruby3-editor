@@ -47,6 +47,7 @@ import { dropJapaneseDraft, japaneseDraftFor, keepJapaneseDraft } from '../lib/d
 import {
     leavesJapaneseMode,
     noteJapaneseEdit,
+    noteJapaneseModeLeft,
     noteJapaneseRun,
     startJapaneseVisit,
 } from '../lib/dncl/dncl-japanese-visit';
@@ -388,12 +389,22 @@ const RubyTab = (props) => {
     const japaneseVisitRef = useRef(null);
     // The project opened was made in the Japanese mode (the mark of #4397): its visits keep the Japanese mode.
     // Read when the project is loaded, as the mark is written again when the Japanese tab is opened.
+    // The student leaving the Japanese mode (the "use all blocks" of the band, the Ruby tab) lowers it
+    // until the next project is opened (issue #4470).
     const projectMadeInJapaneseRef = useRef(false);
     const japaneseVisitPendingRef = useRef(false);
     const lessonModeRef = useRef(lessonMode);
     lessonModeRef.current = lessonMode;
     const dnclModeLockedRef = useRef(dnclModeLocked);
     dnclModeLockedRef.current = dnclModeLocked;
+    // The student left the Japanese mode: the visits from now on follow the usual rule, also for a
+    // project made in Japanese (docs/design-system/textbook-layout.md, issue #4470).
+    const noteStudentLeftJapaneseMode = () => {
+        projectMadeInJapaneseRef.current = false;
+        japaneseVisitRef.current = noteJapaneseModeLeft(japaneseVisitRef.current, {
+            lesson: lessonModeRef.current,
+        });
+    };
 
     // --- Instance refs ---
     const editorRef = useRef(null);
@@ -2138,7 +2149,10 @@ const RubyTab = (props) => {
         if (!studuinoMode) studuinoLeftJapaneseRef.current = false;
         const japaneseUnavailable = dnclModeLocked || !isJapaneseLocale(locale);
         if (!exitDnclModeExternallyRequested && !japaneseUnavailable) return;
-        if (exitDnclModeExternallyRequested) externalDnclExitCountRef.current += 1;
+        if (exitDnclModeExternallyRequested) {
+            externalDnclExitCountRef.current += 1;
+            noteStudentLeftJapaneseMode();
+        }
         if (activeTabIndex === JAPANESE_TAB_INDEX) {
             if (!studuinoMode) {
                 externalDnclExitRef.current = true;
@@ -2517,6 +2531,10 @@ const RubyTab = (props) => {
             japaneseVisitRef.current = null;
             japaneseVisitPendingRef.current = true;
             onClearPaletteRestoreRequest?.();
+        }
+        // The Ruby tab opened in the Japanese mode writes the program in Ruby: the student left the Japanese mode.
+        if (prev.activeTabIndex !== RUBY_TAB_INDEX && activeTabIndex === RUBY_TAB_INDEX && dnclModeRef.current) {
+            noteStudentLeftJapaneseMode();
         }
         if (prev.activeTabIndex === JAPANESE_TAB_INDEX && activeTabIndex !== JAPANESE_TAB_INDEX) {
             const untouched =

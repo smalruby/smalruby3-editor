@@ -41,6 +41,18 @@ const noteJapaneseEdit = (visit, text) => {
 const noteJapaneseRun = (visit) => (visit && !visit.touched ? { ...visit, touched: true } : visit);
 
 /**
+ * The student left the Japanese mode (the "use all blocks" of the band, the Ruby tab): a project made
+ * in Japanese no longer keeps it, and the visits from now on follow the usual rule
+ * (docs/design-system/textbook-layout.md). A lesson that writes in Japanese still keeps it.
+ * @param {?object} visit - The visit, or null when there is none.
+ * @param {object} [options] - The options.
+ * @param {boolean} [options.lesson] - A lesson that writes in Japanese is open.
+ * @returns {?object} The visit.
+ */
+const noteJapaneseModeLeft = (visit, { lesson = false } = {}) =>
+    visit && visit.keepJapanese && !lesson ? { ...visit, keepJapanese: false } : visit;
+
+/**
  * Whether leaving the Japanese tab gives the usual mode back. With no visit (the page opened in
  * the Japanese tab) the Japanese mode stays.
  * @param {?object} visit - The visit, or null when there is none.
@@ -48,4 +60,4 @@ const noteJapaneseRun = (visit) => (visit && !visit.touched ? { ...visit, touche
  */
 const leavesJapaneseMode = (visit) => Boolean(visit && !visit.touched && !visit.keepJapanese);
 
-export { leavesJapaneseMode, noteJapaneseEdit, noteJapaneseRun, startJapaneseVisit };
+export { leavesJapaneseMode, noteJapaneseEdit, noteJapaneseModeLeft, noteJapaneseRun, startJapaneseVisit };
