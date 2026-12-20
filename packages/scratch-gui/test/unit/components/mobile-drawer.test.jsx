@@ -552,7 +552,7 @@ describe('MobileDrawer', () => {
             expect(queryByTestId('mobile-drawer-classroom-management')).toBeNull();
         });
 
-        test('lists the settings in the same order as the PC settings menu, with Ruby last', () => {
+        test('lists the settings in the same order as the PC settings menu, with the class management last', () => {
             isClassroomConfigured.mockReturnValue(true);
             const { getByTestId } = renderWithIntl();
             const toggle = getByTestId('mobile-drawer-toggle-settings');
@@ -568,8 +568,8 @@ describe('MobileDrawer', () => {
                 'toggle-settings-language',
                 'handy-features',
                 'reset-display',
-                'classroom-management',
                 'toggle-settings-ruby',
+                'classroom-management',
             ]);
         });
 

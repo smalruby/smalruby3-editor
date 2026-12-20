@@ -5,7 +5,8 @@ import SettingsMenu from '../../../src/components/menu-bar/settings-menu.jsx';
 import { renderWithIntl } from '../../helpers/intl-helpers.jsx';
 
 // The order of the settings menu (docs/design-system/textbook-layout.md の「設定のメニューの並び」):
-// what students use, then the handy features, then what teachers use, then what nobody uses now.
+// what students use, then the handy features, then what nobody uses now, and the class management last
+// (teachers use it the most, so it stays in the same place at the bottom).
 
 const mockClassroom = { configured: true };
 jest.mock('../../../src/lib/classroom-api', () => ({
@@ -86,7 +87,7 @@ describe('SettingsMenu order', () => {
         mockClassroom.configured = true;
     });
 
-    test('puts what students use first and what nobody uses now last', () => {
+    test('puts what students use first and the class management at the bottom', () => {
         expect(readMenu()).toEqual([
             'language',
             'color',
@@ -96,10 +97,10 @@ describe('SettingsMenu order', () => {
             'handy',
             'reset',
             '---',
-            'teacher',
-            '---',
             'ruby',
             'blocks',
+            '---',
+            'teacher',
         ]);
     });
 
@@ -112,10 +113,10 @@ describe('SettingsMenu order', () => {
             'handy',
             'reset',
             '---',
-            'teacher',
-            '---',
             'ruby',
             'blocks',
+            '---',
+            'teacher',
         ]);
     });
 
