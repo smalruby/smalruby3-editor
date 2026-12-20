@@ -11,6 +11,9 @@ jest.mock('../../../src/lib/classroom-api', () => ({
     isClassroomConfigured: () => true,
 }));
 
+// CSS modules are empty objects in jest; give the class the disabled items share a name to look for.
+jest.mock('../../../src/components/menu-bar/menu-bar.css', () => ({ disabled: 'disabled' }));
+
 const buildStore = (textbookLayout) =>
     configureStore()({
         locales: { isRtl: false, locale: 'en', messagesByLocale: { en: {}, ja: {} } },
@@ -71,14 +74,28 @@ describe('TextbookSettingsItems', () => {
         expect(types()).toContain('scratch-gui/StageSize/SET_STAGE_SIZE');
     });
 
+    test('marks nothing as disabled while the backpack is empty', () => {
+        const { container } = renderItems({ handyFeatures: true, classroomUsed: true });
+        const li = byTestId(container, 'settings-handy-features').closest('li');
+        expect(li.hasAttribute('aria-disabled')).toBe(false);
+        expect(li.hasAttribute('title')).toBe(false);
+        expect(li.className).not.toMatch(/disabled/);
+    });
+
     describe('while the backpack has something in it', () => {
         const locked = { handyFeatures: true, classroomUsed: true, backpackHasContents: true };
 
         test('greys out the handy features and tells why on hover', () => {
             const { container, types, onRequestClose, onClickSettingsButton } = renderItems(locked);
             const item = byTestId(container, 'settings-handy-features');
-            expect(item.getAttribute('aria-disabled')).toBe('true');
-            expect(item.closest('[title]').getAttribute('title')).toMatch(/backpack/i);
+            // Same shape as the other disabled menu items (menu-bar.jsx): the class and the tooltip
+            // sit on the <li>, so the whole item (with its side padding) shows them.
+            const li = item.closest('li');
+            expect(li.getAttribute('aria-disabled')).toBe('true');
+            expect(li.getAttribute('title')).toMatch(/backpack/i);
+            expect(li.className).toMatch(/disabled/);
+            expect(item.getAttribute('style')).toBeNull();
+            expect(item.hasAttribute('title')).toBe(false);
             fireEvent.click(item);
             expect(types()).not.toContain('scratch-gui/textbook-layout/SET_HANDY_FEATURES');
             expect(onRequestClose).not.toHaveBeenCalled();
