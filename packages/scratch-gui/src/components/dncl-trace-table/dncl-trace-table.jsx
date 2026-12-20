@@ -52,6 +52,12 @@ const messages = defineMessages({
         defaultMessage: 'No line changed a value or showed something.',
         description: 'Text of the trace table of the Japanese tab when the run changed nothing',
     },
+    noChangesYet: {
+        id: 'gui.dnclTraceTable.noChangesYet',
+        defaultMessage: 'No line has changed a value or shown something yet.',
+        description:
+            'Text of the trace table of the Japanese tab while the program runs (or waits after a line) and no line has changed anything yet',
+    },
     stale: {
         id: 'gui.dnclTraceTable.stale',
         defaultMessage: 'The program has changed. Run it again to make the table new.',
@@ -110,9 +116,12 @@ const DnclTraceTable = ({ trace, pickedRow, onPickLine, embedded }) => {
             </p>
         );
     } else if (table.rows.length === 0) {
+        let note = messages.noChanges;
+        if (trace.stale) note = messages.notRun;
+        else if (trace.running) note = messages.noChangesYet;
         body = (
             <p className={styles.note} data-testid="dncl-trace-empty">
-                {intl.formatMessage(trace.stale ? messages.notRun : messages.noChanges)}
+                {intl.formatMessage(note)}
             </p>
         );
     } else {
@@ -207,6 +216,8 @@ DnclTraceTable.propTypes = {
         }),
         stale: PropTypes.bool,
         truncated: PropTypes.bool,
+        // The program goes on (it runs, or waits after a line): the table is of the run so far.
+        running: PropTypes.bool,
     }),
     pickedRow: PropTypes.number,
     onPickLine: PropTypes.func,

@@ -2565,6 +2565,7 @@ export default {
     'gui.rubyToolbar.stepLine': '1 行進める',
     'gui.rubyToolbar.stepLineTitle': '1 行だけ実行して止まる',
     'gui.dnclTraceTable.noChanges': '値が変わった行も、表示した行もありませんでした。',
+    'gui.dnclTraceTable.noChangesYet': 'まだ値が変わった行も、表示した行もありません。',
     'gui.dnclTraceTable.stale': 'プログラムが変わりました。もう一度実行すると表が新しくなります。',
     'gui.dnclTraceTable.truncated': '実行が長いので、はじめの部分だけを表にしました。',
     'gui.dnclTraceTable.legend': '太字は、その行で変わった値です。表の行を押すと、エディタのその行が光ります。',
@@ -2585,6 +2586,8 @@ export default {
     'gui.dnclTracePrediction.removeRow': '− 行を減らす',
     'gui.dnclTracePrediction.toRun': '次へ: 実行する',
     'gui.dnclTracePrediction.runNote': 'ツールバーの ▶（実行）を押しましょう。実行したら、照らし合わせます。',
+    'gui.dnclTracePrediction.runNoteStepping':
+        '「1 行進める」で 1 行ずつ、「最後まで」で残りを実行します。終わったら照らし合わせます。',
     'gui.dnclTracePrediction.toCompare': '予想と照らし合わせる',
     'gui.dnclTracePrediction.noPrediction': 'まだ予想がありません。先に「予想の表を作る」を押して書きましょう。',
     'gui.dnclTracePrediction.notRunYet': '先にプログラムを実行してから、照らし合わせましょう。',

@@ -122,6 +122,29 @@ describe('DnclTracePrediction', () => {
         expect(screen.getByTestId('dncl-trace-decided').textContent).toContain('(03)');
     });
 
+    test('the step to run tells to press ▶ Run, or the buttons to step while the run waits after a line', () => {
+        const { rerender } = renderIt({ phase: 'run', prediction: prediction(), trace: null });
+        expect(screen.getByTestId('dncl-trace-run-note').textContent).toContain('▶ Run');
+        rerender(
+            <IntlProvider locale="en">
+                <DnclTracePrediction
+                    phase="run"
+                    prediction={prediction()}
+                    trace={null}
+                    stepping
+                    onChange={jest.fn()}
+                    onMake={jest.fn()}
+                    onPhase={jest.fn()}
+                    onPickLine={jest.fn()}
+                />
+            </IntlProvider>,
+        );
+        const note = screen.getByTestId('dncl-trace-run-note').textContent;
+        expect(note).toContain('Step one line');
+        expect(note).toContain('To the end');
+        expect(note).not.toContain('▶ Run');
+    });
+
     test('from the step to fix, goes back to predict or to run again', () => {
         const onPhase = jest.fn();
         renderIt({ phase: 'fix', prediction: prediction(), trace: { table: TABLE, stale: false }, onPhase });

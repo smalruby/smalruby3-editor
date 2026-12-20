@@ -103,6 +103,12 @@ const messages = defineMessages({
         defaultMessage: 'Press ▶ Run on the toolbar. When the program has run, compare.',
         description: 'Text of the step to run',
     },
+    runNoteStepping: {
+        id: 'gui.dnclTracePrediction.runNoteStepping',
+        defaultMessage:
+            'Press “Step one line” to run one line at a time, or “To the end” to run the rest. When it ends, compare.',
+        description: 'Text of the step to run while the program run one line at a time waits after a line',
+    },
     toCompare: {
         id: 'gui.dnclTracePrediction.toCompare',
         defaultMessage: 'Compare with my prediction',
@@ -207,7 +213,17 @@ const isFilled = (prediction) =>
     !!prediction &&
     prediction.rows.some((row) => Object.values(row.cells).some((value) => String(value).trim() !== ''));
 
-const DnclTracePrediction = ({ phase, prediction, trace, pickedRow, onChange, onMake, onPhase, onPickLine }) => {
+const DnclTracePrediction = ({
+    phase,
+    prediction,
+    trace,
+    pickedRow,
+    stepping,
+    onChange,
+    onMake,
+    onPhase,
+    onPickLine,
+}) => {
     const intl = useIntl();
     // The panel is made again when it is shown again: what to fill starts from the table made.
     const [fill, setFill] = useState(prediction ? prediction.shape.fill : 'all');
@@ -515,7 +531,9 @@ const DnclTracePrediction = ({ phase, prediction, trace, pickedRow, onChange, on
     } else if (phase === 'run') {
         pane = (
             <>
-                <p className={styles.note}>{intl.formatMessage(messages.runNote)}</p>
+                <p className={styles.note} data-testid="dncl-trace-run-note">
+                    {intl.formatMessage(stepping ? messages.runNoteStepping : messages.runNote)}
+                </p>
                 <DnclTraceTable trace={trace} pickedRow={pickedRow} onPickLine={onPickLine} embedded />
                 {prediction && (
                     <div className={styles.actions}>
@@ -611,6 +629,8 @@ DnclTracePrediction.propTypes = {
         stale: PropTypes.bool,
     }),
     pickedRow: PropTypes.number,
+    // The program run one line at a time waits after a line (「1 行進める」「最後まで」).
+    stepping: PropTypes.bool,
     onChange: PropTypes.func.isRequired,
     onMake: PropTypes.func.isRequired,
     onPhase: PropTypes.func.isRequired,

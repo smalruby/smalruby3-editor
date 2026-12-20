@@ -2917,6 +2917,7 @@ const RubyTab = (props) => {
                             prediction={tracePrediction}
                             trace={dnclTrace}
                             pickedRow={tracePickedRow}
+                            stepping={!!dnclStep}
                             onChange={setTracePrediction}
                             onMake={handleMakeTracePrediction}
                             onPhase={setTracePhase}

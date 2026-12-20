@@ -2236,6 +2236,7 @@ export default {
     'gui.rubyToolbar.stepLine': 'Step one line',
     'gui.rubyToolbar.stepLineTitle': 'Run one line and stop',
     'gui.dnclTraceTable.noChanges': 'No line changed a value or showed something.',
+    'gui.dnclTraceTable.noChangesYet': 'No line has changed a value or shown something yet.',
     'gui.dnclTraceTable.stale': 'The program has changed. Run it again to make the table new.',
     'gui.dnclTraceTable.truncated': 'The run was long: the table has only its first part.',
     'gui.dnclTraceTable.legend':
@@ -2257,6 +2258,8 @@ export default {
     'gui.dnclTracePrediction.removeRow': '− Row',
     'gui.dnclTracePrediction.toRun': 'Next: run it',
     'gui.dnclTracePrediction.runNote': 'Press ▶ Run on the toolbar. When the program has run, compare.',
+    'gui.dnclTracePrediction.runNoteStepping':
+        'Press “Step one line” to run one line at a time, or “To the end” to run the rest. When it ends, compare.',
     'gui.dnclTracePrediction.toCompare': 'Compare with my prediction',
     'gui.dnclTracePrediction.noPrediction': 'There is no prediction yet. Make the table to predict first.',
     'gui.dnclTracePrediction.notRunYet': 'Run the program first, then compare.',
