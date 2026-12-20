@@ -13,6 +13,9 @@
 // `mon-fri 08:00-17:00`), the same format as the editor's `packages/scratch-gui/src/lib/class-hours.js`.
 // Unset or unreadable: the default `mon-fri 08:00-17:00`. CI runs in UTC, so the time is read on
 // the Asia/Tokyo wall clock. There is no lunch window, and holidays count as weekdays (safe side).
+// The hourly run of the `release-gate` job runs `release-gate.test.mjs` before it deploys, so that
+// test must not depend on the editor's files; the comparison with `class-hours.js` lives in
+// `release-gate-editor.test.mjs` (run only by `npm run test:ci-scripts`).
 //
 // CLI:
 //   node scripts/release-gate.mjs [--now <ISO time>] [--workflow <ci-cd.yml>] [<file>...]
