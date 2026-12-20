@@ -512,6 +512,39 @@ test('Moving a comment to where it already is should not emit a project changed 
     t.end();
 });
 
+test('Moving a comment by less than a pixel should not emit a project changed event', t => {
+    // Projects saved by Scratch keep sub-pixel positions (839.24), while scratch-blocks
+    // lays the bubble out on whole pixels (839) the first time the sprite is shown.
+    createTestComment();
+    const comment = vm.editingTarget.comments['a new comment'];
+    comment.x = 839.2399291992188;
+    comment.y = 497.50396728515625;
+    blockContainer.blocklyListen({
+        type: 'block_comment_move',
+        blockId: null,
+        commentId: 'a new comment',
+        oldCoordinate_: {x: 0, y: 0},
+        newCoordinate_: {x: 839, y: 497}
+    });
+    t.equal(comment.x, 839);
+    t.equal(comment.y, 497);
+    t.equal(projectChanged, false);
+    t.end();
+});
+
+test('Moving a comment by one pixel should emit a project changed event', t => {
+    createTestComment();
+    blockContainer.blocklyListen({
+        type: 'block_comment_move',
+        blockId: null,
+        commentId: 'a new comment',
+        oldCoordinate_: {x: -40, y: 27},
+        newCoordinate_: {x: -40, y: 28}
+    });
+    t.equal(projectChanged, true);
+    t.end();
+});
+
 test('Collapsing a comment to the state it already has should not emit a project changed event', t => {
     createTestComment();
     blockContainer.blocklyListen({

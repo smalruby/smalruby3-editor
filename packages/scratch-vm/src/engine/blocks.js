@@ -488,7 +488,9 @@ class Blocks {
                 const comment = currTarget.comments[e.commentId];
                 const newCoord = e.newCoordinate_;
                 // === Smalruby: Start of unchanged comment events ===
-                const moved = comment.x !== newCoord.x || comment.y !== newCoord.y;
+                // Projects saved by Scratch keep sub-pixel positions, while scratch-blocks
+                // lays bubbles out on whole pixels. Moving by less than 1px is not a change.
+                const moved = !(Math.abs(comment.x - newCoord.x) < 1 && Math.abs(comment.y - newCoord.y) < 1);
                 comment.x = newCoord.x;
                 comment.y = newCoord.y;
 
