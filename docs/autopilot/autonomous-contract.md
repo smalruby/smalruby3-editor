@@ -70,7 +70,7 @@ Runner はこの短語を pane で検出してから `AUTOPILOT_RESULT_FILE` を
 | key | 型 | 説明 |
 |---|---|---|
 | `issue` | number | 対象 Issue 番号 |
-| `phase` | string | 実行したプロンプト（`triage`/`discuss`/`decompose`/`implement`/`review`/`address-review`/`verify`/`understand`） |
+| `phase` | string | 実行したプロンプト（`triage`/`discuss`/`decompose`/`implement`/`review`/`address-review`/`verify`/`understand`。Issue に結びつかない worker は `task`/`recheck` など） |
 | `signal` | string | `done` / `hitl` / `error`（pane トークンと一致させる） |
 | `summary` | string | 人間向け 1 行要約 |
 
@@ -89,6 +89,7 @@ Runner はこの短語を pane で検出してから `AUTOPILOT_RESULT_FILE` を
 | `previewUrl` | string \| null | 任意。release-check が見つけた topic → develop の PR のプレビューの URL。daemon が覚えてモニターの「作業机」の行に出す（#2430） |
 | `artifactUrl` | string \| null | 任意。release-check が作った・更新した確認ページ（`https://claude.ai/artifact/…`）。daemon が EPIC ごとに状態ファイルに覚え、次の round の `AUTOPILOT_ARTIFACT_URL` と「作業机」の「確認ページを開く」に使う（#2474）。current-status の job も同じ名前で使う |
 | `allOk` / `pr` / `headSha` | boolean / number / string | 任意。release-check が結果を受けて全部 OK だったとき（`hitl: true`）。topic → develop の PR の番号と、そのときの head の SHA（結果のコメントの目印 `allOk=1 pr=… head=…` と同じ値）。daemon が覚えて、モニターの「作業机」の主ボタンを「GitHub で Approve してマージする」にする（#2544・#3259。Bot はマージしない）。ほかの結果では覚えたものを消す |
+| `recheck` | object \| 省略 | 任意。確かめ直しの worker（`autopilot-recheck`・#4287）だけが書く: `{"outcome":"ready"\|"not-yet"\|"unknown","findings":"<確かめたこと>"}`。daemon が `recheck.js` の `normalizeRecheckResult` で読み（形が違えば `unknown`）、目印付きのコメント・Status・🙋 を書く。このときの `issue` は確かめた Issue の番号 |
 
 `signal=hitl` のとき追加で:
 
