@@ -102,8 +102,13 @@ Issue を状態の正とすることで daemon が落ちても現在地が分か
 ### その他フィールド
 
 - **Size**（small / middle / large）— leaf Issue の重み付け（EPIC は付けない）
-- **Kind**（EPIC / Issue）
-- **Current Step / Worktree / Tmux Window**（text, observability）
+- **Kind**（EPIC / Issue / Task）
+  - EPIC: 1 つの PR では終わらない大きな作業。sub-issue に分け、topic ブランチにまとめてから develop へ出す
+  - Issue: 1 つの PR で終わる作業。実装から PR・レビューまで進める
+  - Task: PR を作らず、決まった時刻に行う仕事（一度きり・定期）。**まだ autopilot は扱わない**（タスクを Issue から動かす作り直しの途中）。
+    いまの daemon は EPIC 以外をふつうの Issue として実装に回すので、作り直しが入るまで Kind=Task の Issue を Sprint Backlog に置かない
+- Project の自前の項目は、このほかに Status・AI Status・Priority だけ。人間待ちは `🙋 HITL` のラベル、作業の様子はモニターと AI Status で見る
+  （Project に HITL の項目や、作業の様子を書く文字の項目は持たない）
 
 ---
 
@@ -432,10 +437,6 @@ daemon は、どのフェーズでも worker を起こす直前に、**Issue を
 
 人間が判断/レビューに使う HITL ゲート: 実装前ディスカッション・EPIC 理解・分解承認・
 人間レビュー（approve）・DoD・Blocked の対処・merge。
-
-> **移行注意（#813）**: 走行中 daemon は再起動するまで旧コード（HITL フィールド読み）。この変更を
-> merge + daemon 再起動して初めてラベル主体に切り替わる。既存の HITL フィールド値が残っていても
-> daemon はラベルだけを見るので実害はない（Project の HITL 単一選択フィールドは将来削除可）。
 
 ### worker を止めてセッションで引き取る（`takeover-worker` スキル）
 
