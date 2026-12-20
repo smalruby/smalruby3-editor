@@ -24,5 +24,69 @@ export default function (Generator) {
         return ['console.gets.to_i', Generator.ORDER_FUNCTION_CALL];
     };
 
+    // The table blocks (#3675): one list read as rows of the same number of columns. Ruby writes the
+    // list as an array of arrays, and counts the rows and the columns from 0 as an array does.
+
+    Generator.smalrubyConsole_menu_lists = function (block) {
+        return [Generator.getFieldValue(block, 'lists') || '', Generator.ORDER_ATOMIC];
+    };
+
+    /**
+     * The Ruby name of the list of a table block (`@点数` / `$点数`).
+     * @param {object} block - The table block.
+     * @returns {string} The Ruby name.
+     */
+    const tableList = function (block) {
+        const input = block.inputs && block.inputs.LIST;
+        const menu = input && Generator.getBlock(input.block);
+        const name = (menu && Generator.getFieldValue(menu, 'lists')) || '';
+        return Generator.listNameByName(name) || `@${name}`;
+    };
+
+    /**
+     * The Ruby index (from 0) of an input that counts from 1 (`2` -> `1`, `@i` -> `@i - 1`).
+     * @param {object} block - The table block.
+     * @param {string} name - The input (`ROW` / `COLUMN`).
+     * @returns {string} The Ruby index.
+     */
+    const tableIndex = function (block, name) {
+        const input = block.inputs && block.inputs[name];
+        const indexBlock = input && Generator.getBlock(input.block);
+        if (indexBlock && indexBlock.opcode === 'operator_add') {
+            const comment = Generator.getRubyMarkerText(indexBlock);
+            if (comment && comment.includes('@ruby:array:index')) {
+                return Generator.valueToCode(indexBlock, 'NUM1', Generator.ORDER_NONE) || 0;
+            }
+        }
+        const index = Generator.valueToCode(block, name, Generator.ORDER_ADDITIVE) || 1;
+        const n = Number(index);
+        if (!isNaN(n) && String(n) === String(index)) return Math.max(0, n - 1);
+        return `${index} - 1`;
+    };
+
+    Generator.smalrubyConsole_makeTable = function (block) {
+        const columns = Math.max(
+            1,
+            Math.floor(Number(Generator.valueToCode(block, 'COLUMNS', Generator.ORDER_NONE)) || 1),
+        );
+        return `${tableList(block)} = [[${new Array(columns).fill('0').join(', ')}]]\n`;
+    };
+
+    Generator.smalrubyConsole_tableItem = function (block) {
+        const code = `${tableList(block)}[${tableIndex(block, 'ROW')}][${tableIndex(block, 'COLUMN')}]`;
+        return [code, Generator.ORDER_FUNCTION_CALL];
+    };
+
+    Generator.smalrubyConsole_setTableItem = function (block) {
+        const value = Generator.valueToCode(block, 'VALUE', Generator.ORDER_NONE) || '0';
+        const row = tableIndex(block, 'ROW');
+        const column = tableIndex(block, 'COLUMN');
+        return `${tableList(block)}[${row}][${column}] = ${Generator.nosToCode(value)}\n`;
+    };
+
+    Generator.smalrubyConsole_tableColumns = function (block) {
+        return [`${tableList(block)}[0].length`, Generator.ORDER_FUNCTION_CALL];
+    };
+
     return Generator;
 }

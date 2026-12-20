@@ -46,4 +46,34 @@ defineBlockRubyTable('Console blocks ⇔ Ruby', [
         blocks: 'looks_sayforsecs(MESSAGE: @x, SECS: 1) #"@ruby:method:puts"',
         ruby: 'puts(@x)',
     },
+    // The table blocks (#3675): one list read as rows; Ruby writes it as an array of arrays.
+    {
+        name: 'make a table of 3 columns',
+        blocks: 'smalrubyConsole_makeTable(LIST: smalrubyConsole_menu_lists(lists = "点数"), COLUMNS: 3)',
+        ruby: '@点数 = [[0, 0, 0]]',
+    },
+    {
+        name: 'read row 2 column 3 (Ruby counts from 0)',
+        blocks: `smalrubyConsole_makeTable(LIST: smalrubyConsole_menu_lists(lists = "点数"), COLUMNS: 3)
+smalrubyConsole_print(TEXT: smalrubyConsole_tableItem(LIST: smalrubyConsole_menu_lists(lists = "点数"), ROW: 2, COLUMN: 3))`,
+        ruby: `
+@点数 = [[0, 0, 0]]
+console.puts(@点数[1][2])`,
+    },
+    {
+        name: 'set an item of a table',
+        blocks: `smalrubyConsole_makeTable(LIST: smalrubyConsole_menu_lists(lists = "点数"), COLUMNS: 2)
+smalrubyConsole_setTableItem(LIST: smalrubyConsole_menu_lists(lists = "点数"), ROW: 1, COLUMN: 2, VALUE: "5")`,
+        ruby: `
+@点数 = [[0, 0]]
+@点数[0][1] = 5`,
+    },
+    {
+        name: 'the number of columns is the length of a row',
+        blocks: `smalrubyConsole_makeTable(LIST: smalrubyConsole_menu_lists(lists = "点数"), COLUMNS: 2)
+smalrubyConsole_print(TEXT: smalrubyConsole_tableColumns(LIST: smalrubyConsole_menu_lists(lists = "点数")))`,
+        ruby: `
+@点数 = [[0, 0]]
+console.puts(@点数[0].length)`,
+    },
 ]);
