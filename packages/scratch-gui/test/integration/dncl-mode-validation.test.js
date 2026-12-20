@@ -131,6 +131,23 @@ const waitForMonacoLanguage = (d, expected) =>
     );
 
 /**
+ * Rewrite the program of the Japanese tab and put it back, as a student who writes there. Leaving the
+ * Japanese tab untouched gives the usual mode back (Issue #4404): the tests of what the Japanese mode
+ * does on the other tabs write in the Japanese tab first.
+ * @param {import('selenium-webdriver').WebDriver} d - WebDriver instance.
+ */
+const touchJapaneseTab = async (d) => {
+    await waitForMonacoLanguage(d, 'dncl');
+    // The visit of the Japanese tab starts once its Japanese is written
+    await d.sleep(500);
+    await d.executeScript(
+        'const text = window.monacoEditor.getValue();' +
+            "window.monacoEditor.setValue(text + '\\n');" +
+            'window.monacoEditor.setValue(text);',
+    );
+};
+
+/**
  * Load the editor in Ruby mode (not DNCL), clearing any localStorage state.
  * Uses locale=ja because furigana/DNCL modes are only available in Japanese locales.
  * @param {import('selenium-webdriver').WebDriver} d - WebDriver instance.
@@ -209,6 +226,7 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         expect(await existsByTestId(driver, 'smalruby-console-button')).toBe(true);
 
         // It stays hidden after the Code tab (B08)
+        await touchJapaneseTab(driver);
         await clickCodeTab(driver);
         await clickJapaneseTab(driver);
         await waitForMonacoLanguage(driver, 'dncl');
@@ -220,6 +238,7 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
 
         // The Code tab keeps the console shown, and only the console: it fills the column in place of
         // the stage and the sprites, behind the strip
+        await touchJapaneseTab(driver);
         await clickCodeTab(driver);
         await waitForTestIdPresence(driver, 'smalruby-console', true);
         expect(await isInSlot()).toBe(true);
@@ -713,7 +732,8 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
 
         await clickJapaneseTab(driver);
         await waitForMonacoLanguage(driver, 'dncl');
-        // Leaving the Japanese tab for the Code tab keeps writing in Japanese
+        // Leaving the Japanese tab for the Code tab after writing there keeps writing in Japanese
+        await touchJapaneseTab(driver);
         await clickCodeTab(driver);
         await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
 
@@ -736,7 +756,7 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         await fillInRubyProgram('x = 1\n');
         await waitForEditorValue(driver, 'x = 1');
         await clickJapaneseTab(driver);
-        await waitForMonacoLanguage(driver, 'dncl');
+        await touchJapaneseTab(driver);
         await clickCodeTab(driver);
         await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
 
@@ -757,7 +777,7 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         await fillInRubyProgram('x = 1\n');
         await waitForEditorValue(driver, 'x = 1');
         await clickJapaneseTab(driver);
-        await waitForMonacoLanguage(driver, 'dncl');
+        await touchJapaneseTab(driver);
         await clickCodeTab(driver);
         await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
 
@@ -777,6 +797,8 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         await loadInRubyMode(driver);
         await clickJapaneseTab(driver);
         await waitForMonacoLanguage(driver, 'dncl');
+        // The visit of the Japanese tab starts once its Japanese is written
+        await driver.sleep(500);
         await fillInRubyProgram('表示する("こんにちは")\n');
         await waitForEditorValue(driver, '表示する("こんにちは")');
         await clickCodeTab(driver);
@@ -791,9 +813,9 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
         expect(await isPaletteNarrowed(driver)).toBe(true);
 
-        // Back and forth again: the notice is shown each time the Code tab is opened
+        // Back and forth again, writing each time: the notice is shown each time the Code tab is opened
         await clickJapaneseTab(driver);
-        await waitForMonacoLanguage(driver, 'dncl');
+        await touchJapaneseTab(driver);
         await clickCodeTab(driver);
         await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
         expect(await isPaletteNarrowed(driver)).toBe(true);
