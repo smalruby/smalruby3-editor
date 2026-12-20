@@ -332,6 +332,19 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     const handleJoinCodeDraftChange = useCallback((code) => dispatch(setStudentJoinCodeDraft(code)), [dispatch]);
     // Read once: the seat selection this container was on before it was made again.
     const remountSeatDraftRef = useRef(phase === 'student-join' ? classroomState.studentSeatDraft || null : null);
+    // Made again on the seat selection (#4365): until it is looked up again, the join screen (with
+    // the code) is not shown, so it does not flash before the seat grid comes back. The same test
+    // as the auto-join effect below, which takes the seat selection up only without an auto-join.
+    const [restoringSeatSelection, setRestoringSeatSelection] = useState(
+        () =>
+            !!(remountSeatDraftRef.current && remountSeatDraftRef.current.joinCode) &&
+            !classroomState.sessionToken &&
+            !resolveAutoJoinCode({
+                urlClasscode: getUrlParams().classcode,
+                teacherJoinCode: classroomState.teacherSelection && classroomState.teacherSelection.joinCode,
+                session: classroomState,
+            }),
+    );
     // The picked seat of the seat selection, if the lookup is the one kept for the remount.
     const restoreOptionsFor = (joinCode) => {
         const draft = remountSeatDraftRef.current;
@@ -1473,9 +1486,12 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // the join screen, so the seat selection kept before is forgotten: otherwise a later remount
     // would bring back the seat selection of a class the student has not been on since.
     const lookUpOnMount = (joinCode) =>
-        handleJoinWithCode(joinCode, restoreOptionsFor(joinCode)).then((shown) => {
-            if (!shown) dispatch(setStudentSeatDraft(null));
-        });
+        handleJoinWithCode(joinCode, restoreOptionsFor(joinCode))
+            .then((shown) => {
+                if (!shown) dispatch(setStudentSeatDraft(null));
+            })
+            // Whatever the lookup ends with, the loading shape never stays in place of the join screen.
+            .finally(() => setRestoringSeatSelection(false));
 
     // --- Auto-join: classcode URL parameter / teacher's selected assignment ---
     useEffect(() => {
@@ -1631,6 +1647,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             kickRequestPending={kickRequestPending}
             kickRequestRejectedNotice={kickRequestRejectedNotice}
             phase={phase}
+            restoringSeatSelection={restoringSeatSelection}
             previousSeat={previousSeat}
             seatCount={seatCount}
             selectedSeat={selectedSeat}

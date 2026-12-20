@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import React, { useCallback, useId } from 'react';
+import React, { useCallback, useEffect, useId, useRef } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import isImeComposing from '../../lib/ime-composing.js';
 import ClassroomButton from './classroom-button.jsx';
@@ -62,6 +62,16 @@ const StudentJoinForm = ({
     );
     const inputId = useId();
     const historyId = useId();
+    // Made again with a code typed so far (#4365, a switch PC <-> mobile): the student goes on
+    // typing where they stopped. The input is centered, so a click in its middle would put the
+    // next letter in the middle of the code: focus it with the caret at the end instead.
+    const inputRef = useRef(null);
+    useEffect(() => {
+        const input = inputRef.current;
+        if (!input || !input.value) return;
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+    }, []); // Only when the form is made
 
     const handleCodeChange = useCallback(
         (e) => {
@@ -132,6 +142,7 @@ const StudentJoinForm = ({
                     id={inputId}
                     maxLength={6}
                     placeholder="○○○○○○"
+                    ref={inputRef}
                     spellCheck={false}
                     type="text"
                     value={code}
