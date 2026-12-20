@@ -17,6 +17,8 @@
 /** The most rows of a table: a long run is cut, and the table says so. */
 const DEFAULT_MAX_ROWS = 500;
 
+import { rubyVariable } from './ja-notation-table';
+
 const PRINT_OPCODES = new Set(['smalrubyConsole_print']);
 const IF_OPCODES = new Set(['control_if', 'control_if_else']);
 
@@ -50,6 +52,14 @@ const conditionOf = (text) => {
     return match ? match[1] : null;
 };
 
+/**
+ * The name of a variable or a list as the Japanese program writes it: the VM records the Scratch
+ * names (`_array_Data_`, `_var_A_`), and the table to predict and its comparison use `Data` and `A`.
+ * @param {string} name - The Scratch name.
+ * @returns {string} The Japanese name.
+ */
+const japaneseName = (name) => rubyVariable(`@${name}`) || name;
+
 const variableKey = (change) => `var:${change.targetId}:${change.id}`;
 
 /**
@@ -76,7 +86,7 @@ const dnclTraceTable = (records, { lineText, targetId = null, maxRows = DEFAULT_
     const variables = new Map();
     const addVariable = (change) => {
         const key = variableKey(change);
-        if (!variables.has(key)) variables.set(key, { key, kind: 'variable', name: change.name });
+        if (!variables.has(key)) variables.set(key, { key, kind: 'variable', name: japaneseName(change.name) });
     };
     for (const r of own) {
         if (!r.loop && loopLines.has(r.jaLine)) (r.changes || []).forEach(addVariable);
