@@ -1,5 +1,3 @@
-import { rubyVariable } from './ja-notation-table';
-
 // === Smalruby: This file is Smalruby-specific (trace table of the Japanese mode) ===
 //
 // The trace table of the Japanese tab (docs/dncl/design.md, "8. トレースと実行回数"): the changes
@@ -15,6 +13,9 @@ import { rubyVariable } from './ja-notation-table';
 //
 // Columns: the label (回 / 行), the variables (the loop variables first, then in the order they
 // first changed), the conditions of the `もし` in a loop (真 / 偽), and what was shown (表示).
+// A variable column has the name the Japanese program writes (`Data`, `A`): the VM records the
+// Scratch names (`_array_Data_`, `_var_A_`), and the table to predict is compared by that name.
+import { japaneseName } from './ja-notation-table';
 
 /** The most rows of a table: a long run is cut, and the table says so. */
 const DEFAULT_MAX_ROWS = 500;
@@ -51,14 +52,6 @@ const conditionOf = (text) => {
     const match = /もし\s*(.+?)\s*ならば/.exec(text || '');
     return match ? match[1] : null;
 };
-
-/**
- * The name of a variable or a list as the Japanese program writes it: the VM records the Scratch
- * names (`_array_Data_`, `_var_A_`), and the table to predict and its comparison use `Data` and `A`.
- * @param {string} name - The Scratch name.
- * @returns {string} The Japanese name.
- */
-const japaneseName = (name) => rubyVariable(`@${name}`) || name;
 
 const variableKey = (change) => `var:${change.targetId}:${change.id}`;
 
