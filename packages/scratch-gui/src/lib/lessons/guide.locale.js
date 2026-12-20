@@ -91,7 +91,7 @@ export const ja = {
         '「スプライトを選ぶ」で場所をもう 1 つ足そう（例: バナナでくだもの屋さん）。合図「つぎへ」で公園といっしょに出てきて、押したら紹介するようにしよう',
     [`${C}guide-l1-more.step1`]: '「スプライトを選ぶ」で、紹介したい場所に合うスプライトを足そう。',
     [`${C}guide-l1-more.step2`]:
-        '旗で隠れ、「つぎへを受け取ったとき」に出て、押したら紹介を言うようにしよう。紹介の文は自分で考えてね。',
+        '旗で隠れ、「つぎへを受け取ったとき」に出て、押したら紹介を言うようにしよう。紹介の文は自分で考えてね。住所や自分の名前は書かないでね。',
     [`${C}guide-l1-more.step3`]: '矢印を押して出てきたら、押して紹介を確かめよう。',
     [`${C}guide-l1-more.debug1`]: '出てこないときは、「つぎへを受け取ったとき」に「表示する」をつなげたか見よう。',
     [`${C}guide-l1-more.debug2`]: '木と重なって押しにくいときは、ステージで場所をずらそう。',
@@ -188,7 +188,7 @@ export const jaHira = {
         '「スプライトを えらぶ」で ばしょを もう 1 つ たそう（れい: バナナで くだものやさん）。あいず「つぎへ」で こうえんと いっしょに でて きて、おしたら しょうかいするように しよう',
     [`${C}guide-l1-more.step1`]: '「スプライトを えらぶ」で、しょうかいしたい ばしょに あう スプライトを たそう。',
     [`${C}guide-l1-more.step2`]:
-        'はたで かくれ、「つぎへを うけとった とき」に でて、おしたら しょうかいを いうように しよう。しょうかいの ぶんは じぶんで かんがえてね。',
+        'はたで かくれ、「つぎへを うけとった とき」に でて、おしたら しょうかいを いうように しよう。しょうかいの ぶんは じぶんで かんがえてね。じゅうしょや じぶんの なまえは かかないでね。',
     [`${C}guide-l1-more.step3`]: 'やじるしを おして でて きたら、おして しょうかいを たしかめよう。',
     [`${C}guide-l1-more.debug1`]:
         'でて こない ときは、「つぎへを うけとった とき」に「ひょうじする」を つなげたか みよう。',
@@ -284,7 +284,7 @@ export const en = {
         'Add one more place with "Choose a Sprite" (for example, Bananas for a fruit shop). It shows with the park on "next" and tells about itself when clicked',
     [`${C}guide-l1-more.step1`]: 'Add a sprite for the place you want to tell about with "Choose a Sprite".',
     [`${C}guide-l1-more.step2`]:
-        'Make it hide on the green flag, show on "when I receive next", and say sentences when clicked. Write your own sentences.',
+        'Make it hide on the green flag, show on "when I receive next", and say sentences when clicked. Write your own sentences. Do not write your address or your name.',
     [`${C}guide-l1-more.step3`]: 'Click the arrow to show it, then click it to check the sentences.',
     [`${C}guide-l1-more.debug1`]: 'If it does not show, check that "show" is under "when I receive next".',
     [`${C}guide-l1-more.debug2`]: 'If it is hard to click because it is on the tree, move it on the stage.',
