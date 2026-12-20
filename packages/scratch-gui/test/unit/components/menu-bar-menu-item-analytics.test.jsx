@@ -31,6 +31,13 @@ jest.mock('../../../src/containers/classroom-teacher-menu.jsx', () => ({
     default: () => null,
 }));
 
+// "Save to your computer" downloads after the project is made: the last test clicks it and ends
+// before that, and the download would then log after the tests are done.
+jest.mock('../../../src/lib/download-blob', () => ({
+    __esModule: true,
+    default: jest.fn(),
+}));
+
 const buildStore = ({ menus = {}, teacherLoggedIn = false, classroomUsed = false } = {}) =>
     configureStore()({
         locales: { isRtl: false, locale: 'en', messagesByLocale: {} },
