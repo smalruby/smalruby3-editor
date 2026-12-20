@@ -4,9 +4,10 @@
  * 日本語モードで書けない命令を使ったあとは、しばらく日本語のタブを押せなくする。時刻を 2 つ localStorage に覚えて決める。
  *
  * - 使える時刻（`smalruby:japaneseUsableAt`）: 日本語のタブで文を書きかえた・実行した。`?tab=japanese` の URL で開いた。
- *   日本語モードを使うレッスンを開いた。知らせの「それでも日本語モードに切り替える」を押した。
+ *   日本語モードを使うレッスンを開いた。知らせの「それでも日本語モードに切り替える」を押した。日本語モードで作った作品を開いた。
  * - 使えない時刻（`smalruby:japaneseUnusableAt`）: 日本語モードで使えない拡張機能を足した。使えないブロックを置いた・
- *   クリックして実行した。ルビーのタブで使えない命令を書いてブロックになった。そのようなブロックの入った作品を開いた。
+ *   クリックして実行した。ルビーのタブで使えない命令を書いてブロックになった。そのようなブロックの入った作品を開いた
+ *   （日本語モードで作った作品は除く）。
  *
  * 使える時刻から N 分のあいだは押せる（使えない時刻より優先する）。そうでなく、使えない時刻から N 分のあいだは押せない。
  * N はビルドの値 `JAPANESE_TAB_LOCK_MINUTES`（既定 35）。URL のパラメータ `japanese_tab_lock_minutes` でも変えられる
@@ -16,6 +17,8 @@ import { isDnclAllowedBlock, isDnclExtension } from './dncl/dncl-block-filter.js
 import { parseUrlParams } from './url-params.js';
 
 const USABLE_AT_KEY = 'smalruby:japaneseUsableAt';
+// The mark of a project made in Japanese, in its extensionStorage (#4397: lib/dncl/dncl-project-mark.js)
+const JAPANESE_MODE_PROJECT_KEY = 'smalrubyJapaneseMode';
 const UNUSABLE_AT_KEY = 'smalruby:japaneseUnusableAt';
 const DEFAULT_LOCK_MINUTES = 35;
 const MINUTE = 60 * 1000;
@@ -142,6 +145,34 @@ const projectHasJapaneseUnusableBlocks = (vm) => {
 };
 
 /**
+ * 日本語モードで作った作品か。作品の `extensionStorage.smalrubyJapaneseMode` の印（#4397 が書く）で決める。
+ * @param {object} vm - VM。
+ * @returns {boolean} 印があれば true。
+ */
+const projectMadeInJapanese = (vm) => {
+    const extensionStorage = vm && vm.runtime && vm.runtime.extensionStorage;
+    const mark =
+        extensionStorage && typeof extensionStorage === 'object' ? extensionStorage[JAPANESE_MODE_PROJECT_KEY] : null;
+    return Boolean(mark && typeof mark === 'object' && mark.written === true);
+};
+
+/**
+ * 作品を開いたときに時刻を書く。日本語モードで作った作品なら使える時刻を書く（使えない命令の跡があっても、
+ * 日本語のタブへ移れるように）。そうでなく、日本語モードで使えないブロックがあれば使えない時刻を書く。
+ * @param {object} vm - 作品を読みこんだ VM。
+ * @param {number} [now] - 時刻（ミリ秒）。
+ * @returns {boolean} 日本語モードで作った作品なら true。
+ */
+const noteJapaneseProjectLoaded = (vm, now = Date.now()) => {
+    if (projectMadeInJapanese(vm)) {
+        markJapaneseUsable(now);
+        return true;
+    }
+    if (projectHasJapaneseUnusableBlocks(vm)) markJapaneseUnusable(now);
+    return false;
+};
+
+/**
  * 拡張機能が日本語モードで使えないか。甲子園とコンソールは使える（`DNCL_EXTENSIONS`）。
  * @param {string} extensionId - 拡張機能の id。
  * @returns {boolean} 使えないなら true。
@@ -189,6 +220,8 @@ export {
     japaneseTabLockMinutes,
     markJapaneseUnusable,
     markJapaneseUsable,
+    noteJapaneseProjectLoaded,
     parseLockMinutes,
     projectHasJapaneseUnusableBlocks,
+    projectMadeInJapanese,
 };

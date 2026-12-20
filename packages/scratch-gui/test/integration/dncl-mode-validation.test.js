@@ -500,9 +500,19 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         await waitForThreeLines('The run button did not run the whole program');
         await expectWrittenOrder();
 
-        await driver.executeScript('window.smalruby.vm.greenFlag()');
+        // The cleared console can fill again faster than a WebDriver round trip, so watch
+        // for the clearing in the page, set up before the green flag is pressed.
+        await driver.executeScript(
+            'window.__consoleCleared = false;' +
+                'const count = () => document.querySelectorAll(\'[data-testid="smalruby-console-line"]\').length;' +
+                'const observer = new MutationObserver(() => {' +
+                '    if (count() < 3) { window.__consoleCleared = true; observer.disconnect(); }' +
+                '});' +
+                'observer.observe(document.body, { childList: true, subtree: true });' +
+                'window.smalruby.vm.greenFlag();',
+        );
         await driver.wait(
-            async () => (await consoleLines()).length < 3,
+            () => driver.executeScript('return window.__consoleCleared === true'),
             10000,
             'The green flag did not start the program over',
         );

@@ -123,6 +123,20 @@ const openCodeTab = async (d) => {
     await pause(1000);
 };
 
+// Load the project now in the editor again, with the mark of a project made in the Japanese mode
+// (#4397 writes it in extensionStorage.smalrubyJapaneseMode). window.smalruby is there once the Ruby tab
+// has been opened.
+const reloadAsMadeInJapanese = async (d) => {
+    await d.executeScript(`
+        const project = JSON.parse(window.smalruby.vm.toJSON());
+        project.extensionStorage = { ...(project.extensionStorage || {}), smalrubyJapaneseMode: { written: true } };
+        window.__madeInJapaneseLoaded = false;
+        window.smalruby.vm.loadProject(project).then(() => { window.__madeInJapaneseLoaded = true; });
+    `);
+    await d.wait(() => d.executeScript('return window.__madeInJapaneseLoaded'), 10000, 'The project was not loaded');
+    await pause(1000);
+};
+
 let driver;
 
 describe('Leaving the Japanese tab without making anything (Issue #4404)', () => {
@@ -219,6 +233,23 @@ describe('Leaving the Japanese tab without making anything (Issue #4404)', () =>
         await driver.executeScript(`window.monacoEditor.trigger('test', 'undo', null)`);
         await pause(300);
         expect(await driver.executeScript('return window.monacoEditor.getModel().getValue()')).toBe(ruby);
+    });
+
+    test('a project made in the Japanese mode stays in the Japanese mode, left untouched (Issue #4442)', async () => {
+        await loadUri(START_URI);
+        await driver.wait(() => isCodeTabSelected(driver), 10000, 'The Code tab was not shown');
+        await pause(1000);
+        await clickByTestId(driver, 'gui-tab-ruby');
+        await waitForRubyTab(driver);
+        await openCodeTab(driver);
+        await reloadAsMadeInJapanese(driver);
+
+        await openJapaneseTab(driver);
+        await openCodeTab(driver);
+
+        expect(await noticeShown(driver)).toBe(true);
+        expect(await driver.executeScript(`return localStorage.getItem('smalruby:dnclMode')`)).toBe('true');
+        expect(await getLogs()).toEqual([]);
     });
 
     test('rewritten in the Japanese tab, the Code tab stays in the Japanese mode', async () => {

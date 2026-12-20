@@ -77,11 +77,7 @@ import FuriganaAnnotator from '../lib/furigana-annotator';
 import { makeRubyTabAdapterFactory } from '../lib/genai-ruby-adapter.js';
 import { wrapCurrentCodeWithClass } from '../lib/insert-class';
 import intlShape from '../lib/intlShape.js';
-import {
-    markJapaneseUnusable,
-    markJapaneseUsable,
-    projectHasJapaneseUnusableBlocks,
-} from '../lib/japanese-tab-lock.js';
+import { markJapaneseUsable, noteJapaneseProjectLoaded } from '../lib/japanese-tab-lock.js';
 import { FURIGANA_SETTING_EVENT } from '../lib/lessons/apply-setup';
 import { emitRubyEditApplied } from '../lib/lessons/goal-monitor';
 import { isJapaneseLocale } from '../lib/locale-utils';
@@ -390,6 +386,9 @@ const RubyTab = (props) => {
     // Left without making anything, the usual mode comes back (docs/design-system/textbook-layout.md).
     // The page opened in the Japanese tab (the URL) has no visit and stays in Japanese.
     const japaneseVisitRef = useRef(null);
+    // The project opened was made in the Japanese mode (the mark of #4397): its visits keep the Japanese mode.
+    // Read when the project is loaded, as the mark is written again when the Japanese tab is opened.
+    const projectMadeInJapaneseRef = useRef(false);
     const japaneseVisitPendingRef = useRef(false);
     const lessonModeRef = useRef(lessonMode);
     lessonModeRef.current = lessonMode;
@@ -1496,8 +1495,8 @@ const RubyTab = (props) => {
                     japaneseVisitPendingRef.current = false;
                     japaneseVisitRef.current = startJapaneseVisit({
                         text: editorRef.current ? editorRef.current.getValue() : '',
-                        // A lesson that writes in Japanese keeps it.
-                        keepJapanese: lessonModeRef.current,
+                        // A lesson that writes in Japanese keeps it, as does a project made in Japanese.
+                        keepJapanese: lessonModeRef.current || projectMadeInJapaneseRef.current,
                     });
                 }
                 return;
@@ -2269,12 +2268,17 @@ const RubyTab = (props) => {
     }, [vm]);
 
     // The lock of the Japanese tab (lib/japanese-tab-lock.js): a page opened in the Japanese tab
-    // (`?tab=japanese`) keeps the tab usable, and opening a project with a block the Japanese cannot
-    // write makes it unusable for a while.
+    // (`?tab=japanese`) and a project made in Japanese keep the tab usable, and opening another project
+    // with a block the Japanese cannot write makes it unusable for a while.
     useEffect(() => {
         if (getUrlParams().initialTab === JAPANESE_TAB_INDEX) markJapaneseUsable();
         const handleProjectLoaded = () => {
-            if (projectHasJapaneseUnusableBlocks(vm)) markJapaneseUnusable();
+            projectMadeInJapaneseRef.current = noteJapaneseProjectLoaded(vm);
+            // Opened while the Japanese tab is visited: the visit keeps the Japanese mode too.
+            const visit = japaneseVisitRef.current;
+            if (projectMadeInJapaneseRef.current && visit) {
+                japaneseVisitRef.current = { ...visit, keepJapanese: true };
+            }
         };
         // The VM does not pass PROJECT_LOADED on: the runtime emits it
         vm.runtime.on('PROJECT_LOADED', handleProjectLoaded);

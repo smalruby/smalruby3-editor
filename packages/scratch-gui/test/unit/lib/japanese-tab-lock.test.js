@@ -10,8 +10,10 @@ import {
     japaneseTabLockMinutes,
     markJapaneseUnusable,
     markJapaneseUsable,
+    noteJapaneseProjectLoaded,
     parseLockMinutes,
     projectHasJapaneseUnusableBlocks,
+    projectMadeInJapanese,
 } from '../../../src/lib/japanese-tab-lock.js';
 import { parseUrlParams } from '../../../src/lib/url-params.js';
 
@@ -164,6 +166,49 @@ describe('japanese-tab-lock', () => {
             );
             expect(projectHasJapaneseUnusableBlocks(vm([target({ a: { opcode: 'looks_say' } }, false)]))).toBe(false);
             expect(projectHasJapaneseUnusableBlocks(null)).toBe(false);
+        });
+
+        // 日本語モードで作った作品の印（#4397 が作品の extensionStorage.smalrubyJapaneseMode に書く）
+        const project = ({ extensionStorage, blocks = {} } = {}) => ({
+            runtime: { extensionStorage, targets: [{ isOriginal: true, blocks: { _blocks: blocks } }] },
+        });
+
+        test('a project with the mark of the Japanese mode is made in Japanese', () => {
+            expect(
+                projectMadeInJapanese(project({ extensionStorage: { smalrubyJapaneseMode: { written: true } } })),
+            ).toBe(true);
+            expect(projectMadeInJapanese(project({ extensionStorage: {} }))).toBe(false);
+            expect(
+                projectMadeInJapanese(project({ extensionStorage: { smalrubyJapaneseMode: { written: false } } })),
+            ).toBe(false);
+            expect(projectMadeInJapanese(project({ extensionStorage: { smalrubyJapaneseMode: true } }))).toBe(false);
+            expect(projectMadeInJapanese(project())).toBe(false);
+            expect(projectMadeInJapanese(null)).toBe(false);
+        });
+
+        test('opening a project made in Japanese writes the usable time, even with a block the Japanese cannot write', () => {
+            window.localStorage.clear();
+            const made = noteJapaneseProjectLoaded(
+                project({
+                    extensionStorage: { smalrubyJapaneseMode: { written: true } },
+                    blocks: { a: { opcode: 'looks_say', shadow: false } },
+                }),
+                NOW,
+            );
+            expect(made).toBe(true);
+            expect(window.localStorage.getItem(USABLE_AT_KEY)).toBe(String(NOW));
+            expect(window.localStorage.getItem(UNUSABLE_AT_KEY)).toBeNull();
+        });
+
+        test('opening a project without the mark writes the unusable time only for a block the Japanese cannot write', () => {
+            window.localStorage.clear();
+            expect(noteJapaneseProjectLoaded(project({ blocks: { a: { opcode: 'control_if' } } }), NOW)).toBe(false);
+            expect(window.localStorage.getItem(USABLE_AT_KEY)).toBeNull();
+            expect(window.localStorage.getItem(UNUSABLE_AT_KEY)).toBeNull();
+
+            expect(noteJapaneseProjectLoaded(project({ blocks: { a: { opcode: 'looks_say' } } }), NOW)).toBe(false);
+            expect(window.localStorage.getItem(USABLE_AT_KEY)).toBeNull();
+            expect(window.localStorage.getItem(UNUSABLE_AT_KEY)).toBe(String(NOW));
         });
 
         test('the console and koshien are not unusable extensions', () => {

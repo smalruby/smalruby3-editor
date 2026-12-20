@@ -138,6 +138,12 @@ URL の `?features=handy` で開いたときは、上の表より優先して入
 - 戻したときは、日本語のタブを開く前のパレットのスクロールの位置と、選んでいたカテゴリを戻す。
 - コンソールの拡張機能が足されたまま残ることは受け入れる。
 - 例外は、日本語モードで作った作品を開いたときだけ（そのときは抜けない）。コードやルビーのタブで作ってから日本語のタブを開いたときは、例外に入れない。
+  - 見分け方: 作品の印（`project.json` の `extensionStorage.smalrubyJapaneseMode` が `{ written: true }`）。
+  - 受け持ち: 印を読む側（この例外と、下の「使える時刻」）はこの決まりの `containers/ruby-tab.jsx` と `lib/japanese-tab-lock.js`
+    が受け持つ。作品を開いたとき（VM の runtime の `PROJECT_LOADED`）に印を読み、次の作品を開くまでの訪れを抜けないものにする。
+    日本語のタブを開くと印が書き直されるので、印は開いたときにだけ読む。日本語のタブを開いているあいだに印のある作品を開いたときも、その訪れを抜けないものにする。
+  - 作り手: 印を書く・消すのは、日本語モードで作った作品を開くと日本語のタブに移る機能（`lib/dncl/dncl-project-mark.js`）。
+    印の無いあいだは、この例外も使える時刻も働かない（どちらが先に入っても害が無い）。
 - ページを日本語のタブで開いたとき（`?tab=japanese`）と、レッスンのあいだは抜けない（日本語で書くつもりで開いているため）。
   日本語のタブを開いて日本語に直し終わる前に離れたときも、抜けない（何もしていないかを決める前のため）。
 
@@ -146,7 +152,7 @@ URL の `?features=handy` で開いたときは、上の表より優先して入
 | 読み書きする所 | 読む / 書く | この決まりで変わるか |
 |---|---|---|
 | `reducers/dncl-mode.js`（`dnclMode`・`smalruby:dnclMode`） | 書く | 何もせずに離れると `false` を書く（ルビーのタブへ移ったときは、いままでどおり `switchLanguage`） |
-| `containers/ruby-tab.jsx`（`japaneseVisitRef`・`leaveJapaneseModeUntouched`） | 読む・書く | 日本語のタブを別のタブから開いたときに訪れを始め、文の書きかえと実行（実行のボタン・緑の旗の `handleExecuteLine` と `PROJECT_RUN_START`）を記録する。コードなどのタブへ移ったときはエディタの文を Ruby に戻す（元に戻すの履歴も始めなおす）。ルビーのタブで書きかえた Ruby をブロックにするために日本語のタブへ一度戻るときは、新しい訪れにしない（パレットを戻す頼みを残す） |
+| `containers/ruby-tab.jsx`（`japaneseVisitRef`・`projectMadeInJapaneseRef`・`leaveJapaneseModeUntouched`） | 読む・書く | 作品を開いたときに印を読んで覚え、印のある作品の訪れは抜けない（`keepJapanese`）。日本語のタブを別のタブから開いたときに訪れを始め、文の書きかえと実行（実行のボタン・緑の旗の `handleExecuteLine` と `PROJECT_RUN_START`）を記録する。コードなどのタブへ移ったときはエディタの文を Ruby に戻す（元に戻すの履歴も始めなおす）。ルビーのタブで書きかえた Ruby をブロックにするために日本語のタブへ一度戻るときは、新しい訪れにしない（パレットを戻す頼みを残す） |
 | `containers/blocks.jsx`（パレットの絞り込み・`_keepPaletteBeforeHide`・`_restorePaletteIfRequested`） | 読む・書く | コードのタブを離れるときに場所を覚え、`paletteRestoreRequested` があればふつうのパレットに戻ったあとに戻し、頼みを消す（`clearPaletteRestoreRequest`）。拡張機能を足したときのスクロールより優先する |
 | `components/dncl-mode-notice/`（コードのタブの帯） | 読む | `dnclMode` が `false` になるので出ない |
 | `containers/extension-library.jsx`（日本語モードで足せる拡張機能の制限） | 読む | `dnclMode` が `false` になるので制限が外れる |
@@ -158,8 +164,8 @@ URL の `?features=handy` で開いたときは、上の表より優先して入
 
 | 時刻 | 書くとき（するたびに書き直す） |
 |---|---|
-| 使える時刻 | 日本語のタブで文を書きかえた・実行した（開いただけでは書かない）。`?tab=japanese` の URL で開いた。日本語モードを使うレッスンを開いた。知らせの「それでも日本語モードに切り替える」を押した |
-| 使えない時刻 | 日本語モードで使えない拡張機能を足した。使えないブロックを置いた・クリックして実行した。ルビーのタブで使えない命令を書いてブロックになった。そのようなブロックの入った作品を開いた |
+| 使える時刻 | 日本語のタブで文を書きかえた・実行した（開いただけでは書かない）。`?tab=japanese` の URL で開いた。日本語モードを使うレッスンを開いた。知らせの「それでも日本語モードに切り替える」を押した。日本語モードで作った作品（印のある作品）を開いた |
+| 使えない時刻 | 日本語モードで使えない拡張機能を足した。使えないブロックを置いた・クリックして実行した。ルビーのタブで使えない命令を書いてブロックになった。そのようなブロックの入った作品を開いた（印のある作品は除く） |
 
 - 甲子園とコンソールは、使えない拡張機能に数えない（`DNCL_EXTENSIONS` と同じ一覧）。アーテックロボは数える（通常モードで足しても押せなくなる）。
 - Studuino モード（書きこんで動かす）の間は、この時刻と関係なく日本語のタブを押せない（「それでも切り替える」も出さない。`docs/studuino-mode/README.md` の「日本語モードとは同時に使わない」）。
@@ -179,10 +185,10 @@ URL の `?features=handy` で開いたときは、上の表より優先して入
 
 | 場所 | 読む / 書く | 何をするか |
 |---|---|---|
-| `lib/japanese-tab-lock.js` | 読む・書く | 判定の純粋関数 `isJapaneseTabLocked`、時刻を書く `markJapaneseUsable`・`markJapaneseUnusable`、長さ `japaneseTabLockMinutes`（URL・ビルドの値・35 の順） |
+| `lib/japanese-tab-lock.js` | 読む・書く | 判定の純粋関数 `isJapaneseTabLocked`、時刻を書く `markJapaneseUsable`・`markJapaneseUnusable`、長さ `japaneseTabLockMinutes`（URL・ビルドの値・35 の順）、作品の印を読む `projectMadeInJapanese` と、作品を開いたときに時刻を書く `noteJapaneseProjectLoaded` |
 | `lib/japanese-tab-lock-guard.js` | 読む・書く | タブを押したときの関門 `activateTabUnlessJapaneseLocked` と、お知らせのボタンの `switchToJapaneseAnyway` |
 | `containers/gui.jsx`・`mobile-bottom-tabs.jsx`・`mobile-side-rail.jsx` | 読む | PC のタブ（クリックと矢印キー）とスマホのタブを関門に通す。日本語のタブのあいだにもう一度押したときは止めない |
-| `containers/ruby-tab.jsx` | 書く | 日本語のタブでの書きかえ・実行と `?tab=japanese` で使える時刻、作品の読みこみ（VM の runtime の `PROJECT_LOADED`）で使えない時刻 |
+| `containers/ruby-tab.jsx` | 書く | 日本語のタブでの書きかえ・実行と `?tab=japanese` で使える時刻、作品の読みこみ（VM の runtime の `PROJECT_LOADED`）で、印のある作品なら使える時刻、そうでなければ使えない時刻 |
 | `lib/lessons/apply-setup.js` | 書く | 日本語モードを使うレッスン（`tab: 'japanese'` か `rubyMode: 'dncl'`）で使える時刻 |
 | `containers/blocks.jsx` | 書く | 使えないブロックを置いた・クリックした（`createJapaneseUnusableBlockListener`） |
 | `containers/extension-library.jsx` | 書く | 使えない拡張機能を足した |
