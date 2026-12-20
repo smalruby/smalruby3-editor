@@ -75,6 +75,28 @@ describe('predictionShape', () => {
         expect(shape.loop).toBeNull();
     });
 
+    test('a loop on a condition is read in every form it is written in', () => {
+        // The standard form, the one without 繰り返す, and the DNCL-like form closed by を繰り返す.
+        const forms = [
+            ['x = 0', 'x < 3 の間繰り返す:', '｜ もし x > 1 ならば:', '⎿ ⎿ 表示する(x)', '⎿ x = x + 1'],
+            ['x = 0', 'x < 3 の間:', '｜ もし x > 1 ならば:', '⎿ ⎿ 表示する(x)', '⎿ x = x + 1'],
+            [
+                'x = 0',
+                'x < 3 の間',
+                '  もし x > 1 ならば',
+                '    表示する(x)',
+                '  を実行する',
+                '  x = x + 1',
+                'を繰り返す',
+            ],
+        ];
+        for (const lines of forms) {
+            const shape = predictionShape(lines);
+            expect(shape.mode).toBe('iteration');
+            expect(shape.columns.map((c) => c.key)).toEqual(['label', 'var:x', 'cond:x > 1', 'output']);
+        }
+    });
+
     test('to fill only what is shown, the table has the label and the shown column', () => {
         const shape = predictionShape(LINES, { fill: 'output' });
         expect(shape.columns.map((c) => c.kind)).toEqual(['label', 'output']);

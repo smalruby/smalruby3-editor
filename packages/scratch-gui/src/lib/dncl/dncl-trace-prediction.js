@@ -22,7 +22,9 @@ const INITIAL_ROWS = 3;
 const wordsOf = (text) => String(text || '').replace(/^[\s\u3000｜|│⎿└]*/, '');
 
 const LOOP_FOR = /^(\S+?)\s*を\s*(\S+?)\s*から\s*(\S+?)\s*まで\s*(\S+?)\s*ずつ\s*(増やし|減らし)/;
-const LOOP_ANY = /繰り返す\s*[:：]?\s*$/;
+// Any loop: `… 繰り返す:`, a loop on a condition without 繰り返す (`x < 3 の間:`) and the DNCL-like
+// `x < 3 の間` (its closing `を繰り返す` is read too, after the loop has been found by its first line).
+const LOOP_ANY = /(?:繰り返す|の間)\s*[:：、，,]?\s*$/;
 const ASSIGN = /^([A-Za-z_぀-ヿ一-鿿][\w぀-ヿ一-鿿]*)\s*(\[[^\]]*\])?\s*(?:=(?!=)|←|＝)/;
 const CONDITION = /もし\s*(.+?)\s*ならば/;
 
