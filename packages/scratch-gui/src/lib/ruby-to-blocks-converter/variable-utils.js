@@ -14,6 +14,23 @@ const LIST_OPCODES_ALSO_FOR_STRINGS = new Set([
     'data_listcontainsitem',
     'data_listcontents',
 ]);
+// Reporters whose value is always a number, for the types of the sides of `+` (issue #4459).
+const PLUS_NUMBER_REPORTER_OPCODES = new Set([
+    'motion_xposition',
+    'motion_yposition',
+    'motion_direction',
+    'looks_size',
+    'sound_volume',
+    'sensing_timer',
+    'sensing_loudness',
+    'sensing_distanceto',
+    'sensing_mousex',
+    'sensing_mousey',
+    'sensing_current',
+    'sensing_dayssince2000',
+    'data_lengthoflist',
+    'data_itemnumoflist',
+]);
 // The Ruby name of a list beside a variable of the same name: `@_a_list_` is the list `a` (issue #1622).
 // `@_a_list2_`, `@_a_list3_`, ... are the same list when the sprite has `_a_list_` too (issue #1707).
 const LIST_BESIDE_VARIABLE_PATTERN = /^([$@])_(.+)_list(?:([2-9]|[1-9]\d+))?_$/;
@@ -793,6 +810,64 @@ const VariableUtils = {
             return Boolean(variable) && variable.dataType === 'string';
         }
         return this._getBlockDataType(operand) === 'string';
+    },
+
+    /**
+     * The type of a side of `+` as far as the converter knows it where it converts the `+`
+     * (issue #4459): `'string'`, `'number'`, `'boolean'` or null (not known).
+     * - `'string'`: a string literal, a variable holding a String, `to_s`, a join, a letter of a
+     *   string, the costume name, the backdrop name, the user name.
+     * - `'number'`: a number literal, a variable holding a number, `to_i`, a math block, a number
+     *   reporter (the costume number, the x position, the length of a list, ...).
+     * - null: `answer`, `gets`, a variable of unknown type, an item of a list, an argument.
+     *   `answer` is not a String here: children write `@a = answer` and then `@a + answer` to add
+     *   two numbers they ask for (see `_isStringOperand`).
+     * @param {*} operand - A side of `+` (a value or a block).
+     * @returns {?string} The type, or null when it is not known.
+     */
+    _plusOperandType(operand) {
+        if (this._isTrue(operand) || this._isFalse(operand)) return 'boolean';
+        if (this._isStringOperand(operand)) return 'string';
+        if (this._isNumber(operand)) return 'number';
+        if (!this._isBlock(operand)) return null;
+        if (this.isVariableBlock(operand)) {
+            const variable = this.lookupVariableFromVariableBlock(operand);
+            return variable && variable.dataType === 'number' ? 'number' : null;
+        }
+        if (/^value_boolean/.test(this._getBlockType(operand))) return 'boolean';
+        const type = this._getBlockDataType(operand);
+        if (type) return type;
+        const field = operand.fields && operand.fields.NUMBER_NAME;
+        if (['looks_costumenumbername', 'looks_backdropnumbername'].includes(operand.opcode) && field) {
+            return field.value === 'name' ? 'string' : 'number';
+        }
+        if (operand.opcode === 'sensing_username') return 'string';
+        if (PLUS_NUMBER_REPORTER_OPCODES.has(operand.opcode)) return 'number';
+        return null;
+    },
+
+    /**
+     * Whether `lh + rh` is the string `+` (`operator_join`) by the types of both sides (issue #4459):
+     * one side is known to be a String and the other is not known to be a number (nor true / false).
+     * In Ruby `x + y` with a String on one side runs only when the other side is a String too (a
+     * number raises a TypeError), so the join is the only block it can be. Two sides of unknown type
+     * stay the number `+`, so that the programs converted before do not change.
+     * A variable that the code uses as a list or a hash is not joined.
+     * @param {*} lh - The left side of `+`.
+     * @param {*} rh - The right side of `+`.
+     * @returns {boolean} true if `+` joins strings.
+     */
+    _isStringPlusByTypes(lh, rh) {
+        const usedAsCollection = (operand) => {
+            if (!this._isBlock(operand) || !this.isVariableBlock(operand)) return false;
+            const use = this._variableUsesOf(this.lookupVariableFromVariableBlock(operand));
+            return Boolean(use) && (use.list || use.hash);
+        };
+        if (usedAsCollection(lh) || usedAsCollection(rh)) return false;
+        const left = this._plusOperandType(lh);
+        const right = this._plusOperandType(rh);
+        if (left === 'boolean' || right === 'boolean') return false;
+        return (left === 'string' && right !== 'number') || (right === 'string' && left !== 'number');
     },
 
     /**
