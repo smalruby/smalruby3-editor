@@ -291,36 +291,43 @@ const RubyToolbar = (props) => {
         if (props.onToggleReadMode) props.onToggleReadMode();
     }, [props]);
 
-    // Issue #4445: the item of the menu is a div, so that Tab reaches it and Enter / Space toggle it as the
-    // switch of the toolbar (a button) does. The focus goes back to ⋯ because the menu closes
-    const toggleReadModeFromMenuByKey = useCallback(() => {
-        handleToggleReadModeFromMenu();
-        if (moreMenuButtonRef.current) moreMenuButtonRef.current.focus();
-    }, [handleToggleReadModeFromMenu]);
-
-    // Enter toggles at keydown and Space at keyup, as a button does. If Space toggled at keydown, its keyup
-    // would go to ⋯ (the focus has moved there) and could open the menu again
-    const handleReadModeMenuKeyDown = useCallback(
-        (e) => {
+    // Issue #4445, #4472: the items of the menu are divs, so that Tab reaches them and Enter / Space press them
+    // as on a button. Enter presses at keydown and Space at keyup, as a button does: if Space pressed at
+    // keydown, its keyup would go to ⋯ (the focus has moved there) and could open the menu again
+    const menuItemKeyProps = (press) => ({
+        role: 'menuitem',
+        tabIndex: 0,
+        onKeyDown: (e) => {
             if (e.key === 'Enter') {
                 e.preventDefault();
-                toggleReadModeFromMenuByKey();
+                press();
             } else if (e.key === ' ') {
                 // Do not scroll the page
                 e.preventDefault();
             }
         },
-        [toggleReadModeFromMenuByKey],
-    );
-
-    const handleReadModeMenuKeyUp = useCallback(
-        (e) => {
+        onKeyUp: (e) => {
             if (e.key !== ' ') return;
             e.preventDefault();
-            toggleReadModeFromMenuByKey();
+            press();
         },
-        [toggleReadModeFromMenuByKey],
-    );
+    });
+
+    // The focus goes back to ⋯ before the item is pressed, so that it is not lost when the menu closes and a
+    // dialog the item opens can take it
+    const pressMenuItemByKey = (press) => () => {
+        if (moreMenuButtonRef.current) moreMenuButtonRef.current.focus();
+        press();
+    };
+
+    // Turning the read mode off (the write mode) leaves the focus in the editor, where the toggle puts it:
+    // the focus on ⋯ would blur the editor and bring the read mode back (Issue #4472). Turning it on puts
+    // the focus back on ⋯
+    const toggleReadModeFromMenuByKey = () => {
+        const turnsOn = !props.readMode;
+        handleToggleReadModeFromMenu();
+        if (turnsOn && moreMenuButtonRef.current) moreMenuButtonRef.current.focus();
+    };
 
     // Keep the focus where it is: a press that blurred the editor would show
     // the read mode before the click toggles it away again.
@@ -341,6 +348,7 @@ const RubyToolbar = (props) => {
             className={styles.moreMenuItem}
             data-testid="ruby-toolbar-menu-auto-correct-settings"
             onClick={handleOpenAutoCorrectSettings}
+            {...menuItemKeyProps(pressMenuItemByKey(handleOpenAutoCorrectSettings))}
         >
             <img className={styles.moreMenuIconImg} src={iconAutoCorrect} alt="" />
             {intl.formatMessage(messages.autoCorrectSettings)}
@@ -555,11 +563,12 @@ const RubyToolbar = (props) => {
                         <span className={styles.moreIcon}>{'⋯'}</span>
                     </button>
                     {showMoreMenu && !props.dnclMode && (
-                        <div className={styles.moreMenu}>
+                        <div className={styles.moreMenu} role="menu">
                             <div
                                 className={styles.moreMenuItem}
                                 data-testid="ruby-toolbar-menu-download"
                                 onClick={handleDownload}
+                                {...menuItemKeyProps(pressMenuItemByKey(handleDownload))}
                             >
                                 <img className={styles.moreMenuIconImg} src={iconDownload} alt="" />
                                 {intl.formatMessage(messages.saveRubyScript)}
@@ -568,6 +577,7 @@ const RubyToolbar = (props) => {
                                 className={styles.moreMenuItem}
                                 data-testid="ruby-toolbar-menu-insert-class"
                                 onClick={handleInsertClass}
+                                {...menuItemKeyProps(pressMenuItemByKey(handleInsertClass))}
                             >
                                 <span className={styles.moreMenuIcon}>{'{ }'}</span>
                                 {intl.formatMessage(messages.insertClass)}
@@ -576,6 +586,7 @@ const RubyToolbar = (props) => {
                                 className={styles.moreMenuItem}
                                 data-testid="ruby-toolbar-menu-preview"
                                 onClick={handlePreviewRubyScript}
+                                {...menuItemKeyProps(pressMenuItemByKey(handlePreviewRubyScript))}
                             >
                                 <span className={styles.moreMenuIcon}>{'</>'}</span>
                                 {intl.formatMessage(messages.previewRubyScript)}
@@ -585,12 +596,13 @@ const RubyToolbar = (props) => {
                     )}
                     {/* The menu of the Japanese tab: the items for the Japanese program only (Issue #2453) */}
                     {showMoreMenu && props.dnclMode && (
-                        <div className={styles.moreMenu}>
+                        <div className={styles.moreMenu} role="menu">
                             {middleOutOfToolbar && props.onOpenProblemSettings && (
                                 <div
                                     className={styles.moreMenuItem}
                                     data-testid="ruby-toolbar-menu-problem-settings"
                                     onClick={handleChangeProblemSettings}
+                                    {...menuItemKeyProps(pressMenuItemByKey(handleChangeProblemSettings))}
                                 >
                                     <span className={styles.moreMenuIcon}>{'✎'}</span>
                                     {intl.formatMessage(messages.changeProblemSettings)}
@@ -602,12 +614,10 @@ const RubyToolbar = (props) => {
                                 <div
                                     className={`${styles.moreMenuItem} ${styles.moreMenuSwitchItem}`}
                                     data-testid="ruby-toolbar-menu-rules"
-                                    role="switch"
                                     aria-checked={!!props.readMode}
-                                    tabIndex={0}
+                                    {...menuItemKeyProps(toggleReadModeFromMenuByKey)}
+                                    role="switch"
                                     onClick={handleToggleReadModeFromMenu}
-                                    onKeyDown={handleReadModeMenuKeyDown}
-                                    onKeyUp={handleReadModeMenuKeyUp}
                                     onMouseDown={handleReadModeMouseDown}
                                     title={intl.formatMessage(messages.rulesSwitchTitle)}
                                 >
@@ -624,6 +634,7 @@ const RubyToolbar = (props) => {
                                 className={styles.moreMenuItem}
                                 data-testid="ruby-toolbar-menu-copy-problem-form"
                                 onClick={handleCopyProblemForm}
+                                {...menuItemKeyProps(pressMenuItemByKey(handleCopyProblemForm))}
                             >
                                 <span className={styles.moreMenuIcon}>{'(01)'}</span>
                                 {intl.formatMessage(messages.copyProblemForm)}
@@ -632,6 +643,7 @@ const RubyToolbar = (props) => {
                                 className={styles.moreMenuItem}
                                 data-testid="ruby-toolbar-menu-preview"
                                 onClick={handlePreviewRubyScript}
+                                {...menuItemKeyProps(pressMenuItemByKey(handlePreviewRubyScript))}
                             >
                                 <span className={styles.moreMenuIcon}>{'</>'}</span>
                                 {intl.formatMessage(messages.previewRubyOfJapanese)}
@@ -640,6 +652,7 @@ const RubyToolbar = (props) => {
                                 className={styles.moreMenuItem}
                                 data-testid="ruby-toolbar-menu-download-japanese"
                                 onClick={handleDownloadJapanese}
+                                {...menuItemKeyProps(pressMenuItemByKey(handleDownloadJapanese))}
                             >
                                 <img className={styles.moreMenuIconImg} src={iconDownload} alt="" />
                                 {intl.formatMessage(messages.saveJapaneseProgram)}
