@@ -734,9 +734,10 @@ daemon とのつなぎ・HTTP は `src/release-check-http.js`、段のプロン�
    `<!-- autopilot-release-result round=N allOk=1 pr=<PR> head=<SHA> -->` にし（`releaseResultMarker`。SHA は人間が確かめたときの
    topic の head）、結果ファイルに `allOk` / `pr` / `headSha` を書く。daemon がそれを覚え（`~/.config/autopilot/release-check-merges.json`）、
    「作業机」の行の主ボタンを **「GitHub で Approve してマージする」** にする（確認ページは ⋯ の「📄 確認ページを開く」に残す）。
-   - 「押すと:」に、確かめる PR と topic の SHA（短い形）を出す。平日の 12:50〜13:15・16:15〜翌 8:00 の外なら、
-     「⚠️ いまは平日のマージの時間の外です。昼休み（12:50〜13:15）か 16:15 以降に…」を添える
-     （`developMergeWindow`。日本時間・祝日は見ない）。押せなくはしない（人間が判断する）。
+   - 「押すと:」に、確かめる PR と topic の SHA（短い形）と、「本番へは授業の時間の外に出る」を出す。マージの時間の決まりは無い
+     （本番へ出す時間はデプロイの側の Release Gate が守る・`.claude/rules/merge-and-release.md`）。
+   - 確かめが通ると、PR の Release Gate のラベル（`🕘 release: anytime` / `🏫 release: after-school`）からリリースの分類を
+     注意（notes）に添える（`releaseCategoryNote`。ラベルが無ければ「チェックを待って」）。名前は `scripts/release-gate-pr.mjs` に合わせる。
    - 押すと `POST /release-check/merge-check?issue=N`。daemon は押したときだけトラッカーのコメント・PR のレビューとコメント・
      sub-issue の本文・PR を読み直し、`releaseMergeReadiness` / `planReleaseMerge`（`src/release-merge.js`）で確かめる:
      いちばん新しい round の結果が全部 OK で、そのあとに新しい観点・結果・PR のまだ受けていないレビューやコメントが無い

@@ -271,6 +271,9 @@ node scripts/hosting/zone-merge-check.mjs --parent smalruby.app \
   `release-gate.mjs` で分け、エディタが変わる変更があるときだけ develop の最新をビルドして出す。無ければ何もしない。
 - 急ぐとき: 人間が `CI/CD` を develop で手動起動し、`deploy_during_class_hours` を付けると、授業の時間でも出す。
 - お昼の休みには出さない。
+- マージしたのにまだ出ていないかは、develop への push の run の要約（「本番へ出す時間」）か、本番の
+  `https://smalruby.app/version.json` の `commitId` と develop の最新を比べて見分ける（`.claude/rules/merge-and-release.md` の
+  「マージしたのに、まだ出ていないとき」）。
 
 ## キャッシュ
 
