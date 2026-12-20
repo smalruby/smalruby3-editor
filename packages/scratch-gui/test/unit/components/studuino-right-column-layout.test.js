@@ -5,18 +5,14 @@
 // that takes its place) is at the top of the script area on the left, and the strip under it has the
 // look of the header of the backpack, with its bottom at the bottom of the window. The column and the
 // editor are laid out by CSS alone, so the rules are checked on the compiled CSS.
-import fs from 'fs';
 import path from 'path';
-import postcss from 'postcss';
-import postcssImport from 'postcss-import';
-import postcssSimpleVars from 'postcss-simple-vars';
+import { compileCssFile } from '../../helpers/compile-css.js';
 
 const COMPONENTS = path.resolve(__dirname, '../../../src/components');
 const SHORT_WINDOW = '(max-height: 800px)';
 
 const compile = async (file) => {
-    const from = path.join(COMPONENTS, file);
-    const result = await postcss([postcssImport, postcssSimpleVars]).process(fs.readFileSync(from, 'utf8'), { from });
+    const result = await compileCssFile(path.join(COMPONENTS, file));
     return result.root;
 };
 

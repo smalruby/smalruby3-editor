@@ -7,27 +7,16 @@
 // the phone's modal overlay in #3779). The table is docs/design-system/tokens.md ("重なり順（z-index）").
 import fs from 'fs';
 import path from 'path';
-import postcss from 'postcss';
-import postcssImport from 'postcss-import';
-import postcssSimpleVars from 'postcss-simple-vars';
+import { compileCssFile } from '../../helpers/compile-css.js';
 
 const SRC = path.resolve(__dirname, '../../../src');
 const TOKENS_PATH = path.join(SRC, 'css/smalruby-z-index.css');
-
-/**
- * Compile a CSS file with the plugins of the webpack build.
- * @param {string} file The path of the file.
- * @param {object} [varsOptions] Options for postcss-simple-vars.
- * @returns {Promise<object>} The postcss result.
- */
-const compile = (file, varsOptions = {}) =>
-    postcss([postcssImport, postcssSimpleVars(varsOptions)]).process(fs.readFileSync(file, 'utf8'), { from: file });
 
 let z;
 
 beforeAll(async () => {
     let variables;
-    await compile(TOKENS_PATH, {
+    await compileCssFile(TOKENS_PATH, {
         onVariables: (vars) => {
             variables = vars;
         },
@@ -132,7 +121,7 @@ describe('mobile-gui.css: Google Picker above the modal overlay (#3779)', () => 
     let root;
 
     beforeAll(async () => {
-        root = (await compile(path.join(SRC, 'components/mobile-gui/mobile-gui.css'))).root;
+        root = (await compileCssFile(path.join(SRC, 'components/mobile-gui/mobile-gui.css'))).root;
     });
 
     test('the modal overlay is lifted on a phone', () => {
