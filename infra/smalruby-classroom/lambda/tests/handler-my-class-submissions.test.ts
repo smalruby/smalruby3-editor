@@ -190,7 +190,7 @@ describe('GET /classrooms/{id}/my-class-submissions', () => {
     expect(byId).toEqual({ c1: 'ねこを動かそう\n2 行目', c2: 'くり返しを使おう', c3: null });
   });
 
-  test('説明に先生だけの項目（標準課題の元・画像やスターターのキー）を含めない（#4438）', async () => {
+  test('説明のほかに課題の項目（先生だけの標準課題の元・画像やスターターのキー・レッスンの設定）を含めない（#4438）', async () => {
     const c1 = tables.Classrooms.find(c => c.classroomId === 'c1')!;
     c1.assignment = { pages: [{ text: 'ねこを動かそう', imageKey: 'c1/assignment/secret-image.png' }], starterKey: 'c1/assignment/starter.sb3' };
     c1.standardSource = { id: 'std-1', version: 3 };
