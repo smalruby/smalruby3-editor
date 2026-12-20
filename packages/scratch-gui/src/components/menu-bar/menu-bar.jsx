@@ -1094,31 +1094,31 @@ class MenuBar extends React.Component {
                                         <MenuSection>
                                             {this.props.canSave && (
                                                 <MenuItem
-                                                // === Smalruby: Start of menu item analytics ===
-                                                analyticsId="file_save_now"
-                                                // === Smalruby: End of menu item analytics ===
-                                                onClick={this.handleClickSave}
-                                            >
+                                                    // === Smalruby: Start of menu item analytics ===
+                                                    analyticsId="file_save_now"
+                                                    // === Smalruby: End of menu item analytics ===
+                                                    onClick={this.handleClickSave}
+                                                >
                                                     {saveNowMessage}
                                                 </MenuItem>
                                             )}
                                             {this.props.canCreateCopy && (
                                                 <MenuItem
-                                                // === Smalruby: Start of menu item analytics ===
-                                                analyticsId="file_save_as_copy"
-                                                // === Smalruby: End of menu item analytics ===
-                                                onClick={this.handleClickSaveAsCopy}
-                                            >
+                                                    // === Smalruby: Start of menu item analytics ===
+                                                    analyticsId="file_save_as_copy"
+                                                    // === Smalruby: End of menu item analytics ===
+                                                    onClick={this.handleClickSaveAsCopy}
+                                                >
                                                     {createCopyMessage}
                                                 </MenuItem>
                                             )}
                                             {this.props.canRemix && (
                                                 <MenuItem
-                                                // === Smalruby: Start of menu item analytics ===
-                                                analyticsId="file_remix"
-                                                // === Smalruby: End of menu item analytics ===
-                                                onClick={this.handleClickRemix}
-                                            >
+                                                    // === Smalruby: Start of menu item analytics ===
+                                                    analyticsId="file_remix"
+                                                    // === Smalruby: End of menu item analytics ===
+                                                    onClick={this.handleClickRemix}
+                                                >
                                                     {remixMessage}
                                                 </MenuItem>
                                             )}
