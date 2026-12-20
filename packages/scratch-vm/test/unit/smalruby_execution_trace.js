@@ -445,3 +445,84 @@ test('the stop button and disable end the stepping', async (t) => {
     vm.quit();
     t.end();
 });
+
+// 関数 f():
+//   y ← 2
+//   (を返す: stop this script)
+// f()
+// x ← 1
+const makeFunctionProject = () => {
+    const project = makeProject();
+    const mutation = { tagName: 'mutation', children: [], proccode: 'f', argumentids: '[]', warp: 'false' };
+    project.targets[0].variables = { xId: ['x', 0], yId: ['y', 0] };
+    project.targets[0].lists = {};
+    project.targets[0].blocks = {
+        hat: block('event_whenflagclicked', { next: 'call', topLevel: true }),
+        call: { ...block('procedures_call', { next: 'setX', parent: 'hat' }), mutation },
+        setX: block('data_setvariableto', {
+            parent: 'call',
+            inputs: { VALUE: [1, [10, '1']] },
+            fields: { VARIABLE: ['x', 'xId'] },
+        }),
+        def: block('procedures_definition', { next: 'setY', topLevel: true, inputs: { custom_block: [1, 'proto'] } }),
+        proto: {
+            ...block('procedures_prototype', { parent: 'def' }),
+            shadow: true,
+            mutation: { ...mutation, argumentnames: '[]', argumentdefaults: '[]' },
+        },
+        setY: block('data_setvariableto', {
+            next: 'stop',
+            parent: 'def',
+            inputs: { VALUE: [1, [10, '2']] },
+            fields: { VARIABLE: ['y', 'yId'] },
+        }),
+        stop: {
+            ...block('control_stop', { parent: 'setY', fields: { STOP_OPTION: ['this script', null] } }),
+            mutation: { tagName: 'mutation', children: [], hasnext: 'false' },
+        },
+    };
+    return project;
+};
+
+const loadFunctionProject = async () => {
+    const vm = new VirtualMachine();
+    const { targets, extensions } = await sb3.deserialize(makeFunctionProject(), vm.runtime);
+    await vm.installTargets(targets, extensions, true);
+    vm.runtime.currentStepTime = 1000 / 30;
+    return vm;
+};
+
+test('a call is recorded once: going back to it after a return is not a run of it', async (t) => {
+    const vm = await loadFunctionProject();
+    const trace = ExecutionTrace.of(vm.runtime);
+    trace.enable();
+    run(vm);
+    t.same(
+        trace.records.map((r) => r.blockId),
+        ['call', 'def', 'setY', 'stop', 'setX'],
+    );
+    t.equal(trace.countOf('call'), 1);
+    vm.quit();
+    t.end();
+});
+
+test('stepping goes on from a return to the block after the call', async (t) => {
+    const vm = await loadFunctionProject();
+    const trace = ExecutionTrace.of(vm.runtime);
+    trace.enable();
+    const paused = [];
+    trace.startStepping({ onPause: (record) => paused.push(record.blockId) });
+    run(vm);
+    for (let i = 0; i < 10; i++) {
+        trace.step();
+        steps(vm, 5);
+    }
+    t.same(paused, ['call', 'def', 'setY', 'stop'], 'it does not stop at the call again');
+    t.same(
+        trace.records.map((r) => r.blockId),
+        ['call', 'def', 'setY', 'stop', 'setX'],
+    );
+    t.equal(vm.runtime.threads.length, 0);
+    vm.quit();
+    t.end();
+});

@@ -65,6 +65,17 @@ const plainInputs = (args) => {
     return inputs;
 };
 
+/**
+ * Whether the call on the top of a thread was gone back to after a return: `procedures_call`
+ * marks its frame `executed` when it starts the function, and then only lets the thread go on.
+ * @param {Thread} thread - The thread running the call.
+ * @returns {boolean} True when the call already started its function.
+ */
+const isCallGoneBackTo = (thread) => {
+    const frame = typeof thread.peekStackFrame === 'function' ? thread.peekStackFrame() : null;
+    return Boolean(frame && frame.executionContext && frame.executionContext.executed);
+};
+
 class ExecutionTrace {
     /**
      * @param {Runtime} runtime - The VM runtime.
@@ -339,6 +350,9 @@ class ExecutionTrace {
                 return original(args, util);
             }
             const thread = util.thread;
+            // A return (`を返す`, "stop this script") takes the thread back to the call, which runs
+            // again only to let the thread go on past it (its frame is marked executed): not a run.
+            if (opcode === 'procedures_call' && isCallGoneBackTo(thread)) return original(args, util);
             const blockId = thread.peekStack();
             let branch = null;
             let loop = LOOP_OPCODES.has(opcode);
