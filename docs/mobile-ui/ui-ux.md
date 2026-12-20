@@ -80,7 +80,7 @@ viewport 自動判定に加えて、**ユーザーが表示モードを明示指
 - **切り替え口**:
   - スマホモード中: モバイルドロワー (☰) の目立つ「PCモードに切り替える」ボタン (`mobile-drawer-switch-to-desktop`)。
   - どちらのモードでも: 設定メニュー → 「表示モード」。テーマ / Ruby バージョンと同じ **`PreferenceMenu` サブメニュー**形式で、専用アイコン付き。クリックすると 自動 / PCモード / スマホモード のサブメニューが開き、現在値にチェックが付く。
-- **スマホモードの気付き**: スマホモードに入ると、一度きりの案内バー **`MobileModeNotice`** (`mobile-mode-notice`) が出て「いまはスマホ用の画面である / PC とは表示が違う / ここから PC モードへ切り替えられる」ことを伝える。閉じると localStorage (`smalruby:mobileModeNoticeDismissed`) に記録し、そのマシンでは以後出さない。レッスンモード（チャレンジを開いている）に入ったときも閉じて記録する（画面の上に `fixed` で出るので、課題バー・全文パネルに重なるため）。§4「PC 表示が崩れている警告バナーを置かない」原則とは異なり、これは *スマホモード側で* 現在の状態と脱出口を知らせる中立的な案内であり、警告ではない。
+- **スマホモードの気付き**: スマホモードに入ると、一度きりの案内バー **`MobileModeNotice`** (`mobile-mode-notice`) が出て「いまはスマホ用の画面である / PC とは表示が違う / ここから PC モードへ切り替えられる」ことを伝える。閉じると localStorage (`smalruby:mobileModeNoticeDismissed`) に記録し、そのマシンでは以後出さない。レッスンモード（チャレンジを開いている）に入ったときも閉じて記録する（画面の上に `fixed` で出るので、課題バー・全文パネルに重なるため）。幅の狭い縦向き（600px 以下）では、1 行目を本文と閉じるボタン、2 行目をボタン 2 つにして、本文が縮まないようにする。案内バーが出ているあいだは body に `smalruby-mobile-notice-visible` を付け、バーの下端を CSS の変数 `--smalruby-mobile-notice-bottom` に入れる。画面の上のアラート（保存の知らせなど）はこれを見てバーの下に出る（重ならない）。§4「PC 表示が崩れている警告バナーを置かない」原則とは異なり、これは *スマホモード側で* 現在の状態と脱出口を知らせる中立的な案内であり、警告ではない。
 - 関連ファイル: `src/lib/settings/display-mode/`、`src/lib/use-display-mode.js`、`src/lib/responsive-gui.jsx`、`src/components/mobile-drawer/mobile-drawer.jsx`、`src/components/mobile-mode-notice/mobile-mode-notice.jsx`、`src/components/menu-bar/settings-menu.jsx`、`src/reducers/menus.js`。
 
 > **設計原則との関係**: これは「URL オプトインフラグ」ではなく **UI から操作する永続ユーザー設定** であり、§4「オプトインフラグを増やさない」に反しない。既定はあくまで viewport 自動判定で、明示指定したユーザーだけが固定される。
@@ -284,7 +284,7 @@ PC のルビーツールバーには「スプライトを名前で検索」入�
 
 **設計意図**: PC `<MenuBar>` の機能を SP では **このドロワーに集約**。アコーディオン化することで、横幅 300px 弱でも縦に伸ばさず収まる構成にしてある。
 
-**Google ドライブへの保存の知らせ**: ドロワーの「保存」「名前を付けて保存」で Google ドライブに保存しているあいだは、画面の上のアラート（[`docs/design-system/components/alerts.md`](../design-system/components/alerts.md) の成功の色）に「プロジェクトを保存中...」（くるくる。`google-drive-saving-alert`）を出し、終わったら「プロジェクトが保存されました。」（`google-drive-saved-alert`。5 秒で消える）に置きかえる。失敗したら「保存中」を閉じる。SP にはメニューバーの保存の表示が無く、ドロワーは押すと閉じるため、知らせが無いと子どもが何度も押してコピーを重ねて作ってしまう。保存の状態はドロワーを包む `GoogleDriveSaverHOC` が持ち、知らせの判断は `src/lib/google-drive-save-alert.js`。
+**Google ドライブへの保存の知らせ**: ドロワーの「保存」「名前を付けて保存」で Google ドライブに保存しているあいだは、画面の上のアラート（[`docs/design-system/components/alerts.md`](../design-system/components/alerts.md) の成功の色）に「プロジェクトを保存中...」（くるくる。`google-drive-saving-alert`）を出し、終わったら「プロジェクトが保存されました。」（`google-drive-saved-alert`。5 秒で消える）に置きかえる。失敗したら「保存中」を閉じる。SP にはメニューバーの保存の表示が無く、ドロワーは押すと閉じるため、知らせが無いと子どもが何度も押してコピーを重ねて作ってしまう。スマホモードの案内バーが出ているときは、知らせはバーの下に出る。保存の状態はドロワーを包む `GoogleDriveSaverHOC` が持ち、知らせの判断は `src/lib/google-drive-save-alert.js`。
 
 ### 2.11 縦持ち警告オーバーレイ
 

@@ -28,6 +28,42 @@
     min-width: 0;
 }
 
+/*
+ * 縦向き（390px など）では、ボタン 2 つ（折り返さない）と閉じるボタンが幅を取り、
+ * 本文が 0 近くまで縮んで 1 字ずつ折り返していた (Issue #4358)。
+ * 狭い幅では、1 行目を「本文 + 閉じるボタン」、2 行目をボタン 2 つにする。
+ */
+@media (max-width: 600px) {
+    .notice {
+        flex-wrap: wrap;
+    }
+
+    .body {
+        /* 閉じるボタン（32px）と gap のぶんを残して、1 行目を本文で使う */
+        flex: 1 1 calc(100% - 32px - 0.5rem);
+    }
+
+    .close-button {
+        order: 1;
+    }
+
+    .actions {
+        order: 2;
+        flex: 1 1 100%;
+        justify-content: flex-end;
+    }
+}
+
+/*
+ * 帯が出ているあいだは、アラート（Google ドライブへの保存中・保存済みの知らせなど）を
+ * 帯の下に出す (Issue #4358)。上流の .alerts-container は margin-top: 53px（PC のメニューバーの下）で、
+ * スマホでは帯（top 8px）と重なる。帯の下端は MobileModeNotice が CSS の変数に入れる。
+ * 帯が無いとき（閉じた・PC の画面）は印が無いので、いまの位置のまま。
+ */
+:global(body.smalruby-mobile-notice-visible [class*='gui_alerts-container']) {
+    margin-top: max(53px, calc(var(--smalruby-mobile-notice-bottom, 60px) + 8px));
+}
+
 .actions {
     display: flex;
     align-items: center;
