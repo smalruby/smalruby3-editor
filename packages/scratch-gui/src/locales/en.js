@@ -16,6 +16,16 @@ export default {
     'gui.computerFile.needsPermission': 'Click to allow saving to the file and save the project.',
     'gui.computerFile.openRetry':
         'Could not open the window to choose a file. Click "Load from your computer" again.',
+    'gui.computerFile.autoSaveConflictMobile':
+        'The file was changed somewhere else (in another tab or app), so automatic saving has stopped. To overwrite the file, use "Save" in the menu (☰). To keep both, use "Save As...".',
+    'gui.computerFile.autoSaveMissingMobile':
+        'The file was not found (it may have been moved, renamed or deleted), so automatic saving has stopped. Use "Save As..." in the menu (☰) to save the project.',
+    'gui.computerFile.autoSaveFailedMobile':
+        'Could not save the project to the file, so automatic saving has stopped. Your project has not been saved yet. Use "Save" in the menu (☰) to try again, or use "Save As...".',
+    'gui.computerFile.openRetryMobile':
+        'Could not open the window to choose a file. Tap "Device" under "Open from" in the menu (☰) again.',
+    'gui.computerFile.writeBlockedMobile':
+        'This computer does not allow saving directly to files, so the project will be downloaded instead. From now on, "Save" and "Save As..." in the menu (☰) download the project in this browser.',
     'gui.computerFile.autoSaveStopped': 'Automatic saving has stopped. Click to save the project now.',
     'gui.computerFile.overwriteTitle': 'Overwrite the file',
     'gui.computerFile.overwriteButton': 'Overwrite',

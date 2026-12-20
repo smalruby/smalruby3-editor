@@ -64,12 +64,52 @@ const messages = defineMessages({
         description:
             'Shown when the file chooser was blocked or failed and the browser did not show the other file chooser',
     },
+    // スマホの画面（MobileGui）の文（#4387）。ドロワー（☰）には「直ちに保存」「コンピューターに保存する」
+    // 「コンピューターから読み込む」が無いので、ドロワーにある項目の名前を指す
+    autoSaveConflictMobile: {
+        id: 'gui.computerFile.autoSaveConflictMobile',
+        defaultMessage:
+            'The file was changed somewhere else (in another tab or app), so automatic saving has stopped. To overwrite the file, use "Save" in the menu (☰). To keep both, use "Save As...".',
+        description: 'autoSaveConflict on the small screen, naming the items of the mobile drawer',
+    },
+    autoSaveMissingMobile: {
+        id: 'gui.computerFile.autoSaveMissingMobile',
+        defaultMessage:
+            'The file was not found (it may have been moved, renamed or deleted), so automatic saving has stopped. Use "Save As..." in the menu (☰) to save the project.',
+        description: 'autoSaveMissing on the small screen, naming the items of the mobile drawer',
+    },
+    autoSaveFailedMobile: {
+        id: 'gui.computerFile.autoSaveFailedMobile',
+        defaultMessage:
+            'Could not save the project to the file, so automatic saving has stopped. Your project has not been saved yet. Use "Save" in the menu (☰) to try again, or use "Save As...".',
+        description: 'autoSaveFailed on the small screen, naming the items of the mobile drawer',
+    },
+    openRetryMobile: {
+        id: 'gui.computerFile.openRetryMobile',
+        defaultMessage:
+            'Could not open the window to choose a file. Tap "Device" under "Open from" in the menu (☰) again.',
+        description: 'openRetry on the small screen, naming the items of the mobile drawer',
+    },
+    writeBlockedMobile: {
+        id: 'gui.computerFile.writeBlockedMobile',
+        defaultMessage:
+            'This computer does not allow saving directly to files, so the project will be downloaded instead. From now on, "Save" and "Save As..." in the menu (☰) download the project in this browser.',
+        description: 'writeBlocked on the small screen, naming the items of the mobile drawer',
+    },
     autoSaveStopped: {
         id: 'gui.computerFile.autoSaveStopped',
         defaultMessage: 'Automatic saving has stopped. Click to save the project now.',
         description: 'Tooltip of the Save directly button after automatic saving to a computer file stopped',
     },
 });
+
+/**
+ * 知らせの文を、画面に合わせて選ぶ（#4387）。スマホの画面の文があればそれを、無ければ PC の画面と同じ文を返す。
+ * @param {string} name - 知らせの名前（computerFileMessages のキー）。
+ * @param {boolean} isMobile - スマホの画面（MobileGui）か。
+ * @returns {object} react-intl のメッセージ。
+ */
+const computerFileAlertMessage = (name, isMobile) => (isMobile && messages[`${name}Mobile`]) || messages[name];
 
 /**
  * 使う窓（テストで差しかえる）。
@@ -308,6 +348,7 @@ const requestWritePermission = async (handle) => {
 export {
     canUseFileSystemAccess,
     checkWritePermission,
+    computerFileAlertMessage,
     hasUserActivation,
     isBlockedError,
     isSb3FileName,

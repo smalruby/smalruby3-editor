@@ -78,6 +78,18 @@ upstream のファイルを変える理由は [ADR 0009](../adr/0009-open-and-sa
 | ファイルに書けなかった | `computerFileSaveFailed` | `computer-file-alert-save-failed` |
 | 読み込むの選ぶ画面が止められた・失敗し、`<input>` の画面も出せなかった | `computerFileOpenRetry` | `computer-file-alert-open-retry` |
 
+スマホの画面（`MobileGui`）では、メニューバーの「直ちに保存」「コンピューターに保存する」「コンピューターから読み込む」が無いので、
+押す先の名前を出す知らせ（自動保存を止めた `conflict`・`missing`・`failed`、読み込むの押しなおし、書きこみを止めた端末の知らせ）は、ドロワー（メニュー ☰）にある項目の名前を指す文に差しかえる
+（`components/computer-file-alert-text/`。スマホの画面かは `ResponsiveGui` と同じ `lib/use-is-mobile-gui.js` で決める）。PC の画面の文は変えない。
+
+| 知らせ | PC の画面 | スマホの画面 |
+|---|---|---|
+| ほかで変わったので自動保存を止めた | 上書きは「直ちに保存」、両方を残すは「コンピューターに保存する」 | 上書きはメニュー（☰）の「保存」、両方を残すは「名前をつけて保存...」 |
+| 見つからないので自動保存を止めた | 「コンピューターに保存する」で保存 | メニュー（☰）の「名前をつけて保存...」で保存 |
+| 書けなかったので自動保存を止めた | 「直ちに保存」でもう一度、または「コンピューターに保存する」 | メニュー（☰）の「保存」でもう一度、または「名前をつけて保存...」 |
+| 読み込むの押しなおし | もう一度「コンピューターから読み込む」 | もう一度メニュー（☰）の「次から開く」の「デバイス」 |
+| 書きこみを止めた端末（表示モードを「スマホ」にした PC や、狭い窓でも出る） | これからも「コンピューターに保存する」でダウンロード | これからもメニュー（☰）の「保存」と「名前をつけて保存...」でダウンロード |
+
 確認のダイアログの `data-testid` は `computer-file-overwrite-dialog`（本文）・`-cancel`・`-overwrite`。
 
 | ほかで変わったので自動保存を止めた（注意のアラート） | ファイルの上書き（確認のダイアログ） |
@@ -255,6 +267,8 @@ upstream のファイルを変える理由は [ADR 0009](../adr/0009-open-and-sa
 | `packages/scratch-gui/src/containers/computer-file-auto-save.jsx` | 自動保存をつなぐ（Ruby を画面を出さずにブロックへ変えてから書く。何も描かない。`gui.jsx` に置く） |
 | `packages/scratch-gui/src/lib/computer-file-prompts.js` | 知らせと問いを画面の受け手に渡す（知らせの種類 → アラートの id。受け手がいなければ何も出さず、上書きもしない） |
 | `packages/scratch-gui/src/containers/computer-file-prompts.jsx` | 知らせ（注意のアラート）と上書きの問い（確認のダイアログ）の受け手。`gui.jsx` に置く |
+| `packages/scratch-gui/src/components/computer-file-alert-text/` | 知らせ（注意のアラート）の文。スマホの画面では、ドロワーにある項目の名前を指す文に差しかえる（`computerFileAlertMessage`） |
+| `packages/scratch-gui/src/lib/use-is-mobile-gui.js` | いまスマホの画面（`MobileGui`）かを返す hook（`ResponsiveGui` と知らせの文が同じ判断を使う） |
 | `packages/scratch-gui/src/components/computer-file-overwrite-dialog/` | 上書きしますか の確認のダイアログ |
 | `packages/scratch-gui/src/containers/computer-file-save-status.jsx` | メニューバーの右の「直ちに保存」・「保存中」「保存されました」（`menu-bar.jsx` に置く） |
 | `packages/scratch-gui/src/lib/project-loader-utils.js` | 読み込みに失敗して前の作品に戻したら、保存先も前に戻す。前の作品にも戻せなかったら、パソコンのファイルも Google ドライブも外す |
