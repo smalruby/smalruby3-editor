@@ -15,6 +15,7 @@ import {
     assignableCourses,
     courseChallengeCounts,
     courseEquipment,
+    courseUsesGenai,
     pickerCourses,
 } from '../../lib/classroom-course-picker.js';
 import { COURSES, courseAudienceLabel, courseCategoryMessage } from '../../lib/lessons/courses.js';
@@ -76,6 +77,12 @@ const messages = defineMessages({
         description: 'Assignment editor: the course needs an AkaDako board',
         id: 'gui.classroom.lessonCourses.equipment.akadako',
     },
+    genai: {
+        defaultMessage: 'Uses generative AI',
+        description:
+            'Assignment editor: the course uses "Ask generative AI" (the class must be set to use generative AI)',
+        id: 'gui.classroom.lessonCourses.genai',
+    },
     empty: {
         defaultMessage: 'No course matches. Choose "All" to see every course.',
         description: 'Assignment editor: no course matches the chips',
@@ -133,6 +140,7 @@ const LessonCoursePicker = ({ disabled, label, noneLabel, selectedId, unknownLab
         [
             courseAudienceLabel(course, intl),
             ...courseEquipment(course).map((key) => intl.formatMessage(messages[key])),
+            courseUsesGenai(course) && intl.formatMessage(messages.genai),
         ]
             .filter(Boolean)
             .join('・');

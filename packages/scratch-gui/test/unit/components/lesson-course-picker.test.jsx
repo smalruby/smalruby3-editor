@@ -39,6 +39,13 @@ describe('コースの一覧（#2794）', () => {
         expect(getByTestId('classroom-lesson-course-kyou-kara-programmer')).not.toHaveTextContent('が要る');
     });
 
+    test('「AI に相談してつくろう」の行に「生成AI を使う」を出す。ほかのコースには出さない（#4357）', () => {
+        const { getByTestId } = renderField(null);
+        expect(getByTestId('classroom-lesson-course-ai-ni-soudan-shite-tsukurou')).toHaveTextContent('生成AI を使う');
+        expect(getByTestId('classroom-lesson-course-ai-ni-miwakesaseyou')).not.toHaveTextContent('生成AI を使う');
+        expect(getByTestId('classroom-lesson-course-jidou-sensor-motor')).not.toHaveTextContent('生成AI を使う');
+    });
+
     test('対象とカテゴリのチップで絞る', () => {
         const { getByTestId } = renderField(null);
         fireEvent.click(getByTestId('classroom-lesson-course-audience-elementary-middle'));
