@@ -309,6 +309,12 @@ async function unmergedFiles(cwd, exec) {
  * env AUTOPILOT_CLAUDE_CMD が最優先（従来互換・その場合は worktree 内のプロンプトを使う）。無ければ
  * settings からフェーズ別に組み立て、スナップショットのプロンプトを --add-dir で許可して使う
  * （checkout のブランチ切り替えに非依存）。
+ * ホストへの頼み（`assist.kind:"host"`・#4239）の指示書の置き場（共有の checkout の `notes/host-handoff/`）は、
+ * worktree の外だが `--add-dir` に足さない。`--permission-mode auto` の worker で、Write ツール・Bash の
+ * リダイレクトでの書きこみと `rm -rf` でのディレクトリごとの削除が、確認なしで通ることを確かめた（#4245）。
+ * ただし auto の classifier の判断は文脈で変わりうる（確かめたのは「確かめる」Issue の worker）。本物の頼みで
+ * 確認が出たら（worker は blocked になり人間を待つ）、そのときに `extraDirs` へ足す。
+ * すべての worker に共有の checkout の一部を足すと書ける範囲が広がるので、止まると分かるまでは足さない。
  * @returns {{command: string, promptDir: string|undefined}}
  */
 function workerCommand(cfg, phase, cwd) {
@@ -1743,6 +1749,18 @@ async function dispatchInScope(item, cfg, state, log) {
         const answersFile = monitorAnswers.deliverMonitorAnswers(item.issue, cwd, state);
         env.AUTOPILOT_ANSWERS_FILE = answersFile || '';
         if (answersFile) log(`#${item.issue}: monitor answers -> ${answersFile}`);
+        // address-review には、落ちた CI のまとめ（check-run の output・注釈・落ちた段）を渡す（#4258）。
+        // worker はログの本文を取れないので、daemon が読める情報を先に集めて置く。失敗しても worker は起こす
+        let ciFailuresFile = null;
+        if (phase === 'address-review' && pr) {
+            try {
+                ciFailuresFile = await project.deliverCiFailures(cfg.repo, pr, cwd, item.issue, await project.readToken());
+            } catch (e) {
+                log(`#${item.issue}: 落ちた CI のまとめに失敗（続ける）: ${sanitizeForSurface(e.message || '')}`);
+            }
+        }
+        env.AUTOPILOT_CI_FAILURES_FILE = ciFailuresFile || '';
+        if (ciFailuresFile) log(`#${item.issue}: CI failures -> ${ciFailuresFile}`);
         const { command, promptDir } = workerCommand(cfg, phase, cwd);
         log(`#${item.issue}: run ${phase} (${meta.skill})`);
         const res = await runPhase({
