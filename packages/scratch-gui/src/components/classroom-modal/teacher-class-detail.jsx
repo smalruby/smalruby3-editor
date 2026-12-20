@@ -835,7 +835,7 @@ const TeacherClassDetail = ({
                             {retentionExpired ? null : (
                                 <span className={styles.expiresAtDate}>
                                     <FormattedMessage
-                                        defaultMessage="Kept until: {date}"
+                                        defaultMessage="Kept until {date}"
                                         description="Retention deadline in assignment detail"
                                         id="gui.classroom.teacherDetail.expiresAt"
                                         values={{ date: expiresAtLabel }}

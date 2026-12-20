@@ -1000,7 +1000,7 @@ export default {
     'gui.classroom.statusIcon.occupied': 'In use',
     'gui.classroom.teacherDetail.assignmentNameLabel': 'Assignment Name',
     'gui.classroom.teacherDetail.seatNumber': 'Seat {number}',
-    'gui.classroom.teacherDetail.expiresAt': 'Kept until: {date}',
+    'gui.classroom.teacherDetail.expiresAt': 'Kept until {date}',
     'gui.classroom.teacherDetail.retentionExpiredInline':
         'Past retention date ({date}). It will be deleted automatically soon.',
     'gui.classroom.teacherDetail.assignmentNameSaveHint': 'Press Enter or click outside the field to save',

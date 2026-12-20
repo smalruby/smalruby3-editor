@@ -268,7 +268,7 @@ describe('TeacherClassDetail — retention banner (issue #1052)', () => {
         expect(banner.textContent).not.toContain('Once the deadline passes');
         expect(banner.textContent).toContain('Past retention date');
         expect(banner.querySelector('[data-icon="hourglass"]')).toBeInTheDocument();
-        // The future-tense "Kept until: {date}" is not shown next to a passed date.
+        // The future-tense "Kept until {date}" is not shown next to a passed date.
         expect(line.textContent).not.toContain('Kept until');
         // The submissions can still be read until the TTL removes them, so download stays.
         fireEvent.click(byTestId('classroom-retention-banner-download'));
@@ -283,6 +283,14 @@ describe('TeacherClassDetail — retention banner (issue #1052)', () => {
             </IntlProvider>,
         );
         expect(byTestId('classroom-detail-expires-at').textContent).toContain('2027/3/5');
+    });
+
+    test('the en deadline reads "Kept until {date}" without a colon, like the board (#4362)', () => {
+        const expiresAt = '2027-03-05T12:00:00.000Z';
+        renderDetail({ selectedClassroom: classroom({ expiresAt }) });
+        const line = byTestId('classroom-detail-expires-at');
+        expect(line.textContent).toContain('Kept until 3/5/2027');
+        expect(line.textContent).not.toContain('Kept until:');
     });
 
     test('共有推奨バナー (#1106): フラグ + 中身ありのときだけ出て CTA が動く', () => {

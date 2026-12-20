@@ -369,6 +369,7 @@ const formatShortDate = (intl, iso) => intl.formatDate(new Date(iso), { month: '
 // 開いた中の保存期限の 1 行は、課題詳細と同じ文なので、課題詳細と同じ年つきの書式（画面の言葉に従う）で書く
 // （#4138）。期限まで 8 日より先の灰色の 1 行も、年をまたぐ期限の年が読めるように同じ書式にする（#4193）。
 // アーカイブ済みの行の保存期限も同じ書式にする（ブラウザの言葉の toLocaleDateString に従わない）。
+// ［ストリーム］の保存期限カードの「次の保存期限」も同じ書式にする（#4362）。
 // 閉じた行の札は幅が狭いので formatShortDate の月/日のまま。
 const formatRetentionDate = (intl, iso) => intl.formatDate(new Date(iso));
 // A lesson date key (`YYYY-MM-DD`, the user's time zone) as「11/5」. Read as local midnight, so
@@ -1479,7 +1480,8 @@ const RetentionCard = ({ onOpen, retention }) => {
                                 values={{
                                     name:
                                         retention.next.classroom.assignmentName || retention.next.classroom.className,
-                                    date: formatShortDate(intl, retention.next.classroom.expiresAt),
+                                    // 次の保存期限は何か月も先のことがあるので、［授業］の行と同じ年つきにする（#4362）。
+                                    date: formatRetentionDate(intl, retention.next.classroom.expiresAt),
                                 }}
                             />
                         </p>
