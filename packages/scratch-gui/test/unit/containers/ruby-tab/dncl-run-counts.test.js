@@ -500,7 +500,7 @@ describe('DnclRunCounts', () => {
             expect(view.stepping).toBe(true);
         });
 
-        test('waits when the next block is on another line, or a loop checks again', () => {
+        test('waits when the next block is on another line, or after a loop checked its condition', () => {
             const { view, trace, run } = setup({
                 extraBlocks: { change2: { id: 'change2', opcode: 'data_setvariableto', parent: 'repeat' } },
             });
