@@ -10,8 +10,10 @@ const { fillInRubyProgram } = rubyHelper;
 const uri = path.resolve(__dirname, '../../build/index.html');
 
 // Start in the usual mode whatever the test before left (`rubyMode=ruby`; a retried test starts after
-// one that wrote in Japanese).
-const START_URI = `${uri}?locale=ja&rubyMode=ruby`;
+// one that wrote in Japanese). The Ruby `x = 3` is "set x to 3", which the Japanese cannot write, and
+// would keep the Japanese tab from being pressed in the tests after (lib/japanese-tab-lock.js): these
+// tests are not of that lock (`japanese_tab_lock_minutes=0`).
+const START_URI = `${uri}?locale=ja&rubyMode=ruby&japanese_tab_lock_minutes=0`;
 
 const getMonacoLanguage = (d) =>
     d.executeScript('return window.monacoEditor && window.monacoEditor.getModel().getLanguageId()');

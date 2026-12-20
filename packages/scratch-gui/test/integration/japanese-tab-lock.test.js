@@ -36,8 +36,8 @@ const clearTimes = (d) =>
 describe('Japanese tab lock', () => {
     let driver;
 
-    beforeAll(() => {
-        driver = getDriver();
+    beforeAll(async () => {
+        driver = await getDriver();
     });
 
     afterAll(async () => {

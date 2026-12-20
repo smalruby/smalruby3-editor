@@ -97,10 +97,10 @@ import {selectHandyFeaturesShown, selectPaletteToggleShown} from '../reducers/te
 // === Smalruby: End of textbook layout ===
 // === Smalruby: Start of stale block delete event guard ===
 import {createStaleBlockDeleteGuard} from '../lib/stale-block-delete-guard';
+// === Smalruby: End of stale block delete event guard ===
 // === Smalruby: Start of Japanese tab lock ===
 import {createJapaneseUnusableBlockListener} from '../lib/japanese-tab-lock.js';
 // === Smalruby: End of Japanese tab lock ===
-// === Smalruby: End of stale block delete event guard ===
 
 const addFunctionListener = (object, property, callback) => {
     const oldFn = object[property];

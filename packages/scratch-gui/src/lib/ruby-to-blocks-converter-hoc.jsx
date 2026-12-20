@@ -182,11 +182,7 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
                     if (!this.props.dnclMode) emitRubyEditApplied(this.props.vm);
                     // A command of the Ruby tab that the Japanese cannot write locks the Japanese tab
                     // for a while (lib/japanese-tab-lock.js)
-                    if (
-                        !this.props.dnclMode &&
-                        converter._context &&
-                        hasJapaneseUnusableBlocks(converter._context.blocks)
-                    ) {
+                    if (!this.props.dnclMode && hasJapaneseUnusableBlocks(converter.blocks)) {
                         markJapaneseUnusable();
                     }
                     return applied;

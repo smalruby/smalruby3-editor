@@ -75,8 +75,9 @@ const readTime = (key) => {
     const store = storage();
     if (!store) return null;
     try {
-        const value = Number(store.getItem(key));
-        return store.getItem(key) !== null && Number.isFinite(value) ? value : null;
+        const item = store.getItem(key);
+        const value = Number(item);
+        return item !== null && Number.isFinite(value) ? value : null;
     } catch (_e) {
         return null;
     }
