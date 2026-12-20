@@ -236,9 +236,8 @@ export default {
     'gui.textbookLayout.handyFeaturesLocked': 'You cannot turn this off while the backpack has something in it.',
     'gui.japaneseTabLock.locked': 'You cannot use the Japanese tab now',
     'gui.japaneseTabLock.switchAnyway': 'Use it anyway',
-    'gui.textbookLayout.resetDisplayKeptForBackpack':
-        'The look was not put back, because the backpack has something in it. Empty the backpack first.',
     'gui.textbookLayout.joinClassroom': 'Join a class...',
+    'gui.textbookLayout.resetDisplayLocked': 'You cannot put the look back while the backpack has something in it.',
     'gui.textbookLayout.resetDisplay': 'Put the look back to the start',
     'gui.textbookLayout.resetConfirm':
         'Put the look of the editor back to the first screen? Your work is kept. The language, colors, Ruby version, stage size and handy features go back to the start.',

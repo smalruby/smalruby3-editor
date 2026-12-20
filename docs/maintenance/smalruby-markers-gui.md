@@ -238,7 +238,6 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/lib/alerts/index.jsx` | classroom session expired alert | クラスルームのセッション失効アラートの定義 |
 | `src/lib/alerts/index.jsx` | Smalrubot S1 renamed alert | 移行期間の前の名前のカード（スモウルボットS1）を選んだときの、名前が変わったことの知らせ（`smalrubotS1Renamed`。2027-11-30 の期限のあとに消す） |
 | `src/lib/alerts/index.jsx` | studuino mode japanese alert | Studuino モード（書きこんで動かす）と日本語モードが重なったときの知らせ（`studuinoJapaneseUnavailable`。`containers/studuino-japanese-guard.jsx` が出す・`docs/studuino-mode/README.md`） |
-| `src/lib/alerts/index.jsx` | reset display kept for backpack alert | バックパックに中身があるので「表示を最初に戻す」で戻さなかったときのお知らせ（`resetDisplayKeptForBackpack`。`lib/reset-display.js` が出す・`docs/design-system/textbook-layout.md`） |
 | `src/lib/alerts/index.jsx` | computer file alerts | パソコンのファイルの保存の知らせ（自動保存を止めた・書きこみを止めた端末でダウンロードにした・書けなかった。`computerFile*`。注意・閉じるボタン・時間では消さない）。`computerFileMessages` の import と、置きかえ合う id の一覧（`containers/computer-file-auto-save.jsx`・`containers/computer-file-prompts.jsx` が出す・`docs/computer-file/README.md`） |
 | `src/components/alerts/alert.jsx` | classroom session expired | セッション失効アラートの表示側 |
 | `src/containers/alert.jsx` | classroom session expired | セッション失効アラートのコンテナ側（3 ペア） |

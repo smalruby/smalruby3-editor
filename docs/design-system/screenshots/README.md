@@ -10,8 +10,7 @@
 |---|---|
 | `0101-menu-bar.png` | メニューバー（「レッスン」「クラス」はスモウルビーの追加。「設定」の中身もスモウルビーで変えている。[`../menu-bar.md`](../menu-bar.md)） |
 | `0102-menu-file.png` | ファイルのメニュー（[`../components/menus.md`](../components/menus.md)） |
-| `0103-settings-handy-features-locked.png` | 設定のメニュー（バックパックに中身があるあいだ。「便利な機能を使ってみる」は非活性で、ホバーのツールチップで理由を出す。1300×600 で撮った。[`../textbook-layout.md`](../textbook-layout.md)） |
-| `0104-reset-display-kept-for-backpack.png` | 「表示を最初に戻す」を押したが、バックパックに中身があるので戻さなかったときのお知らせ（青。1300×600 で撮った。[`../textbook-layout.md`](../textbook-layout.md)） |
+| `0103-settings-handy-features-locked.png` | 設定のメニュー（バックパックに中身があるあいだ。「便利な機能を使ってみる」と「表示を最初に戻す」は非活性で、ホバーのツールチップで理由を出す。1300×600 で撮った。[`../textbook-layout.md`](../textbook-layout.md)） |
 | `0201-code-tab-1366x1024.png` | コードタブの画面全体（Ruby タブはスモウルビーの追加） |
 | `0202-stage-header.png` | ステージの上の段（「大」のステージ。大きさのボタンの真ん中「中」はスモウルビーの追加。[`../code-tab.md`](../code-tab.md)） |
 | `0203-target-pane.png` | スプライトの情報・スプライトの一覧・ステージの欄（「大」のステージ。[`../code-tab.md`](../code-tab.md)） |

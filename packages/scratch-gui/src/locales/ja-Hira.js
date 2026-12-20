@@ -247,9 +247,8 @@ export default {
     'gui.textbookLayout.handyFeaturesLocked': 'バックパックになかみがあるあいだは、きりにできません。',
     'gui.japaneseTabLock.locked': 'いまは にほんごタブは つかえません',
     'gui.japaneseTabLock.switchAnyway': 'それでも つかう',
-    'gui.textbookLayout.resetDisplayKeptForBackpack':
-        'バックパックになかみがあるので、ひょうじをさいしょにもどしませんでした。もどすときは、さきにバックパックをからにしてください。',
     'gui.textbookLayout.joinClassroom': 'クラスにさんか...',
+    'gui.textbookLayout.resetDisplayLocked': 'バックパックになかみがあるあいだは、もどせません。',
     'gui.textbookLayout.resetDisplay': 'ひょうじをさいしょにもどす',
     'gui.textbookLayout.resetConfirm':
         'ひょうじをさいしょのがめんにもどしますか？ さくひんはそのままのこります。げんご・いろ・ルビーのバージョン・ステージのおおきさ・べんりなきのうがさいしょにもどります。',

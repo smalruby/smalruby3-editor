@@ -239,9 +239,8 @@ export default {
     'gui.textbookLayout.handyFeaturesLocked': 'バックパックに中身があるあいだは切にできません。',
     'gui.japaneseTabLock.locked': '今は日本語タブは使えません',
     'gui.japaneseTabLock.switchAnyway': 'それでも使う',
-    'gui.textbookLayout.resetDisplayKeptForBackpack':
-        'バックパックに中身があるので、表示を最初に戻しませんでした。戻すときは、先にバックパックを空にしてください。',
     'gui.textbookLayout.joinClassroom': 'クラスに参加...',
+    'gui.textbookLayout.resetDisplayLocked': 'バックパックに中身があるあいだは戻せません。',
     'gui.textbookLayout.resetDisplay': '表示を最初に戻す',
     'gui.textbookLayout.resetConfirm':
         '表示を最初の画面に戻しますか？ 作品はそのまま残ります。言語・色・ルビーのバージョン・ステージの大きさ・便利な機能が最初に戻ります。',

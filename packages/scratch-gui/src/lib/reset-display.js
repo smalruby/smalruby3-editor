@@ -2,8 +2,8 @@
 //
 // 「表示を最初に戻す」: 教科書の画面と違って困った人が、ひとつの操作で最初の画面に戻せるようにする。
 // 作品・クラスの記録・ログインは消さない。表示の設定だけを戻す（docs/design-system/textbook-layout.md）。
-// バックパックに中身があるあいだは戻さず、お知らせ（青）を出す（戻すと便利な機能が切になり、中身が見えなくなるため）。
-import { showStandardAlert } from '../reducers/alerts.js';
+// バックパックに中身があるあいだは戻さない（戻すと便利な機能が切になり、中身が見えなくなるため）。
+// そのあいだ、設定のメニューとドロワーの項目は押せない形になるので、お知らせは出さない。
 import { selectLocale } from '../reducers/locales.js';
 import { showPalette } from '../reducers/palette-visibility.js';
 import { updateRubyFontSize } from '../reducers/ruby-code.js';
@@ -32,27 +32,15 @@ const DEFAULT_RUBY_FONT_SIZE = 16;
  */
 const DISPLAY_STORAGE_KEYS = ['smalruby:rubyFontSize', 'smalruby:commandListOpen'];
 
-/** The notice shown when the look is kept because the backpack has something in it. */
-const RESET_KEPT_FOR_BACKPACK_ALERT_ID = 'resetDisplayKeptForBackpack';
-
-/**
- * Tell that the look is kept, because the backpack has something in it.
- * @param {Function} dispatch - The redux dispatch.
- */
-const showResetKeptForBackpack = (dispatch) => dispatch(showStandardAlert(RESET_KEPT_FOR_BACKPACK_ALERT_ID));
-
 /**
  * Put the look of the editor back to the first screen. While the backpack has
- * something in it, keep the look and show a notice instead.
+ * something in it, keep the look (the items that call this cannot be pressed then).
  * @param {Function} dispatch - The redux dispatch.
  * @param {string} locale - The language to show, from the browser (detectLocale).
  * @returns {boolean} true when the look was put back.
  */
 const resetDisplay = (dispatch, locale) => {
-    if (readBackpackHasContents()) {
-        showResetKeptForBackpack(dispatch);
-        return false;
-    }
+    if (readBackpackHasContents()) return false;
     try {
         persistColorMode(DEFAULT_MODE);
         persistTheme(DEFAULT_THEME);
@@ -76,4 +64,4 @@ const resetDisplay = (dispatch, locale) => {
     return true;
 };
 
-export { resetDisplay, showResetKeptForBackpack, DISPLAY_STORAGE_KEYS, RESET_KEPT_FOR_BACKPACK_ALERT_ID };
+export { resetDisplay, DISPLAY_STORAGE_KEYS };

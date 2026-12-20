@@ -82,10 +82,12 @@ describe('TextbookSettingsItems', () => {
 
     test('marks nothing as disabled while the backpack is empty', () => {
         const { container } = renderItems({ handyFeatures: true, classroomUsed: true });
-        const li = byTestId(container, 'settings-handy-features').closest('li');
-        expect(li.hasAttribute('aria-disabled')).toBe(false);
-        expect(li.hasAttribute('title')).toBe(false);
-        expect(li.className).not.toMatch(/disabled/);
+        ['settings-handy-features', 'settings-reset-display'].forEach((id) => {
+            const li = byTestId(container, id).closest('li');
+            expect(li.hasAttribute('aria-disabled')).toBe(false);
+            expect(li.hasAttribute('title')).toBe(false);
+            expect(li.className).not.toMatch(/disabled/);
+        });
     });
 
     describe('while the backpack has something in it', () => {
@@ -109,16 +111,21 @@ describe('TextbookSettingsItems', () => {
             expect(onClickSettingsButton).not.toHaveBeenCalled();
         });
 
-        test('does not put the look back, and tells it with a notice', () => {
+        test('greys out putting the look back, tells why on hover, and shows no notice', () => {
             const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
-            const { container, store, types } = renderItems(locked);
-            fireEvent.click(byTestId(container, 'settings-reset-display'));
+            const { container, store, types, onRequestClose, onClickSettingsButton } = renderItems(locked);
+            const item = byTestId(container, 'settings-reset-display');
+            const li = item.closest('li');
+            expect(li.getAttribute('aria-disabled')).toBe('true');
+            expect(li.getAttribute('title')).toBe('You cannot put the look back while the backpack has something in it.');
+            expect(li.className).toMatch(/disabled/);
+            fireEvent.click(item);
             expect(confirm).not.toHaveBeenCalled();
             expect(types()).not.toContain('scratch-gui/StageSize/SET_STAGE_SIZE');
-            expect(store.getActions()).toContainEqual({
-                type: 'scratch-gui/alerts/SHOW_ALERT',
-                alertId: 'resetDisplayKeptForBackpack',
-            });
+            expect(types()).not.toContain('scratch-gui/alerts/SHOW_ALERT');
+            expect(store.getActions()).toEqual([]);
+            expect(onRequestClose).not.toHaveBeenCalled();
+            expect(onClickSettingsButton).not.toHaveBeenCalled();
         });
     });
 });

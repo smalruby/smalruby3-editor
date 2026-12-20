@@ -18,7 +18,7 @@ import {
     mergeMenuLessonsProps,
     openMenuLessonsLibrary,
 } from '../../lib/lessons/open-lessons-library.js';
-import { resetDisplay, showResetKeptForBackpack } from '../../lib/reset-display.js';
+import { resetDisplay } from '../../lib/reset-display.js';
 import { isRubyV2Comment } from '../../lib/ruby-markers.js';
 import { decideSaveShortcut, SAVE_TO_GOOGLE_DRIVE } from '../../lib/save-shortcut';
 import { getSaveTargetController } from '../../lib/save-target';
@@ -279,7 +279,6 @@ const hasV2Features = (vm) => {
  * @param {string[]} [props.supportedLocales] - 表示を最初に戻すときに選べる言語 (Redux)
  * @param {Function} props.onToggleHandyFeatures - 便利な機能を入・切にする
  * @param {Function} props.onResetDisplay - 表示を最初に戻す (引数は supportedLocales)
- * @param {Function} props.onResetKeptForBackpack - 戻さなかったことをお知らせで知らせる
  * @param {object} props.intl - react-intl
  * @returns {JSX.Element|null} portal 経由で body 直下にレンダリング
  */
@@ -314,7 +313,6 @@ const MobileDrawerComponent = ({
     supportedLocales,
     onToggleHandyFeatures,
     onResetDisplay,
-    onResetKeptForBackpack,
     intl,
 }) => {
     const [expandedSet, setExpandedSet] = useState(() => new Set());
@@ -469,7 +467,7 @@ const MobileDrawerComponent = ({
     }, [onClose]);
 
     // 「便利な機能を使ってみる」と「表示を最初に戻す」は、PC の設定のメニュー（textbook-settings-items.jsx）と
-    // 同じ判定にする: バックパックに中身があるあいだは、切りかえを非活性にし、戻さずにお知らせを出す。
+    // 同じ判定にする: バックパックに中身があるあいだは、どちらも非活性にする（お知らせは出さない）。
     // 押したらドロワーを閉じて、変わった画面を見せる（押せないあいだは閉じない）。
     const handleClickHandyFeatures = useCallback(() => {
         if (handyFeaturesLocked) return;
@@ -477,15 +475,12 @@ const MobileDrawerComponent = ({
         onClose();
     }, [handyFeatures, handyFeaturesLocked, onToggleHandyFeatures, onClose]);
     const handleClickResetDisplay = useCallback(() => {
+        if (handyFeaturesLocked) return;
         onClose();
-        if (handyFeaturesLocked) {
-            onResetKeptForBackpack();
-            return;
-        }
         // eslint-disable-next-line no-alert
         if (!window.confirm(intl.formatMessage(textbookSettingsMessages.resetConfirm))) return;
         onResetDisplay(supportedLocales);
-    }, [handyFeaturesLocked, intl, onClose, onResetDisplay, onResetKeptForBackpack, supportedLocales]);
+    }, [handyFeaturesLocked, intl, onClose, onResetDisplay, supportedLocales]);
 
     if (typeof document === 'undefined') {
         return null;
@@ -820,9 +815,17 @@ const MobileDrawerComponent = ({
                             <li>
                                 <button
                                     type="button"
-                                    className={classNames(styles.menuItem, styles.indented)}
+                                    className={classNames(styles.menuItem, styles.indented, {
+                                        [styles.disabled]: handyFeaturesLocked,
+                                    })}
                                     onClick={handleClickResetDisplay}
                                     data-testid="mobile-drawer-reset-display"
+                                    {...(handyFeaturesLocked
+                                        ? {
+                                              'aria-disabled': true,
+                                              title: intl.formatMessage(textbookSettingsMessages.resetDisplayLocked),
+                                          }
+                                        : {})}
                                 >
                                     <FormattedMessage {...textbookSettingsMessages.resetDisplay} />
                                 </button>
@@ -974,7 +977,6 @@ MobileDrawerComponent.propTypes = {
     supportedLocales: PropTypes.arrayOf(PropTypes.string),
     onToggleHandyFeatures: PropTypes.func.isRequired,
     onResetDisplay: PropTypes.func.isRequired,
-    onResetKeptForBackpack: PropTypes.func.isRequired,
     intl: intlShape.isRequired,
 };
 
@@ -1012,7 +1014,6 @@ const mapDispatchToProps = (dispatch) => ({
     // PC の設定のメニューと同じく、切にしたらたたんだパレットを開く
     onToggleHandyFeatures: (on) => toggleHandyFeaturesActions(on).forEach(dispatch),
     onResetDisplay: (supportedLocales) => resetDisplay(dispatch, detectLocale(supportedLocales)),
-    onResetKeptForBackpack: () => showResetKeptForBackpack(dispatch),
 });
 
 const MobileDrawer = compose(

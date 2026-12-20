@@ -41,8 +41,7 @@ describe('reset-display', () => {
 
         expect(window.localStorage.getItem('smalruby:rubyVersion')).toBe('1');
         expect(window.localStorage.getItem('smalruby:handyFeatures')).toBe('true');
-        expect(dispatch.mock.calls.map(([action]) => action)).toEqual([
-            { type: 'scratch-gui/alerts/SHOW_ALERT', alertId: 'resetDisplayKeptForBackpack' },
-        ]);
+        // The item cannot be pressed then (textbook-settings-items.jsx), so no notice is shown either
+        expect(dispatch).not.toHaveBeenCalled();
     });
 });

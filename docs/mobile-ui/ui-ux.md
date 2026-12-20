@@ -283,7 +283,7 @@ PC のルビーツールバーには「スプライトを名前で検索」入�
 | Ruby バージョン切替                     | `mobile-drawer-ruby-version-${version}`           | Ruby v1 / v2                                                       |
 | クラス管理                              | `mobile-drawer-classroom-management`              | 教師モード (教師が認証済みのとき)                                  |
 | 便利な機能を使ってみる                  | `mobile-drawer-handy-features`                    | 「設定」の中。PC の設定のメニューと同じ入・切（✓）。バックパックに中身があるあいだは押せない（不透明度 0.5） |
-| 表示を最初に戻す                        | `mobile-drawer-reset-display`                     | 「設定」の中。PC と同じく確かめてから戻す。バックパックに中身があるあいだは戻さず、お知らせを出す |
+| 表示を最初に戻す                        | `mobile-drawer-reset-display`                     | 「設定」の中。PC と同じく確かめてから戻す。バックパックに中身があるあいだは非活性（押しても何も起きない・アラートは出さない） |
 | トグル系メニュー (アコーディオン)       | `mobile-drawer-toggle-${key}`                     | 言語 / Ruby version / その他 設定セクションの開閉                  |
 
 **設計意図**: PC `<MenuBar>` の機能を SP では **このドロワーに集約**。アコーディオン化することで、横幅 300px 弱でも縦に伸ばさず収まる構成にしてある。
