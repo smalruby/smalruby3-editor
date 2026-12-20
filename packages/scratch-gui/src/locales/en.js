@@ -710,7 +710,7 @@ export default {
     'gui.classroom.classList.reviewMore': '+{count} more',
     'gui.classroom.classList.create': 'Create a class',
     'gui.classroom.classList.yearLabel': '{year} school year',
-    'gui.classroom.classList.assignmentCount': '{count} assignments',
+    'gui.classroom.classList.assignmentCount': '{count, plural, one {# assignment} other {# assignments}}',
     'gui.classroom.classList.loadingAssignments': 'Loading assignments…',
     'gui.classroom.classForm.nameLabel': 'Class name (required)',
     'gui.classroom.classForm.namePlaceholder': 'e.g. Technology',

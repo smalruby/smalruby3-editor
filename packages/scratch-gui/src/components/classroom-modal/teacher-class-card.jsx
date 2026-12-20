@@ -145,7 +145,7 @@ const ClassCardSummary = ({ assignmentCount, id, intl, nextLine, studentCount })
             <span>
                 {intl.formatMessage(
                     {
-                        defaultMessage: '{count} assignments',
+                        defaultMessage: '{count, plural, one {# assignment} other {# assignments}}',
                         description: 'Assignment count on a class card',
                         id: 'gui.classroom.classList.assignmentCount',
                     },

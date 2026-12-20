@@ -781,6 +781,12 @@ describe('TeacherClassList — while loading (#3572)', () => {
         expect(byTestId('classroom-class-card-g1').querySelector('[aria-busy="true"]')).toBeNull();
     });
 
+    test('a class with one assignment says "1 assignment" in English (#4363)', () => {
+        renderList({ classrooms: [{ classroomId: 'c1', groupId: 'g1' }], classroomsLoaded: true });
+        expect(byTestId('classroom-class-summary-g1')).toHaveTextContent('1 assignment');
+        expect(byTestId('classroom-class-summary-g1')).not.toHaveTextContent('1 assignments');
+    });
+
     test('a class with assignments shows their count once they arrived', () => {
         renderList({ classroomsLoaded: true });
         expect(byTestId('classroom-class-summary-g1')).toHaveTextContent('2 assignments');
