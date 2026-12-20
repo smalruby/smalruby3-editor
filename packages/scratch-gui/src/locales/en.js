@@ -2549,6 +2549,12 @@ export default {
         '{expression}: there can be up to {limit} clones, and there are already {limit}. {stopped, select, yes {It stopped here.} other {It goes on without making a clone.}}',
     'gui.rubyRuntimeWarning.nameNotFound':
         '{expression}: {kind, select, message {no script receives the message {name}.} costume {there is no costume {name}.} backdrop {there is no backdrop {name}.} sound {there is no sound {name}.} other {there is no sprite {name}.}} {stopped, select, yes {It stopped here.} other {{result, select, none {It goes on without doing anything.} other {It goes on with {value}.}}}}',
+    'gui.rubyRuntimeWarning.hashKeyNotFound':
+        '{expression}: {name} has no key {key}. {stopped, select, yes {It stopped here.} other {It goes on with an empty value.}}',
+    'gui.rubyRuntimeWarning.notAHash':
+        '{expression}: no hash is put in {name} (put one in such as {name} = {example}). {stopped, select, yes {It stopped here.} other {It goes on with an empty value.}}',
+    'gui.rubyRuntimeWarning.hashLimit':
+        '{expression}: a hash can have up to {limit} keys. {name} already has {length} keys{stopped, select, yes {. It stopped here.} other {, so it goes on without adding {key}.}}',
     'gui.rubyRuntimeWarning.withNote': '{warning} {note}',
     'gui.rubyRuntimeWarnings.title': 'Runtime warnings',
     'gui.rubyRuntimeWarnings.none': 'No warnings.',
@@ -2572,6 +2578,9 @@ export default {
     'gui.rubyRuntimeWarning.rubyIndexTruncate':
         'In Ruby, a decimal index is rounded toward 0, so it is {name}[{index}].',
     'gui.rubyRuntimeWarning.rubyNoLimit': 'In Ruby, an array has no such limit.',
+    'gui.rubyRuntimeWarning.rubyNotAHash':
+        'In Ruby, a key used on a value that is not a hash (an array, a number, nil, ...) stops with TypeError or NoMethodError.',
+    'gui.rubyRuntimeWarning.rubyHashNoLimit': 'In Ruby, a hash has no such limit.',
     'gui.rubyRuntimeWarning.rubyZeroDivisionError':
         'In Ruby, {operation, select, mod {%} other {/}} of an integer by 0 stops with ZeroDivisionError.',
     'gui.rubyRuntimeWarning.rubyDecimalDivision':
@@ -2590,6 +2599,8 @@ export default {
     'gui.rubyRuntimeWarning.stoppedRubyGoesOn':
         'It stopped because "Stop on violation" is on: Ruby does not stop here.',
     'gui.rubyRuntimeWarning.stoppedIndexError': 'IndexError is what fetch of Ruby raises for an index out of range.',
+    'gui.rubyRuntimeWarning.stoppedKeyError':
+        'KeyError is what fetch of Ruby raises for a key that is not in the hash.',
     'gui.japaneseRightColumn.program': 'Program of {name}',
     'gui.japaneseRightColumn.stage': 'the stage',
     'gui.japaneseRightColumn.showTargets': 'See the sprites and backdrops',
