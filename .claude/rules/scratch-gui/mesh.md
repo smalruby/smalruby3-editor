@@ -147,7 +147,7 @@ node mesh-v2-classroom-binding.mjs           # コンテナ内: headless 既定�
 HEADLESS=false CHANNEL=chrome node mesh-v2-classroom-binding.mjs   # ホスト: 実 Chrome で目視
 ```
 
-- **コンテナ（devpod）は画面が無いので必ず headless で実行**。`xvfb-run` は使わない。headful で見たいときはホスト側で `HEADLESS=false CHANNEL=chrome`（`KEEP_OPEN=1` で終了後も開いたまま）。
+- **コンテナ（devcontainer）は画面が無いので必ず headless で実行**。`xvfb-run` は使わない。headful で見たいときはホスト側で `HEADLESS=false CHANNEL=chrome`（`KEEP_OPEN=1` で終了後も開いたまま）。
 - mesh の**ユニット/インテグレーション**回帰は `bin/dx`/コンテナ内で: `npm exec tap -- test/unit/mesh_service_v2*.js test/unit/extension_mesh_v2*.js` と `test/integration/extensions/mesh-v2-*.test.js`。
 
 ### 事前準備

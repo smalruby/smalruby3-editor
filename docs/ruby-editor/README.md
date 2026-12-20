@@ -97,8 +97,7 @@ Scratch に無い Ruby の考え方（ローカル変数・戻り値・ハッシ
 
 | ファイル | 役割 |
 |---|---|
-| `packages/scratch-gui/src/lib/prism-parser.js` | `@ruby/prism` (WebAssembly) ローダ、prism インスタンスのキャッシュ |
-| `packages/scratch-gui/src/lib/prism-integer-values.js` | 構文木の整数をソースの文字列から読み直す。`@ruby/prism` は 2^31 以上の整数を 32 ビットの符号つきで読んで負にするため（上流が直るまでの回避）。2^53 を超える整数は、いちばん近い数（Scratch の数は浮動小数点数）にする |
+| `packages/scratch-gui/src/lib/prism-parser.js` | `@ruby/prism` (WebAssembly) ローダ、prism インスタンスのキャッシュ。`@ruby/prism` 2.x の `parsePrism` はソースを UTF-8 のバイト列で受け取るので、文字列を `TextEncoder` でバイト列にして渡す（文字列を渡すと、エラーも無く空の構文木が返る）。prism は 2^32 以上と -2^31 以下の整数を BigInt で返すので、Number にする（BigInt は作品の JSON に入らない。2^53 を超える整数は、いちばん近い数） |
 | `packages/scratch-gui/src/lib/ruby-parser.js` | prism-parser を高レベル API でラップ |
 | `packages/scratch-gui/src/lib/ruby-to-blocks-converter/prism-error-translator.js` | prism の文法のエラーを、日本語の手がかりの文に置きかえる |
 | `packages/scratch-gui/src/lib/ruby-to-blocks-converter/missing-end-finder.js` | `end` が足りないとき、どの行の `do` / `if` / `while` / `for` / `def` などに `end` が無いかを字下げから探す。prism はいちばん外の `do`（`when_flag_clicked do`）にエラーを付けるので、そのままだと子どもは中の `if` の `end` が抜けていることに気づけない。見つかったら、その行に「N 行目の `if` に合う `end` がありません。中の命令の後に、`if` の行と同じだけ左をあけて `end` を書きましょう。」を 1 つだけ出す（prism の `end` の不足のエラーは出さない）。見つからなければ prism のエラーをそのまま訳して出す |
@@ -261,7 +260,7 @@ window.smalruby.sprite    // 現在編集中の RenderedTarget
 window.smalruby.blocks    // 現在のブロック
 window.smalruby.runtime   // VM runtime
 
-monaco.editor.getEditors()[0]  // Monaco エディタインスタンス
+window.monacoEditor      // Ruby タブの Monaco エディタ（getEditors()[0] は使わない）
 ```
 
 詳細は `packages/scratch-gui/src/containers/ruby-tab/debug-globals.js` 参照。

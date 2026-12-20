@@ -1,0 +1,114 @@
+@import '../../css/smalruby-tokens.css';
+
+/* 読みこみ中の形（docs/design-system/components/loading.md・#3572）。
+   どの形も $delay-loading-show のあいだは見えない（場所だけ取る）。すぐ終わる読みこみで、
+   形が一瞬だけ出てちらつかないため。待ちは動きではないので、動きを減らす設定でも残す。 */
+.show-after-delay {
+    opacity: 0;
+    animation: loading-show 0s linear $delay-loading-show forwards;
+}
+
+@keyframes loading-show {
+    to {
+        opacity: 1;
+    }
+}
+
+/* ---- 全体: 画面・モーダル・タブの中身がまだ何も無いとき ---- */
+
+.whole {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: $space-small;
+    min-height: 10rem;
+    color: $color-text-muted;
+    font-size: $font-size-medium;
+}
+
+.ring {
+    box-sizing: border-box;
+    width: $size-loading-ring;
+    height: $size-loading-ring;
+    border: $size-loading-ring-line solid $color-skeleton;
+    border-top-color: $color-action;
+    border-radius: $radius-round;
+    animation: loading-ring 0.9s linear infinite;
+}
+
+@keyframes loading-ring {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* ---- 大きなまとまり・一部の文字: スケルトン（灰色の板・棒） ---- */
+
+.skeleton {
+    position: relative;
+    display: inline-block;
+    overflow: hidden;
+    vertical-align: middle;
+    background-color: $color-skeleton;
+}
+
+/* 一部の文字: 文字の高さの 0.8 倍の棒。幅は入る文字の長さの見当（style の width） */
+.text {
+    height: $size-skeleton-text;
+    border-radius: $radius-small;
+}
+
+/* 大きなまとまりの中の 1 行: 段落・カードの本文の行の形の棒 */
+.line {
+    display: block;
+    height: $size-skeleton-text;
+    margin: 0.35em 0;
+    border-radius: $radius-small;
+}
+
+/* 大きなまとまり: カード・表の枠と同じ大きさの板（高さは style か親が決める） */
+.block {
+    display: block;
+    border-radius: $radius-medium;
+}
+
+/* 光が流れる動き: $duration-skeleton で左から右へ */
+.skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, $color-skeleton-highlight, transparent);
+    animation: loading-shimmer $duration-skeleton linear infinite;
+}
+
+@keyframes loading-shimmer {
+    to {
+        transform: translateX(100%);
+    }
+}
+
+/* 動きを減らす設定: 光を流さず、輪も回さない（輪は全体を灰色にして、文字だけで伝える） */
+@media (prefers-reduced-motion: reduce) {
+    .skeleton::after {
+        display: none;
+        animation: none;
+    }
+
+    .ring {
+        border-top-color: $color-skeleton;
+        animation: none;
+    }
+}
+
+/* 読み上げだけに出す文（見た目には出さない） */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}

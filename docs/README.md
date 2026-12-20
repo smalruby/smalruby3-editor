@@ -92,6 +92,7 @@ smalruby3-editor の機能ドキュメントは **ユーザーストーリー単
 | [`scratch-vm/`](scratch-vm/) — VM 内部仕様 (Runtime / Sequencer / Thread / Target / Blocks / Extensions / Serialization / Blocks Runtime) | 開発者向け（Issue #620 完了） |
 | [`infra/`](infra/) — AWS CDK インフラ全体 (mesh-v2 / rubytee-relay / classroom / smalruby-api の横断ドキュメント) | 開発者・運用向け（Issue #625） |
 | [`hosting/`](hosting/) — 本番 smalruby.app の配信（GitHub Pages → S3 + CloudFront の計画・切り替えと戻し方・費用） | 開発者・運用向け |
+| [`repo-stats/`](repo-stats/) — GitHub の star と訪問（views・clones・参照元）の記録と月ごとのまとめ | 運用向け |
 | [`smalruby3-gem/`](smalruby3-gem/) — Ruby SDL2 デスクトップランタイム (`ruby/smalruby3/`) | gem 開発者向け（Issue #625 Phase 2） |
 | [`scratch-render/`](scratch-render/) — WebGL ステージレンダラー内部仕様 | レンダラー開発者向け（Issue #625 Phase 4） |
 | [`scratch-svg-renderer/`](scratch-svg-renderer/) — SVG 前処理パッケージ内部仕様 | レンダラー開発者向け（Issue #625 Phase 4） |
@@ -99,6 +100,7 @@ smalruby3-editor の機能ドキュメントは **ユーザーストーリー単
 ### その他
 
 - [`personas/`](personas/) — ペルソナ（技術の先生・中 2 の生徒）と、機能を見る 3 つの観点（機能性・安全性・操作性）。設計・レビュー・リリース確認の 2 回目で使う
+- [`school-setup/`](school-setup/) — 学校で導入するときの設定（通信を許可する宛先・Google の管理コンソール・Chrome のポリシー・Microsoft Entra ID）。学校の管理者に伝える表
 - [`architecture-overview.md`](architecture-overview.md) — モノレポ全体のアーキテクチャ概要 (パッケージ・インフラ・gem の関係 1 枚図)
 - [`adr/`](adr/) — Architecture Decision Records (Smalruby 独自の ADR)
 - [`maintenance/ci-runners.md`](maintenance/ci-runners.md) — GitHub Actions の runner の版固定（`ubuntu-latest` を使わない）

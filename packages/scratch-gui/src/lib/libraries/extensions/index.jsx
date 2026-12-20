@@ -498,7 +498,7 @@ export default [
                 id="gui.smalruby3.extension.mesh.connectingMessage"
             />
         ),
-        helpLink: 'https://github.com/smalruby/smalruby.app/wiki/Mesh'
+        helpLink: 'https://smalruby.app/school/mesh/'
     },
     {
         name: (

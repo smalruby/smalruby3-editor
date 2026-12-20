@@ -45,6 +45,12 @@ class GoogleDriveSaveDialog extends React.Component {
     }
 
     componentDidUpdate(prevProps) {
+        // The folder picker is drawn by Google outside React. When this dialog closes while it is open
+        // (on a phone, a back swipe closes the modal), close it too: a folder picked there would reach
+        // a dialog that is gone, and nothing would be saved (#3779).
+        if (!this.props.isVisible && prevProps.isVisible) {
+            googleDriveAPI.closeFolderPicker();
+        }
         // Reset state when dialog is shown
         if (this.props.isVisible && !prevProps.isVisible) {
             this.setState({
@@ -54,6 +60,10 @@ class GoogleDriveSaveDialog extends React.Component {
                 selectedFolderName: null,
             });
         }
+    }
+
+    componentWillUnmount() {
+        if (this.props.isVisible) googleDriveAPI.closeFolderPicker();
     }
 
     handleFilenameChange(e) {
