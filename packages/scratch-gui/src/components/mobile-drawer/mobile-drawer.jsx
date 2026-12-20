@@ -241,10 +241,10 @@ const hasV2Features = (vm) => {
  *   メッシュ                         (meshV2 extension loaded 時)
  *   設定 ▾
  *     ├ 言語 ▾ (日本語 / にほんご / English)
- *     ├ ルビー ▾ (バージョン1 / バージョン2)
- *     ├ クラス管理...                (classroom configured 時)
  *     ├ 便利な機能を使ってみる (toggle)  (PC の設定のメニューと同じ・textbook layout)
- *     └ 表示を最初に戻す
+ *     ├ 表示を最初に戻す
+ *     ├ クラス管理...                (classroom configured 時)
+ *     └ ルビー ▾ (バージョン1 / バージョン2)
  *
  * createPortal で document.body 直下に出すため、`<GUI>` の overflow に
  * クリップされない。SSR 時は document が無いので null を返す。
@@ -790,47 +790,8 @@ const MobileDrawerComponent = ({
                                         </button>
                                     </li>
                                 ))}
-                            {/* ルビー */}
-                            <li>
-                                {renderToggle(
-                                    <FormattedMessage {...messages.settingsRuby} />,
-                                    SUBMENU_SETTINGS_RUBY,
-                                    1,
-                                )}
-                            </li>
-                            {isExpanded(SUBMENU_SETTINGS_RUBY) &&
-                                RUBY_VERSIONS.map((version) => (
-                                    <li key={`ruby-${version}`}>
-                                        <button
-                                            type="button"
-                                            className={classNames(styles.localeItem, styles.indented2, {
-                                                [styles.selected]: activeRubyVersion === version,
-                                            })}
-                                            onClick={handleClickRubyVersion}
-                                            data-ruby-version={version}
-                                            data-selected={activeRubyVersion === version ? 'true' : 'false'}
-                                            data-testid={`mobile-drawer-ruby-version-${version}`}
-                                        >
-                                            <span className={styles.localeCheck} aria-hidden="true">
-                                                {activeRubyVersion === version ? '✓' : ''}
-                                            </span>
-                                            <FormattedMessage {...RUBY_VERSION_LABELS[version]} />
-                                        </button>
-                                    </li>
-                                ))}
-                            {/* クラス管理 */}
-                            {classroomEnabled && (
-                                <li>
-                                    <button
-                                        type="button"
-                                        className={classNames(styles.menuItem, styles.indented)}
-                                        onClick={handleClickClassroomManagement}
-                                        data-testid="mobile-drawer-classroom-management"
-                                    >
-                                        <FormattedMessage {...messages.settingsClassManagement} />
-                                    </button>
-                                </li>
-                            )}
+                            {/* 並びは PC の設定のメニューと同じ考え（生徒 → 便利な機能 → 先生 → 使っていないもの）。
+                                docs/design-system/textbook-layout.md の「設定のメニューの並び」 */}
                             {/* 便利な機能を使ってみる（PC の設定のメニューと同じ・textbook layout） */}
                             <li>
                                 <button
@@ -866,6 +827,47 @@ const MobileDrawerComponent = ({
                                     <FormattedMessage {...textbookSettingsMessages.resetDisplay} />
                                 </button>
                             </li>
+                            {/* クラス管理 */}
+                            {classroomEnabled && (
+                                <li>
+                                    <button
+                                        type="button"
+                                        className={classNames(styles.menuItem, styles.indented)}
+                                        onClick={handleClickClassroomManagement}
+                                        data-testid="mobile-drawer-classroom-management"
+                                    >
+                                        <FormattedMessage {...messages.settingsClassManagement} />
+                                    </button>
+                                </li>
+                            )}
+                            {/* ルビー */}
+                            <li>
+                                {renderToggle(
+                                    <FormattedMessage {...messages.settingsRuby} />,
+                                    SUBMENU_SETTINGS_RUBY,
+                                    1,
+                                )}
+                            </li>
+                            {isExpanded(SUBMENU_SETTINGS_RUBY) &&
+                                RUBY_VERSIONS.map((version) => (
+                                    <li key={`ruby-${version}`}>
+                                        <button
+                                            type="button"
+                                            className={classNames(styles.localeItem, styles.indented2, {
+                                                [styles.selected]: activeRubyVersion === version,
+                                            })}
+                                            onClick={handleClickRubyVersion}
+                                            data-ruby-version={version}
+                                            data-selected={activeRubyVersion === version ? 'true' : 'false'}
+                                            data-testid={`mobile-drawer-ruby-version-${version}`}
+                                        >
+                                            <span className={styles.localeCheck} aria-hidden="true">
+                                                {activeRubyVersion === version ? '✓' : ''}
+                                            </span>
+                                            <FormattedMessage {...RUBY_VERSION_LABELS[version]} />
+                                        </button>
+                                    </li>
+                                ))}
                         </>
                     )}
 
