@@ -73,6 +73,9 @@ const SYMBOL_OPERATORS = {
     operator_mod: ['mod', 'NUM1', 'NUM2'],
 };
 
+// 比べる・計算する記号（文では前後に空白を入れて書く。layout.js が記号の直後で折らないために使う）
+export const OPERATOR_SYMBOLS = Object.freeze(Object.values(SYMBOL_OPERATORS).map(([symbol]) => symbol));
+
 /**
  * 帽子のブロックか（スクリプトの始まりのきっかけ）。
  * @param {string} opcode - opcode。
