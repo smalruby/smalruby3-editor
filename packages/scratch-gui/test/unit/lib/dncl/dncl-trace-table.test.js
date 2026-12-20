@@ -194,3 +194,16 @@ describe('formatTraceValue', () => {
         expect(formatTraceValue(undefined)).toBe('');
     });
 });
+
+describe('dnclTraceTable: a value set again to the same value', () => {
+    test('shows the value the line set, in bold, in the row of that line', () => {
+        // The VM records `a ← 1` and `b ← 2` even when a and b were already 1 and 2 (a run again).
+        const records = [rec(1, { changes: [change('a', 1, 1)] }), rec(2, { changes: [change('b', 2, 2)] })];
+        const table = dnclTraceTable(records, { lineText: () => '' });
+        expect(texts(table)).toEqual([
+            ['(01)', '1', '', ''],
+            ['(02)', '1', '2', ''],
+        ]);
+        expect(changed(table)).toEqual([['var:t:a'], ['var:t:b']]);
+    });
+});

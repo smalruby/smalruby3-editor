@@ -647,6 +647,11 @@ VM の実行の仕組み（見張るブロックの包み方・入力の値の�
 トレースと実行回数（[`design.md`](design.md) の「8. トレースと実行回数」）のもとになる、実行したブロックと、
 変わった変数・リストの値の記録。実行回数とトレース表（上の「実行回数」「トレース表」）がこれを使う。
 
+- 値は、ブロックを実行するたびに、前に記録した値と比べて変わった変数・リストを記録する。ただし、代入・リストを変えるブロック
+  （`data_setvariableto`・`data_changevariableby`・`data_addtolist` などのリストのブロック）が書いた変数・リストは、**値が前と同じでも**
+  その行の変化として記録する（`previous` は前の値のまま）。2 回め以降の実行では前の実行の終わりの値が残っているので、比べるだけだと
+  `kosu ← 0` のような行が表から抜けるため。トレース表では、その行が書いた値として太字で出す（1 回めの実行と同じ表になる）。
+
 | ファイル | 役割 |
 |---|---|
 | `packages/scratch-vm/src/smalruby/execution-trace/index.js` | 記録する部品 `ExecutionTrace`。`ExecutionTrace.of(runtime)` で 1 つを取り、`enable({limit})` で新しく記録を始め、`disable()` で止める（記録は残る。`clear()` で消す）。`startStepping({shouldPause, onPause})` で文のブロックごとに止め、`step()` で次まで進め、`stopStepping()` で残りを流す（下の「1 ブロックずつ止める」） |
