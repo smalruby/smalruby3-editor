@@ -197,12 +197,7 @@ describe('formatTraceValue', () => {
 
 describe('dnclTraceTable: the Japanese names of the columns', () => {
     test('a list and a variable recorded with their Scratch names get the names of the Japanese program', () => {
-        const records = [
-            set(1, '_array_Data_', [3, 7, 2]),
-            set(2, '_var_A_', 0),
-            set(3, 'kosu', 1),
-            print(4, '1'),
-        ];
+        const records = [set(1, '_array_Data_', [3, 7, 2]), set(2, '_var_A_', 0), set(3, 'kosu', 1), print(4, '1')];
         const table = dnclTraceTable(records, { lineText });
         expect(table.columns.map((c) => c.name)).toEqual([null, 'Data', 'A', 'kosu', null]);
         expect(table.columns[1].key).toBe('var:t:_array_Data_');

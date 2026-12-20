@@ -1,3 +1,5 @@
+import { rubyVariable } from './ja-notation-table';
+
 // === Smalruby: This file is Smalruby-specific (trace table of the Japanese mode) ===
 //
 // The trace table of the Japanese tab (docs/dncl/design.md, "8. トレースと実行回数"): the changes
@@ -16,8 +18,6 @@
 
 /** The most rows of a table: a long run is cut, and the table says so. */
 const DEFAULT_MAX_ROWS = 500;
-
-import { rubyVariable } from './ja-notation-table';
 
 const PRINT_OPCODES = new Set(['smalrubyConsole_print']);
 const IF_OPCODES = new Set(['control_if', 'control_if_else']);
