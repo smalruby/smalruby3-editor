@@ -110,6 +110,21 @@
 | ふりがな / Ruby | 出さない | 出す |
 | 「行番号と罫線」のスイッチ（`ruby-toolbar-rules`） | 出す（上の「読むモードと書くモード」） | 出さない |
 | スイッチ「命令一覧」（`ruby-toolbar-command-list`・命令一覧が出ているあいだは `aria-checked="true"`） | 出す（下の「命令一覧」） | 出さない（命令の表を足せば出る） |
+| スイッチ「実行回数とトレース」（`ruby-toolbar-run-counts`。「行番号と罫線」の右・入れているあいだは `aria-checked="true"`） | 出す（下の「実行回数」） | 出さない |
+
+### 実行回数
+
+スイッチ「実行回数とトレース」を入れて日本語のプログラムを実行すると、**行番号の右に、その行を実行した回数の札**が出る
+（見た目の値は [`../design-system/code-tab.md`](../design-system/code-tab.md) の「日本語タブのトレースと実行回数」、決まりは [`design.md`](design.md) の「8. トレースと実行回数」）。
+
+- 札は**読むモードのときだけ**出す（書くモードでは見せないが、打った編集で行と一緒に動くよう装飾は残す）。札の場所（行番号の右の 40px）はスイッチを入れているあいだ書くモードでも空けておき、文字の位置を動かさない。
+- 札が出るのは、プログラムの文がある行だけ。実行して 0 回の行は札を薄く 0 にする。実行する前は札を出さない。`そうでなければ:` のように文の無い行と、`関数 …:` の定義の行には出さない。
+- 繰り返しの行は**繰り返した回数**（抜けるときに条件を調べた最後の 1 回は数えない）。1 行に複数の文があるときは、いちばん多く動いた文の回数。
+- 実行のあいだも 0.1 秒ごとに数が増える。終わったら最後の数。
+- **はじめからにする**: 実行（▶）・緑の旗（止めてから動かすので、止めたときに消え、実行で 0 から数える）・止める（ステージの止めるボタン・実行中の ▶）・ほかのスプライトに切りかえる（エディタの中身が入れかわる）・スイッチを切る・ルビータブで実行する・日本語モードを出る。
+- **プログラムを変えたら**、次に実行するまで、前の実行の札を薄く残す（札は行と一緒に動く）。
+- 実行しているあいだにスイッチを入れても、その実行は数えない（次の実行から数える）。切っているあいだは記録しない（ふだんの実行の速さは変わらない）。
+- コードタブなど、日本語タブの外で緑の旗を押した実行は数えない。
 
 ### 命令一覧
 
@@ -572,12 +587,13 @@ VM の実行の仕組み（見張るブロックの包み方・入力の値の�
 #### 実行の記録（トレースと実行回数のもと）
 
 トレースと実行回数（[`design.md`](design.md) の「8. トレースと実行回数」）のもとになる、実行したブロックと、
-変わった変数・リストの値の記録。いまは記録と行の対応だけで、画面には出していない。
+変わった変数・リストの値の記録。実行回数（上の「実行回数」）がこれを使う。トレース表はまだ画面に出していない。
 
 | ファイル | 役割 |
 |---|---|
 | `packages/scratch-vm/src/smalruby/execution-trace/index.js` | 記録する部品 `ExecutionTrace`。`ExecutionTrace.of(runtime)` で 1 つを取り、`enable({limit})` で新しく記録を始め、`disable()` で止める（記録は残る。`clear()` で消す） |
-| `packages/scratch-gui/src/lib/dncl/dncl-execution-trace.js` | 純粋関数。ブロック → Ruby の行 → 日本語の行（`executionTraceLines`）・記録に行を付ける（`traceRowsWithLines`）・日本語の行ごとの実行回数（`runCountsByLine`） |
+| `packages/scratch-gui/src/lib/dncl/dncl-execution-trace.js` | 純粋関数。ブロック → Ruby の行 → 日本語の行（`executionTraceLines`）・記録に行を付ける（`traceRowsWithLines`）・日本語の行ごとの実行回数（`runCountsByLine`）・札の並び（`runCountBadges`: 回数の無いプログラムの行は 0） |
+| `packages/scratch-gui/src/containers/ruby-tab/dncl-run-counts.js` | 実行回数の札（`DnclRunCounts`）。日本語のプログラムの実行で記録を入れ（`startRun`）、数を行の装飾（`linesDecorationsClassName` の `dncl-run-count` と `dncl-run-count-<数>`）にする。数の文字は、この部品が `<style data-dncl-run-counts>` に数ごとの規則で書く。`BEFORE_STEP` で 0.1 秒ごと・`PROJECT_RUN_STOP` で数を読み直し、`PROJECT_STOP_ALL` で消す。スイッチの保存（`loadRunCountsShown` / `saveRunCountsShown`） |
 
 - **既定は切**。切れているときは何も包まない（ふだんの実行の速さは変わらない）。
   入れているあいだは `runtime.getOpcodeFunction` を差しかえて、ブロックが引く関数を包む（`runtime._primitives` は変えない。
@@ -696,6 +712,7 @@ flyout を開くたびに作るカテゴリコールバック（`blocks.jsx` の
   - 日本語タブができる前は「ルビータブを日本語モードで開くか」の意味だった。同じ「最後に日本語で書いていた」の意味として読み続ける（移しかえはしない）。ただしルビータブはいつも Ruby で開く
 - `smalruby:furiganaEnabled` — ルビータブのふりがな（日本語タブを開いても変えない）
 - `smalruby:commandListOpen` — 命令一覧が開いているか（`'false'` のときだけ閉じて出す。はじめは開いている）
+- `smalruby:dnclTraceShown` — スイッチ「実行回数とトレース」が入っているか（`'true'` のときだけ入れて出す。はじめは切）
 
 ### URL パラメータ
 

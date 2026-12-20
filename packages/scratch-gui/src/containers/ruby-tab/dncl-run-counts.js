@@ -1,0 +1,309 @@
+// === Smalruby: This file is Smalruby-specific (run counts of the Japanese tab) ===
+//
+// How many times each line of the Japanese program ran, as a badge right of its line number
+// (docs/dncl/design.md, "8. トレースと実行回数" の「実行回数」). While the switch
+// 「実行回数とトレース」 is on, a run of the Japanese program turns on the execution trace of the
+// VM (scratch-vm/src/smalruby/execution-trace/), and the counts of its blocks are told by the
+// lines of the program. The badges are decorations of the lines, so an edit moves them with
+// their lines; they are drawn by the style sheet of this view (one rule for each number).
+import ExecutionTrace from '@smalruby/scratch-vm/src/smalruby/execution-trace';
+import { executionTraceLines, runCountBadges, runCountsByLine } from '../../lib/dncl/dncl-execution-trace';
+
+/** The class of the line decoration of a badge (see ruby-tab.css). */
+const RUN_COUNT_CLASS = 'dncl-run-count';
+/** The class of the badge of a line of the program that did not run. */
+const RUN_COUNT_ZERO_CLASS = 'dncl-run-count-zero';
+/**
+ * The class of the badges in the write mode: they are not shown there, but stay as decorations so
+ * that they move with the lines the learner edits.
+ */
+const RUN_COUNT_HIDDEN_CLASS = 'dncl-run-count-hidden';
+/** The class of the badges after the program was changed, until the next run. */
+const RUN_COUNT_STALE_CLASS = 'dncl-run-count-stale';
+/** The width right of the line numbers the badges take (a badge of 30px and its margins). */
+const RUN_COUNTS_DECORATIONS_WIDTH = 40;
+/** How often the badges follow the counts while the program runs. */
+const REFRESH_MS = 100;
+/** Where the browser remembers whether the switch is on. */
+const STORAGE_KEY = 'smalruby:dnclTraceShown';
+
+/**
+ * Whether the switch 「実行回数とトレース」 is on. It is off the first time: recording slows the
+ * program a little, and the counts are for reading a program.
+ * @returns {boolean} Whether it is on.
+ */
+const loadRunCountsShown = () => {
+    try {
+        if (typeof window === 'undefined' || !window.localStorage) return false;
+        return window.localStorage.getItem(STORAGE_KEY) === 'true';
+    } catch (_e) {
+        return false;
+    }
+};
+
+/**
+ * Remember whether the switch 「実行回数とトレース」 is on.
+ * @param {boolean} shown - Whether it is on.
+ */
+const saveRunCountsShown = (shown) => {
+    try {
+        if (typeof window === 'undefined' || !window.localStorage) return;
+        window.localStorage.setItem(STORAGE_KEY, String(!!shown));
+    } catch (_e) {
+        // A browser that keeps nothing starts with the switch off.
+    }
+};
+
+/**
+ * The style sheet that writes the numbers of the badges: a decoration has a class, not a text.
+ * @param {Iterable<number>} counts - The numbers of the badges.
+ * @returns {string} The rules.
+ */
+const runCountStyles = (counts) =>
+    [...new Set(counts)]
+        .sort((a, b) => a - b)
+        .map((count) => `.${RUN_COUNT_CLASS}-${count}::before { content: "${count}"; }`)
+        .join('\n');
+
+const classNameOf = (count, stale, hidden) =>
+    [
+        RUN_COUNT_CLASS,
+        `${RUN_COUNT_CLASS}-${count}`,
+        count === 0 ? RUN_COUNT_ZERO_CLASS : null,
+        stale ? RUN_COUNT_STALE_CLASS : null,
+        hidden ? RUN_COUNT_HIDDEN_CLASS : null,
+    ]
+        .filter(Boolean)
+        .join(' ');
+
+class DnclRunCounts {
+    /**
+     * @param {object} options - The options.
+     * @param {object} options.vm - The VM.
+     * @param {function(): ?object} options.getEditor - The Monaco editor.
+     * @param {function(): boolean} options.isActive - Whether the Japanese tab shows the program.
+     */
+    constructor({ vm, getEditor, isActive }) {
+        this.vm = vm;
+        this.getEditor = getEditor;
+        this.isActive = isActive;
+        this._shown = false;
+        this._readMode = false;
+        // The lines of the run: {lineOf, programLines}.
+        this._run = null;
+        // The badges drawn: [{line, count}], in the order of the decorations.
+        this._badges = [];
+        this._stale = false;
+        this._collection = null;
+        this._collectionEditor = null;
+        this._style = null;
+        this._lastRefresh = 0;
+        this._handleStep = this._handleStep.bind(this);
+        this._handleRunStop = this._handleRunStop.bind(this);
+        this._handleStopAll = this._handleStopAll.bind(this);
+        vm.runtime.on('BEFORE_STEP', this._handleStep);
+        vm.runtime.on('PROJECT_RUN_STOP', this._handleRunStop);
+        vm.runtime.on('PROJECT_STOP_ALL', this._handleStopAll);
+    }
+
+    dispose() {
+        this.vm.runtime.removeListener('BEFORE_STEP', this._handleStep);
+        this.vm.runtime.removeListener('PROJECT_RUN_STOP', this._handleRunStop);
+        this.vm.runtime.removeListener('PROJECT_STOP_ALL', this._handleStopAll);
+        this.stopRecording();
+        if (this._style) this._style.remove();
+        this._style = null;
+    }
+
+    /**
+     * Whether the badges are of a program that was changed after it ran.
+     * @returns {boolean} True until the next run.
+     */
+    get stale() {
+        return this._stale;
+    }
+
+    /**
+     * Turn the switch 「実行回数とトレース」 on or off. Off, nothing is recorded.
+     * @param {boolean} shown - Whether it is on.
+     */
+    setShown(shown) {
+        this._shown = !!shown;
+        if (!this._shown) this.stopRecording();
+    }
+
+    /**
+     * The badges are right of the line numbers, so they are shown in the read mode only.
+     * @param {boolean} readMode - Whether the read mode is shown.
+     */
+    setReadMode(readMode) {
+        this._readMode = !!readMode;
+        this._draw();
+    }
+
+    /**
+     * Start counting a run of the Japanese program. Call it after the blocks are made from the
+     * program, before its scripts start.
+     * @param {object} run - The run.
+     * @param {object} run.converter - The converter the blocks were made with.
+     * @param {string} run.code - The Ruby the blocks were made from.
+     * @param {?object} run.sourceMap - The `DnclSourceMap` of the Japanese of the editor.
+     */
+    startRun({ converter, code, sourceMap }) {
+        if (!this._shown || !this.isActive()) {
+            this.stopRecording();
+            return;
+        }
+        // The lines of another Ruby (the function definitions put in the written order) do not
+        // match: the counts are then not shown.
+        const map = sourceMap && sourceMap.isOfRuby(code) ? sourceMap : null;
+        const target = this.vm.editingTarget;
+        const blocks = target ? target.blocks : null;
+        const { jaLineOf } = executionTraceLines({
+            rubyLineOfBlock: (id) => converter.getLineForBlockId(id),
+            sourceMap: map,
+            blocks,
+        });
+        this._run = { lineOf: jaLineOf, programLines: this._programLines(blocks, jaLineOf) };
+        this._stale = false;
+        ExecutionTrace.of(this.vm.runtime).enable();
+        this.refresh();
+    }
+
+    /**
+     * Stop recording and take the badges away: the switch is off, the Ruby tab runs its program,
+     * or the Japanese mode is left.
+     */
+    stopRecording() {
+        ExecutionTrace.of(this.vm.runtime).disable();
+        this._run = null;
+        this._stale = false;
+        this._badges = [];
+        this._draw();
+    }
+
+    /**
+     * The program in the editor was changed.
+     * @param {object} change - The change.
+     * @param {boolean} change.isFlush - Whether the whole text was put in (another sprite, the
+     *     program written again from the blocks): the badges then lost their lines.
+     */
+    textChanged({ isFlush }) {
+        if (!this._run) return;
+        if (isFlush) {
+            this.stopRecording();
+            return;
+        }
+        const wasStale = this._stale;
+        this._stale = true;
+        if (this._badges.length === 0) return;
+        // The badges stay where the editor moved them, faint, until the next run. Every edit
+        // takes the lines again: a later draw (the read mode shown again) puts them there.
+        const ranges = this._collection ? this._collection.getRanges() : [];
+        this._badges = this._badges.map((badge, i) =>
+            ranges[i] ? { ...badge, line: ranges[i].startLineNumber } : badge,
+        );
+        // The editor has moved the decorations already: only the first edit makes them faint.
+        if (!wasStale) this._draw();
+    }
+
+    /**
+     * Read the counts again and draw them.
+     */
+    refresh() {
+        if (!this._run || this._stale) return;
+        this._lastRefresh = Date.now();
+        const trace = ExecutionTrace.of(this.vm.runtime);
+        const byLine = runCountsByLine(trace.counts, this._run.lineOf);
+        const badges = runCountBadges(byLine, this._run.programLines);
+        if (
+            badges.length === this._badges.length &&
+            badges.every((b, i) => b.line === this._badges[i].line && b.count === this._badges[i].count)
+        ) {
+            return;
+        }
+        this._badges = badges;
+        this._draw();
+    }
+
+    _handleStep() {
+        if (this._run && !this._stale && Date.now() - this._lastRefresh >= REFRESH_MS) this.refresh();
+    }
+
+    _handleRunStop() {
+        this.refresh();
+    }
+
+    // The stop button (and the green flag, which stops everything before it starts the program
+    // again) starts the counts over.
+    _handleStopAll() {
+        if (this._run) this.stopRecording();
+    }
+
+    // The lines that have a statement of the program: they get a badge, 0 when they did not run.
+    // A hat (the definition of a function) is not a statement that runs.
+    _programLines(blocks, lineOf) {
+        const lines = new Set();
+        const all = blocks && blocks._blocks ? Object.values(blocks._blocks) : [];
+        const runtime = this.vm.runtime;
+        for (const block of all) {
+            if (!block || block.shadow) continue;
+            if (runtime.getIsHat && runtime.getIsHat(block.opcode)) continue;
+            if (block.opcode === 'procedures_definition' || block.opcode === 'procedures_prototype') continue;
+            const line = lineOf(block.id);
+            if (line) lines.add(line);
+        }
+        return lines;
+    }
+
+    _collectionOf(editor) {
+        if (this._collectionEditor !== editor) {
+            if (this._collection) this._collection.clear();
+            this._collection = editor.createDecorationsCollection([]);
+            this._collectionEditor = editor;
+        }
+        return this._collection;
+    }
+
+    _draw() {
+        const editor = this.getEditor();
+        if (!editor) return;
+        const collection = this._collectionOf(editor);
+        const visible = this._shown && this.isActive() && this._badges.length > 0;
+        if (!visible) {
+            collection.clear();
+            return;
+        }
+        this._writeStyles();
+        collection.set(
+            this._badges.map(({ line, count }) => ({
+                range: { startLineNumber: line, startColumn: 1, endLineNumber: line, endColumn: 1 },
+                options: { linesDecorationsClassName: classNameOf(count, this._stale, !this._readMode) },
+            })),
+        );
+    }
+
+    _writeStyles() {
+        if (typeof document === 'undefined') return;
+        if (!this._style) {
+            this._style = document.createElement('style');
+            this._style.setAttribute('data-dncl-run-counts', '');
+            document.head.appendChild(this._style);
+        }
+        const css = runCountStyles(this._badges.map((b) => b.count));
+        if (this._style.textContent !== css) this._style.textContent = css;
+    }
+}
+
+export {
+    DnclRunCounts,
+    REFRESH_MS,
+    RUN_COUNTS_DECORATIONS_WIDTH,
+    RUN_COUNT_CLASS,
+    RUN_COUNT_HIDDEN_CLASS,
+    RUN_COUNT_STALE_CLASS,
+    RUN_COUNT_ZERO_CLASS,
+    loadRunCountsShown,
+    runCountStyles,
+    saveRunCountsShown,
+};

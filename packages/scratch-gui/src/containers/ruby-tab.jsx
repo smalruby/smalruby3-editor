@@ -156,6 +156,12 @@ import {
     problemFormLineNumbers,
     problemFormLineNumbersMinChars,
 } from './ruby-tab/dncl-problem-form-view';
+import {
+    DnclRunCounts,
+    RUN_COUNTS_DECORATIONS_WIDTH,
+    loadRunCountsShown,
+    saveRunCountsShown,
+} from './ruby-tab/dncl-run-counts';
 import { isScriptRunning, runScriptsInOrder, stopFromToolbar } from './ruby-tab/dncl-run-in-order';
 import { DnclRuntimeWarnings } from './ruby-tab/dncl-runtime-warnings';
 import {
@@ -329,6 +335,9 @@ const RubyTab = (props) => {
     const dnclSourceMapRef = useRef(null);
     // The warnings of a run of the Japanese program on the console and the editor (Issue #2782).
     const runtimeWarningsRef = useRef(null);
+    // How many times each line ran, right of its line number (docs/dncl/design.md の「実行回数」).
+    const runCountsRef = useRef(null);
+    const [runCountsShown, setRunCountsShown] = useState(loadRunCountsShown);
     // Whether the Japanese text the student typed makes no Ruby. Such text is kept only in
     // the editor (dispatchCode does not send it), so it must not be left behind (Issue #2546).
     const dnclEditErrorRef = useRef(restoredJapaneseDraft !== null);
@@ -826,8 +835,9 @@ const RubyTab = (props) => {
             commandListLanguageRef.current === JA_COMMAND_LANGUAGE ? findBlanks(text) : [],
         );
 
-        contentChangeListenerRef.current = editor.onDidChangeModelContent(() => {
+        contentChangeListenerRef.current = editor.onDidChangeModelContent((e) => {
             updateUndoRedoState();
+            if (runCountsRef.current) runCountsRef.current.textChanged({ isFlush: !!(e && e.isFlush) });
             problemFormViewRef.current.textChanged();
             setLineNumbersMinChars(problemFormLineNumbersMinChars(editor.getValue()));
             if (furiganaEnabledRef.current) {
@@ -864,6 +874,14 @@ const RubyTab = (props) => {
     }, []);
 
     // --- UI event handlers (useCallback for react/jsx-no-bind) ---
+
+    // The counts come with the next run: the run that is going on is not recorded.
+    const handleToggleRunCounts = useCallback(() => {
+        setRunCountsShown((shown) => {
+            saveRunCountsShown(!shown);
+            return !shown;
+        });
+    }, []);
 
     const handleToggleCommandList = useCallback(() => {
         setCommandListOpen((open) => {
@@ -1716,6 +1734,8 @@ const RubyTab = (props) => {
                 stopFromToolbar(vm.runtime, vm.editingTarget, isRunning ? topBlockId : null, {
                     wholeProgram: dnclModeRef.current,
                 });
+                // Stopping starts the run counts over, as the stop button does.
+                if (dnclModeRef.current && runCountsRef.current) runCountsRef.current.stopRecording();
                 return;
             }
 
@@ -1738,6 +1758,7 @@ const RubyTab = (props) => {
             const runJapanese = isDncl && editorRef.current ? editorRef.current.getValue() : '';
             // The checks watch only the Japanese program: the Ruby runs as it is.
             if (!isDncl && runtimeWarningsRef.current) runtimeWarningsRef.current.stopChecks();
+            if (!isDncl && runCountsRef.current) runCountsRef.current.stopRecording();
             // Running shows the read mode, to follow the program by the line numbers (Issue #2380).
             if (isDncl && problemFormViewRef.current) problemFormViewRef.current.showReadMode();
             const targetLine = isDncl ? 1 : findExecutableLine(code, lineNumber);
@@ -1839,6 +1860,7 @@ const RubyTab = (props) => {
                         // The green flag on the other tabs finds the lines through this run (Issue #2858).
                         lastJapaneseRunRef.current = { targetId: vm.editingTarget.id, ...warningsRun };
                         if (runtimeWarningsRef.current) runtimeWarningsRef.current.startRun(warningsRun);
+                        if (runCountsRef.current) runCountsRef.current.startRun(warningsRun);
 
                         // Running the whole program starts it over, as the green flag
                         // does: the lines of the last run are cleared (Issue #2557, B17-4).
@@ -1947,6 +1969,11 @@ const RubyTab = (props) => {
             getIntl: () => intlRef.current,
             isActive: () => dnclModeRef.current,
         });
+        runCountsRef.current = new DnclRunCounts({
+            vm,
+            getEditor: () => editorRef.current,
+            isActive: () => dnclModeRef.current,
+        });
 
         window.smalruby = window.smalruby || {};
         window.smalruby.vm = vm;
@@ -1980,6 +2007,10 @@ const RubyTab = (props) => {
             if (dnclAutoOutdentRef.current) {
                 dnclAutoOutdentRef.current.dispose();
                 dnclAutoOutdentRef.current = null;
+            }
+            if (runCountsRef.current) {
+                runCountsRef.current.dispose();
+                runCountsRef.current = null;
             }
             if (runtimeWarningsRef.current) {
                 runtimeWarningsRef.current.dispose();
@@ -2150,6 +2181,18 @@ const RubyTab = (props) => {
         if (dnclMode || !runtimeWarningsRef.current) return;
         runtimeWarningsRef.current.stopChecks();
         runtimeWarningsRef.current.clearMarkers();
+    }, [dnclMode]);
+
+    // The run counts: the switch, and the read mode where the badges are shown. Leaving the
+    // Japanese mode stops recording.
+    useEffect(() => {
+        if (runCountsRef.current) runCountsRef.current.setShown(runCountsShown);
+    }, [runCountsShown]);
+    useEffect(() => {
+        if (runCountsRef.current) runCountsRef.current.setReadMode(problemFormShown);
+    }, [problemFormShown]);
+    useEffect(() => {
+        if (!dnclMode && runCountsRef.current) runCountsRef.current.stopRecording();
     }, [dnclMode]);
 
     // A key or a click on the stage right after editing the Ruby runs the edited program, as the
@@ -2687,6 +2730,8 @@ const RubyTab = (props) => {
                     onCopyProblemForm={handleCopyProblemForm}
                     readMode={problemFormShown}
                     onToggleReadMode={handleToggleReadMode}
+                    runCountsShown={runCountsShown}
+                    onToggleRunCounts={handleToggleRunCounts}
                     problemSettingsPatternId={problemSettingsPatternId}
                     onOpenProblemSettings={handleOpenProblemSettings}
                     onProblemSettingsPlaceChange={setProblemSettingsInBand}
@@ -2758,6 +2803,9 @@ const RubyTab = (props) => {
                             guides: { indentation: !problemFormShown },
                             lineNumbers: dnclMode ? problemFormLineNumberLabels : 'on',
                             lineNumbersMinChars: dnclMode ? lineNumbersMinChars : 5,
+                            // Room right of the line numbers for the badges of the run counts, kept in
+                            // the write mode too so the text does not move (docs/design-system/code-tab.md).
+                            lineDecorationsWidth: dnclMode && runCountsShown ? RUN_COUNTS_DECORATIONS_WIDTH : 10,
                             scrollBeyondLastLine: true,
                             // The Japanese tab writes the standard form indented 4 spaces (as
                             // ja-notation and the snippets write it), so Enter after `:` and Tab

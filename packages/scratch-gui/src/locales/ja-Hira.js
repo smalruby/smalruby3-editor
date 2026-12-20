@@ -2614,6 +2614,9 @@ export default {
     'gui.rubyToolbar.autoCorrectSwitch': 'じどうちかん',
     'gui.rubyToolbar.rulesSwitch': 'ぎょうばんごうとけいせん',
     'gui.rubyToolbar.rulesSwitchTitle': 'ぎょうばんごうとけいせんをひょうじして、もんだいとおなじかたちでよむ',
+    'gui.rubyToolbar.runCountsSwitch': 'じっこうかいすうとトレース',
+    'gui.rubyToolbar.runCountsSwitchTitle':
+        'じっこうしたかいすうをぎょうばんごうのよこに、へんすうのあたいのへんかをひょうにだす',
     'gui.problemSettingsModal.title': 'もんだいのやくそく',
     'gui.problemSettingsModal.explanation':
         'きょうつうテストのもんだいは、はじめにやくそく（はいれつのそえじが 0 からはじまるか 1 からはじまるか など）をかきます。とくもんだいのやくそくにあわせてえらんでください。',

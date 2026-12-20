@@ -2550,6 +2550,8 @@ export default {
     'gui.rubyToolbar.autoCorrectSwitch': '自動置換',
     'gui.rubyToolbar.rulesSwitch': '行番号と罫線',
     'gui.rubyToolbar.rulesSwitchTitle': '行番号と罫線を表示して、問題と同じ形で読む',
+    'gui.rubyToolbar.runCountsSwitch': '実行回数とトレース',
+    'gui.rubyToolbar.runCountsSwitchTitle': '実行した回数を行番号の横に、変数の値の変化を表に出す',
     'gui.problemSettingsModal.title': '問題の約束',
     'gui.problemSettingsModal.explanation':
         '共通テストの問題は、はじめに約束（配列の添字が 0 から始まるか 1 から始まるか など）を書きます。解く問題の約束に合わせて選んでください。',
