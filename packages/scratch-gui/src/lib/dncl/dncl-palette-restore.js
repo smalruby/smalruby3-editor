@@ -1,3 +1,5 @@
+import { SMALRUBY_CONSOLE_EXTENSION_ID } from '../smalruby-console.js';
+
 /**
  * The place of the palette of the Code tab before the Japanese tab was opened, to put it back
  * when the student leaves the Japanese tab without making anything
@@ -35,4 +37,26 @@ const paletteScrollYOf = (snapshot, { categoryTop, scale }) => {
     return categoryTop * scale + snapshot.offsetWithinCategory;
 };
 
-export { paletteScrollYOf, paletteSnapshotOf };
+/**
+ * The category the place of the palette is kept against. Just opened, reloaded or with the display
+ * reset, no category is selected yet although the palette shows the first one: keep the place against
+ * the first category then, or the place is not kept and the palette runs off to the console.
+ * @param {object} palette - The palette now.
+ * @param {?string} palette.selectedName - The selected category, if any.
+ * @param {?string} palette.firstName - The first category of the palette, if any.
+ * @returns {?string} The category to keep the place against, or null.
+ */
+const paletteCategoryToKeep = ({ selectedName, firstName }) => selectedName || firstName || null;
+
+/**
+ * Whether adding an extension scrolls the palette to it. The Japanese mode adds the console by itself
+ * (the student did not choose it): that must not move the palette of the Code tab.
+ * @param {object} added - The added extension.
+ * @param {string} added.extensionId - The id of the extension.
+ * @param {boolean} added.dnclMode - Whether the Japanese mode is on.
+ * @returns {boolean} Whether to scroll the palette to the extension.
+ */
+const scrollsToAddedExtension = ({ extensionId, dnclMode }) =>
+    !(dnclMode && extensionId === SMALRUBY_CONSOLE_EXTENSION_ID);
+
+export { paletteCategoryToKeep, paletteScrollYOf, paletteSnapshotOf, scrollsToAddedExtension };

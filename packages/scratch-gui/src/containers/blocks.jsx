@@ -79,7 +79,12 @@ import {downloadBlocksAsImage} from '../lib/blocks-screenshot';
 // === Smalruby: Start of DNCL block filtering ===
 import {DNCL_ALLOWED_BLOCKS} from '../lib/dncl/dncl-block-filter';
 import {getDnclVariablesCategory} from '../lib/dncl/dncl-variables-category';
-import {paletteScrollYOf, paletteSnapshotOf} from '../lib/dncl/dncl-palette-restore';
+import {
+    paletteCategoryToKeep,
+    paletteScrollYOf,
+    paletteSnapshotOf,
+    scrollsToAddedExtension
+} from '../lib/dncl/dncl-palette-restore';
 import {clearPaletteRestoreRequest} from '../reducers/dncl-mode';
 // === Smalruby: End of DNCL block filtering ===
 // === Smalruby: Start of studuino mode palette ===
@@ -571,8 +576,14 @@ class Blocks extends React.Component {
         if (this.props.paletteRestoreRequested) return;
         try {
             const flyout = this.workspace.getFlyout();
-            const selectedItem = this.workspace.getToolbox()?.getSelectedItem?.();
-            const categoryName = selectedItem ? selectedItem.getName() : null;
+            const toolbox = this.workspace.getToolbox();
+            const selectedItem = toolbox?.getSelectedItem?.();
+            // Just opened, reloaded or with the display reset, nothing is selected yet (Issue #4501).
+            const firstItem = (toolbox?.getToolboxItems?.() || []).find(item => typeof item.getName === 'function');
+            const categoryName = paletteCategoryToKeep({
+                selectedName: selectedItem ? selectedItem.getName() : null,
+                firstName: firstItem ? firstItem.getName() : null
+            });
             this._paletteBeforeHide = paletteSnapshotOf({
                 categoryName,
                 categoryTop: categoryName ? flyout.getCategoryScrollPosition(categoryName) : 0,
@@ -1322,7 +1333,10 @@ class Blocks extends React.Component {
         // `workspace.updateToolbox(...)` rebuild happens later from
         // `componentDidUpdate` -> `requestToolboxUpdate` (setTimeout 0). Mark
         // the pending category and let the post-rebuild path scroll to it.
-        this._pendingScrollToCategoryId = categoryInfo.id;
+        // The console the Japanese mode adds by itself does not move the palette (Issue #4501).
+        if (scrollsToAddedExtension({extensionId: categoryInfo.id, dnclMode: this.props.dnclMode})) {
+            this._pendingScrollToCategoryId = categoryInfo.id;
+        }
         // === Smalruby: End of extension category flyout scroll ===
     }
     handleBlocksInfoUpdate (categoryInfo) {

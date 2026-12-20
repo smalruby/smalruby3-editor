@@ -1,4 +1,38 @@
-import { paletteScrollYOf, paletteSnapshotOf } from '../../../../src/lib/dncl/dncl-palette-restore';
+import {
+    paletteCategoryToKeep,
+    paletteScrollYOf,
+    paletteSnapshotOf,
+    scrollsToAddedExtension,
+} from '../../../../src/lib/dncl/dncl-palette-restore';
+
+describe('the category the place of the palette is kept against (Issue #4501)', () => {
+    test('is the selected category', () => {
+        expect(paletteCategoryToKeep({ selectedName: '見た目', firstName: '動き' })).toBe('見た目');
+    });
+
+    test('is the first category when none is selected yet (just opened, reloaded or the display reset)', () => {
+        expect(paletteCategoryToKeep({ selectedName: null, firstName: '動き' })).toBe('動き');
+    });
+
+    test('is none when the palette has no category', () => {
+        expect(paletteCategoryToKeep({ selectedName: null, firstName: null })).toBeNull();
+    });
+});
+
+describe('scrolling the palette to an added extension (Issue #4501)', () => {
+    test('the console the Japanese mode adds by itself does not move the palette', () => {
+        expect(scrollsToAddedExtension({ extensionId: 'smalrubyConsole', dnclMode: true })).toBe(false);
+    });
+
+    test('the console chosen in the usual mode scrolls to it', () => {
+        expect(scrollsToAddedExtension({ extensionId: 'smalrubyConsole', dnclMode: false })).toBe(true);
+    });
+
+    test('another extension scrolls to it, in the Japanese mode too', () => {
+        expect(scrollsToAddedExtension({ extensionId: 'koshien', dnclMode: true })).toBe(true);
+        expect(scrollsToAddedExtension({ extensionId: 'pen', dnclMode: false })).toBe(true);
+    });
+});
 
 describe('the palette of before the Japanese tab', () => {
     test('keeps the category and how far into it the palette was scrolled', () => {
