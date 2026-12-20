@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
 
-import {RELEASE_LABELS, labelChanges, summaryMarkdown} from './release-gate-pr.mjs';
+import {RELEASE_LABELS, labelChanges, summaryMarkdown, wallTime} from './release-gate-pr.mjs';
 import {releaseDecision} from './release-gate.mjs';
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'release-gate-pr.mjs');
@@ -51,6 +51,17 @@ test('summaryMarkdown shows the category, the timing and the class-hours verdict
     assert.doesNotMatch(md, /`docs\/a\.md`/);
     // The verdict "now" is for the time of the check, not of the merge.
     assert.match(md, /このチェックが動いた時刻/);
+});
+
+test('summaryMarkdown shows the time of the check on the Asia/Tokyo clock, not in UTC', () => {
+    const md = summaryMarkdown(decide(['packages/scratch-gui/src/a.js'], '2026-12-21T10:00'));
+    assert.match(md, /2026-12-21 10:00（Asia\/Tokyo・授業の時間）/);
+    assert.doesNotMatch(md, /2026-12-21T01:00/);
+});
+
+test('wallTime crosses the date line and keeps an unreadable time as is', () => {
+    assert.equal(wallTime('2026-12-20T15:30:00.000Z', 'Asia/Tokyo'), '2026-12-21 00:30');
+    assert.equal(wallTime('not a time', 'Asia/Tokyo'), 'not a time');
 });
 
 test('summaryMarkdown says A may go out any time and lists no files', () => {

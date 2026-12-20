@@ -28,6 +28,23 @@ const CATEGORY_NAMES = {
 const MAX_FILES = 20;
 
 /**
+ * A time on the wall clock of a time zone, e.g. `2026-12-21 10:00`, so that it can be read
+ * against the class hours (which are on that wall clock, while CI runs in UTC).
+ * @param {string} iso - The time (ISO 8601).
+ * @param {string} timeZone - IANA time zone.
+ * @returns {string} `YYYY-MM-DD HH:MM` on that clock; the input as is when it cannot be read.
+ */
+export const wallTime = (iso, timeZone) => {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return String(iso);
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+        timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    }).formatToParts(date).map(p => [p.type, p.value]));
+    return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
+};
+
+/**
  * The label to put on the PR and the labels to take off.
  * @param {object} decision - The result of `releaseDecision`.
  * @returns {{add: string, remove: Array<string>}} Label changes.
@@ -66,7 +83,7 @@ export const summaryMarkdown = decision => {
         `| 出してよい時間 | ${timing} |`,
         `| ラベル | \`${add}\` |`,
         `| 授業の時間の設定 | \`${decision.classHoursSetting}\`（${decision.timeZone}） |`,
-        `| このチェックが動いた時刻 | ${decision.now}（${now}） |`,
+        `| このチェックが動いた時刻 | ${wallTime(decision.now, decision.timeZone)}（${decision.timeZone}・${now}） |`,
         '',
         `${decision.reason}。`,
         '',
