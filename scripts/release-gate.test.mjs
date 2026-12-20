@@ -408,3 +408,10 @@ test('deploy-infra-stg.yml select drops a held PR without mesh / delivery files'
     assert.match(job, /if \[ "\$\{#pr_names\[@\]\}" -eq 0 \]; then/);
     assert.match(job, /none-\$\{pr\}\.md/);
 });
+
+test('deploy-infra-stg.yml select stops instead of dropping a held PR when the file list cannot be read', () => {
+    const job = jobText(DEPLOY_INFRA, 'select');
+    // A failed read inside a process substitution is ignored, and would look like "no mesh / delivery files".
+    assert.match(job, /pr_files="\$\(gh api --paginate "repos\/\$\{REPO\}\/pulls\/\$\{pr\}\/files"/);
+    assert.doesNotMatch(job, /done < <\(gh api/);
+});

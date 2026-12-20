@@ -116,15 +116,16 @@ jobs:
             names=()
             for pr in ${candidates}; do
               merge_sha="$(gh pr view "${pr}" --repo "${REPO}" --json mergeCommit --jq '.mergeCommit.oid // ""')"
+              # gh pr view の files は初めの 100 ファイルしか返さないので、全部を読む。名前を変えた前のパスも入れる。
+              # 先に変数へ読む: API が失敗したら段ごと止める（ファイルが無いと見なしてラベルを外さない。次の定期実行でやり直す）。
+              pr_files="$(gh api --paginate "repos/${REPO}/pulls/${pr}/files" \
+                --jq '.[] | .filename, (.previous_filename // empty)')"
               pr_names=()
               while IFS= read -r name; do
                 for p in "${protected[@]}"; do
                   [ "${name}" = "${p}" ] && pr_names+=("${name}")
                 done
-              # gh pr view の files は初めの 100 ファイルしか返さないので、全部を読む。名前を変えた前のパスも入れる。
-              done < <(gh api --paginate "repos/${REPO}/pulls/${pr}/files" \
-                --jq '.[] | .filename, (.previous_filename // empty)' \
-                | grep '^infra/' | cut -d/ -f2 | sort -u)
+              done < <(printf '%s\n' "${pr_files}" | grep '^infra/' | cut -d/ -f2 | sort -u)
               if [ "${#pr_names[@]}" -eq 0 ]; then
                 # 出すものが無いまま待たせると、deploy-prod が動かず、ラベルが外れずに毎時の定期実行が空回りする。
                 printf '⚠️ この PR のファイルに、授業の時間の外に出すメッシュ・配信の infra が見つかりませんでした（%s）。定期実行では出すものが無いので、`%s` を外します。\n\nこの PR が参照する 🧱 infra の Issue は、prod に出ているかを人間が確かめてから閉じてください。\n' \
