@@ -1117,6 +1117,7 @@ export default {
     'gui.classroom.lessonCourses.equipment.studuino': 'Studuino がいる',
     'gui.classroom.lessonCourses.equipment.akadako': 'AkaDako がいる',
     'gui.classroom.lessonCourses.genai': 'せいせいAI をつかう',
+    'gui.classroom.lessonCourses.metaSeparator': '・',
     'gui.classroom.lessonCourses.empty': 'あうコースがありません。「すべて」をえらぶとぜんぶのコースがでます。',
     'gui.classroom.lessonSettings.course': 'コース',
     'gui.classroom.lessonSettings.challengesHint':

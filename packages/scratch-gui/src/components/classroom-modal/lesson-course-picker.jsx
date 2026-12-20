@@ -83,6 +83,12 @@ const messages = defineMessages({
             'Assignment editor: the course uses "Ask generative AI" (the class must be set to use generative AI)',
         id: 'gui.classroom.lessonCourses.genai',
     },
+    metaSeparator: {
+        defaultMessage: ' · ',
+        description:
+            'Assignment editor: separator between the audience, equipment and generative AI marks on a course row',
+        id: 'gui.classroom.lessonCourses.metaSeparator',
+    },
     empty: {
         defaultMessage: 'No course matches. Choose "All" to see every course.',
         description: 'Assignment editor: no course matches the chips',
@@ -143,7 +149,8 @@ const LessonCoursePicker = ({ disabled, label, noneLabel, selectedId, unknownLab
             courseUsesGenai(course) && intl.formatMessage(messages.genai),
         ]
             .filter(Boolean)
-            .join('・');
+            // 学年の文（gui.lessons.audience.label）と同じ区切り（en「 · 」・ja「・」）にそろえる（#4386）
+            .join(intl.formatMessage(messages.metaSeparator));
 
     return (
         <div className={styles.lessonCoursePicker} data-testid="classroom-lesson-course">
