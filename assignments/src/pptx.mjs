@@ -7,7 +7,7 @@
  *
  * 同じ入力からは同じバイト列を作る（zip の時刻を固定する）。公開の置き場の .pptx は、紙面が変わったときだけ変わる。
  */
-import zlib from "zlib";
+import zlib from 'zlib';
 
 /** 1mm = 36000 EMU */
 export const mmToEmu = (mm) => Math.round(mm * 36000);
@@ -16,11 +16,7 @@ export const mmToEmu = (mm) => Math.round(mm * 36000);
 export const A4 = { cx: mmToEmu(210), cy: mmToEmu(297) };
 
 const esc = (s) =>
-    String(s)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+    String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 // ---- zip（格納は deflate。時刻は 1980-01-01 00:00 に固定） ----
 
@@ -37,7 +33,7 @@ export const zip = (entries) => {
     const centrals = [];
     let offset = 0;
     entries.forEach(({ name, data }) => {
-        const nameBuf = Buffer.from(name, "utf8");
+        const nameBuf = Buffer.from(name, 'utf8');
         const raw = Buffer.isBuffer(data) ? data : Buffer.from(data);
         const deflated = zlib.deflateRawSync(raw, { level: 9 });
         const crc = zlib.crc32(raw);
@@ -87,36 +83,31 @@ const NS =
     'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"' +
     ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"' +
     ' xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
-const REL =
-    "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-const CT = "application/vnd.openxmlformats-officedocument";
+const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const CT = 'application/vnd.openxmlformats-officedocument';
 
 const rels = (list) =>
     `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list
-        .map(
-            ([id, type, target]) =>
-                `<Relationship Id="${id}" Type="${type}" Target="${target}"/>`,
-        )
-        .join("")}</Relationships>`;
+        .map(([id, type, target]) => `<Relationship Id="${id}" Type="${type}" Target="${target}"/>`)
+        .join('')}</Relationships>`;
 
 const GROUP =
     '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>' +
     '<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>';
 
-const FONT = "Noto Sans JP";
+const FONT = 'Noto Sans JP';
 // 生徒が書いた文字は紺（印刷の黒と見分けられるように）
-const INK = "0D3B8C";
+const INK = '0D3B8C';
 // 記入欄はうすい黄（どこに書けばよいかが分かるように。紙面の罫線が透けて見える濃さ）
-const FIELD_FILL =
-    '<a:solidFill><a:srgbClr val="FFF59D"><a:alpha val="28000"/></a:srgbClr></a:solidFill>';
+const FIELD_FILL = '<a:solidFill><a:srgbClr val="FFF59D"><a:alpha val="28000"/></a:srgbClr></a:solidFill>';
 
 // 欄の種類ごとの文字の大きさ（pt）と、文字を置く向き
 const KINDS = {
-    box: { pt: 10.5, anchor: "t" },
-    rules: { pt: 11, anchor: "t" },
-    cell: { pt: 10, anchor: "t" },
-    line: { pt: 10, anchor: "b" },
-    check: { pt: 11, anchor: "ctr" },
+    box: { pt: 10.5, anchor: 't' },
+    rules: { pt: 11, anchor: 't' },
+    cell: { pt: 10, anchor: 't' },
+    line: { pt: 10, anchor: 'b' },
+    check: { pt: 11, anchor: 'ctr' },
 };
 
 const ptToMm = (pt) => (pt * 25.4) / 72;
@@ -124,13 +115,9 @@ const ptToMm = (pt) => (pt * 25.4) / 72;
 const textBox = (f, id) => {
     const kind = KINDS[f.kind] || KINDS.box;
     // 罫線の欄は、行の間を罫線の間かくにそろえる（1/100 pt）
-    const lnSpc = f.lineMm
-        ? `<a:lnSpc><a:spcPts val="${Math.round((f.lineMm * 7200) / 25.4)}"/></a:lnSpc>`
-        : "";
+    const lnSpc = f.lineMm ? `<a:lnSpc><a:spcPts val="${Math.round((f.lineMm * 7200) / 25.4)}"/></a:lnSpc>` : '';
     // 罫線の欄は、1 行目の文字が 1 本目の罫線の上に乗るよう、上の余白を詰める
-    const tIns = f.lineMm
-        ? mmToEmu(Math.max(0, f.lineMm - ptToMm(kind.pt) * 1.45))
-        : mmToEmu(0.6);
+    const tIns = f.lineMm ? mmToEmu(Math.max(0, f.lineMm - ptToMm(kind.pt) * 1.45)) : mmToEmu(0.6);
     return (
         `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="記入欄 ${id - 1}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>` +
         `<p:spPr><a:xfrm><a:off x="${mmToEmu(f.x)}" y="${mmToEmu(f.y)}"/><a:ext cx="${mmToEmu(f.w)}" cy="${mmToEmu(
@@ -139,17 +126,17 @@ const textBox = (f, id) => {
         `<p:txBody><a:bodyPr wrap="square" lIns="${mmToEmu(0.8)}" tIns="${tIns}" rIns="${mmToEmu(
             0.8,
         )}" bIns="${mmToEmu(0.3)}" anchor="${kind.anchor}"><a:noAutofit/></a:bodyPr><a:lstStyle/>` +
-        `<a:p><a:pPr${kind.anchor === "ctr" ? ' algn="ctr"' : ""}>${lnSpc}</a:pPr><a:endParaRPr lang="ja-JP" sz="${Math.round(
+        `<a:p><a:pPr${kind.anchor === 'ctr' ? ' algn="ctr"' : ''}>${lnSpc}</a:pPr><a:endParaRPr lang="ja-JP" sz="${Math.round(
             kind.pt * 100,
         )}"><a:solidFill><a:srgbClr val="${INK}"/></a:solidFill><a:latin typeface="${FONT}"/><a:ea typeface="${FONT}"/></a:endParaRPr></a:p>` +
-        "</p:txBody></p:sp>"
+        '</p:txBody></p:sp>'
     );
 };
 
 const slideXml = (slide) =>
     `${XML}<p:sld ${NS}><p:cSld><p:bg><p:bgPr><a:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></a:blipFill><a:effectLst/></p:bgPr></p:bg>` +
-    `<p:spTree>${GROUP}${(slide.fields || []).map((f, i) => textBox(f, i + 2)).join("")}</p:spTree></p:cSld>` +
-    "<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>";
+    `<p:spTree>${GROUP}${(slide.fields || []).map((f, i) => textBox(f, i + 2)).join('')}</p:spTree></p:cSld>` +
+    '<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>';
 
 const THEME =
     `${XML}<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Smalruby"><a:themeElements>` +
@@ -163,15 +150,13 @@ const THEME =
     `<a:minorFont><a:latin typeface="${FONT}"/><a:ea typeface="${FONT}"/><a:cs typeface=""/></a:minorFont></a:fontScheme>` +
     '<a:fmtScheme name="Smalruby"><a:fillStyleLst>' +
     '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>'.repeat(3) +
-    "</a:fillStyleLst><a:lnStyleLst>" +
-    '<a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln>'.repeat(
-        3,
-    ) +
-    "</a:lnStyleLst><a:effectStyleLst>" +
-    "<a:effectStyle><a:effectLst/></a:effectStyle>".repeat(3) +
-    "</a:effectStyleLst><a:bgFillStyleLst>" +
+    '</a:fillStyleLst><a:lnStyleLst>' +
+    '<a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln>'.repeat(3) +
+    '</a:lnStyleLst><a:effectStyleLst>' +
+    '<a:effectStyle><a:effectLst/></a:effectStyle>'.repeat(3) +
+    '</a:effectStyleLst><a:bgFillStyleLst>' +
     '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>'.repeat(3) +
-    "</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>";
+    '</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>';
 
 const MASTER =
     `${XML}<p:sldMaster ${NS}><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>` +
@@ -179,11 +164,11 @@ const MASTER =
     '<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3"' +
     ' accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>' +
     '<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst>' +
-    "<p:txStyles><p:titleStyle/><p:bodyStyle/><p:otherStyle/></p:txStyles></p:sldMaster>";
+    '<p:txStyles><p:titleStyle/><p:bodyStyle/><p:otherStyle/></p:txStyles></p:sldMaster>';
 
 const LAYOUT =
     `${XML}<p:sldLayout ${NS} type="blank" preserve="1"><p:cSld name="Blank"><p:spTree>${GROUP}</p:spTree></p:cSld>` +
-    "<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>";
+    '<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>';
 
 /**
  * ワークシートの PowerPoint を作る。
@@ -210,12 +195,12 @@ export const buildPptx = ({ title, slides }) => {
                 (i) =>
                     `<Override PartName="/ppt/slides/slide${i}.xml" ContentType="${CT}.presentationml.slide+xml"/>`,
             )
-            .join("") +
+            .join('') +
         '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>' +
         `<Override PartName="/docProps/app.xml" ContentType="${CT}.extended-properties+xml"/></Types>`;
     const presentation =
         `${XML}<p:presentation ${NS}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>` +
-        `<p:sldIdLst>${ids.map((i) => `<p:sldId id="${255 + i}" r:id="rId${i + 2}"/>`).join("")}</p:sldIdLst>` +
+        `<p:sldIdLst>${ids.map((i) => `<p:sldId id="${255 + i}" r:id="rId${i + 2}"/>`).join('')}</p:sldIdLst>` +
         `<p:sldSz cx="${A4.cx}" cy="${A4.cy}"/><p:notesSz cx="${A4.cx}" cy="${A4.cy}"/></p:presentation>`;
     const core =
         `${XML}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties"` +
@@ -226,58 +211,44 @@ export const buildPptx = ({ title, slides }) => {
         `${XML}<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">` +
         `<Application>Smalruby standard assignments</Application><Slides>${n}</Slides></Properties>`;
     const entries = [
-        { name: "[Content_Types].xml", data: types },
+        { name: '[Content_Types].xml', data: types },
         {
-            name: "_rels/.rels",
+            name: '_rels/.rels',
             data: rels([
-                ["rId1", `${REL}/officeDocument`, "ppt/presentation.xml"],
+                ['rId1', `${REL}/officeDocument`, 'ppt/presentation.xml'],
                 [
-                    "rId2",
-                    "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties",
-                    "docProps/core.xml",
+                    'rId2',
+                    'http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties',
+                    'docProps/core.xml',
                 ],
-                ["rId3", `${REL}/extended-properties`, "docProps/app.xml"],
+                ['rId3', `${REL}/extended-properties`, 'docProps/app.xml'],
             ]),
         },
-        { name: "docProps/core.xml", data: core },
-        { name: "docProps/app.xml", data: app },
-        { name: "ppt/presentation.xml", data: presentation },
+        { name: 'docProps/core.xml', data: core },
+        { name: 'docProps/app.xml', data: app },
+        { name: 'ppt/presentation.xml', data: presentation },
         {
-            name: "ppt/_rels/presentation.xml.rels",
+            name: 'ppt/_rels/presentation.xml.rels',
             data: rels([
-                ["rId1", `${REL}/slideMaster`, "slideMasters/slideMaster1.xml"],
-                ["rId2", `${REL}/theme`, "theme/theme1.xml"],
-                ...ids.map((i) => [
-                    `rId${i + 2}`,
-                    `${REL}/slide`,
-                    `slides/slide${i}.xml`,
-                ]),
+                ['rId1', `${REL}/slideMaster`, 'slideMasters/slideMaster1.xml'],
+                ['rId2', `${REL}/theme`, 'theme/theme1.xml'],
+                ...ids.map((i) => [`rId${i + 2}`, `${REL}/slide`, `slides/slide${i}.xml`]),
             ]),
         },
-        { name: "ppt/slideMasters/slideMaster1.xml", data: MASTER },
+        { name: 'ppt/slideMasters/slideMaster1.xml', data: MASTER },
         {
-            name: "ppt/slideMasters/_rels/slideMaster1.xml.rels",
+            name: 'ppt/slideMasters/_rels/slideMaster1.xml.rels',
             data: rels([
-                [
-                    "rId1",
-                    `${REL}/slideLayout`,
-                    "../slideLayouts/slideLayout1.xml",
-                ],
-                ["rId2", `${REL}/theme`, "../theme/theme1.xml"],
+                ['rId1', `${REL}/slideLayout`, '../slideLayouts/slideLayout1.xml'],
+                ['rId2', `${REL}/theme`, '../theme/theme1.xml'],
             ]),
         },
-        { name: "ppt/slideLayouts/slideLayout1.xml", data: LAYOUT },
+        { name: 'ppt/slideLayouts/slideLayout1.xml', data: LAYOUT },
         {
-            name: "ppt/slideLayouts/_rels/slideLayout1.xml.rels",
-            data: rels([
-                [
-                    "rId1",
-                    `${REL}/slideMaster`,
-                    "../slideMasters/slideMaster1.xml",
-                ],
-            ]),
+            name: 'ppt/slideLayouts/_rels/slideLayout1.xml.rels',
+            data: rels([['rId1', `${REL}/slideMaster`, '../slideMasters/slideMaster1.xml']]),
         },
-        { name: "ppt/theme/theme1.xml", data: THEME },
+        { name: 'ppt/theme/theme1.xml', data: THEME },
     ];
     slides.forEach((slide, i) => {
         const id = i + 1;
@@ -287,12 +258,8 @@ export const buildPptx = ({ title, slides }) => {
             {
                 name: `ppt/slides/_rels/slide${id}.xml.rels`,
                 data: rels([
-                    [
-                        "rId1",
-                        `${REL}/slideLayout`,
-                        "../slideLayouts/slideLayout1.xml",
-                    ],
-                    ["rId2", `${REL}/image`, `../media/${media}`],
+                    ['rId1', `${REL}/slideLayout`, '../slideLayouts/slideLayout1.xml'],
+                    ['rId2', `${REL}/image`, `../media/${media}`],
                 ]),
             },
             { name: `ppt/media/${media}`, data: slide.image.data },
@@ -301,9 +268,7 @@ export const buildPptx = ({ title, slides }) => {
     return zip(
         entries.map((e) => ({
             name: e.name,
-            data: Buffer.isBuffer(e.data)
-                ? e.data
-                : Buffer.from(e.data, "utf8"),
+            data: Buffer.isBuffer(e.data) ? e.data : Buffer.from(e.data, 'utf8'),
         })),
     );
 };
