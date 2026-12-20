@@ -175,8 +175,18 @@ export const installCommentIconPatch = function (ScratchBlocks) {
             // and again at the end of the post-load suppress window
             // (covers Blockly's own deferred layout pass) — so we capture
             // the final natural anchor regardless of which timing wins.
+            //
+            // Only capture for comments that have no position in the VM yet
+            // ((0, 0) from the converter, or null). Decided once, on the first
+            // capture. A comment that already has a position (opened from a
+            // file, or redrawn when switching sprites / coming back to the
+            // Code tab) is kept up to date by block_comment_move. Writing the
+            // pre-layout position here made the following move event look like
+            // a change and marked the project dirty (#3832).
+            let capturing = null;
             const captureNaturalAnchor = () => {
                 try {
+                    if (capturing === false) return;
                     const bubble = typeof this.getBubble === 'function' ? this.getBubble() : null;
                     if (!bubble || typeof bubble.getRelativeToSurfaceXY !== 'function') return;
                     const xy = bubble.getRelativeToSurfaceXY();
@@ -191,6 +201,13 @@ export const installCommentIconPatch = function (ScratchBlocks) {
                     const targets = [vm.editingTarget, ...vm.runtime.targets].filter(Boolean);
                     for (const t of targets) {
                         if (t.comments && Object.prototype.hasOwnProperty.call(t.comments, commentId)) {
+                            const comment = t.comments[commentId];
+                            if (capturing === null) {
+                                capturing =
+                                    (typeof comment.x !== 'number' && typeof comment.y !== 'number') ||
+                                    (comment.x === 0 && comment.y === 0);
+                            }
+                            if (!capturing) break;
                             t.comments[commentId].x = xy.x;
                             t.comments[commentId].y = xy.y;
                             break;
