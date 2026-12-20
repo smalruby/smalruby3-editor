@@ -133,6 +133,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/menu-bar/language-menu.jsx` | menu item analytics | 言語の項目の `MenuItem` に `analyticsId="settings_language"` |
 | `src/components/menu-bar/settings-menu.jsx` | menu item analytics | テーマ・カラーモードの `PreferenceMenu` の `analyticsId`（ルビー・表示モード・ブロック表示・クラス管理は既存のマーカーの中） |
 | `src/components/menu/menu.jsx` | menu item data-testid | `MenuItem` が `data-testid` prop を `<li>` に渡す（props の分割代入・`<li>` の属性・propTypes の 3 箇所）。integration テスト / Playwright がメニュー項目を直接指せるようにする |
+| `src/components/menu/menu.jsx` | menu item disabled attributes | `MenuItem` が `title` と `aria-disabled` の prop を `<li>` に渡す（props の分割代入・`<li>` の属性・propTypes の 3 箇所）。押せない項目の理由のツールチップを、項目の左右の余白まで出す（設定の「便利な機能を使ってみる」） |
 | `src/containers/menu-bar-hoc.jsx` | help menu | 「?」メニューのチュートリアル項目用に `onOpenTipsLibrary` を mapDispatchToProps で供給（upstream は menu-bar.jsx 側で直接 dispatch） |
 | `src/components/menu-bar/menu-bar.jsx` | lessons button | upstream の「チュートリアル」ボタンがあった場所（区切り線の間）に「レッスン」ボタン（`menu-bar-lessons`。`lessonsIcon` = `icon--tutorials.svg`）を置く（吹き出しは出さない）。`ariaMessages.lessons`、`onOpenLessonsLibrary` / `lessonModeActive` の propTypes |
 | `src/containers/menu-bar-hoc.jsx` | lessons button | `lessonModeActive`（`isLessonMode`。レッスンモード中はウェルカムバルーンを出さない）と `onOpenLessonsLibrary`（`openMenuLessonsLibrary`。課題に参加中は課題だけのレッスン表）を供給。`mergeProps` を `mergeMenuLessonsProps` にして、`menuLessonsProps` の値を `onOpenLessonsLibrary` に結びつける |
