@@ -144,6 +144,12 @@ URL の `?features=handy` で開いたときは、上の表より優先して入
     日本語のタブを開くと印が書き直されるので、印は開いたときにだけ読む。日本語のタブを開いているあいだに印のある作品を開いたときも、その訪れを抜けないものにする。
   - 作り手: 印を書く・消すのは、日本語モードで作った作品を開くと日本語のタブに移る機能（`lib/dncl/dncl-project-mark.js`）。
     印の無いあいだは、この例外も使える時刻も働かない（どちらが先に入っても害が無い）。
+  - 1 つにまとめる: `lib/japanese-tab-lock.js` の `JAPANESE_MODE_PROJECT_KEY`・`projectMadeInJapanese` は、
+    `lib/dncl/dncl-project-mark.js` の `JAPANESE_MODE_STORAGE_KEY`・`hasJapaneseModeMark` と同じ値・同じ判定。
+    両方が別々に作られているあいだの重なりなので、後から develop に入る側が、`dncl-project-mark.js` の
+    `hasJapaneseModeMark`・`JAPANESE_MODE_STORAGE_KEY` を使う形に 1 つにまとめる（`japanese-tab-lock.js` の定数と判定を消す）。
+    `projectMadeInJapanese` は VM を、`hasJapaneseModeMark` は VM の runtime を受け取るので、`hasJapaneseModeMark(vm && vm.runtime)` のように呼ぶ
+    （名前だけ置きかえると印をいつも読めなくなる）。下の「読み書きする所」の表の `lib/japanese-tab-lock.js` の行も直す。
 - ページを日本語のタブで開いたとき（`?tab=japanese`）と、レッスンのあいだは抜けない（日本語で書くつもりで開いているため）。
   日本語のタブを開いて日本語に直し終わる前に離れたときも、抜けない（何もしていないかを決める前のため）。
 
