@@ -43,8 +43,10 @@ const FILE_LABELS = {
     'lesson-plan': { student: '指導案', teacher: '指導案' },
     rubric: { student: '評価規準とルーブリック', teacher: '評価規準とルーブリック' },
 };
-// Labels of the other formats of a file (files[].alternates)
-const FORMAT_LABELS = { pptx: 'スライド（.pptx）' };
+// Labels of the other formats of a file (files[].alternates) by audience. The teacher's slides hold the answers,
+// so the label says so (a teacher must not hand them out instead of the student's)
+const FORMAT_LABELS = { pptx: { student: 'スライド（.pptx）', teacher: '記入例のスライド（.pptx）' } };
+const formatLabel = (f, a) => (FORMAT_LABELS[a.format] || {})[f.audience] || a.file;
 const fileLabel = (f) => (FILE_LABELS[f.kind] || {})[f.audience] || f.file;
 
 export const STYLE = `
@@ -305,7 +307,7 @@ const renderTeacher = ({ site }, school, u) => {
                         [
                             extLink(`../${t.name}/${f.file}`, fileLabel(f)),
                             ...(f.alternates || []).map((a) =>
-                                extLink(`../${t.name}/${a.file}`, FORMAT_LABELS[a.format] || a.file),
+                                extLink(`../${t.name}/${a.file}`, formatLabel(f, a)),
                             ),
                         ].join(' '),
                     )
@@ -319,7 +321,7 @@ const renderTeacher = ({ site }, school, u) => {
         })
         .join('\n');
     const slidesHowTo = u.times.some((t) => t.files.some((f) => (f.alternates || []).some((a) => a.format === 'pptx')))
-        ? '<p class="lbl">スライド（.pptx）は Google スライドに直せます。Google ドライブに上げて開き、「ファイル」→「Google スライドとして保存」を選びます。Google Classroom の「生徒ごとにコピーを作成」で配ると、生徒は色の付いた欄をクリックして書きこめます。</p>\n'
+        ? '<p class="lbl">スライド（.pptx）は Google スライドに直せます。Google ドライブに上げて開き、「ファイル」→「Google スライドとして保存」を選びます。生徒用のスライドを Google Classroom の「生徒ごとにコピーを作成」で配ると、生徒は色の付いた欄をクリックして書きこめます。</p>\n'
         : '';
     const rubrics = u.files.filter((f) => f.kind === 'rubric');
     const rubricBody = rubrics.length

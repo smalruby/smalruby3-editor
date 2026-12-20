@@ -511,6 +511,13 @@ describe('standard assignments (assignments/)', () => {
                             (f.alternates || []).forEach((alt) => {
                                 expect(links).toContain(`../${t.name}/${alt.file}`);
                                 expect(fs.existsSync(path.join(ROOT, u.name, t.name, alt.file))).toBe(true);
+                                // 先生用のスライドは記入例（答え入り）。生徒用と取り違えて配らないよう、名前でそう分かる
+                                const label = html.split(`href="../${t.name}/${alt.file}"`)[1].match(/>([^<]*)</)[1];
+                                expect({ file: alt.file, label }).toEqual({
+                                    file: alt.file,
+                                    label:
+                                        f.audience === 'teacher' ? '記入例のスライド（.pptx）' : 'スライド（.pptx）',
+                                });
                             });
                         }),
                     );
