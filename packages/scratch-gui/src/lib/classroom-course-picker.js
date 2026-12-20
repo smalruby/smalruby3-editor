@@ -8,6 +8,7 @@
  * Pure functions only; the view is components/classroom-modal/lesson-settings-field.jsx.
  */
 import { COURSE_CATEGORY_ORDER } from './lessons/courses.js';
+import { HINT_TARGETS } from './lessons/hint-targets.js';
 
 /**
  * The audience chips. `grades` is the range in the continuous numbering of
@@ -125,3 +126,17 @@ export const courseEquipment = (course) => {
     }
     return [...found];
 };
+
+/**
+ * Whether the course uses「生成AI に相談」(the row shows「生成AI を使う」next to the equipment・#4357). The
+ * face (「AI に相談」) shows only in a class that uses generative AI, so the teacher must know it before
+ * giving the course. A course uses it when a hint of its challenges points at the consult panel.
+ * @param {object} course - course
+ * @returns {boolean} whether a hint of the course points at「生成AI に相談」
+ */
+export const courseUsesGenai = (course) =>
+    course.lessons.some((lesson) =>
+        lesson.challenges.some((challenge) =>
+            (challenge.steps || []).some((step) => step && step.target === HINT_TARGETS.GENAI),
+        ),
+    );

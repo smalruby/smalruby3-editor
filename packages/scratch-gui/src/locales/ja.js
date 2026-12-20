@@ -1079,6 +1079,7 @@ export default {
     'gui.classroom.lessonCourses.equipment.microbit': 'micro:bit が要る',
     'gui.classroom.lessonCourses.equipment.studuino': 'Studuino が要る',
     'gui.classroom.lessonCourses.equipment.akadako': 'AkaDako が要る',
+    'gui.classroom.lessonCourses.genai': '生成AI を使う',
     'gui.classroom.lessonCourses.empty': '合うコースがありません。「すべて」を選ぶと全部のコースが出ます。',
     'gui.classroom.lessonSettings.course': 'コース',
     'gui.classroom.lessonSettings.challengesHint':

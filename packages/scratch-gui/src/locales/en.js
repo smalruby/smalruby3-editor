@@ -1002,6 +1002,7 @@ export default {
     'gui.classroom.lessonCourses.equipment.microbit': 'Needs a micro:bit',
     'gui.classroom.lessonCourses.equipment.studuino': 'Needs a Studuino',
     'gui.classroom.lessonCourses.equipment.akadako': 'Needs an AkaDako',
+    'gui.classroom.lessonCourses.genai': 'Uses generative AI',
     'gui.classroom.lessonCourses.empty': 'No course matches. Choose "All" to see every course.',
     'gui.classroom.lessonSettings.course': 'Course',
     'gui.classroom.lessonSettings.challengesHint':
