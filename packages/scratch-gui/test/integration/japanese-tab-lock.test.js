@@ -73,6 +73,43 @@ describe('Japanese tab lock', () => {
         expect(logs).toEqual([]);
     });
 
+    test('opening a project made in the Japanese mode keeps the tab usable (Issue #4442)', async () => {
+        await loadUri(START_URI);
+        // window.smalruby is there once the Ruby tab has been opened
+        await clickByTestId(driver, 'gui-tab-ruby');
+        await driver.wait(
+            () => driver.executeScript('return Boolean(window.smalruby && window.smalruby.vm)'),
+            10000,
+            'The Ruby tab was not opened',
+        );
+        await driver.executeScript(`document.querySelector('[role="tab"]').click()`);
+        await markUnusableAMinuteAgo(driver);
+
+        // A project with a block the Japanese cannot write, and the mark of the Japanese mode (#4397)
+        await driver.executeScript(`
+            const project = JSON.parse(window.smalruby.vm.toJSON());
+            const sprite = project.targets.find((target) => !target.isStage);
+            sprite.blocks.unusable = {
+                opcode: 'looks_show', next: null, parent: null, inputs: {}, fields: {},
+                shadow: false, topLevel: true, x: 0, y: 0,
+            };
+            project.extensionStorage = { ...(project.extensionStorage || {}), smalrubyJapaneseMode: { written: true } };
+            window.__madeInJapaneseLoaded = false;
+            window.smalruby.vm.loadProject(project).then(() => { window.__madeInJapaneseLoaded = true; });
+        `);
+        await driver.wait(
+            () => driver.executeScript('return window.__madeInJapaneseLoaded'),
+            10000,
+            'The project was not loaded',
+        );
+        const usableAt = await driver.executeScript(`return localStorage.getItem('smalruby:japaneseUsableAt')`);
+        expect(Number(usableAt)).toBeGreaterThan(0);
+
+        await clickByTestId(driver, 'gui-tab-japanese');
+        await driver.sleep(1000);
+        expect(await hasTestId(driver, 'japanese-tab-locked-alert')).toBe(false);
+    });
+
     test('the URL param japanese_tab_lock_minutes=0 keeps the tab usable', async () => {
         await loadUri(`${START_URI}&japanese_tab_lock_minutes=0`);
         await markUnusableAMinuteAgo(driver);
