@@ -277,7 +277,33 @@
 
 /* use-is-narrow-screen.js の NARROW_SCREEN_QUERY と同じ条件（スマホの縦・横）: 指で押せる 44px */
 @media (max-width: 743px), (max-width: 950px) and (max-height: 500px) {
-    .stepBar .button {
+    /* Everything pressed in the trace (docs/design-system/code-tab.md の「スマホ（横向き）」): the buttons,
+       the tabs of the steps, the radios with their labels, the inputs of the prediction and the rows. */
+    .button,
+    .step,
+    .fillOption,
+    .predictInput {
         min-height: $size-touch-target;
+    }
+
+    .fillOption input {
+        width: 20px;
+        height: 20px;
+        margin: 0;
+    }
+
+    .table td {
+        height: $size-touch-target;
+        box-sizing: border-box;
+    }
+
+    /* The trace is half the width of the screen: the table is written smaller (0.85) so more of its
+       columns fit, and the rest scrolls inside the panel. */
+    .table {
+        font-size: 11px;
+    }
+
+    .scroller {
+        max-width: 100%;
     }
 }
