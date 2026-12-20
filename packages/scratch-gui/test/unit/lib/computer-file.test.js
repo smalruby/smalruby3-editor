@@ -1,6 +1,8 @@
 import {
     canUseFileSystemAccess,
     checkWritePermission,
+    computerFileAlertMessage,
+    computerFileMessages,
     isSb3FileName,
     isWriteBlocked,
     markWriteBlocked,
@@ -228,5 +230,33 @@ describe('computer file: checking the write permission without asking (#3657)', 
         expect(
             await checkWritePermission({ queryPermission: async () => Promise.reject(domError('SecurityError')) }),
         ).toBe('prompt');
+    });
+});
+
+describe('computer file: the alert text names the menu the screen has (#4387)', () => {
+    const POINTED = ['autoSaveConflict', 'autoSaveMissing', 'autoSaveFailed', 'openRetry'];
+
+    test.each(POINTED)('%s points at the drawer items on the small screen', (name) => {
+        expect(computerFileAlertMessage(name, true)).toBe(computerFileMessages[`${name}Mobile`]);
+        expect(computerFileMessages[`${name}Mobile`].id).toBe(`gui.computerFile.${name}Mobile`);
+    });
+
+    test.each(POINTED)('%s keeps the PC menu names on the PC screen', (name) => {
+        expect(computerFileAlertMessage(name, false)).toBe(computerFileMessages[name]);
+    });
+
+    test('the small screen texts name the drawer items, not the PC menu', () => {
+        for (const name of POINTED) {
+            const text = computerFileMessages[`${name}Mobile`].defaultMessage;
+            expect(text).not.toMatch(/Save directly|Save to your computer|Load from your computer/);
+        }
+        expect(computerFileMessages.autoSaveConflictMobile.defaultMessage).toMatch(/"Save"/);
+        expect(computerFileMessages.autoSaveConflictMobile.defaultMessage).toMatch(/"Save As\.\.\."/);
+        expect(computerFileMessages.openRetryMobile.defaultMessage).toMatch(/"Device"/);
+    });
+
+    test('alerts without menu names are the same on both screens', () => {
+        expect(computerFileAlertMessage('saveFailed', true)).toBe(computerFileMessages.saveFailed);
+        expect(computerFileAlertMessage('saveFailed', false)).toBe(computerFileMessages.saveFailed);
     });
 });

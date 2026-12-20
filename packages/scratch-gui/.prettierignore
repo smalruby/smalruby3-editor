@@ -154,6 +154,8 @@ src/components/*
 !src/components/studuino-right-column/**
 !src/components/studuino-port-settings-modal/
 !src/components/studuino-port-settings-modal/**
+!src/components/computer-file-alert-text/
+!src/components/computer-file-alert-text/**
 !src/components/computer-file-overwrite-dialog/
 !src/components/computer-file-overwrite-dialog/**
 !src/components/studuino-mode-switch-dialog/
@@ -458,6 +460,7 @@ src/lib/*
 !src/lib/computer-file-autosave.js
 !src/lib/computer-file-prompts.js
 !src/lib/responsive-gui.jsx
+!src/lib/use-is-mobile-gui.js
 !src/lib/ruby-parser.js
 !src/lib/ruby-screenshot.js
 !src/lib/smalrubot-firmware-flasher.js
@@ -674,6 +677,7 @@ test/unit/*
 # Level 3: test/unit/components/*
 test/unit/components/*
 !test/unit/components/classroom-toast.test.jsx
+!test/unit/components/computer-file-alert-text.test.jsx
 !test/unit/components/classroom-session-expired-alert.test.jsx
 !test/unit/components/board-menu.test.jsx
 !test/unit/components/use-escape-to-close.test.jsx
@@ -1042,6 +1046,7 @@ test/unit/lib/*
 !test/unit/lib/monaco-i18n-helper.test.js
 !test/unit/lib/display-mode-persistence.test.js
 !test/unit/lib/responsive-gui.test.jsx
+!test/unit/lib/use-is-mobile-gui.test.js
 !test/unit/lib/use-display-mode.test.js
 !test/unit/lib/use-is-narrow-screen.test.js
 !test/unit/lib/module-sync.test.js

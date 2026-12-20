@@ -16,6 +16,14 @@ export default {
     'gui.computerFile.needsPermission': 'おすと、ファイルにほぞんしてよいかをきいてからほぞんします。',
     'gui.computerFile.openRetry':
         'ファイルをえらぶがめんをひらけませんでした。もういちど「コンピューターからよみこむ」をおしてください。',
+    'gui.computerFile.autoSaveConflictMobile':
+        'ファイルが、ほかのばしょ（べつのタブやアプリ）でへんこうされたため、じどうほぞんをとめました。うわがきするときはメニュー（☰）の「ほぞん」を、りょうほうをのこすときは「なまえをつけてほぞん...」をつかってください。',
+    'gui.computerFile.autoSaveMissingMobile':
+        'ファイルがみつからない（いどうした・なまえをかえた・けした）ため、じどうほぞんをとめました。メニュー（☰）の「なまえをつけてほぞん...」でさくひんをほぞんしてください。',
+    'gui.computerFile.autoSaveFailedMobile':
+        'ファイルにほぞんできなかったため、じどうほぞんをとめました。さくひんはまだほぞんされていません。メニュー（☰）の「ほぞん」でもういちどほぞんするか、「なまえをつけてほぞん...」をつかってください。',
+    'gui.computerFile.openRetryMobile':
+        'ファイルをえらぶがめんをひらけませんでした。もういちどメニュー（☰）の「つぎからひらく」の「デバイス」をおしてください。',
     'gui.computerFile.autoSaveStopped': 'じどうほぞんをとめています。おすと、いまほぞんします。',
     'gui.computerFile.overwriteTitle': 'ファイルのうわがき',
     'gui.computerFile.overwriteButton': 'うわがきする',
