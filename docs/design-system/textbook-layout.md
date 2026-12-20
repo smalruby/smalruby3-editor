@@ -83,6 +83,9 @@ URL の `?features=handy` で開いたときは、上の表より優先して入
   （覚えた値も変えない）。空にすれば、ふだんどおり切にできる。
 - 設定のメニューの「便利な機能を使ってみる」は、中身があるあいだ非活性（不透明度 0.5・`aria-disabled`）にし、
   ホバーのツールチップ（`title`）で「バックパックに中身があるあいだは切にできません。」と出す。押してもメニューは閉じない。
+
+  ![バックパックに中身があるあいだの設定のメニュー](screenshots/0103-settings-handy-features-locked.png)
+
 - 判定は `selectHandyFeaturesLocked`（Redux）と `readBackpackHasContents`（`lib/backpack-local-storage.js`。localStorage を直に読む）。
   スマホのドロワーも同じものを使う。
 
@@ -100,6 +103,8 @@ URL の `?features=handy` で開いたときは、上の表より優先して入
 
 - バックパックに中身があるあいだは戻さない。押すと、確かめの前に、戻せないことをアラートの「お知らせ」（青・
   `resetDisplayKeptForBackpack`。閉じるボタンで閉じる）で知らせる（戻すと便利な機能が切になり、バックパックの中身が見えなくなるため）。
+
+  ![表示を最初に戻さなかったときのお知らせ](screenshots/0104-reset-display-kept-for-backpack.png)
 
 - 戻すもの: 言語（ブラウザの言語）・色のモードとテーマ・ルビーのバージョン（v2）・表示モード（自動）・舞台の大きさ（中）・
   ルビーのタブの文字の大きさ・命令一覧の開け閉め・便利な機能（切。`smalruby:handyFeatures` に `false` を書く。バックパックが空のときだけ戻すので、跡で入に戻ることはない）・たたんだパレット（開く）。
