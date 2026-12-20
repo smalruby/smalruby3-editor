@@ -512,6 +512,7 @@ src/lib/*
 !src/lib/tutorial-url-analytics.js
 !src/lib/url-query.js
 !src/lib/help-menu.js
+!src/lib/menu-item-analytics.js
 
 # Level 3: src/lib/settings/*
 # color-mode/ and theme/ are upstream; only these are Smalruby-only.
@@ -783,6 +784,7 @@ test/unit/components/*
 !test/unit/components/classroom-teacher-menu.test.jsx
 !test/unit/components/menu-bar-classroom.test.jsx
 !test/unit/components/menu-bar-help-menu.test.jsx
+!test/unit/components/menu-bar-menu-item-analytics.test.jsx
 !test/unit/components/menu-bar-update-notification.test.jsx
 !test/unit/components/menu-bar-lessons.test.jsx
 !test/unit/components/student-class-assignments.test.jsx
@@ -1119,6 +1121,7 @@ test/unit/lib/*
 !test/unit/lib/mobile-run.test.js
 !test/unit/lib/run-green-flag.test.js
 !test/unit/lib/help-menu.test.js
+!test/unit/lib/menu-item-analytics.test.js
 !test/unit/lib/update-notification.test.js
 
 # Level 3: test/unit/reducers/*

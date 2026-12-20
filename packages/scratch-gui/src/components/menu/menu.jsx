@@ -1,6 +1,9 @@
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React from 'react';
+// === Smalruby: Start of menu item analytics ===
+import {MenuItemAnalyticsContext, trackMenuItem} from '../../lib/menu-item-analytics';
+// === Smalruby: End of menu item analytics ===
 
 import styles from './menu.css';
 
@@ -60,6 +63,10 @@ Submenu.propTypes = {
 };
 
 const MenuItem = ({
+    // === Smalruby: Start of menu item analytics ===
+    // The name of the item counted in GA4 (lib/menu-item-analytics.js). Items without it are not counted.
+    analyticsId,
+    // === Smalruby: End of menu item analytics ===
     children,
     className,
     closeOnClick = true,
@@ -70,8 +77,16 @@ const MenuItem = ({
     // === Smalruby: End of menu item data-testid ===
     expanded = false,
     onClick
-}) => (
-    <li
+}) => {
+    // === Smalruby: Start of menu item analytics ===
+    const teacherLoggedIn = React.useContext(MenuItemAnalyticsContext);
+    const handleTrackedClick = React.useCallback(e => {
+        trackMenuItem(analyticsId, {teacherLoggedIn});
+        if (onClick) onClick(e);
+    }, [analyticsId, teacherLoggedIn, onClick]);
+    const handleClick = analyticsId ? handleTrackedClick : onClick;
+    // === Smalruby: End of menu item analytics ===
+    return (<li
         className={classNames(
             styles.menuItem,
             styles.hoverable,
@@ -82,13 +97,18 @@ const MenuItem = ({
         // === Smalruby: Start of menu item data-testid ===
         data-testid={dataTestId}
         // === Smalruby: End of menu item data-testid ===
-        onClick={onClick}
+        // === Smalruby: Start of menu item analytics ===
+        onClick={handleClick}
+        // === Smalruby: End of menu item analytics ===
     >
         {children}
-    </li>
-);
+    </li>);
+};
 
 MenuItem.propTypes = {
+    // === Smalruby: Start of menu item analytics ===
+    analyticsId: PropTypes.string,
+    // === Smalruby: End of menu item analytics ===
     children: PropTypes.node,
     className: PropTypes.string,
     closeOnClick: PropTypes.bool,

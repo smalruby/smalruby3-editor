@@ -51,6 +51,12 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 ^(block_run|mode_switch|furigana_toggle|ruby_tab|rubytee|classroom|google_drive|mesh_v2|smalrubot_s1|lessons|classroom_student|welcome)$
 ```
 
+`menu_item` はまだ入っていない（足すのは人間の作業。下の「category の一覧」）。足したあとの正規表現:
+
+```
+^(block_run|mode_switch|furigana_toggle|ruby_tab|rubytee|classroom|google_drive|mesh_v2|smalrubot_s1|lessons|classroom_student|welcome|menu_item)$
+```
+
 ### GA4
 
 | 項目 | 値 |
@@ -74,6 +80,7 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 | `mesh_v2` / `smalrubot_s1` | `containers/connection-modal.jsx` | [`mesh-v2/`](../mesh-v2/)・[`extension-smalrubot-s1/`](../extension-smalrubot-s1/) | ✅ |
 | `lessons` | `lib/lessons/lesson-analytics.js`（右クリックのアクティビティ図 `activity_diagram_open` は `containers/block-activity-diagram.jsx` から、関連する教材の `material_open` は `containers/lessons-library.jsx`・`containers/lesson-goal-watcher.jsx` から、`?lesson=` の URL で開いた `url_open` は `lib/lessons/lesson-url.js` から） | [`lessons/README.md`](../lessons/README.md) の「GA の計測」 | ✅ |
 | `welcome` | `components/welcome-tooltip/`・`containers/welcome-modal-hoc.jsx` | [`welcome/README.md`](../welcome/README.md) の「GA4 イベント」 | ✅ |
+| `menu_item` | `lib/menu-item-analytics.js`（`components/menu/menu.jsx` の `MenuItem` の `analyticsId`・`components/menu-bar/menu-bar.jsx` の「レッスン」「クラス」のボタンから） | [`menu-bar/README.md`](../menu-bar/README.md) の「GA の計測」 | ❌（トリガーの正規表現に足す人間の作業待ち） |
 | `tutorial_url` | `lib/tutorial-url-analytics.js`（`lib/tutorial-from-url.js` から） | [`tutorial/README.md`](../tutorial/README.md) の「GA の計測」 | ❌（トリガーの正規表現に足す人間の作業待ち） |
 | `extensions` / `library` / `open_debug_modal` / `close_debug_modal` / `change_topic_debug_modal` | upstream のコード | — | ❌（upstream のイベント。数えていない） |
 
@@ -82,7 +89,7 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 | 項目 | 使う category | GA4 |
 |---|---|---|
 | `action` | すべて | ディメンション |
-| `label` | すべて（`lessons`・`welcome`・`tutorial_url` などが使う。`classroom_student` は使わない） | ディメンション |
+| `label` | すべて（`lessons`・`welcome`・`tutorial_url`・`menu_item` などが使う。`classroom_student` は使わない） | ディメンション |
 | `course_id` / `lesson_id` / `challenge_id` / `from_assignment` / `page` | `lessons` | ディメンション |
 | `seconds` | `lessons`・`classroom_student` | **指標**（秒） |
 | `minutes` | `classroom_student` | **指標**（分） |
@@ -189,3 +196,4 @@ PR の本文の「人間の作業」に、次のうち要るものを書く。GT
 | `.github/workflows/ci-cd.yml` | 本番のビルドにだけ `GTM_ID` を渡す |
 | `packages/scratch-gui/src/lib/lessons/lesson-analytics.js` | `lessons` のイベント |
 | `packages/scratch-gui/src/lib/classroom-student-analytics.js` | `classroom_student` のイベント |
+| `packages/scratch-gui/src/lib/menu-item-analytics.js` | `menu_item` のイベント |
