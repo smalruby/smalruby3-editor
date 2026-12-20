@@ -18,6 +18,9 @@
 //   node scripts/release-gate.mjs [--now <ISO time>] [--workflow <ci-cd.yml>] [<file>...]
 //   (no files as arguments: newline-separated files from stdin; an empty list is an error)
 // Prints the decision as JSON (see `releaseDecision`).
+//   node scripts/release-gate.mjs --window [--now <ISO time>] [--projects <name>,...]
+// The deploy side (#4296): no files, only whether now is in class hours and when they end
+// (see `classWindow`). With --projects, also which infra projects go now and which wait.
 import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -25,6 +28,8 @@ import {fileURLToPath} from 'node:url';
 export const DEFAULT_CLASS_HOURS = 'mon-fri 08:00-17:00';
 export const TIME_ZONE = 'Asia/Tokyo';
 export const PROTECTED_INFRA_DIRS = ['infra/smalruby-mesh-v2/', 'infra/smalruby-web-hosting/'];
+// The CDK project names (`infra/<name>/`) of the protected directories.
+export const PROTECTED_INFRA_PROJECTS = PROTECTED_INFRA_DIRS.map(d => d.split('/')[1]);
 
 const INFRA_DIR = 'infra/';
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -211,6 +216,66 @@ export const isClassHours = (now, text) => {
     return hours.days.includes(day) && minutes >= hours.start && minutes < hours.end;
 };
 
+// ---- the deploy side (#4296) -------------------------------------------------------------
+
+const pad2 = n => String(n).padStart(2, '0');
+
+/**
+ * A time as `YYYY-MM-DD HH:MM` on the Asia/Tokyo wall clock.
+ * @param {Date} date - The time.
+ * @returns {string} The local time.
+ */
+const formatLocal = date => {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+        timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    }).formatToParts(date).map(p => [p.type, p.value]));
+    return `${parts.year}-${parts.month}-${parts.day} ${pad2(parts.hour)}:${parts.minute}`;
+};
+
+/**
+ * Whether production may be deployed now, and when class hours end. Class hours never span
+ * midnight (start < end), so in class hours they end later on the same day.
+ * @param {Date} now - The time.
+ * @param {string} [classHours] - The `CLASS_HOURS` value; unset or unreadable means the default.
+ * @returns {{classHours: boolean, canReleaseNow: boolean, opensAt: ?string, opensAtLocal: ?string,
+ *     now: string, classHoursSetting: string, timeZone: string}} `opensAt` (ISO) and
+ *     `opensAtLocal` (Asia/Tokyo) are null outside class hours.
+ */
+export const classWindow = (now, classHours) => {
+    const setting = effectiveClassHours(classHours);
+    const inClass = isClassHours(now, classHours);
+    let opensAt = null;
+    if (inClass) {
+        const {end} = parseClassHours(setting);
+        const {minutes} = wallClock(now);
+        // Asia/Tokyo is a whole number of hours from UTC, so whole minutes line up.
+        opensAt = new Date((Math.floor(now.getTime() / 60000) + (end - minutes)) * 60000);
+    }
+    return {
+        classHours: inClass,
+        canReleaseNow: !inClass,
+        opensAt: opensAt ? opensAt.toISOString() : null,
+        opensAtLocal: opensAt ? formatLocal(opensAt) : null,
+        now: now.toISOString(),
+        classHoursSetting: setting,
+        timeZone: TIME_ZONE
+    };
+};
+
+/**
+ * Split the infra projects to deploy to production into those that go now and those that
+ * wait for after school (mesh-v2 and web-hosting in class hours).
+ * @param {Array<string>} names - CDK project names (`infra/<name>/`).
+ * @param {boolean} inClass - Whether now is in class hours.
+ * @returns {{now: Array<string>, deferred: Array<string>}} The two lists, in the given order.
+ */
+export const splitInfraProjects = (names, inClass) => {
+    const list = names.map(n => String(n).trim()).filter(n => n !== '');
+    const held = n => inClass && PROTECTED_INFRA_PROJECTS.includes(n);
+    return {now: list.filter(n => !held(n)), deferred: list.filter(held)};
+};
+
 // ---- decision -----------------------------------------------------------------------------
 
 /**
@@ -265,22 +330,33 @@ const parseArgs = argv => {
     const files = [];
     let now = null;
     let workflow = DEFAULT_WORKFLOW;
+    let window = false;
+    let projects = null;
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i];
-        if (a === '--now') now = optionValue(argv, i++);
+        if (a === '--window') window = true;
+        else if (a === '--projects') projects = optionValue(argv, i++);
+        else if (a === '--now') now = optionValue(argv, i++);
         else if (a === '--workflow') workflow = optionValue(argv, i++);
         else if (a === '--') {
             files.push(...argv.slice(i + 1));
             break;
         } else files.push(a);
     }
-    return {files, now, workflow};
+    if (projects !== null && !window) throw new Error('release-gate: --projects needs --window');
+    return {files, now, workflow, window, projects};
 };
 
 const main = () => {
     const args = parseArgs(process.argv.slice(2));
     const now = args.now ? new Date(args.now) : new Date();
     if (Number.isNaN(now.getTime())) throw new Error(`release-gate: cannot read --now ${args.now}`);
+    if (args.window) {
+        const out = classWindow(now, process.env.CLASS_HOURS);
+        if (args.projects !== null) out.projects = splitInfraProjects(args.projects.split(','), out.classHours);
+        process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
+        return;
+    }
     const files = args.files.length > 0 ? args.files : readFileSync(0, 'utf8').split(/\r?\n/);
     // An empty list would be A ("any time"). From the CLI it most likely means that the caller
     // failed to list the changed files, so fail rather than allow a release during class hours.

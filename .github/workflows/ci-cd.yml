@@ -44,10 +44,24 @@ on:
       - 'tools/**'
       - 'docs/**'
       - 'bin/**'
+  # Production goes out only outside class hours (CLASS_HOURS, #4296, docs/adr/0011). A push to
+  # develop during class hours builds but does not deploy; this hourly run deploys the latest
+  # develop once class hours are over, if it changes the editor. It runs every hour (not at fixed
+  # times) so that a change of CLASS_HOURS needs no change here; outside the window it only
+  # compares version.json with develop and stops.
+  schedule:
+    - cron: '23 * * * *'
   workflow_dispatch:
+    inputs:
+      deploy_during_class_hours:
+        description: '授業の時間でも本番へ出す（急ぎの直しだけ。develop で起動する）'
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
-  group: "${{ github.workflow }} @ ${{ github.head_ref || github.ref }}"
+  # The hourly run gets its own group so that it never cancels a deploy of a push to develop.
+  group: "${{ github.workflow }} @ ${{ github.head_ref || github.ref }}${{ github.event_name == 'schedule' && ' (schedule)' || '' }}"
   cancel-in-progress: true
 
 permissions:
@@ -355,8 +369,74 @@ jobs:
       - name: Build dependency packages
         uses: ./.github/actions/build-dependency-packages
 
+  # The hourly run (#4296): build and deploy develop only when it is outside class hours and
+  # develop has editor changes that production does not have yet (production's version.json
+  # names the commit it was built from).
+  release-gate:
+    runs-on: ubuntu-26.04
+    if: github.event_name == 'schedule'
+    permissions:
+      contents: read
+    outputs:
+      build: ${{ steps.gate.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+      - id: gate
+        name: Decide whether production is behind develop
+        env:
+          CLASS_HOURS: ${{ vars.CLASS_HOURS }}
+          SITE_URL: https://smalruby.app
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          node --test scripts/release-gate.test.mjs > /dev/null
+          window="$(node scripts/release-gate.mjs --window)"
+          build=false
+          if [ "$(jq -r .classHours <<< "${window}")" = true ]; then
+            why="授業の時間（$(jq -r .classHoursSetting <<< "${window}")）なので、何もしない"
+          else
+            prod="$(curl -fsS --max-time 30 "${SITE_URL}/version.json?t=$(date +%s)" | jq -r '.commitId // ""')" || prod=""
+            if [ -z "${prod}" ]; then
+              build=true
+              why="本番の version.json を読めないので、develop の最新（${HEAD_SHA:0:10}）を出す"
+            elif [ "${prod}" = "${HEAD_SHA}" ]; then
+              why="本番は develop の最新（${HEAD_SHA:0:10}）と同じ"
+            elif ! git cat-file -e "${prod}^{commit}" 2>/dev/null; then
+              build=true
+              why="本番の commit（${prod:0:10}）が見つからないので、develop の最新（${HEAD_SHA:0:10}）を出す"
+            else
+              files="$(git diff --name-only "${prod}" "${HEAD_SHA}")"
+              if [ -z "${files}" ]; then
+                why="本番（${prod:0:10}）と develop の最新に、ファイルの違いがない"
+              elif [ "$(printf '%s\n' "${files}" | node scripts/release-gate.mjs | jq -r .category)" = C ]; then
+                build=true
+                why="本番（${prod:0:10}）のあとに、エディタが変わる変更がある。授業の時間の外なので、develop の最新（${HEAD_SHA:0:10}）を出す"
+              else
+                why="本番（${prod:0:10}）のあとの変更は、エディタを変えないものだけ"
+              fi
+            fi
+          fi
+          echo "build=${build}" >> "$GITHUB_OUTPUT"
+          echo "${why}"
+          printf '### 本番へ出す時間（定期実行）\n\n%s\n' "${why}" >> "$GITHUB_STEP_SUMMARY"
+
   build-and-deploy:
     runs-on: ubuntu-26.04
+    needs: release-gate
+    # release-gate runs only on the hourly run; otherwise it is skipped and this job runs as before.
+    if: >-
+      !cancelled() &&
+      (needs.release-gate.result == 'skipped' || needs.release-gate.outputs.build == 'true')
+    # One production deploy at a time (a push and the hourly run may both reach here).
+    concurrency:
+      group: ${{ github.ref == 'refs/heads/develop' && 'production-site-deploy' || format('build-and-deploy-{0}', github.run_id) }}
+      cancel-in-progress: false
     # Job-level permissions replace the workflow-level ones, so restate them and add
     # id-token for the S3 + CloudFront deploy (AssumeRole with GitHub OIDC, #2002).
     permissions:
@@ -451,11 +531,37 @@ jobs:
         with:
           name: dist-output
           path: packages/scratch-gui/dist
+      # Production goes out only outside class hours (#4296, docs/adr/0011). Decided here, just
+      # before the upload, so that the time of the deploy counts (not the time of the merge). In
+      # class hours the build is kept as an artifact and the hourly run deploys develop later.
+      - name: Check the class hours
+        id: window
+        if: github.ref == 'refs/heads/develop'
+        env:
+          CLASS_HOURS: ${{ vars.CLASS_HOURS }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_during_class_hours }}
+        run: |
+          set -euo pipefail
+          window="$(node scripts/release-gate.mjs --window)"
+          setting="$(jq -r .classHoursSetting <<< "${window}")"
+          deploy=true
+          if [ "$(jq -r .classHours <<< "${window}")" != true ]; then
+            why="授業の時間（${setting}）の外なので、本番へ出す。"
+          elif [ "${FORCE}" = true ]; then
+            why="授業の時間（${setting}）だが、手動の起動（deploy_during_class_hours）なので本番へ出す。"
+            echo "::warning::${why}"
+          else
+            deploy=false
+            why="マージしたが、まだ出していない。授業の時間（${setting}）なので本番へ出さなかった。$(jq -r .opensAtLocal <<< "${window}") すぎの定期実行で develop の最新を出す。"
+            echo "::notice::${why}"
+          fi
+          echo "deploy=${deploy}" >> "$GITHUB_OUTPUT"
+          printf '### 本番へ出す時間\n\n%s\n' "${why}" >> "$GITHUB_STEP_SUMMARY"
       # smalruby.app is served from S3 + CloudFront (EPIC #1931). The GitHub Pages deploy was
       # removed once CloudFront had served it for two weeks (#2010, docs/hosting/README.md).
       - name: Check the S3 site settings
         id: site
-        if: github.ref == 'refs/heads/develop'
+        if: github.ref == 'refs/heads/develop' && steps.window.outputs.deploy == 'true'
         env:
           SITE_DEPLOY_ROLE_ARN: ${{ vars.SITE_DEPLOY_ROLE_ARN }}
           SITE_BUCKET_NAME: ${{ vars.SITE_BUCKET_NAME }}
@@ -604,6 +710,7 @@ jobs:
     runs-on: ubuntu-26.04
     # Fork PRs get neither the secrets nor an OIDC token.
     if: |
+      github.event_name != 'schedule' &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
       (!(
         github.ref == 'refs/heads/master' ||

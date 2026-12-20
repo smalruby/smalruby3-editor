@@ -60,6 +60,23 @@ develop へのマージで、stg のあとに `[<project>] deploy prod` が走�
 
 stg が 1 つでも失敗したら prod には進まない。
 
+### 授業の時間（メッシュ・配信）
+
+授業で使うメッシュ（`smalruby-mesh-v2`）と配信（`smalruby-web-hosting`）の prod は、授業の時間
+（repo の Variables の `CLASS_HOURS`。既定 `mon-fri 08:00-17:00`・日本時間）には出さない（`docs/adr/0011-deploy-to-production-outside-class-hours.ja.md`）。
+
+1. `[<project>] deploy prod` が、出す直前に `scripts/release-gate.mjs --window --projects <project>` で時刻を見る。
+   授業の時間なら、`cdk diff` も `cdk deploy` もせずに終わる（ほかのプロジェクトはそのまま出る）。
+2. `prod に出した infra Issue を閉じる` が、マージした PR に `⏳ prod-after-school` を付け、PR と 🧱 infra の Issue に
+   「まだ出していない」とコメントする。Issue は閉じない（後続の GUI Issue は待ったまま）。
+3. 毎時の定期実行（schedule）が、授業の時間の外に、そのラベルの PR のメッシュ・配信だけを prod へ出す（stg は push のときに済んでいる）。
+   出せたら Issue を閉じ、ラベルを外す。失敗したら PR に知らせてラベルを外す（毎時くり返さない。人間が見て出す）。
+   定期実行は stg を通さずに develop の先頭を出すので、その PR のマージのあとに同じプロジェクトが develop で変わっていたら
+   出さない（あとの変更が stg を通ったかを確かめられないため）。PR に知らせてラベルを外し、あとの変更の Deploy Infra（stg → prod）に任せる。
+   その PR の 🧱 infra の Issue は、prod に出たのを確かめてから人間が閉じる。
+
+急ぐときは、上の手動の起動（`projects` に 1 つ・`allow_risky_prod`）で、差分を読んで承認すれば授業の時間でも出せる。
+
 ### prod の安全装置（削除・置き換え）
 
 リソースの削除や置き換えは、いま動いている prod の画面や、古い画面を開いたままの生徒、

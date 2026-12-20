@@ -8,12 +8,15 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 
 import {
     DEFAULT_CLASS_HOURS,
+    PROTECTED_INFRA_PROJECTS,
+    classWindow,
     classifyFiles,
     isClassHours,
     matchesGlob,
     parseClassHours,
     readPathsIgnore,
     releaseDecision,
+    splitInfraProjects,
     wallClock
 } from './release-gate.mjs';
 
@@ -235,6 +238,47 @@ test('releaseDecision reports the CLASS_HOURS that it used', () => {
     assert.equal(decide([], '2026-12-21T10:00:00', 'sat 09:00-12:00').classHoursSetting, 'sat 09:00-12:00');
 });
 
+// ---- window (the deploy side, #4296) --------------------------------------------------------
+
+test('classWindow: in class hours, it opens at the end of the day\'s class hours', () => {
+    const w = classWindow(jst('2026-12-21T10:15:30'));
+    assert.equal(w.classHours, true);
+    assert.equal(w.canReleaseNow, false);
+    assert.equal(w.opensAt, '2026-12-21T08:00:00.000Z');
+    assert.equal(w.opensAtLocal, '2026-12-21 17:00');
+});
+
+test('classWindow: outside class hours, it is open now', () => {
+    for (const t of ['2026-12-21T07:59:00', '2026-12-21T17:00:00', '2026-12-26T10:00:00']) {
+        const w = classWindow(jst(t));
+        assert.equal(w.classHours, false, t);
+        assert.equal(w.canReleaseNow, true, t);
+        assert.equal(w.opensAt, null, t);
+    }
+});
+
+test('classWindow follows CLASS_HOURS and reports the setting it used', () => {
+    const w = classWindow(jst('2026-12-26T10:00:00'), 'sat 09:00-12:30');
+    assert.equal(w.classHours, true);
+    assert.equal(w.opensAtLocal, '2026-12-26 12:30');
+    assert.equal(w.classHoursSetting, 'sat 09:00-12:30');
+    assert.equal(classWindow(jst('2026-12-21T10:00:00'), 'nonsense').classHoursSetting, DEFAULT_CLASS_HOURS);
+});
+
+test('PROTECTED_INFRA_PROJECTS are the names of the protected infra directories', () => {
+    assert.deepEqual(PROTECTED_INFRA_PROJECTS, ['smalruby-mesh-v2', 'smalruby-web-hosting']);
+});
+
+test('splitInfraProjects holds back only mesh-v2 and web-hosting, and only in class hours', () => {
+    const names = ['smalruby-api', 'smalruby-mesh-v2', 'smalruby-web-hosting', 'smalruby-classroom'];
+    assert.deepEqual(splitInfraProjects(names, true), {
+        now: ['smalruby-api', 'smalruby-classroom'],
+        deferred: ['smalruby-mesh-v2', 'smalruby-web-hosting']
+    });
+    assert.deepEqual(splitInfraProjects(names, false), {now: names, deferred: []});
+    assert.deepEqual(splitInfraProjects([' smalruby-mesh-v2 ', ''], true), {now: [], deferred: ['smalruby-mesh-v2']});
+});
+
 // ---- CLI ----------------------------------------------------------------------------------
 
 const SCRIPT = path.join(ROOT, 'scripts/release-gate.mjs');
@@ -279,4 +323,24 @@ test('CLI fails on an empty list of changed files (not "any time")', () => {
     assert.throws(() => execFileSync(process.execPath, [SCRIPT, '--now', '2026-12-21T10:00:00+09:00'], {
         input: '\n  \n', stdio: 'pipe'
     }), e => /no changed files/.test(String(e.stderr)));
+});
+
+test('CLI --window needs no files and tells when the window opens', () => {
+    const out = runCli(['--window', '--now', '2026-12-21T10:00:00+09:00']);
+    assert.equal(out.classHours, true);
+    assert.equal(out.canReleaseNow, false);
+    assert.equal(out.opensAtLocal, '2026-12-21 17:00');
+    assert.equal(out.category, undefined);
+});
+
+test('CLI --window --projects splits the infra projects', () => {
+    const args = ['--window', '--now', '2026-12-21T10:00:00+09:00', '--projects', 'smalruby-api,smalruby-mesh-v2'];
+    assert.deepEqual(runCli(args).projects, {now: ['smalruby-api'], deferred: ['smalruby-mesh-v2']});
+    const after = runCli(args, {env: {CLASS_HOURS: 'sat 09:00-12:00'}});
+    assert.deepEqual(after.projects, {now: ['smalruby-api', 'smalruby-mesh-v2'], deferred: []});
+});
+
+test('CLI --projects without --window is an error', () => {
+    assert.throws(() => execFileSync(process.execPath, [SCRIPT, '--projects', 'a', 'b'], {stdio: 'pipe'}),
+        e => /--projects needs --window/.test(String(e.stderr)));
 });
