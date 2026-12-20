@@ -75,6 +75,7 @@ import translateError, {
     joinErrorTitle as formatJoinErrorTitle,
     logSessionCleared,
     switchSeatErrorTitle,
+    switchSeatLookupError,
     urlJoinKeptError,
     switchSeatNoJoinCodeError,
 } from './classroom-error-utils.js';
@@ -1331,7 +1332,9 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                         }
                         return;
                     }
-                    showError(translateError(intl, err, 'session'), switchSeatTitle());
+                    // Any other failure keeps the session: not「the session is no longer valid」, but
+                    // the sentence of the failure itself, as leaving says it (#4367).
+                    showError(translateError(intl, err), switchSeatTitle());
                     return;
                 }
                 if (!joinCode) {
@@ -1343,7 +1346,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             try {
                 data = await classroomAPI.lookupClassroom(joinCode);
             } catch (err) {
-                showError(translateError(intl, err, 'join'), switchSeatTitle());
+                showError(switchSeatLookupError(intl, err), switchSeatTitle());
                 return;
             }
             let seatFreed = true;
