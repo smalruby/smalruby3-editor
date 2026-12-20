@@ -34,6 +34,7 @@
 | `0509-pager-tutorial.png` | チュートリアルのカードの「次へ」と、後ろののぞき札（上の緑の帯から写る。[`../components/pager.md`](../components/pager.md)） |
 | `0510-inner-stepper.png` | 縦のステッパー（独自。2-1 が済み・2-2 がいまここで開いている。[`../components/inner-stepper.md`](../components/inner-stepper.md)） |
 | `0511-ask-ai.png` | 「AI に相談」（独自。押せる・一度実行した・動いている。[`../components/ask-ai.md`](../components/ask-ai.md)） |
+| `0513-tabs-japanese.png` | エディターの 5 つのタブ（4 つめのルビー・5 つめの日本語はスモウルビーの追加。日本語のタブはルビーのタブの下に重なる。[`../textbook-layout.md`](../textbook-layout.md) の「重なりの順」） |
 | `0601-blocks-default.png` | ブロック: オリジナルの色のモード（カテゴリの欄とブロックパレットの切り抜き。[`../blocks.md`](../blocks.md)） |
 | `0602-blocks-high-contrast.png` | ブロック: 高コントラスト |
 | `0603-blocks-dark.png` | ブロック: ダーク（画面からは選べない。Redux で切りかえて撮った） |

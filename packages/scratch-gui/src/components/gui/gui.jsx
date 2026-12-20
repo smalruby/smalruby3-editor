@@ -929,7 +929,7 @@ const GUIComponent = props => {
                                             editor as the Ruby tab (docs/dncl/design.md 1 章). Japanese
                                             locales only; a lesson that does not allow it locks it */}
                                         <Tab
-                                            className={classNames(tabClassNames.tab, {
+                                            className={classNames(tabClassNames.tab, languageTabStyles.japaneseTab, {
                                                 [languageTabStyles.japaneseTabSelected]: japaneseTabActive,
                                                 [languageTabStyles.japaneseTabHidden]: !japaneseTabAvailable,
                                                 [languageTabStyles.japaneseTabLocked]: japaneseTabLocked

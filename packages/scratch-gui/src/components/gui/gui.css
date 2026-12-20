@@ -70,6 +70,12 @@
     /* Overrides for react-tabs styling */
     margin: 0 !important;
     border-bottom: 0 !important;
+
+    /* === Smalruby: Start of Japanese tab stacking === */
+    /* The tabs are stacked in the tab list, so the Japanese tab can go under the Ruby tab with a
+       negative z-index and still be pressed (language-tabs.css) */
+    isolation: isolate;
+    /* === Smalruby: End of Japanese tab stacking === */
 }
 
 /* === Smalruby: Start of Ruby tab list container === */
