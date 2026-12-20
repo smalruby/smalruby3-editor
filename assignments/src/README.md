@@ -12,7 +12,7 @@
 - **置かないもの**: 期末のテストの問題・答え・採点の資料、生徒の作品や名前、見本の作品（sb3）とそれを作るスクリプト、
   教科書の本文。これらは非公開の `education` リポジトリにあり、**このリポジトリには決して足しません**。
   原本の中にも、それらへの参照（ファイル名・置き場・出版社名）を書きません。
-- 生成物（PDF・確認用の PNG）は各単元の `out/` にでき、git には入れません。`out/assignments/<単元>/` の下は、公開の置き場（`assignments/<単元>/`）と同じ形（`<時間>/student/`・`<時間>/teacher/`・`teacher/rubric.pdf`）にします。
+- 生成物（PDF・PowerPoint・確認用の PNG）は各単元の `out/` にでき、git には入れません。`out/assignments/<単元>/` の下は、公開の置き場（`assignments/<単元>/`）と同じ形（`<時間>/student/`・`<時間>/teacher/`・`teacher/rubric.pdf`）にします。
 
 [`check-public.mjs`](check-public.mjs) が、原本に公開してはいけない語が残っていないかを検査します。
 描画のスクリプトは PDF を作る前にこれを呼び、語が残っていたら止まります。単独でも流せます。
@@ -73,9 +73,24 @@ chromium は playwright のもの（`channel: 'chromium'`）を使います。
 ## PDF を作り直す
 
 ```bash
-node assignments/src/d3-keisoku-seigyo-10h/render-assignments.mjs   # rubric.pdf も作る
-node assignments/src/d2-bidirectional-content-8h/render-assignments.mjs   # rubric.pdf も作る
+node assignments/src/d3-keisoku-seigyo-10h/render-assignments.mjs   # rubric.pdf と .pptx も作る
+node assignments/src/d2-bidirectional-content-8h/render-assignments.mjs   # rubric.pdf と .pptx も作る
 node assignments/src/first-step/render.mjs
+```
+
+ワークシートの描画スクリプトは、PDF の横に同じページの PowerPoint（`worksheet.pptx`。Google スライドに直せる）も作る
+（[`worksheet-slides.mjs`](worksheet-slides.mjs) が紙面を撮って記入欄を測り、[`pptx.mjs`](pptx.mjs) が依存なしで .pptx を書く）。
+`--slides-only` を付けると、.pptx だけを作り直す（PDF を変えずに .pptx だけを直したいとき。公開中の PDF を `out/` に写してから公開する）。
+形と記入欄の決まりは [`docs/standard-assignments/README.md`](../../docs/standard-assignments/README.md) の「ワークシートの PowerPoint」。
+
+**フォント**: 紙面は Noto Sans CJK JP で描く（公開中の PDF もこれ）。無い環境では別の字形になって、紙面が A4 からはみ出す
+（.pptx の描画は「taller than A4」と警告を出す）。devcontainer では `apt-get install fonts-noto-cjk` で入れ、
+`~/.config/fontconfig/fonts.conf` で `Noto Sans JP` を `Noto Sans CJK JP` に向ける。
+
+```xml
+<fontconfig>
+  <alias><family>Noto Sans JP</family><prefer><family>Noto Sans CJK JP</family></prefer></alias>
+</fontconfig>
 ```
 
 できた PDF は各単元の `out/assignments/` に入ります。いま公開しているものと文字が同じかは、

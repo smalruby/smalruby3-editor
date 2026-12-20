@@ -4,6 +4,7 @@
 // 決まりの正は docs/standard-assignments/README.md。
 import { execFileSync } from 'child_process';
 import fs from 'fs';
+import JSZip from 'jszip';
 import path from 'path';
 import { renderUnitPage } from '../../../../assignments/src/unit-page.mjs';
 import { findStandardTime } from '../../src/lib/classroom-standard-assignments.js';
@@ -21,6 +22,8 @@ const SCHOOL_TYPES = ['es', 'jhs', 'hs'];
 const RESERVED = ['student', 'teacher', 'index', 'src', ...SCHOOL_TYPES];
 const VERSION_DIR_RE = /^v\d/;
 const KINDS = ['worksheet', 'rubric', 'map', 'script', 'lesson-plan'];
+// 資料の別の形（files の alternates）。いまは Google スライドに直せる PowerPoint だけ
+const FORMATS = ['pptx'];
 // 先生向けのページ（assignments/src/pages/build.mjs が目録から作る）。版のフォルダには入れない
 const TEACHER_PAGE = 'teacher/index.html';
 const readPage = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -70,6 +73,12 @@ const expectFile = (f) => {
     expect(['student', 'teacher']).toContain(f.audience);
     // 生徒の画面には student/ だけを出す。資料は聞き手のフォルダに置く
     expect(f.file.startsWith(`${f.audience}/`)).toBe(true);
+    // 別の形は、同じ聞き手のフォルダに、同じ名前で拡張子だけを変えて置く
+    (f.alternates || []).forEach((alt) => {
+        expect(Object.keys(alt).sort()).toEqual(['file', 'format']);
+        expect(FORMATS).toContain(alt.format);
+        expect(alt.file).toBe(f.file.replace(/\.[a-z]+$/, `.${alt.format}`));
+    });
 };
 
 describe('standard assignments (assignments/)', () => {
@@ -314,6 +323,27 @@ describe('standard assignments (assignments/)', () => {
         });
     });
 
+    // ワークシートには、Google スライドに直せる PowerPoint（.pptx）も添える。Google Classroom の「生徒ごとにコピーを作成」で
+    // 配り、生徒が Chromebook で書きこめるように。1 ページ = 1 枚のスライド（assignments/src/worksheet-slides.mjs）
+    test('each worksheet has the PowerPoint with one slide per worksheet page', async () => {
+        const worksheets = times.flatMap((t) => t.files.filter((f) => f.kind === 'worksheet').map((f) => [t, f]));
+        expect(worksheets.length).toBeGreaterThan(0);
+        for (const [t, f] of worksheets) {
+            expect({ id: t.id, file: f.file, formats: (f.alternates || []).map((a) => a.format) }).toEqual({
+                id: t.id,
+                file: f.file,
+                formats: ['pptx'],
+            });
+            const file = path.join(ROOT, t.unit, t.name, f.alternates[0].file);
+            const zip = await JSZip.loadAsync(fs.readFileSync(file), { checkCRC32: true });
+            const slides = Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n));
+            expect({ file, slides: slides.length }).toEqual({ file, slides: t.worksheetPages.length });
+            // 生徒用は書きこむ欄（空のテキストボックス）があり、先生用（記入例）は紙面だけ
+            const xml = (await Promise.all(slides.map((n) => zip.file(n).async('string')))).join('');
+            expect({ file, boxes: xml.includes('txBox="1"') }).toEqual({ file, boxes: f.audience === 'student' });
+        }
+    });
+
     // 2 時間以上の課題は、時間ごとの流れ（`schedule`。1 時間に 1 つ）を持つ。1 時間の課題には `schedule` を書かない
     test('an assignment of 2 hours or more has the flow of each hour', () => {
         times.forEach((t) => {
@@ -478,6 +508,10 @@ describe('standard assignments (assignments/)', () => {
                         t.files.forEach((f) => {
                             expect(links).toContain(`../${t.name}/${f.file}`);
                             expect(fs.existsSync(path.join(ROOT, u.name, t.name, f.file))).toBe(true);
+                            (f.alternates || []).forEach((alt) => {
+                                expect(links).toContain(`../${t.name}/${alt.file}`);
+                                expect(fs.existsSync(path.join(ROOT, u.name, t.name, alt.file))).toBe(true);
+                            });
                         }),
                     );
                 // 生徒の入口（/assignments/<単元>/）と、その URL の QR コード
@@ -488,6 +522,12 @@ describe('standard assignments (assignments/)', () => {
                 expect(html).toContain(`/assignments/${u.name}/v${u.version}/`);
                 expect(html).toContain('先生用の資料も公開の資料です。生徒の入口には出しません。');
                 ['時間ごとの資料', '評価規準', '生徒に配る'].forEach((tab) => expect(html).toContain(`>${tab}</a>`));
+                // PowerPoint があれば、Google スライドで使う手順を添える
+                const hasSlides = times.some((t) => t.unit === u.name && t.files.some((f) => f.alternates));
+                expect({ unit: u.name, howTo: html.includes('「Google スライドとして保存」') }).toEqual({
+                    unit: u.name,
+                    howTo: hasSlides,
+                });
                 // 主ボタンは 1 画面に 1 つ
                 expect(html.match(/class="btn primary"/g)).toHaveLength(1);
             });
@@ -551,6 +591,8 @@ describe('standard assignments (assignments/)', () => {
                         });
                     });
                 expect(page(u.name)).not.toContain('teacher/');
+                // PowerPoint は先生が Google Classroom で配るもの。生徒の入口には出さない
+                expect(page(u.name)).not.toContain('.pptx');
             });
         });
 

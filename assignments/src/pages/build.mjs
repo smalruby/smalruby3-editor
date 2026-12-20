@@ -43,6 +43,8 @@ const FILE_LABELS = {
     'lesson-plan': { student: '指導案', teacher: '指導案' },
     rubric: { student: '評価規準とルーブリック', teacher: '評価規準とルーブリック' },
 };
+// Labels of the other formats of a file (files[].alternates)
+const FORMAT_LABELS = { pptx: 'スライド（.pptx）' };
 const fileLabel = (f) => (FILE_LABELS[f.kind] || {})[f.audience] || f.file;
 
 export const STYLE = `
@@ -79,7 +81,7 @@ h2{font-size:17px;font-weight:700;margin:24px 0 8px}
 .info{border:1px solid var(--border);border-radius:.5rem;padding:10px 16px;display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;margin:16px 0}
 .info b{font-weight:700}.info .name{color:var(--action)}
 .pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#E9F1FC;color:var(--action-dark)}
-.scroll{overflow-x:auto;border:1px solid var(--border);border-radius:.5rem}
+.scroll{position:relative;overflow-x:auto;border:1px solid var(--border);border-radius:.5rem}
 table{border-collapse:collapse;width:100%;background:#fff}
 th{font-size:12px;font-weight:700;text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);background:var(--bg)}
 td{padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08);vertical-align:top}
@@ -295,10 +297,18 @@ const renderTeacher = ({ site }, school, u) => {
         .map((t) => {
             const label = timeLabel(t, hour);
             hour += t.hours;
+            // 資料と、その別の形（Google スライドに直せる .pptx）を並べる
             const links = (audience) =>
                 t.files
                     .filter((f) => f.audience === audience)
-                    .map((f) => extLink(`../${t.name}/${f.file}`, fileLabel(f)))
+                    .map((f) =>
+                        [
+                            extLink(`../${t.name}/${f.file}`, fileLabel(f)),
+                            ...(f.alternates || []).map((a) =>
+                                extLink(`../${t.name}/${a.file}`, FORMAT_LABELS[a.format] || a.file),
+                            ),
+                        ].join(' '),
+                    )
                     .join(' ') || '—';
             const flow = t.schedule
                 ? `<div class="flow">${t.schedule.map((s) => esc(s.title)).join(' → ')}</div>`
@@ -308,6 +318,9 @@ const renderTeacher = ({ site }, school, u) => {
             )}</td><td>${links('teacher')}</td></tr>`;
         })
         .join('\n');
+    const slidesHowTo = u.times.some((t) => t.files.some((f) => (f.alternates || []).some((a) => a.format === 'pptx')))
+        ? '<p class="lbl">スライド（.pptx）は Google スライドに直せます。Google ドライブに上げて開き、「ファイル」→「Google スライドとして保存」を選びます。Google Classroom の「生徒ごとにコピーを作成」で配ると、生徒は色の付いた欄をクリックして書きこめます。</p>\n'
+        : '';
     const rubrics = u.files.filter((f) => f.kind === 'rubric');
     const rubricBody = rubrics.length
         ? `<p>単元の評価規準と、観点ごとのルーブリックです。</p><p>${rubrics
@@ -328,7 +341,7 @@ const renderTeacher = ({ site }, school, u) => {
 <tr><th scope="col">時間</th><th scope="col">題</th><th scope="col">生徒用</th><th scope="col">先生用</th></tr>
 ${rows}
 </table></div>
-</section>
+${slidesHowTo}</section>
 <section class="panel" id="rubric" role="tabpanel"><h2>評価規準</h2>
 ${rubricBody}
 </section>
