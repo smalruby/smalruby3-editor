@@ -304,6 +304,13 @@
         "id": "stageVariable",
         "name": "$b",
         "message": "ステージの変数（$b）は日本語タブでは書けません。ルビータブでは書けます。"
+      },
+      {
+        "line": 3,
+        "column": 8,
+        "id": "nilPlacement",
+        "name": "nil",
+        "message": "「nil」は日本語タブでは「==」か「!=」で比べるときと「return nil」（不定 を返す）だけに書けます"
       }
     ],
     "back": {

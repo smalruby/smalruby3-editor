@@ -7,6 +7,10 @@
 // Japanese tells where `不定` can be written, at the `不定` (issue #3371), rather than leaving it to
 // the general error of the converter. The rule is the blocks', so it lives here and not in
 // ja-notation.
+//
+// The Ruby written in Japanese has the same rule (issue #4463): ja-notation reads Ruby's `nil` as
+// `不定` anywhere, but `@a = nil` makes no blocks either (Scratch has no nil), so such a `nil` is told
+// on the Ruby line rather than written as `a = 不定` without a word.
 
 /** The word of `nil` in the Japanese (`NIL_WORD` of ja-notation's ja-ast.js). */
 const NIL_WORD = '不定';
@@ -19,6 +23,17 @@ const NIL_PLACEMENT_ERROR_ID = 'nilPlacement';
  * @type {string}
  */
 const NIL_PLACEMENT_MESSAGE = `「${NIL_WORD}」は「==」か「!=」で比べるときと「${NIL_WORD} を返す」だけに書けます`;
+
+/** The word of the Ruby the Japanese writes as `不定`. */
+const RUBY_NIL_WORD = 'nil';
+
+/**
+ * The words of the error of a Ruby `nil` where the blocks cannot have it (Ruby → Japanese).
+ * @type {string}
+ */
+const NIL_PLACEMENT_RUBY_MESSAGE =
+    `「${RUBY_NIL_WORD}」は日本語タブでは「==」か「!=」で比べるときと「return ${RUBY_NIL_WORD}」` +
+    `（${NIL_WORD} を返す）だけに書けます`;
 
 /** The operators whose sides may be `不定`. */
 const COMPARISONS = new Set(['==', '!=']);
@@ -35,10 +50,13 @@ const nilAllowedAt = (node, key) =>
 
 /**
  * The `不定` of a JaAST written where the blocks cannot have it, in the order of the source.
- * @param {object} program - The JaAST Program of ja-notation.
+ * @param {object} program - The JaAST Program of ja-notation (read from the Japanese or the Ruby:
+ *   its lines and columns are those of the source it was read from).
+ * @param {{name: string, message: string}} [words] - The name and the message of the errors
+ *   (the Japanese ones by default; `RUBY_NIL_WORDS` for a program read from Ruby).
  * @returns {Array<object>} The errors `{line, column, id, name, message}` (1-based column).
  */
-const misplacedNils = (program) => {
+const misplacedNils = (program, words = { name: NIL_WORD, message: NIL_PLACEMENT_MESSAGE }) => {
     const found = [];
     // A stack rather than a recursion: a deep program must not overflow (as ja-notation does).
     const stack = [{ node: program, allowed: false }];
@@ -53,8 +71,8 @@ const misplacedNils = (program) => {
                         line: node.line,
                         column: node.column + 1,
                         id: NIL_PLACEMENT_ERROR_ID,
-                        name: NIL_WORD,
-                        message: NIL_PLACEMENT_MESSAGE,
+                        name: words.name,
+                        message: words.message,
                     });
                 }
             } else {
@@ -71,4 +89,20 @@ const misplacedNils = (program) => {
     return found.sort((a, b) => a.line - b.line || a.column - b.column);
 };
 
-export { misplacedNils, NIL_PLACEMENT_ERROR_ID, NIL_PLACEMENT_MESSAGE };
+/** The words of the errors of a program read from Ruby (`misplacedNils(program, RUBY_NIL_WORDS)`). */
+const RUBY_NIL_WORDS = { name: RUBY_NIL_WORD, message: NIL_PLACEMENT_RUBY_MESSAGE };
+
+/**
+ * The Ruby `nil` written where the blocks cannot have it, for the Ruby → Japanese (issue #4463).
+ * @param {object} program - The JaAST Program ja-notation read from the Ruby.
+ * @returns {Array<object>} The errors on the Ruby lines `{line, column, id, name, message}`.
+ */
+const misplacedRubyNils = (program) => misplacedNils(program, RUBY_NIL_WORDS);
+
+export {
+    misplacedNils,
+    misplacedRubyNils,
+    NIL_PLACEMENT_ERROR_ID,
+    NIL_PLACEMENT_MESSAGE,
+    NIL_PLACEMENT_RUBY_MESSAGE,
+};
