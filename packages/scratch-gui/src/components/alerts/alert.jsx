@@ -30,7 +30,11 @@ const AlertComponent = ({
     onReconnect,
     onRejoin, // === Smalruby: classroom session expired ===
     showReconnect,
-    showRejoin // === Smalruby: classroom session expired ===
+    showRejoin, // === Smalruby: classroom session expired ===
+    // === Smalruby: Start of Japanese tab lock ===
+    onSwitchToJapanese,
+    showSwitchToJapanese
+    // === Smalruby: End of Japanese tab lock ===
 }) => (
     <Box
         className={classNames(styles.alert, styles[level])}
@@ -125,6 +129,21 @@ const AlertComponent = ({
                 </button>
             )}
             {/* === Smalruby: End of classroom session expired === */}
+            {/* === Smalruby: Start of Japanese tab lock === */}
+            {showSwitchToJapanese && (
+                <button
+                    className={styles.alertConnectionButton}
+                    data-testid="japanese-tab-locked-switch-button"
+                    onClick={onSwitchToJapanese}
+                >
+                    <FormattedMessage
+                        defaultMessage="Switch to the Japanese mode anyway"
+                        description="Button to switch to the Japanese mode while the Japanese tab cannot be pressed"
+                        id="gui.japaneseTabLock.switchAnyway"
+                    />
+                </button>
+            )}
+            {/* === Smalruby: End of Japanese tab lock === */}
             {closeButton && (
                 <Box
                     className={styles.alertCloseButtonContainer}
@@ -156,7 +175,11 @@ AlertComponent.propTypes = {
     showDownload: PropTypes.func,
     showReconnect: PropTypes.bool,
     showRejoin: PropTypes.string, // === Smalruby: classroom session expired === ('student' | 'teacher')
-    showSaveNow: PropTypes.bool
+    showSaveNow: PropTypes.bool,
+    // === Smalruby: Start of Japanese tab lock ===
+    onSwitchToJapanese: PropTypes.func,
+    showSwitchToJapanese: PropTypes.bool
+    // === Smalruby: End of Japanese tab lock ===
 };
 
 AlertComponent.defaultProps = {

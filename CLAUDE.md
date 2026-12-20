@@ -346,6 +346,7 @@ http://localhost:8601?no_beforeunload=1&tab=ruby&ruby_version=2
 | `ruby_version` | `1`, `2` | Set Ruby version, overriding localStorage. |
 | `features` | `handy` (comma-separated with other flags) | `handy` turns the handy features (palette ◀, camera, backpack) on for this screen only, without writing `smalruby:handyFeatures` to localStorage. |
 | `class_hours` | `off`, or the same form as `smalruby:classHours` (e.g. `sun-sat 00:00-24:00`) | Class hours (`CLASS_HOURS`) for this screen only, without writing localStorage. Wins over `smalruby:classHours`. `off` shows the welcome bubble and the new-version notice during class hours (`lib/class-hours.js`). |
+| `japanese_tab_lock_minutes` | minutes (e.g. `0`) | How long the Japanese tab cannot be pressed after a command the Japanese cannot write, for this screen only (default `JAPANESE_TAB_LOCK_MINUTES`, 35). `0` keeps the tab usable (`lib/japanese-tab-lock.js`). |
 
 ### Debug Globals
 

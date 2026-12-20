@@ -456,8 +456,29 @@ const alerts = [
             </span>
         ),
         level: AlertLevels.INFO_BLUE
-    }
+    },
     // === Smalruby: End of reset display kept for backpack alert ===
+    // === Smalruby: Start of Japanese tab lock alert ===
+    {
+        // 日本語で書けない命令を使ったあと、しばらく日本語のタブを押せない（lib/japanese-tab-lock.js）
+        alertId: 'japaneseTabLocked',
+        clearList: ['japaneseTabLocked'],
+        closeButton: true,
+        content: (
+            <span data-testid="japanese-tab-locked-alert">
+                <FormattedMessage
+                    defaultMessage={'You cannot switch to the Japanese mode now, ' +
+                        'because you used a command that the Japanese cannot write.'}
+                    description="Notice when the Japanese tab cannot be pressed after a command the Japanese cannot write"
+                    id="gui.japaneseTabLock.locked"
+                />
+            </span>
+        ),
+        level: AlertLevels.INFO_BLUE,
+        maxDisplaySecs: 10,
+        showSwitchToJapanese: true
+    }
+    // === Smalruby: End of Japanese tab lock alert ===
 ];
 
 export {

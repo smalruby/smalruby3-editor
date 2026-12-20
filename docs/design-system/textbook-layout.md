@@ -168,6 +168,22 @@ URL の `?features=handy` で開いたときは、上の表より優先して入
 - 知らせは、アラートの「お知らせ」（青・`INFO_BLUE`）。文は「いまは日本語モードに切り替えられません。日本語で書けない命令を使ったためです。」。
   ボタン「それでも日本語モードに切り替える」を、上流の「クラスに入り直す」と同じ形で足す。閉じるボタンを付け、10 秒で消える。
   新しいトークンは作らない（クラス管理の `ClassroomToast` は使わない）。
+- 時刻の名前は `smalruby:japaneseUsableAt`（使える時刻）と `smalruby:japaneseUnusableAt`（使えない時刻）。値はミリ秒。端末の時計を戻して未来になった時刻は数えない。
+- パレット（ブロックの一覧）は描きなおすたびにブロックを作るので、パレットではクリックだけを数える。作品の読みこみ・スプライトの切りかえで作業場を作りなおすときは数えない。
+- ルビーのタブで「使えない命令を書いてブロックになった」は、ブロックにしたスプライトのブロックに、日本語モードで使えないもの（影のブロックは数えない）があるかで決める。
+
+時刻を読み書きする所:
+
+| 場所 | 読む / 書く | 何をするか |
+|---|---|---|
+| `lib/japanese-tab-lock.js` | 読む・書く | 判定の純粋関数 `isJapaneseTabLocked`、時刻を書く `markJapaneseUsable`・`markJapaneseUnusable`、長さ `japaneseTabLockMinutes`（URL・ビルドの値・35 の順） |
+| `lib/japanese-tab-lock-guard.js` | 読む・書く | タブを押したときの関門 `activateTabUnlessJapaneseLocked` と、お知らせのボタンの `switchToJapaneseAnyway` |
+| `containers/gui.jsx`・`mobile-bottom-tabs.jsx`・`mobile-side-rail.jsx` | 読む | PC のタブ（クリックと矢印キー）とスマホのタブを関門に通す。日本語のタブのあいだにもう一度押したときは止めない |
+| `containers/ruby-tab.jsx` | 書く | 日本語のタブでの書きかえ・実行と `?tab=japanese` で使える時刻、作品の読みこみ（VM の runtime の `PROJECT_LOADED`）で使えない時刻 |
+| `lib/lessons/apply-setup.js` | 書く | 日本語モードを使うレッスン（`tab: 'japanese'` か `rubyMode: 'dncl'`）で使える時刻 |
+| `containers/blocks.jsx` | 書く | 使えないブロックを置いた・クリックした（`createJapaneseUnusableBlockListener`） |
+| `containers/extension-library.jsx` | 書く | 使えない拡張機能を足した |
+| `lib/ruby-to-blocks-converter-hoc.jsx` | 書く | ルビーのタブで書いた使えない命令がブロックになった |
 
 ## これからの版の上げ方（人間の決定・2026-12-18）
 
@@ -180,5 +196,7 @@ URL の `?features=handy` で開いたときは、上の表より優先して入
 - 授業の時間を端末で無くす: `localStorage.setItem('smalruby:classHours', 'off')`（同じ書き方でほかの時間も書ける）。
 - 授業の時間と、日本語のタブを押せなくする長さは、URL のパラメータでも変えられる（`class_hours`・`japanese_tab_lock_minutes`。その画面のあいだだけ）。
   - `class_hours` の書き方は `smalruby:classHours` と同じ（例 `?class_hours=off`）。端末に覚えず、localStorage より優先する。
+  - `japanese_tab_lock_minutes` は分の数（例 `?japanese_tab_lock_minutes=0` で押せなくしない）。読めない値は無視して、ビルドの値か既定の 35 にする。
+  - 押せない状態を作るときは、開いたあとに `localStorage.setItem('smalruby:japaneseUnusableAt', String(Date.now()))`。
 - 便利な機能を入にする: URL に `?features=handy` を付ける（その画面のあいだだけ。端末には覚えない。ほかの `features` の値と `?features=classroom,handy` のように並べられる）。端末に覚えさせるときは、設定のメニューの「便利な機能を使ってみる」、または `localStorage.setItem('smalruby:handyFeatures', 'true')`。
 - 確かめる大きさ: 1366×768（見える縦は約 600）と、ふつうの PC。スマホ（844×390）と iPad（768×1024・1024×768）も見る。

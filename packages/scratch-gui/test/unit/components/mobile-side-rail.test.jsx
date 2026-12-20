@@ -91,7 +91,7 @@ describe('MobileSideRail', () => {
     ])('clicking %s tab calls activateTab with the matching index', (key, expectedIndex) => {
         const { getByTestId, props } = renderWithIntl({ activeTabIndex: BLOCKS_TAB_INDEX });
         fireEvent.click(getByTestId(`mobile-side-rail-${key}`));
-        expect(props.onActivateTab).toHaveBeenCalledWith(expectedIndex);
+        expect(props.onActivateTab).toHaveBeenCalledWith(expectedIndex, BLOCKS_TAB_INDEX);
         expect(props.onSpriteTabActiveChange).toHaveBeenCalledWith(false);
     });
 
@@ -166,7 +166,7 @@ describe('MobileSideRail — 日本語タブ', () => {
         const japanese = getByTestId('mobile-side-rail-japanese');
         expect(getByTestId('mobile-side-rail-ruby').nextElementSibling).toBe(japanese);
         fireEvent.click(japanese);
-        expect(props.onActivateTab).toHaveBeenCalledWith(JAPANESE_TAB_INDEX);
+        expect(props.onActivateTab).toHaveBeenCalledWith(JAPANESE_TAB_INDEX, BLOCKS_TAB_INDEX);
     });
 
     test('日本語を使わないレッスンでは押せない', () => {

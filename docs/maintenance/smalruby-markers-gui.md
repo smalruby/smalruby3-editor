@@ -324,6 +324,15 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/gui.jsx` | textbook layout | `selectHandyFeaturesShown` の import と、`handyFeatures` を `mapStateToProps` に足す（PC とスマホの画面で同じ。バックパックを出すか） |
 | `src/containers/blocks.jsx` | textbook layout | `selectHandyFeaturesShown`・`selectPaletteToggleShown` の import、`handyFeatures`・`paletteToggleShown` の分割代入・propType・`mapStateToProps`・`shouldComponentUpdate`（1 行のマーカー）・変わったら作業場を描きなおす `resize`。パレットをたたむ（`palette toggle`）は `paletteToggleShown`（PC は便利な機能のとき・スマホはいつも）、カメラ（`blocks screenshot`）は便利な機能のときだけ、それぞれのペアの中で出す |
 | `webpack.config.js` | class hours | ビルドの環境変数 `CLASS_HOURS`（授業の時間。`src/lib/class-hours.js`） |
+| `webpack.config.js` | Japanese tab lock | ビルドの環境変数 `JAPANESE_TAB_LOCK_MINUTES`（日本語のタブを押せなくする長さ。`src/lib/japanese-tab-lock.js`） |
+| `src/lib/alerts/index.jsx` | Japanese tab lock alert | 日本語のタブを押せないときのお知らせ `japaneseTabLocked`（青・10 秒・閉じるボタン・「それでも日本語モードに切り替える」） |
+| `src/reducers/alerts.js` | Japanese tab lock | アラートの定義の `showSwitchToJapanese` を出すアラートへ写す |
+| `src/components/alerts/alerts.jsx` | Japanese tab lock | `showSwitchToJapanese` をアラートへ渡す |
+| `src/components/alerts/alert.jsx` | Japanese tab lock | 「それでも日本語モードに切り替える」のボタン（「クラスに入り直す」と同じ形。3 ペア） |
+| `src/containers/alert.jsx` | Japanese tab lock | ボタンを押したときの `switchToJapaneseAnyway`（`src/lib/japanese-tab-lock-guard.js`。5 ペアと 1 行のマーカー 2 つ） |
+| `src/containers/gui.jsx` | Japanese tab lock | タブの切りかえ（クリックと矢印キー）を `activateTabUnlessJapaneseLocked` に通す（import と `onActivateTab`。2 ペア） |
+| `src/containers/blocks.jsx` | Japanese tab lock | 日本語で書けないブロックを置いた・クリックしたときに使えない時刻を書く作業場の listener（import と `attachVM`。2 ペア） |
+| `src/containers/extension-library.jsx` | Japanese tab lock | 日本語モードで使えない拡張機能を足したときに使えない時刻を書く（import と `handleItemSelect`。2 ペア） |
 | `src/reducers/menus.js` | ruby version menu | 「Ruby のバージョン」のサブメニューの開閉（定数・rootMenu・initialState・open / close / selector・export） |
 | `src/reducers/menus.js` | menu toggle | メニューを押すたびに開閉する `TOGGLE_MENU`（reducer・`toggleMenu`・`toggleEditMenu` / `toggleFileMenu` / `toggleSettingsMenu`） |
 | `src/reducers/menus.js` | extension menus | 甲子園・メッシュ・スモウルボットのメニューの開閉（定数・rootMenu・initialState・open / close / selector・export） |
