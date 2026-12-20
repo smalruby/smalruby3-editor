@@ -33,6 +33,8 @@ const RUBY_ALIASES = ['ruby'];
  * - lesson=<course>/<lesson>/<challenge> — open a lesson or a challenge (lib/lessons/lesson-url.js)
  * - features=<a>,<b>   — comma-separated feature flags. `handy` turns the handy features
  *                        (◀ / camera / backpack) on for this screen only (reducers/textbook-layout.js)
+ * - class_hours=off    — class hours for this screen only, written like `smalruby:classHours`
+ *                        (`mon-fri 08:00-17:00`, or `off` for none). Wins over localStorage (lib/class-hours.js)
  * @returns {object} parsed parameters
  */
 const parseUrlParams = () => {
@@ -49,6 +51,7 @@ const parseUrlParams = () => {
             showWelcome: false,
             genaiIdle: null,
             lesson: null,
+            classHours: null,
         };
     }
 
@@ -68,6 +71,7 @@ const parseUrlParams = () => {
             showWelcome: false,
             genaiIdle: null,
             lesson: null,
+            classHours: null,
         };
     }
 
@@ -136,6 +140,10 @@ const parseUrlParams = () => {
     // lib/lessons/lesson-url.js checks the value
     const lesson = (params.get('lesson') || '').trim() || null;
 
+    // class_hours: the class hours for this screen only, for debugging and checks.
+    // lib/class-hours.js reads the value and does not write it to localStorage
+    const classHours = (params.get('class_hours') || '').trim() || null;
+
     return {
         noBeforeUnload,
         initialTab: initialTabIndex,
@@ -148,6 +156,7 @@ const parseUrlParams = () => {
         showWelcome,
         genaiIdle,
         lesson,
+        classHours,
     };
 };
 

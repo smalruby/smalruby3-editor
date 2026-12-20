@@ -10,7 +10,9 @@
  *
  * 画面の確認とテストのために、localStorage の `smalruby:classHours` で端末ごとに上書きできる
  * （同じ書き方か、`off` で授業の時間を無くす）。ビルドの値によらず、決まった画面で確かめるため。
+ * URL のパラメータ `class_hours` でも同じ書き方で変えられる。その画面のあいだだけで端末に覚えず、localStorage より優先する。
  */
+import { parseUrlParams } from './url-params.js';
 
 const DEFAULT_CLASS_HOURS = 'mon-fri 08:00-17:00';
 const CLASS_HOURS_OVERRIDE_KEY = 'smalruby:classHours';
@@ -49,6 +51,10 @@ const parseClassHours = (text) => {
 };
 
 const overriddenClassHours = () => {
+    // Not the cached getUrlParams(): the value is read on each call, so tests can change the URL
+    const fromUrl = parseUrlParams().classHours;
+    // A value it cannot read is ignored, like the other URL params, so it does not hide the one on the device
+    if (fromUrl && (fromUrl.toLowerCase() === OFF || parseClassHours(fromUrl))) return fromUrl;
     try {
         if (typeof window === 'undefined' || !window.localStorage) return null;
         return window.localStorage.getItem(CLASS_HOURS_OVERRIDE_KEY);

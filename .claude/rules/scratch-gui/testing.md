@@ -213,6 +213,7 @@ http://localhost:8601?no_beforeunload=1&tab=ruby&ruby_version=2
 | `tab` | `code`, `blocks`, `costumes`, `sounds`, `ruby` | Activate a specific tab on startup. Use `tab=ruby` to skip manual navigation to the Ruby tab. |
 | `ruby_version` | `1`, `2` | Set the Ruby version, overriding localStorage. Use this to ensure consistent test behavior regardless of previous test runs. |
 | `features` | `handy` (comma-separated with other flags) | `handy` turns the handy features (palette ◀, camera, backpack) on for this screen only, without writing `smalruby:handyFeatures` to localStorage. Use it instead of setting localStorage in tests. |
+| `class_hours` | `off`, or the same form as `smalruby:classHours` (e.g. `sun-sat 00:00-24:00`) | Class hours (`CLASS_HOURS`) for this screen only, without writing localStorage. Wins over `smalruby:classHours`. `off` shows the welcome bubble and the new-version notice during class hours (`lib/class-hours.js`). |
 
 Invalid parameter values are silently ignored (falls back to defaults).
 

@@ -156,5 +156,6 @@ URL の `?features=handy` で開いたときは、上の表より優先して入
 
 - 授業の時間を端末で無くす: `localStorage.setItem('smalruby:classHours', 'off')`（同じ書き方でほかの時間も書ける）。
 - 授業の時間と、日本語のタブを押せなくする長さは、URL のパラメータでも変えられる（`class_hours`・`japanese_tab_lock_minutes`。その画面のあいだだけ）。
+  - `class_hours` の書き方は `smalruby:classHours` と同じ（例 `?class_hours=off`）。端末に覚えず、localStorage より優先する。
 - 便利な機能を入にする: URL に `?features=handy` を付ける（その画面のあいだだけ。端末には覚えない。ほかの `features` の値と `?features=classroom,handy` のように並べられる）。端末に覚えさせるときは、設定のメニューの「便利な機能を使ってみる」、または `localStorage.setItem('smalruby:handyFeatures', 'true')`。
 - 確かめる大きさ: 1366×768（見える縦は約 600）と、ふつうの PC。スマホ（844×390）と iPad（768×1024・1024×768）も見る。
