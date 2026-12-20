@@ -53,6 +53,14 @@ defineBlockRubyTable('Console blocks ⇔ Ruby', [
         ruby: '@点数 = [[0, 0, 0]]',
     },
     {
+        name: 'make a table of a number of columns of a block',
+        blocks: `smalrubyConsole_makeTable(LIST: smalrubyConsole_menu_lists(lists = "点数"), COLUMNS: data_variable(VARIABLE = @n))
+smalrubyConsole_print(TEXT: smalrubyConsole_tableItem(LIST: smalrubyConsole_menu_lists(lists = "点数"), ROW: 1, COLUMN: 2))`,
+        ruby: `
+@点数 = [Array.new(@n, 0)]
+console.puts(@点数[0][1])`,
+    },
+    {
         name: 'read row 2 column 3 (Ruby counts from 0)',
         blocks: `smalrubyConsole_makeTable(LIST: smalrubyConsole_menu_lists(lists = "点数"), COLUMNS: 3)
 smalrubyConsole_print(TEXT: smalrubyConsole_tableItem(LIST: smalrubyConsole_menu_lists(lists = "点数"), ROW: 2, COLUMN: 3))`,

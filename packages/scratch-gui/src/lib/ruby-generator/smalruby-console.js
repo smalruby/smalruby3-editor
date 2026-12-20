@@ -65,11 +65,14 @@ export default function (Generator) {
     };
 
     Generator.smalrubyConsole_makeTable = function (block) {
-        const columns = Math.max(
-            1,
-            Math.floor(Number(Generator.valueToCode(block, 'COLUMNS', Generator.ORDER_NONE)) || 1),
-        );
-        return `${tableList(block)} = [[${new Array(columns).fill('0').join(', ')}]]\n`;
+        const code = Generator.valueToCode(block, 'COLUMNS', Generator.ORDER_NONE);
+        const number = Number(code);
+        if (code !== '' && !isNaN(number) && String(number) === String(code)) {
+            const columns = Math.max(1, Math.min(200000, Math.floor(number) || 1));
+            return `${tableList(block)} = [[${new Array(columns).fill('0').join(', ')}]]\n`;
+        }
+        // A block (`@n`) in the number of columns: the row of 0 of its length, as the extension makes it.
+        return `${tableList(block)} = [Array.new(${code || 1}, 0)]\n`;
     };
 
     Generator.smalrubyConsole_tableItem = function (block) {

@@ -115,10 +115,12 @@ describe('RubyToBlocksConverter/Analysis', () => {
                 @c = [1, 2]
                 puts(@c[0][1])
                 d = [[0]]
+                @e = [Array.new(@n, 0)]
             `);
             expect(analysis.variables.uses['@a']).toMatchObject({ list: true, table: true });
             expect(analysis.variables.uses.$b).toMatchObject({ list: true, table: true });
             expect(analysis.variables.uses['@c']).toMatchObject({ list: true, table: false });
+            expect(analysis.variables.uses['@e']).toMatchObject({ list: true, table: true });
             // The generator writes a table of an instance or a global list only.
             expect(analysis.variables.uses.d.table).toBe(false);
         });

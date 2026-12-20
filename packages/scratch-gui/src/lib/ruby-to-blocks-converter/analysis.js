@@ -116,14 +116,26 @@ const lineFinderOf = (source) => {
 };
 
 /**
- * Whether a prism node is an array of one array (`[[0, 0, 0]]`): the Ruby of "make a table" (#3675).
+ * Whether a prism node is `Array.new(n, 0)`: one row of a table of `n` columns (#3675).
+ * @param {?object} node - The prism node.
+ * @returns {boolean} true if the node is the call.
+ */
+const isArrayNewRow = (node) =>
+    nodeTypeName(node) === 'CallNode' &&
+    String(node.name) === 'new' &&
+    nodeTypeName(node.receiver) === 'ConstantReadNode' &&
+    String(node.receiver.name) === 'Array';
+
+/**
+ * Whether a prism node is an array of one row (`[[0, 0, 0]]` / `[Array.new(@n, 0)]`): the Ruby of
+ * "make a table" (#3675).
  * @param {?object} node - The prism node of the value.
  * @returns {boolean} true if the value is one row of a table.
  */
 const isTableLiteral = (node) =>
     nodeTypeName(node) === 'ArrayNode' &&
     node.elements.length === 1 &&
-    nodeTypeName(node.elements[0]) === 'ArrayNode';
+    (nodeTypeName(node.elements[0]) === 'ArrayNode' || isArrayNewRow(node.elements[0]));
 
 /**
  * The instance or global variable of a table that `@a[i][j] = v` sets (#3675).

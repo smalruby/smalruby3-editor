@@ -4,6 +4,7 @@
 // `表示する` and `【外部からの入力】` (src/lib/dncl/ja-notation-table.js), so the
 // blocks also stay the same through the Ruby tab. Ruby's own `puts` / `gets`
 // are not the console (docs/dncl/design.md, chapter 5).
+import { nodeTypeName } from './node-walk';
 import { adjustIndex } from './variable-hash-ops';
 
 const CONSOLE = 'console';
@@ -88,6 +89,22 @@ const changeToTableBlock = (converter, block, field, opcode, blockType) => {
  * @param {*} index - The converted index.
  * @returns {*} The column.
  */
+/**
+ * The number of columns of `Array.new(n, 0)` in `@a = [Array.new(n, 0)]`: the Ruby of "make a table"
+ * whose number of columns is a block (`@n`). No converter takes `Array.new`, so the element is a
+ * `ruby_statement` of that call; its number is read again from the node.
+ * @param {*} element - The converted element of the array.
+ * @returns {?object} The prism node of the number of columns, or null.
+ */
+const arrayNewColumnsNode = (element) => {
+    const node = element && element.opcode === 'ruby_statement' ? element.node : null;
+    if (!node || nodeTypeName(node) !== 'CallNode' || String(node.name) !== 'new' || node.block) return null;
+    if (nodeTypeName(node.receiver) !== 'ConstantReadNode' || String(node.receiver.name) !== 'Array') return null;
+    const args = node.arguments_ ? node.arguments_.arguments_ : [];
+    if (args.length !== 2 || nodeTypeName(args[1]) !== 'IntegerNode' || Number(args[1].value) !== 0) return null;
+    return args[0];
+};
+
 const columnOf = (converter, index) => {
     if (converter._isNumber(index) && typeof index === 'object' && index.type === 'int') return index.value + 1;
     if (converter._isBlock(index)) return adjustIndex(converter, index, true);
@@ -140,7 +157,23 @@ const SmalrubyConsoleConverter = {
         // @a = [[0, 0, 0]]: "make a a table of 3 columns" (an array of one row of 0 only).
         converter.registerOnVasgn((scope, variable, rh) => {
             if (scope !== 'instance' && scope !== 'global') return null;
-            if (!converter._isArray(rh) || rh.value.length !== 1 || !converter._isArray(rh.value[0])) return null;
+            if (!converter._isArray(rh) || rh.value.length !== 1) return null;
+            // @a = [Array.new(@n, 0)]: "make a a table of (n) columns" (the number of columns is a block).
+            const columnsNode = arrayNewColumnsNode(rh.value[0]);
+            if (columnsNode) {
+                const savedIsValue = converter._context.isValue;
+                converter._context.isValue = true;
+                const columns = converter.visit(columnsNode);
+                converter._context.isValue = savedIsValue;
+                if (!converter._isNumberOrBlock(columns)) return null;
+                converter._discardBlock(rh.value[0]);
+                const list = converter._lookupOrCreateList(`${scope === 'global' ? '$' : '@'}${variable.name}`);
+                const block = converter._createBlock('smalrubyConsole_makeTable', 'statement');
+                converter._addFieldInput(block, 'LIST', LIST_MENU, 'lists', list.name, list.name);
+                converter._addNumberInput(block, 'COLUMNS', 'math_number', columns, 3);
+                return block;
+            }
+            if (!converter._isArray(rh.value[0])) return null;
             const row = rh.value[0].value;
             const isZero = (item) => converter._isNumber(item) && Number(item.toString()) === 0;
             if (row.length === 0 || !row.every(isZero)) return null;
