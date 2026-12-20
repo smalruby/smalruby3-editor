@@ -66,16 +66,19 @@ function epicSem(group, members, runningIssues) {
  * 人間の作業 → 着手待ち → 人間の番（どれにも当たらないとき）。
  * @param {object} board /board の応答
  * @param {object|null} learnings /learnings の応答
- * @returns {{questions:object[], answered:object[], learn:object[], waits:object[]}}
+ * @returns {{questions:object[], assists:object[], answered:object[], learn:object[], waits:object[]}}
  */
 function inboxModel(board, learnings) {
     const d = board || {};
     const items = (d.items || []).filter(Boolean);
     const running = (d.running || []).map((r) => r.issue);
     const qs = (d.monitorQuestions || []).filter((q) => q && Array.isArray(q.questions));
-    const questions = qs.filter((q) => q.status !== 'answered');
+    const open = qs.filter((q) => q.status !== 'answered');
+    // worker の頼み（assist・#3821）は「🤝 手伝ってほしい」の欄に分ける（質問とは別の札とボタン）
+    const assists = open.filter((q) => q.assist);
+    const questions = open.filter((q) => !q.assist);
     const answered = qs.filter((q) => q.status === 'answered');
-    const asked = questions.map((q) => q.issue);
+    const asked = open.map((q) => q.issue);
     const rank = (p) => ({ P0: 0, P1: 1, P2: 2, P3: 3 }[p] == null ? 4 : { P0: 0, P1: 1, P2: 2, P3: 3 }[p]);
     const prio = (it) => (it.effectivePriority && it.effectivePriority.priority) || it.priority || null;
     const byIssue = {};
@@ -147,7 +150,18 @@ function inboxModel(board, learnings) {
             reason: (learnings.plan && learnings.plan.reason) || '', error: learnings.error || null,
         });
     }
-    return { questions, answered, learn, waits };
+    return { questions, assists, answered, learn, waits };
+}
+
+/**
+ * 人間の答え・手伝いを待っている件数（「答えが要る」+「🤝 手伝ってほしい」・#3821）。作業机の件数・空の表示・
+ * 帯のバッジ・タブの件数はこれで数える（頼みを質問から分けたので、questions だけで数えると頼みだけのときに 0 になる）。
+ * @param {{questions?:object[], assists?:object[]}} m {@link inboxModel} の結果
+ * @returns {number}
+ */
+function inboxAskCount(m) {
+    const d = m || {};
+    return (d.questions || []).length + (d.assists || []).length;
 }
 
 /**
@@ -615,12 +629,12 @@ const NOW_MODES = [['auto', '自動'], ['next', '次の動き'], ['time', '時�
 
 /** ブラウザへ埋め込む関数（順序は問わない。どれも自己完結） */
 const INBOX_CLIENT_FNS = [
-    itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
+    itemSem, epicSem, inboxModel, inboxAskCount, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
     agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref, boardNow, boardRowRunning, boardEpicRunning, boardSweepDelay,
 ];
 
 module.exports = {
-    itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
+    itemSem, epicSem, inboxModel, inboxAskCount, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
     agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref, boardNow, boardRowRunning, boardEpicRunning, boardSweepDelay, NOW_MODES,
     INBOX_CLIENT_FNS,
 };

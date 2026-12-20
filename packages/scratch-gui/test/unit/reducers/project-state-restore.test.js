@@ -2,6 +2,7 @@
 import projectStateReducer, {
     LoadingState,
     defaultProjectId,
+    doneLoadingUrlProject,
     restoreProjectState,
 } from '../../../src/reducers/project-state';
 
@@ -43,5 +44,20 @@ describe('projectStateReducer restoreProjectState (#972)', () => {
         const result = projectStateReducer(state, restoreProjectState(defaultProjectId));
         expect(result.loadingState).toBe(LoadingState.SHOWING_WITHOUT_ID);
         expect(result.projectId).toBe(defaultProjectId);
+    });
+});
+
+// #3667: the URL loader loads the project into the VM itself (with the project
+// token), then shows it under its id in one dispatch. It must not pass through
+// FETCHING_WITH_ID, or project-fetcher-hoc fetches it again without the token.
+describe('projectStateReducer doneLoadingUrlProject (#3667)', () => {
+    test.each([
+        LoadingState.SHOWING_WITHOUT_ID,
+        LoadingState.SHOWING_WITH_ID,
+    ])('shows the loaded project under its id (from %s)', (loadingState) => {
+        const state = {loadingState, projectId: '42', error: null, projectData: null};
+        const result = projectStateReducer(state, doneLoadingUrlProject('123456789'));
+        expect(result.loadingState).toBe(LoadingState.SHOWING_WITH_ID);
+        expect(result.projectId).toBe('123456789');
     });
 });

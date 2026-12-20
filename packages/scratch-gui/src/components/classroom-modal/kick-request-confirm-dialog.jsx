@@ -60,19 +60,6 @@ const KickRequestConfirmDialog = ({ seatNumber, isLoading, error, onCancel, onCo
             )}
             <div className={styles.kickRequestDialogButtons}>
                 <button
-                    className={styles.linkButton}
-                    data-testid="kick-request-cancel"
-                    disabled={isLoading}
-                    onClick={onCancel}
-                    type="button"
-                >
-                    <FormattedMessage
-                        defaultMessage="Cancel"
-                        description="Cancel button in the kick-request dialog"
-                        id="gui.classroom.kickRequest.cancel"
-                    />
-                </button>
-                <button
                     className={styles.primaryButton}
                     data-testid="kick-request-submit"
                     disabled={isLoading}
@@ -83,6 +70,19 @@ const KickRequestConfirmDialog = ({ seatNumber, isLoading, error, onCancel, onCo
                         defaultMessage="Ask the teacher"
                         description="Main button in the kick-request dialog that sends the request to the teacher"
                         id="gui.classroom.kickRequest.submit"
+                    />
+                </button>
+                <button
+                    className={`${styles.linkButton} ${styles.kickRequestDialogCancel}`}
+                    data-testid="kick-request-cancel"
+                    disabled={isLoading}
+                    onClick={onCancel}
+                    type="button"
+                >
+                    <FormattedMessage
+                        defaultMessage="Cancel"
+                        description="Cancel button in the kick-request dialog"
+                        id="gui.classroom.kickRequest.cancel"
                     />
                 </button>
             </div>

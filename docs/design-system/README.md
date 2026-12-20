@@ -21,6 +21,7 @@
 | 見本の形 | Markdown の表とスクリーンショットだけ（HTML の見本は作らない） |
 | ダーク・高コントラスト | 上流と同じく、ブロックの色だけ記録する（GUI の枠は色のモードで変わらない） |
 | 見つけたずれ | マーカーの無い上流ファイルの変更などは、この文書とは別の小さな Issue で直す |
+| 利用者が作ったものと設定 | 設定を切にすると、利用者が作ったもの（作品・バックパックの中身など）が見えなくなる・操作できなくなるなら、その中身を利用者が空にするまで切にできないようにする。押せない形（非活性）にし、押せない理由はホバーのツールチップで伝える（アラートは出さない）。子どもは、どの設定で消えたのかを覚えていないため。決まりの正は `.claude/rules/user-content-settings.md` |
 
 ## 対象（上流の Scratch 由来の画面）
 
@@ -67,7 +68,7 @@
 
 ## 独自の画面でトークンを使う
 
-独自の画面の CSS の先頭で `smalruby-tokens.css` を読み込み、意味の名前で書く。`smalruby-tokens.css` は上流の `colors.css`・`units.css`・`z-index.css` を読み込むので、上流の名前もそのまま使える。
+独自の画面の CSS の先頭で `smalruby-tokens.css` を読み込み、意味の名前で書く。`smalruby-tokens.css` は上流の `colors.css`・`units.css`・`z-index.css`（`smalruby-z-index.css` を通して）を読み込むので、上流の名前もそのまま使える。重なり順のスモウルビーの層は `smalruby-z-index.css`（[`tokens.md` の「重なり順（z-index）」](tokens.md#重なり順z-index)）。
 
 ```css
 /* packages/scratch-gui/src/components/my-modal/my-modal.css */
@@ -122,6 +123,8 @@ DOCS_SHOTS=1 node capture-design-system.mjs                  # screenshots/ の�
 
 - `packages/scratch-gui/src/css/colors.css`・`units.css`・`typography.css`・`z-index.css` — 上流のトークン（変えない）
 - `packages/scratch-gui/src/css/smalruby-tokens.css` — スモウルビーの別名（独自のファイル。Prettier の対象）
+- `packages/scratch-gui/src/css/smalruby-z-index.css` — スモウルビーの重なり順の層（独自のファイル。Prettier の対象）
+- `packages/scratch-gui/scripts/check-z-index.mjs` — Smalruby の CSS の z-index の直書き（3 桁以上）を止める検査（`npm run lint:z-index`）
 - `packages/scratch-gui/test/unit/css/smalruby-tokens.test.js` — `smalruby-tokens.css` をビルドと同じ PostCSS のプラグインでコンパイルし、未定義の変数が無いことを確かめるテスト（上流でトークンが消えたら落ちる）
 - `packages/scratch-gui/src/lib/settings/color-mode/` — ブロックの 3 つの色のモード（[`blocks.md`](blocks.md)）
 - `packages/scratch-gui/src/components/inner-stepper/` — 縦のステッパー（中の手順）の部品（独自。[`components/inner-stepper.md`](components/inner-stepper.md)）

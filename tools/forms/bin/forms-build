@@ -1,0 +1,40 @@
+#!/usr/bin/env node
+// Check tools/forms/definitions/*.json and write apps-script/definitions.gen.js (#3597).
+//   tools/forms/bin/forms-build           check and write
+//   tools/forms/bin/forms-build --check   check only (used by CI through node --test)
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { checkDefinition, toAppsScript } from '../lib/definition.mjs';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const dir = join(root, 'definitions');
+const files = readdirSync(dir)
+    .filter(f => f.endsWith('.json'))
+    .sort();
+const defs = [];
+const errors = [];
+for (const f of files) {
+    let def;
+    try {
+        def = JSON.parse(readFileSync(join(dir, f), 'utf8'));
+    } catch (e) {
+        errors.push(`${f}: ${e.message}`);
+        continue;
+    }
+    errors.push(...checkDefinition(def, f));
+    if (def && def.name && `${def.name}.json` !== f) errors.push(`${f}: name must match the file name`);
+    defs.push(def);
+}
+if (errors.length > 0) {
+    console.error(errors.join('\n'));
+    process.exit(1);
+}
+if (process.argv.includes('--check')) {
+    console.log(`ok: ${files.length} definition(s)`);
+} else {
+    const out = join(root, 'apps-script', 'definitions.gen.js');
+    writeFileSync(out, toAppsScript(defs));
+    console.log(`wrote apps-script/definitions.gen.js (${defs.map(d => d.name).join(', ')})`);
+}

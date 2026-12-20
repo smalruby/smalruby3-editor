@@ -251,7 +251,7 @@
 
 .full-text-pinned {
     composes: full-text;
-    z-index: 470;
+    z-index: $z-index-lesson-task-bar-pinned;
     pointer-events: auto;
 }
 

@@ -1,4 +1,4 @@
-import { withFixedIntegers } from './prism-integer-values';
+import { forEachNode } from './ruby-to-blocks-converter/node-walk';
 
 let prismInstance = null;
 let prismLoadingPromise = null;
@@ -8,6 +8,44 @@ let prismLoadingPromise = null;
  * @returns {object|null} The cached prism instance, or null if not loaded yet.
  */
 export const getPrism = () => prismInstance;
+
+// The texts of the integers that prism gives as a BigInt (2^32 and more, -2^31 and less): 10 digits
+// or more (decimal, octal and binary) or 8 hexadecimal digits. A source without any of them has no
+// BigInt, and the tree is not walked.
+const LONG_INTEGER_PATTERN = /\d[\d_]{9}|0[xX][\da-fA-F_]{8}/;
+
+/**
+ * Make the BigInt values of the integers of a prism tree numbers. A BigInt cannot be in the JSON of
+ * a project, and the numbers of Scratch are floating point numbers: a value beyond
+ * `Number.MAX_SAFE_INTEGER` is the nearest number.
+ * @param {object} root - The root node of the prism tree (`parseResult.value`).
+ * @param {string} source - The source that was parsed.
+ */
+const numberIntegers = (root, source) => {
+    if (!root || !LONG_INTEGER_PATTERN.test(source)) return;
+    forEachNode(root, {
+        enter(node, type) {
+            if (type === 'IntegerNode' && typeof node.value === 'bigint') node.value = Number(node.value);
+        },
+    });
+};
+
+/**
+ * Make the parse function of prism, which takes the source as a string.
+ * `parsePrism` of `@ruby/prism` 2.x takes the UTF-8 bytes of the source (a string gives an empty
+ * tree without errors). The offsets of the locations are of these bytes, as in 1.x.
+ * @param {function(object, Uint8Array, object): object} parsePrismFn - `parsePrism` of `@ruby/prism`.
+ * @param {object} exports - The exports of the prism wasm instance.
+ * @returns {function(string, object): object} The parse function.
+ */
+const makeParse = (parsePrismFn, exports) => {
+    const encoder = new TextEncoder();
+    return (source, options = {}) => {
+        const result = parsePrismFn(exports, encoder.encode(source), options);
+        if (result) numberIntegers(result.value, source);
+        return result;
+    };
+};
 
 const _doLoadPrism = async () => {
     if (typeof process !== 'undefined' && process.versions && process.versions.node) {
@@ -25,17 +63,14 @@ const _doLoadPrism = async () => {
             throw new Error(`parsePrism is not a function. Module: ${JSON.stringify(parsePrismModule)}`);
         }
 
-        // Locate prism.wasm in node_modules
-        // When running in Jest, process.cwd() is /app/packages/scratch-gui.
-        const prismWasmPath = path.resolve(process.cwd(), '../../node_modules/@ruby/prism/src/prism.wasm');
+        // prism.wasm is next to parsePrism.js in node_modules.
+        const prismWasmPath = path.join(path.dirname(require.resolve('@ruby/prism/src/parsePrism.js')), 'prism.wasm');
         const wasmBuffer = await fs.readFile(prismWasmPath);
         const wasm = await WebAssembly.compile(wasmBuffer);
         const wasi = new NodeWASI({ version: 'preview1' });
         const instance = await WebAssembly.instantiate(wasm, wasi.getImportObject());
         wasi.initialize(instance);
-        return {
-            parse: withFixedIntegers((source, options = {}) => parsePrismFn(instance.exports, source, options)),
-        };
+        return { parse: makeParse(parsePrismFn, instance.exports) };
     }
 
     // Browser environment
@@ -67,9 +102,7 @@ const _doLoadPrism = async () => {
     }
     wasi.initialize(instance);
 
-    return {
-        parse: withFixedIntegers((source, options = {}) => parsePrism(instance.exports, source, options)),
-    };
+    return { parse: makeParse(parsePrism, instance.exports) };
 };
 
 /**
