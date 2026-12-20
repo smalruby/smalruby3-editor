@@ -23,6 +23,7 @@ import {
     defineChallenge,
     defineCourse,
     defineLesson,
+    isAnswerHidden,
     findChallenge,
     findCourse,
     challengeCodeCandidates,
@@ -465,6 +466,7 @@ describe('lesson courses', () => {
             explanation: null,
             wrongPlaceTip: null,
             advanced: false,
+            hideAnswer: null,
             steps: [
                 {
                     title: null,
@@ -3030,5 +3032,54 @@ describe('related materials (#2795)', () => {
                 ]),
             ),
         ).toEqual(['materials']);
+    });
+});
+
+describe('courses that do not show the answer (hideAnswer・#4437)', () => {
+    const KOSHIEN_COURSES = ['koshien-ni-chousen', 'koshien-ni-chousen-ruby'];
+
+    test('the koshien courses hide the answer in every challenge', () => {
+        for (const id of KOSHIEN_COURSES) {
+            const course = COURSES.find((c) => c.id === id);
+            expect(course.hideAnswer).toBe(true);
+            for (const lesson of courseLessons(course)) {
+                for (const challenge of lesson.challenges) {
+                    expect(isAnswerHidden({ course, lesson, challenge })).toBe(true);
+                }
+            }
+        }
+    });
+
+    test('the other courses still show the answer', () => {
+        for (const course of COURSES.filter((c) => !KOSHIEN_COURSES.includes(c.id))) {
+            expect(course.hideAnswer).toBe(false);
+            for (const lesson of courseLessons(course)) {
+                for (const challenge of lesson.challenges) {
+                    expect(isAnswerHidden({ course, lesson, challenge })).toBe(false);
+                }
+            }
+        }
+    });
+
+    test('defaults: the course is false, the lesson and the challenge inherit (null)', () => {
+        const lesson = defineLesson({ id: 'x-l1', challenges: [{ id: 'x-l1-a' }] });
+        const course = defineCourse({ id: 'x', language: 'blocks', lessons: [lesson] });
+        expect(course.hideAnswer).toBe(false);
+        expect(lesson.hideAnswer).toBeNull();
+        expect(lesson.challenges[0].hideAnswer).toBeNull();
+        expect(defineChallenge({ id: 'y' }).hideAnswer).toBeNull();
+        expect(defineChallenge({ id: 'y', hideAnswer: 1 }).hideAnswer).toBe(true);
+        expect(defineChallenge({ id: 'y', hideAnswer: undefined }).hideAnswer).toBeNull();
+    });
+
+    test('the challenge overrides the lesson, and the lesson overrides the course', () => {
+        const course = { hideAnswer: true };
+        expect(isAnswerHidden({ course, lesson: { hideAnswer: null }, challenge: { hideAnswer: null } })).toBe(true);
+        expect(isAnswerHidden({ course, lesson: { hideAnswer: false }, challenge: { hideAnswer: null } })).toBe(
+            false,
+        );
+        expect(isAnswerHidden({ course, lesson: { hideAnswer: false }, challenge: { hideAnswer: true } })).toBe(true);
+        expect(isAnswerHidden({ course: { hideAnswer: false }, lesson: {}, challenge: {} })).toBe(false);
+        expect(isAnswerHidden(null)).toBe(false);
     });
 });

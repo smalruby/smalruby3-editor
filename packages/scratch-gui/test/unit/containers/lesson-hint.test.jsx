@@ -260,6 +260,45 @@ describe('LessonHint container', () => {
         );
     });
 
+    test('a course that hides the answer shows the debug tips without the insert button (#4437)', () => {
+        const current = findChallenge('koshien-l1-walk');
+        expect(current.course.hideAnswer).toBe(true);
+        const { challenge } = current;
+        const hint = {
+            ...hintFor(0),
+            index: challenge.steps.length,
+            count: challenge.steps.length + 1,
+            step: null,
+            lastResort: true,
+            debug: challenge.debug,
+            code: null,
+        };
+        const { getByTestId, queryByTestId } = renderContainer({ ...baseProps(), current, hint });
+        expect(getByTestId('lesson-hint-debug')).toBeInTheDocument();
+        expect(queryByTestId('lesson-hint-insert-code')).not.toBeInTheDocument();
+    });
+
+    test('a course that hides the answer does not insert even when the hint still has the code (#4437)', async () => {
+        analytics.event.mockClear();
+        const current = findChallenge('koshien-l1-walk');
+        const { challenge } = current;
+        const hint = {
+            ...hintFor(0),
+            index: challenge.steps.length,
+            count: challenge.steps.length + 1,
+            step: null,
+            lastResort: true,
+            debug: challenge.debug,
+            code: challenge.code,
+        };
+        const props = { ...baseProps(), current, hint };
+        const { getByTestId } = renderContainer(props);
+        insertWithConfirm(getByTestId);
+        await flush();
+        expect(props.onInsertCode).not.toHaveBeenCalled();
+        expect(analytics.event).not.toHaveBeenCalled();
+    });
+
     test('does not insert and shows why when the program would not convert yet (e.g. Owl not added)', async () => {
         // en の code（"Meow"）も、ほかの locale の code（「ニャー」）も入らない
         const owlMissing = () => Promise.resolve({ xml: null, errors: [{ text: 'sound "Owl" does not exist.' }] });

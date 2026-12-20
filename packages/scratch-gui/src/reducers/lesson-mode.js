@@ -4,7 +4,7 @@
 // チャレンジを開く流れ（containers/lesson-mode.jsx が進める）:
 //   startChallenge(id) → pendingChallengeId に入る → 新しい作品（変更があれば確認）
 //   → setup を適用 → openChallenge(id) でレッスンモードに入る
-import { findChallenge } from '../lib/lessons/courses';
+import { findChallenge, isAnswerHidden } from '../lib/lessons/courses';
 import {
     emptyProgress,
     isChallengeCompleted,
@@ -70,9 +70,11 @@ const hintClosedState = {
 // 最後の手段のページが 1 つ付く（debug も code も無いチャレンジでは付かない）。
 // 読んで作るチャレンジには付けない（「正解のプログラムを確認する」で置き換えると、そのまま動かすだけで
 // 「できた」になるため。答えは 3 ページ目に描くだけ・lib/lessons/read-diagram.js）
-const hasLastResort = (challenge) =>
-    !isReadDiagram(challenge) && (challenge.debug.length > 0 || Boolean(challenge.code));
-const hintPageCount = (challenge) => challenge.steps.length + (hasLastResort(challenge) ? 1 : 0);
+// 答えを見せないコース（`hideAnswer`・#4437）では code を数えない（「プログラムを入れる」を出さない）
+const answerCode = (found) => (isAnswerHidden(found) ? null : found.challenge.code);
+const hasLastResort = (found) =>
+    !isReadDiagram(found.challenge) && (found.challenge.debug.length > 0 || Boolean(answerCode(found)));
+const hintPageCount = (found) => found.challenge.steps.length + (hasLastResort(found) ? 1 : 0);
 
 /**
  * チャレンジを始めたら、ヒントの 1 ページ目を自動で開くか。ヒントのあるチャレンジは全部開く（ヒントを表示した
@@ -81,7 +83,7 @@ const hintPageCount = (challenge) => challenge.steps.length + (hasLastResort(cha
  * @param {{lesson: object, challenge: object}} found - findChallenge の結果。
  * @returns {boolean} 自動で開くか。
  */
-const autoOpensHint = (found) => hintPageCount(found.challenge) > 0;
+const autoOpensHint = (found) => hintPageCount(found) > 0;
 
 const closedState = {
     courseId: null,
@@ -190,7 +192,7 @@ const openedRoleState = (challenge, action, state) => {
 
 const hintCount = (state) => {
     const found = state.challengeId === null ? null : findChallenge(state.challengeId);
-    return found ? hintPageCount(found.challenge) : 0;
+    return found ? hintPageCount(found) : 0;
 };
 
 /**
@@ -718,19 +720,20 @@ const getCurrentHint = (state) => {
     const found = getCurrentChallenge(state);
     if (!found) return null;
     const { hintVisible, hintIndex, hintMinimized, hintSession, hintSpotlight } = state.scratchGui.lessonMode;
-    const { steps, debug, code } = found.challenge;
+    const { steps, debug } = found.challenge;
     const step = steps[hintIndex] || null;
     return {
         visible: hintVisible,
         // 小さくして札だけを残しているか（visible とは同時に true にならない）
         minimized: Boolean(hintMinimized) && !hintVisible,
         index: hintIndex,
-        count: hintPageCount(found.challenge),
+        count: hintPageCount(found),
         step,
         spotlight: hintSpotlight && Boolean(step && step.spotlight),
-        lastResort: hasLastResort(found.challenge) && hintIndex === steps.length,
+        lastResort: hasLastResort(found) && hintIndex === steps.length,
         debug,
-        code,
+        // 答えを見せないコースでは null（「プログラムを入れる」を出さない・#4437）
+        code: answerCode(found),
         session: hintSession || 0,
     };
 };

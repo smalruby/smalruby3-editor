@@ -23,7 +23,7 @@ import LessonActivityDiagram from '../components/lesson-activity-diagram/lesson-
 import LessonHintMinimized from '../components/lesson-hint/lesson-hint-minimized.jsx';
 import LessonHint from '../components/lesson-hint/lesson-hint.jsx';
 import { useChallengeActivityDiagram } from '../lib/lessons/activity-diagram/use-challenge-activity-diagram';
-import { LANGUAGES, challengeCodeCandidates, localizeCode } from '../lib/lessons/courses';
+import { LANGUAGES, challengeCodeCandidates, isAnswerHidden, localizeCode } from '../lib/lessons/courses';
 import { EDITOR_TABS } from '../lib/lessons/goal';
 import { rubyToBlocksXml } from '../lib/lessons/hint-blocks';
 import { hintStepTitle, isSeatedStudent } from '../lib/lessons/hint-text';
@@ -127,7 +127,8 @@ const LessonHintContainer = ({
     }, [blocks, intl, rubyVersion, vm]);
 
     const insertChallengeCode = useCallback(async () => {
-        if (!current || !current.challenge.code) return;
+        // 答えを見せないコース（#4437）では入れない（ボタンも出ない・getCurrentHint の code が null）
+        if (!current || !current.challenge.code || isAnswerHidden(current)) return;
         const { challenge } = current;
         const hasVm = Boolean(vm && vm.runtime);
         const stage = challenge.codeTarget === 'stage' && hasVm ? vm.runtime.getTargetForStage() : null;
