@@ -569,6 +569,30 @@ C2 の文（`A["x"]: 添字 "x" は数ではありません。0 として読み�
 VM の実行の仕組み（見張るブロックの包み方・入力の値の読み方）には手を入れず、GUI の文の作り方だけで C2 にしている。`A[1.5]` は 2.5 として添字のブロックに届くので、そのまま C2 で知らせる。
 添字の始まりが 1 の設定では、文字のまま添字のブロックに届くので C2 で知らせる。
 
+#### 実行の記録（トレースと実行回数のもと）
+
+トレースと実行回数（[`design.md`](design.md) の「8. トレースと実行回数」）のもとになる、実行したブロックと、
+変わった変数・リストの値の記録。いまは記録と行の対応だけで、画面には出していない。
+
+| ファイル | 役割 |
+|---|---|
+| `packages/scratch-vm/src/smalruby/execution-trace/index.js` | 記録する部品 `ExecutionTrace`。`ExecutionTrace.of(runtime)` で 1 つを取り、`enable({limit})` で新しく記録を始め、`disable()` で止める（記録は残る。`clear()` で消す） |
+| `packages/scratch-gui/src/lib/dncl/dncl-execution-trace.js` | 純粋関数。ブロック → Ruby の行 → 日本語の行（`executionTraceLines`）・記録に行を付ける（`traceRowsWithLines`）・日本語の行ごとの実行回数（`runCountsByLine`） |
+
+- **既定は切**。切れているときは何も包まない（ふだんの実行の速さは変わらない）。
+  入れているあいだは `runtime.getOpcodeFunction` を差しかえて、ブロックが引く関数を包む（`runtime._primitives` は変えない。
+  そのため、`_primitives` を包む境界チェックと、どちらを先に入れても重ならない）。入り切りのたびに `blocks.resetCache()` する。
+  包んだ関数がほかの包んだ関数を呼ぶとき（メッシュ拡張が元の関数を覚えて呼ぶ）は、外側の 1 回だけを記録する。
+- **記録 1 つ**（`records`）= 終わった文のブロック 1 つ（値のブロックは記録しない。待つブロックは、待ち終わったときに 1 回）:
+  `{step, blockId, opcode, targetId, topBlockId, inputs, branch, loop, changes}`。
+  `inputs` は数・文字・真偽の入力（`もし` の `CONDITION` の真 / 偽など）、`branch` は入った枝（入らなければ null）、
+  `loop` は枝を繰り返すブロックか、`changes` はそのブロックの間に変わった変数・リスト
+  `{targetId, id, name, type, value, previous}`（リストは、そのときの写し）。変わったかは、そのブロックのスプライトとステージの変数を、前の値と比べて決める。
+  記録を始めたときの値は `initial`。
+- **上限**: 記録は `limit`（既定 `ExecutionTrace.DEFAULT_LIMIT` = 10000）で止まり、`truncated` が真になる。実行回数は上限のあとも数える。
+- **実行回数**（`countOf(blockId)` / `counts`）: 繰り返しのブロックは、枝に入った回数（繰り返した回数）で数える（抜けるときの最後の 1 回は数えない）。
+  日本語の 1 行が複数のブロックのとき（`a ← 1, b ← 2`、1 行の `もし`）は、その行のブロックでいちばん多く動いた回数をその行の回数にする（`runCountsByLine`）。
+
 ### infra
 
 なし。
