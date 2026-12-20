@@ -175,6 +175,44 @@ test('records each stack block in the order it ran, with the changed values', as
     t.end();
 });
 
+test('records the variable a block sets even when it sets the same value again', async (t) => {
+    const vm = await loadProject();
+    // The first run leaves i at 9: the second run sets it to 9 again.
+    run(vm);
+    const trace = ExecutionTrace.of(vm.runtime);
+    trace.enable();
+    run(vm);
+    const stageId = vm.runtime.getTargetForStage().id;
+    const setI = trace.records.find((r) => r.blockId === 'setI');
+    t.same(
+        setI.changes,
+        [{ targetId: stageId, id: 'iId', name: 'i', type: '', value: '9', previous: '9' }],
+        'the same value is a change of the line that set it',
+    );
+    const wait = trace.records.find((r) => r.blockId === 'wait');
+    t.same(wait.changes, [], 'a block that does not set a variable still has no changes');
+    vm.quit();
+    t.end();
+});
+
+test('records the list a block changes even when the list stays the same', async (t) => {
+    const vm = await loadProject();
+    const stage = vm.runtime.getTargetForStage();
+    const blocks = stage.blocks;
+    // A ← (empty): delete all of an empty list.
+    blocks.getBlock('add').opcode = 'data_deletealloflist';
+    stage.lookupVariableById('listId').value = [];
+    run(vm);
+    stage.lookupVariableById('listId').value = [];
+    const trace = ExecutionTrace.of(vm.runtime);
+    trace.enable();
+    run(vm);
+    const clear = trace.records.find((r) => r.blockId === 'add');
+    t.same(clear.changes, [{ targetId: stage.id, id: 'listId', name: 'A', type: 'list', value: [], previous: [] }]);
+    vm.quit();
+    t.end();
+});
+
 test('records the branch a block took and its plain inputs', async (t) => {
     const vm = await loadProject();
     const trace = ExecutionTrace.of(vm.runtime);
