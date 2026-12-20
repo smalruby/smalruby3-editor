@@ -93,6 +93,8 @@ $color-japanese-paper: #fbf7ec;
 $color-trace-head: #e3f3ed;
 $color-trace-pick: #f3ecd9;
 $color-trace-muted: #6f6955;
+/* 予想とちがった欄の「実際: 20」の文字（注意のオレンジの地の上で 4.5:1 以上） */
+$color-trace-actual: #a24f00;
 
 /* 座席の色（クラス管理: 生徒の番号選び・先生のメンバータブ・状況のパネル・レッスンの座席）。
    どの画面でも同じ意味: 空いている席は白地に点線の枠、人が来た席は色が付き、進むほど濃くなる。

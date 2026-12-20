@@ -273,6 +273,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$color-trace-head` | `#e3f3ed` | 日本語タブのトレース表の見出しの地（日本語タブの緑の淡い色） |
 | `$color-trace-pick` | `#f3ecd9` | トレース表の行を押して光らせたエディタの行と、その表の行の地（紙の色の濃い色） |
 | `$color-trace-muted` | `#6f6955` | トレース表の回・行番号の列の文字（白と紙の色の上で 4.5:1 以上） |
+| `$color-trace-actual` | `#a24f00` | トレース表の予想とちがった欄に小さく書く「実際: 20」の文字（注意のオレンジの地の上で 4.5:1 以上） |
 | `$color-seat-empty` / `$color-seat-empty-text` / `$color-seat-empty-border` | `$ui-white` / `$color-action` / `$color-action` | クラス管理の座席: 空いている席（白地に点線の枠。大きな座席は 2px、状況のパネルは 1px）。文字は白に 4.7:1 |
 | `$color-seat-joined` / `$color-seat-joined-text` / `$color-seat-joined-hover` | `#dce8fb` / `#1f3f7a` / `#c6d8f6` | 座席: 使用中（生徒）・参加済み（先生）・レッスンの進めている途中。文字は地に 8.3:1。hover は少し濃い地（文字は 7.1:1） |
 | `$color-seat-submitted` / `$color-seat-submitted-text` | `#0a7d5c` / `$ui-white` | 座席: 提出済み（✓）・レッスンのクリア（★）。白い文字は 5.1:1。状況のパネルの席番号は小さな文字（0.625rem）なので 4.5:1 が要り、上流の `$pen-tertiary`（`#0B8E69`・4.1:1）では足りないため、ここで値を持つ |

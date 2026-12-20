@@ -69,7 +69,7 @@ const messages = defineMessages({
     },
 });
 
-const DnclTraceTable = ({ trace, pickedRow, onPickLine }) => {
+const DnclTraceTable = ({ trace, pickedRow, onPickLine, embedded }) => {
     const intl = useIntl();
     const handleRowClick = useCallback(
         (e) => {
@@ -183,13 +183,17 @@ const DnclTraceTable = ({ trace, pickedRow, onPickLine }) => {
     }
 
     return (
-        <div className={styles.trace} data-testid="dncl-trace" data-stale={String(!!(trace && trace.stale))}>
+        <div
+            className={embedded ? styles.embedded : styles.trace}
+            data-testid="dncl-trace"
+            data-stale={String(!!(trace && trace.stale))}
+        >
             {trace && trace.stale && table && table.rows.length > 0 && (
                 <p className={styles.staleNote} data-testid="dncl-trace-stale">
                     {intl.formatMessage(messages.stale)}
                 </p>
             )}
-            <div className={styles.body}>{body}</div>
+            {embedded ? body : <div className={styles.body}>{body}</div>}
         </div>
     );
 };
@@ -206,6 +210,8 @@ DnclTraceTable.propTypes = {
     }),
     pickedRow: PropTypes.number,
     onPickLine: PropTypes.func,
+    // Inside the steps of the prediction (dncl-trace-prediction.jsx): no frame of its own.
+    embedded: PropTypes.bool,
 };
 
 export default DnclTraceTable;

@@ -11,7 +11,7 @@ import AutoCorrectModal from '../components/auto-correct-modal/auto-correct-moda
 import cameraIcon from '../components/blocks-screenshot-button/icon--camera.svg';
 import CommandList from '../components/command-list/command-list.jsx';
 import commandListMessages from '../components/command-list/messages';
-import DnclTraceTable from '../components/dncl-trace-table/dncl-trace-table.jsx';
+import DnclTracePrediction from '../components/dncl-trace-table/dncl-trace-prediction.jsx';
 import ProblemSettingsBandItem from '../components/problem-settings-modal/problem-settings-band-item.jsx';
 import ProblemSettingsModal from '../components/problem-settings-modal/problem-settings-modal.jsx';
 import RubyScriptPreview from '../components/ruby-script-preview/ruby-script-preview.jsx';
@@ -52,6 +52,7 @@ import { rubyInScriptOrder } from '../lib/dncl/dncl-script-order';
 import { dnclSettingsPatternId, dnclWithSettingsPattern } from '../lib/dncl/dncl-settings';
 import { stringArithmeticRows } from '../lib/dncl/dncl-string-arithmetic-hint';
 import { dnclToRuby, rubyForLeavingDncl } from '../lib/dncl/dncl-to-ruby';
+import { initialPredictionRows, predictionShape } from '../lib/dncl/dncl-trace-prediction';
 import {
     BLANK_ERROR_ID,
     FORBIDDEN_PREFIX_ERROR_ID,
@@ -343,6 +344,12 @@ const RubyTab = (props) => {
     // row of it pressed (its line is lit up in the editor).
     const [dnclTrace, setDnclTrace] = useState(null);
     const [tracePickedRow, setTracePickedRow] = useState(null);
+    // 予想する → 実行する → 照らし合わせる → 直す over the trace table (docs/dncl/design.md の
+    // 「予想 → 実行 → 照らし合わせ → 直す」): the step now, and the table the learner predicted.
+    const [tracePhase, setTracePhase] = useState('predict');
+    const [tracePrediction, setTracePrediction] = useState(null);
+    const tracePredictionRef = useRef(null);
+    tracePredictionRef.current = tracePrediction;
     // Whether the Japanese text the student typed makes no Ruby. Such text is kept only in
     // the editor (dispatchCode does not send it), so it must not be left behind (Issue #2546).
     const dnclEditErrorRef = useRef(restoredJapaneseDraft !== null);
@@ -891,6 +898,13 @@ const RubyTab = (props) => {
     const handlePickTraceLine = useCallback((line, row) => {
         setTracePickedRow(row);
         if (runCountsRef.current) runCountsRef.current.highlightLine(line);
+    }, []);
+
+    // The table to predict is made from the words of the program in the editor, before it runs.
+    const handleMakeTracePrediction = useCallback((fill) => {
+        const model = editorRef.current && editorRef.current.getModel();
+        const shape = predictionShape(model ? model.getLinesContent() : [], { fill });
+        setTracePrediction({ shape, rows: initialPredictionRows(shape) });
     }, []);
 
     const handleToggleCommandList = useCallback(() => {
@@ -1985,6 +1999,10 @@ const RubyTab = (props) => {
             isActive: () => dnclModeRef.current,
             onTraceChange: (trace) => {
                 setDnclTrace(trace);
+                // A run after a prediction goes on to comparing it.
+                if (trace && !trace.stale && trace.table.rows.length > 0 && tracePredictionRef.current) {
+                    setTracePhase((phase) => (phase === 'run' ? 'compare' : phase));
+                }
                 // A new run, an edit or a stop takes the light of the picked row away.
                 if (!trace || trace.stale || trace.table.rows.length === 0) setTracePickedRow(null);
             },
@@ -2862,9 +2880,14 @@ const RubyTab = (props) => {
                             [styles.tracePanelBeside]: narrowScreen,
                         })}
                     >
-                        <DnclTraceTable
+                        <DnclTracePrediction
+                            phase={tracePhase}
+                            prediction={tracePrediction}
                             trace={dnclTrace}
                             pickedRow={tracePickedRow}
+                            onChange={setTracePrediction}
+                            onMake={handleMakeTracePrediction}
+                            onPhase={setTracePhase}
                             onPickLine={handlePickTraceLine}
                         />
                     </div>
