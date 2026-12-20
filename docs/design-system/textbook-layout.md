@@ -144,8 +144,8 @@ URL の `?features=handy` で開いたときは、上の表より優先して入
 | 読み書きする所 | 読む / 書く | この決まりで変わるか |
 |---|---|---|
 | `reducers/dncl-mode.js`（`dnclMode`・`smalruby:dnclMode`） | 書く | 何もせずに離れると `false` を書く（ルビーのタブへ移ったときは、いままでどおり `switchLanguage`） |
-| `containers/ruby-tab.jsx`（`japaneseVisitRef`・`leaveJapaneseModeUntouched`） | 読む・書く | 日本語のタブを別のタブから開いたときに訪れを始め、文の書きかえと実行（実行のボタン・緑の旗の `handleExecuteLine` と `PROJECT_RUN_START`）を記録する。コードなどのタブへ移ったときはエディタの文を Ruby に戻す（元に戻すの履歴も始めなおす） |
-| `containers/blocks.jsx`（パレットの絞り込み・`_keepPaletteBeforeHide`・`_restorePaletteIfRequested`） | 読む | コードのタブを離れるときに場所を覚え、`paletteRestoreRequested` があればふつうのパレットに戻ったあとに戻す。拡張機能を足したときのスクロールより優先する |
+| `containers/ruby-tab.jsx`（`japaneseVisitRef`・`leaveJapaneseModeUntouched`） | 読む・書く | 日本語のタブを別のタブから開いたときに訪れを始め、文の書きかえと実行（実行のボタン・緑の旗の `handleExecuteLine` と `PROJECT_RUN_START`）を記録する。コードなどのタブへ移ったときはエディタの文を Ruby に戻す（元に戻すの履歴も始めなおす）。ルビーのタブで書きかえた Ruby をブロックにするために日本語のタブへ一度戻るときは、新しい訪れにしない（パレットを戻す頼みを残す） |
+| `containers/blocks.jsx`（パレットの絞り込み・`_keepPaletteBeforeHide`・`_restorePaletteIfRequested`） | 読む・書く | コードのタブを離れるときに場所を覚え、`paletteRestoreRequested` があればふつうのパレットに戻ったあとに戻し、頼みを消す（`clearPaletteRestoreRequest`）。拡張機能を足したときのスクロールより優先する |
 | `components/dncl-mode-notice/`（コードのタブの帯） | 読む | `dnclMode` が `false` になるので出ない |
 | `containers/extension-library.jsx`（日本語モードで足せる拡張機能の制限） | 読む | `dnclMode` が `false` になるので制限が外れる |
 | コンソールの表示（`reducers/smalruby-console.js`・`hideSmalrubyConsole`） | 書く | コードなどのタブへ移ったときも、ルビーのタブと同じくコンソールを隠してステージに戻す。足された拡張機能は残る |
