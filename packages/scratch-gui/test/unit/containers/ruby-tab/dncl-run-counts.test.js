@@ -500,7 +500,7 @@ describe('DnclRunCounts', () => {
             expect(view.stepping).toBe(true);
         });
 
-        test('waits when the next block is on another line, or a loop checks again', () => {
+        test('waits when the next block is on another line, or after a loop checked its condition', () => {
             const { view, trace, run } = setup({
                 extraBlocks: { change2: { id: 'change2', opcode: 'data_setvariableto', parent: 'repeat' } },
             });
@@ -515,6 +515,28 @@ describe('DnclRunCounts', () => {
                 expect(shouldPause({ blockId: 'nothing' }, { blockId: 'set', again: false })).toBe(false);
             } finally {
                 delete RUBY_LINES.change2;
+            }
+        });
+
+        test('the step of a counting loop waits once, after the check of its header line', () => {
+            // `i を 1 から 3 まで 1 ずつ増やしながら繰り返す:`: the step (on the header line) is the
+            // last block of the body, and the loop checks again on the same line.
+            const { view, trace, run } = setup({
+                extraBlocks: { step: { id: 'step', opcode: 'data_changevariableby', parent: 'change' } },
+            });
+            RUBY_LINES.step = 2;
+            try {
+                view.setShown(true);
+                run({ stepping: true });
+                const { shouldPause } = trace._stepping;
+                expect(shouldPause({ blockId: 'step' }, { blockId: 'repeat', again: true })).toBe(false);
+                expect(shouldPause({ blockId: 'repeat', loop: true }, { blockId: 'change', again: false })).toBe(
+                    true,
+                );
+                // A check on the line of its first block (a loop on one line) waits too.
+                expect(shouldPause({ blockId: 'repeat', loop: true }, { blockId: 'step', again: false })).toBe(true);
+            } finally {
+                delete RUBY_LINES.step;
             }
         });
 

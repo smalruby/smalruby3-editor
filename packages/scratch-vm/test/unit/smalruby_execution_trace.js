@@ -449,6 +449,27 @@ test('stepping asks whether to stop after a block, with the block that runs next
     t.end();
 });
 
+test('after the limit of the records, stepping is still told which block was a loop', async (t) => {
+    const vm = await loadProject();
+    const trace = ExecutionTrace.of(vm.runtime);
+    trace.enable({ limit: 1 });
+    const asked = [];
+    trace.startStepping({
+        shouldPause: (record, next) => {
+            asked.push([record.blockId, Boolean(record.loop), next.blockId]);
+            return false;
+        },
+    });
+    run(vm);
+    t.equal(trace.truncated, true);
+    t.same(asked.slice(0, 2), [
+        ['set', false, 'repeat'],
+        ['repeat', true, 'change'],
+    ]);
+    vm.quit();
+    t.end();
+});
+
 test('stopping the stepping runs the rest of the program', async (t) => {
     const vm = await loadProject();
     const trace = ExecutionTrace.of(vm.runtime);

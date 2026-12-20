@@ -270,7 +270,8 @@ class LineWriter {
      * Write `end` (and what comes just before it) of a block.
      * @param {number} depth - The depth of the block.
      * @param {object} node - The block (its `closeLine`, `closeOwnLine`, `closeComment`).
-     * @param {Array<object>} [before] - Statements written just before `end`.
+     * @param {Array<object>} [before] - Statements written just before `end`
+     *   (on their own Japanese line, or on the closing line).
      */
     end(depth, node, before = []) {
         if (node.closeOwnLine) {
@@ -282,7 +283,9 @@ class LineWriter {
             // after its `end`, as the current reader (`dnclToRuby`) puts them.
             this.fill(node.closeLine);
         }
-        before.forEach((s) => this.line(depth + 1, run(TEXT.simpleStatement(s)), node.closeLine, s.comment));
+        before.forEach((s) =>
+            this.line(depth + 1, run(TEXT.simpleStatement(s)), s.jaLine || node.closeLine, s.comment),
+        );
         this.line(depth, 'end', node.closeLine, node.closeComment);
     }
 }

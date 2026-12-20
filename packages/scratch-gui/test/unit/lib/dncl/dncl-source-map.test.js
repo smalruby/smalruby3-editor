@@ -154,7 +154,9 @@ describe('DnclSourceMap', () => {
             const { ruby, sourceMap } = dnclToRuby(dncl);
 
             expect(sourceMap.rubyLineToDnclLine(rubyLineOf(ruby, 'while'))).toBe(1);
-            expect(sourceMap.rubyLineToDnclLine(rubyLineOf(ruby, '+= 1'))).toBe(3);
+            // The step is written on the header line, and runs as it (the trace counts it there).
+            expect(sourceMap.rubyLineToDnclLine(rubyLineOf(ruby, '+= 1'))).toBe(1);
+            expect(sourceMap.rubyLineToDnclLine(rubyLineOf(ruby, 'end'))).toBe(3);
             expect(sourceMap.rubyLineToDnclLine(rubyLineOf(ruby, 'cc = 1'))).toBe(4);
             expect(sourceMap.dnclLineToRubyLine(4)).toBe(rubyLineOf(ruby, 'cc = 1'));
         });
