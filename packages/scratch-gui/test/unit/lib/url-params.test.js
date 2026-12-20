@@ -113,3 +113,32 @@ describe('url-params handy features', () => {
         expect(parseUrlParams().handyFeatures).toBe(false);
     });
 });
+
+describe('url-params class hours', () => {
+    afterEach(() => {
+        window.history.replaceState(null, '', '/');
+    });
+
+    test('is null without the class_hours param', () => {
+        const { parseUrlParams } = loadFresh();
+        expect(parseUrlParams().classHours).toBeNull();
+    });
+
+    test('reads the class hours as written, like smalruby:classHours', () => {
+        window.history.replaceState(null, '', '/?class_hours=sat%2009:00-12:00');
+        const { parseUrlParams } = loadFresh();
+        expect(parseUrlParams().classHours).toBe('sat 09:00-12:00');
+    });
+
+    test('reads off', () => {
+        window.history.replaceState(null, '', '/?class_hours=off');
+        const { parseUrlParams } = loadFresh();
+        expect(parseUrlParams().classHours).toBe('off');
+    });
+
+    test('is null with an empty value', () => {
+        window.history.replaceState(null, '', '/?class_hours=');
+        const { parseUrlParams } = loadFresh();
+        expect(parseUrlParams().classHours).toBeNull();
+    });
+});

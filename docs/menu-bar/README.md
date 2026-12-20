@@ -205,6 +205,8 @@ upstream ではチュートリアルとデバッグはメニューバーのボ�
 | `smalruby:classroomUsed` | `'true'` | `reducers/textbook-layout.js`（生徒の参加 `SET_SESSION`・先生のログイン `SET_TEACHER_LOGGED_IN`） | 消さない（「表示を最初に戻す」でも残す） |
 | `smalruby:classHours` | `off` か `mon-fri 08:00-17:00` の形 | 人間が画面の確認・テストのために書く | 書いた人が消す |
 
+URL のパラメータ `class_hours`（例 `?class_hours=off`）でも、同じ書き方で授業の時間を変えられる。その画面のあいだだけで、localStorage には書かず、`smalruby:classHours` より優先する（`lib/url-params.js` が読み、`lib/class-hours.js` が使う）。
+
 `classroomUsed` は、`smalruby:classroom`・`smalruby:classroomTeacherToken` があるときも true と読む（前からクラスを使っている端末）。
 
 ### 環境変数
