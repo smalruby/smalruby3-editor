@@ -107,7 +107,7 @@ const messages = defineMessages({
         id: 'gui.dnclTracePrediction.runNoteStepping',
         defaultMessage:
             'Press “Step one line” to run one line at a time, or “To the end” to run the rest. When it ends, compare.',
-        description: 'Text of the step to run while the program run one line at a time waits after a line',
+        description: 'Text of the step to run while the program, run one line at a time, waits after a line',
     },
     toCompare: {
         id: 'gui.dnclTracePrediction.toCompare',
