@@ -93,6 +93,7 @@ worker を起こさず、daemon が自分で行うタスク。定義に `prompt`
 |---|---|
 | `credential-expiry` | Bot の鍵と読むだけの PAT の期限の見張り（下） |
 | `seo-monthly` | 毎月 1 日に「SEO の月次」の人間待ちの Issue を作る（下） |
+| `weekly-x-post` | 毎週月曜日に「今週のスモウルビー」の X の文案を入れた人間待ちの Issue を作る（下） |
 | `recheck` | 確かめ直す日が来た Icebox / Backlog の Issue を確かめる（毎時 20 分・#4287）。これだけは Issue ごとに軽い worker（`autopilot-recheck`）を起こすが、Status・🙋・目印のコメントを書くのは daemon。詳しくは `README.md` の「外のものを待つ Issue の確かめ直し」 |
 
 #### 鍵と読むだけの PAT の期限の見張り（`credential-expiry-check`）
@@ -138,6 +139,39 @@ worker を起こさず、daemon が自分で行うタスク。定義に `prompt`
   開発者ごとに daemon が動いても月に 1 つにするため、目印に担当を入れず、探すときも担当で絞らない。片方が落ちてももう片方で探し、
   両方とも探せなかったときは作る（逃すと次は来月）。2 つの daemon が同じ分に動いて重なるときの二重はまれなので受け入れる（人間が片方を閉じる）。
 - 判断は `seo-monthly.js` の `seoMonthlyPlan`（純粋関数）。
+
+#### 今週のスモウルビー（`weekly-x-post`）
+
+- `tools/autopilot/tasks.json` の `weekly-x-post`。毎週月曜 9:00（JST）・軽い。人間の個人の X のアカウントで毎週 1 回
+  「今週のスモウルビー」を出す（人間の決定・2026-12-20）。その文案を入れた人間待ちの Issue を作る。**投稿は人間が行う**（AI は投稿しない）。
+- 題は `chore(sns): 今週のスモウルビー（YYYY-MM-DD）`（その週の月曜日）。Project #4 に入れて「人間がする作業」の形
+  （Status=Backlog・Kind=Issue・🙋 HITL・担当は `AUTOPILOT_ASSIGNEE`）にする。
+- 材料は、先週（月曜 0:00〜日曜 23:59:59・JST）develop にマージした PR（GraphQL の search を 1 ページ 50 件・4 ページまで。
+  変えたファイルつき・`listMergedPullRequests`）。変えたファイルのパスで分け、どれにも当たらない PR は外す:
+
+  | 分け先 | パス |
+  |---|---|
+  | レッスン | `packages/` の中で、パスに `lesson` を含む |
+  | クラス管理 | `packages/` の中で、パスに `classroom` を含む・`infra/smalruby-classroom/` |
+  | 標準課題 | `assignments/` |
+  | エディタ | そのほかの `packages/` |
+
+  外すもの: `tools/`・`bin/`・`docs/`・`.github/`・`.claude/`・`scripts/`・ほかの `infra/`、テスト（`test/`・`*.test.*`）、
+  `package.json`・`package-lock.json`、`.` で始まる設定のファイル。
+- 文案は worker に書かせず、決まった文で組み立てる（毎週の決まりをテストで必ず守るため。人間が Issue で直してから投稿する）:
+  - 先に「授業で使う基本の画面と使い心地は変えていません。」と書く。
+  - 分け先ごとに「今週は、レッスンを充実させ、クラス管理を使いやすくしました。生徒の使い方はそのままで、授業がしやすくなります。」
+    （3 つ以上は「レッスン・クラス管理・標準課題を改善しました」に縮める）。見える PR が無い週は「裏側の仕組みを整えました」。
+  - 「スモウルビーは、いまも更新を続けています。」で結び、UTM 付きのリンク
+    `https://smalruby.app/?utm_source=x&utm_medium=social&utm_campaign=weekly` を付ける。
+  - です・ます調、X の数え方（URL は 23 字）で 140 字以内。Scratch の名前を使わない。
+- 本文には、文案・添える画像の候補（材料の PR で足した・変えた `docs/**/screenshots/` の画像を 3 つまで）・材料の PR の一覧
+  （題の `@` は人を呼ばないよう全角にする）・外した PR の数・確かめることのチェックリストを書く。
+  PR を読めなかったときも、決まった文案で作り、そのことを書く（週 1 回なので逃さない）。
+- 同じ週の Issue は 1 つだけ。週ごとの番号は `tmp/autopilot-tasks-state.json` のこのタスクの `weeklyXPost.issues` に持つ（8 週分）。
+  記録が無いときは SEO の月次と同じく、本文の 1 行目の目印 `<!-- autopilot-weekly-x-post week=YYYY-MM-DD -->` か題で、
+  開いた人間待ちの一覧と題の search（句「今週のスモウルビー」）から Bot が作ったものを探し、あれば作らない（担当で絞らない）。
+- 判断は `weekly-x-post.js` の `weeklyXPostPlan`・`selectWeeklyMaterial`・`renderWeeklyXPostIssue`（純粋関数）。
 
 ## HTTP
 

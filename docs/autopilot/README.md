@@ -289,6 +289,9 @@ merge 検知）は**一切変わらない**。label healing は外さない・�
   - `credential-expiry-check`: Bot の鍵と読むだけの PAT の期限が近づいたら、人間待ちの Issue を作る（週 1 回）。
   - `seo-monthly`: 毎月 1 日 9:00（JST）に「SEO の月次」の人間待ちの Issue（題 `chore(seo): SEO の月次（YYYY-MM）`）を作る。
     Project #4 で Status=Backlog・Kind=Issue・🙋 HITL・担当は `AUTOPILOT_ASSIGNEE`。同じ月の Issue があれば作らない。
+  - `weekly-x-post`: 毎週月曜 9:00（JST）に「今週のスモウルビー」の X の文案を入れた人間待ちの Issue
+    （題 `chore(sns): 今週のスモウルビー（YYYY-MM-DD）`）を作る。材料は先週 develop にマージした PR のうち使う人に見えるもの。
+    投稿は人間が行う。同じ週の Issue があれば作らない（`learnings-and-tasks.md` の「今週のスモウルビー」）。
   - `recheck`: 毎時 20 分に、確かめ直す日が来た Icebox / Backlog の Issue を確かめる（下の「外のものを待つ Issue の確かめ直し」）。
     条件を調べるのは Issue ごとの軽い worker（`autopilot-recheck`）で、書くのは daemon。
     本文は smalruby.jp と smalruby.app の「測る（ホストの Claude が Search Console と GA4 を読む）→ 読む（先月の月次へのリンク）→
