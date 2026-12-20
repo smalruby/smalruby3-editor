@@ -248,7 +248,7 @@ class ExecutionTrace {
      *     the block of a record (`records`), told the block that runs next
      *     (`{blockId, again}`: `again` when a loop runs its check again). Waits when left out.
      * @param {function(object)} [options.onPause] - Told the record of the block a thread
-     *     waits after (`{blockId, step}` only after the limit of the records).
+     *     waits after (`{blockId, step, loop}` only after the limit of the records).
      */
     startStepping({ shouldPause = null, onPause = null } = {}) {
         this._stepping = { shouldPause, onPause };
@@ -392,7 +392,7 @@ class ExecutionTrace {
             });
             // A block that returned a promise is not done yet: it does not wait.
             if (!(result && typeof result.then === 'function')) {
-                trace._pauseAfter(record || { blockId, step: trace._records.length }, thread, blockId);
+                trace._pauseAfter(record || { blockId, step: trace._records.length, loop }, thread, blockId);
             }
             return result;
         };
