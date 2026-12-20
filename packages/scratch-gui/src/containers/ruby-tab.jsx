@@ -44,6 +44,12 @@ import {
 import { japaneseTextForRuby } from '../lib/dncl/dncl-display-sync';
 import { dnclTextBlob, dnclTextFilename } from '../lib/dncl/dncl-download';
 import { dropJapaneseDraft, japaneseDraftFor, keepJapaneseDraft } from '../lib/dncl/dncl-draft';
+import {
+    leavesJapaneseMode,
+    noteJapaneseEdit,
+    noteJapaneseRun,
+    startJapaneseVisit,
+} from '../lib/dncl/dncl-japanese-visit';
 import { errorsInPaste, isEmptyRange, shiftRangeLines } from '../lib/dncl/dncl-paste-report';
 import { slashCommentRows, tidyPastedDncl, withDoubleSlashHint } from '../lib/dncl/dncl-paste-tidy';
 import { problemFormText } from '../lib/dncl/dncl-problem-form';
@@ -101,6 +107,8 @@ import {
     setCodeTabProblems,
     setJapaneseEditError,
     getInitialDnclMode,
+    requestPaletteRestore,
+    clearPaletteRestoreRequest,
 } from '../reducers/dncl-mode';
 import {
     BLOCKS_TAB_INDEX,
@@ -264,6 +272,8 @@ const RubyTab = (props) => {
         onActivateTab,
         onShowSmalrubyConsole,
         onHideSmalrubyConsole,
+        onRequestPaletteRestore,
+        onClearPaletteRestoreRequest,
     } = props;
 
     // --- State ---
@@ -371,6 +381,13 @@ const RubyTab = (props) => {
     // The toggle reads it through a ref so that a stale callback (requestAnimationFrame) sees the latest lock
     // The Japanese failed coming from the Code tab, which kept the notice (issue #2654).
     const japaneseKeptForCodeTabRef = useRef(false);
+    // The visit of the Japanese tab opened from another tab: whether the student made a program there.
+    // Left without making anything, the usual mode comes back (docs/design-system/textbook-layout.md).
+    // The page opened in the Japanese tab (the URL) has no visit and stays in Japanese.
+    const japaneseVisitRef = useRef(null);
+    const japaneseVisitPendingRef = useRef(false);
+    const lessonModeRef = useRef(lessonMode);
+    lessonModeRef.current = lessonMode;
     const dnclModeLockedRef = useRef(dnclModeLocked);
     dnclModeLockedRef.current = dnclModeLocked;
 
@@ -722,6 +739,9 @@ const RubyTab = (props) => {
             // prevent a Redux dispatch that causes a re-render race where
             // the dnclMode state hasn't committed yet.
             if (isModeSwitchRef.current) return;
+            if (dnclModeRef.current && activeTabIndexRef.current === JAPANESE_TAB_INDEX) {
+                japaneseVisitRef.current = noteJapaneseEdit(japaneseVisitRef.current, value);
+            }
             // Editing the program takes the wavy lines of the last run off (D5 of #2696).
             if (runtimeWarningsRef.current) runtimeWarningsRef.current.clearMarkers();
             if (isAutoCorrectUpdateRef.current) {
@@ -1463,6 +1483,14 @@ const RubyTab = (props) => {
             const switched = await switchLanguage(true, { ...options, onCannotWrite });
             if (switched) {
                 japaneseKeptForCodeTabRef.current = false;
+                if (japaneseVisitPendingRef.current && activeTabIndexRef.current === JAPANESE_TAB_INDEX) {
+                    japaneseVisitPendingRef.current = false;
+                    japaneseVisitRef.current = startJapaneseVisit({
+                        text: editorRef.current ? editorRef.current.getValue() : '',
+                        // A lesson that writes in Japanese keeps it.
+                        keepJapanese: lessonModeRef.current,
+                    });
+                }
                 return;
             }
             if (reasons) {
@@ -1545,6 +1573,37 @@ const RubyTab = (props) => {
         if (activeTabIndexRef.current === JAPANESE_TAB_INDEX) return;
         switchLanguage(false);
     }, [checkJapaneseBlocks, showJapaneseBlockErrors, switchLanguage, onActivateTab]);
+
+    // The Japanese tab was left for a tab other than the Ruby tab without making anything: the usual
+    // mode comes back, as if the student had never opened it (docs/design-system/textbook-layout.md).
+    // Nothing was rewritten, so the Ruby and the blocks are those of before: only the editor goes back
+    // to Ruby. The console extension the Japanese mode added stays; the console the Japanese tab showed
+    // gives the stage back, as the Ruby tab does.
+    const leaveJapaneseModeUntouched = useCallback(() => {
+        dnclModeRef.current = false;
+        dnclSourceMapRef.current = null;
+        if (typeof window !== 'undefined' && window.localStorage) {
+            try {
+                window.localStorage.setItem(DNCL_MODE_KEY, 'false');
+            } catch (_e) {
+                // The flag lives in the state anyway.
+            }
+        }
+        if (editorRef.current && monacoRef.current) {
+            const model = editorRef.current.getModel();
+            monacoRef.current.editor.setModelLanguage(model, 'smalruby');
+            // Set the Ruby as switchLanguage does, which starts the undo history anew: left to the editor
+            // prop, the Ruby is an edit that the undo of the Ruby tab takes back to the Japanese.
+            isModeSwitchRef.current = true;
+            model.setValue(rubyCodeCodeRef.current || '');
+            isModeSwitchRef.current = false;
+        }
+        setDnclEditError(false);
+        setDnclDisplayCode('');
+        setDnclMode(false);
+        onSetDnclMode(false);
+        onHideSmalrubyConsole?.();
+    }, [onSetDnclMode, onHideSmalrubyConsole]);
 
     const handleToggleFurigana = useCallback(() => {
         setFuriganaEnabled((prev) => {
@@ -1707,6 +1766,11 @@ const RubyTab = (props) => {
         async (lineNumber, { greenFlag = false } = {}) => {
             const greenFlagRun = greenFlagRunRef.current;
             const isStartedOver = () => greenFlag && greenFlagRunRef.current !== greenFlagRun;
+            // A run of the Japanese tab keeps the Japanese mode. PROJECT_RUN_START does not tell it when
+            // threads are running already (an edge-activated hat is started every frame).
+            if (activeTabIndexRef.current === JAPANESE_TAB_INDEX) {
+                japaneseVisitRef.current = noteJapaneseRun(japaneseVisitRef.current);
+            }
             // Between two scripts of the Japanese program no script glows: the run tells it runs.
             const japaneseRun = japaneseRunRef.current;
             if (!greenFlag && (runningBlockIdRef.current || (japaneseRun && japaneseRun.isRunning()))) {
@@ -2194,6 +2258,17 @@ const RubyTab = (props) => {
         return () => vm.removeListener('PROJECT_START', handleProjectStart);
     }, [vm]);
 
+    // Running anything while the Japanese tab is open makes the visit one that keeps the Japanese mode.
+    useEffect(() => {
+        const handleRunStart = () => {
+            if (activeTabIndexRef.current === JAPANESE_TAB_INDEX) {
+                japaneseVisitRef.current = noteJapaneseRun(japaneseVisitRef.current);
+            }
+        };
+        vm.addListener('PROJECT_RUN_START', handleRunStart);
+        return () => vm.removeListener('PROJECT_RUN_START', handleRunStart);
+    }, [vm]);
+
     // Smalruby DNCL arrays start at index 0. A program written with 1-based
     // indices reads past the end of an array, where the VM silently returns
     // an empty value, so warn about such accesses in the editor. The markers
@@ -2396,6 +2471,31 @@ const RubyTab = (props) => {
             }
             // The sprite the text was written for is gone (a project was loaded): nothing to keep.
             if (editingTarget !== prev.editingTarget && !heldTarget) setDnclEditError(false);
+        }
+        // A visit of the Japanese tab (docs/design-system/textbook-layout.md の「何もせずに戻ったら日本語モードを
+        // 抜ける」): it starts when the tab is opened from another tab, and leaving it without making anything
+        // gives the usual mode back. A switch asked from outside (a lesson, the notice) is not a visit, nor is
+        // the way back while the Ruby edited before is made into blocks (the bounce below): the visit was
+        // already judged, and the palette is still to be put back.
+        if (
+            prev.activeTabIndex !== JAPANESE_TAB_INDEX &&
+            activeTabIndex === JAPANESE_TAB_INDEX &&
+            pendingDestinationTabRef.current === null
+        ) {
+            japaneseVisitRef.current = null;
+            japaneseVisitPendingRef.current = true;
+            onClearPaletteRestoreRequest?.();
+        }
+        if (prev.activeTabIndex === JAPANESE_TAB_INDEX && activeTabIndex !== JAPANESE_TAB_INDEX) {
+            const untouched =
+                leavesJapaneseMode(japaneseVisitRef.current) && dnclModeRef.current && !externalDnclExitRef.current;
+            japaneseVisitRef.current = null;
+            japaneseVisitPendingRef.current = false;
+            if (untouched) {
+                onRequestPaletteRestore?.();
+                // The Ruby tab writes in Ruby anyway (leaveJapaneseTab below).
+                if (!isTextTabIndex(activeTabIndex)) leaveJapaneseModeUntouched();
+            }
         }
         if (activeTabIndex !== JAPANESE_TAB_INDEX) externalDnclExitRef.current = false;
 
@@ -2887,6 +2987,8 @@ RubyTab.propTypes = {
     onActivateTab: PropTypes.func,
     onShowSmalrubyConsole: PropTypes.func,
     onHideSmalrubyConsole: PropTypes.func,
+    onRequestPaletteRestore: PropTypes.func,
+    onClearPaletteRestoreRequest: PropTypes.func,
 };
 
 const mapStateToProps = (state) => ({
@@ -2933,6 +3035,8 @@ const mapDispatchToProps = (dispatch) => ({
     onActivateTab: (tab) => dispatch(activateTab(tab)),
     onShowSmalrubyConsole: () => showSmalrubyConsole(dispatch),
     onHideSmalrubyConsole: () => hideSmalrubyConsole(dispatch),
+    onRequestPaletteRestore: () => dispatch(requestPaletteRestore()),
+    onClearPaletteRestoreRequest: () => dispatch(clearPaletteRestoreRequest()),
 });
 
 const ConnectedRubyTab = RubyToBlocksConverterHOC(injectIntl(connect(mapStateToProps, mapDispatchToProps)(RubyTab)));

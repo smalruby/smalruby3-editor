@@ -136,6 +136,19 @@ URL の `?features=handy` で開いたときは、上の表より優先して入
 - 戻したときは、日本語のタブを開く前のパレットのスクロールの位置と、選んでいたカテゴリを戻す。
 - コンソールの拡張機能が足されたまま残ることは受け入れる。
 - 例外は、日本語モードで作った作品を開いたときだけ（そのときは抜けない）。コードやルビーのタブで作ってから日本語のタブを開いたときは、例外に入れない。
+- ページを日本語のタブで開いたとき（`?tab=japanese`）と、レッスンのあいだは抜けない（日本語で書くつもりで開いているため）。
+  日本語のタブを開いて日本語に直し終わる前に離れたときも、抜けない（何もしていないかを決める前のため）。
+
+状態の読み書き（日本語モードの状態を読む所と、この決まりで変わるか）:
+
+| 読み書きする所 | 読む / 書く | この決まりで変わるか |
+|---|---|---|
+| `reducers/dncl-mode.js`（`dnclMode`・`smalruby:dnclMode`） | 書く | 何もせずに離れると `false` を書く（ルビーのタブへ移ったときは、いままでどおり `switchLanguage`） |
+| `containers/ruby-tab.jsx`（`japaneseVisitRef`・`leaveJapaneseModeUntouched`） | 読む・書く | 日本語のタブを別のタブから開いたときに訪れを始め、文の書きかえと実行（実行のボタン・緑の旗の `handleExecuteLine` と `PROJECT_RUN_START`）を記録する。コードなどのタブへ移ったときはエディタの文を Ruby に戻す（元に戻すの履歴も始めなおす）。ルビーのタブで書きかえた Ruby をブロックにするために日本語のタブへ一度戻るときは、新しい訪れにしない（パレットを戻す頼みを残す） |
+| `containers/blocks.jsx`（パレットの絞り込み・`_keepPaletteBeforeHide`・`_restorePaletteIfRequested`） | 読む・書く | コードのタブを離れるときに場所を覚え、`paletteRestoreRequested` があればふつうのパレットに戻ったあとに戻し、頼みを消す（`clearPaletteRestoreRequest`）。拡張機能を足したときのスクロールより優先する |
+| `components/dncl-mode-notice/`（コードのタブの帯） | 読む | `dnclMode` が `false` になるので出ない |
+| `containers/extension-library.jsx`（日本語モードで足せる拡張機能の制限） | 読む | `dnclMode` が `false` になるので制限が外れる |
+| コンソールの表示（`reducers/smalruby-console.js`・`hideSmalrubyConsole`） | 書く | コードなどのタブへ移ったときも、ルビーのタブと同じくコンソールを隠してステージに戻す。足された拡張機能は残る |
 
 ### 日本語のタブを押せなくする
 
