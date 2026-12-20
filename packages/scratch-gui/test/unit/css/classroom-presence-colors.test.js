@@ -6,9 +6,7 @@
 // 色の組の決まりは docs/design-system/tokens.md と docs/classroom/ui-ux.md の「［いまの様子］のタブ」。
 import fs from 'fs';
 import path from 'path';
-import postcss from 'postcss';
-import postcssImport from 'postcss-import';
-import postcssSimpleVars from 'postcss-simple-vars';
+import { compileCss } from '../../helpers/compile-css.js';
 
 const TOKENS_PATH = path.resolve(__dirname, '../../../src/css/smalruby-tokens.css');
 const MODAL_CSS_PATH = path.resolve(__dirname, '../../../src/components/classroom-modal/classroom-modal.css');
@@ -23,10 +21,7 @@ const readTokens = async () => {
     for (let i = 1; i <= PRESENCE_COUNT; i++) names.push(`color-presence-${i}`, `color-presence-${i}-text`);
     SEAT_STATES.forEach((state) => names.push(`color-seat-${state}`));
     const probe = names.map((name) => `.${name} { value: $${name}; }`).join('\n');
-    const result = await postcss([postcssImport, postcssSimpleVars]).process(
-        `@import './smalruby-tokens.css';\n${probe}`,
-        { from: TOKENS_PATH },
-    );
+    const result = await compileCss(`@import './smalruby-tokens.css';\n${probe}`, TOKENS_PATH);
     const values = {};
     result.root.walkDecls('value', (decl) => {
         values[decl.parent.selector.slice(1)] = decl.value.toLowerCase();

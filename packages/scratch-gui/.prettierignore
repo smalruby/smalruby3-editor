@@ -599,6 +599,7 @@ test/helpers/*
 !test/helpers/lesson-goal-run.js
 !test/helpers/lesson-goal-operations.js
 !test/helpers/lesson-goal-partner.js
+!test/helpers/compile-css.js
 
 # Level 2: test/integration/*
 test/integration/*

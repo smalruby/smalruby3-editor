@@ -5,21 +5,10 @@
 // top of the page across the whole width. The side rail (left 56px, above the alerts) hid the head of
 // the wide notices in portrait (Issue #4388). mobile-gui.css starts the alerts container right of the
 // rail, only in the mobile mode.
-import fs from 'fs';
 import path from 'path';
-import postcss from 'postcss';
-import postcssImport from 'postcss-import';
-import postcssSimpleVars from 'postcss-simple-vars';
+import { compileCssFile } from '../../helpers/compile-css.js';
 
 const SRC = path.resolve(__dirname, '../../../src');
-
-/**
- * Compile a CSS file with the plugins of the webpack build.
- * @param {string} file The path of the file.
- * @returns {Promise<object>} The postcss result.
- */
-const compile = (file) =>
-    postcss([postcssImport, postcssSimpleVars()]).process(fs.readFileSync(file, 'utf8'), { from: file });
 
 /**
  * Collect the declarations of the rules whose selector contains the given text.
@@ -45,7 +34,7 @@ const rulesFor = (root, text) => {
  * @returns {Promise<string>} The width, such as `56px`.
  */
 const railWidth = async () => {
-    const { root } = await compile(path.join(SRC, 'components/mobile-side-rail/mobile-side-rail.css'));
+    const { root } = await compileCssFile(path.join(SRC, 'components/mobile-side-rail/mobile-side-rail.css'));
     let width;
     root.walkRules('.rail', (rule) => {
         rule.walkDecls('width', (decl) => {
@@ -60,7 +49,7 @@ describe('mobile-gui.css: the alerts start right of the side rail (Issue #4388)'
     let rail;
 
     beforeAll(async () => {
-        const { root } = await compile(path.join(SRC, 'components/mobile-gui/mobile-gui.css'));
+        const { root } = await compileCssFile(path.join(SRC, 'components/mobile-gui/mobile-gui.css'));
         alerts = rulesFor(root, "[class*='gui_alerts-container']");
         rail = await railWidth();
     });

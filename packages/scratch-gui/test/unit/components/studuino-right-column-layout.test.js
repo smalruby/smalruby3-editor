@@ -5,18 +5,19 @@
 // that takes its place) is at the top of the script area on the left, and the strip under it has the
 // look of the header of the backpack, with its bottom at the bottom of the window. The column and the
 // editor are laid out by CSS alone, so the rules are checked on the compiled CSS.
-import fs from 'fs';
 import path from 'path';
-import postcss from 'postcss';
-import postcssImport from 'postcss-import';
-import postcssSimpleVars from 'postcss-simple-vars';
+import { compileCssFile } from '../../helpers/compile-css.js';
 
 const COMPONENTS = path.resolve(__dirname, '../../../src/components');
 const SHORT_WINDOW = '(max-height: 800px)';
 
-const compile = async (file) => {
-    const from = path.join(COMPONENTS, file);
-    const result = await postcss([postcssImport, postcssSimpleVars]).process(fs.readFileSync(from, 'utf8'), { from });
+/**
+ * Compile a CSS file of the components and return its root.
+ * @param {string} file The path under src/components.
+ * @returns {Promise<object>} The compiled postcss root.
+ */
+const compiledRoot = async (file) => {
+    const result = await compileCssFile(path.join(COMPONENTS, file));
     return result.root;
 };
 
@@ -58,8 +59,8 @@ describe('the top of the right column of the Studuino mode (#3197)', () => {
     let gui;
     let stageHeader;
     beforeAll(async () => {
-        gui = await compile('gui/gui.css');
-        stageHeader = await compile('stage-header/stage-header.css');
+        gui = await compiledRoot('gui/gui.css');
+        stageHeader = await compiledRoot('stage-header/stage-header.css');
     });
 
     // the tabs are lower in a short window; so is the stage header while the board or the console is in
@@ -85,7 +86,7 @@ describe('the top of the right column of the Studuino mode (#3197)', () => {
         ['practice board', 'studuino-right-column/studuino-right-column.css', 'board'],
         ['console', 'smalruby-console/smalruby-console.css', 'slot'],
     ])('the %s starts at the top of the script area', async (_name, file, className) => {
-        const root = await compile(file);
+        const root = await compiledRoot(file);
         [null, SHORT_WINDOW].forEach((media) => {
             const marginTop = toRem(
                 valueOf(root, className, 'margin-top', media) || valueOf(root, className, 'margin-top'),
@@ -118,8 +119,8 @@ describe('the strip under the practice board and the console (#3197)', () => {
     let strip;
     let backpack;
     beforeAll(async () => {
-        strip = await compile('japanese-right-column/japanese-right-column.css');
-        backpack = await compile('backpack/backpack.css');
+        strip = await compiledRoot('japanese-right-column/japanese-right-column.css');
+        backpack = await compiledRoot('backpack/backpack.css');
     });
 
     test('its bottom is at the bottom of the window', () => {
