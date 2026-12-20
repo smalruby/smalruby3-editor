@@ -14,7 +14,10 @@ const local = (iso) => {
 // jest の中では TZ を変えても Date に効かないので、TZ を変えた子の node で判定を流す。
 const SOURCE = path.resolve(__dirname, '../../../src/lib/class-hours.js');
 const isClassHoursInTimeZone = (timeZone, isoTimes) => {
-    const code = `${fs.readFileSync(SOURCE, 'utf8').replace(/^export\s*\{[^}]*\};?$/m, '')}
+    const code = `${fs
+        .readFileSync(SOURCE, 'utf8')
+        .replace(/^export\s*\{[^}]*\};?$/m, '')
+        .replace(/^import\s[^;]*;$/gm, '')}
 const times = ${JSON.stringify(isoTimes)}.map((iso) => {
     const [date, time] = iso.split('T');
     const [y, mo, d] = date.split('-').map(Number);
@@ -78,7 +81,10 @@ describe('class-hours', () => {
     });
 
     describe('the override on the device', () => {
-        afterEach(() => window.localStorage.clear());
+        afterEach(() => {
+            window.localStorage.clear();
+            window.history.replaceState(null, '', '/');
+        });
 
         test('turns class hours off with "off"', () => {
             window.localStorage.setItem(CLASS_HOURS_OVERRIDE_KEY, 'off');
@@ -87,6 +93,19 @@ describe('class-hours', () => {
 
         test('uses the hours written on the device', () => {
             window.localStorage.setItem(CLASS_HOURS_OVERRIDE_KEY, 'sat 09:00-12:00');
+            expect(isClassHours(local('2026-12-19T10:00:00'))).toBe(true);
+            expect(isClassHours(local('2026-12-18T10:00:00'))).toBe(false);
+        });
+
+        test('turns class hours off with ?class_hours=off, without writing it on the device', () => {
+            window.history.replaceState(null, '', '/?class_hours=off');
+            expect(isClassHours(local('2026-12-18T10:00:00'))).toBe(false);
+            expect(window.localStorage.getItem(CLASS_HOURS_OVERRIDE_KEY)).toBeNull();
+        });
+
+        test('uses the hours in the URL before the hours written on the device', () => {
+            window.localStorage.setItem(CLASS_HOURS_OVERRIDE_KEY, 'off');
+            window.history.replaceState(null, '', '/?class_hours=sat%2009:00-12:00');
             expect(isClassHours(local('2026-12-19T10:00:00'))).toBe(true);
             expect(isClassHours(local('2026-12-18T10:00:00'))).toBe(false);
         });
