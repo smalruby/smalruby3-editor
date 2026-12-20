@@ -95,10 +95,26 @@ describe('Ruby to blocks: the types of both sides of + (issue #4459)', () => {
             expect(plusOpcodes()).toEqual(['operator_add']);
         });
 
+        // The `+` of two names of unknown type is a math block, so the `+` on it stays the number `+`.
+        test('a + of two unknown names + a variable holding a string', async () => {
+            await expectRoundTrip(converter, target, '@s = "x"\nsay(@a + @b + @s)');
+            expect(plusOpcodes()).toEqual(['operator_add', 'operator_add']);
+        });
+
         test('@a += 1 stays the change', async () => {
             await expectRoundTrip(converter, target, '@a += 1');
             const opcodes = Object.values(converter._context.blocks).map((b) => b.opcode);
             expect(opcodes).toContain('data_changevariableby');
+        });
+    });
+
+    describe('a side known to be true / false, a list or a hash is not joined', () => {
+        test.each([
+            ['a variable holding true + a variable holding a string', '@f = true\n@s = "x"\nsay(@f + @s)'],
+            ['a list + to_s', '@a = [1]\nsay(@a + @n.to_s)'],
+        ])('%s', async (_name, code) => {
+            await expectRoundTrip(converter, target, code);
+            expect(plusOpcodes()).toEqual(['operator_add']);
         });
     });
 

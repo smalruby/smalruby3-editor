@@ -832,7 +832,8 @@ const VariableUtils = {
         if (!this._isBlock(operand)) return null;
         if (this.isVariableBlock(operand)) {
             const variable = this.lookupVariableFromVariableBlock(operand);
-            return variable && variable.dataType === 'number' ? 'number' : null;
+            if (!variable) return null;
+            return ['number', 'boolean'].includes(variable.dataType) ? variable.dataType : null;
         }
         if (/^value_boolean/.test(this._getBlockType(operand))) return 'boolean';
         const type = this._getBlockDataType(operand);
@@ -852,14 +853,17 @@ const VariableUtils = {
      * In Ruby `x + y` with a String on one side runs only when the other side is a String too (a
      * number raises a TypeError), so the join is the only block it can be. Two sides of unknown type
      * stay the number `+`, so that the programs converted before do not change.
-     * A variable that the code uses as a list or a hash is not joined.
+     * A variable that the code uses as a list or a hash, and a list itself (`@a` after `@a = [1]`,
+     * the "contents of the list" block), are not joined.
      * @param {*} lh - The left side of `+`.
      * @param {*} rh - The right side of `+`.
      * @returns {boolean} true if `+` joins strings.
      */
     _isStringPlusByTypes(lh, rh) {
         const usedAsCollection = (operand) => {
-            if (!this._isBlock(operand) || !this.isVariableBlock(operand)) return false;
+            if (!this._isBlock(operand)) return false;
+            if (operand.opcode === 'data_listcontents') return true;
+            if (!this.isVariableBlock(operand)) return false;
             const use = this._variableUsesOf(this.lookupVariableFromVariableBlock(operand));
             return Boolean(use) && (use.list || use.hash);
         };
