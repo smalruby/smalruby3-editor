@@ -92,6 +92,27 @@ const messages = defineMessages({
         description:
             'A warning in the console of the Ruby mode when a costume, a backdrop, a sound or a sprite of a name is not there, or no script receives a message (check C10)',
     },
+    hashKeyNotFound: {
+        id: 'gui.rubyRuntimeWarning.hashKeyNotFound',
+        defaultMessage:
+            '{expression}: {name} has no key {key}. {stopped, select, yes {It stopped here.} other {It goes on with an empty value.}}',
+        description:
+            'A warning in the console of the Ruby mode when a key that is not in a hash is read, such as @h[:x] (check C1)',
+    },
+    notAHash: {
+        id: 'gui.rubyRuntimeWarning.notAHash',
+        defaultMessage:
+            '{expression}: no hash is put in {name} (put one in such as {name} = {example}). {stopped, select, yes {It stopped here.} other {It goes on with an empty value.}}',
+        description:
+            'A warning in the console of the Ruby mode when a key is read from a variable that the program never makes a hash, such as @a[:x] after @a = [1, 2] (check C1). example is {}',
+    },
+    hashLimit: {
+        id: 'gui.rubyRuntimeWarning.hashLimit',
+        defaultMessage:
+            '{expression}: a hash can have up to {limit} keys. {name} already has {length} keys{stopped, select, yes {. It stopped here.} other {, so it goes on without adding {key}.}}',
+        description:
+            'A warning in the console of the Ruby mode when a new key is put in a hash that already has the most keys, such as @h[:y] = 1 (check C8)',
+    },
     withNote: {
         id: 'gui.rubyRuntimeWarning.withNote',
         defaultMessage: '{warning} {note}',
@@ -143,6 +164,18 @@ const messages = defineMessages({
         id: 'gui.rubyRuntimeWarning.rubyNoLimit',
         defaultMessage: 'In Ruby, an array has no such limit.',
         description: 'Added to a runtime warning of the Ruby mode: an array of Ruby has no limit of items (check C8)',
+    },
+    rubyNotAHash: {
+        id: 'gui.rubyRuntimeWarning.rubyNotAHash',
+        defaultMessage:
+            'In Ruby, a key used on a value that is not a hash (an array, a number, nil, ...) stops with TypeError or NoMethodError.',
+        description:
+            'Added to a runtime warning of the Ruby mode: Ruby stops when [] with a key is used on an array, a number or nil (check C1)',
+    },
+    rubyHashNoLimit: {
+        id: 'gui.rubyRuntimeWarning.rubyHashNoLimit',
+        defaultMessage: 'In Ruby, a hash has no such limit.',
+        description: 'Added to a runtime warning of the Ruby mode: a hash of Ruby has no limit of keys (check C8)',
     },
     rubyZeroDivisionError: {
         id: 'gui.rubyRuntimeWarning.rubyZeroDivisionError',
@@ -213,6 +246,12 @@ const messages = defineMessages({
         description:
             'Added to a runtime warning of the Ruby mode when the stop mode stopped at an index out of range of an array: the exception IndexError it tells is the one of Array#fetch',
     },
+    stoppedKeyError: {
+        id: 'gui.rubyRuntimeWarning.stoppedKeyError',
+        defaultMessage: 'KeyError is what fetch of Ruby raises for a key that is not in the hash.',
+        description:
+            'Added to a runtime warning of the Ruby mode when the stop mode stopped at a key that is not in a hash: the exception KeyError it tells is the one of Hash#fetch',
+    },
 });
 
 /**
@@ -269,20 +308,6 @@ const rubyValue = (value) => shownValue(value, rubyQuote);
  * @returns {string} The name of the parameter.
  */
 const rubyArgumentName = (name) => toSnakeCaseLowercase(NAMES.escapeVariableName(name));
-
-/** The start of the markers the conversion puts on the list blocks of a hash (`@ruby:hash:get:sym`). */
-const HASH_MARKER = '@ruby:hash:';
-
-/**
- * Whether a block is a part of a hash of Ruby (`@h[:a]`, `@h[:a] = 1`). Scratch has no hash, so
- * the conversion makes it of a list of keys and a list of values (docs/ruby-editor/bridging-patterns.md),
- * and a key that is not in the hash reaches their blocks as the index 0. Ruby gives nil there
- * (`@h[:x]`), or adds the key (`@h[:x] = 1`), so it is not a mistake to tell.
- * @param {?object} target - The target the block ran on.
- * @param {?string} blockId - The id of the block.
- * @returns {boolean} true if the block has a marker of a hash.
- */
-const isHashBlock = (target, blockId) => hasMarker(target, blockId, (marker) => marker.startsWith(HASH_MARKER));
 
 /**
  * Whether a block has a Ruby marker of the conversion in its comment.
@@ -732,6 +757,147 @@ DESCRIBERS.nameNotFound = (event) => {
     };
 };
 
+/** The start of the markers the conversion puts on the list blocks of a hash (`@ruby:hash:get:sym`). */
+const HASH_MARKER = '@ruby:hash:';
+
+/** The blocks that put a hash in its lists (`@h = {a: 1}`, `@h = {}`, `@h[:a] = 1`). */
+const HASH_WRITES = ['data_addtolist', 'data_insertatlist', 'data_replaceitemoflist', 'data_deletealloflist'];
+
+/**
+ * The Ruby markers of the conversion on a block.
+ * @param {?object} target - The target the block ran on.
+ * @param {?object} block - The block.
+ * @returns {Array<string>} The markers.
+ */
+const markersOfBlock = (target, block) => {
+    const comment = block && block.comment && target && target.comments ? target.comments[block.comment] : null;
+    return comment ? rubyMarkersOf(comment.text) : [];
+};
+
+/**
+ * The block in an input of a block (`INDEX`, `ITEM`).
+ * @param {object} blocks - The blocks of the target.
+ * @param {object} block - The block.
+ * @param {string} name - The name of the input.
+ * @returns {?object} The block in the input.
+ */
+const inputBlockOf = (blocks, block, name) => {
+    const input = block && block.inputs && block.inputs[name];
+    return input && input.block ? blocks.getBlock(input.block) : null;
+};
+
+/**
+ * A key of a hash as Ruby writes it: `:x` for a symbol (the lists keep it as the text `:x`), `"x"` for a string.
+ * @param {?object} block - The `text` block of the key.
+ * @param {?boolean} isSymbol - Whether the conversion marked the key a symbol (null when it is not marked).
+ * @returns {?string} The key, or null when it is not a text written in the code.
+ */
+const rubyHashKey = (block, isSymbol) => {
+    const field = block && block.opcode === 'text' && block.fields && block.fields.TEXT;
+    if (!field) return null;
+    const key = String(field.value);
+    const symbol = isSymbol === null ? /^:[\p{L}_][\p{L}\p{N}_]*[?!]?$/u.test(key) : isSymbol;
+    return symbol ? key : rubyQuote(key);
+};
+
+/**
+ * The Ruby name of a hash from one of its lists: `h` for a local one (its `@ruby:lvar` marker or its list
+ * `__hash_h_keys__1_`), `@h` on a sprite and `$h` on the stage (`_hash_h_keys_`).
+ * @param {object} targets - The sprite (`target`) and the stage (`stage`).
+ * @param {object} field - The LIST field of a block of the hash.
+ * @param {Array<string>} markers - The markers of the block.
+ * @returns {?object} `{name, owner}`, or null when the list is not one of a hash.
+ */
+const hashOfList = (targets, field, markers) => {
+    const found = findVariable(targets, { id: field.id, name: field.value, type: 'list' });
+    const listName = found ? found.variable.name : String(field.value);
+    const owner = found ? found.owner : targets.target;
+    const lvar = markers.map((marker) => /^@ruby:lvar:([^:]+):/.exec(marker)).find(Boolean);
+    if (lvar) return { name: lvar[1], owner, local: true };
+    const local = /^__hash_(.+)_(?:keys|values)__\d+_$/.exec(listName);
+    if (local) return { name: local[1], owner, local: true };
+    const hash = /^_hash_(.+)_(?:keys|values)_$/.exec(listName);
+    if (!hash) return null;
+    return { name: `${owner && owner.isStage ? '$' : '@'}${hash[1]}`, owner, local: false };
+};
+
+/**
+ * Whether the program puts a hash in the keys list of a hash: a hash literal or a write of a key. A hash of
+ * the stage (`$h`) can be made by another sprite, so it is taken as made.
+ * @param {?object} owner - The target the keys list is on.
+ * @param {string} keysId - The id of the keys list.
+ * @returns {boolean} true when the hash is made, or when it is not known.
+ */
+const isHashMade = (owner, keysId) => {
+    const all = owner && owner.blocks && owner.blocks._blocks;
+    if (!all || owner.isStage) return true;
+    return Object.values(all).some(
+        (block) =>
+            block &&
+            HASH_WRITES.includes(block.opcode) &&
+            block.fields &&
+            block.fields.LIST &&
+            block.fields.LIST.id === keysId,
+    );
+};
+
+/**
+ * The words of a violation in a hash (`@h[:x]`, `@h[:x] = 1`). A key that is not in the hash reaches the
+ * blocks as the index 0: reading it (`@h[:x]`) is nil in Ruby, putting it (`@h[:x] = 1`) adds the key, as
+ * the blocks do, so that is not told. A new key of a hash that is full (C8) is told once, by its key.
+ * @param {object} event - The violation event.
+ * @param {object} targets - The sprite (`target`) and the stage (`stage`).
+ * @param {object} block - The block of the violation.
+ * @param {Array<string>} markers - The markers of the block.
+ * @returns {?object} The warning, or null when it is not a mistake to tell.
+ */
+const describeHashViolation = (event, targets, block, markers) => {
+    const blocks = targets.target.blocks;
+    const marker = markers.find((m) => m.startsWith(HASH_MARKER));
+    const get = /^@ruby:hash:get:(sym|str)$/.exec(marker);
+    if (get && event.message === 'indexOutOfRange' && event.values.operation === 'read') {
+        const lookup = inputBlockOf(blocks, block, 'INDEX');
+        const keysField = lookup && lookup.opcode === 'data_itemnumoflist' && lookup.fields && lookup.fields.LIST;
+        const key = keysField ? rubyHashKey(inputBlockOf(blocks, lookup, 'ITEM'), get[1] === 'sym') : null;
+        const hash = keysField ? hashOfList(targets, keysField, markers) : null;
+        if (key === null || !hash) return null;
+        const expression = `${hash.name}[${key}]`;
+        if (!hash.local && !isHashMade(hash.owner, keysField.id)) {
+            return {
+                message: messages.notAHash,
+                values: { name: hash.name, example: '{}' },
+                expression,
+                name: hash.name,
+                note: { message: messages.rubyNotAHash, values: {} },
+                rubyStops: true,
+                notAHash: true,
+            };
+        }
+        return {
+            message: messages.hashKeyNotFound,
+            values: { name: hash.name, key },
+            expression,
+            name: hash.name,
+            note: { message: messages.rubyNil, values: {} },
+            hashKey: key,
+        };
+    }
+    if (marker === '@ruby:hash:set:push:key' && event.message === 'listLimit') {
+        const key = rubyHashKey(inputBlockOf(blocks, block, 'ITEM'), null);
+        const hash = block.fields && block.fields.LIST ? hashOfList(targets, block.fields.LIST, markers) : null;
+        if (key === null || !hash) return null;
+        const { length, limit } = event.values;
+        return {
+            message: messages.hashLimit,
+            values: { name: hash.name, key, length: String(length), limit: String(limit) },
+            expression: `${hash.name}[${key}] = …`,
+            name: hash.name,
+            note: { message: messages.rubyHashNoLimit, values: {} },
+        };
+    }
+    return null;
+};
+
 /**
  * What a violation the VM reported means in the Ruby mode, ready to be put in words.
  * @param {object} event - The `SMALRUBY_RUNTIME_CHECK_VIOLATION` event of the VM.
@@ -743,16 +909,25 @@ DESCRIBERS.nameNotFound = (event) => {
  *     `list("$a")` and its indexes start at 1; v2 when it is not given).
  * @returns {?object} The warning (`checkId`, `blockId`, the message and its values, `note`:
  *     how Ruby does it, or null, and `rubyStops`: whether Ruby itself stops there), or null when
- *     the check has no words in the GUI or the block is a part of a hash (`isHashBlock`).
+ *     the check has no words in the GUI or it is in a hash where it is not a mistake (`describeHashViolation`).
  */
 const describeRubyViolation = (event, { target = null, stage = null, version = null } = {}) => {
     const describe = event && DESCRIBERS[event.message];
-    if (!describe || !event.values || isHashBlock(target, event.blockId)) return null;
+    if (!describe || !event.values) return null;
+    const block = target && target.blocks && event.blockId ? target.blocks.getBlock(event.blockId) : null;
+    const markers = markersOfBlock(target, block);
+    let described;
+    if (markers.some((marker) => marker.startsWith(HASH_MARKER))) {
+        described = describeHashViolation(event, { target, stage }, block, markers);
+        if (!described) return null;
+    } else {
+        described = describe(event, { targets: { target, stage }, version });
+    }
     return {
         checkId: event.checkId,
         blockId: event.blockId || null,
         rubyStops: false,
-        ...describe(event, { targets: { target, stage }, version }),
+        ...described,
     };
 };
 
@@ -794,9 +969,9 @@ const rubyRuntimeWarningText = (described, intl, { stopped = false } = {}) => {
         const name = described.name || intl.formatMessage(messages.aString);
         text = append(text, intl.formatMessage(note.message, { name, example: `${name}[-1]`, ...note.values }));
     }
-    if (goesOnInRuby && rubyExceptionOf(described).name === 'IndexError') {
-        text = append(text, intl.formatMessage(messages.stoppedIndexError));
-    }
+    const exception = goesOnInRuby ? rubyExceptionOf(described).name : null;
+    if (exception === 'IndexError') text = append(text, intl.formatMessage(messages.stoppedIndexError));
+    if (exception === 'KeyError') text = append(text, intl.formatMessage(messages.stoppedKeyError));
     return text;
 };
 
@@ -816,6 +991,10 @@ const rubyExceptionOf = (described) => {
     const { values = {} } = described;
     switch (described.checkId) {
         case 'C1': {
+            // `@h[:x]` of Ruby is nil, `@h.fetch(:x)` stops: as IndexError of an array.
+            if (described.hashKey) return { name: 'KeyError', message: `key not found: ${described.hashKey}` };
+            // `[1, 2][:x]` and `5[:x]` stop with TypeError, `nil[:x]` with NoMethodError.
+            if (described.notAHash) return { name: 'TypeError', message: null };
             // `"abc"[5]` of Ruby is nil: a string has no `fetch` to name.
             if (values.kind === 'string') return RUNTIME_ERROR;
             if (described.rubyStops) {
