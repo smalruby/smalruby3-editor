@@ -23,6 +23,7 @@ const LEARN_TASKS_HTML = `<div id="learntasks" data-testid="learn-tasks">
   <details id="lt-learn" data-testid="learnings-panel" open><summary>📚 学び <span id="lt-learn-count"></span></summary>
     <div id="lt-learn-reason" class="muted"></div>
     <button id="lt-learn-btn" data-testid="learnings-action" disabled></button>
+    <span id="lt-learn-review" data-testid="learnings-review"></span>
     <div id="lt-learn-msg" class="lt-err"></div>
     <table><tbody id="lt-learn-rows"></tbody></table>
   </details>
@@ -59,6 +60,13 @@ async function ltRefresh() {
     btn.disabled = !l.action || l.action.disabled;
     btn.style.display = l.action && l.action.action !== 'none' ? '' : 'none';
     if (l.error) document.getElementById('lt-learn-msg').textContent = '前回の失敗: ' + l.error;
+    // 学びの見直し（#4488）: Issue と、答えるページへのリンク
+    const rv = l.review;
+    document.getElementById('lt-learn-review').innerHTML = rv && rv.issue
+      ? '学びの見直し: <a target="_blank" rel="noopener" href="' + repoUrl + '/issues/' + Number(rv.issue) + '">#' + Number(rv.issue) + '</a>'
+        + (rv.url && String(rv.url).startsWith('https://claude.ai/') ? ' ・ <a target="_blank" rel="noopener" href="' + ltEsc(rv.url) + '">ページで答える</a>' : '')
+        + ' <span class="muted">(' + ltEsc(rv.stage) + '・' + Number(rv.round || 1) + ' 回目)</span>'
+      : '';
     document.getElementById('lt-learn-rows').innerHTML = (l.entries || []).map((e) =>
       '<tr><td>' + (e.kind === 'review' ? '👀' : '🧭') + '</td><td>' + ltEsc(e.areas.join(', ')) + '</td><td>' + ltEsc(e.text) + '</td></tr>').join('')
       || '<tr><td class="muted">（ためた学びはありません）</td></tr>';
@@ -105,8 +113,11 @@ document.getElementById('lt-learn-btn').onclick = async (ev) => {
     ltRefresh();
     return;
   }
+  // 押すと、学びの見直しの Issue を作る（#4488）。見直しの途中なら、送られた答えを読んで続ける
+  const started = { create: '学びの見直しを始めました（Issue とページを作ります）', 'review-continue': '送られた答えを読み始めました',
+    'review-redo': '学びの見直しをやり直します', 'review-pr': '合意した学びの PR を作り始めました' }[ltLearnAction] || '学びの見直しを進めました';
   await runOp({ op: 'learnings/pr', key: 'learnings', btn: ev.currentTarget,
-    ok: (r) => { if (r.error) { msg.textContent = r.error; toast('学びの PR を作れませんでした: ' + r.error, true, { list: false }); return null; } return '学びの PR を作り始めました'; },
+    ok: (r) => { if (r.error) { msg.textContent = r.error; toast('学びの見直しを進められませんでした: ' + r.error, true, { list: false }); return null; } return started; },
     err: (m) => { msg.textContent = m; return '学びの PR を作れませんでした: ' + m; } });
   ltRefresh();
 };
