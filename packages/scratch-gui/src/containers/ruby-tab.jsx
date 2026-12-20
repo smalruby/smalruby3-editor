@@ -48,6 +48,7 @@ import {
     leavesJapaneseMode,
     noteJapaneseEdit,
     noteJapaneseModeLeft,
+    noteJapaneseProjectOpened,
     noteJapaneseRun,
     startJapaneseVisit,
 } from '../lib/dncl/dncl-japanese-visit';
@@ -2292,11 +2293,12 @@ const RubyTab = (props) => {
         if (getUrlParams().initialTab === JAPANESE_TAB_INDEX) markJapaneseUsable();
         const handleProjectLoaded = () => {
             projectMadeInJapaneseRef.current = noteJapaneseProjectLoaded(vm);
-            // Opened while the Japanese tab is visited: the visit keeps the Japanese mode too.
-            const visit = japaneseVisitRef.current;
-            if (projectMadeInJapaneseRef.current && visit) {
-                japaneseVisitRef.current = { ...visit, keepJapanese: true };
-            }
+            // Opened while the Japanese tab is visited: the visit follows the project now open, not the one
+            // before (a project with no mark no longer keeps the Japanese mode, issue #4521).
+            japaneseVisitRef.current = noteJapaneseProjectOpened(japaneseVisitRef.current, {
+                madeInJapanese: projectMadeInJapaneseRef.current,
+                lesson: lessonModeRef.current,
+            });
         };
         // The VM does not pass PROJECT_LOADED on: the runtime emits it
         vm.runtime.on('PROJECT_LOADED', handleProjectLoaded);

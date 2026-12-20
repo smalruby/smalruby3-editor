@@ -53,6 +53,22 @@ const noteJapaneseModeLeft = (visit, { lesson = false } = {}) =>
     visit && visit.keepJapanese && !lesson ? { ...visit, keepJapanese: false } : visit;
 
 /**
+ * A project was opened during the visit (a file, a new project, the project of a lesson): the
+ * exception of a project made in Japanese follows the project now open, not the one before
+ * (docs/design-system/textbook-layout.md, issue #4521). A lesson that writes in Japanese still keeps it.
+ * @param {?object} visit - The visit, or null when there is none.
+ * @param {object} options - The project.
+ * @param {boolean} options.madeInJapanese - The project opened was made in the Japanese mode.
+ * @param {boolean} [options.lesson] - A lesson that writes in Japanese is open.
+ * @returns {?object} The visit.
+ */
+const noteJapaneseProjectOpened = (visit, { madeInJapanese, lesson = false }) => {
+    if (!visit) return visit;
+    const keepJapanese = Boolean(madeInJapanese || lesson);
+    return visit.keepJapanese === keepJapanese ? visit : { ...visit, keepJapanese };
+};
+
+/**
  * Whether leaving the Japanese tab gives the usual mode back. With no visit (the page opened in
  * the Japanese tab) the Japanese mode stays.
  * @param {?object} visit - The visit, or null when there is none.
@@ -60,4 +76,11 @@ const noteJapaneseModeLeft = (visit, { lesson = false } = {}) =>
  */
 const leavesJapaneseMode = (visit) => Boolean(visit && !visit.touched && !visit.keepJapanese);
 
-export { leavesJapaneseMode, noteJapaneseEdit, noteJapaneseModeLeft, noteJapaneseRun, startJapaneseVisit };
+export {
+    leavesJapaneseMode,
+    noteJapaneseEdit,
+    noteJapaneseModeLeft,
+    noteJapaneseProjectOpened,
+    noteJapaneseRun,
+    startJapaneseVisit,
+};
