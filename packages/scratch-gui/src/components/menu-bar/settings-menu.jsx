@@ -192,6 +192,9 @@ const SettingsMenu = ({
                             open={isThemeMenuOpen}
                             itemsMap={availableThemesMap}
                             onChange={onChangeTheme}
+                            // === Smalruby: Start of menu item analytics ===
+                            analyticsId="settings_theme"
+                            // === Smalruby: End of menu item analytics ===
                             defaultMenuIconSrc={themeIcon}
                             submenuLabel={{
                                 defaultMessage: 'Theme',
@@ -207,6 +210,9 @@ const SettingsMenu = ({
                         open={isColorModeMenuOpen}
                         itemsMap={enabledColorModesMap}
                         onChange={onChangeColorMode}
+                        // === Smalruby: Start of menu item analytics ===
+                        analyticsId="settings_color_mode"
+                        // === Smalruby: End of menu item analytics ===
                         submenuLabel={{
                             defaultMessage: 'Color Mode',
                             description: 'Color mode sub-menu',
@@ -222,6 +228,7 @@ const SettingsMenu = ({
                         open={isRubyVersionMenuOpen}
                         itemsMap={rubyVersionMap}
                         onChange={handleChangeRubyVersion}
+                        analyticsId="settings_ruby_version"
                         defaultMenuIconSrc={rubyIcon}
                         submenuLabel={rubyVersionMessages.rubyMenu}
                         selectedItemKey={activeRubyVersion}
@@ -241,6 +248,7 @@ const SettingsMenu = ({
                         open={isDisplayModeMenuOpen}
                         itemsMap={displayModeMap}
                         onChange={handleChangeDisplayMode}
+                        analyticsId="settings_display_mode"
                         defaultMenuIconSrc={displayModeIcon}
                         submenuLabel={displayModeMessages.displayModeMenu}
                         selectedItemKey={activeDisplayMode}
@@ -250,7 +258,10 @@ const SettingsMenu = ({
                     />
                     {/* === Smalruby: End of display mode menu === */}
                     {/* === Smalruby: Start of block display menu === */}
-                    <MenuItem onClick={onOpenBlockDisplayModal}>
+                    <MenuItem
+                        analyticsId="settings_block_display"
+                        onClick={onOpenBlockDisplayModal}
+                    >
                         <div className={styles.option}>
                             <img
                                 className={styles.icon}
@@ -266,7 +277,10 @@ const SettingsMenu = ({
                     {/* === Smalruby: End of block display menu === */}
                     {/* === Smalruby: Start of classroom management menu === */}
                     {isClassroomConfigured() && (
-                        <MenuItem onClick={onOpenTeacherModal}>
+                        <MenuItem
+                            analyticsId="settings_classroom_management"
+                            onClick={onOpenTeacherModal}
+                        >
                             <div
                                 className={styles.option}
                                 data-testid="settings-classroom-management"
