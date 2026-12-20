@@ -712,6 +712,18 @@ describe('TeacherAssignmentBoard — stream entries (B5)', () => {
         expect(byTestId('classroom-board-retention-card')).toHaveAttribute('data-urgent', 'true');
     });
 
+    test('an assignment with no readable creation date is listed, not the empty message (#4363)', () => {
+        renderStream({
+            classrooms: [classroom({ classroomId: 'n', assignmentName: '日付なし', createdAt: undefined })],
+            archivedClassrooms: [],
+        });
+        expect(byTestId('classroom-board-stream-empty')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-stream-item-created-n').textContent).toContain(
+            'Created the assignment "日付なし"',
+        );
+        expect(byTestId('classroom-board-stream-date-created-n').textContent).toMatch(/^Created\s*-$/);
+    });
+
     test('an empty class shows the empty message', () => {
         renderStream({ classrooms: [], archivedClassrooms: [] });
         expect(byTestId('classroom-board-stream-empty')).toBeInTheDocument();

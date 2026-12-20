@@ -1048,7 +1048,8 @@ const StreamItem = ({ event, onOpen }) => {
     const intl = useIntl();
     const handleClick = useCallback(() => onOpen(event), [onOpen, event]);
     const name = event.classroom.assignmentName || event.classroom.className;
-    const date = formatShortDate(intl, event.date);
+    // An undated "created" entry (#4363) shows "-" in place of the date.
+    const date = event.date ? formatShortDate(intl, event.date) : '-';
     let text;
     if (event.type === 'expiring') {
         text = (
