@@ -11,6 +11,7 @@ import AutoCorrectModal from '../components/auto-correct-modal/auto-correct-moda
 import cameraIcon from '../components/blocks-screenshot-button/icon--camera.svg';
 import CommandList from '../components/command-list/command-list.jsx';
 import commandListMessages from '../components/command-list/messages';
+import DnclStepBar from '../components/dncl-trace-table/dncl-step-bar.jsx';
 import DnclTracePrediction from '../components/dncl-trace-table/dncl-trace-prediction.jsx';
 import ProblemSettingsBandItem from '../components/problem-settings-modal/problem-settings-band-item.jsx';
 import ProblemSettingsModal from '../components/problem-settings-modal/problem-settings-modal.jsx';
@@ -343,6 +344,8 @@ const RubyTab = (props) => {
     // The trace table of the last run (docs/dncl/design.md の「トレース表に 1 行を足すとき」), and the
     // row of it pressed (its line is lit up in the editor).
     const [dnclTrace, setDnclTrace] = useState(null);
+    // Where the Japanese program stepped one line at a time waits (docs/dncl/design.md の「1 行ずつ進める」).
+    const [dnclStep, setDnclStep] = useState(null);
     const [tracePickedRow, setTracePickedRow] = useState(null);
     // 予想する → 実行する → 照らし合わせる → 直す over the trace table (docs/dncl/design.md の
     // 「予想 → 実行 → 照らし合わせ → 直す」): the step now, and the table the learner predicted.
@@ -1744,7 +1747,7 @@ const RubyTab = (props) => {
     const handleExecuteLine = useCallback(
         // The green flag runs the Japanese program too (Issue #2552): it has stopped everything and
         // started the hat scripts already, so the scripts are started, not toggled.
-        async (lineNumber, { greenFlag = false } = {}) => {
+        async (lineNumber, { greenFlag = false, stepping = false } = {}) => {
             const greenFlagRun = greenFlagRunRef.current;
             const isStartedOver = () => greenFlag && greenFlagRunRef.current !== greenFlagRun;
             // Between two scripts of the Japanese program no script glows: the run tells it runs.
@@ -1884,7 +1887,8 @@ const RubyTab = (props) => {
                         // The green flag on the other tabs finds the lines through this run (Issue #2858).
                         lastJapaneseRunRef.current = { targetId: vm.editingTarget.id, ...warningsRun };
                         if (runtimeWarningsRef.current) runtimeWarningsRef.current.startRun(warningsRun);
-                        if (runCountsRef.current) runCountsRef.current.startRun(warningsRun);
+                        // 「1 行進める」 runs the program stopping after each line.
+                        if (runCountsRef.current) runCountsRef.current.startRun({ ...warningsRun, stepping });
 
                         // Running the whole program starts it over, as the green flag
                         // does: the lines of the last run are cleared (Issue #2557, B17-4).
@@ -1944,6 +1948,28 @@ const RubyTab = (props) => {
     const handleExecuteLineRef = useRef(handleExecuteLine);
     handleExecuteLineRef.current = handleExecuteLine;
 
+    // 「1 行進める」 (docs/dncl/design.md の「1 行ずつ進める」): a waiting program runs its next line; a
+    // program running on stops after the line it runs now; else the program starts and stops
+    // after its first line.
+    const handleStepLine = useCallback(() => {
+        const view = runCountsRef.current;
+        if (!view) return;
+        if (view.stepping) {
+            view.step();
+            return;
+        }
+        const japaneseRun = japaneseRunRef.current;
+        if (runningBlockIdRef.current || (japaneseRun && japaneseRun.isRunning())) {
+            view.stepFromNow();
+            return;
+        }
+        handleExecuteLineRef.current(1, { stepping: true });
+    }, []);
+
+    const handleRunToEnd = useCallback(() => {
+        if (runCountsRef.current) runCountsRef.current.runToEnd();
+    }, []);
+
     // The green flag on a tab other than the Japanese tab runs the blocks as they are, in the written
     // order (Issue #2858): the blocks may have been changed there. The runtime warnings find their
     // lines through the blocks last made from the Japanese, or are told without a line number.
@@ -2000,13 +2026,16 @@ const RubyTab = (props) => {
             onTraceChange: (trace) => {
                 setDnclTrace(trace);
                 // A run after a prediction goes on to comparing it; a run without one shows its table.
+                // A run stepped one line at a time shows its table growing: it is compared at its end.
+                const stepping = !!(runCountsRef.current && runCountsRef.current.stepping);
                 if (trace && !trace.stale && trace.table.rows.length > 0) {
                     const hasPrediction = !!tracePredictionRef.current;
-                    setTracePhase((phase) => phaseAfterRun(phase, hasPrediction));
+                    if (!(stepping && hasPrediction)) setTracePhase((phase) => phaseAfterRun(phase, hasPrediction));
                 }
                 // A new run, an edit or a stop takes the light of the picked row away.
                 if (!trace || trace.stale || trace.table.rows.length === 0) setTracePickedRow(null);
             },
+            onStepChange: setDnclStep,
         });
 
         window.smalruby = window.smalruby || {};
@@ -2751,6 +2780,7 @@ const RubyTab = (props) => {
                     onDownloadJapanese={handleDownloadJapanese}
                     onInsertClass={handleInsertClass}
                     onExecuteLine={handleExecuteLine}
+                    onStepLine={traceShown ? handleStepLine : null}
                     onDismissBubble={handleDismissBubbleStable}
                     isRunning={!!runningBlockId}
                     canUndo={canUndo}
@@ -2881,6 +2911,7 @@ const RubyTab = (props) => {
                             [styles.tracePanelBeside]: narrowScreen,
                         })}
                     >
+                        <DnclStepBar step={dnclStep} onStep={handleStepLine} onRunToEnd={handleRunToEnd} />
                         <DnclTracePrediction
                             phase={tracePhase}
                             prediction={tracePrediction}

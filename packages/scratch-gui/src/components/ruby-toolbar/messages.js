@@ -159,6 +159,16 @@ const messages = defineMessages({
         defaultMessage: 'Show the line numbers and the rules, in the form of the test questions',
         description: 'Tooltip of the switch of the line numbers and the rules of the Japanese mode',
     },
+    stepLine: {
+        id: 'gui.rubyToolbar.stepLine',
+        defaultMessage: 'Step one line',
+        description: 'Button right of the run button of the Japanese mode that runs one line and stops',
+    },
+    stepLineTitle: {
+        id: 'gui.rubyToolbar.stepLineTitle',
+        defaultMessage: 'Run one line and stop',
+        description: 'Tooltip of the button of the Japanese mode that runs one line and stops',
+    },
     runCountsSwitch: {
         id: 'gui.rubyToolbar.runCountsSwitch',
         defaultMessage: 'Run counts and trace',

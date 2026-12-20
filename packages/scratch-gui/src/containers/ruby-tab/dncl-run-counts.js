@@ -28,6 +28,11 @@ const RUN_COUNT_HIDDEN_CLASS = 'dncl-run-count-hidden';
 const RUN_COUNT_STALE_CLASS = 'dncl-run-count-stale';
 /** The class of the line of the editor picked from a row of the trace table (see ruby-tab.css). */
 const TRACE_PICK_CLASS = 'dncl-trace-pick';
+/**
+ * The class of the line the program stopped after, stepped one line at a time (see ruby-tab.css;
+ * docs/dncl/design.md, "1 行ずつ進める").
+ */
+const STEP_CURRENT_CLASS = 'dncl-step-current';
 /** The width right of the line numbers the badges take (a badge of 30px and its margins). */
 const RUN_COUNTS_DECORATIONS_WIDTH = 40;
 /** How often the badges follow the counts while the program runs. */
@@ -92,12 +97,23 @@ class DnclRunCounts {
      * @param {function(): boolean} options.isActive - Whether the Japanese tab shows the program.
      * @param {function(?object)} [options.onTraceChange] - Told the trace table of the run
      *     (`{table, stale, truncated}`, see `dnclTraceTable`), or null when there is none.
+     * @param {function(?object)} [options.onStepChange] - Told where a run stepped one line at a
+     *     time stopped (`{line, count}`: the line that ran and the number of the step), or null
+     *     when it does not wait.
      */
-    constructor({ vm, getEditor, isActive, onTraceChange }) {
+    constructor({ vm, getEditor, isActive, onTraceChange, onStepChange }) {
         this.vm = vm;
         this.getEditor = getEditor;
         this.isActive = isActive;
         this.onTraceChange = onTraceChange || null;
+        this.onStepChange = onStepChange || null;
+        // Stepping one line at a time: whether the run steps, where it stopped, and the light of
+        // the line that ran.
+        this._stepping = false;
+        this._stepState = null;
+        this._stepCount = 0;
+        this._current = null;
+        this._currentEditor = null;
         // The trace table told last, the number of records it was made from, and its shape.
         this._trace = null;
         this._traceRecords = -1;
@@ -165,8 +181,9 @@ class DnclRunCounts {
      * @param {object} run.converter - The converter the blocks were made with.
      * @param {string} run.code - The Ruby the blocks were made from.
      * @param {?object} run.sourceMap - The `DnclSourceMap` of the Japanese of the editor.
+     * @param {boolean} [run.stepping] - Whether the run stops after each line (「1 行進める」).
      */
-    startRun({ converter, code, sourceMap }) {
+    startRun({ converter, code, sourceMap, stepping = false }) {
         if (!this._shown || !this.isActive()) {
             this.stopRecording();
             return;
@@ -190,8 +207,63 @@ class DnclRunCounts {
         this._traceRecords = -1;
         this._traceShape = null;
         this.highlightLine(null);
-        ExecutionTrace.of(this.vm.runtime).enable();
+        const trace = ExecutionTrace.of(this.vm.runtime);
+        trace.enable();
+        this._stepCount = 0;
+        this._setStepState(null);
+        this._stepping = false;
+        trace.stopStepping();
+        if (stepping) this.stepFromNow();
         this.refresh();
+    }
+
+    /**
+     * Stop the run going on after the line it runs now, and after each line from then on.
+     */
+    stepFromNow() {
+        if (!this._run || this._stepping) return;
+        this._stepping = true;
+        ExecutionTrace.of(this.vm.runtime).startStepping({
+            shouldPause: (record, next) => this._shouldPause(record, next),
+            onPause: (record) => this._handlePause(record),
+        });
+    }
+
+    /**
+     * Whether the run stops after each line.
+     * @returns {boolean} True while it steps.
+     */
+    get stepping() {
+        return this._stepping;
+    }
+
+    /**
+     * Where the run stepped one line at a time stopped.
+     * @returns {?{line: number, count: number}} The line that ran and the number of the step, or
+     *     null when it does not wait.
+     */
+    get stepState() {
+        return this._stepState;
+    }
+
+    /**
+     * Run the next line of the program stopped after a line (「1 行進める」).
+     */
+    step() {
+        if (!this._stepping) return;
+        ExecutionTrace.of(this.vm.runtime).step();
+    }
+
+    /**
+     * Run the rest of the program without stopping (「最後まで」).
+     */
+    runToEnd() {
+        if (!this._stepping) return;
+        this._stopStepping();
+        ExecutionTrace.of(this.vm.runtime).stopStepping();
+        // The table is told again, as of a run that does not step (it goes on to comparing it).
+        this._traceRecords = -1;
+        this._traceShape = null;
     }
 
     /**
@@ -199,6 +271,7 @@ class DnclRunCounts {
      * or the Japanese mode is left.
      */
     stopRecording() {
+        this._stopStepping();
         ExecutionTrace.of(this.vm.runtime).disable();
         this._run = null;
         this._stale = false;
@@ -320,7 +393,66 @@ class DnclRunCounts {
     }
 
     _handleRunStop() {
+        // The program ended: it no longer steps (a later script of the program runs on).
+        if (this._stepping) this.runToEnd();
         this.refresh();
+    }
+
+    // A line is all the blocks on it (`a ← 1, b ← 2`, `もし … ならば … を実行する`): wait when the
+    // next block is on another line, or a loop checks its condition again. A block without a line
+    // (the definition of a function) does not wait.
+    _shouldPause(record, next) {
+        if (!this._run) return false;
+        const line = this._run.lineOf(record.blockId);
+        if (!line) return false;
+        if (next.again) return true;
+        return this._run.lineOf(next.blockId) !== line;
+    }
+
+    _handlePause(record) {
+        if (!this._run) return;
+        const line = this._run.lineOf(record.blockId);
+        if (!line) return;
+        this._stepCount += 1;
+        this._setStepState({ line, count: this._stepCount });
+        // The table and the badges show the run up to the line at once.
+        this.refresh();
+    }
+
+    _stopStepping() {
+        this._stepping = false;
+        this._setStepState(null);
+    }
+
+    _setStepState(state) {
+        const was = this._stepState;
+        if (was === null && state === null) return;
+        this._stepState = state;
+        this._lightCurrentLine(state ? state.line : null);
+        if (this.onStepChange) this.onStepChange(state);
+    }
+
+    _lightCurrentLine(line) {
+        const editor = this.getEditor();
+        if (!editor) return;
+        if (this._currentEditor !== editor) {
+            if (this._current) this._current.clear();
+            this._current = editor.createDecorationsCollection([]);
+            this._currentEditor = editor;
+        }
+        if (!line) {
+            this._current.clear();
+            return;
+        }
+        this._current.set([
+            {
+                range: { startLineNumber: line, startColumn: 1, endLineNumber: line, endColumn: 1 },
+                options: { isWholeLine: true, className: STEP_CURRENT_CLASS },
+            },
+        ]);
+        if (typeof editor.revealLineInCenterIfOutsideViewport === 'function') {
+            editor.revealLineInCenterIfOutsideViewport(line);
+        }
     }
 
     // The stop button (and the green flag, which stops everything before it starts the program
@@ -392,6 +524,7 @@ export {
     RUN_COUNT_HIDDEN_CLASS,
     RUN_COUNT_STALE_CLASS,
     RUN_COUNT_ZERO_CLASS,
+    STEP_CURRENT_CLASS,
     TRACE_PICK_CLASS,
     loadRunCountsShown,
     runCountStyles,

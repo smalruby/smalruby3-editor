@@ -59,3 +59,27 @@ describe('ruby-toolbar: the switch of the run counts and the trace', () => {
         expect(props.onToggleRunCounts).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('ruby-toolbar: 「1 行進める」 (docs/dncl/design.md の「1 行ずつ進める」)', () => {
+    const stepButton = (container) => container.querySelector('[data-testid="ruby-toolbar-step-line"]');
+    const editorRef = { getPosition: () => ({ lineNumber: 1 }) };
+
+    test('is shown right of ▶ in the Japanese tab while the trace is shown', () => {
+        expect(stepButton(renderToolbar({ dnclMode: true }).container)).toBeNull();
+        expect(stepButton(renderToolbar({ onStepLine: jest.fn() }).container)).toBeNull();
+        const { container } = renderToolbar({ dnclMode: true, onStepLine: jest.fn(), editorRef });
+        const button = stepButton(container);
+        expect(button).toHaveTextContent('1 行進める');
+        expect(button).toHaveAttribute('title', ja['gui.rubyToolbar.stepLineTitle']);
+        const run = container.querySelector('[data-testid="ruby-toolbar-execute"]');
+        // eslint-disable-next-line no-bitwise
+        expect(run.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    test('runs one line when pressed', () => {
+        const onStepLine = jest.fn();
+        const { container } = renderToolbar({ dnclMode: true, onStepLine, editorRef });
+        fireEvent.click(stepButton(container));
+        expect(onStepLine).toHaveBeenCalledTimes(1);
+    });
+});

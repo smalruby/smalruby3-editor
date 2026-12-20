@@ -142,7 +142,21 @@
 - 実行する前は「まだ実行していません。…」。プログラムを変えたら、次に実行するまで表を薄くし、上に「プログラムが変わりました。もう一度実行すると表が新しくなります。」と出す。
   札と同じく、実行・止める・緑の旗・ほかのスプライト・スイッチを切ると、表は消えて新しくなる。
 - 表は 500 行まで（切ったときと、記録が上限の 10000 歩で止まったときは「実行が長いので、はじめの部分だけを表にしました。」）。
-- 「1 行進める」は、まだ出していない。
+
+### 1 行ずつ進める
+
+スイッチ「実行回数とトレース」を入れているあいだ、ツールバーの ▶（実行）の右に「**⤵ 1 行進める**」（`ruby-toolbar-step-line`）を出す。
+
+- 押すと、日本語のプログラムを 1 行だけ実行して止まる。止まった行がエディタで光り（`dncl-step-current`）、
+  札と表はそこまでの実行の値になる。走っている途中で押すと、いま実行している行のあとで止まる。
+- 止まっているあいだは、トレースの欄の上（エディタの下）に「いま (05) を実行したところ（3 歩め）」（`dncl-step-bar-status`）と、
+  「1 行進める」（`dncl-step-bar-step`）「最後まで」（`dncl-step-bar-to-end`）を出す。「最後まで」は止まらずに残りを実行する。
+- 1 行が複数のブロックのとき（`a ← 1, b ← 2`、1 行の `もし … ならば … を実行する`）は、その行のブロックを全部実行してから止まる。
+  繰り返しの見出しの行は、条件を調べるたびに止まる。関数の定義の行（行の無いブロック）では止まらない。
+- プログラムの最後の行のあとは止まらず、そのまま終わる（段も消える）。▶（止める）・緑の旗で止めると、段も消える。
+- 予想があるときは、1 行ずつ進めているあいだは ② 実行する のまま表が増え、プログラムが終わる（または「最後まで」を押す）と ③ へ進む。
+- 巻き戻す（スライダーでたどる）形は作らない。
+- 歩めの数は、その実行で止まった回数（1 行進めた回数）。全部で何歩かは、実行する前には分からないので出さない。
 
 ### 予想して照らし合わせる（① 予想する〜④ 直す）
 
@@ -633,12 +647,12 @@ VM の実行の仕組み（見張るブロックの包み方・入力の値の�
 
 | ファイル | 役割 |
 |---|---|
-| `packages/scratch-vm/src/smalruby/execution-trace/index.js` | 記録する部品 `ExecutionTrace`。`ExecutionTrace.of(runtime)` で 1 つを取り、`enable({limit})` で新しく記録を始め、`disable()` で止める（記録は残る。`clear()` で消す） |
+| `packages/scratch-vm/src/smalruby/execution-trace/index.js` | 記録する部品 `ExecutionTrace`。`ExecutionTrace.of(runtime)` で 1 つを取り、`enable({limit})` で新しく記録を始め、`disable()` で止める（記録は残る。`clear()` で消す）。`startStepping({shouldPause, onPause})` で文のブロックごとに止め、`step()` で次まで進め、`stopStepping()` で残りを流す（下の「1 ブロックずつ止める」） |
 | `packages/scratch-gui/src/lib/dncl/dncl-execution-trace.js` | 純粋関数。ブロック → Ruby の行 → 日本語の行（`executionTraceLines`）・記録に行を付ける（`traceRowsWithLines`）・日本語の行ごとの実行回数（`runCountsByLine`）・札の並び（`runCountBadges`: 回数の無いプログラムの行は 0） |
-| `packages/scratch-gui/src/containers/ruby-tab/dncl-run-counts.js` | 実行回数の札（`DnclRunCounts`）。日本語のプログラムの実行で記録を入れ（`startRun`）、数を行の装飾（`linesDecorationsClassName` の `dncl-run-count` と `dncl-run-count-<数>`）にする。数の文字は、この部品が `<style data-dncl-run-counts>` に数ごとの規則で書く。`BEFORE_STEP` で 0.1 秒ごと・`PROJECT_RUN_STOP` で数を読み直し、`PROJECT_STOP_ALL` で消す。記録が増えたらトレース表を作り直して `onTraceChange` で知らせ、表の行を押したらエディタの行を光らせる（`highlightLine`）。スイッチの保存（`loadRunCountsShown` / `saveRunCountsShown`） |
+| `packages/scratch-gui/src/containers/ruby-tab/dncl-run-counts.js` | 実行回数の札（`DnclRunCounts`）。日本語のプログラムの実行で記録を入れ（`startRun`）、数を行の装飾（`linesDecorationsClassName` の `dncl-run-count` と `dncl-run-count-<数>`）にする。数の文字は、この部品が `<style data-dncl-run-counts>` に数ごとの規則で書く。`BEFORE_STEP` で 0.1 秒ごと・`PROJECT_RUN_STOP` で数を読み直し、`PROJECT_STOP_ALL` で消す。記録が増えたらトレース表を作り直して `onTraceChange` で知らせ、表の行を押したらエディタの行を光らせる（`highlightLine`）。スイッチの保存（`loadRunCountsShown` / `saveRunCountsShown`）。1 行ずつ進める（`startRun({stepping})`・`stepFromNow`・`step`・`runToEnd`。止まった行を `onStepChange` で知らせ、`dncl-step-current` で光らせる） |
 | `packages/scratch-gui/src/lib/dncl/dncl-trace-table.js` | 純粋関数。行の付いた記録からトレース表（`dnclTraceTable`: 列・行・変わった値の印・その値を決めた行と前の値）を作る |
 | `packages/scratch-gui/src/lib/dncl/dncl-trace-prediction.js` | 純粋関数。予想の表の形をプログラムの文から読み（`predictionShape`・`initialPredictionRows`）、予想をトレース表と照らし合わせる（`comparePrediction`） |
-| `packages/scratch-gui/src/components/dncl-trace-table/` | トレース表の画面（`DnclTraceTable`）と、その上の 4 つの段と予想の表（`DnclTracePrediction`） |
+| `packages/scratch-gui/src/components/dncl-trace-table/` | トレース表の画面（`DnclTraceTable`）と、その上の 4 つの段と予想の表（`DnclTracePrediction`）、1 行ずつ進めて止まっているあいだの段（`DnclStepBar`） |
 
 - **既定は切**。切れているときは何も包まない（ふだんの実行の速さは変わらない）。
   入れているあいだは `runtime.getOpcodeFunction` を差しかえて、ブロックが引く関数を包む（`runtime._primitives` は変えない。
@@ -653,6 +667,11 @@ VM の実行の仕組み（見張るブロックの包み方・入力の値の�
 - **上限**: 記録は `limit`（既定 `ExecutionTrace.DEFAULT_LIMIT` = 10000）で止まり、`truncated` が真になる。実行回数は上限のあとも数える（上限のあとは値の変化を調べない）。
 - **実行回数**（`countOf(blockId)` / `counts`）: 繰り返しのブロックは、枝に入った回数（繰り返した回数）で数える（抜けるときの最後の 1 回は数えない）。
   日本語の 1 行が複数のブロックのとき（`a ← 1, b ← 2`、1 行の `もし`）は、その行のブロックでいちばん多く動いた回数をその行の回数にする（`runCountsByLine`）。
+- **1 ブロックずつ止める**（`startStepping`）: 文のブロックが終わるたびに、スレッドを次に動くブロックへ進め（`Sequencer#stepThread` と同じ見つけ方:
+  次のブロック・枝・関数・繰り返しのやり直し）、`STATUS_PROMISE_WAIT` にして待たせる（sequencer はこの状態のスレッドを動かさない）。
+  次のブロックの前ではなく、終わったブロックのあとで止めるので、次の行の入力（`入力する`）は進めるまで聞かない。
+  `shouldPause(record, {blockId, again})` が偽ならそこでは止まらない（GUI は同じ行のブロックが続くときに止めない）。止まると `onPause(record)`。
+  スクリプトの最後のブロックのあとは止まらない。約束（promise）を返したブロック・待つブロックの途中では止まらない。止めるボタン（`stopAll`）で消えたスレッドは待っていないとみなす（`paused`）。
 
 ### infra
 

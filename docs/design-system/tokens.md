@@ -272,6 +272,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$color-japanese-paper` | `#fbf7ec` | 日本語タブのエディタの地（淡い紙の色）。Monaco のテーマは JS で色を持つので、`containers/ruby-tab/constants.js` の `JAPANESE_PAPER_COLOR` と同じ値にする（unit テストで確かめる） |
 | `$color-trace-head` | `#e3f3ed` | 日本語タブのトレース表の見出しの地（日本語タブの緑の淡い色） |
 | `$color-trace-pick` | `#f3ecd9` | トレース表の行を押して光らせたエディタの行と、その表の行の地（紙の色の濃い色） |
+| `$color-trace-current` | `#fff1c2` | 1 行ずつ進めて止まった、いま実行した行の地（エディタの行） |
 | `$color-trace-muted` | `#6f6955` | トレース表の回・行番号の列の文字（白と紙の色の上で 4.5:1 以上） |
 | `$color-trace-actual` | `#a24f00` | トレース表の予想とちがった欄に小さく書く「実際: 20」の文字（注意のオレンジの地の上で 4.5:1 以上） |
 | `$color-seat-empty` / `$color-seat-empty-text` / `$color-seat-empty-border` | `$ui-white` / `$color-action` / `$color-action` | クラス管理の座席: 空いている席（白地に点線の枠。大きな座席は 2px、状況のパネルは 1px）。文字は白に 4.7:1 |

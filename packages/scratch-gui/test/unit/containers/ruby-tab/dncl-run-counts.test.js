@@ -9,6 +9,7 @@ import {
     RUN_COUNT_HIDDEN_CLASS,
     RUN_COUNT_STALE_CLASS,
     RUN_COUNT_ZERO_CLASS,
+    STEP_CURRENT_CLASS,
     TRACE_PICK_CLASS,
 } from '../../../../src/containers/ruby-tab/dncl-run-counts';
 import { DnclSourceMap } from '../../../../src/lib/dncl/dncl-source-map';
@@ -75,15 +76,17 @@ const setup = ({ active = true, extraBlocks } = {}) => {
     const vm = { runtime, editingTarget: target };
     const editor = makeEditor();
     const traces = [];
+    const stepStates = [];
     const view = new DnclRunCounts({
         vm,
         getEditor: () => editor,
         isActive: () => active,
         onTraceChange: (value) => traces.push(value),
+        onStepChange: (value) => stepStates.push(value),
     });
     const converter = { getLineForBlockId: (id) => RUBY_LINES[id] || null };
     const trace = ExecutionTrace.of(runtime);
-    const run = () => view.startRun({ converter, code: ruby, sourceMap });
+    const run = ({ stepping = false } = {}) => view.startRun({ converter, code: ruby, sourceMap, stepping });
     // The blocks that ran, as the VM counts them.
     const ran = (counts) => {
         for (const [id, count] of Object.entries(counts)) trace.counts.set(id, count);
@@ -93,7 +96,7 @@ const setup = ({ active = true, extraBlocks } = {}) => {
         editor
             .current()
             .map((d) => ({ line: d.range.startLineNumber, className: d.options.linesDecorationsClassName }));
-    return { runtime, view, editor, trace, run, ran, badges, traces };
+    return { runtime, view, editor, trace, run, ran, badges, traces, stepStates };
 };
 
 const classOf = (count, ...more) => [RUN_COUNT_CLASS, `${RUN_COUNT_CLASS}-${count}`, ...more].join(' ');
@@ -457,5 +460,93 @@ describe('DnclRunCounts', () => {
         expect(editor.revealed).toEqual([3]);
         run();
         expect(picked.decorations).toEqual([]);
+    });
+    describe('stepping one line at a time (docs/dncl/design.md の「1 行ずつ進める」)', () => {
+        // The lit line of the editor: the collection of the current line has the class.
+        const currentLines = (editor) =>
+            editor.collections
+                .flatMap((c) => c.decorations)
+                .filter((d) => d.options.className === STEP_CURRENT_CLASS)
+                .map((d) => d.range.startLineNumber);
+
+        test('a run to step makes the VM wait after each line', () => {
+            const { view, trace, run } = setup();
+            view.setShown(true);
+            run({ stepping: true });
+            expect(trace.stepping).toBe(true);
+            expect(view.stepping).toBe(true);
+            run();
+            expect(trace.stepping).toBe(false);
+            view.stepFromNow();
+            expect(trace.stepping).toBe(true);
+            expect(view.stepping).toBe(true);
+        });
+
+        test('waits when the next block is on another line, or a loop checks again', () => {
+            const { view, trace, run } = setup({
+                extraBlocks: { change2: { id: 'change2', opcode: 'data_setvariableto', parent: 'repeat' } },
+            });
+            RUBY_LINES.change2 = 3;
+            try {
+                view.setShown(true);
+                run({ stepping: true });
+                const { shouldPause } = trace._stepping;
+                expect(shouldPause({ blockId: 'set' }, { blockId: 'repeat', again: false })).toBe(true);
+                expect(shouldPause({ blockId: 'change' }, { blockId: 'change2', again: false })).toBe(false);
+                expect(shouldPause({ blockId: 'change' }, { blockId: 'repeat', again: true })).toBe(true);
+                expect(shouldPause({ blockId: 'nothing' }, { blockId: 'set', again: false })).toBe(false);
+            } finally {
+                delete RUBY_LINES.change2;
+            }
+        });
+
+        test('a stop lights up the line that ran and tells it with the number of the step', () => {
+            const { view, trace, run, editor, stepStates } = setup();
+            view.setShown(true);
+            run({ stepping: true });
+            const refresh = jest.spyOn(view, 'refresh');
+            trace._stepping.onPause({ blockId: 'set' });
+            trace._stepping.onPause({ blockId: 'change' });
+            expect(stepStates).toEqual([
+                { line: 1, count: 1 },
+                { line: 3, count: 2 },
+            ]);
+            expect(view.stepState).toEqual({ line: 3, count: 2 });
+            expect(currentLines(editor)).toEqual([3]);
+            expect(refresh).toHaveBeenCalledTimes(2);
+        });
+
+        test('step lets the VM run on; to the end stops stepping and takes the light away', () => {
+            const { view, trace, run, editor, stepStates } = setup();
+            view.setShown(true);
+            run({ stepping: true });
+            const step = jest.spyOn(trace, 'step');
+            trace._stepping.onPause({ blockId: 'set' });
+            view.step();
+            expect(step).toHaveBeenCalledTimes(1);
+            view.runToEnd();
+            expect(trace.stepping).toBe(false);
+            expect(view.stepping).toBe(false);
+            expect(view.stepState).toBe(null);
+            expect(stepStates[stepStates.length - 1]).toBe(null);
+            expect(currentLines(editor)).toEqual([]);
+        });
+
+        test('the end of the program and the stop take the light away', () => {
+            const { view, trace, run, runtime, editor } = setup();
+            view.setShown(true);
+            run({ stepping: true });
+            trace._stepping.onPause({ blockId: 'set' });
+            runtime.emit('PROJECT_RUN_STOP');
+            expect(view.stepState).toBe(null);
+            expect(view.stepping).toBe(false);
+            expect(trace.stepping).toBe(false);
+            expect(currentLines(editor)).toEqual([]);
+            run({ stepping: true });
+            trace._stepping.onPause({ blockId: 'set' });
+            runtime.emit('PROJECT_STOP_ALL');
+            expect(view.stepState).toBe(null);
+            expect(view.stepping).toBe(false);
+        });
     });
 });
