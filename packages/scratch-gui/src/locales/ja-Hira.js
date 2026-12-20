@@ -245,6 +245,9 @@ export default {
     'gui.menuBar.classroomManagement': 'クラスかんり...',
     'gui.textbookLayout.handyFeatures': 'べんりなきのうをつかってみる',
     'gui.textbookLayout.handyFeaturesLocked': 'バックパックになかみがあるあいだは、きりにできません。',
+    'gui.japaneseTabLock.locked':
+        'いまは にほんごモードに きりかえられません。にほんごで かけない めいれいを つかったためです。',
+    'gui.japaneseTabLock.switchAnyway': 'それでも にほんごモードに きりかえる',
     'gui.textbookLayout.resetDisplayKeptForBackpack':
         'バックパックになかみがあるので、ひょうじをさいしょにもどしませんでした。もどすときは、さきにバックパックをからにしてください。',
     'gui.textbookLayout.joinClassroom': 'クラスにさんか...',

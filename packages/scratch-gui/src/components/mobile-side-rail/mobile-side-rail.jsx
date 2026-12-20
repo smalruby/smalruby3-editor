@@ -3,11 +3,11 @@ import React, { useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { connect } from 'react-redux';
+import { activateTabUnlessJapaneseLocked } from '../../lib/japanese-tab-lock-guard.js';
 import { isJapaneseLocale } from '../../lib/locale-utils.js';
 import { startMobileRun } from '../../lib/mobile-run.js';
 import RubyToBlocksConverterHOC from '../../lib/ruby-to-blocks-converter-hoc.jsx';
 import {
-    activateTab,
     BLOCKS_TAB_INDEX,
     COSTUMES_TAB_INDEX,
     JAPANESE_TAB_INDEX,
@@ -136,9 +136,9 @@ const MobileSideRailComponent = ({
             }
             onSpriteTabActiveChange(false);
             const tabIndex = parseInt(event.currentTarget.dataset.tabIndex, 10);
-            if (!Number.isNaN(tabIndex)) onActivateTab(tabIndex);
+            if (!Number.isNaN(tabIndex)) onActivateTab(tabIndex, activeTabIndex);
         },
-        [onActivateTab, onSpriteTabActiveChange],
+        [activeTabIndex, onActivateTab, onSpriteTabActiveChange],
     );
 
     if (typeof document === 'undefined') return null;
@@ -344,7 +344,9 @@ const mapStateToProps = (state) => ({
 
 const mapDispatchToProps = (dispatch) => ({
     onSetFullScreen: (isFull) => dispatch(setFullScreen(isFull)),
-    onActivateTab: (tabIndex) => dispatch(activateTab(tabIndex)),
+    // The Japanese tab cannot be pressed for a while after a command the Japanese cannot write
+    onActivateTab: (tabIndex, currentTabIndex) =>
+        activateTabUnlessJapaneseLocked(dispatch, tabIndex, currentTabIndex),
 });
 
 const MobileSideRail = RubyToBlocksConverterHOC(

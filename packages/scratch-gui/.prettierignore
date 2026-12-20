@@ -366,6 +366,8 @@ src/lib/*
 !src/lib/avatar-initials.js
 !src/lib/classroom-api.js
 !src/lib/class-hours.js
+!src/lib/japanese-tab-lock.js
+!src/lib/japanese-tab-lock-guard.js
 !src/lib/reset-display.js
 !src/lib/classroom-assignment-utils.js
 !src/lib/classroom-assignment-text.js
@@ -967,6 +969,9 @@ test/unit/lib/*
 !test/unit/lib/avatar-initials.test.js
 !test/unit/lib/classroom-api.test.js
 !test/unit/lib/class-hours.test.js
+!test/unit/lib/japanese-tab-lock.test.js
+!test/unit/components/japanese-tab-locked-alert.test.jsx
+!test/unit/lib/japanese-tab-lock-guard.test.js
 !test/unit/lib/reset-display.test.js
 !test/unit/lib/classroom-standard-created.test.js
 !test/unit/lib/ruby-to-blocks-converter-hoc.test.jsx

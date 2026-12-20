@@ -97,6 +97,9 @@ import {selectHandyFeaturesShown, selectPaletteToggleShown} from '../reducers/te
 // === Smalruby: End of textbook layout ===
 // === Smalruby: Start of stale block delete event guard ===
 import {createStaleBlockDeleteGuard} from '../lib/stale-block-delete-guard';
+// === Smalruby: Start of Japanese tab lock ===
+import {createJapaneseUnusableBlockListener} from '../lib/japanese-tab-lock.js';
+// === Smalruby: End of Japanese tab lock ===
 // === Smalruby: End of stale block delete event guard ===
 
 const addFunctionListener = (object, property, callback) => {
@@ -777,6 +780,11 @@ class Blocks extends React.Component {
             .getWorkspace();
         this.flyoutWorkspace.addChangeListener(this.props.vm.flyoutBlockListener);
         this.flyoutWorkspace.addChangeListener(this.props.vm.monitorBlockListener);
+        // === Smalruby: Start of Japanese tab lock ===
+        // Putting or clicking a block the Japanese cannot write locks the Japanese tab for a while
+        this.workspace.addChangeListener(createJapaneseUnusableBlockListener(this.workspace));
+        this.flyoutWorkspace.addChangeListener(createJapaneseUnusableBlockListener(this.flyoutWorkspace, {clicksOnly: true}));
+        // === Smalruby: End of Japanese tab lock ===
         this.props.vm.addListener('SCRIPT_GLOW_ON', this.onScriptGlowOn);
         this.props.vm.addListener('SCRIPT_GLOW_OFF', this.onScriptGlowOff);
         this.props.vm.addListener('BLOCK_GLOW_ON', this.onBlockGlowOn);

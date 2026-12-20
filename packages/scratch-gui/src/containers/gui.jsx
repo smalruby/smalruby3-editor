@@ -30,6 +30,9 @@ import {
 import {isJapaneseLocale} from '../lib/locale-utils';
 import {getLessonDnclModeAllowed} from '../reducers/lesson-mode';
 // === Smalruby: End of Japanese tab ===
+// === Smalruby: Start of Japanese tab lock ===
+import {activateTabUnlessJapaneseLocked} from '../lib/japanese-tab-lock-guard.js';
+// === Smalruby: End of Japanese tab lock ===
 
 import {
     closeCostumeLibrary,
@@ -159,7 +162,9 @@ class GUI extends React.Component {
     }
     // === Smalruby: Start of tab activation handler ===
     handleActivateTab (tab) {
-        this.props.onActivateTab(tab);
+        // The Japanese tab cannot be pressed for a while after a command the Japanese cannot write
+        // (lib/japanese-tab-lock.js). react-tabs calls this for the clicks and the arrow keys
+        this.props.onActivateTab(tab, this.props.activeTabIndex);
     }
     // === Smalruby: End of tab activation handler ===
     render () {
@@ -365,7 +370,9 @@ const mapDispatchToProps = dispatch => ({
         dispatch(requestExternalExitDnclMode());
     },
     // === Smalruby: End of DNCL mode notice ===
-    onActivateTab: tab => dispatch(activateTab(tab)),
+    // === Smalruby: Start of Japanese tab lock ===
+    onActivateTab: (tab, currentTab) => activateTabUnlessJapaneseLocked(dispatch, tab, currentTab),
+    // === Smalruby: End of Japanese tab lock ===
     onUpdateDynamicAssets: dynamicAssets => dispatch(setDynamicAssets(dynamicAssets)),
     onActivateCostumesTab: () => dispatch(activateTab(COSTUMES_TAB_INDEX)),
     onActivateSoundsTab: () => dispatch(activateTab(SOUNDS_TAB_INDEX)),

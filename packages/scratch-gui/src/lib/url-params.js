@@ -35,6 +35,8 @@ const RUBY_ALIASES = ['ruby'];
  *                        (◀ / camera / backpack) on for this screen only (reducers/textbook-layout.js)
  * - class_hours=off    — class hours for this screen only, written like `smalruby:classHours`
  *                        (`mon-fri 08:00-17:00`, or `off` for none). Wins over localStorage (lib/class-hours.js)
+ * - japanese_tab_lock_minutes=5 — how long the Japanese tab cannot be pressed after a command the
+ *                        Japanese cannot write, for this screen only (lib/japanese-tab-lock.js)
  * @returns {object} parsed parameters
  */
 const parseUrlParams = () => {
@@ -52,6 +54,7 @@ const parseUrlParams = () => {
             genaiIdle: null,
             lesson: null,
             classHours: null,
+            japaneseTabLockMinutes: null,
         };
     }
 
@@ -72,6 +75,7 @@ const parseUrlParams = () => {
             genaiIdle: null,
             lesson: null,
             classHours: null,
+            japaneseTabLockMinutes: null,
         };
     }
 
@@ -144,6 +148,10 @@ const parseUrlParams = () => {
     // lib/class-hours.js reads the value and does not write it to localStorage
     const classHours = (params.get('class_hours') || '').trim() || null;
 
+    // japanese_tab_lock_minutes: the minutes of the lock of the Japanese tab for this screen only.
+    // lib/japanese-tab-lock.js reads the value and ignores one it cannot read
+    const japaneseTabLockMinutes = (params.get('japanese_tab_lock_minutes') || '').trim() || null;
+
     return {
         noBeforeUnload,
         initialTab: initialTabIndex,
@@ -157,6 +165,7 @@ const parseUrlParams = () => {
         genaiIdle,
         lesson,
         classHours,
+        japaneseTabLockMinutes,
     };
 };
 

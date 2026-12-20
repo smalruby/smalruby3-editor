@@ -77,6 +77,11 @@ import FuriganaAnnotator from '../lib/furigana-annotator';
 import { makeRubyTabAdapterFactory } from '../lib/genai-ruby-adapter.js';
 import { wrapCurrentCodeWithClass } from '../lib/insert-class';
 import intlShape from '../lib/intlShape.js';
+import {
+    markJapaneseUnusable,
+    markJapaneseUsable,
+    projectHasJapaneseUnusableBlocks,
+} from '../lib/japanese-tab-lock.js';
 import { FURIGANA_SETTING_EVENT } from '../lib/lessons/apply-setup';
 import { emitRubyEditApplied } from '../lib/lessons/goal-monitor';
 import { isJapaneseLocale } from '../lib/locale-utils';
@@ -740,7 +745,11 @@ const RubyTab = (props) => {
             // the dnclMode state hasn't committed yet.
             if (isModeSwitchRef.current) return;
             if (dnclModeRef.current && activeTabIndexRef.current === JAPANESE_TAB_INDEX) {
-                japaneseVisitRef.current = noteJapaneseEdit(japaneseVisitRef.current, value);
+                const visit = japaneseVisitRef.current;
+                // Writing in the Japanese tab keeps the tab usable (lib/japanese-tab-lock.js): not the
+                // text the tab opened with
+                if (!visit || visit.touched || value !== visit.text) markJapaneseUsable();
+                japaneseVisitRef.current = noteJapaneseEdit(visit, value);
             }
             // Editing the program takes the wavy lines of the last run off (D5 of #2696).
             if (runtimeWarningsRef.current) runtimeWarningsRef.current.clearMarkers();
@@ -1769,6 +1778,7 @@ const RubyTab = (props) => {
             // A run of the Japanese tab keeps the Japanese mode. PROJECT_RUN_START does not tell it when
             // threads are running already (an edge-activated hat is started every frame).
             if (activeTabIndexRef.current === JAPANESE_TAB_INDEX) {
+                markJapaneseUsable();
                 japaneseVisitRef.current = noteJapaneseRun(japaneseVisitRef.current);
             }
             // Between two scripts of the Japanese program no script glows: the run tells it runs.
@@ -2258,10 +2268,24 @@ const RubyTab = (props) => {
         return () => vm.removeListener('PROJECT_START', handleProjectStart);
     }, [vm]);
 
+    // The lock of the Japanese tab (lib/japanese-tab-lock.js): a page opened in the Japanese tab
+    // (`?tab=japanese`) keeps the tab usable, and opening a project with a block the Japanese cannot
+    // write makes it unusable for a while.
+    useEffect(() => {
+        if (getUrlParams().initialTab === JAPANESE_TAB_INDEX) markJapaneseUsable();
+        const handleProjectLoaded = () => {
+            if (projectHasJapaneseUnusableBlocks(vm)) markJapaneseUnusable();
+        };
+        // The VM does not pass PROJECT_LOADED on: the runtime emits it
+        vm.runtime.on('PROJECT_LOADED', handleProjectLoaded);
+        return () => vm.runtime.removeListener('PROJECT_LOADED', handleProjectLoaded);
+    }, [vm]);
+
     // Running anything while the Japanese tab is open makes the visit one that keeps the Japanese mode.
     useEffect(() => {
         const handleRunStart = () => {
             if (activeTabIndexRef.current === JAPANESE_TAB_INDEX) {
+                markJapaneseUsable();
                 japaneseVisitRef.current = noteJapaneseRun(japaneseVisitRef.current);
             }
         };
