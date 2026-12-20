@@ -1282,6 +1282,7 @@ describe('wrapText (characters that do not start a line)', () => {
     // 行の頭に置かない字（行頭禁則）
     const NO_START = [
         'ー',
+        '々',
         'ぁ',
         'っ',
         'ゃ',
