@@ -258,6 +258,7 @@ function learningsAction(s) {
     if (r && r.issue && r.stage === 'waiting') {
         return { action: 'review-continue', label: `📨 答えを送った（学びの見直し #${r.issue} を進める）`, disabled: false, url: r.url || null };
     }
+    if (r && r.issue && r.stage === 'redo') return { action: 'review-redo', label: `🔁 学びの見直し #${r.issue} をやり直す`, disabled: false };
     if (r && r.issue && r.stage === 'pr') return { action: 'review-pr', label: `📝 見直し #${r.issue} で合意した学びを PR にする`, disabled: false };
     if (s.plan && s.plan.ready) return { action: 'create', label: `📝 学び ${s.plan.count} 件を見直して PR にする`, disabled: false };
     return { action: 'none', label: (s.plan && s.plan.reason) || '', disabled: true };
@@ -659,7 +660,51 @@ function renderAgreedLearningsWorkFile(agreed, ctx) {
     return lines.join('\n');
 }
 
+/**
+ * 見直しの worker の結果から、次の記録と daemon がすることを決める（純粋関数）。
+ *  - 下書き・見直し（`next` が `drafted` / `revise`）: artifact の URL を受けて `waiting` にし、Issue に URL を書いて 🙋
+ *  - 答えがまだ（`wait`）: `waiting` のまま。何も書かない
+ *  - 全部決まった（`pr`）: 合意した文（{@link normalizeAgreedLearnings}）を記録して `pr` にし、PR の worker を起こす。
+ *    合意した文が 1 つも無ければ（全部「捨てる」・「書かない」）`close`（学びを片づけ、Issue を閉じる）
+ *  - 失敗: 前の段に戻す（URL があれば `waiting`、無ければ `redo`）。理由を残す
+ * worker の URL は artifact の URL の形のときだけ受ける。2 回目からは前と同じ URL を使う（同じページを直す）。
+ * @param {object} rec いまの記録 `{issue, ids, key, stage, round, url}`
+ * @param {{ok: boolean, result?: object, reason?: string}} run worker の結果
+ * @param {{mode: 'draft'|'answers', now: number, isArtifactUrl: function}} ctx
+ * @returns {{rec: object, action: 'comment'|'none'|'pr'|'close'|'failed', comment?: string, error?: string}}
+ */
+function planLearningsReviewOutcome(rec, run, ctx) {
+    const base = { ...rec, updatedAt: new Date(ctx.now).toISOString() };
+    const fail = (why) => ({ rec: { ...base, stage: rec.url ? 'waiting' : 'redo', lastError: why }, action: 'failed', error: why });
+    if (!run || !run.ok) return fail((run && run.reason) || 'worker failed');
+    const r = run.result || {};
+    if (r.signal !== 'done') return fail(r.error || r.reason || `signal=${r.signal}`);
+    const next = r.next || (ctx.mode === 'draft' ? 'drafted' : null);
+    if (next === 'drafted' || next === 'revise') {
+        const url = rec.url || (typeof r.artifactUrl === 'string' ? r.artifactUrl.trim() : '');
+        if (!ctx.isArtifactUrl(url)) return fail('worker did not report an artifact URL');
+        const round = next === 'revise' ? (Number.isInteger(r.round) && r.round > rec.round ? r.round : rec.round + 1) : rec.round;
+        const comment = [
+            learningsReviewPageMarker(round),
+            round === 1 ? `学びの見直しのページを作った: ${url}` : `学びの見直しのページを直した（${round} 回目・前の答えとコメントは残してある）: ${url}`,
+            '',
+            'ページで学びごとに「採る・直して採る・考え直して・捨てる」を選び、「答えを送る」を押してから、モニターの「📨 答えを送った」を押してください。',
+            r.summary ? `\n${String(r.summary).slice(0, 600)}` : '',
+        ].join('\n');
+        return { rec: { ...base, stage: 'waiting', url, round, lastError: null }, action: 'comment', comment };
+    }
+    if (next === 'wait') return { rec: { ...base, stage: 'waiting', lastError: 'ページの答えがまだ送られていません' }, action: 'none' };
+    if (next === 'pr') {
+        const agreed = normalizeAgreedLearnings(r.agreed, rec.ids);
+        const createdIssues = (Array.isArray(r.createdIssues) ? r.createdIssues : []).filter((n) => Number.isInteger(n) && n > 0);
+        const nextRec = { ...base, stage: agreed.length ? 'pr' : 'close', agreed, createdIssues, lastError: null };
+        return { rec: nextRec, action: agreed.length ? 'pr' : 'close' };
+    }
+    return fail(`unknown next: ${next}`);
+}
+
 module.exports = {
+    planLearningsReviewOutcome,
     LEARNINGS_REVIEW_FILE,
     LEARNINGS_REVIEW_CHOICES,
     LEARNINGS_REVIEW_CHOICE_LABELS,

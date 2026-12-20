@@ -147,3 +147,37 @@ test('learningsAction: 見直しの段ごとの操作', () => {
     assert.equal(L.learningsAction({ plan: {}, pr: null, review: { issue: 9, stage: 'pr' } }).action, 'review-pr');
     assert.equal(L.learningsAction({ plan: {}, pr: { number: 3 }, review: { issue: 9, stage: 'pr' } }).action, 'merge');
 });
+
+const isUrl = (u) => /^https:\/\/claude\.ai\/artifact\/[\w-]+$/.test(u);
+const rec0 = { issue: 9, ids: ['20261218-000000Z-persona-l1'], key: 'learnings-review-9', stage: 'reviewing', round: 1, url: null };
+
+test('planLearningsReviewOutcome: 下書きは URL を受けて待ち、Issue に URL を書く', () => {
+    const o = L.planLearningsReviewOutcome(rec0, { ok: true, result: { signal: 'done', next: 'drafted', artifactUrl: 'https://claude.ai/artifact/abc' } },
+        { mode: 'draft', now: NOW, isArtifactUrl: isUrl });
+    assert.equal(o.action, 'comment');
+    assert.equal(o.rec.stage, 'waiting');
+    assert.equal(o.rec.url, 'https://claude.ai/artifact/abc');
+    assert.match(o.comment, /autopilot-learnings-review-page round=1/);
+});
+
+test('planLearningsReviewOutcome: 見直しは同じ URL のまま round を進める', () => {
+    const rec = { ...rec0, stage: 'reviewing', url: 'https://claude.ai/artifact/abc' };
+    const o = L.planLearningsReviewOutcome(rec, { ok: true, result: { signal: 'done', next: 'revise', artifactUrl: 'https://claude.ai/artifact/zzz' } },
+        { mode: 'answers', now: NOW, isArtifactUrl: isUrl });
+    assert.equal(o.rec.url, 'https://claude.ai/artifact/abc');
+    assert.equal(o.rec.round, 2);
+    assert.match(o.comment, /round=2/);
+});
+
+test('planLearningsReviewOutcome: 合意した文があれば PR、無ければ閉じる。失敗は前の段に戻す', () => {
+    const rec = { ...rec0, url: 'https://claude.ai/artifact/abc' };
+    const ctx = { mode: 'answers', now: NOW, isArtifactUrl: isUrl };
+    const pr = L.planLearningsReviewOutcome(rec, { ok: true, result: { signal: 'done', next: 'pr',
+        agreed: [{ row: 'L1', learningId: rec.ids[0], target: 'docs/personas/README.md', text: 'x' }] } }, ctx);
+    assert.equal(pr.action, 'pr');
+    assert.equal(pr.rec.agreed.length, 1);
+    assert.equal(L.planLearningsReviewOutcome(rec, { ok: true, result: { signal: 'done', next: 'pr', agreed: [] } }, ctx).action, 'close');
+    assert.equal(L.planLearningsReviewOutcome(rec, { ok: false, reason: 'boom' }, ctx).rec.stage, 'waiting');
+    assert.equal(L.planLearningsReviewOutcome(rec0, { ok: true, result: { signal: 'done', next: 'drafted' } }, { ...ctx, mode: 'draft' }).rec.stage, 'redo');
+    assert.equal(L.learningsAction({ plan: {}, pr: null, review: { issue: 9, stage: 'redo' } }).action, 'review-redo');
+});
