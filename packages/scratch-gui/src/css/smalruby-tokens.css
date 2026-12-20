@@ -92,6 +92,8 @@ $color-japanese-paper: #fbf7ec;
    回・行番号の列の文字は灰色（白と紙の色の上で 4.5:1 以上。モックアップの #9a937f は 2.9:1 で小さい文字に薄い） */
 $color-trace-head: #e3f3ed;
 $color-trace-pick: #f3ecd9;
+/* 1 行ずつ進めて止まった、いま実行した行の地（エディタの行と、エディタの下の段） */
+$color-trace-current: #fff1c2;
 $color-trace-muted: #6f6955;
 /* 予想とちがった欄の「実際: 20」の文字（注意のオレンジの地の上で 4.5:1 以上） */
 $color-trace-actual: #a24f00;

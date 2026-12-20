@@ -257,3 +257,27 @@
     background-color: $color-warning-background;
     font-size: 13px;
 }
+
+/* While the program stepped one line at a time waits: the line that ran, 「1 行進める」 and 「最後まで」
+   (docs/design-system/code-tab.md の「1 行進める」). */
+.stepBar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-bottom: 1px solid $color-border;
+    font-size: 13px;
+    color: $text-primary;
+}
+
+.stepStatus {
+    margin-right: 4px;
+}
+
+/* use-is-narrow-screen.js の NARROW_SCREEN_QUERY と同じ条件（スマホの縦・横）: 指で押せる 44px */
+@media (max-width: 743px), (max-width: 950px) and (max-height: 500px) {
+    .stepBar .button {
+        min-height: $size-touch-target;
+    }
+}

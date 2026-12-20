@@ -8,6 +8,12 @@
 //
 // It is off by default: nothing is wrapped and the program runs as fast as before. The GUI
 // turns it on only to show the trace and the run counts.
+//
+// While stepping (docs/dncl/design.md, "1 行ずつ進める"), a thread waits after each stack block
+// it finished: the wrapper moves the thread on to the block that runs next, as the sequencer
+// would, and leaves it waiting (STATUS_PROMISE_WAIT, which the sequencer does not step) until
+// `step` or `stopStepping`. Stopping after the block, not before the next one, keeps the inputs
+// of the next block (`入力する`) from being asked before it is stepped to.
 
 const Thread = require('../../engine/thread');
 
@@ -59,6 +65,17 @@ const plainInputs = (args) => {
     return inputs;
 };
 
+/**
+ * Whether the call on the top of a thread was gone back to after a return: `procedures_call`
+ * marks its frame `executed` when it starts the function, and then only lets the thread go on.
+ * @param {Thread} thread - The thread running the call.
+ * @returns {boolean} True when the call already started its function.
+ */
+const isCallGoneBackTo = (thread) => {
+    const frame = typeof thread.peekStackFrame === 'function' ? thread.peekStackFrame() : null;
+    return Boolean(frame && frame.executionContext && frame.executionContext.executed);
+};
+
 class ExecutionTrace {
     /**
      * @param {Runtime} runtime - The VM runtime.
@@ -72,6 +89,10 @@ class ExecutionTrace {
         this._depth = 0;
         this._getOpcodeFunction = null;
         this.limit = DEFAULT_LIMIT;
+        // The stepping: null when off, else {shouldPause, onPause}.
+        this._stepping = null;
+        // The threads waiting to be stepped.
+        this._paused = [];
         this.clear();
     }
 
@@ -183,6 +204,7 @@ class ExecutionTrace {
      * Stop recording. The records stay until the next `enable` or `clear`.
      */
     disable() {
+        this.stopStepping();
         if (!this._enabled) return;
         this._enabled = false;
         delete this.runtime.getOpcodeFunction;
@@ -200,6 +222,110 @@ class ExecutionTrace {
         } else {
             this.disable();
         }
+    }
+
+    /**
+     * Whether the threads wait after each block (`startStepping`).
+     * @returns {boolean} True while stepping.
+     */
+    get stepping() {
+        return this._stepping !== null;
+    }
+
+    /**
+     * Whether a thread is waiting to be stepped.
+     * @returns {boolean} True when one waits.
+     */
+    get paused() {
+        return this._pausedThreads().length > 0;
+    }
+
+    /**
+     * Make the threads wait after each stack block they finish. Call it after `enable`. The
+     * last block of a script does not wait: the script ends.
+     * @param {object} [options] - The options.
+     * @param {function(object, object): boolean} [options.shouldPause] - Whether to wait after
+     *     the block of a record (`records`), told the block that runs next
+     *     (`{blockId, again}`: `again` when a loop runs its check again). Waits when left out.
+     * @param {function(object)} [options.onPause] - Told the record of the block a thread
+     *     waits after (`{blockId, step}` only after the limit of the records).
+     */
+    startStepping({ shouldPause = null, onPause = null } = {}) {
+        this._stepping = { shouldPause, onPause };
+    }
+
+    /**
+     * Let the waiting threads run on to the next block they wait after.
+     */
+    step() {
+        const threads = this._pausedThreads();
+        this._paused = [];
+        for (const thread of threads) thread.status = Thread.STATUS_RUNNING;
+    }
+
+    /**
+     * Stop stepping: the waiting threads run on to the end.
+     */
+    stopStepping() {
+        this._stepping = null;
+        this.step();
+    }
+
+    _pausedThreads() {
+        const threads = this.runtime.threads || [];
+        this._paused = this._paused.filter(
+            (thread) => !thread.isKilled && thread.status === Thread.STATUS_PROMISE_WAIT && threads.includes(thread),
+        );
+        return this._paused;
+    }
+
+    // Wait after the block, if stepping: the thread goes on to the block that runs next and waits.
+    _pauseAfter(record, thread, blockId) {
+        const stepping = this._stepping;
+        if (!stepping || thread.status !== Thread.STATUS_RUNNING) return;
+        try {
+            const next = this._whereNext(thread, blockId);
+            // The script ends after this block: it does not wait.
+            if (!next) return;
+            if (stepping.shouldPause && !stepping.shouldPause(record, { blockId: next.blockId, again: next.again })) {
+                return;
+            }
+            while (thread.stack.length - 1 > next.depth) thread.popStack();
+            if (next.reuse) thread.reuseStackForNextBlock(next.blockId);
+            thread.status = Thread.STATUS_PROMISE_WAIT;
+            this._paused.push(thread);
+            if (stepping.onPause) stepping.onPause(record);
+        } catch (e) {
+            // The stepping must not stop the program.
+        }
+    }
+
+    // Where the thread goes after the block, as the sequencer finds it (Sequencer#stepThread):
+    // {depth, blockId, reuse, again} — the stack frame it runs in, the block, whether the frame
+    // is reused for the next block, and whether a loop runs again. Null when the script ends.
+    _whereNext(thread, blockId) {
+        const blocks = thread.target.blocks;
+        let depth = thread.stack.length - 1;
+        const top = thread.stack[depth];
+        if (top === blockId) {
+            const nextId = blocks.getNextBlock(blockId);
+            if (nextId) return { depth, blockId: nextId, reuse: true, again: false };
+        } else if (top) {
+            // The block went into a branch or a function.
+            return { depth, blockId: top, reuse: false, again: false };
+        }
+        // The end of the stack (or an empty branch, which the sequencer drops): look below.
+        depth--;
+        for (; depth >= 0; depth--) {
+            const frame = thread.stackFrames[depth];
+            const id = thread.stack[depth];
+            if (frame.isLoop || frame.waitingReporter) {
+                return { depth, blockId: id, reuse: false, again: Boolean(frame.isLoop) };
+            }
+            const nextId = blocks.getNextBlock(id);
+            if (nextId) return { depth, blockId: nextId, reuse: true, again: false };
+        }
+        return null;
     }
 
     _wrapperOf(opcode, original) {
@@ -224,6 +350,9 @@ class ExecutionTrace {
                 return original(args, util);
             }
             const thread = util.thread;
+            // A return (`を返す`, "stop this script") takes the thread back to the call, which runs
+            // again only to let the thread go on past it (its frame is marked executed): not a run.
+            if (opcode === 'procedures_call' && isCallGoneBackTo(thread)) return original(args, util);
             const blockId = thread.peekStack();
             let branch = null;
             let loop = LOOP_OPCODES.has(opcode);
@@ -252,7 +381,7 @@ class ExecutionTrace {
             if (thread.status === Thread.STATUS_YIELD || thread.status === Thread.STATUS_YIELD_TICK) {
                 return result;
             }
-            trace._record({
+            const record = trace._record({
                 blockId,
                 opcode,
                 target: util.target,
@@ -261,6 +390,10 @@ class ExecutionTrace {
                 branch,
                 loop,
             });
+            // A block that returned a promise is not done yet: it does not wait.
+            if (!(result && typeof result.then === 'function')) {
+                trace._pauseAfter(record || { blockId, step: trace._records.length }, thread, blockId);
+            }
             return result;
         };
     }
@@ -288,10 +421,10 @@ class ExecutionTrace {
             // (a long list would be copied at each block).
             if (this._records.length >= this.limit) {
                 this._truncated = true;
-                return;
+                return null;
             }
             const changes = this._changes(target);
-            this._records.push({
+            const record = {
                 step: this._records.length,
                 blockId,
                 opcode,
@@ -301,9 +434,12 @@ class ExecutionTrace {
                 branch,
                 loop,
                 changes,
-            });
+            };
+            this._records.push(record);
+            return record;
         } catch (e) {
             // Nothing is recorded for this block.
+            return null;
         }
     }
 

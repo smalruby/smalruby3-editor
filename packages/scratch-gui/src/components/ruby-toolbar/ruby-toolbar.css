@@ -80,6 +80,29 @@
     height: 20px;
 }
 
+/* 「1 行進める」: ▶ の右に、▶ と同じ高さで（docs/design-system/code-tab.md の「1 行進める」） */
+.stepButton {
+    height: 2rem; /* 32px */
+    padding: 0 0.5rem;
+    border: 1px solid $ui-black-transparent;
+    border-radius: $form-radius;
+    background-color: transparent;
+    color: $text-primary;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.stepButton:hover:not(:disabled) {
+    background-color: hsla(0, 0%, 0%, 0.05);
+}
+
+.stepButton:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
 .buttonGroup {
     display: flex;
 }
@@ -443,6 +466,12 @@
 /* use-is-narrow-screen.js の NARROW_SCREEN_QUERY と同じ条件（スマホの縦・横） */
 @media (max-width: 743px), (max-width: 950px) and (max-height: 500px) {
     .commandListSwitch {
+        height: auto;
+        min-height: $size-touch-target;
+    }
+
+    /* 「1 行進める」も指で押す（docs/design-system/code-tab.md の「スマホ（横向き）」） */
+    .stepButton {
         height: auto;
         min-height: $size-touch-target;
     }

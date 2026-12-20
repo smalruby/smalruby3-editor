@@ -319,6 +319,19 @@ const RubyToolbar = (props) => {
                 >
                     <img src={props.isRunning ? iconStop : iconPlay} alt="" />
                 </button>
+                {/* Right of ▶: run one line and stop (docs/dncl/design.md の「1 行ずつ進める」) */}
+                {props.dnclMode && props.onStepLine && (
+                    <button
+                        type="button"
+                        className={styles.stepButton}
+                        data-testid="ruby-toolbar-step-line"
+                        onClick={props.onStepLine}
+                        disabled={!props.editorRef}
+                        title={intl.formatMessage(messages.stepLineTitle)}
+                    >
+                        {`⤵ ${intl.formatMessage(messages.stepLine)}`}
+                    </button>
+                )}
             </div>
 
             {/* Edit Part */}
@@ -619,6 +632,7 @@ RubyToolbar.propTypes = {
     onDownloadJapanese: PropTypes.func,
     onInsertClass: PropTypes.func,
     onExecuteLine: PropTypes.func,
+    onStepLine: PropTypes.func,
     onDismissBubble: PropTypes.func,
     isRunning: PropTypes.bool,
     canUndo: PropTypes.bool,

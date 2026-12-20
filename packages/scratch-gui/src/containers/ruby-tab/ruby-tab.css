@@ -218,6 +218,12 @@ $trace-height: 38%;
     right: calc(50% + 31px);
 }
 
+/* The line that ran, while the program stepped one line at a time waits
+   (docs/design-system/code-tab.md の「実行しているいまの行」). */
+.editorWrapper :global(.dncl-step-current) {
+    background-color: $color-trace-current;
+}
+
 /* The line of the editor picked from a row of the trace table. */
 .editorWrapper :global(.dncl-trace-pick) {
     background-color: $color-trace-pick;

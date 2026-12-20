@@ -2625,6 +2625,11 @@ export default {
     'gui.dnclTraceTable.end': 'おわり',
     'gui.dnclTraceTable.notRun':
         'まだじっこうしていません。▶（じっこう）をおすと、ここにへんすうのあたいのへんかがでます。',
+    'gui.dnclStepBar.status': 'いま {line} をじっこうしたところ（{count} ほめ）',
+    'gui.dnclStepBar.step': '1 ぎょうすすめる',
+    'gui.dnclStepBar.toEnd': 'さいごまで',
+    'gui.rubyToolbar.stepLine': '1 ぎょうすすめる',
+    'gui.rubyToolbar.stepLineTitle': '1 ぎょうだけじっこうしてとまる',
     'gui.dnclTraceTable.noChanges': 'あたいがかわったぎょうも、ひょうじしたぎょうもありませんでした。',
     'gui.dnclTraceTable.stale': 'プログラムがかわりました。もういちどじっこうするとひょうがあたらしくなります。',
     'gui.dnclTraceTable.truncated': 'じっこうがながいので、はじめのぶぶんだけをひょうにしました。',
