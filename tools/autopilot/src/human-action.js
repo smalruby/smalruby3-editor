@@ -43,7 +43,7 @@ function developMergeWindow(nowMs) {
  * close-epic（topic → develop の PR はマージ済みなのに開いたままの EPIC を閉じる・#2544）/ null（ボタンなし）。
  * @param {object} it board item（GET /board の items に humanWait の delegate を重ねたもの）
  * @param {object} [ctx] { kids: object[]（親がこの item の board item）, running: number[], questions: number[], repoUrl: string,
- *   decisions: number（この EPIC の決定待ちの件数）, now: number（ms epoch。マージの時間の外を確かめに出す）,
+ *   decisions: number（この EPIC の決定待ちの件数）, now: number（ms epoch。いまの humanAction は見ない。マージの時間の注意は無くした・#4297）,
  *   kidsOf: Object<number, object[]>（親の番号 → 子の board item。入れ子の EPIC の人間の番を孫から決めるのに使う・#3179）,
  *   path: number[]（たどってきた EPIC の番号。内部用） }
  * @returns {object|null} { kind, button, happens, state, act, url, targets, epicPhase?, proposalUrl?, mergePr?, mergeHead?, secondary? }
@@ -138,7 +138,7 @@ function humanAction(it, ctx) {
         const rm = it.releaseMerge;
         if (rm && rm.pr) {
             // 本番へ出す時間はデプロイの側で守るので、いつマージしてもよい（#3886・#4297）。リリースの分類は押したあとの確かめで添える
-            const note = '。本番へは授業の時間の外に出る（エディタが変わるものは、授業の時間にマージしても授業の時間の外に出す）';
+            const note = '。エディタが変わるものは、授業の時間にマージしても、本番へは授業の時間の外に出る（リリースの分類は確かめのあとに出す）';
             const sha = typeof rm.head === 'string' && rm.head ? '（確かめる topic ' + rm.head.slice(0, 7) + '）' : '';
             return Object.assign(phase('final-check', r('check', 'GitHub で Approve してマージする',
                 'autopilot が topic → develop の PR #' + rm.pr + ' を確かめ' + sha + '、通れば PR を新しいタブで開く。'
