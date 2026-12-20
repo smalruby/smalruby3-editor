@@ -17,6 +17,7 @@ import {
 import { getLessonDnclModeAllowed } from '../../reducers/lesson-mode.js';
 import { setFullScreen } from '../../reducers/mode.js';
 import { isStuduinoMode } from '../../reducers/studuino-mode.js';
+import { selectHandyFeaturesShown } from '../../reducers/textbook-layout.js';
 import codeIcon from '../gui/icon--code.svg';
 import costumesIcon from '../gui/icon--costumes.svg';
 import japaneseIcon from '../gui/icon--japanese.svg';
@@ -57,6 +58,8 @@ const SPRITE_KEY = 'sprite';
  * @param {Function} props.onSpriteTabActiveChange - スプライトタブ active 切替
  * @param {boolean} props.backpackOpen - バックパックパネルが開いているか (親管理)
  * @param {Function} props.onToggleBackpack - バックパックパネル開閉切替 (親管理)
+ * @param {boolean} [props.backpackShown] - バックパックのボタンを出すか（便利な機能が入のときだけ・
+ *   docs/design-system/textbook-layout.md）
  * @param {?Function} [props.targetCodeToBlocks] - 書きかえた Ruby（日本語）をブロックに変える（HOC から）。
  *   ▶ は PC の旗と同じく、動かす前にこれで変える (#3375)
  * @param {boolean} [props.japaneseTabAvailable] - 日本語タブを出すか（日本語の表示のときだけ）
@@ -79,6 +82,7 @@ const MobileSideRailComponent = ({
     onOpenDrawer,
     onSpriteTabActiveChange,
     backpackOpen,
+    backpackShown = false,
     onToggleBackpack,
     targetCodeToBlocks = null,
 }) => {
@@ -277,24 +281,27 @@ const MobileSideRailComponent = ({
             {/*
              * 一番下に「バックパック」トグル。タブとは別カテゴリなので spacer の
              * 後ろに配置して下端に貼り付ける。toggle 状態は MobileGui (親) で管理。
+             * 便利な機能が切のあいだは出さない（PC の画面と同じ・教科書の画面にそろえる）。
              */}
-            <button
-                type="button"
-                className={styles.button}
-                onClick={handleBackpackClick}
-                data-testid="mobile-side-rail-backpack"
-                data-active={backpackOpen ? 'true' : 'false'}
-                aria-pressed={backpackOpen}
-            >
-                <img alt="" aria-hidden="true" className={styles.icon} draggable={false} src={backpackIcon} />
-                <span className={styles.label}>
-                    <FormattedMessage
-                        defaultMessage="Backpack"
-                        description="Mobile side rail toggle button for the backpack panel"
-                        id="gui.mobile.sideRail.backpack"
-                    />
-                </span>
-            </button>
+            {backpackShown && (
+                <button
+                    type="button"
+                    className={styles.button}
+                    onClick={handleBackpackClick}
+                    data-testid="mobile-side-rail-backpack"
+                    data-active={backpackOpen ? 'true' : 'false'}
+                    aria-pressed={backpackOpen}
+                >
+                    <img alt="" aria-hidden="true" className={styles.icon} draggable={false} src={backpackIcon} />
+                    <span className={styles.label}>
+                        <FormattedMessage
+                            defaultMessage="Backpack"
+                            description="Mobile side rail toggle button for the backpack panel"
+                            id="gui.mobile.sideRail.backpack"
+                        />
+                    </span>
+                </button>
+            )}
         </nav>,
         document.body,
     );
@@ -315,6 +322,7 @@ MobileSideRailComponent.propTypes = {
     onOpenDrawer: PropTypes.func.isRequired,
     onSpriteTabActiveChange: PropTypes.func.isRequired,
     backpackOpen: PropTypes.bool.isRequired,
+    backpackShown: PropTypes.bool,
     onToggleBackpack: PropTypes.func.isRequired,
     submitReminderDue: PropTypes.bool,
     japaneseTabAvailable: PropTypes.bool,
@@ -331,6 +339,7 @@ const mapStateToProps = (state) => ({
     japaneseTabAvailable: isJapaneseLocale(state.locales?.locale),
     // 日本語を使わないレッスンと、Studuino モード（書きこんで動かす・#3084）では押せない
     japaneseTabLocked: !getLessonDnclModeAllowed(state) || isStuduinoMode(state),
+    backpackShown: selectHandyFeaturesShown(state),
 });
 
 const mapDispatchToProps = (dispatch) => ({

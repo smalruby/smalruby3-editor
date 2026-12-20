@@ -91,7 +91,7 @@ import {
 import {getStuduinoModeSettings, isStuduinoMode, openStuduinoPortSettings} from '../reducers/studuino-mode';
 // === Smalruby: End of studuino mode palette ===
 // === Smalruby: Start of textbook layout ===
-import {selectHandyFeaturesShown} from '../reducers/textbook-layout.js';
+import {selectHandyFeaturesShown, selectPaletteToggleShown} from '../reducers/textbook-layout.js';
 // === Smalruby: End of textbook layout ===
 // === Smalruby: Start of stale block delete event guard ===
 import {createStaleBlockDeleteGuard} from '../lib/stale-block-delete-guard';
@@ -362,6 +362,7 @@ class Blocks extends React.Component {
             this.props.tutorialAllowedBlocks !== nextProps.tutorialAllowedBlocks ||
             this.props.paletteVisible !== nextProps.paletteVisible ||
             this.props.handyFeatures !== nextProps.handyFeatures || // === Smalruby: textbook layout ===
+            this.props.paletteToggleShown !== nextProps.paletteToggleShown || // === Smalruby: textbook layout ===
             this.props.dnclMode !== nextProps.dnclMode || // === Smalruby: DNCL block filtering ===
             this.props.studuinoMode !== nextProps.studuinoMode ||
             this.props.studuinoSettings !== nextProps.studuinoSettings // === Smalruby: studuino mode palette ===
@@ -1414,6 +1415,7 @@ class Blocks extends React.Component {
             // === Smalruby: End of palette toggle ===
             // === Smalruby: Start of textbook layout ===
             handyFeatures,
+            paletteToggleShown,
             // === Smalruby: End of textbook layout ===
             // === Smalruby: Start of blocks screenshot ===
             projectTitle: _projectTitle,
@@ -1448,8 +1450,9 @@ class Blocks extends React.Component {
                 />
                 {/* === Smalruby: Start of palette toggle === */}
                 {/* Folding the palette and the camera show only with the handy features
-                    on, so the screen matches the textbook (textbook layout). */}
-                {toolbox && handyFeatures ? (
+                    on, so the screen matches the textbook (textbook layout). The phone
+                    screen always shows the fold, to make room for the code. */}
+                {toolbox && paletteToggleShown ? (
                     <PaletteToggle
                         paletteVisible={paletteVisible}
                         style={{left: `${toggleButtonLeft}px`}}
@@ -1561,6 +1564,7 @@ Blocks.propTypes = {
     // === Smalruby: Start of palette toggle ===
     paletteVisible: PropTypes.bool,
     handyFeatures: PropTypes.bool, // === Smalruby: textbook layout ===
+    paletteToggleShown: PropTypes.bool, // === Smalruby: textbook layout ===
     onTogglePalette: PropTypes.func,
     // === Smalruby: End of palette toggle ===
     // === Smalruby: Start of blocks screenshot ===
@@ -1629,6 +1633,7 @@ const mapStateToProps = state => ({
     // === Smalruby: End of palette toggle ===
     // === Smalruby: Start of textbook layout ===
     handyFeatures: selectHandyFeaturesShown(state),
+    paletteToggleShown: selectPaletteToggleShown(state),
     // === Smalruby: End of textbook layout ===
     // === Smalruby: Start of blocks screenshot ===
     projectTitle: state.scratchGui.projectTitle

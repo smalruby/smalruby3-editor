@@ -48,8 +48,9 @@ const MobileGui = ({
     vm,
     ...props
 }) => {
-    // スマホの画面は教科書に無いので、パレットをたたむ ◀・カメラ・バックパックを
-    // 便利な機能の切りかえによらず出す（docs/design-system/textbook-layout.md）。
+    // スマホの画面でも、カメラとバックパックは便利な機能の入・切に従う（切りかえはドロワー）。
+    // パレットをたたむ ◀ だけは、コードの場所を空けるためにいつも出す（selectPaletteToggleShown・
+    // docs/design-system/textbook-layout.md）。
     // 抜けるときは、PC の画面で開けなくならないよう、たたんだパレットを開く（leaveMobileGuiActions）。
     const handyFeaturesRef = useRef(handyFeaturesOn);
     handyFeaturesRef.current = handyFeaturesOn;
@@ -66,6 +67,10 @@ const MobileGui = ({
     const handleSpriteTabActiveChange = useCallback((active) => setSpriteTabActive(active), []);
     const handleTogglePaintToolbar = useCallback(() => setPaintToolbarCollapsed((v) => !v), []);
     const handleToggleBackpack = useCallback(() => setBackpackOpen((v) => !v), []);
+    // 便利な機能を切にしたら、開いていたバックパックも閉じる（ボタンが消えて閉じられなくなるため）
+    useEffect(() => {
+        if (!handyFeaturesOn) setBackpackOpen(false);
+    }, [handyFeaturesOn]);
 
     // 日本語タブのコンソールは、編集中はステージごと隠れて見えない。プログラムが表示したり
     // 答えを待ったりしたら、再生の画面に移してコンソールと入力欄を見せる (#2551)。

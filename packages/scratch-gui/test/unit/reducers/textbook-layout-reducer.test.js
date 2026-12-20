@@ -6,9 +6,11 @@ import reducer, {
     leaveMobileGuiActions,
     selectHandyFeaturesLocked,
     selectHandyFeaturesShown,
+    selectPaletteToggleShown,
     setBackpackHasContents,
     setHandyFeatures,
     setMobileGui,
+    toggleHandyFeaturesActions,
 } from '../../../src/reducers/textbook-layout.js';
 
 describe('textbook-layout reducer', () => {
@@ -200,13 +202,43 @@ describe('selectHandyFeaturesShown', () => {
         expect(selectHandyFeaturesShown(stateOf({ handyFeatures: true, mobileGui: false }))).toBe(true);
     });
 
-    test('always shows them on the phone screen, which is not in the textbook', () => {
-        // The phone screen has no settings switch, and folding the palette is how it makes room for the code.
-        expect(selectHandyFeaturesShown(stateOf({ handyFeatures: false, mobileGui: true }))).toBe(true);
+    test('follows the switch on the phone screen too (the camera and the backpack)', () => {
+        // The phone screen has the switch in its drawer, and the flag is the same as on the PC screen.
+        expect(selectHandyFeaturesShown(stateOf({ handyFeatures: false, mobileGui: true }))).toBe(false);
+        expect(selectHandyFeaturesShown(stateOf({ handyFeatures: true, mobileGui: true }))).toBe(true);
     });
 
     test('hides them when the state is not there yet', () => {
         expect(selectHandyFeaturesShown({ scratchGui: {} })).toBe(false);
+    });
+});
+
+describe('selectPaletteToggleShown', () => {
+    const stateOf = (textbookLayout) => ({ scratchGui: { textbookLayout } });
+
+    test('shows the handle to fold the palette on the PC screen only with the handy features on', () => {
+        expect(selectPaletteToggleShown(stateOf({ handyFeatures: false, mobileGui: false }))).toBe(false);
+        expect(selectPaletteToggleShown(stateOf({ handyFeatures: true, mobileGui: false }))).toBe(true);
+    });
+
+    test('always shows it on the phone screen, which folds the palette to make room for the code', () => {
+        expect(selectPaletteToggleShown(stateOf({ handyFeatures: false, mobileGui: true }))).toBe(true);
+        expect(selectPaletteToggleShown(stateOf({ handyFeatures: true, mobileGui: true }))).toBe(true);
+    });
+
+    test('hides it when the state is not there yet', () => {
+        expect(selectPaletteToggleShown({ scratchGui: {} })).toBe(false);
+    });
+});
+
+describe('toggleHandyFeaturesActions', () => {
+    // The PC settings menu and the phone drawer turn the switch with the same actions.
+    test('only turns them on', () => {
+        expect(toggleHandyFeaturesActions(true)).toEqual([setHandyFeatures(true)]);
+    });
+
+    test('opens the folded palette when they are turned off, as the PC screen then has no handle', () => {
+        expect(toggleHandyFeaturesActions(false)).toEqual([setHandyFeatures(false), showPalette()]);
     });
 });
 
