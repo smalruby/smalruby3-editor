@@ -50,7 +50,7 @@ const DATA=/*__LEARNINGS_REVIEW_DATA__*/null;
 const LC=[['take','採る'],['edit','直して採る'],['rethink','考え直して'],['drop','捨てる']];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const repo=/^[\w.-]+\/[\w.-]+$/.test(DATA&&DATA.repo||'')?DATA.repo:'smalruby/smalruby3-editor';
-const link=s=>s.replace(/(PR )?#(\d{1,6})\b/g,(m,p,n)=>`<a target="_blank" rel="noopener" href="https://github.com/${repo}/issues/${n}">${m}</a>`);
+const link=s=>s.replace(/(?<![&\w])(PR )?#(\d{1,6})\b/g,(m,p,n)=>`<a target="_blank" rel="noopener" href="https://github.com/${repo}/issues/${n}">${m}</a>`);
 const T=s=>link(esc(s)).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
 const root=document.getElementById('root');
 if(!DATA){root.textContent='データがありません';}

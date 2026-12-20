@@ -271,7 +271,7 @@ async function checkLearningsPr(cfg, state, log, deps = {}) {
                 if (info.merged) {
                     writeReviewRecord(root, null);
                     if (review.key) {
-                        (deps.execFileP || execFileP)(path.join(root, 'bin', 'autopilot-worktree'), ['remove', review.key], { cwd: root })
+                        (deps.execFileP || execFileP)(path.join(root, 'bin', 'autopilot-worktree'), ['remove', review.key, '--delete-branch'], { cwd: root })
                             .catch(() => { /* 片付けの失敗は致命ではない */ });
                     }
                 } else writeReviewRecord(root, { ...review, stage: 'pr' });
@@ -379,6 +379,8 @@ async function startLearningsReview(cfg, state, log, deps = {}) {
     const plan = L.learningsPrPlan(entries, { nowMs: cfg.now(), pr, review, threshold: cfg.learningsThreshold });
     if (!plan.ready && !deps.force) return { started: false, error: plan.reason };
     if (review && review.issue) return { started: false, error: `学びの見直し #${review.issue} の途中です` };
+    // `?force=1` でも、学びが 1 件も無ければ空の見直しの Issue を作らない
+    if (!entries.length) return { started: false, error: 'ためた学びはありません' };
     const io = { ...project, ...(deps.io || {}) };
     s.learningsBusy = 'review';
     let rec;
@@ -423,17 +425,23 @@ async function continueLearningsReview(cfg, state, log, deps = {}) {
     const rec = readReviewRecord(root);
     if (!rec || !rec.issue) return { started: false, error: '学びの見直しはありません' };
     const io = { ...project, ...(deps.io || {}) };
+    // Issue を読むあいだに 2 回目の押下（別のタブ）が来ても、同じ worker を 2 つ起こさない。
+    // 読み終えたら外し、そのまま（await を挟まずに）次の段を起こす（そちらがまた立てる）
+    s.learningsBusy = 'review';
+    let closed = false;
     try {
         const meta = await io.getIssueMeta(cfg.repo, rec.issue, await io.readToken());
-        if (meta.state === 'CLOSED') {
-            writeReviewRecord(root, null);
-            return { started: false, error: `学びの見直し #${rec.issue} は閉じられていました（学びは残します）` };
-        }
+        closed = meta.state === 'CLOSED';
     } catch (e) { log(`learnings-review #${rec.issue}: Issue を読めませんでした（続けます）: ${sanitizeForSurface(e.message, 200)}`); }
+    s.learningsBusy = null;
+    if (closed) {
+        writeReviewRecord(root, null);
+        return { started: false, error: `学びの見直し #${rec.issue} は閉じられていました（学びは残します）` };
+    }
     if (rec.stage === 'pr') {
         return startLearningsPr(cfg, state, log, { ...deps, review: rec });
     }
-    const mode = rec.stage === 'redo' ? 'draft' : 'answers';
+    const mode = L.learningsReviewMode(rec);
     const run = runLearningsReviewRound(cfg, state, log, rec, mode, deps);
     if (deps.await) await run;
     return { started: true, issue: rec.issue, mode };

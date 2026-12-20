@@ -245,7 +245,7 @@ function canMergeLearningsPr(info) {
  *  - PR があれば `merge`（押すと PR を開き、CI を確かめる。Approve とマージは人間が GitHub で行う・#3259）
  *  - それ以外は `none`
  * @param {{plan: object, pr: object|null, review?: object|null, creating?: boolean, reviewing?: boolean, merging?: boolean}} s
- * @returns {{action: string, label: string, disabled: boolean}}
+ * @returns {{action: string, label: string, disabled: boolean, url?: string|null}}
  */
 function learningsAction(s) {
     if (s.creating) return { action: 'creating', label: '⏳ PR を作っています', disabled: true };
@@ -254,11 +254,14 @@ function learningsAction(s) {
     // develop は人間の Approve が必須なので、Bot はマージしない。押すと PR を開き、CI を確かめる（#3259）
     if (s.pr && s.pr.number) return { action: 'merge', label: `👀 PR #${s.pr.number} を開く（GitHub で Approve してマージ）`, disabled: false };
     // 見直しの途中（#4488）: 人間がページで答えを送ったら押す。押すと worker が答えを読み、見直すか PR にする
+    // worker が動いていないのに `reviewing`・`close` のまま（daemon が途中で止まった）なら、出口を失わないよう
+    // ページがあれば答えを読み直し、無ければ作り直す（learningsReviewMode と同じ分け方）
     const r = s.review;
-    if (r && r.issue && r.stage === 'waiting') {
+    const interrupted = r && (r.stage === 'reviewing' || r.stage === 'close');
+    if (r && r.issue && (r.stage === 'waiting' || (interrupted && r.url))) {
         return { action: 'review-continue', label: `📨 答えを送った（学びの見直し #${r.issue} を進める）`, disabled: false, url: r.url || null };
     }
-    if (r && r.issue && r.stage === 'redo') return { action: 'review-redo', label: `🔁 学びの見直し #${r.issue} をやり直す`, disabled: false };
+    if (r && r.issue && (r.stage === 'redo' || interrupted)) return { action: 'review-redo', label: `🔁 学びの見直し #${r.issue} をやり直す`, disabled: false };
     if (r && r.issue && r.stage === 'pr') return { action: 'review-pr', label: `📝 見直し #${r.issue} で合意した学びを PR にする`, disabled: false };
     if (s.plan && s.plan.ready) return { action: 'create', label: `📝 学び ${s.plan.count} 件を見直して PR にする`, disabled: false };
     return { action: 'none', label: (s.plan && s.plan.reason) || '', disabled: true };
@@ -365,8 +368,8 @@ const LEARNINGS_REVIEW_TOKEN = '/*__LEARNINGS_REVIEW_DATA__*/null';
 /** 全部を通して見えた学びの行の id（ためた学びに結びつかない） */
 const LEARNINGS_REVIEW_OVERALL_ID = 'G1';
 
-/** 学びの書く先として受ける形（docs/ の Markdown だけ。PR は docs/ だけを変える） */
-const LEARNINGS_REVIEW_TARGET_RE = /^docs\/[\w./-]{1,200}\.md$/;
+/** 学びの書く先として受ける形（docs/ の Markdown だけ。PR は docs/ だけを変える）。`..` を含むもの（docs/ の外へ出られる）は断る */
+const LEARNINGS_REVIEW_TARGET_RE = /^docs\/(?!.*\.\.)[\w./-]{1,200}\.md$/;
 
 /** 答えの文書のパス（round ごと・`collection/doc` の 2 段） */
 function learningsReviewAnswerDocPath(round) { return `answers/round-${round}`; }
@@ -616,12 +619,22 @@ function normalizeAgreedLearnings(agreed, ids) {
 }
 
 /**
- * 見直しの段（記録の `stage`）からモニターの操作を決めるための見立て（純粋関数）。
- * @param {object|null} rec 見直しの記録 `{issue, ids, stage: 'reviewing'|'waiting'|'pr', url, round}`
+ * 見直しの記録から、見直しの途中か・見直しに入れた学びの id を読む（純粋関数）。{@link learningsPrPlan} がこの id を数えない。
+ * @param {object|null} rec 見直しの記録 `{issue, ids, stage: 'reviewing'|'waiting'|'redo'|'pr'|'close', url, round}`
  * @returns {{active: boolean, ids: string[]}}
  */
 function learningsReviewIds(rec) {
     return { active: Boolean(rec && rec.issue), ids: (rec && Array.isArray(rec.ids)) ? rec.ids : [] };
+}
+
+/**
+ * 見直しの続きで worker をどちらの形で起こすか（純粋関数）。ページがまだ無い・作り直す（`redo`）なら `draft`、
+ * ページがあれば送られた答えを読む `answers`（daemon が途中で止まって `reviewing` のまま残ったときも同じ分け方）。
+ * @param {{stage?: string, url?: string|null}} rec
+ * @returns {'draft'|'answers'}
+ */
+function learningsReviewMode(rec) {
+    return !rec || rec.stage === 'redo' || !rec.url ? 'draft' : 'answers';
 }
 
 /**
@@ -725,6 +738,7 @@ module.exports = {
     learningsReviewNextStep,
     normalizeAgreedLearnings,
     learningsReviewIds,
+    learningsReviewMode,
     renderAgreedLearningsWorkFile,
     learningInputFromDecision,
     LEARNINGS_DIR,

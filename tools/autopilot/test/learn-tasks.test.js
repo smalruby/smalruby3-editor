@@ -547,3 +547,27 @@ test('学びの見直し: 人間が Issue を閉じていたら記録を消し�
     assert.equal(LT.readReviewRecord(root), null);
     assert.equal(LT.listLearnings(root).length, 1);
 });
+
+test('学びの見直し: Issue を読むあいだに続きをもう一度押しても、worker は 1 つだけ', async () => {
+    const { root, cfg, deps, calls } = setup();
+    LT.addLearning(root, { kind: 'intent', areas: ['autopilot'], text: 'A' }, cfg.now(), 'a');
+    const id = LT.listLearnings(root)[0].id;
+    fs.writeFileSync(path.join(root, 'tmp/autopilot-learnings/.review.json'),
+        JSON.stringify({ issue: 7, ids: [id], key: 'learnings-review-7', stage: 'waiting', round: 1, url: 'https://claude.ai/artifact/a' }));
+    let release;
+    deps.io = {
+        readToken: async () => 'r', botToken: async () => 'bot',
+        getIssueMeta: () => new Promise((r) => { release = () => r({ state: 'OPEN' }); }),
+        postIssueComment: async () => {}, editLabels: async () => {},
+    };
+    deps.result = { issue: 0, phase: 'learnings-review', signal: 'done', summary: 's', hitl: false, next: 'wait' };
+    const state = {};
+    const first = LT.continueLearningsReview(cfg, state, log, { ...deps, await: true });
+    await new Promise((r) => setImmediate(r));
+    const second = await LT.continueLearningsReview(cfg, state, log, deps);
+    assert.equal(second.error, 'busy');
+    release();
+    await first;
+    assert.equal(calls.filter((c) => c[0] === 'runPhase').length, 1);
+    assert.equal(LT.readReviewRecord(root).stage, 'waiting');
+});

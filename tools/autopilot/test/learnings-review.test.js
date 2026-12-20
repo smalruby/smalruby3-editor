@@ -181,3 +181,40 @@ test('planLearningsReviewOutcome: 合意した文があれば PR、無ければ�
     assert.equal(L.planLearningsReviewOutcome(rec0, { ok: true, result: { signal: 'done', next: 'drafted' } }, { ...ctx, mode: 'draft' }).rec.stage, 'redo');
     assert.equal(L.learningsAction({ plan: {}, pr: null, review: { issue: 9, stage: 'redo' } }).action, 'review-redo');
 });
+
+test('learningsAction: daemon が見直しの途中で止まっても（reviewing・close のまま）続けられる', () => {
+    const cont = L.learningsAction({ plan: {}, pr: null, review: { issue: 9, stage: 'reviewing', url: 'https://claude.ai/artifact/x' } });
+    assert.equal(cont.action, 'review-continue');
+    assert.equal(L.learningsAction({ plan: {}, pr: null, review: { issue: 9, stage: 'reviewing', url: null } }).action, 'review-redo');
+    assert.equal(L.learningsAction({ plan: {}, pr: null, review: { issue: 9, stage: 'close', url: 'https://claude.ai/artifact/x' } }).action, 'review-continue');
+    assert.equal(L.learningsAction({ plan: {}, pr: null, reviewing: true, review: { issue: 9, stage: 'reviewing' } }).action, 'reviewing');
+});
+
+test('learningsReviewMode: ページが無い・やり直しなら draft、ページがあれば answers', () => {
+    assert.equal(L.learningsReviewMode({ stage: 'redo', url: 'https://claude.ai/artifact/x' }), 'draft');
+    assert.equal(L.learningsReviewMode({ stage: 'reviewing', url: null }), 'draft');
+    assert.equal(L.learningsReviewMode({ stage: 'waiting', url: 'https://claude.ai/artifact/x' }), 'answers');
+    assert.equal(L.learningsReviewMode({ stage: 'reviewing', url: 'https://claude.ai/artifact/x' }), 'answers');
+});
+
+test('LEARNINGS_REVIEW_TARGET_RE: docs/ の外へ出るパス（..）を断る', () => {
+    assert.ok(L.LEARNINGS_REVIEW_TARGET_RE.test('docs/autopilot/learned/general.md'));
+    assert.ok(!L.LEARNINGS_REVIEW_TARGET_RE.test('docs/../.claude/rules/x.md'));
+    assert.ok(!L.LEARNINGS_REVIEW_TARGET_RE.test('docs/a/../../tools/x.md'));
+    assert.ok(!L.LEARNINGS_REVIEW_TARGET_RE.test('docs/..md'));
+    assert.deepEqual(L.normalizeAgreedLearnings([{ row: 'L1', learningId: 'a', target: 'docs/../.claude/x.md', text: 'x' }], ['a']), []);
+});
+
+test('テンプレート: 番号のリンクは HTML の文字参照（&#39;）を壊さない', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'learnings-review', 'template.html'), 'utf8');
+    const src = /const link=(s=>[^\n]*?\);)\n/.exec(html);
+    assert.ok(src, 'link の定義が見つかる');
+    // eslint-disable-next-line no-new-func
+    const link = new Function('repo', `return ${src[1].replace(/;$/, '')}`)('o/r');
+    const out = link('it&#39;s #12 と PR #34');
+    assert.match(out, /it&#39;s /);
+    assert.match(out, /href="https:\/\/github\.com\/o\/r\/issues\/12">#12</);
+    assert.match(out, />PR #34</);
+});
