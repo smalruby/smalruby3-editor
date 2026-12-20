@@ -1793,8 +1793,8 @@ const RubyTab = (props) => {
             const code = isDncl ? rubyInScriptOrder(rubyCode.target, rubyCode.code, rubyVersion) : rubyCode.code;
             // The Japanese as it is run, for the lines of the runtime warnings: running writes the
             // program again from the blocks (Issue #2782).
-            const runSourceMap = isDncl ? dnclSourceMapRef.current : null;
-            const runJapanese = isDncl && editorRef.current ? editorRef.current.getValue() : '';
+            let runSourceMap = isDncl ? dnclSourceMapRef.current : null;
+            let runJapanese = isDncl && editorRef.current ? editorRef.current.getValue() : '';
             // The checks watch only the Japanese program: the Ruby runs as it is.
             if (!isDncl && runtimeWarningsRef.current) runtimeWarningsRef.current.stopChecks();
             if (!isDncl && runCountsRef.current) runCountsRef.current.stopRecording();
@@ -1848,6 +1848,13 @@ const RubyTab = (props) => {
                             setDnclEditError(false);
                             setDnclDisplayCode(dnclResult.dncl);
                             editorRef.current.setValue(dnclResult.dncl);
+                            // The editor now shows the program written again (`a ← 1, b ← 2` is 2
+                            // lines): the badges, the table and the light of the line that ran, and
+                            // the runtime warnings, take its lines, put on the Ruby that was run
+                            // (Issue #4551).
+                            const shown = dnclToRuby(dnclResult.dncl).sourceMap;
+                            runSourceMap = shown ? shown.forRuby(code) : null;
+                            runJapanese = dnclResult.dncl;
                         } else {
                             editorRef.current.setValue(regenerated);
                         }
