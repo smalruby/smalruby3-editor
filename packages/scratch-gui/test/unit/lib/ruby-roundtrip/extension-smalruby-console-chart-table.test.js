@@ -52,6 +52,20 @@ defineBlockRubyTable('Console chart blocks ⇔ Ruby', [
         `,
     },
     {
+        // The blank item of the list menu (no list yet): `[]`, which turns back into the same block.
+        name: 'no list chosen',
+        ja: `
+            度数分布を表示する([], 1)
+            棒グラフを表示する([])
+        `,
+        blocks: `smalrubyConsole_histogram(LIST_NAME = " ", WIDTH: 1)
+            smalrubyConsole_chart(LIST_NAME = " ", CHART = "bar")`,
+        ruby: `
+            console.histogram([], 1)
+            console.bar_chart([])
+        `,
+    },
+    {
         name: 'the Japanese mode: the frequency distribution and the charts of an array',
         ja: `
             Kekka に 2 を追加する

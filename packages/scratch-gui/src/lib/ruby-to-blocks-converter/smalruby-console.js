@@ -11,6 +11,9 @@ const CONSOLE = 'console';
 // The chart of the chart menu that each method draws (`console.line_chart(@a)`, issue #3694).
 const CHART_METHODS = { line_chart: 'line', bar_chart: 'bar' };
 
+// The blank item of the list menu (getListNamesMenuItems of scratch-vm): no list is chosen.
+const NO_LIST = ' ';
+
 // convertToListBlock refers to it only in version 1, where a variable is not an array.
 const LIST_ARG_MESSAGES = {
     arraySyntaxNotAvailableInV1: {
@@ -23,8 +26,10 @@ const LIST_ARG_MESSAGES = {
 const SmalrubyConsoleConverter = {
     register: function (converter) {
         // The name of the list a chart block draws: `@a` / `$a` (an array of version 2) or
-        // `list("$a")` (version 1). null when the argument is not a list.
+        // `list("$a")` (version 1). `[]` is the block with no list chosen (the blank item of the
+        // menu, as the generator writes it). null when the argument is not a list.
         const listNameOf = (arg) => {
+            if (converter._isArray(arg) && arg.length === 0) return NO_LIST;
             if (converter.isListBlock(arg)) return converter.lookupListFromListBlock(arg)?.name || null;
             if (String(converter.version) !== '2' || !converter.isVariableBlock(arg)) return null;
             const { block } = convertToListBlock(converter, LIST_ARG_MESSAGES, arg);
