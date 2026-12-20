@@ -321,6 +321,9 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
        画面を上げるため。ページは db の `shots/round-N` を読んで観点のカードに並べる）、`icon: "check"`、`description` は「EPIC #N のリリース確認（観点と決定待ち）」。
      - テンプレートは artifact の決まり（タイトル・色のトークン・ダークモード・スマホの幅）を満たしてある。Artifact ツールが
        design / capabilities の skill を読むよう求めたら従ってよいが、**テンプレートの形は変えない**。
+     - 本文（`lead`・観点・決定待ち）の Issue / PR の番号は `#N`・`PR #N` の形で書く。テンプレートが GitHub へのリンクにする（#4485）。
+       テンプレートの外で HTML を書く（モックアップなど）ときは、出す前に `tools/autopilot/bin/linkify-issue-refs <page.html>` を通す
+       （人間が番号を調べ直さなくて済むように、ページの中の番号はいつもリンクにする）。
      - 初めて作ったときは、ArtifactData の `list`（`collection: "answers"`）を 1 回流して保存先が読めることを確かめる（空でよい）。
    - 観点のコメントの `**確認ページ**:` の行に URL を入れる（初回は publish のあとで PATCH する）。
 6. 結果（AI Status は Release Check のまま）。

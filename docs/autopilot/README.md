@@ -820,6 +820,12 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
   `tools/autopilot/templates/release-check/template.html` が正で、worker は `bin/release-page-render.js` が
   トラッカーのコメントから作るデータ（`draftReleasePageData`。`RELEASE_PAGE_SCHEMA`）に、冒頭の一文（`lead`）だけを足す。
   データの形を変えたら、スキーマ・下書きの関数・テンプレートの JS を対で直す（`test/release-page.test.js` が確かめる）。
+- **番号はリンクにする**（#4485）: 人間の確認に使うページ（確認ページ・決定ページ・モックアップ・現在地）の中の Issue / PR の番号は、
+  いつも GitHub へのリンクにする（人間が番号を調べ直さなくて済むように）。`#N` は `…/issues/N`、`PR #N` は `…/pull/N`、新しいタブで開く。
+  決まりの正は `tools/autopilot/src/issue-links.js`（`issueRefParts` / `linkifyIssueRefs`）。テンプレート（確認ページ・現在地）は
+  同じ決まりの `issueRefParts` を持ち、本文の番号を描くときにリンクにする（リンクの先はデータの `repoUrl`。無ければこのリポジトリ）。
+  テンプレートを使わずに書いた HTML は `tools/autopilot/bin/linkify-issue-refs <page.html>` を通す。コード（`code`・`pre`）・
+  すでにリンクの中・属性（色の `#fff`・id の `#Q1`）・`script`・`style` は変えない。
 - **載せるもの**（上から）: EPIC の題・プレビュー・topic → develop の PR・トラッカーへのリンク（別タブ）→ 確認の観点（R1, R2 …。
   開く / する / OK / 出どころ、観点ごとに OK / NG とメモ）→ 決定待ち（EPIC の「決定待ち」まとめコメントの中身。採用しなかった
   指摘も入る。D1, D2 …。AI の推奨と、ほかの案、「推奨でよい / 別の案 / コメント」）→ 全体のコメント → 「答えを送る」。
