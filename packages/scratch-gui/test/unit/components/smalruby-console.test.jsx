@@ -6,7 +6,7 @@ import { EventEmitter } from 'events';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import {
-    mergeSmalrubyConsoleButtonProps,
+    mapSmalrubyConsoleButtonDispatchToProps,
     SmalrubyConsoleButton,
 } from '../../../src/components/smalruby-console/smalruby-console-button.jsx';
 import { SmalrubyConsoleSlot } from '../../../src/components/smalruby-console/smalruby-console-slot.jsx';
@@ -198,18 +198,9 @@ describe('SmalrubyConsoleButton', () => {
         expect(onToggle).toHaveBeenCalled();
     });
 
-    test('tells the toggle whether the koshien practice game is the right column (#4041)', () => {
-        const onToggle = jest.fn();
-        const props = mergeSmalrubyConsoleButtonProps(
-            { alwaysShown: true, isOpen: true, koshienGame: true, unread: 0 },
-            { onToggle },
-            { vm: null },
-        );
-        expect(props).not.toHaveProperty('koshienGame');
-        expect(props).toMatchObject({ alwaysShown: true, isOpen: true, unread: 0, vm: null });
-        props.onToggle();
-        expect(onToggle).toHaveBeenCalledWith(true);
-        mergeSmalrubyConsoleButtonProps({ isOpen: true, koshienGame: false, unread: 0 }, { onToggle }, {}).onToggle();
-        expect(onToggle).toHaveBeenLastCalledWith(false);
+    test('the toggle is the same with the koshien practice game (#4435)', () => {
+        const dispatch = jest.fn();
+        mapSmalrubyConsoleButtonDispatchToProps(dispatch).onToggle();
+        expect(dispatch).toHaveBeenCalledWith({ type: 'scratch-gui/smalruby-console/TOGGLE' });
     });
 });

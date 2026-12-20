@@ -57,44 +57,35 @@ describe('smalruby-console reducer', () => {
         expect(state).toMatchObject({ visible: true, hiddenByUser: false });
     });
 
-    test('with the koshien practice game, closing the console with `>_` does not keep it hidden (#4041)', () => {
-        // the Code tab: `>_` shows the console, `>_` again brings the practice game back
-        let state = reducer(undefined, toggleSmalrubyConsole({ koshienGame: true }));
+    // the console the person closed stays closed until the person shows it, with the koshien practice game too
+    // (#4435, in place of #4041): the Japanese tab does not show it again
+    test('with the koshien practice game, closing the console with `>_` keeps it hidden', () => {
+        let state = reducer(undefined, toggleSmalrubyConsole());
         expect(state.visible).toBe(true);
-        state = reducer(state, toggleSmalrubyConsole({ koshienGame: true }));
-        expect(state).toMatchObject({ visible: false, hiddenByUser: false });
-        // the Japanese tab shows the console, and leaving it brings the game back
-        state = reducer(state, showSmalrubyConsoleByDefault());
-        expect(state).toMatchObject({ visible: true, shownByDefault: true });
-        expect(reducer(state, hideDefaultSmalrubyConsole()).visible).toBe(false);
-    });
-
-    test('with the koshien practice game, closing forgets that the Japanese tab console was hidden (#4041)', () => {
-        let state = reducer(undefined, showSmalrubyConsoleByDefault());
         state = reducer(state, toggleSmalrubyConsole());
-        expect(state.hiddenByUser).toBe(true);
-        state = reducer(state, toggleSmalrubyConsole({ koshienGame: true }));
-        state = reducer(state, toggleSmalrubyConsole({ koshienGame: true }));
-        expect(state.hiddenByUser).toBe(false);
-        expect(reducer(state, showSmalrubyConsoleByDefault()).visible).toBe(true);
+        expect(state).toMatchObject({ visible: false, hiddenByUser: true });
+        expect(reducer(state, showSmalrubyConsoleByDefault()).visible).toBe(false);
+        // `>_` again: the person shows it, and the Japanese tab shows it again
+        state = reducer(state, toggleSmalrubyConsole());
+        expect(state).toMatchObject({ visible: true, hiddenByUser: false });
     });
 
-    test('with the koshien practice game, hiding the console from the strip does not keep it hidden (#4041)', () => {
-        let state = reducer(undefined, toggleSmalrubyConsole({ koshienGame: true }));
-        state = reducer(state, setSmalrubyConsoleVisible(false, { koshienGame: true }));
-        expect(state).toMatchObject({ visible: false, hiddenByUser: false });
-        expect(reducer(state, showSmalrubyConsoleByDefault()).visible).toBe(true);
-        // without the game (the Japanese tab, or no koshien), the strip hides it as the user (B08)
+    test('hiding the console from the strip keeps it hidden, with the koshien practice game too (#4435)', () => {
+        let state = reducer(undefined, setSmalrubyConsoleVisible(true));
+        state = reducer(state, setSmalrubyConsoleVisible(false, { koshienGame: true, showStage: true }));
+        expect(state).toMatchObject({ visible: false, hiddenByUser: true });
+        expect(reducer(state, showSmalrubyConsoleByDefault()).visible).toBe(false);
         state = reducer(undefined, setSmalrubyConsoleVisible(true));
         state = reducer(state, setSmalrubyConsoleVisible(false, { koshienGame: false }));
         expect(state.hiddenByUser).toBe(true);
     });
 
-    test('without the koshien practice game, closing with `>_` keeps it hidden in the Japanese tab (B08)', () => {
-        let state = reducer(undefined, toggleSmalrubyConsole({ koshienGame: false }));
-        state = reducer(state, toggleSmalrubyConsole({ koshienGame: false }));
-        expect(state).toMatchObject({ visible: false, hiddenByUser: true });
-        expect(reducer(state, showSmalrubyConsoleByDefault()).visible).toBe(false);
+    test('the Japanese tab console the person did not close comes back (#3741)', () => {
+        let state = reducer(undefined, showSmalrubyConsoleByDefault());
+        expect(state).toMatchObject({ visible: true, shownByDefault: true });
+        state = reducer(state, hideDefaultSmalrubyConsole());
+        expect(state).toMatchObject({ visible: false, hiddenByUser: false });
+        expect(reducer(state, showSmalrubyConsoleByDefault()).visible).toBe(true);
     });
 
     test('takes hiding with the close button as the user hiding it', () => {
@@ -110,6 +101,24 @@ describe('smalruby-console reducer', () => {
         state = reducer(state, resetSmalrubyConsole());
         expect(state).toMatchObject({ visible: false, hiddenByUser: false });
         expect(reducer(state, showSmalrubyConsoleByDefault()).visible).toBe(true);
+    });
+
+    // with the koshien practice game, the Ruby tab is one of the tabs of the game: the console the person closed
+    // stays closed in the next Japanese tab (#4435)
+    test('with the koshien practice game, the Ruby tab keeps the hiding by the user', () => {
+        let state = reducer(undefined, showSmalrubyConsoleByDefault());
+        state = reducer(state, toggleSmalrubyConsole());
+        state = reducer(state, resetSmalrubyConsole({ keepHiddenByUser: true }));
+        expect(state).toMatchObject({ visible: false, hiddenByUser: true });
+        expect(reducer(state, showSmalrubyConsoleByDefault()).visible).toBe(false);
+        // the console the person opened with `>_` is hidden, as before, and the Japanese tab shows it again
+        state = reducer(undefined, toggleSmalrubyConsole());
+        state = reducer(state, resetSmalrubyConsole({ keepHiddenByUser: true }));
+        expect(state).toMatchObject({ visible: false, hiddenByUser: false, shownByDefault: false });
+        expect(reducer(state, showSmalrubyConsoleByDefault()).visible).toBe(true);
+        // nothing to hide or forget: nothing changes
+        const hidden = reducer(undefined, setSmalrubyConsoleVisible(false));
+        expect(reducer(hidden, resetSmalrubyConsole({ keepHiddenByUser: true }))).toBe(hidden);
     });
 
     // The koshien practice game comes back when the Japanese tab is left (#3741): the console the Japanese

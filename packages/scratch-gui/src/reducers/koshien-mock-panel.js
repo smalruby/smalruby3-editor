@@ -2,6 +2,8 @@
 // (docs/design-system/code-tab.md「甲子園の練習ゲームの右の列」, #3640).
 // `loaded` follows the VM (containers/koshien-mock-panel.jsx), `stageShown` is what the person chose:
 // the strip under the game shows the stage and the sprites, the button next to `>_` brings the game back.
+// Only those choices change it (#4435): `>_`, the tabs, a run (the green flag) keep the game or the stage the
+// person chose, so closing the console shows it again.
 import { isStuduinoMode } from './studuino-mode';
 
 const HIDE_KOSHIEN_STAGE = 'scratch-gui/koshien-mock-panel/HIDE_STAGE';
@@ -9,8 +11,6 @@ const SHOW_KOSHIEN_STAGE = 'scratch-gui/koshien-mock-panel/SHOW_STAGE';
 const SET_KOSHIEN_LOADED = 'scratch-gui/koshien-mock-panel/SET_LOADED';
 // the button next to `>_` and the menu: the game in place of the console too (reducers/smalruby-console.js)
 const SHOW_KOSHIEN_GAME = 'scratch-gui/koshien-mock-panel/SHOW_GAME';
-// the `>_` button (reducers/smalruby-console.js): the game comes first, so closing the console brings it back
-const CONSOLE_TOGGLE = 'scratch-gui/smalruby-console/TOGGLE';
 // the strip under the console (reducers/smalruby-console.js `setSmalrubyConsoleVisible` with `showStage`): it hides
 // the console for the stage and the sprites, so the stage is shown, not the game (#4199)
 const CONSOLE_SET_VISIBLE = 'scratch-gui/smalruby-console/SET_VISIBLE';
@@ -32,9 +32,6 @@ const reducer = function (state, action) {
         case SHOW_KOSHIEN_STAGE:
             if (state.stageShown) return state;
             return { ...state, stageShown: true };
-        case CONSOLE_TOGGLE:
-            if (!state.stageShown) return state;
-            return { ...state, stageShown: false };
         case CONSOLE_SET_VISIBLE:
             if (action.visible || !action.koshienGame || !action.showStage || state.stageShown) return state;
             return { ...state, stageShown: true };

@@ -51,7 +51,7 @@ const shouldShowSmalrubyConsoleByDefault = ({
  * editing target changes (containers/ruby-tab.jsx). The editing target changes after a project is loaded (the
  * console comes back then), and when another sprite is chosen. With the koshien practice game, the Japanese
  * tab shows the console when it is opened only: the person may have brought the game back with its button or
- * `>_` (not hidden by the user, #4041), and choosing another sprite must not show the console over it (#4208).
+ * `>_`, and choosing another sprite must not show the console over it (#4208, #4435).
  * @param {object} state - The state of the editor.
  * @param {boolean} state.showsConsoleByDefault - `shouldShowSmalrubyConsoleByDefault` now.
  * @param {boolean} state.shownBefore - `shouldShowSmalrubyConsoleByDefault` the last time.
@@ -94,11 +94,13 @@ const loadSmalrubyConsoleExtension = (vm) => {
 
 /**
  * Show the stage again in place of the console (the Ruby tab). The next Japanese tab
- * shows the console again, even if the user hid it.
+ * shows the console again, even if the user hid it, except with the koshien practice game (#4435).
  * @param {Function} dispatch - The Redux dispatch.
+ * @param {object} [options] - The options.
+ * @param {boolean} [options.keepHiddenByUser] - Keep that the user hid the console (`resetSmalrubyConsole`).
  */
-const hideSmalrubyConsole = (dispatch) => {
-    dispatch(resetSmalrubyConsole());
+const hideSmalrubyConsole = (dispatch, options) => {
+    dispatch(resetSmalrubyConsole(options));
 };
 
 /**

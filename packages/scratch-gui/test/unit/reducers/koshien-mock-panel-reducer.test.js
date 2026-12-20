@@ -41,31 +41,49 @@ describe('koshien-mock-panel reducer', () => {
         expect(reducer(stage, showKoshienGame()).stageShown).toBe(false);
     });
 
-    test('the `>_` button brings the game back (the game comes first)', () => {
-        const stage = reducer(koshienMockPanelInitialState, showKoshienStage());
-        expect(reducer(stage, toggleSmalrubyConsole()).stageShown).toBe(false);
+    // the right column follows what the person did (#4435): `>_` does not choose between the game and the stage
+    test('the `>_` button keeps the game or the stage the person chose', () => {
+        const stage = reducer({ loaded: true, stageShown: false }, showKoshienStage());
+        expect(reducer(stage, toggleSmalrubyConsole())).toBe(stage);
+        const game = { loaded: true, stageShown: false };
+        expect(reducer(game, toggleSmalrubyConsole())).toBe(game);
+    });
+
+    test('closing the game, then the console shows the stage, not the game (#4435)', () => {
+        // the Japanese tab: the console, the button of the game, the strip under the game (the game closed)
+        let panel = reducer(koshienMockPanelInitialState, setKoshienLoaded(true));
+        let consoleState = { ...smalrubyConsoleInitialState, visible: true, shownByDefault: true };
+        panel = reducer(panel, showKoshienGame());
+        consoleState = consoleReducer(consoleState, showKoshienGame());
+        panel = reducer(panel, showKoshienStage());
+        // `>_` shows the console, `>_` closes it: the stage the person chose is back
+        panel = reducer(panel, toggleSmalrubyConsole());
+        consoleState = consoleReducer(consoleState, toggleSmalrubyConsole());
+        panel = reducer(panel, toggleSmalrubyConsole());
+        consoleState = consoleReducer(consoleState, toggleSmalrubyConsole());
+        const state = makeState({ koshien: panel, console: consoleState, tab: JAPANESE_TAB_INDEX });
+        expect(isKoshienColumnActive(state)).toBe(true);
+        expect(isKoshienGameInColumn(state)).toBe(false);
+        expect(consoleState).toMatchObject({ visible: false, hiddenByUser: true });
     });
 
     test('the strip under the console shows the stage, not the game (#4199)', () => {
-        // the strip showed the stage, then `>_` shows the console: the game comes first again
         let panel = reducer(koshienMockPanelInitialState, setKoshienLoaded(true));
-        panel = reducer(panel, showKoshienStage());
-        panel = reducer(panel, toggleSmalrubyConsole());
-        expect(panel.stageShown).toBe(false);
         // 「スプライトと背景を見る」 of the strip under the console: the console is closed for the stage and the sprites
         const action = setSmalrubyConsoleVisible(false, { koshienGame: true, showStage: true });
         panel = reducer(panel, action);
         expect(panel.stageShown).toBe(true);
         const consoleState = consoleReducer({ ...smalrubyConsoleInitialState, visible: true }, action);
-        expect(consoleState).toMatchObject({ visible: false, hiddenByUser: false });
+        // the person closed the console: the Japanese tab does not show it again (#4435)
+        expect(consoleState).toMatchObject({ visible: false, hiddenByUser: true });
         const state = makeState({ koshien: panel, console: consoleState });
         expect(isKoshienColumnActive(state)).toBe(true);
         expect(isKoshienGameInColumn(state)).toBe(false);
     });
 
-    test('closing the console with `>_` still brings the game back (#4041)', () => {
-        let panel = reducer({ loaded: true, stageShown: false }, toggleSmalrubyConsole({ koshienGame: true }));
-        panel = reducer(panel, toggleSmalrubyConsole({ koshienGame: true }));
+    test('closing the console with `>_` brings the game back when the game was in the column (#4041)', () => {
+        let panel = reducer({ loaded: true, stageShown: false }, toggleSmalrubyConsole());
+        panel = reducer(panel, toggleSmalrubyConsole());
         expect(panel.stageShown).toBe(false);
         const state = makeState({ koshien: panel });
         expect(isKoshienGameInColumn(state)).toBe(true);
@@ -91,8 +109,8 @@ describe('koshien-mock-panel reducer', () => {
 
     test('the button and the menu hide the console', () => {
         const shown = { ...smalrubyConsoleInitialState, visible: true };
-        // bringing the game back is not hiding the console: the Japanese tab shows it (#4041)
-        expect(consoleReducer(shown, showKoshienGame())).toMatchObject({ visible: false, hiddenByUser: false });
+        // the person chose the game over the console: the Japanese tab does not show the console again (#4435)
+        expect(consoleReducer(shown, showKoshienGame())).toMatchObject({ visible: false, hiddenByUser: true });
         // the console is hidden already: nothing changes (the Japanese tab may show it by default)
         expect(consoleReducer(smalrubyConsoleInitialState, showKoshienGame())).toBe(smalrubyConsoleInitialState);
     });

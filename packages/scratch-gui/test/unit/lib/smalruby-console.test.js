@@ -172,6 +172,13 @@ describe('hideSmalrubyConsole', () => {
         hideSmalrubyConsole(dispatch);
         expect(dispatch).toHaveBeenCalledWith(resetSmalrubyConsole());
     });
+
+    test('with the koshien practice game, keeps that the user hid the console (#4435)', () => {
+        const dispatch = jest.fn();
+        hideSmalrubyConsole(dispatch, { keepHiddenByUser: true });
+        expect(dispatch).toHaveBeenCalledWith(resetSmalrubyConsole({ keepHiddenByUser: true }));
+        expect(dispatch.mock.calls[0][0]).toMatchObject({ keepHiddenByUser: true });
+    });
 });
 
 describe('stageCanvasSize', () => {
