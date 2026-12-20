@@ -2631,6 +2631,7 @@ export default {
     'gui.rubyToolbar.stepLine': '1 ぎょうすすめる',
     'gui.rubyToolbar.stepLineTitle': '1 ぎょうだけじっこうしてとまる',
     'gui.dnclTraceTable.noChanges': 'あたいがかわったぎょうも、ひょうじしたぎょうもありませんでした。',
+    'gui.dnclTraceTable.noChangesYet': 'まだあたいがかわったぎょうも、ひょうじしたぎょうもありません。',
     'gui.dnclTraceTable.stale': 'プログラムがかわりました。もういちどじっこうするとひょうがあたらしくなります。',
     'gui.dnclTraceTable.truncated': 'じっこうがながいので、はじめのぶぶんだけをひょうにしました。',
     'gui.dnclTraceTable.legend':
@@ -2652,6 +2653,8 @@ export default {
     'gui.dnclTracePrediction.removeRow': '− ぎょうをへらす',
     'gui.dnclTracePrediction.toRun': 'つぎへ: じっこうする',
     'gui.dnclTracePrediction.runNote': 'ツールバーの ▶（じっこう）をおしましょう。じっこうしたら、てらしあわせます。',
+    'gui.dnclTracePrediction.runNoteStepping':
+        '「1 ぎょうすすめる」で 1 ぎょうずつ、「さいごまで」でのこりをじっこうします。おわったらてらしあわせます。',
     'gui.dnclTracePrediction.toCompare': 'よそうとてらしあわせる',
     'gui.dnclTracePrediction.noPrediction':
         'まだよそうがありません。さきに「よそうのひょうをつくる」をおしてかきましょう。',

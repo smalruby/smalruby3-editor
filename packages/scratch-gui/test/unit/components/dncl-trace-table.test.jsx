@@ -112,6 +112,23 @@ describe('DnclTraceTable', () => {
         expect(container.querySelector('table')).toBeNull();
     });
 
+    test('while the program runs or waits after a line, says no line changed a value yet', () => {
+        const empty = { ...table, rows: [] };
+        const { getByTestId } = renderTable({
+            trace: { table: empty, stale: false, truncated: false, running: true },
+        });
+        expect(getByTestId('dncl-trace-empty')).toHaveTextContent('まだ値が変わった行も、表示した行もありません。');
+        expect(getByTestId('dncl-trace-empty')).not.toHaveTextContent('ありませんでした');
+    });
+
+    test('after a run that changed nothing, says so in the past', () => {
+        const empty = { ...table, rows: [] };
+        const { getByTestId } = renderTable({
+            trace: { table: empty, stale: false, truncated: false, running: false },
+        });
+        expect(getByTestId('dncl-trace-empty')).toHaveTextContent('値が変わった行も、表示した行もありませんでした。');
+    });
+
     test('after the program was changed, says the table is of the last run', () => {
         const { getByTestId } = renderTable({ trace: { table, stale: true, truncated: false } });
         expect(getByTestId('dncl-trace-stale')).toHaveTextContent('プログラムが変わりました');
