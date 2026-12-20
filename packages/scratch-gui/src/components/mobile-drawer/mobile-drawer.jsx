@@ -830,19 +830,6 @@ const MobileDrawerComponent = ({
                                     <FormattedMessage {...textbookSettingsMessages.resetDisplay} />
                                 </button>
                             </li>
-                            {/* クラス管理 */}
-                            {classroomEnabled && (
-                                <li>
-                                    <button
-                                        type="button"
-                                        className={classNames(styles.menuItem, styles.indented)}
-                                        onClick={handleClickClassroomManagement}
-                                        data-testid="mobile-drawer-classroom-management"
-                                    >
-                                        <FormattedMessage {...messages.settingsClassManagement} />
-                                    </button>
-                                </li>
-                            )}
                             {/* ルビー */}
                             <li>
                                 {renderToggle(
@@ -871,6 +858,19 @@ const MobileDrawerComponent = ({
                                         </button>
                                     </li>
                                 ))}
+                            {/* クラス管理（先生がいちばんよく使うので、PC の設定のメニューと同じくいちばん下） */}
+                            {classroomEnabled && (
+                                <li>
+                                    <button
+                                        type="button"
+                                        className={classNames(styles.menuItem, styles.indented)}
+                                        onClick={handleClickClassroomManagement}
+                                        data-testid="mobile-drawer-classroom-management"
+                                    >
+                                        <FormattedMessage {...messages.settingsClassManagement} />
+                                    </button>
+                                </li>
+                            )}
                         </>
                     )}
 

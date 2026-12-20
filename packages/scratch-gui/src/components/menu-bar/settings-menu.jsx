@@ -246,37 +246,12 @@ const SettingsMenu = ({
                     {/* === Smalruby: Start of settings menu order === */}
                     {/*
                      * 使う人で分けて並べる（docs/design-system/textbook-layout.md の「設定のメニューの並び」）:
-                     * 生徒が使うもの → 便利な機能 → 先生が使うもの → いま使っていないもの。
+                     * 生徒が使うもの → 便利な機能 → いま使っていないもの → クラス管理（いちばん下）。
                      */}
                     <TextbookJoinItem onRequestClose={onRequestClose} />
                 </MenuSection>
                 <MenuSection>
                     <TextbookSettingsItems onRequestClose={onRequestClose} />
-                </MenuSection>
-                <MenuSection>
-                    {/* === Smalruby: Start of classroom management menu === */}
-                    {isClassroomConfigured() && (
-                        <MenuItem
-                            analyticsId="settings_classroom_management"
-                            onClick={onOpenTeacherModal}
-                        >
-                            <div
-                                className={styles.option}
-                                data-testid="settings-classroom-management"
-                            >
-                                <img
-                                    className={styles.icon}
-                                    src={googleClassroomIcon}
-                                />
-                                <FormattedMessage
-                                    defaultMessage="Class Management..."
-                                    description="Class management menu item"
-                                    id="gui.menuBar.classroomManagement"
-                                />
-                            </div>
-                        </MenuItem>
-                    )}
-                    {/* === Smalruby: End of classroom management menu === */}
                 </MenuSection>
                 <MenuSection>
                     {/* === Smalruby: Start of ruby version menu === */}
@@ -314,8 +289,37 @@ const SettingsMenu = ({
                         </div>
                     </MenuItem>
                     {/* === Smalruby: End of block display menu === */}
-                    {/* === Smalruby: End of settings menu order === */}
                 </MenuSection>
+                {/*
+                 * クラス管理... は先生がいちばんよく使う項目なので、メニューの途中ではなく、いつも同じ所（いちばん下）に置く。
+                 * クラス管理が使えない環境では、区切りの線ごと出さない。
+                 */}
+                {/* === Smalruby: Start of classroom management menu === */}
+                {isClassroomConfigured() && (
+                    <MenuSection>
+                        <MenuItem
+                            analyticsId="settings_classroom_management"
+                            onClick={onOpenTeacherModal}
+                        >
+                            <div
+                                className={styles.option}
+                                data-testid="settings-classroom-management"
+                            >
+                                <img
+                                    className={styles.icon}
+                                    src={googleClassroomIcon}
+                                />
+                                <FormattedMessage
+                                    defaultMessage="Class Management..."
+                                    description="Class management menu item"
+                                    id="gui.menuBar.classroomManagement"
+                                />
+                            </div>
+                        </MenuItem>
+                    </MenuSection>
+                )}
+                {/* === Smalruby: End of classroom management menu === */}
+                {/* === Smalruby: End of settings menu order === */}
             </MenuBarMenu>
         </div>
     );
