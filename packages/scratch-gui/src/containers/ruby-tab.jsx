@@ -928,11 +928,13 @@ const RubyTab = (props) => {
     // On a phone held sideways, the trace beside the editor starts with the command list closed, so the
     // lines of the program stay readable in the half-wide editor; the switch opens it again. Not
     // remembered, so a wide screen keeps the list as it was (docs/design-system/code-tab.md).
+    // The trace stays shown in the write mode too (docs/dncl/design.md の「出し入れ」).
+    const traceShown = dnclMode && runCountsShown;
     useEffect(() => {
-        if (startsClosedBesideTrace({ narrowScreen, traceShown: dnclMode && runCountsShown })) {
+        if (startsClosedBesideTrace({ narrowScreen, traceShown })) {
             setCommandListOpen(false);
         }
-    }, [narrowScreen, dnclMode, runCountsShown]);
+    }, [narrowScreen, traceShown]);
 
     const handleInsertCommand = useCallback(
         (command) => {
@@ -2770,8 +2772,6 @@ const RubyTab = (props) => {
     // --- Render ---
 
     const { code, fontSize } = rubyCode;
-    // The trace stays shown in the write mode too (docs/dncl/design.md の「出し入れ」).
-    const traceShown = dnclMode && runCountsShown;
 
     return (
         <>

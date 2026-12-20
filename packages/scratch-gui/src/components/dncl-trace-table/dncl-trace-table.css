@@ -298,12 +298,8 @@
     }
 
     /* The trace is half the width of the screen: the table is written smaller (0.85) so more of its
-       columns fit, and the rest scrolls inside the panel. */
+       columns fit; the rest scrolls inside the panel (.scroller). */
     .table {
         font-size: 11px;
-    }
-
-    .scroller {
-        max-width: 100%;
     }
 }
