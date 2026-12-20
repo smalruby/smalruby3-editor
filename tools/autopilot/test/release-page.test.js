@@ -384,6 +384,13 @@ test('draftReleasePageData: 題が変わった決定待ちは、前の答えで�
     assert.equal(d.prefill.decisions.D1, undefined);
 });
 
+test('applyPreviousDecisionAnswers: 題の無い前の答えは、番号だけで当てない（#4564）', () => {
+    const decisions = [{ id: 'D1', title: '添字の始まり' }];
+    const prev = { lastRound: 2, decisions: { D1: { round: 2, title: '', choice: 'recommended', alternative: '', note: '' } } };
+    assert.deepEqual(rp.applyPreviousDecisionAnswers(decisions, prev), {});
+    assert.equal(decisions[0].answeredRound, null);
+});
+
 test('draftReleasePageData: 人間が解決済みにした観点は、引き継ぎの印と解決済みの答えで埋める（#4564）', () => {
     const d = rp.draftReleasePageData({ epic: 10, comments: humanRoundsFixture() });
     const r1 = d.points.find((p) => p.id === 'R1');

@@ -683,6 +683,26 @@ test('previousHumanAnswers: 前の人間の回の観点の答え・決定待ち�
     assert.deepEqual(rc.previousHumanAnswers(comments, 3).rounds, [2]);
 });
 
+test('previousHumanAnswers: あとの人間の回で解決済みを外した観点は、解決済みに入れない（#4564）', () => {
+    const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
+    const ai = rc.renderReleaseReviewComment({ round: 1, results: [{ id: 'R1', verdict: 'ok' }], comment: '', source: 'ai' });
+    const check = (n, titles) => [rc.releaseCheckMarker(n), ...titles.map((t, i) => `### R${i + 1}. ${t}\n- OK: x`)].join('\n');
+    const review = (n, results) => rc.renderReleaseReviewComment({ round: n, results, comment: '', source: 'page' });
+    const comments = [
+        rc.releaseCheckMarker(1), ai, rc.releaseResultMarker(1),
+        check(2, ['例題', '行番号']),
+        review(2, [{ id: 'R1', verdict: 'ok', note: '', resolved: true }, { id: 'R2', verdict: 'ok', note: '', resolved: true }]),
+        rc.releaseResultMarker(2),
+        // round 3 では観点の番号が入れかわり、人間は「例題」の解決済みを外した（OK のまま）
+        check(3, ['行番号', '例題']),
+        review(3, [{ id: 'R1', verdict: 'ok', note: '', resolved: true }, { id: 'R2', verdict: 'ok', note: 'もう一度見たい' }]),
+        rc.releaseResultMarker(3),
+        check(4, ['通し']),
+    ].map((body, i) => ({ id: i + 1, body, user: bot }));
+    const p = rc.previousHumanAnswers(comments, 4);
+    assert.deepEqual(p.resolved.map((x) => [x.round, x.id, x.title]), [[3, 'R1', '行番号']], 'いちばん新しい答えが勝つ（題で見る）');
+});
+
 test('carryOverProblems: 解決済みの観点を引き継いでいない・答え済みの決定待ちを観点で聞き直している（#4564）', () => {
     const prev = {
         lastRound: 5,

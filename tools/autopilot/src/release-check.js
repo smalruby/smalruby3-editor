@@ -944,7 +944,8 @@ function parseReleaseReview(body) {
  * （モニター・確認ページ。AI の回の結果は入れない）を round の順に読む。同じ round に結果が 2 つあれば新しいほう。
  * - `decisions`: 決定待ちの番号ごとの、いちばん新しい答え（確認ページの初めの値にする・{@link draftReleasePageData}）
  * - `points`: 観点ごとの答え（題はその round の観点のコメントから）。worker は観点の本文を書く前に、`note` で決まった小問を読む
- * - `resolved`: 人間が「解決済み・次から聞かない」にした観点。次の round では {@link carryOverLine} の `resolved` で引き継ぐ
+ * - `resolved`: 人間が「解決済み・次から聞かない」にした観点（観点の題ごとに、いちばん新しい人間の答えで決める。
+ *   あとの round で解決済みを外したものは入れない）。次の round では {@link carryOverLine} の `resolved` で引き継ぐ
  * @param {Array<object>} comments トラッカーの会話コメント
  * @param {number} round いまの round
  * @returns {{rounds:number[], lastRound:(number|null),
@@ -974,7 +975,6 @@ function previousHumanAnswers(comments, round) {
             const p = { round: r, id: x.id, title: titles.get(x.id) || '', verdict: String(x.verdict || ''), note: String(x.note || ''),
                 resolved: x.resolved === true && x.verdict === 'ok' };
             out.points.push(p);
-            if (p.resolved) out.resolved.push({ round: r, id: p.id, title: p.title, note: p.note });
         }
         for (const d of review.decisions || []) {
             if (!d || typeof d.id !== 'string' || !/^D\d+$/.test(d.id) || !DECISION_CHOICES.includes(d.choice)) continue;
@@ -982,6 +982,12 @@ function previousHumanAnswers(comments, round) {
                 alternative: String(d.alternative || ''), note: String(d.note || '') };
         }
     }
+    // 解決済みは、観点ごと（題で見る。題が無ければ番号）にいちばん新しい人間の答えで決める。
+    // あとの round で人間が「解決済み」を外したら、前の round の解決済みを残さない
+    const latest = new Map();
+    for (const p of out.points) latest.set(p.title ? `t:${p.title.replace(/\s+/g, ' ').trim()}` : `r${p.round}:${p.id}`, p);
+    for (const p of latest.values()) if (p.resolved) out.resolved.push({ round: p.round, id: p.id, title: p.title, note: p.note });
+    out.resolved.sort((a, b) => a.round - b.round || Number(a.id.slice(1)) - Number(b.id.slice(1)));
     return out;
 }
 

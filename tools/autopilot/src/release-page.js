@@ -213,7 +213,8 @@ function carriedOverAnswers(points, personaRound) {
 
 /**
  * 前の人間の回の決定待ちの答えを、いまの決定待ちに当てる（純粋関数・#4564）。番号（D<n>）は EPIC のまとめコメントの並びで
- * 振るので、題が同じときだけ当てる（まとめコメントが書き直されて番号がずれたものを、別の決定待ちの答えで埋めない）。
+ * 振るので、題が同じときだけ当てる（まとめコメントが書き直されて番号がずれたものを、別の決定待ちの答えで埋めない。
+ * 題の無い答えは番号だけでは当てない）。
  * 当てたものは `answeredRound` に round を書き、初めの値（`prefill`）にする。前の人間の回があって答えが無いものは
  * `isNew`（その round のあとに増えた決定待ち）。
  * @param {Array<{id:string, title:string}>} decisions
@@ -224,7 +225,7 @@ function applyPreviousDecisionAnswers(decisions, prev) {
     const prefill = {};
     for (const d of decisions) {
         const a = prev && prev.decisions ? prev.decisions[d.id] : null;
-        const same = a && (!a.title || a.title.replace(/\s+/g, ' ').trim() === String(d.title || '').replace(/\s+/g, ' ').trim());
+        const same = Boolean(a && a.title && a.title.replace(/\s+/g, ' ').trim() === String(d.title || '').replace(/\s+/g, ' ').trim());
         d.answeredRound = same ? a.round : null;
         d.isNew = !same && Boolean(prev && Number.isInteger(prev.lastRound));
         if (same) prefill[d.id] = { choice: a.choice, alternative: a.choice === 'alternative' ? a.alternative : '', note: a.note };
