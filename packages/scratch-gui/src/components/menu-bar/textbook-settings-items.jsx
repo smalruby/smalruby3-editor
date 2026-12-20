@@ -98,7 +98,11 @@ const TextbookSettingsItems = ({
 
     return (
         <>
-            <MenuItem closeOnClick={!handyFeaturesLocked} onClick={handleToggle}>
+            <MenuItem
+                analyticsId="settings_handy_features"
+                closeOnClick={!handyFeaturesLocked}
+                onClick={handleToggle}
+            >
                 <div
                     className={styles.option}
                     data-testid="settings-handy-features"
@@ -114,7 +118,7 @@ const TextbookSettingsItems = ({
                 </div>
             </MenuItem>
             {isClassroomConfigured() && !classroomUsed && (
-                <MenuItem onClick={handleJoin}>
+                <MenuItem analyticsId="settings_join_classroom" onClick={handleJoin}>
                     <div className={styles.option} data-testid="settings-join-classroom">
                         <CheckSlot />
                         <FormattedMessage
@@ -125,7 +129,7 @@ const TextbookSettingsItems = ({
                     </div>
                 </MenuItem>
             )}
-            <MenuItem onClick={handleReset}>
+            <MenuItem analyticsId="settings_reset_display" onClick={handleReset}>
                 <div className={styles.option} data-testid="settings-reset-display">
                     <CheckSlot />
                     <FormattedMessage

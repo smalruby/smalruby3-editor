@@ -122,6 +122,31 @@ upstream ではチュートリアルとデバッグはメニューバーのボ�
 - 授業の時間に出さない理由: クラスに参加していない生徒も、教科書の画面を見ながら操作している。ロゴと吹き出しが教科書と違って見え、
   押して読み直すと作りかけの作品が消える（[`docs/design-system/textbook-layout.md`](../design-system/textbook-layout.md)）。
 
+## GA の計測（メニューの項目を押した数）
+
+「?」と、メニューバーのメニュー（設定・ファイル・編集・レッスン・クラス）の全部の項目について、押した数を GA4 で測る。
+数を見て、使われていない項目をあとで消す（消す基準は人間が決める・[`docs/design-system/textbook-layout.md`](../design-system/textbook-layout.md)）。
+仕組みと GTM・GA4 の設定は [`docs/analytics/README.md`](../analytics/README.md)。
+
+- イベント名（category）は `menu_item`。`action` は項目の決まった名前（`<メニュー>_<項目>`）、`label` はメニューの名前。追加の項目は送らない。
+- 決めた名前（`lib/menu-item-analytics.js` の `MENU_ITEMS`）のほかは送らない。作品名・選んだ言語やテーマなどの値は送らない。
+- 押せないとき（「復元」に戻すものが無い・「Google ドライブに直接保存」でつながったファイルが無い・バックパックに中身があるときの「便利な機能を使ってみる」）も、押した数として数える。
+- サブメニュー（言語・テーマ・カラーモード・ルビー・表示モード）は、どれかを選んだときに数える。開いただけでは数えない。メニューを開いただけ（「ファイル」を押した）も数えない。
+- 先生がクラス管理にログインしているあいだは送らない（授業の準備で数がゆがむため）。そのため、先生用の「クラス管理」メニューの項目は数えない。
+- 参加中の「提出する」は、生徒の計測（`classroom_student` の `submit_open`・[`docs/classroom/ui-ux.md`](../classroom/ui-ux.md)）が数えているので、ここでは数えない。
+- スマホの画面（`MobileGui`）のドロワーは数えない（PC・iPad のメニューバーだけ）。
+
+| メニュー（`label`） | 項目（`action`） |
+|---|---|
+| `help`（「?」） | `help_tutorials`・`help_debug`・`help_bug_report`・`help_feedback`・`help_welcome`・`help_about`・`help_privacy`・`help_version` |
+| `settings` | `settings_language`・`settings_theme`・`settings_color_mode`・`settings_ruby_version`・`settings_display_mode`・`settings_block_display`・`settings_classroom_management`・`settings_handy_features`・`settings_join_classroom`・`settings_reset_display` |
+| `file` | `file_new`・`file_save_now`・`file_save_as_copy`・`file_remix`・`file_load_from_computer`・`file_save_to_computer`・`file_load_from_scratch`・`file_load_from_google_drive`・`file_save_directly_to_google_drive`・`file_save_copy_to_google_drive` |
+| `edit` | `edit_restore`・`edit_turbo_mode`・`edit_generate_ruby_from_code` |
+| `lessons` | `lessons_open`（「レッスン」のボタン。メニューは無く、押すとレッスン表が開く） |
+| `classroom` | `classroom_open`（「クラス」のボタン。押すとクラスの画面が開く） |
+
+項目を足す・消すときは、`MENU_ITEMS` とこの表を直し、その `MenuItem` に `analyticsId` を付ける（付けない項目は数えない）。
+
 ## 主要ファイル
 
 ### scratch-gui
@@ -131,6 +156,7 @@ upstream ではチュートリアルとデバッグはメニューバーのボ�
 | `packages/scratch-gui/src/components/menu-bar/menu-bar.jsx` | メニューバー本体（Smalruby マーカー多数）|
 | `packages/scratch-gui/src/components/menu-bar/menu-bar.css` | スタイル（mobile-ui 用 `max-height: 800px` 圧縮も含む）|
 | `packages/scratch-gui/src/components/menu-bar/settings-menu.jsx` | 設定メニュー（Smalruby のクラスルーム管理を含む）|
+| `packages/scratch-gui/src/lib/menu-item-analytics.js` | メニューの項目を押した数の計測（`menu_item`。項目の名前の一覧 `MENU_ITEMS`・`trackMenuItem`・先生のログイン中かを渡す `MenuItemAnalyticsContext`）|
 | `packages/scratch-gui/src/containers/menu-bar-hoc.jsx` | メニューバー HOC（「?」メニューのチュートリアル項目用 `onOpenTipsLibrary`、「レッスン」ボタン用 `onOpenLessonsLibrary` / `lessonModeActive` を供給）|
 | `packages/scratch-gui/src/components/gui/gui.jsx` | 「?」メニューの「スモウルビーについて」「ウェルカムをもう一度見る」「不具合を報告」の定義（about menu マーカー）|
 | `packages/scratch-gui/src/lib/help-menu.js` | 「?」メニューの並びと区切り（`HELP_MENU_SECTIONS`）・バージョンの表示（`shortVersion`）|
