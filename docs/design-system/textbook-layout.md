@@ -148,6 +148,8 @@ URL の `?features=handy` で開いたときは、上の表より優先して入
     `lib/dncl/dncl-project-mark.js` の `JAPANESE_MODE_STORAGE_KEY`・`hasJapaneseModeMark` と同じ値・同じ判定。
     両方が別々に作られているあいだの重なりなので、後から develop に入る側が、`dncl-project-mark.js` の
     `hasJapaneseModeMark`・`JAPANESE_MODE_STORAGE_KEY` を使う形に 1 つにまとめる（`japanese-tab-lock.js` の定数と判定を消す）。
+    `projectMadeInJapanese` は VM を、`hasJapaneseModeMark` は VM の runtime を受け取るので、`hasJapaneseModeMark(vm && vm.runtime)` のように呼ぶ
+    （名前だけ置きかえると印をいつも読めなくなる）。下の「読み書きする所」の表の `lib/japanese-tab-lock.js` の行も直す。
 - ページを日本語のタブで開いたとき（`?tab=japanese`）と、レッスンのあいだは抜けない（日本語で書くつもりで開いているため）。
   日本語のタブを開いて日本語に直し終わる前に離れたときも、抜けない（何もしていないかを決める前のため）。
 
