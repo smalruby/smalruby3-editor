@@ -76,4 +76,21 @@ smalrubyConsole_print(TEXT: smalrubyConsole_tableColumns(LIST: smalrubyConsole_m
 @点数 = [[0, 0]]
 console.puts(@点数[0].length)`,
     },
+    {
+        name: 'the row and the column of variables',
+        blocks: `smalrubyConsole_makeTable(LIST: smalrubyConsole_menu_lists(lists = "点数"), COLUMNS: 2)
+smalrubyConsole_setTableItem(LIST: smalrubyConsole_menu_lists(lists = "点数"), ROW: data_variable(VARIABLE = @i), COLUMN: data_variable(VARIABLE = @j), VALUE: "5")`,
+        ruby: `
+@点数 = [[0, 0]]
+@点数[@i - 1][@j - 1] = 5`,
+    },
+    {
+        name: 'a list that is not a table keeps the letter of an item',
+        blocks: `data_deletealloflist(LIST = @a) #"@ruby:array:literal:1"
+data_addtolist(LIST = @a, ITEM: "abc") #"@ruby:array:literal:element"
+smalrubyConsole_print(TEXT: operator_letter_of(STRING: data_itemoflist(LIST = @a, INDEX: operator_add(NUM1: 0, NUM2: 1) #"@ruby:array:index"), LETTER: 2))`,
+        ruby: `
+@a = ["abc"]
+console.puts(@a[0][1])`,
+    },
 ]);

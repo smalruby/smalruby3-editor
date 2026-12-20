@@ -100,11 +100,27 @@ describe('RubyToBlocksConverter/Analysis', () => {
                 hash: false,
                 string: true,
                 notString: false,
+                table: false,
             });
             expect(analysis.variables.uses['@b'].list).toBe(true);
             expect(analysis.variables.uses['@c'].hash).toBe(true);
             expect(analysis.variables.rubyNames).toEqual(['@a', '@b', '@c']);
             expect(analysis.variables.firstUses['@a'].scalar.line).toBe(4);
+        });
+
+        test('marks a list read as a table of the console (#3675)', () => {
+            const analysis = analyzeRuby(dedent`
+                @a = [[0, 0, 0]]
+                $b[0][1] = 5
+                @c = [1, 2]
+                puts(@c[0][1])
+                d = [[0]]
+            `);
+            expect(analysis.variables.uses['@a']).toMatchObject({ list: true, table: true });
+            expect(analysis.variables.uses.$b).toMatchObject({ list: true, table: true });
+            expect(analysis.variables.uses['@c']).toMatchObject({ list: true, table: false });
+            // The generator writes a table of an instance or a global list only.
+            expect(analysis.variables.uses.d.table).toBe(false);
         });
 
         test('reports one `@a` used as both a variable and a list', () => {

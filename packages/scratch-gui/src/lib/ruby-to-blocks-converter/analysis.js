@@ -56,8 +56,16 @@ const MULTI_WRITE_TARGET_SCOPES = {
 // The values of a multiple assignment that becomes one assignment for each variable: literals only,
 // so that setting the variables one by one is the same as setting them together.
 const MULTI_WRITE_LITERAL_TYPES = new Set(['IntegerNode', 'FloatNode', 'StringNode', 'TrueNode', 'FalseNode']);
-// How the code uses a name. `string` / `notString`: set to a String / to another value.
-const EMPTY_USE = Object.freeze({ list: false, scalar: false, hash: false, string: false, notString: false });
+// How the code uses a name. `string` / `notString`: set to a String / to another value. `table`: an
+// instance or a global list read as a table of the console (`@a = [[0, 0]]` or `@a[i][j] = v`, #3675).
+const EMPTY_USE = Object.freeze({
+    list: false,
+    scalar: false,
+    hash: false,
+    string: false,
+    notString: false,
+    table: false,
+});
 
 // Where a call is counted as a call whose value is used (see `procedures`): the places that the
 // conversion visits as values.
@@ -105,6 +113,29 @@ const lineFinderOf = (source) => {
         }
         return low + 1;
     };
+};
+
+/**
+ * Whether a prism node is an array of one array (`[[0, 0, 0]]`): the Ruby of "make a table" (#3675).
+ * @param {?object} node - The prism node of the value.
+ * @returns {boolean} true if the value is one row of a table.
+ */
+const isTableLiteral = (node) =>
+    nodeTypeName(node) === 'ArrayNode' && node.elements.length === 1 && nodeTypeName(node.elements[0]) === 'ArrayNode';
+
+/**
+ * The instance or global variable of a table that `@a[i][j] = v` sets (#3675).
+ * @param {object} node - A CallNode.
+ * @returns {?object} The read of the variable (`@a`), or null.
+ */
+const tableOfItemWrite = (node) => {
+    if (String(node.name) !== '[]=') return null;
+    const row = node.receiver;
+    if (nodeTypeName(row) !== 'CallNode' || String(row.name) !== '[]' || row.block) return null;
+    const rowArgs = row.arguments_ ? row.arguments_.arguments_ : [];
+    if (rowArgs.length !== 1) return null;
+    const type = nodeTypeName(row.receiver);
+    return type === 'InstanceVariableReadNode' || type === 'GlobalVariableReadNode' ? row.receiver : null;
 };
 
 /**
@@ -287,6 +318,7 @@ const variableCollector = (lineOf) => {
             const valueType = nodeTypeName(node.value);
             if (valueType === 'ArrayNode') {
                 mark(node.name, 'list', unit, node);
+                if (type !== 'LocalVariableWriteNode' && isTableLiteral(node.value)) mark(node.name, 'table', unit);
             } else if (valueType === 'HashNode') {
                 mark(node.name, 'hash', unit);
             } else {
@@ -298,6 +330,10 @@ const variableCollector = (lineOf) => {
                 mark(target.name, 'scalar', unit, target);
                 mark(target.name, isStringValueNode(value) ? 'string' : 'notString', unit);
             });
+        } else if (type === 'CallNode' && tableOfItemWrite(node)) {
+            const table = tableOfItemWrite(node);
+            mark(table.name, 'list', unit, table);
+            mark(table.name, 'table', unit);
         } else if (
             type === 'CallNode' &&
             LIST_ONLY_METHODS.has(String(node.name)) &&
@@ -624,7 +660,7 @@ const classCollector = (lineOf) => {
  * conversion needs. The result is frozen (the conversion must not change it).
  *
  * - `variables`: how the code uses each Ruby name (`@a` / `$a` / `a`): `uses[name]` is
- *   `{list, scalar, hash, string, notString}`; `firstUses[name]` is the earliest line (and node)
+ *   `{list, scalar, hash, string, notString, table}`; `firstUses[name]` is the earliest line (and node)
  *   where an instance or a global variable is used as a list / a scalar; `rubyNames` the names of
  *   the instance and global variables that the code reads or sets.
  * - `locals`: the units of local variables: `unitOfNode` (the node that starts a unit -> its id),
