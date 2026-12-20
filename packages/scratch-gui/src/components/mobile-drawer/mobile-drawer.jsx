@@ -865,7 +865,6 @@ const MobileDrawerComponent = ({
                                     onClick={handleClickResetDisplay}
                                     data-testid="mobile-drawer-reset-display"
                                 >
-                                    <span className={styles.localeCheck} aria-hidden="true" />
                                     <FormattedMessage {...textbookSettingsMessages.resetDisplay} />
                                 </button>
                             </li>

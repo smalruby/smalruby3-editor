@@ -90,6 +90,9 @@ URL の `?features=handy` で開いたときは、上の表より優先して入
   スマホのドロワーも同じものを使う。ドロワーでは「設定」の中（クラス管理の下）に「便利な機能を使ってみる」（入は ✓）と
   「表示を最初に戻す」を並べ、押せないあいだは同じく不透明度 0.5・`aria-disabled` にする。押したらドロワーを閉じて、変わった画面を見せる。
 
+  ![スマホのドロワーの設定（便利な機能が入）](screenshots/0105-mobile-drawer-handy-features.png)
+  ![バックパックに中身があるあいだのスマホのドロワー](screenshots/0106-mobile-drawer-handy-features-locked.png)
+
 | 読み書きする所 | `smalruby:handyFeatures` | `smalrubyBackpack` |
 |---|---|---|
 | `reducers/textbook-layout.js`（始めの状態・`SET_HANDY_FEATURES`・`SET_BACKPACK_HAS_CONTENTS`） | 読む・書く | 読む |
