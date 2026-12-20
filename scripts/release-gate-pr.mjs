@@ -87,6 +87,12 @@ export const summaryMarkdown = decision => {
         '',
         `${decision.reason}。`,
         '',
+        ...(decision.filesIncomplete ? [
+            '**ファイルが多すぎて全部を読めなかったので、授業の時間には出さない側にした**（読めたファイル / PR のファイル: ' +
+                `${decision.filesIncomplete.listed} / ${decision.filesIncomplete.changed}。` +
+                'GitHub は PR のファイルを 3000 までしか返さない）。下の分類は、読めたファイルだけで決めたもの。',
+            ''
+        ] : []),
         '「いま出してよいか」は、このチェックが動いた時刻での判断です。マージする時刻には、もう一度見てください。'
     ];
     // Only the files that decided the category are listed (none for A).

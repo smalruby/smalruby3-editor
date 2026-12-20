@@ -395,10 +395,24 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          node --test scripts/release-gate.test.mjs > /dev/null
-          window="$(node scripts/release-gate.mjs --window)"
+          # 判定できないときは、出す側に倒さずに失敗で終える。理由をログと要約に出す（毎時くり返して
+          # 落ちても、授業の時間の push の要約は「定期実行で出す」と書くので、黙って止まると気づけない・#4545）。
+          stop() {
+            why="定期実行の判定を止めた。$1。本番は develop より古いままかもしれない。"
+            echo "::error::${why}"
+            printf '### 本番へ出す時間（定期実行）\n\n%s\n' "${why}" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+          if ! node --test scripts/release-gate.test.mjs > "${RUNNER_TEMP}/release-gate-test.log" 2>&1; then
+            grep -E '^(not ok|✖)' "${RUNNER_TEMP}/release-gate-test.log" || true
+            tail -n 80 "${RUNNER_TEMP}/release-gate-test.log"
+            stop "scripts/release-gate.test.mjs が落ちた（落ちたテストは上のログ）"
+          fi
+          window="$(node scripts/release-gate.mjs --window)" || stop "scripts/release-gate.mjs --window が失敗した"
+          class_hours="$(jq -r '.classHours | if type == "boolean" then tostring else error("no classHours") end' \
+            <<< "${window}")" || stop "scripts/release-gate.mjs --window の出力（classHours）を読めなかった"
           build=false
-          if [ "$(jq -r .classHours <<< "${window}")" = true ]; then
+          if [ "${class_hours}" = true ]; then
             why="授業の時間（$(jq -r .classHoursSetting <<< "${window}")）なので、何もしない"
           else
             prod="$(curl -fsS --max-time 30 "${SITE_URL}/version.json?t=$(date +%s)" | jq -r '.commitId // ""')" || prod=""
@@ -415,7 +429,10 @@ jobs:
               files="$(git diff --name-only --no-renames "${prod}" "${HEAD_SHA}")"
               if [ -z "${files}" ]; then
                 why="本番（${prod:0:10}）と develop の最新に、ファイルの違いがない"
-              elif [ "$(printf '%s\n' "${files}" | node scripts/release-gate.mjs | jq -r .category)" = C ]; then
+              elif ! category="$(printf '%s\n' "${files}" | node scripts/release-gate.mjs \
+                | jq -r '.category | if type == "string" then . else error("no category") end')"; then
+                stop "本番（${prod:0:10}）のあとの変更を scripts/release-gate.mjs で分けられなかった"
+              elif [ "${category}" = C ]; then
                 build=true
                 why="本番（${prod:0:10}）のあとに、エディタが変わる変更がある。授業の時間の外なので、develop の最新（${HEAD_SHA:0:10}）を出す"
               else
@@ -543,10 +560,16 @@ jobs:
           FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_during_class_hours }}
         run: |
           set -euo pipefail
+          # 読めない値で「授業の時間の外」に倒さない（出さずに失敗で終える・#4545）
           window="$(node scripts/release-gate.mjs --window)"
+          if ! class_hours="$(jq -r '.classHours | if type == "boolean" then tostring else error("no classHours") end' \
+            <<< "${window}")"; then
+            echo "::error::scripts/release-gate.mjs --window の出力（classHours）を読めなかったので、本番へ出さなかった。"
+            exit 1
+          fi
           setting="$(jq -r .classHoursSetting <<< "${window}")"
           deploy=true
-          if [ "$(jq -r .classHours <<< "${window}")" != true ]; then
+          if [ "${class_hours}" != true ]; then
             why="授業の時間（${setting}）の外なので、本番へ出す。"
           elif [ "${FORCE}" = true ]; then
             why="授業の時間（${setting}）だが、手動の起動（deploy_during_class_hours）なので本番へ出す。"

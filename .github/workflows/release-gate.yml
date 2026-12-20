@@ -39,15 +39,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+        # GitHub は PR のファイルを 3000 までしか返さない。読めた数（前の名前を除く）を数えて Classify に渡し、
+        # PR の changed_files より少なければ、分類を授業の時間には出さない側にする（#4545）。
         run: |
-          gh api --paginate "repos/$REPO/pulls/$PR/files" \
-            --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/changed-files.txt"
-          wc -l < "$RUNNER_TEMP/changed-files.txt"
+          gh api --paginate "repos/$REPO/pulls/$PR/files" > "$RUNNER_TEMP/pr-files.json"
+          jq -r -s 'add // [] | .[] | .filename, (.previous_filename // empty)' \
+            "$RUNNER_TEMP/pr-files.json" > "$RUNNER_TEMP/changed-files.txt"
+          jq -s 'add // [] | length' "$RUNNER_TEMP/pr-files.json" > "$RUNNER_TEMP/listed-files.txt"
+          echo "listed: $(cat "$RUNNER_TEMP/listed-files.txt") / changed_files: ${CHANGED_FILES}"
       - name: Classify
         env:
           CLASS_HOURS: ${{ vars.CLASS_HOURS }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
         run: |
-          node scripts/release-gate.mjs < "$RUNNER_TEMP/changed-files.txt" > "$RUNNER_TEMP/decision.json"
+          node scripts/release-gate.mjs --listed-files "$(cat "$RUNNER_TEMP/listed-files.txt")" --changed-files "${CHANGED_FILES}" \
+            < "$RUNNER_TEMP/changed-files.txt" > "$RUNNER_TEMP/decision.json"
           node scripts/release-gate-pr.mjs summary < "$RUNNER_TEMP/decision.json" >> "$GITHUB_STEP_SUMMARY"
           node scripts/release-gate-pr.mjs labels < "$RUNNER_TEMP/decision.json" > "$RUNNER_TEMP/labels.json"
           cat "$RUNNER_TEMP/decision.json"

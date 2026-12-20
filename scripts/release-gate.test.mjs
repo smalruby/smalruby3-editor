@@ -405,3 +405,261 @@ test('deploy-infra-stg.yml select stops instead of dropping a held PR when the f
     assert.match(job, /pr_files="\$\(gh api --paginate "repos\/\$\{REPO\}\/pulls\/\$\{pr\}\/files"/);
     assert.doesNotMatch(job, /done < <\(gh api/);
 });
+
+// ---- the steps fail loudly instead of deploying (#4545) -----------------------------------
+
+const RELEASE_GATE_YML = readFileSync(path.join(ROOT, '.github/workflows/release-gate.yml'), 'utf8');
+
+/**
+ * Cut the shell of one step (`run: |`) out of a job.
+ * @param {string} job - The text of the job (see `jobText`).
+ * @param {string} step - The `id:` or `name:` of the step.
+ * @returns {string} The script, dedented.
+ */
+const stepScript = (job, step) => {
+    const lines = job.split('\n');
+    const head = lines.findIndex(l => new RegExp(`^\\s*(- )?(id|name): ${step.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
+        .test(l));
+    assert.ok(head >= 0, `step ${step} exists`);
+    const run = lines.findIndex((l, i) => i > head && /^\s*run: \|$/.test(l));
+    assert.ok(run > head, `step ${step} has run: |`);
+    const indent = lines[run].search(/\S/);
+    const body = [];
+    for (const l of lines.slice(run + 1)) {
+        if (l.trim() !== '' && l.search(/\S/) <= indent) break;
+        body.push(l);
+    }
+    const pad = Math.min(...body.filter(l => l.trim() !== '').map(l => l.search(/\S/)));
+    return `${body.map(l => l.slice(pad)).join('\n')}\n`;
+};
+
+const HAS_BASH_JQ = (() => {
+    try {
+        execFileSync('sh', ['-c', 'command -v bash && command -v jq'], {stdio: 'ignore'});
+        return true;
+    } catch {
+        return false;
+    }
+})();
+
+/**
+ * Run the shell of a step with `node --test`, `node scripts/release-gate.mjs --window`, `curl`
+ * and `gh` stubbed, as GitHub Actions runs it (`bash -e`), in a temporary directory.
+ * @param {object} t - The node:test context (for the clean-up).
+ * @param {string} script - The shell of the step.
+ * @param {object} options - Stubs and the environment.
+ * @param {string} [options.window] - What `release-gate.mjs --window` prints.
+ * @param {number} [options.testRc] - The exit code of `node --test`.
+ * @param {string} [options.prod] - What `curl` prints (empty: curl fails).
+ * @param {string} [options.gh] - The body of the `gh` stub (default: gh fails).
+ * @param {object} [options.env] - More environment variables.
+ * @returns {{rc: number, stdout: string, stderr: string, output: string, summary: string}} The result.
+ */
+const runStep = (t, script, {window = '', testRc = 0, prod = '', gh = '', env = {}} = {}) => {
+    const dir = path.join(ROOT, 'tmp', `release-gate-step-${process.pid}-${Math.random().toString(36).slice(2)}`);
+    t.after(() => execFileSync('rm', ['-rf', dir]));
+    const bin = path.join(dir, 'bin');
+    execFileSync('mkdir', ['-p', bin]);
+    const write = (name, text) => {
+        execFileSync('sh', ['-c', 'cat > "$1" && chmod +x "$1"', 'sh', path.join(bin, name)], {input: text});
+    };
+    write('node', [
+        '#!/bin/bash',
+        'if [ "$1" = --test ]; then echo "not ok 1 - a stubbed test"; exit "${STUB_TEST_RC}"; fi',
+        'for a in "$@"; do if [ "$a" = --window ]; then printf "%s\\n" "${STUB_WINDOW}"; exit 0; fi; done',
+        `exec "${process.execPath}" "$@"`,
+        ''
+    ].join('\n'));
+    write('curl', '#!/bin/bash\n[ -n "${STUB_PROD}" ] || exit 22\nprintf \'{"commitId":"%s"}\\n\' "${STUB_PROD}"\n');
+    write('gh', `#!/bin/bash\n${gh || 'echo "gh is not stubbed: $*" >&2\nexit 1'}\n`);
+    const output = path.join(dir, 'output');
+    const summary = path.join(dir, 'summary');
+    execFileSync('touch', [output, summary]);
+    let rc = 0;
+    let stdout = '';
+    let stderr = '';
+    try {
+        stdout = execFileSync('bash', ['-e', '-c', script], {
+            cwd: ROOT,
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'pipe'],
+            env: {
+                ...process.env,
+                PATH: `${bin}:${process.env.PATH}`,
+                GITHUB_OUTPUT: output,
+                GITHUB_STEP_SUMMARY: summary,
+                RUNNER_TEMP: dir,
+                STUB_WINDOW: window,
+                STUB_TEST_RC: String(testRc),
+                STUB_PROD: prod,
+                ...env
+            }
+        });
+    } catch (e) {
+        rc = e.status ?? 1;
+        stdout = String(e.stdout);
+        stderr = String(e.stderr);
+    }
+    return {rc, stdout, stderr, output: readFileSync(output, 'utf8'), summary: readFileSync(summary, 'utf8')};
+};
+
+const windowJson = (classHours, deferred = []) => JSON.stringify({
+    classHours, canReleaseNow: !classHours, opensAt: null, opensAtLocal: classHours ? '2026-12-21 17:00' : null,
+    now: '2026-12-21T01:00:00.000Z', classHoursSetting: 'mon-fri 08:00-17:00', timeZone: 'Asia/Tokyo',
+    projects: {now: [], deferred}
+});
+
+// Values that are not the answer: not JSON, JSON without the field, the field of a wrong type.
+const UNREADABLE_WINDOWS = ['not json', '{}', '{"classHours":"yes","projects":{"deferred":"x"}}'];
+
+const CI_GATE = () => stepScript(jobText(CI_CD, 'release-gate'), 'gate');
+const GATE_ENV = {HEAD_SHA: 'a'.repeat(40), SITE_URL: 'https://example.invalid'};
+
+test('ci-cd.yml release-gate gate: a failing release-gate.test.mjs stops the run with the reason', {
+    skip: !HAS_BASH_JQ
+}, (t) => {
+    const r = runStep(t, CI_GATE(), {window: windowJson(false), testRc: 1, env: GATE_ENV});
+    assert.notEqual(r.rc, 0);
+    assert.doesNotMatch(r.output, /build=true/);
+    assert.match(r.stdout, /not ok 1 - a stubbed test/, 'the test output is not thrown away');
+    assert.match(r.stdout, /::error::.*本番は develop より古いままかもしれない/);
+    assert.match(r.summary, /本番へ出す時間（定期実行）[\s\S]*本番は develop より古いままかもしれない/);
+});
+
+test('ci-cd.yml release-gate gate: an unreadable --window stops the run (not "outside class hours")', {
+    skip: !HAS_BASH_JQ
+}, (t) => {
+    for (const window of UNREADABLE_WINDOWS) {
+        const r = runStep(t, CI_GATE(), {window, env: GATE_ENV});
+        assert.notEqual(r.rc, 0, window);
+        assert.doesNotMatch(r.output, /build=true/, window);
+        assert.match(r.stdout, /::error::/, window);
+        assert.match(r.summary, /本番は develop より古いままかもしれない/, window);
+    }
+});
+
+test('ci-cd.yml release-gate gate: the readable cases decide as before', {skip: !HAS_BASH_JQ}, (t) => {
+    const inClass = runStep(t, CI_GATE(), {window: windowJson(true), env: GATE_ENV});
+    assert.equal(inClass.rc, 0);
+    assert.match(inClass.output, /build=false/);
+    assert.match(inClass.summary, /なので、何もしない/);
+    const noVersion = runStep(t, CI_GATE(), {window: windowJson(false), env: GATE_ENV});
+    assert.equal(noVersion.rc, 0);
+    assert.match(noVersion.output, /build=true/);
+    const same = runStep(t, CI_GATE(), {window: windowJson(false), prod: GATE_ENV.HEAD_SHA, env: GATE_ENV});
+    assert.equal(same.rc, 0);
+    assert.match(same.output, /build=false/);
+});
+
+test('ci-cd.yml build-and-deploy window: an unreadable --window stops (does not deploy)', {
+    skip: !HAS_BASH_JQ
+}, (t) => {
+    const script = stepScript(jobText(CI_CD, 'build-and-deploy'), 'window');
+    for (const window of UNREADABLE_WINDOWS) {
+        const r = runStep(t, script, {window, env: {FORCE: 'false'}});
+        assert.notEqual(r.rc, 0, window);
+        assert.doesNotMatch(r.output, /deploy=true/, window);
+        assert.match(r.stdout, /::error::/, window);
+    }
+    assert.match(runStep(t, script, {window: windowJson(false), env: {FORCE: 'false'}}).output, /deploy=true/);
+    assert.match(runStep(t, script, {window: windowJson(true), env: {FORCE: 'false'}}).output, /deploy=false/);
+});
+
+test('deploy-infra-stg.yml select: an unreadable --window on the hourly run stops', {skip: !HAS_BASH_JQ}, (t) => {
+    const script = stepScript(jobText(DEPLOY_INFRA, 'select'), 'detect');
+    for (const window of UNREADABLE_WINDOWS) {
+        const r = runStep(t, script, {window, env: {EVENT: 'schedule', HOLD_LABEL: 'hold'}});
+        assert.notEqual(r.rc, 0, window);
+        assert.match(r.stdout, /::error::/, window);
+        assert.doesNotMatch(r.stderr, /gh is not stubbed/, window);
+    }
+    const inClass = runStep(t, script, {window: windowJson(true), env: {EVENT: 'schedule', HOLD_LABEL: 'hold'}});
+    assert.equal(inClass.rc, 0);
+    assert.match(inClass.output, /prod_projects=\[\]/);
+});
+
+test('deploy-infra-stg.yml deploy-prod window: an unreadable --window stops (does not hold=false)', {
+    skip: !HAS_BASH_JQ
+}, (t) => {
+    const script = stepScript(jobText(DEPLOY_INFRA, 'deploy-prod'), 'window');
+    const env = {PROJECT: 'smalruby-mesh-v2'};
+    for (const window of UNREADABLE_WINDOWS) {
+        const r = runStep(t, script, {window, env});
+        assert.notEqual(r.rc, 0, window);
+        assert.doesNotMatch(r.output, /hold=/, window);
+        assert.match(r.stdout, /::error::/, window);
+    }
+    assert.match(runStep(t, script, {window: windowJson(true, ['smalruby-mesh-v2']), env}).output, /hold=true/);
+    assert.match(runStep(t, script, {window: windowJson(false, []), env}).output, /hold=false/);
+});
+
+test('release-gate.yml compares the listed files with changed_files of the PR', () => {
+    const job = jobText(RELEASE_GATE_YML, 'classify');
+    assert.match(job, /github\.event\.pull_request\.changed_files/);
+    assert.match(stepScript(job, 'Classify'), /--listed-files .* --changed-files "\$\{CHANGED_FILES\}"/);
+});
+
+test('release-gate.yml: a list cut short by the API makes the PR after-school', {skip: !HAS_BASH_JQ}, (t) => {
+    const job = jobText(RELEASE_GATE_YML, 'classify');
+    const script = `${stepScript(job, 'List changed files')}${stepScript(job, 'Classify')}cat "$RUNNER_TEMP/labels.json"\n`;
+    // Two pages, as `gh api --paginate` prints them: one array after another. A renamed file has its old path.
+    const gh = "echo '[{\"filename\":\"docs/a.md\"}]'; " +
+        "echo '[{\"filename\":\"docs/b.md\",\"previous_filename\":\"docs/old.md\"}]'";
+    const env = {CLASS_HOURS: '', REPO: 'o/r', PR: '1'};
+    const complete = runStep(t, script, {gh, env: {...env, CHANGED_FILES: '2'}});
+    assert.equal(complete.rc, 0, complete.stderr);
+    assert.match(complete.stdout, /"add":"🕘 release: anytime"/);
+    assert.doesNotMatch(complete.summary, /全部を読めなかった/);
+    const cut = runStep(t, script, {gh, env: {...env, CHANGED_FILES: '3001'}});
+    assert.equal(cut.rc, 0, cut.stderr);
+    assert.match(cut.stdout, /"add":"🏫 release: after-school"/);
+    assert.match(cut.summary, /全部を読めなかったので、授業の時間には出さない側にした/);
+    assert.match(cut.summary, /2 \/ 3001/);
+});
+
+// ---- an incomplete list of changed files (#4545) -----------------------------------------
+
+test('releaseDecision: a list shorter than changed_files waits for after school', () => {
+    const d = releaseDecision({
+        files: ['docs/a.md'], now: jst('2026-12-21T10:00'), pathsIgnore: PATHS_IGNORE,
+        fileCount: {listed: 3000, changed: 3200}
+    });
+    assert.equal(d.category, 'A');
+    assert.equal(d.timing, 'after-school');
+    assert.equal(d.canReleaseNow, false);
+    assert.deepEqual(d.filesIncomplete, {listed: 3000, changed: 3200});
+    assert.match(d.reason, /ファイルが多すぎて全部を読めなかった/);
+    const outside = releaseDecision({
+        files: ['docs/a.md'], now: jst('2026-12-21T20:00'), pathsIgnore: PATHS_IGNORE,
+        fileCount: {listed: 3000, changed: 3200}
+    });
+    assert.equal(outside.timing, 'after-school');
+    assert.equal(outside.canReleaseNow, true);
+});
+
+test('releaseDecision: a complete list decides as before', () => {
+    for (const fileCount of [undefined, {listed: 1, changed: 1}, {listed: 2, changed: 1}]) {
+        const d = releaseDecision({
+            files: ['docs/a.md'], now: jst('2026-12-21T10:00'), pathsIgnore: PATHS_IGNORE, fileCount
+        });
+        assert.equal(d.timing, 'anytime', JSON.stringify(fileCount));
+        assert.equal(d.filesIncomplete, null);
+    }
+});
+
+test('CLI --listed-files / --changed-files mark an incomplete list', () => {
+    const out = JSON.parse(execFileSync('node', [path.join(ROOT, 'scripts/release-gate.mjs'),
+        '--now', '2026-12-21T10:00:00+09:00', '--listed-files', '3000', '--changed-files', '3001', 'docs/a.md'],
+    {encoding: 'utf8', env: {...process.env, CLASS_HOURS: ''}}));
+    assert.equal(out.timing, 'after-school');
+    assert.deepEqual(out.filesIncomplete, {listed: 3000, changed: 3001});
+});
+
+test('CLI rejects unreadable counts and one count without the other', () => {
+    const script = path.join(ROOT, 'scripts/release-gate.mjs');
+    for (const args of [['--listed-files', 'x', '--changed-files', '1'], ['--listed-files', '1', '--changed-files', '-1'],
+        ['--listed-files', '1'], ['--changed-files', '1']]) {
+        assert.throws(() => execFileSync('node', [script, ...args, 'docs/a.md'], {stdio: 'pipe'}),
+            e => /--listed-files|--changed-files/.test(String(e.stderr)), args.join(' '));
+    }
+});
