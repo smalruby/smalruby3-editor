@@ -172,6 +172,34 @@ describe('DnclRunCounts', () => {
         expect(badges()[0]).toEqual({ line: 2, className: classOf(1, RUN_COUNT_STALE_CLASS) });
     });
 
+    test('the badges keep the lines where the editor moved them after more than one edit', () => {
+        const { view, editor, run, ran, badges } = setup();
+        view.setShown(true);
+        view.setReadMode(true);
+        run();
+        ran({ set: 1, repeat: 3 });
+        view.setReadMode(false);
+        // Two edits, each putting a line in at the top: the editor moves the decorations each time.
+        const moveDown = () =>
+            editor.createDecorationsCollection().set(
+                editor.current().map((d) => ({
+                    ...d,
+                    range: {
+                        ...d.range,
+                        startLineNumber: d.range.startLineNumber + 1,
+                        endLineNumber: d.range.endLineNumber + 1,
+                    },
+                })),
+            );
+        moveDown();
+        view.textChanged({ isFlush: false });
+        moveDown();
+        view.textChanged({ isFlush: false });
+        // Drawn again in the read mode, the badges stay on the lines they moved to.
+        view.setReadMode(true);
+        expect(badges()[0]).toEqual({ line: 3, className: classOf(1, RUN_COUNT_STALE_CLASS) });
+    });
+
     test('follows the counts while the program runs', () => {
         const { runtime, view, trace, run, badges } = setup();
         view.setShown(true);

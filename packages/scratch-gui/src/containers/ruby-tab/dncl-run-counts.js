@@ -194,17 +194,17 @@ class DnclRunCounts {
             this.stopRecording();
             return;
         }
-        if (this._stale || this._badges.length === 0) {
-            this._stale = true;
-            return;
-        }
-        // The badges stay where the editor moved them, faint, until the next run.
-        const ranges = this._collection ? this._collection.getRanges() : [];
+        const wasStale = this._stale;
         this._stale = true;
+        if (this._badges.length === 0) return;
+        // The badges stay where the editor moved them, faint, until the next run. Every edit
+        // takes the lines again: a later draw (the read mode shown again) puts them there.
+        const ranges = this._collection ? this._collection.getRanges() : [];
         this._badges = this._badges.map((badge, i) =>
             ranges[i] ? { ...badge, line: ranges[i].startLineNumber } : badge,
         );
-        this._draw();
+        // The editor has moved the decorations already: only the first edit makes them faint.
+        if (!wasStale) this._draw();
     }
 
     /**
