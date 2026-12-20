@@ -1,0 +1,99 @@
+@import '../../css/colors.css';
+@import '../../css/smalruby-tokens.css';
+
+/* The trace table of the Japanese tab (docs/design-system/code-tab.md の「日本語タブのトレースと実行回数」). */
+.trace {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    box-sizing: border-box;
+    background-color: $color-surface;
+    color: $text-primary;
+}
+
+.body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 8px 10px 12px;
+}
+
+/* After the program was changed, until the next run: the table of the last run, faint. */
+.trace[data-stale='true'] .scroller,
+.trace[data-stale='true'] .legend {
+    opacity: 0.5;
+}
+
+.staleNote {
+    margin: 0;
+    padding: 6px 10px;
+    border-bottom: 1px solid $color-border;
+    font-size: 13px;
+    color: $text-primary;
+}
+
+.note {
+    margin: 0 0 8px;
+    font-size: 13px;
+}
+
+.legend {
+    margin: 6px 0 0;
+    font-size: 12px;
+}
+
+.scroller {
+    overflow-x: auto;
+}
+
+.table {
+    border-collapse: collapse;
+    font-family: Monaco, Menlo, Consolas, 'source-code-pro', monospace;
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+.table th,
+.table td {
+    border: 1px solid $color-border;
+    padding: 3px 8px;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.table th {
+    background-color: $color-trace-head;
+    font-family: inherit;
+    font-weight: bold;
+}
+
+.labelCell {
+    color: $color-trace-muted;
+}
+
+/* The values that changed in that row: bold. The others stay written, faint (a blank would read
+   as "no value"). */
+.changed {
+    font-weight: bold;
+}
+
+.same {
+    opacity: 0.4;
+}
+
+.row {
+    cursor: pointer;
+}
+
+.row:hover td {
+    background-color: $looks-light-transparent;
+}
+
+.row:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: -2px;
+}
+
+.picked td {
+    background-color: $color-trace-pick;
+}

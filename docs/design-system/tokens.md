@@ -270,6 +270,9 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$color-attention-action` | `#b35900` | 白い文字を載せるオレンジの塗り（退室依頼の［承認］: トースト・状況のパネル・メンバー詳細）。上流の `$error-primary`（`#FF8C1A`）は白に 2.3:1 で白い文字が読めないので、同じ色相で白に 4.8:1 の濃さをここで持つ |
 | `$color-language-ruby` / `$color-language-japanese` | `#cc342d` / `#0a7d5c` | 言葉の色: ルビータブ（赤）と日本語タブ（緑）の選ばれたタブの文字と上の線、日本語タブのエディタの上の帯の地。どちらも白に 5.1:1。ルビーは Ruby のロゴの赤 |
 | `$color-japanese-paper` | `#fbf7ec` | 日本語タブのエディタの地（淡い紙の色）。Monaco のテーマは JS で色を持つので、`containers/ruby-tab/constants.js` の `JAPANESE_PAPER_COLOR` と同じ値にする（unit テストで確かめる） |
+| `$color-trace-head` | `#e3f3ed` | 日本語タブのトレース表の見出しの地（日本語タブの緑の淡い色） |
+| `$color-trace-pick` | `#f3ecd9` | トレース表の行を押して光らせたエディタの行と、その表の行の地（紙の色の濃い色） |
+| `$color-trace-muted` | `#6f6955` | トレース表の回・行番号の列の文字（白と紙の色の上で 4.5:1 以上） |
 | `$color-seat-empty` / `$color-seat-empty-text` / `$color-seat-empty-border` | `$ui-white` / `$color-action` / `$color-action` | クラス管理の座席: 空いている席（白地に点線の枠。大きな座席は 2px、状況のパネルは 1px）。文字は白に 4.7:1 |
 | `$color-seat-joined` / `$color-seat-joined-text` / `$color-seat-joined-hover` | `#dce8fb` / `#1f3f7a` / `#c6d8f6` | 座席: 使用中（生徒）・参加済み（先生）・レッスンの進めている途中。文字は地に 8.3:1。hover は少し濃い地（文字は 7.1:1） |
 | `$color-seat-submitted` / `$color-seat-submitted-text` | `#0a7d5c` / `$ui-white` | 座席: 提出済み（✓）・レッスンのクリア（★）。白い文字は 5.1:1。状況のパネルの席番号は小さな文字（0.625rem）なので 4.5:1 が要り、上流の `$pen-tertiary`（`#0B8E69`・4.1:1）では足りないため、ここで値を持つ |

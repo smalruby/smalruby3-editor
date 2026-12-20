@@ -7,7 +7,13 @@
 // lines of the program. The badges are decorations of the lines, so an edit moves them with
 // their lines; they are drawn by the style sheet of this view (one rule for each number).
 import ExecutionTrace from '@smalruby/scratch-vm/src/smalruby/execution-trace';
-import { executionTraceLines, runCountBadges, runCountsByLine } from '../../lib/dncl/dncl-execution-trace';
+import {
+    executionTraceLines,
+    runCountBadges,
+    runCountsByLine,
+    traceRowsWithLines,
+} from '../../lib/dncl/dncl-execution-trace';
+import { dnclTraceTable } from '../../lib/dncl/dncl-trace-table';
 
 /** The class of the line decoration of a badge (see ruby-tab.css). */
 const RUN_COUNT_CLASS = 'dncl-run-count';
@@ -20,6 +26,8 @@ const RUN_COUNT_ZERO_CLASS = 'dncl-run-count-zero';
 const RUN_COUNT_HIDDEN_CLASS = 'dncl-run-count-hidden';
 /** The class of the badges after the program was changed, until the next run. */
 const RUN_COUNT_STALE_CLASS = 'dncl-run-count-stale';
+/** The class of the line of the editor picked from a row of the trace table (see ruby-tab.css). */
+const TRACE_PICK_CLASS = 'dncl-trace-pick';
 /** The width right of the line numbers the badges take (a badge of 30px and its margins). */
 const RUN_COUNTS_DECORATIONS_WIDTH = 40;
 /** How often the badges follow the counts while the program runs. */
@@ -82,11 +90,19 @@ class DnclRunCounts {
      * @param {object} options.vm - The VM.
      * @param {function(): ?object} options.getEditor - The Monaco editor.
      * @param {function(): boolean} options.isActive - Whether the Japanese tab shows the program.
+     * @param {function(?object)} [options.onTraceChange] - Told the trace table of the run
+     *     (`{table, stale, truncated}`, see `dnclTraceTable`), or null when there is none.
      */
-    constructor({ vm, getEditor, isActive }) {
+    constructor({ vm, getEditor, isActive, onTraceChange }) {
         this.vm = vm;
         this.getEditor = getEditor;
         this.isActive = isActive;
+        this.onTraceChange = onTraceChange || null;
+        // The trace table told last, and the number of records it was made from.
+        this._trace = null;
+        this._traceRecords = -1;
+        this._pick = null;
+        this._pickEditor = null;
         this._shown = false;
         this._readMode = false;
         // The lines of the run: {lineOf, programLines}.
@@ -164,8 +180,14 @@ class DnclRunCounts {
             sourceMap: map,
             blocks,
         });
-        this._run = { lineOf: jaLineOf, programLines: this._programLines(blocks, jaLineOf) };
+        this._run = {
+            lineOf: jaLineOf,
+            programLines: this._programLines(blocks, jaLineOf),
+            targetId: target ? target.id : null,
+        };
         this._stale = false;
+        this._traceRecords = -1;
+        this.highlightLine(null);
         ExecutionTrace.of(this.vm.runtime).enable();
         this.refresh();
     }
@@ -180,6 +202,36 @@ class DnclRunCounts {
         this._stale = false;
         this._badges = [];
         this._draw();
+        this.highlightLine(null);
+        this._traceRecords = -1;
+        this._tellTrace(null);
+    }
+
+    /**
+     * Light up a line of the editor, picked from a row of the trace table.
+     * @param {?number} line - The 1-based Japanese line, or null to take the light away.
+     */
+    highlightLine(line) {
+        const editor = this.getEditor();
+        if (!editor) return;
+        if (this._pickEditor !== editor) {
+            if (this._pick) this._pick.clear();
+            this._pick = editor.createDecorationsCollection([]);
+            this._pickEditor = editor;
+        }
+        if (!line) {
+            this._pick.clear();
+            return;
+        }
+        this._pick.set([
+            {
+                range: { startLineNumber: line, startColumn: 1, endLineNumber: line, endColumn: 1 },
+                options: { isWholeLine: true, className: TRACE_PICK_CLASS },
+            },
+        ]);
+        if (typeof editor.revealLineInCenterIfOutsideViewport === 'function') {
+            editor.revealLineInCenterIfOutsideViewport(line);
+        }
     }
 
     /**
@@ -196,6 +248,11 @@ class DnclRunCounts {
         }
         const wasStale = this._stale;
         this._stale = true;
+        // The lines of the table are of the last run: the picked line no longer matches.
+        if (!wasStale) {
+            this.highlightLine(null);
+            if (this._trace) this._tellTrace({ ...this._trace, stale: true });
+        }
         if (this._badges.length === 0) return;
         // The badges stay where the editor moved them, faint, until the next run. Every edit
         // takes the lines again: a later draw (the read mode shown again) puts them there.
@@ -216,6 +273,7 @@ class DnclRunCounts {
         const trace = ExecutionTrace.of(this.vm.runtime);
         const byLine = runCountsByLine(trace.counts, this._run.lineOf);
         const badges = runCountBadges(byLine, this._run.programLines);
+        this._refreshTrace(trace);
         if (
             badges.length === this._badges.length &&
             badges.every((b, i) => b.line === this._badges[i].line && b.count === this._badges[i].count)
@@ -224,6 +282,26 @@ class DnclRunCounts {
         }
         this._badges = badges;
         this._draw();
+    }
+
+    // The table is made again only when the VM recorded more.
+    _refreshTrace(trace) {
+        if (!this.onTraceChange || trace.records.length === this._traceRecords) return;
+        this._traceRecords = trace.records.length;
+        const editor = this.getEditor();
+        const model = editor && typeof editor.getModel === 'function' ? editor.getModel() : null;
+        const lineCount = model && typeof model.getLineCount === 'function' ? model.getLineCount() : Infinity;
+        const lineText = (line) => (model && line >= 1 && line <= lineCount ? model.getLineContent(line) : '');
+        const lineOf = this._run.lineOf;
+        const records = traceRowsWithLines(trace.records, { rubyLineOf: () => null, jaLineOf: lineOf });
+        const table = dnclTraceTable(records, { lineText, targetId: this._run.targetId });
+        this._tellTrace({ table, stale: false, truncated: trace.truncated || table.truncated });
+    }
+
+    _tellTrace(value) {
+        if (value === null && this._trace === null) return;
+        this._trace = value;
+        if (this.onTraceChange) this.onTraceChange(value);
     }
 
     _handleStep() {
@@ -303,6 +381,7 @@ export {
     RUN_COUNT_HIDDEN_CLASS,
     RUN_COUNT_STALE_CLASS,
     RUN_COUNT_ZERO_CLASS,
+    TRACE_PICK_CLASS,
     loadRunCountsShown,
     runCountStyles,
     saveRunCountsShown,

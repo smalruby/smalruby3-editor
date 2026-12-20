@@ -2617,6 +2617,19 @@ export default {
     'gui.rubyToolbar.runCountsSwitch': 'じっこうかいすうとトレース',
     'gui.rubyToolbar.runCountsSwitchTitle':
         'じっこうしたかいすうをぎょうばんごうのよこに、へんすうのあたいのへんかをひょうにだす',
+    'gui.dnclTraceTable.label': 'トレースひょう',
+    'gui.dnclTraceTable.iteration': 'かい',
+    'gui.dnclTraceTable.line': 'ぎょう',
+    'gui.dnclTraceTable.output': 'ひょうじ',
+    'gui.dnclTraceTable.start': 'はじめ',
+    'gui.dnclTraceTable.end': 'おわり',
+    'gui.dnclTraceTable.notRun':
+        'まだじっこうしていません。▶（じっこう）をおすと、ここにへんすうのあたいのへんかがでます。',
+    'gui.dnclTraceTable.noChanges': 'あたいがかわったぎょうも、ひょうじしたぎょうもありませんでした。',
+    'gui.dnclTraceTable.stale': 'プログラムがかわりました。もういちどじっこうするとひょうがあたらしくなります。',
+    'gui.dnclTraceTable.truncated': 'じっこうがながいので、はじめのぶぶんだけをひょうにしました。',
+    'gui.dnclTraceTable.legend':
+        'ふとじは、そのぎょうでかわったあたいです。ひょうのぎょうをおすと、エディタのそのぎょうがひかります。',
     'gui.problemSettingsModal.title': 'もんだいのやくそく',
     'gui.problemSettingsModal.explanation':
         'きょうつうテストのもんだいは、はじめにやくそく（はいれつのそえじが 0 からはじまるか 1 からはじまるか など）をかきます。とくもんだいのやくそくにあわせてえらんでください。',

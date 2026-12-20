@@ -126,6 +126,24 @@
 - 実行しているあいだにスイッチを入れても、その実行は数えない（次の実行から数える）。切っているあいだは記録しない（ふだんの実行の速さは変わらない）。
 - コードタブなど、日本語タブの外で緑の旗を押した実行は数えない。
 
+### トレース表
+
+スイッチ「実行回数とトレース」を入れているあいだ、**エディタの下にトレース表**（`dncl-trace`）を出す（スマホでは
+エディタの右に半分ずつ）。実行したあとに、変数の値の変化を、共通テストの「手で埋める表」の形で見せる。
+書くモードに戻っても出したまま（エディタの高さを変えない）。
+
+- **行**（`dncl-trace-row`）: 繰り返しのあるプログラムは、**繰り返しの 1 回ごとに 1 行**（左の列は「回」）。
+  1 回めの前の値は「はじめ」、繰り返しを抜けたあとは「おわり」の行。値はその回の終わりの値。ただし繰り返しの見出しの行
+  （`i を 0 から … 繰り返す:`）が変えた値（はじめの値と、回の終わりに足す分）は**次の行**に入れるので、`i` はその回の値になる。
+  入れ子の繰り返しは内側の 1 回ごとに 1 行で、回は「外-内」（`2-3`）。繰り返しの無いプログラムは、値が変わった行・表示した行ごとに 1 行（左の列は「行」: `(05)`）。
+- **列**: 回 / 行 → 変数（繰り返しの変数が先、ほかは値が変わった順。配列は `[3, 7, 2]`）→ 繰り返しの中の `もし` の条件（見出しは `もし` と `ならば` のあいだの式。値は 真 / 偽）→ 表示。
+- その行で変わった値は**太字**、変わらなかった値は**薄く**書く（空欄にしない）。
+- 表の行を押す（Enter・スペースでも）と、エディタのその行（その回で最後に動いた行）が光る（`dncl-trace-pick`）。
+- 実行する前は「まだ実行していません。…」。プログラムを変えたら、次に実行するまで表を薄くし、上に「プログラムが変わりました。もう一度実行すると表が新しくなります。」と出す。
+  札と同じく、実行・止める・緑の旗・ほかのスプライト・スイッチを切ると、表は消えて新しくなる。
+- 表は 500 行まで（切ったときと、記録が上限の 10000 歩で止まったときは「実行が長いので、はじめの部分だけを表にしました。」）。
+- 予想を書いて照らし合わせる段（① 予想する〜④ 直す）と「1 行進める」は、まだ出していない。
+
 ### 命令一覧
 
 命令を覚えなくても書けるように、エディタの左に**命令一覧**を出す（[`policy.md`](./policy.md) の「書くのはスモウルビーが支える」）。見た目の決まりはデザインシステムの [`command-list.md`](../design-system/components/command-list.md)。
@@ -587,13 +605,15 @@ VM の実行の仕組み（見張るブロックの包み方・入力の値の�
 #### 実行の記録（トレースと実行回数のもと）
 
 トレースと実行回数（[`design.md`](design.md) の「8. トレースと実行回数」）のもとになる、実行したブロックと、
-変わった変数・リストの値の記録。実行回数（上の「実行回数」）がこれを使う。トレース表はまだ画面に出していない。
+変わった変数・リストの値の記録。実行回数とトレース表（上の「実行回数」「トレース表」）がこれを使う。
 
 | ファイル | 役割 |
 |---|---|
 | `packages/scratch-vm/src/smalruby/execution-trace/index.js` | 記録する部品 `ExecutionTrace`。`ExecutionTrace.of(runtime)` で 1 つを取り、`enable({limit})` で新しく記録を始め、`disable()` で止める（記録は残る。`clear()` で消す） |
 | `packages/scratch-gui/src/lib/dncl/dncl-execution-trace.js` | 純粋関数。ブロック → Ruby の行 → 日本語の行（`executionTraceLines`）・記録に行を付ける（`traceRowsWithLines`）・日本語の行ごとの実行回数（`runCountsByLine`）・札の並び（`runCountBadges`: 回数の無いプログラムの行は 0） |
-| `packages/scratch-gui/src/containers/ruby-tab/dncl-run-counts.js` | 実行回数の札（`DnclRunCounts`）。日本語のプログラムの実行で記録を入れ（`startRun`）、数を行の装飾（`linesDecorationsClassName` の `dncl-run-count` と `dncl-run-count-<数>`）にする。数の文字は、この部品が `<style data-dncl-run-counts>` に数ごとの規則で書く。`BEFORE_STEP` で 0.1 秒ごと・`PROJECT_RUN_STOP` で数を読み直し、`PROJECT_STOP_ALL` で消す。スイッチの保存（`loadRunCountsShown` / `saveRunCountsShown`） |
+| `packages/scratch-gui/src/containers/ruby-tab/dncl-run-counts.js` | 実行回数の札（`DnclRunCounts`）。日本語のプログラムの実行で記録を入れ（`startRun`）、数を行の装飾（`linesDecorationsClassName` の `dncl-run-count` と `dncl-run-count-<数>`）にする。数の文字は、この部品が `<style data-dncl-run-counts>` に数ごとの規則で書く。`BEFORE_STEP` で 0.1 秒ごと・`PROJECT_RUN_STOP` で数を読み直し、`PROJECT_STOP_ALL` で消す。記録が増えたらトレース表を作り直して `onTraceChange` で知らせ、表の行を押したらエディタの行を光らせる（`highlightLine`）。スイッチの保存（`loadRunCountsShown` / `saveRunCountsShown`） |
+| `packages/scratch-gui/src/lib/dncl/dncl-trace-table.js` | 純粋関数。行の付いた記録からトレース表（`dnclTraceTable`: 列・行・変わった値の印）を作る |
+| `packages/scratch-gui/src/components/dncl-trace-table/` | トレース表の画面（`DnclTraceTable`） |
 
 - **既定は切**。切れているときは何も包まない（ふだんの実行の速さは変わらない）。
   入れているあいだは `runtime.getOpcodeFunction` を差しかえて、ブロックが引く関数を包む（`runtime._primitives` は変えない。
