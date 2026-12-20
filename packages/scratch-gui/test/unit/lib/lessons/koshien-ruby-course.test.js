@@ -79,7 +79,12 @@ describe('course "スモウルビー甲子園にちょうせん（Ruby）" (#332
         ]);
     });
 
-    test('every challenge opens in the Ruby tab with the practice game of the same lesson of the blocks course', () => {
+    test('opens the Ruby tab in furigana mode, like the other Ruby courses (#4462)', () => {
+        // レッスンはふりがなモードを前提にする（授業でプログラミングをするのは年に数回なので・#4462）
+        expect(course().setup).toEqual({ rubyMode: 'furigana' });
+    });
+
+    test('every challenge opens in the Ruby tab in furigana mode with the practice game of the same lesson of the blocks course', () => {
         allChallenges()
             .filter((c) => !c.readinessCheck)
             .forEach((c) => {
@@ -88,7 +93,7 @@ describe('course "スモウルビー甲子園にちょうせん（Ruby）" (#332
                 expect({ id: c.id, tab: setup.tab, rubyMode: setup.rubyMode, koshien: setup.koshien }).toEqual({
                     id: c.id,
                     tab: 'ruby',
-                    rubyMode: 'ruby',
+                    rubyMode: 'furigana',
                     koshien: blocks.setup.koshien,
                 });
             });
