@@ -267,6 +267,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/menu-bar/menu-bar.css` | lessons button | 幅 1024px 以下で文字を消す規則の `.tutorials-label` を、レッスンのボタンの `.learn-label` にする |
 | `src/components/menu-bar/menu-bar.css` | Google Drive save status | Google ドライブへの保存の状態 `.save-status`・`.save-status-spinner` |
 | `src/components/gui/gui.css` | Ruby tab list container | Ruby タブを含むタブの並びと右のリンクを包む `.tab-list-container` |
+| `src/components/gui/gui.css` | Japanese tab stacking | `.tab-list` に `isolation: isolate`。タブの並びを重なりの基準にして、日本語のタブを負の z-index でルビーのタブの下に重ねても押せるようにする（`language-tabs.css` の `.japanese-tab`・`docs/design-system/textbook-layout.md` の「重なりの順」） |
 | `src/components/gui/gui.css` | legal links | タブの右の「不具合を報告」のリンク（`.legal-links`・`.feedback-link`、幅 743px 以下で消す規則）。プライバシーポリシー・フィードバックは「?」のメニューに移した（`docs/design-system/textbook-layout.md`） |
 | `src/lib/layout-constants.js` | middle stage size | 「中」のステージ: `STAGE_SIZE_MODES.middle`・`STAGE_DISPLAY_SIZES.middle`・倍率 0.75（3 か所） |
 | `src/lib/screen-utils.js` | middle stage size | `resolveStageSize` が「中」を返す |
