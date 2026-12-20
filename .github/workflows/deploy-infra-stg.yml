@@ -88,6 +88,7 @@ jobs:
           CLASS_HOURS: ${{ vars.CLASS_HOURS }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           MANUAL_PROJECTS: ${{ github.event.inputs.projects }}
           ALLOW_RISKY_PROD: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_risky_prod }}
           BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
@@ -107,19 +108,41 @@ jobs:
             fi
             mapfile -t protected < <(node --input-type=module \
               -e "import {PROTECTED_INFRA_PROJECTS as p} from './scripts/release-gate.mjs'; console.log(p.join('\n'))")
-            held_prs="$(gh pr list --repo "${REPO}" --state merged --base develop --label "${HOLD_LABEL}" \
+            candidates="$(gh pr list --repo "${REPO}" --state merged --base develop --label "${HOLD_LABEL}" \
               --json number --jq '.[].number' | tr '\n' ' ' | sed 's/ *$//')"
+            # 定期実行は stg を通さずに develop の先頭を prod へ出す。待っている PR のマージのあとに、同じ
+            # プロジェクトが develop で変わっていたら（stg で失敗した・stg の承認待ちの変更が混ざりうる）、
+            # その PR は出さない。ラベルを外して PR に知らせ、あとの変更の Deploy Infra（stg → prod）に任せる。
             names=()
-            for pr in ${held_prs}; do
+            for pr in ${candidates}; do
+              merge_sha="$(gh pr view "${pr}" --repo "${REPO}" --json mergeCommit --jq '.mergeCommit.oid // ""')"
+              pr_names=()
               while IFS= read -r name; do
                 for p in "${protected[@]}"; do
-                  [ "${name}" = "${p}" ] && names+=("${name}")
+                  [ "${name}" = "${p}" ] && pr_names+=("${name}")
                 done
               done < <(gh pr view "${pr}" --repo "${REPO}" --json files --jq '.files[].path' \
                 | grep '^infra/' | cut -d/ -f2 | sort -u)
+              changed=()
+              for name in "${pr_names[@]}"; do
+                if [ -z "${merge_sha}" ] || ! git cat-file -e "${merge_sha}^{commit}" 2>/dev/null ||
+                  ! git diff --quiet "${merge_sha}" "${HEAD_REF}" -- "infra/${name}"; then
+                  changed+=("${name}")
+                fi
+              done
+              if [ "${#changed[@]}" -gt 0 ]; then
+                printf '⚠️ この PR のあとに、develop で %s が変わっています（%s）。定期実行は stg を通さずに develop の先頭を prod へ出すので、あとの変更が stg を通ったかを確かめられません。そのため、定期実行ではこの PR を prod へ出さず、`%s` を外します。\n\nあとの変更の Deploy Infra（stg → prod）で prod に出ます。出たのを確かめてから、この PR が参照する 🧱 infra の Issue を人間が閉じてください。急ぐときは、人間が Deploy Infra を手動で起動します（`projects` に 1 つ・`allow_risky_prod`）。\n' \
+                  "${changed[*]}" "${RUN_URL}" "${HOLD_LABEL}" > "${RUNNER_TEMP}/stale-${pr}.md"
+                gh pr comment "${pr}" --repo "${REPO}" --body-file "${RUNNER_TEMP}/stale-${pr}.md"
+                gh api --method DELETE "repos/${REPO}/issues/${pr}/labels/$(jq -rn --arg l "${HOLD_LABEL}" '$l|@uri')" > /dev/null || true
+                echo "出さない: PR #${pr}（あとで変わった: ${changed[*]}）"
+                continue
+              fi
+              held_prs="${held_prs:+${held_prs} }${pr}"
+              names+=("${pr_names[@]}")
             done
             mapfile -t names < <(printf '%s\n' "${names[@]}" | grep -v '^$' | sort -u)
-            echo "授業の時間に出さなかった PR: ${held_prs:-(なし)}"
+            echo "授業の時間に出さなかった PR: ${candidates:-(なし)}／定期実行で出す PR: ${held_prs:-(なし)}"
           elif [ -n "${MANUAL_PROJECTS}" ]; then
             # 手動起動: 指定されたものだけ。存在しない名前は落とす。
             mapfile -t names < <(echo "${MANUAL_PROJECTS}" | tr ',' '\n' | sed 's/[[:space:]]//g' | grep -v '^$')
