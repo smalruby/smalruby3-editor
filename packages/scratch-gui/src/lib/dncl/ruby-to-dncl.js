@@ -1,6 +1,7 @@
 // === Smalruby: This file is Smalruby-specific (Ruby to the Japanese of the Japanese mode) ===
 import { rubyToJa } from '@smalruby/ja-notation';
 import { getPrism } from '../prism-parser';
+import { misplacedRubyNils } from './dncl-nil-placement';
 import { rubyErrorWords } from './ja-notation-errors';
 import { SMALRUBY_RUBY_TO_JA } from './ja-notation-table';
 import { connectGameRubyErrors } from './koshien-connect-game';
@@ -61,13 +62,14 @@ const rubyToDncl = (source, target = null) => {
             reservedNames: reservedNamesOf(target),
         });
         const errors = rubyErrorWords(result.errors);
-        // The statements out of the koshien connect HAT (#2733); not when prism could not read the Ruby.
-        const hatErrors = result.errors.some((e) => e.code === 'ruby-syntax')
-            ? []
-            : connectGameRubyErrors(result.program);
+        // The statements out of the koshien connect HAT (#2733) and the `nil` the blocks cannot have
+        // (`@a = nil`, #4463); not when prism could not read the Ruby.
+        const readable = !result.errors.some((e) => e.code === 'ruby-syntax');
+        const hatErrors = readable ? connectGameRubyErrors(result.program) : [];
+        const nilErrors = readable ? misplacedRubyNils(result.program) : [];
         return {
             dncl: result.ja,
-            errors: [...errors, ...hatErrors].sort((a, b) => a.line - b.line || a.column - b.column),
+            errors: [...errors, ...hatErrors, ...nilErrors].sort((a, b) => a.line - b.line || a.column - b.column),
         };
     } catch (e) {
         // prism reads its syntax tree into JavaScript by recursion, so an expression
