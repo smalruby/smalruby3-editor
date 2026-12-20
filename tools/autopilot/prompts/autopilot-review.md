@@ -24,7 +24,7 @@
 
 PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、daemon は `AUTOPILOT_EPIC_FLOW=1` を渡す。
 この Issue は EPIC の sub-issue で、**人間は EPIC の設計を承認済み**。確認は EPIC ごとにまとめて行うので、
-途中で `🙋 HITL` を出してよいのは次の 4 つだけ（結果ファイルの `hitlKind` に書く）:
+途中で `🙋 HITL` を出してよいのは次の 5 つだけ（結果ファイルの `hitlKind` に書く）:
 
 | `hitlKind` | いつ |
 |---|---|
@@ -32,6 +32,7 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
 | `must-exhausted` | 直しを 3 回しても Must が残る（daemon が自分で判定する。worker は使わない） |
 | `environment` | エラーで続けられない（認証・使用量・壊れた環境） |
 | `assist` | 人間のサポート・セッションでの共同作業が要る（下の「頼み」・`assist` と対で書く）。先に進められる部分は進めてから頼む。その sub-issue だけ止まる |
+| `behavior` | 指摘への直し・おすすめの案が、利用者から見える振る舞いを変える（下の「振る舞いを変える直し」）。入れずに止まり、質問で聞く。その sub-issue だけ止まる |
 
 それ以外の判断（仕様の小さな選択・命名・見送り）は **AI のおすすめで決めて進め**、結果ファイルの
 `decisions` に書く。daemon が EPIC の Issue の「決定待ち」まとめコメント
@@ -53,6 +54,35 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
 - `hitl` は `false`。Question の「人間の判断に委ねる」もの、見送った Question / FYI は 🙋 にせず `decisions` に
   書く（`question` / `not-adopted`。`ref` に `Q1` などの ID）。直したものは載せない。
 - Must 級の設計判断が 3 案以上に割れるときだけ `signal:"hitl"` + `"hitlKind":"diverge"`。
+
+### 迷った判断の台帳・人間の判断の手本・振る舞いを変える直し（#4281）
+
+人間の決め（2026-12-19）: `ai-decision` はリリース確認の確認ページに出さない。そのかわり、AI が**迷った判断**と**見送りの判断**を
+台帳にため、たまったら daemon が人間に確かめ、人間の答えを**人間の判断の手本**（`docs/autopilot/judgment-persona.md`）に書く。
+
+- **判断の前に手本を読む**: `docs/autopilot/judgment-persona.md` を読み、似た場面の「次からはこう考える」に沿って選ぶ。
+  手本と違う案を選ぶときは、迷った判断として台帳に書く。
+- **迷った判断を台帳に書く**: おすすめを選んだが、人間なら別の案を選ぶかもしれないもの（`decisions` の `ai-decision` のうち迷ったもの）と、
+  **見送り（`not-adopted`）の判断そのもの**（見送った Question・FYI。情報共有だけの FYI は除く）を、1 件ずつ書く:
+
+  ```bash
+  tools/autopilot/bin/autopilot-judgment add --kind unsure|not-adopted --area <分野> --category <種類> \
+    --title "<何を決めたか・1 行>" --chosen "<AI が選んだ案>" --alternatives "<ほかの案>|<ほかの案>" \
+    --reason "<迷った理由・見送りの理由>" --issue "$AUTOPILOT_ISSUE" --pr <PR の番号> [--ref Q<n>|FYI<n>] [--epic <親の EPIC>]
+  ```
+
+  - 鍵は `<分野>/<種類>`。分野は `.claude/rules/<area>/` と同じ名前（無ければ `general`）、種類は FYI の台帳の種類に
+    `spec`（仕様の選択）・`behavior`（振る舞い）を足した一覧（正は `tools/autopilot/src/judgment-ledger.js` の `JUDGMENT_CATEGORIES`）。
+  - 同じ PR の同じ指摘（`--pr` と `--ref`）は二重に数えない。書けなかったときも作業は止めない。
+  - 迷わなかった `ai-decision`（手本や docs で決まっていたもの）は書かない。`decisions` には今までどおり書く（記録は PR と EPIC のまとめコメント）。
+- **振る舞いを変える直しは、入れる前に必ず人間に聞く**（利用者が多くなったので、振る舞いは AI の判断で変えない）:
+  - 「振る舞いを変える」とは、利用者（先生・生徒・API の利用者）から見える動き — 画面の表示・言葉・操作の流れ・既定値・
+    保存されるデータ・出力 — が、**いまの develop / topic の動きから変わり、しかも Issue・docs・設計の承認で決まっていない**もの。
+  - 当たらないもの: Issue・docs・観点が決めている動きに合わせる直し（不具合の修正）、テスト・docs・内部の作りだけの変更、
+    見た目が変わらない直し。迷うものは「変える」側に倒す。
+  - 当たるときは、**入れずに止まる**（topic に入れてから観点で見せる形にしない）: コミットしていなければ入れない。
+    結果は `signal:"hitl"` + `"hitlKind":"behavior"` + `questions`（いまの動き・変えた後の動き・AI のおすすめを選択肢に）で返す。
+    ほかの直しは先に入れてよい。
 
 ## 手順
 
@@ -230,29 +260,21 @@ dbid=$(bin/bot-gh api "repos/$REPO/issues/$num" --jq .id)
 bin/bot-gh api --method POST "repos/$REPO/issues/$AUTOPILOT_ISSUE/sub_issues" -F sub_issue_id="$dbid"
 ```
 
-- **EPIC の子の PR（base が `topic/...`・`AUTOPILOT_EPIC_FLOW=1`）のとき**は、上の最後の行（この Issue の sub-issue にする）の
-  かわりに、**「<EPIC> のフォローアップ」の EPIC の子**にする（#3905）。見送った直しを EPIC の外の単発の Issue にすると、
-  人間が 1 つずつマージすることになり、確認もまとめられないため。元の EPIC は、この Issue の親:
+- **EPIC の子の PR（base が `topic/...`・`AUTOPILOT_EPIC_FLOW=1`）のとき**は、見送った Question・FYI を
+  **「<EPIC> のフォローアップ」の EPIC に入れない**（人間の決め・#4281。フォローアップの EPIC はリリース確認で後回しにしたもの
+  `Rn: ok (a)` だけの置き場）。次のどちらかにする:
+  1. **同じ EPIC で直す**: 上の最後の行のかわりに、follow-up を**元の EPIC（この Issue の親）の sub-issue**にする。daemon が
+     本文の行頭に `autopilot-base: <EPIC の topic>` を足し、同じ EPIC の topic に入る（元の EPIC のリリース確認でまとめて見る）:
 
-  ```bash
-  EPIC=$(bin/bot-gh api "repos/$REPO/issues/$AUTOPILOT_ISSUE/parent" --jq .number 2>/dev/null || true)
-  if [ -n "$EPIC" ]; then
-    tools/autopilot/bin/epic-followup add "$EPIC" "$num" --repo "$REPO"
-    # → {"epic":<元の EPIC>,"followUpEpic":<M>,"created":true|false,"topic":"topic/...","added":[...]}
-  else
-    # 親が無い（取れない）ときは、これまでどおりこの Issue の sub-issue にする
-    bin/bot-gh api --method POST "repos/$REPO/issues/$AUTOPILOT_ISSUE/sub_issues" -F sub_issue_id="$dbid"
-  fi
-  ```
-
-  - 道具は、フォローアップの EPIC を探し（無ければ作り・2 回目からは同じものに足す）、子をその sub-issue にし、本文の行頭を
-    `autopilot-base: <フォローアップの topic>` と `autopilot-after: #<元の EPIC>` にする（元の EPIC が develop に入ってから着手する）。
-    親がフォローアップの EPIC そのもののときは、元の EPIC に読みかえて同じフォローアップの EPIC に足す。
-  - `followUps` には子（`sameCode` は書かなくてよい。本文の `autopilot-after:` が優先される）と、フォローアップの EPIC
-    （`{"number":<M>,"mode":"epic"}`）を入れる。フォローアップの EPIC は **`created` が false でも入れる**（前の run が作ったあと
-    結果を返す前に止まっていても Project に入るように。daemon は既に入っている値を上書きしない）。
-  - `epic-followup add` がエラーで終わったら、子をこの Issue の sub-issue にし（上の最後の行）、`handling` にそのことを書く
-    （follow-up を宙に浮かせない）。
+     ```bash
+     EPIC=$(bin/bot-gh api "repos/$REPO/issues/$AUTOPILOT_ISSUE/parent" --jq .number 2>/dev/null || true)
+     # 親が取れないときは、これまでどおりこの Issue の sub-issue にする
+     bin/bot-gh api --method POST "repos/$REPO/issues/${EPIC:-$AUTOPILOT_ISSUE}/sub_issues" -F sub_issue_id="$dbid"
+     ```
+  2. **やめる**: Issue を作らず、`handling` に `見送り: やめる。<理由>` と書き、理由を記録するだけにする
+     （効果が小さい・EPIC の目的の外・振る舞いが変わるので人間に聞く必要があるが急がない、など）。
+  - どちらでも、見送りの判断は台帳に書く（上の「迷った判断の台帳」・`--kind not-adopted`）。見送りの是非は台帳で人間に確かめる。
+  - 振る舞いを変える直しは、同じ EPIC の sub-issue にするときも `followUps` の `mode` を `ask` にして、人間に先に聞く。
   - 🧱 infra の follow-up は、これまでどおりこの Issue の sub-issue にする（develop 宛て・infra-first）。
 - **作った follow-up は、結果ファイルの `followUps` に必ず入れる**（`createdSubIssues` は decompose 専用なので使わない）。
   daemon が Project #4 に入れ、Status・Kind=Issue・Size・`🤖 autopilot`・担当（daemon の担当）・必要なら 🙋 を付け、

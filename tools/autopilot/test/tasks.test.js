@@ -120,6 +120,16 @@ test('tasks.json: credential-expiry-check は週 1 回（月曜 8:30 JST）の�
         Date.parse('2026-12-13T23:30:00Z'));
 });
 
+test('tasks.json: judgment-check は平日 16:30 JST（放課後）の軽い組み込みのタスク（#4281）', () => {
+    const { tasks, invalid } = T.mergeTaskDefs(require('../tasks.json').tasks, []);
+    assert.deepEqual(invalid, []);
+    const t = tasks.find((d) => d.id === 'judgment-check');
+    assert.equal(t.builtin, 'judgment-check');
+    assert.equal(T.taskWeight(t), 'light');
+    assert.equal(T.nextCronRun(T.parseCron(t.schedule.cron), Date.parse('2026-12-18T08:00:00Z'), 540),
+        Date.parse('2026-12-21T07:30:00Z'), '金曜の 17:00 JST の次は月曜の 16:30 JST');
+});
+
 test('tasks.json: seo-monthly は毎月 1 日（JST）の軽い組み込みのタスク', () => {
     const defs = require('../tasks.json').tasks;
     const { tasks, invalid } = T.mergeTaskDefs(defs, []);
