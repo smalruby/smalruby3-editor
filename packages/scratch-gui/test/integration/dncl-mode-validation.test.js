@@ -570,6 +570,9 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         await driver.executeScript('window.smalruby.vm.greenFlag()');
         await driver.wait(async () => Number(await variableValue('数')) > 0, 10000, 'The loop did not start');
         await driver.executeScript('window.smalruby.vm.stopAll()');
+        // A fixed wait on purpose: this checks that something does NOT happen (the loop does not go on
+        // after the stop). Nothing marks "the loop did not go on", so there is nothing to wait for;
+        // give a running loop time to show itself, then check the values.
         await driver.sleep(1000);
         expect(Number(await variableValue('数'))).toBeLessThan(100000000);
         expect(String(await variableValue('終わり'))).not.toBe('1');
@@ -797,6 +800,9 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
             document.querySelector('[data-testid="gui-tab-japanese"]').click();
             document.querySelector('[role="tab"]').click();
         `);
+        // A fixed wait on purpose: this checks that something does NOT happen (the cancelled check does
+        // not take the notice and the narrowed blocks away). The check leaves no mark when it is dropped,
+        // so there is nothing to wait for; give a check that wrongly ran time to finish, then look.
         await driver.sleep(2000);
         expect(await existsByTestId(driver, 'dncl-mode-notice')).toBe(true);
         expect(await isPaletteNarrowed(driver)).toBe(true);
@@ -819,6 +825,9 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
             document.querySelector('[role="tab"]').click();
             document.querySelector('[data-testid="dncl-mode-notice-exit-button"]').click();
         `);
+        // A fixed wait on purpose: this checks that something does NOT happen (the check does not bring
+        // the notice back or narrow the blocks again). The check leaves no mark when it is dropped, so
+        // there is nothing to wait for; give a check that wrongly ran time to finish, then look.
         await driver.sleep(2000);
         expect(await existsByTestId(driver, 'dncl-mode-notice')).toBe(false);
         expect(await isPaletteNarrowed(driver)).toBe(false);
