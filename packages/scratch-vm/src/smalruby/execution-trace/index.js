@@ -214,6 +214,10 @@ class ExecutionTrace {
 
     _wrap(opcode, original) {
         const trace = this;
+        // A hat is not a statement: the hats whose condition is checked every frame
+        // (`event_whengreaterthan`, the hats of the extensions) would fill the records.
+        const isHat = Boolean(this.runtime.getIsHat && this.runtime.getIsHat(opcode));
+        if (isHat) return original;
         return (args, util) => {
             // A wrapper kept by someone after `disable` just runs the block.
             if (!trace._enabled || trace._depth > 0 || !trace._isStackBlock(args, util)) {
@@ -266,6 +270,8 @@ class ExecutionTrace {
     _isStackBlock(args, util) {
         const thread = util && util.thread;
         if (!thread || typeof thread.peekStack !== 'function') return false;
+        // The monitor of a variable runs its reporter at the top of a thread every frame.
+        if (thread.updateMonitor) return false;
         const blockId = thread.peekStack();
         const container = thread.blockContainer;
         const cache = container && container._cache && container._cache._executeCached;
@@ -278,11 +284,13 @@ class ExecutionTrace {
         try {
             // A loop counts the times it went into its branch, not the last check that left it.
             if (!loop || branch !== null) this._counts.set(blockId, (this._counts.get(blockId) || 0) + 1);
-            const changes = this._changes(target);
+            // After the limit no record needs the changes: skip comparing the values
+            // (a long list would be copied at each block).
             if (this._records.length >= this.limit) {
                 this._truncated = true;
                 return;
             }
+            const changes = this._changes(target);
             this._records.push({
                 step: this._records.length,
                 blockId,

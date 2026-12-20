@@ -281,3 +281,44 @@ test('a block function that calls another wrapped one is recorded once', async (
     vm.quit();
     t.end();
 });
+
+test('the monitors and the hats checked each frame are not records', async (t) => {
+    const vm = new VirtualMachine();
+    const project = makeProject();
+    // A hat whose condition is checked every frame (the timer is never above it here).
+    project.targets[0].blocks.timerHat = block('event_whengreaterthan', {
+        topLevel: true,
+        inputs: { VALUE: [1, [4, '100000']] },
+        fields: { WHENGREATERTHANMENU: ['TIMER', null] },
+    });
+    // The monitor of a variable runs its reporter every frame.
+    project.monitors = [
+        {
+            id: 'goukeiId',
+            mode: 'default',
+            opcode: 'data_variable',
+            params: { VARIABLE: 'goukei' },
+            spriteName: null,
+            value: 0,
+            width: 0,
+            height: 0,
+            x: 0,
+            y: 0,
+            visible: true,
+        },
+    ];
+    const { targets, extensions } = await sb3.deserialize(project, vm.runtime);
+    await vm.installTargets(targets, extensions, true);
+    vm.runtime.currentStepTime = 1000 / 30;
+    const trace = ExecutionTrace.of(vm.runtime);
+    trace.enable();
+    run(vm, 20);
+    const opcodes = trace.records.map((r) => r.opcode);
+    t.notOk(opcodes.includes('data_variable'), 'the monitor is not recorded');
+    t.notOk(opcodes.includes('event_whengreaterthan'), 'the hat is not recorded');
+    t.equal(trace.countOf('goukeiId'), 0, 'the monitor is not counted');
+    t.equal(trace.countOf('timerHat'), 0, 'the hat is not counted');
+    t.equal(trace.countOf('change'), 3, 'the program is still recorded');
+    vm.quit();
+    t.end();
+});
