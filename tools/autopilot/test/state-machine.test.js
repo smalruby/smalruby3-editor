@@ -146,9 +146,12 @@ test('I1(release-check): 🧭 トラッカーの継続待ち（Awaiting Continua
             assert.notDeepEqual(exits, [], `kind=${kind} hitl=${hitl}: 出口が無い`);
         }
         const item = { issue: 1, status: 'In Progress', aiStatus: 'Awaiting Continuation', kind, hitlLabel: false, labels: [TRACKING_LABEL] };
-        // continuation ファイルが読めない（元のフェーズが分からない）ときは release-check（トラッカーの唯一の段）
+        // continuation ファイルが読めない（元のフェーズが分からない）ときも release-check（トラッカーの唯一の段）
         assert.equal(phaseForItem(item, {}), 'release-check');
         assert.equal(phaseForItem(item, { continuation: { phase: 'release-check' } }), 'release-check');
+        // 古い continuation ファイル（分解の前の decompose・implement）の phase は信じない
+        assert.equal(phaseForItem(item, { continuation: { phase: 'decompose' } }), 'release-check');
+        assert.equal(phaseForItem(item, { continuation: { phase: 'implement' } }), 'release-check');
         // 🙋 の間は人間の番（解除・モニターの「答えて先へ進める」で開く）
         assert.equal(phaseForItem({ ...item, hitlLabel: true }, {}), null);
         assert.equal(phaseForItem({ ...item, hitlLabel: true }, { monitorReleased: true }), 'release-check');

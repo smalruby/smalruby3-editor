@@ -1788,11 +1788,11 @@ function phaseForItem(item, ctx = {}) {
         return isGateReleased(item, ctx) ? 'release-check' : null;
     }
     // リリース確認の worker が soft-limit で checkpoint を返した継続待ち（#4446）。トラッカーの段は
-    // release-check だけなので、continuation ファイルの元のフェーズが読めなければ release-check へ戻す
-    // （下の汎用の継続待ちは implement に倒すが、トラッカーで implement を起こしてはいけない）。
+    // release-check だけなので、continuation ファイルの元のフェーズによらず release-check へ戻す
+    // （下の汎用の継続待ちは implement に倒すが、トラッカーで implement を起こしてはいけない。
+    // 分解の前の decompose などが残した古い continuation ファイルの phase も信じない）。
     if (hasTrackingLabel(item) && item.status === 'In Progress' && item.aiStatus === AWAITING_CONTINUATION_STATUS) {
-        if (!isGateReleased(item, ctx)) return null;
-        return (ctx.continuation && ctx.continuation.phase) || 'release-check';
+        return isGateReleased(item, ctx) ? 'release-check' : null;
     }
     // 🧭 tracking ラベル付き = 分解済みの親トラッカー。作業 item ではないので何もしない
     // （完了は closed-reconcile が拾う）。Kind=EPIC でも未分解なら decompose 対象なので
