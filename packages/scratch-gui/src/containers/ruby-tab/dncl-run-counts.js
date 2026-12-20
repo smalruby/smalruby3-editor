@@ -399,13 +399,14 @@ class DnclRunCounts {
     }
 
     // A line is all the blocks on it (`a ← 1, b ← 2`, `もし … ならば … を実行する`): wait when the
-    // next block is on another line, or a loop checks its condition again. A block without a line
-    // (the definition of a function) does not wait.
+    // next block is on another line, or after a loop checked its condition. A block without a line
+    // (the definition of a function) does not wait. The step of a counting loop is on the header
+    // line: it and the check after it are one run of that line, so it waits once, after the check.
     _shouldPause(record, next) {
         if (!this._run) return false;
         const line = this._run.lineOf(record.blockId);
         if (!line) return false;
-        if (next.again) return true;
+        if (record.loop) return true;
         return this._run.lineOf(next.blockId) !== line;
     }
 

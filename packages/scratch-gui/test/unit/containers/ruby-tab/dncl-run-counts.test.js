@@ -500,6 +500,28 @@ describe('DnclRunCounts', () => {
             }
         });
 
+        test('the step of a counting loop waits once, after the check of its header line', () => {
+            // `i を 1 から 3 まで 1 ずつ増やしながら繰り返す:`: the step (on the header line) is the
+            // last block of the body, and the loop checks again on the same line.
+            const { view, trace, run } = setup({
+                extraBlocks: { step: { id: 'step', opcode: 'data_changevariableby', parent: 'change' } },
+            });
+            RUBY_LINES.step = 2;
+            try {
+                view.setShown(true);
+                run({ stepping: true });
+                const { shouldPause } = trace._stepping;
+                expect(shouldPause({ blockId: 'step' }, { blockId: 'repeat', again: true })).toBe(false);
+                expect(shouldPause({ blockId: 'repeat', loop: true }, { blockId: 'change', again: false })).toBe(
+                    true,
+                );
+                // A check on the line of its first block (a loop on one line) waits too.
+                expect(shouldPause({ blockId: 'repeat', loop: true }, { blockId: 'step', again: false })).toBe(true);
+            } finally {
+                delete RUBY_LINES.step;
+            }
+        });
+
         test('a stop lights up the line that ran and tells it with the number of the step', () => {
             const { view, trace, run, editor, stepStates } = setup();
             view.setShown(true);
