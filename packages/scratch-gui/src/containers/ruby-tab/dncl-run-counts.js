@@ -447,7 +447,9 @@ class DnclRunCounts {
         this._current.set([
             {
                 range: { startLineNumber: line, startColumn: 1, endLineNumber: line, endColumn: 1 },
-                options: { isWholeLine: true, className: STEP_CURRENT_CLASS },
+                // The whole running program glows (executing-line, a light purple on top of the
+                // lines): the line that ran is put in front of it, in its own colour.
+                options: { isWholeLine: true, className: STEP_CURRENT_CLASS, zIndex: 1 },
             },
         ]);
         if (typeof editor.revealLineInCenterIfOutsideViewport === 'function') {

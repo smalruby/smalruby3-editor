@@ -513,6 +513,11 @@ describe('DnclRunCounts', () => {
             ]);
             expect(view.stepState).toEqual({ line: 3, count: 2 });
             expect(currentLines(editor)).toEqual([3]);
+            // In front of the light of the running program (executing-line) on the same line.
+            const current = editor.collections
+                .flatMap((c) => c.decorations)
+                .find((d) => d.options.className === STEP_CURRENT_CLASS);
+            expect(current.options.zIndex).toBeGreaterThan(0);
             expect(refresh).toHaveBeenCalledTimes(2);
         });
 
