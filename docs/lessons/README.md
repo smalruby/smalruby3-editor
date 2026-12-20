@@ -59,7 +59,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | `category` | `basics` \| `sound-and-shapes` \| `apps-and-games` \| `hardware` | カテゴリ（`COURSE_CATEGORIES`。作るものの種類）。レッスン表は、言語の中でこの見出しで区切る（下の「レッスン表」）。書いていなければ `null` |
 | `audience` | `{grades: [n, m], subject}` | 対象。`grades` は学年の範囲を**通しの数**で（小 1 = 1 〜 小 6 = 6、中 1 = 7 〜 中 3 = 9、高 1 = 10 〜 高 3 = 12。はじめ ≦ おわり）、`subject` は教科（`SUBJECTS`: `general`（各教科）/ `math` / `music` / `social-studies` / `science` / `class-activities`（学級活動）/ `technology` / `informatics`）。コース名の横の「教科・学年」の印と、クラス管理の絞り込みに使う。書いていなければ `null`（印を出さない） |
 | `hideAnswer` | boolean | **答えを見せない**コースか。`true` なら、ヒントの最後の手段のページに「正解のプログラムを確認する」（`code` を作品に入れる）を出さない（ヒントと「うまく動かないときは」は出す）。レッスン・チャレンジの `hideAnswer` で上書きできる（下の「答えを見せないコース」）。**書いていなければ見せる**（`false`）。甲子園の 2 つのコースだけ `true` |
-| `setup` | object | コースのどのチャレンジにも当てる setup（`lib/lessons/challenge-setup.js`）。言語の既定（ブロックはコードタブ・Ruby はルビータブと Ruby モードと version 2・日本語は日本語タブ）を上書きし、チャレンジの `setup` に上書きされる。小学生向けの Ruby のコースのふりがなモード（`{rubyMode: 'furigana'}`）に使う。書いていなければ `null` |
+| `setup` | object | コースのどのチャレンジにも当てる setup（`lib/lessons/challenge-setup.js`）。言語の既定（ブロックはコードタブ・Ruby はルビータブと Ruby モードと version 2・日本語は日本語タブ）を上書きし、チャレンジの `setup` に上書きされる。Ruby のコースのふりがなモード（`{rubyMode: 'furigana'}`・下の「Ruby のコースはふりがなモードを前提にする」）に使う。書いていなければ `null` |
 | `materials` | `{id, kind, url}[]` | 関連する教材（下の「関連する教材」）。`kind` は `MATERIAL_KINDS`（`book` 書籍 / `textbook` 教科書会社のページ / `worksheet` スモウルビーのワークシート）、`url` は `https://` のリンクか `null`（リンクなし）。題名と一言は `gui.lessons.material.<id>.title` / `.note`（`defineCourse` が message descriptor にして `title` / `note` に入れる）。「できた！」で使う短い題名と短い一言は任意で `.shortTitle` / `.shortNote`（`shortTitle` / `shortNote`。無ければ `null`）。書いていなければ `[]`（出さない） |
 
 `COURSES` のコースは、どれも `category` と `audience` を持つ（`validateCourse` が確かめ、`courses.test.js` で全部のコースを見る）。
@@ -98,6 +98,16 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 数えるレッスンにチャレンジを足すと、コースの数（「n / 13」など）は増える。すでに配ったクラス管理の課題は、作ったときの
 チャレンジ id の並び（`challengeIds`）を持つので、中身も「全部」の数も変わらない（足したチャレンジは入らない。
 `lib/lessons/assignment-progress.js`）。足したチャレンジを課題に入れたいときは、先生が課題を作り直す。
+
+#### Ruby のコースはふりがなモードを前提にする
+
+- レッスンは**ふりがなモードを前提にする**。Ruby のコースは、どれもコースの `setup` で `{rubyMode: 'furigana'}` を当て、
+  ルビータブの各行の上に日本語の読みを出して始める。小学生向けのコースだけでなく、高校の特別授業でも使う
+  「スモウルビー甲子園にちょうせん（Ruby）」も同じ。
+- 理由: 学校の授業でプログラミングをするのは年に数回しかない。そのたびに Ruby の命令の意味を思い出せるよう、読みを出しておく。
+  ふりがなは読みを足すだけで、書く Ruby は Ruby モードと同じなので、本物の Ruby（甲子園の本番など）へそのまま移れる。
+- チャレンジの `setup` で上書きできる。子がツールバーでふりがなを切りかえると、その設定（`smalruby:furiganaEnabled`）は
+  チャレンジのあとも残る。次のチャレンジを開くと、コースの `setup` でふりがなモードに戻す。
 
 ### レッスン
 
@@ -1268,7 +1278,8 @@ Ruby のコース R5（言語は Ruby・EPIC #2806）。ブロックのコース
 （ブロックのコースを終えている前提）。コース id は `koshien-ni-chousen-ruby`、チャレンジ id はブロックのコースの `koshien-` を
 `koshien-ruby-` にしたもの。文言は `koshien-ruby.locale.js`（ja / ja-Hira / en。`lessons.locale.js` に spread する）。
 
-- **準備**: Ruby のコースの既定どおり、ルビータブ・Ruby モードで始める（本物の甲子園と同じ Ruby で書くので、ふりがなモードにはしない）。
+- **準備**: ほかの Ruby のコースと同じく、コースの `setup` で**ふりがなモード**にしてルビータブで始める（`rubyMode: 'furigana'`）。
+  書く Ruby は Ruby モードと同じで、ふりがなは各行の上に読みを足すだけ（甲子園の命令にも読みがある）。
   練習設定（マップ・相手 AI・ターン間隔）と最初のプログラム（接続の `koshien.when_connect_game(name: "player1") do ... end`）は
   ブロックのコースと同じ。レッスン 1 の 1 だけは、接続の do 〜 end から書く。
 - **判定**: ブロックのコースと同じ `goal`（練習ゲームの状態と、そのレッスンで使うブロック）に、`rubyEdited`（ルビータブで書いた Ruby が

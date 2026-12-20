@@ -64,11 +64,12 @@ describe('setupForChallenge', () => {
         });
     });
 
-    // 「接続の do 〜 end から自分で書く」ので最初のプログラムが無いチャレンジも、ルビータブ・Ruby モードで始める（#3611）
+    // 「接続の do 〜 end から自分で書く」ので最初のプログラムが無いチャレンジも、ルビータブ・ふりがなモードで始める
+    // （#3611。ほかの Ruby のコースと同じくふりがなモード・#4462）
     test('the first challenge of the koshien Ruby course starts on the Ruby tab without a starting program', () => {
         const { course: koshien, challenge } = findChallenge('koshien-ruby-l1-connect');
         const setup = setupForChallenge(koshien, challenge);
-        expect(setup).toMatchObject({ tab: 'ruby', rubyMode: 'ruby', rubyVersion: 2 });
+        expect(setup).toMatchObject({ tab: 'ruby', rubyMode: 'furigana', rubyVersion: 2 });
         expect(setup.code).toBeUndefined();
     });
 
@@ -85,6 +86,13 @@ describe('setupForChallenge', () => {
         );
         expect(found.length).toBeGreaterThan(0);
         expect(found.filter(([, tab]) => tab !== 'ruby')).toEqual([]);
+    });
+
+    // レッスンはふりがなモードを前提にする（docs/lessons/README.md の「Ruby のコースはふりがなモードを前提にする」・#4462）
+    test('every Ruby course starts in furigana mode (#4462)', () => {
+        const rubyCourses = COURSES.filter((c) => c.language === LANGUAGES.RUBY);
+        expect(rubyCourses.length).toBeGreaterThan(0);
+        expect(rubyCourses.filter((c) => !c.setup || c.setup.rubyMode !== 'furigana').map((c) => c.id)).toEqual([]);
     });
 
     test('an unknown language has no defaults', () => {

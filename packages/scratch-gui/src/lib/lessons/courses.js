@@ -8844,9 +8844,11 @@ export const COURSES = [
         id: 'koshien-ni-chousen-ruby',
         language: LANGUAGES.RUBY,
         category: COURSE_CATEGORIES.APPS_AND_GAMES,
-        // ブロックのコース「スモウルビー甲子園にちょうせん」を終えた子（小学 5 年生〜高校の特別授業・#3328）。本物の甲子園と
-        // 同じ Ruby で書くので、ふりがなモードにはしない（Ruby のコースの既定の Ruby モード）
+        // ブロックのコース「スモウルビー甲子園にちょうせん」を終えた子（小学 5 年生〜高校の特別授業・#3328）
         audience: { grades: [5, 12], subject: SUBJECTS.GENERAL },
+        // ほかの Ruby のコースと同じくふりがなモード。授業でプログラミングをするのは年に数回なので、高校生でもレッスンは
+        // ふりがなモードを前提にする（#4462）。書く Ruby は Ruby モードと同じ（ふりがなは読みを足すだけ）
+        setup: { rubyMode: 'furigana' },
         // ブロックのコースと同じく、答えは見せず、ヒントだけ（#3328・#4437）
         hideAnswer: true,
         lessons: [
