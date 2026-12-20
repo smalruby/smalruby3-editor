@@ -185,7 +185,7 @@ import styles from './ruby-tab/ruby-tab.css';
 import { isRunProgramShown } from './ruby-tab/run-applied';
 import {
     checksAfterLeavingRubyTab,
-    endsStopModeAtRunStart,
+    endsStopModeAtStep,
     isProgramRunning,
     japaneseStopModeAfterLeaving,
 } from './ruby-tab/run-stop-mode';
@@ -2359,20 +2359,20 @@ const RubyTab = (props) => {
 
     // A run that starts on another tab (a block clicked or a key pressed on the Code tab) goes on at a
     // violation, as Scratch does, even when the last run of the Ruby tab or the Japanese tab stopped
-    // (Issue #4432). The green flag is told by PROJECT_START below.
+    // (Issue #4432): the stop mode ends at the first step with nothing running on another tab, which
+    // comes before the scripts of the next run step. The green flag is told by PROJECT_START below.
     useEffect(() => {
-        const handleRunStart = () => {
-            const japaneseRun = japaneseRunRef.current;
-            const ends = endsStopModeAtRunStart({
+        const handleBeforeStep = () => {
+            const ends = endsStopModeAtStep({
                 activeTabIndex: activeTabIndexRef.current,
-                japaneseRunContinues: Boolean(japaneseRun && japaneseRun.isRunning()),
+                programRunning: isProgramRunning(vm.runtime.threads, japaneseRunRef.current),
             });
             if (!ends) return;
             if (rubyWarningsRef.current) rubyWarningsRef.current.stopChecks();
             if (runtimeWarningsRef.current) runtimeWarningsRef.current.endStopMode();
         };
-        vm.runtime.on('PROJECT_RUN_START', handleRunStart);
-        return () => vm.runtime.removeListener('PROJECT_RUN_START', handleRunStart);
+        vm.runtime.on('BEFORE_STEP', handleBeforeStep);
+        return () => vm.runtime.removeListener('BEFORE_STEP', handleBeforeStep);
     }, [vm]);
 
     // A key or a click on the stage right after editing the Ruby runs the edited program, as the

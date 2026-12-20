@@ -3,8 +3,8 @@
 // A run started on the Ruby tab or the Japanese tab (their run button, or the green flag while the
 // tab is open) stops at the first violation of the runtime checks. Every other run (the Code tab,
 // a block clicked, a key pressed on another tab) goes on as Scratch does. The rule is decided when
-// the run starts: moving to another tab while it runs keeps it, and the next run that starts on
-// another tab ends it. docs/ruby-editor/README.md has the table of the ways a program runs.
+// the run starts: moving to another tab while it runs keeps it, and it ends once nothing runs on
+// another tab. docs/ruby-editor/README.md has the table of the ways a program runs.
 import { isTextTabIndex, JAPANESE_TAB_INDEX, RUBY_TAB_INDEX } from '../../reducers/editor-tab';
 
 // Thread.STATUS_DONE of scratch-vm.
@@ -50,16 +50,17 @@ const japaneseStopModeAfterLeaving = ({ activeTabIndex, programRunning }) =>
     activeTabIndex === JAPANESE_TAB_INDEX || programRunning;
 
 /**
- * Whether a run that starts now (`PROJECT_RUN_START`: no script ran before) ends the stop mode: it
- * starts on a tab other than the Ruby tab and the Japanese tab, such as a block clicked on the Code
- * tab. The next script of the Japanese program run in the written order is not a new run.
+ * Whether the stop mode ends at a step of the VM (`BEFORE_STEP`, before the scripts of the step run):
+ * nothing runs and a tab other than the Ruby tab and the Japanese tab is open, so the next run (a
+ * block clicked or a key pressed on the Code tab) goes on as Scratch does. `PROJECT_RUN_START` comes
+ * only after the first step of a run, too late for a violation in that step, and never again while
+ * an edge-activated hat (the hats of the extensions, `when timer >`) is in the project.
  * @param {object} state - The state.
  * @param {number} state.activeTabIndex - The index of the open tab.
- * @param {boolean} state.japaneseRunContinues - The Japanese program run in the written order has
- *     scripts left.
+ * @param {boolean} state.programRunning - Whether the program runs now (`isProgramRunning`, with the
+ *     Japanese program run in the written order).
  * @returns {boolean} true to end it.
  */
-const endsStopModeAtRunStart = ({ activeTabIndex, japaneseRunContinues }) =>
-    !isTextTabIndex(activeTabIndex) && !japaneseRunContinues;
+const endsStopModeAtStep = ({ activeTabIndex, programRunning }) => !isTextTabIndex(activeTabIndex) && !programRunning;
 
-export { checksAfterLeavingRubyTab, endsStopModeAtRunStart, isProgramRunning, japaneseStopModeAfterLeaving };
+export { checksAfterLeavingRubyTab, endsStopModeAtStep, isProgramRunning, japaneseStopModeAfterLeaving };

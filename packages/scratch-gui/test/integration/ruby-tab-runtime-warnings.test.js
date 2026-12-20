@@ -585,6 +585,44 @@ describe('Runtime warnings of the Ruby tab (Issue #2915)', () => {
         );
     });
 
+    // The stop mode ends once nothing runs on the code tab. A script clicked there that breaks a check
+    // in its first step goes on: PROJECT_RUN_START comes only after that step.
+    test('a script clicked on the code tab after the run of the Ruby tab stopped there does not stop', async () => {
+        await loadUri(`${uri}?tab=ruby&ruby_version=2`);
+        await fillInRubyProgram(
+            [
+                'when_flag_clicked do',
+                '  sleep(1.5)',
+                '  say(7 / 0)',
+                'end',
+                '',
+                'when_clicked do',
+                '  forever do',
+                '    say(7 / 0)',
+                '  end',
+                'end',
+                '',
+            ].join('\n'),
+        );
+        await driver.executeScript('window.smalruby.vm.greenFlag();');
+        await clickText('Code', '*[@role="tab"]');
+        await driver.wait(
+            async () => (await threadCount(driver)) === 0,
+            10000,
+            'The run of the Ruby tab did not end on the code tab',
+        );
+        await driver.sleep(500);
+        await driver.executeScript(
+            'const vm = window.smalruby.vm; const target = vm.editingTarget;' +
+                'const topId = target.blocks.getScripts().find(' +
+                "(id) => target.blocks.getBlock(id).opcode === 'event_whenthisspriteclicked');" +
+                'vm.runtime.toggleScript(topId, {target, stackClick: true});',
+        );
+        await driver.sleep(1000);
+        expect(await threadCount(driver)).toBeGreaterThan(0);
+        await driver.executeScript('window.smalruby.vm.stopAll();');
+    });
+
     test('a run started on the code tab does not stop after moving to the Ruby tab', async () => {
         await loadUri(`${uri}?tab=ruby&ruby_version=2`);
         await fillInRubyProgram(

@@ -100,7 +100,8 @@ class DnclRuntimeWarnings {
     }
 
     /**
-     * Go on at the violations from now, still telling them: a run starts on another tab (Issue #4432).
+     * Go on at the violations from now, still telling them: nothing runs on another tab, so the next run
+     * there goes on as Scratch does (Issue #4432).
      */
     endStopMode() {
         if (!this._run) return;

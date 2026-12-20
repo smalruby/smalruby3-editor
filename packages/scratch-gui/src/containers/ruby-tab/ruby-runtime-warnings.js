@@ -231,8 +231,8 @@ class RubyRuntimeWarnings {
     }
 
     /**
-     * Stop watching (the rows stay): a run starts on another tab, or the Ruby tab is left with
-     * nothing running (`run-stop-mode.js`). The green flag on another tab forgets the rows (`forgetRun`).
+     * Stop watching (the rows stay): nothing runs on another tab, so the next run there goes on as
+     * Scratch does (`run-stop-mode.js`). The green flag on another tab forgets the rows (`forgetRun`).
      */
     stopChecks() {
         if (!this._run) return;

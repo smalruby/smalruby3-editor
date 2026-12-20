@@ -1,6 +1,6 @@
 import {
     checksAfterLeavingRubyTab,
-    endsStopModeAtRunStart,
+    endsStopModeAtStep,
     isProgramRunning,
     japaneseStopModeAfterLeaving,
 } from '../../../../src/containers/ruby-tab/run-stop-mode';
@@ -86,26 +86,27 @@ describe('run-stop-mode', () => {
         });
     });
 
-    describe('endsStopModeAtRunStart', () => {
-        test('a run that starts on the Code tab (a block clicked, a key) runs as Scratch does', () => {
-            expect(endsStopModeAtRunStart({ activeTabIndex: BLOCKS_TAB_INDEX, japaneseRunContinues: false })).toBe(
-                true,
-            );
+    describe('endsStopModeAtStep', () => {
+        test('nothing runs on the Code tab: the next run there (a block clicked, a key) runs as Scratch does', () => {
+            expect(endsStopModeAtStep({ activeTabIndex: BLOCKS_TAB_INDEX, programRunning: false })).toBe(true);
         });
 
-        test('a run that starts on the Ruby tab or the Japanese tab keeps the stop mode', () => {
-            expect(endsStopModeAtRunStart({ activeTabIndex: RUBY_TAB_INDEX, japaneseRunContinues: false })).toBe(
-                false,
-            );
-            expect(endsStopModeAtRunStart({ activeTabIndex: JAPANESE_TAB_INDEX, japaneseRunContinues: false })).toBe(
-                false,
-            );
+        test('a run started on the Ruby tab or the Japanese tab that still runs keeps the stop mode', () => {
+            expect(endsStopModeAtStep({ activeTabIndex: BLOCKS_TAB_INDEX, programRunning: true })).toBe(false);
         });
 
-        test('the next script of the Japanese program is not a new run', () => {
-            expect(endsStopModeAtRunStart({ activeTabIndex: BLOCKS_TAB_INDEX, japaneseRunContinues: true })).toBe(
-                false,
-            );
+        test('the Ruby tab and the Japanese tab keep the stop mode with nothing running', () => {
+            expect(endsStopModeAtStep({ activeTabIndex: RUBY_TAB_INDEX, programRunning: false })).toBe(false);
+            expect(endsStopModeAtStep({ activeTabIndex: JAPANESE_TAB_INDEX, programRunning: false })).toBe(false);
+        });
+
+        test('between two scripts of the Japanese program run in the written order, it still runs', () => {
+            expect(
+                endsStopModeAtStep({
+                    activeTabIndex: BLOCKS_TAB_INDEX,
+                    programRunning: isProgramRunning([], { isRunning: () => true }),
+                }),
+            ).toBe(false);
         });
     });
 });
