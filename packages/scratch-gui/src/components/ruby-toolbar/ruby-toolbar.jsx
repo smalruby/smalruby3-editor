@@ -24,6 +24,7 @@ const RubyToolbar = (props) => {
     const [showMoreMenu, setShowMoreMenu] = useState(false);
     const [keyboardVisible, setKeyboardVisible] = useState(false);
     const moreMenuRef = useRef(null);
+    const moreMenuButtonRef = useRef(null);
     const toolbarRef = useRef(null);
 
     // Parts of the toolbar leave it one by one when the toolbar is wider than its column (toolbar-fit.js):
@@ -290,6 +291,37 @@ const RubyToolbar = (props) => {
         if (props.onToggleReadMode) props.onToggleReadMode();
     }, [props]);
 
+    // Issue #4445: the item of the menu is a div, so that Tab reaches it and Enter / Space toggle it as the
+    // switch of the toolbar (a button) does. The focus goes back to ⋯ because the menu closes
+    const toggleReadModeFromMenuByKey = useCallback(() => {
+        handleToggleReadModeFromMenu();
+        if (moreMenuButtonRef.current) moreMenuButtonRef.current.focus();
+    }, [handleToggleReadModeFromMenu]);
+
+    // Enter toggles at keydown and Space at keyup, as a button does. If Space toggled at keydown, its keyup
+    // would go to ⋯ (the focus has moved there) and could open the menu again
+    const handleReadModeMenuKeyDown = useCallback(
+        (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                toggleReadModeFromMenuByKey();
+            } else if (e.key === ' ') {
+                // Do not scroll the page
+                e.preventDefault();
+            }
+        },
+        [toggleReadModeFromMenuByKey],
+    );
+
+    const handleReadModeMenuKeyUp = useCallback(
+        (e) => {
+            if (e.key !== ' ') return;
+            e.preventDefault();
+            toggleReadModeFromMenuByKey();
+        },
+        [toggleReadModeFromMenuByKey],
+    );
+
     // Keep the focus where it is: a press that blurred the editor would show
     // the read mode before the click toggles it away again.
     const handleReadModeMouseDown = useCallback((e) => {
@@ -515,6 +547,7 @@ const RubyToolbar = (props) => {
                     <button
                         className={styles.iconButton}
                         data-testid="ruby-toolbar-more-menu"
+                        ref={moreMenuButtonRef}
                         onClick={handleToggleMoreMenu}
                         aria-label={intl.formatMessage(messages.moreOptions)}
                         title={intl.formatMessage(messages.moreOptions)}
@@ -571,7 +604,10 @@ const RubyToolbar = (props) => {
                                     data-testid="ruby-toolbar-menu-rules"
                                     role="switch"
                                     aria-checked={!!props.readMode}
+                                    tabIndex={0}
                                     onClick={handleToggleReadModeFromMenu}
+                                    onKeyDown={handleReadModeMenuKeyDown}
+                                    onKeyUp={handleReadModeMenuKeyUp}
                                     onMouseDown={handleReadModeMouseDown}
                                     title={intl.formatMessage(messages.rulesSwitchTitle)}
                                 >

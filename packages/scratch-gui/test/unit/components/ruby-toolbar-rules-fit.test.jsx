@@ -88,6 +88,41 @@ describe('ruby-toolbar: the switch of the line numbers and the rules when the to
         expect(byTestId(container, 'ruby-toolbar-menu-rules')).toBeNull();
     });
 
+    // Issue #4445: the item of the menu can be reached with Tab and toggled with Enter / Space, as the switch
+    // of the toolbar (a button) can. The focus goes back to ⋯ so that it is not lost when the menu closes
+    test.each([['Enter'], [' ']])('the item of the menu can be reached and toggled with the key %p', (key) => {
+        const props = baseProps();
+        const { container } = renderToolbar(props);
+        const more = byTestId(container, 'ruby-toolbar-more-menu');
+        fireEvent.click(more);
+        const item = byTestId(container, 'ruby-toolbar-menu-rules');
+        expect(item).toHaveAttribute('tabindex', '0');
+
+        item.focus();
+        expect(document.activeElement).toBe(item);
+        fireEvent.keyDown(item, { key });
+        // Space toggles at keyup, as a button does
+        if (key === ' ') {
+            expect(props.onToggleReadMode).not.toHaveBeenCalled();
+            fireEvent.keyUp(item, { key });
+        }
+        expect(props.onToggleReadMode).toHaveBeenCalledTimes(1);
+        expect(byTestId(container, 'ruby-toolbar-menu-rules')).toBeNull();
+        expect(document.activeElement).toBe(more);
+    });
+
+    test('other keys on the item of the menu do nothing', () => {
+        const props = baseProps();
+        const { container } = renderToolbar(props);
+        fireEvent.click(byTestId(container, 'ruby-toolbar-more-menu'));
+        const item = byTestId(container, 'ruby-toolbar-menu-rules');
+        fireEvent.keyDown(item, { key: 'a' });
+        fireEvent.keyUp(item, { key: 'a' });
+        fireEvent.keyUp(item, { key: 'Enter' });
+        expect(props.onToggleReadMode).not.toHaveBeenCalled();
+        expect(byTestId(container, 'ruby-toolbar-menu-rules')).toBeInTheDocument();
+    });
+
     test('the item of the menu shows ON in the read mode', () => {
         const { container } = renderToolbar({ ...baseProps(), readMode: true });
         fireEvent.click(byTestId(container, 'ruby-toolbar-more-menu'));
