@@ -4,10 +4,60 @@
 // `表示する` and `【外部からの入力】` (src/lib/dncl/ja-notation-table.js), so the
 // blocks also stay the same through the Ruby tab. Ruby's own `puts` / `gets`
 // are not the console (docs/dncl/design.md, chapter 5).
+import { convertToListBlock } from './variable-hash-ops';
+
 const CONSOLE = 'console';
+
+// The chart of the chart menu that each method draws (`console.line_chart(@a)`, issue #3694).
+const CHART_METHODS = { line_chart: 'line', bar_chart: 'bar' };
+
+// convertToListBlock refers to it only in version 1, where a variable is not an array.
+const LIST_ARG_MESSAGES = {
+    arraySyntaxNotAvailableInV1: {
+        id: 'gui.smalruby3.rubyToBlocksConverter.koshien.arraySyntaxNotAvailableInV1',
+        defaultMessage: 'Array syntax is only available in Ruby version 2.',
+        description: 'Error when array syntax is used for a list argument in Ruby version 1',
+    },
+};
 
 const SmalrubyConsoleConverter = {
     register: function (converter) {
+        // The name of the list a chart block draws: `@a` / `$a` (an array of version 2) or
+        // `list("$a")` (version 1). null when the argument is not a list.
+        const listNameOf = (arg) => {
+            if (converter.isListBlock(arg)) return converter.lookupListFromListBlock(arg)?.name || null;
+            if (String(converter.version) !== '2' || !converter.isVariableBlock(arg)) return null;
+            const { block } = convertToListBlock(converter, LIST_ARG_MESSAGES, arg);
+            return block ? converter.lookupListFromListBlock(block)?.name || null : null;
+        };
+
+        // console.histogram(@a, 1)
+        converter.registerOnSend(CONSOLE, 'histogram', 2, (params) => {
+            const { receiver, args } = params;
+            if (!converter.isNumberOrBlock(args[1])) return null;
+            const name = listNameOf(args[0]);
+            if (!name) return null;
+            const block = converter.changeRubyExpressionBlock(receiver, 'smalrubyConsole_histogram', 'statement');
+            converter.addField(block, 'LIST_NAME', name);
+            converter.discardValue(args[0]);
+            converter.addNumberInput(block, 'WIDTH', 'math_number', args[1], 1);
+            return block;
+        });
+
+        // console.line_chart(@a) / console.bar_chart(@a)
+        Object.entries(CHART_METHODS).forEach(([method, chart]) => {
+            converter.registerOnSend(CONSOLE, method, 1, (params) => {
+                const { receiver, args } = params;
+                const name = listNameOf(args[0]);
+                if (!name) return null;
+                const block = converter.changeRubyExpressionBlock(receiver, 'smalrubyConsole_chart', 'statement');
+                converter.addField(block, 'LIST_NAME', name);
+                converter.addField(block, 'CHART', chart);
+                converter.discardValue(args[0]);
+                return block;
+            });
+        });
+
         converter.registerOnSend('self', CONSOLE, 0, (params) => {
             const { node } = params;
             return converter.createRubyExpressionBlock(CONSOLE, node);

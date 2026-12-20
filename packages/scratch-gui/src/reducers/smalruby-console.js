@@ -10,15 +10,16 @@ const TOGGLE = 'scratch-gui/smalruby-console/TOGGLE';
 const ADD_LINE = 'scratch-gui/smalruby-console/ADD_LINE';
 const CLEAR = 'scratch-gui/smalruby-console/CLEAR';
 const ADD_WARNING = 'scratch-gui/smalruby-console/ADD_WARNING';
+const ADD_CHART = 'scratch-gui/smalruby-console/ADD_CHART';
 
 /** The most lines the console keeps: the oldest go first. */
 const MAX_CONSOLE_LINES = 1000;
 
 /**
- * What a line is: printed by the program, typed as an answer, or a runtime warning of
- * the Japanese mode (docs/dncl/README.md).
+ * What a line is: printed by the program, typed as an answer, a runtime warning of
+ * the Japanese mode (docs/dncl/README.md), or a chart the program drew (issue #3694).
  */
-const CONSOLE_LINE_KINDS = { output: 'output', input: 'input', warning: 'warning' };
+const CONSOLE_LINE_KINDS = { output: 'output', input: 'input', warning: 'warning', chart: 'chart' };
 
 const initialState = {
     visible: false,
@@ -70,6 +71,11 @@ const reducer = function (state, action) {
             }
             const { key, text, line, label, count } = action.warning;
             const lines = [...state.lines, { text, kind: CONSOLE_LINE_KINDS.warning, key, line, label, count }];
+            if (lines.length > MAX_CONSOLE_LINES) lines.splice(0, lines.length - MAX_CONSOLE_LINES);
+            return { ...state, lines, unread: state.visible ? 0 : state.unread + 1 };
+        }
+        case ADD_CHART: {
+            const lines = [...state.lines, { text: '', kind: CONSOLE_LINE_KINDS.chart, chart: action.chart }];
             if (lines.length > MAX_CONSOLE_LINES) lines.splice(0, lines.length - MAX_CONSOLE_LINES);
             return { ...state, lines, unread: state.visible ? 0 : state.unread + 1 };
         }
@@ -137,6 +143,14 @@ const addSmalrubyConsoleWarning = ({ key, text, line = null, label = null, count
 });
 
 /**
+ * Add a chart the program drew (the data of the chart blocks of scratch-vm,
+ * `smalruby_console/chart-data.js`) as a row of the console.
+ * @param {object} chart - The chart.
+ * @returns {object} The action.
+ */
+const addSmalrubyConsoleChart = (chart) => ({ type: ADD_CHART, chart });
+
+/**
  * Clear the lines of the console.
  * @returns {object} The action.
  */
@@ -147,6 +161,7 @@ export {
     initialState as smalrubyConsoleInitialState,
     CONSOLE_LINE_KINDS,
     MAX_CONSOLE_LINES,
+    addSmalrubyConsoleChart,
     addSmalrubyConsoleLine,
     addSmalrubyConsoleWarning,
     clearSmalrubyConsole,

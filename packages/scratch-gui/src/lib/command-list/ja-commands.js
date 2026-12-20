@@ -273,6 +273,28 @@ const JA_COMMANDS = [
         text: '【外部からの入力】',
         reading: 'にゅうりょく がいぶ',
     },
+    // The charts of the console (issue #3694)
+    fromSnippet('度数分布を表示する', {
+        id: 'histogram',
+        name: '度数分布を表示する',
+        category: 'console',
+        kind: 'statement',
+        reading: 'どすうぶんぷ ひすとぐらむ ぐらふ かいきゅう',
+    }),
+    fromSnippet('折れ線グラフを表示する', {
+        id: 'line-chart',
+        name: '折れ線グラフを表示する',
+        category: 'console',
+        kind: 'statement',
+        reading: 'おれせんぐらふ ぐらふ',
+    }),
+    fromSnippet('棒グラフを表示する', {
+        id: 'bar-chart',
+        name: '棒グラフを表示する',
+        category: 'console',
+        kind: 'statement',
+        reading: 'ぼうぐらふ ぐらふ',
+    }),
 ];
 
 /**

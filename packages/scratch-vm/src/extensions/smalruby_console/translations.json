@@ -4,13 +4,21 @@
         "smalrubyConsole.print": "[TEXT] を表示する",
         "smalrubyConsole.print.defaultText": "こんにちは!",
         "smalrubyConsole.input": "入力する",
-        "smalrubyConsole.inputInteger": "整数を入力する"
+        "smalrubyConsole.inputInteger": "整数を入力する",
+        "smalrubyConsole.histogram": "[LIST_NAME] の度数分布を表示する（階級の幅 [WIDTH]）",
+        "smalrubyConsole.chart": "[LIST_NAME] を [CHART] で表示する",
+        "smalrubyConsole.chartTypes.line": "折れ線グラフ",
+        "smalrubyConsole.chartTypes.bar": "棒グラフ"
     },
     "ja-Hira": {
         "smalrubyConsole.categoryName": "コンソール",
         "smalrubyConsole.print": "[TEXT] をひょうじする",
         "smalrubyConsole.print.defaultText": "こんにちは!",
         "smalrubyConsole.input": "にゅうりょくする",
-        "smalrubyConsole.inputInteger": "せいすうをにゅうりょくする"
+        "smalrubyConsole.inputInteger": "せいすうをにゅうりょくする",
+        "smalrubyConsole.histogram": "[LIST_NAME] のどすうぶんぷをひょうじする（かいきゅうのはば [WIDTH]）",
+        "smalrubyConsole.chart": "[LIST_NAME] を [CHART] でひょうじする",
+        "smalrubyConsole.chartTypes.line": "おれせんグラフ",
+        "smalrubyConsole.chartTypes.bar": "ぼうグラフ"
     }
 }
