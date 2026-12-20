@@ -28,7 +28,7 @@ const activateTabUnlessJapaneseLocked = (dispatch, tabIndex, currentTabIndex, no
 };
 
 /**
- * お知らせの「それでも日本語モードに切り替える」: 使える時刻を書いて、日本語のタブへ移る。
+ * お知らせの「それでも使う」: 使える時刻を書いて、日本語のタブへ移る。
  * @param {function(object): void} dispatch - Redux の dispatch。
  * @param {number} [now] - 時刻（ミリ秒・テスト用）。
  */

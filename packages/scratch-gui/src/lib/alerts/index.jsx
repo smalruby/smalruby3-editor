@@ -467,8 +467,7 @@ const alerts = [
         content: (
             <span data-testid="japanese-tab-locked-alert">
                 <FormattedMessage
-                    defaultMessage={'You cannot switch to the Japanese mode now, ' +
-                        'because you used a command that the Japanese cannot write.'}
+                    defaultMessage="You cannot use the Japanese tab now"
                     description="Notice when the Japanese tab cannot be pressed after a command the Japanese cannot write"
                     id="gui.japaneseTabLock.locked"
                 />

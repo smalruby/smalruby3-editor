@@ -237,8 +237,8 @@ export default {
     'gui.menuBar.classroomManagement': 'クラス管理...',
     'gui.textbookLayout.handyFeatures': '便利な機能を使ってみる',
     'gui.textbookLayout.handyFeaturesLocked': 'バックパックに中身があるあいだは切にできません。',
-    'gui.japaneseTabLock.locked': 'いまは日本語モードに切り替えられません。日本語で書けない命令を使ったためです。',
-    'gui.japaneseTabLock.switchAnyway': 'それでも日本語モードに切り替える',
+    'gui.japaneseTabLock.locked': '今は日本語タブは使えません',
+    'gui.japaneseTabLock.switchAnyway': 'それでも使う',
     'gui.textbookLayout.resetDisplayKeptForBackpack':
         'バックパックに中身があるので、表示を最初に戻しませんでした。戻すときは、先にバックパックを空にしてください。',
     'gui.textbookLayout.joinClassroom': 'クラスに参加...',

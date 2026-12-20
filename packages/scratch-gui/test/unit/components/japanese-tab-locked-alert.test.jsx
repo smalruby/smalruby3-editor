@@ -1,7 +1,7 @@
 /* eslint-env jest */
 /**
  * 日本語のタブを押せないときのお知らせ（lib/japanese-tab-lock.js）。青のお知らせで、
- * 「それでも日本語モードに切り替える」と閉じるボタンがあり、10 秒で消える。
+ * 短い 1 行の文と「それでも使う」・閉じるボタンがあり、10 秒で消える（ボタンが折れて大きくならない・#4503）。
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
@@ -19,7 +19,7 @@ describe('japaneseTabLocked alert', () => {
         expect(alert.maxDisplaySecs).toBe(10);
     });
 
-    test('tells why and switches to the Japanese mode with the button', () => {
+    test('says it shortly and switches to the Japanese mode with the button', () => {
         const onSwitchToJapanese = jest.fn();
         render(
             <IntlProvider locale="ja" messages={jaMessages}>
@@ -33,10 +33,8 @@ describe('japaneseTabLocked alert', () => {
                 />
             </IntlProvider>,
         );
-        expect(
-            screen.getByText('いまは日本語モードに切り替えられません。日本語で書けない命令を使ったためです。'),
-        ).toBeTruthy();
-        fireEvent.click(screen.getByRole('button', { name: 'それでも日本語モードに切り替える' }));
+        expect(screen.getByText('今は日本語タブは使えません')).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'それでも使う' }));
         expect(onSwitchToJapanese).toHaveBeenCalledTimes(1);
     });
 
