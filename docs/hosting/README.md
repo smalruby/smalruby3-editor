@@ -269,6 +269,8 @@ node scripts/hosting/zone-merge-check.mjs --parent smalruby.app \
 - 授業の時間に develop へマージしたとき: ビルドだけして、ジョブの要約に「マージしたが、まだ出していない」と書く。
 - 毎時の定期実行（`release-gate` のジョブ）: 授業の時間の外なら、本番の `version.json` の `commitId` と develop の最新の差を
   `release-gate.mjs` で分け、エディタが変わる変更があるときだけ develop の最新をビルドして出す。無ければ何もしない。
+  先に `scripts/release-gate.test.mjs` を流すので、このテストはエディタのファイルに頼らない（落ちると定期実行が止まり、だれも気づかないまま本番へ出なくなる）。
+  エディタの `class-hours.js` と比べるテストは `scripts/release-gate-editor.test.mjs` に分け、PR の lint（`test:ci-scripts`）だけで流す。
 - 急ぐとき: 人間が `CI/CD` を develop で手動起動し、`deploy_during_class_hours` を付けると、授業の時間でも出す。
 - お昼の休みには出さない。
 - マージしたのにまだ出ていないかは、develop への push の run の要約（「本番へ出す時間」）か、本番の

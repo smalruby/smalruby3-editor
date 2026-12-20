@@ -1,10 +1,10 @@
 // node --test scripts/release-gate.test.mjs
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {existsSync, readFileSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import {fileURLToPath, pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 
 import {
     DEFAULT_CLASS_HOURS,
@@ -157,18 +157,8 @@ test('parseClassHours returns null for what it cannot read', () => {
     }
 });
 
-const CLASS_HOURS_JS = path.join(ROOT, 'packages/scratch-gui/src/lib/class-hours.js');
-
-test('parseClassHours gives the same result as the editor (class-hours.js)', {
-    skip: existsSync(CLASS_HOURS_JS) ? false : 'class-hours.js is not on this branch yet'
-}, async () => {
-    const editor = await import(pathToFileURL(CLASS_HOURS_JS).href);
-    assert.equal(editor.DEFAULT_CLASS_HOURS, DEFAULT_CLASS_HOURS);
-    for (const v of ['mon-fri 08:00-17:00', 'sat 9:30-12:00', 'fri-mon 08:00-24:00', ' MON-FRI 08:00-17:00 ',
-        '', 'off', 'mon-fri', 'mon-fri 17:00-08:00', 'xyz 08:00-17:00', 'mon-fri 25:00-26:00', 'sun-sat 0:00-23:59']) {
-        assert.deepEqual(parseClassHours(v), editor.parseClassHours(v), v);
-    }
-});
+// The comparison with the editor's class-hours.js is in release-gate-editor.test.mjs: the hourly
+// run of the `release-gate` job runs this file, so it must not depend on the editor's files.
 
 test('wallClock reads the time in Asia/Tokyo', () => {
     // 2026-12-21 (Mon) 08:00 JST is 2026-12-20 (Sun) 23:00 UTC.
