@@ -14,8 +14,9 @@
  * 決める（{@link releaseMergeReadiness}。時刻や daemon の状態ファイルを使わない・I5）。目印の head の SHA は、
  * 人間が確かめたときの topic の中身。マージの前に PR の head と同じかを見て、確かめたものと違う中身をマージしない。
  *
- * I/O・時計を持ち込まない（時刻は引数で受ける）。マージの時間の決まりは human-action.js の
- * developMergeWindow（モニターにも埋め込むので、そちらに置く）を使う。
+ * I/O・時計を持ち込まない（時刻は引数で受ける）。メッシュを断る時間は human-action.js の
+ * developMergeWindow（モニターにも埋め込むので、そちらに置く）を使う。ほかの変更にマージの時間の決まりは無く、
+ * 本番へ出す時間はデプロイの側（Release Gate）で守る（#3886）。頼みにはリリースの分類を添える（#4297）。
  */
 
 const { TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, protectedPaths } = require('./phases');
@@ -32,6 +33,36 @@ const MESH_PATH_PATTERNS = [
     /^packages\/scratch-gui\/src\/lib\/ruby-to-blocks-converter\/mesh_v2\.js$/,
     /^infra\/smalruby-mesh-v2\//,
 ];
+
+/**
+ * Release Gate（`.github/workflows/release-gate.yml`）が PR に付けるリリースの分類のラベル（#4297）。
+ * 名前の正は `scripts/release-gate-pr.mjs` の RELEASE_LABELS（ESM で autopilot の外なので写す。
+ * そろっているかは test/release-merge.test.js が確かめる）。
+ */
+const RELEASE_LABELS = {
+    anytime: '🕘 release: anytime',
+    'after-school': '🏫 release: after-school',
+};
+
+/** リリースの分類ごとの頼みの一文（#4297。分類の正は scripts/release-gate.mjs） */
+const RELEASE_NOTE_TEXT = {
+    'release-anytime': 'リリースの分類: 🕘 いつでも本番へ出してよい（A 本番へ出ない・B メッシュと配信を含まない infra）',
+    'release-after-school': 'リリースの分類: 🏫 授業の時間には本番へ出さない（C エディタが変わる・B メッシュか配信の infra）。'
+        + 'いまマージしてよい。授業の時間なら、デプロイの側が待って、授業の時間の外に出る',
+    'release-unknown': 'リリースの分類のラベルがまだありません。PR の「Release Gate」のチェックが終わるのを待って、分類を見てからマージしてください',
+};
+
+/**
+ * PR のラベルからリリースの分類の一文を選ぶ（純粋関数・#4297）。両方あれば出さない側（after-school）に倒す。
+ * @param {Array<string|{name?:string}>} [labels] `gh pr view --json labels` の形か、名前の配列
+ * @returns {{code:string, text:string}}
+ */
+function releaseCategoryNote(labels) {
+    const names = new Set((labels || []).map((l) => (typeof l === 'string' ? l : l && l.name)).filter(Boolean));
+    const code = names.has(RELEASE_LABELS['after-school']) ? 'release-after-school'
+        : names.has(RELEASE_LABELS.anytime) ? 'release-anytime' : 'release-unknown';
+    return { code, text: RELEASE_NOTE_TEXT[code] };
+}
 
 /** 断る理由ごとの人間向けの一文（モニターのトーストに出す） */
 const REFUSE_TEXT = {
@@ -86,7 +117,7 @@ function touchesMesh(files) {
 
 /**
  * 確かめを通ったときに添える注意（押せなくはしない・人間が判断する）
- * - off-hours: develop へマージしてよい時間の外（文は `developMergeWindow` の note）
+ * - release-*: リリースの分類（いつも添える。{@link releaseCategoryNote}）
  * - protected: workflow のファイル（Bot の権限外）を含む。人間がマージするので止めないが、差分を読んでもらう
  * - draft: PR が draft。GitHub で「Ready for review」にしてから Approve とマージをする
  */
@@ -99,7 +130,7 @@ const NOTE_TEXT = {
  * topic → develop の PR を人間が GitHub で Approve してマージしてよいかの確かめ（純粋関数・#3259）。
  * 断る（refuse）か、PR を開いてよい（open）かのどちらか。autopilot はマージしない（develop は人間の Approve が必須）。
  *
- * 時間の外は断らず、注意を添える（押すのは人間の判断で、授業中に画面が変わる心配は人間が一番よく分かるから）。
+ * マージの時間の決まりは無い（本番へ出す時間はデプロイの側で守る・#3886）。リリースの分類を添える（#4297）。
  * メッシュに関わる変更は平日の日中は断る。メッシュは授業で使う最も大事な機能だから。
  * @param {{readiness:object, pr:(object|null), nowMs:number, epic:number}} p
  *   pr は project.js の getEpicMergeFacts の形（`gh pr view` の項目 + changedFiles + files は `[{path}]` か文字列の配列。
@@ -127,9 +158,9 @@ function planReleaseMerge({ readiness, pr, nowMs, epic }) {
     const w = developMergeWindow(nowMs);
     if (w.weekdayDaytime && touchesMesh(files)) return refuse('mesh-daytime');
     const notes = [];
-    if (!w.inWindow) notes.push({ code: 'off-hours', text: w.note });
     if (protectedPaths(files).length) notes.push({ code: 'protected', text: NOTE_TEXT.protected });
     if (pr.isDraft) notes.push({ code: 'draft', text: NOTE_TEXT.draft });
+    notes.push(releaseCategoryNote(pr.labels));
     return {
         action: 'open', pr: pr.number, head: String(pr.headRefOid).slice(0, 7), notes,
         reason: `PR #${pr.number}（topic ${String(pr.headRefOid).slice(0, 7)}）を確かめました。GitHub で Approve して develop へマージしてください。`
@@ -258,6 +289,9 @@ module.exports = {
     MESH_PATH_PATTERNS,
     REFUSE_TEXT,
     NOTE_TEXT,
+    RELEASE_LABELS,
+    RELEASE_NOTE_TEXT,
+    releaseCategoryNote,
     releaseMergeReadiness,
     touchesMesh,
     planReleaseMerge,
