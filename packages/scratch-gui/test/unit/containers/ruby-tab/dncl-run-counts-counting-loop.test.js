@@ -204,6 +204,14 @@ describe('the step of a counting loop runs as the header line of the loop', () =
         expect(column(table, 'i').slice(1, 3)).toEqual(['1', '2']);
     }, 20000);
 
+    test('a counting loop that does not run once: its header line is 0', async () => {
+        const ja = ['k = 0', 'i を 3 から 1 まで 1 ずつ増やしながら繰り返す:', '    k = k + 1', '表示する(k)'].join(
+            '\n',
+        );
+        const { badges } = await runJapanese(ja);
+        expect(badges).toEqual(badgesOf([1, 0, 0, 1]));
+    }, 20000);
+
     test('stepping sample A: a time round the もし is false goes from (04) to (03), not to (05)', async () => {
         const { stops } = await runJapanese(SAMPLE_A, { stepping: true });
         // The header stops each time it checks its condition (4 times), once after each time round.

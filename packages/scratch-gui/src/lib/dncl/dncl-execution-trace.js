@@ -58,19 +58,32 @@ const traceRowsWithLines = (records, lines) =>
 /**
  * How many times each Japanese line ran. A line can be several blocks (`a ← 1, b ← 2`, or
  * `もし … ならば … を実行する` on one line): the line ran as many times as its block that ran
- * the most. The VM counts a loop by the times it repeated its branch.
+ * the most. The VM counts a loop by the times it repeated its branch. A line with a loop counts
+ * the times its loop repeated, not its other blocks: the header of a counting loop
+ * (`i を 3 から 1 まで 1 ずつ増やしながら繰り返す:`) also sets the first value once, and is 0
+ * when the loop does not repeat (docs/dncl/README.md, 「実行回数」). The VM has no count for a
+ * loop that did not repeat, so the loops are given.
  * @param {Map<string, number>|object} counts - The run counts of the blocks (`ExecutionTrace#counts`).
  * @param {function(string): ?number} lineOf - The line of a block.
+ * @param {Iterable<string>} [loopBlockIds] - The ids of the loops of the program.
  * @returns {Map<number, number>} The counts by 1-based line.
  */
-const runCountsByLine = (counts, lineOf) => {
+const runCountsByLine = (counts, lineOf, loopBlockIds = []) => {
     const byLine = new Map();
-    const entries = counts instanceof Map ? counts.entries() : Object.entries(counts || {});
-    for (const [blockId, count] of entries) {
+    const entries = counts instanceof Map ? [...counts.entries()] : Object.entries(counts || {});
+    const countOf = new Map(entries);
+    const loopLines = new Map();
+    for (const blockId of loopBlockIds) {
         const line = lineOf(blockId);
         if (!line) continue;
+        loopLines.set(line, Math.max(loopLines.get(line) || 0, countOf.get(blockId) || 0));
+    }
+    for (const [blockId, count] of entries) {
+        const line = lineOf(blockId);
+        if (!line || loopLines.has(line)) continue;
         byLine.set(line, Math.max(byLine.get(line) || 0, count));
     }
+    for (const [line, count] of loopLines) byLine.set(line, count);
     return new Map([...byLine.entries()].sort((a, b) => a[0] - b[0]));
 };
 

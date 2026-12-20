@@ -87,6 +87,39 @@ describe('runCountsByLine', () => {
     test('takes the counts as a plain object too', () => {
         expect(runCountsByLine({ change: 2 }, lines.jaLineOf)).toEqual(new Map([[4, 2]]));
     });
+
+    test('a line with a loop counts the times the loop repeated, not its other blocks', () => {
+        // (3) holds a block run once (the first value of a counting loop) and the loop
+        const counts = new Map([
+            ['set', 1],
+            ['setA', 1],
+            ['repeat', 2],
+            ['first', 3],
+        ]);
+        const lineOf = (id) => (id === 'first' ? 3 : lines.jaLineOf(id));
+        expect(runCountsByLine(counts, lineOf, ['repeat'])).toEqual(
+            new Map([
+                [1, 1],
+                [2, 1],
+                [3, 2],
+            ]),
+        );
+    });
+
+    test('a loop that did not repeat makes its line 0, even when another block of the line ran', () => {
+        // The VM has no count for a loop that never went into its branch.
+        const counts = new Map([
+            ['set', 1],
+            ['first', 1],
+        ]);
+        const lineOf = (id) => (id === 'first' ? 3 : lines.jaLineOf(id));
+        expect(runCountsByLine(counts, lineOf, ['repeat'])).toEqual(
+            new Map([
+                [1, 1],
+                [3, 0],
+            ]),
+        );
+    });
 });
 
 describe('runCountBadges', () => {
