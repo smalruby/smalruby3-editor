@@ -550,3 +550,42 @@ test('applyReleaseMergedEpics: Release Check でない EPIC は自動で閉じ�
     await applyReleaseMergedEpics(state.board.items, cfg, state, () => {}, again.deps);
     assert.deepEqual(asked, [2479]);
 });
+
+test('mergeNoteIcon: 分類の案内には印を付けず、気をつけることと知らない code に ⚠️ を付ける（#4529）', () => {
+    assert.equal(rm.mergeNoteIcon('release-anytime'), '');
+    assert.equal(rm.mergeNoteIcon('release-after-school'), '');
+    for (const code of ['protected', 'draft', 'release-unknown', 'something-new', undefined, null]) {
+        assert.equal(rm.mergeNoteIcon(code), '⚠️', String(code));
+    }
+});
+
+test('mergeNotesHtml: 確かめが通った行の注意を、code ごとの印で並べる（#4529）', () => {
+    const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const html = rm.mergeNotesHtml([
+        { code: 'protected', text: rm.NOTE_TEXT.protected },
+        { code: 'release-anytime', text: rm.RELEASE_NOTE_TEXT['release-anytime'] },
+    ], esc);
+    assert.equal(html, '<br>⚠️ ' + rm.NOTE_TEXT.protected + '<br>' + rm.RELEASE_NOTE_TEXT['release-anytime']);
+    assert.equal(rm.mergeNotesHtml([{ code: 'release-after-school', text: '<b>' }], esc), '<br>&lt;b>');
+    assert.equal(rm.mergeNotesHtml(undefined, esc), '');
+    // planReleaseMerge の分類の一文には ⚠️ が付かない
+    for (const code of ['release-anytime', 'release-after-school']) {
+        assert.ok(!rm.mergeNotesHtml([{ code, text: rm.RELEASE_NOTE_TEXT[code] }], esc).includes('⚠️'), code);
+    }
+    assert.ok(rm.mergeNotesHtml([rm.releaseCategoryNote([])], esc).startsWith('<br>⚠️ '));
+});
+
+test('RELEASE_MERGE_CLIENT_FNS: モジュールの外を参照せず、ブラウザへ埋め込んで動く（#4529）', () => {
+    const vmod = require('node:vm');
+    const ctx = vmod.createContext({});
+    vmod.runInContext(rm.RELEASE_MERGE_CLIENT_FNS.map(String).join('\n')
+        + '\nthis.out = mergeNotesHtml([{code:"release-anytime",text:"A"},{code:"draft",text:"B"}], (s) => s);', ctx);
+    assert.equal(ctx.out, '<br>A<br>⚠️ B');
+});
+
+test('モニター: 確かめが通った行の注意は mergeNotesHtml で並べ、いつも ⚠️ を付ける形を残さない（#4529）', () => {
+    const { MONITOR_HTML } = require('../src/monitor');
+    assert.ok(MONITOR_HTML.includes('mergeNotesHtml(mc.notes, esc)'));
+    assert.ok(!MONITOR_HTML.includes("'<br>⚠️ ' + esc(n.text)"));
+    assert.ok(MONITOR_HTML.includes('function mergeNoteIcon('), '埋め込まれている');
+});
