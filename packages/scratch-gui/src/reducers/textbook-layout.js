@@ -224,6 +224,14 @@ const leaveMobileGuiActions = (handyFeatures) =>
     handyFeatures ? [setMobileGui(false)] : [setMobileGui(false), showPalette()];
 
 /**
+ * 「便利な機能を使ってみる」を切りかえるときに出す action。PC の設定のメニューとスマホのドロワーで共通。
+ * 切にしたときは、たたんだままのパレットが戻せなくならないように開く（切の PC の画面には ◀・▶ が無いため）。
+ * @param {boolean} on - 入にするなら true。
+ * @returns {Array<object>} 順に dispatch する action。
+ */
+const toggleHandyFeaturesActions = (on) => (on ? [setHandyFeatures(true)] : [setHandyFeatures(false), showPalette()]);
+
+/**
  * カメラ・バックパックを出すか。PC の画面でもスマホの画面でも、「便利な機能を使ってみる」が入のときだけ出す
  * （フラグは PC とスマホで共通）。
  * @param {object} state - Redux の state。
@@ -267,6 +275,7 @@ export {
     setBackpackHasContents,
     setHandyFeatures,
     setMobileGui,
+    toggleHandyFeaturesActions,
     persistHandyFeatures,
     HANDY_FEATURES_KEY,
     CLASSROOM_USED_KEY,

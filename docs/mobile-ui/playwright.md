@@ -106,7 +106,7 @@ active 状態は `[data-active="true"]` 属性で表現される。
 | `mobile-drawer-mesh`                       | button   | Mesh v2 接続                                             |
 | `mobile-drawer-mesh-status`                | button   | メッシュの状態と履歴のウィンドウを開く (meshV2 ロード時) |
 | `mobile-drawer-classroom-management`       | button   | クラス管理 (教師モード)                                 |
-| `mobile-drawer-handy-features`             | button   | 便利な機能を使ってみる (入・切。`aria-checked`。バックパックに中身があるあいだは `aria-disabled`) |
+| `mobile-drawer-handy-features`             | button   | 便利な機能を使ってみる (入・切。`aria-pressed`。バックパックに中身があるあいだは `aria-disabled`) |
 | `mobile-drawer-reset-display`              | button   | 表示を最初に戻す (確かめてから。バックパックに中身があるあいだはお知らせだけ) |
 | `mobile-drawer-toggle-${key}`              | button   | アコーディオン開閉 (`language` / `ruby-version` など)    |
 | `mobile-drawer-locale-${code}`             | button   | locale 選択 (`ja` / `ja-Hira` / `en` ほか)               |

@@ -34,10 +34,9 @@ import { setConnectionModalExtensionId } from '../../reducers/connection-modal.j
 import { selectLocale } from '../../reducers/locales.js';
 import { openMeshV2StatusPopup } from '../../reducers/mesh-v2.js';
 import { openConnectionModal, openUrlLoaderModal, openWelcomeModal } from '../../reducers/modals.js';
-import { showPalette } from '../../reducers/palette-visibility.js';
 import { requestNewProject } from '../../reducers/project-state.js';
 import { setRubyVersion } from '../../reducers/settings.js';
-import { selectHandyFeaturesLocked, setHandyFeatures } from '../../reducers/textbook-layout.js';
+import { selectHandyFeaturesLocked, toggleHandyFeaturesActions } from '../../reducers/textbook-layout.js';
 import ClassroomMenuSubmitButton from '../classroom-modal/classroom-menu-submit-button.jsx';
 import GoogleDriveSaveDialog from '../google-drive-save-dialog/google-drive-save-dialog.jsx';
 import { textbookSettingsMessages } from '../menu-bar/textbook-settings-items.jsx';
@@ -842,8 +841,7 @@ const MobileDrawerComponent = ({
                                     })}
                                     onClick={handleClickHandyFeatures}
                                     data-testid="mobile-drawer-handy-features"
-                                    role="menuitemcheckbox"
-                                    aria-checked={handyFeatures}
+                                    aria-pressed={handyFeatures}
                                     {...(handyFeaturesLocked
                                         ? {
                                               'aria-disabled': true,
@@ -1009,11 +1007,8 @@ const mapDispatchToProps = (dispatch) => ({
     onOpenWelcomeModal: () => dispatch(openWelcomeModal()),
     onOpenLessonsLibrary: (target) => openMenuLessonsLibrary(dispatch, target),
     onReportBug: () => dispatch(openBugReportModal()),
-    onToggleHandyFeatures: (on) => {
-        dispatch(setHandyFeatures(on));
-        // PC の設定のメニューと同じく、切にしたらたたんだパレットを開く
-        if (!on) dispatch(showPalette());
-    },
+    // PC の設定のメニューと同じく、切にしたらたたんだパレットを開く
+    onToggleHandyFeatures: (on) => toggleHandyFeaturesActions(on).forEach(dispatch),
     onResetDisplay: (supportedLocales) => resetDisplay(dispatch, detectLocale(supportedLocales)),
     onResetKeptForBackpack: () => showResetKeptForBackpack(dispatch),
 });

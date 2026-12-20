@@ -10,6 +10,7 @@ import reducer, {
     setBackpackHasContents,
     setHandyFeatures,
     setMobileGui,
+    toggleHandyFeaturesActions,
 } from '../../../src/reducers/textbook-layout.js';
 
 describe('textbook-layout reducer', () => {
@@ -227,6 +228,17 @@ describe('selectPaletteToggleShown', () => {
 
     test('hides it when the state is not there yet', () => {
         expect(selectPaletteToggleShown({ scratchGui: {} })).toBe(false);
+    });
+});
+
+describe('toggleHandyFeaturesActions', () => {
+    // The PC settings menu and the phone drawer turn the switch with the same actions.
+    test('only turns them on', () => {
+        expect(toggleHandyFeaturesActions(true)).toEqual([setHandyFeatures(true)]);
+    });
+
+    test('opens the folded palette when they are turned off, as the PC screen then has no handle', () => {
+        expect(toggleHandyFeaturesActions(false)).toEqual([setHandyFeatures(false), showPalette()]);
     });
 });
 

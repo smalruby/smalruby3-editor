@@ -14,8 +14,7 @@ import { isClassroomConfigured } from '../../lib/classroom-api';
 import { detectLocale } from '../../lib/detect-locale.js';
 import { resetDisplay, showResetKeptForBackpack } from '../../lib/reset-display.js';
 import { openClassroomModal } from '../../reducers/classroom';
-import { showPalette } from '../../reducers/palette-visibility.js';
-import { selectHandyFeaturesLocked, setHandyFeatures } from '../../reducers/textbook-layout.js';
+import { selectHandyFeaturesLocked, toggleHandyFeaturesActions } from '../../reducers/textbook-layout.js';
 import { MenuItem } from '../menu/menu.jsx';
 import check from './check.svg';
 import styles from './settings-menu.css';
@@ -162,11 +161,8 @@ const mapStateToProps = (state) => ({
 
 const mapDispatchToProps = (dispatch) => ({
     onJoinClassroom: () => dispatch(openClassroomModal()),
-    onToggleHandyFeatures: (on) => {
-        dispatch(setHandyFeatures(on));
-        // 切にしたとき、たたんだままのパレットが戻せなくならないように開く。
-        if (!on) dispatch(showPalette());
-    },
+    // 切にしたとき、たたんだままのパレットが戻せなくならないように開く（スマホのドロワーと同じ）。
+    onToggleHandyFeatures: (on) => toggleHandyFeaturesActions(on).forEach(dispatch),
     dispatch,
 });
 

@@ -458,7 +458,7 @@ describe('MobileDrawer', () => {
             test('turns the handy features on and closes the drawer', () => {
                 const { getByTestId, props } = openSettings({ handyFeatures: false });
                 const item = getByTestId('mobile-drawer-handy-features');
-                expect(item).toHaveAttribute('aria-checked', 'false');
+                expect(item).toHaveAttribute('aria-pressed', 'false');
                 fireEvent.click(item);
                 expect(props.onToggleHandyFeatures).toHaveBeenCalledWith(true);
                 expect(props.onClose).toHaveBeenCalledTimes(1);
@@ -467,7 +467,7 @@ describe('MobileDrawer', () => {
             test('shows a check and turns them off when they are on', () => {
                 const { getByTestId, props } = openSettings({ handyFeatures: true });
                 const item = getByTestId('mobile-drawer-handy-features');
-                expect(item).toHaveAttribute('aria-checked', 'true');
+                expect(item).toHaveAttribute('aria-pressed', 'true');
                 expect(item).toHaveTextContent('✓');
                 fireEvent.click(item);
                 expect(props.onToggleHandyFeatures).toHaveBeenCalledWith(false);
