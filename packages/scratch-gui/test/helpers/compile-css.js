@@ -1,6 +1,8 @@
-// Compile CSS for the tests with the same postcss plugins as the webpack build: postcss-import and
-// postcss-simple-vars (which throws on an unknown variable). The tests read the compiled rules, so a
-// typo in a token or an import is found by the test, not only when a screen is built.
+// Compile CSS for the tests with the postcss plugins of the webpack build that resolve the imports and the
+// variables: postcss-import and postcss-simple-vars (which throws on an unknown variable). The build also runs
+// autoprefixer, which is left out here: it only adds vendor prefixes, and the tests read the plain values.
+// The tests read the compiled rules, so a typo in a token or an import is found by the test, not only when a
+// screen is built.
 import fs from 'fs';
 import postcss from 'postcss';
 import postcssImport from 'postcss-import';

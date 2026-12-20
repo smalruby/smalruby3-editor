@@ -11,7 +11,12 @@ import { compileCssFile } from '../../helpers/compile-css.js';
 const COMPONENTS = path.resolve(__dirname, '../../../src/components');
 const SHORT_WINDOW = '(max-height: 800px)';
 
-const compile = async (file) => {
+/**
+ * Compile a CSS file of the components and return its root.
+ * @param {string} file The path under src/components.
+ * @returns {Promise<object>} The compiled postcss root.
+ */
+const compiledRoot = async (file) => {
     const result = await compileCssFile(path.join(COMPONENTS, file));
     return result.root;
 };
@@ -54,8 +59,8 @@ describe('the top of the right column of the Studuino mode (#3197)', () => {
     let gui;
     let stageHeader;
     beforeAll(async () => {
-        gui = await compile('gui/gui.css');
-        stageHeader = await compile('stage-header/stage-header.css');
+        gui = await compiledRoot('gui/gui.css');
+        stageHeader = await compiledRoot('stage-header/stage-header.css');
     });
 
     // the tabs are lower in a short window; so is the stage header while the board or the console is in
@@ -81,7 +86,7 @@ describe('the top of the right column of the Studuino mode (#3197)', () => {
         ['practice board', 'studuino-right-column/studuino-right-column.css', 'board'],
         ['console', 'smalruby-console/smalruby-console.css', 'slot'],
     ])('the %s starts at the top of the script area', async (_name, file, className) => {
-        const root = await compile(file);
+        const root = await compiledRoot(file);
         [null, SHORT_WINDOW].forEach((media) => {
             const marginTop = toRem(
                 valueOf(root, className, 'margin-top', media) || valueOf(root, className, 'margin-top'),
@@ -114,8 +119,8 @@ describe('the strip under the practice board and the console (#3197)', () => {
     let strip;
     let backpack;
     beforeAll(async () => {
-        strip = await compile('japanese-right-column/japanese-right-column.css');
-        backpack = await compile('backpack/backpack.css');
+        strip = await compiledRoot('japanese-right-column/japanese-right-column.css');
+        backpack = await compiledRoot('backpack/backpack.css');
     });
 
     test('its bottom is at the bottom of the window', () => {
