@@ -10,11 +10,13 @@ import LessonSettingsField from '../../../src/components/classroom-modal/lesson-
 import { assignableCourses } from '../../../src/lib/classroom-course-picker.js';
 import { defaultLessonDraft, setChallengeRequired } from '../../../src/lib/classroom-lesson-settings.js';
 import { COURSES, findCourse } from '../../../src/lib/lessons/courses.js';
+import en from '../../../src/locales/en.js';
+import jaHira from '../../../src/locales/ja-Hira.js';
 import ja from '../../../src/locales/ja.js';
 
-const renderField = (draft, onChange = jest.fn()) => {
+const renderField = (draft, onChange = jest.fn(), { locale = 'ja', messages = ja } = {}) => {
     const utils = render(
-        <IntlProvider locale="ja" messages={ja}>
+        <IntlProvider locale={locale} messages={messages}>
             <LessonSettingsField draft={draft} saved={null} onChange={onChange} />
         </IntlProvider>,
     );
@@ -44,6 +46,32 @@ describe('コースの一覧（#2794）', () => {
         expect(getByTestId('classroom-lesson-course-ai-ni-soudan-shite-tsukurou')).toHaveTextContent('生成AI を使う');
         expect(getByTestId('classroom-lesson-course-ai-ni-miwakesaseyou')).not.toHaveTextContent('生成AI を使う');
         expect(getByTestId('classroom-lesson-course-jidou-sensor-motor')).not.toHaveTextContent('生成AI を使う');
+    });
+
+    describe('学年と印を 1 種類の区切りでつなぐ（#4386）', () => {
+        const metaOf = (getByTestId, id) =>
+            // 行のボタンの最後の span が、学年と印の文（名前・チャレンジの数・この文の順）
+            getByTestId(`classroom-lesson-course-${id}`).lastElementChild.textContent;
+
+        test('en は「 · 」でつなぐ', () => {
+            const { getByTestId } = renderField(null, jest.fn(), { locale: 'en', messages: en });
+            expect(metaOf(getByTestId, 'ai-ni-soudan-shite-tsukurou')).toBe(
+                'All subjects · Grade 6 · Uses generative AI',
+            );
+            expect(metaOf(getByTestId, 'jidou-sensor-motor')).toBe('Technology · Grade 9 · Needs a Studuino');
+            expect(metaOf(getByTestId, 'jidou-sensor-motor')).not.toContain('・');
+        });
+
+        test('ja は「・」でつなぐ（前と同じ）', () => {
+            const { getByTestId } = renderField(null);
+            expect(metaOf(getByTestId, 'ai-ni-soudan-shite-tsukurou')).toBe('各教科・小学 6 年生・生成AI を使う');
+        });
+
+        test('ja-Hira も「・」でつなぐ', () => {
+            const { getByTestId } = renderField(null, jest.fn(), { locale: 'ja-Hira', messages: jaHira });
+            expect(metaOf(getByTestId, 'jidou-sensor-motor')).not.toContain(' · ');
+            expect(metaOf(getByTestId, 'jidou-sensor-motor').split('・')).toHaveLength(3);
+        });
     });
 
     test('対象とカテゴリのチップで絞る', () => {
