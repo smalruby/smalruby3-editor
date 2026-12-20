@@ -5,7 +5,7 @@ import { defineMessages, useIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import { JAPANESE_TAB_INDEX } from '../../reducers/editor-tab.js';
 import { isKoshienGameAvailable } from '../../reducers/koshien-mock-panel.js';
-import { mergePropsWithKoshienGame, toggleSmalrubyConsole } from '../../reducers/smalruby-console.js';
+import { toggleSmalrubyConsole } from '../../reducers/smalruby-console.js';
 import consoleIcon from './icon--console.svg';
 import styles from './smalruby-console-button.css';
 
@@ -107,17 +107,14 @@ const mapStateToProps = (state) => ({
     // the practice game of the Smalruby Koshien in the right column gives way to the console (#3640)
     alwaysShown: state.scratchGui.editorTab.activeTabIndex === JAPANESE_TAB_INDEX || isKoshienGameAvailable(state),
     isOpen: state.scratchGui.smalrubyConsole.visible,
-    koshienGame: isKoshienGameAvailable(state),
     unread: state.scratchGui.smalrubyConsole.unread,
 });
 
 const mapDispatchToProps = (dispatch) => ({
-    onToggle: (koshienGame) => dispatch(toggleSmalrubyConsole({ koshienGame })),
+    // closing the console keeps it hidden by the user, with the koshien practice game too: the column is then the
+    // game or the stage the person chose (#4435)
+    onToggle: () => dispatch(toggleSmalrubyConsole()),
 });
 
-// with the koshien practice game, closing the console brings the game back: the Japanese tab still shows the
-// console (#4041). `koshienGame` is not a prop of the button.
-const mergeProps = mergePropsWithKoshienGame('onToggle');
-
-export { SmalrubyConsoleButton, mergeProps as mergeSmalrubyConsoleButtonProps };
-export default connect(mapStateToProps, mapDispatchToProps, mergeProps)(SmalrubyConsoleButton);
+export { SmalrubyConsoleButton, mapDispatchToProps as mapSmalrubyConsoleButtonDispatchToProps };
+export default connect(mapStateToProps, mapDispatchToProps)(SmalrubyConsoleButton);

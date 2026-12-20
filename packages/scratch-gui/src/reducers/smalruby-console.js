@@ -2,12 +2,12 @@
 // whether the stage shows the console, and the lines it shows. The lines are
 // not saved with the project. `hiddenByUser` keeps the console hidden by the user
 // (the `>_` button) when the Japanese tab shows it again, after the Code tab (B08).
-// the practice game of the Smalruby Koshien comes first (reducers/koshien-mock-panel.js `showKoshienGame`):
-// its button and menu hide the console (as the `>_` button does). `shownByDefault` marks the console the
-// Japanese tab showed (not the user): leaving the Japanese tab hides it again to bring the game back (#3741).
-// With the game, hiding the console (`>_`, the strip under the console or the game's button) is not the user
-// hiding the console, so the Japanese tab shows it again (#4041). `>_` and the game's button bring the game back;
-// the strip under the console shows the stage and the sprites (`showStage`, #4199).
+// the button and the menu of the practice game of the Smalruby Koshien (reducers/koshien-mock-panel.js
+// `showKoshienGame`) hide the console too. `shownByDefault` marks the console the Japanese tab showed (not the user):
+// leaving the Japanese tab hides it again to bring back the column as before (#3741). The right column follows what
+// the person did (#4435): hiding the console in any way (`>_`, the strip under the console, the close button, the
+// game's button or menu) is the person hiding it, with the game too, so the Japanese tab does not show it again
+// until the person shows it. The strip under the console shows the stage and the sprites (`showStage`, #4199).
 import { SHOW_KOSHIEN_GAME } from './koshien-mock-panel';
 
 const SET_VISIBLE = 'scratch-gui/smalruby-console/SET_VISIBLE';
@@ -42,7 +42,7 @@ const reducer = function (state, action) {
     if (typeof state === 'undefined') state = initialState;
     switch (action.type) {
         case SET_VISIBLE: {
-            const hiddenByUser = !action.visible && !action.koshienGame;
+            const hiddenByUser = !action.visible;
             if (state.visible === action.visible && state.hiddenByUser === hiddenByUser) return state;
             return {
                 ...state,
@@ -65,7 +65,7 @@ const reducer = function (state, action) {
             return {
                 ...state,
                 visible: !state.visible,
-                hiddenByUser: state.visible && !action.koshienGame,
+                hiddenByUser: state.visible,
                 shownByDefault: false,
                 unread: state.visible ? state.unread : 0,
             };
@@ -91,8 +91,9 @@ const reducer = function (state, action) {
             return { ...state, lines, unread: state.visible ? 0 : state.unread + 1 };
         }
         case SHOW_KOSHIEN_GAME:
+            // the person chose the game over the console (#4435)
             if (!state.visible) return state;
-            return { ...state, visible: false, hiddenByUser: false, shownByDefault: false };
+            return { ...state, visible: false, hiddenByUser: true, shownByDefault: false };
         case CLEAR:
             if (state.lines.length === 0 && state.unread === 0) return state;
             return { ...state, lines: [], unread: 0 };
@@ -103,12 +104,11 @@ const reducer = function (state, action) {
 
 /**
  * Show or hide the console in place of the stage, as the user asks (the close button,
- * or the program waiting for an answer in the Japanese tab).
+ * or the program waiting for an answer in the Japanese tab). Hiding it keeps it hidden by the user (B08, #4435).
  * @param {boolean} visible - Whether to show it.
  * @param {object} [options] - The options.
- * @param {boolean} [options.koshienGame] - Whether the koshien practice game is the right column (the
- *     Japanese tab too, #4208): hiding the console is not kept hidden by the user (B08, #4041); it brings
- *     the game back, unless `showStage`.
+ * @param {boolean} [options.koshienGame] - Whether the koshien practice game can be the right column (the
+ *     Japanese tab too, #4208): with `showStage`, the stage is shown in place of the game.
  * @param {boolean} [options.showStage] - Hiding the console for the stage and the sprites (the strip under the
  *     console): with the koshien practice game, the stage is shown in place of the game
  *     (reducers/koshien-mock-panel.js, #4199).
@@ -144,14 +144,12 @@ const resetSmalrubyConsole = () => ({ type: RESET });
 const hideDefaultSmalrubyConsole = () => ({ type: HIDE_DEFAULT });
 
 /**
- * Show the console if hidden, hide it if shown (the button on the stage header).
- * @param {object} [options] - The options.
- * @param {boolean} [options.koshienGame] - Whether the koshien practice game is the right column (the
- *     Japanese tab too, #4208): hiding the console brings the game back, and the Japanese tab still shows the
- *     console (not kept hidden by the user, B08, #4041).
+ * Show the console if hidden, hide it if shown (the button on the stage header). Hiding it keeps it hidden by
+ * the user (B08), with the koshien practice game too (#4435): the column is then the game or the stage the person
+ * chose before (reducers/koshien-mock-panel.js).
  * @returns {object} The action.
  */
-const toggleSmalrubyConsole = ({ koshienGame = false } = {}) => ({ type: TOGGLE, koshienGame: Boolean(koshienGame) });
+const toggleSmalrubyConsole = () => ({ type: TOGGLE });
 
 /**
  * Add a line to the console.
@@ -187,9 +185,9 @@ const addSmalrubyConsoleWarning = ({ key, text, line = null, label = null, count
 const clearSmalrubyConsole = () => ({ type: CLEAR });
 
 /**
- * The mergeProps of a component that shows or hides the console: the handler is told whether the koshien
- * practice game is the right column (the state prop `koshienGame`), so that closing the console brings the game
- * back (#4041). `koshienGame` is not a prop of the component.
+ * The mergeProps of a component that hides the console for the stage (the strip under the console): the handler
+ * is told whether the koshien practice game can be the right column (the state prop `koshienGame`), so that the
+ * stage is shown in place of the game (#4199). `koshienGame` is not a prop of the component.
  * @param {string} handlerName - The name of the handler in the dispatch props, called with `koshienGame`.
  * @returns {Function} The mergeProps for `connect`.
  */
