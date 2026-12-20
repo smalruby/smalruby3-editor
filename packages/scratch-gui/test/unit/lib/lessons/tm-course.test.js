@@ -104,6 +104,18 @@ describe('course "AI に見分けさせよう" (#3701)', () => {
         expect(en[step]).toMatch(/your own model/);
     });
 
+    test('the starting program of 3 なおそう alone does not satisfy its goal in any locale (#4355)', () => {
+        ['ja', 'ja-Hira', 'en'].forEach((locale) => {
+            const code = localizeCode(challenge('tm-l1-fix').setup.code, locale);
+            const said = [...code.matchAll(/say\("([^"]*)"\)/g)].map((m) => m[1]);
+            expect(said).toHaveLength(2);
+            const facts = createFacts();
+            run(facts, FLAG, [SET_URL]);
+            said.forEach((text) => run(facts, RECEIVED, [], text));
+            expect({ locale, satisfied: evaluate('tm-l1-fix', facts) }).toEqual({ locale, satisfied: false });
+        });
+    });
+
     test('the hints to take photos tell the child to keep faces out of them (#4355)', () => {
         ['tm-l1-teach.step2', 'tm-l1-fix.step3'].forEach((key) => {
             const id = `gui.lessons.challenge.${key}`;
