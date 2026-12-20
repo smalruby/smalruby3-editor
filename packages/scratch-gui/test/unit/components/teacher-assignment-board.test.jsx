@@ -1150,6 +1150,17 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
         expect(byTestId('classroom-board-current-expired')).toHaveTextContent('+ Create');
     });
 
+    test('the next deadline on the grey line has the year, like the classwork rows (#4362)', () => {
+        // Many months ahead, so the year is not the current one in December.
+        const expiresAt = new Date(Date.now() + 400 * DAY);
+        renderStream({
+            classrooms: [classroom({ assignmentName: '年をまたぐ', expiresAt: expiresAt.toISOString() })],
+        });
+        const next = byTestId('classroom-board-retention-card-next');
+        expect(next.textContent).toContain(new Intl.DateTimeFormat('en').format(expiresAt));
+        expect(next.textContent).toContain(String(expiresAt.getFullYear()));
+    });
+
     test('the deadline card is red only within 7 days; otherwise a grey line with the next one', () => {
         const { unmount } = renderStream({
             classrooms: [
