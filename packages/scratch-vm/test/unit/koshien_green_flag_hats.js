@@ -11,6 +11,7 @@
  *   - plain when-flag-clicked hats keep starting
  *   - extra connect-game hats report false (already connected) and retire
  *   - a project without any connect-game hat is unaffected
+ *   - after the stop button, clicking the connect-game hat starts over
  */
 const test = require('tap').test;
 const VirtualMachine = require('../../src/virtual-machine');
@@ -212,5 +213,29 @@ test('the stop button keeps the game; the next green flag starts over (#4042)', 
     vm.runtime.stopAll();
     vm.runtime.dispose();
     t.equal(vm.runtime.koshienMockState.game, null, 'gone with the old project');
+    t.end();
+});
+
+test('after the stop button, clicking the connect-game hat starts over (#4475)', async (t) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm);
+
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+    vm.runtime.stopAll();
+    t.equal(vm.runtime.koshienMockState.stopped, true, 'stopped at turn 2');
+
+    // A block clicked in the script area runs through toggleScript: the hat
+    // and the blocks under it run on the next steps.
+    vm.runtime.toggleScript('hat1', { target });
+    await drainThreads(vm);
+    const restarted = vm.runtime.koshienMockState;
+    t.equal(restarted.stopped, false, 'running again');
+    t.match(restarted.journal[0].text, /Game start/, 'a new game from a clean journal');
+    t.notOk(
+        restarted.journal.some((e) => /stop button|not accepted/.test(e.text)),
+        'nothing of the old game is left',
+    );
+    t.equal(restarted.game.turn, 2, 'the script under the hat played turn 1 of the new game');
     t.end();
 });
