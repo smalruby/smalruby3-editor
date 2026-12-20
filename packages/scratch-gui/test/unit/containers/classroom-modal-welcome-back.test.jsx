@@ -324,6 +324,36 @@ describe('ClassroomModal: wrong seat on the welcome back screen (#1794)', () => 
         expect(mockProps.isLoading).toBe(false);
     });
 
+    // #4367: the lookup needs no session, so a 401 / 410 from it says nothing about the session,
+    // which stays: the error must not say the session is no longer valid, nor show English alone.
+    test.each([
+        ['401', Object.assign(new Error('Invalid or expired session'), { status: 401 })],
+        ['410', Object.assign(new Error('You were removed from this classroom'), { status: 410 })],
+    ])('says the server had a problem when the lookup answers %s (#4367)', async (_label, err) => {
+        mockLookupClassroom.mockRejectedValueOnce(err);
+        const store = renderModal(SESSION);
+        await act(async () => {
+            await mockProps.onWrongSeat();
+        });
+        expect(store.getActions().map((a) => a.type)).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(mockLeaveClassroom).not.toHaveBeenCalled();
+        expect(mockProps.phase).toBe('student-status');
+        expect(mockProps.errorTitle).toBe('Could not switch seats');
+        expect(mockProps.error).toBe('Something went wrong on the server. Please wait a moment and try again.');
+    });
+
+    // The join code sentences stay for the lookup: an assignment that has ended says so (#1924).
+    test('says the assignment has ended when the lookup answers so (#4367)', async () => {
+        mockLookupClassroom.mockRejectedValueOnce(
+            Object.assign(new Error('Classroom is no longer active'), { status: 404 }),
+        );
+        renderModal(SESSION);
+        await act(async () => {
+            await mockProps.onWrongSeat();
+        });
+        expect(mockProps.error).toMatch(/This assignment has ended/);
+    });
+
     test('does not show the seat it just freed as in use (#1797)', async () => {
         mockLookupClassroom.mockResolvedValue({ ...lookup(), takenSeats: [3, 5] });
         renderModal(SESSION);
@@ -694,6 +724,25 @@ describe('ClassroomModal: wrong seat after moving to another assignment (#3871)'
         expect(mockProps.phase).toBe('student-status');
         expect(mockProps.errorTitle).toBe('Could not switch seats');
         expect(mockProps.isLoading).toBe(false);
+    });
+
+    // #4367: a check that fails for another reason than a dead session keeps the session, so the
+    // error must not say the session is no longer valid; a 5xx says the server had a problem.
+    test.each([
+        ['a 5xx without a translation', Object.assign(new Error('Service temporarily unavailable'), { status: 503 })],
+        ['a 500', Object.assign(new Error('Internal server error'), { status: 500 })],
+    ])('says the server had a problem when the check answers %s (#4367)', async (_label, err) => {
+        const store = renderModal(MOVED);
+        await act(flush);
+        mockVerifySession.mockRejectedValueOnce(err);
+        await act(async () => {
+            await mockProps.onWrongSeat();
+        });
+        expect(store.getActions().map((a) => a.type)).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(mockProps.phase).toBe('student-status');
+        expect(mockProps.errorTitle).toBe('Could not switch seats');
+        expect(mockProps.error).toBe('Something went wrong on the server. Please wait a moment and try again.');
+        expect(mockLookupClassroom).not.toHaveBeenCalled();
     });
 
     test('says why and what to do when the assignment has no join code', async () => {
