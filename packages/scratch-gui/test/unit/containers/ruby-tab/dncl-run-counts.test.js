@@ -442,6 +442,19 @@ describe('DnclRunCounts', () => {
         expect(traces[traces.length - 1].table.rows).toHaveLength(2);
     });
 
+    test('tells whether the run goes on, also when its table has no row', () => {
+        const { view, run, runtime, traces } = setup();
+        view.setShown(true);
+        run();
+        expect(traces[traces.length - 1].table.rows).toHaveLength(0);
+        expect(traces[traces.length - 1].running).toBe(true);
+        runtime.emit('PROJECT_RUN_STOP');
+        expect(traces[traces.length - 1].running).toBe(false);
+        // A later script of the program runs on.
+        runtime.emit('PROJECT_RUN_START');
+        expect(traces[traces.length - 1].running).toBe(true);
+    });
+
     test('an edit keeps the table of the last run, marked as stale; stopping takes it away', () => {
         const { view, trace, run, ran, traces } = setup();
         view.setShown(true);
@@ -458,7 +471,7 @@ describe('DnclRunCounts', () => {
         ran({ set: 1 });
         const table = traces[traces.length - 1].table;
         view.textChanged({ isFlush: false });
-        expect(traces[traces.length - 1]).toEqual({ table, stale: true, truncated: false });
+        expect(traces[traces.length - 1]).toEqual({ table, stale: true, truncated: false, running: false });
         view.stopRecording();
         expect(traces[traces.length - 1]).toBeNull();
     });
