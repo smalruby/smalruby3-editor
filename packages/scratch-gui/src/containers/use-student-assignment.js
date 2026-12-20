@@ -44,7 +44,7 @@ import {
     setStudentPeerView,
     setSubmissionStatus,
 } from '../reducers/classroom.js';
-import translateError from './classroom-error-utils.js';
+import { translateStudentError } from './classroom-error-utils.js';
 
 const NO_START_METHOD = { main: 'keep', others: [] };
 
@@ -381,7 +381,7 @@ const useStudentAssignment = ({
             setAssignmentPageIndex(0);
             setPhase('student-assignment');
         } catch (err) {
-            showError(translateError(intl, err));
+            showError(translateStudentError(intl, err));
         } finally {
             setIsLoading(false);
         }

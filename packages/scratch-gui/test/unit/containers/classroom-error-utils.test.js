@@ -3,6 +3,7 @@ import translateError, {
     isSessionDeadError,
     isJoinCodeRejectedError,
     joinErrorTitle,
+    translateStudentError,
     urlJoinKeptError,
 } from '../../../src/containers/classroom-error-utils.js';
 
@@ -343,5 +344,66 @@ describe('urlJoinKeptError (#4145)', () => {
         expect(urlJoinKeptError(intlMock, 'The server had a problem.', null)).toBe(
             'You are still in the current assignment. The assignment of the link could not be opened. The server had a problem.',
         );
+    });
+});
+
+describe('translateStudentError network failure (#4366)', () => {
+    const networkError = () =>
+        Object.assign(new Error('Failed to fetch'), {
+            isNetworkError: true,
+            endpointHost: 'classroom.api.smalruby.app',
+        });
+
+    test.each(['general', 'join', 'seat', 'session', 'submit'])(
+        'tells the student what to do next without the host or the firewall (%s)',
+        (context) => {
+            const msg = translateStudentError(intlMock, networkError(), context);
+            expect(msg).toContain('internet');
+            expect(msg).toContain('teacher');
+            expect(msg).not.toContain('classroom.api.smalruby.app');
+            expect(msg).not.toContain('firewall');
+            expect(msg).not.toContain('443');
+        },
+    );
+
+    test('the teacher screen keeps the host and HTTPS / 443', () => {
+        const msg = translateError(intlMock, networkError());
+        expect(msg).toContain('classroom.api.smalruby.app');
+        expect(msg).toContain('443');
+    });
+
+    test('other errors read the same as translateError', () => {
+        const err = Object.assign(new Error('Invalid or expired session'), { status: 401 });
+        expect(translateStudentError(intlMock, err, 'submit')).toBe(translateError(intlMock, err, 'submit'));
+    });
+});
+
+describe('upload failures (#4366)', () => {
+    const uploadError = (uploadStatus) =>
+        Object.assign(new Error(`Upload failed: ${uploadStatus}`), { isUploadError: true, uploadStatus });
+
+    test.each([503, 403, 500])('a submit upload failure (%s) asks to submit again and keep the project', (code) => {
+        const msg = translateStudentError(intlMock, uploadError(code), 'submit');
+        expect(msg).not.toContain('Upload failed');
+        expect(msg).toContain('[File] → [Save to your computer]');
+        expect(msg).toContain('teacher');
+    });
+
+    test('an upload failure on the teacher screen is a general upload sentence', () => {
+        const msg = translateError(intlMock, uploadError(403));
+        expect(msg).not.toContain('Upload failed');
+        expect(msg).toContain('upload');
+    });
+
+    test('an unreachable storage on submit reads as the student network sentence', () => {
+        const err = Object.assign(new Error('Failed to fetch'), {
+            isUploadError: true,
+            isNetworkError: true,
+            endpointHost: 'bucket.s3.amazonaws.com',
+        });
+        const msg = translateStudentError(intlMock, err, 'submit');
+        expect(msg).not.toContain('Failed to fetch');
+        expect(msg).not.toContain('bucket.s3.amazonaws.com');
+        expect(msg).toContain('teacher');
     });
 });

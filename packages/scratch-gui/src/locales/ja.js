@@ -465,6 +465,12 @@ export default {
     'gui.classroom.alert.rejoin': '参加しなおす',
     'gui.classroom.teacherSessionExpiredBanner': 'ログインが切れました。',
     'gui.classroom.alert.relogin': 'ログインしなおす',
+    'gui.classroom.error.networkUnreachableStudent':
+        'サーバーにつながりませんでした。インターネットにつながっているか確かめて、直らなければ先生に伝えてください。',
+    'gui.classroom.error.uploadFailedSubmit':
+        '作品を送れませんでした。少し待ってから、もう一度提出してください。直らなければ、作品は［ファイル］→［コンピューターに保存する］で残して、先生に伝えてください。',
+    'gui.classroom.error.uploadFailed':
+        'ファイルをアップロードできませんでした。少し待ってから、もう一度試してください。',
     'gui.classroom.error.networkUnreachable':
         'サーバーに接続できませんでした。ネットワークやファイアウォールの設定で {host}（HTTPS / 443）への通信が許可されているかご確認ください。',
     'gui.classroom.error.googleTokenExpired':

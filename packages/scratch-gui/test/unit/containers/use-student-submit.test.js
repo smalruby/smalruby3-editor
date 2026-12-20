@@ -446,6 +446,19 @@ describe('useStudentSubmit — アップロードのあとで確定する (#2855
         expect(hookDeps.showError).toHaveBeenCalled();
     });
 
+    test('S3 のアップロードの失敗では英語の文を出さず、提出の失敗の訳の文を出す (#4366)', async () => {
+        mockUpload.mockRejectedValueOnce(
+            Object.assign(new Error('Upload failed: 503'), { isUploadError: true, uploadStatus: 503 }),
+        );
+        const hook = setup([target('t0', 'ねこ')]);
+        await submit(hook);
+        expect(hookDeps.showError).toHaveBeenCalledTimes(1);
+        const [message] = hookDeps.showError.mock.calls[0];
+        expect(message).not.toContain('Upload failed');
+        expect(message).toContain('[File] → [Save to your computer]');
+        expect(hookDeps.setPhase).not.toHaveBeenCalledWith('student-submit-done');
+    });
+
     test('確定に失敗したらエラーにし、「提出済み」にしない', async () => {
         const err = new Error('The project file has not been uploaded');
         err.status = 409;
