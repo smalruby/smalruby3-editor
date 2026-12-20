@@ -721,7 +721,7 @@ export default {
     'gui.classroom.classForm.countPlaceholder': 'e.g. 40',
     'gui.classroom.classList.createDialogSubmit': 'Create',
     'gui.classroom.classList.loading': 'Loading…',
-    'gui.classroom.classList.studentCount': '{count} students',
+    'gui.classroom.classList.studentCount': '{count, plural, one {# student} other {# students}}',
     'gui.classroom.classList.genaiSummary': 'Generative AI: {service}',
     'gui.classroom.classList.genaiOther': 'Other',
     'gui.classroom.classList.gcBadge': 'Google Classroom',

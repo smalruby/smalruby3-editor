@@ -191,6 +191,13 @@ describe('TeacherClassList', () => {
         );
     });
 
+    test('a class with one student says "1 student" in English (#4363)', () => {
+        renderList({ groups: [group({ studentCount: 1 })] });
+        const summary = document.querySelector('[data-testid="classroom-class-summary-g1"]');
+        expect(summary).toHaveTextContent('1 student');
+        expect(summary).not.toHaveTextContent('1 students');
+    });
+
     test('leaves the generative AI out of the summary when it is not used', () => {
         renderList({ groups: [group({ studentCount: 8, genai: { enabled: false } })] });
         const summary = document.querySelector('[data-testid="classroom-class-summary-g1"]');
