@@ -205,7 +205,9 @@ describe('StuduinoWriteModal', () => {
     test('tells to plug the USB cable in again when the port is in use (InvalidStateError, #4539)', async () => {
         flasher.isWebSerialSupported.mockReturnValue(true);
         compile.mockResolvedValueOnce({ ok: true, hex: ':00000001FF\n', source: 'void setup(){}' });
-        flasher.flashHexText.mockRejectedValue(Object.assign(new Error('The port is already open.'), { name: 'InvalidStateError' }));
+        flasher.flashHexText.mockRejectedValue(
+            Object.assign(new Error('The port is already open.'), { name: 'InvalidStateError' }),
+        );
         renderModal(makeVm({ f: flag }));
         await waitFor(() => expect(screen.getByTestId('studuino-write-write')).toBeInTheDocument());
         fireEvent.click(screen.getByTestId('studuino-write-write'));
@@ -254,7 +256,14 @@ describe('StuduinoWriteModal', () => {
             inputs: { VALUE: { name: 'VALUE', block: 'n', shadow: 'n' } },
             fields: { VARIABLE: { name: 'VARIABLE', id: 'v', value: 'score' } },
         };
-        const num = { id: 'n', opcode: 'math_number', shadow: true, parent: 'c', inputs: {}, fields: { NUM: { value: '1' } } };
+        const num = {
+            id: 'n',
+            opcode: 'math_number',
+            shadow: true,
+            parent: 'c',
+            inputs: {},
+            fields: { NUM: { value: '1' } },
+        };
         renderModal(
             makeVm(
                 { f: { ...flag, next: 'c' }, c: change, n: num },

@@ -821,6 +821,9 @@ test/unit/containers/*
 !test/unit/containers/studuino-load-guard-loaders.test.jsx
 !test/unit/containers/studuino-mode-switch-dialog.test.jsx
 !test/unit/containers/studuino-unusable-blocks.test.jsx
+!test/unit/containers/studuino-mode-sync.test.jsx
+!test/unit/containers/studuino-write-modal.test.jsx
+!test/unit/containers/smalrubot-firmware-modal.test.jsx
 !test/unit/containers/ruby-tab/
 !test/unit/containers/lesson-analytics.test.jsx
 !test/unit/containers/dncl-code-tab-problem.test.jsx
