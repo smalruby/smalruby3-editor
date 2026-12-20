@@ -127,6 +127,33 @@ const NOTE_TEXT = {
 };
 
 /**
+ * 確かめが通った行の注意（notes）の頭に付ける印（純粋関数・#4529）。モニターにも埋め込むので、外を参照しない。
+ * - 分類の案内（`release-anytime` / `release-after-school`）は、文の頭に 🕘 / 🏫 が既にあるので印を付けない
+ * - 人間がすること・気をつけることがある（`protected` / `draft` / `release-unknown`）と、知らない code は ⚠️（安全側）
+ * @param {string} [code]
+ * @returns {string}
+ */
+function mergeNoteIcon(code) {
+    return code === 'release-anytime' || code === 'release-after-school' ? '' : '⚠️';
+}
+
+/**
+ * 確かめが通った行の注意を HTML に並べる（純粋関数・#4529）。モニターに埋め込む。
+ * @param {Array<{code?:string, text?:string}>} [notes]
+ * @param {function(string):string} esc HTML のエスケープ（モニターのものを渡す）
+ * @returns {string}
+ */
+function mergeNotesHtml(notes, esc) {
+    return (notes || []).map((n) => {
+        const icon = mergeNoteIcon(n && n.code);
+        return '<br>' + (icon ? icon + ' ' : '') + esc((n && n.text) || '');
+    }).join('');
+}
+
+/** モニターへ埋め込むもの（monitor.js の SHARED_CLIENT_FNS） */
+const RELEASE_MERGE_CLIENT_FNS = [mergeNoteIcon, mergeNotesHtml];
+
+/**
  * topic → develop の PR を人間が GitHub で Approve してマージしてよいかの確かめ（純粋関数・#3259）。
  * 断る（refuse）か、PR を開いてよい（open）かのどちらか。autopilot はマージしない（develop は人間の Approve が必須）。
  *
@@ -292,6 +319,9 @@ module.exports = {
     RELEASE_LABELS,
     RELEASE_NOTE_TEXT,
     releaseCategoryNote,
+    mergeNoteIcon,
+    mergeNotesHtml,
+    RELEASE_MERGE_CLIENT_FNS,
     releaseMergeReadiness,
     touchesMesh,
     planReleaseMerge,
