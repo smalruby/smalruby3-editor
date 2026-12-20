@@ -2,9 +2,11 @@
 // The right column with the Smalruby Koshien extension (components/koshien-right-column/, #3640), the
 // practice game in it (components/koshien-practice-game/) and the button next to `>_`
 // (components/koshien-practice-game-button/). The VM is a fake EventEmitter.
+import KoshienBlocks from '@smalruby/scratch-vm/src/extensions/koshien/index.js';
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import EventEmitter from 'events';
+import FormatMessage from 'format-message';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { KoshienPracticeGameButton } from '../../../src/components/koshien-practice-game-button/koshien-practice-game-button.jsx';
@@ -294,6 +296,37 @@ describe('KoshienPracticeGame', () => {
         expect(screen.getByTestId('koshien-practice-game-journal').children).toHaveLength(2);
         expect(screen.getByTestId('koshien-practice-game-state')).toHaveTextContent('止めました');
         expect(screen.queryByTestId('koshien-practice-game-not-started')).toBeNull();
+    });
+
+    // the blocks pressed after the stop do nothing: the journal says why, once, so the student knows to
+    // start over (#4475). The state comes from the extension of the VM in Japanese.
+    test('after the stop button, the journal says once that the commands are not accepted (#4475)', () => {
+        const formatMessage = FormatMessage.namespace();
+        formatMessage.setup({ locale: 'ja', translations: { ja: {} }, missingTranslation: 'ignore' });
+        const runtime = {
+            on: () => {},
+            emit: () => {},
+            getEditingTarget: () => ({ getAllVariableNamesInScopeByType: () => [] }),
+            getKoshienMockConfig: () => ({ rival: 'stop' }),
+            formatMessage,
+        };
+        const blocks = new KoshienBlocks(runtime);
+        blocks.getInfo();
+        blocks.connectGame({ NAME: 'p1' });
+        blocks.turnOver({});
+        blocks._handleProjectStop();
+        for (let i = 0; i < 5; i++) {
+            blocks.getMapArea({ POSITION: '3:2' });
+            blocks.turnOver({});
+        }
+        renderWithIntl(<KoshienPracticeGame snapshot={runtime.koshienMockState} />, ja, 'ja');
+        const lines = Array.from(screen.getByTestId('koshien-practice-game-journal').children).map(
+            (line) => line.textContent,
+        );
+        const notice = '命令は受け付けていません。もう一度「ゲームサーバへ接続する」か緑の旗からやり直してください';
+        expect(lines.filter((line) => line.endsWith(notice))).toHaveLength(1);
+        expect(lines[lines.length - 1]).toBe(`T2 ${notice}`);
+        expect(lines[lines.length - 2]).toContain('もう一度「ゲームサーバへ接続する」か緑の旗を押すと');
     });
 
     // after the time is up the mock world is on turn 51: the label must not go past the 50 turns (#4039)

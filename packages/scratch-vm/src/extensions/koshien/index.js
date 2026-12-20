@@ -48,8 +48,10 @@ const JOURNAL_MESSAGES = {
     labelTurnOver: 'turn over',
     gameStart: 'Game start: map "{map}" / player {side} / rival AI: {strategy}',
     haltedByError: 'Stopped the AI because of an error (the real game stops here, too)',
-    stoppedByUser: 'Stopped the AI because the stop button was pressed (press the green flag to start over)',
-    gameOver: 'The game is over (press the green flag to start over)',
+    stoppedByUser:
+        'Stopped the AI because the stop button was pressed (run "connect game server" or press the green flag to start over)',
+    gameOver: 'The game is over (run "connect game server" or press the green flag to start over)',
+    notAccepting: 'Commands are not accepted. Start over from "connect game server" or the green flag',
     notConnected: '{label}: run "connect game server with the player name [NAME]" first',
     noMoreActions: '{label}: no more actions in this turn (up to {limit} actions per turn; run "turn over")',
     actionAt: '{label} ({position})',
@@ -237,6 +239,15 @@ class KoshienClient {
     }
 
     /**
+     * @returns {boolean} - true when a game was played and the AI does not run
+     *   any more (stopped, stopped by an error, or the game is over), so
+     *   "connect game" starts a new one.
+     */
+    canRestart() {
+        return false;
+    }
+
+    /**
      * Stop the AI with an error, as the real game does.
      */
     haltWithError() {}
@@ -292,6 +303,8 @@ class MockClient extends KoshienClient {
         this._halted = false;
         this._stopped = false;
         this._endNoticed = false;
+        this._refusalNoticed = false;
+        this._refusalQuiet = false;
         this._journal = [];
         this._emitState();
     }
@@ -304,22 +317,38 @@ class MockClient extends KoshienClient {
     }
 
     /**
+     * @returns {boolean} - true when a game was played and the AI does not run
+     *   any more: "connect game" then starts a new game, as the green flag does
+     *   (#4475).
+     */
+    canRestart() {
+        return Boolean(this._session) && (this._halted || this._stopped || this._finished || this._session.over);
+    }
+
+    /**
      * Journal an error the real game (Ruby) stops at, and mark the AI stopped.
      * The game is kept as it is so the student can read the board and the
-     * journal; the next green flag starts a new game.
+     * journal; the next green flag or "connect game" starts a new game.
      * @param {string} message - what went wrong and where.
      */
     haltWithError(message) {
         this._journalPush('error', message);
         this._journalPush('event', this._t('haltedByError'));
         this._halted = true;
+        // The command whose argument held the error runs right after, in the
+        // same step: it is refused without the notice, which would come just
+        // under the error. A command run later says it (#4475).
+        this._refusalQuiet = true;
+        Promise.resolve().then(() => {
+            this._refusalQuiet = false;
+        });
         this._emitState();
     }
 
     /**
      * The stop button: keep the board, the scores and the journal as they are
      * so the student can read how the AI moved, and mark the game stopped;
-     * the next green flag starts a new game (#4042). Before connecting, after
+     * the next green flag or "connect game" starts a new game (#4042, #4475). Before connecting, after
      * an error, after the end of the game or a second stop, nothing changes.
      */
     stopByUser() {
@@ -458,7 +487,13 @@ class MockClient extends KoshienClient {
         if (this._halted || this._stopped) {
             // The AI was stopped by an error or by the stop button: like the
             // real game, the block that held the error (and any block clicked
-            // later) sends nothing.
+            // later) sends nothing. Say once how to start over, or the student
+            // cannot tell why the blocks do nothing (#4475).
+            if (!this._refusalNoticed && !this._refusalQuiet) {
+                this._refusalNoticed = true;
+                this._journalPush('event', this._t('notAccepting'));
+                this._emitState();
+            }
             return false;
         }
         if (this._session && this._finished) {
@@ -1524,7 +1559,9 @@ class KoshienBlocks {
      */
 
     connectGame(args) {
-        if (this._client.isConnected()) {
+        // In the middle of a game, nothing changes. After a stop, an error or
+        // the end of the game, it starts over as the green flag does (#4475).
+        if (this._client.isConnected() && !this._client.canRestart()) {
             return false;
         }
 

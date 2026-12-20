@@ -126,6 +126,21 @@ test('ja and ja-Hira: the goal and the error stop', (t) => {
         stopped._mockClient.stopByUser();
         const last = texts(stopped).pop();
         t.match(last, locale === 'ja' ? /AIを止めました/ : /AIをとめました/, `${locale}: stop button`);
+        t.match(
+            last,
+            locale === 'ja'
+                ? /もう一度「ゲームサーバへ接続する」か緑の旗を押すと/
+                : /もういちど「ゲームサーバへせつぞくする」かみどりのはたをおすと/,
+            `${locale}: how to start over`,
+        );
+        stopped.turnOver({});
+        t.equal(
+            texts(stopped).pop(),
+            locale === 'ja'
+                ? '命令は受け付けていません。もう一度「ゲームサーバへ接続する」か緑の旗からやり直してください'
+                : 'めいれいはうけつけていません。もういちど「ゲームサーバへせつぞくする」かみどりのはたからやりなおしてください',
+            `${locale}: commands after the stop`,
+        );
     }
     t.end();
 });

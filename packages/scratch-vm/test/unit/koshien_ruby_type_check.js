@@ -326,6 +326,7 @@ test('practice game: the command holding the error does not run either', async (
         journalOf(vm).some((e) => e.kind === 'action' && /Message/.test(e.text)),
         'still nothing sent',
     );
+    t.match(journalOf(vm)[journalOf(vm).length - 1].text, /not accepted/, 'it says the command is not accepted');
     t.end();
 });
 
