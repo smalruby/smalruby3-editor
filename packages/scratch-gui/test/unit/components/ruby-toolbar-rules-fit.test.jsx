@@ -7,6 +7,7 @@ import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import RubyToolbar from '../../../src/components/ruby-toolbar/ruby-toolbar.jsx';
+import { createProblemFormView } from '../../../src/containers/ruby-tab/dncl-problem-form-view';
 import ja from '../../../src/locales/ja';
 
 const baseProps = () => ({
@@ -29,6 +30,52 @@ const renderToolbar = (props) =>
             <RubyToolbar {...props} />
         </IntlProvider>,
     );
+
+// Issue #4472: an editor on a real textarea, so that the focus moves as in the browser and the blur of the
+// editor brings the read mode back as Monaco's onDidBlurEditorText does
+const textareaEditor = (textarea) => {
+    const listen = (type) => (listener) => {
+        textarea.addEventListener(type, listener);
+        return { dispose: () => textarea.removeEventListener(type, listener) };
+    };
+    return {
+        getValue: () => 'a = 1',
+        hasTextFocus: () => document.activeElement === textarea,
+        focus: () => textarea.focus(),
+        onDidFocusEditorText: listen('focus'),
+        onDidBlurEditorText: listen('blur'),
+        onMouseDown: () => ({ dispose: () => {} }),
+        onKeyDown: () => ({ dispose: () => {} }),
+        onDidPaste: () => ({ dispose: () => {} }),
+        getModel: () => ({ getLineCount: () => 1, getLineContent: () => 'a = 1' }),
+        createDecorationsCollection: () => ({ set: () => {}, clear: () => {} }),
+    };
+};
+
+// The toolbar with the editor and the read mode of the Japanese tab, as ruby-tab wires them
+const ToolbarWithEditor = (props) => {
+    const textareaRef = React.useRef(null);
+    const viewRef = React.useRef(null);
+    const [readMode, setReadMode] = React.useState(false);
+    React.useEffect(() => {
+        const view = createProblemFormView(
+            textareaEditor(textareaRef.current),
+            { Range: class {} },
+            () => true,
+            setReadMode,
+        );
+        view.sync();
+        viewRef.current = view;
+        return () => view.dispose();
+    }, []);
+    const handleToggle = React.useCallback(() => viewRef.current.toggle(), []);
+    return (
+        <div>
+            <textarea data-testid="editor" ref={textareaRef} />
+            <RubyToolbar {...props} readMode={readMode} onToggleReadMode={handleToggle} />
+        </div>
+    );
+};
 
 const byTestId = (container, id) => container.querySelector(`[data-testid="${id}"]`);
 
@@ -109,6 +156,72 @@ describe('ruby-toolbar: the switch of the line numbers and the rules when the to
         expect(props.onToggleReadMode).toHaveBeenCalledTimes(1);
         expect(byTestId(container, 'ruby-toolbar-menu-rules')).toBeNull();
         expect(document.activeElement).toBe(more);
+    });
+
+    // Issue #4472: turning the read mode off from the menu with the keyboard gives the editor the focus and
+    // keeps the write mode (the focus went back to ⋯, the editor lost it and the read mode came back).
+    // Turning it on still puts the focus back on ⋯ (the test with the key above)
+    test.each([['Enter'], [' ']])('the key %p on the item of the menu turns the read mode off', (key) => {
+        const { container } = render(
+            <IntlProvider locale="ja" messages={ja}>
+                <ToolbarWithEditor {...baseProps()} />
+            </IntlProvider>,
+        );
+        const more = byTestId(container, 'ruby-toolbar-more-menu');
+        const editor = byTestId(container, 'editor');
+        const readModeOfMenu = () => {
+            fireEvent.click(more);
+            const checked = byTestId(container, 'ruby-toolbar-menu-rules').getAttribute('aria-checked');
+            fireEvent.click(more);
+            return checked;
+        };
+        // Tab from the editor to the menu: the editor has no focus, the read mode
+        expect(readModeOfMenu()).toBe('true');
+
+        fireEvent.click(more);
+        const item = byTestId(container, 'ruby-toolbar-menu-rules');
+        item.focus();
+        fireEvent.keyDown(item, { key });
+        if (key === ' ') fireEvent.keyUp(item, { key });
+
+        expect(byTestId(container, 'ruby-toolbar-menu-rules')).toBeNull();
+        expect(document.activeElement).toBe(editor);
+        // The write mode stays, so that the typing can go on
+        expect(readModeOfMenu()).toBe('false');
+        expect(document.activeElement).toBe(editor);
+    });
+
+    // Issue #4472: the other items of the menu of the Japanese tab are reached with Tab and pressed with
+    // Enter / Space as well
+    test.each([
+        ['ruby-toolbar-menu-problem-settings', 'onOpenProblemSettings', 'Enter'],
+        ['ruby-toolbar-menu-copy-problem-form', 'onCopyProblemForm', ' '],
+        ['ruby-toolbar-menu-preview', 'onPreviewRubyScript', 'Enter'],
+        ['ruby-toolbar-menu-download-japanese', 'onDownloadJapanese', ' '],
+        ['ruby-toolbar-menu-auto-correct-settings', 'onOpenAutoCorrectSettings', 'Enter'],
+    ])('the item %p of the menu can be reached and pressed with the keys', (testId, handler, key) => {
+        const props = {
+            ...baseProps(),
+            onCopyProblemForm: jest.fn(),
+            onPreviewRubyScript: jest.fn(),
+            onDownloadJapanese: jest.fn(),
+            onOpenAutoCorrectSettings: jest.fn(),
+        };
+        const { container } = renderToolbar(props);
+        const more = byTestId(container, 'ruby-toolbar-more-menu');
+        fireEvent.click(more);
+        const item = byTestId(container, testId);
+        expect(item).toHaveAttribute('tabindex', '0');
+        expect(item).toHaveAttribute('role', 'menuitem');
+
+        item.focus();
+        fireEvent.keyDown(item, { key });
+        if (key === ' ') {
+            expect(props[handler]).not.toHaveBeenCalled();
+            fireEvent.keyUp(item, { key });
+        }
+        expect(props[handler]).toHaveBeenCalledTimes(1);
+        expect(byTestId(container, testId)).toBeNull();
     });
 
     test('other keys on the item of the menu do nothing', () => {
