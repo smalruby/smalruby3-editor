@@ -209,6 +209,7 @@ class DnclRunCounts {
         this._run = {
             lineOf: jaLineOf,
             programLines: this._programLines(blocks, jaLineOf),
+            loopBlockIds: this._loopBlockIds(blocks),
             targetId: target ? target.id : null,
         };
         this._stale = false;
@@ -357,7 +358,7 @@ class DnclRunCounts {
         if (!this._run || this._stale) return;
         this._lastRefresh = Date.now();
         const trace = ExecutionTrace.of(this.vm.runtime);
-        const byLine = runCountsByLine(trace.counts, this._run.lineOf);
+        const byLine = runCountsByLine(trace.counts, this._run.lineOf, this._run.loopBlockIds);
         const badges = runCountBadges(byLine, this._run.programLines);
         this._refreshTrace(trace);
         if (
@@ -517,6 +518,12 @@ class DnclRunCounts {
             if (line) lines.add(line);
         }
         return lines;
+    }
+
+    // The loops of the program: their line counts the times they repeated (0 when they did not).
+    _loopBlockIds(blocks) {
+        const all = blocks && blocks._blocks ? Object.values(blocks._blocks) : [];
+        return all.filter((block) => block && ExecutionTrace.LOOP_OPCODES.has(block.opcode)).map((block) => block.id);
     }
 
     _collectionOf(editor) {
