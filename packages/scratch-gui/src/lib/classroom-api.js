@@ -22,6 +22,21 @@ const getEndpointHost = () => {
     }
 };
 
+/**
+ * The error for a request that never reached the host (fetch rejected with a TypeError: DNS failure,
+ * firewall block, offline, CORS preflight refusal), flagged `isNetworkError` with the unreachable
+ * host so the screen shows an actionable sentence instead of the raw 「Failed to fetch」.
+ * @param {TypeError} err - The error fetch rejected with
+ * @param {string} host - The host that could not be reached
+ * @returns {Error} The flagged error
+ */
+const networkError = (err, host) => {
+    const netError = new Error(err.message || 'Network request failed');
+    netError.isNetworkError = true;
+    netError.endpointHost = host;
+    return netError;
+};
+
 class ClassroomAPI {
     /**
      * Check if the classroom API is configured.
@@ -775,14 +790,14 @@ class ClassroomAPI {
             });
         } catch (err) {
             if (err instanceof TypeError) {
-                const netError = new Error(err.message || 'Network request failed');
-                netError.isNetworkError = true;
-                netError.isUploadError = true;
+                let host = '';
                 try {
-                    netError.endpointHost = new URL(url).host;
+                    host = new URL(url).host;
                 } catch (_e) {
-                    netError.endpointHost = '';
+                    // Keep the host empty: the sentence still reads without it.
                 }
+                const netError = networkError(err, host);
+                netError.isUploadError = true;
                 throw netError;
             }
             throw err;
@@ -898,12 +913,7 @@ class ClassroomAPI {
                 // can show an actionable message instead of the raw
                 // "Failed to fetch". Do not retry — retrying an unreachable
                 // host just delays the error.
-                if (err instanceof TypeError) {
-                    const netError = new Error(err.message || 'Network request failed');
-                    netError.isNetworkError = true;
-                    netError.endpointHost = getEndpointHost();
-                    throw netError;
-                }
+                if (err instanceof TypeError) throw networkError(err, getEndpointHost());
                 throw err;
             }
 
