@@ -23,8 +23,13 @@ const DEFAULT_REPO_URL = 'https://github.com/smalruby/smalruby3-editor';
  */
 const ISSUE_REF_RE = /(?<![\w&/#])(?:(PR)\s?)?#([1-9]\d{0,6})(?![0-9A-Za-z_])/g;
 
-/** 中の文を変えない要素（コード・リンク・入力の欄など）。 */
-const SKIP_TAGS = new Set(['a', 'code', 'pre', 'kbd', 'samp', 'textarea', 'script', 'style', 'title', 'button', 'select', 'option']);
+/**
+ * 中の文を変えない要素（コード・リンク・入力の欄など）。`option` は入れない（閉じるタグを省けるので、数えると
+ * `</select>` のあとも飛ばしたままになる。中の文は `select` で飛ばす）。
+ */
+const SKIP_TAGS = new Set(['a', 'code', 'pre', 'kbd', 'samp', 'textarea', 'script', 'style', 'title', 'button', 'select']);
+/** タグの形。引用符の中の `>`（`title="a > b"`・`onclick="if (a > b)"`）でタグを閉じない。 */
+const TAG_RE = /^<(\/?)([A-Za-z][A-Za-z0-9-]*)\b(?:[^>"']|"[^"]*"|'[^']*')*>/;
 /** 中身を HTML として読まない要素（閉じるタグまでそのまま通す）。 */
 const RAW_TAGS = new Set(['script', 'style', 'textarea', 'title']);
 
@@ -86,7 +91,7 @@ function linkifyIssueRefs(html, opts = {}) {
             const to = end < 0 ? src.length : end + 3;
             out += src.slice(i, to); i = to; continue;
         }
-        const tag = src.slice(i).match(/^<(\/?)([A-Za-z][A-Za-z0-9-]*)\b[^>]*>/);
+        const tag = src.slice(i).match(TAG_RE);
         if (!tag) { const t = '<'; out += t; i += 1; continue; } // 閉じていない < は文として通す
         const name = tag[2].toLowerCase();
         out += tag[0]; i += tag[0].length;

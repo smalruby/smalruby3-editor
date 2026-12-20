@@ -67,6 +67,18 @@ test('linkifyIssueRefs: コードやリンクを閉じたあとの本文は変�
     assert.equal(il.linkifyIssueRefs(once), once);
 });
 
+test('linkifyIssueRefs: 属性の値の中の > で、属性の中にリンクを差しこまない', () => {
+    for (const s of ['<p title="a > #12">x</p>', "<button onclick='if (a > b) go(\"#3\")'>#4</button>"]) {
+        assert.equal(il.linkifyIssueRefs(s), s, s);
+    }
+    assert.equal(il.linkifyIssueRefs('<p data-x="a>b">#5</p>'), `<p data-x="a>b">${A('issues', 5, '#5')}</p>`);
+});
+
+test('linkifyIssueRefs: 閉じない <option> のあとの本文もリンクにする', () => {
+    assert.equal(il.linkifyIssueRefs('<select><option>#1<option>#2</select><p>#5</p>'),
+        `<select><option>#1<option>#2</select><p>${A('issues', 5, '#5')}</p>`);
+});
+
 test('linkifyIssueRefs: 大文字のタグ・閉じていない < もこわさない', () => {
     assert.equal(il.linkifyIssueRefs('<CODE>#1</CODE> a < b #2'), `<CODE>#1</CODE> a < b ${A('issues', 2, '#2')}`);
 });
