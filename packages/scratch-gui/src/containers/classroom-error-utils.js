@@ -87,17 +87,30 @@ const translateGoogleClassroomError = (intl, err) => {
  * @param {object} intl - react-intl intl object
  * @param {Error} err - Error from API call
  * @param {string} context - Error context ('join', 'seat', 'session', 'submit', 'general')
+ * @param {string} audience - Who reads it: 'teacher' (default) or 'student' (use translateStudentError)
  * @returns {string} Localized error message; '' when nothing should be shown
  *   (the teacher closed the Google sign-in popup or did not allow access).
  */
-const translateError = (intl, err, context = 'general') => {
+const translateError = (intl, err, context = 'general', audience = 'teacher') => {
     const msg = err.message || '';
     const status = err.status;
 
     // Network reachability failure (fetch rejected with a TypeError). Take
     // precedence over every HTTP/context branch: there is no HTTP status here,
-    // and the raw "Failed to fetch" is useless to the user. Show the host and
-    // point at the network/firewall so the failure can be self-diagnosed.
+    // and the raw "Failed to fetch" is useless to the user.
+    // A student (中 2) cannot check a firewall: tell them what to do next (#4366).
+    if (err.isNetworkError && audience === 'student') {
+        return intl.formatMessage({
+            defaultMessage:
+                'Could not connect to the server. Check that you are connected to the internet, ' +
+                'and if it does not get better, tell your teacher.',
+            description:
+                'Error on the student screens when the classroom server cannot be reached (offline/firewall)',
+            id: 'gui.classroom.error.networkUnreachableStudent',
+        });
+    }
+    // The teacher can: show the host and point at the network/firewall so the
+    // failure can be self-diagnosed.
     if (err.isNetworkError) {
         return intl.formatMessage(
             {
@@ -109,6 +122,27 @@ const translateError = (intl, err, context = 'general') => {
             },
             { host: err.endpointHost || '' },
         );
+    }
+
+    // The storage (S3) refused the upload (#4366): its English 「Upload failed: 503」 must not reach
+    // the screen. A student submitting is told to submit again and to keep the project meanwhile.
+    if (err.isUploadError) {
+        log.warn('[classroom] upload failed', { status: err.uploadStatus });
+        if (context === 'submit') {
+            return intl.formatMessage({
+                defaultMessage:
+                    'Could not send your project. Wait a moment and submit it again. If it does not get ' +
+                    'better, keep your project with [File] → [Save to your computer], and tell your teacher.',
+                description:
+                    'Error when uploading the submitted project failed; [File] → [Save to your computer] are the menu names',
+                id: 'gui.classroom.error.uploadFailedSubmit',
+            });
+        }
+        return intl.formatMessage({
+            defaultMessage: 'Could not upload the file. Please wait a moment and try again.',
+            description: 'Error when uploading a file of class management to the storage failed',
+            id: 'gui.classroom.error.uploadFailed',
+        });
     }
 
     // Google sign-in failures (the token client's callback or error_callback,
@@ -200,6 +234,16 @@ const translateError = (intl, err, context = 'general') => {
         })
     );
 };
+
+/**
+ * {@link translateError} for the student screens (#4366): a network failure tells the student what
+ * to do next instead of naming the host and the firewall, which only the teacher can check.
+ * @param {object} intl - react-intl intl object
+ * @param {Error} err - Error from API call
+ * @param {string} context - Error context ('join', 'seat', 'session', 'submit', 'general')
+ * @returns {string} Localized error message
+ */
+const translateStudentError = (intl, err, context = 'general') => translateError(intl, err, context, 'student');
 
 /**
  * Title of the error shown when a student could not join (the join code was
@@ -341,7 +385,7 @@ const isSessionDeadError = (err) => !!err && typeof err === 'object' && (err.sta
 const switchSeatLookupError = (intl, err) =>
     isSessionDeadError(err)
         ? intl.formatMessage(serverErrorMessages.internalError)
-        : translateError(intl, err, 'join');
+        : translateStudentError(intl, err, 'join');
 
 /**
  * Leave in the console why the student session was thrown away (#3907), so that a session
@@ -358,6 +402,7 @@ const logSessionCleared = (where, err) => {
 
 export {
     translateError,
+    translateStudentError,
     extractKickReason,
     isSessionDeadError,
     logSessionCleared,

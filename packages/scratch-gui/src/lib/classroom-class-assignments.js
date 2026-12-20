@@ -111,7 +111,10 @@ const todayAssignmentOf = (data, now, { numberOf = {} } = {}) => {
  * @param {?string} [timeZone] - 時間帯（テスト用。null / 省略で利用者の時間帯）
  * @param {object} [options] - options
  * @param {object} [options.numberOf] - classroomId → 標準課題の第何時（`standardTimeNumbers`。目録が読めなければ空）
- * @returns {{today: ?{assignment: object, pinned: boolean}, past: Array<{topic: ?string, assignments: Array<object>}>,
+ * 帯の課題の授業日が今日でないとき（今日の授業日の課題が無い日・📌 で別の日の課題を今日にしたとき）は、
+ * 帯に授業日を添えるため `today.dateLabel` に「月/日」を入れる（今日なら null・#4364）。
+ * @returns {{today: ?{assignment: object, pinned: boolean, dateLabel: ?string},
+ *   past: Array<{topic: ?string, assignments: Array<object>}>,
  *   later: Array<{topic: ?string, assignments: Array<object>}>, laterCount: number}} 帯・過ぎた課題・これからの課題
  */
 const classAssignmentGroups = (data, now, timeZone, { numberOf = {} } = {}) => {
@@ -153,8 +156,16 @@ const classAssignmentGroups = (data, now, timeZone, { numberOf = {} } = {}) => {
     upcoming.sort((a, b) => compareLessonOrder('upcoming', a, b));
     undecided.sort((a, b) => compareLessonOrder('undecided', a, b));
     const later = [...upcoming, ...undecided].map((e) => e.item);
+    const todayItemKey =
+        today && !isClassAssignmentDateUndecided(today.assignment) ? lessonDateKey(today.assignment, timeZone) : null;
     return {
-        today,
+        today: today && {
+            ...today,
+            dateLabel:
+                todayItemKey && todayItemKey !== todayKey
+                    ? lessonDateLabel(today.assignment.sortDate, timeZone)
+                    : null,
+        },
         past: sectionsByTopic(
             past.map((e) => e.item),
             topics,

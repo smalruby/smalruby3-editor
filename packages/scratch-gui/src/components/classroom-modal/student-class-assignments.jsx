@@ -364,6 +364,18 @@ const StudentClassAssignments = ({
                             )}
                         </span>
                         <span className={styles.todayName}>{today.assignment.name}</span>
+                        {/* 授業日が今日でない課題（今日の授業日の課題が無い日・📌 で別の日の課題にしたとき）は、
+                            一覧の行と同じ書き方で授業日を添える（#4364） */}
+                        {today.dateLabel && (
+                            <span className={styles.rowDate} data-testid="class-assignments-today-date">
+                                <FormattedMessage
+                                    defaultMessage="Lesson date {date}"
+                                    description="Lesson date of a row in the student class assignment list (e.g. 10/27)"
+                                    id="gui.classroom.classAssignments.lessonDate"
+                                    values={{ date: today.dateLabel }}
+                                />
+                            </span>
+                        )}
                         <StatusBadge status={today.assignment.status} />
                     </div>
                     {today.assignment.classroomId === currentClassroomId ? (

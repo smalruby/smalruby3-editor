@@ -465,6 +465,12 @@ export default {
     'gui.classroom.alert.rejoin': '参加しなおす',
     'gui.classroom.teacherSessionExpiredBanner': 'ログインが切れました。',
     'gui.classroom.alert.relogin': 'ログインしなおす',
+    'gui.classroom.error.networkUnreachableStudent':
+        'サーバーにつながりませんでした。インターネットにつながっているか確かめて、直らなければ先生に伝えてください。',
+    'gui.classroom.error.uploadFailedSubmit':
+        '作品を送れませんでした。少し待ってから、もう一度提出してください。直らなければ、作品は［ファイル］→［コンピューターに保存する］で残して、先生に伝えてください。',
+    'gui.classroom.error.uploadFailed':
+        'ファイルをアップロードできませんでした。少し待ってから、もう一度試してください。',
     'gui.classroom.error.networkUnreachable':
         'サーバーに接続できませんでした。ネットワークやファイアウォールの設定で {host}（HTTPS / 443）への通信が許可されているかご確認ください。',
     'gui.classroom.error.googleTokenExpired':
@@ -586,6 +592,7 @@ export default {
     'gui.classroom.board.tagCleared': 'クリア {cleared}',
     'gui.classroom.board.tagUnreturned': '返却していない {count}',
     'gui.classroom.board.currentTitle': 'いまの課題',
+    'gui.classroom.board.currentMark': 'いまの課題',
     'gui.classroom.board.tagNow': 'いま {count} 人',
     'gui.classroom.board.pin': '今日の課題にする',
     'gui.classroom.board.pinExpired': '保存期限の切れた課題は、今日の課題にできません',
