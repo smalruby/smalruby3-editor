@@ -129,6 +129,7 @@ test('renderWeeklyXPostIssue: 1 行目が目印。文案・画像の候補・材
     assert.match(body, /https:\/\/github\.com\/o\/r\/blob\/develop\/docs\/lessons\/screenshots\/0201\.png/);
     assert.match(body, /投稿は人間/);
     assert.match(body, /Scratch の名前/);
+    assert.match(body, /- \[ \] 材料の PR に、授業で使う基本の画面・使い心地を変えたものが無い/, '文案の一文が本当かを人間が確かめる');
     // PR の題の @ で人を呼ばない・改行で本文を崩さない
     assert.ok(!/@someone/.test(body));
     assert.ok(!/\n2 行目/.test(body));

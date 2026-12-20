@@ -166,7 +166,8 @@ worker を起こさず、daemon が自分で行うタスク。定義に `prompt`
     `https://smalruby.app/?utm_source=x&utm_medium=social&utm_campaign=weekly` を付ける。
   - です・ます調、X の数え方（URL は 23 字）で 140 字以内。Scratch の名前を使わない。
 - 本文には、文案・添える画像の候補（材料の PR で足した・変えた `docs/**/screenshots/` の画像を 3 つまで）・材料の PR の一覧
-  （題の `@` は人を呼ばないよう全角にする）・外した PR の数・確かめることのチェックリストを書く。
+  （題の `@` は人を呼ばないよう全角にする）・外した PR の数・確かめることのチェックリスト（文案の「基本の画面と使い心地は変えていません」が本当か、
+  材料の PR を見て確かめる項目を含む）を書く。
   PR を読めなかったときも、決まった文案で作り、そのことを書く（週 1 回なので逃さない）。
 - 同じ週の Issue は 1 つだけ。週ごとの番号は `tmp/autopilot-tasks-state.json` のこのタスクの `weeklyXPost.issues` に持つ（8 週分）。
   記録が無いときは SEO の月次と同じく、本文の 1 行目の目印 `<!-- autopilot-weekly-x-post week=YYYY-MM-DD -->` か題で、
