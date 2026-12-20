@@ -92,7 +92,7 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
 （文字列の添字は v1 でも 0 から）。見た目の決まりは
 [`../design-system/components/runtime-warnings.md`](../design-system/components/runtime-warnings.md)。
 
-![実行時の警告の欄（2 つのスプライトの警告と波線）](screenshots/0105-runtime-warnings-1280x800.png)
+![実行時の警告の欄（緑の旗でスプライト1 が止まり、そのあとスペースキーでスプライト2 も止まった。2 つのスプライトの警告と波線）](screenshots/0105-runtime-warnings-1280x800.png)
 
 - **知らせるもの**: 日本語モードと同じ C1〜C8 に加えて、黙って何もしない操作（C9・C10）も知らせる。
   - C9: クローンの上限（300 個）を超えて作ろうとした（`create_clone("_myself_")`・`clone`）。
@@ -171,7 +171,7 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
     ハットの行の上に「… ほかに N 回の呼び出し」を挟む。
   - 読んだ変数も、呼び出し元の行も分からないときは、ボタンを出さない。
 
-![実行時の警告の「そのときの値」（0 で割った行の下に、引数の値と呼び出し元の行を開く）](screenshots/0107-runtime-warning-values-1280x800.png)
+![実行時の警告の「そのときの値」（0 で割って止まった警告の行の下に、引数の値と呼び出し元の行を開く）](screenshots/0107-runtime-warning-values-1280x800.png)
 
 ### ステージの上の印
 
@@ -192,7 +192,7 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
 - **状態**: 回数は `state.scratchGui.rubyRuntimeWarningBadges.counts`（ターゲットの ID → 回数）。ルビータブが欄の行から作る。
   札を押したときは `focus`（ターゲットの ID と通し番号）を書き、ルビータブがそれを見て行へ移る。
 
-![ステージの上の印（警告が出たスプライトの右上と、スプライトの一覧の項目の左上に「⚠ 回数」の札）](screenshots/0108-runtime-warning-badges-1280x800.png)
+![ステージの上の印（違反して止まったスプライトの右上と、スプライトの一覧の項目の左上に「⚠ 回数」の札）](screenshots/0108-runtime-warning-badges-1280x800.png)
 
 ### 今、動いている行
 
