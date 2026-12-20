@@ -17,7 +17,9 @@ import { isDnclAllowedBlock, isDnclExtension } from './dncl/dncl-block-filter.js
 import { parseUrlParams } from './url-params.js';
 
 const USABLE_AT_KEY = 'smalruby:japaneseUsableAt';
-// The mark of a project made in Japanese, in its extensionStorage (#4397: lib/dncl/dncl-project-mark.js)
+// The mark of a project made in Japanese, in its extensionStorage (#4397: lib/dncl/dncl-project-mark.js).
+// Same value as JAPANESE_MODE_STORAGE_KEY there. Whichever of #4397 and this lands in develop later
+// merges the two: use JAPANESE_MODE_STORAGE_KEY and hasJapaneseModeMark from dncl-project-mark.js.
 const JAPANESE_MODE_PROJECT_KEY = 'smalrubyJapaneseMode';
 const UNUSABLE_AT_KEY = 'smalruby:japaneseUnusableAt';
 const DEFAULT_LOCK_MINUTES = 35;
@@ -146,6 +148,8 @@ const projectHasJapaneseUnusableBlocks = (vm) => {
 
 /**
  * 日本語モードで作った作品か。作品の `extensionStorage.smalrubyJapaneseMode` の印（#4397 が書く）で決める。
+ * `lib/dncl/dncl-project-mark.js`（#4397）の `hasJapaneseModeMark` と同じ判定。#4397 とこのファイルのうち
+ * 後から develop に入る側が、`hasJapaneseModeMark`・`JAPANESE_MODE_STORAGE_KEY` を使う形に 1 つにまとめる。
  * @param {object} vm - VM。
  * @returns {boolean} 印があれば true。
  */
