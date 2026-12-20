@@ -638,6 +638,9 @@ describe('standard assignments (assignments/)', () => {
             const ws = row('message').querySelector('a.open.ws');
             expect(ws.getAttribute('href')).toBe('message/student/worksheet.pdf');
             expect(ws.textContent).toBe('ワークシート');
+            // 行の左と同じ所なので、Tab と読み上げでは飛ばす
+            expect(ws.getAttribute('tabindex')).toBe('-1');
+            expect(ws.getAttribute('aria-hidden')).toBe('true');
             const lesson = row('message').querySelector('a.open.lesson');
             expect(lesson.getAttribute('href')).toBe('../../?lesson=chat-wo-tsukurou/chat-l3/chat-l3-local-message');
             expect(lesson.textContent).toBe('レッスン');

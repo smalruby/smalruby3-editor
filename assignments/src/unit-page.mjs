@@ -275,8 +275,9 @@ const renderTime = (time, first, target, name) => {
     const left = file ? `<a class="row-link" href="${href}">${text}</a>` : `<span class="row-link">${text}</span>`;
     const lessonHref = target ? `${EDITOR_HREF}?lesson=${escapeHtml(target.path)}` : EDITOR_HREF;
     const buttons = [
+        // 行の左と同じ所へ行くので、Tab と読み上げでは飛ばす（行の左で開ける）
         file
-            ? `<a class="open ws" href="${href}" tabindex="-1">${SHORT_LABELS[file.kind] || DEFAULT_SHORT_LABEL}</a>`
+            ? `<a class="open ws" href="${href}" tabindex="-1" aria-hidden="true">${SHORT_LABELS[file.kind] || DEFAULT_SHORT_LABEL}</a>`
             : '',
         `<a class="open lesson" href="${lessonHref}" target="_blank" rel="noopener">${target ? 'レッスン' : 'スモウルビー'}</a>`,
     ].join('');
