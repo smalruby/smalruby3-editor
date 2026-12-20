@@ -142,7 +142,27 @@
 - 実行する前は「まだ実行していません。…」。プログラムを変えたら、次に実行するまで表を薄くし、上に「プログラムが変わりました。もう一度実行すると表が新しくなります。」と出す。
   札と同じく、実行・止める・緑の旗・ほかのスプライト・スイッチを切ると、表は消えて新しくなる。
 - 表は 500 行まで（切ったときと、記録が上限の 10000 歩で止まったときは「実行が長いので、はじめの部分だけを表にしました。」）。
-- 予想を書いて照らし合わせる段（① 予想する〜④ 直す）と「1 行進める」は、まだ出していない。
+- 「1 行進める」は、まだ出していない。
+
+### 予想して照らし合わせる（① 予想する〜④ 直す）
+
+トレースの欄の上に **① 予想する ② 実行する ③ 照らし合わせる ④ 直す** の 4 つの段（`dncl-trace-step`。`data-step` は
+`predict` / `run` / `compare` / `fix`）を並べる。いまの段は紫の丸と下の線、済んだ段は緑の丸と ✓。段は押して行き来できる。
+
+- **① 予想する**: 「予想で埋めるもの」を「表を全部」（高校・既定）か「表示されるものだけ」（中学校の「予想してから動かす」）から選び、
+  「予想の表を作る」（`dncl-trace-make`）を押す。プログラムはまだ動いていないので、**表の形はエディタの文から読む**
+  （`predictionShape`）: 列は 回 / 行 → 繰り返しの変数 → ほかの変数（`x = …` で書く順）→ 繰り返しの中の `もし` の条件 → 表示。
+  行は「はじめ」・回ごと・「おわり」で、`i を 0 から 2 まで 1 ずつ…` のように数で書いた繰り返しは回る回数だけ、そうでなければ 3 回分
+  （「＋ 行を足す」「− 行を減らす」で変える）。繰り返しの無いプログラムは 3 行から。数で書いた繰り返しの変数（その回の `i`）は、はじめから灰色で書いておく。
+  予想の値は欄（`dncl-trace-predict-input`）に書く。
+- **② 実行する**: ツールバーの ▶ で実行する。実行の表（上の「トレース表」）がこの段に出る。予想があり、この段で実行したときは、実行が済むと ③ へ進む。
+- **③ 照らし合わせる**: 予想の表を実行の表と比べる（`comparePrediction`。全角・半角と空白のちがいは同じとみなす。行は「はじめ」・回の番号・「おわり」で、
+  繰り返しが無いときは上からの順で合わせる）。合った欄は緑の地に ✓、**ちがった欄はオレンジ**で、欄の中に「実際: 20」を小さく書く
+  （`dncl-trace-compare-cell`・`data-status` は `ok` / `ng`）。ちがった欄を押す（Enter・スペースでも）と、その値を決めた行がエディタで光り、
+  表の下に「2 回めの kosu は (05) の行で決まりました（0 → 1）。…」（`dncl-trace-decided`）と出る。
+- **④ 直す**: 予想の読みちがいなら「予想を直す」（`dncl-trace-fix-prediction`。① へ）、プログラムをまちがえていたら直して
+  「もう一度実行する」（`dncl-trace-fix-run`。② へ）。予想の値は、段を行き来しても、プログラムを変えても消えない（「プログラムから作り直す」で作り直したときだけ消える）。
+- 予想と段は、日本語タブを開いているあいだだけ覚えておく（作品には保存しない）。
 
 ### 命令一覧
 
@@ -612,8 +632,9 @@ VM の実行の仕組み（見張るブロックの包み方・入力の値の�
 | `packages/scratch-vm/src/smalruby/execution-trace/index.js` | 記録する部品 `ExecutionTrace`。`ExecutionTrace.of(runtime)` で 1 つを取り、`enable({limit})` で新しく記録を始め、`disable()` で止める（記録は残る。`clear()` で消す） |
 | `packages/scratch-gui/src/lib/dncl/dncl-execution-trace.js` | 純粋関数。ブロック → Ruby の行 → 日本語の行（`executionTraceLines`）・記録に行を付ける（`traceRowsWithLines`）・日本語の行ごとの実行回数（`runCountsByLine`）・札の並び（`runCountBadges`: 回数の無いプログラムの行は 0） |
 | `packages/scratch-gui/src/containers/ruby-tab/dncl-run-counts.js` | 実行回数の札（`DnclRunCounts`）。日本語のプログラムの実行で記録を入れ（`startRun`）、数を行の装飾（`linesDecorationsClassName` の `dncl-run-count` と `dncl-run-count-<数>`）にする。数の文字は、この部品が `<style data-dncl-run-counts>` に数ごとの規則で書く。`BEFORE_STEP` で 0.1 秒ごと・`PROJECT_RUN_STOP` で数を読み直し、`PROJECT_STOP_ALL` で消す。記録が増えたらトレース表を作り直して `onTraceChange` で知らせ、表の行を押したらエディタの行を光らせる（`highlightLine`）。スイッチの保存（`loadRunCountsShown` / `saveRunCountsShown`） |
-| `packages/scratch-gui/src/lib/dncl/dncl-trace-table.js` | 純粋関数。行の付いた記録からトレース表（`dnclTraceTable`: 列・行・変わった値の印）を作る |
-| `packages/scratch-gui/src/components/dncl-trace-table/` | トレース表の画面（`DnclTraceTable`） |
+| `packages/scratch-gui/src/lib/dncl/dncl-trace-table.js` | 純粋関数。行の付いた記録からトレース表（`dnclTraceTable`: 列・行・変わった値の印・その値を決めた行と前の値）を作る |
+| `packages/scratch-gui/src/lib/dncl/dncl-trace-prediction.js` | 純粋関数。予想の表の形をプログラムの文から読み（`predictionShape`・`initialPredictionRows`）、予想をトレース表と照らし合わせる（`comparePrediction`） |
+| `packages/scratch-gui/src/components/dncl-trace-table/` | トレース表の画面（`DnclTraceTable`）と、その上の 4 つの段と予想の表（`DnclTracePrediction`） |
 
 - **既定は切**。切れているときは何も包まない（ふだんの実行の速さは変わらない）。
   入れているあいだは `runtime.getOpcodeFunction` を差しかえて、ブロックが引く関数を包む（`runtime._primitives` は変えない。
