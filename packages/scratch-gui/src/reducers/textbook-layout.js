@@ -16,7 +16,8 @@
  *   開いたあとの出し入れは containers/backpack-contents-watcher.jsx が `setBackpackHasContents` で知らせる。
  *
  * - `mobileGui`: いまスマホの画面（MobileGui）か。端末に覚えず、MobileGui が出ているあいだだけ true。
- *   スマホの画面は教科書に無く、設定の切りかえも無いので、便利な機能をいつも出す（`selectHandyFeaturesShown`）。
+ *   スマホの画面でも、カメラとバックパックは便利な機能の入・切に従う（切りかえはドロワーにある）。
+ *   パレットをたたむ ◀ だけは、コードの場所を空けるためにいつも出す（`selectPaletteToggleShown`）。
  *
  * 既定（はじめて開いた端末）はどれも false で、教科書と同じ画面になる。
  * 跡の一覧と理由は docs/design-system/textbook-layout.md の「状態の読み書き」。
@@ -223,12 +224,23 @@ const leaveMobileGuiActions = (handyFeatures) =>
     handyFeatures ? [setMobileGui(false)] : [setMobileGui(false), showPalette()];
 
 /**
- * パレットをたたむ ◀・カメラ・バックパックを出すか。PC の画面では「便利な機能を使ってみる」が入のときだけ、
- * スマホの画面ではいつも出す（教科書に無く、パレットをたたんでコードの場所を空けるため）。
+ * カメラ・バックパックを出すか。PC の画面でもスマホの画面でも、「便利な機能を使ってみる」が入のときだけ出す
+ * （フラグは PC とスマホで共通）。
  * @param {object} state - Redux の state。
  * @returns {boolean} 出すなら true。
  */
 const selectHandyFeaturesShown = (state) => {
+    const layout = state.scratchGui.textbookLayout;
+    return !!(layout && layout.handyFeatures);
+};
+
+/**
+ * パレットをたたむ ◀ を出すか。PC の画面では「便利な機能を使ってみる」が入のときだけ、
+ * スマホの画面ではいつも出す（狭い画面では、パレットをたたんでコードの場所を空けたいため）。
+ * @param {object} state - Redux の state。
+ * @returns {boolean} 出すなら true。
+ */
+const selectPaletteToggleShown = (state) => {
     const layout = state.scratchGui.textbookLayout;
     return !!(layout && (layout.handyFeatures || layout.mobileGui));
 };
@@ -251,6 +263,7 @@ export {
     leaveMobileGuiActions,
     selectHandyFeaturesLocked,
     selectHandyFeaturesShown,
+    selectPaletteToggleShown,
     setBackpackHasContents,
     setHandyFeatures,
     setMobileGui,

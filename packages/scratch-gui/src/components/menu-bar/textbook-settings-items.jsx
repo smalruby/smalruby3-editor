@@ -20,7 +20,18 @@ import { MenuItem } from '../menu/menu.jsx';
 import check from './check.svg';
 import styles from './settings-menu.css';
 
+// スマホのドロワー（mobile-drawer.jsx）も同じ文言を使う。
 const messages = defineMessages({
+    handyFeatures: {
+        defaultMessage: 'Try the handy features',
+        description: 'Settings menu item that shows the handy features (fold the palette, camera, backpack)',
+        id: 'gui.textbookLayout.handyFeatures',
+    },
+    resetDisplay: {
+        defaultMessage: 'Put the look back to the start',
+        description: 'Settings menu item that puts the look of the editor back to the first screen',
+        id: 'gui.textbookLayout.resetDisplay',
+    },
     resetConfirm: {
         defaultMessage:
             'Put the look of the editor back to the first screen? Your work is kept. ' +
@@ -106,11 +117,7 @@ const TextbookSettingsItems = ({
                     {...(handyFeaturesLocked ? lockedProps : {})}
                 >
                     <CheckSlot checked={handyFeatures} />
-                    <FormattedMessage
-                        defaultMessage="Try the handy features"
-                        description="Settings menu item that shows the handy features (fold the palette, camera, backpack)"
-                        id="gui.textbookLayout.handyFeatures"
-                    />
+                    <FormattedMessage {...messages.handyFeatures} />
                 </div>
             </MenuItem>
             {isClassroomConfigured() && !classroomUsed && (
@@ -128,11 +135,7 @@ const TextbookSettingsItems = ({
             <MenuItem onClick={handleReset}>
                 <div className={styles.option} data-testid="settings-reset-display">
                     <CheckSlot />
-                    <FormattedMessage
-                        defaultMessage="Put the look back to the start"
-                        description="Settings menu item that puts the look of the editor back to the first screen"
-                        id="gui.textbookLayout.resetDisplay"
-                    />
+                    <FormattedMessage {...messages.resetDisplay} />
                 </div>
             </MenuItem>
         </>
@@ -180,3 +183,4 @@ const mergeProps = (stateProps, dispatchProps, ownProps) => {
 };
 
 export default connect(mapStateToProps, mapDispatchToProps, mergeProps)(TextbookSettingsItems);
+export { messages as textbookSettingsMessages };

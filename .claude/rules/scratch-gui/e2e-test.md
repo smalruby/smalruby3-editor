@@ -263,7 +263,7 @@ http://localhost:8601?no_beforeunload=1&tab=ruby&ruby_version=2&rubyMode=ruby
 |---|---|
 | メニューバーの「クラス」（`classroom-menu-button`） | 生徒は `?classcode=<参加コード>` で開く、または localStorage に参加の記録（`smalruby:classroom`）を入れてから開く（どちらもクラスの跡なので「クラス」が出る）。跡の無い端末で参加の画面を開くときは、設定のメニュー（`settings-menu`）の「クラスに参加...」（`settings-join-classroom`）。メニューバーに出したいだけなら `smalruby:classroomUsed` に `'true'` |
 | 先生のログインの入り口 | 設定のメニュー（`settings-menu`）→「クラス管理...」（`settings-classroom-management`）。`?devlogin=<DEV_BYPASS_TOKEN>` でログインしたあとは、メニューバーに「クラス」と「クラス管理」（`classroom-teacher-menu-button`）が出る |
-| パレットをたたむ ◀（`palette-toggle-button`）・コードの場所とルビー・日本語のタブのカメラ・バックパック | URL に `?features=handy`（その画面のあいだだけ。localStorage に書かない）。端末に覚えさせるときだけ `smalruby:handyFeatures` に `'true'`。スマホの画面（`MobileGui`）ではいつも出る |
+| パレットをたたむ ◀（`palette-toggle-button`）・コードの場所とルビー・日本語のタブのカメラ・バックパック | URL に `?features=handy`（その画面のあいだだけ。localStorage に書かない）。端末に覚えさせるときだけ `smalruby:handyFeatures` に `'true'`。スマホの画面（`MobileGui`）では ◀ だけがいつも出る（カメラとバックパック・`mobile-side-rail-backpack` は同じく入のときだけ） |
 | コードの上の「不具合を報告」（`bug-report-link`） | ルビー・日本語のタブのときだけ出る。`?tab=ruby`（または `?tab=japanese`）で開く。フィードバックとプライバシーポリシーは「?」のメニュー（`menu-bar-about`）の中 |
 | ようこその吹き出し・新しい版の知らせ | 授業の時間（既定 平日 8:00〜17:00。端末のローカルの時刻で読む）には出ない。吹き出しを確かめるときは、URL に `?class_hours=off` を付ける（端末に覚えない）か、開く前に localStorage の `smalruby:classHours` に `'off'`（授業の時間を無くす）。出したくないときは、`smalruby:classHours` にいまを含む時間（例 `'sun-sat 00:00-24:00'`）を書く。曜日・時刻で結果が変わらないようにする |
 

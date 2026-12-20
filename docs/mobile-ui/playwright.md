@@ -10,7 +10,8 @@
 
 > **はじめて開いた端末の画面（メニューバーの「クラス」・◀・カメラ・バックパック・コードの上のリンク・吹き出しが無い）での入り方**は、
 > [`.claude/rules/scratch-gui/e2e-test.md`](../../.claude/rules/scratch-gui/e2e-test.md) の「教科書にそろえた最初の画面での入り方」が正。
-> スマホの画面（`MobileGui`）では ◀・カメラ・バックパックがいつも出る。
+> スマホの画面（`MobileGui`）では ◀ がいつも出る。カメラとバックパック（`mobile-side-rail-backpack`）は PC と同じく便利な機能が入のときだけ出る
+> （`?features=handy` か、ドロワーの「設定」の `mobile-drawer-handy-features`）。
 
 ---
 
@@ -83,7 +84,7 @@ await mcp.browser_resize({ width: 844, height: 390 });
 | `mobile-side-rail-sound`             | button | 音タブに切替                                    |
 | `mobile-side-rail-ruby`              | button | ルビータブに切替                                |
 | `mobile-side-rail-sprite`            | button | スプライトパネル overlay の開閉                 |
-| `mobile-side-rail-backpack`          | button | バックパックの開閉                              |
+| `mobile-side-rail-backpack`          | button | バックパックの開閉（便利な機能が入のときだけ）  |
 
 active 状態は `[data-active="true"]` 属性で表現される。
 
@@ -105,6 +106,8 @@ active 状態は `[data-active="true"]` 属性で表現される。
 | `mobile-drawer-mesh`                       | button   | Mesh v2 接続                                             |
 | `mobile-drawer-mesh-status`                | button   | メッシュの状態と履歴のウィンドウを開く (meshV2 ロード時) |
 | `mobile-drawer-classroom-management`       | button   | クラス管理 (教師モード)                                 |
+| `mobile-drawer-handy-features`             | button   | 便利な機能を使ってみる (入・切。`aria-checked`。バックパックに中身があるあいだは `aria-disabled`) |
+| `mobile-drawer-reset-display`              | button   | 表示を最初に戻す (確かめてから。バックパックに中身があるあいだはお知らせだけ) |
 | `mobile-drawer-toggle-${key}`              | button   | アコーディオン開閉 (`language` / `ruby-version` など)    |
 | `mobile-drawer-locale-${code}`             | button   | locale 選択 (`ja` / `ja-Hira` / `en` ほか)               |
 | `mobile-drawer-ruby-version-${version}`    | button   | Ruby version 切替 (`1` / `2`)                            |

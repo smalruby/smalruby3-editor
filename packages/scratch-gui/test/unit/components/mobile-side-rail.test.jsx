@@ -29,6 +29,7 @@ const baseProps = (override) => ({
     onOpenDrawer: jest.fn(),
     onSpriteTabActiveChange: jest.fn(),
     backpackOpen: false,
+    backpackShown: true,
     onToggleBackpack: jest.fn(),
     ...override,
 });
@@ -124,6 +125,13 @@ describe('MobileSideRail', () => {
         const { getByTestId, props } = renderWithIntl();
         fireEvent.click(getByTestId('mobile-side-rail-backpack'));
         expect(props.onToggleBackpack).toHaveBeenCalledTimes(1);
+    });
+
+    test('hides the backpack button while the handy features are off', () => {
+        const { getByTestId, queryByTestId } = renderWithIntl({ backpackShown: false });
+        expect(queryByTestId('mobile-side-rail-backpack')).toBeNull();
+        // ◀ is in the code area; the rail keeps its other buttons
+        expect(getByTestId('mobile-side-rail-menu')).toBeInTheDocument();
     });
 
     test('marks backpack toggle data-active=true when backpackOpen prop is true', () => {
