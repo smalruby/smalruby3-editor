@@ -86,8 +86,9 @@ topic → develop の PR に人間が直接書いたレビュー・コメント�
 - **topic の head が変わっていたら**（continuation ファイルに書いた head の SHA と、いまの PR の head が違う）、
   そのあいだの差分（`git diff <前の SHA> <いまの SHA> --stat`）で動きが変わりうる観点だけを確かめ直す。ほかは途中の結果を使う。
 - 途中の結果がもう結果のコメントになっている（同じ round の AI の結果のコメントがある）なら、1.5 の 4. は済んでいる。2. から続ける。
-- 最後まで済んだら、continuation ファイルを消す（`rm tmp/autopilot-continuation-$AUTOPILOT_ISSUE.md`）。`tmp/` はコミットしないので、
-  コミットは要らない。
+- checkpoint 以外で終えるとき（done・プレビュー待ちなどの 🙋 のどれでも）は、結果ファイルを書く前に continuation ファイルを消す
+  （`rm -f tmp/autopilot-continuation-$AUTOPILOT_ISSUE.md`）。残すと、次の round の checkpoint が前の `iteration` に +1 して数え、
+  反復上限（3 回）に早く届いて Blocked になる。`tmp/` はコミットしないので、コミットは要らない。
 
 **止まるとき**（soft-limit の信号を受けた、または残りの時間が足りない）: 新しい観点の確かめを始めず、次の安全な区切りで止まる。
 
