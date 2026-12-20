@@ -20,13 +20,17 @@ const buildStore = (textbookLayout) =>
 const renderItems = (textbookLayout = { handyFeatures: false, classroomUsed: false }) => {
     const store = buildStore(textbookLayout);
     const onRequestClose = jest.fn();
+    // The settings button around the menu toggles it on click (settings-menu.jsx)
+    const onClickSettingsButton = jest.fn();
     const view = renderWithIntl(
         <Provider store={store}>
-            <TextbookSettingsItems onRequestClose={onRequestClose} />
+            <div onClick={onClickSettingsButton}>
+                <TextbookSettingsItems onRequestClose={onRequestClose} />
+            </div>
         </Provider>,
     );
     const types = () => store.getActions().map((action) => action.type);
-    return { ...view, store, types, onRequestClose };
+    return { ...view, store, types, onRequestClose, onClickSettingsButton };
 };
 
 const byTestId = (container, id) => container.querySelector(`[data-testid="${id}"]`);
@@ -71,13 +75,15 @@ describe('TextbookSettingsItems', () => {
         const locked = { handyFeatures: true, classroomUsed: true, backpackHasContents: true };
 
         test('greys out the handy features and tells why on hover', () => {
-            const { container, types, onRequestClose } = renderItems(locked);
+            const { container, types, onRequestClose, onClickSettingsButton } = renderItems(locked);
             const item = byTestId(container, 'settings-handy-features');
             expect(item.getAttribute('aria-disabled')).toBe('true');
             expect(item.closest('[title]').getAttribute('title')).toMatch(/backpack/i);
             fireEvent.click(item);
             expect(types()).not.toContain('scratch-gui/textbook-layout/SET_HANDY_FEATURES');
             expect(onRequestClose).not.toHaveBeenCalled();
+            // The click must not reach the settings button, which would close the menu
+            expect(onClickSettingsButton).not.toHaveBeenCalled();
         });
 
         test('does not put the look back, and tells it with a notice', () => {

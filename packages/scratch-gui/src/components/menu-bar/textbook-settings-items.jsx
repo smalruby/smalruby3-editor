@@ -61,11 +61,19 @@ const TextbookSettingsItems = ({
     onToggleHandyFeatures,
 }) => {
     const intl = useIntl();
-    const handleToggle = useCallback(() => {
-        if (handyFeaturesLocked) return;
-        onToggleHandyFeatures(!handyFeatures);
-        onRequestClose();
-    }, [handyFeatures, handyFeaturesLocked, onToggleHandyFeatures, onRequestClose]);
+    const handleToggle = useCallback(
+        (e) => {
+            if (handyFeaturesLocked) {
+                // 外側の［設定］ボタンの onClick（メニューの開け閉め）まで届くと閉じるので止める
+                // （language-menu.jsx・preference-menu.jsx と同じ）
+                if (e) e.stopPropagation();
+                return;
+            }
+            onToggleHandyFeatures(!handyFeatures);
+            onRequestClose();
+        },
+        [handyFeatures, handyFeaturesLocked, onToggleHandyFeatures, onRequestClose],
+    );
     const handleJoin = useCallback(() => {
         onJoinClassroom();
         onRequestClose();
