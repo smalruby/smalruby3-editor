@@ -138,6 +138,14 @@ Request changes と、autopilot の Bot が書いた目印つきのコメント�
 信用する書き手でなければ worker を起こさずに **Blocked + 🙋** にする（既存の Blocked の出口と同じ。状態は増えていない）。
 書き手を読めなかった回は Status に触らず見送る。詳しくは [`README.md`](./README.md) の「外部の人が書いた Issue を任せるとき」。
 
+**答えの無い質問がある Issue**（#4410）: Issue に手をつける段（triage・implement・decompose）は、worker を起こす直前に、
+Bot が書いた質問のコメント（`<!-- autopilot-monitor-questions issue=N round=R -->`。worker の結果・follow-up の `mode:"ask"`・
+`bin/autopilot-ask` が書く）のうち、いちばん新しい round に答えがあるかを確かめる（`pendingMonitorQuestions` / `questionsHoldPlan`）。
+答えとみなすのは、その round の答えのコメント（モニター）・質問より後の人間のコメント（GitHub で答えた）・質問より後に Issue の 🙋 を
+外した記録（答えずに AI のおすすめで進める）のどれか。どれも無ければ worker を起こさず、**Status は変えずに 🙋 を付け**、説明を
+round ごとに 1 度だけ書く（`<!-- autopilot-questions-hold issue=N round=R -->`）。New Item / Sprint Backlog + 🙋 は既にある人間待ちの形で、
+人間が 🙋 を外せば（答えたあと・答えずに）次の tick で同じ段へ進む（D の出口。状態は増えていない）。読めなかった回は Status に触らず見送る。
+
 ゲートの解除そのもの（🙋 を外したときだけ）は変わらない。モニターの指示は「指示の入口」が増えただけで、
 状態・遷移は増えていない。
 

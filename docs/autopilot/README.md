@@ -496,6 +496,12 @@ bin/autopilot-ask <issue> tmp/questions-<issue>.json   # --repo owner/name / --p
   409 がずっと続くので、そう分かっているときだけ **`--replace`** を付けて流す（`POST /questions` の body に `replace: true`）。
   答え済みの項目を新しい質問で置き換える（前の答えは Issue の答えのコメントに残る）。worker が動いている Issue は `--replace` でも受けない（409）。
   daemon に届かないときはコメントだけ書いて終了コード 2 で終わる。daemon を起こしてからもう一度流せば、コメントは書き直さずに載る。
+- **答えの無い質問がある Issue には着手しない**（#4410）: Issue に手をつける段（triage・implement・decompose）を始める前に、daemon が
+  いちばん新しい round の質問に答えがあるかを確かめる（`daemon.js` の `checkPendingQuestions`・判断は `phases.js` の
+  `pendingMonitorQuestions` / `questionsHoldPlan`）。答え（モニターの答えのコメント・質問より後の人間のコメント・質問より後に 🙋 を外した記録）が
+  無ければ、worker を起こさず Status は変えずに 🙋 を付け、説明のコメント（`<!-- autopilot-questions-hold issue=N round=R -->`）を round ごとに
+  1 度だけ書く。質問を出したのに 🙋 が付かなかった Issue（道具で質問だけ出した・Project に入れた順が逆になった）でも、答えを待たずに進まない。
+  答えずに AI のおすすめで進めてよいときは、🙋 を外すだけで着手する。
 - 載った質問は、Status（Sprint Backlog・Backlog・Blocked など）・⏳ 待ちによらず「答える」になる（`humanAction`）。
   ゴーサインにはしない。EPIC の子でも隠さない: 子は「答えが要る」の欄に出て、EPIC の行は段階によらずそれを指す
   （Release Check の行は「確認ページを開く」のまま、一文に「子 #N に答え待ちの質問があります」を足す。任せる前の
@@ -866,8 +872,9 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
   少しでも問題だと感じたところは直す。
   - AI は迷うもの・気になる点も NG にし、NG はすべて同じ EPIC の topic の直しの sub-issue にする（フォローアップの EPIC へ回すのは、
     EPIC の目的の外に広がるものだけ）。
-  - 下の線引きで「人間と相談するもの」も後回しにせず、sub-issue にしたうえで `bin/autopilot-ask` で質問を出す。答えを待つあいだも、
-    ほかの直しは止めない。
+  - 下の線引きで「人間と相談するもの」も後回しにせず、sub-issue にしたうえで、結果の `followUps` に `mode:"ask"`（`questions`・`reason`）で
+    入れて daemon に返す（`createdSubIssues` には入れない・#4410）。daemon が Sprint Backlog + 🙋 で入れ、質問を Issue とモニターに出す。
+    答えを待つあいだも、ほかの直しは止めない。
   - AI が直したものは仕様として扱う。次の AI の回で、直したところと、その周りの状態をペルソナで確かめ、問題が無ければ OK にし、
     人間の回の観点には残さない。
   - 人間の回の観点は、**相談するもの・AI では確かめられないもの（実機・音・外部のログイン など）・最後の通しの確認**の 3 つだけにする。
