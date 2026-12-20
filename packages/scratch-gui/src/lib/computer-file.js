@@ -90,6 +90,12 @@ const messages = defineMessages({
             'Could not open the window to choose a file. Tap "Device" under "Open from" in the menu (☰) again.',
         description: 'openRetry on the small screen, naming the items of the mobile drawer',
     },
+    writeBlockedMobile: {
+        id: 'gui.computerFile.writeBlockedMobile',
+        defaultMessage:
+            'This computer does not allow saving directly to files, so the project will be downloaded instead. From now on, "Save" and "Save As..." in the menu (☰) download the project in this browser.',
+        description: 'writeBlocked on the small screen, naming the items of the mobile drawer',
+    },
     autoSaveStopped: {
         id: 'gui.computerFile.autoSaveStopped',
         defaultMessage: 'Automatic saving has stopped. Click to save the project now.',

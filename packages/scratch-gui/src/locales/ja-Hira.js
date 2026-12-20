@@ -24,6 +24,8 @@ export default {
         'ファイルにほぞんできなかったため、じどうほぞんをとめました。さくひんはまだほぞんされていません。メニュー（☰）の「ほぞん」でもういちどほぞんするか、「なまえをつけてほぞん...」をつかってください。',
     'gui.computerFile.openRetryMobile':
         'ファイルをえらぶがめんをひらけませんでした。もういちどメニュー（☰）の「つぎからひらく」の「デバイス」をおしてください。',
+    'gui.computerFile.writeBlockedMobile':
+        'このコンピューターでは、ファイルにちょくせつほぞんできないため、ダウンロードでほぞんします。このブラウザでは、これからもメニュー（☰）の「ほぞん」と「なまえをつけてほぞん...」でダウンロードします。',
     'gui.computerFile.autoSaveStopped': 'じどうほぞんをとめています。おすと、いまほぞんします。',
     'gui.computerFile.overwriteTitle': 'ファイルのうわがき',
     'gui.computerFile.overwriteButton': 'うわがきする',

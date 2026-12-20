@@ -24,6 +24,8 @@ export default {
         'Could not save the project to the file, so automatic saving has stopped. Your project has not been saved yet. Use "Save" in the menu (☰) to try again, or use "Save As...".',
     'gui.computerFile.openRetryMobile':
         'Could not open the window to choose a file. Tap "Device" under "Open from" in the menu (☰) again.',
+    'gui.computerFile.writeBlockedMobile':
+        'This computer does not allow saving directly to files, so the project will be downloaded instead. From now on, "Save" and "Save As..." in the menu (☰) download the project in this browser.',
     'gui.computerFile.autoSaveStopped': 'Automatic saving has stopped. Click to save the project now.',
     'gui.computerFile.overwriteTitle': 'Overwrite the file',
     'gui.computerFile.overwriteButton': 'Overwrite',

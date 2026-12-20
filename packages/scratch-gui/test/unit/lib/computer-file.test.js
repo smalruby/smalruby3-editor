@@ -234,7 +234,7 @@ describe('computer file: checking the write permission without asking (#3657)', 
 });
 
 describe('computer file: the alert text names the menu the screen has (#4387)', () => {
-    const POINTED = ['autoSaveConflict', 'autoSaveMissing', 'autoSaveFailed', 'openRetry'];
+    const POINTED = ['autoSaveConflict', 'autoSaveMissing', 'autoSaveFailed', 'openRetry', 'writeBlocked'];
 
     test.each(POINTED)('%s points at the drawer items on the small screen', (name) => {
         expect(computerFileAlertMessage(name, true)).toBe(computerFileMessages[`${name}Mobile`]);
@@ -253,6 +253,7 @@ describe('computer file: the alert text names the menu the screen has (#4387)', 
         expect(computerFileMessages.autoSaveConflictMobile.defaultMessage).toMatch(/"Save"/);
         expect(computerFileMessages.autoSaveConflictMobile.defaultMessage).toMatch(/"Save As\.\.\."/);
         expect(computerFileMessages.openRetryMobile.defaultMessage).toMatch(/"Device"/);
+        expect(computerFileMessages.writeBlockedMobile.defaultMessage).toMatch(/"Save As\.\.\."/);
     });
 
     test('alerts without menu names are the same on both screens', () => {

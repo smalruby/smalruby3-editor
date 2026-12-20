@@ -24,6 +24,8 @@ export default {
         'ファイルに保存できなかったため、自動保存を止めました。作品はまだ保存されていません。メニュー（☰）の「保存」でもう一度保存するか、「名前をつけて保存...」を使ってください。',
     'gui.computerFile.openRetryMobile':
         'ファイルを選ぶ画面を開けませんでした。もう一度メニュー（☰）の「次から開く」の「デバイス」を押してください。',
+    'gui.computerFile.writeBlockedMobile':
+        'このコンピューターでは、ファイルに直接保存できないため、ダウンロードで保存します。このブラウザでは、これからもメニュー（☰）の「保存」と「名前をつけて保存...」でダウンロードします。',
     'gui.computerFile.autoSaveStopped': '自動保存を止めています。押すと、いま保存します。',
     'gui.computerFile.overwriteTitle': 'ファイルの上書き',
     'gui.computerFile.overwriteButton': '上書きする',
