@@ -231,6 +231,9 @@ export const defineChallenge = (def) =>
         // 点線の枠）。レッスン・コースの ✓（「できた！」）は必須だけで決める（lesson-progress.js）。書いていなければ必須
         // （印の無いいまのコースは全部が必須）。クラス管理の課題では、先生がこの既定を変えられる
         advanced: false,
+        // 答えを見せないか（#4437）。true = ヒントの最後の手段に「正解のプログラムを確認する」（code を入れる）を出さない。
+        // null = レッスン・コースの指定に従う（isAnswerHidden）
+        hideAnswer: null,
         ...def,
         // ヒント。title = 文言、target = 指す場所、focus = 場所の中の指す 1 つのもの（見つからなければ target。
         // hint-targets.js の HINT_FOCUS）、blocks = 吹き出しに描くブロック（Ruby）、
@@ -270,6 +273,7 @@ export const defineChallenge = (def) =>
  * @param {boolean} [def.warmup] - コースの数に入れない、はじめのレッスン（レッスン 0・#2134）か。レッスン表では
  *   コースの最初に「レッスン 0」として出すが、コースの数（進みぐあい・クラスの課題・先生の表）には入れない
  *   （defineCourse が `lessons` から分けて `warmupLessons` に置く）。書いていなければ数えるレッスン。
+ * @param {?boolean} [def.hideAnswer] - 答えを見せないか（#4437・isAnswerHidden）。書いていなければコースの指定に従う。
  * @returns {object} レッスン。
  */
 export const defineLesson = ({
@@ -280,6 +284,7 @@ export const defineLesson = ({
     showPartNames = false,
     autoAdvanceHints = false,
     warmup = false,
+    hideAnswer = null,
 }) => {
     const requiredCount = challenges.filter((def) => !def.advanced).length;
     return {
@@ -289,6 +294,7 @@ export const defineLesson = ({
         showPartNames: Boolean(showPartNames),
         autoAdvanceHints: Boolean(autoAdvanceHints),
         warmup: Boolean(warmup),
+        hideAnswer: hideAnswer === null ? null : Boolean(hideAnswer),
         checkCount: checkCount === null ? requiredCount : Math.min(checkCount, requiredCount),
         challenges: challenges.map((def, index) => defineChallenge({ ...def, number: index + 1 })),
     };
@@ -311,6 +317,9 @@ export const defineLesson = ({
  *   （任意・#3292）。`url` が無ければリンクなしで出す。
  * @param {object} [def.setup] - コースのどのチャレンジにも当てる setup（`lib/lessons/challenge-setup.js`。言語の既定を
  *   上書きし、チャレンジの setup に上書きされる）。小学生向けの Ruby のコースのふりがなモード（`{rubyMode: 'furigana'}`・#3045）。
+ * @param {boolean} [def.hideAnswer] - 答えを見せないコースか（#4437）。true なら、ヒントの最後の手段に「正解のプログラムを
+ *   確認する」（答えのプログラムを作品に入れる）を出さない（ヒントと「うまく動かないときは」は出す）。レッスン・チャレンジの
+ *   `hideAnswer` で上書きできる（isAnswerHidden）。書いていなければ見せる。
  * @returns {object} コース。
  */
 export const defineCourse = ({
@@ -322,9 +331,12 @@ export const defineCourse = ({
     audience = null,
     materials = [],
     setup = null,
+    hideAnswer = false,
 }) => ({
     id,
     language,
+    // 答えを見せないコースか（#4437・isAnswerHidden）
+    hideAnswer: Boolean(hideAnswer),
     // コースのどのチャレンジにも当てる setup（challenge-setup.js）。無ければ null（言語の既定のまま）
     setup: setup ? { ...setup } : null,
     // カテゴリ（`COURSE_CATEGORIES`）。レッスン表の見出し。無ければ null（見出しの無い最後のまとまりに出す）
@@ -361,6 +373,21 @@ const isMaterialValid = (material) =>
     (material.url === null || (typeof material.url === 'string' && material.url.startsWith('https://')));
 
 const isGrade = (value) => Number.isInteger(value) && value >= GRADE_MIN && value <= GRADE_MAX;
+
+/**
+ * チャレンジの答え（「正解のプログラムを確認する」で入れる code）を見せないか（#4437）。チャレンジ → レッスン → コースの
+ * 順に、`hideAnswer` が書いてある（null でない）いちばん近いものに従う。先生が答えを見せないと決めたコースでは、
+ * ヒントだけで進める。
+ * @param {?{course: object, lesson: object, challenge: object}} found - findChallenge の結果。
+ * @returns {boolean} 見せないとき true。
+ */
+export const isAnswerHidden = (found) => {
+    if (!found) return false;
+    for (const owner of [found.challenge, found.lesson, found.course]) {
+        if (owner && typeof owner.hideAnswer === 'boolean') return owner.hideAnswer;
+    }
+    return false;
+};
 
 /**
  * コースのカテゴリと対象、レッスンの必須、関連する教材を確かめる（`COURSES` のコースはどれも持つ。テストで使う）。
@@ -8785,6 +8812,8 @@ export const COURSES = [
         category: COURSE_CATEGORIES.APPS_AND_GAMES,
         // 公式のマニュアルを小学生でも進められるように（小学 5 年生〜高校の特別授業・#2714）
         audience: { grades: [5, 12], subject: SUBJECTS.GENERAL },
+        // 答えは見せず、ヒントだけ（#3326・#4437）
+        hideAnswer: true,
         // レッスン 0（じゅんびチェック）は warmup（コースの数に入れない）
         lessons: [
             koshienLesson0,
@@ -8818,6 +8847,8 @@ export const COURSES = [
         // ブロックのコース「スモウルビー甲子園にちょうせん」を終えた子（小学 5 年生〜高校の特別授業・#3328）。本物の甲子園と
         // 同じ Ruby で書くので、ふりがなモードにはしない（Ruby のコースの既定の Ruby モード）
         audience: { grades: [5, 12], subject: SUBJECTS.GENERAL },
+        // ブロックのコースと同じく、答えは見せず、ヒントだけ（#3328・#4437）
+        hideAnswer: true,
         lessons: [
             koshienRubyLesson0,
             koshienRubyLesson1,
