@@ -219,3 +219,21 @@ describe('phaseAfterRun', () => {
         expect(phaseAfterRun('fix', true)).toBe('fix');
     });
 });
+
+describe('comparePrediction: a list recorded with its Scratch name', () => {
+    test('the column Data written in the table to predict is compared with the list _array_Data_ of the run', () => {
+        const scratchNames = records().map((r) => ({
+            ...r,
+            changes: r.changes.map((c) => (c.name === 'Data' ? { ...c, id: 'list1', name: '_array_Data_' } : c)),
+        }));
+        const table = dnclTraceTable(scratchNames, { lineText: (line) => LINES[line - 1] || '' });
+        const shape = predictionShape(LINES);
+        const rows = initialPredictionRows(shape);
+        const data = shape.columns.find((c) => c.name === 'Data').key;
+        rows.forEach((row) => {
+            row.cells[data] = '[3, 7, 2]';
+        });
+        const result = comparePrediction(shape, rows, table);
+        expect(result.cells.map((cells) => cells[data].status)).toEqual(['ok', 'ok', 'ok', 'ok', 'ok']);
+    });
+});

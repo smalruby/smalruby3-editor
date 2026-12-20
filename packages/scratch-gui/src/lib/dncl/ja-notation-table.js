@@ -119,6 +119,14 @@ const rubyVariable = (name) => {
 };
 
 /**
+ * The Japanese name of a Scratch variable or list of the Japanese mode, as the VM reports it:
+ * `_array_A_` and `_var_A_` are `A`, any other name stays as it is.
+ * @param {string} name - The Scratch name.
+ * @returns {string} The Japanese name.
+ */
+const japaneseName = (name) => rubyVariable(`@${name}`) || name;
+
+/**
  * The terms of a `+` chain (`a + b + c`, also through parentheses).
  * @param {object} node - The node.
  * @param {object} r - The helpers of ja-notation.
@@ -274,4 +282,4 @@ const SMALRUBY_RUBY_TO_JA = {
 /** The names of the built-in functions of the Japanese mode, in the order the AI prompt shows them. */
 const DNCL_BUILTIN_NAMES = Object.keys(functions);
 
-export { DNCL_BUILTIN_NAMES, SMALRUBY_JA_NOTATION, SMALRUBY_RUBY_TO_JA, rubyVariable };
+export { DNCL_BUILTIN_NAMES, SMALRUBY_JA_NOTATION, SMALRUBY_RUBY_TO_JA, japaneseName, rubyVariable };

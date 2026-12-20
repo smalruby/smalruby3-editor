@@ -13,6 +13,9 @@
 //
 // Columns: the label (回 / 行), the variables (the loop variables first, then in the order they
 // first changed), the conditions of the `もし` in a loop (真 / 偽), and what was shown (表示).
+// A variable column has the name the Japanese program writes (`Data`, `A`): the VM records the
+// Scratch names (`_array_Data_`, `_var_A_`), and the table to predict is compared by that name.
+import { japaneseName } from './ja-notation-table';
 
 /** The most rows of a table: a long run is cut, and the table says so. */
 const DEFAULT_MAX_ROWS = 500;
@@ -76,7 +79,7 @@ const dnclTraceTable = (records, { lineText, targetId = null, maxRows = DEFAULT_
     const variables = new Map();
     const addVariable = (change) => {
         const key = variableKey(change);
-        if (!variables.has(key)) variables.set(key, { key, kind: 'variable', name: change.name });
+        if (!variables.has(key)) variables.set(key, { key, kind: 'variable', name: japaneseName(change.name) });
     };
     for (const r of own) {
         if (!r.loop && loopLines.has(r.jaLine)) (r.changes || []).forEach(addVariable);
