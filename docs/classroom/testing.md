@@ -184,7 +184,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-step-band-{step}` | span | 帯の札（`step` = `join` / `seat` / `start` / `make` / `submit`）。`data-state` = `done`（すんだ・薄い緑）/ `now`（いま・青・`aria-current="step"`）/ `todo`（まだ・灰色）。押せない |
 | `classroom-step-band-{step}-state` | span | 札の状態の文字（「（済み）」「（いま）」「（まだ）」）。画面には見えず、読み上げだけに出す |
 | `student-class-assignments` | div | 生徒の課題の一覧（EPIC #2704）。帯の ③ は「課題を選ぶ」 |
-| `class-assignments-today` / `class-assignments-today-open` / `class-assignments-today-current` | div / button / span | 今日の課題の帯・［この課題に取り組む］・「いま取り組んでいます」 |
+| `class-assignments-today` / `class-assignments-today-open` / `class-assignments-today-current` / `class-assignments-today-date` | div / button / span / span | 今日の課題の帯・［この課題に取り組む］・「いま取り組んでいます」・帯の授業日（授業日が今日でないときだけ） |
 | `class-assignments-list` | div | 一覧の枠（この中だけスクロール） |
 | `class-assignment-row-{classroomId}` | button | 一覧の行。いま開いている課題は `data-current="true"` で押せない |
 | `class-assignments-later-toggle` / `class-assignments-later` | button / div | 一覧のいちばん下の「これからの課題（N）」（`aria-expanded`。最初は閉じている）・開いたときの中身 |
@@ -564,6 +564,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-standard-error` | p | 標準課題を読み込めなかった |
 | `classroom-standard-success` | div | 作ったあとの成功のアラート（授業の一覧） |
 | `classroom-board-standard-mark-{classroomId}` | span | 課題の行の「📘 第 N 時」（標準課題から作った課題で、同じ単元の番号が 2 種類以上あるときだけ） |
+| `classroom-board-current-mark-{classroomId}` | span | 課題の行の「いまの課題」（📌 が無いとき、生徒の一覧の帯に出るいまの課題の行だけ） |
 | `classroom-board-section-standard-{topic}` | span | トピックの見出しの「📘 標準課題から」（課題が全部標準課題から作ったものなら） |
 | `classroom-standard-new-version` | div | 課題の［説明］の、標準課題の新しい版の知らせ（#3037。新しい版があるときだけ） |
 | `classroom-standard-diff-toggle` / `classroom-standard-apply` | button | 知らせの［違いを見る］（開いていれば［違いを閉じる］）／［新しい版の内容にする］ |

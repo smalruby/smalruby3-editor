@@ -608,6 +608,7 @@ export default {
     'gui.classroom.board.tagCleared': 'クリア {cleared}',
     'gui.classroom.board.tagUnreturned': 'へんきゃくしていない {count}',
     'gui.classroom.board.currentTitle': 'いまのかだい',
+    'gui.classroom.board.currentMark': 'いまのかだい',
     'gui.classroom.board.tagNow': 'いま {count} にん',
     'gui.classroom.board.pin': 'きょうのかだいにする',
     'gui.classroom.board.pinExpired': 'ほぞんきげんのきれたかだいは、きょうのかだいにできません',

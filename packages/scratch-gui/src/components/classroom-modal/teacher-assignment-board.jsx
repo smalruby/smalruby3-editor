@@ -537,6 +537,7 @@ const pinMessages = defineMessages({
 const AssignmentRow = ({
     classroom,
     topics,
+    isCurrent,
     isLoading,
     isOpen,
     isToday,
@@ -656,6 +657,20 @@ const AssignmentRow = ({
                     onClick={handleToggle}
                 >
                     <span className={styles.boardRowName}>{classroom.assignmentName || classroom.className}</span>
+                    {/* いまの課題の印 (#4364): 📌 が無いとき、生徒の一覧の帯に出る課題（R5: 文字のラベル）。
+                        今日の授業日の課題が無い日も、どの行がいまの課題かが分かる。 */}
+                    {isCurrent ? (
+                        <span
+                            className={styles.boardRowStandardMark}
+                            data-testid={`classroom-board-current-mark-${id}`}
+                        >
+                            <FormattedMessage
+                                defaultMessage="Current assignment"
+                                description="Per-row label on the current assignment of the classwork list when no assignment is pinned with 📌: the one shown at the top of the students' list (#4364)"
+                                id="gui.classroom.board.currentMark"
+                            />
+                        </span>
+                    ) : null}
                     {/* レッスンの課題の印 (#1603): 文字のラベル（R5）。 */}
                     {classroom.hasLesson ? (
                         <span className={styles.boardRowLessonMark} data-testid={`classroom-board-lesson-mark-${id}`}>
@@ -1008,6 +1023,8 @@ AssignmentRow.propTypes = {
     classroom: PropTypes.object.isRequired,
     downloadingId: PropTypes.string,
     downloadProgress: PropTypes.shape({ current: PropTypes.number, total: PropTypes.number }),
+    /** 📌 が無いときの、いまの課題か（生徒の一覧の帯に出る課題・#4364）。 */
+    isCurrent: PropTypes.bool,
     isLoading: PropTypes.bool,
     isOpen: PropTypes.bool,
     /** 先生が 📌 で決めた今日の課題か（#2989）。 */
@@ -1573,9 +1590,16 @@ const TeacherAssignmentBoard = ({
     // 同じ日の課題と授業日が未定の課題は、何時間目の順（#3470）。
     // 同じ日の課題の並びと「いまの課題」は、どちらも標準課題の第何時で決める（#3470・#3920）。
     const timeNumbers = standardTimeNumbers(classrooms, standardIndex);
+    // 📌 が無いときは、いまの課題（［ストリーム］の「いまの課題」・生徒の一覧の帯と同じ決め方）を
+    // いちばん上に置き、行に「いまの課題」の札を付ける。今日の授業日の課題が無い日も、同じ日の課題の上下が
+    // 生徒の一覧とそろう（#4364）。
+    // ［ストリーム］の左のカードも同じ課題を出す（`current`）。
+    const boardToday = streamTodayAssignment(group, classrooms, Date.now(), { numberOf: timeNumbers });
+    const boardCurrentId = boardToday && !boardToday.pinned ? boardToday.classroom.classroomId : null;
     const sections = buildAssignmentSections(classrooms, topics, {
         numberOf: timeNumbers,
         todayId: pinnedId,
+        currentId: boardCurrentId,
     });
     // 「これからの課題」は先生の画面では開いておく（準備で触るため・#3809）。閉じたトピックだけを覚える。
     const [closedLater, setClosedLater] = useState({});
@@ -1847,8 +1871,7 @@ const TeacherAssignmentBoard = ({
     // row, an archived one in the expanded archived section (its［復元］).
     const streamEvents = tab === 'stream' ? buildStreamEvents(classrooms, archivedClassrooms) : [];
     // The stream's left column (#1960): the current assignment and the deadlines.
-    const current =
-        tab === 'stream' ? streamTodayAssignment(group, classrooms, Date.now(), { numberOf: timeNumbers }) : null;
+    const current = tab === 'stream' ? boardToday : null;
     const currentId = current ? current.classroom.classroomId : null;
     const retention = tab === 'stream' ? retentionSummary(classrooms, archivedClassrooms) : null;
     useEffect(() => {
@@ -2121,6 +2144,7 @@ const TeacherAssignmentBoard = ({
             downloadProgress={downloadProgress}
             isLoading={isLoading}
             isOpen={openId === classroom.classroomId}
+            isCurrent={boardCurrentId === classroom.classroomId}
             isToday={pinnedId === classroom.classroomId}
             nowCount={nowCounts[classroom.classroomId] || 0}
             summary={summaries[classroom.classroomId]}
