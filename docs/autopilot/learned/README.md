@@ -10,7 +10,9 @@ autopilot が人間の答えから学んだことを、分野ごとに 1 ファ�
 
 ## 一覧
 
-（まだありません。学びの PR が足していく）
+- [`general.md`](general.md) — 分野によらない決まり（いつも読む）
+- [`autopilot.md`](autopilot.md) — autopilot（モニター・daemon・worker）
+- [`scratch-gui.md`](scratch-gui.md) — scratch-gui（画面・文言）
 
 ---
 
