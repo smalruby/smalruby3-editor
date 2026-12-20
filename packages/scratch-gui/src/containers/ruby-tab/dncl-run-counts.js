@@ -13,6 +13,7 @@ import {
     runCountsByLine,
     traceRowsWithLines,
 } from '../../lib/dncl/dncl-execution-trace';
+import { isKeepingTrace } from '../../lib/dncl/dncl-keep-trace';
 import { dnclTraceTable } from '../../lib/dncl/dncl-trace-table';
 
 /** The class of the line decoration of a badge (see ruby-tab.css). */
@@ -525,10 +526,11 @@ class DnclRunCounts {
     }
 
     // The stop button (and the green flag, which stops everything before it starts the program
-    // again) starts the counts over.
+    // again) starts the counts over. The ■ of the small screen pressed after the run ended goes back
+    // from the full-screen stage: it keeps them (`stopKeepingTrace`).
     _handleStopAll() {
         // The green flag and the stop outside the Japanese tab keep the last run (docs/dncl/README.md).
-        if (this._run && !this._suspended) this.stopRecording();
+        if (this._run && !this._suspended && !isKeepingTrace(this.vm.runtime)) this.stopRecording();
     }
 
     // The lines that have a statement of the program: they get a badge, 0 when they did not run.

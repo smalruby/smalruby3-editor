@@ -12,6 +12,7 @@ import {
     STEP_CURRENT_CLASS,
     TRACE_PICK_CLASS,
 } from '../../../../src/containers/ruby-tab/dncl-run-counts';
+import { stopKeepingTrace } from '../../../../src/lib/dncl/dncl-keep-trace';
 import { DnclSourceMap } from '../../../../src/lib/dncl/dncl-source-map';
 
 // Japanese             Ruby
@@ -240,6 +241,23 @@ describe('DnclRunCounts', () => {
         view.setReadMode(true);
         run();
         ran({ set: 1 });
+        runtime.emit('PROJECT_STOP_ALL');
+        expect(badges()).toEqual([]);
+        expect(trace.enabled).toBe(false);
+    });
+
+    test('a stop that keeps the trace (the ■ of the small screen after the run) leaves the counts', () => {
+        const { runtime, view, trace, run, ran, badges, traces } = setup();
+        view.setShown(true);
+        view.setReadMode(true);
+        run();
+        ran({ set: 1, repeat: 1, change: 3, say: 1 });
+        const vm = { runtime, stopAll: jest.fn(() => runtime.emit('PROJECT_STOP_ALL')) };
+        stopKeepingTrace(vm);
+        expect(vm.stopAll).toHaveBeenCalledTimes(1);
+        expect(badges()[2]).toEqual({ line: 3, className: classOf(3) });
+        expect(traces[traces.length - 1]).not.toBeNull();
+        // The next stop is the stop of the PC again: it takes the counts away.
         runtime.emit('PROJECT_STOP_ALL');
         expect(badges()).toEqual([]);
         expect(trace.enabled).toBe(false);
