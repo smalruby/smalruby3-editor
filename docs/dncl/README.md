@@ -459,6 +459,7 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 - `packages/scratch-gui/src/containers/ruby-tab/editor-themes.js` — 日本語タブの紙の色の Monaco テーマ（色は `constants.js` の `JAPANESE_PAPER_COLOR` = トークン `$color-japanese-paper`）
 - `packages/scratch-gui/src/components/mobile-side-rail/mobile-side-rail.jsx` — スマホのサイドレールの「日本語」
 - `packages/scratch-gui/src/reducers/dncl-mode.js` — 日本語で書いているかの Redux state（`dnclMode` + `exitDnclModeExternallyRequested` シグナル）と、始めの値（`getInitialDnclMode`）、コードタブで示す日本語にできないブロック（`codeTabProblems`）
+- `packages/scratch-gui/src/lib/dncl/dncl-project-mark.js` / `src/containers/dncl-project-mode-sync.jsx` — 日本語モードで作った作品の印（下の「作品の印」）。印を読み書きする純粋関数と、印を日本語で書いているかに合わせて書き、印のある作品を開いたら日本語のタブへ移すコンテナ（`gui.jsx` に Smalruby マーカー付きで置く）
 - `packages/scratch-gui/src/lib/locale-utils.js` — `isJapaneseLocale` (DNCL は日本語ロケール限定)
 - `packages/scratch-gui/src/components/dncl-mode-notice/` — コードタブの「日本語タブで書いています：ブロックが制限されています」通知バナー（下に日本語にできないブロックの段を続ける）
 - `packages/scratch-gui/src/components/dncl-code-tab-problem/` / `src/containers/dncl-code-tab-problem.jsx` — 日本語にできないブロックの段（見出し・文・「次へ」）と、ブロックへ動かして光らせること・ブロックを消したら段を消すこと
@@ -672,6 +673,30 @@ flyout を開くたびに作るカテゴリコールバック（`blocks.jsx` の
   - 日本語タブができる前は「ルビータブを日本語モードで開くか」の意味だった。同じ「最後に日本語で書いていた」の意味として読み続ける（移しかえはしない）。ただしルビータブはいつも Ruby で開く
 - `smalruby:furiganaEnabled` — ルビータブのふりがな（日本語タブを開いても変えない）
 - `smalruby:commandListOpen` — 命令一覧が開いているか（`'false'` のときだけ閉じて出す。はじめは開いている）
+
+### 作品の印（日本語モードで作った作品）
+
+日本語モードで作った作品は、開くと日本語モードになり日本語のタブに移る（Studuino モードの作品が Studuino モードで開くのと同じ）。
+
+- **置き場**: 作品の `project.json` の `extensionStorage.smalrubyJapaneseMode`（値は `{"written": true}`）。Studuino モードの設定（`extensionStorage.smalrubotS1`）と同じ置き場。
+  - VM は `extensionStorage` を中身を問わずそのまま保存・読みこみする（scratch-vm の `sb3.js`。`test/unit/sb3_extension_storage.js` が確かめる）。作品の meta は保存のたびに VM が作り直すので、置けない。
+  - Scratch の読みこみ（scratch-parser の schema）は知らない上の段のキーを拒まないので、Scratch でも開ける。Scratch で保存し直すと印は消え、ふつうの作品になる。
+  - スモウルビーの Ruby の gem（`ruby/smalruby3`）は `project.json` を読まない。
+  - キーは拡張機能の ID ではない（日本語モードはコンソールを使わない作品もある）。ほかの拡張機能の ID とぶつからない名前にした。
+- **書く時**: 日本語で書いているあいだ（redux の `dnclMode` が true。日本語タブを開いたとき）。日本語で書いたまま印の無い作品（新しい作品・古い作品）を開いたときも、その作品に書く。保存のどの入口（コンピューター・Google ドライブ・クラスの提出）でも、VM の `extensionStorage` がそのまま保存される。
+- **消す時**: 日本語で書くのをやめたとき（`dnclMode` が false になる: ルビータブを開く・コードタブの「すべてのブロックを使う」・日本語にできなかった）。
+- **開く時**: 作品を VM に読みこんだとき（`PROJECT_LOADED`）。入口（コンピューターのファイル・Google ドライブ・URL・クラスの課題）はどれも VM に読みこむので、1 か所で見る。日本語のタブへ移るのは、コードタブから日本語のタブを押したときと同じ道で、日本語にできないブロックがあればコードタブに留めて段で示す（日本語モードは外れ、印も消える）。
+- **開かない時**（印は残す）: 日本語でない表示のとき・日本語を使わないレッスンの途中・Studuino モードの作品・もう日本語のタブにいるとき。
+  - レッスンの途中は、Studuino モードのような確かめのダイアログを出さず、ふつうに開く。日本語の作品はふつうのモードでも動き、レッスンを閉じる理由が無いため（日本語を使わないレッスンでは、もともと日本語のタブを押せない）。
+- 印の無い作品は、これまでどおりに開く（最後に日本語で書いていたか `smalruby:dnclMode` に従う）。
+
+| 場所 | 読む / 書く | 何をするか |
+|---|---|---|
+| `containers/dncl-project-mode-sync.jsx`（`dnclMode` が変わったとき） | 書く・消す | `dnclMode` に合わせる |
+| `containers/dncl-project-mode-sync.jsx`（`PROJECT_LOADED`） | 読む・書く | 印があれば日本語のタブへ移る。無ければ、日本語で書いているときだけ書く |
+| scratch-vm の `serialization/sb3.js` | 読む・書く | `extensionStorage` をまるごと保存・読みこみ |
+| scratch-vm の `engine/runtime.js`（`dispose`） | 消す | 新しい作品で `extensionStorage` を空にする |
+| `lib/studuino-load-guard.js` | 読む（`smalrubotS1` だけ） | 影響しない |
 
 ### URL パラメータ
 

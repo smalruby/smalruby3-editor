@@ -254,6 +254,7 @@ src/containers/*
 !src/containers/block-display-modal.jsx
 !src/containers/dncl-code-tab-problem.jsx
 !src/containers/dncl-paste-report.jsx
+!src/containers/dncl-project-mode-sync.jsx
 !src/containers/bug-report-modal.jsx
 !src/containers/use-bug-report-submit.js
 !src/containers/use-before-unload-while.js
