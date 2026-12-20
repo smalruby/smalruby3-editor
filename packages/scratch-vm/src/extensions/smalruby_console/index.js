@@ -104,6 +104,10 @@ class SmalrubyConsoleBlocks {
         this.runtime = runtime;
         if (runtime && runtime.formatMessage) formatMessage = runtime.formatMessage;
         setupTranslations();
+        // The number of columns of each list made a table (`makeTable`), by the id of the list.
+        // It is not saved with the project: a program makes its table before it reads it.
+        this._columns = new Map();
+        if (runtime && runtime.on) runtime.on('PROJECT_LOADED', () => this._columns.clear());
     }
 
     getInfo() {
@@ -159,9 +163,169 @@ class SmalrubyConsoleBlocks {
                     }),
                     disableMonitor: true,
                 },
+                {
+                    opcode: 'makeTable',
+                    blockType: BlockType.COMMAND,
+                    text: formatMessage({
+                        id: 'smalrubyConsole.makeTable',
+                        default: 'make [LIST] a table of [COLUMNS] columns',
+                        description: 'empty a list and make it a table of a number of columns (one row of 0)',
+                    }),
+                    arguments: {
+                        LIST: { type: ArgumentType.STRING, menu: 'lists' },
+                        COLUMNS: { type: ArgumentType.NUMBER, defaultValue: 3 },
+                    },
+                },
+                {
+                    opcode: 'tableItem',
+                    blockType: BlockType.REPORTER,
+                    text: formatMessage({
+                        id: 'smalrubyConsole.tableItem',
+                        default: 'row [ROW] column [COLUMN] of [LIST]',
+                        description: 'report an item of a list made a table',
+                    }),
+                    arguments: {
+                        LIST: { type: ArgumentType.STRING, menu: 'lists' },
+                        ROW: { type: ArgumentType.NUMBER, defaultValue: 1 },
+                        COLUMN: { type: ArgumentType.NUMBER, defaultValue: 1 },
+                    },
+                    disableMonitor: true,
+                },
+                {
+                    opcode: 'setTableItem',
+                    blockType: BlockType.COMMAND,
+                    text: formatMessage({
+                        id: 'smalrubyConsole.setTableItem',
+                        default: 'set row [ROW] column [COLUMN] of [LIST] to [VALUE]',
+                        description: 'set an item of a list made a table',
+                    }),
+                    arguments: {
+                        LIST: { type: ArgumentType.STRING, menu: 'lists' },
+                        ROW: { type: ArgumentType.NUMBER, defaultValue: 1 },
+                        COLUMN: { type: ArgumentType.NUMBER, defaultValue: 1 },
+                        VALUE: { type: ArgumentType.STRING, defaultValue: '0' },
+                    },
+                },
+                {
+                    opcode: 'tableColumns',
+                    blockType: BlockType.REPORTER,
+                    text: formatMessage({
+                        id: 'smalrubyConsole.tableColumns',
+                        default: 'number of columns of [LIST]',
+                        description: 'report the number of columns of a list made a table',
+                    }),
+                    arguments: {
+                        LIST: { type: ArgumentType.STRING, menu: 'lists' },
+                    },
+                    disableMonitor: true,
+                },
             ],
+            menus: {
+                lists: { acceptReporters: false, items: 'getListMenu' },
+            },
             translationMap: translations,
         };
+    }
+
+    /**
+     * The names of the lists that the editing sprite can use (its own and the stage's).
+     * @returns {Array<string>} The names, sorted; `['']` when there is no list.
+     */
+    getListMenu() {
+        const names = new Set();
+        const targets = [
+            this.runtime.getEditingTarget && this.runtime.getEditingTarget(),
+            this.runtime.getTargetForStage && this.runtime.getTargetForStage(),
+        ];
+        targets.forEach((target) => {
+            if (!target) return;
+            Object.values(target.variables).forEach((v) => {
+                if (v.type === 'list') names.add(v.name);
+            });
+        });
+        const sorted = [...names].sort();
+        return sorted.length > 0 ? sorted : [''];
+    }
+
+    /**
+     * The list of a name that the target can use (its own or the stage's).
+     * @param {object} args - The arguments (`LIST`).
+     * @param {object} util - The block utility.
+     * @returns {?object} The list variable.
+     */
+    _list(args, util) {
+        if (!util || !util.target) return null;
+        return util.target.lookupVariableByNameAndType(Cast.toString(args.LIST), 'list') || null;
+    }
+
+    /**
+     * The place in the list of a row and a column of a table, from 0.
+     * @param {object} list - The list variable.
+     * @param {object} args - The arguments (`ROW`, `COLUMN`).
+     * @returns {number} The place, or -1 out of the table (or before `makeTable`).
+     */
+    _place(list, args) {
+        const columns = this._columns.get(list.id);
+        if (!columns) return -1;
+        const row = Cast.toNumber(args.ROW);
+        const column = Cast.toNumber(args.COLUMN);
+        if (!Number.isInteger(row) || !Number.isInteger(column)) return -1;
+        if (row < 1 || column < 1 || column > columns) return -1;
+        const place = (row - 1) * columns + (column - 1);
+        return place < list.value.length ? place : -1;
+    }
+
+    /**
+     * Empty a list and make it a table of a number of columns: one row of 0 (Ruby `@a = [[0, 0, 0]]`).
+     * @param {object} args - The arguments (`LIST`, `COLUMNS`).
+     * @param {object} util - The block utility.
+     */
+    makeTable(args, util) {
+        const list = this._list(args, util);
+        if (!list) return;
+        const columns = Math.max(1, Math.min(200000, Math.floor(Cast.toNumber(args.COLUMNS))));
+        list.value = new Array(columns).fill(0);
+        list._monitorUpToDate = false;
+        this._columns.set(list.id, columns);
+    }
+
+    /**
+     * Report an item of a table (Ruby `@a[row - 1][column - 1]`): empty out of the table.
+     * @param {object} args - The arguments (`LIST`, `ROW`, `COLUMN`).
+     * @param {object} util - The block utility.
+     * @returns {*} The item, or an empty string.
+     */
+    tableItem(args, util) {
+        const list = this._list(args, util);
+        if (!list) return '';
+        const place = this._place(list, args);
+        return place < 0 ? '' : list.value[place];
+    }
+
+    /**
+     * Set an item of a table (Ruby `@a[row - 1][column - 1] = value`): nothing out of the table.
+     * @param {object} args - The arguments (`LIST`, `ROW`, `COLUMN`, `VALUE`).
+     * @param {object} util - The block utility.
+     */
+    setTableItem(args, util) {
+        const list = this._list(args, util);
+        if (!list) return;
+        const place = this._place(list, args);
+        if (place < 0) return;
+        list.value[place] = args.VALUE;
+        list._monitorUpToDate = false;
+    }
+
+    /**
+     * Report the number of columns of a table (Ruby `@a[0].length`): 0 before `makeTable`.
+     * @param {object} args - The arguments (`LIST`).
+     * @param {object} util - The block utility.
+     * @returns {number} The number of columns.
+     */
+    tableColumns(args, util) {
+        const list = this._list(args, util);
+        if (!list) return 0;
+        return this._columns.get(list.id) || 0;
     }
 
     /**

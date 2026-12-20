@@ -88,11 +88,15 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
 
 ## 関連ブロック
 
-| opcode                         | ブロック（ja）      | 種類     | 説明                                         |
-| ------------------------------ | ------------------- | -------- | -------------------------------------------- |
-| `smalrubyConsole_print`        | `[TEXT] を表示する` | コマンド | コンソールに 1 行出す                        |
-| `smalrubyConsole_input`        | `入力する`          | 値       | コンソールで答えを待ち、答えを返す           |
-| `smalrubyConsole_inputInteger` | `整数を入力する`    | 値       | コンソールで答えを待ち、答えを整数にして返す |
+| opcode                         | ブロック（ja）                                      | 種類     | 説明                                                |
+| ------------------------------ | --------------------------------------------------- | -------- | --------------------------------------------------- |
+| `smalrubyConsole_print`        | `[TEXT] を表示する`                                 | コマンド | コンソールに 1 行出す                               |
+| `smalrubyConsole_input`        | `入力する`                                          | 値       | コンソールで答えを待ち、答えを返す                  |
+| `smalrubyConsole_inputInteger` | `整数を入力する`                                    | 値       | コンソールで答えを待ち、答えを整数にして返す        |
+| `smalrubyConsole_makeTable`    | `[LIST] を [COLUMNS] 列の表にする`                  | コマンド | リストを空にし、0 を列の数だけ入れて 1 行の表にする |
+| `smalrubyConsole_tableItem`    | `[LIST] の [ROW] 行 [COLUMN] 列目`                  | 値       | 表の項目（範囲の外は空）                            |
+| `smalrubyConsole_setTableItem` | `[LIST] の [ROW] 行 [COLUMN] 列目を [VALUE] にする` | コマンド | 表の項目を変える（範囲の外は何もしない）            |
+| `smalrubyConsole_tableColumns` | `[LIST] の列の数`                                   | 値       | 「表にする」で決めた列の数（表にする前は 0）        |
 
 - `入力する` は「聞いて待つ」の質問（文字なし）として尋ねる。「聞いて待つ」と同じ順番待ちに並び、
   答えは「答え」ブロックにも入る。`整数を入力する` も同じ（「答え」には打ったままの文字が入る）。
@@ -102,6 +106,16 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
   数を打つことが多く、日本語モードは読むときに全角と半角の両方を受け付けるため
   （[`docs/dncl/policy.md`](../dncl/policy.md)）。`入力する` の答え（`【外部からの入力】`）は打ったままの文字で、変えない。
 
+### 表（2 次元配列）のブロック
+
+- 1 本のリストを、行ごとに並べた表として読み書きする（情報Ⅰの発展。2 次元配列）。
+  `n` 行 `m` 列目は、リストの `(n - 1) × 列の数 + m` 番目。行・列はブロックでは 1 から数える。
+- 列の数は「表にする」で決める。拡張機能が、動かしているあいだだけリストごとに覚える
+  （**作品には保存しない**。作品を読みこむと忘れる）。表にする前に読むと空・列の数は 0。
+  プログラムは、読む前に「表にする」を動かす（Ruby の `@a = [[0, 0, 0]]` と同じ順）。
+- 行を増やすときは、リストの「追加する」で列の数だけ項目を足す。
+- リストのメニューは、編集しているスプライトとステージのリストの名前（無いときは空）。
+
 ## 日本語・Ruby との対応
 
 | 日本語                   | ブロック                       | Ruby                     |
@@ -109,6 +123,29 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
 | `表示する(x)`            | `(x) を表示する`               | `console.puts(@x)`       |
 | `x = 【外部からの入力】` | `x を (入力する) にする`       | `@x = console.gets`      |
 | `x = 【整数を入力】`     | `x を (整数を入力する) にする` | `@x = console.gets.to_i` |
+
+表のブロックは、Ruby ではふつうの 2 次元配列（配列の配列）の形にする。添字は Ruby なので 0 から数える。
+
+| ブロック                             | Ruby                         |
+| ------------------------------------ | ---------------------------- |
+| `点数 を 3 列の表にする`             | `@点数 = [[0, 0, 0]]`        |
+| `点数 を (n) 列の表にする`           | `@点数 = [Array.new(@n, 0)]` |
+| `点数 の 2 行 3 列目`                | `@点数[1][2]`                |
+| `点数 の (i) 行 (j) 列目を 5 にする` | `@点数[@i - 1][@j - 1] = 5`  |
+| `点数 の列の数`                      | `@点数[0].length`            |
+
+- Ruby からブロックにするとき、`@a[i][j]` を表のブロックにするのは、**同じコードに `@a = [[...]]` か
+  `@a[i][j] = v` があるリスト**だけ（変換器の解析の印 `table`）。無いリストの `@a[i][j]` は、
+  いままでどおり「i 番目の項目の j 文字目」。そのため、プログラムは先に「表にする」を置く。
+- `@a = [[...]]` は、1 行で中身が全部 `0` のものだけを「表にする」にする。ほかの値・2 行以上は、
+  リストに入らない要素としてその行のエラー（いままでどおり）。
+- 列の数がブロック（変数・式）のときと、11 列以上のときは `@a = [Array.new(@n, 0)]` と書く（列の数だけ `0` を並べた 1 行。
+  10 列までは `0` を並べて書く。列の数だけ `0` を並べると、列の多い表で行がとても長くなるため）。
+  `Array.new` を読むのはこの形（`[Array.new(n, 0)]` をインスタンス・グローバル変数に入れる）だけで、
+  ほかの `Array.new` はいままでどおりその行のエラー。
+- 表にできるのはインスタンス変数（`@a`）・グローバル変数（`$a`）のリストだけ。ローカル変数のリストは対象外。
+  同じ名前の変数があるリスト（Ruby では `@_a_list_`）も表にできる。
+- 行の数（`@a.length`）は「リストの長さ」のブロックとぶつかるので、表のブロックにしない。
 
 - 前の作品の `((入力する) の切り捨て)` も `console.gets.to_i`（`【整数を入力】`）として書き出す。
   Ruby・日本語から変換し直すと `整数を入力する` になる。
@@ -124,7 +161,8 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
 ### scratch-vm
 
 - `packages/scratch-vm/src/extensions/smalruby_console/index.js` — 拡張機能本体（`print` は
-  ランタイムのイベント `SMALRUBY_CONSOLE_PRINT` を出す。`input` は `sensing_askandwait` で尋ねる）
+  ランタイムのイベント `SMALRUBY_CONSOLE_PRINT` を出す。`input` は `sensing_askandwait` で尋ねる。
+  表のブロックの列の数は `_columns` に覚える）
 - `packages/scratch-vm/src/extensions/smalruby_console/translations.json` — i18n
 - `packages/scratch-vm/src/extensions/smalruby_console/console-icon.svg` / `console-icon-uri.js` — ブロックのアイコン
 - `packages/scratch-vm/src/extension-support/smalruby-extensions.js` — 登録（`smalrubyConsole`）
@@ -134,6 +172,7 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
 - `packages/scratch-gui/src/lib/libraries/extensions/smalruby-console/` — 拡張機能ライブラリのエントリ
 - `packages/scratch-gui/src/lib/ruby-generator/smalruby-console.js` — ブロック → Ruby
 - `packages/scratch-gui/src/lib/ruby-to-blocks-converter/smalruby-console.js` — Ruby → ブロック
+  （表のリストかは `analysis.js` の `table` の印で決める）
 - `packages/scratch-gui/src/components/smalruby-console/smalruby-console.jsx` — コンソール（ステージに重ねる。
   VM の `SMALRUBY_CONSOLE_PRINT` と `PROJECT_START` を聞いて行を足す・消す）
 - `packages/scratch-gui/src/components/smalruby-console/smalruby-console-button.jsx` — ステージの上のボタン

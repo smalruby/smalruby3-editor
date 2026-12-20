@@ -46,4 +46,76 @@ defineBlockRubyTable('Console blocks ⇔ Ruby', [
         blocks: 'looks_sayforsecs(MESSAGE: @x, SECS: 1) #"@ruby:method:puts"',
         ruby: 'puts(@x)',
     },
+    // The table blocks (#3675): one list read as rows; Ruby writes it as an array of arrays.
+    {
+        name: 'make a table of 3 columns',
+        blocks: 'smalrubyConsole_makeTable(LIST: smalrubyConsole_menu_lists(lists = "点数"), COLUMNS: 3)',
+        ruby: '@点数 = [[0, 0, 0]]',
+    },
+    {
+        name: 'make a table of a number of columns of a block',
+        blocks: `smalrubyConsole_makeTable(LIST: smalrubyConsole_menu_lists(lists = "点数"), COLUMNS: data_variable(VARIABLE = @n))
+smalrubyConsole_print(TEXT: smalrubyConsole_tableItem(LIST: smalrubyConsole_menu_lists(lists = "点数"), ROW: 1, COLUMN: 2))`,
+        ruby: `
+@点数 = [Array.new(@n, 0)]
+console.puts(@点数[0][1])`,
+    },
+    {
+        name: 'read row 2 column 3 (Ruby counts from 0)',
+        blocks: `smalrubyConsole_makeTable(LIST: smalrubyConsole_menu_lists(lists = "点数"), COLUMNS: 3)
+smalrubyConsole_print(TEXT: smalrubyConsole_tableItem(LIST: smalrubyConsole_menu_lists(lists = "点数"), ROW: 2, COLUMN: 3))`,
+        ruby: `
+@点数 = [[0, 0, 0]]
+console.puts(@点数[1][2])`,
+    },
+    {
+        name: 'set an item of a table',
+        blocks: `smalrubyConsole_makeTable(LIST: smalrubyConsole_menu_lists(lists = "点数"), COLUMNS: 2)
+smalrubyConsole_setTableItem(LIST: smalrubyConsole_menu_lists(lists = "点数"), ROW: 1, COLUMN: 2, VALUE: "5")`,
+        ruby: `
+@点数 = [[0, 0]]
+@点数[0][1] = 5`,
+    },
+    {
+        name: 'the number of columns is the length of a row',
+        blocks: `smalrubyConsole_makeTable(LIST: smalrubyConsole_menu_lists(lists = "点数"), COLUMNS: 2)
+smalrubyConsole_print(TEXT: smalrubyConsole_tableColumns(LIST: smalrubyConsole_menu_lists(lists = "点数")))`,
+        ruby: `
+@点数 = [[0, 0]]
+console.puts(@点数[0].length)`,
+    },
+    {
+        name: 'the row and the column of variables',
+        blocks: `smalrubyConsole_makeTable(LIST: smalrubyConsole_menu_lists(lists = "点数"), COLUMNS: 2)
+smalrubyConsole_setTableItem(LIST: smalrubyConsole_menu_lists(lists = "点数"), ROW: data_variable(VARIABLE = @i), COLUMN: data_variable(VARIABLE = @j), VALUE: "5")`,
+        ruby: `
+@点数 = [[0, 0]]
+@点数[@i - 1][@j - 1] = 5`,
+    },
+    {
+        name: 'many columns are written with Array.new',
+        blocks: 'smalrubyConsole_makeTable(LIST: smalrubyConsole_menu_lists(lists = "点数"), COLUMNS: 11)',
+        ruby: '@点数 = [Array.new(11, 0)]',
+    },
+    {
+        name: 'a table list beside a variable of the same name',
+        blocks: `data_setvariableto(VARIABLE = @点数, VALUE: "1")
+smalrubyConsole_makeTable(LIST: smalrubyConsole_menu_lists(lists = "点数"), COLUMNS: 2)
+data_addtolist(LIST = @点数, ITEM: "0")
+smalrubyConsole_print(TEXT: smalrubyConsole_tableItem(LIST: smalrubyConsole_menu_lists(lists = "点数"), ROW: 1, COLUMN: 2))`,
+        ruby: `
+@点数 = 1
+@_点数_list_ = [[0, 0]]
+@_点数_list_.push(0)
+console.puts(@_点数_list_[0][1])`,
+    },
+    {
+        name: 'a list that is not a table keeps the letter of an item',
+        blocks: `data_deletealloflist(LIST = @a) #"@ruby:array:literal:1"
+data_addtolist(LIST = @a, ITEM: "abc") #"@ruby:array:literal:element"
+smalrubyConsole_print(TEXT: operator_letter_of(STRING: data_itemoflist(LIST = @a, INDEX: operator_add(NUM1: 0, NUM2: 1) #"@ruby:array:index"), LETTER: 2))`,
+        ruby: `
+@a = ["abc"]
+console.puts(@a[0][1])`,
+    },
 ]);
