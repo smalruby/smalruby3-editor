@@ -93,6 +93,23 @@ smalrubyConsole_setTableItem(LIST: smalrubyConsole_menu_lists(lists = "点数"),
 @点数[@i - 1][@j - 1] = 5`,
     },
     {
+        name: 'many columns are written with Array.new',
+        blocks: 'smalrubyConsole_makeTable(LIST: smalrubyConsole_menu_lists(lists = "点数"), COLUMNS: 11)',
+        ruby: '@点数 = [Array.new(11, 0)]',
+    },
+    {
+        name: 'a table list beside a variable of the same name',
+        blocks: `data_setvariableto(VARIABLE = @点数, VALUE: "1")
+smalrubyConsole_makeTable(LIST: smalrubyConsole_menu_lists(lists = "点数"), COLUMNS: 2)
+data_addtolist(LIST = @点数, ITEM: "0")
+smalrubyConsole_print(TEXT: smalrubyConsole_tableItem(LIST: smalrubyConsole_menu_lists(lists = "点数"), ROW: 1, COLUMN: 2))`,
+        ruby: `
+@点数 = 1
+@_点数_list_ = [[0, 0]]
+@_点数_list_.push(0)
+console.puts(@_点数_list_[0][1])`,
+    },
+    {
         name: 'a list that is not a table keeps the letter of an item',
         blocks: `data_deletealloflist(LIST = @a) #"@ruby:array:literal:1"
 data_addtolist(LIST = @a, ITEM: "abc") #"@ruby:array:literal:element"

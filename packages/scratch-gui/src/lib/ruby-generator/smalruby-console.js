@@ -27,6 +27,10 @@ export default function (Generator) {
     // The table blocks (#3675): one list read as rows of the same number of columns. Ruby writes the
     // list as an array of arrays, and counts the rows and the columns from 0 as an array does.
 
+    // "make a table" of up to this many columns writes the row of 0 as it is (`[[0, 0, 0]]`); more
+    // columns write `[Array.new(n, 0)]`.
+    const LITERAL_ROW_MAX_COLUMNS = 10;
+
     Generator.smalrubyConsole_menu_lists = function (block) {
         return [Generator.getFieldValue(block, 'lists') || '', Generator.ORDER_ATOMIC];
     };
@@ -69,7 +73,11 @@ export default function (Generator) {
         const number = Number(code);
         if (code !== '' && !isNaN(number) && String(number) === String(code)) {
             const columns = Math.max(1, Math.min(200000, Math.floor(number) || 1));
-            return `${tableList(block)} = [[${new Array(columns).fill('0').join(', ')}]]\n`;
+            if (columns <= LITERAL_ROW_MAX_COLUMNS) {
+                return `${tableList(block)} = [[${new Array(columns).fill('0').join(', ')}]]\n`;
+            }
+            // Many columns: one `0` for each would make a line as long as the table is wide.
+            return `${tableList(block)} = [Array.new(${columns}, 0)]\n`;
         }
         // A block (`@n`) in the number of columns: the row of 0 of its length, as the extension makes it.
         return `${tableList(block)} = [Array.new(${code || 1}, 0)]\n`;

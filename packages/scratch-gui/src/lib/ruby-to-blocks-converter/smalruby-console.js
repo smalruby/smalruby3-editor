@@ -25,7 +25,12 @@ const tableListOf = (converter, block) => {
     if (!field || !analysis) return null;
     const uses = analysis.variables.uses;
     const name = field.value;
-    const isTable = ['@', '$'].some((prefix) => uses[`${prefix}${name}`] && uses[`${prefix}${name}`].table);
+    // The Ruby of the list is `@a` / `$a`, or `@_a_list_` when a variable `a` is beside it.
+    const isTable = Object.keys(uses).some(
+        (rubyName) =>
+            uses[rubyName].table &&
+            (rubyName === `@${name}` || rubyName === `$${name}` || converter._listNameOfAlias(rubyName) === name),
+    );
     return isTable ? field : null;
 };
 
