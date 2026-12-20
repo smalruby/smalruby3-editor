@@ -24,7 +24,9 @@ const table = {
 };
 const { ruby, jaLines, errors } = jaToRuby('x = 1\n表示する(x)', table);
 
-const parse = await loadPrism();
+// @ruby/prism 2.x の解析の関数は、ソースの UTF-8 のバイト列を受け取ります。
+const parseBytes = await loadPrism();
+const parse = (source) => parseBytes(new TextEncoder().encode(source));
 const { ja } = rubyToJa('x = 1\nwhile x < 10\n  x += 2\nend', { parse });
 // ja: 'x = 1\nx < 10 の間繰り返す:\n    x += 2'
 ```

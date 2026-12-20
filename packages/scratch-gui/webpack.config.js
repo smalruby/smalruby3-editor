@@ -164,8 +164,6 @@ const baseConfig = new ScratchWebpackConfigBuilder(
         // === Smalruby: End of bug report API ===
         'process.env.MAX_USER_MESSAGE_LENGTH': `"${process.env.MAX_USER_MESSAGE_LENGTH || '250'}"`,
         'process.env.MIN_USER_MESSAGE_LENGTH': `"${process.env.MIN_USER_MESSAGE_LENGTH || '10'}"`,
-        // === Smalruby: version update notification ===
-        'process.env.COMMIT_SHA': `"${process.env.COMMIT_SHA || ''}"`,
         // === Smalruby: Start of self-hosted Monaco Editor (#1171) ===
         // 環境変数ではなくビルド時に monaco-editor の版から決まる値 (#1318)。CI への設定は不要。
         'process.env.MONACO_VS_SUBPATH': JSON.stringify(MONACO_VS_DEST)
@@ -392,8 +390,28 @@ const buildConfig = baseConfig.clone()
                 context: path.resolve(__dirname, '../../assignments'),
                 to: 'assignments',
                 globOptions: { ignore: ['**/README.md', 'src/**'] }
-            }
+            },
             // === Smalruby: End of standard assignments ===
+            // === Smalruby: Start of school pages ===
+            // Publish the repository's school/ at smalruby.app/school/ (the pages for schools).
+            // school/src/ holds the build script and is not published.
+            // The OAuth client ids of this build go into the setup page (school/src/client-ids.cjs), and
+            // GTM of this build (GTM_ID, only on develop) into every page (school/src/gtm.cjs).
+            {
+                from: '**/*',
+                context: path.resolve(__dirname, '../../school'),
+                to: 'school',
+                globOptions: { ignore: ['**/README.md', 'src/**'] },
+                transform: (content, absoluteFrom) => (
+                    absoluteFrom.endsWith('.html') ?
+                        require('../../school/src/gtm.cjs').injectGtm(
+                            require('../../school/src/client-ids.cjs').injectClientIds(content.toString(), process.env),
+                            process.env
+                        ) :
+                        content
+                )
+            }
+            // === Smalruby: End of school pages ===
         ]
     }));
 

@@ -242,6 +242,26 @@ test('dispatchResolveConflict: 解消できなければコメントして 🙋 �
     assert.equal(f.state.history[0].outcome, 'hitl');
 });
 
+test('dispatchResolveConflict: worktree が汚れて追従できなければ、繰り返さずに Blocked + 🙋 で理由を出す（#3841）', async () => {
+    let resolverCalled = false;
+    const f = dispatchFixture({
+        follow: { status: 'skipped-dirty', baseRef: 'origin/topic/x', files: ['notes.txt', 'f.js'] },
+    });
+    f.deps.runConflictResolver = async () => { resolverCalled = true; return { ok: true }; };
+    await dispatchResolveConflict({ issue: 7, pr: 70 }, f.cfg, f.state, () => {}, f.deps);
+    assert.equal(resolverCalled, false, 'worker は起動しない');
+    assert.deepEqual(f.writes, [['Status', 'Blocked']]);
+    assert.equal(f.comments.length, 1);
+    assert.match(f.comments[0], /notes\.txt/);
+    assert.match(f.comments[0], /f\.js/);
+    assert.match(f.comments[0], /origin\/topic\/x/);
+    assert.equal(f.faces.length, 1);
+    assert.equal(f.faces[0].hitlLabel, true);
+    assert.equal(f.faces[0].status, 'Blocked');
+    assert.equal(f.state.history[0].outcome, 'hitl');
+    assert.equal(f.state.running.size, 0);
+});
+
 test('dispatchResolveConflict: clean に merge できたら worker を起動せず push だけ', async () => {
     let resolverCalled = false;
     const f = dispatchFixture({ follow: { status: 'followed', baseRef: 'origin/develop' } });

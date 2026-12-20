@@ -1,3 +1,5 @@
+@import '../../css/smalruby-z-index.css';
+
 .toggle {
     position: fixed;
     /*
@@ -26,7 +28,7 @@
      * paint-editor の editor-container-top は z-index: 1 + sticky。
      * その上に乗せるため少し上の z-index に。
      */
-    z-index: 100;
+    z-index: $z-index-mobile-paint-toolbar-toggle;
     -webkit-tap-highlight-color: transparent;
 }
 

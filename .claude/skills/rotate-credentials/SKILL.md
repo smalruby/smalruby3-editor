@@ -38,7 +38,7 @@ argument-hint: "[見張りの Issue の番号]"
 
 ```bash
 if [ -f /.dockerenv ] || [ -n "$DEVPOD_COMPOSE_PROJECT_NAME" ]; then echo "コンテナの中です。ここでは動かしません"; exit 1; fi
-for c in openssl gh devpod pbpaste; do command -v "$c" >/dev/null || echo "無い: $c"; done
+for c in openssl gh devcontainer pbpaste; do command -v "$c" >/dev/null || echo "無い: $c"; done
 ls -l ~/.config/smalruby-bot/ ~/.config/smalruby-gh/
 ```
 
@@ -118,32 +118,32 @@ pbcopy < /dev/null   # クリップボードを空にする
 止まるので、**起動しなおしてよいかを人間に聞いてから**行う（autopilot のモニターで、走っている worker が無いかを見てもらう）。
 
 ```bash
-devpod list                       # workspace の名前を確かめる
-devpod stop <workspace の名前>
-bin/devpod-up-checked             # ホスト用の clone で。入るときは人間が --ssh を付けて実行する
+bin/devc stop                     # ホスト用の clone で
+bin/devc up                       # 新しい GH_TOKEN を渡して起動する
 ```
 
 - 既定（ホスト用の clone と同じ親ディレクトリの `smalruby3-editor`）でない workspace は、`--workspace <共有の checkout>` を付ける。
 
-- `bin/devpod-up-checked` が止まったら（devcontainer.json の控えと違う・外への規則が効いていないなど）、出た理由を人間に見せて止まる。
+- `bin/devc up` が止まったら（共有の checkout が origin/develop と違う・外への規則が効いていないなど）、出た理由を人間に見せて止まる。
 
-autopilot の daemon も起動しなおす（コンテナを止めると daemon も止まる）:
+autopilot の daemon も起動しなおす（コンテナを止めると daemon も止まる）。【人間】が `bin/devc enter` でコンテナに入り
+（新しい `GH_TOKEN` は tmux のセッションに渡る）、次を実行する:
 
 ```bash
-env -u SSH_AUTH_SOCK devpod ssh <workspace の名前> --command 'cd /app && bash tmp/autopilot_up.sh'
+cd /app && bash tmp/autopilot_up.sh
 ```
 
 - `tmp/autopilot_up.sh` が無い・失敗したら、【人間】にコンテナで `/autopilot`（「go autopilot」）を実行してもらう。
 
-## 6. コンテナで確かめる【AI】
+## 6. コンテナで確かめる【人間】
+
+【人間】が `bin/devc enter` で入ったシェルで次を実行し、結果（成否と日付だけ）を教えてもらう:
 
 ```bash
-env -u SSH_AUTH_SOCK devpod ssh <workspace の名前> --command \
-  'cd /app && rm -f ~/.cache/smalruby-bot/token.json && bin/bot-token --whoami && bin/credential-expiry'
+cd /app && rm -f ~/.cache/smalruby-bot/token.json && bin/bot-token --whoami && bin/credential-expiry
 ```
 
 - `installation token ok` が出て、`bin/credential-expiry` の Bot の鍵の期限が「今日 + 90 日」、読むだけの PAT の期限が 4 で見た日なら済み。
-- devpod ssh が使えなければ、【人間】にコンテナで同じコマンドを流してもらい、結果（成否と日付だけ）を教えてもらう。
 - 通らないときは、`.prev` を元に戻せば古い鍵・PAT に戻せる（古いものはまだ GitHub で消していない）。原因は
   `docs/github-app-bot/README.md` の「トラブルシューティング」を見る。
 
