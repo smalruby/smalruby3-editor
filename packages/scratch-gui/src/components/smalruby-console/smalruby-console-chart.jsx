@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
 import React from 'react';
 import { defineMessages, useIntl } from 'react-intl';
+import { japaneseName } from '../../lib/dncl/dncl-runtime-warnings';
 import styles from './smalruby-console.css';
 
 // A chart row of the console (issue #3694, docs/extension-smalruby-console/README.md): the
@@ -45,7 +46,7 @@ const messages = defineMessages({
     },
     thinned: {
         id: 'gui.smalrubyConsole.chart.thinned',
-        defaultMessage: 'Every {step}th value is drawn (the list is long).',
+        defaultMessage: 'One in every {step} values is drawn (the list is long).',
         description: 'Told under a line or bar chart of the console when a long list is thinned out',
     },
     empty: {
@@ -57,14 +58,11 @@ const messages = defineMessages({
 
 /**
  * The name of a list as the program writes it: an array of the Japanese mode is the list
- * `_array_Kekka_` (`@_array_Kekka_` in the Ruby), written `Kekka`.
+ * `_array_Kekka_` (`@_array_Kekka_` in the Ruby), written `Kekka` (as the runtime warnings write it).
  * @param {string} name - The name of the list.
  * @returns {string} The name to show.
  */
-const chartListName = (name) => {
-    const m = /^_(?:array|var)_(.+)_$/.exec(String(name));
-    return m ? m[1] : String(name);
-};
+const chartListName = (name) => japaneseName(String(name));
 
 /**
  * A number as a label: integers as they are, the others to at most 2 decimals.

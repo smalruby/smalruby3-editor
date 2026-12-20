@@ -2450,7 +2450,7 @@ export default {
     'gui.smalrubyConsole.chart.line': 'Line chart of {name} ({count} values)',
     'gui.smalrubyConsole.chart.bar': 'Bar chart of {name} ({count} values)',
     'gui.smalrubyConsole.chart.skipped': '{count} values that are not numbers are not counted.',
-    'gui.smalrubyConsole.chart.thinned': 'Every {step}th value is drawn (the list is long).',
+    'gui.smalrubyConsole.chart.thinned': 'One in every {step} values is drawn (the list is long).',
     'gui.smalrubyConsole.chart.empty': 'There are no numbers to draw.',
     'gui.dnclRuntimeWarning.indexOutOfRange':
         '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length} characters,} other {{name} has {length} items,}} {empty, select, yes {so no index can be used.} other {so the index goes from {first} to {last}.}} {operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}',
