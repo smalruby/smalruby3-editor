@@ -2025,12 +2025,16 @@ const RubyTab = (props) => {
 
         window.smalruby = window.smalruby || {};
         window.smalruby.vm = vm;
+        // Whether the visit of the Japanese tab has started (it starts once its Japanese is written):
+        // the tests wait for it instead of a fixed time.
+        window.smalruby.japaneseVisitStarted = () => japaneseVisitRef.current !== null;
         updateDebugGlobals(vm, {
             enabled: autoCorrectEnabledRef.current,
             settings: autoCorrectSettingsRef.current,
         });
 
         return () => {
+            if (window.smalruby) delete window.smalruby.japaneseVisitStarted;
             vm.removeListener('SCRIPT_GLOW_ON', handleScriptGlowOn);
             vm.removeListener('SCRIPT_GLOW_OFF', handleScriptGlowOff);
             vm.removeListener('VISUAL_REPORT', handleVisualReport);

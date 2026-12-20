@@ -31,6 +31,13 @@ jest.mock('../../../src/containers/classroom-teacher-menu.jsx', () => ({
     default: () => null,
 }));
 
+// "Save to your computer" downloads after the project is made: the last test clicks it and ends
+// before that, and the download would then log after the tests are done.
+jest.mock('../../../src/lib/download-blob', () => ({
+    __esModule: true,
+    default: jest.fn(),
+}));
+
 const buildStore = ({ menus = {}, teacherLoggedIn = false, classroomUsed = false } = {}) =>
     configureStore()({
         locales: { isRtl: false, locale: 'en', messagesByLocale: {} },
@@ -93,12 +100,110 @@ const sentActions = () =>
     analytics.event.mock.calls.map(([event]) => event).filter((event) => event.category === 'menu_item');
 
 const expectSent = (action) => {
-    testedActions.add(action);
     expect(sentActions()).toContainEqual({ category: 'menu_item', action, label: MENU_ITEMS[action] });
 };
 
-// Every item of MENU_ITEMS has to be clicked by one of the tests below.
-const testedActions = new Set();
+// The theme submenu only shows when there are two or more themes; check the submenu itself.
+const renderThemeMenu = () => {
+    const itemsMap = {
+        light: { label: { id: 'test.light', defaultMessage: 'Light theme' } },
+        dark: { label: { id: 'test.dark', defaultMessage: 'Dark theme' } },
+    };
+    return renderWithIntl(
+        <Provider store={buildStore()}>
+            <PreferenceMenu
+                analyticsId="settings_theme"
+                itemsMap={itemsMap}
+                selectedItemKey="light"
+                submenuLabel={{ id: 'test.theme', defaultMessage: 'Theme' }}
+                onChange={() => {}}
+                onRequestOpen={() => {}}
+            />
+        </Provider>,
+    );
+};
+
+// The item of a menu: "Remix" is also the label of the remix button outside the menu.
+const menuItem = (text) => (view) => view.getAllByText(text).filter((el) => el.closest('li'))[0];
+const byText = (text) => (view) => view.getByText(text);
+const byTestId = (testId) => (view) => view.container.querySelector(`[data-testid="${testId}"]`);
+
+const helpCase = (action, text) => ({
+    action,
+    render: () => renderMenuBar({ menus: { aboutMenu: true } }),
+    find: byText(text),
+});
+const fileCase = (action, text) => ({
+    action,
+    render: () => renderMenuBar({ menus: { fileMenu: true } }),
+    find: menuItem(text),
+});
+const editCase = (action, text) => ({
+    action,
+    render: () => renderMenuBar({ menus: { editMenu: true } }),
+    find: byText(text),
+});
+const settingsCase = (action, text) => ({
+    action,
+    render: () => renderMenuBar({ menus: { settingsMenu: true } }),
+    find: byText(text),
+});
+const submenuCase = (action, text) => ({
+    action,
+    render: () => renderMenuBar({ menus: { settingsMenu: true } }, { canChangeColorMode: true }),
+    find: menuItem(text),
+});
+
+// How each item of MENU_ITEMS is clicked. Every item has to be here (the last test).
+const CLICK_CASES = [
+    helpCase('help_tutorials', 'Tutorials'),
+    helpCase('help_debug', 'Debug'),
+    helpCase('help_bug_report', 'Report a bug'),
+    helpCase('help_feedback', 'Feedback'),
+    helpCase('help_welcome', 'Show welcome again'),
+    helpCase('help_about', 'About Smalruby'),
+    helpCase('help_privacy', 'Privacy Policy'),
+    helpCase('help_version', /^Version/),
+    fileCase('file_new', 'New'),
+    fileCase('file_save_now', 'Save now'),
+    fileCase('file_save_as_copy', 'Save as a copy'),
+    fileCase('file_remix', 'Remix'),
+    fileCase('file_load_from_computer', 'Load from your computer'),
+    fileCase('file_save_to_computer', 'Save to your computer'),
+    fileCase('file_load_from_scratch', 'Load from Scratch'),
+    fileCase('file_load_from_google_drive', 'Load from Google Drive'),
+    fileCase('file_save_directly_to_google_drive', 'Save directly to Google Drive'),
+    fileCase('file_save_copy_to_google_drive', 'Save a copy to Google Drive...'),
+    editCase('edit_restore', 'Restore'),
+    editCase('edit_turbo_mode', 'Turn on Turbo Mode'),
+    editCase('edit_generate_ruby_from_code', 'Generate Ruby from Code'),
+    settingsCase('settings_block_display', 'Block Display...'),
+    settingsCase('settings_classroom_management', 'Class Management...'),
+    settingsCase('settings_handy_features', 'Try the handy features'),
+    settingsCase('settings_join_classroom', 'Join a class...'),
+    settingsCase('settings_reset_display', 'Put the look back to the start'),
+    {
+        action: 'settings_language',
+        render: () => renderMenuBar({ menus: { settingsMenu: true, languageMenu: true } }),
+        find: byText('日本語'),
+    },
+    submenuCase('settings_color_mode', 'High Contrast'),
+    submenuCase('settings_ruby_version', 'v1'),
+    submenuCase('settings_display_mode', 'PC mode'),
+    { action: 'settings_theme', render: renderThemeMenu, find: byText('Dark theme') },
+    { action: 'lessons_open', render: () => renderMenuBar(), find: byTestId('menu-bar-lessons') },
+    {
+        action: 'classroom_open',
+        render: () => renderMenuBar({ classroomUsed: true }),
+        find: byTestId('classroom-menu-button'),
+    },
+];
+
+const clickCase = ({ render, find }) => {
+    const view = render();
+    fireEvent.click(find(view));
+    return view;
+};
 
 // window.confirm of "Put the look back to the start"
 beforeEach(() => {
@@ -113,78 +218,18 @@ afterEach(() => {
 });
 
 describe('MenuBar menu item analytics (menu_item)', () => {
-    test.each([
-        ['help_tutorials', 'Tutorials'],
-        ['help_debug', 'Debug'],
-        ['help_bug_report', 'Report a bug'],
-        ['help_feedback', 'Feedback'],
-        ['help_welcome', 'Show welcome again'],
-        ['help_about', 'About Smalruby'],
-        ['help_privacy', 'Privacy Policy'],
-        ['help_version', /^Version/],
-    ])('sends %s when the "?" item is clicked', (action, text) => {
-        const { getByText } = renderMenuBar({ menus: { aboutMenu: true } });
-        fireEvent.click(getByText(text));
-        expectSent(action);
-    });
+    test.each(CLICK_CASES.map((clickCaseOf) => [clickCaseOf.action, clickCaseOf]))(
+        'sends %s when the item is clicked',
+        (action, clickCaseOf) => {
+            clickCase(clickCaseOf);
+            expectSent(action);
+        },
+    );
 
-    test.each([
-        ['file_new', 'New'],
-        ['file_save_now', 'Save now'],
-        ['file_save_as_copy', 'Save as a copy'],
-        ['file_remix', 'Remix'],
-        ['file_load_from_computer', 'Load from your computer'],
-        ['file_save_to_computer', 'Save to your computer'],
-        ['file_load_from_scratch', 'Load from Scratch'],
-        ['file_load_from_google_drive', 'Load from Google Drive'],
-        ['file_save_directly_to_google_drive', 'Save directly to Google Drive'],
-        ['file_save_copy_to_google_drive', 'Save a copy to Google Drive...'],
-    ])('sends %s when the file item is clicked', (action, text) => {
-        const { getAllByText } = renderMenuBar({ menus: { fileMenu: true } });
-        // "Remix" is also the label of the remix button outside the menu; the menu item is an <li>
-        const items = getAllByText(text).filter((el) => el.closest('li'));
-        fireEvent.click(items[0]);
-        expectSent(action);
-    });
-
-    test.each([
-        ['edit_restore', 'Restore'],
-        ['edit_turbo_mode', 'Turn on Turbo Mode'],
-        ['edit_generate_ruby_from_code', 'Generate Ruby from Code'],
-    ])('sends %s when the edit item is clicked', (action, text) => {
-        const { getByText } = renderMenuBar({ menus: { editMenu: true } });
-        fireEvent.click(getByText(text));
-        expectSent(action);
-    });
-
-    test.each([
-        ['settings_block_display', 'Block Display...'],
-        ['settings_classroom_management', 'Class Management...'],
-        ['settings_handy_features', 'Try the handy features'],
-        ['settings_join_classroom', 'Join a class...'],
-        ['settings_reset_display', 'Put the look back to the start'],
-    ])('sends %s when the settings item is clicked', (action, text) => {
-        const { getByText } = renderMenuBar({ menus: { settingsMenu: true } });
-        fireEvent.click(getByText(text));
-        expectSent(action);
-    });
-
-    test('sends settings_language when a language is chosen', () => {
-        const { getByText } = renderMenuBar({ menus: { settingsMenu: true, languageMenu: true } });
-        fireEvent.click(getByText('日本語'));
-        expectSent('settings_language');
+    test('sends only the action when a language is chosen', () => {
+        clickCase(CLICK_CASES.find(({ action }) => action === 'settings_language'));
         // the chosen value is not sent
         expect(sentActions()).toHaveLength(1);
-    });
-
-    test.each([
-        ['settings_color_mode', 'High Contrast'],
-        ['settings_ruby_version', 'v1'],
-        ['settings_display_mode', 'PC mode'],
-    ])('sends %s when a value of the submenu is chosen', (action, text) => {
-        const { getAllByText } = renderMenuBar({ menus: { settingsMenu: true } }, { canChangeColorMode: true });
-        fireEvent.click(getAllByText(text).filter((el) => el.closest('li'))[0]);
-        expectSent(action);
     });
 
     test('does not send when a submenu is only opened', () => {
@@ -192,18 +237,6 @@ describe('MenuBar menu item analytics (menu_item)', () => {
         fireEvent.click(getByText('Color Mode'));
         fireEvent.click(getByText('Language'));
         expect(sentActions()).toEqual([]);
-    });
-
-    test('sends lessons_open when the lessons button is clicked', () => {
-        const { container } = renderMenuBar();
-        fireEvent.click(container.querySelector('[data-testid="menu-bar-lessons"]'));
-        expectSent('lessons_open');
-    });
-
-    test('sends classroom_open when the class button is clicked', () => {
-        const { container } = renderMenuBar({ classroomUsed: true });
-        fireEvent.click(container.querySelector('[data-testid="classroom-menu-button"]'));
-        expectSent('classroom_open');
     });
 
     test('does not send while a teacher is logged in', () => {
@@ -225,29 +258,13 @@ describe('MenuBar menu item analytics (menu_item)', () => {
         expect(sentActions()).toEqual([]);
     });
 
-    // The theme submenu only shows when there are two or more themes; check the submenu itself.
-    test('sends settings_theme when a theme is chosen', () => {
-        const itemsMap = {
-            light: { label: { id: 'test.light', defaultMessage: 'Light theme' } },
-            dark: { label: { id: 'test.dark', defaultMessage: 'Dark theme' } },
-        };
-        const { getByText } = renderWithIntl(
-            <Provider store={buildStore()}>
-                <PreferenceMenu
-                    analyticsId="settings_theme"
-                    itemsMap={itemsMap}
-                    selectedItemKey="light"
-                    submenuLabel={{ id: 'test.theme', defaultMessage: 'Theme' }}
-                    onChange={() => {}}
-                    onRequestOpen={() => {}}
-                />
-            </Provider>,
-        );
-        fireEvent.click(getByText('Dark theme'));
-        expectSent('settings_theme');
-    });
-
-    test('clicks every listed item in the tests above', () => {
-        expect([...testedActions].sort()).toEqual(Object.keys(MENU_ITEMS).sort());
+    // Not relying on the tests above: run alone (-t) it clicks every item itself.
+    test('clicks every listed item', () => {
+        expect(CLICK_CASES.map(({ action }) => action).sort()).toEqual(Object.keys(MENU_ITEMS).sort());
+        CLICK_CASES.forEach((clickCaseOf) => {
+            analytics.event.mockClear();
+            clickCase(clickCaseOf).unmount();
+            expectSent(clickCaseOf.action);
+        });
     });
 });
