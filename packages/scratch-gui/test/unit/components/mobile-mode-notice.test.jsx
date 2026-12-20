@@ -111,6 +111,18 @@ describe('MobileModeNotice publishes its place for the alerts (Issue #4358)', ()
         expect(document.documentElement.style.getPropertyValue(BOTTOM_VAR)).toBe('');
     });
 
+    test('clears the mark when lesson mode starts while the notice is shown', () => {
+        const { rerender } = renderWithIntl(<MobileModeNotice lessonModeActive={false} />);
+        expect(document.body.classList.contains(VISIBLE_CLASS)).toBe(true);
+        rerender(
+            <IntlProvider locale="en" messages={{}}>
+                <MobileModeNotice lessonModeActive />
+            </IntlProvider>,
+        );
+        expect(document.body.classList.contains(VISIBLE_CLASS)).toBe(false);
+        expect(document.documentElement.style.getPropertyValue(BOTTOM_VAR)).toBe('');
+    });
+
     test('does not mark the body when the notice was dismissed before', () => {
         window.localStorage.setItem(DISMISS_STORAGE_KEY, 'true');
         renderWithIntl(<MobileModeNotice />);

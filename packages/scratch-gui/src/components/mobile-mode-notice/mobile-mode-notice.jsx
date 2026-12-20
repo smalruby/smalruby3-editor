@@ -170,4 +170,4 @@ MobileModeNoticeComponent.defaultProps = {
 const MobileModeNotice = injectIntl(MobileModeNoticeComponent);
 
 export default MobileModeNotice;
-export { MobileModeNoticeComponent, DISMISS_STORAGE_KEY, VISIBLE_BODY_CLASS, BOTTOM_CSS_VAR };
+export { MobileModeNoticeComponent, DISMISS_STORAGE_KEY };
