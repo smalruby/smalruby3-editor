@@ -77,6 +77,9 @@ import MeshStatusPopup from '../../containers/mesh-status-popup.jsx';
 // === Smalruby: Start of lesson goal watcher ===
 import LessonGoalWatcher from '../../containers/lesson-goal-watcher.jsx';
 // === Smalruby: End of lesson goal watcher ===
+// === Smalruby: Start of backpack contents watcher ===
+import BackpackContentsWatcher from '../../containers/backpack-contents-watcher.jsx';
+// === Smalruby: End of backpack contents watcher ===
 // === Smalruby: Start of studuino practice board ===
 import StuduinoPracticeBoard from '../../containers/studuino-practice-board.jsx';
 // === Smalruby: End of studuino practice board ===
@@ -665,6 +668,9 @@ const GUIComponent = props => {
                     {/* === Smalruby: Start of lesson goal watcher === */}
                     <LessonGoalWatcher />
                     {/* === Smalruby: End of lesson goal watcher === */}
+                    {/* === Smalruby: Start of backpack contents watcher === */}
+                    <BackpackContentsWatcher />
+                    {/* === Smalruby: End of backpack contents watcher === */}
                     {/* === Smalruby: Start of block activity diagram === */}
                     <BlockActivityDiagram />
                     {/* === Smalruby: End of block activity diagram === */}

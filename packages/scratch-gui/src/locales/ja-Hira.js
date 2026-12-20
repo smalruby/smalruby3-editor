@@ -244,6 +244,9 @@ export default {
     'gui.menuBar.classroomJoined': 'クラス:しゅっせきばんごう{seatNumber}',
     'gui.menuBar.classroomManagement': 'クラスかんり...',
     'gui.textbookLayout.handyFeatures': 'べんりなきのうをつかってみる',
+    'gui.textbookLayout.handyFeaturesLocked': 'バックパックになかみがあるあいだは、きりにできません。',
+    'gui.textbookLayout.resetDisplayKeptForBackpack':
+        'バックパックになかみがあるので、ひょうじをさいしょにもどしませんでした。もどすときは、さきにバックパックをからにしてください。',
     'gui.textbookLayout.joinClassroom': 'クラスにさんか...',
     'gui.textbookLayout.resetDisplay': 'ひょうじをさいしょにもどす',
     'gui.textbookLayout.resetConfirm':

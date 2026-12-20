@@ -11,7 +11,7 @@ describe('reset-display', () => {
         window.localStorage.setItem('smalruby:classroom', '{"role":"student"}');
         const dispatch = jest.fn();
 
-        resetDisplay(dispatch, 'ja');
+        expect(resetDisplay(dispatch, 'ja')).toBe(true);
 
         expect(window.localStorage.getItem('smalruby:rubyVersion')).toBe('2');
         expect(window.localStorage.getItem('smalruby:displayMode')).toBeNull();
@@ -29,5 +29,20 @@ describe('reset-display', () => {
                 'scratch-gui/locales/SELECT_LOCALE',
             ]),
         );
+    });
+
+    test('keeps the look while the backpack has something in it', () => {
+        window.localStorage.setItem('smalruby:rubyVersion', '1');
+        window.localStorage.setItem('smalruby:handyFeatures', 'true');
+        window.localStorage.setItem('smalrubyBackpack', '[{"id":"x","type":"script"}]');
+        const dispatch = jest.fn();
+
+        expect(resetDisplay(dispatch, 'ja')).toBe(false);
+
+        expect(window.localStorage.getItem('smalruby:rubyVersion')).toBe('1');
+        expect(window.localStorage.getItem('smalruby:handyFeatures')).toBe('true');
+        expect(dispatch.mock.calls.map(([action]) => action)).toEqual([
+            { type: 'scratch-gui/alerts/SHOW_ALERT', alertId: 'resetDisplayKeptForBackpack' },
+        ]);
     });
 });

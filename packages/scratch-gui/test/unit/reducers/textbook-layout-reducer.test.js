@@ -4,7 +4,9 @@ import reducer, {
     HANDY_FEATURES_KEY,
     detectTextbookLayout,
     leaveMobileGuiActions,
+    selectHandyFeaturesLocked,
     selectHandyFeaturesShown,
+    setBackpackHasContents,
     setHandyFeatures,
     setMobileGui,
 } from '../../../src/reducers/textbook-layout.js';
@@ -115,10 +117,49 @@ describe('textbook-layout reducer', () => {
             expect(window.localStorage.getItem(HANDY_FEATURES_KEY)).toBeNull();
         });
 
-        test('keeps them off once the person turned them off, even with a backpack', () => {
-            window.localStorage.setItem('smalrubyBackpack', '[{"id":"x","type":"script"}]');
+        test('keeps them off once the person turned them off, while the backpack is empty', () => {
             reducer({ handyFeatures: true, classroomUsed: false }, setHandyFeatures(false));
             expect(detectTextbookLayout().handyFeatures).toBe(false);
+        });
+
+        test('turns them on with a backpack even after they were turned off, and remembers it', () => {
+            window.localStorage.setItem(HANDY_FEATURES_KEY, 'false');
+            window.localStorage.setItem('smalrubyBackpack', '[{"id":"x","type":"script"}]');
+            expect(detectTextbookLayout().handyFeatures).toBe(true);
+            expect(window.localStorage.getItem(HANDY_FEATURES_KEY)).toBe('true');
+        });
+    });
+
+    describe('the handy features stay on while the backpack has something in it', () => {
+        const base = { handyFeatures: true, classroomUsed: false, mobileGui: false, backpackHasContents: true };
+
+        test('does not turn them off, and keeps the remembered value', () => {
+            window.localStorage.setItem(HANDY_FEATURES_KEY, 'true');
+            const state = reducer(base, setHandyFeatures(false));
+            expect(state).toBe(base);
+            expect(window.localStorage.getItem(HANDY_FEATURES_KEY)).toBe('true');
+        });
+
+        test('turns them on when something goes into the backpack, and remembers it', () => {
+            const state = reducer(
+                { ...base, handyFeatures: false, backpackHasContents: false },
+                setBackpackHasContents(true),
+            );
+            expect(state.handyFeatures).toBe(true);
+            expect(state.backpackHasContents).toBe(true);
+            expect(window.localStorage.getItem(HANDY_FEATURES_KEY)).toBe('true');
+        });
+
+        test('lets them be turned off again once the backpack is empty', () => {
+            const empty = reducer(base, setBackpackHasContents(false));
+            expect(empty.handyFeatures).toBe(true);
+            expect(empty.backpackHasContents).toBe(false);
+            expect(reducer(empty, setHandyFeatures(false)).handyFeatures).toBe(false);
+            expect(window.localStorage.getItem(HANDY_FEATURES_KEY)).toBe('false');
+        });
+
+        test('keeps the same state when nothing changes', () => {
+            expect(reducer(base, setBackpackHasContents(true))).toBe(base);
         });
     });
     describe('the URL turns the handy features on for this screen only', () => {
@@ -178,5 +219,15 @@ describe('leaveMobileGuiActions', () => {
 
     test('leaves the palette as it is when the PC screen shows the handle', () => {
         expect(leaveMobileGuiActions(true)).toEqual([setMobileGui(false)]);
+    });
+});
+
+describe('selectHandyFeaturesLocked', () => {
+    const stateOf = (textbookLayout) => ({ scratchGui: { textbookLayout } });
+
+    test('locks the handy features only while the backpack has something in it', () => {
+        expect(selectHandyFeaturesLocked(stateOf({ handyFeatures: true, backpackHasContents: true }))).toBe(true);
+        expect(selectHandyFeaturesLocked(stateOf({ handyFeatures: true, backpackHasContents: false }))).toBe(false);
+        expect(selectHandyFeaturesLocked(stateOf({ handyFeatures: true }))).toBe(false);
     });
 });
