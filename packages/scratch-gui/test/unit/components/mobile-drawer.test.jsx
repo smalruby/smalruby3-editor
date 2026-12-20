@@ -548,6 +548,27 @@ describe('MobileDrawer', () => {
             expect(queryByTestId('mobile-drawer-classroom-management')).toBeNull();
         });
 
+        test('lists the settings in the same order as the PC settings menu, with Ruby last', () => {
+            isClassroomConfigured.mockReturnValue(true);
+            const { getByTestId } = renderWithIntl();
+            const toggle = getByTestId('mobile-drawer-toggle-settings');
+            fireEvent.click(toggle);
+            const ids = [];
+            let li = toggle.closest('li').nextElementSibling;
+            while (li && !li.querySelector('[data-testid="mobile-drawer-lessons"]')) {
+                const item = li.querySelector('[data-testid]');
+                if (item) ids.push(item.dataset.testid.replace('mobile-drawer-', ''));
+                li = li.nextElementSibling;
+            }
+            expect(ids).toEqual([
+                'toggle-settings-language',
+                'handy-features',
+                'reset-display',
+                'classroom-management',
+                'toggle-settings-ruby',
+            ]);
+        });
+
         test('classroom management is shown inside settings when configured', () => {
             isClassroomConfigured.mockReturnValue(true);
             const { getByTestId, props } = renderWithIntl();
