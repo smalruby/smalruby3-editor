@@ -121,7 +121,9 @@ const lineFinderOf = (source) => {
  * @returns {boolean} true if the value is one row of a table.
  */
 const isTableLiteral = (node) =>
-    nodeTypeName(node) === 'ArrayNode' && node.elements.length === 1 && nodeTypeName(node.elements[0]) === 'ArrayNode';
+    nodeTypeName(node) === 'ArrayNode' &&
+    node.elements.length === 1 &&
+    nodeTypeName(node.elements[0]) === 'ArrayNode';
 
 /**
  * The instance or global variable of a table that `@a[i][j] = v` sets (#3675).

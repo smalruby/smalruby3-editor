@@ -63,19 +63,19 @@ const changeToTableBlock = (converter, block, field, opcode, blockType) => {
     if (input) {
         delete block.inputs.INDEX;
         const row = literalIndexOf(converter, input);
-        if (row !== null) {
-            converter._discardBlock(converter._context.blocks[input.block]);
-            if (input.shadow && input.shadow !== input.block) {
-                converter._discardBlock(converter._context.blocks[input.shadow]);
-            }
-            converter._addNumberInput(block, 'ROW', 'math_number', row, 1);
-        } else {
+        if (row === null) {
             // The row is a number input of the extension (math_number), not the integer of a list.
             block.inputs.ROW = { ...input, name: 'ROW' };
             [input.block, input.shadow].forEach((id) => {
                 const number = id && converter._context.blocks[id];
                 if (number && number.opcode === 'math_integer') number.opcode = 'math_number';
             });
+        } else {
+            converter._discardBlock(converter._context.blocks[input.block]);
+            if (input.shadow && input.shadow !== input.block) {
+                converter._discardBlock(converter._context.blocks[input.shadow]);
+            }
+            converter._addNumberInput(block, 'ROW', 'math_number', row, 1);
         }
     }
     converter._addFieldInput(block, 'LIST', LIST_MENU, 'lists', field.value, field.value);
