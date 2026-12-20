@@ -98,9 +98,10 @@ class DnclRunCounts {
         this.getEditor = getEditor;
         this.isActive = isActive;
         this.onTraceChange = onTraceChange || null;
-        // The trace table told last, and the number of records it was made from.
+        // The trace table told last, the number of records it was made from, and its shape.
         this._trace = null;
         this._traceRecords = -1;
+        this._traceShape = null;
         this._pick = null;
         this._pickEditor = null;
         this._shown = false;
@@ -187,6 +188,7 @@ class DnclRunCounts {
         };
         this._stale = false;
         this._traceRecords = -1;
+        this._traceShape = null;
         this.highlightLine(null);
         ExecutionTrace.of(this.vm.runtime).enable();
         this.refresh();
@@ -204,6 +206,7 @@ class DnclRunCounts {
         this._draw();
         this.highlightLine(null);
         this._traceRecords = -1;
+        this._traceShape = null;
         this._tellTrace(null);
     }
 
@@ -295,7 +298,15 @@ class DnclRunCounts {
         const lineOf = this._run.lineOf;
         const records = traceRowsWithLines(trace.records, { rubyLineOf: () => null, jaLineOf: lineOf });
         const table = dnclTraceTable(records, { lineText, targetId: this._run.targetId });
-        this._tellTrace({ table, stale: false, truncated: trace.truncated || table.truncated });
+        const truncated = trace.truncated || table.truncated;
+        // Most records do not change the table (a block that changed nothing, the rows after the
+        // table was cut): telling it again would draw all its rows every REFRESH_MS. Only the last
+        // row (the time round going on now) changes; the rows before it stay as they were.
+        const rows = table.rows;
+        const shape = JSON.stringify([rows.length, table.columns.length, truncated, rows[rows.length - 1] || null]);
+        if (shape === this._traceShape) return;
+        this._traceShape = shape;
+        this._tellTrace({ table, stale: false, truncated });
     }
 
     _tellTrace(value) {

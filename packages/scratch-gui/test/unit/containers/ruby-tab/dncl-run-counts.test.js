@@ -394,6 +394,33 @@ describe('DnclRunCounts', () => {
         ]);
     });
 
+    test('does not tell the table again while the records grow without changing it', () => {
+        const { view, trace, run, ran, traces } = setup();
+        view.setShown(true);
+        run();
+        const record = (blockId, changes) => ({
+            blockId,
+            opcode: 'data_setvariableto',
+            targetId: 'sprite',
+            inputs: {},
+            branch: null,
+            loop: false,
+            changes,
+        });
+        const goukei = (value) => ({ targetId: 'sprite', id: 'g', name: 'goukei', type: '', value, previous: null });
+        trace.records.push(record('set', [goukei(0)]));
+        ran({ set: 1 });
+        const told = traces.length;
+        // A block that changed nothing (a wait, a check) is a record, but not a row of the table.
+        trace.records.push(record('set', []));
+        ran({ set: 2 });
+        expect(traces.length).toBe(told);
+        trace.records.push(record('set', [goukei(1)]));
+        ran({ set: 3 });
+        expect(traces.length).toBe(told + 1);
+        expect(traces[traces.length - 1].table.rows).toHaveLength(2);
+    });
+
     test('an edit keeps the table of the last run, marked as stale; stopping takes it away', () => {
         const { view, trace, run, ran, traces } = setup();
         view.setShown(true);
