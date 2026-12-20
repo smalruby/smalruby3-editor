@@ -109,5 +109,11 @@ describe('class-hours', () => {
             expect(isClassHours(local('2026-12-19T10:00:00'))).toBe(true);
             expect(isClassHours(local('2026-12-18T10:00:00'))).toBe(false);
         });
+
+        test('ignores a class_hours value it cannot read, and uses the hours written on the device', () => {
+            window.localStorage.setItem(CLASS_HOURS_OVERRIDE_KEY, 'off');
+            window.history.replaceState(null, '', '/?class_hours=broken');
+            expect(isClassHours(local('2026-12-18T10:00:00'))).toBe(false);
+        });
     });
 });

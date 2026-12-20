@@ -53,7 +53,8 @@ const parseClassHours = (text) => {
 const overriddenClassHours = () => {
     // Not the cached getUrlParams(): the value is read on each call, so tests can change the URL
     const fromUrl = parseUrlParams().classHours;
-    if (fromUrl) return fromUrl;
+    // A value it cannot read is ignored, like the other URL params, so it does not hide the one on the device
+    if (fromUrl && (fromUrl.toLowerCase() === OFF || parseClassHours(fromUrl))) return fromUrl;
     try {
         if (typeof window === 'undefined' || !window.localStorage) return null;
         return window.localStorage.getItem(CLASS_HOURS_OVERRIDE_KEY);
