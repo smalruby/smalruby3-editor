@@ -2,7 +2,7 @@ import { fireEvent } from '@testing-library/react';
 import React from 'react';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
-import TextbookSettingsItems from '../../../src/components/menu-bar/textbook-settings-items.jsx';
+import TextbookSettingsItems, { TextbookJoinItem } from '../../../src/components/menu-bar/textbook-settings-items.jsx';
 import { renderWithIntl } from '../../helpers/intl-helpers.jsx';
 
 jest.mock('../../../src/lib/classroom-api', () => ({
@@ -20,7 +20,7 @@ const buildStore = (textbookLayout) =>
         scratchGui: { textbookLayout },
     });
 
-const renderItems = (textbookLayout = { handyFeatures: false, classroomUsed: false }) => {
+const renderItems = (textbookLayout = { handyFeatures: false, classroomUsed: false }, Items = TextbookSettingsItems) => {
     const store = buildStore(textbookLayout);
     const onRequestClose = jest.fn();
     // The settings button around the menu toggles it on click (settings-menu.jsx)
@@ -28,7 +28,7 @@ const renderItems = (textbookLayout = { handyFeatures: false, classroomUsed: fal
     const view = renderWithIntl(
         <Provider store={store}>
             <div onClick={onClickSettingsButton}>
-                <TextbookSettingsItems onRequestClose={onRequestClose} />
+                <Items onRequestClose={onRequestClose} />
             </div>
         </Provider>,
     );
@@ -55,12 +55,18 @@ describe('TextbookSettingsItems', () => {
     });
 
     test('offers joining a class only on a device that has not used a class', () => {
-        const fresh = renderItems();
+        const fresh = renderItems(undefined, TextbookJoinItem);
         fireEvent.click(byTestId(fresh.container, 'settings-join-classroom'));
         expect(fresh.types()).toContain('scratch-gui/classroom/OPEN_MODAL');
+        expect(fresh.onRequestClose).toHaveBeenCalled();
 
-        const used = renderItems({ handyFeatures: false, classroomUsed: true });
+        const used = renderItems({ handyFeatures: false, classroomUsed: true }, TextbookJoinItem);
         expect(byTestId(used.container, 'settings-join-classroom')).toBeNull();
+    });
+
+    test('leaves joining a class to its own item', () => {
+        const { container } = renderItems();
+        expect(byTestId(container, 'settings-join-classroom')).toBeNull();
     });
 
     test('puts the look back only after the confirm', () => {

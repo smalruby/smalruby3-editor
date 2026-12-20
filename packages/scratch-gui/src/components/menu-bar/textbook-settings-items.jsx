@@ -1,11 +1,13 @@
 // === Smalruby: This file is Smalruby-specific (settings items that keep the textbook screen simple) ===
 //
 // 設定のメニューに足す 3 つの項目（docs/design-system/textbook-layout.md）。
+// 並びは使う人で分ける（「設定のメニューの並び」）。参加は生徒の項目のすぐ下に出すので、別の部品（TextbookJoinItem）にする。
 // - 便利な機能を使ってみる: パレットをたたむ・カメラ・バックパックを出す。既定は切。
 //   バックパックに中身があるあいだは切にできないので、非活性にしてホバーで理由を出す。
 // - クラスに参加...: クラスを一度も使っていない端末の入口（メニューバーのクラスは、一度使うまで出さない）。
 // - 表示を最初に戻す: 作品は消さずに、表示の設定だけを最初に戻す。
 //   バックパックに中身があるあいだは戻さず、お知らせ（青）で知らせる。
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
@@ -58,10 +60,9 @@ CheckSlot.propTypes = {
 };
 
 const TextbookSettingsItems = ({
-    classroomUsed,
+    className,
     handyFeatures,
     handyFeaturesLocked,
-    onJoinClassroom,
     onRequestClose,
     onResetDisplay,
     onResetKeptForBackpack,
@@ -81,10 +82,6 @@ const TextbookSettingsItems = ({
         },
         [handyFeatures, handyFeaturesLocked, onToggleHandyFeatures, onRequestClose],
     );
-    const handleJoin = useCallback(() => {
-        onJoinClassroom();
-        onRequestClose();
-    }, [onJoinClassroom, onRequestClose]);
     const handleReset = useCallback(() => {
         onRequestClose();
         if (handyFeaturesLocked) {
@@ -99,9 +96,10 @@ const TextbookSettingsItems = ({
     // 押せないあいだは、メニューのほかの押せない項目（menu-bar.jsx の <MenuItem className={styles.disabled}>）と
     // 同じ形にする: <li> に .disabled（不透明度 0.5）と、理由のツールチップ（title）を付ける
     // （docs/design-system/components/menus.md）。押しても何もせず、メニューも閉じない。アラートは出さない。
+    // className は MenuSection が区切りの印（menuSection）を付けるときに渡す。先頭の項目に付ける。
     const lockedProps = {
         'aria-disabled': true,
-        className: menuBarStyles.disabled,
+        className: classNames(className, menuBarStyles.disabled),
         title: intl.formatMessage(messages.handyFeaturesLocked),
     };
 
@@ -109,6 +107,7 @@ const TextbookSettingsItems = ({
         <>
             <MenuItem
                 analyticsId="settings_handy_features"
+                className={className}
                 closeOnClick={!handyFeaturesLocked}
                 onClick={handleToggle}
                 {...(handyFeaturesLocked ? lockedProps : {})}
@@ -118,18 +117,6 @@ const TextbookSettingsItems = ({
                     <FormattedMessage {...messages.handyFeatures} />
                 </div>
             </MenuItem>
-            {isClassroomConfigured() && !classroomUsed && (
-                <MenuItem analyticsId="settings_join_classroom" onClick={handleJoin}>
-                    <div className={styles.option} data-testid="settings-join-classroom">
-                        <CheckSlot />
-                        <FormattedMessage
-                            defaultMessage="Join a class..."
-                            description="Settings menu item that opens joining a class"
-                            id="gui.textbookLayout.joinClassroom"
-                        />
-                    </div>
-                </MenuItem>
-            )}
             <MenuItem analyticsId="settings_reset_display" onClick={handleReset}>
                 <div className={styles.option} data-testid="settings-reset-display">
                     <CheckSlot />
@@ -141,10 +128,9 @@ const TextbookSettingsItems = ({
 };
 
 TextbookSettingsItems.propTypes = {
-    classroomUsed: PropTypes.bool,
+    className: PropTypes.string,
     handyFeatures: PropTypes.bool,
     handyFeaturesLocked: PropTypes.bool,
-    onJoinClassroom: PropTypes.func.isRequired,
     onRequestClose: PropTypes.func.isRequired,
     onResetDisplay: PropTypes.func.isRequired,
     onResetKeptForBackpack: PropTypes.func.isRequired,
@@ -152,14 +138,12 @@ TextbookSettingsItems.propTypes = {
 };
 
 const mapStateToProps = (state) => ({
-    classroomUsed: state.scratchGui.textbookLayout.classroomUsed,
     handyFeatures: state.scratchGui.textbookLayout.handyFeatures,
     handyFeaturesLocked: selectHandyFeaturesLocked(state),
     supportedLocales: Object.keys(state.locales.messagesByLocale),
 });
 
 const mapDispatchToProps = (dispatch) => ({
-    onJoinClassroom: () => dispatch(openClassroomModal()),
     // 切にしたとき、たたんだままのパレットが戻せなくならないように開く（スマホのドロワーと同じ）。
     onToggleHandyFeatures: (on) => toggleHandyFeaturesActions(on).forEach(dispatch),
     dispatch,
@@ -177,5 +161,38 @@ const mergeProps = (stateProps, dispatchProps, ownProps) => {
     };
 };
 
+// クラスに参加...: クラスを一度も使っていない端末の入口。生徒の項目（表示モード）のすぐ下に出す。
+const TextbookJoinItemComponent = ({ className, classroomUsed, onJoinClassroom, onRequestClose }) => {
+    const handleJoin = useCallback(() => {
+        onJoinClassroom();
+        onRequestClose();
+    }, [onJoinClassroom, onRequestClose]);
+    if (!isClassroomConfigured() || classroomUsed) return null;
+    return (
+        <MenuItem analyticsId="settings_join_classroom" className={className} onClick={handleJoin}>
+            <div className={styles.option} data-testid="settings-join-classroom">
+                <CheckSlot />
+                <FormattedMessage
+                    defaultMessage="Join a class..."
+                    description="Settings menu item that opens joining a class"
+                    id="gui.textbookLayout.joinClassroom"
+                />
+            </div>
+        </MenuItem>
+    );
+};
+
+TextbookJoinItemComponent.propTypes = {
+    className: PropTypes.string,
+    classroomUsed: PropTypes.bool,
+    onJoinClassroom: PropTypes.func.isRequired,
+    onRequestClose: PropTypes.func.isRequired,
+};
+
+const TextbookJoinItem = connect(
+    (state) => ({ classroomUsed: state.scratchGui.textbookLayout.classroomUsed }),
+    (dispatch) => ({ onJoinClassroom: () => dispatch(openClassroomModal()) }),
+)(TextbookJoinItemComponent);
+
 export default connect(mapStateToProps, mapDispatchToProps, mergeProps)(TextbookSettingsItems);
-export { messages as textbookSettingsMessages };
+export { messages as textbookSettingsMessages, TextbookJoinItem };

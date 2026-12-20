@@ -43,7 +43,7 @@ import {openTeacherModal} from '../../reducers/classroom';
 import googleClassroomIcon from '../classroom-teacher-modal/google-classroom-icon.png';
 // === Smalruby: End of classroom management menu ===
 // === Smalruby: Start of textbook layout ===
-import TextbookSettingsItems from './textbook-settings-items.jsx';
+import TextbookSettingsItems, {TextbookJoinItem} from './textbook-settings-items.jsx';
 // === Smalruby: End of textbook layout ===
 // === Smalruby: Start of v1 switch prevention ===
 import {isRubyV2Comment} from '../../lib/ruby-markers.js';
@@ -223,20 +223,6 @@ const SettingsMenu = ({
                         onRequestCloseSettings={onRequestClose}
                         onRequestOpen={onRequestOpenColorMode}
                     />}
-                    {/* === Smalruby: Start of ruby version menu === */}
-                    <PreferenceMenu
-                        open={isRubyVersionMenuOpen}
-                        itemsMap={rubyVersionMap}
-                        onChange={handleChangeRubyVersion}
-                        analyticsId="settings_ruby_version"
-                        defaultMenuIconSrc={rubyIcon}
-                        submenuLabel={rubyVersionMessages.rubyMenu}
-                        selectedItemKey={activeRubyVersion}
-                        isRtl={isRtl}
-                        onRequestCloseSettings={onRequestClose}
-                        onRequestOpen={onRequestOpenRubyVersion}
-                    />
-                    {/* === Smalruby: End of ruby version menu === */}
                     {/* === Smalruby: Start of display mode menu === */}
                     {/*
                      * 表示モード切替 (Issue #865)。auto / PC / スマホ を選べる。
@@ -257,24 +243,17 @@ const SettingsMenu = ({
                         onRequestOpen={onRequestOpenDisplayMode}
                     />
                     {/* === Smalruby: End of display mode menu === */}
-                    {/* === Smalruby: Start of block display menu === */}
-                    <MenuItem
-                        analyticsId="settings_block_display"
-                        onClick={onOpenBlockDisplayModal}
-                    >
-                        <div className={styles.option}>
-                            <img
-                                className={styles.icon}
-                                src={blockDisplayIcon}
-                            />
-                            <FormattedMessage
-                                defaultMessage="Block Display..."
-                                description="Block display settings menu item"
-                                id="gui.menuBar.blockDisplay"
-                            />
-                        </div>
-                    </MenuItem>
-                    {/* === Smalruby: End of block display menu === */}
+                    {/* === Smalruby: Start of settings menu order === */}
+                    {/*
+                     * 使う人で分けて並べる（docs/design-system/textbook-layout.md の「設定のメニューの並び」）:
+                     * 生徒が使うもの → 便利な機能 → 先生が使うもの → いま使っていないもの。
+                     */}
+                    <TextbookJoinItem onRequestClose={onRequestClose} />
+                </MenuSection>
+                <MenuSection>
+                    <TextbookSettingsItems onRequestClose={onRequestClose} />
+                </MenuSection>
+                <MenuSection>
                     {/* === Smalruby: Start of classroom management menu === */}
                     {isClassroomConfigured() && (
                         <MenuItem
@@ -298,9 +277,44 @@ const SettingsMenu = ({
                         </MenuItem>
                     )}
                     {/* === Smalruby: End of classroom management menu === */}
-                    {/* === Smalruby: Start of textbook layout === */}
-                    <TextbookSettingsItems onRequestClose={onRequestClose} />
-                    {/* === Smalruby: End of textbook layout === */}
+                </MenuSection>
+                <MenuSection>
+                    {/* === Smalruby: Start of ruby version menu === */}
+                    <PreferenceMenu
+                        open={isRubyVersionMenuOpen}
+                        itemsMap={rubyVersionMap}
+                        onChange={handleChangeRubyVersion}
+                        analyticsId="settings_ruby_version"
+                        defaultMenuIconSrc={rubyIcon}
+                        submenuLabel={rubyVersionMessages.rubyMenu}
+                        selectedItemKey={activeRubyVersion}
+                        isRtl={isRtl}
+                        onRequestCloseSettings={onRequestClose}
+                        onRequestOpen={onRequestOpenRubyVersion}
+                    />
+                    {/* === Smalruby: End of ruby version menu === */}
+                    {/* === Smalruby: Start of block display menu === */}
+                    <MenuItem
+                        analyticsId="settings_block_display"
+                        onClick={onOpenBlockDisplayModal}
+                    >
+                        <div
+                            className={styles.option}
+                            data-testid="settings-block-display"
+                        >
+                            <img
+                                className={styles.icon}
+                                src={blockDisplayIcon}
+                            />
+                            <FormattedMessage
+                                defaultMessage="Block Display..."
+                                description="Block display settings menu item"
+                                id="gui.menuBar.blockDisplay"
+                            />
+                        </div>
+                    </MenuItem>
+                    {/* === Smalruby: End of block display menu === */}
+                    {/* === Smalruby: End of settings menu order === */}
                 </MenuSection>
             </MenuBarMenu>
         </div>
