@@ -3,6 +3,7 @@ import React, { useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { connect } from 'react-redux';
+import { stopKeepingTrace } from '../../lib/dncl/dncl-keep-trace.js';
 import { isJapaneseLocale } from '../../lib/locale-utils.js';
 import { startMobileRun } from '../../lib/mobile-run.js';
 import RubyToBlocksConverterHOC from '../../lib/ruby-to-blocks-converter-hoc.jsx';
@@ -49,6 +50,8 @@ const SPRITE_KEY = 'sprite';
  * @param {object} props.vm - scratch-vm
  * @param {boolean} props.isFullScreen - 全画面ステージ中か
  * @param {boolean} props.isStarted - VM が start 済みか
+ * @param {boolean} [props.isRunning] - プログラムが動いているか。全画面の ⏹ は、動き終わっていれば
+ *   日本語タブの実行回数とトレース表を残して止める（全画面から戻って結果を読めるように・#4555）
  * @param {number} props.activeTabIndex - editorTab Redux 値
  * @param {boolean} props.spriteTabActive - スプライトタブが active か
  * @param {Function} props.onSetFullScreen - setFullScreen ディスパッチャ
@@ -69,6 +72,7 @@ const MobileSideRailComponent = ({
     vm,
     isFullScreen,
     isStarted,
+    isRunning = false,
     activeTabIndex,
     spriteTabActive,
     submitReminderDue = false,
@@ -88,7 +92,10 @@ const MobileSideRailComponent = ({
             const target = e?.currentTarget;
             if (target) target.blur();
             if (isFullScreen) {
-                vm.stopAll();
+                // After the run the ⏹ is the way back to the editor: keep what the run showed.
+                // While it runs, it stops as the stop button of the PC does (the counts start over).
+                if (isRunning) vm.stopAll();
+                else stopKeepingTrace(vm);
                 onSetFullScreen(false);
                 return;
             }
@@ -102,7 +109,7 @@ const MobileSideRailComponent = ({
                     console.error('[MobileSideRail] run error:', error);
                 });
         },
-        [vm, intl, isFullScreen, isStarted, onSetFullScreen, onSpriteTabActiveChange, targetCodeToBlocks],
+        [vm, intl, isFullScreen, isStarted, isRunning, onSetFullScreen, onSpriteTabActiveChange, targetCodeToBlocks],
     );
 
     const handleMenuClick = useCallback(
@@ -308,6 +315,7 @@ MobileSideRailComponent.propTypes = {
     }).isRequired,
     isFullScreen: PropTypes.bool.isRequired,
     isStarted: PropTypes.bool.isRequired,
+    isRunning: PropTypes.bool,
     activeTabIndex: PropTypes.number.isRequired,
     spriteTabActive: PropTypes.bool.isRequired,
     onSetFullScreen: PropTypes.func.isRequired,
@@ -326,6 +334,7 @@ const mapStateToProps = (state) => ({
     vm: state.scratchGui.vm,
     isFullScreen: state.scratchGui.mode.isFullScreen,
     isStarted: state.scratchGui.vmStatus.started,
+    isRunning: state.scratchGui.vmStatus.running,
     activeTabIndex: state.scratchGui.editorTab.activeTabIndex,
     submitReminderDue: !!state.scratchGui.classroom?.submitReminderVisible,
     japaneseTabAvailable: isJapaneseLocale(state.locales?.locale),

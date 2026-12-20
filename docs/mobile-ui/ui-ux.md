@@ -117,7 +117,7 @@ viewport 自動判定に加えて、**ユーザーが表示モードを明示指
 | パーツ              | data-testid                                | 役割                                                                                              |
 | ------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------- |
 | ハンバーガー (☰)    | `mobile-side-rail-menu`                    | ドロワー (`MobileDrawer`) を開く                                                                  |
-| 実行/停止 (▶ / ⏹)   | `mobile-side-rail-play`                    | ▶: PC の旗と同じく、書きかえた Ruby（日本語）を先にブロックへ変えてから（`src/lib/mobile-run.js`）全画面ステージ起動 + `vm.start()` + `vm.greenFlag()`。まちがいがあれば全画面にせず、ルビー（日本語）タブでまちがいを知らせる / ⏹: `vm.stopAll()` + 全画面解除 |
+| 実行/停止 (▶ / ⏹)   | `mobile-side-rail-play`                    | ▶: PC の旗と同じく、書きかえた Ruby（日本語）を先にブロックへ変えてから（`src/lib/mobile-run.js`）全画面ステージ起動 + `vm.start()` + `vm.greenFlag()`。まちがいがあれば全画面にせず、ルビー（日本語）タブでまちがいを知らせる / ⏹: `vm.stopAll()` + 全画面解除。プログラムが動き終わったあとの ⏹ は、日本語タブの実行回数とトレース表を残す（`src/lib/dncl/dncl-keep-trace.js`。`docs/dncl/README.md` の「はじめからにする」） |
 | コード              | `mobile-side-rail-code`                    | upstream `BLOCKS_TAB_INDEX` に切替                                                                |
 | コスチューム        | `mobile-side-rail-costume`                 | upstream `COSTUMES_TAB_INDEX` に切替                                                              |
 | 音                  | `mobile-side-rail-sound`                   | upstream `SOUNDS_TAB_INDEX` に切替                                                                |
@@ -167,7 +167,7 @@ active 状態は `data-active="true"` 属性で表現される (CSS 紫ハイラ
 
 | パーツ                       | data-testid                                | 役割                                              |
 | ---------------------------- | ------------------------------------------ | ------------------------------------------------- |
-| 停止ボタン (⏹ 赤)            | `mobile-side-rail-play`                    | サイドレールに残る。タップで全画面解除 + `vm.stopAll()` |
+| 停止ボタン (⏹ 赤)            | `mobile-side-rail-play`                    | サイドレールに残る。タップで全画面解除 + `vm.stopAll()`（動き終わったあとは、日本語タブの実行回数とトレース表を残す） |
 | ステージ menu の緑旗・赤丸   | upstream `.green-flag` / `.stop-all`       | 全画面でも使える                                  |
 | 全画面解除トグル (右上)      | upstream `.full-screen-button`             | upstream のまま                                    |
 
