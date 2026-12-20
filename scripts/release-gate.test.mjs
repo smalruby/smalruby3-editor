@@ -367,7 +367,7 @@ test('git diff --name-only --no-renames lists both paths of a renamed file', (t)
     const dir = path.join(ROOT, 'tmp', `release-gate-rename-${process.pid}`);
     t.after(() => execFileSync('rm', ['-rf', dir]));
     const git = (...args) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com',
-        '-c', 'commit.gpgsign=false', ...args], {encoding: 'utf8'});
+        '-c', 'commit.gpgsign=false', '-c', 'diff.renames=true', ...args], {encoding: 'utf8'});
     execFileSync('mkdir', ['-p', path.join(dir, 'packages/scratch-gui/src')]);
     git('init', '-q');
     execFileSync('sh', ['-c', `seq 1 50 > ${dir}/packages/scratch-gui/src/a.js`]);
