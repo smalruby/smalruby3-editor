@@ -55,9 +55,13 @@ const reducer = function (state, action) {
         case SHOW_BY_DEFAULT:
             if (state.visible || state.hiddenByUser) return state;
             return { ...state, visible: true, shownByDefault: true, unread: 0 };
-        case RESET:
-            if (!state.visible && !state.hiddenByUser) return state;
-            return { ...state, visible: false, hiddenByUser: false, shownByDefault: false };
+        case RESET: {
+            // with the koshien practice game, the Ruby tab is one of the tabs of the game: the console the person
+            // closed stays closed (#4435)
+            const hiddenByUser = Boolean(action.keepHiddenByUser) && state.hiddenByUser;
+            if (!state.visible && state.hiddenByUser === hiddenByUser) return state;
+            return { ...state, visible: false, hiddenByUser, shownByDefault: false };
+        }
         case HIDE_DEFAULT:
             if (!state.visible || !state.shownByDefault) return state;
             return { ...state, visible: false, hiddenByUser: false, shownByDefault: false };
@@ -131,9 +135,15 @@ const showSmalrubyConsoleByDefault = () => ({ type: SHOW_BY_DEFAULT });
 /**
  * Hide the console and forget that the user hid it: the Ruby tab gives the stage back,
  * and the next Japanese tab shows the console again.
+ * @param {object} [options] - The options.
+ * @param {boolean} [options.keepHiddenByUser] - Keep that the user hid the console (the Ruby tab with the
+ *     koshien practice game: the console the person closed stays closed, #4435).
  * @returns {object} The action.
  */
-const resetSmalrubyConsole = () => ({ type: RESET });
+const resetSmalrubyConsole = ({ keepHiddenByUser = false } = {}) => ({
+    type: RESET,
+    keepHiddenByUser: Boolean(keepHiddenByUser),
+});
 
 /**
  * Hide the console if the Japanese tab showed it (not the user), as if it had not been shown: the

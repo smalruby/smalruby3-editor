@@ -2065,8 +2065,10 @@ const RubyTab = (props) => {
             console.error('Failed to load the console extension:', error); // eslint-disable-line no-console
         });
     }, [dnclMode, dnclModeLocked, editingTarget]);
+    // With the koshien practice game, the Ruby tab is one of the tabs of the game: the console the person closed
+    // stays closed in the next Japanese tab (#4435).
     useEffect(() => {
-        if (activeTabIndex === RUBY_TAB_INDEX) onHideSmalrubyConsole?.();
+        if (activeTabIndex === RUBY_TAB_INDEX) onHideSmalrubyConsole?.({ keepHiddenByUser: koshienGame });
     }, [activeTabIndex]);
     // A lesson that does not allow Japanese gives the stage back too, even when it starts in the
     // Code tab of the Japanese mode (the console shown there would hide the stage of the lesson).
@@ -2880,7 +2882,7 @@ const mapDispatchToProps = (dispatch) => ({
     onClearExitDnclModeRequest: () => dispatch(clearExternalExitDnclModeRequest()),
     onActivateTab: (tab) => dispatch(activateTab(tab)),
     onShowSmalrubyConsole: () => showSmalrubyConsole(dispatch),
-    onHideSmalrubyConsole: () => hideSmalrubyConsole(dispatch),
+    onHideSmalrubyConsole: (options) => hideSmalrubyConsole(dispatch, options),
     onHideDefaultSmalrubyConsole: () => hideDefaultSmalrubyConsoleForKoshien(dispatch),
 });
 

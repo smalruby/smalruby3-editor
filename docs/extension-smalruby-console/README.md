@@ -44,7 +44,8 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
 - 日本語タブはコンソールを既定にする（タブからは `src/lib/smalruby-console.js` の
   `showSmalrubyConsole(dispatch)` / `hideSmalrubyConsole(dispatch)` を呼ぶ）。人が隠したこと（ボタン・
   ［ステージにもどる］）は Redux の `hiddenByUser` に残り、`showSmalrubyConsole` はそれを上書きしない
-  （コードタブから戻っても隠したまま）。`hideSmalrubyConsole`（ルビータブ）はこれを忘れる。
+  （コードタブから戻っても隠したまま）。`hideSmalrubyConsole`（ルビータブ）はこれを忘れる。ただし甲子園の練習ゲームを右の列に出すときは、
+  ルビータブも練習ゲームのタブの 1 つなので、コンソールは隠すが `hiddenByUser` は残す（`keepHiddenByUser`。人が閉じたコンソールは、ルビータブを通っても日本語タブで出さない）。
 - 日本語モードのあいだ（最後に開いた文字のタブが日本語タブ）は、ルビータブ以外のどのタブでもコンソールを既定にする
   （`shouldShowSmalrubyConsoleByDefault`）。そのため、コードタブのままブラウザを読み込み直しても、コンソールが出る。
   `hiddenByUser` は作品に保存しないので、読み込み直すと、人が隠していたコンソールもまた出る。

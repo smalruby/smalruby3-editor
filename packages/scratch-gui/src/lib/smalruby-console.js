@@ -94,11 +94,13 @@ const loadSmalrubyConsoleExtension = (vm) => {
 
 /**
  * Show the stage again in place of the console (the Ruby tab). The next Japanese tab
- * shows the console again, even if the user hid it.
+ * shows the console again, even if the user hid it, except with the koshien practice game (#4435).
  * @param {Function} dispatch - The Redux dispatch.
+ * @param {object} [options] - The options.
+ * @param {boolean} [options.keepHiddenByUser] - Keep that the user hid the console (`resetSmalrubyConsole`).
  */
-const hideSmalrubyConsole = (dispatch) => {
-    dispatch(resetSmalrubyConsole());
+const hideSmalrubyConsole = (dispatch, options) => {
+    dispatch(resetSmalrubyConsole(options));
 };
 
 /**
