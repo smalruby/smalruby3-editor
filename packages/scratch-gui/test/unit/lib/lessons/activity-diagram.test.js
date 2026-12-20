@@ -1262,7 +1262,7 @@ describe('wrapText (a comparison is not cut after its symbol)', () => {
         ]);
     });
 
-    test.each(['<', '>', '+', '-', '×', '÷', 'mod'])('never ends a line with "%s"', (symbol) => {
+    test.each(['=', '<', '>', '+', '-', '×', '÷', 'mod'])('never ends a line with "%s"', (symbol) => {
         for (let width = 30; width <= 200; width += 5) {
             const lines = wrapText(`[abcdefgh ${symbol} 12345]`, width, SMALL_FONT_SIZE);
             lines.forEach((line) => {
