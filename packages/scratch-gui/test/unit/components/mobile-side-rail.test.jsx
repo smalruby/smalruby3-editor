@@ -4,6 +4,7 @@ import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { MobileSideRailComponent } from '../../../src/components/mobile-side-rail/mobile-side-rail.jsx';
+import { isKeepingTrace } from '../../../src/lib/dncl/dncl-keep-trace.js';
 import {
     BLOCKS_TAB_INDEX,
     COSTUMES_TAB_INDEX,
@@ -80,6 +81,28 @@ describe('MobileSideRail', () => {
         expect(props.vm.stopAll).toHaveBeenCalledTimes(1);
         expect(props.onSetFullScreen).toHaveBeenCalledWith(false);
         expect(props.vm.greenFlag).not.toHaveBeenCalled();
+    });
+
+    test('clicking ⏹ after the program ended keeps the trace of the Japanese tab', () => {
+        const vm = { ...makeFakeVm(), runtime: {} };
+        const { getByTestId, props } = renderWithIntl({ vm, isFullScreen: true, isStarted: true, isRunning: false });
+        vm.stopAll.mockImplementation(() => {
+            expect(isKeepingTrace(vm.runtime)).toBe(true);
+        });
+        fireEvent.click(getByTestId('mobile-side-rail-play'));
+        expect(vm.stopAll).toHaveBeenCalledTimes(1);
+        expect(isKeepingTrace(vm.runtime)).toBe(false);
+        expect(props.onSetFullScreen).toHaveBeenCalledWith(false);
+    });
+
+    test('clicking ⏹ while the program runs stops it as the PC does (the trace is taken away)', () => {
+        const vm = { ...makeFakeVm(), runtime: {} };
+        const { getByTestId } = renderWithIntl({ vm, isFullScreen: true, isStarted: true, isRunning: true });
+        vm.stopAll.mockImplementation(() => {
+            expect(isKeepingTrace(vm.runtime)).toBe(false);
+        });
+        fireEvent.click(getByTestId('mobile-side-rail-play'));
+        expect(vm.stopAll).toHaveBeenCalledTimes(1);
     });
 
     test.each([
