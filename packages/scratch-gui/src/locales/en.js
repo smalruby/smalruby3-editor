@@ -234,9 +234,8 @@ export default {
     'gui.menuBar.classroomManagement': 'Class Management...',
     'gui.textbookLayout.handyFeatures': 'Try the handy features',
     'gui.textbookLayout.handyFeaturesLocked': 'You cannot turn this off while the backpack has something in it.',
-    'gui.japaneseTabLock.locked':
-        'You cannot switch to the Japanese mode now, because you used a command that the Japanese cannot write.',
-    'gui.japaneseTabLock.switchAnyway': 'Switch to the Japanese mode anyway',
+    'gui.japaneseTabLock.locked': 'You cannot use the Japanese tab now',
+    'gui.japaneseTabLock.switchAnyway': 'Use it anyway',
     'gui.textbookLayout.resetDisplayKeptForBackpack':
         'The look was not put back, because the backpack has something in it. Empty the backpack first.',
     'gui.textbookLayout.joinClassroom': 'Join a class...',

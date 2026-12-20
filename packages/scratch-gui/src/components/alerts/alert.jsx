@@ -137,7 +137,7 @@ const AlertComponent = ({
                     onClick={onSwitchToJapanese}
                 >
                     <FormattedMessage
-                        defaultMessage="Switch to the Japanese mode anyway"
+                        defaultMessage="Use it anyway"
                         description="Button to switch to the Japanese mode while the Japanese tab cannot be pressed"
                         id="gui.japaneseTabLock.switchAnyway"
                     />
