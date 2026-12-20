@@ -301,7 +301,6 @@ describe('Ruby to blocks: return values that no block can hold (issues #1557, #1
         ['a hash', '{a: 1}'],
         ['a constant', 'Foo'],
         ['a regular expression', '/a/'],
-        ['a string with #{...}', '"#{1}a"'],
     ])('%s written alone on a line', (_name, value) => {
         test('on the last line of a block body is an error', async () => {
             const { result, errors } = await convert(`when_flag_clicked do\n  move(10)\n  ${value}\nend\n`);

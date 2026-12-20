@@ -96,6 +96,7 @@ test/unit/*
 !test/unit/blocks_operators_regex.js
 !test/unit/runtime_extension_hat_shape.js
 !test/unit/extension_koshien.js
+!test/unit/extension_smalruby_ruby_split.js
 !test/unit/koshien_map_utils.js
 !test/unit/koshien_green_flag_hats.js
 !test/unit/koshien_mock_game.js

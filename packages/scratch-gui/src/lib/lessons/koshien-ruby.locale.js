@@ -3,7 +3,7 @@
 // キーの決まりは lessons.locale.js と同じ `gui.lessons.<course|lesson|challenge>.<id>.<field>`。
 // ブロックのコース（koshien.locale.js）と同じレッスンを、ルビータブで `koshien.*` を書いて進める。答えは見せず、ヒントだけ。
 // Ruby だけの書き方（文字列と数・to_s / to_i・0 から数える配列・length / push / delete_at / each）をヒントで説明する。
-// 式展開と split はスモウルビーの Ruby ではブロックにできないので、「本物の Ruby では書けるが、ルビータブではエラーになる」と伝える。
+// 式展開（"#{x}:#{y}"）と split もルビータブでブロックになる（#4461）ので、座標を作る・分けるのに使って教える。
 
 const C = 'gui.lessons.challenge.';
 const R = `${C}koshien-ruby-l0-readiness.`;
@@ -104,10 +104,11 @@ export const ja = {
         '" でかこむと文字列、かこまないと数だよ。"3" + "4" は文字列を並べて "34"、3 + 4 は足し算で 7。# から後ろはメモ（コメント）で、動かないよ。',
     [`${C}koshien-ruby-l3-join.step3`]:
         'koshien.player_x は数。数と文字列は + でつなげないので、to_s で文字列にしてからつなぐよ。(koshien.player_x + 1).to_s は、足してから文字列にするよ。',
-    [`${C}koshien-ruby-l3-join.step4`]: '5.times do 〜 end で、5 回くり返そう。下へ進むほうは、y に 1 を足すよ。',
+    [`${C}koshien-ruby-l3-join.step4`]:
+        '"#{x}:#{y}" と書くと、#{ } の中の値を文字列にして埋めこめるよ（式展開）。to_s も + もいらないよ。5.times do 〜 end で 5 回くり返そう。下へ進むほうは、y に 1 を足すよ。',
     [`${C}koshien-ruby-l3-join.step5`]: '緑の旗で動かそう。ゴールしたら「できた！」',
     [`${C}koshien-ruby-l3-join.debug1`]:
-        '本物の Ruby では "#{x}:#{y}" と書く式展開も使えるけど、ルビータブではブロックにできずエラーになるよ。to_s と + でつなごう。',
+        '式展開は、ブロックでは「つなぐ」のブロックになるよ。" で始まって " で終わっているか、#{ と } が組になっているかを確かめよう。',
     [`${C}koshien-ruby-l3-join.debug2`]:
         'パネルのログに、移動しようとした座標が出るよ。"41:2" のようになっていたら、+ 1 を文字列にしたあとで足していないかを見よう。',
     [`${C}koshien-ruby-l3-split.name`]: '座標を分けよう',
@@ -116,14 +117,14 @@ export const ja = {
     [`${C}koshien-ruby-l3-split.step1`]:
         '課題の説明と、アクティビティ図を理解しよう。until 〜 end は「〜まで繰り返す」だよ。',
     [`${C}koshien-ruby-l3-split.step2`]:
-        '文字列の [0] は 1 文字目だよ。Ruby は 0 から数えるので、ブロックの「1 番目の文字」は [0]、「3 番目の文字」は [2] になるよ。',
+        'koshien.goal.split(":") は、座標の文字列を ":" で分けて ["8", "9"] にするよ。Ruby は 0 から数えるので、x は [0]、y は [1] だよ。',
     [`${C}koshien-ruby-l3-split.step3`]:
-        'koshien.goal[0] は文字列の "8"。to_i で数の 8 にすると、数の koshien.player_x とくらべられるよ。"8" == 8 は、文字列と数なので同じにならないよ。',
+        'koshien.goal.split(":")[0] は文字列の "8"。to_i で数の 8 にすると、数の koshien.player_x とくらべられるよ。"8" == 8 は、文字列と数なので同じにならないよ。',
     [`${C}koshien-ruby-l3-split.step4`]:
-        'until の条件に、x とゴールの x をくらべる式を書こう。下へ進むほうは y と [2] をくらべるよ。',
+        'until の条件に、x とゴールの x をくらべる式を書こう。下へ進むほうは y と [1] をくらべるよ。',
     [`${C}koshien-ruby-l3-split.step5`]: '緑の旗で動かそう。ゴールしたら「できた！」',
     [`${C}koshien-ruby-l3-split.debug1`]:
-        '本物の Ruby では "8:9".split(":") で分けられるけど、ルビータブではブロックにできずエラーになるよ。[0] と to_i を使おう。',
+        'koshien.goal[0] だと 1 文字目なので、"10:3" の x が "1" になってしまうよ。split(":") で分けると、2 けたの座標でも x と y を取り出せるよ。',
     [`${C}koshien-ruby-l3-split.debug2`]:
         'くらべる両方が数かを確かめよう。ルビータブの練習ゲームでは to_i が無くても進むことがあるけど、本物の甲子園（「AIを試す」「AIを保存」）の Ruby では "8" と 8 が同じにならず、ゴールを通りすぎて止まらないよ。',
     [`${C}koshien-ruby-l3-position.name`]: '座標の命令を使おう',
@@ -293,7 +294,7 @@ export const ja = {
     [`${C}koshien-ruby-l11-final.debug1`]:
         'うまくいかないときは、練習設定でターン間隔を長くして、ログと変数・リストのモニターを、パネルの盤面と見比べよう。',
     [`${C}koshien-ruby-l11-final.debug2`]:
-        '保存した .rb のファイルは、ルビータブの Ruby と同じ形だよ。本物の Ruby で動くので、式展開や split も書けるけど、ルビータブに読みこむとエラーになるよ。',
+        '保存した .rb のファイルは、ルビータブの Ruby と同じ形だよ。本物の Ruby でそのまま動くよ。',
 };
 
 export const jaHira = {
@@ -392,10 +393,10 @@ export const jaHira = {
     [`${C}koshien-ruby-l3-join.step3`]:
         'koshien.player_x は かず。かずと もじれつは + で つなげないので、to_s で もじれつに してから つなぐよ。(koshien.player_x + 1).to_s は、たしてから もじれつに するよ。',
     [`${C}koshien-ruby-l3-join.step4`]:
-        '5.times do 〜 end で、5 かい くりかえそう。したへ すすむ ほうは、y に 1 を たすよ。',
+        '"#{x}:#{y}" と かくと、#{ } の なかの あたいを もじれつに して うめこめるよ（しきてんかい）。to_s も + も いらないよ。5.times do 〜 end で 5 かい くりかえそう。したへ すすむ ほうは、y に 1 を たすよ。',
     [`${C}koshien-ruby-l3-join.step5`]: 'みどりのはたで うごかそう。ゴールしたら「できた！」',
     [`${C}koshien-ruby-l3-join.debug1`]:
-        'ほんものの Ruby では "#{x}:#{y}" と かく しきてんかいも つかえるけど、ルビータブでは ブロックに できず エラーに なるよ。to_s と + で つなごう。',
+        'しきてんかいは、ブロックでは「つなぐ」の ブロックに なるよ。" で はじまって " で おわって いるか、#{ と } が くみに なって いるかを たしかめよう。',
     [`${C}koshien-ruby-l3-join.debug2`]:
         'パネルの ログに、いどうしようと した ざひょうが でるよ。"41:2" のように なって いたら、+ 1 を もじれつに した あとで たして いないかを みよう。',
     [`${C}koshien-ruby-l3-split.name`]: 'ざひょうを わけよう',
@@ -404,14 +405,14 @@ export const jaHira = {
     [`${C}koshien-ruby-l3-split.step1`]:
         'かだいの せつめいと、アクティビティずを りかいしよう。until 〜 end は「〜まで くりかえす」だよ。',
     [`${C}koshien-ruby-l3-split.step2`]:
-        'もじれつの [0] は 1 もじめだよ。Ruby は 0 から かぞえるので、ブロックの「1 ばんめの もじ」は [0]、「3 ばんめの もじ」は [2] に なるよ。',
+        'koshien.goal.split(":") は、ざひょうの もじれつを ":" で わけて ["8", "9"] に するよ。Ruby は 0 から かぞえるので、x は [0]、y は [1] だよ。',
     [`${C}koshien-ruby-l3-split.step3`]:
-        'koshien.goal[0] は もじれつの "8"。to_i で かずの 8 に すると、かずの koshien.player_x と くらべられるよ。"8" == 8 は、もじれつと かずなので おなじに ならないよ。',
+        'koshien.goal.split(":")[0] は もじれつの "8"。to_i で かずの 8 に すると、かずの koshien.player_x と くらべられるよ。"8" == 8 は、もじれつと かずなので おなじに ならないよ。',
     [`${C}koshien-ruby-l3-split.step4`]:
-        'until の じょうけんに、x と ゴールの x を くらべる しきを かこう。したへ すすむ ほうは y と [2] を くらべるよ。',
+        'until の じょうけんに、x と ゴールの x を くらべる しきを かこう。したへ すすむ ほうは y と [1] を くらべるよ。',
     [`${C}koshien-ruby-l3-split.step5`]: 'みどりのはたで うごかそう。ゴールしたら「できた！」',
     [`${C}koshien-ruby-l3-split.debug1`]:
-        'ほんものの Ruby では "8:9".split(":") で わけられるけど、ルビータブでは ブロックに できず エラーに なるよ。[0] と to_i を つかおう。',
+        'koshien.goal[0] だと 1 もじめなので、"10:3" の x が "1" に なって しまうよ。split(":") で わけると、2 けたの ざひょうでも x と y を とりだせるよ。',
     [`${C}koshien-ruby-l3-split.debug2`]:
         'くらべる りょうほうが かずかを たしかめよう。ルビータブの れんしゅうゲームでは to_i が なくても すすむ ことが あるけど、ほんものの こうしえん（「AIをためす」「AIをほぞん」）の Ruby では "8" と 8 が おなじに ならず、ゴールを とおりすぎて とまらないよ。',
     [`${C}koshien-ruby-l3-position.name`]: 'ざひょうの めいれいを つかおう',
@@ -578,7 +579,7 @@ export const jaHira = {
     [`${C}koshien-ruby-l11-final.debug1`]:
         'うまく いかない ときは、れんしゅうせっていで ターンかんかくを ながく して、ログと へんすう・リストの モニターを、パネルの ばんめんと みくらべよう。',
     [`${C}koshien-ruby-l11-final.debug2`]:
-        'ほぞんした .rb の ファイルは、ルビータブの Ruby と おなじ かただよ。ほんものの Ruby で うごくので、しきてんかいや split も かけるけど、ルビータブに よみこむと エラーに なるよ。',
+        'ほぞんした .rb の ファイルは、ルビータブの Ruby と おなじ かただよ。ほんものの Ruby で そのまま うごくよ。',
 };
 
 export const en = {
@@ -675,10 +676,11 @@ export const en = {
         'In " it is text, without " it is a number. "3" + "4" joins text into "34", and 3 + 4 adds to 7. After # is a note (a comment) that does not run.',
     [`${C}koshien-ruby-l3-join.step3`]:
         'koshien.player_x is a number. + cannot join a number and text, so make it text with to_s first. (koshien.player_x + 1).to_s adds, then makes text.',
-    [`${C}koshien-ruby-l3-join.step4`]: 'Repeat 5 times with 5.times do ... end. Going down adds 1 to y.',
+    [`${C}koshien-ruby-l3-join.step4`]:
+        '"#{x}:#{y}" puts the values in #{ } into the text (interpolation): no to_s or + needed. Repeat 5 times with 5.times do ... end. Going down adds 1 to y.',
     [`${C}koshien-ruby-l3-join.step5`]: 'Run it with the green flag. Reach the goal and it is done!',
     [`${C}koshien-ruby-l3-join.debug1`]:
-        'Real Ruby can also write "#{x}:#{y}" (interpolation), but the Ruby tab cannot make it blocks and shows an error. Join with to_s and +.',
+        'Interpolation becomes the "join" blocks. Check that the text starts and ends with ", and that each #{ has its }.',
     [`${C}koshien-ruby-l3-join.debug2`]:
         'The log shows the position you tried to move to. If it is like "41:2", check that you add 1 before making it text.',
     [`${C}koshien-ruby-l3-split.name`]: 'Split a position',
@@ -686,14 +688,14 @@ export const en = {
         'Take x and y out of the goal "8:9". Go right until your x is the x of the goal, then down until your y is the y of the goal',
     [`${C}koshien-ruby-l3-split.step1`]: 'Read the task and the activity diagram. until ... end is "repeat until".',
     [`${C}koshien-ruby-l3-split.step2`]:
-        '[0] of text is the 1st letter. Ruby counts from 0, so "letter 1" of the blocks is [0], and "letter 3" is [2].',
+        'koshien.goal.split(":") splits the position at ":" into ["8", "9"]. Ruby counts from 0, so x is [0] and y is [1].',
     [`${C}koshien-ruby-l3-split.step3`]:
-        'koshien.goal[0] is the text "8". to_i makes it the number 8, so you can compare it with the number koshien.player_x. "8" == 8 is not true: one is text, one is a number.',
+        'koshien.goal.split(":")[0] is the text "8". to_i makes it the number 8, so you can compare it with the number koshien.player_x. "8" == 8 is not true: one is text, one is a number.',
     [`${C}koshien-ruby-l3-split.step4`]:
-        'Write the comparison of your x and the x of the goal in until. Going down compares y and [2].',
+        'Write the comparison of your x and the x of the goal in until. Going down compares y and [1].',
     [`${C}koshien-ruby-l3-split.step5`]: 'Run it with the green flag. Reach the goal and it is done!',
     [`${C}koshien-ruby-l3-split.debug1`]:
-        'Real Ruby can split with "8:9".split(":"), but the Ruby tab cannot make it blocks and shows an error. Use [0] and to_i.',
+        'koshien.goal[0] is the 1st letter, so x of "10:3" would be "1". split(":") takes x and y out of a position with 2 digits too.',
     [`${C}koshien-ruby-l3-split.debug2`]:
         'Check that both sides are numbers. The practice game in the Ruby tab may go on without to_i, but in the Ruby of the real Koshien ("Try AI" and "Save AI") "8" and 8 are never the same, and you pass the goal and do not stop.',
     [`${C}koshien-ruby-l3-position.name`]: 'Use the position commands',
@@ -856,5 +858,5 @@ export const en = {
     [`${C}koshien-ruby-l11-final.debug1`]:
         'If it does not work, make the turn interval longer in the practice settings and compare the log and the monitors with the board of the panel.',
     [`${C}koshien-ruby-l11-final.debug2`]:
-        'The saved .rb file is the same Ruby as the Ruby tab. Real Ruby runs it, so you could write interpolation or split there, but the Ruby tab shows an error when you load it.',
+        'The saved .rb file is the same Ruby as the Ruby tab. Real Ruby runs it as it is.',
 };

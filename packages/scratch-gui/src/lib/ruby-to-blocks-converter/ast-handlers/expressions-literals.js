@@ -19,6 +19,72 @@ const ExpressionsLiterals = {
         return new Primitive('str', node.unescaped.value, node);
     },
 
+    /**
+     * A string with `#{...}` (`"#{x}:#{y}"`) is "join" blocks nested to the right: join(x, join(":", y)).
+     * Each join of the chain is marked `@ruby:interpolation`, so the generator writes the interpolation
+     * back instead of `x + (":" + y)` (which is not the same Ruby when x is a number). One value alone
+     * (`"#{x}"`) is join(x, ""). A part of `#{...}` must be one value: two statements (`#{a; b}`) or a
+     * command are the wrong instruction of the statement (P17).
+     * @param {object} node - The InterpolatedStringNode.
+     * @returns {object|Primitive} The outer join block, or a string when no part is `#{...}`.
+     */
+    visitInterpolatedStringNode(node) {
+        const parts = [];
+        const pushText = (value) => {
+            const last = parts[parts.length - 1];
+            if (last && typeof last.text === 'string') {
+                last.text += value;
+            } else {
+                parts.push({ text: value });
+            }
+        };
+        node.parts.forEach((part) => {
+            const type = nodeTypeName(part);
+            if (type === 'StringNode') {
+                pushText(part.unescaped.value);
+                return;
+            }
+            let value;
+            if (type === 'EmbeddedStatementsNode') {
+                const statements = part.statements ? part.statements.body : [];
+                if (statements.length === 0) return;
+                if (statements.length !== 1) throw this._wrongInstructionError(node);
+                value = this.visit(statements[0]);
+            } else if (type === 'EmbeddedVariableNode') {
+                value = this.visit(part.variable);
+            } else {
+                throw this._wrongInstructionError(node);
+            }
+            if (Array.isArray(value) || !this._isNumberOrStringOrBlock(value)) {
+                throw this._wrongInstructionError(node);
+            }
+            // A number is a part of the text: `"#{1}"` is the string "1".
+            if (this._isNumber(value)) {
+                pushText(String(this._isPrimitive(value) ? value.value : value));
+                return;
+            }
+            parts.push({ value });
+        });
+        if (parts.every((part) => typeof part.text === 'string')) {
+            return new Primitive('str', parts.length > 0 ? parts[0].text : '', node);
+        }
+        const valueOf = (part) =>
+            typeof part.text === 'string' ? new Primitive('str', part.text, node) : part.value;
+        // The last part goes alone into STRING2 of the last join: "a#{x}" is join("a", x), not join("a", join(x, "")).
+        // One value alone is join(x, "").
+        if (parts.length === 1) parts.push({ text: '' });
+        const makeChain = (index) => {
+            if (index === parts.length - 1) return valueOf(parts[index]);
+            const block = this._createBlock('operator_join', 'value');
+            block.node = node;
+            this._addTextInput(block, 'STRING1', valueOf(parts[index]), '');
+            this._addTextInput(block, 'STRING2', makeChain(index + 1), '');
+            block.comment = this._createComment('@ruby:interpolation', block.id);
+            return block;
+        };
+        return makeChain(0);
+    },
+
     visitIntegerNode(node) {
         return new Primitive('int', node.value, node);
     },
