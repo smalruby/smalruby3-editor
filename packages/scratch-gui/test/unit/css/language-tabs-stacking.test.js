@@ -43,7 +43,15 @@ describe('the stacking of the Ruby tab and the Japanese tab', () => {
     });
 
     test('the Ruby tab keeps no z-index (raising it would change the look of the Sounds tab)', () => {
-        expect(declarationsOf('components/gui/language-tabs.css', '.ruby-tab')['z-index']).toBeUndefined();
+        expect(declarationsOf('components/gui/gui.css', '.tab:nth-of-type(4)')['z-index']).toBeUndefined();
         expect(declarationsOf('components/gui/language-tabs.css', '.ruby-tab-selected')['z-index']).toBeUndefined();
+    });
+
+    test('the selected tab, the Japanese tab too, is brought above the other tabs', () => {
+        // `.tab.is-selected` is more specific than `.japanese-tab`, so it wins when the Japanese tab is selected
+        expect(Number(declarationsOf('components/gui/gui.css', '.tab.is-selected')['z-index'])).toBeGreaterThan(3);
+        expect(
+            declarationsOf('components/gui/language-tabs.css', '.japanese-tab-selected')['z-index'],
+        ).toBeUndefined();
     });
 });
