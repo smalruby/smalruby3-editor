@@ -1,6 +1,8 @@
 const ArgumentType = require('../../extension-support/argument-type');
 const BlockType = require('../../extension-support/block-type');
 const Cast = require('../../util/cast');
+const Variable = require('../../engine/variable');
+const { histogramData, seriesData } = require('./chart-data');
 let formatMessage = require('format-message');
 const translations = require('./translations.json');
 const blockIconURI = require('./console-icon-uri');
@@ -12,6 +14,17 @@ const blockIconURI = require('./console-icon-uri');
  * @type {string}
  */
 const PRINT_EVENT = 'SMALRUBY_CONSOLE_PRINT';
+
+/**
+ * The event the console emits for each chart it draws (`runtime.emit(CHART_EVENT, chart)`):
+ * the data of `chart-data.js` with `type` (`histogram`, `line` or `bar`) and `name` (the list).
+ * The GUI draws it as a row of the console, which is not saved either.
+ * @type {string}
+ */
+const CHART_EVENT = 'SMALRUBY_CONSOLE_CHART';
+
+/** The charts of the chart menu that need no more than the list (the first is the default). */
+const CHART_TYPES = ['line', 'bar'];
 
 /**
  * The full-width characters the IME types for a number, and their half-width ones
@@ -80,6 +93,10 @@ class SmalrubyConsoleBlocks {
 
     static get PRINT_EVENT() {
         return PRINT_EVENT;
+    }
+
+    static get CHART_EVENT() {
+        return CHART_EVENT;
     }
 
     /**
@@ -219,12 +236,111 @@ class SmalrubyConsoleBlocks {
                     },
                     disableMonitor: true,
                 },
+                '---',
+                {
+                    opcode: 'histogram',
+                    blockType: BlockType.COMMAND,
+                    text: formatMessage({
+                        id: 'smalrubyConsole.histogram',
+                        default: 'show frequency distribution of [LIST_NAME] (class width [WIDTH])',
+                        description: 'draw the frequency distribution of a list in the console',
+                    }),
+                    arguments: {
+                        LIST_NAME: { type: ArgumentType.STRING, menu: 'listNames', defaultValue: ' ' },
+                        WIDTH: { type: ArgumentType.NUMBER, defaultValue: 1 },
+                    },
+                },
+                {
+                    opcode: 'chart',
+                    blockType: BlockType.COMMAND,
+                    text: formatMessage({
+                        id: 'smalrubyConsole.chart',
+                        default: 'show [LIST_NAME] as [CHART]',
+                        description: 'draw the values of a list as a chart (line or bar) in the console',
+                    }),
+                    arguments: {
+                        LIST_NAME: { type: ArgumentType.STRING, menu: 'listNames', defaultValue: ' ' },
+                        CHART: { type: ArgumentType.STRING, menu: 'chartTypes', defaultValue: CHART_TYPES[0] },
+                    },
+                },
             ],
             menus: {
+                listNames: {
+                    acceptReporters: false,
+                    items: 'getListNamesMenuItems',
+                },
+                chartTypes: {
+                    acceptReporters: false,
+                    items: [
+                        {
+                            text: formatMessage({
+                                id: 'smalrubyConsole.chartTypes.line',
+                                default: 'line chart',
+                                description: 'the line chart of the chart menu',
+                            }),
+                            value: 'line',
+                        },
+                        {
+                            text: formatMessage({
+                                id: 'smalrubyConsole.chartTypes.bar',
+                                default: 'bar chart',
+                                description: 'the bar chart of the chart menu',
+                            }),
+                            value: 'bar',
+                        },
+                    ],
+                },
                 lists: { acceptReporters: false, items: 'getListMenu' },
             },
             translationMap: translations,
         };
+    }
+
+    /**
+     * The names of the lists the editing sprite can use (its own and the stage's), for the
+     * list menu of the chart blocks. A blank item when there is none.
+     * @returns {Array<string>} The names.
+     */
+    getListNamesMenuItems() {
+        const target = this.runtime.getEditingTarget && this.runtime.getEditingTarget();
+        const names = target ? target.getAllVariableNamesInScopeByType(Variable.LIST_TYPE) : [];
+        return names.length > 0 ? names : [' '];
+    }
+
+    /**
+     * The values of a list by its name (the sprite's, then the stage's), [] when there is none.
+     * @param {string} name - The name of the list.
+     * @param {object} util - The block utility.
+     * @returns {Array} The values.
+     */
+    _listValues(name, util) {
+        const target = util && util.target;
+        if (!target || typeof target.lookupVariableByNameAndType !== 'function') return [];
+        const list = target.lookupVariableByNameAndType(Cast.toString(name), Variable.LIST_TYPE);
+        return list && Array.isArray(list.value) ? list.value : [];
+    }
+
+    /**
+     * Draw the frequency distribution of a list in the console (`console.histogram(@a, 1)`).
+     * @param {object} args - The arguments (`LIST_NAME`, `WIDTH`).
+     * @param {object} util - The block utility.
+     */
+    histogram(args, util) {
+        const name = Cast.toString(args.LIST_NAME);
+        const data = histogramData(this._listValues(name, util), args.WIDTH);
+        this.runtime.emit(CHART_EVENT, { type: 'histogram', name, ...data });
+    }
+
+    /**
+     * Draw the values of a list in their order as a line or bar chart in the console
+     * (`console.line_chart(@a)` / `console.bar_chart(@a)`).
+     * @param {object} args - The arguments (`LIST_NAME`, `CHART`).
+     * @param {object} util - The block utility.
+     */
+    chart(args, util) {
+        const name = Cast.toString(args.LIST_NAME);
+        const type = CHART_TYPES.includes(args.CHART) ? args.CHART : CHART_TYPES[0];
+        this.runtime.emit(CHART_EVENT, { type, name, ...seriesData(this._listValues(name, util)) });
     }
 
     /**

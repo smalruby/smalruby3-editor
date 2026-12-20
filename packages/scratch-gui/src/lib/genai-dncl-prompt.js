@@ -67,6 +67,18 @@ const BUILTIN_EXAMPLES = {
     切り上げ: { note: '切り上げ', code: '表示する(切り上げ(2.1))' },
     絶対値: { note: '絶対値', code: '表示する(絶対値(-5))' },
     平方根: { note: '平方根', code: '表示する(平方根(9))' },
+    度数分布を表示する: {
+        note: '度数分布（配列の値の度数分布をコンソールに描く。2 つめは階級の幅）',
+        code: 'Kekka = [2, 3, 3, 5]\n度数分布を表示する(Kekka, 1)',
+    },
+    折れ線グラフを表示する: {
+        note: '折れ線グラフ（配列の値を順に結んでコンソールに描く）',
+        code: 'Kion = [12, 15, 14]\n折れ線グラフを表示する(Kion)',
+    },
+    棒グラフを表示する: {
+        note: '棒グラフ（配列の値を順に並べてコンソールに描く）',
+        code: 'Kion = [12, 15, 14]\n棒グラフを表示する(Kion)',
+    },
 };
 
 const DNCL_COMMAND_EXAMPLES = [...SYNTAX_EXAMPLES, ...DNCL_BUILTIN_NAMES.map((name) => BUILTIN_EXAMPLES[name])];

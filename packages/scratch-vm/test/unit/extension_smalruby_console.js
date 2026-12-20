@@ -14,7 +14,7 @@ test('getInfo has the blocks of the console', (t) => {
     const info = blocks.getInfo();
     t.equal(info.id, 'smalrubyConsole');
     t.same(
-        info.blocks.map((b) => [b.opcode, b.blockType]),
+        info.blocks.filter((b) => typeof b === 'object').map((b) => [b.opcode, b.blockType]),
         [
             ['print', 'command'],
             ['input', 'reporter'],
@@ -23,6 +23,8 @@ test('getInfo has the blocks of the console', (t) => {
             ['tableItem', 'reporter'],
             ['setTableItem', 'command'],
             ['tableColumns', 'reporter'],
+            ['histogram', 'command'],
+            ['chart', 'command'],
         ],
     );
     t.ok(info.translationMap.ja);

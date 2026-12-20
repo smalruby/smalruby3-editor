@@ -60,6 +60,9 @@ const PALETTE = {
     smalrubyConsole_tableItem: '@L = [[0, 0, 0]]\n@a = @L[1][2]',
     smalrubyConsole_setTableItem: '@L = [[0, 0, 0]]\n@L[1][2] = 5',
     smalrubyConsole_tableColumns: '@L = [[0, 0, 0]]\n@a = @L[0].length',
+    // The chart blocks name the list (a menu of the list names) (#3694).
+    smalrubyConsole_histogram: '@L = [1, 2]\nconsole.histogram(@L, 1)',
+    smalrubyConsole_chart: '@L = [1, 2]\nconsole.line_chart(@L)',
     data_variable: 'console.puts(@a)',
     data_setvariableto: '@a = 1',
     data_changevariableby: '@a += 1',
@@ -137,10 +140,12 @@ const dynamicPaletteOpcodes = () => {
 };
 
 // The console category is shown whole in the Japanese mode (make-toolbox-xml), so its blocks are
-// the ones of the extension: a new console block has to be added to the table too.
+// the ones of the extension: a new console block has to be added to the table too. The separators
+// of the blocks ('---') are not blocks.
 const CONSOLE_OPCODES = new SmalrubyConsoleExtension()
     .getInfo()
-    .blocks.map((block) => `smalrubyConsole_${block.opcode}`);
+    .blocks.filter((block) => typeof block === 'object')
+    .map((block) => `smalrubyConsole_${block.opcode}`);
 
 /**
  * Ruby → blocks → Ruby, as the code tab does.

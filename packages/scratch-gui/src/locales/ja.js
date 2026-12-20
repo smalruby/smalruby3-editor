@@ -2814,6 +2814,12 @@ export default {
     'gui.smalrubyConsole.warning': '注意',
     'gui.smalrubyConsole.warningCount': '（{count} 回）',
     'gui.smalrubyConsole.goToLine': '{label} の行へ移る',
+    'gui.smalrubyConsole.chart.histogram': '{name} の度数分布（{count} 個・階級の幅 {width}）',
+    'gui.smalrubyConsole.chart.line': '{name} の折れ線グラフ（{count} 個）',
+    'gui.smalrubyConsole.chart.bar': '{name} の棒グラフ（{count} 個）',
+    'gui.smalrubyConsole.chart.skipped': '数でない値 {count} 個は数えていません。',
+    'gui.smalrubyConsole.chart.thinned': 'リストが長いので、{step} 個ごとに描いています。',
+    'gui.smalrubyConsole.chart.empty': '描ける数がありません。',
     'gui.dnclRuntimeWarning.indexOutOfRange':
         '{expression}: 添字 {index} は範囲の外です。{kind, select, string {{name} は {length} 文字なので、} other {{name} は要素が {length} 個なので、}}{empty, select, yes {使える添字はありません。} other {添字は {first} から {last} までです。}}{operation, select, read {{kind, select, string {空の文字} other {空の値}}として続けます。} other {何もせずに続けます。}}',
     'gui.dnclRuntimeWarning.indexNotInteger':

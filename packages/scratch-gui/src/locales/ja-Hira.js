@@ -2882,6 +2882,12 @@ export default {
     'gui.smalrubyConsole.warning': 'ちゅうい',
     'gui.smalrubyConsole.warningCount': '（{count} かい）',
     'gui.smalrubyConsole.goToLine': '{label} のぎょうへ うつる',
+    'gui.smalrubyConsole.chart.histogram': '{name} のどすうぶんぷ（{count} こ・かいきゅうのはば {width}）',
+    'gui.smalrubyConsole.chart.line': '{name} のおれせんグラフ（{count} こ）',
+    'gui.smalrubyConsole.chart.bar': '{name} のぼうグラフ（{count} こ）',
+    'gui.smalrubyConsole.chart.skipped': 'かずでない あたい {count} こは かぞえていません。',
+    'gui.smalrubyConsole.chart.thinned': 'リストが ながいので、{step} こごとに かいています。',
+    'gui.smalrubyConsole.chart.empty': 'かける かずが ありません。',
     'gui.dnclRuntimeWarning.indexOutOfRange':
         '{expression}: そえじ {index} は はんいの そとです。{kind, select, string {{name} は {length} もじなので、} other {{name} は ようそが {length} こなので、}}{empty, select, yes {つかえる そえじは ありません。} other {そえじは {first} から {last} までです。}}{operation, select, read {{kind, select, string {からの もじ} other {からの あたい}}として つづけます。} other {なにも せずに つづけます。}}',
     'gui.dnclRuntimeWarning.indexNotInteger':
