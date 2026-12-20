@@ -76,7 +76,13 @@ const MenuItem = ({
     'data-testid': dataTestId,
     // === Smalruby: End of menu item data-testid ===
     expanded = false,
-    onClick
+    onClick,
+    // === Smalruby: Start of menu item disabled attributes ===
+    // A disabled item puts the reason (title) and aria-disabled on the <li> itself, so the
+    // tooltip shows on the whole item, including its side padding.
+    title,
+    'aria-disabled': ariaDisabled
+    // === Smalruby: End of menu item disabled attributes ===
 }) => {
     // === Smalruby: Start of menu item analytics ===
     const teacherLoggedIn = React.useContext(MenuItemAnalyticsContext);
@@ -97,6 +103,10 @@ const MenuItem = ({
         // === Smalruby: Start of menu item data-testid ===
         data-testid={dataTestId}
         // === Smalruby: End of menu item data-testid ===
+        // === Smalruby: Start of menu item disabled attributes ===
+        title={title}
+        aria-disabled={ariaDisabled}
+        // === Smalruby: End of menu item disabled attributes ===
         // === Smalruby: Start of menu item analytics ===
         onClick={handleClick}
         // === Smalruby: End of menu item analytics ===
@@ -116,7 +126,11 @@ MenuItem.propTypes = {
     'data-testid': PropTypes.string,
     // === Smalruby: End of menu item data-testid ===
     expanded: PropTypes.bool,
-    onClick: PropTypes.func
+    onClick: PropTypes.func,
+    // === Smalruby: Start of menu item disabled attributes ===
+    title: PropTypes.string,
+    'aria-disabled': PropTypes.bool
+    // === Smalruby: End of menu item disabled attributes ===
 };
 
 
