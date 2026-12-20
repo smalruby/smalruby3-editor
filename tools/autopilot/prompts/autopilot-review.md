@@ -189,6 +189,9 @@ console.log(learnedRuleFilesFor(files).join("\n"));
     `Closes #` / `Fixes #` がある（`Refs #` にする）／**非互換な変更**（ルート・フィールド・
     リソースの削除や改名、必須化、レスポンス形の変更、既存リソースの置き換え）を含む
   - Issue が `🧱 infra` でないのに `infra/**` を変えている（infra の sub-issue に分ける）
+- **設定で、利用者が作ったものを見えなくしない**（`.claude/rules/user-content-settings.md`）: diff が設定の入・切・既定の値・
+  まとめて戻す操作で何かを隠す・出さないようにしているのに、利用者が作ったもの（作品・バックパックの中身など）が残っているときに
+  切にできないようにする扱い（押せない形とツールチップ）が無ければ **[Must]**。
 - **状態をその場で書き換える変更の影響**（`.claude/rules/state-change-impact.md`）: diff が既にある状態
   （DynamoDB の行・属性、localStorage、Redux など）に印を足す・書きかえる・消すなら、その状態を読み書きする所を
   自分でも grep し、PR 本文（か Issue）に**影響の表**（場所・読む / 書く属性・変わるか）と、値がいつ消えるか・残るかがあるかを見る。
