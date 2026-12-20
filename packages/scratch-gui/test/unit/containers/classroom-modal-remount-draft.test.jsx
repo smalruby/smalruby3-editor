@@ -219,4 +219,51 @@ describe('ClassroomModal keeps what the student was entering through a remount (
         expect(mockProps.phase).toBe('student-join');
         expect(store.getState().scratchGui.classroom.studentSeatDraft).toBeNull();
     });
+
+    // While the seat selection is looked up again, the join screen (with the code) is not shown (#4365).
+    test('while the seat selection is looked up again, the join screen is not shown', async () => {
+        mockLookupClassroom.mockResolvedValue(lookup());
+        const store = makeStore();
+        const first = renderModal(store);
+        await act(async () => {
+            await mockProps.onJoinWithCode('abc123');
+        });
+        act(() => mockProps.onSelectSeat(5));
+        first.unmount();
+        let answer;
+        mockLookupClassroom.mockReturnValue(
+            new Promise((resolve) => {
+                answer = resolve;
+            }),
+        );
+        renderModal(store);
+        expect(mockProps.phase).toBe('student-join');
+        expect(mockProps.restoringSeatSelection).toBe(true);
+        await act(async () => {
+            answer(lookup());
+        });
+        await flush();
+        expect(mockProps.phase).toBe('student-seat');
+        expect(mockProps.selectedSeat).toBe(5);
+        expect(mockProps.restoringSeatSelection).toBe(false);
+    });
+
+    test('a failed look-up again shows the join screen with its error', async () => {
+        mockLookupClassroom.mockRejectedValue(new Error('network'));
+        const store = makeStore({ studentSeatDraft: { joinCode: 'abc123', selectedSeat: 5 } });
+        renderModal(store);
+        expect(mockProps.restoringSeatSelection).toBe(true);
+        await flush();
+        expect(mockProps.phase).toBe('student-join');
+        expect(mockProps.restoringSeatSelection).toBe(false);
+        expect(mockProps.error).toBeTruthy();
+    });
+
+    test('a remount with only the join code typed so far is not a look-up again', async () => {
+        const store = makeStore({ studentJoinCodeDraft: 'ab3' });
+        renderModal(store);
+        expect(mockProps.restoringSeatSelection).toBe(false);
+        await flush();
+        expect(mockProps.restoringSeatSelection).toBe(false);
+    });
 });

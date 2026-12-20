@@ -178,3 +178,20 @@ describe('StudentJoinForm draft kept outside the form (#4144)', () => {
         expect(onCodeChange).toHaveBeenLastCalledWith('xyz789');
     });
 });
+
+// The form made again with the code typed so far (#4365): the student goes on typing where they
+// stopped. The input is centered, so a click in its middle would put the next letter in the middle.
+describe('StudentJoinForm made again with a code typed so far (#4365)', () => {
+    test('puts the focus on the input with the caret at the end', () => {
+        const { container } = renderForm({ initialCode: 'ab3' });
+        const input = getInput(container);
+        expect(document.activeElement).toBe(input);
+        expect(input.selectionStart).toBe(3);
+        expect(input.selectionEnd).toBe(3);
+    });
+
+    test('does not take the focus when nothing was typed', () => {
+        const { container } = renderForm();
+        expect(document.activeElement).not.toBe(getInput(container));
+    });
+});

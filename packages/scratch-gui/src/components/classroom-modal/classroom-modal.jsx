@@ -23,6 +23,7 @@ import {
 import { canSubmitAssignment } from '../../lib/lessons/assignment-progress.js';
 import { activeNow } from '../../lib/lessons/lesson-analytics.js';
 import Box from '../box/box.jsx';
+import { LoadingWhole } from '../loading/loading.jsx';
 import styles from './classroom-modal.css';
 import ErrorDisplay from './error-display.jsx';
 import StudentAssignmentPanel from './student-assignment-panel.jsx';
@@ -52,10 +53,16 @@ const messages = defineMessages({
         description: 'Title for the classroom modal',
         id: 'gui.classroom.title',
     },
+    restoringSeatSelection: {
+        defaultMessage: 'Loading...',
+        description: 'Loading indicator',
+        id: 'gui.classroom.loading',
+    },
 });
 
 const ClassroomModal = ({
     phase,
+    restoringSeatSelection,
     previousSeat,
     seatCount,
     takenSeats,
@@ -406,7 +413,14 @@ const ClassroomModal = ({
                 )}
 
                 {/* Phase: student-join */}
-                {phase === 'student-join' && (
+                {/* Made again on the seat selection (#4365): looked up again before the seat grid comes back. */}
+                {phase === 'student-join' && restoringSeatSelection && (
+                    <LoadingWhole
+                        label={<FormattedMessage {...messages.restoringSeatSelection} />}
+                        testId="classroom-seat-restoring"
+                    />
+                )}
+                {phase === 'student-join' && !restoringSeatSelection && (
                     <StudentJoinForm
                         error={error}
                         errorActionHandler={errorActionHandler}
@@ -715,6 +729,7 @@ ClassroomModal.propTypes = {
     onSelectTeacher: PropTypes.func,
     phase: PropTypes.string.isRequired,
     previousSeat: PropTypes.number,
+    restoringSeatSelection: PropTypes.bool,
     seatCount: PropTypes.number,
     selectedSeat: PropTypes.number,
     submitProgress: PropTypes.shape({
