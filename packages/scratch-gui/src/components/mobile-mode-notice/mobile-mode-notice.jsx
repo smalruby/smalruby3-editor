@@ -20,7 +20,7 @@ const DISMISS_STORAGE_KEY = 'smalruby:mobileModeNoticeDismissed';
  * お知らせが出ているあいだ body に付けるクラスと、お知らせの下端（+ すき間）の高さを入れる CSS 変数 (Issue #4130)。
  *
  * お知らせは fixed で画面の上に出るので、スマホの横向きではルビー（日本語）タブのツールバー
- * （実行・1 行ずつ・違反で停止）を覆って押せなくする。mobile-gui.css がこの 2 つを見て、
+ * （実行・1 行ずつ）を覆って押せなくする。mobile-gui.css がこの 2 つを見て、
  * お知らせが出ているあいだだけエディタの欄をお知らせの下へ下げる。
  */
 const NOTICE_OPEN_CLASS = 'smalruby-mobile-notice-open';

@@ -821,7 +821,7 @@ test/unit/components/*
 !test/unit/components/ruby-toolbar-auto-correct-switch.test.jsx
 !test/unit/components/ruby-toolbar-command-list.test.jsx
 !test/unit/components/ruby-toolbar-step.test.jsx
-!test/unit/components/ruby-toolbar-stop-on-violation.test.jsx
+!test/unit/components/ruby-toolbar-no-stop-switch.test.jsx
 !test/unit/components/command-list.test.jsx
 !test/unit/components/scanning-step-name-search.test.js
 !test/unit/components/student-join-form.test.js

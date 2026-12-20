@@ -21,67 +21,67 @@ const messages = defineMessages({
     indexOutOfRange: {
         id: 'gui.dnclRuntimeWarning.indexOutOfRange',
         defaultMessage:
-            '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length} characters,} other {{name} has {length} items,}} {empty, select, yes {so no index can be used.} other {so the index goes from {first} to {last}.}} {operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}',
+            '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length} characters,} other {{name} has {length} items,}} {empty, select, yes {so no index can be used.} other {so the index goes from {first} to {last}.}} {stopped, select, yes {It stopped here.} other {{operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}}}',
         description: 'A warning in the console when the index of a string or an array is out of range (check C1)',
     },
     indexNotInteger: {
         id: 'gui.dnclRuntimeWarning.indexNotInteger',
         defaultMessage:
-            '{expression}: the index {index} is {reason, select, notNumber {not a number. It is read as 0, and it goes on} other {not an integer. It goes on}} with the index {used}{reason, select, notNumber {} other {, rounded down}}.',
+            '{expression}: the index {index} is {stopped, select, yes {{reason, select, notNumber {not a number.} other {not an integer.}} It stopped here.} other {{reason, select, notNumber {not a number. It is read as 0, and it goes on} other {not an integer. It goes on}} with the index {used}{reason, select, notNumber {} other {, rounded down}}.}}',
         description:
             'A warning in the console when the index of a string or an array is not an integer, such as 1.5 or "x" (check C2)',
     },
     listLimit: {
         id: 'gui.dnclRuntimeWarning.listLimit',
         defaultMessage:
-            '{expression}: an array can have up to {limit} items. {name} already has {length} items, so {result, select, add {it goes on without adding.} item {it goes on without inserting.} other {it inserts and removes the last item.}}',
+            '{expression}: an array can have up to {limit} items. {name} already has {length} items{stopped, select, yes {. It stopped here.} other {, so {result, select, add {it goes on without adding.} item {it goes on without inserting.} other {it inserts and removes the last item.}}}}',
         description:
             'A warning in the console when an item is added to or inserted into an array that already has the most items (check C8)',
     },
     divisionByZero: {
         id: 'gui.dnclRuntimeWarning.divisionByZero',
         defaultMessage:
-            '{expression}: {operation, select, mod {the remainder of dividing by 0 cannot be found.} other {it cannot divide by 0.}} It goes on with {result} as the result.',
+            '{expression}: {operation, select, mod {the remainder of dividing by 0 cannot be found.} other {it cannot divide by 0.}} {stopped, select, yes {It stopped here.} other {It goes on with {result} as the result.}}',
         description: 'A warning in the console when a program divides by 0 with /, ÷ or ％ (check C3)',
     },
     textInCalculation: {
         id: 'gui.dnclRuntimeWarning.textInCalculation',
         defaultMessage:
-            '{expression}: {count, select, two {{first} and {second} are not numbers} other {{first} is not a number}}. It goes on, calculating with 0.',
+            '{expression}: {count, select, two {{first} and {second} are not numbers} other {{first} is not a number}}. {stopped, select, yes {It stopped here.} other {It goes on, calculating with 0.}}',
         description:
             'A warning in the console when a calculation (+, -, *, /, ％) gets a text that is not a number, such as "abc" - 1 (check C4)',
     },
     textToInteger: {
         id: 'gui.dnclRuntimeWarning.textToInteger',
         defaultMessage:
-            '{expression}: {source, select, input {the answer {value} cannot be read as an integer.} other {{value} is not a number.}} It goes on with 0.',
+            '{expression}: {source, select, input {the answer {value} cannot be read as an integer.} other {{value} is not a number.}} {stopped, select, yes {It stopped here.} other {It goes on with 0.}}',
         description:
             'A warning in the console when a text that is not a number is made an integer, with 整数(x) or 【整数を入力】 (check C5)',
     },
     sqrtOfNegative: {
         id: 'gui.dnclRuntimeWarning.sqrtOfNegative',
         defaultMessage:
-            '{expression}: the square root of the negative number {value} cannot be found. It goes on with {result}.',
+            '{expression}: the square root of the negative number {value} cannot be found. {stopped, select, yes {It stopped here.} other {It goes on with {result}.}}',
         description: 'A warning in the console when a program takes the square root of a negative number (check C6)',
     },
     randomBelowOne: {
         id: 'gui.dnclRuntimeWarning.randomBelowOne',
         defaultMessage:
-            '{expression}: the n of 乱数(n) must be an integer of 1 or more. As n is {n}, it goes on with {range, select, pair {-1 or 0} integer {an integer from {to} to 0} upper {a decimal from 0 to {to}} other {a decimal from {to} to 0}}.',
+            '{expression}: the n of 乱数(n) must be an integer of 1 or more. {stopped, select, yes {n is {n}. It stopped here.} other {As n is {n}, it goes on with {range, select, pair {-1 or 0} integer {an integer from {to} to 0} upper {a decimal from 0 to {to}} other {a decimal from {to} to 0}}.}}',
         description:
             'A warning in the console when the n of 乱数(n) (a random number) is not an integer of 1 or more (check C7)',
     },
     cloneLimit: {
         id: 'gui.dnclRuntimeWarning.cloneLimit',
         defaultMessage:
-            'There can be up to {limit} clones, and there are already {limit}. It goes on without making a clone.',
+            'There can be up to {limit} clones, and there are already {limit}. {stopped, select, yes {It stopped here.} other {It goes on without making a clone.}}',
         description:
             'A warning in the console when a block makes a clone with the most clones already (check C9). The Japanese mode cannot write the block, so the warning does not show it',
     },
     nameNotFound: {
         id: 'gui.dnclRuntimeWarning.nameNotFound',
         defaultMessage:
-            '{kind, select, message {No script receives the message {name}.} costume {There is no costume {name}.} backdrop {There is no backdrop {name}.} sound {There is no sound {name}.} other {There is no sprite {name}.}} {result, select, none {It goes on without doing anything.} other {It goes on with {value}.}}',
+            '{kind, select, message {No script receives the message {name}.} costume {There is no costume {name}.} backdrop {There is no backdrop {name}.} sound {There is no sound {name}.} other {There is no sprite {name}.}} {stopped, select, yes {It stopped here.} other {{result, select, none {It goes on without doing anything.} other {It goes on with {value}.}}}}',
         description:
             'A warning in the console when a costume, a backdrop, a sound or a sprite of a name is not there, or no script receives a message (check C10). The Japanese mode cannot write the block, so the warning does not show it',
     },
@@ -307,17 +307,21 @@ const describeViolation = (event, { indexBase = 0, blocks = null, comments = nul
  * The words of a warning, without the mark and the line number the console adds.
  * @param {object} described - What `describeViolation` gives.
  * @param {object} intl - The intl object of react-intl.
+ * @param {object} [options] - How to put it.
+ * @param {boolean} [options.stopped] - A run of the Japanese tab stopped at the warning (Issue #4432):
+ *     the words say it stopped there instead of how it goes on.
  * @returns {string} The words.
  */
-const runtimeWarningText = (described, intl) => {
-    if (described.withoutExpression) return intl.formatMessage(described.message, described.values);
+const runtimeWarningText = (described, intl, { stopped = false } = {}) => {
+    const values = { ...described.values, stopped: stopped ? 'yes' : 'no' };
+    if (described.withoutExpression) return intl.formatMessage(described.message, values);
     if (described.expression) {
         // A calculation: the warning tells it with its values, not with a name.
-        return intl.formatMessage(described.message, { ...described.values, expression: described.expression });
+        return intl.formatMessage(described.message, { ...values, expression: described.expression });
     }
     const name = described.name || intl.formatMessage(messages.aString);
     return intl.formatMessage(described.message, {
-        ...described.values,
+        ...values,
         name,
         expression: described.index === null ? name : `${name}[${described.index}]`,
     });

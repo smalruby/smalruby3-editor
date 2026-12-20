@@ -2877,25 +2877,25 @@ export default {
     'gui.smalrubyConsole.warningCount': '（{count} 回）',
     'gui.smalrubyConsole.goToLine': '{label} の行へ移る',
     'gui.dnclRuntimeWarning.indexOutOfRange':
-        '{expression}: 添字 {index} は範囲の外です。{kind, select, string {{name} は {length} 文字なので、} other {{name} は要素が {length} 個なので、}}{empty, select, yes {使える添字はありません。} other {添字は {first} から {last} までです。}}{operation, select, read {{kind, select, string {空の文字} other {空の値}}として続けます。} other {何もせずに続けます。}}',
+        '{expression}: 添字 {index} は範囲の外です。{kind, select, string {{name} は {length} 文字なので、} other {{name} は要素が {length} 個なので、}}{empty, select, yes {使える添字はありません。} other {添字は {first} から {last} までです。}}{stopped, select, yes {ここで止めました。} other {{operation, select, read {{kind, select, string {空の文字} other {空の値}}として続けます。} other {何もせずに続けます。}}}}',
     'gui.dnclRuntimeWarning.indexNotInteger':
-        '{expression}: 添字 {index} は{reason, select, notNumber {数ではありません。0 として読み、} other {整数ではありません。小数点より下を切り捨てて、}}添字 {used} として続けます。',
+        '{expression}: 添字 {index} は{reason, select, notNumber {数ではありません。} other {整数ではありません。}}{stopped, select, yes {ここで止めました。} other {{reason, select, notNumber {0 として読み、} other {小数点より下を切り捨てて、}}添字 {used} として続けます。}}',
     'gui.dnclRuntimeWarning.listLimit':
-        '{expression}: 配列の要素は {limit} 個までです。{name} はもう {length} 個なので、{result, select, add {追加せずに続けます。} item {挿入せずに続けます。} other {挿入して、最後の要素を消して続けます。}}',
+        '{expression}: 配列の要素は {limit} 個までです。{name} はもう {length} 個{stopped, select, yes {です。ここで止めました。} other {なので、{result, select, add {追加せずに続けます。} item {挿入せずに続けます。} other {挿入して、最後の要素を消して続けます。}}}}',
     'gui.dnclRuntimeWarning.divisionByZero':
-        '{expression}: {operation, select, mod {0 で割った余りは求められません。} other {0 で割ることはできません。}}結果を {result} として続けます。',
+        '{expression}: {operation, select, mod {0 で割った余りは求められません。} other {0 で割ることはできません。}}{stopped, select, yes {ここで止めました。} other {結果を {result} として続けます。}}',
     'gui.dnclRuntimeWarning.textInCalculation':
-        '{expression}: {count, select, two {{first} と {second} は} other {{first} は}}数ではありません。0 として計算して続けます。',
+        '{expression}: {count, select, two {{first} と {second} は} other {{first} は}}数ではありません。{stopped, select, yes {ここで止めました。} other {0 として計算して続けます。}}',
     'gui.dnclRuntimeWarning.textToInteger':
-        '{expression}: {source, select, input {入力された {value} は整数として読めません。} other {{value} は数ではありません。}}0 として続けます。',
+        '{expression}: {source, select, input {入力された {value} は整数として読めません。} other {{value} は数ではありません。}}{stopped, select, yes {ここで止めました。} other {0 として続けます。}}',
     'gui.dnclRuntimeWarning.sqrtOfNegative':
-        '{expression}: 負の数 {value} の平方根は求められません。{result} として続けます。',
+        '{expression}: 負の数 {value} の平方根は求められません。{stopped, select, yes {ここで止めました。} other {{result} として続けます。}}',
     'gui.dnclRuntimeWarning.randomBelowOne':
-        '{expression}: 乱数(n) の n は 1 以上の整数にします。n が {n} なので、{range, select, pair {-1 か 0 のどちらか} integer {{to} から 0 までのどれかの整数} upper {0 から {to} までの小数} other {{to} から 0 までの小数}}にして続けます。',
+        '{expression}: 乱数(n) の n は 1 以上の整数にします。n が {n} なので、{stopped, select, yes {ここで止めました。} other {{range, select, pair {-1 か 0 のどちらか} integer {{to} から 0 までのどれかの整数} upper {0 から {to} までの小数} other {{to} から 0 までの小数}}にして続けます。}}',
     'gui.dnclRuntimeWarning.cloneLimit':
-        'クローンは {limit} 個までです。もう {limit} 個あるので、クローンを作らずに続けます。',
+        'クローンは {limit} 個までです。もう {limit} 個あるので、{stopped, select, yes {ここで止めました。} other {クローンを作らずに続けます。}}',
     'gui.dnclRuntimeWarning.nameNotFound':
-        '{kind, select, message {メッセージ {name} を受け取るスクリプトがありません。} costume {コスチューム {name} はありません。} backdrop {背景 {name} はありません。} sound {音 {name} はありません。} other {スプライト {name} はありません。}}{result, select, none {何もせずに続けます。} other {{value} として続けます。}}',
+        '{kind, select, message {メッセージ {name} を受け取るスクリプトがありません。} costume {コスチューム {name} はありません。} backdrop {背景 {name} はありません。} sound {音 {name} はありません。} other {スプライト {name} はありません。}}{stopped, select, yes {ここで止めました。} other {{result, select, none {何もせずに続けます。} other {{value} として続けます。}}}}',
     'gui.dnclRuntimeWarning.aString': '文字列',
     'gui.rubyRuntimeWarning.indexOutOfRange':
         '{expression}: 添字 {index} は範囲の外です。{kind, select, string {{name} は {length} 文字なので、} other {{name} は要素が {length} 個なので、}}{empty, select, yes {使える添字はありません。} other {添字は {first} から {last} までです。}}{stopped, select, yes {ここで止めました。} other {{operation, select, read {{kind, select, string {空の文字} other {空の値}}として続けます。} other {何もせずに続けます。}}}}',
@@ -2955,7 +2955,7 @@ export default {
     'gui.rubyRuntimeWarning.rubyRandom':
         'Ruby では rand({n}) は {kind, select, decimal {0 以上 1 未満の小数になります。} zero {0 になります。} pair {0 か 1 の整数になります。} other {0 から {to} までの整数になります。}}',
     'gui.rubyRuntimeWarning.stoppedRubyGoesOn':
-        '止めたのは「違反で停止」がオンだからで、Ruby ではここで止まりません。',
+        '止めたのはルビーのタブで実行したからで、Ruby ではここで止まりません。',
     'gui.rubyRuntimeWarning.stoppedIndexError': 'IndexError は、Ruby の fetch で範囲の外を指したときの例外です。',
     'gui.japaneseRightColumn.program': '{name} のプログラム',
     'gui.japaneseRightColumn.stage': 'ステージ',
@@ -3105,8 +3105,6 @@ export default {
     'gui.rubyToolbar.stepTitle': '1 行だけ進めて止める',
     'gui.rubyToolbar.continueRun': 'つづける',
     'gui.rubyToolbar.continueRunTitle': '止めたところから続ける',
-    'gui.rubyToolbar.stopOnViolation': '違反で停止',
-    'gui.rubyToolbar.stopOnViolationTitle': 'ON: 違反したところで Ruby のように止めて、例外の名前と行を出す',
     'gui.rubyRuntimeStop.where': '（{stage, select, yes {ステージ} other {{sprite}}}・{line} 行）',
     'gui.commandList.title': '命令一覧',
     'gui.commandList.close': '命令一覧を閉じる',

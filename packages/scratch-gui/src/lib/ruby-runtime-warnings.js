@@ -203,9 +203,9 @@ const messages = defineMessages({
     },
     stoppedRubyGoesOn: {
         id: 'gui.rubyRuntimeWarning.stoppedRubyGoesOn',
-        defaultMessage: 'It stopped because "Stop on violation" is on: Ruby does not stop here.',
+        defaultMessage: 'It stopped because it was run on the Ruby tab: Ruby does not stop here.',
         description:
-            'Added to a runtime warning of the Ruby mode when the stop mode (Stop on violation) stopped the program where Ruby itself goes on',
+            'Added to a runtime warning of the Ruby mode when a run of the Ruby tab stopped the program at a violation where Ruby itself goes on',
     },
     stoppedIndexError: {
         id: 'gui.rubyRuntimeWarning.stoppedIndexError',
@@ -762,7 +762,7 @@ const describeRubyViolation = (event, { target = null, stage = null, version = n
  * @param {object} described - What `describeRubyViolation` gives.
  * @param {object} intl - The intl object of react-intl.
  * @param {object} [options] - The options.
- * @param {boolean} [options.stopped] - The stop mode (違反で停止) stopped the program at the warning:
+ * @param {boolean} [options.stopped] - A run of the Ruby tab stopped the program at the warning:
  *     the words say it stopped there instead of how it goes on (Issue #2945), and, where Ruby
  *     itself goes on, that the stop mode stopped it (Issue #4052).
  * @returns {string} The words.
@@ -804,7 +804,7 @@ const rubyRuntimeWarningText = (described, intl, { stopped = false } = {}) => {
 const RUNTIME_ERROR = { name: 'RuntimeError', message: null };
 
 /**
- * The exception the stop mode (違反で停止) tells for a warning: the exception of Ruby for the same
+ * The exception a run of the Ruby tab tells when it stops at a warning: the exception of Ruby for the same
  * kind of mistake (`ZeroDivisionError`, `IndexError`, ...) and what Ruby says with it, so that the
  * name can be looked up in a book of Ruby. A check that Ruby does not stop at is `RuntimeError`,
  * what `raise "..."` stops with.

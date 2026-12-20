@@ -53,7 +53,7 @@ const makeTarget = (id, name, blocks) => ({
     variables: {},
 });
 
-const setup = ({ stopOnViolation = false, version = '2' } = {}) => {
+const setup = ({ version = '2' } = {}) => {
     const runtime = new EventEmitter();
     runtime._primitives = { operator_divide: () => Infinity, operator_random: () => 0 };
     const cat = makeTarget('cat', 'Cat', { divide: { id: 'divide', parent: 'say' }, say: { id: 'say' } });
@@ -68,7 +68,6 @@ const setup = ({ stopOnViolation = false, version = '2' } = {}) => {
     const editor = makeEditor(CAT_RUBY);
     const monaco = { MarkerSeverity: { Warning: 4 }, editor: { setModelMarkers: jest.fn() } };
     const changes = [];
-    const stop = { on: stopOnViolation };
     const resolveLines = jest.fn(async (_vm, target) =>
         target.id === 'ball'
             ? { runLines: BALL_RUBY.split('\n'), lineOf: (id) => (id === 'random' || id === 'think' ? 2 : null) }
@@ -87,7 +86,6 @@ const setup = ({ stopOnViolation = false, version = '2' } = {}) => {
         onChange: (rows) => changes.push(rows),
         selectTarget,
         resolveLines,
-        getStopOnViolation: () => stop.on,
     });
     const divideByZero = (targetId = 'cat', stopped = false) =>
         runtime.emit(RuntimeChecks.RUNTIME_CHECK_VIOLATION, {
@@ -365,7 +363,7 @@ describe('RubyRuntimeWarnings', () => {
     });
 
     test('forgetting the run takes the exception of the stop mode away', async () => {
-        const { divideByZero, editor, warnings } = setup({ stopOnViolation: true });
+        const { divideByZero, editor, warnings } = setup();
         warnings.startRun();
         divideByZero('cat', true);
         await settle();
@@ -400,11 +398,11 @@ describe('RubyRuntimeWarnings', () => {
         );
     });
 
-    describe('the stop mode (違反で停止)', () => {
+    describe('stopping at a violation (a run started on the Ruby tab)', () => {
         const zonesOf = (editor) => [...editor.zones.values()];
 
-        test('a run with the stop mode stops at a violation the Ruby tab tells', () => {
-            const { runtime, warnings } = setup({ stopOnViolation: true });
+        test('a run stops at a violation the Ruby tab tells', () => {
+            const { runtime, warnings } = setup();
             warnings.startRun();
             const stopWhen = RuntimeChecks.of(runtime).stopOnViolation;
             expect(typeof stopWhen).toBe('function');
@@ -423,18 +421,22 @@ describe('RubyRuntimeWarnings', () => {
             ).toBe(false);
         });
 
-        test('a run without the stop mode goes on, and the switch takes effect during the run', () => {
+        test('every run of the Ruby tab stops at a violation: there is no switch (Issue #4432)', () => {
             const { runtime, warnings } = setup();
             warnings.startRun();
-            expect(RuntimeChecks.of(runtime).stopOnViolation).toBe(null);
-            warnings.setStopOnViolation(true);
             expect(typeof RuntimeChecks.of(runtime).stopOnViolation).toBe('function');
-            warnings.setStopOnViolation(false);
+            expect(warnings.setStopOnViolation).toBeUndefined();
+        });
+
+        test('stopping the checks ends the stop mode: a run on another tab goes on', () => {
+            const { runtime, warnings } = setup();
+            warnings.startRun();
+            warnings.stopChecks();
             expect(RuntimeChecks.of(runtime).stopOnViolation).toBe(null);
         });
 
         test('puts the exception under the line it stopped at', async () => {
-            const { changes, divideByZero, editor, warnings } = setup({ stopOnViolation: true });
+            const { changes, divideByZero, editor, warnings } = setup();
             warnings.startRun();
             divideByZero('cat', true);
             await settle();
@@ -458,7 +460,7 @@ describe('RubyRuntimeWarnings', () => {
         });
 
         test('the words of the row it stopped at say it stopped there, not how it goes on', async () => {
-            const { changes, divideByZero, editor, monaco, warnings } = setup({ stopOnViolation: true });
+            const { changes, divideByZero, editor, monaco, warnings } = setup();
             warnings.startRun();
             divideByZero('cat', true);
             await settle();
@@ -487,7 +489,7 @@ describe('RubyRuntimeWarnings', () => {
         });
 
         test('stopping in another sprite selects it and puts the exception under its line', async () => {
-            const { editor, randomBelowOne, selectTarget, warnings } = setup({ stopOnViolation: true });
+            const { editor, randomBelowOne, selectTarget, warnings } = setup();
             warnings.startRun();
             randomBelowOne('clone', true);
             await settle();
@@ -500,7 +502,7 @@ describe('RubyRuntimeWarnings', () => {
         });
 
         test('the exception goes when the editor shows another sprite, and comes back with it', async () => {
-            const { divideByZero, editor, selectTarget, warnings } = setup({ stopOnViolation: true });
+            const { divideByZero, editor, selectTarget, warnings } = setup();
             warnings.startRun();
             divideByZero('cat', true);
             await settle();
@@ -514,9 +516,7 @@ describe('RubyRuntimeWarnings', () => {
         });
 
         test('a later stop of the same run, such as of a key pressed after it stopped, moves the exception', async () => {
-            const { changes, divideByZero, editor, randomBelowOne, selectTarget, warnings } = setup({
-                stopOnViolation: true,
-            });
+            const { changes, divideByZero, editor, randomBelowOne, selectTarget, warnings } = setup();
             warnings.startRun();
             divideByZero('cat', true);
             await settle();
@@ -534,7 +534,7 @@ describe('RubyRuntimeWarnings', () => {
         });
 
         test('the same row stopping again keeps the one exception under its line', async () => {
-            const { divideByZero, editor, warnings } = setup({ stopOnViolation: true });
+            const { divideByZero, editor, warnings } = setup();
             warnings.startRun();
             divideByZero('cat', true);
             await settle();
@@ -547,7 +547,7 @@ describe('RubyRuntimeWarnings', () => {
         });
 
         test('a new run, editing and loading a project take the exception away', async () => {
-            const { divideByZero, editor, runtime, warnings } = setup({ stopOnViolation: true });
+            const { divideByZero, editor, runtime, warnings } = setup();
             const stopOnce = async () => {
                 warnings.startRun();
                 divideByZero('cat', true);

@@ -607,3 +607,68 @@ describe('the clone limit and a name that is not there (C9, C10)', () => {
         );
     });
 });
+
+describe('the words when a run of the Japanese tab stopped at a warning (Issue #4432)', () => {
+    const KEYS = [
+        'indexOutOfRange',
+        'indexNotInteger',
+        'listLimit',
+        'divisionByZero',
+        'textInCalculation',
+        'textToInteger',
+        'sqrtOfNegative',
+        'randomBelowOne',
+        'cloneLimit',
+        'nameNotFound',
+    ];
+    const VALUES = {
+        expression: 'A[3]',
+        index: 3,
+        name: 'A',
+        length: 3,
+        first: 0,
+        last: 2,
+        used: 1,
+        limit: 200000,
+        result: 'x',
+        value: 'x',
+        n: 0,
+        to: 1,
+        kind: 'x',
+        empty: 'x',
+        operation: 'read',
+        reason: 'x',
+        count: 'x',
+        source: 'x',
+        range: 'x',
+    };
+    const LOCALES = [
+        ['ja', ja, 'ここで止めました。', '続けます'],
+        ['ja-Hira', jaHira, 'ここで とめました。', 'つづけます'],
+        ['en', en, 'It stopped here.', 'goes on'],
+    ];
+
+    test.each(LOCALES)('%s: says it stopped there instead of how it goes on', (locale, messages, stopped, goesOn) => {
+        const intl = intlOf(locale, messages);
+        for (const key of KEYS) {
+            const id = `gui.dnclRuntimeWarning.${key}`;
+            const text = intl.formatMessage({ id, defaultMessage: id }, { ...VALUES, stopped: 'yes' });
+            expect(`${key}: ${text}`).toContain(stopped);
+            expect(text).not.toContain(goesOn);
+            const going = intl.formatMessage({ id, defaultMessage: id }, { ...VALUES, stopped: 'no' });
+            expect(`${key}: ${going}`).not.toContain(stopped);
+        }
+    });
+
+    test('runtimeWarningText puts it in words with the option stopped', () => {
+        const described = describeViolation(
+            calcEvent('C3', 'divisionByZero', { operation: 'divide', left: 7, right: 0, result: 'Infinity' }),
+        );
+        expect(runtimeWarningText(described, jaIntl, { stopped: true })).toBe(
+            '7 / 0: 0 で割ることはできません。ここで止めました。',
+        );
+        expect(runtimeWarningText(described, jaIntl)).toBe(
+            '7 / 0: 0 で割ることはできません。結果を Infinity として続けます。',
+        );
+    });
+});

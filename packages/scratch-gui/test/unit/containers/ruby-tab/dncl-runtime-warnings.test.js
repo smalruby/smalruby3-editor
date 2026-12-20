@@ -77,8 +77,9 @@ const setup = ({ japanese = PROGRAM, active = true } = {}) => {
     const converter = { getLineForBlockId: (id) => (id === 'say' ? sayLine : null) };
     const told = [];
     runtime.on(WARNING_EVENT, (warning) => told.push(warning));
-    const violate = (index = 0, blockId = 'letter') =>
+    const violate = (index = 0, blockId = 'letter', stopped = false) =>
         runtime.emit(RuntimeChecks.RUNTIME_CHECK_VIOLATION, {
+            stopped,
             checkId: 'C1',
             message: 'indexOutOfRange',
             opcode: 'operator_letter_of',
@@ -224,6 +225,62 @@ describe('DnclRuntimeWarnings', () => {
         violate(0);
         expect(lastMarkers(monaco)).toEqual([expect.objectContaining({ startLineNumber: 5 })]);
         warnings.dispose();
+    });
+
+    describe('stopping at a violation (a run started on the Japanese tab, Issue #4432)', () => {
+        test('a run started on the Japanese tab stops at a violation it tells', () => {
+            const { converter, ruby, runtime, sourceMap, warnings } = setup();
+            warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM, stopOnViolation: true });
+            const stopWhen = RuntimeChecks.of(runtime).stopOnViolation;
+            expect(typeof stopWhen).toBe('function');
+            expect(
+                stopWhen({
+                    checkId: 'C1',
+                    message: 'indexOutOfRange',
+                    opcode: 'operator_letter_of',
+                    blockId: 'letter',
+                    targetId: 'sprite',
+                    values: { kind: 'string', operation: 'read', index: 0, length: 3 },
+                }),
+            ).toBe(true);
+            // A check without words in the Japanese mode does not stop the program without telling why.
+            expect(stopWhen({ checkId: 'C99', message: 'unknown', blockId: 'letter', targetId: 'sprite' })).toBe(
+                false,
+            );
+            warnings.dispose();
+        });
+
+        test('a run started elsewhere (the green flag on the Code tab) goes on', () => {
+            const { converter, ruby, runtime, sourceMap, warnings } = setup();
+            warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM, stopOnViolation: true });
+            warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM });
+            expect(RuntimeChecks.of(runtime).stopOnViolation).toBe(null);
+            warnings.dispose();
+        });
+
+        test('ending the stop mode keeps the warnings told', () => {
+            const { converter, ruby, runtime, sourceMap, told, violate, warnings } = setup();
+            warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM, stopOnViolation: true });
+            warnings.endStopMode();
+            expect(RuntimeChecks.of(runtime).stopOnViolation).toBe(null);
+            expect(RuntimeChecks.of(runtime).enabled).toBe(true);
+            violate(0);
+            warnings.flush();
+            expect(told).toHaveLength(1);
+            warnings.dispose();
+        });
+
+        test('the warning it stopped at says it stopped there', () => {
+            const { converter, ruby, sourceMap, told, violate, warnings } = setup();
+            warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM, stopOnViolation: true });
+            violate(0, 'letter', true);
+            warnings.flush();
+            expect(told[0].text).toBe(
+                '言う内容[-1]: 添字 -1 は範囲の外です。言う内容 は 3 文字なので、添字は 0 から 2 までです。ここで止めました。',
+            );
+            expect(told[0].stopped).toBe(true);
+            warnings.dispose();
+        });
     });
 
     test('moves the editor to the line pressed in the console', () => {

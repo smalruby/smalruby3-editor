@@ -421,7 +421,7 @@ describe('describeRubyViolation (C3, C4)', () => {
         });
         expect(stopped).toBe(
             'Infinity / 0: 0 で割ったので、結果は Infinity です。ここで止めました。' +
-                '止めたのは「違反で停止」がオンだからで、Ruby ではここで止まりません。' +
+                '止めたのはルビーのタブで実行したからで、Ruby ではここで止まりません。' +
                 'Ruby でも、小数が入っていれば、0 で割る（/）と Infinity になります。',
         );
         for (const left of [Infinity, -Infinity, NaN]) {
@@ -449,12 +449,12 @@ describe('describeRubyViolation (C3, C4)', () => {
             '"abc" / 0: 0 で割ることはできません。ここで止めました。' +
                 'Ruby では文字列に / は無く、NoMethodError で止まります。',
         );
-        expect(stopped(event('abc', 0), enIntl)).not.toMatch(/Stop on violation/);
+        expect(stopped(event('abc', 0), enIntl)).not.toMatch(/it was run on the Ruby tab/);
         expect(stopped(event(7, 'abc', 'divide', 'Infinity'))).toBe(
             '7 / "abc": 0 で割ることはできません。ここで止めました。' +
                 'Ruby では文字列を数として読みません。.to_i や .to_f で数にしてから計算します。',
         );
-        expect(stopped(event('7.5', 'abc', 'mod'))).not.toContain('違反で停止');
+        expect(stopped(event('7.5', 'abc', 'mod'))).not.toContain('ルビーのタブで実行したから');
         expect(describeRubyViolation(event('abc', 0), targets).rubyStops).toBe(true);
         // `"abc" % 0` of Ruby is format: it gives "abc" and goes on.
         const format = describeRubyViolation(event('abc', 0, 'mod'), targets);
@@ -512,7 +512,7 @@ describe('describeRubyViolation (C3, C4)', () => {
         );
         for (const e of [event(true, 0), event(true, 0, 'mod', 'NaN'), event(7, false), event('7.5', false, 'mod')]) {
             expect(describeRubyViolation(e, targets).rubyStops).toBe(true);
-            expect(words(e)).not.toContain('違反で停止');
+            expect(words(e)).not.toContain('ルビーのタブで実行したから');
             expect(words(e)).not.toMatch(/Ruby でも|ZeroDivisionError/);
         }
         // A string on the left is told first: `"abc" / false` has no / either.
@@ -531,7 +531,7 @@ describe('describeRubyViolation (C3, C4)', () => {
             rubyRuntimeWarningText(describeRubyViolation(e, targets), intl, { stopped });
         expect(words(event(Infinity))).toBe(
             'Infinity / 0: 0 で割ったので、結果は Infinity です。ここで止めました。' +
-                '止めたのは「違反で停止」がオンだからで、Ruby ではここで止まりません。' +
+                '止めたのはルビーのタブで実行したからで、Ruby ではここで止まりません。' +
                 'Ruby でも、小数が入っていれば、0 で割る（/）と Infinity になります。',
         );
         expect(words(event(Infinity), jaIntl, false)).not.toContain('できません');
@@ -782,7 +782,7 @@ describe('describeRubyViolation', () => {
 });
 
 describe('rubyRuntimeWarningText (the stop mode)', () => {
-    // The stop mode (違反で停止) stopped the program at the warning: the words say it stopped there,
+    // The stop mode of a run of the Ruby tab stopped the program at the warning: the words say it stopped there,
     // not how it would go on (Issue #2945).
     const stoppedText = (event, intl = enIntl) =>
         rubyRuntimeWarningText(describeRubyViolation(event, targets), intl, { stopped: true });
@@ -868,7 +868,7 @@ describe('rubyRuntimeWarningText (the stop mode)', () => {
         );
         expect(stoppedText(events.C8, jaIntl)).toBe(
             '@items: 配列の要素は 200000 個までです。@items はもう 200000 個なので、ここで止めました。' +
-                '止めたのは「違反で停止」がオンだからで、Ruby ではここで止まりません。' +
+                '止めたのはルビーのタブで実行したからで、Ruby ではここで止まりません。' +
                 'Ruby の配列には、この上限はありません。',
         );
         expect(stoppedText(events.C7, jaHiraIntl)).toMatch(/^rand\(0\): .*n が 0 なので、ここで とめました。/);
@@ -879,12 +879,12 @@ describe('rubyRuntimeWarningText (the stop mode)', () => {
     test('says the stop mode stopped it where Ruby goes on', () => {
         expect(stoppedText(events.C1, jaIntl)).toBe(
             '@items[5]: 添字 5 は範囲の外です。@items は要素が 3 個なので、添字は 0 から 2 までです。' +
-                'ここで止めました。止めたのは「違反で停止」がオンだからで、Ruby ではここで止まりません。' +
+                'ここで止めました。止めたのはルビーのタブで実行したからで、Ruby ではここで止まりません。' +
                 'Ruby では nil になります。IndexError は、Ruby の fetch で範囲の外を指したときの例外です。',
         );
         expect(stoppedText(events.C1)).toBe(
             '@items[5]: the index 5 is out of range. @items has 3 items, so the index goes from 0 to 2. ' +
-                'It stopped here. It stopped because "Stop on violation" is on: Ruby does not stop here. ' +
+                'It stopped here. It stopped because it was run on the Ruby tab: Ruby does not stop here. ' +
                 'In Ruby, it is nil. IndexError is what fetch of Ruby raises for an index out of range.',
         );
         const toI = {
@@ -895,21 +895,21 @@ describe('rubyRuntimeWarningText (the stop mode)', () => {
         };
         expect(stoppedText(toI, jaIntl)).toBe(
             '"12abc".to_i: "12abc" は数ではありません。ここで止めました。' +
-                '止めたのは「違反で停止」がオンだからで、Ruby ではここで止まりません。' +
+                '止めたのはルビーのタブで実行したからで、Ruby ではここで止まりません。' +
                 'Ruby では先頭の数字を読んで 12 になります。',
         );
         expect(stoppedText(events.C7, jaIntl)).toBe(
             'rand(0): スモウルビーでは rand(n) の n は 1 以上の整数にします。n が 0 なので、ここで止めました。' +
-                '止めたのは「違反で停止」がオンだからで、Ruby ではここで止まりません。' +
+                '止めたのはルビーのタブで実行したからで、Ruby ではここで止まりません。' +
                 'Ruby では rand(0) は 0 以上 1 未満の小数になります。',
         );
         expect(stoppedText(events.C7, jaHiraIntl)).toContain(
-            'とめたのは「いはんでていし」が オンだからで、Ruby では ここで とまりません。',
+            'とめたのは ルビーの タブで じっこうしたからで、Ruby では ここで とまりません。',
         );
         // No word of how Ruby goes on: it still says why it stopped.
         expect(stoppedText(events.C5, jaIntl)).toBe(
             'console.gets.to_i: 入力された "abc" は整数として読めません。ここで止めました。' +
-                '止めたのは「違反で停止」がオンだからで、Ruby ではここで止まりません。',
+                '止めたのはルビーのタブで実行したからで、Ruby ではここで止まりません。',
         );
     });
 
@@ -917,18 +917,18 @@ describe('rubyRuntimeWarningText (the stop mode)', () => {
         for (const check of ['C2text', 'C3', 'C4', 'C6']) {
             expect([check, stoppedText(events[check], jaIntl)]).not.toEqual([
                 check,
-                expect.stringContaining('違反で停止'),
+                expect.stringContaining('ルビーのタブで実行したから'),
             ]);
         }
         // A decimal does not stop in Ruby: 100.5 / 0 is Infinity.
         const decimal = { ...events.C3, values: { ...events.C3.values, left: '100.5' } };
         expect(stoppedText(decimal, jaIntl)).toBe(
             '100.5 / 0: 0 で割ったので、結果は Infinity です。ここで止めました。' +
-                '止めたのは「違反で停止」がオンだからで、Ruby ではここで止まりません。' +
+                '止めたのはルビーのタブで実行したからで、Ruby ではここで止まりません。' +
                 'Ruby でも、小数が入っていれば、0 で割る（/）と Infinity になります。',
         );
         // Replacing far below the start stops in Ruby as well (`a[-4] = x` of 3 items).
-        expect(stoppedText(listEvent('replace', -3, 3), jaIntl)).not.toContain('違反で停止');
+        expect(stoppedText(listEvent('replace', -3, 3), jaIntl)).not.toContain('ルビーのタブで実行したから');
         expect(stoppedText(listEvent('replace', -3, 3), jaIntl)).toMatch(
             /ここで止めました。Ruby では IndexError で止まります。$/,
         );
