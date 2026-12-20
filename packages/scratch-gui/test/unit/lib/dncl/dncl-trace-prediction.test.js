@@ -1,0 +1,221 @@
+import {
+    comparePrediction,
+    givenValue,
+    initialPredictionRows,
+    normalizePredicted,
+    phaseAfterRun,
+    predictionShape,
+} from '../../../../src/lib/dncl/dncl-trace-prediction';
+import { dnclTraceTable } from '../../../../src/lib/dncl/dncl-trace-table';
+
+// A program written for the test (not a problem of the common test):
+// (01) Data = [3, 7, 2]
+// (02) kosu = 0
+// (03) i を 0 から 2 まで 1 ずつ増やしながら繰り返す:
+// (04) ｜ もし Data[i] > 3 ならば:
+// (05) ⎿ ⎿ kosu = kosu + 1
+// (06) 表示する(kosu)
+const LINES = [
+    'Data = [3, 7, 2]',
+    'kosu = 0',
+    'i を 0 から 2 まで 1 ずつ増やしながら繰り返す:',
+    '｜ もし Data[i] > 3 ならば:',
+    '⎿ ⎿ kosu = kosu + 1',
+    '表示する(kosu)',
+];
+
+const change = (name, value) => ({ targetId: 't', id: name, name, type: '', value, previous: null });
+const rec = (jaLine, extra = {}) => ({
+    blockId: `b${jaLine}`,
+    opcode: 'data_setvariableto',
+    targetId: 't',
+    inputs: {},
+    branch: null,
+    loop: false,
+    changes: [],
+    jaLine,
+    ...extra,
+});
+const set = (jaLine, name, value) => rec(jaLine, { changes: [change(name, value)] });
+const records = () => {
+    const out = [set(1, 'Data', [3, 7, 2]), set(2, 'kosu', 0), set(3, 'i', 0)];
+    const data = [3, 7, 2];
+    let kosu = 0;
+    for (let i = 0; i <= 2; i++) {
+        out.push(rec(3, { blockId: 'loop', opcode: 'control_while', branch: 1, loop: true }));
+        out.push(rec(4, { opcode: 'control_if', inputs: { CONDITION: data[i] > 3 } }));
+        if (data[i] > 3) out.push(set(5, 'kosu', ++kosu));
+        out.push(set(3, 'i', i + 1));
+    }
+    out.push(rec(3, { blockId: 'loop', opcode: 'control_while', loop: true }));
+    out.push(rec(6, { opcode: 'smalrubyConsole_print', inputs: { TEXT: String(kosu) } }));
+    return out;
+};
+const actual = () => dnclTraceTable(records(), { lineText: (line) => LINES[line - 1] || '' });
+
+describe('predictionShape', () => {
+    test('reads the columns of the table from the program, before it runs', () => {
+        const shape = predictionShape(LINES);
+        expect(shape.mode).toBe('iteration');
+        expect(shape.columns.map((c) => [c.kind, c.name])).toEqual([
+            ['label', null],
+            ['variable', 'i'],
+            ['variable', 'Data'],
+            ['variable', 'kosu'],
+            ['condition', 'Data[i] > 3'],
+            ['output', null],
+        ]);
+        expect(shape.loop).toEqual({ name: 'i', start: 0, end: 2, step: 1 });
+    });
+
+    test('a program without a loop has one row for each line', () => {
+        const shape = predictionShape(['x = 1', 'x = x * 2', '表示する(x)']);
+        expect(shape.mode).toBe('line');
+        expect(shape.columns.map((c) => c.kind)).toEqual(['label', 'variable', 'output']);
+        expect(shape.loop).toBeNull();
+    });
+
+    test('a loop on a condition is read in every form it is written in', () => {
+        // The standard form, the one without 繰り返す, and the DNCL-like form closed by を繰り返す.
+        const forms = [
+            ['x = 0', 'x < 3 の間繰り返す:', '｜ もし x > 1 ならば:', '⎿ ⎿ 表示する(x)', '⎿ x = x + 1'],
+            ['x = 0', 'x < 3 の間:', '｜ もし x > 1 ならば:', '⎿ ⎿ 表示する(x)', '⎿ x = x + 1'],
+            [
+                'x = 0',
+                'x < 3 の間',
+                '  もし x > 1 ならば',
+                '    表示する(x)',
+                '  を実行する',
+                '  x = x + 1',
+                'を繰り返す',
+            ],
+        ];
+        for (const lines of forms) {
+            const shape = predictionShape(lines);
+            expect(shape.mode).toBe('iteration');
+            expect(shape.columns.map((c) => c.key)).toEqual(['label', 'var:x', 'cond:x > 1', 'output']);
+        }
+    });
+
+    test('to fill only what is shown, the table has the label and the shown column', () => {
+        const shape = predictionShape(LINES, { fill: 'output' });
+        expect(shape.columns.map((c) => c.kind)).toEqual(['label', 'output']);
+    });
+});
+
+describe('initialPredictionRows', () => {
+    test('a loop with numbers has a start row, a row for each time round and an end row', () => {
+        const rows = initialPredictionRows(predictionShape(LINES));
+        expect(rows.map((r) => [r.label.kind, r.label.text])).toEqual([
+            ['start', null],
+            ['iteration', '1'],
+            ['iteration', '2'],
+            ['iteration', '3'],
+            ['end', null],
+        ]);
+    });
+
+    test('the loop variable of a time round is written already', () => {
+        const shape = predictionShape(LINES);
+        const rows = initialPredictionRows(shape);
+        const i = shape.columns.find((c) => c.name === 'i');
+        expect(givenValue(shape, rows[2], i)).toBe('1');
+        expect(givenValue(shape, rows[0], i)).toBeNull();
+        expect(
+            givenValue(
+                shape,
+                rows[2],
+                shape.columns.find((c) => c.name === 'kosu'),
+            ),
+        ).toBeNull();
+    });
+});
+
+describe('normalizePredicted', () => {
+    test('reads full-width letters, spaces and commas as the same', () => {
+        expect(normalizePredicted(' ［３， ７］ ')).toBe(normalizePredicted('[3, 7]'));
+        expect(normalizePredicted('真')).toBe('真');
+    });
+});
+
+describe('comparePrediction', () => {
+    test('marks the cells that match and the ones that do not, with the actual value and its line', () => {
+        const shape = predictionShape(LINES);
+        const rows = initialPredictionRows(shape);
+        const kosu = shape.columns.find((c) => c.name === 'kosu').key;
+        rows[0].cells[kosu] = '0';
+        rows[1].cells[kosu] = '0';
+        rows[2].cells[kosu] = '2'; // wrong: it is 1
+        const result = comparePrediction(shape, rows, actual());
+        expect(result.cells[0][kosu].status).toBe('ok');
+        expect(result.cells[1][kosu].status).toBe('ok');
+        expect(result.cells[2][kosu]).toMatchObject({ status: 'ng', actual: '1', line: 5, from: '0' });
+        expect(result.cells[2][shape.columns.find((c) => c.name === 'i').key].status).toBe('given');
+        expect(result.ng).toBeGreaterThan(0);
+    });
+
+    test('a blank cell matches a blank actual value', () => {
+        const shape = predictionShape(LINES, { fill: 'output' });
+        const rows = initialPredictionRows(shape);
+        rows[4].cells.output = '1';
+        const result = comparePrediction(shape, rows, actual());
+        expect(result.cells[1].output.status).toBe('ok');
+        expect(result.cells[4].output.status).toBe('ok');
+        expect(result.ng).toBe(0);
+    });
+
+    test('rows the run did not make are compared with blanks', () => {
+        const shape = predictionShape(LINES);
+        const rows = initialPredictionRows(shape);
+        rows.splice(4, 0, { label: { kind: 'iteration', text: '4' }, cells: { output: '9' } });
+        const result = comparePrediction(shape, rows, actual());
+        expect(result.cells[4].output).toMatchObject({ status: 'ng', actual: '' });
+    });
+
+    test('when nothing changes after the loop, the end row is compared with the values at the end', () => {
+        // (01) x = 1 / (02) i を 1 から 2 まで 1 ずつ増やしながら繰り返す: / (03) ｜ x = x * 2 / (04) ⎿ 表示する(x)
+        // The loop sets i when a time round starts, so the run changes nothing after the loop and
+        // its table has no end row.
+        const lines = ['x = 1', 'i を 1 から 2 まで 1 ずつ増やしながら繰り返す:', '｜ x = x * 2', '⎿ 表示する(x)'];
+        const out = [set(1, 'x', 1)];
+        let x = 1;
+        for (let i = 1; i <= 2; i++) {
+            out.push(
+                rec(2, { blockId: 'loop', opcode: 'control_for', branch: 1, loop: true, changes: [change('i', i)] }),
+            );
+            x *= 2;
+            out.push(set(3, 'x', x));
+            out.push(rec(4, { opcode: 'smalrubyConsole_print', inputs: { TEXT: String(x) } }));
+        }
+        out.push(rec(2, { blockId: 'loop', opcode: 'control_for', loop: true }));
+        const table = dnclTraceTable(out, { lineText: (line) => lines[line - 1] || '' });
+        expect(table.rows.map((row) => row.label.kind)).not.toContain('end');
+
+        const shape = predictionShape(lines);
+        const rows = initialPredictionRows(shape);
+        const end = rows.length - 1;
+        const key = (name) => shape.columns.find((c) => c.name === name).key;
+        rows[end].cells[key('x')] = '4';
+        rows[end].cells[key('i')] = '2';
+        const result = comparePrediction(shape, rows, table);
+        expect(rows[end].label.kind).toBe('end');
+        expect(result.cells[end][key('x')]).toMatchObject({ status: 'ok', actual: '4', from: null });
+        expect(result.cells[end][key('i')]).toMatchObject({ status: 'ok', actual: '2' });
+        // Nothing is shown after the loop.
+        expect(result.cells[end].output).toMatchObject({ status: 'ok', actual: '' });
+    });
+});
+
+describe('phaseAfterRun', () => {
+    test('without a prediction, a run made in the step to predict shows its trace table in the step to run', () => {
+        expect(phaseAfterRun('predict', false)).toBe('run');
+        expect(phaseAfterRun('run', false)).toBe('run');
+        expect(phaseAfterRun('fix', false)).toBe('fix');
+    });
+
+    test('with a prediction, a run made in the step to run goes on to comparing', () => {
+        expect(phaseAfterRun('run', true)).toBe('compare');
+        expect(phaseAfterRun('predict', true)).toBe('predict');
+        expect(phaseAfterRun('fix', true)).toBe('fix');
+    });
+});

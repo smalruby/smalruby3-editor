@@ -97,3 +97,163 @@
 .picked td {
     background-color: $color-trace-pick;
 }
+
+.embedded[data-stale='true'] .scroller,
+.embedded[data-stale='true'] .legend {
+    opacity: 0.5;
+}
+
+/* ① 予想する ② 実行する ③ 照らし合わせる ④ 直す (docs/design-system/code-tab.md の「4 つの段」). */
+.steps {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 6px 10px 0;
+    border-bottom: 1px solid $color-border;
+}
+
+.step {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 4px 10px 6px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: transparent;
+    color: $text-primary;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.step:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: -2px;
+}
+
+.stepNumber {
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    box-sizing: border-box;
+    border: 2px solid $color-border;
+    border-radius: 50%;
+    font-size: 12px;
+}
+
+.stepNow {
+    border-bottom-color: $looks-secondary;
+}
+
+.stepNow .stepNumber {
+    border-color: $looks-secondary;
+    background-color: $looks-secondary;
+    color: $ui-white;
+}
+
+.stepDone .stepNumber {
+    border-color: $color-language-japanese;
+    background-color: $color-language-japanese;
+    color: $ui-white;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0 0;
+}
+
+.button {
+    min-height: 32px;
+    padding: 0 12px;
+    border: 1px solid $looks-secondary;
+    border-radius: 6px;
+    background-color: $looks-secondary;
+    color: $ui-white;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.buttonSecondary {
+    background-color: transparent;
+    color: $looks-secondary;
+}
+
+.fill {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 13px;
+}
+
+.fill legend {
+    float: left;
+    margin-right: 8px;
+    font-weight: bold;
+}
+
+.fillOption {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+}
+
+.given {
+    color: $color-trace-muted;
+}
+
+.predictInput {
+    width: 5.2em;
+    box-sizing: border-box;
+    padding: 2px 4px;
+    border: 1px solid $color-border;
+    border-radius: 4px;
+    background-color: $color-japanese-paper;
+    color: $text-primary;
+    font: inherit;
+    font-size: 16px;
+    text-align: center;
+}
+
+.ok {
+    background-color: $color-trace-head;
+}
+
+.ng {
+    background-color: $color-warning-background;
+    box-shadow: inset 0 0 0 2px $color-warning;
+    cursor: pointer;
+}
+
+.ng:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: -2px;
+}
+
+.actual {
+    display: block;
+    font-size: 11px;
+    color: $color-trace-actual;
+}
+
+.decided {
+    margin: 8px 0 0;
+    padding: 8px 10px;
+    border-left: 4px solid $color-warning;
+    border-radius: 0 6px 6px 0;
+    background-color: $color-warning-background;
+    font-size: 13px;
+}

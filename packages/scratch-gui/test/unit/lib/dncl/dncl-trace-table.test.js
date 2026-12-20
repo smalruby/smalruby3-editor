@@ -100,6 +100,17 @@ describe('dnclTraceTable', () => {
         ]);
     });
 
+    test('a changed value tells the line that decided it and its value before the row', () => {
+        const table = dnclTraceTable(countRecords(), { lineText });
+        const kosu = table.columns.find((c) => c.name === 'kosu').key;
+        const i = table.columns.find((c) => c.name === 'i').key;
+        // The 2nd time round: Data[1] = 7 > 3, so (05) made kosu 0 → 1.
+        expect(table.rows[2].cells[kosu]).toMatchObject({ text: '1', changed: true, line: 5, from: '0' });
+        // The loop variable of a time round was set on the line of the loop.
+        expect(table.rows[2].cells[i]).toMatchObject({ text: '1', changed: true, line: 3, from: '0' });
+        expect(table.rows[4].cells.output).toMatchObject({ text: '1', line: 6 });
+    });
+
     test('a row points at the last line that ran in it', () => {
         const table = dnclTraceTable(countRecords(), { lineText });
         expect(table.rows.map((r) => r.line)).toEqual([2, 4, 5, 4, 6]);

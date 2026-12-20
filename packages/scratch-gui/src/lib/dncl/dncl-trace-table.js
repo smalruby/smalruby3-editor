@@ -64,7 +64,8 @@ const variableKey = (change) => `var:${change.targetId}:${change.id}`;
  *     table. `mode` is `iteration` or `line`. A column is `{key, kind, name}` (`kind`: label,
  *     variable, condition, output; `name` is null for label and output). A row is
  *     `{label: {kind, text}, line, cells}` (`label.kind`: start, iteration, end, line), and
- *     `cells[key]` is `{text, changed}`.
+ *     `cells[key]` is `{text, changed}`; a changed value also has `line` (the Japanese line of its
+ *     last change in that row) and `from` (its value before the row), and a shown text its `line`.
  */
 const dnclTraceTable = (records, { lineText, targetId = null, maxRows = DEFAULT_MAX_ROWS } = {}) => {
     const own = (records || []).filter((r) => !targetId || r.targetId === targetId);
@@ -94,6 +95,9 @@ const dnclTraceTable = (records, { lineText, targetId = null, maxRows = DEFAULT_
         label,
         line: carried ? carried.line : null,
         changed: carried ? new Set(carried.changed) : new Set(),
+        lines: carried ? new Map(carried.lines) : new Map(),
+        from: carried ? new Map(carried.from) : new Map(),
+        outputLine: carried ? carried.outputLine : null,
         conditions: carried ? new Map(carried.conditions) : new Map(),
         outputs: carried ? carried.outputs.slice() : [],
         ownRecords: 0,
@@ -106,12 +110,16 @@ const dnclTraceTable = (records, { lineText, targetId = null, maxRows = DEFAULT_
         }
         rows.push({ ...row, values: new Map(state) });
     };
-    const applyChange = (row, change) => {
-        state.set(variableKey(change), change.value);
-        row.changed.add(variableKey(change));
+    // What decided a value in a row: the line of its last change, and the value before the row.
+    const applyChange = (row, change, line = null) => {
+        const key = variableKey(change);
+        if (!row.from.has(key)) row.from.set(key, state.has(key) ? state.get(key) : null);
+        state.set(key, change.value);
+        row.changed.add(key);
+        if (line) row.lines.set(key, line);
     };
     const applyPending = (row) => {
-        pending.forEach((change) => applyChange(row, change));
+        pending.forEach(({ change, line }) => applyChange(row, change, line));
         pending = [];
     };
     // A row that only got what the line of a loop changed goes on into the next row: the outer loop
@@ -144,7 +152,7 @@ const dnclTraceTable = (records, { lineText, targetId = null, maxRows = DEFAULT_
                 }
                 startRow(iterationLabel());
             }
-            for (const change of r.changes || []) applyChange(current, change);
+            for (const change of r.changes || []) applyChange(current, change, r.jaLine || null);
             continue;
         }
         if (mode === 'line') {
@@ -152,19 +160,23 @@ const dnclTraceTable = (records, { lineText, targetId = null, maxRows = DEFAULT_
             if ((r.changes || []).length === 0 && outputs.length === 0) continue;
             const row = newRow({ kind: 'line', text: r.jaLine ? lineLabel(r.jaLine) : '' });
             row.line = r.jaLine || null;
-            for (const change of r.changes) applyChange(row, change);
+            for (const change of r.changes) applyChange(row, change, r.jaLine || null);
             row.outputs = outputs;
+            if (outputs.length > 0) row.outputLine = r.jaLine || null;
             emit(row);
             continue;
         }
         if (loopLines.has(r.jaLine)) {
-            pending.push(...(r.changes || []));
+            pending.push(...(r.changes || []).map((change) => ({ change, line: r.jaLine || null })));
             continue;
         }
         current.ownRecords++;
         if (r.jaLine) current.line = r.jaLine;
-        for (const change of r.changes || []) applyChange(current, change);
-        if (PRINT_OPCODES.has(r.opcode)) current.outputs.push(formatTraceValue(r.inputs && r.inputs.TEXT));
+        for (const change of r.changes || []) applyChange(current, change, r.jaLine || null);
+        if (PRINT_OPCODES.has(r.opcode)) {
+            current.outputs.push(formatTraceValue(r.inputs && r.inputs.TEXT));
+            current.outputLine = r.jaLine || null;
+        }
         if (IF_OPCODES.has(r.opcode) && stack.length > 0 && r.inputs && 'CONDITION' in r.inputs) {
             const key = `cond:${r.jaLine}`;
             if (!conditions.has(key)) {
@@ -196,10 +208,15 @@ const dnclTraceTable = (records, { lineText, targetId = null, maxRows = DEFAULT_
                 if (column.kind === 'label') {
                     cells.label = { text: (row.label && row.label.text) || '', changed: false };
                 } else if (column.kind === 'variable') {
+                    const changed = row.changed.has(column.key);
                     cells[column.key] = {
                         text: row.values.has(column.key) ? formatTraceValue(row.values.get(column.key)) : '',
-                        changed: row.changed.has(column.key),
+                        changed,
                     };
+                    if (changed) {
+                        cells[column.key].line = row.lines.get(column.key) || null;
+                        cells[column.key].from = formatTraceValue(row.from.get(column.key));
+                    }
                 } else if (column.kind === 'condition') {
                     const has = row.conditions.has(column.key);
                     cells[column.key] = {
@@ -208,6 +225,7 @@ const dnclTraceTable = (records, { lineText, targetId = null, maxRows = DEFAULT_
                     };
                 } else {
                     cells.output = { text: row.outputs.join(' / '), changed: row.outputs.length > 0 };
+                    if (row.outputs.length > 0) cells.output.line = row.outputLine;
                 }
             }
             return { label: row.label, line: row.line, cells };
