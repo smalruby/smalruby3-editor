@@ -84,12 +84,6 @@ const changeToTableBlock = (converter, block, field, opcode, blockType) => {
 };
 
 /**
- * The column (from 1) of a Ruby index (from 0): `2` -> 3, `@j` -> `@j + 1` (marked to come back).
- * @param {object} converter - The converter.
- * @param {*} index - The converted index.
- * @returns {*} The column.
- */
-/**
  * The number of columns of `Array.new(n, 0)` in `@a = [Array.new(n, 0)]`: the Ruby of "make a table"
  * whose number of columns is a block (`@n`). No converter takes `Array.new`, so the element is a
  * `ruby_statement` of that call; its number is read again from the node.
@@ -105,6 +99,23 @@ const arrayNewColumnsNode = (element) => {
     return args[0];
 };
 
+/**
+ * The items of an array literal that was converted (a Primitive of the type `array`). An element that is
+ * not a value (`[(@a = 1)]`) is converted to a JavaScript array of statements, which `_isArray` also
+ * takes: it has no items, and the conversion tells it as the wrong instruction.
+ * @param {object} converter - The converter.
+ * @param {*} value - The converted value.
+ * @returns {?Array} The items, or null when the value is not an array literal.
+ */
+const arrayItemsOf = (converter, value) =>
+    converter._isPrimitive(value) && value.type === 'array' && Array.isArray(value.value) ? value.value : null;
+
+/**
+ * The column (from 1) of a Ruby index (from 0): `2` -> 3, `@j` -> `@j + 1` (marked to come back).
+ * @param {object} converter - The converter.
+ * @param {*} index - The converted index.
+ * @returns {*} The column.
+ */
 const columnOf = (converter, index) => {
     if (converter._isNumber(index) && typeof index === 'object' && index.type === 'int') return index.value + 1;
     if (converter._isBlock(index)) return adjustIndex(converter, index, true);
@@ -157,24 +168,25 @@ const SmalrubyConsoleConverter = {
         // @a = [[0, 0, 0]]: "make a a table of 3 columns" (an array of one row of 0 only).
         converter.registerOnVasgn((scope, variable, rh) => {
             if (scope !== 'instance' && scope !== 'global') return null;
-            if (!converter._isArray(rh) || rh.value.length !== 1) return null;
+            const items = arrayItemsOf(converter, rh);
+            if (!items || items.length !== 1) return null;
             // @a = [Array.new(@n, 0)]: "make a a table of (n) columns" (the number of columns is a block).
-            const columnsNode = arrayNewColumnsNode(rh.value[0]);
+            const columnsNode = arrayNewColumnsNode(items[0]);
             if (columnsNode) {
                 const savedIsValue = converter._context.isValue;
                 converter._context.isValue = true;
                 const columns = converter.visit(columnsNode);
                 converter._context.isValue = savedIsValue;
                 if (!converter._isNumberOrBlock(columns)) return null;
-                converter._discardBlock(rh.value[0]);
+                converter._discardBlock(items[0]);
                 const list = converter._lookupOrCreateList(`${scope === 'global' ? '$' : '@'}${variable.name}`);
                 const block = converter._createBlock('smalrubyConsole_makeTable', 'statement');
                 converter._addFieldInput(block, 'LIST', LIST_MENU, 'lists', list.name, list.name);
                 converter._addNumberInput(block, 'COLUMNS', 'math_number', columns, 3);
                 return block;
             }
-            if (!converter._isArray(rh.value[0])) return null;
-            const row = rh.value[0].value;
+            const row = arrayItemsOf(converter, items[0]);
+            if (!row) return null;
             const isZero = (item) => converter._isNumber(item) && Number(item.toString()) === 0;
             if (row.length === 0 || !row.every(isZero)) return null;
             const list = converter._lookupOrCreateList(`${scope === 'global' ? '$' : '@'}${variable.name}`);
