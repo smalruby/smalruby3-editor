@@ -101,7 +101,7 @@ Status / AI Status / ラベルの集合を変更したら、**必ず次の 3 つ
 - 判断は `src/epic-flow.js`（純粋関数。phases.js を require する側で、phases.js からは require しない）、
   daemon 側の実行は `src/epic-merge.js`。daemon.js には呼び出しだけを置く。
 - EPIC の流れかどうかは **PR の base が `topic/...`**（`isEpicFlowBase`）だけで決める。develop 宛ては従来どおり人間。
-- 途中の 🙋 は `hitlKind` の `diverge` / `must-exhausted` / `environment` / `assist`（頼み・#3821）だけ（EPIC そのものの設計は `design`）。
+- 途中の 🙋 は `hitlKind` の `diverge` / `must-exhausted` / `environment` / `assist`（頼み・#3821）/ `behavior`（振る舞いを変える直しを入れる前に聞く・#4281）だけ（EPIC そのものの設計は `design`）。
   `assist` は状態を増やさず（Blocked + 🙋）、頼みを質問の置き場に 1 問の質問として載せる（`assistToQuestions`）。
   新しい 🙋 の理由を足すときは `epic-flow.js` の `HITL_KINDS` と `contract.js` の `VALID_HITL_KINDS` を対で直す
   （`DECISION_KINDS` / `VALID_DECISION_KINDS` も同じ）。
@@ -141,6 +141,7 @@ daemon / プロンプトが GitHub に置く「機械が識別するコメント
 | `<!-- autopilot-topic-sync-handoff pr=N cause=C -->`（`topicSyncHandoffMarker`・`epic-pr.js`） | develop を topic に取り込む PR を人間に渡したときの EPIC へのコメント（#3306）。**書くのは daemon だけ**（`applyEpicTopicSync`） | `shouldPostTopicSyncHandoff`（メモリの `handedOff` と理由）→ 無ければ `hasTopicSyncHandoffComment`（Bot の同じ目印があれば書かない） |
 | `<!-- autopilot-credential-rotation assignee=<担当> -->`（`credentialAlertMarker`・`credentials.js`） | 鍵と読むだけの PAT の期限が近づいたときの人間待ちの Issue の本文の 1 行目（#3355）。**書くのは daemon だけ**（組み込みのタスク `credential-expiry`） | タスクの記録の `credentialAlert` → 無ければ `pickCredentialAlertIssue`（同じ担当の目印で Bot が作った開いた Issue があれば作らない） |
 | `<!-- autopilot-seo-monthly month=YYYY-MM -->`（`seoMonthlyMarker`・`seo-monthly.js`） | 「SEO の月次」の人間待ちの Issue の本文の 1 行目（#4238）。**書くのは daemon だけ**（組み込みのタスク `seo-monthly`） | タスクの記録の `seoMonthly.issues[月]` → 無ければ `findSeoMonthlyIssue`（Bot が作った、その月の目印か題の開いた Issue があれば作らない。担当で絞らない） |
+| `<!-- autopilot-recheck at=… from=… attempt=N state=S -->`（`recheckMarker`・`recheck.js`） | 外のものを待つ Issue の確かめ直しの結果のコメントの 1 行目（#4287）。次に確かめる日と回数の正。**書くのは daemon だけ**（組み込みのタスク `recheck`） | Bot の最後の目印（`latestRecheckRecord`）の次の日が来るまで確かめない・書かない（`recheckSchedule` / `selectDueRechecks`）。`ready` / `unknown` のあとは本文の日が変わるまで書かない |
 | `<!-- autopilot-release-verify-blocked round=N state=S -->`（`releaseVerifyBlockedMarker`・`release-check.js`） | リリース確認の AI の回（verify）でプレビューが無くて 🙋 で返すときの、トラッカーへの理由と次にすること（#3599）。**書くのは worker**（`bin/release-verify-blocked`） | `planReleaseVerifyBlockedPost` — 同じ round・同じ理由の Bot のコメントがあれば書かない |
 | `<!-- autopilot-release-ai-redo from=N -->`（`releaseAiRedoMarker`・`release-check.js`） | 人間の回に入ったリリース確認を、round N から AI の回でやり直す指示（#3944）。**書くのは daemon だけ**（`POST /release-check/ai-redo`。CLI は `tools/autopilot/bin/release-ai-redo`）。AI の回の判定は目印より後の結果だけで行う（`aiReleaseStartRound`） | `planReleaseAiRedo` — 同じ N の Bot の目印があれば書かない。AI の回のあいだ・観点が無いときは書かない |
 | `<!-- autopilot-untrusted-issue -->`（`UNTRUSTED_ISSUE_MARKER`） | 外部の人が書いた Issue・本文を外部の人が書きかえた Issue を、worker を起こさずに Blocked にしたときの説明（#2901）。**書くのは daemon だけ**（`checkIssueTrust`） | `hasUntrustedIssueComment` — Bot の同じ目印があれば書かない（Blocked にはする） |

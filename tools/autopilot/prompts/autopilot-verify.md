@@ -48,6 +48,8 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
 このフェーズでは: DoD を満たしたら `nextStatus:"Review"`・`hitl:false` で返す（daemon が CI とコンフリクトを
 見て topic へ自動マージする）。headful でしか確かめられないもの（音など）は 🙋 にせず、`decisions` に
 `{"kind":"ai-decision","title":"headful の確認が要る: <何を>","recommendation":"EPIC の確認でまとめて見る"}` を書く。
+題の頭「headful の確認が要る」は変えない（確認ページは ai-decision を出さないが、この頭のものだけは残す・`release-page.js` の
+`isHiddenAiDecision`）。
 DoD を満たせないときは `nextStatus:"In Progress"`・`nextAiStatus:"Addressing Comments"`・`hitl:false` で直しに回す。
 
 ## 手順

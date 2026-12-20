@@ -201,6 +201,47 @@ test('タスク: 組み込みの credential-expiry は worker を起こさず、
     assert.deepEqual(LT.loadTaskState(root)['credential-expiry-check'].credentialAlert, { issue: 90, stage: 'week', ids: ['bot-key'] });
 });
 
+test('タスク: 組み込みの judgment-check は、台帳がたまったら確かめの Issue と質問を 1 度だけ出し、聞いた印を残す（#4281）', async () => {
+    const { root, cfg, deps, calls } = setup();
+    Object.assign(cfg, { owner: 'o', project: 4, projectId: 'P', fields: {}, assignee: 'alice' });
+    fs.mkdirSync(path.join(root, 'tools/autopilot'), { recursive: true });
+    fs.writeFileSync(path.join(root, LT.TASKS_REPO_FILE), JSON.stringify({ tasks: [
+        { id: 'judgment-check', title: '迷った判断', builtin: 'judgment-check', schedule: { type: 'once' } },
+    ] }));
+    const Jio = require('../src/judgment-ledger-io');
+    for (const ref of ['Q1', 'Q2', 'Q3']) {
+        Jio.addJudgment(root, { kind: 'unsure', area: 'scratch-gui', category: 'wording', title: `札 ${ref}`, pr: 5, ref }, 1);
+    }
+    const io = [];
+    let open = true;
+    deps.io = {
+        botToken: async () => 'bot', readToken: async () => 'read',
+        createIssue: async (repo, issue) => { io.push(['create', issue.labels, issue.assignees, issue.body.split('\n')[0]]); return 88; },
+        addIssue: async (...a) => { io.push(['addIssue', a[3]]); return 'ITEM'; },
+        applyIntents: async (ctx, itemId, intents) => { io.push(['intents', intents.map((i) => `${i.field}=${i.value}`)]); },
+        getIssueMeta: async () => ({ state: open ? 'OPEN' : 'CLOSED' }),
+    };
+    deps.recordQuestions = async (n, r) => { io.push(['questions', n, r.questions.length, r.signal]); };
+    const state = {};
+    await LT.applyDueTasks(cfg, state, log, deps);
+    assert.ok(!calls.some((c) => c[0] === 'runPhase'));
+    assert.deepEqual(io, [
+        ['create', ['🙋 HITL'], ['alice'], '<!-- autopilot-judgment-check keys=scratch-gui/wording -->'],
+        ['addIssue', 88],
+        ['intents', ['Status=Sprint Backlog', 'Kind=Issue']],
+        ['questions', 88, 1, 'hitl'],
+    ]);
+    const st = LT.loadTaskState(root)['judgment-check'];
+    assert.deepEqual(st.judgmentCheck, { issue: 88, keys: ['scratch-gui/wording'] });
+    assert.equal(Jio.readJudgments(root).filter((e) => e.type === 'asked').length, 1);
+    // 開いているあいだも、聞いた印のあとも、もう出さない
+    io.length = 0;
+    await LT.runTask(LT.loadTasks(root).tasks[0], 'forced', cfg, state, log, deps);
+    open = false;
+    await LT.runTask(LT.loadTasks(root).tasks[0], 'forced', cfg, state, log, deps);
+    assert.deepEqual(io, []);
+});
+
 test('タスク: 組み込みの seo-monthly は worker を起こさず、その月の人間待ちの Issue を 1 度だけ作る', async () => {
     const { root, cfg, deps, calls, setNow } = setup();
     const S = require('../src/seo-monthly');
@@ -337,4 +378,101 @@ test('タスク: seo-monthly は開いた Issue を探せなくても作る（�
     assert.deepEqual(io, ['create']);
     assert.ok(lines.some((l) => /探せませんでした（作ります）/.test(l)), lines.join('\n'));
     assert.deepEqual(LT.loadTaskState(root)['seo-monthly'].seoMonthly, { issues: { '2026-11': 9 } });
+});
+
+// ---------------------------------------------------------------- 確かめ直し（#4287）
+
+function recheckSetup(opts = {}) {
+    const ctx = setup();
+    const P = require('../src/phases');
+    const R = require('../src/recheck');
+    Object.assign(ctx.cfg, { owner: 'o', project: 4, projectId: 'P', fields: {}, assignee: 'alice' });
+    ctx.setNow(Date.parse('2026-12-23T00:00:00Z')); // 2026-12-23 9:00 JST
+    fs.mkdirSync(path.join(ctx.root, 'tools/autopilot'), { recursive: true });
+    fs.writeFileSync(path.join(ctx.root, LT.TASKS_REPO_FILE), JSON.stringify({ tasks: [
+        { id: 'recheck', title: '確かめ直し', builtin: 'recheck', schedule: { type: 'once' } },
+    ] }));
+    const bot = { login: P.getAutopilotBot().login, type: 'Bot' };
+    const io = [];
+    const body = 'autopilot-recheck: 2026-12-23\nautopilot-recheck-what: 直った tar を同梱した npm が出ているか';
+    ctx.comments = opts.comments || [];
+    ctx.deps.io = {
+        botToken: async () => 'bot', readToken: async () => 'read',
+        searchOpenIssuesByText: async (repo, text) => { io.push(['search', text]); return [
+            { number: 4266, title: 'tar', body },
+            { number: 4267, title: '本文に日が無い', body: 'autopilot-recheck の説明だけ' },
+            { number: 4268, title: 'Sprint Backlog のもの', body },
+        ]; },
+        listIssueComments: async (repo, n) => { io.push(['comments', n]); return ctx.comments; },
+        getIssueAuthorship: async () => ({ author: { login: 'alice', type: 'User' }, edits: [] }),
+        resolvePermissions: async () => ({ alice: 'admin' }),
+        postIssueComment: async (repo, n, b) => { io.push(['comment', n, b]); },
+        applyIntents: async (ctx2, itemId, intents) => { io.push(['intents', itemId, intents.map((i) => `${i.field}=${i.value}`)]); },
+        editLabels: async (repo, n, type, diff) => { io.push(['labels', n, diff.add]); },
+    };
+    ctx.deps.result = { issue: 4266, phase: 'recheck', signal: 'done', summary: 's', hitl: false,
+        recheck: { outcome: opts.outcome || 'not-yet', findings: 'npm 11.7 のまま' } };
+    ctx.state = { itemsCache: { items: [
+        { issue: 4266, itemId: 'I4266', status: 'Icebox', assignees: ['alice'] },
+        { issue: 4267, itemId: 'I4267', status: 'Icebox', assignees: ['alice'] },
+        { issue: 4268, itemId: 'I4268', status: 'Sprint Backlog', assignees: ['alice'] },
+    ] } };
+    return { ...ctx, io, bot, R };
+}
+
+test('確かめ直し: 日が来た Icebox の Issue を worker で確かめ、まだなら次の日の目印を書く', async () => {
+    const { root, cfg, deps, calls, io, state, wt } = recheckSetup();
+    await LT.applyDueTasks(cfg, state, log, deps);
+    assert.deepEqual(calls.filter((c) => c[0] === 'runPhase'), [['runPhase', 'autopilot-recheck-4266', 'autopilot-recheck', 'recheck']]);
+    assert.match(fs.readFileSync(path.join(wt, 'tmp/autopilot-recheck-4266.md'), 'utf8'), /直った tar を同梱した npm/);
+    assert.deepEqual(io.map((x) => x.slice(0, 2)), [['search', 'autopilot-recheck'], ['comments', 4266], ['comment', 4266]]);
+    assert.match(io[2][2], /^<!-- autopilot-recheck at=2026-12-26 from=2026-12-23 attempt=1 state=waiting -->/);
+    assert.match(LT.loadTaskState(root).recheck.lastSummary, /#4266 まだ（次は 2026-12-26）/);
+});
+
+test('確かめ直し: 進められるなら Sprint Backlog に戻す', async () => {
+    const { cfg, deps, io, state } = recheckSetup({ outcome: 'ready' });
+    await LT.applyDueTasks(cfg, state, log, deps);
+    assert.deepEqual(io.slice(2).map((x) => x.slice(0, 3)), [
+        ['comment', 4266, io[2][2]],
+        ['intents', 'I4266', ['Status=Sprint Backlog', 'AI Status=null']],
+    ]);
+});
+
+test('確かめ直し: 確かめられなければ 🙋 を付け、Icebox なら Backlog へ移す', async () => {
+    const { cfg, deps, io, state } = recheckSetup({ outcome: 'unknown' });
+    await LT.applyDueTasks(cfg, state, log, deps);
+    assert.deepEqual(io.find((x) => x[0] === 'intents'), ['intents', 'I4266', ['Status=Backlog', 'AI Status=null']]);
+    assert.deepEqual(io.at(-1), ['labels', 4266, ['🙋 HITL']]);
+});
+
+test('確かめ直し: Bot の目印の次の日がまだ来ていなければ worker を起こさない', async () => {
+    const ctx = recheckSetup();
+    ctx.comments.push({ body: ctx.R.recheckMarker({ at: '2026-12-26', from: '2026-12-23', attempt: 1, state: 'waiting' }), user: ctx.bot });
+    await LT.applyDueTasks(ctx.cfg, ctx.state, log, ctx.deps);
+    assert.ok(!ctx.calls.some((c) => c[0] === 'runPhase'));
+    assert.ok(!ctx.io.some((x) => x[0] === 'comment'));
+    assert.match(LT.loadTaskState(ctx.root).recheck.lastSummary, /来た Issue は無い/);
+});
+
+test('確かめ直し: 書き手を信用できない Issue は worker に渡さない', async () => {
+    const ctx = recheckSetup();
+    ctx.deps.io.getIssueAuthorship = async () => ({ author: { login: 'stranger', type: 'User' }, edits: [] });
+    ctx.deps.io.resolvePermissions = async () => ({ stranger: 'read' });
+    await LT.applyDueTasks(ctx.cfg, ctx.state, log, ctx.deps);
+    assert.ok(!ctx.calls.some((c) => c[0] === 'runPhase'));
+    assert.ok(!ctx.io.some((x) => x[0] === 'comment'));
+});
+
+test('確かめ直し: worker が続けて失敗したら 3 回目で人間に返す', async () => {
+    const ctx = recheckSetup();
+    ctx.deps.runPhase = async () => ({ ok: false, reason: 'usage limit' });
+    const run = () => LT.runTask(LT.loadTasks(ctx.root).tasks[0], 'forced', ctx.cfg, ctx.state, log, ctx.deps);
+    await run();
+    await run();
+    assert.ok(!ctx.io.some((x) => x[0] === 'comment'));
+    assert.match(LT.loadTaskState(ctx.root).recheck.lastSummary, /#4266 確かめられなかった/);
+    await run();
+    assert.match(ctx.io.find((x) => x[0] === 'comment')[2], /state=unknown/);
+    assert.deepEqual(ctx.io.at(-1), ['labels', 4266, ['🙋 HITL']]);
 });

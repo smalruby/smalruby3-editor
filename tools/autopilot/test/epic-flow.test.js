@@ -714,3 +714,13 @@ test('latestChecks: gh のゼロの時刻は「無い」とみなし、待ち行
     const doneZero = { ...run('integration-test-gui (2)', 'SUCCESS', ZERO) };
     assert.deepEqual(ef.latestChecks([doneZero, oldFail]), [oldFail]);
 });
+
+test('resolveRunOutcome: 振る舞いを変える直しで止まる 🙋（hitlKind: behavior）は EPIC の子でも警告しない（#4281）', () => {
+    const r = { issue: 1, phase: 'review', signal: 'hitl', summary: 's', reason: '振る舞いが変わるので確かめたい', hitlKind: 'behavior' };
+    const o = ef.resolveRunOutcome(r, { epicFlow: true });
+    assert.equal(o.hitl, true);
+    assert.deepEqual(o.warnings, []);
+    assert.ok(ef.HITL_KINDS.includes('behavior'));
+    const { validateResult } = require('../src/contract');
+    assert.equal(validateResult({ ...r, questions: [{ id: 'q1', text: 't', options: [{ key: 'a', label: 'A' }], recommended: 'a' }] }).ok, true);
+});
