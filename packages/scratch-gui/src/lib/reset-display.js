@@ -2,12 +2,15 @@
 //
 // 「表示を最初に戻す」: 教科書の画面と違って困った人が、ひとつの操作で最初の画面に戻せるようにする。
 // 作品・クラスの記録・ログインは消さない。表示の設定だけを戻す（docs/design-system/textbook-layout.md）。
+// バックパックに中身があるあいだは戻さず、お知らせ（青）を出す（戻すと便利な機能が切になり、中身が見えなくなるため）。
+import { showStandardAlert } from '../reducers/alerts.js';
 import { selectLocale } from '../reducers/locales.js';
 import { showPalette } from '../reducers/palette-visibility.js';
 import { updateRubyFontSize } from '../reducers/ruby-code.js';
 import { setColorMode, setTheme, setRubyVersion } from '../reducers/settings.js';
 import { setStageSize } from '../reducers/stage-size.js';
 import { persistHandyFeatures, setHandyFeatures } from '../reducers/textbook-layout.js';
+import { readBackpackHasContents } from './backpack-local-storage.js';
 import { STAGE_DISPLAY_SIZES } from './layout-constants.js';
 import { DEFAULT_MODE } from './settings/color-mode/index.js';
 import { persistColorMode } from './settings/color-mode/persistence.js';
@@ -24,17 +27,32 @@ const DEFAULT_RUBY_FONT_SIZE = 16;
 /**
  * Keys of localStorage that only change how the editor looks. They are
  * removed so the next load starts from the first screen too.
- * The handy features are not removed but kept as off: a device with things in
- * its backpack would turn them on again from that trace (reducers/textbook-layout.js).
+ * The handy features are not removed but kept as off (the look is put back
+ * only while the backpack is empty).
  */
 const DISPLAY_STORAGE_KEYS = ['smalruby:rubyFontSize', 'smalruby:commandListOpen'];
 
+/** The notice shown when the look is kept because the backpack has something in it. */
+const RESET_KEPT_FOR_BACKPACK_ALERT_ID = 'resetDisplayKeptForBackpack';
+
 /**
- * Put the look of the editor back to the first screen.
+ * Tell that the look is kept, because the backpack has something in it.
+ * @param {Function} dispatch - The redux dispatch.
+ */
+const showResetKeptForBackpack = (dispatch) => dispatch(showStandardAlert(RESET_KEPT_FOR_BACKPACK_ALERT_ID));
+
+/**
+ * Put the look of the editor back to the first screen. While the backpack has
+ * something in it, keep the look and show a notice instead.
  * @param {Function} dispatch - The redux dispatch.
  * @param {string} locale - The language to show, from the browser (detectLocale).
+ * @returns {boolean} true when the look was put back.
  */
 const resetDisplay = (dispatch, locale) => {
+    if (readBackpackHasContents()) {
+        showResetKeptForBackpack(dispatch);
+        return false;
+    }
     try {
         persistColorMode(DEFAULT_MODE);
         persistTheme(DEFAULT_THEME);
@@ -55,6 +73,7 @@ const resetDisplay = (dispatch, locale) => {
     dispatch(setHandyFeatures(false));
     dispatch(showPalette());
     if (locale) dispatch(selectLocale(locale));
+    return true;
 };
 
-export { resetDisplay, DISPLAY_STORAGE_KEYS };
+export { resetDisplay, showResetKeptForBackpack, DISPLAY_STORAGE_KEYS, RESET_KEPT_FOR_BACKPACK_ALERT_ID };

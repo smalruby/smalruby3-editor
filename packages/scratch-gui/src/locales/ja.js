@@ -236,6 +236,9 @@ export default {
     'gui.menuBar.classroomJoined': 'クラス:出席番号{seatNumber}',
     'gui.menuBar.classroomManagement': 'クラス管理...',
     'gui.textbookLayout.handyFeatures': '便利な機能を使ってみる',
+    'gui.textbookLayout.handyFeaturesLocked': 'バックパックに中身があるあいだは切にできません。',
+    'gui.textbookLayout.resetDisplayKeptForBackpack':
+        'バックパックに中身があるので、表示を最初に戻しませんでした。戻すときは、先にバックパックを空にしてください。',
     'gui.textbookLayout.joinClassroom': 'クラスに参加...',
     'gui.textbookLayout.resetDisplay': '表示を最初に戻す',
     'gui.textbookLayout.resetConfirm':

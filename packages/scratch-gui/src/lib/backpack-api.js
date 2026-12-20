@@ -4,7 +4,7 @@ import costumePayload from './backpack/costume-payload';
 import soundPayload from './backpack/sound-payload';
 import spritePayload from './backpack/sprite-payload';
 import codePayload from './backpack/code-payload';
-import {BACKPACK_STORAGE_KEY as STORAGE_KEY} from './backpack-local-storage';
+import {BACKPACK_STORAGE_KEY as STORAGE_KEY, notifyBackpackChanged} from './backpack-local-storage';
 
 const includeLocalStorageUrls = item => Object.assign({}, item, {
     // scratch-storage uses `body` to determine the file type from its file extension
@@ -79,6 +79,7 @@ const saveBackpackObject = ({
         };
         backpack.unshift(newEntry);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(backpack));
+        notifyBackpackChanged();
         return resolve(includeLocalStorageUrls(newEntry));
     }
     xhr({
@@ -106,6 +107,7 @@ const deleteBackpackObject = ({
         if (index >= 0) {
             backpack.splice(index, 1);
             localStorage.setItem(STORAGE_KEY, JSON.stringify(backpack));
+            notifyBackpackChanged();
         }
         return resolve({ok: true});
     }

@@ -74,15 +74,35 @@ URL の `?features=handy` で開いたときは、上の表より優先して入
 （バックパックの跡から `true` を書くこともしない）。テスト・確かめの道具・先生が配る URL を一度開いただけで、
 端末の既定が変わらないようにするため。開いたあとに人間が設定のメニューで切りかえたときは、ふだんどおり覚える。
 
+開いたあとも、バックパックに中身があるか（`textbookLayout.backpackHasContents`。端末に覚えない）を見張る。
+
+- バックパックへ入れた・出したときは、`lib/backpack-api.js` が `smalruby:backpack-changed` の window のイベントを出し、
+  `containers/backpack-contents-watcher.jsx`（PC とスマホの両方の画面で常にマウント）が `setBackpackHasContents` で知らせる。
+  ほかのタブでの出し入れは `storage` のイベントで知る。
+- 中身が入ったら、便利な機能を入にして `true` を書く。中身があるあいだは `setHandyFeatures(false)` を受けつけない
+  （覚えた値も変えない）。空にすれば、ふだんどおり切にできる。
+- 設定のメニューの「便利な機能を使ってみる」は、中身があるあいだ非活性（不透明度 0.5・`aria-disabled`）にし、
+  ホバーのツールチップ（`title`）で「バックパックに中身があるあいだは切にできません。」と出す。押してもメニューは閉じない。
+- 判定は `selectHandyFeaturesLocked`（Redux）と `readBackpackHasContents`（`lib/backpack-local-storage.js`。localStorage を直に読む）。
+  スマホのドロワーも同じものを使う。
+
+| 読み書きする所 | `smalruby:handyFeatures` | `smalrubyBackpack` |
+|---|---|---|
+| `reducers/textbook-layout.js`（始めの状態・`SET_HANDY_FEATURES`・`SET_BACKPACK_HAS_CONTENTS`） | 読む・書く | 読む |
+| `lib/reset-display.js`（表示を最初に戻す） | 書く（`false`。中身が無いときだけ） | 読む |
+| `containers/backpack-contents-watcher.jsx` | — | 読む |
+| `lib/backpack-api.js`（入れる・出す・一覧） | — | 読む・書く（入れる・出すで知らせる） |
+| `lib/backpack-mesh-v1-migration.js` | — | 読む・書く（中身の数は変えないので知らせない） |
+
 ## 困ったとき
 
 設定のメニュー（スマホはドロワー）の「表示を最初に戻す」で、ひとつの操作で最初の画面に戻せる。PC とスマホのどちらで戻しても、両方に効く。
 
-- バックパックに中身があるあいだは戻さない。押すと、戻せないことをアラートの「お知らせ」（青）で知らせる
-  （戻すと便利な機能が切になり、バックパックの中身が見えなくなるため）。
+- バックパックに中身があるあいだは戻さない。押すと、確かめの前に、戻せないことをアラートの「お知らせ」（青・
+  `resetDisplayKeptForBackpack`。閉じるボタンで閉じる）で知らせる（戻すと便利な機能が切になり、バックパックの中身が見えなくなるため）。
 
 - 戻すもの: 言語（ブラウザの言語）・色のモードとテーマ・ルビーのバージョン（v2）・表示モード（自動）・舞台の大きさ（中）・
-  ルビーのタブの文字の大きさ・命令一覧の開け閉め・便利な機能（切。`smalruby:handyFeatures` に `false` を書き、バックパックの跡で入に戻らないようにする）・たたんだパレット（開く）。
+  ルビーのタブの文字の大きさ・命令一覧の開け閉め・便利な機能（切。`smalruby:handyFeatures` に `false` を書く。バックパックが空のときだけ戻すので、跡で入に戻ることはない）・たたんだパレット（開く）。
 - 残すもの: 作品・クラスの記録とログイン・ブロックの表示・自動置換・レッスンの進み。
 - 戻す前に確かめる（`window.confirm`）。
 

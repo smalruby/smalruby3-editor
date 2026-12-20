@@ -437,8 +437,27 @@ const alerts = [
         ),
         level: AlertLevels.INFO_BLUE,
         maxDisplaySecs: 10
-    }
+    },
     // === Smalruby: End of studuino mode japanese alert ===
+    // === Smalruby: Start of reset display kept for backpack alert ===
+    {
+        // 「表示を最初に戻す」は、バックパックに中身があるあいだは戻さない（lib/reset-display.js）
+        alertId: 'resetDisplayKeptForBackpack',
+        clearList: ['resetDisplayKeptForBackpack'],
+        closeButton: true,
+        content: (
+            <span data-testid="reset-display-kept-for-backpack-alert">
+                <FormattedMessage
+                    defaultMessage={'The look was not put back, because the backpack has something in it. ' +
+                        'Empty the backpack first.'}
+                    description="Notice when the look is not put back because the backpack has something in it"
+                    id="gui.textbookLayout.resetDisplayKeptForBackpack"
+                />
+            </span>
+        ),
+        level: AlertLevels.INFO_BLUE
+    }
+    // === Smalruby: End of reset display kept for backpack alert ===
 ];
 
 export {

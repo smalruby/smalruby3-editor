@@ -66,4 +66,30 @@ describe('TextbookSettingsItems', () => {
         fireEvent.click(byTestId(container, 'settings-reset-display'));
         expect(types()).toContain('scratch-gui/StageSize/SET_STAGE_SIZE');
     });
+
+    describe('while the backpack has something in it', () => {
+        const locked = { handyFeatures: true, classroomUsed: true, backpackHasContents: true };
+
+        test('greys out the handy features and tells why on hover', () => {
+            const { container, types, onRequestClose } = renderItems(locked);
+            const item = byTestId(container, 'settings-handy-features');
+            expect(item.getAttribute('aria-disabled')).toBe('true');
+            expect(item.closest('[title]').getAttribute('title')).toMatch(/backpack/i);
+            fireEvent.click(item);
+            expect(types()).not.toContain('scratch-gui/textbook-layout/SET_HANDY_FEATURES');
+            expect(onRequestClose).not.toHaveBeenCalled();
+        });
+
+        test('does not put the look back, and tells it with a notice', () => {
+            const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
+            const { container, store, types } = renderItems(locked);
+            fireEvent.click(byTestId(container, 'settings-reset-display'));
+            expect(confirm).not.toHaveBeenCalled();
+            expect(types()).not.toContain('scratch-gui/StageSize/SET_STAGE_SIZE');
+            expect(store.getActions()).toContainEqual({
+                type: 'scratch-gui/alerts/SHOW_ALERT',
+                alertId: 'resetDisplayKeptForBackpack',
+            });
+        });
+    });
 });

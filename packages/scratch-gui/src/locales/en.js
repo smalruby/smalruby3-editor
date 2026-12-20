@@ -233,6 +233,9 @@ export default {
     'gui.menuBar.classroomJoined': 'Class: Seat {seatNumber}',
     'gui.menuBar.classroomManagement': 'Class Management...',
     'gui.textbookLayout.handyFeatures': 'Try the handy features',
+    'gui.textbookLayout.handyFeaturesLocked': 'You cannot turn this off while the backpack has something in it.',
+    'gui.textbookLayout.resetDisplayKeptForBackpack':
+        'The look was not put back, because the backpack has something in it. Empty the backpack first.',
     'gui.textbookLayout.joinClassroom': 'Join a class...',
     'gui.textbookLayout.resetDisplay': 'Put the look back to the start',
     'gui.textbookLayout.resetConfirm':
