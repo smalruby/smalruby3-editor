@@ -955,6 +955,7 @@ test/unit/lib/*
 !test/unit/lib/ruby-runtime-warning-badges.test.js
 !test/unit/lib/ruby-runtime-warning-lines.test.js
 !test/unit/lib/ruby-runtime-warnings.test.js
+!test/unit/lib/ruby-runtime-warnings-hash.test.js
 !test/unit/lib/ruby-unassigned-variables.test.js
 !test/unit/components/ruby-runtime-warnings.test.jsx
 !test/unit/lib/image-viewer-math.test.js

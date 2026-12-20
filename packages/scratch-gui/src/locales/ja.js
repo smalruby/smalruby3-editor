@@ -2917,6 +2917,12 @@ export default {
         '{expression}: クローンは {limit} 個までです。もう {limit} 個あるので、{stopped, select, yes {ここで止めました。} other {クローンを作らずに続けます。}}',
     'gui.rubyRuntimeWarning.nameNotFound':
         '{expression}: {kind, select, message {メッセージ {name} を受け取るスクリプトがありません。} costume {コスチューム {name} はありません。} backdrop {背景 {name} はありません。} sound {音 {name} はありません。} other {スプライト {name} はありません。}}{stopped, select, yes {ここで止めました。} other {{result, select, none {何もせずに続けます。} other {{value} として続けます。}}}}',
+    'gui.rubyRuntimeWarning.hashKeyNotFound':
+        '{expression}: {name} に {key} のキーはありません。{stopped, select, yes {ここで止めました。} other {空の値として続けます。}}',
+    'gui.rubyRuntimeWarning.notAHash':
+        '{expression}: {name} にはハッシュが入っていません（{name} = {example} のように入れます）。{stopped, select, yes {ここで止めました。} other {空の値として続けます。}}',
+    'gui.rubyRuntimeWarning.hashLimit':
+        '{expression}: ハッシュのキーは {limit} 個までです。{name} はもう {length} 個なので、{stopped, select, yes {ここで止めました。} other {{key} を足さずに続けます。}}',
     'gui.rubyRuntimeWarning.withNote': '{warning}{note}',
     'gui.rubyRuntimeWarnings.title': '実行時の警告',
     'gui.rubyRuntimeWarnings.none': '警告はありません',
@@ -2940,6 +2946,9 @@ export default {
     'gui.rubyRuntimeWarning.rubyIndexTruncate':
         'Ruby では小数の添字は 0 のほうへ切り捨てるので、{name}[{index}] になります。',
     'gui.rubyRuntimeWarning.rubyNoLimit': 'Ruby の配列には、この上限はありません。',
+    'gui.rubyRuntimeWarning.rubyNotAHash':
+        'Ruby では、ハッシュでない値（配列・数・nil など）にキーを使うと、TypeError か NoMethodError で止まります。',
+    'gui.rubyRuntimeWarning.rubyHashNoLimit': 'Ruby のハッシュには、この上限はありません。',
     'gui.rubyRuntimeWarning.rubyZeroDivisionError':
         'Ruby では、整数を 0 で{operation, select, mod {割った余り（%）} other {割る（/）}}と ZeroDivisionError で止まります。',
     'gui.rubyRuntimeWarning.rubyDecimalDivision':
@@ -2957,6 +2966,7 @@ export default {
     'gui.rubyRuntimeWarning.stoppedRubyGoesOn':
         '止めたのはルビーのタブで実行したからで、Ruby ではここで止まりません。',
     'gui.rubyRuntimeWarning.stoppedIndexError': 'IndexError は、Ruby の fetch で範囲の外を指したときの例外です。',
+    'gui.rubyRuntimeWarning.stoppedKeyError': 'KeyError は、Ruby の fetch で無いキーを指したときの例外です。',
     'gui.japaneseRightColumn.program': '{name} のプログラム',
     'gui.japaneseRightColumn.stage': 'ステージ',
     'gui.japaneseRightColumn.showTargets': 'スプライトと背景を見る',

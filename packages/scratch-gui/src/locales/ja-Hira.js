@@ -2985,6 +2985,12 @@ export default {
         '{expression}: クローンは {limit} こまでです。もう {limit} こ あるので、{stopped, select, yes {ここで とめました。} other {クローンを つくらずに つづけます。}}',
     'gui.rubyRuntimeWarning.nameNotFound':
         '{expression}: {kind, select, message {メッセージ {name} を うけとる スクリプトが ありません。} costume {コスチューム {name} は ありません。} backdrop {はいけい {name} は ありません。} sound {おと {name} は ありません。} other {スプライト {name} は ありません。}}{stopped, select, yes {ここで とめました。} other {{result, select, none {なにも せずに つづけます。} other {{value} として つづけます。}}}}',
+    'gui.rubyRuntimeWarning.hashKeyNotFound':
+        '{expression}: {name} に {key} の キーは ありません。{stopped, select, yes {ここで とめました。} other {からの あたいとして つづけます。}}',
+    'gui.rubyRuntimeWarning.notAHash':
+        '{expression}: {name} には ハッシュが はいって いません（{name} = {example} のように いれます）。{stopped, select, yes {ここで とめました。} other {からの あたいとして つづけます。}}',
+    'gui.rubyRuntimeWarning.hashLimit':
+        '{expression}: ハッシュの キーは {limit} こまでです。{name} は もう {length} こなので、{stopped, select, yes {ここで とめました。} other {{key} を たさずに つづけます。}}',
     'gui.rubyRuntimeWarning.withNote': '{warning}{note}',
     'gui.rubyRuntimeWarnings.title': 'じっこうじの けいこく',
     'gui.rubyRuntimeWarnings.none': 'けいこくは ありません',
@@ -3008,6 +3014,9 @@ export default {
     'gui.rubyRuntimeWarning.rubyIndexTruncate':
         'Ruby では しょうすうの そえじは 0 の ほうへ きりすてるので、{name}[{index}] に なります。',
     'gui.rubyRuntimeWarning.rubyNoLimit': 'Ruby の はいれつには、この じょうげんは ありません。',
+    'gui.rubyRuntimeWarning.rubyNotAHash':
+        'Ruby では、ハッシュで ない あたい（はいれつ・かず・nil など）に キーを つかうと、TypeError か NoMethodError で とまります。',
+    'gui.rubyRuntimeWarning.rubyHashNoLimit': 'Ruby の ハッシュには、この じょうげんは ありません。',
     'gui.rubyRuntimeWarning.rubyZeroDivisionError':
         'Ruby では、せいすうを 0 で {operation, select, mod {わった あまり（%）} other {わる（/）}}と ZeroDivisionError で とまります。',
     'gui.rubyRuntimeWarning.rubyDecimalDivision':
@@ -3027,6 +3036,7 @@ export default {
         'とめたのは ルビーの タブで じっこうしたからで、Ruby では ここで とまりません。',
     'gui.rubyRuntimeWarning.stoppedIndexError':
         'IndexError は、Ruby の fetch で はんいの そとを さしたときの れいがいです。',
+    'gui.rubyRuntimeWarning.stoppedKeyError': 'KeyError は、Ruby の fetch で ない キーを さしたときの れいがいです。',
     'gui.japaneseRightColumn.program': '{name} のプログラム',
     'gui.japaneseRightColumn.stage': 'ステージ',
     'gui.japaneseRightColumn.showTargets': 'スプライトとはいけいをみる',

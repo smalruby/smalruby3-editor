@@ -747,8 +747,9 @@ describe('describeRubyViolation', () => {
         expect(describeRubyViolation(null)).toBeNull();
     });
 
-    test('gives null for the lists of a hash, where a key not in it is the index 0', () => {
-        // `@h[:x]` is nil in Ruby, and `h[:x] = 1` adds the key: neither is a mistake.
+    test('gives null for the lists of a hash where it is not a mistake, or the key is not known', () => {
+        // `h[:x] = 1` adds the key in Ruby as the blocks do. A read of a key not in the hash is told by its
+        // own words (ruby-runtime-warnings-hash.test.js), but this one has no key written in the code.
         const read = { ...listEvent('read', 0, 2, '_hash_h_values_'), blockId: 'hashGet' };
         const set = { ...listEvent('delete', 0, 2, '__hash_h_values__1_'), blockId: 'hashSet' };
         expect(describeRubyViolation(read, targets)).toBeNull();
@@ -777,7 +778,7 @@ describe('describeRubyViolation', () => {
         const keys = (messages) => Object.keys(messages).filter((key) => key.startsWith('gui.rubyRuntimeWarning.'));
         expect(keys(ja).sort()).toEqual(keys(en).sort());
         expect(keys(jaHira).sort()).toEqual(keys(en).sort());
-        expect(keys(en)).toHaveLength(30);
+        expect(keys(en)).toHaveLength(36);
     });
 });
 
