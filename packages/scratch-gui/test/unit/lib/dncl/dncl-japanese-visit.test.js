@@ -2,6 +2,7 @@ import {
     leavesJapaneseMode,
     noteJapaneseEdit,
     noteJapaneseModeLeft,
+    noteJapaneseProjectOpened,
     noteJapaneseRun,
     startJapaneseVisit,
 } from '../../../../src/lib/dncl/dncl-japanese-visit';
@@ -63,5 +64,36 @@ describe('a visit of the Japanese tab', () => {
         );
         expect(leavesJapaneseMode(visit)).toBe(false);
         expect(noteJapaneseModeLeft(null)).toBeNull();
+    });
+
+    test('a project with no mark opened during a visit of a project made in Japanese, the visit leaves it (Issue #4521)', () => {
+        const visit = noteJapaneseProjectOpened(startJapaneseVisit({ text: 'x = 1', keepJapanese: true }), {
+            madeInJapanese: false,
+        });
+        expect(leavesJapaneseMode(visit)).toBe(true);
+    });
+
+    test('a project made in Japanese opened during a visit, the visit keeps it', () => {
+        const visit = noteJapaneseProjectOpened(startJapaneseVisit({ text: 'x = 1' }), { madeInJapanese: true });
+        expect(leavesJapaneseMode(visit)).toBe(false);
+    });
+
+    test('a project made in Japanese opened after another, the visit still keeps it', () => {
+        const visit = noteJapaneseProjectOpened(startJapaneseVisit({ text: 'x = 1', keepJapanese: true }), {
+            madeInJapanese: true,
+        });
+        expect(leavesJapaneseMode(visit)).toBe(false);
+    });
+
+    test('a project with no mark opened in a lesson that writes in Japanese, the visit still keeps it', () => {
+        const visit = noteJapaneseProjectOpened(startJapaneseVisit({ text: 'x = 1', keepJapanese: true }), {
+            madeInJapanese: false,
+            lesson: true,
+        });
+        expect(leavesJapaneseMode(visit)).toBe(false);
+    });
+
+    test('a project opened with no visit, there is still no visit', () => {
+        expect(noteJapaneseProjectOpened(null, { madeInJapanese: true })).toBeNull();
     });
 });
