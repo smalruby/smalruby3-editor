@@ -479,6 +479,12 @@ export default {
     'gui.classroom.alert.rejoin': 'さんかしなおす',
     'gui.classroom.teacherSessionExpiredBanner': 'ログインがきれました。',
     'gui.classroom.alert.relogin': 'ログインしなおす',
+    'gui.classroom.error.networkUnreachableStudent':
+        'サーバーにつながりませんでした。インターネットにつながっているかたしかめて、なおらなければせんせいにつたえてください。',
+    'gui.classroom.error.uploadFailedSubmit':
+        'さくひんをおくれませんでした。すこしまってから、もういちどていしゅつしてください。なおらなければ、さくひんは［ファイル］→［コンピューターにほぞんする］でのこして、せんせいにつたえてください。',
+    'gui.classroom.error.uploadFailed':
+        'ファイルをアップロードできませんでした。すこしまってから、もういちどためしてください。',
     'gui.classroom.error.networkUnreachable':
         'サーバーにせつぞくできませんでした。ネットワークやファイアウォールのせっていで {host}（HTTPS / 443）へのつうしんがきょかされているかごかくにんください。',
     'gui.classroom.error.googleTokenExpired':

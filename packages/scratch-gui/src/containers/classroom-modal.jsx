@@ -68,13 +68,14 @@ import {
     initialStudentPhase,
     resolveAutoJoinCode,
 } from './classroom-classcode-utils.js';
-import translateError, {
+import {
     extractKickReason,
     isSessionDeadError,
     isJoinCodeRejectedError,
     joinErrorTitle as formatJoinErrorTitle,
     logSessionCleared,
     switchSeatErrorTitle,
+    translateStudentError,
     urlJoinKeptError,
     switchSeatNoJoinCodeError,
 } from './classroom-error-utils.js';
@@ -398,7 +399,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 return true;
             } catch (err) {
                 if (options && options.fromForm) track(GA.JOIN_CODE, { result: joinCodeResult(err) });
-                showError(translateError(intl, err, 'join'), joinErrorTitle());
+                showError(translateStudentError(intl, err, 'join'), joinErrorTitle());
                 return false;
             } finally {
                 setIsLoading(false);
@@ -492,7 +493,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 });
             } catch (err) {
                 track(GA.KICK_REQUEST, { result: 'error' });
-                setKickRequestError(translateError(intl, err));
+                setKickRequestError(translateStudentError(intl, err));
             } finally {
                 setIsLoading(false);
             }
@@ -570,7 +571,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             setClassAssignments(data);
         } catch (err) {
             if (token !== sessionTokenRef.current) return;
-            showError(translateError(intl, err));
+            showError(translateStudentError(intl, err));
         } finally {
             setIsLoading(false);
         }
@@ -669,7 +670,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 setPhase(nextPhase || 'student-joined');
             } catch (err) {
                 if (switched) {
-                    showError(translateError(intl, err));
+                    showError(translateStudentError(intl, err));
                 } else if (urlFallback && isSessionDeadError(err)) {
                     // The URL's assignment, but the held session is dead: nothing to leave.
                     logSessionCleared("the switch to the URL's assignment answered", err);
@@ -697,7 +698,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                     showSwitchOutcomeInList();
                 } else {
                     setSwitchConfirm(null);
-                    showError(translateError(intl, err));
+                    showError(translateStudentError(intl, err));
                     showSwitchOutcomeInList();
                 }
             } finally {
@@ -808,7 +809,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 setSwitchKickPending(record);
                 setSwitchKickDialog(null);
             } catch (err) {
-                setSwitchKickError(translateError(intl, err));
+                setSwitchKickError(translateStudentError(intl, err));
             } finally {
                 setIsLoading(false);
             }
@@ -976,7 +977,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                     setTakenSeats((prev) => [...prev, seatNumber]);
                     setSelectedSeat(null);
                 }
-                showError(translateError(intl, err, 'seat'), joinErrorTitle());
+                showError(translateStudentError(intl, err, 'seat'), joinErrorTitle());
             } finally {
                 setIsLoading(false);
             }
@@ -1066,7 +1067,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 return;
             }
             track(GA.SESSION_END, { reason: 'expired' });
-            showSessionExpiredError(translateError(intl, { status: 401 }, 'session'));
+            showSessionExpiredError(translateStudentError(intl, { status: 401 }, 'session'));
             // Without a session the welcome back screen has nothing to show
             // (it read 「出席番号null」, #1797): go to the join screen, as the
             // alert's 「参加しなおす」 does.
@@ -1129,7 +1130,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 log.warn('[classroom] session check failed; the session is kept', err);
                 urlRejoinCodeRef.current = null;
                 if (!verified) {
-                    showError(translateError(intl, err));
+                    showError(translateStudentError(intl, err));
                     // A flag, not state built on the read before the await: no race (false positive).
                     // eslint-disable-next-line require-atomic-updates
                     checkErrorShownRef.current = true;
@@ -1331,7 +1332,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                         }
                         return;
                     }
-                    showError(translateError(intl, err, 'session'), switchSeatTitle());
+                    showError(translateStudentError(intl, err, 'session'), switchSeatTitle());
                     return;
                 }
                 if (!joinCode) {
@@ -1343,7 +1344,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             try {
                 data = await classroomAPI.lookupClassroom(joinCode);
             } catch (err) {
-                showError(translateError(intl, err, 'join'), switchSeatTitle());
+                showError(translateStudentError(intl, err, 'join'), switchSeatTitle());
                 return;
             }
             let seatFreed = true;
@@ -1354,7 +1355,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                     // A dead session (401 / 410) holds no seat to free any more: go on to the seat
                     // selection as it is looked up, instead of leaving the student stuck (#3919).
                     if (!isSessionDeadError(err)) {
-                        showError(translateError(intl, err), switchSeatTitle());
+                        showError(translateStudentError(intl, err), switchSeatTitle());
                         return;
                     }
                     // The same session_end as when the check for the join code answers 401 / 410 (#4146).
@@ -1430,7 +1431,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             showError(
                 urlJoinKeptError(
                     intl,
-                    translateError(intl, lookupError, 'join'),
+                    translateStudentError(intl, lookupError, 'join'),
                     classroomState.assignmentName || null,
                 ),
                 joinErrorTitle(),
@@ -1463,7 +1464,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         });
         dispatch(clearClassroomSession());
         if (lookupError) {
-            showError(translateError(intl, lookupError, 'join'), joinErrorTitle());
+            showError(translateStudentError(intl, lookupError, 'join'), joinErrorTitle());
         } else {
             showSeatSelection(code, data);
         }

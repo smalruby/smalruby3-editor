@@ -756,19 +756,42 @@ class ClassroomAPI {
 
     /**
      * Upload data to a presigned URL.
+     * A failure is flagged `isUploadError` so the screen shows a translated sentence instead of the
+     * English one (#4366). The storage's status goes in `uploadStatus`, not `status`: `status` is the
+     * classroom API's answer (401 = the session is gone, 5xx = a server problem). An unreachable
+     * storage is also `isNetworkError`, with the storage's host in `endpointHost`.
      * @param {string} url - Presigned URL
      * @param {ArrayBuffer|Blob|string} data - Data to upload
      * @param {string} contentType - MIME type
      * @returns {Promise<void>}
      */
     async uploadToPresignedUrl(url, data, contentType) {
-        const response = await fetch(url, {
-            method: 'PUT',
-            headers: { 'Content-Type': contentType },
-            body: data,
-        });
+        let response;
+        try {
+            response = await fetch(url, {
+                method: 'PUT',
+                headers: { 'Content-Type': contentType },
+                body: data,
+            });
+        } catch (err) {
+            if (err instanceof TypeError) {
+                const netError = new Error(err.message || 'Network request failed');
+                netError.isNetworkError = true;
+                netError.isUploadError = true;
+                try {
+                    netError.endpointHost = new URL(url).host;
+                } catch (_e) {
+                    netError.endpointHost = '';
+                }
+                throw netError;
+            }
+            throw err;
+        }
         if (!response.ok) {
-            throw new Error(`Upload failed: ${response.status}`);
+            const uploadError = new Error(`Upload failed: ${response.status}`);
+            uploadError.isUploadError = true;
+            uploadError.uploadStatus = response.status;
+            throw uploadError;
         }
     }
 
