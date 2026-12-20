@@ -340,9 +340,9 @@ const RubyTab = (props) => {
     const runCountsRef = useRef(null);
     const [runCountsShown, setRunCountsShown] = useState(loadRunCountsShown);
     // The trace table of the last run (docs/dncl/design.md の「トレース表に 1 行を足すとき」), and the
-    // line lit up from a row of it.
+    // row of it pressed (its line is lit up in the editor).
     const [dnclTrace, setDnclTrace] = useState(null);
-    const [tracePickedLine, setTracePickedLine] = useState(null);
+    const [tracePickedRow, setTracePickedRow] = useState(null);
     // Whether the Japanese text the student typed makes no Ruby. Such text is kept only in
     // the editor (dispatchCode does not send it), so it must not be left behind (Issue #2546).
     const dnclEditErrorRef = useRef(restoredJapaneseDraft !== null);
@@ -888,8 +888,8 @@ const RubyTab = (props) => {
         });
     }, []);
 
-    const handlePickTraceLine = useCallback((line) => {
-        setTracePickedLine(line);
+    const handlePickTraceLine = useCallback((line, row) => {
+        setTracePickedRow(row);
         if (runCountsRef.current) runCountsRef.current.highlightLine(line);
     }, []);
 
@@ -1986,7 +1986,7 @@ const RubyTab = (props) => {
             onTraceChange: (trace) => {
                 setDnclTrace(trace);
                 // A new run, an edit or a stop takes the light of the picked row away.
-                if (!trace || trace.stale || trace.table.rows.length === 0) setTracePickedLine(null);
+                if (!trace || trace.stale || trace.table.rows.length === 0) setTracePickedRow(null);
             },
         });
 
@@ -2864,7 +2864,7 @@ const RubyTab = (props) => {
                     >
                         <DnclTraceTable
                             trace={dnclTrace}
-                            pickedLine={tracePickedLine}
+                            pickedRow={tracePickedRow}
                             onPickLine={handlePickTraceLine}
                         />
                     </div>

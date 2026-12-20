@@ -93,7 +93,17 @@ describe('DnclTraceTable', () => {
     test('pressing a row lights up its line', () => {
         const { container, onPickLine } = renderTable();
         fireEvent.click(container.querySelectorAll('[data-testid="dncl-trace-row"]')[1]);
-        expect(onPickLine).toHaveBeenCalledWith(5);
+        expect(onPickLine).toHaveBeenCalledWith(5, 1);
+    });
+
+    test('lights up only the row pressed, not the other rows of the same line', () => {
+        const sameLine = { ...table, rows: table.rows.map((row) => ({ ...row, line: 5 })) };
+        const { container } = renderTable({
+            trace: { table: sameLine, stale: false, truncated: false },
+            pickedRow: 1,
+        });
+        const rows = [...container.querySelectorAll('[data-testid="dncl-trace-row"]')];
+        expect(rows.map((row) => row.getAttribute('data-picked'))).toEqual(['false', 'true', 'false']);
     });
 
     test('before a run, says how to fill the table', () => {

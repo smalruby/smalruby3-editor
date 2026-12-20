@@ -2,8 +2,9 @@
 //
 // The changes of the variables of the last run of the Japanese program, in the form of the table a
 // learner fills by hand in the common test (docs/dncl/design.md, "8. トレースと実行回数"). The rows
-// are made by `dnclTraceTable` (src/lib/dncl/dncl-trace-table.js); pressing a row lights up its
-// line in the editor.
+// are made by `dnclTraceTable` (src/lib/dncl/dncl-trace-table.js); pressing a row lights up the row
+// and its line in the editor. Rows of a loop often share a line (the last line that ran in that time
+// round), so the row pressed is told by its place, not by its line.
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback } from 'react';
@@ -68,12 +69,13 @@ const messages = defineMessages({
     },
 });
 
-const DnclTraceTable = ({ trace, pickedLine, onPickLine }) => {
+const DnclTraceTable = ({ trace, pickedRow, onPickLine }) => {
     const intl = useIntl();
     const handleRowClick = useCallback(
         (e) => {
             const line = Number(e.currentTarget.getAttribute('data-line'));
-            if (line && onPickLine) onPickLine(line);
+            const row = Number(e.currentTarget.getAttribute('data-row'));
+            if (line && onPickLine) onPickLine(line, row);
         },
         [onPickLine],
     );
@@ -133,9 +135,11 @@ const DnclTraceTable = ({ trace, pickedLine, onPickLine }) => {
                                     // The rows of a run do not move: their order is their key.
                                     key={index}
                                     className={classNames(styles.row, {
-                                        [styles.picked]: row.line && row.line === pickedLine,
+                                        [styles.picked]: index === pickedRow,
                                     })}
                                     data-line={row.line || ''}
+                                    data-row={index}
+                                    data-picked={String(index === pickedRow)}
                                     data-testid="dncl-trace-row"
                                     tabIndex={row.line ? 0 : -1}
                                     onClick={handleRowClick}
@@ -200,7 +204,7 @@ DnclTraceTable.propTypes = {
         stale: PropTypes.bool,
         truncated: PropTypes.bool,
     }),
-    pickedLine: PropTypes.number,
+    pickedRow: PropTypes.number,
     onPickLine: PropTypes.func,
 };
 
