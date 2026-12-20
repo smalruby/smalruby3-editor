@@ -5,9 +5,15 @@
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
-import { renderUnitPage } from '../../../../assignments/src/unit-page.mjs';
+import {
+    lessonTarget,
+    readLessonNames,
+    readUnitLessons,
+    renderUnitPage,
+} from '../../../../assignments/src/unit-page.mjs';
 import { findStandardTime } from '../../src/lib/classroom-standard-assignments.js';
 import { ASSIGNMENTS_URL, COURSES, courseLessons, MATERIAL_KINDS } from '../../src/lib/lessons/courses.js';
+import { ja as lessonsJa } from '../../src/lib/lessons/lessons.locale.js';
 
 const ROOT = path.resolve(__dirname, '../../../../assignments');
 const readJson = (...p) => JSON.parse(fs.readFileSync(path.join(ROOT, ...p), 'utf8'));
@@ -524,7 +530,10 @@ describe('standard assignments (assignments/)', () => {
 
         test('is made from the catalog (run node assignments/src/unit-page.mjs assignments)', () => {
             index.units.forEach((u) => {
-                expect({ unit: u.name, same: page(u.name) === renderUnitPage(u) }).toEqual({
+                const same =
+                    page(u.name) ===
+                    renderUnitPage(u, readUnitLessons(ROOT, u), readLessonNames(path.join(ROOT, 'src')));
+                expect({ unit: u.name, same }).toEqual({
                     unit: u.name,
                     same: true,
                 });
@@ -540,8 +549,13 @@ describe('standard assignments (assignments/)', () => {
                 studentFiles.forEach((f) =>
                     expect({ unit: u.name, links }).toEqual({ unit: u.name, links: expect.arrayContaining([f]) }),
                 );
+                // エディタ（../../）と、その単元の時間のレッスン（../../?lesson=...）へは行ってよい
+                const lessonLinks = u.times
+                    .map((t) => lessonTarget(readUnitLessons(ROOT, u)[t.name]))
+                    .filter(Boolean)
+                    .map((target) => `../../?lesson=${target.path}`);
                 links
-                    .filter((href) => href !== '../../')
+                    .filter((href) => href !== '../../' && !lessonLinks.includes(href))
                     .forEach((href) => {
                         // 生徒用の資料だけ（先生用・ほかの単元・先生向けの入口へは行かない）
                         expect({ unit: u.name, href, ok: studentFiles.includes(href) }).toEqual({
@@ -577,9 +591,20 @@ describe('standard assignments (assignments/)', () => {
             const today = w.document.getElementById('today');
             expect(today.hidden).toBe(false);
             expect(today.querySelector('.today-title').textContent).toBe('第 3 時 メッセージで 2 人がやりとりする');
-            const button = today.querySelector('a.primary');
+            // 主ボタンはレッスン（新しいタブ）、副ボタンはワークシート
+            const lesson = today.querySelector('a.primary');
+            expect(lesson.getAttribute('href')).toBe('../../?lesson=chat-wo-tsukurou/chat-l3/chat-l3-local-message');
+            expect(lesson.textContent).toBe('レッスンを開く');
+            expect(lesson.getAttribute('target')).toBe('_blank');
+            expect(lesson.getAttribute('rel')).toBe('noopener');
+            expect(today.querySelector('.today-lesson').textContent).toBe(
+                'レッスン: チャットをつくろう › メッシュでつながろう › メッセージと変数を分けて送ろう（同じコンピューターの中）',
+            );
+            expect(today.querySelector('.today-lesson').hidden).toBe(false);
+            const button = today.querySelector('a.secondary');
             expect(button.getAttribute('href')).toBe('message/student/worksheet.pdf');
             expect(button.textContent).toBe('ワークシートを開く');
+            expect(button.hasAttribute('target')).toBe(false);
             // 今日の時間は「ほかの時間」の列から外す
             const rows = [...w.document.querySelectorAll('[data-time]')];
             expect(rows.filter((r) => !r.hidden).map((r) => r.getAttribute('data-time'))).not.toContain('message');
@@ -601,7 +626,80 @@ describe('standard assignments (assignments/)', () => {
 
         test('the map of the first step opens with its own label', () => {
             const w = open('kyou-kara-programmer', '#first-step');
-            expect(w.document.querySelector('#today a.primary').textContent).toBe('スモウルビーの地図を開く');
+            expect(w.document.querySelector('#today a.secondary').textContent).toBe('スモウルビーの地図を開く');
+            expect(w.document.querySelector('#today a.primary').getAttribute('href')).toBe(
+                '../../?lesson=kyou-kara-programmer/blocks-l0',
+            );
+        });
+
+        test('each row has the worksheet and lesson buttons, and a time without lessons opens the editor', () => {
+            const w = open('chat');
+            const row = (name) => w.document.querySelector(`[data-time="${name}"]`);
+            const ws = row('message').querySelector('a.open.ws');
+            expect(ws.getAttribute('href')).toBe('message/student/worksheet.pdf');
+            expect(ws.textContent).toBe('ワークシート');
+            const lesson = row('message').querySelector('a.open.lesson');
+            expect(lesson.getAttribute('href')).toBe('../../?lesson=chat-wo-tsukurou/chat-l3/chat-l3-local-message');
+            expect(lesson.textContent).toBe('レッスン');
+            expect(lesson.getAttribute('target')).toBe('_blank');
+            // レッスンの無い時間（設計）は、エディタだけを開く
+            const editor = row('design').querySelector('a.open.lesson');
+            expect(editor.getAttribute('href')).toBe('../../');
+            expect(editor.textContent).toBe('スモウルビー');
+            expect(editor.getAttribute('target')).toBe('_blank');
+            // レッスンが 2 つ以上なら最初のレッスン（チャレンジが無ければレッスンまで）
+            expect(row('intro').querySelector('a.open.lesson').getAttribute('href')).toBe(
+                '../../?lesson=kyou-kara-programmer/blocks-l1',
+            );
+        });
+
+        test('#<time> without lessons shows the button to open the editor', () => {
+            const w = open('chat', '#design');
+            const today = w.document.getElementById('today');
+            const main = today.querySelector('a.primary');
+            expect(main.getAttribute('href')).toBe('../../');
+            expect(main.textContent).toBe('スモウルビーを開く');
+            expect(main.getAttribute('target')).toBe('_blank');
+            expect(today.querySelector('.today-lesson').hidden).toBe(true);
+            expect(today.querySelector('a.secondary').getAttribute('href')).toBe('design/student/worksheet.pdf');
+        });
+
+        test('the lesson of a time is the first lesson (or its first challenge) and its names are the lesson names', () => {
+            const names = readLessonNames(path.join(ROOT, 'src'));
+            index.units.forEach((u) => {
+                const lessons = readUnitLessons(ROOT, u);
+                u.times.forEach((t) => {
+                    const target = lessonTarget(lessons[t.name]);
+                    if (!target) return;
+                    const course = COURSES.find((c) => c.id === target.course);
+                    const lesson = courseLessons(course).find((l) => l.id === target.lesson);
+                    if (target.challenge) {
+                        // 最初のチャレンジは最初のレッスンのもの（URL の 2 つ目と合う）
+                        expect({
+                            time: t.name,
+                            ok: lesson.challenges.some((c) => c.id === target.challenge),
+                        }).toEqual({
+                            time: t.name,
+                            ok: true,
+                        });
+                    }
+                    // 名前の表（lesson-names.json）は、レッスンの文言（lessons.locale.js の ja）と同じ
+                    expect({ time: t.name, course: names.courses[target.course] }).toEqual({
+                        time: t.name,
+                        course: lessonsJa[`gui.lessons.course.${target.course}.name`],
+                    });
+                    expect({ time: t.name, lesson: names.lessons[target.lesson] }).toEqual({
+                        time: t.name,
+                        lesson: lessonsJa[`gui.lessons.lesson.${target.lesson}.name`],
+                    });
+                    if (target.challenge) {
+                        expect({ time: t.name, challenge: names.challenges[target.challenge] }).toEqual({
+                            time: t.name,
+                            challenge: lessonsJa[`gui.lessons.challenge.${target.challenge}.name`],
+                        });
+                    }
+                });
+            });
         });
     });
 

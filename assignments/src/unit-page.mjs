@@ -4,7 +4,8 @@
 //
 // - 目録の単元ごとに 1 ページ。単元を足せば、ページも増える。
 // - ページには、その単元の生徒用の資料（student/）だけを並べる。先生用・ほかの単元・先生向けの入口へはリンクしない。
-// - 時間の行を押すと、その時間の生徒用の資料（ワークシートの PDF）が開く。
+// - 時間の行を押すと、その時間の生徒用の資料（ワークシートの PDF）が開く。行の右の［レッスン］は、その時間の
+//   assignment.json の lessons から開くレッスンを、新しいタブのエディタで開く（レッスンの無い時間は［スモウルビー］）。
 // - URL に `#<時間>`（例: /assignments/chat/#message）が付いていたら、その時間を「今日」として上に出す。
 // - 見た目はエディタ本体のデザインシステム（docs/design-system/）の部品と値で作る。
 // 決まりの正は docs/standard-assignments/README.md の「生徒向けの単元の入口」。
@@ -24,12 +25,55 @@ const escapeHtml = (value) =>
             })[c],
     );
 
-// 今日の時間の主ボタンの文言（資料の種類ごと）
+// 今日の時間の資料のボタンの文言（資料の種類ごと）と、行の右の短い文言
 const OPEN_LABELS = {
     worksheet: 'ワークシートを開く',
     map: 'スモウルビーの地図を開く',
 };
 const DEFAULT_OPEN_LABEL = '資料を開く';
+const SHORT_LABELS = {
+    worksheet: 'ワークシート',
+    map: '地図',
+};
+const DEFAULT_SHORT_LABEL = '資料';
+
+// エディタ（単元の入口から見た smalruby.app の / ）。相対にして、ブランチのプレビューでも同じ所を開く
+const EDITOR_HREF = '../../';
+
+/**
+ * 時間の lessons（assignment.json）から、入口で開くレッスンを決める。最初のコースの最初のレッスンで、
+ * チャレンジがあればその最初のチャレンジ（クラス管理の標準課題と同じく、最初のコースだけを使う）。
+ * @param {Array<object>} [refs] - assignment.json の `lessons`。
+ * @returns {?{course: string, lesson: string, challenge: ?string, path: string}} 開くもの。無ければ null。
+ */
+export const lessonTarget = (refs) => {
+    const ref = (refs || [])[0];
+    if (!ref || !ref.course || !(ref.lessons || [])[0]) return null;
+    const lesson = ref.lessons[0];
+    const challenge = (ref.challenges || [])[0] || null;
+    return {
+        course: ref.course,
+        lesson,
+        challenge,
+        path: [ref.course, lesson, challenge].filter(Boolean).join('/'),
+    };
+};
+
+/**
+ * 開くレッスンの名前（「コース › レッスン › チャレンジ」）。名前の表に無いものは null（名前を出さない）。
+ * @param {?object} target - lessonTarget の結果。
+ * @param {object} names - lesson-names.json。
+ * @returns {?string} 名前。
+ */
+const lessonName = (target, names) => {
+    if (!target) return null;
+    const parts = [
+        names.courses?.[target.course],
+        names.lessons?.[target.lesson],
+        ...(target.challenge ? [names.challenges?.[target.challenge]] : []),
+    ];
+    return parts.every(Boolean) ? parts.join(' › ') : null;
+};
 
 /**
  * 時間の番号の札（「第 3 時」・2 時間以上なら「第 6〜10 時」）を、時間の hours を足して作る。
@@ -95,6 +139,9 @@ const STYLE = `
         .row { display: flex; align-items: center; gap: 0.875rem; padding: 0.3125rem 0.875rem; min-height: 2.75rem; }
         .number { font-weight: bold; color: var(--looks-secondary); min-width: 4.5em; white-space: nowrap; }
         .title { flex: 1; min-width: 0; }
+        /* 行の左（番号と題）を押すとワークシート */
+        .row-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.875rem; align-self: stretch; }
+        .buttons { flex: none; display: flex; gap: var(--space); }
         /* 副ボタン（docs/design-system/components/buttons.md） */
         .open {
             flex: none;
@@ -104,12 +151,17 @@ const STYLE = `
             padding: 0.25rem 1rem;
             font-size: 0.875rem;
             font-weight: 600;
+            white-space: nowrap;
         }
+        a.open:hover { border-color: var(--looks-secondary); color: var(--looks-secondary); }
+        .open.lesson { color: var(--looks-secondary); }
         /* 今日の時間 */
-        .today { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 1rem 1.125rem; margin: 0.5rem 0 1.25rem; }
+        .today { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 1rem 1.125rem; margin: 0.5rem 0 1rem; }
         .today-text { flex: 1; min-width: 12rem; }
         .today-text small { display: block; font-size: 0.75rem; font-weight: bold; color: var(--looks-secondary); }
         .today-title { font-size: 1.25rem; font-weight: bold; }
+        .today-lesson { display: block; font-size: 0.8125rem; margin-top: 0.125rem; }
+        .today-buttons { display: flex; flex-wrap: wrap; gap: var(--space); }
         /* 主ボタン（ダイアログの主ボタンの形） */
         .primary {
             background: var(--looks-secondary);
@@ -119,21 +171,37 @@ const STYLE = `
             font-weight: 600;
             white-space: nowrap;
         }
+        /* 副ボタン（主ボタンの横。同じ高さ） */
+        .secondary {
+            background: var(--ui-white);
+            border: 1px solid var(--ui-black-transparent);
+            border-radius: 0.25rem;
+            padding: 0.6875rem 1rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
         .layout { display: grid; gap: 1rem; }
         .others-label { font-weight: bold; margin: 0 0 var(--space); }
-        .has-today .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+        .has-today .layout { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
         .has-today .row { min-height: 2.25rem; padding-top: 0.125rem; padding-bottom: 0.125rem; }
-        .has-today .open { display: none; }
+        .has-today .open.ws { display: none; }
+        .has-today .open { padding-top: 0.125rem; padding-bottom: 0.125rem; }
         .has-today .intro { display: none; }
         /* ワークシートの 1 ページ目の見本 */
         .preview { background: #525659; border-radius: var(--space); padding: var(--space); min-height: 18rem; }
         .preview object { display: block; width: 100%; height: 100%; min-height: 17rem; border: 0; background: var(--ui-white); }
         .preview a { color: var(--ui-white); }
-        @media (max-width: 43.75rem) {
+        /* スマホ（縦は幅 700px 未満・横は高さ 480px 未満）: 見本を出さず 1 列 */
+        @media (max-width: 43.75rem), (max-height: 30rem) {
             main { padding: 1rem; }
             .has-today .layout { grid-template-columns: minmax(0, 1fr); }
             .preview { display: none !important; }
+        }
+        @media (max-width: 43.75rem) {
             .menu-bar .label { display: none; }
+            .row { flex-wrap: wrap; row-gap: 0.25rem; padding-top: 0.375rem; padding-bottom: 0.375rem; }
+            .row-link { flex-basis: 100%; }
+            .buttons { margin-left: auto; }
         }`;
 
 // 今日の時間を出す。# の値は、ページにある時間の名前と同じときだけ使う（文字はページに書き込まない）
@@ -141,7 +209,9 @@ const SCRIPT = `
         (function () {
             var today = document.getElementById('today');
             var todayTitle = today.querySelector('.today-title');
-            var todayOpen = today.querySelector('.primary');
+            var todayLesson = today.querySelector('.today-lesson');
+            var todayMain = today.querySelector('.primary');
+            var todayOpen = today.querySelector('.secondary');
             var othersLabel = document.getElementById('others-label');
             var preview = document.getElementById('preview');
             var previewObject = preview.querySelector('object');
@@ -163,11 +233,17 @@ const SCRIPT = `
                 document.body.classList.toggle('has-today', !!hit);
                 today.hidden = !hit;
                 othersLabel.hidden = !hit;
-                var link = hit && hit.querySelector('a');
+                var link = hit && hit.querySelector('a.row-link');
                 preview.hidden = !link;
                 if (!hit) return;
                 todayTitle.textContent =
                     hit.querySelector('.number').textContent + ' ' + hit.querySelector('.title').textContent;
+                var lesson = hit.querySelector('a.lesson');
+                var lessonName = hit.getAttribute('data-lesson-name');
+                todayMain.setAttribute('href', lesson.getAttribute('href'));
+                todayMain.textContent = hit.hasAttribute('data-lesson') ? 'レッスンを開く' : 'スモウルビーを開く';
+                todayLesson.textContent = lessonName ? 'レッスン: ' + lessonName : '';
+                todayLesson.hidden = !lessonName;
                 todayOpen.hidden = !link;
                 if (!link) return;
                 var href = link.getAttribute('href');
@@ -184,31 +260,49 @@ const SCRIPT = `
  * 時間の 1 行を作る。
  * @param {object} time - 目録の時間（`name`・`title`・`hours`・`files`）。
  * @param {number} first - その時間が単元の何時間めから始まるか。
+ * @param {?object} target - その時間に開くレッスン（lessonTarget の結果）。
+ * @param {?string} name - そのレッスンの名前。
  * @returns {string} HTML。
  */
-const renderTime = (time, first) => {
+const renderTime = (time, first, target, name) => {
     const file = time.files.find((f) => f.audience === 'student');
     const label = file ? OPEN_LABELS[file.kind] || DEFAULT_OPEN_LABEL : DEFAULT_OPEN_LABEL;
-    const inner = [
+    const href = file ? escapeHtml(`${time.name}/${file.file}`) : '';
+    const text = [
         `<span class="number">${numberLabel(first, time.hours)}</span>`,
         `<span class="title">${escapeHtml(time.title)}</span>`,
-        file ? '<span class="open" aria-hidden="true">開く</span>' : '',
     ].join('');
-    const body = file
-        ? `<a class="row" href="${escapeHtml(`${time.name}/${file.file}`)}">${inner}</a>`
-        : `<div class="row">${inner}</div>`;
-    return `                <li class="item" data-time="${escapeHtml(time.name)}" data-open-label="${escapeHtml(label)}">${body}</li>`;
+    const left = file ? `<a class="row-link" href="${href}">${text}</a>` : `<span class="row-link">${text}</span>`;
+    const lessonHref = target ? `${EDITOR_HREF}?lesson=${escapeHtml(target.path)}` : EDITOR_HREF;
+    const buttons = [
+        file
+            ? `<a class="open ws" href="${href}" tabindex="-1">${SHORT_LABELS[file.kind] || DEFAULT_SHORT_LABEL}</a>`
+            : '',
+        `<a class="open lesson" href="${lessonHref}" target="_blank" rel="noopener">${target ? 'レッスン' : 'スモウルビー'}</a>`,
+    ].join('');
+    const attrs = [
+        `data-time="${escapeHtml(time.name)}"`,
+        `data-open-label="${escapeHtml(label)}"`,
+        target ? `data-lesson="${escapeHtml(target.path)}"` : '',
+        name ? `data-lesson-name="${escapeHtml(name)}"` : '',
+    ]
+        .filter(Boolean)
+        .join(' ');
+    return `                <li class="item" ${attrs}><div class="row">${left}<span class="buttons">${buttons}</span></div></li>`;
 };
 
 /**
  * 単元の入口のページを作る。
  * @param {object} unit - 目録（index.json）の `units` の 1 つ。
+ * @param {object} [lessons] - 時間の名前 → その時間の assignment.json の `lessons`（readUnitLessons）。
+ * @param {object} [names] - レッスンの名前の表（lesson-names.json・readLessonNames）。
  * @returns {string} HTML。
  */
-export const renderUnitPage = (unit) => {
+export const renderUnitPage = (unit, lessons = {}, names = {}) => {
     let first = 1;
     const rows = unit.times.map((time) => {
-        const row = renderTime(time, first);
+        const target = lessonTarget(lessons[time.name]);
+        const row = renderTime(time, first, target, lessonName(target, names));
         first += time.hours;
         return row;
     });
@@ -232,12 +326,15 @@ export const renderUnitPage = (unit) => {
     </header>
     <main data-unit="${escapeHtml(unit.name)}">
         <section class="today item selected" id="today" hidden>
-            <div class="today-text"><small>今日</small><span class="today-title"></span></div>
-            <a class="primary"></a>
+            <div class="today-text"><small>今日</small><span class="today-title"></span><span class="today-lesson" hidden></span></div>
+            <div class="today-buttons">
+                <a class="primary" target="_blank" rel="noopener"></a>
+                <a class="secondary"></a>
+            </div>
         </section>
         <div class="intro">
             <h1>${title}</h1>
-            <p class="sub">時間を押すと、ワークシートが開きます。</p>
+            <p class="sub">時間を押すとワークシート、［レッスン］を押すとスモウルビーのレッスンが開きます。</p>
         </div>
         <div class="layout">
             <div>
@@ -259,15 +356,38 @@ ${rows.join('\n')}
 };
 
 /**
+ * 単元の時間ごとの `lessons`（各時間の assignment.json）を読む。
+ * @param {string} root - assignments/ のパス。
+ * @param {object} unit - 目録の単元。
+ * @returns {object} 時間の名前 → `lessons`。
+ */
+export const readUnitLessons = (root, unit) =>
+    Object.fromEntries(
+        unit.times.map((time) => {
+            const meta = JSON.parse(fs.readFileSync(path.join(root, unit.name, time.name, 'assignment.json'), 'utf8'));
+            return [time.name, meta.lessons || []];
+        }),
+    );
+
+/**
+ * レッスンの名前の表（このスクリプトの隣の lesson-names.json）を読む。
+ * 公開スクリプトは別の置き場の目録にも書くので、目録の置き場ではなく、原本の置き場から読む。
+ * @param {string} srcDir - assignments/src/ のパス。
+ * @returns {object} 名前の表。
+ */
+export const readLessonNames = (srcDir) => JSON.parse(fs.readFileSync(path.join(srcDir, 'lesson-names.json'), 'utf8'));
+
+/**
  * 目録の単元ごとに、`<単元>/index.html` を書く。
  * @param {string} root - assignments/ のパス。
+ * @param {object} names - レッスンの名前の表（readLessonNames）。
  * @returns {Array<string>} 書いたファイル。
  */
-export const writeUnitPages = (root) => {
+export const writeUnitPages = (root, names) => {
     const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
     return index.units.map((unit) => {
         const file = path.join(root, unit.name, 'index.html');
-        fs.writeFileSync(file, renderUnitPage(unit));
+        fs.writeFileSync(file, renderUnitPage(unit, readUnitLessons(root, unit), names));
         return file;
     });
 };
@@ -279,5 +399,5 @@ if (process.argv[1] && path.basename(process.argv[1]) === 'unit-page.mjs') {
         console.error('usage: node assignments/src/unit-page.mjs <assignments dir>');
         process.exit(1);
     }
-    writeUnitPages(root).forEach((file) => console.log(`wrote ${file}`));
+    writeUnitPages(root, readLessonNames(path.dirname(path.resolve(process.argv[1])))).forEach((file) => console.log(`wrote ${file}`));
 }

@@ -62,6 +62,9 @@
         .row { display: flex; align-items: center; gap: 0.875rem; padding: 0.3125rem 0.875rem; min-height: 2.75rem; }
         .number { font-weight: bold; color: var(--looks-secondary); min-width: 4.5em; white-space: nowrap; }
         .title { flex: 1; min-width: 0; }
+        /* 行の左（番号と題）を押すとワークシート */
+        .row-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.875rem; align-self: stretch; }
+        .buttons { flex: none; display: flex; gap: var(--space); }
         /* 副ボタン（docs/design-system/components/buttons.md） */
         .open {
             flex: none;
@@ -71,12 +74,17 @@
             padding: 0.25rem 1rem;
             font-size: 0.875rem;
             font-weight: 600;
+            white-space: nowrap;
         }
+        a.open:hover { border-color: var(--looks-secondary); color: var(--looks-secondary); }
+        .open.lesson { color: var(--looks-secondary); }
         /* 今日の時間 */
-        .today { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 1rem 1.125rem; margin: 0.5rem 0 1.25rem; }
+        .today { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 1rem 1.125rem; margin: 0.5rem 0 1rem; }
         .today-text { flex: 1; min-width: 12rem; }
         .today-text small { display: block; font-size: 0.75rem; font-weight: bold; color: var(--looks-secondary); }
         .today-title { font-size: 1.25rem; font-weight: bold; }
+        .today-lesson { display: block; font-size: 0.8125rem; margin-top: 0.125rem; }
+        .today-buttons { display: flex; flex-wrap: wrap; gap: var(--space); }
         /* 主ボタン（ダイアログの主ボタンの形） */
         .primary {
             background: var(--looks-secondary);
@@ -86,21 +94,37 @@
             font-weight: 600;
             white-space: nowrap;
         }
+        /* 副ボタン（主ボタンの横。同じ高さ） */
+        .secondary {
+            background: var(--ui-white);
+            border: 1px solid var(--ui-black-transparent);
+            border-radius: 0.25rem;
+            padding: 0.6875rem 1rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
         .layout { display: grid; gap: 1rem; }
         .others-label { font-weight: bold; margin: 0 0 var(--space); }
-        .has-today .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+        .has-today .layout { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
         .has-today .row { min-height: 2.25rem; padding-top: 0.125rem; padding-bottom: 0.125rem; }
-        .has-today .open { display: none; }
+        .has-today .open.ws { display: none; }
+        .has-today .open { padding-top: 0.125rem; padding-bottom: 0.125rem; }
         .has-today .intro { display: none; }
         /* ワークシートの 1 ページ目の見本 */
         .preview { background: #525659; border-radius: var(--space); padding: var(--space); min-height: 18rem; }
         .preview object { display: block; width: 100%; height: 100%; min-height: 17rem; border: 0; background: var(--ui-white); }
         .preview a { color: var(--ui-white); }
-        @media (max-width: 43.75rem) {
+        /* スマホ（縦は幅 700px 未満・横は高さ 480px 未満）: 見本を出さず 1 列 */
+        @media (max-width: 43.75rem), (max-height: 30rem) {
             main { padding: 1rem; }
             .has-today .layout { grid-template-columns: minmax(0, 1fr); }
             .preview { display: none !important; }
+        }
+        @media (max-width: 43.75rem) {
             .menu-bar .label { display: none; }
+            .row { flex-wrap: wrap; row-gap: 0.25rem; padding-top: 0.375rem; padding-bottom: 0.375rem; }
+            .row-link { flex-basis: 100%; }
+            .buttons { margin-left: auto; }
         }
     </style>
 </head>
@@ -112,23 +136,26 @@
     </header>
     <main data-unit="sensor-control">
         <section class="today item selected" id="today" hidden>
-            <div class="today-text"><small>今日</small><span class="today-title"></span></div>
-            <a class="primary"></a>
+            <div class="today-text"><small>今日</small><span class="today-title"></span><span class="today-lesson" hidden></span></div>
+            <div class="today-buttons">
+                <a class="primary" target="_blank" rel="noopener"></a>
+                <a class="secondary"></a>
+            </div>
         </section>
         <div class="intro">
             <h1>計測・制御のプログラミングによる問題解決（自動でセンサーとモーターでうごかそう）</h1>
-            <p class="sub">時間を押すと、ワークシートが開きます。</p>
+            <p class="sub">時間を押すとワークシート、［レッスン］を押すとスモウルビーのレッスンが開きます。</p>
         </div>
         <div class="layout">
             <div>
                 <p class="others-label" id="others-label" hidden>ほかの時間</p>
                 <ol class="hours">
-                <li class="item" data-time="intro" data-open-label="ワークシートを開く"><a class="row" href="intro/student/worksheet.pdf"><span class="number">第 1 時</span><span class="title">計測・制御システムとスモウルビー</span><span class="open" aria-hidden="true">開く</span></a></li>
-                <li class="item" data-time="sensor-led" data-open-label="ワークシートを開く"><a class="row" href="sensor-led/student/worksheet.pdf"><span class="number">第 2 時</span><span class="title">機器をつなぎ、センサーと LED をためそう</span><span class="open" aria-hidden="true">開く</span></a></li>
-                <li class="item" data-time="auto-light" data-open-label="ワークシートを開く"><a class="row" href="auto-light/student/worksheet.pdf"><span class="number">第 3 時</span><span class="title">自動点灯 LED ライトを作ろう</span><span class="open" aria-hidden="true">開く</span></a></li>
-                <li class="item" data-time="motor" data-open-label="ワークシートを開く"><a class="row" href="motor/student/worksheet.pdf"><span class="number">第 4 時</span><span class="title">モーターでスイッチを動かそう</span><span class="open" aria-hidden="true">開く</span></a></li>
-                <li class="item" data-time="iot" data-open-label="ワークシートを開く"><a class="row" href="iot/student/worksheet.pdf"><span class="number">第 5 時</span><span class="title">はなれた場所から計測・制御しよう（IoT）</span><span class="open" aria-hidden="true">開く</span></a></li>
-                <li class="item" data-time="problem-solving" data-open-label="ワークシートを開く"><a class="row" href="problem-solving/student/worksheet.pdf"><span class="number">第 6〜10 時</span><span class="title">問題を解決する計測・制御システムを作ろう</span><span class="open" aria-hidden="true">開く</span></a></li>
+                <li class="item" data-time="intro" data-open-label="ワークシートを開く" data-lesson="kyou-kara-programmer/blocks-l1" data-lesson-name="きょうからプログラマー › うごかしてみよう"><div class="row"><a class="row-link" href="intro/student/worksheet.pdf"><span class="number">第 1 時</span><span class="title">計測・制御システムとスモウルビー</span></a><span class="buttons"><a class="open ws" href="intro/student/worksheet.pdf" tabindex="-1">ワークシート</a><a class="open lesson" href="../../?lesson=kyou-kara-programmer/blocks-l1" target="_blank" rel="noopener">レッスン</a></span></div></li>
+                <li class="item" data-time="sensor-led" data-open-label="ワークシートを開く" data-lesson="jidou-sensor-motor/ctrl-l1/ctrl-l1-measure" data-lesson-name="自動でセンサーとモーターでうごかそう › センサーと LED をためそう › 明るさをはかろう"><div class="row"><a class="row-link" href="sensor-led/student/worksheet.pdf"><span class="number">第 2 時</span><span class="title">機器をつなぎ、センサーと LED をためそう</span></a><span class="buttons"><a class="open ws" href="sensor-led/student/worksheet.pdf" tabindex="-1">ワークシート</a><a class="open lesson" href="../../?lesson=jidou-sensor-motor/ctrl-l1/ctrl-l1-measure" target="_blank" rel="noopener">レッスン</a></span></div></li>
+                <li class="item" data-time="auto-light" data-open-label="ワークシートを開く" data-lesson="jidou-sensor-motor/ctrl-l2/ctrl-l2-auto-light" data-lesson-name="自動でセンサーとモーターでうごかそう › 自動で動かそう › 自動点灯 LED ライト"><div class="row"><a class="row-link" href="auto-light/student/worksheet.pdf"><span class="number">第 3 時</span><span class="title">自動点灯 LED ライトを作ろう</span></a><span class="buttons"><a class="open ws" href="auto-light/student/worksheet.pdf" tabindex="-1">ワークシート</a><a class="open lesson" href="../../?lesson=jidou-sensor-motor/ctrl-l2/ctrl-l2-auto-light" target="_blank" rel="noopener">レッスン</a></span></div></li>
+                <li class="item" data-time="motor" data-open-label="ワークシートを開く" data-lesson="jidou-sensor-motor/ctrl-l3/ctrl-l3-dc-motor" data-lesson-name="自動でセンサーとモーターでうごかそう › モーターで動かそう › DC モーターを動かそう"><div class="row"><a class="row-link" href="motor/student/worksheet.pdf"><span class="number">第 4 時</span><span class="title">モーターでスイッチを動かそう</span></a><span class="buttons"><a class="open ws" href="motor/student/worksheet.pdf" tabindex="-1">ワークシート</a><a class="open lesson" href="../../?lesson=jidou-sensor-motor/ctrl-l3/ctrl-l3-dc-motor" target="_blank" rel="noopener">レッスン</a></span></div></li>
+                <li class="item" data-time="iot" data-open-label="ワークシートを開く" data-lesson="jidou-sensor-motor/ctrl-l4/ctrl-l4-send" data-lesson-name="自動でセンサーとモーターでうごかそう › はなれた場所から計測・制御しよう（IoT） › 明るさを届けよう"><div class="row"><a class="row-link" href="iot/student/worksheet.pdf"><span class="number">第 5 時</span><span class="title">はなれた場所から計測・制御しよう（IoT）</span></a><span class="buttons"><a class="open ws" href="iot/student/worksheet.pdf" tabindex="-1">ワークシート</a><a class="open lesson" href="../../?lesson=jidou-sensor-motor/ctrl-l4/ctrl-l4-send" target="_blank" rel="noopener">レッスン</a></span></div></li>
+                <li class="item" data-time="problem-solving" data-open-label="ワークシートを開く" data-lesson="jidou-sensor-motor/ctrl-l5/ctrl-l5-hallway" data-lesson-name="自動でセンサーとモーターでうごかそう › 計測・制御システムを作ろう › 図から作ろう：暗いろうかを自動で照らす"><div class="row"><a class="row-link" href="problem-solving/student/worksheet.pdf"><span class="number">第 6〜10 時</span><span class="title">問題を解決する計測・制御システムを作ろう</span></a><span class="buttons"><a class="open ws" href="problem-solving/student/worksheet.pdf" tabindex="-1">ワークシート</a><a class="open lesson" href="../../?lesson=jidou-sensor-motor/ctrl-l5/ctrl-l5-hallway" target="_blank" rel="noopener">レッスン</a></span></div></li>
                 </ol>
             </div>
             <div class="preview" id="preview" hidden>
@@ -140,7 +167,9 @@
         (function () {
             var today = document.getElementById('today');
             var todayTitle = today.querySelector('.today-title');
-            var todayOpen = today.querySelector('.primary');
+            var todayLesson = today.querySelector('.today-lesson');
+            var todayMain = today.querySelector('.primary');
+            var todayOpen = today.querySelector('.secondary');
             var othersLabel = document.getElementById('others-label');
             var preview = document.getElementById('preview');
             var previewObject = preview.querySelector('object');
@@ -162,11 +191,17 @@
                 document.body.classList.toggle('has-today', !!hit);
                 today.hidden = !hit;
                 othersLabel.hidden = !hit;
-                var link = hit && hit.querySelector('a');
+                var link = hit && hit.querySelector('a.row-link');
                 preview.hidden = !link;
                 if (!hit) return;
                 todayTitle.textContent =
                     hit.querySelector('.number').textContent + ' ' + hit.querySelector('.title').textContent;
+                var lesson = hit.querySelector('a.lesson');
+                var lessonName = hit.getAttribute('data-lesson-name');
+                todayMain.setAttribute('href', lesson.getAttribute('href'));
+                todayMain.textContent = hit.hasAttribute('data-lesson') ? 'レッスンを開く' : 'スモウルビーを開く';
+                todayLesson.textContent = lessonName ? 'レッスン: ' + lessonName : '';
+                todayLesson.hidden = !lessonName;
                 todayOpen.hidden = !link;
                 if (!link) return;
                 var href = link.getAttribute('href');
