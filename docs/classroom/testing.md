@@ -358,7 +358,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-lesson-course-category-{all\|basics\|sound-and-shapes\|apps-and-games\|hardware}` | button | カテゴリのチップ（`aria-pressed`） |
 | `classroom-lesson-course-none` | button | 「レッスンを使わない」（`aria-pressed` = レッスンを選んでいない） |
 | `classroom-lesson-course-list` | div | コースの一覧の枠（この枠の中だけスクロールする。選んだコースはいつも先頭） |
-| `classroom-lesson-course-{courseId}` | button | コースの行（`value` = コース id・`aria-pressed` = 選んでいる。教科・学年・チャレンジの数・機材を出す） |
+| `classroom-lesson-course-{courseId}` | button | コースの行（`value` = コース id・`aria-pressed` = 選んでいる。教科・学年・チャレンジの数・機材・「生成AI を使う」を出す） |
 | `classroom-lesson-course-unknown` | div | このスモウルビーに無いコースを選んでいるときの先頭の行（「見つからないコース」） |
 | `classroom-lesson-course-empty` | p | 絞り込みに合うコースが無いときの文 |
 | `classroom-lesson-challenges` | div | レッスンとチャレンジの一覧の枠（この枠の中だけスクロールする） |
