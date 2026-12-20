@@ -1486,10 +1486,12 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // the join screen, so the seat selection kept before is forgotten: otherwise a later remount
     // would bring back the seat selection of a class the student has not been on since.
     const lookUpOnMount = (joinCode) =>
-        handleJoinWithCode(joinCode, restoreOptionsFor(joinCode)).then((shown) => {
-            if (!shown) dispatch(setStudentSeatDraft(null));
-            setRestoringSeatSelection(false);
-        });
+        handleJoinWithCode(joinCode, restoreOptionsFor(joinCode))
+            .then((shown) => {
+                if (!shown) dispatch(setStudentSeatDraft(null));
+            })
+            // Whatever the lookup ends with, the loading shape never stays in place of the join screen.
+            .finally(() => setRestoringSeatSelection(false));
 
     // --- Auto-join: classcode URL parameter / teacher's selected assignment ---
     useEffect(() => {

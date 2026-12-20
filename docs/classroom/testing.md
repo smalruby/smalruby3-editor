@@ -21,6 +21,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-phase-teacher-google-courses` | 先生: GC コース一覧 |
 | `classroom-phase-teacher-post-assignment` | 先生: 課題配信 |
 | `classroom-phase-student-join` | 生徒: 参加コード入力 |
+| `classroom-seat-restoring` | 生徒: 番号選びの途中で画面が作り直されたとき、参加コードで照会し直すあいだの読みこみ中の形（参加の画面の代わり） |
 | `classroom-phase-student-seat` | 生徒: 席番号選択 |
 | `classroom-phase-student-joined` | 生徒: 参加完了 |
 | `classroom-phase-student-status` | 生徒: ステータス |
