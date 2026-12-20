@@ -255,7 +255,46 @@ export default function (Generator) {
         return [`!${operand}`, order];
     };
 
+    /**
+     * A string with `#{...}` from the chain of joins the converter made (each marked `@ruby:interpolation`,
+     * nested to the right: join(x, join(":", y)) is `"#{x}:#{y}"`). A text in the chain is written as it is
+     * (`quote_` escapes `#{`, `#@` and `#$`); any other value is written in `#{...}`.
+     * @param {object} block - The outer operator_join block with the mark.
+     * @returns {string} The Ruby string.
+     */
+    const interpolationCode = function (block) {
+        const parts = [];
+        const addPart = (owner, name) => {
+            const input = owner.inputs && owner.inputs[name];
+            const child = input && Generator.getBlock(input.block);
+            if (!child) return;
+            if (child.opcode === 'text') {
+                const value = String(Generator.getFieldValue(child, 'TEXT') || '');
+                parts.push(Generator.quote_(value).slice(1, -1));
+                return;
+            }
+            const code = Generator.valueToCode(owner, name, Generator.ORDER_NONE) || '';
+            parts.push(`#{${code}}`);
+        };
+        let current = block;
+        for (;;) {
+            addPart(current, 'STRING1');
+            const input = current.inputs && current.inputs.STRING2;
+            const next = input && Generator.getBlock(input.block);
+            if (next && next.opcode === 'operator_join' && Generator.hasRubyMarker(next, '@ruby:interpolation')) {
+                current = next;
+            } else {
+                addPart(current, 'STRING2');
+                break;
+            }
+        }
+        return `"${parts.join('')}"`;
+    };
+
     Generator.operator_join = function (block) {
+        if (Generator.hasRubyMarker(block, '@ruby:interpolation')) {
+            return [interpolationCode(block), Generator.ORDER_ATOMIC];
+        }
         const comment = Generator.getRubyMarkerText(block);
         if (comment && comment.startsWith('@ruby:symbol:')) {
             const symbolName = comment.slice('@ruby:symbol:'.length);

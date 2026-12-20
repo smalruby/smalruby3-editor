@@ -8357,50 +8357,60 @@ const koshienRubyLesson2 = defineLesson({
     ],
 });
 
-// レッスン 3「座標は文字列」: `"3" + "4"` と `3 + 4` のちがい・`to_s` で数を文字列にしてつなぐ・`koshien.goal[0]`（0 から数える）を
-// `to_i` で数にしてくらべる・`koshien.position` と `koshien.position_of_x`
+// レッスン 3「座標は文字列」: `"3" + "4"` と `3 + 4` のちがい・`to_s` で数を文字列にしてつなぐ・式展開 `"#{x}:#{y}"` で座標を作る・
+// `koshien.goal.split(":")` で分けた `[0]`（0 から数える）を `to_i` で数にしてくらべる・`koshien.position` と `koshien.position_of_x`。
+// 式展開と split は、ルビータブでもブロックになる（「つなぐ」のブロック・Ruby 拡張の「メソッド」のブロック・#4461）
+const KR_RIGHT_BY_INTERPOLATION = '"#{koshien.player_x + 1}:#{koshien.player_y}"';
+const KR_DOWN_BY_INTERPOLATION = '"#{koshien.player_x}:#{koshien.player_y + 1}"';
+const KR_JOIN_CODE = koshienConnect(
+    `5.times do\n${indent(koshienMoveTurn(KR_RIGHT_BY_INTERPOLATION), 1)}end\n` +
+        `7.times do\n${indent(koshienMoveTurn(KR_DOWN_BY_INTERPOLATION), 1)}end\n`,
+);
 const KR_SPLIT_CODE = koshienConnect(
-    koshienUntil('koshien.player_x == koshien.goal[0].to_i', koshienMoveTurn(KOSHIEN_RIGHT_BY_JOIN)) +
-        koshienUntil('koshien.player_y == koshien.goal[2].to_i', koshienMoveTurn(KOSHIEN_DOWN_BY_JOIN)),
+    koshienUntil('koshien.player_x == koshien.goal.split(":")[0].to_i', koshienMoveTurn(KR_RIGHT_BY_INTERPOLATION)) +
+        koshienUntil(
+            'koshien.player_y == koshien.goal.split(":")[1].to_i',
+            koshienMoveTurn(KR_DOWN_BY_INTERPOLATION),
+        ),
 );
 const koshienRubyLesson3 = defineLesson({
     id: 'koshien-ruby-l3',
     challenges: [
         koshienRubyChallenge({
             id: 'koshien-ruby-l3-join',
-            card: { category: CATEGORIES.OPERATORS, main: CATEGORIES.EXTENSIONS },
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
             steps: [
                 krRuby('"3" + "4"   # => "34"\n3 + 4       # => 7\n', '"3" + "4"\n3 + 4\n'),
                 krRuby(`${KOSHIEN_RIGHT_BY_JOIN}\n`),
-                krRuby(koshienConnect(`5.times do\n${indent(koshienMoveTurn(KOSHIEN_RIGHT_BY_JOIN), 1)}end\n`)),
+                krRuby(koshienConnect(`5.times do\n${indent(koshienMoveTurn(KR_RIGHT_BY_INTERPOLATION), 1)}end\n`)),
             ],
             goal: [
                 ...KOSHIEN_REACHED_GOAL,
                 { type: 'uses', trigger: KOSHIEN_CONNECT, blocks: ['operator_join', 'koshien_moveTo'] },
             ],
-            code: KOSHIEN_JOIN_CODE,
+            code: KR_JOIN_CODE,
         }),
         koshienRubyChallenge({
             id: 'koshien-ruby-l3-split',
-            card: { category: CATEGORIES.OPERATORS, main: CATEGORIES.EXTENSIONS },
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
             steps: [
                 krRuby(
-                    'koshien.goal[0]        # => "8"\nkoshien.goal[2]        # => "9"\n',
-                    'koshien.goal[0]\nkoshien.goal[2]\n',
+                    'koshien.goal.split(":")[0]        # => "8"\nkoshien.goal.split(":")[1]        # => "9"\n',
+                    'koshien.goal.split(":")[0]\nkoshien.goal.split(":")[1]\n',
                 ),
-                krRuby('koshien.goal[0].to_i   # => 8\n', 'koshien.goal[0].to_i\n'),
+                krRuby('koshien.goal.split(":")[0].to_i   # => 8\n', 'koshien.goal.split(":")[0].to_i\n'),
                 krRuby(
                     koshienConnect(
                         koshienUntil(
-                            'koshien.player_x == koshien.goal[0].to_i',
-                            koshienMoveTurn(KOSHIEN_RIGHT_BY_JOIN),
+                            'koshien.player_x == koshien.goal.split(":")[0].to_i',
+                            koshienMoveTurn(KR_RIGHT_BY_INTERPOLATION),
                         ),
                     ),
                 ),
             ],
             goal: [
                 ...KOSHIEN_REACHED_GOAL,
-                { type: 'uses', trigger: KOSHIEN_CONNECT, blocks: ['operator_letter_of', 'koshien_moveTo'] },
+                { type: 'uses', trigger: KOSHIEN_CONNECT, blocks: ['smalrubyRuby_stringMethod', 'koshien_moveTo'] },
             ],
             code: KR_SPLIT_CODE,
         }),

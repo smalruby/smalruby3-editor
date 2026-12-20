@@ -105,9 +105,23 @@ describe('course "スモウルビー甲子園にちょうせん（Ruby）" (#332
             .forEach((c) => {
                 const blocks = challenge(c.id.replace(/^koshien-ruby-/, 'koshien-'));
                 expect({ id: c.id, errors: validateGoal(c.goal) }).toEqual({ id: c.id, errors: [] });
+                // 座標を分けるのは、ブロックでは「何文字目」、Ruby では split（Ruby 拡張の「メソッド」のブロック・#4461）
+                const blocksGoal =
+                    c.id === 'koshien-ruby-l3-split'
+                        ? blocks.goal.map((g) =>
+                              g.type === 'uses'
+                                  ? {
+                                        ...g,
+                                        blocks: g.blocks.map((b) =>
+                                            b === 'operator_letter_of' ? 'smalrubyRuby_stringMethod' : b,
+                                        ),
+                                    }
+                                  : g,
+                          )
+                        : blocks.goal;
                 expect({ id: c.id, goal: c.goal }).toEqual({
                     id: c.id,
-                    goal: [...blocks.goal, { type: 'rubyEdited' }],
+                    goal: [...blocksGoal, { type: 'rubyEdited' }],
                 });
                 expect(c.steps.length).toBeGreaterThan(3);
                 expect(c.debug).toHaveLength(2);
@@ -139,10 +153,13 @@ describe('course "スモウルビー甲子園にちょうせん（Ruby）" (#332
         expect(evaluateGoal(connect.goal, ranFromRuby(['koshien_turnOver'], false), {}).satisfied).toBe(false);
     });
 
-    test('lesson 3 compares numbers with to_i (Ruby counts the letters from 0)', () => {
+    test('lesson 3 makes a position with interpolation, and splits it to compare numbers with to_i (#4461)', () => {
+        const join = challenge('koshien-ruby-l3-join').code;
+        expect(join).toContain('koshien.move_to("#{koshien.player_x + 1}:#{koshien.player_y}")');
+        expect(join).toContain('koshien.move_to("#{koshien.player_x}:#{koshien.player_y + 1}")');
         const code = challenge('koshien-ruby-l3-split').code;
-        expect(code).toContain('koshien.player_x == koshien.goal[0].to_i');
-        expect(code).toContain('koshien.player_y == koshien.goal[2].to_i');
+        expect(code).toContain('koshien.player_x == koshien.goal.split(":")[0].to_i');
+        expect(code).toContain('koshien.player_y == koshien.goal.split(":")[1].to_i');
     });
 
     test('no hint shows the whole answer (hints and the activity diagram only, #2714)', () => {
@@ -164,13 +181,26 @@ describe('course "スモウルビー甲子園にちょうせん（Ruby）" (#332
             );
     });
 
-    test('the hints tell the Ruby-only ways, and that interpolation and split do not become blocks', () => {
+    test('the hints tell the Ruby-only ways, interpolation and split included (#4461)', () => {
         const text = (id) => ja[`gui.lessons.challenge.${id}`];
         expect(text('koshien-ruby-l3-join.step2')).toContain('"3" + "4"');
         expect(text('koshien-ruby-l3-join.step3')).toContain('to_s');
+        expect(text('koshien-ruby-l3-join.step4')).toContain('#{');
+        expect(text('koshien-ruby-l3-split.step2')).toContain('split(":")');
         expect(text('koshien-ruby-l3-split.step3')).toContain('to_i');
-        expect(text('koshien-ruby-l3-join.debug1')).toContain('"#{x}:#{y}"');
-        expect(text('koshien-ruby-l3-split.debug1')).toContain('split(":")');
+        // 式展開と split はルビータブでもブロックになるので、「エラーになる」とは言わない
+        [ja, jaHira, en].forEach((locale) =>
+            Object.keys(locale)
+                .filter((key) => key.startsWith('gui.lessons.challenge.koshien-ruby-'))
+                .forEach((key) =>
+                    expect({
+                        key,
+                        text: /ルビータブではブロックにできず|ルビータブでは ブロックに できず|読みこむとエラー|よみこむと エラー|cannot make it blocks|shows an error when you load/.test(
+                            locale[key],
+                        ),
+                    }).toEqual({ key, text: false }),
+                ),
+        );
         // ルビータブの練習ゲームは "8" == 8 を同じとみなす（Scratch のくらべ方）ので、to_i が要るのは本物の甲子園の Ruby
         expect(text('koshien-ruby-l3-split.debug2')).toContain('本物の甲子園');
         const l5 = text('koshien-ruby-l5-route.step3');

@@ -74,6 +74,20 @@ const executeStringMethod = (args, util, setReturnValue) => {
             case '*':
                 result = string.repeat(Math.max(0, Math.floor(Number(arg1) || 0)));
                 break;
+            case 'split': {
+                // The items are joined with a space, the form the array methods read. They are also kept
+                // on the thread, so `[n]` of the return value takes the n-th item even when an item has a
+                // space in it (issue #4461).
+                // As Ruby: " " splits at the runs of white space and skips them at both ends, and the
+                // empty items at the end are dropped ("a:b::".split(":") is ["a", "b"]).
+                const separator = String(arg1 === undefined ? ' ' : arg1);
+                const items =
+                    separator === ' ' ? string.trim().split(/\s+/) : string === '' ? [] : string.split(separator);
+                while (items.length > 0 && items[items.length - 1] === '') items.pop();
+                result = items.join(' ');
+                if (util.thread) util.thread._smalrubyReturnItems = { value: result, items };
+                break;
+            }
             default:
                 result = string;
         }
@@ -104,6 +118,16 @@ const resolveListReceiverItems = (args, util) => {
             const inputBlockId = block.inputs.RECEIVER.block;
             if (inputBlockId) {
                 const inputBlock = blocks.getBlock(inputBlockId);
+                // The return value of `split` (issue #4461): the items it kept on the thread.
+                const kept = util.thread._smalrubyReturnItems;
+                if (
+                    inputBlock &&
+                    inputBlock.opcode === 'smalrubyRuby_returnValue' &&
+                    kept &&
+                    kept.value === String((args && args.RECEIVER) || '')
+                ) {
+                    return kept.items.slice();
+                }
                 if (
                     inputBlock &&
                     inputBlock.opcode === 'data_listcontents' &&
@@ -214,6 +238,13 @@ const executeArrayMethod = (args, util, setReturnValue) => {
             case 'join':
                 result = items.join(arg1 === undefined ? '' : String(arg1));
                 break;
+            case '[]': {
+                // Ruby counts from 0; a negative index counts from the end.
+                const index = Math.floor(Number(arg1) || 0);
+                const item = items[index < 0 ? items.length + index : index];
+                result = item === undefined ? '' : item;
+                break;
+            }
             default:
                 result = items.join(' ');
         }
