@@ -101,6 +101,11 @@ describe('ruby-toolbar: the switch of the line numbers and the rules when the to
         item.focus();
         expect(document.activeElement).toBe(item);
         fireEvent.keyDown(item, { key });
+        // Space toggles at keyup, as a button does
+        if (key === ' ') {
+            expect(props.onToggleReadMode).not.toHaveBeenCalled();
+            fireEvent.keyUp(item, { key });
+        }
         expect(props.onToggleReadMode).toHaveBeenCalledTimes(1);
         expect(byTestId(container, 'ruby-toolbar-menu-rules')).toBeNull();
         expect(document.activeElement).toBe(more);
@@ -110,7 +115,10 @@ describe('ruby-toolbar: the switch of the line numbers and the rules when the to
         const props = baseProps();
         const { container } = renderToolbar(props);
         fireEvent.click(byTestId(container, 'ruby-toolbar-more-menu'));
-        fireEvent.keyDown(byTestId(container, 'ruby-toolbar-menu-rules'), { key: 'a' });
+        const item = byTestId(container, 'ruby-toolbar-menu-rules');
+        fireEvent.keyDown(item, { key: 'a' });
+        fireEvent.keyUp(item, { key: 'a' });
+        fireEvent.keyUp(item, { key: 'Enter' });
         expect(props.onToggleReadMode).not.toHaveBeenCalled();
         expect(byTestId(container, 'ruby-toolbar-menu-rules')).toBeInTheDocument();
     });

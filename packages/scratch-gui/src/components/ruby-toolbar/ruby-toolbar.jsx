@@ -293,14 +293,33 @@ const RubyToolbar = (props) => {
 
     // Issue #4445: the item of the menu is a div, so that Tab reaches it and Enter / Space toggle it as the
     // switch of the toolbar (a button) does. The focus goes back to ⋯ because the menu closes
+    const toggleReadModeFromMenuByKey = useCallback(() => {
+        handleToggleReadModeFromMenu();
+        if (moreMenuButtonRef.current) moreMenuButtonRef.current.focus();
+    }, [handleToggleReadModeFromMenu]);
+
+    // Enter toggles at keydown and Space at keyup, as a button does. If Space toggled at keydown, its keyup
+    // would go to ⋯ (the focus has moved there) and could open the menu again
     const handleReadModeMenuKeyDown = useCallback(
         (e) => {
-            if (e.key !== 'Enter' && e.key !== ' ') return;
-            e.preventDefault();
-            handleToggleReadModeFromMenu();
-            if (moreMenuButtonRef.current) moreMenuButtonRef.current.focus();
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                toggleReadModeFromMenuByKey();
+            } else if (e.key === ' ') {
+                // Do not scroll the page
+                e.preventDefault();
+            }
         },
-        [handleToggleReadModeFromMenu],
+        [toggleReadModeFromMenuByKey],
+    );
+
+    const handleReadModeMenuKeyUp = useCallback(
+        (e) => {
+            if (e.key !== ' ') return;
+            e.preventDefault();
+            toggleReadModeFromMenuByKey();
+        },
+        [toggleReadModeFromMenuByKey],
     );
 
     // Keep the focus where it is: a press that blurred the editor would show
@@ -588,6 +607,7 @@ const RubyToolbar = (props) => {
                                     tabIndex={0}
                                     onClick={handleToggleReadModeFromMenu}
                                     onKeyDown={handleReadModeMenuKeyDown}
+                                    onKeyUp={handleReadModeMenuKeyUp}
                                     onMouseDown={handleReadModeMouseDown}
                                     title={intl.formatMessage(messages.rulesSwitchTitle)}
                                 >
