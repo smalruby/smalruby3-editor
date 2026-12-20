@@ -41,7 +41,7 @@
 
 - **便利な機能を使ってみる**（`settings-handy-features`）: 入にすると、パレットをたたむ（◀）・カメラ（コードの場所と、ルビー・日本語のタブ）・バックパックが出る。切にすると、たたんだパレットを開く。スマホの画面では ◀ だけが切でもいつも出る。スマホではドロワーの「設定」に同じ項目（`mobile-drawer-handy-features`）と「表示を最初に戻す」（`mobile-drawer-reset-display`）がある。フラグは PC とスマホで共通。
 - **クラスに参加...**（`settings-join-classroom`）: クラスをまだ使っていない端末だけに出る。生徒の参加の画面を開く。
-- **表示を最初に戻す**（`settings-reset-display`）: 確かめてから、作品は残して表示の設定だけを最初に戻す（`src/lib/reset-display.js`）。
+- **表示を最初に戻す**（`settings-reset-display`）: 確かめてから、作品は残して表示の設定だけを最初に戻す（`src/lib/reset-display.js`）。バックパックに中身があるあいだは、「便利な機能を使ってみる」と同じく非活性にし、ホバーのツールチップで理由を出す。
 
 決まりと理由は [`docs/design-system/textbook-layout.md`](../design-system/textbook-layout.md)。
 

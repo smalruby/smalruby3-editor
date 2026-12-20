@@ -6,7 +6,7 @@
 //   バックパックに中身があるあいだは切にできないので、非活性にしてホバーで理由を出す。
 // - クラスに参加...: クラスを一度も使っていない端末の入口（メニューバーのクラスは、一度使うまで出さない）。
 // - 表示を最初に戻す: 作品は消さずに、表示の設定だけを最初に戻す。
-//   バックパックに中身があるあいだは戻さず、お知らせ（青）で知らせる。
+//   バックパックに中身があるあいだは戻せないので、便利な機能と同じく非活性にしてホバーで理由を出す（アラートは出さない）。
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback } from 'react';
@@ -14,7 +14,7 @@ import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import { isClassroomConfigured } from '../../lib/classroom-api';
 import { detectLocale } from '../../lib/detect-locale.js';
-import { resetDisplay, showResetKeptForBackpack } from '../../lib/reset-display.js';
+import { resetDisplay } from '../../lib/reset-display.js';
 import { openClassroomModal } from '../../reducers/classroom';
 import { selectHandyFeaturesLocked, toggleHandyFeaturesActions } from '../../reducers/textbook-layout.js';
 import { MenuItem } from '../menu/menu.jsx';
@@ -46,6 +46,11 @@ const messages = defineMessages({
         description: 'Tooltip of the handy features item while it cannot be turned off because of the backpack',
         id: 'gui.textbookLayout.handyFeaturesLocked',
     },
+    resetDisplayLocked: {
+        defaultMessage: 'You cannot put the look back while the backpack has something in it.',
+        description: 'Tooltip of the item that puts the look back while it cannot be pressed because of the backpack',
+        id: 'gui.textbookLayout.resetDisplayLocked',
+    },
 });
 
 // The check sits in a box as wide as the icons of the other items, so the words line up.
@@ -65,7 +70,6 @@ const TextbookSettingsItems = ({
     handyFeaturesLocked,
     onRequestClose,
     onResetDisplay,
-    onResetKeptForBackpack,
     onToggleHandyFeatures,
 }) => {
     const intl = useIntl();
@@ -82,26 +86,31 @@ const TextbookSettingsItems = ({
         },
         [handyFeatures, handyFeaturesLocked, onToggleHandyFeatures, onRequestClose],
     );
-    const handleReset = useCallback(() => {
-        onRequestClose();
-        if (handyFeaturesLocked) {
-            onResetKeptForBackpack();
-            return;
-        }
-        // eslint-disable-next-line no-alert
-        if (!window.confirm(intl.formatMessage(messages.resetConfirm))) return;
-        onResetDisplay();
-    }, [handyFeaturesLocked, intl, onRequestClose, onResetDisplay, onResetKeptForBackpack]);
+    const handleReset = useCallback(
+        (e) => {
+            if (handyFeaturesLocked) {
+                // 便利な機能と同じく、押せないあいだはメニューを閉じない
+                if (e) e.stopPropagation();
+                return;
+            }
+            onRequestClose();
+            // eslint-disable-next-line no-alert
+            if (!window.confirm(intl.formatMessage(messages.resetConfirm))) return;
+            onResetDisplay();
+        },
+        [handyFeaturesLocked, intl, onRequestClose, onResetDisplay],
+    );
 
     // 押せないあいだは、メニューのほかの押せない項目（menu-bar.jsx の <MenuItem className={styles.disabled}>）と
     // 同じ形にする: <li> に .disabled（不透明度 0.5）と、理由のツールチップ（title）を付ける
     // （docs/design-system/components/menus.md）。押しても何もせず、メニューも閉じない。アラートは出さない。
     // className は MenuSection が区切りの印（menuSection）を付けるときに渡す。先頭の項目に付ける。
-    const lockedProps = {
+    // 「表示を最初に戻す」も同じ形にする（区切りの印は付けない）。
+    const lockedProps = (title, itemClassName) => ({
         'aria-disabled': true,
-        className: classNames(className, menuBarStyles.disabled),
-        title: intl.formatMessage(messages.handyFeaturesLocked),
-    };
+        className: classNames(itemClassName, menuBarStyles.disabled),
+        title: intl.formatMessage(title),
+    });
 
     return (
         <>
@@ -110,14 +119,19 @@ const TextbookSettingsItems = ({
                 className={className}
                 closeOnClick={!handyFeaturesLocked}
                 onClick={handleToggle}
-                {...(handyFeaturesLocked ? lockedProps : {})}
+                {...(handyFeaturesLocked ? lockedProps(messages.handyFeaturesLocked, className) : {})}
             >
                 <div className={styles.option} data-testid="settings-handy-features" aria-checked={handyFeatures}>
                     <CheckSlot checked={handyFeatures} />
                     <FormattedMessage {...messages.handyFeatures} />
                 </div>
             </MenuItem>
-            <MenuItem analyticsId="settings_reset_display" onClick={handleReset}>
+            <MenuItem
+                analyticsId="settings_reset_display"
+                closeOnClick={!handyFeaturesLocked}
+                onClick={handleReset}
+                {...(handyFeaturesLocked ? lockedProps(messages.resetDisplayLocked) : {})}
+            >
                 <div className={styles.option} data-testid="settings-reset-display">
                     <CheckSlot />
                     <FormattedMessage {...messages.resetDisplay} />
@@ -133,7 +147,6 @@ TextbookSettingsItems.propTypes = {
     handyFeaturesLocked: PropTypes.bool,
     onRequestClose: PropTypes.func.isRequired,
     onResetDisplay: PropTypes.func.isRequired,
-    onResetKeptForBackpack: PropTypes.func.isRequired,
     onToggleHandyFeatures: PropTypes.func.isRequired,
 };
 
@@ -157,7 +170,6 @@ const mergeProps = (stateProps, dispatchProps, ownProps) => {
         ...rest,
         ...actions,
         onResetDisplay: () => resetDisplay(dispatch, detectLocale(supportedLocales)),
-        onResetKeptForBackpack: () => showResetKeptForBackpack(dispatch),
     };
 };
 

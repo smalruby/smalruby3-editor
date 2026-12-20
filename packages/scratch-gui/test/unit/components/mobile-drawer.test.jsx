@@ -94,7 +94,6 @@ const baseProps = () => ({
     handyFeaturesLocked: false,
     onToggleHandyFeatures: jest.fn(),
     onResetDisplay: jest.fn(),
-    onResetKeptForBackpack: jest.fn(),
     intl: fakeIntl,
 });
 
@@ -510,15 +509,20 @@ describe('MobileDrawer', () => {
                 }
             });
 
-            test('keeps the look and tells why while the backpack has something in it', () => {
+            test('greys out putting the look back while the backpack has something in it', () => {
                 const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
                 try {
                     const { getByTestId, props } = openSettings({ handyFeatures: true, handyFeaturesLocked: true });
-                    fireEvent.click(getByTestId('mobile-drawer-reset-display'));
+                    const item = getByTestId('mobile-drawer-reset-display');
+                    expect(item).toHaveAttribute('aria-disabled', 'true');
+                    expect(item).toHaveAttribute(
+                        'title',
+                        'You cannot put the look back while the backpack has something in it.',
+                    );
+                    fireEvent.click(item);
                     expect(confirmSpy).not.toHaveBeenCalled();
                     expect(props.onResetDisplay).not.toHaveBeenCalled();
-                    expect(props.onResetKeptForBackpack).toHaveBeenCalledTimes(1);
-                    expect(props.onClose).toHaveBeenCalledTimes(1);
+                    expect(props.onClose).not.toHaveBeenCalled();
                 } finally {
                     confirmSpy.mockRestore();
                 }
