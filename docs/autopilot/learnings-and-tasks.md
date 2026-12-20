@@ -93,6 +93,7 @@ worker を起こさず、daemon が自分で行うタスク。定義に `prompt`
 |---|---|
 | `credential-expiry` | Bot の鍵と読むだけの PAT の期限の見張り（下） |
 | `seo-monthly` | 毎月 1 日に「SEO の月次」の人間待ちの Issue を作る（下） |
+| `recheck` | 確かめ直す日が来た Icebox / Backlog の Issue を確かめる（毎時 20 分・#4287）。これだけは Issue ごとに軽い worker（`autopilot-recheck`）を起こすが、Status・🙋・目印のコメントを書くのは daemon。詳しくは `README.md` の「外のものを待つ Issue の確かめ直し」 |
 
 #### 鍵と読むだけの PAT の期限の見張り（`credential-expiry-check`）
 
