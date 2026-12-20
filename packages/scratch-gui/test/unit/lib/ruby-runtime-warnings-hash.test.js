@@ -186,13 +186,13 @@ describe('describeRubyViolation in a hash', () => {
         );
     });
 
-    test('says that the stop mode stopped it, and names KeyError, the exception of fetch', () => {
+    test('says that the run of the Ruby tab stopped it, and names KeyError, the exception of fetch', () => {
         const described = describeRubyViolation(readEvent('get'), targets);
         expect(described.rubyStops).toBe(false);
         expect(rubyExceptionOf(described)).toEqual({ name: 'KeyError', message: 'key not found: :x' });
         expect(text(readEvent('get'), jaIntl, { stopped: true })).toBe(
             '@h[:x]: @h に :x のキーはありません。ここで止めました。' +
-                '止めたのは「違反で停止」がオンだからで、Ruby ではここで止まりません。Ruby では nil になります。' +
+                '止めたのはルビーのタブで実行したからで、Ruby ではここで止まりません。Ruby では nil になります。' +
                 'KeyError は、Ruby の fetch で無いキーを指したときの例外です。',
         );
     });
