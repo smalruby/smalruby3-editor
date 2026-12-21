@@ -54,7 +54,7 @@ smalruby.jp（`smalruby/smalruby.github.com`・GitHub Pages）の作業は**ホ�
 
 | もの | 決まり |
 |---|---|
-| `<title>` | `<ページの名前> \| <サイトの名前>`。標準課題は `… \| スモウルビー標準課題`、ほかは `… \| スモウルビー`。狙う語のいちばん大事なものを前に置く。例外: エディター（`/`）はタブの名前を兼ねるので `Smalruby` のまま（説明と OGP で日本語の名前を出す）、`/about.html` はサイトの名前を前に置く、標準課題の入口（`/assignments/`）はサイトの名前だけ |
+| `<title>` | `<ページの名前> \| <サイトの名前>`。標準課題は `… \| スモウルビー標準課題`、ほかは `… \| スモウルビー`。狙う語のいちばん大事なものを前に置く。例外: エディター（`/`）はタブの名前を兼ねるので `Smalruby` のまま（説明と OGP で日本語の名前を出す）、`/about.html` はサイトの名前を前に置く |
 | `meta description` | 120 字くらいまで。「誰の・何のページか」と「何ができるか」を 1〜2 文で。検索の結果の説明に出る |
 | `link rel="canonical"` | `https://smalruby.app<URL>` の絶対の URL。ブランチのプレビュー（`preview.smalruby.app/<slug>/`）でも本番の URL を指す（プレビューが検索に載らないように） |
 | OGP | `og:title`・`og:description`・`og:type`（`website` か `article`）・`og:url`（canonical と同じ）・`og:image`・`og:site_name`（`スモウルビー`）・`og:locale`（`ja_JP`）。`twitter:card` は `summary` |
@@ -63,6 +63,7 @@ smalruby.jp（`smalruby/smalruby.github.com`・GitHub Pages）の作業は**ホ�
 
 - OGP の tag は **`scripts/seo/meta.mjs` の `seoMeta`** が作る。標準課題（`assignments/src/pages/build.mjs`・`assignments/src/unit-page.mjs`）と
   学校で導入する（`school/src/build.mjs`）・使い方（`guide/src/build.mjs`）の生成スクリプトが使う。共有のときの画像は `https://smalruby.app/assets/hatti-greeting.png`（`about.html` と同じ）。
+- 標準課題の題名・説明と、先生用の単元のページの構造化データ（schema.org の `LearningResource`・JSON-LD）は `assignments/src/search.mjs` が目録から作る（決まりは [`docs/standard-assignments/README.md`](../standard-assignments/README.md) の「題名と説明（検索の語）」）。
 - 手で書いたページ（`packages/scratch-gui/pages/about.html`・`mesh-self-sensor.html`）とエディター（`src/playground/index.ejs`・マーカー `search and share meta`）は、同じ tag を手で書く。
 
 ## sitemap と robots.txt
