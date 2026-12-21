@@ -68,6 +68,8 @@ describe('MenuBar help ("?") menu', () => {
     test('does not render the Tutorials and Debug buttons in the menu bar', () => {
         const { container } = renderMenuBar();
         expect(container.querySelector('[aria-label="Tutorials"]')).toBeFalsy();
+        // Issue #4399: no Tutorials button next to Lessons either (it lives only in "?")
+        expect(container.querySelector('[data-testid="menu-bar-tutorials"]')).toBeFalsy();
         expect(container.querySelector('[aria-label="Debug"]')).toBeFalsy();
     });
 

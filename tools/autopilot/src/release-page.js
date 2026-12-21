@@ -19,6 +19,7 @@
 
 const {
     releaseCheckView, isPersonaRound, parsePersonaQuestions, PERSONA_ASPECTS, parseCarryOver, isValidCarryOver,
+    isResolvedCarryOver, isHumanReleaseRound, previousHumanAnswers,
 } = require('./release-check');
 const { findEpicDecisionsComment, parseEpicDecisionsData, DECISION_KIND_LABELS } = require('./epic-flow');
 const { isArtifactUrl, embedTemplateData } = require('./current-status');
@@ -30,8 +31,10 @@ const RELEASE_PAGE_TOKEN = '/*__RELEASE_CHECK_DATA__*/null';
 // 4: 2 回目からの観点のペルソナの問い（points[].questions）と、観点ごとに判定する 3 つの観点（personaRound・aspects）を足した（#3418）
 // 5: 人間の回の、観点ごとの画面のスクリーンショット（shotsDoc。db の shots/round-N を読む）を足した
 // 6: 前の人間の回の OK を引き継いだ観点（points[].carriedFrom）と、初めから埋める答え（prefill）を足した（#3888）
-// 7: 本文の Issue / PR の番号をリンクにする先のリポジトリ（repoUrl）を足した（#4485）
-const RELEASE_PAGE_SCHEMA = 7;
+// 7: 前の人間の回の決定待ちの答え（prefill.decisions・decisions[].answeredRound / isNew・previousRound）と、
+//    人間が「解決済み・次から聞かない」にした観点（points[].resolved・prefill.results[].resolved）を足した（#4564）
+// 8: 本文の Issue / PR の番号をリンクにする先のリポジトリ（repoUrl）を足した（#4485）
+const RELEASE_PAGE_SCHEMA = 8;
 
 /**
  * 「モニターで開く」の URL の形（#2687）。ページの URL はふつう `https://` だけを通すが、モニターは手元の daemon なので
@@ -123,20 +126,20 @@ function releaseMonitorUrl(port, epic) {
 
 /**
  * 観点の本文から「開く / する / OK / 出どころ」とペルソナの問い（#3418）を取り出す。ほかの行は `rest` に残す。
- * @param {string} body
  * 引き継ぎの行（`- 引き継ぎ: round N で OK`・#3888）は `carriedFrom` に読む（round の正しさは {@link draftReleasePageData} が見る）。
  * @param {string} body
- * @returns {{open:string, do:string, ok:string, source:string, rest:string, carriedFrom:(number|null),
+ * 解決済みの印（`carryOverLine(R, {resolved:true})`・#4564）は `resolved` に読む。
+ * @returns {{open:string, do:string, ok:string, source:string, rest:string, carriedFrom:(number|null), resolved:boolean,
  *   questions:Array<{who:string, aspect:string, label:string, text:string}>}}
  */
 function splitPointBody(body) {
-    const out = { open: '', do: '', ok: '', source: '', rest: '', carriedFrom: null, questions: [] };
+    const out = { open: '', do: '', ok: '', source: '', rest: '', carriedFrom: null, resolved: false, questions: [] };
     const rest = [];
     for (const line of String(body || '').split('\n')) {
         const q = parsePersonaQuestions(line);
         if (q.length) { out.questions.push(q[0]); continue; }
         const carried = parseCarryOver(line);
-        if (carried != null) { out.carriedFrom = carried; continue; }
+        if (carried != null) { out.carriedFrom = carried; out.resolved = isResolvedCarryOver(line); continue; }
         const hit = POINT_FIELDS.find(([, ja]) => new RegExp(`^\\s*[-*]\\s*${ja}\\s*[:：]\\s*`).test(line));
         if (hit) out[hit[0]] = line.replace(new RegExp(`^\\s*[-*]\\s*${hit[1]}\\s*[:：]\\s*`), '').trim();
         else rest.push(line);
@@ -192,9 +195,10 @@ function isHiddenAiDecision(d) {
  * 引き継いだ観点の、初めから埋める答え（#3888）。人間はそのまま送れて、変えたいときだけ変える。
  * 3 つの観点で判定する回（2 回目から）は、3 つとも OK にする（テンプレートの verdictFromAspects が OK になる形）。
  * 形は db の答えの results の 1 件と同じ（release-check.js の normalizeReleaseReviewBody が通す形）。
- * @param {Array<{id:string, carriedFrom:(number|null)}>} points
+ * 人間が解決済みにした観点（`resolved`・#4564）は、解決済みの印も初めから付ける（次の round でも聞かない）。
+ * @param {Array<{id:string, carriedFrom:(number|null), resolved?:boolean}>} points
  * @param {boolean} personaRound
- * @returns {Object<string, {verdict:'ok', note:string, aspects?:object}>}
+ * @returns {Object<string, {verdict:'ok', note:string, aspects?:object, resolved?:true}>}
  */
 function carriedOverAnswers(points, personaRound) {
     const out = {};
@@ -202,9 +206,32 @@ function carriedOverAnswers(points, personaRound) {
         if (!Number.isInteger(p.carriedFrom)) continue;
         const a = { verdict: 'ok', note: `round ${p.carriedFrom} で OK・引き継ぎ` };
         if (personaRound) a.aspects = Object.fromEntries(PERSONA_ASPECTS.map((x) => [x.key, 'ok']));
+        if (p.resolved) a.resolved = true;
         out[p.id] = a;
     }
     return out;
+}
+
+/**
+ * 前の人間の回の決定待ちの答えを、いまの決定待ちに当てる（純粋関数・#4564）。番号（D<n>）は EPIC のまとめコメントの並びで
+ * 振るので、題が同じときだけ当てる（まとめコメントが書き直されて番号がずれたものを、別の決定待ちの答えで埋めない。
+ * 題の無い答えは番号だけでは当てない）。
+ * 当てたものは `answeredRound` に round を書き、初めの値（`prefill`）にする。前の人間の回があって答えが無いものは
+ * `isNew`（その round のあとに増えた決定待ち）。
+ * @param {Array<{id:string, title:string}>} decisions
+ * @param {{lastRound:(number|null), decisions:object}} prev {@link previousHumanAnswers}
+ * @returns {Object<string, {choice:string, alternative:string, note:string}>} prefill
+ */
+function applyPreviousDecisionAnswers(decisions, prev) {
+    const prefill = {};
+    for (const d of decisions) {
+        const a = prev && prev.decisions ? prev.decisions[d.id] : null;
+        const same = Boolean(a && a.title && a.title.replace(/\s+/g, ' ').trim() === String(d.title || '').replace(/\s+/g, ' ').trim());
+        d.answeredRound = same ? a.round : null;
+        d.isNew = !same && Boolean(prev && Number.isInteger(prev.lastRound));
+        if (same) prefill[d.id] = { choice: a.choice, alternative: a.choice === 'alternative' ? a.alternative : '', note: a.note };
+    }
+    return prefill;
 }
 
 /**
@@ -238,7 +265,9 @@ function draftReleasePageData(p) {
     const round = check ? check.round : null;
     const points = check ? check.points.map((pt) => ({ id: pt.id, title: pt.title, ...splitPointBody(pt.body) })) : [];
     // 引き継げるのは、人間の回で、それより前の人間の回の OK だけ（AI の回は全部を確かめ直す・#3888）
-    for (const pt of points) if (!isValidCarryOver(pt.carriedFrom, round, view.aiEndRound, view.aiStartRound)) pt.carriedFrom = null;
+    for (const pt of points) {
+        if (!isValidCarryOver(pt.carriedFrom, round, view.aiEndRound, view.aiStartRound)) { pt.carriedFrom = null; pt.resolved = false; }
+    }
     const asked = decisionIdsInPoints(points);
     // 2 回目からは、人間が観点ごとに 3 つの観点（機能性・安全性・操作性）で判定する（#3418・docs/personas/README.md）
     const personaRound = isPersonaRound(round);
@@ -249,6 +278,10 @@ function draftReleasePageData(p) {
     // 番号（D<n>）は外す前の並びで振ったままにする（観点の本文と答えが番号で指すため）。
     const shown = decisions.filter((d) => !isHiddenAiDecision(d));
     const hiddenAiDecisions = decisions.length - shown.length;
+    // 前の人間の回で答えた決定待ちは、その答えを初めの値にする（人間の回だけ。AI の回は人間の答えを使わない・#4564）
+    const prev = round && isHumanReleaseRound(round, view.aiEndRound, view.aiStartRound)
+        ? previousHumanAnswers(p.comments || [], round) : null;
+    const prefillDecisions = applyPreviousDecisionAnswers(shown, prev);
     return {
         schema: RELEASE_PAGE_SCHEMA,
         epic: p.epic,
@@ -270,7 +303,8 @@ function draftReleasePageData(p) {
         points,
         decisions: shown,
         hiddenAiDecisions,
-        prefill: { results: carriedOverAnswers(points, personaRound) },
+        previousRound: prev ? prev.lastRound : null,
+        prefill: { results: carriedOverAnswers(points, personaRound), decisions: prefillDecisions },
     };
 }
 
@@ -349,6 +383,7 @@ module.exports = {
     isHiddenAiDecision,
     splitPointBody,
     carriedOverAnswers,
+    applyPreviousDecisionAnswers,
     draftReleasePageData,
     renderReleasePageHtml,
     answerToReviewBody,

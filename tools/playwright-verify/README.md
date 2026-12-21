@@ -7,6 +7,7 @@
 1. **dev server が起動中**: `docker compose up -d app` で http://localhost:8601 が応答する状態
 2. **`.env` の `DEV_BYPASS_TOKEN`**: 教師の Google ログインをバイパスするためのトークンが設定されている（stg / ローカル前提）
 3. **このディレクトリで `npm install`** 済み（最初の 1 回のみ）
+4. **はじめて開いた端末は教科書と同じ画面**（メニューバーの「クラス」・◀・カメラ・バックパック・コードの上のリンク・吹き出しが無い）。スクリプトを足す・直すときの入り方は `.claude/rules/scratch-gui/e2e-test.md` の「教科書にそろえた最初の画面での入り方」に従う（生徒は `?classcode=` か参加の記録、先生は設定の「クラス管理...」、便利な機能は `?features=handy`、吹き出しは `smalruby:classHours`）
 
 ```bash
 cd tools/playwright-verify

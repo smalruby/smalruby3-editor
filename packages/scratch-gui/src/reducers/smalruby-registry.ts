@@ -28,6 +28,7 @@ import saveTargetReducer, { saveTargetInitialState } from './save-target';
 import smalrubotFirmwareReducer, { smalrubotFirmwareInitialState } from './smalrubot-firmware';
 import smalrubyConsoleReducer, { smalrubyConsoleInitialState } from './smalruby-console';
 import studuinoModeReducer, { studuinoModeInitialState } from './studuino-mode';
+import textbookLayoutReducer, { textbookLayoutInitialState } from './textbook-layout';
 import tutorialOnboardingReducer, { tutorialOnboardingInitialState } from './tutorial-onboarding';
 
 /**
@@ -52,6 +53,7 @@ export const smalrubyReducers = {
     paletteVisibility: paletteVisibilityReducer,
     lessonMode: lessonModeReducer,
     smalrubyConsole: smalrubyConsoleReducer,
+    textbookLayout: textbookLayoutReducer,
 };
 
 /**
@@ -76,4 +78,5 @@ export const smalrubyInitialState = {
     paletteVisibility: paletteVisibilityInitialState,
     lessonMode: lessonModeInitialState,
     smalrubyConsole: smalrubyConsoleInitialState,
+    textbookLayout: textbookLayoutInitialState,
 };
