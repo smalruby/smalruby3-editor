@@ -279,8 +279,8 @@ test('phaseForItem: トラッカーのリリース確認の区切り（Awaiting 
     assert.equal(phaseForItem({ ...base, hitlLabel: true }, rc), null);
     // モニターで外したときは外れた扱い
     assert.equal(phaseForItem({ ...base, hitlLabel: true }, { ...rc, monitorReleased: true }), 'release-check');
-    // ほかのフェーズの続きはトラッカーでは再開しない（今までどおり）
-    assert.equal(phaseForItem({ ...base, hitlLabel: false }, { continuation: { phase: 'implement', iteration: 1 } }), null);
+    // ほかのフェーズの続き（分解の前の古いファイル）も release-check（トラッカーで implement を起こさず、止めもしない・#4446）
+    assert.equal(phaseForItem({ ...base, hitlLabel: false }, { continuation: { phase: 'implement', iteration: 1 } }), 'release-check');
     // トラッカーでない item は今までどおり
     assert.equal(phaseForItem({ ...base, kind: 'Issue', labels: [], hitlLabel: false }, {}), 'implement');
 });
