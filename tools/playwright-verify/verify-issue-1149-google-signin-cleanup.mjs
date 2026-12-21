@@ -158,7 +158,9 @@ try {
     log('opening the bug report login...');
     // The link above the code shows only on the Ruby and Japanese tabs (textbook layout).
     await page.goto(`${BASE_URL}/?no_beforeunload=1&tab=ruby`, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('[data-testid="gui-tab-ruby"]', { timeout: 90000 });
+    // Wait until the Ruby tab is the active one, so that a slow dev server is not
+    // mistaken below for a build without BUG_REPORT_API_ENDPOINT.
+    await page.waitForSelector('[data-testid="gui-tab-ruby"][aria-selected="true"]', { timeout: 90000 });
     // The link exists only when the build has BUG_REPORT_API_ENDPOINT. The login
     // does not call the API, so a dummy value is enough (see the header).
     try {
