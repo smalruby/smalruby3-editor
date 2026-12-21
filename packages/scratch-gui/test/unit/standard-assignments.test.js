@@ -508,7 +508,14 @@ describe('standard assignments (assignments/)', () => {
                 site.notes.forEach((n) => {
                     expect(index.units.map((u) => u.name)).toContain(n.unit);
                     expect(n.link.href).toMatch(/^https:\/\//);
+                    // 欄が欠けると build.mjs が「undefined」をページに書くので、全部の欄に文字があるかを見る
+                    [n.id, n.title, n.text, n.short, n.link.text].forEach((v) => {
+                        expect(typeof v).toBe('string');
+                        expect(v.trim()).not.toBe('');
+                    });
                 });
+                const ids = site.notes.map((n) => n.id);
+                expect(new Set(ids).size).toBe(ids.length);
             });
 
             test('the sensor control unit tells teachers where to rent the robots', () => {
