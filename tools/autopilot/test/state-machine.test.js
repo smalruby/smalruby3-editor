@@ -26,6 +26,7 @@ const {
     TERMINAL_STATUSES,
     TRACKING_LABEL,
     keepSprintBacklogIntents,
+    checkpointEscalationAction,
 } = require('../src/phases');
 const { resolveRunOutcome } = require('../src/epic-flow');
 
@@ -130,6 +131,22 @@ test('I1(release-check): 🧭 トラッカーの Release Check は 🙋 を外�
         assert.equal(isStuckCandidate({ ...item, hitlLabel: false, labels: [] }), true);
         // ほかの Status の Release Check は従来どおり（トラッカーは closed-reconcile が出口）
         assert.equal(phaseForItem({ ...item, status: 'Review', hitlLabel: false }, {}), null);
+    }
+});
+
+test('I1(checkpoint): 反復上限のエスカレーションは、🧭 トラッカーなら出口のある 🙋 待ち、ほかは Blocked（#4451）', () => {
+    for (const kind of KINDS) {
+        const tracker = { issue: 1, status: 'In Progress', aiStatus: 'Awaiting Continuation', kind, hitlLabel: false, labels: [TRACKING_LABEL] };
+        assert.equal(checkpointEscalationAction(tracker), 'tracker-hitl');
+        // エスカレーションのあとの形（Awaiting Continuation + 🙋）は、🙋 を外すと release-check に戻る
+        const escalated = { ...tracker, hitlLabel: true };
+        assert.equal(phaseForItem(escalated, {}), null);
+        assert.equal(phaseForItem({ ...escalated, hitlLabel: false }, {}), 'release-check');
+        assert.equal(isStuckCandidate(escalated), false);
+        // トラッカーの Blocked は phaseForItem が null を返し、🙋 を外しても出口が無いので使わない
+        assert.equal(phaseForItem({ ...tracker, status: 'Blocked', hitlLabel: false }, {}), null);
+        // トラッカーでない item は従来どおり Blocked（🙋 を外すと address-review / triage）
+        assert.equal(checkpointEscalationAction({ ...tracker, labels: [] }), 'blocked');
     }
 });
 

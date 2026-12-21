@@ -344,7 +344,8 @@ worker（対話 Claude）の**実行上限は既定で約 60 分**（runner の 
    `nextStatus` は付けない（Status は `In Progress` のまま動かさない）。checkpoint は**既定で
    HITL**（🙋 が付く）— 継続の承認は毎回人間が行う設計。例外は人間を待たずに進める段で、
    EPIC の流れ（PR の base が `topic/...`）の子と、🧭 トラッカーのリリース確認（`phase:"release-check"`・#4353）は
-   🙋 なしで続きから再開する（`epic-flow.js` の `resolveRunOutcome`）。反復上限はどちらも同じ。
+   🙋 なしで続きから再開する（`epic-flow.js` の `resolveRunOutcome`）。反復上限はどちらも同じ（超えたとき、トラッカーは Blocked にせず
+   Awaiting Continuation のまま 🙋 を付ける。🙋 を外すと続きから再開する・#4451）。
 
 **再開時（同じ Issue が同フェーズへ再 dispatch されたとき）**: まず対象 Issue に
 `tmp/autopilot-continuation-<issue>.md` が存在するか確認する。あれば内容（完了済み / 残タスク /
