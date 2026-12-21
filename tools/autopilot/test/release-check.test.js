@@ -739,8 +739,22 @@ test('normalizeReleaseReviewBody: 出ていた決定待ちの題の一覧（show
     assert.deepEqual(rc.normalizeReleaseReviewBody({ ...base, shownDecisions: [] }).shownDecisions, []);
     assert.equal(rc.normalizeReleaseReviewBody({ ...base, shownDecisions: '色' }).ok, false);
     assert.equal(rc.normalizeReleaseReviewBody({ ...base, shownDecisions: [1] }).ok, false);
-    assert.equal(rc.normalizeReleaseReviewBody({ ...base, shownDecisions: ['x'.repeat(rc.MAX_DECISION_TITLE + 1)] }).ok, false);
-    assert.equal(rc.normalizeReleaseReviewBody({ ...base, shownDecisions: Array.from({ length: rc.MAX_SHOWN_DECISIONS + 1 }, (_, i) => `t${i}`) }).ok, false);
+});
+
+test('normalizeReleaseReviewBody: 長い題・多すぎる一覧でも答えを断らず、上限を超えた分を一覧に入れない（#4569）', () => {
+    // 決定待ちの題には上限が無いので、長い題が 1 つあるだけで人間の答え全体が書かれなくならないようにする
+    const base = { issue: 1, round: 2, results: [{ id: 'R1', verdict: 'ok' }] };
+    const long = rc.normalizeReleaseReviewBody({ ...base, shownDecisions: ['x'.repeat(rc.MAX_DECISION_TITLE + 1), '色'] });
+    assert.equal(long.ok, true, '長い題があっても答えは通す');
+    assert.deepEqual(long.shownDecisions, ['色'], '長すぎる題は一覧に入れない');
+    const many = rc.normalizeReleaseReviewBody({ ...base, shownDecisions: Array.from({ length: rc.MAX_SHOWN_DECISIONS + 5 }, (_, i) => `t${i}`) });
+    assert.equal(many.ok, true, '多すぎても答えは通す');
+    assert.equal(many.shownDecisions.length, rc.MAX_SHOWN_DECISIONS, '上限までを入れる');
+    const big = Array.from({ length: rc.MAX_SHOWN_DECISIONS }, (_, i) => `${i}`.padEnd(rc.MAX_DECISION_TITLE, 'あ'));
+    const chars = rc.normalizeReleaseReviewBody({ ...base, shownDecisions: big });
+    assert.equal(chars.ok, true);
+    assert.ok(chars.shownDecisions.join('').length <= rc.MAX_SHOWN_DECISIONS_CHARS, '字数の合計の上限を超えない（結果のコメントに収める）');
+    assert.ok(rc.renderReleaseReviewComment({ round: 2, results: [], comment: 'x', source: 'page', shownDecisions: chars.shownDecisions }).length < 65536);
 });
 
 test('renderReleaseReviewComment / parseReleaseReview / previousHumanAnswers: 出ていた決定待ちの題を残して読む（#4569）', () => {

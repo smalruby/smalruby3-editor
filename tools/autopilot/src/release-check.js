@@ -115,6 +115,11 @@ const MAX_DECISION_ALT = 500;
  * 前の回に出ていなかった決定待ちだけに付けるために使う。EPIC の決定待ちはふつう数十なので十分大きく取る。
  */
 const MAX_SHOWN_DECISIONS = 200;
+/**
+ * その一覧の題の字数の合計の上限（#4569）。結果のコメント（GitHub は 1 件 65536 字まで）に収めるため。
+ * 上限を超えた分は一覧に入れない（次の round で、その決定待ちは今までどおり「新しい」になるだけ）。
+ */
+const MAX_SHOWN_DECISIONS_CHARS = 20000;
 
 /**
  * 決定待ちの答え（確認ページ・#2474）。recommended = 推奨でよい / alternative = 別の案 / comment = コメント。
@@ -850,19 +855,25 @@ function normalizeDecisionTitle(t) {
 /**
  * その回の確認ページに出ていた決定待ちの題の一覧を検証する（内部用・#4569）。無ければ null（古い答え・モニターの答え。
  * 次の round は今までどおり「答えの無いもの = 新しい」で扱う）。空白をそろえ、空と重なりを除く。
+ * 一覧は「🆕 新しい」の札にだけ使う付けたしなので、長さでは答えを断らない（決定待ちの題には上限が無く、長い題が 1 つあるだけで
+ * 人間の答え全体が書かれなくなるため）。長すぎる題・数や字数の上限を超えた分は一覧に入れない（その決定待ちは次の round で
+ * 今までどおり「新しい」になるだけ）。型が違うもの（ページの外で作った値）だけを断る。
  * @param {*} list
  * @returns {{list:(string[]|null), error?:string}}
  */
 function normalizeShownDecisions(list) {
     if (list == null) return { list: null };
     if (!Array.isArray(list)) return { list: null, error: 'shownDecisions must be an array' };
-    if (list.length > MAX_SHOWN_DECISIONS) return { list: null, error: `shownDecisions is too long (max ${MAX_SHOWN_DECISIONS})` };
     const out = [];
+    let chars = 0;
     for (const t of list) {
         if (typeof t !== 'string') return { list: null, error: 'shownDecisions[] must be a string' };
+        if (out.length >= MAX_SHOWN_DECISIONS) continue;
         const title = normalizeDecisionTitle(t);
-        if (title.length > MAX_DECISION_TITLE) return { list: null, error: `shownDecisions[] is too long (max ${MAX_DECISION_TITLE})` };
-        if (title && !out.includes(title)) out.push(title);
+        if (!title || title.length > MAX_DECISION_TITLE || out.includes(title)) continue;
+        if (chars + title.length > MAX_SHOWN_DECISIONS_CHARS) continue;
+        chars += title.length;
+        out.push(title);
     }
     return { list: out };
 }
@@ -1357,6 +1368,7 @@ module.exports = {
     MAX_RELEASE_COMMENT,
     MAX_DECISION_TITLE,
     MAX_SHOWN_DECISIONS,
+    MAX_SHOWN_DECISIONS_CHARS,
     normalizeDecisionTitle,
     DECISION_CHOICES,
     releaseCheckMarker,
