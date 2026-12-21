@@ -268,6 +268,23 @@ test('phaseForItem: 🧭 tracking ラベル付きは作業 item ではない（�
     assert.equal(phaseForItem({ status: 'Sprint Backlog', kind: 'EPIC', labels: [] }), 'decompose');
 });
 
+test('phaseForItem: トラッカーのリリース確認の区切り（Awaiting Continuation）は 🙋 が外れたら release-check へ戻る（#4353）', () => {
+    const base = { status: 'In Progress', aiStatus: 'Awaiting Continuation', kind: 'EPIC', labels: [TRACKING_LABEL] };
+    const rc = { continuation: { phase: 'release-check', iteration: 1 } };
+    // 🙋 なし → 続きのファイルのフェーズ（release-check）へ
+    assert.equal(phaseForItem({ ...base, hitlLabel: false }, rc), 'release-check');
+    // 続きのファイルが読めなくても、トラッカーで走る段は release-check だけなので release-check
+    assert.equal(phaseForItem({ ...base, hitlLabel: false }, {}), 'release-check');
+    // 🙋 あり → 人間の番（何もしない）
+    assert.equal(phaseForItem({ ...base, hitlLabel: true }, rc), null);
+    // モニターで外したときは外れた扱い
+    assert.equal(phaseForItem({ ...base, hitlLabel: true }, { ...rc, monitorReleased: true }), 'release-check');
+    // ほかのフェーズの続きはトラッカーでは再開しない（今までどおり）
+    assert.equal(phaseForItem({ ...base, hitlLabel: false }, { continuation: { phase: 'implement', iteration: 1 } }), null);
+    // トラッカーでない item は今までどおり
+    assert.equal(phaseForItem({ ...base, kind: 'Issue', labels: [], hitlLabel: false }, {}), 'implement');
+});
+
 test('selectMergeCandidates / selectPrSyncCandidates: 🧭 tracking も除外', () => {
     const items = [
         { issue: 1, status: 'Review', kind: 'Issue' },

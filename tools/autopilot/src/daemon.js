@@ -1517,7 +1517,7 @@ async function applyCheckpointHandling(item, cwd, result, cfg, state, log, deps 
             log(`#${item.issue}: continuation comment failed: ${e.message}`);
         }
     } else {
-        log(`#${item.issue}: continuation file が見つからないため implement へフォールバックします`);
+        log(`#${item.issue}: continuation file が見つからないため、既定のフェーズ（トラッカーは release-check・ほかは implement）で再開します`);
     }
 
     const iteration = (parsedContinuation && parsedContinuation.iteration) || 1;

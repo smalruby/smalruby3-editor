@@ -313,6 +313,13 @@ test('planDelegate: per item kind', () => {
     assert.ok(planDelegate(wait({ status: 'Backlog' })).status >= 400);
 });
 
+test('planDelegate: トラッカーのリリース確認の続き（Awaiting Continuation）は断らず release-check へ（#4353）', () => {
+    const it = wait({ status: 'In Progress', aiStatus: 'Awaiting Continuation', kind: 'EPIC', labels: [HITL_LABEL, '🧭 tracking'] });
+    assert.deepEqual(planDelegate(it), { ok: true, status: 200, action: 'release', intents: [], nextPhase: 'release-check' });
+    // 分解済みで子の実装を待っている EPIC は今までどおり断る
+    assert.equal(planDelegate({ ...it, aiStatus: 'EPIC Decomposed' }).code, 'tracker');
+});
+
 test('humanWaitRows: only 🙋 non-terminal items, with delegate availability', () => {
     const rows = humanWaitRows([
         wait({ issue: 1, title: 't1' }),
