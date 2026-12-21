@@ -8,7 +8,13 @@ test('the [skip preview] mark skips any run', () => {
         deploy: false,
         reason: 'skip-mark',
     });
-    assert.equal(previewDecision({event: 'pull_request', message: 'x [Skip Preview]', files: ['packages/a.js']}).deploy, false);
+    assert.equal(previewDecision({event: 'pull_request', message: 'x\n  [Skip Preview]  ', files: ['packages/a.js']}).deploy, false);
+});
+
+test('a message that only mentions the mark in a sentence deploys', () => {
+    const message = 'ci: honor [skip preview]\n\n- workers push with [skip preview]; verify builds it';
+    assert.equal(previewDecision({event: 'push', message}).deploy, true);
+    assert.equal(previewDecision({event: 'pull_request', message, files: ['packages/a.js']}).reason, 'build-change');
 });
 
 test('pushes and manual runs deploy', () => {

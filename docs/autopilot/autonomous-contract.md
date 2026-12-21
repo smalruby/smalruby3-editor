@@ -411,7 +411,7 @@ PR の base が `topic/...` の Issue（EPIC の sub-issue）では、daemon が
   変えたい差分を Issue にコメントして `signal:"hitl"` で人間に返す（`autopilot-implement.md` の 3.5）。
   個人のトークンで代わりに push・PR 作成をしない（脅威 T11・#2902）。
 - **プレビューの費用**: 次に読むのが AI のレビューだけの push（implement・AI のレビューに答える address-review）は、
-  最後の commit の本文に `[skip preview]` を付け、CI にブランチのプレビューを作らせない（テストは流れる）。
+  最後の commit の本文に `[skip preview]` だけの行を足し（`-m "[skip preview]"`）、CI にブランチのプレビューを作らせない（テストは流れる）。
   人間のレビューに戻る push・resolve-conflict の merge には付けない。プレビューで確かめる verify は、
   `tools/autopilot/bin/preview-status --pr <PR>` が `stale` なら空の commit を印なしで push して作らせる。
   判定は `scripts/preview-decision.mjs`（ビルドに関わらない PR もプレビューを出さない）、

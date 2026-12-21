@@ -3,7 +3,8 @@
 // Every preview deploy costs S3 requests, and the PR CI runs many times a day (autopilot pushes
 // often). The preview is skipped when:
 //
-// - the message of the commit that started the run has `[skip preview]` (SKIP_PREVIEW_MARK). The
+// - the message of the commit that started the run has a line that is just `[skip preview]`
+//   (SKIP_PREVIEW_MARK; a message that only mentions the mark in a sentence still deploys). The
 //   autopilot workers put it on pushes that only an AI review reads (docs/autopilot/README.md).
 // - the run is for a pull request whose files cannot change the editor the preview serves (only
 //   tests, docs, lint settings, other workflows, the scripts that do not take part in the build...).
@@ -24,6 +25,16 @@ import {parseArgs} from 'node:util';
 
 /** Mark in a commit message that skips the preview of that run. */
 export const SKIP_PREVIEW_MARK = '[skip preview]';
+
+/**
+ * Whether a commit message has the mark on a line of its own (case and the spaces around it do not matter).
+ * @param {string} message - The commit message.
+ * @returns {boolean} True when the preview is skipped.
+ */
+export const hasSkipMark = message =>
+    String(message)
+        .split(/\r?\n/)
+        .some(line => line.trim().toLowerCase() === SKIP_PREVIEW_MARK);
 
 /** The pulls/<n>/files API lists at most this many files; a list this long may be cut. */
 export const PR_FILES_LIMIT = 3000;
@@ -76,7 +87,7 @@ export const isNonBuildPath = rel => {
 export const previewDecision = ({event, message = '', files = null}) => {
     // A manual run is the way to force a preview, so it wins over the mark.
     if (event === 'workflow_dispatch') return {deploy: true, reason: 'manual'};
-    if (String(message).toLowerCase().includes(SKIP_PREVIEW_MARK)) return {deploy: false, reason: 'skip-mark'};
+    if (hasSkipMark(message)) return {deploy: false, reason: 'skip-mark'};
     if (event !== 'pull_request') return {deploy: true, reason: 'push'};
     if (!Array.isArray(files) || files.length === 0 || files.length >= PR_FILES_LIMIT) {
         return {deploy: true, reason: 'files-unknown'};

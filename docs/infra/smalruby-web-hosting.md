@@ -341,7 +341,7 @@ aws route53 list-hosted-zones-by-name --dns-name smalruby.app \
 7. invalidation はしない（名前の変わらないファイルは `s-maxage=60`）。PR なら 1 回だけ URL をコメントする。
 
 - プレビューを出すかは `scripts/preview-decision.mjs` が決める（ほかの CI は、飛ばしてもふつうに流れる）。
-  - 起動したコミットのメッセージに **`[skip preview]`** があれば出さない。push はイベントのメッセージを、PR は
+  - 起動したコミットのメッセージに **`[skip preview]` だけの行**があれば出さない（文の中で触れただけでは出す）。push はイベントのメッセージを、PR は
     ジョブのトークンで head のコミットのメッセージを API から読む。autopilot の worker は、次に AI のレビューだけが読む
     push にこの印を付ける（`docs/autopilot/autonomous-contract.md` の §5）。
   - **PR の変えたファイルが、エディタのビルドに関わらないものだけ**なら出さない（テスト・`docs/` などの md・lint の設定・
