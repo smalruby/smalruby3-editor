@@ -83,7 +83,7 @@ stg ステージに、プレビューの配信基盤（S3 + CloudFront + ACM 証
   `static/smalruby-assets/<md5>.*`）は `Cache-Control: public, max-age=31536000, immutable` を付ける。
   ブロックのアイコン（`static/blocks-media/**`）は `public, max-age=86400, stale-while-revalidate=604800`。
   判定は `scripts/cache-policy.mjs` の 1 か所（表と理由は `docs/hosting/README.md` の「キャッシュ」）。
-- 置き直したら `/<slug>/*` を invalidation する（すぐに反映させたいとき）。
+- 置き直しても invalidation しない（費用を抑えるため）。名前の変わらないファイルは `s-maxage=60` なので、およそ 1 分で届く（`scripts/cache-policy.mjs` の `PREVIEW_CACHE_CONTROL`）。
 - gui の JS（プレビューは `gui.js`、本番は `gui.<hash>.js`）は、事前に圧縮した `.br`（brotli q11）と
   `.gz`（gzip -9）も隣に置く。CloudFront は 10,000,000 バイトを超えるファイルを圧縮しないため。
   `Content-Type: text/javascript`・`Content-Encoding: br` / `gzip`・元と同じ `Cache-Control` を
@@ -329,14 +329,19 @@ aws route53 list-hosted-zones-by-name --dns-name smalruby.app \
    間隔）は repo の値をそのまま使う。値の一覧は `docs/infra/stg-prod-differences.md` の「GUI のビルド値」。
 4. `PUBLIC_PATH=/<slug>/` で `postbuild.mjs` を走らせ、fetch-worker のパスを絶対パスにする
    （ビルド自体は相対パスなので、置き場所を選ばない）。
-5. GitHub OIDC で `PreviewDeployRoleArn` を AssumeRole し、`s3://<bucket>/<slug>/` に置く。上の
-   「CI がアップロードするときの約束」どおり、ハッシュ付きのファイルとそれ以外で `Cache-Control` を
-   分けて 2 回 sync し（その間に `gui.js.br` / `gui.js.gz` を `aws s3 cp` で置く）、最後に
-   本番と同じ決まり（`scripts/prune-old-assets.mjs`）で新しいビルドに無いものを片付ける。その前に `postbuild.mjs` のあとで
+5. GitHub OIDC で `PreviewDeployRoleArn` を AssumeRole し、`s3://<bucket>/<slug>/` に置く。S3 の一覧（`ETag`）と
+   手元の MD5 を比べて、**中身の変わったファイルだけ**を置く（`scripts/preview-upload-plan.mjs`）。上の
+   「CI がアップロードするときの約束」どおり、キャッシュの長さごとに `Cache-Control` を分けて `aws s3 cp --recursive` で置き
+   （その間に `gui.js.br` / `gui.js.gz` を `aws s3 cp` で置く）、最後に本番と同じ決まり（`scripts/prune-old-assets.mjs`）で
+   新しいビルドに無いものを片付ける。置き直さないファイルの「最後にビルドにあった時刻」は `<slug>/.deploy-history.json` に残す
+   （`docs/hosting/README.md` の「前のビルドのファイルを残す」）。その前に `postbuild.mjs` のあとで
    `scripts/precompress-assets.mjs packages/scratch-gui/build` が `.br` / `.gz` を作る。
 6. **develop のときだけ**、バケットのルートに `auth-redirect.html` / `auth-redirect.js` を置く
    （全プレビューが共有するので、ブランチからは上書きしない）。
-7. `/<slug>/*` を invalidation し、PR なら 1 回だけ URL をコメントする。
+7. invalidation はしない（名前の変わらないファイルは `s-maxage=60`）。PR なら 1 回だけ URL をコメントする。
+
+- 起動したコミットのメッセージに **`[skip preview]`** があれば、プレビューを出さない（ほかの CI は流れる）。push は
+  イベントのメッセージを、PR はジョブのトークンで head のコミットのメッセージを API から読む。プレビューは前に出したコミットのまま残る。
 
 GitHub Pages へのプレビュー（`smalruby.jp/smalruby3-editor/<branch>/`・prod の API）と develop 版
 （`smalruby.jp/smalruby3-editor/`）の出力はやめた。gh-pages ブランチに残っている内容は消さずに置いてあり、
