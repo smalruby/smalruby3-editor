@@ -21,6 +21,14 @@ jest.mock('../../../src/lib/classroom-api', () => ({
     isClassroomConfigured: () => false,
 }));
 
+// The balloon hides during class hours (textbook layout). The tests pin the
+// clock outside class hours, except the one that checks the hiding.
+const mockIsClassHours = jest.fn(() => false);
+jest.mock('../../../src/lib/class-hours.js', () => ({
+    __esModule: true,
+    isClassHours: () => mockIsClassHours(),
+}));
+
 const buildStore = ({
     saveTarget = saveTargetInitialState,
     isGoogleDriveFile = false,
@@ -68,6 +76,13 @@ const balloon = (container) => container.querySelector('[data-testid="welcome-to
 describe('MenuBar welcome balloon and "Save directly"', () => {
     beforeEach(() => {
         localStorage.clear();
+        mockIsClassHours.mockReturnValue(false);
+    });
+
+    test('hides the balloon during class hours, so it does not cover what the textbook shows', () => {
+        mockIsClassHours.mockReturnValue(true);
+        const { container } = renderMenuBar();
+        expect(balloon(container)).toBeNull();
     });
 
     test('shows the balloon when no save status is shown', () => {

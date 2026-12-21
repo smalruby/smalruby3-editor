@@ -48,6 +48,8 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
 このフェーズでは: DoD を満たしたら `nextStatus:"Review"`・`hitl:false` で返す（daemon が CI とコンフリクトを
 見て topic へ自動マージする）。headful でしか確かめられないもの（音など）は 🙋 にせず、`decisions` に
 `{"kind":"ai-decision","title":"headful の確認が要る: <何を>","recommendation":"EPIC の確認でまとめて見る"}` を書く。
+題の頭「headful の確認が要る」は変えない（確認ページは ai-decision を出さないが、この頭のものだけは残す・`release-page.js` の
+`isHiddenAiDecision`）。
 DoD を満たせないときは `nextStatus:"In Progress"`・`nextAiStatus:"Addressing Comments"`・`hitl:false` で直しに回す。
 
 ## 手順
@@ -209,6 +211,8 @@ worker の tmux を閉じても、バックグラウンドで起動した dev se
 画面を確かめる前に、`.claude/rules/scratch-gui/e2e-test.md` を Read する（paths 付きのルールなので、
 自動では読み込まれないことがある）。その URL パラメータ（`?no_beforeunload=1` 必須、`tab` / `rubyMode` 等）、
 data-testid 一覧、Monaco 操作に従う。`?tab=sounds` 直アクセスの扱いも同ドキュメントに従う。
+新しい context は教科書にそろえた最初の画面になる（メニューバーの「クラス」・◀・カメラ・バックパック・コードの上のリンク・
+吹き出しが無い）。入り方は同じドキュメントの「教科書にそろえた最初の画面での入り方」に従う。
 
 #### 3-C. 音 / autoplay 依存（headless では判定不可 → ホスト引き継ぎ）
 

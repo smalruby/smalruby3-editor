@@ -221,8 +221,27 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      `reachedLimit:true` なら「AI の回（round 1〜<endRound>）で直しきれなかった NG: R2（<note の要約>）…」を冒頭に書き、
      それぞれを観点にする（直しの sub-issue があれば番号を添える）。
    - **人間の回のあと（前の round R が人間の回）**: 前の round で解決済みの観点は、解決済みとして扱う（#3888）。
-     前の round の結果のコメント（`<!-- autopilot-release-review round=R -->` を `parseReleaseReview`）と、その NG から作った
-     直しの sub-issue の PR の**変えたファイル**（`bin/bot-gh pr view <PR> --json files`）を読み、観点ごとに次のどれかにする:
+     **観点の本文を書く前に、前の人間の回の答えを読む**（#4564）。観点の OK だけでなく、観点の `note` と決定待ちの答え
+     （`choice`・`alternative`・`note`）で決まったことも読む:
+
+     ```bash
+     node -e 'const fs = require("fs"); const rc = require("./tools/autopilot/src/release-check");
+     const c = JSON.parse(fs.readFileSync(`tmp/release-check-comments-${process.argv[1]}.json`, "utf8"));
+     console.log(JSON.stringify(rc.previousHumanAnswers(c, Number(process.argv[2])), null, 2));' "$N" "<いまの round>"
+     # → {"rounds":[5],"lastRound":5,"points":[{"round":5,"id":"R4","title":"…","verdict":"ok","note":"…","resolved":true}],
+     #    "decisions":{"D89":{"round":5,"title":"…","choice":"recommended","alternative":"","note":""}},"resolved":[…]}
+     ```
+
+     - **人間が「解決済み・次から聞かない」にした観点**（`resolved`）は、直しが画面に触れていても OK を引き継ぐ。観点の見出しは
+       前のままにし、本文に `rc.carryOverLine(R, {resolved: true})`（`- 引き継ぎ: round R で OK（解決済み・次から聞かない）`）の行を
+       足す。本文は `- OK:` と問いの行だけに短くまとめる（確認ページは「引き継ぎ・解決済み」の欄に畳む）。
+     - **観点の中の小問**（本文の「決めてください」・`- 人間の判断:`）は、その観点の `note` か、関わる決定待ちの答えで決まって
+       いれば聞き直さない。決まったことは `- 決まったこと: <要約>（round R の答え）` の 1 行で書く。
+     - 書いたら `rc.carryOverProblems(rc.parseReleaseCheckPoints(<本文>), <上の JSON>)` が
+       `{"resolvedNotCarried":[],"reaskedDecisions":[]}` になることを確かめる（解決済みの観点に引き継ぎの行が無い・答え済みの決定待ちを
+       判断を求める言い方で聞いている、のどちらも残さない）。
+     その NG から作った直しの sub-issue の PR の**変えたファイル**（`bin/bot-gh pr view <PR> --json files`）を読み、
+     解決済みでない観点ごとに次のどれかにする:
      - **OK で、直しが画面に触れていない** → OK を引き継ぐ。観点の見出しと `- OK:` は前のままにし、本文に
        `rc.carryOverLine(R)`（`- 引き継ぎ: round R で OK`）の行を足す（手で書かない）。開く・するは短くしてよい。
        ペルソナの問いの行は前のまま残す（`missingPersonaQuestions` は引き継いだ観点にも問いを求める）。
@@ -234,8 +253,10 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      - 「触れたか」は、直しの PR の変えたファイルと、観点の出どころ（Issue・PR）から決める。画面のファイル
        （`packages/scratch-gui/src/**`・`static/**`・CSS・文言の locale など）が観点の画面と重なるか、出どころの Issue・PR と
        同じ部分を変えたものは「触れた」。**迷うものは確かめる側に入れる**（抜けより重複を選ぶ）。
-     - 前の round で答えた決定待ちは、もう聞かない（いまもそうしている）。
-     - 観点のコメントの冒頭に「round R の OK を引き継いだ観点: R1, R4 …（初めから OK で埋めてあります）」と 1 行書く。
+     - 前の round で答えた決定待ちは、もう聞かない。確認ページは前の答えを初めの値にし、「↩ round R で答え済み」の札を付ける
+       （round のあとに増えた決定待ちには「🆕 新しい」。`release-page.js` の `applyPreviousDecisionAnswers`）。観点のコメントで
+       「推奨のままで送ってよい」と書くだけにしない。
+     - 観点のコメントの冒頭に「round R の OK を引き継いだ観点: R1, R4 …（初めから OK で埋めてあります。解決済み: R4）」と 1 行書く。
 3.5 **状態の表**（#3911 の P4）: 観点を書く前に、画面ごとに**状態の組み合わせ**を並べる。例: 参加の直後・移った直後・開き直し・
    期限切れ・📌 あり / なし、授業日が今日・未定・過去、データが 0 件・1 件・たくさん、先生と生徒。
    - EPIC で**新しい状態**ができた（「移る」のような操作・新しい札・新しい期限）ときは、この表を必須にする。
@@ -310,7 +331,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      （`http://localhost:<port>/#<N>`。http の localhost / 127.0.0.1 のほかは入らない）。変えない。
 
    - 下書きは、いちばん新しい観点のコメントと、EPIC の「決定待ち」まとめコメント（`<!-- autopilot-epic-decisions`。
-     採用しなかった指摘もここにある）から作る。決定待ちは D1, D2 … の順。
+     採用しなかった指摘もここにある）から作る。決定待ちは D1, D2 … の順。人間の回では、前の人間の回の結果のコメント
+     （`autopilot-release-review` のデータ）で答えた決定待ちを、題が同じものだけ答え済みの値で埋める（`prefill.decisions`・#4564）。
    - 直してよいのは `lead`（2〜3 文。何を確かめてほしいか、決定待ちがいくつあるか）だけ。観点・決定待ちを足したり消したり
      しない（足りないなら観点のコメントか決定待ちのコメントを直してから下書きを作り直す）。
    - `node "$AUTOPILOT_RELEASE_PAGE_RENDER" --data tmp/release-page-data-$N.json --out tmp/release-page-$N.html`
@@ -321,6 +343,9 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
        画面を上げるため。ページは db の `shots/round-N` を読んで観点のカードに並べる）、`icon: "check"`、`description` は「EPIC #N のリリース確認（観点と決定待ち）」。
      - テンプレートは artifact の決まり（タイトル・色のトークン・ダークモード・スマホの幅）を満たしてある。Artifact ツールが
        design / capabilities の skill を読むよう求めたら従ってよいが、**テンプレートの形は変えない**。
+     - 本文（`lead`・観点・決定待ち）の Issue / PR の番号は `#N`・`PR #N` の形で書く。テンプレートが GitHub へのリンクにする（#4485）。
+       テンプレートの外で HTML を書く（モックアップなど）ときは、出す前に `tools/autopilot/bin/linkify-issue-refs <page.html>` を通す
+       （人間が番号を調べ直さなくて済むように、ページの中の番号はいつもリンクにする）。
      - 初めて作ったときは、ArtifactData の `list`（`collection: "answers"`）を 1 回流して保存先が読めることを確かめる（空でよい）。
    - 観点のコメントの `**確認ページ**:` の行に URL を入れる（初回は publish のあとで PATCH する）。
 6. 結果（AI Status は Release Check のまま）。
@@ -381,6 +406,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - ログインが要るなら `?devlogin=<DEV_BYPASS_TOKEN>`（値は `.env` から読むだけ。手順と守ることは `autopilot-verify.md` の 3-B と同じ。
      **値を出力・コメント・結果ファイル・スクリプトのコミットに出さない**。スクリプトは env で受ける）。
    - 生徒の画面が要るなら、別の browser context で参加コードから入る。stg に作ったクラス・課題は、確認用の名前（`RC<N> …`）にする。
+   - 新しい context は教科書にそろえた最初の画面になる（メニューバーの「クラス」・◀・カメラ・バックパック・コードの上のリンク・
+     吹き出しが無い）。入り方は `.claude/rules/scratch-gui/e2e-test.md` の「教科書にそろえた最初の画面での入り方」に従う。
    - 実機・音・ログイン（Microsoft / Google）など、headless で確かめられない観点は **判定しない**（`results` に入れず、
      下の `comment` に「人間の回で見てほしい: Rn（理由）」と書く）。
    - **round 2 から**: 観点ごとのペルソナの問い（`- 問い（…）:` の行）に沿って、機能性・安全性・操作性を `ok` / `ng` / `na` で決め、

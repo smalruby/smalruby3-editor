@@ -93,6 +93,7 @@ worker を起こさず、daemon が自分で行うタスク。定義に `prompt`
 |---|---|
 | `credential-expiry` | Bot の鍵と読むだけの PAT の期限の見張り（下） |
 | `seo-monthly` | 毎月 1 日に「SEO の月次」の人間待ちの Issue を作る（下） |
+| `recheck` | 確かめ直す日が来た Icebox / Backlog の Issue を確かめる（毎時 20 分・#4287）。これだけは Issue ごとに軽い worker（`autopilot-recheck`）を起こすが、Status・🙋・目印のコメントを書くのは daemon。詳しくは `README.md` の「外のものを待つ Issue の確かめ直し」 |
 
 #### 鍵と読むだけの PAT の期限の見張り（`credential-expiry-check`）
 
@@ -130,8 +131,12 @@ worker を起こさず、daemon が自分で行うタスク。定義に `prompt`
   - 検索の数は公開の Issue に書いてよい。**個人を特定する値は書かない**（どちらも人間の答え・2026-12-19）。
 - 同じ月の Issue は 1 つだけ。月ごとの Issue の番号は `tmp/autopilot-tasks-state.json` のこのタスクの `seoMonthly.issues` に持つ
   （13 か月分。先月の Issue へのリンクにも使う）。その月の記録があれば、閉じられていても作り直さない。記録が無いときは、
-  Bot が作った開いた人間待ちの Issue を、本文の 1 行目の目印 `<!-- autopilot-seo-monthly month=YYYY-MM -->` か題で探し、あれば作らない。
-  開発者ごとに daemon が動いても月に 1 つにするため、目印に担当を入れず、探すときも担当で絞らない。探せなかったときは作る（逃すと次は来月）。
+  Bot が作ったその月の Issue を、本文の 1 行目の目印 `<!-- autopilot-seo-monthly month=YYYY-MM -->` か題で探し、あれば作らない。
+  探す相手は、開いた人間待ちの一覧（`listOpenIssuesByLabel`）と、題の search（`searchIssuesByTitle`。句「SEO の月次」・閉じたもの・
+  🙋 を外したものも入る）の 2 つ。search の索引は作ってからしばらく遅れるので、作ったばかりの Issue は開いた一覧で拾う。
+  これで、ほかの開発者の daemon が作ったその月の Issue が閉じられた・🙋 を外されたあとに、予定を逃した daemon が月の半ばに動いても二重にしない。
+  開発者ごとに daemon が動いても月に 1 つにするため、目印に担当を入れず、探すときも担当で絞らない。片方が落ちてももう片方で探し、
+  両方とも探せなかったときは作る（逃すと次は来月）。2 つの daemon が同じ分に動いて重なるときの二重はまれなので受け入れる（人間が片方を閉じる）。
 - 判断は `seo-monthly.js` の `seoMonthlyPlan`（純粋関数）。
 
 ## HTTP

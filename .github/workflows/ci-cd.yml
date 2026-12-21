@@ -518,6 +518,9 @@ jobs:
           # Class hours (#4192): when the editor holds the welcome and update balloons.
           # Empty (no Variable) means the default `mon-fri 08:00-17:00` JST.
           CLASS_HOURS: ${{ vars.CLASS_HOURS }}
+          # Japanese tab lock (#4405): minutes the Japanese tab stays locked after a block
+          # that cannot be written in Japanese. Empty (no Variable) means the default 35.
+          JAPANESE_TAB_LOCK_MINUTES: ${{ vars.JAPANESE_TAB_LOCK_MINUTES }}
           GTM_ID: ${{ github.ref == 'refs/heads/develop' && secrets.GTM_ID || '' }}
           GTM_ENV_AUTH: ${{ github.ref == 'refs/heads/develop' && secrets.GTM_ENV_AUTH || '' }}
           # Admin SPA (packages/admin — EPIC #1073). Register these in
@@ -864,6 +867,9 @@ jobs:
           # Class hours (#4192): when the editor holds the welcome and update balloons.
           # Empty (no Variable) means the default `mon-fri 08:00-17:00` JST.
           CLASS_HOURS: ${{ vars.CLASS_HOURS }}
+          # Japanese tab lock (#4405): minutes the Japanese tab stays locked after a block
+          # that cannot be written in Japanese. Empty (no Variable) means the default 35.
+          JAPANESE_TAB_LOCK_MINUTES: ${{ vars.JAPANESE_TAB_LOCK_MINUTES }}
           GTM_ID: ''
           GTM_ENV_AUTH: ''
         run: npm run clean --workspace=packages/scratch-gui && npm run build:dev --workspace=packages/scratch-gui

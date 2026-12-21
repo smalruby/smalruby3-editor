@@ -36,14 +36,16 @@ const MAX_MUST_FIX_ROUNDS = 3;
  * - `design`: EPIC そのものの設計（最初の discuss / decompose の承認）。EPIC の子では使わない
  * - `assist`: 人間のサポート・セッションでの共同作業を頼む（結果の `assist`・#3821）。AI のおすすめで
  *   進められる部分は先に進め、残りだけを頼む（その子だけが止まり、EPIC 全体は止めない）
+ * - `behavior`: 指摘への直し・おすすめの案が、利用者から見える振る舞いを変える。入れずに止まり、質問で人間に聞く
+ *   （人間の決め・#4281。利用者が多くなったので、振る舞いは AI の判断で変えない）。その子だけが止まる
  */
-const HITL_KINDS = ['diverge', 'must-exhausted', 'environment', 'design', 'assist'];
+const HITL_KINDS = ['diverge', 'must-exhausted', 'environment', 'design', 'assist', 'behavior'];
 
 /** EPIC の子で 🙋 を出さないフェーズ（設計の承認のあとは AI のおすすめで進める） */
 const EPIC_CHILD_NO_HITL_PHASES = new Set(['triage', 'discuss', 'decompose', 'review']);
 
 /** EPIC の子で 🙋 を出してよい hitlKind */
-const EPIC_CHILD_ALLOWED_HITL = new Set(['diverge', 'must-exhausted', 'environment', 'assist']);
+const EPIC_CHILD_ALLOWED_HITL = new Set(['diverge', 'must-exhausted', 'environment', 'assist', 'behavior']);
 
 /**
  * 決定待ちの種類（結果ファイルの `decisions[].kind`）。
