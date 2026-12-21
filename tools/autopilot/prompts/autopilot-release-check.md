@@ -381,6 +381,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - ログインが要るなら `?devlogin=<DEV_BYPASS_TOKEN>`（値は `.env` から読むだけ。手順と守ることは `autopilot-verify.md` の 3-B と同じ。
      **値を出力・コメント・結果ファイル・スクリプトのコミットに出さない**。スクリプトは env で受ける）。
    - 生徒の画面が要るなら、別の browser context で参加コードから入る。stg に作ったクラス・課題は、確認用の名前（`RC<N> …`）にする。
+   - 新しい context は教科書にそろえた最初の画面になる（メニューバーの「クラス」・◀・カメラ・バックパック・コードの上のリンク・
+     吹き出しが無い）。入り方は `.claude/rules/scratch-gui/e2e-test.md` の「教科書にそろえた最初の画面での入り方」に従う。
    - 実機・音・ログイン（Microsoft / Google）など、headless で確かめられない観点は **判定しない**（`results` に入れず、
      下の `comment` に「人間の回で見てほしい: Rn（理由）」と書く）。
    - **round 2 から**: 観点ごとのペルソナの問い（`- 問い（…）:` の行）に沿って、機能性・安全性・操作性を `ok` / `ng` / `na` で決め、

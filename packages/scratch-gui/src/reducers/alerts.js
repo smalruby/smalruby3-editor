@@ -67,6 +67,9 @@ const reducer = function (state, action) {
                 newAlert.showDownload = alertData.showDownload;
                 newAlert.showSaveNow = alertData.showSaveNow;
                 newAlert.showRejoin = alertData.showRejoin; // === Smalruby: classroom session expired ===
+                // === Smalruby: Start of Japanese tab lock ===
+                newAlert.showSwitchToJapanese = alertData.showSwitchToJapanese;
+                // === Smalruby: End of Japanese tab lock ===
 
                 newList.push(newAlert);
                 return Object.assign({}, state, {
