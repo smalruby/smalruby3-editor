@@ -938,6 +938,11 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
   - 決定待ち: 前の人間の回で答えたもの（`choice`・`alternative`・`note`）を、確認ページの初めの値にする（データの `prefill.decisions`。
     番号と題が同じものだけ・`release-page.js` の `applyPreviousDecisionAnswers`）。答え済みのものには「↩ round R で答え済み」、
     そのあとに増えたものには「🆕 新しい」の札を付ける（`decisions[].answeredRound` / `isNew`）。人間は変えたいときだけ触ればよい。
+    「新しい」は、前の人間の回の確認ページに**出ていなかった**決定待ちだけに付ける（#4569）。前の回に出ていて人間が答えなかったもの
+    （「どちらでもよい」の段で空のまま送ったもの）には付けない。ページは送る答えに、その回に出ていた決定待ちの題の一覧
+    （`shownDecisions`。答えていないものも入る）を入れ、`normalizeReleaseReviewBody` が検証して結果のコメントのデータに残し
+    （人間向けの本文には出さない）、`previousHumanAnswers` がいちばん新しい人間の回の一覧を読む。一覧の無い答え（古い答え・
+    モニターの「確認の結果を書く」）のあとは、今までどおり答えの無いものに「新しい」を付ける。
   - 観点の中の小問（本文の「決めてください」）: 前の round の観点の `note` と、関わる決定待ちの答えで決まっていれば、worker は
     聞き直さず `- 決まったこと:` の 1 行で書く。観点のコメントを書く前に `carryOverProblems` が空になることを確かめる。
   - 解決済みの観点: 人間は確認ページで、OK にした観点を「🗂 解決済みにする（次から聞かない）」にできる（答えの `results[].resolved`）。
@@ -961,7 +966,7 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
     `normalizeReleaseReviewBody` は、知らない観点・値と、NG の観点があるのに OK の観点を断る。結果のコメントは
     `**R1**: ❌ NG（機能性 ✅・安全性 ❌・操作性 ✅）` の形で書き、`planReleaseResult` は NG の観点を `ngAspects` に入れて
     直しの sub-issue に書かせる。`aspects` の無い答え（1 回目・モニターのダイアログ）は今までと同じ形。
-- **答え**: ページの保存先（artifact の db）の `answers/round-N` に入る。押すまでは下書き（`status: "draft"`）で、送ると
+- **答え**: ページの保存先（artifact の db）の `answers/round-N` に入る（`{schema, round, status, results, decisions, shownDecisions, comment, updatedAt}`）。押すまでは下書き（`status: "draft"`）で、送ると
   `status: "submitted"` になり、ページは変えられない表示になる。下書きには、判定がまだ決まっていない観点のメモと途中の判定
   （`verdict: null`）も残し、送る答えには判定のある観点だけを入れる。ページは、打っている最中と、自分が最後に保存したものより
   古い `updatedAt` の下書きは読み込まない（古いスナップショットでメモを消さない）。それより新しい下書き（セッションの AI が

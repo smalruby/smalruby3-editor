@@ -19,7 +19,7 @@
 
 const {
     releaseCheckView, isPersonaRound, parsePersonaQuestions, PERSONA_ASPECTS, parseCarryOver, isValidCarryOver,
-    isResolvedCarryOver, isHumanReleaseRound, previousHumanAnswers,
+    isResolvedCarryOver, isHumanReleaseRound, previousHumanAnswers, normalizeDecisionTitle,
 } = require('./release-check');
 const { findEpicDecisionsComment, parseEpicDecisionsData, DECISION_KIND_LABELS } = require('./epic-flow');
 const { isArtifactUrl, embedTemplateData } = require('./current-status');
@@ -33,7 +33,8 @@ const RELEASE_PAGE_TOKEN = '/*__RELEASE_CHECK_DATA__*/null';
 // 6: 前の人間の回の OK を引き継いだ観点（points[].carriedFrom）と、初めから埋める答え（prefill）を足した（#3888）
 // 7: 前の人間の回の決定待ちの答え（prefill.decisions・decisions[].answeredRound / isNew・previousRound）と、
 //    人間が「解決済み・次から聞かない」にした観点（points[].resolved・prefill.results[].resolved）を足した（#4564）
-const RELEASE_PAGE_SCHEMA = 7;
+// 8: ページが送る答えに、その回に出ていた決定待ちの題（shownDecisions）を入れるようにした（データの形は 7 と同じ・#4569）
+const RELEASE_PAGE_SCHEMA = 8;
 
 /**
  * 「モニターで開く」の URL の形（#2687）。ページの URL はふつう `https://` だけを通すが、モニターは手元の daemon なので
@@ -215,19 +216,23 @@ function carriedOverAnswers(points, personaRound) {
  * 前の人間の回の決定待ちの答えを、いまの決定待ちに当てる（純粋関数・#4564）。番号（D<n>）は EPIC のまとめコメントの並びで
  * 振るので、題が同じときだけ当てる（まとめコメントが書き直されて番号がずれたものを、別の決定待ちの答えで埋めない。
  * 題の無い答えは番号だけでは当てない）。
- * 当てたものは `answeredRound` に round を書き、初めの値（`prefill`）にする。前の人間の回があって答えが無いものは
- * `isNew`（その round のあとに増えた決定待ち）。
+ * 当てたものは `answeredRound` に round を書き、初めの値（`prefill`）にする。前の人間の回があって答えが無いもののうち、
+ * その回の確認ページに出ていなかったもの（`prev.shownDecisions` に題が無いもの）を `isNew`（その round のあとに増えた決定待ち）にする。
+ * 前の回に出ていて人間が答えなかったもの（「どちらでもよい」の段で空のまま送ったもの）には付けない（#4569）。
+ * 一覧の無い古い答え（`shownDecisions` が null）は、今までどおり答えの無いものを `isNew` にする。
  * @param {Array<{id:string, title:string}>} decisions
- * @param {{lastRound:(number|null), decisions:object}} prev {@link previousHumanAnswers}
+ * @param {{lastRound:(number|null), decisions:object, shownDecisions?:(string[]|null)}} prev {@link previousHumanAnswers}
  * @returns {Object<string, {choice:string, alternative:string, note:string}>} prefill
  */
 function applyPreviousDecisionAnswers(decisions, prev) {
     const prefill = {};
+    const shown = prev && Array.isArray(prev.shownDecisions) ? new Set(prev.shownDecisions.map(normalizeDecisionTitle)) : null;
     for (const d of decisions) {
         const a = prev && prev.decisions ? prev.decisions[d.id] : null;
-        const same = Boolean(a && a.title && a.title.replace(/\s+/g, ' ').trim() === String(d.title || '').replace(/\s+/g, ' ').trim());
+        const title = normalizeDecisionTitle(d.title);
+        const same = Boolean(a && a.title && normalizeDecisionTitle(a.title) === title);
         d.answeredRound = same ? a.round : null;
-        d.isNew = !same && Boolean(prev && Number.isInteger(prev.lastRound));
+        d.isNew = !same && Boolean(prev && Number.isInteger(prev.lastRound)) && !(shown && shown.has(title));
         if (same) prefill[d.id] = { choice: a.choice, alternative: a.choice === 'alternative' ? a.alternative : '', note: a.note };
     }
     return prefill;
@@ -333,6 +338,8 @@ function answerToReviewBody(doc, want) {
         results: Array.isArray(doc.results) ? doc.results : [],
         decisions: Array.isArray(doc.decisions) ? doc.decisions : [],
         comment: typeof doc.comment === 'string' ? doc.comment : '',
+        // その回に出ていた決定待ちの題（#4569）。検証は normalizeReleaseReviewBody が行うので、配列ならそのまま渡す
+        ...(Array.isArray(doc.shownDecisions) ? { shownDecisions: doc.shownDecisions } : {}),
         source: 'page',
     };
 }
