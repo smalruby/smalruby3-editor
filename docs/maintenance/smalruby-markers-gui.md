@@ -148,8 +148,10 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `webpack.config.js` | lazy tutorial images | 上流のチュートリアルの画像（`src/lib/libraries/decks/` の png・gif・jpg）を `gui.js` に埋めこまず `static/assets/decks/` にファイルで出す規則（最初の訪問で読まず、チュートリアルを開いたときだけ読む） |
 | `src/lib/tutorial-from-url.js` | unknown tutorial url analytics | `?tutorial=` の値に合うチュートリアルが無いとき、`lib/tutorial-url-analytics.js` で GA に送る（import と呼び出しの 2 ペア。`docs/analytics/README.md`） |
 | `webpack.config.js` | copy-webpack-plugin 14 (#1320) | dist の `libraries/*.json` コピーで、copy-webpack-plugin 7 で廃止された `flatten: true` の代わりに `to: 'libraries/[name][ext]'` を使う |
-| `webpack.config.js` | standard assignments | リポジトリの `assignments/`（標準課題・CC0）を `assignments/` へコピーする CopyWebpackPlugin パターン |
+| `webpack.config.js` | standard assignments | リポジトリの `assignments/`（標準課題・CC0）を `assignments/` へコピーする CopyWebpackPlugin パターン。HTML には、コピーするときにビルドの GTM（`GTM_ID`・`GTM_ENV_AUTH`）を差しこむ（`school/src/gtm.cjs`。検索から来た人を GA4 で数える・`docs/seo/README.md`） |
+| `webpack.config.js` | GTM in static pages | `pages/` のコピー（`about.html`・`mesh-self-sensor.html` など）で、HTML の GTM の置き場をビルドの GTM に置きかえる（`school/src/gtm.cjs`・`docs/seo/README.md`） |
 | `webpack.config.js` | school pages | リポジトリの `school/`（学校の導入のページ・メッシュの説明。`school/src/build.mjs` が作る）を `school/` へコピーする CopyWebpackPlugin パターン（`school/src/` は出さない）。HTML には、コピーするときにビルドの OAuth のクライアント ID（`GOOGLE_CLIENT_ID`・`MICROSOFT_CLIENT_ID`）を差しこみ（`school/src/client-ids.cjs`）、GTM（`GTM_ID`・`GTM_ENV_AUTH`）を差しこむ（`school/src/gtm.cjs`） |
+| `webpack.config.js` | guide pages | リポジトリの `guide/`（先生と学習者向けの使い方のページ。`guide/src/build.mjs` が `docs/` の Markdown から作る）を `guide/` へコピーする CopyWebpackPlugin パターン（`guide/src/` は出さない）。HTML には、コピーするときに GTM（`GTM_ID`・`GTM_ENV_AUTH`）を差しこむ（`school/src/gtm.cjs`・`docs/docs-site/README.md`） |
 | `webpack.config.js` | PWA install (#2182) | PWA としてインストールできるように Web App Manifest だけを出す `pwaManifestPlugin()`（`webpack-pwa-manifest`。name / icons 192・512 / `start_url` / `display` と iOS の apple-touch-icon）と、開発用ビルド・`dist-html` の 2 箇所の `.addPlugin(pwaManifestPlugin())`。service worker（Workbox）は出さない。以前に登録された service worker は `pages/service-worker.js`（Smalruby 固有ファイル・自分を登録解除してキャッシュを消すだけ）で外す |
 | `webpack.config.js` | standard icon paths (#2514) | ブラウザ・iPadOS が HTML と関係なく取りに来る決まった場所（`/favicon.ico`・`/apple-touch-icon.png`・`-precomposed`・`-152x152`・`-152x152-precomposed`）へ、既存の `static/favicon.ico` と `static/pwa-icon.png` をコピーする（404 を減らす）。HTML の `apple-touch-icon` の link は PWA install の `pwaManifestPlugin()` が入れる |
 | `eslint.config.mjs` | react lifecycle typo detection | `react/no-typos` を error にして getDerivedStateFromProps/Error の static 抜け等を lint で検出 |
@@ -173,6 +175,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/list-monitor.jsx` | upstream warning fixes | `value` の prop type に配列（リストの項目）を足す。リストモニターには配列が渡るので警告が出ていた (issue #1499) |
 | `src/components/forms/buffered-input-hoc.jsx` | IME composition guard | スプライト名 / x / y / 大きさ / 向きの入力で IME 変換確定の Enter が flush + blur にならないようにする (issue #1167) |
 | `src/playground/index.ejs` | interactive-widget viewport for Android keyboard | meta viewport に `interactive-widget=resizes-content` を追加。Android Chrome 108+ でキーボード出現時に layout viewport が縮み、`100dvh` 等の dvh 系単位が追従するようになる |
+| `src/playground/index.ejs` | search and share meta | エディタ（`/`）の `meta description`・`canonical`（`https://smalruby.app/`）・OGP・Twitter のカード。検索の結果とリンクの共有に出る文。決まりは `docs/seo/README.md` |
 | `src/playground/render-gui.jsx` | URL params for Playwright | URL パラメーター import |
 | `src/playground/render-gui.jsx` | no_beforeunload URL param | beforeunload 無効化 |
 | `src/playground/render-gui.jsx` | MobileGui dispatcher | ResponsiveGui import + GUI を ResponsiveGui に差し替え (issue #572 Phase 2-A) |
