@@ -162,8 +162,8 @@ daemon に `--assignee <GitHub login>`（または env `AUTOPILOT_ASSIGNEE`）�
      スクリーンショット）・webpack / build / dev server・`packages/scratch-gui` は重い（2 点）、lint・テスト・
      scratch-vm（tap）は 1 点。docs だけ・`tools/autopilot` は軽い。重い点が 2 以上で重い、軽い点の方が
      大きければ軽い。「テスト」だけでは重くしない（ほとんどの Issue に出るため）
-  3. フェーズの既定: implement・verify は重い。triage・understand・decompose・discuss・review・
-     address-review・resolve-conflict は軽い
+  3. フェーズの既定: implement・verify・release-check（headless の Playwright でプレビューを確かめる）は重い。
+     triage・understand・decompose・discuss・review・address-review・resolve-conflict は軽い
 - **計画**（既定。`settings.json` の `scheduler` で変えられる）:
 
   | 設定 | 既定 | 意味 |
