@@ -17,7 +17,11 @@ const {test, expect} = require('@playwright/test');
 //    in scratch-blocks.
 
 test('backpack highlights when a block is dragged over it', async ({page}) => {
-    await page.goto('index.html?backpack_host=fake');
+    // === Smalruby: Start of textbook layout ===
+    // The backpack is one of the handy features, which are off on the first screen.
+    // ?features=handy turns them on for this page only.
+    await page.goto('index.html?backpack_host=fake&features=handy');
+    // === Smalruby: End of textbook layout ===
 
     // Expand the backpack.
     await page.getByText('Backpack', {exact: true}).click();

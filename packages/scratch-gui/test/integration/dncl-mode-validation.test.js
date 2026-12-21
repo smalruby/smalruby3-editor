@@ -131,6 +131,45 @@ const waitForMonacoLanguage = (d, expected) =>
     );
 
 /**
+ * Wait until the visit of the Japanese tab opened from another tab has started: it starts once its
+ * Japanese is written (`window.smalruby.japaneseVisitStarted` of ruby-tab.jsx).
+ * @param {import('selenium-webdriver').WebDriver} d - WebDriver instance.
+ */
+const waitForJapaneseVisit = (d) =>
+    d.wait(
+        () => d.executeScript('return Boolean(window.smalruby?.japaneseVisitStarted?.())'),
+        10000,
+        'The visit of the Japanese tab did not start',
+    );
+
+/**
+ * Wait until no script of the project runs any more, so that nothing more is printed.
+ * @param {import('selenium-webdriver').WebDriver} d - WebDriver instance.
+ */
+const waitForThreadsDone = (d) =>
+    d.wait(
+        () => d.executeScript('return window.smalruby.vm.runtime.threads.length === 0'),
+        10000,
+        'The program did not end',
+    );
+
+/**
+ * Rewrite the program of the Japanese tab and put it back, as a student who writes there. Leaving the
+ * Japanese tab untouched gives the usual mode back (Issue #4404): the tests of what the Japanese mode
+ * does on the other tabs write in the Japanese tab first.
+ * @param {import('selenium-webdriver').WebDriver} d - WebDriver instance.
+ */
+const touchJapaneseTab = async (d) => {
+    await waitForMonacoLanguage(d, 'dncl');
+    await waitForJapaneseVisit(d);
+    await d.executeScript(
+        'const text = window.monacoEditor.getValue();' +
+            "window.monacoEditor.setValue(text + '\\n');" +
+            'window.monacoEditor.setValue(text);',
+    );
+};
+
+/**
  * Load the editor in Ruby mode (not DNCL), clearing any localStorage state.
  * Uses locale=ja because furigana/DNCL modes are only available in Japanese locales.
  * @param {import('selenium-webdriver').WebDriver} d - WebDriver instance.
@@ -209,10 +248,11 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         expect(await existsByTestId(driver, 'smalruby-console-button')).toBe(true);
 
         // It stays hidden after the Code tab (B08)
+        await touchJapaneseTab(driver);
         await clickCodeTab(driver);
         await clickJapaneseTab(driver);
         await waitForMonacoLanguage(driver, 'dncl');
-        await driver.sleep(500);
+        await waitForJapaneseVisit(driver);
         expect(await existsByTestId(driver, 'smalruby-console')).toBe(false);
 
         await clickByTestId(driver, 'smalruby-console-button');
@@ -220,6 +260,7 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
 
         // The Code tab keeps the console shown, and only the console: it fills the column in place of
         // the stage and the sprites, behind the strip
+        await touchJapaneseTab(driver);
         await clickCodeTab(driver);
         await waitForTestIdPresence(driver, 'smalruby-console', true);
         expect(await isInSlot()).toBe(true);
@@ -363,7 +404,7 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
             10000,
             'The second green flag did not run the Japanese program',
         );
-        await driver.sleep(500);
+        await waitForThreadsDone(driver);
         expect((await consoleLines()).filter((line) => line.includes('こんにちは'))).toHaveLength(1);
     });
 
@@ -529,7 +570,7 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         const waitForThreeLines = (message) =>
             driver.wait(async () => (await consoleLines()).length >= 3, 10000, message);
         const expectWrittenOrder = async () => {
-            await driver.sleep(500);
+            await waitForThreadsDone(driver);
             const lines = await consoleLines();
             expect(lines).toHaveLength(3);
             expect(lines[0]).toContain('6');
@@ -548,9 +589,19 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         await waitForThreeLines('The run button did not run the whole program');
         await expectWrittenOrder();
 
-        await driver.executeScript('window.smalruby.vm.greenFlag()');
+        // The cleared console can fill again faster than a WebDriver round trip, so watch
+        // for the clearing in the page, set up before the green flag is pressed.
+        await driver.executeScript(
+            'window.__consoleCleared = false;' +
+                'const count = () => document.querySelectorAll(\'[data-testid="smalruby-console-line"]\').length;' +
+                'const observer = new MutationObserver(() => {' +
+                '    if (count() < 3) { window.__consoleCleared = true; observer.disconnect(); }' +
+                '});' +
+                'observer.observe(document.body, { childList: true, subtree: true });' +
+                'window.smalruby.vm.greenFlag();',
+        );
         await driver.wait(
-            async () => (await consoleLines()).length < 3,
+            () => driver.executeScript('return window.__consoleCleared === true'),
             10000,
             'The green flag did not start the program over',
         );
@@ -586,6 +637,9 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         await driver.executeScript('window.smalruby.vm.greenFlag()');
         await driver.wait(async () => Number(await variableValue('数')) > 0, 10000, 'The loop did not start');
         await driver.executeScript('window.smalruby.vm.stopAll()');
+        // A fixed wait on purpose: this checks that something does NOT happen (the loop does not go on
+        // after the stop). Nothing marks "the loop did not go on", so there is nothing to wait for;
+        // give a running loop time to show itself, then check the values.
         await driver.sleep(1000);
         expect(Number(await variableValue('数'))).toBeLessThan(100000000);
         expect(String(await variableValue('終わり'))).not.toBe('1');
@@ -780,7 +834,8 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
 
         await clickJapaneseTab(driver);
         await waitForMonacoLanguage(driver, 'dncl');
-        // Leaving the Japanese tab for the Code tab keeps writing in Japanese
+        // Leaving the Japanese tab for the Code tab after writing there keeps writing in Japanese
+        await touchJapaneseTab(driver);
         await clickCodeTab(driver);
         await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
 
@@ -803,7 +858,7 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         await fillInRubyProgram('x = 1\n');
         await waitForEditorValue(driver, 'x = 1');
         await clickJapaneseTab(driver);
-        await waitForMonacoLanguage(driver, 'dncl');
+        await touchJapaneseTab(driver);
         await clickCodeTab(driver);
         await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
 
@@ -812,6 +867,9 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
             document.querySelector('[data-testid="gui-tab-japanese"]').click();
             document.querySelector('[role="tab"]').click();
         `);
+        // A fixed wait on purpose: this checks that something does NOT happen (the cancelled check does
+        // not take the notice and the narrowed blocks away). The check leaves no mark when it is dropped,
+        // so there is nothing to wait for; give a check that wrongly ran time to finish, then look.
         await driver.sleep(2000);
         expect(await existsByTestId(driver, 'dncl-mode-notice')).toBe(true);
         expect(await isPaletteNarrowed(driver)).toBe(true);
@@ -824,7 +882,7 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         await fillInRubyProgram('x = 1\n');
         await waitForEditorValue(driver, 'x = 1');
         await clickJapaneseTab(driver);
-        await waitForMonacoLanguage(driver, 'dncl');
+        await touchJapaneseTab(driver);
         await clickCodeTab(driver);
         await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
 
@@ -834,6 +892,9 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
             document.querySelector('[role="tab"]').click();
             document.querySelector('[data-testid="dncl-mode-notice-exit-button"]').click();
         `);
+        // A fixed wait on purpose: this checks that something does NOT happen (the check does not bring
+        // the notice back or narrow the blocks again). The check leaves no mark when it is dropped, so
+        // there is nothing to wait for; give a check that wrongly ran time to finish, then look.
         await driver.sleep(2000);
         expect(await existsByTestId(driver, 'dncl-mode-notice')).toBe(false);
         expect(await isPaletteNarrowed(driver)).toBe(false);
@@ -844,6 +905,7 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         await loadInRubyMode(driver);
         await clickJapaneseTab(driver);
         await waitForMonacoLanguage(driver, 'dncl');
+        await waitForJapaneseVisit(driver);
         await fillInRubyProgram('表示する("こんにちは")\n');
         await waitForEditorValue(driver, '表示する("こんにちは")');
         await clickCodeTab(driver);
@@ -858,9 +920,9 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
         expect(await isPaletteNarrowed(driver)).toBe(true);
 
-        // Back and forth again: the notice is shown each time the Code tab is opened
+        // Back and forth again, writing each time: the notice is shown each time the Code tab is opened
         await clickJapaneseTab(driver);
-        await waitForMonacoLanguage(driver, 'dncl');
+        await touchJapaneseTab(driver);
         await clickCodeTab(driver);
         await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
         expect(await isPaletteNarrowed(driver)).toBe(true);

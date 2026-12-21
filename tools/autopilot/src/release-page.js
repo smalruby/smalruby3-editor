@@ -156,7 +156,8 @@ function decisionIdsInPoints(points) {
 }
 
 /**
- * 決定待ちの群。AI が決めきれなかったもの（diverge / question）と観点で聞いているものは `now`、
+ * 決定待ちの群。AI が決めて入れたもの（ai-decision）は、観点で聞いていなければページに出さない（`draftReleasePageData`・#4281）。
+ * AI が決めきれなかったもの（diverge / question）と観点で聞いているものは `now`、
  * それ以外（AI が決めて入れたもの・採用しなかった指摘）は `any`（はじめから閉じて数だけを出す・記録として残す）。
  * 採用しなかった指摘（大きめの FYI の見送り）は人間に確かめてもらわない（人間の判断・#3911 の P6）。同じような見送りが
  * くり返したものは、見送りの台帳（`fyi-skips.js`）で数え、worker が観点（`now`）にして人間に聞く。
@@ -168,6 +169,22 @@ function decisionIdsInPoints(points) {
 function decisionTier(d, askedInPoints) {
     if (d.kind === 'diverge' || d.kind === 'question' || (askedInPoints && askedInPoints.has(d.id))) return 'now';
     return 'any';
+}
+
+/**
+ * verify が headful でしか確かめられないもの（音など）を、EPIC の確認でまとめて見るために書く決定待ちの題の頭
+ * （`autopilot-verify.md`。kind は ai-decision）。人間が見るためのものなので、ai-decision でも確認ページから外さない。
+ */
+const HEADFUL_CHECK_TITLE_RE = /^headful の確認が要る/;
+
+/**
+ * 確認ページから外す決定待ちか（純粋関数・#4281）。AI が決めて入れたもの（ai-decision）は外す。ただし、観点で聞いているもの
+ * （tier が now）と、verify の「headful の確認が要る」（人間が確かめるために残したもの）は残す。
+ * @param {{kind:string, title?:string, tier?:string}} d {@link decisionTier} を振ったあとの決定待ち
+ * @returns {boolean}
+ */
+function isHiddenAiDecision(d) {
+    return d.kind === 'ai-decision' && d.tier !== 'now' && !HEADFUL_CHECK_TITLE_RE.test(String(d.title || ''));
 }
 
 /**
@@ -225,6 +242,12 @@ function draftReleasePageData(p) {
     // 2 回目からは、人間が観点ごとに 3 つの観点（機能性・安全性・操作性）で判定する（#3418・docs/personas/README.md）
     const personaRound = isPersonaRound(round);
     for (const d of decisions) d.tier = decisionTier(d, asked);
+    // AI が決めて入れたもの（ai-decision）は確認ページに出さない（人間の決め・#4281）。記録は PR と EPIC のまとめコメントに残り、
+    // AI が迷ったものは判断の台帳（judgment-ledger.js）で数えて、たまったら人間に確かめる。観点で聞いているものと、
+    // verify の「headful の確認が要る」は残す（isHiddenAiDecision）。
+    // 番号（D<n>）は外す前の並びで振ったままにする（観点の本文と答えが番号で指すため）。
+    const shown = decisions.filter((d) => !isHiddenAiDecision(d));
+    const hiddenAiDecisions = decisions.length - shown.length;
     return {
         schema: RELEASE_PAGE_SCHEMA,
         epic: p.epic,
@@ -243,7 +266,8 @@ function draftReleasePageData(p) {
         personaRound,
         aspects: personaRound ? PERSONA_ASPECTS.map((a) => ({ ...a })) : null,
         points,
-        decisions,
+        decisions: shown,
+        hiddenAiDecisions,
         prefill: { results: carriedOverAnswers(points, personaRound) },
     };
 }
@@ -319,6 +343,8 @@ module.exports = {
     releaseMonitorUrl,
     decisionIdsInPoints,
     decisionTier,
+    HEADFUL_CHECK_TITLE_RE,
+    isHiddenAiDecision,
     splitPointBody,
     carriedOverAnswers,
     draftReleasePageData,

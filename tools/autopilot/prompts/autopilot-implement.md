@@ -70,6 +70,13 @@ tools/autopilot/bin/author-permissions --filter "${AUTOPILOT_REPO:-smalruby/smal
 - 変える分野の「人間から学んだこと」（`docs/autopilot/learned/<area>.md`。`learnedRuleFilesFor`・
   `tools/autopilot/src/learnings.js`。`general.md` はいつも）があれば先に読み、そこに書かれた意図に沿って決める。
 - プロジェクト規約（`CLAUDE.md` / `.claude/rules`）に従う。**[RED] テストを先に書き失敗を確認 → [GREEN] 実装 → [PASS]**。
+- **RED を飛ばさない・証拠を残す（#4084）**: テストを足したら、**実装の前に**そのテストファイルを流して落ちることを確かめ、
+  落ちたテストの名前（と落ちた理由を 1 行）を控える。控えは PR 本文の「## RED の確認」に書く
+  （例: `✖ create --name -b makes a named worktree ...（--name を知らない）`）。落ちなかったテストは、何も確かめていないので直す。
+  テストを流せないとき（node_modules が無い・lock とずれている）は、黙って飛ばさず、PR 本文にそう書く。
+  共有の node_modules が lock とずれているかは `bin/autopilot-worktree check-deps .` で分かる（worktree を作るときも warn が出る）。
+- **既にあるテストの期待値を変えたら、PR 本文の「## 期待値を変えたテスト」に、どのテストを・なぜ変えたかを書く**（#4084）。
+  実装に合わせてテストを曲げて GREEN にしない。期待値が誤っていた・仕様が変わった・作りを動かしただけ、のどれかを理由に書く。
 - ローカルで流すのは**関連する直接のテストファイルだけ** + lint（**`bin/lint-changed`** で変えたファイルだけ。ルートの `npm run lint` の全体は流さない・全体は CI）。ディレクトリ全体や `npm test` は流さない（`CLAUDE.md` の「ローカルで流すテストの範囲」。全体実行は PR の CI で。どうしても全体の結果が要るときだけ例外で、理由を書く）。
 - 重い処理は `.claude/rules/parallel-work.md` の「重い処理の一覧」を読んでから流す（jest は `npm exec jest -- --runInBand <file>` でファイルを指定、dev server を 2 つ立てない、終わったらブラウザ・webpack の残りを確かめる）。
 - **翻訳キーを足したら `en.js` / `ja.js` / `ja-Hira.js` の 3 ファイルすべてに入れる**
@@ -172,6 +179,7 @@ workflow のファイルは repo の secrets を使って CI で動く。worker 
 - **ベースブランチ**: `--base` は **`$AUTOPILOT_BASE_BRANCH`（既定 `develop`）** を使う。daemon が Issue 本文の
   `autopilot-base:` ディレクティブや「## ベースブランチ」宣言を読み、worktree もこの base から分岐させて渡す。
   EPIC のサブ Issue を親 epic ブランチに積むケースで使う。宣言が無ければ develop。
+- 本文に、上の「## RED の確認」（と、あれば「## 期待値を変えたテスト」）を入れる（#4084）。
 - 本文に **`Closes #<issue>`**（merge で leaf を自動 Close = merge-progression）。
   **ただし 🧱 infra の Issue は `Refs #<issue>`**（`Closes` / `Fixes` を書かない）。develop への
   merge では閉じず、prod デプロイの成功で `Deploy Infra` workflow が閉じる（閉じた時点で後続の
@@ -221,6 +229,10 @@ daemon も run の終了時にこの worktree に残ったものを止める（�
 
 ## 人間に選んでほしいことがあるとき（モニターで答える質問）
 
+- **その場で状態を書き換える案（移る・切りかえる・行に印を足す・値を書きかえる）を出すときは、先に影響の範囲を調べて案に添える**
+  （`.claude/rules/state-change-impact.md`）: その状態を読み書きする所を grep で洗い出した表（場所・読む / 書く属性・案で変わるか）、
+  書いた値がいつ消えるか・残るか、同じ状態を別の経路で見ている画面（片方だけを直す案になっていないか）、受け入れる振る舞い。
+  選択肢の `desc` にも影響の要約を入れる（例: `"desc":"前の行に印を足す。影響: presence とメンバー一覧の 2 経路。印は戻る移動の Put で消える"`）。
 - **`signal:"hitl"` には必ず `reason`（人間に何をしてほしいか）を書く**（書き漏れると daemon は `summary` で補うが、頼らない）。
   Bot のトークンが取れない（`bin/bot-token` が失敗する）ときは `"hitlKind":"environment"` にし、`reason` に
   「人間が Bot の鍵（`~/.config/smalruby-bot/private-key.pem`）を確かめ、無い・替えたときは新しい鍵を置き、`bin/bot-token --whoami` で確かめてから
@@ -231,11 +243,18 @@ daemon も run の終了時にこの worktree に残ったものを止める（�
   形は `docs/autopilot/autonomous-contract.md` §2.3。新しい signal は作らない。
 - **頼む前に、AI のおすすめで進められる部分は先に進める**（#3821）。人間にしかできない短い操作（コンソールの設定・ログイン・実機・
   権限の付与）や、セッションの AI と一緒に片づけるほうが早いこと（調べもの・人間のログインを借りた確認・方針の相談）が残るときは、
-  質問ではなく**頼み**で返す: `"hitlKind":"assist"` と `"assist":{"kind":"human"|"session","what":"<何を頼むか 1 行>",
+  質問ではなく**頼み**で返す: `"hitlKind":"assist"` と `"assist":{"kind":"human"|"session"|"host","what":"<何を頼むか 1 行>",
   "steps":["<してほしいこと>"],"verify":"<確かめ方>","doneSay":"<済んだら何をするか>","estimateMin":<分>,
   "aheadDone":"<先に進めたこと>","fallback":"<頼まずに進める代わりの案（あれば）>"}`（`questions` とは一緒に書かない）。
   daemon がモニターの「🤝 手伝ってほしい」に出し、人間の「済んだ」・「AI のおすすめで進めて」は答えのファイルで届く。
   形は `docs/autopilot/autonomous-contract.md` §2.3.1。
+- **コンテナだけではやらないほうがよい作業は、ホストの Claude に頼む**（`"kind":"host"`・#4239）: 本番のデータの確認
+  （`/bug-report`・`/rubytee-monitor`）・Search Console や GA4 を読む・admin の操作（repo の secrets・Variables・ルールセット）・
+  `cdk deploy`・workflow のファイルの push など。手順は `.claude/rules/host-handoff.md` の「autopilot の worker から頼む」:
+  共有の checkout の `notes/host-handoff/<openssl rand -hex 8>/INSTRUCTIONS.md` に指示書を書き（**秘密の値を書かない**・
+  共有の checkout は `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"`）、`sha256sum` の値と一緒に
+  `"assist":{"kind":"host","what":"…","instructions":"notes/host-handoff/<名前>/INSTRUCTIONS.md","sha256":"<64 字>",…}` で返す。
+  その Issue は止まり、ホストで済んで人間が「済んだ」を押すと、次の worker が `RESULT.md` を確かめてから続き、ディレクトリを消す。
 - 起動の指示に「人間がモニターで質問に答えています。先に … を Read し」とあれば、そのファイル（`AUTOPILOT_ANSWERS_FILE`）を
   最初に読み、答え（質問 ID・選んだ選択肢・メモ）に従って続ける。同じことをもう一度質問しない。Issue の
   `<!-- autopilot-monitor-answer ... -->` のコメントも同じ答え。
