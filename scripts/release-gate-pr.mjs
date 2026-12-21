@@ -4,9 +4,11 @@
 //
 // Labels (one of them is on the PR; the other is removed):
 //   🕘 release: anytime       A (nothing deploys) or B without the mesh / hosting infra
-//   🏫 release: after-school  C (the editor changes) or B with the mesh / hosting infra
-// The label depends only on the changed files. Whether "now" is in class hours is shown in the
-// summary, for the time the check ran (not the time of a later merge).
+//   🏫 release: after-school  C (the editor changes) or B with the mesh / hosting infra, and any PR
+//                             whose list of files was cut short (more than GitHub lists, #4545)
+// The label depends only on the changed files (and whether all of them could be listed). Whether
+// "now" is in class hours is shown in the summary, for the time the check ran (not the time of a
+// later merge).
 //
 // CLI (the decision JSON of release-gate.mjs on stdin):
 //   node scripts/release-gate-pr.mjs summary   # Markdown for $GITHUB_STEP_SUMMARY
@@ -90,7 +92,7 @@ export const summaryMarkdown = decision => {
         ...(decision.filesIncomplete ? [
             '**ファイルが多すぎて全部を読めなかったので、授業の時間には出さない側にした**（読めたファイル / PR のファイル: ' +
                 `${decision.filesIncomplete.listed} / ${decision.filesIncomplete.changed}。` +
-                'GitHub は PR のファイルを 3000 までしか返さない）。下の分類は、読めたファイルだけで決めたもの。',
+                'GitHub は PR のファイルを 3000 までしか返さない）。上の表の分類と下のファイルの一覧は、読めたファイルだけで決めたもの。',
             ''
         ] : []),
         '「いま出してよいか」は、このチェックが動いた時刻での判断です。マージする時刻には、もう一度見てください。'
