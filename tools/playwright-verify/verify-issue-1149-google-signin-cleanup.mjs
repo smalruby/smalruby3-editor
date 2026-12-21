@@ -4,7 +4,13 @@
 // Google Identity Services is stubbed (the real GIS cannot run unattended and
 // the container has no Google session), so this verifies OUR lifecycle:
 // where the button is mounted, that repeated attempts do not stack up, and
-// that closing the modal takes the button with it.
+// that closing the modal takes the button with it. Escape does not close class
+// management (#3484); the modal is closed with「← エディタに戻る」.
+//
+// The last step opens the bug report's login, which exists only when the dev
+// server was built with BUG_REPORT_API_ENDPOINT. It calls no API up to the login,
+// so when .env leaves it empty, start the dev server with a dummy value:
+//   BUG_REPORT_API_ENDPOINT=https://bug-report.invalid npm start
 //
 //   # In the container (default) — headless:
 //   node verify-issue-1149-google-signin-cleanup.mjs
@@ -114,9 +120,24 @@ try {
         'Google\'s button uses the FedCM button mode',
     );
 
-    log('closing the modal (abandoning the login)...');
+    // Escape closes only what is open over class management, never class management
+    // itself (#3484), so it must leave the login (and Google's button) as it is.
+    log('pressing Escape (class management stays open)...');
     await page.keyboard.press('Escape');
     await sleep(800);
+    assert(
+        (await page.locator('[data-testid="classroom-phase-teacher-login"]').count()) === 1,
+        'Escape does not close class management (#3484)',
+    );
+    assert((await countStubButtons()) === 1, 'Escape keeps the one sign-in button');
+
+    log('closing the modal with「← エディタに戻る」(abandoning the login)...');
+    await page.click('[data-testid="classroom-teacher-back-to-editor"]');
+    await sleep(800);
+    assert(
+        (await page.locator('[data-testid="classroom-phase-teacher-login"]').count()) === 0,
+        '「← エディタに戻る」closes class management',
+    );
     assert((await countStubButtons()) === 0, 'closing the modal removes the sign-in button');
     assert((await countBodyOverlays()) === 0, 'nothing is left behind under <body>');
     assert(await page.evaluate(() => window.__gis.cancelCount > 0), 'the GIS login was cancelled on teardown');
@@ -137,7 +158,19 @@ try {
     log('opening the bug report login...');
     // The link above the code shows only on the Ruby and Japanese tabs (textbook layout).
     await page.goto(`${BASE_URL}/?no_beforeunload=1&tab=ruby`, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('[data-testid="bug-report-link"]', { timeout: 90000 });
+    // Wait until the Ruby tab is the active one, so that a slow dev server is not
+    // mistaken below for a build without BUG_REPORT_API_ENDPOINT.
+    await page.waitForSelector('[data-testid="gui-tab-ruby"][aria-selected="true"]', { timeout: 90000 });
+    // The link exists only when the build has BUG_REPORT_API_ENDPOINT. The login
+    // does not call the API, so a dummy value is enough (see the header).
+    try {
+        await page.waitForSelector('[data-testid="bug-report-link"]', { timeout: 10000 });
+    } catch (e) {
+        throw new Error(
+            'no「不具合を報告」link on the Ruby tab: start the dev server with BUG_REPORT_API_ENDPOINT set ' +
+                '(e.g. BUG_REPORT_API_ENDPOINT=https://bug-report.invalid npm start)',
+        );
+    }
     await page.evaluate(() => window.localStorage.removeItem('smalruby:bugReportConsent'));
     await page.click('[data-testid="bug-report-link"]');
     const consent = page.locator('[data-testid="bug-report-consent-accept"]');
