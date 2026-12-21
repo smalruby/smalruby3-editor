@@ -102,4 +102,4 @@ Smalruby Classroom は、日本の学校の授業で Smalruby を使うための
 
 ## 前提: API エンドポイント
 
-クラス機能は `CLASSROOM_API_ENDPOINT` 環境変数が設定されている場合に有効です（メニューバーに「クラス」ボタンが表示されます）。
+クラス機能は `CLASSROOM_API_ENDPOINT` 環境変数が設定されている場合に有効です（その端末が一度クラスを使ったあとは、メニューバーに「クラス」ボタンが表示されます。はじめての端末は、URL の `?classcode=` か、設定のメニューの「クラスに参加...」から入ります。[教科書の画面を崩さない](../design-system/textbook-layout.md)）。

@@ -70,7 +70,7 @@ Runner はこの短語を pane で検出してから `AUTOPILOT_RESULT_FILE` を
 | key | 型 | 説明 |
 |---|---|---|
 | `issue` | number | 対象 Issue 番号 |
-| `phase` | string | 実行したプロンプト（`triage`/`discuss`/`decompose`/`implement`/`review`/`address-review`/`verify`/`understand`） |
+| `phase` | string | 実行したプロンプト（`triage`/`discuss`/`decompose`/`implement`/`review`/`address-review`/`verify`/`understand`。Issue に結びつかない worker は `task`/`recheck` など） |
 | `signal` | string | `done` / `hitl` / `error`（pane トークンと一致させる） |
 | `summary` | string | 人間向け 1 行要約 |
 
@@ -89,6 +89,7 @@ Runner はこの短語を pane で検出してから `AUTOPILOT_RESULT_FILE` を
 | `previewUrl` | string \| null | 任意。release-check が見つけた topic → develop の PR のプレビューの URL。daemon が覚えてモニターの「作業机」の行に出す（#2430） |
 | `artifactUrl` | string \| null | 任意。release-check が作った・更新した確認ページ（`https://claude.ai/artifact/…`）。daemon が EPIC ごとに状態ファイルに覚え、次の round の `AUTOPILOT_ARTIFACT_URL` と「作業机」の「確認ページを開く」に使う（#2474）。current-status の job も同じ名前で使う |
 | `allOk` / `pr` / `headSha` | boolean / number / string | 任意。release-check が結果を受けて全部 OK だったとき（`hitl: true`）。topic → develop の PR の番号と、そのときの head の SHA（結果のコメントの目印 `allOk=1 pr=… head=…` と同じ値）。daemon が覚えて、モニターの「作業机」の主ボタンを「GitHub で Approve してマージする」にする（#2544・#3259。Bot はマージしない）。ほかの結果では覚えたものを消す |
+| `recheck` | object \| 省略 | 任意。確かめ直しの worker（`autopilot-recheck`・#4287）だけが書く: `{"outcome":"ready"\|"not-yet"\|"unknown","findings":"<確かめたこと>"}`。daemon が `recheck.js` の `normalizeRecheckResult` で読み（形が違えば `unknown`）、目印付きのコメント・Status・🙋 を書く。このときの `issue` は確かめた Issue の番号 |
 
 `signal=hitl` のとき追加で:
 
@@ -170,6 +171,20 @@ Bot のトークンが取れない（鍵のファイルが無い）など、環�
    "recommended":"a"}]}
 ```
 
+**その場で状態を書き換える案**（移る・切りかえる・行に印を足す・値を書きかえる）を選んでもらうときは、出す前に影響の範囲を調べ
+（`.claude/rules/state-change-impact.md`）、`reason` か Issue の本文に読み書きの表を書き、選択肢の `desc` に**影響の要約**を入れる。
+worker の結果の `questions` も同じ:
+
+```json
+{"reason":"一覧から移ったあと前の課題に「いま」が出る。直し方を決めたい（参加の行を読み書きする所の表は Issue の本文）",
+ "questions":[{"id":"q1","text":"前の課題の参加の行をどう扱いますか",
+   "options":[{"key":"a","label":"前の行に「移った」印を足す",
+     "desc":"影響: presence とメンバー一覧の 2 経路で印を読む。印は戻る移動・入り直しの Put で消える。前の画面は使い続けられる"},
+    {"key":"b","label":"前のトークンを外す",
+     "desc":"影響: 前の画面の verify-session が 401 になる。同じ classSeatId で戻る道が無くなる"}],
+   "recommended":"a"}]}
+```
+
 道具は worker の結果と同じ質問のコメントを Bot 名義で書き（同じ中身は書かない・round は続ける）、daemon の
 `POST /questions`（body `{issue, round, questions, phase, reason, replace?}`）で置き場に載せる。答えたあとの流れは worker の質問と同じ。
 `replace: true`（`bin/autopilot-ask --replace`）は、答え済みでまだ worker に渡していない質問も置き換えてよいと明示する
@@ -204,13 +219,21 @@ Bot のトークンが取れない（鍵のファイルが無い）など、環�
 - `kind:"session"` の「セッションで一緒にやる」は GitHub に何も書かず、引き継ぎの文をコピーするだけ。セッションの AI は
   `.claude/rules/human-wait.md` の「セッションで作業するとき」の形（In Progress・AI Status 空・🙋 を外す）で引き取り、
   済んだら Sprint Backlog・🙋 なしに戻して autopilot に返す。
+- `kind:"host"`（#4239）は、コンテナだけではやらないほうがよい作業（本番のデータの確認・Search Console や GA4・admin の操作・
+  `cdk deploy`・workflow のファイルの push）を、指示書でホストの Claude に頼む。worker は共有の checkout の
+  `notes/host-handoff/<16 進 16 字以上>/INSTRUCTIONS.md` に指示書を書き（秘密の値を書かない）、パスと sha256 を `instructions`・`sha256` に入れる。
+  daemon は Issue のコメント（「🖥 autopilot からホストへの頼み」）にパスと sha256 を書く。これが sha256 の正（Bot だけが書き、
+  書き換えると履歴が残る）。モニターの「ホストに頼む」は、`.claude/rules/host-handoff.md` の引き継ぎのプロンプトに、
+  「一致しても、行う前に指示書の全文と行うコマンドの一覧を人間に見せる」を足した文をコピーする（`monitor-assist.js` の `hostHandoffText`）。
+  その Issue は止まって待ち、人間の「済んだ」で次の worker が `RESULT.md` を読んで確かめてから続け、指示書のディレクトリを消す。
+  手順の正は `.claude/rules/host-handoff.md` の「autopilot の worker から頼む」。
 - EPIC の流れ（§2.6）でも出してよい（その子だけが止まり、EPIC 全体は止めない）。
 
 `assist`（`contract.js` の `validateAssist` が検証する）:
 
 | key | 型 | 説明 |
 |---|---|---|
-| `kind` | `"human"` \| `"session"`（必須） | `human` = 人間にしかできない短い操作 / `session` = 人間と対話するセッションの AI と一緒に |
+| `kind` | `"human"` \| `"session"` \| `"host"`（必須） | `human` = 人間にしかできない短い操作 / `session` = 人間と対話するセッションの AI と一緒に / `host` = 指示書でホストの Claude に頼む |
 | `what` | string（必須・1000 字まで） | 何を頼むか（1 行。モニターの行に出る） |
 | `steps` | string[] | してほしいこと（10 個まで） |
 | `verify` | string | 確かめ方（済んだかどうかの見分け方） |
@@ -218,6 +241,8 @@ Bot のトークンが取れない（鍵のファイルが無い）など、環�
 | `estimateMin` | 正の整数 | 見積もり（分） |
 | `aheadDone` | string | AI のおすすめで先に進めたこと |
 | `fallback` | string | 頼まずに進める代わりの案（あれば「AI のおすすめで進めて」を出す） |
+| `instructions` | string（`kind:"host"` のとき必須・ほかでは書けない） | 指示書のパス。`notes/host-handoff/<16〜64 字の小文字 16 進>/INSTRUCTIONS.md` の形だけ |
+| `sha256` | string（`kind:"host"` のとき必須・ほかでは書けない） | 指示書の sha256（小文字の 16 進 64 字） |
 
 ```json
 {"issue":3819,"phase":"implement","signal":"hitl","hitlKind":"assist",
@@ -331,7 +356,7 @@ PR の base が `topic/...` の Issue（EPIC の sub-issue）では、daemon が
 |---|---|---|
 | `mustCount` | number（0 以上の整数） | **review**: このレビューで直しきれず残った Must の数。daemon が次を決める（0 → topic へ自動マージ待ち / あり → address-review が直す / 3 回直しても残る → その sub-issue だけ Blocked + 🙋） |
 | `round` | number（1 以上の整数） | **review**: まとめコメントの round。直した回数 = round − 1 |
-| `hitlKind` | `"diverge"`\|`"must-exhausted"`\|`"environment"`\|`"design"`\|`"assist"` | `signal=hitl` の理由。`assist` は頼み（§2.3.1）。EPIC の子の triage / discuss / decompose / review で、これが `diverge` / `environment` / `assist` 以外の 🙋 は daemon が「想定外の確認」として決定待ちに載せる（🙋 は残す）。`design` は EPIC そのものの設計の承認 |
+| `hitlKind` | `"diverge"`\|`"must-exhausted"`\|`"environment"`\|`"design"`\|`"assist"`\|`"behavior"` | `signal=hitl` の理由。`assist` は頼み（§2.3.1）。`behavior` は直し・おすすめの案が利用者から見える振る舞いを変えるので、入れずに質問で聞く（#4281。EPIC の子でも出してよい）。EPIC の子の triage / discuss / decompose / review で、これが `diverge` / `environment` / `assist` / `behavior` 以外の 🙋 は daemon が「想定外の確認」として決定待ちに載せる（🙋 は残す）。`design` は EPIC そのものの設計の承認 |
 | `decisions` | object[] | EPIC の「決定待ち」に載せるもの。daemon が EPIC の Issue のまとめコメント（`<!-- autopilot-epic-decisions count=N -->`・1 つ）に書き足す。**worker はそのコメントを書かない** |
 
 `decisions[]` の 1 件:
@@ -423,6 +448,7 @@ PR の base が `topic/...` の Issue（EPIC の sub-issue）では、daemon が
 | `AUTOPILOT_AI_STATUS` | dispatch 時点の AI Status。address-review は `In Progress` + `Addressing Comments` のとき「Must の自動の直し」（EPIC の流れ） |
 | `AUTOPILOT_EPIC_FLOW` | base が `topic/...` のとき `1`（それ以外は空）。§2.6 の EPIC の流れ |
 | `AUTOPILOT_ANSWERS_FILE` | モニターで人間が答えた答えのファイル（worktree の `tmp/autopilot-answers-<issue>.md`。無ければ空）。§2.3 の `questions` の答え（質問 ID・選んだ選択肢・メモ） |
+| `AUTOPILOT_CI_FAILURES_FILE` | address-review のときだけ。PR の落ちた CI のまとめ（worktree の `tmp/autopilot-ci-failures-<issue>.md`。落ちた check-run の output・注釈・落ちた段・流し直しと手元で再現するコマンド。落ちたものが無ければ空・#4258）。形は `tools/autopilot/bin/ci-failures` と同じ |
 
 ---
 

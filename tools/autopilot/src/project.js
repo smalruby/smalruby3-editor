@@ -24,6 +24,7 @@ const {
 const { topicSyncBranch } = require('./epic-pr');
 const projectRest = require('./project-rest');
 const apiLedgerIo = require('./api-ledger-io');
+const ciFailuresIo = require('./ci-failures-io');
 
 const execFileP = promisify(execFile);
 
@@ -602,6 +603,21 @@ async function getGateContext(repo, issueNumber, token) {
 }
 
 /**
+ * PR の落ちた CI をまとめて worktree の tmp/ に書く（#4258）。落ちたものが無ければ null（古いファイルは消す）。
+ * address-review の worker に `AUTOPILOT_CI_FAILURES_FILE` で渡す。集め方と形は `ci-failures-io.js` / `ci-failures.js`。
+ * @param {string} repo
+ * @param {number} prNumber
+ * @param {string} cwd worktree
+ * @param {number} issue
+ * @param {string} [token] 読み取りのトークン
+ * @returns {Promise<string|null>}
+ */
+async function deliverCiFailures(repo, prNumber, cwd, issue, token) {
+    const ghJson = async (args, caller) => JSON.parse((await gh(args, { token, caller })) || 'null');
+    return ciFailuresIo.deliverCiFailures(repo, prNumber, cwd, issue, { ghJson, fs: require('fs') });
+}
+
+/**
  * PR の現在の面状態（Draft かどうか + ラベル名配列）を返す。投影の差分計算に使う。
  * @returns {{isDraft:boolean, labels:string[]}}
  */
@@ -895,7 +911,7 @@ async function createIssue(repo, issue, token, deps = {}) {
  * @param {{label: string, assignee?: string}} q
  * @param {string} token
  * @param {{gh?: Function}} [deps]
- * @returns {Promise<{number: number, firstLine: string, user: object}[]>}
+ * @returns {Promise<{number: number, title: string, firstLine: string, user: object}[]>}
  */
 async function listOpenIssuesByLabel(repo, q, token, deps = {}) {
     const ghFn = deps.gh || gh;
@@ -903,9 +919,57 @@ async function listOpenIssuesByLabel(repo, q, token, deps = {}) {
     if (q.assignee) params.push(`assignee=${encodeURIComponent(q.assignee)}`);
     const out = await ghFn(
         ['api', `repos/${repo}/issues?${params.join('&')}`,
-            '--jq', '.[] | select(.pull_request | not) | {number, firstLine: ((.body // "") | split("\\n")[0]), '
+            '--jq', '.[] | select(.pull_request | not) | {number, title, firstLine: ((.body // "") | split("\\n")[0]), '
                 + 'user: {login: .user.login, type: .user.type, id: .user.id}} | tojson'],
         { token, caller: 'listOpenIssuesByLabel' },
+    );
+    return String(out || '').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+}
+
+/**
+ * 本文に文字列を含む、`🤖 autopilot` の付いた開いた Issue を、検索の API で 1 回だけ探す（読み取り・#4287）。
+ * 確かめ直す日（`autopilot-recheck:`）を書いた Issue を、Icebox / Backlog の Issue の本文を 1 件ずつ読まずに見つけるため。
+ * 広い問い合わせはラベルで絞る（`.claude/rules/autopilot/github-api.md` の 3。非終端の項目には label healing が付ける）。
+ * 検索は語で当たるので、呼び出し側が本文を読み直して確かめる（ここでは絞らない）。PR は除く。100 件まで。
+ * @param {string} repo `owner/name`
+ * @param {string} text 本文に含む文字列
+ * @param {string} token 読み取りのトークン
+ * @param {{gh?: Function}} [deps]
+ * @returns {Promise<{number: number, title: string, body: string}[]>}
+ */
+async function searchOpenIssuesByText(repo, text, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const q = `repo:${repo} is:issue is:open label:"${AUTOPILOT_LABEL}" in:body "${String(text).replace(/"/g, '')}"`;
+    const out = await ghFn(
+        ['api', '--method', 'GET', 'search/issues', '-f', `q=${q}`, '-f', 'per_page=100',
+            '--jq', '.items[] | select(.pull_request | not) | {number, title, body: (.body // "")} | tojson'],
+        // search は別枠の上限（30 回/分）。上限に当たっても読み取りのトークン全体を「使い切り」にしない（#4284 と同じ）
+        { token, caller: 'searchOpenIssuesByText', exactToken: true },
+    );
+    return String(out || '').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+}
+
+/**
+ * 題に句を含む Issue を、開いた・閉じたの両方から search API で探す（読み取り・#4244）。
+ * ラベルに頼らないので、🙋 を外した・閉じた Issue も見つかる。新しいものから最大 50 件。PR は除き、本文は 1 行目
+ * （目印）だけを残す。search の索引は作ってからしばらく遅れるので、作ったばかりの Issue は
+ * {@link listOpenIssuesByLabel} と合わせて探す。句は言葉で当たるので、呼ぶ側で題か目印の完全一致で絞る。
+ * @param {string} repo `owner/name`
+ * @param {string} phrase 題に入る句（`"` を含めない）
+ * @param {string} token
+ * @param {{gh?: Function}} [deps]
+ * @returns {Promise<{number: number, title: string, state: string, firstLine: string, user: object}[]>}
+ */
+async function searchIssuesByTitle(repo, phrase, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const q = `repo:${repo} is:issue in:title "${String(phrase).replace(/"/g, '')}"`;
+    const out = await ghFn(
+        ['api', '-X', 'GET', 'search/issues', '-f', `q=${q}`, '-f', 'sort=created', '-f', 'order=desc', '-f', 'per_page=50',
+            '--jq', '.items[] | select(.pull_request | not) | {number, title, state, '
+                + 'firstLine: ((.body // "") | split("\\n")[0]), user: {login: .user.login, type: .user.type, id: .user.id}} | tojson'],
+        // search は別枠の上限（30 回/分）。ここで上限に当たっても、読み取りのトークン全体を「使い切り」と覚えて
+        // 1 時間 Bot へ切りかえないよう、渡したトークンだけで流す（落ちたら呼ぶ側が開いた一覧だけで探す）
+        { token, caller: 'searchIssuesByTitle', exactToken: true },
     );
     return String(out || '').split('\n').filter(Boolean).map((l) => JSON.parse(l));
 }
@@ -1520,7 +1584,7 @@ async function listOpenTopicPrs(repo, base, token, deps = {}) {
 
 module.exports = {
     getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, findMergedTopicPr, findOpenPr, listOpenTopicPrs,
-    botToken, readToken, boardToken, gh, tokenKindOf, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
+    botToken, readToken, boardToken, gh, tokenKindOf, deliverCiFailures, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
     getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, archiveItem, normalizeProjectItem, findItemId, addIssue, setField, applyIntents, branchExists, addAssignees, updateIssueBody,
     setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber,
     botIdentity, findPrForIssue, selectClosingPr, selectHeadPr, hasMergedHeadPr,
@@ -1532,7 +1596,7 @@ module.exports = {
     getIssueAuthorship,
     resolvePermissions,
     setTrustLog,
-    postIssueComment, createIssue, listOpenIssuesByLabel, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
+    postIssueComment, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, searchIssuesByTitle, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
     getBoardEnrichment, getHitlActivity, getHitlUnlabels, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,

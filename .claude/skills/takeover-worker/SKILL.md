@@ -23,7 +23,8 @@ autopilot が正しく拾える「人間のレビュー待ち」の形に戻す�
 - **合言葉・秘密の値を出さない**。daemon の合言葉は `$(cat /tmp/autopilot-http-token-8787)` の形でヘッダに渡すだけにし、
   `cat` の結果を画面・ログ・コメント・コミットに出さない。`DEV_BYPASS_TOKEN` などもキー名で書く。
 - **`/app` のブランチを切りかえない**（`.claude/rules/working-practices.md`）。作業は worker の worktree
-  （`.autopilot-worktrees/issue-<N>`）か、新しく `.autopilot-worktrees/` に作った worktree で行う。
+  （`.autopilot-worktrees/issue-<N>`）か、`bin/autopilot-worktree create --name <名前>` で新しく作った worktree で行う
+  （素の `git worktree add` は node_modules が無く、テストを流せない）。
 - 書きこみは Bot で行う（`bin/bot-git` / `bin/bot-gh`。`.claude/rules/github-app-bot.md`）。
 - 人間に言われていない Issue を引き取らない。止める・Status を変える前に、何をするかを人間に見せる。
 - daemon を起動・再起動しない（人間が動かしている daemon と取り合いになる）。
@@ -118,6 +119,8 @@ bin/bot-gh pr edit <PR> --repo smalruby/smalruby3-editor --remove-label "🙋 HI
   PR のブランチ `topic/autopilot-<N>` の差分を読む:
   `git -C <wt> log --oneline origin/<base>..HEAD`・`git -C <wt> diff origin/<base>...HEAD`。
   worker の途中の結果（`tmp/autopilot-result-<N>.json`・`tmp/autopilot-continuation-<N>.md`）があれば読む。
+- 人間に案・質問を出すとき、その案がその場で状態を書き換えるもの（移る・切りかえる・行に印を足す）なら、先に影響の範囲を
+  調べて添える（`.claude/rules/state-change-impact.md`）。worker の出した案に無ければ、ここで調べて足す。
 - 直しは TDD（RED → GREEN）。ローカルで流すのは関係するテストファイルだけと `bin/lint-changed`
   （`CLAUDE.md` の「ローカルで流すテストの範囲」・`.claude/rules/parallel-work.md`）。
 - コミットと push は Bot: `bin/bot-git commit ...`・`bin/autopilot-push --base <base>`（workflow のファイルを含むなら

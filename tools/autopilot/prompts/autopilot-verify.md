@@ -48,6 +48,8 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
 このフェーズでは: DoD を満たしたら `nextStatus:"Review"`・`hitl:false` で返す（daemon が CI とコンフリクトを
 見て topic へ自動マージする）。headful でしか確かめられないもの（音など）は 🙋 にせず、`decisions` に
 `{"kind":"ai-decision","title":"headful の確認が要る: <何を>","recommendation":"EPIC の確認でまとめて見る"}` を書く。
+題の頭「headful の確認が要る」は変えない（確認ページは ai-decision を出さないが、この頭のものだけは残す・`release-page.js` の
+`isHiddenAiDecision`）。
 DoD を満たせないときは `nextStatus:"In Progress"`・`nextAiStatus:"Addressing Comments"`・`hitl:false` で直しに回す。
 
 ## 手順
@@ -209,6 +211,8 @@ worker の tmux を閉じても、バックグラウンドで起動した dev se
 画面を確かめる前に、`.claude/rules/scratch-gui/e2e-test.md` を Read する（paths 付きのルールなので、
 自動では読み込まれないことがある）。その URL パラメータ（`?no_beforeunload=1` 必須、`tab` / `rubyMode` 等）、
 data-testid 一覧、Monaco 操作に従う。`?tab=sounds` 直アクセスの扱いも同ドキュメントに従う。
+新しい context は教科書にそろえた最初の画面になる（メニューバーの「クラス」・◀・カメラ・バックパック・コードの上のリンク・
+吹き出しが無い）。入り方は同じドキュメントの「教科書にそろえた最初の画面での入り方」に従う。
 
 #### 3-C. 音 / autoplay 依存（headless では判定不可 → ホスト引き継ぎ）
 
@@ -241,6 +245,10 @@ echo AUTOPILOT_HITL
 
 ## 人間に選んでほしいことがあるとき（モニターで答える質問）
 
+- **その場で状態を書き換える案（移る・切りかえる・行に印を足す・値を書きかえる）を出すときは、先に影響の範囲を調べて案に添える**
+  （`.claude/rules/state-change-impact.md`）: その状態を読み書きする所を grep で洗い出した表（場所・読む / 書く属性・案で変わるか）、
+  書いた値がいつ消えるか・残るか、同じ状態を別の経路で見ている画面（片方だけを直す案になっていないか）、受け入れる振る舞い。
+  選択肢の `desc` にも影響の要約を入れる（例: `"desc":"前の行に印を足す。影響: presence とメンバー一覧の 2 経路。印は戻る移動の Put で消える"`）。
 - **`signal:"hitl"` には必ず `reason`（人間に何をしてほしいか）を書く**（書き漏れると daemon は `summary` で補うが、頼らない）。
   Bot のトークンが取れない（`bin/bot-token` が失敗する）ときは `"hitlKind":"environment"` にし、`reason` に
   「人間が Bot の鍵（`~/.config/smalruby-bot/private-key.pem`）を確かめ、無い・替えたときは新しい鍵を置き、`bin/bot-token --whoami` で確かめてから
@@ -251,11 +259,18 @@ echo AUTOPILOT_HITL
   形は `docs/autopilot/autonomous-contract.md` §2.3。新しい signal は作らない。
 - **頼む前に、AI のおすすめで進められる部分は先に進める**（#3821）。人間にしかできない短い操作（コンソールの設定・ログイン・実機・
   権限の付与）や、セッションの AI と一緒に片づけるほうが早いこと（調べもの・人間のログインを借りた確認・方針の相談）が残るときは、
-  質問ではなく**頼み**で返す: `"hitlKind":"assist"` と `"assist":{"kind":"human"|"session","what":"<何を頼むか 1 行>",
+  質問ではなく**頼み**で返す: `"hitlKind":"assist"` と `"assist":{"kind":"human"|"session"|"host","what":"<何を頼むか 1 行>",
   "steps":["<してほしいこと>"],"verify":"<確かめ方>","doneSay":"<済んだら何をするか>","estimateMin":<分>,
   "aheadDone":"<先に進めたこと>","fallback":"<頼まずに進める代わりの案（あれば）>"}`（`questions` とは一緒に書かない）。
   daemon がモニターの「🤝 手伝ってほしい」に出し、人間の「済んだ」・「AI のおすすめで進めて」は答えのファイルで届く。
   形は `docs/autopilot/autonomous-contract.md` §2.3.1。
+- **コンテナだけではやらないほうがよい作業は、ホストの Claude に頼む**（`"kind":"host"`・#4239）: 本番のデータの確認
+  （`/bug-report`・`/rubytee-monitor`）・Search Console や GA4 を読む・admin の操作（repo の secrets・Variables・ルールセット）・
+  `cdk deploy`・workflow のファイルの push など。手順は `.claude/rules/host-handoff.md` の「autopilot の worker から頼む」:
+  共有の checkout の `notes/host-handoff/<openssl rand -hex 8>/INSTRUCTIONS.md` に指示書を書き（**秘密の値を書かない**・
+  共有の checkout は `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"`）、`sha256sum` の値と一緒に
+  `"assist":{"kind":"host","what":"…","instructions":"notes/host-handoff/<名前>/INSTRUCTIONS.md","sha256":"<64 字>",…}` で返す。
+  その Issue は止まり、ホストで済んで人間が「済んだ」を押すと、次の worker が `RESULT.md` を確かめてから続き、ディレクトリを消す。
 - 起動の指示に「人間がモニターで質問に答えています。先に … を Read し」とあれば、そのファイル（`AUTOPILOT_ANSWERS_FILE`）を
   最初に読み、答え（質問 ID・選んだ選択肢・メモ）に従って続ける。同じことをもう一度質問しない。Issue の
   `<!-- autopilot-monitor-answer ... -->` のコメントも同じ答え。

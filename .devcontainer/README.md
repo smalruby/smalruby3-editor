@@ -127,6 +127,10 @@ bin/devc check             # 確かめだけ（止めない・起動しない）
    `.githooks/` が入る前のブランチの `.husky/pre-commit`）も黙って飛ばすので、コンテナでは `.githooks/` のフックだけが動く
 6. **worktree セットアップ**: git worktree であれば `bin/setup-worktree` を実行
    (env コピー + npm install + build:dev)。main checkout なら何もしない
+7. **Claude Code の status line**: `~/.claude/settings.json` の `statusLine` が、コンテナに無いスクリプト
+   （ホストから写した設定の、ホストのパス）を指していれば、`statusline.sh` に差しかえる。`statusLine` が無いときも同じ。
+   表示は `repo | branch | ctx:NN% | 5h:NN% 週:NN%`。`ctx` は文脈の使用率で、70% で黄、85% で赤にする
+   （コンパクションが近いかの見当）。コンテナで動くスクリプトを指していれば触らない
 
 ## 外への通信で守るもの・守らないもの
 
@@ -544,7 +548,7 @@ autopilot の daemon は古い値のままなので、新しいウィンドウ�
 | `~/ghq` | `/ghq` | 関連 OSS の参照・push |
 | `~/.config/smalruby-bot` | 同上 (ro) | GitHub App bot の設定と秘密鍵 (`private-key.pem`)。rebuild/delete を跨いで永続させる。詳細は下記 |
 | `~/.config/smalruby-gh` | 同上 (ro) | repo 設定 (Actions の Variables / Secrets / Environments) 変更用の個人 PAT。`bin/gh-admin` **専用**。詳細は下記 |
-| `~/.claude/settings.json` → `settings.host.json` | 同上 (ro) | Claude Code グローバル設定。`post-create.sh` が書き込める `settings.json` へ初回だけ写す (container で `/model` などを変えられる。host は書きかわらない) |
+| `~/.claude/settings.json` → `settings.host.json` | 同上 (ro) | Claude Code グローバル設定。`post-create.sh` が書き込める `settings.json` へ初回だけ写す (container で `/model` などを変えられる。host は書きかわらない)。`statusLine` がコンテナに無いスクリプトを指すときは、`statusline.sh` に差しかえる |
 | `~/.claude/skills` | 同上 (ro) | 自作 skills |
 | `~/.claude/plugins` | 同上 (ro) | プラグイン |
 | `~/.claude/statusline-command.sh` | 同上 (ro) | カスタム statusline |

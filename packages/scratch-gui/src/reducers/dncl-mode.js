@@ -6,6 +6,8 @@ const REQUEST_EXTERNAL_EXIT_DNCL_MODE = 'scratch-gui/dncl-mode/REQUEST_EXTERNAL_
 const CLEAR_EXTERNAL_EXIT_DNCL_MODE_REQUEST = 'scratch-gui/dncl-mode/CLEAR_EXTERNAL_EXIT_DNCL_MODE_REQUEST';
 const SET_JAPANESE_EDIT_ERROR = 'scratch-gui/dncl-mode/SET_JAPANESE_EDIT_ERROR';
 const SET_CODE_TAB_PROBLEMS = 'scratch-gui/dncl-mode/SET_CODE_TAB_PROBLEMS';
+const REQUEST_PALETTE_RESTORE = 'scratch-gui/dncl-mode/REQUEST_PALETTE_RESTORE';
+const CLEAR_PALETTE_RESTORE_REQUEST = 'scratch-gui/dncl-mode/CLEAR_PALETTE_RESTORE_REQUEST';
 
 const DNCL_MODE_KEY = 'smalruby:dnclMode';
 
@@ -53,6 +55,9 @@ const initialState = {
     // shows them under its notice. Each is `{blockId, targetId, kind, opcode, detail}`
     // (src/lib/dncl/dncl-code-tab-problems.js).
     codeTabProblems: [],
+    // The Japanese tab was left without making anything: the palette of the Code tab goes back to
+    // where it was before the Japanese tab was opened (docs/design-system/textbook-layout.md).
+    paletteRestoreRequested: false,
 };
 
 const reducer = function (state, action) {
@@ -85,6 +90,10 @@ const reducer = function (state, action) {
             return Object.assign({}, state, {
                 codeTabProblems: action.problems,
             });
+        case REQUEST_PALETTE_RESTORE:
+            return Object.assign({}, state, { paletteRestoreRequested: true });
+        case CLEAR_PALETTE_RESTORE_REQUEST:
+            return Object.assign({}, state, { paletteRestoreRequested: false });
         default:
             return state;
     }
@@ -113,6 +122,14 @@ const setCodeTabProblems = function (problems) {
     return { type: SET_CODE_TAB_PROBLEMS, problems: Array.isArray(problems) ? problems : [] };
 };
 
+const requestPaletteRestore = function () {
+    return { type: REQUEST_PALETTE_RESTORE };
+};
+
+const clearPaletteRestoreRequest = function () {
+    return { type: CLEAR_PALETTE_RESTORE_REQUEST };
+};
+
 export {
     reducer as default,
     initialState as dnclModeInitialState,
@@ -123,4 +140,6 @@ export {
     clearExternalExitDnclModeRequest,
     setJapaneseEditError,
     setCodeTabProblems,
+    requestPaletteRestore,
+    clearPaletteRestoreRequest,
 };
