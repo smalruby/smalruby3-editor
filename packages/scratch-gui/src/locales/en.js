@@ -304,6 +304,10 @@ export default {
     'gui.classroom.studentJoin.codeLabel': 'Join code (the 6 letters your teacher shows)',
     'gui.classroom.studentJoin.teacherQuestion':
         'Are you a teacher? Create a class to get a join code for your students.',
+    'gui.classroom.error.joinCodeLength':
+        'A join code has 6 characters. Check it against the code your teacher shows, and enter it again.',
+    'gui.classroom.error.joinCodeInvalidChars':
+        'This join code has a character that cannot be used. Check it letter by letter against the code your teacher shows, and enter it again.',
     'gui.classroom.error.invalidJoinCode':
         'No assignment has this join code. Check it letter by letter against the code your teacher shows, and enter it again.',
     'gui.classroom.error.classroomInactive': 'This assignment has ended.',

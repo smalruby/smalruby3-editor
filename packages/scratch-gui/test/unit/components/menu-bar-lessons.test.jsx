@@ -19,6 +19,14 @@ jest.mock('../../../src/lib/classroom-api', () => ({
     isClassroomConfigured: () => false,
 }));
 
+// The welcome balloon hides during class hours (textbook layout), which
+// follow the runner's clock. Pin the clock outside class hours so the test
+// does not depend on when it runs.
+jest.mock('../../../src/lib/class-hours.js', () => ({
+    __esModule: true,
+    isClassHours: () => false,
+}));
+
 const buildStore = ({ tooltipDismissed = false, challengeId = null } = {}) =>
     configureStore()({
         locales: { isRtl: false, locale: 'en-US' },

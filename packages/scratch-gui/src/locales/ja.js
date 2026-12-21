@@ -322,6 +322,10 @@ export default {
     'gui.classroom.studentJoin.codeLabel': '参加コード（先生が見せている 6 文字）',
     'gui.classroom.studentJoin.teacherQuestion':
         'あなたは先生ですか？ クラスを作ると、生徒に配る参加コードが出ます。',
+    'gui.classroom.error.joinCodeLength':
+        '参加コードは 6 文字です。先生が出しているコードと見くらべて、もう一度入れてください。',
+    'gui.classroom.error.joinCodeInvalidChars':
+        'この参加コードには、使えない文字が入っています。先生が出しているコードと 1 文字ずつ見くらべて、もう一度入れてください。',
     'gui.classroom.error.invalidJoinCode':
         'この参加コードの課題は見つかりませんでした。先生が出しているコードと 1 文字ずつ見くらべて、もう一度入れてください。',
     'gui.classroom.error.classroomInactive': 'この課題は終わっています。',
