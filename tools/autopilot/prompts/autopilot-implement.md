@@ -135,6 +135,10 @@ bin/bot-git commit -m "<type>(<scope>): <subject>" -m "<body 各行 ≤100 字>"
 ```
 
 - コミットメッセージは Conventional Commits の形にそろえる（読みやすさのため。形の検査は無い）。
+- **push する最後の commit の本文に `[skip preview]` の行を足す**（`-m "[skip preview]"`）。このあとは AI のレビューで、
+  ブランチのプレビュー（`preview.smalruby.app`）を見ないので、CI にプレビューを作らせない（費用を減らすため・
+  `docs/autopilot/autonomous-contract.md` §5）。テストは CI でふつうに流れる。プレビューが要る verify は、
+  自分で作らせてから確かめる。
 - push は **`bin/autopilot-push --base "${AUTOPILOT_BASE_BRANCH:-develop}"`** を使う:
   - `route=bot` → Bot 名義で push された（通常経路。`bin/bot-git push` と同じ）
   - `route=refused`（終了コード 3）→ 変更に **Bot 権限外パス**（`.github/workflows/**`・`.github/actions/**`）が

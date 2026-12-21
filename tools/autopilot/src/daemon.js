@@ -127,6 +127,7 @@ const {
     watchdogFromSettings,
     selectArchivableItems, archiveBookkeeping, archiveAfterDays,
     issueTrustLogins, issueTrustPlan, untrustedIssueBody, hasUntrustedIssueComment,
+    needsPendingQuestionsCheck, pendingMonitorQuestions, questionsHoldPlan, HITL_LABEL,
     getAutopilotBot, setAutopilotBot, botIdentityMismatchLine, chooseAutopilotBot,
 } = require('./phases');
 const { readResultFile } = require('./contract');
@@ -1516,7 +1517,7 @@ async function applyCheckpointHandling(item, cwd, result, cfg, state, log, deps 
             log(`#${item.issue}: continuation comment failed: ${e.message}`);
         }
     } else {
-        log(`#${item.issue}: continuation file が見つからないため implement へフォールバックします`);
+        log(`#${item.issue}: continuation file が見つからないため、既定のフェーズ（トラッカーは release-check・ほかは implement）で再開します`);
     }
 
     const iteration = (parsedContinuation && parsedContinuation.iteration) || 1;
@@ -1598,6 +1599,51 @@ async function checkIssueTrust(item, cfg, state, log, deps = {}) {
     return 'block';
 }
 
+/**
+ * 作業を始める前の門（#4410）: Issue に、まだ答えの無い質問のコメント（`bin/autopilot-ask`・worker の結果・follow-up の
+ * `mode:"ask"` が書く形）が残っていないか確かめる。残っていれば worker を起こさず、Status は変えずに 🙋 を付け、
+ * 説明を round ごとに 1 度だけ書く（Sprint Backlog + 🙋 など、出口のある人間待ちの形になる）。
+ * どの道で作られた Issue でも止まるよう、Issue に手をつける段を New Item / Sprint Backlog から始めるとき
+ * （`needsPendingQuestionsCheck`）に毎回確かめる。🙋 を外して開いた段（Blocked など）は、外したことが人間の合図なので確かめない。
+ * timeline（🙋 を外した記録）は、答えの無い質問が見つかったときだけ読む。判断は phases.js の
+ * `pendingMonitorQuestions` / `questionsHoldPlan`。読めなかったときは Status に触らずこの回を見送る（fail-closed）。
+ * @returns {Promise<('ok'|'unavailable'|'hold')>}
+ */
+async function checkPendingQuestions(item, cfg, state, log, deps = {}) {
+    if (!needsPendingQuestionsCheck(item)) return 'ok';
+    const io = {
+        readToken: project.readToken, botToken: project.botToken, listIssueComments: project.listIssueComments,
+        getIssueHitlUnlabels: project.getIssueHitlUnlabels, postIssueComment: project.postIssueComment,
+        editLabels: project.editLabels,
+        ...deps,
+    };
+    let comments;
+    let plan;
+    let token;
+    try {
+        const readToken = await io.readToken();
+        comments = await io.listIssueComments(cfg.repo, item.issue, readToken);
+        const pending = pendingMonitorQuestions(comments, item.issue);
+        if (!pending) return 'ok';
+        const unlabels = await io.getIssueHitlUnlabels(cfg.repo, item.issue, readToken);
+        plan = questionsHoldPlan(pending, unlabels, comments, item.issue);
+        // 止めるときだけ Bot のトークンを使う。取れなければ 🙋 を付けられないので、着手もせずにこの回を見送る
+        if (plan.action !== 'ok') token = await io.botToken();
+    } catch (e) {
+        log(`#${item.issue}: 答えの無い質問を確かめられないため ${item.phase} の dispatch を見送り: ${sanitizeForSurface(e.message || '')}`);
+        return 'unavailable';
+    }
+    if (plan.action === 'ok') return 'ok';
+    log(`#${item.issue}: 答えの無い質問（round ${plan.round}）があるので ${item.phase} に着手せず 🙋`);
+    if (plan.body) {
+        try { await io.postIssueComment(cfg.repo, item.issue, plan.body, token); }
+        catch (e) { log(`#${item.issue}: 質問待ちの説明を書けない: ${e.message}`); }
+    }
+    try { await io.editLabels(cfg.repo, item.issue, 'issue', { add: [HITL_LABEL] }, token); }
+    catch (e) { log(`#${item.issue}: 質問待ちの 🙋 を付けられない: ${e.message}`); }
+    return 'hold';
+}
+
 /** 1 つの item を 1 フェーズ実行し、結果を Project に反映する */
 async function dispatch(item, cfg, state, log) {
     return apiLedgerIo.withApiScope('dispatch', () => dispatchInScope(item, cfg, state, log));
@@ -1653,6 +1699,12 @@ async function dispatchInScope(item, cfg, state, log) {
         const trust = await checkIssueTrust(item, cfg, state, log);
         if (trust !== 'ok') {
             if (trust === 'block') record('untrusted-issue', '信用しない書き手の Issue のため Blocked');
+            return;
+        }
+        // 答えの無い質問がある Issue には着手しない（#4410）。読めなかった回は履歴に残さない（trust と同じ）
+        const questions = await checkPendingQuestions(item, cfg, state, log);
+        if (questions !== 'ok') {
+            if (questions === 'hold') record('questions-hold', '答えの無い質問があるので 🙋 で人間の番にした');
             return;
         }
         // base / after の宣言を着手前に確定させる。本文を一度も取れていない（ネット断など）なら
@@ -4377,7 +4429,7 @@ async function main(opts = {}) {
 
 module.exports = {
     currentSchedulerLimits, readResources, planDispatch, setItemPriority, setSchedulerOverrides,
-    main, tick, runTickOnce, dispatch, checkIssueTrust, resolveAutopilotBotIdentity, applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection,
+    main, tick, runTickOnce, dispatch, checkIssueTrust, checkPendingQuestions, resolveAutopilotBotIdentity, applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection,
     cleanupIssueWorktree,
     listProcesses, stopWorktreeLeftovers, applyLeftoverSweep,
     applyDodHandoffs, applyAutoArchive, detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff,

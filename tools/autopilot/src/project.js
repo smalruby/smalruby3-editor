@@ -943,7 +943,33 @@ async function searchOpenIssuesByText(repo, text, token, deps = {}) {
     const out = await ghFn(
         ['api', '--method', 'GET', 'search/issues', '-f', `q=${q}`, '-f', 'per_page=100',
             '--jq', '.items[] | select(.pull_request | not) | {number, title, body: (.body // "")} | tojson'],
-        { token, caller: 'searchOpenIssuesByText' },
+        // search は別枠の上限（30 回/分）。上限に当たっても読み取りのトークン全体を「使い切り」にしない（#4284 と同じ）
+        { token, caller: 'searchOpenIssuesByText', exactToken: true },
+    );
+    return String(out || '').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+}
+
+/**
+ * 題に句を含む Issue を、開いた・閉じたの両方から search API で探す（読み取り・#4244）。
+ * ラベルに頼らないので、🙋 を外した・閉じた Issue も見つかる。新しいものから最大 50 件。PR は除き、本文は 1 行目
+ * （目印）だけを残す。search の索引は作ってからしばらく遅れるので、作ったばかりの Issue は
+ * {@link listOpenIssuesByLabel} と合わせて探す。句は言葉で当たるので、呼ぶ側で題か目印の完全一致で絞る。
+ * @param {string} repo `owner/name`
+ * @param {string} phrase 題に入る句（`"` を含めない）
+ * @param {string} token
+ * @param {{gh?: Function}} [deps]
+ * @returns {Promise<{number: number, title: string, state: string, firstLine: string, user: object}[]>}
+ */
+async function searchIssuesByTitle(repo, phrase, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const q = `repo:${repo} is:issue in:title "${String(phrase).replace(/"/g, '')}"`;
+    const out = await ghFn(
+        ['api', '-X', 'GET', 'search/issues', '-f', `q=${q}`, '-f', 'sort=created', '-f', 'order=desc', '-f', 'per_page=50',
+            '--jq', '.items[] | select(.pull_request | not) | {number, title, state, '
+                + 'firstLine: ((.body // "") | split("\\n")[0]), user: {login: .user.login, type: .user.type, id: .user.id}} | tojson'],
+        // search は別枠の上限（30 回/分）。ここで上限に当たっても、読み取りのトークン全体を「使い切り」と覚えて
+        // 1 時間 Bot へ切りかえないよう、渡したトークンだけで流す（落ちたら呼ぶ側が開いた一覧だけで探す）
+        { token, caller: 'searchIssuesByTitle', exactToken: true },
     );
     return String(out || '').split('\n').filter(Boolean).map((l) => JSON.parse(l));
 }
@@ -1190,6 +1216,29 @@ async function getHitlUnlabels(repo, target, token, deps = {}) {
         .map((x) => x && x.actor && x.actor.__typename === 'User' ? x.actor : null));
     const permissions = await (deps.resolvePermissions || resolvePermissions)(repo, actors, token);
     return { issue: normalizeHitlUnlabels(repoData.i || null, permissions), pr: normalizeHitlUnlabels(repoData.p || null, permissions) };
+}
+
+/**
+ * 1 つの Issue の timeline から「🙋 を外した」を読む（#4410）。答えの無い質問がある Issue を止めるか決めるときだけ
+ * （質問のコメントが見つかったときだけ）呼ぶので、1 回の GraphQL。timeline は直近 30 件だけ。判定は phases.js の
+ * questionsHoldPlan。誰が外したかは問わない（人間の代わりにセッションの AI が Bot で外すこともある）。
+ * @param {string} repo `owner/name`
+ * @param {number} issue
+ * @param {string} token 読み取りのトークン
+ * @param {{gh?:Function}} [deps]
+ * @returns {Promise<Array<{at:number}>>}
+ */
+async function getIssueHitlUnlabels(repo, issue, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const [owner, name] = repo.split('/');
+    if (!(Number.isInteger(issue) && issue > 0)) return [];
+    const query = `query{repository(owner:"${owner}",name:"${name}"){ i: issue(number:${issue}){ `
+        + 'timelineItems(last:30,itemTypes:[UNLABELED_EVENT]){nodes{ __typename '
+        + '... on UnlabeledEvent{ createdAt label{name} actor{ __typename login } } }} } }}';
+    const res = JSON.parse(await ghFn(['api', 'graphql', '-f', `query=${query}`], { token, caller: 'getIssueHitlUnlabels' }));
+    const node = (res.data && res.data.repository && res.data.repository.i) || null;
+    // 書いた人の権限は問わないので、human（権限を引かないと決まらない）は返さない
+    return normalizeHitlUnlabels(node, {}).map(({ at }) => ({ at }));
 }
 
 /**
@@ -1570,8 +1619,8 @@ module.exports = {
     getIssueAuthorship,
     resolvePermissions,
     setTrustLog,
-    postIssueComment, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
-    getBoardEnrichment, getHitlActivity, getHitlUnlabels, listHeadPrs, getRateLimit,
+    postIssueComment, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, searchIssuesByTitle, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
+    getBoardEnrichment, getHitlActivity, getHitlUnlabels, getIssueHitlUnlabels, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,
     getEpicPrFacts, createDraftPr, createBranchFrom, updatePrBody, listRecentMergedPrs,

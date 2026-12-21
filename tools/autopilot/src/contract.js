@@ -24,7 +24,7 @@ const VALID_KINDS = ['EPIC', 'Issue'];
  * EPIC の流れ（#2385）の任意項目の値。epic-flow.js の HITL_KINDS / DECISION_KINDS と同じ
  * （contract.js は判断ロジックを持たないので、ここでは検証のために値の一覧だけを持つ）。
  */
-const VALID_HITL_KINDS = ['diverge', 'must-exhausted', 'environment', 'design', 'assist'];
+const VALID_HITL_KINDS = ['diverge', 'must-exhausted', 'environment', 'design', 'assist', 'behavior'];
 const VALID_DECISION_KINDS = ['question', 'not-adopted', 'ai-decision', 'two-way', 'diverge', 'must-exhausted', 'unexpected-hitl'];
 
 /**

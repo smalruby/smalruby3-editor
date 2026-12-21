@@ -26,6 +26,8 @@ const L = require('./learnings');
 const T = require('./tasks');
 const C = require('./credentials');
 const credentialsIo = require('./credentials-io');
+const J = require('./judgment-ledger');
+const judgmentIo = require('./judgment-ledger-io');
 const SEO = require('./seo-monthly');
 const R = require('./recheck');
 
@@ -353,7 +355,7 @@ async function runTask(def, reason, cfg, state, log, deps = {}) {
     try {
         if (def.builtin) {
             // 組み込みのタスクは worker を起こさずに daemon が行う（#3355）
-            const r = await runBuiltinTask(def, cfg, loadTaskState(root)[def.id], log, deps, state);
+            const r = await runBuiltinTask(def, cfg, loadTaskState(root)[def.id], log, { daemonState: state, ...deps }, state);
             outcome = r.signal;
             summary = r.summary;
             extra = r.record;
@@ -401,6 +403,7 @@ async function runTask(def, reason, cfg, state, log, deps = {}) {
  */
 async function runBuiltinTask(def, cfg, prevState, log, deps = {}, state = {}) {
     if (def.builtin === 'credential-expiry') return runCredentialExpiryCheck(cfg, prevState, log, deps);
+    if (def.builtin === 'judgment-check') return runJudgmentCheck(cfg, prevState, log, deps);
     if (def.builtin === 'seo-monthly') return runSeoMonthly(def, cfg, prevState, log, deps);
     if (def.builtin === 'recheck') return runRecheck(def, cfg, state, log, deps);
     return { signal: 'error', summary: `unknown builtin: ${def.builtin}` };
@@ -472,10 +475,66 @@ async function runCredentialExpiryCheck(cfg, prevState, log, deps = {}) {
 }
 
 /**
+ * AI の迷った判断・見送りの台帳（main checkout の `tmp/autopilot-judgments.jsonl`）がたまったら、確かめの Issue を作り、
+ * 鍵ごとの質問をモニターの「答える」に出す（#4281）。判断は judgment-ledger.js の `judgmentCheckPlan`。
+ * Issue を作る・Project に入れる・🙋 を付けるのは daemon（単一ライター）。前の確かめは記録の `judgmentCheck` に持ち、
+ * その Issue が開いているあいだは次を出さない（人間に同じことを重ねて聞かない）。聞いた判断は台帳に印（`asked`）を足して数えない。
+ * 人間が答えて 🙋 を外すと、worker が答えを手本の文書（`JUDGMENT_PERSONA_DOC`）に書いて PR にする（Issue の本文の手順）。
+ * @param {object} cfg { repo, owner, project, projectId, fields, assignee, now, repoRoot }
+ * @param {object} prevState このタスクの前の記録
+ * @param {function} log
+ * @param {object} [deps] テスト用（io / recordQuestions）。daemonState は runTask が渡す daemon の状態（質問の置き場）
+ */
+async function runJudgmentCheck(cfg, prevState, log, deps = {}) {
+    const io = { ...project, ...(deps.io || {}) };
+    const root = rootOf(cfg);
+    const entries = judgmentIo.readJudgments(root);
+    const prev = (prevState && prevState.judgmentCheck) || null;
+    let issueOpen = false;
+    if (prev && Number.isInteger(prev.issue)) {
+        try {
+            issueOpen = (await io.getIssueMeta(cfg.repo, prev.issue, await io.readToken())).state === 'OPEN';
+        } catch (e) {
+            issueOpen = true; // 確かめられないときは開いているとみなす（二重に聞かない側に倒す）
+            log(`task judgment-check: #${prev.issue} の状態を確かめられませんでした: ${sanitizeForSurface(e.message, 200)}`);
+        }
+    }
+    const plan = J.judgmentCheckPlan(entries, prev, { issueOpen });
+    if (plan.action === 'wait') return { signal: 'done', summary: `確かめの #${plan.issue} の答え待ち（まだ聞いていない判断 ${plan.pending} 件）` };
+    if (plan.action === 'none') return { signal: 'done', summary: `まだ聞くほどたまっていない（まだ聞いていない判断 ${plan.pending} 件）` };
+    const token = await io.botToken();
+    const number = await io.createIssue(cfg.repo, {
+        title: plan.title, body: plan.body, labels: [HITL_LABEL], assignees: cfg.assignee ? [cfg.assignee] : [],
+    }, token);
+    // 聞いた印は Issue を作れたらすぐ足す（質問の書き込みに失敗しても、Issue の本文に具体例があるので同じことを二重に聞かない）
+    judgmentIo.appendAsked(root, plan.asked.map((a) => ({ ...a, issue: number })), cfg.now());
+    try {
+        const itemId = await io.addIssue(cfg.owner, cfg.project, cfg.repo, number, token);
+        await io.applyIntents({ projectId: cfg.projectId, fields: cfg.fields }, itemId, J.judgmentCheckIntents(), token);
+    } catch (e) {
+        log(`task judgment-check: #${number} を Project に入れられませんでした: ${sanitizeForSurface(e.message, 200)}`);
+    }
+    const result = { signal: 'hitl', phase: 'session', reason: 'AI の迷った判断がたまったので、人間の判断を確かめたい', questions: plan.questions };
+    try {
+        const record = deps.recordQuestions || ((n, r) => {
+            const store = deps.daemonState && deps.daemonState.answerStore;
+            if (!store) return null;
+            return require('./monitor-answers').recordHitlQuestions(n, r, { cfg, store, log });
+        });
+        await record(number, result);
+    } catch (e) {
+        log(`task judgment-check: #${number} に質問を出せませんでした: ${sanitizeForSurface(e.message, 200)}`);
+    }
+    log(`task judgment-check: 確かめの Issue #${number} を作りました（${plan.keys.join(', ')}）`);
+    return { signal: 'done', summary: `確かめの Issue #${number} を作った（${plan.keys.join('・')}）`, record: { judgmentCheck: { issue: number, keys: plan.keys } } };
+}
+
+/**
  * その月の「SEO の月次」の人間待ちの Issue を作る（#4238）。判断は seo-monthly.js の `seoMonthlyPlan`。
  * Issue を作る・Project に入れる・🙋 を付けるのは daemon（単一ライター）。月ごとの Issue の番号は
  * タスクの記録（`tmp/autopilot-tasks-state.json`）の `seoMonthly` に持つ。記録が無いときは、Bot が作った
- * 開いた人間待ちの Issue を目印か題で探す（開発者ごとに daemon が動いても、月に 1 つにするため担当で絞らない）。
+ * その月の Issue を目印か題で探す。開いた人間待ちの一覧に加えて、題の search で閉じた・🙋 を外したものも探す
+ * （開発者ごとに daemon が動いても、月に 1 つにするため担当で絞らない・#4244）。
  * @param {object} def タスクの定義（ログの名前に使う）
  * @param {object} cfg { repo, owner, project, projectId, fields, assignee, now }
  * @param {object} prevState このタスクの前の記録
@@ -490,16 +549,27 @@ async function runSeoMonthly(def, cfg, prevState, log, deps = {}) {
     const nowMs = cfg.now();
     let plan = SEO.seoMonthlyPlan(nowMs, prev);
     if (plan.action === 'create') {
-        try {
-            const open = await io.listOpenIssuesByLabel(cfg.repo, { label: HITL_LABEL }, await io.readToken());
-            plan = SEO.seoMonthlyPlan(nowMs, prev, {
-                openIssue: SEO.findSeoMonthlyIssue(open, plan.month),
-                prevOpenIssue: SEO.findSeoMonthlyIssue(open, SEO.previousMonthKey(plan.month)),
-            });
-        } catch (e) {
-            // 探せなくても作る（月 1 回なので、逃すと次は来月になる）
-            log(`${name}: 開いた Issue を探せませんでした（作ります）: ${sanitizeForSurface(e.message, 200)}`);
+        // 開いた人間待ちの一覧（search の索引の遅れを補う）と、閉じた・🙋 を外したものも含む search の両方で探す（#4244）。
+        // どちらかが落ちても、もう片方で探す。両方とも落ちたら作る（月 1 回なので、逃すと次は来月になる）
+        const candidates = [];
+        const lookups = [
+            ['開いた人間待ちの Issue', async () => io.listOpenIssuesByLabel(cfg.repo, { label: HITL_LABEL }, await io.readToken())],
+            ['題が月次の Issue', async () => io.searchIssuesByTitle(cfg.repo, SEO.SEO_MONTHLY_SEARCH_PHRASE, await io.readToken())],
+        ];
+        let failed = 0;
+        for (const [what, fn] of lookups) {
+            try {
+                candidates.push(...((await fn()) || []));
+            } catch (e) {
+                failed += 1;
+                log(`${name}: ${what}を探せませんでした: ${sanitizeForSurface(e.message, 200)}`);
+            }
         }
+        if (failed === lookups.length) log(`${name}: その月の Issue を探せませんでした（作ります）`);
+        plan = SEO.seoMonthlyPlan(nowMs, prev, {
+            issue: SEO.findSeoMonthlyIssue(candidates, plan.month),
+            prevIssue: SEO.findSeoMonthlyIssue(candidates, SEO.previousMonthKey(plan.month)),
+        });
     }
     let record = plan.record;
     let number = plan.issue;
@@ -739,6 +809,7 @@ module.exports = {
     runTask,
     runBuiltinTask,
     runCredentialExpiryCheck,
+    runJudgmentCheck,
     runSeoMonthly,
     runRecheck,
     runDetachedWorker,
