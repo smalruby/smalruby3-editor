@@ -131,6 +131,17 @@ ${script}</body>
 const gradeLabel = (school, grade) => `${school.gradePrefix}${grade}`;
 const curriculumLabel = (curriculum) => curriculum.map((c) => c.item).join('・');
 
+// The notes of a unit (site.json notes): page-only guidance such as where to rent the robots. They are not
+// part of the unit's versioned contents, so they live in site.json, not in unit.json.
+const unitNotes = (site, u) => (site.notes || []).filter((n) => n.unit === u.name);
+const renderNote = (n) =>
+    `<div class="info" data-note="${esc(n.id)}"><b>${esc(n.title)}</b><span>${esc(n.text)} ${extLink(
+        n.link.href,
+        n.link.text,
+    )}</span></div>`;
+const renderShortNote = (n) =>
+    `<p class="lbl" data-note="${esc(n.id)}">${esc(n.short)} ${extLink(n.link.href, n.link.text)}</p>`;
+
 const loadCatalog = (root) => {
     const index = readJson(root, 'index.json');
     const site = readJson(HERE, 'site.json');
@@ -231,7 +242,9 @@ const renderSchool = ({ index, site, others, units }, school) => {
                     u.hours
                 }時間</span></div><div class="card-body"><p>${esc(u.description)}</p><p class="lbl">学習指導要領: ${esc(
                     curriculumLabel(u.curriculum),
-                )}</p></div><div class="card-foot"><a class="btn text" href="../${
+                )}</p>${unitNotes(site, u)
+                    .map(renderShortNote)
+                    .join('')}</div><div class="card-foot"><a class="btn text" href="../${
                     u.name
                 }/teacher/">単元のページ</a><a class="btn text" href="../${
                     u.name
@@ -318,7 +331,9 @@ const renderTeacher = ({ site }, school, u) => {
         u.version,
     )}</p></div><a class="btn primary" href="../../../" title="エディタを開き、設定の「クラス管理」から課題を作ります">＋ クラス管理でこの単元を課題にする</a></div>
 <p class="lead">${esc(u.description)}</p>
-<div class="tabs" role="tablist"><a class="tab" role="tab" href="#times" aria-controls="times" aria-selected="true">時間ごとの資料</a><a class="tab" role="tab" href="#rubric" aria-controls="rubric" aria-selected="false">評価規準</a><a class="tab" role="tab" href="#share" aria-controls="share" aria-selected="false">生徒に配る</a></div>
+${unitNotes(site, u)
+    .map((n) => `${renderNote(n)}\n`)
+    .join('')}<div class="tabs" role="tablist"><a class="tab" role="tab" href="#times" aria-controls="times" aria-selected="true">時間ごとの資料</a><a class="tab" role="tab" href="#rubric" aria-controls="rubric" aria-selected="false">評価規準</a><a class="tab" role="tab" href="#share" aria-controls="share" aria-selected="false">生徒に配る</a></div>
 <section class="panel" id="times" role="tabpanel"><h2 class="vh">時間ごとの資料</h2>
 <div class="scroll"><table>
 <tr><th scope="col">時間</th><th scope="col">題</th><th scope="col">生徒用</th><th scope="col">先生用</th></tr>
