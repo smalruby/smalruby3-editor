@@ -11,7 +11,9 @@ const read = (file) => fs.readFileSync(path.join(REPO, file), 'utf8');
 
 // <meta name|property="key" content="..."> の content を取り出す
 const metaContent = (html, key) => {
-    const m = html.match(new RegExp(`<meta (?:name|property)="${key.replace(/[.:]/g, '\\$&')}" content="([^"]*)"`));
+    // 正規表現で意味を持つ文字を全部逃がす（CodeQL: Incomplete string escaping）
+    const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const m = html.match(new RegExp(`<meta (?:name|property)="${escaped}" content="([^"]*)"`));
     return m ? m[1] : null;
 };
 const canonicalOf = (html) => {

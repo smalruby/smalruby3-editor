@@ -666,10 +666,11 @@ describe('standard assignments (assignments/)', () => {
             const m = html.match(new RegExp(`<meta (?:name|property)="${name}" content="([^"]*)">`));
             return (
                 m &&
+                // &amp; を最後に戻す（先に戻すと &amp;quot; が " になり、二重に戻してしまう）
                 m[1]
-                    .replace(/&amp;/g, '&')
                     .replace(/&quot;/g, '"')
                     .replace(/&#39;/g, "'")
+                    .replace(/&amp;/g, '&')
             );
         };
         const titleOf = (html) => html.match(/<title>([^<]*)<\/title>/)[1].replace(/&amp;/g, '&');
