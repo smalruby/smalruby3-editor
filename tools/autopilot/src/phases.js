@@ -1787,13 +1787,13 @@ function phaseForItem(item, ctx = {}) {
     if (hasTrackingLabel(item) && item.status === 'In Progress' && item.aiStatus === RELEASE_CHECK_AI_STATUS) {
         return isGateReleased(item, ctx) ? 'release-check' : null;
     }
-    // リリース確認の区切り（#4353）: トラッカーで走る段は release-check だけなので、トラッカーの
-    // Awaiting Continuation は release-check の続き。🙋 が外れたら続きから再開する。続きのファイルが
-    // 読めないときも release-check（トラッカーで implement を走らせない）。ほかのフェーズの続きは null
+    // リリース確認の区切り（#4353・#4446）: トラッカーで走る段は release-check だけなので、トラッカーの
+    // Awaiting Continuation は、continuation ファイルの元のフェーズによらず release-check の続きにする。
+    // 🙋 が外れたら続きから再開する。続きのファイルが読めないときも、分解の前の decompose などが残した
+    // 古い continuation ファイルの phase のときも release-check（トラッカーで implement を起こさず、
+    // null にして出口の無い状態にもしない）
     if (hasTrackingLabel(item) && item.status === 'In Progress' && item.aiStatus === AWAITING_CONTINUATION_STATUS) {
-        if (!isGateReleased(item, ctx)) return null;
-        const resumed = ctx.continuation && ctx.continuation.phase;
-        return !resumed || resumed === 'release-check' ? 'release-check' : null;
+        return isGateReleased(item, ctx) ? 'release-check' : null;
     }
     // 🧭 tracking ラベル付き = 分解済みの親トラッカー。作業 item ではないので何もしない
     // （完了は closed-reconcile が拾う）。Kind=EPIC でも未分解なら decompose 対象なので
@@ -5829,7 +5829,7 @@ function planDelegate(item, opts = {}) {
     if (hasTrackingLabel(item) && status === 'In Progress' && item.aiStatus === RELEASE_CHECK_AI_STATUS) {
         return { ok: true, status: 200, action: 'release', intents: [], nextPhase: 'release-check' };
     }
-    // リリース確認の区切りのあと（#4353）: 🙋 を外すと release-check が続きから再開する（phaseForItem と同じ条件）
+    // リリース確認の区切りのあと（#4353・#4446）: 🙋 を外すと release-check が続きから再開する（phaseForItem と同じ条件）
     if (hasTrackingLabel(item) && status === 'In Progress' && item.aiStatus === AWAITING_CONTINUATION_STATUS) {
         return { ok: true, status: 200, action: 'release', intents: [], nextPhase: 'release-check' };
     }

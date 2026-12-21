@@ -74,30 +74,46 @@ topic → develop の PR に人間が直接書いたレビュー・コメント�
   topic の無い EPIC の topic ブランチ（develop から作るだけ。2. の 2.・#3003）だけ。
 - 判断の純粋関数は `tools/autopilot/src/release-check.js`。目印の形はそこに合わせる。
 
-## 続きからの再開と区切り（時間契約・#4353）
+## 0a. 続きからの再開と区切り（時間契約・#4353・#4446）
 
 **最初に、続きのファイル `tmp/autopilot-continuation-$AUTOPILOT_ISSUE.md` があるかを見る。** あれば前の run が区切りで止まったので、
 先に読み、「完了済み」に書いた観点・確認・作った sub-issue・書いたコメントを**繰り返さない**（目印付きのコメントと sub-issue は
 GitHub にもう書いてある。0. で読み直して、二重に書かないことを確かめる）。「残タスク」と「次の一手」から続ける。
 続きのファイルが無ければ、いつもどおり 0. から始める。
 
-このフェーズの**実行上限は約60分**（soft-limit 52分）。soft-limit を過ぎると runner が「⏰ 残り約8分 …」の信号を 1 回だけ送る。
+- **確かめ直さない**: 完了済みの観点は、`tmp/release-check-ai-answer-$AUTOPILOT_ISSUE.json`（途中の結果）に入っている判定を使う。
+  使うのは、そのファイルの `round` が続きのファイルに書いた round と同じで、`status` が `"draft"` のときだけ。
+  round が違う・`"submitted"` のファイルは前の round の結果なので使わない（同じ `R1` などの ID で、前の round の判定を使い回してしまう）。
+  0. で段（`releaseCheckMode`）を決め直すのは同じ（コメントは前の run のあとに増えているかもしれない）。
+- **topic の head が変わっていたら**（続きのファイルに書いた head の SHA と、いまの PR の head が違う）、
+  そのあいだの差分（`git diff <前の SHA> <いまの SHA> --stat`）で動きが変わりうる観点だけを確かめ直す。ほかは途中の結果を使う。
+- 途中の結果がもう結果のコメントになっている（同じ round の AI の結果のコメントがある）なら、1.5 の 4. は済んでいる。2. から続ける。
+
+このフェーズの**実行上限は約60分**（soft-limit 52分）。1.5 の確かめ（観点が 20 件を超える・ログインが要る）は長く、soft-limit に届きやすい。
+soft-limit を過ぎると runner が「⏰ 残り約8分 …」の信号を 1 回だけ送る。
 受け取ったら（または自分で残りが僅かと判断したら）、新しい大きな作業（次の観点の確認・プレビューの通しの操作）を始めず、
 安全な区切りで止まる。最後まで済ませられる見込みがあれば、そのまま終えてよい（区切りは強制ではない）。
+
+- 安全な区切り: 1.5 の 3. で、**観点 1 つを確かめ終え、その判定を `tmp/release-check-ai-answer-$AUTOPILOT_ISSUE.json` に足したとき**
+  （確かめた観点ごとに、このファイルへ書き足していく。`status` は `"draft"` のままにし、全部確かめてから `"submitted"` にして 4. へ進む）。
+  1.5 の 4.（結果のコメント）・2. の sub-issue 作成の途中では止まらない（どちらも冪等だが、途中で止めると人間が読みにくい）。
 
 区切りで止まるときは（形の正は `docs/autopilot/autonomous-contract.md` §2.5。implement・address-review と同じ）:
 
 1. 書きかけのコメント・sub-issue があれば、書き終えるか、書かずに「残タスク」へ回す（半分だけ書いたものを残さない）。
+   起動したブラウザ・dev server を止める（`tools/autopilot/bin/cleanup-leftovers`。dev server は `autopilot-verify.md` の「dev server の起動と停止」の形で止める）。
 2. `tmp/autopilot-continuation-$AUTOPILOT_ISSUE.md` を次の形で書く（既にあれば `iteration` を前回 +1 にする）。
    このフェーズはコミットしない（`tmp/` は git の外。worktree に残り、次の run と daemon が読む）。
 
    ```
    <!-- autopilot-continuation issue=<N> phase=release-check iteration=<1 から> -->
    ## 完了済み
-   - round <R> の観点のコメントを書いた / R1〜R3 を確かめた（OK 2・NG 1）/ #<sub-issue> を作った など
+   - round <R> の観点 R1〜R12 を確かめた（途中の結果は tmp/release-check-ai-answer-<N>.json）/ #<sub-issue> を作った など
+   - topic の head: <SHA>
+   - 確認ページ: <URL>（作った・更新したとき）
 
    ## 残タスク
-   - R4〜R6 を確かめる / 結果のコメントを書く など
+   - R13〜R26 を確かめる / 結果のコメントを書き、NG を sub-issue にする（2.）など
 
    ## 次の一手
    round <R> の <段（collect / verify / result）> の続き。<何から始めるか>
@@ -106,7 +122,8 @@ GitHub にもう書いてある。0. で読み直して、二重に書かない�
    はい: <理由>
    ```
 
-3. 区切りの結果を返す（daemon は 🙋 を付けずに、続きから release-check をもう一度始める。続けて区切った回数が上限を超えると Blocked）:
+3. 区切りの結果を返す（`nextStatus` は書かない。daemon は 🙋 を付けずに、続きから release-check をもう一度始める・state-machine の #22b。
+   続けて区切った回数が上限を超えると Blocked）:
 
    ```bash
    cat > "$AUTOPILOT_RESULT_FILE" <<EOF
@@ -120,11 +137,11 @@ GitHub にもう書いてある。0. で読み直して、二重に書かない�
    この run で確認ページを作った・更新した、またはプレビューの URL が分かったときは、同じ結果に
    `"artifactUrl":"<確認ページの URL>","round":<R>` と `"previewUrl":"<プレビューの URL>"` も足す
    （daemon は release-check の結果なら signal によらず覚え、次の run の `AUTOPILOT_ARTIFACT_URL` に渡す。
-   書かないと、続きの run が確認ページをもう 1 つ作ってしまう）。続きのファイルの「完了済み」にも URL を書く。
+   書かないと、続きの run が確認ページをもう 1 つ作ってしまう）。
 
-**区切らずに終えるとき**（`AUTOPILOT_DONE` / 人間の番の `AUTOPILOT_HITL` / `AUTOPILOT_ERROR`）は、結果ファイルを書く前に
+**区切らずに終えるとき**（`AUTOPILOT_DONE` / プレビュー待ちなどの人間の番の `AUTOPILOT_HITL` / `AUTOPILOT_ERROR`）は、結果ファイルを書く前に
 続きのファイルを消す（`rm -f tmp/autopilot-continuation-$AUTOPILOT_ISSUE.md`）。残すと、次の round の区切りで古い続きを読み、
-区切った回数も前の round から数えてしまう。
+区切った回数も前の round から数えて、反復上限（3 回）に早く届いて Blocked になる。
 
 ## 0. どちらの段かを決める
 
@@ -451,6 +468,9 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    topic も PR も無い EPIC（子が develop へ直接入った）の round 1 は、ローカルの dev server で確かめてよい
    （手順は `autopilot-verify.md` の「dev server の起動と停止」。起動したものは必ず止める）。
 3. **確かめる**: 観点ごとに「開く・する・OK」のとおりに画面を動かし、OK の条件に当たる値（文言・状態・数）を DOM から読んで判定する。
+   - **観点を 1 つ確かめるごとに、判定を `tmp/release-check-ai-answer-$N.json` に書き足す**（0a の安全な区切り）。書き始めるとき、
+     ファイルが無い・`round` がこの round と違う・`status` が `"submitted"` なら、
+     `{"schema":1,"round":<この round>,"status":"draft","results":[],"decisions":[],"comment":""}` で作り直す（前の round の結果に足さない）。
    - 道具は **headless の Playwright だけ**（Playwright MCP・ホストの Chrome は使わない）。1 つの画面なら
      `tools/autopilot/bin/pw-check`、操作が続くなら `tmp/release-check-verify-$N.js` に Playwright のスクリプトを書いて `node` で流す
      （`require('playwright')` は monorepo の node_modules から解ける。1 つのブラウザで通し、終わったら閉じる）。
@@ -473,7 +493,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      `note` の先頭に「相談: 」と書いて案を並べる。2. でその sub-issue を作り、結果の `followUps` の `mode:"ask"` で人間に質問を出す
      （モックアップが要るものは `.claude/rules/ui-mockup-first.md`）。答えを待つあいだも、ほかの直しは進める。
    - **状態の表**（1. の 3.5）の組み合わせを全部開いて確かめる。直したところの周りの状態（同じ画面の、ほかの組み合わせ）も見る。
-4. **結果を書く**: 確認ページの答えと同じ形のファイルを作り、AI の結果としてトラッカーに書く:
+4. **結果を書く**: 確認ページの答えと同じ形のファイルを作り、AI の結果としてトラッカーに書く
+   （3. で観点ごとに書き足してきたこの round の `"draft"` のファイル（0a）を、作り直さずに `status` を `"submitted"` にして使う）:
 
    ```bash
    cat > tmp/release-check-ai-answer-$N.json <<'EOF2'
