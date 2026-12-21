@@ -56,7 +56,7 @@ CommandRow.propTypes = {
     onInsert: PropTypes.func.isRequired,
 };
 
-const CommandList = ({ language, overlay, showNames, note, onInsert, onClose }) => {
+const CommandList = ({ language, overlay, showNames, note, onInsert }) => {
     const intl = useIntl();
     const [query, setQuery] = useState('');
     const groups = useMemo(() => filterCommands(language, query), [language, query]);
@@ -69,18 +69,8 @@ const CommandList = ({ language, overlay, showNames, note, onInsert, onClose }) 
             aria-label={intl.formatMessage(messages.title)}
         >
             <div className={styles.head}>
+                {/* No close button: the switch of the toolbar opens and closes the list, also as a drawer */}
                 <span className={styles.title}>{intl.formatMessage(messages.title)}</span>
-                {overlay && (
-                    <button
-                        type="button"
-                        className={styles.close}
-                        data-testid="command-list-close"
-                        aria-label={intl.formatMessage(messages.close)}
-                        onClick={onClose}
-                    >
-                        {'◀'}
-                    </button>
-                )}
             </div>
             <input
                 className={styles.search}
@@ -142,7 +132,6 @@ CommandList.propTypes = {
     // A word under the commands (a lesson tells it shows only the commands of the challenge)
     note: PropTypes.string,
     onInsert: PropTypes.func.isRequired,
-    onClose: PropTypes.func,
 };
 
 export default CommandList;

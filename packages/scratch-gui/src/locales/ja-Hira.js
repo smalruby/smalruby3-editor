@@ -3104,7 +3104,6 @@ export default {
     'gui.rubyToolbar.commandList': 'めいれいいちらん',
     'gui.rubyToolbar.commandListTitle': 'エディタのひだりにめいれいのいちらんをだす',
     'gui.commandList.title': 'めいれいいちらん',
-    'gui.commandList.close': 'めいれいいちらんをとじる',
     'gui.commandList.search': 'めいれいをさがす（れい: くりかえす、ひょうじ）',
     'gui.commandList.empty': 'あうめいれいがありません。ほかのことばでさがしてください。',
     'gui.commandList.statement': 'ぶん',
