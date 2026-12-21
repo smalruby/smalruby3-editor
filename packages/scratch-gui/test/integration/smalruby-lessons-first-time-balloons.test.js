@@ -36,7 +36,8 @@ describe('Smalruby Lessons: first-time balloons in lesson mode', () => {
         // 走るので、1 回目に閉じたウェルカムバルーンの記録が残っていると、再試行は最初の吹き出しの
         // 確認で落ちて 1 回目の本当の失敗の理由が隠れる (#1505)
         await loadUri(`${uri}?no_beforeunload=1&locale=ja`);
-        await driver.executeScript('localStorage.clear()');
+        // 授業の時間はウェルカムバルーンを出さないので、走る時刻によらないよう授業の時間を無くす
+        await driver.executeScript("localStorage.clear(); localStorage.setItem('smalruby:classHours', 'off')");
         await loadUri(`${uri}?no_beforeunload=1&locale=ja`);
         await driver.manage().window().setRect({ width: 1300, height: 600 });
         await waitForLoadingFinished();

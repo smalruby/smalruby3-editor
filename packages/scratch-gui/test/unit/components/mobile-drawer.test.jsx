@@ -3,7 +3,7 @@ import '@testing-library/jest-dom';
 import { fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
-import { MobileDrawerComponent } from '../../../src/components/mobile-drawer/mobile-drawer.jsx';
+import { MobileDrawerComponent, mapStateToProps } from '../../../src/components/mobile-drawer/mobile-drawer.jsx';
 
 // SB3Downloader と TurboMode は connect されたコンテナで、テスト時に
 // Redux Provider 無しで描画すると store エラーになる。render-prop の wrapper として
@@ -15,6 +15,12 @@ const mockSb3DownloadSpy = jest.fn();
 jest.mock('../../../src/containers/sb3-downloader.jsx', () => ({
     __esModule: true,
     default: ({ children }) => children('', mockSb3DownloadSpy),
+}));
+
+// 保存先（パソコンのファイルにつながっているか）は、テストごとに切りかえる
+const mockHasComputerFile = { value: false };
+jest.mock('../../../src/lib/save-target', () => ({
+    getSaveTargetController: () => ({ hasComputerFile: () => mockHasComputerFile.value }),
 }));
 
 const mockTurboToggleSpy = jest.fn();
@@ -39,6 +45,22 @@ jest.mock('../../../src/components/classroom-modal/classroom-menu-submit-button.
         mockSubmitButtonProps.push(props);
         return <button data-testid="classroom-menu-submit" type="button" onClick={props.onAfterClick} />;
     },
+}));
+
+// ドライブにコピーを保存するダイアログ（#3762）は、受け取った props を見るスタブにする。
+jest.mock('../../../src/components/google-drive-save-dialog/google-drive-save-dialog.jsx', () => ({
+    __esModule: true,
+    default: (props) =>
+        props.isVisible ? (
+            <div data-testid="google-drive-save-dialog" data-default-filename={props.defaultFilename}>
+                <button data-testid="google-drive-save-dialog-cancel" type="button" onClick={props.onCancel} />
+                <button
+                    data-testid="google-drive-save-dialog-save"
+                    type="button"
+                    onClick={() => props.onSave('copy.sb3', null)}
+                />
+            </div>
+        ) : null,
 }));
 
 const fakeIntl = {
@@ -68,6 +90,10 @@ const baseProps = () => ({
     onOpenWelcomeModal: jest.fn(),
     onOpenLessonsLibrary: jest.fn(),
     onReportBug: jest.fn(),
+    handyFeatures: false,
+    handyFeaturesLocked: false,
+    onToggleHandyFeatures: jest.fn(),
+    onResetDisplay: jest.fn(),
     intl: fakeIntl,
 });
 
@@ -87,6 +113,7 @@ describe('MobileDrawer', () => {
     beforeEach(() => {
         isClassroomConfigured.mockReturnValue(false);
         mockSb3DownloadSpy.mockClear();
+        mockHasComputerFile.value = false;
         mockTurboToggleSpy.mockClear();
         mockTurboState.value = false;
     });
@@ -162,16 +189,28 @@ describe('MobileDrawer', () => {
         });
     });
 
-    describe('File > Save / Save As (context-sensitive)', () => {
-        test('Save: when not Drive file, calls SB3 downloader (download to device)', () => {
+    // 「保存」は PC の「直ちに保存」・Ctrl+S と同じ、「名前をつけて保存」は新しいファイルに保存（#3743）
+    describe('File > Save / Save As (same as the PC menu)', () => {
+        test('Save: when connected to a computer file, overwrites it like "Save directly"', () => {
+            mockHasComputerFile.value = true;
             const { getByTestId, props } = renderWithIntl({ isGoogleDriveFile: false });
             fireEvent.click(getByTestId('mobile-drawer-save'));
             expect(mockSb3DownloadSpy).toHaveBeenCalledTimes(1);
+            expect(mockSb3DownloadSpy).toHaveBeenCalledWith({ overwrite: true });
             expect(props.onSaveDirectlyToGoogleDrive).not.toHaveBeenCalled();
             expect(props.onClose).toHaveBeenCalledTimes(1);
         });
 
-        test('Save: when Drive file, calls onSaveDirectlyToGoogleDrive', () => {
+        test('Save: when connected to nothing, saves like "Save to your computer"', () => {
+            const { getByTestId, props } = renderWithIntl({ isGoogleDriveFile: false });
+            fireEvent.click(getByTestId('mobile-drawer-save'));
+            // overwrite でも、つながっていなければ保存先を選ぶ画面（無い環境はダウンロード）になる
+            expect(mockSb3DownloadSpy).toHaveBeenCalledWith({ overwrite: true });
+            expect(props.onSaveDirectlyToGoogleDrive).not.toHaveBeenCalled();
+            expect(props.onClose).toHaveBeenCalledTimes(1);
+        });
+
+        test('Save: when connected to a Google Drive file, saves directly to Google Drive', () => {
             const { getByTestId, props } = renderWithIntl({ isGoogleDriveFile: true });
             fireEvent.click(getByTestId('mobile-drawer-save'));
             expect(props.onSaveDirectlyToGoogleDrive).toHaveBeenCalledWith(true);
@@ -179,18 +218,63 @@ describe('MobileDrawer', () => {
             expect(props.onClose).toHaveBeenCalledTimes(1);
         });
 
-        test('Save As: when not Drive file, calls SB3 downloader', () => {
+        test('Save As: when connected to a computer file, asks for a new file (not overwrite)', () => {
+            mockHasComputerFile.value = true;
             const { getByTestId, props } = renderWithIntl({ isGoogleDriveFile: false });
             fireEvent.click(getByTestId('mobile-drawer-save-as'));
             expect(mockSb3DownloadSpy).toHaveBeenCalledTimes(1);
+            expect(mockSb3DownloadSpy).toHaveBeenCalledWith();
+            expect(props.onStartSavingToGoogleDrive).not.toHaveBeenCalled();
+            expect(props.onClose).toHaveBeenCalledTimes(1);
+        });
+
+        test('Save As: when connected to nothing, saves like "Save to your computer"', () => {
+            const { getByTestId, props } = renderWithIntl({ isGoogleDriveFile: false });
+            fireEvent.click(getByTestId('mobile-drawer-save-as'));
+            expect(mockSb3DownloadSpy).toHaveBeenCalledWith();
             expect(props.onStartSavingToGoogleDrive).not.toHaveBeenCalled();
         });
 
-        test('Save As: when Drive file, calls onStartSavingToGoogleDrive', () => {
+        test('Save As: when connected to a Google Drive file, saves a copy to Google Drive', () => {
             const { getByTestId, props } = renderWithIntl({ isGoogleDriveFile: true });
             fireEvent.click(getByTestId('mobile-drawer-save-as'));
             expect(props.onStartSavingToGoogleDrive).toHaveBeenCalledTimes(1);
             expect(mockSb3DownloadSpy).not.toHaveBeenCalled();
+            expect(props.onClose).toHaveBeenCalledTimes(1);
+        });
+
+        test('Save As (Google Drive): shows the copy dialog even after the drawer closes (#3762)', () => {
+            const props = { ...baseProps(), open: false, googleDriveSaveDialogVisible: true };
+            props.projectFilename = 'my-project.sb3';
+            props.onCancelGoogleDriveSave = jest.fn();
+            props.onSaveToGoogleDrive = jest.fn();
+            const { getByTestId } = renderWithIntl(props);
+            const dialog = getByTestId('google-drive-save-dialog');
+            expect(dialog).toHaveAttribute('data-default-filename', 'my-project.sb3');
+            fireEvent.click(getByTestId('google-drive-save-dialog-save'));
+            expect(props.onSaveToGoogleDrive).toHaveBeenCalledWith('copy.sb3', null);
+            fireEvent.click(getByTestId('google-drive-save-dialog-cancel'));
+            expect(props.onCancelGoogleDriveSave).toHaveBeenCalledTimes(1);
+        });
+
+        test('Save As (Google Drive): no copy dialog until asked', () => {
+            const { queryByTestId } = renderWithIntl({ isGoogleDriveFile: true });
+            expect(queryByTestId('google-drive-save-dialog')).toBeNull();
+        });
+
+        test('reads the Google Drive connection from googleDriveFile.isGoogleDriveFile', () => {
+            const state = (googleDriveFile) => ({
+                locales: { locale: 'en' },
+                scratchGui: { settings: { rubyVersion: '2' }, googleDriveFile, lessonMode: {}, vm: null },
+            });
+            expect(
+                mapStateToProps(state({ fileId: 'f1', fileName: 'a.sb3', folderId: null, isGoogleDriveFile: true }))
+                    .isGoogleDriveFile,
+            ).toBe(true);
+            expect(
+                mapStateToProps(state({ fileId: null, fileName: null, folderId: null, isGoogleDriveFile: false }))
+                    .isGoogleDriveFile,
+            ).toBe(false);
         });
     });
 
@@ -357,11 +441,136 @@ describe('MobileDrawer', () => {
             }
         });
 
+        describe('the handy features and putting the look back (same as the PC settings menu)', () => {
+            const openSettings = (props) => {
+                const r = renderWithIntl(props);
+                fireEvent.click(r.getByTestId('mobile-drawer-toggle-settings'));
+                return r;
+            };
+
+            test('are inside settings, not before it is opened', () => {
+                const { queryByTestId } = renderWithIntl();
+                expect(queryByTestId('mobile-drawer-handy-features')).toBeNull();
+                expect(queryByTestId('mobile-drawer-reset-display')).toBeNull();
+            });
+
+            test('turns the handy features on and closes the drawer', () => {
+                const { getByTestId, props } = openSettings({ handyFeatures: false });
+                const item = getByTestId('mobile-drawer-handy-features');
+                expect(item).toHaveAttribute('aria-pressed', 'false');
+                fireEvent.click(item);
+                expect(props.onToggleHandyFeatures).toHaveBeenCalledWith(true);
+                expect(props.onClose).toHaveBeenCalledTimes(1);
+            });
+
+            test('shows a check and turns them off when they are on', () => {
+                const { getByTestId, props } = openSettings({ handyFeatures: true });
+                const item = getByTestId('mobile-drawer-handy-features');
+                expect(item).toHaveAttribute('aria-pressed', 'true');
+                expect(item).toHaveTextContent('✓');
+                fireEvent.click(item);
+                expect(props.onToggleHandyFeatures).toHaveBeenCalledWith(false);
+            });
+
+            test('cannot be turned off while the backpack has something in it', () => {
+                const { getByTestId, props } = openSettings({ handyFeatures: true, handyFeaturesLocked: true });
+                const item = getByTestId('mobile-drawer-handy-features');
+                expect(item).toHaveAttribute('aria-disabled', 'true');
+                expect(item).toHaveAttribute(
+                    'title',
+                    'You cannot turn this off while the backpack has something in it.',
+                );
+                fireEvent.click(item);
+                expect(props.onToggleHandyFeatures).not.toHaveBeenCalled();
+                expect(props.onClose).not.toHaveBeenCalled();
+            });
+
+            test('puts the look back after asking', () => {
+                const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
+                try {
+                    const { getByTestId, props } = openSettings();
+                    fireEvent.click(getByTestId('mobile-drawer-reset-display'));
+                    expect(confirmSpy).toHaveBeenCalledTimes(1);
+                    expect(props.onResetDisplay).toHaveBeenCalledTimes(1);
+                    expect(props.onClose).toHaveBeenCalledTimes(1);
+                } finally {
+                    confirmSpy.mockRestore();
+                }
+            });
+
+            test('keeps the look when the answer is no', () => {
+                const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(false);
+                try {
+                    const { getByTestId, props } = openSettings();
+                    fireEvent.click(getByTestId('mobile-drawer-reset-display'));
+                    expect(props.onResetDisplay).not.toHaveBeenCalled();
+                } finally {
+                    confirmSpy.mockRestore();
+                }
+            });
+
+            test('greys out putting the look back while the backpack has something in it', () => {
+                const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
+                try {
+                    const { getByTestId, props } = openSettings({ handyFeatures: true, handyFeaturesLocked: true });
+                    const item = getByTestId('mobile-drawer-reset-display');
+                    expect(item).toHaveAttribute('aria-disabled', 'true');
+                    expect(item).toHaveAttribute(
+                        'title',
+                        'You cannot put the look back while the backpack has something in it.',
+                    );
+                    fireEvent.click(item);
+                    expect(confirmSpy).not.toHaveBeenCalled();
+                    expect(props.onResetDisplay).not.toHaveBeenCalled();
+                    expect(props.onClose).not.toHaveBeenCalled();
+                } finally {
+                    confirmSpy.mockRestore();
+                }
+            });
+
+            test('reads the switch and the lock from the same state as the PC settings menu', () => {
+                const state = {
+                    locales: { locale: 'en', messagesByLocale: { en: {} } },
+                    scratchGui: {
+                        settings: { rubyVersion: '2' },
+                        googleDriveFile: null,
+                        lessonMode: {},
+                        vm: null,
+                        textbookLayout: { handyFeatures: true, backpackHasContents: true },
+                    },
+                };
+                const props = mapStateToProps(state);
+                expect(props.handyFeatures).toBe(true);
+                expect(props.handyFeaturesLocked).toBe(true);
+            });
+        });
+
         test('classroom management is hidden when classroom not configured (even inside settings)', () => {
             isClassroomConfigured.mockReturnValue(false);
             const { getByTestId, queryByTestId } = renderWithIntl();
             fireEvent.click(getByTestId('mobile-drawer-toggle-settings'));
             expect(queryByTestId('mobile-drawer-classroom-management')).toBeNull();
+        });
+
+        test('lists the settings in the same order as the PC settings menu, with the class management last', () => {
+            isClassroomConfigured.mockReturnValue(true);
+            const { getByTestId } = renderWithIntl();
+            const toggle = getByTestId('mobile-drawer-toggle-settings');
+            fireEvent.click(toggle);
+            const ids = [];
+            let li = toggle.closest('li').nextElementSibling;
+            while (li && !li.querySelector('[data-testid="mobile-drawer-lessons"]')) {
+                const item = li.querySelector('[data-testid]');
+                if (item) ids.push(item.dataset.testid.replace('mobile-drawer-', ''));
+                li = li.nextElementSibling;
+            }
+            expect(ids).toEqual([
+                'toggle-settings-language',
+                'handy-features',
+                'reset-display',
+                'toggle-settings-ruby',
+                'classroom-management',
+            ]);
         });
 
         test('classroom management is shown inside settings when configured', () => {

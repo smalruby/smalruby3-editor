@@ -13,6 +13,7 @@ import styles from './classroom-modal.css';
 import ClassroomStatusIcon from './classroom-status-icon.jsx';
 import ErrorDisplay from './error-display.jsx';
 import KickRequestConfirmDialog from './kick-request-confirm-dialog.jsx';
+import StudentMainButton from './student-main-button.jsx';
 import partStyles from './student-screen-parts.css';
 import StudentTextLink from './student-text-link.jsx';
 
@@ -219,23 +220,12 @@ const StudentSeatSelector = ({
                                 />
                             </div>
                         </div>
+                        {/* 主ボタンは横幅いっぱい、「選び直す」は下の導線の行の左（#3864）。
+                            「選び直す」は小さなリンク: 主ボタンと同じ重さに見せない */}
                         <div className={styles.seatConfirmButtons}>
-                            {/* 「選び直す」は小さなリンク: 主ボタンと同じ重さに見せない */}
-                            <StudentTextLink
-                                dataTestId="classroom-seat-reselect"
-                                disabled={isLoading}
-                                onClick={handleReselect}
-                            >
-                                <FormattedMessage
-                                    defaultMessage="Choose again"
-                                    description="Button on the seat confirmation that goes back to the seat buttons"
-                                    id="gui.classroom.studentSeat.reselect"
-                                />
-                            </StudentTextLink>
-                            <ClassroomButton
+                            <StudentMainButton
                                 dataTestId="classroom-confirm-seat"
                                 disabled={isLoading}
-                                variant="primary"
                                 onClick={onConfirmJoin}
                             >
                                 <FormattedMessage
@@ -243,7 +233,20 @@ const StudentSeatSelector = ({
                                     description="Confirm join button"
                                     id="gui.classroom.studentSeat.join"
                                 />
-                            </ClassroomButton>
+                            </StudentMainButton>
+                            <div className={partStyles.welcomeLinks}>
+                                <StudentTextLink
+                                    dataTestId="classroom-seat-reselect"
+                                    disabled={isLoading}
+                                    onClick={handleReselect}
+                                >
+                                    <FormattedMessage
+                                        defaultMessage="Choose again"
+                                        description="Button on the seat confirmation that goes back to the seat buttons"
+                                        id="gui.classroom.studentSeat.reselect"
+                                    />
+                                </StudentTextLink>
+                            </div>
                         </div>
                     </div>
                 ) : (

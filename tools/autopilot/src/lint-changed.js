@@ -27,6 +27,9 @@ const HOSTING_TEST_RE = /^scripts\/(hosting\/|precompress-assets)/;
 // ファイル）の scripts を変えずに済むよう、ここから node --test を直接呼ぶ
 const GIT_HOOKS_TEST_RE = /^(\.githooks\/|\.husky\/|scripts\/githooks[.-])/;
 const GIT_HOOKS_TESTS = ['scripts/githooks.test.mjs'];
+// 重なり順（z-index）の直書きの検査（#3781）。scratch-gui の CSS・トークン・検査・ホワイトリストを
+// 変えたときだけ、scratch-gui の `lint:z-index`（検査のテストと検査）を流す
+const Z_INDEX_CHECK_RE = /^packages\/scratch-gui\/(src\/.*\.css|scripts\/check-z-index|\.prettierignore$)/;
 
 /**
  * ファイルが属するパッケージのディレクトリ。パッケージの外なら null。
@@ -170,7 +173,7 @@ function packageCommands(dir, files, info) {
 }
 
 /**
- * リポジトリ root で流すコマンド。秘密の検査と `.claude/rules` の paths の検査は軽いのでいつも流す
+ * リポジトリ root で流すコマンド（z-index の検査だけは scratch-gui で流す）。秘密の検査と `.claude/rules` の paths の検査は軽いのでいつも流す
  * （paths の検査は、ルールの見本にしたファイルを動かしたときにも落ちる）。hosting のテストと、
  * コミットのフックのテストは、その対象を変えたときだけ流す。
  * @param {string[]} files 変えたファイル（root からの相対パス・全部）
@@ -186,6 +189,9 @@ function rootCommands(files) {
     }
     if (files.some(f => GIT_HOOKS_TEST_RE.test(f))) {
         cmds.push({ cwd: '.', args: ['node', '--test', ...GIT_HOOKS_TESTS] });
+    }
+    if (files.some(f => Z_INDEX_CHECK_RE.test(f))) {
+        cmds.push({ cwd: 'packages/scratch-gui', args: ['npm', 'run', 'lint:z-index'] });
     }
     return cmds;
 }

@@ -228,6 +228,8 @@ const blockText = (block, blocks, definitions, depth = 0) => {
         // The flag of 「(旗) が押されたとき」 is the only picture that says something.
         if (arg.type === 'field_image') return /green-flag/.test(arg.src || '') ? '🏁' : '';
         if (arg.type === 'input_statement' || arg.type === 'input_dummy') return '';
+        // The line after the icon of an extension block says nothing either.
+        if (arg.type === 'field_vertical_separator') return '';
         if (typeof arg.type === 'string' && arg.type.startsWith('field_')) {
             return `[${optionLabel(arg, fieldOf(arg.name))}]`;
         }

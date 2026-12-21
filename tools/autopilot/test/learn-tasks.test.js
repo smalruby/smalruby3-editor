@@ -200,3 +200,279 @@ test('タスク: 組み込みの credential-expiry は worker を起こさず、
     assert.deepEqual(io, [['list']]);
     assert.deepEqual(LT.loadTaskState(root)['credential-expiry-check'].credentialAlert, { issue: 90, stage: 'week', ids: ['bot-key'] });
 });
+
+test('タスク: 組み込みの judgment-check は、台帳がたまったら確かめの Issue と質問を 1 度だけ出し、聞いた印を残す（#4281）', async () => {
+    const { root, cfg, deps, calls } = setup();
+    Object.assign(cfg, { owner: 'o', project: 4, projectId: 'P', fields: {}, assignee: 'alice' });
+    fs.mkdirSync(path.join(root, 'tools/autopilot'), { recursive: true });
+    fs.writeFileSync(path.join(root, LT.TASKS_REPO_FILE), JSON.stringify({ tasks: [
+        { id: 'judgment-check', title: '迷った判断', builtin: 'judgment-check', schedule: { type: 'once' } },
+    ] }));
+    const Jio = require('../src/judgment-ledger-io');
+    for (const ref of ['Q1', 'Q2', 'Q3']) {
+        Jio.addJudgment(root, { kind: 'unsure', area: 'scratch-gui', category: 'wording', title: `札 ${ref}`, pr: 5, ref }, 1);
+    }
+    const io = [];
+    let open = true;
+    deps.io = {
+        botToken: async () => 'bot', readToken: async () => 'read',
+        createIssue: async (repo, issue) => { io.push(['create', issue.labels, issue.assignees, issue.body.split('\n')[0]]); return 88; },
+        addIssue: async (...a) => { io.push(['addIssue', a[3]]); return 'ITEM'; },
+        applyIntents: async (ctx, itemId, intents) => { io.push(['intents', intents.map((i) => `${i.field}=${i.value}`)]); },
+        getIssueMeta: async () => ({ state: open ? 'OPEN' : 'CLOSED' }),
+    };
+    deps.recordQuestions = async (n, r) => { io.push(['questions', n, r.questions.length, r.signal]); };
+    const state = {};
+    await LT.applyDueTasks(cfg, state, log, deps);
+    assert.ok(!calls.some((c) => c[0] === 'runPhase'));
+    assert.deepEqual(io, [
+        ['create', ['🙋 HITL'], ['alice'], '<!-- autopilot-judgment-check keys=scratch-gui/wording -->'],
+        ['addIssue', 88],
+        ['intents', ['Status=Sprint Backlog', 'Kind=Issue']],
+        ['questions', 88, 1, 'hitl'],
+    ]);
+    const st = LT.loadTaskState(root)['judgment-check'];
+    assert.deepEqual(st.judgmentCheck, { issue: 88, keys: ['scratch-gui/wording'] });
+    assert.equal(Jio.readJudgments(root).filter((e) => e.type === 'asked').length, 1);
+    // 開いているあいだも、聞いた印のあとも、もう出さない
+    io.length = 0;
+    await LT.runTask(LT.loadTasks(root).tasks[0], 'forced', cfg, state, log, deps);
+    open = false;
+    await LT.runTask(LT.loadTasks(root).tasks[0], 'forced', cfg, state, log, deps);
+    assert.deepEqual(io, []);
+});
+
+test('タスク: 組み込みの seo-monthly は worker を起こさず、その月の人間待ちの Issue を 1 度だけ作る', async () => {
+    const { root, cfg, deps, calls, setNow } = setup();
+    const S = require('../src/seo-monthly');
+    const P = require('../src/phases');
+    Object.assign(cfg, { owner: 'o', project: 4, projectId: 'P', fields: {}, assignee: 'alice' });
+    fs.mkdirSync(path.join(root, 'tools/autopilot'), { recursive: true });
+    fs.writeFileSync(path.join(root, LT.TASKS_REPO_FILE), JSON.stringify({ tasks: [
+        { id: 'seo-monthly', title: 'SEO の月次', builtin: 'seo-monthly', schedule: { type: 'once' } },
+    ] }));
+    setNow(Date.parse('2026-12-31T15:00:00Z')); // 2027-01-01 0:00 JST
+    const io = [];
+    let listed = [{ number: 4300, firstLine: S.seoMonthlyMarker('2026-12'), title: S.seoMonthlyTitle('2026-12'),
+        user: { login: P.getAutopilotBot().login, type: 'Bot' } }];
+    let nextNumber = 4400;
+    deps.io = {
+        botToken: async () => 'bot', readToken: async () => 'read',
+        createIssue: async (repo, issue) => { io.push(['create', issue.title, issue.labels, issue.assignees, issue.body]); return nextNumber; },
+        addIssue: async (...a) => { io.push(['addIssue', a[3]]); return 'ITEM'; },
+        applyIntents: async (ctx, itemId, intents) => { io.push(['intents', itemId, intents.map((i) => `${i.field}=${i.value}`)]); },
+        listOpenIssuesByLabel: async (repo, q) => { io.push(['list', q.label, q.assignee]); return listed; },
+        searchIssuesByTitle: async () => [],
+    };
+    const state = {};
+    await LT.applyDueTasks(cfg, state, log, deps);
+    assert.ok(!calls.some((c) => c[0] === 'runPhase'));
+    assert.deepEqual(io.map((x) => x.slice(0, 4)), [
+        ['list', '🙋 HITL', undefined],
+        ['create', 'chore(seo): SEO の月次（2027-01）', ['🙋 HITL'], ['alice']],
+        ['addIssue', 4400],
+        ['intents', 'ITEM', ['Status=Backlog', 'Kind=Issue']],
+    ]);
+    assert.match(io[1][4], /^<!-- autopilot-seo-monthly month=2027-01 -->/);
+    assert.match(io[1][4], /#4300/);
+    let st = LT.loadTaskState(root)['seo-monthly'];
+    assert.equal(st.lastOutcome, 'done');
+    assert.deepEqual(st.seoMonthly, { issues: { '2027-01': 4400 } });
+    assert.match(st.lastSummary, /#4400/);
+
+    // 同じ月にもう一度動いても作らない（閉じられていても）
+    const run = async () => { await LT.runTask(LT.loadTasks(root).tasks[0], 'forced', cfg, state, log, deps); };
+    io.length = 0;
+    listed = [];
+    await run();
+    assert.deepEqual(io, []);
+
+    // 記録が消えても、Bot が作ったその月の開いた Issue があれば作らない（ほかの開発者の daemon が作ったものも）
+    fs.writeFileSync(path.join(root, 'tmp/autopilot-tasks-state.json'), '{}');
+    listed = [{ number: 4401, firstLine: S.seoMonthlyMarker('2027-01'), title: S.seoMonthlyTitle('2027-01'),
+        user: { login: P.getAutopilotBot().login, type: 'Bot' } }];
+    await run();
+    assert.deepEqual(io.map((x) => x[0]), ['list']);
+    assert.deepEqual(LT.loadTaskState(root)['seo-monthly'].seoMonthly, { issues: { '2027-01': 4401 } });
+
+    // 次の月は作る（先月の Issue を本文に入れる）
+    io.length = 0;
+    listed = [];
+    nextNumber = 4500;
+    setNow(Date.parse('2027-01-31T15:00:00Z'));
+    await run();
+    assert.deepEqual(io.map((x) => x[0]), ['list', 'create', 'addIssue', 'intents']);
+    assert.match(io[1][4], /先月（2027-01）の月次: #4401/);
+    st = LT.loadTaskState(root)['seo-monthly'];
+    assert.deepEqual(st.seoMonthly, { issues: { '2027-01': 4401, '2027-02': 4500 } });
+});
+
+test('タスク: seo-monthly は、閉じた・🙋 を外したその月の Issue も search で見つけて作らない（ほかの daemon が作ったもの）', async () => {
+    const { root, cfg, deps } = setup();
+    const S = require('../src/seo-monthly');
+    const P = require('../src/phases');
+    Object.assign(cfg, { owner: 'o', project: 4, projectId: 'P', fields: {}, assignee: 'alice' });
+    fs.mkdirSync(path.join(root, 'tools/autopilot'), { recursive: true });
+    fs.writeFileSync(path.join(root, LT.TASKS_REPO_FILE), JSON.stringify({ tasks: [
+        { id: 'seo-monthly', title: 'SEO の月次', builtin: 'seo-monthly', schedule: { type: 'once' } },
+    ] }));
+    const bot = { login: P.getAutopilotBot().login, type: 'Bot' };
+    const io = [];
+    let searched = [
+        // その月（2026-11）の閉じた Issue。本文の目印は人間が消したが、題で分かる
+        { number: 4310, state: 'closed', firstLine: '', title: S.seoMonthlyTitle('2026-11'), user: bot },
+        // Bot でない人が同じ題で作ったものは信じない
+        { number: 4320, state: 'open', firstLine: S.seoMonthlyMarker('2026-11'), title: S.seoMonthlyTitle('2026-11'),
+            user: { login: 'mallory', type: 'User' } },
+    ];
+    deps.io = {
+        botToken: async () => 'bot', readToken: async () => 'read',
+        createIssue: async () => { io.push(['create']); return 9; },
+        addIssue: async () => 'ITEM',
+        applyIntents: async () => {},
+        listOpenIssuesByLabel: async () => { io.push(['list']); return []; },
+        searchIssuesByTitle: async (repo, phrase, token) => { io.push(['search', phrase, token]); return searched; },
+    };
+    await LT.applyDueTasks(cfg, {}, log, deps);
+    assert.deepEqual(io, [['list'], ['search', S.SEO_MONTHLY_SEARCH_PHRASE, 'read']]);
+    assert.deepEqual(LT.loadTaskState(root)['seo-monthly'].seoMonthly, { issues: { '2026-11': 4310 } });
+
+    // 次の月は作り、先月の閉じた Issue を本文に入れる。search が落ちても、開いた一覧だけで進める
+    const run = async () => { await LT.runTask(LT.loadTasks(root).tasks[0], 'forced', cfg, {}, log, deps); };
+    io.length = 0;
+    fs.writeFileSync(path.join(root, 'tmp/autopilot-tasks-state.json'), '{}');
+    cfg.now = () => Date.parse('2026-12-01T00:00:00Z');
+    deps.io.createIssue = async (repo, issue) => { io.push(['create', issue.body]); return 4400; };
+    await run();
+    assert.deepEqual(io.map((x) => x[0]), ['list', 'search', 'create']);
+    assert.match(io[2][1], /先月（2026-11）の月次: #4310/);
+
+    io.length = 0;
+    fs.writeFileSync(path.join(root, 'tmp/autopilot-tasks-state.json'), '{}');
+    deps.io.searchIssuesByTitle = async () => { io.push(['search']); throw new Error('search limited'); };
+    deps.io.listOpenIssuesByLabel = async () => { io.push(['list']); return [
+        { number: 4400, firstLine: S.seoMonthlyMarker('2026-12'), title: S.seoMonthlyTitle('2026-12'), user: bot }]; };
+    await run();
+    assert.deepEqual(io.map((x) => x[0]), ['list', 'search']);
+    assert.deepEqual(LT.loadTaskState(root)['seo-monthly'].seoMonthly, { issues: { '2026-12': 4400 } });
+});
+
+test('タスク: seo-monthly は開いた Issue を探せなくても作る（月 1 回なので逃さない）', async () => {
+    const { root, cfg, deps } = setup();
+    Object.assign(cfg, { owner: 'o', project: 4, projectId: 'P', fields: {}, assignee: 'alice' });
+    fs.mkdirSync(path.join(root, 'tools/autopilot'), { recursive: true });
+    fs.writeFileSync(path.join(root, LT.TASKS_REPO_FILE), JSON.stringify({ tasks: [
+        { id: 'seo-monthly', title: 'SEO の月次', builtin: 'seo-monthly', schedule: { type: 'once' } },
+    ] }));
+    const io = [];
+    deps.io = {
+        botToken: async () => 'bot', readToken: async () => 'read',
+        createIssue: async () => { io.push('create'); return 9; },
+        addIssue: async () => { throw new Error('project down'); },
+        applyIntents: async () => { io.push('intents'); },
+        listOpenIssuesByLabel: async () => { throw new Error('rate limited'); },
+        searchIssuesByTitle: async () => { throw new Error('rate limited'); },
+    };
+    const lines = [];
+    await LT.applyDueTasks(cfg, {}, (l) => lines.push(l), deps);
+    assert.deepEqual(io, ['create']);
+    assert.ok(lines.some((l) => /探せませんでした（作ります）/.test(l)), lines.join('\n'));
+    assert.deepEqual(LT.loadTaskState(root)['seo-monthly'].seoMonthly, { issues: { '2026-11': 9 } });
+});
+
+// ---------------------------------------------------------------- 確かめ直し（#4287）
+
+function recheckSetup(opts = {}) {
+    const ctx = setup();
+    const P = require('../src/phases');
+    const R = require('../src/recheck');
+    Object.assign(ctx.cfg, { owner: 'o', project: 4, projectId: 'P', fields: {}, assignee: 'alice' });
+    ctx.setNow(Date.parse('2026-12-23T00:00:00Z')); // 2026-12-23 9:00 JST
+    fs.mkdirSync(path.join(ctx.root, 'tools/autopilot'), { recursive: true });
+    fs.writeFileSync(path.join(ctx.root, LT.TASKS_REPO_FILE), JSON.stringify({ tasks: [
+        { id: 'recheck', title: '確かめ直し', builtin: 'recheck', schedule: { type: 'once' } },
+    ] }));
+    const bot = { login: P.getAutopilotBot().login, type: 'Bot' };
+    const io = [];
+    const body = 'autopilot-recheck: 2026-12-23\nautopilot-recheck-what: 直った tar を同梱した npm が出ているか';
+    ctx.comments = opts.comments || [];
+    ctx.deps.io = {
+        botToken: async () => 'bot', readToken: async () => 'read',
+        searchOpenIssuesByText: async (repo, text) => { io.push(['search', text]); return [
+            { number: 4266, title: 'tar', body },
+            { number: 4267, title: '本文に日が無い', body: 'autopilot-recheck の説明だけ' },
+            { number: 4268, title: 'Sprint Backlog のもの', body },
+        ]; },
+        listIssueComments: async (repo, n) => { io.push(['comments', n]); return ctx.comments; },
+        getIssueAuthorship: async () => ({ author: { login: 'alice', type: 'User' }, edits: [] }),
+        resolvePermissions: async () => ({ alice: 'admin' }),
+        postIssueComment: async (repo, n, b) => { io.push(['comment', n, b]); },
+        applyIntents: async (ctx2, itemId, intents) => { io.push(['intents', itemId, intents.map((i) => `${i.field}=${i.value}`)]); },
+        editLabels: async (repo, n, type, diff) => { io.push(['labels', n, diff.add]); },
+    };
+    ctx.deps.result = { issue: 4266, phase: 'recheck', signal: 'done', summary: 's', hitl: false,
+        recheck: { outcome: opts.outcome || 'not-yet', findings: 'npm 11.7 のまま' } };
+    ctx.state = { itemsCache: { items: [
+        { issue: 4266, itemId: 'I4266', status: 'Icebox', assignees: ['alice'] },
+        { issue: 4267, itemId: 'I4267', status: 'Icebox', assignees: ['alice'] },
+        { issue: 4268, itemId: 'I4268', status: 'Sprint Backlog', assignees: ['alice'] },
+    ] } };
+    return { ...ctx, io, bot, R };
+}
+
+test('確かめ直し: 日が来た Icebox の Issue を worker で確かめ、まだなら次の日の目印を書く', async () => {
+    const { root, cfg, deps, calls, io, state, wt } = recheckSetup();
+    await LT.applyDueTasks(cfg, state, log, deps);
+    assert.deepEqual(calls.filter((c) => c[0] === 'runPhase'), [['runPhase', 'autopilot-recheck-4266', 'autopilot-recheck', 'recheck']]);
+    assert.match(fs.readFileSync(path.join(wt, 'tmp/autopilot-recheck-4266.md'), 'utf8'), /直った tar を同梱した npm/);
+    assert.deepEqual(io.map((x) => x.slice(0, 2)), [['search', 'autopilot-recheck'], ['comments', 4266], ['comment', 4266]]);
+    assert.match(io[2][2], /^<!-- autopilot-recheck at=2026-12-26 from=2026-12-23 attempt=1 state=waiting -->/);
+    assert.match(LT.loadTaskState(root).recheck.lastSummary, /#4266 まだ（次は 2026-12-26）/);
+});
+
+test('確かめ直し: 進められるなら Sprint Backlog に戻す', async () => {
+    const { cfg, deps, io, state } = recheckSetup({ outcome: 'ready' });
+    await LT.applyDueTasks(cfg, state, log, deps);
+    assert.deepEqual(io.slice(2).map((x) => x.slice(0, 3)), [
+        ['comment', 4266, io[2][2]],
+        ['intents', 'I4266', ['Status=Sprint Backlog', 'AI Status=null']],
+    ]);
+});
+
+test('確かめ直し: 確かめられなければ 🙋 を付け、Icebox なら Backlog へ移す', async () => {
+    const { cfg, deps, io, state } = recheckSetup({ outcome: 'unknown' });
+    await LT.applyDueTasks(cfg, state, log, deps);
+    assert.deepEqual(io.find((x) => x[0] === 'intents'), ['intents', 'I4266', ['Status=Backlog', 'AI Status=null']]);
+    assert.deepEqual(io.at(-1), ['labels', 4266, ['🙋 HITL']]);
+});
+
+test('確かめ直し: Bot の目印の次の日がまだ来ていなければ worker を起こさない', async () => {
+    const ctx = recheckSetup();
+    ctx.comments.push({ body: ctx.R.recheckMarker({ at: '2026-12-26', from: '2026-12-23', attempt: 1, state: 'waiting' }), user: ctx.bot });
+    await LT.applyDueTasks(ctx.cfg, ctx.state, log, ctx.deps);
+    assert.ok(!ctx.calls.some((c) => c[0] === 'runPhase'));
+    assert.ok(!ctx.io.some((x) => x[0] === 'comment'));
+    assert.match(LT.loadTaskState(ctx.root).recheck.lastSummary, /来た Issue は無い/);
+});
+
+test('確かめ直し: 書き手を信用できない Issue は worker に渡さない', async () => {
+    const ctx = recheckSetup();
+    ctx.deps.io.getIssueAuthorship = async () => ({ author: { login: 'stranger', type: 'User' }, edits: [] });
+    ctx.deps.io.resolvePermissions = async () => ({ stranger: 'read' });
+    await LT.applyDueTasks(ctx.cfg, ctx.state, log, ctx.deps);
+    assert.ok(!ctx.calls.some((c) => c[0] === 'runPhase'));
+    assert.ok(!ctx.io.some((x) => x[0] === 'comment'));
+});
+
+test('確かめ直し: worker が続けて失敗したら 3 回目で人間に返す', async () => {
+    const ctx = recheckSetup();
+    ctx.deps.runPhase = async () => ({ ok: false, reason: 'usage limit' });
+    const run = () => LT.runTask(LT.loadTasks(ctx.root).tasks[0], 'forced', ctx.cfg, ctx.state, log, ctx.deps);
+    await run();
+    await run();
+    assert.ok(!ctx.io.some((x) => x[0] === 'comment'));
+    assert.match(LT.loadTaskState(ctx.root).recheck.lastSummary, /#4266 確かめられなかった/);
+    await run();
+    assert.match(ctx.io.find((x) => x[0] === 'comment')[2], /state=unknown/);
+    assert.deepEqual(ctx.io.at(-1), ['labels', 4266, ['🙋 HITL']]);
+});

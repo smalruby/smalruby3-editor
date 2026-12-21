@@ -6,7 +6,7 @@
 - 「実測」は撮影スクリプト（`tools/playwright-verify/capture-design-system.mjs` の `code-tab`・`code-tab-large-stage`・`monitor`）で 1366×1024 の画面から取った計算済みの値。上流の CSS と同じなら「一致」と書く。
 - **スモウルビーの既定のステージは「中」**（上流は「大」）。ステージ・スプライトの情報・ターゲットの一覧の実測は、「大」に切りかえた `code-tab-large-stage` の値（下の「ステージの大きさ」）。
 - タブ・切り替えボタン・入力欄・スプライトの項目は共通部品の文書に書いた（[`components/tabs.md`](components/tabs.md)・[`components/buttons.md`](components/buttons.md)・[`components/inputs.md`](components/inputs.md)・[`components/cards.md`](components/cards.md)）。ブロックとカテゴリの色（`--colour-*` の値・3 つの色のモード）は [`blocks.md`](blocks.md)。
-- 見本: [`0201-code-tab-1366x1024.png`](screenshots/0201-code-tab-1366x1024.png)（画面全体。スモウルビーの既定の「中」のステージ。Ruby タブ・右上のリンク・パレットの ◀ のボタンはスモウルビーの追加）
+- 見本: [`0201-code-tab-1366x1024.png`](screenshots/0201-code-tab-1366x1024.png)（画面全体。はじめて開いた端末の画面。スモウルビーの既定の「中」のステージ。Ruby・日本語のタブはスモウルビーの追加。パレットの ◀・カメラ・バックパックは「便利な機能を使ってみる」が入のときだけ、コードの上の「不具合を報告」はルビー・日本語のタブのときだけ出るので、この見本には写らない。[`textbook-layout.md`](textbook-layout.md)）
 
 ## 画面の割り付け（`gui/gui.css`）
 
@@ -320,12 +320,13 @@
 | 追加 | 中身 | ファイル | マーカー |
 |---|---|---|---|
 | Ruby タブ | 4 つめのタブ。タブの並びを `.tab-list-container` で包む | `gui.jsx`・`gui.css` | `Ruby tab list container`（`gui.css`） |
-| タブの右のリンク | プライバシーポリシー・フィードバック・不具合の報告（`.legal-links`・`.privacy-link`・`.feedback-link`: 0.65rem・`$text-primary-transparent`、ホバーで `$text-primary` と下線）。新しいタブで開くプライバシーポリシー・フィードバックには外部リンクのアイコン（[`components/buttons.md`](components/buttons.md) の「外部リンクのアイコン」）を付ける | `gui.jsx`・`gui.css` | `legal links`（`gui.css`。不具合の報告のリンクは `bug report modal`、iPad の縦向きで消す規則は `iPad portrait legal links cleanup`） |
+| タブの右のリンク | 不具合の報告だけ。ルビー・日本語のタブのときだけ出す（`.legal-links`・`.feedback-link`: 0.65rem・`$text-primary-transparent`、ホバーで `$text-primary` と下線）。プライバシーポリシー・フィードバックは「?」のメニューに置く（[`textbook-layout.md`](textbook-layout.md)） | `gui.jsx`・`gui.css` | `legal links`（`gui.css`。不具合の報告のリンクは `bug report modal`、iPad の縦向きで消す規則は `iPad portrait legal links cleanup`） |
 | 「中」のステージ | 0.75 倍（360 × 270）の大きさを足し、既定にする。大きさのボタンが 3 つになる | `layout-constants.js`・`screen-utils.js`・`stage-header.jsx`・`containers/stage-header.jsx`・`reducers/stage-size.js` | `middle stage size` |
 | 「中」のときの詰めた並び | スプライトの情報を 2 段に詰める（`.compact`）。ステージの欄の見出しを出さない（`.no-header`） | `sprite-info.css`・`stage-selector.css` ほか | `compact middle sprite info`・`middle stage selector without header` |
-| パレットの ◀ のボタン | ブロックのパレットを閉じる・開く | `containers/blocks.jsx` ほか | `palette-toggle initial render` ほか |
+| パレットの ◀ のボタン | ブロックのパレットを閉じる・開く。PC の画面では「便利な機能を使ってみる」が入のときだけ出す（スマホの画面ではいつも。[`textbook-layout.md`](textbook-layout.md)） | `containers/blocks.jsx` ほか | `palette-toggle initial render` ほか |
 | ブロックのパレットまわりの `blocks.css` の変更 | ①ホバーの間、ブロックがフライアウトの右へはみ出して見えるようにする（`clip-path`）②カテゴリの名前の規則のクラス名を `.blocklyToolboxCategoryLabel` に変える ③`.blocks` に `position: relative` ④フライアウトのスクロールバーを左に 4px 離す（`margin-left: 4px`）⑤ホバー中のフライアウトで、スクロールバーの地にマウスを乗せたら不透明度 0.4 | `blocks.css` | ①④⑤ `show whole block shape on flyout hover`・② `v2 toolbox category label selector`・③ `palette toggle position` |
 | 拡張機能のボタンの押せない見た目 | 日本語（DNCL）モードのとき（`.extension-button-disabled`: 不透明度 0.5・`cursor: not-allowed`）。押せなく見えるが、押すと確認が出て、「OK」でふりがなモードに戻してから拡張機能のモーダルを開く | `extension-button.css`・`extension-button.jsx` | `DNCL extension disabled`・`DNCL extension confirm` |
+| 日本語のタブの重なり | タブの並び（`.tab-list`）を重なりの基準（`isolation: isolate`）にし、日本語のタブ（`.japanese-tab`）を `z-index: -1` にして、ルビーのタブの下に重ねる。ルビーのタブは z-index を持たないまま（上げると音のタブの上に出る）。選んだ日本語のタブは上流の `.tab.is-selected`（4）でいちばん上に出る（[`textbook-layout.md`](textbook-layout.md) の「重なりの順」） | `gui.css`・`language-tabs.css`・`gui.jsx` | `Japanese tab stacking`・`ruby tab` |
 | 低い画面での圧縮 | 高さ 800px 以下で、タブの並びを 2.25rem（36px）に縮める | `gui.css` | `narrow-height vertical chrome compression` |
 | iPad の縦向き | 幅 744〜1023px でエディターの列を縮められるようにし、ステージを「小」にする | `gui.css`・`gui.jsx` | `iPad portrait narrow desktop layout` ほか |
 | レッスンの課題バー | メニューバーの下に 2.5rem の帯を出し、本体をその分縮める | `gui.css` | `lesson mode` |

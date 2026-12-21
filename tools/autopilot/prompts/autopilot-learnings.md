@@ -13,10 +13,12 @@
 人間がモニターの「📝 学びを PR にする」を押した。daemon がこの worktree（develop から切った新しいブランチ）に、
 ためた学びを `AUTOPILOT_LEARNINGS_WORK_FILE`（cwd からの相対パス）として置いている。`AUTOPILOT_ISSUE` は `0`。
 
-学びは 2 種類ある:
+学びは 3 種類ある:
 
 - **人間の意図**: EPIC の確認で、人間の答えが AI のおすすめと違ったときに聞いた理由。次から同じ場面で人間と同じほうを選ぶための決まり
 - **レビューの観点**: EPIC の前の人間との確認で分かった、review で見るべきこと
+- **ペルソナ**（#3911 の Q6）: リリース確認で、人間の答えが AI のおすすめと違ったときの「次からはこう考える」。AI の回でペルソナを
+  当てるときに読む。作業メモの `## persona` の群で、書き直す先は `docs/personas/README.md` の「人間の判断から分かったこと」の節
 
 ## 手順
 
@@ -28,7 +30,9 @@
    - 経緯・PR 番号・日付・人名は書かない（docs の決まり。`.claude/rules/code-style.md`）。理由は「なぜ」が分かる短さで残す
    - 末尾に License の節（MIT）
 3. 新しい分野のファイルを作ったら `docs/autopilot/learned/README.md` の一覧に足す。
-4. 変えるのは `docs/autopilot/learned/` だけ。ほかのファイル（プロンプト・コード・`.claude/`）は変えない。
+3.5 **`## persona` の群**は、`docs/personas/README.md` の「## 人間の判断から分かったこと」の節だけを書き直す（ほかの節は変えない）。
+   中は「先生は〜」「生徒は〜」で始まる短い箇条書き（1 項目 1〜2 行・「次からはこう考える」の形）。同じ意味のものはまとめる。
+4. 変えるのは `docs/autopilot/learned/` と、`docs/personas/README.md` の上の節だけ。ほかのファイル（プロンプト・コード・`.claude/`）は変えない。
 5. コミット（`bin/bot-git commit`、`docs(autopilot): ...` の Conventional Commits・小文字始まり）→
    `bin/bot-git push -u origin HEAD` → develop 宛ての PR を作る:
    `bin/bot-gh pr create --repo "$AUTOPILOT_REPO" --base develop --title "docs(autopilot): ..." --body-file <file>`。
