@@ -1,0 +1,39 @@
+# .devcontainer/compose.mounts.yml.example — ホストのファイルを app のコンテナへマウントする個人の設定。
+#
+# ホストの ~/.config/smalruby-devcontainer/compose.mounts.yml に写して使う（共有の checkout には置かない。
+# コンテナの中の root が書きかえられるので）。devcontainer.json の dockerComposeFile の 2 つ目で読む。
+#
+#     cp .devcontainer/compose.mounts.yml.example ~/.config/smalruby-devcontainer/compose.mounts.yml
+#     # 使う個人マウントだけコメントを外す
+#
+# devcontainer.json の mounts に書かないのは、devcontainer CLI（と VS Code）が compose の形で mounts の
+# readonly を黙って捨てるため（読むだけのはずのマウントがコンテナの root から書ける。T14）。
+# ここでは compose の read_only: true がそのまま効く。書けてよいのは Claude の memory（-app）だけ。
+# bin/devcontainer-verify-egress は、/app と /root/.claude/projects/-app のほかに書ける bind があれば NG にする。
+#
+# 中身を変えたら bin/devc up --rebuild で作り直す（既にあるコンテナには効かない。bin/devc up が知らせる）。
+services:
+  app:
+    volumes:
+      # ----- 全員共通 (必須) -----
+      # git の identity (commit author 等)
+      - {type: bind, source: "${HOME}/.gitconfig", target: /root/.gitconfig, read_only: true}
+
+      # ----- 個人マウント (必要なものだけコメントを外す) -----
+      # 関連 OSS の参照 (smalruby/ruby-sdl2, scratchfoundation/scratch-editor 等)
+      # - {type: bind, source: "${HOME}/ghq", target: /ghq, read_only: true}
+
+      # GitHub App bot の設定と秘密鍵（docs/github-app-bot/README.md）
+      # - {type: bind, source: "${HOME}/.config/smalruby-bot", target: /root/.config/smalruby-bot, read_only: true}
+
+      # repo 設定用の admin トークン（bin/gh-admin）
+      # - {type: bind, source: "${HOME}/.config/smalruby-gh", target: /root/.config/smalruby-gh, read_only: true}
+
+      # Claude Code の設定（README の「マウント解説」）
+      # - {type: bind, source: "${HOME}/.claude/settings.json", target: /root/.claude/settings.host.json, read_only: true}
+      # - {type: bind, source: "${HOME}/.claude/skills", target: /root/.claude/skills, read_only: true}
+      # - {type: bind, source: "${HOME}/.claude/plugins", target: /root/.claude/plugins, read_only: true}
+      # - {type: bind, source: "${HOME}/.claude/statusline-command.sh", target: /root/.claude/statusline-command.sh, read_only: true}
+
+      # Claude Code の memory の共有（書ける。README の「Claude Code memory の共有メカニズム」）
+      # - {type: bind, source: "${HOME}/.claude/projects/-app", target: /root/.claude/projects/-app}

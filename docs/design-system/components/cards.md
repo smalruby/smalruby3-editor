@@ -37,3 +37,17 @@
 | ふつう | 地 白・枠 `2px solid $ui-black-transparent`・角丸 `$space`・余白 `calc($space * 2)`・動き `all 0.2s` | `$color-surface`・`$color-border`・`$radius-medium`・`$space-large` | 一致（2px・8px・16px） |
 | ホバー | 枠 `2px $looks-secondary`・輪 `0 0 0 4px $looks-transparent` | `$color-primary`・`$color-primary-transparent` | 一致 |
 | 押した・選ばれた・押せない・フォーカス | — | | |
+
+## 生徒の「クラス」の今日の課題のカード（独自。`classroom-modal/student-class-stream.css`）
+
+クラスのストリーム（生徒のホーム）のいちばん上の、今日の課題のカード。主ボタン［はじめる］をカードの中に入れてよいのは、このカードだけ。
+今日以外の課題（前回・いまの課題）はカードにせず、上に点線を引いた 1 行（`.line`・枠なし）にする。決まりの正は
+[`../../classroom/ui-ux.md`](../../classroom/ui-ux.md) の「生徒の画面の決まり」の「4. 置き場をそろえる」。
+
+| 部品 | 値 | トークン |
+|---|---|---|
+| 今日の課題のカード | 枠 `2px solid $color-action`・地 `#f6f9ff`・角丸 8px・余白 上下 8px・下のあいだ 16px | `$color-action`・`$radius-medium`・`$space-medium`・`$space-large` |
+| 今日以外の課題の 1 行 | 上に `1px dashed #c8cddb`・上の余白 8px・中の部品のあいだ 横 8px 縦 4px・文字 0.8rem・課題名は太字（はみ出しは「…」） | `$space-medium`・`$space-small` |
+
+- 角丸は直書きの 10px をやめて `$radius-medium` にそろえた。枠と枠をくっつけない（前は 0.5rem で、青い 2px の枠と灰色の枠がくっついて見えた）。
+

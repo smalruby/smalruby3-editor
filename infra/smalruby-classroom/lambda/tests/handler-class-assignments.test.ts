@@ -237,6 +237,17 @@ describe('GET /classrooms/{id}/class-assignments', () => {
     expect(byId).toEqual({ c1: null, c2: { id: 'g2-03', version: '1.2.0' }, c3: null });
   });
 
+  test('クラスの年度（classYear）を返す。年度の無いクラスは null（#3914）', async () => {
+    expect((await list()).body.classYear).toBe(2026);
+    delete tables.ClassroomGroups[0].year;
+    expect((await list()).body.classYear).toBeNull();
+  });
+
+  test('クラスの年度が変わると一覧の classYear も変わる（#3914）', async () => {
+    tables.ClassroomGroups[0].year = 2027;
+    expect((await list()).body.classYear).toBe(2027);
+  });
+
   test('授業日が未定の課題は lessonDateUndecided: true で、トピックのいちばん下に並ぶ（#3481）', async () => {
     tables.Classrooms.find(c => c.classroomId === 'c1')!.lessonDateUndecided = true;
     const res = await list();
@@ -272,7 +283,7 @@ describe('GET /classrooms/{id}/class-assignments', () => {
     tables.ClassroomMemberships.push(member('solo', 2));
     const res = await list('solo', 'tok-solo-2');
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ groupId: null, assignments: [] });
+    expect(res.body).toMatchObject({ groupId: null, classYear: null, assignments: [] });
   });
 
   test('課題が非 active なら 404', async () => {

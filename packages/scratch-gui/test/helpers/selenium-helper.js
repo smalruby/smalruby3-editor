@@ -20,6 +20,14 @@ import {filterBrowserLogs} from './ignorable-severe-logs';
 // === Smalruby: Start of devcontainer egress proxy ===
 import {chromeProxyArgs} from './browser-proxy-args';
 // === Smalruby: End of devcontainer egress proxy ===
+// === Smalruby: Start of WebGL via SwiftShader ===
+import {
+    chromeWebglArgs,
+    isWebglModalBlocking,
+    WEBGL_PROBE_SCRIPT,
+    webglUnavailableMessage
+} from './browser-webgl-args';
+// === Smalruby: End of WebGL via SwiftShader ===
 
 const {By, until} = webdriver;
 
@@ -79,6 +87,20 @@ const enhanceError = async (outerError, cause, driver) => {
     } else {
         outerError.message += '\nCause: unknown';
     }
+    // === Smalruby: Start of WebGL via SwiftShader ===
+    // loadUri の確かめより後に WebGL の案内の画面が出て、クリックがふさがれたときも原因を出す
+    if (driver && cause && !isEnhancedError(cause) && isWebglModalBlocking(cause.message)) {
+        let probe = null;
+        let uri = 'unknown';
+        try {
+            uri = await driver.getCurrentUrl();
+            probe = await driver.executeScript(WEBGL_PROBE_SCRIPT);
+        } catch (e) {
+            // 診断が取れなくても、元のエラーを返す
+        }
+        outerError.message += `\n${webglUnavailableMessage(probe, uri)}`;
+    }
+    // === Smalruby: End of WebGL via SwiftShader ===
     // Don't make a second copy of this debug info if an inner error has already done it,
     // especially since retrieving the browser log is a destructive operation.
     if (driver && !isEnhancedError(cause)) {
@@ -225,6 +247,10 @@ class SeleniumHelper {
         args.push(...chromeProxyArgs(process.env));
         // === Smalruby: End of devcontainer egress proxy ===
 
+        // === Smalruby: Start of WebGL via SwiftShader ===
+        args.push(...chromeWebglArgs());
+        // === Smalruby: End of WebGL via SwiftShader ===
+
         const chromeOptions = new chrome.Options().addArguments(...args);
 
         const loggingPrefs = new webdriver.logging.Preferences();
@@ -363,6 +389,12 @@ class SeleniumHelper {
                 async () => await this.driver.executeScript('return document.readyState;') === 'complete',
                 DEFAULT_TIMEOUT_MILLISECONDS
             );
+            // === Smalruby: Start of WebGL via SwiftShader ===
+            const webglProbe = await this.driver.executeScript(WEBGL_PROBE_SCRIPT);
+            if (webglProbe) {
+                throw new Error(webglUnavailableMessage(webglProbe, uri));
+            }
+            // === Smalruby: End of WebGL via SwiftShader ===
         } catch (cause) {
             throw await enhanceError(outerError, cause, this.driver);
         }

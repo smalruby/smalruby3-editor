@@ -64,5 +64,12 @@ stg.rubytee.api.smalruby.app
 stg.classroom.api.smalruby.app
 stg.bug-report.api.smalruby.app
 stg.admin.api.smalruby.app
-# stg の「みんなの課題」の S3。classroom の stack のバケット 1 つだけ（書くには stg の API の署名付き URL が要る）。
+# --- stg の S3（ブラウザが stg の API の署名付き URL で直接読み書きするバケット）
+# 名前は「<バケット>.s3.ap-northeast-1.amazonaws.com」（Lambda の S3Client({}) が出す仮想ホストの形）。
+# stg はテストだけに使うので、確認のために足してよい（.claude/rules/host-handoff.md の「方針」）。本番のバケットは足さない。
+# classroom の「みんなの課題」
 smalruby-shared-assignments-stg.s3.ap-northeast-1.amazonaws.com
+# classroom の提出（作品・サムネイル・スクリーンショット）
+smalruby-classroom-submissions-stg.s3.ap-northeast-1.amazonaws.com
+# 不具合の報告の添付（作品・サムネイル・スクリーンショット）
+smalruby-bug-report-stg.s3.ap-northeast-1.amazonaws.com

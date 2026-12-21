@@ -183,6 +183,27 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-step-band` | ol | 進む順の帯。`data-complete` = `true`（提出済み・返却済みなどで全部すんだ。⑤ に ✓）/ `false` |
 | `classroom-step-band-{step}` | span | 帯の札（`step` = `join` / `seat` / `start` / `make` / `submit`）。`data-state` = `done`（すんだ・薄い緑）/ `now`（いま・青・`aria-current="step"`）/ `todo`（まだ・灰色）。押せない |
 | `classroom-step-band-{step}-state` | span | 札の状態の文字（「（済み）」「（いま）」「（まだ）」）。画面には見えず、読み上げだけに出す |
+| `student-class-assignments` | div | 生徒の課題の一覧（EPIC #2704）。帯の ③ は「課題を選ぶ」 |
+| `class-assignments-today` / `class-assignments-today-open` / `class-assignments-today-current` | div / button / span | 今日の課題の帯・［この課題に取り組む］・「いま取り組んでいます」 |
+| `class-assignments-list` | div | 一覧の枠（この中だけスクロール） |
+| `class-assignment-row-{classroomId}` | button | 一覧の行。いま開いている課題は `data-current="true"` で押せない |
+| `class-assignments-later-toggle` / `class-assignments-later` | button / div | 一覧のいちばん下の「これからの課題（N）」（`aria-expanded`。最初は閉じている）・開いたときの中身 |
+| `class-assignment-status` | span | 状態の札。`data-status` = `todo` / `inProgress` / `submitted` / `returned` |
+| `class-assignments-legend` / `class-assignments-back` | div / button | 凡例・［もどる］ |
+| `class-assignments-notice` / `class-assignments-kick-pending` / `class-assignments-error` | div | 1 行のお知らせ（席が無い・依頼が受理されなかった）・依頼中・エラー |
+| `class-assignments-expired` | div | いまの課題の保存期限が切れたことを知らせる 1 行（応答の `currentExpired`。「いまの課題「〜」は保存期限が過ぎました。ほかの課題を選んでください。」） |
+| `class-assignment-switch-confirm` | div | 移る前の確認 |
+| `class-assignment-switch-confirm-body` | p | 移る前の確認の説明。いまの課題が未提出なら「まだ提出していません」、提出済み・返却済みなら「提出したあとに変えたところをまだ提出していません」、保存期限が切れていれば「提出できません。…［ファイル］→［コンピューターに保存する］で保存してください」 |
+| `class-assignment-switch-cancel` / `class-assignment-switch-without-submit` / `class-assignment-submit-then-switch` | button | ［やめる］［提出しないで移る］［提出してから移る］ |
+| `class-assignment-switch-move` | button | いまの課題の保存期限が切れているときの主ボタン［移る］（［提出しないで移る］［提出してから移る］の代わり） |
+| `classroom-open-class-assignments` | button | 小さなリンク「課題の一覧」。おかえりなさい・参加完了・ストリーム・参加した直後と移った直後の課題パネルの、主ボタンの下の導線の行の左 |
+| `classroom-stream-meta` | div | クラスのストリーム（#3810）のクラスと出席番号の行（今日の課題がいま開いている課題でないとき） |
+| `classroom-stream-today` / `classroom-stream-today-name` / `classroom-stream-today-start` | div / div / button | 今日の課題の大きなカード・課題名・［はじめる］（今日の課題へ移る） |
+| `classroom-stream-today-head` | span | 今日の課題がいま開いている課題のとき、おかえりなさいの見出し・参加完了のクラスの行に添える札（新しい課題 / 前回のつづき） |
+| `classroom-stream-today-kind` | span | 札「新しい課題」/「前回のつづき」（`data-kind` が `new` / `continue`） |
+| `classroom-stream-previous` / `classroom-stream-previous-name` / `classroom-stream-previous-submit` | div / span / button | 「前回」の 1 行・課題名・文字リンク「前回の作品を出す」（状態の札は `class-assignment-status`。その席で前回に取り組んだ記録が無ければ行ごと出ない） |
+| `classroom-stream-current` / `classroom-stream-current-name` / `classroom-stream-current-continue` / `classroom-stream-current-submit` | div / span / button / button | ストリーム（おかえりなさい・参加の完了・課題パネル）の「いまの課題」の 1 行（いま開いている課題が今日の課題でも前回でもないとき）・課題名・文字リンク「このまま つづける」か「レッスンを続ける」・「この作品を出す」（状態の札は `class-assignment-status`） |
+| `classroom-stream-wrong-seat` | button | おかえりなさいのストリームの「出席番号がちがう」 |
 
 主ボタン（`StudentMainButton`）と小さな文字のリンク（`StudentTextLink`）は、使う画面が `dataTestId` で data-testid を決める。主ボタンの説明の小さい字は `<主ボタンの data-testid>-note`。
 
@@ -255,7 +276,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-status-reload-toggle` | button | 小さなリンク「作品を読み込み直す ▾」（読み込めるものが 1 つ以上あるときだけ。`aria-expanded`） |
 | `classroom-status-reload-options` | div | 開いたときに並ぶリンクのまとまり（同じ行に並ぶ） |
 | `classroom-status-reload-{kind}` | button | 読み込めるもの（`kind` = `current` この課題で出した作品 / `previous` 前回の作品 / `starter` スターター。この順）。押すとその作品を開いてモーダルを閉じる（編集中は confirm） |
-| `classroom-leave` | button | 小さなリンク「クラスから出る」（右下。押すと確認） |
+| `classroom-leave` | button | 小さなリンク「クラスから出る」（導線の行の右端。押すと確認。おかえりなさいと、今日の課題のカードが出るストリームの画面に出る） |
 | `classroom-leave-dialog` | div (`role="alertdialog"`) | 確認「クラスから出ますか？ 出ても、提出した作品は残ります。」（主ボタンとリンクの代わりに出る。名前は質問の文（`aria-labelledby`）。開くとフォーカスは `classroom-leave-confirm`、Esc は確認だけを閉じる） |
 | `classroom-leave-confirm` | button | 確認の主ボタン「出る」（→ student-join） |
 | `classroom-leave-cancel` | button | 確認の小さなリンク「やめる」 |
@@ -281,7 +302,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-submit-checking` | div | 「提出の状態を確かめています...」（開いた直後に verify-session を待つ間だけ。このあいだ見出し・サムネイル・主ボタンは出さず、「やめる」だけ押せる） |
 | `classroom-submit-preview` | img | サムネイルプレビュー |
 | `classroom-submit-teacher-comment` | div | 先生からのコメントの吹き出し（返却済みからの再提出のときだけ） |
-| `classroom-submit-cancel` | button | 「やめる」（小さなリンク。モーダルを閉じる） |
+| `classroom-submit-cancel` | button | 「やめる」（小さなリンク。モーダルを閉じる。［提出してから移る］・ストリームの「前回の作品を出す」「この作品を出す」から開いたときは、元の画面へ戻る） |
 | `classroom-submit-confirm` | button | 主ボタン「提出する」（再提出では「もう一度提出する」。送信中だけ「提出中...」で押せない。送信中はクラスの画面も閉じられない） |
 
 ### 生徒: 提出できました
@@ -290,6 +311,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 |------------|------|------|
 | `classroom-submit-done-title` | div | 大きな「提出できました ✓」 |
 | `classroom-submit-done-continue` | button | 主ボタン「つづける」（モーダルを閉じる） |
+| `classroom-submit-done-back-to-today` / `classroom-submit-done-back-to-today-note` | button / small | ストリームの「前回の作品を出す」「この作品を出す」から出したときの主ボタン「今日の課題にもどる」と、今日の課題名（今日の課題へ移る） |
 
 ### 課題配信
 
@@ -493,11 +515,12 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-class-restore-{groupId}` | button | アーカイブ済みクラスカードの「元に戻す」 |
 | `classroom-board` | div | 課題管理ボード（クラス内のメイン領域） |
 | `classroom-class-tabs` | div (tablist) | クラスの中のタブの行（クラスの画面と採点の画面の両方に出る） |
-| `classroom-board-tab-stream` / `classroom-board-tab-classwork` / `classroom-board-tab-grading` | button (tab) | クラスの中の［ストリーム］［授業］［採点］タブ（`aria-selected`。最初は［ストリーム］。採点の画面では［採点］が選ばれる。採点の画面からほかのタブへ移るときは離れる確認を通る） |
+| `classroom-board-tab-stream` / `classroom-board-tab-classwork` / `classroom-board-tab-now` / `classroom-board-tab-grading` | button (tab) | クラスの中の［ストリーム］［授業］［いまの様子］［採点］タブ（`aria-selected`。最初は［ストリーム］。採点の画面では［採点］が選ばれる。採点の画面からほかのタブへ移るときは離れる確認を通る） |
 | `classroom-board-class-settings` | button | タブの行の右端の［⚙ クラスの設定］（ストリーム・授業のとき） |
 | `classroom-board-settings-view` | div | クラスの中で開いたクラスの設定の画面（中のフォームは `classroom-class-settings-{groupId}`） |
 | `classroom-board-stream-band` | div | ［ストリーム］の上のクラスの色の帯（クラス名・年度・セクション・人数） |
 | `classroom-board-current` | section | ストリームの左の「いまの課題」カード（授業日が今日の課題、無ければ授業日がいちばん近い課題） |
+| `classroom-board-current-title` | h3 | カードの見出し。📌 で決めた課題なら「今日の課題」、決めていなければ「いまの課題」 |
 | `classroom-board-current-name` | button | いまの課題の名前（押すと課題詳細へ） |
 | `classroom-board-current-date` | span | いまの課題の「授業日」（ラベル付き） |
 | `classroom-board-current-code` | span | いまの課題の参加コード（大きく） |
@@ -557,6 +580,8 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-empty-standard-open` | button | ［📘 標準課題から作る］（標準課題の画面を開く） |
 | `classroom-board-section-{topic}` | div | トピックセクション（未設定は `-none`） |
 | `classroom-board-section-title-{topic}` | h3 | セクションの見出し（未設定は `-none` =「トピックなし」） |
+| `classroom-board-later-toggle-{topic}` | button | トピックの中の「これからの課題（N）」の見出し（授業日が先・未定の課題があるときだけ。`aria-expanded`。先生の画面では開いておき、押すと閉じる。未設定は `-none`） |
+| `classroom-board-later-list-{topic}` | ul | 「これからの課題」の行の一覧（開いているときだけ。未設定は `-none`） |
 | `classroom-topic-menu-{topic}` | button | トピック見出しの ⋮ |
 | `classroom-topic-rename-{topic}` | button (menuitem) | 「名前を変更」（見出しがその場の入力欄になる） |
 | `classroom-topic-rename-input-{topic}` | input | リネーム入力（Enter/blur で確定） |
@@ -571,7 +596,16 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-row-tags-{classroomId}` | span | 行の数の札のまとまり（出す札が無い行には無い） |
 | `classroom-board-row-tag-joined-{classroomId}` / `classroom-board-row-tag-submitted-{classroomId}` / `classroom-board-row-tag-cleared-{classroomId}` | span | 「参加 N/N」「提出 N」（レッスンの課題は「クリア N」）。行を開いたか、いまの課題カードで数を読み込んだ課題だけ |
 | `classroom-board-row-tag-unreturned-{classroomId}` | span | 「返却していない N」（課題の一覧の `unreturnedCount` が 1 以上の課題） |
-| `classroom-board-expiry-mark-{classroomId}` | span | 閉じた行の小さな赤い印（⚠ +「保存期限: 日付」。保存期限 7 日以内のときだけ） |
+| `classroom-board-row-tag-now-{classroomId}` | span | 「いま N 人」（青。その課題をいま開いている席の数。1 人以上のときだけ） |
+| `classroom-board-pin-{classroomId}` | button | 行の左の 📌（`aria-pressed`。押すと今日の課題にする・もう一度押すと外す。決めた行は「今日」が付く） |
+| `classroom-board-pin-toast` | div | 📌 のあとのトースト「今日の課題を「〜」にしました」/「今日の課題を外しました」 |
+| `classroom-board-legend` | p | ［授業］の一覧の枠（`classroom-board-list`）の外、すぐ下の凡例（📌 と「いま N 人」の意味。一覧がスクロールしても見えたまま） |
+| `classroom-board-now` | div | ［いまの様子］のタブの中身 |
+| `classroom-board-now-grid` | ul | 座席の格子（この枠の中だけスクロール） |
+| `classroom-board-now-seat-{seatNumber}` | button / li | 席。開いている課題があれば button（押すとその課題のメンバータブでその席を開く）、無ければ「—」の li |
+| `classroom-board-now-legend` / `classroom-board-now-legend-{classroomId}` | ul / li | 凡例（課題名と人数・「— = 開いていない」） |
+| `classroom-board-now-loading` / `classroom-board-now-failed` | p | 読み込み中・読めなかったときの 1 行 |
+| `classroom-board-expiry-mark-{classroomId}` | span | 閉じた行の小さな赤い印（⚠ +「保存期限: 日付」。保存期限 7 日以内のときだけ。期限が切れた課題は ⚠ +「保存期限切れ」） |
 | `classroom-board-row-menu-{classroomId}` | button | 課題行の ⋮（中にトピック・授業日・共有） |
 | `classroom-board-topic-{classroomId}` | select | ⋮ の「トピック」 |
 | `classroom-board-date-{classroomId}` | input | ⋮ の「授業日」（並び順キー） |
@@ -1050,7 +1084,30 @@ SKIP_IDLE=1 BASE=... node verify-classroom-student-flow-e2e.mjs   # 30 秒待つ
 - 見るもの: 各画面の帯の段・主ボタンが 1 つ・1300×600 でページとクラスの画面がスクロールしないこと、メニューバーの「提出する」→「提出済み ✓」→「返却済み ✓」、始め方の主ボタン（いまのまま・前回・スターター・レッスン）、前回の番号・30 秒の案内・退室依頼と承認、クラスから出る、出席番号がちがう、en / ja-Hira、スマホのドロワー。
 - 片付け: 作ったクラス（「段2.5検証-」）と課題はアーカイブする。途中で落ちて残ったクラスも次の実行で片付く。
 - 結果は `tmp/verify-classroom-student-flow-e2e/results.json`（手順ごとの PASS / FAIL と測った値）とスクショ。
-- docs のスクリーンショット（0301〜0346 の生徒の画面）は API をスタブするスクリプトで撮る: `DOCS_SHOTS=1 node verify-classroom-viewport.mjs`（番号選び・参加完了・課題パネル・おかえりなさい）と `DOCS_SHOTS=1 node verify-classroom-menu-submit.mjs`（メニューバー・提出確認・提出できました・提出サムネイルの事前設定）。`BASE` にはプレビューの URL も使える。
+- docs のスクリーンショット（0301〜0346 と、クラスの課題を選ぶ 0367〜0372 の生徒の画面）は API をスタブするスクリプトで撮る: `DOCS_SHOTS=1 node verify-classroom-viewport.mjs`（番号選び・参加完了・課題パネル・おかえりなさい・課題の一覧）と `DOCS_SHOTS=1 node verify-classroom-menu-submit.mjs`（メニューバー・提出確認・提出できました・提出サムネイルの事前設定）。`BASE` にはプレビューの URL も使える。
+
+#### 提出・保存期限・期限切れを AI の回で確かめる（stg・devcontainer の中）
+
+stg はテストだけに使う。AI・autopilot の worker は、確認のために stg のクラス・課題・提出を自由に作る・変える・消してよい
+（`.claude/rules/host-handoff.md` の「方針」）。リリース確認の AI の回でも、次の 3 つを人間の回へ回さずに確かめる。
+
+- **提出**: 作品・サムネイル・スクリーンショットは、ブラウザが stg の API の署名付き URL で S3 に直接置く
+  （宛先は `smalruby-classroom-submissions-stg.s3.ap-northeast-1.amazonaws.com`）。この名前は外への通信の許可の一覧
+  （`.devcontainer/proxy/allowlist.txt`）にある。一覧を変えたあとは、人間がホスト用の clone の `bin/devc up` で反映するまで通らない。
+  通らないときは、ホストのプロキシの拒否のログ（`.devcontainer/README.md` の「外へ出られないネットワークとプロキシ」）で、弾かれた名前を見てもらう。
+  反映したかは `BASE=https://preview.smalruby.app/<slug>/ node tools/playwright-verify/verify-stg-s3-uploads.mjs` で確かめられる
+  （一覧にある stg の S3 の名前すべてに届くかと、不具合の報告の添付が S3 に置けて読み戻せるかを見る）。提出そのものは
+  `verify-classroom-student-flow-e2e.mjs`（下の「生徒の参加から提出までの通し」）で見る。
+- **保存期限**（残り 7 日以内の赤い表示）と **期限切れ**: 課題の TTL は作った日から `CLASSROOM_TTL_DAYS`（365 日）で決まり、
+  API からは短くできない。そこで、**Playwright の応答の書きかえ**（`page.route` で stg の API の応答の JSON を書きかえる）で作る。
+  - 保存期限: 先生の課題の一覧・課題の詳細の応答の `expiresAt` を、いまから 3 日後に書きかえる。
+    `classroom-detail-expires-at` の中の `classroom-retention-banner`、`classroom-board-retention-card` の `data-urgent="true"`、
+    `classroom-board-expiry-mark-{classroomId}` が出ることを見る。
+  - 期限切れ（生徒）: `GET /classrooms/{id}/class-assignments` の応答の `currentExpired` を `true` にし、期限内の課題へ移れることを見る。
+    行が消えたあとの形は、`POST /classrooms/verify-session` の応答を 401 にして見る。
+  - 書きかえるのは見せ方の確認だけ。stg の API を本当に通す確認（提出・一覧）は書きかえずに流す。
+- **採らない案**: DynamoDB の行（`ttl`）を直接書きかえる。コンテナには AWS の認証を置かない（`.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
+  TTL を短くして作る API を足すときは、infra の変更なので別の Issue（🧱 infra）にする。
 
 ### data-testid を使ったテスト例
 

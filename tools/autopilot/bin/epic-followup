@@ -1,0 +1,171 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+'use strict';
+// 「<EPIC> のフォローアップ」の EPIC を探す・作る・子を足す（#3905）。判断は src/epic-followup.js（純粋関数）。
+// リリース確認で後回しにした直しと、EPIC の子の PR のレビューで見送った follow-up を、元の EPIC ごとに 1 つの
+// フォローアップの EPIC の子にまとめ、その topic に AI がマージして、最後にリリース確認で 1 回にまとめて確かめる。
+//
+//   tools/autopilot/bin/epic-followup find <EPIC> [--repo owner/name]
+//     探すだけ（作らない・書かない）。出力: {"epic":<元>,"followUpEpic":<番号>|null}
+//   tools/autopilot/bin/epic-followup ensure <EPIC> [--repo owner/name]
+//     <EPIC> にフォローアップの EPIC を渡したら、その元の EPIC に読みかえる。
+//     出力（1 行の JSON）: {"epic":<元>,"followUpEpic":<番号>,"created":true|false,"topic":"topic/...","topicCreated":true|false}
+//   tools/autopilot/bin/epic-followup add <EPIC> <issue> [<issue>...] [--repo owner/name]
+//     ensure のあと、各 Issue をフォローアップの EPIC の sub-issue にし（親があれば付けかえる）、本文の行頭を
+//     `autopilot-base: <topic>` と `autopilot-after: #<EPIC>` にし、フォローアップの EPIC の本文の「## 子」に足す。
+//     出力（1 行の JSON）: {...ensure の出力, "added":[{"issue":N,"bodyChanged":bool,"listed":bool}]}
+//
+// Project #4 のフィールド・🙋 は書かない（単一ライターは daemon）。worker は結果の `followUps` に
+// フォローアップの EPIC（mode `epic`）と子を入れて daemon に渡す。セッションで使うときは、セッションの AI が
+// `.claude/rules/human-wait.md` の表に合わせて入れる。gh は Bot のトークンで読む・書く（`bin/bot-gh`）。
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const fu = require('../src/epic-followup');
+const { AUTOPILOT_LABEL } = require('../src/phases');
+
+const ROOT = path.resolve(__dirname, '..', '..', '..');
+const BOT_GH = path.join(ROOT, 'bin', 'bot-gh');
+const BOT_TOKEN = path.join(ROOT, 'bin', 'bot-token');
+const EPIC_TOPIC = path.join(__dirname, 'epic-topic');
+
+function arg(name) {
+    const i = process.argv.indexOf(name);
+    return i >= 0 ? process.argv[i + 1] : null;
+}
+
+function gh(args) {
+    return execFileSync(BOT_GH, args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+}
+function ghJson(args) { return JSON.parse(gh(args)); }
+
+/** 本文が長くても引数に載せないよう、一時ファイルから送る */
+function patchIssueBody(repo, number, body) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'epic-followup-'));
+    const file = path.join(dir, 'body.json');
+    try {
+        fs.writeFileSync(file, JSON.stringify({ body }));
+        gh(['api', '--method', 'PATCH', `repos/${repo}/issues/${number}`, '--input', file, '--silent']);
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+}
+
+/** Bot の login（`smalruby3-editor-bot[bot]` など）。開いた Issue を Bot が作ったものに絞るのに使う */
+function botLogin() {
+    try {
+        const out = execFileSync(BOT_TOKEN, ['--bot-email'], { encoding: 'utf8' });
+        const m = out.match(/([\w.-]+\[bot\])/);
+        if (m) return m[1];
+    } catch (e) { /* 既定の名前で続ける */ }
+    return process.env.AUTOPILOT_BOT_LOGIN || 'smalruby3-editor-bot[bot]';
+}
+
+/** フォローアップの EPIC の候補: Bot が作った開いた Issue（一覧は 1〜数ページ）と、元の EPIC の印つきの Issue */
+function candidates(repo, epic) {
+    const login = encodeURIComponent(botLogin());
+    const pages = ghJson(['api', '--paginate', '--slurp', `repos/${repo}/issues?state=open&creator=${login}&per_page=100`]);
+    const list = pages.flat();
+    // 人間（メンバー）が手で作ったものも、本文の印で探す（検索は少し遅れて入るので、Bot の一覧が主）
+    try {
+        const q = `repo:${repo} is:issue is:open "autopilot-followup-epic of=#${epic}" in:body`;
+        const found = ghJson(['api', '--method', 'GET', 'search/issues', '-f', `q=${q}`, '-f', 'per_page=50']);
+        for (const i of found.items || []) if (!list.some((x) => x.number === i.number)) list.push(i);
+    } catch (e) {
+        process.stderr.write(`epic-followup: 検索に失敗したので Bot の一覧だけで探します: ${e.message}\n`);
+    }
+    return list;
+}
+
+/** EPIC の sub-issue の番号 */
+function subIssueNumbers(repo, epic) {
+    const pages = ghJson(['api', '--paginate', '--slurp', `repos/${repo}/issues/${epic}/sub_issues?per_page=100`]);
+    return pages.flat().map((s) => s.number);
+}
+
+/** 渡された EPIC を元の EPIC に読みかえ、フォローアップの EPIC を探す（書かない） */
+function find(repo, given) {
+    let origin = ghJson(['api', `repos/${repo}/issues/${given}`]);
+    if (origin.pull_request) throw new Error(`#${given} は PR です`);
+    // フォローアップの EPIC が渡されたら（その子のレビューの follow-up）、元の EPIC に読みかえて同じ EPIC に足す
+    const epic = fu.originEpicOf(origin);
+    if (epic !== given) origin = ghJson(['api', `repos/${repo}/issues/${epic}`]);
+    return { epic, origin, found: fu.findFollowUpEpic({ epic, issues: candidates(repo, epic) }) };
+}
+
+function ensure(repo, given) {
+    const { epic, origin, found: hit } = find(repo, given);
+    let found = hit;
+    let created = false;
+    if (!found) {
+        const title = fu.followUpEpicTitle({ epic, title: origin.title });
+        const body = fu.renderFollowUpEpicBody({ epic, title: origin.title });
+        const args = ['api', '--method', 'POST', `repos/${repo}/issues`, '-f', `title=${title}`, '-f', `body=${body}`,
+            '-f', `labels[]=${AUTOPILOT_LABEL}`];
+        for (const a of origin.assignees || []) args.push('-f', `assignees[]=${a.login}`);
+        const issue = ghJson(args);
+        found = { number: issue.number, hasMarker: true };
+        created = true;
+        // 元の EPIC からたどれるようにする（題と本文の印で探すので、探すのには使わない）
+        gh(['api', '--method', 'POST', `repos/${repo}/issues/${epic}/comments`, '-f',
+            `body=<!-- autopilot-followup-epic-link of=#${epic} epic=#${issue.number} -->\n`
+            + `この EPIC の後回しの直しは、フォローアップの EPIC #${issue.number} にまとめます。`, '--silent']);
+    } else if (!found.hasMarker) {
+        // 題だけで見つけた（手で作ったもの）。次から本文の印で見つかるように足す
+        const cur = ghJson(['api', `repos/${repo}/issues/${found.number}`]);
+        const next = fu.ensureFollowUpEpicMarker(cur.body, epic);
+        if (next.changed) patchIssueBody(repo, found.number, next.body);
+    }
+    const topic = JSON.parse(execFileSync(EPIC_TOPIC, ['ensure', String(found.number), '--repo', repo], { encoding: 'utf8' }));
+    return { epic, followUpEpic: found.number, created, topic: topic.topic, topicCreated: Boolean(topic.created) };
+}
+
+function add(repo, epic, issues) {
+    const out = ensure(repo, epic);
+    const added = [];
+    for (const n of issues) {
+        if (n === out.epic || n === epic || n === out.followUpEpic) throw new Error(`#${n} は子にできません`);
+        const child = ghJson(['api', `repos/${repo}/issues/${n}`]);
+        // 本文を先に書く（sub-issue にした直後に daemon が拾っても、古い base で着手しないように）
+        const next = fu.followUpChildBody({ body: child.body, topic: out.topic, epic: out.epic });
+        if (next.changed) patchIssueBody(repo, n, next.body);
+        // 親が既にあれば付けかえる（replace_parent）。もうこの EPIC の子なら GitHub は 422 を返すので、一覧を見てから
+        if (!subIssueNumbers(repo, out.followUpEpic).includes(n)) {
+            gh(['api', '--method', 'POST', `repos/${repo}/issues/${out.followUpEpic}/sub_issues`,
+                '-F', `sub_issue_id=${child.id}`, '-F', 'replace_parent=true', '--silent']);
+        }
+        const fe = ghJson(['api', `repos/${repo}/issues/${out.followUpEpic}`]);
+        const listed = fu.addChildLine(fe.body, { number: n, title: child.title });
+        if (listed.changed) patchIssueBody(repo, out.followUpEpic, listed.body);
+        added.push({ issue: n, bodyChanged: next.changed, listed: listed.changed });
+    }
+    return { ...out, added };
+}
+
+function main() {
+    const [cmd, epicArg, ...rest] = process.argv.slice(2);
+    const epic = Number(epicArg);
+    const repo = arg('--repo') || process.env.AUTOPILOT_REPO || 'smalruby/smalruby3-editor';
+    const issues = rest.filter((x, i) => !x.startsWith('--') && rest[i - 1] !== '--repo').map((x) => Number(String(x).replace(/^#/, '')));
+    const okIssues = issues.length && issues.every((n) => Number.isInteger(n) && n > 0);
+    if (!Number.isInteger(epic) || epic <= 0 || !(cmd === 'find' || cmd === 'ensure' || (cmd === 'add' && okIssues))) {
+        process.stderr.write('使い方: epic-followup find <EPIC> | epic-followup ensure <EPIC> | epic-followup add <EPIC> <issue> [<issue>...] [--repo owner/name]\n');
+        process.exit(64);
+    }
+    let out;
+    if (cmd === 'find') {
+        const f = find(repo, epic);
+        out = { epic: f.epic, followUpEpic: f.found ? f.found.number : null };
+    } else {
+        out = cmd === 'ensure' ? ensure(repo, epic) : add(repo, epic, issues);
+    }
+    process.stdout.write(`${JSON.stringify(out)}\n`);
+}
+
+try {
+    main();
+} catch (e) {
+    process.stderr.write(`epic-followup: ${e.message}\n`);
+    process.exit(1);
+}

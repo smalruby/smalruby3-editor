@@ -119,6 +119,27 @@ $language-band-height: 1.75rem;
     text-overflow: ellipsis;
 }
 
+/* The rules of the problem, as letters, when the toolbar is too narrow for them (Issue #3556). They are
+   changed from the ⋯ menu of the toolbar; the band is too low to press 「変える」. */
+.languageBandRules {
+    display: flex;
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-left: $space;
+    padding-left: $space;
+    border-left: 1px solid hsla(0, 0%, 100%, 0.5);
+    overflow: hidden;
+}
+
+.languageBandRules > span {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: inherit;
+    font-weight: 600;
+}
+
 .editorWrapperWithBand {
     top: calc(3rem + $language-band-height);
 }
