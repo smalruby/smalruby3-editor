@@ -466,5 +466,6 @@ curl -s --resolve smalruby.app:443:$IP -H 'Accept-Encoding: identity' "https://s
 | `scripts/precompress-assets.mjs` | gui の JS の `.br` / `.gz` を作る（「事前圧縮した gui の JS」）。テストは `scripts/precompress-assets.test.mjs` |
 | `scripts/prune-old-assets.mjs` | デプロイの片付けで消すものを決める（「前のビルドのファイルを残す」）。テストは `scripts/prune-old-assets.test.mjs` |
 | `scripts/preview-upload-plan.mjs` | プレビューのデプロイで置き直すファイルを決める（ETag と MD5 を比べる）。テストは `scripts/preview-upload-plan.test.mjs` |
+| `scripts/preview-decision.mjs` | CI がプレビューを出すかを決める（`[skip preview]`・ビルドに関わらない PR・手で起動したとき）。テストは `scripts/preview-decision.test.mjs` |
 | `docs/infra/smalruby-web-hosting.md` | 配信基盤の CDK の詳細と運用 |
 | `docs/security/github-pages-subdomain-takeover.md` | GitHub Pages のサブドメイン乗っ取り対策（検証用 TXT は残す） |

@@ -340,8 +340,22 @@ aws route53 list-hosted-zones-by-name --dns-name smalruby.app \
    （全プレビューが共有するので、ブランチからは上書きしない）。
 7. invalidation はしない（名前の変わらないファイルは `s-maxage=60`）。PR なら 1 回だけ URL をコメントする。
 
-- 起動したコミットのメッセージに **`[skip preview]`** があれば、プレビューを出さない（ほかの CI は流れる）。push は
-  イベントのメッセージを、PR はジョブのトークンで head のコミットのメッセージを API から読む。プレビューは前に出したコミットのまま残る。
+- プレビューを出すかは `scripts/preview-decision.mjs` が決める（ほかの CI は、飛ばしてもふつうに流れる）。
+  - 起動したコミットのメッセージに **`[skip preview]`** があれば出さない。push はイベントのメッセージを、PR は
+    ジョブのトークンで head のコミットのメッセージを API から読む。autopilot の worker は、次に AI のレビューだけが読む
+    push にこの印を付ける（`docs/autopilot/autonomous-contract.md` の §5）。
+  - **PR の変えたファイルが、エディタのビルドに関わらないものだけ**なら出さない（テスト・`docs/` などの md・lint の設定・
+    ほかの workflow・プレビューのジョブが使わないルートの `scripts/`・`.devcontainer/` など。一覧は `isNonBuildPath`）。
+    迷うものは出す側に倒す（一覧に無いファイル・ファイルの一覧が読めない・3,000 件を超える PR）。`assignments/`・`school/`・
+    `guide/`・`packages/*/static/` などビルドに写る所の md は出す側。
+  - develop への push は印が無ければいつも出す。
+  - 飛ばしたプレビューは前に出したコミットのまま残る。ジョブは「成功」で終わるので、リリース確認などで最新かを確かめるときは
+    `tools/autopilot/bin/preview-status --pr <PR>`（プレビューの `version.json` の `commitId` と PR の head を比べ、
+    古ければ `stale`）を使う。`commitId` は PR の head の commit を書く（マージ用の commit ではない）。
+- **手でプレビューを出す**: Actions の **CI/CD** を開き、**Run workflow** でブランチを選んで流す。入力の `preview_only`
+  （既定は入）のままなら、テストと本番のデプロイ（`build-and-deploy`）は流れず、プレビューだけを必ず作る（印も
+  ファイルの判定も見ない）。`preview_only` を切にすると、push と同じく全部のジョブが流れる（develop では本番にも出るので注意）。
+  CLI では `gh workflow run ci-cd.yml --ref <branch>`（人間のトークンで。Bot は workflow_dispatch ができない）。
 
 GitHub Pages へのプレビュー（`smalruby.jp/smalruby3-editor/<branch>/`・prod の API）と develop 版
 （`smalruby.jp/smalruby3-editor/`）の出力はやめた。gh-pages ブランチに残っている内容は消さずに置いてあり、

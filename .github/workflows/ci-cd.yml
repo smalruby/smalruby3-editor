@@ -44,7 +44,14 @@ on:
       - 'tools/**'
       - 'docs/**'
       - 'bin/**'
+  # Run workflow on a branch: preview_only (the default) builds and deploys the branch preview
+  # only, even when the branch would skip it (scripts/preview-decision.mjs).
   workflow_dispatch:
+    inputs:
+      preview_only:
+        description: プレビューだけを作る（テストと本番のデプロイを流さない）
+        type: boolean
+        default: true
 
 concurrency:
   group: "${{ github.workflow }} @ ${{ github.head_ref || github.ref }}"
@@ -59,6 +66,7 @@ jobs:
   lint:
     runs-on: ubuntu-26.04
     if: |
+      !inputs.preview_only &&
       (!(
         github.ref == 'refs/heads/develop' ||
         github.ref == 'refs/heads/master' ||
@@ -80,6 +88,7 @@ jobs:
   unit-test-vm:
     runs-on: ubuntu-26.04
     if: |
+      !inputs.preview_only &&
       (!(
         github.ref == 'refs/heads/develop' ||
         github.ref == 'refs/heads/master' ||
@@ -103,6 +112,7 @@ jobs:
   unit-test-ja-notation:
     runs-on: ubuntu-26.04
     if: |
+      !inputs.preview_only &&
       (!(
         github.ref == 'refs/heads/develop' ||
         github.ref == 'refs/heads/master' ||
@@ -123,6 +133,7 @@ jobs:
   unit-test-gui:
     runs-on: ubuntu-26.04
     if: |
+      !inputs.preview_only &&
       (!(
         github.ref == 'refs/heads/develop' ||
         github.ref == 'refs/heads/master' ||
@@ -187,6 +198,7 @@ jobs:
   integration-test-vm:
     runs-on: ubuntu-26.04
     if: |
+      !inputs.preview_only &&
       (!(
         github.ref == 'refs/heads/develop' ||
         github.ref == 'refs/heads/master' ||
@@ -257,6 +269,7 @@ jobs:
   integration-test-gui:
     runs-on: ubuntu-26.04
     if: |
+      !inputs.preview_only &&
       (!(
         github.ref == 'refs/heads/develop' ||
         github.ref == 'refs/heads/master' ||
@@ -357,6 +370,7 @@ jobs:
 
   build-and-deploy:
     runs-on: ubuntu-26.04
+    if: ${{ !inputs.preview_only }}
     # Job-level permissions replace the workflow-level ones, so restate them and add
     # id-token for the S3 + CloudFront deploy (AssumeRole with GitHub OIDC, #2002).
     permissions:
@@ -631,10 +645,12 @@ jobs:
         with:
           cache: 'npm'
           node-version-file: '.nvmrc'
-      # `[skip preview]` in the message of the commit that started the run skips the preview (the
-      # rest of the CI still runs). A push has the message in the event; a pull_request event only
-      # has the head sha, so the message is read from the API with the job's token. The preview of
-      # the branch then stays at its last deployed commit.
+      # Whether this run deploys the preview (scripts/preview-decision.mjs; the rest of the CI still
+      # runs): `[skip preview]` in the message of the commit that started the run skips it, and so
+      # does a pull request whose files cannot change the editor build. A push has the message in
+      # the event; a pull_request event only has the head sha, so the message and the files are
+      # read from the API with the job's token. A skipped preview stays at its last deployed
+      # commit; Run workflow (preview_only) on the branch deploys it anyway.
       - name: Check the preview settings
         id: check
         env:
@@ -646,17 +662,29 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PUSH_MESSAGE: ${{ github.event.head_commit.message }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          message="${PUSH_MESSAGE}"
-          if [ "${EVENT_NAME}" = pull_request ] && [ -n "${PR_HEAD_SHA}" ]; then
-            message="$(gh api "repos/${REPO}/commits/${PR_HEAD_SHA}" --jq .commit.message)"
+          node --test scripts/preview-decision.test.mjs
+          work="$(mktemp -d)"
+          printf '%s' "${PUSH_MESSAGE}" > "${work}/message.txt"
+          files_arg=()
+          if [ "${EVENT_NAME}" = pull_request ]; then
+            # When a read fails, leave it out: the decision then deploys (the safe side).
+            gh api "repos/${REPO}/commits/${PR_HEAD_SHA}" --jq .commit.message > "${work}/message.txt" || : > "${work}/message.txt"
+            if gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files?per_page=100" \
+              --jq '.[] | .filename, (.previous_filename // empty)' > "${work}/files.txt"; then
+              files_arg=(--files-file "${work}/files.txt")
+            fi
           fi
-          if printf '%s' "${message}" | grep -qiF '[skip preview]'; then
-            echo "::notice::コミットメッセージに [skip preview] があるので、プレビューを出しません。"
+          decision="$(node scripts/preview-decision.mjs --event "${EVENT_NAME}" \
+            --message-file "${work}/message.txt" "${files_arg[@]}" 2> "${work}/reason.txt")"
+          if ! grep -qx 'deploy=true' <<< "${decision}"; then
+            echo "::notice::$(cat "${work}/reason.txt")"
             echo "enabled=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          cat "${work}/reason.txt"
           missing=()
           [ -n "${ROLE_ARN}" ] || missing+=(PREVIEW_DEPLOY_ROLE_ARN)
           [ -n "${BUCKET}" ] || missing+=(PREVIEW_BUCKET_NAME)
@@ -768,7 +796,7 @@ jobs:
           PUBLIC_PATH: /${{ steps.slug.outputs.slug }}/
         run: |
           cd packages/scratch-gui && npm exec node ./scripts/postbuild.mjs
-          cd ../.. && node scripts/build-id.mjs --commit "${{ github.sha }}" packages/scratch-gui/build
+          cd ../.. && node scripts/build-id.mjs --commit "${{ github.event.pull_request.head.sha || github.sha }}" packages/scratch-gui/build
       - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         if: steps.check.outputs.enabled == 'true'
         with:

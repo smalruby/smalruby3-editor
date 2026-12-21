@@ -410,6 +410,12 @@ PR の base が `topic/...` の Issue（EPIC の sub-issue）では、daemon が
   含まれると **push しない**（`route=refused`・終了コード 3）。worker は PR を作らずに止まり、
   変えたい差分を Issue にコメントして `signal:"hitl"` で人間に返す（`autopilot-implement.md` の 3.5）。
   個人のトークンで代わりに push・PR 作成をしない（脅威 T11・#2902）。
+- **プレビューの費用**: 次に読むのが AI のレビューだけの push（implement・AI のレビューに答える address-review）は、
+  最後の commit の本文に `[skip preview]` を付け、CI にブランチのプレビューを作らせない（テストは流れる）。
+  人間のレビューに戻る push・resolve-conflict の merge には付けない。プレビューで確かめる verify は、
+  `tools/autopilot/bin/preview-status --pr <PR>` が `stale` なら空の commit を印なしで push して作らせる。
+  判定は `scripts/preview-decision.mjs`（ビルドに関わらない PR もプレビューを出さない）、
+  手で作るのは Actions の CI/CD の Run workflow（`preview_only`）。
 - gh / GraphQL は **`bin/bot-gh ...`**（`bin/bot-token` は5分前自動リフレッシュ）。
 - 作業は**割り当てられた worktree（cwd）の中だけ**で行う。
 - 対象は**割り当てられた 1 つの Issue / PR のみ**。他の Issue を勝手に触らない。
