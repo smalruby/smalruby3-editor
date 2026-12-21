@@ -26,8 +26,11 @@ round 1 は主に機能性、round 2 からはペルソナの目で、前の観�
 
 - **後回し（フォローアップ・「あとで」）を作らない。** NG と気になる点は、すべて同じ EPIC の直しの sub-issue にする（2. の 3.）。
   既存の機能の直しは、不具合か UI・UX の改善なので、少しでも問題だと感じたところは直す。
-- 「人間と相談するもの」（下の線引き）も後回しにしない。sub-issue にしたうえで、その sub-issue に `bin/autopilot-ask` で質問を出す
-  （形は `docs/autopilot/README.md` の「モニターで答える」）。答えを待つあいだも、ほかの直しは止めずに進める。
+- 「人間と相談するもの」（下の線引き）も後回しにしない。sub-issue にしたうえで、**🙋 で止まる形で daemon に返す**:
+  結果の `followUps` に `{"number":<sub-issue>,"mode":"ask","questions":[...],"reason":"..."}` を入れ、**`createdSubIssues` には入れない**
+  （入れると 🙋 なしの Sprint Backlog で入り、答えを待たずに着手される・#4410）。`bin/autopilot-ask` は使わない（daemon が `followUps` の
+  質問を Issue とモニターに出す。両方で出すと同じ質問が 2 つの round になる）。質問の形は `docs/autopilot/README.md` の「モニターで答える」。
+  答えを待つあいだも、ほかの直しは止めずに進める。
 - **AI が直したものは仕様として扱う。** 次の AI の回で、直したところと、その周りの状態をペルソナで確かめ、問題が無ければ OK にする。
   人間の回の観点には残さない。
 - 人間の回に載せるのは、**相談するもの・AI では確かめられないもの・最後の通しの確認**の 3 つだけにする。
@@ -272,7 +275,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    ```
 
    - `recurring` があれば、鍵ごとに「やること」として観点にする（**相談するもの**として人間の回に載せる。AI の回なら、直して
-     よいものは直しの sub-issue にし、相談するものは `bin/autopilot-ask` で聞く）。`- 出どころ:` に見送った PR と指摘（`ref`）を書く。
+     よいものは直しの sub-issue にし、相談するものは結果の `followUps` の `mode:"ask"` で聞く）。`- 出どころ:` に見送った PR と指摘（`ref`）を書く。
    - くり返していない見送りは、確認ページの「おまかせでよい」の群に記録として残るだけで、人間に確かめてもらわない。
 4. **観点のコメント**をトラッカーに書く。形（`release-check.js` の `parseReleaseCheckPoints` / `releasePreviewUrl` が読む）:
 
@@ -415,7 +418,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - **迷うもの・気になる点は NG にする**（#3911 の P1。後回しにしない）。`note` に何が気になるかと、AI の直しの案を書く。
      NG は 2. で直しの sub-issue になる。AI の NG が 0 になるまで AI の回が続くので、ここで NG にしないと人間の回へ持ち越してしまう。
    - **画面を大きく変える直し**（デザインシステムに無い新しい見た目・1 つの画面の配置をまとめて変える）が要りそうなものも NG にし、
-     `note` の先頭に「相談: 」と書いて案を並べる。2. でその sub-issue を作り、`bin/autopilot-ask` で人間に質問を出す
+     `note` の先頭に「相談: 」と書いて案を並べる。2. でその sub-issue を作り、結果の `followUps` の `mode:"ask"` で人間に質問を出す
      （モックアップが要るものは `.claude/rules/ui-mockup-first.md`）。答えを待つあいだも、ほかの直しは進める。
    - **状態の表**（1. の 3.5）の組み合わせを全部開いて確かめる。直したところの周りの状態（同じ画面の、ほかの組み合わせ）も見る。
 4. **結果を書く**: 確認ページの答えと同じ形のファイルを作り、AI の結果としてトラッカーに書く:
@@ -538,8 +541,9 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - 同じことを直す sub-issue が既にあれば（目印の無い、人間や AI が手で作ったものも EPIC の sub-issue の一覧から探す）、
      新しく作らない。その ref は seen の目印に入れ、結果のコメントに既にある sub-issue の番号を書く。
    - 仕様の選択が要るもの（どう直すか決まらない）は、sub-issue の本文に選択肢と AI のおすすめを書いて作る。
-   - **後回しにしない**（#3911 の P1）: 直しはどれも同じ EPIC の sub-issue にする。「相談するもの」（冒頭の線引き）は、作った sub-issue に
-     `bin/autopilot-ask <sub-issue> <questions.json>` で質問を出す（選択肢と AI のおすすめを必ず入れる）。フォローアップの EPIC に回すのは、
+   - **後回しにしない**（#3911 の P1）: 直しはどれも同じ EPIC の sub-issue にする。「相談するもの」（冒頭の線引き）は、作った sub-issue を
+     結果の `followUps` に `{"number":<sub-issue>,"mode":"ask","questions":[...],"reason":"..."}` で入れ、`createdSubIssues` には入れない
+     （選択肢と AI のおすすめを必ず入れる。`bin/autopilot-ask` は使わない・#4410）。フォローアップの EPIC に回すのは、
      EPIC の目的の外に広がるものだけ。
 4.5 **ペルソナの学びをためる**（#3911 の Q6・人間の結果のときだけ）: 人間の答えが AI のおすすめと違ったもの（決定待ちで「別の案」を
    選んだ、AI の回で OK にした観点を人間が NG にした、など）は、理由を「次からはこう考える」の 1 行にしてためる
@@ -570,7 +574,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      作った sub-issue の一覧を書く。
 6. 結果:
    - **NG・PR のレビューから sub-issue を作った** → 子を待つ（済んだら daemon が次の round のリリース確認に入れる）:
-     `{"signal":"done","hitl":false,"nextAiStatus":"EPIC Decomposed","createdSubIssues":[<番号>...], ...}`
+     `{"signal":"done","hitl":false,"nextAiStatus":"EPIC Decomposed","createdSubIssues":[<番号>...],"followUps":[<相談の子>...], ...}`
+     （相談の子は `createdSubIssues` に入れず、`followUps` の `mode:"ask"` だけに入れる。相談の子だけのときも同じ形で子を待つ）
    - **AI の回で全部 OK**（作るものが無い）→ マージの案内をしない。AI の NG が 0 なので、AI の回はここで終わる
      （`aiReleaseEndRound`）。続けて **1. 観点をまとめる**（次の round。`releaseCheckMode` は `collect`・round N+1）を行い、
      🙋 で人間に渡す（最初の人間の回）。観点のコメントの冒頭に、AI の回で判定しなかった観点・人間に見てほしいこと
@@ -599,7 +604,8 @@ EOF
 echo AUTOPILOT_DONE
 ```
 
-- `followUps` には、3.5 で入れたフォローアップの EPIC（`mode:"epic"`）と後回しの子を入れる（無ければ空の配列）。daemon が Project #4 に入れる。
+- `followUps` には、3.5 で入れたフォローアップの EPIC（`mode:"epic"`）と後回しの子、相談の子（`mode:"ask"`・`questions` と `reason` が必須）を
+  入れる（無ければ空の配列）。daemon が Project #4 に入れ、`ask` は 🙋 を付けて質問を Issue とモニターに出す。
 
 - `nextStatus` は付けない（Status は In Progress のまま）。`signal=hitl` の `nextStatus` に Icebox / Close / Done を提案しない（I4）。
 - 続けられないエラー（認証・壊れた環境）は `{"signal":"error","error":"<理由>","recoverable":false}` + `AUTOPILOT_ERROR`。

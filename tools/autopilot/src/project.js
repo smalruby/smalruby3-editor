@@ -1219,6 +1219,29 @@ async function getHitlUnlabels(repo, target, token, deps = {}) {
 }
 
 /**
+ * 1 つの Issue の timeline から「🙋 を外した」を読む（#4410）。答えの無い質問がある Issue を止めるか決めるときだけ
+ * （質問のコメントが見つかったときだけ）呼ぶので、1 回の GraphQL。timeline は直近 30 件だけ。判定は phases.js の
+ * questionsHoldPlan。誰が外したかは問わない（人間の代わりにセッションの AI が Bot で外すこともある）。
+ * @param {string} repo `owner/name`
+ * @param {number} issue
+ * @param {string} token 読み取りのトークン
+ * @param {{gh?:Function}} [deps]
+ * @returns {Promise<Array<{at:number}>>}
+ */
+async function getIssueHitlUnlabels(repo, issue, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const [owner, name] = repo.split('/');
+    if (!(Number.isInteger(issue) && issue > 0)) return [];
+    const query = `query{repository(owner:"${owner}",name:"${name}"){ i: issue(number:${issue}){ `
+        + 'timelineItems(last:30,itemTypes:[UNLABELED_EVENT]){nodes{ __typename '
+        + '... on UnlabeledEvent{ createdAt label{name} actor{ __typename login } } }} } }}';
+    const res = JSON.parse(await ghFn(['api', 'graphql', '-f', `query=${query}`], { token, caller: 'getIssueHitlUnlabels' }));
+    const node = (res.data && res.data.repository && res.data.repository.i) || null;
+    // 書いた人の権限は問わないので、human（権限を引かないと決まらない）は返さない
+    return normalizeHitlUnlabels(node, {}).map(({ at }) => ({ at }));
+}
+
+/**
  * autopilot の head ブランチ（topic/autopilot-<N>）の PR を全状態で列挙する。
  * 非デフォルト base 宛て PR は close リンクに出ないため、ボード表示の補完に使う（#831 と同じ理由）。
  * branch / base は作業机の一文で topic 宛てかを見分ける材料（#3179）。
@@ -1597,7 +1620,7 @@ module.exports = {
     resolvePermissions,
     setTrustLog,
     postIssueComment, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, searchIssuesByTitle, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
-    getBoardEnrichment, getHitlActivity, getHitlUnlabels, listHeadPrs, getRateLimit,
+    getBoardEnrichment, getHitlActivity, getHitlUnlabels, getIssueHitlUnlabels, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,
     getEpicPrFacts, createDraftPr, createBranchFrom, updatePrBody, listRecentMergedPrs,
