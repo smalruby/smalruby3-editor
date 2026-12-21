@@ -10,14 +10,13 @@
  */
 import { getPresenceStatus, getSubmissionStatus } from '../components/classroom-modal/classroom-status-icon.jsx';
 import { isMemberSeated } from './classroom-presence.js';
+import { TEACHER_PANEL_POSITION_STORAGE_KEY as POSITION_STORAGE_KEY } from './classroom-teacher-storage-keys.js';
 
 // Same interval as the members tab of class management (CLASSROOM_REFRESH_INTERVAL_MS).
 const TEACHER_PANEL_POLL_INTERVAL_MS = 30 * 1000;
 
 // How many assignments the "switch assignment" list offers.
 const TEACHER_PANEL_RECENT_LIMIT = 8;
-
-const POSITION_STORAGE_KEY = 'smalruby:classroomTeacherPanelPosition';
 
 /**
  * @param {object} params - inputs
