@@ -135,7 +135,8 @@ try {
     // The bug report's login lives in a portal that mounts after its container,
     // so check that Google's button shows up there too.
     log('opening the bug report login...');
-    await page.goto(`${BASE_URL}/?no_beforeunload=1`, { waitUntil: 'domcontentloaded' });
+    // The link above the code shows only on the Ruby and Japanese tabs (textbook layout).
+    await page.goto(`${BASE_URL}/?no_beforeunload=1&tab=ruby`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-testid="bug-report-link"]', { timeout: 90000 });
     await page.evaluate(() => window.localStorage.removeItem('smalruby:bugReportConsent'));
     await page.click('[data-testid="bug-report-link"]');

@@ -9,8 +9,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { defaultOverallSettings } from '../lib/classroom-evaluation/overall-view.js';
-
-const STORAGE_PREFIX = 'smalruby:classroomOverallGrade:';
+import { OVERALL_GRADE_STORAGE_PREFIX as STORAGE_PREFIX } from '../lib/classroom-teacher-storage-keys.js';
 
 const storage = () => {
     try {

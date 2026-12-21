@@ -3,8 +3,8 @@
 // inside scripts and sprite zips at app startup so users never restore v1 blocks
 // from the backpack. Once migrated for a given browser, a flag in localStorage
 // keeps subsequent runs as a no-op.
+import { BACKPACK_STORAGE_KEY as STORAGE_KEY } from './backpack-local-storage.js';
 
-const STORAGE_KEY = 'smalrubyBackpack';
 const MIGRATED_AT_KEY = 'smalruby:meshV1BackpackMigratedAt';
 
 const decodeBase64 = (b64) => {
