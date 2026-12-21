@@ -370,7 +370,10 @@ GitHub Pages へのプレビュー（`smalruby.jp/smalruby3-editor/<branch>/`・
 
 片付け（`preview-cleanup.yml`）:
 
-- PR を閉じたら、その head ブランチの `<slug>/` を消して invalidation する。
+- PR を閉じたら、その head ブランチの `<slug>/` を消す。
+- 片付けでは invalidation しない。消したプレビューがしばらくキャッシュに残っても、閉じた PR のプレビューなので困らない。
+  PR を閉じるたびに invalidation すると、月に 3,000 パスほどになり、無料の枠（月 1,000 パス）を超える。
+  ロールの `cloudfront:CreateInvalidation` は残してある（使わないだけ）。
 - 週 1 回（月曜 03:00 JST）、`git ls-remote --heads` に無いブランチのプレフィックスを消す。
   `develop` とルートのファイル（`auth-redirect.*`）は消さない。消し漏れの保険は上のライフサイクル（365 日）。
 
