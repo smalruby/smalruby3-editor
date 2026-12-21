@@ -303,6 +303,10 @@ Issue は `bin/bot-gh api "repos/$AUTOPILOT_REPO/issues/$AUTOPILOT_ISSUE/comment
 ### 3. 対応する
 
 - **Must / 改善依頼 / `action:"fix"`**: worktree 内で修正 → 関連テスト（直接関係するテストファイルだけ（`CLAUDE.md` の「ローカルで流すテストの範囲」。全体実行は PR の CI で。どうしても全体の結果が要るときだけ例外で、理由を書く））/lint は **`bin/lint-changed`**（変えたファイルだけ。ルートの `npm run lint` の全体は流さない・全体は CI） → `bin/bot-git` でコミット・push。重い処理は `.claude/rules/parallel-work.md` の「重い処理の一覧」を読んでから流す（jest は `npm exec jest -- --runInBand <file>` でファイルを指定、dev server を 2 つ立てない、終わったらブラウザ・webpack の残りを確かめる）。
+- **push の `[skip preview]`**: autopilot の AI のレビュー（`<!-- autopilot-review-findings round=N -->`）だけに答える
+  push は、最後の commit の本文に `[skip preview]` の行を足す（`-m "[skip preview]"`。次も AI のレビューで、プレビューを
+  見ないため・`docs/autopilot/autonomous-contract.md` §5）。**人間のレビュー・コメントに答える push には付けない**
+  （人間がプレビューで確かめる）。迷ったら付けない。
 - **質問 / `action:"reply"`**: PR に bot で返信。コード変更を伴うならあわせて push。
 - **`action:"no-change"`**: 何もしない（既存のコメントを消さない）。
 - **人間が「直して」と言った指摘を、よほど大変・効果が小さいなどの理由でこの PR では直せないとき**は、

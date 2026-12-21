@@ -299,7 +299,14 @@ node scripts/hosting/zone-merge-check.mjs --parent smalruby.app \
 - `.wasm` / `.mjs` / `.hex` は、上の長さのまま `Content-Type` を明示して置き直す。
 
 - CloudFront のキャッシュポリシーは AWS 管理の `CachingOptimized`（`Cache-Control` があれば従う・最長 1 年。クエリ文字列・ヘッダ・Cookie はキーに含めない）。定額プランはカスタムのキャッシュポリシーを使えないため。**`Cache-Control` が無いオブジェクトはエッジに 1 日残る**（プレビューの 60 秒と違う）ので、CI は上の表のとおり全ファイルに `Cache-Control` を付けて置く。
-- CI は置いたあとに `/*` を invalidation する（1 回 1 パスとして数えるので、月 1,000 パスの無料枠に十分収まる）。
+- 本番の CI は置いたあとに `/*` を invalidation する（1 回 1 パスとして数えるので、月 1,000 パスの無料枠に十分収まる）。
+- **ブランチのプレビューは invalidation しない**。PR の CI のたびに 2 パス（develop は 4 パス）を出すと、autopilot の PR の多い月は
+  無料枠を大きく超えるため。そのかわり、プレビューは名前の変わらないファイルをエッジに長く置かない表（`PREVIEW_CACHE_CONTROL`）で置く。
+  上の表と違うのはブロックのアイコンだけで、`public, max-age=86400, s-maxage=60, stale-while-revalidate=604800`（CloudFront には 60 秒）。
+  ほかの名前の変わらないファイルはもともと `s-maxage=60` なので、デプロイはおよそ 1 分でプレビューに届く。
+- プレビューは**中身の変わったファイルだけを置き直す**（`scripts/preview-upload-plan.mjs`）。S3 の一覧の `ETag` と手元のファイルの MD5
+  （大きなファイルは分割のときの値）を比べ、同じなら置かない（CI の 1 回で約 2,000 個置いていたのが、変わった数十個になる）。
+  `Cache-Control` などの決まりを変えたときは、その指紋が前のデプロイと違うので、次のデプロイで全部を 1 回置き直す。
 
 ### 前のビルドのファイルを残す
 
@@ -316,8 +323,12 @@ node scripts/hosting/zone-merge-check.mjs --parent smalruby.app \
 
 - 14 日にしたのは、iPad のホーム画面や開きっぱなしのタブが前のビルドを読みに来るのは長くても数日で、授業の週をまたいでも
   足りる長さだから。ハッシュ付きのファイルは中身が変わると名前が変わるので、残しても新しいビルドと混ざらない。
-- 「最後に置いてから」は S3 のオブジェクトの更新日時（`LastModified`）で数える。新しいビルドにもあるファイルは毎回置き直すので、
+- 「最後に置いてから」は、本番では S3 のオブジェクトの更新日時（`LastModified`）で数える。本番は新しいビルドにもあるファイルを毎回置き直すので、
   使っているあいだは日付が進む。
+- プレビューは変わらないファイルを置き直さないので、`LastModified` は最初に置いた日のままになる。そこでプレビューは、
+  **各ファイルが最後にビルドにあった時刻**を履歴（`<slug>/.deploy-history.json`。片付けは消さない）に残し、`LastModified` と履歴の遅いほうで数える
+  （`--history` / `--history-out`）。履歴は片付けのあとに置き直し、`no-store` で置く。CI のロールは S3 のオブジェクトを読めないので、
+  履歴はプレビューの URL から読む。読めないとき（初めて・壊れたとき）は全部を置き直し、更新日時で数える（安全な側）。
 - ただし、**いま置きかえたビルド（直前のビルド）のファイルは、日数に関係なく次のデプロイまで残す**。長い休みのあいだ
   デプロイが無く、直前のデプロイから 14 日を過ぎていても、休み明けのデプロイで前のビルドがすぐ消えないようにするため。
   直前のビルドは、新しいビルドに無いハッシュ付きのファイルのうち、いちばん新しい更新日時から 1 時間以内のもの
@@ -475,5 +486,7 @@ curl -s --resolve smalruby.app:443:$IP -H 'Accept-Encoding: identity' "https://s
 | `.github/workflows/ci-cd.yml`（`build-and-deploy`） | 本番のビルドと配置 |
 | `scripts/precompress-assets.mjs` | gui の JS の `.br` / `.gz` を作る（「事前圧縮した gui の JS」）。テストは `scripts/precompress-assets.test.mjs` |
 | `scripts/prune-old-assets.mjs` | デプロイの片付けで消すものを決める（「前のビルドのファイルを残す」）。テストは `scripts/prune-old-assets.test.mjs` |
+| `scripts/preview-upload-plan.mjs` | プレビューのデプロイで置き直すファイルを決める（ETag と MD5 を比べる）。テストは `scripts/preview-upload-plan.test.mjs` |
+| `scripts/preview-decision.mjs` | CI がプレビューを出すかを決める（`[skip preview]`・ビルドに関わらない PR・手で起動したとき）。テストは `scripts/preview-decision.test.mjs` |
 | `docs/infra/smalruby-web-hosting.md` | 配信基盤の CDK の詳細と運用 |
 | `docs/security/github-pages-subdomain-takeover.md` | GitHub Pages のサブドメイン乗っ取り対策（検証用 TXT は残す） |

@@ -655,7 +655,7 @@ function releasePreviewUrl(body) {
 }
 
 /** プレビューが無い理由（epic-pr.js の previewStatus の state のうち ready でないもの・#3599） */
-const VERIFY_BLOCKED_STATES = ['conflict', 'failed', 'no-ci', 'building', 'missing', 'no-pr'];
+const VERIFY_BLOCKED_STATES = ['conflict', 'failed', 'no-ci', 'building', 'missing', 'no-pr', 'stale'];
 /** @param {string} state @returns {string} 知らない state は `missing` にまとめる（目印の形を崩さない） */
 function verifyBlockedState(state) { return VERIFY_BLOCKED_STATES.includes(state) ? state : 'missing'; }
 /**
@@ -684,6 +684,10 @@ function verifyBlockedNextSteps(state, { syncPr, base, waitedMinutes }) {
                 'topic → develop の PR の競合が消え、プレビューができたら、このトラッカーの 🙋 を外す。'];
     case 'failed':
         return ['topic → develop の PR の CI（preview-deploy）が落ちた理由を見て、直すか流し直す。',
+            'プレビューができたら、このトラッカーの 🙋 を外す。'];
+    case 'stale':
+        return ['topic → develop の PR の head の commit でプレビューが作られていません（CI がプレビューを飛ばしました）。',
+            'topic に空の commit を push するか、Actions の CI/CD を topic のブランチで Run workflow（preview_only）する。',
             'プレビューができたら、このトラッカーの 🙋 を外す。'];
     case 'no-ci':
     case 'no-pr':

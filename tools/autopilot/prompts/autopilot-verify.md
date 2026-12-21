@@ -116,6 +116,22 @@ GUI の Issue なら、その API はもう stg（と prod）にあるので、�
 （古い PR のコメントに残る GitHub Pages の旧プレビュー `https://smalruby.jp/smalruby3-editor/<branch>/`
 はもう更新されず、prod の API を見て devlogin も効かないので、確認には使わない。）
 
+**プレビューが PR の head の commit のものかを先に確かめる**。implement・address-review の push は
+`[skip preview]` を付けるので（プレビューの費用を減らすため・`docs/autopilot/autonomous-contract.md` §5）、
+プレビューは前の commit のままのことがある。CI の preview-deploy は飛ばしても「成功」で終わるので、
+CI の結果ではなく `tools/autopilot/bin/preview-status --pr <PR>` の `state` で見る:
+
+- `ready` → そのまま確かめる。
+- `stale`（プレビューが head より古い）→ 空の commit で作らせてから待つ。印は付けない:
+  ```bash
+  bin/bot-git commit --allow-empty -m "chore: build the preview for verify" \
+    -m "Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>"
+  bin/autopilot-push --base "${AUTOPILOT_BASE_BRANCH:-develop}"
+  ```
+  push のあと `bin/bot-gh pr checks <PR> --watch` で CI を待ち、`preview-status` が `ready` になってから確かめる。
+  1 回作らせても `ready` にならなければ、dev server で確かめる（下）。
+- `building` → CI を待つ。`failed` / `missing` → dev server で確かめる。
+
 プレビューで確かめる前に、手順の正準 `.claude/rules/infra/development.md` の
 「ブランチプレビューで確かめる（stg の API）」に従う:
 
