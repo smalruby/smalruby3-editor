@@ -332,6 +332,10 @@ export default {
     'gui.classroom.studentJoin.codeLabel': 'さんかコード（せんせいがみせている 6 もじ）',
     'gui.classroom.studentJoin.teacherQuestion':
         'あなたはせんせいですか？ クラスをつくると、せいとにくばるさんかコードがでます。',
+    'gui.classroom.error.joinCodeLength':
+        'さんかコードは 6 もじです。せんせいがだしているコードとみくらべて、もういちどいれてください。',
+    'gui.classroom.error.joinCodeInvalidChars':
+        'このさんかコードには、つかえないもじがはいっています。せんせいがだしているコードと 1 もじずつみくらべて、もういちどいれてください。',
     'gui.classroom.error.invalidJoinCode':
         'このさんかコードのかだいはみつかりませんでした。せんせいがだしているコードと 1 もじずつみくらべて、もういちどいれてください。',
     'gui.classroom.error.classroomInactive': 'このかだいはおわっています。',
