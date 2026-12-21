@@ -242,6 +242,8 @@ src/components/connection-modal/*
 
 # Level 3: src/components/menu-bar/*
 src/components/menu-bar/*
+!src/components/menu-bar/textbook-settings-items.jsx
+!test/unit/components/textbook-settings-items.test.jsx
 
 # ============================================================
 # Level 2: src/containers/*
@@ -314,6 +316,7 @@ src/containers/*
 !src/containers/lesson-analytics.jsx
 !src/containers/lesson-progress-sync.jsx
 !src/containers/lesson-url-opener.jsx
+!src/containers/backpack-contents-watcher.jsx
 !src/containers/lesson-goal-watcher.jsx
 !src/containers/block-activity-diagram.jsx
 !src/containers/lesson-mode.jsx
@@ -356,11 +359,16 @@ src/lib/*
 !src/lib/auto-correct.js
 !src/lib/feedback-form.js
 !src/lib/backpack-mesh-v1-migration.js
+!src/lib/backpack-local-storage.js
 !src/lib/bug-report-api.js
 !src/lib/koshien-mock-config.js
 !src/lib/koshien-test-url.js
 !src/lib/avatar-initials.js
 !src/lib/classroom-api.js
+!src/lib/class-hours.js
+!src/lib/japanese-tab-lock.js
+!src/lib/japanese-tab-lock-guard.js
+!src/lib/reset-display.js
 !src/lib/classroom-assignment-utils.js
 !src/lib/classroom-assignment-text.js
 !src/lib/classroom-assignment-goal.js
@@ -389,6 +397,7 @@ src/lib/*
 !src/lib/classroom-class-assignments.js
 !src/lib/classroom-today-assignment.js
 !src/lib/classroom-class-seat-ids-storage.js
+!src/lib/classroom-teacher-storage-keys.js
 !src/lib/classroom-class-list-summary.js
 !src/lib/classroom-group-utils.js
 !src/lib/classroom-genai-settings.js
@@ -505,6 +514,7 @@ src/lib/*
 !src/lib/tutorial-url-analytics.js
 !src/lib/url-query.js
 !src/lib/help-menu.js
+!src/lib/menu-item-analytics.js
 
 # Level 3: src/lib/settings/*
 # color-mode/ and theme/ are upstream; only these are Smalruby-only.
@@ -553,6 +563,7 @@ src/reducers/*
 !src/reducers/block-display.js
 !src/reducers/bug-report.js
 !src/reducers/classroom.js
+!src/reducers/textbook-layout.js
 !src/reducers/classroom-tutorial.js
 !src/reducers/dncl-mode.js
 !src/reducers/extension-filter.js
@@ -614,6 +625,8 @@ test/integration/*
 !test/integration/dncl-settings-pattern.test.js
 !test/integration/dncl-typing-indent.test.js
 !test/integration/dncl-code-tab-script-order.test.js
+!test/integration/dncl-leave-untouched.test.js
+!test/integration/japanese-tab-lock.test.js
 !test/integration/feedback-link.test.js
 !test/integration/ruby-editor-actions.test.js
 !test/integration/ruby-module.test.js
@@ -673,6 +686,7 @@ test/unit/*
 !test/unit/jest-sequencer.test.js
 !test/unit/setup.js
 !test/unit/standard-assignments.test.js
+!test/unit/school-pages.test.js
 
 # Level 3: test/unit/components/*
 test/unit/components/*
@@ -775,6 +789,7 @@ test/unit/components/*
 !test/unit/components/classroom-teacher-menu.test.jsx
 !test/unit/components/menu-bar-classroom.test.jsx
 !test/unit/components/menu-bar-help-menu.test.jsx
+!test/unit/components/menu-bar-menu-item-analytics.test.jsx
 !test/unit/components/menu-bar-update-notification.test.jsx
 !test/unit/components/menu-bar-lessons.test.jsx
 !test/unit/components/student-class-assignments.test.jsx
@@ -790,11 +805,13 @@ test/unit/components/*
 !test/unit/components/mobile-bottom-tabs.test.jsx
 !test/unit/components/mobile-console-play-view.test.jsx
 !test/unit/components/mobile-drawer.test.jsx
+!test/unit/components/mobile-gui.test.jsx
 !test/unit/components/mobile-mode-notice.test.jsx
 !test/unit/components/mobile-orientation-gate.test.jsx
 !test/unit/components/mobile-side-rail.test.jsx
 !test/unit/components/mobile-sprite-panel.test.jsx
 !test/unit/components/mobile-top-bar.test.jsx
+!test/unit/components/settings-menu-order.test.jsx
 !test/unit/components/palette-toggle.test.jsx
 !test/unit/components/welcome-tooltip.test.jsx
 !test/unit/components/welcome-modal.test.jsx
@@ -806,8 +823,10 @@ test/unit/components/*
 !test/unit/components/ruby-toolbar-fit.test.js
 !test/unit/components/ruby-toolbar-settings-pattern.test.jsx
 !test/unit/components/ruby-toolbar-rules-switch.test.jsx
+!test/unit/components/ruby-toolbar-rules-fit.test.jsx
 !test/unit/components/ruby-toolbar-auto-correct-switch.test.jsx
 !test/unit/components/ruby-toolbar-command-list.test.jsx
+!test/unit/components/ruby-toolbar-sprite-selector-fit.test.jsx
 !test/unit/components/command-list.test.jsx
 !test/unit/components/scanning-step-name-search.test.js
 !test/unit/components/student-join-form.test.js
@@ -826,6 +845,7 @@ test/unit/containers/*
 !test/unit/containers/prompt-default-scope.test.jsx
 !test/unit/containers/lesson-progress-sync.test.jsx
 !test/unit/containers/lesson-url-opener.test.jsx
+!test/unit/containers/backpack-contents-watcher.test.jsx
 !test/unit/containers/lesson-goal-watcher.test.jsx
 !test/unit/containers/block-activity-diagram.test.jsx
 !test/unit/containers/ruby-tab/**
@@ -939,9 +959,11 @@ test/unit/lib/*
 !test/unit/lib/image-viewer-math.test.js
 !test/unit/lib/auto-correct.test.js
 !test/unit/lib/backpack-api.test.js
+!test/unit/lib/backpack-local-storage.test.js
 !test/unit/lib/backpack-mesh-v1-migration.test.js
 !test/unit/lib/block-display-initialization.test.js
 !test/unit/lib/bug-report-api.test.js
+!test/unit/lib/bug-report-entry-names.test.js
 !test/unit/lib/koshien-mock-config.test.js
 !test/unit/lib/koshien-test-url.test.js
 !test/unit/lib/blockly-private-api.test.js
@@ -950,6 +972,11 @@ test/unit/lib/*
 !test/unit/lib/scratch-blocks-ime-patch.test.js
 !test/unit/lib/avatar-initials.test.js
 !test/unit/lib/classroom-api.test.js
+!test/unit/lib/class-hours.test.js
+!test/unit/lib/japanese-tab-lock.test.js
+!test/unit/components/japanese-tab-locked-alert.test.jsx
+!test/unit/lib/japanese-tab-lock-guard.test.js
+!test/unit/lib/reset-display.test.js
 !test/unit/lib/classroom-standard-created.test.js
 !test/unit/lib/ruby-to-blocks-converter-hoc.test.jsx
 !test/unit/lib/classroom-error-messages.test.js
@@ -976,6 +1003,7 @@ test/unit/lib/*
 !test/unit/lib/classroom-standard-assignments.test.js
 !test/unit/lib/classroom-standard-messages.test.js
 !test/unit/lib/classroom-standard-school-storage.test.js
+!test/unit/lib/classroom-teacher-storage-keys.test.js
 !test/unit/lib/classroom-course-picker.test.js
 !test/unit/lib/classroom-lesson-progress.test.js
 !test/unit/lib/classroom-lesson-summary.test.js
@@ -1103,11 +1131,13 @@ test/unit/lib/*
 !test/unit/lib/mobile-run.test.js
 !test/unit/lib/run-green-flag.test.js
 !test/unit/lib/help-menu.test.js
+!test/unit/lib/menu-item-analytics.test.js
 !test/unit/lib/update-notification.test.js
 
 # Level 3: test/unit/reducers/*
 test/unit/reducers/*
 !test/unit/reducers/bug-report-reducer.test.js
+!test/unit/reducers/textbook-layout-reducer.test.js
 !test/unit/reducers/koshien-mock-panel-reducer.test.js
 !test/unit/reducers/smalruby-console-reducer.test.js
 !test/unit/reducers/ruby-code-reducer.test.js

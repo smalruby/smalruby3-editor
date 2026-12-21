@@ -358,3 +358,46 @@ test('closeIssue: runs `gh issue close` for the given issue (#843)', async () =>
     await closeIssue('o/r', 839, 'tok', { gh: (args) => { captured = args; return ''; } });
     assert.deepEqual(captured, ['issue', 'close', '839', '--repo', 'o/r']);
 });
+
+test('searchOpenIssuesByText: 🤖 autopilot の開いた Issue の本文を検索の API 1 回で探す（#4287）', async () => {
+    const { searchOpenIssuesByText } = require('../src/project');
+    const calls = [];
+    const gh = async (args, opts) => {
+        calls.push({ args, opts });
+        return `${JSON.stringify({ number: 4266, title: 't', body: 'autopilot-recheck: 2026-12-23' })}\n`;
+    };
+    const out = await searchOpenIssuesByText('o/r', 'autopilot-"recheck', 'read', { gh });
+    assert.deepStrictEqual(out, [{ number: 4266, title: 't', body: 'autopilot-recheck: 2026-12-23' }]);
+    assert.strictEqual(calls.length, 1);
+    const q = calls[0].args.find((a) => a.startsWith('q='));
+    assert.strictEqual(q, `q=repo:o/r is:issue is:open label:"${AUTOPILOT_LABEL}" in:body "autopilot-recheck"`);
+    assert.strictEqual(calls[0].opts.caller, 'searchOpenIssuesByText');
+    assert.strictEqual(calls[0].opts.token, 'read');
+    // search の別枠の上限で、読み取りのトークン全体を「使い切り」にしない
+    assert.strictEqual(calls[0].opts.exactToken, true);
+});
+
+test('searchIssuesByTitle: 開いた・閉じた Issue を題の句で search API から探す（PR を除く・本文は 1 行目だけ）', async () => {
+    const { searchIssuesByTitle } = require('../src/project');
+    let captured = null;
+    const fakeGh = (args, opts) => {
+        captured = { args, opts };
+        return [
+            JSON.stringify({ number: 10, title: 'chore(seo): SEO の月次（2027-01）', state: 'closed', firstLine: '<!-- x -->',
+                user: { login: 'b[bot]', type: 'Bot', id: 1 } }),
+            '',
+        ].join('\n');
+    };
+    const out = await searchIssuesByTitle('o/r', 'SEO の月次', 'tok', { gh: fakeGh });
+    assert.deepEqual(out.map((i) => [i.number, i.state, i.firstLine]), [[10, 'closed', '<!-- x -->']]);
+    assert.equal(captured.opts.caller, 'searchIssuesByTitle');
+    assert.equal(captured.opts.token, 'tok');
+    // search の別枠の上限で、読み取りのトークン全体を「使い切り」にしない
+    assert.equal(captured.opts.exactToken, true);
+    const a = captured.args;
+    assert.deepEqual(a.slice(0, 4), ['api', '-X', 'GET', 'search/issues']);
+    assert.ok(a.includes('q=repo:o/r is:issue in:title "SEO の月次"'));
+    assert.ok(a.includes('sort=created') && a.includes('order=desc'));
+    assert.match(a[a.indexOf('--jq') + 1], /pull_request \| not/);
+    assert.deepEqual(await searchIssuesByTitle('o/r', 'x', 't', { gh: () => '' }), []);
+});

@@ -211,4 +211,34 @@ describe('backpack-api (localStorage)', () => {
             expect(url).toBe(false);
         });
     });
+
+    describe('tells the screen that the backpack changed', () => {
+        const listen = () => {
+            const listener = jest.fn();
+            window.addEventListener('smalruby:backpack-changed', listener);
+            return listener;
+        };
+
+        test('after saving an item', async () => {
+            const listener = listen();
+            await saveBackpackObject({
+                host: 'localStorage',
+                type: 'script',
+                mime: 'application/json',
+                name: 'code',
+                body: 'e30=',
+                thumbnail: 'dGVzdA==',
+            });
+            window.removeEventListener('smalruby:backpack-changed', listener);
+            expect(listener).toHaveBeenCalledTimes(1);
+        });
+
+        test('after deleting an item', async () => {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify([{ id: 'abc', mime: 'application/json' }]));
+            const listener = listen();
+            await deleteBackpackObject({ host: 'localStorage', id: 'abc' });
+            window.removeEventListener('smalruby:backpack-changed', listener);
+            expect(listener).toHaveBeenCalledTimes(1);
+        });
+    });
 });

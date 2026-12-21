@@ -3,13 +3,8 @@ import React, { useCallback, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { FormattedMessage } from 'react-intl';
 import { connect } from 'react-redux';
-import {
-    activateTab,
-    BLOCKS_TAB_INDEX,
-    COSTUMES_TAB_INDEX,
-    RUBY_TAB_INDEX,
-    SOUNDS_TAB_INDEX,
-} from '../../reducers/editor-tab.js';
+import { activateTabUnlessJapaneseLocked } from '../../lib/japanese-tab-lock-guard.js';
+import { BLOCKS_TAB_INDEX, COSTUMES_TAB_INDEX, RUBY_TAB_INDEX, SOUNDS_TAB_INDEX } from '../../reducers/editor-tab.js';
 import codeIcon from '../gui/icon--code.svg';
 import costumesIcon from '../gui/icon--costumes.svg';
 import rubyIcon from '../gui/icon--ruby.svg';
@@ -157,12 +152,12 @@ const MobileBottomTabsComponent = ({
             onSpriteTabActiveChange(false);
             const tab = tabs.find((t) => t.key === key);
             if (tab && typeof tab.tabIndex === 'number') {
-                onActivateTab(tab.tabIndex);
+                onActivateTab(tab.tabIndex, activeTabIndex);
             }
         },
         // tabs is recreated each render (new FormattedMessage children) but the
         // `tabIndex` lookup by key is stable, so we don't depend on `tabs` here.
-        [onActivateTab, onSpriteTabActiveChange],
+        [activeTabIndex, onActivateTab, onSpriteTabActiveChange],
     );
 
     const isActive = (tab) => {
@@ -218,7 +213,9 @@ const mapStateToProps = (state) => ({
 });
 
 const mapDispatchToProps = (dispatch) => ({
-    onActivateTab: (tabIndex) => dispatch(activateTab(tabIndex)),
+    // The Japanese tab cannot be pressed for a while after a command the Japanese cannot write
+    onActivateTab: (tabIndex, currentTabIndex) =>
+        activateTabUnlessJapaneseLocked(dispatch, tabIndex, currentTabIndex),
 });
 
 const MobileBottomTabs = connect(mapStateToProps, mapDispatchToProps)(MobileBottomTabsComponent);

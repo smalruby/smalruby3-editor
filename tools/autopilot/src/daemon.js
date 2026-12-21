@@ -141,6 +141,7 @@ const { readClaudeUsage } = require('./usage');
 const { teeDaemonLog, daemonLogSince } = require('./daemon-log');
 const scheduler = require('./scheduler');
 const { readVersion, checkAutopilotUpdate } = require('./version');
+const { depsDriftKey, depsDriftStatus } = require('./deps-drift');
 const project = require('./project');
 const apiLedgerIo = require('./api-ledger-io');
 // 学び（M6/R1）とタスク（E1）の I/O。daemon からは tick と HTTP の 2 か所でつなぐだけ（EPIC #2384）
@@ -308,6 +309,12 @@ async function unmergedFiles(cwd, exec) {
  * env AUTOPILOT_CLAUDE_CMD が最優先（従来互換・その場合は worktree 内のプロンプトを使う）。無ければ
  * settings からフェーズ別に組み立て、スナップショットのプロンプトを --add-dir で許可して使う
  * （checkout のブランチ切り替えに非依存）。
+ * ホストへの頼み（`assist.kind:"host"`・#4239）の指示書の置き場（共有の checkout の `notes/host-handoff/`）は、
+ * worktree の外だが `--add-dir` に足さない。`--permission-mode auto` の worker で、Write ツール・Bash の
+ * リダイレクトでの書きこみと `rm -rf` でのディレクトリごとの削除が、確認なしで通ることを確かめた（#4245）。
+ * ただし auto の classifier の判断は文脈で変わりうる（確かめたのは「確かめる」Issue の worker）。本物の頼みで
+ * 確認が出たら（worker は blocked になり人間を待つ）、そのときに `extraDirs` へ足す。
+ * すべての worker に共有の checkout の一部を足すと書ける範囲が広がるので、止まると分かるまでは足さない。
  * @returns {{command: string, promptDir: string|undefined}}
  */
 function workerCommand(cfg, phase, cwd) {
@@ -1199,6 +1206,7 @@ function rememberHandOff(state, issue, intents) {
  * `state.running` を失う一方、tmux の worker セッションは別プロセスなので生き残りうる。
  * この関数は起動時に 1 度だけ呼ばれ、items を fetch してから
  * {@link recoverStalledInFlightWorkers}（定常 tick と共通の core）に委譲する。
+ * 一時停止中（`state.paused`）は何もしない（#4158）。
  * @param {object} cfg
  * @param {object} state daemon の可変状態
  * @param {function} log
@@ -1206,6 +1214,12 @@ function rememberHandOff(state, issue, intents) {
  * @returns {Promise<{issue:number, phase:string}[]>} 再ディスパッチした孤児
  */
 async function recoverOrphanedWorkers(cfg, state, log, deps = {}) {
+    // 一時停止中（human / auth / usage）は worker を起こさない（#4158）。tick の `if (state.paused) return` と同じ形。
+    // 再開のあとの tick の recoverStalledInFlightWorkers が拾うので、取りこぼしは無い。
+    if (state.paused) {
+        log(`orphan recovery: paused (${state.pausedBy || 'human'}) — 再ディスパッチしない（再開のあとの tick で拾う）`);
+        return [];
+    }
     const listItemsFn = deps.listItems || project.listItems;
     const readToken = deps.readToken || project.readToken;
     let items;
@@ -1354,17 +1368,65 @@ async function checkForUpdate(cfg, state, log, deps = {}) {
 }
 
 /**
+ * 共有の node_modules（`<repoRoot>/node_modules/.package-lock.json`）と、origin の既定ブランチの
+ * `package-lock.json` を比べ、state.depsDrift に反映する（#4088）。判断は deps-drift.js の純粋関数。
+ * 更新の確認（checkForUpdate）が fetch したあとに呼ぶので、ここでは fetch しない。
+ * lock の blob と入っている版の更新時刻が前回と同じなら比べ直さない。読めないときは前回の結果を残し、
+ * error だけ載せる（一時的な失敗で札を消さない）。直すこと（npm ci）は自動で流さない。
+ * @param {object} cfg
+ * @param {object} state daemon の可変状態（state.depsDrift を書き換える）
+ * @param {function} log
+ * @param {object} [deps] { lockBlobId, readLock, installedMtime, readInstalled }（テスト用）
+ */
+async function checkDepsDrift(cfg, state, log, deps = {}) {
+    const ref = `origin/${cfg.updateBranch || DEFAULT_BASE_BRANCH}`;
+    const installedPath = path.join(cfg.repoRoot, 'node_modules', '.package-lock.json');
+    const git = (args) => execFileP('git', ['-C', cfg.repoRoot, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    const lockBlobId = deps.lockBlobId || (async (r) => (await git(['rev-parse', `${r}:package-lock.json`])).stdout.trim());
+    const readLock = deps.readLock || (async (r) => JSON.parse((await git(['show', `${r}:package-lock.json`])).stdout));
+    const installedMtime = deps.installedMtime || (() => {
+        try { return fs.statSync(installedPath).mtimeMs; } catch { return null; }
+    });
+    const readInstalled = deps.readInstalled || (() => {
+        try { return JSON.parse(fs.readFileSync(installedPath, 'utf8')); } catch { return null; }
+    });
+    const prev = state.depsDrift || null;
+    const checkedAt = nowOf(cfg);
+    try {
+        const key = depsDriftKey(await lockBlobId(ref), installedMtime());
+        if (key && prev && !prev.error && prev.key === key) {
+            state.depsDrift = { ...prev, checkedAt };
+            return;
+        }
+        const status = depsDriftStatus({ installed: readInstalled(), lock: await readLock(ref), checkedAt, ref });
+        state.depsDrift = { ...status, key };
+        if (status.drift && !(prev && prev.drift)) {
+            log(`deps drift: shared node_modules differs from ${ref} package-lock.json (${status.count} entries)`);
+        }
+    } catch (e) {
+        const error = sanitizeForSurface(e.message || String(e), 200);
+        state.depsDrift = prev
+            ? { ...prev, checkedAt, error }
+            : { ...depsDriftStatus({ installed: null, lock: null, checkedAt, ref, error }), key: null };
+    }
+}
+
+/**
  * 起動直後に 1 回 + 以降 UPDATE_CHECK_INTERVAL_MS 間隔で更新検知を回す（#885）。
  * タイマーは unref して daemon の終了を妨げない。deps はテスト用に差し替え可能。
  * @returns {Promise<object|undefined>} 生成したタイマー（テスト用）
  */
 async function startUpdateChecks(cfg, state, log, deps = {}) {
-    await checkForUpdate(cfg, state, log, deps).catch((e) => log(`update check error: ${e.message}`));
+    // 更新の確認が fetch した origin の lock で、共有の node_modules のずれも見る（#4088）
+    const checkDeps = deps.checkDeps || checkDepsDrift;
+    const once = async () => {
+        await checkForUpdate(cfg, state, log, deps).catch((e) => log(`update check error: ${e.message}`));
+        await checkDeps(cfg, state, log).catch((e) => log(`deps drift check error: ${e.message}`));
+    };
+    await once();
     const interval = cfg.updateCheckMs || UPDATE_CHECK_INTERVAL_MS;
     const setIntervalFn = deps.setInterval || setInterval;
-    const t = setIntervalFn(() => {
-        checkForUpdate(cfg, state, log, deps).catch((e) => log(`update check error: ${e.message}`));
-    }, interval);
+    const t = setIntervalFn(() => { once(); }, interval);
     if (t && t.unref) t.unref();
     return t;
 }
@@ -1687,6 +1749,18 @@ async function dispatchInScope(item, cfg, state, log) {
         const answersFile = monitorAnswers.deliverMonitorAnswers(item.issue, cwd, state);
         env.AUTOPILOT_ANSWERS_FILE = answersFile || '';
         if (answersFile) log(`#${item.issue}: monitor answers -> ${answersFile}`);
+        // address-review には、落ちた CI のまとめ（check-run の output・注釈・落ちた段）を渡す（#4258）。
+        // worker はログの本文を取れないので、daemon が読める情報を先に集めて置く。失敗しても worker は起こす
+        let ciFailuresFile = null;
+        if (phase === 'address-review' && pr) {
+            try {
+                ciFailuresFile = await project.deliverCiFailures(cfg.repo, pr, cwd, item.issue, await project.readToken());
+            } catch (e) {
+                log(`#${item.issue}: 落ちた CI のまとめに失敗（続ける）: ${sanitizeForSurface(e.message || '')}`);
+            }
+        }
+        env.AUTOPILOT_CI_FAILURES_FILE = ciFailuresFile || '';
+        if (ciFailuresFile) log(`#${item.issue}: CI failures -> ${ciFailuresFile}`);
         const { command, promptDir } = workerCommand(cfg, phase, cwd);
         log(`#${item.issue}: run ${phase} (${meta.skill})`);
         const res = await runPhase({
@@ -3603,6 +3677,7 @@ function boardResponse(cfg, state) {
         usageOverrides: state.usageOverrides || {},
         version: state.version || null,
         autopilotUpdate: state.autopilotUpdate || null,
+        depsDrift: state.depsDrift || null,
         items: state.board ? state.board.items : [],
         history: state.history || [],
         // EPIC ごとのまとめと現在地（#2388）
@@ -3697,6 +3772,7 @@ function statusResponse(cfg, state) {
         usageOverrides: state.usageOverrides || {},
         version: state.version || null,
         autopilotUpdate: state.autopilotUpdate || null,
+        depsDrift: state.depsDrift || null,
         running: [...state.running.entries()].map(([issue, v]) => ({ issue, phase: v.phase })),
         monitorQuestions: state.answerStore ? state.answerStore.list() : [],
     };
@@ -4184,7 +4260,7 @@ async function main(opts = {}) {
         // issue → この daemon が直前に反映した結果の実作業系 AI Status（受け渡しと stalled の区別・#2582）
         handOffs: new Map(),
         usagePause: null, usageOverrides: {},
-        version: null, autopilotUpdate: null,
+        version: null, autopilotUpdate: null, depsDrift: null,
         daemonLog: logHolder.daemonLog,
     };
     // モニターの操作の失敗（#2873。直近の 50 件は再起動しても残し、daemon のログの該当の行を添える・#2875）と、
@@ -4318,7 +4394,7 @@ module.exports = {
     updateClaudeUsage, applyUsagePause, forceResumeUsage, boardResponse, statusResponse, startHttp,
     httpTokenFilePath, writeHttpTokenFile, removeOwnedFile, portInUse,
     statusMaterialResponse,
-    checkForUpdate, startUpdateChecks,
+    checkForUpdate, startUpdateChecks, checkDepsDrift,
     ensureCheckpointCommit, readContinuationFromWorktree, applyCheckpointHandling,
     collectContinuationContexts, checkpointEscalationBody,
     followBaseBranch,

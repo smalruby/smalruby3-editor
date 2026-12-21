@@ -51,6 +51,7 @@
 | ファイル | 役割 |
 |---|---|
 | `packages/scratch-gui/src/lib/backpack-api.js` | localStorage ベースの保存・取得 API |
+| `packages/scratch-gui/src/lib/backpack-local-storage.js` | localStorage のキー（`smalrubyBackpack`）と、中身があるかの判定（Smalruby 独自。教科書の画面の reducer が scratch-blocks を読まずに使う）|
 | `packages/scratch-gui/src/lib/backpack/code-payload.js` | コードスニペットのペイロード処理 |
 | `packages/scratch-gui/src/lib/backpack/costume-payload.js` | コスチュームのペイロード処理 |
 | `packages/scratch-gui/src/lib/backpack/sound-payload.js` | サウンドのペイロード処理 |
@@ -90,7 +91,7 @@
 
 | キー | 用途 |
 |---|---|
-| `smalrubyBackpack` | バックパックの全アイテム（JSON 配列、Base64 エンコード）|
+| `smalrubyBackpack` | バックパックの全アイテム（JSON 配列、Base64 エンコード）。中身がある端末は「便利な機能」を入で始める（`docs/design-system/textbook-layout.md` の「状態の読み書き」）|
 | `smalruby:meshV1BackpackMigratedAt` | マイグレーション完了タイムスタンプ（フラグ）|
 
 ### 環境変数
@@ -110,7 +111,7 @@
 | 場所 | 差分 |
 |---|---|
 | `src/containers/backpack.jsx` | Mesh v1 → v2 自動マイグレーション機構 |
-| `src/lib/backpack-api.js` | サーバ送信ではなく localStorage 経由 (`STORAGE_KEY = 'smalrubyBackpack'`) |
+| `src/lib/backpack-api.js` | サーバ送信ではなく localStorage 経由（キー `smalrubyBackpack` は `lib/backpack-local-storage.js` から import）|
 | `src/lib/backpack-mesh-v1-migration.js` | 新規ファイル（Smalruby 独自）|
 
 ## テスト
