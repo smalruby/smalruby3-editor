@@ -53,6 +53,14 @@ node assignments/src/check-public.mjs
 node assignments/src/unit-page.mjs assignments
 ```
 
+### 単元のページからレッスンを開くリンク
+
+単元とレッスンのコースの対応は `pages/site.json` の `lessons`（`unit` と `course`）に書きます。
+生徒向けの単元の入口（`unit-page.mjs`）・先生用の単元のページと学校の種類のページ（`pages/build.mjs`）は、
+この対応から `?lesson=<コース id>` のリンクと、添え書き（`lessonNote`。スマホの幅ではレッスンが開かないため）を作ります。
+HTML に直書きしません。`lessons` に無い単元にはリンクを出しません。コース id は公開した id（`lesson-ids.js`）だけを使います。
+決まりの正は [`docs/standard-assignments/README.md`](../../docs/standard-assignments/README.md) の「単元のレッスン」です。
+
 ## 直し方
 
 1. 原本の HTML を直す。画像は各単元の `images/`、ルビーのコードは `ruby/`。

@@ -102,6 +102,17 @@
       置き場は `/assignments/sensor-control/teacher/` の説明の下の枠と、`/assignments/jhs/` の計測・制御のカードの 1 行。
     - 外部の教材を紹介する案内では、その教材を出している会社の名前（教科書の出版社を含む）を書いてよい。ワークシートなどの原本には出版社の名前を書かない（`assignments/src/check-public.mjs` が `notes` のある `site.json` だけを外して検査する・`.claude/rules/education-content.md`）。
     - 押された数は、GA4 の拡張計測の離脱クリック（`click`・`link_url`）で数える。拡張計測の離脱クリックが有効であることが前提（`docs/analytics/README.md` の「いまの設定」）。標準課題のページはイベントを送らない（`docs/analytics/README.md`）。
+- **単元のレッスン**（`site.json` の `lessons`。1 つは `unit`（単元の名前）・`course`（コース id））: 単元のページから、その単元のレッスンを開くリンクを出す。
+  検索から来た人が、ワークシートを見るだけで終わらず、そのままレッスンでスモウルビーを触れるようにするため。
+  行き先は変わらない URL の `?lesson=<コース id>`（[`docs/lessons/README.md`](../lessons/README.md) の「レッスンを URL で開く」。レッスン表を開き、コースの最初のチャレンジを目立たせる）。
+  コース id は公開した id（`packages/scratch-gui/src/lib/lessons/lesson-ids.js` の `PUBLISHED_LESSON_IDS`）だけを使う。対応を HTML に直書きせず、ページは `site.json` から作る。
+  `lessons` に無い単元（レッスンの無い単元）にはリンクを出さない。
+    - いまの対応: `kyou-kara-programmer` → `kyou-kara-programmer`、`chat` → `chat-wo-tsukurou`、`sensor-control` → `jidou-sensor-motor`。
+    - 置き場: 先生用の単元のページ（`<単元>/teacher/`）の題名の右（副ボタン「レッスンを開く」。主ボタンは「クラス管理でこの単元を課題にする」のまま 1 つ）、
+      学校の種類のページの単元のカードの下（テキストボタン「レッスンを試す」）、生徒向けの単元の入口（下の「生徒向けの単元の入口」）。
+    - `?lesson=` はスマホの幅（744px 未満）ではレッスンを開かない（レッスンモードは PC・iPad の画面にだけある）。そのため、リンクのそばに
+      `site.json` の `lessonNote`（「パソコンかタブレットで開くと、レッスンが始まります。」）を添える。スマホでは、ふつうのスマホの画面が開く。
+    - 押されたことは、標準課題のページからは送らない（ページはイベントを送らない）。開いたエディタが送るレッスンの `url_open`（`docs/lessons/README.md` の「GA の計測」）で数える。
 - **ほかの教材との比べ**は `assignments/src/pages/others.json`。表を直すときは、このファイルだけを直す。
     - 列（`columns`）と、教材ごとの行（`rows`）。行は `name`・`targets`（対象の学校の種類）・`cells`（列の `key` → 中身）・`sources`（公式サイト）。
     - `cells` に `key` があれば●を付ける（中身が空でなければ●の下に小さく書く）。無い欄は空にする。
@@ -232,6 +243,8 @@ id が見つからないときは `moved` をたどる。
 | `/assignments/chat/#message` | `#<時間>` の時間を「今日」として上に大きく出し、主ボタン「ワークシートを開く」を置く。下の左に「ほかの時間」（今日を除いた列）、右にワークシートの 1 ページ目の見本（[見本](screenshots/0302-student-today.png)・[スマホ](screenshots/0303-student-today-phone.png)） |
 
 - ページには**生徒用の資料（`student/`）だけ**を出す。先生用の資料・ほかの単元・先生向けの入口（`/assignments/`）へはリンクしない（メニューバーの「Smalruby」はエディタへ戻るリンク）。
+  例外は、その単元のレッスンを開くリンク（`site.json` の `lessons`。題名の下の副ボタン「レッスンでスモウルビーを試す」と、添え書き「パソコンかタブレットで開くと、レッスンが始まります。」）。
+  エディタをレッスンで開くだけで、先生用のものへは行かない。レッスンの無い単元では出さない。
 - `#<時間>` は、その単元の時間の名前と同じときだけ使う。知らない名前なら、時間の列だけを出す。
 - 時間の番号は時間数を足して数える（問題解決の 5 時間の課題は「第 6〜10 時」）。
 - 今日の主ボタンの文言は資料の種類で変える（`worksheet` = 「ワークシートを開く」、`map` = 「スモウルビーの地図を開く」）。
@@ -258,7 +271,7 @@ node assignments/src/unit-page.mjs assignments
 1. 原本（`assignments/src/<単元>/`）を直し、PDF を作り直す（手順は `assignments/src/README.md`）。原本には、CC0 にできない素材と、公開しない資料（期末試験・見本の作品・教科書）への参照を書かない。
 2. 単元の公開スクリプトで、新しい版を置く（`assignments/<単元>/v<新しい版>/` を作り、`assignments/<単元>/` をその版と同じ中身にし、`index.json` のその単元の項目を書きかえる。置き方は `assignments/src/publish_unit.py`）。
 3. 新しい単元・時間は、公開スクリプトの `UNIT`・`TIMES` に足す。先生向けのページ（入口・学校の種類・`<単元>/teacher/`）と、生徒向けの単元の入口（`<単元>/index.html`）は、公開スクリプトが目録から作り直す（手で直すときは `node assignments/src/pages/build.mjs` と `node assignments/src/unit-page.mjs assignments`）。準備中の単元は `index.json` の `upcoming` に足し、ページを作り直す。
-4. `packages/scratch-gui/test/unit/standard-assignments.test.js` を流す（使えない名前・id の一意・`moved`・名前を変えた時間の古い版が新しい名前の置き場にあるか・最新と版の中身が同じか・目録と JSON がそろっているか・2 時間以上の課題の `schedule`・先生向けのページが目録とずれていないか・単元のページから全部の資料と生徒の入口にリンクしているか・単元の案内（`notes`）が単元のページと学校の種類のページにだけ出るか・レッスンの教材が単元の URL を指すか・生徒の入口が目録から作ったものか・生徒用の資料だけにリンクしているか・`#<時間>` で今日が出るか・題名と説明に検索の語があるか・先生用の単元のページの JSON-LD）。
+4. `packages/scratch-gui/test/unit/standard-assignments.test.js` を流す（使えない名前・id の一意・`moved`・名前を変えた時間の古い版が新しい名前の置き場にあるか・最新と版の中身が同じか・目録と JSON がそろっているか・2 時間以上の課題の `schedule`・先生向けのページが目録とずれていないか・単元のページから全部の資料と生徒の入口にリンクしているか・単元の案内（`notes`）が単元のページと学校の種類のページにだけ出るか・単元のレッスン（`lessons`）が公開したコースを指し、3 つのページにリンクがあるか・レッスンの教材が単元の URL を指すか・生徒の入口が目録から作ったものか・生徒用の資料だけにリンクしているか・`#<時間>` で今日が出るか・題名と説明に検索の語があるか・先生用の単元のページの JSON-LD）。
 
 ## 主要ファイル
 
@@ -269,7 +282,7 @@ node assignments/src/unit-page.mjs assignments
 | `assignments/src/`                                            | 原本と PDF を作るスクリプト（公開しない） |
 | `assignments/src/publish_unit.py`                             | 単元の公開スクリプトが共有する置き方      |
 | `assignments/src/pages/build.mjs`                             | 先生向けのページを目録から作る            |
-| `assignments/src/pages/site.json`                             | 学校の種類の説明・できること・単元の案内  |
+| `assignments/src/pages/site.json`                             | 学校の種類の説明・できること・単元の案内・単元のレッスン |
 | `assignments/src/search.mjs`                                  | 題名・説明・構造化データ（検索の語）      |
 | `assignments/src/pages/others.json`                           | ほかの教材との比べの表                    |
 | `assignments/src/pages/qrcode.mjs`                            | 生徒に配る URL の QR コード（SVG）        |

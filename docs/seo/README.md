@@ -39,6 +39,9 @@ smalruby.app の静的なページ（標準課題・学校で導入する・使�
 `scripts/seo/pages.json` の `exclude` に理由と一緒に書く。
 
 - **生徒向けの単元の入口**（`/assignments/<単元>/`）: 先生が配る URL から開くページ。検索の着地は先生用のページ（`<単元>/teacher/`）にする。説明と OGP は付ける（共有されたときのため）。
+  ただし sitemap に入れなくても、検索の結果に出ることがある（「smalruby」で「きょうからプログラマー（小学校）」が出た）。検索から来た人がそのまま
+  スモウルビーを試せるように、生徒向けの入口と先生用の単元のページには、その単元のレッスンを開くリンク（`?lesson=<コース id>`）を置く
+  （決まりは [`docs/standard-assignments/README.md`](../standard-assignments/README.md) の「単元のレッスン」）。
 - **法的な文書**（プライバシーポリシー・利用規約）: 検索で集める対象ではない。止めもしない（`noindex` を付けない）。
 - **`/404.html`**（`noindex`）・**`/auth-redirect.html`**（ログインの戻り先）・**`/admin/`**（管理の画面）: robots.txt で止める（`/404.html` を除く）。
 

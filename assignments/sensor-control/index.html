@@ -98,6 +98,20 @@
         }
         .layout { display: grid; gap: 1rem; }
         .others-label { font-weight: bold; margin: 0 0 var(--space); }
+        /* レッスンを開くリンク（副ボタンの形）と、スマホで開いたときの添え書き */
+        .lesson { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin: 0 0 1rem; }
+        .lesson a {
+            background: var(--ui-white);
+            border: 1px solid var(--ui-black-transparent);
+            border-radius: 0.25rem;
+            padding: 0.5rem 1rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--looks-secondary);
+            white-space: nowrap;
+        }
+        .lesson a:hover { border-color: var(--looks-secondary); }
+        .lesson small { font-size: 0.75rem; }
         .has-today .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
         .has-today .row { min-height: 2.25rem; padding-top: 0.125rem; padding-bottom: 0.125rem; }
         .has-today .open { display: none; }
@@ -129,6 +143,7 @@
             <h1>計測・制御のプログラミングによる問題解決（自動でセンサーとモーターでうごかそう）</h1>
             <p class="sub">時間を押すと、ワークシートが開きます。</p>
         </div>
+        <p class="lesson" data-lesson="jidou-sensor-motor"><a href="../../?lesson=jidou-sensor-motor">レッスンでスモウルビーを試す</a><small>パソコンかタブレットで開くと、レッスンが始まります。</small></p>
         <div class="layout">
             <div>
                 <p class="others-label" id="others-label" hidden>ほかの時間</p>

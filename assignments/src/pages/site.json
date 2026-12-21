@@ -57,6 +57,12 @@
         { "name": "クラス管理", "text": "配って集める" },
         { "name": "メッシュと機器", "text": "通信と計測・制御" }
     ],
+    "lessonNote": "パソコンかタブレットで開くと、レッスンが始まります。",
+    "lessons": [
+        { "unit": "kyou-kara-programmer", "course": "kyou-kara-programmer" },
+        { "unit": "chat", "course": "chat-wo-tsukurou" },
+        { "unit": "sensor-control", "course": "jidou-sensor-motor" }
+    ],
     "notes": [
         {
             "id": "robot-rental",
