@@ -201,6 +201,34 @@ describe('参加のエラー (#1924 C12)', () => {
         expect(translateError(intlMock, err, 'session')).toBe('This assignment has ended.');
     });
 
+    // `?classcode=` で 6 文字でないコードを開くと、API の検査の英語の文が返る (#4327)。
+    test.each(['Join code must be 6 characters', 'Join code must be 8 characters'])(
+        '参加コードの長さが違う (%s) ときは、英語の文を出さずに 6 文字だと言う (#4327)',
+        (serverMessage) => {
+            const err = new Error(serverMessage);
+            err.status = 400;
+            expect(translateError(intlMock, err, 'join')).toBe(
+                'A join code has 6 characters. Check it against the code your teacher shows, and enter it again.',
+            );
+        },
+    );
+
+    test('参加コードに使えない文字があるときは、英語の文を出さない (#4327)', () => {
+        const err = new Error('Join code contains invalid characters');
+        err.status = 400;
+        expect(translateError(intlMock, err, 'join')).toBe(
+            'This join code has a character that cannot be used. Check it letter by letter against the code ' +
+                'your teacher shows, and enter it again.',
+        );
+    });
+
+    test('参加の場面でなければ、参加コードの長さの文を置きかえない (#4327)', () => {
+        // The same server check guards the teacher's passcode, where「参加コード」would be wrong.
+        const err = new Error('Join code must be 6 characters');
+        err.status = 400;
+        expect(translateError(intlMock, err)).toBe('Join code must be 6 characters');
+    });
+
     test('見出しは「参加できませんでした」', () => {
         expect(joinErrorTitle(intlMock)).toBe('Could not join');
     });

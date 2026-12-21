@@ -17,6 +17,14 @@ jest.mock('../../../src/lib/classroom-api', () => ({
     isClassroomConfigured: () => true,
 }));
 
+// The welcome balloon hides during class hours (textbook layout), which
+// follow the runner's clock. Pin the clock outside class hours so the test
+// does not depend on when it runs.
+jest.mock('../../../src/lib/class-hours.js', () => ({
+    __esModule: true,
+    isClassHours: () => false,
+}));
+
 // The real container restores the login on mount. Stub it so the test only
 // checks what the menu bar renders.
 jest.mock('../../../src/containers/classroom-teacher-menu.jsx', () => {
