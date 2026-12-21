@@ -124,6 +124,25 @@ const RubyToolbar = (props) => {
         };
     }, [showMoreMenu]);
 
+    // Issue #4522: the keyboard closes the menu too. Escape (on ⋯ or an item) closes it and puts the focus
+    // back on ⋯; the focus moving out of ⋯ and the menu (Tab past the last item) closes it. A focus that
+    // goes nowhere (another window) keeps it open, as a mouse user left it
+    const handleMoreMenuKeyDown = useCallback(
+        (e) => {
+            if (e.key !== 'Escape' || !showMoreMenu) return;
+            e.preventDefault();
+            setShowMoreMenu(false);
+            if (moreMenuButtonRef.current) moreMenuButtonRef.current.focus();
+        },
+        [showMoreMenu],
+    );
+
+    const handleMoreMenuBlur = useCallback((e) => {
+        const next = e.relatedTarget;
+        if (!next || !moreMenuRef.current || moreMenuRef.current.contains(next)) return;
+        setShowMoreMenu(false);
+    }, []);
+
     const handleSearch = useCallback(() => {
         if (props.onDismissBubble) props.onDismissBubble();
         if (props.editorRef) {
@@ -551,7 +570,12 @@ const RubyToolbar = (props) => {
 
             {/* More Menu Part */}
             <div className={styles.toolbarPart}>
-                <div className={styles.moreMenuWrapper} ref={moreMenuRef}>
+                <div
+                    className={styles.moreMenuWrapper}
+                    ref={moreMenuRef}
+                    onKeyDown={handleMoreMenuKeyDown}
+                    onBlur={handleMoreMenuBlur}
+                >
                     <button
                         className={styles.iconButton}
                         data-testid="ruby-toolbar-more-menu"
