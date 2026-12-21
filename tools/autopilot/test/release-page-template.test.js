@@ -337,3 +337,75 @@ test('テンプレート: 外した AI の判断（hiddenAiDecisions）の数を
     const p2 = await openPage(round1Data(), makeDb());
     assert.equal(note(p2), undefined);
 });
+
+// ---- 前の人間の回の答えを引き継ぐ・解決済みの観点を分ける（#4564） ----
+function carriedData() {
+    return {
+        ...round1Data(), round: 3, answerDoc: 'answers/round-3', previousRound: 2,
+        points: [
+            { id: 'R1', title: '例題を動かせる', carriedFrom: 2, resolved: true },
+            { id: 'R2', title: '直しが効いた', carriedFrom: null, resolved: false },
+        ],
+        decisions: [
+            { id: 'D1', title: '添字の始まり', recommendation: '0 から', tier: 'now', answeredRound: 2, isNew: false },
+            { id: 'D2', title: 'あとから増えた問い', recommendation: 'A', tier: 'now', answeredRound: null, isNew: true },
+        ],
+        prefill: {
+            results: { R1: { verdict: 'ok', note: 'round 2 で OK・引き継ぎ', resolved: true } },
+            decisions: { D1: { choice: 'comment', alternative: '', note: '0 からでよいが説明を足す' } },
+        },
+    };
+}
+const textOf = (n) => (n ? n.textContent : '');
+
+test('テンプレート: 前の round で答えた決定待ちは答え済みの値で埋まり、「答え済み」と「新しい」の札で分ける（#4564）', async () => {
+    const db = makeDb(); const page = await openPage(carriedData(), db);
+    db.emit('answers/round-3');
+    const app = page.doc.getElementById('app');
+    const d1 = [...app.walk()].find((n) => n.dataset.testid === 'release-page-decision' && n.dataset.id === 'D1');
+    const d2 = [...app.walk()].find((n) => n.dataset.testid === 'release-page-decision' && n.dataset.id === 'D2');
+    assert.match(textOf(d1), /round 2 で答え済み/);
+    assert.doesNotMatch(textOf(d1), /新しい/);
+    assert.match(textOf(d2), /新しい/);
+    page.buttons(d2, '👍 推奨でよい')[0].click();
+    page.buttons(page.card('R2'), '✅ OK')[0].click();
+    page.buttons(app, '答えを送る')[0].click();
+    page.buttons(page.doc.getElementById('app'), '送る（あとで変えられません）')[0].click();
+    await page.flush();
+    const sent = db.writes.find((w) => w.status === 'submitted');
+    assert.deepEqual(sent.decisions.map((x) => [x.id, x.choice, x.note]), [['D1', 'comment', '0 からでよいが説明を足す'], ['D2', 'recommended', '']]);
+    const r1 = sent.results.find((r) => r.id === 'R1');
+    assert.equal(r1.resolved, true, '解決済みの印も引き継いで送る');
+    assert.equal(rc.normalizeReleaseReviewBody(rp.answerToReviewBody(sent, { issue: 10, round: 3 })).ok, true);
+});
+
+test('テンプレート: 引き継いだ観点は「引き継ぎ・解決済み」の欄に畳み、確かめる観点と分ける（#4564）', async () => {
+    const db = makeDb(); const page = await openPage(carriedData(), db);
+    db.emit('answers/round-3');
+    const app = page.doc.getElementById('app');
+    const carried = [...app.walk()].find((n) => n.dataset.testid === 'release-page-carried');
+    assert.ok(carried, '引き継ぎの欄がある');
+    assert.equal(carried.tagName, 'DETAILS');
+    assert.equal(carried.open, false, '初めは畳んである');
+    assert.ok([...carried.walk()].some((n) => n.dataset.id === 'R1'), 'R1 は引き継ぎの欄');
+    assert.ok(![...carried.walk()].some((n) => n.dataset.id === 'R2'), 'R2 は確かめる観点');
+    assert.match(textOf(page.card('R1')), /解決済み/);
+});
+
+test('テンプレート: OK の観点は「解決済み・次から聞かない」にでき、NG にすると外れる（#4564）', async () => {
+    const db = makeDb(); const page = await openPage(round1Data(), db);
+    db.emit('answers/round-1');
+    page.buttons(page.card('R1'), '✅ OK')[0].click();
+    assert.equal(page.buttons(page.card('R2'), '🗂 解決済みにする（次から聞かない）').length, 0, 'OK でない観点には出さない');
+    page.buttons(page.card('R1'), '🗂 解決済みにする（次から聞かない）')[0].click();
+    assert.equal(page.buttons(page.card('R1'), '🗂 解決済み（次から聞かない）・外す').length, 1);
+    page.buttons(page.card('R2'), '✅ OK')[0].click();
+    page.buttons(page.card('R2'), '🗂 解決済みにする（次から聞かない）')[0].click();
+    page.buttons(page.card('R2'), '❌ NG')[0].click();
+    page.buttons(page.doc.getElementById('app'), '答えを送る')[0].click();
+    page.buttons(page.doc.getElementById('app'), '送る（あとで変えられません）')[0].click();
+    await page.flush();
+    const sent = db.writes.find((w) => w.status === 'submitted');
+    assert.deepEqual(sent.results, [{ id: 'R1', verdict: 'ok', note: '', resolved: true }, { id: 'R2', verdict: 'ng', note: '' }]);
+    assert.equal(rc.normalizeReleaseReviewBody(rp.answerToReviewBody(sent, { issue: 10, round: 1 })).ok, true);
+});
