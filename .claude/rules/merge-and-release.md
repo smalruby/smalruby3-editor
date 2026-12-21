@@ -32,6 +32,8 @@ PR の「Release Gate」のチェック（`.github/workflows/release-gate.yml`�
 - セッションの AI・autopilot が人間に develop へのマージを頼むときは、**分類（A / B / C）と、授業の時間に出さないもの
   （`🏫`）かを添える**。例: 「#N fix(gui): …（PR #M）— https://github.com/smalruby/smalruby3-editor/pull/M 。
   分類 C（🏫 授業の時間には出さない）。いまマージしても、本番へは授業の時間の外に出ます」。
+- PR のファイルが多すぎて（GitHub は 3000 まで）全部を読めなかったときは、読めた分の分類によらず `🏫 release: after-school` にし、
+  要約にそう書く（読めなかった先にエディタのファイルがあるかもしれないため）。
 - ラベルがまだ無い（チェックが終わっていない）ときは、終わるのを待ってから頼む。
 - autopilot は、リリース確認が全部 OK の EPIC の「GitHub で Approve してマージする」の確かめで、PR のラベルから分類を添える
   （`tools/autopilot/src/release-merge.js` の `releaseCategoryNote`）。

@@ -18,9 +18,12 @@
 // `release-gate-editor.test.mjs` (run only by `npm run test:ci-scripts`).
 //
 // CLI:
-//   node scripts/release-gate.mjs [--now <ISO time>] [--workflow <ci-cd.yml>] [<file>...]
+//   node scripts/release-gate.mjs [--now <ISO time>] [--workflow <ci-cd.yml>]
+//       [--listed-files <n> --changed-files <m>] [<file>...]
 //   (no files as arguments: newline-separated files from stdin; an empty list is an error)
-// Prints the decision as JSON (see `releaseDecision`).
+// Prints the decision as JSON (see `releaseDecision`). With `--listed-files <n> --changed-files <m>`
+// (a PR: the files listed by the API, old paths not counted, and `changed_files`), fewer listed than
+// changed means the list was cut short, and the PR waits for after school.
 //   node scripts/release-gate.mjs --window [--now <ISO time>] [--projects <name>,...]
 // The deploy side (#4296): no files, only whether now is in class hours and when they end
 // (see `classWindow`). With --projects, also which infra projects go now and which wait.
@@ -288,17 +291,29 @@ export const splitInfraProjects = (names, inClass) => {
  * @param {Date} options.now - The time.
  * @param {string} [options.classHours] - The `CLASS_HOURS` value.
  * @param {Array<string>} options.pathsIgnore - `paths-ignore` of ci-cd.yml.
+ * @param {{listed: number, changed: number}} [options.fileCount] - How many files of the PR were
+ *     listed (old paths of renamed files not counted) and how many the PR changed
+ *     (`changed_files`). GitHub lists at most 3000 files of a PR; with fewer listed than changed,
+ *     the files past the cut may change the editor, so the PR waits for after school.
  * @returns {object} `category` (A / B / C), `timing` (`anytime` / `after-school`),
  *     `classHours` (now is in class hours), `canReleaseNow`, `reason`, `now`,
- *     `classHoursSetting`, and the files that decided the category.
+ *     `classHoursSetting`, `filesIncomplete` (`{listed, changed}` or null), and the files that
+ *     decided the category.
  */
-export const releaseDecision = ({files, now, classHours, pathsIgnore}) => {
+export const releaseDecision = ({files, now, classHours, pathsIgnore, fileCount}) => {
     const c = classifyFiles(files, pathsIgnore);
-    const afterSchool = c.category === 'C' || c.protectedInfraFiles.length > 0;
+    const filesIncomplete = fileCount && fileCount.listed < fileCount.changed ?
+        {listed: fileCount.listed, changed: fileCount.changed} :
+        null;
+    const afterSchool = c.category === 'C' || c.protectedInfraFiles.length > 0 || filesIncomplete !== null;
     const inClass = isClassHours(now, classHours);
     const canReleaseNow = !afterSchool || !inClass;
     let reason;
-    if (c.category === 'A') reason = 'デプロイされない変更だけなので、いつでも出してよい';
+    if (filesIncomplete) {
+        reason = inClass ?
+            'ファイルが多すぎて全部を読めなかったので、授業の時間には出さない（授業の時間の外まで待つ）' :
+            'ファイルが多すぎて全部を読めなかったが、いまは授業の時間の外なので出してよい';
+    } else if (c.category === 'A') reason = 'デプロイされない変更だけなので、いつでも出してよい';
     else if (!afterSchool) reason = 'infra だけ（メッシュ・配信を含まない）なので、いつでも出してよい';
     else {
         const what = c.category === 'C' ? 'エディタが変わる' : 'メッシュか配信の infra を変える';
@@ -315,6 +330,7 @@ export const releaseDecision = ({files, now, classHours, pathsIgnore}) => {
         now: now.toISOString(),
         classHoursSetting: effectiveClassHours(classHours),
         timeZone: TIME_ZONE,
+        filesIncomplete,
         deployedFiles: c.deployedFiles,
         infraFiles: c.infraFiles,
         protectedInfraFiles: c.protectedInfraFiles
@@ -329,9 +345,17 @@ const optionValue = (argv, i) => {
     return v;
 };
 
+const countValue = (argv, i) => {
+    const v = optionValue(argv, i);
+    if (!/^\d+$/.test(v)) throw new Error(`release-gate: ${argv[i]} needs a count, not ${v}`);
+    return Number(v);
+};
+
 const parseArgs = argv => {
     const files = [];
     let now = null;
+    let listed = null;
+    let changed = null;
     let workflow = DEFAULT_WORKFLOW;
     let window = false;
     let projects = null;
@@ -341,13 +365,19 @@ const parseArgs = argv => {
         else if (a === '--projects') projects = optionValue(argv, i++);
         else if (a === '--now') now = optionValue(argv, i++);
         else if (a === '--workflow') workflow = optionValue(argv, i++);
+        else if (a === '--listed-files') listed = countValue(argv, i++);
+        else if (a === '--changed-files') changed = countValue(argv, i++);
         else if (a === '--') {
             files.push(...argv.slice(i + 1));
             break;
         } else files.push(a);
     }
     if (projects !== null && !window) throw new Error('release-gate: --projects needs --window');
-    return {files, now, workflow, window, projects};
+    if ((listed === null) !== (changed === null)) {
+        throw new Error('release-gate: --listed-files and --changed-files go together');
+    }
+    const fileCount = listed === null ? null : {listed, changed};
+    return {files, now, workflow, window, projects, fileCount};
 };
 
 const main = () => {
@@ -367,7 +397,9 @@ const main = () => {
         throw new Error('release-gate: no changed files were given');
     }
     const pathsIgnore = readPathsIgnore(readFileSync(args.workflow, 'utf8'));
-    const decision = releaseDecision({files, now, classHours: process.env.CLASS_HOURS, pathsIgnore});
+    const decision = releaseDecision({
+        files, now, classHours: process.env.CLASS_HOURS, pathsIgnore, fileCount: args.fileCount
+    });
     process.stdout.write(`${JSON.stringify(decision, null, 2)}\n`);
 };
 

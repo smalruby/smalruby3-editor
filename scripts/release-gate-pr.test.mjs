@@ -95,3 +95,15 @@ test('CLI prints the summary and the label changes from a decision on stdin', ()
 test('CLI fails on an unknown command', () => {
     assert.throws(() => execFileSync(process.execPath, [SCRIPT, 'nope'], {input: '{}', stdio: 'pipe'}));
 });
+
+test('summaryMarkdown says when the list of files was cut short (#4545)', () => {
+    const d = releaseDecision({
+        files: ['docs/a.md'], now: jst('2026-12-21T10:00'), pathsIgnore: PATHS_IGNORE,
+        fileCount: {listed: 3000, changed: 3200}
+    });
+    const md = summaryMarkdown(d);
+    assert.match(md, /ファイルが多すぎて全部を読めなかったので、授業の時間には出さない側にした/);
+    assert.match(md, /3000 \/ 3200/);
+    assert.equal(labelChanges(d).add, RELEASE_LABELS['after-school']);
+    assert.doesNotMatch(summaryMarkdown(decide(['docs/a.md'], '2026-12-21T10:00')), /全部を読めなかった/);
+});
