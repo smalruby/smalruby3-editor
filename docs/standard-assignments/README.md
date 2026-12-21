@@ -115,6 +115,7 @@
     - 知らせは確認の知らせの色（地 #FEF3E5・文字 #7A4D1F）。赤は使わない。
     - プロジェクター（1280×720）と授業 PC（1300×600）で読め、スマホの幅（390px）で横にはみ出さないこと。
 - **検索と共有**: どのページにも `meta description`・`canonical`・OGP（`scripts/seo/meta.mjs` の `seoMeta`）と GTM の置き場を入れる（ビルドのコピーで GTM に置きかわる）。検索に載せるのは先生向けのページで、生徒向けの単元の入口は sitemap に入れない。決まりの正は [`docs/seo/README.md`](../seo/README.md)。
+- **題名と説明（検索の語）**: 題名・`meta description`・構造化データは `assignments/src/search.mjs` が目録と `site.json` から作る（手で書かない）。下の「題名と説明（検索の語）」。
 - **QR コード**は、ページを作るときに `assignments/src/pages/qrcode.mjs`（依存なし。バイトモード・誤り訂正 M・版 1〜10）でインラインの SVG にする。外のサービスは使わない。
 - **リンクは相対パス**で書く（ブランチのプレビュー `preview.smalruby.app/<slug>/assignments/` でもたどれるように）。生徒に配る URL と QR コードは本番の URL（`site.json` の `baseUrl`）。
 - 主ボタン「＋ クラス管理でこの単元を課題にする」は、いまはエディタを開くだけ（設定の「クラス管理」から課題を作る）。単元を選んだ状態で開く道は、クラス管理の側（EPIC #2086）で足す。
@@ -186,6 +187,39 @@ id が見つからないときは `moved` をたどる。
 - ブランチのプレビュー（`preview.smalruby.app/<slug>/assignments/`）でも見られる。
 - 単元の URL（`/assignments/chat/` など）は、生徒向けの単元の入口（下）。レッスンの「関連する教材」は単元の URL を開く。
 
+## 題名と説明（検索の語）
+
+先生は「中学校 技術 計測・制御 ワークシート」「小学校 プログラミング 教材」のように、**学校の種類・教科・学習指導要領の項目・資料の種類**を組み合わせて検索する。
+そこで、標準課題のページの題名と説明にはこの語を入れる。作るのは `assignments/src/search.mjs`（`pages/build.mjs` と `unit-page.mjs` が使う）。
+
+| ページ | 題名 | 説明に入れる語 |
+| --- | --- | --- |
+| `/assignments/` | `site.json` の `searchTitle`（小学校・中学校・高校のプログラミング教材・無料のワークシート） | `site.json` の `searchDescription`（校種ごとの教科と項目・ワークシート・記入例・評価規準・無料） |
+| `/assignments/<学校の種類>/` | 学校の種類の `searchTitle`（例: 中学校 技術のプログラミング教材・ワークシート） | 学校の種類と教科（`searchSubject`）・単元の学習指導要領の項目と名前・時間数・資料の種類・無料。単元が無ければ準備中の単元 |
+| `/assignments/<単元>/teacher/` | `<学校の種類> <教科の短い名前（searchShort）>「<単元>」のワークシート（先生用）`。ワークシートが無い単元は「教材」 | 学校の種類と教科・学習指導要領の項目と名前・全 N 時間・資料の種類・無料 |
+| `/assignments/<単元>/` | 先生用と同じ形で「（生徒用）」 | 先生用と同じ語に「生徒用の入口」と、時間を選ぶと開く資料 |
+
+- 題名の終わりはどれも ` | スモウルビー標準課題`（`docs/seo/README.md` の「`<head>` の決まり」）。いちばん大事な語（学校の種類と教科）を前に置く。
+- 説明は、告示の文の項目の名前が長いので、`docs/seo/README.md` の目安（120 字くらいまで）を超えることがある（学校の種類のページは、後ろに `lead` も続く）。
+  検索の結果では前のほうしか出ないので、学校の種類・教科・項目の名前を前に置き、資料の種類・無料・`lead` は後ろに置く。
+- 学習指導要領の項目の名前は、告示の文の名前があればそれを使う（`site.json` の学校の種類の `curriculumNames`。例: D(2) は「ネットワークを利用した双方向性のあるコンテンツのプログラミングによる問題解決」）。
+  先生は告示の文の語（「ネットワーク」）で探すが、目録の `curriculum[].title` は短く書いてあり、版のフォルダと同じ中身でなければならないので目録は直さない。無い項目は目録の名前を使う。
+- 資料の種類の名前は、先生用のページの表と同じもの（`search.mjs` の `FILE_LABELS`）。「無料（CC0）」をいつも入れる（先生は無料の教材を探す）。
+
+### 構造化データ（LearningResource）
+
+先生用の単元のページ（検索の着地）には、schema.org の `LearningResource` を JSON-LD で入れる。値はすべて目録と `site.json` から作る。
+生徒向けの単元の入口は sitemap に入れない（検索の着地にしない）ので入れない。
+
+| 項目 | 値 |
+| --- | --- |
+| `name` / `description` / `url` | 単元の名前・ページの説明（`meta description` と同じ）・canonical の URL |
+| `educationalLevel` | 学校の種類の名前（小学校・中学校・高校） |
+| `learningResourceType` | 資料の種類の名前の配列（ワークシート・記入例・評価規準とルーブリックなど） |
+| `timeRequired` | 時間数 × 1 時間の分（`site.json` の `minutesPerHour`。小学校 45 分・中学校と高校 50 分）を ISO 8601 で（例: 8 時間 = `PT6H40M`） |
+| `educationalAlignment` | 学習指導要領の項目ごとに `AlignmentObject`（`educationalFramework` = 告示、`targetName` = 項目と名前） |
+| `inLanguage` / `isAccessibleForFree` / `license` | `ja` / `true` / CC0（`https://creativecommons.org/publicdomain/zero/1.0/`） |
+
 ## 生徒向けの単元の入口
 
 `/assignments/<単元>/`（`assignments/<単元>/index.html`）は、生徒が**今日の授業のワークシートをなるべく早く見つけて開く**ためのページ。
@@ -223,7 +257,7 @@ node assignments/src/unit-page.mjs assignments
 1. 原本（`assignments/src/<単元>/`）を直し、PDF を作り直す（手順は `assignments/src/README.md`）。原本には、CC0 にできない素材と、公開しない資料（期末試験・見本の作品・教科書）への参照を書かない。
 2. 単元の公開スクリプトで、新しい版を置く（`assignments/<単元>/v<新しい版>/` を作り、`assignments/<単元>/` をその版と同じ中身にし、`index.json` のその単元の項目を書きかえる。置き方は `assignments/src/publish_unit.py`）。
 3. 新しい単元・時間は、公開スクリプトの `UNIT`・`TIMES` に足す。先生向けのページ（入口・学校の種類・`<単元>/teacher/`）と、生徒向けの単元の入口（`<単元>/index.html`）は、公開スクリプトが目録から作り直す（手で直すときは `node assignments/src/pages/build.mjs` と `node assignments/src/unit-page.mjs assignments`）。準備中の単元は `index.json` の `upcoming` に足し、ページを作り直す。
-4. `packages/scratch-gui/test/unit/standard-assignments.test.js` を流す（使えない名前・id の一意・`moved`・名前を変えた時間の古い版が新しい名前の置き場にあるか・最新と版の中身が同じか・目録と JSON がそろっているか・2 時間以上の課題の `schedule`・先生向けのページが目録とずれていないか・単元のページから全部の資料と生徒の入口にリンクしているか・単元の案内（`notes`）が単元のページと学校の種類のページにだけ出るか・レッスンの教材が単元の URL を指すか・生徒の入口が目録から作ったものか・生徒用の資料だけにリンクしているか・`#<時間>` で今日が出るか）。
+4. `packages/scratch-gui/test/unit/standard-assignments.test.js` を流す（使えない名前・id の一意・`moved`・名前を変えた時間の古い版が新しい名前の置き場にあるか・最新と版の中身が同じか・目録と JSON がそろっているか・2 時間以上の課題の `schedule`・先生向けのページが目録とずれていないか・単元のページから全部の資料と生徒の入口にリンクしているか・単元の案内（`notes`）が単元のページと学校の種類のページにだけ出るか・レッスンの教材が単元の URL を指すか・生徒の入口が目録から作ったものか・生徒用の資料だけにリンクしているか・`#<時間>` で今日が出るか・題名と説明に検索の語があるか・先生用の単元のページの JSON-LD）。
 
 ## 主要ファイル
 
@@ -235,6 +269,7 @@ node assignments/src/unit-page.mjs assignments
 | `assignments/src/publish_unit.py`                             | 単元の公開スクリプトが共有する置き方      |
 | `assignments/src/pages/build.mjs`                             | 先生向けのページを目録から作る            |
 | `assignments/src/pages/site.json`                             | 学校の種類の説明・できること・単元の案内  |
+| `assignments/src/search.mjs`                                  | 題名・説明・構造化データ（検索の語）      |
 | `assignments/src/pages/others.json`                           | ほかの教材との比べの表                    |
 | `assignments/src/pages/qrcode.mjs`                            | 生徒に配る URL の QR コード（SVG）        |
 | `assignments/src/unit-page.mjs`                               | 生徒向けの単元の入口を目録から作る        |

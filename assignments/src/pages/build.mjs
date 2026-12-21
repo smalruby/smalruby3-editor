@@ -17,6 +17,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { qrSvg } from './qrcode.mjs';
 import { seoMeta } from '../../../scripts/seo/meta.mjs';
+import { entranceText, fileLabel, jsonLdScript, learningResource, schoolText, teacherText } from '../search.mjs';
 import gtm from '../../../school/src/gtm.cjs';
 
 // GTM の置き場。ビルドのコピー（webpack.config.js のマーカー `standard assignments`）が GTM のスニペットに置きかえる
@@ -39,16 +40,6 @@ export const EXT =
 
 export const extLink = (href, text, cls = '') =>
     `<a${cls ? ` class="${cls}"` : ''} href="${esc(href)}" target="_blank" rel="noopener">${esc(text)}${EXT}</a>`;
-
-// Labels of the files by kind and audience
-const FILE_LABELS = {
-    worksheet: { student: 'ワークシート', teacher: '記入例' },
-    map: { student: 'スモウルビーの地図', teacher: 'スモウルビーの地図' },
-    script: { student: '台本', teacher: '最初の5分の台本' },
-    'lesson-plan': { student: '指導案', teacher: '指導案' },
-    rubric: { student: '評価規準とルーブリック', teacher: '評価規準とルーブリック' },
-};
-const fileLabel = (f) => (FILE_LABELS[f.kind] || {})[f.audience] || f.file;
 
 export const STYLE = `
 :root{--text:#575E75;--action:#3373CC;--action-dark:#2F6ABC;--border:rgba(0,0,0,.15);--bg:#F9F9F9}
@@ -106,7 +97,8 @@ footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
 @media (max-width:620px){main{padding:16px}footer{padding:0 16px 16px}.head{padding:8px 12px}.head .sep{display:none}.card.big .band{min-height:4rem}}
 `;
 
-const page = ({ depth, title, description, canonical, crumbs, body, script = '' }) => {
+// title and description come from ../search.mjs (the words teachers search with); head is extra tags such as JSON-LD
+const page = ({ depth, title, description, canonical, crumbs, body, script = '', head = '' }) => {
     const up = '../'.repeat(depth);
     const crumbHtml = crumbs
         .map((c, i) => (i === crumbs.length - 1 ? `<b>${esc(c.text)}</b>` : `<a href="${c.href}">${esc(c.text)}</a>`))
@@ -122,7 +114,7 @@ ${GTM_PLACEHOLDER}
 <meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${esc(canonical)}">
 ${seoMeta({ title, description, url: canonical })}
-<link rel="shortcut icon" href="${up}../static/favicon.ico">
+${head}<link rel="shortcut icon" href="${up}../static/favicon.ico">
 <style>${STYLE}</style>
 </head>
 <body>
@@ -190,9 +182,7 @@ ${cards}
 <div class="info"><b>スモウルビーでできること</b>${features}</div>`;
     return page({
         depth: 0,
-        title: 'スモウルビー標準課題',
-        description:
-            'スモウルビーの標準課題。小学校・中学校・高校の授業でそのまま使えるワークシート・記入例・評価規準を CC0 で公開しています。',
+        ...entranceText(site),
         canonical: site.baseUrl,
         crumbs: [{ text: '標準課題' }],
         body,
@@ -279,8 +269,7 @@ ${soon}
 ${renderComparison(others, school.type)}`;
     return page({
         depth: 1,
-        title: `${school.name} | スモウルビー標準課題`,
-        description: `スモウルビーの標準課題（${school.name}）。${school.lead}`,
+        ...schoolText(school, own, upcoming),
         canonical: `${site.baseUrl}${school.type}/`,
         crumbs: [{ text: '標準課題', href: '../' }, { text: school.name }],
         body,
@@ -365,11 +354,13 @@ ${rubricBody}
 <div class="note">先生用の資料も公開の資料です。生徒の入口には出しません。版を固定したURL: <code>${esc(site.baseUrl)}${esc(
         u.name,
     )}/v${esc(u.version)}/</code></div>`;
+    const text = teacherText(school, u);
+    const canonical = `${site.baseUrl}${u.name}/teacher/`;
     return page({
         depth: 2,
-        title: `${u.title}（先生用） | スモウルビー標準課題`,
-        description: `スモウルビーの標準課題「${u.title}」の先生用のページ。時間ごとのワークシートと記入例・評価規準・生徒に配るURL。`,
-        canonical: `${site.baseUrl}${u.name}/teacher/`,
+        ...text,
+        canonical,
+        head: `${jsonLdScript(learningResource(school, u, { url: canonical, description: text.description }))}\n`,
         crumbs: [
             { text: '標準課題', href: '../../' },
             { text: school.name, href: `../../${school.type}/` },
