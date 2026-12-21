@@ -450,12 +450,13 @@ const HAS_BASH_JQ = (() => {
  * @param {object} options - Stubs and the environment.
  * @param {string} [options.window] - What `release-gate.mjs --window` prints.
  * @param {number} [options.testRc] - The exit code of `node --test`.
+ * @param {number} [options.windowRc] - The exit code of `release-gate.mjs --window`.
  * @param {string} [options.prod] - What `curl` prints (empty: curl fails).
  * @param {string} [options.gh] - The body of the `gh` stub (default: gh fails).
  * @param {object} [options.env] - More environment variables.
  * @returns {{rc: number, stdout: string, stderr: string, output: string, summary: string}} The result.
  */
-const runStep = (t, script, {window = '', testRc = 0, prod = '', gh = '', env = {}} = {}) => {
+const runStep = (t, script, {window = '', testRc = 0, windowRc = 0, prod = '', gh = '', env = {}} = {}) => {
     const dir = path.join(ROOT, 'tmp', `release-gate-step-${process.pid}-${Math.random().toString(36).slice(2)}`);
     t.after(() => execFileSync('rm', ['-rf', dir]));
     const bin = path.join(dir, 'bin');
@@ -466,7 +467,7 @@ const runStep = (t, script, {window = '', testRc = 0, prod = '', gh = '', env = 
     write('node', [
         '#!/bin/bash',
         'if [ "$1" = --test ]; then echo "not ok 1 - a stubbed test"; exit "${STUB_TEST_RC}"; fi',
-        'for a in "$@"; do if [ "$a" = --window ]; then printf "%s\\n" "${STUB_WINDOW}"; exit 0; fi; done',
+        'for a in "$@"; do if [ "$a" = --window ]; then printf "%s" "${STUB_WINDOW}"; exit "${STUB_WINDOW_RC}"; fi; done',
         `exec "${process.execPath}" "$@"`,
         ''
     ].join('\n'));
@@ -491,6 +492,7 @@ const runStep = (t, script, {window = '', testRc = 0, prod = '', gh = '', env = 
                 RUNNER_TEMP: dir,
                 STUB_WINDOW: window,
                 STUB_TEST_RC: String(testRc),
+                STUB_WINDOW_RC: String(windowRc),
                 STUB_PROD: prod,
                 ...env
             }
@@ -510,7 +512,9 @@ const windowJson = (classHours, deferred = []) => JSON.stringify({
 });
 
 // Values that are not the answer: not JSON, JSON without the field, the field of a wrong type.
-const UNREADABLE_WINDOWS = ['not json', '{}', '{"classHours":"yes","projects":{"deferred":"x"}}'];
+// The empty output (`--window` printed nothing and exited 0): jq reads no input and prints nothing
+// with exit code 0, so a check of the jq exit code alone lets it through (#4574).
+const UNREADABLE_WINDOWS = ['', 'not json', '{}', '{"classHours":"yes","projects":{"deferred":"x"}}'];
 
 const CI_GATE = () => stepScript(jobText(CI_CD, 'release-gate'), 'gate');
 const GATE_ENV = {HEAD_SHA: 'a'.repeat(40), SITE_URL: 'https://example.invalid'};
@@ -591,6 +595,26 @@ test('deploy-infra-stg.yml deploy-prod window: an unreadable --window stops (doe
     }
     assert.match(runStep(t, script, {window: windowJson(true, ['smalruby-mesh-v2']), env}).output, /hold=true/);
     assert.match(runStep(t, script, {window: windowJson(false, []), env}).output, /hold=false/);
+});
+
+test('a failing --window stops each of the 4 steps with the reason in ::error (#4574)', {skip: !HAS_BASH_JQ}, (t) => {
+    const steps = [
+        ['ci-cd.yml release-gate gate', CI_GATE(), GATE_ENV],
+        ['ci-cd.yml build-and-deploy window', stepScript(jobText(CI_CD, 'build-and-deploy'), 'window'), {FORCE: 'false'}],
+        ['deploy-infra-stg.yml select', stepScript(jobText(DEPLOY_INFRA, 'select'), 'detect'),
+            {EVENT: 'schedule', HOLD_LABEL: 'hold'}],
+        ['deploy-infra-stg.yml deploy-prod window', stepScript(jobText(DEPLOY_INFRA, 'deploy-prod'), 'window'),
+            {PROJECT: 'smalruby-mesh-v2'}]
+    ];
+    for (const [name, script, env] of steps) {
+        const r = runStep(t, script, {window: windowJson(false), windowRc: 1, env});
+        assert.notEqual(r.rc, 0, name);
+        assert.match(r.stdout, /::error::.*--window が失敗した/, name);
+        assert.doesNotMatch(r.output, /(build|deploy)=true|hold=|prod_projects=/, name);
+        assert.doesNotMatch(r.stderr, /gh is not stubbed/, name);
+    }
+    const prod = runStep(t, steps[3][1], {window: windowJson(false), windowRc: 1, env: steps[3][2]});
+    assert.match(prod.summary, /--window が失敗した/, 'deploy-prod writes the reason to the summary too');
 });
 
 test('release-gate.yml compares the listed files with changed_files of the PR', () => {

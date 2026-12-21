@@ -270,10 +270,10 @@ node scripts/hosting/zone-merge-check.mjs --parent smalruby.app \
 - 毎時の定期実行（`release-gate` のジョブ）: 授業の時間の外なら、本番の `version.json` の `commitId` と develop の最新の差を
   `release-gate.mjs` で分け、エディタが変わる変更があるときだけ develop の最新をビルドして出す。無ければ何もしない。
   先に `scripts/release-gate.test.mjs` を流すので、このテストはエディタのファイルに頼らない（落ちると定期実行が毎時止まり、本番へ出なくなる）。
-  テストが落ちたとき・`--window` の出力を読めないとき・変更を分けられないときは、出す側に倒さずに段を失敗で終え、
+  テストが落ちたとき・`--window` が失敗したとき・出力を読めないとき（空・JSON でない・値が無い・形が違う）・変更を分けられないときは、出す側に倒さずに段を失敗で終え、
   ログ（落ちたテストの名前と出力の末尾）・`::error`・ジョブの要約（「本番へ出す時間（定期実行）」）に
   「定期実行の判定を止めた。… 本番は develop より古いままかもしれない」と理由を出す。定期実行の run が赤くなっていたら、この要約を見る。
-  `build-and-deploy` の「授業の時間の確認」も、`--window` の出力を読めなければ本番へ出さずに失敗で終える。
+  `build-and-deploy` の「授業の時間の確認」も、`--window` が失敗したとき・出力を読めない（空を含む）ときは、本番へ出さずに `::error` に理由を出して失敗で終える。
   エディタの `class-hours.js` と比べるテストは `scripts/release-gate-editor.test.mjs` に分け、PR の lint（`test:ci-scripts`）だけで流す。
 - 急ぐとき: 人間が `CI/CD` を develop で手動起動し、`deploy_during_class_hours` を付けると、授業の時間でも出す。
 - お昼の休みには出さない。
