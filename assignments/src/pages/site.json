@@ -38,5 +38,18 @@
         { "name": "レッスン", "text": "チャレンジで自習" },
         { "name": "クラス管理", "text": "配って集める" },
         { "name": "メッシュと機器", "text": "通信と計測・制御" }
+    ],
+    "notes": [
+        {
+            "id": "robot-rental",
+            "unit": "sensor-control",
+            "title": "ロボットが学校に無いとき",
+            "text": "この単元で使うアーテックロボ（Studuino 基板・センサー・モーター）は、学校向けのレンタルがあります。授業の期間だけ借りて、この単元を進められます。",
+            "short": "ロボットが学校に無いときは、学校向けのレンタルがあります。",
+            "link": {
+                "href": "https://www.artec-kk.co.jp/special/school_programming/02juniorhigh.php",
+                "text": "アーテックロボの学校向けのレンタル（アーテック社）"
+            }
+        }
     ]
 }

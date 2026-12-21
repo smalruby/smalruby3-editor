@@ -492,6 +492,60 @@ describe('standard assignments (assignments/)', () => {
                 expect(html.match(/class="btn primary"/g)).toHaveLength(1);
             });
         });
+
+        // 単元の案内（assignments/src/pages/site.json の notes）。版の中身ではないので、目録の unit.json に入れない
+        describe('the notes of a unit (site.json notes)', () => {
+            const site = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/pages/site.json'), 'utf8'));
+            const RENTAL_URL = 'https://www.artec-kk.co.jp/special/school_programming/02juniorhigh.php';
+            const externalLinks = (html) =>
+                [...html.matchAll(/<a([^>]*)href="(https?:[^"]*)"([^>]*)>/g)].map((m) => ({
+                    href: m[2],
+                    attrs: `${m[1]} ${m[3]}`,
+                }));
+
+            test('each note points at a unit of the catalog', () => {
+                expect(site.notes.length).toBeGreaterThan(0);
+                site.notes.forEach((n) => {
+                    expect(index.units.map((u) => u.name)).toContain(n.unit);
+                    expect(n.link.href).toMatch(/^https:\/\//);
+                    // 欄が欠けると build.mjs が「undefined」をページに書くので、全部の欄に文字があるかを見る
+                    [n.id, n.title, n.text, n.short, n.link.text].forEach((v) => {
+                        expect(typeof v).toBe('string');
+                        expect(v.trim()).not.toBe('');
+                    });
+                });
+                const ids = site.notes.map((n) => n.id);
+                expect(new Set(ids).size).toBe(ids.length);
+            });
+
+            test('the sensor control unit tells teachers where to rent the robots', () => {
+                const html = readPage('sensor-control', TEACHER_PAGE);
+                expect(html).toContain('data-note="robot-rental"');
+                expect(html).toContain('ロボットが学校に無いとき');
+                const link = externalLinks(html).find((l) => l.href === RENTAL_URL);
+                expect(link).toBeDefined();
+                expect(link.attrs).toContain('rel="noopener"');
+                expect(link.attrs).toContain('target="_blank"');
+                // ほかの単元のページには出さない
+                expect(readPage('chat', TEACHER_PAGE)).not.toContain(RENTAL_URL);
+            });
+
+            test('the junior high school page has a one-line note on the unit card', () => {
+                const html = readPage('jhs', 'index.html');
+                const card = html.match(/<div class="card" data-unit="sensor-control">.*?<\/div><\/div>/s)[0];
+                expect(card).toContain('data-note="robot-rental"');
+                const link = externalLinks(card).find((l) => l.href === RENTAL_URL);
+                expect(link.attrs).toContain('rel="noopener"');
+                expect(readPage('es', 'index.html')).not.toContain(RENTAL_URL);
+            });
+
+            test('the student entrance does not show the note', () => {
+                // 生徒の入口は生徒用の資料だけを並べる（下の student entrance のテスト）
+                expect(fs.readFileSync(path.join(ROOT, 'sensor-control', 'index.html'), 'utf8')).not.toContain(
+                    RENTAL_URL,
+                );
+            });
+        });
     });
 
     test('the worksheets of the lesson courses link to the unit URL', () => {
