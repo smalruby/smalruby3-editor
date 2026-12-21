@@ -338,6 +338,21 @@ test('テンプレート: 外した AI の判断（hiddenAiDecisions）の数を
     assert.equal(note(p2), undefined);
 });
 
+test('テンプレート: 観点・決定待ちの本文の #N と PR #N を GitHub へのリンクにする（#4485）', async () => {
+    const data = {
+        ...round1Data(), repoUrl: 'https://github.com/o/r',
+        points: [{ id: 'R1', title: '#12 の画面', rest: 'PR #34 で直した。色 #fff はそのまま' }],
+        decisions: [{ id: 'D1', kind: 'question', title: '#56 の案', recommendation: 'PR #78 のとおり', tier: 'now' }],
+    };
+    const page = await openPage(data, makeDb());
+    const links = [...page.doc.getElementById('app').walk()].filter((n) => n.tagName === 'A')
+        .map((a) => [a.textContent, a.href, a.target, a.rel]);
+    for (const [text, href] of [['#12', 'issues/12'], ['PR #34', 'pull/34'], ['#56', 'issues/56'], ['PR #78', 'pull/78']]) {
+        assert.ok(links.some((l) => l[0] === text && l[1] === `https://github.com/o/r/${href}` && l[2] === '_blank' && l[3] === 'noopener'), `${text}: ${JSON.stringify(links)}`);
+    }
+    assert.ok(!links.some((l) => l[0].includes('#fff')));
+});
+
 // ---- 前の人間の回の答えを引き継ぐ・解決済みの観点を分ける（#4564） ----
 function carriedData() {
     return {

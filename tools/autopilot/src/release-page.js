@@ -33,7 +33,8 @@ const RELEASE_PAGE_TOKEN = '/*__RELEASE_CHECK_DATA__*/null';
 // 6: 前の人間の回の OK を引き継いだ観点（points[].carriedFrom）と、初めから埋める答え（prefill）を足した（#3888）
 // 7: 前の人間の回の決定待ちの答え（prefill.decisions・decisions[].answeredRound / isNew・previousRound）と、
 //    人間が「解決済み・次から聞かない」にした観点（points[].resolved・prefill.results[].resolved）を足した（#4564）
-const RELEASE_PAGE_SCHEMA = 7;
+// 8: 本文の Issue / PR の番号をリンクにする先のリポジトリ（repoUrl）を足した（#4485）
+const RELEASE_PAGE_SCHEMA = 8;
 
 /**
  * 「モニターで開く」の URL の形（#2687）。ページの URL はふつう `https://` だけを通すが、モニターは手元の daemon なので
@@ -289,6 +290,7 @@ function draftReleasePageData(p) {
         generatedAt: p.generatedAt || null,
         lead: '',
         previewUrl: check ? check.previewUrl : null,
+        repoUrl,
         prNumber: p.prNumber || null,
         prUrl: p.prUrl || pullUrl(p.prNumber),
         trackerUrl,
