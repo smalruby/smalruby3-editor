@@ -93,6 +93,14 @@
   見出しと並び（学校の種類・学年・学習指導要領・単元・準備中）は `index.json`・`unit.json`・`assignment.json` から作るので、目録を足せば一覧も増える。
   単元の公開スクリプト（`publish_unit.py`）は、最後にこれを流す。テストは `--check` で、ページが目録とずれていないかを確かめる。
 - **学校の種類の説明**は `assignments/src/pages/site.json`（名前・帯の色・説明・学習指導要領の告示と教科・「スモウルビーでできること」）。
+- **単元の案内**（`site.json` の `notes`）: 単元のページと学校の種類のページに出す、版の中身ではない案内。
+  版を固定した `unit.json` に入れると公開済みの版と中身がずれるので、ページだけが読む `site.json` に置く。
+  1 つは `id`・`unit`（単元の名前）・`title`・`text`（単元のページの案内の枠）・`short`（学校の種類のページの単元のカードの 1 行）・`link`（`href`・`text`）。
+  リンクは新しいタブで開く外部リンク（`target="_blank" rel="noopener"`・外部リンクのアイコン）。生徒向けの単元の入口には出さない（生徒用の資料のほかへリンクしない決まり）。
+    - いまある案内: `robot-rental` — 計測・制御（`sensor-control`）の「ロボットが学校に無いとき」。アーテックロボの学校向けのレンタル
+      （アーテック社の [学校教育機関向けプログラミング事業](https://www.artec-kk.co.jp/special/school_programming/02juniorhigh.php)）へ案内する。
+      置き場は `/assignments/sensor-control/teacher/` の説明の下の枠と、`/assignments/jhs/` の計測・制御のカードの 1 行。
+    - 押された数は、GA4 の拡張計測の離脱クリック（`click`・`link_url`）で数える。標準課題のページはイベントを送らない（`docs/analytics/README.md`）。
 - **ほかの教材との比べ**は `assignments/src/pages/others.json`。表を直すときは、このファイルだけを直す。
     - 列（`columns`）と、教材ごとの行（`rows`）。行は `name`・`targets`（対象の学校の種類）・`cells`（列の `key` → 中身）・`sources`（公式サイト）。
     - `cells` に `key` があれば●を付ける（中身が空でなければ●の下に小さく書く）。無い欄は空にする。
@@ -215,7 +223,7 @@ node assignments/src/unit-page.mjs assignments
 1. 原本（`assignments/src/<単元>/`）を直し、PDF を作り直す（手順は `assignments/src/README.md`）。原本には、CC0 にできない素材と、公開しない資料（期末試験・見本の作品・教科書）への参照を書かない。
 2. 単元の公開スクリプトで、新しい版を置く（`assignments/<単元>/v<新しい版>/` を作り、`assignments/<単元>/` をその版と同じ中身にし、`index.json` のその単元の項目を書きかえる。置き方は `assignments/src/publish_unit.py`）。
 3. 新しい単元・時間は、公開スクリプトの `UNIT`・`TIMES` に足す。先生向けのページ（入口・学校の種類・`<単元>/teacher/`）と、生徒向けの単元の入口（`<単元>/index.html`）は、公開スクリプトが目録から作り直す（手で直すときは `node assignments/src/pages/build.mjs` と `node assignments/src/unit-page.mjs assignments`）。準備中の単元は `index.json` の `upcoming` に足し、ページを作り直す。
-4. `packages/scratch-gui/test/unit/standard-assignments.test.js` を流す（使えない名前・id の一意・`moved`・名前を変えた時間の古い版が新しい名前の置き場にあるか・最新と版の中身が同じか・目録と JSON がそろっているか・2 時間以上の課題の `schedule`・先生向けのページが目録とずれていないか・単元のページから全部の資料と生徒の入口にリンクしているか・レッスンの教材が単元の URL を指すか・生徒の入口が目録から作ったものか・生徒用の資料だけにリンクしているか・`#<時間>` で今日が出るか）。
+4. `packages/scratch-gui/test/unit/standard-assignments.test.js` を流す（使えない名前・id の一意・`moved`・名前を変えた時間の古い版が新しい名前の置き場にあるか・最新と版の中身が同じか・目録と JSON がそろっているか・2 時間以上の課題の `schedule`・先生向けのページが目録とずれていないか・単元のページから全部の資料と生徒の入口にリンクしているか・単元の案内（`notes`）が単元のページと学校の種類のページにだけ出るか・レッスンの教材が単元の URL を指すか・生徒の入口が目録から作ったものか・生徒用の資料だけにリンクしているか・`#<時間>` で今日が出るか）。
 
 ## 主要ファイル
 
@@ -226,7 +234,7 @@ node assignments/src/unit-page.mjs assignments
 | `assignments/src/`                                            | 原本と PDF を作るスクリプト（公開しない） |
 | `assignments/src/publish_unit.py`                             | 単元の公開スクリプトが共有する置き方      |
 | `assignments/src/pages/build.mjs`                             | 先生向けのページを目録から作る            |
-| `assignments/src/pages/site.json`                             | 学校の種類の説明・できること              |
+| `assignments/src/pages/site.json`                             | 学校の種類の説明・できること・単元の案内  |
 | `assignments/src/pages/others.json`                           | ほかの教材との比べの表                    |
 | `assignments/src/pages/qrcode.mjs`                            | 生徒に配る URL の QR コード（SVG）        |
 | `assignments/src/unit-page.mjs`                               | 生徒向けの単元の入口を目録から作る        |
