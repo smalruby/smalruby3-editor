@@ -7,7 +7,11 @@ test('the editor loads and the Backpack header is visible', async ({page}) => {
     const pageErrors = [];
     page.on('pageerror', err => pageErrors.push(err.stack || err.message || String(err)));
 
-    await page.goto('index.html');
+    // === Smalruby: Start of textbook layout ===
+    // The backpack is one of the handy features, which are off on the first screen.
+    // ?features=handy turns them on for this page only.
+    await page.goto('index.html?features=handy');
+    // === Smalruby: End of textbook layout ===
 
     await expect(page.getByText('Backpack', {exact: true})).toBeVisible();
     expect(pageErrors, 'uncaught exceptions during editor load').toEqual([]);

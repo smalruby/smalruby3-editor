@@ -1,6 +1,9 @@
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React from 'react';
+// === Smalruby: Start of menu item analytics ===
+import {MenuItemAnalyticsContext, trackMenuItem} from '../../lib/menu-item-analytics';
+// === Smalruby: End of menu item analytics ===
 
 import styles from './menu.css';
 
@@ -60,6 +63,10 @@ Submenu.propTypes = {
 };
 
 const MenuItem = ({
+    // === Smalruby: Start of menu item analytics ===
+    // The name of the item counted in GA4 (lib/menu-item-analytics.js). Items without it are not counted.
+    analyticsId,
+    // === Smalruby: End of menu item analytics ===
     children,
     className,
     closeOnClick = true,
@@ -69,9 +76,23 @@ const MenuItem = ({
     'data-testid': dataTestId,
     // === Smalruby: End of menu item data-testid ===
     expanded = false,
-    onClick
-}) => (
-    <li
+    onClick,
+    // === Smalruby: Start of menu item disabled attributes ===
+    // A disabled item puts the reason (title) and aria-disabled on the <li> itself, so the
+    // tooltip shows on the whole item, including its side padding.
+    title,
+    'aria-disabled': ariaDisabled
+    // === Smalruby: End of menu item disabled attributes ===
+}) => {
+    // === Smalruby: Start of menu item analytics ===
+    const teacherLoggedIn = React.useContext(MenuItemAnalyticsContext);
+    const handleTrackedClick = React.useCallback(e => {
+        trackMenuItem(analyticsId, {teacherLoggedIn});
+        if (onClick) onClick(e);
+    }, [analyticsId, teacherLoggedIn, onClick]);
+    const handleClick = analyticsId ? handleTrackedClick : onClick;
+    // === Smalruby: End of menu item analytics ===
+    return (<li
         className={classNames(
             styles.menuItem,
             styles.hoverable,
@@ -82,13 +103,22 @@ const MenuItem = ({
         // === Smalruby: Start of menu item data-testid ===
         data-testid={dataTestId}
         // === Smalruby: End of menu item data-testid ===
-        onClick={onClick}
+        // === Smalruby: Start of menu item disabled attributes ===
+        title={title}
+        aria-disabled={ariaDisabled}
+        // === Smalruby: End of menu item disabled attributes ===
+        // === Smalruby: Start of menu item analytics ===
+        onClick={handleClick}
+        // === Smalruby: End of menu item analytics ===
     >
         {children}
-    </li>
-);
+    </li>);
+};
 
 MenuItem.propTypes = {
+    // === Smalruby: Start of menu item analytics ===
+    analyticsId: PropTypes.string,
+    // === Smalruby: End of menu item analytics ===
     children: PropTypes.node,
     className: PropTypes.string,
     closeOnClick: PropTypes.bool,
@@ -96,7 +126,11 @@ MenuItem.propTypes = {
     'data-testid': PropTypes.string,
     // === Smalruby: End of menu item data-testid ===
     expanded: PropTypes.bool,
-    onClick: PropTypes.func
+    onClick: PropTypes.func,
+    // === Smalruby: Start of menu item disabled attributes ===
+    title: PropTypes.string,
+    'aria-disabled': PropTypes.bool
+    // === Smalruby: End of menu item disabled attributes ===
 };
 
 

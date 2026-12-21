@@ -90,6 +90,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/connection-modal/connected-step.jsx` | mesh status popup | メッシュの接続済み画面の［状態と履歴］ボタン（`mesh-v2-open-status`）の import と配置 |
 | `src/components/connection-modal/connection-modal.jsx` | mesh header design system | メッシュの接続のモーダルだけ、ヘッダーの題を太字 1.2rem にし（`.mesh-v2-header-title`）、ヘルプをヘッダーに置かず、どの画面でも本文の下に `MeshV2HelpRow`（`mesh-v2-help-row.jsx`・`meshV2-help`）を出す。その import と `extensionId` の propType（`docs/design-system/components/modal.md` の「つなぐ画面」） |
 | `src/components/gui/gui.jsx` | lesson goal watcher | レッスンモードのあいだ VM を見張り、チャレンジの「できた」を判定して記録・「できた！」を出す常時マウントのコンテナ（`containers/lesson-goal-watcher.jsx`）の import と配置 |
+| `src/components/gui/gui.jsx` | backpack contents watcher | バックパックに中身があるかを `textbookLayout.backpackHasContents` に知らせ続ける常時マウントのコンテナ（`containers/backpack-contents-watcher.jsx`）の import と配置。中身があるあいだは便利な機能を切にできない（`docs/design-system/textbook-layout.md`） |
 | `src/components/gui/gui.jsx` | block activity diagram | ブロックを右クリック →「アクティビティ図」の項目をブロックのメニューに足し、そのスクリプトの図をパネルに描く常時マウントのコンテナ（`containers/block-activity-diagram.jsx`）の import と配置 |
 | `src/components/gui/gui.jsx` | studuino practice board | Studuino の拡張機能を読みこんだときだけ出す練習用の基板のパネル（`containers/studuino-practice-board.jsx`。document.body への portal。通常モードだけ。Studuino モードの基板は右の列）の import と配置。MobileGui には置かない |
 | `src/components/gui/gui.jsx` | save target | 保存先（パソコンのファイル・Google ドライブ）を VM につなぐ常時マウントのコンテナ（`containers/save-target-sync.jsx`。何も描かない。作品が差しかわったら保存先を外す・`docs/computer-file/README.md`）と、つながったパソコンのファイルへの自動保存（`containers/computer-file-auto-save.jsx`。何も描かない）、保存の知らせ（注意のアラート）と上書きの問い（確認のダイアログ）の受け手（`containers/computer-file-prompts.jsx`）の import と配置。MobileGui も中でこの GUI を描くので、スマホでも働く |
@@ -111,7 +112,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/gui/gui.jsx` | url loader loading state (#972) | URL ローダーモーダルのローディング状態 `urlLoaderLoading`（URLLoaderHOC 注入）を destructure し、`<URLLoaderModal loading>` 2 箇所へ伝播 + propType。ロード中に「開く」/入力を無効化しスピナー表示する UX 用（1 行インライン ×4） |
 | `src/components/gui/gui.jsx` | iPad portrait narrow desktop stage size | 744〜1023px viewport で stage を small に強制 (issue #572 Phase 3-C, #599 で 768→744 拡張) |
 | `src/components/gui/gui.css` | iPad portrait narrow desktop layout | 744〜1023px viewport で editor-wrapper の flex-basis を緩める (issue #572 Phase 3-C, #599 で 768→744 拡張) |
-| `src/components/gui/gui.css` | iPad portrait legal links cleanup | 744〜1023px viewport でフィードバックリンク + セパレータを非表示 (issue #600, #599 で 768→744 拡張) |
+| `src/components/gui/gui.css` | iPad portrait legal links cleanup | 744〜1023px viewport でコードの上のリンク（いまは「不具合を報告」だけ。`.feedback-link`）を非表示 (issue #600, #599 で 768→744 拡張) |
 | `src/components/gui/gui.css` | narrow-height vertical chrome compression | max-height: 800px で body-wrapper / tab-list の高さを圧縮 (issue #600) |
 | `src/components/menu-bar/menu-bar.css` | narrow-height menu bar compression | max-height: 800px で menu-bar 48→40px に圧縮 (issue #600) |
 | `src/components/menu-bar/menu-bar.css` | classroom teacher menu | 右端の「クラス管理」ボタンの余白 |
@@ -124,9 +125,15 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/menu-bar/menu-bar.jsx` | classroom button | クラスルームボタンの import、レンダリング、Redux 接続。ラベルの横の印は `ClassroomMenuStatus`（レッスンの課題の進み具合の ○ / 2/4 / ✓ だけ。ふつうの課題では何も出さない）。その右に参加中はいつも `ClassroomMenuSubmitButton`（「提出する」/「提出済み ✓」/「返却済み ✓」。提出の状態はこのボタンで表す） |
 | `src/components/menu-bar/menu-bar.jsx` | classroom teacher menu | 先生用「クラス管理」メニューを右端（? の左）に置く。先生ログイン中はウェルカムの吹き出しを出さない（welcome tooltip マーカー内）・`classroomTeacherLoggedIn` の Redux 接続 |
 | `src/components/menu-bar/menu-bar.jsx` | welcome tooltip | About (`?`) ボタンの左隣にウェルカムバルーンを描画。`buildAboutMenu` 内に `WelcomeTooltip` 配置 + `position: relative` 化、`handleClickWelcomeTooltip` ハンドラ追加、`onShowWelcomeModal` 用 mapDispatchToProps 追加。先生ログイン中・レッスンモード中・生徒がクラスに参加中は吹き出しを出さない（参加中は iPad の幅で「提出する」を覆うため） |
-| `src/components/menu-bar/menu-bar.jsx` | version update notification / version update notification messages / version update notification UI | 新しい版の知らせ（ロゴのハッチと吹き出し）。`createVersionChecker` で版を確かめ、出すか・待つかは `lib/update-notification.js`（保存していない変更があるときと、生徒がクラスに参加しているあいだは待つ。先生のログイン中は止めない）。`updateNotificationState` / `applyUpdateNotification` / `handleUpdateAvailable` / `handleUpdateNotificationClick`。import は replace Scratch logos with Smalruby logo マーカーの中 |
+| `src/components/menu-bar/menu-bar.jsx` | version update notification / version update notification messages / version update notification UI | 新しい版の知らせ（ロゴのハッチと吹き出し）。`createVersionChecker` で版を確かめ、出すか・待つかは `lib/update-notification.js`（保存していない変更があるとき・生徒がクラスに参加しているあいだ・先生のログイン中・授業の時間（`isClassHours`）は待つ）。`updateNotificationState` / `applyUpdateNotification` / `handleUpdateAvailable` / `handleUpdateNotificationClick`。import は replace Scratch logos with Smalruby logo マーカーの中 |
 | `src/components/menu-bar/menu-bar.jsx` | help menu | 「チュートリアル」「デバッグ」をメニューバーのボタンから「?」メニューの項目へ移す。`buildHelpMenuItems`（チュートリアル `menu-bar-help-tutorials`・デバッグ `menu-bar-help-debug`・バージョン `menu-bar-help-version` と `onClickAbout` の項目）を `lib/help-menu.js` の `arrangeHelpMenu` で `HELP_MENU_SECTIONS` の並びのまとまりに分け、まとまりごとに `MenuSection` で描く（upstream の `onClickAbout.map` の置きかえ）。`ariaMessages.version` / `versionDevelopment`、`handleClickVersion`（`versionChecker.check()`）、import。`?` の div に `data-testid="menu-bar-about"`、upstream のボタン群（と先頭の `Divider`）・`helpIcon` / `debugIcon` import を削除 |
+| `src/components/menu/menu.jsx` | menu item analytics | `MenuItem` の `analyticsId` prop（分割代入・propTypes）。付いた項目は、押すと `lib/menu-item-analytics.js` の `trackMenuItem` で GA4 に送ってから `onClick` を呼ぶ。先生のログイン中かは `MenuItemAnalyticsContext` で受け取る（`docs/menu-bar/README.md` の「GA の計測」） |
+| `src/components/menu-bar/menu-bar.jsx` | menu item analytics | import・ファイルと編集のメニューの upstream の項目の `analyticsId`・`MenuItemAnalyticsContext.Provider`（`classroomTeacherLoggedIn`）で Box の中を包む・「レッスン」「クラス」のボタンの `handleClickLessons` / `handleClickClassroom`（bindAll を含む）。Smalruby の項目（Google ドライブ・Scratch から読み込む・ルビーを作る・「?」）の `analyticsId` は、それぞれの既存のマーカーの中 |
+| `src/components/menu-bar/preference-menu.jsx` | menu item analytics | `PreferenceMenu` / `PreferenceItem` の `analyticsId` prop を、選ぶ項目の `MenuItem` に渡す（開くだけの項目には付けない） |
+| `src/components/menu-bar/language-menu.jsx` | menu item analytics | 言語の項目の `MenuItem` に `analyticsId="settings_language"` |
+| `src/components/menu-bar/settings-menu.jsx` | menu item analytics | テーマ・カラーモードの `PreferenceMenu` の `analyticsId`（ルビー・表示モード・ブロック表示・クラス管理は既存のマーカーの中） |
 | `src/components/menu/menu.jsx` | menu item data-testid | `MenuItem` が `data-testid` prop を `<li>` に渡す（props の分割代入・`<li>` の属性・propTypes の 3 箇所）。integration テスト / Playwright がメニュー項目を直接指せるようにする |
+| `src/components/menu/menu.jsx` | menu item disabled attributes | `MenuItem` が `title` と `aria-disabled` の prop を `<li>` に渡す（props の分割代入・`<li>` の属性・propTypes の 3 箇所）。押せない項目の理由のツールチップを、項目の左右の余白まで出す（設定の「便利な機能を使ってみる」） |
 | `src/containers/menu-bar-hoc.jsx` | help menu | 「?」メニューのチュートリアル項目用に `onOpenTipsLibrary` を mapDispatchToProps で供給（upstream は menu-bar.jsx 側で直接 dispatch） |
 | `src/components/menu-bar/menu-bar.jsx` | lessons button | upstream の「チュートリアル」ボタンがあった場所（区切り線の間）に「レッスン」ボタン（`menu-bar-lessons`。`lessonsIcon` = `icon--tutorials.svg`）を置く（吹き出しは出さない）。`ariaMessages.lessons`、`onOpenLessonsLibrary` / `lessonModeActive` の propTypes |
 | `src/containers/menu-bar-hoc.jsx` | lessons button | `lessonModeActive`（`isLessonMode`。レッスンモード中はウェルカムバルーンを出さない）と `onOpenLessonsLibrary`（`openMenuLessonsLibrary`。課題に参加中は課題だけのレッスン表）を供給。`mergeProps` を `mergeMenuLessonsProps` にして、`menuLessonsProps` の値を `onOpenLessonsLibrary` に結びつける |
@@ -208,6 +215,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/blocks.jsx` | iOS flyout touch bleed fix | MobileGui (SP) で「ブロックを作る」タップ時に iOS の SVG タッチイベントが「変数を作る」にも伝播する問題の修正。`handlePromptStart` を 50ms 遅延して `externalProcedureDefCallback` が先に呼ばれた場合にキャンセル (issue #698) |
 | `src/containers/blocks.jsx` | DNCL block filtering | `shouldComponentUpdate` に `dnclMode` を追加して日本語モード切り替え時に即時再レンダリングを保証。import・`getToolboxXML` 内フィルター・`mapStateToProps` への `dnclMode` 追加も含む |
 | `src/containers/blocks.jsx` | DNCL mathop menu | import と、`componentDidMount`・`componentDidUpdate` で `dnclMode` を `setDnclMathopMenuNarrowed` に伝える (issue #2640) |
+| `src/containers/blocks.jsx` | DNCL palette restore | 日本語のタブを何もせずに離れたとき、パレットを日本語のタブを開く前の場所に戻す。コードのタブを離れるときに場所を覚える `_keepPaletteBeforeHide`、`paletteRestoreRequested` を見て戻す `_restorePaletteIfRequested`（`updateToolbox` で拡張機能のスクロールより先に呼ぶ）、`componentDidUpdate` の頼みを受けたときの再描画、propTypes・`mapStateToProps`・`mapDispatchToProps`。import は DNCL block filtering の中、`shouldComponentUpdate` の行は toolbox filters and palette toggle の中 (issue #4404) |
 | `src/containers/blocks.jsx` | stale block delete event guard | scratch-blocks v2 の非同期イベント配送で、ワークスペースリロードを跨いで届いた stale な delete イベントが VM のスクリプトを消す問題のガード。`attachVM` で `vm.blockListener` を `createStaleBlockDeleteGuard` でラップ (issue #710)。import も含む |
 | `src/containers/blocks.jsx` | Ruby-converted toolbox update deferral | `onWorkspaceUpdate` の fromRuby 分岐の `updateToolbox()` を `Events.disable()` 窓の外 (finally 後) へ移動。窓内では flyout 再構築の create イベントが破棄され、新規変数が `runtime.monitorBlocks` / `flyoutBlocks` に登録されずモニタチェックボックスが無反応になる問題の修正 (issue #719)。フラグ宣言部と実行部の 2 箇所 |
 | `src/containers/blocks.jsx` | extension category flyout scroll | `handleExtensionAdded` 末尾で `_pendingScrollToCategoryId` をセット。scratch-blocks v1 は追加カテゴリへ自動でフォーカスしたが v2 continuous toolbox はしないため、post-rebuild で新カテゴリへスクロールさせる (Issue #749 の v13.7.2 再整合で `setBlockStyle` 復元と共存) |
@@ -266,7 +274,8 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/menu-bar/menu-bar.css` | lessons button | 幅 1024px 以下で文字を消す規則の `.tutorials-label` を、レッスンのボタンの `.learn-label` にする |
 | `src/components/menu-bar/menu-bar.css` | Google Drive save status | Google ドライブへの保存の状態 `.save-status`・`.save-status-spinner` |
 | `src/components/gui/gui.css` | Ruby tab list container | Ruby タブを含むタブの並びと右のリンクを包む `.tab-list-container` |
-| `src/components/gui/gui.css` | legal links | タブの右のプライバシーポリシー・フィードバック・不具合の報告のリンク（`.legal-links`・`.privacy-link`・`.link-separator`・`.feedback-link`、幅 743px 以下でフィードバックを消す規則） |
+| `src/components/gui/gui.css` | Japanese tab stacking | `.tab-list` に `isolation: isolate`。タブの並びを重なりの基準にして、日本語のタブを負の z-index でルビーのタブの下に重ねても押せるようにする（`language-tabs.css` の `.japanese-tab`・`docs/design-system/textbook-layout.md` の「重なりの順」） |
+| `src/components/gui/gui.css` | legal links | タブの右の「不具合を報告」のリンク（`.legal-links`・`.feedback-link`、幅 743px 以下で消す規則）。プライバシーポリシー・フィードバックは「?」のメニューに移した（`docs/design-system/textbook-layout.md`） |
 | `src/lib/layout-constants.js` | middle stage size | 「中」のステージ: `STAGE_SIZE_MODES.middle`・`STAGE_DISPLAY_SIZES.middle`・倍率 0.75（3 か所） |
 | `src/lib/screen-utils.js` | middle stage size | `resolveStageSize` が「中」を返す |
 | `src/reducers/stage-size.js` | middle stage size | ステージの大きさの既定を「中」にする（上流は「大」） |
@@ -295,9 +304,8 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/blocks.jsx` | sensing_online Japanese translation / messages prop type | 「オンライン?」の日本語訳、`messages` の prop type に object を足す |
 | `src/components/gui/gui.jsx` | url loader / koshien / ruby tab / block display modal / tips library close | URL ローダー・甲子園のモーダルとパネル・Ruby タブ・ブロック表示のモーダル・チュートリアルを閉じるアクション（import・props・propTypes・JSX）。ruby tab には日本語タブ（`gui-tab-japanese`。Ruby タブのパネルを共有し、日本語タブのパネルは空で隠す）と、言葉の色（`language-tabs.css`）も入る |
 | `src/components/gui/gui.jsx` | Japanese tab | 日本語タブのツールチップの文言（`japaneseTabMessages`） |
-| `src/components/gui/gui.jsx` | legal links / feedback link confirm | 画面の下のプライバシーポリシー・フィードバックのリンクと、フィードバックの前の確認 |
-| `src/components/gui/gui.jsx` | external link icon | タブの右のプライバシーポリシー・フィードバックのリンクに付ける外部リンクのアイコン（`ExternalLinkIcon`）の import |
-| `src/components/gui/gui.jsx` | feedback form URL | 「フィードバックを送信」のリンク先に使う `FEEDBACK_FORM_URL`（`lib/feedback-form.js`）の import。リンクの `href` は legal links の中で `${FEEDBACK_FORM_URL}?usp=dialog` にする |
+| `src/components/gui/gui.jsx` | legal links / feedback link confirm | コードの上の「不具合を報告」のリンク（ルビー・日本語のタブだけ）と、フィードバックの前の確認（「?」のメニューの「フィードバックを送信」が使う） |
+| `src/components/gui/gui.jsx` | feedback form URL | 「?」のメニューの「フィードバックを送信」で開く `FEEDBACK_FORM_URL`（`lib/feedback-form.js`）の import。開く先は textbook layout の中で `${FEEDBACK_FORM_URL}?usp=dialog` にする |
 | `src/components/gui/gui.jsx` | iPad portrait narrow desktop stage size | `STAGE_DISPLAY_SIZES` の import と、内側の `MediaQuery` を閉じるところ |
 | `src/components/gui/gui.jsx` | tab list container style / new feature callouts removal | タブの並びの `className`、upstream の `showNewFeatureCallouts` を消したところの注記 |
 | `src/containers/gui.jsx` | tab activation handler / onSetPlatform prop rename / set theme | タブ切りかえのハンドラー、`setPlatform` を `onSetPlatform` にした名前、テーマの設定 |
@@ -310,6 +318,24 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/menu-bar/settings-menu.jsx` | block display menu | 設定のメニューの「ブロックの表示...」の項目と、それを開く dispatch |
 | `src/components/menu-bar/settings-menu.jsx` | smalruby settings menu items | 上の機能のアイコンの import と、分割代入・propTypes のまとまり |
 | `src/components/menu-bar/settings-menu.jsx` | settings menu test id | 設定のメニューの `data-testid="settings-menu"` |
+| `src/components/menu-bar/settings-menu.jsx` | textbook layout | 便利な機能・クラスに参加・表示を最初に戻すの項目 `textbook-settings-items.jsx`（`TextbookSettingsItems`・`TextbookJoinItem`）の import（1 ペア。差しこむ所は `settings menu order` のペアの中。`docs/design-system/textbook-layout.md`・ADR 0011） |
+| `src/components/menu-bar/settings-menu.jsx` | settings menu order | 表示モードの下から最後まで。使う人で分けた並び（生徒 → 便利な機能 → 先生 → 使っていないもの）と、区切りの `MenuSection`。クラスに参加・便利な機能と表示を最初に戻すを差しこみ、クラス管理・ルビー・ブロック表示のペアをこの中に入れる（ブロック表示に `data-testid="settings-block-display"`）。`docs/design-system/textbook-layout.md` の「設定のメニューの並び」 |
+| `src/components/menu-bar/preference-menu.jsx` | settings menu order | `PreferenceMenu` が `className` を受けて `MenuItem`（`<li>`）に渡す（分割代入・`MenuItem` の prop・propTypes の 3 ペア）。区切りの `MenuSection` が先頭の項目に付ける線を、先頭がサブメニュー（ルビー）のときも出すため |
+| `src/components/menu-bar/menu-bar.jsx` | textbook layout | `isClassHours` の import と `classroomUsed` の propType（1 行のマーカー）。ようこその吹き出しを授業の時間に出さない条件と、「クラス」を一度使ってから出す条件は、それぞれ `welcome tooltip`・`classroom button` のペアの中 |
+| `src/components/gui/gui.jsx` | textbook layout | 「?」に「フィードバック」「プライバシーポリシー」を足す（メッセージと項目）。バックパックを便利な機能のときだけ出す。`handyFeatures` の分割代入・propType（1 行のマーカー）。コードの上は `legal links` のペアの中で「不具合を報告」だけをルビーと日本語のタブに出す |
+| `test/playwright/backpack-drag-over.spec.js`・`test/playwright/editor-loads.spec.js` | textbook layout | バックパックは便利な機能のときだけ出るので、`?features=handy` を付けて開く（それぞれ 1 ペア） |
+| `src/containers/gui.jsx` | textbook layout | `selectHandyFeaturesShown` の import と、`handyFeatures` を `mapStateToProps` に足す（PC とスマホの画面で同じ。バックパックを出すか） |
+| `src/containers/blocks.jsx` | textbook layout | `selectHandyFeaturesShown`・`selectPaletteToggleShown` の import、`handyFeatures`・`paletteToggleShown` の分割代入・propType・`mapStateToProps`・`shouldComponentUpdate`（1 行のマーカー）・変わったら作業場を描きなおす `resize`。パレットをたたむ（`palette toggle`）は `paletteToggleShown`（PC は便利な機能のとき・スマホはいつも）、カメラ（`blocks screenshot`）は便利な機能のときだけ、それぞれのペアの中で出す |
+| `webpack.config.js` | class hours | ビルドの環境変数 `CLASS_HOURS`（授業の時間。`src/lib/class-hours.js`） |
+| `webpack.config.js` | Japanese tab lock | ビルドの環境変数 `JAPANESE_TAB_LOCK_MINUTES`（日本語のタブを押せなくする長さ。`src/lib/japanese-tab-lock.js`） |
+| `src/lib/alerts/index.jsx` | Japanese tab lock alert | 日本語のタブを押せないときのお知らせ `japaneseTabLocked`（青・10 秒・閉じるボタン・「それでも使う」） |
+| `src/reducers/alerts.js` | Japanese tab lock | アラートの定義の `showSwitchToJapanese` を出すアラートへ写す |
+| `src/components/alerts/alerts.jsx` | Japanese tab lock | `showSwitchToJapanese` をアラートへ渡す |
+| `src/components/alerts/alert.jsx` | Japanese tab lock | 「それでも使う」のボタン（「クラスに入り直す」と同じ形。3 ペア） |
+| `src/containers/alert.jsx` | Japanese tab lock | ボタンを押したときの `switchToJapaneseAnyway`（`src/lib/japanese-tab-lock-guard.js`。5 ペアと 1 行のマーカー 2 つ） |
+| `src/containers/gui.jsx` | Japanese tab lock | タブの切りかえ（クリックと矢印キー）を `activateTabUnlessJapaneseLocked` に通す（import と `onActivateTab`。2 ペア） |
+| `src/containers/blocks.jsx` | Japanese tab lock | 日本語で書けないブロックを置いた・クリックしたときに使えない時刻を書く作業場の listener（import と `attachVM`。2 ペア） |
+| `src/containers/extension-library.jsx` | Japanese tab lock | 日本語モードで使えない拡張機能を足したときに使えない時刻を書く（import と `handleItemSelect`。2 ペア） |
 | `src/reducers/menus.js` | ruby version menu | 「Ruby のバージョン」のサブメニューの開閉（定数・rootMenu・initialState・open / close / selector・export） |
 | `src/reducers/menus.js` | menu toggle | メニューを押すたびに開閉する `TOGGLE_MENU`（reducer・`toggleMenu`・`toggleEditMenu` / `toggleFileMenu` / `toggleSettingsMenu`） |
 | `src/reducers/menus.js` | extension menus | 甲子園・メッシュ・スモウルボットのメニューの開閉（定数・rootMenu・initialState・open / close / selector・export） |
@@ -321,7 +347,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/lib/libraries/extensions/index.jsx` | hidden by default | upstream の拡張のうち、はじめは隠すもの（`defaultHidden: true`・6 か所） |
 | `src/lib/alerts/index.jsx` | ruby alerts | Ruby からブロックに変換できない・Ruby のバージョンを変えられない・この行は実行できない、の知らせ |
 | `src/containers/controls.jsx` | ruby to blocks before green flag | 緑の旗を押したら、先に Ruby をブロックに変換してから動かす（`async` の handler・`targetCodeToBlocks`・`intl`・`RubyToBlocksConverterHOC` と `injectIntl` で包む export）。upstream の形を注記 |
-| `src/lib/backpack-api.js` | localStorage backpack | サーバーの代わりにブラウザの localStorage にバックパックを置く（読み書き・消す・アセットの URL・各 payload の import と export） |
+| `src/lib/backpack-api.js` | localStorage backpack | サーバーの代わりにブラウザの localStorage にバックパックを置く（読み書き・消す・アセットの URL・各 payload の import と export。キーは `lib/backpack-local-storage.js` から import） |
 | `src/containers/backpack.jsx` | localStorage backpack | `host === 'localStorage'` のときはアセットサーバーへの事前保存をしない・token と username の既定値（upstream は null）を注記 |
 | `src/components/connection-modal/error-step.jsx` | update peripheral button | 接続のエラー画面にも「デバイスを更新」の案内とボタンを出す（import・案内・ボタン・propType） |
 | `src/components/connection-modal/unavailable-step.jsx` | update peripheral button | 接続できない画面にも「デバイスを更新」の案内とボタンを出す（import・案内・ボタン・propType） |
