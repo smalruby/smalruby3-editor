@@ -1787,6 +1787,14 @@ function phaseForItem(item, ctx = {}) {
     if (hasTrackingLabel(item) && item.status === 'In Progress' && item.aiStatus === RELEASE_CHECK_AI_STATUS) {
         return isGateReleased(item, ctx) ? 'release-check' : null;
     }
+    // リリース確認の区切り（#4353）: トラッカーで走る段は release-check だけなので、トラッカーの
+    // Awaiting Continuation は release-check の続き。🙋 が外れたら続きから再開する。続きのファイルが
+    // 読めないときも release-check（トラッカーで implement を走らせない）。ほかのフェーズの続きは null
+    if (hasTrackingLabel(item) && item.status === 'In Progress' && item.aiStatus === AWAITING_CONTINUATION_STATUS) {
+        if (!isGateReleased(item, ctx)) return null;
+        const resumed = ctx.continuation && ctx.continuation.phase;
+        return !resumed || resumed === 'release-check' ? 'release-check' : null;
+    }
     // 🧭 tracking ラベル付き = 分解済みの親トラッカー。作業 item ではないので何もしない
     // （完了は closed-reconcile が拾う）。Kind=EPIC でも未分解なら decompose 対象なので
     // ここではラベルだけを見る。
@@ -5795,6 +5803,7 @@ function hitlAnsweredAfter(activity) {
  * - 🙋 が無い → 受けない（409 `not-human-wait`）。ただし、まだ分解していない EPIC（Backlog・Kind=EPIC・
  *   Discussing でない）は 🙋 が無くても受ける。モニターで質問に答えると 🙋 は外れるが Status は Backlog のまま
  *   残り、作業机は 🙋 を見ずに「分解を始めてもらう」を出すため（human-action.js と条件をそろえる・#2862）
+ * - 分解済みの EPIC のリリース確認（🧭 tracking・In Progress / Release Check か Awaiting Continuation）→ 🙋 を外す（release-check へ）
  * - 分解済みの EPIC（🧭 tracking・In Progress / EPIC Decomposed）→ 受けない。出口は「子が全部済んだら人間が閉じる」
  * - まだ分解していない EPIC（Backlog・Kind=EPIC）→ Status を Sprint Backlog にして 🙋 を外す（decompose へ）
  * - Backlog の Issue（Kind=EPIC 以外。Discussing でない）→ Status を Sprint Backlog にして 🙋 を外す（start・#3167）。
@@ -5818,6 +5827,10 @@ function planDelegate(item, opts = {}) {
     if (TERMINAL_STATUSES.has(status) || status === 'Icebox') return no(409, 'resting', `status is ${status}`);
     // リリース確認（#2430）の 🙋 を外すと、release-check が結果を受ける（結果が無ければ観点をまとめ直す）
     if (hasTrackingLabel(item) && status === 'In Progress' && item.aiStatus === RELEASE_CHECK_AI_STATUS) {
+        return { ok: true, status: 200, action: 'release', intents: [], nextPhase: 'release-check' };
+    }
+    // リリース確認の区切りのあと（#4353）: 🙋 を外すと release-check が続きから再開する（phaseForItem と同じ条件）
+    if (hasTrackingLabel(item) && status === 'In Progress' && item.aiStatus === AWAITING_CONTINUATION_STATUS) {
         return { ok: true, status: 200, action: 'release', intents: [], nextPhase: 'release-check' };
     }
     if (hasTrackingLabel(item) || (status === 'In Progress' && item.aiStatus === 'EPIC Decomposed')) {
