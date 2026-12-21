@@ -26,8 +26,11 @@ round 1 は主に機能性、round 2 からはペルソナの目で、前の観�
 
 - **後回し（フォローアップ・「あとで」）を作らない。** NG と気になる点は、すべて同じ EPIC の直しの sub-issue にする（2. の 3.）。
   既存の機能の直しは、不具合か UI・UX の改善なので、少しでも問題だと感じたところは直す。
-- 「人間と相談するもの」（下の線引き）も後回しにしない。sub-issue にしたうえで、その sub-issue に `bin/autopilot-ask` で質問を出す
-  （形は `docs/autopilot/README.md` の「モニターで答える」）。答えを待つあいだも、ほかの直しは止めずに進める。
+- 「人間と相談するもの」（下の線引き）も後回しにしない。sub-issue にしたうえで、**🙋 で止まる形で daemon に返す**:
+  結果の `followUps` に `{"number":<sub-issue>,"mode":"ask","questions":[...],"reason":"..."}` を入れ、**`createdSubIssues` には入れない**
+  （入れると 🙋 なしの Sprint Backlog で入り、答えを待たずに着手される・#4410）。`bin/autopilot-ask` は使わない（daemon が `followUps` の
+  質問を Issue とモニターに出す。両方で出すと同じ質問が 2 つの round になる）。質問の形は `docs/autopilot/README.md` の「モニターで答える」。
+  答えを待つあいだも、ほかの直しは止めずに進める。
 - **AI が直したものは仕様として扱う。** 次の AI の回で、直したところと、その周りの状態をペルソナで確かめ、問題が無ければ OK にする。
   人間の回の観点には残さない。
 - 人間の回に載せるのは、**相談するもの・AI では確かめられないもの・最後の通しの確認**の 3 つだけにする。
@@ -71,61 +74,74 @@ topic → develop の PR に人間が直接書いたレビュー・コメント�
   topic の無い EPIC の topic ブランチ（develop から作るだけ。2. の 2.・#3003）だけ。
 - 判断の純粋関数は `tools/autopilot/src/release-check.js`。目印の形はそこに合わせる。
 
-## 0a. checkpoint からの再開と、途中で止まるとき（#4446）
+## 0a. 続きからの再開と区切り（時間契約・#4353・#4446）
 
-このフェーズも実行上限は約 60 分（soft-limit 52 分。`autopilot-implement.md` の 1.5 と同じ時間の契約・契約 §2.5）。
-1.5 の確かめ（観点が 20 件を超える・ログインが要る）は長く、soft-limit に届きやすい。
-
-**再開（はじめに見る）**: `tmp/autopilot-continuation-$AUTOPILOT_ISSUE.md` があれば、前の run が checkpoint で止まったところ。
-先に読み、「完了済み / 残タスク / 次の一手」から続ける。
+**最初に、続きのファイル `tmp/autopilot-continuation-$AUTOPILOT_ISSUE.md` があるかを見る。** あれば前の run が区切りで止まったので、
+先に読み、「完了済み」に書いた観点・確認・作った sub-issue・書いたコメントを**繰り返さない**（目印付きのコメントと sub-issue は
+GitHub にもう書いてある。0. で読み直して、二重に書かないことを確かめる）。「残タスク」と「次の一手」から続ける。
+続きのファイルが無ければ、いつもどおり 0. から始める。
 
 - **確かめ直さない**: 完了済みの観点は、`tmp/release-check-ai-answer-$AUTOPILOT_ISSUE.json`（途中の結果）に入っている判定を使う。
-  使うのは、そのファイルの `round` が continuation ファイルに書いた round と同じで、`status` が `"draft"` のときだけ。
+  使うのは、そのファイルの `round` が続きのファイルに書いた round と同じで、`status` が `"draft"` のときだけ。
   round が違う・`"submitted"` のファイルは前の round の結果なので使わない（同じ `R1` などの ID で、前の round の判定を使い回してしまう）。
   0. で段（`releaseCheckMode`）を決め直すのは同じ（コメントは前の run のあとに増えているかもしれない）。
-- **topic の head が変わっていたら**（continuation ファイルに書いた head の SHA と、いまの PR の head が違う）、
+- **topic の head が変わっていたら**（続きのファイルに書いた head の SHA と、いまの PR の head が違う）、
   そのあいだの差分（`git diff <前の SHA> <いまの SHA> --stat`）で動きが変わりうる観点だけを確かめ直す。ほかは途中の結果を使う。
 - 途中の結果がもう結果のコメントになっている（同じ round の AI の結果のコメントがある）なら、1.5 の 4. は済んでいる。2. から続ける。
-- checkpoint 以外で終えるとき（done・プレビュー待ちなどの 🙋 のどれでも）は、結果ファイルを書く前に continuation ファイルを消す
-  （`rm -f tmp/autopilot-continuation-$AUTOPILOT_ISSUE.md`）。残すと、次の round の checkpoint が前の `iteration` に +1 して数え、
-  反復上限（3 回）に早く届いて Blocked になる。`tmp/` はコミットしないので、コミットは要らない。
 
-**止まるとき**（soft-limit の信号を受けた、または残りの時間が足りない）: 新しい観点の確かめを始めず、次の安全な区切りで止まる。
+このフェーズの**実行上限は約60分**（soft-limit 52分）。1.5 の確かめ（観点が 20 件を超える・ログインが要る）は長く、soft-limit に届きやすい。
+soft-limit を過ぎると runner が「⏰ 残り約8分 …」の信号を 1 回だけ送る。
+受け取ったら（または自分で残りが僅かと判断したら）、新しい大きな作業（次の観点の確認・プレビューの通しの操作）を始めず、
+安全な区切りで止まる。最後まで済ませられる見込みがあれば、そのまま終えてよい（区切りは強制ではない）。
 
 - 安全な区切り: 1.5 の 3. で、**観点 1 つを確かめ終え、その判定を `tmp/release-check-ai-answer-$AUTOPILOT_ISSUE.json` に足したとき**
   （確かめた観点ごとに、このファイルへ書き足していく。`status` は `"draft"` のままにし、全部確かめてから `"submitted"` にして 4. へ進む）。
   1.5 の 4.（結果のコメント）・2. の sub-issue 作成の途中では止まらない（どちらも冪等だが、途中で止めると人間が読みにくい）。
-- 起動したブラウザ・dev server を止め（`tools/autopilot/bin/cleanup-leftovers`。dev server は `autopilot-verify.md` の「dev server の起動と停止」の形で止める）、continuation ファイルを書く（既にあれば `iteration` を前回 +1）:
 
-  ```markdown
-  <!-- autopilot-continuation issue=<N> phase=release-check iteration=<I> -->
-  ## 完了済み
-  - round <R> の観点 R1〜R12 を確かめた（途中の結果は tmp/release-check-ai-answer-<N>.json）
-  - topic の head: <SHA>
+区切りで止まるときは（形の正は `docs/autopilot/autonomous-contract.md` §2.5。implement・address-review と同じ）:
 
-  ## 残タスク
-  - R13〜R26 を確かめる
-  - 結果のコメントを書き、NG を sub-issue にする（2.）
+1. 書きかけのコメント・sub-issue があれば、書き終えるか、書かずに「残タスク」へ回す（半分だけ書いたものを残さない）。
+   起動したブラウザ・dev server を止める（`tools/autopilot/bin/cleanup-leftovers`。dev server は `autopilot-verify.md` の「dev server の起動と停止」の形で止める）。
+2. `tmp/autopilot-continuation-$AUTOPILOT_ISSUE.md` を次の形で書く（既にあれば `iteration` を前回 +1 にする）。
+   このフェーズはコミットしない（`tmp/` は git の外。worktree に残り、次の run と daemon が読む）。
 
-  ## 次の一手
-  R13 から確かめる。
+   ```
+   <!-- autopilot-continuation issue=<N> phase=release-check iteration=<1 から> -->
+   ## 完了済み
+   - round <R> の観点 R1〜R12 を確かめた（途中の結果は tmp/release-check-ai-answer-<N>.json）/ #<sub-issue> を作った など
+   - topic の head: <SHA>
+   - 確認ページ: <URL>（作った・更新したとき）
 
-  ## 継続して安全か
-  はい: 途中の結果はファイルにあり、GitHub にはまだ何も書いていない
-  ```
+   ## 残タスク
+   - R13〜R26 を確かめる / 結果のコメントを書き、NG を sub-issue にする（2.）など
 
-- 結果は checkpoint の形で返す（`nextStatus` は書かない）:
+   ## 次の一手
+   round <R> の <段（collect / verify / result）> の続き。<何から始めるか>
 
-  ```bash
-  cat > "$AUTOPILOT_RESULT_FILE" <<EOF
-  {"issue":$AUTOPILOT_ISSUE,"phase":"release-check","signal":"hitl",
-  "reason":"soft-limit でチェックポイント。tmp/autopilot-continuation-$AUTOPILOT_ISSUE.md に残タスクを記載。",
-  "summary":"チェックポイント: <ひとこと>","nextAiStatus":"Awaiting Continuation"}
-  EOF
-  echo AUTOPILOT_HITL
-  ```
+   ## 継続して安全か
+   はい: <理由>
+   ```
 
-  daemon は AI Status を Awaiting Continuation にし、次の run でこのフェーズへ戻す（`phaseForItem`・state-machine の #22b）。
+3. 区切りの結果を返す（`nextStatus` は書かない。daemon は 🙋 を付けずに、続きから release-check をもう一度始める・state-machine の #22b。
+   続けて区切った回数が上限を超えると Blocked）:
+
+   ```bash
+   cat > "$AUTOPILOT_RESULT_FILE" <<EOF
+   {"issue":$AUTOPILOT_ISSUE,"phase":"release-check","signal":"hitl",
+   "reason":"soft-limit でチェックポイント。tmp/autopilot-continuation-$AUTOPILOT_ISSUE.md に残タスクを記載。",
+   "summary":"チェックポイント: <ひとこと>","nextAiStatus":"Awaiting Continuation"}
+   EOF
+   echo AUTOPILOT_HITL
+   ```
+
+   この run で確認ページを作った・更新した、またはプレビューの URL が分かったときは、同じ結果に
+   `"artifactUrl":"<確認ページの URL>","round":<R>` と `"previewUrl":"<プレビューの URL>"` も足す
+   （daemon は release-check の結果なら signal によらず覚え、次の run の `AUTOPILOT_ARTIFACT_URL` に渡す。
+   書かないと、続きの run が確認ページをもう 1 つ作ってしまう）。
+
+**区切らずに終えるとき**（`AUTOPILOT_DONE` / プレビュー待ちなどの人間の番の `AUTOPILOT_HITL` / `AUTOPILOT_ERROR`）は、結果ファイルを書く前に
+続きのファイルを消す（`rm -f tmp/autopilot-continuation-$AUTOPILOT_ISSUE.md`）。残すと、次の round の区切りで古い続きを読み、
+区切った回数も前の round から数えて、反復上限（3 回）に早く届いて Blocked になる。
 
 ## 0. どちらの段かを決める
 
@@ -277,8 +293,27 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      `reachedLimit:true` なら「AI の回（round 1〜<endRound>）で直しきれなかった NG: R2（<note の要約>）…」を冒頭に書き、
      それぞれを観点にする（直しの sub-issue があれば番号を添える）。
    - **人間の回のあと（前の round R が人間の回）**: 前の round で解決済みの観点は、解決済みとして扱う（#3888）。
-     前の round の結果のコメント（`<!-- autopilot-release-review round=R -->` を `parseReleaseReview`）と、その NG から作った
-     直しの sub-issue の PR の**変えたファイル**（`bin/bot-gh pr view <PR> --json files`）を読み、観点ごとに次のどれかにする:
+     **観点の本文を書く前に、前の人間の回の答えを読む**（#4564）。観点の OK だけでなく、観点の `note` と決定待ちの答え
+     （`choice`・`alternative`・`note`）で決まったことも読む:
+
+     ```bash
+     node -e 'const fs = require("fs"); const rc = require("./tools/autopilot/src/release-check");
+     const c = JSON.parse(fs.readFileSync(`tmp/release-check-comments-${process.argv[1]}.json`, "utf8"));
+     console.log(JSON.stringify(rc.previousHumanAnswers(c, Number(process.argv[2])), null, 2));' "$N" "<いまの round>"
+     # → {"rounds":[5],"lastRound":5,"points":[{"round":5,"id":"R4","title":"…","verdict":"ok","note":"…","resolved":true}],
+     #    "decisions":{"D89":{"round":5,"title":"…","choice":"recommended","alternative":"","note":""}},"resolved":[…]}
+     ```
+
+     - **人間が「解決済み・次から聞かない」にした観点**（`resolved`）は、直しが画面に触れていても OK を引き継ぐ。観点の見出しは
+       前のままにし、本文に `rc.carryOverLine(R, {resolved: true})`（`- 引き継ぎ: round R で OK（解決済み・次から聞かない）`）の行を
+       足す。本文は `- OK:` と問いの行だけに短くまとめる（確認ページは「引き継ぎ・解決済み」の欄に畳む）。
+     - **観点の中の小問**（本文の「決めてください」・`- 人間の判断:`）は、その観点の `note` か、関わる決定待ちの答えで決まって
+       いれば聞き直さない。決まったことは `- 決まったこと: <要約>（round R の答え）` の 1 行で書く。
+     - 書いたら `rc.carryOverProblems(rc.parseReleaseCheckPoints(<本文>), <上の JSON>)` が
+       `{"resolvedNotCarried":[],"reaskedDecisions":[]}` になることを確かめる（解決済みの観点に引き継ぎの行が無い・答え済みの決定待ちを
+       判断を求める言い方で聞いている、のどちらも残さない）。
+     その NG から作った直しの sub-issue の PR の**変えたファイル**（`bin/bot-gh pr view <PR> --json files`）を読み、
+     解決済みでない観点ごとに次のどれかにする:
      - **OK で、直しが画面に触れていない** → OK を引き継ぐ。観点の見出しと `- OK:` は前のままにし、本文に
        `rc.carryOverLine(R)`（`- 引き継ぎ: round R で OK`）の行を足す（手で書かない）。開く・するは短くしてよい。
        ペルソナの問いの行は前のまま残す（`missingPersonaQuestions` は引き継いだ観点にも問いを求める）。
@@ -290,8 +325,10 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      - 「触れたか」は、直しの PR の変えたファイルと、観点の出どころ（Issue・PR）から決める。画面のファイル
        （`packages/scratch-gui/src/**`・`static/**`・CSS・文言の locale など）が観点の画面と重なるか、出どころの Issue・PR と
        同じ部分を変えたものは「触れた」。**迷うものは確かめる側に入れる**（抜けより重複を選ぶ）。
-     - 前の round で答えた決定待ちは、もう聞かない（いまもそうしている）。
-     - 観点のコメントの冒頭に「round R の OK を引き継いだ観点: R1, R4 …（初めから OK で埋めてあります）」と 1 行書く。
+     - 前の round で答えた決定待ちは、もう聞かない。確認ページは前の答えを初めの値にし、「↩ round R で答え済み」の札を付ける
+       （round のあとに増えた決定待ちには「🆕 新しい」。`release-page.js` の `applyPreviousDecisionAnswers`）。観点のコメントで
+       「推奨のままで送ってよい」と書くだけにしない。
+     - 観点のコメントの冒頭に「round R の OK を引き継いだ観点: R1, R4 …（初めから OK で埋めてあります。解決済み: R4）」と 1 行書く。
 3.5 **状態の表**（#3911 の P4）: 観点を書く前に、画面ごとに**状態の組み合わせ**を並べる。例: 参加の直後・移った直後・開き直し・
    期限切れ・📌 あり / なし、授業日が今日・未定・過去、データが 0 件・1 件・たくさん、先生と生徒。
    - EPIC で**新しい状態**ができた（「移る」のような操作・新しい札・新しい期限）ときは、この表を必須にする。
@@ -307,7 +344,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    ```
 
    - `recurring` があれば、鍵ごとに「やること」として観点にする（**相談するもの**として人間の回に載せる。AI の回なら、直して
-     よいものは直しの sub-issue にし、相談するものは `bin/autopilot-ask` で聞く）。`- 出どころ:` に見送った PR と指摘（`ref`）を書く。
+     よいものは直しの sub-issue にし、相談するものは結果の `followUps` の `mode:"ask"` で聞く）。`- 出どころ:` に見送った PR と指摘（`ref`）を書く。
    - くり返していない見送りは、確認ページの「おまかせでよい」の群に記録として残るだけで、人間に確かめてもらわない。
 4. **観点のコメント**をトラッカーに書く。形（`release-check.js` の `parseReleaseCheckPoints` / `releasePreviewUrl` が読む）:
 
@@ -366,7 +403,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      （`http://localhost:<port>/#<N>`。http の localhost / 127.0.0.1 のほかは入らない）。変えない。
 
    - 下書きは、いちばん新しい観点のコメントと、EPIC の「決定待ち」まとめコメント（`<!-- autopilot-epic-decisions`。
-     採用しなかった指摘もここにある）から作る。決定待ちは D1, D2 … の順。
+     採用しなかった指摘もここにある）から作る。決定待ちは D1, D2 … の順。人間の回では、前の人間の回の結果のコメント
+     （`autopilot-release-review` のデータ）で答えた決定待ちを、題が同じものだけ答え済みの値で埋める（`prefill.decisions`・#4564）。
    - 直してよいのは `lead`（2〜3 文。何を確かめてほしいか、決定待ちがいくつあるか）だけ。観点・決定待ちを足したり消したり
      しない（足りないなら観点のコメントか決定待ちのコメントを直してから下書きを作り直す）。
    - `node "$AUTOPILOT_RELEASE_PAGE_RENDER" --data tmp/release-page-data-$N.json --out tmp/release-page-$N.html`
@@ -377,6 +415,9 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
        画面を上げるため。ページは db の `shots/round-N` を読んで観点のカードに並べる）、`icon: "check"`、`description` は「EPIC #N のリリース確認（観点と決定待ち）」。
      - テンプレートは artifact の決まり（タイトル・色のトークン・ダークモード・スマホの幅）を満たしてある。Artifact ツールが
        design / capabilities の skill を読むよう求めたら従ってよいが、**テンプレートの形は変えない**。
+     - 本文（`lead`・観点・決定待ち）の Issue / PR の番号は `#N`・`PR #N` の形で書く。テンプレートが GitHub へのリンクにする（#4485）。
+       テンプレートの外で HTML を書く（モックアップなど）ときは、出す前に `tools/autopilot/bin/linkify-issue-refs <page.html>` を通す
+       （人間が番号を調べ直さなくて済むように、ページの中の番号はいつもリンクにする）。
      - 初めて作ったときは、ArtifactData の `list`（`collection: "answers"`）を 1 回流して保存先が読めることを確かめる（空でよい）。
    - 観点のコメントの `**確認ページ**:` の行に URL を入れる（初回は publish のあとで PATCH する）。
 6. 結果（AI Status は Release Check のまま）。
@@ -440,6 +481,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - ログインが要るなら `?devlogin=<DEV_BYPASS_TOKEN>`（値は `.env` から読むだけ。手順と守ることは `autopilot-verify.md` の 3-B と同じ。
      **値を出力・コメント・結果ファイル・スクリプトのコミットに出さない**。スクリプトは env で受ける）。
    - 生徒の画面が要るなら、別の browser context で参加コードから入る。stg に作ったクラス・課題は、確認用の名前（`RC<N> …`）にする。
+   - 新しい context は教科書にそろえた最初の画面になる（メニューバーの「クラス」・◀・カメラ・バックパック・コードの上のリンク・
+     吹き出しが無い）。入り方は `.claude/rules/scratch-gui/e2e-test.md` の「教科書にそろえた最初の画面での入り方」に従う。
    - 実機・音・ログイン（Microsoft / Google）など、headless で確かめられない観点は **判定しない**（`results` に入れず、
      下の `comment` に「人間の回で見てほしい: Rn（理由）」と書く）。
    - **round 2 から**: 観点ごとのペルソナの問い（`- 問い（…）:` の行）に沿って、機能性・安全性・操作性を `ok` / `ng` / `na` で決め、
@@ -447,7 +490,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - **迷うもの・気になる点は NG にする**（#3911 の P1。後回しにしない）。`note` に何が気になるかと、AI の直しの案を書く。
      NG は 2. で直しの sub-issue になる。AI の NG が 0 になるまで AI の回が続くので、ここで NG にしないと人間の回へ持ち越してしまう。
    - **画面を大きく変える直し**（デザインシステムに無い新しい見た目・1 つの画面の配置をまとめて変える）が要りそうなものも NG にし、
-     `note` の先頭に「相談: 」と書いて案を並べる。2. でその sub-issue を作り、`bin/autopilot-ask` で人間に質問を出す
+     `note` の先頭に「相談: 」と書いて案を並べる。2. でその sub-issue を作り、結果の `followUps` の `mode:"ask"` で人間に質問を出す
      （モックアップが要るものは `.claude/rules/ui-mockup-first.md`）。答えを待つあいだも、ほかの直しは進める。
    - **状態の表**（1. の 3.5）の組み合わせを全部開いて確かめる。直したところの周りの状態（同じ画面の、ほかの組み合わせ）も見る。
 4. **結果を書く**: 確認ページの答えと同じ形のファイルを作り、AI の結果としてトラッカーに書く
@@ -571,8 +614,9 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - 同じことを直す sub-issue が既にあれば（目印の無い、人間や AI が手で作ったものも EPIC の sub-issue の一覧から探す）、
      新しく作らない。その ref は seen の目印に入れ、結果のコメントに既にある sub-issue の番号を書く。
    - 仕様の選択が要るもの（どう直すか決まらない）は、sub-issue の本文に選択肢と AI のおすすめを書いて作る。
-   - **後回しにしない**（#3911 の P1）: 直しはどれも同じ EPIC の sub-issue にする。「相談するもの」（冒頭の線引き）は、作った sub-issue に
-     `bin/autopilot-ask <sub-issue> <questions.json>` で質問を出す（選択肢と AI のおすすめを必ず入れる）。フォローアップの EPIC に回すのは、
+   - **後回しにしない**（#3911 の P1）: 直しはどれも同じ EPIC の sub-issue にする。「相談するもの」（冒頭の線引き）は、作った sub-issue を
+     結果の `followUps` に `{"number":<sub-issue>,"mode":"ask","questions":[...],"reason":"..."}` で入れ、`createdSubIssues` には入れない
+     （選択肢と AI のおすすめを必ず入れる。`bin/autopilot-ask` は使わない・#4410）。フォローアップの EPIC に回すのは、
      EPIC の目的の外に広がるものだけ。
 4.5 **ペルソナの学びをためる**（#3911 の Q6・人間の結果のときだけ）: 人間の答えが AI のおすすめと違ったもの（決定待ちで「別の案」を
    選んだ、AI の回で OK にした観点を人間が NG にした、など）は、理由を「次からはこう考える」の 1 行にしてためる
@@ -603,7 +647,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      作った sub-issue の一覧を書く。
 6. 結果:
    - **NG・PR のレビューから sub-issue を作った** → 子を待つ（済んだら daemon が次の round のリリース確認に入れる）:
-     `{"signal":"done","hitl":false,"nextAiStatus":"EPIC Decomposed","createdSubIssues":[<番号>...], ...}`
+     `{"signal":"done","hitl":false,"nextAiStatus":"EPIC Decomposed","createdSubIssues":[<番号>...],"followUps":[<相談の子>...], ...}`
+     （相談の子は `createdSubIssues` に入れず、`followUps` の `mode:"ask"` だけに入れる。相談の子だけのときも同じ形で子を待つ）
    - **AI の回で全部 OK**（作るものが無い）→ マージの案内をしない。AI の NG が 0 なので、AI の回はここで終わる
      （`aiReleaseEndRound`）。続けて **1. 観点をまとめる**（次の round。`releaseCheckMode` は `collect`・round N+1）を行い、
      🙋 で人間に渡す（最初の人間の回）。観点のコメントの冒頭に、AI の回で判定しなかった観点・人間に見てほしいこと
@@ -632,7 +677,8 @@ EOF
 echo AUTOPILOT_DONE
 ```
 
-- `followUps` には、3.5 で入れたフォローアップの EPIC（`mode:"epic"`）と後回しの子を入れる（無ければ空の配列）。daemon が Project #4 に入れる。
+- `followUps` には、3.5 で入れたフォローアップの EPIC（`mode:"epic"`）と後回しの子、相談の子（`mode:"ask"`・`questions` と `reason` が必須）を
+  入れる（無ければ空の配列）。daemon が Project #4 に入れ、`ask` は 🙋 を付けて質問を Issue とモニターに出す。
 
 - `nextStatus` は付けない（Status は In Progress のまま）。`signal=hitl` の `nextStatus` に Icebox / Close / Done を提案しない（I4）。
 - 続けられないエラー（認証・壊れた環境）は `{"signal":"error","error":"<理由>","recoverable":false}` + `AUTOPILOT_ERROR`。

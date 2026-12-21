@@ -33,7 +33,10 @@ describe('Menu bar help ("?") menu', () => {
 
         const tutorialsButtons = await driver.findElements({ xpath: '//*[@aria-label="Tutorials"]' });
         const debugButtons = await driver.findElements({ xpath: '//*[@aria-label="Debug"]' });
+        // Issue #4399: no Tutorials button next to Lessons either (it lives only in "?")
+        const tutorialsNextToLessons = await driver.findElements({ xpath: '//*[@data-testid="menu-bar-tutorials"]' });
         expect(tutorialsButtons.length).toBe(0);
+        expect(tutorialsNextToLessons.length).toBe(0);
         expect(debugButtons.length).toBe(0);
     });
 
@@ -81,8 +84,10 @@ describe('Menu bar help ("?") menu', () => {
         expect(testIds.filter((id) => id !== 'menu-bar-help-bug-report')).toEqual([
             'menu-bar-help-tutorials',
             'menu-bar-help-debug',
+            'menu-bar-help-feedback',
             'menu-bar-help-welcome',
             'menu-bar-help-about',
+            'menu-bar-help-privacy',
             'menu-bar-help-version',
         ]);
         if (testIds.includes('menu-bar-help-bug-report')) {

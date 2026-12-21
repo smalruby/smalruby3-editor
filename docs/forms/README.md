@@ -2,7 +2,7 @@
 
 > **🆕 Smalruby 独自** — upstream に存在しない、Smalruby のために新規追加された仕組み
 
-利用者とのやり取りに使う Google フォーム（いまはエディタ右下の「フィードバックを送信」）の**中身をリポジトリのファイルで持ち**、
+利用者とのやり取りに使う Google フォーム（いまは右上の「?」メニューの「フィードバックを送信」）の**中身をリポジトリのファイルで持ち**、
 **AI が変えて、人間が PR でレビューしてから、人間がフォームに当てる**ための仕組み。
 
 - 中身の正: `tools/forms/definitions/<name>.json`（1 つのフォームに 1 ファイル）
@@ -110,6 +110,6 @@ npx -y @google/clasp@3.4.1 open-script   # エディタで applyToTest_<name> �
 ## 回答の扱い
 
 - 「フィードバックを送信」の回答は、つながったスプレッドシートから `/feedback` スキル（`.claude/skills/feedback/SKILL.md`）で
-  GitHub Discussions の Feedback に転記する。転記はメールアドレスを伏せる。
+  smalruby3-editor の GitHub Discussions の Feedback に転記する（`docs/discussions/README.md`）。転記はメールアドレスを伏せる。
 - 「学校での導入・設定の相談（公開しません）」は転記しない。人間がメールで返す。
 - 回答のスプレッドシートは、ホストと Google だけで扱う（利用者のメールアドレスを含む）。
