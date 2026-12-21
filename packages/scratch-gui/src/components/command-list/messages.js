@@ -6,11 +6,6 @@ const messages = defineMessages({
         defaultMessage: 'Commands',
         description: 'Heading of the list of commands beside the editor',
     },
-    close: {
-        id: 'gui.commandList.close',
-        defaultMessage: 'Close the commands',
-        description: 'Label of the button that closes the list of commands (a drawer on a phone)',
-    },
     search: {
         id: 'gui.commandList.search',
         defaultMessage: 'Find a command (e.g. repeat, display)',
