@@ -3,6 +3,7 @@ import bindAll from 'lodash.bindall';
 import PropTypes from 'prop-types';
 import React from 'react';
 import { connect } from 'react-redux';
+import { hasJapaneseUnusableBlocks, markJapaneseUnusable } from '../lib/japanese-tab-lock';
 import { emitRubyEditApplied } from '../lib/lessons/goal-monitor';
 import log from '../lib/log';
 import { syncModules } from '../lib/module-sync';
@@ -189,6 +190,11 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
                     // The lessons count "edited in the Ruby tab and run" (Issue #3042): the
                     // program written in Japanese is not the Ruby tab.
                     if (!this.props.dnclMode) emitRubyEditApplied(this.props.vm);
+                    // A command of the Ruby tab that the Japanese cannot write locks the Japanese tab
+                    // for a while (lib/japanese-tab-lock.js)
+                    if (!this.props.dnclMode && hasJapaneseUnusableBlocks(converter.blocks)) {
+                        markJapaneseUnusable();
+                    }
                     await this.syncModulesOf(ruby);
                     return applied;
                 } finally {

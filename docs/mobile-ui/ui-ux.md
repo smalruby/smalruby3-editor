@@ -50,7 +50,7 @@ const NARROW_SCREEN_QUERY = '(max-width: 743px), (max-width: 950px) and (max-hei
 | ----------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------ |
 | `src/playground/index.css`                      | iPad portrait min-width relax                | `body` の `min-width: 1024px` を 744〜1023px で解除し、横スクロールを抑止 |
 | `src/components/gui/gui.css`                    | iPad portrait narrow desktop layout          | `editor-wrapper` の `flex-basis` を緩めて、stage 列が 250px 程度に収まるようにする |
-| `src/components/gui/gui.css`                    | iPad portrait legal links cleanup            | フィードバックリンク + セパレータを非表示にして上部メニューの幅を確保     |
+| `src/components/gui/gui.css`                    | iPad portrait legal links cleanup            | コードの上のリンク（いまは「不具合を報告」だけ）を非表示にして上部メニューの幅を確保 |
 | `src/components/gui/gui.jsx`                    | iPad portrait narrow desktop stage size      | `stageSize` を `'small'` に強制                                          |
 | `src/components/gui/gui.css`                    | narrow-height vertical chrome compression    | `max-height: 800px` (= iPad landscape など) で `body-wrapper` を 2.5rem 圧縮、`tab-list` を 36px に下げる |
 | `src/components/menu-bar/menu-bar.css`          | narrow-height menu bar compression           | `max-height: 800px` で menu-bar を 48→40px に圧縮                        |
@@ -123,7 +123,7 @@ viewport 自動判定に加えて、**ユーザーが表示モードを明示指
 | 音                  | `mobile-side-rail-sound`                   | upstream `SOUNDS_TAB_INDEX` に切替                                                                |
 | ルビー              | `mobile-side-rail-ruby`                    | Smalruby `RUBY_TAB_INDEX` に切替                                                                  |
 | スプライト          | `mobile-side-rail-sprite`                  | スプライトパネルオーバーレイを開閉 (Redux ではなく親 state)                                       |
-| バックパック        | `mobile-side-rail-backpack`                | バックパックの開閉 (実装中)                                                                       |
+| バックパック        | `mobile-side-rail-backpack`                | バックパックの開閉。便利な機能が入のときだけ出す（PC と同じ。切にしたら開いていたバックパックも閉じる） |
 
 active 状態は `data-active="true"` 属性で表現される (CSS 紫ハイライト)。
 
@@ -158,6 +158,8 @@ active 状態は `data-active="true"` 属性で表現される (CSS 紫ハイラ
 | ワークスペース                  | `.blocklySvg`                                     | 全幅で広がる                    |
 
 **設計意図**: SP の横向きでも 844px しかなく、パレット 200px + ワークスペース 644px ではブロック配置が窮屈。トグルで全幅 788px (= 844 - 56) を取り戻すことで、長いプログラムも組める。トグル位置はサイドレールの紫色と揃え、視認性を上げてある。
+
+PC の画面では、このハンドル・カメラ・バックパックは「便利な機能を使ってみる」が入のときだけ出る（[教科書の画面を崩さない](../design-system/textbook-layout.md)）。スマホの画面では、狭い画面でコードの場所を空けたいので、このハンドルだけはいつも出す。カメラとバックパックは PC と同じく入のときだけ出す（切りかえはドロワーの「設定」。フラグは PC と共通）。スマホの画面から PC の画面へ移るとき、便利な機能が切なら、たたんだパレットを開く（PC の画面にはハンドルが無いため）。
 
 ### 2.4 コードタブ (▶ で全画面ステージ)
 
@@ -280,6 +282,8 @@ PC のルビーツールバーには「スプライトを名前で検索」入�
 | 言語切替                                | `mobile-drawer-locale-${code}`                    | 各 locale の選択 (`ja`, `ja-Hira`, `en` など)                      |
 | Ruby バージョン切替                     | `mobile-drawer-ruby-version-${version}`           | Ruby v1 / v2                                                       |
 | クラス管理                              | `mobile-drawer-classroom-management`              | 教師モード (教師が認証済みのとき)                                  |
+| 便利な機能を使ってみる                  | `mobile-drawer-handy-features`                    | 「設定」の中。PC の設定のメニューと同じ入・切（✓）。バックパックに中身があるあいだは押せない（不透明度 0.5） |
+| 表示を最初に戻す                        | `mobile-drawer-reset-display`                     | 「設定」の中。PC と同じく確かめてから戻す。バックパックに中身があるあいだは非活性（押しても何も起きない・アラートは出さない） |
 | トグル系メニュー (アコーディオン)       | `mobile-drawer-toggle-${key}`                     | 言語 / Ruby version / その他 設定セクションの開閉                  |
 
 **設計意図**: PC `<MenuBar>` の機能を SP では **このドロワーに集約**。アコーディオン化することで、横幅 300px 弱でも縦に伸ばさず収まる構成にしてある。
@@ -312,10 +316,15 @@ iPad は `useIsNarrowScreen` の閾値超え (短辺 ≥ 744 かつ高さ > 500)
 
 - `min-width: 1024px` の制約を解除し、横スクロール禁止
 - `editor-wrapper` の flex を緩めて stage 列 (~250px) に収める
-- フィードバックリンクなど狭幅で破綻するメニュー上の付帯リンクは隠す
+- コードの上の付帯リンク（いまは「不具合を報告」だけ。フィードバックとプライバシーポリシーは「?」メニュー）は狭幅で破綻するので隠す
 - `stageSize` は `'small'` 強制 (gui.jsx 内の Smalruby マーカー)
+- ルビータブ・日本語タブのツールバーはエディタの欄を押し広げない。入りきらないときは真ん中の部品（ルビータブはスプライト切替、日本語タブは問題の約束）を外す（`docs/ruby-editor/README.md` の「ruby-toolbar の操作」）。768×1024 の日本語タブは、それでも入りきらないので「行番号と罫線」のスイッチも `⋯` メニューへ移す（`docs/dncl/README.md`）
 
 → ブロック編集 + スプライト + ステージの三分割が、横スクロールなしで成立する。
+
+ルビータブ（日本語の表示）。ツールバーが入りきらないので、スプライト切替を外し、舞台の欄を画面の中に収めている:
+
+![iPad portrait のルビータブ](screenshots/24-ipad-portrait-ruby-768x1024.png)
 
 ### 3.2 iPad landscape (1024×768)
 

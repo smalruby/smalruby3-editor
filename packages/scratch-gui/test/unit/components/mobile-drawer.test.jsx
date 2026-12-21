@@ -93,6 +93,10 @@ const baseProps = () => ({
     onShowGoogleDriveSavingAlert: jest.fn(),
     onShowGoogleDriveSavedAlert: jest.fn(),
     onCloseGoogleDriveSavingAlert: jest.fn(),
+    handyFeatures: false,
+    handyFeaturesLocked: false,
+    onToggleHandyFeatures: jest.fn(),
+    onResetDisplay: jest.fn(),
     intl: fakeIntl,
 });
 
@@ -440,11 +444,136 @@ describe('MobileDrawer', () => {
             }
         });
 
+        describe('the handy features and putting the look back (same as the PC settings menu)', () => {
+            const openSettings = (props) => {
+                const r = renderWithIntl(props);
+                fireEvent.click(r.getByTestId('mobile-drawer-toggle-settings'));
+                return r;
+            };
+
+            test('are inside settings, not before it is opened', () => {
+                const { queryByTestId } = renderWithIntl();
+                expect(queryByTestId('mobile-drawer-handy-features')).toBeNull();
+                expect(queryByTestId('mobile-drawer-reset-display')).toBeNull();
+            });
+
+            test('turns the handy features on and closes the drawer', () => {
+                const { getByTestId, props } = openSettings({ handyFeatures: false });
+                const item = getByTestId('mobile-drawer-handy-features');
+                expect(item).toHaveAttribute('aria-pressed', 'false');
+                fireEvent.click(item);
+                expect(props.onToggleHandyFeatures).toHaveBeenCalledWith(true);
+                expect(props.onClose).toHaveBeenCalledTimes(1);
+            });
+
+            test('shows a check and turns them off when they are on', () => {
+                const { getByTestId, props } = openSettings({ handyFeatures: true });
+                const item = getByTestId('mobile-drawer-handy-features');
+                expect(item).toHaveAttribute('aria-pressed', 'true');
+                expect(item).toHaveTextContent('✓');
+                fireEvent.click(item);
+                expect(props.onToggleHandyFeatures).toHaveBeenCalledWith(false);
+            });
+
+            test('cannot be turned off while the backpack has something in it', () => {
+                const { getByTestId, props } = openSettings({ handyFeatures: true, handyFeaturesLocked: true });
+                const item = getByTestId('mobile-drawer-handy-features');
+                expect(item).toHaveAttribute('aria-disabled', 'true');
+                expect(item).toHaveAttribute(
+                    'title',
+                    'You cannot turn this off while the backpack has something in it.',
+                );
+                fireEvent.click(item);
+                expect(props.onToggleHandyFeatures).not.toHaveBeenCalled();
+                expect(props.onClose).not.toHaveBeenCalled();
+            });
+
+            test('puts the look back after asking', () => {
+                const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
+                try {
+                    const { getByTestId, props } = openSettings();
+                    fireEvent.click(getByTestId('mobile-drawer-reset-display'));
+                    expect(confirmSpy).toHaveBeenCalledTimes(1);
+                    expect(props.onResetDisplay).toHaveBeenCalledTimes(1);
+                    expect(props.onClose).toHaveBeenCalledTimes(1);
+                } finally {
+                    confirmSpy.mockRestore();
+                }
+            });
+
+            test('keeps the look when the answer is no', () => {
+                const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(false);
+                try {
+                    const { getByTestId, props } = openSettings();
+                    fireEvent.click(getByTestId('mobile-drawer-reset-display'));
+                    expect(props.onResetDisplay).not.toHaveBeenCalled();
+                } finally {
+                    confirmSpy.mockRestore();
+                }
+            });
+
+            test('greys out putting the look back while the backpack has something in it', () => {
+                const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
+                try {
+                    const { getByTestId, props } = openSettings({ handyFeatures: true, handyFeaturesLocked: true });
+                    const item = getByTestId('mobile-drawer-reset-display');
+                    expect(item).toHaveAttribute('aria-disabled', 'true');
+                    expect(item).toHaveAttribute(
+                        'title',
+                        'You cannot put the look back while the backpack has something in it.',
+                    );
+                    fireEvent.click(item);
+                    expect(confirmSpy).not.toHaveBeenCalled();
+                    expect(props.onResetDisplay).not.toHaveBeenCalled();
+                    expect(props.onClose).not.toHaveBeenCalled();
+                } finally {
+                    confirmSpy.mockRestore();
+                }
+            });
+
+            test('reads the switch and the lock from the same state as the PC settings menu', () => {
+                const state = {
+                    locales: { locale: 'en', messagesByLocale: { en: {} } },
+                    scratchGui: {
+                        settings: { rubyVersion: '2' },
+                        googleDriveFile: null,
+                        lessonMode: {},
+                        vm: null,
+                        textbookLayout: { handyFeatures: true, backpackHasContents: true },
+                    },
+                };
+                const props = mapStateToProps(state);
+                expect(props.handyFeatures).toBe(true);
+                expect(props.handyFeaturesLocked).toBe(true);
+            });
+        });
+
         test('classroom management is hidden when classroom not configured (even inside settings)', () => {
             isClassroomConfigured.mockReturnValue(false);
             const { getByTestId, queryByTestId } = renderWithIntl();
             fireEvent.click(getByTestId('mobile-drawer-toggle-settings'));
             expect(queryByTestId('mobile-drawer-classroom-management')).toBeNull();
+        });
+
+        test('lists the settings in the same order as the PC settings menu, with the class management last', () => {
+            isClassroomConfigured.mockReturnValue(true);
+            const { getByTestId } = renderWithIntl();
+            const toggle = getByTestId('mobile-drawer-toggle-settings');
+            fireEvent.click(toggle);
+            const ids = [];
+            let li = toggle.closest('li').nextElementSibling;
+            while (li && !li.querySelector('[data-testid="mobile-drawer-lessons"]')) {
+                const item = li.querySelector('[data-testid]');
+                if (item) ids.push(item.dataset.testid.replace('mobile-drawer-', ''));
+                li = li.nextElementSibling;
+            }
+            expect(ids).toEqual([
+                'toggle-settings-language',
+                'handy-features',
+                'reset-display',
+                'toggle-settings-ruby',
+                'classroom-management',
+            ]);
         });
 
         test('classroom management is shown inside settings when configured', () => {

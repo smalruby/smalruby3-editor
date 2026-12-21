@@ -103,6 +103,7 @@ test('taskWeight: 指定が先、無ければ中身、手がかりが無けれ�
 test('validateTask: 組み込みのタスクは prompt が無くてよい。知らない builtin は不正', () => {
     const base = { id: 'b', title: 'b', schedule: { type: 'cron', cron: '30 8 * * 1', tz: '+09:00' } };
     assert.equal(T.validateTask({ ...base, builtin: 'credential-expiry' }).ok, true);
+    assert.equal(T.validateTask({ ...base, builtin: 'seo-monthly' }).ok, true);
     assert.equal(T.validateTask({ ...base, builtin: 'nope' }).ok, false);
     assert.equal(T.validateTask(base).ok, false);
 });
@@ -117,4 +118,37 @@ test('tasks.json: credential-expiry-check は週 1 回（月曜 8:30 JST）の�
     // 2026-12-10（木）の次は 2026-12-14（月）8:30 JST
     assert.equal(T.nextCronRun(T.parseCron(t.schedule.cron), Date.parse('2026-12-10T00:00:00Z'), 540),
         Date.parse('2026-12-13T23:30:00Z'));
+});
+
+test('tasks.json: judgment-check は平日 16:30 JST（放課後）の軽い組み込みのタスク（#4281）', () => {
+    const { tasks, invalid } = T.mergeTaskDefs(require('../tasks.json').tasks, []);
+    assert.deepEqual(invalid, []);
+    const t = tasks.find((d) => d.id === 'judgment-check');
+    assert.equal(t.builtin, 'judgment-check');
+    assert.equal(T.taskWeight(t), 'light');
+    assert.equal(T.nextCronRun(T.parseCron(t.schedule.cron), Date.parse('2026-12-18T08:00:00Z'), 540),
+        Date.parse('2026-12-21T07:30:00Z'), '金曜の 17:00 JST の次は月曜の 16:30 JST');
+});
+
+test('tasks.json: seo-monthly は毎月 1 日（JST）の軽い組み込みのタスク', () => {
+    const defs = require('../tasks.json').tasks;
+    const { tasks, invalid } = T.mergeTaskDefs(defs, []);
+    assert.deepEqual(invalid, []);
+    const t = tasks.find((d) => d.id === 'seo-monthly');
+    assert.equal(t.builtin, 'seo-monthly');
+    assert.equal(T.taskWeight(t), 'light');
+    // 2026-12-19 の次は 2027-01-01 9:00 JST
+    assert.equal(T.nextCronRun(T.parseCron(t.schedule.cron), Date.parse('2026-12-19T00:00:00Z'), 540),
+        Date.parse('2027-01-01T00:00:00Z'));
+});
+
+test('tasks.json: recheck は毎時 20 分の軽い組み込みのタスク（#4287）', () => {
+    const defs = require('../tasks.json').tasks;
+    const { tasks, invalid } = T.mergeTaskDefs(defs, []);
+    assert.deepEqual(invalid, []);
+    const t = tasks.find((d) => d.id === 'recheck');
+    assert.equal(t.builtin, 'recheck');
+    assert.equal(T.taskWeight(t), 'light');
+    assert.equal(T.nextCronRun(T.parseCron(t.schedule.cron), Date.parse('2026-12-19T00:00:00Z'), 540),
+        Date.parse('2026-12-19T00:20:00Z'));
 });

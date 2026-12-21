@@ -26,7 +26,7 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 | **人間の回**（AI の回が終わった次の round から） | **人間とセッションの AI が組ごとに**進める（このスキルの「1.」〜「3.」）。AI がホストの Chrome（headful）で画面を動かして人間に見せながら、**観点ごとに画面を撮って確認ページに載せる**。人間は確認ページで、画面を見ながら観点を判定する | **相談するもの・AI では確かめられないもの・最後の通しの確認**の 3 つだけ。AI が直して確かめたものは仕様として扱い、載せない。上限に届いて終わったときは、残っている NG を冒頭に書く | 人間の目での最終の確認 |
 
 - 「回」は autopilot の round（観点のコメントの `round=N`）と同じ数。AI の回かどうかは `release-check.js` の `isAiReleaseRound`
-  （`aiReleaseEndRound` が、AI の結果の NG が 0 の round か上限の round を返す）。
+  （`aiReleaseEndRound` が、AI の結果の NG が 0 の round か上限の round を返す。AI の回からやり直したときは、目印の round から数える・#3944）。
   仕組みの正は `tools/autopilot/prompts/autopilot-release-check.md` の「1.5 AI が確かめる」と `docs/autopilot/README.md` の「回ごとの進め方」。
   相談するか AI のおすすめで進めるかの線引きの正は `docs/autopilot/README.md` の「リリース確認の線引き」。
 - 人間の回の 2 回目より後（人間の回で NG が出て直したあと）は、同じ形で進める。ただし、前の回で人間が OK と答え、そのあとの直しが
@@ -40,6 +40,16 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
   下の「autopilot を使えないとき」の形で AI の回を代わりに行ってよい。
 - 人間の回を始める前に、AI の回の結果（トラッカーの「AI（autopilot）がプレビューで確かめた」のコメント）と、観点のコメントの
   冒頭にある「人間に見てほしいこと」「直しきれなかった NG」を読み、組の予告に入れる。
+- **AI の回からやり直す**（#3944）: 人間の回に入った EPIC で、AI でも確かめられる観点が多く残っている・古い決まり（後回しあり）で
+  AI の回を終えた、などのときは、人間に相談する前に AI の回からやり直させる。セッションの AI は次の手順で行う:
+  1. モニターで EPIC が Release Check・🙋 あり・人間の回であることと、worker が走っていないことを確かめる。
+  2. `tools/autopilot/bin/release-ai-redo <EPIC>` を流す（daemon の `POST /release-check/ai-redo`。モニターの行の ⋯
+     「🔁 AI の回からやり直す」と同じ）。daemon がトラッカーに `<!-- autopilot-release-ai-redo from=N -->` を書いて 🙋 を外す。
+     出力の `from` が、やり直しの最初の AI の回の round。
+  3. 人間にまだ**送っていない**確認ページの答えがあれば、やり直しでは使わないことを伝える（送った答えは引き継ぐ）。
+     送りたい答えがあれば、2. の前に送ってもらう。
+  4. あとは autopilot が AI の回を NG が 0 になるまで（上限は N から 4 回）進め、人間の回の観点を 3 つにまとめ直して 🙋 で返す。
+     そのあいだ、このスキルで AI の回の答えを書かない。
 - 人間の答えが AI のおすすめと違ったときは、理由を「次からはこう考える」の 1 行にして、ペルソナの学びとしてためる
   （`tools/autopilot/bin/autopilot-learn --root /app --kind persona ...`。たまったらモニターの「📚 学び」で
   `docs/personas/README.md` の「人間の判断から分かったこと」に PR で足す・#3911 の Q6）。
@@ -80,7 +90,8 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
    - モニターの行が Release Check の人間待ちか: `curl -s localhost:8787/board`。
 3. 手元の進み具合のファイルを作る: `$CLAUDE_JOB_DIR/tmp/release-check-<EPIC>/progress.json`（無ければ `tmp/` の下）。
    round・SHA・まとまりの計画・決まった答えを書く。要約のあとはこれと db の下書きから再開する。
-4. 画面の確認の決まりを読む: `.claude/rules/scratch-gui/e2e-test.md`（Playwright MCP・data-testid）。
+4. 画面の確認の決まりを読む: `.claude/rules/scratch-gui/e2e-test.md`（Playwright MCP・data-testid。はじめての端末での入り方は
+   「教科書にそろえた最初の画面での入り方」）。
    ログインが要る画面は `.claude/rules/infra/development.md` の「ブランチプレビューで確かめる（stg の API）」。
 
 ## 1. 全体を伝えて、まとまりを決める
@@ -143,6 +154,8 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 
 ### (4) 人間の答えを受けて反映する
 
+- 直しの Issue の本文に NG の直し方の案を書くとき、その案がその場で状態を書き換えるもの（移る・切りかえる・行に印を足す）なら、
+  影響の範囲（読み書きする所・いつ消えるか・別の経路・受け入れる振る舞い）も書く（`.claude/rules/state-change-impact.md`）。
 - 直しの Issue が要るなら、**その場で AI が作る**（`bin/bot-gh issue create`）:
   - **NG（(b)）**: この EPIC の topic 宛て。本文の行頭に `autopilot-base: <topic>`、EPIC の sub-issue にする（GraphQL の `addSubIssue`）。
   - **後回し（(a)）**: 本文に「EPIC #N のリリース確認の Rn で見つけた」と書いて Issue を作り（`autopilot-base:` は書かない）、
@@ -234,8 +247,13 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 
 - **確かめは 1 つのブラウザのセッションで通す**。観点ごとにブラウザを立ち上げ直してログインし直すと、それだけで何分もかかる
   （headless の確認も同じ。言語を変えるときだけ立ち上げ直す）。終わったら閉じ、残ったプロセスが無いかを確かめる。
-- `browser_run_code_unsafe` で、まとまった操作を 1 回で行うと速い。エディタは `window.smalruby.vm`・`monaco.editor.getEditors()[0]` が使える（`CLAUDE.md` の Debug Globals）。
+- `browser_run_code_unsafe` で、まとまった操作を 1 回で行うと速い。エディタは `window.smalruby.vm`・`window.monacoEditor` が使える。Ruby タブにプログラムを入れるときは `.claude/rules/scratch-gui/e2e-test.md` の「Monaco Editor の操作」の手順に従う（`ruby_version=2`・今の書き方・`window.monacoEditor.setValue`・タブを切りかえたら応答を確かめる）。
 - 拡張機能を使う確認は、URL に `tab=code` を付ける（日本語のタブで開くと、日本語モードの制限で拡張機能が出ないことがある）。
 - ほかの要素がクリックを奪う（`intercepts pointer events`）ときは、それも見つけたこととして残し、確認は `dispatchEvent('click')` で続ける。
 - ダウンロードの中身は `page.waitForEvent('download')` → `createReadStream()` で読む。
+- **「コンピューターに保存 / から読み込む」は、押す前に `window.showSaveFilePicker` と `window.showOpenFilePicker` を
+  `undefined` にする**（ページを読み込み直すたびに）。ホストの Chrome は `navigator.webdriver` が false なので、エディタが
+  OS のファイルの画面を出そうとし、その画面は AI にも人間にも見えず操作できない。消せばダウンロードと「ファイルを選ぶ」の道になる。
+  ファイルの画面の道は確かめていないことを、確認ページの見立てに書く（手順の正は `.claude/rules/scratch-gui/e2e-test.md` の
+  「『コンピューターに保存 / から読み込む』はファイルの画面を切ってから確かめる」）。
 - 終わったら、開いたタブを閉じる。

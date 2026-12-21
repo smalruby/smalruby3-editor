@@ -6,6 +6,9 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 
 > **クラス管理の data-testid はこの一覧だけに書く。** 画面ごとの見た目・文言・操作は [ui-ux.md](ui-ux.md) にあり、そちらには testid を書かない（`.claude/rules/scratch-gui/e2e-test.md` もここを参照する）。testid を追加・変更したら、この一覧だけを更新する。
 
+> **はじめて開いた端末には、メニューバーの「クラス」が無い。** 生徒は `?classcode=` か参加の記録（`smalruby:classroom`）を入れて開き、先生は設定の「クラス管理...」から入る。
+> 入り方の正は [`.claude/rules/scratch-gui/e2e-test.md`](../../.claude/rules/scratch-gui/e2e-test.md) の「教科書にそろえた最初の画面での入り方」。
+
 ### フェーズ検出
 
 各フェーズのルート要素に付与されます。現在表示中のフェーズを判定するのに使います。
@@ -33,7 +36,8 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 |------------|------|------|
 | `settings-menu` | div | 設定メニュー（⚙ アイコン） |
 | `settings-classroom-management` | MenuItem | 設定 → クラス管理 |
-| `classroom-menu-button` | div | メニューバーのクラスボタン |
+| `classroom-menu-button` | div | メニューバーのクラスボタン（その端末がクラスを一度使ってから出る。はじめての端末での入り方は下の注） |
+| `settings-join-classroom` | MenuItem | 設定 → クラスに参加...（クラスを使ったことが無い端末だけ） |
 | `classroom-google-login` | button | Google ログイン（Google のボタンが出るまでの代わり。出たあとは消える） |
 | `google-signin-slot` | div | GIS が描画するサインインボタンのホスト（不具合報告モーダルにも同 testid で存在） |
 | `google-signin-button` | div | 上記スロット内に GIS 用に生成されるノード |
@@ -1093,7 +1097,7 @@ stg はテストだけに使う。AI・autopilot の worker は、確認のた�
 
 - **提出**: 作品・サムネイル・スクリーンショットは、ブラウザが stg の API の署名付き URL で S3 に直接置く
   （宛先は `smalruby-classroom-submissions-stg.s3.ap-northeast-1.amazonaws.com`）。この名前は外への通信の許可の一覧
-  （`.devcontainer/proxy/allowlist.txt`）にある。一覧を変えたあとは、人間が `devpod stop` → `bin/devpod-up-checked` で反映するまで通らない。
+  （`.devcontainer/proxy/allowlist.txt`）にある。一覧を変えたあとは、人間がホスト用の clone の `bin/devc up` で反映するまで通らない。
   通らないときは、ホストのプロキシの拒否のログ（`.devcontainer/README.md` の「外へ出られないネットワークとプロキシ」）で、弾かれた名前を見てもらう。
   反映したかは `BASE=https://preview.smalruby.app/<slug>/ node tools/playwright-verify/verify-stg-s3-uploads.mjs` で確かめられる
   （一覧にある stg の S3 の名前すべてに届くかと、不具合の報告の添付が S3 に置けて読み戻せるかを見る）。提出そのものは

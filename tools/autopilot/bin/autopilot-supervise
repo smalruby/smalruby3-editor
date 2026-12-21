@@ -54,7 +54,7 @@ supervise_log() {
 restart_times=()
 
 if ! $CONTAINER_CHECK_CMD; then
-    supervise_log "‼️ devcontainer の外（ホスト）なので autopilot を起動しません。devpod ssh でコンテナに入ってから起動してください。"
+    supervise_log "‼️ devcontainer の外（ホスト）なので autopilot を起動しません。ホスト用の clone の bin/devc enter でコンテナに入ってから起動してください。"
     exit 1
 fi
 
