@@ -606,6 +606,11 @@ describe('standard assignments (assignments/)', () => {
             index.units.forEach((u) => {
                 const html = readPage(u.name, 'index.html');
                 const lesson = lessonOf(u.name);
+                if (!lesson) {
+                    expect(html).not.toContain('?lesson=');
+                    expect(html).not.toContain(LESSON_NOTE);
+                    return;
+                }
                 expect(html).toContain(`href="../../?lesson=${lesson.course}"`);
                 expect(html).toContain(LESSON_NOTE);
             });

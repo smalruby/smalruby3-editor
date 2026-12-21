@@ -149,6 +149,15 @@ const renderShortNote = (n) =>
 // up is the path from the page to the editor ("../../" from a school type page, "../../../" from a unit page).
 const unitLesson = (site, u) => (site.lessons || []).find((l) => l.unit === u.name);
 const lessonHref = (lesson, up) => `${up}?lesson=${encodeURIComponent(lesson.course)}`;
+// The text button on the unit card of a school type page (empty for a unit without a course).
+const renderCardLesson = (site, u) => {
+    const lesson = unitLesson(site, u);
+    return lesson
+        ? `<a class="btn text" href="${esc(lessonHref(lesson, '../../'))}" title="${esc(
+              site.lessonNote,
+          )}">レッスンを試す</a>`
+        : '';
+};
 
 const loadCatalog = (root) => {
     const index = readJson(root, 'index.json');
@@ -256,13 +265,7 @@ const renderSchool = ({ index, site, others, units }, school) => {
                     u.name
                 }/teacher/">単元のページ</a><a class="btn text" href="../${
                     u.name
-                }/teacher/#share">生徒に配るURL</a>${
-                    unitLesson(site, u)
-                        ? `<a class="btn text" href="${esc(lessonHref(unitLesson(site, u), '../../'))}" title="${esc(
-                              site.lessonNote,
-                          )}">レッスンを試す</a>`
-                        : ''
-                }</div></div>`,
+                }/teacher/#share">生徒に配るURL</a>${renderCardLesson(site, u)}</div></div>`,
         )
         .join('\n');
     const soon = upcoming.length
