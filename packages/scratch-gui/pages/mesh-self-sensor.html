@@ -212,6 +212,15 @@
         }
         footer a { color: rgba(255,255,255,0.9); }
         .home { text-align: center; margin-top: 2rem; }
+        .next-links {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 0.75rem;
+            margin-top: 0;
+        }
+        .next-links a { text-decoration: none; padding-left: 1.4rem; padding-right: 1.4rem; }
+        .next-links + .note { text-align: center; font-size: 0.85rem; color: var(--text-light); margin-top: 0.75rem; }
         .home a, .home button {
             display: inline-block;
             background: linear-gradient(135deg, var(--ruby-red), #b8000e);
@@ -352,6 +361,20 @@
             メッセージ（ブロードキャスト）は、これまでどおり<strong>自分が送ったメッセージは自分には届きません</strong>。
             変数とメッセージで動きが違う点に注意してください。
         </p>
+    </section>
+
+    <section>
+        <h2><span class="num">6</span>スモウルビーで試してみよう</h2>
+        <p>
+            メッシュは、スモウルビーの「拡張機能を追加」から使えます。
+            レッスン「チャットをつくろう」では、メッシュでつないだ仲間とメッセージを送り合うプログラムを作れます。
+        </p>
+        <div class="home next-links">
+            <a href="./">スモウルビーを開く</a>
+            <a href="./?lesson=chat-wo-tsukurou">レッスン「チャットをつくろう」を開く</a>
+            <a href="school/mesh/">学校でメッシュを使うには</a>
+        </div>
+        <p class="note">パソコンかタブレットで開くと、レッスンが始まります。</p>
     </section>
 
     <div class="home">
