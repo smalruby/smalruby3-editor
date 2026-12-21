@@ -61,8 +61,6 @@ Try it: https://smalruby.app<UTM>
 Smalruby is a free, open-source visual programming environment for schools in Japan.
 Students start with blocks, then write the same program in #Ruby. Blocks and Ruby are converted both ways (we parse Ruby with Prism compiled to WebAssembly).
 
-It is a fork of Scratch 3.0 — many thanks to the Scratch team for sharing it as open source.
-
 Try it in your browser: https://smalruby.app<UTM>
 Source (a ⭐ helps us a lot): https://github.com/smalruby/smalruby3-editor
 
@@ -76,7 +74,7 @@ Source (a ⭐ helps us a lot): https://github.com/smalruby/smalruby3-editor
 2/ Blocks ⇄ Ruby: write Ruby in a full code editor and switch to blocks at any time. The conversion goes both ways.
 3/ For classrooms: lessons with challenges, a class tool for teachers, and Mesh to connect several computers in real time.
 4/ Devices: micro:bit, LEGO, and school robots.
-5/ Built on Scratch 3.0, with thanks to the Scratch team. Try it: https://smalruby.app<UTM>
+5/ Try it in your browser, no account needed: https://smalruby.app<UTM>
 ```
 
 ### 掲示板・ニュースレターの紹介文
@@ -172,7 +170,7 @@ https://smalruby.jp/teachers/<UTM>
 **X（開発者向け）**
 
 ```text
-ブロック ⇄ Ruby を、ブラウザーの中で両方向に変換するプログラミング環境「スモウルビー」を作っています。Ruby の構文解析は Prism（WebAssembly）。Scratch 3.0 の fork です。
+ブロック ⇄ Ruby を、ブラウザーの中で両方向に変換するプログラミング環境「スモウルビー」を作っています。Ruby の構文解析は Prism（WebAssembly）です。
 試す: https://smalruby.app<UTM>
 ★ をいただけるとうれしいです: https://github.com/smalruby/smalruby3-editor
 ```

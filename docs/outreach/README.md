@@ -18,6 +18,8 @@ README（[`github-presence/`](../github-presence/README.md)）と LP（smalruby.
 2. **Scratch の名前を宣伝の文句にしない**。題名・1 行目のキャッチコピー・画像の大きな文字に「Scratch」を使わない（「Scratch-style」のような形容も同じ）
    （`TRADEMARK` は、Scratch の名前やロゴを派生物の推奨・宣伝に使うことを許していない）。本文の「fork 元・感謝」としては書く。
    長い文には「Scratch Foundation とは関係がなく、推奨も受けていない」を入れる（README と同じ）。
+   **SNS の短い宣伝文（X・Bluesky・Mastodon）には、スモウルビーの説明として Scratch を書かない**（短い文では fork 元の説明でも宣伝に見えるため・人間の決め）。
+   fork 元と感謝は、README・紹介の記事・掲示板の紹介文など、説明の長さがある所に書く。
 3. **場の決まりを先に読む**。下の表の「載せる条件・投稿の形」は、AI が調べた時点（2026-12）のもの。GitHub の awesome リストは
    CONTRIBUTING を読んで確かめたが、ほかの場（Reddit・Hacker News・ニュースレター・記事の場）はコンテナから開けないので、
    AI がふだん知っている決まりを書いた（表の「確かめ」が「要確認」のもの）。**投稿の前に人間が規約を開いて確かめる**。
