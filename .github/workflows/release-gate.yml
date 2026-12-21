@@ -4,7 +4,8 @@ name: Release Gate
 # チェックの要約に出し、ラベル（🕘 release: anytime / 🏫 release: after-school）を付ける。
 # 人間・セッションの AI・autopilot が、develop へのマージの前に一目で分かるようにする。
 #   A いつでも可（デプロイされない） / B infra だけ / C エディタが変わる
-# ラベルは変えたファイルだけで決まる。「いま授業の時間か」は要約に、このチェックが動いた時刻で出す。
+# ラベルは変えたファイル（と、全部を読めたか）で決まる。全部を読めなかった PR は after-school にする。
+# 「いま授業の時間か」は要約に、このチェックが動いた時刻で出す。
 # このチェックはマージを止めない（分類を見せるだけ）。本番へ出す時間はデプロイの側で守る（#3886）。
 # どの PR でも動かすので、paths / paths-ignore を付けない。node の標準の機能だけで動くので、npm ci はしない。
 on:
@@ -79,7 +80,7 @@ jobs:
           gh label create "$ANYTIME" --repo "$REPO" --force --color 0E8A16 \
             --description 'リリースの分類: いつでも本番へ出してよい（A・メッシュと配信を含まない B）'
           gh label create "$AFTER_SCHOOL" --repo "$REPO" --force --color D93F0B \
-            --description 'リリースの分類: 授業の時間には本番へ出さない（C・メッシュか配信の B）'
+            --description 'リリースの分類: 授業の時間には本番へ出さない（C・メッシュか配信の B・ファイルを全部読めなかった PR）'
           gh api --method POST "repos/$REPO/issues/$PR/labels" -f "labels[]=$ADD" > /dev/null
           ENCODED=$(jq -rn --arg l "$REMOVE" '$l|@uri')
           # 付いていなければ 404 になるので、無視する
