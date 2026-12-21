@@ -2664,7 +2664,6 @@ export default {
     'gui.rubyToolbar.commandList': 'Command list',
     'gui.rubyToolbar.commandListTitle': 'Show the list of commands at the left of the editor',
     'gui.commandList.title': 'Commands',
-    'gui.commandList.close': 'Close the commands',
     'gui.commandList.search': 'Find a command (e.g. repeat, display)',
     'gui.commandList.empty': 'No command matches. Try other words.',
     'gui.commandList.statement': 'stmt',

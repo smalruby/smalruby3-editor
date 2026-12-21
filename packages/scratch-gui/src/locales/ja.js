@@ -3029,7 +3029,6 @@ export default {
     'gui.rubyToolbar.commandList': '命令一覧',
     'gui.rubyToolbar.commandListTitle': 'エディタの左に命令の一覧を出す',
     'gui.commandList.title': '命令一覧',
-    'gui.commandList.close': '命令一覧を閉じる',
     'gui.commandList.search': '命令を探す（例: くりかえす、表示）',
     'gui.commandList.empty': '合う命令がありません。ほかのことばで探してください。',
     'gui.commandList.statement': '文',

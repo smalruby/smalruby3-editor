@@ -914,13 +914,6 @@ const RubyTab = (props) => {
         });
     }, []);
 
-    // The ◀ of a drawer closes it as the toolbar does, and the browser remembers it, so a phone
-    // does not cover the editor again each time the tab opens.
-    const handleCloseCommandListDrawer = useCallback(() => {
-        saveCommandListOpen(false);
-        setCommandListOpen(false);
-    }, []);
-
     const handleInsertCommand = useCallback(
         (command) => {
             if (!editorRef.current || !monacoRef.current || !commandListLanguageRef.current) return;
@@ -2882,7 +2875,6 @@ const RubyTab = (props) => {
                                     : null
                             }
                             onInsert={handleInsertCommand}
-                            onClose={handleCloseCommandListDrawer}
                         />
                     </div>
                 )}
