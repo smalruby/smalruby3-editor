@@ -187,6 +187,19 @@
 }
 
 /*
+ * 押せない項目（バックパックに中身があるあいだの「便利な機能を使ってみる」）。
+ * PC のメニューの押せないものと同じく、不透明度 0.5 にする（docs/design-system/components/menus.md）。
+ */
+.disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.disabled:active {
+    background-color: transparent;
+}
+
+/*
  * PC モードへ切り替える項目 (Issue #865)。意図せずスマホモードに入った
  * ユーザーが見つけやすいよう、他の項目より目立つ塗りつぶしにする。
  */

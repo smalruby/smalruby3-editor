@@ -6,6 +6,7 @@
 //   tools/autopilot/bin/preview-status --pr <topic → develop の PR> [--repo owner/name]
 // 出力（1 行の JSON）: {"ready":true|false,"state":"...","text":"<人間に見せる一文>",
 //   "line":"<観点のコメントの **プレビュー**: の行>","url":"<プレビューの URL>"}
+// state の stale は、プレビューが PR の head より古い commit のもの（CI がプレビューを飛ばした）。
 const { execFileSync } = require('child_process');
 const path = require('path');
 const { previewStatus, previewStatusText, previewUrlForBranch } = require('../src/epic-pr');
@@ -25,6 +26,18 @@ async function httpStatus(url) {
     }
 }
 
+// プレビューの version.json の commitId（scripts/build-id.mjs）。読めなければ null（古いかどうかを言わない）。
+async function deployedCommit(url) {
+    try {
+        const res = await fetch(new URL('version.json', url), { redirect: 'follow', signal: AbortSignal.timeout(10000) });
+        if (!res.ok) return null;
+        const json = await res.json();
+        return typeof json.commitId === 'string' ? json.commitId : null;
+    } catch {
+        return null;
+    }
+}
+
 async function main() {
     const pr = arg('--pr');
     const repo = arg('--repo') || process.env.AUTOPILOT_REPO || 'smalruby/smalruby3-editor';
@@ -33,10 +46,13 @@ async function main() {
         // worker には個人のトークンが無いので、Bot のトークンで読む（#2908）。
         const botGh = path.resolve(__dirname, '..', '..', '..', 'bin', 'bot-gh');
         facts = JSON.parse(execFileSync(botGh, ['pr', 'view', String(pr), '--repo', repo, '--json',
-            'headRefName,baseRefName,mergeable,statusCheckRollup'], { encoding: 'utf8' }));
+            'headRefName,headRefOid,baseRefName,mergeable,statusCheckRollup'], { encoding: 'utf8' }));
     }
     const url = facts ? previewUrlForBranch(facts.headRefName) : null;
-    const status = previewStatus(facts, { httpStatus: url ? await httpStatus(url) : null });
+    const http = url ? await httpStatus(url) : null;
+    // CI はプレビューを飛ばしても成功で終わるので、作られた commit を head と比べる（[skip preview]）
+    const deployed = url && http === 200 ? await deployedCommit(url) : null;
+    const status = previewStatus(facts, { httpStatus: http, deployedCommit: deployed, headSha: facts && facts.headRefOid });
     const base = (facts && facts.baseRefName) || 'develop';
     const out = { ...status, text: previewStatusText(status, base), line: releasePreviewLine(status, url, base), url };
     process.stdout.write(`${JSON.stringify(out)}\n`);

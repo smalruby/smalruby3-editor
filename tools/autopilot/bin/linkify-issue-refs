@@ -1,0 +1,29 @@
+#!/usr/bin/env node
+'use strict';
+// SPDX-License-Identifier: MIT
+/**
+ * 人間の確認に使うページ（モックアップ・決定ページなど）の HTML の、本文の Issue / PR の番号（#N・PR #N）を
+ * GitHub へのリンクにする（#4485）。テンプレートで作るページ（確認ページ・現在地）はテンプレートがリンクにするので要らない。
+ * 自分で書いた HTML を artifact に出す前に通す。コード・リンクの中・属性・script・style は変えない。何度通しても同じ。
+ *
+ *   linkify-issue-refs <page.html> [--out <out.html>] [--repo owner/name]
+ *       --out を省くと、同じファイルを書きかえる。--repo を省くと AUTOPILOT_REPO か smalruby/smalruby3-editor
+ */
+const fs = require('fs');
+const { linkifyIssueRefs } = require('../src/issue-links');
+
+function arg(name) {
+    const i = process.argv.indexOf(`--${name}`);
+    return i > 0 ? process.argv[i + 1] : null;
+}
+
+const input = process.argv.slice(2).find((a, i, xs) => !a.startsWith('--') && !(i > 0 && xs[i - 1].startsWith('--')));
+if (!input) {
+    process.stderr.write('usage: linkify-issue-refs <page.html> [--out <out.html>] [--repo owner/name]\n');
+    process.exit(2);
+}
+const out = arg('out') || input;
+const html = fs.readFileSync(input, 'utf8');
+const next = linkifyIssueRefs(html, { repo: arg('repo') || process.env.AUTOPILOT_REPO || '' });
+fs.writeFileSync(out, next);
+process.stdout.write(`html: ${out}${next === html ? ' (no change)' : ''}\n`);

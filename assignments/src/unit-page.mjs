@@ -12,6 +12,10 @@
 import fs from 'fs';
 import path from 'path';
 
+import gtm from '../../school/src/gtm.cjs';
+import { seoMeta } from '../../scripts/seo/meta.mjs';
+import { studentText } from './search.mjs';
+
 const escapeHtml = (value) =>
     String(value).replace(
         /[&<>"']/g,
@@ -295,11 +299,12 @@ const renderTime = (time, first, target, name) => {
 /**
  * 単元の入口のページを作る。
  * @param {object} unit - 目録（index.json）の `units` の 1 つ。
+ * @param {object} site - 学校の種類の説明（`assignments/src/pages/site.json`）。題名と説明の語に使う。
  * @param {object} [lessons] - 時間の名前 → その時間の assignment.json の `lessons`（readUnitLessons）。
  * @param {object} [names] - レッスンの名前の表（lesson-names.json・readLessonNames）。
  * @returns {string} HTML。
  */
-export const renderUnitPage = (unit, lessons = {}, names = {}) => {
+export const renderUnitPage = (unit, site, lessons = {}, names = {}) => {
     let first = 1;
     const rows = unit.times.map((time) => {
         const target = lessonTarget(lessons[time.name]);
@@ -308,13 +313,19 @@ export const renderUnitPage = (unit, lessons = {}, names = {}) => {
         return row;
     });
     const title = escapeHtml(unit.title);
+    const url = `https://smalruby.app/assignments/${unit.name}/`;
+    const school = site.schools.find((s) => s.type === unit.schoolType);
+    const { title: pageTitle, description } = studentText(school, unit);
     return `<!DOCTYPE html>
 <html lang="ja">
 <head>
+    ${gtm.PLACEHOLDER}
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${title} — スモウルビー標準課題</title>
-    <link rel="canonical" href="https://smalruby.app/assignments/${escapeHtml(unit.name)}/">
+    <title>${escapeHtml(pageTitle)}</title>
+    <meta name="description" content="${escapeHtml(description)}">
+    <link rel="canonical" href="${escapeHtml(url)}">
+${seoMeta({ title: pageTitle, description, url }).replace(/^/gm, '    ')}
     <link rel="shortcut icon" href="../../static/favicon.ico">
     <style>${STYLE}
     </style>
@@ -386,9 +397,10 @@ export const readLessonNames = (srcDir) => JSON.parse(fs.readFileSync(path.join(
  */
 export const writeUnitPages = (root, names) => {
     const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+    const site = JSON.parse(fs.readFileSync(path.join(root, 'src', 'pages', 'site.json'), 'utf8'));
     return index.units.map((unit) => {
         const file = path.join(root, unit.name, 'index.html');
-        fs.writeFileSync(file, renderUnitPage(unit, readUnitLessons(root, unit), names));
+        fs.writeFileSync(file, renderUnitPage(unit, site, readUnitLessons(root, unit), names));
         return file;
     });
 };

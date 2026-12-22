@@ -70,6 +70,31 @@ const OPTION_KEY_RE = /^[A-Za-z0-9_-]{1,16}$/;
 /** 1 回の hitl で出せる質問の数・1 問の選択肢の数の上限（モニターの 1 画面に収まる量） */
 const MAX_QUESTIONS = 10;
 const MAX_OPTIONS = 10;
+/**
+ * 選択肢の `recheck`（「Icebox に置き、N 日後に確かめ直す」・#4299）の日数の上限と、確かめ方の長さの上限。
+ * 長さは本文の `autopilot-recheck-what:` を読む側（recheck.js の parseRecheckDirective）と同じ 500 字。
+ */
+const RECHECK_OPTION_MAX_DAYS = 90;
+const RECHECK_OPTION_MAX_WHAT = 500;
+
+/**
+ * 選択肢の任意項目 `recheck: {days, what?}` を検証する（#4299）。選ぶと daemon が本文に
+ * `autopilot-recheck:`（今日から days 日後・JST）と `autopilot-recheck-what:`（what）を書き、Status を Icebox にする。
+ * what は本文の 1 行になるので改行を許さない。
+ * @param {*} r
+ * @param {string} at
+ * @param {string[]} errors
+ */
+function recheckOptionErrors(r, at, errors) {
+    if (typeof r !== 'object' || r === null || Array.isArray(r)) { errors.push(`${at} must be an object {days, what?}`); return; }
+    if (!Number.isInteger(r.days) || r.days < 1 || r.days > RECHECK_OPTION_MAX_DAYS) {
+        errors.push(`${at}.days must be an integer 1..${RECHECK_OPTION_MAX_DAYS}`);
+    }
+    if (r.what != null && (typeof r.what !== 'string' || !r.what.trim() || /[\r\n]/.test(r.what)
+        || r.what.length > RECHECK_OPTION_MAX_WHAT)) {
+        errors.push(`${at}.what must be a non-empty single-line string (max ${RECHECK_OPTION_MAX_WHAT})`);
+    }
+}
 
 /**
  * `signal=hitl` の任意項目 `questions`（モニターで人間が選んで答える質問）を検証する。
@@ -109,6 +134,7 @@ function questionListErrors(qs) {
             return;
         }
         const keys = new Set();
+        let rechecks = 0;
         q.options.forEach((o, j) => {
             const oat = `${at}.options[${j}]`;
             if (typeof o !== 'object' || o === null) { errors.push(`${oat} must be an object`); return; }
@@ -117,7 +143,9 @@ function questionListErrors(qs) {
             else keys.add(o.key);
             if (typeof o.label !== 'string' || !o.label.trim()) errors.push(`${oat}.label must be a non-empty string`);
             if (o.desc != null && typeof o.desc !== 'string') errors.push(`${oat}.desc must be a string`);
+            if (o.recheck != null) { rechecks += 1; recheckOptionErrors(o.recheck, `${oat}.recheck`, errors); }
         });
+        if (rechecks > 1) errors.push(`${at}.options: at most one option may have recheck`);
         if (q.recommended != null && !keys.has(q.recommended)) errors.push(`${at}.recommended must be one of the option keys`);
     });
     return errors;
@@ -330,5 +358,5 @@ function detectToken(paneText) {
 }
 
 module.exports = {
-    TOKENS, SIGNALS, QUESTION_ID_RE, OPTION_KEY_RE, MAX_QUESTIONS, MAX_OPTIONS, VALID_SIZES, VALID_KINDS, VALID_HITL_KINDS, VALID_DECISION_KINDS, VALID_ASSIST_KINDS, HOST_INSTRUCTIONS_RE, VALID_FOLLOW_UP_MODES, validateResult, normalizeResult, questionListErrors, readResultFile, detectToken,
+    TOKENS, SIGNALS, QUESTION_ID_RE, OPTION_KEY_RE, MAX_QUESTIONS, MAX_OPTIONS, RECHECK_OPTION_MAX_DAYS, VALID_SIZES, VALID_KINDS, VALID_HITL_KINDS, VALID_DECISION_KINDS, VALID_ASSIST_KINDS, HOST_INSTRUCTIONS_RE, VALID_FOLLOW_UP_MODES, validateResult, normalizeResult, questionListErrors, readResultFile, detectToken,
 };
