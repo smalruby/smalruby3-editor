@@ -13,6 +13,13 @@ import { LoadingState } from '../../../src/reducers/project-state';
 import { markTutorialSeen } from '../../../src/reducers/tutorial-onboarding';
 import { renderWithIntl } from '../../helpers/intl-helpers.jsx';
 
+// The welcome balloon is hidden during class hours (mon-fri 08:00-17:00 on the device clock).
+// Keep these tests outside class hours, or they fail when CI runs on a weekday daytime clock.
+jest.mock('../../../src/lib/class-hours.js', () => ({
+    __esModule: true,
+    isClassHours: () => false,
+}));
+
 jest.mock('../../../src/lib/classroom-api', () => ({
     __esModule: true,
     default: {},

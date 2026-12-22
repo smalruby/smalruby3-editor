@@ -156,3 +156,20 @@ test('validateResult: questions rejects bad ids, duplicate keys, unknown recomme
     assert.equal(bad([{ ...goodQuestions[0], options: [{ key: 'a', label: '' }] }]).ok, false);
     assert.equal(bad([{ ...goodQuestions[0], options: [{ key: 'a', label: 'x', desc: 3 }] }]).ok, false);
 });
+
+test('validateResult: 選択肢の recheck（Icebox に置き、N 日後に確かめ直す・#4299）', () => {
+    const q = (recheck, extra = []) => [{ id: 'q1', text: '外のものを待ちます',
+        options: [{ key: 'park', label: 'Icebox に置き、7 日後に確かめ直す', recheck }, { key: 'go', label: '進める' }, ...extra] }];
+    assert.deepEqual(validateResult({ ...hitlBase, questions: q({ days: 7, what: 'tap の新しい版' }) }), { ok: true, errors: [] });
+    assert.deepEqual(validateResult({ ...hitlBase, questions: q({ days: 90 }) }), { ok: true, errors: [] });
+    const bad = (recheck, extra) => validateResult({ ...hitlBase, questions: q(recheck, extra) }).ok;
+    assert.equal(bad({ days: 0 }), false);
+    assert.equal(bad({ days: 91 }), false);
+    assert.equal(bad({ days: 1.5 }), false);
+    assert.equal(bad({ days: 7, what: '' }), false);
+    assert.equal(bad({ days: 7, what: 'a\nb' }), false);
+    assert.equal(bad({ days: 7, what: 'x'.repeat(501) }), false);
+    assert.equal(bad('7'), false);
+    // 1 問に確かめ直しの選択肢は 1 つまで（どの日にするかが割れない）
+    assert.equal(bad({ days: 7 }, [{ key: 'park2', label: 'x', recheck: { days: 14 } }]), false);
+});

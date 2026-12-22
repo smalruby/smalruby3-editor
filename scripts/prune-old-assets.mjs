@@ -15,11 +15,19 @@
 //
 // The deploy role already has s3:ListBucket and s3:DeleteObject (aws s3 sync --delete used them).
 //
+// "Last uploaded" is the object's LastModified when every deploy uploads every file (production).
+// The branch preview uploads only the files that changed (preview-upload-plan.mjs), so a file that
+// stayed the same over many builds keeps the LastModified of its first upload. There the deploy
+// keeps a history (`<prefix>.deploy-history.json`, HISTORY_FILE): when each file was last part of a
+// build. With --history the time of a file is the later of its LastModified and its time in the
+// history, so the rule above stays the same.
+//
 // CLI:
 //   node scripts/prune-old-assets.mjs --src <build dir> --listing <list-objects-v2 JSON>
 //     --batch-dir <dir> [--prefix <key prefix>] [--exclude-prefix <relative prefix>]... [--days N]
+//     [--history <previous history JSON> --history-out <new history JSON> [--fingerprint <text>]]
 //   -> writes <batch-dir>/delete-<n>.json for `aws s3api delete-objects --delete file://...`
-//      and prints a summary.
+//      (and the new history) and prints a summary.
 import {mkdir, readdir, readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -34,8 +42,11 @@ export const HASHED_PATTERN = /\.[0-9a-f]{8,}\./;
 /** Monaco is served under its version (#1318), so these paths change with each Monaco update. */
 export const VERSIONED_PATTERN = /^static\/monaco\/[^/]+\/vs\//;
 
+/** History of the preview deploy, at the top of its prefix (never part of a build). */
+export const HISTORY_FILE = '.deploy-history.json';
+
 /** Names the deploy never uploads nor removes. */
-export const IGNORED_NAMES = new Set(['.DS_Store', '.nojekyll', 'CNAME']);
+export const IGNORED_NAMES = new Set(['.DS_Store', '.nojekyll', 'CNAME', HISTORY_FILE]);
 
 /** delete-objects takes at most 1000 keys per call. */
 export const DELETE_BATCH_SIZE = 1000;
@@ -55,6 +66,60 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  */
 export const isRetained = relKey => HASHED_PATTERN.test(relKey) || VERSIONED_PATTERN.test(relKey);
 
+const assertRetentionDays = retentionDays => {
+    if (!Number.isFinite(retentionDays) || retentionDays < 0) {
+        throw new Error(`retentionDays must be a number of days, got ${retentionDays}`);
+    }
+};
+
+/**
+ * Read a deploy history. Anything that is not a history (no file yet, broken JSON) counts as empty:
+ * the prune then falls back to LastModified, and the next deploy uploads every file.
+ * @param {string} text - Content of HISTORY_FILE ('' when there is none).
+ * @returns {{schema: number, fingerprint: string, files: {[rel: string]: number}}} The history.
+ */
+export const parseHistory = text => {
+    const empty = {schema: 1, fingerprint: '', files: {}};
+    let data;
+    try {
+        data = JSON.parse(text);
+    } catch {
+        return empty;
+    }
+    if (!data || data.schema !== 1 || typeof data.files !== 'object' || data.files === null) return empty;
+    const files = {};
+    for (const [rel, at] of Object.entries(data.files)) {
+        if (Number.isFinite(at)) files[rel] = at;
+    }
+    return {schema: 1, fingerprint: typeof data.fingerprint === 'string' ? data.fingerprint : '', files};
+};
+
+/**
+ * History after a deploy: every file of the new build is seen now, and the files of older builds
+ * stay while planPrune could still keep them (within retentionDays, or part of the build just
+ * replaced). Only names planPrune retains are kept for older builds.
+ * @param {object} options - Options.
+ * @param {{files: {[rel: string]: number}}} options.history - History before the deploy.
+ * @param {Set<string>} options.localFiles - Files of the new build.
+ * @param {number} options.now - Current time (ms epoch).
+ * @param {string} [options.fingerprint] - What the uploaded headers depend on (preview-upload-plan.mjs).
+ * @param {number} [options.retentionDays] - Days to keep files of an old build.
+ * @returns {{schema: number, fingerprint: string, files: {[rel: string]: number}}} The new history.
+ */
+export const nextHistory = ({history, localFiles, now, fingerprint = '', retentionDays = RETENTION_DAYS}) => {
+    assertRetentionDays(retentionDays);
+    const previousBuild = Object.values(history.files).reduce((a, b) => Math.max(a, b), -Infinity);
+    const limit = Math.min(now - retentionDays * DAY_MS, previousBuild - BUILD_UPLOAD_SLACK_MS);
+    const files = {};
+    for (const [rel, at] of Object.entries(history.files)) {
+        if (!localFiles.has(rel) && isRetained(rel) && at >= limit) files[rel] = at;
+    }
+    for (const rel of [...localFiles].sort()) {
+        if (!IGNORED_NAMES.has(path.posix.basename(rel))) files[rel] = now;
+    }
+    return {schema: 1, fingerprint, files};
+};
+
 /**
  * Plan which objects to remove.
  * @param {object} options - Options.
@@ -64,6 +129,8 @@ export const isRetained = relKey => HASHED_PATTERN.test(relKey) || VERSIONED_PAT
  * @param {string[]} [options.excludePrefixes] - Relative prefixes another deploy owns.
  * @param {number} options.now - Current time (ms epoch).
  * @param {number} [options.retentionDays] - Days to keep files of an old build.
+ * @param {{files: {[rel: string]: number}}} [options.history] - When each file was last in a build
+ *     (deploys that upload only the changed files). Without it, LastModified alone is used.
  * @returns {{delete: string[], retained: string[]}} Full keys to remove, and old files kept.
  * @throws {Error} When retentionDays is not a number of days (keeping nothing by mistake).
  */
@@ -74,10 +141,10 @@ export const planPrune = ({
     excludePrefixes = [],
     now,
     retentionDays = RETENTION_DAYS,
+    history,
 }) => {
-    if (!Number.isFinite(retentionDays) || retentionDays < 0) {
-        throw new Error(`retentionDays must be a number of days, got ${retentionDays}`);
-    }
+    assertRetentionDays(retentionDays);
+    const seen = history ? history.files : {};
     const stale = [];
     for (const {Key: key, LastModified: lastModified} of objects) {
         if (!key.startsWith(prefix)) continue;
@@ -86,7 +153,9 @@ export const planPrune = ({
         if (excludePrefixes.some(p => rel.startsWith(p))) continue;
         if (IGNORED_NAMES.has(path.posix.basename(rel))) continue;
         if (localFiles.has(rel)) continue;
-        stale.push({key, retained: isRetained(rel), modified: Date.parse(lastModified)});
+        const modified = Date.parse(lastModified);
+        const inHistory = Object.hasOwn(seen, rel) ? seen[rel] : -Infinity;
+        stale.push({key, retained: isRetained(rel), modified: inHistory > modified ? inHistory : modified});
     }
     // Everything the new build has was just uploaded, so the newest of the rest is the build just
     // replaced. Its files stay even when the previous deploy was more than retentionDays ago.
@@ -162,23 +231,39 @@ const main = async () => {
             'prefix': {type: 'string', default: ''},
             'exclude-prefix': {type: 'string', multiple: true, default: []},
             'days': {type: 'string', default: String(RETENTION_DAYS)},
+            'history': {type: 'string'},
+            'history-out': {type: 'string'},
+            'fingerprint': {type: 'string', default: ''},
         },
     });
     if (!values.src || !values.listing || !values['batch-dir']) {
         throw new Error('--src, --listing and --batch-dir are required');
     }
+    if (Boolean(values.history) !== Boolean(values['history-out'])) {
+        throw new Error('--history and --history-out go together');
+    }
     const listingText = (await readFile(values.listing, 'utf8')).trim();
     // list-objects-v2 prints nothing (or no Contents) for an empty prefix.
     const objects = listingText ? (JSON.parse(listingText).Contents ?? []) : [];
+    // A missing previous history (first deploy) is an empty file.
+    const history = values.history ? parseHistory(await readFile(values.history, 'utf8').catch(() => '')) : undefined;
+    const localFiles = await listLocalFiles(values.src);
+    const now = Date.now();
+    const retentionDays = values.days.trim() === '' ? NaN : Number(values.days);
     const plan = planPrune({
         objects,
-        localFiles: await listLocalFiles(values.src),
+        localFiles,
         prefix: values.prefix,
         excludePrefixes: values['exclude-prefix'],
-        now: Date.now(),
-        retentionDays: values.days.trim() === '' ? NaN : Number(values.days),
+        now,
+        retentionDays,
+        history,
     });
     await writeDeleteBatches(plan.delete, values['batch-dir']);
+    if (history) {
+        const next = nextHistory({history, localFiles, now, fingerprint: values.fingerprint, retentionDays});
+        await writeFile(values['history-out'], JSON.stringify(next));
+    }
     console.log(
         `prune ${values.prefix || '/'}: remove ${plan.delete.length}, ` +
             `keep ${plan.retained.length} file(s) of older builds (up to ${values.days} days)`,

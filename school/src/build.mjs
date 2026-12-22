@@ -18,6 +18,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { esc, extLink, STYLE } from '../../assignments/src/pages/build.mjs';
 import gtm from './gtm.cjs';
+import { seoMeta } from '../../scripts/seo/meta.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(HERE, '..');
@@ -124,6 +125,7 @@ ${gtm.PLACEHOLDER}
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${esc(canonical)}">
+${seoMeta({ title, description, url: canonical })}
 <link rel="shortcut icon" href="${up}../static/favicon.ico">
 <style>${STYLE}${SCHOOL_STYLE}</style>
 </head>
