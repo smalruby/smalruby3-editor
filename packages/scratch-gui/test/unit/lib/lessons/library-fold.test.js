@@ -1,7 +1,13 @@
 import { COURSES, defineCourse, defineLesson, LANGUAGES } from '../../../../src/lib/lessons/courses';
 import { emptyProgress, markChallengeCompleted } from '../../../../src/lib/lessons/lesson-progress';
 import { filterCourseStatuses } from '../../../../src/lib/lessons/library-filter';
-import { currentCourseId, DOT_STATES, initialFoldState, lessonDots } from '../../../../src/lib/lessons/library-fold';
+import {
+    currentCourseId,
+    DOT_STATES,
+    focusScrollTarget,
+    initialFoldState,
+    lessonDots,
+} from '../../../../src/lib/lessons/library-fold';
 
 const nameOf = (challenge) => challenge.id;
 
@@ -200,5 +206,27 @@ describe('lessonDots', () => {
         const progress = progressWith(['a1-1']);
         const lessonStatus = statusesOf(progress)[0].lessons.find((l) => l.lesson.id === 'a-l1');
         expect(lessonDots(lessonStatus, 'a1-1')[0].state).toBe(DOT_STATES.DONE);
+    });
+});
+
+// URL でコースを開いたときは、レッスンではなくコースの見出しへスクロールする（#4613）。
+// レッスンの見出しへ寄せると、コース名と「教科・学年」の印が表の上の端で切れていた
+describe('focusScrollTarget', () => {
+    test('scrolls to the course when the course is focused', () => {
+        expect(focusScrollTarget({ focusCourseId: 'a', focusLessonId: 'a-l0' })).toEqual({
+            kind: 'course',
+            id: 'a',
+        });
+    });
+
+    test('scrolls to the lesson when only the lesson is focused', () => {
+        expect(focusScrollTarget({ focusCourseId: null, focusLessonId: 'a-l1' })).toEqual({
+            kind: 'lesson',
+            id: 'a-l1',
+        });
+    });
+
+    test('does not scroll without a focus', () => {
+        expect(focusScrollTarget({})).toBeNull();
     });
 });
