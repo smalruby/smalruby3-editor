@@ -164,6 +164,8 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/lib/blocks.js` | IME composition patch | `FieldInput.prototype.onHtmlInputKeyDown_` をラップし、IME 変換中の Enter / Escape でフィールドエディタが閉じないようにする (Blockly 12.4.1 のコメント「Trap Enter without IME」が未実装なため) |
 | `src/lib/blocks.js` | DNCL mathop menu import | 日本語モードの「数学の関数」のメニューを絞るモジュールの import (issue #2640) |
 | `src/lib/blocks.js` | DNCL mathop menu | `operator_mathop` の `init` をラップし、日本語モードのあいだはメニューを開いたときの選択肢を絶対値・切り下げ・切り上げ・平方根に絞る。値の検査と表示は全部の選択肢のまま (issue #2640) |
+| `src/lib/blocks.js` | DNCL variable menu import | 日本語モードの変数・リストの選択のメニューを絞るモジュールの import (issue #3540) |
+| `src/lib/blocks.js` | DNCL variable menu | `FieldVariable` の `getOptions`（▼）と `data_variable` / `data_listcontents` の右クリックのメニューをラップし、日本語モードでスプライトを編集しているあいだはステージの変数・リストを外す。ブロックがいま選んでいるものは▼に残す (issue #3540) |
 | `src/containers/question.jsx` | IME composition guard | 「聞いて待つ」の回答欄で IME 変換確定の Enter が送信にならないようにする (issue #1167) |
 | `src/containers/prompt.jsx` | default local scope in Japanese mode | prop `defaultLocal` が真で範囲の選択肢を出すとき、「変数を作る」「リストを作る」の既定を「このスプライトのみ」にする（メッセージは全体のまま。日本語モードはステージの変数を書けない。`docs/dncl/README.md` の「関連ブロック」・issue #2641）。state の初期値と propTypes の 2 箇所 |
 | `src/containers/prompt.jsx` | IME composition guard | 変数・リスト・ブロック作成ダイアログで IME 変換確定の Enter が OK にならないようにする (issue #1167) |
@@ -218,6 +220,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/blocks.jsx` | iOS flyout touch bleed fix | MobileGui (SP) で「ブロックを作る」タップ時に iOS の SVG タッチイベントが「変数を作る」にも伝播する問題の修正。`handlePromptStart` を 50ms 遅延して `externalProcedureDefCallback` が先に呼ばれた場合にキャンセル (issue #698) |
 | `src/containers/blocks.jsx` | DNCL block filtering | `shouldComponentUpdate` に `dnclMode` を追加して日本語モード切り替え時に即時再レンダリングを保証。import・`getToolboxXML` 内フィルター・`mapStateToProps` への `dnclMode` 追加も含む |
 | `src/containers/blocks.jsx` | DNCL mathop menu | import と、`componentDidMount`・`componentDidUpdate` で `dnclMode` を `setDnclMathopMenuNarrowed` に伝える (issue #2640) |
+| `src/containers/blocks.jsx` | DNCL variable menu | import と、`componentDidMount`・`componentDidUpdate` で日本語モードか（Studuino モードを除く）を `setDnclVariableMenuNarrowed` に伝える (issue #3540) |
 | `src/containers/blocks.jsx` | DNCL palette restore | 日本語のタブを何もせずに離れたとき、パレットを日本語のタブを開く前の場所に戻す。コードのタブを離れるときに場所を覚える `_keepPaletteBeforeHide`、`paletteRestoreRequested` を見て戻す `_restorePaletteIfRequested`（`updateToolbox` で拡張機能のスクロールより先に呼ぶ）、`componentDidUpdate` の頼みを受けたときの再描画、propTypes・`mapStateToProps`・`mapDispatchToProps`。import は DNCL block filtering の中、`shouldComponentUpdate` の行は toolbox filters and palette toggle の中 (issue #4404) |
 | `src/containers/blocks.jsx` | stale block delete event guard | scratch-blocks v2 の非同期イベント配送で、ワークスペースリロードを跨いで届いた stale な delete イベントが VM のスクリプトを消す問題のガード。`attachVM` で `vm.blockListener` を `createStaleBlockDeleteGuard` でラップ (issue #710)。import も含む |
 | `src/containers/blocks.jsx` | Ruby-converted toolbox update deferral | `onWorkspaceUpdate` の fromRuby 分岐の `updateToolbox()` を `Events.disable()` 窓の外 (finally 後) へ移動。窓内では flyout 再構築の create イベントが破棄され、新規変数が `runtime.monitorBlocks` / `flyoutBlocks` に登録されずモニタチェックボックスが無反応になる問題の修正 (issue #719)。フラグ宣言部と実行部の 2 箇所 |
