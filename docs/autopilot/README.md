@@ -329,7 +329,14 @@ autopilot-recheck-what: 直った tar 8.0.2 以上を同梱した npm と、tar 
 - 次の日と回数は、**Bot が書いた最後の目印が正**（daemon の状態ファイルに持たない。再起動・開発者ごとの daemon に左右されない）。
   目印の `from` と本文の日が違えば、人間が日を書きかえたとみなして本文の日から数え直す。`ready` と `unknown` のあとは、
   人間が本文の日を書きかえるまで確かめない。
-- **次に確かめる日を見る**: Issue の最後の目印のコメント。モニターのタスクの欄の `recheck` の結果（「#4266 まだ（次は 2026-12-26）」）。
+- **次に確かめる日を見る**: Issue の最後の目印のコメント。モニターのタスクの欄の `recheck` の結果（「#4266 まだ（次は 2026-12-26）」）と、
+  その下の「🔁 確かめ直しを待つ Issue」の表（Issue・Status・次の日・回数。タスク `recheck` の前の回が残した一覧で、`GET /tasks` の `rechecks`・#4299）。
+- **モニターの答えから置く**（#4299）: worker が「外のものを待つので進められない」と質問するときは、選択肢に
+  「Icebox に置き、N 日後に確かめ直す」（`recheck: {days, what}`・形は `autonomous-contract.md` §2.3）を添える。
+  人間がそれを選んで「答えて先へ進める」を押すと、daemon が ① 答えのコメント ② 本文の `autopilot-recheck:`（JST の今日から N 日後）と
+  `autopilot-recheck-what:`（`what`。無ければ前の条件を残す）③ 目印 `state=waiting attempt=0` のコメント ④ Status=Icebox・AI Status を空・🙋 を外す、の順に書く。
+  答えは次の worker に渡さない（置き場から消す）。Project の項目が分からないときは何も書かずに 409 で断る（ボードを更新して押し直す）。
+  判断は `recheck.js` の `recheckChoice` / `planRecheckPark`、実行は `monitor-answers.js` の `proceedMonitorAnswer`。
 - 判断は `tools/autopilot/src/recheck.js`（純粋関数）、実行は `learn-tasks.js` の `runRecheck`。
 
 ## 実装前ディスカッション（discuss フェーズ）

@@ -35,7 +35,8 @@ Status / AI Status / ラベルの集合を変更したら、**必ず次の 3 つ
   人間のコメントや Request changes をゲート解除のシグナルにしない（コメントで worker が動き出すと
   人間が気軽にコメントできない）。新しいゲートを作るときも同じ。解除後の `phaseForItem` は必ず非 null。
 - **I4 提案で退避系へ動かさない**: `signal=hitl` の `nextStatus` に **Icebox / Close / Done を
-  提案しない**（プロンプト側の規約。出口の無い状態に落ちる）。Icebox への遷移は人間のみ。
+  提案しない**（プロンプト側の規約。出口の無い状態に落ちる）。Icebox への遷移は人間のみ
+  （モニターで人間が選択肢の `recheck` を選んだときは、人間の確定操作として daemon が Icebox に移す・#4299）。
 - **I5 二重対応の防止**: address-review が対応した Request changes のレビュー ID は、まとめコメントの
   マーカー（`addressReviewMarker`）に残し、`selectRequestedReviews` で未対応のものだけを選ぶ。
   時刻の watermark や daemon の状態ファイルで管理しない（再起動やコメントの前後関係に左右されない）。
