@@ -391,7 +391,8 @@ export const lessonsLibraryFocus = (challengeId, progress, courses = COURSES) =>
  * 次として目立たせるか（#4613・docs/lessons/README.md の「レッスンを URL で開く」）。渡すのは見せたいレッスンの最初の
  * チャレンジで、「いま終えた」ものではないので、lessonsLibraryFocus と違い、そのレッスンのまだできていない最初の
  * チャレンジ（渡したチャレンジ自身を含む）に印を付ける。チャレンジが 1 つだけのレッスン（じゅんびチェック）でも付く。
- * レッスンが全部できていれば、そのレッスンを見せて印は付けない。
+ * レッスンが全部できていれば、lessonsLibraryFocus と同じく、後ろのまだ全部はできていないレッスンへ移る（無ければ
+ * そのレッスンを見せて印は付けない）。もう一度単元のページから来た人を、できたレッスンに留めないため。
  * @param {string} challengeId - 見せたいレッスンの最初のチャレンジ id。
  * @param {object} progress - 記録。
  * @param {Array} [courses] - コース（テスト用）。
@@ -402,11 +403,12 @@ export const lessonsLibraryFocusAt = (challengeId, progress, courses = COURSES) 
     if (!found) return null;
     const { course, lesson } = found;
     const next = nextIncompleteChallenge(lesson, progress, null);
+    if (!next) return lessonsLibraryFocus(challengeId, progress, courses);
     return {
         language: course.language,
         courseId: course.id,
         lessonId: lesson.id,
-        nextChallengeId: next ? next.id : null,
+        nextChallengeId: next.id,
     };
 };
 

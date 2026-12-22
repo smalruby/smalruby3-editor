@@ -924,8 +924,17 @@ describe('lessonsLibraryFocusAt', () => {
         expect(lessonsLibraryFocusAt(challengeId(1), done(1, 2)).nextChallengeId).toBe(challengeId(3));
     });
 
-    test('stays in the lesson without a mark when the lesson is all done', () => {
-        const focus = lessonsLibraryFocusAt(challengeId(1), done(1, 2, 3, 4));
+    test('when the lesson is all done, moves to the first challenge not done of the next lesson', () => {
+        expect(lessonsLibraryFocusAt(challengeId(1), done(1, 2, 3, 4, CHASE))).toEqual({
+            language: 'blocks',
+            courseId: 'kyou-kara-programmer',
+            lessonId: 'blocks-l2',
+            nextChallengeId: challengeId(5),
+        });
+    });
+
+    test('when the whole course is done, stays in the lesson without a mark', () => {
+        const focus = lessonsLibraryFocusAt(challengeId(1), done(...EVERY));
         expect(focus.lessonId).toBe('blocks-l1');
         expect(focus.nextChallengeId).toBeNull();
     });
