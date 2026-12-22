@@ -1498,7 +1498,7 @@ export default {
     'gui.sharedMessages.replaceProjectWarning': 'げんざいのプロジェクトのないようを おきかえますか？',
     'gui.sharedMessages.loadFromComputerTitle': 'コンピューターからよみこむ',
     'gui.sharedMessages.meshV1AutoMigrated':
-        'じゅうらいのメッシュかくちょうきのうのサービスはしゅうりょうしました。プロジェクトのなかのブロックをあたらしいメッシュかくちょうきのうにじどうでおきかえました。どうさをかくにんしてください。',
+        'じゅうらいの\u3000メッシュの\u3000サービスは\u3000しゅうりょうしたため、さくひんの\u3000なかの\u3000メッシュの\u3000ブロックを\u3000あたらしいものに\u3000おきかえました。どうさを\u3000たしかめてください。',
     'gui.sharedMessages.meshV1BackpackAutoMigrated':
         'バックパックのなかのじゅうらいのメッシュブロックを{count}けん、あたらしいメッシュブロックにじどうでおきかえました。',
     'gui.menuBar.loadFromGoogleDrive': 'Google ドライブからよみこむ',
@@ -1596,15 +1596,7 @@ export default {
     'gui.koshienMockPanel.itemSnake': 'へび',
     'gui.koshienMockPanel.itemTrap': 'トラバサミ',
     'gui.koshienMockPanel.itemBomb': 'ばくだん',
-    'gui.googleDriveLoader.loadError': 'Google ドライブからプロジェクトのよみこみにしっぱいしました。',
-    'gui.googleDriveLoader.authError': 'Google ドライブのにんしょうにしっぱいしました。もういちどおためしください。',
-    'gui.googleDriveLoader.configError':
-        'Google ドライブがせっていされていません。かんりしゃにれんらくしてください。',
     'gui.googleDriveLoader.pickerTitle': 'Google ドライブから Scratch 3.0 プロジェクト (.sb3) をせんたく',
-    'gui.googleDriveSaver.uploadError': 'Google ドライブへのプロジェクトのアップロードにしっぱいしました。',
-    'gui.googleDriveSaver.authError': 'Google ドライブのにんしょうにしっぱいしました。もういちどおためしください。',
-    'gui.googleDriveSaver.configError': 'Google ドライブがせっていされていません。かんりしゃにれんらくしてください。',
-    'gui.googleDriveSaver.uploadSuccess': 'プロジェクトを Google ドライブにせいじょうにアップロードしました！',
     'gui.googleDriveSaveDialog.title': 'Googleドライブにコピーをほぞん',
     'gui.googleDriveSaveDialog.filenameLabel': 'なまえをつけてほぞん:',
     'gui.googleDriveSaveDialog.whereLabel': 'フォルダ:',
@@ -1614,10 +1606,21 @@ export default {
     'gui.googleDriveSaveDialog.cancel': 'キャンセル',
     'gui.googleDriveSaveDialog.reset': 'リセット',
     'gui.googleDriveSaveDialog.save': 'ほぞん',
-    'gui.googleDriveSaveDialog.filenameRequired': 'ふぁいるめいにゅうりょくしてください。',
     'gui.googleDriveSaveDialog.folderPickerTitle': 'Google ドライブでフォルダをせんたく',
-    'gui.googleDriveSaveDialog.folderPickerError':
-        'フォルダピッカーのひょうじにしっぱいしました。もういちどおためしください。',
+    'gui.googleDriveAlerts.notConfigured':
+        'Googleドライブが\u3000せっていされていないため、つかえません。かんりしゃに\u3000れんらくしてください。',
+    'gui.googleDriveAlerts.openFailed':
+        'Googleドライブを\u3000ひらけませんでした。ネットワークを\u3000たしかめて、もういちど\u3000ためしてください。',
+    'gui.googleDriveAlerts.downloadFailed':
+        'Googleドライブから\u3000さくひんを\u3000よみこめませんでした。ネットワークを\u3000たしかめて、もういちど\u3000よみこんでください。',
+    'gui.googleDriveAlerts.invalidFile':
+        'このファイルを\u3000さくひんとして\u3000よみこめませんでした。スモウルビーの\u3000さくひんの\u3000ファイル（.sb3）を\u3000えらんでください。',
+    'gui.googleDriveAlerts.saveFailed':
+        'Googleドライブに\u3000ほぞんできませんでした。ネットワークを\u3000たしかめて、もういちど\u3000ほぞんしてください。',
+    'gui.googleDriveAlerts.filenameRequired':
+        'ファイルめいが\u3000からなので、ほぞんできません。ファイルめいを\u3000にゅうりょくしてください。',
+    'gui.menuBar.cannotSwitchToV1':
+        'moduleや\u3000classを\u3000つかっているため、Rubyの\u3000バージョンを\u3000v1に\u3000きりかえられません。さきに、moduleと\u3000classの\u3000ていぎを\u3000すべて\u3000けしてください。',
     'gui.googleAuthError.adminPolicy':
         'このGoogleアカウントでは、がっこうのかんりしゃがスモウルビーをきょかしていません。がっこうのかんりしゃに、スモウルビーをきょかしてもらってください。',
     'gui.googleAuthError.popupBlocked':

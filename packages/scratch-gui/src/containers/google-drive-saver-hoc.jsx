@@ -2,47 +2,21 @@
 import bindAll from 'lodash.bindall';
 import PropTypes from 'prop-types';
 import React from 'react';
-import { defineMessages, injectIntl } from 'react-intl';
+import { injectIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import analytics from '../lib/analytics';
-import { alertGoogleAuthError, googleAuthErrorKind } from '../lib/google-auth-error';
+import { googleAuthErrorKind } from '../lib/google-auth-error';
+import { GOOGLE_DRIVE_ALERT, GOOGLE_DRIVE_SAVE_ALERT_IDS, googleDriveErrorAlertId } from '../lib/google-drive-alerts';
 import googleDriveAPI from '../lib/google-drive-api';
 import intlShape from '../lib/intlShape.js';
 import log from '../lib/log';
 import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
 import { getSaveTargetController } from '../lib/save-target';
+import { closeAlertsWithId, showAlertWithTimeout } from '../reducers/alerts';
 import { setGoogleDriveFile } from '../reducers/google-drive-file';
 import { closeFileMenu } from '../reducers/menus';
 import { setProjectUnchanged } from '../reducers/project-changed';
 import { projectTitleInitialState, setProjectTitle } from '../reducers/project-title';
-
-const messages = defineMessages({
-    uploadError: {
-        id: 'gui.googleDriveSaver.uploadError',
-        defaultMessage: 'Failed to upload project to Google Drive.',
-        description: 'An error that displays when a Google Drive project upload fails.',
-    },
-    authError: {
-        id: 'gui.googleDriveSaver.authError',
-        defaultMessage: 'Failed to authenticate with Google Drive. Please try again.',
-        description: 'An error that displays when Google Drive authentication fails.',
-    },
-    configError: {
-        id: 'gui.googleDriveSaver.configError',
-        defaultMessage: 'Google Drive is not configured. Please contact the administrator.',
-        description: 'An error that displays when Google Drive API is not configured.',
-    },
-    uploadSuccess: {
-        id: 'gui.googleDriveSaver.uploadSuccess',
-        defaultMessage: 'Project successfully uploaded to Google Drive!',
-        description: 'A message that displays when a project is successfully uploaded to Google Drive.',
-    },
-    updateError: {
-        id: 'gui.googleDriveSaver.updateError',
-        defaultMessage: 'Failed to save project to Google Drive.',
-        description: 'An error that displays when a Google Drive project update fails.',
-    },
-});
 
 /**
  * Higher Order Component to provide behavior for saving projects to Google Drive.
@@ -162,6 +136,15 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
         }
 
         /**
+         * Show the alert for a failed save.
+         * @param {*} error - The thrown value.
+         */
+        showSaveError(error) {
+            const alertId = googleDriveErrorAlertId(error, GOOGLE_DRIVE_ALERT.SAVE_FAILED);
+            if (alertId) this.props.onShowGoogleDriveAlert(alertId);
+        }
+
+        /**
          * Perform save to Google Drive and update UI
          * @param {string} fileId - Google Drive file ID
          * @param {string} fileName - File name
@@ -174,6 +157,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
 
             // Update existing file in Google Drive
             await googleDriveAPI.updateFile(fileId, fileName, content);
+            this.props.onCloseGoogleDriveSaveAlerts();
 
             // Mark project as unchanged after successful save, unless it was
             // changed while uploading (#3754)
@@ -239,7 +223,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
         handleStartSavingToGoogleDrive() {
             // Check if Google Drive is configured
             if (!googleDriveAPI.constructor.isConfigured()) {
-                alert(this.props.intl.formatMessage(messages.configError)); // eslint-disable-line no-alert
+                this.props.onShowGoogleDriveAlert(GOOGLE_DRIVE_ALERT.NOT_CONFIGURED);
                 log.warn('Google Drive API is not configured');
                 return;
             }
@@ -264,7 +248,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
 
             // Check if Google Drive is configured
             if (!googleDriveAPI.constructor.isConfigured()) {
-                alert(this.props.intl.formatMessage(messages.configError)); // eslint-disable-line no-alert
+                this.props.onShowGoogleDriveAlert(GOOGLE_DRIVE_ALERT.NOT_CONFIGURED);
                 log.warn('Google Drive API is not configured');
                 return;
             }
@@ -311,7 +295,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
                 if (googleAuthErrorKind(error)) {
                     if (isUserInitiated) {
                         this.setState({ saveDirectStatus: 'idle' });
-                        alertGoogleAuthError(this.props.intl, error);
+                        this.showSaveError(error);
                     } else {
                         this.setState({ saveDirectStatus: 'auth_error' });
                     }
@@ -339,23 +323,16 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
                             console.error('[GoogleDriveSaver] Re-authentication or retry save failed:', reAuthError);
                             log.error('Failed to re-authenticate or save:', reAuthError);
                             this.setState({ saveDirectStatus: 'idle' });
-                            if (alertGoogleAuthError(this.props.intl, reAuthError)) return;
-                            const errorMessage =
-                                reAuthError && reAuthError.message
-                                    ? reAuthError.message
-                                    : this.props.intl.formatMessage(messages.authError);
-                            alert(errorMessage); // eslint-disable-line no-alert
+                            this.showSaveError(reAuthError);
                         }
                     } else {
                         // Auto-save - don't show auth dialog, just set auth error status
                         this.setState({ saveDirectStatus: 'auth_error' });
                     }
                 } else {
-                    // Regular error - show alert and reset to idle
+                    // Regular error - show the alert and reset to idle
                     this.setState({ saveDirectStatus: 'idle' });
-                    const errorMessage =
-                        error && error.message ? error.message : this.props.intl.formatMessage(messages.updateError);
-                    alert(errorMessage); // eslint-disable-line no-alert
+                    this.showSaveError(error);
                 }
             }
         }
@@ -396,6 +373,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
 
                 // Upload to Google Drive
                 const response = await googleDriveAPI.uploadFile(filename, content, folderId);
+                this.props.onCloseGoogleDriveSaveAlerts();
 
                 // Another project loaded while uploading is not in the copy:
                 // connecting it to the copy would make the auto-save overwrite
@@ -438,13 +416,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
                 console.error('[GoogleDriveSaver] Upload failed:', error);
                 log.error('Failed to upload project to Google Drive:', error);
                 this.setState({ saveStatus: 'idle' }, this.resumeAutoSave);
-
-                if (alertGoogleAuthError(this.props.intl, error)) return;
-
-                // Show error message
-                const errorMessage =
-                    error && error.message ? error.message : this.props.intl.formatMessage(messages.uploadError);
-                alert(errorMessage); // eslint-disable-line no-alert
+                this.showSaveError(error);
             }
         }
 
@@ -453,6 +425,8 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
                 closeFileMenu: _closeFileMenuProp,
                 intl,
                 locale: _locale,
+                onCloseGoogleDriveSaveAlerts: _onCloseGoogleDriveSaveAlerts,
+                onShowGoogleDriveAlert: _onShowGoogleDriveAlert,
                 projectTitle: _projectTitle,
                 saveProjectSb3: _saveProjectSb3,
                 targetCodeToBlocks: _targetCodeToBlocks,
@@ -486,9 +460,11 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
         }),
         intl: intlShape.isRequired,
         locale: PropTypes.string,
+        onCloseGoogleDriveSaveAlerts: PropTypes.func,
         onSetGoogleDriveFile: PropTypes.func,
         onSetProjectTitle: PropTypes.func,
         onSetProjectUnchanged: PropTypes.func,
+        onShowGoogleDriveAlert: PropTypes.func,
         projectChanged: PropTypes.bool,
         projectTitle: PropTypes.string,
         saveProjectSb3: PropTypes.func,
@@ -509,12 +485,15 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
 
     const mapDispatchToProps = (dispatch) => ({
         closeFileMenu: () => dispatch(closeFileMenu()),
+        onCloseGoogleDriveSaveAlerts: () =>
+            GOOGLE_DRIVE_SAVE_ALERT_IDS.forEach((id) => dispatch(closeAlertsWithId(id))),
         onSetGoogleDriveFile: (fileId, fileName, folderId) =>
             dispatch(setGoogleDriveFile(fileId, fileName, folderId)),
         // === Smalruby: Start of sync project title on copy save ===
         onSetProjectTitle: (title) => dispatch(setProjectTitle(title)),
         // === Smalruby: End of sync project title on copy save ===
         onSetProjectUnchanged: () => dispatch(setProjectUnchanged()),
+        onShowGoogleDriveAlert: (alertId) => showAlertWithTimeout(dispatch, alertId),
     });
 
     return RubyToBlocksConverterHOC(

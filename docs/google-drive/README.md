@@ -59,6 +59,7 @@ Smalruby のプロジェクト (.sb3 / Ruby スクリプト) を **ユーザー�
 - `packages/scratch-gui/src/lib/google-drive-api.js` — Drive API クライアント
 - `packages/scratch-gui/src/lib/google-script-loader.js` — Google API JS の動的ロード
 - `packages/scratch-gui/src/lib/google-auth-error.js` — Google のログインのエラーの見分けと知らせの文
+- `packages/scratch-gui/src/lib/google-drive-alerts.js` — 読み込み・保存の失敗のアラートの id と文、エラーからアラートを選ぶ関数
 - `packages/scratch-gui/src/lib/google-classroom-auth.js` — Google アカウント認証（Classroom 機能と共有）
 
 #### Redux 状態管理
@@ -103,9 +104,32 @@ Smalruby のプロジェクト (.sb3 / Ruby スクリプト) を **ユーザー�
 - Picker には **`setAppId`** でプロジェクト番号（OAuth のクライアント ID の頭の数字）を渡す。`drive.file` では、
   スモウルビー以外で作った .sb3 やフォルダを Picker で選んだときに、読み書きできるようにするため。
 
+### 失敗の知らせ
+
+読み込み・保存の失敗は、ブラウザの `alert` ではなく、画面の上のアラート（注意・オレンジ）で出す
+（`src/lib/google-drive-alerts.js`・`src/lib/alerts/index.jsx`。形は [`../design-system/components/alerts.md`](../design-system/components/alerts.md)）。
+
+![保存できなかったときのアラート](screenshots/0101-save-failed-alert-1300x600.png)
+
+| アラートの id | いつ |
+|---|---|
+| `googleDriveNotConfigured` | Google の設定（`.env` のキー）が無い |
+| `googleDriveOpenFailed` | ファイル・フォルダを選ぶ画面を開けない |
+| `googleDriveDownloadFailed` | 選んだファイルをダウンロードできない |
+| `googleDriveInvalidFile` | `.sb3` でないファイルを選んだ・作品として読み込めない |
+| `googleDriveSaveFailed` | 保存（自動保存も）ができない |
+| `googleDriveFilenameRequired` | 「Googleドライブにコピーを保存」でファイル名が空 |
+
+- 文は「何が起きたか → どうすればよいか」。Google やブラウザの英語のエラーの文は画面に出さず、コンソールとログにだけ残す。
+- 読む前に消えないよう、時間では消さない（閉じるボタンで閉じる）。新しい知らせは前のものと置きかわる。
+  保存できたら保存とログインの知らせを、読み込めたら Google ドライブの知らせをすべて閉じる。
+- スマホでは、ダイアログを開いたまま出る知らせがダイアログの下に隠れないよう、アラートをモーダルの上に出す（`$z-index-mobile-alerts`）。
+
+![スマホで、ダイアログの上に出るアラート](screenshots/0102-open-failed-alert-844x390.png)
+
 ### ログインのエラーの知らせ
 
-Google のエラーの種類で、知らせ（alert）の文を変える（`src/lib/google-auth-error.js`）。
+Google のエラーの種類で、アラートの文を変える（`src/lib/google-auth-error.js`。id は `googleAuthAdminPolicy`・`googleAuthPopupBlocked`・`googleAuthOther`）。
 
 | Google のエラー | 知らせ |
 |---|---|

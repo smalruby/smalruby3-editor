@@ -26,6 +26,13 @@ export const GOOGLE_AUTH_ERROR_KIND = {
     OTHER: 'other',
 };
 
+/** The editor alert for each kind. The kinds that are not here show nothing. */
+export const GOOGLE_AUTH_ALERT = {
+    [GOOGLE_AUTH_ERROR_KIND.ADMIN_POLICY]: 'googleAuthAdminPolicy',
+    [GOOGLE_AUTH_ERROR_KIND.POPUP_BLOCKED]: 'googleAuthPopupBlocked',
+    [GOOGLE_AUTH_ERROR_KIND.OTHER]: 'googleAuthOther',
+};
+
 const KIND_BY_CODE = {
     admin_policy_enforced: GOOGLE_AUTH_ERROR_KIND.ADMIN_POLICY,
     access_denied: GOOGLE_AUTH_ERROR_KIND.DENIED,
@@ -33,7 +40,7 @@ const KIND_BY_CODE = {
     popup_failed_to_open: GOOGLE_AUTH_ERROR_KIND.POPUP_BLOCKED,
 };
 
-const messages = defineMessages({
+export const googleAuthErrorMessages = defineMessages({
     adminPolicy: {
         id: 'gui.googleAuthError.adminPolicy',
         defaultMessage:
@@ -97,26 +104,23 @@ export const googleAuthErrorMessage = (intl, error) => {
         case GOOGLE_AUTH_ERROR_KIND.CLOSED:
             return '';
         case GOOGLE_AUTH_ERROR_KIND.ADMIN_POLICY:
-            return intl.formatMessage(messages.adminPolicy);
+            return intl.formatMessage(googleAuthErrorMessages.adminPolicy);
         case GOOGLE_AUTH_ERROR_KIND.POPUP_BLOCKED:
-            return intl.formatMessage(messages.popupBlocked);
+            return intl.formatMessage(googleAuthErrorMessages.popupBlocked);
         default:
-            return intl.formatMessage(messages.other, { url: GOOGLE_CONNECTIONS_URL });
+            return intl.formatMessage(googleAuthErrorMessages.other, { url: GOOGLE_CONNECTIONS_URL });
     }
 };
 
 /**
- * Alert the message for a Google sign-in failure.
- * @param {object} intl - react-intl intl object.
+ * The editor alert for a Google sign-in failure (registered in lib/alerts/index.jsx).
  * @param {*} error - Value thrown while getting a Google access token.
- * @returns {boolean} True when the error was a Google sign-in failure (and was
- *   alerted, or quietly dropped); false to let the caller handle it.
+ * @returns {?string} The alert id; '' when nothing should be shown (the user
+ *   did not allow access or closed the popup); null when the error did not come
+ *   from the Google sign-in.
  */
-export const alertGoogleAuthError = (intl, error) => {
-    const message = googleAuthErrorMessage(intl, error);
-    if (message === null) return false;
-    if (message) {
-        alert(message); // eslint-disable-line no-alert
-    }
-    return true;
+export const googleAuthErrorAlertId = (error) => {
+    const kind = googleAuthErrorKind(error);
+    if (kind === null) return null;
+    return GOOGLE_AUTH_ALERT[kind] || '';
 };

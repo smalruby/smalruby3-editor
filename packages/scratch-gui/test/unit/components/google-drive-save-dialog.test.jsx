@@ -5,9 +5,11 @@
  * folder picked there reaches a dialog that is gone and nothing is saved (#3779).
  */
 import '@testing-library/jest-dom';
-import { fireEvent, render } from '@testing-library/react';
+import { fireEvent, render, waitFor } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
+import { Provider } from 'react-redux';
+import configureStore from 'redux-mock-store';
 import GoogleDriveSaveDialog from '../../../src/components/google-drive-save-dialog/google-drive-save-dialog.jsx';
 import googleDriveAPI from '../../../src/lib/google-drive-api';
 
@@ -26,19 +28,29 @@ jest.mock('../../../src/containers/modal.jsx', () => {
 });
 
 const renderDialog = (props = {}) => {
-    const all = { defaultFilename: 'a', isVisible: true, locale: 'en', onCancel: jest.fn(), onSave: jest.fn(), ...props };
-    const view = render(
-        <IntlProvider locale="en">
-            <GoogleDriveSaveDialog {...all} />
-        </IntlProvider>,
-    );
-    const rerender = (next) =>
-        view.rerender(
+    const all = {
+        defaultFilename: 'a',
+        isVisible: true,
+        locale: 'en',
+        onCancel: jest.fn(),
+        onSave: jest.fn(),
+        ...props,
+    };
+    const store = configureStore()({});
+    const element = (next) => (
+        <Provider store={store}>
             <IntlProvider locale="en">
                 <GoogleDriveSaveDialog {...all} {...next} />
-            </IntlProvider>,
-        );
-    return { ...view, rerender };
+            </IntlProvider>
+        </Provider>
+    );
+    const view = render(element());
+    const shownAlertIds = () =>
+        store
+            .getActions()
+            .filter((a) => a.type === 'scratch-gui/alerts/SHOW_ALERT')
+            .map((a) => a.alertId);
+    return { ...view, props: all, rerender: (next) => view.rerender(element(next)), shownAlertIds };
 };
 
 describe('GoogleDriveSaveDialog: the folder picker closes with the dialog (#3779)', () => {
@@ -70,5 +82,45 @@ describe('GoogleDriveSaveDialog: the folder picker closes with the dialog (#3779
         const { rerender } = renderDialog();
         rerender({ defaultFilename: 'b' });
         expect(googleDriveAPI.closeFolderPicker).not.toHaveBeenCalled();
+    });
+});
+
+describe('GoogleDriveSaveDialog: failures are shown as editor alerts (#3120)', () => {
+    const selectFolder = (container) =>
+        fireEvent.change(container.querySelector('#location'), { target: { value: 'select-folder' } });
+
+    beforeEach(() => {
+        googleDriveAPI.showFolderPicker.mockClear();
+    });
+
+    test('asks for a file name when it is empty, and does not save', () => {
+        const { getByText, props, shownAlertIds } = renderDialog({ defaultFilename: ' ' });
+        fireEvent.click(getByText('Save'));
+        expect(shownAlertIds()).toEqual(['googleDriveFilenameRequired']);
+        expect(props.onSave).not.toHaveBeenCalled();
+    });
+
+    test('tells that Google Drive could not be opened when the folder picker fails', async () => {
+        googleDriveAPI.showFolderPicker.mockRejectedValueOnce(new Error('Failed to fetch'));
+        const { container, shownAlertIds } = renderDialog();
+        selectFolder(container);
+        await waitFor(() => expect(shownAlertIds()).toEqual(['googleDriveOpenFailed']));
+        expect(container.querySelector('#location').value).toBe('my-drive');
+    });
+
+    test('tells what to do about a Google sign-in error', async () => {
+        googleDriveAPI.showFolderPicker.mockRejectedValueOnce(
+            Object.assign(new Error('x'), { googleAuthError: 'popup_failed_to_open' }),
+        );
+        const { container, shownAlertIds } = renderDialog();
+        selectFolder(container);
+        await waitFor(() => expect(shownAlertIds()).toEqual(['googleAuthPopupBlocked']));
+    });
+
+    test('tells about an error reported by the folder picker', () => {
+        const { container, shownAlertIds } = renderDialog();
+        selectFolder(container);
+        googleDriveAPI.showFolderPicker.mock.calls[0][0]({ error: 'boom' });
+        expect(shownAlertIds()).toEqual(['googleDriveOpenFailed']);
     });
 });

@@ -4,13 +4,14 @@ import PropTypes from 'prop-types';
 import React from 'react';
 import { defineMessages, injectIntl } from 'react-intl';
 import { connect } from 'react-redux';
-import { alertGoogleAuthError } from '../lib/google-auth-error';
+import { GOOGLE_DRIVE_ALERT, GOOGLE_DRIVE_ALERT_IDS, googleDriveErrorAlertId } from '../lib/google-drive-alerts';
 import googleDriveAPI from '../lib/google-drive-api';
 import intlShape from '../lib/intlShape.js';
 import log from '../lib/log';
-import { loadProjectWithChecks } from '../lib/project-loader-utils';
+import { loadProjectWithChecks, meshV1MigrationAlert } from '../lib/project-loader-utils';
 import { enterStuduinoGuard } from '../lib/studuino-lesson-guard';
 import { askStuduinoLoad, confirmStuduinoProjectLoad } from '../lib/studuino-load-guard';
+import { closeAlertsWithId, showAlertWithTimeout } from '../reducers/alerts';
 import { setGoogleDriveFile } from '../reducers/google-drive-file';
 import { closeFileMenu } from '../reducers/menus';
 import { openLoadingProject, closeLoadingProject } from '../reducers/modals';
@@ -19,21 +20,6 @@ import { LoadingStates, onLoadedProject } from '../reducers/project-state';
 import { setProjectTitle } from '../reducers/project-title';
 
 const messages = defineMessages({
-    loadError: {
-        id: 'gui.googleDriveLoader.loadError',
-        defaultMessage: 'Failed to load project from Google Drive.',
-        description: 'An error that displays when a Google Drive project file fails to load.',
-    },
-    authError: {
-        id: 'gui.googleDriveLoader.authError',
-        defaultMessage: 'Failed to authenticate with Google Drive. Please try again.',
-        description: 'An error that displays when Google Drive authentication fails.',
-    },
-    configError: {
-        id: 'gui.googleDriveLoader.configError',
-        defaultMessage: 'Google Drive is not configured. Please contact the administrator.',
-        description: 'An error that displays when Google Drive API is not configured.',
-    },
     pickerTitle: {
         id: 'gui.googleDriveLoader.pickerTitle',
         defaultMessage: 'Select a Scratch 3.0 project (.sb3) from Google Drive',
@@ -88,7 +74,7 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
         handleStartSelectingGoogleDrive() {
             // Check if Google Drive is configured
             if (!googleDriveAPI.constructor.isConfigured()) {
-                alert(this.props.intl.formatMessage(messages.configError)); // eslint-disable-line no-alert
+                this.props.onShowGoogleDriveAlert(GOOGLE_DRIVE_ALERT.NOT_CONFIGURED);
                 log.warn('Google Drive API is not configured');
                 return;
             }
@@ -103,8 +89,8 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
             // Don't show loading modal yet - wait until user selects a file
             googleDriveAPI.showPicker(this.handlePickerCallback, this.props.locale, title).catch((error) => {
                 log.error('Failed to show Google Picker:', error);
-                if (alertGoogleAuthError(this.props.intl, error)) return;
-                alert(this.props.intl.formatMessage(messages.authError)); // eslint-disable-line no-alert
+                const alertId = googleDriveErrorAlertId(error, GOOGLE_DRIVE_ALERT.OPEN_FAILED);
+                if (alertId) this.props.onShowGoogleDriveAlert(alertId);
             });
         }
 
@@ -123,7 +109,9 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
                 // Error occurred
                 log.error('Google Drive picker error:', result.error);
                 this.props.onCloseLoadingProject();
-                alert(result.error); // eslint-disable-line no-alert
+                this.props.onShowGoogleDriveAlert(
+                    result.invalidFile ? GOOGLE_DRIVE_ALERT.INVALID_FILE : GOOGLE_DRIVE_ALERT.DOWNLOAD_FAILED,
+                );
                 return;
             }
 
@@ -189,8 +177,9 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
          * @param {Uint8Array} content - Project file content
          */
         loadDownloadedProject(fileId, fileName, content) {
-            loadProjectWithChecks(this.props.vm, this.props.intl, content)
+            loadProjectWithChecks(this.props.vm, this.props.onMeshV1Checked, content)
                 .then(() => {
+                    this.props.onCloseGoogleDriveAlerts();
                     // Store Google Drive file metadata for direct save functionality
                     this.props.onSetGoogleDriveFile(fileId, fileName, null);
                     // Mark project as unchanged after loading from Google Drive
@@ -207,7 +196,7 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
                     });
                     log.error('Failed to load project from Google Drive:', error);
                     this.props.onCloseLoadingProject();
-                    alert(this.props.intl.formatMessage(messages.loadError)); // eslint-disable-line no-alert
+                    this.props.onShowGoogleDriveAlert(GOOGLE_DRIVE_ALERT.INVALID_FILE);
                 });
         }
 
@@ -226,11 +215,14 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
                 intl,
                 loadingState: _loadingState,
                 locale: _locale,
+                onCloseGoogleDriveAlerts: _onCloseGoogleDriveAlerts,
                 onCloseLoadingProject: _onCloseLoadingProject,
                 onLoadingFinished: _onLoadingFinished,
                 onAskStuduinoLoad: _onAskStuduinoLoad,
                 onLoadingStarted: _onLoadingStarted,
+                onMeshV1Checked: _onMeshV1Checked,
                 onSetProjectTitle: _onSetProjectTitle,
+                onShowGoogleDriveAlert: _onShowGoogleDriveAlert,
                 openUrlLoaderModal: _openUrlLoaderModal,
                 projectTitle: _projectTitle,
                 studuinoLessonCourseId: _studuinoLessonCourseId,
@@ -254,12 +246,15 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
         loadingState: PropTypes.oneOf(LoadingStates),
         locale: PropTypes.string,
         onAskStuduinoLoad: PropTypes.func,
+        onCloseGoogleDriveAlerts: PropTypes.func,
         onCloseLoadingProject: PropTypes.func,
         onLoadingFinished: PropTypes.func,
         onLoadingStarted: PropTypes.func,
+        onMeshV1Checked: PropTypes.func,
         onSetGoogleDriveFile: PropTypes.func,
         onSetProjectTitle: PropTypes.func,
         onSetProjectUnchanged: PropTypes.func,
+        onShowGoogleDriveAlert: PropTypes.func,
         openUrlLoaderModal: PropTypes.func,
         projectTitle: PropTypes.string,
         // 開いている通常モード専用のコースの id（#3111。無ければ null）
@@ -282,16 +277,19 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
     const mapDispatchToProps = (dispatch) => ({
         closeFileMenu: () => dispatch(closeFileMenu()),
         onAskStuduinoLoad: (guard) => askStuduinoLoad(dispatch, guard),
+        onCloseGoogleDriveAlerts: () => GOOGLE_DRIVE_ALERT_IDS.forEach((id) => dispatch(closeAlertsWithId(id))),
         onCloseLoadingProject: () => dispatch(closeLoadingProject()),
         onLoadingFinished: (loadingState, success) => {
             dispatch(onLoadedProject(loadingState, false, success));
             dispatch(closeLoadingProject());
         },
         onLoadingStarted: () => dispatch(openLoadingProject()),
+        onMeshV1Checked: (hasMeshV1) => dispatch(meshV1MigrationAlert(hasMeshV1)),
         onSetGoogleDriveFile: (fileId, fileName, folderId) =>
             dispatch(setGoogleDriveFile(fileId, fileName, folderId)),
         onSetProjectTitle: (title) => dispatch(setProjectTitle(title)),
         onSetProjectUnchanged: () => dispatch(setProjectUnchanged()),
+        onShowGoogleDriveAlert: (alertId) => showAlertWithTimeout(dispatch, alertId),
     });
 
     return injectIntl(connect(mapStateToProps, mapDispatchToProps)(GoogleDriveLoaderComponent));

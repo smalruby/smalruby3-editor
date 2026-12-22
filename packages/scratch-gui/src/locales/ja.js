@@ -1456,7 +1456,7 @@ export default {
     'gui.sharedMessages.replaceProjectWarning': '現在のプロジェクトの内容を置き換えますか？',
     'gui.sharedMessages.loadFromComputerTitle': 'コンピューターから読み込む',
     'gui.sharedMessages.meshV1AutoMigrated':
-        '従来のメッシュ拡張機能のサービスは終了しました。プロジェクト内のブロックを新しいメッシュ拡張機能に自動で置き換えました。動作を確認してください。',
+        '従来のメッシュのサービスは終了したため、作品の中のメッシュのブロックを新しいものに置き換えました。動作を確かめてください。',
     'gui.sharedMessages.meshV1BackpackAutoMigrated':
         'バックパックの中の従来のメッシュブロックを{count}件、新しいメッシュブロックに自動で置き換えました。',
     'gui.menuBar.loadFromGoogleDrive': 'Google ドライブから読み込む',
@@ -1554,14 +1554,7 @@ export default {
     'gui.koshienMockPanel.itemSnake': '蛇',
     'gui.koshienMockPanel.itemTrap': 'トラバサミ',
     'gui.koshienMockPanel.itemBomb': '爆弾',
-    'gui.googleDriveLoader.loadError': 'Google ドライブからプロジェクトの読み込みに失敗しました。',
-    'gui.googleDriveLoader.authError': 'Google ドライブの認証に失敗しました。もう一度お試しください。',
-    'gui.googleDriveLoader.configError': 'Google ドライブが設定されていません。管理者に連絡してください。',
     'gui.googleDriveLoader.pickerTitle': 'Google ドライブから Scratch 3.0 プロジェクト (.sb3) を選択',
-    'gui.googleDriveSaver.uploadError': 'Google ドライブへのプロジェクトのアップロードに失敗しました。',
-    'gui.googleDriveSaver.authError': 'Google ドライブの認証に失敗しました。もう一度お試しください。',
-    'gui.googleDriveSaver.configError': 'Google ドライブが設定されていません。管理者に連絡してください。',
-    'gui.googleDriveSaver.uploadSuccess': 'プロジェクトを Google ドライブに正常にアップロードしました！',
     'gui.googleDriveSaveDialog.title': 'Googleドライブにコピーを保存',
     'gui.googleDriveSaveDialog.filenameLabel': '名前を付けて保存:',
     'gui.googleDriveSaveDialog.whereLabel': 'フォルダ:',
@@ -1571,9 +1564,20 @@ export default {
     'gui.googleDriveSaveDialog.cancel': 'キャンセル',
     'gui.googleDriveSaveDialog.reset': 'リセット',
     'gui.googleDriveSaveDialog.save': '保存',
-    'gui.googleDriveSaveDialog.filenameRequired': 'ファイル名を入力してください。',
     'gui.googleDriveSaveDialog.folderPickerTitle': 'Google ドライブでフォルダを選択',
-    'gui.googleDriveSaveDialog.folderPickerError': 'フォルダピッカーの表示に失敗しました。もう一度お試しください。',
+    'gui.googleDriveAlerts.notConfigured':
+        'Googleドライブが設定されていないため、使えません。管理者に連絡してください。',
+    'gui.googleDriveAlerts.openFailed':
+        'Googleドライブを開けませんでした。ネットワークを確かめて、もう一度ためしてください。',
+    'gui.googleDriveAlerts.downloadFailed':
+        'Googleドライブから作品を読み込めませんでした。ネットワークを確かめて、もう一度読み込んでください。',
+    'gui.googleDriveAlerts.invalidFile':
+        'このファイルを作品として読み込めませんでした。スモウルビーの作品のファイル（.sb3）を選んでください。',
+    'gui.googleDriveAlerts.saveFailed':
+        'Googleドライブに保存できませんでした。ネットワークを確かめて、もう一度保存してください。',
+    'gui.googleDriveAlerts.filenameRequired': 'ファイル名が空なので、保存できません。ファイル名を入力してください。',
+    'gui.menuBar.cannotSwitchToV1':
+        'moduleやclassを使っているため、Rubyのバージョンをv1に切り替えられません。先に、moduleとclassの定義をすべて消してください。',
     'gui.googleAuthError.adminPolicy':
         'このGoogleアカウントでは、学校の管理者がスモウルビーを許可していません。学校の管理者に、スモウルビーを許可してもらってください。',
     'gui.googleAuthError.popupBlocked':

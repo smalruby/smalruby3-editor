@@ -228,6 +228,11 @@ Smalruby Ruby は 2 つのバージョンが共存：
 - メニューバー「ファイル」→ 設定
 - localStorage `smalruby:rubyVersion`
 
+`module` / `class` を使っている作品では v1 に切り替えられない。設定のメニュー（スマホはドロワー）で v1 を選ぶと、
+メニューを閉じて、画面の上に注意のアラート（`cannotSwitchToV1`・10 秒）を出す。
+
+![v1 に切り替えられないときのアラート](screenshots/0105-cannot-switch-to-v1-alert-1300x600.png)
+
 v1 コード自動検出 (`v1-detection.js`) があり、v1 構文を含むプロジェクトを開くとプロンプトが表示される。
 
 ## 設定・データ永続化

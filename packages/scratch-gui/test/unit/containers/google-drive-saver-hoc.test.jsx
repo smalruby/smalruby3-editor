@@ -29,6 +29,17 @@ jest.mock('../../../src/lib/ruby-to-blocks-converter-hoc.jsx', () => (Component)
 
 const googleDriveAPI = require('../../../src/lib/google-drive-api').default;
 
+/**
+ * The ids of the editor alerts shown so far.
+ * @param {object} mockedStore The redux-mock-store store.
+ * @returns {string[]} The alert ids, in order.
+ */
+const shownAlertIds = (mockedStore) =>
+    mockedStore
+        .getActions()
+        .filter((a) => a.type === 'scratch-gui/alerts/SHOW_ALERT')
+        .map((a) => a.alertId);
+
 describe('GoogleDriveSaverHOC', () => {
     const mockStore = configureStore();
     let store;
@@ -137,7 +148,6 @@ describe('GoogleDriveSaverHOC', () => {
 
     test('should not mark the project unchanged when saving a copy fails', async () => {
         googleDriveAPI.uploadFile.mockRejectedValueOnce(new Error('network'));
-        const alertSpy = jest.spyOn(window, 'alert').mockImplementation(() => {});
 
         let capturedOnSaveToGoogleDrive;
         const Component = (props) => {
@@ -158,7 +168,8 @@ describe('GoogleDriveSaverHOC', () => {
         );
 
         await capturedOnSaveToGoogleDrive('copy.sb3', null);
-        alertSpy.mockRestore();
+
+        expect(shownAlertIds(store)).toEqual(['googleDriveSaveFailed']);
 
         const unchangedAction = store
             .getActions()
@@ -300,8 +311,6 @@ describe('GoogleDriveSaverHOC', () => {
         expect(googleDriveAPI.updateFile).toHaveBeenCalledTimes(2);
     });
     describe('Google sign-in errors (#3456)', () => {
-        let alertSpy;
-
         const renderSaver = (googleDriveFile) => {
             store = mockStore({
                 scratchGui: {
@@ -340,11 +349,6 @@ describe('GoogleDriveSaverHOC', () => {
 
         beforeEach(() => {
             jest.clearAllMocks();
-            alertSpy = jest.spyOn(window, 'alert').mockImplementation(() => {});
-        });
-
-        afterEach(() => {
-            alertSpy.mockRestore();
         });
 
         test('points to the Google account connections page when saving a copy fails with invalid_request', async () => {
@@ -353,8 +357,7 @@ describe('GoogleDriveSaverHOC', () => {
 
             await props.onSaveToGoogleDrive('a.sb3', null);
 
-            expect(alertSpy).toHaveBeenCalledTimes(1);
-            expect(alertSpy.mock.calls[0][0]).toContain('https://myaccount.google.com/connections');
+            expect(shownAlertIds(store)).toEqual(['googleAuthOther']);
         });
 
         test('stays quiet when the user did not allow access', async () => {
@@ -363,7 +366,7 @@ describe('GoogleDriveSaverHOC', () => {
 
             await props.onSaveToGoogleDrive('a.sb3', null);
 
-            expect(alertSpy).not.toHaveBeenCalled();
+            expect(shownAlertIds(store)).toEqual([]);
         });
 
         test('does not ask for a token again when the sign-in itself failed on save', async () => {
@@ -378,8 +381,44 @@ describe('GoogleDriveSaverHOC', () => {
             await props.onSaveDirectlyToGoogleDrive(true);
 
             expect(googleDriveAPI.requestAccessToken).not.toHaveBeenCalled();
-            expect(alertSpy).toHaveBeenCalledTimes(1);
-            expect(alertSpy.mock.calls[0][0]).toMatch(/administrator/);
+            expect(shownAlertIds(store)).toEqual(['googleAuthAdminPolicy']);
+        });
+
+        const existingFile = {
+            fileId: 'existing-file-id',
+            fileName: 'test.sb3',
+            folderId: null,
+            isGoogleDriveFile: true,
+        };
+
+        test('shows the save alert when saving directly fails for another reason', async () => {
+            googleDriveAPI.updateFile.mockRejectedValueOnce(new Error('Failed to fetch'));
+
+            await renderSaver(existingFile).onSaveDirectlyToGoogleDrive(true);
+
+            expect(shownAlertIds(store)).toEqual(['googleDriveSaveFailed']);
+        });
+
+        test('shows the save alert when saving still fails after signing in again', async () => {
+            const unauthorized = Object.assign(new Error('expired'), { status: 401 });
+            googleDriveAPI.updateFile.mockRejectedValueOnce(unauthorized).mockRejectedValueOnce(new Error('boom'));
+            googleDriveAPI.requestAccessToken.mockResolvedValueOnce('token');
+
+            await renderSaver(existingFile).onSaveDirectlyToGoogleDrive(true);
+
+            expect(shownAlertIds(store)).toEqual(['googleDriveSaveFailed']);
+        });
+
+        test('closes the earlier save alert when a save succeeds', async () => {
+            googleDriveAPI.updateFile.mockResolvedValueOnce({});
+
+            await renderSaver(existingFile).onSaveDirectlyToGoogleDrive(true);
+
+            expect(shownAlertIds(store)).toEqual([]);
+            expect(store.getActions()).toContainEqual({
+                type: 'scratch-gui/alerts/CLOSE_ALERTS_WITH_ID',
+                alertId: 'googleDriveSaveFailed',
+            });
         });
     });
     // #3754: a change made while the upload runs is not in the saved data.
