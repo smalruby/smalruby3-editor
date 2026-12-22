@@ -459,6 +459,46 @@ describe('useStudentSubmit — アップロードのあとで確定する (#2855
         expect(hookDeps.setPhase).not.toHaveBeenCalledWith('student-submit-done');
     });
 
+    describe('どちらの画面のメニューで案内するかは、表示モードの設定にも従う (#4630)', () => {
+        const originalMatchMedia = window.matchMedia;
+        const narrow = (matches) => {
+            window.matchMedia = jest.fn().mockImplementation((query) => ({ matches, media: query }));
+        };
+        const uploadFails = () =>
+            mockUpload.mockRejectedValueOnce(
+                Object.assign(new Error('Upload failed: 503'), { isUploadError: true, uploadStatus: 503 }),
+            );
+        const message = async () => {
+            const hook = setup([target('t0', 'ねこ')]);
+            await submit(hook);
+            return hookDeps.showError.mock.calls[0][0];
+        };
+        afterEach(() => {
+            window.localStorage.clear();
+            window.matchMedia = originalMatchMedia;
+        });
+
+        test('自動: 狭い画面ならスマホの画面のメニュー', async () => {
+            narrow(true);
+            uploadFails();
+            expect(await message()).toContain('[File] → [Save As...]');
+        });
+
+        test('PC モードに固定: 狭い画面でも PC の画面のメニュー', async () => {
+            window.localStorage.setItem('smalruby:displayMode', 'desktop');
+            narrow(true);
+            uploadFails();
+            expect(await message()).toContain('[File] → [Save to your computer]');
+        });
+
+        test('スマホモードに固定: 広い画面でもスマホの画面のメニュー', async () => {
+            window.localStorage.setItem('smalruby:displayMode', 'mobile');
+            narrow(false);
+            uploadFails();
+            expect(await message()).toContain('[File] → [Save As...]');
+        });
+    });
+
     test('確定に失敗したらエラーにし、「提出済み」にしない', async () => {
         const err = new Error('The project file has not been uploaded');
         err.status = 409;

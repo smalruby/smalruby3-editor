@@ -2,8 +2,8 @@ import React from 'react';
 import MobileGui from '../components/mobile-gui/mobile-gui.jsx';
 import { ClassroomTeacherModalAboveGui } from '../containers/classroom-teacher-modal-host.jsx';
 import GUI from '../containers/gui.jsx';
-import { DISPLAY_MODE_DESKTOP, DISPLAY_MODE_MOBILE } from './settings/display-mode/index.js';
 import useDisplayMode from './use-display-mode.js';
+import { isMobileGuiShown } from './use-is-mobile-gui.js';
 import useIsNarrowScreen from './use-is-narrow-screen.js';
 
 /**
@@ -24,14 +24,8 @@ const ResponsiveGui = (props) => {
     const isNarrow = useIsNarrowScreen();
     const displayMode = useDisplayMode();
 
-    let isMobile;
-    if (displayMode === DISPLAY_MODE_DESKTOP) {
-        isMobile = false;
-    } else if (displayMode === DISPLAY_MODE_MOBILE) {
-        isMobile = true;
-    } else {
-        isMobile = isNarrow;
-    }
+    // The same rule as the sentences that name the menu of the phone screen (#4630).
+    const isMobile = isMobileGuiShown(displayMode, isNarrow);
 
     return (
         <ClassroomTeacherModalAboveGui>
