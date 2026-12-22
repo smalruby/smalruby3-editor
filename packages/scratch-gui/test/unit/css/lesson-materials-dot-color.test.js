@@ -5,6 +5,7 @@
 // 値の決まりは docs/design-system/components/carousel.md の「1 行の小さなカルーセル」。
 import fs from 'fs';
 import path from 'path';
+import { contrastRatio, relativeLuminance } from '../helpers/color-contrast.js';
 
 const css = fs.readFileSync(
     path.resolve(__dirname, '../../../src/components/lesson-materials/lesson-materials.css'),
@@ -23,15 +24,9 @@ const rgbOf = (name) => {
     });
 };
 
-const luminance = (name) =>
-    rgbOf(name)
-        .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
-        .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+const luminance = (name) => relativeLuminance(rgbOf(name));
 
-const contrast = (a, b) => {
-    const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-    return (light + 0.05) / (dark + 0.05);
-};
+const contrast = (a, b) => contrastRatio(rgbOf(a), rgbOf(b));
 
 describe('the dots of the related materials (#3289)', () => {
     // WCAG 2.2 の 1.4.11（文字でない部品の明暗比）
