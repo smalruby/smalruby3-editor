@@ -121,6 +121,16 @@ describe('ConfirmDialogHost (#3118)', () => {
         await expect(second).resolves.toBe(true);
     });
 
+    test('puts the focus on the button that changes nothing again when another question replaces the first one', async () => {
+        renderHost();
+        ask();
+        await flushFocus();
+        screen.getByTestId('confirm-dialog-confirm').focus();
+        ask({ ...QUESTION, title: { id: 'test.second', defaultMessage: 'Second' } });
+        await flushFocus();
+        expect(screen.getByTestId('confirm-dialog-cancel')).toHaveFocus();
+    });
+
     test('answers false when the screen goes away, and when there is no screen to ask on', async () => {
         const { unmount } = renderHost();
         const answer = ask();

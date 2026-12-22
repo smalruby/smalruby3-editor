@@ -9,6 +9,8 @@ const ConfirmDialogHost = () => {
     const [question, setQuestion] = useState(null);
     const resolveRef = useRef(null);
     const returnFocusRef = useRef(null);
+    // 問いごとにモーダルを作り直す（次の問いに差しかわっても、最初のフォーカスを「やめる」に置くため）
+    const questionCountRef = useRef(0);
 
     const answer = useCallback((value) => {
         const resolve = resolveRef.current;
@@ -32,6 +34,7 @@ const ConfirmDialogHost = () => {
                     if (resolveRef.current) resolveRef.current(false);
                     else returnFocusRef.current = document.activeElement;
                     resolveRef.current = resolve;
+                    questionCountRef.current += 1;
                     setQuestion(next);
                 }),
         );
@@ -46,7 +49,14 @@ const ConfirmDialogHost = () => {
     const handleConfirm = useCallback(() => answer(true), [answer]);
 
     if (!question) return null;
-    return <ConfirmDialog {...question} onCancel={handleCancel} onConfirm={handleConfirm} />;
+    return (
+        <ConfirmDialog
+            {...question}
+            key={questionCountRef.current}
+            onCancel={handleCancel}
+            onConfirm={handleConfirm}
+        />
+    );
 };
 
 export default ConfirmDialogHost;
