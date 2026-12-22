@@ -125,6 +125,20 @@ const STYLE = `
         }
         .layout { display: grid; gap: 1rem; }
         .others-label { font-weight: bold; margin: 0 0 var(--space); }
+        /* レッスンを開くリンク（副ボタンの形）と、スマホで開いたときの添え書き */
+        .lesson { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin: 0 0 1rem; }
+        .lesson a {
+            background: var(--ui-white);
+            border: 1px solid var(--ui-black-transparent);
+            border-radius: 0.25rem;
+            padding: 0.5rem 1rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--looks-secondary);
+            white-space: nowrap;
+        }
+        .lesson a:hover { border-color: var(--looks-secondary); }
+        .lesson small { font-size: 0.75rem; }
         .has-today .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
         .has-today .row { min-height: 2.25rem; padding-top: 0.125rem; padding-bottom: 0.125rem; }
         .has-today .open { display: none; }
@@ -205,6 +219,21 @@ const renderTime = (time, first) => {
 };
 
 /**
+ * 単元のレッスンを開くリンクを作る（`site.json` の `lessons`）。行き先は変わらない URL の `?lesson=<コース id>`
+ * （docs/lessons/README.md の「レッスンを URL で開く」）。スマホの幅ではレッスンが開かないので、添え書きを付ける。
+ * @param {object} unit - 目録の単元。
+ * @param {object} site - `assignments/src/pages/site.json`。
+ * @returns {string} HTML（レッスンの無い単元では空）。
+ */
+const renderLesson = (unit, site) => {
+    const lesson = (site.lessons || []).find((l) => l.unit === unit.name);
+    if (!lesson) return '';
+    const href = `../../?lesson=${encodeURIComponent(lesson.course)}`;
+    return `
+        <p class="lesson" data-lesson="${escapeHtml(lesson.course)}"><a href="${escapeHtml(href)}">レッスンでスモウルビーを試す</a><small>${escapeHtml(site.lessonNote)}</small></p>`;
+};
+
+/**
  * 単元の入口のページを作る。
  * @param {object} unit - 目録（index.json）の `units` の 1 つ。
  * @param {object} site - 学校の種類の説明（`assignments/src/pages/site.json`）。題名と説明の語に使う。
@@ -249,7 +278,7 @@ ${seoMeta({ title: pageTitle, description, url }).replace(/^/gm, '    ')}
         <div class="intro">
             <h1>${title}</h1>
             <p class="sub">時間を押すと、ワークシートが開きます。</p>
-        </div>
+        </div>${renderLesson(unit, site)}
         <div class="layout">
             <div>
                 <p class="others-label" id="others-label" hidden>ほかの時間</p>

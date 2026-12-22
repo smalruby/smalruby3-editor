@@ -58,6 +58,8 @@ h1{font-size:22px;font-weight:700;margin:0;line-height:1.3}
 h2{font-size:17px;font-weight:700;margin:24px 0 8px}
 .lbl{font-size:12px}.lead{margin:8px 0 0;max-width:52em}
 .title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px}
+.actions{display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px 12px}
+.lesson{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
 .btn{display:inline-flex;align-items:center;gap:.25rem;min-height:36px;padding:0 1rem;border-radius:4px;font-weight:700;font-size:14px;white-space:nowrap;text-decoration:none}
 .btn:focus-visible,.tab:focus-visible{outline:2px solid var(--action);outline-offset:2px}
 .primary{background:var(--action);border:1px solid var(--action-dark);color:#fff}.primary:hover{background:var(--action-dark)}
@@ -141,6 +143,21 @@ const renderNote = (n) =>
     )}</span></div>`;
 const renderShortNote = (n) =>
     `<p class="lbl" data-note="${esc(n.id)}">${esc(n.short)} ${extLink(n.link.href, n.link.text)}</p>`;
+
+// The lesson course of a unit (site.json lessons). The link opens the editor with the stable URL
+// ?lesson=<course id> (docs/lessons/README.md "レッスンを URL で開く"). A unit without a course shows no link.
+// up is the path from the page to the editor ("../../" from a school type page, "../../../" from a unit page).
+const unitLesson = (site, u) => (site.lessons || []).find((l) => l.unit === u.name);
+const lessonHref = (lesson, up) => `${up}?lesson=${encodeURIComponent(lesson.course)}`;
+// The text button on the unit card of a school type page (empty for a unit without a course).
+const renderCardLesson = (site, u) => {
+    const lesson = unitLesson(site, u);
+    return lesson
+        ? `<a class="btn text" href="${esc(lessonHref(lesson, '../../'))}" title="${esc(
+              site.lessonNote,
+          )}">レッスンを試す</a>`
+        : '';
+};
 
 const loadCatalog = (root) => {
     const index = readJson(root, 'index.json');
@@ -248,7 +265,7 @@ const renderSchool = ({ index, site, others, units }, school) => {
                     u.name
                 }/teacher/">単元のページ</a><a class="btn text" href="../${
                     u.name
-                }/teacher/#share">生徒に配るURL</a></div></div>`,
+                }/teacher/#share">生徒に配るURL</a>${renderCardLesson(site, u)}</div></div>`,
         )
         .join('\n');
     const soon = upcoming.length
@@ -324,12 +341,18 @@ const renderTeacher = ({ site }, school, u) => {
               .join(' ')}</p>`
         : '<p>この単元の評価規準の資料は、まだありません。</p>';
     const studentUrl = `${site.baseUrl}${u.name}/`;
+    const lesson = unitLesson(site, u);
+    const lessonLink = lesson
+        ? `<div class="lesson"><a class="btn secondary" href="${esc(lessonHref(lesson, '../../../'))}" data-lesson="${esc(
+              lesson.course,
+          )}">レッスンを開く</a><span class="lbl">${esc(site.lessonNote)}</span></div>`
+        : '';
     const example = u.times[Math.min(1, u.times.length - 1)].name;
     const body = `<div class="title"><div><h1>${esc(u.title)}</h1><p class="lbl" style="margin:2px 0 0">${esc(
         gradeLabel(school, u.grade),
     )}・${esc(u.subject)}・${esc(curriculumLabel(u.curriculum))}・${u.hours}時間・版 ${esc(
         u.version,
-    )}</p></div><a class="btn primary" href="../../../" title="エディタを開き、設定の「クラス管理」から課題を作ります">＋ クラス管理でこの単元を課題にする</a></div>
+    )}</p></div><div class="actions">${lessonLink}<a class="btn primary" href="../../../" title="エディタを開き、設定の「クラス管理」から課題を作ります">＋ クラス管理でこの単元を課題にする</a></div></div>
 <p class="lead">${esc(u.description)}</p>
 ${unitNotes(site, u)
     .map((n) => `${renderNote(n)}\n`)

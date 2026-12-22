@@ -8,6 +8,7 @@ import path from 'path';
 import { renderUnitPage } from '../../../../assignments/src/unit-page.mjs';
 import { findStandardTime } from '../../src/lib/classroom-standard-assignments.js';
 import { ASSIGNMENTS_URL, COURSES, courseLessons, MATERIAL_KINDS } from '../../src/lib/lessons/courses.js';
+import { PUBLISHED_LESSON_IDS } from '../../src/lib/lessons/lesson-ids.js';
 
 const ROOT = path.resolve(__dirname, '../../../../assignments');
 const readJson = (...p) => JSON.parse(fs.readFileSync(path.join(ROOT, ...p), 'utf8'));
@@ -549,6 +550,80 @@ describe('standard assignments (assignments/)', () => {
         });
     });
 
+    // 単元のページからレッスンを開くリンク（site.json の lessons）。行き先は変わらない URL の ?lesson=<コース id>（#4600）
+    describe('the lesson of a unit (site.json lessons)', () => {
+        const LESSON_NOTE = 'パソコンかタブレットで開くと、レッスンが始まります';
+        const lessonOf = (unitName) => (site.lessons || []).find((l) => l.unit === unitName);
+
+        test('each unit maps to a published lesson course', () => {
+            expect(site.lessons.map((l) => [l.unit, l.course])).toEqual([
+                ['kyou-kara-programmer', 'kyou-kara-programmer'],
+                ['chat', 'chat-wo-tsukurou'],
+                ['sensor-control', 'jidou-sensor-motor'],
+            ]);
+            site.lessons.forEach((l) => {
+                expect(index.units.map((u) => u.name)).toContain(l.unit);
+                expect(COURSES.map((c) => c.id)).toContain(l.course);
+                // 紙や検索結果から来る URL なので、公開した（変えない）コースの id だけを使う
+                expect(PUBLISHED_LESSON_IDS.courses).toContain(l.course);
+            });
+            const unitNames = site.lessons.map((l) => l.unit);
+            expect(new Set(unitNames).size).toBe(unitNames.length);
+        });
+
+        test('the unit page for teachers links the lesson near the title', () => {
+            index.units.forEach((u) => {
+                const html = readPage(u.name, TEACHER_PAGE);
+                const lesson = lessonOf(u.name);
+                if (!lesson) {
+                    expect(html).not.toContain('?lesson=');
+                    return;
+                }
+                const title = html.match(/<div class="title">.*?<\/div>\n/s)[0];
+                expect(title).toContain(
+                    `<a class="btn secondary" href="../../../?lesson=${lesson.course}" data-lesson="${lesson.course}">`,
+                );
+                expect(html).toContain(LESSON_NOTE);
+            });
+        });
+
+        test('the school type page links the lesson on the unit card', () => {
+            index.units.forEach((u) => {
+                const html = readPage(u.schoolType, 'index.html');
+                const card = html.match(
+                    new RegExp(`<div class="card" data-unit="${u.name}">.*?</div></div>`, 's'),
+                )[0];
+                const lesson = lessonOf(u.name);
+                if (lesson) {
+                    expect(hrefs(card)).toContain(`../../?lesson=${lesson.course}`);
+                } else {
+                    expect(card).not.toContain('?lesson=');
+                }
+            });
+        });
+
+        test('the student entrance links the lesson with the note for phones', () => {
+            index.units.forEach((u) => {
+                const html = readPage(u.name, 'index.html');
+                const lesson = lessonOf(u.name);
+                if (!lesson) {
+                    expect(html).not.toContain('?lesson=');
+                    expect(html).not.toContain(LESSON_NOTE);
+                    return;
+                }
+                expect(html).toContain(`href="../../?lesson=${lesson.course}"`);
+                expect(html).toContain(LESSON_NOTE);
+            });
+        });
+
+        test('a unit without a lesson shows no lesson link', () => {
+            const u = index.units[0];
+            const html = renderUnitPage(u, { ...site, lessons: [] });
+            expect(html).not.toContain('?lesson=');
+            expect(html).not.toContain(LESSON_NOTE);
+        });
+    });
+
     test('the worksheets of the lesson courses link to the unit URL', () => {
         const worksheets = COURSES.flatMap((c) => c.materials).filter((m) => m.kind === MATERIAL_KINDS.WORKSHEET);
         expect(worksheets.length).toBeGreaterThan(0);
@@ -595,8 +670,10 @@ describe('standard assignments (assignments/)', () => {
                 studentFiles.forEach((f) =>
                     expect({ unit: u.name, links }).toEqual({ unit: u.name, links: expect.arrayContaining([f]) }),
                 );
+                // エディタ（../../）と、その単元のレッスン（../../?lesson=<コース id>）のほかは生徒用の資料だけ
+                const lesson = (site.lessons || []).find((l) => l.unit === u.name);
                 links
-                    .filter((href) => href !== '../../')
+                    .filter((href) => href !== '../../' && !(lesson && href === `../../?lesson=${lesson.course}`))
                     .forEach((href) => {
                         // 生徒用の資料だけ（先生用・ほかの単元・先生向けの入口へは行かない）
                         expect({ unit: u.name, href, ok: studentFiles.includes(href) }).toEqual({
