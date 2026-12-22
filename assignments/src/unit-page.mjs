@@ -126,7 +126,7 @@ const STYLE = `
         .layout { display: grid; gap: 1rem; }
         .others-label { font-weight: bold; margin: 0 0 var(--space); }
         /* レッスンを開くリンク（副ボタンの形）と、スマホで開いたときの添え書き */
-        .lesson { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin: 0 0 1rem; }
+        .lesson { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin: 0 0 1rem; text-wrap: pretty; }
         .lesson a {
             background: var(--ui-white);
             border: 1px solid var(--ui-black-transparent);

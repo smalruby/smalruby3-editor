@@ -524,22 +524,30 @@ describe('standard assignments (assignments/)', () => {
 
         test('the lesson notes and the lesson buttons fit a phone width', () => {
             // スマホの幅で、添え書きが 1 文字だけの行にならず、ボタンがページを横に広げない（EPIC #4603 の R8・#4639）
-            const pages = [['index.html'], ...SCHOOL_TYPES.map((type) => [type, 'index.html'])];
+            const pages = [
+                ['index.html'],
+                ...SCHOOL_TYPES.map((type) => [type, 'index.html']),
+                ...units.map((u) => [u.name, TEACHER_PAGE]),
+            ];
             pages.forEach((p) => {
                 const style = readPage(...p).match(/<style>([\s\S]*?)<\/style>/)[1];
                 const rule = (selector, css = style) =>
                     (css.match(new RegExp(`(?:^|[{}\\n])${selector.replace(/\./g, '\\.')}\\{([^}]*)\\}`)) || [])[1] ||
                     '';
-                // 単元カードの添え書き: 右の余白を取らず（375px で 1 行に収まる）、折り返すときも最後の行を 1 文字にしない
-                const note = rule('.card-foot .lesson .lbl');
-                expect(note).toContain('padding:0 0 4px .625rem');
-                expect(note).toContain('text-wrap:pretty');
+                // 添え書きもボタンも、折り返すときに最後の行を 1 文字だけ（「す。」）にしない（.lesson から受けつぐ）
+                expect(rule('.lesson')).toContain('text-wrap:pretty');
+                // 単元カードの添え書き: 右の余白を取らない（375px で 1 行に収まる）
+                expect(rule('.card-foot .lesson .lbl')).toContain('padding:0 0 4px .625rem');
                 // 入口のレッスンのボタン: 狭い幅では折り返す（320px で横にはみ出さない）。ほかのボタンは nowrap のまま
                 const start = style.indexOf('@media (max-width:620px){.actions .lesson .btn');
                 expect(start).toBeGreaterThan(-1);
                 const narrow = style.slice(start);
                 expect(rule('.actions .lesson .btn', narrow)).toContain('white-space:normal');
                 expect(rule('.btn')).toContain('white-space:nowrap');
+            });
+            // 生徒向けの単元の入口の添え書きも同じ
+            units.forEach((u) => {
+                expect(readPage(u.name, 'index.html')).toMatch(/\.lesson \{[^}]*text-wrap: pretty;/);
             });
         });
 
