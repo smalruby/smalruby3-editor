@@ -1439,9 +1439,10 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         if (lookupError && !isJoinCodeRejectedError(lookupError)) {
             // The server was not reached, or could not answer (5xx, 429 out of retries, and a 401 /
             // 410, as the lookup needs no session, #4631): that says nothing about the URL's code,
-            // and the leave would not reach the server either, so the seat would stay taken (#3936). Stay in the class the student is in: back to its
-            // welcome back screen with the error. The URL's code is dropped, not kept as the
-            // session's join code (it is not the assignment the student is in).
+            // and the leave would not reach the server either, so the seat would stay taken (#3936).
+            // Stay in the class the student is in: back to its welcome back screen with the error.
+            // The URL's code is dropped, not kept as the session's join code (it is not the
+            // assignment the student is in).
             // Says that the student stays in the assignment they are in (#4145).
             setPhase('student-status');
             showError(
