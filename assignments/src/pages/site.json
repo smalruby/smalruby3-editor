@@ -61,6 +61,7 @@
         { "name": "メッシュと機器", "text": "通信と計測・制御" }
     ],
     "lessonNote": "パソコンかタブレットで開くと、レッスンが始まります。",
+    "assignNote": "エディタを開き、設定の「クラス管理」から課題を作ります。",
     "lessons": [
         { "unit": "kyou-kara-programmer", "course": "kyou-kara-programmer" },
         { "unit": "chat", "course": "chat-wo-tsukurou" },
