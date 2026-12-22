@@ -558,6 +558,25 @@ test('ホストへの頼み: 説明のあとに人間がコメントで答えた
     assert.match(c.prompts[1], /0 件として終えて/);
 });
 
+test('ホストへの頼み: RESULT.md を確かめた worker が質問で返したら、答えの続きでは「ホストに頼む」と伝えない', async () => {
+    const c = await asked(HOST_ONCE);
+    c.writeResult();
+    c.result = { issue: 0, phase: 'task', signal: 'hitl', summary: '数は読めました', reason: '先月と比べるか' };
+    await c.answer('done');
+    await c.tick();
+    assert.equal(c.count('worker'), 2);
+    assert.match(c.prompts[1], /質問で返すときは残す/);
+    c.result = { issue: 0, phase: 'task', signal: 'done', summary: '比べた', hitl: false };
+    c.gh.comments.push({ id: '95', body: '比べて', user: HUMAN });
+    c.go();
+    await c.tick();
+    assert.equal(c.count('worker'), 3);
+    assert.doesNotMatch(c.prompts[2], /自分では行わず/);
+    assert.match(c.prompts[2], /もう一度頼まない/);
+    assert.match(c.prompts[2], /0123456789abcdef/);
+    assert.equal(c.gh.state, 'CLOSED');
+});
+
 test('ホストへの頼み: 答え待ちのあいだに本文が変わったら聞き直し、済んだ RESULT.md は同じ回の worker に渡す', async () => {
     const c = await asked(HOST_ONCE);
     c.writeResult();
