@@ -126,6 +126,8 @@ async function stepTaskIssue(item, cfg, state, log, deps) {
         const f = { ...cached, ...base, held: undefined, waitingOn: undefined };
         if (!f.errors) f.step = T.taskStepPlan(f.task, f.record, { ...f, nowMs: cfg.now(), hitl }).action;
         m.facts.set(n, f);
+        // 答えたあとに 🙋 が付いているなら、また人間の番（置き場に「答えた」が残ると、モニターで押せない）
+        if (f.step === 'asked' && state.answerStore) state.answerStore.reopen(n);
         if (f.errors || !['ask', 'go', 'interrupted'].includes(f.step)) return;
         if (f.step === 'go' && !hasSlot(f, meta.body, cfg, state, deps)) return;
     }
@@ -175,8 +177,34 @@ async function stepTaskIssue(item, cfg, state, log, deps) {
     if (plan.action !== 'ask' && plan.action !== 'go') return;
     const waitingOn = deps.unresolvedAfter ? await deps.unresolvedAfter(n, meta.body) : [];
     if (waitingOn.length) { m.facts.set(n, { ...f, held: 'after', waitingOn }); return; }
-    if (plan.action === 'ask') await askGo(f, plan, meta.body, hitl, cfg, state, log, deps);
-    else if (hasSlot(f, meta.body, cfg, state, deps)) await startRun(f, plan, { body: meta.body, comments, latest }, cfg, state, log, deps);
+    if (plan.action === 'ask') { await askGo(f, plan, meta.body, hitl, cfg, state, log, deps); return; }
+    const handoff = T.latestHostHandoff(comments, n, plan.run);
+    let host = handoff ? { dir: handoff.dir, step: T.hostHandoffStep(handoff, hasHostResult(handoff.dir, cfg)) } : null;
+    if (host && host.step === 'missing') {
+        if (f.record.state === 'asked') { await backToHost(f, handoff, cfg, state, log, deps); return; }
+        host = null; // 本文を直して聞き直し、ゴーサインが出た。前の頼みは待たない
+    }
+    if (hasSlot(f, meta.body, cfg, state, deps)) await startRun(f, plan, { body: meta.body, comments, latest, host }, cfg, state, log, deps);
+}
+
+/** ホストの Claude が RESULT.md を書いたか。中身は読まない（確かめるのは worker） */
+function hasHostResult(dir, cfg) {
+    try {
+        const st = fs.statSync(path.join(cfg.repoRoot || project.REPO_ROOT, dir, 'RESULT.md'));
+        return st.isFile() && st.size > 0;
+    } catch { return false; }
+}
+
+/** RESULT.md が無いまま 🙋 が外れた: 済みにも頼み直しにもせず、🙋 を付け直して待つ（#4645）。🙋 → 説明の順に書く */
+async function backToHost(f, handoff, cfg, state, log, deps) {
+    const io = ioOf(deps);
+    const token = await io.botToken();
+    await io.editLabels(cfg.repo, f.issue, 'issue', { add: [HITL_LABEL] }, token);
+    if (state.monitorReleases) delete state.monitorReleases[f.issue]; // 🙋 はもう一度人間の番を表す
+    if (state.answerStore) state.answerStore.reopen(f.issue);
+    memo(state).facts.set(f.issue, { ...f, step: 'asked' });
+    if (!handoff.noticed) await io.postIssueComment(cfg.repo, f.issue, T.renderHostMissingComment(handoff.dir), token);
+    log(`task #${f.issue}: ホストの RESULT.md が無いので、済みにせず 🙋 に戻しました`);
 }
 
 /** 目印を書いたことを控える（次の tick の判断と、古い一覧の見分けに使う） */
@@ -244,7 +272,7 @@ async function runTaskIssue(f, rec, src, cfg, state, log, deps) {
                 await alignToDevelop(cwd, `task #${f.issue}`, log, deps);
                 fs.mkdirSync(path.join(cwd, 'tmp'), { recursive: true });
                 fs.writeFileSync(path.join(cwd, promptRel), T.taskPromptText({
-                    issue: f.issue, title: f.title, task: f.task, run: rec.run, body: src.body, comments: src.comments,
+                    issue: f.issue, title: f.title, task: f.task, run: rec.run, body: src.body, comments: src.comments, host: src.host,
                 }));
             },
         }, deps);
@@ -284,7 +312,8 @@ async function finishRun(job, cfg, state, log, deps) {
         await step('comment', async () => {
             const links = result ? [result.prUrl, ...(result.createdSubIssues || []).map((x) => `#${x}`),
                 ...(result.followUps || []).map((x) => `#${x.number}`)].filter(Boolean) : [];
-            const comment = T.renderTaskResultComment(rec, { type: f.task.type, summary: outcome.summary, links });
+            const host = result && result.assist && result.assist.kind === 'host' ? result.assist : null;
+            const comment = T.renderTaskResultComment(rec, { type: f.task.type, summary: outcome.summary, links, host });
             await io.postIssueComment(cfg.repo, f.issue, comment, token);
             remember({ ...f, last: T.parseTaskResult(comment), step: rec.state === 'asked' ? 'asked' : 'idle' }, rec, cfg, state);
         });

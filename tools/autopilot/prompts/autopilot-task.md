@@ -42,7 +42,9 @@
 - 質問は `questions`、頼みは `hitlKind:"assist"` と `assist` で返す（形は契約 §2.3・§2.3.1。両方は書かない）。🙋 が付き、
   人間が答えて外すと、同じ回の続きとしてもう一度起動される。選択肢に `recheck`（Icebox に置く）は書かない。
 - 「ホストでしかできない作業」とあれば、自分では行わず、`assist` の `kind:"host"` で返す
-  （手順は `.claude/rules/host-handoff.md` の「autopilot の worker から頼む」）。答えが「済んだ」なら `RESULT.md` を確かめて `done` で返す。
+  （手順は `.claude/rules/host-handoff.md` の「autopilot の worker から頼む」）。指示書のディレクトリの名前は毎回新しくする。
+  「ホストの Claude が頼みを済ませた」とあれば、もう一度頼まずに `RESULT.md` を確かめて `done` で返す（daemon がその回を済みにする）。
+  `RESULT.md` から `summary` に写すのは要約だけ（秘密の値・本番のデータ・個人情報を書かない）。
 - PR の本文に `Closes #<このタスクの番号>`・`Fixes #…` を書かない（`Refs #…` にする。マージで Issue が閉じ、定期のタスクが止まる）。
 - 作った PR は `prUrl` に、作った Issue は `followUps`（`[{"number":N}]`）に書く。daemon が結果のコメントに載せ、Issue を autopilot に乗せる。
 

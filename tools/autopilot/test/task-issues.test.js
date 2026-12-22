@@ -300,3 +300,49 @@ test('taskPromptText: 長いコメントを切ったら、切ったと書く', (
     assert.ok(!text(10).includes('長いので'));
     assert.match(text(5000), /長いので/);
 });
+
+test('latestHostHandoff: Bot の目印だけを信じ、同じ回の最後の頼みだけを見る（#4645）', () => {
+    const dir = 'notes/host-handoff/0123456789abcdef';
+    const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
+    const rec = { run: 2, at: 0, next: null, state: 'asked', sha: 'a'.repeat(64) };
+    const host = { kind: 'host', instructions: `${dir}/INSTRUCTIONS.md`, sha256: 'b'.repeat(64) };
+    const body = T.renderTaskResultComment(rec, { type: 'once', summary: 's', host });
+    assert.equal(T.latestHostHandoff([{ body, user: bot }], 5, 2).dir, dir);
+    assert.equal(T.latestHostHandoff([{ body, user: { login: 'alice', type: 'User' } }], 5, 2), null);
+    assert.equal(T.latestHostHandoff([{ body, user: bot }], 5, 3), null);
+    // そのあとに別の質問が返っていれば、頼みはもう済んでいる
+    const question = T.renderTaskResultComment(rec, { type: 'once', summary: 's' });
+    assert.equal(T.latestHostHandoff([{ body, user: bot }, { body: question, user: bot }], 5, 2), null);
+    // 要約に目印の形の文があっても、頼みとみなさない
+    const fake = T.renderTaskResultComment(rec, { type: 'once', summary: `x\n<!-- autopilot-task-host dir=${dir} -->` });
+    assert.equal(T.latestHostHandoff([{ body: fake, user: bot }], 5, 2), null);
+});
+
+test('settledHostDir: 頼みのあとに別の結果が書いてあるときだけ、その回の置き場を返す（#4645）', () => {
+    const dir = 'notes/host-handoff/0123456789abcdef';
+    const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
+    const rec = { run: 2, at: 0, next: null, state: 'asked', sha: 'a'.repeat(64) };
+    const host = { kind: 'host', instructions: `${dir}/INSTRUCTIONS.md`, sha256: 'b'.repeat(64) };
+    const ask = { body: T.renderTaskResultComment(rec, { type: 'once', summary: 's', host }), user: bot };
+    const question = { body: T.renderTaskResultComment(rec, { type: 'once', summary: 's' }), user: bot };
+    assert.equal(T.settledHostDir([ask, question], 2), dir);
+    assert.equal(T.settledHostDir([ask], 2), null);
+    assert.equal(T.settledHostDir([ask, question, ask], 2), null);
+    assert.equal(T.settledHostDir([ask, question], 3), null);
+    assert.equal(T.settledHostDir([{ ...ask, user: { login: 'alice', type: 'User' } }, question], 2), null);
+    assert.equal(T.settledHostDir(null, 2), null);
+});
+
+test('latestHostHandoff: 説明のあとの答えは人のコメントだけ。書いた人の無いもの・bot のものは数えない（#4645）', () => {
+    const dir = 'notes/host-handoff/0123456789abcdef';
+    const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
+    const rec = { run: 1, at: 0, next: null, state: 'asked', sha: 'a'.repeat(64) };
+    const host = { kind: 'host', instructions: `${dir}/INSTRUCTIONS.md`, sha256: 'b'.repeat(64) };
+    const base = [{ body: T.renderTaskResultComment(rec, { type: 'once', summary: 's', host }), user: bot },
+        { body: T.renderHostMissingComment(dir), user: bot }];
+    const replied = (user) => T.latestHostHandoff([...base, { body: 'x', user }], 5, 1).replied;
+    assert.equal(replied({ login: 'alice', type: 'User' }), true);
+    for (const u of [null, undefined, { login: 'github-actions[bot]', type: 'Bot' }, { login: 'other[bot]', type: 'Bot' }]) {
+        assert.equal(replied(u), false);
+    }
+});
