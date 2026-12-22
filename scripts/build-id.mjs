@@ -29,6 +29,12 @@ export const BUILD_ID_META = 'smalruby-build-id';
 
 const META_NAMES = [COMMIT_ID_META, BUILD_ID_META];
 
+/**
+ * The pages of the editor that carry the meta tags: `index.html` at the top, and the English page
+ * `en/index.html` when the build has it (the same editor, docs/seo/README.md). `index.html` is required.
+ */
+export const ENTRY_PAGES = ['index.html', 'en/index.html'];
+
 /** One meta tag written by this script, with the newline and indent before it. */
 const META_TAG_PATTERN = new RegExp(`\\n?[ \\t]*<meta name="(?:${META_NAMES.join('|')})" content="[^"]*">`, 'g');
 
@@ -90,7 +96,7 @@ const listFiles = async (dir, prefix = '') => {
 
 /**
  * The build id of a directory: sha-256 over the sorted paths and the sha-256 of their content.
- * The meta tags of `index.html` are left out, so a stamped and an unstamped build give the same id.
+ * The meta tags of the entry pages are left out, so a stamped and an unstamped build give the same id.
  * @param {string} dir - The build directory.
  * @returns {Promise<string>} 64 hex characters.
  */
@@ -99,7 +105,7 @@ export const computeBuildId = async dir => {
     const hash = createHash('sha256');
     for (const rel of files) {
         let body = await readFile(path.join(dir, rel));
-        if (rel === 'index.html') body = Buffer.from(stripBuildMeta(body.toString('utf8')), 'utf8');
+        if (ENTRY_PAGES.includes(rel)) body = Buffer.from(stripBuildMeta(body.toString('utf8')), 'utf8');
         hash.update(rel);
         hash.update('\0');
         hash.update(createHash('sha256').update(body).digest('hex'));
@@ -109,7 +115,7 @@ export const computeBuildId = async dir => {
 };
 
 /**
- * Compute the build id and write it, with the commit sha, into `index.html` and `version.json`.
+ * Compute the build id and write it, with the commit sha, into the entry pages and `version.json`.
  * @param {string} dir - The build directory (with `index.html` at the top).
  * @param {object} options - Options.
  * @param {string} [options.commitId] - The commit sha (kept in `version.json` for older editors).
@@ -125,6 +131,17 @@ export const stampBuild = async (dir, {commitId = ''} = {}) => {
     }
     const buildId = await computeBuildId(dir);
     await writeFile(indexPath, injectBuildMeta(html, {commitId, buildId}));
+    for (const rel of ENTRY_PAGES.slice(1)) {
+        const page = path.join(dir, rel);
+        let other;
+        try {
+            other = await readFile(page, 'utf8');
+        } catch (error) {
+            if (error.code === 'ENOENT') continue;
+            throw error;
+        }
+        await writeFile(page, injectBuildMeta(other, {commitId, buildId}));
+    }
     await writeFile(path.join(dir, 'version.json'), `${JSON.stringify({commitId, buildId})}\n`);
     return buildId;
 };
