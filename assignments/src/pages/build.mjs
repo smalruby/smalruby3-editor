@@ -42,6 +42,8 @@ export const EXT =
 export const extLink = (href, text, cls = '') =>
     `<a${cls ? ` class="${cls}"` : ''} href="${esc(href)}" target="_blank" rel="noopener">${esc(text)}${EXT}</a>`;
 
+// The use guide (guide/src/build.mjs) and the school setup pages (school/src/build.mjs) import this CSS too.
+// After changing it, rebuild them as well: node guide/src/build.mjs && node school/src/build.mjs
 export const STYLE = `
 :root{--text:#575E75;--action:#3373CC;--action-dark:#2F6ABC;--border:rgba(0,0,0,.15);--bg:#F9F9F9}
 *{box-sizing:border-box;min-width:0}

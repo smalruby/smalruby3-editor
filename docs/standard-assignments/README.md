@@ -90,6 +90,7 @@
 画面: [入口](screenshots/0301-teacher-entrance.png)・[中学校](screenshots/0302-teacher-school-jhs.png)・[単元のページ](screenshots/0303-teacher-unit-chat.png)・[生徒に配る](screenshots/0304-teacher-unit-chat-share.png)・[スマホの幅](screenshots/0305-teacher-unit-sensor-control-phone.png)・[小学校のレッスン](screenshots/0306-teacher-school-es-lessons.png)・[高校のエディタ](screenshots/0307-teacher-school-hs-editor.png)・[入口（スマホの幅）](screenshots/0308-teacher-entrance-phone.png)。
 
 - **作り方**: ページは手で書かず、`assignments/src/pages/build.mjs` が目録から作る（`node assignments/src/pages/build.mjs`）。
+  共有の CSS（`STYLE`）は使い方（`guide/`）と学校で導入する（`school/`）のページも読むので、`STYLE` を変えたら `node guide/src/build.mjs` と `node school/src/build.mjs` でそれらも作り直す（作り直さないと CI の `guide-pages.test.js`・`school-pages.test.js` が落ちる）。
   見出しと並び（学校の種類・学年・学習指導要領・単元・準備中）は `index.json`・`unit.json`・`assignment.json` から作るので、目録を足せば一覧も増える。
   単元の公開スクリプト（`publish_unit.py`）は、最後にこれを流す。テストは `--check` で、ページが目録とずれていないかを確かめる。
 - **学校の種類の説明**は `assignments/src/pages/site.json`（名前・帯の色・説明・学習指導要領の告示と教科・「スモウルビーでできること」）。

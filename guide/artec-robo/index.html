@@ -53,7 +53,7 @@ h2{font-size:17px;font-weight:700;margin:24px 0 8px}
 .info{border:1px solid var(--border);border-radius:.5rem;padding:10px 16px;display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;margin:16px 0}
 .info b{font-weight:700}.info .name{color:var(--action)}
 .pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#E9F1FC;color:var(--action-dark)}
-.scroll{overflow-x:auto;border:1px solid var(--border);border-radius:.5rem}
+.scroll{position:relative;overflow-x:auto;border:1px solid var(--border);border-radius:.5rem}
 table{border-collapse:collapse;width:100%;background:#fff}
 th{font-size:12px;font-weight:700;text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);background:var(--bg)}
 td{padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08);vertical-align:top}
@@ -73,6 +73,10 @@ code{font-family:Menlo,Consolas,monospace}
 .sources{font-size:12px;margin:6px 0 0;padding-left:1.2em}
 footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
 @media (max-width:620px){main{padding:16px}footer{padding:0 16px 16px}.head{padding:8px 12px}.head .sep{display:none}.card.big .band{min-height:4rem}}
+@media (max-width:620px){#times table,#times tbody,#times tr,#times td{display:block}#times tr:first-child{display:none}
+#times tr{display:grid;grid-template-columns:auto 1fr;column-gap:10px;padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08)}
+#times tr:last-child{border-bottom:0}#times td{padding:0;border:0}#times td:nth-child(n+3){grid-column:2;font-size:13px}
+#times td:nth-child(3)::before{content:"生徒用 ";font-size:12px}#times td:nth-child(4)::before{content:"先生用 ";font-size:12px}}
 
 section>p,section>ul,section>ol,main>p,main>ul,main>ol{max-width:52em}
 h3{font-size:15px;font-weight:700;margin:20px 0 4px}
