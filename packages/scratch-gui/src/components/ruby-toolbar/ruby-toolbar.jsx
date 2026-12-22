@@ -43,8 +43,10 @@ const RubyToolbar = (props) => {
     const maxFitLevel = dnclMode ? 2 : 1;
     const middleOutOfToolbar = fitLevel >= 1;
     const rulesOutOfToolbar = !!dnclMode && fitLevel >= 2;
-    // Parts that change the width of the toolbar of the Ruby tab
+    // Parts that change the width of the toolbar: the switch of the list of the commands, and 「1 行進める」 of the
+    // Japanese tab, which comes and goes with the switch of the run counts and the trace
     const hasCommandList = !!props.onToggleCommandList;
+    const hasStepLine = !!dnclMode && !!props.onStepLine;
 
     const placeParts = useCallback((level) => {
         if (fitLevelRef.current === level) return;
@@ -70,7 +72,7 @@ const RubyToolbar = (props) => {
     useLayoutEffect(() => {
         fullWidthsRef.current = [];
         placeParts(0);
-    }, [dnclMode, problemSettingsPatternId, intl.locale, hasCommandList, placeParts]);
+    }, [dnclMode, problemSettingsPatternId, intl.locale, hasCommandList, hasStepLine, placeParts]);
 
     // Before the paint, so that the toolbar is never seen too wide; again after the middle part has moved, and
     // when the letters change (the pattern is read from the editor text while the student writes, and the
@@ -78,7 +80,7 @@ const RubyToolbar = (props) => {
     // see it.
     useLayoutEffect(() => {
         measureMiddle();
-    }, [dnclMode, fitLevel, problemSettingsPatternId, intl.locale, hasCommandList, measureMiddle]);
+    }, [dnclMode, fitLevel, problemSettingsPatternId, intl.locale, hasCommandList, hasStepLine, measureMiddle]);
 
     useEffect(() => {
         const toolbar = toolbarRef.current;
