@@ -452,6 +452,7 @@ src/lib/*
 !src/lib/mesh-practice/**
 !src/lib/use-mesh-v2-presence.js
 !src/lib/smalruby-console.js
+!src/lib/smalruby-console-loaded.js
 !src/lib/microsoft-auth.js
 !src/lib/microbit-more-update.js
 !src/lib/mobile-run.js

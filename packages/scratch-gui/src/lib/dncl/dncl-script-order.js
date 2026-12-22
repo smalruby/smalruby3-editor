@@ -1,5 +1,6 @@
 // === Smalruby: This file is Smalruby-specific (the order of the scripts in the Japanese tab) ===
 import RubyGenerator from '../ruby-generator';
+import { isSmalrubyConsoleLoaded } from '../smalruby-console-loaded.js';
 
 /**
  * The Ruby the Japanese tab shows for the blocks of a target (issue #2550).
@@ -20,7 +21,13 @@ import RubyGenerator from '../ruby-generator';
 const rubyInScriptOrder = (target, code, version, blocksRuby = null) => {
     if (!target || !target.blocks) return code;
     const generated = typeof blocksRuby === 'string' ? blocksRuby : RubyGenerator.targetToCode(target, { version });
-    if (generated !== code) return code;
+    // The console extension may have been loaded after the Ruby was generated: its `puts` is the say
+    // block, and would be read as the console now (issue #2378).
+    const isFromBlocks =
+        generated === code ||
+        (isSmalrubyConsoleLoaded(target.runtime) &&
+            RubyGenerator.targetToCode(target, { version, consoleLoaded: false }) === code);
+    if (!isFromBlocks) return code;
     return RubyGenerator.targetToCode(target, { version, keepScriptOrder: true });
 };
 
