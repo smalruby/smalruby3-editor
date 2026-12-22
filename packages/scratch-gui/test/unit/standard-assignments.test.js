@@ -570,6 +570,7 @@ describe('standard assignments (assignments/)', () => {
                     const card = html.match(/<div class="card" data-unit="chat">.*?<\/div><\/div>/s)[0];
                     expect(card).toContain('data-note="kairyudo-twoway-web"');
                     const link = externalLinks(card).find((l) => l.href === KAIRYUDO_URL);
+                    expect(link).toBeDefined();
                     expect(link.attrs).toContain('rel="noopener"');
                     expect(link.attrs).toContain('target="_blank"');
                 });
