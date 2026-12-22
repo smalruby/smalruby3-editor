@@ -1378,7 +1378,7 @@ function permissionLoginsFor(users) {
     return [...out.values()];
 }
 
-/** 権限の覚えを使う時間（#2900）。権限はめったに変わらないので 1 時間。失敗は 5 分で取り直す */
+/** 権限の覚えを使う時間（#2900）。権限はめったに変わらないので 1 時間。権限が無いと分かった失敗（404）は 5 分で取り直す（403・5xx などの一時の失敗は覚えない・#4624） */
 const PERMISSION_CACHE_TTL_MS = 60 * 60 * 1000;
 const PERMISSION_FAILURE_TTL_MS = 5 * 60 * 1000;
 
@@ -3509,6 +3509,19 @@ function checkpointIterationDecision(iteration, maxIterations = DEFAULT_MAX_CHEC
         return { action: 'escalate', reason: `checkpoint iteration ${n} exceeds limit ${maxIterations}` };
     }
     return { action: 'continue', reason: `checkpoint iteration ${n} within limit ${maxIterations}` };
+}
+
+/**
+ * 連続 checkpoint が反復上限を超えたとき、どの形で人間へ渡すかを決める（純粋関数・#4451）。
+ * ふつうの item は Blocked + 🙋（🙋 を外すと address-review / triage）。🧭 トラッカーは
+ * `phaseForItem` が Blocked で null を返し、🙋 を外しても出口が無いので Blocked にしない。
+ * 代わりに AI Status を Awaiting Continuation のまま 🙋 を付ける（#22b。🙋 を外すと release-check が続きから再開する）。
+ * @param {object} item { status, aiStatus, labels }
+ * @returns {'tracker-hitl'|'blocked'}
+ */
+function checkpointEscalationAction(item) {
+    if (hasTrackingLabel(item) && item.status === 'In Progress') return 'tracker-hitl';
+    return 'blocked';
 }
 
 /**
@@ -6228,6 +6241,7 @@ module.exports = {
     parseContinuationMarker,
     parseContinuationFile,
     DEFAULT_MAX_CHECKPOINT_ITERATIONS,
+    checkpointEscalationAction,
     checkpointIterationDecision,
     DEFAULT_CHECKPOINT_SOFT_LIMIT_MS,
     shouldSignalCheckpoint,

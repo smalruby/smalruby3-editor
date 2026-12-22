@@ -329,6 +329,12 @@ autopilot-recheck-what: 直った tar 8.0.2 以上を同梱した npm と、tar 
 | `not-yet` | 次の日を決めてコメント（間隔は 3 → 6 → 12 → 24 → 30 日、以後 30 日） |
 | `unknown`・回数の上限（8 回）・worker が 3 回続けて失敗 | 🙋 を付け、確かめた結果をコメント。**Icebox なら Backlog へ移す**（Icebox の 🙋 はモニターの人間待ちに出ないため。Backlog + 🙋 は「人間の作業」の行に出る）。Backlog はそのまま |
 
+- **開いた PR がある Issue**（review・verify・address-review の質問から Icebox に置いたもの・#4313）は、Sprint Backlog に戻すと implement から始まり、
+  PR を作り直そうとする。そこで `ready` は **Blocked・AI Status 空**にする（🙋 なしなら address-review が PR の続きを受ける。🙋 が付いていれば PR にも付け、
+  🙋 を外すと続きから始める）。`unknown` も Icebox からなら Backlog ではなく **Blocked + 🙋**（Issue と PR の両方）にする（Blocked の解除は
+  どちらか片面に 🙋 が無いだけで開くため）。PR は Status を動かしうる結果のときだけ `findPrForIssue` で読み（`recheckNeedsPr`）、読めなければ
+  書かずに次の回へ回す。🙋 はいつも Status より先に付ける（あいだの tick で解除と読まれないように）。
+
 - 次の日と回数は、**Bot が書いた最後の目印が正**（daemon の状態ファイルに持たない。再起動・開発者ごとの daemon に左右されない）。
   目印の `from` と本文の日が違えば、人間が日を書きかえたとみなして本文の日から数え直す。`ready` と `unknown` のあとは、
   人間が本文の日を書きかえるまで確かめない。
@@ -386,7 +392,8 @@ HITL は「人間の番」を表す。状態は **`🙋 HITL` ラベル**が唯�
   プロンプトの `node -e` も同じ Bot を信じる。App の slug が違うリポジトリで動かしても、Bot の目印が信用されないことは起きない。
   `author_association` は使わない（人間も org の公開のメンバーでないと `NONE` になる）。協力の開発者も、権限が `read` なら信用しない。
 - **権限の問い合わせ**: `GET /repos/{owner}/{repo}/collaborators/{login}/permission`（`project.js` の `resolvePermissions`）。
-  login ごとに daemon のメモリに 1 時間覚え（失敗は 5 分）、同じ人に何度も問わない。取れなかった人は信用しない。
+  問い合わせは **Bot のトークン**で行う（読むだけの PAT では 403 になる）。login ごとに daemon のメモリに 1 時間覚え（404 は 5 分。
+  403・5xx などの一時の失敗は覚えない）、同じ人に何度も問わない。取れなかった人は信用しない。
 - **目印**（`<!-- autopilot... -->` のコメント）は **autopilot の Bot が書いたものだけ**を信じる。権限がある人が目印を写しても目印にしない。
 - **どこで効くか**:
   - コメント一覧（`listIssueComments`）は書いた人を残し、`screenComments` で信用しないもの（外部の人・ほかの bot・書いた人の無いもの・
@@ -1540,7 +1547,9 @@ implement・review・address-review・resolve-conflict のプロンプトは **`
     `src/<dir>/<file>.js` にだけ合う（全体の lint もそれより深いファイルを見ない。深いファイルにかけると古いパーサーが
     `?.` や `import()` で落ち、CI は通るのに手元だけ落ちる）
 - **リポジトリ root**: `npm run lint:secrets` と `npm run lint:rules`（`.claude/rules` の paths の検査）はいつも、`npm run test:hosting-scripts` は
-  `scripts/hosting/`・`scripts/precompress-assets*` を変えたときだけ。
+  `scripts/hosting/`・`scripts/precompress-assets*` を変えたときだけ。教材の単元（`assignments/src/<単元>/`）のファイルを変えたときは、
+  その単元のディレクトリの直下の `*.test.mjs`（ワークシートの形の検査など）を `node --test` で流す（テストのある単元だけ）。
+  `assignments/src/` の直下の共有のファイル（`check-public.mjs` など。単元の検査が import する）を変えたときは、全部の単元の検査を流す。
 - 変えたファイルが無ければ何もせず 0。どれかが失敗したら 1 で終わり、失敗したパッケージとコマンドを出す。
 - `--dry-run` で流すコマンドだけを出す。
 - 判断（振り分け・コマンドの組み立て）は `tools/autopilot/src/lint-changed.js` の純粋関数。
