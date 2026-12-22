@@ -495,7 +495,7 @@ test('学びの PR の確かめ・作成の断り（200 で error）は失敗の
     assert.ok(start > 0 && end > start);
     for (const [action, text] of [
         ['merge', '学びの PR を確かめられませんでした: CI が通っていません'],
-        ['pr', '学びの PR を作れませんでした: CI が通っていません'],
+        ['create', '学びの見直しを進められませんでした: CI が通っていません'], // 押すと見直しを進める（#4488）
     ]) {
         const fetchImpl = async () => jsonResponse(200, { merged: false, error: 'CI が通っていません' });
         const { api, toasts, el } = loadRunOp({ fetchImpl,

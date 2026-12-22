@@ -195,4 +195,4 @@ GTM・GA4 の設定は [`docs/analytics/README.md`](../analytics/README.md)。GA
 - `packages/scratch-gui/.prettierignore` — Prettier 対象ファイルのホワイトリスト
 - `docs/mobile-ui/` — MobileDrawer / MobileOrientationGate の設計
 - Issue #658 — 機能設計の出発点
-- Discussion #88 — 「どういうサイトかわからない」フィードバック（機能の発端）
+- [Discussion #3995](https://github.com/smalruby/smalruby3-editor/discussions/3995) — 「どういうサイトかわからない」フィードバック（機能の発端）

@@ -1,0 +1,6 @@
+# Built by scripts/seo/sitemap.mjs from scripts/seo/pages.json. Do not edit by hand.
+User-agent: *
+Disallow: /auth-redirect.html
+Disallow: /admin/
+
+Sitemap: https://smalruby.app/sitemap.xml
