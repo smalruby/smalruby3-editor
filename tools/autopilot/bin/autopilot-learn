@@ -37,6 +37,7 @@ const input = { kind: o.kind, areas: o.areas, text: o.text, reason: o.reason, so
 if (o.source.ref) {
     // ref があれば、同じ出どころ・ref の答えを 2 度ためない（自動でためた下書きとも重ならない・#4512）
     const d = addDraftLearnings(root, [input], Date.now());
+    if (d.errors.length) { process.stderr.write(`autopilot-learn: ${d.errors.join('; ')}\n`); process.exit(1); }
     if (!d.added.length) { process.stdout.write('skip: 同じ出どころ・ref の学びはもうためてあります\n'); process.exit(0); }
     process.stdout.write(`${path.join(root, 'tmp', 'autopilot-learnings', `${d.added[0].id}.json`)}\n`);
     process.exit(0);

@@ -107,21 +107,23 @@ function seenPath(root) {
  * @param {string} root main checkout
  * @param {object[]} inputs {@link L.newLearningEntry} の input（source.origin と source.ref が要る。`draft: false` でなければ下書きにする）
  * @param {number} nowMs
- * @returns {{added: object[], skipped: number}}
+ * @returns {{added: object[], skipped: number, errors: string[]}} skipped は鍵が無い・もうためてあるもの。
+ *   errors は形が悪くてためられなかったもの（鍵は覚えないので、直せばためられる）
  */
 function addDraftLearnings(root, inputs, nowMs) {
     const prev = readJson(seenPath(root), {});
     const seenKeys = Array.isArray(prev && prev.keys) ? prev.keys : [];
     const plan = L.planDraftLearnings(inputs, seenKeys);
-    if (!plan.add.length) return { added: [], skipped: plan.skipped };
+    if (!plan.add.length) return { added: [], skipped: plan.skipped, errors: [] };
     const added = [];
     const keys = [];
+    const errors = [];
     plan.add.forEach((input, i) => {
         const r = addLearning(root, { ...input, draft: input.draft !== false }, nowMs, `d${i}${Math.random().toString(36).slice(2, 7)}`);
-        if (r.ok) { added.push(r.entry); keys.push(plan.keys[i]); }
+        if (r.ok) { added.push(r.entry); keys.push(plan.keys[i]); } else errors.push(...r.errors);
     });
-    writeJson(seenPath(root), { keys: L.nextSeenKeys(seenKeys, keys) });
-    return { added, skipped: plan.skipped + (plan.add.length - added.length) };
+    if (keys.length) writeJson(seenPath(root), { keys: L.nextSeenKeys(seenKeys, keys) });
+    return { added, skipped: plan.skipped, errors };
 }
 
 /**
@@ -138,6 +140,7 @@ function recordDraftLearnings(root, inputs, nowMs, log, what) {
     try {
         const r = addDraftLearnings(root, inputs, nowMs);
         if (r.added.length && log) log(`learnings: ${what || 'drafts'} から下書きの学びを ${r.added.length} 件ためました`);
+        if (r.errors.length && log) log(`learnings: ${what || 'drafts'} の下書きの形が悪くてためられませんでした: ${sanitizeForSurface(r.errors.join('; '), 200)}`);
         return r;
     } catch (e) {
         if (log) log(`learnings: ${what || 'drafts'} の下書きをためられませんでした: ${sanitizeForSurface(e.message, 200)}`);
@@ -1087,7 +1090,9 @@ function handleLearnTasksHttp(req, res, url, ctx) {
             const d = body && body.source && body.source.ref
                 ? addDraftLearnings(root, [{ ...body, source: { origin: 'manual', ...body.source }, draft: Boolean(body.draft) }], cfg.now())
                 : null;
-            const r = d ? (d.added.length ? { ok: true, entry: d.added[0] } : { ok: true, entry: null, skipped: true }) : addLearning(root, body, cfg.now());
+            const r = !d ? addLearning(root, body, cfg.now())
+                : d.added.length ? { ok: true, entry: d.added[0] }
+                    : d.errors.length ? { ok: false, errors: d.errors } : { ok: true, entry: null, skipped: true };
             if (!r.ok) return send(400, { error: r.errors.join('; ') });
             if (r.skipped) return send(200, { ok: true, id: null, skipped: true });
             log(`learnings: 1 件ためました（${r.entry.kind} / ${r.entry.areas.join(',')}）`);

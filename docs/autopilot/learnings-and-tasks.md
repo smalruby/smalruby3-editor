@@ -24,7 +24,7 @@ PR の前の見直し（下の「流れ」の 2）で、AI が関係する PR �
 
 | 出どころ | いつためるか | ためる所 | 種類 |
 |---|---|---|---|
-| `release-check` | リリース確認の**人間の回**で、観点を NG にしたとき（AI の回は NG が 0 になるまで回るので、AI は OK にしていた） | 確認ページの答え（`bin/release-page-answer.js`）とモニターの「確認の結果を書く」（`release-check-http.js` の `recordReleaseDrafts`） | `persona` |
+| `release-check` | リリース確認の**人間の回**で、観点を NG にしたとき（AI の回を通ったあと。AI の回は上限で NG を残して終わることもあるので、AI が OK にしたとは限らない） | 確認ページの答え（`bin/release-page-answer.js`）とモニターの「確認の結果を書く」（`release-check-http.js` の `recordReleaseDrafts`） | `persona` |
 | `decision-page` | 決定待ちで、AI のおすすめと違う答え（別の案・コメント）をしたとき | 同上。セッションの決定ページ（autopilot スキルの E の 5）は `autopilot-learn --origin decision-page --ref "#<EPIC>/<Qid>" --draft` | `intent` |
 | `monitor-answer` | モニターの質問で、おすすめ（`recommended`）と違う選択肢・メモだけの答えを選んだとき | daemon の `POST /answer`（答えを書けたあと・`answerHttpContext` の `onAnswered`） | `intent` |
 | `judgment-check` | 迷った判断の確かめ（組み込みのタスク `judgment-check`）で、「AI の判断で合っている」以外を選んだとき。分野は質問の鍵（`<分野>/<種類>`）から取る | 同上（確かめの質問を置くとき、結果の `learnOrigin` で置き場に出どころを持たせる） | `review` |

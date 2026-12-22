@@ -197,6 +197,27 @@ test('addDraftLearnings: ためて、同じ答えを 2 度ためない（学び�
     assert.strictEqual(LT.listLearnings(root).length, 0);
 });
 
+test('addDraftLearnings: 形の悪い入力は errors で返し、鍵を覚えない（もうためてある、と取り違えない）', () => {
+    const root = tmpRoot();
+    const bad = { kind: 'intent', areas: ['general'], text: '   ', draft: true, source: { origin: 'manual', ref: '#1/Q1' } };
+    const r1 = LT.addDraftLearnings(root, [bad], Date.parse('2026-12-22T00:00:00Z'));
+    assert.strictEqual(r1.added.length, 0);
+    assert.strictEqual(r1.skipped, 0);
+    assert.ok(r1.errors.length > 0);
+    // 直せばためられる（鍵を覚えていない）
+    const r2 = LT.addDraftLearnings(root, [{ ...bad, text: '直した' }], Date.parse('2026-12-22T00:01:00Z'));
+    assert.strictEqual(r2.added.length, 1);
+    assert.deepStrictEqual(r2.errors, []);
+});
+
+test('draftsFromReleaseAnswer 1: AI の回が上限で NG を残すこともあるので、「AI は OK にした」とは書かない', () => {
+    const [i] = L.draftsFromReleaseAnswer({
+        epic: 40, round: 5, human: true, points: [{ id: 'R1', title: 'x' }], results: [{ id: 'R1', verdict: 'ng', note: '' }],
+    });
+    assert.doesNotMatch(i.text, /OK にした/);
+    assert.doesNotMatch(i.source.recommendation, /^OK/);
+});
+
 test('learningsResponse: 出どころごとの件数を返す', () => {
     const root = tmpRoot();
     LT.addDraftLearnings(root, [

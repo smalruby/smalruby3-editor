@@ -242,8 +242,9 @@ function draftSnippet(s, max = DRAFT_SNIPPET_MAX) {
 
 /**
  * 確認ページ・モニターの「確認の結果を書く」の答えから、下書きの学びの入力を作る（純粋関数・#4512 の 1 と 2）。
- *  - 人間の回（`human`）で NG にした観点: AI の回は OK にしていた（AI の回は NG が 0 になるまで回る）ので、
- *    理由が無くても `release-check` の下書きにする（なぜ AI の回で見落としたかを見直しで考える）。
+ *  - 人間の回（`human`）で NG にした観点: AI の回を通ったあとに人間が NG にしたので、理由が無くても `release-check` の
+ *    下書きにする（AI の回でなぜ見落とした・直しきれなかったかを見直しで考える）。AI の回は上限
+ *    （release-check.js の `AI_RELEASE_MAX_ROUNDS`）で NG を残したまま終わることがあるので、「AI は OK にした」とは書かない。
  *  - 決定待ちでおすすめと違う答え（別の案・コメント）: `decision-page` の下書きにする。
  * AI の回の答え（`human` でない）は人間の判断ではないので、ためない。
  * @param {{epic:number, round:number, human:boolean, points?:Array<{id:string,title?:string}>,
@@ -262,12 +263,12 @@ function draftsFromReleaseAnswer(p) {
             kind: 'persona',
             areas: [GENERAL_AREA],
             draft: true,
-            text: `（下書き）リリース確認 #${p.epic} の ${p.round} 回目で、AI の回は OK にした観点 ${r.id}${title ? `「${title}」` : ''}を、`
-                + '人間が NG にした。AI の回でなぜ見落としたか・次からどう考えるかを、見直しで考える。',
+            text: `（下書き）リリース確認 #${p.epic} の ${p.round} 回目（人間の回）で、AI の回を通った観点 ${r.id}${title ? `「${title}」` : ''}を、`
+                + '人間が NG にした。AI の回でなぜ見落とした・直しきれなかったか・次からどう考えるかを、見直しで考える。',
             reason: note || null,
             source: {
                 origin: 'release-check', ref: `#${p.epic}/r${p.round}/${r.id}`, epic: p.epic,
-                question: `${r.id}${title ? ` ${title}` : ''}`, recommendation: 'OK（AI の回）', answer: `NG${note ? `: ${note}` : ''}`,
+                question: `${r.id}${title ? ` ${title}` : ''}`, recommendation: 'AI の回を通った', answer: `NG${note ? `: ${note}` : ''}`,
             },
         });
     }
