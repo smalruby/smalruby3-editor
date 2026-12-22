@@ -196,7 +196,7 @@ URL の `?features=handy` で開いたときは、上の表より優先して入
 | `containers/blocks.jsx`（パレットの絞り込み・`_keepPaletteBeforeHide`・`_restorePaletteIfRequested`） | 読む・書く | コードのタブを離れるときに場所を覚え、`paletteRestoreRequested` があればふつうのパレットに戻ったあとに戻し、頼みを消す（`clearPaletteRestoreRequest`）。拡張機能を足したときのスクロールより優先する |
 | `components/dncl-mode-notice/`（コードのタブの帯） | 読む | `dnclMode` が `false` になるので出ない |
 | `containers/extension-library.jsx`（日本語モードで足せる拡張機能の制限） | 読む | `dnclMode` が `false` になるので制限が外れる |
-| コンソールの表示（`reducers/smalruby-console.js`・`hideSmalrubyConsole`） | 書く | コードなどのタブへ移ったときも、ルビーのタブと同じくコンソールを隠してステージに戻す。足された拡張機能は残る |
+| コンソールの表示（`reducers/smalruby-console.js`・`hideSmalrubyConsoleOfUntouchedVisit`） | 書く | コードなどのタブへ移ったときも、ルビーのタブと同じくコンソールを隠してステージに戻す。足された拡張機能は残る。甲子園の練習ゲームがあるときは、日本語のタブが出したコンソールだけを隠し、人が `>_` で出した・閉じたコンソールはそのままにする（[`code-tab.md`](code-tab.md) の「甲子園の練習ゲームの右の列」） |
 
 ### 日本語のタブを押せなくする
 

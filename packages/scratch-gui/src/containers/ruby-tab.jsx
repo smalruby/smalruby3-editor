@@ -97,6 +97,7 @@ import {
     defaultSmalrubyConsoleAction,
     hideDefaultSmalrubyConsoleForKoshien,
     hideSmalrubyConsole,
+    hideSmalrubyConsoleOfUntouchedVisit,
     loadSmalrubyConsoleExtension,
     shouldLoadSmalrubyConsoleExtension,
     shouldShowSmalrubyConsoleByDefault,
@@ -277,6 +278,7 @@ const RubyTab = (props) => {
         onActivateTab,
         onShowSmalrubyConsole,
         onHideSmalrubyConsole,
+        onHideSmalrubyConsoleOfUntouchedVisit,
         onHideDefaultSmalrubyConsole,
         onRequestPaletteRestore,
         onClearPaletteRestoreRequest,
@@ -419,6 +421,8 @@ const RubyTab = (props) => {
     // challenge as the block palette is (Issue #3041).
     // The koshien commands are listed while the koshien extension is loaded (#2716).
     const koshienLoaded = useExtensionLoaded(vm, 'koshien');
+    // The koshien practice game can be the right column (not in the Studuino mode, whose column is the practice board).
+    const koshienGame = koshienLoaded && !studuinoMode;
     const japaneseCommandList = koshienLoaded ? JA_KOSHIEN_COMMAND_LANGUAGE : JA_COMMAND_LANGUAGE;
     const rubyCommandLanguage = useMemo(
         () => rubyLessonCommandLanguage({ inLesson: lessonMode, allowedBlocks: lessonAllowedBlocks }),
@@ -1601,7 +1605,8 @@ const RubyTab = (props) => {
     // mode comes back, as if the student had never opened it (docs/design-system/textbook-layout.md).
     // Nothing was rewritten, so the Ruby and the blocks are those of before: only the editor goes back
     // to Ruby. The console extension the Japanese mode added stays; the console the Japanese tab showed
-    // gives the stage back, as the Ruby tab does.
+    // gives the stage back, as the Ruby tab does. With the koshien practice game, the console the person
+    // opened or closed is kept (#3741, #4435).
     const leaveJapaneseModeUntouched = useCallback(() => {
         dnclModeRef.current = false;
         dnclSourceMapRef.current = null;
@@ -1625,8 +1630,8 @@ const RubyTab = (props) => {
         setDnclDisplayCode('');
         setDnclMode(false);
         onSetDnclMode(false);
-        onHideSmalrubyConsole?.();
-    }, [onSetDnclMode, onHideSmalrubyConsole]);
+        onHideSmalrubyConsoleOfUntouchedVisit?.({ koshienGame });
+    }, [onSetDnclMode, onHideSmalrubyConsoleOfUntouchedVisit, koshienGame]);
 
     const handleToggleFurigana = useCallback(() => {
         setFuriganaEnabled((prev) => {
@@ -2177,7 +2182,6 @@ const RubyTab = (props) => {
     // With the koshien practice game (not in the Studuino mode, whose column is the practice board), only the
     // Japanese tab shows the console: leaving it hides the console it showed, so that the game, the stage the
     // person chose or the console opened with `>_` is back as before the Japanese tab (#3741).
-    const koshienGame = koshienLoaded && !studuinoMode;
     const showsConsoleByDefault = shouldShowSmalrubyConsoleByDefault({
         dnclMode,
         dnclModeLocked,
@@ -3066,6 +3070,7 @@ RubyTab.propTypes = {
     onActivateTab: PropTypes.func,
     onShowSmalrubyConsole: PropTypes.func,
     onHideSmalrubyConsole: PropTypes.func,
+    onHideSmalrubyConsoleOfUntouchedVisit: PropTypes.func,
     onHideDefaultSmalrubyConsole: PropTypes.func,
     onRequestPaletteRestore: PropTypes.func,
     onClearPaletteRestoreRequest: PropTypes.func,
@@ -3115,6 +3120,7 @@ const mapDispatchToProps = (dispatch) => ({
     onActivateTab: (tab) => dispatch(activateTab(tab)),
     onShowSmalrubyConsole: () => showSmalrubyConsole(dispatch),
     onHideSmalrubyConsole: (options) => hideSmalrubyConsole(dispatch, options),
+    onHideSmalrubyConsoleOfUntouchedVisit: (options) => hideSmalrubyConsoleOfUntouchedVisit(dispatch, options),
     onHideDefaultSmalrubyConsole: () => hideDefaultSmalrubyConsoleForKoshien(dispatch),
     onRequestPaletteRestore: () => dispatch(requestPaletteRestore()),
     onClearPaletteRestoreRequest: () => dispatch(clearPaletteRestoreRequest()),
