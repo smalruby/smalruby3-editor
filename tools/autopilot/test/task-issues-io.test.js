@@ -44,7 +44,12 @@ function setup(body, over = {}) {
     };
     const deps = {
         await: true, io,
-        execFileP: async (cmd, args) => ({ stdout: args[0] === 'path' ? wt : '' }),
+        execFileP: async (cmd, args) => {
+            if (args[0] === 'remove') ops.push(['remove', args[1]]);
+            if (args[0] === 'status') return { stdout: ctx.dirty || '' };
+            if (args[0] === 'rev-list') return { stdout: ctx.unpushed || '' };
+            return { stdout: args[0] === 'path' ? wt : '' };
+        },
         workerCommand: () => ({ command: 'fake', promptDir: '/p' }),
         runPhase: async (o) => {
             ops.push(['worker', o.session]);
@@ -324,6 +329,11 @@ test('依存（autopilot-after）が済むまでは聞かない', async () => {
     await c.tick();
     assert.deepEqual(c.gh.comments, []);
     assert.deepEqual(c.row().waitingOn, [77]);
+    // 待っているあいだは、コメントと書き手を読み直さない（待ちは何日も続く）
+    c.ops.length = 0;
+    await c.tick();
+    assert.deepEqual(c.ops, [['meta']]);
+    assert.deepEqual(c.row().waitingOn, [77]);
     c.deps.unresolvedAfter = async () => [];
     await c.tick();
     assert.equal(c.gh.comments.length, 1);
@@ -362,4 +372,44 @@ test('Kind=Task でない・担当でない・終端・Icebox の Issue は読�
         await IO.applyTaskIssues([{ ...c.item, ...over }], c.cfg, c.state, () => {}, c.deps);
     }
     assert.deepEqual(c.ops, []);
+});
+
+test('一度 Blocked にした Issue を人間が戻したあとも、ゴーサイン待ち・答え待ちを「止めている」と出さない', async () => {
+    const c = setup(ONCE);
+    c.item.status = 'Blocked'; // daemon は Status を戻さないので、Blocked のまま進む
+    await c.tick();
+    assert.equal(c.row().state, 'waiting');
+    await c.tick();
+    assert.equal(c.row().state, 'waiting');
+    c.restart();
+    await c.tick();
+    assert.equal(c.row().state, 'waiting');
+    assert.equal(c.gh.comments.length, 1);
+    c.go();
+    await c.tick();
+    assert.equal(c.count('worker'), 1);
+});
+
+test('人間が Blocked + 🙋 で止めた Issue は、予定が来ても聞かない', async () => {
+    const c = setup(ONCE, { labels: [HITL] });
+    c.item.status = 'Blocked';
+    await c.tick();
+    await c.tick();
+    assert.deepEqual(c.gh.comments, []);
+    assert.equal(c.row().heldBy, 'blocked');
+    assert.equal(c.count('comments'), 1);
+});
+
+test('もう動かさない Issue の worktree は消す。コミットしていない変更・push していないコミットがあれば残す', async () => {
+    for (const [over, want] of [[{}, 1], [{ dirty: ' M a.js\n' }, 0], [{ unpushed: 'abc123\n' }, 0]]) {
+        const c = setup(ONCE);
+        Object.assign(c, over);
+        await c.tick();
+        c.go();
+        await c.tick();
+        assert.equal(c.count('remove'), 0); // 閉じたのを見てから消す
+        await IO.applyTaskIssues([], c.cfg, c.state, () => {}, c.deps);
+        await IO.applyTaskIssues([], c.cfg, c.state, () => {}, c.deps);
+        assert.equal(c.count('remove'), want, JSON.stringify(over));
+    }
 });

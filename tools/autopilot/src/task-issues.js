@@ -332,6 +332,21 @@ function taskStepPlan(task, record, o) {
 }
 
 /**
+ * Blocked + 🙋 の Issue を止めておくか（純粋関数・#4644）。daemon は一度 Blocked にした Issue の Status を戻さないので、
+ * 人間が戻したあとは Blocked のまま進む。そのときの 🙋 は、聞いた・答えを待つ・予定の誤りの 🙋 で、止めた 🙋 ではない。
+ * @param {object|undefined} prev daemon の控え { held, errors, record }
+ * @param {object|null} [record] {@link latestTaskRecord}。控えから分からないときだけ、コメントを読んで渡す
+ * @returns {('blocked'|'untrusted'|null|undefined)} 止める理由。null は止めない、undefined はコメントを読まないと分からない
+ */
+function blockedTaskHold(prev, record) {
+    if (prev && (prev.held === 'blocked' || prev.held === 'untrusted')) return prev.held;
+    if (prev && !prev.held && prev.errors) return null;
+    const rec = prev && !prev.held ? prev.record : record;
+    if (rec === undefined) return undefined;
+    return rec && (rec.state === 'waiting' || rec.state === 'asked') ? null : 'blocked';
+}
+
+/**
  * worker の結果を目印の状態にする（純粋関数）。`done` でも人間の判断が要る（hitl）なら `asked`。
  * @param {object} result 検証済みの結果（contract.js）
  * @returns {{state: ('done'|'asked'|'failed'), summary: string}}
@@ -360,6 +375,8 @@ function jstLabel(ms) {
 
 const OUTCOME_LABELS = Object.freeze({ done: '✅ 済んだ', asked: '🙋 人間の判断が要る', failed: '⚠️ 失敗' });
 const SUMMARY_MAX = 2000;
+const ASK_EXCERPT_MAX = 2000;
+const PROMPT_COMMENT_MAX = 4000;
 
 /**
  * 予定が来たときのゴーサインを聞くコメント（純粋関数）。
@@ -368,16 +385,20 @@ const SUMMARY_MAX = 2000;
  * @returns {string}
  */
 function renderTaskAskComment(rec, o) {
-    const what = linesOutsideCode(o.body).filter((l) => !/^(?:<!--\s*)?autopilot-[a-z-]+:/i.test(l)).join('\n').trim();
+    // 見えていないものにゴーサインを出させないよう、コードブロックの中（流すコマンドなど）も落とさない
+    const what = String(o.body || '').split(/\r\n|\r|\n/)
+        .filter((l) => !/^(?:<!--\s*)?autopilot-[a-z-]+:/i.test(l)).join('\n').trim();
+    const cut = what.length > ASK_EXCERPT_MAX;
     return [
         taskMarker(rec),
         o.changed
             ? `🗓 autopilot: 前に聞いたあとに本文が変わったので、実行せずにもう一度確かめます（${rec.run} 回目）。`
             : `🗓 autopilot: 予定の時刻が来ました（${rec.run} 回目）。`,
         '',
-        '**これから行うこと**（この Issue の本文のとおり。書き出しだけ）',
+        '**これから行うこと**（この Issue の本文のとおり）',
         '',
-        quote(safeText(what, 600)),
+        quote(safeText(cut ? what.slice(0, ASK_EXCERPT_MAX) : what, Infinity)),
+        ...(cut ? ['', '⚠️ 長いので途中までです。続きは、この Issue の本文を読んでから決めてください。'] : []),
         '',
         `- 予定: ${jstLabel(rec.next)}${o.task.where === 'host' ? '・ホストでしかできない作業' : ''}`,
         `- 前回の結果: ${o.last ? `${OUTCOME_LABELS[o.last.outcome]}（${o.last.run} 回目・${jstLabel(o.last.at)}）` : 'まだ無い'}`,
@@ -471,6 +492,12 @@ function hasTaskInvalidComment(comments, sha) {
     return (comments || []).some((c) => c && isAutopilotBot(c.user) && String(c.body || '').startsWith(taskInvalidMarker(sha)));
 }
 
+/** 長いコメントを切る。黙って切ると、worker が人間の指示の残りに気づかない */
+function cutComment(body) {
+    const s = String(body || '');
+    return s.length > PROMPT_COMMENT_MAX ? `${s.slice(0, PROMPT_COMMENT_MAX)}\n\n（長いので、ここで切りました。続きが要るときは、推測せずに質問で返す）` : s;
+}
+
 /**
  * worker に渡す文（純粋関数）。コメントは、信用する書き手のものだけを残した一覧（`listIssueComments`）を渡すこと。
  * @param {{issue: number, title: string, task: object, run: number, body: string, comments: object[]}} o
@@ -491,7 +518,7 @@ function taskPromptText(o) {
         '',
         '## これまでのコメント（信用する書き手のもの。新しい 20 件まで）',
         '',
-        ...(shown.length ? shown.map((c) => `### ${(c.user && c.user.login) || '?'} ${c.createdAt || ''}\n\n${String(c.body || '').slice(0, 4000)}\n`) : ['（なし）']),
+        ...(shown.length ? shown.map((c) => `### ${(c.user && c.user.login) || '?'} ${c.createdAt || ''}\n\n${cutComment(c.body)}\n`) : ['（なし）']),
     ].join('\n');
 }
 
@@ -554,6 +581,7 @@ module.exports = {
     taskGoState,
     latestTaskComment,
     taskStepPlan,
+    blockedTaskHold,
     taskOutcome,
     renderTaskAskComment,
     renderTaskStartedComment,

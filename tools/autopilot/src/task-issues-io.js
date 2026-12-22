@@ -15,12 +15,16 @@
 
 const fs = require('fs');
 const path = require('path');
+const { execFile } = require('child_process');
+const { promisify } = require('util');
 
 const project = require('./project');
 const T = require('./task-issues');
 const { taskWeight } = require('./tasks');
 const { sanitizeForSurface, HITL_LABEL, AFTER_RELEASE_LABEL, isAutopilotBot, selectTaskIssueItems } = require('./phases');
 const { runDetachedWorker, alignToDevelop, learnTasksState, DEFAULT_TASK_CONCURRENCY } = require('./learn-tasks');
+
+const execFileP = promisify(execFile);
 
 /** 自分が書いた目印がコメントの一覧にまだ出ないとき、古い一覧とみなして待つ時間（人間が消したときに固まらないよう限る） */
 const STALE_LIST_MS = 10 * 60 * 1000;
@@ -33,6 +37,7 @@ function memo(state) {
 }
 
 const ioOf = (deps) => ({ ...project, ...(deps.io || {}) });
+const workerKey = (issue) => `task-issue-${issue}`;
 const errorText = (e) => sanitizeForSurface((e && e.message) || String(e), 300);
 
 /**
@@ -53,7 +58,7 @@ async function applyTaskIssues(items, cfg, state, log, deps = {}) {
         const targets = selectTaskIssueItems(items, { assignee: cfg.assignee });
         const keep = new Set(targets.map((it) => it.issue));
         for (const n of [...m.facts.keys()]) {
-            if (!keep.has(n) && !isActive(n, state)) { m.facts.delete(n); m.written.delete(n); }
+            if (!keep.has(n) && !isActive(n, state)) await forget(n, cfg, state, log, deps);
         }
         for (const item of targets) {
             if (isActive(item.issue, state)) continue;
@@ -70,6 +75,30 @@ function isActive(issue, state) {
     return learnTasksState(state).taskRuns.has(T.taskRunKey(issue)) || memo(state).jobs.has(issue);
 }
 
+/**
+ * もう動かさない Issue の控えを捨て、worktree を消す（Issue ごとに作るので、残すとたまり続ける）。
+ * コミットしていない変更・どのブランチにも無いコミットがあれば残す。ブランチは消さない。
+ */
+async function forget(n, cfg, state, log, deps) {
+    const m = memo(state);
+    m.facts.delete(n);
+    m.written.delete(n);
+    const exec = deps.execFileP || execFileP;
+    const root = cfg.repoRoot || project.REPO_ROOT;
+    const bin = path.join(root, 'bin', 'autopilot-worktree');
+    const run = async (cmd, args, cwd) => String((await exec(cmd, args, { cwd, encoding: 'utf8' })).stdout || '').trim();
+    try {
+        const wt = await run(bin, ['path', workerKey(n)], root);
+        if (!wt || !fs.existsSync(wt)) return;
+        if (await run('git', ['status', '--porcelain'], wt)
+            || await run('git', ['rev-list', '--max-count=1', 'HEAD', '--not', '--branches', '--remotes'], wt)) {
+            log(`task #${n}: コミット・push していない変更があるので worktree を残します`);
+            return;
+        }
+        await run(bin, ['remove', workerKey(n)], root);
+    } catch (e) { log(`task #${n}: worktree を片づけられませんでした: ${errorText(e)}`); }
+}
+
 async function stepTaskIssue(item, cfg, state, log, deps) {
     const io = ioOf(deps);
     const m = memo(state);
@@ -77,16 +106,24 @@ async function stepTaskIssue(item, cfg, state, log, deps) {
     const base = { issue: n, title: item.title, status: item.status };
     const token = await io.readToken();
     let meta = await io.getIssueMeta(cfg.repo, n, token);
-    if (meta.state === 'CLOSED') { m.facts.delete(n); return; }
+    if (meta.state === 'CLOSED') { await forget(n, cfg, state, log, deps); return; }
     let hitl = meta.labels.includes(HITL_LABEL);
     if (meta.labels.includes(AFTER_RELEASE_LABEL)) { m.facts.set(n, { ...base, held: 'after-release' }); return; }
     // 信用できずに止めた（か、人間が止めた）もの。🙋 が外れたら確かめ直す
-    if (item.status === 'Blocked' && hitl) { m.facts.set(n, { ...(m.facts.get(n) || {}), ...base, held: 'blocked' }); return; }
+    if (item.status === 'Blocked' && hitl) {
+        let held = T.blockedTaskHold(m.facts.get(n));
+        if (held === undefined) held = T.blockedTaskHold(m.facts.get(n), T.latestTaskRecord(await io.listIssueComments(cfg.repo, n, token)));
+        if (held) { m.facts.set(n, { ...base, held }); return; }
+    }
 
     // 本文が前に読んだときと同じで、することが無ければ、コメントと書き手は読まない（毎 tick の API を 1 回にする）
     const cached = m.facts.get(n);
-    if (cached && !cached.held && cached.sha === T.taskBodySha(meta.body)) {
-        const f = { ...cached, ...base };
+    if (cached && (!cached.held || cached.held === 'after') && cached.sha === T.taskBodySha(meta.body)) {
+        if (cached.held) { // 先の Issue を待つあいだ（何日も続く）も読み直さない
+            const waitingOn = await deps.unresolvedAfter(n, meta.body);
+            if (waitingOn.length) { m.facts.set(n, { ...cached, ...base, waitingOn }); return; }
+        }
+        const f = { ...cached, ...base, held: undefined, waitingOn: undefined };
         if (!f.errors) f.step = T.taskStepPlan(f.task, f.record, { ...f, nowMs: cfg.now(), hitl }).action;
         m.facts.set(n, f);
         if (f.errors || !['ask', 'go', 'interrupted'].includes(f.step)) return;
@@ -176,7 +213,7 @@ async function startRun(f, plan, src, cfg, state, log, deps) {
     const key = T.taskRunKey(f.issue);
     const rec = { run: plan.run, at: cfg.now(), next: plan.next, state: 'running', sha: f.sha };
     // 枠は書く前に取る（書いているあいだに「いま実行」の古いタスクが始まって、上限を超えないように）
-    const run = { since: cfg.now(), reason: 'due', session: `autopilot-task-issue-${f.issue}`, weight: weightOf(f, src.body) };
+    const run = { since: cfg.now(), reason: 'due', session: `autopilot-${workerKey(f.issue)}`, weight: weightOf(f, src.body) };
     s.taskRuns.set(key, run);
     try {
         const token = await io.botToken();
@@ -201,7 +238,7 @@ async function runTaskIssue(f, rec, src, cfg, state, log, deps) {
     let result = null;
     try {
         const r = await runDetachedWorker({
-            key: `task-issue-${f.issue}`, phase: 'task', skill: 'autopilot-task', cfg, log, state,
+            key: workerKey(f.issue), phase: 'task', skill: 'autopilot-task', cfg, log, state,
             env: { AUTOPILOT_TASK_ID: T.taskRunKey(f.issue), AUTOPILOT_TASK_ISSUE: String(f.issue), AUTOPILOT_TASK_PROMPT_FILE: promptRel },
             prepare: async (cwd) => {
                 await alignToDevelop(cwd, `task #${f.issue}`, log, deps);

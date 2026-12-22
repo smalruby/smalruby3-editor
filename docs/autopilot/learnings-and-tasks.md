@@ -77,6 +77,9 @@ autopilot-task-weight: heavy               # 任意。並列の計画の重さ�
 - **信用する書き手**の Issue・本文だけを動かす（ほかは Blocked + 🙋）。worker に渡すコメントも信用する書き手のものだけ。
 - 次の予定・回数・始めたかどうかは **Bot のコメントの目印が正**。daemon の手元のファイルには持たない。状態の表は
   `state-machine.md` の「タスクの実行」。
+- 作業の worktree は Issue ごとに作り、閉じる・Icebox に置く・担当や Kind を変えると消す（コミットしていない変更・push していない
+  コミットがあれば残す。daemon の再起動をはさむと消えずに残ることがある）。
+- worker の PR の本文は `Refs #<番号>` にする（`Closes` だと、マージで Issue が閉じて定期のタスクが止まる）。
 - 並列の枠は、下の古い定義のタスクと合わせて数える（同時に 1 つまで）。することが無い tick は、Issue 1 つにつき REST を 1 回読むだけ。
 - 組みこみのタスク（`autopilot-task-builtin:`）は、まだこの道では動かない（下の `tasks.json` の定義で動く）。
 
@@ -86,7 +89,7 @@ autopilot-task-weight: heavy               # 任意。並列の計画の重さ�
 |---|---|
 | `issue` / `title` / `status` | 番号・題・Project の Status |
 | `state` | `scheduled`（予定を待つ）/ `waiting`（ゴーサイン待ち）/ `queued`（ゴーサインが出て、枠が空くのを待つ）/ `running` / `asked`（質問・頼みの答え待ち）/ `finished`（もう予定が無い）/ `held`（止めている）/ `invalid`（予定を読めない）/ `builtin` |
-| `heldBy` | `held` の理由: `after`（`waitingOn` の Issue を待つ）/ `after-release` / `blocked` / `untrusted`（信用しない書き手）/ `unavailable`（書き手を確かめられない） |
+| `heldBy` | `held` の理由: `after`（`waitingOn` の Issue を待つ）/ `after-release` / `blocked`（Blocked + 🙋。聞いた・答えを待つ 🙋 のときは `waiting` / `asked` になる）/ `untrusted`（信用しない書き手）/ `unavailable`（書き手を確かめられない） |
 | `waitingOn` / `errors` | 待っている Issue の番号 / 予定の誤りの文（人間にそのまま見せられる） |
 | `type` | `once` / `cron`。予定を読めていないとき（`held`・`invalid`）は null |
 | `at` / `cron` / `where` / `weight` / `builtin` | 本文の値（`at` は ms epoch）。無ければ null |

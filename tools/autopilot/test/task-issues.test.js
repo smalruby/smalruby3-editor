@@ -282,3 +282,21 @@ test('結果のコメントから、前回の結果を読み戻せる（要約�
     assert.deepStrictEqual(T.latestTaskResult([{ body, user: BOT }]), { run: 2, at: 0, outcome: 'done', summary: '1 行目\n2 行目' });
     assert.strictEqual(T.latestTaskResult([{ body, user: HUMAN }]), null);
 });
+
+test('聞くコメント: コードブロックの中も見せ、切ったときは続きが本文にあると書く（見えないものにゴーサインを出させない）', () => {
+    const rec = { run: 1, at: 0, next: 0, state: 'waiting', sha: SHA_A };
+    const ask = (body) => T.renderTaskAskComment(rec, { task: { where: null }, body, last: null });
+    const short = ask('autopilot-task-at: 2026-12-27 09:00\n\n次を流す:\n\n```bash\nrm -rf build\n```\n');
+    assert.match(short, /^> rm -rf build$/m);
+    assert.ok(!short.includes('autopilot-task-at:'));
+    assert.ok(!short.includes('続き'));
+    const long = ask('あ'.repeat(3000));
+    assert.match(long, /続きは、この Issue の本文/);
+    assert.ok(!long.includes('ローカルログ'));
+});
+
+test('taskPromptText: 長いコメントを切ったら、切ったと書く', () => {
+    const text = (n) => T.taskPromptText({ issue: 5, title: 't', task: { where: null }, run: 1, body: 'b', comments: [{ user: HUMAN, body: 'あ'.repeat(n) }] });
+    assert.ok(!text(10).includes('長いので'));
+    assert.match(text(5000), /長いので/);
+});

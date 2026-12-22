@@ -43,6 +43,7 @@
   人間が答えて外すと、同じ回の続きとしてもう一度起動される。選択肢に `recheck`（Icebox に置く）は書かない。
 - 「ホストでしかできない作業」とあれば、自分では行わず、`assist` の `kind:"host"` で返す
   （手順は `.claude/rules/host-handoff.md` の「autopilot の worker から頼む」）。答えが「済んだ」なら `RESULT.md` を確かめて `done` で返す。
+- PR の本文に `Closes #<このタスクの番号>`・`Fixes #…` を書かない（`Refs #…` にする。マージで Issue が閉じ、定期のタスクが止まる）。
 - 作った PR は `prUrl` に、作った Issue は `followUps`（`[{"number":N}]`）に書く。daemon が結果のコメントに載せ、Issue を autopilot に乗せる。
 
 ## 結果
