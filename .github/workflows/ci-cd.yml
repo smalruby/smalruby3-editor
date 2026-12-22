@@ -409,8 +409,13 @@ jobs:
             stop "scripts/release-gate.test.mjs が落ちた（落ちたテストは上のログ）"
           fi
           window="$(node scripts/release-gate.mjs --window)" || stop "scripts/release-gate.mjs --window が失敗した"
+          # 空の出力では jq が何も出さずに 0 で終わるので、値が true / false のときだけ先へ進む（#4574）
           class_hours="$(jq -r '.classHours | if type == "boolean" then tostring else error("no classHours") end' \
-            <<< "${window}")" || stop "scripts/release-gate.mjs --window の出力（classHours）を読めなかった"
+            <<< "${window}")" || class_hours=""
+          case "${class_hours}" in
+            true | false) ;;
+            *) stop "scripts/release-gate.mjs --window の出力（classHours）を読めなかった" ;;
+          esac
           build=false
           if [ "${class_hours}" = true ]; then
             why="授業の時間（$(jq -r .classHoursSetting <<< "${window}")）なので、何もしない"
@@ -561,12 +566,20 @@ jobs:
         run: |
           set -euo pipefail
           # 読めない値で「授業の時間の外」に倒さない（出さずに失敗で終える・#4545）
-          window="$(node scripts/release-gate.mjs --window)"
-          if ! class_hours="$(jq -r '.classHours | if type == "boolean" then tostring else error("no classHours") end' \
-            <<< "${window}")"; then
-            echo "::error::scripts/release-gate.mjs --window の出力（classHours）を読めなかったので、本番へ出さなかった。"
+          # 空の出力では jq が何も出さずに 0 で終わるので、値が true / false のときだけ先へ進む（#4574）
+          if ! window="$(node scripts/release-gate.mjs --window)"; then
+            echo "::error::scripts/release-gate.mjs --window が失敗したので、本番へ出さなかった。"
             exit 1
           fi
+          class_hours="$(jq -r '.classHours | if type == "boolean" then tostring else error("no classHours") end' \
+            <<< "${window}")" || class_hours=""
+          case "${class_hours}" in
+            true | false) ;;
+            *)
+              echo "::error::scripts/release-gate.mjs --window の出力（classHours）を読めなかったので、本番へ出さなかった。"
+              exit 1
+              ;;
+          esac
           setting="$(jq -r .classHoursSetting <<< "${window}")"
           deploy=true
           if [ "${class_hours}" != true ]; then

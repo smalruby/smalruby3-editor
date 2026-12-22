@@ -98,13 +98,21 @@ jobs:
           held_prs=""
           if [ "${EVENT}" = "schedule" ]; then
             # 定期実行: 授業の時間に出さなかったメッシュ・配信だけを prod へ出す（stg は push のときに出してある）。
-            window="$(node scripts/release-gate.mjs --window)"
-            # 読めない値で「授業の時間の外」に倒さない（メッシュ・配信を出す側へ進まずに失敗で終える・#4545）
-            if ! class_hours="$(jq -r '.classHours | if type == "boolean" then tostring else error("no classHours") end' \
-              <<< "${window}")"; then
-              echo "::error::scripts/release-gate.mjs --window の出力（classHours）を読めなかったので、定期実行を止めた。メッシュ・配信は prod へ出していない。"
+            # 読めない値で「授業の時間の外」に倒さない（メッシュ・配信を出す側へ進まずに失敗で終える・#4545）。
+            # 空の出力では jq が何も出さずに 0 で終わるので、値が true / false のときだけ先へ進む（#4574）。
+            if ! window="$(node scripts/release-gate.mjs --window)"; then
+              echo "::error::scripts/release-gate.mjs --window が失敗したので、定期実行を止めた。メッシュ・配信は prod へ出していない。"
               exit 1
             fi
+            class_hours="$(jq -r '.classHours | if type == "boolean" then tostring else error("no classHours") end' \
+              <<< "${window}")" || class_hours=""
+            case "${class_hours}" in
+              true | false) ;;
+              *)
+                echo "::error::scripts/release-gate.mjs --window の出力（classHours）を読めなかったので、定期実行を止めた。メッシュ・配信は prod へ出していない。"
+                exit 1
+                ;;
+            esac
             if [ "${class_hours}" = true ]; then
               echo "projects=[]" >> "$GITHUB_OUTPUT"
               echo "prod_projects=[]" >> "$GITHUB_OUTPUT"
@@ -417,15 +425,20 @@ jobs:
           PROJECT: ${{ matrix.project }}
         run: |
           set -euo pipefail
-          window="$(node scripts/release-gate.mjs --window --projects "${PROJECT}")"
-          # 読めない値で hold=false（出す側）に倒さない（出さずに失敗で終える・#4545）
-          if ! deferred="$(jq -r '.projects.deferred | if type == "array" then length else error("no projects.deferred") end' \
-            <<< "${window}")"; then
-            why="scripts/release-gate.mjs --window の出力（projects.deferred）を読めなかったので、${PROJECT} を prod へ出さなかった。"
+          # 読めない値で hold=false（出す側）に倒さない（出さずに失敗で終える・#4545）。
+          # 空の出力では jq が何も出さずに 0 で終わるので、値が数のときだけ先へ進む（#4574）。
+          stop() {
+            why="$1"
             echo "::error::${why}"
             printf '### 本番へ出す時間\n\n%s\n' "${why}" >> "$GITHUB_STEP_SUMMARY"
             exit 1
-          fi
+          }
+          window="$(node scripts/release-gate.mjs --window --projects "${PROJECT}")" ||
+            stop "scripts/release-gate.mjs --window が失敗したので、${PROJECT} を prod へ出さなかった。"
+          deferred="$(jq -r '.projects.deferred | if type == "array" then length else error("no projects.deferred") end' \
+            <<< "${window}")" || deferred=""
+          [[ "${deferred}" =~ ^[0-9]+$ ]] ||
+            stop "scripts/release-gate.mjs --window の出力（projects.deferred）を読めなかったので、${PROJECT} を prod へ出さなかった。"
           hold=false
           if [ "${deferred}" -gt 0 ]; then
             hold=true
