@@ -45,12 +45,18 @@ const renderDialog = (props = {}) => {
         </Provider>
     );
     const view = render(element());
-    const shownAlertIds = () =>
+    const alertIds = (type) =>
         store
             .getActions()
-            .filter((a) => a.type === 'scratch-gui/alerts/SHOW_ALERT')
+            .filter((a) => a.type === `scratch-gui/alerts/${type}`)
             .map((a) => a.alertId);
-    return { ...view, props: all, rerender: (next) => view.rerender(element(next)), shownAlertIds };
+    return {
+        ...view,
+        props: all,
+        rerender: (next) => view.rerender(element(next)),
+        shownAlertIds: () => alertIds('SHOW_ALERT'),
+        closedAlertIds: () => alertIds('CLOSE_ALERTS_WITH_ID'),
+    };
 };
 
 describe('GoogleDriveSaveDialog: the folder picker closes with the dialog (#3779)', () => {
@@ -122,5 +128,26 @@ describe('GoogleDriveSaveDialog: failures are shown as editor alerts (#3120)', (
         selectFolder(container);
         googleDriveAPI.showFolderPicker.mock.calls[0][0]({ error: 'boom' });
         expect(shownAlertIds()).toEqual(['googleDriveOpenFailed']);
+    });
+
+    // These alerts have no timeout, and on a phone they cover the file name field.
+    test('closes the file name alert once a file name is typed', () => {
+        const { closedAlertIds, container, getByText } = renderDialog({ defaultFilename: '' });
+        fireEvent.click(getByText('Save'));
+        expect(closedAlertIds()).toEqual([]);
+        fireEvent.change(container.querySelector('#filename'), { target: { value: 'a' } });
+        expect(closedAlertIds()).toEqual(['googleDriveFilenameRequired']);
+    });
+
+    test('closes the alerts of the dialog when it is hidden (saved or cancelled)', () => {
+        const { closedAlertIds, rerender } = renderDialog();
+        rerender({ isVisible: false });
+        expect(closedAlertIds()).toEqual(['googleDriveFilenameRequired', 'googleDriveOpenFailed']);
+    });
+
+    test('closes the alerts of the dialog when it is unmounted while shown (on a phone)', () => {
+        const { closedAlertIds, unmount } = renderDialog();
+        unmount();
+        expect(closedAlertIds()).toEqual(['googleDriveFilenameRequired', 'googleDriveOpenFailed']);
     });
 });

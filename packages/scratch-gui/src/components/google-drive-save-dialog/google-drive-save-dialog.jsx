@@ -4,11 +4,15 @@ import React from 'react';
 import { defineMessages, FormattedMessage, injectIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import Modal from '../../containers/modal.jsx';
-import { GOOGLE_DRIVE_ALERT, googleDriveErrorAlertId } from '../../lib/google-drive-alerts';
+import {
+    GOOGLE_DRIVE_ALERT,
+    GOOGLE_DRIVE_SAVE_DIALOG_ALERT_IDS,
+    googleDriveErrorAlertId,
+} from '../../lib/google-drive-alerts';
 import googleDriveAPI from '../../lib/google-drive-api';
 import intlShape from '../../lib/intlShape.js';
 import log from '../../lib/log';
-import { showAlertWithTimeout } from '../../reducers/alerts';
+import { closeAlertsWithId, showAlertWithTimeout } from '../../reducers/alerts';
 import Box from '../box/box.jsx';
 import styles from './google-drive-save-dialog.css';
 
@@ -47,6 +51,7 @@ class GoogleDriveSaveDialog extends React.Component {
         // a dialog that is gone, and nothing would be saved (#3779).
         if (!this.props.isVisible && prevProps.isVisible) {
             googleDriveAPI.closeFolderPicker();
+            this.props.onCloseAlerts(GOOGLE_DRIVE_SAVE_DIALOG_ALERT_IDS);
         }
         // Reset state when dialog is shown
         if (this.props.isVisible && !prevProps.isVisible) {
@@ -60,11 +65,17 @@ class GoogleDriveSaveDialog extends React.Component {
     }
 
     componentWillUnmount() {
-        if (this.props.isVisible) googleDriveAPI.closeFolderPicker();
+        // The phone's drawer unmounts this dialog instead of hiding it
+        if (this.props.isVisible) {
+            googleDriveAPI.closeFolderPicker();
+            this.props.onCloseAlerts(GOOGLE_DRIVE_SAVE_DIALOG_ALERT_IDS);
+        }
     }
 
     handleFilenameChange(e) {
         this.setState({ filename: e.target.value });
+        // On a phone the alert covers this field, so close it as soon as the name is being typed
+        if (e.target.value.trim()) this.props.onCloseAlerts([GOOGLE_DRIVE_ALERT.FILENAME_REQUIRED]);
     }
 
     handleLocationChange(e) {
@@ -263,6 +274,7 @@ GoogleDriveSaveDialog.propTypes = {
     isVisible: PropTypes.bool,
     locale: PropTypes.string,
     onCancel: PropTypes.func.isRequired,
+    onCloseAlerts: PropTypes.func.isRequired,
     onSave: PropTypes.func.isRequired,
     onShowAlert: PropTypes.func.isRequired,
 };
@@ -274,6 +286,7 @@ GoogleDriveSaveDialog.defaultProps = {
 };
 
 const mapDispatchToProps = (dispatch) => ({
+    onCloseAlerts: (alertIds) => alertIds.forEach((id) => dispatch(closeAlertsWithId(id))),
     onShowAlert: (alertId) => showAlertWithTimeout(dispatch, alertId),
 });
 

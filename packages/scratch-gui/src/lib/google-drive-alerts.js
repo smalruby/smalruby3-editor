@@ -20,6 +20,12 @@ export const GOOGLE_DRIVE_ALERT_IDS = [...Object.values(GOOGLE_DRIVE_ALERT), ...
 /** The alerts that are out of date once a save succeeds. */
 export const GOOGLE_DRIVE_SAVE_ALERT_IDS = [GOOGLE_DRIVE_ALERT.SAVE_FAILED, ...Object.values(GOOGLE_AUTH_ALERT)];
 
+/** The alerts about the "Save a copy to Google Drive" dialog. They are out of date once it closes. */
+export const GOOGLE_DRIVE_SAVE_DIALOG_ALERT_IDS = [
+    GOOGLE_DRIVE_ALERT.FILENAME_REQUIRED,
+    GOOGLE_DRIVE_ALERT.OPEN_FAILED,
+];
+
 export const googleDriveAlertMessages = defineMessages({
     [GOOGLE_DRIVE_ALERT.NOT_CONFIGURED]: {
         id: 'gui.googleDriveAlerts.notConfigured',
