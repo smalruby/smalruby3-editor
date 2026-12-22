@@ -394,6 +394,23 @@ test('テンプレート: 前の round で答えた決定待ちは答え済み�
     assert.equal(rc.normalizeReleaseReviewBody(rp.answerToReviewBody(sent, { issue: 10, round: 3 })).ok, true);
 });
 
+test('テンプレート: 送る答えに、その回に出ていた決定待ちの題を全部入れる（答えていないものも・#4569）', async () => {
+    // D2 は「どちらでもよい」の段（答えなくても送れる）
+    const data = carriedData(); data.decisions[1].tier = 'any';
+    const db = makeDb(); const page = await openPage(data, db);
+    db.emit('answers/round-3');
+    const app = page.doc.getElementById('app');
+    page.buttons(page.card('R2'), '✅ OK')[0].click();
+    page.buttons(app, '答えを送る')[0].click();
+    page.buttons(page.doc.getElementById('app'), '送る（あとで変えられません）')[0].click();
+    await page.flush();
+    const sent = db.writes.find((w) => w.status === 'submitted');
+    assert.deepEqual(sent.decisions.map((x) => x.id), ['D1'], 'D2 には答えていない');
+    assert.deepEqual(sent.shownDecisions, ['添字の始まり', 'あとから増えた問い']);
+    const n = rc.normalizeReleaseReviewBody(rp.answerToReviewBody(sent, { issue: 10, round: 3 }));
+    assert.deepEqual(n.shownDecisions, ['添字の始まり', 'あとから増えた問い']);
+});
+
 test('テンプレート: 引き継いだ観点は「引き継ぎ・解決済み」の欄に畳み、確かめる観点と分ける（#4564）', async () => {
     const db = makeDb(); const page = await openPage(carriedData(), db);
     db.emit('answers/round-3');
