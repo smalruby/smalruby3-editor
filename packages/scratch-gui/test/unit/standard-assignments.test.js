@@ -522,6 +522,35 @@ describe('standard assignments (assignments/)', () => {
             });
         });
 
+        test('the lesson notes and the lesson buttons fit a phone width', () => {
+            // スマホの幅で、添え書きが 1 文字だけの行にならず、ボタンがページを横に広げない（EPIC #4603 の R8・#4639）
+            const pages = [
+                ['index.html'],
+                ...SCHOOL_TYPES.map((type) => [type, 'index.html']),
+                ...units.map((u) => [u.name, TEACHER_PAGE]),
+            ];
+            pages.forEach((p) => {
+                const style = readPage(...p).match(/<style>([\s\S]*?)<\/style>/)[1];
+                const rule = (selector, css = style) =>
+                    (css.match(new RegExp(`(?:^|[{}\\n])${selector.replace(/\./g, '\\.')}\\{([^}]*)\\}`)) || [])[1] ||
+                    '';
+                // 添え書きもボタンも、折り返すときに最後の行を 1 文字だけ（「す。」）にしない（.lesson から受けつぐ）
+                expect(rule('.lesson')).toContain('text-wrap:pretty');
+                // 単元カードの添え書き: 右の余白を取らない（375px で 1 行に収まる）
+                expect(rule('.card-foot .lesson .lbl')).toContain('padding:0 0 4px .625rem');
+                // 入口のレッスンのボタン: 狭い幅では折り返す（320px で横にはみ出さない）。ほかのボタンは nowrap のまま
+                const start = style.indexOf('@media (max-width:620px){.actions .lesson .btn');
+                expect(start).toBeGreaterThan(-1);
+                const narrow = style.slice(start);
+                expect(rule('.actions .lesson .btn', narrow)).toContain('white-space:normal');
+                expect(rule('.btn')).toContain('white-space:nowrap');
+            });
+            // 生徒向けの単元の入口の添え書きも同じ
+            units.forEach((u) => {
+                expect(readPage(u.name, 'index.html')).toMatch(/\.lesson \{[^}]*text-wrap: pretty;/);
+            });
+        });
+
         // 単元の案内（assignments/src/pages/site.json の notes）。版の中身ではないので、目録の unit.json に入れない
         describe('the notes of a unit (site.json notes)', () => {
             const site = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/pages/site.json'), 'utf8'));

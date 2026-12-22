@@ -36,7 +36,7 @@ h2{font-size:17px;font-weight:700;margin:24px 0 8px}
 .lbl{font-size:12px}.lead{margin:8px 0 0;max-width:52em}
 .title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px}
 .actions{display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px 12px}
-.lesson{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.lesson{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-wrap:pretty}
 .btn{display:inline-flex;align-items:center;gap:.25rem;min-height:36px;padding:0 1rem;border-radius:4px;font-weight:700;font-size:14px;white-space:nowrap;text-decoration:none}
 .btn:focus-visible,.tab:focus-visible{outline:2px solid var(--action);outline-offset:2px}
 .primary{background:var(--action);border:1px solid var(--action-dark);color:#fff}.primary:hover{background:var(--action-dark)}
@@ -51,7 +51,7 @@ h2{font-size:17px;font-weight:700;margin:24px 0 8px}
 .card-body{padding:.6rem .875rem;flex:1}.card-body p{margin:0 0 4px}
 .card-foot{border-top:1px solid var(--border);padding:4px 6px;display:flex;flex-wrap:wrap;gap:2px}
 .card-foot .btn{min-height:32px}
-.card-foot .lesson .lbl{padding:0 .625rem 4px}
+.card-foot .lesson .lbl{padding:0 0 4px .625rem}
 .info{border:1px solid var(--border);border-radius:.5rem;padding:10px 16px;display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;margin:16px 0}
 .info b{font-weight:700}.info .name{color:var(--action)}
 .pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#E9F1FC;color:var(--action-dark)}
@@ -75,6 +75,7 @@ code{font-family:Menlo,Consolas,monospace}
 .sources{font-size:12px;margin:6px 0 0;padding-left:1.2em}
 footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
 @media (max-width:620px){main{padding:16px}footer{padding:0 16px 16px}.head{padding:8px 12px}.head .sep{display:none}.card.big .band{min-height:4rem}}
+@media (max-width:620px){.actions .lesson .btn{white-space:normal;padding-top:6px;padding-bottom:6px}}
 @media (max-width:620px){#times table,#times tbody,#times tr,#times td{display:block}#times tr:first-child{display:none}
 #times tr{display:grid;grid-template-columns:auto 1fr;column-gap:10px;padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08)}
 #times tr:last-child{border-bottom:0}#times td{padding:0;border:0}#times td:nth-child(n+3){grid-column:2;font-size:13px}
