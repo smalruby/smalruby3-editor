@@ -85,6 +85,9 @@ class LanguageMenu extends React.PureComponent {
                             .map(locale => (
                                 <MenuItem
                                     key={locale}
+                                    // === Smalruby: Start of menu item analytics ===
+                                    analyticsId="settings_language"
+                                    // === Smalruby: End of menu item analytics ===
                                     className={styles.languageMenuItem}
                                     // eslint-disable-next-line react/jsx-no-bind
                                     onClick={() => this.props.onChangeLanguage(locale)}

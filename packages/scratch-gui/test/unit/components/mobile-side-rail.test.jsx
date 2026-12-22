@@ -29,6 +29,7 @@ const baseProps = (override) => ({
     onOpenDrawer: jest.fn(),
     onSpriteTabActiveChange: jest.fn(),
     backpackOpen: false,
+    backpackShown: true,
     onToggleBackpack: jest.fn(),
     ...override,
 });
@@ -90,7 +91,7 @@ describe('MobileSideRail', () => {
     ])('clicking %s tab calls activateTab with the matching index', (key, expectedIndex) => {
         const { getByTestId, props } = renderWithIntl({ activeTabIndex: BLOCKS_TAB_INDEX });
         fireEvent.click(getByTestId(`mobile-side-rail-${key}`));
-        expect(props.onActivateTab).toHaveBeenCalledWith(expectedIndex);
+        expect(props.onActivateTab).toHaveBeenCalledWith(expectedIndex, BLOCKS_TAB_INDEX);
         expect(props.onSpriteTabActiveChange).toHaveBeenCalledWith(false);
     });
 
@@ -126,6 +127,13 @@ describe('MobileSideRail', () => {
         expect(props.onToggleBackpack).toHaveBeenCalledTimes(1);
     });
 
+    test('hides the backpack button while the handy features are off', () => {
+        const { getByTestId, queryByTestId } = renderWithIntl({ backpackShown: false });
+        expect(queryByTestId('mobile-side-rail-backpack')).toBeNull();
+        // ◀ is in the code area; the rail keeps its other buttons
+        expect(getByTestId('mobile-side-rail-menu')).toBeInTheDocument();
+    });
+
     test('marks backpack toggle data-active=true when backpackOpen prop is true', () => {
         const { getByTestId } = renderWithIntl({ backpackOpen: true });
         expect(getByTestId('mobile-side-rail-backpack')).toHaveAttribute('data-active', 'true');
@@ -158,7 +166,7 @@ describe('MobileSideRail — 日本語タブ', () => {
         const japanese = getByTestId('mobile-side-rail-japanese');
         expect(getByTestId('mobile-side-rail-ruby').nextElementSibling).toBe(japanese);
         fireEvent.click(japanese);
-        expect(props.onActivateTab).toHaveBeenCalledWith(JAPANESE_TAB_INDEX);
+        expect(props.onActivateTab).toHaveBeenCalledWith(JAPANESE_TAB_INDEX, BLOCKS_TAB_INDEX);
     });
 
     test('日本語を使わないレッスンでは押せない', () => {

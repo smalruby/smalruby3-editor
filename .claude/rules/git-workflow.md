@@ -21,6 +21,14 @@ the main checkout's image and `node_modules` named volume — no rebuild needed.
 
 ### Creating a worktree
 
+**devcontainer の中（既定）**: AI（セッション・サブエージェント）も人間も、**`bin/autopilot-worktree create --name <名前>`**
+で `.autopilot-worktrees/<名前>` に作る（`-b <branch> [<base>]` / `--branch <branch>` / `--detach <ref>`。消すのは
+`remove --name <名前> [--delete-branch]`）。node_modules を main から symlink するので、数秒で作れて、関係する単体テストを
+そのまま流せる。素の `git worktree add` は使わない（node_modules が無く、テストを流せない）。共有の node_modules が lock と
+ずれていると warn が出る。手順の正は `.claude/rules/working-practices.md` と `docs/autopilot/README.md` の「セッションの worktree」。
+
+以下は、ホストから docker compose で動かす旧ワークフローの手順。
+
 **推奨**: `bin/setup-worktree` を一度実行するだけで、env ファイルのコピー、
 node_modules のセットアップ、ワークスペースパッケージのビルドまで一括で
 完了する。
@@ -95,7 +103,7 @@ git branch -d <type>/<branch-name>  # if branch is merged
 
 - フックは **`.githooks/`** にある（共有の `core.hooksPath=.githooks`）。node だけで動き、husky も `node_modules` も要らない。
   `npm install` をしていない worktree でも検査が通る。
-  - `pre-commit`: `DEV_BYPASS_TOKEN` の値・試験と採点のファイル・`.claude/rules` の paths の検査。
+  - `pre-commit`: `DEV_BYPASS_TOKEN` の値・試験と採点のファイル・使い方のページ（`guide/`）と `docs/` の原本のずれ・`.claude/rules` の paths の検査。
   - コミットメッセージの形は検査しない（`commit-msg` のフックも CI の commitlint も無い。理由は ADR 0009）。
 - node が無いと、理由を出してコミットを止める（検査は必須）。`--no-verify` で検査を飛ばさない。
 - `bin/sync-worktree-env`・`bin/autopilot-worktree`・`.devcontainer/post-create.sh` が、`core.hooksPath` が

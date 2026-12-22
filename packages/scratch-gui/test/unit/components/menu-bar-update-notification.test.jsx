@@ -35,6 +35,14 @@ jest.mock('../../../src/lib/version-checker', () => ({
 
 const UPDATE_TEXT = 'Try the new Smalruby!';
 
+// The notification is held during class hours (textbook layout). The tests pin the
+// clock outside class hours, except the one that checks the holding.
+const mockIsClassHours = jest.fn(() => false);
+jest.mock('../../../src/lib/class-hours.js', () => ({
+    __esModule: true,
+    isClassHours: () => mockIsClassHours(),
+}));
+
 const buildStore = ({ classroom = {}, projectChanged = false } = {}) =>
     configureStore()({
         locales: { isRtl: false, locale: 'en-US' },
@@ -82,6 +90,17 @@ const findUpdate = () => {
 describe('MenuBar version update notification in a class or while a teacher is logged in', () => {
     beforeEach(() => {
         onUpdateAvailable = null;
+        mockIsClassHours.mockReturnValue(false);
+    });
+
+    test('does not show the notification during class hours, and shows it after them', () => {
+        mockIsClassHours.mockReturnValue(true);
+        const { queryByText, rerender } = render(ui(buildStore()));
+        findUpdate();
+        expect(queryByText(UPDATE_TEXT)).toBeFalsy();
+        mockIsClassHours.mockReturnValue(false);
+        rerender(ui(buildStore({ projectChanged: false })));
+        expect(queryByText(UPDATE_TEXT)).toBeTruthy();
     });
 
     test('shows the notification for a student who is not in a class', () => {

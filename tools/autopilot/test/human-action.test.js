@@ -527,6 +527,19 @@ test('humanAction: follow-up の子が付いた Kind=Issue の Review は、分�
     assert.deepStrictEqual([sb.kind, sb.button], ['go', '実装を始めてもらう']);
 });
 
+test('humanAction: リリース確認の区切りで 🙋 の付いたトラッカーは「続きを始めてもらう」（#4353）', () => {
+    const it = { issue: 3820, kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'Awaiting Continuation', hitl: true,
+        labels: ['🧭 tracking', '🙋 HITL'], subIssues: { total: 5, completed: 5 },
+        delegate: { ok: true, action: 'release', nextPhase: 'release-check' } };
+    const r = humanAction(it, { repoUrl: REPO });
+    assert.deepStrictEqual([r.kind, r.button, r.act, r.targets], ['go', '続きを始めてもらう', 'delegate', [3820]]);
+    // 🙋 が無い（daemon が続きから再開する）ときは人間の番にしない
+    assert.notStrictEqual(humanAction(Object.assign({}, it, { hitl: false, labels: ['🧭 tracking'] }), { repoUrl: REPO }).button, '続きを始めてもらう');
+    // 区切りの回数の上限で Blocked になったもの（planDelegate は受けない）は「続きを始めてもらう」にしない
+    const blocked = humanAction(Object.assign({}, it, { status: 'Blocked', delegate: { ok: false, code: 'tracker' } }), { repoUrl: REPO });
+    assert.notStrictEqual(blocked.button, '続きを始めてもらう');
+});
+
 // === 🙋 があっても依存（autopilot-after）が解けていなければ依存待ち（#2970） ===
 
 test('humanAction: 🙋 + 依存が未完了 → 依存待ち（番号つき）/ 依存が解けた → 人間の番', () => {
