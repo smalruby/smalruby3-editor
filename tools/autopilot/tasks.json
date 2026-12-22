@@ -45,6 +45,17 @@
       }
     },
     {
+      "id": "weekly-x-post",
+      "title": "今週のスモウルビーの X の文案の Issue を作る",
+      "builtin": "weekly-x-post",
+      "weight": "light",
+      "schedule": {
+        "type": "cron",
+        "cron": "0 9 * * 1",
+        "tz": "+09:00"
+      }
+    },
+    {
       "id": "recheck",
       "title": "外のものを待つ Issue の確かめ直し",
       "builtin": "recheck",

@@ -52,10 +52,15 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
 <div class="wrap" id="app"><p class="muted">読み込み中…</p></div>
 <script>
 const DATA = /*__CURRENT_STATUS_DATA__*/null;
+// 番号のリンクの先（無ければ既定のリポジトリ・#4485）
+const REPO_URL = (DATA && DATA.repoUrl) || null;
 const STAGE_CHIP = { design: '', implement: 'ok', 'topic-review': 'hi', develop: 'ok' };
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function safeUrl(u) { return typeof u === 'string' && /^https:\/\/[^\s]+$/i.test(u) ? u : null; }
 function link(href, text) { const u = safeUrl(href); if (!u) return el('span', null, text); const a = el('a', null, text); a.href = u; a.target = '_blank'; a.rel = 'noopener'; return a; }
+// 本文の Issue / PR の番号（#N・PR #N）を GitHub へのリンクにする（issue-links.js の issueRefParts と同じ決まり・#4485）
+function issueRefParts(text, repo) { const s = String(text == null ? '' : text); const r = typeof repo === 'string' ? repo.trim() : ''; const m0 = /^[\w.-]+\/[\w.-]+$/.test(r) ? [null, 'https://github.com/' + r] : r.match(/^(https:\/\/github\.com\/[\w.-]+\/[\w.-]+)\/?$/); const base = m0 ? m0[1] : 'https://github.com/smalruby/smalruby3-editor'; const out = []; let last = 0; for (const m of s.matchAll(/(?<![\w&/#])(?:(PR)\s?)?#([1-9]\d{0,6})(?![0-9A-Za-z_])/g)) { if (m.index > last) out.push({ text: s.slice(last, m.index) }); out.push({ text: m[0], href: base + '/' + (m[1] ? 'pull' : 'issues') + '/' + m[2] }); last = m.index + m[0].length; } if (last < s.length) out.push({ text: s.slice(last) }); return out; }
+function linked(tag, cls, text) { const e = el(tag, cls); for (const p of issueRefParts(text, REPO_URL)) e.append(p.href ? link(p.href, p.text) : p.text); return e; }
 function when(iso) {
   if (!iso) return '';
   const d = new Date(iso); if (isNaN(d)) return iso;
@@ -73,15 +78,15 @@ function render(d) {
   if (!d) { app.append(el('p', 'muted', 'データがありません。')); return; }
   document.title = d.title || '開発の現在地';
   const head = el('header', 'section'); head.append(el('h1', null, d.title || '開発の現在地'));
-  head.append(el('p', 'muted small', (d.asOf ? when(d.asOf) + ' の時点。' : '') + (d.lead || '')));
+  head.append(linked('p', 'muted small', (d.asOf ? when(d.asOf) + ' の時点。' : '') + (d.lead || '')));
   app.append(head);
 
   const waits = el('div', 'box');
   if (!d.waits || !d.waits.length) waits.append(el('p', 'muted', 'いま人間を待っているものはありません。'));
   (d.waits || []).forEach((w, i) => {
     const row = el('div', 'wait'); row.append(el('div', 'n', String(i + 1)));
-    const body = el('div'); body.append(el('div', 'what', w.what || ''));
-    if (w.why) body.append(el('p', 'small', w.why));
+    const body = el('div'); body.append(linked('div', 'what', w.what || ''));
+    if (w.why) body.append(linked('p', 'small', w.why));
     if (w.link) { const p = el('p', 'small'); p.append(link(w.link, w.label || w.link)); body.append(p); }
     row.append(body); waits.append(row);
   });
@@ -90,16 +95,16 @@ function render(d) {
   const ni = el('div', 'box');
   if (d.nextInterview && d.nextInterview.at) {
     ni.append(el('div', 'eta', when(d.nextInterview.at) + ' ごろ' + (d.nextInterview.questions ? '・' + d.nextInterview.questions + ' 問' : '')));
-    ni.append(el('p', 'small', (d.nextInterview.epic ? '#' + d.nextInterview.epic + ' ' : '') + (d.nextInterview.title || '') + (d.nextInterview.text ? ' — ' + d.nextInterview.text : '')));
+    ni.append(linked('p', 'small', (d.nextInterview.epic ? '#' + d.nextInterview.epic + ' ' : '') + (d.nextInterview.title || '') + (d.nextInterview.text ? ' — ' + d.nextInterview.text : '')));
   } else ni.append(el('p', 'muted', '見込みはまだ出せません（設計待ち・または進めている EPIC がありません）。'));
   app.append(section('次に人間に聞く見込み', ni));
 
   app.append(section('いま優先しているもの', list(d.priorities, (li, p) => {
-    li.append(el('b', null, (p.priority || '—') + ' '), link(p.link, '#' + p.issue), document.createTextNode(' ' + (p.title || '') + (p.epic ? '（EPIC #' + p.epic + '）' : '')));
+    li.append(el('b', null, (p.priority || '—') + ' '), link(p.link, '#' + p.issue), linked('span', null, ' ' + (p.title || '') + (p.epic ? '（EPIC #' + p.epic + '）' : '')));
   }, '優先度の付いた作業はありません。')));
 
   app.append(section('AI が進めている作業', list(d.running, (li, r) => {
-    li.append(el('b', null, '#' + r.issue + ' ' + (r.title || '')), document.createTextNode('（' + r.phase + (r.since ? '・' + when(r.since) + ' から' : '') + '）' + (r.note ? ' ' + r.note : '')));
+    li.append(el('b', null, '#' + r.issue + ' ' + (r.title || '')), linked('span', null, '（' + r.phase + (r.since ? '・' + when(r.since) + ' から' : '') + '）' + (r.note ? ' ' + r.note : '')));
   }, 'いま AI が動かしている作業はありません。')));
 
   const epics = el('div', 'epics');
@@ -116,7 +121,7 @@ function render(d) {
       bar.style.width = (e.total ? Math.round(e.done / e.total * 100) : 0) + '%'; tr.append(bar);
       pr.append(tr, el('span', null, e.done + ' / ' + e.total + (e.eta ? ' · 次の確認 ' + when(e.eta) : ''))); c.append(pr);
     }
-    if (e.note) c.append(el('p', 'small', e.note));
+    if (e.note) c.append(linked('p', 'small', e.note));
     epics.append(c);
   });
   if (!(d.epics || []).length) epics.append(el('p', 'muted', 'EPIC はありません。'));
@@ -124,15 +129,15 @@ function render(d) {
 
   if (d.blocked && d.blocked.length) {
     app.append(section('止まっている worker', list(d.blocked, (li, b) => {
-      li.append(el('b', null, (b.issue ? '#' + b.issue + ' ' : '') + (b.title || '')), document.createTextNode(b.reason ? ' — ' + b.reason : ''));
+      li.append(el('b', null, (b.issue ? '#' + b.issue + ' ' : '') + (b.title || '')), linked('span', null, b.reason ? ' — ' + b.reason : ''));
     }, '')));
   }
   if (d.added && d.added.length) {
     app.append(section('入れたもの', list(d.added, (li, a) => {
-      li.append(el('b', null, a.what || ''), document.createTextNode((a.when || a.where ? '（' + [a.when, a.where].filter(Boolean).join('・') + '）' : '') + (a.note ? ': ' + a.note : '')));
+      li.append(el('b', null, a.what || ''), linked('span', null, (a.when || a.where ? '（' + [a.when, a.where].filter(Boolean).join('・') + '）' : '') + (a.note ? ': ' + a.note : '')));
     }, '')));
   }
-  if (d.footer) app.append(el('footer', null, d.footer));
+  if (d.footer) app.append(linked('footer', null, d.footer));
 }
 render(DATA);
 </script>

@@ -28,6 +28,8 @@ EPIC が止まらないように、**topic までは AI が進め、人間の確
 - develop へ出す前に、**決定ページ（artifact）を作って人間にまとめて確認する**。載せるのは、
   採用しなかった指摘と人間の判断が要るものだけ（採用したものは載せない）。選択肢・AI の推奨・コメント欄を付ける
   （作り方は既存の設計ページにならう）。
+- 決定ページの中の Issue / PR の番号は、いつも GitHub へのリンクにする（人間が番号を調べ直さなくて済むように）。
+  `#N` は `…/issues/N`、`PR #N` は `…/pull/N`、新しいタブで開く。自分で書いた HTML は `tools/autopilot/bin/linkify-issue-refs` を通す。
 - 人間の答えを反映してから、draft を外して develop へマージする。develop へのマージは本番に出るので、
   平日は決まった時間（`.claude/rules/merge-and-release.md` の「develop へマージしてよい時間」）に行う。
 

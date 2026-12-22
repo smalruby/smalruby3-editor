@@ -13,12 +13,12 @@ const {
     checkForUpdate, startUpdateChecks, checkDepsDrift,
     patchBoardCache, patchLaterCache, setLaterLabel,
     ensureCheckpointCommit, readContinuationFromWorktree, applyCheckpointHandling,
-    collectContinuationContexts, checkpointEscalationBody,
+    collectContinuationContexts, checkpointEscalationBody, trackerCheckpointEscalationBody,
     applyTrackerStickies, refreshBoardAndProjectTrackers,
     followBaseBranch,
 } = require('../src/daemon');
 const { EventEmitter } = require('node:events');
-const { HITL_LABEL, AUTOPILOT_LABEL, LATER_LABEL, continuationMarker, TRACKER_STICKY_MARKER, directivesBlockDispatch } = require('../src/phases');
+const { HITL_LABEL, AUTOPILOT_LABEL, LATER_LABEL, continuationMarker, TRACKER_STICKY_MARKER, directivesBlockDispatch, TRACKING_LABEL: TRACKING_LABEL_CP } = require('../src/phases');
 
 /** Build an injectable double for markBlocked/detectStuck that records side effects. */
 function makeBlockDeps() {
@@ -2306,6 +2306,37 @@ test('applyCheckpointHandling: 反復上限（既定3）超過で markBlocked �
     assert.match(deps.calls.blocked[0].body, /反復上限/);
     // continuation コメント自体は escalate でも投稿する（人間への文脈提供）
     assert.equal(deps.calls.comments.length, 1);
+});
+
+test('applyCheckpointHandling: 🧭 トラッカーは反復上限を超えても Blocked にせず、🙋 を付けて人間の番にする（#4451）', async () => {
+    const deps = makeCheckpointDeps({ iteration: 4, phase: 'release-check' });
+    deps.calls.posted = [];
+    deps.calls.faces = [];
+    deps.postIssueComment = (repo, issue, body) => deps.calls.posted.push({ issue, body });
+    deps.syncFaces = (it) => deps.calls.faces.push(it);
+    const item = {
+        issue: 7, itemId: 'i7', status: 'In Progress', aiStatus: 'Awaiting Continuation',
+        labels: [TRACKING_LABEL_CP], hitlLabel: false,
+    };
+    const result = { signal: 'hitl', nextAiStatus: 'Awaiting Continuation' };
+    await applyCheckpointHandling(item, '/wt', result, makeCfg(), {}, () => {}, deps);
+    assert.equal(deps.calls.blocked.length, 0);
+    assert.equal(deps.calls.posted.length, 1);
+    assert.match(deps.calls.posted[0].body, /反復上限/);
+    assert.match(deps.calls.posted[0].body, /release-check/);
+    assert.doesNotMatch(deps.calls.posted[0].body, /Blocked/);
+    assert.equal(deps.calls.faces.length, 1);
+    assert.equal(deps.calls.faces[0].hitlLabel, true);
+    assert.equal(deps.calls.faces[0].status, 'In Progress');
+    assert.equal(deps.calls.faces[0].aiStatus, 'Awaiting Continuation');
+});
+
+test('trackerCheckpointEscalationBody: 🙋 を外すとリリース確認を続きから再開すると案内する（#4451）', () => {
+    const body = trackerCheckpointEscalationBody({ issue: 42 }, 4, 3);
+    assert.match(body, /4 回/);
+    assert.match(body, /3 回/);
+    assert.match(body, /続きから/);
+    assert.doesNotMatch(body, /再トリアージ/);
 });
 
 test('applyCheckpointHandling: continuation ファイルが無ければコメントもエスカレーションもしない', async () => {
