@@ -9,6 +9,7 @@ import { renderUnitPage } from '../../../../assignments/src/unit-page.mjs';
 import { findStandardTime } from '../../src/lib/classroom-standard-assignments.js';
 import { ASSIGNMENTS_URL, COURSES, courseLessons, MATERIAL_KINDS } from '../../src/lib/lessons/courses.js';
 import { PUBLISHED_LESSON_IDS } from '../../src/lib/lessons/lesson-ids.js';
+import { ja as lessonsJa } from '../../src/lib/lessons/lessons.locale.js';
 
 const ROOT = path.resolve(__dirname, '../../../../assignments');
 const readJson = (...p) => JSON.parse(fs.readFileSync(path.join(ROOT, ...p), 'utf8'));
@@ -621,6 +622,122 @@ describe('standard assignments (assignments/)', () => {
             const html = renderUnitPage(u, { ...site, lessons: [] });
             expect(html).not.toContain('?lesson=');
             expect(html).not.toContain(LESSON_NOTE);
+        });
+    });
+
+    // 学校の種類のページと入口から、レッスン・エディタを開くリンク（site.json の courses・entranceLesson・editorLinks）（#4601）
+    describe('the lesson courses of the school type pages (site.json courses)', () => {
+        const LESSON_NOTE = 'パソコンかタブレットで開くと、レッスンが始まります';
+        const LANGUAGE_NAMES = { blocks: 'ブロック', ruby: 'Ruby' };
+        // 学年は通しの数（courses.js の audience.grades）。3〜6 は小学校、7〜9 は中学校、10〜12 は高校
+        const SCHOOL_GRADES = { es: [3, 6], jhs: [7, 9], hs: [10, 12] };
+        const overlaps = ([a, b], [c, d]) => a <= d && c <= b;
+        const lessonSection = (html) => {
+            const m = html.match(/<section class="try" id="lessons">.*?<\/section>/s);
+            return m ? m[0] : '';
+        };
+
+        test('each course of the catalog is a published course with the name of the editor', () => {
+            expect(site.courses.length).toBeGreaterThan(0);
+            site.courses.forEach((c) => {
+                const course = COURSES.find((one) => one.id === c.course);
+                expect({ course: c.course, known: !!course }).toEqual({ course: c.course, known: true });
+                // 紙や検索結果から来る URL なので、公開した（変えない）コースの id だけを使う
+                expect(PUBLISHED_LESSON_IDS.courses).toContain(c.course);
+                // 表示名・言語・教科・学年は、エディタのレッスン表と同じ
+                expect({ course: c.course, name: c.name }).toEqual({
+                    course: c.course,
+                    name: lessonsJa[`gui.lessons.course.${c.course}.name`],
+                });
+                expect({ course: c.course, language: c.language }).toEqual({
+                    course: c.course,
+                    language: LANGUAGE_NAMES[course.language],
+                });
+                expect({ course: c.course, subject: c.subject }).toEqual({
+                    course: c.course,
+                    subject: lessonsJa[`gui.lessons.subject.${course.audience.subject}`],
+                });
+                expect({ course: c.course, grades: c.grades }).toEqual({
+                    course: c.course,
+                    grades: course.audience.grades,
+                });
+            });
+            const ids = site.courses.map((c) => c.course);
+            expect(new Set(ids).size).toBe(ids.length);
+            // 入口のレッスンも公開したコース
+            expect(PUBLISHED_LESSON_IDS.courses).toContain(site.entranceLesson);
+            expect(ids).toContain(site.entranceLesson);
+        });
+
+        test('the catalog has every published course for elementary and junior high school', () => {
+            const forSchools = COURSES.filter(
+                (c) =>
+                    PUBLISHED_LESSON_IDS.courses.includes(c.id) &&
+                    c.audience &&
+                    (overlaps(c.audience.grades, SCHOOL_GRADES.es) || overlaps(c.audience.grades, SCHOOL_GRADES.jhs)),
+            ).map((c) => c.id);
+            expect(site.courses.map((c) => c.course).sort()).toEqual([...forSchools].sort());
+        });
+
+        test('each school type page lists the courses of its grades', () => {
+            const expected = {
+                es: [
+                    'kyou-kara-programmer',
+                    'rizumu-wo-tsukurou',
+                    'seitakakkei-wo-kakou',
+                    'manpokei-wo-tsukurou',
+                    'chihou-quiz-wo-tsukurou',
+                    'catch-game-wo-tsukurou',
+                    'kyou-kara-programmer-ruby',
+                    'seitakakkei-wo-kakou-ruby',
+                    'chihou-quiz-wo-tsukurou-ruby',
+                    'rizumu-wo-tsukurou-ruby',
+                    'catch-game-wo-tsukurou-ruby',
+                ],
+                jhs: ['kyou-kara-programmer', 'chat-wo-tsukurou', 'jidou-sensor-motor', 'kyou-kara-programmer-ruby'],
+                hs: [],
+            };
+            SCHOOL_TYPES.forEach((type) => {
+                const section = lessonSection(readPage(type, 'index.html'));
+                const shown = [...section.matchAll(/data-lesson="([^"]+)"/g)].map((m) => m[1]);
+                expect({ type, shown: [...shown].sort() }).toEqual({ type, shown: [...expected[type]].sort() });
+                site.courses
+                    .filter((c) => overlaps(c.grades, SCHOOL_GRADES[type]))
+                    .forEach((c) => {
+                        expect(hrefs(section)).toContain(`../../?lesson=${c.course}`);
+                        expect(section).toContain(c.name);
+                    });
+                if (shown.length) expect(section).toContain(LESSON_NOTE);
+            });
+        });
+
+        test('the course card tells the language, the subject and the grades', () => {
+            const section = lessonSection(readPage('es', 'index.html'));
+            const card = section.match(/<div class="card" data-course="rizumu-wo-tsukurou">.*?<\/div><\/div>/s)[0];
+            expect(card).toContain('リズムをつくろう');
+            expect(card).toContain('ブロック・音楽・小3');
+            const ruby = section.match(
+                /<div class="card" data-course="kyou-kara-programmer-ruby">.*?<\/div><\/div>/s,
+            )[0];
+            expect(ruby).toContain('Ruby・各教科・小5〜中3');
+        });
+
+        test('the high school page opens the editor (Ruby and the Japanese notation too)', () => {
+            const html = readPage('hs', 'index.html');
+            const m = html.match(/<section class="try" id="editor">.*?<\/section>/s);
+            expect(m).not.toBeNull();
+            expect(hrefs(m[0])).toEqual(site.editorLinks.map((l) => `../../${l.query}`));
+            expect(hrefs(m[0])).toContain('../../?tab=ruby');
+            expect(html).not.toContain('?lesson=');
+        });
+
+        test('the entrance opens the editor and the first lesson', () => {
+            const html = readPage('index.html');
+            const m = html.match(/<section class="try" id="try">.*?<\/section>/s);
+            expect(m).not.toBeNull();
+            expect(hrefs(m[0])).toContain('../');
+            expect(hrefs(m[0])).toContain(`../?lesson=${site.entranceLesson}`);
+            expect(m[0]).toContain(LESSON_NOTE);
         });
     });
 

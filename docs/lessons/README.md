@@ -3134,6 +3134,10 @@ https://smalruby.app/?lesson=<コース id>/<レッスン id>/<チャレンジ i
   対応表は種類ごとで、チャレンジはチャレンジへ、レッスンはレッスンへつなぐ。消したチャレンジは、同じことを学ぶ近いチャレンジへつなぐ。
 - `lesson-ids.test.js` が確かめること: 公開した id がどれも今の id か対応表で開く・今の id がどれも公開した一覧にある・
   id が種類の中で重ならない・対応表の行き先がある・すべてのチャレンジが自分の URL で開く。
+- **小学校・中学校の学年（`audience.grades` が 3〜9 に重なる）のコースを公開したら**、標準課題の学校の種類のページのカタログ
+  `assignments/src/pages/site.json` の `courses` にも足し、`node assignments/src/pages/build.mjs` でページを作り直す。
+  コースの表示名・言語・教科・学年を変えたときも、`courses` の同じ行を直す（足し忘れ・ずれは `standard-assignments.test.js` が落とす。
+  決まりの正は `docs/standard-assignments/README.md` の「学校の種類のページと入口のレッスン」）。
 - URL を作るときは `lessonUrlFor({courseId, lessonId, challengeId})`・`lessonUrlForChallenge(challengeId)`（`lib/lessons/lesson-url.js`）。
   QR はこの URL から作る（ワークシートの生成スクリプトで作る道は、まだ無い）。
 

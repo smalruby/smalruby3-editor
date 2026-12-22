@@ -16,7 +16,8 @@
             "searchTitle": "小学校のプログラミング教材（授業でそのまま使える・無料）",
             "searchShort": "プログラミング",
             "searchSubject": "各教科・総合的な学習の時間",
-            "minutesPerHour": 45
+            "minutesPerHour": 45,
+            "grades": [3, 6]
         },
         {
             "type": "jhs",
@@ -33,7 +34,8 @@
             "curriculumNames": {
                 "D(2)": "ネットワークを利用した双方向性のあるコンテンツのプログラミングによる問題解決",
                 "D(3)": "計測・制御のプログラミングによる問題解決"
-            }
+            },
+            "grades": [7, 9]
         },
         {
             "type": "hs",
@@ -46,7 +48,8 @@
             "searchTitle": "高校 情報Iのプログラミング教材（共通テスト用プログラム表記・Ruby）",
             "searchShort": "情報I",
             "searchSubject": "情報I",
-            "minutesPerHour": 50
+            "minutesPerHour": 50,
+            "grades": [10, 12]
         }
     ],
     "features": [
@@ -62,6 +65,27 @@
         { "unit": "kyou-kara-programmer", "course": "kyou-kara-programmer" },
         { "unit": "chat", "course": "chat-wo-tsukurou" },
         { "unit": "sensor-control", "course": "jidou-sensor-motor" }
+    ],
+    "courses": [
+        { "course": "kyou-kara-programmer", "name": "きょうからプログラマー", "language": "ブロック", "subject": "各教科", "grades": [3, 9] },
+        { "course": "chat-wo-tsukurou", "name": "チャットをつくろう", "language": "ブロック", "subject": "技術", "grades": [8, 8] },
+        { "course": "jidou-sensor-motor", "name": "自動でセンサーとモーターでうごかそう", "language": "ブロック", "subject": "技術", "grades": [9, 9] },
+        { "course": "rizumu-wo-tsukurou", "name": "リズムをつくろう", "language": "ブロック", "subject": "音楽", "grades": [3, 3] },
+        { "course": "seitakakkei-wo-kakou", "name": "正多角形をかこう", "language": "ブロック", "subject": "算数", "grades": [5, 5] },
+        { "course": "manpokei-wo-tsukurou", "name": "マイクロビットで万歩計をつくろう", "language": "ブロック", "subject": "理科", "grades": [6, 6] },
+        { "course": "chihou-quiz-wo-tsukurou", "name": "ちほうクイズをつくろう", "language": "ブロック", "subject": "社会", "grades": [4, 4] },
+        { "course": "catch-game-wo-tsukurou", "name": "キャッチゲームをつくろう", "language": "ブロック", "subject": "学級活動", "grades": [5, 6] },
+        { "course": "kyou-kara-programmer-ruby", "name": "きょうからプログラマー（Ruby）", "language": "Ruby", "subject": "各教科", "grades": [5, 9] },
+        { "course": "seitakakkei-wo-kakou-ruby", "name": "正多角形をかこう（Ruby）", "language": "Ruby", "subject": "算数", "grades": [5, 6] },
+        { "course": "chihou-quiz-wo-tsukurou-ruby", "name": "ちほうクイズをつくろう（Ruby）", "language": "Ruby", "subject": "社会", "grades": [5, 6] },
+        { "course": "rizumu-wo-tsukurou-ruby", "name": "リズムをつくろう（Ruby）", "language": "Ruby", "subject": "音楽", "grades": [5, 6] },
+        { "course": "catch-game-wo-tsukurou-ruby", "name": "キャッチゲームをつくろう（Ruby）", "language": "Ruby", "subject": "学級活動", "grades": [5, 6] }
+    ],
+    "entranceLesson": "kyou-kara-programmer",
+    "editorLinks": [
+        { "text": "エディタを開く", "query": "" },
+        { "text": "Rubyで書く", "query": "?tab=ruby" },
+        { "text": "日本語の表記で書く", "query": "?tab=japanese" }
     ],
     "notes": [
         {
