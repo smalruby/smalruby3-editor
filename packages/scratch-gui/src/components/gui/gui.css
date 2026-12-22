@@ -85,6 +85,20 @@
     align-items: flex-end;
     height: $stage-menu-height;
 }
+
+/* The five tabs are wider than the 250px of upstream. The list is as wide as its tabs, so what comes
+   after it starts after the last tab (the notice of a new version). */
+.tab-list-container .tab-list {
+    width: max-content;
+    min-width: 250px;
+}
+
+/* iPad portrait: the tabs fill the narrow editor column. Do not let them widen it (it pushes the stage) */
+@media (max-width: 1023px) {
+    .tab-list-container .tab-list {
+        width: 250px;
+    }
+}
 /* === Smalruby: End of Ruby tab list container === */
 
 /* === Smalruby: Start of legal links === */
@@ -112,6 +126,13 @@
 
 @media (max-width: 743px) {
     .feedback-link {
+        display: none;
+    }
+}
+/* There is no room for both on a narrow screen: the notice of a new version comes first while it is
+   shown. The bug report can be opened from the "?" menu too. */
+@media (max-width: 1439px) {
+    :global(#update-notification-slot):not(:empty) + .legal-links {
         display: none;
     }
 }

@@ -17,8 +17,8 @@ const isStudentInClass = ({ classroomClassName, classroomSeatNumber, classroomTe
  * Decide the next state of the version update notification (the hatched logo
  * and its balloon). While a student is in a class, the notification is held
  * back, so that a student does not reload in the middle of a lesson. While a
- * teacher is logged in, it is held back too: the balloon covers the menus a
- * teacher uses in class. During class hours (CLASS_HOURS, see
+ * teacher is logged in, it is held back too: nothing should pop up on the screen
+ * a teacher uses in class. During class hours (CLASS_HOURS, see
  * lib/class-hours.js) it is held back as well, so it does not cover what the
  * textbook shows (docs/design-system/textbook-layout.md). A held notification is
  * shown once nothing holds it back: no student is in a class, no teacher is
