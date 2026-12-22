@@ -2197,6 +2197,11 @@ const RubyTab = (props) => {
         const japaneseUnavailable = dnclModeLocked || !isJapaneseLocale(locale);
         if (!exitDnclModeExternallyRequested && !japaneseUnavailable) return;
         if (exitDnclModeExternallyRequested) externalDnclExitCountRef.current += 1;
+        // Left from the Code tab (its notice): the badges and the table kept for coming back go, as
+        // leaving the Japanese mode takes them away (docs/dncl/README.md「はじめからにする」, Issue #4552).
+        if (exitDnclModeExternallyRequested && runCountsRef.current && runCountsRef.current.suspended) {
+            runCountsRef.current.stopRecording();
+        }
         if (activeTabIndex === JAPANESE_TAB_INDEX) {
             if (!studuinoMode) {
                 externalDnclExitRef.current = true;
@@ -2310,6 +2315,10 @@ const RubyTab = (props) => {
     useEffect(() => {
         const view = runCountsRef.current;
         if (!view || view.runTargetId === null || view.runTargetId === editingTarget) return;
+        // Japanese that makes no Ruby keeps its sprite: the switch is refused and comes back to it,
+        // with nothing changed (Issue #2546).
+        const held = rubyCode.target ? vm.runtime.getTargetById(rubyCode.target.id) : null;
+        if (dnclEditErrorRef.current && dnclModeRef.current && held && held.id === view.runTargetId) return;
         stopSteppedRun();
         view.stopRecording();
     }, [editingTarget]);
