@@ -1124,3 +1124,4 @@ test/unit/reducers/*
 # Level 3: test/unit/util/*
 test/unit/util/*
 !test/unit/util/ruby-versions.test.js
+!test/unit/util/en-plural-messages.test.js

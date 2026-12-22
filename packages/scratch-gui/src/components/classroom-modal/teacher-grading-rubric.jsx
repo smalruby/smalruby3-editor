@@ -130,7 +130,8 @@ const messages = defineMessages({
         id: 'gui.classroom.gradingRubric.noWorks',
     },
     reps: {
-        defaultMessage: 'Representative works ({done}/{total}) — {works} works in {groups} groups',
+        defaultMessage:
+            'Representative works ({done}/{total}) — {works, plural, one {# work} other {# works}} in {groups, plural, one {# group} other {# groups}}',
         description: 'Rubric tab: heading of the representative works list (#2425)',
         id: 'gui.classroom.gradingRubric.reps',
     },
@@ -145,7 +146,7 @@ const messages = defineMessages({
         id: 'gui.classroom.gradingRubric.propose',
     },
     repMeta: {
-        defaultMessage: '{size} works · seat {seat}',
+        defaultMessage: '{size, plural, one {# work} other {# works}} · seat {seat}',
         description: 'Rubric tab: size of the group and the representative seat (#2425)',
         id: 'gui.classroom.gradingRubric.repMeta',
     },
@@ -235,7 +236,8 @@ const messages = defineMessages({
         id: 'gui.classroom.gradingRubric.draft',
     },
     examplesNote: {
-        defaultMessage: '{count} examples (the right grades) are saved with it and given to the AI when grading.',
+        defaultMessage:
+            '{count, plural, one {# example (the right grade) is} other {# examples (the right grades) are}} saved with it and given to the AI when grading.',
         description: 'Rubric tab: the teacher’s examples are saved with the rubric (#2425)',
         id: 'gui.classroom.gradingRubric.examplesNote',
     },
@@ -300,7 +302,7 @@ const messages = defineMessages({
         id: 'gui.classroom.gradingRubric.copyDescriptionDraft',
     },
     copyExamples: {
-        defaultMessage: '{count} examples are copied with it.',
+        defaultMessage: '{count, plural, one {# example is} other {# examples are}} copied with it.',
         description: 'Rubric tab: the examples copied with the rubric (#2425)',
         id: 'gui.classroom.gradingRubric.copyExamples',
     },
@@ -381,7 +383,7 @@ const messages = defineMessages({
         id: 'gui.classroom.gradingRubric.summaryExamples',
     },
     summaryFairness: {
-        defaultMessage: 'Answered {count} questions',
+        defaultMessage: 'Answered {count, plural, one {# question} other {# questions}}',
         description: 'Rubric tab: one line of the finished inner step 2-3 (#2455)',
         id: 'gui.classroom.gradingRubric.summaryFairness',
     },
@@ -391,7 +393,8 @@ const messages = defineMessages({
         id: 'gui.classroom.gradingRubric.summarySentences',
     },
     groupAsk: {
-        defaultMessage: 'Change the other {count} works of the group “{group}” to {grade} too?',
+        defaultMessage:
+            'Change the other {count, plural, one {work} other {# works}} of the group “{group}” to {grade} too?',
         description: 'Student tab: after changing a grade, ask about the rest of the same group (#2425)',
         id: 'gui.classroom.gradingRubric.groupAsk',
     },

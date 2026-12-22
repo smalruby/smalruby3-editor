@@ -31,7 +31,7 @@ const messages = defineMessages({
         id: 'gui.classroom.legacyImport.lead',
     },
     row: {
-        defaultMessage: '{name}: {count} grades',
+        defaultMessage: '{name}: {count, plural, one {# grade} other {# grades}}',
         description: 'Gradebook: one assignment in the import preview',
         id: 'gui.classroom.legacyImport.row',
     },
@@ -71,7 +71,7 @@ const messages = defineMessages({
         id: 'gui.classroom.legacyImport.running',
     },
     done: {
-        defaultMessage: 'Imported {count} assignments.',
+        defaultMessage: 'Imported {count, plural, one {# assignment} other {# assignments}}.',
         description: 'Gradebook: the import finished',
         id: 'gui.classroom.legacyImport.done',
     },

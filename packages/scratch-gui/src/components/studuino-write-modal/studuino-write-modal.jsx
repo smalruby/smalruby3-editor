@@ -329,7 +329,7 @@ const StuduinoWriteModal = ({
             {step === STEP.CHECK_FAILED && tooManyVariables && unusableCount > 0 ? ' ' : null}
             {step === STEP.CHECK_FAILED && unusableCount > 0 ? (
                 <FormattedMessage
-                    defaultMessage="{count} blocks can not be used. Fix them and try again."
+                    defaultMessage="{count, plural, one {# block can not be used. Fix it and try again.} other {# blocks can not be used. Fix them and try again.}}"
                     description="There are blocks that can not be written"
                     id="gui.studuinoWrite.unusableBlocks"
                     values={{ count: unusableCount }}

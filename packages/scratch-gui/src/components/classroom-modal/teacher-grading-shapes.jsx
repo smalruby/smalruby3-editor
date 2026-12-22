@@ -50,7 +50,7 @@ const messages = defineMessages({
         id: 'gui.classroom.gradingShapes.arrivedUngraded',
     },
     count: {
-        defaultMessage: '{count} works ({seats})',
+        defaultMessage: '{count, plural, one {# work} other {# works}} ({seats})',
         description: 'Shape tab: how many works have this shape, and their seat numbers',
         id: 'gui.classroom.gradingShapes.count',
     },
@@ -75,7 +75,7 @@ const messages = defineMessages({
         id: 'gui.classroom.gradingShapes.choose',
     },
     apply: {
-        defaultMessage: 'Give to {count} works',
+        defaultMessage: 'Give to {count, plural, one {# work} other {# works}}',
         description: 'Shape tab: button to give the chosen grade to every work of the shape',
         id: 'gui.classroom.gradingShapes.apply',
     },
