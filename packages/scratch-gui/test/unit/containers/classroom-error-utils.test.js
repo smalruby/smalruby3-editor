@@ -262,7 +262,9 @@ describe('isJoinCodeRejectedError', () => {
         ['404 no assignment has the code', httpError(404, 'Invalid join code'), true],
         ['404 the assignment has ended', httpError(404, 'This classroom is no longer active'), true],
         ['400 the code is malformed', httpError(400, 'Invalid join code format'), true],
-        ['410 gone', httpError(410), true],
+        // The lookup needs no session: a 401 / 410 is the server's problem, not an answer about the code (#4631).
+        ['401', httpError(401, 'Invalid or expired session'), false],
+        ['410 gone', httpError(410), false],
         ['the server is not reachable', networkError(), false],
         ['500', httpError(500), false],
         ['502', httpError(502), false],

@@ -347,9 +347,11 @@ const extractKickReason = (err) => {
  * Whether a failed join-code lookup is the server's answer that the code leads to no assignment
  * (#3936): 404 (no such code, or the assignment has ended) or another 4xx such as a malformed
  * code. A failure that says nothing about the code is not: the server was not reached, a 5xx,
- * a 429 that ran out of retries or a 408. The `?classcode=` URL flow leaves the class the student
- * is in only on the server's answer; otherwise the leave would not reach the server either and the
- * seat would stay taken, so joining again would find the student's own seat in use.
+ * a 429 that ran out of retries or a 408. Nor is a 401 / 410: the lookup needs no session, so
+ * they are the server's problem too, not an answer about the code (#4631). The `?classcode=` URL
+ * flow leaves the class the student is in only on the server's answer; otherwise the leave would
+ * not reach the server either and the seat would stay taken, so joining again would find the
+ * student's own seat in use.
  * @param {*} err - Value thrown from `lookupClassroom`
  * @returns {boolean} True when the server rejected the join code
  */
@@ -357,7 +359,7 @@ const isJoinCodeRejectedError = (err) => {
     if (!err || typeof err !== 'object' || err.isNetworkError) return false;
     const status = err.status;
     if (typeof status !== 'number' || status < 400 || status >= 500) return false;
-    return status !== 408 && status !== 429;
+    return status !== 401 && status !== 408 && status !== 410 && status !== 429;
 };
 
 /**
