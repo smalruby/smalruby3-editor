@@ -59,7 +59,7 @@ h2{font-size:17px;font-weight:700;margin:24px 0 8px}
 .lbl{font-size:12px}.lead{margin:8px 0 0;max-width:52em}
 .title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px}
 .actions{display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px 12px}
-.lesson{display:flex;flex-direction:column;align-items:flex-start;gap:2px}.lesson .lbl{white-space:normal}
+.lesson{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
 .btn{display:inline-flex;align-items:center;gap:.25rem;min-height:36px;padding:0 1rem;border-radius:4px;font-weight:700;font-size:14px;white-space:nowrap;text-decoration:none}
 .btn:focus-visible,.tab:focus-visible{outline:2px solid var(--action);outline-offset:2px}
 .primary{background:var(--action);border:1px solid var(--action-dark);color:#fff}.primary:hover{background:var(--action-dark)}
