@@ -22,7 +22,7 @@ const project = require('./project');
 const T = require('./task-issues');
 const { taskWeight } = require('./tasks');
 const { sanitizeForSurface, HITL_LABEL, AFTER_RELEASE_LABEL, isAutopilotBot, selectTaskIssueItems } = require('./phases');
-const { runDetachedWorker, alignToDevelop, learnTasksState, DEFAULT_TASK_CONCURRENCY } = require('./learn-tasks');
+const { runDetachedWorker, runBuiltinTask, alignToDevelop, learnTasksState, DEFAULT_TASK_CONCURRENCY } = require('./learn-tasks');
 
 const execFileP = promisify(execFile);
 
@@ -47,7 +47,7 @@ const errorText = (e) => sanitizeForSurface((e && e.message) || String(e), 300);
  * @param {object} state daemon の状態
  * @param {function} log
  * @param {object} deps { workerCommand, planSlots, checkTrust(item, capture) → 'ok'|'unavailable'|'block',
- *   unresolvedAfter(issue, body), recordQuestions(issue, result), enrollFollowUps(result) }。テストは io・runPhase・await も
+ *   unresolvedAfter(issue, body), recordQuestions(issue, result), enrollFollowUps(result) }。テストは io・runPhase・runBuiltinTask・await も
  */
 async function applyTaskIssues(items, cfg, state, log, deps = {}) {
     const m = memo(state);
@@ -178,6 +178,10 @@ async function stepTaskIssue(item, cfg, state, log, deps) {
     const waitingOn = deps.unresolvedAfter ? await deps.unresolvedAfter(n, meta.body) : [];
     if (waitingOn.length) { m.facts.set(n, { ...f, held: 'after', waitingOn }); return; }
     if (plan.action === 'ask') { await askGo(f, plan, meta.body, hitl, cfg, state, log, deps); return; }
+    if (f.task.builtin) {
+        if (hasSlot(f, meta.body, cfg, state, deps)) await startBuiltin(f, plan, latest, cfg, state, log, deps);
+        return;
+    }
     const handoff = T.latestHostHandoff(comments, n, plan.run);
     let host = handoff ? { dir: handoff.dir, step: T.hostHandoffStep(handoff, hasHostResult(handoff.dir, cfg)) } : null;
     if (host && host.step === 'missing') {
@@ -225,7 +229,7 @@ async function askGo(f, plan, body, hitl, cfg, state, log, deps) {
     log(`task #${f.issue}: ゴーサインを聞きました（${plan.run} 回目${plan.changed ? '・本文が変わったので聞き直し' : ''}）`);
 }
 
-/** 並列の枠があるか。古い定義のタスクと同じ数に数え、重さ・空きメモリの計画も同じものを通す */
+/** 並列の枠があるか。重さ・空きメモリの計画も同じものを通す */
 function hasSlot(f, body, cfg, state, deps) {
     if (learnTasksState(state).taskRuns.size >= (cfg.taskConcurrency || DEFAULT_TASK_CONCURRENCY)) return false;
     if (!deps.planSlots) return true;
@@ -233,14 +237,45 @@ function hasSlot(f, body, cfg, state, deps) {
     return deps.planSlots([{ issue, weight: weightOf(f, body) }]).includes(issue);
 }
 
-const weightOf = (f, body) => taskWeight({ weight: f.task.weight, title: f.title, prompt: body });
+// 組みこみの本文は worker に渡さない説明なので、中の言葉から重さを推測しない
+const weightOf = (f, body) => (f.task.builtin ? f.task.weight || 'light' : taskWeight({ weight: f.task.weight, title: f.title, prompt: body }));
+
+/**
+ * 組みこみのタスクを daemon の中で行う（#4646）。`running` の目印は書かない: どれも、その月・その週の Issue があれば
+ * 作らないなど、何度動かしても同じ結果になるので、途中で落ちたら次の tick で動かしなおすほうがよい。
+ */
+async function startBuiltin(f, plan, latest, cfg, state, log, deps) {
+    const s = learnTasksState(state);
+    const key = T.taskRunKey(f.issue);
+    const name = f.task.builtin;
+    const rec = { run: plan.run, at: cfg.now(), next: plan.next, state: 'running', sha: f.sha };
+    const run = { since: cfg.now(), reason: 'due', session: null, weight: weightOf(f) };
+    s.taskRuns.set(key, run);
+    log(`task #${f.issue}: 組みこみの ${name} を動かします（${plan.run} 回目）`);
+    run.promise = (async () => {
+        let outcome;
+        try {
+            const r = await (deps.runBuiltinTask || runBuiltinTask)(name, cfg, state, log, { daemonState: state, ...deps });
+            outcome = { state: r.signal === 'done' ? 'done' : 'failed', summary: r.summary || '' };
+        } catch (e) {
+            outcome = { state: 'failed', summary: errorText(e) };
+        }
+        const job = newJob(f, rec, outcome);
+        // 結果のコメントは 1 つを書きかえる（毎時のタスクで積もらせない）。聞いたコメントは、何に同意したかの記録として残す
+        job.editId = latest.record.state === 'waiting' ? null : latest.comment.id;
+        memo(state).jobs.set(f.issue, job);
+        s.taskRuns.delete(key);
+        await finishRun(job, cfg, state, log, deps);
+    })();
+    if (deps.await) await run.promise;
+}
 
 async function startRun(f, plan, src, cfg, state, log, deps) {
     const io = ioOf(deps);
     const s = learnTasksState(state);
     const key = T.taskRunKey(f.issue);
     const rec = { run: plan.run, at: cfg.now(), next: plan.next, state: 'running', sha: f.sha };
-    // 枠は書く前に取る（書いているあいだに「いま実行」の古いタスクが始まって、上限を超えないように）
+    // 枠は書く前に取る（書いているあいだにほかの処理が枠を数えても、上限を超えないように）
     const run = { since: cfg.now(), reason: 'due', session: `autopilot-${workerKey(f.issue)}`, weight: weightOf(f, src.body) };
     s.taskRuns.set(key, run);
     try {
@@ -290,8 +325,22 @@ async function runTaskIssue(f, rec, src, cfg, state, log, deps) {
 
 /** 1 回の実行の結果を書く仕事。済んだ段を `done` に覚え、失敗したら次の tick で続きから書く */
 function newJob(f, started, outcome, result = null) {
-    const rec = { ...started, next: T.nextTaskRunAfter(f.task, started.at), state: outcome.state };
+    const rec = { ...started, next: T.nextRunAfterResult(f.task, started.at, outcome.state), state: outcome.state };
     return { f, rec, outcome, result, done: new Set(), busy: false };
+}
+
+/** 結果のコメントを書く。書きかえる先（組みこみ）が消されていたら、新しく書く */
+async function writeResult(job, comment, cfg, io, token) {
+    if (job.editId) {
+        try {
+            await io.applyUpsertPlan(cfg.repo, job.f.issue, { action: 'patch', keepId: job.editId, deleteIds: [] }, comment, token);
+            return;
+        } catch (e) {
+            if (!/\b404\b/.test(String(e && e.message))) throw e;
+            job.editId = null;
+        }
+    }
+    await io.postIssueComment(cfg.repo, job.f.issue, comment, token);
 }
 
 async function finishRun(job, cfg, state, log, deps) {
@@ -306,6 +355,7 @@ async function finishRun(job, cfg, state, log, deps) {
     try {
         const token = await io.botToken();
         // 一度きりの失敗は、ほかに人間が気づく機会が無いので 🙋。定期の失敗は、次に聞くときに前回の結果として出る
+        // （組みこみは聞かないので、1 時間後にやり直す・nextRunAfterResult）
         if (rec.state === 'asked' || (rec.state === 'failed' && once)) {
             await step('hitl', () => io.editLabels(cfg.repo, f.issue, 'issue', { add: [HITL_LABEL] }, token));
         }
@@ -313,8 +363,8 @@ async function finishRun(job, cfg, state, log, deps) {
             const links = result ? [result.prUrl, ...(result.createdSubIssues || []).map((x) => `#${x}`),
                 ...(result.followUps || []).map((x) => `#${x.number}`)].filter(Boolean) : [];
             const host = result && result.assist && result.assist.kind === 'host' ? result.assist : null;
-            const comment = T.renderTaskResultComment(rec, { type: f.task.type, summary: outcome.summary, links, host });
-            await io.postIssueComment(cfg.repo, f.issue, comment, token);
+            const comment = T.renderTaskResultComment(rec, { type: f.task.type, summary: outcome.summary, links, host, builtin: f.task.builtin });
+            await writeResult(job, comment, cfg, io, token);
             remember({ ...f, last: T.parseTaskResult(comment), step: rec.state === 'asked' ? 'asked' : 'idle' }, rec, cfg, state);
         });
         if (once && rec.state === 'done') await step('close', () => io.closeIssue(cfg.repo, f.issue, token));

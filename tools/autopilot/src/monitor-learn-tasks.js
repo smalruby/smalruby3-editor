@@ -3,7 +3,7 @@
  * monitor-learn-tasks.js — モニターの「学び」と「タスク」の欄（EPIC #2384 の M6 / R1 / E1）。
  *
  * monitor.js の HTML に埋め込む部品だけを持つ（自己完結・外部リソースなし）。
- * `/learnings` と `/tasks` は daemon の手元のファイルを読むだけで GitHub に触らないので、
+ * `/learnings` と `/tasks` は daemon の手元のファイルとメモリの控えを読むだけで GitHub に触らないので、
  * ボードと同じ 5 秒の poll で読んでよい。GitHub に触るのはボタンを押したときだけ
  * （PR を作る worker の起動・CI を確かめてマージ）。
  */
@@ -15,8 +15,6 @@ const LEARN_TASKS_CSS = `
   #learntasks table { width: 100%; border-collapse: collapse; font-size: .8rem; margin-top: .3rem; }
   #learntasks td, #learntasks th { border-bottom: 1px solid var(--ap-line-soft); padding: .2rem .3rem; text-align: left; vertical-align: top; }
   #learntasks .lt-err { color: var(--ap-stop); font-size: .8rem; }
-  #learntasks form { display: grid; gap: .3rem; margin-top: .4rem; font-size: .8rem; }
-  #learntasks textarea { min-height: 4rem; }
 `;
 
 const LEARN_TASKS_HTML = `<div id="learntasks" data-testid="learn-tasks">
@@ -28,22 +26,12 @@ const LEARN_TASKS_HTML = `<div id="learntasks" data-testid="learn-tasks">
     <table><tbody id="lt-learn-rows"></tbody></table>
   </details>
   <details id="lt-tasks" data-testid="tasks-panel" open><summary>🗓 タスク <span id="lt-task-count"></span></summary>
-    <table><thead><tr><th>タスク</th><th>予定</th><th>次</th><th>前回</th><th></th></tr></thead>
+    <table><thead><tr><th>タスク</th><th>予定</th><th>次</th><th>前回</th></tr></thead>
       <tbody id="lt-task-rows"></tbody></table>
-    <div id="lt-task-msg" class="lt-err"></div>
     <details id="lt-rechecks" data-testid="rechecks-panel"><summary>🔁 確かめ直しを待つ Issue <span id="lt-recheck-count"></span></summary>
       <div class="muted">タスク recheck の前の回の結果。次の日（JST）が来たら AI が確かめ、進められれば Sprint Backlog に戻す</div>
       <table><thead><tr><th>Issue</th><th>Status</th><th>次</th><th>回数</th></tr></thead>
         <tbody id="lt-recheck-rows"></tbody></table>
-    </details>
-    <details><summary>＋ タスクを作る</summary>
-      <form id="lt-task-form" data-testid="tasks-create-form">
-        <input name="title" placeholder="タイトル（例: 不具合報告の確認）" required>
-        <textarea name="prompt" placeholder="worker にさせること" required></textarea>
-        <input name="at" placeholder="時刻（空ならいま。例 2026-11-25T09:00:00+09:00）">
-        <input name="cron" placeholder="定期なら cron（例 0 9 * * 1-5 = 平日 9 時）">
-        <button type="submit" data-testid="tasks-create">作る</button>
-      </form>
     </details>
   </details>
 </div>`;
@@ -76,29 +64,22 @@ async function ltRefresh() {
       '<tr><td>' + (e.kind === 'review' ? '👀' : '🧭') + '</td><td>' + ltEsc(e.areas.join(', ')) + '</td><td>' + ltEsc(e.text) + '</td></tr>').join('')
       || '<tr><td class="muted">（ためた学びはありません）</td></tr>';
     const t = await fetch('/tasks').then((r) => r.json());
-    document.getElementById('lt-task-count').textContent = '(' + (t.tasks || []).length + ')';
-    document.getElementById('lt-task-rows').innerHTML = (t.tasks || []).map((r) =>
-      '<tr data-testid="task-row" data-task="' + ltEsc(r.id) + '"><td title="' + ltEsc(r.id) + '">' + ltEsc(r.title) + (r.source === 'local' ? ' <span class="muted">(手元)</span>' : '') + '</td>'
-      + '<td>' + ltEsc(r.schedule) + (r.enabled ? '' : ' ⏸') + '</td>'
-      + '<td>' + (r.running ? '▶ 実行中 <a href="#" onclick="ltOpenLog(\\'' + ltEsc(r.id) + '\\');return false">log</a>' : r.queued ? '⏳ 待ち' : ltTime(r.nextRunAt)) + '</td>'
-      + '<td title="' + ltEsc(r.lastSummary || '') + '">' + (r.lastOutcome ? ltEsc(r.lastOutcome) + ' ' + ltTime(r.lastRunAt) : '—') + '</td>'
-      + '<td><button data-testid="task-run-now" onclick="ltRunNow(\\'' + ltEsc(r.id) + '\\', this)"' + (r.running || r.queued ? ' disabled' : '') + '>▶ いま実行</button></td></tr>').join('')
-      || '<tr><td colspan="5" class="muted">（タスクはありません）</td></tr>';
+    // タスクの正は Issue（Kind=Task・#4646）。足す・直す・止めるのも Issue で行う
+    const TASK_STATES = { waiting: '🙋 ゴーサイン待ち', asked: '🙋 答え待ち', queued: '⏳ 空き待ち', held: '⏸ 止めてある', invalid: '⚠️ 予定を読めない', finished: '—' };
+    document.getElementById('lt-task-count').textContent = '(' + (t.issues || []).length + ')';
+    document.getElementById('lt-task-rows').innerHTML = (t.issues || []).map((r) =>
+      '<tr data-testid="task-row" data-issue="' + Number(r.issue) + '"><td><a href="' + repoUrl + '/issues/' + Number(r.issue) + '" target="_blank" rel="noopener">#' + Number(r.issue) + '</a> ' + ltEsc(r.title) + '</td>'
+      + '<td>' + (r.type === 'once' ? ltTime(r.at) : ltEsc(r.cron || '—')) + '</td>'
+      + '<td title="' + ltEsc((r.errors || []).join(' ')) + '">' + (r.state === 'running' ? '▶ 実行中 <a href="#" onclick="ltOpenLog(\\'issue:' + Number(r.issue) + '\\');return false">log</a>' : TASK_STATES[r.state] || ltTime(r.nextRunAt)) + '</td>'
+      + '<td title="' + ltEsc(r.last ? r.last.summary : '') + '">' + (r.last ? ltEsc(r.last.outcome) + ' ' + ltTime(r.last.at) : '—') + '</td></tr>').join('')
+      || '<tr><td colspan="4" class="muted">（タスクの Issue はありません）</td></tr>';
     const rc = t.rechecks || [];
     document.getElementById('lt-recheck-count').textContent = '(' + rc.length + ')';
     document.getElementById('lt-recheck-rows').innerHTML = rc.map((r) =>
       '<tr data-testid="recheck-row" data-issue="' + Number(r.issue) + '"><td title="' + ltEsc(r.what || '') + '"><a href="' + repoUrl + '/issues/' + Number(r.issue) + '" target="_blank" rel="noopener">#'
       + Number(r.issue) + '</a> ' + ltEsc(r.title) + '</td><td>' + ltEsc(r.status) + '</td><td>' + ltEsc(r.at) + '</td><td>' + Number(r.attempt || 0) + '</td></tr>').join('')
       || '<tr><td colspan="4" class="muted">（確かめ直しを待つ Issue はありません）</td></tr>';
-    document.getElementById('lt-task-msg').textContent = (t.invalid || []).length
-      ? '正しくない定義: ' + t.invalid.map((x) => x.id + '（' + x.errors.join('; ') + '）').join(' / ') : '';
   } catch (e) { /* daemon が落ちているときはボードの側で表示する */ }
-}
-// 操作はモニターの部品（runOp・monitor.js）を通す: 押した直後に回る印、済んだらトースト（#2874）
-async function ltRunNow(id, btn) {
-  await runOp({ op: 'tasks/run', key: 'tasks/run:' + id, btn, query: { id },
-    ok: () => 'タスク ' + id + ' を始めました', err: (m) => 'タスク ' + id + ' を始められませんでした: ' + m });
-  ltRefresh();
 }
 async function ltOpenLog(id) {
   const t = await fetch('/tasks/log?id=' + encodeURIComponent(id)).then((r) => r.text()).catch(() => '');
@@ -106,6 +87,7 @@ async function ltOpenLog(id) {
   document.getElementById('mlog').textContent = t;
   document.getElementById('modal').classList.add('open');
 }
+// 操作はモニターの部品（runOp・monitor.js）を通す: 押した直後に回る印、済んだらトースト（#2874）
 document.getElementById('lt-learn-btn').onclick = async (ev) => {
   const msg = document.getElementById('lt-learn-msg');
   msg.textContent = '';
@@ -130,18 +112,6 @@ document.getElementById('lt-learn-btn').onclick = async (ev) => {
   await runOp({ op: 'learnings/pr', key: 'learnings', btn: ev.currentTarget,
     ok: (r) => { if (r.error) { msg.textContent = r.error; toast('学びの見直しを進められませんでした: ' + r.error, true, { list: false }); return null; } return started; },
     err: (m) => { msg.textContent = m; return '学びの PR を作れませんでした: ' + m; } });
-  ltRefresh();
-};
-document.getElementById('lt-task-form').onsubmit = async (ev) => {
-  ev.preventDefault();
-  const f = ev.target.elements;
-  const body = { title: f.title.value, prompt: f.prompt.value, at: f.at.value || undefined, cron: f.cron.value || undefined };
-  const form = ev.target;
-  document.getElementById('lt-task-msg').textContent = '';
-  await runOp({ op: 'tasks', btn: form.querySelector('button[type=submit]'), body,
-    ok: () => 'タスク「' + body.title + '」を作りました',
-    err: (m) => { document.getElementById('lt-task-msg').textContent = m; return 'タスクを作れませんでした: ' + m; },
-    onOk: () => form.reset() });
   ltRefresh();
 };
 ltRefresh(); setInterval(ltRefresh, 5000);

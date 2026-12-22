@@ -76,57 +76,70 @@ test('credentialAlertPlan: 14 日を切ったら Issue を作る。両方なら�
     assert.deepEqual(one.due.map((c) => c.id), ['bot-key']);
 });
 
-test('credentialAlertPlan: 開いた Issue があれば作らず、7 日・0 日を切ったときだけ 1 度コメントする', () => {
-    const prev = { issue: 42, stage: 'notice' };
-    assert.equal(C.credentialAlertPlan(report(10, 60), prev, { issueOpen: true }).action, 'none');
-    const w = C.credentialAlertPlan(report(6, 60), prev, { issueOpen: true });
+const BOT_USER = () => ({ login: require('../src/phases').getAutopilotBot().login, type: 'Bot' });
+/** 知らせた段を、Issue の本文と Bot のコメントから読み戻す（daemon と同じ道） */
+const openOf = (issue, body, ...comments) => ({ issue, notices: C.credentialNotices(body, comments.map((c) => ({ body: c, user: BOT_USER() }))) });
+
+test('credentialAlertPlan: 開いた Issue があれば作らず、7 日・0 日を切ったときだけ 1 度コメントする（知らせた段は目印から読む・#4646）', () => {
+    const made = C.credentialAlertPlan(report(10, 60), null, { assignee: 'alice' });
+    const open = openOf(42, made.body);
+    assert.equal(C.credentialAlertPlan(report(9, 60), open).action, 'none');
+    const w = C.credentialAlertPlan(report(6, 60), open);
     assert.equal(w.action, 'comment');
     assert.equal(w.issue, 42);
-    assert.deepEqual(w.record, { issue: 42, stage: 'week', ids: ['bot-key'] });
+    assert.match(w.comment, /^<!-- autopilot-credential-notice /);
     assert.match(w.comment, /7 日を切りました/);
     // 同じ段で 2 度書かない
-    assert.equal(C.credentialAlertPlan(report(5, 60), w.record, { issueOpen: true }).action, 'none');
-    const e = C.credentialAlertPlan(report(0, 60), w.record, { issueOpen: true });
-    assert.equal(e.action, 'comment');
+    const week = openOf(42, made.body, w.comment);
+    assert.equal(C.credentialAlertPlan(report(5, 60), week).action, 'none');
+    const e = C.credentialAlertPlan(report(0, 60), week);
     assert.match(e.comment, /期限が来ました/);
-    assert.equal(C.credentialAlertPlan(report(-2, 60), e.record, { issueOpen: true }).action, 'none');
+    assert.equal(C.credentialAlertPlan(report(-2, 60), openOf(42, made.body, w.comment, e.comment)).action, 'none');
     // 7 日を切った状態で初めて見つけたら、作るだけ（コメントは足さない）
-    const c = C.credentialAlertPlan(report(3, 60), null);
-    assert.equal(c.action, 'create');
-    assert.deepEqual(c.record, { stage: 'week', ids: ['bot-key'] });
-    // 前の Issue が閉じていれば作り直す
-    assert.equal(C.credentialAlertPlan(report(6, 60), prev, { issueOpen: false }).action, 'create');
-    // 取り替えて期限が延びたら記録を消す
-    assert.deepEqual(C.credentialAlertPlan(report(90, 60), prev, { issueOpen: true }).record, null);
+    const late = C.credentialAlertPlan(report(3, 60), null);
+    assert.equal(late.action, 'create');
+    assert.equal(C.credentialAlertPlan(report(2, 60), openOf(43, late.body)).action, 'none');
 });
 
-test('credentialAlertPlan: 開いた Issue の対象でないものが 14 日を切ったら 1 度だけコメントする。取り替えで段が下がったら記録も下げる', () => {
-    // Bot の鍵で作った Issue が開いたまま、読むだけの PAT も 14 日を切った
-    const prev = { issue: 42, stage: 'notice', ids: ['bot-key'] };
-    const n = C.credentialAlertPlan(report(10, 12), prev, { issueOpen: true });
+test('credentialAlertPlan: 開いた Issue の対象でないものが 14 日を切ったら、それだけを 1 度コメントする', () => {
+    const made = C.credentialAlertPlan(report(10, 60), null);
+    const n = C.credentialAlertPlan(report(10, 12), openOf(42, made.body));
     assert.equal(n.action, 'comment');
-    assert.match(n.comment, /^読むだけの PATの期限まで 14 日を切りました。/);
-    assert.deepEqual(n.record, { issue: 42, stage: 'notice', ids: ['bot-key', 'read-pat'] });
-    assert.equal(C.credentialAlertPlan(report(9, 11), n.record, { issueOpen: true }).action, 'none');
-    // Bot の鍵が 7 日を切って知らせたあと、取り替えた。PAT がそのあと 7 日を切ったら、もう一度知らせる
-    const weekBot = { issue: 42, stage: 'week', ids: ['bot-key', 'read-pat'] };
-    const down = C.credentialAlertPlan(report(90, 10), weekBot, { issueOpen: true });
-    assert.equal(down.action, 'none');
-    assert.deepEqual(down.record, { issue: 42, stage: 'notice', ids: ['read-pat'] });
-    const up = C.credentialAlertPlan(report(90, 6), down.record, { issueOpen: true });
-    assert.equal(up.action, 'comment');
-    assert.match(up.comment, /^読むだけの PATの期限まで 7 日を切りました。/);
-    // 古い形の記録（ids が無い）は、対象を新しいとみなさない
-    assert.equal(C.credentialAlertPlan(report(10, 12), { issue: 42, stage: 'notice' }, { issueOpen: true }).action, 'none');
+    assert.match(n.comment, /\n読むだけの PATの期限まで 14 日を切りました。/);
+    const both = openOf(42, made.body, n.comment);
+    assert.equal(C.credentialAlertPlan(report(9, 11), both).action, 'none');
+    // Bot の鍵が先に進んでいても、PAT が 7 日を切ったら知らせる
+    const bot = C.credentialAlertPlan(report(5, 10), both);
+    const up = C.credentialAlertPlan(report(4, 6), openOf(42, made.body, n.comment, bot.comment));
+    assert.match(up.comment, /\n読むだけの PATの期限まで 7 日を切りました。/);
 });
 
-test('pickCredentialAlertIssue: 同じ担当の目印で、Bot が作ったものだけを選ぶ', () => {
-    const P = require('../src/phases');
-    const bot = { login: P.getAutopilotBot().login, type: 'Bot' };
+test('credentialAlertPlan: 取り替えて期限が変わったものは、前に知らせた段を引きずらない', () => {
+    const made = C.credentialAlertPlan(report(3, 60), null);
+    const renewed = report(13, 60);
+    renewed.credentials[0].expiresAt = '2027-06-01';
+    const p = C.credentialAlertPlan(renewed, openOf(42, made.body));
+    assert.equal(p.action, 'comment');
+    assert.match(p.comment, /14 日を切りました/);
+});
+
+test('credentialNotices: Bot が書いた目印だけを信じる。目印の無い古い Issue は、14 日の知らせまでは済んだとみなす', () => {
+    const forged = { body: '<!-- autopilot-credential-notice stages=bot-key:expired@2027-03-01 -->', user: { login: 'mallory', type: 'User' } };
+    const made = C.credentialAlertPlan(report(10, 60), null);
+    assert.deepEqual(C.credentialNotices(made.body, [forged]), { 'bot-key': { stage: 'notice', expiresAt: '2027-03-01' } });
+    assert.equal(C.credentialNotices('<!-- autopilot-credential-rotation -->\n\n## 目的', []), null);
+    const old = { issue: 42, notices: null };
+    assert.equal(C.credentialAlertPlan(report(10, 12), old).action, 'none');
+    assert.equal(C.credentialAlertPlan(report(6, 12), old).action, 'comment');
+});
+
+test('pickCredentialAlertIssue: 同じ担当の目印で、Bot が作った開いたものだけを選ぶ', () => {
+    const bot = BOT_USER();
     const marker = C.credentialAlertMarker('alice');
     assert.equal(C.pickCredentialAlertIssue([
         { number: 10, firstLine: marker, user: bot },
-        { number: 12, firstLine: marker, user: bot },
+        { number: 12, firstLine: marker, user: bot, state: 'open' },
+        { number: 16, firstLine: marker, user: bot, state: 'closed' },
         { number: 13, firstLine: marker, user: { login: bot.login, type: 'User' } }, // なりすまし
         { number: 14, firstLine: C.credentialAlertMarker('bob'), user: bot }, // ほかの担当
         { number: 15, firstLine: null, user: bot },

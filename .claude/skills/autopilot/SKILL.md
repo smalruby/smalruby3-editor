@@ -259,9 +259,10 @@ EPIC は topic をマージする直前まで AI のおすすめで進み、人�
 
 ### タスク（1 回・定期）
 
-人間が「毎朝〜を確かめて」「明日 9 時に〜して」と言ったら、タスクとして定義する。全員で使うものは
-`tools/autopilot/tasks.json`（PR）、自分だけのものはモニターの「＋ タスクを作る」か
-`tmp/autopilot-tasks.local.json`。書き方は `docs/autopilot/learnings-and-tasks.md` の「タスク」。
+人間が「毎朝〜を確かめて」「明日 9 時に〜して」と言ったら、タスクの Issue（Kind=Task）を作る。本文の行頭に
+`autopilot-task-cron:` か `autopilot-task-at:`、残りにさせることを書き、Project #4 に Kind=Task・担当つきで入れる。
+予定が来ると daemon が聞くので、人間が 🙋 を外すと動く。組みこみのタスク（期限の見張り・SEO の月次など）の Issue は
+`tools/autopilot/bin/autopilot-tasks-to-issues` で作る（既定は dry-run）。書き方は `docs/autopilot/learnings-and-tasks.md` の「タスク」。
 
 ## 起動/再起動は Claude が実行してよい
 

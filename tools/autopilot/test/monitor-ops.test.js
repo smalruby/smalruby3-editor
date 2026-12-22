@@ -90,7 +90,7 @@ test('opUrl: 後ろで続ける操作は async=1 と issue を付ける（URL �
     assert.strictEqual(opUrl('delegate', { background: true, issue: 7 }), '/delegate?async=1&issue=7');
     assert.strictEqual(opUrl('release-check/close', { background: true, issue: 9, query: { issue: 9 } }), '/release-check/close?issue=9&async=1');
     assert.strictEqual(opUrl('tick', { background: true }), '/tick?async=1');
-    assert.strictEqual(opUrl('tasks/run', { query: { id: 'a b' } }), '/tasks/run?id=a%20b');
+    assert.strictEqual(opUrl('log', { query: { id: 'a b' } }), '/log?id=a%20b');
     assert.strictEqual(opUrl('answer', { background: false, issue: 3 }), '/answer');
     assert.strictEqual(opUrl('pause'), '/pause');
 });
@@ -491,7 +491,7 @@ test('delegateMany: 子の 403（合言葉が古い）も、ふつうの操作�
 
 test('学びの PR の確かめ・作成の断り（200 で error）は失敗の一覧に載らないので、「一覧で見る」を付けない（#3202）', async () => {
     const start = MONITOR_HTML.indexOf("document.getElementById('lt-learn-btn').onclick");
-    const end = MONITOR_HTML.indexOf("document.getElementById('lt-task-form').onsubmit", start);
+    const end = MONITOR_HTML.indexOf("ltRefresh(); setInterval(ltRefresh", start);
     assert.ok(start > 0 && end > start);
     for (const [action, text] of [
         ['merge', '学びの PR を確かめられませんでした: CI が通っていません'],

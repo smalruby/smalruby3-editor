@@ -318,11 +318,130 @@ test('予定の形が誤っていたら、誤りを 1 度だけ書いて 🙋 �
     assert.equal(c.row().errors.length, 1);
 });
 
-test('組みこみのタスクは、ここでは聞かず・動かさない', async () => {
-    const c = setup('autopilot-task-cron: 0 9 * * *\nautopilot-task-builtin: recheck');
+const BUILTIN = 'autopilot-task-builtin: seo-monthly\nautopilot-task-cron: 0 9 1 * *\n\n毎月の Issue を作る';
+
+/** 組みこみの偽の実行。何回・何を動かしたかを残す */
+function builtin(body = BUILTIN, over = {}) {
+    const c = setup(body, over);
+    c.runs = [];
+    c.outcome = { signal: 'done', summary: '作った' };
+    c.deps.runBuiltinTask = async (name, _cfg, state) => {
+        c.runs.push(name);
+        assert.equal(state, c.state); // recheck は daemon の Project の一覧を使う
+        if (c.outcome instanceof Error) throw c.outcome;
+        return c.outcome;
+    };
+    return c;
+}
+
+test('組みこみ: 作ったときに 1 回だけ聞き、ゴーサインのあとは毎回聞かずに予定どおり動かす（worker は起こさない・#4646）', async () => {
+    const c = builtin();
     await c.tick();
-    assert.deepEqual(c.gh.comments, []);
-    assert.equal(c.row().state, 'builtin');
+    assert.deepEqual(c.states(), ['waiting']);
+    assert.ok(c.gh.labels.includes(HITL));
+    await c.tick();
+    assert.equal(c.gh.comments.length, 1);
+    c.go();
+    await c.tick();
+    assert.deepEqual(c.runs, []); // 予定（1 月 1 日）はまだ
+    assert.equal(c.row().state, 'scheduled');
+    c.now = jst('2027-01-01T09:01');
+    c.restart();
+    await c.tick();
+    assert.deepEqual(c.runs, ['seo-monthly']);
+    assert.deepEqual(c.states(), ['waiting', 'done']);
+    assert.equal(c.row().nextRunAt, jst('2027-02-01T09:00'));
+    await c.tick();
+    assert.equal(c.runs.length, 1); // 同じ回は 1 度だけ
+    // 次の回は、結果のコメントを書きかえる（毎時のタスクでコメントを積もらせない）
+    c.now = jst('2027-02-01T09:01');
+    await c.tick();
+    assert.equal(c.runs.length, 2);
+    assert.deepEqual(c.states(), ['waiting', 'done']);
+    assert.equal(T.latestTaskRecord(c.gh.comments).run, 2);
+    assert.equal(c.count('worker'), 0);
+    assert.ok(!c.gh.labels.includes(HITL));
+});
+
+test('組みこみ: 本文を変えたら、動かさずにすぐ聞き直す。🙋 を付けると止まり、外すと続く', async () => {
+    const c = builtin();
+    await c.tick();
+    c.go();
+    c.now = jst('2027-01-01T09:01');
+    await c.tick();
+    c.gh.labels.push(HITL);
+    c.now = jst('2027-02-01T09:01');
+    await c.tick();
+    assert.equal(c.runs.length, 1);
+    assert.equal(c.row().state, 'held');
+    assert.equal(c.row().heldBy, 'hitl');
+    c.gh.body = BUILTIN.replace('0 9 1', '0 10 1');
+    c.go();
+    await c.tick();
+    assert.equal(c.runs.length, 1);
+    assert.deepEqual(c.states(), ['waiting', 'done', 'waiting']);
+    assert.ok(c.gh.labels.includes(HITL));
+});
+
+test('組みこみ: 失敗は結果に書き、1 時間後にやり直す。実行の途中で落ちたら、同じ回を動かしなおす', async () => {
+    const c = builtin();
+    await c.tick();
+    c.go();
+    c.now = jst('2027-01-01T09:01');
+    // 途中で落ちた: 何も書かれていないので、再起動のあとにもう一度動く（組みこみは何度動かしても同じ結果になる）
+    let started;
+    const running = new Promise((r) => { started = r; });
+    const run = c.deps.runBuiltinTask;
+    c.deps.runBuiltinTask = () => { started(); return new Promise(() => {}); };
+    c.tick();
+    await running;
+    assert.deepEqual(c.states(), ['waiting']);
+    c.deps.runBuiltinTask = run;
+    c.restart();
+    c.outcome = new Error('rate limited');
+    await c.tick();
+    assert.deepEqual(c.states(), ['waiting', 'failed']);
+    assert.match(c.row().last.summary, /rate limited/);
+    // 月 1 回のタスクが来月まで動かないままにならないよう、1 時間後にやり直す
+    assert.equal(c.row().nextRunAt, jst('2027-01-01T10:01'));
+    c.outcome = { signal: 'error', summary: '探せない' };
+    c.now = jst('2027-01-01T10:00');
+    await c.tick();
+    assert.equal(T.latestTaskRecord(c.gh.comments).run, 1);
+    c.now = jst('2027-01-01T10:01');
+    await c.tick();
+    assert.equal(T.latestTaskRecord(c.gh.comments).run, 2);
+    assert.equal(c.row().last.outcome, 'failed');
+    c.outcome = { signal: 'done', summary: '作った' };
+    c.now = jst('2027-01-01T11:01');
+    await c.tick();
+    assert.equal(c.row().nextRunAt, jst('2027-02-01T09:00'));
+    assert.deepEqual(c.states(), ['waiting', 'done']);
+});
+
+test('組みこみ: 結果のコメントが消されていたら、新しく書く', async () => {
+    const c = builtin();
+    await c.tick();
+    c.go();
+    c.now = jst('2027-01-01T09:01');
+    await c.tick();
+    c.io.applyUpsertPlan = async () => { throw new Error('gh: Not Found (HTTP 404)'); };
+    c.now = jst('2027-02-01T09:01');
+    await c.tick();
+    assert.equal(T.latestTaskRecord(c.gh.comments).run, 2);
+    assert.equal(c.runs.length, 2);
+});
+
+test('組みこみ: 重さは書いてあるものか light（説明の文から推測しない）', async () => {
+    const c = builtin(`${BUILTIN}\n\nnpm run build と integration テストを流す`);
+    const weights = [];
+    c.deps.planSlots = (cands) => { weights.push(...cands.map((x) => x.weight)); return []; };
+    await c.tick();
+    c.go();
+    c.now = jst('2027-01-01T09:01');
+    await c.tick();
+    assert.deepEqual(weights, ['light']);
+    assert.deepEqual(c.runs, []);
 });
 
 test('依存（autopilot-after）が済むまでは聞かない', async () => {
@@ -341,7 +460,7 @@ test('依存（autopilot-after）が済むまでは聞かない', async () => {
     assert.equal(c.gh.comments.length, 1);
 });
 
-test('空きが無ければ始めず、空いたら始める。古い定義のタスクと同じ数に数える', async () => {
+test('空きが無ければ始めず、空いたら始める。ほかのタスクと同じ数に数える', async () => {
     const c = setup(ONCE);
     await c.tick();
     c.go();
@@ -350,10 +469,10 @@ test('空きが無ければ始めず、空いたら始める。古い定義の�
     assert.equal(c.count('worker'), 0);
     assert.equal(c.row().state, 'queued');
     delete c.deps.planSlots;
-    c.state.learnTasks.taskRuns.set('old', { weight: 'light' });
+    c.state.learnTasks.taskRuns.set('issue:9', { weight: 'light' });
     await c.tick();
     assert.equal(c.count('worker'), 0);
-    c.state.learnTasks.taskRuns.delete('old');
+    c.state.learnTasks.taskRuns.delete('issue:9');
     await c.tick();
     assert.equal(c.count('worker'), 1);
 });

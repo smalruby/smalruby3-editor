@@ -1734,9 +1734,9 @@ function renderStatus(d) {
   document.getElementById('resume').hidden = !d.paused;
   const nh = (d.history || []).length;
   document.getElementById('cnt-hist').textContent = nh;
-  const nt = lastTasks && lastTasks.tasks ? lastTasks.tasks.length : 0;
+  const nt = lastTasks ? (lastTasks.issues || []).length : 0;
   document.getElementById('cnt-tasks').textContent = nt;
-  document.getElementById('badge-tasks').classList.toggle('has', Boolean(lastTasks && (lastTasks.invalid || []).length));
+  document.getElementById('badge-tasks').classList.toggle('has', Boolean(lastTasks && (lastTasks.issues || []).some((r) => r.state === 'invalid')));
   // 起動待ちの間は Project 情報が無く、daemon が 503 で断る操作のボタンを止める（#1510）
   for (const id of ['resume', 'ticknow', 'refreshboard', 'csmake']) {
     const b = document.getElementById(id);
@@ -2395,7 +2395,7 @@ function renderTabs() {
     inbox: inboxAskCount(m) + m.learn.length + lastForYou.counts.total,
     board: (d.epicGroups || []).length,
     hist: (d.history || []).length,
-    tasks: (lastTasks && lastTasks.tasks ? lastTasks.tasks.length : 0) + (lastLearn ? lastLearn.count || 0 : 0),
+    tasks: (lastTasks ? (lastTasks.issues || []).length : 0) + (lastLearn ? lastLearn.count || 0 : 0),
   };
   const defs = [['inbox', '作業机'], ['board', 'Issues'], ['hist', '実行履歴'], ['tasks', '学び・タスク']];
   document.getElementById('viewtabs').innerHTML = defs.map(([id, label], i) => '<button type="button" class="tab" role="tab" data-tab="' + id + '"'

@@ -189,7 +189,7 @@ bin/bot-token --whoami                         # app=... / installation token ok
 
 ### 期限の見張り
 
-- autopilot の定期タスク `credential-expiry-check`（週 1 回・月曜 8:30 JST）が、Bot の鍵と読むだけの PAT の期限を見張る。
+- autopilot の組みこみのタスク `credential-expiry`（週 1 回・月曜 8:30 JST）が、Bot の鍵と読むだけの PAT の期限を見張る。
   残りが 14 日を切ると、daemon が人間待ちの Issue（🙋 HITL・担当は `AUTOPILOT_ASSIGNEE`）を作り、7 日・0 日を切ったときに
   コメントを足す。取り替えはホストのスキル `/rotate-credentials` で行う。しくみは `docs/autopilot/learnings-and-tasks.md` の
   「鍵と読むだけの PAT の期限の見張り」。
