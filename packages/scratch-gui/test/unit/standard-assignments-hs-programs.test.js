@@ -17,13 +17,7 @@ const SRC = path.join(__dirname, '..', '..', '..', '..', 'assignments', 'src', '
 
 // The text of each `<pre class="ja">`, with the filled-in examples of the teacher copy in the blanks
 const programsOf = (html) =>
-    [...html.matchAll(/<pre class="ja">([\s\S]*?)<\/pre>/g)].map((m) =>
-        m[1]
-            .replace(/<[^>]+>/g, '')
-            .replace(/&lt;/g, '<')
-            .replace(/&gt;/g, '>')
-            .replace(/&amp;/g, '&'),
-    );
+    [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('pre.ja')].map((pre) => pre.textContent);
 
 describe('the programs of the high school worksheets (assignments/src/hs-info1/)', () => {
     const programs = programsOf(fs.readFileSync(path.join(SRC, 'algorithm', 'worksheet.html'), 'utf8'));
