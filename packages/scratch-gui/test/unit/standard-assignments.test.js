@@ -662,6 +662,22 @@ describe('standard assignments (assignments/)', () => {
             });
         });
 
+        // 同じページの中で、同じコースへのリンクの言葉は 1 つ（単元のカードとコースのカードで言葉を変えない・#4615）
+        test('the links to the same course on a school type page use the same words', () => {
+            SCHOOL_TYPES.forEach((type) => {
+                const html = readPage(type, 'index.html');
+                const texts = {};
+                [...html.matchAll(/<a [^>]*href="\.\.\/\.\.\/\?lesson=([^"]+)"[^>]*>(.*?)<\/a>/gs)].forEach(
+                    ([, course, text]) => {
+                        texts[course] = [...new Set([...(texts[course] || []), text])];
+                    },
+                );
+                Object.entries(texts).forEach(([course, words]) => {
+                    expect({ type, course, words }).toEqual({ type, course, words: ['レッスンを開く'] });
+                });
+            });
+        });
+
         test('the student entrance links the lesson with the note for phones', () => {
             index.units.forEach((u) => {
                 const html = readPage(u.name, 'index.html');
