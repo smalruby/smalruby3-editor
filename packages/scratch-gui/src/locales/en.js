@@ -1961,7 +1961,8 @@ export default {
     'gui.connection.meshV2Scanning.hostSeatGroup': 'Group hosted by seat {host} ({label})',
     'gui.connection.meshV2Scanning.teacherGroup': "Teacher's group ({label})",
     'gui.connection.meshV2Scanning.notChosenConfirm':
-        'This group is for seats {seats}. You (seat {mySeat}) are not one of them. Do you still want to join?',
+        'This group is for seats {seats}. You (seat {mySeat}) are not one of them. Check with your teacher before you connect.',
+    'gui.connection.meshV2Scanning.notChosenConnect': 'Connect',
 
     // SmalrubotS1 dedicated flow messages
     'gui.connection.smalrubotS1Initial.intro': 'Connect the Studuino with a USB cable and press "Connect".',
@@ -2229,6 +2230,7 @@ export default {
     'gui.rubyToolbar.autoCorrectSwitch': 'Auto-correct',
     'gui.rubyToolbar.rulesSwitch': 'Line numbers and rules',
     'gui.rubyToolbar.rulesSwitchTitle': 'Show the line numbers and the rules, in the form of the test questions',
+    'gui.confirmNotice.cancel': 'Cancel',
     'gui.problemSettingsModal.title': 'Rules of the problem',
     'gui.problemSettingsModal.explanation':
         'A problem of the common test first tells its rules (whether the indices of the arrays start at 0 or at 1, and so on). Pick the rules of the problem you solve.',
@@ -2240,7 +2242,8 @@ export default {
     'gui.problemSettingsModal.othersKept': 'The other comments stay as they are.',
     'gui.problemSettingsModal.request': 'Ask for another rule',
     'gui.problemSettingsModal.requestConfirm':
-        'This asks the developers of Smalruby to add a rule of the problem. Open the page to send feedback?',
+        'You cannot add a rule yourself. With the feedback form, you can ask the developers of Smalruby for the rule you want.',
+    'gui.problemSettingsModal.requestOpen': 'Open the form',
     'gui.problemSettingsModal.requestContent':
         'Please add a rule of the problem to the Japanese mode.\nThe sentence of the rule to add:\n',
     'gui.problemSettingsModal.cancel': 'Cancel',

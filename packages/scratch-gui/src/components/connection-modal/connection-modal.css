@@ -515,6 +515,12 @@
     border-top: 1px solid $ui-black-transparent;
 }
 
+/* 選ばれていない席につなぐ前の知らせ（confirm-notice）の置き場。名前の検索と下のボタンの代わりに出す */
+.not-chosen-section {
+    padding: 0.75rem;
+    border-top: 1px solid $ui-black-transparent;
+}
+
 .name-search-label {
     font-size: 0.75rem;
     font-weight: 600;

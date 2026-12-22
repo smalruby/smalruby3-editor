@@ -8,7 +8,8 @@
 //   席2: 1・2・3番を選ぶ →「ホストの 1番さんを待っています」（1番はクラスにいるので待つ）
 //   席1: 2・3番を選ぶ → ホストとして「1・2・3番のグループ」を作る → 席2 が自動で入る
 //        → 3番は「欠席のため待ちません」→ 両方「そろいました」で自動で閉じる
-//   席4: 「従来の方法でつなぐ」を開いて「メッシュに参加する」→ 一覧に「1・2・3番のグループ」→ 選ばれていない確認 → 入る
+//   席4: 「従来の方法でつなぐ」を開いて「メッシュに参加する」→ 一覧に「1・2・3番のグループ」→ 選ばれていない知らせ
+//        →［やめる］では入らない →［つなぐ］で入る
 //        （選ばれていないので「呼ばれています」は出ない）
 //   席1: 接続モーダルを開き直す → 接続済み画面に「そろい具合」の 1 行
 //   席3: 遅れてクラスに参加 → 接続モーダルを開くと「1番さんのグループに呼ばれています」→［グループに入る］で入る
@@ -266,16 +267,34 @@ try {
     await tile.first().waitFor({ timeout: 30000 });
     await shot(s4, 'seat4-classic-list', '0108-seat-group-in-classic-list-1300x600.png');
     await tile.first().locator('button').click();
+    // 選ばれていない席: モーダルの中の知らせで確かめる（ブラウザの confirm は出ない）
+    const notice = s4.locator('[data-testid="meshV2-not-chosen"]');
+    await notice.waitFor({ timeout: 10000 });
+    assert((await notice.textContent()).includes('1・2・3番用'), 'seat 4 (not chosen) is asked before joining');
+    assert(
+        await s4.evaluate(() => document.activeElement?.dataset.testid === 'meshV2-not-chosen-cancel'),
+        'the first focus is on the button to stop',
+    );
+    await shot(s4, 'seat4-not-chosen', '0112-seat-not-chosen-notice-1300x600.png');
+    assert(await modalFits(s4), 'the list with the notice fits in 600px');
+    await s4.click('[data-testid="meshV2-not-chosen-cancel"]');
+    await notice.waitFor({ state: 'detached', timeout: 5000 });
+    assert(await connectionModalOpen(s4), 'stopping keeps the list open');
+    assert((await groupIdOf(s4)) === null, 'stopping joins nothing');
+    await tile.first().locator('button').click();
+    await notice.waitFor({ timeout: 5000 });
+    await s4.keyboard.press('Escape');
+    await notice.waitFor({ state: 'detached', timeout: 5000 });
+    assert(await connectionModalOpen(s4), 'Esc closes only the notice');
+    await tile.first().locator('button').click();
+    await s4.click('[data-testid="meshV2-not-chosen-confirm"]');
     await s4.waitForFunction(
         () => !!window.__store.getState().scratchGui.vm.runtime.peripheralExtensions.meshV2.getConnectedGroupId(),
         null,
         { timeout: 30000 },
     );
     assert((await groupIdOf(s4)) === g1, 'seat 4 joined the same group from the classic list');
-    assert(
-        s4.__dialogs.some((m) => m.includes('1・2・3番用')),
-        `seat 4 (not chosen) was asked before joining: ${JSON.stringify(s4.__dialogs)}`,
-    );
+    assert(s4.__dialogs.length === 0, `no dialog of the browser: ${JSON.stringify(s4.__dialogs)}`);
 
     // ---- 席1: 接続済み画面のそろい具合 ----
     log('seat 1: reopen the modal and see who is here');
