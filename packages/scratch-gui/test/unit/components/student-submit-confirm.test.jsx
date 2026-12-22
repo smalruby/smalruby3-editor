@@ -20,6 +20,25 @@ const props = (extra = {}) => ({
 });
 
 describe('StudentSubmitConfirm', () => {
+    test('提出の失敗の文が出たら、その文を見える所へ寄せる (#4630)', () => {
+        const scrollIntoView = jest.fn();
+        const original = window.HTMLElement.prototype.scrollIntoView;
+        window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
+        try {
+            const { rerender, getByTestId } = withIntl(<StudentSubmitConfirm {...props()} />);
+            expect(scrollIntoView).not.toHaveBeenCalled();
+            rerender(
+                <IntlProvider locale="en">
+                    <StudentSubmitConfirm {...props({ error: 'Could not send your project.' })} />
+                </IntlProvider>,
+            );
+            expect(getByTestId('classroom-error')).toHaveTextContent('Could not send your project.');
+            expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+        } finally {
+            window.HTMLElement.prototype.scrollIntoView = original;
+        }
+    });
+
     test('はじめての提出は「作品を提出します」と主ボタン「提出する」', () => {
         const p = props();
         const { getByTestId } = withIntl(<StudentSubmitConfirm {...p} />);

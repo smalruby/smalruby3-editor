@@ -11,6 +11,7 @@ import classroomAPI from '../lib/classroom-api.js';
 import { CLASSROOM_STUDENT_EVENTS, secondsSince } from '../lib/classroom-student-analytics.js';
 import { activeNow } from '../lib/lessons/lesson-analytics.js';
 import { getProjectThumbnail } from '../lib/store-project-thumbnail.js';
+import { NARROW_SCREEN_QUERY } from '../lib/use-is-narrow-screen.js';
 import {
     clearClassroomSession,
     clearSubmissionThumbnail,
@@ -24,6 +25,15 @@ import { logSessionCleared, translateStudentError } from './classroom-error-util
 const MAX_SCREENSHOT_LABEL_LENGTH = 100;
 
 const noTrack = () => {};
+
+/**
+ * Whether the phone screen (MobileGui) is shown now: the error names the menu of that screen (#4630).
+ * @returns {boolean} true on the phone screen
+ */
+const isNarrowScreenNow = () =>
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia(NARROW_SCREEN_QUERY).matches;
 
 /**
  * @param {object} params - hook dependencies
@@ -268,7 +278,7 @@ const useStudentSubmit = ({
                 dispatch(clearClassroomSession());
                 showSessionExpiredError(translateStudentError(intl, err, 'session'));
             } else {
-                showError(translateStudentError(intl, err, 'submit'));
+                showError(translateStudentError(intl, err, 'submit', { narrowScreen: isNarrowScreenNow() }));
             }
         } finally {
             setIsLoading(false);

@@ -298,6 +298,8 @@ export default {
         'This assignment has ended. Ask your teacher for the join code of the current assignment.',
     'gui.classroom.error.classroomInactiveSubmit':
         'This assignment has ended, so you cannot submit. Keep your project with [File] → [Save to your computer], and tell your teacher.',
+    'gui.classroom.error.classroomInactiveSubmitMobile':
+        'This assignment has ended, so you cannot submit. Keep your project with [File] → [Save As...], and tell your teacher.',
     'gui.classroom.studentStatus.teacherComment': 'From your teacher',
     'gui.classroom.previousComment.context': 'Last time: {assignmentName}',
     'gui.classroom.previousComment.contextNoName': 'Last time',
@@ -457,6 +459,8 @@ export default {
         'Could not connect to the server. Check that you are connected to the internet, and if it does not get better, tell your teacher.',
     'gui.classroom.error.uploadFailedSubmit':
         'Could not send your project. Wait a moment and submit it again. If it does not get better, keep your project with [File] → [Save to your computer], and tell your teacher.',
+    'gui.classroom.error.uploadFailedSubmitMobile':
+        'Could not send your project. Wait a moment and submit it again. If it does not get better, keep your project with [File] → [Save As...], and tell your teacher.',
     'gui.classroom.error.uploadFailed': 'Could not upload the file. Please wait a moment and try again.',
     'gui.classroom.error.networkUnreachable':
         'Could not connect to the server. Please check that your network or firewall allows access to {host} (HTTPS / port 443).',

@@ -325,7 +325,9 @@ export default {
     'gui.classroom.error.classroomInactiveJoin':
         'このかだいはおわっています。いまのかだいのさんかコードを、せんせいにきいてください。',
     'gui.classroom.error.classroomInactiveSubmit':
-        'このかだいはおわったので、ていしゅつできません。さくひんは［ファイル］→［コンピューターにほぞんする］でのこして、せんせいにしらせてください。',
+        'このかだいはおわったので、ていしゅつできません。さくひんは［ファイル］→［コンピューターにほぞんする］でのこして、せんせいにつたえてください。',
+    'gui.classroom.error.classroomInactiveSubmitMobile':
+        'このかだいはおわったので、ていしゅつできません。さくひんは［ファイル］→［なまえをつけてほぞん...］でのこして、せんせいにつたえてください。',
     'gui.classroom.studentStatus.teacherComment': 'せんせいから',
     'gui.classroom.previousComment.context': 'ぜんかいのかだい「{assignmentName}」',
     'gui.classroom.previousComment.contextNoName': 'ぜんかいのかだい',
@@ -483,6 +485,8 @@ export default {
         'サーバーにつながりませんでした。インターネットにつながっているかたしかめて、なおらなければせんせいにつたえてください。',
     'gui.classroom.error.uploadFailedSubmit':
         'さくひんをおくれませんでした。すこしまってから、もういちどていしゅつしてください。なおらなければ、さくひんは［ファイル］→［コンピューターにほぞんする］でのこして、せんせいにつたえてください。',
+    'gui.classroom.error.uploadFailedSubmitMobile':
+        'さくひんをおくれませんでした。すこしまってから、もういちどていしゅつしてください。なおらなければ、さくひんは［ファイル］→［なまえをつけてほぞん...］でのこして、せんせいにつたえてください。',
     'gui.classroom.error.uploadFailed':
         'ファイルをアップロードできませんでした。すこしまってから、もういちどためしてください。',
     'gui.classroom.error.networkUnreachable':

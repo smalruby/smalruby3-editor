@@ -315,7 +315,9 @@ export default {
     'gui.classroom.error.classroomInactiveJoin':
         'この課題は終わっています。いまの課題の参加コードを、先生に聞いてください。',
     'gui.classroom.error.classroomInactiveSubmit':
-        'この課題は終わったので、提出できません。作品は［ファイル］→［コンピューターに保存する］で残して、先生に知らせてください。',
+        'この課題は終わったので、提出できません。作品は［ファイル］→［コンピューターに保存する］で残して、先生に伝えてください。',
+    'gui.classroom.error.classroomInactiveSubmitMobile':
+        'この課題は終わったので、提出できません。作品は［ファイル］→［名前をつけて保存...］で残して、先生に伝えてください。',
     'gui.classroom.studentStatus.teacherComment': '先生から',
     'gui.classroom.previousComment.context': '前回の課題「{assignmentName}」',
     'gui.classroom.previousComment.contextNoName': '前回の課題',
@@ -469,6 +471,8 @@ export default {
         'サーバーにつながりませんでした。インターネットにつながっているか確かめて、直らなければ先生に伝えてください。',
     'gui.classroom.error.uploadFailedSubmit':
         '作品を送れませんでした。少し待ってから、もう一度提出してください。直らなければ、作品は［ファイル］→［コンピューターに保存する］で残して、先生に伝えてください。',
+    'gui.classroom.error.uploadFailedSubmitMobile':
+        '作品を送れませんでした。少し待ってから、もう一度提出してください。直らなければ、作品は［ファイル］→［名前をつけて保存...］で残して、先生に伝えてください。',
     'gui.classroom.error.uploadFailed':
         'ファイルをアップロードできませんでした。少し待ってから、もう一度試してください。',
     'gui.classroom.error.networkUnreachable':
