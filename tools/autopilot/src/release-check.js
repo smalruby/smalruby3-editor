@@ -110,6 +110,16 @@ const MAX_RELEASE_COMMENT = 4000;
 /** 決定待ちの題・選んだ別の案の上限（#2474） */
 const MAX_DECISION_TITLE = 300;
 const MAX_DECISION_ALT = 500;
+/**
+ * 確認ページの答えに入れる「その回に出ていた決定待ちの題」の数の上限（#4569）。次の round で「🆕 新しい」の札を、
+ * 前の回に出ていなかった決定待ちだけに付けるために使う。EPIC の決定待ちはふつう数十なので十分大きく取る。
+ */
+const MAX_SHOWN_DECISIONS = 200;
+/**
+ * その一覧の題の字数の合計の上限（#4569）。結果のコメント（GitHub は 1 件 65536 字まで）に収めるため。
+ * 上限を超えた分は一覧に入れない（次の round で、その決定待ちは今までどおり「新しい」になるだけ）。
+ */
+const MAX_SHOWN_DECISIONS_CHARS = 20000;
 
 /**
  * 決定待ちの答え（確認ページ・#2474）。recommended = 推奨でよい / alternative = 別の案 / comment = コメント。
@@ -655,7 +665,7 @@ function releasePreviewUrl(body) {
 }
 
 /** プレビューが無い理由（epic-pr.js の previewStatus の state のうち ready でないもの・#3599） */
-const VERIFY_BLOCKED_STATES = ['conflict', 'failed', 'no-ci', 'building', 'missing', 'no-pr'];
+const VERIFY_BLOCKED_STATES = ['conflict', 'failed', 'no-ci', 'building', 'missing', 'no-pr', 'stale'];
 /** @param {string} state @returns {string} 知らない state は `missing` にまとめる（目印の形を崩さない） */
 function verifyBlockedState(state) { return VERIFY_BLOCKED_STATES.includes(state) ? state : 'missing'; }
 /**
@@ -684,6 +694,10 @@ function verifyBlockedNextSteps(state, { syncPr, base, waitedMinutes }) {
                 'topic → develop の PR の競合が消え、プレビューができたら、このトラッカーの 🙋 を外す。'];
     case 'failed':
         return ['topic → develop の PR の CI（preview-deploy）が落ちた理由を見て、直すか流し直す。',
+            'プレビューができたら、このトラッカーの 🙋 を外す。'];
+    case 'stale':
+        return ['topic → develop の PR の head の commit でプレビューが作られていません（CI がプレビューを飛ばしました）。',
+            'topic に空の commit を push するか、Actions の CI/CD を topic のブランチで Run workflow（preview_only）する。',
             'プレビューができたら、このトラッカーの 🙋 を外す。'];
     case 'no-ci':
     case 'no-pr':
@@ -784,13 +798,15 @@ function releaseCheckView(comments) {
 /**
  * `POST /release-check/review` の body（と確認ページの答え・#2474）を検証する（純粋関数）。
  * body: `{issue, round, results:[{id:'R1', verdict:'ok'|'ng', note?, aspects?:{function|safety|usability: 'ok'|'ng'|'na'}}], comment?,
- *   decisions?:[{id:'D1', title?, choice:'recommended'|'alternative'|'comment', alternative?, note?}], source?}`。
+ *   decisions?:[{id:'D1', title?, choice:'recommended'|'alternative'|'comment', alternative?, note?}], shownDecisions?:string[], source?}`。
+ * `shownDecisions` はその回の確認ページに出ていた決定待ちの題（答えていないものも・#4569）。無ければ結果に `shownDecisions` を入れない。
  * 観点の結果・決定待ちの答え・全体のコメントのどれかは要る。別の案は案かメモ、コメントはメモが要る。
  * 確認ページの答えは閲覧者が書いた信用できない値なので、モニターと同じここで形を確かめてから使う。
  * @param {object} body
  * @returns {{ok:boolean, error?:string, issue?:number, round?:number,
  *   results?:Array<{id:string, verdict:'ok'|'ng', note:string, aspects?:object}>, comment?:string,
- *   decisions?:Array<{id:string, title:string, choice:string, alternative:string, note:string}>, source?:string}}
+ *   decisions?:Array<{id:string, title:string, choice:string, alternative:string, note:string}>, shownDecisions?:string[],
+ *   source?:string}}
  */
 function normalizeReleaseReviewBody(body) {
     if (!body || typeof body !== 'object') return { ok: false, error: 'body must be an object' };
@@ -825,10 +841,45 @@ function normalizeReleaseReviewBody(body) {
     if (comment.length > MAX_RELEASE_COMMENT) return { ok: false, error: `comment is too long (max ${MAX_RELEASE_COMMENT})` };
     const d = normalizeDecisionAnswers(body.decisions);
     if (d.error) return { ok: false, error: d.error };
+    const shown = normalizeShownDecisions(body.shownDecisions);
+    if (shown.error) return { ok: false, error: shown.error };
     const source = body.source == null ? 'monitor' : body.source;
     if (!REVIEW_SOURCES.includes(source)) return { ok: false, error: `source must be one of ${REVIEW_SOURCES.join('|')}` };
     if (!results.length && !comment && !d.list.length) return { ok: false, error: 'results, decisions or comment required' };
-    return { ok: true, issue, round, results, comment, decisions: d.list, source };
+    const out = { ok: true, issue, round, results, comment, decisions: d.list, source };
+    if (shown.list) out.shownDecisions = shown.list;
+    return out;
+}
+
+/** 決定待ちの題を比べる形にする（空白の違いを同じに見る・#4564 / #4569） */
+function normalizeDecisionTitle(t) {
+    return String(t || '').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * その回の確認ページに出ていた決定待ちの題の一覧を検証する（内部用・#4569）。無ければ null（古い答え・モニターの答え。
+ * 次の round は今までどおり「答えの無いもの = 新しい」で扱う）。空白をそろえ、空と重なりを除く。
+ * 一覧は「🆕 新しい」の札にだけ使う付けたしなので、長さでは答えを断らない（決定待ちの題には上限が無く、長い題が 1 つあるだけで
+ * 人間の答え全体が書かれなくなるため）。長すぎる題・数や字数の上限を超えた分は一覧に入れない（その決定待ちは次の round で
+ * 今までどおり「新しい」になるだけ）。型が違うもの（ページの外で作った値）だけを断る。
+ * @param {*} list
+ * @returns {{list:(string[]|null), error?:string}}
+ */
+function normalizeShownDecisions(list) {
+    if (list == null) return { list: null };
+    if (!Array.isArray(list)) return { list: null, error: 'shownDecisions must be an array' };
+    const out = [];
+    let chars = 0;
+    for (const t of list) {
+        if (typeof t !== 'string') return { list: null, error: 'shownDecisions[] must be a string' };
+        if (out.length >= MAX_SHOWN_DECISIONS) continue;
+        const title = normalizeDecisionTitle(t);
+        if (!title || title.length > MAX_DECISION_TITLE || out.includes(title)) continue;
+        if (chars + title.length > MAX_SHOWN_DECISIONS_CHARS) continue;
+        chars += title.length;
+        out.push(title);
+    }
+    return { list: out };
 }
 
 /** 文字列の項目を整える（内部用）。型が違えば null */
@@ -873,16 +924,19 @@ function encodeData(obj) {
 /**
  * 確認の結果のコメント（daemon が Bot で書く・純粋関数）。人間向けの本文と、機械向けのデータを両方持つ。
  * 決定待ちの答え（#2474）はデータに入れ、無いときは今までと同じ形にする（古いコメントと同じに読める）。
- * @param {{round:number, results:object[], comment:string, login?:(string|null), decisions?:object[], source?:string}} p
+ * @param {{round:number, results:object[], comment:string, login?:(string|null), decisions?:object[], source?:string,
+ *   shownDecisions?:(string[]|null)}} p
  * @returns {string}
  */
-function renderReleaseReviewComment({ round, results, comment, login, decisions, source }) {
+function renderReleaseReviewComment({ round, results, comment, login, decisions, source, shownDecisions }) {
     const who = login ? '`@' + String(login).replace(/^@/, '') + '`' : '人間';
     const ng = (results || []).filter((r) => r.verdict === 'ng').length;
     const ok = (results || []).length - ng;
     const ds = decisions || [];
     const data = { round, results: results || [], comment: comment || '' };
     if (ds.length) data.decisions = ds;
+    // その回の確認ページに出ていた決定待ちの題（#4569）。人間向けの本文には出さない（次の round の「🆕 新しい」の札にだけ使う）
+    if (Array.isArray(shownDecisions)) data.shownDecisions = shownDecisions;
     if (source === 'page' || source === 'ai') data.source = source;
     const from = source === 'page' ? '📄 確認ページから' : source === 'ai' ? '🤖' : '🖥️ モニターから';
     const lines = [
@@ -920,7 +974,8 @@ function renderReleaseReviewComment({ round, results, comment, login, decisions,
 /**
  * 確認の結果のコメントを読み戻す（純粋関数）。{@link renderReleaseReviewComment} の逆。
  * @param {string} body
- * @returns {{round:number, results:object[], comment:string, decisions?:object[], source?:string}|null} decisions は答えが
+ * @returns {{round:number, results:object[], comment:string, decisions?:object[], source?:string, shownDecisions?:string[]}|null}
+ *   shownDecisions は一覧を書いた答えのときだけ（#4569）。decisions は答えが
  *   あったときだけ。source は確認ページ（`page`）か AI の回（`ai`）のときだけ
  */
 function parseReleaseReview(body) {
@@ -932,6 +987,7 @@ function parseReleaseReview(body) {
         const d = JSON.parse(dm[1]);
         const out = { round: Number(rm[1]), results: Array.isArray(d.results) ? d.results : [], comment: String(d.comment || '') };
         if (Array.isArray(d.decisions) && d.decisions.length) out.decisions = d.decisions;
+        if (Array.isArray(d.shownDecisions)) out.shownDecisions = d.shownDecisions.filter((t) => typeof t === 'string');
         if (d.source === 'page' || d.source === 'ai') out.source = d.source;
         return out;
     } catch (e) {
@@ -944,6 +1000,8 @@ function parseReleaseReview(body) {
  * （モニター・確認ページ。AI の回の結果は入れない）を round の順に読む。同じ round に結果が 2 つあれば新しいほう。
  * - `decisions`: 決定待ちの番号ごとの、いちばん新しい答え（確認ページの初めの値にする・{@link draftReleasePageData}）
  * - `points`: 観点ごとの答え（題はその round の観点のコメントから）。worker は観点の本文を書く前に、`note` で決まった小問を読む
+ * - `shownDecisions`: いちばん新しい人間の回の確認ページに出ていた決定待ちの題（#4569。答えていないものも入る）。
+ *   一覧の無い答え（古い答え・モニター）なら null。確認ページの「🆕 新しい」の札は、ここに無い題だけに付ける
  * - `resolved`: 人間が「解決済み・次から聞かない」にした観点（観点の題ごとに、いちばん新しい人間の答えで決める。
  *   あとの round で解決済みを外したものは入れない）。次の round では {@link carryOverLine} の `resolved` で引き継ぐ
  * @param {Array<object>} comments トラッカーの会話コメント
@@ -951,7 +1009,7 @@ function parseReleaseReview(body) {
  * @returns {{rounds:number[], lastRound:(number|null),
  *   points:Array<{round:number, id:string, title:string, verdict:string, note:string, resolved:boolean}>,
  *   decisions:Object<string, {round:number, title:string, choice:string, alternative:string, note:string}>,
- *   resolved:Array<{round:number, id:string, title:string, note:string}>}}
+ *   resolved:Array<{round:number, id:string, title:string, note:string}>, shownDecisions:(string[]|null)}}
  */
 function previousHumanAnswers(comments, round) {
     const endRound = aiReleaseEndRound(comments);
@@ -965,7 +1023,11 @@ function previousHumanAnswers(comments, round) {
         if (review) byRound.set(x.round, review);
     }
     const rounds = [...byRound.keys()].sort((a, b) => a - b);
-    const out = { rounds, lastRound: rounds.length ? rounds[rounds.length - 1] : null, points: [], decisions: {}, resolved: [] };
+    const lastRound = rounds.length ? rounds[rounds.length - 1] : null;
+    // いちばん新しい人間の回の確認ページに出ていた決定待ちの題（#4569）。一覧の無い答え（古い答え・モニター）なら null
+    const lastShown = lastRound != null ? byRound.get(lastRound).shownDecisions : null;
+    const shownDecisions = Array.isArray(lastShown) ? [...new Set(lastShown.map(normalizeDecisionTitle).filter(Boolean))] : null;
+    const out = { rounds, lastRound, points: [], decisions: {}, resolved: [], shownDecisions };
     for (const r of rounds) {
         const review = byRound.get(r);
         const c = checks.filter((x) => x.round === r).pop();
@@ -1308,6 +1370,10 @@ module.exports = {
     AFTER_RELEASE_LABEL,
     MAX_RELEASE_NOTE,
     MAX_RELEASE_COMMENT,
+    MAX_DECISION_TITLE,
+    MAX_SHOWN_DECISIONS,
+    MAX_SHOWN_DECISIONS_CHARS,
+    normalizeDecisionTitle,
     DECISION_CHOICES,
     releaseCheckMarker,
     releaseReviewMarker,

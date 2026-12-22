@@ -16,14 +16,22 @@
 //               .well-known, auth-redirect.*). The browser re-checks on every load, so a deploy
 //               reaches everyone at once.
 //
+// The branch preview is not invalidated after a deploy (the invalidations cost more than the free
+// 1000 paths a month). Its files without a version in the name must therefore leave the CloudFront
+// cache soon: `revalidate` already has `s-maxage=60`, and the preview's `short` adds the same
+// (PREVIEW_CACHE_CONTROL). Production keeps CACHE_CONTROL and its one `/*` invalidation.
+//
 // CLI:
-//   node scripts/cache-policy.mjs split <src> <out>
+//   node scripts/cache-policy.mjs split <src> <out> [--target preview] [--only <list>]
 //       copies <src> into <out>/<class>/ and prints `<class>\t<Cache-Control>` per class.
-//   node scripts/cache-policy.mjs header <relative path>
+//       --only copies just the files named in <list> (one relative path per line), the ones a
+//       preview deploy has to upload (preview-upload-plan.mjs).
+//   node scripts/cache-policy.mjs header <relative path> [--target preview]
 //       prints the Cache-Control for one path.
-import {copyFile, mkdir, readdir, stat, utimes} from 'node:fs/promises';
+import {copyFile, mkdir, readdir, readFile, stat, utimes} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {parseArgs} from 'node:util';
 
 import {GUI_JS_PATTERN} from './precompress-assets.mjs';
 
@@ -37,6 +45,23 @@ export const CACHE_CONTROL = {
     short: 'public, max-age=86400, stale-while-revalidate=604800',
     revalidate: 'max-age=0, s-maxage=60',
 };
+
+/**
+ * Cache-Control of the branch preview. Same classes and order as CACHE_CONTROL; `short` also leaves
+ * the CloudFront cache after 60 s, since the preview deploy does not invalidate.
+ */
+export const PREVIEW_CACHE_CONTROL = {
+    immutable: CACHE_CONTROL.immutable,
+    short: 'public, max-age=86400, s-maxage=60, stale-while-revalidate=604800',
+    revalidate: CACHE_CONTROL.revalidate,
+};
+
+/**
+ * Cache-Control table of a deploy target.
+ * @param {string} [target] - `preview` for the branch preview; anything else is production.
+ * @returns {{[cls: string]: string}} The table (CACHE_CONTROL or PREVIEW_CACHE_CONTROL).
+ */
+export const cacheControlTable = target => (target === 'preview' ? PREVIEW_CACHE_CONTROL : CACHE_CONTROL);
 
 /** A hex hash between dots in the file name (same rule as Workbox's dontCacheBustURLsMatching). */
 const HASHED_NAME = /\.[0-9a-f]{8,}\./;
@@ -101,15 +126,18 @@ const listFiles = async (dir, prefix = '') => {
  * Copy a build into one directory per cache class.
  * @param {string} src - Build output (`packages/scratch-gui/dist`, `build`, `packages/admin/build`).
  * @param {string} out - Directory to write `<class>/` into. Every class directory is created.
+ * @param {object} [options] - Options.
+ * @param {Set<string>} [options.only] - Copy only these relative paths (all when left out).
  * @returns {Promise<{[cls: string]: number}>} Number of files per class.
  */
-export const split = async (src, out) => {
+export const split = async (src, out, {only} = {}) => {
     const counts = Object.fromEntries(Object.keys(CACHE_CONTROL).map(name => [name, 0]));
     for (const name of Object.keys(CACHE_CONTROL)) {
         await mkdir(path.join(out, name), {recursive: true});
     }
     for (const rel of await listFiles(src)) {
         if (isExcluded(rel)) continue;
+        if (only && !only.has(rel)) continue;
         const cls = cacheClassFor(rel);
         const dest = path.join(out, cls, rel);
         await mkdir(path.dirname(dest), {recursive: true});
@@ -122,23 +150,43 @@ export const split = async (src, out) => {
     return counts;
 };
 
+/**
+ * Read a list of relative paths, one per line (blank lines are skipped).
+ * @param {string} file - The list.
+ * @returns {Promise<Set<string>>} The paths.
+ */
+export const readPathList = async file =>
+    new Set(
+        (await readFile(file, 'utf8'))
+            .split('\n')
+            .map(line => line.trim())
+            .filter(Boolean),
+    );
+
 const main = async argv => {
-    const [command, ...args] = argv.slice(2);
+    const {positionals, values} = parseArgs({
+        args: argv.slice(2),
+        allowPositionals: true,
+        options: {target: {type: 'string', default: ''}, only: {type: 'string'}},
+    });
+    const [command, ...args] = positionals;
+    const table = cacheControlTable(values.target);
     if (command === 'split' && args.length === 2) {
-        const counts = await split(args[0], args[1]);
+        const only = values.only ? await readPathList(values.only) : undefined;
+        const counts = await split(args[0], args[1], {only});
         for (const [name, count] of Object.entries(counts)) {
-            console.error(`${name}: ${count} files (${CACHE_CONTROL[name]})`);
-            console.log(`${name}\t${CACHE_CONTROL[name]}`);
+            console.error(`${name}: ${count} files (${table[name]})`);
+            console.log(`${name}\t${table[name]}`);
         }
         return;
     }
-    if (command === 'header' && args.length === 1) {
-        console.log(CACHE_CONTROL[cacheClassFor(args[0])]);
+    if (command === 'header' && args.length === 1 && !values.only) {
+        console.log(table[cacheClassFor(args[0])]);
         return;
     }
     console.error(
-        'usage: node scripts/cache-policy.mjs split <src> <out>\n' +
-            '       node scripts/cache-policy.mjs header <relative path>',
+        'usage: node scripts/cache-policy.mjs split <src> <out> [--target preview] [--only <list>]\n' +
+            '       node scripts/cache-policy.mjs header <relative path> [--target preview]',
     );
     process.exit(2);
 };
