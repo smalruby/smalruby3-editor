@@ -33,10 +33,19 @@ const hasSelector = (selector) => {
 };
 
 describe('classroom-modal.css — the row of the classwork list (#4627)', () => {
-    test('the「Current assignment」mark looks the same as the 📘 mark, with its own rule', () => {
-        const current = declsOf('.board-row-current-mark');
-        expect(Object.keys(current).length).toBeGreaterThan(0);
-        expect(current).toEqual(declsOf('.board-row-standard-mark'));
+    test('the「Current assignment」mark has its own rule with today’s look', () => {
+        // 📘 の札と比べない（📘 の札を直したら、このテストも落ちて「いまの課題」の札を直させてしまう）。
+        // 見た目はクラスを分ける前と同じ値（地 $color-background・文字 $color-action）。
+        expect(declsOf('.board-row-current-mark')).toEqual({
+            flex: 'none',
+            'margin-left': '0.4rem',
+            padding: '0.05rem 0.4rem',
+            'border-radius': '0.25rem',
+            background: '$color-background',
+            color: '$color-action',
+            'font-size': '0.7rem',
+            'font-weight': 'bold',
+        });
     });
 
     test('the「Current assignment」mark is dimmed on an expired row like the other marks', () => {
@@ -45,9 +54,14 @@ describe('classroom-modal.css — the row of the classwork list (#4627)', () => 
     });
 
     test('the count tags give way first, so the name keeps its room', () => {
-        // 数の札は名前よりずっと先に縮み、0 まで縮める。右端（保存期限の札・授業日）は縮まない。
+        // 数の札は基準の幅を 0 にして、名前・印・右端が取ったあとの空きだけを使う（0 まで縮める）。
+        // flex-shrink を大きくするだけだと、札が縮むあいだも名前がわずかに縮んで「…」になる。
+        // 空きの中では右端のすぐ前へ寄せる。右端（保存期限の札・授業日）は縮まない。
         const tags = declsOf('.board-row-tags');
-        expect(tags.flex.split(' ').map(Number)[1]).toBeGreaterThan(1);
+        const [grow, , basis] = tags.flex.split(' ');
+        expect(Number(grow)).toBeGreaterThan(0);
+        expect(['0', '0px', '0%']).toContain(basis);
+        expect(tags['justify-content']).toBe('flex-end');
         expect(tags['min-width']).toBe('0');
         expect(declsOf('.board-row-trailing').flex).toBe('none');
         // 入りきらない札は次の行へ回り、1 行の高さで切って見せない（札の途中で切らない）。
