@@ -5,6 +5,7 @@ import { useIntl } from 'react-intl';
 import analytics from '../../lib/analytics';
 import { isJapaneseLocale } from '../../lib/locale-utils.js';
 import { isTouchDevice } from '../../lib/touch-device.js';
+import useIsNarrowScreen from '../../lib/use-is-narrow-screen.js';
 import ProblemSettingsBandItem from '../problem-settings-modal/problem-settings-band-item.jsx';
 import iconAutoCorrect from './icon--auto-correct.svg';
 import iconDownload from './icon--download.svg';
@@ -17,7 +18,7 @@ import iconUndo from './icon--undo.svg';
 import messages from './messages.js';
 import styles from './ruby-toolbar.css';
 import TargetSelector from './target-selector.jsx';
-import { nextFitLevel } from './toolbar-fit.js';
+import { maxFitLevel, nextFitLevel } from './toolbar-fit.js';
 
 const RubyToolbar = (props) => {
     const intl = useIntl();
@@ -36,13 +37,19 @@ const RubyToolbar = (props) => {
     //      chosen from the sprite pane beside the stage.
     // 2. Issue #4345: the switch of the line numbers and the rules of the Japanese tab (a 768px iPad held
     //    upright). It is a switch item of the ⋯ menu then.
+    // 3, 4. Issue #4651: the switches of the run counts and of the auto-correct of the Japanese tab, switch items
+    //    of the ⋯ menu as well (the iPads, but not the phones).
     const [fitLevel, setFitLevel] = useState(0);
     const fitLevelRef = useRef(0);
     const fullWidthsRef = useRef([]);
     const { dnclMode, problemSettingsPatternId, onProblemSettingsPlaceChange } = props;
-    const maxFitLevel = dnclMode ? 2 : 1;
+    const maxLevel = maxFitLevel({ dnclMode: !!dnclMode, isPhone: useIsNarrowScreen() });
     const middleOutOfToolbar = fitLevel >= 1;
     const rulesOutOfToolbar = !!dnclMode && fitLevel >= 2;
+    const runCountsOutOfToolbar = !!dnclMode && fitLevel >= 3;
+    const autoCorrectOutOfToolbar = !!dnclMode && fitLevel >= 4;
+    // The level the toolbar on the screen was rendered with: the measures are of that toolbar
+    const renderedLevelRef = useRef(0);
     // Parts that change the width of the toolbar: the switch of the list of the commands, and 「1 行進める」 of the
     // Japanese tab, which comes and goes with the switch of the run counts and the trace
     const hasCommandList = !!props.onToggleCommandList;
@@ -56,23 +63,28 @@ const RubyToolbar = (props) => {
 
     const measureMiddle = useCallback(() => {
         const toolbar = toolbarRef.current;
-        if (!toolbar) return;
+        // The parts are about to move: the toolbar is measured after they have moved. Measured now, the width
+        // without a part would be taken for the width with it, and the next part would not leave
+        if (!toolbar || renderedLevelRef.current !== fitLevelRef.current) return;
         const next = nextFitLevel({
             level: fitLevelRef.current,
-            max: maxFitLevel,
+            max: maxLevel,
             scrollWidth: toolbar.scrollWidth,
             clientWidth: toolbar.clientWidth,
             fullWidths: fullWidthsRef.current,
         });
         fullWidthsRef.current = next.fullWidths;
         placeParts(next.level);
-    }, [placeParts, maxFitLevel]);
+    }, [placeParts, maxLevel]);
 
     // Measure again with every part in the toolbar when they or the locale change: their widths change.
     useLayoutEffect(() => {
+        renderedLevelRef.current = fitLevel;
+    }, [fitLevel]);
+    useLayoutEffect(() => {
         fullWidthsRef.current = [];
         placeParts(0);
-    }, [dnclMode, problemSettingsPatternId, intl.locale, hasCommandList, hasStepLine, placeParts]);
+    }, [dnclMode, maxLevel, problemSettingsPatternId, intl.locale, hasCommandList, hasStepLine, placeParts]);
 
     // Before the paint, so that the toolbar is never seen too wide; again after the middle part has moved, and
     // when the letters change (the pattern is read from the editor text while the student writes, and the
@@ -297,6 +309,16 @@ const RubyToolbar = (props) => {
         if (props.onToggleReadMode) props.onToggleReadMode();
     }, [props]);
 
+    const handleToggleRunCountsFromMenu = useCallback(() => {
+        setShowMoreMenu(false);
+        handleToggleRunCounts();
+    }, [handleToggleRunCounts]);
+
+    const handleToggleAutoCorrectFromMenu = useCallback(() => {
+        setShowMoreMenu(false);
+        handleToggleAutoCorrect();
+    }, [handleToggleAutoCorrect]);
+
     // Issue #4445, #4472: the items of the menu are divs, so that Tab reaches them and Enter / Space press them
     // as on a button. Enter presses at keydown and Space at keyup, as a button does: if Space pressed at
     // keydown, its keyup would go to ⋯ (the focus has moved there) and could open the menu again
@@ -349,6 +371,8 @@ const RubyToolbar = (props) => {
           : messages.executeLine;
     // === Smalruby: End of DNCL execute button label ===
 
+    const autoCorrectTitle = props.autoCorrectEnabled ? messages.autoCorrectOn : messages.autoCorrectOff;
+
     const autoCorrectSettingsItem = (
         <div
             className={styles.moreMenuItem}
@@ -358,6 +382,26 @@ const RubyToolbar = (props) => {
         >
             <img className={styles.moreMenuIconImg} src={iconAutoCorrect} alt="" />
             {intl.formatMessage(messages.autoCorrectSettings)}
+        </div>
+    );
+
+    // Issue #4345, #4651: a switch that is out of the toolbar, as an item of the menu of the Japanese tab. The
+    // same track as the switch, so that ON / OFF can be seen
+    const renderMenuSwitch = ({ testId, checked, onToggle, onToggleByKey, title, label }) => (
+        <div
+            className={`${styles.moreMenuItem} ${styles.moreMenuSwitchItem}`}
+            data-testid={testId}
+            aria-checked={!!checked}
+            {...menuItemKeyProps(onToggleByKey)}
+            role="switch"
+            onClick={onToggle}
+            onMouseDown={handleReadModeMouseDown}
+            title={intl.formatMessage(title)}
+        >
+            <span className={styles.switchTrack} aria-hidden="true">
+                <span className={styles.switchThumb} />
+            </span>
+            {intl.formatMessage(label)}
         </div>
     );
 
@@ -467,24 +511,24 @@ const RubyToolbar = (props) => {
 
             {/* Auto Correct Switch: the same switch as the line numbers and the rules, so that ON / OFF
                 can be seen (Issue #2605. docs/design-system/components/buttons.md の「スイッチ」) */}
-            <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
-                <button
-                    className={styles.switch}
-                    data-testid="ruby-toolbar-auto-correct"
-                    type="button"
-                    role="switch"
-                    aria-checked={!!props.autoCorrectEnabled}
-                    onClick={handleToggleAutoCorrect}
-                    title={intl.formatMessage(
-                        props.autoCorrectEnabled ? messages.autoCorrectOn : messages.autoCorrectOff,
-                    )}
-                >
-                    <span className={styles.switchTrack} aria-hidden="true">
-                        <span className={styles.switchThumb} />
-                    </span>
-                    <span className={styles.switchLabel}>{intl.formatMessage(messages.autoCorrectSwitch)}</span>
-                </button>
-            </div>
+            {!autoCorrectOutOfToolbar && (
+                <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
+                    <button
+                        className={styles.switch}
+                        data-testid="ruby-toolbar-auto-correct"
+                        type="button"
+                        role="switch"
+                        aria-checked={!!props.autoCorrectEnabled}
+                        onClick={handleToggleAutoCorrect}
+                        title={intl.formatMessage(autoCorrectTitle)}
+                    >
+                        <span className={styles.switchTrack} aria-hidden="true">
+                            <span className={styles.switchThumb} />
+                        </span>
+                        <span className={styles.switchLabel}>{intl.formatMessage(messages.autoCorrectSwitch)}</span>
+                    </button>
+                </div>
+            )}
 
             {/* Center: Navigation. The Japanese tab has no sprite selector (Issue #2453); it shows the rules
                 of the problem there instead, where 「変える」 gets the whole height of the toolbar (#1731 D104) */}
@@ -568,7 +612,7 @@ const RubyToolbar = (props) => {
             )}
             {/* The switch of the run counts (and the trace): how many times each line ran, right of
                 its line number (docs/dncl/design.md の「8. トレースと実行回数」) */}
-            {props.dnclMode && (
+            {props.dnclMode && !runCountsOutOfToolbar && (
                 <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
                     <button
                         className={styles.switch}
@@ -648,25 +692,34 @@ const RubyToolbar = (props) => {
                                     {intl.formatMessage(messages.changeProblemSettings)}
                                 </div>
                             )}
-                            {/* Issue #4345: the switch of the line numbers and the rules, when it is out of the
-                                toolbar. The same track as the switch, so that ON / OFF can be seen */}
-                            {rulesOutOfToolbar && (
-                                <div
-                                    className={`${styles.moreMenuItem} ${styles.moreMenuSwitchItem}`}
-                                    data-testid="ruby-toolbar-menu-rules"
-                                    aria-checked={!!props.readMode}
-                                    {...menuItemKeyProps(toggleReadModeFromMenuByKey)}
-                                    role="switch"
-                                    onClick={handleToggleReadModeFromMenu}
-                                    onMouseDown={handleReadModeMouseDown}
-                                    title={intl.formatMessage(messages.rulesSwitchTitle)}
-                                >
-                                    <span className={styles.switchTrack} aria-hidden="true">
-                                        <span className={styles.switchThumb} />
-                                    </span>
-                                    {intl.formatMessage(messages.rulesSwitch)}
-                                </div>
-                            )}
+                            {/* The switches that are out of the toolbar, in the order they leave it */}
+                            {rulesOutOfToolbar &&
+                                renderMenuSwitch({
+                                    testId: 'ruby-toolbar-menu-rules',
+                                    checked: props.readMode,
+                                    onToggle: handleToggleReadModeFromMenu,
+                                    onToggleByKey: toggleReadModeFromMenuByKey,
+                                    title: messages.rulesSwitchTitle,
+                                    label: messages.rulesSwitch,
+                                })}
+                            {runCountsOutOfToolbar &&
+                                renderMenuSwitch({
+                                    testId: 'ruby-toolbar-menu-run-counts',
+                                    checked: props.runCountsShown,
+                                    onToggle: handleToggleRunCountsFromMenu,
+                                    onToggleByKey: pressMenuItemByKey(handleToggleRunCountsFromMenu),
+                                    title: messages.runCountsSwitchTitle,
+                                    label: messages.runCountsSwitch,
+                                })}
+                            {autoCorrectOutOfToolbar &&
+                                renderMenuSwitch({
+                                    testId: 'ruby-toolbar-menu-auto-correct',
+                                    checked: props.autoCorrectEnabled,
+                                    onToggle: handleToggleAutoCorrectFromMenu,
+                                    onToggleByKey: pressMenuItemByKey(handleToggleAutoCorrectFromMenu),
+                                    title: autoCorrectTitle,
+                                    label: messages.autoCorrectSwitch,
+                                })}
                             {(rulesOutOfToolbar || (middleOutOfToolbar && props.onOpenProblemSettings)) && (
                                 <div className={styles.moreMenuSeparator} role="separator" />
                             )}

@@ -697,6 +697,7 @@ test/unit/components/*
 !test/unit/components/dncl-trace-table.test.jsx
 !test/unit/components/dncl-trace-prediction.test.jsx
 !test/unit/components/dncl-step-bar.test.jsx
+!test/unit/components/ruby-toolbar-switches-fit.test.jsx
 !test/unit/components/classroom-toast.test.jsx
 !test/unit/components/classroom-session-expired-alert.test.jsx
 !test/unit/components/board-menu.test.jsx

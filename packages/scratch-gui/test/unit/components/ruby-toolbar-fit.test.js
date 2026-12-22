@@ -1,8 +1,25 @@
 /* eslint-env jest */
 // The parts of the toolbar leave it one by one when the toolbar does not fit in its column: first the middle
 // part (the rules of the problem of the Japanese tab, Issue #3556; the sprite selector of the Ruby tab,
-// Issue #4326), then the switch of the line numbers and the rules of the Japanese tab (Issue #4345).
-import { nextFitLevel } from '../../../src/components/ruby-toolbar/toolbar-fit.js';
+// Issue #4326), then the switches of the Japanese tab: the line numbers and the rules (Issue #4345), the run
+// counts and the trace, and the auto-correct (Issue #4651).
+import { maxFitLevel, nextFitLevel } from '../../../src/components/ruby-toolbar/toolbar-fit.js';
+
+describe('maxFitLevel', () => {
+    test('four parts can leave the toolbar of the Japanese tab', () => {
+        expect(maxFitLevel({ dnclMode: true, isPhone: false })).toBe(4);
+    });
+
+    // Issue #4651 leaves the toolbar of the phones as it is
+    test('only the first two parts can leave it on a phone', () => {
+        expect(maxFitLevel({ dnclMode: true, isPhone: true })).toBe(2);
+    });
+
+    test('only the sprite selector can leave the toolbar of the Ruby tab', () => {
+        expect(maxFitLevel({ dnclMode: false, isPhone: false })).toBe(1);
+        expect(maxFitLevel({ dnclMode: false, isPhone: true })).toBe(1);
+    });
+});
 
 describe('nextFitLevel', () => {
     test('keeps every part in the toolbar while the toolbar fits', () => {
@@ -57,6 +74,17 @@ describe('nextFitLevel', () => {
             level: 2,
             fullWidths: [700, 563],
         });
+    });
+
+    // The Japanese tab on a 768px iPad held upright with the run counts and the trace on (Issue #4651)
+    test('moves the four parts of the Japanese tab out one by one until the toolbar fits', () => {
+        // The width of the contents with 0, 1, 2, 3 and 4 parts out
+        const widths = [963, 823, 688, 526, 420];
+        let state = { level: 0, fullWidths: [] };
+        for (let i = 0; i < 10; i++) {
+            state = nextFitLevel({ ...state, max: 4, scrollWidth: widths[state.level], clientWidth: 508 });
+        }
+        expect(state).toEqual({ level: 4, fullWidths: [963, 823, 688, 526] });
     });
 
     test('brings the parts back one by one, the last one first', () => {
