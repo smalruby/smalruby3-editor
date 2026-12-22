@@ -99,6 +99,8 @@ function inboxModel(board, learnings) {
         // 🧭 tracker は未分解の EPIC にも付いていることがあるので、それだけでは分解済みと見ない
         const decomposed = (dg && dg.code === 'tracker') || ai === 'EPIC Decomposed' || sub.total > 0;
         if (s === 'Blocked') return { key: 'stop', tag: 'blocked', label: '止まった' };
+        // Kind=Task は 🙋 を外しても AI が進まない（#4642）。レビュー・着手待ちなどの札にしない
+        if (it.kind === 'Task') return { key: 'human', tag: 'work', label: '人間の作業' };
         // リリース確認（#2430）: 🙋 ありは人間がプレビューで確かめる番
         if (ai === 'Release Check' && it.hitl) return { key: 'human', tag: 'release', label: 'リリース確認' };
         if (ai === 'Awaiting Continuation') return { key: 'human', tag: 'continue', label: '続きの確認' };

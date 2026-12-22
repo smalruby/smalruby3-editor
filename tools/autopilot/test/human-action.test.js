@@ -480,7 +480,7 @@ test('forYouModel: every delegate row targets an item that planDelegate accepts'
     let n = 1;
     for (const status of statuses) {
         for (const aiStatus of aiStatuses) {
-            for (const kind of ['Issue', 'EPIC']) {
+            for (const kind of ['Issue', 'EPIC', 'Task']) {
                 for (const hitl of [true, false]) {
                     for (const tracking of [false, true]) {
                         const labels = [].concat(hitl ? ['🙋 HITL'] : [], tracking ? ['🧭 tracking'] : []);
@@ -720,4 +720,35 @@ test('forYouModel: 🙋 なしの Backlog の Issue は、たたんだ「AI に�
     assert.ok(m.sections.find((s) => s.kind === 'hand').rows.some((w) => w.issue === 2010));
     // 古い形（start なし）でも読める
     assert.deepStrictEqual(before.start, []);
+});
+
+// === Kind=Task の Issue は AI に渡さない（#4642） ===
+
+test('humanAction: Kind=Task は、🙋 付きなら人間の作業、無ければ待っている（AI に始めてもらう・ゴーサインを出さない・#4642）', () => {
+    for (const status of ['New Item', 'Backlog', 'Sprint Backlog', 'In Progress', 'Review', 'DoD', 'Blocked']) {
+        for (const aiStatus of [null, 'Discussing', 'Awaiting Continuation', 'EPIC Decomposed']) {
+            const it = { issue: 9, kind: 'Task', status, aiStatus, hitl: true, labels: ['🙋 HITL'], delegate: { ok: false, code: 'task' } };
+            const a = humanAction(it, { repoUrl: REPO });
+            assert.strictEqual(a.kind, 'hand', status + ' / ' + aiStatus);
+            assert.strictEqual(a.act, 'open');
+            assert.strictEqual(humanAction({ ...it, hitl: false, labels: [] }, { repoUrl: REPO }).kind, 'idle', status + ' / ' + aiStatus);
+        }
+    }
+    const model = forYouModel({ items: [{ issue: 9, kind: 'Task', status: 'Backlog', title: 't', labels: [] }], humanWait: [] }, { repoUrl: REPO });
+    assert.deepStrictEqual(model.start, []);
+});
+
+test('humanAction: EPIC の子の Kind=Task は、ゴーサインにも AI の残りにも数えない（#4642）', () => {
+    const epic = { issue: 1, kind: 'EPIC', status: 'In Progress', aiStatus: 'EPIC Decomposed', tracker: true, hitl: true,
+        labels: ['🧭 tracking'], subIssues: { total: 2, completed: 1 } };
+    const task = kid(2, 1, { kind: 'Task', status: 'Sprint Backlog', hitl: true });
+    const a = humanAction(epic, { repoUrl: REPO, kids: [task] });
+    assert.strictEqual(a.epicPhase, 'autonomous');
+    assert.match(a.state, /残りは人間の作業 #2 だけ/);
+});
+
+test('inboxModel: 🙋 付きの Kind=Task の札は「人間の作業」（#4642）', () => {
+    const items = [{ issue: 9, kind: 'Task', status: 'Sprint Backlog', hitl: true, title: 't' }];
+    const m = inboxModel({ items, humanWait: [{ issue: 9, delegate: { ok: false, code: 'task' } }] }, null);
+    assert.strictEqual(m.waits[0].tag.tag, 'work');
 });

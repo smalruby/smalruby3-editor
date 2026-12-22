@@ -19,6 +19,7 @@ item の状態は次の 4 要素で決まる（Project が単一の真実）:
     ときは、頼み直しても直らないので **Blocked + 🙋**（#14）にし、汚れたファイルをコメントする（#3841）
 - **🙋 HITL ラベル**: 人間の番か（Issue/PR の両面に投影）
 - **🧭 tracking ラベル / Kind=EPIC**: トラッカー（作業 item ではない）
+- **Kind=Task**: タスクの Issue。ほかの要素によらず、どのフェーズの対象でもない（#25）
 
 ### 状態から導出する表示ラベル（遷移には使わない）
 
@@ -183,7 +184,7 @@ Issue / PR の 🙋 を外す。人間が 🙋 を外したのと同じ意味な
 外しても `phaseForItem` が null になる item（トラッカー・人間がする作業など）は受けない（`planDelegate`）。
 まだ分解していない EPIC（#5 の Kind=EPIC）は、🙋 が無くても受ける。モニターで質問に答えると 🙋 は外れるが、
 Status は Backlog のまま残るため（🙋 を条件にすると、作業机の「分解を始めてもらう」が断られて出口が塞がる）。
-Backlog の Issue（#5 の Kind=EPIC 以外）も、モニターの「AI に始めてもらう」で Sprint Backlog へ動かせる（`planDelegate` の
+Backlog の Issue（#5 の Kind=EPIC・Task 以外）も、モニターの「AI に始めてもらう」で Sprint Backlog へ動かせる（`planDelegate` の
 `start`）。triage が「いまは進めない」と置いたもの（🙋 なし）はそのまま受け、🙋 の付いたもの（人間がする作業）は、人間が
 モニターで確かめたとき（body の `confirmHumanWork: true`）だけ受ける（ほかは 409 `human-work`）。動かした先は #7。
 作業机に出す「任せる」系の操作（`act: 'delegate'`）は、必ず `planDelegate` が受けるものだけにする
@@ -235,6 +236,20 @@ Project に入れる（`applyFollowUpEnroll`）。新しい状態は無く、次
 | 22b | In Progress / **Awaiting Continuation** / 任意（🧭 トラッカー） | リリース確認の区切り（#4353・#4446）: release-check の worker が soft-limit で止まった | 🙋 なし（daemon は区切りの結果で 🙋 を付けない・`resolveRunOutcome`）→ **A: release-check を続きから**（トラッカーの段は release-check だけなので、続きのファイルの phase によらない。読めないときも、分解の前の古い phase のときも release-check で、implement には倒さない・#4446）/ 🙋 あり → H: 外す（モニターの「続きを始めてもらう」も受ける・`planDelegate`）→ A: release-check。続けて区切った回数が上限を超えると、Blocked にせず（トラッカーの Blocked は 🙋 を外しても再開しない）**D: 🙋 を付けて止める**（Awaiting Continuation のまま。`checkpointEscalationAction`・#4451）→ この行の 🙋 ありへ | #16b / #16c / #16（release-check の結果どおり）/ #22b（🙋 あり） |
 | 23 | Review / — / なし（Issue と PR のどちらかの 🙋 が外れている。PR の base が `topic/...`・EPIC の流れ） | review の Must が 0。topic への自動マージ待ち | **D: 自動マージ**（`applyEpicAutoMerge`。CI 通過（チェックが 0 件なら Actions が起動していないとみなし、マージせずに待つ）・コンフリクト無し・まだ対応していない Request changes 無しでマージ → #17 で Close + Issue を閉じる）。コンフリクトは resolve-conflict（worktree が汚れて追従できなければ Blocked + 🙋・#14・#3841）、CI 失敗・Request changes は #24 へ | Close / #24 / #14 |
 | 24 | In Progress / **Addressing Comments** / なし | EPIC の流れの Must の直し（review が Must を残した・CI 失敗） | **A: address-review**（自動の直し）。worker 不在なら #11 の stalled 復帰も同じ | In Progress + Self-Reviewing（#9 → review）/ 3 回直しても Must が残れば Blocked + 🙋（#14・EPIC の決定待ちに載る） |
+| 25 | **Kind=Task**（全状態・🧭 の有無も問わない） | タスクの Issue（一度きり・定期の仕事。PR を作らない） | H: Issue close → **D: closed-reconcile**（#18）/ H: Status・Kind を変える（Kind を Issue / EPIC に直せば、その Status の行に戻る）。A（フェーズ）と、ほかの D は無い（下の「Kind=Task」） | Close / 人間の決定 |
+
+### Kind=Task（#25）
+
+Kind=Task の Issue は、Status・AI Status・🙋・🧭 がどの組み合わせでも `phaseForItem` が null を返す。フェーズを通らずに
+worker を起こす・Project のフィールドを書く経路も外す（判定は `isTaskItem`）:
+
+- stalled 復帰（#11）・stuck 検知（→ Blocked）・merge-progression（#17）・自動マージ（#23）・リリース確認（#16〜#16c）・
+  確かめ直し（#20）・モニターの「AI に任せる」（409 `task`）・`POST /inject`（409）。
+- 表のほかの行は、Kind=Task でない item のもの。Kind が空の item は、これまでどおり Kind=Issue と同じに動く。
+- daemon は自分からは Project のフィールドを書かないので、Issue は人間が動かすまでそのまま残る。書くのは、人間が Issue を
+  閉じたあとに Status を Close にそろえるとき（#18）と、人間がモニターで答え・コンフリクトの解消を押したときだけ。
+- 🙋 付きの Kind=Task は、モニターで「人間の作業」に出る（`humanWaitReason` の `hand`）。🙋 を外しても AI は進まないので、
+  ゴーサイン・レビュー待ちとしては出さない。
 
 ## 不変条件（テストで担保）
 

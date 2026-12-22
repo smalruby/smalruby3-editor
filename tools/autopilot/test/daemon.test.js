@@ -3680,3 +3680,17 @@ test('boardResponse: actionLog が無ければ actions は空（#2873）', () =>
     const b = boardResponse({ concurrency: 1 }, { running: new Map() });
     assert.deepStrictEqual(b.actions, { failures: [], jobs: [] });
 });
+
+test('startHttp POST /inject: Kind=Task の Issue はフェーズを起こさずに 409 で断る（#4642）', async () => {
+    const cfg = { ...makeCfg(), port: 0, assignee: null, concurrency: 1, now: () => 1 };
+    const state = { paused: false, running: new Map(), board: { items: [{ issue: 9, kind: 'Task', status: 'Sprint Backlog' }] } };
+    const { server, port } = await startTestHttp(cfg, state);
+    try {
+        const { status, body } = await httpRequestJson(port, 'POST', '/inject?issue=9&phase=implement');
+        assert.strictEqual(status, 409);
+        assert.match(body.error, /Kind=Task/);
+        assert.strictEqual(state.running.size, 0);
+    } finally {
+        await new Promise((r) => server.close(r));
+    }
+});

@@ -1624,16 +1624,31 @@ function isGateReleased(item, ctx = {}) {
     return ctx.hitlSignals ? isHitlReleased(ctx.hitlSignals) : !(item && item.hitlLabel);
 }
 
+/** タスク（一度きり・定期の仕事）の Issue の Kind（#4430）。PR を作らないので、Issue のフェーズには回さない */
+const TASK_KIND = 'Task';
+
+/**
+ * Kind=Task の Issue か（純粋関数・#4642）。{@link phaseForItem} と、フェーズを通らずに worker を起こす・
+ * Project のフィールドを書く選別（stalled 復帰・stuck 検知・merge 検知・自動マージ・確かめ直しなど）が、
+ * 「EPIC でなければふつうの Issue」とみなさないために使う。出口は人間だけ（閉じる・Status / Kind を変える）。
+ * @param {object|null} item { kind }
+ * @returns {boolean}
+ */
+function isTaskItem(item) {
+    return Boolean(item) && item.kind === TASK_KIND;
+}
+
 /**
  * merge は HITL と独立した「前進シグナル」。PR が merge されたとき、ひも付く Issue を
  * どの Status へ進めるかを返す（純粋関数）。
  * - leaf（Kind=Issue）: `Close`（HITL ラベル/フィールドが残っていても進める）
  * - EPIC: `null`（子 PR の merge では完了しない。EPIC 運用 原則3/4）
- * @param {string} kind `EPIC` | `Issue`（未指定は leaf 扱い）
+ * - Task: `null`（PR を作らない。閉じるのは人間・#4642）
+ * @param {string} kind `EPIC` | `Issue` | `Task`（未指定は leaf 扱い）
  * @returns {string|null} 進める先の Status、または進めない場合 null
  */
 function progressOnMerge(kind) {
-    return kind === 'EPIC' ? null : 'Close';
+    return kind === 'EPIC' || kind === TASK_KIND ? null : 'Close';
 }
 
 /**
@@ -1656,7 +1671,7 @@ const MERGE_CHECK_STATUSES = new Set(['In Progress', 'Review', 'DoD', 'Blocked']
  */
 function selectMergeCandidates(items) {
     return (items || []).filter(
-        (it) => it && !isTrackerItem(it) && MERGE_CHECK_STATUSES.has(it.status),
+        (it) => it && !isTrackerItem(it) && !isTaskItem(it) && MERGE_CHECK_STATUSES.has(it.status),
     );
 }
 
@@ -1673,7 +1688,7 @@ function selectMergeCandidates(items) {
 function mergeProgressionIntents(item, prMerged) {
     if (!prMerged) return [];
     const target = progressOnMerge(item && item.kind);
-    if (target == null) return []; // EPIC は子 PR の merge で閉じない
+    if (target == null) return []; // EPIC は子 PR の merge で閉じない・Task は PR を持たない
     if (item && item.status === target) return []; // 冪等: 既に Close なら何もしない
     return [
         { field: 'Status', value: target },
@@ -1781,6 +1796,8 @@ const RELEASE_CHECK_AI_STATUS = 'Release Check';
  */
 function phaseForItem(item, ctx = {}) {
     if (!item) return null;
+    // Kind=Task（#4642）はどの状態でも何もしない。🧭 が付いていてもリリース確認に回さないよう、先に見る
+    if (isTaskItem(item)) return null;
     // リリース確認（#2430）: 分解済み EPIC で唯一の AI の段。🙋 を外したときだけ進む（I2〜I3）。
     // 観点をまとめるか、結果を受けるかは、プロンプトがトラッカーの目印付きコメントから決める
     // （release-check.js の releaseCheckMode）。
@@ -1903,7 +1920,7 @@ function isActionable(item, opts = {}) {
  */
 const STUCK_EXEMPT_AI_STATUSES = new Set(['Self-Reviewing', 'EPIC Decomposed', AWAITING_CONTINUATION_STATUS]);
 function isStuckCandidate(item) {
-    if (!item || item.status !== 'In Progress') return false;
+    if (!item || item.status !== 'In Progress' || isTaskItem(item)) return false;
     if (!item.aiStatus || STUCK_EXEMPT_AI_STATUSES.has(item.aiStatus)) return false;
     // Release Check（#2430）の 🧭 トラッカーは、🙋 なしなら次の tick で release-check を出すので対象外。
     // トラッカーでない item の Release Check は出口が無いので stuck として Blocked へ回す
@@ -1965,7 +1982,7 @@ function selectStalledInFlightItems(items, liveIssues, stopped) {
     const stop = stopped || new Set();
     const out = [];
     for (const item of items || []) {
-        if (!item || item.status !== 'In Progress') continue;
+        if (!item || item.status !== 'In Progress' || isTaskItem(item)) continue;
         const phase = IN_FLIGHT_WORK_PHASE_BY_AI_STATUS[item.aiStatus];
         if (!phase) continue;
         if (live.has(item.issue)) continue;
@@ -2297,12 +2314,13 @@ const TRACKING_LABEL = '🧭 tracking';
 
 /**
  * item がトラッカー（sub-issue に分解済みの親 = 作業 item ではない）か（純粋関数）。
- * Kind=EPIC または 🧭 tracking ラベルで判定する。
+ * Kind=EPIC または 🧭 tracking ラベルで判定する。Kind=Task は 🧭 が付いていてもトラッカーにしない
+ * （リリース確認・トラッカーの sticky の対象にしないため・#4642）。
  * @param {object} item { kind, labels }
  * @returns {boolean}
  */
 function isTrackerItem(item) {
-    if (!item) return false;
+    if (!item || isTaskItem(item)) return false;
     if (item.kind === 'EPIC') return true;
     return hasTrackingLabel(item);
 }
@@ -2388,7 +2406,7 @@ const SPIKE_QUESTION_AI_STATUSES = new Set(['Triaging', 'Understanding']);
  * @returns {boolean}
  */
 function isSpikeItem(item) {
-    if (!item) return false;
+    if (!item || isTaskItem(item)) return false;
     const status = item.status || 'New Item';
     if (TERMINAL_STATUSES.has(status) || status === 'Icebox') return false;
     // run 失敗（markBlocked / signal=error）は AI Status を残したまま Blocked にするので、
@@ -2443,6 +2461,8 @@ function humanWaitReason(item) {
     if (TERMINAL_STATUSES.has(status) || status === 'Icebox') return null;
     const waiting = Array.isArray(item.labels) && item.labels.includes(WAITING_LABEL);
     if (!item.hitlLabel) return waiting ? 'waiting' : null;
+    // Kind=Task は 🙋 を外しても AI が進まない（#4642）。レビュー待ち・ゴーサイン待ちにせず、人間の作業とする
+    if (isTaskItem(item)) return waiting ? 'waiting' : 'hand';
     if (isSpikeItem(item)) return 'spike';
     if (status === 'Review') return 'review';
     if (status === 'DoD') return 'dod';
@@ -2644,14 +2664,14 @@ const PR_SYNC_STATUSES = new Set(['In Progress', 'Review', 'DoD', 'Blocked']);
 const READY_STATUSES = new Set(['Review', 'DoD', 'Close', 'Blocked']);
 
 /**
- * PR 投影の対象 item を選ぶ（純粋関数）。トラッカー（EPIC / 🧭 tracking）は実装 PR を
- * 持たないので除外。
+ * PR 投影の対象 item を選ぶ（純粋関数）。トラッカー（EPIC / 🧭 tracking）と Kind=Task は
+ * 実装 PR を持たないので除外。
  * @param {object[]} items
  * @returns {object[]}
  */
 function selectPrSyncCandidates(items) {
     return (items || []).filter(
-        (it) => it && !isTrackerItem(it) && PR_SYNC_STATUSES.has(it.status),
+        (it) => it && !isTrackerItem(it) && !isTaskItem(it) && PR_SYNC_STATUSES.has(it.status),
     );
 }
 
@@ -2695,7 +2715,7 @@ function draftAction(currentIsDraft, item) {
  * @returns {boolean}
  */
 function isGateItem(item) {
-    if (!item) return false;
+    if (!item || isTaskItem(item)) return false;
     const status = item.status || 'New Item';
     if (HUMAN_GATE_STATUSES.has(status) || status === 'Blocked') return true;
     return (status === 'New Item' || status === 'Backlog') && item.aiStatus === 'Discussing';
@@ -3264,7 +3284,7 @@ function extractDodChecklist(body) {
  * @returns {boolean}
  */
 function needsDodHandoff(item, ctx = {}) {
-    if (!item || isTrackerItem(item)) return false;
+    if (!item || isTrackerItem(item) || isTaskItem(item)) return false;
     if (item.status !== 'DoD') return false;
     if (!ctx.hasPr) return false;
     return !ctx.hasHandoffComment;
@@ -5708,7 +5728,7 @@ function selectHitlActivityTargets(items, opts = {}) {
         if (!it || !itemHasHitl(it) || running.has(it.issue)) continue;
         const status = it.status || 'New Item';
         if (TERMINAL_STATUSES.has(status) || status === 'Icebox') continue;
-        if (it.tracker || isTrackerItem(it) || it.aiStatus === 'EPIC Decomposed') continue;
+        if (isTaskItem(it) || it.tracker || isTrackerItem(it) || it.aiStatus === 'EPIC Decomposed') continue;
         if (status === 'Backlog' && it.aiStatus !== 'Discussing') continue;
         const pr = (it.prs || []).find((p) => p && p.state === 'OPEN' && Number.isInteger(p.number));
         out.push({ issue: it.issue, pr: pr ? pr.number : null });
@@ -5815,6 +5835,7 @@ function hitlAnsweredAfter(activity) {
  * Status を動かすのと同じ意味の操作だけを選ぶ（`.claude/rules/human-wait.md` の表）。
  *
  * - Project に無い・worker が実行中・答え待ちの質問がある → 受けない（4xx）
+ * - Kind=Task → 受けない（409 `task`・#4642）。Sprint Backlog へ動かしても 🙋 を外しても、進む段が無い
  * - 🙋 が無い → 受けない（409 `not-human-wait`）。ただし、まだ分解していない EPIC（Backlog・Kind=EPIC・
  *   Discussing でない）は 🙋 が無くても受ける。モニターで質問に答えると 🙋 は外れるが Status は Backlog のまま
  *   残り、作業机は 🙋 を見ずに「分解を始めてもらう」を出すため（human-action.js と条件をそろえる・#2862）
@@ -5835,6 +5856,7 @@ function hitlAnsweredAfter(activity) {
 function planDelegate(item, opts = {}) {
     const no = (status, code, error) => ({ ok: false, status, code, error });
     if (!item) return no(404, 'unknown-item', 'not a board item');
+    if (isTaskItem(item)) return no(409, 'task', 'Kind=Task is not handled by issue phases');
     if (!itemHasHitl(item) && !isBacklogEpic(item) && !isBacklogIssue(item)) return no(409, 'not-human-wait', 'no 🙋 HITL label');
     if (opts.running) return no(409, 'running', 'worker is running');
     if (opts.openQuestions) return no(409, 'open-questions', 'has questions to answer: use POST /answer');
@@ -5872,6 +5894,7 @@ function planDelegate(item, opts = {}) {
 const DELEGATE_REFUSAL_MESSAGES = {
     'unknown-item': 'Project に無い Issue です。モニターを更新してから、もう一度押してください',
     'not-human-wait': '🙋 が付いていないので任せられません（もう AI の番か、人間の番ではありません）。モニターを更新して、状態を確かめてください',
+    task: 'タスク（Kind=Task）の Issue は、まだ AI に任せられません。人間が行い、済んだら GitHub で閉じてください',
     running: 'AI が作業中です。終わってから、もう一度押してください',
     'open-questions': '答え待ちの質問があります。「答えが要る」の欄で答えてください',
     resting: 'Icebox・Close・Done の Issue は任せられません。続けるなら、GitHub で Status を戻してください',
@@ -5905,13 +5928,13 @@ function isBacklogEpic(item) {
 }
 
 /**
- * Backlog の Issue（Kind=EPIC 以外・Discussing でない）か（純粋関数・#3167）。モニターの「AI に始めてもらう」で
+ * Backlog の Issue（Kind=EPIC・Task 以外・Discussing でない）か（純粋関数・#3167）。モニターの「AI に始めてもらう」で
  * Sprint Backlog へ動かせる（{@link planDelegate} の start）。🙋 の付いたものは人間がする作業で、人間の確かめが要る。
  * @param {object|null} item board item
  * @returns {boolean}
  */
 function isBacklogIssue(item) {
-    return Boolean(item) && item.status === 'Backlog' && item.kind !== 'EPIC' && item.aiStatus !== 'Discussing';
+    return Boolean(item) && item.status === 'Backlog' && item.kind !== 'EPIC' && !isTaskItem(item) && item.aiStatus !== 'Discussing';
 }
 
 /**
@@ -6162,6 +6185,8 @@ module.exports = {
     laterPendingReducer,
     splitPrsForTitle,
     issueCopyText,
+    TASK_KIND,
+    isTaskItem,
     isTrackerItem,
     hasTrackingLabel,
     waitingLabelAction,

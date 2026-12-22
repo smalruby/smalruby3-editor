@@ -13,7 +13,7 @@
  */
 
 const crypto = require('crypto');
-const { AUTOPILOT_BRANCH_PREFIX, TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, isAutopilotBot } = require('./phases');
+const { AUTOPILOT_BRANCH_PREFIX, TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, isAutopilotBot, isTaskItem } = require('./phases');
 const { ciStateFromRollup, latestChecks } = require('./epic-flow');
 
 /** daemon が作った topic → develop の PR の本文の目印（前方一致で探す） */
@@ -469,12 +469,12 @@ function shouldPostTopicSyncHandoff(tracked, plan) {
 }
 
 /**
- * board item が EPIC（Kind=EPIC・🧭・子がある）か（純粋関数・#2536）。
+ * board item が EPIC（Kind=EPIC・🧭・子がある）か（純粋関数・#2536）。Kind=Task は子があっても EPIC ではない（#4642）。
  * @param {object} item board item
  * @returns {boolean}
  */
 function isEpicBoardItem(item) {
-    return Boolean(item) && (item.kind === 'EPIC' || Boolean(item.tracker) || Number((item.subIssues || {}).total) > 0);
+    return Boolean(item) && !isTaskItem(item) && (item.kind === 'EPIC' || Boolean(item.tracker) || Number((item.subIssues || {}).total) > 0);
 }
 
 /**

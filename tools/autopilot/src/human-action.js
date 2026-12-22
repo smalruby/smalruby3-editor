@@ -79,7 +79,7 @@ function humanAction(it, ctx) {
     const delegateOk = Boolean(it.delegate && it.delegate.ok);
     // 子のうち、ゴーサインを待っているもの（Sprint Backlog + 🙋・待ちでもリリース後でもない・動いていない・質問が無い）
     const goKid = (k) => k.status === 'Sprint Backlog' && (k.hitl || k.hitlLabel)
-        && k.kind !== 'EPIC' && !k.waiting && (k.labels || []).indexOf('⏳ waiting') < 0
+        && k.kind !== 'EPIC' && k.kind !== 'Task' && !k.waiting && (k.labels || []).indexOf('⏳ waiting') < 0
         && (k.labels || []).indexOf('🚀 after-release') < 0 && running.indexOf(k.issue) < 0
         && questions.indexOf(k.issue) < 0 && !(k.delegate && k.delegate.ok === false);
     // 宛て先: 🧱 infra の子は develop 宛て（infra-first）、ほかの EPIC の子は topic 宛て、EPIC に属さないものは develop 宛て
@@ -107,6 +107,12 @@ function humanAction(it, ctx) {
     if (depWaiting) {
         const on = (it.waitingOn || []).map((n) => '#' + n).join('・');
         return r('idle', null, null, '⏳ 先に済ませる Issue（' + (on || 'autopilot-after') + '）を待っている');
+    }
+    // Kind=Task（#4642）: どの Status でも AI は進めない。🙋 を外す・任せるボタンを出さず、人間が行って閉じる
+    if (it.kind === 'Task') {
+        return it.hitl || it.hitlLabel
+            ? r('hand', 'Issue を開く', 'Issue を開く。済んだら GitHub で閉じる', 'タスク（Kind=Task）。人間が行う作業', 'open', issueUrl)
+            : r('idle', null, null, 'タスク（Kind=Task）。AI はまだ進めない');
     }
     // EPIC の「いま」（#2475）: 最後の確認 / 途中の相談 / 任せる前 / 自律で進行中 のどれか 1 つ。行に epicPhase を付ける
     const phase = (p, row) => Object.assign(row, { epicPhase: p });
@@ -185,7 +191,9 @@ function humanAction(it, ctx) {
         const decisions = Number(c.decisions) > 0 ? '決定待ち ' + Number(c.decisions) + ' 件（最後にまとめて確認）。' : '';
         // 依存待ち（⏳）の人間の作業は、依存が解けるまで人間の番ではない（#2970）
         const kidWaiting = (k) => Boolean(k.waiting) || (k.labels || []).indexOf('⏳ waiting') >= 0;
-        const hands = kids.filter((k) => k.status === 'Backlog' && (k.hitl || k.hitlLabel) && k.kind !== 'EPIC' && !kidWaiting(k))
+        // Kind=Task の子は、Status と 🙋 によらず AI が進めないので、人間の作業に数える（#4642）
+        const handKid = (k) => k.kind === 'Task' || (k.kind !== 'EPIC' && k.status === 'Backlog' && Boolean(k.hitl || k.hitlLabel));
+        const hands = kids.filter((k) => handKid(k) && !kidWaiting(k))
             .map((k) => '#' + k.issue);
         const handNote = hands.length ? hands.join('・') + ' は人間の作業。' : '';
         if (go.length) {
@@ -236,7 +244,7 @@ function humanAction(it, ctx) {
             .map((x) => '#' + x.k.issue + '（入れ子の EPIC）の' + nestedWhat(x.a));
         const nestedNote = nestedHuman.length ? nestedHuman.join('・') + 'が人間の番（その行で）。' : '';
         // 残りが人間の作業・人間の番の入れ子の EPIC だけなら、AI は進めていない（それぞれの行は人間の番の欄に出る）
-        const aiLeft = kids.filter((k) => k.kind !== 'EPIC' && !(k.status === 'Backlog' && (k.hitl || k.hitlLabel))).length
+        const aiLeft = kids.filter((k) => k.kind !== 'EPIC' && !handKid(k)).length
             + nested.filter((x) => !x.a || x.a.kind === 'idle').length;
         if ((hands.length || nestedHuman.length) && !aiLeft) {
             const rest = (hands.length ? ['人間の作業 ' + hands.join('・')] : []).concat(nestedHuman).join(' と ');

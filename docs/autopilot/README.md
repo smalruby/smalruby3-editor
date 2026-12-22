@@ -106,7 +106,8 @@ Issue を状態の正とすることで daemon が落ちても現在地が分か
   - EPIC: 1 つの PR では終わらない大きな作業。sub-issue に分け、topic ブランチにまとめてから develop へ出す
   - Issue: 1 つの PR で終わる作業。実装から PR・レビューまで進める
   - Task: PR を作らず、決まった時刻に行う仕事（一度きり・定期）。**まだ autopilot は扱わない**（タスクを Issue から動かす作り直しの途中）。
-    いまの daemon は EPIC 以外をふつうの Issue として実装に回すので、作り直しが入るまで Kind=Task の Issue を Sprint Backlog に置かない
+    どの Status に置いても daemon はフェーズに回さず、Project のフィールドも書かない。人間が閉じる・Status を動かすまで、そのまま残る
+    （`phases.js` の `isTaskItem`・[`state-machine.md`](./state-machine.md) の #25）
 - Project の自前の項目は、このほかに Status・AI Status・Priority だけ。人間待ちは `🙋 HITL` のラベル、作業の様子はモニターと AI Status で見る
   （Project に HITL の項目や、作業の様子を書く文字の項目は持たない）
 
@@ -565,8 +566,9 @@ worker が自分だけでは進められないもの（Google Cloud のコンソ
 | 人間ゲート（Review / DoD / Blocked / Discussing / Awaiting Continuation / Decomposing / Triaging）・New Item | 🙋 を外す | 🙋 を外したときと同じ（address-review・triage・discuss など） |
 | 分解済みの EPIC（🧭・In Progress / EPIC Decomposed） | 受けない（409 `tracker`）。子が全部済んだら人間が閉じる | — |
 | リリース確認の EPIC（🧭・In Progress / Release Check） | 🙋 を外す（ボタンは「確認の結果を書く」。下の節） | release-check |
-| Backlog の Issue（Kind=EPIC 以外・Discussing でない・🙋 なし。triage が「いまは進めない」と置いたもの） | Status を Sprint Backlog にする（action `start`。🙋 が無くても受ける）。ボタンは「AI に始めてもらう」（下の「AI に始めてもらう」） | implement |
+| Backlog の Issue（Kind=EPIC・Task 以外・Discussing でない・🙋 なし。triage が「いまは進めない」と置いたもの） | Status を Sprint Backlog にする（action `start`。🙋 が無くても受ける）。ボタンは「AI に始めてもらう」（下の「AI に始めてもらう」） | implement |
 | 人間がする作業（Backlog・Kind=Issue・🙋 付き） | ふだんは受けない（409 `human-work`）。人間が ⋯ の「AI に始めてもらう」で確かめたとき（body `{issue, confirmHumanWork: true}`）だけ、Status を Sprint Backlog にして 🙋 を外す（`start`） | implement |
+| タスク（Kind=Task。どの Status でも） | 受けない（409 `task`）。人間が行い、済んだら閉じる | — |
 | 答え待ちの質問がある Issue | 受けない（409 `open-questions`）。「AI の推奨で進める」は `POST /answer` で推奨の選択肢を送る | — |
 | 外しても進める段が無い（例: セッションの作業の In Progress・AI Status 空）・Icebox / Close / Done | 受けない（409 `no-ai-phase` / `resting`） | — |
 
@@ -587,7 +589,7 @@ Sprint Backlog にしてから 🙋 を外す。動かした先はふつうの�
   見出しの件数・内訳には入れない。行のボタンは「**AI に始めてもらう**」（押すと: Sprint Backlog へ動かす。AI が実装して
   develop 宛て（EPIC の子なら topic 宛て）の PR を作る）。ほかの行と同じく「これを行います」で確かめてから送る
   （`forYouModel` の `start`）。
-- **行の ⋯**（Issues の一覧・作業机）: Backlog の Issue（Kind=EPIC 以外・Discussing でない・🧭 でない・作業中でない）には
+- **行の ⋯**（Issues の一覧・作業机）: Backlog の Issue（Kind=EPIC・Task 以外・Discussing でない・🧭 でない・作業中でない）には
   「**✨ AI に始めてもらう（Sprint Backlog へ）**」を出す。🙋 の有無は問わない。
 - **人間の作業の見分け**: 🙋 の付いた Backlog の Issue（【人間の作業】など）は、これまでどおり「人間の作業」の欄に
   「Issue を開く」で出す。⋯ の「AI に始めてもらう」を押すと、すぐには送らず、作業机のその行に「これを行います: 人間が行う作業
@@ -1611,6 +1613,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
   | Awaiting Continuation | ゴーサイン | 続きを始めてもらう | 🙋 を外す |
   | In Progress / Decomposing + 🙋（EPIC・分解案の確認待ち） | ゴーサイン | 分解案で進める | 🙋 を外す（`POST /delegate`）。AI が分解案のとおりに sub-issue を作る。「⋯」に「📄 分解案を開く」（分解案のコメントのある Issue）。🧭 tracker に見えても分解済みとは見ない。Issues の行の札は「分解案の確認」（人間の番） |
   | Backlog + 🙋（EPIC・未分解） | 分解を始めるか決める | 分解を始めてもらう | Sprint Backlog へ動かす（`POST /delegate`）。札は「分解待ち」（人間の番ではない。人間が時機を決めるまで寝かせておく） |
+  | Kind=Task + 🙋（どの Status でも） | 人間の作業 | Issue を開く | Issue を開く（閉じない）。済んだら GitHub で閉じる。AI に渡す操作は出さない |
   | Backlog + 🙋（Issue） | 人間の作業 | Issue を開く | Issue を開く（閉じない）。済んだら GitHub で閉じる。AI に渡すなら ⋯ の「AI に始めてもらう」（行の中で確かめる） |
   | Backlog・🙋 なし（Issue。triage が「いまは進めない」と置いた） | 人間の番ではない（たたんだ「AI に始めてもらえる（Backlog）」） | AI に始めてもらう | Sprint Backlog へ動かす（`POST /delegate`）。AI が実装して PR を作る。件数には入れない |
 
@@ -2557,7 +2560,7 @@ HTTP API（curl からも操作可能。POST は上の合言葉のヘッダを�
 | `POST /failures/clear` | モニターの失敗の一覧をすべて消す。`{dismissed: 消した件数}` |
 | `POST /scheduler` | body `{maxTotal, maxHeavy, ...}`（`null` で上書きを外す）。並列の上限を一時的に変える（再起動で消える）。`{overrides, limits}` を返す |
 | `POST /stop?issue=<n>` | その item の worker（herdr の workspace / tmux の session）を止めて force-stop。止めた Issue は Blocked + 🙋 になり、人間が再開するまで起動し直さない（#3500・「worker を止める」） |
-| `POST /inject?issue=<n>&phase=<p>` | 並行上限を超えて 1 フェーズを割り込み投入 |
+| `POST /inject?issue=<n>&phase=<p>` | 並行上限を超えて 1 フェーズを割り込み投入。Kind=Task の Issue は 409 で断る |
 | `POST /resolve-conflict?issue=<n>` | PR の base とのコンフリクトを AI に解消させる（モニタの 🔀 解消）。Status と 🙋 は変えない。並行上限の外。実行中なら 409、OPEN の PR が無ければ 409。EPIC の topic → develop の PR は、PR に直接 push せず develop を topic に取り込む PR を作って解く（取り込み中・取り込む PR の CI 待ちなら始め直さず、応答の `message` で何を待っているかを返す。競合で人間に渡した取り込む PR は、PR を作り直さずにそのブランチの競合を解いて push する） |
 | `POST /current-status` | 「🧭 現在地を作る」。現在地の artifact を作り直す worker を 1 つ起動する（202）。走っている間は 409 |
 | `POST /shutdown` | daemon プロセスを安全停止 |

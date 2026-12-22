@@ -297,7 +297,7 @@ function groupItemsByEpic(items, ctx = {}) {
 
 /**
  * いま優先しているものの順（優先度 → 指定の並び → 番号）。#2386 が dispatch の順を持つなら
- * `order`（Issue 番号の配列）で渡すと、それを同じ優先度の中の並びとして使う。終端と EPIC 自体は除く。
+ * `order`（Issue 番号の配列）で渡すと、それを同じ優先度の中の並びとして使う。終端・EPIC 自体・autopilot が着手しない Kind=Task（#4642）は除く。
  * @param {object[]} items
  * @param {object} [opts] { order: number[] }
  * @returns {object[]}
@@ -306,7 +306,7 @@ function priorityList(items, opts = {}) {
     const order = new Map((opts.order || []).map((n, i) => [Number(n), i]));
     const pos = (n) => (order.has(n) ? order.get(n) : Number.MAX_SAFE_INTEGER);
     return (items || [])
-        .filter((it) => it && !DONE_STATUSES.has(it.status) && it.status !== 'Icebox' && !isEpicItem(it) && !it.later)
+        .filter((it) => it && !DONE_STATUSES.has(it.status) && it.status !== 'Icebox' && !isEpicItem(it) && it.kind !== 'Task' && !it.later)
         .slice()
         .sort((a, b) => priorityRank(normalizePriority(itemPriority(a))) - priorityRank(normalizePriority(itemPriority(b)))
             || pos(a.issue) - pos(b.issue) || a.issue - b.issue)

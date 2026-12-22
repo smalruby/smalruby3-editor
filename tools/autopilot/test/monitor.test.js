@@ -754,3 +754,12 @@ test('タスクの欄に、確かめ直しを待つ Issue の表がある（#429
     assert.ok(MONITOR_HTML.includes("t.rechecks || []"));
     assert.ok(MONITOR_HTML.includes('data-testid="inbox-option-recheck"'));
 });
+
+test('MONITOR_HTML: 行の ⋯ の「AI に始めてもらう」は、Kind=Task の Issue には出さない（#4642）', () => {
+    const src = /function canStartBacklog\(it, running\) \{[\s\S]*?\n\}/.exec(MONITOR_HTML)[0];
+    const canStart = require('node:vm').runInNewContext(`(${src})`);
+    const it = { issue: 1, status: 'Backlog', aiStatus: null, labels: [] };
+    assert.equal(canStart({ ...it, kind: 'Issue' }, []), true);
+    assert.equal(canStart({ ...it, kind: null }, []), true);
+    assert.equal(canStart({ ...it, kind: 'Task' }, []), false);
+});
