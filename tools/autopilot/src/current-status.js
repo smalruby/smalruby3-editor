@@ -18,8 +18,11 @@ const CURRENT_STATUS_SKILL = 'autopilot-current-status';
 /** テンプレートの中で、データの JSON に置きかえる印。 */
 const TEMPLATE_DATA_TOKEN = '/*__CURRENT_STATUS_DATA__*/null';
 
-/** テンプレートのデータの形の版。形を変えたら上げ、テンプレートの JS と合わせる。 */
-const TEMPLATE_DATA_SCHEMA = 1;
+/**
+ * テンプレートのデータの形の版。形を変えたら上げ、テンプレートの JS と合わせる。
+ * 2: 本文の Issue / PR の番号をリンクにする先のリポジトリ（repoUrl）を足した（#4485）
+ */
+const TEMPLATE_DATA_SCHEMA = 2;
 
 /**
  * claude.ai の artifact の URL か（worker の申告をそのまま信じない）。
@@ -89,6 +92,7 @@ function draftDataFromMaterial(m) {
     return {
         schema: TEMPLATE_DATA_SCHEMA,
         title: '開発の現在地',
+        repoUrl,
         asOf: mat.generatedAt || null,
         lead: '',
         waits: (mat.waitingHuman || []).map((w) => ({

@@ -150,6 +150,16 @@ const baseConfig = new ScratchWebpackConfigBuilder(
         // === Smalruby: Start of scratch api proxy endpoint ===
         'process.env.SCRATCH_API_PROXY_ENDPOINT': `"${process.env.SCRATCH_API_PROXY_ENDPOINT || 'https://api.smalruby.app'}"`,
         // === Smalruby: End of scratch api proxy endpoint ===
+        // === Smalruby: Start of class hours ===
+        // When the welcome balloon stays hidden (src/lib/class-hours.js). Empty uses the
+        // default, weekdays 8:00-17:00 JST.
+        'process.env.CLASS_HOURS': `"${process.env.CLASS_HOURS || ''}"`,
+        // === Smalruby: End of class hours ===
+        // === Smalruby: Start of Japanese tab lock ===
+        // How long the Japanese tab cannot be pressed after a command the Japanese cannot write
+        // (src/lib/japanese-tab-lock.js). Empty uses the default, 35 minutes.
+        'process.env.JAPANESE_TAB_LOCK_MINUTES': `"${process.env.JAPANESE_TAB_LOCK_MINUTES || ''}"`,
+        // === Smalruby: End of Japanese tab lock ===
         // === Smalruby: Start of classroom API ===
         'process.env.CLASSROOM_API_ENDPOINT': `"${process.env.CLASSROOM_API_ENDPOINT || ''}"`,
         'process.env.CLASSROOM_REFRESH_INTERVAL_MS': `"${process.env.CLASSROOM_REFRESH_INTERVAL_MS || '30000'}"`,
@@ -375,7 +385,16 @@ const buildConfig = baseConfig.clone()
             {
                 from: 'pages',
                 to: '.',
-                globOptions: { dot: true }
+                globOptions: { dot: true },
+                // === Smalruby: Start of GTM in static pages ===
+                // The static pages for search (about.html etc., scripts/seo/pages.json) hold the place of GTM;
+                // put GTM of this build in (school/src/gtm.cjs), so that the visits from search are counted.
+                transform: (content, absoluteFrom) => (
+                    absoluteFrom.endsWith('.html') ?
+                        require('../../school/src/gtm.cjs').injectGtm(content.toString(), process.env) :
+                        content
+                )
+                // === Smalruby: End of GTM in static pages ===
             },
             {
                 from: 'extensions/**',
@@ -389,7 +408,14 @@ const buildConfig = baseConfig.clone()
                 from: '**/*',
                 context: path.resolve(__dirname, '../../assignments'),
                 to: 'assignments',
-                globOptions: { ignore: ['**/README.md', 'src/**'] }
+                globOptions: { ignore: ['**/README.md', 'src/**'] },
+                // GTM of this build (GTM_ID, only on develop) into every page (school/src/gtm.cjs), so that the
+                // visits from search are counted (docs/seo/README.md).
+                transform: (content, absoluteFrom) => (
+                    absoluteFrom.endsWith('.html') ?
+                        require('../../school/src/gtm.cjs').injectGtm(content.toString(), process.env) :
+                        content
+                )
             },
             // === Smalruby: End of standard assignments ===
             // === Smalruby: Start of school pages ===
@@ -410,8 +436,24 @@ const buildConfig = baseConfig.clone()
                         ) :
                         content
                 )
-            }
+            },
             // === Smalruby: End of school pages ===
+            // === Smalruby: Start of guide pages ===
+            // Publish the repository's guide/ at smalruby.app/guide/ (the guides for teachers and learners,
+            // built from docs/ by guide/src/build.mjs). guide/src/ holds the build script and is not published.
+            // GTM of this build (GTM_ID, only on develop) goes into every page (school/src/gtm.cjs).
+            {
+                from: '**/*',
+                context: path.resolve(__dirname, '../../guide'),
+                to: 'guide',
+                globOptions: { ignore: ['**/README.md', 'src/**'] },
+                transform: (content, absoluteFrom) => (
+                    absoluteFrom.endsWith('.html') ?
+                        require('../../school/src/gtm.cjs').injectGtm(content.toString(), process.env) :
+                        content
+                )
+            }
+            // === Smalruby: End of guide pages ===
         ]
     }));
 

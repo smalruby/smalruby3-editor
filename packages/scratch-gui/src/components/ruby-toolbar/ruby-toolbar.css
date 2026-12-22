@@ -11,13 +11,12 @@
     border-bottom: 1px dashed hsla(0, 0%, 0%, 0.15);
     padding: 0 $space;
     gap: $space;
-}
-
-/*
- * 日本語タブ（Issue #3556）: ツールバーの中身の幅で、エディタの欄と右の列を押し広げない（1024×768 の iPad の横持ちで
- * 右の列が画面からはみ出した）。中身が欄に入りきらないときは、ruby-toolbar.jsx が「問題の約束」を緑の帯と ⋯ メニューへ移す。
- */
-.toolbarJapanese {
+    /*
+     * ツールバーの中身の幅で、エディタの欄と右の列を押し広げない（日本語タブは Issue #3556 の 1024×768 の iPad の横持ち、
+     * ルビーのタブは Issue #4326 の 768×1024 の iPad の縦持ちで、右の列が画面からはみ出した）。中身が欄に入りきらないときは、
+     * ruby-toolbar.jsx が真ん中の部品を外す（日本語タブは「問題の約束」を緑の帯と ⋯ メニューへ移し、
+     * ルビーのタブはスプライトを選ぶ部品を外す。スプライトは舞台の横のスプライトの欄で選べる）。
+     */
     contain: inline-size;
 }
 
@@ -433,12 +432,14 @@
         background-color 0.2s;
 }
 
-.switch[aria-checked='true'] .switchTrack {
+.switch[aria-checked='true'] .switchTrack,
+.moreMenuSwitchItem[aria-checked='true'] .switchTrack {
     background-color: $looks-secondary;
     border-color: $looks-secondary;
 }
 
-.switch[aria-checked='true'] .switchThumb {
+.switch[aria-checked='true'] .switchThumb,
+.moreMenuSwitchItem[aria-checked='true'] .switchThumb {
     background-color: $ui-white;
     transform: translateX(12px);
 }
@@ -448,8 +449,17 @@
     right: 2px;
 }
 
-[dir='rtl'] .switch[aria-checked='true'] .switchThumb {
+[dir='rtl'] .switch[aria-checked='true'] .switchThumb,
+[dir='rtl'] .moreMenuSwitchItem[aria-checked='true'] .switchThumb {
     transform: translateX(-12px);
+}
+
+/*
+ * ⋯ メニューの中のスイッチの項目（Issue #4345）: iPad 縦の日本語タブで、ツールバーに入りきらない
+ * 「行番号と罫線」をメニューへ寄せたとき。つまみはツールバーのスイッチと同じ形で、入 / 切が分かる。
+ */
+.moreMenuSwitchItem {
+    user-select: none;
 }
 
 .switchLabel {

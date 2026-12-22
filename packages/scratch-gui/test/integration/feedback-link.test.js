@@ -1,7 +1,7 @@
 import path from 'path';
 import SeleniumHelper from '../helpers/selenium-helper';
 
-const { findByText, getDriver, loadUri } = new SeleniumHelper();
+const { clickXpath, findByXpath, getDriver, loadUri } = new SeleniumHelper();
 
 const uri = path.resolve(__dirname, '../../build/index.html');
 
@@ -16,9 +16,11 @@ describe('Feedback link', () => {
         await driver.quit();
     });
 
-    test('Feedback link should be displayed', async () => {
+    // The link moved from above the code to the "?" menu (textbook layout).
+    test('Feedback is in the "?" menu', async () => {
         await loadUri(uri);
-        const el = await findByText('Send feedback');
+        await clickXpath('//*[@data-testid="menu-bar-about"]');
+        const el = await findByXpath('//*[@data-testid="menu-bar-help-feedback"]');
         expect(await el.isDisplayed()).toBe(true);
     });
 });

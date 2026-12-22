@@ -2,7 +2,7 @@
 
 上流の値は tag `v13.7.2`。ファイルは `packages/scratch-gui/src/components/gui/gui.css`（react-tabs の見た目を上書きしている）。
 
-コード・コスチューム・音のエディターのタブ。見本: [`0501-tabs.png`](../screenshots/0501-tabs.png)（4 つめの Ruby タブはスモウルビーの追加なので写していない）。
+コード・コスチューム・音のエディターのタブ。見本: [`0501-tabs.png`](../screenshots/0501-tabs.png)（4 つめの Ruby タブはスモウルビーの追加なので写していない）。スモウルビーの 5 つのタブ（日本語のタブはルビーのタブの下に重なる）は [`0513-tabs-japanese.png`](../screenshots/0513-tabs-japanese.png)。
 
 | 状態 | 値 | トークン | 実測 |
 |---|---|---|---|
