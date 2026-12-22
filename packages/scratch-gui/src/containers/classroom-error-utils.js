@@ -88,10 +88,13 @@ const translateGoogleClassroomError = (intl, err) => {
  * @param {Error} err - Error from API call
  * @param {string} context - Error context ('join', 'seat', 'session', 'submit', 'general')
  * @param {string} audience - Who reads it: 'teacher' (default) or 'student' (use translateStudentError)
+ * @param {object} [options] - More about where the sentence is shown
+ * @param {boolean} [options.narrowScreen] - The phone screen (MobileGui) is shown: name the menu of
+ *   the phone screen (［ファイル］→［名前をつけて保存...］) instead of the PC one (#4630)
  * @returns {string} Localized error message; '' when nothing should be shown
  *   (the teacher closed the Google sign-in popup or did not allow access).
  */
-const translateError = (intl, err, context = 'general', audience = 'teacher') => {
+const translateError = (intl, err, context = 'general', audience = 'teacher', { narrowScreen = false } = {}) => {
     const msg = err.message || '';
     const status = err.status;
 
@@ -128,6 +131,18 @@ const translateError = (intl, err, context = 'general', audience = 'teacher') =>
     // the screen. A student submitting is told to submit again and to keep the project meanwhile.
     if (err.isUploadError) {
         log.warn('[classroom] upload failed', { status: err.uploadStatus });
+        // The phone screen has no [Save to your computer]: its [File] has [Save As...], which saves
+        // a project that is not on Google Drive to the device (#4630).
+        if (context === 'submit' && narrowScreen) {
+            return intl.formatMessage({
+                defaultMessage:
+                    'Could not send your project. Wait a moment and submit it again. If it does not get ' +
+                    'better, keep your project with [File] → [Save As...], and tell your teacher.',
+                description:
+                    'Error when uploading the submitted project failed on the phone screen; [File] → [Save As...] are the menu names of the phone screen',
+                id: 'gui.classroom.error.uploadFailedSubmitMobile',
+            });
+        }
         if (context === 'submit') {
             return intl.formatMessage({
                 defaultMessage:
@@ -172,6 +187,16 @@ const translateError = (intl, err, context = 'general', audience = 'teacher') =>
                     'This assignment has ended. Ask your teacher for the join code of the current assignment.',
                 description: 'Error when the join code belongs to an archived assignment',
                 id: 'gui.classroom.error.classroomInactiveJoin',
+            });
+        }
+        if (context === 'submit' && narrowScreen) {
+            return intl.formatMessage({
+                defaultMessage:
+                    'This assignment has ended, so you cannot submit. Keep your project with ' +
+                    '[File] → [Save As...], and tell your teacher.',
+                description:
+                    'Error when submitting to an archived assignment on the phone screen; [File] → [Save As...] are the menu names of the phone screen',
+                id: 'gui.classroom.error.classroomInactiveSubmitMobile',
             });
         }
         if (context === 'submit') {
@@ -241,9 +266,11 @@ const translateError = (intl, err, context = 'general', audience = 'teacher') =>
  * @param {object} intl - react-intl intl object
  * @param {Error} err - Error from API call
  * @param {string} context - Error context ('join', 'seat', 'session', 'submit', 'general')
+ * @param {object} [options] - See {@link translateError} (`narrowScreen`)
  * @returns {string} Localized error message
  */
-const translateStudentError = (intl, err, context = 'general') => translateError(intl, err, context, 'student');
+const translateStudentError = (intl, err, context = 'general', options = {}) =>
+    translateError(intl, err, context, 'student', options);
 
 /**
  * Title of the error shown when a student could not join (the join code was

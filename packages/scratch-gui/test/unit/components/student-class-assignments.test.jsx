@@ -249,6 +249,27 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
             expect(onSwitchWithoutSubmit).toHaveBeenCalled();
         });
 
+        test('on the phone screen, points to the menu of the phone screen (#4630)', () => {
+            window.localStorage.setItem('smalruby:displayMode', 'mobile');
+            try {
+                renderScreen({
+                    classAssignments: live,
+                    switchConfirm: {
+                        to: data.assignments[1],
+                        fromName: 'はじめに',
+                        fromSubmitted: false,
+                        fromExpired: true,
+                    },
+                });
+                const body = screen.getByTestId('class-assignment-switch-confirm-body');
+                expect(body).toHaveTextContent('cannot be submitted');
+                expect(body).toHaveTextContent('[File] → [Save As...]');
+                expect(body).not.toHaveTextContent('Save to your computer');
+            } finally {
+                window.localStorage.clear();
+            }
+        });
+
         test('the list read after the confirmation was made says it expired: still no offer to submit', () => {
             renderScreen({
                 classAssignments: live,

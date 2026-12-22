@@ -407,3 +407,58 @@ describe('upload failures (#4366)', () => {
         expect(msg).toContain('teacher');
     });
 });
+
+describe('submit failures on the phone screen (#4630)', () => {
+    const uploadError = () =>
+        Object.assign(new Error('Upload failed: 503'), { isUploadError: true, uploadStatus: 503 });
+    const endedError = () => Object.assign(new Error('This classroom is no longer active'), { status: 404 });
+
+    test.each([
+        ['upload', uploadError],
+        ['ended', endedError],
+    ])('the phone screen names the menu of the phone screen (%s)', (_name, makeError) => {
+        const msg = translateStudentError(intlMock, makeError(), 'submit', { narrowScreen: true });
+        expect(msg).toContain('[File] → [Save As...]');
+        expect(msg).not.toContain('Save to your computer');
+        expect(msg).toContain('tell your teacher');
+    });
+
+    test.each([
+        ['upload', uploadError],
+        ['ended', endedError],
+    ])('the PC screen keeps [File] → [Save to your computer] (%s)', (_name, makeError) => {
+        const msg = translateStudentError(intlMock, makeError(), 'submit', { narrowScreen: false });
+        expect(msg).toContain('[File] → [Save to your computer]');
+        expect(translateStudentError(intlMock, makeError(), 'submit')).toBe(msg);
+    });
+});
+
+describe('the sentences of the submit confirmation say 伝えて (#4630)', () => {
+    // eslint-disable-next-line global-require
+    const ja = require('../../../src/locales/ja.js').default;
+    // eslint-disable-next-line global-require
+    const jaHira = require('../../../src/locales/ja-Hira.js').default;
+    // eslint-disable-next-line global-require
+    const en = require('../../../src/locales/en.js').default;
+    const ids = [
+        'gui.classroom.error.uploadFailedSubmit',
+        'gui.classroom.error.uploadFailedSubmitMobile',
+        'gui.classroom.error.classroomInactiveSubmit',
+        'gui.classroom.error.classroomInactiveSubmitMobile',
+    ];
+
+    test.each(ids)('%s', (id) => {
+        expect(ja[id]).toContain('先生に伝えてください');
+        expect(jaHira[id]).toContain('せんせいにつたえてください');
+        expect(en[id]).toContain('tell your teacher');
+    });
+
+    test('the phone sentences name the menu of the phone screen', () => {
+        expect(ja['gui.classroom.error.uploadFailedSubmitMobile']).toContain(
+            `［ファイル］→［${ja['gui.mobile.drawer.file.saveAs']}］`,
+        );
+        expect(jaHira['gui.classroom.error.classroomInactiveSubmitMobile']).toContain(
+            `［ファイル］→［${jaHira['gui.mobile.drawer.file.saveAs']}］`,
+        );
+    });
+});

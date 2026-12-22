@@ -67,6 +67,7 @@ const NARROW_SCREEN_QUERY = '(max-width: 743px), (max-width: 950px) and (max-hei
 
 - `packages/scratch-gui/src/lib/responsive-gui.jsx` — `<MobileGui>` / `<GUI>` 出し分け（先生のクラス管理は、切りかえで作り直されないように両者の外に置く）
 - `packages/scratch-gui/src/lib/use-is-narrow-screen.js` — viewport 判定 hook
+- `packages/scratch-gui/src/lib/use-is-mobile-gui.js` — いまスマホの画面かどうか（表示モードの設定を先に見て、`auto` なら viewport）。`ResponsiveGui` と、メニューの名前で案内する文（クラス管理の提出の失敗・移る確認）が同じ決まりを使う
 - `packages/scratch-gui/src/lib/mobile-run.js` — 左の ▶ の実行（書きかえた Ruby をブロックに変えてから全画面で動かす）。変換して当てて旗を押す流れは `src/lib/run-green-flag.js`（甲子園の練習ゲームパネルの旗と共通）
 - `packages/scratch-gui/src/reducers/palette-visibility.js` — パレット表示 state
 

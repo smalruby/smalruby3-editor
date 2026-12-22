@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { FormattedMessage } from 'react-intl';
 import styles from './classroom-modal.css';
 import ErrorDisplay from './error-display.jsx';
@@ -75,8 +75,18 @@ const StudentSubmitConfirm = ({
     errorTitle,
     onConfirmSubmit,
     onCancelSubmit,
-}) =>
-    checking ? (
+}) => {
+    // On a short screen (844×390) the error under [Submit] is below the fold: bring it into view
+    // when it appears, so the student reads why the submit failed without scrolling (#4630).
+    const errorRef = useRef(null);
+    useEffect(() => {
+        const node = errorRef.current;
+        if (error && node && typeof node.scrollIntoView === 'function') {
+            node.scrollIntoView({ block: 'nearest' });
+        }
+        // `checking` too: an error set while checking is shown only when the check ends.
+    }, [error, checking]);
+    return checking ? (
         <div data-testid="classroom-phase-submit-confirm">
             <div className={partStyles.submitChecking} data-testid="classroom-submit-checking" role="status">
                 <FormattedMessage
@@ -171,9 +181,12 @@ const StudentSubmitConfirm = ({
                     </StudentTextLink>
                 </div>
             </div>
-            <ErrorDisplay error={error} errorTitle={errorTitle} />
+            <div ref={errorRef}>
+                <ErrorDisplay error={error} errorTitle={errorTitle} />
+            </div>
         </div>
     );
+};
 
 StudentSubmitConfirm.propTypes = {
     checking: PropTypes.bool,
