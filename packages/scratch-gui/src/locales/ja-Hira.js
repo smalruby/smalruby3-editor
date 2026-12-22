@@ -1618,6 +1618,27 @@ export default {
     'gui.googleDriveSaveDialog.folderPickerTitle': 'Google ドライブでフォルダをせんたく',
     'gui.googleDriveSaveDialog.folderPickerError':
         'フォルダピッカーのひょうじにしっぱいしました。もういちどおためしください。',
+    'gui.googleAdminPolicyNotice.title': 'がっこうのせんせいへ',
+    'gui.googleAdminPolicyNotice.student': 'せいとのみなさんへ: このがめんをせんせいにみせて、しらせてください。',
+    'gui.googleAdminPolicyNotice.lead':
+        'がっこうのGoogleアカウントでは、いまスモウルビーをつかえないようせいげんされています。',
+    'gui.googleAdminPolicyNotice.benefit':
+        'がっこうのGoogle Workspaceのかんりしゃが、スモウルビーへのアクセスをきょかすると、スモウルビーをもっとべんりにつかえます（Googleドライブへのほぞん・よみこみ、Google Classroomとのれんけい）。',
+    'gui.googleAdminPolicyNotice.ask':
+        'がっこうでおつかいであれば、かんりしているかたに、つぎのじょうほうをつたえてアクセスのきょかをたのんでください。',
+    'gui.googleAdminPolicyNotice.info': 'かんりしゃにわたすじょうほう',
+    'gui.googleAdminPolicyNotice.copy': 'コピー',
+    'gui.googleAdminPolicyNotice.copied': 'コピーしました',
+    'gui.googleAdminPolicyNotice.copyFailed': 'コピーできませんでした。ぶんをえらんでコピーしてください。',
+    'gui.googleAdminPolicyNotice.close': 'とじる',
+    'gui.googleAdminPolicyNotice.request':
+        'スモウルビー（Smalruby）をがっこうのGoogleアカウントでつかえるよう、アクセスのきょかをおねがいします。',
+    'gui.googleAdminPolicyNotice.appName': 'アプリのなまえ: Smalruby（スモウルビー）',
+    'gui.googleAdminPolicyNotice.url': 'URL: {url}',
+    'gui.googleAdminPolicyNotice.clientId': 'クライアントID: {clientId}',
+    'gui.googleAdminPolicyNotice.scopes': 'スコープ:',
+    'gui.googleAdminPolicyNotice.steps':
+        'かんりコンソール: セキュリティ → アクセスとデータ管理 → APIの制御 → アプリのアクセス制御で、うえのクライアントIDのアプリを「信頼できる」にする',
     'gui.googleAuthError.adminPolicy':
         'このGoogleアカウントでは、がっこうのかんりしゃがスモウルビーをきょかしていません。がっこうのかんりしゃに、スモウルビーをきょかしてもらってください。',
     'gui.googleAuthError.popupBlocked':

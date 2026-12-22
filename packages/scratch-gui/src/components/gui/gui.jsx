@@ -88,6 +88,9 @@ import SaveTargetSync from '../../containers/save-target-sync.jsx';
 import ComputerFileAutoSave from '../../containers/computer-file-auto-save.jsx';
 import ComputerFilePrompts from '../../containers/computer-file-prompts.jsx';
 // === Smalruby: End of save target ===
+// === Smalruby: Start of google admin policy notice ===
+import GoogleAdminPolicyNotice from '../../containers/google-admin-policy-notice.jsx';
+// === Smalruby: End of google admin policy notice ===
 // === Smalruby: Start of studuino mode ===
 import StuduinoModeSync from '../../containers/studuino-mode-sync.jsx';
 import StuduinoPortSettingsModal from '../../containers/studuino-port-settings-modal.jsx';
@@ -686,6 +689,10 @@ const GUIComponent = props => {
                     {/* パソコンのファイルの保存の知らせ（アラート）と上書きの問い（確認のダイアログ・#3665） */}
                     <ComputerFilePrompts />
                     {/* === Smalruby: End of save target === */}
+                    {/* === Smalruby: Start of google admin policy notice === */}
+                    {/* Google のログインが学校の管理者に止められたときの、先生への案内（開いているときだけ描く） */}
+                    <GoogleAdminPolicyNotice />
+                    {/* === Smalruby: End of google admin policy notice === */}
                     {/* === Smalruby: Start of studuino mode === */}
                     {/* VM の Studuino の設定（extensionStorage）を redux へ写す（何も描かない） */}
                     <StuduinoModeSync />
