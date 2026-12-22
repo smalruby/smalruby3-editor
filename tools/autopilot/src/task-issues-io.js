@@ -325,7 +325,7 @@ async function runTaskIssue(f, rec, src, cfg, state, log, deps) {
 
 /** 1 回の実行の結果を書く仕事。済んだ段を `done` に覚え、失敗したら次の tick で続きから書く */
 function newJob(f, started, outcome, result = null) {
-    const rec = { ...started, next: T.nextTaskRunAfter(f.task, started.at), state: outcome.state };
+    const rec = { ...started, next: T.nextRunAfterResult(f.task, started.at, outcome.state), state: outcome.state };
     return { f, rec, outcome, result, done: new Set(), busy: false };
 }
 
@@ -355,6 +355,7 @@ async function finishRun(job, cfg, state, log, deps) {
     try {
         const token = await io.botToken();
         // 一度きりの失敗は、ほかに人間が気づく機会が無いので 🙋。定期の失敗は、次に聞くときに前回の結果として出る
+        // （組みこみは聞かないので、1 時間後にやり直す・nextRunAfterResult）
         if (rec.state === 'asked' || (rec.state === 'failed' && once)) {
             await step('hitl', () => io.editLabels(cfg.repo, f.issue, 'issue', { add: [HITL_LABEL] }, token));
         }

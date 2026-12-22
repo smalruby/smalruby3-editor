@@ -276,6 +276,19 @@ test('taskStepPlan: 組みこみは、予定を待たずに最初に 1 回だけ
     }
 });
 
+test('nextRunAfterResult: 失敗した組みこみは 1 時間後にやり直す。ほかは次の予定のまま（#4646）', () => {
+    const at = jst('2027-01-01T09:01');
+    const monthly = taskOf('autopilot-task-cron: 0 9 1 * *', 'autopilot-task-builtin: seo-monthly');
+    assert.strictEqual(T.nextRunAfterResult(monthly, at, 'done'), jst('2027-02-01T09:00'));
+    assert.strictEqual(T.nextRunAfterResult(monthly, at, 'failed'), jst('2027-01-01T10:01'));
+    // 次の予定のほうが早ければ、そちら
+    const hourly = taskOf('autopilot-task-cron: 20 * * * *', 'autopilot-task-builtin: recheck');
+    assert.strictEqual(T.nextRunAfterResult(hourly, at, 'failed'), jst('2027-01-01T09:20'));
+    // worker に渡すタスク・一度きりは、勝手にやり直さない
+    assert.strictEqual(T.nextRunAfterResult(taskOf('autopilot-task-cron: 0 9 1 * *'), at, 'failed'), jst('2027-02-01T09:00'));
+    assert.strictEqual(T.nextRunAfterResult(taskOf('autopilot-task-at: 2027-01-01 09:00', 'autopilot-task-builtin: seo-monthly'), at, 'failed'), null);
+});
+
 test('taskStepPlan: 組みこみは、本文が変わったらすぐ聞き直し、🙋 が付いているあいだは止まる（#4646）', () => {
     const body = `${MONDAY}\nautopilot-task-builtin: recheck`;
     const rec = { run: 3, at: jst('2026-12-21T09:01'), next: jst('2026-12-28T09:00'), state: 'done', sha: SHA_A };

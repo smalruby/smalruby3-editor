@@ -383,7 +383,7 @@ test('組みこみ: 本文を変えたら、動かさずにすぐ聞き直す。
     assert.ok(c.gh.labels.includes(HITL));
 });
 
-test('組みこみ: 失敗は結果に書き、次の回にまた動かす。実行の途中で落ちたら、同じ回を動かしなおす', async () => {
+test('組みこみ: 失敗は結果に書き、1 時間後にやり直す。実行の途中で落ちたら、同じ回を動かしなおす', async () => {
     const c = builtin();
     await c.tick();
     c.go();
@@ -402,11 +402,21 @@ test('組みこみ: 失敗は結果に書き、次の回にまた動かす。実
     await c.tick();
     assert.deepEqual(c.states(), ['waiting', 'failed']);
     assert.match(c.row().last.summary, /rate limited/);
+    // 月 1 回のタスクが来月まで動かないままにならないよう、1 時間後にやり直す
+    assert.equal(c.row().nextRunAt, jst('2027-01-01T10:01'));
     c.outcome = { signal: 'error', summary: '探せない' };
-    c.now = jst('2027-02-01T09:01');
+    c.now = jst('2027-01-01T10:00');
+    await c.tick();
+    assert.equal(T.latestTaskRecord(c.gh.comments).run, 1);
+    c.now = jst('2027-01-01T10:01');
     await c.tick();
     assert.equal(T.latestTaskRecord(c.gh.comments).run, 2);
     assert.equal(c.row().last.outcome, 'failed');
+    c.outcome = { signal: 'done', summary: '作った' };
+    c.now = jst('2027-01-01T11:01');
+    await c.tick();
+    assert.equal(c.row().nextRunAt, jst('2027-02-01T09:00'));
+    assert.deepEqual(c.states(), ['waiting', 'done']);
 });
 
 test('組みこみ: 結果のコメントが消されていたら、新しく書く', async () => {

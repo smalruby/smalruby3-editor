@@ -35,6 +35,9 @@ const { BUILTIN_TASKS, DEFAULT_TASK_TZ, parseTzOffset, parseCron, nextCronRun } 
 const MINUTE_MS = 60 * 1000;
 const TZ_MIN = parseTzOffset(DEFAULT_TASK_TZ);
 
+/** 失敗した組みこみのタスクを、いつやり直すか */
+const BUILTIN_RETRY_MS = 60 * MINUTE_MS;
+
 /** 本文に書ける項目（`autopilot-task-<名前>:`） */
 const TASK_DIRECTIVES = Object.freeze(['at', 'cron', 'where', 'weight', 'builtin']);
 const TASK_WHERES = Object.freeze(['host']);
@@ -227,6 +230,20 @@ function latestTaskRecord(comments) {
 function nextTaskRunAfter(task, afterMs) {
     if (!task || task.type !== 'cron' || afterMs == null) return null;
     return nextCronRun(parseCron(task.cron), afterMs, TZ_MIN);
+}
+
+/**
+ * 結果の目印に書く、次の予定（純粋関数・#4646）。失敗した定期の組みこみは、次の予定まで待たずに 1 時間後にやり直す:
+ * 毎回聞かず 🙋 も付けないので、月 1 回・週 1 回のタスクが通信の一時的な失敗で 1 回分抜けても、人間が気づけない。
+ * 何度動かしても同じ結果になるので、やり直してよい（worker に渡すタスクは、どこまで済んだか分からないのでやり直さない）。
+ * @param {{type: string, cron: (string|null), builtin: (string|null)}} task
+ * @param {number} startedAt 実行を始めた時刻
+ * @param {string} state 結果の状態
+ * @returns {number|null}
+ */
+function nextRunAfterResult(task, startedAt, state) {
+    const next = nextTaskRunAfter(task, startedAt);
+    return task.builtin && state === 'failed' && next != null ? Math.min(next, startedAt + BUILTIN_RETRY_MS) : next;
 }
 
 /** 本文が変わったあとの定期の次の予定 */
@@ -724,6 +741,7 @@ module.exports = {
     parseTaskMarker,
     latestTaskRecord,
     nextTaskRunAfter,
+    nextRunAfterResult,
     taskSchedule,
     isTaskDue,
     taskGoState,
