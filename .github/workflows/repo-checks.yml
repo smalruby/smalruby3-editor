@@ -30,3 +30,6 @@ jobs:
       # .claude/rules の paths の読み込み
       - name: Check rule paths
         run: node scripts/ci-annotate-failure.mjs --title 'lint:rules' -- npm run lint:rules
+      # 使い方のページ（guide/）と docs/ の原本のずれ（docs/docs-site/README.md）
+      - name: Check guide pages against their sources
+        run: node scripts/ci-annotate-failure.mjs --title 'lint:guide' -- npm run lint:guide

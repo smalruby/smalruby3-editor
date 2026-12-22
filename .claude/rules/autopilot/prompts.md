@@ -34,7 +34,8 @@ paths:
 - **Project フィールド・🙋 ラベルを直接書かない**（単一ライター。
   `.claude/rules/autopilot/state-and-labels.md`）。
 - `signal=hitl` の `nextStatus` に **Icebox / Close / Done を提案しない**（不変条件 I4）。
-- 作業は割り当てられた worktree（cwd）内・割り当てられた 1 Issue/PR のみ。
+- 作業は割り当てられた worktree（cwd）内・割り当てられた 1 Issue/PR のみ。例外は、ホストへの頼み（`assist.kind:"host"`）の
+  指示書を共有の checkout の `notes/host-handoff/<名前>/` に書く・読む・消すことだけ（`.claude/rules/host-handoff.md` の「autopilot の worker から頼む」）。
 - 末尾に MIT License セクションを踏襲する。
 
 ## 動的 Workflow / Skill を起動しない（#893）
@@ -63,7 +64,7 @@ review / verify などのプロンプトから **`/code-review` / `/security-rev
 ## EPIC の流れでは 🙋 を決まった理由に限る
 
 `AUTOPILOT_EPIC_FLOW=1`（PR の base が `topic/...`）のとき、プロンプトは 🙋（`signal:"hitl"`）を
-`hitlKind` の `diverge` / `environment` / `assist`（人間のサポート・セッションでの共同作業の頼み・#3821）に限り、ほかの判断は AI のおすすめで決めて結果の `decisions` に書く
+`hitlKind` の `diverge` / `environment` / `assist`（人間のサポート・セッションでの共同作業の頼み・#3821）/ `behavior`（振る舞いを変える直しを入れる前に聞く・#4281）に限り、ほかの判断は AI のおすすめで決めて結果の `decisions` に書く
 （`autonomous-contract.md` §2.6）。review は `mustCount` と `round` を必ず書く。EPIC の「決定待ち」まとめコメントを
 プロンプトが直接書くのは逸脱（daemon だけが書く）。
 

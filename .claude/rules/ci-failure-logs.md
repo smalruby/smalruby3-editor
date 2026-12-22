@@ -24,7 +24,26 @@ CI（GitHub Actions）のジョブが落ちて原因を調べるとき、**コ�
 - 読めるのは、ジョブ・段（step）の名前と成否まで:
   `gh run view <run> --json jobs -q '.jobs[]|.name+" "+(.conclusion//"")+" "+([.steps[]|select(.conclusion=="failure")|.name]|join(","))'`
 
-## まず check-run の注釈を読む（どのジョブも）
+## まず `tools/autopilot/bin/ci-failures <PR>` を流す
+
+落ちた CI の、コンテナから読める情報（check-run の `output`・注釈・落ちた段の名前）を 1 つの Markdown にまとめる道具
+（Bot のトークンで読む。セッションの AI も autopilot の worker も同じものを使う）。
+
+```bash
+tools/autopilot/bin/ci-failures <PR>                 # 標準出力に出す
+tools/autopilot/bin/ci-failures <PR> --out tmp/ci.md # ファイルに書く
+```
+
+- check ごとに、結果・URL・流し直しのコマンド（`bin/bot-gh run rerun <run> --failed`）・落ちた段と手元で再現するコマンド・
+  `output` の title / summary（CodeQL の「N new alerts」）・注釈（path:line・規則の名前・message）を出す。
+- 注釈が `Process completed with exit code 1.` だけのものは「（中身なし）」と印を付ける。そのときは 1 回だけ流し直すか、
+  落ちた段のコマンドを手元で、変えたファイルに絞って流して再現する。それでも分からないときだけ、下の手順でログを頼む。
+- **CodeQL** は注釈の規則（例 `Bad HTML filtering regexp`）と場所に従って直す。テストの中の誤判定でも dismiss せず、書き方を変えて警告を消す
+  （code-scanning の API は Bot では 403 なので、注釈が正）。
+- address-review の worker には、daemon が同じまとめを `AUTOPILOT_CI_FAILURES_FILE` で渡す（`docs/autopilot/README.md` の「CI の失敗を読む」）。
+- 段の名前 → 手元のコマンドの対応は `tools/autopilot/src/ci-failures.js` の `STEP_REPRO_RULES`（workflow の段を足した・名前を変えたら直す）。
+
+## 注釈を手で読む（どのジョブも）
 
 注釈（annotation）は api.github.com から読めるので、**ログを人間に頼む前に注釈を読む**。
 
