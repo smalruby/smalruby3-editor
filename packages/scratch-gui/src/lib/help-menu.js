@@ -2,15 +2,17 @@
 //
 // 並びを変えるときは HELP_MENU_SECTIONS だけを書きかえる（区切り線で分けたまとまりの配列）。
 // 項目の id は menu-bar.jsx（チュートリアル・デバッグ・バージョン）と gui.jsx（スモウルビーについて・
-// ウェルカム・不具合を知らせる）が付ける。docs/menu-bar/README.md に並びの理由を書いている。
+// ウェルカム・不具合を報告）が付ける。docs/menu-bar/README.md に並びの理由を書いている。
 //
 // 1. 困ったときにすぐ使うもの（チュートリアル・デバッグ）を上に置く。
-// 2. 不具合を知らせるは、ヘルプとは別のまとまりにする（押しまちがえないように）。
-// 3. スモウルビーのこと（ウェルカム・スモウルビーについて・バージョン）は下にまとめ、バージョンを一番下にする。
+// 2. 不具合を報告・フィードバックは、ヘルプとは別のまとまりにする（押しまちがえないように）。
+// 3. スモウルビーのこと（ウェルカム・スモウルビーについて・プライバシーポリシー・バージョン）は下にまとめ、
+//    バージョンを一番下にする。フィードバックとプライバシーポリシーは、教科書の画面にそろえるため
+//    コードの上から移した（docs/design-system/textbook-layout.md）。
 const HELP_MENU_SECTIONS = Object.freeze([
     Object.freeze(['tutorials', 'debug']),
-    Object.freeze(['bugReport']),
-    Object.freeze(['welcome', 'about', 'version']),
+    Object.freeze(['bugReport', 'feedback']),
+    Object.freeze(['welcome', 'about', 'privacy', 'version']),
 ]);
 
 /**

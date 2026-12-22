@@ -571,3 +571,19 @@ test('学びの見直し: Issue を読むあいだに続きをもう一度押し
     assert.equal(calls.filter((c) => c[0] === 'runPhase').length, 1);
     assert.equal(LT.readReviewRecord(root).stage, 'waiting');
 });
+
+test('確かめ直し: 確かめ直しを待つ Issue と次の日をタスクの記録に残し、/tasks で返す（#4299）', async () => {
+    const ctx = recheckSetup();
+    ctx.deps.io.searchOpenIssuesByText = async () => [
+        { number: 4266, title: 'tar', body: 'autopilot-recheck: 2026-12-23\nautopilot-recheck-what: npm' },
+        { number: 4269, title: '先のもの', body: 'autopilot-recheck: 2027-01-10' },
+    ];
+    ctx.state.itemsCache.items.push({ issue: 4269, itemId: 'I4269', status: 'Backlog', assignees: ['alice'] });
+    await LT.applyDueTasks(ctx.cfg, ctx.state, log, ctx.deps);
+    const waiting = LT.loadTaskState(ctx.root).recheck.recheckWaiting;
+    assert.deepEqual(waiting, [
+        { issue: 4266, title: 'tar', status: 'Icebox', at: '2026-12-26', attempt: 1, what: 'npm' },
+        { issue: 4269, title: '先のもの', status: 'Backlog', at: '2027-01-10', attempt: 0, what: null },
+    ]);
+    assert.deepEqual(LT.tasksResponse(ctx.cfg, ctx.state).rechecks, waiting);
+});

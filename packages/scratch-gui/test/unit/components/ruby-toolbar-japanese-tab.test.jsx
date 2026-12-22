@@ -167,7 +167,7 @@ describe('ruby-toolbar: the rules of the problem when the toolbar does not fit',
         expect(props.onProblemSettingsPlaceChange).toHaveBeenLastCalledWith(true);
     });
 
-    test('the Ruby tab never moves anything', () => {
+    test('the Ruby tab never moves the rules of the problem', () => {
         const onProblemSettingsPlaceChange = jest.fn();
         const { container } = renderToolbar({ onProblemSettingsPlaceChange });
         expect(onProblemSettingsPlaceChange).not.toHaveBeenCalledWith(true);

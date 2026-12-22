@@ -35,7 +35,8 @@ Status / AI Status / ラベルの集合を変更したら、**必ず次の 3 つ
   人間のコメントや Request changes をゲート解除のシグナルにしない（コメントで worker が動き出すと
   人間が気軽にコメントできない）。新しいゲートを作るときも同じ。解除後の `phaseForItem` は必ず非 null。
 - **I4 提案で退避系へ動かさない**: `signal=hitl` の `nextStatus` に **Icebox / Close / Done を
-  提案しない**（プロンプト側の規約。出口の無い状態に落ちる）。Icebox への遷移は人間のみ。
+  提案しない**（プロンプト側の規約。出口の無い状態に落ちる）。Icebox への遷移は人間のみ
+  （モニターで人間が選択肢の `recheck` を選んだときは、人間の確定操作として daemon が Icebox に移す・#4299）。
 - **I5 二重対応の防止**: address-review が対応した Request changes のレビュー ID は、まとめコメントの
   マーカー（`addressReviewMarker`）に残し、`selectRequestedReviews` で未対応のものだけを選ぶ。
   時刻の watermark や daemon の状態ファイルで管理しない（再起動やコメントの前後関係に左右されない）。
@@ -113,7 +114,8 @@ Status / AI Status / ラベルの集合を変更したら、**必ず次の 3 つ
 - **専用の signal 値を作らない**。checkpoint は既存の `signal:"hitl"` に
   `nextAiStatus:"Awaiting Continuation"` を乗せた形で表現する（`isCheckpointResult`）。
   `contract.js` の `SIGNALS` / `TOKENS` / `validateResult` に checkpoint 分岐を足すのは逸脱。
-- `nextStatus` は付けない（Status は In Progress のまま）。checkpoint は**常に HITL**。
+- `nextStatus` は付けない（Status は In Progress のまま）。checkpoint は**既定で HITL**。例外（🙋 なしで続ける）は
+  EPIC の流れの子と 🧭 トラッカーのリリース確認だけで、判断は `epic-flow.js` の `resolveRunOutcome` の 1 か所に置く（#4353）。
 - continuation ファイルは `tmp/autopilot-continuation-<issue>.md`（`continuationFilePath`）。
   冒頭マーカー `<!-- autopilot-continuation issue=N phase=P iteration=I -->` +
   見出しは **「完了済み / 残タスク / 次の一手 / 継続して安全か」の日本語 4 つ固定**

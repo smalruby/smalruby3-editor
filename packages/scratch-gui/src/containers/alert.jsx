@@ -11,6 +11,9 @@ import {manualUpdateProject} from '../reducers/project-state';
 import {openClassroomModal, openTeacherModal, requestRelogin} from '../reducers/classroom';
 import {closeAlertsWithId} from '../reducers/alerts';
 // === Smalruby: End of classroom session expired ===
+// === Smalruby: Start of Japanese tab lock ===
+import {switchToJapaneseAnyway} from '../lib/japanese-tab-lock-guard.js';
+// === Smalruby: End of Japanese tab lock ===
 
 class Alert extends React.Component {
     constructor (props) {
@@ -18,7 +21,8 @@ class Alert extends React.Component {
         bindAll(this, [
             'handleOnCloseAlert',
             'handleOnReconnect',
-            'handleOnRejoin' // === Smalruby: classroom session expired ===
+            'handleOnRejoin', // === Smalruby: classroom session expired ===
+            'handleOnSwitchToJapanese' // === Smalruby: Japanese tab lock ===
         ]);
     }
     handleOnCloseAlert () {
@@ -34,6 +38,12 @@ class Alert extends React.Component {
         this.handleOnCloseAlert();
     }
     // === Smalruby: End of classroom session expired ===
+    // === Smalruby: Start of Japanese tab lock ===
+    handleOnSwitchToJapanese () {
+        // switchToJapaneseAnyway closes this notice with its id
+        this.props.onSwitchToJapanese();
+    }
+    // === Smalruby: End of Japanese tab lock ===
     render () {
         const {
             closeButton,
@@ -48,7 +58,8 @@ class Alert extends React.Component {
             showDownload,
             showReconnect,
             showRejoin, // === Smalruby: classroom session expired ===
-            showSaveNow
+            showSaveNow,
+            showSwitchToJapanese // === Smalruby: Japanese tab lock ===
         } = this.props;
         return (
             <SB3Downloader>{(_, downloadProject) => (
@@ -64,6 +75,10 @@ class Alert extends React.Component {
                     showReconnect={showReconnect}
                     showRejoin={showRejoin}
                     showSaveNow={showSaveNow}
+                    /* === Smalruby: Start of Japanese tab lock === */
+                    showSwitchToJapanese={showSwitchToJapanese}
+                    onSwitchToJapanese={this.handleOnSwitchToJapanese}
+                    /* === Smalruby: End of Japanese tab lock === */
                     onCloseAlert={this.handleOnCloseAlert}
                     onDownload={downloadProject}
                     onReconnect={this.handleOnReconnect}
@@ -95,8 +110,11 @@ const mapDispatchToProps = dispatch => ({
         } else {
             dispatch(openClassroomModal());
         }
-    }
+    },
     // === Smalruby: End of classroom session expired ===
+    // === Smalruby: Start of Japanese tab lock ===
+    onSwitchToJapanese: () => switchToJapaneseAnyway(dispatch)
+    // === Smalruby: End of Japanese tab lock ===
 });
 
 Alert.propTypes = {
@@ -116,7 +134,11 @@ Alert.propTypes = {
     showDownload: PropTypes.bool,
     showReconnect: PropTypes.bool,
     showRejoin: PropTypes.string, // === Smalruby: classroom session expired === ('student' | 'teacher')
-    showSaveNow: PropTypes.bool
+    showSaveNow: PropTypes.bool,
+    // === Smalruby: Start of Japanese tab lock ===
+    onSwitchToJapanese: PropTypes.func,
+    showSwitchToJapanese: PropTypes.bool
+    // === Smalruby: End of Japanese tab lock ===
 };
 
 export default connect(

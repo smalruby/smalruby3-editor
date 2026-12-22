@@ -31,6 +31,11 @@ const LEARN_TASKS_HTML = `<div id="learntasks" data-testid="learn-tasks">
     <table><thead><tr><th>タスク</th><th>予定</th><th>次</th><th>前回</th><th></th></tr></thead>
       <tbody id="lt-task-rows"></tbody></table>
     <div id="lt-task-msg" class="lt-err"></div>
+    <details id="lt-rechecks" data-testid="rechecks-panel"><summary>🔁 確かめ直しを待つ Issue <span id="lt-recheck-count"></span></summary>
+      <div class="muted">タスク recheck の前の回の結果。次の日（JST）が来たら AI が確かめ、進められれば Sprint Backlog に戻す</div>
+      <table><thead><tr><th>Issue</th><th>Status</th><th>次</th><th>回数</th></tr></thead>
+        <tbody id="lt-recheck-rows"></tbody></table>
+    </details>
     <details><summary>＋ タスクを作る</summary>
       <form id="lt-task-form" data-testid="tasks-create-form">
         <input name="title" placeholder="タイトル（例: 不具合報告の確認）" required>
@@ -79,6 +84,12 @@ async function ltRefresh() {
       + '<td title="' + ltEsc(r.lastSummary || '') + '">' + (r.lastOutcome ? ltEsc(r.lastOutcome) + ' ' + ltTime(r.lastRunAt) : '—') + '</td>'
       + '<td><button data-testid="task-run-now" onclick="ltRunNow(\\'' + ltEsc(r.id) + '\\', this)"' + (r.running || r.queued ? ' disabled' : '') + '>▶ いま実行</button></td></tr>').join('')
       || '<tr><td colspan="5" class="muted">（タスクはありません）</td></tr>';
+    const rc = t.rechecks || [];
+    document.getElementById('lt-recheck-count').textContent = '(' + rc.length + ')';
+    document.getElementById('lt-recheck-rows').innerHTML = rc.map((r) =>
+      '<tr data-testid="recheck-row" data-issue="' + Number(r.issue) + '"><td title="' + ltEsc(r.what || '') + '"><a href="' + repoUrl + '/issues/' + Number(r.issue) + '" target="_blank" rel="noopener">#'
+      + Number(r.issue) + '</a> ' + ltEsc(r.title) + '</td><td>' + ltEsc(r.status) + '</td><td>' + ltEsc(r.at) + '</td><td>' + Number(r.attempt || 0) + '</td></tr>').join('')
+      || '<tr><td colspan="4" class="muted">（確かめ直しを待つ Issue はありません）</td></tr>';
     document.getElementById('lt-task-msg').textContent = (t.invalid || []).length
       ? '正しくない定義: ' + t.invalid.map((x) => x.id + '（' + x.errors.join('; ') + '）').join(' / ') : '';
   } catch (e) { /* daemon が落ちているときはボードの側で表示する */ }
