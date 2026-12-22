@@ -87,7 +87,7 @@
 | `/assignments/<学校の種類>/`   | 説明と学習指導要領（告示の年と教科）、単元のカード（学年・教科・時間数・説明・学習指導要領の項目。下に［単元のページ］［生徒に配るURL］）、準備中の単元の 1 行（リンクなし）、「レッスンですぐ試す」（その学校の学年のコースのカード。高校など合うコースが無いときは「スモウルビーを開く」のエディタのボタン）、ほかの教材との比べの表 |
 | `/assignments/<単元>/teacher/` | 単元の名前・学年・教科・学習指導要領・時間数・版、主ボタン「＋ クラス管理でこの単元を課題にする」（エディタを開く）、下線のタブ［時間ごとの資料］［評価規準］［生徒に配る］（生徒の入口の URL と QR コード）、版を固定した URL |
 
-画面: [入口](screenshots/0301-teacher-entrance.png)・[中学校](screenshots/0302-teacher-school-jhs.png)・[単元のページ](screenshots/0303-teacher-unit-chat.png)・[生徒に配る](screenshots/0304-teacher-unit-chat-share.png)・[スマホの幅](screenshots/0305-teacher-unit-sensor-control-phone.png)・[小学校のレッスン](screenshots/0306-teacher-school-es-lessons.png)・[高校のエディタ](screenshots/0307-teacher-school-hs-editor.png)・[入口（スマホの幅）](screenshots/0308-teacher-entrance-phone.png)。
+画面: [入口](screenshots/0301-teacher-entrance.png)・[中学校](screenshots/0302-teacher-school-jhs.png)・[単元のページ](screenshots/0303-teacher-unit-chat.png)・[生徒に配る](screenshots/0304-teacher-unit-chat-share.png)・[スマホの幅](screenshots/0305-teacher-unit-sensor-control-phone.png)・[小学校のレッスン](screenshots/0306-teacher-school-es-lessons.png)・[高校のエディタ](screenshots/0307-teacher-school-hs-editor.png)・[入口（スマホの幅）](screenshots/0308-teacher-entrance-phone.png)・[単元のカード（スマホの幅）](screenshots/0309-teacher-school-es-unit-card-phone.png)。
 
 - **作り方**: ページは手で書かず、`assignments/src/pages/build.mjs` が目録から作る（`node assignments/src/pages/build.mjs`）。
   共有の CSS（`STYLE`）は使い方（`guide/`）と学校で導入する（`school/`）のページも読むので、`STYLE` を変えたら `node guide/src/build.mjs` と `node school/src/build.mjs` でそれらも作り直す（作り直さないと CI の `guide-pages.test.js`・`school-pages.test.js` が落ちる）。
@@ -114,7 +114,7 @@
   `lessons` に無い単元（レッスンの無い単元）にはリンクを出さない。
     - いまの対応: `kyou-kara-programmer` → `kyou-kara-programmer`、`chat` → `chat-wo-tsukurou`、`sensor-control` → `jidou-sensor-motor`。
     - 置き場: 先生用の単元のページ（`<単元>/teacher/`）の題名の右（副ボタン「レッスンを開く」。主ボタンは「クラス管理でこの単元を課題にする」のまま 1 つ）、
-      学校の種類のページの単元のカードの下（テキストボタン「レッスンを開く」。同じページのコースのカードと同じ言葉にそろえる）、生徒向けの単元の入口（下の「生徒向けの単元の入口」）。
+      学校の種類のページの単元のカードの下（テキストボタン「レッスンを開く」。同じページのコースのカードと同じ言葉にそろえる。ボタンのすぐ下に `lessonNote` を見える文で添える。ホバーの `title` はタッチでは見えないので使わない）、生徒向けの単元の入口（下の「生徒向けの単元の入口」）。
     - `?lesson=` はスマホの幅（744px 未満）ではレッスンを開かない（レッスンモードは PC・iPad の画面にだけある）。そのため、リンクのそばに
       `site.json` の `lessonNote`（「パソコンかタブレットで開くと、レッスンが始まります。」）を添える。スマホでは、ふつうのスマホの画面が開く。
     - 押されたことは、標準課題のページからは送らない（ページはイベントを送らない）。開いたエディタが送るレッスンの `url_open`（`docs/lessons/README.md` の「GA の計測」）で数える。
