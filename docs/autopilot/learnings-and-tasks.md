@@ -21,14 +21,25 @@ EPIC 単位の確認（決定ページ）で人間が答えたことから、aut
 1. **ためる**: 指揮役（autopilot スキルで動く Claude のセッション）が、決定ページの答えを反映したあと
    `tools/autopilot/bin/autopilot-learn`（daemon が止まっていても使える）か `POST /learnings` で 1 件ずつためる。
    置き場は gitignore された `tmp/autopilot-learnings/<id>.json`（1 件 1 ファイル）。毎回コミットしない。
-2. **PR にする**: 5 件たまるか、いちばん古いものが 14 日たつと、モニターの「📚 学び」に
-   「📝 学び N 件を PR にする」が出る。押すと worker（`prompts/autopilot-learnings.md`）が develop から切った
-   ブランチで `docs/autopilot/learned/<area>.md` を分野ごとに書き直し、develop 宛ての PR を作る。
-3. **人間が GitHub で Approve してマージする**（#3259）: 同じボタンが「👀 PR #N を開く（GitHub で Approve してマージ）」になる。
+2. **見直す**（#4488）: 5 件たまるか、いちばん古いものが 14 日たつと、モニターの「📚 学び」に
+   「📝 学び N 件を見直して PR にする」が出る。押すと daemon が**学びの見直しの Issue**を 1 つ作る
+   （題 `docs(autopilot): ためた学び N 件を見直す`・本文に学びの一覧ともとの場面へのリンク・id の印
+   `<!-- autopilot-learnings-review ids=… -->`・Kind=Issue・Status=Backlog・🙋・担当は daemon の担当）。
+   続けて worker（`prompts/autopilot-learnings-review.md`）が、学び 1 件ごとに**関係する PR の全体像**（元の EPIC・topic → develop の PR・
+   問いと答えに出てくる Issue と PR・そのあとの人間の答え・すでにある決まり）を読み、なぜずれたか・本当の学びの候補・書く先・
+   すでにある決まりとの重なりや食い違いを、ページ（artifact・テンプレートは `tools/autopilot/templates/learnings-review/`）にまとめる。
+   直したほうがよい学びが上、ずれの無いものは短く、最後に全部を通して見た学び（G1）。daemon が Issue に URL を書き、🙋 で人間に渡す。
+3. **人間と話す**: 人間はページで学びごとに「採る・直して採る・考え直して・捨てる」を選んで「答えを送る」を押し、
+   モニターの「📨 答えを送った」を押す。worker が答え（db の `answers/round-N`）を読み、`bin/learnings-review-page.js --answer` で次の段を決める:
+   「考え直して」か答えていない行があれば、**同じ URL のページ**を直して次の回にする（前の答えとコメントは残す）。全部が決まったら次へ。
+   すでにある決まりを直す案は、PR に入れずに Issue を作る（PR は `docs/` だけのまま）。全部「捨てる」なら学びを片づけて Issue を閉じる。
+4. **PR にする**: daemon が合意した文だけを作業メモにして、worker（`prompts/autopilot-learnings.md`）に書かせる。PR の題は日本語、本文に
+   学びごとのもとの場面・見直しの Issue・ページへのリンクと `Closes #<見直しの Issue>` を入れる。
+5. **人間が GitHub で Approve してマージする**（#3259）: 同じボタンが「👀 PR #N を開く（GitHub で Approve してマージ）」になる。
    develop のルールセットは人間の Approve を 1 つ必須にしているので、Bot はマージしない。押すと PR を新しいタブで開き、
    daemon が CI と変えたファイルを確かめて欄に出す（読むだけ）。PR が変えてよいのは `docs/` と `.claude/` だけで、
    それ以外が入っていたら「マージしてよい」とは出さない。人間が GitHub で Approve してマージしたあと、もう一度押すと、
-   daemon がマージを見て PR に入れた学びを置き場から消す。PR が閉じられていたら記録だけ消し、学びは残る（もう一度 PR にできる）。
+   daemon がマージを見て PR に入れた学び（「捨てる」にしたものも）と見直しの記録を置き場から消す。PR が閉じられていたら記録だけ消し、学びは残る（もう一度 PR にできる）。
 
 ### 読むとき
 
@@ -180,7 +191,7 @@ worker を起こさず、daemon が自分で行うタスク。定義に `prompt`
 |---|---|
 | `GET /learnings` | ためた学びの数・PR にできるか・ボタンの状態 |
 | `POST /learnings` | 学びを 1 件ためる（body: `{kind, areas, text, reason?, source?: {epic, question, recommendation, answer}}`） |
-| `POST /learnings/pr` | 学びを PR にする worker を起こす（`?force=1` で件数が少なくても） |
+| `POST /learnings/pr` | 学びの見直しの Issue を作って見直しの worker を起こす。見直しの途中なら続きを進める（答えを読む・やり直す・合意した文で PR を作る）（`?force=1` で件数が少なくても） |
 | `POST /learnings/check` | 学びの PR を確かめる（読むだけ。Bot はマージしない）。マージされていれば学びと記録を消す。開いていれば `{merged:false, ready, pr, url, reason}`（`ready` は CI と変えたファイルが通っているか） |
 | `GET /tasks` | タスクの一覧と、正しくない定義 |
 | `POST /tasks` | 手元にタスクを足す（body: `{title, prompt, at?, cron?, tz?, id?}`） |
@@ -193,14 +204,16 @@ worker を起こさず、daemon が自分で行うタスク。定義に `prompt`
 
 | ファイル | 役目 |
 |---|---|
-| `tools/autopilot/src/learnings.js` | 学びの判断（純粋関数）: 分野のそろえ方・分け方・PR にしてよいか・マージしてよいか |
+| `tools/autopilot/src/learnings.js` | 学びの判断（純粋関数）: 分野のそろえ方・分け方・PR にしてよいか・マージしてよいか・見直しの Issue とページの行・答えから次の段 |
 | `tools/autopilot/src/tasks.js` | タスクの判断（純粋関数）: cron の読み方・次の実行・選び方・記録・組み込みのタスクの名前 |
 | `tools/autopilot/src/learn-tasks.js` | 学びとタスクの I/O（置き場・worker の起動・組み込みのタスクの実行・HTTP） |
 | `tools/autopilot/src/credentials.js` | 鍵と読むだけの PAT の期限の判断（純粋関数）: 頭の読み取り・残りの日数・知らせの段・Issue の題名と本文 |
 | `tools/autopilot/src/credentials-io.js` | 期限の事実を集める I/O と `bin/credential-expiry` の本体 |
 | `tools/autopilot/src/monitor-learn-tasks.js` | モニターの「📚 学び」「🗓 タスク」の欄 |
 | `tools/autopilot/bin/autopilot-learn` | 学びを 1 件ためる CLI |
-| `tools/autopilot/prompts/autopilot-learnings.md` / `autopilot-task.md` | worker のプロンプト |
+| `tools/autopilot/prompts/autopilot-learnings.md` / `autopilot-learnings-review.md` / `autopilot-task.md` | worker のプロンプト |
+| `tools/autopilot/templates/learnings-review/template.html` / `bin/learnings-review-page.js` | 学びの見直しのページの形と、データの確かめ・HTML・答えから次の段を決める道具 |
+| `tools/autopilot/test/fixtures/learnings-review-benchmark.json` | 見直しのベンチマーク（はじめての学びの PR の 5 件と、期待する見立て）。`learnings-review` のプロンプトを変える PR では、AI がこの 5 件で 1 回流して見立てが合うかを PR に書く |
 
 ---
 

@@ -9,7 +9,7 @@
  *  - モニターは `monitor-learn-tasks.js` の HTML / JS を埋め込む
  *
  * 状態はメモリ（`state.learnTasks`）と、gitignore された tmp/ のファイルに持つ:
- *  - 学び: `tmp/autopilot-learnings/<id>.json`（1 件 1 ファイル）と `.pr.json`（作った PR）
+ *  - 学び: `tmp/autopilot-learnings/<id>.json`（1 件 1 ファイル）と `.pr.json`（作った PR）・`.review.json`（学びの見直し・#4488）
  *  - タスクの定義: `tools/autopilot/tasks.json`（repo 共通）+ `tmp/autopilot-tasks.local.json`（手元）
  *  - タスクの実行の記録: `tmp/autopilot-tasks-state.json`
  */
@@ -21,7 +21,8 @@ const { promisify } = require('util');
 
 const project = require('./project');
 const { readResultFile } = require('./contract');
-const { sanitizeForSurface, HITL_LABEL, ownsItem, issueTrustPlan, issueTrustLogins } = require('./phases');
+const { sanitizeForSurface, HITL_LABEL, AUTOPILOT_LABEL, ownsItem, issueTrustPlan, issueTrustLogins } = require('./phases');
+const { isArtifactUrl } = require('./current-status');
 const L = require('./learnings');
 const T = require('./tasks');
 const C = require('./credentials');
@@ -110,19 +111,35 @@ function removeLearnings(root, ids) {
     }
 }
 
+function reviewRecordPath(root) {
+    return path.join(learningsDir(root), L.LEARNINGS_REVIEW_FILE);
+}
+
+/** 学びの見直しの記録（#4488）。無ければ null */
+function readReviewRecord(root) {
+    return readJson(reviewRecordPath(root), null);
+}
+
+function writeReviewRecord(root, rec) {
+    if (rec) writeJson(reviewRecordPath(root), rec);
+    else fs.rmSync(reviewRecordPath(root), { force: true });
+}
+
 function learningsResponse(cfg, state) {
     const root = rootOf(cfg);
     const entries = listLearnings(root);
     const pr = readPrRecord(root);
+    const review = readReviewRecord(root);
     const s = lt(state);
-    const plan = L.learningsPrPlan(entries, { nowMs: cfg.now(), pr, threshold: cfg.learningsThreshold });
+    const plan = L.learningsPrPlan(entries, { nowMs: cfg.now(), pr, review, threshold: cfg.learningsThreshold });
     const action = L.learningsAction({
-        plan, pr, creating: s.learningsBusy === 'create', merging: s.learningsBusy === 'check',
+        plan, pr, review, creating: s.learningsBusy === 'create', reviewing: s.learningsBusy === 'review', merging: s.learningsBusy === 'check',
     });
     return {
         count: entries.length,
         plan,
         pr,
+        review: review ? { issue: review.issue, stage: review.stage, url: review.url || null, round: review.round, lastError: review.lastError || null } : null,
         action,
         error: s.lastLearningsError,
         entries: entries.map((e) => ({ id: e.id, kind: e.kind, areas: e.areas, text: e.text.slice(0, 200) })),
@@ -180,21 +197,33 @@ async function startLearningsPr(cfg, state, log, deps = {}) {
     const root = rootOf(cfg);
     const entries = listLearnings(root);
     const pr = readPrRecord(root);
-    const plan = L.learningsPrPlan(entries, { nowMs: cfg.now(), pr, threshold: cfg.learningsThreshold });
-    if (!plan.ready && !deps.force) return { started: false, error: plan.reason };
+    // 見直しで合意した文だけを書く（#4488）。見直しの記録が `pr` の段なら、その学びと合意した文を使う
+    const review = deps.review || null;
+    if (!review) {
+        const plan = L.learningsPrPlan(entries, { nowMs: cfg.now(), pr, threshold: cfg.learningsThreshold });
+        if (!plan.ready && !deps.force) return { started: false, error: plan.reason };
+    } else if (pr && pr.number) {
+        return { started: false, error: `学びの PR #${pr.number} がまだ開いています` };
+    }
     s.learningsBusy = 'create';
     s.lastLearningsError = null;
     const stamp = new Date(cfg.now()).toISOString().replace(/[-:T]/g, '').slice(0, 12);
     const key = `learnings-${stamp}`;
-    const ids = entries.map((e) => e.id);
+    const ids = review ? review.ids : entries.map((e) => e.id);
+    const work = review
+        ? L.renderAgreedLearningsWorkFile(review.agreed || [], { issue: review.issue, url: review.url, repo: cfg.repo, entries })
+        : L.renderLearningsWorkFile(entries);
     const run = (async () => {
         try {
             const r = await runDetachedWorker({
                 key, phase: 'learnings', skill: 'autopilot-learnings', cfg, log, state,
-                env: { AUTOPILOT_LEARNINGS_WORK_FILE: `tmp/autopilot-learnings-work.md` },
+                env: {
+                    AUTOPILOT_LEARNINGS_WORK_FILE: `tmp/autopilot-learnings-work.md`,
+                    ...(review ? { AUTOPILOT_LEARNINGS_REVIEW_ISSUE: String(review.issue), AUTOPILOT_ARTIFACT_URL: review.url || '' } : {}),
+                },
                 prepare: async (cwd) => {
                     fs.mkdirSync(path.join(cwd, 'tmp'), { recursive: true });
-                    fs.writeFileSync(path.join(cwd, 'tmp', 'autopilot-learnings-work.md'), L.renderLearningsWorkFile(entries));
+                    fs.writeFileSync(path.join(cwd, 'tmp', 'autopilot-learnings-work.md'), work);
                 },
             }, deps);
             if (!r.ok) throw new Error(r.reason);
@@ -202,7 +231,7 @@ async function startLearningsPr(cfg, state, log, deps = {}) {
             if (r.result.signal !== 'done' || !Number.isInteger(n) || n <= 0) {
                 throw new Error(r.result.error || r.result.reason || 'worker did not report a PR number');
             }
-            writeJson(prRecordPath(root), { number: n, ids, key, createdAt: new Date(cfg.now()).toISOString() });
+            writeJson(prRecordPath(root), { number: n, ids, key, review: review ? review.issue : null, createdAt: new Date(cfg.now()).toISOString() });
             log(`learnings: PR #${n} を作りました（${ids.length} 件）`);
         } catch (e) {
             s.lastLearningsError = sanitizeForSurface(e.message || String(e), 300);
@@ -236,6 +265,18 @@ async function checkLearningsPr(cfg, state, log, deps = {}) {
         if (info.merged || info.state === 'closed') {
             if (info.merged) removeLearnings(root, rec.ids);
             fs.rmSync(prRecordPath(root), { force: true });
+            // 見直しの記録も片づける（マージで「捨てる」の学びも消える・PR の Closes で見直しの Issue が閉じる・#4488）。
+            // 閉じられただけなら、合意の段に戻して PR を作り直せるようにする
+            const review = readReviewRecord(root);
+            if (review && review.issue === rec.review) {
+                if (info.merged) {
+                    writeReviewRecord(root, null);
+                    if (review.key) {
+                        (deps.execFileP || execFileP)(path.join(root, 'bin', 'autopilot-worktree'), ['remove', review.key, '--delete-branch'], { cwd: root })
+                            .catch(() => { /* 片付けの失敗は致命ではない */ });
+                    }
+                } else writeReviewRecord(root, { ...review, stage: 'pr' });
+            }
             if (info.merged && rec.key) {
                 log(`learnings: PR #${rec.number} は develop にマージされました。学びを片づけます`);
                 const exec = deps.execFileP || execFileP;
@@ -259,6 +300,152 @@ async function checkLearningsPr(cfg, state, log, deps = {}) {
     } finally {
         s.learningsBusy = null;
     }
+}
+
+// ---------------------------------------------------------------- 学びの見直し（#4488）
+
+/**
+ * 見直しの worker を 1 回走らせ、結果を記録・Issue に反映する。判断は `learnings.js` の `planLearningsReviewOutcome`。
+ * worktree は見直しの Issue ごとに 1 つ（`learnings-review-<N>`・2 回目からも同じものを使う）。
+ * @param {'draft'|'answers'} mode draft = ページを作る（作り直す）、answers = 送られた答えを読んで次の段を決める
+ */
+async function runLearningsReviewRound(cfg, state, log, rec, mode, deps = {}) {
+    const s = lt(state);
+    const root = rootOf(cfg);
+    const io = { ...project, ...(deps.io || {}) };
+    const entries = listLearnings(root).filter((e) => rec.ids.includes(e.id));
+    const workRel = 'tmp/autopilot-learnings-review-work.md';
+    s.learningsBusy = 'review';
+    writeReviewRecord(root, { ...rec, stage: 'reviewing' });
+    let outcome;
+    try {
+        const run = await runDetachedWorker({
+            key: rec.key, phase: 'learnings-review', skill: 'autopilot-learnings-review', cfg, log, state,
+            env: {
+                AUTOPILOT_LEARNINGS_REVIEW_ISSUE: String(rec.issue),
+                AUTOPILOT_LEARNINGS_REVIEW_ROUND: String(rec.round),
+                AUTOPILOT_LEARNINGS_REVIEW_MODE: mode,
+                AUTOPILOT_LEARNINGS_REVIEW_WORK_FILE: workRel,
+                AUTOPILOT_ARTIFACT_URL: rec.url || '',
+            },
+            prepare: async (cwd) => {
+                fs.mkdirSync(path.join(cwd, 'tmp'), { recursive: true });
+                fs.writeFileSync(path.join(cwd, workRel),
+                    L.renderLearningsReviewWorkFile(entries, { issue: rec.issue, round: rec.round, repo: cfg.repo, url: rec.url || null }));
+            },
+        }, deps).catch((e) => ({ ok: false, reason: e.message || String(e) }));
+        outcome = L.planLearningsReviewOutcome(rec, run, { mode, now: cfg.now(), isArtifactUrl });
+        writeReviewRecord(root, outcome.rec);
+        if (outcome.action === 'comment') {
+            const token = await io.botToken();
+            await io.postIssueComment(cfg.repo, rec.issue, outcome.comment, token);
+            await io.editLabels(cfg.repo, rec.issue, 'issue', { add: [HITL_LABEL] }, token);
+        }
+        if (outcome.action === 'failed') {
+            s.lastLearningsError = sanitizeForSurface(outcome.error, 300);
+            log(`learnings-review #${rec.issue}: 失敗: ${s.lastLearningsError}`);
+        } else log(`learnings-review #${rec.issue}: ${outcome.action}（${outcome.rec.stage}・${outcome.rec.round} 回目）`);
+    } catch (e) {
+        s.lastLearningsError = sanitizeForSurface(e.message || String(e), 300);
+        log(`learnings-review #${rec.issue}: 失敗: ${s.lastLearningsError}`);
+    } finally {
+        s.learningsBusy = null;
+    }
+    if (!outcome) return null;
+    if (outcome.action === 'pr') await startLearningsPr(cfg, state, log, { ...deps, await: true, review: outcome.rec });
+    if (outcome.action === 'close') {
+        // 全部「捨てる」・「書かない」だった: 書くものが無いので、学びを片づけて Issue を閉じる
+        removeLearnings(root, rec.ids);
+        writeReviewRecord(root, null);
+        try {
+            const token = await io.botToken();
+            await io.postIssueComment(cfg.repo, rec.issue, '見直しの答えでは、書く学びがありませんでした（全部「捨てる」か「書かない」）。ためた学びを片づけて閉じます。', token);
+            await io.closeIssue(cfg.repo, rec.issue, token);
+        } catch (e) { log(`learnings-review #${rec.issue}: 閉じられませんでした: ${sanitizeForSurface(e.message, 200)}`); }
+    }
+    return outcome;
+}
+
+/**
+ * 「📝 学びを PR にする」: 学びの見直しの Issue を作り、見直しの worker にページを作らせる（#4488 の 1・2）。
+ * Issue は Kind=Issue・Status=Backlog・🙋（人間の番。daemon の Issue のフェーズは動かない）・担当は daemon の担当。
+ */
+async function startLearningsReview(cfg, state, log, deps = {}) {
+    const s = lt(state);
+    if (s.learningsBusy) return { started: false, error: 'busy', notNow: true };
+    const root = rootOf(cfg);
+    const entries = listLearnings(root);
+    const pr = readPrRecord(root);
+    const review = readReviewRecord(root);
+    const plan = L.learningsPrPlan(entries, { nowMs: cfg.now(), pr, review, threshold: cfg.learningsThreshold });
+    if (!plan.ready && !deps.force) return { started: false, error: plan.reason };
+    if (review && review.issue) return { started: false, error: `学びの見直し #${review.issue} の途中です` };
+    // `?force=1` でも、学びが 1 件も無ければ空の見直しの Issue を作らない
+    if (!entries.length) return { started: false, error: 'ためた学びはありません' };
+    const io = { ...project, ...(deps.io || {}) };
+    s.learningsBusy = 'review';
+    let rec;
+    try {
+        const token = await io.botToken();
+        const number = await io.createIssue(cfg.repo, {
+            title: L.learningsReviewIssueTitle(entries.length),
+            body: L.learningsReviewIssueBody(entries, { repo: cfg.repo }),
+            labels: [AUTOPILOT_LABEL, HITL_LABEL],
+            assignees: cfg.assignee ? [cfg.assignee] : [],
+        }, token);
+        try {
+            const itemId = await io.addIssue(cfg.owner, cfg.project, cfg.repo, number, token);
+            await io.applyIntents({ projectId: cfg.projectId, fields: cfg.fields }, itemId,
+                [{ field: 'Status', value: 'Backlog' }, { field: 'Kind', value: 'Issue' }], token);
+        } catch (e) {
+            log(`learnings-review: #${number} を Project に入れられませんでした: ${sanitizeForSurface(e.message, 200)}`);
+        }
+        rec = { issue: number, ids: entries.map((e) => e.id), key: `learnings-review-${number}`, stage: 'reviewing', round: 1, url: null,
+            createdAt: new Date(cfg.now()).toISOString() };
+        writeReviewRecord(root, rec);
+        log(`learnings-review: 見直しの Issue #${number} を作りました（${rec.ids.length} 件）`);
+    } catch (e) {
+        s.lastLearningsError = sanitizeForSurface(e.message || String(e), 300);
+        s.learningsBusy = null;
+        return { started: false, error: s.lastLearningsError };
+    }
+    s.learningsBusy = null;
+    const run = runLearningsReviewRound(cfg, state, log, rec, 'draft', deps);
+    if (deps.await) await run;
+    return { started: true, issue: rec.issue, count: rec.ids.length };
+}
+
+/**
+ * 見直しの続き（モニターの「📨 答えを送った」・「🔁 やり直す」・「合意した学びを PR にする」）。
+ * 人間が Issue を閉じていたら記録を消す（学びは残る）。
+ */
+async function continueLearningsReview(cfg, state, log, deps = {}) {
+    const s = lt(state);
+    if (s.learningsBusy) return { started: false, error: 'busy', notNow: true };
+    const root = rootOf(cfg);
+    const rec = readReviewRecord(root);
+    if (!rec || !rec.issue) return { started: false, error: '学びの見直しはありません' };
+    const io = { ...project, ...(deps.io || {}) };
+    // Issue を読むあいだに 2 回目の押下（別のタブ）が来ても、同じ worker を 2 つ起こさない。
+    // 読み終えたら外し、そのまま（await を挟まずに）次の段を起こす（そちらがまた立てる）
+    s.learningsBusy = 'review';
+    let closed = false;
+    try {
+        const meta = await io.getIssueMeta(cfg.repo, rec.issue, await io.readToken());
+        closed = meta.state === 'CLOSED';
+    } catch (e) { log(`learnings-review #${rec.issue}: Issue を読めませんでした（続けます）: ${sanitizeForSurface(e.message, 200)}`); }
+    s.learningsBusy = null;
+    if (closed) {
+        writeReviewRecord(root, null);
+        return { started: false, error: `学びの見直し #${rec.issue} は閉じられていました（学びは残します）` };
+    }
+    if (rec.stage === 'pr') {
+        return startLearningsPr(cfg, state, log, { ...deps, review: rec });
+    }
+    const mode = L.learningsReviewMode(rec);
+    const run = runLearningsReviewRound(cfg, state, log, rec, mode, deps);
+    if (deps.await) await run;
+    return { started: true, issue: rec.issue, mode };
 }
 
 // ---------------------------------------------------------------- タスク
@@ -780,7 +967,7 @@ async function runRecheckWorker(c, cfg, state, log, deps = {}) {
 function runningWorkers(state) {
     const s = lt(state);
     const out = [...s.taskRuns.entries()].map(([id, r]) => ({ issue: `task:${id}`, weight: r.weight || 'light' }));
-    if (s.learningsBusy === 'create') out.push({ issue: 'learnings', weight: 'light' });
+    if (s.learningsBusy === 'create' || s.learningsBusy === 'review') out.push({ issue: 'learnings', weight: 'light' });
     return out;
 }
 
@@ -819,7 +1006,10 @@ function handleLearnTasksHttp(req, res, url, ctx) {
         return true;
     }
     if (req.method === 'POST' && p === '/learnings/pr') {
-        startLearningsPr(cfg, state, log, { ...deps, force: url.searchParams.get('force') === '1' })
+        // PR にする前に見直す（#4488）: 見直しが無ければ作り、途中なら続きを進める
+        const rec = readReviewRecord(root);
+        const go = rec && rec.issue ? continueLearningsReview : startLearningsReview;
+        go(cfg, state, log, { ...deps, force: url.searchParams.get('force') === '1' })
             .then((r) => send(r.started ? 200 : 409, r)).catch(fail);
         return true;
     }
@@ -867,7 +1057,11 @@ module.exports = {
     listLearnings,
     addLearning,
     readPrRecord,
+    readReviewRecord,
     learningsResponse,
+    startLearningsReview,
+    continueLearningsReview,
+    runLearningsReviewRound,
     startLearningsPr,
     checkLearningsPr,
     loadTasks,

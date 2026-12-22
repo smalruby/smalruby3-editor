@@ -271,6 +271,16 @@ Project に入れる（`applyFollowUpEnroll`）。新しい状態は無く、次
 3. `test/state-machine.test.js` の期待値（HUMAN_DRIVEN whitelist / gate 集合）を更新する
 4. 網羅テストが「出口の無い状態」を検出しないことを確認する（`node --test`）
 
+## 学びの見直しの Issue（#4488）
+
+モニターの「📝 学びを PR にする」で daemon が作る**学びの見直しの Issue**は、新しい状態を持たない。作ったときから
+**Backlog・Kind=Issue・🙋**（上の表の「人間がする作業」と同じ形）に置くので、`phaseForItem` は null で、Issue のフェーズは走らない。
+見直しの worker（`learnings-review`）と学びの PR の worker（`learnings`）は、`current-status` と同じく Issue に結びつかない worker
+（`AUTOPILOT_ISSUE=0`・`PHASE_BY_COMMAND` に入れない）で、モニターのボタンからだけ起こす。段（`reviewing` / `waiting` / `redo` / `pr`）は
+`tmp/autopilot-learnings/.review.json` に持つ。daemon が worker の途中で止まって `reviewing` のまま残っても、モニターのボタンは
+ページがあれば「答えを送った」、無ければ「やり直す」になる（`learningsAction`・`learningsReviewMode`。出口を失わない）。出口は、学びの PR の `Closes`（マージで閉じる）か、人間が閉じること
+（閉じたあとにボタンを押すと、daemon は記録を消し、学びを残す）。
+
 ---
 
 ## License
