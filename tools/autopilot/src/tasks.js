@@ -34,10 +34,12 @@ const MINUTE_MS = 60 * 1000;
  * `judgment-check`: AI の迷った判断・見送りの台帳がたまったら、人間に確かめる質問を出す（#4281）。Issue・Project・🙋 を
  * 書くのは daemon（単一ライター）なので、worker を起こさずに daemon が行う。
  * `seo-monthly`: 毎月 1 日に「SEO の月次」の人間待ちの Issue を作る（#4238）。Issue を作るだけなので worker は要らない。
+ * `weekly-x-post`: 毎週月曜日に「今週のスモウルビー」の X の文案を入れた人間待ちの Issue を作る（#4420）。文案は
+ * 決まった文で組み立てるので worker は要らない。
  * `recheck`: 確かめ直す日が来た Icebox / Backlog の Issue を確かめる（#4287）。条件を調べるのは Issue ごとの軽い worker
  * （`autopilot-recheck`）だが、Status・🙋・目印のコメントを書くのは daemon（単一ライター）なので組み込みにする。
  */
-const BUILTIN_TASKS = Object.freeze(['credential-expiry', 'judgment-check', 'seo-monthly', 'recheck']);
+const BUILTIN_TASKS = Object.freeze(['credential-expiry', 'judgment-check', 'seo-monthly', 'weekly-x-post', 'recheck']);
 
 /**
  * タイムゾーンの表記（`+09:00` / `-05:30` / `Z`）を分に直す（純粋関数）。読めなければ null。
