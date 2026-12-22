@@ -51,7 +51,7 @@ EPIC 単位の確認（決定ページ）で人間が答えたことから、aut
 
 ## タスク
 
-タスクの書き方は 2 つある。**新しく足すものは、タスクの Issue（Kind=Task）にする。**
+タスクの定義・予定・結果は、すべて Issue（Kind=Task）に置く（EPIC #4430）。daemon の手元のファイルには持たない。
 
 ### タスクの Issue（Kind=Task）
 
@@ -65,6 +65,7 @@ autopilot-task-at: 2026-12-27 09:00        # 一度きり（JST）
 autopilot-task-cron: 0 9 * * 1             # 定期（JST）。at とどちらか 1 つ
 autopilot-task-where: host                 # 任意。ホストでしかできない作業
 autopilot-task-weight: heavy               # 任意。並列の計画の重さ（heavy / light）
+autopilot-task-builtin: seo-monthly        # 組みこみのタスクだけ。下の「組みこみのタスク」
 ```
 
 - **予定が来たら**、daemon が「これから行うこと・予定・前回の結果」をコメントし、🙋 を付ける。**🙋 を外すと実行する**（毎回聞く）。
@@ -89,16 +90,18 @@ autopilot-task-weight: heavy               # 任意。並列の計画の重さ�
 - 作業の worktree は Issue ごとに作り、閉じる・Icebox に置く・担当や Kind を変えると消す（コミットしていない変更・push していない
   コミットがあれば残す。daemon の再起動をはさむと消えずに残ることがある）。
 - worker の PR の本文は `Refs #<番号>` にする（`Closes` だと、マージで Issue が閉じて定期のタスクが止まる）。
-- 並列の枠は、下の古い定義のタスクと合わせて数える（同時に 1 つまで）。することが無い tick は、Issue 1 つにつき REST を 1 回読むだけ。
-- 組みこみのタスク（`autopilot-task-builtin:`）は、まだこの道では動かない（下の `tasks.json` の定義で動く）。
+- **並列の枠**: タスクどうしは、組みこみも合わせて同時に 1 つまで（`cfg.taskConcurrency`）。Issue の worker を先に計画し、残りの枠
+  （全体の上限・重いものの上限・空きメモリ・CPU）で始める（daemon の `planExtraSlots`）。逆に、実行中のタスク・学びの PR の worker・
+  現在地の job も Issue の計画の「実行中」に数える（`runningWorkersForPlan`）。重さは `autopilot-task-weight:` が先、無ければ本文から推測する（`taskWeight`）。
+- することが無い tick は、Issue 1 つにつき REST を 1 回読むだけ。
 
 `GET /tasks` の `issues` に、1 つの Issue が 1 行で入る（daemon が tick で読んだ控え。起動して最初の tick までは空）:
 
 | 項目 | 中身 |
 |---|---|
 | `issue` / `title` / `status` | 番号・題・Project の Status |
-| `state` | `scheduled`（予定を待つ）/ `waiting`（ゴーサイン待ち）/ `queued`（ゴーサインが出て、枠が空くのを待つ）/ `running` / `asked`（質問・頼みの答え待ち）/ `finished`（もう予定が無い）/ `held`（止めている）/ `invalid`（予定を読めない）/ `builtin` |
-| `heldBy` | `held` の理由: `after`（`waitingOn` の Issue を待つ）/ `after-release` / `blocked`（Blocked + 🙋。聞いた・答えを待つ 🙋 のときは `waiting` / `asked` になる）/ `untrusted`（信用しない書き手）/ `unavailable`（書き手を確かめられない） |
+| `state` | `scheduled`（予定を待つ）/ `waiting`（ゴーサイン待ち）/ `queued`（ゴーサインが出て、枠が空くのを待つ）/ `running` / `asked`（質問・頼みの答え待ち）/ `finished`（もう予定が無い）/ `held`（止めている）/ `invalid`（予定を読めない） |
+| `heldBy` | `held` の理由: `hitl`（組みこみのタスクを、人間が 🙋 で止めている）/ `after`（`waitingOn` の Issue を待つ）/ `after-release` / `blocked`（Blocked + 🙋。聞いた・答えを待つ 🙋 のときは `waiting` / `asked` になる）/ `untrusted`（信用しない書き手）/ `unavailable`（書き手を確かめられない） |
 | `waitingOn` / `errors` | 待っている Issue の番号 / 予定の誤りの文（人間にそのまま見せられる） |
 | `type` | `once` / `cron`。予定を読めていないとき（`held`・`invalid`）は null |
 | `at` / `cron` / `where` / `weight` / `builtin` | 本文の値（`at` は ms epoch）。無ければ null |
@@ -107,67 +110,72 @@ autopilot-task-weight: heavy               # 任意。並列の計画の重さ�
 
 実行中の pane は `GET /tasks/log?id=issue:<番号>`。
 
-### 古い定義のタスク（`tasks.json`）
+例: 不具合の報告を毎朝確かめたいとき（本番のデータはホストにしか無いので `where: host` にする。以前の `bug-report-check` は、
+止めてあり、コンテナからは読めないので移していない）:
 
-Issue に結びつかない仕事（例: 毎朝の不具合報告の確認）を、worker（`prompts/autopilot-task.md`）に実行させる。
+```text
+autopilot-task-cron: 30 8 * * 1-5
+autopilot-task-where: host
 
-#### 定義
-
-| 置き場 | 中身 |
-|---|---|
-| `tools/autopilot/tasks.json` | repo 共通（コミットする）。例として既定で止めてある「不具合報告の確認」を置いている |
-| `tmp/autopilot-tasks.local.json` | 手元だけ（gitignore）。モニターの「＋ タスクを作る」もここに足す。同じ id は項目ごとに上書きし、`{"id": "...", "enabled": false}` だけで repo のタスクを自分だけ止められる |
-
-```json
-{ "tasks": [
-  { "id": "bug-report-check", "title": "不具合報告の確認", "enabled": true,
-    "schedule": { "type": "cron", "cron": "30 8 * * 1-5", "tz": "+09:00" },
-    "prompt": "worker にさせること（または promptFile: repo 相対のパス）" }
-] }
+ホストの Claude で /bug-report の「Phase 1: 未対応の報告を一覧する」を行い、新しい報告の件数だけを RESULT.md に書く。
+報告の本文・名前・作品は書かない。
 ```
 
-| `schedule` | いつ実行するか |
-|---|---|
-| `{ "type": "once" }` | 定義を見つけたらすぐ 1 回 |
-| `{ "type": "once", "at": "<時刻>" }` | その時刻に 1 回 |
-| `{ "type": "cron", "cron": "分 時 日 月 曜日", "tz": "+09:00" }` | 定期。`*` / `1-5` / `*/15` / `1,3` が使える。曜日の 0 と 7 は日曜。daemon が止まっていて何回分か逃しても、まとめて 1 回だけ実行する |
+### 組みこみのタスク（`autopilot-task-builtin:`）
 
-新しく見つけた cron のタスクは、見つけた時刻より後の予定から実行する（過去の分をさかのぼらない）。
+worker に文を渡さず、daemon が決まったコード（`learn-tasks.js` の `runBuiltinTask`）で行うタスク。予定・ゴーサイン・結果は、
+ほかのタスクと同じく Issue に置く。
 
-#### 実行のしかた
+| 名前 | 予定（JST） | Issue の数 | すること |
+|---|---|---|---|
+| `credential-expiry` | 月曜 8:30 | 担当ごとに 1 つ | Bot の鍵と読むだけの PAT の期限の見張り（下） |
+| `judgment-check` | 平日 16:30 | 担当ごとに 1 つ | AI の迷った判断がたまったら人間に確かめる（`README.md` の「迷った判断の台帳」） |
+| `seo-monthly` | 毎月 1 日 9:00 | 全体で 1 つ | 「SEO の月次」の人間待ちの Issue を作る（下） |
+| `weekly-x-post` | 月曜 9:00 | 全体で 1 つ | 「今週のスモウルビー」の X の文案を入れた人間待ちの Issue を作る（下） |
+| `recheck` | 毎時 20 分 | 担当ごとに 1 つ | 確かめ直す日が来た Icebox / Backlog の Issue を確かめる（#4287）。これだけは Issue ごとに軽い worker（`autopilot-recheck`）を起こすが、Status・🙋・目印のコメントを書くのは daemon。詳しくは `README.md` の「外のものを待つ Issue の確かめ直し」 |
 
-- daemon の tick（pause 中は走らない）で、時刻が来たものを選ぶ（`dueTasks`）。タスクどうしは同時に 1 つまで
-  （`cfg.taskConcurrency`）。
-- **並列の計画（`scheduler.js`）に数える**: Issue の worker を先に計画し、そのあと残りの枠（全体の上限・重いものの
-  上限・空きメモリ・CPU）でタスクを始める（daemon の `planExtraSlots`）。枠が無ければ始めず、「いま実行」は次の tick に残る。
-  逆に、実行中のタスク・学びの PR の worker・現在地の job も Issue の計画の「実行中」に数える（`runningWorkersForPlan`）。
-  同じ claude を動かすので、メモリの見込みを分けると上限が守れないため。
-- タスクの重さは `taskWeight`: 定義の `"weight": "heavy" | "light"` が先、無ければプロンプトを Issue と同じ重さの表
-  （`LOAD_PATTERNS`）で見て、手がかりが無ければ軽い。学びの PR の worker は軽い。
-- 現在地の job（`current-status-job.js`）とは起動のしかたを共通にしていない。現在地は git を使わない一時ディレクトリで、
-  テンプレートと材料の JSON を渡すだけなのに対し、タスクと学びの PR はコミット・PR を作るので git の worktree が要るため。
-  共通なのは `runPhase` を呼ぶところだけ。
-- worktree は `bin/autopilot-worktree create task-<id>`（`.autopilot-worktrees/issue-task-<id>`）。毎回、変更が
-  残っていなければ `origin/develop` にそろえてから始める。tmux のセッションは `autopilot-task-<id>`。
-- 実行の記録（前回の時刻・結果・要約）は `tmp/autopilot-tasks-state.json`。
-- モニターの「🗓 タスク」で、予定・次の実行・前回の結果を見て、「▶ いま実行」で予定を待たずに実行できる。
-  手で実行しても定期の予定は動かない（1 回のタスクは済んだことになる）。
+- **ゴーサインは毎回は聞かない**。Issue を作ったときと、本文（予定）を変えたときだけ、**予定を待たずにすぐ** 🙋 を付けて聞く。
+  本文の文は worker に渡さないので、毎回確かめるものが無い。予定の日に聞くと、月 1 回のタスクが人間の気づくまで遅れる。
+- **止める**ときは 🙋 を付ける（`GET /tasks` では `held`・`heldBy: "hitl"`）か、閉じる。🙋 を外すと続きから動く。
+- **結果**のコメントは 1 つを毎回書きかえる（毎時のタスクでコメントを積もらせない）。聞いたコメントは、何に同意したかの記録として残す。
+- 失敗しても 🙋 は付けず、次の予定でまた動く。途中で daemon が落ちたら、同じ回を動かしなおす（どれも、何度動かしても同じ結果になる）。
+- 重さは `autopilot-task-weight:` か軽い（本文の説明からは推測しない）。worker の画面は無い（`recheck` の worker を除く）。
+- **autopilot を止めているとき**は、Issue の本文の「人間が手で行うとき」の手順だけで 1 回行える。題・本文・予定の正は `builtin-tasks.js` の `BUILTIN_CATALOG`。
 
-### 組み込みのタスク（`builtin`）
+#### 前に何をしたかを、どこから読むか
 
-worker を起こさず、daemon が自分で行うタスク。定義に `prompt` の代わりに `"builtin": "<名前>"` を書く
-（知らない名前は正しくない定義になる。モニターの「＋ タスクを作る」からは作れない）。
+手元に記録のファイルを持たないので、再起動しても・別のコンテナに移っても、Issue から同じ答えになる。
 
-| `builtin` | すること |
-|---|---|
-| `credential-expiry` | Bot の鍵と読むだけの PAT の期限の見張り（下） |
-| `seo-monthly` | 毎月 1 日に「SEO の月次」の人間待ちの Issue を作る（下） |
-| `weekly-x-post` | 毎週月曜日に「今週のスモウルビー」の X の文案を入れた人間待ちの Issue を作る（下） |
-| `recheck` | 確かめ直す日が来た Icebox / Backlog の Issue を確かめる（毎時 20 分・#4287）。これだけは Issue ごとに軽い worker（`autopilot-recheck`）を起こすが、Status・🙋・目印のコメントを書くのは daemon。詳しくは `README.md` の「外のものを待つ Issue の確かめ直し」 |
+| 知りたいこと | 以前の記録（`tmp/autopilot-tasks-state.json`） | いまの読み方（読む所） |
+|---|---|---|
+| 次の予定・回数・前回の結果 | `lastRunAt`・`lastOutcome`・`lastSummary`・`firstSeenAt` | タスクの Issue の、Bot の最後の目印と結果のコメント（`taskSchedule`・`latestTaskResult`） |
+| 期限を知らせた Issue と、知らせた段 | `credentialAlert` | 開いた Issue を担当の目印で探し（`pickCredentialAlertIssue`）、段は本文の 2 行目とコメントの 1 行目の `<!-- autopilot-credential-notice … -->` から読む（`credentialNotices`） |
+| 開いている確かめの Issue | `judgmentCheck` | Bot が作った開いた Issue を目印で探す（`pickJudgmentCheckIssue`）。聞いた判断は台帳の `asked` の印 |
+| その月の SEO の Issue・先月の Issue | `seoMonthly.issues` | その月の目印か題で、閉じたものも探す（`findSeoMonthlyIssue`） |
+| その週の X の文案の Issue | `weeklyXPost.issues` | その週の目印か題で、閉じたものも探す（`findWeeklyXPostIssue`） |
+| 確かめ直しを待つ一覧（表示だけ） | `recheckWaiting` | daemon のメモリ（再起動のあとは次の回まで空）。次の日・回数の正は各 Issue の目印 |
 
-#### 鍵と読むだけの PAT の期限の見張り（`credential-expiry-check`）
+探し方は 4 つとも同じ（`learn-tasks.js` の `findCandidates`）: 開いた人間待ちの一覧（`listOpenIssuesByLabel`。作った直後も出る）と、
+題の search（`searchIssuesByTitle`。閉じたもの・🙋 を外したものも出るが、索引が少し遅れる）の両方を使い、Bot が作ったものだけを信じる。
+片方が落ちてももう片方で探す。両方とも落ちたときは、逃すと間が空くもの（期限・月次・週次）は作り、`judgment-check` は聞かずに次の回に回す。
 
-- `tools/autopilot/tasks.json` の `credential-expiry-check`。週 1 回（月曜 8:30 JST）・軽い。
+#### 組みこみのタスクの Issue を作る（古い定義から移す）
+
+```bash
+tools/autopilot/bin/autopilot-tasks-to-issues                    # dry-run。作る題と本文を出す
+tools/autopilot/bin/autopilot-tasks-to-issues --apply            # 組みこみのタスクの Issue を作る
+tools/autopilot/bin/autopilot-tasks-to-issues --apply --local    # 手元の自作のタスクも移す（公開の Issue になる）
+```
+
+- 担当は `--assignee <login>` か環境変数 `AUTOPILOT_ASSIGNEE`。開発者が増えたときも、その人の担当で流すと、担当ごとの 3 つだけが作られる。
+- 何度流しても増えない。もうあるものは作らず、Project に入れそこねたものは直す。閉じてあるものは、人間が止めたとみなして作り直さない（開きなおす）。
+- 🙋 は付けない。作ったあと、daemon が 1 度だけ聞く。
+- 以前の手元の定義（`tmp/autopilot-tasks.local.json`）で止めた・予定を変えた組みこみは、それに従う。移したものは手元の定義から外し、
+  残りが無くなったら実行の記録も消す。
+- 古い版の daemon が動いているときは断る（同じ月・週の Issue を二重に作らないように。再起動してから流す）。
+
+#### 鍵と読むだけの PAT の期限の見張り（`credential-expiry`）
+
 - worker の環境からは個人のトークン（`GH_TOKEN`）を落とす（`.claude/rules/autopilot/github-api.md`）ので、読むだけの PAT の
   期限は worker からは確かめられない。そのため daemon が `credentials-io.js` を直接呼んで確かめる。
 - 期限の取り方（トークンや鍵の中身は読まない・出さない）:
@@ -179,16 +187,16 @@ worker を起こさず、daemon が自分で行うタスク。定義に `prompt`
   （Status=Backlog・Kind=Issue・🙋 HITL・担当は `AUTOPILOT_ASSIGNEE`）にする。取り替えはホストのスキル `/rotate-credentials` で行う。
 - 開いた Issue があれば作らない。残りが **7 日・0 日を切った**とき、またはその Issue で知らせていないもう一方が 14 日を切ったときだけ、
   その Issue にコメントを足す（同じ段・同じ対象で 2 度書かない）。
-  前の知らせ（Issue の番号・段・対象）は `tmp/autopilot-tasks-state.json` のこのタスクの `credentialAlert` に持つ。記録が無いときは、
-  同じ担当の目印で Bot が作った開いた Issue を探し、あればそれを使う（二重に作らない）。Issue が閉じられていて、まだ 14 日を
-  切っていれば作り直す。期限が延びたら記録を消す。
+  どの対象をどの段まで知らせたかは、Issue とコメントの目印 `<!-- autopilot-credential-notice stages=<対象>:<段>@<期限>,… -->` に書く。
+  期限も書くので、取り替えて期限が延びたものは、知らせていない扱いに戻る。目印の無い古い Issue は、14 日の知らせまで済んだとみなす。
+  Issue が閉じられていて、まだ 14 日を切っていれば作り直す。
 - 開発者ごとに daemon が動き、鍵も人ごとに別なので、それぞれの daemon が自分の鍵と PAT だけを見る（本文の 1 行目の目印
   `<!-- autopilot-credential-rotation assignee=<担当> -->` で分ける）。
 - 判断は `credentials.js` の `credentialAlertPlan`（純粋関数）。手で確かめるときは `bin/credential-expiry`（`--json` もある）。
 
 #### SEO の月次（`seo-monthly`）
 
-- `tools/autopilot/tasks.json` の `seo-monthly`。毎月 1 日 9:00（JST）・軽い。smalruby.jp と smalruby.app の SEO を、毎月 1 回
+- smalruby.jp と smalruby.app の SEO を、毎月 1 回
   「測る → 読む → 決める → 直す」で 1 年回す（人間の決定・2026-12-19）。記録は smalruby3-editor の Issue に置く。
 - その月（JST）の人間待ちの Issue を作る。題は `chore(seo): SEO の月次（YYYY-MM）`。Project #4 に入れて「人間がする作業」の形
   （Status=Backlog・Kind=Issue・🙋 HITL・担当は `AUTOPILOT_ASSIGNEE`）にする。
@@ -199,11 +207,8 @@ worker を起こさず、daemon が自分で行うタスク。定義に `prompt`
   - **決める**: 次に入れる案を 1〜3 個。人間は採否だけ。
   - **直す**: smalruby.jp は smalruby.github.com の PR、smalruby.app は smalruby3-editor の Issue。
   - 検索の数は公開の Issue に書いてよい。**個人を特定する値は書かない**（どちらも人間の答え・2026-12-19）。
-- 同じ月の Issue は 1 つだけ。月ごとの Issue の番号は `tmp/autopilot-tasks-state.json` のこのタスクの `seoMonthly.issues` に持つ
-  （13 か月分。先月の Issue へのリンクにも使う）。その月の記録があれば、閉じられていても作り直さない。記録が無いときは、
-  Bot が作ったその月の Issue を、本文の 1 行目の目印 `<!-- autopilot-seo-monthly month=YYYY-MM -->` か題で探し、あれば作らない。
-  探す相手は、開いた人間待ちの一覧（`listOpenIssuesByLabel`）と、題の search（`searchIssuesByTitle`。句「SEO の月次」・閉じたもの・
-  🙋 を外したものも入る）の 2 つ。search の索引は作ってからしばらく遅れるので、作ったばかりの Issue は開いた一覧で拾う。
+- 同じ月の Issue は 1 つだけ。Bot が作ったその月の Issue を、本文の 1 行目の目印 `<!-- autopilot-seo-monthly month=YYYY-MM -->` か題で探し
+  （上の「前に何をしたかを、どこから読むか」）、閉じられていても、あれば作らない。先月の Issue へのリンクも同じ探し方で入れる。
   これで、ほかの開発者の daemon が作ったその月の Issue が閉じられた・🙋 を外されたあとに、予定を逃した daemon が月の半ばに動いても二重にしない。
   開発者ごとに daemon が動いても月に 1 つにするため、目印に担当を入れず、探すときも担当で絞らない。片方が落ちてももう片方で探し、
   両方とも探せなかったときは作る（逃すと次は来月）。2 つの daemon が同じ分に動いて重なるときの二重はまれなので受け入れる（人間が片方を閉じる）。
@@ -211,7 +216,7 @@ worker を起こさず、daemon が自分で行うタスク。定義に `prompt`
 
 #### 今週のスモウルビー（`weekly-x-post`）
 
-- `tools/autopilot/tasks.json` の `weekly-x-post`。毎週月曜 9:00（JST）・軽い。人間の個人の X のアカウントで毎週 1 回
+- 人間の個人の X のアカウントで毎週 1 回
   「今週のスモウルビー」を出す（人間の決定・2026-12-20）。その文案を入れた人間待ちの Issue を作る。**投稿は人間が行う**（AI は投稿しない）。
 - 題は `chore(sns): 今週のスモウルビー（YYYY-MM-DD）`（その週の月曜日）。Project #4 に入れて「人間がする作業」の形
   （Status=Backlog・Kind=Issue・🙋 HITL・担当は `AUTOPILOT_ASSIGNEE`）にする。
@@ -238,9 +243,8 @@ worker を起こさず、daemon が自分で行うタスク。定義に `prompt`
   （題の `@` は人を呼ばないよう全角にする）・外した PR の数・確かめることのチェックリスト（文案の「基本の画面と使い心地は変えていません」が本当か、
   材料の PR を見て確かめる項目を含む）を書く。
   PR を読めなかったときも、決まった文案で作り、そのことを書く（週 1 回なので逃さない）。
-- 同じ週の Issue は 1 つだけ。週ごとの番号は `tmp/autopilot-tasks-state.json` のこのタスクの `weeklyXPost.issues` に持つ（8 週分）。
-  記録が無いときは SEO の月次と同じく、本文の 1 行目の目印 `<!-- autopilot-weekly-x-post week=YYYY-MM-DD -->` か題で、
-  開いた人間待ちの一覧と題の search（句「今週のスモウルビー」）から Bot が作ったものを探し、あれば作らない（担当で絞らない）。
+- 同じ週の Issue は 1 つだけ。SEO の月次と同じく、本文の 1 行目の目印 `<!-- autopilot-weekly-x-post week=YYYY-MM-DD -->` か題で
+  Bot が作ったものを探し、閉じられていても、あれば作らない（担当で絞らない）。
 - 判断は `weekly-x-post.js` の `weeklyXPostPlan`・`selectWeeklyMaterial`・`renderWeeklyXPostIssue`（純粋関数）。
 
 ## HTTP
@@ -251,10 +255,8 @@ worker を起こさず、daemon が自分で行うタスク。定義に `prompt`
 | `POST /learnings` | 学びを 1 件ためる（body: `{kind, areas, text, reason?, source?: {epic, question, recommendation, answer}}`） |
 | `POST /learnings/pr` | 学びの見直しの Issue を作って見直しの worker を起こす。見直しの途中なら続きを進める（答えを読む・やり直す・合意した文で PR を作る）（`?force=1` で件数が少なくても） |
 | `POST /learnings/check` | 学びの PR を確かめる（読むだけ。Bot はマージしない）。マージされていれば学びと記録を消す。開いていれば `{merged:false, ready, pr, url, reason}`（`ready` は CI と変えたファイルが通っているか） |
-| `GET /tasks` | 古い定義のタスクの一覧（`tasks`）と正しくない定義（`invalid`）、タスクの Issue（`issues`。形は上の「タスクの Issue」） |
-| `POST /tasks` | 手元にタスクを足す（body: `{title, prompt, at?, cron?, tz?, id?}`） |
-| `POST /tasks/run?id=<id>` | いま実行する |
-| `GET /tasks/log?id=<id>` | 実行中のタスクの pane |
+| `GET /tasks` | タスクの Issue（`issues`。形は上の「タスクの Issue」）と、確かめ直しを待つ Issue（`rechecks`） |
+| `GET /tasks/log?id=<id>` | 実行中のタスクの pane（`id` は `issue:<番号>`。組みこみは画面が無いことを返す） |
 
 `GET` は手元のファイルとメモリを読むだけで GitHub に触らない。GitHub に触るのはボタンの操作だけ。
 
@@ -263,10 +265,12 @@ worker を起こさず、daemon が自分で行うタスク。定義に `prompt`
 | ファイル | 役目 |
 |---|---|
 | `tools/autopilot/src/learnings.js` | 学びの判断（純粋関数）: 分野のそろえ方・分け方・PR にしてよいか・マージしてよいか・見直しの Issue とページの行・答えから次の段 |
-| `tools/autopilot/src/tasks.js` | タスクの判断（純粋関数）: cron の読み方・次の実行・選び方・記録・組み込みのタスクの名前 |
-| `tools/autopilot/src/learn-tasks.js` | 学びとタスクの I/O（置き場・worker の起動・組み込みのタスクの実行・HTTP） |
+| `tools/autopilot/src/tasks.js` | タスクの予定の計算（純粋関数）: cron の読み方・次の実行・重さ・組みこみのタスクの名前 |
+| `tools/autopilot/src/builtin-tasks.js` / `builtin-tasks-io.js` | 組みこみのタスクの Issue の題・本文・手で行う手順と、古い定義から移す計画（純粋関数） / その I/O |
+| `tools/autopilot/bin/autopilot-tasks-to-issues` | 組みこみのタスクの Issue を作る・古い定義から移す CLI |
+| `tools/autopilot/src/learn-tasks.js` | 学びとタスクの I/O（置き場・worker の起動・組みこみのタスクの実行・HTTP） |
 | `tools/autopilot/src/task-issues.js` | タスクの Issue の判断（純粋関数）: 本文の予定・目印・次にすること・コメントの文・`GET /tasks` の行 |
-| `tools/autopilot/src/task-issues-io.js` | タスクの Issue の I/O（読む・聞く・worker を起こす・結果を書く） |
+| `tools/autopilot/src/task-issues-io.js` | タスクの Issue の I/O（読む・聞く・worker を起こす / 組みこみを動かす・結果を書く） |
 | `tools/autopilot/src/credentials.js` | 鍵と読むだけの PAT の期限の判断（純粋関数）: 頭の読み取り・残りの日数・知らせの段・Issue の題名と本文 |
 | `tools/autopilot/src/credentials-io.js` | 期限の事実を集める I/O と `bin/credential-expiry` の本体 |
 | `tools/autopilot/src/monitor-learn-tasks.js` | モニターの「📚 学び」「🗓 タスク」の欄 |

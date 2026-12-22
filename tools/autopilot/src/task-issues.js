@@ -305,11 +305,11 @@ function latestTaskComment(comments) {
 
 /**
  * タスクの Issue に、いま何をするか（純粋関数・#4644）。
- *  - `builtin`: 組みこみのタスク（ここでは動かさない）
  *  - `idle`: 予定が来ていない・もう予定が無い
  *  - `ask`: 🙋 を付けてゴーサインを聞く（`changed` は、聞いた・答えを待ったあとに本文が変わったので聞き直すとき）
  *  - `waiting` / `asked`: 人間のゴーサイン / 質問・頼みの答えを待つ（🙋 が付いている）
  *  - `go`: 実行する（ゴーサインが出た・答えて 🙋 が外れたので同じ回の続き）
+ *  - `paused`: 組みこみのタスクを、人間が 🙋 を付けて止めている
  *  - `interrupted`: 始めた目印だけが残っている（途中で daemon が落ちた）。済んだか分からないので、もう一度は動かさない
  * 答えを待つ回があるあいだは、次の予定が来ても重ねない。
  * 実行中（自分が起こした worker がいる）の Issue には使わない（`interrupted` と見分けられない）。
@@ -319,9 +319,9 @@ function latestTaskComment(comments) {
  * @returns {{action: string, run?: number, next?: (number|null), changed?: boolean}} `next` は目印に書く、その回の予定
  */
 function taskStepPlan(task, record, o) {
-    if (task.builtin) return { action: 'builtin' };
     const changed = Boolean(record) && record.sha !== o.sha;
     if (record && record.state === 'running') return { action: 'interrupted' };
+    if (task.builtin) return builtinStepPlan(task, record, o, changed);
     if (record && record.state === 'asked') {
         if (o.hitl !== false) return { action: 'asked' };
         if (!changed) return { action: 'go', run: record.run, next: record.next };
@@ -334,6 +334,20 @@ function taskStepPlan(task, record, o) {
     if (go === 'waiting') return { action: 'waiting' };
     if (go === 'go') return { action: 'go', run: record.run, next: record.next };
     return { action: 'ask', run: schedule.run, next: schedule.next, changed: changed && record.state === 'waiting' };
+}
+
+/**
+ * 組みこみのタスクにいま何をするか（{@link taskStepPlan} の組みこみの分・#4646）。
+ * ゴーサインは、作ったときと本文が変わったときだけ求める。予定を待たずにすぐ聞くのは、月 1 回のタスクで
+ * 予定の日に聞くと、人間が気づくまでその月の分が遅れるため。以後は聞かないので、🙋 は「止める」の意味になる。
+ */
+function builtinStepPlan(task, record, o, changed) {
+    const { run, next } = taskSchedule(task, record, o);
+    if (next == null) return { action: 'idle' };
+    const go = taskGoState(task, record, o);
+    if (go === 'ask') return { action: 'ask', run, next, changed };
+    if (go === 'waiting') return { action: record.state === 'waiting' ? 'waiting' : 'paused' };
+    return next <= o.nowMs ? { action: 'go', run, next } : { action: 'idle' };
 }
 
 /**
@@ -396,7 +410,10 @@ function renderTaskAskComment(rec, o) {
     const cut = what.length > ASK_EXCERPT_MAX;
     return [
         taskMarker(rec),
-        o.changed
+        o.task.builtin
+            ? `🗓 autopilot: 組みこみのタスク \`${o.task.builtin}\` を、下の予定で動かしてよいかを確かめます`
+                + `${o.changed ? '（本文が変わったので聞き直しです）' : ''}。autopilot の中の決まったコードを動かし、下の文は AI に渡しません。`
+            : o.changed
             ? `🗓 autopilot: 前に聞いたあとに本文が変わったので、実行せずにもう一度確かめます（${rec.run} 回目）。`
             : `🗓 autopilot: 予定の時刻が来ました（${rec.run} 回目）。`,
         '',
@@ -409,7 +426,9 @@ function renderTaskAskComment(rec, o) {
         `- 前回の結果: ${o.last ? `${OUTCOME_LABELS[o.last.outcome]}（${o.last.run} 回目・${jstLabel(o.last.at)}）` : 'まだ無い'}`,
         ...(o.last && o.last.summary ? ['', quote(safeText(o.last.summary, 600))] : []),
         '',
-        '**人間の対応**: 実行してよければ `🙋 HITL` を外してください。行わないときは、Issue を閉じるか Icebox に置いてください。'
+        o.task.builtin ? '**人間の対応**: 動かしてよければ `🙋 HITL` を外してください。以後は、本文を変えないかぎり、もう聞きません。'
+            + '止めるときは `🙋 HITL` を付けるか、Issue を閉じてください。'
+            : '**人間の対応**: 実行してよければ `🙋 HITL` を外してください。行わないときは、Issue を閉じるか Icebox に置いてください。'
             + '外したあとに本文が変わっていたら、実行せずにもう一度聞きます。',
     ].join('\n');
 }
@@ -429,7 +448,8 @@ function renderTaskStartedComment(rec, askedBody) {
 /**
  * 結果のコメント（純粋関数）。要約は引用にして、{@link latestTaskResult} が読み戻す。
  * @param {object} rec 目印（state は `done` / `asked` / `failed`）
- * @param {{type: string, summary: string, links?: string[], host?: (object|null)}} o host はホストへの頼み（検証済みの `assist`）
+ * @param {{type: string, summary: string, links?: string[], host?: (object|null), builtin?: (string|null)}} o
+ *   host はホストへの頼み（検証済みの `assist`）、builtin は組みこみのタスクの名前
  * @returns {string}
  */
 function renderTaskResultComment(rec, o) {
@@ -456,6 +476,7 @@ function renderTaskResultComment(rec, o) {
         ...(links.length ? ['作ったもの:', ...links, ''] : []),
         ...(host ? [`- 指示書: \`${HOST_CHECKOUT_PREFIX}${host.instructions}\``, `- sha256: \`${host.sha256}\``, ''] : []),
         tail,
+        ...(o.builtin && !once ? ['', '組みこみのタスクは、次からもこのコメントを書きかえます。止めるときは `🙋 HITL` を付けるか、Issue を閉じてください。'] : []),
     ].join('\n');
 }
 
@@ -648,7 +669,7 @@ function taskPromptText(o) {
     ].join('\n');
 }
 
-/** 実行中の worker の表（`taskRuns`）と `GET /tasks/log?id=` で使う名前。古い定義の id（英数字と -）とぶつからない */
+/** 実行中の worker の表（`taskRuns`）と `GET /tasks/log?id=` で使う名前 */
 function taskRunKey(issue) {
     return `issue:${issue}`;
 }
@@ -669,14 +690,15 @@ function taskIssueRow(f, o) {
     else if (f.held) state = 'held';
     else if (f.errors) state = 'invalid';
     else if (f.step === 'go') state = 'queued';
-    else if (['builtin', 'waiting', 'asked'].includes(f.step)) state = f.step;
+    else if (f.step === 'paused') state = 'held';
+    else if (['waiting', 'asked'].includes(f.step)) state = f.step;
     else state = nextRunAt == null ? 'finished' : 'scheduled';
     return {
         issue: f.issue,
         title: f.title,
         status: f.status,
         state,
-        heldBy: f.held || null,
+        heldBy: f.held || (state === 'held' ? 'hitl' : null),
         waitingOn: f.waitingOn || [],
         errors: f.errors || [],
         type: t.type || null,
