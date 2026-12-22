@@ -689,6 +689,7 @@ test/unit/*
 !test/unit/school-pages.test.js
 !test/unit/guide-pages.test.js
 !test/unit/seo-pages.test.js
+!test/unit/mesh-self-sensor-page.test.js
 
 # Level 3: test/unit/components/*
 test/unit/components/*
