@@ -37,7 +37,12 @@ import {
     showCategoryNav,
     sortCoursesByCategory,
 } from '../../lib/lessons/library-filter';
-import { currentCardScrollTop, initialFoldState, lessonDots } from '../../lib/lessons/library-fold';
+import {
+    currentCardScrollTop,
+    focusScrollTarget,
+    initialFoldState,
+    lessonDots,
+} from '../../lib/lessons/library-fold';
 import { DARK_MODE, DEFAULT_MODE, getColorsForMode } from '../../lib/settings/color-mode';
 import Divider from '../divider/divider.jsx';
 import Filter from '../filter/filter.jsx';
@@ -480,6 +485,7 @@ const LessonSection = ({
     pulse = false,
     recommendedChallengeIds = [],
     requiredChallengeIds = [],
+    scrollToFocus = true,
     onCurrentMount = null,
     onPulseEnd = null,
     onSelectChallenge,
@@ -489,8 +495,8 @@ const LessonSection = ({
     const intl = useIntl();
     const sectionRef = useRef(null);
     useEffect(() => {
-        if (focused) scrollToElement(sectionRef.current);
-    }, [focused]);
+        if (focused && scrollToFocus) scrollToElement(sectionRef.current);
+    }, [focused, scrollToFocus]);
     const handleToggle = useCallback(() => onToggle(lesson.id), [lesson.id, onToggle]);
     const handleKeyUp = useCallback((event) => handleSpaceKeyUp(event, handleToggle), [handleToggle]);
     const cardsId = `lessons-library-lesson-cards-${lesson.id}`;
@@ -590,6 +596,8 @@ LessonSection.propTypes = {
     onPulseEnd: PropTypes.func,
     recommendedChallengeIds: PropTypes.arrayOf(PropTypes.string),
     requiredChallengeIds: PropTypes.arrayOf(PropTypes.string),
+    // 見せるレッスンのとき、そこへスクロールするか（URL でコースを開いたときはコースへスクロールするので false・#4613）
+    scrollToFocus: PropTypes.bool,
     onSelectChallenge: PropTypes.func.isRequired,
     onToggle: PropTypes.func.isRequired,
 };
@@ -641,6 +649,7 @@ const CourseSection = ({
     colorMode,
     currentChallengeId = null,
     expanded,
+    focused = false,
     isLessonExpanded,
     focusLessonId,
     nextChallengeId,
@@ -668,11 +677,18 @@ const CourseSection = ({
     const handleKeyUp = useCallback((event) => handleSpaceKeyUp(event, handleToggle), [handleToggle]);
     const lessonsId = `lessons-library-course-lessons-${course.id}`;
     const audience = courseAudienceLabel(course, intl);
+    // URL でコースを開いたとき（#4613）: コース名と印が表の上の端で切れないよう、コースの見出しへスクロールする
+    const sectionRef = useRef(null);
+    useEffect(() => {
+        if (focused) scrollToElement(sectionRef.current);
+    }, [focused]);
     return (
         <section
+            ref={sectionRef}
             className={classNames(styles.course, { [styles.courseClosed]: !expanded })}
             data-testid={`lessons-library-course-${course.id}`}
             data-expanded={expanded ? 'true' : 'false'}
+            data-focused={focused ? 'true' : 'false'}
         >
             <div className={styles.courseHeader}>
                 <h2 className={styles.courseTitle}>
@@ -752,6 +768,7 @@ const CourseSection = ({
                         pulse={pulse}
                         recommendedChallengeIds={recommendedChallengeIds}
                         requiredChallengeIds={requiredChallengeIds}
+                        scrollToFocus={!focused}
                         onCurrentMount={onCurrentMount}
                         onPulseEnd={onPulseEnd}
                         onSelectChallenge={onSelectChallenge}
@@ -786,6 +803,8 @@ CourseSection.propTypes = {
     currentChallengeId: PropTypes.string,
     // レッスンを見せているか（たたむと見出しとバーだけ）
     expanded: PropTypes.bool.isRequired,
+    // URL で開いたコースか（コースの見出しへスクロールする・#4613）
+    focused: PropTypes.bool,
     // レッスンの id → カードを見せているか
     isLessonExpanded: PropTypes.func.isRequired,
     focusLessonId: PropTypes.string,
@@ -882,6 +901,7 @@ const LessonsLibrary = ({
     colorMode = DEFAULT_MODE,
     currentChallengeId = null,
     initialLanguage = LANGUAGES.BLOCKS,
+    focusCourseId = null,
     focusLessonId = null,
     nextChallengeId = null,
     recommendedChallengeIds = [],
@@ -1028,6 +1048,11 @@ const LessonsLibrary = ({
         const timer = setTimeout(handlePulseEnd, PULSE_DURATION_MS);
         return () => clearTimeout(timer);
     }, [handlePulseEnd]);
+    // 開いたときにスクロールする先（URL でコースを開いたときはコースの見出し・#4613）
+    const scrollTarget = useMemo(
+        () => focusScrollTarget({ focusCourseId, focusLessonId }),
+        [focusCourseId, focusLessonId],
+    );
     const placedRef = useRef(false);
     const handleCurrentMount = useCallback(
         (card) => {
@@ -1110,6 +1135,11 @@ const LessonsLibrary = ({
                                     colorMode={colorMode}
                                     currentChallengeId={currentChallengeId}
                                     expanded={isCourseExpanded(status.course.id)}
+                                    focused={
+                                        scrollTarget !== null &&
+                                        scrollTarget.kind === 'course' &&
+                                        scrollTarget.id === status.course.id
+                                    }
                                     isLessonExpanded={isLessonExpanded}
                                     focusLessonId={focusLessonId}
                                     nextChallengeId={nextChallengeId}
@@ -1188,6 +1218,8 @@ LessonsLibrary.propTypes = {
     initialLanguage: PropTypes.oneOf(Object.values(LANGUAGES)),
     // 開いたときに見せるレッスン（そこへスクロールして囲む）と、次として目立たせるチャレンジ。
     // 「できた！」の「次のチャレンジ」で開いたとき（lesson-progress.js の lessonsLibraryFocus）
+    // URL（?lesson=<コース>）で開いたコース。そのコースの見出しへスクロールする（#4613）
+    focusCourseId: PropTypes.string,
     focusLessonId: PropTypes.string,
     nextChallengeId: PropTypes.string,
     // 課題で先生が必須にしたチャレンジ（★）

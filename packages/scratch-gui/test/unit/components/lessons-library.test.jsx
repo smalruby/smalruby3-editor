@@ -536,6 +536,26 @@ describe('LessonsLibrary', () => {
         }
     });
 
+    // URL でコースを開いたとき（#4613）: コースの見出し（名前と印）が隠れないよう、レッスンではなくコースへスクロールする
+    test('with a focused course, scrolls to the course (not the lesson) and still focuses the lesson', () => {
+        const scrollIntoView = jest.fn();
+        window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
+        try {
+            const { getByTestId } = renderLibrary({
+                focusCourseId: COURSE_ID,
+                focusLessonId: LESSON.id,
+                nextChallengeId: LESSON.challenges[0].id,
+            });
+            const course = getByTestId(`lessons-library-course-${COURSE_ID}`);
+            expect(course).toHaveAttribute('data-focused', 'true');
+            expect(getByTestId(`lessons-library-lesson-${LESSON.id}`)).toHaveAttribute('data-focused', 'true');
+            expect(scrollIntoView).toHaveBeenCalledTimes(1);
+            expect(scrollIntoView.mock.instances[0]).toBe(course);
+        } finally {
+            delete window.HTMLElement.prototype.scrollIntoView;
+        }
+    });
+
     // たたみ方（#2148）: いま進めているところだけ開く
     const isOpen = (getByTestId, testId) => getByTestId(testId).getAttribute('data-expanded') === 'true';
     const CHAT_ID = 'chat-wo-tsukurou';
