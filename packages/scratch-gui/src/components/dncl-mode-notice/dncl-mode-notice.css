@@ -77,3 +77,23 @@
     outline: 2px solid $color-primary;
     outline-offset: 2px;
 }
+
+/* The prompt of the exit button: 確認の吹き出し of docs/design-system/components/confirm.md */
+.promptMessage {
+    white-space: pre-line;
+    text-wrap: balance;
+}
+
+.prompt .promptButton {
+    white-space: nowrap;
+}
+
+/* The buttons are on the purple of the prompt: the focus is a white line */
+.prompt .promptButton:focus {
+    outline: none;
+}
+
+.prompt .promptButton:focus-visible {
+    outline: 2px solid $color-surface;
+    outline-offset: 2px;
+}

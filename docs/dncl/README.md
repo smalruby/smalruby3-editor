@@ -157,14 +157,16 @@
 
 ![コードタブの通知バナー](screenshots/0105-code-tab-notice-1280x800.png)
 
-「すべてのブロックを使う」ボタン（`data-testid: dncl-mode-notice-exit-button`）を押すと confirm ダイアログを表示し、OK でタブ切り替えなしで全ブロックを即時復元する。
+「すべてのブロックを使う」ボタン（`data-testid: dncl-mode-notice-exit-button`）を押すと、ボタンの下に**確認の吹き出し**（`ConfirmationPrompt`。[`../design-system/components/confirm.md`](../design-system/components/confirm.md) の「独自の画面で使うとき」）を出す。「すべてのブロックを使う」（`dncl-mode-notice-exit-confirm`）で、タブ切り替えなしで全ブロックを即時復元する。「やめる」（`dncl-mode-notice-exit-cancel`）・Esc・吹き出しの外を押したときは、何も変わらない。最初のフォーカスは「やめる」に置く。
+
+![「すべてのブロックを使う」の確認の吹き出し](screenshots/0116-exit-prompt-1280x800.png)
 
 **拡張機能ボタン**: 日本語で書いているあいだも、拡張機能ボタン（`data-testid: extension-button`）はふだんどおり押せて、確認を出さずに拡張機能ライブラリを開く。ライブラリには、日本語で書ける拡張機能（`DNCL_EXTENSIONS`。コンソールとスモウルビー甲子園。パレットに出すものと同じ一覧）のカードだけを出し、「すべての拡張機能を表示」も出さない。選んでも日本語で書いたまま（ブロックの制限も続く）。ほかの拡張機能を使うときは、通知バナーの「すべてのブロックを使う」で日本語をやめる。
 
 「すべてのブロックを使う」は Redux signal パターンで実装している:
 
 ```
-バナー (OK)
+確認の吹き出し（「すべてのブロックを使う」）
   → dispatch(setDnclMode(false))             ← blocks.jsx が即座に全ブロック表示に更新
   → dispatch(requestExternalExitDnclMode())  ← ruby-tab へのシグナル（日本語タブにいればルビータブへ）
 ```
