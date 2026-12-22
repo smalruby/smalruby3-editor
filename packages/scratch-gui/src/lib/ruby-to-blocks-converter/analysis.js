@@ -228,7 +228,7 @@ const readOnlyMap = (map) =>
 /**
  * Collect the uses of the variables (`variables`, `locals`).
  * @param {function(object): number} lineOf - The line of a node.
- * @returns {object} `{enter, finish}`.
+ * @returns {object} `{enter, finish, unitStartedBy, unitOf}`.
  */
 const variableCollector = (lineOf) => {
     // The tables keyed by Ruby names have no prototype, so that `__proto__` or `constructor` is a

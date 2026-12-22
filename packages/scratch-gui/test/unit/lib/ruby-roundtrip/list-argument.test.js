@@ -151,6 +151,16 @@ describe('Ruby Roundtrip: an array to a parameter (#2665)', () => {
         expect(converter.errors[0].row).toBe(6);
     });
 
+    test.each([
+        ['a local array', 'def f(x)', 'a = [1, 2]', 'f(a)'],
+        ['an instance array to def self.f', 'def self.f(x)', '@a = [1, 2]', 'self.f(@a)'],
+    ])('a number to a parameter that gets %s is an error (#3542)', async (_name, def, assignment, call) => {
+        const code = [def, '  say(x)', 'end', '', assignment, call, 'f(3)'].join('\n');
+        expect(await converter.targetCodeToBlocks(target, code)).toBeFalsy();
+        expect(converter.errors.map((e) => e.row)).toEqual([6]);
+        expect(converter.errors[0].text).toContain('gets an array in another call');
+    });
+
     test('an array literal to an array parameter asks for a variable that holds an array', async () => {
         const code = ['def f(a)', '  say(a[0])', 'end', '', '@b = [1, 2]', 'f(@b)', 'f([1, 2])'].join('\n');
         const result = await converter.targetCodeToBlocks(target, code);
