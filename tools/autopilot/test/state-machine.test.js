@@ -25,7 +25,10 @@ const {
     mergeProgressionIntents,
     TERMINAL_STATUSES,
     TRACKING_LABEL,
+    keepSprintBacklogIntents,
+    checkpointEscalationAction,
 } = require('../src/phases');
+const { resolveRunOutcome } = require('../src/epic-flow');
 
 /**
  * In Progress のとき dispatch のみが設定する実作業系 AI Status（#995）。これらに HITL が
@@ -128,6 +131,49 @@ test('I1(release-check): 🧭 トラッカーの Release Check は 🙋 を外�
         assert.equal(isStuckCandidate({ ...item, hitlLabel: false, labels: [] }), true);
         // ほかの Status の Release Check は従来どおり（トラッカーは closed-reconcile が出口）
         assert.equal(phaseForItem({ ...item, status: 'Review', hitlLabel: false }, {}), null);
+    }
+});
+
+test('I1(checkpoint): 反復上限のエスカレーションは、🧭 トラッカーなら出口のある 🙋 待ち、ほかは Blocked（#4451）', () => {
+    for (const kind of KINDS) {
+        const tracker = { issue: 1, status: 'In Progress', aiStatus: 'Awaiting Continuation', kind, hitlLabel: false, labels: [TRACKING_LABEL] };
+        assert.equal(checkpointEscalationAction(tracker), 'tracker-hitl');
+        // エスカレーションのあとの形（Awaiting Continuation + 🙋）は、🙋 を外すと release-check に戻る
+        const escalated = { ...tracker, hitlLabel: true };
+        assert.equal(phaseForItem(escalated, {}), null);
+        assert.equal(phaseForItem({ ...escalated, hitlLabel: false }, {}), 'release-check');
+        assert.equal(isStuckCandidate(escalated), false);
+        // トラッカーの Blocked は phaseForItem が null を返し、🙋 を外しても出口が無いので使わない
+        assert.equal(phaseForItem({ ...tracker, status: 'Blocked', hitlLabel: false }, {}), null);
+        // トラッカーでない item は従来どおり Blocked（🙋 を外すと address-review / triage）
+        assert.equal(checkpointEscalationAction({ ...tracker, labels: [] }), 'blocked');
+    }
+});
+
+test('I1(release-check): 🧭 トラッカーの継続待ち（Awaiting Continuation）は 🙋 が無ければ release-check へ戻る（#4446）', () => {
+    for (const kind of KINDS) {
+        for (const hitl of [false, true]) {
+            const item = {
+                issue: 1, status: 'In Progress', aiStatus: 'Awaiting Continuation', kind, hitlLabel: hitl, labels: [TRACKING_LABEL],
+            };
+            const exits = [];
+            if (phaseForItem(item, {})) exits.push('phase');
+            if (phaseForItem({ ...item, hitlLabel: false }, {})) exits.push('phase-after-label-release');
+            if (hasDaemonExit(item)) exits.push('daemon');
+            assert.notDeepEqual(exits, [], `kind=${kind} hitl=${hitl}: 出口が無い`);
+        }
+        const item = { issue: 1, status: 'In Progress', aiStatus: 'Awaiting Continuation', kind, hitlLabel: false, labels: [TRACKING_LABEL] };
+        // continuation ファイルが読めない（元のフェーズが分からない）ときも release-check（トラッカーの唯一の段）
+        assert.equal(phaseForItem(item, {}), 'release-check');
+        assert.equal(phaseForItem(item, { continuation: { phase: 'release-check' } }), 'release-check');
+        // 古い continuation ファイル（分解の前の decompose・implement）の phase は信じない
+        assert.equal(phaseForItem(item, { continuation: { phase: 'decompose' } }), 'release-check');
+        assert.equal(phaseForItem(item, { continuation: { phase: 'implement' } }), 'release-check');
+        // 🙋 の間は人間の番（解除・モニターの「答えて先へ進める」で開く）
+        assert.equal(phaseForItem({ ...item, hitlLabel: true }, {}), null);
+        assert.equal(phaseForItem({ ...item, hitlLabel: true }, { monitorReleased: true }), 'release-check');
+        // 継続待ちは stuck ではない（Blocked へ回さない）
+        assert.equal(isStuckCandidate(item), false);
     }
 });
 
@@ -367,6 +413,54 @@ test('#1310 回帰: 実作業系フェーズが hitl で終えた item は 🙋 
     }
 });
 
+test('#3596: 実作業系フェーズの hitl → Blocked → モニターの答えで解除 → 元のフェーズへ戻る', () => {
+    for (const [aiStatus, phase] of Object.entries(IN_FLIGHT_WORK_PHASE_BY_AI_STATUS)) {
+        const before = { issue: 3572, status: 'In Progress', aiStatus, hitlLabel: false, labels: [] };
+        const result = { issue: 3572, phase, signal: 'hitl', summary: 's', reason: 'モックアップの同意待ち' };
+        const after = applyIntentsToItem(
+            { ...before, hitlLabel: hitlDesireFromResult(result) }, applyResult(result),
+        );
+        assert.equal(after.status, 'Blocked');
+        assert.equal(after.aiStatus, aiStatus, 'AI Status は実作業のまま残る');
+        // モニターの「答えて先へ進める」で daemon が 🙋 を外した（ラベルの読み直し前でも）
+        assert.equal(phaseForItem(after, { monitorReleased: true }), phase, `${aiStatus}: 元の ${phase} へ戻る`);
+        assert.equal(phaseForItem({ ...after, hitlLabel: false }, { monitorReleased: true, pr: 9 }), phase);
+    }
+});
+
+test('#3596: run の失敗の Blocked は、ラベルの解除で従来どおり triage / address-review', () => {
+    const blocked = { issue: 1, status: 'Blocked', aiStatus: 'Implementing', hitlLabel: true, labels: [] };
+    assert.equal(phaseForItem({ ...blocked, hitlLabel: false }, {}), 'triage');
+    assert.equal(phaseForItem({ ...blocked, hitlLabel: false }, { pr: 5 }), 'address-review');
+    // AI Status の無い Blocked（EPIC の Must の上限など）はモニターの解除でも従来どおり
+    const noAi = { issue: 1, status: 'Blocked', aiStatus: null, hitlLabel: true, labels: [] };
+    assert.equal(phaseForItem(noAi, { monitorReleased: true }), 'triage');
+    assert.equal(phaseForItem(noAi, { monitorReleased: true, pr: 5 }), 'address-review');
+});
+
+test('#3596: 実作業の Blocked から戻った triage は、Sprint Backlog を Backlog へ下げない', () => {
+    const intents = [{ field: 'Status', value: 'Backlog' }, { field: 'AI Status', value: null }, { field: 'Size', value: 'middle' }];
+    for (const aiStatus of ['Implementing', 'Creating PR', 'Self-Reviewing', 'Addressing Comments', 'Running DoD']) {
+        const out = keepSprintBacklogIntents(intents, { phase: 'triage', priorStatus: 'Blocked', priorAiStatus: aiStatus });
+        assert.deepEqual(out, [{ field: 'Status', value: 'Sprint Backlog' }, { field: 'AI Status', value: null }, { field: 'Size', value: 'middle' }], aiStatus);
+    }
+    // 対象外: triage 以外・Blocked 以外・実作業でない AI Status（understand は Sprint Backlog の前）・Backlog 以外
+    assert.deepEqual(keepSprintBacklogIntents(intents, { phase: 'triage', priorStatus: 'New Item', priorAiStatus: null }), intents);
+    assert.deepEqual(keepSprintBacklogIntents(intents, { phase: 'triage', priorStatus: 'Blocked', priorAiStatus: 'Understanding' }), intents);
+    assert.deepEqual(keepSprintBacklogIntents(intents, { phase: 'triage', priorStatus: 'Blocked', priorAiStatus: null }), intents);
+    assert.deepEqual(keepSprintBacklogIntents(intents, { phase: 'discuss', priorStatus: 'Blocked', priorAiStatus: 'Implementing' }), intents);
+    const icebox = [{ field: 'Status', value: 'Sprint Backlog' }];
+    assert.deepEqual(keepSprintBacklogIntents(icebox, { phase: 'triage', priorStatus: 'Blocked', priorAiStatus: 'Implementing' }), icebox);
+    // daemon の結果の反映（resolveRunOutcome）でも同じ（EPIC の流れでなくても）
+    const result = { issue: 3572, phase: 'triage', signal: 'done', summary: 's', nextStatus: 'Backlog', size: 'middle', kind: 'Issue' };
+    const outcome = resolveRunOutcome(result, { epicFlow: false, priorStatus: 'Blocked', priorAiStatus: 'Implementing' });
+    const status = outcome.intents.find((i) => i.field === 'Status');
+    assert.equal(status.value, 'Sprint Backlog');
+    // 下げなかった結果は、次の tick で implement へ進む
+    const after = applyIntentsToItem({ issue: 3572, status: 'Blocked', aiStatus: 'Implementing', hitlLabel: false, kind: 'Issue', labels: [] }, outcome.intents);
+    assert.equal(phaseForItem(after, {}), 'implement');
+});
+
 test('#1310: 明示の nextStatus / nextAiStatus を持つ hitl は従来どおり（Blocked で上書きしない）', () => {
     const review = applyResult({ issue: 1, phase: 'address-review', signal: 'hitl', summary: 's', reason: 'r', nextStatus: 'Review' });
     assert.deepEqual(review, [{ field: 'Status', value: 'Review' }]);
@@ -500,4 +594,26 @@ test('#5 Backlog Issue: the monitor start exit moves it to Sprint Backlog (human
         assert.equal(moved.status, 'Sprint Backlog');
         assert.equal(phaseForItem(moved), 'implement', `hitl=${hitlLabel}`);
     }
+});
+
+test('#20 確かめ直し: 戻し先は出口のある状態。開いた PR があれば implement ではなく address-review から続ける（#4313）', () => {
+    const R = require('../src/recheck');
+    const sched = { at: '2026-12-23', from: '2026-12-23', attempt: 0 };
+    const now = Date.parse('2026-12-23T00:00:00Z');
+    const base = { issue: 1, status: 'Icebox', aiStatus: null, kind: 'Issue', hitlLabel: false, labels: [] };
+    // 進められる・PR なし → Sprint Backlog → implement
+    const noPr = R.recheckOutcomePlan(sched, { outcome: 'ready', findings: '' }, now, { status: 'Icebox', pr: null });
+    assert.equal(phaseForItem(applyIntentsToItem(base, noPr.intents)), 'implement');
+    // 進められる・PR あり → Blocked（🙋 なし）→ address-review（PR を作り直さない）
+    const withPr = R.recheckOutcomePlan(sched, { outcome: 'ready', findings: '' }, now, { status: 'Icebox', pr: 9 });
+    const moved = applyIntentsToItem(base, withPr.intents);
+    assert.equal(moved.status, 'Blocked');
+    assert.equal(phaseForItem(moved, { pr: 9, hitlSignals: { issueLabel: false, prLabel: false } }), 'address-review');
+    // 確かめられない・PR あり → Blocked + 🙋 は人間の番。🙋 を外すと address-review
+    const hitl = R.recheckOutcomePlan(sched, { outcome: 'unknown', findings: '' }, now, { status: 'Icebox', pr: 9 });
+    const waiting = { ...applyIntentsToItem(base, hitl.intents), hitlLabel: true };
+    assert.equal(hitl.addHitl, true);
+    assert.equal(hitl.addPrHitl, 9); // PR にも付ける（片面だけだと OR の解除で人間を待たずに動き出す）
+    assert.equal(phaseForItem(waiting, { pr: 9, hitlSignals: { issueLabel: true, prLabel: true } }), null);
+    assert.equal(phaseForItem({ ...waiting, hitlLabel: false }, { pr: 9, hitlSignals: { issueLabel: false, prLabel: false } }), 'address-review');
 });

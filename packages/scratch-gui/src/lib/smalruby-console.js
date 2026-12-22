@@ -113,6 +113,24 @@ const hideDefaultSmalrubyConsoleForKoshien = (dispatch) => {
 };
 
 /**
+ * The console when the Japanese tab was left without making anything and the usual mode comes back
+ * (docs/design-system/textbook-layout.md): the stage is shown again, as the Ruby tab does. With the koshien practice
+ * game, only the console the Japanese tab showed is hidden: the console the person opened with `>_` stays, and the
+ * console the person closed stays closed (#3741, #4435, docs/design-system/code-tab.md「タブを移ったとき」).
+ * @param {Function} dispatch - The Redux dispatch.
+ * @param {object} [options] - The options.
+ * @param {boolean} [options.koshienGame] - Whether the koshien practice game can be the right column (the
+ *     extension is loaded, not in the Studuino mode).
+ */
+const hideSmalrubyConsoleOfUntouchedVisit = (dispatch, { koshienGame = false } = {}) => {
+    if (koshienGame) {
+        hideDefaultSmalrubyConsoleForKoshien(dispatch);
+    } else {
+        hideSmalrubyConsole(dispatch);
+    }
+};
+
+/**
  * The size to give the canvas of the stage. While the console fills the right column of
  * the Japanese tab, the stage is hidden and measures 0×0: the canvas keeps the size of the
  * stage then, since a 0×0 canvas gives an empty thumbnail to a submission or a save.
@@ -131,6 +149,7 @@ export {
     defaultSmalrubyConsoleAction,
     hideDefaultSmalrubyConsoleForKoshien,
     hideSmalrubyConsole,
+    hideSmalrubyConsoleOfUntouchedVisit,
     loadSmalrubyConsoleExtension,
     shouldLoadSmalrubyConsoleExtension,
     shouldShowSmalrubyConsoleByDefault,

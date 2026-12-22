@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Start the Playwright MCP server ON THE HOST (macOS) and the SSH reverse tunnel to the
-# devpod container, in one terminal, so that Claude Code running inside the container
+# Start the Playwright MCP server ON THE HOST (macOS) and the reverse tunnel to the
+# dev container (tools/devc-tunnel.mjs), in one terminal, so that Claude Code running inside the container
 # can drive the real host Chrome headful.
 #
 # Run this on the HOST in iTerm2 (NOT inside the container), from the host-only clone
@@ -18,12 +18,12 @@
 #   # By hand only if it is missing:
 #   claude mcp add --scope local --transport http playwright-host http://localhost:8931/mcp
 #
-# The server listens on 127.0.0.1 only. The container reaches it through an SSH
-# reverse forward (`devpod ssh -R`), so nothing on the host is opened to the
-# container's network (the dev container sits on an internal network and cannot reach
-# the host or the docker gateway). The tunnel session runs no shell and no devpod
-# services, does not forward the SSH agent, and is re-opened every 5 seconds while it
-# is down (devpod stop/up, sleep).
+# The server listens on 127.0.0.1 only. The container reaches it through a reverse
+# forward over `docker exec` (tools/devc-tunnel.mjs -R), so nothing on the host is opened
+# to the container's network (the dev container sits on an internal network and cannot
+# reach the host or the docker gateway). The tunnel runs no shell in the container, does
+# not forward the SSH agent, and comes back by itself after the container is stopped or
+# recreated.
 # The server's output goes to ${TMPDIR:-/tmp}/host-playwright-mcp.log.
 #
 # Notes / gotchas:
@@ -33,10 +33,15 @@
 #   --allowed-hosts    : MUST be one comma-separated arg WITH ports. Space-separated
 #                        values silently keep only the last one. Host-header allowlist
 #                        (NOT the bind address — that's --host).
-#   --output-dir       : must be the shared checkout's tmp/ so screenshots land in
-#                        /app/tmp/ inside the container. By default, when this script
-#                        lives in "<name>-host", it uses the sibling "<name>/tmp".
-#                        Override with OUTPUT_DIR=...
+#   --output-dir       : a host-only directory (emptied at start). Do NOT point it at the
+#                        shared checkout: the container's root can plant a symlink there
+#                        and make this host program write through it. Instead,
+#                        tools/devc-push-files.mjs copies each new file into the
+#                        container's /app/tmp/to-ai-files/playwright/ (same relative
+#                        path) with a shell inside the container. The path the MCP
+#                        reports is the host path; in the container, read the same
+#                        file name under /app/tmp/to-ai-files/playwright/.
+#                        Override the host directory with OUTPUT_DIR=...
 #   --user-data-dir    : persistent profile so logins survive restarts. Do not stay
 #                        logged in to your everyday Google account there: the container
 #                        can drive this browser.
@@ -58,12 +63,12 @@ PLAYWRIGHT_MCP_VERSION="${PLAYWRIGHT_MCP_VERSION:-0.0.86}"
 WORKSPACE="${WORKSPACE:-smalruby3-editor}"
 # Repo root = parent of this script's tools/ dir. Resolve so it works from any CWD.
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+CONTAINER_OUTPUT_DIR="/app/tmp/to-ai-files/playwright"
 if [[ -z "${OUTPUT_DIR:-}" ]]; then
-  if [[ "$REPO_ROOT" == *-host && -d "${REPO_ROOT%-host}" ]]; then
-    OUTPUT_DIR="${REPO_ROOT%-host}/tmp"
-  else
-    OUTPUT_DIR="$REPO_ROOT/tmp"
-  fi
+  OUTPUT_DIR="${TMPDIR:-/tmp}"
+  OUTPUT_DIR="${OUTPUT_DIR%/}/host-playwright-mcp-output-${WORKSPACE}"
+  # Host-only and ours: start empty so old files are not copied again.
+  rm -rf "$OUTPUT_DIR"
 fi
 USER_DATA_DIR="${USER_DATA_DIR:-$HOME/.cache/smalruby-playwright-profile}"
 LOG="${TMPDIR:-/tmp}"
@@ -92,8 +97,10 @@ fi
 set -m
 MCP_PID=""
 TUNNEL_PID=""
+PUSH_PID=""
 cleanup() {
   trap - INT TERM EXIT
+  [[ -n "$PUSH_PID" ]] && kill -TERM -- "-$PUSH_PID" 2>/dev/null || true
   [[ -n "$TUNNEL_PID" ]] && kill -TERM -- "-$TUNNEL_PID" 2>/dev/null || true
   [[ -n "$MCP_PID" ]] && kill -TERM -- "-$MCP_PID" 2>/dev/null || true
   echo "stopped (Playwright MCP and tunnel)" >&2
@@ -132,22 +139,33 @@ Playwright MCP: ready (@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}).
 In the container: playwright-host is registered by post-create.sh (claude mcp list). /mcp → Reconnect.
   If it is missing: claude mcp add --scope local --transport http playwright-host http://localhost:${PORT}/mcp
 Check from the container: curl -s -o /dev/null -w '%{http_code}' localhost:${PORT}/mcp   # 400 = connected
-Ctrl-C here stops both the server and the tunnel.
+Files the MCP writes are copied to ${CONTAINER_OUTPUT_DIR}/ in the container.
+Ctrl-C here stops the server, the tunnel and the copy.
 EOF
 
+# The workspace folder is the shared checkout next to this host clone (WS_DIR overrides it).
+WS_DIR="${WS_DIR:-$(dirname "$REPO_ROOT")/${WORKSPACE}}"
+WS_DIR="$(cd "$WS_DIR" && pwd -P)"
+echo "tunnel: container 127.0.0.1:${PORT} -> host 127.0.0.1:${PORT} (dev container of ${WS_DIR})" >&2
+# One docker exec stream; no ssh, no agent. It looks the container up again and reconnects
+# by itself when the container is stopped or recreated.
+node "$REPO_ROOT/tools/devc-tunnel.mjs" --workspace-folder "$WS_DIR" -R "$PORT" </dev/null &
+TUNNEL_PID=$!
+# Screenshots and snapshots: copy them into the container as they appear.
+echo "files: ${OUTPUT_DIR} -> container ${CONTAINER_OUTPUT_DIR}" >&2
+node "$REPO_ROOT/tools/devc-push-files.mjs" --workspace-folder "$WS_DIR" \
+  --from "$OUTPUT_DIR" --to "$CONTAINER_OUTPUT_DIR" </dev/null &
+PUSH_PID=$!
 while kill -0 "$MCP_PID" 2>/dev/null; do
-  echo "tunnel: opening to ${WORKSPACE} (-R ${PORT}:localhost:${PORT}). It is up when devpod prints its \"Reverse forwarding\" line." >&2
-  env -u SSH_AUTH_SOCK devpod ssh "$WORKSPACE" \
-    --agent-forwarding=false \
-    --start-services=false \
-    -R "${PORT}:localhost:${PORT}" \
-    --command 'exec sleep infinity' </dev/null &
-  TUNNEL_PID=$!
-  wait "$TUNNEL_PID" || true
-  TUNNEL_PID=""
-  kill -0 "$MCP_PID" 2>/dev/null || break
-  echo "tunnel: closed. Re-opening in 5 seconds (Ctrl-C to stop)." >&2
-  sleep 5
+  if ! kill -0 "$TUNNEL_PID" 2>/dev/null; then
+    echo "tunnel: stopped (is port ${PORT} already used in the container?)" >&2
+    exit 1
+  fi
+  if ! kill -0 "$PUSH_PID" 2>/dev/null; then
+    echo "files: the copy into the container stopped (see the lines above)" >&2
+    exit 1
+  fi
+  sleep 1
 done
 
 echo "Playwright MCP exited. Last lines of $LOG:" >&2

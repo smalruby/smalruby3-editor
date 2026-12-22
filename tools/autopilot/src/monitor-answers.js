@@ -21,8 +21,9 @@ const {
     planMonitorAnswerComments, renderMonitorAnswersForPrompt, sanitizeForSurface, HITL_LABEL,
     normalizeDelegateBody, planDelegate, delegateRefusalMessage, normalizeDelegateInstruction, planMonitorInstructionPost,
     renderMonitorInstructionComment, openPrNumber, reviewFindingsView,
-    normalizeQuestionsRegistration, planQuestionsRegistration, rateLimitSurfaceMessage,
+    normalizeQuestionsRegistration, planQuestionsRegistration, rateLimitSurfaceMessage, assistToQuestions,
 } = require('./phases');
+const { recheckChoice, planRecheckPark } = require('./recheck');
 
 /** 既定の GitHub の I/O（テストは deps で差し替える。実 GitHub に触るテストを書かない） */
 function defaultIo() {
@@ -35,6 +36,7 @@ function defaultIo() {
         findPrForIssue: project.findPrForIssue, editLabels: project.editLabels, applyIntents: project.applyIntents,
         listIssueComments: project.listIssueComments, postIssueComment: project.postIssueComment,
         readExhaustion: project.getReadExhaustion,
+        getIssueBody: project.getIssueBody, updateIssueBody: project.updateIssueBody,
     };
 }
 
@@ -80,6 +82,8 @@ function createAnswerStore(opts = {}) {
             entries[issue] = {
                 issue, phase: q.phase || null, round: q.round, reason: q.reason || null,
                 questions: q.questions, askedAt: new Date(now()).toISOString(), status: 'open', drafts: {},
+                // worker の頼み（#3821）。モニターは「🤝 手伝ってほしい」の欄に出す
+                ...(q.assist ? { assist: q.assist } : {}),
             };
             save();
         },
@@ -110,6 +114,19 @@ function createAnswerStore(opts = {}) {
             return e.status === 'answered' ? e : null;
         },
         list: () => monitorQuestionsView(entries),
+        /** 置き場にある Issue の番号 */
+        issues: () => Object.keys(entries).map(Number),
+        /**
+         * 閉じた Issue の項目を消す（#3786。選ぶのは phases.js の selectClosedAnswerIssues）。
+         * @param {number[]} issues
+         * @returns {number[]} 消した Issue の番号
+         */
+        prune(issues) {
+            const removed = [...new Set((issues || []).map(Number))].filter((n) => entries[n]);
+            for (const n of removed) delete entries[n];
+            if (removed.length) save();
+            return removed;
+        },
     };
 }
 
@@ -175,7 +192,10 @@ async function answerOnce(ctx, body) {
     try {
         const r = await ctx.onProceed(n.issue, entry, plan);
         if (r && r.status && r.status !== 200) return r;
-        ctx.store.markAnswered(n.issue, plan.drafts, plan.records);
+        // 確かめ直しに置いた（#4299）ときは、答えを次の worker に渡さない。次に worker が来るのは確かめ直しで
+        // 進められると分かったあとで、「Icebox に置く」の答えは古い（答えは Issue のコメントに残っている）
+        if (r && r.body && r.body.recheck) ctx.store.take(n.issue);
+        else ctx.store.markAnswered(n.issue, plan.drafts, plan.records);
         return { status: 200, body: { issue: n.issue, saved: true, proceed: true, ...(r && r.body) } };
     } finally {
         inFlight.delete(n.issue);
@@ -243,7 +263,7 @@ function handleQuestionsHttp(req, res, url, ctx) {
 }
 
 /**
- * worker の hitl の結果に questions があれば、置き場に置き、Issue にマーカー付きで書く（冪等）。
+ * worker の hitl の結果に questions か assist（頼み・#3821）があれば、置き場に置き、Issue にマーカー付きで書く（冪等）。
  * Issue に書けなくても置き場には置く（モニターでは答えられる。答えのコメントは別に書く）。
  * @param {number} issue
  * @param {object} result 検証済みの結果
@@ -252,21 +272,23 @@ function handleQuestionsHttp(req, res, url, ctx) {
  * @returns {Promise<{recorded:boolean, round?:number, action?:string}>}
  */
 async function recordHitlQuestions(issue, result, ctx, deps = {}) {
-    if (!result || result.signal !== 'hitl' || !Array.isArray(result.questions) || !result.questions.length) {
-        return { recorded: false };
-    }
+    if (!result || result.signal !== 'hitl') return { recorded: false };
+    // 頼み（assist・#3821）は 1 問の質問として置く（「済んだ」もいまの答えの道を通る）
+    const assist = result.assist && typeof result.assist === 'object' ? result.assist : null;
+    const questions = assist ? assistToQuestions(assist) : result.questions;
+    if (!Array.isArray(questions) || !questions.length) return { recorded: false };
     const io = { ...defaultIo(), ...deps };
-    const opts = { phase: result.phase, reason: result.reason };
+    const opts = { phase: result.phase, reason: result.reason, ...(assist ? { assist } : {}) };
     let plan = null;
     try {
-        plan = await writeQuestionsComment(ctx.cfg.repo, issue, result.questions, opts, io, await io.botToken());
+        plan = await writeQuestionsComment(ctx.cfg.repo, issue, questions, opts, io, await io.botToken());
     } catch (e) {
         ctx.log(`#${issue}: monitor questions comment failed: ${sanitizeForSurface(e.message)}`);
     }
     // Issue に書けなかったときも置く（round は 1。答えのコメントの書き込みでもう一度確かめる）
     const round = plan ? plan.round : 1;
     ctx.store.setQuestions(issue, {
-        phase: result.phase, round, reason: sanitizeForSurface(result.reason || ''), questions: result.questions,
+        phase: result.phase, round, reason: sanitizeForSurface(result.reason || ''), questions, ...(assist ? { assist } : {}),
     });
     return { recorded: true, round, action: plan ? plan.action : 'failed' };
 }
@@ -285,6 +307,13 @@ async function recordHitlQuestions(issue, result, ctx, deps = {}) {
 async function proceedMonitorAnswer(issue, entry, plan, ctx, deps = {}) {
     const { cfg, state, log } = ctx;
     if (state.running && state.running.has(issue)) return { status: 409, body: { error: 'worker is running', issue, notNow: true } };
+    // 「Icebox に置き、N 日後に確かめ直す」を選んだ（#4299）。Status を書くので Project の項目が要る。
+    // 分からなければ何も書かずに断る（答えのコメントだけ書いて 🙋 を外すと、ふつうの答えとして worker が動き出す）
+    const choice = recheckChoice(entry, plan.records);
+    const item = choice ? boardItem(state, issue) : null;
+    if (choice && !(item && item.itemId)) {
+        return { status: 409, body: { error: 'no project item for this issue (refresh the board and retry)', issue, notNow: true } };
+    }
     const io = { ...defaultIo(), ...deps };
     const token = await io.botToken();
     const readToken = await io.readToken();
@@ -298,10 +327,29 @@ async function proceedMonitorAnswer(issue, entry, plan, ctx, deps = {}) {
         log(`#${issue}: monitor answer failed: ${msg}`);
         return { status: 502, body: { error: msg } };
     }
-    const rel = await releaseHumanGate(issue, ctx, { ...io, botToken: async () => token, readToken: async () => readToken });
+    let park = null;
+    if (choice) {
+        // 本文の日 → 目印のコメント → Status=Icebox と 🙋（releaseHumanGate）の順に書く。途中で失敗しても
+        // 🙋 が残るので、押し直せば続きから進む（本文は同じ日なら同じ中身・目印は最後のものが正）
+        try {
+            park = planRecheckPark(choice, await io.getIssueBody(cfg.repo, issue, readToken), (ctx.now || Date.now)());
+            await io.updateIssueBody(cfg.repo, issue, park.body, token);
+            await io.postIssueComment(cfg.repo, issue, park.comment, token);
+        } catch (e) {
+            const msg = surfaceError(e, ctx, io);
+            log(`#${issue}: monitor answer (recheck) failed: ${msg}`);
+            return { status: 502, body: { error: msg } };
+        }
+    }
+    const rel = await releaseHumanGate(issue, ctx, { ...io, botToken: async () => token, readToken: async () => readToken },
+        park ? { intents: park.intents, itemId: item.itemId } : {});
     if (!rel.ok) {
         log(`#${issue}: monitor answer failed: ${rel.error}`);
         return { status: 502, body: { error: rel.error } };
+    }
+    if (park) {
+        log(`#${issue}: monitor answer recorded -> Icebox, recheck at ${park.at} -> 🙋 released`);
+        return { status: 200, body: { released: true, comments: written, recheck: { at: park.at, what: park.what } } };
     }
     log(`#${issue}: monitor answer recorded (${plan.records.length} answers, ${written} comments) -> 🙋 released`);
     return { status: 200, body: { released: true, comments: written } };
@@ -338,7 +386,7 @@ async function releaseHumanGate(issue, ctx, deps = {}, opts = {}) {
         return { ok: false, error: surfaceError(e, ctx, io) };
     }
     if (!state.monitorReleases) state.monitorReleases = {};
-    state.monitorReleases[issue] = (ctx.now || Date.now)();
+    state.monitorReleases[issue] = { at: (ctx.now || Date.now)(), seenGone: false };
     // モニターの表示もすぐ追従させる（GraphQL は増やさない）
     const it = boardItem(state, issue);
     if (it) {

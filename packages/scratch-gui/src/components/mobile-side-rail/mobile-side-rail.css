@@ -1,3 +1,5 @@
+@import '../../css/smalruby-z-index.css';
+
 .rail {
     position: fixed;
     top: 0;
@@ -18,7 +20,7 @@
      * 重ならない (rail: left:0..56 / backpack: left:56..) ので視覚的衝突なし。
      * pointer-events を保証することで、上に他要素が来てもタップを阻害しない。
      */
-    z-index: 9200;
+    z-index: $z-index-mobile-side-rail;
     pointer-events: auto;
     background: white;
     border-right: 1px solid rgba(0, 0, 0, 0.12);

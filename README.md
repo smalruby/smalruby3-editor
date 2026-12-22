@@ -1,101 +1,109 @@
-# smalruby3-editor
+<div align="center">
 
-**Smalruby 3** は、MIT の [Scratch 3.0](https://github.com/scratchfoundation/scratch-editor) を fork した Ruby ベースのビジュアルプログラミング環境のモノレポです。
+<img src="packages/scratch-gui/src/components/menu-bar/hatti.svg" alt="Smalruby logo" width="96">
 
-公式サイト: <https://smalruby.app>
+# Smalruby
 
-## はじめに
+**From blocks to Ruby code — free, open-source programming for schools.**
 
-| あなたが知りたいこと | 読むべきドキュメント |
+[**Try it now at smalruby.app**](https://smalruby.app) ·
+[Docs](docs/README.md) ·
+[smalruby.jp](https://smalruby.jp) ·
+[日本語](README.ja.md)
+
+[![GitHub stars](https://img.shields.io/github/stars/smalruby/smalruby3-editor?style=social)](https://github.com/smalruby/smalruby3-editor/stargazers)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+
+</div>
+
+![Write Ruby, switch to blocks, and run it with the green flag](docs/github-presence/screenshots/0101-ruby-to-blocks-en-960x600.gif)
+
+Smalruby is a visual programming environment that runs in the browser.
+Students start with blocks, and when they are ready, they write the same program in **Ruby**.
+Blocks and Ruby are converted **both ways**, so a program made with blocks can be read as Ruby code,
+and Ruby code can be checked as blocks.
+
+Smalruby is used in classrooms in Japan, from elementary school to high school.
+
+## Built on Scratch, with thanks
+
+Smalruby is a **fork of [Scratch 3.0](https://github.com/scratchfoundation/scratch-editor)** by the Scratch Foundation.
+We are deeply grateful to the Scratch team and the Scratch community for creating and sharing Scratch as open source.
+Smalruby keeps following upstream Scratch and adds what students need to move on from blocks to text programming.
+
+Smalruby is an independent project. It is not affiliated with or endorsed by the Scratch Foundation.
+Scratch is a trademark of the Scratch Foundation (see [TRADEMARK](TRADEMARK)).
+
+## Features
+
+| | |
 |---|---|
-| **新しく参加した。何から読めばいい？** | [`CONTRIBUTING.md`](CONTRIBUTING.md) → [`docs/architecture-overview.md`](docs/architecture-overview.md) |
-| **○○機能はどう動いている？** | [`docs/README.md`](docs/README.md) (42+ 機能の索引) |
-| **VM の内部実装が知りたい** | [`docs/scratch-vm/`](docs/scratch-vm/) |
-| **AWS インフラの全体像** | [`docs/infra/`](docs/infra/) |
-| **デスクトップ Ruby 実行 (smalruby3 gem)** | [`docs/smalruby3-gem/`](docs/smalruby3-gem/) |
-| **Smalruby Ruby の言語仕様** | [`docs/smalruby-language-spec.ja.md`](docs/smalruby-language-spec.ja.md) |
-| **AI アシスタントへの指示 (Claude Code 等)** | [`CLAUDE.md`](CLAUDE.md) + [`.claude/rules/`](.claude/rules/) |
+| **Blocks ⇄ Ruby** | Write Ruby in a full code editor (Monaco) and switch to blocks at any time. The conversion goes both ways. |
+| **Japanese mode** | Read and write programs in Japanese, including the notation used in Japan's university entrance exam (DNCL). |
+| **Lessons** | Step-by-step courses with challenges, so students can learn without a teacher's explanation. |
+| **Classroom** | Teachers can create a class, share assignments, and see students' work. |
+| **Mesh** | Connect several computers in real time and make programs that talk to each other. |
+| **Devices** | micro:bit, LEGO, and robots for schools, in addition to the Scratch extensions. |
+| **AI helper** | Rubytee, an AI assistant that rewrites a student's program to show another way to write it. |
+| **Desktop runtime** | Run Ruby programs on your computer with the [`smalruby3` gem](ruby/smalruby3/) (SDL2). |
 
-## モノレポ構成
+| Ruby tab | Code (blocks) tab |
+|---|---|
+| ![Ruby tab](docs/github-presence/screenshots/0103-ruby-tab-en-1280x800.png) | ![Code tab](docs/github-presence/screenshots/0104-code-tab-en-1280x800.png) |
+
+## Try it
+
+Open **<https://smalruby.app>** in your browser. No installation and no account are needed.
+
+## Like it? Give us a star ⭐
+
+If you find Smalruby useful, please **star this repository**.
+Stars help teachers and developers around the world find Smalruby.
+
+## For developers
+
+This repository is a monorepo (npm workspaces).
 
 ```
-smalruby3-editor/
-├── packages/                    npm workspaces (Web フロントエンド + VM)
-│   ├── scratch-gui/             React UI、Monaco Ruby エディタ
-│   ├── scratch-vm/              ブロック実行 VM
-│   ├── scratch-render/          WebGL ステージレンダラー
-│   ├── scratch-svg-renderer/    SVG 前処理
-│   └── task-herder/             非同期タスクキュー
-│
-├── infra/                       AWS CDK インフラ (各々独立プロジェクト)
-│   ├── smalruby-mesh-v2/        リアルタイム通信 (AppSync + DynamoDB)
-│   ├── smalruby-rubytee-relay/  AI チャット (Lambda + Anthropic Claude)
-│   ├── smalruby-classroom/      クラス管理 (Lambda + DDB + S3)
-│   └── smalruby-api/            共通 API (CORS proxy / Mesh zone / Scratch proxy)
-│
-├── ruby/                        Ruby SDL2 デスクトップランタイム
-│   ├── smalruby3/               smalruby3 gem (本体)
-│   ├── ruby-sdl2/               SDL2 Ruby バインディング (submodule, fork)
-│   └── rsdl/                    macOS SDL2 ラッパー (submodule, fork)
-│
-├── docs/                        Smalruby 独自ドキュメント (機能 / 内部仕様 / インフラ)
-├── .claude/                     Claude Code 用ルール・スキル・設定
-├── scripts/                     モノレポ全体のビルドスクリプト
-└── .github/workflows/           CI/CD 設定
+packages/
+  scratch-gui/            React UI, Ruby editor, Japanese mode
+  scratch-vm/             Virtual machine that runs projects
+  scratch-render/         WebGL stage renderer
+  scratch-svg-renderer/   SVG processing
+infra/                    AWS CDK projects (Mesh, AI helper, Classroom, API)
+ruby/smalruby3/           Desktop runtime (Ruby gem)
+docs/                     Documentation for each feature
 ```
 
-詳細図は [`docs/architecture-overview.md`](docs/architecture-overview.md) 参照。
-
-## クイックスタート
-
-### 必要なもの
-
-- **Docker** (推奨。すべての開発作業に使用)
-- Git (submodule サポート)
-
-### セットアップ
+Quick start with Docker:
 
 ```bash
-git clone --recurse-submodules git@github.com:smalruby/smalruby3-editor.git
+git clone --recurse-submodules https://github.com/smalruby/smalruby3-editor.git
 cd smalruby3-editor
-
-# 環境変数 (.env)
 cp .env.example .env
-# .env を編集: GOOGLE_CLIENT_ID, MESH_GRAPHQL_ENDPOINT, RUBYTEE_RELAY_ENDPOINT 等
-
-# 依存インストール + ビルド (Docker 経由)
 docker compose run --rm app npm install
 docker compose run --rm app npm run build:dev
-```
-
-### 開発サーバー起動
-
-```bash
 docker compose up app          # http://localhost:8601
 ```
 
-詳細な開発フロー・テスト・PR 作成手順は [`CONTRIBUTING.md`](CONTRIBUTING.md) を参照。
+- [CONTRIBUTING.md](CONTRIBUTING.md) — how to develop, test, and send a pull request (in Japanese)
+- [docs/README.md](docs/README.md) — documentation for each feature (in Japanese)
+- [docs/architecture-overview.md](docs/architecture-overview.md) — how the packages fit together
+- [Smalruby language specification](docs/smalruby-language-spec.md) — the Ruby that Smalruby understands
 
-## 主な機能
+Issues and pull requests are welcome, in English or Japanese.
 
-- **ブロックプログラミング** — Scratch 3 ベースの GUI
-- **Ruby モード** — Monaco エディタで Ruby を書き、ブロックと相互変換
-- **ふりがなモード / DNCL モード** — 日本語学習者向け表示モード
-- **Rubytee (AI アシスタント)** — Anthropic Claude API でコード生成支援
-- **Mesh v2** — 複数のスモウルビー間でリアルタイム通信
-- **Smalruby Classroom** — 教室での課題提出・管理
-- **Smalrubot S1 / micro:bit / LEGO 等** — 多数の物理デバイス連携
-- **Google Drive 連携** — 自分の Drive に作品保存
-- **デスクトップ実行** — Ruby SDL2 でネイティブ実行 (smalruby3 gem)
+## License
 
-各機能の詳細は [`docs/README.md`](docs/README.md) を参照。
+Smalruby is licensed under the [GNU Affero General Public License v3.0](LICENSE), the same as upstream Scratch.
+Some parts have their own license (for example, the `smalruby3` gem is MIT). See the LICENSE file in each directory.
 
-## ライセンス
+## Who makes Smalruby
 
-各パッケージの LICENSE ファイルを参照。
+Smalruby is developed by [Ruby Programming Shounendan](https://smalruby.jp), a non-profit organization in Japan
+that teaches programming to children with Ruby.
 
-upstream の Scratch は Scratch Foundation のもの。Smalruby は同 Foundation のオープンソース活動に感謝しつつ、独自の進化を続けています。
+## Donate to Scratch
 
-## 寄付
-
-[Scratch](https://scratch.mit.edu) は無料で提供されています。継続的な開発のため、[寄付](https://secure.donationpay.org/scratchfoundation/) を検討してください。
+[Scratch](https://scratch.mit.edu) is free for everyone, and so is Smalruby, because Scratch is.
+Please consider [donating to the Scratch Foundation](https://secure.donationpay.org/scratchfoundation/).

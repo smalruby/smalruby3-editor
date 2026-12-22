@@ -1,3 +1,4 @@
+import { getSaveTargetController } from './save-target';
 import sharedMessages from './shared-messages';
 import { ProjectLoadError } from './url-loader';
 
@@ -10,15 +11,17 @@ import { ProjectLoadError } from './url-loader';
  * failures are swallowed so the original load error is the one surfaced.
  * @param {VirtualMachine} vm The VM instance.
  * @param {?string} previousProjectJSON Serialized project JSON, or null to skip.
- * @returns {Promise} Resolves when restore finishes (or is skipped).
+ * @returns {Promise<boolean>} Resolves with whether the previous project was restored.
  */
 const restorePreviousProject = (vm, previousProjectJSON) => {
     if (!previousProjectJSON) {
-        return Promise.resolve();
+        return Promise.resolve(false);
     }
-    return vm.loadProject(previousProjectJSON).catch(() => {
+    return vm.loadProject(previousProjectJSON).then(
+        () => true,
         // Restore is best-effort; ignore restore failures.
-    });
+        () => false,
+    );
 };
 
 /**
@@ -43,6 +46,9 @@ const loadProjectWithChecks = (vm, intl, projectData) => {
         // Nothing (safely) serializable to snapshot; proceed without restore.
         previousProjectJSON = null;
     }
+    // 失敗して前の作品に戻すときは、保存先も前に戻す（読み直しの PROJECT_LOADED で外れるため・#3510）
+    const saveTarget = getSaveTargetController(vm);
+    const previousSaveTarget = saveTarget ? saveTarget.snapshot() : null;
 
     return vm.hasMeshV1Project(projectData).then((hasMeshV1) => {
         if (hasMeshV1) {
@@ -50,7 +56,12 @@ const loadProjectWithChecks = (vm, intl, projectData) => {
             alert(intl.formatMessage(sharedMessages.meshV1AutoMigrated));
         }
         return vm.loadProject(projectData, { migrateMeshV1ToV2: hasMeshV1 }).catch((error) =>
-            restorePreviousProject(vm, previousProjectJSON).then(() => {
+            restorePreviousProject(vm, previousProjectJSON).then((restored) => {
+                if (saveTarget) {
+                    // 前の作品に戻せなかったときは、画面の作品が前のファイルの中身とちがうかもしれないので外す
+                    if (restored) saveTarget.restore(previousSaveTarget);
+                    else saveTarget.disconnectAll();
+                }
                 throw new ProjectLoadError(error);
             }),
         );

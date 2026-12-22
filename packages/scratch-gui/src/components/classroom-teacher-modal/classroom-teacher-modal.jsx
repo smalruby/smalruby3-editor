@@ -84,6 +84,7 @@ const ClassroomTeacherModal = ({
     const {
         phase,
         classrooms,
+        classroomsLoaded,
         archivedClassrooms,
         onRestoreClassroom,
         selectedClassroom,
@@ -165,6 +166,7 @@ const ClassroomTeacherModal = ({
         onAssignmentCancelDescribeFromStarter,
         onAssignmentSave,
         groups,
+        groupsLoaded,
         teacherEmail,
         selectedGroup,
         onSelectGroup,
@@ -173,6 +175,7 @@ const ClassroomTeacherModal = ({
         onUpdateGroupTopics,
         onUpdateAssignmentMeta,
         onLoadAssignmentSummary,
+        onLoadGroupPresence,
         onCreateAssignmentInClass,
         onReuseAssignment,
         onCreateFromStandard,
@@ -225,7 +228,12 @@ const ClassroomTeacherModal = ({
     const selectedGroupId = selectedGroup ? selectedGroup.groupId : null;
     const selectedClassroomId = selectedClassroom ? selectedClassroom.classroomId : null;
     const handleCloseDetail = useCallback(() => {
-        setBoardTab({ groupId: selectedGroupId, tab: 'classwork', openId: selectedClassroomId });
+        // Opened from a seat of［いまの様子］(#2989): back to that tab, not to［授業］.
+        setBoardTab((prev) =>
+            prev.groupId === selectedGroupId && prev.tab === 'now'
+                ? { groupId: selectedGroupId, tab: 'now', openId: null }
+                : { groupId: selectedGroupId, tab: 'classwork', openId: selectedClassroomId },
+        );
         onBackToDashboard();
     }, [selectedGroupId, selectedClassroomId, onBackToDashboard]);
     const handleBoardOpenRowUsed = useCallback(() => setBoardTab((prev) => ({ ...prev, openId: null })), []);
@@ -430,9 +438,11 @@ const ClassroomTeacherModal = ({
                 <div className={styles.mainRelative}>
                     <TeacherClassList
                         classrooms={classrooms}
+                        classroomsLoaded={classroomsLoaded !== false}
                         error={error}
                         errorTitle={errorTitle}
                         groups={groups || []}
+                        groupsLoaded={groupsLoaded !== false}
                         isLoading={isLoading}
                         onCreateClassWithAssignment={onCreateClassWithAssignment}
                         onOpenUngrouped={onSelectClassroom}
@@ -476,7 +486,11 @@ const ClassroomTeacherModal = ({
                         seats={evaluation.seats}
                         tabs={
                             evaluation.evalGroup ? (
-                                <TeacherClassTabs selected="grading" onSelect={handleEvaluationTab} />
+                                <TeacherClassTabs
+                                    selected="grading"
+                                    showNow={!!onLoadGroupPresence}
+                                    onSelect={handleEvaluationTab}
+                                />
                             ) : null
                         }
                         unconfirmedByEdit={evaluation.unconfirmedByEdit}
@@ -670,6 +684,7 @@ const ClassroomTeacherModal = ({
                         allGroups={groups || []}
                         archivedClassrooms={scopedArchivedClassrooms}
                         classrooms={scopedClassrooms}
+                        classroomsLoaded={classroomsLoaded !== false}
                         downloadProgress={downloadProgress}
                         error={error}
                         errorTitle={errorTitle}
@@ -681,6 +696,7 @@ const ClassroomTeacherModal = ({
                         onCreateAssignmentInClass={onCreateAssignmentInClass}
                         onDownloadClassAll={onDownloadClassAll}
                         onLoadAssignmentSummary={onLoadAssignmentSummary}
+                        onLoadGroupPresence={onLoadGroupPresence}
                         onRestoreClassroom={onRestoreClassroom}
                         onReuseAssignment={onReuseAssignment}
                         onCreateFromStandard={onCreateFromStandard}

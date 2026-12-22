@@ -37,11 +37,21 @@ import MenuBarHOC from '../../containers/menu-bar-hoc.jsx';
 // === Smalruby: Start of google drive ===
 import GoogleDriveLoaderHOC from '../../containers/google-drive-loader-hoc.jsx';
 import GoogleDriveSaverHOC from '../../containers/google-drive-saver-hoc.jsx';
+// === Smalruby: Start of save shortcut ===
+import ProjectSaveShortcut from '../../containers/project-save-shortcut.jsx';
+// === Smalruby: End of save shortcut ===
+// === Smalruby: Start of computer file save status ===
+import ComputerFileSaveStatus from '../../containers/computer-file-save-status.jsx';
+// === Smalruby: End of computer file save status ===
 import GoogleDriveSaveDialog from '../google-drive-save-dialog/google-drive-save-dialog.jsx';
 // === Smalruby: End of google drive ===
 import SettingsMenu from './settings-menu.jsx';
 // === Smalruby: Start of welcome tooltip ===
-import WelcomeTooltip from '../welcome-tooltip/welcome-tooltip.jsx';
+import WelcomeTooltip, {
+    isComputerFileSaveStatusShown,
+    isSaveStatusShown
+} from '../welcome-tooltip/welcome-tooltip.jsx';
+import {getSaveTarget} from '../../reducers/save-target';
 // === Smalruby: End of welcome tooltip ===
 // === Smalruby: Start of lessons button ===
 import lessonsIcon from '../../lib/assets/icon--tutorials.svg';
@@ -161,6 +171,7 @@ import {
 // === Smalruby: Start of classroom button ===
 import {openClassroomModal} from '../../reducers/classroom';
 import {isClassroomConfigured} from '../../lib/classroom-api';
+import {isClassHours} from '../../lib/class-hours.js'; // === Smalruby: textbook layout ===
 import ClassroomMenuStatus from '../classroom-modal/classroom-menu-status.jsx';
 import ClassroomMenuSubmitButton from '../classroom-modal/classroom-menu-submit-button.jsx';
 import ClassroomTeacherMenu from '../../containers/classroom-teacher-menu.jsx';
@@ -196,6 +207,7 @@ import meshDisconnectedIcon from './icon--mesh-disconnected.png';
 import smalrubyLogo from './hatti.svg';
 import hattiGreeting from './hatti-greeting.png';
 import {createVersionChecker} from '../../lib/version-checker';
+import {getBuildId, getCommitId} from '../../lib/build-info';
 import {
     isStudentInClass,
     nextUpdateNotification,
@@ -205,6 +217,9 @@ import {
 // === Smalruby: Start of help menu ===
 import {arrangeHelpMenu, shortVersion} from '../../lib/help-menu';
 // === Smalruby: End of help menu ===
+// === Smalruby: Start of menu item analytics ===
+import {MenuItemAnalyticsContext, helpMenuItemId, trackMenuItem} from '../../lib/menu-item-analytics';
+// === Smalruby: End of menu item analytics ===
 
 import sharedMessages from '../../lib/shared-messages';
 
@@ -374,7 +389,9 @@ class MenuBar extends React.Component {
             'handleClickWelcomeTooltip', // === Smalruby: welcome tooltip ===
             'handleUpdateAvailable',
             'handleUpdateNotificationClick',
-            'handleClickVersion' // === Smalruby: help menu ===
+            'handleClickVersion', // === Smalruby: help menu ===
+            'handleClickLessons', // === Smalruby: menu item analytics ===
+            'handleClickClassroom' // === Smalruby: menu item analytics ===
             // === Smalruby: End of smalruby menu handlers ===
         ]);
         // === Smalruby: Start of version update notification ===
@@ -383,7 +400,8 @@ class MenuBar extends React.Component {
         };
         this.updatePending = false;
         this.versionChecker = createVersionChecker({
-            currentCommitId: process.env.COMMIT_SHA,
+            currentCommitId: getCommitId(),
+            currentBuildId: getBuildId(),
             onUpdateAvailable: this.handleUpdateAvailable
         });
         // === Smalruby: End of version update notification ===
@@ -443,7 +461,8 @@ class MenuBar extends React.Component {
             pending: this.updatePending,
             projectChanged: !!this.props.projectChanged,
             studentInClass: isStudentInClass(this.props),
-            teacherLoggedIn: !!this.props.classroomTeacherLoggedIn
+            teacherLoggedIn: !!this.props.classroomTeacherLoggedIn,
+            classHours: isClassHours()
         };
     }
     applyUpdateNotification ({shown, pending}) {
@@ -571,13 +590,17 @@ class MenuBar extends React.Component {
             // === Smalruby: End of menu auto close ===
         };
     }
-    handleKeyPress (event) {
-        const modifier = bowser.mac ? event.metaKey : event.ctrlKey;
-        if (modifier && event.key === 's') {
-            this.props.onClickSave();
-            event.preventDefault();
-        }
-    }
+    // === Smalruby: Start of save shortcut ===
+    // Ctrl+S / Cmd+S is handled by ProjectSaveShortcut (saves to the connected file, Google Drive,
+    // or like "Save to your computer"). It calls onClickSave when the upstream server save is available.
+    // Upstream:
+    //     const modifier = bowser.mac ? event.metaKey : event.ctrlKey;
+    //     if (modifier && event.key === 's') {
+    //         this.props.onClickSave();
+    //         event.preventDefault();
+    //     }
+    handleKeyPress () {}
+    // === Smalruby: End of save shortcut ===
     getSaveToComputerHandler (downloadProjectCallback) {
         return () => {
         // === Smalruby: Start of menu auto close ===
@@ -624,6 +647,17 @@ class MenuBar extends React.Component {
         this.props.onShowWelcomeModal();
     }
     // === Smalruby: End of welcome tooltip ===
+    // === Smalruby: Start of menu item analytics ===
+    // The lessons and class buttons open their screen at once (no menu), so they count here.
+    handleClickLessons () {
+        trackMenuItem('lessons_open', {teacherLoggedIn: this.props.classroomTeacherLoggedIn});
+        this.props.onOpenLessonsLibrary();
+    }
+    handleClickClassroom () {
+        trackMenuItem('classroom_open', {teacherLoggedIn: this.props.classroomTeacherLoggedIn});
+        this.props.onOpenClassroomModal();
+    }
+    // === Smalruby: End of menu item analytics ===
     // === Smalruby: Start of smalruby menu handlers ===
     getSaveAIAsHandler (downloadProjectCallback) {
         return () => {
@@ -811,11 +845,19 @@ class MenuBar extends React.Component {
                 {/* The balloon sits just left of "?", where the teacher menu is
                     while a teacher is logged in (#1299). It stays hidden in lesson
                     mode, where it would cover the lesson task bar (#1498), and while
-                    a student is in a class, where it would cover 「提出する」 (#1795). */}
+                    a student is in a class, where it would cover 「提出する」 (#1795).
+                    It also hides while "Save directly" or "Saving..." is shown on the
+                    right of the menu bar, which it would cover (#3659). */}
+                {/* It also hides during class hours (CLASS_HOURS), so it does not
+                    cover what the textbook shows in class (textbook layout). */}
                 {this.props.classroomTeacherLoggedIn ||
                 this.props.lessonModeActive ||
+                isClassHours() ||
                 (this.props.classroomClassName && this.props.classroomSeatNumber) ? null : (
-                    <WelcomeTooltip onClick={this.handleClickWelcomeTooltip} />
+                    <WelcomeTooltip
+                        saveStatusShown={isSaveStatusShown(this.props)}
+                        onClick={this.handleClickWelcomeTooltip}
+                    />
                 )}
                 {/* === Smalruby: End of welcome tooltip === */}
                 <img
@@ -836,6 +878,7 @@ class MenuBar extends React.Component {
                         <MenuSection key={section[0].id || section[0].title}>
                             {section.map(itemProps => (
                                 <MenuItem
+                                    analyticsId={helpMenuItemId(itemProps.id)}
                                     data-testid={itemProps.testId}
                                     isRtl={this.props.isRtl}
                                     key={itemProps.id || itemProps.title}
@@ -853,7 +896,7 @@ class MenuBar extends React.Component {
     }
     // === Smalruby: Start of help menu ===
     buildHelpMenuItems (onClickAbout) {
-        const version = shortVersion(process.env.COMMIT_SHA);
+        const version = shortVersion(getCommitId());
         return [
             {
                 id: 'tutorials',
@@ -953,6 +996,21 @@ class MenuBar extends React.Component {
                 role={this.props.ariaRole}
                 element="header"
             >
+                {/* === Smalruby: Start of menu item analytics === */}
+                {/* The menu items (MenuItem) do not count while a teacher is logged in. */}
+                <MenuItemAnalyticsContext.Provider value={Boolean(this.props.classroomTeacherLoggedIn)}>
+                {/* === Smalruby: End of menu item analytics === */}
+                {/* === Smalruby: Start of save shortcut === */}
+                <SB3Downloader>{(_, downloadProject) => (
+                    <ProjectSaveShortcut
+                        canSave={this.props.canSave}
+                        isMac={Boolean(bowser.mac)}
+                        onClickSave={this.props.onClickSave}
+                        onSaveDirectlyToGoogleDrive={this.props.onSaveDirectlyToGoogleDrive}
+                        onSaveToComputer={downloadProject}
+                    />
+                )}</SB3Downloader>
+                {/* === Smalruby: End of save shortcut === */}
                 <div className={styles.mainMenu}>
                     <div className={styles.fileGroup}>
                         {/* === Smalruby: Start of version update notification UI === */}
@@ -1023,6 +1081,9 @@ class MenuBar extends React.Component {
                                 >
                                     <MenuSection>
                                         <MenuItem
+                                            // === Smalruby: Start of menu item analytics ===
+                                            analyticsId="file_new"
+                                            // === Smalruby: End of menu item analytics ===
                                             isRtl={this.props.isRtl}
                                             onClick={this.handleClickNew}
                                         >
@@ -1032,17 +1093,32 @@ class MenuBar extends React.Component {
                                     {(this.props.canSave || this.props.canCreateCopy || this.props.canRemix) && (
                                         <MenuSection>
                                             {this.props.canSave && (
-                                                <MenuItem onClick={this.handleClickSave}>
+                                                <MenuItem
+                                                    // === Smalruby: Start of menu item analytics ===
+                                                    analyticsId="file_save_now"
+                                                    // === Smalruby: End of menu item analytics ===
+                                                    onClick={this.handleClickSave}
+                                                >
                                                     {saveNowMessage}
                                                 </MenuItem>
                                             )}
                                             {this.props.canCreateCopy && (
-                                                <MenuItem onClick={this.handleClickSaveAsCopy}>
+                                                <MenuItem
+                                                    // === Smalruby: Start of menu item analytics ===
+                                                    analyticsId="file_save_as_copy"
+                                                    // === Smalruby: End of menu item analytics ===
+                                                    onClick={this.handleClickSaveAsCopy}
+                                                >
                                                     {createCopyMessage}
                                                 </MenuItem>
                                             )}
                                             {this.props.canRemix && (
-                                                <MenuItem onClick={this.handleClickRemix}>
+                                                <MenuItem
+                                                    // === Smalruby: Start of menu item analytics ===
+                                                    analyticsId="file_remix"
+                                                    // === Smalruby: End of menu item analytics ===
+                                                    onClick={this.handleClickRemix}
+                                                >
                                                     {remixMessage}
                                                 </MenuItem>
                                             )}
@@ -1050,12 +1126,18 @@ class MenuBar extends React.Component {
                                     )}
                                     <MenuSection>
                                         <MenuItem
+                                            // === Smalruby: Start of menu item analytics ===
+                                            analyticsId="file_load_from_computer"
+                                            // === Smalruby: End of menu item analytics ===
                                             onClick={this.props.onStartSelectingFileUpload}
                                         >
                                             {this.props.intl.formatMessage(sharedMessages.loadFromComputerTitle)}
                                         </MenuItem>
                                         <SB3Downloader>{(className, downloadProjectCallback) => (
                                             <MenuItem
+                                                // === Smalruby: Start of menu item analytics ===
+                                                analyticsId="file_save_to_computer"
+                                                // === Smalruby: End of menu item analytics ===
                                                 className={className}
                                                 onClick={this.getSaveToComputerHandler(downloadProjectCallback)}
                                             >
@@ -1070,6 +1152,7 @@ class MenuBar extends React.Component {
                                     {/* === Smalruby: Start of google drive and scratch url loading === */}
                                     <MenuSection>
                                         <MenuItem
+                                            analyticsId="file_load_from_scratch"
                                             onClick={this.handleClickLoadFromUrl}
                                         >
                                             <FormattedMessage
@@ -1081,6 +1164,7 @@ class MenuBar extends React.Component {
                                     </MenuSection>
                                     <MenuSection>
                                         <MenuItem
+                                            analyticsId="file_load_from_google_drive"
                                             onClick={this.props.onStartSelectingGoogleDrive}
                                         >
                                             <FormattedMessage
@@ -1090,6 +1174,7 @@ class MenuBar extends React.Component {
                                             />
                                         </MenuItem>
                                         <MenuItem
+                                            analyticsId="file_save_directly_to_google_drive"
                                             className={classNames({[styles.disabled]: !this.props.isGoogleDriveFile})}
                                             onClick={this.props.onSaveDirectlyToGoogleDrive}
                                         >
@@ -1100,6 +1185,7 @@ class MenuBar extends React.Component {
                                             />
                                         </MenuItem>
                                         <MenuItem
+                                            analyticsId="file_save_copy_to_google_drive"
                                             onClick={this.props.onStartSavingToGoogleDrive}
                                         >
                                             <FormattedMessage
@@ -1136,6 +1222,9 @@ class MenuBar extends React.Component {
                             >
                                 <DeletionRestorer>{(handleRestore, {restorable, deletedItem}) => (
                                     <MenuItem
+                                        // === Smalruby: Start of menu item analytics ===
+                                        analyticsId="edit_restore"
+                                        // === Smalruby: End of menu item analytics ===
                                         className={classNames({[styles.disabled]: !restorable})}
                                         onClick={this.handleRestoreOption(handleRestore)}
                                     >
@@ -1145,6 +1234,9 @@ class MenuBar extends React.Component {
                                 <MenuSection>
                                     <TurboMode>{(toggleTurboMode, {turboMode}) => (
                                         <MenuItem
+                                            // === Smalruby: Start of menu item analytics ===
+                                            analyticsId="edit_turbo_mode"
+                                            // === Smalruby: End of menu item analytics ===
                                             // === Smalruby: Start of menu auto close ===
                                             closeOnClick={false}
                                             // === Smalruby: End of menu auto close ===
@@ -1169,6 +1261,7 @@ class MenuBar extends React.Component {
                                 {/* === Smalruby: Start of generate ruby from code === */}
                                 <MenuSection>
                                     <MenuItem
+                                        analyticsId="edit_generate_ruby_from_code"
                                         isRtl={this.props.isRtl}
                                         onClick={this.handleClickGenerateRubyFromCode}
                                     >
@@ -1317,7 +1410,7 @@ class MenuBar extends React.Component {
                                 aria-label={this.props.intl.formatMessage(ariaMessages.lessons)}
                                 className={classNames(styles.menuBarItem, styles.noOffset, styles.hoverable)}
                                 data-testid="menu-bar-lessons"
-                                onClick={this.props.onOpenLessonsLibrary}
+                                onClick={this.handleClickLessons}
                             >
                                 <img
                                     className={styles.helpIcon}
@@ -1474,12 +1567,18 @@ class MenuBar extends React.Component {
                         })()}
                         {/* === Smalruby: End of smalrubot firmware menu === */}
                         {/* === Smalruby: Start of classroom button === */}
-                        {isClassroomConfigured() && (
+                        {/* Shown once the device has used a class (textbook layout). The
+                            first time, a student joins from the URL or 「クラスに参加...」 in
+                            the settings menu. */}
+                        {isClassroomConfigured() &&
+                            (this.props.classroomUsed ||
+                                this.props.classroomTeacherLoggedIn ||
+                                (this.props.classroomClassName && this.props.classroomSeatNumber)) && (
                             <React.Fragment>
                                 <div
                                     className={classNames(styles.menuBarItem, styles.noOffset, styles.hoverable)}
                                     data-testid="classroom-menu-button"
-                                    onClick={this.props.onOpenClassroomModal}
+                                    onClick={this.handleClickClassroom}
                                 >
                                     <span data-testid="classroom-menu-label">
                                         {this.props.classroomClassName && this.props.classroomSeatNumber ? (
@@ -1732,6 +1831,12 @@ class MenuBar extends React.Component {
                         </div>
                     )}
                     {/* === Smalruby: End of google drive save status === */}
+                    {/* === Smalruby: Start of computer file save status === */}
+                    {/* "Save directly" for the opened or saved computer file, like Google Drive (#3512) */}
+                    <SB3Downloader>{(_, downloadProject) => (
+                        <ComputerFileSaveStatus onSaveNow={downloadProject} />
+                    )}</SB3Downloader>
+                    {/* === Smalruby: End of computer file save status === */}
                     {/* === Smalruby: Start of koshien menu === */}
                     {this.props.aiSaveStatus === 'saving' && (
                         <div className={styles.saveStatus}>
@@ -1926,6 +2031,9 @@ class MenuBar extends React.Component {
                     onSave={this.props.onSaveToGoogleDrive}
                 />
                 {/* === Smalruby: End of google drive === */}
+                {/* === Smalruby: Start of menu item analytics === */}
+                </MenuItemAnalyticsContext.Provider>
+                {/* === Smalruby: End of menu item analytics === */}
             </Box>
         );
     }
@@ -1971,10 +2079,12 @@ MenuBar.propTypes = {
     classroomClassName: PropTypes.string, // === Smalruby: classroom button ===
     classroomSeatNumber: PropTypes.number, // === Smalruby: classroom button ===
     classroomTeacherLoggedIn: PropTypes.bool, // === Smalruby: classroom teacher menu ===
+    classroomUsed: PropTypes.bool, // === Smalruby: textbook layout ===
     googleDriveSaveDialogVisible: PropTypes.bool,
     googleDriveSaveDirectStatus: PropTypes.string,
     googleDriveSaveStatus: PropTypes.string,
     aiSaveStatus: PropTypes.string,
+    computerFileSaveStatusShown: PropTypes.bool, // welcome tooltip (#3659)
     // === Smalruby: End of smalruby menu props ===
     intl: intlShape,
     // === Smalruby: Start of google drive ===
@@ -2164,11 +2274,14 @@ const mapStateToProps = (state, ownProps) => {
         classroomClassName: state.scratchGui.classroom ? state.scratchGui.classroom.className : null,
         classroomSeatNumber: state.scratchGui.classroom ? state.scratchGui.classroom.seatNumber : null,
         classroomTeacherLoggedIn: state.scratchGui.classroom ? !!state.scratchGui.classroom.teacherLoggedIn : false,
+        classroomUsed: state.scratchGui.textbookLayout ? !!state.scratchGui.textbookLayout.classroomUsed : false,
         // === Smalruby: End of classroom button ===
         extensionLoadCounter: state.scratchGui.koshienFile.extensionLoadCounter,
         aiSaveStatus: state.scratchGui.koshienFile.aiSaveStatus,
         googleDriveFile: state.scratchGui.googleDriveFile,
         isGoogleDriveFile: state.scratchGui.googleDriveFile.isGoogleDriveFile,
+        // A boolean, not the save target, so the menu bar does not render again on every change (#3659)
+        computerFileSaveStatusShown: isComputerFileSaveStatusShown(getSaveTarget(state)),
         // === Smalruby: End of smalruby menu state ===
         isRtl: state.locales.isRtl,
         isUpdating: getIsUpdating(loadingState),

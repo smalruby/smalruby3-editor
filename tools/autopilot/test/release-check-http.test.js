@@ -264,6 +264,23 @@ test('postReleasePageAnswer: 確認ページで送った答えから結果のコ
     assert.equal(posted.length, 1);
 });
 
+test('postReleasePageAnswer: 確認ページに出ていた決定待ちの題を、結果のコメントのデータに残す（#4569）', async () => {
+    const posted = [];
+    const comments = [{ id: 7, body: CHECK, user: bot }];
+    const deps = {
+        readToken: async () => 'r', botToken: async () => 'b',
+        listIssueComments: async () => comments,
+        postIssueComment: async (repo, n, body) => { posted.push(body); comments.push({ id: 8, body, user: bot }); },
+    };
+    const answer = {
+        status: 'submitted', round: 1, results: [{ id: 'R1', verdict: 'ok', note: '' }],
+        decisions: [{ id: 'D1', title: '添字', choice: 'recommended' }], shownDecisions: ['添字', '色'], comment: '',
+    };
+    assert.equal((await postReleasePageAnswer({ cfg }, { issue: 10, answer }, deps)).action, 'post');
+    assert.deepEqual(rc.parseReleaseReview(posted[0]).shownDecisions, ['添字', '色'], '答えていない「色」も残す');
+    assert.doesNotMatch(posted[0].split(/<!--[\s\S]*?-->/).join('\n'), /色/, '人間向けの本文には出さない');
+});
+
 test('postReleasePageAnswer: 下書き・ほかの round・形の悪い答えは書かない', async () => {
     const posted = [];
     const deps = {
@@ -281,7 +298,7 @@ test('postReleasePageAnswer: 下書き・ほかの round・形の悪い答えは
     assert.deepEqual(posted, []);
 });
 
-test('applyReleaseCheckEntries: 🙋 の付いたトラッカーは、入れたあとに 🙋 を外す（round 1・2 は autopilot が確かめる）', async () => {
+test('applyReleaseCheckEntries: 🙋 の付いたトラッカーは、入れたあとに 🙋 を外す（AI の回は autopilot が確かめる）', async () => {
     const items = [trackerItem({ issue: 1, itemId: 'A', aiStatus: 'EPIC Decomposed', hitl: true, labels: [TRACKING_LABEL, '🙋 HITL'] }),
         trackerItem({ issue: 2, itemId: 'B', aiStatus: 'EPIC Decomposed', hitl: false })];
     const removed = [];
@@ -311,7 +328,12 @@ test('postReleasePageAnswer: AI の回は source=ai で AI の結果として書
     const posted = [];
     const mk = (round) => ({
         readToken: async () => 'r', botToken: async () => 'b',
-        listIssueComments: async () => [{ id: 7, body: CHECK.replace(rc.releaseCheckMarker(1), rc.releaseCheckMarker(round)), user: bot }],
+        // round 3 は、AI の回が round 2 で終わった（AI の NG が 0）あとの人間の回（#3911）
+        listIssueComments: async () => [
+            ...(round > 1 ? [1, 2].map((r, i) => ({ id: 100 + i, user: bot,
+                body: rc.renderReleaseReviewComment({ round: r, results: [{ id: 'R1', verdict: r === 2 ? 'ok' : 'ng' }], comment: '', source: 'ai' }) })) : []),
+            { id: 7, body: CHECK.replace(rc.releaseCheckMarker(1), rc.releaseCheckMarker(round)), user: bot },
+        ],
         postIssueComment: async (repo, n, body) => posted.push(body),
     });
     const answer = (round) => ({ status: 'submitted', round, results: [{ id: 'R1', verdict: 'ok', note: '開けた' }] });
@@ -322,4 +344,46 @@ test('postReleasePageAnswer: AI の回は source=ai で AI の結果として書
     const human = await postReleasePageAnswer({ cfg }, { issue: 10, answer: answer(3), source: 'ai' }, mk(3));
     assert.equal(human.ok, false);
     assert.equal(posted.length, 1);
+});
+
+test('releaseAiRedoOnce: 人間の回の EPIC に目印を Bot で書いてから 🙋 を外す・押し直しで二重に書かない（#3944）', async () => {
+    const { releaseAiRedoOnce } = require('../src/release-check-http');
+    const state = { board: { items: [trackerItem()] } };
+    const posted = [];
+    const released = [];
+    let ticked = 0;
+    const ctx = { cfg, state, log: () => {}, afterRelease: () => { ticked += 1; } };
+    // round 1 は人間の回（人間が先に答えた）、round 2 の観点が人間の答えを待っている
+    const human1 = rc.renderReleaseReviewComment({ round: 1, results: [{ id: 'R1', verdict: 'ng' }], comment: '', source: 'page' });
+    const comments = [CHECK, human1, rc.releaseResultMarker(1), rc.releaseCheckMarker(2)].map((body, i) => ({ id: i + 1, body, user: bot }));
+    const r = await releaseAiRedoOnce(ctx, '10', reviewDeps(comments, posted, released));
+    assert.equal(r.status, 200);
+    assert.deepEqual([r.body.from, r.body.action], [3, 'post']);
+    assert.equal(posted.length, 1);
+    assert.match(posted[0].body, /^<!-- autopilot-release-ai-redo from=3 -->/);
+    assert.deepEqual(released, [10]);
+    assert.equal(ticked, 1);
+    const after = [...comments, { id: 9, body: posted[0].body, user: bot }];
+    assert.deepEqual(rc.releaseCheckMode(after), { mode: 'collect', round: 3 });
+    // 🙋 を外すのに失敗して押し直した: 目印はもう書かない
+    const again = await releaseAiRedoOnce(ctx, '10', reviewDeps(after, posted, released));
+    assert.equal(again.body.action, 'skip');
+    assert.equal(posted.length, 1);
+});
+
+test('releaseAiRedoOnce: 🙋 待ちの Release Check でない・AI の回・始まっていないものは受けない（#3944）', async () => {
+    const { releaseAiRedoOnce } = require('../src/release-check-http');
+    const posted = [];
+    const released = [];
+    const ctxOf = (item) => ({ cfg, state: { board: { items: [item] } }, log: () => {} });
+    const deps = (comments) => reviewDeps(comments, posted, released);
+    assert.equal((await releaseAiRedoOnce(ctxOf(trackerItem({ hitl: false })), '10', deps([]))).body.code, 'not-release-check');
+    assert.equal((await releaseAiRedoOnce(ctxOf(trackerItem()), 'x', deps([]))).status, 400);
+    assert.equal((await releaseAiRedoOnce(ctxOf(trackerItem()), '10', deps([]))).body.code, 'redo-no-check');
+    assert.equal((await releaseAiRedoOnce(ctxOf(trackerItem()), '10', deps([{ id: 7, body: CHECK, user: bot }]))).body.code, 'redo-ai-round');
+    const busy = ctxOf(trackerItem());
+    busy.state.running = new Map([[10, {}]]);
+    assert.equal((await releaseAiRedoOnce(busy, '10', deps([]))).body.code, 'busy');
+    assert.equal(posted.length, 0);
+    assert.equal(released.length, 0);
 });

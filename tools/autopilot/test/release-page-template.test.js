@@ -1,0 +1,443 @@
+'use strict';
+/**
+ * release-page-template.test.js — 確認ページのテンプレート（templates/release-check/template.html）の振る舞いを、
+ * 小さな偽の DOM と偽の db の上でスクリプトを丸ごと動かして確かめる（#3625）。
+ * - 判定のボタンを押しても観点のカードを畳まない（畳むのは「たたむ」だけ）
+ * - メモを書いてから判定のボタンを押しても、保存のあとにスナップショットが届いても、読み直しても、メモが残る
+ * - 画面を押すと、ページの中で大きく出す（Esc・外側・閉じる・左右で送る）
+ */
+const { test } = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('node:vm');
+const rp = require('../src/release-page');
+const rc = require('../src/release-check');
+
+const TPL = fs.readFileSync(path.join(__dirname, '..', 'templates', 'release-check', 'template.html'), 'utf8');
+
+// ---- 偽の DOM（テンプレートが使うものだけ） ----
+class FakeNode {
+    constructor(tag, doc) {
+        this.tagName = String(tag).toUpperCase(); this.ownerDocument = doc;
+        this.childNodes = []; this.parentNode = null; this.dataset = {}; this.attrs = {};
+        this.className = ''; this.id = ''; this.hidden = false; this.disabled = false; this.value = '';
+        this._text = '';
+        this.style = { setProperty() {} };
+        const self = this;
+        this.classList = {
+            add(c) { const s = new Set(self.className.split(/\s+/).filter(Boolean)); s.add(c); self.className = [...s].join(' '); },
+            remove(c) { self.className = self.className.split(/\s+/).filter((x) => x && x !== c).join(' '); },
+            contains(c) { return self.className.split(/\s+/).includes(c); },
+        };
+    }
+    get firstChild() { return this.childNodes[0] || null; }
+    get lastChild() { return this.childNodes[this.childNodes.length - 1] || null; }
+    get textContent() { return this.tagName === '#TEXT' ? this._text : this.childNodes.map((c) => c.textContent).join('') || this._text; }
+    set textContent(v) { this.childNodes = []; this._text = v == null ? '' : String(v); }
+    append(...xs) {
+        for (const x of xs) {
+            const n = typeof x === 'string' ? this.ownerDocument.createTextNode(x) : x;
+            if (this._text && this.tagName !== '#TEXT') { const t = this.ownerDocument.createTextNode(this._text); t.parentNode = this; this.childNodes.push(t); this._text = ''; }
+            n.parentNode = this; this.childNodes.push(n);
+        }
+    }
+    setAttribute(k, v) { this.attrs[k] = String(v); }
+    getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+    scrollIntoView() {}
+    focus() { this.ownerDocument.activeElement = this; }
+    // ブラウザと同じく、押したものから親へ順に伝える（重ねた地の「外側を押したら閉じる」を確かめるため）
+    click() { if (this.disabled) return; for (let n = this; n; n = n.parentNode) if (n.onclick) n.onclick({ target: this }); }
+    *walk() { yield this; for (const c of this.childNodes) yield* c.walk(); }
+}
+function makeDocument() {
+    const listeners = {};
+    const doc = {
+        title: '', activeElement: null,
+        createElement: (t) => new FakeNode(t, doc),
+        createTextNode: (t) => { const n = new FakeNode('#text', doc); n._text = String(t); return n; },
+        addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); },
+        dispatchKey(key) { for (const fn of listeners.keydown || []) fn({ key, preventDefault() {} }); },
+        getElementById: (id) => { for (const n of doc.body.walk()) if (n.id === id) return n; return null; },
+        querySelector: (sel) => {
+            const m = sel.match(/^\[data-id="(.+)"\]$/);
+            if (!m) throw new Error('unsupported selector ' + sel);
+            for (const n of doc.body.walk()) if (n.dataset.id === m[1]) return n;
+            return null;
+        },
+    };
+    doc.body = new FakeNode('body', doc);
+    for (const [id, cls, hidden] of [['bar', 'bar'], ['app', 'wrap'], ['viewer', 'viewer', true]]) {
+        const d = new FakeNode('div', doc); d.id = id; d.className = cls; d.hidden = Boolean(hidden); doc.body.append(d);
+    }
+    return doc;
+}
+// ---- 偽の db（docs をメモリに持ち、スナップショットはテストが届ける） ----
+function makeDb(initial = {}) {
+    const store = JSON.parse(JSON.stringify(initial)); const subs = {}; const writes = [];
+    const snap = (v) => ({ exists: v !== undefined, data: () => JSON.parse(JSON.stringify(v)), metadata: { hasPendingWrites: false, fromCache: false } });
+    return {
+        store, writes,
+        api: {
+            doc: (name) => ({
+                set: async (v) => { store[name] = JSON.parse(JSON.stringify(v)); writes.push(store[name]); },
+                onSnapshot: (cb) => { (subs[name] = subs[name] || []).push(cb); },
+            }),
+        },
+        emit(name, v = store[name]) { for (const cb of subs[name] || []) cb(snap(v)); },
+    };
+}
+const tick = () => new Promise((r) => setImmediate(r));
+
+async function openPage(data, db) {
+    const doc = makeDocument(); const timers = [];
+    const window = { matchMedia: () => ({ matches: true }), claude: { use: async () => db.api } };
+    const ctx = {
+        document: doc, window, console, Date, Promise, Object, Array, String, Number, Boolean, Set, Map, JSON, Math, RegExp, isNaN,
+        encodeURIComponent,
+        setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout: (id) => { if (id) timers[id - 1] = null; },
+    };
+    const html = rp.renderReleasePageHtml(TPL, data);
+    // テンプレートのスクリプトは 1 つだけ。正規表現で HTML を切らず、目印の位置で取り出す
+    const open = '<script>';
+    const from = html.indexOf(open);
+    const to = html.indexOf('</script>', from);
+    assert.ok(from >= 0 && to > from, 'template has one <script> block');
+    const script = html.slice(from + open.length, to);
+    vm.runInNewContext(script, ctx);
+    await tick(); await tick();
+    const page = {
+        doc, db,
+        // 保存の時計を進める（scheduleSave の 1.2 秒）
+        async flush() { const fns = timers.splice(0); for (const fn of fns) if (fn) await fn(); await tick(); },
+        card(id) { return [...doc.getElementById('app').walk()].find((n) => n.dataset.testid === 'release-page-point' && n.dataset.id === id); },
+        find(root, pred) { return [...root.walk()].find(pred); },
+        buttons(root, label) { return [...root.walk()].filter((n) => n.tagName === 'BUTTON' && n.textContent === label); },
+        textarea(id) { return page.find(page.card(id), (n) => n.tagName === 'TEXTAREA'); },
+        type(id, v) { const t = page.textarea(id); t.value = v; t.oninput(); },
+    };
+    return page;
+}
+
+function personaData() {
+    return {
+        schema: rp.RELEASE_PAGE_SCHEMA, epic: 10, round: 3, title: 't', personaRound: true, aspects: rc.PERSONA_ASPECTS,
+        points: [{ id: 'R1', title: '例題を動かせる' }, { id: 'R2', title: '行番号' }],
+        decisions: [], answerDoc: 'answers/round-3', shotsDoc: 'shots/round-3',
+    };
+}
+function round1Data() {
+    return { ...personaData(), round: 1, personaRound: false, aspects: [], answerDoc: 'answers/round-1', shotsDoc: null };
+}
+function aspectButton(page, id, key, label) {
+    const row = page.find(page.card(id), (n) => n.dataset.testid === 'release-page-aspect' && n.dataset.aspect === key);
+    return page.buttons(row, label)[0];
+}
+
+test('テンプレート（ペルソナの回）: 3 つの観点に答えても、カードを畳まない。畳むのは「たたむ」だけ', async () => {
+    const db = makeDb(); const page = await openPage(personaData(), db);
+    db.emit('answers/round-3');
+    for (const x of rc.PERSONA_ASPECTS) aspectButton(page, 'R1', x.key, '✅ OK').click();
+    assert.ok(page.textarea('R1'), '判定のあともメモの欄が見えている（開いたまま）');
+    assert.equal(page.buttons(page.card('R1'), 'たたむ').length, 1);
+    page.buttons(page.card('R1'), 'たたむ')[0].click();
+    assert.equal(page.textarea('R1'), undefined, '「たたむ」で畳む');
+    assert.equal(page.buttons(page.card('R1'), '開く').length, 1);
+});
+
+test('テンプレート（1 回目の形）: OK / NG を押してもカードを畳まない', async () => {
+    const db = makeDb(); const page = await openPage(round1Data(), db);
+    db.emit('answers/round-1');
+    page.buttons(page.card('R1'), '✅ OK')[0].click();
+    assert.ok(page.textarea('R1'), 'OK のあとも開いたまま');
+    page.buttons(page.card('R1'), '❌ NG')[0].click();
+    assert.ok(page.textarea('R1'), 'NG に変えても開いたまま');
+});
+
+test('テンプレート: メモを書いてから判定のボタンを押しても、メモが残る（保存とスナップショットのあとも）', async () => {
+    const db = makeDb(); const page = await openPage(personaData(), db);
+    db.emit('answers/round-3');
+    page.type('R1', '保存のボタンが分かりにくい');
+    aspectButton(page, 'R1', 'function', '✅ OK').click();
+    assert.equal(page.textarea('R1').value, '保存のボタンが分かりにくい', 'ボタンのあとの作り直しでも残る');
+    await page.flush();
+    const saved = db.store['answers/round-3'];
+    assert.equal(saved.status, 'draft');
+    assert.deepEqual(saved.results.find((r) => r.id === 'R1'), { id: 'R1', verdict: null, note: '保存のボタンが分かりにくい', aspects: { function: 'ok' } },
+        '判定が決まる前の観点も、メモと途中の判定を下書きに残す');
+    // 保存の前に届いた古いスナップショット（メモの無いもの）が、保存のあとに届いても上書きしない
+    db.emit('answers/round-3', { schema: 1, round: 3, status: 'draft', results: [], decisions: [], comment: '', updatedAt: saved.updatedAt - 1 });
+    db.emit('answers/round-3');
+    aspectButton(page, 'R1', 'safety', '✅ OK').click();
+    assert.equal(page.textarea('R1').value, '保存のボタンが分かりにくい');
+    assert.equal(aspectButton(page, 'R1', 'function', '✅ OK').getAttribute('aria-pressed'), 'true', '押した判定も残る');
+});
+
+test('テンプレート: 人間が触ったあとでも、セッションの AI が写した新しい下書きは読み込み、次の保存で消さない', async () => {
+    const db = makeDb(); const page = await openPage(personaData(), db);
+    db.emit('answers/round-3');
+    page.type('R1', 'ページで書いたメモ');
+    await page.flush();
+    const mine = db.store['answers/round-3'];
+    // 人間がチャットで R2 に答え、AI が R1 のメモも残したまま下書きに写す（.claude/skills/release-check の 3 回目）
+    const ai = JSON.parse(JSON.stringify(mine));
+    ai.results.push({ id: 'R2', verdict: 'ok', note: 'チャットで OK', aspects: { function: 'ok', safety: 'ok', usability: 'ok' } });
+    ai.updatedAt = mine.updatedAt + 1000;
+    db.store['answers/round-3'] = ai; db.emit('answers/round-3');
+    aspectButton(page, 'R1', 'function', '✅ OK').click();
+    await page.flush();
+    const after = db.store['answers/round-3'];
+    assert.deepEqual(after.results.map((r) => [r.id, r.verdict, r.note]), [['R1', null, 'ページで書いたメモ'], ['R2', 'ok', 'チャットで OK']],
+        'AI が写した R2 が、ページの次の保存のあとも残る');
+});
+
+test('テンプレート: 保存したあとに開き直しても、メモが残る（判定が決まる前のものも）', async () => {
+    const db = makeDb(); const page = await openPage(personaData(), db);
+    db.emit('answers/round-3');
+    page.type('R1', '途中のメモ');
+    aspectButton(page, 'R1', 'function', '❌ NG').click();
+    page.type('R2', '判定の前のメモ');
+    await page.flush();
+    const again = await openPage(personaData(), makeDb(db.store));
+    again.db.emit('answers/round-3');
+    // R1 は NG なので開き直すと畳まれている。開くとメモがある
+    again.buttons(again.card('R1'), '開く')[0].click();
+    assert.equal(again.textarea('R1').value, '途中のメモ');
+    assert.equal(again.textarea('R2').value, '判定の前のメモ');
+});
+
+test('テンプレート: 送る答えには、判定のある観点だけを入れる（下書きの途中のものは入れない）', async () => {
+    const db = makeDb(); const page = await openPage(round1Data(), db);
+    db.emit('answers/round-1');
+    page.type('R2', 'まだ判定していない');
+    page.buttons(page.card('R1'), '✅ OK')[0].click();
+    page.buttons(page.card('R2'), '✅ OK')[0].click();
+    page.buttons(page.card('R2'), '✅ OK')[0].click(); // 取り消す
+    assert.equal(page.buttons(page.doc.getElementById('app'), '答えを送る')[0].disabled, true, 'R2 が未回答なので送れない');
+    page.buttons(page.card('R2'), '❌ NG')[0].click();
+    page.buttons(page.doc.getElementById('app'), '答えを送る')[0].click();
+    page.buttons(page.doc.getElementById('app'), '送る（あとで変えられません）')[0].click();
+    await page.flush();
+    const sent = db.writes.find((w) => w.status === 'submitted');
+    assert.deepEqual(sent.results, [{ id: 'R1', verdict: 'ok', note: '' }, { id: 'R2', verdict: 'ng', note: 'まだ判定していない' }]);
+    assert.equal(rc.normalizeReleaseReviewBody(rp.answerToReviewBody(sent, { issue: 10, round: 1 })).ok, true);
+});
+
+test('テンプレート: 画面を押すと、ページの中で大きく出し、左右で送り、Esc・外側・閉じるで閉じる', async () => {
+    const db = makeDb(); const page = await openPage(personaData(), db);
+    db.emit('answers/round-3');
+    db.emit('shots/round-3', { round: 3, points: { R1: { shots: [{ asset: 'a1', caption: '一枚目' }, { asset: 'a2', caption: '二枚目' }, { asset: '../x' }], aiNote: '' } } });
+    const thumbs = [...page.card('R1').walk()].filter((n) => n.dataset.testid === 'release-page-shot');
+    assert.equal(thumbs.length, 2, '決まった文字の id だけを出す');
+    assert.ok(![...page.card('R1').walk()].some((n) => n.tagName === 'A'), '別のタブへのリンクにしない');
+    const viewer = page.doc.getElementById('viewer');
+    assert.equal(viewer.hidden, true);
+    const img = () => page.find(viewer, (n) => n.tagName === 'IMG');
+    thumbs[1].click();
+    assert.equal(viewer.hidden, false);
+    assert.equal(img().src, '/_blob/a2');
+    assert.equal(viewer.getAttribute('role'), 'dialog');
+    page.doc.dispatchKey('ArrowRight');
+    assert.equal(img().src, '/_blob/a1', '最後から先頭へ回る');
+    const nextBtn = () => page.find(viewer, (n) => n.dataset.testid === 'release-page-viewer-next');
+    nextBtn().focus(); nextBtn().click();
+    assert.equal(img().src, '/_blob/a2');
+    assert.equal(page.doc.activeElement.dataset.testid, 'release-page-viewer-next', '「次へ」のあともフォーカスは「次へ」に残る（続けて Enter で送れる）');
+    page.find(viewer, (n) => n.dataset.testid === 'release-page-viewer-prev').click();
+    assert.equal(img().src, '/_blob/a1');
+    page.doc.dispatchKey('Escape');
+    assert.equal(viewer.hidden, true, 'Esc で閉じる');
+    thumbs[0].click();
+    page.find(viewer, (n) => n.tagName === 'FIGURE').click(); // 中を押しても閉じない
+    assert.equal(viewer.hidden, false);
+    viewer.click();
+    assert.equal(viewer.hidden, true, '外側（重ねた地）を押すと閉じる');
+    thumbs[0].click();
+    page.find(viewer, (n) => n.dataset.testid === 'release-page-viewer-close').click();
+    assert.equal(viewer.hidden, true, '閉じるで閉じる');
+    assert.equal(page.doc.body.classList.contains('noscroll'), false);
+});
+
+// ---- 送るボタンが止まる理由（#3909） ----
+function decisionData(decisions, pts = []) {
+    return { ...round1Data(), points: pts, decisions };
+}
+function whyItems(page) {
+    const why = page.doc.getElementById('why');
+    return [...why.walk()].filter((n) => n.tagName === 'LI');
+}
+function decisionNode(page, id) {
+    return [...page.doc.getElementById('app').walk()].find((n) => n.dataset.testid === 'release-page-decision' && n.dataset.id === id);
+}
+
+test('テンプレート: おまかせの群のコメントが空の決定待ちへ、開き直したあとでも送る欄の理由から 1 回で行ける（#3909）', async () => {
+    const data = decisionData([{ id: 'D1', title: 'x', recommendation: 'r', tier: 'any' }, { id: 'D2', title: 'y', recommendation: 'r', tier: 'any' }]);
+    const draft = { schema: 1, round: 1, status: 'draft', results: [], decisions: [{ id: 'D1', title: 'x', choice: 'comment', alternative: '', note: '' }], comment: '', updatedAt: 1 };
+    const page = await openPage(data, makeDb({ 'answers/round-1': draft }));
+    page.db.emit('answers/round-1');
+    assert.equal(page.buttons(page.doc.getElementById('app'), '答えを送る')[0].disabled, true);
+    const items = whyItems(page);
+    assert.equal(items.length, 1);
+    assert.match(items[0].textContent, /D1 のコメントを書いてください/);
+    const jump = page.find(items[0], (n) => n.tagName === 'BUTTON');
+    assert.ok(jump, '理由は押せる');
+    jump.click();
+    const fold = page.find(page.doc.getElementById('app'), (n) => n.tagName === 'DETAILS');
+    assert.equal(fold.open, true, '閉じていた群を開く');
+    const row = decisionNode(page, 'D1');
+    const ta = page.find(row, (n) => n.tagName === 'TEXTAREA');
+    assert.ok(ta, 'メモ欄が出る');
+    assert.equal(page.doc.activeElement, ta, 'メモ欄へフォーカスする');
+    assert.ok(row.classList.contains('need'), '問題のある行に印を付ける');
+    assert.ok(page.find(row, (n) => n.dataset.testid === 'release-page-need' && !n.hidden), '「コメントが必要」の札');
+    // 書くと送れるようになり、札が消える
+    ta.value = 'こう直してほしい'; ta.oninput();
+    assert.equal(whyItems(page).length, 0);
+    assert.equal(decisionNode(page, 'D1').classList.contains('need'), false);
+});
+
+test('テンプレート: comment の答えは、行を開いていなくてもメモ欄を出す（#3909）', async () => {
+    const data = decisionData([{ id: 'D1', title: 'x', recommendation: 'r', tier: 'soon' }]);
+    const draft = { schema: 1, round: 1, status: 'draft', results: [], decisions: [{ id: 'D1', title: 'x', choice: 'comment', alternative: '', note: '' }], comment: '', updatedAt: 1 };
+    const page = await openPage(data, makeDb({ 'answers/round-1': draft }));
+    page.db.emit('answers/round-1');
+    assert.ok(page.find(decisionNode(page, 'D1'), (n) => n.tagName === 'TEXTAREA'));
+});
+
+test('テンプレート: 理由が 2 件以上なら全部並べ、多ければ「ほか N 件」にする（#3909）', async () => {
+    const ds = []; const answered = [];
+    for (let i = 1; i <= 7; i++) { ds.push({ id: 'D' + i, title: 't' + i, recommendation: 'r', tier: 'soon' }); answered.push({ id: 'D' + i, title: 't' + i, choice: 'comment', alternative: '', note: '' }); }
+    const draft = { schema: 1, round: 1, status: 'draft', results: [], decisions: answered.slice(0, 2), comment: '', updatedAt: 1 };
+    const page = await openPage(decisionData(ds, [{ id: 'R1', title: 'p' }]), makeDb({ 'answers/round-1': draft }));
+    page.db.emit('answers/round-1');
+    const two = whyItems(page).map((n) => n.textContent);
+    assert.equal(two.length, 3);
+    assert.match(two[0], /あと 1 件/);
+    assert.match(two[1], /D1 のコメント/);
+    assert.match(two[2], /D2 のコメント/);
+    // 観点の理由から、その観点へ飛べる
+    const scrolled = [];
+    const orig = FakeNode.prototype.scrollIntoView;
+    FakeNode.prototype.scrollIntoView = function () { scrolled.push(this.dataset.id); };
+    try { page.find(whyItems(page)[0], (n) => n.tagName === 'BUTTON').click(); } finally { FakeNode.prototype.scrollIntoView = orig; }
+    assert.deepEqual(scrolled, ['R1'], 'いちばん上の未回答の観点へ動かす');
+    const many = { ...draft, decisions: answered, updatedAt: 2 };
+    const page2 = await openPage(decisionData(ds, [{ id: 'R1', title: 'p' }]), makeDb({ 'answers/round-1': many }));
+    page2.db.emit('answers/round-1');
+    const all = whyItems(page2).map((n) => n.textContent);
+    assert.equal(all.length, 6, '5 件と「ほか N 件」');
+    assert.match(all[5], /ほか 3 件/);
+});
+
+test('テンプレート: 外した AI の判断（hiddenAiDecisions）の数を 1 行で出し、無ければ出さない（#4281）', async () => {
+    const note = (page) => page.find(page.doc.getElementById('app'), (n) => n.dataset.testid === 'release-page-hidden-ai-decisions');
+    const p1 = await openPage({ ...round1Data(), hiddenAiDecisions: 7 }, makeDb());
+    assert.ok(note(p1), '数の行がある');
+    assert.match(note(p1).textContent, /7 件/);
+    const p2 = await openPage(round1Data(), makeDb());
+    assert.equal(note(p2), undefined);
+});
+
+test('テンプレート: 観点・決定待ちの本文の #N と PR #N を GitHub へのリンクにする（#4485）', async () => {
+    const data = {
+        ...round1Data(), repoUrl: 'https://github.com/o/r',
+        points: [{ id: 'R1', title: '#12 の画面', rest: 'PR #34 で直した。色 #fff はそのまま' }],
+        decisions: [{ id: 'D1', kind: 'question', title: '#56 の案', recommendation: 'PR #78 のとおり', tier: 'now' }],
+    };
+    const page = await openPage(data, makeDb());
+    const links = [...page.doc.getElementById('app').walk()].filter((n) => n.tagName === 'A')
+        .map((a) => [a.textContent, a.href, a.target, a.rel]);
+    for (const [text, href] of [['#12', 'issues/12'], ['PR #34', 'pull/34'], ['#56', 'issues/56'], ['PR #78', 'pull/78']]) {
+        assert.ok(links.some((l) => l[0] === text && l[1] === `https://github.com/o/r/${href}` && l[2] === '_blank' && l[3] === 'noopener'), `${text}: ${JSON.stringify(links)}`);
+    }
+    assert.ok(!links.some((l) => l[0].includes('#fff')));
+});
+
+// ---- 前の人間の回の答えを引き継ぐ・解決済みの観点を分ける（#4564） ----
+function carriedData() {
+    return {
+        ...round1Data(), round: 3, answerDoc: 'answers/round-3', previousRound: 2,
+        points: [
+            { id: 'R1', title: '例題を動かせる', carriedFrom: 2, resolved: true },
+            { id: 'R2', title: '直しが効いた', carriedFrom: null, resolved: false },
+        ],
+        decisions: [
+            { id: 'D1', title: '添字の始まり', recommendation: '0 から', tier: 'now', answeredRound: 2, isNew: false },
+            { id: 'D2', title: 'あとから増えた問い', recommendation: 'A', tier: 'now', answeredRound: null, isNew: true },
+        ],
+        prefill: {
+            results: { R1: { verdict: 'ok', note: 'round 2 で OK・引き継ぎ', resolved: true } },
+            decisions: { D1: { choice: 'comment', alternative: '', note: '0 からでよいが説明を足す' } },
+        },
+    };
+}
+const textOf = (n) => (n ? n.textContent : '');
+
+test('テンプレート: 前の round で答えた決定待ちは答え済みの値で埋まり、「答え済み」と「新しい」の札で分ける（#4564）', async () => {
+    const db = makeDb(); const page = await openPage(carriedData(), db);
+    db.emit('answers/round-3');
+    const app = page.doc.getElementById('app');
+    const d1 = [...app.walk()].find((n) => n.dataset.testid === 'release-page-decision' && n.dataset.id === 'D1');
+    const d2 = [...app.walk()].find((n) => n.dataset.testid === 'release-page-decision' && n.dataset.id === 'D2');
+    assert.match(textOf(d1), /round 2 で答え済み/);
+    assert.doesNotMatch(textOf(d1), /新しい/);
+    assert.match(textOf(d2), /新しい/);
+    page.buttons(d2, '👍 推奨でよい')[0].click();
+    page.buttons(page.card('R2'), '✅ OK')[0].click();
+    page.buttons(app, '答えを送る')[0].click();
+    page.buttons(page.doc.getElementById('app'), '送る（あとで変えられません）')[0].click();
+    await page.flush();
+    const sent = db.writes.find((w) => w.status === 'submitted');
+    assert.deepEqual(sent.decisions.map((x) => [x.id, x.choice, x.note]), [['D1', 'comment', '0 からでよいが説明を足す'], ['D2', 'recommended', '']]);
+    const r1 = sent.results.find((r) => r.id === 'R1');
+    assert.equal(r1.resolved, true, '解決済みの印も引き継いで送る');
+    assert.equal(rc.normalizeReleaseReviewBody(rp.answerToReviewBody(sent, { issue: 10, round: 3 })).ok, true);
+});
+
+test('テンプレート: 送る答えに、その回に出ていた決定待ちの題を全部入れる（答えていないものも・#4569）', async () => {
+    // D2 は「どちらでもよい」の段（答えなくても送れる）
+    const data = carriedData(); data.decisions[1].tier = 'any';
+    const db = makeDb(); const page = await openPage(data, db);
+    db.emit('answers/round-3');
+    const app = page.doc.getElementById('app');
+    page.buttons(page.card('R2'), '✅ OK')[0].click();
+    page.buttons(app, '答えを送る')[0].click();
+    page.buttons(page.doc.getElementById('app'), '送る（あとで変えられません）')[0].click();
+    await page.flush();
+    const sent = db.writes.find((w) => w.status === 'submitted');
+    assert.deepEqual(sent.decisions.map((x) => x.id), ['D1'], 'D2 には答えていない');
+    assert.deepEqual(sent.shownDecisions, ['添字の始まり', 'あとから増えた問い']);
+    const n = rc.normalizeReleaseReviewBody(rp.answerToReviewBody(sent, { issue: 10, round: 3 }));
+    assert.deepEqual(n.shownDecisions, ['添字の始まり', 'あとから増えた問い']);
+});
+
+test('テンプレート: 引き継いだ観点は「引き継ぎ・解決済み」の欄に畳み、確かめる観点と分ける（#4564）', async () => {
+    const db = makeDb(); const page = await openPage(carriedData(), db);
+    db.emit('answers/round-3');
+    const app = page.doc.getElementById('app');
+    const carried = [...app.walk()].find((n) => n.dataset.testid === 'release-page-carried');
+    assert.ok(carried, '引き継ぎの欄がある');
+    assert.equal(carried.tagName, 'DETAILS');
+    assert.equal(carried.open, false, '初めは畳んである');
+    assert.ok([...carried.walk()].some((n) => n.dataset.id === 'R1'), 'R1 は引き継ぎの欄');
+    assert.ok(![...carried.walk()].some((n) => n.dataset.id === 'R2'), 'R2 は確かめる観点');
+    assert.match(textOf(page.card('R1')), /解決済み/);
+});
+
+test('テンプレート: OK の観点は「解決済み・次から聞かない」にでき、NG にすると外れる（#4564）', async () => {
+    const db = makeDb(); const page = await openPage(round1Data(), db);
+    db.emit('answers/round-1');
+    page.buttons(page.card('R1'), '✅ OK')[0].click();
+    assert.equal(page.buttons(page.card('R2'), '🗂 解決済みにする（次から聞かない）').length, 0, 'OK でない観点には出さない');
+    page.buttons(page.card('R1'), '🗂 解決済みにする（次から聞かない）')[0].click();
+    assert.equal(page.buttons(page.card('R1'), '🗂 解決済み（次から聞かない）・外す').length, 1);
+    page.buttons(page.card('R2'), '✅ OK')[0].click();
+    page.buttons(page.card('R2'), '🗂 解決済みにする（次から聞かない）')[0].click();
+    page.buttons(page.card('R2'), '❌ NG')[0].click();
+    page.buttons(page.doc.getElementById('app'), '答えを送る')[0].click();
+    page.buttons(page.doc.getElementById('app'), '送る（あとで変えられません）')[0].click();
+    await page.flush();
+    const sent = db.writes.find((w) => w.status === 'submitted');
+    assert.deepEqual(sent.results, [{ id: 'R1', verdict: 'ok', note: '', resolved: true }, { id: 'R2', verdict: 'ng', note: '' }]);
+    assert.equal(rc.normalizeReleaseReviewBody(rp.answerToReviewBody(sent, { issue: 10, round: 1 })).ok, true);
+});

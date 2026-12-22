@@ -1,4 +1,5 @@
 @import '../../css/colors.css';
+@import '../../css/smalruby-z-index.css';
 
 /*
     「先にじゅんびチェックをする？」。画面の真ん中の少し上に出す。ヒントの吹き出し（490）と課題バー（491）より上
@@ -9,7 +10,7 @@
     top: 30%;
     left: 50%;
     transform: translate(-50%, -50%);
-    z-index: 495;
+    z-index: $z-index-lesson-readiness-offer;
     box-sizing: border-box;
     width: min(26rem, calc(100vw - 2rem));
     padding: 1rem 1.25rem;

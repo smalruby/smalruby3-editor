@@ -79,6 +79,32 @@ describe('RubyToBlocksConverterHOC', () => {
         expect(vm.setEditingTarget).not.toHaveBeenCalled();
     });
 
+    // Issue #3512: autosave converts the Ruby too, but must not open a tab or show an alert.
+    describe('silent (autosave)', () => {
+        test('stops quietly when the Japanese program has lines with an error', async () => {
+            const { store, targetCodeToBlocksProp } = renderHOC({ dnclMode: true, japaneseEditError: true });
+            const converter = await targetCodeToBlocksProp(null, { silent: true });
+            expect(converter.result).toBe(false);
+            expect(vm.setEditingTarget).not.toHaveBeenCalled();
+            expect(store.getActions()).toEqual([]);
+        });
+
+        test('stops quietly when the Ruby has an error', async () => {
+            targetCodeToBlocks.mockResolvedValueOnce({ result: false, errors: [{ row: 1 }], apply: jest.fn() });
+            const { store, targetCodeToBlocksProp } = renderHOC(
+                { dnclMode: false },
+                { modified: true, target, code: 'move(' },
+            );
+            const converter = await targetCodeToBlocksProp(null, { silent: true });
+            expect(converter.result).toBe(false);
+            expect(vm.setEditingTarget).not.toHaveBeenCalled();
+            expect(store.getActions()).toEqual([]);
+            // 次の呼び出しは待たずに変換する
+            targetCodeToBlocks.mockResolvedValueOnce({ result: true, errors: [], apply: jest.fn() });
+            expect((await targetCodeToBlocksProp(null)).result).toBe(true);
+        });
+    });
+
     // Issue #3042: the lessons count "edited in the Ruby tab and run". Applying the edited Ruby
     // tells the runtime, so that the goal monitor sees the scripts run after it.
     describe('tells the runtime that the edited Ruby became blocks', () => {
@@ -108,6 +134,53 @@ describe('RubyToBlocksConverterHOC', () => {
             const converter = await targetCodeToBlocksProp(null);
             await converter.apply();
             expect(vm.runtime.emit).not.toHaveBeenCalled();
+        });
+    });
+
+    // A command of the Ruby tab that the Japanese cannot write keeps the Japanese tab from being pressed
+    // for a while (lib/japanese-tab-lock.js).
+    describe('writes the time the Japanese tab became unusable', () => {
+        const modifiedRuby = { modified: true, target, code: 'x = 3' };
+        const UNUSABLE_AT_KEY = 'smalruby:japaneseUnusableAt';
+        const convertedTo = (blocks) => {
+            const apply = jest.fn(() => Promise.resolve());
+            targetCodeToBlocks.mockResolvedValue({ result: true, errors: [], apply, blocks });
+        };
+        const setX = {
+            a: { opcode: 'motion_setx', shadow: false },
+            b: { opcode: 'math_number', shadow: true },
+        };
+
+        beforeEach(() => {
+            window.localStorage.removeItem(UNUSABLE_AT_KEY);
+        });
+
+        test('after the Ruby with a block the Japanese cannot write was applied', async () => {
+            convertedTo(setX);
+            const { targetCodeToBlocksProp } = renderHOC({ dnclMode: false }, modifiedRuby);
+            const converter = await targetCodeToBlocksProp(null);
+            expect(window.localStorage.getItem(UNUSABLE_AT_KEY)).toBeNull();
+            await converter.apply();
+            expect(Number(window.localStorage.getItem(UNUSABLE_AT_KEY))).toBeGreaterThan(0);
+        });
+
+        test('not when every block can be written in Japanese', async () => {
+            convertedTo({
+                a: { opcode: 'data_setvariableto', shadow: false },
+                b: { opcode: 'text', shadow: true },
+            });
+            const { targetCodeToBlocksProp } = renderHOC({ dnclMode: false }, modifiedRuby);
+            const converter = await targetCodeToBlocksProp(null);
+            await converter.apply();
+            expect(window.localStorage.getItem(UNUSABLE_AT_KEY)).toBeNull();
+        });
+
+        test('not for the Japanese program', async () => {
+            convertedTo(setX);
+            const { targetCodeToBlocksProp } = renderHOC({ dnclMode: true, japaneseEditError: false }, modifiedRuby);
+            const converter = await targetCodeToBlocksProp(null);
+            await converter.apply();
+            expect(window.localStorage.getItem(UNUSABLE_AT_KEY)).toBeNull();
         });
     });
 

@@ -3,6 +3,7 @@ import {
     defaultSmalrubyConsoleAction,
     hideDefaultSmalrubyConsoleForKoshien,
     hideSmalrubyConsole,
+    hideSmalrubyConsoleOfUntouchedVisit,
     loadSmalrubyConsoleExtension,
     shouldLoadSmalrubyConsoleExtension,
     shouldShowSmalrubyConsoleByDefault,
@@ -16,10 +17,12 @@ import {
     RUBY_TAB_INDEX,
     SOUNDS_TAB_INDEX,
 } from '../../../src/reducers/editor-tab';
-import {
+import smalrubyConsoleReducer, {
     hideDefaultSmalrubyConsole,
     resetSmalrubyConsole,
     showSmalrubyConsoleByDefault,
+    smalrubyConsoleInitialState,
+    toggleSmalrubyConsole,
 } from '../../../src/reducers/smalruby-console';
 
 describe('showSmalrubyConsole', () => {
@@ -178,6 +181,40 @@ describe('hideSmalrubyConsole', () => {
         hideSmalrubyConsole(dispatch, { keepHiddenByUser: true });
         expect(dispatch).toHaveBeenCalledWith(resetSmalrubyConsole({ keepHiddenByUser: true }));
         expect(dispatch.mock.calls[0][0]).toMatchObject({ keepHiddenByUser: true });
+    });
+});
+
+// The Japanese tab left without making anything (docs/design-system/textbook-layout.md) gives the usual mode back.
+// With the koshien practice game, the console the person showed or closed is kept (docs/design-system/code-tab.md).
+describe('hideSmalrubyConsoleOfUntouchedVisit', () => {
+    const leave = (state, options) => {
+        let next = state;
+        hideSmalrubyConsoleOfUntouchedVisit((action) => {
+            next = smalrubyConsoleReducer(next, action);
+        }, options);
+        return next;
+    };
+    const reduce = (...actions) => actions.reduce(smalrubyConsoleReducer, smalrubyConsoleInitialState);
+    const openedByPerson = () => reduce(toggleSmalrubyConsole(), showSmalrubyConsoleByDefault());
+    const closedByPerson = () => reduce(showSmalrubyConsoleByDefault(), toggleSmalrubyConsole());
+
+    test('hides the console and forgets what the person did, without the practice game', () => {
+        expect(leave(openedByPerson())).toMatchObject({ visible: false, hiddenByUser: false });
+        expect(leave(closedByPerson())).toMatchObject({ visible: false, hiddenByUser: false });
+    });
+
+    test('hides the console the Japanese tab showed, with the practice game', () => {
+        const state = leave(reduce(showSmalrubyConsoleByDefault()), { koshienGame: true });
+        expect(state).toMatchObject({ visible: false, hiddenByUser: false });
+    });
+
+    test('keeps the console the person opened with `>_`, with the practice game (#3741)', () => {
+        expect(leave(openedByPerson(), { koshienGame: true }).visible).toBe(true);
+    });
+
+    test('keeps the console the person closed closed in the next Japanese tab, with the practice game (#4435)', () => {
+        const state = leave(closedByPerson(), { koshienGame: true });
+        expect(smalrubyConsoleReducer(state, showSmalrubyConsoleByDefault()).visible).toBe(false);
     });
 });
 

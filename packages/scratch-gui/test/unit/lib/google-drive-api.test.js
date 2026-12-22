@@ -316,6 +316,53 @@ describe('GoogleDriveAPI', () => {
         });
     });
 
+    describe('closeFolderPicker (#3779)', () => {
+        let built;
+        let mockTokenClient;
+        beforeEach(async () => {
+            built = { setVisible: jest.fn(), dispose: jest.fn() };
+            mockGoogle.picker.PickerBuilder().build.mockReturnValue(built);
+            mockTokenClient = {
+                callback: null,
+                requestAccessToken: jest.fn((options) => {
+                    mockTokenClient.callback({ access_token: 'tok', state: options.state });
+                }),
+            };
+            mockGoogle.accounts.oauth2.initTokenClient.mockReturnValue(mockTokenClient);
+            await GoogleDriveAPI.initialize();
+        });
+
+        test('hides and disposes the open folder picker', async () => {
+            await GoogleDriveAPI.showFolderPicker(jest.fn(), 'ja', 'title');
+            expect(built.setVisible).toHaveBeenCalledWith(true);
+            GoogleDriveAPI.closeFolderPicker();
+            expect(built.setVisible).toHaveBeenLastCalledWith(false);
+            expect(built.dispose).toHaveBeenCalledTimes(1);
+        });
+
+        test('does not pass a later pick to the closed dialog', async () => {
+            const callback = jest.fn();
+            await GoogleDriveAPI.showFolderPicker(callback, 'ja', 'title');
+            GoogleDriveAPI.closeFolderPicker();
+            GoogleDriveAPI.handleFolderPickerResponse({ action: 'picked', documents: [{ id: 'f', name: '2026' }] });
+            expect(callback).not.toHaveBeenCalled();
+        });
+
+        test('does not show a folder picker that was closed while waiting for the token', async () => {
+            mockTokenClient.requestAccessToken = jest.fn((options) => {
+                GoogleDriveAPI.closeFolderPicker();
+                mockTokenClient.callback({ access_token: 'tok2', state: options.state });
+            });
+            GoogleDriveAPI.accessToken = null;
+            await GoogleDriveAPI.showFolderPicker(jest.fn(), 'ja', 'title');
+            expect(built.setVisible).not.toHaveBeenCalledWith(true);
+        });
+
+        test('does nothing when no folder picker is open', () => {
+            expect(() => GoogleDriveAPI.closeFolderPicker()).not.toThrow();
+        });
+    });
+
     describe('isConfigured (static method)', () => {
         test('GoogleDriveAPI module exports a singleton with isConfigured as static class method', () => {
             // The module exports a singleton instance. The static method is on GoogleDriveAPI.constructor
