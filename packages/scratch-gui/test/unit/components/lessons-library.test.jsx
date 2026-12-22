@@ -518,8 +518,13 @@ describe('LessonsLibrary', () => {
         // コースの見出し 500・レッスン 620（あいだに関連する教材の行）。表の上端は 100（#4610）
         const rect = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
             let top = 100;
+            const lessonTestId = `lessons-library-lesson-${LESSON.id}`;
             if (this.hasAttribute('data-course-header')) top = 500;
-            else if (this.getAttribute('data-testid') === `lessons-library-lesson-${LESSON.id}`) top = 620;
+            else if (this.getAttribute('data-testid') === lessonTestId) top = 620;
+            // レッスンの見出し（囲みの余白 8px の下）
+            else if (this.tagName === 'H3' && this.parentElement.getAttribute('data-testid') === lessonTestId) {
+                top = 628;
+            }
             return { top, bottom: top + 40, left: 0, right: 0, width: 0, height: 40, x: 0, y: top };
         });
         const clientHeight = jest.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);

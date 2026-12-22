@@ -155,7 +155,7 @@ export const FOCUSED_LESSON_MARGIN = 8;
  * @param {object} metrics - 寸法（px）。上端はどれも、スクロールする領域の中身の上端から。
  * @param {number} metrics.headerTop - コースの見出しの上端。
  * @param {number} metrics.lessonTop - レッスンの上端。
- * @param {number} metrics.lessonHeadingHeight - レッスンの見出しの高さ。
+ * @param {number} metrics.lessonHeadingHeight - レッスンの上端から、その見出しの下端までの高さ（囲みの余白を含む）。
  * @param {number} metrics.viewportHeight - スクロールする領域の見えている高さ。
  * @param {number} metrics.scrollHeight - スクロールする領域の中身の高さ。
  * @returns {number} scrollTop。

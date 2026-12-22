@@ -283,11 +283,13 @@ const scrollToFocusedLesson = (section) => {
         return;
     }
     const base = content.getBoundingClientRect().top - content.scrollTop;
+    const sectionTop = section.getBoundingClientRect().top;
     const heading = section.querySelector('h3');
     content.scrollTop = focusedLessonScrollTop({
         headerTop: header.getBoundingClientRect().top - base,
-        lessonTop: section.getBoundingClientRect().top - base,
-        lessonHeadingHeight: heading ? heading.getBoundingClientRect().height : 0,
+        lessonTop: sectionTop - base,
+        // 囲み（.lesson-focused）の上の余白も入れて、レッスンの上端から見出しの下端まで
+        lessonHeadingHeight: heading ? Math.max(0, heading.getBoundingClientRect().bottom - sectionTop) : 0,
         viewportHeight: content.clientHeight,
         scrollHeight: content.scrollHeight,
     });
@@ -1046,7 +1048,7 @@ const LessonsLibrary = ({
     }, []);
 
     // 開き直したとき（#3386）: いまのカードを表の上から 1/3 に合わせる。「次のチャレンジ」などで見せるレッスンがあれば
-    // そちら（レッスンの見出しを上の端）が先。開いたときに 1 度だけ（開くたびにこのコンポーネントが作られる）
+    // そちら（コースの見出しが上の端に見える位置・scrollToFocusedLesson）が先。開いたときに 1 度だけ（開くたびにこのコンポーネントが作られる）
     // モーダル（react-modal）は中身をあとから描くので、カードの側（ChallengeCard の effect）から呼ぶ
     const [pulse, setPulse] = useState(true);
     const handlePulseEnd = useCallback(() => setPulse(false), []);
