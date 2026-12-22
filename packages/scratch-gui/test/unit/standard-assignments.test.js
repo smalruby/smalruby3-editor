@@ -27,6 +27,10 @@ const KINDS = ['worksheet', 'rubric', 'map', 'script', 'lesson-plan'];
 const TEACHER_PAGE = 'teacher/index.html';
 const readPage = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const hrefs = (html) => [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
+// 1 行に詰めた CSS から、セレクターの最初の規則の中身を取り出す（無ければ空の文字列）
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const cssRule = (css, selector) =>
+    (css.match(new RegExp(`(?:^|[{}\\n])${escapeRegExp(selector)}\\{([^}]*)\\}`)) || [])[1] || '';
 
 const index = readJson('index.json');
 const site = readJson('src', 'pages', 'site.json');
@@ -501,9 +505,7 @@ describe('standard assignments (assignments/)', () => {
             units.forEach((u) => {
                 const html = readPage(u.name, TEACHER_PAGE);
                 const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
-                const rule = (selector, css = style) =>
-                    (css.match(new RegExp(`(?:^|[{}\\n])${selector.replace(/\./g, '\\.')}\\{([^}]*)\\}`)) || [])[1] ||
-                    '';
+                const rule = (selector, css = style) => cssRule(css, selector);
                 // 狭い幅では、時間ごとの資料の表を行ごとに積む（時間と題の下に、生徒用・先生用のリンクを並べる）。
                 // リンクの名前の長さで列が広がらず、題の列が 1 文字ずつに潰れない。PC の幅は表のまま
                 const start = style.indexOf('@media (max-width:620px){#times');
@@ -531,11 +533,11 @@ describe('standard assignments (assignments/)', () => {
             ];
             pages.forEach((p) => {
                 const style = readPage(...p).match(/<style>([\s\S]*?)<\/style>/)[1];
-                const rule = (selector, css = style) =>
-                    (css.match(new RegExp(`(?:^|[{}\\n])${selector.replace(/\./g, '\\.')}\\{([^}]*)\\}`)) || [])[1] ||
-                    '';
+                const rule = (selector, css = style) => cssRule(css, selector);
                 // 添え書きもボタンも、折り返すときに最後の行を 1 文字だけ（「す。」）にしない（.lesson から受けつぐ）
                 expect(rule('.lesson')).toContain('text-wrap:pretty');
+                // 「レッスンですぐ試す」の見出しの下の添え書きは .lesson の外にあるので、別に付ける
+                expect(rule('.try .lbl')).toContain('text-wrap:pretty');
                 // 単元カードの添え書き: 右の余白を取らない（375px で 1 行に収まる）
                 expect(rule('.card-foot .lesson .lbl')).toContain('padding:0 0 4px .625rem');
                 // 入口のレッスンのボタン: 狭い幅では折り返す（320px で横にはみ出さない）。ほかのボタンは nowrap のまま
@@ -544,6 +546,12 @@ describe('standard assignments (assignments/)', () => {
                 const narrow = style.slice(start);
                 expect(rule('.actions .lesson .btn', narrow)).toContain('white-space:normal');
                 expect(rule('.btn')).toContain('white-space:nowrap');
+            });
+            // 小学校・中学校のページの添え書きは、上の規則が当たる場所（.try の中の .lbl）にある
+            ['es', 'jhs'].forEach((type) => {
+                expect(readPage(type, 'index.html')).toMatch(
+                    /<section class="try" id="lessons"><h2>[^<]*<\/h2>\n<p class="lbl">/,
+                );
             });
             // 生徒向けの単元の入口の添え書きも同じ
             units.forEach((u) => {
