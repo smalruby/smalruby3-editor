@@ -495,6 +495,7 @@ src/lib/*
 !src/lib/url-parser.js
 !src/lib/use-display-mode.js
 !src/lib/use-extension-loaded.js
+!src/lib/use-is-mobile-gui.js
 !src/lib/use-is-narrow-screen.js
 !src/lib/version-checker.js
 !src/lib/build-info.js
@@ -676,6 +677,7 @@ test/unit/components/*
 !test/unit/components/classroom-toast.test.jsx
 !test/unit/components/classroom-session-expired-alert.test.jsx
 !test/unit/components/board-menu.test.jsx
+!test/unit/components/teacher-assignment-board-row-marks.test.jsx
 !test/unit/components/use-escape-to-close.test.jsx
 !test/unit/components/action-menu.test.jsx
 !test/unit/components/ask-ai.test.jsx
@@ -1043,6 +1045,7 @@ test/unit/lib/*
 !test/unit/lib/responsive-gui-teacher-modal.test.jsx
 !test/unit/lib/responsive-gui.test.jsx
 !test/unit/lib/use-display-mode.test.js
+!test/unit/lib/use-is-mobile-gui.test.js
 !test/unit/lib/use-is-narrow-screen.test.js
 !test/unit/lib/module-sync.test.js
 !test/unit/lib/prism-parser.test.js

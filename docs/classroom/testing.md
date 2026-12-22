@@ -194,7 +194,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `class-assignments-notice` / `class-assignments-kick-pending` / `class-assignments-error` | div | 1 行のお知らせ（席が無い・依頼が受理されなかった）・依頼中・エラー |
 | `class-assignments-expired` | div | いまの課題の保存期限が切れたことを知らせる 1 行（応答の `currentExpired`。「いまの課題「〜」は保存期限が過ぎました。ほかの課題を選んでください。」） |
 | `class-assignment-switch-confirm` | div | 移る前の確認 |
-| `class-assignment-switch-confirm-body` | p | 移る前の確認の説明。いまの課題が未提出なら「まだ提出していません」、提出済み・返却済みなら「提出したあとに変えたところをまだ提出していません」、保存期限が切れていれば「提出できません。…［ファイル］→［コンピューターに保存する］で保存してください」 |
+| `class-assignment-switch-confirm-body` | p | 移る前の確認の説明。いまの課題が未提出なら「まだ提出していません」、提出済み・返却済みなら「提出したあとに変えたところをまだ提出していません」、保存期限が切れていれば「提出できません。…［ファイル］→［コンピューターに保存する］で保存してください」（スマホの画面では［ファイル］→［名前をつけて保存...］） |
 | `class-assignment-switch-cancel` / `class-assignment-switch-without-submit` / `class-assignment-submit-then-switch` | button | ［やめる］［提出しないで移る］［提出してから移る］ |
 | `class-assignment-switch-move` | button | いまの課題の保存期限が切れているときの主ボタン［移る］（［提出しないで移る］［提出してから移る］の代わり） |
 | `classroom-open-class-assignments` | button | 小さなリンク「課題の一覧」。おかえりなさい・参加完了・ストリーム・参加した直後と移った直後の課題パネルの、主ボタンの下の導線の行の左 |
@@ -565,6 +565,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-standard-error` | p | 標準課題を読み込めなかった |
 | `classroom-standard-success` | div | 作ったあとの成功のアラート（授業の一覧） |
 | `classroom-board-standard-mark-{classroomId}` | span | 課題の行の「📘 第 N 時」（標準課題から作った課題で、同じ単元の番号が 2 種類以上あるときだけ） |
+| `classroom-board-name-{classroomId}` | span | 課題の行の名前（切れたときは `title` に全文） |
 | `classroom-board-current-mark-{classroomId}` | span | 課題の行の「いまの課題」（📌 が無いとき、生徒の一覧の帯に出るいまの課題の行だけ） |
 | `classroom-board-section-standard-{topic}` | span | トピックの見出しの「📘 標準課題から」（課題が全部標準課題から作ったものなら） |
 | `classroom-standard-new-version` | div | 課題の［説明］の、標準課題の新しい版の知らせ（#3037。新しい版があるときだけ） |
