@@ -75,7 +75,7 @@ import {
     joinErrorTitle as formatJoinErrorTitle,
     logSessionCleared,
     switchSeatErrorTitle,
-    switchSeatLookupError,
+    studentLookupError,
     translateStudentError,
     urlJoinKeptError,
     switchSeatNoJoinCodeError,
@@ -413,7 +413,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 return true;
             } catch (err) {
                 if (options && options.fromForm) track(GA.JOIN_CODE, { result: joinCodeResult(err) });
-                showError(translateStudentError(intl, err, 'join'), joinErrorTitle());
+                showError(studentLookupError(intl, err), joinErrorTitle());
                 return false;
             } finally {
                 setIsLoading(false);
@@ -1360,7 +1360,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             try {
                 data = await classroomAPI.lookupClassroom(joinCode);
             } catch (err) {
-                showError(switchSeatLookupError(intl, err), switchSeatTitle());
+                showError(studentLookupError(intl, err), switchSeatTitle());
                 return;
             }
             let seatFreed = true;
@@ -1437,19 +1437,16 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         }
         if (leaveSessionToken !== sessionTokenRef.current) return;
         if (lookupError && !isJoinCodeRejectedError(lookupError)) {
-            // The server was not reached, or could not answer (5xx, 429 out of retries): that says
-            // nothing about the URL's code, and the leave would not reach the server either, so
-            // the seat would stay taken (#3936). Stay in the class the student is in: back to its
-            // welcome back screen with the error. The URL's code is dropped, not kept as the
-            // session's join code (it is not the assignment the student is in).
+            // The server was not reached, or could not answer (5xx, 429 out of retries, and a 401 /
+            // 410, as the lookup needs no session, #4631): that says nothing about the URL's code,
+            // and the leave would not reach the server either, so the seat would stay taken (#3936).
+            // Stay in the class the student is in: back to its welcome back screen with the error.
+            // The URL's code is dropped, not kept as the session's join code (it is not the
+            // assignment the student is in).
             // Says that the student stays in the assignment they are in (#4145).
             setPhase('student-status');
             showError(
-                urlJoinKeptError(
-                    intl,
-                    translateStudentError(intl, lookupError, 'join'),
-                    classroomState.assignmentName || null,
-                ),
+                urlJoinKeptError(intl, studentLookupError(intl, lookupError), classroomState.assignmentName || null),
                 joinErrorTitle(),
             );
             return;
@@ -1480,7 +1477,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         });
         dispatch(clearClassroomSession());
         if (lookupError) {
-            showError(translateStudentError(intl, lookupError, 'join'), joinErrorTitle());
+            showError(studentLookupError(intl, lookupError), joinErrorTitle());
         } else {
             showSeatSelection(code, data);
         }

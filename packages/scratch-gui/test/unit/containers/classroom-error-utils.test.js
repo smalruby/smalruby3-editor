@@ -3,6 +3,7 @@ import translateError, {
     isSessionDeadError,
     isJoinCodeRejectedError,
     joinErrorTitle,
+    studentLookupError,
     translateStudentError,
     urlJoinKeptError,
 } from '../../../src/containers/classroom-error-utils.js';
@@ -261,7 +262,9 @@ describe('isJoinCodeRejectedError', () => {
         ['404 no assignment has the code', httpError(404, 'Invalid join code'), true],
         ['404 the assignment has ended', httpError(404, 'This classroom is no longer active'), true],
         ['400 the code is malformed', httpError(400, 'Invalid join code format'), true],
-        ['410 gone', httpError(410), true],
+        // The lookup needs no session: a 401 / 410 is the server's problem, not an answer about the code (#4631).
+        ['401', httpError(401, 'Invalid or expired session'), false],
+        ['410 gone', httpError(410), false],
         ['the server is not reachable', networkError(), false],
         ['500', httpError(500), false],
         ['502', httpError(502), false],
@@ -405,6 +408,33 @@ describe('upload failures (#4366)', () => {
         expect(msg).not.toContain('Failed to fetch');
         expect(msg).not.toContain('bucket.s3.amazonaws.com');
         expect(msg).toContain('teacher');
+    });
+});
+
+// The lookup needs no session (#4367, #4631): its 401 / 410 says the server had a problem, on every
+// way of joining, instead of「the session has expired」or the server's English sentence.
+describe('studentLookupError (#4631)', () => {
+    const httpError = (status, message) => Object.assign(new Error(message), { status });
+    const SERVER_PROBLEM = 'Something went wrong on the server. Please wait a moment and try again.';
+
+    test.each([
+        ['401', httpError(401, 'Invalid or expired session')],
+        ['410', httpError(410, 'You were removed from this classroom')],
+        [
+            '410 kicked',
+            Object.assign(httpError(410, 'You were removed from this classroom'), { body: { reason: 'kicked' } }),
+        ],
+    ])('%s → the general sentence of a server problem', (_label, err) => {
+        expect(studentLookupError(intlMock, err)).toBe(SERVER_PROBLEM);
+    });
+
+    test('keeps the sentences of joining for an assignment that has ended and an unknown code', () => {
+        expect(studentLookupError(intlMock, httpError(404, 'This classroom is no longer active'))).toMatch(
+            /This assignment has ended/,
+        );
+        expect(studentLookupError(intlMock, httpError(404, 'Invalid join code'))).toMatch(
+            /No assignment has this join code/,
+        );
     });
 });
 
