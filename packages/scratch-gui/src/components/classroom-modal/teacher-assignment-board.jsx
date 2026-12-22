@@ -656,12 +656,19 @@ const AssignmentRow = ({
                     type="button"
                     onClick={handleToggle}
                 >
-                    <span className={styles.boardRowName}>{classroom.assignmentName || classroom.className}</span>
+                    {/* 札が並ぶと名前は縮んで切れるので、全文を title で出す（#4627）。 */}
+                    <span
+                        className={styles.boardRowName}
+                        data-testid={`classroom-board-name-${id}`}
+                        title={classroom.assignmentName || classroom.className}
+                    >
+                        {classroom.assignmentName || classroom.className}
+                    </span>
                     {/* いまの課題の印 (#4364): 📌 が無いとき、生徒の一覧の帯に出る課題（R5: 文字のラベル）。
                         今日の授業日の課題が無い日も、どの行がいまの課題かが分かる。 */}
                     {isCurrent ? (
                         <span
-                            className={styles.boardRowStandardMark}
+                            className={styles.boardRowCurrentMark}
                             data-testid={`classroom-board-current-mark-${id}`}
                         >
                             <FormattedMessage
@@ -709,10 +716,11 @@ const AssignmentRow = ({
                             />
                         </span>
                     ) : null}
+                    {/* 数の札は右端のすぐ前。幅が足りないときは名前より先に札を丸ごと隠す（#4627）。 */}
+                    <RowCountTags classroom={classroom} data={loaded ? summary.data : null} nowCount={nowCount} />
                     {/* Trailing items stay at the right end whether or not the red
                         mark is shown, so the lesson date does not jump between rows. */}
                     <span className={styles.boardRowTrailing}>
-                        <RowCountTags classroom={classroom} data={loaded ? summary.data : null} nowCount={nowCount} />
                         {urgent ? (
                             // R5: the mark carries a visible label, not only a tooltip.
                             // 近い札は淡い赤の地と ⚠（いま対処が要る・R4）、切れた札は灰色の地と砂時計
