@@ -149,6 +149,7 @@ const project = require('./project');
 const apiLedgerIo = require('./api-ledger-io');
 // 学び（M6/R1）とタスク（E1）の I/O。daemon からは tick と HTTP の 2 か所でつなぐだけ（EPIC #2384）
 const learnTasks = require('./learn-tasks');
+const taskIssuesIo = require('./task-issues-io');
 // EPIC 単位の確認（#2385）: 判断は epic-flow.js、実行のつなぎは epic-merge.js
 const { resolveRunOutcome, isEpicFlowBase, markAutoMergeContexts } = require('./epic-flow');
 const {
@@ -3151,6 +3152,18 @@ async function tickInScope(cfg, state, log) {
     // 残りの枠（全体・重い・空きメモリ）でタスクを始める（planExtraSlots）
     learnTasks.applyDueTasks(cfg, state, log, { workerCommand, planSlots: (cands) => planExtraSlots(cands, cfg, state) })
         .catch((e) => log(`task error: ${e.message}`));
+    // タスクの Issue（Kind=Task）: 予定が来たら聞き、ゴーサインが出ていれば実行する（#4644）
+    await taskIssuesIo.applyTaskIssues(openItems, cfg, state, log, {
+        workerCommand,
+        planSlots: (cands) => planExtraSlots(cands, cfg, state),
+        checkTrust: (it, capture) => checkIssueTrust(it, cfg, state, log, {
+            getIssueAuthorship: async (...args) => capture(await project.getIssueAuthorship(...args)),
+        }),
+        unresolvedAfter: (issue, body) => unresolvedAfterFor(issue, parseAfterIssues(body), afterCtx, cfg, log),
+        recordQuestions: (issue, result) => (state.answerStore
+            ? monitorAnswers.recordHitlQuestions(issue, result, { cfg, store: state.answerStore, log }) : null),
+        enrollFollowUps: (result) => applyFollowUpEnroll(result, { answerStore: state.answerStore }, cfg, log),
+    }).catch((e) => log(`task issue error: ${sanitizeForSurface(e.message || String(e), 300)}`));
     // 人間が手動 merge した leaf（と上の自動マージ）を Close へ前進 + GitHub issue も close（#843 Fix A）
     await applyMergeProgression(items, cfg, state, log);
     // GitHub で closed な issue（EPIC・人手 close 含む）の Project Status を Close へ整合（#843 Fix B）

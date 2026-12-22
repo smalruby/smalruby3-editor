@@ -129,7 +129,7 @@ test('parseTaskMarker: 1 行目の頭になければ読まない・壊れた目�
 
 test('taskMarker: 読み戻せない目印は作らない（書くと、聞いた・実行した記録が無いのと同じになる）', () => {
     const rec = { run: 1, at: 0, next: null, state: 'done', sha: SHA_A };
-    for (const bad of [{ state: 'running' }, { sha: undefined }, { run: undefined }, { run: 1.5 }, { at: null }, { at: NaN }]) {
+    for (const bad of [{ state: 'started' }, { sha: undefined }, { run: undefined }, { run: 1.5 }, { at: null }, { at: NaN }]) {
         assert.throws(() => T.taskMarker({ ...rec, ...bad }), /taskMarker/, JSON.stringify(bad));
     }
 });
@@ -237,4 +237,66 @@ test('taskGoState: 組みこみは、作ったときと本文が変わったと�
     assert.strictEqual(T.taskGoState(task, done, { sha: SHA_A, hitl: true }), 'waiting');
     assert.strictEqual(T.taskGoState(task, done, { sha: SHA_B, hitl: false }), 'ask');
     assert.strictEqual(T.taskGoState(task, { ...done, state: 'waiting' }, { sha: SHA_A, hitl: true }), 'waiting');
+});
+
+const step = (body, record, over = {}) => {
+    const task = taskOf(body);
+    return T.taskStepPlan(task, record, { sha: SHA_A, sinceMs: jst('2026-12-20T00:00'), nowMs: jst('2026-12-28T09:01'), hitl: false, ...over });
+};
+
+test('taskStepPlan: 目印と 🙋 から次にすることを決める', () => {
+    const at = jst('2026-12-28T09:00');
+    const rec = { run: 2, at, next: at, state: 'waiting', sha: SHA_A };
+    assert.strictEqual(step(MONDAY, null, { nowMs: jst('2026-12-21T08:59') }).action, 'idle');
+    assert.deepStrictEqual(step(MONDAY, null), { action: 'ask', run: 1, next: jst('2026-12-21T09:00'), changed: false });
+    assert.strictEqual(step(MONDAY, rec, { hitl: true }).action, 'waiting');
+    assert.strictEqual(step(MONDAY, rec, { hitl: undefined }).action, 'waiting');
+    assert.deepStrictEqual(step(MONDAY, rec), { action: 'go', run: 2, next: at });
+    assert.deepStrictEqual(step(MONDAY, { ...rec, sha: SHA_B }), { action: 'ask', run: 2, next: at, changed: true });
+    // 始めた目印が残っているのに動いていない: 途中で止まった。もう一度は動かさない
+    assert.strictEqual(step(MONDAY, { ...rec, state: 'running' }).action, 'interrupted');
+    assert.strictEqual(step(`${MONDAY}\nautopilot-task-builtin: recheck`, null).action, 'builtin');
+});
+
+test('taskStepPlan: 人間の答えを待つ回は、次の予定が来ても重ねない。答えたら同じ回の続き', () => {
+    const asked = { run: 2, at: jst('2026-12-21T09:02'), next: jst('2026-12-28T09:00'), state: 'asked', sha: SHA_A };
+    assert.strictEqual(step(MONDAY, asked, { hitl: true }).action, 'asked');
+    assert.deepStrictEqual(step(MONDAY, asked), { action: 'go', run: 2, next: asked.next });
+    // 本文を直して答えたら、聞き直してから続ける
+    const nowMs = jst('2026-12-22T10:00');
+    assert.deepStrictEqual(step(MONDAY, { ...asked, sha: SHA_B }, { nowMs }), { action: 'ask', run: 2, next: nowMs, changed: true });
+    // 一度きりの日時を先に延ばしたら、その日まで待つ
+    assert.strictEqual(step('autopilot-task-at: 2027-01-10 09:00', { ...asked, next: null, sha: SHA_B }).action, 'idle');
+});
+
+test('taskOutcome: 結果の signal を目印の状態にする', () => {
+    assert.strictEqual(T.taskOutcome({ signal: 'done', summary: 'x', hitl: false }).state, 'done');
+    assert.strictEqual(T.taskOutcome({ signal: 'done', summary: 'x', hitl: true }).state, 'asked');
+    assert.deepStrictEqual(T.taskOutcome({ signal: 'hitl', summary: 's', reason: 'r' }), { state: 'asked', summary: 's\nr' });
+    assert.strictEqual(T.taskOutcome({ signal: 'error', summary: '', error: 'e' }).state, 'failed');
+});
+
+test('結果のコメントから、前回の結果を読み戻せる（要約の複数行も・Bot のものだけ）', () => {
+    const rec = { run: 2, at: 0, next: null, state: 'done', sha: SHA_A };
+    const body = T.renderTaskResultComment(rec, { type: 'once', summary: '1 行目\n2 行目', links: [] });
+    assert.deepStrictEqual(T.latestTaskResult([{ body, user: BOT }]), { run: 2, at: 0, outcome: 'done', summary: '1 行目\n2 行目' });
+    assert.strictEqual(T.latestTaskResult([{ body, user: HUMAN }]), null);
+});
+
+test('聞くコメント: コードブロックの中も見せ、切ったときは続きが本文にあると書く（見えないものにゴーサインを出させない）', () => {
+    const rec = { run: 1, at: 0, next: 0, state: 'waiting', sha: SHA_A };
+    const ask = (body) => T.renderTaskAskComment(rec, { task: { where: null }, body, last: null });
+    const short = ask('autopilot-task-at: 2026-12-27 09:00\n\n次を流す:\n\n```bash\nrm -rf build\n```\n');
+    assert.match(short, /^> rm -rf build$/m);
+    assert.ok(!short.includes('autopilot-task-at:'));
+    assert.ok(!short.includes('続き'));
+    const long = ask('あ'.repeat(3000));
+    assert.match(long, /続きは、この Issue の本文/);
+    assert.ok(!long.includes('ローカルログ'));
+});
+
+test('taskPromptText: 長いコメントを切ったら、切ったと書く', () => {
+    const text = (n) => T.taskPromptText({ issue: 5, title: 't', task: { where: null }, run: 1, body: 'b', comments: [{ user: HUMAN, body: 'あ'.repeat(n) }] });
+    assert.ok(!text(10).includes('長いので'));
+    assert.match(text(5000), /長いので/);
 });

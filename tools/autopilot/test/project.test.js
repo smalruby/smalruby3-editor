@@ -329,6 +329,9 @@ test('getIssueMeta: REST 1 回で body/labels/state を返す', async () => {
     const meta = await getIssueMeta('o/r', 5, 't', { gh: fakeGh });
     assert.deepEqual(meta, { body: 'b', labels: ['🤖 autopilot'], state: 'OPEN', assignees: [], parent: null });
     assert.deepEqual(captured, ['api', 'repos/o/r/issues/5']);
+    // 作った時刻（定期のタスクの予定の起点・#4644）は、応答にあるときだけ入れる
+    const dated = await getIssueMeta('o/r', 5, 't', { gh: () => JSON.stringify({ created_at: '2026-12-20T00:00:00Z' }) });
+    assert.equal(dated.createdAt, '2026-12-20T00:00:00Z');
 });
 
 test('getIssueMeta: parent_issue_url から親の番号を取る（EPIC #2384）', async () => {

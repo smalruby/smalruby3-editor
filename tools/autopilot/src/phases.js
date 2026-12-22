@@ -1630,12 +1630,24 @@ const TASK_KIND = 'Task';
 /**
  * Kind=Task の Issue か（純粋関数・#4642）。{@link phaseForItem} と、フェーズを通らずに worker を起こす・
  * Project のフィールドを書く選別（stalled 復帰・stuck 検知・merge 検知・自動マージ・確かめ直しなど）が、
- * 「EPIC でなければふつうの Issue」とみなさないために使う。出口は人間だけ（閉じる・Status / Kind を変える）。
+ * 「EPIC でなければふつうの Issue」とみなさないために使う。動かすのは専用の道（{@link selectTaskIssueItems}）だけ。
  * @param {object|null} item { kind }
  * @returns {boolean}
  */
 function isTaskItem(item) {
     return Boolean(item) && item.kind === TASK_KIND;
+}
+
+/**
+ * タスクとして動かす Issue を選ぶ（純粋関数・#4644）。担当の Kind=Task で、終端でないもの。
+ * Icebox は人間が止めたものなので選ばない。ほかの Status の違いは見ない（予定とゴーサインは本文・目印・🙋 が正）。
+ * @param {object[]} items Project items
+ * @param {{assignee?: string}} [opts]
+ * @returns {object[]}
+ */
+function selectTaskIssueItems(items, opts = {}) {
+    return (items || []).filter((it) => isTaskItem(it) && !TERMINAL_STATUSES.has(it.status) && it.status !== 'Icebox'
+        && ownsItem(it, opts.assignee));
 }
 
 /**
@@ -5895,7 +5907,7 @@ function planDelegate(item, opts = {}) {
 const DELEGATE_REFUSAL_MESSAGES = {
     'unknown-item': 'Project に無い Issue です。モニターを更新してから、もう一度押してください',
     'not-human-wait': '🙋 が付いていないので任せられません（もう AI の番か、人間の番ではありません）。モニターを更新して、状態を確かめてください',
-    task: 'タスク（Kind=Task）の Issue は、まだ AI に任せられません。人間が行い、済んだら GitHub で閉じてください',
+    task: 'タスク（Kind=Task）の Issue は、「AI に任せる」では進みません。予定が来て聞かれたら、GitHub で 🙋 を外すと AI が行います',
     running: 'AI が作業中です。終わってから、もう一度押してください',
     'open-questions': '答え待ちの質問があります。「答えが要る」の欄で答えてください',
     resting: 'Icebox・Close・Done の Issue は任せられません。続けるなら、GitHub で Status を戻してください',
@@ -6188,6 +6200,7 @@ module.exports = {
     issueCopyText,
     TASK_KIND,
     isTaskItem,
+    selectTaskIssueItems,
     isTrackerItem,
     hasTrackingLabel,
     waitingLabelAction,

@@ -731,6 +731,7 @@ test('humanAction: Kind=Task は、🙋 付きなら人間の作業、無けれ�
             const a = humanAction(it, { repoUrl: REPO });
             assert.strictEqual(a.kind, 'hand', status + ' / ' + aiStatus);
             assert.strictEqual(a.act, 'open');
+            assert.match(a.happens, /🙋 を外す/); // ゴーサインの出し方（#4644）
             assert.strictEqual(humanAction({ ...it, hitl: false, labels: [] }, { repoUrl: REPO }).kind, 'idle', status + ' / ' + aiStatus);
         }
     }

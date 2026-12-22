@@ -32,6 +32,7 @@ const judgmentIo = require('./judgment-ledger-io');
 const SEO = require('./seo-monthly');
 const WX = require('./weekly-x-post');
 const R = require('./recheck');
+const TI = require('./task-issues');
 
 const execFileP = promisify(execFile);
 
@@ -483,6 +484,9 @@ function tasksResponse(cfg, state) {
         invalid,
         // 確かめ直しを待つ Issue と次の日（組み込みのタスク recheck が前の回に残したもの・#4299）
         rechecks: rechecksFromTaskState(tasks, loadTaskState(root)),
+        // Kind=Task の Issue（#4644）。task-issues-io.js が tick で読んだ控えから作る（ここでは GitHub に触らない）
+        issues: [...((s.taskIssues && s.taskIssues.facts.values()) || [])]
+            .map((f) => TI.taskIssueRow(f, { running: s.taskRuns.has(TI.taskRunKey(f.issue)) })),
     };
 }
 
@@ -532,6 +536,18 @@ async function applyDueTasks(cfg, state, log, deps = {}) {
     return started;
 }
 
+/** 何度も使う worktree は、変更が残っていなければ最新の develop にそろえて始める */
+async function alignToDevelop(cwd, name, log, deps = {}) {
+    const exec = deps.execFileP || execFileP;
+    try {
+        const { stdout } = await exec('git', ['status', '--porcelain'], { cwd, encoding: 'utf8' });
+        if (!String(stdout).trim()) {
+            await exec('git', ['fetch', '-q', 'origin', 'develop'], { cwd });
+            await exec('git', ['checkout', '-q', '--detach', 'origin/develop'], { cwd });
+        }
+    } catch (e) { log(`${name}: develop へそろえられませんでした（続けます）: ${e.message}`); }
+}
+
 async function runTask(def, reason, cfg, state, log, deps = {}) {
     const root = rootOf(cfg);
     const s = lt(state);
@@ -554,15 +570,7 @@ async function runTask(def, reason, cfg, state, log, deps = {}) {
             key: `task-${def.id}`, phase: 'task', skill: 'autopilot-task', cfg, log, state,
             env: { AUTOPILOT_TASK_ID: def.id, AUTOPILOT_TASK_PROMPT_FILE: promptRel },
             prepare: async (cwd) => {
-                // 何度も走る定期タスクは、変更が残っていなければ最新の develop にそろえて始める
-                const exec = deps.execFileP || execFileP;
-                try {
-                    const { stdout } = await exec('git', ['status', '--porcelain'], { cwd, encoding: 'utf8' });
-                    if (!String(stdout).trim()) {
-                        await exec('git', ['fetch', '-q', 'origin', 'develop'], { cwd });
-                        await exec('git', ['checkout', '-q', '--detach', 'origin/develop'], { cwd });
-                    }
-                } catch (e) { log(`task ${def.id}: develop へそろえられませんでした（続けます）: ${e.message}`); }
+                await alignToDevelop(cwd, `task ${def.id}`, log, deps);
                 const text = def.prompt
                     ? def.prompt
                     : fs.readFileSync(path.join(cwd, def.promptFile), 'utf8');
@@ -961,14 +969,7 @@ async function runRecheckWorker(c, cfg, state, log, deps = {}) {
         key: `recheck-${c.issue}`, phase: 'recheck', skill: 'autopilot-recheck', cfg, log, state,
         env: { AUTOPILOT_RECHECK_ISSUE: String(c.issue), AUTOPILOT_RECHECK_PROMPT_FILE: promptRel },
         prepare: async (cwd) => {
-            const exec = deps.execFileP || execFileP;
-            try {
-                const { stdout } = await exec('git', ['status', '--porcelain'], { cwd, encoding: 'utf8' });
-                if (!String(stdout).trim()) {
-                    await exec('git', ['fetch', '-q', 'origin', 'develop'], { cwd });
-                    await exec('git', ['checkout', '-q', '--detach', 'origin/develop'], { cwd });
-                }
-            } catch (e) { log(`recheck #${c.issue}: develop へそろえられませんでした（続けます）: ${e.message}`); }
+            await alignToDevelop(cwd, `recheck #${c.issue}`, log, deps);
             fs.mkdirSync(path.join(cwd, 'tmp'), { recursive: true });
             fs.writeFileSync(path.join(cwd, promptRel), R.recheckPromptText({ issue: c.issue, title: c.title, what: c.directive.what }));
         },
@@ -1091,6 +1092,9 @@ module.exports = {
     runSeoMonthly,
     runRecheck,
     runDetachedWorker,
+    alignToDevelop,
+    learnTasksState: lt,
+    DEFAULT_TASK_CONCURRENCY,
     runningWorkers,
     handleLearnTasksHttp,
 };

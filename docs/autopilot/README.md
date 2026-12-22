@@ -105,9 +105,9 @@ Issue を状態の正とすることで daemon が落ちても現在地が分か
 - **Kind**（EPIC / Issue / Task）
   - EPIC: 1 つの PR では終わらない大きな作業。sub-issue に分け、topic ブランチにまとめてから develop へ出す
   - Issue: 1 つの PR で終わる作業。実装から PR・レビューまで進める
-  - Task: PR を作らず、決まった時刻に行う仕事（一度きり・定期）。**まだ autopilot は扱わない**（タスクを Issue から動かす作り直しの途中）。
-    どの Status に置いても daemon はフェーズに回さず、Project のフィールドも書かない。人間が閉じる・Status を動かすまで、そのまま残る
-    （`phases.js` の `isTaskItem`・[`state-machine.md`](./state-machine.md) の #25）
+  - Task: PR を作らず、決まった時刻に行う仕事（一度きり・定期）。フェーズには回さず、本文の予定が来たら 🙋 を付けて聞き、
+    人間が 🙋 を外したら worker が本文のとおりに行う（書き方は [`learnings-and-tasks.md`](learnings-and-tasks.md) の「タスクの Issue」、
+    状態は [`state-machine.md`](./state-machine.md) の #25）
 - Project の自前の項目は、このほかに Status・AI Status・Priority だけ。人間待ちは `🙋 HITL` のラベル、作業の様子はモニターと AI Status で見る
   （Project に HITL の項目や、作業の様子を書く文字の項目は持たない）
 
@@ -289,8 +289,9 @@ merge 検知）は**一切変わらない**。label healing は外さない・�
 - **学び**: 決定ページで人間の答えが AI のおすすめと違ったときの意図と、人間との確認で分かったレビューの観点を
   `tmp/autopilot-learnings/` にためる。たまったらモニターの操作で `docs/autopilot/learned/<area>.md` にまとめる
   PR を作り、CI が通ったらモニターの操作でマージする。worker は触る分野のものだけ読む。
-- **タスク**: Issue に結びつかない仕事（1 回・決めた時刻・定期）を `tools/autopilot/tasks.json` と
-  `tmp/autopilot-tasks.local.json` に定義し、daemon が時刻に worker で実行する。モニターから作る・いま実行できる。
+- **タスクの Issue**（Kind=Task）: 1 回・定期の仕事を Issue の本文に書く。予定が来たら daemon が聞き、人間のゴーサインで worker が行う。
+- **古い定義のタスク**: `tools/autopilot/tasks.json` と `tmp/autopilot-tasks.local.json` に定義し、daemon が時刻に worker で実行する。
+  モニターから作る・いま実行できる。
 - **組み込みのタスク**（worker を起こさず daemon が行う）:
   - `credential-expiry-check`: Bot の鍵と読むだけの PAT の期限が近づいたら、人間待ちの Issue を作る（週 1 回）。
   - `seo-monthly`: 毎月 1 日 9:00（JST）に「SEO の月次」の人間待ちの Issue（題 `chore(seo): SEO の月次（YYYY-MM）`）を作る。
@@ -568,7 +569,7 @@ worker が自分だけでは進められないもの（Google Cloud のコンソ
 | リリース確認の EPIC（🧭・In Progress / Release Check） | 🙋 を外す（ボタンは「確認の結果を書く」。下の節） | release-check |
 | Backlog の Issue（Kind=EPIC・Task 以外・Discussing でない・🙋 なし。triage が「いまは進めない」と置いたもの） | Status を Sprint Backlog にする（action `start`。🙋 が無くても受ける）。ボタンは「AI に始めてもらう」（下の「AI に始めてもらう」） | implement |
 | 人間がする作業（Backlog・Kind=Issue・🙋 付き） | ふだんは受けない（409 `human-work`）。人間が ⋯ の「AI に始めてもらう」で確かめたとき（body `{issue, confirmHumanWork: true}`）だけ、Status を Sprint Backlog にして 🙋 を外す（`start`） | implement |
-| タスク（Kind=Task。どの Status でも） | 受けない（409 `task`）。人間が行い、済んだら閉じる | — |
+| タスク（Kind=Task。どの Status でも） | 受けない（409 `task`）。予定が来て聞かれたら、GitHub で 🙋 を外すと AI が行う | — |
 | 答え待ちの質問がある Issue | 受けない（409 `open-questions`）。「AI の推奨で進める」は `POST /answer` で推奨の選択肢を送る | — |
 | 外しても進める段が無い（例: セッションの作業の In Progress・AI Status 空）・Icebox / Close / Done | 受けない（409 `no-ai-phase` / `resting`） | — |
 
@@ -1613,7 +1614,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
   | Awaiting Continuation | ゴーサイン | 続きを始めてもらう | 🙋 を外す |
   | In Progress / Decomposing + 🙋（EPIC・分解案の確認待ち） | ゴーサイン | 分解案で進める | 🙋 を外す（`POST /delegate`）。AI が分解案のとおりに sub-issue を作る。「⋯」に「📄 分解案を開く」（分解案のコメントのある Issue）。🧭 tracker に見えても分解済みとは見ない。Issues の行の札は「分解案の確認」（人間の番） |
   | Backlog + 🙋（EPIC・未分解） | 分解を始めるか決める | 分解を始めてもらう | Sprint Backlog へ動かす（`POST /delegate`）。札は「分解待ち」（人間の番ではない。人間が時機を決めるまで寝かせておく） |
-  | Kind=Task + 🙋（どの Status でも） | 人間の作業 | Issue を開く | Issue を開く（閉じない）。済んだら GitHub で閉じる。AI に渡す操作は出さない |
+  | Kind=Task + 🙋（どの Status でも） | 人間の作業 | Issue を開く | Issue を開く。Bot のコメントを読み、実行してよければ GitHub で 🙋 を外す（やめるなら閉じる）。AI に渡すボタンは出さない |
   | Backlog + 🙋（Issue） | 人間の作業 | Issue を開く | Issue を開く（閉じない）。済んだら GitHub で閉じる。AI に渡すなら ⋯ の「AI に始めてもらう」（行の中で確かめる） |
   | Backlog・🙋 なし（Issue。triage が「いまは進めない」と置いた） | 人間の番ではない（たたんだ「AI に始めてもらえる（Backlog）」） | AI に始めてもらう | Sprint Backlog へ動かす（`POST /delegate`）。AI が実装して PR を作る。件数には入れない |
 
