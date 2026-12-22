@@ -2362,7 +2362,7 @@ const TeacherAssignmentBoard = ({
                             {typeof group.studentCount === 'number'
                                 ? `・${intl.formatMessage(
                                       {
-                                          defaultMessage: '{count} students',
+                                          defaultMessage: '{count, plural, one {# student} other {# students}}',
                                           description: 'Student count (seat numbers) on a class card',
                                           id: 'gui.classroom.classList.studentCount',
                                       },

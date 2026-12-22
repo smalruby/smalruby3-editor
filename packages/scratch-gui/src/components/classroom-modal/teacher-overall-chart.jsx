@@ -45,7 +45,7 @@ const messages = defineMessages({
         id: 'gui.classroom.overallChart.off',
     },
     graded: {
-        defaultMessage: 'Of {graded} seats with an overall grade',
+        defaultMessage: 'Of {graded, plural, one {# seat} other {# seats}} with an overall grade',
         description: 'Overall grade chart: the base of the shares (#2458)',
         id: 'gui.classroom.overallChart.graded',
     },
