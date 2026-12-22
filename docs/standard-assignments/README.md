@@ -100,6 +100,7 @@
     - いまある案内: `robot-rental` — 計測・制御（`sensor-control`）の「ロボットが学校に無いとき」。アーテックロボの学校向けのレンタル
       （アーテック社の [学校教育機関向けプログラミング事業](https://www.artec-kk.co.jp/special/school_programming/02juniorhigh.php)）へ案内する。
       置き場は `/assignments/sensor-control/teacher/` の説明の下の枠と、`/assignments/jhs/` の計測・制御のカードの 1 行。
+    - 外部の教材を紹介する案内では、その教材を出している会社の名前（教科書の出版社を含む）を書いてよい。ワークシートなどの原本には出版社の名前を書かない（`assignments/src/check-public.mjs` が `notes` のある `site.json` だけを外して検査する・`.claude/rules/education-content.md`）。
     - 押された数は、GA4 の拡張計測の離脱クリック（`click`・`link_url`）で数える。拡張計測の離脱クリックが有効であることが前提（`docs/analytics/README.md` の「いまの設定」）。標準課題のページはイベントを送らない（`docs/analytics/README.md`）。
 - **ほかの教材との比べ**は `assignments/src/pages/others.json`。表を直すときは、このファイルだけを直す。
     - 列（`columns`）と、教材ごとの行（`rows`）。行は `name`・`targets`（対象の学校の種類）・`cells`（列の `key` → 中身）・`sources`（公式サイト）。

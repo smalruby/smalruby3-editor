@@ -33,7 +33,8 @@ const RELEASE_PAGE_TOKEN = '/*__RELEASE_CHECK_DATA__*/null';
 // 6: 前の人間の回の OK を引き継いだ観点（points[].carriedFrom）と、初めから埋める答え（prefill）を足した（#3888）
 // 7: 前の人間の回の決定待ちの答え（prefill.decisions・decisions[].answeredRound / isNew・previousRound）と、
 //    人間が「解決済み・次から聞かない」にした観点（points[].resolved・prefill.results[].resolved）を足した（#4564）
-// 8: ページが送る答えに、その回に出ていた決定待ちの題（shownDecisions）を入れるようにした（データの形は 7 と同じ・#4569）
+// 8: 本文の Issue / PR の番号をリンクにする先のリポジトリ（repoUrl）を足した（#4485）。ページが送る答えに、
+//    その回に出ていた決定待ちの題（shownDecisions）も入れる（ページのデータの形は変えない・#4569）
 const RELEASE_PAGE_SCHEMA = 8;
 
 /**
@@ -294,6 +295,7 @@ function draftReleasePageData(p) {
         generatedAt: p.generatedAt || null,
         lead: '',
         previewUrl: check ? check.previewUrl : null,
+        repoUrl,
         prNumber: p.prNumber || null,
         prUrl: p.prUrl || pullUrl(p.prNumber),
         trackerUrl,

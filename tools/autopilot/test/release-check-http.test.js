@@ -278,7 +278,7 @@ test('postReleasePageAnswer: 確認ページに出ていた決定待ちの題を
     };
     assert.equal((await postReleasePageAnswer({ cfg }, { issue: 10, answer }, deps)).action, 'post');
     assert.deepEqual(rc.parseReleaseReview(posted[0]).shownDecisions, ['添字', '色'], '答えていない「色」も残す');
-    assert.doesNotMatch(posted[0].replace(/<!--[\s\S]*?-->/g, ''), /色/, '人間向けの本文には出さない');
+    assert.doesNotMatch(posted[0].split(/<!--[\s\S]*?-->/).join('\n'), /色/, '人間向けの本文には出さない');
 });
 
 test('postReleasePageAnswer: 下書き・ほかの round・形の悪い答えは書かない', async () => {

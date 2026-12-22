@@ -104,6 +104,7 @@ test('validateTask: 組み込みのタスクは prompt が無くてよい。知�
     const base = { id: 'b', title: 'b', schedule: { type: 'cron', cron: '30 8 * * 1', tz: '+09:00' } };
     assert.equal(T.validateTask({ ...base, builtin: 'credential-expiry' }).ok, true);
     assert.equal(T.validateTask({ ...base, builtin: 'seo-monthly' }).ok, true);
+    assert.equal(T.validateTask({ ...base, builtin: 'weekly-x-post' }).ok, true);
     assert.equal(T.validateTask({ ...base, builtin: 'nope' }).ok, false);
     assert.equal(T.validateTask(base).ok, false);
 });
@@ -140,6 +141,18 @@ test('tasks.json: seo-monthly は毎月 1 日（JST）の軽い組み込みの�
     // 2026-12-19 の次は 2027-01-01 9:00 JST
     assert.equal(T.nextCronRun(T.parseCron(t.schedule.cron), Date.parse('2026-12-19T00:00:00Z'), 540),
         Date.parse('2027-01-01T00:00:00Z'));
+});
+
+test('tasks.json: weekly-x-post は毎週月曜 9:00（JST）の軽い組み込みのタスク（#4420）', () => {
+    const defs = require('../tasks.json').tasks;
+    const { tasks, invalid } = T.mergeTaskDefs(defs, []);
+    assert.deepEqual(invalid, []);
+    const t = tasks.find((d) => d.id === 'weekly-x-post');
+    assert.equal(t.builtin, 'weekly-x-post');
+    assert.equal(T.taskWeight(t), 'light');
+    // 2026-12-20（日）の次は 2026-12-21（月）9:00 JST
+    assert.equal(T.nextCronRun(T.parseCron(t.schedule.cron), Date.parse('2026-12-20T00:00:00Z'), 540),
+        Date.parse('2026-12-21T00:00:00Z'));
 });
 
 test('tasks.json: recheck は毎時 20 分の軽い組み込みのタスク（#4287）', () => {
