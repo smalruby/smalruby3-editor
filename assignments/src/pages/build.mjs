@@ -415,7 +415,9 @@ const renderTeacher = ({ site }, school, u) => {
         gradeLabel(school, u.grade),
     )}・${esc(u.subject)}・${esc(curriculumLabel(u.curriculum))}・${u.hours}時間・版 ${esc(
         u.version,
-    )}</p></div><div class="actions">${lessonLink}<a class="btn primary" href="../../../" title="エディタを開き、設定の「クラス管理」から課題を作ります">＋ クラス管理でこの単元を課題にする</a></div></div>
+    )}</p></div><div class="actions">${lessonLink}<div class="lesson"><a class="btn primary" href="../../../">＋ クラス管理でこの単元を課題にする</a><span class="lbl">${esc(
+        site.assignNote,
+    )}</span></div></div></div>
 <p class="lead">${esc(u.description)}</p>
 ${unitNotes(site, u)
     .map((n) => `${renderNote(n)}\n`)

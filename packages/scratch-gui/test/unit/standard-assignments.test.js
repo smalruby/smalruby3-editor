@@ -647,6 +647,21 @@ describe('standard assignments (assignments/)', () => {
             });
         });
 
+        // 主ボタンの補足も、タッチで読めるように見える文で出す（title だけにしない・#4638）
+        test('the main button on the unit page for teachers has a visible note for phones', () => {
+            const ASSIGN_NOTE = 'エディタを開き、設定の「クラス管理」から課題を作ります。';
+            expect(site.assignNote).toBe(ASSIGN_NOTE);
+            index.units.forEach((u) => {
+                const html = readPage(u.name, TEACHER_PAGE);
+                const title = html.match(/<div class="title">.*?<\/div>\n/s)[0];
+                expect(title).toContain(
+                    `<div class="lesson"><a class="btn primary" href="../../../">＋ クラス管理でこの単元を課題にする</a><span class="lbl">${ASSIGN_NOTE}</span></div>`,
+                );
+                // 同じ文を 2 度読ませないので、ボタンの title は外す
+                expect(title).not.toMatch(/<a [^>]*title=/);
+            });
+        });
+
         test('the school type page links the lesson on the unit card', () => {
             index.units.forEach((u) => {
                 const html = readPage(u.schoolType, 'index.html');
