@@ -5277,13 +5277,18 @@ $seat-tile-min: 36px;
     border-color: transparent;
 }
 
-/* 行の右端（数の札・保存期限の札・授業日）。 */
+/* 行の右端（保存期限の札・授業日）。縮まない。数の札（.board-row-tags）はそのすぐ前に置き、
+   数の札があるときは数の札の側で右へ寄せる（#4627）。 */
 .board-row-trailing {
     margin-left: auto;
     display: inline-flex;
     align-items: baseline;
     gap: 0.75rem;
     flex: none;
+}
+
+.board-row-tags + .board-row-trailing {
+    margin-left: 0;
 }
 
 /* 保存期限の札（#3903・案 A）。数の札（.board-row-tag-*）と同じ丸い形。
@@ -5331,6 +5336,7 @@ $seat-tile-min: 36px;
 .board-row-expired .board-row-main .board-row-name,
 .board-row-expired .board-row-main .board-row-lesson-mark,
 .board-row-expired .board-row-main .board-row-standard-mark,
+.board-row-expired .board-row-main .board-row-current-mark,
 .board-row-expired .board-row-main .board-row-share-suggested,
 .board-row-expired .board-row-main .board-row-tags,
 .board-row-expired .board-row-main .board-row-meta {
@@ -5431,6 +5437,8 @@ $seat-tile-min: 36px;
 }
 
 .board-row-name {
+    /* 縮むと切れる。全文は title で出す（#4627）。 */
+    min-width: 0;
     font-size: 0.95rem;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -6294,9 +6302,24 @@ $seat-tile-min: 36px;
 }
 
 /* 授業の行の数の札（#1960）。色は座席の色と同じ（参加済み・提出済み・返却）。 */
+/* 札が並んで幅が足りないときは、名前より先に数の札が縮む（flex-shrink を大きくする・#4627）。
+   入りきらない札は次の行へ回し、1 行の高さで切って見せない（札の途中で切らない）。行の高さは変わらない。
+   ::before は幅 0 の最初の項目: 1 枚目の札も入りきらなければ次の行へ回る（途中で切れた札を出さない）。 */
 .board-row-tags {
+    margin-left: auto;
     display: inline-flex;
     gap: 0.375rem;
+    flex: 0 1000 auto;
+    flex-wrap: wrap;
+    min-width: 0;
+    max-height: 1.25rem;
+    overflow: hidden;
+}
+
+.board-row-tags::before {
+    content: '';
+    width: 0;
+    margin-right: -0.375rem;
 }
 
 .board-row-tag-joined,
@@ -7938,8 +7961,21 @@ $seat-tile-min: 36px;
     margin-left: auto;
 }
 
-/* 課題の行の「📘 第 N 時」とトピックの見出しの「📘 標準課題から」（R5: 文字のラベル）。 */
+/* 課題の行の「📘 第 N 時」（R5: 文字のラベル）。 */
 .board-row-standard-mark {
+    flex: none;
+    margin-left: 0.4rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: 0.25rem;
+    background: $color-background;
+    color: $color-action;
+    font-size: 0.7rem;
+    font-weight: bold;
+}
+
+/* 課題の行の「いまの課題」（#4364・R5: 文字のラベル）。見た目は今は 📘 の札と同じだが、別の札なので
+   クラスを分ける（📘 の札を直しても、知らないうちに変わらないように・#4627）。 */
+.board-row-current-mark {
     flex: none;
     margin-left: 0.4rem;
     padding: 0.05rem 0.4rem;

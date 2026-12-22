@@ -1,0 +1,65 @@
+/**
+ * @jest-environment node
+ */
+// 先生の［授業］の行（#4627）。札が並んでも課題の名前を読めること、「いまの課題」の札が 📘 の札と別のクラスで
+// 見た目は同じであること、期限の切れた行で薄くする一覧に入っていることを、CSS の規則で確かめる。
+import fs from 'fs';
+import path from 'path';
+import postcss from 'postcss';
+
+const MODAL_CSS_PATH = path.resolve(__dirname, '../../../src/components/classroom-modal/classroom-modal.css');
+
+const root = postcss.parse(fs.readFileSync(MODAL_CSS_PATH, 'utf8'));
+
+/** セレクタ（カンマで分けた 1 つ）に当たる規則の宣言を、後に書いたものを勝たせて集める。 */
+const declsOf = (selector) => {
+    const decls = {};
+    root.walkRules((rule) => {
+        if (rule.parent.type !== 'root') return;
+        if (!rule.selectors.includes(selector)) return;
+        rule.walkDecls((decl) => {
+            decls[decl.prop] = decl.value;
+        });
+    });
+    return decls;
+};
+
+const hasSelector = (selector) => {
+    let found = false;
+    root.walkRules((rule) => {
+        if (rule.selectors.includes(selector)) found = true;
+    });
+    return found;
+};
+
+describe('classroom-modal.css — the row of the classwork list (#4627)', () => {
+    test('the「Current assignment」mark looks the same as the 📘 mark, with its own rule', () => {
+        const current = declsOf('.board-row-current-mark');
+        expect(Object.keys(current).length).toBeGreaterThan(0);
+        expect(current).toEqual(declsOf('.board-row-standard-mark'));
+    });
+
+    test('the「Current assignment」mark is dimmed on an expired row like the other marks', () => {
+        expect(hasSelector('.board-row-expired .board-row-main .board-row-standard-mark')).toBe(true);
+        expect(hasSelector('.board-row-expired .board-row-main .board-row-current-mark')).toBe(true);
+    });
+
+    test('the count tags give way first, so the name keeps its room', () => {
+        // 数の札は名前よりずっと先に縮み、0 まで縮める。右端（保存期限の札・授業日）は縮まない。
+        const tags = declsOf('.board-row-tags');
+        expect(tags.flex.split(' ').map(Number)[1]).toBeGreaterThan(1);
+        expect(tags['min-width']).toBe('0');
+        expect(declsOf('.board-row-trailing').flex).toBe('none');
+        // 入りきらない札は次の行へ回り、1 行の高さで切って見せない（札の途中で切らない）。
+        expect(tags['flex-wrap']).toBe('wrap');
+        expect(tags.overflow).toBe('hidden');
+        expect(tags['max-height']).toBeDefined();
+        expect(declsOf('.board-row-tags::before').width).toBe('0');
+        // 数の札があるときは、数の札の側で右へ寄せる（右端との間を空けない）。
+        expect(declsOf('.board-row-tags + .board-row-trailing')['margin-left']).toBe('0');
+        // 名前は縮むが、右端より縮みにくい。
+        const name = declsOf('.board-row-name');
+        expect(name['flex-shrink'] === undefined || Number(name['flex-shrink']) === 1).toBe(true);
+        expect(name['min-width']).toBe('0');
+    });
+});
