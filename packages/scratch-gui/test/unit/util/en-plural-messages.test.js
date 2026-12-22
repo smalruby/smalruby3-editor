@@ -19,9 +19,15 @@ const COUNT_ARGS = [
     'changed',
     'graded',
     'minutes',
+    'drafts',
+    'length',
+    'points',
+    'required',
+    'optional',
 ];
 // "{{count} times}" is the other form inside a plural, so a count right after "{" is fine.
-const PLAIN_COUNT_NOUN = new RegExp(`(?<!\\{)\\{(?:${COUNT_ARGS.join('|')})\\} (?:[a-z]+ )?[a-z]+s\\b`);
+// The nouns may start with a capital letter ("the {count} Works", "{drafts} AI drafts").
+const PLAIN_COUNT_NOUN = new RegExp(`(?<!\\{)\\{(?:${COUNT_ARGS.join('|')})\\} (?:[A-Za-z]+ )?[A-Za-z]+s\\b`);
 
 // A defaultMessage of a string literal, or of literals joined with "+".
 const STRING_LITERAL = /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g;
@@ -89,6 +95,43 @@ describe('en count messages', () => {
     test('the console warning count has both forms for the string count', () => {
         expect(format('gui.smalrubyConsole.warningCount', { count: '1' })).toBe(' (1 time)');
         expect(format('gui.smalrubyConsole.warningCount', { count: '1000' })).toBe(' (1000 times)');
+    });
+
+    test('the gradebook draft state, and the propose button have both forms', () => {
+        expect(format('gui.classroom.gradebook.stateDraft', { drafts: 1 })).toBe('1 AI draft, not confirmed');
+        expect(format('gui.classroom.gradebook.stateDraft', { drafts: 2 })).toBe('2 AI drafts, not confirmed');
+        expect(format('gui.classroom.gradingRubric.propose', { count: 1 })).toBe(
+            'Ask the AI to Propose Grades for the 1 Work',
+        );
+        expect(format('gui.classroom.gradingRubric.propose', { count: 3 })).toBe(
+            'Ask the AI to Propose Grades for the 3 Works',
+        );
+    });
+
+    test('the lesson points keep the string values and have both forms', () => {
+        expect(format('gui.classroom.lessonScoring.perChallenge', { points: '1' })).toBe('Each challenge: 1 pt');
+        expect(format('gui.classroom.lessonScoring.perChallenge', { points: '2.5' })).toBe('Each challenge: 2.5 pts');
+        expect(format('gui.classroom.lessonScoring.perChallengeSplit', { required: '1', optional: '-' })).toBe(
+            'Required: 1 pt each · Others: - pts each',
+        );
+    });
+
+    test('the index out of range warning says "1 item" and "2 characters"', () => {
+        const values = {
+            expression: 'a[5]',
+            index: '5',
+            name: 'a',
+            empty: 'no',
+            first: '0',
+            last: '0',
+            operation: 'other',
+        };
+        expect(format('gui.dnclRuntimeWarning.indexOutOfRange', { ...values, kind: 'list', length: '1' })).toContain(
+            'a has 1 item, so',
+        );
+        expect(
+            format('gui.dnclRuntimeWarning.indexOutOfRange', { ...values, kind: 'string', length: '2' }),
+        ).toContain('a has 2 characters, so');
     });
 
     test('the grading shapes count has both forms', () => {

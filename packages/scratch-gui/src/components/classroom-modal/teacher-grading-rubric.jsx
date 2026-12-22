@@ -141,7 +141,7 @@ const messages = defineMessages({
         id: 'gui.classroom.gradingRubric.repsHint',
     },
     propose: {
-        defaultMessage: 'Ask the AI to Propose Grades for the {count} Works',
+        defaultMessage: 'Ask the AI to Propose Grades for {count, plural, one {the # Work} other {the # Works}}',
         description: 'Rubric tab: let the AI propose a grade for every representative at once (#2425, #2455)',
         id: 'gui.classroom.gradingRubric.propose',
     },
