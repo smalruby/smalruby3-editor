@@ -1325,14 +1325,17 @@ export const en = {
     'gui.lessons.completed.title': 'You did it!',
     'gui.lessons.completed.remaining': '{count} more in this lesson',
     'gui.lessons.completed.lessonTitle': 'Lesson {number} complete!',
-    'gui.lessons.completed.lessonDetail': 'You finished all {count} challenges of "{name}".',
+    'gui.lessons.completed.lessonDetail':
+        'You finished {count, plural, one {the challenge} other {all # challenges}} of "{name}".',
     'gui.lessons.completed.lessonTitleSome': 'Lesson {number} cleared!',
     'gui.lessons.completed.lessonDetailSome':
         'You finished {count} of the challenges of "{name}". That is enough for this lesson.',
     'gui.lessons.completed.courseDetail': 'That was every lesson in "{course}".',
     'gui.lessons.completed.lessonTitleAdvanced': 'Lesson {number}: advanced ones done too!',
-    'gui.lessons.completed.advancedInvite': '☆ You can also try the {count} advanced challenges.',
-    'gui.lessons.completed.advancedDone': '☆ You did the {count} advanced challenges too. Amazing!',
+    'gui.lessons.completed.advancedInvite':
+        '☆ You can also try {count, plural, one {the advanced challenge} other {the # advanced challenges}}.',
+    'gui.lessons.completed.advancedDone':
+        '☆ You did {count, plural, one {the advanced challenge} other {the # advanced challenges}} too. Amazing!',
     'gui.lessons.completed.next': 'Next challenge',
     'gui.lessons.completed.nextLesson': 'Next lesson',
     'gui.lessons.completed.library': 'Go to the lessons',
@@ -1359,7 +1362,7 @@ export const en = {
         'You can practice what you missed in these challenges. It is up to you to do them.',
     'gui.lessons.readiness.offerTitle': 'Take the readiness check first?',
     'gui.lessons.readiness.offerDetail':
-        'It checks what this course uses with {count} questions. If you miss one, it recommends a challenge.',
+        'It checks what this course uses with {count, plural, one {# question} other {# questions}}. If you miss one, it recommends a challenge.',
     'gui.lessons.readiness.offerYes': 'Take the check',
     'gui.lessons.readiness.offerSkip': 'Start this challenge',
     'gui.lessons.assignment.label': 'Assignment',

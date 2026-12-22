@@ -399,7 +399,7 @@ export const ClassSettingsForm = ({ group, isLoading, onCancel, onUpdateGroup, s
                         data-testid="classroom-class-settings-decrease-confirm-message"
                     >
                         <FormattedMessage
-                            defaultMessage="Reduce the class to {count} students? Seats {from}–{to} are removed from every assignment in this class, and any work submitted on those seats will no longer be shown."
+                            defaultMessage="Reduce the class to {count, plural, one {# student} other {# students}}? Seats {from}–{to} are removed from every assignment in this class, and any work submitted on those seats will no longer be shown."
                             description="Warning before decreasing a class's student count"
                             id="gui.classroom.classSettings.decreaseConfirmMessage"
                             values={{
