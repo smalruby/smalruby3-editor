@@ -514,9 +514,16 @@ describe('LessonsLibrary', () => {
         expect(queryByTestId('lessons-library-challenge-next')).not.toBeInTheDocument();
     });
 
-    test('focuses the lesson, scrolls to it and marks the next challenge', () => {
-        const scrollIntoView = jest.fn();
-        window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    test('focuses the lesson, scrolls so that its course header shows and marks the next challenge', () => {
+        // コースの見出し 500・レッスン 620（あいだに関連する教材の行）。表の上端は 100（#4610）
+        const rect = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+            let top = 100;
+            if (this.hasAttribute('data-course-header')) top = 500;
+            else if (this.getAttribute('data-testid') === `lessons-library-lesson-${LESSON.id}`) top = 620;
+            return { top, bottom: top + 40, left: 0, right: 0, width: 0, height: 40, x: 0, y: top };
+        });
+        const clientHeight = jest.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+        const scrollHeight = jest.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(3000);
         try {
             const { getByTestId, getAllByTestId } = renderLibrary(
                 { focusLessonId: LESSON.id, nextChallengeId: ALL_IDS[3] },
@@ -524,15 +531,17 @@ describe('LessonsLibrary', () => {
             );
             const section = getByTestId(`lessons-library-lesson-${LESSON.id}`);
             expect(section).toHaveAttribute('data-focused', 'true');
-            expect(scrollIntoView).toHaveBeenCalledTimes(1);
-            expect(scrollIntoView.mock.instances[0]).toBe(section);
+            // 見出しの 8px 上（500 - 100 - 8）
+            expect(getByTestId('lessons-library-content').scrollTop).toBe(392);
             const next = getByTestId(`lessons-library-challenge-${ALL_IDS[3]}`);
             expect(next).toHaveAttribute('data-next', 'true');
             expect(getAllByTestId('lessons-library-challenge-next')).toHaveLength(1);
             expect(next).toHaveTextContent('次はこれ！');
             expect(getByTestId(`lessons-library-challenge-${ALL_IDS[4]}`)).toHaveAttribute('data-next', 'false');
         } finally {
-            delete window.HTMLElement.prototype.scrollIntoView;
+            rect.mockRestore();
+            clientHeight.mockRestore();
+            scrollHeight.mockRestore();
         }
     });
 

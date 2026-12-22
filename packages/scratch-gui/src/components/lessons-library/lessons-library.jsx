@@ -37,7 +37,12 @@ import {
     showCategoryNav,
     sortCoursesByCategory,
 } from '../../lib/lessons/library-filter';
-import { currentCardScrollTop, initialFoldState, lessonDots } from '../../lib/lessons/library-fold';
+import {
+    currentCardScrollTop,
+    focusedLessonScrollTop,
+    initialFoldState,
+    lessonDots,
+} from '../../lib/lessons/library-fold';
 import { DARK_MODE, DEFAULT_MODE, getColorsForMode } from '../../lib/settings/color-mode';
 import Divider from '../divider/divider.jsx';
 import Filter from '../filter/filter.jsx';
@@ -266,6 +271,28 @@ const scrollToElement = (element) => {
     if (element && typeof element.scrollIntoView === 'function') element.scrollIntoView({ block: 'start' });
 };
 
+// 見せたいレッスンへスクロールする（#4610）。コースの見出しも見えるように、見出しの位置から決める
+// （lib/lessons/library-fold.js の focusedLessonScrollTop）
+const scrollToFocusedLesson = (section) => {
+    if (!section) return;
+    const content = section.closest('[data-testid="lessons-library-content"]');
+    const course = section.closest('[data-course-section]');
+    const header = course ? course.querySelector('[data-course-header]') : null;
+    if (!content || !header) {
+        scrollToElement(section);
+        return;
+    }
+    const base = content.getBoundingClientRect().top - content.scrollTop;
+    const heading = section.querySelector('h3');
+    content.scrollTop = focusedLessonScrollTop({
+        headerTop: header.getBoundingClientRect().top - base,
+        lessonTop: section.getBoundingClientRect().top - base,
+        lessonHeadingHeight: heading ? heading.getBoundingClientRect().height : 0,
+        viewportHeight: content.clientHeight,
+        scrollHeight: content.scrollHeight,
+    });
+};
+
 // カードの左の帯。色はそのチャレンジで多く使うブロックのなかまの色（challenge.card.category・
 // 決め方は lib/lessons/card-color.js）。無ければ色無し
 const CardBand = ({ challenge, colorMode }) => {
@@ -489,7 +516,7 @@ const LessonSection = ({
     const intl = useIntl();
     const sectionRef = useRef(null);
     useEffect(() => {
-        if (focused) scrollToElement(sectionRef.current);
+        if (focused) scrollToFocusedLesson(sectionRef.current);
     }, [focused]);
     const handleToggle = useCallback(() => onToggle(lesson.id), [lesson.id, onToggle]);
     const handleKeyUp = useCallback((event) => handleSpaceKeyUp(event, handleToggle), [handleToggle]);
@@ -672,9 +699,10 @@ const CourseSection = ({
         <section
             className={classNames(styles.course, { [styles.courseClosed]: !expanded })}
             data-testid={`lessons-library-course-${course.id}`}
+            data-course-section
             data-expanded={expanded ? 'true' : 'false'}
         >
-            <div className={styles.courseHeader}>
+            <div className={styles.courseHeader} data-course-header>
                 <h2 className={styles.courseTitle}>
                     <button
                         type="button"

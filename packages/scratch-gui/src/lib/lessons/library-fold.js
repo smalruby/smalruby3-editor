@@ -141,3 +141,34 @@ export const currentCardScrollTop = ({ cardTop, viewportHeight, scrollHeight }) 
     const top = Math.round(cardTop - viewportHeight * CURRENT_CARD_POSITION);
     return Math.min(max, Math.max(0, top));
 };
+
+/** コースの見出しの上に空ける高さ（px。`.course-header` の scroll-margin-top の 0.5rem と同じ） */
+export const FOCUSED_COURSE_HEADER_MARGIN = 8;
+/** 見出しが収まらず、レッスンを優先するときにレッスンの上に空ける高さ（px） */
+export const FOCUSED_LESSON_MARGIN = 8;
+
+/**
+ * 見せたいレッスン（?lesson=・「次のチャレンジ」）へスクロールする位置（#4610）。どのコースを開いたのかが分かるよう、
+ * そのコースの見出し（名前とバー）が上の端に見える位置にする。見出しとレッスンのあいだには「関連する教材」の行が
+ * 入ることがあるので、余白の数ではなく見出しの位置で決める。見出しからレッスンの見出しまでが表の高さに
+ * 収まらないとき（前のレッスンが開いているなど）だけ、レッスンを上の端に出す。届かないときは届くところまで。
+ * @param {object} metrics - 寸法（px）。上端はどれも、スクロールする領域の中身の上端から。
+ * @param {number} metrics.headerTop - コースの見出しの上端。
+ * @param {number} metrics.lessonTop - レッスンの上端。
+ * @param {number} metrics.lessonHeadingHeight - レッスンの見出しの高さ。
+ * @param {number} metrics.viewportHeight - スクロールする領域の見えている高さ。
+ * @param {number} metrics.scrollHeight - スクロールする領域の中身の高さ。
+ * @returns {number} scrollTop。
+ */
+export const focusedLessonScrollTop = ({
+    headerTop,
+    lessonTop,
+    lessonHeadingHeight,
+    viewportHeight,
+    scrollHeight,
+}) => {
+    const max = Math.max(0, scrollHeight - viewportHeight);
+    let top = headerTop - FOCUSED_COURSE_HEADER_MARGIN;
+    if (lessonTop + lessonHeadingHeight - top > viewportHeight) top = lessonTop - FOCUSED_LESSON_MARGIN;
+    return Math.min(max, Math.max(0, Math.round(top)));
+};
