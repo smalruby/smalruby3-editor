@@ -472,7 +472,7 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-run-in-order.js` — 日本語のプログラムのスクリプトを、書いた順に 1 つずつ動かす（前のスレッドが終わってから次を始める。止めると残りを始めない。`runScriptsInOrder` / `isScriptRunning`）。ツールバーの停止（入力の待ちも消す）は `stopFromToolbar`
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-problem-form-view.js` — 読むモードを Monaco に描く（罫線のデコレーション、行番号 `(01)` の `lineNumbers`、読むモードと書くモードの切りかえ `createProblemFormView`: フォーカス・クリック・入力・5 秒の待ち・貼り付け・`showReadMode` / `toggle`）
 - `packages/scratch-gui/src/containers/ruby-tab/auto-correct-apply.js` — 自動置換した文を、書きかえがモデルのすべての受け手に届いてから入れる（`applyAutoCorrection`。受け手の中から入れると、エディタのワーカーが例外を出すため）。ルビータブも同じ
-- `packages/scratch-gui/src/containers/ruby-tab/dncl-index-setting.js` — 貼り付け時の添字の設定の確認ダイアログと、冒頭への説明文の書きこみ（1 回の Undo。違うところだけを書きかえる `replaceEditorText`。「問題の約束」のポップアップも使う）（`offerDnclIndexSetting`）
+- `packages/scratch-gui/src/containers/ruby-tab/dncl-index-setting.js` — 貼り付け時の添字の設定の確認（共通の確認のモーダル・`askConfirm`）と、冒頭への説明文の書きこみ（1 回の Undo。違うところだけを書きかえる `replaceEditorText`。「問題の約束」のポップアップも使う）（`offerDnclIndexSetting`）
 - `packages/scratch-gui/src/components/ruby-toolbar/ruby-toolbar.jsx` — 日本語タブのツールバー（上の「日本語タブのツールバーとメニュー」）
 - `packages/scratch-gui/src/components/problem-settings-modal/` — 「問題の約束」のポップアップ（`problem-settings-modal.jsx`）と、ツールバーのいまの約束と「変える」（`problem-settings-band-item.jsx`。ツールバーが欄に入りきらないときは、緑の帯に文字だけで出す）。下の「設定（冒頭の説明文）」
 - `packages/scratch-gui/src/components/ruby-toolbar/toolbar-fit.js` — 日本語タブのツールバーが欄に入りきるかを決める（`nextFitLevel`）。入りきらないときは「問題の約束」を緑の帯と `⋯` メニューへ移し、それでも入りきらないときは「行番号と罫線」のスイッチも `⋯` メニューへ移す（ルビーのタブも、真ん中のスプライト切替を外すのに同じしくみを使う。`docs/ruby-editor/README.md`）
@@ -878,10 +878,12 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
 
 ### 貼り付け時の添字の設定
 
-日本語モードのエディタに貼り付けた（Ctrl+V / ⌘V と右クリックメニューの「貼り付け」の両方）テキストの**コメント**に、配列の添字が 1 から始まるという注釈（`# 配列の添字は1から始まる`、`# 添字は１から`、`#（添字は1から始まる．）`、`# 添え字は 1 から`、`# インデックスは1から` など。全角数字も可）があり、プログラムの冒頭がまだ添字 1 からの設定でないときだけ、貼り付けたあとに確認ダイアログを出す（`gui.rubyTab.dnclIndexSettingConfirm`）。行番号付きのテキストは、先に上の「貼り付け時の整形」をしてから調べる。Ruby モード・ふりがなモードでは出さない。
+日本語モードのエディタに貼り付けた（Ctrl+V / ⌘V と右クリックメニューの「貼り付け」の両方）テキストの**コメント**に、配列の添字が 1 から始まるという注釈（`# 配列の添字は1から始まる`、`# 添字は１から`、`#（添字は1から始まる．）`、`# 添え字は 1 から`、`# インデックスは1から` など。全角数字も可）があり、プログラムの冒頭がまだ添字 1 からの設定でないときだけ、貼り付けたあとに確認のモーダルを出す（`gui.rubyTab.dnclIndexConfirm.*`。形は `docs/design-system/components/confirm.md` の「共通の確認のモーダル」）。行番号付きのテキストは、先に上の「貼り付け時の整形」をしてから調べる。Ruby モード・ふりがなモードでは出さない。
 
-- **「はい」**: プログラムの冒頭に `# すべての配列の添字は 1 から始まる。` を書く（`dnclWithIndexFromOne`。ほかの設定はそのまま）。貼り付けた添字は**書きかえない**（設定で、問題文と同じ意味になる）。1 回の Undo で戻る。
-- **「いいえ」**: 貼り付けたまま何もしない。
+![添字の設定の確認](screenshots/0116-index-setting-confirm-1280x800.png)
+
+- **「書きかえる」**: プログラムの冒頭に `# すべての配列の添字は 1 から始まる。` を書く（`dnclWithIndexFromOne`。ほかの設定はそのまま）。貼り付けた添字は**書きかえない**（設定で、問題文と同じ意味になる）。1 回の Undo で戻る。
+- **「やめる」**（Esc・閉じるも同じ）: 貼り付けたまま何もしない。
 - 冒頭に `# 配列の添字は1から始まる` のような決まった文があるときは、それがもう設定なので、何も聞かない。
 
 ### 読めなかった貼り付けの報告

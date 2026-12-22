@@ -56,7 +56,7 @@
 | 1. 困ったとき | チュートリアル | チュートリアル一覧（upstream の `tips-library`）を開く |
 | | デバッグ | デバッグ画面（upstream の `debug-modal`）を開く |
 | 2. 知らせる | 不具合を報告 | 不具合の報告の画面を開く（`BUG_REPORT_API_ENDPOINT` のあるビルドだけ。ルビー・日本語のタブの右の「不具合を報告」・スマホのドロワーの「不具合を報告」と同じ名前にそろえる） |
-| | フィードバックを送信 | 確かめてから、フィードバックのフォームを新しいタブで開く |
+| | フィードバックを送信 | 確認のモーダル（[画像](screenshots/0104-feedback-confirm-1280x800.png)）の［フォームを開く］で、フィードバックのフォームを新しいタブで開く |
 | 3. スモウルビーのこと | ウェルカムをもう一度見る | はじめのウェルカムをもう一度出す |
 | | スモウルビーについて | `about.html` を新しいタブで開く |
 | | プライバシーポリシー | `/privacy-policy.html` を新しいタブで開く |
@@ -89,7 +89,11 @@ upstream ではチュートリアルとデバッグはメニューバーのボ�
 
 ### 新しい版の知らせ
 
-新しい版を公開すると、ロゴがハッチに変わり、吹き出し「新しいスモウルビーを使ってみよう！」が出る。押すと確かめのダイアログのあとで読み直す。
+新しい版を公開すると、ロゴがハッチに変わり、吹き出し「新しいスモウルビーを使ってみよう！」が出る。押すと確認のモーダル（`docs/design-system/components/confirm.md` の「共通の確認のモーダル」）を出し、［読み込み直す］で読み直す。
+［あとで］（Esc・閉じるも同じ）は知らせを消し、1 時間後にもう一度確かめる。
+
+![新しい版の知らせを押したときの確認](screenshots/0103-update-confirm-1280x800.png)
+
 版の確かめ（`src/lib/version-checker.js`）は、開いてから 5 秒後と 1 時間ごとに `version.json` を見る（「?」メニューの「バージョン」を押したときも見る）。
 
 版は **ビルドの中身のハッシュ（`buildId`）** で比べる。エディタが変わらないデプロイ（`.github/**`・`scripts/**`・docs だけの変更など）では
@@ -161,6 +165,7 @@ upstream ではチュートリアルとデバッグはメニューバーのボ�
 | `packages/scratch-gui/src/containers/menu-bar-hoc.jsx` | メニューバー HOC（「?」メニューのチュートリアル項目用 `onOpenTipsLibrary`、「レッスン」ボタン用 `onOpenLessonsLibrary` / `lessonModeActive` を供給）|
 | `packages/scratch-gui/src/components/gui/gui.jsx` | 「?」メニューの「スモウルビーについて」「ウェルカムをもう一度見る」「不具合を報告」の定義（about menu マーカー）|
 | `packages/scratch-gui/src/lib/help-menu.js` | 「?」メニューの並びと区切り（`HELP_MENU_SECTIONS`）・バージョンの表示（`shortVersion`）|
+| `packages/scratch-gui/src/lib/feedback-confirm.js` | 「フィードバックを送信」の確認と、フォームを開く処理 |
 | `packages/scratch-gui/src/components/language-selector/` | 言語選択 |
 | `packages/scratch-gui/src/lib/version-checker.js` | バージョン更新確認（Smalruby 独自）|
 | `packages/scratch-gui/src/lib/build-info.js` | このエディタのコミットの sha と `buildId` を `index.html` の meta から読む（Smalruby 独自）|

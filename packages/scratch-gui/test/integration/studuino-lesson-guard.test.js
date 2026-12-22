@@ -136,8 +136,8 @@ describe('The control course and the Studuino mode (#3094)', () => {
         await startChallenge(CONTROL_CHALLENGE);
         await waitFor('studuino-lesson-guard-dialog', 'The guard was not shown again');
         await clickByTestId('studuino-lesson-guard-confirm');
-        await driver.wait(until.alertIsPresent(), 10000, 'Replacing the project was not asked');
-        await driver.switchTo().alert().accept();
+        await waitFor('confirm-dialog', 'Replacing the project was not asked');
+        await clickByTestId('confirm-dialog-confirm');
         await waitFor('lesson-task-bar', 'The challenge did not open');
         await waitFor('menu-smalrubot-s1', 'ArtecRobo menu is not shown');
         expect(await modeChip()).toBe('Run while connected');
