@@ -752,3 +752,18 @@ test('inboxModel: 🙋 付きの Kind=Task の札は「人間の作業」（#464
     const m = inboxModel({ items, humanWait: [{ issue: 9, delegate: { ok: false, code: 'task' } }] }, null);
     assert.strictEqual(m.waits[0].tag.tag, 'work');
 });
+
+test('inboxModel: 止まった（Blocked）Kind=Task の札も「人間の作業」（humanAction とそろえる・#4642）', () => {
+    const it = { issue: 9, kind: 'Task', status: 'Blocked', hitl: true, title: 't' };
+    const m = inboxModel({ items: [it], humanWait: [{ issue: 9, delegate: { ok: false, code: 'task' } }] }, null);
+    assert.strictEqual(m.waits[0].tag.tag, 'work');
+    assert.strictEqual(humanAction(it, { repoUrl: REPO }).kind, 'hand');
+});
+
+test('humanAction: 🚀 after-release の Kind=Task は、リリースを待つが「AI が始める」とは言わない（#4642）', () => {
+    const it = { issue: 9, kind: 'Task', status: 'Backlog', hitl: true, labels: ['🙋 HITL', '🚀 after-release'] };
+    const a = humanAction(it, { repoUrl: REPO });
+    assert.strictEqual(a.kind, 'idle');
+    assert.doesNotMatch(a.state, /AI が始める/);
+    assert.match(humanAction({ ...it, kind: 'Issue' }, { repoUrl: REPO }).state, /AI が始める/);
+});

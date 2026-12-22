@@ -4153,8 +4153,10 @@ function startHttp(cfg, state, log, hooks = {}) {
             const phase = url.searchParams.get('phase');
             if (!issue || !PHASE_BY_COMMAND[phase]) return send(400, { error: 'issue and valid phase required' });
             if (state.running.has(issue)) return send(409, { error: 'already running', issue, notNow: true });
-            // Kind=Task はどのフェーズの対象でもない（#4642）。割り込みは phaseForItem を通らないので、ここで断る
-            const target = state.board && Array.isArray(state.board.items) ? state.board.items.find((x) => x && x.issue === issue) : null;
+            // Kind=Task はどのフェーズの対象でもない（#4642）。割り込みは phaseForItem を通らないので、ここで断る。
+            // tick の一覧を先に見る（俯瞰ボードは、モニターが読まれていないあいだ古いまま・起動の直後は無い）
+            const findIn = (list) => (Array.isArray(list) ? list.find((x) => x && x.issue === issue) : null);
+            const target = findIn(state.itemsCache && state.itemsCache.items) || findIn(state.board && state.board.items);
             if (isTaskItem(target)) return send(409, { error: 'Kind=Task is not handled by issue phases', issue });
             dispatch({ issue, phase }, cfg, state, log);
             log(`injected #${issue} (${phase})`);

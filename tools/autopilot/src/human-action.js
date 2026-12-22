@@ -98,7 +98,8 @@ function humanAction(it, ctx) {
         return r('answer', '答える', '質問の欄を開く。選んだ答えで AI が先へ進む', 'AI の質問への答え待ち', 'answer', null);
     }
     if (labels.indexOf('🚀 after-release') >= 0) {
-        return r('idle', null, null, '🚀 リリース後の作業。' + (parent != null ? '#' + parent + ' を develop に出したら' : 'リリースのあとで') + ' AI が始める');
+        return r('idle', null, null, '🚀 リリース後の作業。' + (parent != null ? '#' + parent + ' を develop に出したら' : 'リリースのあとで')
+            + (it.kind === 'Task' ? '人間が行う（Kind=Task）' : ' AI が始める'));
     }
     // 🙋 が付いていても、依存が解けるまでは人間の番にしない（#2970）。待っている番号は daemon が waitingOn に載せる。
     // daemon の理由（waitReason）があればそれに従う（レビューなどの 🙋 に古い ⏳ が残っていても人間の番のまま。

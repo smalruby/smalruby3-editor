@@ -10,6 +10,7 @@
 
 // まとまりの優先度は、作業を始める順番（scheduler.orderByPriority）と同じ決め方にする（#2411）
 const { DEFAULT_PRIORITY, normalizePriority } = require('./scheduler');
+const { isTaskItem } = require('./phases');
 
 /** EPIC の段（左から順に進む）。単独の Issue のまとまりは段を持たない（null）。 */
 const EPIC_STAGES = ['design', 'implement', 'topic-review', 'develop'];
@@ -306,7 +307,7 @@ function priorityList(items, opts = {}) {
     const order = new Map((opts.order || []).map((n, i) => [Number(n), i]));
     const pos = (n) => (order.has(n) ? order.get(n) : Number.MAX_SAFE_INTEGER);
     return (items || [])
-        .filter((it) => it && !DONE_STATUSES.has(it.status) && it.status !== 'Icebox' && !isEpicItem(it) && it.kind !== 'Task' && !it.later)
+        .filter((it) => it && !DONE_STATUSES.has(it.status) && it.status !== 'Icebox' && !isEpicItem(it) && !isTaskItem(it) && !it.later)
         .slice()
         .sort((a, b) => priorityRank(normalizePriority(itemPriority(a))) - priorityRank(normalizePriority(itemPriority(b)))
             || pos(a.issue) - pos(b.issue) || a.issue - b.issue)

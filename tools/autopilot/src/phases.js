@@ -2461,15 +2461,16 @@ function humanWaitReason(item) {
     if (TERMINAL_STATUSES.has(status) || status === 'Icebox') return null;
     const waiting = Array.isArray(item.labels) && item.labels.includes(WAITING_LABEL);
     if (!item.hitlLabel) return waiting ? 'waiting' : null;
+    const afterRelease = Array.isArray(item.labels) && item.labels.includes(AFTER_RELEASE_LABEL);
     // Kind=Task は 🙋 を外しても AI が進まない（#4642）。レビュー待ち・ゴーサイン待ちにせず、人間の作業とする
-    if (isTaskItem(item)) return waiting ? 'waiting' : 'hand';
+    if (isTaskItem(item)) return waiting || afterRelease ? 'waiting' : 'hand';
     if (isSpikeItem(item)) return 'spike';
     if (status === 'Review') return 'review';
     if (status === 'DoD') return 'dod';
     if (status === 'In Progress' && item.aiStatus === RELEASE_CHECK_AI_STATUS) return 'release';
     if (status === 'Blocked') return 'blocked';
     // 🚀 after-release はリリースを待っているだけで、人間の番ではない（依存待ちと同じ扱い）
-    if (waiting || (Array.isArray(item.labels) && item.labels.includes(AFTER_RELEASE_LABEL))) return 'waiting';
+    if (waiting || afterRelease) return 'waiting';
     if (item.aiStatus === AWAITING_CONTINUATION_STATUS) return 'continue';
     if (hasTrackingLabel(item) || item.aiStatus === 'EPIC Decomposed') return 'epic';
     if (status === 'Sprint Backlog') return 'go';

@@ -718,3 +718,10 @@ test('Kind が空の item は Kind=Issue と同じに動く（Task を外して�
         assert.equal(selectStalledInFlightItems([empty[i]], new Set()).length, selectStalledInFlightItems([issue], new Set()).length);
     });
 });
+
+test('#25: Kind=Task も、⏳ / 🚀 after-release のあいだは依存待ち（人間の作業に数えない・#4642）', () => {
+    for (const label of ['⏳ waiting', '🚀 after-release']) {
+        const item = { issue: 1, status: 'Backlog', aiStatus: null, kind: 'Task', hitlLabel: true, labels: [label] };
+        assert.equal(humanWaitReason(item), 'waiting', label);
+    }
+});
