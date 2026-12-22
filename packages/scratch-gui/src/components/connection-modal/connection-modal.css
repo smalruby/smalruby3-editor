@@ -515,12 +515,6 @@
     border-top: 1px solid $ui-black-transparent;
 }
 
-/* 選ばれていない席につなぐ前の知らせ（confirm-notice）の置き場。名前の検索と下のボタンの代わりに出す */
-.not-chosen-section {
-    padding: 0.75rem;
-    border-top: 1px solid $ui-black-transparent;
-}
-
 .name-search-label {
     font-size: 0.75rem;
     font-weight: 600;
@@ -611,6 +605,14 @@
     color: $text-primary;
 }
 /* === Smalruby: End of meshV2 name search === */
+
+/* === Smalruby: Start of meshV2 not chosen seat notice === */
+/* 選ばれていない席につなぐ前の知らせ（confirm-notice）の置き場。名前の検索と下のボタンの代わりに出す */
+.not-chosen-section {
+    padding: 0.75rem;
+    border-top: 1px solid $ui-black-transparent;
+}
+/* === Smalruby: End of meshV2 not chosen seat notice === */
 
 /* === Smalruby: Start of mesh header design system === */
 /* The dark green connection header: bold 1.2rem so white text is WCAG large text (AA). */
