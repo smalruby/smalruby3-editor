@@ -578,3 +578,25 @@ test('#5 Backlog Issue: the monitor start exit moves it to Sprint Backlog (human
         assert.equal(phaseForItem(moved), 'implement', `hitl=${hitlLabel}`);
     }
 });
+
+test('#20 確かめ直し: 戻し先は出口のある状態。開いた PR があれば implement ではなく address-review から続ける（#4313）', () => {
+    const R = require('../src/recheck');
+    const sched = { at: '2026-12-23', from: '2026-12-23', attempt: 0 };
+    const now = Date.parse('2026-12-23T00:00:00Z');
+    const base = { issue: 1, status: 'Icebox', aiStatus: null, kind: 'Issue', hitlLabel: false, labels: [] };
+    // 進められる・PR なし → Sprint Backlog → implement
+    const noPr = R.recheckOutcomePlan(sched, { outcome: 'ready', findings: '' }, now, { status: 'Icebox', pr: null });
+    assert.equal(phaseForItem(applyIntentsToItem(base, noPr.intents)), 'implement');
+    // 進められる・PR あり → Blocked（🙋 なし）→ address-review（PR を作り直さない）
+    const withPr = R.recheckOutcomePlan(sched, { outcome: 'ready', findings: '' }, now, { status: 'Icebox', pr: 9 });
+    const moved = applyIntentsToItem(base, withPr.intents);
+    assert.equal(moved.status, 'Blocked');
+    assert.equal(phaseForItem(moved, { pr: 9, hitlSignals: { issueLabel: false, prLabel: false } }), 'address-review');
+    // 確かめられない・PR あり → Blocked + 🙋 は人間の番。🙋 を外すと address-review
+    const hitl = R.recheckOutcomePlan(sched, { outcome: 'unknown', findings: '' }, now, { status: 'Icebox', pr: 9 });
+    const waiting = { ...applyIntentsToItem(base, hitl.intents), hitlLabel: true };
+    assert.equal(hitl.addHitl, true);
+    assert.equal(hitl.addPrHitl, 9); // PR にも付ける（片面だけだと OR の解除で人間を待たずに動き出す）
+    assert.equal(phaseForItem(waiting, { pr: 9, hitlSignals: { issueLabel: true, prLabel: true } }), null);
+    assert.equal(phaseForItem({ ...waiting, hitlLabel: false }, { pr: 9, hitlSignals: { issueLabel: false, prLabel: false } }), 'address-review');
+});

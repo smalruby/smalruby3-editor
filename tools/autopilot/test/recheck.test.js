@@ -165,6 +165,43 @@ test('recheckOutcomePlan: 進められるが 🙋 が付いているなら、�
     assert.match(noHitl.comment, /（autopilot が着手します）/);
 });
 
+test('recheckOutcomePlan: 開いた PR があれば、進められるとき Sprint Backlog ではなく Blocked（AI Status 空）に戻す（#4313）', () => {
+    const sched = { at: '2026-12-23', from: '2026-12-23', attempt: 0 };
+    const p = R.recheckOutcomePlan(sched, { outcome: 'ready', findings: '出ている' }, DEC23_JST_9, { status: 'Icebox', hitlLabel: false, pr: 4320 });
+    assert.strictEqual(p.action, 'ready');
+    assert.strictEqual(p.addHitl, false);
+    assert.deepStrictEqual(p.intents, [{ field: 'Status', value: 'Blocked' }, { field: 'AI Status', value: null }]);
+    assert.match(p.comment, /PR #4320/);
+    assert.match(p.comment, /address-review/);
+    assert.doesNotMatch(p.comment, /Sprint Backlog に戻しました/);
+    const withHitl = R.recheckOutcomePlan(sched, { outcome: 'ready', findings: '出ている' }, DEC23_JST_9, { status: 'Backlog', hitlLabel: true, pr: 4320 });
+    assert.deepStrictEqual(withHitl.intents, [{ field: 'Status', value: 'Blocked' }, { field: 'AI Status', value: null }]);
+    assert.match(withHitl.comment, /🙋 を外すと/);
+    assert.strictEqual(p.addPrHitl, null);
+    assert.strictEqual(withHitl.addPrHitl, 4320); // Issue に 🙋 があるなら PR にも付けて待たせる
+});
+
+test('recheckOutcomePlan: 開いた PR があれば、Icebox から人間に返すときも Backlog ではなく Blocked + 🙋 にする（#4313）', () => {
+    const sched = { at: '2026-12-23', from: '2026-12-23', attempt: 0 };
+    const ice = R.recheckOutcomePlan(sched, { outcome: 'unknown', findings: '読めない' }, DEC23_JST_9, { status: 'Icebox', pr: 4320 });
+    assert.strictEqual(ice.action, 'hitl');
+    assert.strictEqual(ice.addHitl, true);
+    assert.deepStrictEqual(ice.intents, [{ field: 'Status', value: 'Blocked' }, { field: 'AI Status', value: null }]);
+    assert.match(ice.comment, /PR #4320/);
+    assert.strictEqual(ice.addPrHitl, 4320);
+    // Backlog に置いたもの（人間が置いた）は動かさない
+    const back = R.recheckOutcomePlan(sched, { outcome: 'unknown', findings: '読めない' }, DEC23_JST_9, { status: 'Backlog', pr: 4320 });
+    assert.deepStrictEqual(back.intents, []);
+});
+
+test('recheckNeedsPr: Status を動かしうる結果のときだけ PR を調べる（#4313）', () => {
+    const sched = { at: '2026-12-23', from: '2026-12-23', attempt: 0 };
+    assert.strictEqual(R.recheckNeedsPr(sched, { outcome: 'ready' }), true);
+    assert.strictEqual(R.recheckNeedsPr(sched, { outcome: 'unknown' }), true);
+    assert.strictEqual(R.recheckNeedsPr(sched, { outcome: 'not-yet' }), false);
+    assert.strictEqual(R.recheckNeedsPr({ ...sched, attempt: R.RECHECK_MAX_ATTEMPTS - 1 }, { outcome: 'not-yet' }), true);
+});
+
 test('recheckOutcomePlan: 回数の上限に達したら、まだでも人間に返す', () => {
     const p = R.recheckOutcomePlan({ at: '2027-03-01', from: '2026-12-23', attempt: R.RECHECK_MAX_ATTEMPTS - 1 },
         { outcome: 'not-yet', findings: 'まだ' }, DEC23_JST_9);
@@ -192,6 +229,7 @@ test('recheckSummary: 結果を 1 行にまとめる', () => {
         R.recheckSummary([{ issue: 1, action: 'ready' }, { issue: 2, action: 'reschedule', nextAt: '2027-01-01' }, { issue: 3, action: 'hitl' }, { issue: 4, action: 'failed' }]),
         '#1 進められる（Sprint Backlog へ）・#2 まだ（次は 2027-01-01）・#3 人間に返した・#4 確かめられなかった（次の回にもう一度）',
     );
+    assert.strictEqual(R.recheckSummary([{ issue: 5, action: 'ready', pr: 4320 }]), '#5 進められる（PR #4320 の続きへ）');
 });
 
 // ---- モニターの答えから「Icebox に置き、N 日後に確かめ直す」（#4299）
