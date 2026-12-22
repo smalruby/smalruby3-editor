@@ -329,6 +329,12 @@ autopilot-recheck-what: 直った tar 8.0.2 以上を同梱した npm と、tar 
 | `not-yet` | 次の日を決めてコメント（間隔は 3 → 6 → 12 → 24 → 30 日、以後 30 日） |
 | `unknown`・回数の上限（8 回）・worker が 3 回続けて失敗 | 🙋 を付け、確かめた結果をコメント。**Icebox なら Backlog へ移す**（Icebox の 🙋 はモニターの人間待ちに出ないため。Backlog + 🙋 は「人間の作業」の行に出る）。Backlog はそのまま |
 
+- **開いた PR がある Issue**（review・verify・address-review の質問から Icebox に置いたもの・#4313）は、Sprint Backlog に戻すと implement から始まり、
+  PR を作り直そうとする。そこで `ready` は **Blocked・AI Status 空**にする（🙋 なしなら address-review が PR の続きを受ける。🙋 が付いていれば PR にも付け、
+  🙋 を外すと続きから始める）。`unknown` も Icebox からなら Backlog ではなく **Blocked + 🙋**（Issue と PR の両方）にする（Blocked の解除は
+  どちらか片面に 🙋 が無いだけで開くため）。PR は Status を動かしうる結果のときだけ `findPrForIssue` で読み（`recheckNeedsPr`）、読めなければ
+  書かずに次の回へ回す。🙋 はいつも Status より先に付ける（あいだの tick で解除と読まれないように）。
+
 - 次の日と回数は、**Bot が書いた最後の目印が正**（daemon の状態ファイルに持たない。再起動・開発者ごとの daemon に左右されない）。
   目印の `from` と本文の日が違えば、人間が日を書きかえたとみなして本文の日から数え直す。`ready` と `unknown` のあとは、
   人間が本文の日を書きかえるまで確かめない。

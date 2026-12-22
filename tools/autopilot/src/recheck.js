@@ -184,30 +184,45 @@ function normalizeRecheckResult(result) {
  * @param {{at: string, from: string, attempt: number}} schedule
  * @param {{outcome: string, findings: string}} res {@link normalizeRecheckResult}
  * @param {number} nowMs
- * @param {{status?: string, hitlLabel?: boolean}} [item] いまの Project の項目（Status・🙋 の有無）
- * @returns {{action: 'ready'|'reschedule'|'hitl', intents: object[], addHitl: boolean, comment: string, nextAt?: string}}
+ * 開いた PR がある Issue（review・verify などの質問から置いたもの・#4313）は、Sprint Backlog に戻すと
+ * `phaseForItem` が implement から始め、PR を作り直そうとする。そこで Blocked・AI Status 空にする:
+ * 🙋 なしなら Blocked の出口（#15）で address-review が PR の続きを受ける。人間に返すときも、Icebox からは
+ * Backlog ではなく Blocked + 🙋（#14。Backlog から Sprint Backlog に動かされると同じく implement になる）。
+ * @param {{status?: string, hitlLabel?: boolean, pr?: number|null}} [item] いまの Project の項目（Status・🙋 の有無）と開いた PR の番号
+ * 🙋 で待たせるとき（`addHitl`、または進められるが 🙋 が付いたまま）PR にも 🙋 を付ける（`addPrHitl`）。
+ * Blocked の解除は Issue・PR のどちらかに 🙋 が無ければ開く（`isHitlReleased` の OR）ので、PR に無いと人間を待たずに動き出す。
+ * @returns {{action: 'ready'|'reschedule'|'hitl', intents: object[], addHitl: boolean, addPrHitl: number|null, comment: string, nextAt?: string}}
  */
 function recheckOutcomePlan(schedule, res, nowMs, item = {}) {
+    const pr = Number.isInteger(item.pr) && item.pr > 0 ? item.pr : null;
     const attempt = (schedule.attempt || 0) + 1;
     const today = jstDateKey(nowMs);
     const findings = sanitizeForSurface(res.findings || '（結果の説明なし）', 1500);
     const head = `## 🔁 確かめ直し（${attempt} 回目・${today}）`;
     const howToRestart = '確かめ直すときは、本文の `autopilot-recheck:` の日を書きかえてください（書きかえた日から数え直します）。';
     if (res.outcome === 'ready') {
+        let line;
+        if (pr) {
+            line = `**進められます**。PR #${pr} が開いているので、Status を Blocked（AI Status 空）に戻しました。`
+                + (item.hitlLabel
+                    ? '🙋 が付いているので、🙋 を外すと autopilot が PR の続き（address-review）から始めます。'
+                    : 'autopilot が PR の続き（address-review）から始めます（実装からやり直しません）。');
+        } else {
+            line = item.hitlLabel
+                ? '**進められます**。Status を Sprint Backlog に戻しました。🙋 が付いているので、🙋 を外すと autopilot が着手します。'
+                : '**進められます**。Status を Sprint Backlog に戻しました（autopilot が着手します）。';
+        }
         return {
-            action: 'ready', addHitl: false,
-            intents: [{ field: 'Status', value: 'Sprint Backlog' }, { field: 'AI Status', value: null }],
-            comment: [recheckMarker({ at: today, from: schedule.from, attempt, state: 'ready' }), head, '',
-                item.hitlLabel
-                    ? '**進められます**。Status を Sprint Backlog に戻しました。🙋 が付いているので、🙋 を外すと autopilot が着手します。'
-                    : '**進められます**。Status を Sprint Backlog に戻しました（autopilot が着手します）。',
+            action: 'ready', addHitl: false, addPrHitl: pr && item.hitlLabel ? pr : null,
+            intents: [{ field: 'Status', value: pr ? 'Blocked' : 'Sprint Backlog' }, { field: 'AI Status', value: null }],
+            comment: [recheckMarker({ at: today, from: schedule.from, attempt, state: 'ready' }), head, '', line,
                 '', findings].join('\n'),
         };
     }
     if (res.outcome === 'not-yet' && attempt < RECHECK_MAX_ATTEMPTS) {
         const nextAt = addDays(today, recheckIntervalDays(attempt));
         return {
-            action: 'reschedule', addHitl: false, intents: [], nextAt,
+            action: 'reschedule', addHitl: false, addPrHitl: null, intents: [], nextAt,
             comment: [recheckMarker({ at: nextAt, from: schedule.from, attempt, state: 'waiting' }), head, '',
                 `**まだ進められません**。次は ${nextAt} に確かめます。`, '', findings].join('\n'),
         };
@@ -216,13 +231,29 @@ function recheckOutcomePlan(schedule, res, nowMs, item = {}) {
         ? `確かめる回数の上限（${RECHECK_MAX_ATTEMPTS} 回）に達しました。まだ進められません。`
         : '**確かめられませんでした**（条件が読めない・調べられない）。';
     const fromIcebox = item.status === 'Icebox';
+    const to = pr ? 'Blocked' : 'Backlog';
+    const moved = !fromIcebox ? ''
+        : pr ? `・モニターの人間待ちに出すため Icebox から Blocked へ移しました。PR #${pr} が開いているので、🙋 を外すと PR の続き（address-review）から始めます`
+            : '・モニターの人間待ちに出すため Icebox から Backlog へ移しました';
     return {
-        action: 'hitl', addHitl: true,
-        intents: fromIcebox ? [{ field: 'Status', value: 'Backlog' }, { field: 'AI Status', value: null }] : [],
+        action: 'hitl', addHitl: true, addPrHitl: pr,
+        intents: fromIcebox ? [{ field: 'Status', value: to }, { field: 'AI Status', value: null }] : [],
         comment: [recheckMarker({ at: today, from: schedule.from, attempt, state: 'unknown' }), head, '',
-            `${why}人間の判断を待ちます（🙋${fromIcebox ? '・モニターの人間待ちに出すため Icebox から Backlog へ移しました' : ''}）。${howToRestart}`,
+            `${why}人間の判断を待ちます（🙋${moved}）。${howToRestart}`,
             '', findings].join('\n'),
     };
+}
+
+/**
+ * 確かめた結果で Status を動かしうるか（純粋関数・#4313）。動かしうるときだけ daemon が開いた PR を調べる
+ * （{@link recheckOutcomePlan} の戻し先が PR の有無で変わる）。「まだ」で次の日に置きなおすだけなら調べない（API を節約）。
+ * @param {{attempt: number}} schedule
+ * @param {{outcome: string}} res
+ * @returns {boolean}
+ */
+function recheckNeedsPr(schedule, res) {
+    if (!res || res.outcome !== 'not-yet') return true;
+    return ((schedule && schedule.attempt) || 0) + 1 >= RECHECK_MAX_ATTEMPTS;
 }
 
 /**
@@ -246,7 +277,7 @@ function recheckPromptText(p) {
 function recheckSummary(results) {
     if (!results || !results.length) return '確かめ直す日が来た Issue は無い';
     return results.map((r) => {
-        if (r.action === 'ready') return `#${r.issue} 進められる（Sprint Backlog へ）`;
+        if (r.action === 'ready') return r.pr ? `#${r.issue} 進められる（PR #${r.pr} の続きへ）` : `#${r.issue} 進められる（Sprint Backlog へ）`;
         if (r.action === 'reschedule') return `#${r.issue} まだ（次は ${r.nextAt}）`;
         if (r.action === 'hitl') return `#${r.issue} 人間に返した`;
         return `#${r.issue} 確かめられなかった（次の回にもう一度）`;
@@ -360,6 +391,7 @@ module.exports = {
     selectDueRechecks,
     normalizeRecheckResult,
     recheckOutcomePlan,
+    recheckNeedsPr,
     recheckPromptText,
     recheckSummary,
     recheckChoice,

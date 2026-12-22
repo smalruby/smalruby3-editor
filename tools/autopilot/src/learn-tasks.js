@@ -851,7 +851,7 @@ async function runWeeklyXPost(def, cfg, prevState, log, deps = {}) {
  * 確かめ直す日が来た Issue を、軽い worker で 1 件ずつ確かめる（#4287）。判断は recheck.js の純粋関数。
  * 候補は、tick の Project の一覧（`state.itemsCache`）のうち Status が Icebox / Backlog で自分の担当のものと、
  * 本文に `autopilot-recheck` を含む `🤖 autopilot` の開いた Issue（検索の API 1 回）の重なり。コメント（目印）は本文の日が来たものだけ読む。
- * 書くのは daemon（単一ライター）: 目印付きのコメント・Status（Sprint Backlog へ）・🙋。worker は結果を返すだけ。
+ * 書くのは daemon（単一ライター）: 目印付きのコメント・Status（Sprint Backlog へ。開いた PR があれば Blocked へ・#4313）・🙋。worker は結果を返すだけ。
  * 信用しない書き手の Issue は、本文の条件を worker に渡さずに飛ばす（#2901）。
  * @param {object} def タスクの定義
  * @param {object} cfg { repo, owner, project, projectId, fields, assignee, now }
@@ -916,15 +916,29 @@ async function runRecheck(def, cfg, state, log, deps = {}) {
             s.recheckFailures.delete(c.issue);
             res = { outcome: 'unknown', findings: `worker が ${n} 回続けて失敗した: ${e.message || e}` };
         }
-        const plan = R.recheckOutcomePlan(c.schedule, res, nowMs, { status: c.status, hitlLabel: c.hitlLabel });
+        // 開いた PR がある Issue は戻し先が変わる（#4313）。Status を動かしうるときだけ調べ、調べられなければ書かずに次の回へ
+        let pr = null;
+        if (R.recheckNeedsPr(c.schedule, res)) {
+            try {
+                const found = await io.findPrForIssue(cfg.repo, c.issue, readTok);
+                pr = found && found.number ? found.number : null;
+            } catch (e) {
+                log(`${name}: #${c.issue} の PR を調べられなかったので、次の回にもう一度確かめる: ${sanitizeForSurface(e.message || String(e), 200)}`);
+                results.push({ issue: c.issue, action: 'failed' });
+                continue;
+            }
+        }
+        const plan = R.recheckOutcomePlan(c.schedule, res, nowMs, { status: c.status, hitlLabel: c.hitlLabel, pr });
         const token = await io.botToken();
         await io.postIssueComment(cfg.repo, c.issue, plan.comment, token);
+        // 🙋 を先に付けてから Status を動かす（Blocked へ移したあと 🙋 が付く前の tick で、解除と読まれて動き出さないように・#4313）
+        if (plan.addHitl) await io.editLabels(cfg.repo, c.issue, 'issue', { add: [HITL_LABEL] }, token);
+        if (plan.addPrHitl) await io.editLabels(cfg.repo, plan.addPrHitl, 'pr', { add: [HITL_LABEL] }, token);
         if (plan.intents.length) {
             await io.applyIntents({ projectId: cfg.projectId, fields: cfg.fields }, c.itemId, plan.intents, token);
         }
-        if (plan.addHitl) await io.editLabels(cfg.repo, c.issue, 'issue', { add: [HITL_LABEL] }, token);
         log(`${name}: #${c.issue} → ${plan.action}${plan.nextAt ? `（次は ${plan.nextAt}）` : ''}`);
-        results.push({ issue: c.issue, action: plan.action, nextAt: plan.nextAt });
+        results.push({ issue: c.issue, action: plan.action, nextAt: plan.nextAt, pr: plan.action === 'ready' ? pr : null });
         // 確かめた結果で予定を進める（まだなら次の日・済んだ / 人間に返したなら一覧から外す。失敗はそのまま）
         const w = waiting.find((x) => x.issue === c.issue);
         if (w) {
