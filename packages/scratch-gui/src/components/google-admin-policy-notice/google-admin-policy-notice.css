@@ -22,8 +22,10 @@ $frame-height: calc(3.125rem + 8px);
     line-height: 1.6;
 }
 
+/* 共通の p の文字の大きさ（1rem）より優先させる */
 .body p {
     margin: 0 0 0.75rem;
+    font-size: $font-size-medium;
 }
 
 .body .student {
@@ -34,7 +36,7 @@ $frame-height: calc(3.125rem + 8px);
     font-size: $font-size-dialog;
 }
 
-.lead {
+.body .lead {
     font-size: $font-size-base;
     font-weight: $font-weight-bold;
 }
@@ -108,7 +110,7 @@ $frame-height: calc(3.125rem + 8px);
     background-color: $color-success;
 }
 
-@media (max-height: 760px) {
+@media (max-height: 820px) {
     /* 共有の Modal の余白（100px auto）より優先させるため、クラスを重ねる */
     .modal-content.modal-content {
         margin: $short-space auto;
