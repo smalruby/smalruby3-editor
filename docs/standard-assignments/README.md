@@ -90,6 +90,7 @@
 画面: [入口](screenshots/0301-teacher-entrance.png)・[中学校](screenshots/0302-teacher-school-jhs.png)・[単元のページ](screenshots/0303-teacher-unit-chat.png)・[生徒に配る](screenshots/0304-teacher-unit-chat-share.png)・[スマホの幅](screenshots/0305-teacher-unit-sensor-control-phone.png)・[小学校のレッスン](screenshots/0306-teacher-school-es-lessons.png)・[高校のエディタ](screenshots/0307-teacher-school-hs-editor.png)・[入口（スマホの幅）](screenshots/0308-teacher-entrance-phone.png)。
 
 - **作り方**: ページは手で書かず、`assignments/src/pages/build.mjs` が目録から作る（`node assignments/src/pages/build.mjs`）。
+  共有の CSS（`STYLE`）は使い方（`guide/`）と学校で導入する（`school/`）のページも読むので、`STYLE` を変えたら `node guide/src/build.mjs` と `node school/src/build.mjs` でそれらも作り直す（作り直さないと CI の `guide-pages.test.js`・`school-pages.test.js` が落ちる）。
   見出しと並び（学校の種類・学年・学習指導要領・単元・準備中）は `index.json`・`unit.json`・`assignment.json` から作るので、目録を足せば一覧も増える。
   単元の公開スクリプト（`publish_unit.py`）は、最後にこれを流す。テストは `--check` で、ページが目録とずれていないかを確かめる。
 - **学校の種類の説明**は `assignments/src/pages/site.json`（名前・帯の色・説明・学習指導要領の告示と教科・「スモウルビーでできること」）。
@@ -100,6 +101,10 @@
     - いまある案内: `robot-rental` — 計測・制御（`sensor-control`）の「ロボットが学校に無いとき」。アーテックロボの学校向けのレンタル
       （アーテック社の [学校教育機関向けプログラミング事業](https://www.artec-kk.co.jp/special/school_programming/02juniorhigh.php)）へ案内する。
       置き場は `/assignments/sensor-control/teacher/` の説明の下の枠と、`/assignments/jhs/` の計測・制御のカードの 1 行。
+    - いまある案内: `kairyudo-twoway-web` — チャット（`chat`）の「教科書の実習とあわせて使う」。開隆堂出版の
+      [やってみよう！プログラミング](https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/)（教科書の実習例「チャットアプリを制作しよう」をブラウザで進める教材）へ案内する。
+      id はレッスンの「関連する教材」と同じ。文は開隆堂出版に見せて了承を得たものなので、変えるときは先方に確かめる。
+      置き場は `/assignments/chat/teacher/` の説明の下の枠と、`/assignments/jhs/` のチャットのカードの 1 行。
     - 外部の教材を紹介する案内では、その教材を出している会社の名前（教科書の出版社を含む）を書いてよい。ワークシートなどの原本には出版社の名前を書かない（`assignments/src/check-public.mjs` が `notes` のある `site.json` だけを外して検査する・`.claude/rules/education-content.md`）。
     - 押された数は、GA4 の拡張計測の離脱クリック（`click`・`link_url`）で数える。拡張計測の離脱クリックが有効であることが前提（`docs/analytics/README.md` の「いまの設定」）。標準課題のページはイベントを送らない（`docs/analytics/README.md`）。
 - **単元のレッスン**（`site.json` の `lessons`。1 つは `unit`（単元の名前）・`course`（コース id））: 単元のページから、その単元のレッスンを開くリンクを出す。
@@ -137,6 +142,9 @@
     - タブは下線のタブ（選んだタブは #3373CC と 3px の線）。URL の `#times`・`#rubric`・`#share` で開くタブを選べる（スクリプトが無いときは全部を出す）。
     - 知らせは確認の知らせの色（地 #FEF3E5・文字 #7A4D1F）。赤は使わない。
     - プロジェクター（1280×720）と授業 PC（1300×600）で読め、スマホの幅（390px）で横にはみ出さないこと。
+    - 単元のページの「時間ごとの資料」の表は、狭い幅（620px 以下）では行ごとに積む（時間と題の下に「生徒用」「先生用」のリンクを並べ、見出しの行は出さない）。
+      リンクの名前（「最初の5分の台本」など）が長いと、表のままでは列が広がって横にはみ出すか、題の列が 1 文字ずつに潰れるため。
+      表の箱（`.scroll`）は `position:relative` にして、リンクの中の読み上げ用の文字（`.vh`）が箱の外でページを広げないようにする。
 - **検索と共有**: どのページにも `meta description`・`canonical`・OGP（`scripts/seo/meta.mjs` の `seoMeta`）と GTM の置き場を入れる（ビルドのコピーで GTM に置きかわる）。検索に載せるのは先生向けのページで、生徒向けの単元の入口は sitemap に入れない。決まりの正は [`docs/seo/README.md`](../seo/README.md)。
 - **題名と説明（検索の語）**: 題名・`meta description`・構造化データは `assignments/src/search.mjs` が目録と `site.json` から作る（手で書かない）。下の「題名と説明（検索の語）」。
 - **QR コード**は、ページを作るときに `assignments/src/pages/qrcode.mjs`（依存なし。バイトモード・誤り訂正 M・版 1〜10）でインラインの SVG にする。外のサービスは使わない。

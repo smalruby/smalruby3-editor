@@ -105,6 +105,41 @@ describe('LessonsLibrary container', () => {
         expect(next.getAttribute('data-testid')).not.toBe(`lessons-library-challenge-${CHALLENGE_ID}`);
     });
 
+    // URL（?lesson=<コース>）で開いたとき（#4613）: 渡したチャレンジ自身に「次はこれ！」を付け、コースの見出しへスクロールする
+    test('opened by the URL of a course, marks the first challenge and scrolls to the course', () => {
+        const scrollIntoView = jest.fn();
+        window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
+        try {
+            const first = 'chat-l0-readiness';
+            const { getByTestId } = renderUnconnected({ focusChallengeId: first, focusTarget: 'course' });
+            expect(getByTestId('lessons-library-course-chat-wo-tsukurou')).toHaveAttribute('data-focused', 'true');
+            expect(getByTestId(`lessons-library-challenge-${first}`)).toHaveAttribute('data-next', 'true');
+            expect(scrollIntoView).toHaveBeenCalledTimes(1);
+            expect(scrollIntoView.mock.instances[0]).toBe(getByTestId('lessons-library-course-chat-wo-tsukurou'));
+        } finally {
+            delete window.HTMLElement.prototype.scrollIntoView;
+        }
+    });
+
+    test('opened by the URL of a lesson, marks its first challenge and scrolls to the lesson', () => {
+        const scrollIntoView = jest.fn();
+        window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
+        try {
+            const first = 'blocks-l1-key-sound';
+            const { getByTestId } = renderUnconnected({ focusChallengeId: first, focusTarget: 'lesson' });
+            const lesson = getByTestId('lessons-library-lesson-blocks-l1');
+            expect(getByTestId(`lessons-library-challenge-${first}`)).toHaveAttribute('data-next', 'true');
+            expect(getByTestId('lessons-library-course-kyou-kara-programmer')).toHaveAttribute(
+                'data-focused',
+                'false',
+            );
+            expect(scrollIntoView).toHaveBeenCalledTimes(1);
+            expect(scrollIntoView.mock.instances[0]).toBe(lesson);
+        } finally {
+            delete window.HTMLElement.prototype.scrollIntoView;
+        }
+    });
+
     test('opened from the welcome 「レッスンを始める」, marks the first challenge to do (#1888)', () => {
         const { getByTestId } = renderUnconnected({ startFocus: true });
         // はじめはレッスン 0 の最初のチャレンジ（#2134）

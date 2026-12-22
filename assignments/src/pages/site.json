@@ -98,6 +98,17 @@
                 "href": "https://www.artec-kk.co.jp/special/school_programming/02juniorhigh.php",
                 "text": "アーテックロボの学校向けのレンタル（アーテック社）"
             }
+        },
+        {
+            "id": "kairyudo-twoway-web",
+            "unit": "chat",
+            "title": "教科書の実習とあわせて使う",
+            "text": "開隆堂出版の技術分野の教科書の実習例「チャットアプリを制作しよう」を、ブラウザで進められる教材があります。この単元と同じスモウルビーで動き、ワークシートと組み合わせて使えます。",
+            "short": "教科書の実習例を、ブラウザで進められる教材があります。",
+            "link": {
+                "href": "https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/",
+                "text": "開隆堂「やってみよう！プログラミング」（開隆堂出版）"
+            }
         }
     ]
 }

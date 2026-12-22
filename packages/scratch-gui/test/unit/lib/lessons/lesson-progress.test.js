@@ -10,6 +10,7 @@ import {
     lessonProgress,
     lessonSkipOffer,
     lessonsLibraryFocus,
+    lessonsLibraryFocusAt,
     loadProgress,
     markChallengeCompleted,
     mergeProgress,
@@ -892,5 +893,53 @@ describe('required and advanced challenges (#2793)', () => {
         expect(lessonsLibraryFocus('n1', done('r1', 'r2', 'r3', 'n1'), courses)).toEqual(
             expect.objectContaining({ lessonId: 'e2', nextChallengeId: 'n2' }),
         );
+    });
+});
+
+// URL（?lesson=<コース> / <コース>/<レッスン>）で開いたとき（#4613）。渡したチャレンジは「いま終えた」ものではなく、
+// 見せたいレッスンの最初のチャレンジなので、そのチャレンジ自身から「次はこれ！」を探す
+describe('lessonsLibraryFocusAt', () => {
+    const done = (...numbers) => completeAll(numbers);
+
+    test('marks the given challenge itself when it is not done yet', () => {
+        expect(lessonsLibraryFocusAt(challengeId(1), emptyProgress())).toEqual({
+            language: 'blocks',
+            courseId: 'kyou-kara-programmer',
+            lessonId: 'blocks-l1',
+            nextChallengeId: challengeId(1),
+        });
+    });
+
+    test('marks a lesson that has only one challenge (unlike lessonsLibraryFocus)', () => {
+        const single = defineCourse({
+            id: 'single',
+            language: 'blocks',
+            lessons: [defineLesson({ id: 's-l1', challenges: [{ id: 's1' }] })],
+        });
+        expect(lessonsLibraryFocusAt('s1', emptyProgress(), [single]).nextChallengeId).toBe('s1');
+        expect(lessonsLibraryFocus('s1', emptyProgress(), [single]).nextChallengeId).toBeNull();
+    });
+
+    test('marks the first challenge not done yet in the lesson', () => {
+        expect(lessonsLibraryFocusAt(challengeId(1), done(1, 2)).nextChallengeId).toBe(challengeId(3));
+    });
+
+    test('when the lesson is all done, moves to the first challenge not done of the next lesson', () => {
+        expect(lessonsLibraryFocusAt(challengeId(1), done(1, 2, 3, 4, CHASE))).toEqual({
+            language: 'blocks',
+            courseId: 'kyou-kara-programmer',
+            lessonId: 'blocks-l2',
+            nextChallengeId: challengeId(5),
+        });
+    });
+
+    test('when the whole course is done, stays in the lesson without a mark', () => {
+        const focus = lessonsLibraryFocusAt(challengeId(1), done(...EVERY));
+        expect(focus.lessonId).toBe('blocks-l1');
+        expect(focus.nextChallengeId).toBeNull();
+    });
+
+    test('is null for an unknown challenge', () => {
+        expect(lessonsLibraryFocusAt('no-such-challenge', emptyProgress())).toBeNull();
     });
 });

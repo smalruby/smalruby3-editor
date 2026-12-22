@@ -141,3 +141,18 @@ export const currentCardScrollTop = ({ cardTop, viewportHeight, scrollHeight }) 
     const top = Math.round(cardTop - viewportHeight * CURRENT_CARD_POSITION);
     return Math.min(max, Math.max(0, top));
 };
+
+/**
+ * レッスン表を開いたとき、どこへスクロールするか。URL でコースを開いたとき（`focusCourseId`・#4613）はコースの見出しへ。
+ * レッスンの見出しへ寄せると、上にあるコース名と「教科・学年」の印・関連する教材の行が、表の上の端（ジャンルの段の下）で
+ * 切れて、どのコースが開いたのかが読めないため。それ以外で見せるレッスン（`focusLessonId`）があれば、そのレッスンへ。
+ * @param {object} focus - 見せるもの。
+ * @param {?string} [focus.focusCourseId] - URL で開いたコース。
+ * @param {?string} [focus.focusLessonId] - 見せるレッスン。
+ * @returns {?{kind: string, id: string}} `kind` は `course` か `lesson`。スクロールしないなら null。
+ */
+export const focusScrollTarget = ({ focusCourseId = null, focusLessonId = null } = {}) => {
+    if (focusCourseId) return { kind: 'course', id: focusCourseId };
+    if (focusLessonId) return { kind: 'lesson', id: focusLessonId };
+    return null;
+};
