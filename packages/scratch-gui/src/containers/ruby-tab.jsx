@@ -1534,12 +1534,19 @@ const RubyTab = (props) => {
     // stays in the language it was in (the notice of the Code tab stays).
     const enterJapaneseTab = useCallback(
         async ({ fromCodeTab = false, ...options } = {}) => {
+            // The badges and the table kept while the Code tab was shown are not of the program
+            // any more when it cannot be written in Japanese again.
+            const dropKeptRun = () => {
+                if (runCountsRef.current && runCountsRef.current.suspended) runCountsRef.current.stopRecording();
+            };
             // The Code tab is left alone: the program stays written in Japanese (issue #2607).
             if (activeTabIndexRef.current === RUBY_TAB_INDEX) {
+                dropKeptRun();
                 onSetDnclMode(false);
                 return;
             }
             const backToCodeTab = (problems) => {
+                dropKeptRun();
                 onSetCodeTabProblems(problems);
                 japaneseKeptForCodeTabRef.current = true;
                 if (activeTabIndexRef.current === JAPANESE_TAB_INDEX) onActivateTab(BLOCKS_TAB_INDEX);
@@ -1568,6 +1575,9 @@ const RubyTab = (props) => {
                         keepJapanese: lessonModeRef.current || projectMadeInJapaneseRef.current,
                     });
                 }
+                // Back from the Code tab: the badges and the table of the last run come back.
+                if (runCountsRef.current && editorRef.current)
+                    runCountsRef.current.resume(editorRef.current.getValue());
                 return;
             }
             if (reasons) {
@@ -1576,6 +1586,7 @@ const RubyTab = (props) => {
                 return;
             }
             // The program cannot be written in Japanese (or the Ruby tab was opened meanwhile).
+            dropKeptRun();
             onSetDnclMode(false);
             if (activeTabIndexRef.current === JAPANESE_TAB_INDEX) onActivateTab(RUBY_TAB_INDEX);
         },
@@ -1836,6 +1847,19 @@ const RubyTab = (props) => {
     const stopJapaneseRun = () => {
         if (japaneseRunRef.current) japaneseRunRef.current.stop();
         japaneseRunRef.current = null;
+    };
+    // A run stepped one line at a time waits in the VM: leaving its sprite or the Japanese tab stops
+    // it, or it would wait on, the toolbar showing it runs (Issue #4552).
+    const stopSteppedRun = () => {
+        const view = runCountsRef.current;
+        if (!view || !view.stepping) return;
+        stopJapaneseRun();
+        const target = view.runTargetId ? vm.runtime.getTargetById(view.runTargetId) : null;
+        if (target) vm.runtime.stopForTarget(target);
+        setRunningBlockId(null);
+        setExecutingLine(null);
+        clearDecoration(executingLineDecorationRef.current);
+        executingLineDecorationRef.current = null;
     };
     const handleExecuteLine = useCallback(
         // The green flag runs the Japanese program too (Issue #2552): it has stopped everything and
@@ -2267,6 +2291,11 @@ const RubyTab = (props) => {
             externalDnclExitCountRef.current += 1;
             noteStudentLeftJapaneseMode();
         }
+        // Left from the Code tab (its notice): the badges and the table kept for coming back go, as
+        // leaving the Japanese mode takes them away (docs/dncl/README.md「はじめからにする」, Issue #4552).
+        if (exitDnclModeExternallyRequested && runCountsRef.current && runCountsRef.current.suspended) {
+            runCountsRef.current.stopRecording();
+        }
         if (activeTabIndex === JAPANESE_TAB_INDEX) {
             if (!studuinoMode) {
                 externalDnclExitRef.current = true;
@@ -2368,8 +2397,25 @@ const RubyTab = (props) => {
         if (runCountsRef.current) runCountsRef.current.setReadMode(problemFormShown);
     }, [problemFormShown]);
     useEffect(() => {
-        if (!dnclMode && runCountsRef.current) runCountsRef.current.stopRecording();
+        const view = runCountsRef.current;
+        if (dnclMode || !view) return;
+        // Coming back from the Code tab writes the program in Ruby for a moment, then in Japanese
+        // again: the badges and the table kept meanwhile stay (Issue #4552).
+        if (view.suspended && activeTabIndexRef.current === JAPANESE_TAB_INDEX) return;
+        view.stopRecording();
     }, [dnclMode]);
+    // Another sprite: its program is another one. The badges, the table and a run stepped one line at
+    // a time are of the sprite left (docs/dncl/README.md「はじめからにする」, Issue #4552).
+    useEffect(() => {
+        const view = runCountsRef.current;
+        if (!view || view.runTargetId === null || view.runTargetId === editingTarget) return;
+        // Japanese that makes no Ruby keeps its sprite: the switch is refused and comes back to it,
+        // with nothing changed (Issue #2546).
+        const held = rubyCode.target ? vm.runtime.getTargetById(rubyCode.target.id) : null;
+        if (dnclEditErrorRef.current && dnclModeRef.current && held && held.id === view.runTargetId) return;
+        stopSteppedRun();
+        view.stopRecording();
+    }, [editingTarget]);
 
     // A key or a click on the stage right after editing the Ruby runs the edited program, as the
     // green flag does: the Ruby becomes blocks before the press reaches the VM (Issue #3043).
@@ -2703,6 +2749,20 @@ const RubyTab = (props) => {
         // Tab switch away → dismiss bubble
         if (wasTextTab && activeTabIndex !== prev.activeTabIndex) {
             handleDismissBubbleStable();
+        }
+
+        // Leaving the Japanese tab for the Code, Costumes or Sounds tab keeps the badges and the
+        // table of the last run, to compare them with the blocks (Issue #4552). Modified code first
+        // comes back here while it is made into blocks; it is kept when the tab is left at last.
+        if (
+            prev.activeTabIndex === JAPANESE_TAB_INDEX &&
+            !isTextTab &&
+            !rubyCode.modified &&
+            dnclModeRef.current &&
+            runCountsRef.current
+        ) {
+            stopSteppedRun();
+            runCountsRef.current.suspend(editorRef.current ? editorRef.current.getValue() : '');
         }
 
         // Between the Ruby tab and the Japanese tab: the same editor shows the

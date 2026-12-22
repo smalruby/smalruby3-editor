@@ -607,4 +607,129 @@ describe('DnclRunCounts', () => {
             expect(view.stepping).toBe(false);
         });
     });
+
+    describe('outside the Japanese tab (the Code, Costumes and Sounds tabs)', () => {
+        const runWithTable = () => {
+            const s = setup();
+            s.view.setShown(true);
+            s.view.setReadMode(true);
+            s.run();
+            s.trace.records.push({
+                blockId: 'set',
+                opcode: 'data_setvariableto',
+                targetId: 'sprite',
+                inputs: {},
+                branch: null,
+                loop: false,
+                changes: [{ targetId: 'sprite', id: 'g', name: 'goukei', type: '', value: 0, previous: null }],
+            });
+            s.ran({ set: 1, repeat: 3, change: 3 });
+            return s;
+        };
+        const shownBadges = [
+            { line: 1, className: classOf(1) },
+            { line: 2, className: classOf(3) },
+            { line: 3, className: classOf(3) },
+            { line: 4, className: classOf(0, RUN_COUNT_ZERO_CLASS) },
+        ];
+
+        test('the badges and the table of the last run are kept, and nothing outside is counted', () => {
+            const { view, trace, runtime, badges, traces } = runWithTable();
+            const told = traces.length;
+            view.suspend(ja);
+            expect(view.suspended).toBe(true);
+            // The green flag of the Code tab is not counted (docs/dncl/README.md).
+            expect(trace.enabled).toBe(false);
+            expect(badges()).toEqual([]);
+            // The green flag and the stop of the Code tab, and the editor written in Ruby and in
+            // Japanese again on the way back, take nothing away.
+            runtime.emit('PROJECT_STOP_ALL');
+            runtime.emit('PROJECT_RUN_STOP');
+            view.textChanged({ isFlush: true });
+            view.textChanged({ isFlush: false });
+            view.resume(ja);
+            expect(view.suspended).toBe(false);
+            expect(badges()).toEqual(shownBadges);
+            expect(view.stale).toBe(false);
+            // The table was not taken away, and it is not told again (as a new run).
+            expect(traces.length).toBe(told);
+        });
+
+        test('the program changed in the Code tab keeps the badges and the table, faint', () => {
+            const { view, badges, traces } = runWithTable();
+            const table = traces[traces.length - 1].table;
+            view.suspend(ja);
+            view.resume(`${ja}\n表示する(1)`);
+            expect(view.stale).toBe(true);
+            expect(badges()).toEqual(
+                shownBadges.map((b) => ({ ...b, className: `${b.className} ${RUN_COUNT_STALE_CLASS}` })),
+            );
+            expect(traces[traces.length - 1]).toEqual({ table, stale: true, truncated: false, running: false });
+        });
+
+        test('the counts are not read again after coming back: the run is over', () => {
+            const { view, trace, runtime, badges } = runWithTable();
+            view.suspend(ja);
+            view.resume(ja);
+            trace.counts.clear();
+            runtime.emit('PROJECT_RUN_STOP');
+            view.refresh();
+            expect(badges()).toEqual(shownBadges);
+        });
+
+        test('stopRecording takes them away (the Ruby tab, the Japanese mode left, another sprite)', () => {
+            const { view, badges, traces } = runWithTable();
+            view.suspend(ja);
+            view.stopRecording();
+            expect(view.suspended).toBe(false);
+            expect(traces[traces.length - 1]).toBeNull();
+            view.resume(ja);
+            expect(badges()).toEqual([]);
+        });
+
+        test('a run stepped one line at a time stops stepping; its table is kept', () => {
+            const { view, trace, run, editor, stepStates, traces } = setup();
+            view.setShown(true);
+            run({ stepping: true });
+            trace._stepping.onPause({ blockId: 'set' });
+            view.suspend(ja);
+            expect(view.stepping).toBe(false);
+            expect(trace.stepping).toBe(false);
+            expect(stepStates[stepStates.length - 1]).toBe(null);
+            expect(
+                editor.collections
+                    .flatMap((c) => c.decorations)
+                    .filter((d) => d.options.className === STEP_CURRENT_CLASS),
+            ).toEqual([]);
+            expect(traces[traces.length - 1]).not.toBeNull();
+        });
+
+        test('a new run after coming back starts the counts over', () => {
+            const { view, trace, run, ran, badges } = runWithTable();
+            view.suspend(ja);
+            view.resume(ja);
+            run();
+            expect(trace.enabled).toBe(true);
+            ran({ set: 1 });
+            expect(badges()[0]).toEqual({ line: 1, className: classOf(1) });
+            expect(badges()[1]).toEqual({ line: 2, className: classOf(0, RUN_COUNT_ZERO_CLASS) });
+        });
+
+        test('suspend without a run does nothing', () => {
+            const { view } = setup();
+            view.setShown(true);
+            view.suspend(ja);
+            expect(view.suspended).toBe(false);
+        });
+    });
+
+    test('tells the sprite of the run (another sprite takes the counts away)', () => {
+        const { view, run } = setup();
+        expect(view.runTargetId).toBe(null);
+        view.setShown(true);
+        run();
+        expect(view.runTargetId).toBe('sprite');
+        view.stopRecording();
+        expect(view.runTargetId).toBe(null);
+    });
 });
