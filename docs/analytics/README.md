@@ -28,7 +28,7 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 ```
 
 - **GA4 のイベント名は category**（`lessons`・`classroom_student` など）。`action` はイベントのパラメータ。
-- **エディタのほかの静的なページ**（学校の導入のページ `school/`）は、html-webpack-plugin を通らないので、ページの `<head>` の先頭に置き場（`<!--__SMALRUBY_GTM__-->`）を書き、webpack のコピーが同じ GTM のスニペットに置きかえる（`school/src/gtm.cjs`。`GTM_ID` が無ければ何も入れない）。ページのスクリプトは `window.dataLayer` に直接 push する（`analytics.js` は通らない）。
+- **エディタのほかの静的なページ**（学校の導入のページ `school/`・標準課題 `assignments/`・`pages/` の `about.html` などの検索に載せるページ）は、html-webpack-plugin を通らないので、ページの `<head>` の先頭に置き場（`<!--__SMALRUBY_GTM__-->`）を書き、webpack のコピーが同じ GTM のスニペットに置きかえる（`school/src/gtm.cjs`。`GTM_ID` が無ければ何も入れない）。学校の導入のページのスクリプトは `window.dataLayer` に直接 push する（`analytics.js` は通らない）。標準課題と `pages/` のページはイベントを送らず、GA4 の設定のタグのページの表示だけが数えられる（検索から来た人を数えるため・[`seo/README.md`](../seo/README.md)）。
 - **GTM が読み込まれるのは本番（develop のビルド）だけ**。`GTM_ID` は `.github/workflows/ci-cd.yml` で develop のときだけ渡す。ブランチのプレビュー（`preview.smalruby.app`）と開発サーバーには GTM が無いので、GA4 には送られない（`docs/infra/stg-prod-differences.md`）。
 - 追加の項目は、`label` に詰めずに dataLayer の項目として同じ push に入れる。GTM の data layer は前の push の値を上書きされるまで覚えているため、`analytics.js` は前のイベントで入れた項目を、それを入れないあとのイベントで `undefined` に戻す。
 - category ごとに「いつも同じ項目を全部入れ、使わない項目は `undefined` にする」決まりにしている（`lessons` は 6 個、`classroom_student` は 18 個）。同じ category の中で前の値が残らないようにするため。
@@ -51,8 +51,10 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 トリガーの正規表現:
 
 ```
-^(block_run|mode_switch|furigana_toggle|ruby_tab|rubytee|classroom|google_drive|mesh_v2|smalrubot_s1|lessons|classroom_student|welcome)$
+^(block_run|mode_switch|furigana_toggle|ruby_tab|rubytee|classroom|google_drive|mesh_v2|smalrubot_s1|lessons|classroom_student|welcome|tutorial_url|menu_item)$
 ```
+
+この正規表現で公開したコンテナのバージョンは 7（`tutorial_url`・`menu_item` を足した版）。
 
 ### GA4
 
@@ -77,7 +79,8 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 | `mesh_v2` / `smalrubot_s1` | `containers/connection-modal.jsx` | [`mesh-v2/`](../mesh-v2/)・[`extension-smalrubot-s1/`](../extension-smalrubot-s1/) | ✅ |
 | `lessons` | `lib/lessons/lesson-analytics.js`（右クリックのアクティビティ図 `activity_diagram_open` は `containers/block-activity-diagram.jsx` から、関連する教材の `material_open` は `containers/lessons-library.jsx`・`containers/lesson-goal-watcher.jsx` から、`?lesson=` の URL で開いた `url_open` は `lib/lessons/lesson-url.js` から） | [`lessons/README.md`](../lessons/README.md) の「GA の計測」 | ✅ |
 | `welcome` | `components/welcome-tooltip/`・`containers/welcome-modal-hoc.jsx` | [`welcome/README.md`](../welcome/README.md) の「GA4 イベント」 | ✅ |
-| `tutorial_url` | `lib/tutorial-url-analytics.js`（`lib/tutorial-from-url.js` から） | [`tutorial/README.md`](../tutorial/README.md) の「GA の計測」 | ❌（トリガーの正規表現に足す人間の作業待ち） |
+| `menu_item` | `lib/menu-item-analytics.js`（`components/menu/menu.jsx` の `MenuItem` の `analyticsId`・`components/menu-bar/menu-bar.jsx` の「レッスン」「クラス」のボタンから） | [`menu-bar/README.md`](../menu-bar/README.md) の「GA の計測」 | ✅ |
+| `tutorial_url` | `lib/tutorial-url-analytics.js`（`lib/tutorial-from-url.js` から） | [`tutorial/README.md`](../tutorial/README.md) の「GA の計測」 | ✅ |
 | `school_setup` | `school/src/build.mjs`（静的なページ `smalruby.app/school/`・`/school/mesh/` の中のスクリプト。GTM はビルドのコピーで入れる・`school/src/gtm.cjs`） | [`school-setup/README.md`](../school-setup/README.md) の「GA の計測」 | ✅（専用のタグ「GA4 - school_setup」とトリガー「CE - school_setup」。共通のタグは 25 個で上限のため、共通のトリガーの正規表現には**足さない**） |
 | `extensions` / `library` / `open_debug_modal` / `close_debug_modal` / `change_topic_debug_modal` | upstream のコード | — | ❌（upstream のイベント。数えていない） |
 
@@ -86,7 +89,7 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 | 項目 | 使う category | GA4 |
 |---|---|---|
 | `action` | すべて | ディメンション |
-| `label` | すべて（`lessons`・`welcome`・`tutorial_url` などが使う。`classroom_student` は使わない） | ディメンション |
+| `label` | すべて（`lessons`・`welcome`・`tutorial_url`・`menu_item` などが使う。`classroom_student` は使わない） | ディメンション |
 | `course_id` / `lesson_id` / `challenge_id` / `from_assignment` / `page` | `lessons` | ディメンション |
 | `seconds` | `lessons`・`classroom_student` | **指標**（秒） |
 | `minutes` | `classroom_student` | **指標**（分） |
@@ -195,3 +198,4 @@ PR の本文の「人間の作業」に、次のうち要るものを書く。GT
 | `.github/workflows/ci-cd.yml` | 本番のビルドにだけ `GTM_ID` を渡す |
 | `packages/scratch-gui/src/lib/lessons/lesson-analytics.js` | `lessons` のイベント |
 | `packages/scratch-gui/src/lib/classroom-student-analytics.js` | `classroom_student` のイベント |
+| `packages/scratch-gui/src/lib/menu-item-analytics.js` | `menu_item` のイベント |

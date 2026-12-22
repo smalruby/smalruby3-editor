@@ -30,6 +30,7 @@ const readPage = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const hrefs = (html) => [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
 
 const index = readJson('index.json');
+const site = readJson('src', 'pages', 'site.json');
 const units = index.units.map((u) => readJson(u.name, 'unit.json'));
 const times = units.flatMap((u) => u.times.map((name) => readJson(u.name, name, 'assignment.json')));
 
@@ -539,6 +540,60 @@ describe('standard assignments (assignments/)', () => {
                 expect(html.match(/class="btn primary"/g)).toHaveLength(1);
             });
         });
+
+        // 単元の案内（assignments/src/pages/site.json の notes）。版の中身ではないので、目録の unit.json に入れない
+        describe('the notes of a unit (site.json notes)', () => {
+            const site = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/pages/site.json'), 'utf8'));
+            const RENTAL_URL = 'https://www.artec-kk.co.jp/special/school_programming/02juniorhigh.php';
+            const externalLinks = (html) =>
+                [...html.matchAll(/<a([^>]*)href="(https?:[^"]*)"([^>]*)>/g)].map((m) => ({
+                    href: m[2],
+                    attrs: `${m[1]} ${m[3]}`,
+                }));
+
+            test('each note points at a unit of the catalog', () => {
+                expect(site.notes.length).toBeGreaterThan(0);
+                site.notes.forEach((n) => {
+                    expect(index.units.map((u) => u.name)).toContain(n.unit);
+                    expect(n.link.href).toMatch(/^https:\/\//);
+                    // 欄が欠けると build.mjs が「undefined」をページに書くので、全部の欄に文字があるかを見る
+                    [n.id, n.title, n.text, n.short, n.link.text].forEach((v) => {
+                        expect(typeof v).toBe('string');
+                        expect(v.trim()).not.toBe('');
+                    });
+                });
+                const ids = site.notes.map((n) => n.id);
+                expect(new Set(ids).size).toBe(ids.length);
+            });
+
+            test('the sensor control unit tells teachers where to rent the robots', () => {
+                const html = readPage('sensor-control', TEACHER_PAGE);
+                expect(html).toContain('data-note="robot-rental"');
+                expect(html).toContain('ロボットが学校に無いとき');
+                const link = externalLinks(html).find((l) => l.href === RENTAL_URL);
+                expect(link).toBeDefined();
+                expect(link.attrs).toContain('rel="noopener"');
+                expect(link.attrs).toContain('target="_blank"');
+                // ほかの単元のページには出さない
+                expect(readPage('chat', TEACHER_PAGE)).not.toContain(RENTAL_URL);
+            });
+
+            test('the junior high school page has a one-line note on the unit card', () => {
+                const html = readPage('jhs', 'index.html');
+                const card = html.match(/<div class="card" data-unit="sensor-control">.*?<\/div><\/div>/s)[0];
+                expect(card).toContain('data-note="robot-rental"');
+                const link = externalLinks(card).find((l) => l.href === RENTAL_URL);
+                expect(link.attrs).toContain('rel="noopener"');
+                expect(readPage('es', 'index.html')).not.toContain(RENTAL_URL);
+            });
+
+            test('the student entrance does not show the note', () => {
+                // 生徒の入口は生徒用の資料だけを並べる（下の student entrance のテスト）
+                expect(fs.readFileSync(path.join(ROOT, 'sensor-control', 'index.html'), 'utf8')).not.toContain(
+                    RENTAL_URL,
+                );
+            });
+        });
     });
 
     test('the worksheets of the lesson courses link to the unit URL', () => {
@@ -571,7 +626,7 @@ describe('standard assignments (assignments/)', () => {
 
         test('is made from the catalog (run node assignments/src/unit-page.mjs assignments)', () => {
             index.units.forEach((u) => {
-                expect({ unit: u.name, same: page(u.name) === renderUnitPage(u) }).toEqual({
+                expect({ unit: u.name, same: page(u.name) === renderUnitPage(u, site) }).toEqual({
                     unit: u.name,
                     same: true,
                 });
@@ -651,6 +706,130 @@ describe('standard assignments (assignments/)', () => {
         test('the map of the first step opens with its own label', () => {
             const w = open('kyou-kara-programmer', '#first-step');
             expect(w.document.querySelector('#today a.primary').textContent).toBe('スモウルビーの地図を開く');
+        });
+    });
+
+    // 先生が検索の箱に打つ言葉（学校の種類・教科・学習指導要領の項目・ワークシート・無料）を題名と説明に入れる（#4577）
+    describe('search words and structured data (assignments/src/search.mjs)', () => {
+        const metaContent = (html, name) => {
+            const m = html.match(new RegExp(`<meta (?:name|property)="${name}" content="([^"]*)">`));
+            return (
+                m &&
+                // &amp; を最後に戻す（先に戻すと &amp;quot; が " になり、二重に戻してしまう）
+                m[1]
+                    .replace(/&quot;/g, '"')
+                    .replace(/&#39;/g, "'")
+                    .replace(/&amp;/g, '&')
+            );
+        };
+        const titleOf = (html) => html.match(/<title>([^<]*)<\/title>/)[1].replace(/&amp;/g, '&');
+        const textOf = (html) => `${titleOf(html)}\n${metaContent(html, 'description')}`;
+        const jsonLd = (html) =>
+            [...html.matchAll(/<script type="application\/ld\+json">([^<]*)<\/script>/g)].map((m) =>
+                JSON.parse(m[1]),
+            );
+        const schoolOf = (u) => site.schools.find((s) => s.type === u.schoolType);
+        const page = (name) => readPage(name, 'index.html');
+
+        test('the entrance has the words for every school type', () => {
+            const text = textOf(readPage('index.html'));
+            ['小学校', '中学校', '高校', 'プログラミング', '教材', 'ワークシート', '無料'].forEach((w) =>
+                expect({ w, has: text.includes(w) }).toEqual({ w, has: true }),
+            );
+            expect(titleOf(readPage('index.html'))).toMatch(/ \| スモウルビー標準課題$/);
+        });
+
+        test('each school type page has the words teachers search with', () => {
+            const words = {
+                es: ['小学校', 'プログラミング', '教材', '授業'],
+                jhs: [
+                    '中学校',
+                    '技術',
+                    '計測・制御',
+                    'ネットワーク',
+                    '双方向性のあるコンテンツ',
+                    'ワークシート',
+                    '授業',
+                ],
+                hs: ['高校', '情報I', 'プログラミング', '教材'],
+            };
+            SCHOOL_TYPES.forEach((type) => {
+                const html = readPage(type, 'index.html');
+                const title = titleOf(html);
+                expect(title).toMatch(/ \| スモウルビー標準課題$/);
+                expect(title).toContain(site.schools.find((s) => s.type === type).name);
+                words[type].forEach((w) =>
+                    expect({ type, w, has: textOf(html).includes(w) }).toEqual({ type, w, has: true }),
+                );
+            });
+        });
+
+        test('each unit page for teachers tells the school type, the subject, the item, the hours and free', () => {
+            index.units.forEach((u) => {
+                const school = schoolOf(u);
+                const html = readPage(u.name, TEACHER_PAGE);
+                const title = titleOf(html);
+                expect(title).toContain(school.name);
+                expect(title).toContain(u.title);
+                expect(title).toMatch(/（先生用） \| スモウルビー標準課題$/);
+                const description = metaContent(html, 'description');
+                [school.name, `全${u.hours}時間`, '無料', '授業', ...u.curriculum.map((c) => c.item)].forEach((w) =>
+                    expect({ unit: u.name, w, has: description.includes(w) }).toEqual({ unit: u.name, w, has: true }),
+                );
+            });
+            const jhs = index.units.filter((u) => u.schoolType === 'jhs');
+            const text = jhs.map((u) => textOf(readPage(u.name, TEACHER_PAGE))).join('\n');
+            ['技術', 'ワークシート', '計測・制御', 'ネットワーク', '双方向性のあるコンテンツ'].forEach((w) =>
+                expect({ w, has: text.includes(w) }).toEqual({ w, has: true }),
+            );
+        });
+
+        test('each unit page for teachers has a LearningResource in JSON-LD made from the catalog', () => {
+            index.units.forEach((u) => {
+                const school = schoolOf(u);
+                const html = readPage(u.name, TEACHER_PAGE);
+                const data = jsonLd(html);
+                expect(data).toHaveLength(1);
+                const minutes = u.hours * school.minutesPerHour;
+                const duration = `PT${Math.floor(minutes / 60) ? `${Math.floor(minutes / 60)}H` : ''}${
+                    minutes % 60 ? `${minutes % 60}M` : ''
+                }`;
+                expect(data[0]).toEqual(
+                    expect.objectContaining({
+                        '@context': 'https://schema.org',
+                        '@type': 'LearningResource',
+                        name: u.title,
+                        description: metaContent(html, 'description'),
+                        educationalLevel: school.name,
+                        timeRequired: duration,
+                        inLanguage: 'ja',
+                        isAccessibleForFree: true,
+                        license: 'https://creativecommons.org/publicdomain/zero/1.0/',
+                        url: `https://smalruby.app/assignments/${u.name}/teacher/`,
+                    }),
+                );
+                expect(data[0].learningResourceType).toEqual(expect.arrayContaining([expect.any(String)]));
+                expect(data[0].educationalAlignment.map((a) => a.targetName)).toEqual(
+                    u.curriculum.map((c) => expect.stringContaining(c.item)),
+                );
+            });
+            const chat = jsonLd(readPage('chat', TEACHER_PAGE))[0];
+            expect(chat.learningResourceType).toContain('ワークシート');
+            expect(chat.timeRequired).toBe('PT6H40M');
+        });
+
+        test('the student entrance tells a teacher what it is from the search result', () => {
+            index.units.forEach((u) => {
+                const school = schoolOf(u);
+                const html = page(u.name);
+                const description = metaContent(html, 'description');
+                [school.name, `全${u.hours}時間`, '生徒用', ...u.curriculum.map((c) => c.item)].forEach((w) =>
+                    expect({ unit: u.name, w, has: description.includes(w) }).toEqual({ unit: u.name, w, has: true }),
+                );
+                expect(titleOf(html)).toContain(school.name);
+                // 検索の着地は先生用のページ。構造化データは先生用のページだけに入れる
+                expect(jsonLd(html)).toEqual([]);
+            });
         });
     });
 

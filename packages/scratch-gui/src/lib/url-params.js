@@ -31,6 +31,12 @@ const RUBY_ALIASES = ['ruby'];
  * - welcome=1          — auto-open the welcome modal on load
  * - genai_idle=10      — idle seconds before the genai concierge nudges (testing)
  * - lesson=<course>/<lesson>/<challenge> — open a lesson or a challenge (lib/lessons/lesson-url.js)
+ * - features=<a>,<b>   — comma-separated feature flags. `handy` turns the handy features
+ *                        (◀ / camera / backpack) on for this screen only (reducers/textbook-layout.js)
+ * - class_hours=off    — class hours for this screen only, written like `smalruby:classHours`
+ *                        (`mon-fri 08:00-17:00`, or `off` for none). Wins over localStorage (lib/class-hours.js)
+ * - japanese_tab_lock_minutes=5 — how long the Japanese tab cannot be pressed after a command the
+ *                        Japanese cannot write, for this screen only (lib/japanese-tab-lock.js)
  * @returns {object} parsed parameters
  */
 const parseUrlParams = () => {
@@ -41,11 +47,14 @@ const parseUrlParams = () => {
             rubyVersion: null,
             rubyMode: null,
             features: [],
+            handyFeatures: false,
             classcode: null,
             devlogin: false,
             showWelcome: false,
             genaiIdle: null,
             lesson: null,
+            classHours: null,
+            japaneseTabLockMinutes: null,
         };
     }
 
@@ -59,11 +68,14 @@ const parseUrlParams = () => {
             rubyVersion: null,
             rubyMode: null,
             features: [],
+            handyFeatures: false,
             classcode: null,
             devlogin: false,
             showWelcome: false,
             genaiIdle: null,
             lesson: null,
+            classHours: null,
+            japaneseTabLockMinutes: null,
         };
     }
 
@@ -104,6 +116,10 @@ const parseUrlParams = () => {
         .split(',')
         .map((f) => f.trim().toLowerCase())
         .filter((f) => f.length > 0);
+    // handy: the handy features (◀ / camera / backpack) for tests and URLs that teachers hand out.
+    // reducers/textbook-layout.js does not write it to localStorage, so opening such a URL
+    // once does not change the device's setting
+    const handyFeatures = features.includes('handy');
 
     // classcode: auto-join a classroom via invite link
     const classcode = (params.get('classcode') || '').trim().toLowerCase() || null;
@@ -128,17 +144,28 @@ const parseUrlParams = () => {
     // lib/lessons/lesson-url.js checks the value
     const lesson = (params.get('lesson') || '').trim() || null;
 
+    // class_hours: the class hours for this screen only, for debugging and checks.
+    // lib/class-hours.js reads the value and does not write it to localStorage
+    const classHours = (params.get('class_hours') || '').trim() || null;
+
+    // japanese_tab_lock_minutes: the minutes of the lock of the Japanese tab for this screen only.
+    // lib/japanese-tab-lock.js reads the value and ignores one it cannot read
+    const japaneseTabLockMinutes = (params.get('japanese_tab_lock_minutes') || '').trim() || null;
+
     return {
         noBeforeUnload,
         initialTab: initialTabIndex,
         rubyVersion,
         rubyMode,
         features,
+        handyFeatures,
         classcode,
         devlogin,
         showWelcome,
         genaiIdle,
         lesson,
+        classHours,
+        japaneseTabLockMinutes,
     };
 };
 
@@ -195,5 +222,5 @@ const clearClasscode = () => {
     }
 };
 
-export { getUrlParams, clearClasscode, removeUrlParam };
+export { getUrlParams, clearClasscode, parseUrlParams, removeUrlParam };
 export default getUrlParams;
