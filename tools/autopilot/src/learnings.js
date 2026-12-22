@@ -22,7 +22,7 @@
  * I/O・時計・乱数は持ち込まない（時刻は引数で受ける）。
  */
 
-const { touchedRuleAreas, RULE_AREA_PATH_PREFIXES } = require('./phases');
+const { touchedRuleAreas, RULE_AREA_PATH_PREFIXES, sanitizeForSurface } = require('./phases');
 
 /** 学びをためる置き場（repo 相対・gitignore 済みの tmp/ 配下） */
 const LEARNINGS_DIR = 'tmp/autopilot-learnings';
@@ -119,7 +119,10 @@ function newLearningEntry(input, opts) {
     for (const k of ['epic', 'issue', 'question', 'recommendation', 'answer']) {
         if (src[k] != null && src[k] !== '') source[k] = typeof src[k] === 'number' ? src[k] : String(src[k]).slice(0, 2000);
     }
-    return {
+    // 出どころ（#4512）: 見直し（#4488）で出どころごとに読めるようにし、ref と合わせて同じ答えを 2 度ためない鍵にする
+    if (src.origin != null && src.origin !== '') source.origin = LEARNING_ORIGINS.includes(src.origin) ? src.origin : 'manual';
+    if (typeof src.ref === 'string' && LEARNING_REF_RE.test(src.ref)) source.ref = src.ref;
+    const entry = {
         id: `${stamp}-${kind}-${suffix}`,
         kind,
         areas: normalizeAreas(input && input.areas),
@@ -128,7 +131,245 @@ function newLearningEntry(input, opts) {
         source,
         createdAt: iso,
     };
+    // 下書き（#4512）: 人間の答えから自動でためたもの。理由が無くてもよい。きれいにするのは見直し（#4488）
+    if (input && input.draft) entry.draft = true;
+    return entry;
 }
+
+// ---------------------------------------------------------------- 下書きの学び（#4512）
+//
+// 人間の判断（リリース確認の人間の回・確認ページの決定待ち・モニターの質問の答え・迷った判断の確かめ・
+// address-review が扱った人間の指摘）を、理由が無くても粗い下書きの学びとして自動でためる。
+// きれいにするのは学びの見直し（#4488）で、AI が関係する PR の全体を見てから行う。
+// 同じ答えを 2 度ためないよう、出どころ（origin）と ref の鍵を置き場の `.seen.json` に覚える（学びを PR にして消したあとも）。
+
+/** 出どころ（`source.origin`）の一覧。`manual` は人の手（`autopilot-learn`・`POST /learnings`）でためたもの */
+const LEARNING_ORIGINS = ['manual', 'release-check', 'decision-page', 'monitor-answer', 'judgment-check', 'address-review'];
+
+/** 出どころの表示名（モニター・docs と同じ） */
+const LEARNING_ORIGIN_LABELS = {
+    manual: '手でためた',
+    'release-check': 'リリース確認の人間の回',
+    'decision-page': '決定待ちの答え',
+    'monitor-answer': 'モニターの質問の答え',
+    'judgment-check': '迷った判断の確かめ',
+    'address-review': '人間のレビューの指摘',
+};
+
+/** ref の形（`#<issue>/r<round>/<id>` など。空白・山かっこは許さない） */
+const LEARNING_REF_RE = /^[\w#:./-]{1,120}$/;
+
+/** 見た鍵を覚えるファイル（置き場の中・`.` 始まりなので学びの一覧には入らない） */
+const LEARNINGS_SEEN_FILE = '.seen.json';
+
+/** 覚えておく鍵の数（古いものから捨てる。同じ答えが何か月もあとに戻ることはない） */
+const LEARNINGS_SEEN_MAX = 5000;
+
+/** 下書きの文の 1 項目の長さ */
+const DRAFT_SNIPPET_MAX = 300;
+
+/**
+ * 同じ答えを 2 度ためないための鍵（純粋関数）。出どころと ref が両方あるときだけ鍵になる。
+ * @param {object} source
+ * @returns {string|null}
+ */
+function learningDedupeKey(source) {
+    const s = source || {};
+    if (!s.origin || !s.ref) return null;
+    return `${s.origin}:${s.ref}`;
+}
+
+/**
+ * 下書きをためる計画（純粋関数）。見た鍵・同じ呼び出しの中の重なり・鍵の無いものを除く
+ * （鍵の無い自動の下書きは冪等にできないので、ためない側に倒す）。
+ * @param {object[]} inputs {@link newLearningEntry} の input
+ * @param {string[]} seenKeys 見た鍵
+ * @returns {{add: object[], keys: string[], skipped: number}}
+ */
+function planDraftLearnings(inputs, seenKeys) {
+    const seen = new Set(seenKeys || []);
+    const add = [];
+    const keys = [];
+    let skipped = 0;
+    for (const i of inputs || []) {
+        const key = learningDedupeKey(i && i.source);
+        if (!key || seen.has(key)) { skipped += 1; continue; }
+        seen.add(key);
+        add.push(i);
+        keys.push(key);
+    }
+    return { add, keys, skipped };
+}
+
+/**
+ * 見た鍵の次の一覧（純粋関数）。新しいものを後ろに足し、{@link LEARNINGS_SEEN_MAX} を超えたら古いものを捨てる。
+ * @param {string[]} prev
+ * @param {string[]} keys
+ * @returns {string[]}
+ */
+function nextSeenKeys(prev, keys) {
+    const out = [...(prev || []).filter((k) => typeof k === 'string'), ...(keys || [])];
+    return out.slice(Math.max(0, out.length - LEARNINGS_SEEN_MAX));
+}
+
+/**
+ * 出どころごとの件数（純粋関数・多い順）。出どころの無い古い学びは `manual` に数える。
+ * @param {object[]} entries
+ * @returns {Array<{origin:string, label:string, count:number}>}
+ */
+function countLearningsByOrigin(entries) {
+    const map = new Map();
+    for (const e of entries || []) {
+        const o = learningOrigin(e);
+        map.set(o, (map.get(o) || 0) + 1);
+    }
+    return [...map.entries()]
+        .map(([origin, count]) => ({ origin, label: LEARNING_ORIGIN_LABELS[origin] || origin, count }))
+        .sort((a, b) => b.count - a.count || LEARNING_ORIGINS.indexOf(a.origin) - LEARNING_ORIGINS.indexOf(b.origin));
+}
+
+/** 学び 1 件の出どころ（純粋関数・無ければ manual） */
+function learningOrigin(e) {
+    const o = e && e.source && e.source.origin;
+    return LEARNING_ORIGINS.includes(o) ? o : 'manual';
+}
+
+/** 下書きの文の 1 項目（秘密を伏せ、改行を詰めて短くする） */
+function draftSnippet(s, max = DRAFT_SNIPPET_MAX) {
+    const t = String(s || '').replace(/\s*\n\s*/g, ' ').trim();
+    return t ? sanitizeForSurface(t, max) : '';
+}
+
+/**
+ * 確認ページ・モニターの「確認の結果を書く」の答えから、下書きの学びの入力を作る（純粋関数・#4512 の 1 と 2）。
+ *  - 人間の回（`human`）で NG にした観点: AI の回は OK にしていた（AI の回は NG が 0 になるまで回る）ので、
+ *    理由が無くても `release-check` の下書きにする（なぜ AI の回で見落としたかを見直しで考える）。
+ *  - 決定待ちでおすすめと違う答え（別の案・コメント）: `decision-page` の下書きにする。
+ * AI の回の答え（`human` でない）は人間の判断ではないので、ためない。
+ * @param {{epic:number, round:number, human:boolean, points?:Array<{id:string,title?:string}>,
+ *   results?:object[], decisions?:object[]}} p 結果は `normalizeReleaseReviewBody` を通したもの
+ * @returns {object[]} {@link newLearningEntry} の input
+ */
+function draftsFromReleaseAnswer(p) {
+    if (!p || !p.human || !Number.isInteger(p.epic) || !Number.isInteger(p.round)) return [];
+    const titles = new Map((p.points || []).map((pt) => [pt.id, pt.title || '']));
+    const out = [];
+    for (const r of p.results || []) {
+        if (!r || r.verdict !== 'ng' || !/^R\d+$/.test(r.id)) continue;
+        const title = draftSnippet(titles.get(r.id), 120);
+        const note = draftSnippet(r.note);
+        out.push({
+            kind: 'persona',
+            areas: [GENERAL_AREA],
+            draft: true,
+            text: `（下書き）リリース確認 #${p.epic} の ${p.round} 回目で、AI の回は OK にした観点 ${r.id}${title ? `「${title}」` : ''}を、`
+                + '人間が NG にした。AI の回でなぜ見落としたか・次からどう考えるかを、見直しで考える。',
+            reason: note || null,
+            source: {
+                origin: 'release-check', ref: `#${p.epic}/r${p.round}/${r.id}`, epic: p.epic,
+                question: `${r.id}${title ? ` ${title}` : ''}`, recommendation: 'OK（AI の回）', answer: `NG${note ? `: ${note}` : ''}`,
+            },
+        });
+    }
+    for (const d of p.decisions || []) {
+        if (!d || !/^D\d+$/.test(d.id) || d.choice === 'recommended') continue;
+        const title = draftSnippet(d.title, 120);
+        const note = draftSnippet(d.note);
+        const answer = d.choice === 'alternative' ? `別の案${d.alternative ? `: ${draftSnippet(d.alternative, 200)}` : ''}` : 'コメント（相談）';
+        out.push({
+            kind: 'intent',
+            areas: [GENERAL_AREA],
+            draft: true,
+            text: `（下書き）EPIC #${p.epic} の決定待ち ${d.id}${title ? `「${title}」` : ''}で、人間は AI のおすすめと違う答え（${answer}）をした。`
+                + 'なぜ違ったか・次からどう選ぶかを、見直しで考える。',
+            reason: note || null,
+            source: {
+                origin: 'decision-page', ref: `#${p.epic}/r${p.round}/${d.id}`, epic: p.epic,
+                question: `${d.id}${title ? ` ${title}` : ''}`, recommendation: 'AI のおすすめ', answer: `${answer}${note ? `（${note}）` : ''}`,
+            },
+        });
+    }
+    return out;
+}
+
+/** 判断の確かめの質問文の鍵（「<分野>/<種類>」）から分野を取る（純粋関数） */
+function judgmentAreaFromText(text) {
+    const m = /「([a-z0-9][a-z0-9-]{0,40})\/[^」]*」/.exec(String(text || ''));
+    return m ? m[1] : null;
+}
+
+/**
+ * モニターの質問の答えから、下書きの学びの入力を作る（純粋関数・#4512 の 3 と 4）。
+ * おすすめ（`recommended`）のある質問で、ほかの選択肢かメモだけの答えを選んだものを下書きにする。
+ * 置き場の 1 件の `origin` が `judgment-check`（迷った判断の確かめ）なら出どころもそうし、分野を質問の鍵から取る。
+ * @param {number} issue
+ * @param {object} entry 答えの置き場の 1 件 { round, origin?, questions }
+ * @param {object[]} records `planMonitorAnswer` の records
+ * @returns {object[]}
+ */
+function draftsFromMonitorAnswer(issue, entry, records) {
+    if (!Number.isInteger(issue) || !entry || !Array.isArray(entry.questions)) return [];
+    const judgment = entry.origin === 'judgment-check';
+    const origin = judgment ? 'judgment-check' : 'monitor-answer';
+    const round = Number.isInteger(entry.round) ? entry.round : 1;
+    const byId = new Map(entry.questions.map((q) => [q.id, q]));
+    const label = (q, key) => {
+        const o = (q.options || []).find((x) => x.key === key);
+        return `${key}${o && o.label ? ` ${draftSnippet(o.label, 120)}` : ''}`;
+    };
+    const out = [];
+    for (const r of records || []) {
+        const q = r && byId.get(r.q);
+        if (!q || !q.recommended || r.key === q.recommended) continue;
+        const note = draftSnippet(r.note);
+        const question = draftSnippet(String(q.text || '').split('\n')[0], 200);
+        const rec = label(q, q.recommended);
+        const answer = r.key == null ? `（選択肢から選ばずメモで答えた）${note ? ` ${note}` : ''}` : label(q, r.key);
+        const area = judgment ? judgmentAreaFromText(q.text) : null;
+        out.push({
+            kind: judgment ? 'review' : 'intent',
+            areas: [area || GENERAL_AREA],
+            draft: true,
+            text: judgment
+                ? `（下書き）迷った判断の確かめ #${issue}（${q.id}）で、人間は AI の判断と違う答え（${answer}）をした。`
+                    + 'どの判断がまちがいで、次からどう選ぶかを、見直しで考える。'
+                : `（下書き）#${issue} の質問 ${q.id}「${question}」で、人間は AI のおすすめ（${rec}）と違う答え（${answer}）をした。`
+                    + 'なぜ違ったか・次からどう選ぶかを、見直しで考える。',
+            reason: note || null,
+            source: { origin, ref: `#${issue}/r${round}/${q.id}`, issue, question, recommendation: rec, answer },
+        });
+    }
+    return out;
+}
+
+/**
+ * worker の結果の `learningDrafts`（address-review が扱った人間の指摘・#4512 の 5）から、下書きの学びの入力を作る（純粋関数）。
+ * ref の形の悪いもの・文の空のものは捨てる（結果は contract.js で検証済みだが、ここでも安全側に倒す）。
+ * @param {number} issue
+ * @param {object} result
+ * @returns {object[]}
+ */
+function draftsFromResult(issue, result) {
+    if (!Number.isInteger(issue) || !result || !Array.isArray(result.learningDrafts)) return [];
+    const out = [];
+    for (const d of result.learningDrafts) {
+        if (!d || typeof d.ref !== 'string' || !LEARNING_DRAFT_REF_RE.test(d.ref)) continue;
+        const text = draftSnippet(d.text, 1000);
+        if (!text) continue;
+        out.push({
+            kind: 'review',
+            areas: normalizeAreas(d.areas),
+            draft: true,
+            text: `（下書き）#${issue} で人間のレビューの指摘を直した: ${text}`,
+            reason: draftSnippet(d.reason) || null,
+            source: { origin: 'address-review', ref: `#${issue}/${d.ref}`, issue },
+        });
+    }
+    return out;
+}
+
+/** 結果の `learningDrafts[].ref` の形（`review:<id>` / `comment:<id>`。contract.js と同じ） */
+const LEARNING_DRAFT_REF_RE = /^(?:review|comment):\d{1,20}$/;
 
 /** 学び 1 件のファイル名（純粋関数） */
 function learningFileName(entry) {
@@ -717,6 +958,20 @@ function planLearningsReviewOutcome(rec, run, ctx) {
 }
 
 module.exports = {
+    LEARNING_ORIGINS,
+    LEARNING_ORIGIN_LABELS,
+    LEARNINGS_SEEN_FILE,
+    LEARNINGS_SEEN_MAX,
+    LEARNING_DRAFT_REF_RE,
+    learningDedupeKey,
+    planDraftLearnings,
+    nextSeenKeys,
+    countLearningsByOrigin,
+    learningOrigin,
+    draftsFromReleaseAnswer,
+    draftsFromMonitorAnswer,
+    draftsFromResult,
+    judgmentAreaFromText,
     planLearningsReviewOutcome,
     LEARNINGS_REVIEW_FILE,
     LEARNINGS_REVIEW_CHOICES,

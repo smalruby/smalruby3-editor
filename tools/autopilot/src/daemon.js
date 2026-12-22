@@ -1921,6 +1921,8 @@ async function dispatchInScope(item, cfg, state, log) {
         // レビューなどで作った follow-up を autopilot に乗せる（#3785）。signal を問わない（address-review の (c) は hitl）
         await applyFollowUpEnroll(parsed.result, { parentBase: baseBranch, parentPrOpen: Boolean(pr), answerStore: state.answerStore }, cfg, log)
             .catch((e) => log(`#${item.issue}: follow-up enroll failed: ${e.message}`));
+        // address-review が扱った人間の指摘を下書きの学びとしてためる（#4512 の 5）。失敗は投げない
+        learnTasks.recordResultDrafts(cfg.repoRoot, item.issue, parsed.result, cfg.now(), log);
         // リリース確認（#2430）のプレビューの URL をモニターの行に出す
         if (phase === 'release-check') {
             releaseCheckHttp.rememberPreview(state, item.issue, parsed.result.previewUrl);
@@ -3879,6 +3881,8 @@ function answerHttpContext(cfg, state, log) {
             }
             return r;
         },
+        // おすすめと違う答えを下書きの学びとしてためる（#4512 の 3・4）
+        onAnswered: (issue, entry, records) => learnTasks.recordMonitorAnswerDrafts(cfg.repoRoot, issue, entry, records, cfg.now(), log),
     };
 }
 

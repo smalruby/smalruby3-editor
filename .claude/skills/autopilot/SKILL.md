@@ -238,14 +238,15 @@ EPIC は topic をマージする直前まで AI のおすすめで進み、人�
 4. **反映する**: おすすめどおりの問いは何もしない。違う答えの問いだけ直す — topic に入れた案を戻す・
    別案の draft PR を topic に入れる・直しの sub-issue を作る（`autopilot-base: <topic>` を付けて enroll）。
    何をしたかを EPIC の Issue にコメントし、決定ページの該当の問いに「反映済み」を書く。
-5. **理由を聞く**: 答えが AI のおすすめと違った問いは、まだ理由が書かれていなければ人間に聞く
-   （このセッションは対話してよい。まとめて 1 回で聞く）。理由から「次からはこうする」決まりを 1〜2 行に
-   まとめ、分野（`.claude/rules/<area>/` と同じ名前。無ければ `general`）を付けて学びにためる
+5. **学びをためる**（#4512）: 答えが AI のおすすめと違った問いは、**理由が無くても全部**下書きの学びにためる（呼び忘れない。
+   「戻す」「相談」と答えたものも入る）。理由がまだ書かれていなければ人間に聞いてよい（このセッションは対話してよい。まとめて 1 回で聞く）が、
+   聞けなくてもためる。分野（`.claude/rules/<area>/` と同じ名前。無ければ `general`）を付ける。`--ref` で同じ問いを 2 度ためない
    （決定待ちの 1 件から入力を作る純粋関数は `learnings.js` の `learningInputFromDecision`）:
 
    ```bash
    tools/autopilot/bin/autopilot-learn --root /app --kind intent --areas scratch-gui \
-     --text "<次から守る決まり>" --reason "<人間の理由>" \
+     --text "<次から守る決まり（分からなければ、人間がどう答えたか）>" [--reason "<人間の理由>"] --draft \
+     --origin decision-page --ref "#<N>/<Qid>" \
      --epic <N> --question "<問い>" --recommendation "<AI の案>" --answer "<人間の答え>"
    ```
 

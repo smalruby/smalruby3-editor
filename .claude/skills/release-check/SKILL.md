@@ -58,9 +58,13 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
      送りたい答えがあれば、2. の前に送ってもらう。
   4. あとは autopilot が AI の回を NG が 0 になるまで（上限は N から 4 回）進め、人間の回の観点を 3 つにまとめ直して 🙋 で返す。
      そのあいだ、このスキルで AI の回の答えを書かない。
-- 人間の答えが AI のおすすめと違ったときは、理由を「次からはこう考える」の 1 行にして、ペルソナの学びとしてためる
-  （`tools/autopilot/bin/autopilot-learn --root /app --kind persona ...`。たまったらモニターの「📚 学び」で
-  `docs/personas/README.md` の「人間の判断から分かったこと」に PR で足す・#3911 の Q6）。
+- 人間の回の NG（AI の回で OK にした観点を人間が NG にしたもの）と、決定待ちでおすすめと違う答えは、確認ページの答え
+  （`bin/release-page-answer.js`）とモニターの「確認の結果を書く」が、理由が無くても下書きの学びとして**自動でためる**（#4512）。
+  このスキルで同じ答えを `autopilot-learn` でためない（2 件になる）。
+- それ以外で人間の判断が AI のおすすめと違ったもの（組の途中の会話で分かったことなど）は、理由が無くても下書きとしてためる
+  （`tools/autopilot/bin/autopilot-learn --root /app --kind persona --draft --origin release-check --ref "#<EPIC>/r<round>/<Rn>-session" ...`。
+  理由が分かれば `--reason` に入れる）。たまったら、モニターの「📚 学び」の見直し（#4488）で
+  `docs/personas/README.md` の「人間の判断から分かったこと」などに PR で足す（#3911 の Q6）。
 
 ### autopilot を使えないとき（AI の回をセッションで行う）
 

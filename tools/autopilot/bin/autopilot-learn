@@ -7,27 +7,40 @@
  *   tools/autopilot/bin/autopilot-learn --kind intent --areas autopilot,scratch-gui \
  *     --text "<次から守る決まり>" --reason "<人間の理由>" \
  *     [--epic 2384] [--question "<問い>"] [--recommendation "<AI のおすすめ>"] [--answer "<人間の答え>"] \
- *     [--root <repo>]
+ *     [--origin decision-page --ref "#2384/Q3"] [--draft] [--root <repo>]
+ *
+ * `--origin` は出どころ（learnings.js の LEARNING_ORIGINS。省くと manual）。`--ref` を付けると、出どころと ref の鍵で
+ * 同じ答えを 2 度ためない（#4512）。`--draft` は理由の無い粗い下書き（きれいにするのは学びの見直し・#4488）。
  *
  * 置き場は `<repo>/tmp/autopilot-learnings/`（gitignore 済み）。daemon と同じ checkout（既定 /app）を指す。
  */
 const path = require('path');
-const { addLearning } = require('../src/learn-tasks');
+const { addLearning, addDraftLearnings } = require('../src/learn-tasks');
 
 const argv = process.argv.slice(2);
 const o = { source: {} };
 for (let i = 0; i < argv.length; i++) {
     const k = argv[i].replace(/^--/, '');
+    if (k === 'draft') { o.draft = true; continue; }
     const v = argv[++i];
     if (['epic', 'issue'].includes(k)) o.source[k] = Number(v);
-    else if (['question', 'recommendation', 'answer'].includes(k)) o.source[k] = v;
+    else if (['question', 'recommendation', 'answer', 'origin', 'ref'].includes(k)) o.source[k] = v;
     else o[k] = v;
 }
+if (!o.source.origin) o.source.origin = 'manual';
 if (!o.text) {
     process.stderr.write('usage: autopilot-learn --kind intent|review|persona --areas <a,b> --text <rule> [--reason ...]\n');
     process.exit(2);
 }
 const root = o.root ? path.resolve(o.root) : path.resolve(__dirname, '..', '..', '..');
-const r = addLearning(root, { kind: o.kind, areas: o.areas, text: o.text, reason: o.reason, source: o.source }, Date.now());
+const input = { kind: o.kind, areas: o.areas, text: o.text, reason: o.reason, source: o.source, draft: Boolean(o.draft) };
+if (o.source.ref) {
+    // ref があれば、同じ出どころ・ref の答えを 2 度ためない（自動でためた下書きとも重ならない・#4512）
+    const d = addDraftLearnings(root, [input], Date.now());
+    if (!d.added.length) { process.stdout.write('skip: 同じ出どころ・ref の学びはもうためてあります\n'); process.exit(0); }
+    process.stdout.write(`${path.join(root, 'tmp', 'autopilot-learnings', `${d.added[0].id}.json`)}\n`);
+    process.exit(0);
+}
+const r = addLearning(root, input, Date.now());
 if (!r.ok) { process.stderr.write(`autopilot-learn: ${r.errors.join('; ')}\n`); process.exit(1); }
 process.stdout.write(`${path.join(root, 'tmp', 'autopilot-learnings', `${r.entry.id}.json`)}\n`);
