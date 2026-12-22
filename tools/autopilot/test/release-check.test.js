@@ -729,3 +729,54 @@ test('carryOverProblems: 解決済みの観点を引き継いでいない・答�
     assert.deepEqual(rc.carryOverProblems(fixed, prev), { resolvedNotCarried: [], reaskedDecisions: [] });
     assert.deepEqual(rc.carryOverProblems(points, null), { resolvedNotCarried: [], reaskedDecisions: [] });
 });
+
+test('normalizeReleaseReviewBody: 出ていた決定待ちの題の一覧（shownDecisions）を検証する（#4569）', () => {
+    const base = { issue: 1, round: 2, results: [{ id: 'R1', verdict: 'ok' }] };
+    assert.equal('shownDecisions' in rc.normalizeReleaseReviewBody(base), false, '無ければ入れない（古い答え・モニター）');
+    const ok = rc.normalizeReleaseReviewBody({ ...base, shownDecisions: [' 添字の\n始まり ', '色', '色', ''] });
+    assert.equal(ok.ok, true);
+    assert.deepEqual(ok.shownDecisions, ['添字の 始まり', '色'], '空白をそろえ、空と重なりを除く');
+    assert.deepEqual(rc.normalizeReleaseReviewBody({ ...base, shownDecisions: [] }).shownDecisions, []);
+    assert.equal(rc.normalizeReleaseReviewBody({ ...base, shownDecisions: '色' }).ok, false);
+    assert.equal(rc.normalizeReleaseReviewBody({ ...base, shownDecisions: [1] }).ok, false);
+});
+
+test('normalizeReleaseReviewBody: 長い題・多すぎる一覧でも答えを断らず、上限を超えた分を一覧に入れない（#4569）', () => {
+    // 決定待ちの題には上限が無いので、長い題が 1 つあるだけで人間の答え全体が書かれなくならないようにする
+    const base = { issue: 1, round: 2, results: [{ id: 'R1', verdict: 'ok' }] };
+    const long = rc.normalizeReleaseReviewBody({ ...base, shownDecisions: ['x'.repeat(rc.MAX_DECISION_TITLE + 1), '色'] });
+    assert.equal(long.ok, true, '長い題があっても答えは通す');
+    assert.deepEqual(long.shownDecisions, ['色'], '長すぎる題は一覧に入れない');
+    const many = rc.normalizeReleaseReviewBody({ ...base, shownDecisions: Array.from({ length: rc.MAX_SHOWN_DECISIONS + 5 }, (_, i) => `t${i}`) });
+    assert.equal(many.ok, true, '多すぎても答えは通す');
+    assert.equal(many.shownDecisions.length, rc.MAX_SHOWN_DECISIONS, '上限までを入れる');
+    const big = Array.from({ length: rc.MAX_SHOWN_DECISIONS }, (_, i) => `${i}`.padEnd(rc.MAX_DECISION_TITLE, 'あ'));
+    const chars = rc.normalizeReleaseReviewBody({ ...base, shownDecisions: big });
+    assert.equal(chars.ok, true);
+    assert.ok(chars.shownDecisions.join('').length <= rc.MAX_SHOWN_DECISIONS_CHARS, '字数の合計の上限を超えない（結果のコメントに収める）');
+    assert.ok(rc.renderReleaseReviewComment({ round: 2, results: [], comment: 'x', source: 'page', shownDecisions: chars.shownDecisions }).length < 65536);
+});
+
+test('renderReleaseReviewComment / parseReleaseReview / previousHumanAnswers: 出ていた決定待ちの題を残して読む（#4569）', () => {
+    const body = rc.renderReleaseReviewComment({ round: 2, source: 'page', comment: 'x', results: [], shownDecisions: ['添字の始まり'] });
+    assert.deepEqual(rc.parseReleaseReview(body).shownDecisions, ['添字の始まり']);
+    const none = rc.renderReleaseReviewComment({ round: 2, source: 'page', comment: 'x', results: [] });
+    assert.equal(rc.parseReleaseReview(none).shownDecisions, undefined, '無いときは今までと同じ形');
+    assert.equal(rc.parseReleaseReview(rc.renderReleaseReviewComment({ round: 2, comment: 'x', results: [], shownDecisions: [] })).shownDecisions.length, 0,
+        '空の一覧（決定待ちが無かった回）も残す');
+});
+
+test('previousHumanAnswers: 前の人間の回に出ていた決定待ちの題を返す。一覧の無い回は null（#4569）', () => {
+    const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
+    const ai = rc.renderReleaseReviewComment({ round: 1, results: [{ id: 'R1', verdict: 'ok' }], comment: '', source: 'ai' });
+    const review = (n, shownDecisions) => rc.renderReleaseReviewComment({ round: n, results: [{ id: 'R1', verdict: 'ok' }], comment: '', source: 'page', shownDecisions });
+    const comments = [
+        rc.releaseCheckMarker(1), ai, rc.releaseResultMarker(1),
+        rc.releaseCheckMarker(2), review(2, ['a', 'b']), rc.releaseResultMarker(2),
+        rc.releaseCheckMarker(3), review(3), rc.releaseResultMarker(3),
+        rc.releaseCheckMarker(4),
+    ].map((body, i) => ({ id: i + 1, body, user: bot }));
+    assert.deepEqual(rc.previousHumanAnswers(comments, 3).shownDecisions, ['a', 'b']);
+    assert.equal(rc.previousHumanAnswers(comments, 4).shownDecisions, null, 'いちばん新しい回（round 3）に一覧が無い');
+    assert.equal(rc.previousHumanAnswers(comments, 2).shownDecisions, null, '前の人間の回が無い');
+});
