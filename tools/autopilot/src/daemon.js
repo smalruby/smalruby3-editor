@@ -119,6 +119,7 @@ const {
     parseContinuationFile,
     DEFAULT_MAX_CHECKPOINT_ITERATIONS,
     checkpointIterationDecision,
+    checkpointEscalationAction,
     CHECKPOINT_CONTINUATION_COMMENT_MARKER,
     continuationCommentBody,
     usagePausePlan,
@@ -1073,6 +1074,27 @@ function checkpointEscalationBody(item, iteration, maxIterations) {
 }
 
 /**
+ * 🧭 トラッカーの連続チェックポイントが反復上限を超えたときのコメント本文（#4451）。
+ * トラッカーは Blocked にすると 🙋 を外しても再開しないので、Awaiting Continuation のまま 🙋 で止める。
+ * 案内も、その出口（🙋 を外すとリリース確認を続きから再開する）に合わせる。
+ * @param {object} item { issue }
+ * @param {number} iteration 今回の checkpoint の回数
+ * @param {number} maxIterations 反復上限
+ * @returns {string}
+ */
+function trackerCheckpointEscalationBody(item, iteration, maxIterations) {
+    return (
+        `🤖 autopilot: リリース確認の連続チェックポイントが ${iteration} 回に達し、反復上限（${maxIterations} 回）を` +
+        '超えました。無限ループ防止のため、続きを始めずに `🙋 HITL` を付けて止めました' +
+        '（worker 自身がエラーを報告したわけではありません）。\n\n' +
+        `**人間の対応**: このスレッドの \`autopilot-continuation\` コメント（残タスク・次の一手）と` +
+        `ログ（\`/log?issue=${item.issue}\`）を確認してください。` +
+        '`🙋 HITL` を外す（モニターの「続きを始めてもらう」でもよい）と、release-check が続きから再開します。' +
+        'このあとも区切るたびに、同じように 🙋 で止まります。'
+    );
+}
+
+/**
  * In Progress + AI 作業中のまま run が無く、一定時間動かない item を検知して Blocked にする（#816）。
  * 観測した時刻を state.stuckSince に記録し、DEFAULT_STUCK_MS を超えたら markBlocked。
  * 候補でなくなった（status が進んだ等）issue は追跡から外す。
@@ -1523,7 +1545,17 @@ async function applyCheckpointHandling(item, cwd, result, cfg, state, log, deps 
     const iteration = (parsedContinuation && parsedContinuation.iteration) || 1;
     const maxIterations = cfg.maxCheckpointIterations || DEFAULT_MAX_CHECKPOINT_ITERATIONS;
     const decision = checkpointIterationDecision(iteration, maxIterations);
-    if (decision.action === 'escalate') {
+    if (decision.action === 'escalate' && checkpointEscalationAction(item) === 'tracker-hitl') {
+        // 🧭 トラッカーは Blocked に出口が無い（#4451）。継続待ちのまま 🙋 を付け、🙋 を外すと release-check へ戻す
+        log(`#${item.issue}: ${decision.reason} -> 🙋 (tracker)`);
+        const postIssueComment = deps.postIssueComment || project.postIssueComment;
+        const syncFaces = deps.syncFaces || ((it) => syncFacesAfterIntents(it, [], cfg, log));
+        try {
+            await postIssueComment(cfg.repo, item.issue, trackerCheckpointEscalationBody(item, iteration, maxIterations),
+                deps.token || await project.botToken());
+        } catch (e) { log(`#${item.issue}: checkpoint escalation comment failed: ${e.message}`); }
+        await syncFaces({ ...item, status: 'In Progress', aiStatus: AWAITING_CONTINUATION_STATUS, hitlLabel: true });
+    } else if (decision.action === 'escalate') {
         log(`#${item.issue}: ${decision.reason} -> Blocked`);
         const markBlockedFn = deps.markBlocked || markBlocked;
         await markBlockedFn(item, checkpointEscalationBody(item, iteration, maxIterations), cfg, log, deps, state);
@@ -4448,7 +4480,7 @@ module.exports = {
     statusMaterialResponse,
     checkForUpdate, startUpdateChecks, checkDepsDrift,
     ensureCheckpointCommit, readContinuationFromWorktree, applyCheckpointHandling,
-    collectContinuationContexts, checkpointEscalationBody,
+    collectContinuationContexts, checkpointEscalationBody, trackerCheckpointEscalationBody,
     followBaseBranch,
     runConflictResolver,
     resolveInline,

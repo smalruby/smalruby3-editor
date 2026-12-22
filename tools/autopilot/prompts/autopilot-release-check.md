@@ -141,7 +141,7 @@ soft-limit を過ぎると runner が「⏰ 残り約8分 …」の信号を 1 �
 
 **区切らずに終えるとき**（`AUTOPILOT_DONE` / プレビュー待ちなどの人間の番の `AUTOPILOT_HITL` / `AUTOPILOT_ERROR`）は、結果ファイルを書く前に
 続きのファイルを消す（`rm -f tmp/autopilot-continuation-$AUTOPILOT_ISSUE.md`）。残すと、次の round の区切りで古い続きを読み、
-区切った回数も前の round から数えて、反復上限（3 回）に早く届いて Blocked になる。
+区切った回数も前の round から数えて、反復上限（3 回）に早く届いて 🙋 で止まる（トラッカーは Blocked にせず、継続待ちのまま 🙋 を付ける・#4451）。
 
 ## 0. どちらの段かを決める
 

@@ -3512,6 +3512,19 @@ function checkpointIterationDecision(iteration, maxIterations = DEFAULT_MAX_CHEC
 }
 
 /**
+ * 連続 checkpoint が反復上限を超えたとき、どの形で人間へ渡すかを決める（純粋関数・#4451）。
+ * ふつうの item は Blocked + 🙋（🙋 を外すと address-review / triage）。🧭 トラッカーは
+ * `phaseForItem` が Blocked で null を返し、🙋 を外しても出口が無いので Blocked にしない。
+ * 代わりに AI Status を Awaiting Continuation のまま 🙋 を付ける（#22b。🙋 を外すと release-check が続きから再開する）。
+ * @param {object} item { status, aiStatus, labels }
+ * @returns {'tracker-hitl'|'blocked'}
+ */
+function checkpointEscalationAction(item) {
+    if (hasTrackingLabel(item) && item.status === 'In Progress') return 'tracker-hitl';
+    return 'blocked';
+}
+
+/**
  * 1 回の run の絶対上限（watchdog `tMaxMs`）の既定値: 60 分。
  * 当初の 30 分では大きな実装が 1 回に収まらず、checkpoint を繰り返して上限（3 回）で
  * Blocked に近づいた（#1258）。settings.json の `watchdog.maxMinutes` で変えられる。
@@ -6228,6 +6241,7 @@ module.exports = {
     parseContinuationMarker,
     parseContinuationFile,
     DEFAULT_MAX_CHECKPOINT_ITERATIONS,
+    checkpointEscalationAction,
     checkpointIterationDecision,
     DEFAULT_CHECKPOINT_SOFT_LIMIT_MS,
     shouldSignalCheckpoint,

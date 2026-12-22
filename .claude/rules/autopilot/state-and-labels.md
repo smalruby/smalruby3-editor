@@ -121,7 +121,7 @@ Status / AI Status / ラベルの集合を変更したら、**必ず次の 3 つ
   見出しは **「完了済み / 残タスク / 次の一手 / 継続して安全か」の日本語 4 つ固定**
   （daemon の `parseContinuationFile` が固定フォーマットとして読む。見出しを変えたら parser と
   autonomous-contract.md §2.5 を対で更新）。
-- 反復上限は `DEFAULT_MAX_CHECKPOINT_ITERATIONS = 3`（超過で Blocked へエスカレーション）。
+- 反復上限は `DEFAULT_MAX_CHECKPOINT_ITERATIONS = 3`（超過で Blocked へエスカレーション。🧭 トラッカーだけは Blocked に出口が無いので、Awaiting Continuation のまま 🙋 を付ける・`checkpointEscalationAction`・#4451）。
 
 ## bot コメントのマーカー規約
 
