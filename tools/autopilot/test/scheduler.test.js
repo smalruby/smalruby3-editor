@@ -13,6 +13,9 @@ test('parseWeightDirective: 行頭のみ・コメント・バッククォート�
 test('estimateWeight: フェーズの既定', () => {
     assert.equal(s.estimateWeight({ phase: 'implement' }).weight, 'heavy');
     assert.equal(s.estimateWeight({ phase: 'verify' }).weight, 'heavy');
+    // リリース確認は headless の Playwright でプレビューを確かめるので既定で重い（#4370）
+    assert.equal(s.estimateWeight({ phase: 'release-check' }).weight, 'heavy');
+    assert.equal(s.estimateWeight({ phase: 'release-check' }).source, 'phase');
     for (const p of ['triage', 'understand', 'decompose', 'review', 'address-review', 'discuss']) {
         assert.equal(s.estimateWeight({ phase: p }).weight, 'light', p);
     }
@@ -23,6 +26,8 @@ test('estimateWeight: ディレクティブが最優先', () => {
     const c = s.analyzeContent('jest webpack', 'autopilot-weight: light');
     assert.deepEqual(s.estimateWeight({ phase: 'implement', content: c }),
         { weight: 'light', source: 'directive', reasons: ['autopilot-weight'] });
+    // リリース確認も本文の autopilot-weight: light で軽くできる（#4370）
+    assert.equal(s.estimateWeight({ phase: 'release-check', content: c }).weight, 'light');
     const h = s.analyzeContent('docs', 'autopilot-weight: heavy');
     assert.equal(s.estimateWeight({ phase: 'triage', content: h }).weight, 'heavy');
 });

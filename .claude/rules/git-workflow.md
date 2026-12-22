@@ -103,7 +103,7 @@ git branch -d <type>/<branch-name>  # if branch is merged
 
 - フックは **`.githooks/`** にある（共有の `core.hooksPath=.githooks`）。node だけで動き、husky も `node_modules` も要らない。
   `npm install` をしていない worktree でも検査が通る。
-  - `pre-commit`: `DEV_BYPASS_TOKEN` の値・試験と採点のファイル・`.claude/rules` の paths の検査。
+  - `pre-commit`: `DEV_BYPASS_TOKEN` の値・試験と採点のファイル・使い方のページ（`guide/`）と `docs/` の原本のずれ・`.claude/rules` の paths の検査。
   - コミットメッセージの形は検査しない（`commit-msg` のフックも CI の commitlint も無い。理由は ADR 0009）。
 - node が無いと、理由を出してコミットを止める（検査は必須）。`--no-verify` で検査を飛ばさない。
 - `bin/sync-worktree-env`・`bin/autopilot-worktree`・`.devcontainer/post-create.sh` が、`core.hooksPath` が
