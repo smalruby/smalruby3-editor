@@ -77,6 +77,7 @@ h2{font-size:17px;font-weight:700;margin:24px 0 8px}
 .card-body{padding:.6rem .875rem;flex:1}.card-body p{margin:0 0 4px}
 .card-foot{border-top:1px solid var(--border);padding:4px 6px;display:flex;flex-wrap:wrap;gap:2px}
 .card-foot .btn{min-height:32px}
+.card-foot .lesson .lbl{padding:0 .625rem 4px}
 .info{border:1px solid var(--border);border-radius:.5rem;padding:10px 16px;display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;margin:16px 0}
 .info b{font-weight:700}.info .name{color:var(--action)}
 .pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#E9F1FC;color:var(--action-dark)}
@@ -156,13 +157,14 @@ const renderShortNote = (n) =>
 // up is the path from the page to the editor ("../../" from a school type page, "../../../" from a unit page).
 const unitLesson = (site, u) => (site.lessons || []).find((l) => l.unit === u.name);
 const lessonHref = (lesson, up) => `${up}?lesson=${encodeURIComponent(lesson.course)}`;
-// The text button on the unit card of a school type page (empty for a unit without a course).
+// The text button on the unit card of a school type page (empty for a unit without a course). The note under
+// the button is visible (a title only shows on hover, not on a phone), the same as on the unit page.
 const renderCardLesson = (site, u) => {
     const lesson = unitLesson(site, u);
     return lesson
-        ? `<a class="btn text" href="${esc(lessonHref(lesson, '../../'))}" title="${esc(
-              site.lessonNote,
-          )}">レッスンを開く</a>`
+        ? `<div class="lesson"><a class="btn text" href="${esc(
+              lessonHref(lesson, '../../'),
+          )}">レッスンを開く</a><span class="lbl">${esc(site.lessonNote)}</span></div>`
         : '';
 };
 

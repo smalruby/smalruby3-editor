@@ -662,6 +662,28 @@ describe('standard assignments (assignments/)', () => {
             });
         });
 
+        // タッチではホバーの title が見えないので、ボタンのすぐ下に見える添え書きを出す（#4616）
+        test('the lesson button on the unit card has a visible note for phones', () => {
+            index.units.forEach((u) => {
+                const html = readPage(u.schoolType, 'index.html');
+                const card = html.match(
+                    new RegExp(`<div class="card" data-unit="${u.name}">.*?</div></div>\\n`, 's'),
+                )[0];
+                const lesson = lessonOf(u.name);
+                if (!lesson) {
+                    expect(card).not.toContain(LESSON_NOTE);
+                    return;
+                }
+                expect(card).toMatch(
+                    new RegExp(
+                        `<div class="lesson"><a class="btn text" href="\\.\\./\\.\\./\\?lesson=${lesson.course}"[^>]*>レッスンを開く</a><span class="lbl">${LESSON_NOTE}`,
+                    ),
+                );
+                // 同じ文を 2 度読ませないので、ボタンの title は外す
+                expect(card).not.toMatch(/<a [^>]*\?lesson=[^>]*title=/);
+            });
+        });
+
         // 同じページの中で、同じコースへのリンクの言葉は 1 つ（単元のカードとコースのカードで言葉を変えない・#4615）
         test('the links to the same course on a school type page use the same words', () => {
             SCHOOL_TYPES.forEach((type) => {
