@@ -21,7 +21,12 @@ const PreferenceItem = props => {
     const item = props.item;
 
     return (
-        <MenuItem onClick={props.onClick}>
+        <MenuItem
+            // === Smalruby: Start of menu item analytics ===
+            analyticsId={props.analyticsId}
+            // === Smalruby: End of menu item analytics ===
+            onClick={props.onClick}
+        >
             <div className={styles.option}>
                 <img
                     className={classNames(styles.check, {[styles.selected]: props.isSelected})}
@@ -37,6 +42,9 @@ const PreferenceItem = props => {
 };
 
 PreferenceItem.propTypes = {
+    // === Smalruby: Start of menu item analytics ===
+    analyticsId: PropTypes.string,
+    // === Smalruby: End of menu item analytics ===
     isSelected: PropTypes.bool,
     onClick: PropTypes.func,
     item: PropTypes.shape({
@@ -46,6 +54,14 @@ PreferenceItem.propTypes = {
 };
 
 const PreferenceMenu = ({
+    // === Smalruby: Start of menu item analytics ===
+    // Counted when a value is chosen (not when the submenu opens). The value itself is not sent.
+    analyticsId,
+    // === Smalruby: End of menu item analytics ===
+    // === Smalruby: Start of settings menu order ===
+    // MenuSection puts the divider class on the first item of a section; pass it to the <li>.
+    className,
+    // === Smalruby: End of settings menu order ===
     itemsMap,
     open,
     onChange,
@@ -63,6 +79,9 @@ const PreferenceMenu = ({
     }, [onRequestOpen]);
     return (
         <MenuItem
+            // === Smalruby: Start of settings menu order ===
+            className={className}
+            // === Smalruby: End of settings menu order ===
             expanded={open}
             closeOnClick={false}
         >
@@ -86,6 +105,9 @@ const PreferenceMenu = ({
                 {itemKeys.map(itemKey => (
                     <PreferenceItem
                         key={itemKey}
+                        // === Smalruby: Start of menu item analytics ===
+                        analyticsId={analyticsId}
+                        // === Smalruby: End of menu item analytics ===
                         isSelected={itemKey === selectedItemKey}
                         // eslint-disable-next-line react/jsx-no-bind
                         onClick={() => onChange(itemKey)}
@@ -98,6 +120,12 @@ const PreferenceMenu = ({
 };
 
 PreferenceMenu.propTypes = {
+    // === Smalruby: Start of menu item analytics ===
+    analyticsId: PropTypes.string,
+    // === Smalruby: End of menu item analytics ===
+    // === Smalruby: Start of settings menu order ===
+    className: PropTypes.string,
+    // === Smalruby: End of settings menu order ===
     itemsMap: PropTypes.objectOf(PropTypes.shape({
         icon: PropTypes.string,
         label: intlMessageShape.isRequired

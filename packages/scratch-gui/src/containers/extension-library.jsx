@@ -1,4 +1,7 @@
 import bindAll from 'lodash.bindall';
+// === Smalruby: Start of Japanese tab lock ===
+import {isJapaneseUnusableExtension, markJapaneseUnusable} from '../lib/japanese-tab-lock.js';
+// === Smalruby: End of Japanese tab lock ===
 import PropTypes from 'prop-types';
 import React from 'react';
 import VM from '@smalruby/scratch-vm';
@@ -92,6 +95,10 @@ class ExtensionLibrary extends React.PureComponent {
             if (this.props.vm.extensionManager.isExtensionLoaded(url)) {
                 this.props.onCategorySelected(id);
             } else {
+                // === Smalruby: Start of Japanese tab lock ===
+                // An extension the Japanese cannot write locks the Japanese tab for a while
+                if (isJapaneseUnusableExtension(id)) markJapaneseUnusable();
+                // === Smalruby: End of Japanese tab lock ===
                 this.props.vm.extensionManager.loadExtensionURL(url).then(() => {
                     this.props.onCategorySelected(id);
                 });

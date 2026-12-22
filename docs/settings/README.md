@@ -81,6 +81,7 @@ Smalruby のエディタ全体に影響する**設定**を管理する仕組み�
 | `rubyMode` | Ruby タブの初期モード |
 | `tab` | 初期表示タブ |
 | `no_beforeunload` | beforeunload 無効化（Playwright 用）|
+| `features` | カンマ区切りの機能の旗。`handy` は便利な機能（◀・カメラ・バックパック）をその画面のあいだだけ入にし、localStorage には書かない（[`docs/design-system/textbook-layout.md`](../design-system/textbook-layout.md)）|
 
 ## 関連ドキュメント
 

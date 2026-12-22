@@ -247,6 +247,53 @@ describe('RubyToBlocksConverterHOC', () => {
         });
     });
 
+    // A command of the Ruby tab that the Japanese cannot write keeps the Japanese tab from being pressed
+    // for a while (lib/japanese-tab-lock.js).
+    describe('writes the time the Japanese tab became unusable', () => {
+        const modifiedRuby = { modified: true, target, code: 'x = 3' };
+        const UNUSABLE_AT_KEY = 'smalruby:japaneseUnusableAt';
+        const convertedTo = (blocks) => {
+            const apply = jest.fn(() => Promise.resolve());
+            targetCodeToBlocks.mockResolvedValue({ result: true, errors: [], apply, blocks });
+        };
+        const setX = {
+            a: { opcode: 'motion_setx', shadow: false },
+            b: { opcode: 'math_number', shadow: true },
+        };
+
+        beforeEach(() => {
+            window.localStorage.removeItem(UNUSABLE_AT_KEY);
+        });
+
+        test('after the Ruby with a block the Japanese cannot write was applied', async () => {
+            convertedTo(setX);
+            const { targetCodeToBlocksProp } = renderHOC({ dnclMode: false }, modifiedRuby);
+            const converter = await targetCodeToBlocksProp(null);
+            expect(window.localStorage.getItem(UNUSABLE_AT_KEY)).toBeNull();
+            await converter.apply();
+            expect(Number(window.localStorage.getItem(UNUSABLE_AT_KEY))).toBeGreaterThan(0);
+        });
+
+        test('not when every block can be written in Japanese', async () => {
+            convertedTo({
+                a: { opcode: 'data_setvariableto', shadow: false },
+                b: { opcode: 'text', shadow: true },
+            });
+            const { targetCodeToBlocksProp } = renderHOC({ dnclMode: false }, modifiedRuby);
+            const converter = await targetCodeToBlocksProp(null);
+            await converter.apply();
+            expect(window.localStorage.getItem(UNUSABLE_AT_KEY)).toBeNull();
+        });
+
+        test('not for the Japanese program', async () => {
+            convertedTo(setX);
+            const { targetCodeToBlocksProp } = renderHOC({ dnclMode: true, japaneseEditError: false }, modifiedRuby);
+            const converter = await targetCodeToBlocksProp(null);
+            await converter.apply();
+            expect(window.localStorage.getItem(UNUSABLE_AT_KEY)).toBeNull();
+        });
+    });
+
     // Issue #3068: the green flag, a tab switch, saving and a press of a key or the stage each call
     // the HOC. A call that came while another one was converting (or applying) converted the same
     // Ruby again and applied it twice: the second apply made all the blocks again and stopped the

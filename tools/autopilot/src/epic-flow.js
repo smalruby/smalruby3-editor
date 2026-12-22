@@ -36,14 +36,16 @@ const MAX_MUST_FIX_ROUNDS = 3;
  * - `design`: EPIC そのものの設計（最初の discuss / decompose の承認）。EPIC の子では使わない
  * - `assist`: 人間のサポート・セッションでの共同作業を頼む（結果の `assist`・#3821）。AI のおすすめで
  *   進められる部分は先に進め、残りだけを頼む（その子だけが止まり、EPIC 全体は止めない）
+ * - `behavior`: 指摘への直し・おすすめの案が、利用者から見える振る舞いを変える。入れずに止まり、質問で人間に聞く
+ *   （人間の決め・#4281。利用者が多くなったので、振る舞いは AI の判断で変えない）。その子だけが止まる
  */
-const HITL_KINDS = ['diverge', 'must-exhausted', 'environment', 'design', 'assist'];
+const HITL_KINDS = ['diverge', 'must-exhausted', 'environment', 'design', 'assist', 'behavior'];
 
 /** EPIC の子で 🙋 を出さないフェーズ（設計の承認のあとは AI のおすすめで進める） */
 const EPIC_CHILD_NO_HITL_PHASES = new Set(['triage', 'discuss', 'decompose', 'review']);
 
 /** EPIC の子で 🙋 を出してよい hitlKind */
-const EPIC_CHILD_ALLOWED_HITL = new Set(['diverge', 'must-exhausted', 'environment', 'assist']);
+const EPIC_CHILD_ALLOWED_HITL = new Set(['diverge', 'must-exhausted', 'environment', 'assist', 'behavior']);
 
 /**
  * 決定待ちの種類（結果ファイルの `decisions[].kind`）。
@@ -144,7 +146,8 @@ function mustFixPlan({ mustCount, round = 1, maxFixes = MAX_MUST_FIX_ROUNDS }) {
  *   🙋 なし（address-review が直す）/ `escalate` = Blocked + 🙋（`escalation` を返す）
  * - **address-review の自動の直し**（着手前が In Progress + Addressing Comments）で done →
  *   In Progress + Self-Reviewing + 🙋 なし（もう一度 review）
- * - **checkpoint**（Awaiting Continuation）→ 🙋 なしで続きを自動で再開（反復上限は既存のまま）
+ * - **checkpoint**（Awaiting Continuation）→ 🙋 なしで続きを自動で再開（反復上限は既存のまま）。
+ *   トラッカーのリリース確認（phase=release-check）の checkpoint は、EPIC の流れでなくても同じ（#4353）
  * - **想定外の 🙋**（EPIC の子の triage / discuss / decompose / review で `hitlKind` が許可外）→
  *   🙋 は残す（安全側）が `warnings` に `unexpected-hitl` を足す（daemon が決定待ちに載せる）
  * @param {object} result 検証済み結果
@@ -159,6 +162,12 @@ function resolveRunOutcome(result, ctx = {}) {
         phase: result && result.phase, priorStatus: ctx.priorStatus, priorAiStatus: ctx.priorAiStatus,
     });
     const base = { intents, hitl: hitlDesireFromResult(result), escalation: null, warnings: [], plan: null };
+    // トラッカーのリリース確認の区切り（#4353）: トラッカー自身の base は develop なので EPIC の流れには
+    // 入らないが、リリース確認の AI の回は人間を待たずに進める段なので、🙋 なしで続きを再開する
+    // （反復の上限は checkpoint の後処理のまま）
+    if (result && result.phase === 'release-check' && isCheckpointResult(result)) {
+        return { ...base, plan: 'continue', hitl: false };
+    }
     if (!result || !ctx.epicFlow) return base;
     const set = (pairs) => pairs.map(([field, value]) => ({ field, value }));
     if (result.phase === 'review' && result.signal === 'done' && Number.isInteger(result.mustCount)) {

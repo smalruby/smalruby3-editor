@@ -75,6 +75,8 @@ const PERSONA_QUESTIONS = [
  * そのあとの直しが画面に触れていない観点に worker が書く。確認ページはこの観点の答えを初めから OK で埋める。
  */
 const CARRY_OVER_LINE_RE = /^\s*[-*]\s*引き継ぎ\s*[:：]\s*round\s*(\d{1,3})\s*で\s*OK\b.*$/i;
+/** 人間が「解決済み・次から聞かない」にした観点の引き継ぎの行の終わり（#4564・{@link carryOverLine}） */
+const RESOLVED_CARRY_SUFFIX = '（解決済み・次から聞かない）';
 
 /** 観点の本文の問いの行: `- 問い（先生・操作性・分かる）: <問い>` */
 const PERSONA_LINE_RE = /^\s*[-*]\s*問い[（(]\s*(先生|生徒)\s*・\s*([^）)]+?)\s*[）)]\s*[:：]\s*(.+?)\s*$/;
@@ -96,12 +98,28 @@ const PR_RE = /<!--\s*autopilot-release-pr\s+epic=(\d+)\s+ref=((?:review|review-
 /** 直すことが無かった PR のレビュー・コメント（感想・承認など）を、トラッカーの結果のコメントに残す目印 */
 const PR_SEEN_RE = /<!--\s*autopilot-release-pr-seen\s+refs=([a-z0-9,-]*)\s*-->/g;
 
+/**
+ * AI の回からやり直す指示の目印（#3944）。`from` はやり直しの最初の AI の回の round。書くのは daemon
+ * （`POST /release-check/ai-redo`・{@link planReleaseAiRedo}）。Bot が書いたものだけを読む（{@link roundsOf}）。
+ */
+const AI_REDO_RE = /<!--\s*autopilot-release-ai-redo\s+from=(\d+)\s*-->/;
+
 /** 観点 1 つのメモと全体のコメントの上限（GitHub のコメントの上限より十分小さく） */
 const MAX_RELEASE_NOTE = 2000;
 const MAX_RELEASE_COMMENT = 4000;
 /** 決定待ちの題・選んだ別の案の上限（#2474） */
 const MAX_DECISION_TITLE = 300;
 const MAX_DECISION_ALT = 500;
+/**
+ * 確認ページの答えに入れる「その回に出ていた決定待ちの題」の数の上限（#4569）。次の round で「🆕 新しい」の札を、
+ * 前の回に出ていなかった決定待ちだけに付けるために使う。EPIC の決定待ちはふつう数十なので十分大きく取る。
+ */
+const MAX_SHOWN_DECISIONS = 200;
+/**
+ * その一覧の題の字数の合計の上限（#4569）。結果のコメント（GitHub は 1 件 65536 字まで）に収めるため。
+ * 上限を超えた分は一覧に入れない（次の round で、その決定待ちは今までどおり「新しい」になるだけ）。
+ */
+const MAX_SHOWN_DECISIONS_CHARS = 20000;
 
 /**
  * 決定待ちの答え（確認ページ・#2474）。recommended = 推奨でよい / alternative = 別の案 / comment = コメント。
@@ -112,6 +130,8 @@ const DECISION_CHOICES = ['recommended', 'alternative', 'comment'];
 // ai: autopilot の worker が AI の回（{@link isAiReleaseRound}）で自分で確かめた結果
 const REVIEW_SOURCES = ['monitor', 'page', 'ai'];
 
+/** @param {number} from やり直しの最初の AI の回の round @returns {string} */
+function releaseAiRedoMarker(from) { return `<!-- autopilot-release-ai-redo from=${from} -->`; }
 /** @param {number} round @returns {string} */
 function releaseCheckMarker(round) { return `<!-- autopilot-release-check round=${round} -->`; }
 /** @param {number} round @returns {string} */
@@ -299,8 +319,11 @@ function releaseCheckMode(comments, opts = {}) {
     let round = check;
     if (check === 0) round = 1;
     else if (result >= check) round = check + 1;
+    // AI の回からのやり直し（#3944）: 人間の答えを待っていた round は使わず、やり直しの最初の round の観点をまとめる
+    const start = aiReleaseStartRound(comments);
+    if (start > round) round = start;
     if (opts.pendingPrFeedback > 0) return { mode: 'result', round, prOnly: true };
-    if (check > 0 && round === check && isAiReleaseRound(check, aiReleaseEndRound(comments))) return { mode: 'verify', round };
+    if (check > 0 && round === check && isAiReleaseRound(check, aiReleaseEndRound(comments), start)) return { mode: 'verify', round };
     return { mode: 'collect', round };
 }
 
@@ -394,16 +417,65 @@ function reviewSourceOf(body) {
  */
 function aiReleaseEndRound(comments) {
     const reviews = roundsOf(comments, REVIEW_RE);
-    for (let r = 1; r <= AI_RELEASE_MAX_ROUNDS; r++) {
+    // AI の回からやり直したとき（#3944）は、やり直しの最初の round から数え直す（それより前の結果は見ない）
+    const start = aiReleaseStartRound(comments);
+    const last = aiReleaseLastRound(start);
+    for (let r = start; r <= last; r++) {
         const same = reviews.filter((x) => x.round === r);
         if (!same.length) return null;
         const c = same[same.length - 1].comment;
         if (reviewSourceOf(c.body) !== 'ai') return r - 1;
         const review = parseReleaseReview(c.body);
         const ng = review ? review.results.filter((x) => x && x.verdict === 'ng').length : 0;
-        if (ng === 0 || r === AI_RELEASE_MAX_ROUNDS) return r;
+        if (ng === 0 || r === last) return r;
     }
-    return AI_RELEASE_MAX_ROUNDS;
+    return last;
+}
+
+/**
+ * AI の回からやり直す指示の round（純粋関数・#3944）。Bot が書いた目印のうち、いちばん大きい `from`。無ければ null。
+ * @param {Array<{body?:string, user?:object}>} comments トラッカーの会話コメント
+ * @returns {number|null}
+ */
+function aiReleaseRedoFrom(comments) {
+    const from = maxRound(roundsOf(comments, AI_REDO_RE));
+    return from > 0 ? from : null;
+}
+
+/**
+ * AI の回の最初の round（純粋関数・#3944）。やり直しの指示が無ければ 1。
+ * @param {Array<{body?:string, user?:object}>} comments
+ * @returns {number}
+ */
+function aiReleaseStartRound(comments) { return aiReleaseRedoFrom(comments) || 1; }
+
+/**
+ * AI の回の上限の round（純粋関数・#3944）。最初の round から数えて {@link AI_RELEASE_MAX_ROUNDS} 回まで。
+ * @param {number} [startRound] {@link aiReleaseStartRound}
+ * @returns {number}
+ */
+function aiReleaseLastRound(startRound = 1) {
+    const start = Number.isInteger(startRound) && startRound >= 1 ? startRound : 1;
+    return start + AI_RELEASE_MAX_ROUNDS - 1;
+}
+
+/**
+ * AI の回からやり直す指示の目印を書くか（純粋関数・#3944）。やり直しの最初の round は、いちばん新しい観点の round の次
+ * （人間の答えを待っていた round は使わない。まだ受けていない人間の結果は、先に結果を受けてから次の round へ進む）。
+ * 同じ `from` の目印がもうあれば書かない（押し直しても重ねない）。観点がまだ無い EPIC は、もともと AI の回から始まるので書かない。
+ * いまが AI の回（終わっていない）なら、やり直す要が無いので書かない。
+ * @param {Array<{body?:string, user?:object}>} comments トラッカーの会話コメント
+ * @returns {{action:'post'|'skip', from:(number|null), reason?:string}}
+ */
+function planReleaseAiRedo(comments) {
+    const check = maxRound(roundsOf(comments, CHECK_RE));
+    if (!check) return { action: 'skip', from: null, reason: 'no-check' };
+    const start = aiReleaseStartRound(comments);
+    const end = aiReleaseEndRound(comments);
+    if (check >= start && isAiReleaseRound(check, end, start)) return { action: 'skip', from: start, reason: 'ai-round' };
+    const from = check + 1;
+    if (aiReleaseRedoFrom(comments) === from) return { action: 'skip', from, reason: 'already' };
+    return { action: 'post', from };
 }
 
 /**
@@ -419,19 +491,23 @@ function aiReleaseSummary(comments) {
     const review = c && reviewSourceOf(c.comment.body) === 'ai' ? parseReleaseReview(c.comment.body) : null;
     const remainingNg = review ? review.results.filter((x) => x && x.verdict === 'ng')
         .map((x) => ({ id: String(x.id), note: String(x.note || '') })) : [];
-    return { endRound, reachedLimit: endRound >= AI_RELEASE_MAX_ROUNDS && remainingNg.length > 0, remainingNg };
+    const last = aiReleaseLastRound(aiReleaseStartRound(comments));
+    return { endRound, reachedLimit: endRound >= last && remainingNg.length > 0, remainingNg };
 }
 
 /**
  * autopilot が人間を待たずに確かめる round か（純粋関数・#3911）。AI の回は {@link aiReleaseEndRound} まで。
- * まだ終わっていなければ（null・省略）上限 {@link AI_RELEASE_MAX_ROUNDS} まで。
+ * まだ終わっていなければ（null・省略）上限（最初の round から {@link AI_RELEASE_MAX_ROUNDS} 回）まで。
+ * AI の回からやり直したとき（#3944）は、やり直しの最初の round（{@link aiReleaseStartRound}）から。
  * @param {number} round
  * @param {number|null} [endRound] {@link aiReleaseEndRound}
+ * @param {number} [startRound] {@link aiReleaseStartRound}
  * @returns {boolean}
  */
-function isAiReleaseRound(round, endRound = null) {
-    const last = Number.isInteger(endRound) ? endRound : AI_RELEASE_MAX_ROUNDS;
-    return Number.isInteger(round) && round >= 1 && round <= last;
+function isAiReleaseRound(round, endRound = null, startRound = 1) {
+    const start = Number.isInteger(startRound) && startRound >= 1 ? startRound : 1;
+    const last = Number.isInteger(endRound) ? endRound : aiReleaseLastRound(start);
+    return Number.isInteger(round) && round >= start && round <= last;
 }
 
 /**
@@ -439,11 +515,14 @@ function isAiReleaseRound(round, endRound = null) {
  * （AI の回は全部を確かめ直してよい）。
  * @param {*} round
  * @param {number|null} [endRound] {@link aiReleaseEndRound}
+ * @param {number} [startRound] {@link aiReleaseStartRound}
  * @returns {boolean}
  */
-function isHumanReleaseRound(round, endRound = null) {
-    const last = Number.isInteger(endRound) ? endRound : AI_RELEASE_MAX_ROUNDS;
-    return Number.isInteger(round) && round >= 1 && round > last;
+function isHumanReleaseRound(round, endRound = null, startRound = 1) {
+    const start = Number.isInteger(startRound) && startRound >= 1 ? startRound : 1;
+    const last = Number.isInteger(endRound) ? endRound : aiReleaseLastRound(start);
+    // やり直しのあと（#3944）は、やり直しの AI の回が終わった次の round から。やり直す前の人間の回は数えない
+    return Number.isInteger(round) && round >= 1 && round > last && round >= start;
 }
 
 /**
@@ -451,7 +530,20 @@ function isHumanReleaseRound(round, endRound = null) {
  * @param {number} fromRound 人間が OK と答えた round
  * @returns {string}
  */
-function carryOverLine(fromRound) { return `- 引き継ぎ: round ${fromRound} で OK`; }
+function carryOverLine(fromRound, opts = {}) {
+    return `- 引き継ぎ: round ${fromRound} で OK${opts && opts.resolved ? RESOLVED_CARRY_SUFFIX : ''}`;
+}
+
+/**
+ * 引き継ぎの行が、人間が「解決済み・次から聞かない」にした観点か（純粋関数・#4564）。
+ * worker は、前の round で人間が解決済みにした観点（{@link previousHumanAnswers} の `resolved`）に
+ * `carryOverLine(R, {resolved:true})` を書く。確認ページはこの観点を「引き継ぎ・解決済み」の欄に畳む。
+ * @param {string} body 観点の本文（行 1 つでもよい）
+ * @returns {boolean}
+ */
+function isResolvedCarryOver(body) {
+    return String(body || '').split('\n').some((line) => CARRY_OVER_LINE_RE.test(line) && line.includes(RESOLVED_CARRY_SUFFIX));
+}
 
 /**
  * 観点の本文の引き継ぎの行を読む（純粋関数・#3888）。無ければ null。
@@ -472,10 +564,11 @@ function parseCarryOver(body) {
  * @param {number|null} fromRound {@link parseCarryOver}
  * @param {number|null} round いまの観点の round
  * @param {number|null} [endRound] {@link aiReleaseEndRound}
+ * @param {number} [startRound] {@link aiReleaseStartRound}（やり直す前の人間の回の OK は、AI が確かめ直したので引き継がない・#3944）
  * @returns {boolean}
  */
-function isValidCarryOver(fromRound, round, endRound = null) {
-    return isHumanReleaseRound(round, endRound) && isHumanReleaseRound(fromRound, endRound) && fromRound < round;
+function isValidCarryOver(fromRound, round, endRound = null, startRound = 1) {
+    return isHumanReleaseRound(round, endRound, startRound) && isHumanReleaseRound(fromRound, endRound, startRound) && fromRound < round;
 }
 
 /**
@@ -572,7 +665,7 @@ function releasePreviewUrl(body) {
 }
 
 /** プレビューが無い理由（epic-pr.js の previewStatus の state のうち ready でないもの・#3599） */
-const VERIFY_BLOCKED_STATES = ['conflict', 'failed', 'no-ci', 'building', 'missing', 'no-pr'];
+const VERIFY_BLOCKED_STATES = ['conflict', 'failed', 'no-ci', 'building', 'missing', 'no-pr', 'stale'];
 /** @param {string} state @returns {string} 知らない state は `missing` にまとめる（目印の形を崩さない） */
 function verifyBlockedState(state) { return VERIFY_BLOCKED_STATES.includes(state) ? state : 'missing'; }
 /**
@@ -601,6 +694,10 @@ function verifyBlockedNextSteps(state, { syncPr, base, waitedMinutes }) {
                 'topic → develop の PR の競合が消え、プレビューができたら、このトラッカーの 🙋 を外す。'];
     case 'failed':
         return ['topic → develop の PR の CI（preview-deploy）が落ちた理由を見て、直すか流し直す。',
+            'プレビューができたら、このトラッカーの 🙋 を外す。'];
+    case 'stale':
+        return ['topic → develop の PR の head の commit でプレビューが作られていません（CI がプレビューを飛ばしました）。',
+            'topic に空の commit を push するか、Actions の CI/CD を topic のブランチで Run workflow（preview_only）する。',
             'プレビューができたら、このトラッカーの 🙋 を外す。'];
     case 'no-ci':
     case 'no-pr':
@@ -675,7 +772,8 @@ function releasePreviewLine(status, url, base = 'develop') {
  * @param {Array<{id:(number|string), body?:string, user?:object}>} comments トラッカーの会話コメント
  * @returns {{check:({round:number, id:(number|string|null), body:string,
  *   points:Array<{id:string, title:string, body:string, carriedFrom:(number|null)}>, previewUrl:(string|null)}|null),
- *   reviewed:boolean, aiEndRound?:(number|null)}} aiEndRound は {@link aiReleaseEndRound}（観点のコメントがあるときだけ）
+ *   reviewed:boolean, aiEndRound?:(number|null), aiStartRound?:number}} aiEndRound は {@link aiReleaseEndRound}、
+ *   aiStartRound は {@link aiReleaseStartRound}（どちらも観点のコメントがあるときだけ）
  */
 function releaseCheckView(comments) {
     const checks = roundsOf(comments, CHECK_RE);
@@ -685,27 +783,30 @@ function releaseCheckView(comments) {
     const body = String(c.body || '');
     const reviewed = roundsOf(comments, REVIEW_RE).some((x) => x.round === round);
     const endRound = aiReleaseEndRound(comments);
+    const startRound = aiReleaseStartRound(comments);
     // 引き継いだ観点（#3888）は、モニターの「確認の結果を書く」でも初めから OK にできるよう、正しい引き継ぎだけを carriedFrom に読む
     const points = parseReleaseCheckPoints(body).map((pt) => {
         const from = parseCarryOver(pt.body);
-        return { ...pt, carriedFrom: isValidCarryOver(from, round, endRound) ? from : null };
+        return { ...pt, carriedFrom: isValidCarryOver(from, round, endRound, startRound) ? from : null };
     });
     return {
         check: { round, id: c.id == null ? null : c.id, body, points, previewUrl: releasePreviewUrl(body) },
-        reviewed, aiEndRound: endRound,
+        reviewed, aiEndRound: endRound, aiStartRound: startRound,
     };
 }
 
 /**
  * `POST /release-check/review` の body（と確認ページの答え・#2474）を検証する（純粋関数）。
  * body: `{issue, round, results:[{id:'R1', verdict:'ok'|'ng', note?, aspects?:{function|safety|usability: 'ok'|'ng'|'na'}}], comment?,
- *   decisions?:[{id:'D1', title?, choice:'recommended'|'alternative'|'comment', alternative?, note?}], source?}`。
+ *   decisions?:[{id:'D1', title?, choice:'recommended'|'alternative'|'comment', alternative?, note?}], shownDecisions?:string[], source?}`。
+ * `shownDecisions` はその回の確認ページに出ていた決定待ちの題（答えていないものも・#4569）。無ければ結果に `shownDecisions` を入れない。
  * 観点の結果・決定待ちの答え・全体のコメントのどれかは要る。別の案は案かメモ、コメントはメモが要る。
  * 確認ページの答えは閲覧者が書いた信用できない値なので、モニターと同じここで形を確かめてから使う。
  * @param {object} body
  * @returns {{ok:boolean, error?:string, issue?:number, round?:number,
  *   results?:Array<{id:string, verdict:'ok'|'ng', note:string, aspects?:object}>, comment?:string,
- *   decisions?:Array<{id:string, title:string, choice:string, alternative:string, note:string}>, source?:string}}
+ *   decisions?:Array<{id:string, title:string, choice:string, alternative:string, note:string}>, shownDecisions?:string[],
+ *   source?:string}}
  */
 function normalizeReleaseReviewBody(body) {
     if (!body || typeof body !== 'object') return { ok: false, error: 'body must be an object' };
@@ -728,17 +829,57 @@ function normalizeReleaseReviewBody(body) {
         // 2 回目からの確認ページは、観点ごとに 3 つの観点（機能性・安全性・操作性）でも判定する（#3418）
         const aspects = normalizeAspects(r.aspects, r.verdict);
         if (aspects.error) return { ok: false, error: aspects.error };
-        results.push(aspects.value ? { id: r.id, verdict: r.verdict, note, aspects: aspects.value } : { id: r.id, verdict: r.verdict, note });
+        // 人間が「解決済み・次から聞かない」にした観点（#4564）。OK の観点だけに付けられる
+        if (r.resolved != null && typeof r.resolved !== 'boolean') return { ok: false, error: 'results[].resolved must be a boolean' };
+        if (r.resolved && r.verdict !== 'ok') return { ok: false, error: 'results[].resolved needs verdict ok' };
+        const out = aspects.value ? { id: r.id, verdict: r.verdict, note, aspects: aspects.value } : { id: r.id, verdict: r.verdict, note };
+        if (r.resolved) out.resolved = true;
+        results.push(out);
     }
     if (body.comment != null && typeof body.comment !== 'string') return { ok: false, error: 'comment must be a string' };
     const comment = String(body.comment || '').replace(/\r\n?/g, '\n').trim();
     if (comment.length > MAX_RELEASE_COMMENT) return { ok: false, error: `comment is too long (max ${MAX_RELEASE_COMMENT})` };
     const d = normalizeDecisionAnswers(body.decisions);
     if (d.error) return { ok: false, error: d.error };
+    const shown = normalizeShownDecisions(body.shownDecisions);
+    if (shown.error) return { ok: false, error: shown.error };
     const source = body.source == null ? 'monitor' : body.source;
     if (!REVIEW_SOURCES.includes(source)) return { ok: false, error: `source must be one of ${REVIEW_SOURCES.join('|')}` };
     if (!results.length && !comment && !d.list.length) return { ok: false, error: 'results, decisions or comment required' };
-    return { ok: true, issue, round, results, comment, decisions: d.list, source };
+    const out = { ok: true, issue, round, results, comment, decisions: d.list, source };
+    if (shown.list) out.shownDecisions = shown.list;
+    return out;
+}
+
+/** 決定待ちの題を比べる形にする（空白の違いを同じに見る・#4564 / #4569） */
+function normalizeDecisionTitle(t) {
+    return String(t || '').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * その回の確認ページに出ていた決定待ちの題の一覧を検証する（内部用・#4569）。無ければ null（古い答え・モニターの答え。
+ * 次の round は今までどおり「答えの無いもの = 新しい」で扱う）。空白をそろえ、空と重なりを除く。
+ * 一覧は「🆕 新しい」の札にだけ使う付けたしなので、長さでは答えを断らない（決定待ちの題には上限が無く、長い題が 1 つあるだけで
+ * 人間の答え全体が書かれなくなるため）。長すぎる題・数や字数の上限を超えた分は一覧に入れない（その決定待ちは次の round で
+ * 今までどおり「新しい」になるだけ）。型が違うもの（ページの外で作った値）だけを断る。
+ * @param {*} list
+ * @returns {{list:(string[]|null), error?:string}}
+ */
+function normalizeShownDecisions(list) {
+    if (list == null) return { list: null };
+    if (!Array.isArray(list)) return { list: null, error: 'shownDecisions must be an array' };
+    const out = [];
+    let chars = 0;
+    for (const t of list) {
+        if (typeof t !== 'string') return { list: null, error: 'shownDecisions[] must be a string' };
+        if (out.length >= MAX_SHOWN_DECISIONS) continue;
+        const title = normalizeDecisionTitle(t);
+        if (!title || title.length > MAX_DECISION_TITLE || out.includes(title)) continue;
+        if (chars + title.length > MAX_SHOWN_DECISIONS_CHARS) continue;
+        chars += title.length;
+        out.push(title);
+    }
+    return { list: out };
 }
 
 /** 文字列の項目を整える（内部用）。型が違えば null */
@@ -783,16 +924,19 @@ function encodeData(obj) {
 /**
  * 確認の結果のコメント（daemon が Bot で書く・純粋関数）。人間向けの本文と、機械向けのデータを両方持つ。
  * 決定待ちの答え（#2474）はデータに入れ、無いときは今までと同じ形にする（古いコメントと同じに読める）。
- * @param {{round:number, results:object[], comment:string, login?:(string|null), decisions?:object[], source?:string}} p
+ * @param {{round:number, results:object[], comment:string, login?:(string|null), decisions?:object[], source?:string,
+ *   shownDecisions?:(string[]|null)}} p
  * @returns {string}
  */
-function renderReleaseReviewComment({ round, results, comment, login, decisions, source }) {
+function renderReleaseReviewComment({ round, results, comment, login, decisions, source, shownDecisions }) {
     const who = login ? '`@' + String(login).replace(/^@/, '') + '`' : '人間';
     const ng = (results || []).filter((r) => r.verdict === 'ng').length;
     const ok = (results || []).length - ng;
     const ds = decisions || [];
     const data = { round, results: results || [], comment: comment || '' };
     if (ds.length) data.decisions = ds;
+    // その回の確認ページに出ていた決定待ちの題（#4569）。人間向けの本文には出さない（次の round の「🆕 新しい」の札にだけ使う）
+    if (Array.isArray(shownDecisions)) data.shownDecisions = shownDecisions;
     if (source === 'page' || source === 'ai') data.source = source;
     const from = source === 'page' ? '📄 確認ページから' : source === 'ai' ? '🤖' : '🖥️ モニターから';
     const lines = [
@@ -807,7 +951,8 @@ function renderReleaseReviewComment({ round, results, comment, login, decisions,
     for (const r of results || []) {
         const mark = { ok: '✅', ng: '❌', na: '—' };
         const as = r.aspects ? PERSONA_ASPECTS.filter((a) => r.aspects[a.key]).map((a) => `${a.label} ${mark[r.aspects[a.key]] || ''}`) : [];
-        lines.push(`- **${r.id}**: ${r.verdict === 'ng' ? '❌ NG' : '✅ OK'}${as.length ? `（${as.join('・')}）` : ''}`);
+        lines.push(`- **${r.id}**: ${r.verdict === 'ng' ? '❌ NG' : '✅ OK'}${as.length ? `（${as.join('・')}）` : ''}`
+            + (r.resolved ? ' 🗂 解決済み（次から聞かない）' : ''));
         if (r.note) for (const l of r.note.split('\n')) lines.push(`  > ${l}`);
     }
     if (ds.length) {
@@ -829,7 +974,8 @@ function renderReleaseReviewComment({ round, results, comment, login, decisions,
 /**
  * 確認の結果のコメントを読み戻す（純粋関数）。{@link renderReleaseReviewComment} の逆。
  * @param {string} body
- * @returns {{round:number, results:object[], comment:string, decisions?:object[], source?:string}|null} decisions は答えが
+ * @returns {{round:number, results:object[], comment:string, decisions?:object[], source?:string, shownDecisions?:string[]}|null}
+ *   shownDecisions は一覧を書いた答えのときだけ（#4569）。decisions は答えが
  *   あったときだけ。source は確認ページ（`page`）か AI の回（`ai`）のときだけ
  */
 function parseReleaseReview(body) {
@@ -841,11 +987,104 @@ function parseReleaseReview(body) {
         const d = JSON.parse(dm[1]);
         const out = { round: Number(rm[1]), results: Array.isArray(d.results) ? d.results : [], comment: String(d.comment || '') };
         if (Array.isArray(d.decisions) && d.decisions.length) out.decisions = d.decisions;
+        if (Array.isArray(d.shownDecisions)) out.shownDecisions = d.shownDecisions.filter((t) => typeof t === 'string');
         if (d.source === 'page' || d.source === 'ai') out.source = d.source;
         return out;
     } catch (e) {
         return null;
     }
+}
+
+/**
+ * 前の人間の回の答え（純粋関数・#4564）。いまの round より前の人間の回（{@link isHumanReleaseRound}）の、人間の結果
+ * （モニター・確認ページ。AI の回の結果は入れない）を round の順に読む。同じ round に結果が 2 つあれば新しいほう。
+ * - `decisions`: 決定待ちの番号ごとの、いちばん新しい答え（確認ページの初めの値にする・{@link draftReleasePageData}）
+ * - `points`: 観点ごとの答え（題はその round の観点のコメントから）。worker は観点の本文を書く前に、`note` で決まった小問を読む
+ * - `shownDecisions`: いちばん新しい人間の回の確認ページに出ていた決定待ちの題（#4569。答えていないものも入る）。
+ *   一覧の無い答え（古い答え・モニター）なら null。確認ページの「🆕 新しい」の札は、ここに無い題だけに付ける
+ * - `resolved`: 人間が「解決済み・次から聞かない」にした観点（観点の題ごとに、いちばん新しい人間の答えで決める。
+ *   あとの round で解決済みを外したものは入れない）。次の round では {@link carryOverLine} の `resolved` で引き継ぐ
+ * @param {Array<object>} comments トラッカーの会話コメント
+ * @param {number} round いまの round
+ * @returns {{rounds:number[], lastRound:(number|null),
+ *   points:Array<{round:number, id:string, title:string, verdict:string, note:string, resolved:boolean}>,
+ *   decisions:Object<string, {round:number, title:string, choice:string, alternative:string, note:string}>,
+ *   resolved:Array<{round:number, id:string, title:string, note:string}>, shownDecisions:(string[]|null)}}
+ */
+function previousHumanAnswers(comments, round) {
+    const endRound = aiReleaseEndRound(comments);
+    const startRound = aiReleaseStartRound(comments);
+    const checks = roundsOf(comments, CHECK_RE);
+    const byRound = new Map();
+    for (const x of roundsOf(comments, REVIEW_RE)) {
+        if (!(x.round < round) || !isHumanReleaseRound(x.round, endRound, startRound)) continue;
+        if (reviewSourceOf(x.comment.body) === 'ai') continue;
+        const review = parseReleaseReview(x.comment.body);
+        if (review) byRound.set(x.round, review);
+    }
+    const rounds = [...byRound.keys()].sort((a, b) => a - b);
+    const lastRound = rounds.length ? rounds[rounds.length - 1] : null;
+    // いちばん新しい人間の回の確認ページに出ていた決定待ちの題（#4569）。一覧の無い答え（古い答え・モニター）なら null
+    const lastShown = lastRound != null ? byRound.get(lastRound).shownDecisions : null;
+    const shownDecisions = Array.isArray(lastShown) ? [...new Set(lastShown.map(normalizeDecisionTitle).filter(Boolean))] : null;
+    const out = { rounds, lastRound, points: [], decisions: {}, resolved: [], shownDecisions };
+    for (const r of rounds) {
+        const review = byRound.get(r);
+        const c = checks.filter((x) => x.round === r).pop();
+        const titles = new Map(c ? parseReleaseCheckPoints(c.comment.body).map((p) => [p.id, p.title]) : []);
+        for (const x of review.results) {
+            if (!x || typeof x.id !== 'string') continue;
+            const p = { round: r, id: x.id, title: titles.get(x.id) || '', verdict: String(x.verdict || ''), note: String(x.note || ''),
+                resolved: x.resolved === true && x.verdict === 'ok' };
+            out.points.push(p);
+        }
+        for (const d of review.decisions || []) {
+            if (!d || typeof d.id !== 'string' || !/^D\d+$/.test(d.id) || !DECISION_CHOICES.includes(d.choice)) continue;
+            out.decisions[d.id] = { round: r, title: String(d.title || ''), choice: d.choice,
+                alternative: String(d.alternative || ''), note: String(d.note || '') };
+        }
+    }
+    // 解決済みは、観点ごと（題で見る。題が無ければ番号）にいちばん新しい人間の答えで決める。
+    // あとの round で人間が「解決済み」を外したら、前の round の解決済みを残さない
+    const latest = new Map();
+    for (const p of out.points) latest.set(p.title ? `t:${p.title.replace(/\s+/g, ' ').trim()}` : `r${p.round}:${p.id}`, p);
+    for (const p of latest.values()) if (p.resolved) out.resolved.push({ round: p.round, id: p.id, title: p.title, note: p.note });
+    out.resolved.sort((a, b) => a.round - b.round || Number(a.id.slice(1)) - Number(b.id.slice(1)));
+    return out;
+}
+
+/** 観点の本文で人間に判断を求める言い方（{@link carryOverProblems}） */
+const ASK_AGAIN_RE = /(決めて|選んで|答えて)(ください|ほしい)|人間の判断\s*[:：]/;
+
+/**
+ * 観点のコメントを書く前の検査（純粋関数・#4564）。前の人間の回で決まったことを、次の round で聞き直していないかを見る。
+ * - `resolvedNotCarried`: 人間が「解決済み・次から聞かない」にした観点（題が同じもの）に、引き継ぎの行が無い
+ * - `reaskedDecisions`: 前の人間の回で答えた決定待ち（D<n>）を、引き継いでいない観点の行で、判断を求める言い方で聞いている
+ * worker は観点のコメントを書く前にこれで確かめ、どちらも空になるまで直す（決まったことは `- 決まったこと:` の行で短く書く）。
+ * @param {Array<{id:string, title:string, body:string}>} points {@link parseReleaseCheckPoints} の結果
+ * @param {({resolved?:object[], decisions?:object}|null)} prev {@link previousHumanAnswers}
+ * @returns {{resolvedNotCarried:Array<{id:string, title:string, round:number}>,
+ *   reaskedDecisions:Array<{id:string, decision:string, round:number}>}}
+ */
+function carryOverProblems(points, prev) {
+    const out = { resolvedNotCarried: [], reaskedDecisions: [] };
+    if (!prev) return out;
+    const norm = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+    const resolved = new Map((prev.resolved || []).map((r) => [norm(r.title), r]));
+    for (const p of points || []) {
+        const carried = parseCarryOver(p.body) != null;
+        const r = resolved.get(norm(p.title));
+        if (r && norm(p.title) && !carried) out.resolvedNotCarried.push({ id: p.id, title: p.title, round: r.round });
+        if (carried) continue;
+        for (const line of String(p.body || '').split('\n')) {
+            if (!ASK_AGAIN_RE.test(line)) continue;
+            for (const m of line.matchAll(/\bD(\d+)\b/g)) {
+                const a = prev.decisions && prev.decisions[`D${m[1]}`];
+                if (a) out.reaskedDecisions.push({ id: p.id, decision: `D${m[1]}`, round: a.round });
+            }
+        }
+    }
+    return out;
 }
 
 /**
@@ -1102,10 +1341,20 @@ module.exports = {
     PERSONA_QUESTIONS,
     isPersonaRound,
     isAiReleaseRound,
+    AI_REDO_RE,
+    releaseAiRedoMarker,
+    aiReleaseRedoFrom,
+    aiReleaseStartRound,
+    aiReleaseLastRound,
+    planReleaseAiRedo,
     isHumanReleaseRound,
     aiReleaseEndRound,
     aiReleaseSummary,
     carryOverLine,
+    isResolvedCarryOver,
+    RESOLVED_CARRY_SUFFIX,
+    previousHumanAnswers,
+    carryOverProblems,
     parseCarryOver,
     isValidCarryOver,
     CARRY_OVER_LINE_RE,
@@ -1121,6 +1370,10 @@ module.exports = {
     AFTER_RELEASE_LABEL,
     MAX_RELEASE_NOTE,
     MAX_RELEASE_COMMENT,
+    MAX_DECISION_TITLE,
+    MAX_SHOWN_DECISIONS,
+    MAX_SHOWN_DECISIONS_CHARS,
+    normalizeDecisionTitle,
     DECISION_CHOICES,
     releaseCheckMarker,
     releaseReviewMarker,
