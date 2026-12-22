@@ -156,7 +156,7 @@ const renderCardLesson = (site, u) => {
     return lesson
         ? `<a class="btn text" href="${esc(lessonHref(lesson, '../../'))}" title="${esc(
               site.lessonNote,
-          )}">レッスンを試す</a>`
+          )}">レッスンを開く</a>`
         : '';
 };
 
