@@ -711,3 +711,11 @@ test('確かめ直し: 確かめ直しを待つ Issue と次の日をタスク�
     ]);
     assert.deepEqual(LT.tasksResponse(ctx.cfg, ctx.state).rechecks, waiting);
 });
+
+test('確かめ直し: Kind=Task の Issue は確かめず、Status も書かない（#4642）', async () => {
+    const ctx = recheckSetup({ outcome: 'ready' });
+    ctx.state.itemsCache.items[0].kind = 'Task';
+    await LT.applyDueTasks(ctx.cfg, ctx.state, log, ctx.deps);
+    assert.ok(!ctx.calls.some((c) => c[0] === 'runPhase'));
+    assert.ok(!ctx.io.some((x) => x[0] === 'comment' || x[0] === 'intents'));
+});

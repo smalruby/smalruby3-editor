@@ -2650,10 +2650,10 @@ async function delegateIssue(issue, btn, key, extra) {
     err: (m) => '#' + issue + ' を任せられませんでした: ' + m });
   refresh();
 }
-// 行の ⋯ の「AI に始めてもらう」を出すか（#3167）: Backlog の Issue（EPIC・相談中・🧭 でない）で、AI が作業していない。
+// 行の ⋯ の「AI に始めてもらう」を出すか（#3167）: Backlog の Issue（EPIC・Task・相談中・🧭 でない）で、AI が作業していない。
 // daemon の planDelegate の start と同じ条件（🙋 付きは確かめを付けて送る）
 function canStartBacklog(it, running) {
-  return Boolean(it) && it.status === 'Backlog' && it.kind !== 'EPIC' && it.aiStatus !== 'Discussing' && !it.tracker
+  return Boolean(it) && it.status === 'Backlog' && it.kind !== 'EPIC' && it.kind !== 'Task' && it.aiStatus !== 'Discussing' && !it.tracker
     && (it.labels || []).indexOf('🧭 tracking') < 0 && (running || []).indexOf(it.issue) < 0;
 }
 // 「AI に始めてもらう」（#3167）: Status を Sprint Backlog へ動かして AI に渡す（POST /delegate）。

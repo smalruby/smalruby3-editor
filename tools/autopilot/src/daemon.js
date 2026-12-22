@@ -86,6 +86,7 @@ const {
     selectHitlAfterWaitItems,
     selectStaleWaitingItems,
     isTrackerItem,
+    isTaskItem,
     needsPrLinkSticky,
     renderPrLinkSticky,
     PR_LINK_MARKER,
@@ -2536,7 +2537,7 @@ async function applyDodHandoffs(items, cfg, state, log, deps = {}) {
     const getIssueBody = deps.getIssueBody || project.getIssueBody;
     const postIssueComment = deps.postIssueComment || project.postIssueComment;
     for (const item of items) {
-        if (!item || isTrackerItem(item) || item.status !== 'DoD') continue;
+        if (!item || isTrackerItem(item) || isTaskItem(item) || item.status !== 'DoD') continue;
         if (state.running.has(item.issue)) continue; // live phase が所有中は触らない
         try {
             const pr = await findPrForIssue(cfg.repo, item.issue, readTok);
@@ -3498,7 +3499,7 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         for (const it of boardItems) {
             const extra = enrichment[it.issue] || { subIssues: { total: 0, completed: 0, percent: 0 }, prs: [] };
             // close リンクに PR が出ない（非デフォルト base 宛て等）item は head ブランチで補完
-            if (!extra.prs.length && PR_SYNC_STATUSES.has(it.status) && !isTrackerItem(it)) {
+            if (!extra.prs.length && PR_SYNC_STATUSES.has(it.status) && !isTrackerItem(it) && !isTaskItem(it)) {
                 try { extra.prs = await listHeadPrs(cfg.repo, it.issue, token); }
                 catch (e) { log(`#${it.issue}: board head pr lookup failed: ${e.message}`); }
             }
@@ -4152,6 +4153,11 @@ function startHttp(cfg, state, log, hooks = {}) {
             const phase = url.searchParams.get('phase');
             if (!issue || !PHASE_BY_COMMAND[phase]) return send(400, { error: 'issue and valid phase required' });
             if (state.running.has(issue)) return send(409, { error: 'already running', issue, notNow: true });
+            // Kind=Task はどのフェーズの対象でもない（#4642）。割り込みは phaseForItem を通らないので、ここで断る。
+            // tick の一覧を先に見る（俯瞰ボードは、モニターが読まれていないあいだ古いまま・起動の直後は無い）
+            const findIn = (list) => (Array.isArray(list) ? list.find((x) => x && x.issue === issue) : null);
+            const target = findIn(state.itemsCache && state.itemsCache.items) || findIn(state.board && state.board.items);
+            if (isTaskItem(target)) return send(409, { error: 'Kind=Task is not handled by issue phases', issue });
             dispatch({ issue, phase }, cfg, state, log);
             log(`injected #${issue} (${phase})`);
             return send(202, { injected: issue, phase });

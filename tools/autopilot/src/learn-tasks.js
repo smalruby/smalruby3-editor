@@ -21,7 +21,7 @@ const { promisify } = require('util');
 
 const project = require('./project');
 const { readResultFile } = require('./contract');
-const { sanitizeForSurface, HITL_LABEL, AUTOPILOT_LABEL, ownsItem, issueTrustPlan, issueTrustLogins } = require('./phases');
+const { sanitizeForSurface, HITL_LABEL, AUTOPILOT_LABEL, ownsItem, isTaskItem, issueTrustPlan, issueTrustLogins } = require('./phases');
 const { isArtifactUrl } = require('./current-status');
 const L = require('./learnings');
 const T = require('./tasks');
@@ -868,8 +868,9 @@ async function runRecheck(def, cfg, state, log, deps = {}) {
     if (!s.recheckFailures) s.recheckFailures = new Map();
     const items = (state.itemsCache && state.itemsCache.items) || [];
     if (!items.length) return { signal: 'done', summary: 'Project の一覧がまだ無いので、次の回に確かめる' };
+    // Kind=Task は autopilot が進める Issue ではないので、確かめ直しで Status を動かさない（#4642）
     const byIssue = new Map(items
-        .filter((it) => it && R.RECHECK_STATUSES.includes(it.status) && ownsItem(it, cfg.assignee))
+        .filter((it) => it && !isTaskItem(it) && R.RECHECK_STATUSES.includes(it.status) && ownsItem(it, cfg.assignee))
         .map((it) => [it.issue, it]));
     // 確かめ直しを待つ Issue と次の日（モニターのタスクの欄に出す・#4299）。タスクの記録に残す
     if (!byIssue.size) return { signal: 'done', summary: R.recheckSummary([]), record: { recheckWaiting: [] } };

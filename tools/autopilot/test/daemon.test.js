@@ -1002,14 +1002,17 @@ test('applyDodHandoffs: idempotent — existing handoff comment is not reposted'
     assert.equal(deps.calls.posted.length, 0);
 });
 
-test('applyDodHandoffs: skips non-DoD, EPIC, no-PR, and running items', async () => {
+test('applyDodHandoffs: skips non-DoD, EPIC, Task, no-PR, and running items', async () => {
     const items = [
         { issue: 1, status: 'Review', kind: 'Issue' }, // not DoD
         { issue: 2, status: 'DoD', kind: 'EPIC' }, // EPIC
         { issue: 3, status: 'DoD', kind: 'Issue' }, // no PR
         { issue: 4, status: 'DoD', kind: 'Issue' }, // running
+        { issue: 5, status: 'DoD', kind: 'Task' }, // Kind=Task（#4642）
     ];
-    const deps = makeDodDeps({ prByIssue: { 4: { number: 404, branch: 'b' } }, issueBody: { 4: '## DoD\n- [ ] y' } });
+    const pr = { number: 404, branch: 'b' };
+    const body = '## DoD\n- [ ] y';
+    const deps = makeDodDeps({ prByIssue: { 4: pr, 5: pr }, issueBody: { 4: body, 5: body } });
     const state = { running: new Map([[4, { phase: 'address-review' }]]) };
     await applyDodHandoffs(items, makeCfg(), state, () => {}, deps);
     assert.equal(deps.calls.posted.length, 0);
@@ -3679,4 +3682,34 @@ test('startHttp: POST /failures/dismiss・/failures/clear で失敗の一覧を�
 test('boardResponse: actionLog が無ければ actions は空（#2873）', () => {
     const b = boardResponse({ concurrency: 1 }, { running: new Map() });
     assert.deepStrictEqual(b.actions, { failures: [], jobs: [] });
+});
+
+test('startHttp POST /inject: Kind=Task の Issue はフェーズを起こさずに 409 で断る（#4642）', async () => {
+    const cfg = { ...makeCfg(), port: 0, assignee: null, concurrency: 1, now: () => 1 };
+    const state = { paused: false, running: new Map(), board: { items: [{ issue: 9, kind: 'Task', status: 'Sprint Backlog' }] } };
+    const { server, port } = await startTestHttp(cfg, state);
+    try {
+        const { status, body } = await httpRequestJson(port, 'POST', '/inject?issue=9&phase=implement');
+        assert.strictEqual(status, 409);
+        assert.match(body.error, /Kind=Task/);
+        assert.strictEqual(state.running.size, 0);
+    } finally {
+        await new Promise((r) => server.close(r));
+    }
+});
+
+test('startHttp POST /inject: 俯瞰ボードがまだ無い・古いときも、tick の一覧で Kind=Task を見て断る（#4642）', async () => {
+    const task = { issue: 9, kind: 'Task', status: 'Sprint Backlog' };
+    for (const board of [null, { items: [{ ...task, kind: 'Issue' }] }]) {
+        const cfg = { ...makeCfg(), port: 0, assignee: null, concurrency: 1, now: () => 1 };
+        const state = { paused: false, running: new Map(), board, itemsCache: { items: [task], at: 1 } };
+        const { server, port } = await startTestHttp(cfg, state);
+        try {
+            const { status } = await httpRequestJson(port, 'POST', '/inject?issue=9&phase=implement');
+            assert.strictEqual(status, 409);
+            assert.strictEqual(state.running.size, 0);
+        } finally {
+            await new Promise((r) => server.close(r));
+        }
+    }
 });

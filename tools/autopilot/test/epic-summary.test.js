@@ -224,3 +224,8 @@ test('priorityList: 継いだ優先度でも並べる（#3550）', () => {
     ];
     assert.deepEqual(priorityList(items).map((p) => p.issue), [2, 1]);
 });
+
+test('priorityList: Kind=Task は autopilot が着手しないので、進める順に出さない（#4642）', () => {
+    const items = [{ issue: 1, title: 'a', kind: 'Issue', status: 'Sprint Backlog' }, { issue: 2, title: 'b', kind: 'Task', status: 'Sprint Backlog' }];
+    assert.deepStrictEqual(priorityList(items).map((x) => x.issue), [1]);
+});

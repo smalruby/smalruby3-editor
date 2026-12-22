@@ -27,8 +27,18 @@ const {
     TRACKING_LABEL,
     keepSprintBacklogIntents,
     checkpointEscalationAction,
+    isActionable,
+    isGateItem,
+    isTrackerItem,
+    selectPrSyncCandidates,
+    selectHitlActivityTargets,
+    needsDodHandoff,
+    humanWaitReason,
+    planDelegate,
 } = require('../src/phases');
-const { resolveRunOutcome } = require('../src/epic-flow');
+const { resolveRunOutcome, selectAutoMergeCandidates, selectHumanReleases } = require('../src/epic-flow');
+const { selectTopicConflictWatch } = require('../src/epic-pr');
+const { selectReleaseCheckEntries } = require('../src/release-check');
 
 /**
  * In Progress のとき dispatch のみが設定する実作業系 AI Status（#995）。これらに HITL が
@@ -52,6 +62,9 @@ const AI_STATUSES = [
 
 const KINDS = ['Issue', 'EPIC'];
 
+/** Kind の全値 + 空（未設定）。Task（タスクの Issue・#4642）はどのフェーズの対象でもない */
+const ALL_KINDS = [...KINDS, null, 'Task'];
+
 /**
  * 「人間が Status を動かす（またはキューに乗せる）ことが正当な出口」の状態。
  * ここに載る状態は autopilot が自発的に触らないことが仕様（ドキュメント表 #5/#19/#20）。
@@ -59,6 +72,8 @@ const KINDS = ['Issue', 'EPIC'];
  *   ここに載せてはならない — ゲートは解除で必ず動く必要がある（不変条件 I2/I3）。
  */
 function isHumanDrivenResting(item) {
+    // Kind=Task（#4642・表の #25）: autopilot はどの Status でも触らない。出口は人間（閉じる・Status / Kind を変える）
+    if (item.kind === 'Task') return true;
     const status = item.status || 'New Item';
     // 終端・保留は人間のみが動かす
     if (TERMINAL_STATUSES.has(status) || status === 'Icebox') return true;
@@ -98,7 +113,7 @@ test('I1: 全状態に出口がある（固着状態が存在しない）', () =
     const stuck = [];
     for (const status of STATUSES) {
         for (const aiStatus of AI_STATUSES) {
-            for (const kind of KINDS) {
+            for (const kind of ALL_KINDS) {
                 for (const hitl of [false, true]) {
                     const item = {
                         issue: 1, status, aiStatus, kind, hitlLabel: hitl, labels: [], assignees: [],
@@ -616,4 +631,97 @@ test('#20 確かめ直し: 戻し先は出口のある状態。開いた PR が�
     assert.equal(hitl.addPrHitl, 9); // PR にも付ける（片面だけだと OR の解除で人間を待たずに動き出す）
     assert.equal(phaseForItem(waiting, { pr: 9, hitlSignals: { issueLabel: true, prLabel: true } }), null);
     assert.equal(phaseForItem({ ...waiting, hitlLabel: false }, { pr: 9, hitlSignals: { issueLabel: false, prLabel: false } }), 'address-review');
+});
+
+/** Status × AI Status × 🙋 × 🧭 の全組み合わせの item（#4642） */
+function allItemsOf(kind) {
+    const out = [];
+    for (const status of STATUSES) {
+        for (const aiStatus of AI_STATUSES) {
+            for (const hitlLabel of [false, true]) {
+                for (const labels of [[], [TRACKING_LABEL]]) {
+                    out.push({ issue: 1, itemId: 'I1', status, aiStatus, kind, hitlLabel, labels, assignees: [] });
+                }
+            }
+        }
+    }
+    return out;
+}
+
+/** phaseForItem に渡しうる付帯情報（ゲートの解除・モニターの解除・PR・区切りの続き・自動マージ） */
+const ALL_CTXS = [
+    {},
+    { pr: 100 },
+    { monitorReleased: true },
+    { monitorReleased: true, pr: 100 },
+    { hitlSignals: { issueLabel: true, prLabel: false }, pr: 100 },
+    { hitlSignals: { issueLabel: false, prLabel: false }, pr: 100, autoMerge: true },
+    { continuation: { phase: 'implement' } },
+];
+
+test('#25: Kind=Task はどの Status・AI Status・🙋・🧭・解除の合図でもフェーズに回らない（#4642）', () => {
+    for (const item of allItemsOf('Task')) {
+        for (const ctx of ALL_CTXS) {
+            const label = JSON.stringify({ ...item, ctx });
+            assert.equal(phaseForItem(item, ctx), null, label);
+            assert.equal(isActionable(item, { ctx }), false, label);
+            assert.deepEqual(selectActionable([item], { limit: Infinity, contexts: { 1: ctx } }), [], label);
+        }
+    }
+});
+
+test('#25: Kind=Task は、フェーズを通らない経路（stalled 復帰・stuck・ゲート・自動マージ・リリース確認など）でも選ばれない（#4642）', () => {
+    for (const item of allItemsOf('Task')) {
+        const label = JSON.stringify(item);
+        const board = { ...item, hitl: item.hitlLabel, tracker: isTrackerItem(item), subIssues: { total: 1, completed: 1 } };
+        const ctx = { 1: { pr: 100, autoMerge: true, monitorReleased: true } };
+        assert.deepEqual(selectStalledInFlightItems([item], new Set()), [], label);
+        assert.equal(isStuckCandidate(item), false, label);
+        assert.equal(isGateItem(item), false, label);
+        assert.equal(isTrackerItem(item), false, label);
+        assert.deepEqual(selectMergeCandidates([item]), [], label);
+        assert.deepEqual(mergeProgressionIntents(item, true), [], label);
+        assert.deepEqual(selectPrSyncCandidates([item]), [], label);
+        assert.deepEqual(selectHitlActivityTargets([board]), [], label);
+        assert.equal(needsDodHandoff(item, { hasPr: true }), false, label);
+        assert.deepEqual(selectAutoMergeCandidates([item], new Set(), ctx), [], label);
+        assert.deepEqual(selectHumanReleases([item], ctx), [], label);
+        assert.deepEqual(selectTopicConflictWatch([board], { now: 0 }), [], label);
+        assert.deepEqual(selectReleaseCheckEntries([board]), [], label);
+        const p = planDelegate(item, { confirmHumanWork: true });
+        assert.equal(p.ok, false, label);
+        assert.equal(p.code, 'task', label);
+    }
+});
+
+test('#25: Kind=Task の出口は人間。閉じれば closed 整合で Close、Kind を Issue に直せばふつうの Issue に戻る（#4642）', () => {
+    for (const item of allItemsOf('Task')) {
+        if (TERMINAL_STATUSES.has(item.status)) continue;
+        assert.equal(selectClosedToReconcile([item], new Set([1])).length, 1, JSON.stringify(item));
+    }
+    const task = { issue: 1, status: 'Sprint Backlog', aiStatus: null, kind: 'Task', hitlLabel: false, labels: [] };
+    assert.equal(phaseForItem({ ...task, kind: 'Issue' }), 'implement');
+    // 🙋 付きは「人間の作業」。ゴーサイン・レビュー待ちなど、🙋 を外せば AI が進む理由にしない
+    for (const item of allItemsOf('Task')) {
+        if (TERMINAL_STATUSES.has(item.status) || item.status === 'Icebox') continue;
+        assert.equal(humanWaitReason(item), item.hitlLabel ? 'hand' : null, JSON.stringify(item));
+    }
+});
+
+test('Kind が空の item は Kind=Issue と同じに動く（Task を外しても変わらない・#4642）', () => {
+    const empty = allItemsOf(null);
+    allItemsOf('Issue').forEach((issue, i) => {
+        for (const ctx of ALL_CTXS) assert.equal(phaseForItem(empty[i], ctx), phaseForItem(issue, ctx), JSON.stringify({ ...issue, ctx }));
+        assert.equal(isStuckCandidate(empty[i]), isStuckCandidate(issue));
+        assert.equal(isGateItem(empty[i]), isGateItem(issue));
+        assert.equal(selectMergeCandidates([empty[i]]).length, selectMergeCandidates([issue]).length);
+        assert.equal(selectStalledInFlightItems([empty[i]], new Set()).length, selectStalledInFlightItems([issue], new Set()).length);
+    });
+});
+
+test('#25: Kind=Task も、⏳ / 🚀 after-release のあいだは依存待ち（人間の作業に数えない・#4642）', () => {
+    for (const label of ['⏳ waiting', '🚀 after-release']) {
+        const item = { issue: 1, status: 'Backlog', aiStatus: null, kind: 'Task', hitlLabel: true, labels: [label] };
+        assert.equal(humanWaitReason(item), 'waiting', label);
+    }
 });
