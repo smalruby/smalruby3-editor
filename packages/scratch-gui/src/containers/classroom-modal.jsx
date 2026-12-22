@@ -75,7 +75,7 @@ import {
     joinErrorTitle as formatJoinErrorTitle,
     logSessionCleared,
     switchSeatErrorTitle,
-    switchSeatLookupError,
+    studentLookupError,
     translateStudentError,
     urlJoinKeptError,
     switchSeatNoJoinCodeError,
@@ -413,7 +413,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 return true;
             } catch (err) {
                 if (options && options.fromForm) track(GA.JOIN_CODE, { result: joinCodeResult(err) });
-                showError(translateStudentError(intl, err, 'join'), joinErrorTitle());
+                showError(studentLookupError(intl, err), joinErrorTitle());
                 return false;
             } finally {
                 setIsLoading(false);
@@ -1360,7 +1360,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             try {
                 data = await classroomAPI.lookupClassroom(joinCode);
             } catch (err) {
-                showError(switchSeatLookupError(intl, err), switchSeatTitle());
+                showError(studentLookupError(intl, err), switchSeatTitle());
                 return;
             }
             let seatFreed = true;
@@ -1436,7 +1436,9 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             setIsLoading(false);
         }
         if (leaveSessionToken !== sessionTokenRef.current) return;
-        if (lookupError && !isJoinCodeRejectedError(lookupError)) {
+        // The lookup needs no session, so a 401 / 410 from it is the server's problem too, not an
+        // answer about the code (#4631): stay as for a 5xx, not leave as for an unknown code.
+        if (lookupError && (isSessionDeadError(lookupError) || !isJoinCodeRejectedError(lookupError))) {
             // The server was not reached, or could not answer (5xx, 429 out of retries): that says
             // nothing about the URL's code, and the leave would not reach the server either, so
             // the seat would stay taken (#3936). Stay in the class the student is in: back to its
@@ -1445,11 +1447,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             // Says that the student stays in the assignment they are in (#4145).
             setPhase('student-status');
             showError(
-                urlJoinKeptError(
-                    intl,
-                    translateStudentError(intl, lookupError, 'join'),
-                    classroomState.assignmentName || null,
-                ),
+                urlJoinKeptError(intl, studentLookupError(intl, lookupError), classroomState.assignmentName || null),
                 joinErrorTitle(),
             );
             return;
@@ -1480,7 +1478,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         });
         dispatch(clearClassroomSession());
         if (lookupError) {
-            showError(translateStudentError(intl, lookupError, 'join'), joinErrorTitle());
+            showError(studentLookupError(intl, lookupError), joinErrorTitle());
         } else {
             showSeatSelection(code, data);
         }

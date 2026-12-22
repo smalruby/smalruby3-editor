@@ -374,15 +374,16 @@ const isJoinCodeRejectedError = (err) => {
 const isSessionDeadError = (err) => !!err && typeof err === 'object' && (err.status === 401 || err.status === 410);
 
 /**
- * The error of the lookup when 「出席番号がちがう」 switches seats (#4367). The lookup needs no
- * session, so a 401 / 410 from it says nothing about the session, which stays: say the server had
- * a problem instead of「the session has expired」 or the server's English sentence. The other
+ * The error of a join-code lookup on the student screens: the join form, a `?classcode=` URL and
+ * 「出席番号がちがう」 switching seats (#4367, #4631). The lookup needs no session, so a 401 / 410
+ * from it says nothing about the session: say the server had a problem instead of「the session has
+ * expired」 or the server's English sentence (the server does not answer the lookup so). The other
  * failures keep the sentences of joining (an assignment that has ended, an unknown join code).
  * @param {object} intl - react-intl intl object
  * @param {*} err - Error thrown by the lookup
  * @returns {string} Localized error message
  */
-const switchSeatLookupError = (intl, err) =>
+const studentLookupError = (intl, err) =>
     isSessionDeadError(err)
         ? intl.formatMessage(serverErrorMessages.internalError)
         : translateStudentError(intl, err, 'join');
@@ -407,7 +408,7 @@ export {
     isSessionDeadError,
     logSessionCleared,
     isJoinCodeRejectedError,
-    switchSeatLookupError,
+    studentLookupError,
     joinErrorTitle,
     switchSeatErrorTitle,
     switchSeatNoJoinCodeError,

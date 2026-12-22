@@ -459,3 +459,89 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
         });
     });
 });
+
+// 照会（lookup）はセッションを使わないので、照会の 401・410 はセッションについて何も言わない (#4631)。
+// サーバーは照会でこれを返さないが、返ったときに「セッションが無効」や英語の文を出さず、
+// 「出席番号がちがう」の取り直しの照会 (#4367) と同じく、サーバーの問題の一般の文を出す。
+describe('ClassroomModal: 参加の道の照会が 401・410 のとき (#4631)', () => {
+    const SERVER_PROBLEM = 'Something went wrong on the server. Please wait a moment and try again.';
+    const deadAnswers = [
+        ['401', () => Object.assign(new Error('Invalid or expired session'), { status: 401 })],
+        ['410', () => Object.assign(new Error('You were removed from this classroom'), { status: 410 })],
+    ];
+
+    beforeEach(() => {
+        mockProps = null;
+        mockClasscode = null;
+        mockLookupClassroom.mockReset();
+        mockJoinClassroom.mockReset();
+        mockVerifySession.mockReset();
+        mockLeaveClassroom.mockReset();
+        mockSwitchClassroom.mockReset();
+        mockListClassAssignments.mockReset();
+        mockListClassAssignments.mockResolvedValue({ assignments: [] });
+        mockVerifySession.mockResolvedValue({ valid: true, hasAssignment: false, submission: null });
+        mockLeaveClassroom.mockResolvedValue({});
+        window.localStorage.clear();
+        clearPendingKickRequest();
+    });
+
+    const expectNoSessionWords = (store) => {
+        expect(mockProps.error).not.toMatch(/session/i);
+        expect(mockProps.error).not.toContain('You were removed');
+        // セッション切れの知らせ（アラート）も出さない。
+        expect(store.getActions().filter((a) => a.type === 'scratch-gui/alerts/SHOW_ALERT')).toEqual([]);
+    };
+
+    test.each(deadAnswers)(
+        '参加コードの入力: 照会が %s なら、参加できなかったとサーバーの問題の文を出す',
+        async (_l, makeError) => {
+            mockLookupClassroom.mockRejectedValue(makeError());
+            const store = renderModal({});
+            await flush();
+            await act(async () => {
+                await mockProps.onJoinWithCode('abc123');
+            });
+
+            expect(mockProps.errorTitle).toBe('Could not join');
+            expect(mockProps.error).toBe(SERVER_PROBLEM);
+            expectNoSessionWords(store);
+        },
+    );
+
+    test.each(deadAnswers)('?classcode=（セッションなし）: 照会が %s なら、同じ文を出す', async (_l, makeError) => {
+        mockClasscode = 'xxxxxx';
+        mockLookupClassroom.mockRejectedValue(makeError());
+        const store = renderModal({});
+        await flush();
+        await flush();
+
+        expect(mockProps.errorTitle).toBe('Could not join');
+        expect(mockProps.error).toBe(SERVER_PROBLEM);
+        expectNoSessionWords(store);
+    });
+
+    describe.each(deadAnswers)('?classcode=（セッションあり）: 照会が %s', (_l, makeError) => {
+        test.each([
+            ['課題を移ったセッション', MOVED_SESSION],
+            ['参加コードで入ったセッション', { ...MOVED_SESSION, joinCode: 'bbbbbb' }],
+        ])('%s: 5xx と同じく席を空けずセッションを残し、いまの課題のままの文を出す', async (_s, session) => {
+            mockClasscode = 'xxxxxx';
+            mockLookupClassroom.mockRejectedValue(makeError());
+            const store = renderModal(session);
+            await flush();
+            await flush();
+
+            expect(mockLeaveClassroom).not.toHaveBeenCalled();
+            const types = store.getActions().map((a) => a.type);
+            expect(types).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
+            expect(types).not.toContain('scratch-gui/classroom/SET_SESSION');
+            expect(mockProps.phase).toBe('student-status');
+            expect(mockProps.errorTitle).toBe('Could not join');
+            expect(mockProps.error).toBe(
+                `You are still in the current assignment (課題B). The assignment of the link could not be opened. ${SERVER_PROBLEM}`,
+            );
+            expectNoSessionWords(store);
+        });
+    });
+});
