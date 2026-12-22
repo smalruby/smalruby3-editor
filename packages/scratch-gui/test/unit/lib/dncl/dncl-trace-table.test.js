@@ -135,6 +135,35 @@ describe('dnclTraceTable', () => {
         ]);
     });
 
+    // `a = 1, b = 2` is one line of several statements (#4551): one row, as the line is one step.
+    test('a program without a loop has one row for the statements of one line', () => {
+        const records = [
+            set(1, 'a', 1),
+            { ...set(1, 'b', 2), blockId: 'b1-2' },
+            set(2, 'x', 10),
+            print(3, '13'),
+            { ...set(3, 'a', 5), blockId: 'b3-2' },
+        ];
+        const table = dnclTraceTable(records, { lineText: () => '' });
+        expect(table.rows.map((r) => r.label.text)).toEqual(['(01)', '(02)', '(03)']);
+        expect(texts(table)).toEqual([
+            ['(01)', '1', '2', '', ''],
+            ['(02)', '1', '2', '10', ''],
+            ['(03)', '5', '2', '10', '13'],
+        ]);
+        const a = table.columns.find((c) => c.name === 'a').key;
+        expect(table.rows[0].cells[a]).toMatchObject({ changed: true, line: 1, from: '' });
+        expect(table.rows[2].cells[a]).toMatchObject({ changed: true, line: 3, from: '1' });
+        expect(table.rows[2].cells.output).toMatchObject({ text: '13', line: 3 });
+    });
+
+    test('a line that runs again later has a row of its own each time', () => {
+        // A function of one line, called twice: (02) runs, then (05) calls it again.
+        const records = [set(2, 'a', 1), set(5, 'b', 1), set(2, 'a', 2)];
+        const table = dnclTraceTable(records, { lineText: () => '' });
+        expect(table.rows.map((r) => r.label.text)).toEqual(['(02)', '(05)', '(02)']);
+    });
+
     test('nested loops have a row each time the inner loop goes round, numbered outer-inner', () => {
         // (01) i を 1 から 2 まで … 繰り返す:
         // (02) ｜ j を 1 から 2 まで … 繰り返す:
@@ -192,5 +221,27 @@ describe('formatTraceValue', () => {
         expect(formatTraceValue(0)).toBe('0');
         expect(formatTraceValue('')).toBe('');
         expect(formatTraceValue(undefined)).toBe('');
+    });
+});
+
+describe('dnclTraceTable: the Japanese names of the columns', () => {
+    test('a list and a variable recorded with their Scratch names get the names of the Japanese program', () => {
+        const records = [set(1, '_array_Data_', [3, 7, 2]), set(2, '_var_A_', 0), set(3, 'kosu', 1), print(4, '1')];
+        const table = dnclTraceTable(records, { lineText });
+        expect(table.columns.map((c) => c.name)).toEqual([null, 'Data', 'A', 'kosu', null]);
+        expect(table.columns[1].key).toBe('var:t:_array_Data_');
+    });
+});
+
+describe('dnclTraceTable: a value set again to the same value', () => {
+    test('shows the value the line set, in bold, in the row of that line', () => {
+        // The VM records `a ← 1` and `b ← 2` even when a and b were already 1 and 2 (a run again).
+        const records = [rec(1, { changes: [change('a', 1, 1)] }), rec(2, { changes: [change('b', 2, 2)] })];
+        const table = dnclTraceTable(records, { lineText: () => '' });
+        expect(texts(table)).toEqual([
+            ['(01)', '1', '', ''],
+            ['(02)', '1', '2', ''],
+        ]);
+        expect(changed(table)).toEqual([['var:t:a'], ['var:t:b']]);
     });
 });

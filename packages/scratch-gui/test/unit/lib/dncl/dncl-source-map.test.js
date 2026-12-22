@@ -154,7 +154,9 @@ describe('DnclSourceMap', () => {
             const { ruby, sourceMap } = dnclToRuby(dncl);
 
             expect(sourceMap.rubyLineToDnclLine(rubyLineOf(ruby, 'while'))).toBe(1);
-            expect(sourceMap.rubyLineToDnclLine(rubyLineOf(ruby, '+= 1'))).toBe(3);
+            // The step is written on the header line, and runs as it (the trace counts it there).
+            expect(sourceMap.rubyLineToDnclLine(rubyLineOf(ruby, '+= 1'))).toBe(1);
+            expect(sourceMap.rubyLineToDnclLine(rubyLineOf(ruby, 'end'))).toBe(3);
             expect(sourceMap.rubyLineToDnclLine(rubyLineOf(ruby, 'cc = 1'))).toBe(4);
             expect(sourceMap.dnclLineToRubyLine(4)).toBe(rubyLineOf(ruby, 'cc = 1'));
         });
@@ -304,6 +306,49 @@ describe('DnclSourceMap', () => {
             const bare = new DnclSourceMap([1], 1);
             expect(bare.isOfRuby('@a = 1')).toBe(false);
             expect(bare.jaLines).toBeNull();
+        });
+    });
+    // Running writes the program again from the blocks: `a = 1, b = 2` becomes 2 lines (#4551). The
+    // blocks keep the lines of the Ruby that was run, so the map of the Japanese shown is put on them.
+    describe('forRuby', () => {
+        test('the map of the Japanese written again, for the Ruby that was run', () => {
+            const run = dnclToRuby('a = 1, b = 2\nx = 【外部からの入力】\n表示する(a + b + x)');
+            const shown = dnclToRuby('a = 1\nb = 2\nx = 【外部からの入力】\n表示する(a + b + x)').sourceMap;
+            const map = shown.forRuby(run.ruby);
+            expect(map.isOfRuby(run.ruby)).toBe(true);
+            expect(map.jaLines).toEqual(['a = 1', 'b = 2', 'x = 【外部からの入力】', '表示する(a + b + x)']);
+            expect([1, 2, 3, 4].map((line) => map.rubyLineToDnclLine(line))).toEqual([1, 2, 3, 4]);
+            expect(run.sourceMap.rubyLineToDnclLine(2)).toBe(1);
+        });
+
+        test('the lines of another Ruby are matched by their text', () => {
+            const shown = dnclToRuby('a = 1\nb = 2\n表示する(a + b)').sourceMap;
+            // The Ruby that was run has a line more at the top, and a line the Japanese no longer has.
+            const ruby = ['@c = 0', '@a = 1', '@z = 9', '@b = 2', 'console.puts(@a + @b)'].join('\n');
+            const map = shown.forRuby(ruby);
+            expect(map.isOfRuby(ruby)).toBe(true);
+            expect([1, 2, 3, 4, 5].map((line) => map.rubyLineToDnclLine(line))).toEqual([1, 1, 1, 2, 3]);
+        });
+
+        test('the lines of a long program are matched in their order', () => {
+            // 2100 × 2100 lines are past the pairs `matchLines` compares: a line that is the same at
+            // the same place keeps its Japanese line, and a changed line takes the line above.
+            const lines = Array.from({ length: 2100 }, (_, i) => `@l${i} = ${i}`);
+            const long = new DnclSourceMap(
+                lines.map((_, i) => i + 1),
+                lines.length,
+                { ruby: lines.join('\n') },
+            );
+            const ruby = lines.map((line, i) => (i === 1000 ? '@other = 0' : line)).join('\n');
+            const map = long.forRuby(ruby);
+            expect(map.isOfRuby(ruby)).toBe(true);
+            expect([1, 1000, 1001, 1002, 2100].map((line) => map.rubyLineToDnclLine(line))).toEqual([
+                1, 1000, 1000, 1002, 2100,
+            ]);
+        });
+
+        test('a map without the Ruby it was made from has none for another Ruby', () => {
+            expect(new DnclSourceMap([1], 1).forRuby('@a = 1')).toBeNull();
         });
     });
 });

@@ -13,6 +13,9 @@
 //
 // Columns: the label (回 / 行), the variables (the loop variables first, then in the order they
 // first changed), the conditions of the `もし` in a loop (真 / 偽), and what was shown (表示).
+// A variable column has the name the Japanese program writes (`Data`, `A`): the VM records the
+// Scratch names (`_array_Data_`, `_var_A_`), and the table to predict is compared by that name.
+import { japaneseName } from './ja-notation-table';
 
 /** The most rows of a table: a long run is cut, and the table says so. */
 const DEFAULT_MAX_ROWS = 500;
@@ -76,7 +79,7 @@ const dnclTraceTable = (records, { lineText, targetId = null, maxRows = DEFAULT_
     const variables = new Map();
     const addVariable = (change) => {
         const key = variableKey(change);
-        if (!variables.has(key)) variables.set(key, { key, kind: 'variable', name: change.name });
+        if (!variables.has(key)) variables.set(key, { key, kind: 'variable', name: japaneseName(change.name) });
     };
     for (const r of own) {
         if (!r.loop && loopLines.has(r.jaLine)) (r.changes || []).forEach(addVariable);
@@ -106,10 +109,16 @@ const dnclTraceTable = (records, { lineText, targetId = null, maxRows = DEFAULT_
     const emit = (row) => {
         if (rows.length >= maxRows) {
             truncated = true;
-            return;
+            return null;
         }
-        rows.push({ ...row, values: new Map(state) });
+        const emitted = { ...row, values: new Map(state) };
+        rows.push(emitted);
+        return emitted;
     };
+    // The table without a loop: the row of the line that ran last, and that line.
+    let lineRow = null;
+    let lastLine = null;
+    let lineBlocks = new Set();
     // What decided a value in a row: the line of its last change, and the value before the row.
     const applyChange = (row, change, line = null) => {
         const key = variableKey(change);
@@ -156,14 +165,31 @@ const dnclTraceTable = (records, { lineText, targetId = null, maxRows = DEFAULT_
             continue;
         }
         if (mode === 'line') {
+            // The statements of one line (`a ← 1, b ← 2`) are one row: the blocks of the line that
+            // ran one after another. The line run again (a function called twice, a block of the line
+            // that runs again) is a new row.
+            const sameLine = lineRow !== null && r.jaLine && lastLine === r.jaLine && !lineBlocks.has(r.blockId);
+            if (!sameLine) lineBlocks = new Set();
+            lineBlocks.add(r.blockId);
+            lastLine = r.jaLine || null;
             const outputs = PRINT_OPCODES.has(r.opcode) ? [formatTraceValue(r.inputs && r.inputs.TEXT)] : [];
-            if ((r.changes || []).length === 0 && outputs.length === 0) continue;
+            if ((r.changes || []).length === 0 && outputs.length === 0) {
+                if (!sameLine) lineRow = null;
+                continue;
+            }
+            if (sameLine) {
+                for (const change of r.changes || []) applyChange(lineRow, change, r.jaLine);
+                lineRow.values = new Map(state);
+                lineRow.outputs.push(...outputs);
+                if (outputs.length > 0) lineRow.outputLine = r.jaLine;
+                continue;
+            }
             const row = newRow({ kind: 'line', text: r.jaLine ? lineLabel(r.jaLine) : '' });
             row.line = r.jaLine || null;
-            for (const change of r.changes) applyChange(row, change, r.jaLine || null);
+            for (const change of r.changes || []) applyChange(row, change, r.jaLine || null);
             row.outputs = outputs;
             if (outputs.length > 0) row.outputLine = r.jaLine || null;
-            emit(row);
+            lineRow = emit(row);
             continue;
         }
         if (loopLines.has(r.jaLine)) {

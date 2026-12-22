@@ -29,6 +29,35 @@ const LOOP_OPCODES = new Set([
     'control_forever',
 ]);
 
+/**
+ * The blocks that set a variable (field VARIABLE) or change a list (field LIST): what they set is a
+ * change of their line even when the value stays the same (`a ← 0` run again when `a` is 0), so
+ * the trace shows the value the line set.
+ */
+const SETTING_OPCODES = new Set([
+    'data_setvariableto',
+    'data_changevariableby',
+    'data_addtolist',
+    'data_deleteoflist',
+    'data_deletealloflist',
+    'data_insertatlist',
+    'data_replaceitemoflist',
+]);
+
+/**
+ * The ids of the variables and lists a block sets.
+ * @param {string} opcode - The opcode of the block.
+ * @param {object} args - The argument object of the block function.
+ * @returns {Array<string>} The ids (empty for a block that sets none).
+ */
+const idsSetBy = (opcode, args) => {
+    if (!SETTING_OPCODES.has(opcode) || !args || typeof args !== 'object') return [];
+    return ['VARIABLE', 'LIST']
+        .map((name) => args[name])
+        .filter((field) => field && typeof field === 'object' && typeof field.id === 'string')
+        .map((field) => field.id);
+};
+
 const isPlain = (value) => ['string', 'number', 'boolean'].includes(typeof value);
 
 /**
@@ -248,7 +277,7 @@ class ExecutionTrace {
      *     the block of a record (`records`), told the block that runs next
      *     (`{blockId, again}`: `again` when a loop runs its check again). Waits when left out.
      * @param {function(object)} [options.onPause] - Told the record of the block a thread
-     *     waits after (`{blockId, step}` only after the limit of the records).
+     *     waits after (`{blockId, step, loop}` only after the limit of the records).
      */
     startStepping({ shouldPause = null, onPause = null } = {}) {
         this._stepping = { shouldPause, onPause };
@@ -389,10 +418,11 @@ class ExecutionTrace {
                 inputs: plainInputs(args),
                 branch,
                 loop,
+                setIds: idsSetBy(opcode, args),
             });
             // A block that returned a promise is not done yet: it does not wait.
             if (!(result && typeof result.then === 'function')) {
-                trace._pauseAfter(record || { blockId, step: trace._records.length }, thread, blockId);
+                trace._pauseAfter(record || { blockId, step: trace._records.length, loop }, thread, blockId);
             }
             return result;
         };
@@ -412,7 +442,7 @@ class ExecutionTrace {
         return Boolean(cached && cached._argValues === args);
     }
 
-    _record({ blockId, opcode, target, topBlockId, inputs, branch, loop }) {
+    _record({ blockId, opcode, target, topBlockId, inputs, branch, loop, setIds: ids = [] }) {
         // The trace must not stop the program.
         try {
             // A loop counts the times it went into its branch, not the last check that left it.
@@ -423,7 +453,7 @@ class ExecutionTrace {
                 this._truncated = true;
                 return null;
             }
-            const changes = this._changes(target);
+            const changes = this._changes(target, ids);
             const record = {
                 step: this._records.length,
                 blockId,
@@ -443,8 +473,9 @@ class ExecutionTrace {
         }
     }
 
-    // A block changes the variables of its own target and of the stage.
-    _changes(target) {
+    // A block changes the variables of its own target and of the stage. The variables and lists
+    // it set (`setIds`) are changes even when their values stay the same.
+    _changes(target, ids = []) {
         const changes = [];
         const stage = this.runtime.getTargetForStage ? this.runtime.getTargetForStage() : null;
         const targets = [target, stage].filter((t, i, all) => t && all.indexOf(t) === i);
@@ -460,7 +491,7 @@ class ExecutionTrace {
                 if (variable.type === 'broadcast_msg') continue;
                 const had = snapshot.has(id);
                 const previous = snapshot.get(id);
-                if (had && sameValue(previous, variable.value)) continue;
+                if (had && sameValue(previous, variable.value) && !ids.includes(id)) continue;
                 const value = copyValue(variable.value);
                 snapshot.set(id, value);
                 changes.push({

@@ -97,7 +97,8 @@ class DnclRunCounts {
      * @param {function(): ?object} options.getEditor - The Monaco editor.
      * @param {function(): boolean} options.isActive - Whether the Japanese tab shows the program.
      * @param {function(?object)} [options.onTraceChange] - Told the trace table of the run
-     *     (`{table, stale, truncated}`, see `dnclTraceTable`), or null when there is none.
+     *     (`{table, stale, truncated, running}`, see `dnclTraceTable`; `running` while the
+     *     program goes on or waits after a line), or null when there is none.
      * @param {function(?object)} [options.onStepChange] - Told where a run stepped one line at a
      *     time stopped (`{line, count}`: the line that ran and the number of the step), or null
      *     when it does not wait.
@@ -119,6 +120,9 @@ class DnclRunCounts {
         this._trace = null;
         this._traceRecords = -1;
         this._traceShape = null;
+        // Whether the program of the run goes on (it runs, or waits after a line): the table then
+        // tells of the run so far, not of the run that ended.
+        this._running = false;
         this._pick = null;
         this._pickEditor = null;
         this._shown = false;
@@ -139,15 +143,18 @@ class DnclRunCounts {
         this._style = null;
         this._lastRefresh = 0;
         this._handleStep = this._handleStep.bind(this);
+        this._handleRunStart = this._handleRunStart.bind(this);
         this._handleRunStop = this._handleRunStop.bind(this);
         this._handleStopAll = this._handleStopAll.bind(this);
         vm.runtime.on('BEFORE_STEP', this._handleStep);
+        vm.runtime.on('PROJECT_RUN_START', this._handleRunStart);
         vm.runtime.on('PROJECT_RUN_STOP', this._handleRunStop);
         vm.runtime.on('PROJECT_STOP_ALL', this._handleStopAll);
     }
 
     dispose() {
         this.vm.runtime.removeListener('BEFORE_STEP', this._handleStep);
+        this.vm.runtime.removeListener('PROJECT_RUN_START', this._handleRunStart);
         this.vm.runtime.removeListener('PROJECT_RUN_STOP', this._handleRunStop);
         this.vm.runtime.removeListener('PROJECT_STOP_ALL', this._handleStopAll);
         this.stopRecording();
@@ -260,12 +267,14 @@ class DnclRunCounts {
         this._run = {
             lineOf: jaLineOf,
             programLines: this._programLines(blocks, jaLineOf),
+            loopBlockIds: this._loopBlockIds(blocks),
             targetId: target ? target.id : null,
         };
         this._stale = false;
         this._suspended = false;
         this._suspendedText = null;
         this._frozen = false;
+        this._running = true;
         this._traceRecords = -1;
         this._traceShape = null;
         this.highlightLine(null);
@@ -340,6 +349,7 @@ class DnclRunCounts {
         this._suspended = false;
         this._suspendedText = null;
         this._frozen = false;
+        this._running = false;
         this._badges = [];
         this._draw();
         this.highlightLine(null);
@@ -414,7 +424,7 @@ class DnclRunCounts {
         if (!this._run || this._stale || this._frozen) return;
         this._lastRefresh = Date.now();
         const trace = ExecutionTrace.of(this.vm.runtime);
-        const byLine = runCountsByLine(trace.counts, this._run.lineOf);
+        const byLine = runCountsByLine(trace.counts, this._run.lineOf, this._run.loopBlockIds);
         const badges = runCountBadges(byLine, this._run.programLines);
         this._refreshTrace(trace);
         if (
@@ -443,10 +453,17 @@ class DnclRunCounts {
         // table was cut): telling it again would draw all its rows every REFRESH_MS. Only the last
         // row (the time round going on now) changes; the rows before it stay as they were.
         const rows = table.rows;
-        const shape = JSON.stringify([rows.length, table.columns.length, truncated, rows[rows.length - 1] || null]);
+        const running = this._running;
+        const shape = JSON.stringify([
+            rows.length,
+            table.columns.length,
+            truncated,
+            running,
+            rows[rows.length - 1] || null,
+        ]);
         if (shape === this._traceShape) return;
         this._traceShape = shape;
-        this._tellTrace({ table, stale: false, truncated });
+        this._tellTrace({ table, stale: false, truncated, running });
     }
 
     _tellTrace(value) {
@@ -459,21 +476,38 @@ class DnclRunCounts {
         if (this._run && !this._stale && Date.now() - this._lastRefresh >= REFRESH_MS) this.refresh();
     }
 
+    _handleRunStart() {
+        // A later script of the program runs on.
+        this._setRunning(true);
+        if (this._suspended) return;
+        this.refresh();
+    }
+
     _handleRunStop() {
+        this._setRunning(false);
         if (this._suspended) return;
         // The program ended: it no longer steps (a later script of the program runs on).
         if (this._stepping) this.runToEnd();
         this.refresh();
     }
 
+    // The records may not grow when the program starts or ends: the table is made again, and
+    // told when it is of another shape (whether the run goes on is a part of the shape).
+    _setRunning(running) {
+        if (!this._run || this._running === running) return;
+        this._running = running;
+        this._traceRecords = -1;
+    }
+
     // A line is all the blocks on it (`a ← 1, b ← 2`, `もし … ならば … を実行する`): wait when the
-    // next block is on another line, or a loop checks its condition again. A block without a line
-    // (the definition of a function) does not wait.
+    // next block is on another line, or after a loop checked its condition. A block without a line
+    // (the definition of a function) does not wait. The step of a counting loop is on the header
+    // line: it and the check after it are one run of that line, so it waits once, after the check.
     _shouldPause(record, next) {
         if (!this._run) return false;
         const line = this._run.lineOf(record.blockId);
         if (!line) return false;
-        if (next.again) return true;
+        if (record.loop) return true;
         return this._run.lineOf(next.blockId) !== line;
     }
 
@@ -530,7 +564,13 @@ class DnclRunCounts {
     // from the full-screen stage: it keeps them (`stopKeepingTrace`).
     _handleStopAll() {
         // The green flag and the stop outside the Japanese tab keep the last run (docs/dncl/README.md).
-        if (this._run && !this._suspended && !isKeepingTrace(this.vm.runtime)) this.stopRecording();
+        if (!this._run || this._suspended) return;
+        if (!isKeepingTrace(this.vm.runtime)) {
+            this.stopRecording();
+            return;
+        }
+        this._setRunning(false);
+        this.refresh();
     }
 
     // The lines that have a statement of the program: they get a badge, 0 when they did not run.
@@ -547,6 +587,12 @@ class DnclRunCounts {
             if (line) lines.add(line);
         }
         return lines;
+    }
+
+    // The loops of the program: their line counts the times they repeated (0 when they did not).
+    _loopBlockIds(blocks) {
+        const all = blocks && blocks._blocks ? Object.values(blocks._blocks) : [];
+        return all.filter((block) => block && ExecutionTrace.LOOP_OPCODES.has(block.opcode)).map((block) => block.id);
     }
 
     _collectionOf(editor) {

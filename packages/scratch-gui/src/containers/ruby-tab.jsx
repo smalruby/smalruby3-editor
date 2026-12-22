@@ -27,6 +27,7 @@ import {
     isNarrowEditor,
     loadCommandListOpen,
     saveCommandListOpen,
+    startsClosedBesideTrace,
 } from '../lib/command-list/command-list-view';
 import { JA_COMMAND_LANGUAGE, JA_KOSHIEN_COMMAND_LANGUAGE } from '../lib/command-list/ja-commands';
 import { rubyLessonCommandLanguage } from '../lib/command-list/ruby-commands';
@@ -924,6 +925,17 @@ const RubyTab = (props) => {
         setCommandListOpen(false);
     }, []);
 
+    // On a phone held sideways, the trace beside the editor starts with the command list closed, so the
+    // lines of the program stay readable in the half-wide editor; the switch opens it again. Not
+    // remembered, so a wide screen keeps the list as it was (docs/design-system/code-tab.md).
+    // The trace stays shown in the write mode too (docs/dncl/design.md の「出し入れ」).
+    const traceShown = dnclMode && runCountsShown;
+    useEffect(() => {
+        if (startsClosedBesideTrace({ narrowScreen, traceShown })) {
+            setCommandListOpen(false);
+        }
+    }, [narrowScreen, traceShown]);
+
     const handleInsertCommand = useCallback(
         (command) => {
             if (!editorRef.current || !monacoRef.current || !commandListLanguageRef.current) return;
@@ -1805,8 +1817,8 @@ const RubyTab = (props) => {
             const code = isDncl ? rubyInScriptOrder(rubyCode.target, rubyCode.code, rubyVersion) : rubyCode.code;
             // The Japanese as it is run, for the lines of the runtime warnings: running writes the
             // program again from the blocks (Issue #2782).
-            const runSourceMap = isDncl ? dnclSourceMapRef.current : null;
-            const runJapanese = isDncl && editorRef.current ? editorRef.current.getValue() : '';
+            let runSourceMap = isDncl ? dnclSourceMapRef.current : null;
+            let runJapanese = isDncl && editorRef.current ? editorRef.current.getValue() : '';
             // The checks watch only the Japanese program: the Ruby runs as it is.
             if (!isDncl && runtimeWarningsRef.current) runtimeWarningsRef.current.stopChecks();
             if (!isDncl && runCountsRef.current) runCountsRef.current.stopRecording();
@@ -1860,6 +1872,13 @@ const RubyTab = (props) => {
                             setDnclEditError(false);
                             setDnclDisplayCode(dnclResult.dncl);
                             editorRef.current.setValue(dnclResult.dncl);
+                            // The editor now shows the program written again (`a ← 1, b ← 2` is 2
+                            // lines): the badges, the table and the light of the line that ran, and
+                            // the runtime warnings, take its lines, put on the Ruby that was run
+                            // (Issue #4551).
+                            const shown = dnclToRuby(dnclResult.dncl).sourceMap;
+                            runSourceMap = shown ? shown.forRuby(code) : null;
+                            runJapanese = dnclResult.dncl;
                         } else {
                             editorRef.current.setValue(regenerated);
                         }
@@ -2811,8 +2830,6 @@ const RubyTab = (props) => {
     // --- Render ---
 
     const { code, fontSize } = rubyCode;
-    // The trace stays shown in the write mode too (docs/dncl/design.md の「出し入れ」).
-    const traceShown = dnclMode && runCountsShown;
 
     return (
         <>
@@ -2968,6 +2985,7 @@ const RubyTab = (props) => {
                             prediction={tracePrediction}
                             trace={dnclTrace}
                             pickedRow={tracePickedRow}
+                            stepping={!!dnclStep}
                             onChange={setTracePrediction}
                             onMake={handleMakeTracePrediction}
                             onPhase={setTracePhase}
