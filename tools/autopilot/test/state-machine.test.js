@@ -35,7 +35,9 @@ const {
     needsDodHandoff,
     humanWaitReason,
     planDelegate,
+    selectTaskIssueItems,
 } = require('../src/phases');
+const { taskStepPlan, TASK_STATES } = require('../src/task-issues');
 const { resolveRunOutcome, selectAutoMergeCandidates, selectHumanReleases } = require('../src/epic-flow');
 const { selectTopicConflictWatch } = require('../src/epic-pr');
 const { selectReleaseCheckEntries } = require('../src/release-check');
@@ -723,5 +725,34 @@ test('#25: Kind=Task も、⏳ / 🚀 after-release のあいだは依存待ち�
     for (const label of ['⏳ waiting', '🚀 after-release']) {
         const item = { issue: 1, status: 'Backlog', aiStatus: null, kind: 'Task', hitlLabel: true, labels: [label] };
         assert.equal(humanWaitReason(item), 'waiting', label);
+    }
+});
+
+test('#25: タスクの実行の対象は、担当の Kind=Task の非終端だけ（Icebox は止めたもの・#4644）', () => {
+    for (const kind of ['Task', 'Issue', 'EPIC', null]) {
+        for (const item of allItemsOf(kind)) {
+            const want = kind === 'Task' && !TERMINAL_STATUSES.has(item.status) && item.status !== 'Icebox';
+            assert.equal(selectTaskIssueItems([item]).length, want ? 1 : 0, JSON.stringify(item));
+        }
+    }
+    const task = { issue: 1, status: 'Backlog', kind: 'Task', assignees: ['bob'] };
+    assert.deepEqual(selectTaskIssueItems([task], { assignee: 'alice' }), []);
+});
+
+test('#25: 目印のどの状態でも、🙋 が付いているあいだは実行しない。外せば必ず出口がある（#4644）', () => {
+    const sha = 'a'.repeat(64);
+    for (const task of [{ type: 'once', at: 1000, cron: null, builtin: null }, { type: 'cron', at: null, cron: '0 9 * * *', builtin: null }]) {
+        for (const state of [null, ...TASK_STATES]) {
+            for (const recSha of [sha, 'b'.repeat(64)]) {
+                const nowMs = Date.UTC(2026, 11, 28);
+                const record = state && { run: 1, at: 1000, next: task.type === 'once' && !['waiting', 'running'].includes(state) ? null : 1000, state, sha: recSha };
+                const label = JSON.stringify({ task, record });
+                const step = (hitl) => taskStepPlan(task, record, { sha, sinceMs: 0, nowMs, hitl }).action;
+                assert.notEqual(step(true), 'go', label);
+                // 済んだ一度きりだけが、予定の無い idle（閉じるか、日時を書きかえる）
+                const finished = task.type === 'once' && ['done', 'failed'].includes(state);
+                assert.ok(finished ? step(false) === 'idle' : ['ask', 'go', 'interrupted'].includes(step(false)), `${label} → ${step(false)}`);
+            }
+        }
     }
 });

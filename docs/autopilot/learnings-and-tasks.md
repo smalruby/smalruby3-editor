@@ -51,9 +51,55 @@ EPIC 単位の確認（決定ページ）で人間が答えたことから、aut
 
 ## タスク
 
+タスクの書き方は 2 つある。**新しく足すものは、タスクの Issue（Kind=Task）にする。**
+
+### タスクの Issue（Kind=Task）
+
+Issue 1 つがタスク 1 つ。人間が GitHub だけで足す・直す・止めることができ、autopilot が動かなくても、本文を読めば人間が行える。
+
+1. Issue を作り、本文の**行頭**に予定を書く。残りの本文が「させること」になる。
+2. Project #4 に入れて **Kind=Task** にし、担当を、動かす daemon の担当にする（Status は Icebox・Close・Done のほかなら何でもよい）。
+
+```text
+autopilot-task-at: 2026-12-27 09:00        # 一度きり（JST）
+autopilot-task-cron: 0 9 * * 1             # 定期（JST）。at とどちらか 1 つ
+autopilot-task-where: host                 # 任意。ホストでしかできない作業
+autopilot-task-weight: heavy               # 任意。並列の計画の重さ（heavy / light）
+```
+
+- **予定が来たら**、daemon が「これから行うこと・予定・前回の結果」をコメントし、🙋 を付ける。**🙋 を外すと実行する**（毎回聞く）。
+  外したあとに本文が変わっていたら、実行せずにもう一度聞く（コメントの目印の sha256 で見る）。
+- **結果**は daemon が同じ Issue にコメントする。一度きりは済んだら閉じる。定期は開いたまま次の予定を待つ。
+- **質問・頼みが返ったら** 🙋 を付けて開いたまま残す。答えて 🙋 を外すと、同じ回の続きを行う。
+- **失敗したら**、一度きりは 🙋 で残す（もう一度行うときは `autopilot-task-at:` を先の日時に書きかえる）。定期は次に聞くときに前回の結果として出る。
+  実行の途中で daemon が落ちたときも失敗にし、同じ回をもう一度は動かさない（どこまで済んだか分からないため）。
+- **止める**ときは、閉じるか Icebox に置く。逃した回が何回あっても、聞くのは 1 回だけ。
+- **信用する書き手**の Issue・本文だけを動かす（ほかは Blocked + 🙋）。worker に渡すコメントも信用する書き手のものだけ。
+- 次の予定・回数・始めたかどうかは **Bot のコメントの目印が正**。daemon の手元のファイルには持たない。状態の表は
+  `state-machine.md` の「タスクの実行」。
+- 並列の枠は、下の古い定義のタスクと合わせて数える（同時に 1 つまで）。することが無い tick は、Issue 1 つにつき REST を 1 回読むだけ。
+- 組みこみのタスク（`autopilot-task-builtin:`）は、まだこの道では動かない（下の `tasks.json` の定義で動く）。
+
+`GET /tasks` の `issues` に、1 つの Issue が 1 行で入る（daemon が tick で読んだ控え。起動して最初の tick までは空）:
+
+| 項目 | 中身 |
+|---|---|
+| `issue` / `title` / `status` | 番号・題・Project の Status |
+| `state` | `scheduled`（予定を待つ）/ `waiting`（ゴーサイン待ち）/ `queued`（ゴーサインが出て、枠が空くのを待つ）/ `running` / `asked`（質問・頼みの答え待ち）/ `finished`（もう予定が無い）/ `held`（止めている）/ `invalid`（予定を読めない）/ `builtin` |
+| `heldBy` | `held` の理由: `after`（`waitingOn` の Issue を待つ）/ `after-release` / `blocked` / `untrusted`（信用しない書き手）/ `unavailable`（書き手を確かめられない） |
+| `waitingOn` / `errors` | 待っている Issue の番号 / 予定の誤りの文（人間にそのまま見せられる） |
+| `type` | `once` / `cron`。予定を読めていないとき（`held`・`invalid`）は null |
+| `at` / `cron` / `where` / `weight` / `builtin` | 本文の値（`at` は ms epoch）。無ければ null |
+| `run` / `nextRunAt` | 次に実行する回（待っている・実行中はその回）/ その予定（ms epoch。無ければ null） |
+| `last` | 前回の結果 `{run, at, outcome: "done"\|"asked"\|"failed", summary}`。無ければ null |
+
+実行中の pane は `GET /tasks/log?id=issue:<番号>`。
+
+### 古い定義のタスク（`tasks.json`）
+
 Issue に結びつかない仕事（例: 毎朝の不具合報告の確認）を、worker（`prompts/autopilot-task.md`）に実行させる。
 
-### 定義
+#### 定義
 
 | 置き場 | 中身 |
 |---|---|
@@ -76,7 +122,7 @@ Issue に結びつかない仕事（例: 毎朝の不具合報告の確認）を
 
 新しく見つけた cron のタスクは、見つけた時刻より後の予定から実行する（過去の分をさかのぼらない）。
 
-### 実行のしかた
+#### 実行のしかた
 
 - daemon の tick（pause 中は走らない）で、時刻が来たものを選ぶ（`dueTasks`）。タスクどうしは同時に 1 つまで
   （`cfg.taskConcurrency`）。
@@ -193,12 +239,12 @@ worker を起こさず、daemon が自分で行うタスク。定義に `prompt`
 | `POST /learnings` | 学びを 1 件ためる（body: `{kind, areas, text, reason?, source?: {epic, question, recommendation, answer}}`） |
 | `POST /learnings/pr` | 学びの見直しの Issue を作って見直しの worker を起こす。見直しの途中なら続きを進める（答えを読む・やり直す・合意した文で PR を作る）（`?force=1` で件数が少なくても） |
 | `POST /learnings/check` | 学びの PR を確かめる（読むだけ。Bot はマージしない）。マージされていれば学びと記録を消す。開いていれば `{merged:false, ready, pr, url, reason}`（`ready` は CI と変えたファイルが通っているか） |
-| `GET /tasks` | タスクの一覧と、正しくない定義 |
+| `GET /tasks` | 古い定義のタスクの一覧（`tasks`）と正しくない定義（`invalid`）、タスクの Issue（`issues`。形は上の「タスクの Issue」） |
 | `POST /tasks` | 手元にタスクを足す（body: `{title, prompt, at?, cron?, tz?, id?}`） |
 | `POST /tasks/run?id=<id>` | いま実行する |
 | `GET /tasks/log?id=<id>` | 実行中のタスクの pane |
 
-`GET` は手元のファイルを読むだけで GitHub に触らない。GitHub に触るのはボタンの操作だけ。
+`GET` は手元のファイルとメモリを読むだけで GitHub に触らない。GitHub に触るのはボタンの操作だけ。
 
 ## 主要ファイル
 
@@ -207,6 +253,8 @@ worker を起こさず、daemon が自分で行うタスク。定義に `prompt`
 | `tools/autopilot/src/learnings.js` | 学びの判断（純粋関数）: 分野のそろえ方・分け方・PR にしてよいか・マージしてよいか・見直しの Issue とページの行・答えから次の段 |
 | `tools/autopilot/src/tasks.js` | タスクの判断（純粋関数）: cron の読み方・次の実行・選び方・記録・組み込みのタスクの名前 |
 | `tools/autopilot/src/learn-tasks.js` | 学びとタスクの I/O（置き場・worker の起動・組み込みのタスクの実行・HTTP） |
+| `tools/autopilot/src/task-issues.js` | タスクの Issue の判断（純粋関数）: 本文の予定・目印・次にすること・コメントの文・`GET /tasks` の行 |
+| `tools/autopilot/src/task-issues-io.js` | タスクの Issue の I/O（読む・聞く・worker を起こす・結果を書く） |
 | `tools/autopilot/src/credentials.js` | 鍵と読むだけの PAT の期限の判断（純粋関数）: 頭の読み取り・残りの日数・知らせの段・Issue の題名と本文 |
 | `tools/autopilot/src/credentials-io.js` | 期限の事実を集める I/O と `bin/credential-expiry` の本体 |
 | `tools/autopilot/src/monitor-learn-tasks.js` | モニターの「📚 学び」「🗓 タスク」の欄 |

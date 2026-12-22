@@ -645,6 +645,8 @@ async function getIssueMeta(repo, issueNumber, token, deps = {}) {
         assignees: (j.assignees || []).map((a) => (a && a.login) || '').filter(Boolean),
         // 親 Issue（sub-issue の親 EPIC）。REST の parent_issue_url から番号だけ取る（追加の API なし）
         parent: parentIssueNumber(j.parent_issue_url),
+        // 作った時刻（定期のタスクの、最初の予定の起点・#4644）
+        ...(j.created_at ? { createdAt: j.created_at } : {}),
     };
 }
 

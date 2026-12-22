@@ -99,7 +99,7 @@ function humanAction(it, ctx) {
     }
     if (labels.indexOf('🚀 after-release') >= 0) {
         return r('idle', null, null, '🚀 リリース後の作業。' + (parent != null ? '#' + parent + ' を develop に出したら' : 'リリースのあとで')
-            + (it.kind === 'Task' ? '人間が行う（Kind=Task）' : ' AI が始める'));
+            + (it.kind === 'Task' ? '予定を見る（Kind=Task）' : ' AI が始める'));
     }
     // 🙋 が付いていても、依存が解けるまでは人間の番にしない（#2970）。待っている番号は daemon が waitingOn に載せる。
     // daemon の理由（waitReason）があればそれに従う（レビューなどの 🙋 に古い ⏳ が残っていても人間の番のまま。
@@ -109,11 +109,11 @@ function humanAction(it, ctx) {
         const on = (it.waitingOn || []).map((n) => '#' + n).join('・');
         return r('idle', null, null, '⏳ 先に済ませる Issue（' + (on || 'autopilot-after') + '）を待っている');
     }
-    // Kind=Task（#4642）: どの Status でも AI は進めない。🙋 を外す・任せるボタンを出さず、人間が行って閉じる
+    // Kind=Task（#4642・#4644）: 「AI に任せる」では進まない。ゴーサインは GitHub で 🙋 を外す（モニターのボタンはまだ無い）
     if (it.kind === 'Task') {
         return it.hitl || it.hitlLabel
-            ? r('hand', 'Issue を開く', 'Issue を開く。済んだら GitHub で閉じる', 'タスク（Kind=Task）。人間が行う作業', 'open', issueUrl)
-            : r('idle', null, null, 'タスク（Kind=Task）。AI はまだ進めない');
+            ? r('hand', 'Issue を開く', 'Issue を開く。Bot のコメントを読み、実行してよければ GitHub で 🙋 を外す（AI が行う）。やめるなら閉じる', 'タスク（Kind=Task）。人間の返事を待っている', 'open', issueUrl)
+            : r('idle', null, null, 'タスク（Kind=Task）。予定が来たら AI が聞く');
     }
     // EPIC の「いま」（#2475）: 最後の確認 / 途中の相談 / 任せる前 / 自律で進行中 のどれか 1 つ。行に epicPhase を付ける
     const phase = (p, row) => Object.assign(row, { epicPhase: p });

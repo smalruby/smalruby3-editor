@@ -12,18 +12,19 @@
  * 予定が来てから済むまでを、Bot のコメントの 1 行目の目印に残す:
  *   <!-- autopilot-task run=<回> at=<時刻> next=<次の予定|none> state=<状態> sha=<本文の sha256> -->
  *  - `waiting`: その回のゴーサインを待っている（at = 聞いた時刻・next = 聞いている回の予定）
+ *  - `running`: その回の実行を始めた（at = 始めた時刻・next = 聞いた回の予定。`waiting` のコメントの目印を書きかえる・#4644）
  *  - `done` / `asked` / `failed`: その回を実行した（at = 実行を始めた時刻・next = 次の予定）
  * 次の予定と回数は、Bot が書いた最後の目印が正。daemon の手元のファイルに持たない
  * （再起動・開発者ごとの daemon に左右されないため。手本は recheck.js）。
- * 実行を始めたことは目印に残らない。実行の途中で daemon が落ちると、最後の目印は `waiting` のままで
- * {@link taskGoState} がもう一度 `go` を返すので、二重の実行は呼び出し側（daemon）が防ぐ。
+ * 実行の途中で daemon が落ちると `running` のまま残る。済んだか分からないので、{@link taskStepPlan} は
+ * `interrupted` を返し、もう一度は動かさない（二重の実行を防ぐ）。
  *
  * I/O・時計・乱数は持ち込まない（時刻は ms epoch を引数で受ける。sha256 は計算だけ）。
  */
 
 const crypto = require('crypto');
 
-const { isAutopilotBot } = require('./phases');
+const { isAutopilotBot, sanitizeForSurface } = require('./phases');
 const { BUILTIN_TASKS, DEFAULT_TASK_TZ, parseTzOffset, parseCron, nextCronRun } = require('./tasks');
 
 const MINUTE_MS = 60 * 1000;
@@ -34,8 +35,8 @@ const TASK_DIRECTIVES = Object.freeze(['at', 'cron', 'where', 'weight', 'builtin
 const TASK_WHERES = Object.freeze(['host']);
 const TASK_WEIGHTS = Object.freeze(['heavy', 'light']);
 
-/** 目印の状態。`waiting` だけが実行の前、ほかは実行のあと */
-const TASK_STATES = Object.freeze(['waiting', 'done', 'asked', 'failed']);
+/** 目印の状態。`waiting` は実行の前、`running` は実行の途中、ほかは実行のあと */
+const TASK_STATES = Object.freeze(['waiting', 'running', 'done', 'asked', 'failed']);
 
 const TASK_MARKER_PREFIX = '<!-- autopilot-task ';
 const TIME_PATTERN = '\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}\\+09:00';
@@ -207,12 +208,8 @@ function parseTaskMarker(body) {
  * @returns {object|null}
  */
 function latestTaskRecord(comments) {
-    let out = null;
-    for (const c of comments || []) {
-        if (!c || !isAutopilotBot(c.user)) continue;
-        out = parseTaskMarker(c.body) || out;
-    }
-    return out;
+    const latest = latestTaskComment(comments);
+    return latest ? latest.record : null;
 }
 
 /**
@@ -253,7 +250,7 @@ function taskSchedule(task, record, opts) {
     if (!record) {
         return { run: 1, next: task.type === 'once' ? task.at : nextTaskRunAfter(task, opts.sinceMs), state: null };
     }
-    const waiting = record.state === 'waiting';
+    const waiting = record.state === 'waiting' || record.state === 'running';
     const changed = record.sha !== opts.sha;
     let next;
     if (task.type === 'once') next = waiting || (changed && task.at > record.at) ? task.at : null;
@@ -290,6 +287,257 @@ function taskGoState(task, record, opts) {
     return opts.hitl === false ? 'go' : 'waiting';
 }
 
+/** 最後の目印と、それが書いてある Bot のコメント（純粋関数）。始めた目印は聞いたコメントを書きかえて残すので、コメントも要る */
+function latestTaskComment(comments) {
+    let out = null;
+    for (const c of comments || []) {
+        if (!c || !isAutopilotBot(c.user)) continue;
+        const record = parseTaskMarker(c.body);
+        if (record) out = { record, comment: c };
+    }
+    return out;
+}
+
+/**
+ * タスクの Issue に、いま何をするか（純粋関数・#4644）。
+ *  - `builtin`: 組みこみのタスク（ここでは動かさない）
+ *  - `idle`: 予定が来ていない・もう予定が無い
+ *  - `ask`: 🙋 を付けてゴーサインを聞く（`changed` は、聞いた・答えを待ったあとに本文が変わったので聞き直すとき）
+ *  - `waiting` / `asked`: 人間のゴーサイン / 質問・頼みの答えを待つ（🙋 が付いている）
+ *  - `go`: 実行する（ゴーサインが出た・答えて 🙋 が外れたので同じ回の続き）
+ *  - `interrupted`: 始めた目印だけが残っている（途中で daemon が落ちた）。済んだか分からないので、もう一度は動かさない
+ * 答えを待つ回があるあいだは、次の予定が来ても重ねない。
+ * 実行中（自分が起こした worker がいる）の Issue には使わない（`interrupted` と見分けられない）。
+ * @param {object} task {@link parseTaskDirectives} の task
+ * @param {object|null} record {@link latestTaskRecord}
+ * @param {{sha: string, sinceMs?: number, nowMs: number, hitl: boolean}} o
+ * @returns {{action: string, run?: number, next?: (number|null), changed?: boolean}} `next` は目印に書く、その回の予定
+ */
+function taskStepPlan(task, record, o) {
+    if (task.builtin) return { action: 'builtin' };
+    const changed = Boolean(record) && record.sha !== o.sha;
+    if (record && record.state === 'running') return { action: 'interrupted' };
+    if (record && record.state === 'asked') {
+        if (o.hitl !== false) return { action: 'asked' };
+        if (!changed) return { action: 'go', run: record.run, next: record.next };
+        const postponed = task.type === 'once' && task.at > o.nowMs;
+        if (!postponed) return { action: 'ask', run: record.run, next: o.nowMs, changed };
+    }
+    const schedule = taskSchedule(task, record, o);
+    if (!isTaskDue(schedule, o.nowMs)) return { action: 'idle' };
+    const go = taskGoState(task, record, o);
+    if (go === 'waiting') return { action: 'waiting' };
+    if (go === 'go') return { action: 'go', run: record.run, next: record.next };
+    return { action: 'ask', run: schedule.run, next: schedule.next, changed: changed && record.state === 'waiting' };
+}
+
+/**
+ * worker の結果を目印の状態にする（純粋関数）。`done` でも人間の判断が要る（hitl）なら `asked`。
+ * @param {object} result 検証済みの結果（contract.js）
+ * @returns {{state: ('done'|'asked'|'failed'), summary: string}}
+ */
+function taskOutcome(result) {
+    const state = result.signal === 'done' ? (result.hitl ? 'asked' : 'done') : (result.signal === 'hitl' ? 'asked' : 'failed');
+    const extra = result.signal === 'hitl' ? result.reason : result.signal === 'error' ? result.error : null;
+    const parts = [result.summary, extra].map((x) => String(x || '').trim()).filter(Boolean);
+    return { state, summary: [...new Set(parts)].join('\n') };
+}
+
+/** Bot のコメントに載せる文: 機密を伏せ、HTML コメント（ほかの目印の形）を効かなくする */
+function safeText(text, maxLen) {
+    return sanitizeForSurface(String(text || ''), maxLen).replace(/<!--/g, '&lt;!--').trim();
+}
+
+/** 引用にする。行頭が `> ` になるので、本文のディレクティブの形の行も効かない */
+function quote(text) {
+    return (text || '（なし）').split(/\r\n|\r|\n/).map((l) => `> ${l}`).join('\n');
+}
+
+/** 人間に見せる JST の日時 */
+function jstLabel(ms) {
+    return ms == null ? 'なし' : `${formatJstMinute(ms).slice(0, 16).replace('T', ' ')}（JST）`;
+}
+
+const OUTCOME_LABELS = Object.freeze({ done: '✅ 済んだ', asked: '🙋 人間の判断が要る', failed: '⚠️ 失敗' });
+const SUMMARY_MAX = 2000;
+
+/**
+ * 予定が来たときのゴーサインを聞くコメント（純粋関数）。
+ * @param {object} rec 目印（state は `waiting`）
+ * @param {{task: object, body: string, changed?: boolean, last?: (object|null)}} o last は {@link latestTaskResult}
+ * @returns {string}
+ */
+function renderTaskAskComment(rec, o) {
+    const what = linesOutsideCode(o.body).filter((l) => !/^(?:<!--\s*)?autopilot-[a-z-]+:/i.test(l)).join('\n').trim();
+    return [
+        taskMarker(rec),
+        o.changed
+            ? `🗓 autopilot: 前に聞いたあとに本文が変わったので、実行せずにもう一度確かめます（${rec.run} 回目）。`
+            : `🗓 autopilot: 予定の時刻が来ました（${rec.run} 回目）。`,
+        '',
+        '**これから行うこと**（この Issue の本文のとおり。書き出しだけ）',
+        '',
+        quote(safeText(what, 600)),
+        '',
+        `- 予定: ${jstLabel(rec.next)}${o.task.where === 'host' ? '・ホストでしかできない作業' : ''}`,
+        `- 前回の結果: ${o.last ? `${OUTCOME_LABELS[o.last.outcome]}（${o.last.run} 回目・${jstLabel(o.last.at)}）` : 'まだ無い'}`,
+        ...(o.last && o.last.summary ? ['', quote(safeText(o.last.summary, 600))] : []),
+        '',
+        '**人間の対応**: 実行してよければ `🙋 HITL` を外してください。行わないときは、Issue を閉じるか Icebox に置いてください。'
+            + '外したあとに本文が変わっていたら、実行せずにもう一度聞きます。',
+    ].join('\n');
+}
+
+/**
+ * 実行を始めたときのコメント（純粋関数）。聞いたコメントがあればその目印を書きかえ、無ければ（答えのあとの続き）新しく作る。
+ * @param {object} rec 目印（state は `running`）
+ * @param {string|null} askedBody 聞いたコメントの本文
+ * @returns {string}
+ */
+function renderTaskStartedComment(rec, askedBody) {
+    const line = `▶ autopilot: ${jstLabel(rec.at)} に実行を始めました（${rec.run} 回目）。結果はこのあとのコメントに書きます。`;
+    const rest = askedBody ? String(askedBody).split('\n').slice(1).join('\n') : '';
+    return [taskMarker(rec), line, ...(rest ? ['', rest] : [])].join('\n');
+}
+
+/**
+ * 結果のコメント（純粋関数）。要約は引用にして、{@link latestTaskResult} が読み戻す。
+ * @param {object} rec 目印（state は `done` / `asked` / `failed`）
+ * @param {{type: string, summary: string, links?: string[]}} o
+ * @returns {string}
+ */
+function renderTaskResultComment(rec, o) {
+    const once = o.type === 'once';
+    const tail = {
+        done: once ? '一度きりのタスクなので、この Issue を閉じます。' : `次の予定: ${jstLabel(rec.next)}`,
+        asked: '**人間の対応**: モニターで答えるか、ここにコメントで答えてから `🙋 HITL` を外してください。AI が同じ回の続きを行います。'
+            + 'ここで終えてよければ、Issue を閉じてください。',
+        failed: once
+            ? '**人間の対応**: どこまで済んだかを確かめてください。もう一度行うときは、本文の `autopilot-task-at:` を先の日時に書きかえます。要らなければ閉じてください。'
+            : `次の予定: ${jstLabel(rec.next)}`,
+    }[rec.state];
+    const links = (o.links || []).map((l) => `- ${safeText(l, 200)}`);
+    return [
+        taskMarker(rec),
+        `🗓 autopilot: ${OUTCOME_LABELS[rec.state]}（${rec.run} 回目・${jstLabel(rec.at)} に開始）`,
+        '',
+        quote(safeText(o.summary, SUMMARY_MAX)),
+        '',
+        ...(links.length ? ['作ったもの:', ...links, ''] : []),
+        tail,
+    ].join('\n');
+}
+
+/** 結果のコメントの本文（{@link renderTaskResultComment}）から結果を読み戻す。結果のコメントでなければ null。書いた人は見ない */
+function parseTaskResult(body) {
+    const rec = parseTaskMarker(body);
+    if (!rec || !OUTCOME_LABELS[rec.state]) return null;
+    const m = /(?:^> .*(?:\n|$))+/m.exec(String(body).replace(/\r\n/g, '\n'));
+    const summary = m ? m[0].trimEnd().split('\n').map((l) => l.slice(2)).join('\n') : '';
+    return { run: rec.run, at: rec.at, outcome: rec.state, summary };
+}
+
+/**
+ * Bot の最後の結果のコメントから、前回の結果を読む（純粋関数）。次に聞くときとモニターに出す。
+ * @param {{body: string, user: object}[]|null} comments
+ * @returns {{run: number, at: number, outcome: string, summary: string}|null}
+ */
+function latestTaskResult(comments) {
+    let out = null;
+    for (const c of comments || []) {
+        if (!c || !isAutopilotBot(c.user)) continue;
+        out = parseTaskResult(c.body) || out;
+    }
+    return out;
+}
+
+/** 本文の予定の誤りを知らせるコメントの目印。同じ本文には 1 度だけ書く */
+function taskInvalidMarker(sha) {
+    return `<!-- autopilot-task-invalid sha=${sha} -->`;
+}
+
+function renderTaskInvalidComment(sha, errors) {
+    return [
+        taskInvalidMarker(sha),
+        '🗓 autopilot: この Issue はタスク（Kind=Task）ですが、本文の予定を読めないので動かしません。',
+        '',
+        ...errors.map((e) => `- ${safeText(e, 400)}`),
+        '',
+        '**人間の対応**: 本文を直してから `🙋 HITL` を外してください。予定の時刻が来たら、実行の前にもう一度聞きます。',
+    ].join('\n');
+}
+
+function hasTaskInvalidComment(comments, sha) {
+    return (comments || []).some((c) => c && isAutopilotBot(c.user) && String(c.body || '').startsWith(taskInvalidMarker(sha)));
+}
+
+/**
+ * worker に渡す文（純粋関数）。コメントは、信用する書き手のものだけを残した一覧（`listIssueComments`）を渡すこと。
+ * @param {{issue: number, title: string, task: object, run: number, body: string, comments: object[]}} o
+ * @returns {string}
+ */
+function taskPromptText(o) {
+    const shown = (o.comments || []).filter((c) => {
+        const rec = isAutopilotBot(c.user) ? parseTaskMarker(c.body) : null;
+        return !(rec && (rec.state === 'waiting' || rec.state === 'running'));
+    }).slice(-20);
+    return [
+        `# タスク: ${o.title}（#${o.issue}・${o.run} 回目）`,
+        '',
+        ...(o.task.where === 'host' ? ['**ホストでしかできない作業**（`autopilot-task-where: host`）。自分では行わず、ホストへの頼み（`assist` の `kind:"host"`）で返す。', ''] : []),
+        '## させること（Issue の本文。人間がゴーサインを出した版）',
+        '',
+        o.body,
+        '',
+        '## これまでのコメント（信用する書き手のもの。新しい 20 件まで）',
+        '',
+        ...(shown.length ? shown.map((c) => `### ${(c.user && c.user.login) || '?'} ${c.createdAt || ''}\n\n${String(c.body || '').slice(0, 4000)}\n`) : ['（なし）']),
+    ].join('\n');
+}
+
+/** 実行中の worker の表（`taskRuns`）と `GET /tasks/log?id=` で使う名前。古い定義の id（英数字と -）とぶつからない */
+function taskRunKey(issue) {
+    return `issue:${issue}`;
+}
+
+/**
+ * `GET /tasks` の `issues` の 1 行（純粋関数・#4644）。形の説明は docs/autopilot/learnings-and-tasks.md。
+ * 信用できない・まだ読めていない Issue は、本文から読んだものを出さない（`type` などは null）。
+ * @param {object} f daemon の控え { issue, title, status, held, waitingOn, errors, task, record, sha, sinceMs, last, step }
+ * @param {{running: boolean}} o
+ * @returns {object}
+ */
+function taskIssueRow(f, o) {
+    const t = f.task || {};
+    const schedule = f.task ? taskSchedule(f.task, f.record || null, f) : null;
+    const nextRunAt = schedule ? schedule.next : null;
+    let state;
+    if (o.running) state = 'running';
+    else if (f.held) state = 'held';
+    else if (f.errors) state = 'invalid';
+    else if (f.step === 'go') state = 'queued';
+    else if (['builtin', 'waiting', 'asked'].includes(f.step)) state = f.step;
+    else state = nextRunAt == null ? 'finished' : 'scheduled';
+    return {
+        issue: f.issue,
+        title: f.title,
+        status: f.status,
+        state,
+        heldBy: f.held || null,
+        waitingOn: f.waitingOn || [],
+        errors: f.errors || [],
+        type: t.type || null,
+        at: t.at == null ? null : t.at,
+        cron: t.cron || null,
+        where: t.where || null,
+        weight: t.weight || null,
+        builtin: t.builtin || null,
+        run: schedule ? schedule.run : null,
+        nextRunAt,
+        last: f.last || null,
+    };
+}
+
 module.exports = {
     TASK_DIRECTIVES,
     TASK_STATES,
@@ -304,4 +552,17 @@ module.exports = {
     taskSchedule,
     isTaskDue,
     taskGoState,
+    latestTaskComment,
+    taskStepPlan,
+    taskOutcome,
+    renderTaskAskComment,
+    renderTaskStartedComment,
+    renderTaskResultComment,
+    parseTaskResult,
+    latestTaskResult,
+    renderTaskInvalidComment,
+    hasTaskInvalidComment,
+    taskPromptText,
+    taskRunKey,
+    taskIssueRow,
 };
