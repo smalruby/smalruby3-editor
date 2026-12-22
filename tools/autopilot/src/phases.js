@@ -1378,7 +1378,7 @@ function permissionLoginsFor(users) {
     return [...out.values()];
 }
 
-/** 権限の覚えを使う時間（#2900）。権限はめったに変わらないので 1 時間。失敗は 5 分で取り直す */
+/** 権限の覚えを使う時間（#2900）。権限はめったに変わらないので 1 時間。権限が無いと分かった失敗（404）は 5 分で取り直す（403・5xx などの一時の失敗は覚えない・#4624） */
 const PERMISSION_CACHE_TTL_MS = 60 * 60 * 1000;
 const PERMISSION_FAILURE_TTL_MS = 5 * 60 * 1000;
 
