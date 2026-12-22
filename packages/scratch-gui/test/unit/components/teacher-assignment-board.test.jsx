@@ -2154,6 +2154,19 @@ describe('TeacherAssignmentBoard — the current assignment with no lesson today
         expect(byTestId('classroom-board-current-mark-c3')).toBeNull();
     });
 
+    test('the name shows the whole name as a tooltip, as it can be cut short by the marks (#4627)', () => {
+        renderBoard({
+            classrooms: [
+                classroom({ classroomId: 'c1', assignmentName: 'RC3904 くり返しで図形をかこう', sortDate: daysAgo(3) }),
+                classroom({ classroomId: 'c2', assignmentName: '', className: '1 組', sortDate: daysAgo(7) }),
+            ],
+        });
+        expect(byTestId('classroom-board-name-c1')).toHaveTextContent('RC3904 くり返しで図形をかこう');
+        expect(byTestId('classroom-board-name-c1')).toHaveAttribute('title', 'RC3904 くり返しで図形をかこう');
+        // 課題の名前が無いときはクラスの名前（行に出す文と同じ）。
+        expect(byTestId('classroom-board-name-c2')).toHaveAttribute('title', '1 組');
+    });
+
     test('with 📌 there is no「Current assignment」mark, and the pinned one is first', () => {
         renderBoard({ classrooms, group: { ...defaultProps().group, todayAssignmentId: 'c3' } });
         expect(rowIds()).toEqual(['classroom-board-row-c3', 'classroom-board-row-c1', 'classroom-board-row-c2']);
