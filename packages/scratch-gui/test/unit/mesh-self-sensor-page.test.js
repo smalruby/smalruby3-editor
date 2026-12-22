@@ -29,3 +29,25 @@ describe('the page of the mesh change (pages/mesh-self-sensor.html)', () => {
         expect(html).toContain('パソコンかタブレットで開くと、レッスンが始まります');
     });
 });
+
+// お知らせ（バナー）はいまは出さない（docs/extension-mesh-v2/README.md）。ページもそれに合わせる。
+describe('the notice section of the mesh change page', () => {
+    const section4 = html.match(/<h2><span class="num">4<\/span>([\s\S]*?)<\/section>/);
+
+    test('has a section 4 about the notice', () => {
+        expect(section4).not.toBeNull();
+        expect(section4[1]).toContain('「お知らせ」について');
+    });
+
+    test('says that the banner is no longer shown', () => {
+        expect(section4[1]).toContain('いまは出していません');
+    });
+
+    test('does not describe the banner as still shown', () => {
+        expect(html).not.toContain('最初の一回だけ');
+        expect(html).not.toContain('「お知らせ」が出たときは');
+        expect(html).not.toContain('次からは表示されません');
+        // 冒頭・説明文は「以前のお知らせ」と書き、いまもあるお知らせとして紹介しない
+        expect(html).not.toMatch(/(?<!以前の)お知らせについて/);
+    });
+});
