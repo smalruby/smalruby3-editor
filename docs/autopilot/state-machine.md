@@ -268,6 +268,7 @@ daemon の tick が、担当の Kind=Task（終端と Icebox を除く。ほか�
 | `running`（worker がいない = 途中で落ちた） | 任意 | **もう一度は動かさない**。失敗として書く | `failed` |
 | `asked` | あり | 人間の答えを待つ（次の予定が来ても重ねない） | — |
 | `asked` | なし | 同じ回の続きを行う（本文が変わっていれば、先に聞き直す） | `running` / `waiting` |
+| `asked`（ホストへの頼み・#4645） | なし。`RESULT.md` も、代わりの答えも無い | worker を起こさずに 🙋 を付け直して待つ（`hostHandoffStep` の `missing`） | — |
 
 - 一度きりは `done` で Issue を閉じ、`failed` は 🙋 で残す。定期はどちらでも開いたまま、次の予定を待つ。
 - 書く順は「🙋 → `waiting`」「`running` → worker の起動」。途中で落ちても、人間を待たずに動く・二重に動くことが無い。

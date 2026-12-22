@@ -232,6 +232,8 @@ worker の結果の `questions` も同じ:
   「一致しても、行う前に指示書の全文と行うコマンドの一覧を人間に見せる」を足した文をコピーする（`monitor-assist.js` の `hostHandoffText`）。
   その Issue は止まって待ち、人間の「済んだ」で次の worker が `RESULT.md` を読んで確かめてから続け、指示書のディレクトリを消す。
   手順の正は `.claude/rules/host-handoff.md` の「autopilot の worker から頼む」。
+  タスクの Issue（Kind=Task）では、daemon が `RESULT.md` の有無を先に確かめ、無ければ worker を起こさずに 🙋 に戻す（#4645・
+  `learnings-and-tasks.md` の「タスクの Issue」）。答えのファイルは渡さず、続きの文は `AUTOPILOT_TASK_PROMPT_FILE` に入る。
 - EPIC の流れ（§2.6）でも出してよい（その子だけが止まり、EPIC 全体は止めない）。
 
 `assist`（`contract.js` の `validateAssist` が検証する）:
