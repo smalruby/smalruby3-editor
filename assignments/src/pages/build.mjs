@@ -4,8 +4,9 @@
 //   node assignments/src/pages/build.mjs --check   fail when a page on disk differs from the catalog
 //
 // Pages (relative to assignments/):
-//   index.html                  the entrance for teachers (an introduction of Smalruby)
-//   <school type>/index.html    es / jhs / hs: the units, the upcoming units and the comparison with other materials
+//   index.html                  the entrance for teachers (an introduction of Smalruby, the editor and the first lesson)
+//   <school type>/index.html    es / jhs / hs: the units, the upcoming units, the lesson courses of the grades
+//                               (or the editor when no course fits) and the comparison with other materials
 //   <unit>/teacher/index.html   the unit for teachers: the files of each time, the rubric and the URL for students
 //
 // The pages follow the classroom design system (docs/classroom/ui-ux.md and
@@ -159,6 +160,45 @@ const renderCardLesson = (site, u) => {
         : '';
 };
 
+// ---- the lesson courses and the editor (site.json courses, entranceLesson, editorLinks) ----
+
+// Grades are counted through (courses.js audience.grades): 3〜6 elementary, 7〜9 junior high, 10〜12 high school.
+const gradeText = (g) => (g <= 6 ? `小${g}` : g <= 9 ? `中${g - 6}` : `高${g - 9}`);
+const gradesText = ([from, to]) => (from === to ? gradeText(from) : `${gradeText(from)}〜${gradeText(to)}`);
+const overlaps = ([a, b], [c, d]) => a <= d && c <= b;
+// The courses for a school type: those whose grades overlap the grades of the school type (site.json schools grades).
+const schoolCourses = (site, school) => (site.courses || []).filter((c) => overlaps(c.grades, school.grades));
+
+// The course cards of a school type page. Each opens the editor with ?lesson=<course id> (the first challenge
+// stands out). The note tells that the lesson does not open on a phone.
+const renderCourses = (site, school, courses) =>
+    `<section class="try" id="lessons"><h2>レッスンですぐ試す</h2>
+<p class="lbl">${esc(site.lessonNote)}</p>
+<div class="cards">
+${courses
+    .map(
+        (c) =>
+            `<div class="card" data-course="${esc(c.course)}"><div class="band" style="background:${
+                school.color
+            }"><b>${esc(c.name)}</b><span>${esc(c.language)}・${esc(c.subject)}・${esc(
+                gradesText(c.grades),
+            )}</span></div><div class="card-foot"><a class="btn text" href="${esc(
+                lessonHref(c, '../../'),
+            )}" data-lesson="${esc(c.course)}">レッスンを開く</a></div></div>`,
+    )
+    .join('\n')}
+</div>
+</section>`;
+
+// The editor links of a school type page without a course (hs).
+const renderEditor = (site) =>
+    `<section class="try" id="editor"><h2>スモウルビーを開く</h2>
+<p class="lbl">この学校の種類のレッスンは、まだありません。エディタを開いて、ブロック・Ruby・日本語の表記で書けます。</p>
+<div class="actions">${site.editorLinks
+        .map((l) => `<a class="btn secondary" href="../../${esc(l.query)}">${esc(l.text)}</a>`)
+        .join('')}</div>
+</section>`;
+
 const loadCatalog = (root) => {
     const index = readJson(root, 'index.json');
     const site = readJson(HERE, 'site.json');
@@ -172,6 +212,18 @@ const loadCatalog = (root) => {
 };
 
 // ---- the entrance ----
+
+// The entrance opens the editor and the first lesson (site.json entranceLesson).
+const renderTry = (site) => {
+    const lesson = site.courses.find((c) => c.course === site.entranceLesson);
+    return `<section class="try" id="try"><h2>スモウルビーを試す</h2>
+<div class="actions"><a class="btn secondary" href="../">エディタを開く</a><div class="lesson"><a class="btn secondary" href="${esc(
+        lessonHref(lesson, '../'),
+    )}" data-lesson="${esc(lesson.course)}">レッスン「${esc(lesson.name)}」を開く</a><span class="lbl">${esc(
+        site.lessonNote,
+    )}</span></div></div>
+</section>`;
+};
 
 const renderTop = ({ index, site, units }) => {
     const cards = site.schools
@@ -196,7 +248,8 @@ const renderTop = ({ index, site, units }) => {
 <div class="cards">
 ${cards}
 </div>
-<div class="info"><b>スモウルビーでできること</b>${features}</div>`;
+<div class="info"><b>スモウルビーでできること</b>${features}</div>
+${renderTry(site)}`;
     return page({
         depth: 0,
         ...entranceText(site),
@@ -247,6 +300,7 @@ ${sources}
 
 const renderSchool = ({ index, site, others, units }, school) => {
     const own = units.filter((u) => u.schoolType === school.type);
+    const courses = schoolCourses(site, school);
     const upcoming = index.upcoming
         .filter((u) => u.schoolType === school.type)
         .sort((a, b) => a.grade - b.grade || a.order - b.order);
@@ -283,6 +337,7 @@ const renderSchool = ({ index, site, others, units }, school) => {
 <p class="lbl">${esc(school.courseOfStudy)} ${esc(school.subjects)}</p>
 ${own.length ? `<div class="cards">\n${cards}\n</div>` : '<p>資料のある単元は、まだありません。</p>'}
 ${soon}
+${courses.length ? renderCourses(site, school, courses) : renderEditor(site)}
 ${renderComparison(others, school.type)}`;
     return page({
         depth: 1,

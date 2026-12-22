@@ -61,6 +61,11 @@ node assignments/src/unit-page.mjs assignments
 HTML に直書きしません。`lessons` に無い単元にはリンクを出しません。コース id は公開した id（`lesson-ids.js`）だけを使います。
 決まりの正は [`docs/standard-assignments/README.md`](../../docs/standard-assignments/README.md) の「単元のレッスン」です。
 
+学校の種類のページ（`es/`・`jhs/`・`hs/`）と入口（`index.html`）のレッスンは、`pages/site.json` の `courses`（コース id・表示名・言語・教科・学年）と
+`entranceLesson`・`editorLinks` から `pages/build.mjs` が作ります。学校の種類の `grades` と学年が重なるコースを並べ、合うコースが無い学校の種類には
+エディタを開くボタンを出します。表示名・言語・教科・学年はエディタのレッスン表（`courses.js`・`lessons.locale.js`）にそろえ、コース id は公開した id だけを使います
+（ずれるとテストが落ちます）。決まりの正は同じ README の「学校の種類のページと入口のレッスン」です。
+
 ## 直し方
 
 1. 原本の HTML を直す。画像は各単元の `images/`、ルビーのコードは `ruby/`。
