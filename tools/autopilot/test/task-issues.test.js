@@ -1,0 +1,221 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+
+const T = require('../src/task-issues');
+
+const BOT = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
+const HUMAN = { login: 'takaokouji', type: 'User' };
+const jst = (s) => Date.parse(`${s}:00+09:00`);
+const SHA_A = 'a'.repeat(64);
+const SHA_B = 'b'.repeat(64);
+
+/** 読めるはずの本文を読んで task を返す */
+const taskOf = (...lines) => {
+    const r = T.parseTaskDirectives(lines.join('\n'));
+    assert.deepStrictEqual(r.errors, []);
+    return r.task;
+};
+// 2026-12-21 と 2026-12-28 は月曜日
+const MONDAY = 'autopilot-task-cron: 0 9 * * 1';
+
+test('parseTaskDirectives: 一度きり（日時は JST）', () => {
+    const r = T.parseTaskDirectives('autopilot-task-at: 2026-12-27 09:00\nautopilot-task-where: host\n\n数を読む');
+    assert.deepStrictEqual(r, {
+        ok: true, errors: [],
+        task: { type: 'once', at: Date.parse('2026-12-27T00:00:00Z'), cron: null, where: 'host', weight: null, builtin: null },
+    });
+});
+
+test('parseTaskDirectives: 定期・重さ・組みこみ', () => {
+    assert.deepStrictEqual(taskOf('autopilot-task-cron: 0 9 1 * *', 'autopilot-task-weight: heavy', 'autopilot-task-builtin: seo-monthly'),
+        { type: 'cron', at: null, cron: '0 9 1 * *', where: null, weight: 'heavy', builtin: 'seo-monthly' });
+});
+
+test('parseTaskDirectives: 設計の例のとおり後ろに説明が付いていても・HTML コメント・バッククォート・CRLF でも読む', () => {
+    assert.strictEqual(taskOf('autopilot-task-at: 2026-12-27 09:00        # 一度きり（JST）').at, jst('2026-12-27T09:00'));
+    assert.strictEqual(taskOf('<!-- autopilot-task-cron: `0 9 * * 1` -->').cron, '0 9 * * 1');
+    assert.strictEqual(taskOf('autopilot-task-cron: 0 9 * * 1\r', 'autopilot-task-where: host\r').where, 'host');
+});
+
+test('parseTaskDirectives: 行頭でない・コードの中の説明では発火しない', () => {
+    const bodies = [
+        '- autopilot-task-at: 2026-12-27 09:00 と書く',
+        '  autopilot-task-at: 2026-12-27 09:00',
+        '`autopilot-task-at: 2026-12-27 09:00`',
+        '```text\nautopilot-task-at: 2026-12-27 09:00\n```',
+        '~~~\nautopilot-task-at: 2026-12-27 09:00\n~~~',
+        '````\n```\nautopilot-task-at: 2026-12-27 09:00\n```\n````',
+        '```\nautopilot-task-at: 2026-12-27 09:00',
+    ];
+    for (const body of bodies) {
+        const r = T.parseTaskDirectives(body);
+        assert.strictEqual(r.task, null, body);
+        assert.match(r.errors.join(), /予定がありません/, body);
+    }
+});
+
+test('parseTaskDirectives: コードブロックのあとの予定は読む（箇条書きの中のブロック・1 行の ``` を含む）', () => {
+    assert.strictEqual(taskOf('```', 'autopilot-task-at: 2026-01-01 00:00', '```', MONDAY).type, 'cron');
+    assert.strictEqual(taskOf('- ```sh', '  ls', '  ```', MONDAY).type, 'cron');
+    assert.strictEqual(taskOf('```ls``` を流す', MONDAY).type, 'cron');
+});
+
+test('parseTaskDirectives: 形の誤りは、項目の名前と書いた値の入った理由で返す', () => {
+    const errs = (...lines) => {
+        const r = T.parseTaskDirectives(lines.join('\n'));
+        assert.strictEqual(r.ok, false);
+        assert.strictEqual(r.task, null);
+        return r.errors.join('\n');
+    };
+    for (const at of ['来週', '2026-12-27', '2026-02-30 09:00', '2026-12-27 24:00', '2026-12-27 09:60']) {
+        assert.match(errs(`autopilot-task-at: ${at}`), new RegExp(`autopilot-task-at.*${at}`));
+    }
+    assert.match(errs('autopilot-task-at:'), /autopilot-task-at.*空/);
+    assert.match(errs('autopilot-task-cron: 毎週月曜'), /autopilot-task-cron.*毎週月曜/);
+    assert.match(errs('autopilot-task-cron: 0 9 31 2 *'), /当てはまる日/);
+    assert.match(errs(MONDAY, 'autopilot-task-where: cloud'), /autopilot-task-where.*cloud/);
+    assert.match(errs(MONDAY, 'autopilot-task-weight: 重い'), /autopilot-task-weight.*重い/);
+    assert.match(errs(MONDAY, 'autopilot-task-builtin: nope'), /autopilot-task-builtin.*nope/);
+    assert.match(errs(MONDAY, 'autopilot-task-wehre: host'), /autopilot-task-wehre/);
+    assert.match(errs(MONDAY, 'autopilot-task-at: 2026-12-27 09:00'), /どちらか 1 つ/);
+    assert.match(errs(MONDAY, 'autopilot-task-cron: 0 9 * * 2'), /2 回/);
+    assert.match(errs(''), /予定がありません/);
+    assert.strictEqual(T.parseTaskDirectives(null).ok, false);
+});
+
+test('parseTaskDirectives: 誤りが 2 つあれば両方を返す・値で文が崩れない', () => {
+    const r = T.parseTaskDirectives(`autopilot-task-cron: x\nautopilot-task-where: a\`b${'c'.repeat(500)}`);
+    assert.strictEqual(r.errors.length, 2);
+    assert.ok(r.errors[1].length < 200);
+    assert.ok(!r.errors[1].includes('a`b'));
+});
+
+test('taskBodySha: 改行の種類だけの違いは同じ・中身が変われば違う', () => {
+    assert.match(T.taskBodySha('x'), /^[0-9a-f]{64}$/);
+    assert.strictEqual(T.taskBodySha('a\r\nb'), T.taskBodySha('a\nb'));
+    assert.notStrictEqual(T.taskBodySha('a\nb'), T.taskBodySha('a\nc'));
+    assert.strictEqual(T.taskBodySha(null), T.taskBodySha(''));
+});
+
+test('taskMarker / parseTaskMarker: 往復する（次が無いときも）', () => {
+    const rec = { run: 3, at: jst('2026-12-21T09:02'), next: jst('2026-12-28T09:00'), state: 'done', sha: SHA_A };
+    const m = T.taskMarker(rec);
+    assert.strictEqual(m, `<!-- autopilot-task run=3 at=2026-12-21T09:02+09:00 next=2026-12-28T09:00+09:00 state=done sha=${SHA_A} -->`);
+    assert.deepStrictEqual(T.parseTaskMarker(`${m}\n本文`), rec);
+    const last = { ...rec, next: null };
+    assert.deepStrictEqual(T.parseTaskMarker(T.taskMarker(last)), last);
+});
+
+test('parseTaskMarker: 1 行目の頭になければ読まない・壊れた目印も読まない', () => {
+    const m = T.taskMarker({ run: 1, at: 0, next: null, state: 'done', sha: SHA_A });
+    assert.strictEqual(T.parseTaskMarker(`worker の要約:\n${m}`), null);
+    assert.strictEqual(T.parseTaskMarker(m.replace('state=done', 'state=other')), null);
+    assert.strictEqual(T.parseTaskMarker(m.replace('1970-01-01', '1970-13-01')), null);
+    assert.strictEqual(T.parseTaskMarker(null), null);
+});
+
+test('latestTaskRecord: Bot が書いた最後の目印だけを信じる', () => {
+    const c = (run, user) => ({ body: T.taskMarker({ run, at: 0, next: null, state: 'done', sha: SHA_A }), user });
+    assert.strictEqual(T.latestTaskRecord([c(1, BOT), c(2, BOT), { body: 'ふつう', user: BOT }, c(9, HUMAN)]).run, 2);
+    // 名前だけ Bot と同じ人間のアカウントも信じない
+    assert.strictEqual(T.latestTaskRecord([c(9, { login: BOT.login, type: 'User' })]), null);
+    assert.strictEqual(T.latestTaskRecord(null), null);
+});
+
+test('taskSchedule: 一度きり', () => {
+    const task = taskOf('autopilot-task-at: 2026-12-27 09:00');
+    const at = jst('2026-12-27T09:00');
+    assert.deepStrictEqual(T.taskSchedule(task, null, { sha: SHA_A }), { run: 1, next: at, state: null });
+    const waiting = { run: 1, at, next: at, state: 'waiting', sha: SHA_A };
+    assert.deepStrictEqual(T.taskSchedule(task, waiting, { sha: SHA_A }), { run: 1, next: at, state: 'waiting' });
+    for (const state of ['done', 'asked', 'failed']) {
+        const rec = { run: 1, at: at + 60000, next: null, state, sha: SHA_A };
+        assert.strictEqual(T.taskSchedule(task, rec, { sha: SHA_A }).next, null);
+        // 済んだあとに文だけを直しても、もう一度は動かさない
+        assert.strictEqual(T.taskSchedule(task, rec, { sha: SHA_B }).next, null);
+        // 日時を先に書きかえたら、次の回として動かす
+        const later = taskOf('autopilot-task-at: 2027-01-10 09:00');
+        assert.deepStrictEqual(T.taskSchedule(later, rec, { sha: SHA_B }), { run: 2, next: jst('2027-01-10T09:00'), state });
+    }
+    // ゴーサイン待ちのあいだに日時を延ばしたら、その日まで待つ
+    const later = taskOf('autopilot-task-at: 2027-01-10 09:00');
+    assert.deepStrictEqual(T.taskSchedule(later, waiting, { sha: SHA_B }), { run: 1, next: jst('2027-01-10T09:00'), state: 'waiting' });
+});
+
+test('taskSchedule: 定期は、目印が無ければ本文を書いた時刻のあとの最初の回', () => {
+    const task = taskOf(MONDAY);
+    assert.deepStrictEqual(T.taskSchedule(task, null, { sha: SHA_A, sinceMs: jst('2026-12-22T12:00') }),
+        { run: 1, next: jst('2026-12-28T09:00'), state: null });
+    assert.strictEqual(T.taskSchedule(task, null, { sha: SHA_A }).next, null);
+});
+
+test('taskSchedule: 定期は、本文が同じなら目印の次の予定に従う', () => {
+    const rec = { run: 4, at: jst('2026-12-21T09:02'), next: jst('2026-12-28T09:00'), state: 'done', sha: SHA_A };
+    assert.deepStrictEqual(T.taskSchedule(taskOf(MONDAY), rec, { sha: SHA_A }), { run: 5, next: rec.next, state: 'done' });
+});
+
+test('taskSchedule: 定期の本文が変わったら、過ぎた時刻にさかのぼらずに決め直す', () => {
+    const rec = { run: 4, at: jst('2026-12-21T09:02'), next: jst('2026-12-28T09:00'), state: 'done', sha: SHA_A };
+    const opts = { sha: SHA_B, sinceMs: jst('2026-12-23T12:00') };
+    // 火曜に変えた: 前の実行のあとの 12/22（火）はもう過ぎているので、12/29
+    assert.strictEqual(T.taskSchedule(taskOf('autopilot-task-cron: 0 9 * * 2'), rec, opts).next, jst('2026-12-29T09:00'));
+    // 毎日に変えた: 目印の 12/28 も当てはまるが、近いほうの 12/24
+    assert.strictEqual(T.taskSchedule(taskOf('autopilot-task-cron: 0 9 * * *'), rec, opts).next, jst('2026-12-24T09:00'));
+    // 文だけを直した: 逃している 12/28 の回を落とさない
+    assert.strictEqual(T.taskSchedule(taskOf(MONDAY), rec, { sha: SHA_B, sinceMs: jst('2026-12-30T12:00') }).next, rec.next);
+});
+
+test('taskSchedule: ゴーサイン待ちのあいだに本文が変わっても、その回は残る（回数は進まない）', () => {
+    const due = jst('2026-12-28T09:00');
+    const rec = { run: 5, at: due, next: due, state: 'waiting', sha: SHA_A };
+    assert.deepStrictEqual(T.taskSchedule(taskOf(MONDAY), rec, { sha: SHA_B, sinceMs: jst('2026-12-29T12:00') }),
+        { run: 5, next: due, state: 'waiting' });
+});
+
+test('逃した分はまとめて 1 回: 何週も答えなくても回は 1 つで、実行のあとは次の未来の回へ進む', () => {
+    const task = taskOf(MONDAY);
+    const due = jst('2026-12-28T09:00');
+    const now = jst('2027-01-20T15:30');
+    const waiting = { run: 5, at: due, next: due, state: 'waiting', sha: SHA_A };
+    const s = T.taskSchedule(task, waiting, { sha: SHA_A });
+    assert.deepStrictEqual(s, { run: 5, next: due, state: 'waiting' });
+    assert.strictEqual(T.isTaskDue(s, now), true);
+    const next = T.nextTaskRunAfter(task, now);
+    assert.strictEqual(next, jst('2027-01-25T09:00'));
+    const after = T.taskSchedule(task, { run: 5, at: now, next, state: 'done', sha: SHA_A }, { sha: SHA_A });
+    assert.strictEqual(after.run, 6);
+    assert.strictEqual(T.isTaskDue(after, now), false);
+    assert.strictEqual(T.nextTaskRunAfter(taskOf('autopilot-task-at: 2026-12-27 09:00'), now), null);
+});
+
+test('isTaskDue: ちょうどの時刻から・予定が無ければ動かさない', () => {
+    assert.strictEqual(T.isTaskDue({ next: 1000 }, 999), false);
+    assert.strictEqual(T.isTaskDue({ next: 1000 }, 1000), true);
+    assert.strictEqual(T.isTaskDue({ next: null }, 1000), false);
+    assert.strictEqual(T.isTaskDue(null, 1000), false);
+});
+
+test('taskGoState: worker に渡すタスクは毎回ゴーサインが要り、本文が変わったら聞き直す', () => {
+    const task = taskOf(MONDAY);
+    const waiting = { run: 1, at: 0, next: 0, state: 'waiting', sha: SHA_A };
+    const go = (record, sha, hitl) => T.taskGoState(task, record, { sha, hitl });
+    assert.strictEqual(go(null, SHA_A, false), 'ask');
+    assert.strictEqual(go(waiting, SHA_A, true), 'waiting');
+    assert.strictEqual(go(waiting, SHA_A, false), 'go');
+    assert.strictEqual(go(waiting, SHA_B, false), 'ask');
+    assert.strictEqual(go(waiting, SHA_B, true), 'ask');
+    // 🙋 の有無が分からないときは動かさない
+    assert.strictEqual(go(waiting, SHA_A, undefined), 'waiting');
+    for (const state of ['done', 'asked', 'failed']) assert.strictEqual(go({ ...waiting, state }, SHA_A, false), 'ask');
+});
+
+test('taskGoState: 組みこみは、作ったときと本文が変わったときだけゴーサインが要る', () => {
+    const task = taskOf(MONDAY, 'autopilot-task-builtin: recheck');
+    const done = { run: 1, at: 0, next: 0, state: 'done', sha: SHA_A };
+    assert.strictEqual(T.taskGoState(task, null, { sha: SHA_A, hitl: false }), 'ask');
+    assert.strictEqual(T.taskGoState(task, done, { sha: SHA_A, hitl: false }), 'go');
+    assert.strictEqual(T.taskGoState(task, done, { sha: SHA_A, hitl: true }), 'waiting');
+    assert.strictEqual(T.taskGoState(task, done, { sha: SHA_B, hitl: false }), 'ask');
+    assert.strictEqual(T.taskGoState(task, { ...done, state: 'waiting' }, { sha: SHA_A, hitl: true }), 'waiting');
+});

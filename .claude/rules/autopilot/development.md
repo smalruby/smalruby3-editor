@@ -58,6 +58,7 @@ paths:
 | `src/seo-monthly.js` | 「SEO の月次」の人間待ちの Issue の判断の**純粋関数**（JST の月・その月の Issue の見分け・本文・`seoMonthlyPlan`・#4238）。実行は `learn-tasks.js` の `runSeoMonthly` | phases.js と同じ（I/O・時計・乱数なし） |
 | `src/weekly-x-post.js` | 「今週のスモウルビー」の X の文案の人間待ちの Issue の判断の**純粋関数**（JST の週・材料の PR の分け方・文案・本文・`weeklyXPostPlan`・#4420）。実行は `learn-tasks.js` の `runWeeklyXPost` | phases.js と同じ（I/O・時計・乱数なし）。文案の決まり（先に「基本の画面と使い心地は変えていない」・140 字・UTM・Scratch の名前を使わない）はテストで守る |
 | `src/recheck.js` | 外のものを待つ Issue の確かめ直しの判断の**純粋関数**（本文の `autopilot-recheck:`・Bot の目印・次の日と間隔・選び方・結果ごとの計画・#4287）。実行は `learn-tasks.js` の `runRecheck` | phases.js と同じ（I/O・時計・乱数なし）。次の日・回数を daemon の状態ファイルに持たない（Bot の目印が正） |
+| `src/task-issues.js` | タスクの Issue（Kind=Task）の本文の予定（`autopilot-task-at:` など）と、Bot の目印（`<!-- autopilot-task … -->`）の判断の**純粋関数**（形の誤りの文・次の予定と回数・本文の sha256 とゴーサイン・#4643）。cron の読み方は `tasks.js` を使う | phases.js と同じ（I/O・時計・乱数なし。sha256 の計算はしてよい）。次の予定・回数を daemon の状態ファイルに持たない（Bot の目印が正）。🙋 を付ける前に `waiting` の目印を書かない（`taskGoState` は 🙋 が無いことをゴーサインと読む） |
 | `src/credentials-io.js` | 期限の事実を集める I/O（応答の頭・`rotated-at`・鍵のファイルの更新日時）と `bin/credential-expiry` の本体 | 判断を書かない（credentials.js へ）。`.pem` の中身・トークンの値を読まない・出さない。PAT の頭は `gh` の `exactToken` で読む（Bot へ切りかえない） |
 | `src/learn-tasks.js` | 学び・タスクの I/O（`tmp/` の置き場・Issue に結びつかない worker・`/learnings*` `/tasks*`）。daemon からは tick と startHttp の 2 か所でだけ呼ぶ | 判断を書かない（learnings.js / tasks.js へ）。GitHub は project.js 経由 |
 
