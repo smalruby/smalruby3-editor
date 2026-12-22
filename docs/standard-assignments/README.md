@@ -100,6 +100,10 @@
     - いまある案内: `robot-rental` — 計測・制御（`sensor-control`）の「ロボットが学校に無いとき」。アーテックロボの学校向けのレンタル
       （アーテック社の [学校教育機関向けプログラミング事業](https://www.artec-kk.co.jp/special/school_programming/02juniorhigh.php)）へ案内する。
       置き場は `/assignments/sensor-control/teacher/` の説明の下の枠と、`/assignments/jhs/` の計測・制御のカードの 1 行。
+    - いまある案内: `kairyudo-twoway-web` — チャット（`chat`）の「教科書の実習とあわせて使う」。開隆堂出版の
+      [やってみよう！プログラミング](https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/)（教科書の実習例「チャットアプリを制作しよう」をブラウザで進める教材）へ案内する。
+      id はレッスンの「関連する教材」と同じ。文は開隆堂出版に見せて了承を得たものなので、変えるときは先方に確かめる。
+      置き場は `/assignments/chat/teacher/` の説明の下の枠と、`/assignments/jhs/` のチャットのカードの 1 行。
     - 外部の教材を紹介する案内では、その教材を出している会社の名前（教科書の出版社を含む）を書いてよい。ワークシートなどの原本には出版社の名前を書かない（`assignments/src/check-public.mjs` が `notes` のある `site.json` だけを外して検査する・`.claude/rules/education-content.md`）。
     - 押された数は、GA4 の拡張計測の離脱クリック（`click`・`link_url`）で数える。拡張計測の離脱クリックが有効であることが前提（`docs/analytics/README.md` の「いまの設定」）。標準課題のページはイベントを送らない（`docs/analytics/README.md`）。
 - **単元のレッスン**（`site.json` の `lessons`。1 つは `unit`（単元の名前）・`course`（コース id））: 単元のページから、その単元のレッスンを開くリンクを出す。
